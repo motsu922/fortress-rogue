@@ -2,7 +2,7 @@ import { GACHA } from '../data/gacha';
 import type { BannerId } from '../data/gacha';
 import { PILOTS } from '../data/pilots';
 import type { PilotId } from '../data/pilots';
-import { TANKS } from '../data/tanks';
+import { RETIRED_TO, TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
 import { LIMIT_BREAK_MAX } from '../combat/loadout';
 
@@ -55,12 +55,22 @@ export function sanitizeSave(raw: unknown): SaveData {
   const r = raw as Partial<SaveData>;
   const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : d);
   const tanks: SaveData['tanks'] = {};
-  for (const [k, v] of Object.entries(r.tanks ?? {})) if (k in TANKS && num(v, 0) > 0) tanks[k as TankId] = num(v, 0);
+  // 旧職業は引き継ぎ先の職業として所持（すでに持っていれば多い方）。モンスターは所持できない
+  const mapId = (k: string): TankId | null => {
+    if (!(k in TANKS)) return null;
+    const id = RETIRED_TO[k as TankId] ?? (k as TankId);
+    return TANKS[id].monster || TANKS[id].retired ? null : id;
+  };
+  for (const [k, v] of Object.entries(r.tanks ?? {})) {
+    const id = mapId(k);
+    if (id && num(v, 0) > 0) tanks[id] = Math.max(tanks[id] ?? 0, num(v, 0));
+  }
   const pilots: SaveData['pilots'] = {};
   for (const [k, v] of Object.entries(r.pilots ?? {})) if (k in PILOTS && num(v, 0) > 0) pilots[k as PilotId] = num(v, 0);
   if (!tanks.storm) tanks.storm = 1;
   if (!pilots.hal) pilots.hal = 1;
-  const selectedTank = r.selectedTank && tanks[r.selectedTank] ? r.selectedTank : 'storm';
+  const selRaw = r.selectedTank ? mapId(r.selectedTank) : null;
+  const selectedTank = selRaw && tanks[selRaw] ? selRaw : 'storm';
   const selectedPilot = r.selectedPilot && pilots[r.selectedPilot] ? r.selectedPilot : 'hal';
   // 編成：旧データ（1台のみ）からは1枠目に引き継ぐ。未所持の機体・重複パイロットは外す
   const rawTeam = Array.isArray(r.team) ? r.team : [{ tank: selectedTank, pilot: selectedPilot }];
@@ -68,7 +78,8 @@ export function sanitizeSave(raw: unknown): SaveData {
   const usedPilots = new Set<string>();
   for (let i = 0; i < TEAM_SIZE; i++) {
     const s = (rawTeam[i] ?? {}) as Partial<TeamSlot>;
-    const tank = s.tank && tanks[s.tank] ? s.tank : 'storm';
+    const mapped = s.tank ? mapId(s.tank) : null;
+    const tank = mapped && tanks[mapped] ? mapped : 'storm';
     let pilot: PilotId | null = s.pilot && pilots[s.pilot] ? s.pilot : null;
     if (pilot && usedPilots.has(pilot)) pilot = null;
     if (pilot) usedPilots.add(pilot);

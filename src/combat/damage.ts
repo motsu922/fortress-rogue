@@ -2,7 +2,7 @@ import type { HitTable } from '../data/hit';
 import type { TankDef } from '../data/tanks';
 import type { WarheadDef } from '../data/weapons';
 
-export type HitType = 'blast' | 'near' | 'direct' | 'weak' | 'chain';
+export type HitType = 'blast' | 'near' | 'direct' | 'weak' | 'chain' | 'poison';
 
 export interface DamageTarget {
   id: number;

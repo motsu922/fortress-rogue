@@ -64,6 +64,8 @@ export interface TankState extends TankBody {
   stats: UnitStats;
   /** 攻撃力の一時強化（鼓舞・号令）：残り actions 回の射撃まで attack 倍 */
   buff?: { attack: number; actions: number };
+  /** 毒（残り手番数・1回のダメージ） */
+  poison?: { turns: number; damage: number; sourceId: number };
   /** 直前の射撃（HUDの前回マーカー用） */
   lastShot?: { angle: number; power: number };
 }
@@ -125,6 +127,7 @@ export type BattleEvent =
   | { type: 'land'; tick: number; unitId: number; x: number; y: number; impact: number }
   | { type: 'bounce'; tick: number; projId: number; x: number; y: number; weaponId: WeaponId }
   | { type: 'chain'; tick: number; sourceId: number; targetId: number; x: number; y: number; tx: number; ty: number }
+  | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare'; value: number; x: number; y: number }
   | { type: 'damage'; tick: number; unitId: number; sourceId: number; amount: number; hitType: HitType; x: number; y: number; hpAfter: number }
   | { type: 'destroyed'; tick: number; unitId: number; cause: 'hp' | 'fall'; x: number; y: number }
   | { type: 'turnEnd'; tick: number; unitId: number; delay: number; nextTime: number; fired: boolean }

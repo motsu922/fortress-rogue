@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest';
+import { TANK_LIST, TANKS } from '../src/data/tanks';
+import { poolOf } from '../src/meta/gacha';
+import { sanitizeSave } from '../src/meta/collection';
+
+describe('8-class roster', () => {
+  it('offers exactly the eight classes in the reference order', () => {
+    expect(TANK_LIST.map((t) => t.name)).toEqual(['騎士', '弓使い', '魔法使い', '錬金術師', '銃士', '盗賊', '聖職者', '召喚士']);
+    expect(poolOf('tank').map((e) => e.id).sort()).toEqual(TANK_LIST.map((t) => t.id).sort());
+  });
+
+  it('migrates retired classes in old saves to their successors and drops monsters', () => {
+    const s = sanitizeSave({ tanks: { storm: 1, storm_zenith: 2, striker: 1, goblin_archer: 1 }, team: [{ tank: 'striker', pilot: null }, { tank: 'storm_zenith', pilot: null }] });
+    expect(s.tanks.guardian).toBe(2);
+    expect(s.tanks.commander).toBe(1);
+    expect(s.tanks.storm_zenith).toBeUndefined();
+    expect(s.tanks.goblin_archer).toBeUndefined();
+    expect(s.team[0].tank).toBe('commander');
+    expect(s.team[1].tank).toBe('guardian');
+    expect(TANKS.storm_zenith.retired).toBe(true);
+  });
+});

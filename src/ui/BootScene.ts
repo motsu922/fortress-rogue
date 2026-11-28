@@ -1,5 +1,9 @@
 import Phaser from 'phaser';
 import { registerBlendModes } from '../rendering/blend';
+import { projectileLoads, registerProjectile, registerSheet, sheetLoads } from '../rendering/spriteSheets';
+import type { SpriteManifest } from '../rendering/spriteSheets';
+
+const MANIFEST_KEY = 'sprite-manifest';
 import { FX_ATLAS, generateFxTextures, generateMiscTextures, generatePilotTextures, generateProjectileTextures, generateTankTextures } from '../rendering/sprites';
 
 /** 起動：ドット絵・エフェクト用テクスチャを生成 */
@@ -7,6 +11,14 @@ export class BootScene extends Phaser.Scene {
   constructor() {
     super('Boot');
   }
+  preload() {
+    // 画像素材の一覧（無くても動く。読み込み失敗は無視）
+    this.load.json(MANIFEST_KEY, 'sprites/manifest.json');
+    this.load.on('loaderror', () => {
+      /* 素材なし：コード描画のドット絵を使う */
+    });
+  }
+
   create() {
     registerBlendModes(this.game);
     for (const t of [...generateTankTextures(), ...generatePilotTextures(), ...generateMiscTextures(), ...generateProjectileTextures()]) this.textures.addCanvas(t.key, t.canvas);
@@ -29,6 +41,30 @@ export class BootScene extends Phaser.Scene {
     const tex = this.textures.addCanvas(FX_ATLAS, atlas)!;
     for (const f of frames) tex.add(f.key, 0, f.x, pad, f.w, f.h);
     tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
-    this.scene.start('Title');
+    this.loadSpriteSheets();
+  }
+
+  /** manifest.json に書かれたスプライトシート・弾の画像を読み込み、登録してからタイトルへ */
+  private loadSpriteSheets() {
+    const m = this.cache.json.get(MANIFEST_KEY) as SpriteManifest | undefined;
+    const loads = sheetLoads(m);
+    const projs = projectileLoads(m);
+    if (loads.length === 0 && projs.length === 0) {
+      this.scene.start('Title');
+      return;
+    }
+    for (const l of loads) this.load.spritesheet(l.key, `sprites/${l.file}`, { frameWidth: l.frameWidth, frameHeight: l.frameHeight });
+    for (const p of projs) this.load.image(p.key, `sprites/${p.file}`);
+    this.load.once('complete', () => {
+      for (const l of loads) {
+        if (!this.textures.exists(l.key)) continue;
+        const src = this.textures.get(l.key).getSourceImage() as { width: number };
+        this.textures.get(l.key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        registerSheet(l.lookup, l.key, l.def, src.width);
+      }
+      for (const p of projs) if (this.textures.exists(p.key)) registerProjectile(p.style, p.key, p.scale);
+      this.scene.start('Title');
+    });
+    this.load.start();
   }
 }

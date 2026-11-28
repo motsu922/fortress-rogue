@@ -164,6 +164,8 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
   let selfDmg = 0;
   let killBonus = 0;
   const dmgByTank = new Map<number, number>();
+  // 状態異常の価値：毒は今後のダメージの6割、足止めは遅らせた分（まだ毒でない敵・倒しきれない敵だけ）
+  let statusValue = 0;
   for (const im of impacts) {
     if (im.kind === 'out') continue;
     for (const t of tanks) {
@@ -171,6 +173,10 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       const r = battle.hitFor(shooter, t, im.x, im.y, im.tankId, im.warhead);
       if (!r) continue;
       dmgByTank.set(t.id, (dmgByTank.get(t.id) ?? 0) + r.damage);
+      if (t.team !== shooter.team && r.damage < t.hp) {
+        if (im.warhead.poison && !t.poison) statusValue += im.warhead.poison.turns * Math.min(im.warhead.poison.damage, t.hp - r.damage) * 0.6;
+        if (im.warhead.snare) statusValue += im.warhead.snare.delay * 1.2;
+      }
     }
     const ct = battle.chainTarget(shooter, im.x, im.y, im.warhead, tanks);
     if (ct) dmgByTank.set(ct.id, (dmgByTank.get(ct.id) ?? 0) + battle.chainDamage(shooter, ct, im.warhead));
@@ -198,7 +204,7 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       if (wh.buff && dist <= wh.buff.radius && !(t.buff && t.buff.attack >= wh.buff.attack)) support += 70;
     }
   }
-  return { score: enemyDmg + killBonus + support - selfDmg * 1.6, expectedDamage: enemyDmg, selfDamage: selfDmg, impacts };
+  return { score: enemyDmg + killBonus + support + statusValue - selfDmg * 1.6, expectedDamage: enemyDmg, selfDamage: selfDmg, impacts };
 }
 
 /** 着弾後に敵が奈落へ落ちるか（地形を複製して実際に削り、落下をシミュレーション） */

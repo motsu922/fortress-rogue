@@ -1,6 +1,6 @@
 import type { DelayKey } from './delays';
 
-export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double' | 'bulwark' | 'repair' | 'rally' | 'airstrike';
+export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double' | 'bulwark' | 'repair' | 'rally' | 'airstrike' | 'poison' | 'snare';
 /** 破壊力形状。新しい形状は terrain/terrain.ts の carve に追加する。 */
 export type CraterShape = 'circle' | 'drill' | 'wide';
 /** 弾の振る舞い。新武器（貫通・跳弾・重力弾など）は combat/weaponBehaviors.ts に登録して追加する。 */
@@ -21,6 +21,10 @@ export interface WarheadDef {
   buff?: { radius: number; attack: number; actions: number };
   /** 防壁：着弾点に幅 w・高さ h の壁を建てる */
   wall?: { w: number; h: number };
+  /** 毒：当たった敵は turns 回の手番の開始時に damage を受ける（毒ではHP1未満にならない） */
+  poison?: { turns: number; damage: number };
+  /** 足止め：当たった敵の次の手番を delay 遅らせる */
+  snare?: { delay: number };
 }
 
 export interface SplitDef {
@@ -120,7 +124,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
 };
 
 // ---------- 機体ごとの専用武器 ----------
-const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain'>, WeaponDef> = {
+const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare'>, WeaponDef> = {
   howitzer: {
     id: 'howitzer',
     name: '火球',
@@ -296,6 +300,38 @@ const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain'>, Weapo
   },
 };
 
-export const WEAPONS: Record<WeaponId, WeaponDef> = { ...CORE, ...SIGNATURE };
+/** 状態異常のわざ（錬金術師の毒・盗賊の足止め） */
+const STATUS: Record<'poison' | 'snare', WeaponDef> = {
+  poison: {
+    id: 'poison',
+    name: '毒霧の瓶',
+    short: 'POISON',
+    description: '割れると毒の霧が広がる薬瓶。当たった敵は3回の手番のあいだ毒（毎回70）を受ける。',
+    delayKey: 'splitShot',
+    behavior: 'standard',
+    muzzleSpeed: 500,
+    mass: 1,
+    gravityScale: 1,
+    windFactor: 1,
+    warhead: { damage: 120, blastRadius: 52, craterRadius: 12, craterShape: 'circle', rockPower: 0.3, poison: { turns: 3, damage: 70 } },
+    fx: { color: 0x8aff5a, trailColor: 0x40c030, explosionScale: 1.1, shake: 3 },
+  },
+  snare: {
+    id: 'snare',
+    name: '足止めの罠',
+    short: 'SNARE',
+    description: '鎖つきの短剣。当たった敵の次の手番を大きく遅らせる。',
+    delayKey: 'pierceShot',
+    behavior: 'standard',
+    muzzleSpeed: 560,
+    mass: 1,
+    gravityScale: 1,
+    windFactor: 0.9,
+    warhead: { damage: 150, blastRadius: 30, craterRadius: 12, craterShape: 'circle', rockPower: 0.4, snare: { delay: 90 } },
+    fx: { color: 0xc080ff, trailColor: 0x8040d0, explosionScale: 0.8, shake: 4 },
+  },
+};
+
+export const WEAPONS: Record<WeaponId, WeaponDef> = { ...CORE, ...SIGNATURE, ...STATUS };
 
 export const WEAPON_LIST: WeaponDef[] = Object.values(WEAPONS);

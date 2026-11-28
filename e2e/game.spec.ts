@@ -130,7 +130,7 @@ test.describe('スマートフォン横画面', () => {
 /** 所持データを事前に用意する（全機体・全パイロット所持） */
 async function ownEverything(page: Page, coins = 1500) {
   await page.addInitScript((coins) => {
-    const tanks = Object.fromEntries(['storm', 'vulcan', 'phantom', 'storm_blaze', 'vulcan_titan', 'phantom_mirage', 'storm_zenith', 'vulcan_meteor', 'phantom_nocturne', 'guardian', 'medic', 'commander', 'striker'].map((k) => [k, 1]));
+    const tanks = Object.fromEntries(['guardian', 'storm', 'vulcan', 'vulcan_titan', 'phantom_mirage', 'phantom', 'medic', 'commander'].map((k) => [k, 1]));
     const pilots = Object.fromEntries(['hal', 'mina', 'gou', 'sora', 'rei', 'kagura', 'jin', 'artemis', 'crow', 'elena'].map((k) => [k, 1]));
     localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({ version: 1, coins, tanks, pilots, pity: { pilot: 0, tank: 0 }, selectedTank: 'storm', selectedPilot: 'hal', totalPulls: 0, battlesWon: 0 }));
   }, coins);
@@ -164,21 +164,21 @@ test('ガチャ：10連で入手→所持コアが減り、所持データが保
     .toBe(false);
 });
 
-test('編成：入手済みの機体とパイロットで出撃でき、補正が戦闘に反映される', async ({ page }) => {
+test('編成：入手済みの職業と装備で出陣でき、補正が戦闘に反映される', async ({ page }) => {
   await lowQuality(page);
   await ownEverything(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await tapLogical(page, 640, 300);
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
-  // 2枠目を選び、ファントム・ノクターン＋クロウを割り当てる
+  // 2枠目を選び、盗賊＋影渡りの外套を割り当てる
   await tapLogical(page, 24 + 412 + 200, 56 + 52);
-  await tapLogical(page, 24 + 3 * 124 + 59, 172 + 1 * 90 + 42); // ファントム・ノクターン（9番目）
-  await tapLogical(page, 24 + 8 * 70 + 32, 464 + 32); // クロウ
+  await tapLogical(page, 24 + 0 * 124 + 59, 172 + 1 * 90 + 42); // 盗賊（6番目＝2段目の左端）
+  await tapLogical(page, 24 + 8 * 70 + 32, 464 + 32); // 影渡りの外套
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'e2e/screenshots/hangar.png' });
   const s = await saveData(page);
-  expect(s.team[1]).toEqual({ tank: 'phantom_nocturne', pilot: 'crow' });
+  expect(s.team[1]).toEqual({ tank: 'phantom', pilot: 'crow' });
   expect(s.team[0].tank).toBe('storm');
   await tapLogical(page, 1130, 682);
   await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
@@ -189,9 +189,9 @@ test('編成：入手済みの機体とパイロットで出撃でき、補正�
   });
   expect(info.count).toBe(3);
   expect(info.enemies).toBe(3);
-  expect(info.tank).toBe('phantom_nocturne');
+  expect(info.tank).toBe('phantom');
   expect(info.pilot).toBe('crow');
-  expect(info.delayMult).toBeCloseTo(0.72 * 0.94);
+  expect(info.delayMult).toBeCloseTo(0.7 * 0.94);
   expect(info.width).toBeGreaterThan(1200); // チーム戦は広いフィールド
 });
 
@@ -281,4 +281,54 @@ test('ボス戦：編成で「ボス」を選ぶと竜の巣で巨竜と手下2�
   expect(info.stage).toBe('lair');
   expect(info.enemies).toHaveLength(3);
   expect(info.enemies[0]).toBe('dragon');
+});
+
+test('画像素材：manifest にスプライトシートを書くと、その絵で表示され動作ごとにコマが切り替わる', async ({ page }) => {
+  await lowQuality(page);
+  // テスト用のシートをブラウザ内で作る（8列×6行、1コマ48px。行ごとに色と姿勢を変える）
+  await page.goto('about:blank');
+  const dataUrl = await page.evaluate(() => {
+    const F = 48;
+    const cv = document.createElement('canvas');
+    cv.width = F * 8;
+    cv.height = F * 6;
+    const c = cv.getContext('2d')!;
+    const colors = ['#4a8a4a', '#3a7ad0', '#d0a030', '#e04040', '#ffffff', '#606060'];
+    for (let r = 0; r < 6; r++)
+      for (let f = 0; f < 8; f++) {
+        const x = f * F;
+        const y = r * F;
+        c.fillStyle = colors[r];
+        c.fillRect(x + 18, y + 14 + (f % 2), 12, 26); // 胴
+        c.fillRect(x + 19, y + 4, 10, 10); // 頭
+        c.fillStyle = '#000';
+        c.fillText(String(f), x + 2, y + 10);
+      }
+    return cv.toDataURL('image/png');
+  });
+  const png = Buffer.from(dataUrl.split(',')[1], 'base64');
+  await page.route('**/sprites/manifest.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ units: { storm: { file: 'test_archer.png', frameWidth: 48, frameHeight: 48 } } }) }));
+  await page.route('**/sprites/test_archer.png', (r) => r.fulfill({ contentType: 'image/png', body: png }));
+  await startBattle(page, 'practice', '?speed=3');
+  await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 60_000 }).toBe(true);
+  const view = () =>
+    page.evaluate(() => {
+      const v = (window as unknown as { __battleScene: any }).__battleScene.views[0];
+      return { sheet: v.usesSheet, anim: v.animation, key: v.body.texture.key, frame: Number(v.body.frame.name) };
+    });
+  const idle = await view();
+  expect(idle.sheet).toBe(true);
+  expect(idle.key).toBe('sheet_storm');
+  expect(idle.anim).toBe('idle');
+  expect(idle.frame).toBeLessThan(8);
+  const box = (await page.locator('#game canvas').boundingBox())!;
+  const at = (x: number, y: number) => [box.x + (x / 1280) * box.width, box.y + (y / 720) * box.height] as const;
+  await page.mouse.move(...at(640, 300));
+  await page.mouse.down();
+  await page.mouse.move(...at(500, 400), { steps: 8 });
+  await expect.poll(async () => (await view()).anim).toBe('aim');
+  expect((await view()).frame).toBeGreaterThanOrEqual(16);
+  await page.screenshot({ path: 'e2e/screenshots/sprite-sheet.png' });
+  await page.mouse.up();
+  await expect.poll(async () => (await view()).anim, { timeout: 5_000 }).toBe('attack');
 });

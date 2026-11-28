@@ -103,7 +103,7 @@ describe('Battle', () => {
     const a = light.active!;
     const b = heavy.active!;
     expect(heavy.delayFor(b, true, undefined, 0)).toBe(light.delayFor(a, true, undefined, 0));
-    heavy.apply({ type: 'weapon', weaponId: 'terrain' });
+    heavy.apply({ type: 'weapon', weaponId: 'split' });
     expect(heavy.delayFor(b, true)).toBeGreaterThan(light.delayFor(a, true));
     const f = heavy.forecast(5);
     expect(f).toHaveLength(5);

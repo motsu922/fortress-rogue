@@ -2,9 +2,17 @@ import Phaser from 'phaser';
 import { barrelGeometry } from '../core/battle';
 import type { TankState } from '../core/types';
 import { TANKS } from '../data/tanks';
+import { isFlyerLook } from './characters';
+import { frameAt, sheetFor } from './spriteSheets';
+import type { AnimName, LoadedSheet } from './spriteSheets';
 import { barrelTextureKey, tankTextureKey, UNIT_SCALE, weaponOrigin } from './sprites';
 
-/** 戦車の表示（車体と砲身を分離、移動・射撃反動・被弾・撃破のアニメーション） */
+/**
+ * キャラクターの表示とアニメーション。
+ * 状態：待機（idle）・移動（walk）・構え（aim）・発動（attack）・被弾（hit）・撃破（death）。
+ * 画像素材（スプライトシート）があればそのコマを再生し、無ければコードで描いたドット絵を
+ * 呼吸・上下動・のけぞり・踏み込み・倒れ込みなどの動きで同じ状態を表現する。
+ */
 export class TankView {
   readonly body: Phaser.GameObjects.Image;
   readonly barrel: Phaser.GameObjects.Image;
@@ -17,18 +25,37 @@ export class TankView {
   private recoil = 0;
   private kick = 0;
   private flash = 0;
-  private wrecked = false;
   private shownHp: number;
+  private sheet: LoadedSheet | null;
+  private baseScale: number;
+  /** 一度きりの動作（発動・被弾）と、その経過時間 */
+  private oneShot: { anim: 'attack' | 'hit'; t: number } | null = null;
+  private anim: AnimName = 'idle';
+  private animT = 0;
+  private deathT = -1;
+  private time = 0;
   moving = false;
+  /** 構え中（プレイヤーが引っぱっている）か。BattleScene が設定する */
+  aiming = false;
 
   constructor(scene: Phaser.Scene, state: TankState, colorIndex: number) {
     this.state = state;
     this.colorIndex = colorIndex;
     this.lastX = state.x;
     this.shownHp = state.hp;
+    const def = TANKS[state.defId];
+    this.sheet = sheetFor(state.defId, state.pilotId);
     this.barrel = scene.add.image(0, 0, barrelTextureKey(state.defId, colorIndex)).setDepth(19);
-    this.barrel.setOrigin(weaponOrigin(TANKS[state.defId]), 0.5).setScale(UNIT_SCALE);
-    this.body = scene.add.image(0, 0, tankTextureKey(state.defId, colorIndex, 0)).setOrigin(0.5, 1).setDepth(20).setScale(UNIT_SCALE);
+    this.barrel.setOrigin(weaponOrigin(def), 0.5).setScale(UNIT_SCALE);
+    if (this.sheet) {
+      const sd = this.sheet.def;
+      this.baseScale = sd.scale ?? (def.hitbox.h * 1.6) / sd.frameHeight;
+      this.body = scene.add.image(0, 0, this.sheet.key, 0).setOrigin(0.5, sd.anchorY ?? 1).setDepth(20).setScale(this.baseScale);
+      this.barrel.setVisible(!!sd.weaponLayer);
+    } else {
+      this.baseScale = UNIT_SCALE;
+      this.body = scene.add.image(0, 0, tankTextureKey(state.defId, colorIndex, 0)).setOrigin(0.5, 1).setDepth(20).setScale(UNIT_SCALE);
+    }
     this.hud = scene.add.graphics().setDepth(40);
     this.sync(0, false);
   }
@@ -36,20 +63,30 @@ export class TankView {
   get team() {
     return this.state.team;
   }
+  /** 現在のアニメーション（テスト・デバッグ用） */
+  get animation(): AnimName {
+    return this.anim;
+  }
+  get usesSheet() {
+    return !!this.sheet;
+  }
 
   fire() {
     this.recoil = 4;
-    this.kick = 1;
+    this.kick = 0.6;
+    this.oneShot = { anim: 'attack', t: 0 };
   }
 
   hit() {
     this.flash = 0.12;
     this.kick = 1.4;
+    if (this.state.alive) this.oneShot = { anim: 'hit', t: 0 };
   }
 
   sync(dt: number, active: boolean) {
     const s = this.state;
     const def = TANKS[s.defId];
+    this.time += dt;
     this.moving = Math.abs(s.x - this.lastX) > 0.01;
     if (this.moving) {
       this.frameTimer += dt;
@@ -59,36 +96,89 @@ export class TankView {
       }
     }
     this.lastX = s.x;
-    if (!s.alive && !this.wrecked) {
-      this.wrecked = true;
-      this.body.setTexture(tankTextureKey(s.defId, this.colorIndex, 'wreck'));
-      this.barrel.setVisible(false);
-    } else if (!this.wrecked) {
-      this.body.setTexture(tankTextureKey(s.defId, this.colorIndex, this.frame));
+    // どの動作を見せるか
+    let next: AnimName;
+    if (!s.alive) next = 'death';
+    else if (this.oneShot) next = this.oneShot.anim;
+    else if (this.moving || !s.grounded) next = 'walk';
+    else if (this.aiming && active) next = 'aim';
+    else next = 'idle';
+    if (next !== this.anim) {
+      this.anim = next;
+      this.animT = 0;
+    } else this.animT += dt;
+    if (this.oneShot) {
+      this.oneShot.t += dt;
+      const len = this.sheet ? this.sheet.anims[this.oneShot.anim].frames / this.sheet.anims[this.oneShot.anim].fps : this.oneShot.anim === 'attack' ? 0.36 : 0.3;
+      if (this.oneShot.t >= len) this.oneShot = null;
     }
+    if (!s.alive && this.deathT < 0) {
+      this.deathT = 0;
+      this.barrel.setVisible(false);
+    }
+    if (this.deathT >= 0) this.deathT += dt;
+
     this.recoil = Math.max(0, this.recoil - dt * 22);
     this.kick = Math.max(0, this.kick - dt * 6);
-    const bob = this.moving ? (this.frame ? -1 : 0) : 0;
-    const kx = Math.round(-s.facing * this.kick * 1.5);
     const fellOut = s.fellOut;
     this.body.setVisible(!fellOut || s.y < 520);
-    this.body.setPosition(Math.round(s.x) + kx, Math.round(s.y) + bob);
-    // 人間は直立（地面の傾きでは傾かない）。ジャンプ中だけ少し前後に傾く
-    const tilt = s.grounded ? 0 : Phaser.Math.Clamp(-s.vy / 700, -0.3, 0.3) * -s.facing * 0.5;
-    this.body.setRotation(tilt);
+    let ox = Math.round(-s.facing * this.kick * 1.5);
+    let oy = 0;
+    let rot = s.grounded ? 0 : Phaser.Math.Clamp(-s.vy / 700, -0.3, 0.3) * -s.facing * 0.5;
+    let sx = this.baseScale;
+    let sy = this.baseScale;
+    if (this.sheet) {
+      // 画像素材：コマを再生（撃破は最後のコマで止める）
+      const { index } = frameAt(this.sheet, this.anim, this.anim === 'death' ? this.deathT : this.anim === 'attack' || this.anim === 'hit' ? (this.oneShot?.t ?? this.animT) : this.animT);
+      this.body.setTexture(this.sheet.key, index);
+      if (this.anim === 'death') rot = 0;
+    } else {
+      // コード描画：同じ状態を動きで表す
+      const flyer = isFlyerLook(s.defId);
+      if (this.anim === 'death') {
+        if (flyer) this.body.setTexture(tankTextureKey(s.defId, this.colorIndex, 'wreck'));
+        else {
+          // 後ろへ倒れ込む（0.45秒）。体の厚みの半分だけ持ち上げて地面に寝かせる
+          const k = Phaser.Math.Easing.Quadratic.In(Math.min(1, this.deathT / 0.45));
+          this.body.setTexture(tankTextureKey(s.defId, this.colorIndex, 0));
+          rot = -s.facing * (Math.PI / 2) * k;
+          oy = -Math.round(def.hitbox.w * 0.4 * k);
+          ox = Math.round(-s.facing * 3 * k);
+        }
+      } else {
+        this.body.setTexture(tankTextureKey(s.defId, this.colorIndex, this.anim === 'walk' ? this.frame : 0));
+        if (this.anim === 'idle') sy *= 1 + 0.018 * Math.sin(this.time * 2.6); // 呼吸
+        if (this.anim === 'walk' && s.grounded) oy = this.frame ? -1 : 0;
+        if (this.anim === 'aim') rot = -s.facing * 0.07 * Math.min(1, this.animT / 0.15); // 少しのけぞって構える
+        if (this.anim === 'attack' && this.oneShot) {
+          const t = this.oneShot.t / 0.36;
+          ox += Math.round(s.facing * 3 * Math.sin(Math.PI * Math.min(1, t))); // 踏み込み
+          rot = s.facing * 0.08 * Math.sin(Math.PI * Math.min(1, t));
+        }
+        if (this.anim === 'hit' && this.oneShot) {
+          rot = -s.facing * 0.15 * (1 - this.oneShot.t / 0.3); // のけぞる
+          ox += Math.round((Math.random() - 0.5) * 2);
+        }
+      }
+    }
+    this.body.setPosition(Math.round(s.x) + ox, Math.round(s.y) + oy);
+    this.body.setRotation(rot);
+    this.body.setScale(sx, sy);
     this.body.setFlipX(s.facing < 0);
     if (this.flash > 0) {
       this.flash -= dt;
       this.body.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    } else if (!s.alive) {
+      this.body.setTint(0x6a6070).setTintMode(Phaser.TintModes.MULTIPLY);
     } else {
       this.body.setTint(0xffffff).setTintMode(Phaser.TintModes.MULTIPLY);
     }
-    if (!this.wrecked) {
+    if (s.alive && this.barrel.visible !== false) {
       const g = barrelGeometry(s, def);
       const a = (s.angle * Math.PI) / 180;
       const rx = -Math.cos(a) * s.facing * this.recoil;
       const ry = Math.sin(a) * this.recoil;
-      this.barrel.setPosition(Math.round(g.pivotX + rx) + kx, Math.round(g.pivotY + ry) + bob);
+      this.barrel.setPosition(Math.round(g.pivotX + rx) + ox, Math.round(g.pivotY + ry) + oy);
       this.barrel.setRotation(s.facing > 0 ? -a : Math.PI + a);
       this.barrel.setFlipY(s.facing < 0);
     }
@@ -108,6 +198,12 @@ export class TankView {
     g.fillRect(x, y, Math.round((w * this.shownHp) / s.maxHp), 2);
     g.fillStyle(hpCol, 1);
     g.fillRect(x, y, Math.round((w * s.hp) / s.maxHp), 2);
+    if (s.poison) {
+      // 毒：緑のしずく
+      g.fillStyle(0x8aff5a, 1);
+      g.fillCircle(x - 5, y + 1, 2);
+      g.fillTriangle(x - 7, y + 1, x - 3, y + 1, x - 5, y - 3);
+    }
     if (s.buff) {
       // 攻撃強化中：オレンジの▲
       g.fillStyle(0xffb030, 1);

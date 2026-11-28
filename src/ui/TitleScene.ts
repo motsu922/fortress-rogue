@@ -3,7 +3,8 @@ import { audio } from '../audio/audio';
 import { TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
 import { save } from '../meta/store';
-import { barrelTextureKey, tankTextureKey, UNIT_SCALE, weaponOrigin } from '../rendering/sprites';
+import { barrelTextureKey, UNIT_SCALE, unitImage, weaponOrigin } from '../rendering/sprites';
+import { sheetFor } from '../rendering/spriteSheets';
 import { services } from './services';
 import { COLORS, NeonButton, textJP, textPX } from './widgets';
 
@@ -41,7 +42,8 @@ export class TitleScene extends Phaser.Scene {
       const def = TANKS[id];
       const y = 660;
       const k = 3 * UNIT_SCALE;
-      const body = this.add.image(x, y, tankTextureKey(id, team, 0)).setOrigin(0.5, 1).setScale(k).setFlipX(flip);
+      const body = unitImage(this, x, y, id, team, k).setFlipX(flip);
+      const sheetHidesWeapon = !!sheetFor(id) && !sheetFor(id)!.def.weaponLayer;
       const dir = flip ? -1 : 1;
       const bar = this.add
         .image(x + def.barrel.pivotX * 3 * dir, y + def.barrel.pivotY * 3, barrelTextureKey(id, team))
@@ -49,7 +51,7 @@ export class TitleScene extends Phaser.Scene {
         .setScale(k)
         .setFlipY(flip)
         .setRotation(flip ? Math.PI + 0.5 : -0.5);
-      bar.setDepth(0);
+      bar.setDepth(0).setVisible(!sheetHidesWeapon);
       body.setDepth(1);
       this.tweens.add({ targets: [body, bar], y: '-=3', duration: 600 + i * 90, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     });

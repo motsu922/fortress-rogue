@@ -1,8 +1,10 @@
+import Phaser from 'phaser';
 import { PILOT_LIST } from '../data/pilots';
 import type { ItemIconDef } from '../data/pilots';
 import { UNIT_LIST, UNIT_SIZE } from '../data/tanks';
 import type { TankDef, TankId } from '../data/tanks';
-import { drawDowned, drawProjectile, drawRaider, drawUnit, drawWeapon, RES, weaponOriginX } from './characters';
+import { drawDowned, drawProjectile, drawRaider, drawUnit, drawWeapon, RES, UNIT_H, weaponOriginX } from './characters';
+import { sheetFor } from './spriteSheets';
 import { OUTLINE, TEAM_PALETTES } from './palette';
 import type { TeamPalette } from './palette';
 
@@ -10,6 +12,26 @@ import type { TeamPalette } from './palette';
 export const UNIT_SCALE = 1 / RES;
 /** 一覧・ガチャ演出での表示倍率（キャラクターの拡大分を打ち消し、従来の大きさで見せる） */
 export const PORTRAIT_SCALE = UNIT_SCALE / UNIT_SIZE;
+/**
+ * 一覧・HUD用のキャラクター画像。画像素材（スプライトシート）があれば待機の1コマ目、無ければコード描画の絵。
+ * procScale はコード描画の絵に使う倍率（素材のときは同じ高さに見えるよう換算する）。
+ */
+export function unitImage(scene: Phaser.Scene, x: number, y: number, id: TankId, team: number, procScale: number): Phaser.GameObjects.Image {
+  const img = scene.add.image(x, y, tankTextureKey(id, team, 0)).setOrigin(0.5, 1).setScale(procScale);
+  setUnitTexture(img, id, team, procScale);
+  return img;
+}
+/** 既存の画像の見た目をそのユニットに差し替える */
+export function setUnitTexture(img: Phaser.GameObjects.Image, id: TankId, team: number, procScale = UNIT_SCALE) {
+  void team;
+  const sh = sheetFor(id);
+  if (sh) {
+    // 画像素材は陣営の色違いを持たない（必要なら別シートを用意する）
+    img.setTexture(sh.key, sh.anims.idle.row * sh.cols).setOrigin(0.5, sh.def.anchorY ?? 1);
+    img.setScale((procScale * UNIT_H * RES) / sh.def.frameHeight);
+  } else img.setTexture(tankTextureKey(id, team, 0)).setOrigin(0.5, 1).setScale(procScale);
+  return img;
+}
 /** キャラクター画像を枠（maxW×maxH）に収まる倍率で表示する（キャンバスの余白分を見込んで少し大きめ） */
 export function fitIcon(img: { frame: { width: number; height: number }; setScale(s: number): unknown }, maxW: number, maxH: number) {
   img.setScale(Math.min(UNIT_SCALE, (maxW * 1.35) / img.frame.width, (maxH * 1.2) / img.frame.height));
@@ -197,7 +219,7 @@ export function generateMiscTextures(): GeneratedTexture[] {
 }
 
 /** 投射物のドット絵（RES倍の解像度。キー proj_<style>） */
-export const PIXEL_PROJECTILES = ['arrow', 'blade', 'axe', 'rock', 'bomb', 'feather'] as const;
+export const PIXEL_PROJECTILES = ['arrow', 'blade', 'axe', 'rock', 'bomb', 'feather', 'bullet', 'potion'] as const;
 export function generateProjectileTextures(): GeneratedTexture[] {
   return PIXEL_PROJECTILES.map((k) => ({ key: `proj_${k}`, canvas: drawProjectile(k).toCanvas() }));
 }

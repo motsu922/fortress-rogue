@@ -1,0 +1,40 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { clearSheets, DEFAULT_ANIMS, frameAt, projectileImage, projectileLoads, registerProjectile, registerSheet, sheetFor, sheetLoads } from '../src/rendering/spriteSheets';
+
+describe('sprite sheet manifest', () => {
+  afterEach(() => clearSheets());
+
+  it('lists unit sheets, equipment skins and projectiles; ignores broken entries', () => {
+    const m = {
+      units: { storm: { file: 'archer.png', frameWidth: 64, frameHeight: 64 }, broken: { file: 'x.png', frameWidth: 0, frameHeight: 64 } },
+      skins: { guardian: { rei: { file: 'knight_holy.png', frameWidth: 64, frameHeight: 64 } } },
+      projectiles: { arrow: { file: 'arrow.png' } },
+    };
+    const loads = sheetLoads(m);
+    expect(loads.map((l) => l.lookup)).toEqual(['storm', 'guardian@rei']);
+    expect(projectileLoads(m)).toEqual([{ key: 'ext_proj_arrow', file: 'arrow.png', style: 'arrow', scale: 0.5 }]);
+    expect(sheetLoads(null)).toEqual([]);
+  });
+
+  it('falls back from a skin to the class sheet, and to null (code-drawn art) when nothing is supplied', () => {
+    registerSheet('guardian', 'sheet_guardian', { file: 'k.png', frameWidth: 64, frameHeight: 64 }, 512);
+    expect(sheetFor('guardian', 'rei')?.key).toBe('sheet_guardian');
+    registerSheet('guardian@rei', 'sheet_guardian@rei', { file: 'kh.png', frameWidth: 64, frameHeight: 64 }, 512);
+    expect(sheetFor('guardian', 'rei')?.key).toBe('sheet_guardian@rei');
+    expect(sheetFor('storm')).toBeNull();
+    registerProjectile('arrow', 'ext_proj_arrow', 0.5);
+    expect(projectileImage('arrow')?.key).toBe('ext_proj_arrow');
+    expect(projectileImage('bullet')).toBeNull();
+  });
+
+  it('maps time to frames: loops idle/walk, holds the last frame of one-shot animations', () => {
+    registerSheet('storm', 'sheet_storm', { file: 'a.png', frameWidth: 64, frameHeight: 64, animations: { attack: { row: 3, frames: 6, fps: 12 } } }, 512);
+    const sh = sheetFor('storm')!;
+    expect(sh.cols).toBe(8);
+    expect(frameAt(sh, 'idle', 0).index).toBe(0);
+    expect(frameAt(sh, 'idle', 4 / DEFAULT_ANIMS.idle.fps).index).toBe(0); // 1周して戻る
+    expect(frameAt(sh, 'walk', 1 / DEFAULT_ANIMS.walk.fps).index).toBe(8 + 1);
+    expect(frameAt(sh, 'attack', 10)).toEqual({ index: 3 * 8 + 5, done: true });
+    expect(frameAt(sh, 'death', 10).index).toBe(5 * 8 + 3);
+  });
+});

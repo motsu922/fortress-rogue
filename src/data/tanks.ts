@@ -19,8 +19,8 @@ export type MonsterId = 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'o
 /** 役割の分類（HANGARの表示・敵編成の組み立てに使う） */
 export type RoleClass = 'attacker' | 'tank' | 'support' | 'air'
 export type Rarity = 'R' | 'SR' | 'SSR';
-export type BarrelStyle = 'bow' | 'firebow' | 'crossbow' | 'staff' | 'holy' | 'dagger' | 'sword' | 'lance' | 'lute' | 'axe' | 'club' | 'totem' | 'bomb' | 'talon';
-export type ProjectileStyle = 'arrow' | 'blade' | 'orb' | 'axe' | 'rock' | 'bomb' | 'feather';
+export type BarrelStyle = 'bow' | 'firebow' | 'crossbow' | 'staff' | 'holy' | 'dagger' | 'sword' | 'lance' | 'lute' | 'axe' | 'club' | 'totem' | 'bomb' | 'talon' | 'musket' | 'flask' | 'darkstaff';
+export type ProjectileStyle = 'arrow' | 'blade' | 'orb' | 'axe' | 'rock' | 'bomb' | 'feather' | 'bullet' | 'potion';
 
 /** 機体固有の配色（プレイヤー機に適用）。未指定ならチーム色 */
 export interface TankPaletteDef {
@@ -86,6 +86,8 @@ export interface TankDef {
   rallyAura?: { radius: number; attack: number };
   /** 敵専用のモンスター */
   monster?: boolean;
+  /** 旧職業（保存データ互換のため残すが、ガチャ・編成には出さない） */
+  retired?: boolean;
   /** ボス（巨大・その場から動かない） */
   boss?: boolean;
   name: string;
@@ -478,6 +480,262 @@ const VARIANTS: TankDef[] = [
 ];
 
 
+/**
+ * 仲間にできる8職業。内部IDは保存データ互換のため旧名を使う
+ * （guardian=騎士, storm=弓使い, vulcan=魔法使い, vulcan_titan=錬金術師, phantom_mirage=銃士, phantom=盗賊, medic=聖職者, commander=召喚士）。
+ */
+const HUMAN_HITBOX = { w: 12, h: 23 };
+const HEAD: LocalRect[] = [{ x: -3, y: -22, w: 6, h: 6, label: '頭' }];
+const HEROES: TankDef[] = [
+  {
+    id: 'guardian',
+    chassis: 'guardian',
+    rarity: 'R',
+    roleClass: 'tank',
+    name: '騎士',
+    nameEn: 'KNIGHT',
+    role: '防御・壁役',
+    description: '重い鎧と大盾の騎士。守りの壁を築き、そばの仲間への攻撃を和らげる。',
+    maxHp: 1700,
+    firepower: 0.8,
+    armor: 0.85,
+    craterMult: 0.9,
+    moveRange: 70,
+    moveSpeed: 30,
+    climbMaxDeg: 42,
+    delayMult: 1.15,
+    initiative: 40,
+    weapons: ['normal', 'bulwark', 'terrain'],
+    trait: { name: '守護', text: '近く（90以内）の仲間（自分以外）が受けるダメージ -25%' },
+    auraGuard: { radius: 90, mult: 0.75 },
+    jumpMult: 0.8,
+    barrelStyle: 'lance',
+    palette: { dark: '#4a1218', mid: '#8a2028', light: '#c43a3a', hi: '#ffb0a0', accent: '#f0c040', neon: 0xe05a4a },
+    hitbox: { w: 16, h: 24 },
+    weakPoints: HEAD,
+    barrel: { pivotX: 5, pivotY: -12, length: 16 },
+    ratings: { hp: 5, power: 1, mobility: 1, delay: 2 },
+    delayTrait: '重い ×1.15',
+    projectile: 'arrow',
+    weaponNames: { normal: '投げ槍', bulwark: '守りの壁', terrain: '大地割り' },
+  },
+  {
+    id: 'storm',
+    chassis: 'storm',
+    rarity: 'R',
+    name: '弓使い',
+    nameEn: 'ARCHER',
+    role: '精密射撃・遠距離',
+    description: '森の狩人。遠くの敵の頭を射抜く精密な矢と、まとめて降らせる拡散矢を使う。',
+    maxHp: 1100,
+    firepower: 1.08,
+    armor: 1,
+    craterMult: 1,
+    moveRange: 130,
+    moveSpeed: 50,
+    climbMaxDeg: 52,
+    delayMult: 1,
+    initiative: 20,
+    weapons: ['normal', 'rail', 'split'],
+    trait: { name: '鷹の目', text: '頭への会心の倍率 +0.2・自分の矢が受ける風 -15%' },
+    weakPointBonus: 0.2,
+    windScale: 0.85,
+    barrelStyle: 'bow',
+    palette: { dark: '#1a3018', mid: '#345a28', light: '#56883a', hi: '#b8e08a', accent: '#e0b850', neon: 0x8ad860 },
+    hitbox: HUMAN_HITBOX,
+    weakPoints: HEAD,
+    barrel: { pivotX: 4, pivotY: -12, length: 12 },
+    ratings: { hp: 3, power: 3, mobility: 3, delay: 3 },
+    delayTrait: '標準 ×1.00',
+    projectile: 'arrow',
+    weaponNames: { normal: '矢', rail: '狙撃矢', split: '拡散矢' },
+  },
+  {
+    id: 'vulcan',
+    chassis: 'vulcan',
+    rarity: 'R',
+    name: '魔法使い',
+    nameEn: 'MAGE',
+    role: '広範囲・属性魔法',
+    description: '炎と雷を操る魔法使い。大きな火球で広く焼き、雷は近くの敵へ連鎖する。詠唱が長く足は遅い。',
+    maxHp: 1000,
+    firepower: 1.12,
+    armor: 1,
+    craterMult: 1.3,
+    moveRange: 70,
+    moveSpeed: 28,
+    climbMaxDeg: 40,
+    delayMult: 1.25,
+    initiative: 45,
+    weapons: ['normal', 'howitzer', 'thunder'],
+    trait: { name: '魔力障壁', text: '余波・かすりで受けるダメージ -12%' },
+    blastTakenMult: 0.88,
+    jumpMult: 0.8,
+    barrelStyle: 'staff',
+    palette: { dark: '#24103a', mid: '#4a2270', light: '#7a40a8', hi: '#e0b0ff', accent: '#c060ff', neon: 0xb070ff },
+    hitbox: { w: 13, h: 23 },
+    weakPoints: HEAD,
+    barrel: { pivotX: 4, pivotY: -12, length: 14 },
+    ratings: { hp: 3, power: 5, mobility: 1, delay: 1 },
+    delayTrait: '詠唱 ×1.25',
+    projectile: 'orb',
+    weaponNames: { normal: '魔弾', howitzer: '火球', thunder: '雷撃' },
+  },
+  {
+    id: 'vulcan_titan',
+    chassis: 'vulcan',
+    rarity: 'SR',
+    name: '錬金術師',
+    nameEn: 'ALCHEMIST',
+    role: '爆発・状態異常',
+    description: 'ゴーグルと薬瓶の錬金術師。爆薬で地形ごと吹き飛ばし、毒の霧で敵をじわじわ弱らせる。',
+    maxHp: 1050,
+    firepower: 1,
+    armor: 1,
+    craterMult: 1.25,
+    moveRange: 100,
+    moveSpeed: 40,
+    climbMaxDeg: 48,
+    delayMult: 1.05,
+    initiative: 30,
+    weapons: ['normal', 'poison', 'terrain'],
+    trait: { name: '調合の妙', text: 'すべての爆発で岩も削れる' },
+    rockBreaker: true,
+    barrelStyle: 'flask',
+    palette: { dark: '#3a2414', mid: '#6a4424', light: '#9a6a3a', hi: '#e0c090', accent: '#8aff5a', neon: 0x8aff5a },
+    hitbox: HUMAN_HITBOX,
+    weakPoints: HEAD,
+    barrel: { pivotX: 4, pivotY: -12, length: 8 },
+    ratings: { hp: 3, power: 4, mobility: 3, delay: 3 },
+    delayTrait: '×1.05',
+    projectile: 'potion',
+    weaponNames: { normal: '爆薬瓶', poison: '毒霧の瓶', terrain: '大爆薬' },
+  },
+  {
+    id: 'phantom_mirage',
+    chassis: 'phantom',
+    rarity: 'SR',
+    name: '銃士',
+    nameEn: 'MUSKETEER',
+    role: '直線攻撃・貫通',
+    description: 'つば広帽子の銃士。風に流されにくい弾をまっすぐ撃ち込み、壁の向こうまで撃ち抜く。',
+    maxHp: 950,
+    firepower: 1.05,
+    armor: 1,
+    craterMult: 0.9,
+    moveRange: 120,
+    moveSpeed: 46,
+    climbMaxDeg: 52,
+    delayMult: 0.95,
+    initiative: 25,
+    weapons: ['normal', 'rail', 'piercer'],
+    trait: { name: '早撃ち', text: '攻撃の待ち時間 -10%' },
+    weaponDelayMult: 0.9,
+    barrelStyle: 'musket',
+    palette: { dark: '#3a1a14', mid: '#6a2a20', light: '#9a4a30', hi: '#e0a080', accent: '#e8c060', neon: 0xffb040 },
+    hitbox: HUMAN_HITBOX,
+    weakPoints: HEAD,
+    barrel: { pivotX: 4, pivotY: -12, length: 17 },
+    ratings: { hp: 2, power: 4, mobility: 3, delay: 4 },
+    delayTrait: '×0.95',
+    projectile: 'bullet',
+    weaponNames: { normal: '銃撃', rail: '狙撃弾', piercer: '貫通弾' },
+  },
+  {
+    id: 'phantom',
+    chassis: 'phantom',
+    rarity: 'R',
+    name: '盗賊',
+    nameEn: 'THIEF',
+    role: '機動・妨害',
+    description: '影に紛れる盗賊。身軽に駆け回り、足止めの罠で敵の手番を遅らせる。打たれ弱い。',
+    maxHp: 820,
+    firepower: 1,
+    armor: 1,
+    craterMult: 0.9,
+    moveRange: 230,
+    moveSpeed: 84,
+    climbMaxDeg: 62,
+    delayMult: 0.7,
+    initiative: 0,
+    weapons: ['normal', 'snare', 'double'],
+    trait: { name: '疾風', text: '歩いたときの待ち時間が半分' },
+    moveDelayMult: 0.5,
+    jumpMult: 1.35,
+    barrelStyle: 'dagger',
+    palette: { dark: '#121220', mid: '#262636', light: '#404058', hi: '#9a9ab0', accent: '#d03040', neon: 0xd03040 },
+    hitbox: { w: 10, h: 22 },
+    weakPoints: HEAD,
+    barrel: { pivotX: 4, pivotY: -12, length: 9 },
+    ratings: { hp: 1, power: 2, mobility: 5, delay: 5 },
+    delayTrait: '俊敏 ×0.70',
+    projectile: 'blade',
+    weaponNames: { normal: '投げ短剣', snare: '足止めの罠', double: '二連投げ' },
+  },
+  {
+    id: 'medic',
+    chassis: 'medic',
+    rarity: 'R',
+    roleClass: 'support',
+    name: '聖職者',
+    nameEn: 'CLERIC',
+    role: '回復・支援',
+    description: '聖杖を掲げる聖職者。癒しの光で仲間を回復し、祝福で攻撃力を高める。',
+    maxHp: 950,
+    firepower: 0.8,
+    armor: 1,
+    craterMult: 0.9,
+    moveRange: 150,
+    moveSpeed: 56,
+    climbMaxDeg: 55,
+    delayMult: 0.9,
+    initiative: 15,
+    weapons: ['normal', 'repair', 'rally'],
+    trait: { name: '祈り', text: '自分の手番の開始時にHP +5%' },
+    regen: 0.05,
+    jumpMult: 1.1,
+    barrelStyle: 'holy',
+    palette: { dark: '#8a7a5a', mid: '#e0d8c8', light: '#fff8ea', hi: '#ffffff', accent: '#f0c040', neon: 0xffe080 },
+    hitbox: HUMAN_HITBOX,
+    weakPoints: HEAD,
+    barrel: { pivotX: 4, pivotY: -12, length: 13 },
+    ratings: { hp: 2, power: 1, mobility: 4, delay: 4 },
+    delayTrait: '軽快 ×0.90',
+    projectile: 'orb',
+    weaponNames: { normal: '光弾', repair: '癒しの光', rally: '祝福' },
+  },
+  {
+    id: 'commander',
+    chassis: 'commander',
+    rarity: 'SSR',
+    name: '召喚士',
+    nameEn: 'SUMMONER',
+    role: '召喚・持続戦',
+    description: '角飾りの召喚士。契約した幻竜の群れを呼び出して空から焼き払う。契約の加護で少しずつ傷が癒える。',
+    maxHp: 980,
+    firepower: 1.05,
+    armor: 1,
+    craterMult: 1,
+    moveRange: 110,
+    moveSpeed: 44,
+    climbMaxDeg: 50,
+    delayMult: 1,
+    initiative: 25,
+    weapons: ['normal', 'airstrike', 'split'],
+    trait: { name: '契約の加護', text: '自分の手番の開始時にHP +6%' },
+    regen: 0.06,
+    barrelStyle: 'darkstaff',
+    palette: { dark: '#1e0a28', mid: '#441a56', light: '#702a86', hi: '#e090ff', accent: '#b040ff', neon: 0xb040ff },
+    hitbox: HUMAN_HITBOX,
+    weakPoints: HEAD,
+    barrel: { pivotX: 4, pivotY: -12, length: 14 },
+    ratings: { hp: 2, power: 4, mobility: 3, delay: 3 },
+    delayTrait: '×1.00',
+    projectile: 'orb',
+    weaponNames: { normal: '闇の弾', airstrike: '幻竜の群れ', split: '魔の雨' },
+  },
+];
+
 const head = (x: number, y: number, label = '頭'): LocalRect[] => [{ x, y, w: 8, h: 7, label }];
 
 /** 敵として現れるモンスター（性能は対応する職業を下敷きに、見た目と技を変えたもの） */
@@ -652,20 +910,18 @@ function sized(d: TankDef): TankDef {
 
 // 並び順：基本3機体 → 派生機体 → 支援・特殊機（HANGAR・ガチャの表示順）
 export const TANKS: Record<TankId, TankDef> = {
-  storm: BASE.storm,
-  vulcan: BASE.vulcan,
-  phantom: BASE.phantom,
-  ...Object.fromEntries(VARIANTS.map((v) => [v.id, v])),
-  guardian: BASE.guardian,
-  medic: BASE.medic,
-  commander: BASE.commander,
-  striker: BASE.striker,
+  // 8職業（参考シートの並び：騎士・弓使い・魔法使い・錬金術師・銃士・盗賊・聖職者・召喚士）
+  ...Object.fromEntries(HEROES.map((h) => [h.id, h])),
+  // 旧職業（互換のため残す）
+  ...Object.fromEntries(
+    [...VARIANTS.filter((v) => !HEROES.some((h) => h.id === v.id)), BASE.striker].map((v) => [v.id, { ...v, retired: true }]),
+  ),
   ...Object.fromEntries(MONSTERS.map((m) => [m.id, m])),
 } as Record<TankId, TankDef>;
 for (const id of Object.keys(TANKS) as TankId[]) TANKS[id] = sized(TANKS[id]);
 
 /** 仲間にできる冒険者（ガチャ・編成） */
-export const TANK_LIST: TankDef[] = Object.values(TANKS).filter((t) => !t.monster);
+export const TANK_LIST: TankDef[] = Object.values(TANKS).filter((t) => !t.monster && !t.retired);
 /** 敵専用のモンスター */
 export const MONSTER_LIST: TankDef[] = MONSTERS.map((m) => TANKS[m.id]);
 /** すべてのユニット（テクスチャ生成用） */
@@ -678,6 +934,8 @@ export const BOSS: TankDef = MONSTER_LIST.find((m) => m.boss)!;
 export const ENEMY_FLYER: TankDef = MONSTER_LIST.find((m) => m.flying)!;
 /** 基本3機体（敵機・タイトル表示用） */
 export const BASE_TANKS: TankDef[] = [TANKS.storm, TANKS.vulcan, TANKS.phantom];
+/** 旧職業を引き継ぐ先（保存データの移行用） */
+export const RETIRED_TO: Partial<Record<TankId, TankId>> = { storm_blaze: 'storm', storm_zenith: 'guardian', vulcan_meteor: 'vulcan', phantom_nocturne: 'phantom', striker: 'commander' };
 /** 支援・特殊機（敵チームにも混ざる） */
 export const SUPPORT_TANKS: TankDef[] = [TANKS.guardian, TANKS.medic, TANKS.commander, TANKS.striker];
 

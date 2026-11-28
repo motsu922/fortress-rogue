@@ -14,6 +14,7 @@ import { WEAPONS } from '../data/weapons';
 import { Effects } from '../effects/effects';
 import { TerrainPainter } from '../rendering/terrainRenderer';
 import { FX_ATLAS, UNIT_SCALE } from '../rendering/sprites';
+import { projectileImage } from '../rendering/spriteSheets';
 import { TankView } from '../rendering/tankView';
 import { Material } from '../terrain/terrain';
 import { AiController } from './aiController';
@@ -369,6 +370,7 @@ export class BattleScene extends Phaser.Scene {
     const active = this.battle.active;
     this.views.forEach((v, i) => {
       const t = this.battle.tanks[i];
+      v.aiming = this.aiming;
       v.sync(realDt, this.battle.phase === 'aiming' && active?.id === t.id);
       if (t.alive && this.battle.defOf(t).flying) this.effects.thruster(t.x - t.facing * 12, t.y - 4);
       else if (v.moving && t.grounded) this.effects.dust(t.x, t.y, t.facing);
@@ -390,8 +392,10 @@ export class BattleScene extends Phaser.Scene {
       const style = this.battle.defOf(this.battle.tanks[p.ownerId]).projectile ?? 'orb';
       if (!v) {
         // 矢・刃・斧・岩・爆弾・羽根はドット絵、魔法は光球（分裂した子弾は小さな光）
-        const core =
-          style !== 'orb' && p.generation === 0
+        const ext = p.generation === 0 ? projectileImage(style) : null;
+        const core = ext
+          ? this.add.image(p.x, p.y, ext.key).setDepth(32).setScale(ext.scale)
+          : style !== 'orb' && p.generation === 0
             ? this.add.image(p.x, p.y, `proj_${style}`).setDepth(32).setScale(UNIT_SCALE)
             : this.add.image(p.x, p.y, FX_ATLAS, 'fx_shell').setTint(0xffffff).setScale(p.generation ? 0.6 : 0.85).setDepth(32);
         v = {
@@ -405,7 +409,7 @@ export class BattleScene extends Phaser.Scene {
       }
       v.core.setPosition(p.x, p.y);
       if (p.generation === 0 && (style === 'blade' || style === 'axe')) v.core.rotation += 0.5 * (p.vx < 0 ? -1 : 1);
-      else if (p.generation === 0 && (style === 'rock' || style === 'bomb')) v.core.rotation += 0.12 * (p.vx < 0 ? -1 : 1);
+      else if (p.generation === 0 && (style === 'rock' || style === 'bomb' || style === 'potion')) v.core.rotation += 0.12 * (p.vx < 0 ? -1 : 1);
       else v.core.setRotation(Math.atan2(p.vy, p.vx));
       v.glow.setPosition(p.x, p.y).setAlpha(0.75 + Math.random() * 0.25);
       if (this.hitStop <= 0) {
@@ -551,6 +555,8 @@ export class BattleScene extends Phaser.Scene {
     // 空爆を呼んだユニットに合わせて、飛竜かグリフィンの群れが横切る
     const key = this.lastShooterDef === 'griffin' ? 'raider_griffin' : 'jet';
     const plane = this.add.image(x - 400, y, key).setDepth(80).setScale(1.5 * UNIT_SCALE);
+    // 召喚士の幻竜は紫に透ける
+    if (this.lastShooterDef === 'commander') plane.setTint(0xc080ff).setAlpha(0.85);
     const glow = this.add.image(x - 400, y, FX_ATLAS, 'fx_glow').setDepth(79).setTint(0xff8040).setBlendMode(blend.glow).setScale(0.6);
     this.tweens.add({ targets: [plane, glow], x: x + 400, duration: 1300, ease: 'Linear', onComplete: () => (plane.destroy(), glow.destroy()) });
   }
@@ -673,6 +679,18 @@ export class BattleScene extends Phaser.Scene {
         this.shake(3, 100);
         break;
       }
+      case 'status': {
+        const t = this.tank(e.unitId);
+        if (e.kind === 'poison') {
+          this.popup({ x: t.x, y: t.y - 54, text: `毒（${e.value}ターン）`, color: 0x8aff5a });
+          this.effects.splitBurst(t.x, t.y - 10, 0x8aff5a);
+        } else {
+          this.popup({ x: t.x, y: t.y - 54, text: `足止め +${e.value}`, color: 0xc080ff });
+          this.effects.splitBurst(t.x, t.y - 4, 0xc080ff);
+        }
+        audio.split();
+        break;
+      }
       case 'chain': {
         this.effects.lightning(e.x, e.y, e.tx, e.ty, 0xb0a0ff);
         services.bg?.flash(0.6);
@@ -682,8 +700,8 @@ export class BattleScene extends Phaser.Scene {
       case 'damage': {
         const t = this.tank(e.unitId);
         this.views[e.unitId].hit();
-        const labels = { blast: '余波', near: 'かすった', direct: '命中!', weak: '会心!', chain: '雷撃' } as const;
-        const colors = { blast: 0xb8c0e0, near: 0xffd24d, direct: 0xff8a3d, weak: 0xff4df0, chain: 0xb0a0ff } as const;
+        const labels = { blast: '余波', near: 'かすった', direct: '命中!', weak: '会心!', chain: '雷撃', poison: '毒' } as const;
+        const colors = { blast: 0xd8c8a8, near: 0xffd24d, direct: 0xff8a3d, weak: 0xffe060, chain: 0xb0a0ff, poison: 0x8aff5a } as const;
         this.popup({ x: t.x, y: t.y - 26, text: `-${e.amount}`, color: colors[e.hitType], big: e.hitType === 'weak' || e.hitType === 'direct' });
         if (e.hitType !== 'weak') this.popup({ x: t.x, y: t.y - 40, text: labels[e.hitType], color: colors[e.hitType] });
         audio.hit();

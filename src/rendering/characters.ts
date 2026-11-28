@@ -43,7 +43,7 @@ const WHITE = '#f4f2ff';
 const FLESH_SHADOW = '#d89a80';
 
 export interface HumanLook {
-  hat: 'hood' | 'wizard' | 'ninja' | 'helmet' | 'beret' | 'ranger' | 'crown' | 'tall' | 'veil' | 'hoodDark' | 'none';
+  hat: 'hood' | 'wizard' | 'ninja' | 'helmet' | 'beret' | 'ranger' | 'crown' | 'tall' | 'veil' | 'hoodDark' | 'none' | 'tricorn' | 'goggles' | 'horns';
   hair: string;
   /** 髪型 */
   hairStyle?: 'short' | 'long' | 'spiky' | 'pony';
@@ -61,6 +61,8 @@ export interface HumanLook {
   /** 服の差し色（革・布） */
   trim?: string;
   eyes?: string;
+  /** 腰の薬瓶（錬金術師） */
+  potions?: boolean;
 }
 
 /** 3/4向き（右向き）の顔 */
@@ -145,6 +147,14 @@ function drawHuman(d: Painter, c: TeamPalette, frame: number, look: HumanLook) {
     d.fill((s) => s.ellipse(bx + 12, neckY + 2, 4, 3), look.trim ?? LEATHER, { gloss: true });
   }
   if (capeCol) d.fill((s) => s.line(bx - 4, G - 5, bx + 2, G - 7, 0.5), GOLD, { flat: true });
+  if (look.potions)
+    for (const [px, col] of [
+      [bx + 1, '#8aff5a'],
+      [bx + 5, '#ff7a3a'],
+    ] as const) {
+      d.fill((s) => s.ellipse(px, G - 13, 2.2, 2.6), col, { gloss: true });
+      d.fill((s) => s.rect(px - 0.5, G - 17, 1.5, 2), '#c8b090', { flat: true });
+    }
   if (look.armor) {
     d.fill((s) => s.poly([[bx, neckY - 1], [bx + 14, neckY - 1], [bx + 15, G - 20], [bx - 1, G - 20]]), STEEL);
     d.fill((s) => s.ellipse(bx + 2, neckY + 2, 5, 3.5), lift(STEEL, 0.15), { gloss: true }); // 肩当て
@@ -257,6 +267,29 @@ function drawHuman(d: Painter, c: TeamPalette, frame: number, look: HumanLook) {
         s.rect(hx - 7, hy + 3, 8, 16);
       }, WHITE);
       d.fill((s) => s.rect(hx - 6, hy - 1, 15, 2), GOLD, { noEdge: true });
+      break;
+    case 'tricorn': {
+      // つば広帽子（銃士）
+      d.fill((s) => {
+        s.ellipse(hx + 4, hy + 1, 14, 3);
+        s.poly([[hx - 3, hy], [hx + 11, hy], [hx + 9, hy - 7], [hx + 4, hy - 5], [hx - 1, hy - 7]]);
+      }, '#4a2a1a');
+      d.fill((s) => s.rect(hx - 2, hy - 2, 13, 2), c.dark, { noEdge: true });
+      break;
+    }
+    case 'goggles':
+      // 額のゴーグル（錬金術師）
+      d.fill((s) => s.rect(hx - 4, hy + 1, 17, 2), '#5a3a20');
+      d.fill((s) => s.ellipse(hx + 4, hy + 1, 3, 2.6), '#c8a050', { gloss: true });
+      d.fill((s) => s.ellipse(hx + 10, hy + 1, 3, 2.6), '#c8a050', { gloss: true });
+      d.fill((s) => s.ellipse(hx + 4, hy + 1, 1.6, 1.4), '#9af0c0', { flat: true });
+      d.fill((s) => s.ellipse(hx + 10, hy + 1, 1.6, 1.4), '#9af0c0', { flat: true });
+      break;
+    case 'horns':
+      // 曲がった角（召喚士）
+      d.fill((s) => s.poly([[hx - 1, hy + 1], [hx - 6, hy - 5], [hx - 4, hy - 12], [hx - 1, hy - 7], [hx + 2, hy - 1]]), '#3a2440');
+      d.fill((s) => s.poly([[hx + 7, hy - 1], [hx + 10, hy - 8], [hx + 14, hy - 11], [hx + 12, hy - 5], [hx + 10, hy + 1]]), '#4a2e52');
+      d.fill((s) => s.ellipse(hx + 4, hy - 1, 1.6, 1.6), c.accent, { gloss: true }); // 額の宝石
       break;
     case 'none':
       break;
@@ -710,18 +743,18 @@ type Look =
   | { type: 'dragon' };
 
 const LOOKS: Record<TankId, Look> = {
-  storm: { type: 'human', look: { hat: 'hood', hair: '#7a4a24', cape: '#3f6a3a', quiver: true, trim: LEATHER, pants: '#5a4430' } },
-  vulcan: { type: 'human', look: { hat: 'wizard', hair: '#d8d8e4', hairStyle: 'long', robe: true, beard: true, eyes: '#2a3a7a' } },
-  phantom: { type: 'human', look: { hat: 'ninja', hair: '#24242e', hairStyle: 'pony', pants: '#2a2a3a', trim: '#3a3a4a' } },
+  storm: { type: 'human', look: { hat: 'hood', hair: '#7a4a24', cape: 'team', quiver: true, trim: LEATHER, pants: '#4a3a28' } },
+  vulcan: { type: 'human', look: { hat: 'wizard', hair: '#a070d8', hairStyle: 'long', robe: true, eyes: '#6a2aa0' } },
+  phantom: { type: 'human', look: { hat: 'hoodDark', hair: '#14141e', cape: '#1a1a2a', scarf: true, pants: '#1e1e2e', trim: '#2a2a3e' } },
   storm_blaze: { type: 'human', look: { hat: 'none', hair: '#e0502a', hairStyle: 'spiky', cape: 'team', quiver: true, eyes: '#8a2a10' } },
-  vulcan_titan: { type: 'human', look: { hat: 'hood', hair: '#6a4a2a', robe: true, beard: '#7a5432', cape: '#5a4a32', skin: '#e0b088', eyes: '#3a5a2a' } },
-  phantom_mirage: { type: 'human', look: { hat: 'ranger', hair: '#e8d8a0', hairStyle: 'long', quiver: true, pants: '#3a4a3a', cape: '#3f6a3a' } },
+  vulcan_titan: { type: 'human', look: { hat: 'goggles', hair: '#d08a3a', hairStyle: 'spiky', trim: '#6a4424', pants: '#4a3420', potions: true, eyes: '#2a6a3a' } },
+  phantom_mirage: { type: 'human', look: { hat: 'tricorn', hair: '#4a2a18', cape: 'team', trim: '#5a3420', pants: '#3a2a20', eyes: '#3a2010' } },
   storm_zenith: { type: 'human', look: { hat: 'crown', hair: '#f4d060', hairStyle: 'spiky', cape: '#c02a3a', armor: true, eyes: '#2a5aa0' } },
   vulcan_meteor: { type: 'human', look: { hat: 'tall', hair: '#eeeef8', hairStyle: 'long', robe: true, beard: true, eyes: '#6a2a9a' } },
   phantom_nocturne: { type: 'human', look: { hat: 'hoodDark', hair: '#14141e', cape: '#1a1a2a', pants: '#1e1e2e', trim: '#2a2a3e' } },
-  guardian: { type: 'human', look: { hat: 'helmet', hair: '#6a4a2a', armor: true, shield: true, cape: 'team', pants: '#4a4a5a' } },
-  medic: { type: 'human', look: { hat: 'veil', hair: '#f4e4b0', hairStyle: 'long', robe: true, halo: true, eyes: '#3a7a6a' } },
-  commander: { type: 'human', look: { hat: 'beret', hair: '#b0602a', hairStyle: 'short', lute: true, cape: 'team', trim: '#c08848' } },
+  guardian: { type: 'human', look: { hat: 'helmet', hair: '#6a4a2a', armor: true, shield: true, cape: 'team', pants: '#3a3a4a' } },
+  medic: { type: 'human', look: { hat: 'veil', hair: '#f4e0a0', hairStyle: 'long', robe: true, eyes: '#3a7a9a' } },
+  commander: { type: 'human', look: { hat: 'horns', hair: '#8a3ab0', hairStyle: 'long', robe: true, cape: 'team', eyes: '#d040ff' } },
   striker: { type: 'wyvern' },
   goblin_archer: { type: 'goblin', look: { kind: 'archer' } },
   goblin_bomber: { type: 'goblin', look: { kind: 'bomber' } },
@@ -902,6 +935,30 @@ export function drawWeapon(def: TankDef, pal: TeamPalette): Pix {
       d.dot(len + 1, y - 12, '#ffd84d');
       d.dot(len, y - 12, '#ff6a3d');
       break;
+    case 'musket':
+      // 銃：木の銃床・真鍮の金具・長い銃身
+      d.fill((s) => s.poly([[0, y - 1], [8, y - 2], [10, y + 2], [3, y + 5], [0, y + 4]]), '#7a4a26');
+      d.fill((s) => s.rect(8, y - 2.5, len - 8, 3), '#4a4a58', { gloss: true });
+      d.fill((s) => s.rect(8, y + 0.5, len * 0.55, 2), '#8a5a30');
+      d.fill((s) => s.rect(9, y - 3, 3, 1.5), GOLD, { flat: true });
+      d.fill((s) => s.rect(len - 2, y - 3.5, 2, 1.5), GOLD, { flat: true });
+      break;
+    case 'flask':
+      // 錬金術師の薬瓶（緑に光る液体）
+      d.fill((s) => s.ellipse(len - 1, y + 1, 5, 5), '#d8f0e0', { gloss: true });
+      d.fill((s) => s.ellipse(len - 1, y + 2.5, 3.8, 3), pal.accent, { gloss: true });
+      d.fill((s) => s.rect(len - 2.5, y - 6, 3, 3), '#c8b090');
+      d.fill((s) => s.rect(len - 3, y - 7, 4, 1.5), '#8a5a30', { flat: true });
+      break;
+    case 'darkstaff':
+      // 召喚士の杖：ねじれた柄・三日月・紫の宝珠
+      d.fill((s) => s.line(2, y, len - 5, y, 1.3), '#3a2440');
+      d.fill((s) => {
+        s.ellipse(len - 2, y, 6, 6);
+        s.ellipse(len, y - 1, 5, 5, false);
+      }, GOLD, { gloss: true });
+      d.fill((s) => s.ellipse(len - 3, y, 2.8, 2.8), pal.accent, { gloss: true });
+      break;
     case 'talon':
       // グリフィン：狙いの向きに光る羽根
       d.fill((s) => s.poly([[2, y], [len - 2, y - 3], [len + 2, y], [len - 2, y + 3]]), pal.light, { flat: true });
@@ -912,7 +969,7 @@ export function drawWeapon(def: TankDef, pal: TeamPalette): Pix {
 }
 
 // ---------- 投射物 ----------
-export function drawProjectile(kind: 'arrow' | 'blade' | 'axe' | 'rock' | 'bomb' | 'feather'): Pix {
+export function drawProjectile(kind: 'arrow' | 'blade' | 'axe' | 'rock' | 'bomb' | 'feather' | 'bullet' | 'potion'): Pix {
   switch (kind) {
     case 'arrow': {
       const d = new BasePainter(28, 10);
@@ -952,6 +1009,20 @@ export function drawProjectile(kind: 'arrow' | 'blade' | 'axe' | 'rock' | 'bomb'
       d.fill((s) => s.rect(6, 3, 4, 2), '#7a7088');
       d.dot(10, 1, '#ffd84d');
       d.dot(9, 2, '#d8b070');
+      d.p.outlineEdge();
+      return d.p;
+    }
+    case 'bullet': {
+      const d = new BasePainter(14, 6);
+      d.fill((s) => s.poly([[1, 1], [9, 1], [13, 3], [9, 5], [1, 5]]), '#c8a060', { gloss: true });
+      d.p.outlineEdge();
+      return d.p;
+    }
+    case 'potion': {
+      const d = new BasePainter(14, 18);
+      d.fill((s) => s.ellipse(7, 11, 5.5, 5.5), '#d8f0e0', { gloss: true });
+      d.fill((s) => s.ellipse(7, 12.5, 4.2, 3.6), '#7aff4a', { gloss: true });
+      d.fill((s) => s.rect(5, 2, 4, 4), '#c8b090');
       d.p.outlineEdge();
       return d.p;
     }

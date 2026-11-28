@@ -476,6 +476,18 @@ export class Battle {
       if (t.hp <= 0) {
         if (t.team !== owner.team) owner.stats.kills++;
         this.destroy(t, 'hp');
+        continue;
+      }
+      // 状態異常（敵にだけ）
+      if (t.team !== owner.team && r.hitType !== 'chain') {
+        if (wh.poison) {
+          t.poison = { turns: wh.poison.turns, damage: wh.poison.damage, sourceId: owner.id };
+          this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'poison', value: wh.poison.turns, x: t.x, y: t.y });
+        }
+        if (wh.snare) {
+          t.nextTime += wh.snare.delay;
+          this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'snare', value: wh.snare.delay, x: t.x, y: t.y });
+        }
       }
     }
     this.applySupport(owner, wh, col.x, col.y);
@@ -565,6 +577,18 @@ export class Battle {
     this.moveInput = 0;
     this.actionFired = false;
     this.phase = 'aiming';
+    // 毒：手番の開始時にダメージ（毒ではHP1未満にならない）
+    if (t.poison) {
+      const amount = Math.min(t.poison.damage, t.hp - 1);
+      if (amount > 0) {
+        t.hp -= amount;
+        t.stats.damageTaken += amount;
+        const src = this.tanks[t.poison.sourceId];
+        if (src && src.team !== t.team) src.stats.damageDealt += amount;
+        this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: t.poison.sourceId, amount, hitType: 'poison', x: t.x, y: t.y - 10, hpAfter: t.hp });
+      }
+      if (--t.poison.turns <= 0) t.poison = undefined;
+    }
     // 手番開始時の特性：応急修理・号令
     const def = this.defOf(t);
     if (def.regen && t.hp < t.maxHp) {
@@ -597,7 +621,7 @@ export class Battle {
   stateHash(): string {
     const parts: (string | number)[] = [this.tick, this.turn, this.wind, this.phase, this.terrain.hash()];
     for (const t of this.tanks) {
-      parts.push(t.x.toFixed(3), t.y.toFixed(3), t.hp, t.alive ? 1 : 0, t.nextTime);
+      parts.push(t.x.toFixed(3), t.y.toFixed(3), t.hp, t.alive ? 1 : 0, t.nextTime, t.poison ? `${t.poison.turns}` : '-');
     }
     return parts.join('|');
   }

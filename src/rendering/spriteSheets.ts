@@ -1,0 +1,119 @@
+/**
+ * 外部の画像素材（スプライトシート）の定義と登録。
+ * `public/sprites/manifest.json` に書かれた PNG を起動時に読み込み、あればコード描画のドット絵の代わりに使う。
+ * 書式は docs/SPRITE_SPEC.md を参照。素材が無い職業・モンスターは従来どおりコードで描いた絵で動く。
+ */
+
+/** アニメーションの種類（参考シートの並び：待機・移動・照準/構え・射撃/発動・被弾・撃破） */
+export type AnimName = 'idle' | 'walk' | 'aim' | 'attack' | 'hit' | 'death';
+export const ANIM_NAMES: AnimName[] = ['idle', 'walk', 'aim', 'attack', 'hit', 'death'];
+
+export interface AnimDef {
+  /** シートの何行目か（0始まり） */
+  row: number;
+  /** コマ数 */
+  frames: number;
+  /** 1秒あたりのコマ数 */
+  fps: number;
+  /** 繰り返すか（false なら最後のコマで止まる） */
+  loop?: boolean;
+}
+
+/** 既定の行構成：待機4（ループ）・移動4・構え4・発動8・被弾3・撃破4 */
+export const DEFAULT_ANIMS: Record<AnimName, AnimDef> = {
+  idle: { row: 0, frames: 4, fps: 6, loop: true },
+  walk: { row: 1, frames: 4, fps: 10, loop: true },
+  aim: { row: 2, frames: 4, fps: 10, loop: false },
+  attack: { row: 3, frames: 8, fps: 18, loop: false },
+  hit: { row: 4, frames: 3, fps: 12, loop: false },
+  death: { row: 5, frames: 4, fps: 8, loop: false },
+};
+
+export interface SheetDef {
+  /** sprites/ からの相対パス */
+  file: string;
+  frameWidth: number;
+  frameHeight: number;
+  /** 1コマの何割の高さに足元があるか（上端0〜下端1、既定1） */
+  anchorY?: number;
+  /** 表示倍率（戦闘座標）。省略時は当たり判定の高さの1.6倍に合わせる */
+  scale?: number;
+  /** アニメーションの行構成（省略した動作は既定値） */
+  animations?: Partial<Record<AnimName, AnimDef>>;
+  /** 手持ち武器を別レイヤーで重ねて照準の角度に回すか（既定 false：武器は絵に含める） */
+  weaponLayer?: boolean;
+}
+
+export interface SpriteManifest {
+  /** 職業・モンスターID → シート */
+  units?: Record<string, SheetDef>;
+  /** 装備ごとの見た目違い：職業ID → 装備ID → シート */
+  skins?: Record<string, Record<string, SheetDef>>;
+  /** 弾の画像：弾の種類（arrow, bullet, potion, orb …）→ 画像 */
+  projectiles?: Record<string, { file: string; scale?: number }>;
+}
+
+export interface LoadedSheet {
+  key: string;
+  def: SheetDef;
+  anims: Record<AnimName, AnimDef>;
+  /** シートの横のコマ数（テクスチャの幅 / frameWidth） */
+  cols: number;
+}
+
+const sheets = new Map<string, LoadedSheet>();
+const projectiles = new Map<string, { key: string; scale: number }>();
+
+/** 読み込み対象の一覧（ローダーに渡す）。不正な項目は捨てる */
+export function sheetLoads(m: SpriteManifest | null | undefined): { key: string; file: string; frameWidth: number; frameHeight: number; lookup: string; def: SheetDef }[] {
+  const out: { key: string; file: string; frameWidth: number; frameHeight: number; lookup: string; def: SheetDef }[] = [];
+  if (!m || typeof m !== 'object') return out;
+  const ok = (d: SheetDef | undefined): d is SheetDef => !!d && typeof d.file === 'string' && d.frameWidth > 0 && d.frameHeight > 0;
+  for (const [unit, d] of Object.entries(m.units ?? {})) if (ok(d)) out.push({ key: `sheet_${unit}`, file: d.file, frameWidth: d.frameWidth, frameHeight: d.frameHeight, lookup: unit, def: d });
+  for (const [unit, bySkin] of Object.entries(m.skins ?? {}))
+    for (const [skin, d] of Object.entries(bySkin ?? {})) if (ok(d)) out.push({ key: `sheet_${unit}@${skin}`, file: d.file, frameWidth: d.frameWidth, frameHeight: d.frameHeight, lookup: `${unit}@${skin}`, def: d });
+  return out;
+}
+
+export function projectileLoads(m: SpriteManifest | null | undefined): { key: string; file: string; style: string; scale: number }[] {
+  if (!m?.projectiles) return [];
+  return Object.entries(m.projectiles)
+    .filter(([, p]) => p && typeof p.file === 'string')
+    .map(([style, p]) => ({ key: `ext_proj_${style}`, file: p.file, style, scale: p.scale ?? 0.5 }));
+}
+
+export function registerSheet(lookup: string, key: string, def: SheetDef, textureWidth: number) {
+  const anims = { ...DEFAULT_ANIMS };
+  for (const n of ANIM_NAMES) if (def.animations?.[n]) anims[n] = { ...DEFAULT_ANIMS[n], ...def.animations[n] };
+  sheets.set(lookup, { key, def, anims, cols: Math.max(1, Math.floor(textureWidth / def.frameWidth)) });
+}
+
+export function registerProjectile(style: string, key: string, scale: number) {
+  projectiles.set(style, { key, scale });
+}
+
+/** そのユニット（装備込み）の画像素材。無ければ null（コード描画を使う） */
+export function sheetFor(unitId: string, skinId?: string | null): LoadedSheet | null {
+  return (skinId ? sheets.get(`${unitId}@${skinId}`) : undefined) ?? sheets.get(unitId) ?? null;
+}
+
+/** 弾の画像素材。無ければ null */
+export function projectileImage(style: string): { key: string; scale: number } | null {
+  return projectiles.get(style) ?? null;
+}
+
+/** アニメーションの経過時間 → コマ番号（シート内の通し番号） */
+export function frameAt(sheet: LoadedSheet, anim: AnimName, t: number): { index: number; done: boolean } {
+  const a = sheet.anims[anim];
+  const n = Math.max(1, a.frames);
+  const raw = Math.floor(t * a.fps);
+  const done = !a.loop && raw >= n;
+  const f = a.loop ? raw % n : Math.min(n - 1, raw);
+  return { index: a.row * sheet.cols + f, done };
+}
+
+/** テスト用：登録を消す */
+export function clearSheets() {
+  sheets.clear();
+  projectiles.clear();
+}

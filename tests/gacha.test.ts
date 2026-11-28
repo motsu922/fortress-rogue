@@ -119,8 +119,9 @@ describe('loadout', () => {
     const a = new Battle(setup('rei'));
     const b = new Battle(setup('rei'));
     expect(a.stateHash()).toBe(b.stateHash());
-    expect(a.hitTableFor(a.tanks[0]).weakPoint).toBeCloseTo(1.7);
-    expect(new Battle(setup()).hitTableFor(a.tanks[0]).weakPoint).toBeCloseTo(1.5);
+    // 弓使いの「鷹の目」+0.2 に装備の +0.2 が加わる
+    expect(a.hitTableFor(a.tanks[0]).weakPoint).toBeCloseTo(1.9);
+    expect(new Battle(setup()).hitTableFor(a.tanks[0]).weakPoint).toBeCloseTo(1.7);
     expect(a.tanks[0].maxHp).toBe(TANKS.storm.maxHp);
   });
 });

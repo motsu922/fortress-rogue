@@ -7,7 +7,7 @@ import { WIND_MAX } from '../data/balance';
 import { TANKS, weaponLabel } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import { PILOTS } from '../data/pilots';
-import { fitIcon, tankTextureKey, UNIT_SCALE } from '../rendering/sprites';
+import { fitIcon, setUnitTexture, tankTextureKey, UNIT_SCALE } from '../rendering/sprites';
 import type { BattleScene } from './BattleScene';
 import { services } from './services';
 import { settings } from './settings';
@@ -252,7 +252,7 @@ export class HudScene extends Phaser.Scene {
     const pilot = t.pilotId ? PILOTS[t.pilotId] : null;
     const ci = Math.min(2, t.team);
     const big = h > 30;
-    const icon = this.add.image(x + (big ? 22 : 12), y + h / 2 + (big ? 8 : 5), tankTextureKey(t.defId, ci, 0)).setOrigin(0.5, 1);
+    const icon = setUnitTexture(this.add.image(x + (big ? 22 : 12), y + h / 2 + (big ? 8 : 5), tankTextureKey(t.defId, ci, 0)), t.defId, ci);
     fitIcon(icon, big ? 40 : 22, big ? 40 : 20);
     // 表示はキャラクター（職業）名。装備品は名前の後ろに小さく
     const label = big ? `${t.name}  ${def.name}${pilot ? `（${pilot.name}）` : ''}` : `${t.name} ${def.name}`;
@@ -479,7 +479,7 @@ export class HudScene extends Phaser.Scene {
       g.fillCircle(cx, 96, 23);
       g.lineStyle(i === 0 ? 3 : 2, i === 0 ? GOLD : TEAM_HP[ci], i === 0 ? 1 : 0.8);
       g.strokeCircle(cx, 96, 23);
-      o.icon.setVisible(true).setTexture(tankTextureKey(t.defId, ci, 0)).setFlipX(t.team !== PLAYER_TEAM);
+      setUnitTexture(o.icon.setVisible(true), t.defId, ci).setFlipX(t.team !== PLAYER_TEAM);
       fitIcon(o.icon, 40, 36);
       o.label.setText(i === 0 ? '今' : `+${Math.round(e.time - fc[0].time)}`).setColor(css(i === 0 ? COLORS.yellow : TEAM_NAME[ci]));
     });

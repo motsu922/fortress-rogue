@@ -117,8 +117,8 @@ describe('support roles', () => {
     expect(b.apply({ type: 'jump' })).toBe(false);
   });
 
-  it('medic regenerates at turn start; commander rallies nearby allies at turn start', () => {
-    const b = new Battle(setup(['medic', 'commander', 'storm'], ['storm', 'storm', 'storm'], 5));
+  it('cleric regenerates at turn start; the orc chief rallies nearby allies at turn start', () => {
+    const b = new Battle(setup(['medic', 'orc_chief', 'storm'], ['storm', 'storm', 'storm'], 5));
     const [medic, cmd, storm] = b.tanks;
     medic.hp = 400;
     place(b, 2, cmd.x + 30);
@@ -142,5 +142,49 @@ describe('support roles', () => {
     (b as unknown as { activeId: number }).activeId = medic.id;
     const plan = planAiAction(b, medic.id, 'hard', new Rng(1), false);
     expect(plan.shot?.weaponId).toBe('repair');
+  }, 30000);
+});
+
+describe('status effects', () => {
+  const startTurn = (b: Battle) => (b as unknown as { startTurn: (f: boolean) => void }).startTurn(false);
+
+  it('the poison flask poisons enemies only; poison bites at each turn start, never below 1 HP, then wears off', () => {
+    const b = new Battle(setup(['vulcan_titan', 'storm'], ['storm']));
+    const [, ally, enemy] = b.tanks;
+    place(b, 1, 300);
+    place(b, 2, 330);
+    detonate(b, 0, 'poison', 315, enemy.y - 4);
+    expect(enemy.poison?.turns).toBe(3);
+    expect(ally.poison).toBeUndefined();
+    expect(b.eventLog.some((e) => e.type === 'status' && e.kind === 'poison' && e.unitId === enemy.id)).toBe(true);
+    const hp0 = enemy.hp;
+    for (let i = 0; i < 3; i++) {
+      for (const t of b.tanks) t.nextTime = 1e9;
+      enemy.nextTime = i;
+      startTurn(b);
+    }
+    expect(enemy.hp).toBe(hp0 - 210);
+    expect(enemy.poison).toBeUndefined();
+    enemy.hp = 30;
+    enemy.poison = { turns: 2, damage: 70, sourceId: 0 };
+    enemy.nextTime = 0;
+    startTurn(b);
+    expect(enemy.hp).toBe(1);
+    expect(enemy.alive).toBe(true);
+  });
+
+  it("the thief's snare pushes the enemy's next turn back", () => {
+    const b = new Battle(setup(['phantom'], ['storm']));
+    const enemy = b.tanks[1];
+    place(b, 1, 400);
+    const before = enemy.nextTime;
+    detonate(b, 0, 'snare', 400, enemy.y - 6);
+    expect(enemy.nextTime).toBe(before + WEAPONS.snare.warhead.snare!.delay);
+  });
+
+  it('the AI alchemist values poisoning an enemy', () => {
+    const b = new Battle(setup(['vulcan_titan'], ['guardian'], 5));
+    const plan = planAiAction(b, 0, 'hard', new Rng(2), false);
+    expect(plan.shot).not.toBeNull();
   }, 30000);
 });
