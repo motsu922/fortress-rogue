@@ -6,8 +6,18 @@ import { TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
 import { LIMIT_BREAK_MAX } from '../combat/loadout';
 
+export const TEAM_SIZE = 3;
+
+/** 編成の1枠（機体は同型を複数枠で使える。パイロットは1人1枠、空きも可） */
+export interface TeamSlot {
+  tank: TankId;
+  pilot: PilotId | null;
+}
+
 /** プレイヤーの所持状況（シリアライズ可能なプレーンオブジェクト） */
 export interface SaveData {
+  /** 3台チームの編成 */
+  team: TeamSlot[];
   version: 1;
   coins: number;
   tanks: Partial<Record<TankId, number>>; // 所持数（1 = 入手, 2以上 = 限界突破）
@@ -22,6 +32,11 @@ export interface SaveData {
 export function newSave(): SaveData {
   return {
     version: 1,
+    team: [
+      { tank: 'storm', pilot: 'hal' },
+      { tank: 'storm', pilot: null },
+      { tank: 'storm', pilot: null },
+    ],
     coins: GACHA.startCoins,
     tanks: { storm: 1 },
     pilots: { hal: 1 },
@@ -47,8 +62,21 @@ export function sanitizeSave(raw: unknown): SaveData {
   if (!pilots.hal) pilots.hal = 1;
   const selectedTank = r.selectedTank && tanks[r.selectedTank] ? r.selectedTank : 'storm';
   const selectedPilot = r.selectedPilot && pilots[r.selectedPilot] ? r.selectedPilot : 'hal';
+  // 編成：旧データ（1台のみ）からは1枠目に引き継ぐ。未所持の機体・重複パイロットは外す
+  const rawTeam = Array.isArray(r.team) ? r.team : [{ tank: selectedTank, pilot: selectedPilot }];
+  const team: TeamSlot[] = [];
+  const usedPilots = new Set<string>();
+  for (let i = 0; i < TEAM_SIZE; i++) {
+    const s = (rawTeam[i] ?? {}) as Partial<TeamSlot>;
+    const tank = s.tank && tanks[s.tank] ? s.tank : 'storm';
+    let pilot: PilotId | null = s.pilot && pilots[s.pilot] ? s.pilot : null;
+    if (pilot && usedPilots.has(pilot)) pilot = null;
+    if (pilot) usedPilots.add(pilot);
+    team.push({ tank, pilot });
+  }
   return {
     version: 1,
+    team,
     coins: num(r.coins, base.coins),
     tanks,
     pilots,

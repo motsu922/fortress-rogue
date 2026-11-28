@@ -15,7 +15,8 @@ async function snap(page: Page): Promise<Snap | null> {
     const s = (window as unknown as { __battleScene?: any }).__battleScene;
     if (!s?.battle || !s.sys.isActive()) return null;
     const b = s.battle;
-    const me = b.tanks[0];
+    // チーム戦では行動中の自軍機（なければ1台目）を見る
+    const me = b.active && b.active.team === 0 ? b.active : b.tanks[0];
     return { phase: b.phase, isPlayerTurn: s.isPlayerTurn, angle: me.angle, power: me.power, solid: b.terrain.countSolid(), turn: b.turn, tick: b.tick, result: b.result, weapon: me.weaponId };
   });
 }
@@ -57,11 +58,11 @@ test('プレイヤー操作：角度・パワー・武器を変えて発射す�
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
   await tapLogical(page, 756, 668); // パワー＋
-  await tapLogical(page, 1038, 644); // 地形破壊弾
+  await tapLogical(page, 1004, 644); // 3番目の武器（ストームは地形破壊弾）
   const adjusted = (await snap(page))!;
   expect(adjusted.angle).toBe(before.angle + 2);
   expect(adjusted.power).toBe(before.power + 1);
-  expect(adjusted.weapon).toBe('terrain');
+  expect(adjusted.weapon).not.toBe(before.weapon);
   await tapLogical(page, 1172, 628); // 発射
   await expect.poll(async () => (await snap(page))?.phase).not.toBe('aiming');
   await page.waitForTimeout(400);
@@ -160,22 +161,28 @@ test('編成：入手済みの機体とパイロットで出撃でき、補正�
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await tapLogical(page, 640, 300);
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
-  await tapLogical(page, 24 + 2 * 160 + 76, 98 + 2 * 106 + 50); // ファントム・ノクターン
-  await tapLogical(page, 24 + 8 * 76 + 35, 444 + 35); // クロウ
+  // 2枠目を選び、ファントム・ノクターン＋クロウを割り当てる
+  await tapLogical(page, 24 + 412 + 200, 56 + 52);
+  await tapLogical(page, 24 + 2 * 152 + 72, 172 + 2 * 90 + 42); // ファントム・ノクターン
+  await tapLogical(page, 24 + 8 * 70 + 32, 464 + 32); // クロウ
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'e2e/screenshots/hangar.png' });
   const s = await saveData(page);
-  expect(s.selectedTank).toBe('phantom_nocturne');
-  expect(s.selectedPilot).toBe('crow');
+  expect(s.team[1]).toEqual({ tank: 'phantom_nocturne', pilot: 'crow' });
+  expect(s.team[0].tank).toBe('storm');
   await tapLogical(page, 1130, 682);
   await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
   const info = await page.evaluate(() => {
     const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
-    return { tank: b.tanks[0].defId, pilot: b.tanks[0].pilotId, delayMult: b.defOf(b.tanks[0]).delayMult };
+    const mine = b.tanks.filter((t: any) => t.team === 0);
+    return { count: mine.length, enemies: b.tanks.length - mine.length, tank: mine[1].defId, pilot: mine[1].pilotId, delayMult: b.defOf(mine[1]).delayMult, width: b.terrain.width };
   });
+  expect(info.count).toBe(3);
+  expect(info.enemies).toBe(3);
   expect(info.tank).toBe('phantom_nocturne');
   expect(info.pilot).toBe('crow');
   expect(info.delayMult).toBeCloseTo(0.72 * 0.94);
+  expect(info.width).toBeGreaterThan(1200); // チーム戦は広いフィールド
 });
 
 test('溜め撃ち：発射ボタン長押しでパワーが溜まり、離すと発射される', async ({ page }) => {
@@ -235,12 +242,16 @@ test('ジャンプ：ボタンで跳び、移動力を消費して着地する',
       return { y: t.y, x: t.x, grounded: t.grounded, moveUsed: t.moveUsed, jumps: s.battle.eventLog.filter((e: any) => e.type === 'jump').length };
     });
   const before = await state();
-  await tapLogical(page, 190, 644); // ジャンプ
+  // →（前進）を押したまま右側のジャンプボタン → 前方へ跳ぶ
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(150);
+  await tapLogical(page, 1081, 644); // ジャンプ（右側）
   await expect.poll(async () => (await state()).grounded).toBe(false);
   await page.screenshot({ path: 'e2e/screenshots/jump.png' });
   await expect.poll(async () => (await state()).grounded, { timeout: 10_000 }).toBe(true);
+  await page.keyboard.up('ArrowRight');
   const after = await state();
   expect(after.jumps).toBe(1);
-  expect(after.moveUsed).toBe(before.moveUsed + 30);
-  expect(after.x).not.toBe(before.x);
+  expect(after.moveUsed).toBeGreaterThanOrEqual(before.moveUsed + 30);
+  expect(after.x).toBeGreaterThan(before.x + 20); // 前方へ跳んだ
 });

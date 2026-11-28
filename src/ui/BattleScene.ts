@@ -103,27 +103,34 @@ export class BattleScene extends Phaser.Scene {
     const seed = cfg.seed ?? (Math.floor(Math.random() * 1e9) >>> 0);
     cfg.seed = seed;
     const stageId = cfg.stageId === 'random' ? STAGES[seed % STAGES.length].id : cfg.stageId;
-    const pick = (i: number): TankId => BASE_TANKS[(seed >>> (i * 3)) % BASE_TANKS.length].id;
-    const units: UnitSetup[] = [
-      {
-        tankId: cfg.playerTank,
-        team: PLAYER_TEAM,
-        controller: AUTO_PLAYER ? 'ai' : 'human',
-        difficulty: 'hard',
-        name: 'YOU',
-        pilotId: cfg.pilotId,
-        tankLimitBreak: limitBreakOf(save.tanks[cfg.playerTank]),
-        pilotLimitBreak: limitBreakOf(save.pilots[cfg.pilotId]),
-      },
-    ];
+    const pick = (i: number): TankId => BASE_TANKS[((seed >>> (i % 10)) + i * 7) % BASE_TANKS.length].id;
+    // 味方：編成の枠順（練習モードはリーダー1台のみ）
+    const members = cfg.mode === 'practice' ? cfg.team.slice(0, 1) : cfg.team;
+    const units: UnitSetup[] = members.map((m, i) => ({
+      tankId: m.tankId,
+      team: PLAYER_TEAM,
+      controller: AUTO_PLAYER || (cfg.allyControl === 'leader' && i > 0) ? 'ai' : 'human',
+      difficulty: AUTO_PLAYER ? 'hard' : 'normal',
+      name: members.length > 1 ? `P${i + 1}` : 'YOU',
+      pilotId: m.pilotId ?? undefined,
+      tankLimitBreak: limitBreakOf(save.tanks[m.tankId]),
+      pilotLimitBreak: m.pilotId ? limitBreakOf(save.pilots[m.pilotId]) : 0,
+    }));
     if (cfg.mode === 'practice') {
       units.push({ tankId: 'vulcan', team: 1, controller: 'dummy', name: 'TARGET' });
     } else {
-      for (let i = 0; i < cfg.enemyCount; i++) {
-        units.push({ tankId: pick(i + 1), team: 1, controller: 'ai', difficulty: cfg.difficulty, name: `CPU${cfg.enemyCount > 1 ? i + 1 : ''}` });
-      }
+      const teams = cfg.formation === '3x2' ? [3, 3] : [Number(cfg.formation)];
+      let n = 0;
+      teams.forEach((count, ti) => {
+        const prefix = teams.length > 1 ? (ti === 0 ? 'A' : 'B') : 'E';
+        for (let i = 0; i < count; i++) {
+          units.push({ tankId: pick(++n), team: ti + 1, controller: 'ai', difficulty: cfg.difficulty, name: count > 1 ? `${prefix}${i + 1}` : 'CPU' });
+        }
+      });
     }
-    const setup: BattleSetup = { seed, stageId, mode: cfg.mode, units };
+    // 4台以上の戦闘はフィールドを1.25倍に広げる（標準弾の射程内に最寄りの敵が入る広さ）
+    const stageScale = units.length > 3 ? 1.25 : 1;
+    const setup: BattleSetup = { seed, stageId, mode: cfg.mode, units, stageScale };
     this.battle = new Battle(setup);
     this.ai = new AiController(this.battle);
     const stage = getStage(stageId);
@@ -137,7 +144,7 @@ export class BattleScene extends Phaser.Scene {
     this.add.image(0, 0, key).setOrigin(0, 0).setDepth(10);
     this.battle.terrain.dirty = null;
 
-    this.battle.tanks.forEach((t) => this.views.push(new TankView(this, t, t.team === PLAYER_TEAM ? 0 : t.id === 1 ? 1 : 2)));
+    this.battle.tanks.forEach((t) => this.views.push(new TankView(this, t, Math.min(2, t.team))));
     this.effects = new Effects(this, settings.quality === 'high' ? 1100 : 450);
     this.effects.intensity = settings.quality === 'high' ? 1 : 0.55;
     this.guide = this.add.graphics().setDepth(45);
@@ -203,10 +210,9 @@ export class BattleScene extends Phaser.Scene {
     const a = this.battle.active;
     return !!a && this.isPlayerTurn && a.grounded && this.battle.defOf(a).moveRange - a.moveUsed >= JUMP_COST_PX;
   }
+  /** ジャンプ（移動ボタンを押したままなら、その方向へ跳ぶ） */
   cmdJump() {
     if (!this.canJump) return;
-    audio.moveHum(false);
-    this.battle.apply({ type: 'move', dir: 0 });
     this.battle.apply({ type: 'jump' });
   }
   cmdFlip() {

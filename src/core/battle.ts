@@ -7,7 +7,7 @@ import { DEFAULT_DELAYS } from '../data/delays';
 import type { DelayTable } from '../data/delays';
 import { DEFAULT_HIT } from '../data/hit';
 import type { HitTable } from '../data/hit';
-import { getStage } from '../data/stages';
+import { getStage, scaleStage } from '../data/stages';
 import type { StageDef } from '../data/stages';
 import { TANKS } from '../data/tanks';
 import type { TankDef } from '../data/tanks';
@@ -50,6 +50,60 @@ export function barrelGeometry(t: TankState, def: TankDef = TANKS[t.defId]) {
   };
 }
 
+/** 出撃に適した列か：地面があり、周囲が平坦で、近くに奈落（地面の無い列）が無い */
+function goodSpawn(terrain: Terrain, x: number): boolean {
+  if (x < 30 || x > terrain.width - 30) return false;
+  const g = terrain.firstSolidBelow(x, 0);
+  if (g < 0) return false;
+  for (let dx = -28; dx <= 28; dx += 4) {
+    const c = terrain.firstSolidBelow(x + dx, 0);
+    if (c < 0 || c > g + 70) return false; // 奈落・深い谷
+    if (Math.abs(dx) <= 14 && Math.abs(c - g) > 10) return false; // 段差・柱・屋根
+  }
+  return true;
+}
+
+/**
+ * チームごとの出撃位置を決める。2チーム：左右の端、3チーム：左右＋中央。
+ * 各チームは担当区域に等間隔で並び、地形の都合の悪い場所は近くの適地へずらす。
+ */
+export function teamSpawns(terrain: Terrain, teams: number[], rng: Rng): number[] {
+  const ids = [...new Set(teams)].sort((a, b) => a - b);
+  const zones: [number, number][] =
+    ids.length <= 2
+      ? [
+          [0.1, 0.36],
+          [0.64, 0.9],
+        ]
+      : [
+          [0.05, 0.27],
+          [0.73, 0.95],
+          [0.39, 0.61],
+        ];
+  const W = terrain.width;
+  const out: number[] = new Array(teams.length).fill(0);
+  const used: number[] = [];
+  ids.forEach((team, zi) => {
+    const members = teams.map((t, i) => (t === team ? i : -1)).filter((i) => i >= 0);
+    const [z0, z1] = zones[Math.min(zi, zones.length - 1)];
+    members.forEach((unit, k) => {
+      const ideal = W * (z0 + ((k + 0.5) / members.length) * (z1 - z0)) + rng.int(-8, 8);
+      let best = Math.round(ideal);
+      for (let d = 0; d < 160; d += 3) {
+        const cands = [Math.round(ideal + d), Math.round(ideal - d)];
+        const hit = cands.find((c) => goodSpawn(terrain, c) && used.every((u) => Math.abs(u - c) > 34));
+        if (hit !== undefined) {
+          best = hit;
+          break;
+        }
+      }
+      used.push(best);
+      out[unit] = best;
+    });
+  });
+  return out;
+}
+
 export function hitboxOf(t: TankState): HitboxView {
   const def = TANKS[t.defId];
   return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive };
@@ -90,18 +144,21 @@ export class Battle {
 
   constructor(setup: BattleSetup) {
     this.setup = setup;
-    this.stage = getStage(setup.stageId);
+    this.stage = scaleStage(getStage(setup.stageId), setup.stageScale ?? 1);
     this.delays = { ...DEFAULT_DELAYS, ...setup.delays };
     this.hit = { ...DEFAULT_HIT, ...setup.hit };
     this.rng = new Rng(setup.seed);
     this.aiRng = new Rng((setup.seed ^ 0xa5a5a5a5) >>> 0);
     this.terrain = generateTerrain(this.stage, (this.stage.terrainSeed * 31 + (setup.seed % 9973)) >>> 0);
     const W = this.stage.width;
+    // 出撃位置：ステージ定義の位置で足りなければ（チーム戦・混戦）チームごとに自動配置
+    const auto = (setup.stageScale ?? 1) !== 1 || setup.units.length > this.stage.spawns.length;
+    const autoXs = auto ? teamSpawns(this.terrain, setup.units.map((u) => u.team), this.rng) : [];
     setup.units.forEach((u, i) => {
       const def = effectiveTankDef(u.tankId, u.pilotId, u.tankLimitBreak ?? 0, u.pilotLimitBreak ?? 0);
       this.defs.push(def);
-      let x = this.stage.spawns[i] ?? (W * (i + 1)) / (setup.units.length + 1);
-      x += this.rng.int(-16, 16);
+      let x = auto ? autoXs[i] : (this.stage.spawns[i] ?? (W * (i + 1)) / (setup.units.length + 1));
+      if (!auto) x += this.rng.int(-16, 16);
       const t: TankState = {
         id: i,
         defId: u.tankId,
@@ -247,10 +304,11 @@ export class Battle {
       case 'jump': {
         // 地上にいて、移動力が残っているときだけ跳べる（移動力を消費＝ディレイ加算）
         if (!t.grounded || def.moveRange - t.moveUsed < JUMP_COST_PX) return false;
+        // 移動入力中ならその方向へ、入力が無ければ真上へ跳ぶ。移動入力は保持し、着地後も移動を続ける
         const k = def.jumpMult ?? 1;
-        this.moveInput = 0;
+        const dir = this.moveInput;
         t.moveUsed += JUMP_COST_PX;
-        startJump(t, t.facing, JUMP_VY * k, JUMP_VX * k);
+        startJump(t, dir === 0 ? t.facing : dir, JUMP_VY * k, dir === 0 ? 0 : JUMP_VX * k);
         this.emit({ type: 'jump', tick: this.tick, unitId: t.id, x: t.x, y: t.y, facing: t.facing });
         break;
       }

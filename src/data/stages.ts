@@ -216,3 +216,25 @@ export const STAGES: StageDef[] = [
 export function getStage(id: string): StageDef {
   return STAGES.find((s) => s.id === id) ?? STAGES[0];
 }
+
+/**
+ * ステージを横方向に k 倍に引き伸ばす（チーム戦・混戦用の広いフィールド）。
+ * 地形の設計（折れ線・谷・橋・屋根・岩柱・えぐれ）は相対位置を保ったまま広がる。
+ */
+export function scaleStage(stage: StageDef, k: number): StageDef {
+  if (k === 1) return stage;
+  const sx = (x: number) => Math.round(x * k);
+  return {
+    ...stage,
+    width: sx(stage.width),
+    profile: stage.profile?.map(([x, y]) => [sx(x), y] as [number, number]),
+    surfaceScale: stage.surfaceScale * k,
+    edgeTaper: stage.edgeTaper * k,
+    gaps: stage.gaps.map((g) => ({ x: sx(g.x), w: g.w })),
+    islands: stage.islands.map((i) => ({ ...i, x: sx(i.x + i.w / 2) - Math.round(i.w / 2) })),
+    slabs: stage.slabs?.map((s) => (s.material === 'wood' ? { ...s, x: sx(s.x + s.w / 2) - Math.round(s.w / 2) } : { ...s, x: sx(s.x), w: Math.round(s.w * k) })),
+    pillars: stage.pillars?.map((p) => ({ ...p, x: sx(p.x) })),
+    caves: stage.caves?.map((c) => ({ ...c, x: sx(c.x) })),
+    spawns: stage.spawns.map(sx),
+  };
+}

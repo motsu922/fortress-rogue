@@ -9,24 +9,33 @@ import { STAGES } from '../data/stages';
 import { TANKS, TANK_LIST } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
-import { limitBreakOf } from '../meta/collection';
+import { TEAM_SIZE, limitBreakOf } from '../meta/collection';
 import { persist, save } from '../meta/store';
 import { barrelTextureKey, pilotTextureKey, tankTextureKey } from '../rendering/sprites';
 import { services } from './services';
-import type { BattleConfig } from './services';
+import type { AllyControl, BattleConfig, EnemyFormation } from './services';
 import { COLORS, NeonButton, panel, textJP, textPX } from './widgets';
 
 export const RARITY_COLOR: Record<Rarity, number> = { R: 0x6ab0ff, SR: 0xd77bff, SSR: 0xffd84d };
 
-/** 出撃準備：所持している機体とパイロットから編成を選ぶ */
+const FORMATIONS: { id: EnemyFormation; label: string; count: number }[] = [
+  { id: '3', label: '3台', count: 3 },
+  { id: '4', label: '4台', count: 4 },
+  { id: '3x2', label: '混戦', count: 6 },
+];
+
+/** 出撃準備：3台チームを編成する（枠を選んで機体とパイロットを割り当てる） */
 export class SelectScene extends Phaser.Scene {
   private mode: BattleMode = 'vsAi';
   private difficulty: Difficulty = 'normal';
-  private enemyCount = 1;
+  private formation: EnemyFormation = '3';
+  private allyControl: AllyControl = 'all';
   private stageId = 'random';
+  private slot = 0;
   private detail!: Phaser.GameObjects.Container;
+  private slots!: Phaser.GameObjects.Container;
   private tankCards: { g: Phaser.GameObjects.Graphics; id: TankId; x: number; y: number }[] = [];
-  private pilotCards: { g: Phaser.GameObjects.Graphics; id: PilotId; x: number; y: number }[] = [];
+  private pilotCards: { g: Phaser.GameObjects.Graphics; id: PilotId | null; x: number; y: number }[] = [];
 
   constructor() {
     super('Select');
@@ -36,9 +45,11 @@ export class SelectScene extends Phaser.Scene {
     this.mode = data.mode ?? data.config?.mode ?? 'vsAi';
     if (data.config) {
       this.difficulty = data.config.difficulty;
-      this.enemyCount = data.config.enemyCount;
+      this.formation = data.config.formation ?? '3';
+      this.allyControl = data.config.allyControl ?? 'all';
       this.stageId = data.config.stageId;
     }
+    this.slot = 0;
     this.tankCards = [];
     this.pilotCards = [];
   }
@@ -48,72 +59,79 @@ export class SelectScene extends Phaser.Scene {
     const veil = this.add.graphics();
     veil.fillStyle(0x05060f, 0.62);
     veil.fillRect(0, 0, 1280, 720);
-    textPX(this, 24, 18, 'HANGAR', 22, COLORS.cyan);
-    textJP(this, 24, 48, `出撃準備 ─ ${this.mode === 'vsAi' ? 'AI対戦' : '練習モード（予測弾道表示・反撃しない標的）'}`, 18, COLORS.text);
-    this.coinLabel();
+    textPX(this, 24, 14, 'HANGAR', 22, COLORS.cyan);
+    textJP(this, 190, 16, this.mode === 'vsAi' ? '出撃準備 ─ 3台チームを編成' : '出撃準備 ─ 練習モード（1枠目の機体で出撃）', 17, COLORS.text);
+    textPX(this, 1256, 14, `${save.coins}`, 16, COLORS.yellow).setOrigin(1, 0);
+    textJP(this, 1256, 36, '所持コア', 12, COLORS.dim).setOrigin(1, 0);
+
+    this.slots = this.add.container(0, 0);
 
     // 機体（3x3）
-    textJP(this, 24, 78, '機体', 15, COLORS.dim);
     TANK_LIST.forEach((def, i) => {
-      const x = 24 + (i % 3) * 160;
-      const y = 98 + Math.floor(i / 3) * 106;
+      const x = 24 + (i % 3) * 152;
+      const y = 172 + Math.floor(i / 3) * 90;
       const g = this.add.graphics();
       this.tankCards.push({ g, id: def.id, x, y });
       const owned = !!save.tanks[def.id];
-      const img = this.add.image(x + 76, y + 64, tankTextureKey(def.id, 0, 0)).setOrigin(0.5, 1).setScale(2);
+      const img = this.add.image(x + 72, y + 54, tankTextureKey(def.id, 0, 0)).setOrigin(0.5, 1).setScale(2);
       if (!owned) img.setTint(0x000000).setAlpha(0.6);
-      textJP(this, x + 76, y + 70, owned ? def.name : '？？？', 12, owned ? COLORS.text : COLORS.dim).setOrigin(0.5, 0);
-      textPX(this, x + 8, y + 7, def.rarity, 9, RARITY_COLOR[def.rarity]);
+      textJP(this, x + 72, y + 60, owned ? def.name : '？？？', 11, owned ? COLORS.text : COLORS.dim).setOrigin(0.5, 0);
+      textPX(this, x + 6, y + 6, def.rarity, 8, RARITY_COLOR[def.rarity]);
       const lb = limitBreakOf(save.tanks[def.id]);
-      if (lb > 0) textPX(this, x + 146, y + 7, `+${lb}`, 9, COLORS.yellow).setOrigin(1, 0);
-      const zone = this.add.zone(x + 76, y + 50, 152, 100).setInteractive({ useHandCursor: owned });
+      if (lb > 0) textPX(this, x + 138, y + 6, `+${lb}`, 8, COLORS.yellow).setOrigin(1, 0);
+      const zone = this.add.zone(x + 72, y + 42, 144, 84).setInteractive({ useHandCursor: owned });
       zone.on('pointerdown', () => {
         if (!owned) return;
         audio.resume();
         audio.select();
-        save.selectedTank = def.id;
+        save.team[this.slot].tank = def.id;
         persist();
         this.refresh();
       });
       zone.setName(`tank-${def.id}`);
     });
 
-    // パイロット（横一列）
-    textJP(this, 24, 424, 'パイロット', 15, COLORS.dim);
-    PILOT_LIST.forEach((pl, i) => {
-      const x = 24 + i * 76;
-      const y = 444;
+    // パイロット（横一列＋「なし」）
+    textJP(this, 24, 446, 'パイロット（1人1枠）', 13, COLORS.dim);
+    [...PILOT_LIST.map((p) => p.id), null].forEach((pid, i) => {
+      const x = 24 + i * 70;
+      const y = 464;
       const g = this.add.graphics();
-      this.pilotCards.push({ g, id: pl.id, x, y });
-      const owned = !!save.pilots[pl.id];
-      const img = this.add.image(x + 35, y + 35, pilotTextureKey(pl.id)).setScale(2);
-      if (!owned) img.setTint(0x000000).setAlpha(0.55);
-      textPX(this, x + 4, y + 4, pl.rarity, 7, RARITY_COLOR[pl.rarity]);
-      const lb = limitBreakOf(save.pilots[pl.id]);
-      if (lb > 0) textPX(this, x + 66, y + 4, `+${lb}`, 7, COLORS.yellow).setOrigin(1, 0);
-      const zone = this.add.zone(x + 35, y + 35, 70, 70).setInteractive({ useHandCursor: owned });
+      this.pilotCards.push({ g, id: pid, x, y });
+      if (pid === null) {
+        textJP(this, x + 32, y + 32, 'なし', 14, COLORS.dim).setOrigin(0.5);
+      } else {
+        const pl = PILOTS[pid];
+        const owned = !!save.pilots[pid];
+        const img = this.add.image(x + 32, y + 32, pilotTextureKey(pid)).setScale(1.75);
+        if (!owned) img.setTint(0x000000).setAlpha(0.55);
+        textPX(this, x + 4, y + 4, pl.rarity, 7, RARITY_COLOR[pl.rarity]);
+      }
+      const owned = pid === null || !!save.pilots[pid];
+      const zone = this.add.zone(x + 32, y + 32, 64, 64).setInteractive({ useHandCursor: owned });
       zone.on('pointerdown', () => {
         if (!owned) return;
         audio.resume();
         audio.select();
-        save.selectedPilot = pl.id;
+        // 同じパイロットは1枠のみ：他の枠から外して割り当てる
+        if (pid) save.team.forEach((s, k) => k !== this.slot && s.pilot === pid && (s.pilot = null));
+        save.team[this.slot].pilot = pid;
         persist();
         this.refresh();
       });
-      zone.setName(`pilot-${pl.id}`);
+      zone.setName(pid ? `pilot-${pid}` : 'pilot-none');
     });
-    textJP(this, 790, 470, '未入手の機体・パイロットは\nガチャで入手できます', 14, COLORS.dim, { align: 'left' });
 
     this.detail = this.add.container(0, 0);
     this.buildOptions();
 
-    new NeonButton(this, 120, 682, { w: 200, h: 54, label: '戻る', size: 22, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
-    new NeonButton(this, 870, 682, {
-      w: 200,
+    new NeonButton(this, 100, 682, { w: 160, h: 54, label: '戻る', size: 22, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
+    new NeonButton(this, 885, 682, {
+      w: 170,
       h: 54,
       label: 'ガチャ',
       sub: 'GACHA',
-      size: 22,
+      size: 20,
       accent: COLORS.yellow,
       onPress: () => this.scene.start('Gacha', { back: { scene: 'Select', data: { mode: this.mode } } }),
     });
@@ -125,65 +143,44 @@ export class SelectScene extends Phaser.Scene {
     this.refresh();
   }
 
-  private coinLabel() {
-    textPX(this, 1256, 22, `${save.coins}`, 16, COLORS.yellow).setOrigin(1, 0);
-    textJP(this, 1256, 46, '所持コア', 13, COLORS.dim).setOrigin(1, 0);
-  }
-
   private buildOptions() {
-    const oy = 562;
-    panel(this, 16, oy - 26, 1248, 76, COLORS.line, 0.85);
-    let ox = 36;
-    if (this.mode === 'vsAi') {
-      textJP(this, ox, oy - 8, '難易度', 15, COLORS.dim);
-      const diffs: Difficulty[] = ['easy', 'normal', 'hard'];
+    const oy = 566;
+    panel(this, 16, oy - 26, 1248, 58, COLORS.line, 0.85);
+    const group = <T extends string>(x: number, label: string, items: { id: T; label: string }[], get: () => T, set: (v: T) => void, w: number, font: 'jp' | 'px' = 'jp') => {
+      textJP(this, x, oy - 9, label, 14, COLORS.dim);
+      const lw = label.length * 14 + 10;
       const btns: NeonButton[] = [];
-      diffs.forEach((d, k) => {
-        const b = new NeonButton(this, ox + 104 + k * 100, oy + 12, {
-          w: 92,
-          h: 48,
-          label: d.toUpperCase(),
-          font: 'px',
-          size: 11,
-          accent: [COLORS.green, COLORS.yellow, COLORS.red][k],
+      items.forEach((it, k) => {
+        const b = new NeonButton(this, x + lw + w / 2 + k * (w + 6), oy + 3, {
+          w,
+          h: 42,
+          label: it.label,
+          font,
+          size: font === 'px' ? 10 : 14,
           onPress: () => {
-            this.difficulty = d;
-            btns.forEach((x, j) => x.setSelected(diffs[j] === d));
+            set(it.id);
+            btns.forEach((bb, j) => bb.setSelected(items[j].id === it.id));
           },
         });
-        b.setSelected(this.difficulty === d);
+        b.setSelected(get() === it.id);
         btns.push(b);
       });
-      ox += 410;
-      textJP(this, ox, oy - 8, '敵数', 15, COLORS.dim);
-      const cb: NeonButton[] = [];
-      [1, 2].forEach((n, k) => {
-        const b = new NeonButton(this, ox + 78 + k * 72, oy + 12, {
-          w: 64,
-          h: 48,
-          label: `${n}`,
-          font: 'px',
-          size: 14,
-          onPress: () => {
-            this.enemyCount = n;
-            cb.forEach((x, j) => x.setSelected(j + 1 === n));
-          },
-        });
-        b.setSelected(this.enemyCount === n);
-        cb.push(b);
-      });
-      ox += 240;
+    };
+    if (this.mode === 'vsAi') {
+      group<Difficulty>(36, '難易度', [{ id: 'easy', label: 'EASY' }, { id: 'normal', label: 'NORMAL' }, { id: 'hard', label: 'HARD' }], () => this.difficulty, (v) => (this.difficulty = v), 88, 'px');
+      group<EnemyFormation>(430, '敵', FORMATIONS.map((f) => ({ id: f.id, label: f.label })), () => this.formation, (v) => (this.formation = v), 70);
+      group<AllyControl>(714, '味方', [{ id: 'all', label: '3台とも操作' }, { id: 'leader', label: 'リーダーのみ' }], () => this.allyControl, (v) => (this.allyControl = v), 120);
     }
-    textJP(this, ox, oy - 8, 'ステージ', 15, COLORS.dim);
+    // ステージ（下段）
     const stageIds = ['random', ...STAGES.map((s) => s.id)];
     const stageNames = ['ランダム', ...STAGES.map((s) => s.name)];
     const sb: NeonButton[] = [];
     stageIds.forEach((id, k) => {
-      const b = new NeonButton(this, ox + 92 + k * 100, oy + 12, {
-        w: 96,
-        h: 48,
+      const b = new NeonButton(this, 248 + k * 104, 682, {
+        w: 98,
+        h: 46,
         label: stageNames[k],
-        size: 13,
+        size: 12,
         accent: COLORS.cyan,
         onPress: () => {
           this.stageId = id;
@@ -195,120 +192,176 @@ export class SelectScene extends Phaser.Scene {
     });
   }
 
-  /** 選択中の機体・パイロットの表示を更新 */
+  /** 選択状態の表示を更新 */
   private refresh() {
+    const cur = save.team[this.slot];
     for (const c of this.tankCards) {
-      const sel = c.id === save.selectedTank;
+      const sel = c.id === cur.tank;
       const owned = !!save.tanks[c.id];
       const col = RARITY_COLOR[TANKS[c.id].rarity];
       c.g.clear();
       c.g.fillStyle(sel ? 0x1c2446 : 0x0f1226, owned ? 0.92 : 0.6);
-      c.g.fillRoundedRect(c.x, c.y, 152, 100, 6);
-      if (sel) {
-        c.g.lineStyle(6, col, 0.25);
-        c.g.strokeRoundedRect(c.x - 3, c.y - 3, 158, 106, 8);
-      }
+      c.g.fillRoundedRect(c.x, c.y, 144, 84, 6);
       c.g.lineStyle(2, sel ? col : owned ? COLORS.line : 0x1a1e30, 1);
-      c.g.strokeRoundedRect(c.x, c.y, 152, 100, 6);
+      c.g.strokeRoundedRect(c.x, c.y, 144, 84, 6);
       c.g.setDepth(-1);
     }
     for (const c of this.pilotCards) {
-      const sel = c.id === save.selectedPilot;
-      const owned = !!save.pilots[c.id];
-      const col = RARITY_COLOR[PILOTS[c.id].rarity];
+      const sel = c.id === cur.pilot;
+      const owned = c.id === null || !!save.pilots[c.id];
+      const usedElsewhere = c.id !== null && save.team.some((s, k) => k !== this.slot && s.pilot === c.id);
+      const col = c.id ? RARITY_COLOR[PILOTS[c.id].rarity] : COLORS.dim;
       c.g.clear();
       c.g.fillStyle(sel ? 0x1c2446 : 0x0f1226, owned ? 0.92 : 0.6);
-      c.g.fillRoundedRect(c.x, c.y, 70, 70, 6);
-      c.g.lineStyle(sel ? 3 : 2, sel ? col : owned ? COLORS.line : 0x1a1e30, 1);
-      c.g.strokeRoundedRect(c.x, c.y, 70, 70, 6);
+      c.g.fillRoundedRect(c.x, c.y, 64, 64, 6);
+      c.g.lineStyle(sel ? 3 : 2, sel ? col : usedElsewhere ? COLORS.yellow : owned ? COLORS.line : 0x1a1e30, usedElsewhere ? 0.6 : 1);
+      c.g.strokeRoundedRect(c.x, c.y, 64, 64, 6);
       c.g.setDepth(-1);
     }
+    this.drawSlots();
     this.drawDetail();
+  }
+
+  /** 3つの編成枠（タップで編集する枠を切り替え） */
+  private drawSlots() {
+    const c = this.slots;
+    c.removeAll(true);
+    const count = this.mode === 'practice' ? 1 : TEAM_SIZE;
+    for (let i = 0; i < TEAM_SIZE; i++) {
+      const s = save.team[i];
+      const x = 24 + i * 412;
+      const y = 56;
+      const w = 400;
+      const h = 104;
+      const sel = i === this.slot;
+      const active = i < count;
+      const g = this.add.graphics();
+      g.fillStyle(sel ? 0x182246 : 0x0d1024, active ? 0.95 : 0.5);
+      g.fillRoundedRect(x, y, w, h, 8);
+      if (sel) {
+        g.lineStyle(8, COLORS.cyan, 0.2);
+        g.strokeRoundedRect(x - 3, y - 3, w + 6, h + 6, 10);
+      }
+      g.lineStyle(2, sel ? COLORS.cyan : COLORS.line, 1);
+      g.strokeRoundedRect(x, y, w, h, 8);
+      c.add(g);
+      const tank = TANKS[s.tank];
+      c.add(textPX(this, x + 10, y + 8, `${i + 1}`, 14, sel ? COLORS.cyan : COLORS.dim));
+      c.add(textJP(this, x + 32, y + 6, i === 0 ? 'リーダー' : `僚機${i}`, 12, COLORS.dim));
+      c.add(this.add.image(x + 74, y + 92, tankTextureKey(s.tank, 0, 0)).setOrigin(0.5, 1).setScale(2));
+      c.add(textJP(this, x + 140, y + 24, tank.name, 17, RARITY_COLOR[tank.rarity]));
+      const w0 = WEAPONS[tank.weapons[1]];
+      c.add(textJP(this, x + 140, y + 48, `${tank.role} / 専用：${w0.name}`, 12, COLORS.dim));
+      if (s.pilot) {
+        const p = PILOTS[s.pilot];
+        c.add(this.add.image(x + 160, y + 82, pilotTextureKey(s.pilot)).setScale(0.9));
+        c.add(textJP(this, x + 182, y + 72, `${p.name}（${p.skillText}）`, 12, COLORS.green, { wordWrap: { width: 210, useAdvancedWrap: true } }));
+      } else {
+        c.add(textJP(this, x + 140, y + 74, 'パイロットなし', 12, COLORS.dim));
+      }
+      if (!active) c.add(textJP(this, x + w - 10, y + 8, '練習では出撃しない', 11, COLORS.dim).setOrigin(1, 0));
+      const zone = this.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true });
+      zone.on('pointerdown', () => {
+        audio.select();
+        this.slot = i;
+        this.refresh();
+      });
+      zone.setName(`slot-${i}`);
+      c.add(zone);
+    }
   }
 
   private drawDetail() {
     const d = this.detail;
     d.removeAll(true);
-    const tank = TANKS[save.selectedTank];
-    const pilot = PILOTS[save.selectedPilot];
+    const s = save.team[this.slot];
+    const tank = TANKS[s.tank];
+    const pilot = s.pilot ? PILOTS[s.pilot] : null;
     const tlb = limitBreakOf(save.tanks[tank.id]);
-    const plb = limitBreakOf(save.pilots[pilot.id]);
-    const eff = effectiveTankDef(tank.id, pilot.id, tlb, plb);
-    const x0 = 510;
-    const y0 = 78;
+    const plb = pilot ? limitBreakOf(save.pilots[pilot.id]) : 0;
+    const eff = effectiveTankDef(tank.id, pilot?.id, tlb, plb);
+    const x0 = 486;
+    const y0 = 172;
+    const W = 778;
+    const H = 264;
     const col = RARITY_COLOR[tank.rarity];
     const g = this.add.graphics();
     g.fillStyle(0x10142c, 0.92);
-    g.fillRoundedRect(x0, y0, 754, 338, 8);
+    g.fillRoundedRect(x0, y0, W, H, 8);
     g.lineStyle(2, col, 0.9);
-    g.strokeRoundedRect(x0, y0, 754, 338, 8);
+    g.strokeRoundedRect(x0, y0, W, H, 8);
     g.fillStyle(col, 0.12);
-    g.fillRect(x0 + 2, y0 + 2, 300, 334);
+    g.fillRect(x0 + 2, y0 + 2, 250, H - 4);
     d.add(g);
     // 機体プレビュー（整数倍拡大）
-    const px = x0 + 150;
-    const py = y0 + 150;
+    const px = x0 + 126;
+    const py = y0 + 120;
     d.add(this.add.image(px + tank.barrel.pivotX * 4, py + tank.barrel.pivotY * 4, barrelTextureKey(tank.id, 0)).setOrigin(1 / (tank.barrel.length + 2), 0.5).setScale(4).setRotation(-0.55));
     d.add(this.add.image(px, py, tankTextureKey(tank.id, 0, 0)).setOrigin(0.5, 1).setScale(4));
-    d.add(textPX(this, x0 + 14, y0 + 12, tank.rarity, 14, col));
-    d.add(textJP(this, px, y0 + 170, tank.name, 24, col).setOrigin(0.5, 0));
-    d.add(textPX(this, px, y0 + 204, `${tank.nameEn}${tlb ? `  +${tlb}` : ''}`, 10, COLORS.dim).setOrigin(0.5, 0));
-    d.add(textJP(this, px, y0 + 224, tank.role, 15, COLORS.text).setOrigin(0.5, 0));
-    d.add(textJP(this, px, y0 + 252, tank.description, 13, COLORS.dim, { wordWrap: { width: 270, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
+    d.add(textPX(this, x0 + 12, y0 + 10, tank.rarity, 12, col));
+    d.add(textJP(this, px, y0 + 132, tank.name, 20, col).setOrigin(0.5, 0));
+    d.add(textPX(this, px, y0 + 160, `${tank.nameEn}${tlb ? `  +${tlb}` : ''}`, 9, COLORS.dim).setOrigin(0.5, 0));
+    d.add(textJP(this, px, y0 + 178, tank.description, 12, COLORS.dim, { wordWrap: { width: 230, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
 
     // 実効性能（パイロット補正込み）
-    const sx = x0 + 324;
-    d.add(textJP(this, sx, y0 + 14, '性能（補正込み）', 14, COLORS.dim));
-    const row = (k: number, label: string, base: string, val: string, up: boolean, down = false) => {
-      const yy = y0 + 42 + k * 30;
-      d.add(textJP(this, sx, yy, label, 16, COLORS.text));
-      d.add(textPX(this, sx + 168, yy + 3, val, 12, up || down ? COLORS.green : COLORS.text).setOrigin(1, 0));
-      if (up || down) d.add(textPX(this, sx + 172, yy + 5, `(${base})`, 8, COLORS.dim));
+    const sx = x0 + 268;
+    d.add(textJP(this, sx, y0 + 10, '性能（補正込み）', 13, COLORS.dim));
+    const row = (k: number, label: string, base: string, val: string, up: boolean) => {
+      const yy = y0 + 32 + k * 24;
+      d.add(textJP(this, sx, yy, label, 15, COLORS.text));
+      d.add(textPX(this, sx + 168, yy + 3, val, 11, up ? COLORS.green : COLORS.text).setOrigin(1, 0));
+      if (up) d.add(textPX(this, sx + 172, yy + 5, `(${base})`, 7, COLORS.dim));
     };
     const fmt = (v: number) => v.toFixed(2);
     row(0, 'HP', `${tank.maxHp}`, `${eff.maxHp}`, eff.maxHp > tank.maxHp);
     row(1, '火力', `×${fmt(tank.firepower)}`, `×${fmt(eff.firepower)}`, eff.firepower > tank.firepower + 1e-9);
     row(2, '移動力', `${tank.moveRange}px`, `${eff.moveRange}px`, eff.moveRange > tank.moveRange);
-    row(3, 'ディレイ', `×${fmt(tank.delayMult)}`, `×${fmt(eff.delayMult)}`, false, eff.delayMult < tank.delayMult - 1e-9);
+    row(3, 'ディレイ', `×${fmt(tank.delayMult)}`, `×${fmt(eff.delayMult)}`, eff.delayMult < tank.delayMult - 1e-9);
     row(4, '地形破壊', `×${fmt(tank.craterMult)}`, `×${fmt(eff.craterMult)}`, eff.craterMult > tank.craterMult + 1e-9);
-    const wy = y0 + 200;
-    d.add(textJP(this, sx, wy, '使用可能武器（ディレイ）', 13, COLORS.dim));
+    const wy = y0 + 156;
+    d.add(textJP(this, sx, wy, '武器（ディレイ）', 12, COLORS.dim));
     tank.weapons.forEach((wid, k) => {
       const w = WEAPONS[wid];
-      d.add(textJP(this, sx, wy + 22 + k * 22, w.name, 14, COLORS.text));
-      d.add(textPX(this, sx + 168, wy + 25 + k * 22, `D${Math.round(DEFAULT_DELAYS[w.delayKey] * eff.delayMult)}`, 9, COLORS.yellow).setOrigin(1, 0));
+      d.add(textJP(this, sx, wy + 18 + k * 18, w.name, 13, k === 1 ? COLORS.yellow : COLORS.text));
+      d.add(textPX(this, sx + 168, wy + 21 + k * 18, `D${Math.round(DEFAULT_DELAYS[w.delayKey] * (eff.weaponDelayMult ?? 1) * eff.delayMult)}`, 8, COLORS.yellow).setOrigin(1, 0));
     });
+    d.add(textJP(this, sx, y0 + 230, `特性【${tank.trait.name}】${tank.trait.text}`, 11, COLORS.text, { wordWrap: { width: 250, useAdvancedWrap: true } }));
 
-    // 機体固有の特性
-    d.add(textJP(this, sx, y0 + 288, `特性【${tank.trait.name}】`, 14, COLORS.yellow));
-    d.add(textJP(this, sx, y0 + 308, tank.trait.text, 12, COLORS.text, { wordWrap: { width: 205, useAdvancedWrap: true } }));
     // パイロット
     const pxx = x0 + 650;
-    const pcol = RARITY_COLOR[pilot.rarity];
     const pg = this.add.graphics();
+    const pcol = pilot ? RARITY_COLOR[pilot.rarity] : COLORS.line;
     pg.fillStyle(0x0a0d1e, 1);
-    pg.fillRoundedRect(pxx - 58, y0 + 14, 116, 116, 6);
+    pg.fillRoundedRect(pxx - 52, y0 + 12, 104, 104, 6);
     pg.lineStyle(2, pcol, 1);
-    pg.strokeRoundedRect(pxx - 58, y0 + 14, 116, 116, 6);
+    pg.strokeRoundedRect(pxx - 52, y0 + 12, 104, 104, 6);
     d.add(pg);
-    d.add(this.add.image(pxx, y0 + 72, pilotTextureKey(pilot.id)).setScale(3));
-    d.add(textPX(this, pxx - 52, y0 + 20, pilot.rarity, 9, pcol));
-    d.add(textJP(this, pxx, y0 + 138, `${pilot.name}${plb ? ` +${plb}` : ''}`, 20, pcol).setOrigin(0.5, 0));
-    d.add(textJP(this, pxx, y0 + 164, pilot.title, 13, COLORS.dim).setOrigin(0.5, 0));
-    d.add(textJP(this, pxx, y0 + 188, `【${pilot.skillName}】`, 14, COLORS.text).setOrigin(0.5, 0));
-    d.add(textJP(this, pxx, y0 + 210, pilot.skillText, 13, COLORS.green, { wordWrap: { width: 190, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
-    d.add(textJP(this, pxx, y0 + 262, `「${pilot.quote}」`, 12, COLORS.dim, { wordWrap: { width: 190, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
+    if (pilot) {
+      d.add(this.add.image(pxx, y0 + 64, pilotTextureKey(pilot.id)).setScale(3));
+      d.add(textPX(this, pxx - 46, y0 + 18, pilot.rarity, 8, pcol));
+      d.add(textJP(this, pxx, y0 + 122, `${pilot.name}${plb ? ` +${plb}` : ''}`, 18, pcol).setOrigin(0.5, 0));
+      d.add(textJP(this, pxx, y0 + 146, pilot.title, 12, COLORS.dim).setOrigin(0.5, 0));
+      d.add(textJP(this, pxx, y0 + 166, `【${pilot.skillName}】`, 13, COLORS.text).setOrigin(0.5, 0));
+      d.add(textJP(this, pxx, y0 + 186, pilot.skillText, 12, COLORS.green, { wordWrap: { width: 230, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
+      d.add(textJP(this, pxx, y0 + 222, `「${pilot.quote}」`, 11, COLORS.dim, { wordWrap: { width: 230, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
+    } else {
+      d.add(textJP(this, pxx, y0 + 64, '空席', 18, COLORS.dim).setOrigin(0.5));
+      d.add(textJP(this, pxx, y0 + 130, 'パイロットなし', 15, COLORS.dim).setOrigin(0.5, 0));
+      d.add(textJP(this, pxx, y0 + 156, '下の一覧から選ぶと搭乗します', 12, COLORS.dim).setOrigin(0.5, 0));
+    }
   }
 
   private start() {
     audio.resume();
     audio.select();
+    const f = FORMATIONS.find((x) => x.id === this.formation)!;
     const config: BattleConfig = {
       mode: this.mode,
-      playerTank: save.selectedTank,
-      pilotId: save.selectedPilot,
+      team: save.team.map((s) => ({ tankId: s.tank, pilotId: s.pilot })),
+      allyControl: this.allyControl,
       difficulty: this.difficulty,
-      enemyCount: this.mode === 'practice' ? 1 : this.enemyCount,
+      formation: this.mode === 'practice' ? '1' : this.formation,
+      enemyCount: this.mode === 'practice' ? 1 : f.count,
       stageId: this.stageId,
     };
     this.scene.start('Battle', { config });

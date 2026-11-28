@@ -28,6 +28,8 @@ export interface BattleSetup {
   units: UnitSetup[];
   delays?: Partial<DelayTable>;
   hit?: Partial<HitTable>;
+  /** ステージの横幅倍率（チーム戦・混戦で広くする）。既定1 */
+  stageScale?: number;
 }
 
 export interface UnitStats {

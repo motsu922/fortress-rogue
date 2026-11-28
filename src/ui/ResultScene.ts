@@ -27,7 +27,15 @@ export class ResultScene extends Phaser.Scene {
     const title = textPX(this, 640, 100, win ? 'VICTORY' : 'DEFEAT', 54, color).setOrigin(0.5);
     title.setShadow(0, 0, css(color), 20, true, true);
     textJP(this, 640, 152, win ? '勝利 ─ 敵部隊を殲滅した' : '敗北 ─ 機体を失った', 22, COLORS.text).setOrigin(0.5);
-    const s = me.stats;
+    // チーム全体の戦績を合算
+    const team = battle.tanks.filter((t) => t.team === PLAYER_TEAM);
+    const s = team.reduce(
+      (acc, t) => {
+        for (const k of Object.keys(acc) as (keyof typeof acc)[]) acc[k] += t.stats[k];
+        return acc;
+      },
+      { ...me.stats, damageDealt: 0, damageTaken: 0, shots: 0, hits: 0, perfectHits: 0, terrainDestroyed: 0, kills: 0 },
+    );
     const acc = s.shots > 0 ? Math.round((s.hits / s.shots) * 100) : 0;
     const sec = Math.round(durationMs / 1000);
     // 報酬（AI対戦のみ・自動観戦モードは対象外）

@@ -34,7 +34,7 @@ export class HudScene extends Phaser.Scene {
   private bs!: BattleScene;
   private g!: Phaser.GameObjects.Graphics;
   private dyn!: Phaser.GameObjects.Graphics;
-  private cards: { name: Phaser.GameObjects.Text; hp: Phaser.GameObjects.Text; icon: Phaser.GameObjects.Image; x: number; y: number; w: number; tank: TankState }[] = [];
+  private cards: { name: Phaser.GameObjects.Text; hp: Phaser.GameObjects.Text; icon: Phaser.GameObjects.Image; x: number; y: number; w: number; h: number; tank: TankState }[] = [];
   private windText!: Phaser.GameObjects.Text;
   private turnText!: Phaser.GameObjects.Text;
   private statusText!: Phaser.GameObjects.Text;
@@ -100,12 +100,19 @@ export class HudScene extends Phaser.Scene {
     this.g.lineBetween(0, 64, 1280, 64);
 
     const player = b.tanks.find((t) => t.team === PLAYER_TEAM)!;
+    const allies = b.tanks.filter((t) => t.team === PLAYER_TEAM);
     const enemies = b.tanks.filter((t) => t.team !== PLAYER_TEAM);
-    this.addCard(player, 10, 6, 400);
-    enemies.forEach((e, i) => {
-      const h = enemies.length > 1 ? 1 : 0;
-      this.addCard(e, 870, 6 + i * (h ? 27 : 0), 400, h ? 25 : 52);
-    });
+    // HP表示：1台なら大きく、複数なら行で並べる（敵が4台以上なら2列）
+    const layout = (list: TankState[], x0: number, width: number) => {
+      if (list.length === 1) return this.addCard(list[0], x0, 6, width, 52);
+      const cols = list.length > 3 ? 2 : 1;
+      const rows = Math.ceil(list.length / cols);
+      const rh = Math.floor(58 / rows);
+      const cw = Math.floor(width / cols) - (cols > 1 ? 4 : 0);
+      list.forEach((t, i) => this.addCard(t, x0 + Math.floor(i / rows) * (cw + 8), 4 + (i % rows) * rh, cw, rh));
+    };
+    layout(allies, 10, 400);
+    layout(enemies, 870, 400);
 
     // 中央：風・ターン
     this.turnText = textPX(this, 640, 10, 'TURN 1', 12, COLORS.dim).setOrigin(0.5, 0);
@@ -136,9 +143,10 @@ export class HudScene extends Phaser.Scene {
     };
     // 移動
     textJP(this, 20, PANEL_Y + 8, '移動', 14, COLORS.dim);
-    mkBtn(50, by + 6, 70, 84, '◀', () => this.bs.cmdMove(-1), { size: 28, onRelease: () => this.bs.cmdMove(0), silent: true }).setName('move-left');
-    mkBtn(124, by + 6, 70, 84, '▶', () => this.bs.cmdMove(1), { size: 28, onRelease: () => this.bs.cmdMove(0), silent: true }).setName('move-right');
-    this.jumpBtn = mkBtn(190, by + 6, 56, 84, '↑', () => this.bs.cmdJump(), { size: 26, sub: 'JUMP', accent: COLORS.green });
+    mkBtn(62, by + 6, 84, 84, '◀', () => this.bs.cmdMove(-1), { size: 30, onRelease: () => this.bs.cmdMove(0), silent: true }).setName('move-left');
+    mkBtn(154, by + 6, 84, 84, '▶', () => this.bs.cmdMove(1), { size: 30, onRelease: () => this.bs.cmdMove(0), silent: true }).setName('move-right');
+    // ジャンプは右側（左手で移動・右手でジャンプを同時に押せる）
+    this.jumpBtn = mkBtn(1081, by + 6, 74, 96, '↑', () => this.bs.cmdJump(), { size: 28, sub: 'JUMP', accent: COLORS.green });
     this.jumpBtn.setName('jump');
     this.moveText = textPX(this, 108, PANEL_Y + 10, '', 9, COLORS.dim).setOrigin(0.5, 0);
     // 角度
@@ -173,21 +181,11 @@ export class HudScene extends Phaser.Scene {
     pz.on('pointerup', () => (this.powerDrag = false));
     pz.on('pointerout', () => (this.powerDrag = false));
     // 武器
-    textJP(this, 828, PANEL_Y + 8, '武器', 14, COLORS.dim);
-    const player0 = player;
-    TANKS[player0.defId].weapons.forEach((wid, i) => {
-      const w = WEAPONS[wid];
-      const d = Math.round(b.delays[w.delayKey] * b.defOf(player0).delayMult);
-      const btn = mkBtn(866 + i * 86, by + 6, 80, 96, w.name.replace('地形破壊弾', '地形破壊'), () => this.bs.cmdWeapon(i), {
-        size: 15,
-        sub: `D${d}`,
-        accent: w.fx.color,
-      });
-      btn.setName(`weapon-${i}`);
-      this.weaponBtns.push(btn);
-    });
+    textJP(this, 812, PANEL_Y + 8, '武器', 14, COLORS.dim);
+    this.mkBtn = mkBtn;
+    this.buildWeaponButtons(player);
     // 発射・ターン終了
-    this.fire = mkBtn(1172, by - 10, 176, 92, '発射', () => this.bs.firePress(), {
+    this.fire = mkBtn(1198, by - 10, 148, 92, '発射', () => this.bs.firePress(), {
       size: 32,
       sub: charge ? 'HOLD → RELEASE' : 'FIRE',
       accent: COLORS.red,
@@ -197,8 +195,8 @@ export class HudScene extends Phaser.Scene {
     // ボタン外で指を離しても発射する
     this.input.on('pointerup', () => this.bs.fireRelease());
     this.fire.setName('fire');
-    mkBtn(1172, by + 56, 176, 36, 'ターン終了', () => this.bs.cmdEndTurn(), { size: 16, accent: COLORS.dim }).setName('end-turn');
-    this.delayText = textPX(this, 1088, PANEL_Y + 8, '', 9, COLORS.cyan).setOrigin(0, 0);
+    mkBtn(1198, by + 56, 148, 36, 'ターン終了', () => this.bs.cmdEndTurn(), { size: 16, accent: COLORS.dim }).setName('end-turn');
+    this.delayText = textPX(this, 1128, PANEL_Y + 8, '', 9, COLORS.cyan).setOrigin(0, 0);
 
     // メニュー・ズーム・練習モード
     new NeonButton(this, 440, 32, { w: 52, h: 44, label: '≡', size: 22, accent: COLORS.dim, onPress: () => this.togglePause() }).setName('menu');
@@ -251,14 +249,42 @@ export class HudScene extends Phaser.Scene {
     this.setupKeyboard();
   }
 
+  private mkBtn!: (x: number, y: number, w: number, h: number, label: string, fn: () => void, opts?: Partial<ConstructorParameters<typeof NeonButton>[3]>) => NeonButton;
+
+  /** 行動中の自機に合わせて武器ボタンを作り直す（3台それぞれ武器が違う） */
+  private buildWeaponButtons(t: TankState) {
+    const b = this.bs.battle;
+    for (const old of this.weaponBtns) {
+      this.controls.splice(this.controls.indexOf(old), 1);
+      old.destroy();
+    }
+    this.weaponBtns = [];
+    const by = PANEL_Y + 78;
+    b.defOf(t).weapons.forEach((wid, i) => {
+      const w = WEAPONS[wid];
+      const d = Math.round(b.delays[w.delayKey] * (b.defOf(t).weaponDelayMult ?? 1) * b.defOf(t).delayMult);
+      const btn = this.mkBtn(848 + i * 78, by + 6, 72, 96, w.name.replace('地形破壊弾', '地形破壊'), () => this.bs.cmdWeapon(i), {
+        size: 13,
+        sub: `D${d}`,
+        accent: w.fx.color,
+      });
+      btn.setName(`weapon-${i}`);
+      this.weaponBtns.push(btn);
+    });
+    this.weaponsFor = t.id;
+  }
+  private weaponsFor = -1;
+
   private addCard(t: TankState, x: number, y: number, w: number, h = 52) {
     const def = TANKS[t.defId];
     const pilot = t.pilotId ? PILOTS[t.pilotId] : null;
-    const ci = t.team === PLAYER_TEAM ? 0 : t.id === 1 ? 1 : 2;
-    const icon = this.add.image(x + 22, y + h / 2 + 8, tankTextureKey(t.defId, ci, 0)).setOrigin(0.5, 1).setScale(h > 30 ? 1 : 0.6);
-    const name = textJP(this, x + 46, y + (h > 30 ? 2 : 1), `${pilot ? pilot.name : t.name}  ${def.name}`, h > 30 ? 16 : 12, TEAM_PALETTES[ci].neon);
-    const hp = textPX(this, x + w, y + (h > 30 ? 6 : 3), '', h > 30 ? 11 : 8, COLORS.text).setOrigin(1, 0);
-    this.cards.push({ name, hp, icon, x, y, w, tank: t });
+    const ci = Math.min(2, t.team);
+    const big = h > 30;
+    const icon = this.add.image(x + (big ? 22 : 12), y + h / 2 + (big ? 8 : 5), tankTextureKey(t.defId, ci, 0)).setOrigin(0.5, 1).setScale(big ? 1 : 0.5);
+    const label = big ? `${pilot ? pilot.name : t.name}  ${def.name}` : `${t.name} ${pilot ? pilot.name : def.nameEn}`;
+    const name = textJP(this, x + (big ? 46 : 26), y + (big ? 2 : Math.max(0, h / 2 - 8)), label, big ? 16 : 11, TEAM_PALETTES[ci].neon);
+    const hp = textPX(this, x + w, y + (big ? 6 : Math.max(1, h / 2 - 4)), '', big ? 11 : 7, COLORS.text).setOrigin(1, 0);
+    this.cards.push({ name, hp, icon, x, y, w, h, tank: t });
   }
 
   private jumpBtn!: NeonButton;
@@ -355,7 +381,9 @@ export class HudScene extends Phaser.Scene {
     const t = this.bs.battle.tanks[e.unitId];
     if (!t) return;
     if (t.team === PLAYER_TEAM) {
-      this.banner('YOUR TURN', COLORS.cyan, false);
+      if (t.controller === 'human' && this.weaponsFor !== t.id) this.buildWeaponButtons(t);
+      const allies = this.bs.battle.tanks.filter((u) => u.team === PLAYER_TEAM).length;
+      this.banner(allies > 1 ? `${t.name} YOUR TURN` : 'YOUR TURN', COLORS.cyan, false);
       if (e.turn <= 3 && t.controller === 'human') {
         const tip = this.bs.chargeMode ? '右端のスライダーで角度 ／ 発射ボタン長押しで溜めて離す' : '右端のスライダーで角度 ／ パワーを決めて発射';
         const hint = textJP(this, 640, 300, tip, 18, COLORS.text).setOrigin(0.5).setDepth(100).setStroke('#000000', 4);
@@ -508,15 +536,20 @@ export class HudScene extends Phaser.Scene {
     // HPカード
     for (const c of this.cards) {
       const t = c.tank;
-      const ci = t.team === PLAYER_TEAM ? 0 : t.id === 1 ? 1 : 2;
-      const small = this.cards.filter((x) => x.tank.team !== PLAYER_TEAM).length > 1 && t.team !== PLAYER_TEAM;
-      const barY = c.y + (small ? 15 : 24);
-      drawBar(g, c.x + 46, barY, c.w - 46, small ? 9 : 18, t.hp / t.maxHp, t.alive ? TEAM_PALETTES[ci].neon : 0x444455);
-      c.hp.setText(t.alive ? `${t.hp}/${t.maxHp}` : t.deathCause === 'fall' ? 'FALLEN' : 'DESTROYED');
+      const ci = Math.min(2, t.team);
+      const big = c.h > 30;
+      const col = t.alive ? TEAM_PALETTES[ci].neon : 0x444455;
+      if (big) drawBar(g, c.x + 46, c.y + 24, c.w - 46, 18, t.hp / t.maxHp, col);
+      else {
+        const bx = c.x + Math.min(110, c.w * 0.45);
+        drawBar(g, bx, c.y + 3, c.w - (bx - c.x) - 44, Math.max(6, c.h - 7), t.hp / t.maxHp, col);
+      }
+      c.hp.setText(t.alive ? (big ? `${t.hp}/${t.maxHp}` : `${t.hp}`) : t.deathCause === 'fall' ? 'FALL' : 'DOWN');
       c.icon.setAlpha(t.alive ? 1 : 0.35);
+      c.name.setAlpha(t.alive ? 1 : 0.45);
       if (b.activeId === t.id && b.phase !== 'over') {
         g.lineStyle(2, TEAM_PALETTES[ci].neon, 0.4 + Math.sin(this.time.now / 150) * 0.3);
-        g.strokeRect(c.x - 2, c.y - 2, c.w + 4, small ? 27 : 54);
+        g.strokeRect(c.x - 2, c.y - 1, c.w + 4, c.h);
       }
     }
     // 風
@@ -551,7 +584,7 @@ export class HudScene extends Phaser.Scene {
         return;
       }
       const t = b.tanks[e.unitId];
-      const ci = t.team === PLAYER_TEAM ? 0 : t.id === 1 ? 1 : 2;
+      const ci = Math.min(2, t.team);
       o.icon.setVisible(true).setTexture(tankTextureKey(t.defId, ci, 0)).setFlipX(t.team !== PLAYER_TEAM);
       o.label.setText(i === 0 ? 'NOW' : `${Math.round(e.time - fc[0].time)}`).setColor(css(TEAM_PALETTES[ci].neon));
       g.lineStyle(i === 0 ? 2 : 1, TEAM_PALETTES[ci].neon, i === 0 ? 1 : 0.5);
@@ -660,7 +693,7 @@ export class HudScene extends Phaser.Scene {
     g.strokeRect(ox + v.x / sx, oy + v.y / sy, v.width / sx, v.height / sy);
     for (const t of b.tanks) {
       if (!t.alive) continue;
-      const ci = t.team === PLAYER_TEAM ? 0 : t.id === 1 ? 1 : 2;
+      const ci = Math.min(2, t.team);
       g.fillStyle(TEAM_PALETTES[ci].neon, 1);
       g.fillRect(ox + t.x / sx - 3, oy + Math.min(t.y, terr.height) / sy - 5, 6, 5);
     }
@@ -728,7 +761,7 @@ export class HudScene extends Phaser.Scene {
     const a = b.active;
     for (const t of b.tanks) {
       if (!t.alive || t.team === PLAYER_TEAM) continue;
-      const ci = t.id === 1 ? 1 : 2;
+      const ci = Math.min(2, t.team);
       const dist = a ? Math.round(Math.abs(t.x - a.x)) : 0;
       show(t.x, t.y - 8, TEAM_PALETTES[ci].neon, `${dist}`);
     }
