@@ -179,8 +179,8 @@ export class SelectScene extends Phaser.Scene {
     const stageNames = ['ランダム', ...STAGES.map((s) => s.name)];
     const sb: NeonButton[] = [];
     stageIds.forEach((id, k) => {
-      const b = new NeonButton(this, ox + 116 + k * 116, oy + 12, {
-        w: 110,
+      const b = new NeonButton(this, ox + 92 + k * 100, oy + 12, {
+        w: 96,
         h: 48,
         label: stageNames[k],
         size: 13,

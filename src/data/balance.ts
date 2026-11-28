@@ -16,4 +16,5 @@ export const ANGLE_MAX = 90;
 export const POWER_MIN = 5;
 export const POWER_MAX = 100;
 export const SNAP_DOWN_PX = 5; // 移動時に吸着する下り段差
-export const SLOPE_PROBE_PX = 4; // 登坂判定の水平サンプル距離
+export const SLOPE_PROBE_PX = 6; // 登坂判定の水平サンプル距離
+export const STEP_UP_PX = 2; // 傾斜に関係なく乗り越えられる小さな段差（ドットのギザギザ対策）

@@ -70,15 +70,32 @@ export class HudScene extends Phaser.Scene {
     const b = this.bs.battle;
     // フィールドのドラッグでカメラ移動（HUD要素より背面）
     const drag = this.add.zone(640, (64 + PANEL_Y) / 2, 1280, PANEL_Y - 64).setInteractive();
+    // 自機付近からドラッグ → 照準（指した方向へ砲身を向ける）／それ以外 → カメラ移動
     let last: { x: number; y: number } | null = null;
-    drag.on('pointerdown', (p: Phaser.Input.Pointer) => (last = { x: p.x, y: p.y }));
+    drag.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (this.bs.isNearActiveTank(p.x, p.y)) {
+        this.bs.aiming = true;
+        last = null;
+      } else last = { x: p.x, y: p.y };
+    });
     drag.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (!last || !p.isDown) return;
+      if (!p.isDown) return;
+      if (this.bs.aiming) {
+        this.bs.aimAtScreen(p.x, p.y);
+        return;
+      }
+      if (!last) return;
       this.bs.pan(p.x - last.x, p.y - last.y);
       last = { x: p.x, y: p.y };
     });
-    drag.on('pointerup', () => (last = null));
-    drag.on('pointerout', () => (last = null));
+    const endDrag = () => {
+      last = null;
+      this.bs.aiming = false;
+    };
+    drag.on('pointerup', endDrag);
+    this.input.on('pointerup', endDrag);
+    // マウスホイールで角度調整
+    this.input.on('wheel', (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => this.bs.cmdAngle(dy > 0 ? -1 : 1));
 
     this.g = this.add.graphics();
     this.dyn = this.add.graphics().setDepth(5); // ゲージ類は操作パネルより前面
@@ -131,6 +148,24 @@ export class HudScene extends Phaser.Scene {
     // 角度
     textJP(this, 222, PANEL_Y + 8, '角度', 14, COLORS.dim);
     this.angleText = textPX(this, 320, PANEL_Y + 34, '45°', 22, COLORS.cyan).setOrigin(0.5, 0);
+    // 角度ダイヤル：角度表示を上下にドラッグして調整
+    const knob = this.add.zone(320, PANEL_Y + 44, 190, 40).setInteractive({ useHandCursor: true, draggable: false });
+    let knobStart: { y: number; angle: number } | null = null;
+    knob.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      const a = this.bs.battle.active;
+      if (a && this.bs.isPlayerTurn) knobStart = { y: p.y, angle: a.angle };
+    });
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (!knobStart || !p.isDown) return;
+      const target = Math.round(Phaser.Math.Clamp(knobStart.angle + (knobStart.y - p.y) * 0.35, 0, 90));
+      const a = this.bs.battle.active;
+      if (a && target !== a.angle) {
+        this.bs.cmdAngle(target - a.angle);
+        audio.tick();
+      }
+    });
+    this.input.on('pointerup', () => (knobStart = null));
+    textJP(this, 320, PANEL_Y + 8, '↕ドラッグ', 11, COLORS.dim).setOrigin(0, 0);
     mkBtn(254, by + 30, 64, 60, '－', () => this.bs.cmdAngle(-1), { size: 26, repeat: true }).setName('angle-down');
     mkBtn(386, by + 30, 64, 60, '＋', () => this.bs.cmdAngle(1), { size: 26, repeat: true }).setName('angle-up');
     mkBtn(320, by + 30, 56, 60, '⇄', () => this.bs.cmdFlip(), { size: 22, accent: COLORS.yellow }).setName('flip');
@@ -234,7 +269,14 @@ export class HudScene extends Phaser.Scene {
   private onTurnStart(e: Extract<BattleEvent, { type: 'turnStart' }>) {
     const t = this.bs.battle.tanks[e.unitId];
     if (!t) return;
-    if (t.team === PLAYER_TEAM) this.banner('YOUR TURN', COLORS.cyan, false);
+    if (t.team === PLAYER_TEAM) {
+      this.banner('YOUR TURN', COLORS.cyan, false);
+      if (e.turn <= 3 && t.controller === 'human') {
+        const tip = this.bs.chargeMode ? '自機をドラッグして狙う ／ 発射ボタン長押しで溜めて離す' : '自機をドラッグして狙う ／ パワーを決めて発射';
+        const hint = textJP(this, 640, 300, tip, 18, COLORS.text).setOrigin(0.5).setDepth(100).setStroke('#000000', 4);
+        this.tweens.add({ targets: hint, alpha: 0, delay: 2600, duration: 600, onComplete: () => hint.destroy() });
+      }
+    }
     else this.banner(`${t.name} TURN`, COLORS.red, false);
   }
 

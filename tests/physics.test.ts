@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { simulateShot } from '../src/combat/shot';
 import { FIXED_DT, GRAVITY } from '../src/data/balance';
 import { WEAPONS } from '../src/data/weapons';
+import { TANK_LIST } from '../src/data/tanks';
 import { launchVelocity, stepProjectile } from '../src/physics/projectile';
 import type { HitboxView, Projectile } from '../src/physics/projectile';
 import { dropToGround, moveStep, settleStep } from '../src/physics/tankBody';
@@ -129,5 +130,27 @@ describe('tank body', () => {
     expect(b.y).toBeLessThan(y0 - 20); // 登った
     expect(b.x).toBeLessThan(200); // 壁で停止
     expect(moved).toBeGreaterThan(100);
+  });
+
+  it('every tank can drive out of the crater it lands in (even stacked craters)', () => {
+    for (const def of TANK_LIST) {
+      for (const shots of [1, 2]) {
+        const t = flat(400, 400, 300);
+        // 最大級の通常弾クレーター（機体の地形破壊倍率 × 工兵パイロット補正）
+        const r = WEAPONS.normal.warhead.craterRadius * def.craterMult * 1.2;
+        for (let k = 0; k < shots; k++) t.carve(200, 300 + k * 6, r, 'circle', 1);
+        const b = { ...body(200), halfSpan: Math.max(3, Math.floor(def.hitbox.w / 2) - 3) };
+        dropToGround(b, t);
+        for (let i = 0; i < 60; i++) settleStep(b, t, FIXED_DT);
+        const bottom = b.y;
+        expect(bottom).toBeGreaterThan(305);
+        for (let i = 0; i < 2400; i++) {
+          moveStep(b, t, 1, { speed: def.moveSpeed, climbMaxDeg: def.climbMaxDeg }, FIXED_DT);
+          settleStep(b, t, FIXED_DT);
+        }
+        expect(b.y, `${def.id} x${shots}`).toBeLessThanOrEqual(301);
+        expect(b.x).toBeGreaterThan(200 + r);
+      }
+    }
   });
 });

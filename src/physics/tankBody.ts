@@ -2,6 +2,7 @@ import {
   OUT_OF_STAGE_MARGIN,
   SLOPE_PROBE_PX,
   SNAP_DOWN_PX,
+  STEP_UP_PX,
   TANK_FALL_GRAVITY,
   TANK_FALL_MAX_SPEED,
 } from '../data/balance';
@@ -112,9 +113,9 @@ export function moveStep(body: TankBody, terrain: Terrain, dir: -1 | 1, params: 
   const maxRise = Math.tan((params.climbMaxDeg * Math.PI) / 180);
   // 進行方向の少し先の地面で傾斜をチェック
   const probe = groundAt(terrain, body.x + dir * SLOPE_PROBE_PX, body.y, half);
-  if (probe !== Infinity && (body.y - probe) / SLOPE_PROBE_PX > maxRise) return 0;
+  if (probe !== Infinity && (body.y - probe - STEP_UP_PX) / SLOPE_PROBE_PX > maxRise) return 0;
   const g = groundAt(terrain, nx, body.y, half);
-  if (g !== Infinity && body.y - g > maxRise * Math.abs(nx - body.x) + 1.01) return 0;
+  if (g !== Infinity && body.y - g > maxRise * Math.abs(nx - body.x) + STEP_UP_PX + 0.01) return 0;
   const moved = Math.abs(nx - body.x);
   body.x = nx;
   if (g !== Infinity && g <= body.y + SNAP_DOWN_PX) {

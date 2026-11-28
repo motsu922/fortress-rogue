@@ -17,19 +17,22 @@ describe('Terrain', () => {
     const t = generateTerrain(STAGES[0]);
     const gap = STAGES[0].gaps[0];
     const x = gap.x + Math.floor(gap.w / 2);
-    for (let y = 200; y < t.height; y++) expect(t.isSolid(x, y)).toBe(false);
+    // 橋（木）の下は奈落
+    for (let y = 300; y < t.height; y++) expect(t.isSolid(x, y)).toBe(false);
+    expect(t.get(x, 289)).toBe(Material.Wood);
   });
 
-  it('carves a circle and the collision mask matches the carved shape', () => {
+  it('carves a wide, gentle bowl and the collision mask matches the carved shape', () => {
     const t = new Terrain(100, 100);
     t.cells.fill(Material.Dirt);
     const r = t.carve(50, 50, 10, 'circle', 1);
-    expect(r.removed).toBeGreaterThan(280);
-    expect(r.removed).toBeLessThan(350);
+    expect(r.removed).toBeGreaterThan(250);
     expect(t.isSolid(50, 50)).toBe(false);
-    expect(t.isSolid(50, 59)).toBe(false);
-    expect(t.isSolid(50, 62)).toBe(true);
-    expect(t.isSolid(61, 50)).toBe(true);
+    expect(t.isSolid(50, 40.6)).toBe(false); // 上半分は半径rの楕円
+    expect(t.isSolid(50, 55)).toBe(false); // 下は深さ 0.62r
+    expect(t.isSolid(50, 58)).toBe(true);
+    expect(t.isSolid(61, 49)).toBe(false); // 横に 1.3r 広い
+    expect(t.isSolid(65, 52)).toBe(true);
     expect(t.destroyedTotal).toBe(r.removed);
     expect(t.dirty).not.toBeNull();
   });

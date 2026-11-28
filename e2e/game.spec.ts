@@ -188,3 +188,34 @@ test('溜め撃ち：発射ボタン長押しでパワーが溜まり、離す�
   const logged = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.commandLog.filter((c: any) => c.cmd.type === 'power').length);
   expect(logged).toBeGreaterThan(0);
 });
+
+test('ドラッグ照準：自機からドラッグした方向へ砲身が向く（左右も切り替わる）', async ({ page }) => {
+  await lowQuality(page);
+  await startBattle(page, 'practice', '?speed=3');
+  await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 60_000 }).toBe(true);
+  await page.waitForTimeout(1500); // カメラが自機に寄るのを待つ
+  const pos = await page.evaluate(() => {
+    const s = (window as unknown as { __battleScene: any }).__battleScene;
+    const t = s.battle.tanks[0];
+    const c = s.cameras.main;
+    return { x: (t.x - c.worldView.x) * c.zoom, y: (t.y - 10 - c.worldView.y) * c.zoom };
+  });
+  const tank = () => page.evaluate(() => {
+    const t = (window as unknown as { __battleScene: any }).__battleScene.battle.tanks[0];
+    return { angle: t.angle, facing: t.facing };
+  });
+  await page.mouse.move(pos.x, pos.y);
+  await page.mouse.down();
+  await page.mouse.move(pos.x - 120, pos.y - 120, { steps: 6 }); // 左上45°
+  let t = await tank();
+  expect(t.facing).toBe(-1);
+  expect(Math.abs(t.angle - 45)).toBeLessThanOrEqual(6);
+  await page.mouse.move(pos.x + 60, pos.y - 160, { steps: 6 }); // 右上の急角度
+  t = await tank();
+  expect(t.facing).toBe(1);
+  expect(t.angle).toBeGreaterThan(60);
+  await page.screenshot({ path: 'e2e/screenshots/drag-aim.png' });
+  await page.mouse.up();
+  // 照準中もカメラは動かない（ドラッグがパンにならない）
+  expect((await snap(page))!.phase).toBe('aiming');
+});

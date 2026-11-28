@@ -7,7 +7,19 @@ export const Material = {
   Dirt: 2,
   Rock: 3,
   Sand: 4,
+  Wood: 5,
 } as const;
+
+/** 窪みの形状パラメータ（地形破壊の見た目＝当たり判定） */
+export const CRATER = {
+  /** 通常（円形）の爆発：横に広く、底はなだらか */
+  bowlWidth: 1.3, // 横半径 = r × bowlWidth
+  bowlDepth: 0.62, // 中心より下の深さ = r × bowlDepth（余弦カーブで縁ほど浅い）
+  /** 安息角：爆発の周囲で、隣の列よりこの段数以上高い土は崩れる（1 = 45°） */
+  reposeStep: 1,
+  /** 崩落処理を行う範囲（窪みの横半径に対する倍率） */
+  reposeReach: 1.6,
+};
 
 export interface Rect {
   x: number;
@@ -18,7 +30,7 @@ export interface Rect {
 
 export interface CarveResult {
   removed: number;
-  removedByMaterial: [number, number, number, number, number];
+  removedByMaterial: number[];
   bounds: Rect | null;
 }
 
@@ -75,18 +87,34 @@ export class Terrain {
 
   /** 円形を基本とした破壊。形状は武器ごとに指定。rockPower未満の距離比でのみ岩を削る。 */
   carve(cx: number, cy: number, radius: number, shape: CraterShape = 'circle', rockPower = 1): CarveResult {
-    const result: CarveResult = { removed: 0, removedByMaterial: [0, 0, 0, 0, 0], bounds: null };
+    const result: CarveResult = { removed: 0, removedByMaterial: [0, 0, 0, 0, 0, 0], bounds: null };
     if (radius <= 0) return result;
-    let rx = radius;
-    let ryUp = radius;
-    let ryDown = radius;
-    if (shape === 'wide') {
-      rx = radius * 1.4;
-      ryUp = ryDown = radius * 0.7;
-    } else if (shape === 'drill') {
+    // 形状ごとに「セルの正規化距離 d（≤1で除去）」を返す関数を用意する
+    let rx: number;
+    let ryUp: number;
+    let ryDown: number;
+    let dist: (dx: number, dy: number) => number;
+    if (shape === 'drill') {
+      // 地形破壊弾：深く掘り抜く（落下を狙う戦術用）
       rx = radius * 0.9;
       ryUp = radius * 0.8;
       ryDown = radius * 1.45;
+      dist = (dx, dy) => Math.sqrt((dx * dx) / (rx * rx) + (dy * dy) / ((dy < 0 ? ryUp : ryDown) ** 2));
+    } else {
+      // 円形/ワイド：上半分は楕円、下半分は余弦カーブのなだらかな椀形。
+      // 最大傾斜 ≈ depth·π / (2·width) なので、戦車の登坂角より緩くなり窪みから脱出できる
+      const wide = shape === 'wide';
+      rx = radius * (wide ? 1.6 : CRATER.bowlWidth);
+      ryUp = radius * (wide ? 0.7 : 1);
+      ryDown = radius * (wide ? 0.45 : CRATER.bowlDepth);
+      const D = ryDown;
+      dist = (dx, dy) => {
+        const u = Math.abs(dx) / rx;
+        if (dy < 0) return Math.sqrt(u * u + (dy * dy) / (ryUp * ryUp));
+        if (u >= 1) return 2;
+        const depth = D * 0.5 * (1 + Math.cos(Math.PI * u));
+        return depth <= 0 ? 2 : Math.max(u, dy / depth);
+      };
     }
     const x0 = Math.max(0, Math.floor(cx - rx));
     const x1 = Math.min(this.width - 1, Math.ceil(cx + rx));
@@ -98,10 +126,9 @@ export class Terrain {
     let maxY = -Infinity;
     for (let y = y0; y <= y1; y++) {
       const dy = y + 0.5 - cy;
-      const ry = dy < 0 ? ryUp : ryDown;
       for (let x = x0; x <= x1; x++) {
         const dx = x + 0.5 - cx;
-        const d = Math.sqrt((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry));
+        const d = dist(dx, dy);
         if (d > 1) continue;
         const idx = y * this.width + x;
         const m = this.cells[idx];
@@ -116,12 +143,100 @@ export class Terrain {
         if (y > maxY) maxY = y;
       }
     }
+    this.relax(cx, cy - ryUp, rx * CRATER.reposeReach, y1 + Math.ceil(radius), result, (x, y) => {
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    });
     if (result.removed > 0) {
       result.bounds = { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
       this.markDirty(result.bounds);
       this.destroyedTotal += result.removed;
     }
     return result;
+  }
+
+  /**
+   * 安息角による崩落：爆発周辺の地表で、隣の列より reposeStep 段以上高く突き出た土を取り除く。
+   * 地形を削るだけで盛ることはない。岩は崩れない。窪みの壁が登坂角より急にならないようにする。
+   */
+  private relax(cx: number, yTop: number, reach: number, yBottom: number, result: CarveResult, touch: (x: number, y: number) => void) {
+    const x0 = Math.max(1, Math.floor(cx - reach));
+    const x1 = Math.min(this.width - 2, Math.ceil(cx + reach));
+    const top = Math.max(0, Math.floor(yTop));
+    const bottom = Math.min(this.height - 1, yBottom);
+    const W = this.width;
+    const surf = (x: number) => {
+      for (let y = top; y <= bottom; y++) if (this.cells[y * W + x] !== Material.Empty) return y;
+      return Infinity;
+    };
+    // 爆発で生じた薄い張り出し（厚さ2px以下で下が空洞）は崩落させる。設計上の橋・屋根はより厚いので残る
+    for (let x = x0; x <= x1; x++) {
+      let y = top;
+      while (y <= bottom) {
+        if (this.cells[y * W + x] === Material.Empty) {
+          y++;
+          continue;
+        }
+        let run = 0;
+        while (y + run <= bottom && this.cells[(y + run) * W + x] !== Material.Empty) run++;
+        const below = y + run;
+        const hollow =
+          below + 2 < this.height &&
+          this.cells[below * W + x] === Material.Empty &&
+          this.cells[(below + 1) * W + x] === Material.Empty &&
+          this.cells[(below + 2) * W + x] === Material.Empty;
+        if (run <= 2 && hollow && below <= bottom) {
+          for (let k = 0; k < run; k++) {
+            const idx = (y + k) * W + x;
+            const m = this.cells[idx];
+            if (m === Material.Rock || m === Material.Wood) continue;
+            this.cells[idx] = Material.Empty;
+            result.removed++;
+            result.removedByMaterial[m]++;
+            touch(x, y + k);
+          }
+        }
+        y += run;
+      }
+    }
+    const K = CRATER.reposeStep;
+    for (let pass = 0; pass < 6; pass++) {
+      let changed = false;
+      for (const dir of [1, -1]) {
+        for (let i = 0; i <= x1 - x0; i++) {
+          const x = dir === 1 ? x0 + i : x1 - i;
+          const sx = surf(x);
+          if (sx === Infinity || sx === top) continue; // 範囲上端まで埋まっている列（崖の上など）は触らない
+          for (const n of [x - 1, x + 1]) {
+            const sn = surf(n);
+            if (sn === Infinity) continue;
+            // 隣より K 段を超えて高い分を崩す
+            for (let y = sx; y < sn - K; y++) {
+              const idx = y * W + x;
+              const m = this.cells[idx];
+              if (m === Material.Rock) break;
+              if (m === Material.Empty) continue;
+              // 下に3段以上の空洞がある張り出し（屋根・橋）は崩さない（1〜2段の隙間は縁のギザギザとみなす）
+              if (
+                y + 3 < this.height &&
+                this.cells[(y + 1) * W + x] === Material.Empty &&
+                this.cells[(y + 2) * W + x] === Material.Empty &&
+                this.cells[(y + 3) * W + x] === Material.Empty
+              )
+                break;
+              this.cells[idx] = Material.Empty;
+              result.removed++;
+              result.removedByMaterial[m]++;
+              touch(x, y);
+              changed = true;
+            }
+          }
+        }
+      }
+      if (!changed) break;
+    }
   }
 
   markDirty(r: Rect): void {

@@ -26,6 +26,7 @@ const DEBRIS: Record<number, number[]> = {
   [Material.Dirt]: [0x8a5a36, 0x9e6a40, 0x6f4529],
   [Material.Rock]: [0x6b6f7d, 0x83889a, 0x4f5260],
   [Material.Sand]: [0xc9a66b],
+  [Material.Wood]: [0x9a6432, 0xb87c40, 0x6a4020],
 };
 
 const HUD_TOP = 64;
@@ -257,6 +258,29 @@ export class BattleScene extends Phaser.Scene {
     this.battle.apply({ type: 'move', dir: 0 });
     this.battle.apply({ type: 'endTurn' });
   }
+  /** ドラッグ照準中（ガイドを長く表示する） */
+  aiming = false;
+  /** 自機付近かどうか（画面座標）：ドラッグ照準の開始判定 */
+  isNearActiveTank(screenX: number, screenY: number): boolean {
+    const a = this.battle.active;
+    if (!a || !this.isPlayerTurn) return false;
+    const w = this.cameras.main.getWorldPoint(screenX, screenY);
+    return Math.hypot(w.x - a.x, w.y - (a.y - 10)) < 34;
+  }
+  /** 画面上の点に向けて砲身を向ける（向き・仰角を同時に設定） */
+  aimAtScreen(screenX: number, screenY: number) {
+    const a = this.battle.active;
+    if (!a || !this.isPlayerTurn) return;
+    const w = this.cameras.main.getWorldPoint(screenX, screenY);
+    const g = barrelGeometry(a);
+    const dx = w.x - g.pivotX;
+    const dy = g.pivotY - w.y;
+    if (Math.hypot(dx, dy) < 4) return; // 支点付近は不安定なので無視
+    const facing: 1 | -1 = dx >= 0 ? 1 : -1;
+    const deg = Math.round(Phaser.Math.Clamp((Math.atan2(dy, Math.abs(dx)) * 180) / Math.PI, 0, 90));
+    if (facing !== a.facing) this.battle.apply({ type: 'face', facing });
+    if (deg !== a.angle) this.battle.apply({ type: 'aim', angle: deg });
+  }
   toggleZoom() {
     this.zoomLevel = this.zoomLevel === 2 ? 1 : 2;
     this.cameras.main.zoomTo(this.zoomLevel, 260, 'Sine.easeInOut');
@@ -357,10 +381,21 @@ export class BattleScene extends Phaser.Scene {
     const ang = (a.angle * Math.PI) / 180;
     const dx = Math.cos(ang) * a.facing;
     const dy = -Math.sin(ang);
+    // 方向ガイド（弾道予測ではなく砲身の向きのみ）。ドラッグ照準中は長く表示
+    const n = this.aiming ? 16 : 6;
     g.fillStyle(0x4dfcff, 0.9);
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < n; i++) {
       const d = 6 + i * 5;
       g.fillRect(Math.round(geo.muzzleX + dx * d), Math.round(geo.muzzleY + dy * d), 1, 1);
+    }
+    if (this.aiming) {
+      // 仰角の扇形
+      g.lineStyle(1, 0x4dfcff, 0.5);
+      g.beginPath();
+      g.arc(geo.pivotX, geo.pivotY, 22, a.facing > 0 ? -Math.PI / 2 : Math.PI, a.facing > 0 ? 0 : (3 * Math.PI) / 2, false);
+      g.strokePath();
+      g.lineStyle(1, 0xffffff, 0.35);
+      g.lineBetween(geo.pivotX, geo.pivotY, geo.pivotX + 26 * a.facing, geo.pivotY);
     }
     if (this.config.mode !== 'practice' || !this.showPrediction) return;
     const key = `${a.x.toFixed(1)}|${a.y}|${a.angle}|${a.power}|${a.weaponId}|${a.facing}|${this.battle.wind}|${this.terrainVersion}`;
