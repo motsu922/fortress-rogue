@@ -100,3 +100,27 @@ describe('traits', () => {
     expect(b.chainTarget(me, en.x + 200, en.y - 8, wh)).toBeNull();
   });
 });
+
+describe('sniping critical', () => {
+  const duel2 = (a: 'storm' | 'phantom_mirage', b: 'guardian' | 'dragon') =>
+    new Battle({ seed: 3, stageId: 'highland', mode: 'vsAi', units: [{ tankId: a, team: 0, controller: 'human', name: 'A' }, { tankId: b, team: 1, controller: 'ai', name: 'B' }] });
+  it('a sniping shot to the head kills outright (not the boss); a body shot does normal damage', () => {
+    const b = duel2('storm', 'guardian');
+    const [me, en] = b.tanks;
+    const head = b.defOf(en).weakPoints[0];
+    const hx = en.x + (head.x + head.w / 2) * en.facing;
+    const hy = en.y + head.y + head.h / 2;
+    const r = b.hitFor(me, en, hx, hy, en.id, WEAPONS.rail.warhead)!;
+    expect(r.hitType).toBe('weak');
+    expect(r.damage).toBe(en.hp);
+    const body = b.hitFor(me, en, en.x, en.y - 4, en.id, WEAPONS.rail.warhead)!;
+    expect(body.damage).toBeLessThan(en.hp);
+    const normal = b.hitFor(me, en, hx, hy, en.id, WEAPONS.normal.warhead)!;
+    expect(normal.damage).toBeLessThan(en.hp); // 狙撃以外のクリティカルは即死しない
+    const boss = duel2('phantom_mirage', 'dragon');
+    const [me2, dr] = boss.tanks;
+    const bh = boss.defOf(dr).weakPoints[0];
+    const rb = boss.hitFor(me2, dr, dr.x + (bh.x + bh.w / 2) * dr.facing, dr.y + bh.y + bh.h / 2, dr.id, WEAPONS.rail.warhead)!;
+    expect(rb.damage).toBeLessThan(dr.hp);
+  });
+});

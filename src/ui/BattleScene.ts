@@ -376,8 +376,21 @@ export class BattleScene extends Phaser.Scene {
   /** 照準ボタンでスライド中（照準ガイドを長く表示する） */
   aiming = false;
   toggleZoom() {
-    this.zoomLevel = this.zoomLevel === 2 ? 1 : 2;
-    this.cameras.main.zoomTo(this.zoomLevel, 260, 'Sine.easeInOut');
+    this.setZoom(this.zoomLevel >= 1.5 ? 1 : 2);
+  }
+  /** 視点の拡大率（0.75〜3、0.25刻みのボタン・ピンチで細かく） */
+  static readonly ZOOM_MIN = 0.75;
+  static readonly ZOOM_MAX = 3;
+  setZoom(z: number, instant = false) {
+    const nz = Phaser.Math.Clamp(Math.round(z * 100) / 100, BattleScene.ZOOM_MIN, BattleScene.ZOOM_MAX);
+    if (Math.abs(nz - this.zoomLevel) < 0.001) return;
+    this.zoomLevel = nz;
+    if (this.cinematic) return; // 演出が終わるとこの拡大率へ戻る
+    if (instant) this.cameras.main.setZoom(nz);
+    else this.cameras.main.zoomTo(nz, 180, 'Sine.easeOut', true);
+  }
+  zoomBy(step: number) {
+    this.setZoom(Math.round((this.zoomLevel + step) * 4) / 4);
   }
   /**
    * 着弾エフェクトの画像素材を再生する（素材が無ければ何もしない＝コード描画のエフェクトだけ）。
@@ -564,12 +577,18 @@ export class BattleScene extends Phaser.Scene {
     const dx = Math.cos(ang) * a.facing;
     const dy = -Math.sin(ang);
     const full = this.config.mode === 'practice' && this.showPrediction;
+    // 線の太さは画面上で一定に見えるよう、拡大率で割る
+    const px = 1 / this.cameras.main.zoom;
     if (!this.aiming && !full) {
-      g.fillStyle(0xf0c860, 0.85);
-      for (let i = 0; i < 5; i++) {
-        const d = 6 + i * 5;
-        g.fillRect(Math.round(geo.muzzleX + dx * d), Math.round(geo.muzzleY + dy * d), 1, 1);
-      }
+      // 待機中：狙いの向きを示す短い線（暗い縁どり＋金）
+      const x0 = geo.muzzleX + dx * 4;
+      const y0 = geo.muzzleY + dy * 4;
+      const x1 = geo.muzzleX + dx * 30;
+      const y1 = geo.muzzleY + dy * 30;
+      g.lineStyle(5 * px, 0x1a0e08, 0.55);
+      g.lineBetween(x0, y0, x1, y1);
+      g.lineStyle(2.5 * px, 0xffe08a, 0.95);
+      g.lineBetween(x0, y0, x1, y1);
       return;
     }
     const key = `${a.x.toFixed(1)}|${a.y}|${a.angle}|${a.power}|${a.weaponId}|${a.facing}|${this.battle.wind}|${this.terrainVersion}`;
@@ -581,18 +600,54 @@ export class BattleScene extends Phaser.Scene {
       this.predictionPaths = simulateShot(this.battle.env(), p, true, 4).paths;
     }
     for (const path of this.predictionPaths.slice(0, full ? undefined : 1)) {
-      // 引っぱり中は出だしだけ（先へ行くほど薄く）
+      // 引っぱり中は出だしだけ（約3割）。暗い縁どりの上に、くっきりした金の破線
       const n = full ? path.length : Math.min(path.length, Math.max(8, Math.floor(path.length * 0.3)));
-      for (let i = 0; i < n; i++) {
-        if (i % 3 === 2) continue;
-        const fade = full ? 0.95 : 0.95 * (1 - i / n);
-        g.fillStyle(i % 6 < 3 ? 0xffe08a : 0xf0b040, fade);
-        g.fillRect(Math.round(path[i].x), Math.round(path[i].y), 2, 2);
-      }
+      if (n < 2) continue;
+      const dash = 6;
+      const gap = 3;
+      const drawPass = (width: number, color: number, alphaOf: (i: number) => number) => {
+        // 軌跡に沿って一定の長さの破線を描く（点の間隔に関係なく均一に）
+        let acc = 0;
+        for (let i = 1; i < n; i++) {
+          const p0 = path[i - 1];
+          const p1 = path[i];
+          const seg = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+          if (seg <= 0) continue;
+          g.lineStyle(width, color, alphaOf(i));
+          let t = 0;
+          while (t < seg) {
+            const phase = acc % (dash + gap);
+            const run = phase < dash ? Math.min(dash - phase, seg - t) : Math.min(dash + gap - phase, seg - t);
+            if (phase < dash) {
+              const a0 = t / seg;
+              const a1 = (t + run) / seg;
+              g.lineBetween(p0.x + (p1.x - p0.x) * a0, p0.y + (p1.y - p0.y) * a0, p0.x + (p1.x - p0.x) * a1, p0.y + (p1.y - p0.y) * a1);
+            }
+            t += run;
+            acc += run;
+          }
+        }
+      };
+      // 先端の2割だけ少し薄くして「この先へ続く」ことを示す
+      const fade = (i: number) => (full ? 1 : i < n * 0.8 ? 1 : 1 - ((i - n * 0.8) / (n * 0.2)) * 0.6);
+      drawPass(6 * px, 0x1a0e08, (i) => 0.6 * fade(i));
+      drawPass(3 * px, 0xffe08a, (i) => fade(i));
+      // 先端の矢じり（向き）
+      const e1 = path[n - 1];
+      const e0 = path[Math.max(0, n - 4)];
+      const ang = Math.atan2(e1.y - e0.y, e1.x - e0.x);
+      const L = 7 * px * 2;
+      const tip = (k: number) => ({ x: e1.x + Math.cos(ang + k) * L, y: e1.y + Math.sin(ang + k) * L });
+      const l = tip(Math.PI * 0.8);
+      const r = tip(-Math.PI * 0.8);
+      g.fillStyle(0x1a0e08, 0.7);
+      g.fillTriangle(e1.x + Math.cos(ang) * 2 * px, e1.y + Math.sin(ang) * 2 * px, l.x, l.y, r.x, r.y);
+      g.fillStyle(0xffe08a, 1);
+      g.fillTriangle(e1.x, e1.y, tip(Math.PI * 0.82).x * 0.85 + e1.x * 0.15, tip(Math.PI * 0.82).y * 0.85 + e1.y * 0.15, tip(-Math.PI * 0.82).x * 0.85 + e1.x * 0.15, tip(-Math.PI * 0.82).y * 0.85 + e1.y * 0.15);
       const end = path[path.length - 1];
       if (full && end) {
-        g.lineStyle(1, 0xd8484a, 0.9);
-        g.strokeCircle(end.x, end.y, 4);
+        g.lineStyle(2.5 * px, 0xd8484a, 1);
+        g.strokeCircle(end.x, end.y, 5);
       }
     }
   }
@@ -652,7 +707,7 @@ export class BattleScene extends Phaser.Scene {
       // 高い弾道でも地面が視界に残るよう、地表から一定以上は上に追わない（高度はHUDの↑表示）
       const ground = b.terrain.firstSolidBelow(Phaser.Math.Clamp(tx, 0, b.terrain.width - 1), 0);
       const ref = ground >= 0 ? Math.min(ground, (b.active?.y ?? ground)) : (b.active?.y ?? 200);
-      ty = Math.max(ref - 95 + (this.zoomLevel === 1 ? 80 : 0), sy / b.projectiles.length);
+      ty = Math.max(ref - 95 + Math.max(0, (2 - this.zoomLevel) * 80), sy / b.projectiles.length);
       this.manualPan = null;
     } else if (this.focus && now < this.focus.until) {
       tx = this.focus.x;
@@ -841,6 +896,7 @@ export class BattleScene extends Phaser.Scene {
         const colors = { blast: 0xd8c8a8, near: 0xffd24d, direct: 0xff8a3d, weak: 0xffe060, chain: 0xb0a0ff, poison: 0x8aff5a } as const;
         this.popup({ x: t.x, y: t.y - 26, text: `-${e.amount}`, color: colors[e.hitType], big: e.hitType === 'weak' || e.hitType === 'direct' });
         if (e.hitType !== 'weak') this.popup({ x: t.x, y: t.y - 40, text: labels[e.hitType], color: colors[e.hitType] });
+        else if (e.hpAfter === 0 && WEAPONS[this.tank(e.sourceId)?.weaponId ?? 'normal']?.warhead.executeOnWeak) this.popup({ x: t.x, y: t.y - 56, text: '一撃必殺!', color: 0xff5040, big: true });
         audio.hit();
         if (e.hitType === 'weak') {
           // 精密命中：ヒットストップ・スロー・専用SE・強調エフェクト・PERFECT HIT表示

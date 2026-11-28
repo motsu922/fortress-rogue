@@ -99,7 +99,13 @@ export class HudScene extends Phaser.Scene {
       if (this.bs.draw) this.bs.drawEnd(true);
     });
     // マウスホイールで角度の微調整
-    this.input.on('wheel', (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => this.bs.cmdAngle(dy > 0 ? -1 : 1));
+    this.input.on('wheel', (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
+      // Ctrl（トラックパッドのピンチ）＋ホイールで拡大率、ホイールだけなら角度
+      if ((p.event as WheelEvent | undefined)?.ctrlKey) this.bs.setZoom(this.bs.zoomLevel * (dy > 0 ? 0.92 : 1.08));
+      else this.bs.cmdAngle(dy > 0 ? -1 : 1);
+    });
+    // 2本指のピンチで拡大率（狙い中なら取り消す）
+    this.input.addPointer(1);
 
     this.g = this.add.graphics();
     this.dyn = this.add.graphics().setDepth(5);
@@ -185,6 +191,10 @@ export class HudScene extends Phaser.Scene {
     // メニュー・視点・練習モード
     new NeonButton(this, 440, 32, { w: 52, h: 46, label: '≡', size: 22, accent: COLORS.dim, onPress: () => this.togglePause() }).setName('menu');
     new NeonButton(this, 500, 32, { w: 60, h: 46, label: '視点', size: 14, accent: COLORS.dim, onPress: () => this.bs.toggleZoom() }).setName('zoom');
+    // 拡大率の微調整（地図の下）。ピンチ・Ctrl+ホイール・－／＝キーでも
+    new NeonButton(this, 1186, 188, { w: 44, h: 40, label: '－', size: 22, accent: COLORS.dim, repeat: true, onPress: () => this.bs.zoomBy(-0.25) }).setName('zoom-out');
+    new NeonButton(this, 1236, 188, { w: 44, h: 40, label: '＋', size: 22, accent: COLORS.dim, repeat: true, onPress: () => this.bs.zoomBy(0.25) }).setName('zoom-in');
+    this.zoomText = textJP(this, 1158, 188, '', 13, COLORS.text).setOrigin(1, 0.5).setStroke('#1a0e06', 4);
     if (this.bs.config.mode === 'practice') {
       const pb = new NeonButton(this, 790, 32, {
         w: 132,
@@ -397,6 +407,14 @@ export class HudScene extends Phaser.Scene {
         case 'KeyZ':
           bs.toggleZoom();
           break;
+        case 'Minus':
+        case 'NumpadSubtract':
+          bs.zoomBy(-0.25);
+          break;
+        case 'Equal':
+        case 'NumpadAdd':
+          bs.zoomBy(0.25);
+          break;
         case 'Escape':
           this.togglePause();
           break;
@@ -456,8 +474,26 @@ export class HudScene extends Phaser.Scene {
     this.pauseLayer = c;
   }
 
+  private zoomText!: Phaser.GameObjects.Text;
+  private pinch: { d0: number; z0: number } | null = null;
+
+  /** 2本指のピンチ */
+  private updatePinch() {
+    const p1 = this.input.pointer1;
+    const p2 = this.input.pointer2;
+    if (p1?.isDown && p2?.isDown) {
+      const d = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+      if (!this.pinch) {
+        this.pinch = { d0: Math.max(10, d), z0: this.bs.zoomLevel };
+        this.bs.drawEnd(false);
+      } else this.bs.setZoom(this.pinch.z0 * (d / this.pinch.d0), true);
+    } else this.pinch = null;
+  }
+
   update(_t: number, deltaMs: number) {
     const b = this.bs.battle;
+    this.updatePinch();
+    this.zoomText.setText(`×${this.bs.zoomLevel.toFixed(2)}`);
     const dt = Math.min(50, deltaMs) / 1000;
     const g = this.dyn;
     g.clear();
@@ -565,7 +601,9 @@ export class HudScene extends Phaser.Scene {
       if (d && mine) {
         const len = Math.hypot(d.sx - d.x, d.sy - d.y);
         const ok = len >= 26;
-        g.lineStyle(2, ok ? GOLD : 0x8a7a60, 0.9);
+        g.lineStyle(6, 0x1a0e08, 0.6);
+        g.lineBetween(d.sx, d.sy, d.x, d.y);
+        g.lineStyle(3, ok ? GOLD : 0x8a7a60, 1);
         g.lineBetween(d.sx, d.sy, d.x, d.y);
         g.lineStyle(2, GOLD, 0.6);
         g.strokeCircle(d.sx, d.sy, 10);

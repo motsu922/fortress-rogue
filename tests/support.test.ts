@@ -21,7 +21,15 @@ function setup(mine: TankId[], theirs: TankId[], seed = 3, stageId = 'highland')
 function place(b: Battle, id: number, x: number) {
   const t = b.tanks[id];
   t.x = x;
-  t.y = b.terrain.firstSolidBelow(x, 0);
+  // 浮島（薄い足場）は飛ばして、本体の地面に置く
+  let y = b.terrain.firstSolidBelow(x, 0);
+  while (y >= 0) {
+    let thick = 0;
+    while (thick < 24 && b.terrain.isSolid(x, y + thick)) thick++;
+    if (thick >= 24) break;
+    y = b.terrain.firstSolidBelow(x, y + thick);
+  }
+  t.y = y;
   t.grounded = true;
 }
 /** 指定地点で弾頭を炸裂させる（private の resolveImpact を経由） */

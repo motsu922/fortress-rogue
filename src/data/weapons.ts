@@ -23,6 +23,8 @@ export interface WarheadDef {
   wall?: { w: number; h: number };
   /** 毒：当たった敵は turns 回の手番の開始時に damage を受ける（毒ではHP1未満にならない） */
   poison?: { turns: number; damage: number };
+  /** 狙撃：頭（弱点）に当たると一撃で倒す（ボスには効かない） */
+  executeOnWeak?: boolean;
   /** 足止め：当たった敵の次の手番を delay 遅らせる */
   snare?: { delay: number };
 }
@@ -194,7 +196,7 @@ const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'pois
     mass: 1,
     gravityScale: 0.32,
     windFactor: 0,
-    warhead: { damage: 325, blastRadius: 18, craterRadius: 9, craterShape: 'circle', rockPower: 0.6 },
+    warhead: { damage: 325, blastRadius: 18, craterRadius: 9, craterShape: 'circle', rockPower: 0.6, executeOnWeak: true },
     fx: { color: 0x7ad8ff, trailColor: 0xffffff, explosionScale: 0.7, shake: 6 },
   },
   thunder: {

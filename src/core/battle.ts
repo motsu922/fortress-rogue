@@ -300,6 +300,8 @@ export class Battle {
     const r = computeHit({ id: target.id, x: target.x, y: target.y, facing: target.facing, def: tdef }, { x, y, directTankId }, wh, this.firepowerOf(owner), this.hitTableFor(owner));
     if (!r) return null;
     const taken = (r.hitType === 'direct' || r.hitType === 'weak' ? (tdef.directTakenMult ?? 1) : (tdef.blastTakenMult ?? 1)) * this.guardFactor(target);
+    // 狙撃のクリティカル（頭への命中）は一撃必殺（ボスは除く）
+    if (wh.executeOnWeak && r.hitType === 'weak' && !tdef.boss && target.hp > 0) return { ...r, damage: target.hp };
     const damage = Math.round(r.damage * taken);
     return damage > 0 ? { ...r, damage } : null;
   }
