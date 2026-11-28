@@ -6,14 +6,14 @@ import { Battle, PLAYER_TEAM, barrelGeometry } from '../core/battle';
 import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/types';
 import { FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
 import { STAGES, getStage } from '../data/stages';
-import { BASE_TANKS, SUPPORT_TANKS, TANKS } from '../data/tanks';
+import { ENEMY_ATTACKERS, ENEMY_FLYER, ENEMY_SUPPORTS } from '../data/tanks';
 import { limitBreakOf } from '../meta/collection';
 import { save } from '../meta/store';
 import type { TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import { Effects } from '../effects/effects';
 import { TerrainPainter } from '../rendering/terrainRenderer';
-import { FX_ATLAS } from '../rendering/sprites';
+import { FX_ATLAS, UNIT_SCALE } from '../rendering/sprites';
 import { TankView } from '../rendering/tankView';
 import { Material } from '../terrain/terrain';
 import { AiController } from './aiController';
@@ -66,6 +66,8 @@ export class BattleScene extends Phaser.Scene {
   private focus: { x: number; y: number; until: number } | null = null;
   manualPan: { x: number; y: number } | null = null;
   zoomLevel = 2;
+  /** 最後に攻撃したユニットの種類（空爆演出の見た目に使う） */
+  private lastShooterDef: TankId = 'striker';
   startedAt = 0;
   endedAt = 0;
   showPrediction = true;
@@ -104,15 +106,14 @@ export class BattleScene extends Phaser.Scene {
     const seed = cfg.seed ?? (Math.floor(Math.random() * 1e9) >>> 0);
     cfg.seed = seed;
     const stageId = cfg.stageId === 'random' ? STAGES[seed % STAGES.length].id : cfg.stageId;
-    // 敵の構成：攻撃型を主力に、3台目は支援機（壁・回復・バフ）、4台目は戦闘機か攻撃型
+    // 敵の構成（モンスター）：攻撃役を主力に、3体目は支援（壁・回復・鼓舞）、4体目はグリフィンか攻撃役
     const roll = (i: number, n: number) => ((seed >>> (i % 10)) + i * 7) % n;
-    const supports = SUPPORT_TANKS.filter((t) => !t.flying);
     const pickMember = (i: number, k: number): TankId => {
-      if (k === 2) return supports[roll(i, supports.length)].id;
-      if (k === 3 && roll(i, 2) === 0) return TANKS.striker.id;
-      return BASE_TANKS[roll(i, BASE_TANKS.length)].id;
+      if (k === 2) return ENEMY_SUPPORTS[roll(i, ENEMY_SUPPORTS.length)].id;
+      if (k === 3 && roll(i, 2) === 0) return ENEMY_FLYER.id;
+      return ENEMY_ATTACKERS[roll(i, ENEMY_ATTACKERS.length)].id;
     };
-    const pick = (i: number): TankId => BASE_TANKS[roll(i, BASE_TANKS.length)].id;
+    const pick = (i: number): TankId => ENEMY_ATTACKERS[roll(i, ENEMY_ATTACKERS.length)].id;
     // 味方：編成の枠順（練習モードはリーダー1台のみ）
     const members = cfg.mode === 'practice' ? cfg.team.slice(0, 1) : cfg.team;
     const units: UnitSetup[] = members.map((m, i) => ({
@@ -126,7 +127,7 @@ export class BattleScene extends Phaser.Scene {
       pilotLimitBreak: m.pilotId ? limitBreakOf(save.pilots[m.pilotId]) : 0,
     }));
     if (cfg.mode === 'practice') {
-      units.push({ tankId: 'vulcan', team: 1, controller: 'dummy', name: 'TARGET' });
+      units.push({ tankId: 'orc_warrior', team: 1, controller: 'dummy', name: 'TARGET' });
     } else {
       const teams = cfg.formation === '3x2' ? [3, 3] : [Number(cfg.formation)];
       let n = 0;
@@ -365,15 +366,13 @@ export class BattleScene extends Phaser.Scene {
       const w = WEAPONS[p.weaponId];
       const style = this.battle.defOf(this.battle.tanks[p.ownerId]).projectile ?? 'orb';
       if (!v) {
-        // 矢・手裏剣はドット絵、魔法は光球
+        // 矢・刃・斧・岩・爆弾・羽根はドット絵、魔法は光球（分裂した子弾は小さな光）
         const core =
-          style === 'arrow' && p.generation === 0
-            ? this.add.image(p.x, p.y, 'proj_arrow').setDepth(32)
-            : style === 'blade' && p.generation === 0
-              ? this.add.image(p.x, p.y, 'proj_blade').setDepth(32)
-              : this.add.image(p.x, p.y, FX_ATLAS, 'fx_shell').setTint(0xffffff).setScale(p.generation ? 0.6 : 0.85).setDepth(32);
+          style !== 'orb' && p.generation === 0
+            ? this.add.image(p.x, p.y, `proj_${style}`).setDepth(32).setScale(UNIT_SCALE)
+            : this.add.image(p.x, p.y, FX_ATLAS, 'fx_shell').setTint(0xffffff).setScale(p.generation ? 0.6 : 0.85).setDepth(32);
         v = {
-          glow: this.add.image(p.x, p.y, FX_ATLAS, 'fx_glow').setBlendMode(blend.glow).setTint(w.fx.color).setScale(p.generation ? 0.45 : style === 'orb' ? 0.75 : 0.35).setDepth(31),
+          glow: this.add.image(p.x, p.y, FX_ATLAS, 'fx_glow').setBlendMode(blend.glow).setTint(w.fx.color).setScale(p.generation ? 0.45 : style === 'orb' ? 0.75 : style === 'bomb' || style === 'rock' ? 0.45 : 0.35).setDepth(31),
           core,
           lx: p.x,
           ly: p.y,
@@ -382,7 +381,8 @@ export class BattleScene extends Phaser.Scene {
         this.projViews.set(p.id, v);
       }
       v.core.setPosition(p.x, p.y);
-      if (style === 'blade' && p.generation === 0) v.core.rotation += 0.5;
+      if (p.generation === 0 && (style === 'blade' || style === 'axe')) v.core.rotation += 0.5 * (p.vx < 0 ? -1 : 1);
+      else if (p.generation === 0 && (style === 'rock' || style === 'bomb')) v.core.rotation += 0.12 * (p.vx < 0 ? -1 : 1);
       else v.core.setRotation(Math.atan2(p.vy, p.vx));
       v.glow.setPosition(p.x, p.y).setAlpha(0.75 + Math.random() * 0.25);
       if (this.hitStop <= 0) {
@@ -527,7 +527,9 @@ export class BattleScene extends Phaser.Scene {
   /** 空爆の爆撃機（演出のみ）：着弾点の上空を横切る */
   private flyBomber(x: number) {
     const y = Math.max(-150, this.cameras.main.worldView.y + 20);
-    const plane = this.add.image(x - 400, y, 'jet').setDepth(80).setScale(1.5);
+    // 空爆を呼んだユニットに合わせて、飛竜かグリフィンの群れが横切る
+    const key = this.lastShooterDef === 'griffin' ? 'raider_griffin' : 'jet';
+    const plane = this.add.image(x - 400, y, key).setDepth(80).setScale(1.5 * UNIT_SCALE);
     const glow = this.add.image(x - 400, y, FX_ATLAS, 'fx_glow').setDepth(79).setTint(0xff8040).setBlendMode(blend.glow).setScale(0.6);
     this.tweens.add({ targets: [plane, glow], x: x + 400, duration: 1300, ease: 'Linear', onComplete: () => (plane.destroy(), glow.destroy()) });
   }
@@ -566,6 +568,7 @@ export class BattleScene extends Phaser.Scene {
         const ang = Math.atan2(-Math.sin((e.angle * Math.PI) / 180), Math.cos((e.angle * Math.PI) / 180) * e.facing);
         this.effects.muzzleFlash(e.x, e.y, ang, w.fx.color, e.power);
         this.views[e.unitId].fire();
+        this.lastShooterDef = this.tank(e.unitId).defId;
         this.shake(2 + e.power * 0.02, 120);
         services.bg?.flash(0.25);
         audio.moveHum(false);

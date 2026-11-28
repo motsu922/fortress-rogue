@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { Battle } from '../src/core/battle';
+import { planAiAction } from '../src/ai/ai';
+import { Rng } from '../src/core/rng';
+import { ENEMY_ATTACKERS, ENEMY_FLYER, ENEMY_SUPPORTS, MONSTER_LIST, TANK_LIST, TANKS } from '../src/data/tanks';
+import { poolOf } from '../src/meta/gacha';
+
+describe('monsters (enemy-only units)', () => {
+  it('are never in the gacha pool or the party roster', () => {
+    const ids = new Set(MONSTER_LIST.map((m) => m.id));
+    expect(ids.size).toBe(7);
+    for (const t of TANK_LIST) expect(ids.has(t.id)).toBe(false);
+    for (const e of poolOf('tank')) expect(ids.has(e.id as never)).toBe(false);
+  });
+
+  it('cover every enemy role: attackers, supports (wall/heal/rally) and a flyer', () => {
+    expect(ENEMY_ATTACKERS.map((m) => m.id).sort()).toEqual(['goblin_archer', 'goblin_bomber', 'orc_warrior']);
+    const supportWeapons = ENEMY_SUPPORTS.flatMap((m) => m.weapons);
+    for (const w of ['bulwark', 'repair', 'rally'] as const) expect(supportWeapons).toContain(w);
+    expect(ENEMY_FLYER.id).toBe('griffin');
+    expect(ENEMY_FLYER.flying).toBe(true);
+    for (const m of MONSTER_LIST) {
+      expect(m.weapons).toHaveLength(3);
+      expect(m.weakPoints.length).toBeGreaterThan(0);
+      for (const w of m.weapons) expect(m.weaponNames?.[w]).toBeTruthy();
+    }
+  });
+
+  it('a party of adventurers can fight a monster pack to a finish', () => {
+    const b = new Battle({
+      seed: 5,
+      stageId: 'canyon',
+      mode: 'vsAi',
+      units: [
+        { tankId: 'storm', team: 0, controller: 'ai', name: 'P1' },
+        { tankId: 'vulcan', team: 0, controller: 'ai', name: 'P2' },
+        { tankId: 'phantom', team: 0, controller: 'ai', name: 'P3' },
+        { tankId: 'goblin_archer', team: 1, controller: 'ai', name: 'E1' },
+        { tankId: 'orc_warrior', team: 1, controller: 'ai', name: 'E2' },
+        { tankId: 'goblin_shaman', team: 1, controller: 'ai', name: 'E3' },
+      ],
+    });
+    const rng = new Rng(2);
+    let guard = 0;
+    while (b.phase !== 'over' && guard++ < 300) {
+      while (b.phase !== 'aiming' && (b.phase as string) !== 'over') b.step();
+      if ((b.phase as string) === 'over') break;
+      const p = planAiAction(b, b.activeId, 'hard', rng, false);
+      if (p.shot) {
+        b.apply({ type: 'weapon', weaponId: p.shot.weaponId });
+        b.apply({ type: 'face', facing: p.shot.facing });
+        b.apply({ type: 'aim', angle: p.shot.angle });
+        b.apply({ type: 'power', power: p.shot.power });
+        b.apply({ type: 'fire' });
+      } else b.apply({ type: 'endTurn' });
+      b.step();
+    }
+    expect(b.phase).toBe('over');
+    expect(b.tanks.filter((t) => TANKS[t.defId].monster)).toHaveLength(3);
+  }, 120000);
+});

@@ -8,7 +8,7 @@ import { TANKS, weaponLabel } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import { PILOTS } from '../data/pilots';
 import { TEAM_PALETTES } from '../rendering/palette';
-import { tankTextureKey } from '../rendering/sprites';
+import { tankTextureKey, UNIT_SCALE } from '../rendering/sprites';
 import type { BattleScene } from './BattleScene';
 import { services } from './services';
 import { settings } from './settings';
@@ -122,7 +122,7 @@ export class HudScene extends Phaser.Scene {
     // 行動順
     textPX(this, 12, 72, 'NEXT', 10, COLORS.dim);
     for (let i = 0; i < 5; i++) {
-      const icon = this.add.image(76 + i * 52, 98, tankTextureKey('storm', 0, 0)).setOrigin(0.5, 1).setScale(1);
+      const icon = this.add.image(76 + i * 52, 98, tankTextureKey('storm', 0, 0)).setOrigin(0.5, 1).setScale(UNIT_SCALE);
       const label = textPX(this, 76 + i * 52, 100, '', 8, COLORS.dim).setOrigin(0.5, 0);
       this.orderIcons.push({ icon, label });
     }
@@ -280,9 +280,9 @@ export class HudScene extends Phaser.Scene {
     const pilot = t.pilotId ? PILOTS[t.pilotId] : null;
     const ci = Math.min(2, t.team);
     const big = h > 30;
-    const icon = this.add.image(x + (big ? 22 : 12), y + h / 2 + (big ? 8 : 5), tankTextureKey(t.defId, ci, 0)).setOrigin(0.5, 1).setScale(big ? 1 : 0.5);
+    const icon = this.add.image(x + (big ? 22 : 12), y + h / 2 + (big ? 8 : 5), tankTextureKey(t.defId, ci, 0)).setOrigin(0.5, 1).setScale(big ? UNIT_SCALE : UNIT_SCALE / 2);
     // 表示はキャラクター（職業）名。装備品は名前の後ろに小さく
-    const label = big ? `${t.name}  ${def.name}${pilot ? `（${pilot.name}）` : ''}` : `${t.name} ${t.team === 0 ? def.name : def.nameEn}`;
+    const label = big ? `${t.name}  ${def.name}${pilot ? `（${pilot.name}）` : ''}` : `${t.name} ${def.name}`;
     const name = textJP(this, x + (big ? 46 : 26), y + (big ? 2 : Math.max(0, h / 2 - 8)), label, big ? 16 : 11, TEAM_PALETTES[ci].neon);
     const hp = textPX(this, x + w, y + (big ? 6 : Math.max(1, h / 2 - 4)), '', big ? 11 : 7, COLORS.text).setOrigin(1, 0);
     this.cards.push({ name, hp, icon, x, y, w, h, tank: t });

@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
-import { BASE_TANKS } from '../data/tanks';
+import { TANKS } from '../data/tanks';
+import type { TankId } from '../data/tanks';
 import { save } from '../meta/store';
-import { barrelTextureKey, tankTextureKey } from '../rendering/sprites';
+import { barrelTextureKey, tankTextureKey, UNIT_SCALE, weaponOrigin } from '../rendering/sprites';
 import { services } from './services';
 import { COLORS, NeonButton, css, textJP, textPX } from './widgets';
 
@@ -26,16 +27,27 @@ export class TitleScene extends Phaser.Scene {
     textJP(this, cx, 222, 'ターン制射撃ファンタジーRPG ─ フォートレス・ローグ', 24, COLORS.text).setOrigin(0.5).setShadow(0, 2, '#000', 4, true, true);
     this.tweens.add({ targets: title2, x: cx - 3, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
 
-    // 戦車ラインナップ（ドット絵を整数倍拡大）
-    BASE_TANKS.forEach((def, i) => {
-      const x = 360 + i * 280;
-      const y = 650;
-      const body = this.add.image(x, y, tankTextureKey(def.id, i === 0 ? 0 : i === 1 ? 1 : 2, 0)).setOrigin(0.5, 1).setScale(3);
+    // 冒険者（左）とモンスター（右）がにらみ合う
+    const lineup: [TankId, number, number, boolean][] = [
+      ['storm', 150, 0, false],
+      ['vulcan', 290, 0, false],
+      ['phantom', 420, 0, false],
+      ['goblin_archer', 860, 1, true],
+      ['orc_warrior', 1000, 1, true],
+      ['troll', 1150, 1, true],
+    ];
+    lineup.forEach(([id, x, team, flip], i) => {
+      const def = TANKS[id];
+      const y = 660;
+      const k = 3 * UNIT_SCALE;
+      const body = this.add.image(x, y, tankTextureKey(id, team, 0)).setOrigin(0.5, 1).setScale(k).setFlipX(flip);
+      const dir = flip ? -1 : 1;
       const bar = this.add
-        .image(x + def.barrel.pivotX * 3, y + def.barrel.pivotY * 3, barrelTextureKey(def.id, i === 0 ? 0 : i === 1 ? 1 : 2))
-        .setOrigin(1 / (def.barrel.length + 2), 0.5)
-        .setScale(3)
-        .setRotation(-0.5 - i * 0.15);
+        .image(x + def.barrel.pivotX * 3 * dir, y + def.barrel.pivotY * 3, barrelTextureKey(id, team))
+        .setOrigin(weaponOrigin(def), 0.5)
+        .setScale(k)
+        .setFlipY(flip)
+        .setRotation(flip ? Math.PI + 0.5 : -0.5);
       bar.setDepth(0);
       body.setDepth(1);
       this.tweens.add({ targets: [body, bar], y: '-=3', duration: 600 + i * 90, yoyo: true, repeat: -1, ease: 'Sine.inOut' });

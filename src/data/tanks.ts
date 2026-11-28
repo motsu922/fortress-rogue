@@ -12,12 +12,15 @@ export type TankId =
   | 'guardian'
   | 'medic'
   | 'commander'
-  | 'striker';
+  | 'striker'
+  | MonsterId;
+/** 敵専用のモンスター（ガチャ・編成には出ない） */
+export type MonsterId = 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'troll' | 'griffin';
 /** 役割の分類（HANGARの表示・敵編成の組み立てに使う） */
 export type RoleClass = 'attacker' | 'tank' | 'support' | 'air'
 export type Rarity = 'R' | 'SR' | 'SSR';
-export type BarrelStyle = 'bow' | 'firebow' | 'crossbow' | 'staff' | 'holy' | 'dagger' | 'sword' | 'lance' | 'lute';
-export type ProjectileStyle = 'arrow' | 'blade' | 'orb';
+export type BarrelStyle = 'bow' | 'firebow' | 'crossbow' | 'staff' | 'holy' | 'dagger' | 'sword' | 'lance' | 'lute' | 'axe' | 'club' | 'totem' | 'bomb' | 'talon';
+export type ProjectileStyle = 'arrow' | 'blade' | 'orb' | 'axe' | 'rock' | 'bomb' | 'feather';
 
 /** 機体固有の配色（プレイヤー機に適用）。未指定ならチーム色 */
 export interface TankPaletteDef {
@@ -81,6 +84,8 @@ export interface TankDef {
   regen?: number;
   /** 号令：自分の手番開始時、radius 内の味方に攻撃 attack 倍（1回の射撃） */
   rallyAura?: { radius: number; attack: number };
+  /** 敵専用のモンスター */
+  monster?: boolean;
   name: string;
   nameEn: string;
   role: string;
@@ -470,6 +475,132 @@ const VARIANTS: TankDef[] = [
   }),
 ];
 
+
+const head = (x: number, y: number, label = '頭'): LocalRect[] => [{ x, y, w: 8, h: 7, label }];
+
+/** 敵として現れるモンスター（性能は対応する職業を下敷きに、見た目と技を変えたもの） */
+const MONSTERS: TankDef[] = [
+  variant('storm', {
+    id: 'goblin_archer',
+    monster: true,
+    name: 'ゴブリン弓兵',
+    nameEn: 'GOBLIN ARCHER',
+    rarity: 'R',
+    role: '射手',
+    description: '小柄ですばしこいゴブリンの射手。粗末な矢をばら撒く。',
+    maxHp: 1000,
+    moveRange: 140,
+    trait: { name: 'ずる賢い', text: '射撃のディレイ -8%' },
+    windScale: 1,
+    barrelStyle: 'bow',
+    hitbox: { w: 11, h: 18 },
+    weakPoints: head(-3, -18),
+    barrel: { pivotX: 4, pivotY: -9, length: 11 },
+    projectile: 'arrow',
+    weaponNames: { normal: '粗末な矢', split: '矢の雨', terrain: '爆薬矢' },
+  }),
+  variant('vulcan', {
+    id: 'goblin_bomber',
+    monster: true,
+    name: 'ゴブリン爆弾兵',
+    nameEn: 'GOBLIN BOMBER',
+    rarity: 'R',
+    role: '砲撃',
+    description: '火薬が大好きなゴブリン。大樽爆弾で地形ごと吹き飛ばす。',
+    maxHp: 980,
+    craterMult: 1.25,
+    trait: { name: '火薬狂い', text: '地形破壊 +25%・爆風で受けるダメージ -12%' },
+    barrelStyle: 'bomb',
+    hitbox: { w: 12, h: 18 },
+    weakPoints: head(-3, -18),
+    barrel: { pivotX: 4, pivotY: -9, length: 10 },
+    projectile: 'bomb',
+    weaponNames: { normal: '火薬玉', howitzer: '大樽爆弾', terrain: '発破' },
+  }),
+  variant('vulcan', {
+    id: 'orc_warrior',
+    monster: true,
+    name: 'オーク戦士',
+    nameEn: 'ORC WARRIOR',
+    rarity: 'R',
+    role: '重戦士',
+    description: '筋骨隆々のオーク。重い斧を投げつけ、大地を割る。打たれ強い。',
+    maxHp: 1250,
+    firepower: 1.05,
+    blastTakenMult: 1,
+    directTakenMult: 0.9,
+    moveRange: 80,
+    weapons: ['normal', 'quake', 'double'],
+    trait: { name: 'タフネス', text: '直撃・弱点で受けるダメージ -10%' },
+    barrelStyle: 'axe',
+    hitbox: { w: 18, h: 27 },
+    weakPoints: head(-2, -28),
+    barrel: { pivotX: 6, pivotY: -14, length: 14 },
+    projectile: 'axe',
+    weaponNames: { normal: '投げ斧', quake: '大地割り', double: '二連斧' },
+  }),
+  variant('medic', {
+    id: 'goblin_shaman',
+    monster: true,
+    name: 'ゴブリン呪術師',
+    nameEn: 'GOBLIN SHAMAN',
+    rarity: 'R',
+    description: '骨の杖を振るう呪術師。怪しい呪文で仲間の傷を癒す。',
+    barrelStyle: 'totem',
+    hitbox: { w: 11, h: 18 },
+    weakPoints: head(-3, -18),
+    barrel: { pivotX: 4, pivotY: -9, length: 12 },
+    projectile: 'orb',
+    weaponNames: { normal: '呪いの火', repair: '癒しの呪文', split: '呪弾' },
+  }),
+  variant('commander', {
+    id: 'orc_chief',
+    monster: true,
+    name: 'オーク族長',
+    nameEn: 'ORC CHIEF',
+    rarity: 'SR',
+    description: '角兜をかぶったオークの族長。雄叫びで群れを奮い立たせる。',
+    maxHp: 1200,
+    trait: { name: '族長の威厳', text: '手番開始時、周囲の仲間の攻撃 ×1.1' },
+    barrelStyle: 'axe',
+    hitbox: { w: 18, h: 28 },
+    weakPoints: head(-2, -29),
+    barrel: { pivotX: 6, pivotY: -14, length: 13 },
+    projectile: 'axe',
+    weaponNames: { normal: '投げ斧', rally: '雄叫び', split: '斧の雨' },
+  }),
+  variant('guardian', {
+    id: 'troll',
+    monster: true,
+    name: 'トロール',
+    nameEn: 'TROLL',
+    rarity: 'SR',
+    description: '岩のような巨体のトロール。岩壁を築き、その巨体で仲間をかばう。',
+    trait: { name: '巨体の盾', text: '周囲90pxの仲間（自分以外）が受けるダメージ -25%' },
+    barrelStyle: 'club',
+    hitbox: { w: 22, h: 29 },
+    weakPoints: head(4, -27),
+    barrel: { pivotX: 7, pivotY: -13, length: 12 },
+    projectile: 'rock',
+    weaponNames: { normal: '岩投げ', bulwark: '岩壁', terrain: '大岩落とし' },
+  }),
+  variant('striker', {
+    id: 'griffin',
+    monster: true,
+    name: 'グリフィン',
+    nameEn: 'GRIFFIN',
+    rarity: 'SSR',
+    description: '鷲の頭と獅子の体を持つ魔獣。空から群れで急襲する。',
+    trait: { name: '飛翔', text: '空を飛んで移動し、奈落にも落ちない（ジャンプ不可）' },
+    barrelStyle: 'talon',
+    hitbox: { w: 28, h: 26 },
+    weakPoints: head(6, -24),
+    barrel: { pivotX: 9, pivotY: -16, length: 8 },
+    projectile: 'feather',
+    weaponNames: { normal: '羽根飛ばし', airstrike: '群れの急襲', double: '二連羽根' },
+  }),
+];
+
 // 並び順：基本3機体 → 派生機体 → 支援・特殊機（HANGAR・ガチャの表示順）
 export const TANKS: Record<TankId, TankDef> = {
   storm: BASE.storm,
@@ -480,9 +611,19 @@ export const TANKS: Record<TankId, TankDef> = {
   medic: BASE.medic,
   commander: BASE.commander,
   striker: BASE.striker,
+  ...Object.fromEntries(MONSTERS.map((m) => [m.id, m])),
 } as Record<TankId, TankDef>;
 
-export const TANK_LIST: TankDef[] = Object.values(TANKS);
+/** 仲間にできる冒険者（ガチャ・編成） */
+export const TANK_LIST: TankDef[] = Object.values(TANKS).filter((t) => !t.monster);
+/** 敵専用のモンスター */
+export const MONSTER_LIST: TankDef[] = MONSTERS;
+/** すべてのユニット（テクスチャ生成用） */
+export const UNIT_LIST: TankDef[] = Object.values(TANKS);
+/** 敵の主力（攻撃役）・支援役・飛行 */
+export const ENEMY_ATTACKERS: TankDef[] = MONSTERS.filter((m) => (m.roleClass ?? 'attacker') === 'attacker');
+export const ENEMY_SUPPORTS: TankDef[] = MONSTERS.filter((m) => m.roleClass === 'support' || m.roleClass === 'tank');
+export const ENEMY_FLYER: TankDef = MONSTERS.find((m) => m.flying)!;
 /** 基本3機体（敵機・タイトル表示用） */
 export const BASE_TANKS: TankDef[] = [BASE.storm, BASE.vulcan, BASE.phantom];
 /** 支援・特殊機（敵チームにも混ざる） */

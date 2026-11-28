@@ -3,7 +3,7 @@ import { barrelGeometry } from '../core/battle';
 import type { TankState } from '../core/types';
 import { TANKS } from '../data/tanks';
 import { TEAM_PALETTES } from './palette';
-import { barrelTextureKey, tankTextureKey } from './sprites';
+import { barrelTextureKey, tankTextureKey, UNIT_SCALE, weaponOrigin } from './sprites';
 
 /** 戦車の表示（車体と砲身を分離、移動・射撃反動・被弾・撃破のアニメーション） */
 export class TankView {
@@ -28,9 +28,8 @@ export class TankView {
     this.lastX = state.x;
     this.shownHp = state.hp;
     this.barrel = scene.add.image(0, 0, barrelTextureKey(state.defId, colorIndex)).setDepth(19);
-    const len = TANKS[state.defId].barrel.length;
-    this.barrel.setOrigin(1 / (len + 2), 0.5);
-    this.body = scene.add.image(0, 0, tankTextureKey(state.defId, colorIndex, 0)).setOrigin(0.5, 1).setDepth(20);
+    this.barrel.setOrigin(weaponOrigin(TANKS[state.defId]), 0.5).setScale(UNIT_SCALE);
+    this.body = scene.add.image(0, 0, tankTextureKey(state.defId, colorIndex, 0)).setOrigin(0.5, 1).setDepth(20).setScale(UNIT_SCALE);
     this.hud = scene.add.graphics().setDepth(40);
     this.sync(0, false);
   }

@@ -11,7 +11,7 @@ import type { Rarity, TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import { TEAM_SIZE, limitBreakOf } from '../meta/collection';
 import { persist, save } from '../meta/store';
-import { barrelTextureKey, pilotTextureKey, tankTextureKey } from '../rendering/sprites';
+import { barrelTextureKey, pilotTextureKey, tankTextureKey, UNIT_SCALE, weaponOrigin } from '../rendering/sprites';
 import { services } from './services';
 import type { AllyControl, BattleConfig, EnemyFormation } from './services';
 import { COLORS, NeonButton, panel, textJP, textPX } from './widgets';
@@ -73,7 +73,7 @@ export class SelectScene extends Phaser.Scene {
       const g = this.add.graphics();
       this.tankCards.push({ g, id: def.id, x, y });
       const owned = !!save.tanks[def.id];
-      const img = this.add.image(x + 59, y + 56, tankTextureKey(def.id, 0, 0)).setOrigin(0.5, 1).setScale(2);
+      const img = this.add.image(x + 59, y + 56, tankTextureKey(def.id, 0, 0)).setOrigin(0.5, 1).setScale(2 * UNIT_SCALE);
       if (!owned) img.setTint(0x000000).setAlpha(0.6);
       textJP(this, x + 59, y + 62, owned ? def.name : '？？？', 10, owned ? COLORS.text : COLORS.dim).setOrigin(0.5, 0);
       textPX(this, x + 5, y + 5, def.rarity, 7, RARITY_COLOR[def.rarity]);
@@ -249,7 +249,7 @@ export class SelectScene extends Phaser.Scene {
       const tank = TANKS[s.tank];
       c.add(textPX(this, x + 10, y + 8, `${i + 1}`, 14, sel ? COLORS.cyan : COLORS.dim));
       c.add(textJP(this, x + 32, y + 6, i === 0 ? 'リーダー' : `仲間${i}`, 12, COLORS.dim));
-      c.add(this.add.image(x + 74, y + 92, tankTextureKey(s.tank, 0, 0)).setOrigin(0.5, 1).setScale(2));
+      c.add(this.add.image(x + 74, y + 92, tankTextureKey(s.tank, 0, 0)).setOrigin(0.5, 1).setScale(2 * UNIT_SCALE));
       c.add(textJP(this, x + 140, y + 24, tank.name, 17, RARITY_COLOR[tank.rarity]));
       const w0 = WEAPONS[tank.weapons[1]];
       c.add(textJP(this, x + 140, y + 48, `${tank.role} / 得意技：${weaponLabel(tank, tank.weapons[1], w0.name)}`, 12, COLORS.dim));
@@ -297,8 +297,8 @@ export class SelectScene extends Phaser.Scene {
     // 機体プレビュー（整数倍拡大）
     const px = x0 + 96;
     const py = y0 + 104;
-    d.add(this.add.image(px + tank.barrel.pivotX * 3, py + tank.barrel.pivotY * 3, barrelTextureKey(tank.id, 0)).setOrigin(1 / (tank.barrel.length + 2), 0.5).setScale(3).setRotation(-0.55));
-    d.add(this.add.image(px, py, tankTextureKey(tank.id, 0, 0)).setOrigin(0.5, 1).setScale(3));
+    d.add(this.add.image(px + tank.barrel.pivotX * 3, py + tank.barrel.pivotY * 3, barrelTextureKey(tank.id, 0)).setOrigin(weaponOrigin(tank), 0.5).setScale(3 * UNIT_SCALE).setRotation(-0.55));
+    d.add(this.add.image(px, py, tankTextureKey(tank.id, 0, 0)).setOrigin(0.5, 1).setScale(3 * UNIT_SCALE));
     d.add(textPX(this, x0 + 10, y0 + 10, tank.rarity, 11, col));
     d.add(textJP(this, x0 + 182, y0 + 10, tank.role, 12, COLORS.text).setOrigin(1, 0));
     d.add(textJP(this, px, y0 + 112, tank.name, 17, col).setOrigin(0.5, 0));
