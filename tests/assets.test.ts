@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { TANK_LIST, TANKS } from '../src/data/tanks';
+import { MONSTER_LIST, TANK_LIST, TANKS } from '../src/data/tanks';
 import type { TankId } from '../src/data/tanks';
 
 /** PNG の幅・高さ（IHDR） */
@@ -40,5 +40,9 @@ describe('imported sprite sheets', () => {
       expect(manifest.units[id].animations.cast.frames, id).toBeGreaterThan(1);
     }
     expect(manifest.infantry).toBeUndefined(); // 歩兵は廃止
+  });
+
+  it('every class and monster that can appear in battle has artwork (units without art were removed)', () => {
+    for (const d of [...TANK_LIST, ...MONSTER_LIST]) expect(manifest.units?.[d.id], d.id).toBeDefined();
   });
 });

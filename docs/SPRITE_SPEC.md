@@ -78,8 +78,8 @@ public/sprites/
 | 魔法使い | `vulcan` | | ゴブリン呪術師 | `goblin_shaman` |
 | 錬金術師 | `vulcan_titan` | | オーク戦士 | `orc_warrior` |
 | 銃士 | `phantom_mirage` | | オーク族長 | `orc_chief` |
-| 盗賊 | `phantom` | | トロール | `troll` |
-| 聖職者 | `medic` | | グリフィン | `griffin` |
+| 盗賊 | `phantom` | | （廃止） | |
+| 聖職者 | `medic` | | （廃止） | |
 | 召喚士 | `commander` | | 紫晶竜（ボス） | `dragon` |
 
 （IDは保存データ互換のため旧名のままです）

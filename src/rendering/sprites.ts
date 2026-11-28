@@ -214,7 +214,6 @@ function drawItem(d: ItemIconDef): PixelCanvas {
 export function generateMiscTextures(): GeneratedTexture[] {
   return [
     { key: 'jet', canvas: drawRaider('wyvern').toCanvas() },
-    { key: 'raider_griffin', canvas: drawRaider('griffin').toCanvas() },
   ];
 }
 

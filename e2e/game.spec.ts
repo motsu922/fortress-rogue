@@ -254,7 +254,7 @@ test('ジャンプ：ボタンで跳び、移動力を消費して着地する',
   // →（前進）を押したまま右側のジャンプボタン → 前方へ跳ぶ
   await page.keyboard.down('ArrowRight');
   await page.waitForTimeout(150);
-  await tapLogical(page, 842, 666); // 跳ぶ（右側）
+  await tapLogical(page, 734, 666); // 跳ぶ（右側）
   await expect.poll(async () => (await state()).grounded).toBe(false);
   await page.screenshot({ path: 'e2e/screenshots/jump.png' });
   await expect.poll(async () => (await state()).grounded, { timeout: 10_000 }).toBe(true);
@@ -365,7 +365,7 @@ test('リアルタイム戦闘：敵味方が同時に撃ち合い、わざは�
   await tapLogical(page, 1176, 666);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.activeId)).not.toBe(before);
   // フック：ボタン→押した場所へロープを撃つ
-  await tapLogical(page, 890, 666);
+  await tapLogical(page, 840, 666);
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.hookMode)).toBe(true);
   await tapLogical(page, 600, 200);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.some((e: any) => e.type === 'hook'))).toBe(true);

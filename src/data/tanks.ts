@@ -15,7 +15,7 @@ export type TankId =
   | 'striker'
   | MonsterId;
 /** 敵専用のモンスター（ガチャ・編成には出ない） */
-export type MonsterId = 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'troll' | 'griffin' | 'dragon';
+export type MonsterId = 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'dragon';
 /** 役割の分類（HANGARの表示・敵編成の組み立てに使う） */
 export type RoleClass = 'attacker' | 'tank' | 'support' | 'air'
 export type Rarity = 'R' | 'SR' | 'SSR';
@@ -862,36 +862,6 @@ const MONSTERS: TankDef[] = [
     projectile: 'axe',
     weaponNames: { normal: '投げ斧', rally: '雄叫び', split: '斧の雨' },
   }),
-  variant('guardian', {
-    id: 'troll',
-    monster: true,
-    name: 'トロール',
-    nameEn: 'TROLL',
-    rarity: 'SR',
-    description: '岩のような巨体のトロール。岩壁を築き、その巨体で仲間をかばう。',
-    trait: { name: '巨体の盾', text: '近く（90以内）の仲間（自分以外）が受けるダメージ -25%' },
-    barrelStyle: 'club',
-    hitbox: { w: 22, h: 29 },
-    weakPoints: head(4, -27),
-    barrel: { pivotX: 7, pivotY: -13, length: 12 },
-    projectile: 'rock',
-    weaponNames: { normal: '岩投げ', bulwark: '岩壁', terrain: '大岩落とし' },
-  }),
-  variant('striker', {
-    id: 'griffin',
-    monster: true,
-    name: 'グリフィン',
-    nameEn: 'GRIFFIN',
-    rarity: 'SSR',
-    description: '鷲の頭と獅子の体を持つ魔獣。空から群れで急襲する。',
-    trait: { name: '飛翔', text: '空を飛んで移動し、奈落にも落ちない（ジャンプ不可）' },
-    barrelStyle: 'talon',
-    hitbox: { w: 28, h: 26 },
-    weakPoints: head(6, -24),
-    barrel: { pivotX: 9, pivotY: -16, length: 8 },
-    projectile: 'feather',
-    weaponNames: { normal: '羽根飛ばし', airstrike: '群れの急襲', double: '二連羽根' },
-  }),
 ];
 
 /** キャラクターの表示・当たり判定の拡大率（ドット絵の情報量を増やすため 1.5 倍） */
@@ -931,7 +901,6 @@ export const ENEMY_ATTACKERS: TankDef[] = MONSTER_LIST.filter((m) => !m.boss && 
 export const ENEMY_SUPPORTS: TankDef[] = MONSTER_LIST.filter((m) => !m.boss && (m.roleClass === 'support' || m.roleClass === 'tank'));
 /** ボス */
 export const BOSS: TankDef = MONSTER_LIST.find((m) => m.boss)!;
-export const ENEMY_FLYER: TankDef = MONSTER_LIST.find((m) => m.flying)!;
 /** 基本3機体（敵機・タイトル表示用） */
 export const BASE_TANKS: TankDef[] = [TANKS.storm, TANKS.vulcan, TANKS.phantom];
 /** 旧職業を引き継ぐ先（保存データの移行用） */

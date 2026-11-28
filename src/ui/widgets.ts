@@ -104,10 +104,10 @@ export class NeonButton extends Phaser.GameObjects.Container {
     this.add(this.g);
     const size = opts.size ?? 20;
     const mk = opts.font === 'px' ? textPX : textJP;
-    this.label = mk(scene, 0, opts.sub ? -10 : 0, opts.label, size, COLORS.text).setOrigin(0.5);
+    this.label = mk(scene, 0, opts.sub ? -Math.min(14, opts.h * 0.13) : 0, opts.label, size, COLORS.text).setOrigin(0.5);
     this.add(this.label);
     if (opts.sub) {
-      this.sub = textJP(scene, 0, Math.min(opts.h / 2 - 14, 18), opts.sub, 12, COLORS.dim).setOrigin(0.5);
+      this.sub = textJP(scene, 0, Math.min(opts.h / 2 - 16, 24), opts.sub, opts.h >= 90 ? 15 : 12, COLORS.dim).setOrigin(0.5);
       this.add(this.sub);
     }
     this.setSize(opts.w, opts.h);

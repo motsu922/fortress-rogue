@@ -13,7 +13,7 @@ import { services } from './services';
 import { settings } from './settings';
 import { COLORS, GOLD, NeonButton, css, drawBar, drawFrame, panel, textJP, textPX } from './widgets';
 
-const PANEL_Y = 606;
+const PANEL_Y = 590;
 const TOP_H = 64;
 const MINI_W = 220;
 const MINI_H = 80;
@@ -156,30 +156,30 @@ export class HudScene extends Phaser.Scene {
     mz.on('pointermove', (p: Phaser.Input.Pointer) => p.isDown && look(p));
 
     // 下部：木の操作盤
-    panel(this, 6, PANEL_Y, 1268, 108, COLORS.line, 0.94);
-    const by = PANEL_Y + 60;
+    panel(this, 6, PANEL_Y, 1268, 126, COLORS.line, 0.94);
+    const by = PANEL_Y + 68;
     const mkBtn = (x: number, y: number, w: number, h: number, label: string, fn: () => void, opts: Partial<ConstructorParameters<typeof NeonButton>[3]> = {}) => {
       const btn = new NeonButton(this, x, y, { w, h, label, onPress: fn, ...opts });
       this.controls.push(btn);
       return btn;
     };
     // 歩く
-    textJP(this, 24, PANEL_Y + 10, '歩く', 14, COLORS.dim);
-    mkBtn(68, by, 82, 70, '◀', () => this.bs.cmdMove(-1), { size: 30, onRelease: () => this.bs.cmdMove(0), silent: true }).setName('move-left');
-    mkBtn(158, by, 82, 70, '▶', () => this.bs.cmdMove(1), { size: 30, onRelease: () => this.bs.cmdMove(0), silent: true }).setName('move-right');
+    textJP(this, 20, PANEL_Y + 6, '歩く', 13, COLORS.dim);
+    mkBtn(62, by, 98, 100, '◀', () => this.bs.cmdMove(-1), { size: 36, onRelease: () => this.bs.cmdMove(0), silent: true }).setName('move-left');
+    mkBtn(166, by, 98, 100, '▶', () => this.bs.cmdMove(1), { size: 36, onRelease: () => this.bs.cmdMove(0), silent: true }).setName('move-right');
     this.moveText = textJP(this, 196, PANEL_Y + 9, '', 12, COLORS.dim).setOrigin(1, 0);
     // わざ（行動中のキャラクターの3つの技）
     this.mkBtn = mkBtn;
     const player = b.tanks.find((t) => t.team === PLAYER_TEAM)!;
     this.buildWeaponButtons(player);
     // 跳ぶ・放つ・待機（右手側）
-    this.jumpBtn = mkBtn(812, by, 70, 84, '跳ぶ', () => this.bs.cmdJump(), { size: 18, accent: COLORS.green });
-    this.hookBtn = mkBtn(890, by, 70, 84, 'フック', () => this.bs.cmdHookMode(), { size: 16, sub: 'ロープ', accent: 0xd8c8a0 });
+    this.jumpBtn = mkBtn(734, by, 100, 100, '跳ぶ', () => this.bs.cmdJump(), { size: 22, accent: COLORS.green });
+    this.hookBtn = mkBtn(840, by, 100, 100, 'フック', () => this.bs.cmdHookMode(), { size: 20, sub: 'ロープ', accent: 0xd8c8a0 });
     this.hookBtn.setName('hook');
     this.jumpBtn.setName('jump');
-    this.fire = mkBtn(1010, by, 150, 84, '放つ', () => this.bs.firePress(), { size: 26, sub: '今の狙いで', accent: COLORS.red, fill: 0x5a1e16 });
+    this.fire = mkBtn(990, by, 188, 100, '放つ', () => this.bs.firePress(), { size: 30, sub: '今の狙いで', accent: COLORS.red, fill: 0x5a1e16 });
     this.fire.setName('fire');
-    mkBtn(1176, by, 172, 84, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 20, sub: rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim }).setName('end-turn');
+    mkBtn(1182, by, 176, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim }).setName('end-turn');
     this.bs.events.on('focus', (id: number) => {
       const t = this.bs.battle.tanks[id];
       this.buildWeaponButtons(t);
@@ -189,12 +189,12 @@ export class HudScene extends Phaser.Scene {
     this.aimText = textJP(this, 0, 0, '', 18, COLORS.yellow).setOrigin(0.5, 1).setDepth(8).setStroke('#1a0e06', 5);
 
     // メニュー・視点・練習モード
-    new NeonButton(this, 440, 32, { w: 52, h: 46, label: '≡', size: 22, accent: COLORS.dim, onPress: () => this.togglePause() }).setName('menu');
-    new NeonButton(this, 500, 32, { w: 60, h: 46, label: '視点', size: 14, accent: COLORS.dim, onPress: () => this.bs.toggleZoom() }).setName('zoom');
+    new NeonButton(this, 436, 34, { w: 60, h: 56, label: '≡', size: 26, accent: COLORS.dim, onPress: () => this.togglePause() }).setName('menu');
+    new NeonButton(this, 506, 34, { w: 72, h: 56, label: '視点', size: 17, accent: COLORS.dim, onPress: () => this.bs.toggleZoom() }).setName('zoom');
     // 拡大率の微調整（地図の下）。ピンチ・Ctrl+ホイール・－／＝キーでも
-    new NeonButton(this, 1186, 188, { w: 44, h: 40, label: '－', size: 22, accent: COLORS.dim, repeat: true, onPress: () => this.bs.zoomBy(-0.25) }).setName('zoom-out');
-    new NeonButton(this, 1236, 188, { w: 44, h: 40, label: '＋', size: 22, accent: COLORS.dim, repeat: true, onPress: () => this.bs.zoomBy(0.25) }).setName('zoom-in');
-    this.zoomText = textJP(this, 1158, 188, '', 13, COLORS.text).setOrigin(1, 0.5).setStroke('#1a0e06', 4);
+    new NeonButton(this, 1180, 200, { w: 58, h: 54, label: '－', size: 28, accent: COLORS.dim, repeat: true, onPress: () => this.bs.zoomBy(-0.25) }).setName('zoom-out');
+    new NeonButton(this, 1242, 200, { w: 58, h: 54, label: '＋', size: 28, accent: COLORS.dim, repeat: true, onPress: () => this.bs.zoomBy(0.25) }).setName('zoom-in');
+    this.zoomText = textJP(this, 1146, 200, '', 15, COLORS.text).setOrigin(1, 0.5).setStroke('#1a0e06', 4);
     if (this.bs.config.mode === 'practice') {
       const pb = new NeonButton(this, 790, 32, {
         w: 132,
@@ -257,12 +257,12 @@ export class HudScene extends Phaser.Scene {
       old.destroy();
     }
     this.weaponBtns = [];
-    const by = PANEL_Y + 60;
+    const by = PANEL_Y + 68;
     b.defOf(t).weapons.forEach((wid, i) => {
       const w = WEAPONS[wid];
       const d = Math.round(b.delays[w.delayKey] * (b.defOf(t).weaponDelayMult ?? 1) * b.defOf(t).delayMult);
-      const btn = this.mkBtn(318 + i * 158, by, 150, 84, weaponLabel(b.defOf(t), wid, w.name), () => this.bs.cmdWeapon(i), {
-        size: 19,
+      const btn = this.mkBtn(296 + i * 154, by, 148, 100, weaponLabel(b.defOf(t), wid, w.name), () => this.bs.cmdWeapon(i), {
+        size: 21,
         sub: `待ち時間 ${d}`,
         accent: w.fx.color,
       });
@@ -576,7 +576,7 @@ export class HudScene extends Phaser.Scene {
       const shown = mine ? a : human;
       // 歩ける残り（足あと）
       const remain = mine ? Math.max(0, def.moveRange - a.moveUsed) / Math.max(1, def.moveRange) : 0;
-      drawBar(g, 60, PANEL_Y + 12, 140, 9, remain, COLORS.green);
+      drawBar(g, 56, PANEL_Y + 8, 160, 9, remain, COLORS.green);
       this.moveText.setText('');
       const hdef = TANKS[shown.defId];
       this.weaponBtns.forEach((btn, i) => btn.setSelected(hdef.weapons[i] === shown.weaponId));
@@ -587,10 +587,10 @@ export class HudScene extends Phaser.Scene {
           if (left <= 0) return;
           const total = Math.max(0.01, b.weaponCooldown(a, WEAPONS[w]));
           const k = Math.min(1, left / total);
-          const bx = 318 + i * 158 - 75;
-          const byy = PANEL_Y + 60 - 42;
+          const bx = 296 + i * 154 - 74;
+          const byy = PANEL_Y + 68 - 50;
           g.fillStyle(0x0e0804, 0.62);
-          g.fillRect(bx + 4, byy + 4 + (84 - 8) * (1 - k), 150 - 8, (84 - 8) * k);
+          g.fillRect(bx + 4, byy + 4 + (100 - 8) * (1 - k), 148 - 8, (100 - 8) * k);
         });
         const left = b.cooldownLeft(a, a.weaponId);
         this.fire.setLabel(left > 0 ? `${left.toFixed(1)}秒` : '放つ');

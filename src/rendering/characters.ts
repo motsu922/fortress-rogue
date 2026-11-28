@@ -473,83 +473,6 @@ function drawOrc(d: Painter, c: TeamPalette, frame: number, look: OrcLook) {
   d.fill((s) => s.ellipse(handX, handY, 3, 3), skin);
 }
 
-const TROLL = '#8a9cae';
-function drawTroll(d: Painter, c: TeamPalette, frame: number) {
-  const step = frame % 2;
-  const bx = OX - 14;
-  // 奥の腕（地面に届くほど長い）
-  d.fill((s) => s.line(bx + 6, G - 44, bx, G - 10, 4.2), shade(TROLL, 0.7));
-  d.fill((s) => s.ellipse(bx, G - 7, 4.5, 4), shade(TROLL, 0.7));
-  // 脚（短く太い）
-  const lx = step ? 2 : 0;
-  d.fill((s) => s.ellipse(bx + 9 - lx, G - 7, 6, 7.5), shade(TROLL, 0.78));
-  d.fill((s) => s.ellipse(bx + 21 + lx, G - 7, 6.5, 7.5), TROLL);
-  d.rect(bx + 3 - lx, G - 1, 12, 1, '#4a5260');
-  d.rect(bx + 15 + lx, G - 1, 13, 1, '#4a5260');
-  // 胴（猫背の大きな塊）
-  d.fill((s) => s.ellipse(bx + 15, G - 29, 15, 17), TROLL);
-  d.fill((s) => s.ellipse(bx + 19, G - 23, 8, 9), lift(TROLL, 0.25), { noEdge: true }); // 腹
-  // 背中の苔と岩のこぶ
-  d.fill((s) => s.ellipse(bx + 7, G - 43, 7, 4), '#5a8a4a');
-  d.fill((s) => s.ellipse(bx + 3, G - 37, 3, 3), '#7a7a70');
-  d.fill((s) => s.ellipse(bx + 11, G - 46, 2.5, 2.5), '#7a7a70');
-  // 腰布（チーム色）
-  d.fill((s) => s.poly([[bx + 6, G - 18], [bx + 27, G - 18], [bx + 25, G - 9], [bx + 18, G - 12], [bx + 10, G - 9]]), c.mid);
-  d.fill((s) => s.rect(bx + 5, G - 20, 23, 3), LEATHER);
-  // 頭（胴に埋まって前に突き出す）
-  const hx = OX + 5;
-  const hy = G - 58;
-  d.fill((s) => s.ellipse(hx + 4, hy + 8, 9, 8.5), lift(TROLL, 0.12));
-  d.fill((s) => s.poly([[hx - 4, hy + 6], [hx - 10, hy + 2], [hx - 5, hy + 11]]), TROLL); // 耳
-  d.fill((s) => s.rect(hx, hy + 4, 12, 2), shade(TROLL, 0.5), { flat: true }); // 眉
-  d.rect(hx + 2, hy + 6, 3, 3, '#ffd84d');
-  d.rect(hx + 8, hy + 6, 3, 3, '#ffd84d');
-  d.dot(hx + 3, hy + 7, '#2a2010');
-  d.dot(hx + 9, hy + 7, '#2a2010');
-  d.fill((s) => s.ellipse(hx + 11, hy + 11, 3.5, 3), shade(TROLL, 0.85)); // 大きな鼻
-  d.fill((s) => s.rect(hx + 1, hy + 14, 10, 3), '#3a2a3a');
-  d.fill((s) => s.poly([[hx + 2, hy + 17], [hx + 4, hy + 17], [hx + 3, hy + 12]]), '#f4ecd0', { flat: true });
-  d.fill((s) => s.poly([[hx + 8, hy + 17], [hx + 10, hy + 17], [hx + 9, hy + 12]]), '#f4ecd0', { flat: true });
-  d.fill((s) => s.poly([[hx - 5, hy + 3], [hx + 1, hy - 2], [hx + 10, hy], [hx + 4, hy + 3]]), '#5a8a4a'); // 苔の髪
-  // 手前の腕
-  const handX = OX + 14;
-  const handY = G - 26;
-  d.fill((s) => s.line(bx + 20, G - 36, handX - 1, handY + 1, 4.2), TROLL);
-  d.fill((s) => s.ellipse(handX, handY, 3.8, 3.6), TROLL);
-}
-
-/** 羽根を扇状に並べた翼。root から角度 a0→a1（ラジアン、画面座標）に長さ len、羽根 n 枚 */
-function featherWing(d: Painter, rx: number, ry: number, a0: number, a1: number, len: number, n: number, col: string, tip: string) {
-  const at = (i: number) => a0 + ((a1 - a0) * i) / (n - 1);
-  const lenOf = (i: number) => len * (1 - (0.5 * i) / (n - 1)); // 前縁側（初列風切）が最も長い
-  // 翼全体のシルエット（羽根先はギザギザ）
-  const pts: [number, number][] = [[rx, ry]];
-  for (let i = 0; i < n; i++) {
-    const a = at(i);
-    const l = lenOf(i);
-    pts.push([rx + Math.cos(a) * l, ry + Math.sin(a) * l]);
-    if (i < n - 1) {
-      const m = (a + at(i + 1)) / 2;
-      const ml = (l + lenOf(i + 1)) / 2 - 4;
-      pts.push([rx + Math.cos(m) * ml, ry + Math.sin(m) * ml]);
-    }
-  }
-  d.fill((s) => s.poly(pts), col);
-  // 雨覆い（付け根側の明るい羽毛）
-  d.fill((s) => {
-    const p2: [number, number][] = [[rx, ry]];
-    for (let i = 0; i < n; i++) p2.push([rx + Math.cos(at(i)) * len * 0.45, ry + Math.sin(at(i)) * len * 0.45]);
-    s.poly(p2);
-  }, lift(col, 0.22), { noEdge: true });
-  // 羽根の筋と先端
-  for (let i = 0; i < n; i++) {
-    const a = at(i);
-    const l = lenOf(i);
-    d.fill((s) => s.line(rx + Math.cos(a) * len * 0.5, ry + Math.sin(a) * len * 0.5, rx + Math.cos(a) * (l - 2), ry + Math.sin(a) * (l - 2), 0.5), shade(col, 0.72), { flat: true });
-    d.fill((s) => s.ellipse(rx + Math.cos(a) * (l - 3), ry + Math.sin(a) * (l - 3), 1.4, 1.4), tip, { flat: true });
-  }
-}
-
 /** 皮膜の翼（飛竜） */
 function membraneWing(d: Painter, rx: number, ry: number, a0: number, a1: number, len: number, col: string) {
   const fingers = [0, 0.33, 0.66, 1].map((t) => a0 + (a1 - a0) * t);
@@ -567,46 +490,6 @@ function membraneWing(d: Painter, rx: number, ry: number, a0: number, a1: number
     for (const a of fingers.slice(1)) s.line(rx, ry, rx + Math.cos(a) * len * 0.85, ry + Math.sin(a) * len * 0.85, 0.5);
   }, shade(col, 0.72), { flat: true });
   d.fill((s) => s.line(rx, ry, rx + Math.cos(a0) * len, ry + Math.sin(a0) * len, 1.3), shade(col, 0.8)); // 前縁の骨
-}
-
-function drawGriffin(d: Painter, c: TeamPalette, frame: number) {
-  const up = frame % 2 === 0;
-  const FUR = '#d8a040';
-  const FEATHER = '#f2ecdc';
-  const WING = '#9a6a3a';
-  // 本体の中心（浮遊ユニット：足元原点から少し上に胴）
-  const by = G - 20;
-  // 奥の翼
-  if (up) featherWing(d, OX - 2, by - 6, -1.75, -3.0, 30, 6, shade(WING, 0.72), shade(FEATHER, 0.8));
-  else featherWing(d, OX - 2, by - 4, 2.45, 3.25, 26, 6, shade(WING, 0.72), shade(FEATHER, 0.8));
-  // 尾（先に房）
-  d.fill((s) => s.line(OX - 16, by - 2, OX - 26, by - 8, 1.2), FUR);
-  d.fill((s) => s.ellipse(OX - 27, by - 9, 3, 3), shade(FUR, 0.7));
-  // 後ろ脚（獅子）
-  d.fill((s) => s.line(OX - 12, by + 3, OX - 14, by + 13, 2.5), shade(FUR, 0.8));
-  d.fill((s) => s.line(OX - 7, by + 3, OX - 6, by + 13, 2.5), FUR);
-  // 胴
-  d.fill((s) => s.ellipse(OX - 5, by, 15, 8), FUR);
-  d.fill((s) => s.ellipse(OX - 4, by + 4, 9, 3), lift(FUR, 0.3), { noEdge: true });
-  // 鞍とベルト（チーム色）
-  d.fill((s) => s.poly([[OX - 10, by - 8], [OX + 1, by - 8], [OX + 2, by + 4], [OX - 9, by + 4]]), c.mid);
-  d.fill((s) => s.rect(OX - 10, by - 9, 12, 2), c.accent, { noEdge: true });
-  // 前脚（鷲の脚と爪）
-  d.fill((s) => s.line(OX + 5, by + 3, OX + 6, by + 13, 2), '#e8c060');
-  d.fill((s) => s.line(OX + 9, by + 3, OX + 11, by + 12, 2), '#f0d070');
-  for (const fx of [OX + 6, OX + 11]) d.fill((s) => s.poly([[fx - 3, by + 13], [fx + 3, by + 13], [fx + 4, by + 16], [fx - 2, by + 15]]), '#3a3a4a');
-  // 首と頭（白い羽毛）
-  d.fill((s) => s.poly([[OX + 2, by - 6], [OX + 10, by - 12], [OX + 16, by - 4], [OX + 8, by + 4]]), FEATHER);
-  d.fill((s) => s.ellipse(OX + 13, by - 14, 7, 6), FEATHER);
-  d.fill((s) => s.poly([[OX + 7, by - 17], [OX + 2, by - 23], [OX + 9, by - 19]]), FEATHER); // 冠羽
-  d.fill((s) => s.poly([[OX + 18, by - 17], [OX + 26, by - 13], [OX + 22, by - 9], [OX + 18, by - 10]]), '#ffc43d', { gloss: true }); // くちばし
-  d.dot(OX + 22, by - 11, '#7a4a10');
-  d.rect(OX + 14, by - 17, 3, 3, '#1c1830');
-  d.dot(OX + 14, by - 17, '#ffffff');
-  d.rect(OX + 13, by - 18, 5, 1, '#8a6a4a');
-  // 手前の翼（羽ばたき）
-  if (up) featherWing(d, OX - 5, by - 5, -1.55, -3.0, 40, 7, WING, FEATHER);
-  else featherWing(d, OX - 5, by - 3, 2.25, 3.2, 34, 7, WING, FEATHER);
 }
 
 function drawWyvernRider(d: Painter, c: TeamPalette, frame: number) {
@@ -738,8 +621,6 @@ type Look =
   | { type: 'human'; look: HumanLook }
   | { type: 'goblin'; look: GoblinLook }
   | { type: 'orc'; look: OrcLook }
-  | { type: 'troll' }
-  | { type: 'griffin' }
   | { type: 'wyvern' }
   | { type: 'dragon' };
 
@@ -762,14 +643,12 @@ const LOOKS: Record<TankId, Look> = {
   goblin_shaman: { type: 'goblin', look: { kind: 'shaman' } },
   orc_warrior: { type: 'orc', look: {} },
   orc_chief: { type: 'orc', look: { chief: true } },
-  troll: { type: 'troll' },
-  griffin: { type: 'griffin' },
   dragon: { type: 'dragon' },
 };
 
 export function isFlyerLook(id: TankId) {
   const t = LOOKS[id].type;
-  return t === 'griffin' || t === 'wyvern' || t === 'dragon';
+  return t === 'wyvern' || t === 'dragon';
 }
 
 /** キャラクター1フレームを描く */
@@ -790,12 +669,6 @@ export function drawUnit(id: TankId, pal: TeamPalette, frame: number): Pix {
       break;
     case 'orc':
       drawOrc(d, pal, frame, l.look);
-      break;
-    case 'troll':
-      drawTroll(d, pal, frame);
-      break;
-    case 'griffin':
-      drawGriffin(d, pal, frame);
       break;
     case 'wyvern':
       drawWyvernRider(d, pal, frame);
@@ -1037,8 +910,7 @@ export function drawProjectile(kind: 'arrow' | 'blade' | 'axe' | 'rock' | 'bomb'
   }
 }
 
-/** 空爆演出：急襲する飛竜 / グリフィン */
-export function drawRaider(kind: 'wyvern' | 'griffin'): Pix {
-  const p = drawUnit(kind === 'wyvern' ? 'striker' : 'griffin', kind === 'wyvern' ? { dark: '#6a1c25', mid: '#a4313a', light: '#e05a4a', hi: '#ffb59a', accent: '#ffd24d', neon: 0 } : { dark: '#4a3a20', mid: '#8a6a3a', light: '#c8a060', hi: '#fff0c0', accent: '#ffd24d', neon: 0 }, 0);
-  return p;
+/** 空爆演出：急襲する飛竜（召喚士の幻竜の群れ） */
+export function drawRaider(_kind: 'wyvern' = 'wyvern'): Pix {
+  return drawUnit('striker', { dark: '#6a1c25', mid: '#a4313a', light: '#e05a4a', hi: '#ffb59a', accent: '#ffd24d', neon: 0 }, 0);
 }

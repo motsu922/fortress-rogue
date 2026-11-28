@@ -2,23 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { Battle } from '../src/core/battle';
 import { planAiAction } from '../src/ai/ai';
 import { Rng } from '../src/core/rng';
-import { ENEMY_ATTACKERS, ENEMY_FLYER, ENEMY_SUPPORTS, MONSTER_LIST, TANK_LIST, TANKS } from '../src/data/tanks';
+import { ENEMY_ATTACKERS, ENEMY_SUPPORTS, MONSTER_LIST, TANK_LIST, TANKS } from '../src/data/tanks';
 import { poolOf } from '../src/meta/gacha';
 
 describe('monsters (enemy-only units)', () => {
   it('are never in the gacha pool or the party roster', () => {
     const ids = new Set(MONSTER_LIST.map((m) => m.id));
-    expect(ids.size).toBe(8);
+    expect(ids.size).toBe(6);
     for (const t of TANK_LIST) expect(ids.has(t.id)).toBe(false);
     for (const e of poolOf('tank')) expect(ids.has(e.id as never)).toBe(false);
   });
 
-  it('cover every enemy role: attackers, supports (wall/heal/rally) and a flyer', () => {
+  it('cover the enemy roles: attackers and supports (heal/rally)', () => {
     expect(ENEMY_ATTACKERS.map((m) => m.id).sort()).toEqual(['goblin_archer', 'goblin_bomber', 'orc_warrior']);
     const supportWeapons = ENEMY_SUPPORTS.flatMap((m) => m.weapons);
-    for (const w of ['bulwark', 'repair', 'rally'] as const) expect(supportWeapons).toContain(w);
-    expect(ENEMY_FLYER.id).toBe('griffin');
-    expect(ENEMY_FLYER.flying).toBe(true);
+    for (const w of ['repair', 'rally'] as const) expect(supportWeapons).toContain(w);
+    // イラストの無いモンスター（トロール・グリフィン）は廃止
+    expect(MONSTER_LIST.every((m) => !m.flying)).toBe(true);
     for (const m of MONSTER_LIST) {
       expect(m.weapons).toHaveLength(3);
       expect(m.weakPoints.length).toBeGreaterThan(0);

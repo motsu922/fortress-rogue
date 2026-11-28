@@ -6,7 +6,8 @@ import { Battle, PLAYER_TEAM, barrelGeometry } from '../core/battle';
 import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/types';
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
 import { BOSS_STAGE, STAGES, getStage } from '../data/stages';
-import { BOSS, ENEMY_ATTACKERS, ENEMY_FLYER, ENEMY_SUPPORTS } from '../data/tanks';
+import { BOSS, ENEMY_ATTACKERS, ENEMY_SUPPORTS } from '../data/tanks';
+import { ENEMY_DAMAGE } from '../data/difficulty';
 import { limitBreakOf } from '../meta/collection';
 import { save } from '../meta/store';
 import type { TankId } from '../data/tanks';
@@ -118,7 +119,6 @@ export class BattleScene extends Phaser.Scene {
     const roll = (i: number, n: number) => ((seed >>> (i % 10)) + i * 7) % n;
     const pickMember = (i: number, k: number): TankId => {
       if (k === 2) return ENEMY_SUPPORTS[roll(i, ENEMY_SUPPORTS.length)].id;
-      if (k === 3 && roll(i, 2) === 0) return ENEMY_FLYER.id;
       return ENEMY_ATTACKERS[roll(i, ENEMY_ATTACKERS.length)].id;
     };
     const pick = (i: number): TankId => ENEMY_ATTACKERS[roll(i, ENEMY_ATTACKERS.length)].id;
@@ -146,7 +146,7 @@ export class BattleScene extends Phaser.Scene {
           // ボス戦：1体目が巨竜、手下は攻撃役と支援役
           const boss = cfg.formation === 'boss';
           const id: TankId = boss ? (i === 0 ? BOSS.id : i === 1 ? pick(n) : pickMember(n, 2)) : count >= 3 ? pickMember(n, i) : pick(n);
-          units.push({ tankId: id, team: ti + 1, controller: 'ai', difficulty: cfg.difficulty, name: boss && i === 0 ? 'BOSS' : count > 1 ? `${prefix}${i + 1}` : 'CPU' });
+          units.push({ tankId: id, team: ti + 1, controller: 'ai', difficulty: cfg.difficulty, firepowerMult: ENEMY_DAMAGE[cfg.difficulty], name: boss && i === 0 ? 'BOSS' : count > 1 ? `${prefix}${i + 1}` : 'CPU' });
         }
       });
     }
@@ -734,7 +734,7 @@ export class BattleScene extends Phaser.Scene {
   private flyBomber(x: number) {
     const y = Math.max(-150, this.cameras.main.worldView.y + 20);
     // 空爆を呼んだユニットに合わせて、飛竜かグリフィンの群れが横切る
-    const key = this.lastShooterDef === 'griffin' ? 'raider_griffin' : 'jet';
+    const key = 'jet';
     const plane = this.add.image(x - 400, y, key).setDepth(80).setScale(1.5 * UNIT_SCALE);
     // 召喚士の幻竜は紫に透ける
     if (this.lastShooterDef === 'commander') plane.setTint(0xc080ff).setAlpha(0.85);

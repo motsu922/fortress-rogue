@@ -33,8 +33,8 @@ export const AI_PROFILES: Record<Difficulty, AiProfile> = {
   easy: {
     angleStep: 6,
     powerStep: 6,
-    aimErrorAngle: 4.5,
-    aimErrorPower: 6,
+    aimErrorAngle: 7,
+    aimErrorPower: 10,
     moveOptions: [],
     moveOnlyIfBlocked: true,
     delayWeight: 0,
@@ -46,8 +46,8 @@ export const AI_PROFILES: Record<Difficulty, AiProfile> = {
   normal: {
     angleStep: 4,
     powerStep: 4,
-    aimErrorAngle: 1.3,
-    aimErrorPower: 1.8,
+    aimErrorAngle: 3.2,
+    aimErrorPower: 4.5,
     moveOptions: [-0.6, 0.6],
     moveOnlyIfBlocked: true,
     delayWeight: 0.25,
@@ -59,8 +59,8 @@ export const AI_PROFILES: Record<Difficulty, AiProfile> = {
   hard: {
     angleStep: 3,
     powerStep: 3,
-    aimErrorAngle: 0.35,
-    aimErrorPower: 0.5,
+    aimErrorAngle: 1.3,
+    aimErrorPower: 1.8,
     moveOptions: [-1, -0.5, 0.5, 1],
     moveOnlyIfBlocked: false,
     delayWeight: 0.6,

@@ -36,7 +36,7 @@ export class TitleScene extends Phaser.Scene {
       ['phantom', 420, 0, false],
       ['goblin_archer', 860, 1, true],
       ['orc_warrior', 1000, 1, true],
-      ['troll', 1150, 1, true],
+      ['orc_chief', 1150, 1, true],
     ];
     lineup.forEach(([id, x, team, flip], i) => {
       const def = TANKS[id];

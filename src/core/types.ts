@@ -14,6 +14,8 @@ export interface UnitSetup {
   tankId: TankId;
   team: number;
   controller: Controller;
+  /** 与えるダメージの倍率（難易度による敵の手加減。既定1） */
+  firepowerMult?: number;
   difficulty?: Difficulty;
   name: string;
   pilotId?: PilotId;
