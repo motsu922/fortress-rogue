@@ -28,6 +28,6 @@ export const REWARDS = {
 };
 
 export const BANNERS: Record<BannerId, { name: string; nameEn: string; description: string }> = {
-  pilot: { name: 'パイロット招集', nameEn: 'PILOT RECRUIT', description: '機体に搭乗し、能力を少し引き上げるパイロットを招集する。' },
-  tank: { name: '機体開発', nameEn: 'TANK FORGE', description: '新たな戦車を開発する。派生機体は配色と性能が異なる。' },
+  pilot: { name: '装備の宝箱', nameEn: 'TREASURE CHEST', description: 'キャラクターに装備させ、能力を少し引き上げるアクセサリーを手に入れる。' },
+  tank: { name: '英雄召喚', nameEn: 'HERO SUMMON', description: '新たな英雄を仲間に呼ぶ。上位職は見た目も技も異なる。' },
 };

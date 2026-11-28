@@ -76,7 +76,7 @@ export class GachaScene extends Phaser.Scene {
     const u = this.ui;
     u.removeAll(true);
     u.add(textPX(this, 24, 18, 'GACHA', 26, COLORS.yellow).setShadow(0, 0, css(COLORS.yellow), 12, true, true));
-    u.add(textJP(this, 24, 52, '機体とパイロットを入手する', 16, COLORS.text));
+    u.add(textJP(this, 24, 52, '英雄と装備品を手に入れる', 16, COLORS.text));
     u.add(textPX(this, 1256, 20, `${save.coins}`, 20, COLORS.yellow).setOrigin(1, 0));
     u.add(textJP(this, 1256, 48, '所持コア（AI対戦で獲得）', 13, COLORS.dim).setOrigin(1, 0));
 

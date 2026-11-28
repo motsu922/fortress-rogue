@@ -234,6 +234,7 @@ export class Background3D {
     if (th.structure === 'ring') this.buildRing(th);
     if (th.structure === 'tower') this.buildTower(th);
     if (th.structure === 'colossus') this.buildColossus(th);
+    if (th.structure === 'castle') this.buildCastle();
     if (th.moons) this.buildMoons();
     this.buildClouds(r, th);
     // 地面（谷底）
@@ -484,6 +485,61 @@ export class Background3D {
       (eye.material as THREE.MeshStandardMaterial).emissiveIntensity = 2 + Math.sin(t * 3) * 1.2;
     });
     void th;
+  }
+
+  /** 渓谷の奥にそびえる古城（塔・城壁・灯りのともる窓・旗） */
+  private buildCastle() {
+    const grp = new THREE.Group();
+    const stone = new THREE.MeshStandardMaterial({ color: 0x8a7a80, flatShading: true, roughness: 0.95 });
+    const roof = new THREE.MeshStandardMaterial({ color: 0x5a2a3a, flatShading: true, roughness: 0.8 });
+    const windowMat = this.glowMat(0xffb040, 2.2);
+    const tower = (x: number, z: number, r: number, h: number) => {
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, h, 10), stone);
+      t.position.set(x, h / 2, z);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(r * 1.3, r * 2.4, 10), roof);
+      cone.position.set(x, h + r * 1.2, z);
+      grp.add(t, cone);
+      for (let i = 0; i < 3; i++) {
+        const w = new THREE.Mesh(new THREE.BoxGeometry(2.2, 4, 0.6), windowMat);
+        w.position.set(x, h * (0.45 + i * 0.17), z + r + 0.2);
+        grp.add(w);
+      }
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 12, 4), stone);
+      pole.position.set(x, h + r * 2.4 + 5, z);
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(8, 4), new THREE.MeshStandardMaterial({ color: 0xc02a3a, side: THREE.DoubleSide }));
+      flag.position.set(x + 4, h + r * 2.4 + 9, z);
+      grp.add(pole, flag);
+      this.animated.push((tt) => {
+        flag.rotation.y = Math.sin(tt * 2 + x) * 0.3;
+      });
+    };
+    // 城壁と胸壁
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(150, 40, 14), stone);
+    wall.position.set(0, 20, 0);
+    grp.add(wall);
+    for (let x = -72; x <= 72; x += 9) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(5, 6, 15), stone);
+      m.position.set(x, 43, 0);
+      grp.add(m);
+    }
+    const keep = new THREE.Mesh(new THREE.BoxGeometry(46, 80, 30), stone);
+    keep.position.set(0, 40, -12);
+    grp.add(keep);
+    for (let i = 0; i < 4; i++) {
+      const w = new THREE.Mesh(new THREE.BoxGeometry(3, 6, 0.6), windowMat);
+      w.position.set(-15 + i * 10, 60, 3.4);
+      grp.add(w);
+    }
+    tower(-78, 0, 11, 70);
+    tower(78, 0, 11, 70);
+    tower(-26, -18, 9, 105);
+    tower(26, -18, 9, 105);
+    tower(0, -30, 12, 130);
+    grp.position.set(40, -20, -700);
+    this.root.add(grp);
+    this.animated.push((t) => {
+      windowMat.emissiveIntensity = 2 + Math.sin(t * 1.7) * 0.4;
+    });
   }
 
   private buildMoons() {

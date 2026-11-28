@@ -21,7 +21,7 @@ export interface ThemeDef {
   canyon: boolean;
   waterfall: boolean;
   islands: number;
-  structure: 'none' | 'tower' | 'ring' | 'colossus';
+  structure: 'none' | 'tower' | 'ring' | 'colossus' | 'castle';
   moons: boolean;
 }
 
@@ -47,7 +47,7 @@ export const THEMES: Record<BackgroundThemeId, ThemeDef> = {
     canyon: true,
     waterfall: true,
     islands: 2,
-    structure: 'colossus',
+    structure: 'castle',
     moons: false,
   },
   skyRuins: {

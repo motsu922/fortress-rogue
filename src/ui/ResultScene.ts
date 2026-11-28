@@ -26,7 +26,7 @@ export class ResultScene extends Phaser.Scene {
     panel(this, 290, 40, 700, 640, color, 0.92);
     const title = textPX(this, 640, 100, win ? 'VICTORY' : 'DEFEAT', 54, color).setOrigin(0.5);
     title.setShadow(0, 0, css(color), 20, true, true);
-    textJP(this, 640, 152, win ? '勝利 ─ 敵部隊を殲滅した' : '敗北 ─ 機体を失った', 22, COLORS.text).setOrigin(0.5);
+    textJP(this, 640, 152, win ? '勝利 ─ 敵を討ち果たした' : '敗北 ─ パーティが全滅した', 22, COLORS.text).setOrigin(0.5);
     // チーム全体の戦績を合算
     const team = battle.tanks.filter((t) => t.team === PLAYER_TEAM);
     const s = team.reduce(

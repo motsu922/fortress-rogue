@@ -6,6 +6,7 @@ import { WEAPONS } from '../src/data/weapons';
 
 const target = { id: 1, x: 100, y: 200, facing: 1 as const, def: TANKS.storm };
 const wh = WEAPONS.normal.warhead;
+const HW = TANKS.storm.hitbox.w / 2; // ヒットボックスの半幅
 
 describe('hit classification', () => {
   it('direct hit = 100%', () => {
@@ -30,18 +31,18 @@ describe('hit classification', () => {
   });
 
   it('near miss = 80%', () => {
-    const r = computeHit(target, { x: 100 + 13 + 4, y: 199 }, wh, 1, DEFAULT_HIT)!;
+    const r = computeHit(target, { x: 100 + HW + 4, y: 199 }, wh, 1, DEFAULT_HIT)!;
     expect(r.hitType).toBe('near');
     expect(r.damage).toBe(Math.round(wh.damage * 0.8));
   });
 
   it('blast damage is at most 50% and decays with distance', () => {
-    const close = computeHit(target, { x: 100 + 13 + 8, y: 199 }, wh, 1, DEFAULT_HIT)!;
-    const far = computeHit(target, { x: 100 + 13 + 25, y: 199 }, wh, 1, DEFAULT_HIT)!;
+    const close = computeHit(target, { x: 100 + HW + 8, y: 199 }, wh, 1, DEFAULT_HIT)!;
+    const far = computeHit(target, { x: 100 + HW + 25, y: 199 }, wh, 1, DEFAULT_HIT)!;
     expect(close.hitType).toBe('blast');
     expect(close.damage).toBeLessThanOrEqual(wh.damage * 0.5);
     expect(far.damage).toBeLessThan(close.damage);
-    expect(computeHit(target, { x: 100 + 13 + 40, y: 199 }, wh, 1, DEFAULT_HIT)).toBeNull();
+    expect(computeHit(target, { x: 100 + HW + 40, y: 199 }, wh, 1, DEFAULT_HIT)).toBeNull();
   });
 
   it('multipliers are adjustable via the hit table', () => {

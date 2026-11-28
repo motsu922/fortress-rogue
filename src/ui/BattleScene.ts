@@ -363,17 +363,27 @@ export class BattleScene extends Phaser.Scene {
       live.add(p.id);
       let v = this.projViews.get(p.id);
       const w = WEAPONS[p.weaponId];
+      const style = this.battle.defOf(this.battle.tanks[p.ownerId]).projectile ?? 'orb';
       if (!v) {
+        // 矢・手裏剣はドット絵、魔法は光球
+        const core =
+          style === 'arrow' && p.generation === 0
+            ? this.add.image(p.x, p.y, 'proj_arrow').setDepth(32)
+            : style === 'blade' && p.generation === 0
+              ? this.add.image(p.x, p.y, 'proj_blade').setDepth(32)
+              : this.add.image(p.x, p.y, FX_ATLAS, 'fx_shell').setTint(0xffffff).setScale(p.generation ? 0.6 : 0.85).setDepth(32);
         v = {
-          glow: this.add.image(p.x, p.y, FX_ATLAS, 'fx_glow').setBlendMode(blend.glow).setTint(w.fx.color).setScale(p.generation ? 0.45 : 0.65).setDepth(31),
-          core: this.add.image(p.x, p.y, FX_ATLAS, 'fx_shell').setTint(0xffffff).setScale(p.generation ? 0.6 : 0.85).setDepth(32),
+          glow: this.add.image(p.x, p.y, FX_ATLAS, 'fx_glow').setBlendMode(blend.glow).setTint(w.fx.color).setScale(p.generation ? 0.45 : style === 'orb' ? 0.75 : 0.35).setDepth(31),
+          core,
           lx: p.x,
           ly: p.y,
         };
         if (w.id === 'meteor') v.glow.setScale(1.1);
         this.projViews.set(p.id, v);
       }
-      v.core.setPosition(p.x, p.y).setRotation(Math.atan2(p.vy, p.vx));
+      v.core.setPosition(p.x, p.y);
+      if (style === 'blade' && p.generation === 0) v.core.rotation += 0.5;
+      else v.core.setRotation(Math.atan2(p.vy, p.vx));
       v.glow.setPosition(p.x, p.y).setAlpha(0.75 + Math.random() * 0.25);
       if (this.hitStop <= 0) {
         this.effects.trail(p.x, p.y, p.vx, p.vy, w.fx.color, w.fx.trailColor, p.generation > 0);

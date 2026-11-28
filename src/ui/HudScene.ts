@@ -4,7 +4,7 @@ import { audio } from '../audio/audio';
 import { PLAYER_TEAM } from '../core/battle';
 import type { BattleEvent, TankState } from '../core/types';
 import { POWER_MAX, POWER_MIN, WIND_MAX } from '../data/balance';
-import { TANKS } from '../data/tanks';
+import { TANKS, weaponLabel } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import { PILOTS } from '../data/pilots';
 import { TEAM_PALETTES } from '../rendering/palette';
@@ -164,7 +164,7 @@ export class HudScene extends Phaser.Scene {
       mkBtn(476, by + 30, 64, 60, '－', () => this.bs.cmdPower(-1), { size: 26, repeat: true, accent: COLORS.yellow }).setName('power-down');
       mkBtn(756, by + 30, 64, 60, '＋', () => this.bs.cmdPower(1), { size: 26, repeat: true, accent: COLORS.yellow }).setName('power-up');
     } else {
-      textJP(this, 616, by + 14, '発射ボタン（Space）を長押しで溜めて、離して発射', 14, COLORS.yellow).setOrigin(0.5, 0);
+      textJP(this, 616, by + 14, '攻撃ボタン（Space）を長押しで溜めて、離して攻撃', 14, COLORS.yellow).setOrigin(0.5, 0);
     }
     this.lastShotText = textJP(this, 616, by + 42, '', 13, COLORS.dim).setOrigin(0.5, 0);
     const pz = this.add.zone(616, PANEL_Y + 52, 300, 40);
@@ -185,9 +185,9 @@ export class HudScene extends Phaser.Scene {
     this.mkBtn = mkBtn;
     this.buildWeaponButtons(player);
     // 発射・ターン終了
-    this.fire = mkBtn(1198, by - 10, 148, 92, '発射', () => this.bs.firePress(), {
+    this.fire = mkBtn(1198, by - 10, 148, 92, '攻撃', () => this.bs.firePress(), {
       size: 32,
-      sub: charge ? 'HOLD → RELEASE' : 'FIRE',
+      sub: charge ? 'HOLD → RELEASE' : 'ATTACK',
       accent: COLORS.red,
       fill: 0x3a1020,
       onRelease: () => this.bs.fireRelease(),
@@ -263,7 +263,7 @@ export class HudScene extends Phaser.Scene {
     b.defOf(t).weapons.forEach((wid, i) => {
       const w = WEAPONS[wid];
       const d = Math.round(b.delays[w.delayKey] * (b.defOf(t).weaponDelayMult ?? 1) * b.defOf(t).delayMult);
-      const btn = this.mkBtn(848 + i * 78, by + 6, 72, 96, w.name.replace('地形破壊弾', '地形破壊'), () => this.bs.cmdWeapon(i), {
+      const btn = this.mkBtn(848 + i * 78, by + 6, 72, 96, weaponLabel(b.defOf(t), wid, w.name), () => this.bs.cmdWeapon(i), {
         size: 13,
         sub: `D${d}`,
         accent: w.fx.color,
@@ -281,7 +281,8 @@ export class HudScene extends Phaser.Scene {
     const ci = Math.min(2, t.team);
     const big = h > 30;
     const icon = this.add.image(x + (big ? 22 : 12), y + h / 2 + (big ? 8 : 5), tankTextureKey(t.defId, ci, 0)).setOrigin(0.5, 1).setScale(big ? 1 : 0.5);
-    const label = big ? `${pilot ? pilot.name : t.name}  ${def.name}` : `${t.name} ${pilot ? pilot.name : def.nameEn}`;
+    // 表示はキャラクター（職業）名。装備品は名前の後ろに小さく
+    const label = big ? `${t.name}  ${def.name}${pilot ? `（${pilot.name}）` : ''}` : `${t.name} ${t.team === 0 ? def.name : def.nameEn}`;
     const name = textJP(this, x + (big ? 46 : 26), y + (big ? 2 : Math.max(0, h / 2 - 8)), label, big ? 16 : 11, TEAM_PALETTES[ci].neon);
     const hp = textPX(this, x + w, y + (big ? 6 : Math.max(1, h / 2 - 4)), '', big ? 11 : 7, COLORS.text).setOrigin(1, 0);
     this.cards.push({ name, hp, icon, x, y, w, h, tank: t });
@@ -385,7 +386,7 @@ export class HudScene extends Phaser.Scene {
       const allies = this.bs.battle.tanks.filter((u) => u.team === PLAYER_TEAM).length;
       this.banner(allies > 1 ? `${t.name} YOUR TURN` : 'YOUR TURN', COLORS.cyan, false);
       if (e.turn <= 3 && t.controller === 'human') {
-        const tip = this.bs.chargeMode ? '右端のスライダーで角度 ／ 発射ボタン長押しで溜めて離す' : '右端のスライダーで角度 ／ パワーを決めて発射';
+        const tip = this.bs.chargeMode ? '右端のスライダーで角度 ／ 攻撃ボタン長押しで溜めて離す' : '右端のスライダーで角度 ／ パワーを決めて攻撃';
         const hint = textJP(this, 640, 300, tip, 18, COLORS.text).setOrigin(0.5).setDepth(100).setStroke('#000000', 4);
         this.tweens.add({ targets: hint, alpha: 0, delay: 2600, duration: 600, onComplete: () => hint.destroy() });
       }

@@ -6,7 +6,7 @@ import { DEFAULT_DELAYS } from '../data/delays';
 import { PILOTS, PILOT_LIST } from '../data/pilots';
 import type { PilotId } from '../data/pilots';
 import { STAGES } from '../data/stages';
-import { TANKS, TANK_LIST } from '../data/tanks';
+import { TANKS, TANK_LIST, weaponLabel } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import { TEAM_SIZE, limitBreakOf } from '../meta/collection';
@@ -24,7 +24,7 @@ const FORMATIONS: { id: EnemyFormation; label: string; count: number }[] = [
   { id: '3x2', label: '混戦', count: 6 },
 ];
 
-/** 出撃準備：3台チームを編成する（枠を選んで機体とパイロットを割り当てる） */
+/** 出陣準備：3人パーティを編成する（枠を選んでキャラクターと装備を割り当てる） */
 export class SelectScene extends Phaser.Scene {
   private mode: BattleMode = 'vsAi';
   private difficulty: Difficulty = 'normal';
@@ -59,8 +59,8 @@ export class SelectScene extends Phaser.Scene {
     const veil = this.add.graphics();
     veil.fillStyle(0x05060f, 0.62);
     veil.fillRect(0, 0, 1280, 720);
-    textPX(this, 24, 14, 'HANGAR', 22, COLORS.cyan);
-    textJP(this, 190, 16, this.mode === 'vsAi' ? '出撃準備 ─ 3台チームを編成' : '出撃準備 ─ 練習モード（1枠目の機体で出撃）', 17, COLORS.text);
+    textPX(this, 24, 14, 'GUILD', 22, COLORS.cyan);
+    textJP(this, 190, 16, this.mode === 'vsAi' ? '出陣準備 ─ 3人パーティを編成' : '出陣準備 ─ 練習モード（1枠目のキャラクターで出陣）', 17, COLORS.text);
     textPX(this, 1256, 14, `${save.coins}`, 16, COLORS.yellow).setOrigin(1, 0);
     textJP(this, 1256, 36, '所持コア', 12, COLORS.dim).setOrigin(1, 0);
 
@@ -93,7 +93,7 @@ export class SelectScene extends Phaser.Scene {
     });
 
     // パイロット（横一列＋「なし」）
-    textJP(this, 24, 446, 'パイロット（1人1枠）', 13, COLORS.dim);
+    textJP(this, 24, 446, '装備品（1人1つ・同じ物は1人まで）', 13, COLORS.dim);
     [...PILOT_LIST.map((p) => p.id), null].forEach((pid, i) => {
       const x = 24 + i * 70;
       const y = 464;
@@ -136,7 +136,7 @@ export class SelectScene extends Phaser.Scene {
       accent: COLORS.yellow,
       onPress: () => this.scene.start('Gacha', { back: { scene: 'Select', data: { mode: this.mode } } }),
     });
-    new NeonButton(this, 1130, 682, { w: 240, h: 58, label: '出撃', sub: 'SORTIE', size: 26, accent: COLORS.red, onPress: () => this.start() }).setName('sortie');
+    new NeonButton(this, 1130, 682, { w: 240, h: 58, label: '出陣', sub: 'SORTIE', size: 26, accent: COLORS.red, onPress: () => this.start() }).setName('sortie');
 
     const kb = this.input.keyboard;
     kb?.on('keydown-ENTER', () => this.start());
@@ -170,7 +170,7 @@ export class SelectScene extends Phaser.Scene {
     if (this.mode === 'vsAi') {
       group<Difficulty>(36, '難易度', [{ id: 'easy', label: 'EASY' }, { id: 'normal', label: 'NORMAL' }, { id: 'hard', label: 'HARD' }], () => this.difficulty, (v) => (this.difficulty = v), 88, 'px');
       group<EnemyFormation>(430, '敵', FORMATIONS.map((f) => ({ id: f.id, label: f.label })), () => this.formation, (v) => (this.formation = v), 70);
-      group<AllyControl>(714, '味方', [{ id: 'all', label: '3台とも操作' }, { id: 'leader', label: 'リーダーのみ' }], () => this.allyControl, (v) => (this.allyControl = v), 120);
+      group<AllyControl>(714, '味方', [{ id: 'all', label: '3人とも操作' }, { id: 'leader', label: 'リーダーのみ' }], () => this.allyControl, (v) => (this.allyControl = v), 120);
     }
     // ステージ（下段）
     const stageIds = ['random', ...STAGES.map((s) => s.id)];
@@ -248,19 +248,19 @@ export class SelectScene extends Phaser.Scene {
       c.add(g);
       const tank = TANKS[s.tank];
       c.add(textPX(this, x + 10, y + 8, `${i + 1}`, 14, sel ? COLORS.cyan : COLORS.dim));
-      c.add(textJP(this, x + 32, y + 6, i === 0 ? 'リーダー' : `僚機${i}`, 12, COLORS.dim));
+      c.add(textJP(this, x + 32, y + 6, i === 0 ? 'リーダー' : `仲間${i}`, 12, COLORS.dim));
       c.add(this.add.image(x + 74, y + 92, tankTextureKey(s.tank, 0, 0)).setOrigin(0.5, 1).setScale(2));
       c.add(textJP(this, x + 140, y + 24, tank.name, 17, RARITY_COLOR[tank.rarity]));
       const w0 = WEAPONS[tank.weapons[1]];
-      c.add(textJP(this, x + 140, y + 48, `${tank.role} / 専用：${w0.name}`, 12, COLORS.dim));
+      c.add(textJP(this, x + 140, y + 48, `${tank.role} / 得意技：${weaponLabel(tank, tank.weapons[1], w0.name)}`, 12, COLORS.dim));
       if (s.pilot) {
         const p = PILOTS[s.pilot];
         c.add(this.add.image(x + 160, y + 82, pilotTextureKey(s.pilot)).setScale(0.9));
         c.add(textJP(this, x + 182, y + 72, `${p.name}（${p.skillText}）`, 12, COLORS.green, { wordWrap: { width: 210, useAdvancedWrap: true } }));
       } else {
-        c.add(textJP(this, x + 140, y + 74, 'パイロットなし', 12, COLORS.dim));
+        c.add(textJP(this, x + 140, y + 74, '装備なし', 12, COLORS.dim));
       }
-      if (!active) c.add(textJP(this, x + w - 10, y + 8, '練習では出撃しない', 11, COLORS.dim).setOrigin(1, 0));
+      if (!active) c.add(textJP(this, x + w - 10, y + 8, '練習では出陣しない', 11, COLORS.dim).setOrigin(1, 0));
       const zone = this.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => {
         audio.select();
@@ -324,7 +324,7 @@ export class SelectScene extends Phaser.Scene {
     d.add(textJP(this, sx, wy, '武器（ディレイ）', 12, COLORS.dim));
     tank.weapons.forEach((wid, k) => {
       const w = WEAPONS[wid];
-      d.add(textJP(this, sx, wy + 18 + k * 18, w.name, 13, k === 1 ? COLORS.yellow : COLORS.text));
+      d.add(textJP(this, sx, wy + 18 + k * 18, weaponLabel(tank, wid, w.name), 13, k === 1 ? COLORS.yellow : COLORS.text));
       d.add(textPX(this, sx + 150, wy + 21 + k * 18, `D${Math.round(DEFAULT_DELAYS[w.delayKey] * (eff.weaponDelayMult ?? 1) * eff.delayMult)}`, 8, COLORS.yellow).setOrigin(1, 0));
     });
     d.add(textJP(this, sx, y0 + 228, `特性【${tank.trait.name}】${tank.trait.text}`, 10, COLORS.text, { wordWrap: { width: 205, useAdvancedWrap: true } }));
@@ -347,9 +347,9 @@ export class SelectScene extends Phaser.Scene {
       d.add(textJP(this, pxx, y0 + 186, pilot.skillText, 12, COLORS.green, { wordWrap: { width: 170, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
       d.add(textJP(this, pxx, y0 + 222, `「${pilot.quote}」`, 11, COLORS.dim, { wordWrap: { width: 170, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
     } else {
-      d.add(textJP(this, pxx, y0 + 64, '空席', 18, COLORS.dim).setOrigin(0.5));
-      d.add(textJP(this, pxx, y0 + 130, 'パイロットなし', 15, COLORS.dim).setOrigin(0.5, 0));
-      d.add(textJP(this, pxx, y0 + 156, '下の一覧から選ぶと搭乗します', 12, COLORS.dim).setOrigin(0.5, 0));
+      d.add(textJP(this, pxx, y0 + 64, '空き', 18, COLORS.dim).setOrigin(0.5));
+      d.add(textJP(this, pxx, y0 + 130, '装備なし', 15, COLORS.dim).setOrigin(0.5, 0));
+      d.add(textJP(this, pxx, y0 + 156, '下の一覧から選ぶと装備します', 12, COLORS.dim).setOrigin(0.5, 0));
     }
   }
 

@@ -1,6 +1,6 @@
 # AGENTS.md — FORTRESS ROGUE 開発方針と遵守事項
 
-このリポジトリは FORTRESS ROGUE 本体です（当初 `motsu922/miyama-video-manual` の `fortress-rogue/` で開発し、履歴ごと独立リポジトリへ移設）。
+このリポジトリは FORTRESS ROGUE 本体です。現在のコンセプトは「冒険者（人間）による王道ファンタジーのターン制射撃RPG」（docs/DECISIONS.md No.40）。コード内の型名・ID（Tank/Pilot 等）は旧コンセプト由来の名前を互換のため据え置いている（当初 `motsu922/miyama-video-manual` の `fortress-rogue/` で開発し、履歴ごと独立リポジトリへ移設）。
 
 ## 最優先ドキュメント
 - 要件: `docs/REQUIREMENTS.md`（原文。改変しない）
