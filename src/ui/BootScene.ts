@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { registerBlendModes } from '../rendering/blend';
-import { projectileLoads, registerProjectile, registerSheet, sheetLoads } from '../rendering/spriteSheets';
+import { effectLoads, projectileLoads, registerEffect, registerProjectile, registerSheet, sheetLoads } from '../rendering/spriteSheets';
 import type { SpriteManifest } from '../rendering/spriteSheets';
 
 const MANIFEST_KEY = 'sprite-manifest';
@@ -49,12 +49,14 @@ export class BootScene extends Phaser.Scene {
     const m = this.cache.json.get(MANIFEST_KEY) as SpriteManifest | undefined;
     const loads = sheetLoads(m);
     const projs = projectileLoads(m);
-    if (loads.length === 0 && projs.length === 0) {
+    const fx = effectLoads(m);
+    if (loads.length === 0 && projs.length === 0 && fx.length === 0) {
       this.scene.start('Title');
       return;
     }
     for (const l of loads) this.load.spritesheet(l.key, `sprites/${l.file}`, { frameWidth: l.frameWidth, frameHeight: l.frameHeight });
     for (const p of projs) this.load.image(p.key, `sprites/${p.file}`);
+    for (const f of fx) this.load.spritesheet(f.key, `sprites/${f.def.file}`, { frameWidth: f.def.frameWidth, frameHeight: f.def.frameHeight });
     this.load.once('complete', () => {
       for (const l of loads) {
         if (!this.textures.exists(l.key)) continue;
@@ -63,6 +65,7 @@ export class BootScene extends Phaser.Scene {
         registerSheet(l.lookup, l.key, l.def, src.width);
       }
       for (const p of projs) if (this.textures.exists(p.key)) registerProjectile(p.style, p.key, p.scale);
+      for (const f of fx) if (this.textures.exists(f.key)) registerEffect(f.name, f.key, f.def);
       this.scene.start('Title');
     });
     this.load.start();

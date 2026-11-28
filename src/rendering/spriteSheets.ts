@@ -53,8 +53,38 @@ export interface SpriteManifest {
   skins?: Record<string, Record<string, SheetDef>>;
   /** 歩兵の見た目：'human'（味方側）/ 'monster'（魔物側）→ シート */
   infantry?: Record<string, SheetDef>;
+  /** 着弾エフェクト：fire / dirt / magic / ice / poison / holy → 横一列のシート */
+  effects?: Record<string, EffectDef>;
   /** 弾の画像：弾の種類（arrow, bullet, potion, orb …）→ 画像 */
   projectiles?: Record<string, { file: string; scale?: number }>;
+}
+
+export interface EffectDef {
+  file: string;
+  frameWidth: number;
+  frameHeight: number;
+  frames: number;
+  fps: number;
+  /** 着弾点の縦位置（0=上端, 1=下端）。地面から立ち上がるものは絵の下端 */
+  anchorY: number;
+  /** いちばん大きいコマの絵の幅（爆発の大きさに合わせる基準） */
+  contentWidth: number;
+  ground?: boolean;
+}
+
+const effects = new Map<string, { key: string; def: EffectDef }>();
+
+export function effectLoads(m: SpriteManifest | null | undefined): { key: string; name: string; def: EffectDef }[] {
+  return Object.entries(m?.effects ?? {})
+    .filter(([, d]) => d && typeof d.file === 'string' && d.frameWidth > 0 && d.frameHeight > 0 && d.frames > 0)
+    .map(([name, def]) => ({ key: `fx_sheet_${name}`, name, def }));
+}
+export function registerEffect(name: string, key: string, def: EffectDef) {
+  effects.set(name, { key, def });
+}
+/** 着弾エフェクトの画像素材。無ければ null（コード描画のエフェクトだけ） */
+export function effectSheet(name: string) {
+  return effects.get(name) ?? null;
 }
 
 export interface LoadedSheet {
@@ -121,4 +151,5 @@ export function frameAt(sheet: LoadedSheet, anim: AnimName, t: number): { index:
 export function clearSheets() {
   sheets.clear();
   projectiles.clear();
+  effects.clear();
 }

@@ -11,10 +11,11 @@ import { limitBreakOf } from '../meta/collection';
 import { save } from '../meta/store';
 import type { TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
+import type { WeaponId } from '../data/weapons';
 import { Effects } from '../effects/effects';
 import { TerrainPainter } from '../rendering/terrainRenderer';
 import { FX_ATLAS, UNIT_SCALE } from '../rendering/sprites';
-import { projectileImage } from '../rendering/spriteSheets';
+import { effectSheet, projectileImage } from '../rendering/spriteSheets';
 import { TankView } from '../rendering/tankView';
 import { InfantryView } from '../rendering/infantryView';
 import { INFANTRY } from '../data/infantry';
@@ -57,6 +58,8 @@ export class BattleScene extends Phaser.Scene {
   private painter!: TerrainPainter;
   private terrainTex!: Phaser.Textures.CanvasTexture;
   private views: TankView[] = [];
+  /** 再生中の着弾エフェクト（画像素材） */
+  private fxSprites: { img: Phaser.GameObjects.Image; t: number; fps: number; frames: number }[] = [];
   private infantryViews: InfantryView[] = [];
   private projViews = new Map<number, { core: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; lx: number; ly: number }>();
   /** クリティカル／撃破時のズーム演出 */
@@ -72,6 +75,7 @@ export class BattleScene extends Phaser.Scene {
   zoomLevel = 2;
   /** 最後に攻撃したユニットの種類（空爆演出の見た目に使う） */
   private lastShooterDef: TankId = 'striker';
+  private lastShooterId = -1;
   startedAt = 0;
   endedAt = 0;
   showPrediction = true;
@@ -90,6 +94,7 @@ export class BattleScene extends Phaser.Scene {
     this.config = data.config;
     this.views = [];
     this.infantryViews = [];
+    this.fxSprites = [];
     this.projViews = new Map();
     this.acc = 0;
     this.lastWall = 0;
@@ -324,6 +329,43 @@ export class BattleScene extends Phaser.Scene {
     this.zoomLevel = this.zoomLevel === 2 ? 1 : 2;
     this.cameras.main.zoomTo(this.zoomLevel, 260, 'Sine.easeInOut');
   }
+  /**
+   * 着弾エフェクトの画像素材を再生する（素材が無ければ何もしない＝コード描画のエフェクトだけ）。
+   * width は戦闘座標での絵の幅。地面から立ち上がるもの（土煙・氷・毒・聖なる光）は絵の下端を (x, y) に置く。
+   */
+  playFx(name: string, x: number, y: number, width: number) {
+    const fx = effectSheet(name);
+    if (!fx) return;
+    const img = this.add.image(x, y, fx.key, 0).setOrigin(0.5, fx.def.anchorY).setDepth(60);
+    img.setScale(Math.max(18, width) / fx.def.contentWidth);
+    if (Math.random() < 0.5) img.setFlipX(true);
+    this.fxSprites.push({ img, t: 0, fps: fx.def.fps, frames: fx.def.frames });
+  }
+
+  private updateFxSprites(dt: number) {
+    for (let i = this.fxSprites.length - 1; i >= 0; i--) {
+      const f = this.fxSprites[i];
+      f.t += dt;
+      const n = Math.floor(f.t * f.fps);
+      if (n >= f.frames) {
+        f.img.destroy();
+        this.fxSprites.splice(i, 1);
+      } else f.img.setFrame(n);
+    }
+  }
+
+  /** わざ・使い手から、着弾エフェクトの種類を選ぶ */
+  private fxFor(weaponId: WeaponId, ownerId: number): string {
+    const owner = this.battle.tanks[ownerId];
+    const proj = owner ? this.battle.defOf(owner).projectile : undefined;
+    if (weaponId === 'poison') return 'poison';
+    if (weaponId === 'repair' || weaponId === 'rally') return 'holy';
+    if (weaponId === 'terrain' || weaponId === 'quake') return 'dirt';
+    if (weaponId === 'howitzer' || weaponId === 'airstrike') return 'fire';
+    if (weaponId === 'thunder' || weaponId === 'meteor' || proj === 'orb') return 'magic';
+    return 'fire';
+  }
+
   /** 地図で指定した場所を見る */
   lookAt(wx: number, wy: number) {
     this.manualPan = { x: wx, y: wy };
@@ -383,6 +425,7 @@ export class BattleScene extends Phaser.Scene {
       if (!t.alive && !t.fellOut) this.effects.wreckSmoke(t.x, t.y);
     });
     for (const v of this.infantryViews) v.sync(realDt);
+    this.updateFxSprites(realDt);
     this.syncProjectiles();
     this.drawGuide();
     this.effects.update(realDt);
@@ -603,6 +646,7 @@ export class BattleScene extends Phaser.Scene {
         this.effects.muzzleFlash(e.x, e.y, ang, w.fx.color, e.power);
         this.views[e.unitId].fire(e.weaponId !== this.battle.defOf(this.tank(e.unitId)).weapons[0]);
         this.lastShooterDef = this.tank(e.unitId).defId;
+        this.lastShooterId = e.unitId;
         this.shake(2 + e.power * 0.02, 120);
         services.bg?.flash(0.25);
         audio.moveHum(false);
@@ -628,13 +672,22 @@ export class BattleScene extends Phaser.Scene {
           if (n > 0 && DEBRIS[m]) colors.push(...DEBRIS[m]);
         });
         const r = Math.max(e.blastRadius, e.craterRadius) * w.fx.explosionScale;
-        this.effects.explosion(e.x, e.y, r, w.fx.color, colors, e.removed);
+        const fxName = this.fxFor(e.weaponId, this.lastShooterId);
+        const sprite = !!effectSheet(fxName);
+        this.effects.explosion(e.x, e.y, r, w.fx.color, colors, e.removed, sprite);
         const power = (e.generation ? 0.3 : 1) * w.fx.explosionScale;
-        if (power >= 0.5) this.effects.bigImpact(e.x, e.y, r, w.fx.color, colors, power);
+        if (power >= 0.5 && !sprite) this.effects.bigImpact(e.x, e.y, r, w.fx.color, colors, power);
         // 大きな爆発はカメラを一瞬押し込む
         if (!this.cinematic && power >= 0.9) {
           const cam = this.cameras.main;
           this.tweens.add({ targets: cam, zoom: this.zoomLevel * (1 + 0.05 * power), duration: 70, yoyo: true, ease: 'Quad.out' });
+        }
+        // 画像素材の着弾エフェクト（爆発の半径に合わせた大きさ。支援わざは効果範囲に合わせる）
+        {
+          const wh = w.warhead;
+          const support = wh.heal?.radius ?? wh.buff?.radius ?? 0;
+          const size = Math.max(e.blastRadius, e.craterRadius, support * 0.8) * 2.4 * Math.max(0.8, w.fx.explosionScale);
+          this.playFx(fxName, e.x, e.y + 2, size);
         }
         this.painter.addScorch(e.x, e.y, e.craterRadius);
         this.battle.terrain.markDirty({ x: Math.floor(e.x - e.craterRadius - 6), y: Math.floor(e.y - e.craterRadius - 6), w: Math.ceil(e.craterRadius * 2 + 12), h: Math.ceil(e.craterRadius * 3 + 12) });
@@ -662,6 +715,7 @@ export class BattleScene extends Phaser.Scene {
       case 'wall': {
         if (e.cells > 0) {
           this.effects.wallUp(e.x, e.y, e.h);
+          this.playFx('ice', e.x, e.y + 2, e.w * 2.6); // 壁が立ち上がるときの結晶
           audio.wall();
           this.shake(3, 140);
         }

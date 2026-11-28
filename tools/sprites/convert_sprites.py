@@ -656,17 +656,103 @@ def convert_monsters(write: bool) -> dict:
     return report
 
 
+# ---------- 着弾エフェクト（横一列8コマ） ----------
+# ground=True は地面から立ち上がるもの（足元＝コマの下端を着弾点に置く）、False は着弾点を中心に広がるもの
+EFFECTS = {
+    'fire': {'file': 'fx_fire.png', 'ground': False, 'name': '炎の爆発'},
+    'dirt': {'file': 'fx_dirt.png', 'ground': True, 'name': '土煙'},
+    'magic': {'file': 'fx_magic.png', 'ground': False, 'name': '魔法'},
+    'ice': {'file': 'fx_ice.png', 'ground': True, 'name': '氷の結晶'},
+    'poison': {'file': 'fx_poison.png', 'ground': True, 'name': '毒'},
+    'holy': {'file': 'fx_holy.png', 'ground': True, 'name': '聖なる光'},
+}
+FX_FRAMES = 8
+FX_DOWNSCALE = 0.5  # 原画を半分にする（エフェクトはなめらかな縮小・半透明のままでよい）
+
+
+def convert_effects(write: bool) -> dict:
+    report: dict = {'effects': {}, 'warnings': []}
+    manifest_path = OUT / 'manifest.json'
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8')) if manifest_path.exists() else {}
+    tiles = []
+    for key, cfg in EFFECTS.items():
+        im = load(SRC / cfg['file'])
+        im[im[..., 3] < 24] = 0  # ごく薄いにじみを消す
+        vis = im[..., 3] > 0
+        # 列の投影でかたまりを探し、近いもの同士をまとめて8つにする
+        blobs = [list(r) for r in runs(vis.sum(0) > 2, 6)]
+        while len(blobs) > FX_FRAMES:
+            gaps = [blobs[i + 1][0] - blobs[i][1] for i in range(len(blobs) - 1)]
+            i = int(np.argmin(gaps))
+            blobs[i : i + 2] = [[blobs[i][0], blobs[i + 1][1]]]
+        if len(blobs) != FX_FRAMES:
+            raise SystemExit(f"{cfg['file']}: コマが {len(blobs)} 個しか見つかりません（{FX_FRAMES} 個のはず）")
+        # 境目は隣のかたまりとの中間
+        bounds = [0] + [(blobs[i][1] + blobs[i + 1][0]) // 2 for i in range(FX_FRAMES - 1)] + [im.shape[1]]
+        ys = np.where(vis.any(1))[0]
+        y0, y1 = ys.min(), ys.max() + 1
+        frames = []
+        for i in range(FX_FRAMES):
+            crop = im[y0:y1, bounds[i] : bounds[i + 1]]
+            xs = np.where((crop[..., 3] > 0).any(0))[0]
+            frames.append(crop[:, xs.min() : xs.max() + 1])
+        fw = max(f.shape[1] for f in frames)
+        fh = y1 - y0
+        sheet = np.zeros((fh, fw * FX_FRAMES, 4), dtype=np.uint8)
+        for i, f in enumerate(frames):
+            # 横はかたまりの中心、縦は原画の位置のまま（原画で地面の高さ・中心がそろっている）
+            ox = i * fw + (fw - f.shape[1]) // 2
+            sheet[:, ox : ox + f.shape[1]] = f
+        img = Image.fromarray(sheet, 'RGBA')
+        img = img.resize((max(1, round(img.width * FX_DOWNSCALE / FX_FRAMES)) * FX_FRAMES, max(1, round(img.height * FX_DOWNSCALE))), Image.Resampling.LANCZOS)
+        fw2, fh2 = img.width // FX_FRAMES, img.height
+        # 最大のコマの絵の幅（ゲームで爆発の大きさに合わせる基準）
+        arr = np.array(img)
+        widths = []
+        for i in range(FX_FRAMES):
+            xs = np.where((arr[:, i * fw2 : (i + 1) * fw2, 3] > 40).any(0))[0]
+            widths.append(int(xs.max() - xs.min() + 1) if len(xs) else 0)
+        if cfg['ground']:
+            rows = np.where((arr[..., 3] > 40).any(1))[0]
+            anchor_y = round((rows.max() + 1) / fh2, 4)  # 絵の下端＝地面
+        else:
+            # 中心：最大のコマの絵の縦の中心
+            k = int(np.argmax(widths))
+            rows = np.where((arr[:, k * fw2 : (k + 1) * fw2, 3] > 40).any(1))[0]
+            anchor_y = round(((rows.min() + rows.max()) / 2) / fh2, 4)
+        entry = {'file': f'fx_{key}.png', 'frameWidth': fw2, 'frameHeight': fh2, 'frames': FX_FRAMES, 'fps': 18, 'anchorY': anchor_y, 'contentWidth': max(widths), 'ground': cfg['ground']}
+        report['effects'][key] = {'name': cfg['name'], 'frame': [fw2, fh2], 'contentWidth': max(widths)}
+        if write:
+            img.save(OUT / f'fx_{key}.png', optimize=True)
+            manifest.setdefault('effects', {})[key] = entry
+            bg = checker(img.width, img.height, 6)
+            bg.alpha_composite(img)
+            tiles.append(bg)
+    if write:
+        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        W = max(t.width for t in tiles)
+        out = Image.new('RGBA', (W, sum(t.height + 6 for t in tiles)), (30, 30, 30, 255))
+        y = 0
+        for t in tiles:
+            out.paste(t, (0, y))
+            y += t.height + 6
+        out.save(PREVIEW / 'effects.png')
+    return report
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--check', action='store_true', help='書き出さずに検査だけ行う')
     ap.add_argument('--source', choices=['grid', 'single'], default='grid', help='grid=全職業の一覧シート（party_sheet.png）, single=1職業1枚の原画')
-    ap.add_argument('--only', choices=['all', 'classes', 'monsters'], default='all', help='変換する対象')
+    ap.add_argument('--only', choices=['all', 'classes', 'monsters', 'effects'], default='all', help='変換する対象')
     args = ap.parse_args()
     report = {}
     if args.only in ('all', 'classes'):
         report['classes'] = convert(write=not args.check, source=args.source)
     if args.only in ('all', 'monsters'):
         report['monsters'] = convert_monsters(write=not args.check)
+    if args.only in ('all', 'effects'):
+        report['effects'] = convert_effects(write=not args.check)
     json.dump(report, sys.stdout, ensure_ascii=False, indent=2)
     print()
 

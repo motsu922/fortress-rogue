@@ -807,5 +807,67 @@
         "aim"
       ]
     }
+  },
+  "effects": {
+    "fire": {
+      "file": "fx_fire.png",
+      "frameWidth": 136,
+      "frameHeight": 120,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 0.4958,
+      "contentWidth": 136,
+      "ground": false
+    },
+    "dirt": {
+      "file": "fx_dirt.png",
+      "frameWidth": 123,
+      "frameHeight": 116,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 1.0,
+      "contentWidth": 123,
+      "ground": true
+    },
+    "magic": {
+      "file": "fx_magic.png",
+      "frameWidth": 175,
+      "frameHeight": 175,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 0.4971,
+      "contentWidth": 175,
+      "ground": false
+    },
+    "ice": {
+      "file": "fx_ice.png",
+      "frameWidth": 120,
+      "frameHeight": 113,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 1.0,
+      "contentWidth": 120,
+      "ground": true
+    },
+    "poison": {
+      "file": "fx_poison.png",
+      "frameWidth": 123,
+      "frameHeight": 106,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 1.0,
+      "contentWidth": 123,
+      "ground": true
+    },
+    "holy": {
+      "file": "fx_holy.png",
+      "frameWidth": 140,
+      "frameHeight": 137,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 1.0,
+      "contentWidth": 140,
+      "ground": true
+    }
   }
 }

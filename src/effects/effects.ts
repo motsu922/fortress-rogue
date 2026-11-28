@@ -236,9 +236,25 @@ export class Effects {
     }
   }
 
-  explosion(x: number, y: number, radius: number, color: number, debrisColors: number[], debrisCount: number) {
+  /** sprite=true：画像素材の着弾エフェクトを重ねて再生するとき。大きな光・火球・煙は描かず、短い閃光・火花・破片だけにする */
+  explosion(x: number, y: number, radius: number, color: number, debrisColors: number[], debrisCount: number, sprite = false) {
     const k = this.intensity;
     const R = radius;
+    if (sprite) {
+      this.emit({ tex: 'fx_core', x, y, life: 0.12, scale: [R / 30, R / 16], alpha: [0.7, 0], color: 0xffffff, additive: true, depth: 71 });
+      for (let i = 0; i < 14 * k; i++) {
+        const a = rand(-Math.PI, 0.2);
+        const sp = rand(120, 340);
+        this.emit({ tex: 'fx_spark', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.25, 0.6), drag: 1.8, gravity: 300, scale: [0.5, 0.2], alpha: [1, 0.2], color: [0xffffff, color], additive: true, stretch: true });
+      }
+      const n = Math.min(60, Math.round((8 + debrisCount * 0.05) * k));
+      for (let i = 0; i < n && debrisColors.length > 0; i++) {
+        const a = rand(-Math.PI * 0.95, -Math.PI * 0.05);
+        const sp = rand(60, 240);
+        this.emit({ tex: 'fx_px', x: x + rand(-R / 2, R / 2), y: y + rand(-R / 3, R / 3), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.7, 1.3), drag: 0.6, gravity: 420, scale: [rand(0.5, 1.2), 0.5], alpha: [1, 0.8], color: debrisColors[i % debrisColors.length], rotV: rand(-8, 8), depth: 55 });
+      }
+      return;
+    }
     // 閃光（白熱した芯＋二重の光）
     this.emit({ tex: 'fx_core', x, y, life: 0.24, scale: [R / 22, R / 10], alpha: [1, 0], color: 0xffffff, additive: true, depth: 71 });
     this.emit({ tex: 'fx_glow', x, y, life: 0.32, scale: [R / 14, R / 6], alpha: [1, 0], color: 0xffffff, additive: true, depth: 70 });

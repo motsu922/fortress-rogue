@@ -102,6 +102,7 @@ public/sprites/
 python3 tools/sprites/convert_sprites.py                  # 全職業の一覧シート art/source/party_sheet.png → public/sprites
 python3 tools/sprites/convert_sprites.py --source single  # 1職業1枚の大きな原画から
 python3 tools/sprites/convert_sprites.py --only monsters  # モンスターの一覧シート（art/source/monsters_*.png）だけ
+python3 tools/sprites/convert_sprites.py --only effects   # 着弾エフェクト（art/source/fx_*.png、横一列8コマ）だけ
 python3 tools/sprites/convert_sprites.py --check          # 書き出さずに検査だけ
 ```
 
@@ -123,3 +124,7 @@ python3 tools/sprites/convert_sprites.py --check          # 書き出さずに�
 
 モンスターのシートは7行目に **特殊（cast）** を持てます（manifest の `animations.cast`）。基本攻撃以外のわざを使ったときに再生され、無ければ「攻撃」を使います。
 歩兵は manifest の `infantry`（`human`＝味方側、`monster`＝魔物側）に登録します。
+
+### 着弾エフェクト
+
+横一列8コマの原画（背景透明）を `art/source/fx_<名前>.png` に置き、ツールの `EFFECTS` に登録します。半透明の光はそのまま残し（キャラクターと違って2値化しない）、原画を半分に縮小します。manifest の `effects` に `frames`・`fps`・`anchorY`（着弾点の縦位置）・`contentWidth`（大きさ合わせの基準）を書き出します。どのわざでどのエフェクトを出すかは `BattleScene.fxFor` で決めています。
