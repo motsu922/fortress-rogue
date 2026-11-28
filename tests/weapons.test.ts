@@ -3,7 +3,7 @@ import { simulateShot, spawnShot } from '../src/combat/shot';
 import { Battle } from '../src/core/battle';
 import { WEAPONS } from '../src/data/weapons';
 import type { WeaponId } from '../src/data/weapons';
-import { TANK_LIST } from '../src/data/tanks';
+import { TANKS, TANK_LIST } from '../src/data/tanks';
 import { Material, Terrain } from '../src/terrain/terrain';
 
 function flat(w = 2000, h = 400, top = 300): Terrain {
@@ -74,7 +74,7 @@ describe('traits', () => {
       ],
     });
 
-  it('heavy armor reduces blast damage but not direct hits', () => {
+  it('magic barrier reduces blast damage but not direct hits', () => {
     const v = duel('storm', 'vulcan');
     const s = duel('storm', 'storm');
     const [ownV, tV] = v.tanks;
@@ -82,7 +82,7 @@ describe('traits', () => {
     const wh = WEAPONS.normal.warhead;
     const blastV = v.hitFor(ownV, tV, tV.x + v.defOf(tV).hitbox.w / 2 + 14, tV.y - 2, undefined, wh)!;
     const blastS = s.hitFor(ownS, tS, tS.x + s.defOf(tS).hitbox.w / 2 + 14, tS.y - 2, undefined, wh)!;
-    expect(blastV.damage).toBeLessThanOrEqual(Math.round(blastS.damage * 0.8) + 1);
+    expect(blastV.damage).toBeLessThanOrEqual(Math.round(blastS.damage * (TANKS.vulcan.blastTakenMult ?? 1)) + 1);
     const directV = v.hitFor(ownV, tV, tV.x + 2, tV.y - 3, tV.id, wh)!;
     expect(directV.damage).toBe(Math.round(wh.damage * v.firepowerOf(ownV) * v.defOf(tV).armor));
   });
