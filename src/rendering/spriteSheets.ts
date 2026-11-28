@@ -5,8 +5,8 @@
  */
 
 /** アニメーションの種類（参考シートの並び：待機・移動・照準/構え・射撃/発動・被弾・撃破） */
-export type AnimName = 'idle' | 'walk' | 'aim' | 'attack' | 'hit' | 'death';
-export const ANIM_NAMES: AnimName[] = ['idle', 'walk', 'aim', 'attack', 'hit', 'death'];
+export type AnimName = 'idle' | 'walk' | 'aim' | 'attack' | 'hit' | 'death' | 'cast';
+export const ANIM_NAMES: AnimName[] = ['idle', 'walk', 'aim', 'attack', 'hit', 'death', 'cast'];
 
 export interface AnimDef {
   /** シートの何行目か（0始まり） */
@@ -27,6 +27,8 @@ export const DEFAULT_ANIMS: Record<AnimName, AnimDef> = {
   attack: { row: 3, frames: 8, fps: 18, loop: false },
   hit: { row: 4, frames: 3, fps: 12, loop: false },
   death: { row: 5, frames: 4, fps: 8, loop: false },
+  /** 特殊（任意）：基本攻撃以外のわざを使うときの動作。manifest に書いたときだけ使う */
+  cast: { row: 6, frames: 0, fps: 14, loop: false },
 };
 
 export interface SheetDef {
@@ -49,6 +51,8 @@ export interface SpriteManifest {
   units?: Record<string, SheetDef>;
   /** 装備ごとの見た目違い：職業ID → 装備ID → シート */
   skins?: Record<string, Record<string, SheetDef>>;
+  /** 歩兵の見た目：'human'（味方側）/ 'monster'（魔物側）→ シート */
+  infantry?: Record<string, SheetDef>;
   /** 弾の画像：弾の種類（arrow, bullet, potion, orb …）→ 画像 */
   projectiles?: Record<string, { file: string; scale?: number }>;
 }
@@ -70,6 +74,7 @@ export function sheetLoads(m: SpriteManifest | null | undefined): { key: string;
   if (!m || typeof m !== 'object') return out;
   const ok = (d: SheetDef | undefined): d is SheetDef => !!d && typeof d.file === 'string' && d.frameWidth > 0 && d.frameHeight > 0;
   for (const [unit, d] of Object.entries(m.units ?? {})) if (ok(d)) out.push({ key: `sheet_${unit}`, file: d.file, frameWidth: d.frameWidth, frameHeight: d.frameHeight, lookup: unit, def: d });
+  for (const [side, d] of Object.entries(m.infantry ?? {})) if (ok(d)) out.push({ key: `sheet_infantry_${side}`, file: d.file, frameWidth: d.frameWidth, frameHeight: d.frameHeight, lookup: `infantry:${side}`, def: d });
   for (const [unit, bySkin] of Object.entries(m.skins ?? {}))
     for (const [skin, d] of Object.entries(bySkin ?? {})) if (ok(d)) out.push({ key: `sheet_${unit}@${skin}`, file: d.file, frameWidth: d.frameWidth, frameHeight: d.frameHeight, lookup: `${unit}@${skin}`, def: d });
   return out;

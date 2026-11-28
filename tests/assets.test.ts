@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { TANKS } from '../src/data/tanks';
+import { TANK_LIST, TANKS } from '../src/data/tanks';
 import type { TankId } from '../src/data/tanks';
 
 /** PNG の幅・高さ（IHDR） */
@@ -12,9 +12,11 @@ function pngSize(path: string) {
 const manifest = JSON.parse(readFileSync('public/sprites/manifest.json', 'utf8'));
 
 describe('imported sprite sheets', () => {
-  it('every registered sheet exists, is a whole grid of frames, and names a real class', () => {
-    for (const [id, d] of Object.entries<any>(manifest.units ?? {})) {
-      expect(TANKS[id as TankId], id).toBeDefined();
+  it('every registered sheet exists, is a whole grid of frames, and names a real unit', () => {
+    const all: [string, any][] = [...Object.entries<any>(manifest.units ?? {}), ...Object.entries<any>(manifest.infantry ?? {}).map(([k, d]): [string, any] => [`infantry:${k}`, d]), ...Object.entries<any>(manifest.unused ?? {}).map(([k, d]): [string, any] => [`unused:${k}`, d])];
+    for (const [id, d] of all) {
+      if (!id.includes(':')) expect(TANKS[id as TankId], id).toBeDefined();
+      else if (id.startsWith('infantry:')) expect(['human', 'monster']).toContain(id.split(':')[1]);
       const { w, h } = pngSize(`public/sprites/${d.file}`);
       expect(w % d.frameWidth, id).toBe(0);
       expect(h % d.frameHeight, id).toBe(0);
@@ -25,11 +27,19 @@ describe('imported sprite sheets', () => {
     }
   });
 
-  it('all imported classes share one frame size and scale (unified size and foot line)', () => {
-    const defs = Object.values<any>(manifest.units ?? {});
+  it('all imported hero classes share one frame size and scale (unified size and foot line)', () => {
+    const defs = TANK_LIST.map((t) => manifest.units?.[t.id]).filter(Boolean);
     expect(defs.length).toBeGreaterThan(0);
     for (const d of defs) {
       expect([d.frameWidth, d.frameHeight, d.anchorY, d.scale]).toEqual([defs[0].frameWidth, defs[0].frameHeight, defs[0].anchorY, defs[0].scale]);
     }
+  });
+
+  it('monster sheets cover the goblins, orcs and the dragon boss, with a special (cast) row', () => {
+    for (const id of ['goblin_archer', 'goblin_bomber', 'goblin_shaman', 'orc_warrior', 'orc_chief', 'dragon']) {
+      expect(manifest.units[id], id).toBeDefined();
+      expect(manifest.units[id].animations.cast.frames, id).toBeGreaterThan(1);
+    }
+    expect(manifest.infantry.monster.animations.attack.frames).toBeGreaterThan(1);
   });
 });

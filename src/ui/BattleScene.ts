@@ -601,7 +601,7 @@ export class BattleScene extends Phaser.Scene {
         const w = WEAPONS[e.weaponId];
         const ang = Math.atan2(-Math.sin((e.angle * Math.PI) / 180), Math.cos((e.angle * Math.PI) / 180) * e.facing);
         this.effects.muzzleFlash(e.x, e.y, ang, w.fx.color, e.power);
-        this.views[e.unitId].fire();
+        this.views[e.unitId].fire(e.weaponId !== this.battle.defOf(this.tank(e.unitId)).weapons[0]);
         this.lastShooterDef = this.tank(e.unitId).defId;
         this.shake(2 + e.power * 0.02, 120);
         services.bg?.flash(0.25);

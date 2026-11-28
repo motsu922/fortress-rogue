@@ -451,12 +451,222 @@ def write_previews(frames_by_class: dict, fw: int, fh: int) -> None:
         sheet.save(PREVIEW / 'alternates.png')
 
 
+# ---------- モンスターの一覧シート（1枚に1〜4体。行＝動作、横＝コマ） ----------
+# rows：上から並んでいる動作と、各体のコマ数（左の体から順）
+# target：待機1コマ目の大きさ（戦闘座標）。h=身長、w=横幅。scale：表示倍率
+MONSTER_SHEETS = [
+    {
+        'file': 'monsters_goblins.png',
+        'skip_top': 120, 'skip_left': 90,  # 見出しと行ラベルの帯
+        'columns': [90, 442, 778, 1145, 1536],  # 体ごとの横の範囲（境目のx）
+        'units': [
+            {'key': 'goblin_archer', 'name': 'ゴブリン弓兵', 'target': {'h': 27}},
+            {'key': 'goblin_bomber', 'name': 'ゴブリン爆弾兵', 'target': {'h': 27}},
+            {'key': 'goblin_shaman', 'name': 'ゴブリン呪術師', 'target': {'h': 27}},
+            {'key': 'infantry:monster', 'name': 'ゴブリン槍兵（魔物側の歩兵）', 'target': {'h': 27}},
+        ],
+        'rows': [('idle', [4, 4, 4, 4]), ('walk', [4, 4, 4, 4]), ('attack', [6, 6, 6, 6]), ('cast', [6, 6, 6, 6]), ('hit', [3, 3, 3, 3]), ('death', [4, 4, 4, 4])],
+    },
+    {
+        'file': 'monsters_orcs.png',
+        'units': [
+            {'key': 'orc_warrior', 'name': 'オーク戦士', 'target': {'h': 40}},
+            {'key': 'orc_chief', 'name': 'オーク族長', 'target': {'h': 44}},
+        ],
+        'columns': [0, 745, 1536],
+        'rows': [('idle', [4, 4]), ('walk', [4, 4]), ('attack', [7, 6]), ('cast', [7, 6]), ('hit', [3, 3]), ('death', [4, 4])],
+    },
+    {
+        'file': 'monsters_dragon.png',
+        'units': [{'key': 'dragon', 'name': '紫晶竜（ボス）', 'target': {'w': 240}, 'scale': 1.0}],
+        'rows': [('idle', [4]), ('walk', [4]), ('attack', [4]), ('cast', [6]), ('hit', [3]), ('death', [4])],
+    },
+    {
+        'file': 'monsters_skeleton.png',
+        'units': [{'key': 'extra:skeleton', 'name': 'スケルトン魔導士（ゲーム内に該当なし）', 'target': {'h': 35}}],
+        'rows': [('idle', [4]), ('walk', [4]), ('attack', [8]), ('cast', [8]), ('hit', [3]), ('death', [4])],
+    },
+]
+# モンスターのシートは「特殊（cast）」の行を7行目に持つ
+M_ANIMS = ['idle', 'walk', 'aim', 'attack', 'hit', 'death', 'cast']
+M_FPS = {**DEFAULT_FPS, 'cast': 14}
+
+
+def split_row(op: np.ndarray, total: int) -> list[np.ndarray]:
+    """1行の帯（不透明マスク）を total コマに分け、各コマの持ち分のマスクを返す。
+    1) 帯の下の方（足元）の絵のかたまりで、各ポーズの位置（足元の中心）を決める
+    2) 離れた飾り（斧の軌跡・魔法の玉・「！」など）は、いちばん近い足元のポーズに付ける
+    3) 2つのポーズにまたがってつながった部分は、足元どうしの中間で切る"""
+    h, w = op.shape
+    rows = np.where(op.any(1))[0]
+    bottom = rows.max()
+    foot = op[max(0, bottom - max(6, int(h * 0.18))) : bottom + 1].sum(0) > 0
+    raw_clusters = [list(r) for r in runs(foot, 6)]
+    content = np.where(op.any(0))[0]
+    pitch = (content.max() - content.min() + 1) / total  # 1コマぶんの幅の目安
+    # 左から順に、1体の幅（目安の0.75倍）に収まる足元のかたまり（前足・後ろ足など）をまとめる
+    clusters: list[list[int]] = []
+    for c in raw_clusters:
+        if clusters and c[1] - clusters[-1][0] < pitch * 0.75:
+            clusters[-1][1] = c[1]
+        else:
+            clusters.append(list(c))
+    if len(clusters) == total:
+        centers = np.array([(a + b) / 2 for a, b in clusters])
+    else:  # うまく数がそろわないときは等間隔とみなす
+        centers = content.min() + (np.arange(total) + 0.5) * pitch
+    mids = (centers[:-1] + centers[1:]) / 2
+    lab = components(op)
+    owner = np.full(op.shape, -1, dtype=np.int32)
+    cols_owner = np.searchsorted(mids, np.arange(w))  # 列ごとの持ち主（中間で切る）
+    floor_y = bottom - max(6, int(h * 0.18))
+    for c in range(1, lab.max() + 1):
+        ys, xs = np.where(lab == c)
+        # この塊が足元に持っているポーズの数（足元の中心が、塊の足元の範囲に入っている数）
+        fx = xs[ys >= floor_y]
+        standing = [i for i, cc in enumerate(centers) if len(fx) and fx.min() - 2 <= cc <= fx.max() + 2]
+        if len(standing) > 1:
+            owner[ys, xs] = cols_owner[xs]  # 2体以上の体がつながっている：中間で切る
+        elif len(standing) == 1:
+            owner[ys, xs] = standing[0]  # 1体の体（振り上げた武器が隣へはみ出していても切らない）
+        else:
+            owner[ys, xs] = int(np.argmin(np.abs(centers - xs.mean())))  # 離れた飾り：近いポーズへ
+    return [owner == i for i in range(total)]
+
+
+def convert_monsters(write: bool) -> dict:
+    report: dict = {'units': {}, 'warnings': []}
+    manifest_path = OUT / 'manifest.json'
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8')) if manifest_path.exists() else {}
+    previews = []
+    for sh in MONSTER_SHEETS:
+        im = load(SRC / sh['file'])
+        op = im[..., 3] >= ALPHA_CUT
+        top, left = sh.get('skip_top', 0), sh.get('skip_left', 0)
+        op[:top] = False
+        op[:, :left] = False
+        cols = sh.get('columns', [0, im.shape[1]])
+        raw: list[dict[str, list[np.ndarray]]] = [dict() for _ in sh['units']]
+        # 体ごとに縦の範囲を切り出してから、行（動作）とコマを探す（体ごとに行の高さがずれていてもよい）
+        for ui, u in enumerate(sh['units']):
+            cx0, cx1 = cols[ui], cols[ui + 1]
+            uop = op[:, cx0:cx1]
+            bands = [(a, b + 1) for a, b in runs(uop.sum(1) > 0, 6)]
+            if len(bands) != len(sh['rows']):
+                raise SystemExit(f"{sh['file']} {u['name']}: 動作の行が {len(bands)} 本見つかりました（{len(sh['rows'])} 本のはず）")
+            for (y0, y1), (anim, counts) in zip(bands, sh['rows']):
+                n = counts[ui]
+                masks = split_row(uop[y0:y1], n)
+                frames = []
+                for mk in masks:
+                    xs = np.where(mk.any(0))[0]
+                    x0, x1 = xs.min(), xs.max() + 1
+                    crop = im[y0:y1, cx0 + x0 : cx0 + x1].copy()
+                    crop[~mk[:, x0:x1]] = 0
+                    frames.append(crop)
+                raw[ui][anim] = frames
+        for ui, u in enumerate(sh['units']):
+            idle0 = raw[ui]['idle'][0]
+            # 原画の行ごとに大きさが違うことがある（被弾の行だけ大きい等）。各行の1コマ目（立ち姿）の身長を待機にそろえる
+            for anim, fs in raw[ui].items():
+                if 'w' in u['target']:  # 横長の体（竜）は翼の上げ下げで高さが変わるので幅で比べる
+                    wid = lambda f: int(np.ptp(np.where((f[..., 3] >= ALPHA_CUT).any(0))[0])) + 1
+                    r = wid(idle0) / wid(fs[0])
+                else:
+                    r = solid_height(idle0) / solid_height(fs[0])
+                if abs(r - 1) > 0.1:
+                    raw[ui][anim] = [scale_to(fr, r) for fr in fs]
+                    report['warnings'].append(f"{u['name']}・{anim}：原画の大きさが待機と違うため {r:.2f} 倍にそろえました")
+            scale = u.get('scale', SCALE)
+            t = u['target']
+            if 'h' in t:
+                f = (t['h'] / scale) / solid_height(idle0)
+            else:
+                xs = np.where((idle0[..., 3] > 0).any(0))[0]
+                f = (t['w'] / scale) / (xs.max() - xs.min() + 1)
+            scaled = {a: [upscale(fr, f) for fr in fs] for a, fs in raw[ui].items()}
+            pal = build_palette([fr for fs in scaled.values() for fr in fs])
+            frames = {a: [clean(posterize(fr, pal)) for fr in fs] for a, fs in scaled.items()}
+            # コマの大きさ（この体の全コマが入る大きさ）と、足元合わせ
+            l = r = tp = 0
+            for fs in frames.values():
+                for fr in fs:
+                    b, cx = feet(fr)
+                    ys, xs2 = np.where(fr[..., 3] > 0)
+                    l, r, tp = max(l, cx - xs2.min()), max(r, xs2.max() - cx), max(tp, b - ys.min())
+            fw = int(np.ceil((2 * max(l, r) + 4) / 8) * 8)
+            fh = int(np.ceil((tp + 4) / 8) * 8)
+            cols = max(len(fs) for fs in frames.values())
+            sheet = np.zeros((fh * len(M_ANIMS), fw * cols, 4), dtype=np.uint8)
+            anim_defs = {}
+            for row, a in enumerate(M_ANIMS):
+                fs = frames.get(a)
+                if not fs:
+                    anim_defs[a] = {'row': 0, 'frames': 1, 'fps': 1, 'loop': a in ('idle', 'walk')}
+                    continue
+                for i, fr in enumerate(fs):
+                    b, cx = feet(fr)
+                    ox = int(round(fw / 2 - cx)) + i * fw
+                    oy = fh - 2 - b + row * fh
+                    h, w = fr.shape[:2]
+                    region = sheet[max(0, oy) : oy + h, max(0, ox) : ox + w]
+                    src = fr[max(0, -oy) : max(0, -oy) + region.shape[0], max(0, -ox) : max(0, -ox) + region.shape[1]]
+                    m = src[..., 3] > 0
+                    region[m] = src[m]
+                anim_defs[a] = {'row': row, 'frames': len(fs), 'fps': M_FPS[a] if len(fs) > 1 else 1, 'loop': a in ('idle', 'walk')}
+            key = u['key']
+            fname = key.replace(':', '_').replace('infantry_monster', 'goblin_spearman').replace('extra_', '') + '.png'
+            entry = {'file': fname, 'frameWidth': fw, 'frameHeight': fh, 'anchorY': round((fh - 2) / fh, 4), 'scale': scale, 'animations': anim_defs, 'missing': ['aim']}
+            report['units'][key] = {'name': u['name'], 'frame': [fw, fh], 'scale_from_source': round(f, 3), 'frames': {a: len(v) for a, v in frames.items()}}
+            if write:
+                Image.fromarray(sheet, 'RGBA').save(OUT / fname, optimize=True)
+                if key.startswith('infantry:'):
+                    manifest.setdefault('infantry', {})[key.split(':')[1]] = entry
+                elif key.startswith('extra:'):
+                    manifest.setdefault('unused', {})[key.split(':')[1]] = entry
+                else:
+                    manifest.setdefault('units', {})[key] = entry
+                previews.append((u['name'], frames, fw, fh))
+    if write:
+        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        z = 2
+        lines = []
+        for name, frames, fw, fh in previews:
+            cells = [fr for a in M_ANIMS for fr in frames.get(a, [])]
+            per = 8  # 1行に8コマまで（折り返す）
+            nrow = (len(cells) + per - 1) // per
+            line = Image.new('RGBA', (min(per, len(cells)) * (fw + 2), nrow * (fh + 2)), (30, 30, 30, 255))
+            for i, fr in enumerate(cells):
+                b, cx = feet(fr)
+                bg = checker(fw, fh, 4)
+                layer = Image.new('RGBA', (fw, fh))
+                layer.paste(Image.fromarray(fr, 'RGBA'), (int(round(fw / 2 - cx)), fh - 2 - b))
+                bg.alpha_composite(layer)
+                arr = np.array(bg)
+                arr[fh - 2, :, :3] = (255, 80, 80)
+                line.paste(Image.fromarray(arr), ((i % per) * (fw + 2), (i // per) * (fh + 2)))
+            lines.append(line.resize((line.width * z, line.height * z), Image.Resampling.NEAREST) if fw < 300 else line)
+        W = max(l.width for l in lines)
+        out = Image.new('RGBA', (W, sum(l.height + 10 for l in lines)), (30, 30, 30, 255))
+        y = 0
+        for l in lines:
+            out.paste(l, (0, y))
+            y += l.height + 10
+        out.save(PREVIEW / 'monsters.png')
+    return report
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--check', action='store_true', help='書き出さずに検査だけ行う')
     ap.add_argument('--source', choices=['grid', 'single'], default='grid', help='grid=全職業の一覧シート（party_sheet.png）, single=1職業1枚の原画')
+    ap.add_argument('--only', choices=['all', 'classes', 'monsters'], default='all', help='変換する対象')
     args = ap.parse_args()
-    report = convert(write=not args.check, source=args.source)
+    report = {}
+    if args.only in ('all', 'classes'):
+        report['classes'] = convert(write=not args.check, source=args.source)
+    if args.only in ('all', 'monsters'):
+        report['monsters'] = convert_monsters(write=not args.check)
     json.dump(report, sys.stdout, ensure_ascii=False, indent=2)
     print()
 

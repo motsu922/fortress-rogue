@@ -29,7 +29,7 @@ export class TankView {
   private sheet: LoadedSheet | null;
   private baseScale: number;
   /** 一度きりの動作（発動・被弾）と、その経過時間 */
-  private oneShot: { anim: 'attack' | 'hit'; t: number } | null = null;
+  private oneShot: { anim: 'attack' | 'hit' | 'cast'; t: number } | null = null;
   private anim: AnimName = 'idle';
   private animT = 0;
   private deathT = -1;
@@ -71,10 +71,12 @@ export class TankView {
     return !!this.sheet;
   }
 
-  fire() {
+  /** 攻撃した。special=基本攻撃以外のわざ（素材に「特殊」の動作があればそれを再生） */
+  fire(special = false) {
     this.recoil = 4;
     this.kick = 0.6;
-    this.oneShot = { anim: 'attack', t: 0 };
+    const hasCast = !!this.sheet && this.sheet.anims.cast.frames > 1;
+    this.oneShot = { anim: special && hasCast ? 'cast' : 'attack', t: 0 };
   }
 
   hit() {
@@ -112,7 +114,7 @@ export class TankView {
     if (this.oneShot) {
       this.oneShot.t += dt;
       const sa = this.sheet?.anims[this.oneShot.anim];
-      const len = sa && sa.frames > 1 ? sa.frames / sa.fps : this.oneShot.anim === 'attack' ? 0.36 : 0.3;
+      const len = sa && sa.frames > 1 ? sa.frames / sa.fps : this.oneShot.anim === 'hit' ? 0.3 : 0.36;
       if (this.oneShot.t >= len) this.oneShot = null;
     }
     if (!s.alive && this.deathT < 0) {
@@ -134,7 +136,7 @@ export class TankView {
     const single = !this.sheet || this.sheet.anims[this.anim].frames <= 1;
     if (this.sheet) {
       // 画像素材：コマを再生（撃破は最後のコマで止める）
-      const { index } = frameAt(this.sheet, this.anim, this.anim === 'death' ? this.deathT : this.anim === 'attack' || this.anim === 'hit' ? shotT : this.animT);
+      const { index } = frameAt(this.sheet, this.anim, this.anim === 'death' ? this.deathT : this.anim === 'attack' || this.anim === 'hit' || this.anim === 'cast' ? shotT : this.animT);
       this.body.setTexture(this.sheet.key, index);
       if (this.anim === 'death' && !single) rot = 0;
     }
@@ -158,7 +160,7 @@ export class TankView {
           if (this.sheet) rot = s.facing * (this.frame ? 0.04 : -0.02); // 1枚絵は左右に揺らして歩かせる
         }
         if (this.anim === 'aim') rot = -s.facing * 0.07 * Math.min(1, this.animT / 0.15); // 少しのけぞって構える
-        if (this.anim === 'attack' && this.oneShot) {
+        if ((this.anim === 'attack' || this.anim === 'cast') && this.oneShot) {
           const t = shotT / 0.36;
           ox += Math.round(s.facing * 3 * Math.sin(Math.PI * Math.min(1, t))); // 踏み込み
           rot = s.facing * 0.08 * Math.sin(Math.PI * Math.min(1, t));

@@ -101,6 +101,7 @@ public/sprites/
 ```bash
 python3 tools/sprites/convert_sprites.py                  # 全職業の一覧シート art/source/party_sheet.png → public/sprites
 python3 tools/sprites/convert_sprites.py --source single  # 1職業1枚の大きな原画から
+python3 tools/sprites/convert_sprites.py --only monsters  # モンスターの一覧シート（art/source/monsters_*.png）だけ
 python3 tools/sprites/convert_sprites.py --check          # 書き出さずに検査だけ
 ```
 
@@ -114,3 +115,11 @@ python3 tools/sprites/convert_sprites.py --check          # 書き出さずに�
 - 収録していない動作は待機の1コマで代用し、manifest の `missing` に記録する（ゲームではその動作を「動き」で表現）
 
 どの原画をどの職業・動作に使うかは、ツール冒頭の `CLASSES` に書きます。収録状況は [ASSET_STATUS.md](ASSET_STATUS.md)。
+
+### モンスターの一覧シート
+
+`tools/sprites/convert_sprites.py` の `MONSTER_SHEETS` に、原画ファイル・並んでいる体（左から）・行ごとのコマ数・大きさを書きます。体ごとの横の範囲（`columns`）で切ってから、行と各ポーズを探します。
+各ポーズは足元の位置で見つけ、離れた飾り（斧の軌跡・魔法の玉など）は近いポーズに、1体の体から伸びた武器は切らずにその体に付けます。行ごとに原画の大きさが違うときは、1コマ目の立ち姿を待機にそろえます。
+
+モンスターのシートは7行目に **特殊（cast）** を持てます（manifest の `animations.cast`）。基本攻撃以外のわざを使ったときに再生され、無ければ「攻撃」を使います。
+歩兵は manifest の `infantry`（`human`＝味方側、`monster`＝魔物側）に登録します。
