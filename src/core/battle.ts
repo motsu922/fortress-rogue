@@ -67,7 +67,7 @@ function goodSpawn(terrain: Terrain, x: number): boolean {
  * チームごとの出撃位置を決める。2チーム：左右の端、3チーム：左右＋中央。
  * 各チームは担当区域に等間隔で並び、地形の都合の悪い場所は近くの適地へずらす。
  */
-export function teamSpawns(terrain: Terrain, teams: number[], rng: Rng): number[] {
+export function teamSpawns(terrain: Terrain, teams: number[], rng: Rng, widths: number[] = []): number[] {
   const ids = [...new Set(teams)].sort((a, b) => a - b);
   const zones: [number, number][] =
     ids.length <= 2
@@ -82,22 +82,27 @@ export function teamSpawns(terrain: Terrain, teams: number[], rng: Rng): number[
         ];
   const W = terrain.width;
   const out: number[] = new Array(teams.length).fill(0);
-  const used: number[] = [];
+  const used: { x: number; w: number }[] = [];
+  const wOf = (i: number) => widths[i] ?? 16;
   ids.forEach((team, zi) => {
     const members = teams.map((t, i) => (t === team ? i : -1)).filter((i) => i >= 0);
     const [z0, z1] = zones[Math.min(zi, zones.length - 1)];
+    const outerRight = (z0 + z1) / 2 > 0.5;
     members.forEach((unit, k) => {
-      const ideal = W * (z0 + ((k + 0.5) / members.length) * (z1 - z0)) + rng.int(-8, 8);
+      // 巨大なユニットは頭や尾が当たり判定の外へはみ出すので、間隔を広めに取る
+      const w = wOf(unit) > 60 ? wOf(unit) * 1.4 : wOf(unit);
+      // 巨大なユニット（ボス）は自陣の外側の端に置く
+      const ideal = w > 60 ? (outerRight ? W * z1 + 40 - w / 2 : W * z0 - 40 + w / 2) : W * (z0 + ((k + 0.5) / members.length) * (z1 - z0)) + rng.int(-8, 8);
       let best = Math.round(ideal);
-      for (let d = 0; d < 160; d += 3) {
+      for (let d = 0; d < 260; d += 3) {
         const cands = [Math.round(ideal + d), Math.round(ideal - d)];
-        const hit = cands.find((c) => goodSpawn(terrain, c) && used.every((u) => Math.abs(u - c) > 34));
+        const hit = cands.find((c) => c > w / 2 && c < W - w / 2 && goodSpawn(terrain, c) && used.every((u) => Math.abs(u.x - c) > Math.max(34, (u.w + w) / 2 + 8)));
         if (hit !== undefined) {
           best = hit;
           break;
         }
       }
-      used.push(best);
+      used.push({ x: best, w });
       out[unit] = best;
     });
   });
@@ -153,7 +158,7 @@ export class Battle {
     const W = this.stage.width;
     // 出撃位置：ステージ定義の位置で足りなければ（チーム戦・混戦）チームごとに自動配置
     const auto = (setup.stageScale ?? 1) !== 1 || setup.units.length > this.stage.spawns.length;
-    const autoXs = auto ? teamSpawns(this.terrain, setup.units.map((u) => u.team), this.rng) : [];
+    const autoXs = auto ? teamSpawns(this.terrain, setup.units.map((u) => u.team), this.rng, setup.units.map((u) => TANKS[u.tankId].hitbox.w)) : [];
     setup.units.forEach((u, i) => {
       const def = effectiveTankDef(u.tankId, u.pilotId, u.tankLimitBreak ?? 0, u.pilotLimitBreak ?? 0);
       this.defs.push(def);

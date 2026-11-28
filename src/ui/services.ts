@@ -1,13 +1,13 @@
-import type { Background3D } from '../background/background3d';
+import type { Backdrop } from '../background/pixelBackground';
 import type { BattleMode, Difficulty } from '../core/types';
 import type { PilotId } from '../data/pilots';
 import type { TankId } from '../data/tanks';
 
 /** シーン間で共有するサービス */
-export const services: { bg: Background3D | null } = { bg: null };
+export const services: { bg: Backdrop | null } = { bg: null };
 
-/** 敵の編成：'3' = 3台、'4' = 4台、'3x2' = 3台×2チームの混戦（敵同士も撃ち合う） */
-export type EnemyFormation = '1' | '3' | '4' | '3x2';
+/** 敵の編成：'3' = 3体、'4' = 4体、'3x2' = 3体×2チームの混戦（敵同士も撃ち合う）、'boss' = 巨竜＋手下2体 */
+export type EnemyFormation = '1' | '3' | '4' | '3x2' | 'boss';
 /** 味方の操作：'all' = 3台とも自分で操作、'leader' = 1台目のみ（他はAI） */
 export type AllyControl = 'all' | 'leader';
 

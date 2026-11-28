@@ -263,3 +263,21 @@ test('ジャンプ：ボタンで跳び、移動力を消費して着地する',
   expect(after.moveUsed).toBeGreaterThanOrEqual(before.moveUsed + 30);
   expect(after.x).toBeGreaterThan(before.x + 20); // 前方へ跳んだ
 });
+
+test('ボス戦：編成で「ボス」を選ぶと竜の巣で巨竜と手下2体が現れる', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await tapLogical(page, 640, 300);
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
+  await tapLogical(page, 657, 568); // 敵：ボス
+  await tapLogical(page, 1130, 682);
+  await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
+  const info = await page.evaluate(() => {
+    const b = (window as unknown as { __battleScene?: any }).__battleScene.battle;
+    return { stage: b.stage.id, enemies: b.tanks.filter((t: any) => t.team !== 0).map((t: any) => t.defId) };
+  });
+  expect(info.stage).toBe('lair');
+  expect(info.enemies).toHaveLength(3);
+  expect(info.enemies[0]).toBe('dragon');
+});

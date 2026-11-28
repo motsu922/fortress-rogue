@@ -15,7 +15,7 @@ export type TankId =
   | 'striker'
   | MonsterId;
 /** 敵専用のモンスター（ガチャ・編成には出ない） */
-export type MonsterId = 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'troll' | 'griffin';
+export type MonsterId = 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'troll' | 'griffin' | 'dragon';
 /** 役割の分類（HANGARの表示・敵編成の組み立てに使う） */
 export type RoleClass = 'attacker' | 'tank' | 'support' | 'air'
 export type Rarity = 'R' | 'SR' | 'SSR';
@@ -86,6 +86,8 @@ export interface TankDef {
   rallyAura?: { radius: number; attack: number };
   /** 敵専用のモンスター */
   monster?: boolean;
+  /** ボス（巨大・その場から動かない） */
+  boss?: boolean;
   name: string;
   nameEn: string;
   role: string;
@@ -480,6 +482,39 @@ const head = (x: number, y: number, label = '頭'): LocalRect[] => [{ x, y, w: 8
 
 /** 敵として現れるモンスター（性能は対応する職業を下敷きに、見た目と技を変えたもの） */
 const MONSTERS: TankDef[] = [
+  {
+    id: 'dragon',
+    chassis: 'vulcan',
+    monster: true,
+    boss: true,
+    rarity: 'SSR',
+    roleClass: 'tank',
+    name: '紫晶竜',
+    nameEn: 'AMETHYST DRAGON',
+    role: 'ボス',
+    description: '紫水晶の鱗をまとう巨竜。動かずに巣を守り、炎の息と竜星で一行を焼き払う。頭が弱点。',
+    maxHp: 5200,
+    firepower: 1.25,
+    armor: 0.9,
+    craterMult: 1.3,
+    moveRange: 0,
+    moveSpeed: 0,
+    climbMaxDeg: 0,
+    delayMult: 0.9,
+    initiative: 35,
+    weapons: ['normal', 'split', 'meteor'],
+    trait: { name: '竜鱗', text: '爆風・至近弾で受けるダメージ -30%。動かない' },
+    blastTakenMult: 0.7,
+    jumpMult: 0,
+    barrelStyle: 'talon',
+    hitbox: { w: 100, h: 48 },
+    weakPoints: [{ x: 37, y: -31, w: 16, h: 12, label: '竜の頭' }],
+    barrel: { pivotX: 54, pivotY: -21, length: 8 },
+    ratings: { hp: 5, power: 5, mobility: 1, delay: 3 },
+    delayTrait: '×0.90',
+    projectile: 'orb',
+    weaponNames: { normal: '炎の息', split: '火の雨', meteor: '竜星落とし' },
+  },
   variant('storm', {
     id: 'goblin_archer',
     monster: true,
@@ -601,6 +636,20 @@ const MONSTERS: TankDef[] = [
   }),
 ];
 
+/** キャラクターの表示・当たり判定の拡大率（ドット絵の情報量を増やすため 1.5 倍） */
+export const UNIT_SIZE = 1.5;
+function sized(d: TankDef): TankDef {
+  const k = UNIT_SIZE;
+  const r = (v: number) => Math.round(v * k);
+  return {
+    ...d,
+    hitbox: { w: r(d.hitbox.w), h: r(d.hitbox.h) },
+    weakPoints: d.weakPoints.map((w) => ({ ...w, x: r(w.x), y: r(w.y), w: r(w.w), h: r(w.h) })),
+    barrel: { pivotX: r(d.barrel.pivotX), pivotY: r(d.barrel.pivotY), length: r(d.barrel.length) },
+    hoverHeight: d.hoverHeight !== undefined ? Math.round(d.hoverHeight * 1.2) : undefined,
+  };
+}
+
 // 並び順：基本3機体 → 派生機体 → 支援・特殊機（HANGAR・ガチャの表示順）
 export const TANKS: Record<TankId, TankDef> = {
   storm: BASE.storm,
@@ -613,21 +662,24 @@ export const TANKS: Record<TankId, TankDef> = {
   striker: BASE.striker,
   ...Object.fromEntries(MONSTERS.map((m) => [m.id, m])),
 } as Record<TankId, TankDef>;
+for (const id of Object.keys(TANKS) as TankId[]) TANKS[id] = sized(TANKS[id]);
 
 /** 仲間にできる冒険者（ガチャ・編成） */
 export const TANK_LIST: TankDef[] = Object.values(TANKS).filter((t) => !t.monster);
 /** 敵専用のモンスター */
-export const MONSTER_LIST: TankDef[] = MONSTERS;
+export const MONSTER_LIST: TankDef[] = MONSTERS.map((m) => TANKS[m.id]);
 /** すべてのユニット（テクスチャ生成用） */
 export const UNIT_LIST: TankDef[] = Object.values(TANKS);
 /** 敵の主力（攻撃役）・支援役・飛行 */
-export const ENEMY_ATTACKERS: TankDef[] = MONSTERS.filter((m) => (m.roleClass ?? 'attacker') === 'attacker');
-export const ENEMY_SUPPORTS: TankDef[] = MONSTERS.filter((m) => m.roleClass === 'support' || m.roleClass === 'tank');
-export const ENEMY_FLYER: TankDef = MONSTERS.find((m) => m.flying)!;
+export const ENEMY_ATTACKERS: TankDef[] = MONSTER_LIST.filter((m) => !m.boss && (m.roleClass ?? 'attacker') === 'attacker');
+export const ENEMY_SUPPORTS: TankDef[] = MONSTER_LIST.filter((m) => !m.boss && (m.roleClass === 'support' || m.roleClass === 'tank'));
+/** ボス */
+export const BOSS: TankDef = MONSTER_LIST.find((m) => m.boss)!;
+export const ENEMY_FLYER: TankDef = MONSTER_LIST.find((m) => m.flying)!;
 /** 基本3機体（敵機・タイトル表示用） */
-export const BASE_TANKS: TankDef[] = [BASE.storm, BASE.vulcan, BASE.phantom];
+export const BASE_TANKS: TankDef[] = [TANKS.storm, TANKS.vulcan, TANKS.phantom];
 /** 支援・特殊機（敵チームにも混ざる） */
-export const SUPPORT_TANKS: TankDef[] = [BASE.guardian, BASE.medic, BASE.commander, BASE.striker];
+export const SUPPORT_TANKS: TankDef[] = [TANKS.guardian, TANKS.medic, TANKS.commander, TANKS.striker];
 
 /** 職業ごとの技の名前 */
 export function weaponLabel(def: TankDef, id: WeaponId, fallback: string): string {

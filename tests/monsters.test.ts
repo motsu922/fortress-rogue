@@ -8,7 +8,7 @@ import { poolOf } from '../src/meta/gacha';
 describe('monsters (enemy-only units)', () => {
   it('are never in the gacha pool or the party roster', () => {
     const ids = new Set(MONSTER_LIST.map((m) => m.id));
-    expect(ids.size).toBe(7);
+    expect(ids.size).toBe(8);
     for (const t of TANK_LIST) expect(ids.has(t.id)).toBe(false);
     for (const e of poolOf('tank')) expect(ids.has(e.id as never)).toBe(false);
   });
@@ -58,4 +58,31 @@ describe('monsters (enemy-only units)', () => {
     expect(b.phase).toBe('over');
     expect(b.tanks.filter((t) => TANKS[t.defId].monster)).toHaveLength(3);
   }, 120000);
+
+  it('the dragon boss spawns grounded on its plateau, away from its minions, and can attack', () => {
+    const b = new Battle({
+      seed: 7,
+      stageId: 'lair',
+      mode: 'vsAi',
+      stageScale: 1.25,
+      units: [
+        { tankId: 'storm', team: 0, controller: 'ai', name: 'P1' },
+        { tankId: 'vulcan', team: 0, controller: 'ai', name: 'P2' },
+        { tankId: 'medic', team: 0, controller: 'ai', name: 'P3' },
+        { tankId: 'dragon', team: 1, controller: 'ai', name: 'BOSS' },
+        { tankId: 'goblin_archer', team: 1, controller: 'ai', name: 'E2' },
+        { tankId: 'goblin_shaman', team: 1, controller: 'ai', name: 'E3' },
+      ],
+    });
+    for (let i = 0; i < 600; i++) b.step();
+    const boss = b.tanks[3];
+    expect(boss.alive).toBe(true);
+    expect(boss.fellOut).toBe(false);
+    expect(TANKS.dragon.boss).toBe(true);
+    for (const m of [b.tanks[4], b.tanks[5]]) expect(Math.abs(m.x - boss.x)).toBeGreaterThan(TANKS.dragon.hitbox.w / 2);
+    for (const p of b.tanks.slice(0, 3)) expect(Math.abs(p.x - boss.x)).toBeGreaterThan(400);
+    const plan = planAiAction(b, boss.id, 'normal', new Rng(1), false);
+    expect(plan.shot).not.toBeNull();
+    expect(plan.shot!.selfDamage).toBe(0);
+  }, 60000);
 });

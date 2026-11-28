@@ -5,8 +5,8 @@ import { simulateShot, spawnShot } from '../combat/shot';
 import { Battle, PLAYER_TEAM, barrelGeometry } from '../core/battle';
 import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/types';
 import { FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
-import { STAGES, getStage } from '../data/stages';
-import { ENEMY_ATTACKERS, ENEMY_FLYER, ENEMY_SUPPORTS } from '../data/tanks';
+import { BOSS_STAGE, STAGES, getStage } from '../data/stages';
+import { BOSS, ENEMY_ATTACKERS, ENEMY_FLYER, ENEMY_SUPPORTS } from '../data/tanks';
 import { limitBreakOf } from '../meta/collection';
 import { save } from '../meta/store';
 import type { TankId } from '../data/tanks';
@@ -105,7 +105,7 @@ export class BattleScene extends Phaser.Scene {
     const cfg = this.config;
     const seed = cfg.seed ?? (Math.floor(Math.random() * 1e9) >>> 0);
     cfg.seed = seed;
-    const stageId = cfg.stageId === 'random' ? STAGES[seed % STAGES.length].id : cfg.stageId;
+    const stageId = cfg.formation === 'boss' && cfg.mode !== 'practice' ? BOSS_STAGE.id : cfg.stageId === 'random' ? STAGES[seed % STAGES.length].id : cfg.stageId;
     // 敵の構成（モンスター）：攻撃役を主力に、3体目は支援（壁・回復・鼓舞）、4体目はグリフィンか攻撃役
     const roll = (i: number, n: number) => ((seed >>> (i % 10)) + i * 7) % n;
     const pickMember = (i: number, k: number): TankId => {
@@ -129,13 +129,16 @@ export class BattleScene extends Phaser.Scene {
     if (cfg.mode === 'practice') {
       units.push({ tankId: 'orc_warrior', team: 1, controller: 'dummy', name: 'TARGET' });
     } else {
-      const teams = cfg.formation === '3x2' ? [3, 3] : [Number(cfg.formation)];
+      const teams = cfg.formation === '3x2' ? [3, 3] : cfg.formation === 'boss' ? [3] : [Number(cfg.formation)];
       let n = 0;
       teams.forEach((count, ti) => {
         const prefix = teams.length > 1 ? (ti === 0 ? 'A' : 'B') : 'E';
         for (let i = 0; i < count; i++) {
           n++;
-          units.push({ tankId: count >= 3 ? pickMember(n, i) : pick(n), team: ti + 1, controller: 'ai', difficulty: cfg.difficulty, name: count > 1 ? `${prefix}${i + 1}` : 'CPU' });
+          // ボス戦：1体目が巨竜、手下は攻撃役と支援役
+          const boss = cfg.formation === 'boss';
+          const id: TankId = boss ? (i === 0 ? BOSS.id : i === 1 ? pick(n) : pickMember(n, 2)) : count >= 3 ? pickMember(n, i) : pick(n);
+          units.push({ tankId: id, team: ti + 1, controller: 'ai', difficulty: cfg.difficulty, name: boss && i === 0 ? 'BOSS' : count > 1 ? `${prefix}${i + 1}` : 'CPU' });
         }
       });
     }

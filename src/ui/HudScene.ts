@@ -8,7 +8,7 @@ import { TANKS, weaponLabel } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import { PILOTS } from '../data/pilots';
 import { TEAM_PALETTES } from '../rendering/palette';
-import { tankTextureKey, UNIT_SCALE } from '../rendering/sprites';
+import { fitIcon, tankTextureKey, UNIT_SCALE } from '../rendering/sprites';
 import type { BattleScene } from './BattleScene';
 import { services } from './services';
 import { settings } from './settings';
@@ -280,7 +280,8 @@ export class HudScene extends Phaser.Scene {
     const pilot = t.pilotId ? PILOTS[t.pilotId] : null;
     const ci = Math.min(2, t.team);
     const big = h > 30;
-    const icon = this.add.image(x + (big ? 22 : 12), y + h / 2 + (big ? 8 : 5), tankTextureKey(t.defId, ci, 0)).setOrigin(0.5, 1).setScale(big ? UNIT_SCALE : UNIT_SCALE / 2);
+    const icon = this.add.image(x + (big ? 22 : 12), y + h / 2 + (big ? 8 : 5), tankTextureKey(t.defId, ci, 0)).setOrigin(0.5, 1);
+    fitIcon(icon, big ? 40 : 22, big ? 40 : 20);
     // 表示はキャラクター（職業）名。装備品は名前の後ろに小さく
     const label = big ? `${t.name}  ${def.name}${pilot ? `（${pilot.name}）` : ''}` : `${t.name} ${def.name}`;
     const name = textJP(this, x + (big ? 46 : 26), y + (big ? 2 : Math.max(0, h / 2 - 8)), label, big ? 16 : 11, TEAM_PALETTES[ci].neon);
@@ -587,6 +588,7 @@ export class HudScene extends Phaser.Scene {
       const t = b.tanks[e.unitId];
       const ci = Math.min(2, t.team);
       o.icon.setVisible(true).setTexture(tankTextureKey(t.defId, ci, 0)).setFlipX(t.team !== PLAYER_TEAM);
+      fitIcon(o.icon, 46, 42);
       o.label.setText(i === 0 ? 'NOW' : `${Math.round(e.time - fc[0].time)}`).setColor(css(TEAM_PALETTES[ci].neon));
       g.lineStyle(i === 0 ? 2 : 1, TEAM_PALETTES[ci].neon, i === 0 ? 1 : 0.5);
       g.strokeRect(o.icon.x - 24, 70, 48, 44);

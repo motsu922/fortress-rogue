@@ -12,7 +12,7 @@ import { Effects } from '../effects/effects';
 import { pull } from '../meta/gacha';
 import type { PullResult } from '../meta/gacha';
 import { persist, save } from '../meta/store';
-import { FX_ATLAS, pilotTextureKey, tankTextureKey, UNIT_SCALE } from '../rendering/sprites';
+import { FX_ATLAS, pilotTextureKey, tankTextureKey, PORTRAIT_SCALE } from '../rendering/sprites';
 import { RARITY_COLOR } from './SelectScene';
 import { services } from './services';
 import { COLORS, NeonButton, css, panel, textJP, textPX } from './widgets';
@@ -119,7 +119,7 @@ export class GachaScene extends Phaser.Scene {
       u.add(g);
       const owned = b === 'pilot' ? !!save.pilots[it.id as PilotId] : !!save.tanks[it.id as TankId];
       if (b === 'pilot') u.add(this.add.image(cx, cy - 20, pilotTextureKey(it.id)).setScale(5));
-      else u.add(this.add.image(cx, cy + 30, tankTextureKey(it.id as TankId, 0, 0)).setOrigin(0.5, 1).setScale(5 * UNIT_SCALE));
+      else u.add(this.add.image(cx, cy + 30, tankTextureKey(it.id as TankId, 0, 0)).setOrigin(0.5, 1).setScale(5 * PORTRAIT_SCALE));
       u.add(textJP(this, cx, cy + 70, it.name, 20, RARITY_COLOR.SSR).setOrigin(0.5, 0));
       const sub = b === 'pilot' ? PILOTS[it.id as PilotId].skillText : TANKS[it.id as TankId].role;
       u.add(textJP(this, cx, cy + 98, sub, 13, COLORS.dim).setOrigin(0.5, 0));
@@ -281,7 +281,7 @@ export class GachaScene extends Phaser.Scene {
     const name = isPilot ? PILOTS[r.id as PilotId].name : TANKS[r.id as TankId].name;
     const sub = isPilot ? PILOTS[r.id as PilotId].title : TANKS[r.id as TankId].role;
     if (isPilot) c.add(this.add.image(0, -h * 0.2, pilotTextureKey(r.id)).setScale(big ? 5 : 3));
-    else c.add(this.add.image(0, -h * 0.06, tankTextureKey(r.id as TankId, 0, 0)).setOrigin(0.5, 1).setScale((big ? 5 : 3) * UNIT_SCALE));
+    else c.add(this.add.image(0, -h * 0.06, tankTextureKey(r.id as TankId, 0, 0)).setOrigin(0.5, 1).setScale((big ? 5 : 3) * PORTRAIT_SCALE));
     c.add(textPX(this, -w / 2 + 12, -h / 2 + 10, RARITY_LABEL[r.rarity], big ? 18 : 13, col));
     c.add(textJP(this, 0, h * 0.14, name, big ? 26 : 17, col).setOrigin(0.5, 0));
     c.add(textJP(this, 0, h * 0.14 + (big ? 36 : 26), sub, big ? 15 : 12, COLORS.dim).setOrigin(0.5, 0));

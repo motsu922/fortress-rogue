@@ -215,7 +215,46 @@ export const STAGES: StageDef[] = [
   },
 ];
 
+/** ボス戦の舞台：竜の巣（ボスの立つ右側は分厚い岩盤の台地。ランダム選択には含めない） */
+export const BOSS_STAGE: StageDef = {
+  id: 'lair',
+  name: '竜の巣',
+  nameEn: "DRAGON'S LAIR",
+  theme: 'sunsetCanyon',
+  description: '赤い渓谷の奥にある竜の巣。左の岩場から、右の台地に陣取る巨竜を攻める。',
+  width: 1200,
+  height: 600,
+  terrainSeed: 4242,
+  surfaceBase: 400,
+  profile: [
+    [0, 380],
+    [180, 372],
+    [300, 392],
+    [420, 420],
+    [520, 430],
+    [610, 410],
+    [700, 380],
+    [790, 360],
+    [1200, 356],
+  ],
+  surfaceAmp: 7,
+  surfaceScale: 70,
+  thicknessMin: 200,
+  thicknessMax: 240,
+  edgeTaper: 40,
+  gaps: [
+    { x: 0, w: 16 },
+    { x: 1184, w: 16 },
+  ],
+  islands: [{ x: 470, y: 300, w: 70, h: 12 }],
+  pillars: [{ x: 640, w: 10, top: 330 }],
+  caves: [{ x: 300, y: 386, rx: 30, ry: 10 }],
+  rockDensity: 0.55,
+  spawns: [150, 1000, 860],
+};
+
 export function getStage(id: string): StageDef {
+  if (id === BOSS_STAGE.id) return BOSS_STAGE;
   return STAGES.find((s) => s.id === id) ?? STAGES[0];
 }
 

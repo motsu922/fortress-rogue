@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { Background3D } from './background/background3d';
+import { PixelBackground } from './background/pixelBackground';
 import { BattleScene } from './ui/BattleScene';
 import { BootScene } from './ui/BootScene';
 import { GachaScene } from './ui/GachaScene';
@@ -27,12 +27,12 @@ async function boot() {
   }
   const bgCanvas = document.getElementById('bg') as HTMLCanvasElement;
   try {
-    const bg = new Background3D(bgCanvas);
+    const bg = new PixelBackground(bgCanvas);
     bg.setQuality(settings.quality);
     bg.start();
     services.bg = bg;
   } catch (e) {
-    console.warn('3D background unavailable', e);
+    console.warn('background unavailable', e);
   }
   const game = new Phaser.Game({
     type: Phaser.WEBGL,

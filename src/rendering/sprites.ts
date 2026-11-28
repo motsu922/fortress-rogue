@@ -1,6 +1,6 @@
 import { PILOT_LIST } from '../data/pilots';
 import type { ItemIconDef } from '../data/pilots';
-import { UNIT_LIST } from '../data/tanks';
+import { UNIT_LIST, UNIT_SIZE } from '../data/tanks';
 import type { TankDef, TankId } from '../data/tanks';
 import { drawDowned, drawProjectile, drawRaider, drawUnit, drawWeapon, RES, weaponOriginX } from './characters';
 import { OUTLINE, TEAM_PALETTES } from './palette';
@@ -8,6 +8,12 @@ import type { TeamPalette } from './palette';
 
 /** キャラクター画像の表示倍率（高解像度で描いたものを戦闘座標に合わせる） */
 export const UNIT_SCALE = 1 / RES;
+/** 一覧・ガチャ演出での表示倍率（キャラクターの拡大分を打ち消し、従来の大きさで見せる） */
+export const PORTRAIT_SCALE = UNIT_SCALE / UNIT_SIZE;
+/** キャラクター画像を枠（maxW×maxH）に収まる倍率で表示する（キャンバスの余白分を見込んで少し大きめ） */
+export function fitIcon(img: { frame: { width: number; height: number }; setScale(s: number): unknown }, maxW: number, maxH: number) {
+  img.setScale(Math.min(UNIT_SCALE, (maxW * 1.35) / img.frame.width, (maxH * 1.2) / img.frame.height));
+}
 /** 手持ち武器の回転中心（手の位置）の X 原点 */
 export function weaponOrigin(def: TankDef) {
   return weaponOriginX(def);

@@ -1,6 +1,21 @@
+import { UNIT_SIZE } from '../data/tanks';
 import type { BarrelStyle, TankDef, TankId } from '../data/tanks';
 import { OUTLINE } from './palette';
 import type { TeamPalette } from './palette';
+import { lift, Painter as BasePainter, Pix, shade } from './pixelArt';
+import type { Shape } from './pixelArt';
+
+export { shade };
+
+/** キャラクター用：足元 (OX, G) を中心に UNIT_SIZE 倍して描く */
+class Painter extends BasePainter {
+  constructor(w = CW, h = CH) {
+    super(w, h);
+    this.k = UNIT_SIZE;
+    this.ox = OX;
+    this.oy = G;
+  }
+}
 
 /**
  * キャラクター・モンスターのドット絵（高解像度版）。
@@ -9,203 +24,13 @@ import type { TeamPalette } from './palette';
  */
 export const RES = 2;
 /** キャラクターキャンバス（戦闘座標）。原点は下端中央（足元） */
-export const UNIT_W = 40;
-export const UNIT_H = 36;
+export const UNIT_W = 60;
+export const UNIT_H = 54;
 const CW = UNIT_W * RES;
+// 注：描画コードの座標は等倍時の寸法（足元から上へ約46ドット）で書き、Painter が UNIT_SIZE 倍に拡大する
 const CH = UNIT_H * RES;
 const OX = CW / 2;
 const G = CH;
-
-// ---------- 色ユーティリティ ----------
-export function shade(hex: string, f: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  const cl = (v: number) => Math.max(0, Math.min(255, Math.round(v * f)));
-  return `#${((1 << 24) | (cl((n >> 16) & 255) << 16) | (cl((n >> 8) & 255) << 8) | cl(n & 255)).toString(16).slice(1)}`;
-}
-/** 明るく（白方向へ寄せる） */
-function lift(hex: string, t: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  const f = (v: number) => Math.round(v + (255 - v) * t);
-  return `#${((1 << 24) | (f((n >> 16) & 255) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).slice(1)}`;
-}
-/** 暗部は少し青紫に寄せると立体感が出る */
-function deepen(hex: string, f: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  const r = ((n >> 16) & 255) * f;
-  const g = ((n >> 8) & 255) * f;
-  const b = Math.min(255, (n & 255) * f + 14 * (1 - f));
-  const cl = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
-  return `#${((1 << 24) | (cl(r) << 16) | (cl(g) << 8) | cl(b)).toString(16).slice(1)}`;
-}
-
-// ---------- キャンバス ----------
-export class Pix {
-  readonly w: number;
-  readonly h: number;
-  readonly px: (string | null)[];
-  constructor(w: number, h: number) {
-    this.w = w;
-    this.h = h;
-    this.px = new Array(w * h).fill(null);
-  }
-  set(x: number, y: number, c: string | null) {
-    x = Math.round(x);
-    y = Math.round(y);
-    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
-    this.px[y * this.w + x] = c;
-  }
-  get(x: number, y: number) {
-    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return null;
-    return this.px[y * this.w + x];
-  }
-  rect(x: number, y: number, w: number, h: number, c: string) {
-    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) this.set(i, j, c);
-  }
-  /** シルエットの外周を輪郭色に置き換える（太らせない） */
-  outlineEdge(c = OUTLINE) {
-    const edge: number[] = [];
-    for (let y = 0; y < this.h; y++)
-      for (let x = 0; x < this.w; x++) {
-        if (!this.get(x, y)) continue;
-        if (!this.get(x - 1, y) || !this.get(x + 1, y) || !this.get(x, y - 1) || !this.get(x, y + 1)) edge.push(y * this.w + x);
-      }
-    for (const i of edge) this.px[i] = c;
-  }
-  map(fn: (c: string) => string) {
-    for (let i = 0; i < this.px.length; i++) if (this.px[i]) this.px[i] = fn(this.px[i]!);
-  }
-  toCanvas(): HTMLCanvasElement {
-    const cv = document.createElement('canvas');
-    cv.width = this.w;
-    cv.height = this.h;
-    const ctx = cv.getContext('2d')!;
-    for (let y = 0; y < this.h; y++)
-      for (let x = 0; x < this.w; x++) {
-        const c = this.px[y * this.w + x];
-        if (!c) continue;
-        ctx.fillStyle = c;
-        ctx.fillRect(x, y, 1, 1);
-      }
-    return cv;
-  }
-}
-
-/** 1パーツの形（マスク） */
-class Shape {
-  readonly m: Uint8Array;
-  constructor(readonly w: number, readonly h: number) {
-    this.m = new Uint8Array(w * h);
-  }
-  has(x: number, y: number) {
-    return x >= 0 && y >= 0 && x < this.w && y < this.h && this.m[y * this.w + x] === 1;
-  }
-  dot(x: number, y: number, on = true) {
-    x = Math.round(x);
-    y = Math.round(y);
-    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return this;
-    this.m[y * this.w + x] = on ? 1 : 0;
-    return this;
-  }
-  rect(x: number, y: number, w: number, h: number, on = true) {
-    for (let j = Math.round(y); j < Math.round(y + h); j++) for (let i = Math.round(x); i < Math.round(x + w); i++) this.dot(i, j, on);
-    return this;
-  }
-  ellipse(cx: number, cy: number, rx: number, ry: number, on = true) {
-    for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++)
-      for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
-        const dx = (x + 0.5 - cx) / rx;
-        const dy = (y + 0.5 - cy) / ry;
-        if (dx * dx + dy * dy <= 1) this.dot(x, y, on);
-      }
-    return this;
-  }
-  /** 凸でなくてもよい多角形（偶奇規則） */
-  poly(pts: [number, number][], on = true) {
-    let minY = Infinity;
-    let maxY = -Infinity;
-    for (const [, y] of pts) {
-      minY = Math.min(minY, y);
-      maxY = Math.max(maxY, y);
-    }
-    for (let y = Math.floor(minY); y <= Math.ceil(maxY); y++) {
-      const sy = y + 0.5;
-      const xs: number[] = [];
-      for (let i = 0; i < pts.length; i++) {
-        const [x0, y0] = pts[i];
-        const [x1, y1] = pts[(i + 1) % pts.length];
-        if ((y0 <= sy && y1 > sy) || (y1 <= sy && y0 > sy)) xs.push(x0 + ((sy - y0) / (y1 - y0)) * (x1 - x0));
-      }
-      xs.sort((a, b) => a - b);
-      for (let k = 0; k + 1 < xs.length; k += 2) for (let x = Math.round(xs[k]); x < Math.round(xs[k + 1]); x++) this.dot(x, y, on);
-    }
-    return this;
-  }
-  /** 太さ付きの線（手足・武器の柄など） */
-  line(x0: number, y0: number, x1: number, y1: number, r: number, on = true) {
-    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2) + 1;
-    for (let i = 0; i <= n; i++) {
-      const t = i / n;
-      const x = x0 + (x1 - x0) * t;
-      const y = y0 + (y1 - y0) * t;
-      if (r <= 0.6) this.dot(x, y, on);
-      else this.ellipse(x, y, r, r, on);
-    }
-    return this;
-  }
-}
-
-interface PaintOpts {
-  /** 輪郭を描かない（髪の房・模様など） */
-  noEdge?: boolean;
-  /** 光沢（金属・宝石） */
-  gloss?: boolean;
-  /** 陰影なしのベタ塗り */
-  flat?: boolean;
-}
-
-/** 描画コンテキスト：パーツを奥から順に塗り重ねる */
-class Painter {
-  readonly p: Pix;
-  constructor(w = CW, h = CH) {
-    this.p = new Pix(w, h);
-  }
-  shape() {
-    return new Shape(this.p.w, this.p.h);
-  }
-  /** パーツを陰影付きで塗る */
-  paint(s: Shape, base: string, o: PaintOpts = {}) {
-    const light = lift(base, o.gloss ? 0.32 : 0.22);
-    const dark = deepen(base, 0.72);
-    const edge = deepen(base, 0.42);
-    for (let y = 0; y < s.h; y++)
-      for (let x = 0; x < s.w; x++) {
-        if (!s.has(x, y)) continue;
-        if (o.flat) {
-          this.p.set(x, y, base);
-          continue;
-        }
-        const isEdge = !s.has(x - 1, y) || !s.has(x + 1, y) || !s.has(x, y - 1) || !s.has(x, y + 1);
-        let c = base;
-        if (isEdge && !o.noEdge) c = edge;
-        else if (!s.has(x, y - 2) || !s.has(x - 2, y)) c = light;
-        else if (!s.has(x + 2, y) || !s.has(x, y + 2) || !s.has(x + 3, y)) c = dark;
-        if (o.gloss && !isEdge && !s.has(x - 3, y - 3) && s.has(x - 1, y - 1)) c = lift(base, 0.6);
-        this.p.set(x, y, c);
-      }
-    return this;
-  }
-  fill(build: (s: Shape) => void, base: string, o?: PaintOpts) {
-    const s = this.shape();
-    build(s);
-    return this.paint(s, base, o);
-  }
-  dot(x: number, y: number, c: string) {
-    this.p.set(x, y, c);
-  }
-  rect(x: number, y: number, w: number, h: number, c: string) {
-    this.p.rect(x, y, w, h, c);
-  }
-}
 
 // ---------- 共通パーツ ----------
 const SKIN = '#f6cfa8';
@@ -253,8 +78,6 @@ function face(d: Painter, hx: number, hy: number, eyeCol = EYE, glow = false, sk
     }
   }
   if (!glow) {
-    d.rect(hx + 1, ey - 3, 2, 1, shade(eyeCol, 1.4)); // まゆ
-    d.rect(hx + 5, ey - 3, 3, 1, shade(eyeCol, 1.4));
     d.dot(hx + 7, ey + 4, FLESH_SHADOW); // 鼻
     d.rect(hx + 4, ey + 6, 2, 1, '#b05a50'); // 口
     d.rect(hx - 1, ey + 4, 2, 1, shade(skin, 0.9)); // 頬
@@ -313,11 +136,23 @@ function drawHuman(d: Painter, c: TeamPalette, frame: number, look: HumanLook) {
   // ベルト
   d.fill((s) => s.rect(bx, G - 17, 15, 3), trim);
   d.fill((s) => s.rect(bx + 9, G - 17, 3, 3), GOLD, { gloss: true });
+  // 装飾：裾と袖の金の縁取り・胸元のブローチ・肩当て
+  if (look.robe) {
+    d.fill((s) => s.rect(bx - 2, G - 5, 18, 1), GOLD, { flat: true });
+    for (let i = 0; i < 4; i++) d.dot(bx + 1 + i * 4, G - 8, lift(c.accent, 0.3));
+  } else {
+    d.fill((s) => s.rect(bx, G - 13, 15, 1), GOLD, { flat: true });
+    d.fill((s) => s.ellipse(bx + 12, neckY + 2, 4, 3), look.trim ?? LEATHER, { gloss: true });
+  }
+  if (capeCol) d.fill((s) => s.line(bx - 4, G - 5, bx + 2, G - 7, 0.5), GOLD, { flat: true });
   if (look.armor) {
     d.fill((s) => s.poly([[bx, neckY - 1], [bx + 14, neckY - 1], [bx + 15, G - 20], [bx - 1, G - 20]]), STEEL);
     d.fill((s) => s.ellipse(bx + 2, neckY + 2, 5, 3.5), lift(STEEL, 0.15), { gloss: true }); // 肩当て
     d.fill((s) => s.poly([[bx + 6, neckY + 3], [bx + 9, neckY + 3], [bx + 7.5, neckY + 9]]), c.accent, { noEdge: true });
   }
+  // ブローチ（金の台座に宝石）
+  d.fill((s) => s.ellipse(bx + 7, neckY + 3, 2.2, 2.2), GOLD, { gloss: true });
+  d.fill((s) => s.ellipse(bx + 7, neckY + 3, 1.1, 1.1), c.accent, { flat: true });
   // 頭
   const hx = OX - 5;
   const hy = G - 45;
@@ -439,6 +274,7 @@ function drawHuman(d: Painter, c: TeamPalette, frame: number, look: HumanLook) {
   const handX = OX + 8;
   const handY = G - 24;
   d.fill((s) => s.line(bx + 10, neckY + 3, handX - 1, handY + 1, 2.4), look.armor ? STEEL : shade(body, 1.08), look.armor ? { gloss: true } : {});
+  d.fill((s) => s.rect(handX - 4, handY - 1.5, 2, 3), GOLD, { gloss: true }); // 袖口
   d.fill((s) => s.ellipse(handX, handY, 2.2, 2.2), skin);
   if (look.shield) {
     d.fill((s) => s.poly([[OX + 6, G - 34], [OX + 18, G - 34], [OX + 18, G - 16], [OX + 12, G - 9], [OX + 6, G - 16]]), c.light, { gloss: true });
@@ -689,7 +525,7 @@ function membraneWing(d: Painter, rx: number, ry: number, a0: number, a1: number
     pts.push([rx + Math.cos(a) * l, ry + Math.sin(a) * l]);
     if (i < fingers.length - 1) {
       const m = (a + fingers[i + 1]) / 2;
-      pts.push([rx + Math.cos(m) * l * 0.78, ry + Math.sin(m) * l * 0.78]);
+      pts.push([rx + Math.cos(m) * l * 0.84, ry + Math.sin(m) * l * 0.84]);
     }
   });
   d.fill((s) => s.poly(pts), col);
@@ -776,6 +612,93 @@ function drawWyvernRider(d: Painter, c: TeamPalette, frame: number) {
   d.fill((s) => s.ellipse(handX, handY, 2, 2), '#5a3a24');
 }
 
+/** ボス：紫晶竜。キャンバスは通常より大きい（DCW×DCH）。座標は等倍時の寸法で、足元中央 (X, Gd) */
+const DCW = 380;
+const DCH = 290;
+function drawDragon(d: Painter, frame: number) {
+  const X = DCW / 2;
+  const Gd = DCH;
+  const SC = '#4e3ca6';
+  const DARK = '#2e2266';
+  const BELLY = '#c8a4ec';
+  const SPIKE = '#e4bcff';
+  const MEM = '#6a46b8';
+  const HORN = '#ece6f4';
+  const flap = frame % 2 ? 0.18 : 0;
+  // 奥の翼
+  membraneWing(d, X - 12, Gd - 88, -1.3 + flap, -2.65 + flap, 92, shade(MEM, 0.62));
+  // 尾（先細り、背にとげ）
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24;
+    const tx = X - 48 - 76 * t;
+    const ty = Gd - 40 + 34 * t - Math.sin(t * Math.PI) * 10;
+    d.fill((s) => s.ellipse(tx, ty, 14 * (1 - t) + 3, 12 * (1 - t) + 2.5), i % 2 ? SC : shade(SC, 0.96), { noEdge: i > 0 && i < 24 });
+    if (i % 4 === 2) d.fill((s) => s.poly([[tx - 4, ty - 10 * (1 - t) - 2], [tx + 1, ty - 12 * (1 - t) - 9], [tx + 4, ty - 10 * (1 - t) - 2]]), SPIKE);
+  }
+  d.fill((s) => s.poly([[X - 124, Gd - 8], [X - 134, Gd - 16], [X - 130, Gd - 2]]), SPIKE); // 尾の先
+  // 後ろ脚
+  d.fill((s) => s.ellipse(X - 40, Gd - 38, 20, 23), shade(SC, 0.85));
+  d.fill((s) => s.poly([[X - 52, Gd - 30], [X - 34, Gd - 30], [X - 36, Gd - 4], [X - 50, Gd - 4]]), shade(SC, 0.8));
+  for (const cx of [X - 54, X - 46, X - 38]) d.fill((s) => s.poly([[cx, Gd - 6], [cx + 6, Gd - 6], [cx + 8, Gd], [cx - 1, Gd]]), HORN);
+  // 胴
+  d.fill((s) => s.ellipse(X - 6, Gd - 60, 56, 30), SC);
+  d.fill((s) => s.ellipse(X - 2, Gd - 42, 46, 13), BELLY, { noEdge: true });
+  for (let bx = X - 40; bx < X + 38; bx += 7) d.fill((s) => s.line(bx, Gd - 50, bx + 2, Gd - 31, 0.5), shade(BELLY, 0.78), { flat: true });
+  // 鱗の模様
+  for (let i = 0; i < 26; i++) {
+    const sx = X - 50 + ((i * 37) % 90);
+    const sy = Gd - 82 + ((i * 23) % 30);
+    d.fill((s) => s.ellipse(sx, sy, 3, 2), lift(SC, 0.18), { noEdge: true });
+    d.dot(sx + 1, sy + 2, DARK);
+  }
+  // 背のとげ
+  for (let i = 0; i < 8; i++) {
+    const sx = X - 46 + i * 11;
+    const sy = Gd - 88 - Math.sin((i / 7) * Math.PI) * 4;
+    d.fill((s) => s.poly([[sx - 4, sy + 3], [sx + 1, sy - 10 - (i % 2) * 4], [sx + 5, sy + 3]]), SPIKE);
+  }
+  // 首（頭を低く前へ突き出す）
+  const neck: [number, number, number][] = [
+    [X + 30, Gd - 72, 17],
+    [X + 46, Gd - 70, 15],
+    [X + 60, Gd - 63, 13],
+    [X + 72, Gd - 54, 12],
+  ];
+  for (let i = 0; i < neck.length - 1; i++) {
+    const [x0, y0, r0] = neck[i];
+    const [x1, y1] = neck[i + 1];
+    d.fill((s) => s.line(x0, y0, x1, y1, r0), SC);
+  }
+  for (const [nx, ny, r] of neck) {
+    d.fill((s) => s.poly([[nx - 3, ny - r + 2], [nx, ny - r - 7], [nx + 3, ny - r + 2]]), SPIKE);
+    d.fill((s) => s.ellipse(nx + 2, ny + r * 0.55, r * 0.6, r * 0.35), BELLY, { noEdge: true });
+  }
+  // 前脚
+  d.fill((s) => s.ellipse(X + 24, Gd - 40, 15, 17), lift(SC, 0.05));
+  d.fill((s) => s.poly([[X + 16, Gd - 30], [X + 32, Gd - 30], [X + 34, Gd - 4], [X + 20, Gd - 4]]), SC);
+  for (const cx of [X + 18, X + 26, X + 34]) d.fill((s) => s.poly([[cx, Gd - 6], [cx + 6, Gd - 6], [cx + 8, Gd], [cx - 1, Gd]]), HORN);
+  // 頭（口を開けて炎を吐く）
+  const jaw = frame % 2 ? 3 : 6;
+  d.fill((s) => s.poly([[X + 72, Gd - 46], [X + 106, Gd - 44 + jaw], [X + 104, Gd - 38 + jaw], [X + 76, Gd - 34]]), shade(SC, 0.85)); // 下あご
+  for (let tx = X + 82; tx < X + 104; tx += 5) d.fill((s) => s.poly([[tx, Gd - 44 + jaw * ((tx - X - 72) / 34)], [tx + 2, Gd - 48 + jaw * 0.5], [tx + 4, Gd - 44 + jaw * ((tx - X - 72) / 34)]]), '#fff6f0', { flat: true });
+  d.fill((s) => s.poly([[X + 66, Gd - 62], [X + 90, Gd - 64], [X + 112, Gd - 54], [X + 114, Gd - 47], [X + 92, Gd - 46], [X + 70, Gd - 44]]), SC); // 上あご・頭骨
+  for (let tx = X + 86; tx < X + 110; tx += 5) d.fill((s) => s.poly([[tx, Gd - 47], [tx + 2, Gd - 42], [tx + 4, Gd - 47]]), '#fff6f0', { flat: true });
+  d.fill((s) => s.poly([[X + 78, Gd - 64], [X + 98, Gd - 61], [X + 96, Gd - 58], [X + 80, Gd - 59]]), DARK, { noEdge: true }); // 眉の隆起
+  d.fill((s) => s.ellipse(X + 90, Gd - 56, 3.5, 2.5), '#ffe14d', { gloss: true }); // 目
+  d.dot(X + 91, Gd - 56, '#7a2000');
+  d.dot(X + 109, Gd - 53, DARK); // 鼻孔
+  // 角（後ろへ反る）
+  d.fill((s) => s.poly([[X + 70, Gd - 62], [X + 78, Gd - 64], [X + 58, Gd - 86], [X + 48, Gd - 92], [X + 60, Gd - 80]]), HORN);
+  d.fill((s) => s.poly([[X + 78, Gd - 63], [X + 84, Gd - 64], [X + 72, Gd - 80], [X + 66, Gd - 84], [X + 72, Gd - 76]]), shade(HORN, 0.85));
+  d.fill((s) => s.poly([[X + 70, Gd - 46], [X + 58, Gd - 40], [X + 72, Gd - 42]]), SPIKE); // ほおのとげ
+  // 口の中の炎
+  d.fill((s) => s.ellipse(X + 104, Gd - 44 + jaw / 2, 4, 2 + jaw / 3), '#ffb040', { flat: true });
+  d.fill((s) => s.ellipse(X + 105, Gd - 44 + jaw / 2, 2, 1 + jaw / 6), '#fff0a0', { flat: true });
+  // 手前の翼（大きく広げる）
+  membraneWing(d, X - 6, Gd - 86, -1.0 + flap, -2.45 + flap, 120, MEM);
+  d.fill((s) => s.ellipse(X - 6, Gd - 86, 6, 6), SC); // 翼の付け根
+}
+
 // ---------- 外見の定義 ----------
 type Look =
   | { type: 'human'; look: HumanLook }
@@ -783,7 +706,8 @@ type Look =
   | { type: 'orc'; look: OrcLook }
   | { type: 'troll' }
   | { type: 'griffin' }
-  | { type: 'wyvern' };
+  | { type: 'wyvern' }
+  | { type: 'dragon' };
 
 const LOOKS: Record<TankId, Look> = {
   storm: { type: 'human', look: { hat: 'hood', hair: '#7a4a24', cape: '#3f6a3a', quiver: true, trim: LEATHER, pants: '#5a4430' } },
@@ -806,17 +730,23 @@ const LOOKS: Record<TankId, Look> = {
   orc_chief: { type: 'orc', look: { chief: true } },
   troll: { type: 'troll' },
   griffin: { type: 'griffin' },
+  dragon: { type: 'dragon' },
 };
 
 export function isFlyerLook(id: TankId) {
   const t = LOOKS[id].type;
-  return t === 'griffin' || t === 'wyvern';
+  return t === 'griffin' || t === 'wyvern' || t === 'dragon';
 }
 
 /** キャラクター1フレームを描く */
 export function drawUnit(id: TankId, pal: TeamPalette, frame: number): Pix {
-  const d = new Painter();
   const l = LOOKS[id];
+  const d = l.type === 'dragon' ? new Painter(DCW * UNIT_SIZE, DCH * UNIT_SIZE) : new Painter();
+  if (l.type === 'dragon') {
+    // 巨竜：等倍の DCW×DCH 座標を原点基準で拡大し、キャンバス全体に描く
+    d.ox = 0;
+    d.oy = 0;
+  }
   switch (l.type) {
     case 'human':
       drawHuman(d, pal, frame, l.look);
@@ -836,6 +766,9 @@ export function drawUnit(id: TankId, pal: TeamPalette, frame: number): Pix {
     case 'wyvern':
       drawWyvernRider(d, pal, frame);
       break;
+    case 'dragon':
+      drawDragon(d, frame);
+      break;
   }
   d.p.outlineEdge();
   return d.p;
@@ -847,7 +780,7 @@ export function drawDowned(id: TankId, pal: TeamPalette): Pix {
   src.map((col) => (col === OUTLINE ? col : shade(col, 0.45)));
   const out = new Pix(src.w, src.h);
   if (isFlyerLook(id)) {
-    for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) if (src.get(x, y)) out.set(x, y + 12, src.get(x, y));
+    for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) if (src.get(x, y)) out.set(x, y + 18, src.get(x, y));
     return out;
   }
   // 足元を軸に左へ90度倒す：(dx, dy) → (dy, -dx)
@@ -859,7 +792,7 @@ export function drawDowned(id: TankId, pal: TeamPalette): Pix {
       if (!col) continue;
       const dx = x - OX;
       const dy = y - G;
-      const nx = OX + dy + 20;
+      const nx = OX + dy + 44;
       const ny = G - dx;
       pts.push([nx, ny, col]);
       maxY = Math.max(maxY, ny);
@@ -871,12 +804,17 @@ export function drawDowned(id: TankId, pal: TeamPalette): Pix {
 
 // ---------- 手持ち武器 ----------
 /** 武器キャンバス：原点（手の位置）は (2, 13)。右向き */
+function weaponCanvasW(def: TankDef) {
+  return Math.round((def.barrel.length + 4 * UNIT_SIZE) * RES);
+}
 export function weaponOriginX(def: TankDef) {
-  return 2 / ((def.barrel.length + 4) * RES);
+  return (2 * UNIT_SIZE) / weaponCanvasW(def);
 }
 export function drawWeapon(def: TankDef, pal: TeamPalette): Pix {
-  const len = def.barrel.length * RES;
-  const d = new Painter((def.barrel.length + 4) * RES, 26);
+  // 武器も UNIT_SIZE 倍で描く（形の座標は等倍の長さで指定）
+  const len = (def.barrel.length / UNIT_SIZE) * RES;
+  const d = new BasePainter(weaponCanvasW(def), Math.round(26 * UNIT_SIZE));
+  d.k = UNIT_SIZE;
   const y = 13;
   const style: BarrelStyle = def.barrelStyle;
   const WOOD = '#9a6236';
@@ -977,7 +915,7 @@ export function drawWeapon(def: TankDef, pal: TeamPalette): Pix {
 export function drawProjectile(kind: 'arrow' | 'blade' | 'axe' | 'rock' | 'bomb' | 'feather'): Pix {
   switch (kind) {
     case 'arrow': {
-      const d = new Painter(28, 10);
+      const d = new BasePainter(28, 10);
       d.fill((s) => s.line(4, 5, 21, 5, 0.6), '#e4d8b8', { flat: true });
       d.fill((s) => s.poly([[20, 2], [27, 5.5], [20, 9]]), '#d8dcec', { gloss: true });
       d.fill((s) => s.poly([[1, 1.5], [8, 5], [1, 5]]), '#e84a3a', { noEdge: true });
@@ -986,7 +924,7 @@ export function drawProjectile(kind: 'arrow' | 'blade' | 'axe' | 'rock' | 'bomb'
       return d.p;
     }
     case 'blade': {
-      const d = new Painter(18, 18);
+      const d = new BasePainter(18, 18);
       d.fill((s) => {
         s.poly([[9, 0], [11, 7], [18, 9], [11, 11], [9, 18], [7, 11], [0, 9], [7, 7]]);
       }, '#c8d0e4', { gloss: true });
@@ -995,21 +933,21 @@ export function drawProjectile(kind: 'arrow' | 'blade' | 'axe' | 'rock' | 'bomb'
       return d.p;
     }
     case 'axe': {
-      const d = new Painter(20, 20);
+      const d = new BasePainter(20, 20);
       d.fill((s) => s.line(3, 17, 14, 6, 1.2), '#9a6236');
       d.fill((s) => s.poly([[10, 3], [17, 1], [19, 8], [13, 10]]), '#b8c0d4', { gloss: true });
       d.p.outlineEdge();
       return d.p;
     }
     case 'rock': {
-      const d = new Painter(18, 16);
+      const d = new BasePainter(18, 16);
       d.fill((s) => s.poly([[3, 4], [9, 1], [16, 4], [17, 11], [10, 15], [2, 12]]), '#8a8a90');
       d.fill((s) => s.ellipse(12, 10, 2, 1.5), '#6a6a70', { flat: true });
       d.p.outlineEdge();
       return d.p;
     }
     case 'bomb': {
-      const d = new Painter(16, 18);
+      const d = new BasePainter(16, 18);
       d.fill((s) => s.ellipse(8, 11, 6.5, 6.5), '#3a3448', { gloss: true });
       d.fill((s) => s.rect(6, 3, 4, 2), '#7a7088');
       d.dot(10, 1, '#ffd84d');
@@ -1018,7 +956,7 @@ export function drawProjectile(kind: 'arrow' | 'blade' | 'axe' | 'rock' | 'bomb'
       return d.p;
     }
     case 'feather': {
-      const d = new Painter(24, 10);
+      const d = new BasePainter(24, 10);
       d.fill((s) => s.poly([[1, 5], [8, 1], [20, 3], [23, 5], [20, 7], [8, 9]]), '#f2ecdc');
       d.fill((s) => s.line(1, 5, 22, 5, 0.5), '#c8a060', { flat: true });
       d.p.outlineEdge();

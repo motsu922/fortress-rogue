@@ -5,19 +5,47 @@ type RGB = [number, number, number];
 
 const hex = (n: number): RGB => [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 
-/** 材質ごとの3段階パレット（ドット絵の質感） */
+/** 材質ごとのパレット [基本, 明, 暗, 最暗（ひび・継ぎ目）]。自然な土と岩の暖色系 */
 const PAL: Record<number, RGB[]> = {
-  [Material.Grass]: [hex(0x3f8f3a), hex(0x56b04a), hex(0x2f6e2f)],
-  [Material.Dirt]: [hex(0x8a5a36), hex(0x9e6a40), hex(0x6f4529)],
-  [Material.Rock]: [hex(0x6b6f7d), hex(0x83889a), hex(0x4f5260)],
-  [Material.Sand]: [hex(0xc9a66b), hex(0xdcbb80), hex(0xa98852)],
-  [Material.Wood]: [hex(0x9a6432), hex(0xb87c40), hex(0x6a4020)],
-  [Material.Shield]: [hex(0x3ab8d8), hex(0x7af0ff), hex(0x2a7aa0)],
+  [Material.Grass]: [hex(0x5aa83a), hex(0x7cc84a), hex(0x3e8030), hex(0x2a5a24)],
+  [Material.Dirt]: [hex(0xb06a3a), hex(0xc8844a), hex(0x8a4e2a), hex(0x52281a)],
+  [Material.Rock]: [hex(0x8c7a6c), hex(0xaa9888), hex(0x6a5a4e), hex(0x3a2e26)],
+  [Material.Sand]: [hex(0xd4aa6a), hex(0xe8c486), hex(0xb08850), hex(0x7a5a34)],
+  [Material.Wood]: [hex(0x9a6432), hex(0xb87c40), hex(0x6a4020), hex(0x3a2210)],
+  [Material.Shield]: [hex(0x3ab8d8), hex(0x7af0ff), hex(0x2a7aa0), hex(0x1a4a70)],
 };
-const GRASS_TOP = hex(0xa6e85c);
-const GRASS_TOP2 = hex(0x7ccf4e);
-const EDGE_DARK = hex(0x22160f);
-const ROCK_EDGE = hex(0x2a2b33);
+const GRASS_TOP = hex(0xa8e060);
+const EDGE_DARK = hex(0x2a1810);
+const ROCK_EDGE = hex(0x2a221c);
+
+/** ボロノイ（石・土の塊）：最も近い種点の番号と、境界までの近さ */
+function cellular(x: number, y: number, sx: number, sy: number): { id: number; edge: number; dx: number; dy: number } {
+  const cx = Math.floor(x / sx);
+  const cy = Math.floor(y / sy);
+  let d1 = Infinity;
+  let d2 = Infinity;
+  let id = 0;
+  let bdx = 0;
+  let bdy = 0;
+  for (let j = -1; j <= 1; j++)
+    for (let i = -1; i <= 1; i++) {
+      const gx = cx + i;
+      const gy = cy + j;
+      const px = (gx + 0.15 + hash2(gx, gy * 7 + 1) * 0.7) * sx;
+      const py = (gy + 0.15 + hash2(gx * 5 + 3, gy) * 0.7) * sy;
+      const dx = (x + 0.5 - px) / sx;
+      const dy = (y + 0.5 - py) / sy;
+      const d = dx * dx + dy * dy;
+      if (d < d1) {
+        d2 = d1;
+        d1 = d;
+        id = gx * 92821 + gy * 68917;
+        bdx = dx;
+        bdy = dy;
+      } else if (d < d2) d2 = d;
+    }
+  return { id, edge: Math.sqrt(d2) - Math.sqrt(d1), dx: bdx, dy: bdy };
+}
 
 function hash2(x: number, y: number): number {
   let h = Math.imul(x, 374761393) + Math.imul(y, 668265263);
@@ -72,61 +100,70 @@ export class TerrainPainter {
     const d = img.data;
     const cells = t.cells;
     const W = t.width;
-    for (let y = y0; y < y1; y++) {
-      for (let x = x0; x < x1; x++) {
+    for (let x = x0; x < x1; x++) {
+      // 地表からの深さ（上に続く固体セルの数、最大48）
+      let depth = 0;
+      for (let yy = y0 - 1; yy >= 0 && depth < 48 && cells[yy * W + x] !== 0; yy--) depth++;
+      for (let y = y0; y < y1; y++) {
         const m = cells[y * W + x];
         const o = ((y - y0) * w + (x - x0)) * 4;
         if (m === 0) {
           d[o + 3] = 0;
+          depth = 0;
           continue;
         }
-        const up = y > 0 ? cells[(y - 1) * W + x] : 0;
-        const up2 = y > 1 ? cells[(y - 2) * W + x] : 0;
+        const up = depth;
+        depth = Math.min(48, depth + 1);
         const down = y < t.height - 1 ? cells[(y + 1) * W + x] : 0;
         const left = x > 0 ? cells[y * W + x - 1] : 0;
         const right = x < W - 1 ? cells[y * W + x + 1] : 0;
-        let c: RGB;
         const pal = PAL[m] ?? PAL[Material.Dirt];
+        let c: RGB;
         if (m === Material.Rock) {
-          // 岩はブロック状の模様
-          const hb = hash2(Math.floor(x / 4) + (Math.floor(y / 3) % 2) * 2, Math.floor(y / 3));
-          const hp = hash2(x, y);
-          c = hb > 0.66 ? pal[1] : hb < 0.22 ? pal[2] : pal[0];
-          if (hp > 0.93) c = pal[2];
-          if (y % 3 === 0 && hash2(Math.floor(x / 4), y) > 0.5) c = pal[2];
+          // 積み重なった石：継ぎ目は暗く、石の上側は明るい
+          const v = cellular(x, y, 11, 8);
+          const tone = hash2(v.id, 3);
+          c = tone > 0.66 ? pal[1] : tone < 0.25 ? pal[2] : pal[0];
+          if (v.edge < 0.09) c = pal[3];
+          else if (v.edge < 0.2 && v.dy < 0) c = pal[1];
+          else if (v.edge < 0.2 && v.dy > 0) c = pal[2];
+          else if (hash2(x, y) > 0.96) c = pal[2];
         } else if (m === Material.Shield) {
-          // エネルギー防壁：横縞のパネル
           c = y % 4 === 0 ? pal[1] : x % 6 === 0 ? pal[2] : pal[0];
         } else if (m === Material.Wood) {
-          // 板張り：縦の継ぎ目と木目
           c = x % 7 === 0 ? pal[2] : (y + Math.floor(x / 7)) % 3 === 0 ? pal[1] : pal[0];
         } else if (m === Material.Grass) {
+          // 草：表面は明るい葉先、下へ行くほど濃く、ところどころ土へ垂れる
           const hp = hash2(x, y);
-          c = hp > 0.75 ? pal[1] : hp < 0.15 ? pal[2] : pal[0];
-          if (up === 0) c = GRASS_TOP;
-          else if (up2 === 0 && hp > 0.35) c = GRASS_TOP2;
+          c = up < 1 ? GRASS_TOP : up < 2 ? (hp > 0.4 ? pal[1] : GRASS_TOP) : hp > 0.8 ? pal[1] : hp < 0.2 ? pal[2] : pal[0];
+          if (up >= 3 && hash2(x, 11) > 0.5) c = pal[2];
         } else {
-          const hp = hash2(x, y);
-          const hb = hash2(Math.floor(x / 3), Math.floor(y / 2));
-          c = hp > 0.88 ? pal[1] : hp < 0.1 || hb < 0.12 ? pal[2] : pal[0];
-          // 深さで少し暗く
-          if (up === 0 && m === Material.Dirt) c = pal[1];
+          // 土：ごろごろした塊。塊の境目はひび、左上が明るい
+          const v = cellular(x, y, 7, 5);
+          const tone = hash2(v.id, 9);
+          c = tone > 0.7 ? pal[1] : tone < 0.3 ? pal[2] : pal[0];
+          if (v.edge < 0.12) c = pal[3];
+          else if (v.edge < 0.3 && v.dx + v.dy < -0.2) c = pal[1];
+          else if (hash2(x, y) > 0.97) c = pal[3];
+          // 草の根元（草の真下の土）は草が少し垂れる
+          if (up <= 3 && y > 0 && cells[(y - up) * W + x] === Material.Grass && hash2(x, 5) > 0.55 - up * 0.1) c = PAL[Material.Grass][2];
+          if (up === 0) c = pal[1]; // 露出した土の上縁
         }
         let rr = c[0];
         let gg = c[1];
         let bb = c[2];
-        const edge = down === 0 || left === 0 || right === 0 || (up === 0 && m !== Material.Grass);
+        const edge = down === 0 || left === 0 || right === 0 || (up === 0 && m !== Material.Grass && m !== Material.Dirt);
         if (edge) {
           const e = m === Material.Rock ? ROCK_EDGE : EDGE_DARK;
           rr = e[0];
           gg = e[1];
           bb = e[2];
         }
-        // 縦方向の大きなグラデーション（奥行き感）
-        const shade = 1 - Math.min(0.28, (y / t.height) * 0.3);
-        const s = this.scorch[y * W + x] / 255;
-        const k = shade * (1 - s * 0.75);
-        d[o] = rr * k + s * 18;
+        // 地表から深いほど暗く（洞窟の奥行き）
+        const shade = 1 - Math.min(0.38, Math.max(0, up - 10) * 0.012);
+        const sc = this.scorch[y * W + x] / 255;
+        const k = shade * (1 - sc * 0.75);
+        d[o] = rr * k + sc * 18;
         d[o + 1] = gg * k;
         d[o + 2] = bb * k;
         d[o + 3] = 255;
