@@ -8,6 +8,7 @@ export const Material = {
   Rock: 3,
   Sand: 4,
   Wood: 5,
+  Shield: 6,
 } as const;
 
 /** 窪みの形状パラメータ（地形破壊の見た目＝当たり判定） */
@@ -87,7 +88,7 @@ export class Terrain {
 
   /** 円形を基本とした破壊。形状は武器ごとに指定。rockPower未満の距離比でのみ岩を削る。 */
   carve(cx: number, cy: number, radius: number, shape: CraterShape = 'circle', rockPower = 1): CarveResult {
-    const result: CarveResult = { removed: 0, removedByMaterial: [0, 0, 0, 0, 0, 0], bounds: null };
+    const result: CarveResult = { removed: 0, removedByMaterial: [0, 0, 0, 0, 0, 0, 0], bounds: null };
     if (radius <= 0) return result;
     // 形状ごとに「セルの正規化距離 d（≤1で除去）」を返す関数を用意する
     let rx: number;
@@ -191,7 +192,7 @@ export class Terrain {
           for (let k = 0; k < run; k++) {
             const idx = (y + k) * W + x;
             const m = this.cells[idx];
-            if (m === Material.Rock || m === Material.Wood) continue;
+            if (m === Material.Rock || m === Material.Wood || m === Material.Shield) continue;
             this.cells[idx] = Material.Empty;
             result.removed++;
             result.removedByMaterial[m]++;
@@ -216,7 +217,7 @@ export class Terrain {
             for (let y = sx; y < sn - K; y++) {
               const idx = y * W + x;
               const m = this.cells[idx];
-              if (m === Material.Rock) break;
+              if (m === Material.Rock || m === Material.Shield) break;
               if (m === Material.Empty) continue;
               // 下に3段以上の空洞がある張り出し（屋根・橋）は崩さない（1〜2段の隙間は縁のギザギザとみなす）
               if (
@@ -237,6 +238,29 @@ export class Terrain {
       }
       if (!changed) break;
     }
+  }
+
+  /**
+   * 防壁を建てる：x を中心に幅 w、地表から高さ h。avoid の矩形（戦車）とは重ならないようにする。
+   * @returns 追加したセル数
+   */
+  addWall(cx: number, groundY: number, w: number, h: number, avoid: Rect[]): number {
+    let added = 0;
+    const x0 = Math.round(cx - w / 2);
+    for (let x = x0; x < x0 + w; x++) {
+      if (x < 0 || x >= this.width) continue;
+      // 各列の地表から上へ
+      const g = this.firstSolidBelow(x, Math.max(0, groundY - 12));
+      const base = g < 0 ? groundY : Math.min(g, groundY + 8);
+      for (let y = base - 1; y >= base - h && y >= 0; y--) {
+        if (this.cells[y * this.width + x] !== Material.Empty) continue;
+        if (avoid.some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)) continue;
+        this.cells[y * this.width + x] = Material.Shield;
+        added++;
+      }
+    }
+    if (added > 0) this.markDirty({ x: x0 - 1, y: groundY - h - 2, w: w + 2, h: h + 12 });
+    return added;
   }
 
   markDirty(r: Rect): void {

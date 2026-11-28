@@ -68,18 +68,19 @@ export class SelectScene extends Phaser.Scene {
 
     // 機体（3x3）
     TANK_LIST.forEach((def, i) => {
-      const x = 24 + (i % 3) * 152;
-      const y = 172 + Math.floor(i / 3) * 90;
+      const x = 24 + (i % 5) * 124;
+      const y = 172 + Math.floor(i / 5) * 90;
       const g = this.add.graphics();
       this.tankCards.push({ g, id: def.id, x, y });
       const owned = !!save.tanks[def.id];
-      const img = this.add.image(x + 72, y + 54, tankTextureKey(def.id, 0, 0)).setOrigin(0.5, 1).setScale(2);
+      const img = this.add.image(x + 59, y + 56, tankTextureKey(def.id, 0, 0)).setOrigin(0.5, 1).setScale(2);
       if (!owned) img.setTint(0x000000).setAlpha(0.6);
-      textJP(this, x + 72, y + 60, owned ? def.name : '？？？', 11, owned ? COLORS.text : COLORS.dim).setOrigin(0.5, 0);
-      textPX(this, x + 6, y + 6, def.rarity, 8, RARITY_COLOR[def.rarity]);
+      textJP(this, x + 59, y + 62, owned ? def.name : '？？？', 10, owned ? COLORS.text : COLORS.dim).setOrigin(0.5, 0);
+      textPX(this, x + 5, y + 5, def.rarity, 7, RARITY_COLOR[def.rarity]);
+      textJP(this, x + 113, y + 3, def.role, 9, COLORS.dim).setOrigin(1, 0);
       const lb = limitBreakOf(save.tanks[def.id]);
-      if (lb > 0) textPX(this, x + 138, y + 6, `+${lb}`, 8, COLORS.yellow).setOrigin(1, 0);
-      const zone = this.add.zone(x + 72, y + 42, 144, 84).setInteractive({ useHandCursor: owned });
+      if (lb > 0) textPX(this, x + 113, y + 16, `+${lb}`, 7, COLORS.yellow).setOrigin(1, 0);
+      const zone = this.add.zone(x + 59, y + 42, 118, 84).setInteractive({ useHandCursor: owned });
       zone.on('pointerdown', () => {
         if (!owned) return;
         audio.resume();
@@ -201,9 +202,9 @@ export class SelectScene extends Phaser.Scene {
       const col = RARITY_COLOR[TANKS[c.id].rarity];
       c.g.clear();
       c.g.fillStyle(sel ? 0x1c2446 : 0x0f1226, owned ? 0.92 : 0.6);
-      c.g.fillRoundedRect(c.x, c.y, 144, 84, 6);
+      c.g.fillRoundedRect(c.x, c.y, 118, 84, 6);
       c.g.lineStyle(2, sel ? col : owned ? COLORS.line : 0x1a1e30, 1);
-      c.g.strokeRoundedRect(c.x, c.y, 144, 84, 6);
+      c.g.strokeRoundedRect(c.x, c.y, 118, 84, 6);
       c.g.setDepth(-1);
     }
     for (const c of this.pilotCards) {
@@ -280,9 +281,9 @@ export class SelectScene extends Phaser.Scene {
     const tlb = limitBreakOf(save.tanks[tank.id]);
     const plb = pilot ? limitBreakOf(save.pilots[pilot.id]) : 0;
     const eff = effectiveTankDef(tank.id, pilot?.id, tlb, plb);
-    const x0 = 486;
+    const x0 = 652;
     const y0 = 172;
-    const W = 778;
+    const W = 612;
     const H = 264;
     const col = RARITY_COLOR[tank.rarity];
     const g = this.add.graphics();
@@ -291,26 +292,27 @@ export class SelectScene extends Phaser.Scene {
     g.lineStyle(2, col, 0.9);
     g.strokeRoundedRect(x0, y0, W, H, 8);
     g.fillStyle(col, 0.12);
-    g.fillRect(x0 + 2, y0 + 2, 250, H - 4);
+    g.fillRect(x0 + 2, y0 + 2, 190, H - 4);
     d.add(g);
     // 機体プレビュー（整数倍拡大）
-    const px = x0 + 126;
-    const py = y0 + 120;
-    d.add(this.add.image(px + tank.barrel.pivotX * 4, py + tank.barrel.pivotY * 4, barrelTextureKey(tank.id, 0)).setOrigin(1 / (tank.barrel.length + 2), 0.5).setScale(4).setRotation(-0.55));
-    d.add(this.add.image(px, py, tankTextureKey(tank.id, 0, 0)).setOrigin(0.5, 1).setScale(4));
-    d.add(textPX(this, x0 + 12, y0 + 10, tank.rarity, 12, col));
-    d.add(textJP(this, px, y0 + 132, tank.name, 20, col).setOrigin(0.5, 0));
-    d.add(textPX(this, px, y0 + 160, `${tank.nameEn}${tlb ? `  +${tlb}` : ''}`, 9, COLORS.dim).setOrigin(0.5, 0));
-    d.add(textJP(this, px, y0 + 178, tank.description, 12, COLORS.dim, { wordWrap: { width: 230, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
+    const px = x0 + 96;
+    const py = y0 + 104;
+    d.add(this.add.image(px + tank.barrel.pivotX * 3, py + tank.barrel.pivotY * 3, barrelTextureKey(tank.id, 0)).setOrigin(1 / (tank.barrel.length + 2), 0.5).setScale(3).setRotation(-0.55));
+    d.add(this.add.image(px, py, tankTextureKey(tank.id, 0, 0)).setOrigin(0.5, 1).setScale(3));
+    d.add(textPX(this, x0 + 10, y0 + 10, tank.rarity, 11, col));
+    d.add(textJP(this, x0 + 182, y0 + 10, tank.role, 12, COLORS.text).setOrigin(1, 0));
+    d.add(textJP(this, px, y0 + 112, tank.name, 17, col).setOrigin(0.5, 0));
+    d.add(textPX(this, px, y0 + 136, `${tank.nameEn}${tlb ? `  +${tlb}` : ''}`, 8, COLORS.dim).setOrigin(0.5, 0));
+    d.add(textJP(this, px, y0 + 152, tank.description, 11, COLORS.dim, { wordWrap: { width: 176, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
 
     // 実効性能（パイロット補正込み）
-    const sx = x0 + 268;
+    const sx = x0 + 204;
     d.add(textJP(this, sx, y0 + 10, '性能（補正込み）', 13, COLORS.dim));
     const row = (k: number, label: string, base: string, val: string, up: boolean) => {
       const yy = y0 + 32 + k * 24;
       d.add(textJP(this, sx, yy, label, 15, COLORS.text));
-      d.add(textPX(this, sx + 168, yy + 3, val, 11, up ? COLORS.green : COLORS.text).setOrigin(1, 0));
-      if (up) d.add(textPX(this, sx + 172, yy + 5, `(${base})`, 7, COLORS.dim));
+      d.add(textPX(this, sx + 150, yy + 3, val, 11, up ? COLORS.green : COLORS.text).setOrigin(1, 0));
+      if (up) d.add(textPX(this, sx + 153, yy + 5, `(${base})`, 6, COLORS.dim));
     };
     const fmt = (v: number) => v.toFixed(2);
     row(0, 'HP', `${tank.maxHp}`, `${eff.maxHp}`, eff.maxHp > tank.maxHp);
@@ -323,12 +325,12 @@ export class SelectScene extends Phaser.Scene {
     tank.weapons.forEach((wid, k) => {
       const w = WEAPONS[wid];
       d.add(textJP(this, sx, wy + 18 + k * 18, w.name, 13, k === 1 ? COLORS.yellow : COLORS.text));
-      d.add(textPX(this, sx + 168, wy + 21 + k * 18, `D${Math.round(DEFAULT_DELAYS[w.delayKey] * (eff.weaponDelayMult ?? 1) * eff.delayMult)}`, 8, COLORS.yellow).setOrigin(1, 0));
+      d.add(textPX(this, sx + 150, wy + 21 + k * 18, `D${Math.round(DEFAULT_DELAYS[w.delayKey] * (eff.weaponDelayMult ?? 1) * eff.delayMult)}`, 8, COLORS.yellow).setOrigin(1, 0));
     });
-    d.add(textJP(this, sx, y0 + 230, `特性【${tank.trait.name}】${tank.trait.text}`, 11, COLORS.text, { wordWrap: { width: 250, useAdvancedWrap: true } }));
+    d.add(textJP(this, sx, y0 + 228, `特性【${tank.trait.name}】${tank.trait.text}`, 10, COLORS.text, { wordWrap: { width: 205, useAdvancedWrap: true } }));
 
     // パイロット
-    const pxx = x0 + 650;
+    const pxx = x0 + 518;
     const pg = this.add.graphics();
     const pcol = pilot ? RARITY_COLOR[pilot.rarity] : COLORS.line;
     pg.fillStyle(0x0a0d1e, 1);
@@ -342,8 +344,8 @@ export class SelectScene extends Phaser.Scene {
       d.add(textJP(this, pxx, y0 + 122, `${pilot.name}${plb ? ` +${plb}` : ''}`, 18, pcol).setOrigin(0.5, 0));
       d.add(textJP(this, pxx, y0 + 146, pilot.title, 12, COLORS.dim).setOrigin(0.5, 0));
       d.add(textJP(this, pxx, y0 + 166, `【${pilot.skillName}】`, 13, COLORS.text).setOrigin(0.5, 0));
-      d.add(textJP(this, pxx, y0 + 186, pilot.skillText, 12, COLORS.green, { wordWrap: { width: 230, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
-      d.add(textJP(this, pxx, y0 + 222, `「${pilot.quote}」`, 11, COLORS.dim, { wordWrap: { width: 230, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
+      d.add(textJP(this, pxx, y0 + 186, pilot.skillText, 12, COLORS.green, { wordWrap: { width: 170, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
+      d.add(textJP(this, pxx, y0 + 222, `「${pilot.quote}」`, 11, COLORS.dim, { wordWrap: { width: 170, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
     } else {
       d.add(textJP(this, pxx, y0 + 64, '空席', 18, COLORS.dim).setOrigin(0.5));
       d.add(textJP(this, pxx, y0 + 130, 'パイロットなし', 15, COLORS.dim).setOrigin(0.5, 0));

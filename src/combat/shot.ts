@@ -41,7 +41,11 @@ export function advanceProjectiles(
     }
     if (col) {
       p.alive = false;
-      result.impacts.push({ projectile: p, collision: col });
+      const spawned = col.kind !== 'out' ? (behavior.onImpact?.(p, col, { weapon, allocId }) ?? null) : null;
+      if (spawned) {
+        result.spawned.push({ parent: p, children: spawned });
+        next.push(...spawned);
+      } else result.impacts.push({ projectile: p, collision: col });
       continue;
     }
     const replaced = behavior.afterStep?.(p, { weapon, allocId }) ?? null;

@@ -14,7 +14,7 @@ import type { TankDef } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import type { WarheadDef, WeaponDef } from '../data/weapons';
 import type { Collision, HitboxView, PhysicsEnv, Projectile } from '../physics/projectile';
-import { dropToGround, moveStep, settleStep, startJump } from '../physics/tankBody';
+import { dropToGround, hoverMove, hoverStep, moveStep, settleStep, startJump } from '../physics/tankBody';
 import { generateTerrain } from '../terrain/generate';
 import type { Terrain } from '../terrain/terrain';
 import { forecast, pickNext } from '../turn/delayQueue';
@@ -188,6 +188,11 @@ export class Battle {
         stats: { damageDealt: 0, damageTaken: 0, shots: 0, hits: 0, perfectHits: 0, terrainDestroyed: 0, kills: 0 },
       };
       dropToGround(t, this.terrain);
+      // 飛行ユニットは地表から浮いた高度で出撃
+      if (def.flying) {
+        t.y = Math.max(30, t.y - (def.hoverHeight ?? 60));
+        t.grounded = true;
+      }
       this.tanks.push(t);
     });
     this.wind = this.rng.int(-5, 5);
@@ -226,7 +231,7 @@ export class Battle {
   /** 攻撃者の実効火力（闘志：HP半分以下で上昇） */
   firepowerOf(owner: TankState): number {
     const d = this.defOf(owner);
-    return d.firepower * (d.berserk && owner.hp <= owner.maxHp / 2 ? d.berserk : 1);
+    return d.firepower * (d.berserk && owner.hp <= owner.maxHp / 2 ? d.berserk : 1) * (owner.buff?.attack ?? 1);
   }
 
   /**
@@ -237,7 +242,16 @@ export class Battle {
     const tdef = this.defOf(target);
     const r = computeHit({ id: target.id, x: target.x, y: target.y, facing: target.facing, def: tdef }, { x, y, directTankId }, wh, this.firepowerOf(owner), this.hitTableFor(owner));
     if (!r) return null;
-    const taken = r.hitType === 'direct' || r.hitType === 'weak' ? (tdef.directTakenMult ?? 1) : (tdef.blastTakenMult ?? 1);
+    let taken = r.hitType === 'direct' || r.hitType === 'weak' ? (tdef.directTakenMult ?? 1) : (tdef.blastTakenMult ?? 1);
+    // 守護：近くに味方のガーディアンがいれば軽減（自分自身は対象外）
+    for (const g of this.tanks) {
+      const gd = this.defOf(g).auraGuard;
+      if (!gd || !g.alive || g.id === target.id || g.team !== target.team) continue;
+      if (Math.abs(g.x - target.x) <= gd.radius && Math.abs(g.y - target.y) <= gd.radius) {
+        taken *= gd.mult;
+        break;
+      }
+    }
     const damage = Math.round(r.damage * taken);
     return damage > 0 ? { ...r, damage } : null;
   }
@@ -303,7 +317,7 @@ export class Battle {
         break;
       case 'jump': {
         // 地上にいて、移動力が残っているときだけ跳べる（移動力を消費＝ディレイ加算）
-        if (!t.grounded || def.moveRange - t.moveUsed < JUMP_COST_PX) return false;
+        if (def.flying || !t.grounded || def.moveRange - t.moveUsed < JUMP_COST_PX) return false;
         // 移動入力中ならその方向へ、入力が無ければ真上へ跳ぶ。移動入力は保持し、着地後も移動を続ける
         const k = def.jumpMult ?? 1;
         const dir = this.moveInput;
@@ -353,11 +367,22 @@ export class Battle {
       const remaining = def.moveRange - a.moveUsed;
       if (remaining > 0) {
         const speed = Math.min(def.moveSpeed, remaining / FIXED_DT);
-        a.moveUsed += moveStep(a, this.terrain, this.moveInput, { speed, climbMaxDeg: def.climbMaxDeg }, FIXED_DT);
+        a.moveUsed += def.flying
+          ? hoverMove(a, this.terrain, this.moveInput, speed, FIXED_DT)
+          : moveStep(a, this.terrain, this.moveInput, { speed, climbMaxDeg: def.climbMaxDeg }, FIXED_DT);
       }
     }
     for (const t of this.tanks) {
-      if (!t.alive) continue;
+      const def = this.defOf(t);
+      // 撃墜された飛行ユニットは墜落する（撃破済みなので落下撃破にはしない）
+      if (!t.alive) {
+        if (def.flying && !t.fellOut) settleStep(t, this.terrain, FIXED_DT);
+        continue;
+      }
+      if (def.flying) {
+        hoverStep(t, this.terrain, def.hoverHeight ?? 60, FIXED_DT);
+        continue;
+      }
       const wasGrounded = t.grounded;
       const vy = t.vy;
       if (settleStep(t, this.terrain, FIXED_DT)) this.destroy(t, 'fall');
@@ -448,6 +473,42 @@ export class Battle {
         this.destroy(t, 'hp');
       }
     }
+    this.applySupport(owner, wh, col.x, col.y);
+  }
+
+  /** 修理・鼓舞・防壁の効果（味方＝発射者と同じチーム） */
+  private applySupport(owner: TankState, wh: WarheadDef, x: number, y: number): void {
+    const near = (t: TankState, r: number) => Math.hypot(t.x - x, t.y - 8 - y) <= r;
+    if (wh.heal) {
+      for (const t of this.tanks) {
+        if (!t.alive || t.team !== owner.team || !near(t, wh.heal.radius)) continue;
+        const amount = Math.min(t.maxHp - t.hp, wh.heal.amount);
+        if (amount <= 0) continue;
+        t.hp += amount;
+        this.emit({ type: 'heal', tick: this.tick, unitId: t.id, sourceId: owner.id, amount, hpAfter: t.hp, x: t.x, y: t.y });
+      }
+    }
+    if (wh.buff) {
+      for (const t of this.tanks) {
+        if (!t.alive || t.team !== owner.team || !near(t, wh.buff.radius)) continue;
+        this.giveBuff(t, owner, wh.buff.attack, wh.buff.actions);
+      }
+    }
+    if (wh.wall) {
+      const avoid = this.tanks.filter((t) => t.alive).map((t) => {
+        const d = this.defOf(t);
+        return { x: Math.floor(t.x - d.hitbox.w / 2) - 2, y: Math.floor(t.y - d.hitbox.h) - 2, w: d.hitbox.w + 4, h: d.hitbox.h + 3 };
+      });
+      const cells = this.terrain.addWall(x, Math.round(y), wh.wall.w, wh.wall.h, avoid);
+      this.emit({ type: 'wall', tick: this.tick, x, y, w: wh.wall.w, h: wh.wall.h, cells });
+    }
+  }
+
+  private giveBuff(t: TankState, source: TankState, attack: number, actions: number): void {
+    // 強い方を残し、回数は長い方
+    const cur = t.buff;
+    t.buff = { attack: Math.max(attack, cur?.attack ?? 1), actions: Math.max(actions, cur?.actions ?? 0) };
+    this.emit({ type: 'buff', tick: this.tick, unitId: t.id, sourceId: source.id, attack: t.buff.attack, actions: t.buff.actions });
   }
 
   private destroy(t: TankState, cause: 'hp' | 'fall'): void {
@@ -468,6 +529,8 @@ export class Battle {
     if (t) {
       const delay = this.delayFor(t, this.actionFired);
       t.nextTime += delay;
+      // 攻撃強化は射撃するたびに1回分消費
+      if (this.actionFired && t.buff && --t.buff.actions <= 0) t.buff = undefined;
       t.lastActSeq = ++this.actSeq;
       this.emit({ type: 'turnEnd', tick: this.tick, unitId: t.id, delay, nextTime: t.nextTime, fired: this.actionFired });
     }
@@ -497,6 +560,19 @@ export class Battle {
     this.moveInput = 0;
     this.actionFired = false;
     this.phase = 'aiming';
+    // 手番開始時の特性：応急修理・号令
+    const def = this.defOf(t);
+    if (def.regen && t.hp < t.maxHp) {
+      const amount = Math.min(t.maxHp - t.hp, Math.round(t.maxHp * def.regen));
+      t.hp += amount;
+      this.emit({ type: 'heal', tick: this.tick, unitId: t.id, sourceId: t.id, amount, hpAfter: t.hp, x: t.x, y: t.y });
+    }
+    if (def.rallyAura) {
+      for (const o of this.tanks) {
+        if (!o.alive || o.team !== t.team || o.id === t.id) continue;
+        if (Math.abs(o.x - t.x) <= def.rallyAura.radius && Math.abs(o.y - t.y) <= def.rallyAura.radius) this.giveBuff(o, t, def.rallyAura.attack, 1);
+      }
+    }
     this.emit({ type: 'turnStart', tick: this.tick, unitId: t.id, wind: this.wind, turn: this.turn });
   }
 

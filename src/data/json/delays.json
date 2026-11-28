@@ -13,5 +13,8 @@
   "railShot": 270,
   "thunderShot": 300,
   "meteorShot": 330,
+  "wallShot": 240,
+  "supportShot": 250,
+  "airstrikeShot": 380,
   "movePerPx": 0.6
 }

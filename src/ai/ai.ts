@@ -10,7 +10,7 @@ import { WEAPONS } from '../data/weapons';
 import type { WeaponId } from '../data/weapons';
 import type { TankDef } from '../data/tanks';
 import type { PhysicsEnv, Projectile } from '../physics/projectile';
-import { moveStep, settleStep } from '../physics/tankBody';
+import { hoverMove, hoverStep, moveStep, settleStep } from '../physics/tankBody';
 import type { Terrain } from '../terrain/terrain';
 
 export interface AiProfile {
@@ -100,6 +100,16 @@ export function simulateMove(terrain: Terrain, tank: TankState, targetDx: number
   const limit = Math.min(Math.abs(targetDx), def.moveRange - tank.moveUsed);
   let moved = 0;
   let stuck = 0;
+  if (def.flying) {
+    // 飛行ユニット：浮遊移動（落下しない）
+    for (let i = 0; i < 4000 && moved < limit - 0.01; i++) {
+      const d = hoverMove(b, terrain, dir, Math.min(def.moveSpeed, (limit - moved) / FIXED_DT), FIXED_DT);
+      hoverStep(b, terrain, def.hoverHeight ?? 60, FIXED_DT);
+      moved += d;
+      if (d === 0 && ++stuck > 10) break;
+    }
+    return { x: b.x, y: b.y, ok: true, moved };
+  }
   for (let i = 0; i < 4000 && moved < limit - 0.01; i++) {
     const speed = Math.min(def.moveSpeed, (limit - moved) / FIXED_DT);
     const d = moveStep(b, terrain, dir, { speed, climbMaxDeg: def.climbMaxDeg }, FIXED_DT);
@@ -173,7 +183,22 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       if (d >= t.hp) killBonus += 500;
     }
   }
-  return { score: enemyDmg + killBonus - selfDmg * 1.6, expectedDamage: enemyDmg, selfDamage: selfDmg, impacts };
+  // 支援の価値：回復量（瀕死の味方ほど重視）と攻撃強化
+  let support = 0;
+  for (const im of impacts) {
+    const wh = im.warhead;
+    if (!wh.heal && !wh.buff) continue;
+    for (const t of tanks) {
+      if (!t.alive || t.team !== shooter.team) continue;
+      const dist = Math.hypot(t.x - im.x, t.y - 8 - im.y);
+      if (wh.heal && dist <= wh.heal.radius) {
+        const amount = Math.min(t.maxHp - t.hp, wh.heal.amount);
+        support += amount * (t.hp < t.maxHp * 0.4 ? 1.6 : 1.1);
+      }
+      if (wh.buff && dist <= wh.buff.radius && !(t.buff && t.buff.attack >= wh.buff.attack)) support += 70;
+    }
+  }
+  return { score: enemyDmg + killBonus + support - selfDmg * 1.6, expectedDamage: enemyDmg, selfDamage: selfDmg, impacts };
 }
 
 /** 着弾後に敵が奈落へ落ちるか（地形を複製して実際に削り、落下をシミュレーション） */
@@ -187,6 +212,7 @@ function checkFallKill(battle: Battle, shooter: TankState, impacts: TracedImpact
   let kills = 0;
   let undermined = 0;
   for (const e of battle.enemiesOf(shooter)) {
+    if (battle.defOf(e).flying) continue; // 飛行ユニットは落ちない
     const b = cloneTank(e);
     const y0 = b.y;
     for (let i = 0; i < 480; i++) {
@@ -217,11 +243,15 @@ function searchShots(battle: Battle, shooter: TankState, profile: AiProfile, rng
   const all: (ShotCandidate & { impacts: TracedImpact[] })[] = [];
   const angleJitter = rng.range(0, profile.angleStep);
   for (const weaponId of def.weapons) {
+    // 回復・強化弾は後ろの味方にも撃てるよう、両方向を探索する
+    const wh = WEAPONS[weaponId].warhead;
+    const facings: (1 | -1)[] = wh.heal || wh.buff ? [1, -1] : [facing];
+    for (const fc of facings)
     for (let angle = 8 + angleJitter; angle <= 88; angle += profile.angleStep) {
       for (let power = 25; power <= 100; power += profile.powerStep) {
-        const tr = simulateShot(env, makeProjectile(me, weaponId, angle, power, facing, ws));
+        const tr = simulateShot(env, makeProjectile(me, weaponId, angle, power, fc, ws));
         const ev = evaluateImpacts(battle, me, tanks, tr.impacts);
-        all.push({ weaponId, facing, angle, power, score: ev.score, expectedDamage: ev.expectedDamage, selfDamage: ev.selfDamage, fallKill: false, impacts: tr.impacts });
+        all.push({ weaponId, facing: fc, angle, power, score: ev.score, expectedDamage: ev.expectedDamage, selfDamage: ev.selfDamage, fallKill: false, impacts: tr.impacts });
       }
     }
   }

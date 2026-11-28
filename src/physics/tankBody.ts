@@ -24,7 +24,7 @@ export interface TankBody {
 }
 
 /** 胴体（足元より上の範囲）が地形に食い込むか */
-function bodyBlocked(terrain: Terrain, x: number, y: number, half: number, h: number): boolean {
+export function bodyBlocked(terrain: Terrain, x: number, y: number, half: number, h: number): boolean {
   const ix = Math.floor(x);
   const iy = Math.floor(y);
   for (let r = iy - h + 2; r <= iy - 3; r += 2) {
@@ -196,4 +196,38 @@ export function dropToGround(body: TankBody, terrain: Terrain): void {
   body.grounded = g !== Infinity;
   body.vy = 0;
   updateSlope(body, terrain);
+}
+
+/** 飛行ユニット：真下の地表から hover の高さを保つ目標高度 */
+function hoverTarget(terrain: Terrain, x: number, half: number, hover: number, cur: number): number {
+  let top = Infinity;
+  for (let c = Math.floor(x) - half; c <= Math.floor(x) + half; c += 2) {
+    const g = terrain.firstSolidBelow(c, 0);
+    if (g >= 0) top = Math.min(top, g);
+  }
+  if (top === Infinity) return cur; // 奈落の上：高度を維持
+  return Math.max(30, top - hover);
+}
+
+/** 飛行ユニットの浮遊（落下しない）。常に「接地」扱いで射撃・移動ができる */
+export function hoverStep(body: TankBody, terrain: Terrain, hover: number, dt: number): void {
+  const target = hoverTarget(terrain, body.x, body.halfSpan, hover, body.y);
+  const d = target - body.y;
+  const maxStep = 70 * dt;
+  const step = Math.max(-maxStep, Math.min(maxStep, d));
+  // 上昇・下降中に地形へめり込むなら止まる
+  if (step !== 0 && !bodyBlocked(terrain, body.x, body.y + step, body.halfSpan, body.bodyH ?? 12)) body.y += step;
+  body.vy = 0;
+  body.vx = 0;
+  body.grounded = true;
+  body.slope = 0;
+}
+
+/** 飛行ユニットの水平移動：地形に当たると止まる */
+export function hoverMove(body: TankBody, terrain: Terrain, dir: -1 | 1, speed: number, dt: number): number {
+  const nx = Math.max(body.halfSpan + 1, Math.min(terrain.width - body.halfSpan - 2, body.x + dir * speed * dt));
+  if (nx === body.x || bodyBlocked(terrain, nx, body.y, body.halfSpan, body.bodyH ?? 12)) return 0;
+  const moved = Math.abs(nx - body.x);
+  body.x = nx;
+  return moved;
 }

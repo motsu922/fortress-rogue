@@ -109,6 +109,11 @@ export class TankView {
     g.fillRect(x, y, Math.round((w * this.shownHp) / s.maxHp), 2);
     g.fillStyle(pal.neon, 1);
     g.fillRect(x, y, Math.round((w * s.hp) / s.maxHp), 2);
+    if (s.buff) {
+      // 攻撃強化中：オレンジの▲
+      g.fillStyle(0xffb030, 1);
+      g.fillTriangle(x + w + 2, y + 2, x + w + 8, y + 2, x + w + 5, y - 3);
+    }
     if (active) {
       const t = (Date.now() % 800) / 800;
       const yy = y - 6 - Math.round(Math.sin(t * Math.PI * 2) * 2);

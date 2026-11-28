@@ -120,7 +120,7 @@ test.describe('スマートフォン横画面', () => {
 /** 所持データを事前に用意する（全機体・全パイロット所持） */
 async function ownEverything(page: Page, coins = 1500) {
   await page.addInitScript((coins) => {
-    const tanks = Object.fromEntries(['storm', 'vulcan', 'phantom', 'storm_blaze', 'vulcan_titan', 'phantom_mirage', 'storm_zenith', 'vulcan_meteor', 'phantom_nocturne'].map((k) => [k, 1]));
+    const tanks = Object.fromEntries(['storm', 'vulcan', 'phantom', 'storm_blaze', 'vulcan_titan', 'phantom_mirage', 'storm_zenith', 'vulcan_meteor', 'phantom_nocturne', 'guardian', 'medic', 'commander', 'striker'].map((k) => [k, 1]));
     const pilots = Object.fromEntries(['hal', 'mina', 'gou', 'sora', 'rei', 'kagura', 'jin', 'artemis', 'crow', 'elena'].map((k) => [k, 1]));
     localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({ version: 1, coins, tanks, pilots, pity: { pilot: 0, tank: 0 }, selectedTank: 'storm', selectedPilot: 'hal', totalPulls: 0, battlesWon: 0 }));
   }, coins);
@@ -163,7 +163,7 @@ test('編成：入手済みの機体とパイロットで出撃でき、補正�
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   // 2枠目を選び、ファントム・ノクターン＋クロウを割り当てる
   await tapLogical(page, 24 + 412 + 200, 56 + 52);
-  await tapLogical(page, 24 + 2 * 152 + 72, 172 + 2 * 90 + 42); // ファントム・ノクターン
+  await tapLogical(page, 24 + 3 * 124 + 59, 172 + 1 * 90 + 42); // ファントム・ノクターン（9番目）
   await tapLogical(page, 24 + 8 * 70 + 32, 464 + 32); // クロウ
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'e2e/screenshots/hangar.png' });
@@ -233,7 +233,15 @@ test('角度スライダー：目盛りをタップ・ドラッグした位置�
 
 test('ジャンプ：ボタンで跳び、移動力を消費して着地する', async ({ page }) => {
   await lowQuality(page);
-  await startBattle(page, 'practice', '?speed=2');
+  await page.goto('/?speed=2');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  // 地形を固定（平坦な高台の上）して開始
+  await page.evaluate(() => {
+    const g = (window as unknown as { __game: any }).__game;
+    g.scene.stop('Title');
+    g.scene.start('Battle', { config: { mode: 'practice', team: [{ tankId: 'storm', pilotId: null }], allyControl: 'all', difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'fortress', seed: 11 } });
+  });
+  await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
   await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 60_000 }).toBe(true);
   const state = () =>
     page.evaluate(() => {

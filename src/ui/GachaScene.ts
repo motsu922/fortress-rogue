@@ -107,13 +107,15 @@ export class GachaScene extends Phaser.Scene {
     // SSR ピックアップ表示
     const ssr = b === 'pilot' ? Object.values(PILOTS).filter((p) => p.rarity === 'SSR') : Object.values(TANKS).filter((t) => t.rarity === 'SSR');
     ssr.forEach((it, i) => {
-      const cx = 250 + i * 330;
+      const sp = Math.min(330, 1120 / ssr.length);
+      const cx = 640 + (i - (ssr.length - 1) / 2) * sp;
+      const cw = Math.min(280, sp - 20);
       const cy = 290;
       const g = this.add.graphics();
       g.fillStyle(0x161230, 0.95);
-      g.fillRoundedRect(cx - 140, cy - 120, 280, 250, 10);
+      g.fillRoundedRect(cx - cw / 2, cy - 120, cw, 250, 10);
       g.lineStyle(3, RARITY_COLOR.SSR, 0.9);
-      g.strokeRoundedRect(cx - 140, cy - 120, 280, 250, 10);
+      g.strokeRoundedRect(cx - cw / 2, cy - 120, cw, 250, 10);
       u.add(g);
       const owned = b === 'pilot' ? !!save.pilots[it.id as PilotId] : !!save.tanks[it.id as TankId];
       if (b === 'pilot') u.add(this.add.image(cx, cy - 20, pilotTextureKey(it.id)).setScale(5));
@@ -121,7 +123,7 @@ export class GachaScene extends Phaser.Scene {
       u.add(textJP(this, cx, cy + 70, it.name, 20, RARITY_COLOR.SSR).setOrigin(0.5, 0));
       const sub = b === 'pilot' ? PILOTS[it.id as PilotId].skillText : TANKS[it.id as TankId].role;
       u.add(textJP(this, cx, cy + 98, sub, 13, COLORS.dim).setOrigin(0.5, 0));
-      if (owned) u.add(textPX(this, cx + 132, cy - 112, 'OWNED', 9, COLORS.green).setOrigin(1, 0));
+      if (owned) u.add(textPX(this, cx + cw / 2 - 8, cy - 112, 'OWNED', 9, COLORS.green).setOrigin(1, 0));
     });
 
     const rates = `提供割合  SSR ${(GACHA.rates.SSR * 100).toFixed(0)}% / SR ${(GACHA.rates.SR * 100).toFixed(0)}% / R ${(GACHA.rates.R * 100).toFixed(0)}%   10連はSR以上1枠確定`;

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { registerBlendModes } from '../rendering/blend';
-import { FX_ATLAS, generateFxTextures, generatePilotTextures, generateTankTextures } from '../rendering/sprites';
+import { FX_ATLAS, generateFxTextures, generateMiscTextures, generatePilotTextures, generateTankTextures } from '../rendering/sprites';
 
 /** 起動：ドット絵・エフェクト用テクスチャを生成 */
 export class BootScene extends Phaser.Scene {
@@ -9,7 +9,7 @@ export class BootScene extends Phaser.Scene {
   }
   create() {
     registerBlendModes(this.game);
-    for (const t of [...generateTankTextures(), ...generatePilotTextures()]) this.textures.addCanvas(t.key, t.canvas);
+    for (const t of [...generateTankTextures(), ...generatePilotTextures(), ...generateMiscTextures()]) this.textures.addCanvas(t.key, t.canvas);
     // エフェクト用テクスチャは1枚のアトラスにまとめる（1テクスチャで描画でき、バッチ効率が良い）
     const parts = generateFxTextures();
     const pad = 4;

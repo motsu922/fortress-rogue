@@ -1,10 +1,10 @@
 import type { DelayKey } from './delays';
 
-export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double';
+export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double' | 'bulwark' | 'repair' | 'rally' | 'airstrike';
 /** 地形破壊形状。新しい形状は terrain/terrain.ts の carve に追加する。 */
 export type CraterShape = 'circle' | 'drill' | 'wide';
 /** 弾の振る舞い。新武器（貫通・跳弾・重力弾など）は combat/weaponBehaviors.ts に登録して追加する。 */
-export type BehaviorId = 'standard' | 'split' | 'bounce' | 'pierce' | 'meteor';
+export type BehaviorId = 'standard' | 'split' | 'bounce' | 'pierce' | 'meteor' | 'airstrike';
 
 export interface WarheadDef {
   damage: number;
@@ -15,6 +15,12 @@ export interface WarheadDef {
   rockPower: number;
   /** 雷撃：着弾点から range 内で最も近い敵へ連鎖ダメージ */
   chain?: { range: number; damage: number };
+  /** 修理：着弾点から radius 内の味方のHPを回復 */
+  heal?: { radius: number; amount: number };
+  /** 鼓舞：着弾点から radius 内の味方の攻撃力を actions 回の射撃の間 attack 倍 */
+  buff?: { radius: number; attack: number; actions: number };
+  /** 防壁：着弾点に幅 w・高さ h の壁を建てる */
+  wall?: { w: number; h: number };
 }
 
 export interface SplitDef {
@@ -53,6 +59,8 @@ export interface WeaponDef {
   pierce?: number;
   /** メテオ：最高点で真下へ急降下 */
   meteor?: { dropSpeed: number };
+  /** 空爆：着弾点（信号弾）の上空から爆弾を投下する */
+  airstrike?: { bombs: number; spacing: number; bomb: WarheadDef };
   /** 一斉射：同時に撃つ弾数と、2発目以降の角度・パワーのずれ */
   volley?: { count: number; angleStep: number; powerStep: number };
   fx: WeaponFx;
@@ -228,6 +236,63 @@ const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain'>, Weapo
     volley: { count: 2, angleStep: 1.5, powerStep: -2 },
     warhead: { damage: 230, blastRadius: 28, craterRadius: 16, craterShape: 'circle', rockPower: 0.5 },
     fx: { color: 0xff4d8a, trailColor: 0xff2a6a, explosionScale: 0.9, shake: 6 },
+  },
+  bulwark: {
+    id: 'bulwark',
+    name: '防壁弾',
+    short: 'BULWARK',
+    description: '着弾点に高さ44pxの防壁を建てる。味方の盾にも、敵の射線封じにも使える。',
+    delayKey: 'wallShot',
+    behavior: 'standard',
+    muzzleSpeed: 500,
+    mass: 1.4,
+    gravityScale: 1,
+    windFactor: 0.7,
+    warhead: { damage: 70, blastRadius: 18, craterRadius: 0, craterShape: 'circle', rockPower: 0, wall: { w: 9, h: 44 } },
+    fx: { color: 0x7af0ff, trailColor: 0x40c0ff, explosionScale: 0.6, shake: 4 },
+  },
+  repair: {
+    id: 'repair',
+    name: '修理弾',
+    short: 'REPAIR',
+    description: '着弾点から60px以内の味方のHPを200回復する（敵には効かない）。',
+    delayKey: 'supportShot',
+    behavior: 'standard',
+    muzzleSpeed: 500,
+    mass: 1,
+    gravityScale: 1,
+    windFactor: 0.9,
+    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, heal: { radius: 60, amount: 200 } },
+    fx: { color: 0x6dff8a, trailColor: 0x30d060, explosionScale: 0.5, shake: 0 },
+  },
+  rally: {
+    id: 'rally',
+    name: '鼓舞弾',
+    short: 'RALLY',
+    description: '着弾点から80px以内の味方の攻撃力を、次の2回の射撃まで1.3倍にする。',
+    delayKey: 'supportShot',
+    behavior: 'standard',
+    muzzleSpeed: 500,
+    mass: 1,
+    gravityScale: 1,
+    windFactor: 0.9,
+    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, buff: { radius: 80, attack: 1.3, actions: 2 } },
+    fx: { color: 0xffb030, trailColor: 0xff8a20, explosionScale: 0.5, shake: 0 },
+  },
+  airstrike: {
+    id: 'airstrike',
+    name: '空爆',
+    short: 'AIRSTRIKE',
+    description: '信号弾の着弾点に爆撃機を呼び、上空から爆弾5発を一列に投下する。屋根の下には届きにくい。',
+    delayKey: 'airstrikeShot',
+    behavior: 'airstrike',
+    muzzleSpeed: 520,
+    mass: 0.8,
+    gravityScale: 1,
+    windFactor: 1,
+    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0 },
+    airstrike: { bombs: 5, spacing: 24, bomb: { damage: 150, blastRadius: 30, craterRadius: 17, craterShape: 'circle', rockPower: 0.6 } },
+    fx: { color: 0xff5a3d, trailColor: 0xffffff, explosionScale: 1.1, shake: 9 },
   },
 };
 

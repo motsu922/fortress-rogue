@@ -12,6 +12,7 @@ const PAL: Record<number, RGB[]> = {
   [Material.Rock]: [hex(0x6b6f7d), hex(0x83889a), hex(0x4f5260)],
   [Material.Sand]: [hex(0xc9a66b), hex(0xdcbb80), hex(0xa98852)],
   [Material.Wood]: [hex(0x9a6432), hex(0xb87c40), hex(0x6a4020)],
+  [Material.Shield]: [hex(0x3ab8d8), hex(0x7af0ff), hex(0x2a7aa0)],
 };
 const GRASS_TOP = hex(0xa6e85c);
 const GRASS_TOP2 = hex(0x7ccf4e);
@@ -93,6 +94,9 @@ export class TerrainPainter {
           c = hb > 0.66 ? pal[1] : hb < 0.22 ? pal[2] : pal[0];
           if (hp > 0.93) c = pal[2];
           if (y % 3 === 0 && hash2(Math.floor(x / 4), y) > 0.5) c = pal[2];
+        } else if (m === Material.Shield) {
+          // エネルギー防壁：横縞のパネル
+          c = y % 4 === 0 ? pal[1] : x % 6 === 0 ? pal[2] : pal[0];
         } else if (m === Material.Wood) {
           // 板張り：縦の継ぎ目と木目
           c = x % 7 === 0 ? pal[2] : (y + Math.floor(x / 7)) % 3 === 0 ? pal[1] : pal[0];

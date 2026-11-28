@@ -62,6 +62,8 @@ export interface TankState extends TankBody {
   lastActSeq: number;
   moveUsed: number;
   stats: UnitStats;
+  /** 攻撃力の一時強化（鼓舞・号令）：残り actions 回の射撃まで attack 倍 */
+  buff?: { attack: number; actions: number };
   /** 直前の射撃（HUDの前回マーカー用） */
   lastShot?: { angle: number; power: number };
 }
@@ -116,6 +118,9 @@ export type BattleEvent =
       directTankId?: number;
     }
   | { type: 'projectileLost'; tick: number; projId: number; x: number; y: number }
+  | { type: 'heal'; tick: number; unitId: number; sourceId: number; amount: number; hpAfter: number; x: number; y: number }
+  | { type: 'buff'; tick: number; unitId: number; sourceId: number; attack: number; actions: number }
+  | { type: 'wall'; tick: number; x: number; y: number; w: number; h: number; cells: number }
   | { type: 'jump'; tick: number; unitId: number; x: number; y: number; facing: 1 | -1 }
   | { type: 'land'; tick: number; unitId: number; x: number; y: number; impact: number }
   | { type: 'bounce'; tick: number; projId: number; x: number; y: number; weaponId: WeaponId }

@@ -140,6 +140,24 @@ class AudioEngine {
       this.noise(0.8, 9000, 0.25, 1, 4000, 'highpass', 0.05);
     }
   }
+  heal() {
+    if (!this.ok) return;
+    [660, 880, 1320].forEach((f, i) => this.tone('triangle', f, f, 0.18, 0.08, i * 0.06));
+  }
+  buff() {
+    if (!this.ok) return;
+    [523, 659, 784, 1046].forEach((f, i) => this.tone('square', f, f, 0.1, 0.06, i * 0.05));
+  }
+  wall() {
+    if (!this.ok) return;
+    this.tone('sawtooth', 120, 400, 0.25, 0.12);
+    this.noise(0.2, 3000, 0.15, 1, 800, 'bandpass');
+  }
+  airstrike() {
+    if (!this.ok) return;
+    this.noise(1.2, 400, 0.3, 0.8, 2400, 'bandpass');
+    this.tone('sawtooth', 80, 160, 1.0, 0.08);
+  }
   jump() {
     if (!this.ok) return;
     this.tone('square', 260, 760, 0.14, 0.08);

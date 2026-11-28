@@ -344,6 +344,40 @@ export class Effects {
     }
   }
 
+  heal(x: number, y: number) {
+    this.emit({ tex: 'fx_ring', x, y, life: 0.5, scale: [0.05, 0.5], alpha: [0.9, 0], color: 0x6dff8a, additive: true });
+    for (let i = 0; i < 16 * this.intensity; i++) {
+      this.emit({ tex: 'fx_shell', x: x + rand(-12, 12), y: y + rand(-4, 6), vx: rand(-6, 6), vy: rand(-50, -25), life: rand(0.7, 1.1), scale: [0.8, 0.3], alpha: [1, 0], color: [0xb0ffc0, 0x30d060], additive: true });
+    }
+  }
+
+  buff(x: number, y: number) {
+    this.emit({ tex: 'fx_ring', x, y, life: 0.45, scale: [0.4, 0.05], alpha: [0.9, 0], color: 0xffb030, additive: true });
+    for (let i = 0; i < 12 * this.intensity; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      this.emit({ tex: 'fx_spark', x: x + Math.cos(a) * 16, y: y + Math.sin(a) * 8, vx: 0, vy: rand(-70, -40), life: 0.6, scale: [0.6, 0.2], alpha: [1, 0], color: [0xffe080, 0xff8a20], additive: true, stretch: true });
+    }
+  }
+
+  wallUp(x: number, y: number, h: number) {
+    for (let i = 0; i < 20 * this.intensity; i++) {
+      this.emit({ tex: 'fx_spark', x: x + rand(-6, 6), y: y - rand(0, h), vx: rand(-60, 60), vy: rand(-80, 20), life: rand(0.3, 0.6), drag: 2, scale: [0.5, 0.2], alpha: [1, 0], color: [0xffffff, 0x7af0ff], additive: true, stretch: true });
+    }
+    this.emit({ tex: 'fx_glow', x, y: y - h / 2, life: 0.4, scale: [0.6, 1.4], alpha: [0.8, 0], color: 0x7af0ff, additive: true });
+  }
+
+  flare(x: number, y: number) {
+    this.emit({ tex: 'fx_glow', x, y, life: 1.2, scale: [0.8, 0.3], alpha: [1, 0], color: 0xff3a20, additive: true });
+    for (let i = 0; i < 12; i++) {
+      this.emit({ tex: 'fx_smoke', x: x + rand(-3, 3), y, vx: rand(-5, 5), vy: rand(-40, -20), life: rand(1, 1.8), drag: 0.5, scale: [0.2, 0.7], alpha: [0.6, 0], color: [0xff6040, 0x803020] });
+    }
+  }
+
+  thruster(x: number, y: number) {
+    if (Math.random() > 0.5) return;
+    this.emit({ tex: 'fx_glow', x: x + rand(-2, 2), y: y + rand(-1, 1), vx: rand(-10, 10), vy: rand(20, 50), life: 0.25, scale: [0.22, 0.05], alpha: [0.9, 0], color: [0x9af0ff, 0x4080ff], additive: true, depth: 18 });
+  }
+
   /** ジャンプの踏み切り */
   jumpBurst(x: number, y: number) {
     for (let i = 0; i < 10 * this.intensity; i++) {

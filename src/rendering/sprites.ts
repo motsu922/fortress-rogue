@@ -144,10 +144,93 @@ function drawPhantom(p: PixelCanvas, c: TeamPalette, frame: number) {
   p.rect(20, 16, 3, 2, c.accent);
 }
 
+function drawGuardian(p: PixelCanvas, c: TeamPalette, frame: number) {
+  treads(p, 5, 22, 31, 6, frame, 5);
+  p.rect(4, 13, 30, 9, c.mid);
+  p.hline(4, 33, 13, c.light);
+  p.hline(5, 32, 14, c.hi);
+  p.rect(4, 19, 30, 3, c.dark);
+  for (let x = 8; x < 32; x += 6) p.set(x, 17, c.hi); // リベット
+  // 前面の大盾
+  p.rect(33, 5, 4, 18, c.light);
+  p.rect(34, 5, 2, 18, c.hi);
+  p.hline(33, 36, 4, c.accent);
+  p.rect(32, 9, 1, 10, c.dark);
+  // 小型砲塔とセンサー
+  p.round(14, 8, 12, 6, c.light);
+  p.hline(15, 24, 8, c.hi);
+  p.rect(27, 9, 3, 3, c.accent);
+}
+
+function drawMedic(p: PixelCanvas, c: TeamPalette, frame: number) {
+  treads(p, 8, 23, 25, 5, frame, 4);
+  p.round(7, 12, 25, 11, '#e8ecf4');
+  p.hline(8, 30, 12, '#ffffff');
+  p.rect(7, 20, 25, 3, c.mid);
+  p.hline(7, 31, 22, c.dark);
+  // 赤十字
+  p.rect(18, 14, 2, 6, '#ff4d6a');
+  p.rect(16, 16, 6, 2, '#ff4d6a');
+  // 回転灯とアンテナ
+  p.rect(10, 10, 3, 2, frame ? '#ff4d6a' : '#4dfcff');
+  p.round(22, 9, 8, 4, c.light);
+  p.hline(23, 28, 9, c.hi);
+  for (let y = 5; y < 12; y++) p.set(29, y, METAL_HI);
+}
+
+function drawCommander(p: PixelCanvas, c: TeamPalette, frame: number) {
+  // 装輪式（3つの車輪）
+  for (const wx of [10, 20, 30]) {
+    p.round(wx - 3, 22, 7, 6, TREAD_DARK);
+    p.set(wx, 24 + (frame % 2), WHEEL);
+    p.set(wx, 25 - (frame % 2), WHEEL);
+  }
+  p.rect(6, 14, 29, 8, c.mid);
+  p.hline(6, 34, 14, c.light);
+  p.hline(7, 33, 15, c.hi);
+  p.hline(6, 34, 21, c.dark);
+  p.set(35, 16, c.mid);
+  p.set(35, 17, c.dark);
+  // 指揮アンテナとパラボラ
+  for (let y = 3; y < 14; y++) p.set(9, y, METAL_HI);
+  p.set(9, 2, c.accent);
+  p.round(11, 6, 5, 3, c.light);
+  p.set(13, 5, c.accent);
+  // 砲塔と潜望鏡
+  p.round(18, 10, 11, 5, c.light);
+  p.hline(19, 27, 10, c.hi);
+  p.rect(25, 7, 2, 3, METAL);
+  p.rect(14, 17, 4, 2, c.accent); // 通信ランプ
+}
+
+function drawStriker(p: PixelCanvas, c: TeamPalette, frame: number) {
+  // デルタ翼の戦闘機（右向き）
+  p.rect(8, 20, 27, 4, c.mid);
+  p.hline(9, 34, 20, c.light);
+  p.hline(8, 34, 23, c.dark);
+  p.rect(35, 21, 2, 2, c.light);
+  p.set(37, 22, c.hi);
+  // 主翼
+  for (let i = 0; i < 6; i++) p.hline(12 + i, 26 - i, 24 + Math.min(i, 3), i < 3 ? c.light : c.mid);
+  // 尾翼
+  p.rect(8, 15, 3, 5, c.light);
+  p.hline(8, 10, 15, c.hi);
+  // キャノピー（弱点）
+  p.round(24, 17, 7, 4, c.accent);
+  p.hline(25, 29, 17, '#ffffff');
+  // 噴射口（揺らぐ）
+  p.rect(5, 21, 3, 2, frame ? '#ffe14d' : '#ff9a3d');
+  p.set(4, 21 + (frame % 2), '#ff5a2a');
+}
+
 const DRAWERS: Record<ChassisId, (p: PixelCanvas, c: TeamPalette, frame: number) => void> = {
   storm: drawStorm,
   vulcan: drawVulcan,
   phantom: drawPhantom,
+  guardian: drawGuardian,
+  medic: drawMedic,
+  commander: drawCommander,
+  striker: drawStriker,
 };
 
 type Decorator = (p: PixelCanvas, c: TeamPalette, frame: number) => void;
@@ -392,6 +475,23 @@ function drawPortrait(d: PortraitDef): PixelCanvas {
   }
   p.outline();
   return p;
+}
+
+/** 空爆の爆撃機（演出用のドット絵） */
+export function generateMiscTextures(): GeneratedTexture[] {
+  const p = new PixelCanvas(44, 18);
+  p.rect(4, 7, 34, 5, METAL);
+  p.hline(5, 37, 7, METAL_HI);
+  p.hline(4, 37, 11, METAL_DARK);
+  p.rect(38, 8, 3, 3, METAL);
+  p.set(41, 9, METAL_HI);
+  for (let i = 0; i < 5; i++) p.hline(16 + i, 30 - i, 12 + i, i < 2 ? METAL_HI : METAL); // 主翼
+  for (let i = 0; i < 4; i++) p.hline(14 + i, 26 - i, 6 - i, METAL); // 上側の翼
+  p.rect(4, 2, 3, 5, METAL); // 尾翼
+  p.rect(30, 8, 5, 2, '#7af0ff'); // 窓
+  p.rect(1, 8, 3, 3, '#ff9a3d'); // 噴射
+  p.outline();
+  return [{ key: 'jet', canvas: p.toCanvas() }];
 }
 
 export function generatePilotTextures(): GeneratedTexture[] {

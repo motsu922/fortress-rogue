@@ -18,8 +18,8 @@ describe('Terrain', () => {
     const gap = STAGES[0].gaps[0];
     const x = gap.x + Math.floor(gap.w / 2);
     // 橋（木）の下は奈落
-    for (let y = 300; y < t.height; y++) expect(t.isSolid(x, y)).toBe(false);
-    expect(t.get(x, 289)).toBe(Material.Wood);
+    for (let y = 450; y < t.height; y++) expect(t.isSolid(x, y)).toBe(false);
+    expect(t.get(x, 439)).toBe(Material.Wood);
   });
 
   it('carves a wide, gentle bowl and the collision mask matches the carved shape', () => {

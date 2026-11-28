@@ -16,7 +16,24 @@ export interface WeaponBehavior {
   afterStep?(p: Projectile, ctx: BehaviorContext): Projectile[] | null;
   /** 地形・戦車に衝突した時。true を返すと爆発せず飛び続ける（跳弾など） */
   onCollide?(p: Projectile, col: Collision, env: PhysicsEnv, ctx: BehaviorContext): boolean;
+  /** 着弾時に爆発の代わりに新しい弾を生む（空爆など）。null なら通常の爆発 */
+  onImpact?(p: Projectile, col: Collision, ctx: BehaviorContext): Projectile[] | null;
 }
+
+/** 空爆：信号弾の着弾点の上空から、少しずつ時間差をつけて爆弾を落とす */
+const airstrike: WeaponBehavior = {
+  onImpact(p, col, { weapon, allocId }) {
+    const a = weapon.airstrike;
+    if (!a || p.generation !== 0 || col.kind === 'out') return null;
+    const out: Projectile[] = [];
+    for (let i = 0; i < a.bombs; i++) {
+      const x = col.x + (i - (a.bombs - 1) / 2) * a.spacing;
+      const y = -40 - i * 26;
+      out.push({ id: allocId(), ownerId: p.ownerId, weaponId: p.weaponId, generation: 1, x, y, vx: 0, vy: 160, t: 1, prevVy: 160, warhead: a.bomb, alive: true, windScale: p.windScale });
+    }
+    return out;
+  },
+};
 
 /** 地形の法線（空いている方向）を周囲のセルから推定 */
 export function terrainNormal(env: PhysicsEnv, x: number, y: number): { nx: number; ny: number } {
@@ -99,4 +116,4 @@ const split: WeaponBehavior = {
   },
 };
 
-export const BEHAVIORS: Record<BehaviorId, WeaponBehavior> = { standard, split, bounce, pierce, meteor };
+export const BEHAVIORS: Record<BehaviorId, WeaponBehavior> = { standard, split, bounce, pierce, meteor, airstrike };

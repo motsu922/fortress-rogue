@@ -1,0 +1,146 @@
+import { describe, expect, it } from 'vitest';
+import { planAiAction } from '../src/ai/ai';
+import { simulateShot, spawnShot } from '../src/combat/shot';
+import { Battle } from '../src/core/battle';
+import { Rng } from '../src/core/rng';
+import type { BattleSetup, UnitSetup } from '../src/core/types';
+import { FIXED_DT } from '../src/data/balance';
+import type { TankId } from '../src/data/tanks';
+import { WEAPONS } from '../src/data/weapons';
+import { hoverMove, hoverStep } from '../src/physics/tankBody';
+import { Material, Terrain } from '../src/terrain/terrain';
+
+function setup(mine: TankId[], theirs: TankId[], seed = 3, stageId = 'highland'): BattleSetup {
+  const units: UnitSetup[] = [
+    ...mine.map((tankId, i) => ({ tankId, team: 0, controller: 'human' as const, name: `P${i}` })),
+    ...theirs.map((tankId, i) => ({ tankId, team: 1, controller: 'ai' as const, difficulty: 'normal' as const, name: `E${i}` })),
+  ];
+  return { seed, stageId, mode: 'vsAi', units, stageScale: units.length > 3 ? 1.25 : 1 };
+}
+/** ユニットを指定位置の地面へ置く */
+function place(b: Battle, id: number, x: number) {
+  const t = b.tanks[id];
+  t.x = x;
+  t.y = b.terrain.firstSolidBelow(x, 0);
+  t.grounded = true;
+}
+/** 指定地点で弾頭を炸裂させる（private の resolveImpact を経由） */
+function detonate(b: Battle, ownerId: number, weapon: keyof typeof WEAPONS, x: number, y: number) {
+  const r = b as unknown as { resolveImpact: (p: object, c: object) => void };
+  r.resolveImpact({ id: 999, ownerId, weaponId: weapon, generation: 0, x, y, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: WEAPONS[weapon].warhead, alive: true }, { kind: 'terrain', x, y, prevX: x, prevY: y - 1 });
+}
+
+describe('support roles', () => {
+  it('repair heals allies (not enemies) without exceeding max HP', () => {
+    const b = new Battle(setup(['medic', 'storm'], ['storm']));
+    const [, ally, enemy] = b.tanks;
+    place(b, 1, 300);
+    place(b, 2, 320);
+    ally.hp = 300;
+    enemy.hp = 300;
+    detonate(b, 0, 'repair', 310, ally.y - 4);
+    expect(ally.hp).toBe(500);
+    expect(enemy.hp).toBe(300);
+    ally.hp = ally.maxHp - 50;
+    detonate(b, 0, 'repair', 300, ally.y - 4);
+    expect(ally.hp).toBe(ally.maxHp);
+  });
+
+  it('rally boosts damage for the next 2 shots, then expires', () => {
+    const b = new Battle(setup(['commander', 'storm'], ['storm']));
+    const ally = b.tanks[1];
+    const base = b.firepowerOf(ally);
+    place(b, 1, 300);
+    detonate(b, 0, 'rally', 300, ally.y - 4);
+    expect(b.firepowerOf(ally)).toBeCloseTo(base * 1.3);
+    expect(ally.buff?.actions).toBe(2);
+  });
+
+  it('guardian reduces damage to nearby allies but not to itself', () => {
+    const b = new Battle(setup(['guardian', 'storm'], ['storm']));
+    const [g, ally, enemy] = b.tanks;
+    place(b, 0, 300);
+    place(b, 1, 360);
+    const wh = WEAPONS.normal.warhead;
+    const near = b.hitFor(enemy, ally, ally.x + 2, ally.y - 3, ally.id, wh)!.damage;
+    place(b, 1, 700);
+    const far = b.hitFor(enemy, ally, ally.x + 2, ally.y - 3, ally.id, wh)!.damage;
+    expect(near).toBeLessThan(far * 0.8);
+    const self = b.hitFor(enemy, g, g.x + 2, g.y - 3, g.id, wh)!.damage;
+    expect(self).toBe(Math.round(wh.damage * b.firepowerOf(enemy) * b.defOf(g).armor));
+  });
+
+  it('bulwark builds a shield wall that stops a shell and never traps a tank', () => {
+    const b = new Battle(setup(['guardian'], ['storm']));
+    const me = b.tanks[0];
+    place(b, 0, 300);
+    const gx = 380;
+    const gy = b.terrain.firstSolidBelow(gx, 0);
+    detonate(b, 0, 'bulwark', gx, gy);
+    expect(b.terrain.get(gx, gy - 20)).toBe(Material.Shield);
+    // 自機の矩形内に壁は作られない
+    detonate(b, 0, 'bulwark', me.x, me.y);
+    expect(b.terrain.get(me.x, me.y - 5)).not.toBe(Material.Shield);
+    // 低い弾道の弾は壁で止まる
+    let n = 1;
+    const shot = spawnShot(WEAPONS.normal, gx - 60, gy - 12, 5, 40, 1, 0, 1, () => n++);
+    const r = simulateShot({ terrain: b.terrain, tanks: [], wind: 0 }, shot);
+    expect(Math.abs(r.impacts[0].x - gx)).toBeLessThan(8);
+  });
+
+  it('airstrike: the flare calls bombs that fall from above onto the marked spot', () => {
+    const t = new Terrain(1000, 400);
+    for (let x = 0; x < 1000; x++) for (let y = 300; y < 400; y++) t.set(x, y, Material.Dirt);
+    let n = 1;
+    const r = simulateShot({ terrain: t, tanks: [], wind: 0 }, spawnShot(WEAPONS.airstrike, 100, 299, 45, 60, 1, 0, 1, () => n++), true);
+    expect(r.impacts).toHaveLength(WEAPONS.airstrike.airstrike!.bombs);
+    const xs = r.impacts.map((i) => i.x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(80);
+    expect(r.impacts.every((i) => i.warhead.damage > 0)).toBe(true);
+    // 爆弾は上空（y<0）から落ちてくる
+    expect(r.paths.some((p) => p[0].y < 0)).toBe(true);
+  });
+
+  it('a flying striker hovers above the ground, crosses a chasm and cannot jump', () => {
+    const t = new Terrain(600, 400);
+    for (let x = 0; x < 600; x++) if (x < 250 || x > 350) for (let y = 300; y < 400; y++) t.set(x, y, Material.Dirt);
+    const body = { x: 200, y: 230, vy: 0, grounded: true, slope: 0, halfSpan: 11, fellOut: false, bodyH: 12 };
+    for (let i = 0; i < 120; i++) hoverStep(body, t, 64, FIXED_DT);
+    expect(body.y).toBeCloseTo(236, 0);
+    for (let i = 0; i < 400; i++) {
+      hoverMove(body, t, 1, 90, FIXED_DT);
+      hoverStep(body, t, 64, FIXED_DT);
+    }
+    expect(body.x).toBeGreaterThan(400);
+    expect(body.fellOut).toBe(false);
+    const b = new Battle(setup(['striker'], ['storm']));
+    expect(b.apply({ type: 'jump' })).toBe(false);
+  });
+
+  it('medic regenerates at turn start; commander rallies nearby allies at turn start', () => {
+    const b = new Battle(setup(['medic', 'commander', 'storm'], ['storm', 'storm', 'storm'], 5));
+    const [medic, cmd, storm] = b.tanks;
+    medic.hp = 400;
+    place(b, 2, cmd.x + 30);
+    // 手番を強制的にメディック→コマンダーの順に回す
+    (b as unknown as { activeId: number }).activeId = -1;
+    medic.nextTime = -100;
+    cmd.nextTime = -50;
+    (b as unknown as { startTurn: (f: boolean) => void }).startTurn(false);
+    expect(medic.hp).toBe(400 + Math.round(medic.maxHp * 0.05));
+    medic.nextTime = 10_000;
+    (b as unknown as { startTurn: (f: boolean) => void }).startTurn(false);
+    expect(b.activeId).toBe(cmd.id);
+    expect(storm.buff?.attack).toBeCloseTo(1.1);
+  });
+
+  it('the AI medic repairs a badly damaged ally', () => {
+    const b = new Battle(setup(['storm', 'storm', 'storm'], ['medic', 'storm', 'vulcan'], 7));
+    const medic = b.tanks.find((t) => t.defId === 'medic')!;
+    const ally = b.tanks.find((t) => t.team === medic.team && t.id !== medic.id)!;
+    ally.hp = Math.round(ally.maxHp * 0.15);
+    (b as unknown as { activeId: number }).activeId = medic.id;
+    const plan = planAiAction(b, medic.id, 'hard', new Rng(1), false);
+    expect(plan.shot?.weaponId).toBe('repair');
+  }, 30000);
+});

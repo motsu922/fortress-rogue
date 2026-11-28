@@ -14,6 +14,9 @@ export interface DelayTable {
   railShot: number;
   thunderShot: number;
   meteorShot: number;
+  wallShot: number;
+  supportShot: number;
+  airstrikeShot: number;
   movePerPx: number;
 }
 

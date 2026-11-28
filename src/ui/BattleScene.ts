@@ -6,7 +6,7 @@ import { Battle, PLAYER_TEAM, barrelGeometry } from '../core/battle';
 import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/types';
 import { FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
 import { STAGES, getStage } from '../data/stages';
-import { BASE_TANKS } from '../data/tanks';
+import { BASE_TANKS, SUPPORT_TANKS, TANKS } from '../data/tanks';
 import { limitBreakOf } from '../meta/collection';
 import { save } from '../meta/store';
 import type { TankId } from '../data/tanks';
@@ -27,6 +27,7 @@ const DEBRIS: Record<number, number[]> = {
   [Material.Rock]: [0x6b6f7d, 0x83889a, 0x4f5260],
   [Material.Sand]: [0xc9a66b],
   [Material.Wood]: [0x9a6432, 0xb87c40, 0x6a4020],
+  [Material.Shield]: [0x7af0ff, 0x3ab8d8],
 };
 
 const HUD_TOP = 64;
@@ -103,7 +104,15 @@ export class BattleScene extends Phaser.Scene {
     const seed = cfg.seed ?? (Math.floor(Math.random() * 1e9) >>> 0);
     cfg.seed = seed;
     const stageId = cfg.stageId === 'random' ? STAGES[seed % STAGES.length].id : cfg.stageId;
-    const pick = (i: number): TankId => BASE_TANKS[((seed >>> (i % 10)) + i * 7) % BASE_TANKS.length].id;
+    // 敵の構成：攻撃型を主力に、3台目は支援機（壁・回復・バフ）、4台目は戦闘機か攻撃型
+    const roll = (i: number, n: number) => ((seed >>> (i % 10)) + i * 7) % n;
+    const supports = SUPPORT_TANKS.filter((t) => !t.flying);
+    const pickMember = (i: number, k: number): TankId => {
+      if (k === 2) return supports[roll(i, supports.length)].id;
+      if (k === 3 && roll(i, 2) === 0) return TANKS.striker.id;
+      return BASE_TANKS[roll(i, BASE_TANKS.length)].id;
+    };
+    const pick = (i: number): TankId => BASE_TANKS[roll(i, BASE_TANKS.length)].id;
     // 味方：編成の枠順（練習モードはリーダー1台のみ）
     const members = cfg.mode === 'practice' ? cfg.team.slice(0, 1) : cfg.team;
     const units: UnitSetup[] = members.map((m, i) => ({
@@ -124,7 +133,8 @@ export class BattleScene extends Phaser.Scene {
       teams.forEach((count, ti) => {
         const prefix = teams.length > 1 ? (ti === 0 ? 'A' : 'B') : 'E';
         for (let i = 0; i < count; i++) {
-          units.push({ tankId: pick(++n), team: ti + 1, controller: 'ai', difficulty: cfg.difficulty, name: count > 1 ? `${prefix}${i + 1}` : 'CPU' });
+          n++;
+          units.push({ tankId: count >= 3 ? pickMember(n, i) : pick(n), team: ti + 1, controller: 'ai', difficulty: cfg.difficulty, name: count > 1 ? `${prefix}${i + 1}` : 'CPU' });
         }
       });
     }
@@ -336,7 +346,8 @@ export class BattleScene extends Phaser.Scene {
     this.views.forEach((v, i) => {
       const t = this.battle.tanks[i];
       v.sync(realDt, this.battle.phase === 'aiming' && active?.id === t.id);
-      if (v.moving && t.grounded) this.effects.dust(t.x, t.y, t.facing);
+      if (t.alive && this.battle.defOf(t).flying) this.effects.thruster(t.x - t.facing * 12, t.y - 4);
+      else if (v.moving && t.grounded) this.effects.dust(t.x, t.y, t.facing);
       if (!t.alive && !t.fellOut) this.effects.wreckSmoke(t.x, t.y);
     });
     this.syncProjectiles();
@@ -503,6 +514,14 @@ export class BattleScene extends Phaser.Scene {
     services.bg?.setView((cam.midPoint.x) / W, Math.min(1, Math.max(0, cam.midPoint.y / H)), cam.zoom);
   }
 
+  /** 空爆の爆撃機（演出のみ）：着弾点の上空を横切る */
+  private flyBomber(x: number) {
+    const y = Math.max(-150, this.cameras.main.worldView.y + 20);
+    const plane = this.add.image(x - 400, y, 'jet').setDepth(80).setScale(1.5);
+    const glow = this.add.image(x - 400, y, FX_ATLAS, 'fx_glow').setDepth(79).setTint(0xff8040).setBlendMode(blend.glow).setScale(0.6);
+    this.tweens.add({ targets: [plane, glow], x: x + 400, duration: 1300, ease: 'Linear', onComplete: () => (plane.destroy(), glow.destroy()) });
+  }
+
   private shake(amount: number, ms = 220) {
     if (!settings.shake) return;
     this.cameras.main.shake(ms, Math.min(0.03, amount * 0.0018));
@@ -544,8 +563,15 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
       case 'split': {
-        this.effects.splitBurst(e.x, e.y, WEAPONS[e.weaponId].fx.color);
-        audio.split();
+        if (e.weaponId === 'airstrike') {
+          // 信号弾：発煙と、上空を横切る爆撃機
+          this.effects.flare(e.x, e.y);
+          this.flyBomber(e.x);
+          audio.airstrike();
+        } else {
+          this.effects.splitBurst(e.x, e.y, WEAPONS[e.weaponId].fx.color);
+          audio.split();
+        }
         break;
       }
       case 'explosion': {
@@ -570,6 +596,28 @@ export class BattleScene extends Phaser.Scene {
         audio.explosion(Math.min(1, r / 45));
         if (e.generation === 0 && r > 30) this.hitStop = Math.max(this.hitStop, 45);
         this.focus = { x: e.x, y: e.y - 20, until: this.time.now + 700 };
+        break;
+      }
+      case 'heal': {
+        const t = this.tank(e.unitId);
+        this.effects.heal(t.x, t.y - 8);
+        this.popup({ x: t.x, y: t.y - 30, text: `+${e.amount}`, color: 0x6dff8a, big: true });
+        audio.heal();
+        break;
+      }
+      case 'buff': {
+        const t = this.tank(e.unitId);
+        this.effects.buff(t.x, t.y - 8);
+        this.popup({ x: t.x, y: t.y - 42, text: `ATK ×${e.attack.toFixed(1)}`, color: 0xffb030 });
+        audio.buff();
+        break;
+      }
+      case 'wall': {
+        if (e.cells > 0) {
+          this.effects.wallUp(e.x, e.y, e.h);
+          audio.wall();
+          this.shake(3, 140);
+        }
         break;
       }
       case 'jump': {
