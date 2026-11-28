@@ -14,8 +14,7 @@ import type { TankDef } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import type { WarheadDef, WeaponDef, WeaponId } from '../data/weapons';
 import type { Collision, HitboxView, PhysicsEnv, Projectile } from '../physics/projectile';
-import { bodyBlocked, dropToGround, groundAt, hoverMove, hoverStep, moveStep, settleStep, startJump } from '../physics/tankBody';
-import { INFANTRY } from '../data/infantry';
+import { bodyBlocked, dropToGround, hoverMove, hoverStep, moveStep, settleStep, startJump } from '../physics/tankBody';
 import { HOOK, REALTIME } from '../data/realtime';
 import { generateTerrain } from '../terrain/generate';
 import type { Terrain } from '../terrain/terrain';
@@ -27,7 +26,6 @@ import type {
   BattleEvent,
   BattleResult,
   BattleSetup,
-  InfantryState,
   Phase,
   RecordedCommand,
   TankState,
@@ -148,13 +146,8 @@ export class Battle {
   private actSeq = 0;
   private settleTicks = 0;
   private windTimer = 0;
-  private infantryAttackTimer = 0;
   private actionFired = false;
   private actionHitEnemy = false;
-  /** 歩兵（不死身・操作不能） */
-  infantry: InfantryState[] = [];
-  private marchTicks = 0;
-  private marchAttacked = new Set<number>();
 
   constructor(setup: BattleSetup) {
     this.setup = setup;
@@ -209,7 +202,6 @@ export class Battle {
       }
       this.tanks.push(t);
     });
-    this.spawnInfantry(setup.infantry ?? 0);
     this.wind = this.rng.int(-5, 5);
     if (setup.realtime) {
       // リアルタイム：全員が同時に動く。activeId は「プレイヤーが操作中のユニット」（見た目・操作の対象）
@@ -252,98 +244,6 @@ export class Battle {
   /** わざの残りクールタイム（秒） */
   cooldownLeft(t: TankState, weaponId: WeaponId): number {
     return Math.max(0, t.cooldowns?.[weaponId] ?? 0);
-  }
-
-  // ---------- 歩兵 ----------
-  /** 各陣営の最前列（敵のいる側）の少し前に歩兵を並べる。崖の上には置かない */
-  private spawnInfantry(perTeam: number): void {
-    if (perTeam <= 0) return;
-    const teams = [...new Set(this.tanks.map((t) => t.team))].sort((a, b) => a - b);
-    const W = this.terrain.width;
-    for (const team of teams) {
-      const mine = this.tanks.filter((t) => t.team === team);
-      const others = this.tanks.filter((t) => t.team !== team);
-      if (!mine.length || !others.length) continue;
-      const cx = mine.reduce((a, t) => a + t.x, 0) / mine.length;
-      const ox = others.reduce((a, t) => a + t.x, 0) / others.length;
-      const dir: 1 | -1 = ox >= cx ? 1 : -1;
-      const front = dir > 0 ? Math.max(...mine.map((t) => t.x)) : Math.min(...mine.map((t) => t.x));
-      for (let k = 0; k < perTeam; k++) {
-        const body: InfantryState = { id: this.infantry.length, team, x: 0, y: 0, vy: 0, grounded: false, slope: 0, halfSpan: INFANTRY.halfSpan, fellOut: false, bodyH: INFANTRY.height, facing: dir, blocked: false };
-        // 足場のある場所を前→後ろの順に探す
-        const ideal = front + dir * (26 + k * 20);
-        for (let d = 0; d < 140; d += 4) {
-          let placed = false;
-          for (const x of [ideal + dir * d, ideal - dir * d]) {
-            if (x < 10 || x > W - 10) continue;
-            body.x = x;
-            dropToGround(body, this.terrain);
-            if (body.grounded) {
-              placed = true;
-              break;
-            }
-          }
-          if (placed) break;
-        }
-        if (body.grounded) this.infantry.push(body);
-      }
-    }
-  }
-
-  /** 歩兵が狙う敵（最も近い、生きている敵キャラクター） */
-  infantryTarget(f: InfantryState): TankState | null {
-    let best: TankState | null = null;
-    for (const t of this.tanks) {
-      if (!t.alive || t.team === f.team) continue;
-      if (!best || Math.abs(t.x - f.x) < Math.abs(best.x - f.x)) best = t;
-    }
-    return best;
-  }
-
-  /** 行軍の1ステップ。届いた敵は1回の行軍につき1度だけ攻撃する */
-  private marchStep(attacked: Set<number>): void {
-    for (const f of this.infantry) {
-      if (f.fellOut || !f.grounded) continue;
-      const target = this.infantryTarget(f);
-      if (!target) continue;
-      const dx = target.x - f.x;
-      f.facing = dx >= 0 ? 1 : -1;
-      const tdef = this.defOf(target);
-      const reachX = INFANTRY.reach + tdef.hitbox.w / 2 + f.halfSpan;
-      const sameLevel = Math.abs(target.y - f.y) <= tdef.hitbox.h || (tdef.flying && Math.abs(target.y - f.y) <= tdef.hitbox.h + (tdef.hoverHeight ?? 60));
-      if (Math.abs(dx) <= reachX && sameLevel) {
-        if (!attacked.has(f.id)) {
-          attacked.add(f.id);
-          this.infantryAttack(f, target);
-        }
-        continue;
-      }
-      // 前の敵歩兵とぶつかったら押し合いで止まる
-      const facingFoe = this.infantry.some((o) => o !== f && !o.fellOut && o.team !== f.team && Math.sign(o.x - f.x) === f.facing && Math.abs(o.x - f.x) < f.halfSpan * 2 + 4 && Math.abs(o.y - f.y) < 20);
-      if (facingFoe) {
-        f.blocked = true;
-        continue;
-      }
-      // 崖・大きな下り段差の手前では止まる（落ちない）
-      const ahead = f.x + f.facing * (f.halfSpan + 3);
-      const g = groundAt(this.terrain, ahead, f.y, 1);
-      if (g === Infinity || g - f.y > INFANTRY.maxDrop) {
-        f.blocked = true;
-        continue;
-      }
-      const moved = moveStep(f, this.terrain, f.facing, { speed: INFANTRY.speed, climbMaxDeg: INFANTRY.climbMaxDeg }, FIXED_DT);
-      f.blocked = moved === 0;
-    }
-  }
-
-  private infantryAttack(f: InfantryState, target: TankState): void {
-    const def = this.defOf(target);
-    const damage = Math.max(1, Math.round(INFANTRY.damage * def.armor * (def.directTakenMult ?? 1) * this.guardFactor(target)));
-    this.emit({ type: 'infantryAttack', tick: this.tick, infantryId: f.id, targetId: target.id, x: f.x, y: f.y });
-    target.hp = Math.max(0, target.hp - damage);
-    target.stats.damageTaken += damage;
-    this.emit({ type: 'damage', tick: this.tick, unitId: target.id, sourceId: -1, amount: damage, hitType: 'melee', x: target.x, y: target.y - 10, hpAfter: target.hp });
-    if (target.hp <= 0) this.destroy(target, 'hp');
   }
 
   // ---------- 参照系 ----------
@@ -676,13 +576,6 @@ export class Battle {
       if (settleStep(t, this.terrain, FIXED_DT)) this.destroy(t, 'fall');
       else if (!wasGrounded && t.grounded) this.emit({ type: 'land', tick: this.tick, unitId: t.id, x: t.x, y: t.y, impact: vy });
     }
-    // 歩兵も足場を失えば落ちる（ステージ外へ落ちたら消える）
-    for (const f of this.infantry) if (!f.fellOut) settleStep(f, this.terrain, FIXED_DT);
-    if (this.phase === 'march') {
-      this.marchStep(this.marchAttacked);
-      if (++this.marchTicks >= Math.round(INFANTRY.marchSeconds / FIXED_DT)) this.endMarch();
-      return;
-    }
     if (this.phase === 'flight') {
       const env = this.env();
       const res = advanceProjectiles(this.projectiles, env, () => this.projSeq++);
@@ -710,7 +603,7 @@ export class Battle {
     }
   }
 
-  /** リアルタイムの1ステップ：全員の移動・タイマー・弾・歩兵を同時に進める */
+  /** リアルタイムの1ステップ：全員の移動・タイマー・弾を同時に進める */
   private stepRealtime(): void {
     this.tick++;
     const dt = FIXED_DT;
@@ -758,14 +651,6 @@ export class Battle {
       if (settleStep(t, this.terrain, dt)) this.destroy(t, 'fall');
       else if (!wasGrounded && t.grounded) this.emit({ type: 'land', tick: this.tick, unitId: t.id, x: t.x, y: t.y, impact: vy });
     }
-    // 歩兵：常に前進し、一定間隔で攻撃する
-    for (const f of this.infantry) if (!f.fellOut) settleStep(f, this.terrain, dt);
-    this.infantryAttackTimer -= dt;
-    if (this.infantryAttackTimer <= 0) {
-      this.infantryAttackTimer = REALTIME.INFANTRY_ATTACK_SECONDS;
-      this.marchAttacked.clear();
-    }
-    this.marchStep(this.marchAttacked);
     // 弾
     if (this.projectiles.length > 0) {
       const env = this.env();
@@ -891,7 +776,6 @@ export class Battle {
         const d = this.defOf(t);
         return { x: Math.floor(t.x - d.hitbox.w / 2) - 2, y: Math.floor(t.y - d.hitbox.h) - 2, w: d.hitbox.w + 4, h: d.hitbox.h + 3 };
       });
-      for (const f of this.infantry) if (!f.fellOut) avoid.push({ x: Math.floor(f.x - f.halfSpan) - 2, y: Math.floor(f.y - f.bodyH) - 2, w: f.halfSpan * 2 + 4, h: f.bodyH + 3 });
       const cells = this.terrain.addWall(x, Math.round(y), wh.wall.w, wh.wall.h, avoid);
       this.emit({ type: 'wall', tick: this.tick, x, y, w: wh.wall.w, h: wh.wall.h, cells });
     }
@@ -927,19 +811,6 @@ export class Battle {
       t.lastActSeq = ++this.actSeq;
       this.emit({ type: 'turnEnd', tick: this.tick, unitId: t.id, delay, nextTime: t.nextTime, fired: this.actionFired });
     }
-    if (this.checkEnd()) return;
-    // 行動のあとに歩兵が行軍する
-    if (this.infantry.some((f) => !f.fellOut)) {
-      this.phase = 'march';
-      this.marchTicks = 0;
-      this.marchAttacked.clear();
-      this.emit({ type: 'march', tick: this.tick });
-      return;
-    }
-    this.startTurn(false);
-  }
-
-  private endMarch(): void {
     if (this.checkEnd()) return;
     this.startTurn(false);
   }
@@ -1018,7 +889,6 @@ export class Battle {
   /** 状態の同一性チェック用ハッシュ */
   stateHash(): string {
     const parts: (string | number)[] = [this.tick, this.turn, this.wind, this.phase, this.terrain.hash()];
-    for (const f of this.infantry) parts.push(f.x.toFixed(3), f.y.toFixed(3), f.fellOut ? 1 : 0);
     for (const t of this.tanks) {
       parts.push(t.x.toFixed(3), t.y.toFixed(3), t.hp, t.alive ? 1 : 0, t.nextTime, t.poison ? `${t.poison.turns}` : '-');
     }

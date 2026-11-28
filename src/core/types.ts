@@ -30,27 +30,8 @@ export interface BattleSetup {
   hit?: Partial<HitTable>;
   /** ステージの横幅倍率（チーム戦・混戦で広くする）。既定1 */
   stageScale?: number;
-  /** 各陣営の歩兵の数（既定0） */
-  infantry?: number;
   /** リアルタイム戦闘（全員が同時に動く。わざはクールタイム制） */
   realtime?: boolean;
-}
-
-/** 歩兵（不死身・操作不能・自動で前進） */
-export interface InfantryState {
-  id: number;
-  team: number;
-  x: number;
-  y: number;
-  vy: number;
-  grounded: boolean;
-  slope: number;
-  halfSpan: number;
-  fellOut: boolean;
-  bodyH: number;
-  facing: 1 | -1;
-  /** 前回の行軍で止められたか（段差・壁・崖・味方の列） */
-  blocked: boolean;
 }
 
 export interface UnitStats {
@@ -123,7 +104,7 @@ export interface RecordedCommand {
   cmd: BattleCommand;
 }
 
-export type Phase = 'aiming' | 'flight' | 'settling' | 'march' | 'live' | 'over';
+export type Phase = 'aiming' | 'flight' | 'settling' | 'live' | 'over';
 export type BattleResult = 'victory' | 'defeat';
 
 export type BattleEvent =
@@ -164,8 +145,6 @@ export type BattleEvent =
   | { type: 'land'; tick: number; unitId: number; x: number; y: number; impact: number }
   | { type: 'bounce'; tick: number; projId: number; x: number; y: number; weaponId: WeaponId }
   | { type: 'chain'; tick: number; sourceId: number; targetId: number; x: number; y: number; tx: number; ty: number }
-  | { type: 'infantryAttack'; tick: number; infantryId: number; targetId: number; x: number; y: number }
-  | { type: 'march'; tick: number }
   | { type: 'hook'; tick: number; unitId: number; x: number; y: number; ax: number; ay: number; hit: boolean }
   | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare'; value: number; x: number; y: number }
   | { type: 'damage'; tick: number; unitId: number; sourceId: number; amount: number; hitType: HitType; x: number; y: number; hpAfter: number }

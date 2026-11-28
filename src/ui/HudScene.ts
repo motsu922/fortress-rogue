@@ -504,7 +504,6 @@ export class HudScene extends Phaser.Scene {
     const mine = this.bs.isPlayerTurn;
     let status = '';
     if (b.phase === 'over') status = b.result === 'victory' ? '勝利!' : '敗北…';
-    else if (b.phase === 'march') status = '歩兵が前進中…';
     else if (this.bs.hookMode) status = 'フック：つかまりたい場所を押す';
     else if (b.realtime && a && (a.stun ?? 0) > 0) status = `${b.defOf(a).name}は足止めされている`;
     else if (a && a.controller !== 'human' && b.phase === 'aiming') status = this.bs.ai.thinking ? `${b.defOf(a).name}が様子をうかがっている…` : `${b.defOf(a).name}が狙いを定めている`;
@@ -634,11 +633,6 @@ export class HudScene extends Phaser.Scene {
       const ci = Math.min(2, t.team);
       g.fillStyle(TEAM_HP[ci], 1);
       g.fillRect(ox + t.x / sx - 3, oy + Math.min(t.y, terr.height) / sy - 5, 6, 5);
-    }
-    for (const f of b.infantry) {
-      if (f.fellOut) continue;
-      g.fillStyle(TEAM_HP[Math.min(2, f.team)], 0.8);
-      g.fillRect(ox + f.x / sx - 1, oy + Math.min(f.y, terr.height) / sy - 3, 3, 3);
     }
     for (const p of b.projectiles) {
       g.fillStyle(0x3a2414, 1);

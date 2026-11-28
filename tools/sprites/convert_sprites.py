@@ -463,7 +463,7 @@ MONSTER_SHEETS = [
             {'key': 'goblin_archer', 'name': 'ゴブリン弓兵', 'target': {'h': 27}},
             {'key': 'goblin_bomber', 'name': 'ゴブリン爆弾兵', 'target': {'h': 27}},
             {'key': 'goblin_shaman', 'name': 'ゴブリン呪術師', 'target': {'h': 27}},
-            {'key': 'infantry:monster', 'name': 'ゴブリン槍兵（魔物側の歩兵）', 'target': {'h': 27}},
+            {'key': 'extra:goblin_spearman', 'name': 'ゴブリン槍兵（歩兵の廃止により未使用）', 'target': {'h': 27}},
         ],
         'rows': [('idle', [4, 4, 4, 4]), ('walk', [4, 4, 4, 4]), ('attack', [6, 6, 6, 6]), ('cast', [6, 6, 6, 6]), ('hit', [3, 3, 3, 3]), ('death', [4, 4, 4, 4])],
     },
@@ -615,14 +615,12 @@ def convert_monsters(write: bool) -> dict:
                     region[m] = src[m]
                 anim_defs[a] = {'row': row, 'frames': len(fs), 'fps': M_FPS[a] if len(fs) > 1 else 1, 'loop': a in ('idle', 'walk')}
             key = u['key']
-            fname = key.replace(':', '_').replace('infantry_monster', 'goblin_spearman').replace('extra_', '') + '.png'
+            fname = key.split(':')[-1] + '.png'
             entry = {'file': fname, 'frameWidth': fw, 'frameHeight': fh, 'anchorY': round((fh - 2) / fh, 4), 'scale': scale, 'animations': anim_defs, 'missing': ['aim']}
             report['units'][key] = {'name': u['name'], 'frame': [fw, fh], 'scale_from_source': round(f, 3), 'frames': {a: len(v) for a, v in frames.items()}}
             if write:
                 Image.fromarray(sheet, 'RGBA').save(OUT / fname, optimize=True)
-                if key.startswith('infantry:'):
-                    manifest.setdefault('infantry', {})[key.split(':')[1]] = entry
-                elif key.startswith('extra:'):
+                if key.startswith('extra:'):
                     manifest.setdefault('unused', {})[key.split(':')[1]] = entry
                 else:
                     manifest.setdefault('units', {})[key] = entry

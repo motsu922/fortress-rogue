@@ -13,10 +13,9 @@ const manifest = JSON.parse(readFileSync('public/sprites/manifest.json', 'utf8')
 
 describe('imported sprite sheets', () => {
   it('every registered sheet exists, is a whole grid of frames, and names a real unit', () => {
-    const all: [string, any][] = [...Object.entries<any>(manifest.units ?? {}), ...Object.entries<any>(manifest.infantry ?? {}).map(([k, d]): [string, any] => [`infantry:${k}`, d]), ...Object.entries<any>(manifest.unused ?? {}).map(([k, d]): [string, any] => [`unused:${k}`, d])];
+    const all: [string, any][] = [...Object.entries<any>(manifest.units ?? {}), ...Object.entries<any>(manifest.unused ?? {}).map(([k, d]): [string, any] => [`unused:${k}`, d])];
     for (const [id, d] of all) {
       if (!id.includes(':')) expect(TANKS[id as TankId], id).toBeDefined();
-      else if (id.startsWith('infantry:')) expect(['human', 'monster']).toContain(id.split(':')[1]);
       const { w, h } = pngSize(`public/sprites/${d.file}`);
       expect(w % d.frameWidth, id).toBe(0);
       expect(h % d.frameHeight, id).toBe(0);
@@ -40,6 +39,6 @@ describe('imported sprite sheets', () => {
       expect(manifest.units[id], id).toBeDefined();
       expect(manifest.units[id].animations.cast.frames, id).toBeGreaterThan(1);
     }
-    expect(manifest.infantry.monster.animations.attack.frames).toBeGreaterThan(1);
+    expect(manifest.infantry).toBeUndefined(); // 歩兵は廃止
   });
 });

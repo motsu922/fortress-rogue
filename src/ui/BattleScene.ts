@@ -19,8 +19,6 @@ import { RealtimeAi } from './realtimeAi';
 import { HOOK } from '../data/realtime';
 import { effectSheet, projectileImage } from '../rendering/spriteSheets';
 import { TankView } from '../rendering/tankView';
-import { InfantryView } from '../rendering/infantryView';
-import { INFANTRY } from '../data/infantry';
 import { Material } from '../terrain/terrain';
 import { AiController } from './aiController';
 import { services } from './services';
@@ -62,7 +60,6 @@ export class BattleScene extends Phaser.Scene {
   private views: TankView[] = [];
   /** 再生中の着弾エフェクト（画像素材） */
   private fxSprites: { img: Phaser.GameObjects.Image; t: number; fps: number; frames: number }[] = [];
-  private infantryViews: InfantryView[] = [];
   private projViews = new Map<number, { core: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; lx: number; ly: number }>();
   /** クリティカル／撃破時のズーム演出 */
   cinematic: { x: number; y: number; until: number; zoom: number } | null = null;
@@ -95,7 +92,6 @@ export class BattleScene extends Phaser.Scene {
   init(data: { config: BattleConfig }) {
     this.config = data.config;
     this.views = [];
-    this.infantryViews = [];
     this.fxSprites = [];
     this.projViews = new Map();
     this.acc = 0;
@@ -156,9 +152,8 @@ export class BattleScene extends Phaser.Scene {
     }
     // 4台以上の戦闘はフィールドを1.25倍に広げる（標準弾の射程内に最寄りの敵が入る広さ）
     const stageScale = units.length > 3 ? 1.25 : 1;
-    // 歩兵：練習モード以外は各陣営2体ずつ
     const realtime = (PARAMS.get('battle') ?? settings.battleMode) !== 'turn';
-    const setup: BattleSetup = { seed, stageId, mode: cfg.mode, units, stageScale, infantry: cfg.mode === 'practice' ? 0 : INFANTRY.perTeam, realtime };
+    const setup: BattleSetup = { seed, stageId, mode: cfg.mode, units, stageScale, realtime };
     this.battle = new Battle(setup);
     this.ai = new AiController(this.battle);
     this.rtAi = new RealtimeAi(this.battle);
@@ -174,7 +169,6 @@ export class BattleScene extends Phaser.Scene {
     this.battle.terrain.dirty = null;
 
     this.battle.tanks.forEach((t) => this.views.push(new TankView(this, t, Math.min(2, t.team))));
-    this.battle.infantry.forEach((f) => this.infantryViews.push(new InfantryView(this, f, Math.min(2, f.team))));
     this.effects = new Effects(this, settings.quality === 'high' ? 1100 : 450);
     this.effects.intensity = settings.quality === 'high' ? 1 : 0.55;
     this.guide = this.add.graphics().setDepth(45);
@@ -487,7 +481,6 @@ export class BattleScene extends Phaser.Scene {
       else if (v.moving && t.grounded) this.effects.dust(t.x, t.y, t.facing);
       if (!t.alive && !t.fellOut) this.effects.wreckSmoke(t.x, t.y);
     });
-    for (const v of this.infantryViews) v.sync(realDt);
     this.updateFxSprites(realDt);
     this.syncProjectiles();
     this.drawGuide();
@@ -823,15 +816,6 @@ export class BattleScene extends Phaser.Scene {
         this.shake(3, 100);
         break;
       }
-      case 'infantryAttack': {
-        this.infantryViews[e.infantryId]?.attack();
-        const t = this.tank(e.targetId);
-        this.effects.splitBurst(t.x, t.y - 12, 0xffd8a0);
-        this.shake(2, 80);
-        break;
-      }
-      case 'march':
-        break;
       case 'status': {
         const t = this.tank(e.unitId);
         if (e.kind === 'poison') {
@@ -853,8 +837,8 @@ export class BattleScene extends Phaser.Scene {
       case 'damage': {
         const t = this.tank(e.unitId);
         this.views[e.unitId].hit();
-        const labels = { blast: '余波', near: 'かすった', direct: '命中!', weak: '会心!', chain: '雷撃', poison: '毒', melee: '歩兵の一撃' } as const;
-        const colors = { blast: 0xd8c8a8, near: 0xffd24d, direct: 0xff8a3d, weak: 0xffe060, chain: 0xb0a0ff, poison: 0x8aff5a, melee: 0xffa080 } as const;
+        const labels = { blast: '余波', near: 'かすった', direct: '命中!', weak: '会心!', chain: '雷撃', poison: '毒' } as const;
+        const colors = { blast: 0xd8c8a8, near: 0xffd24d, direct: 0xff8a3d, weak: 0xffe060, chain: 0xb0a0ff, poison: 0x8aff5a } as const;
         this.popup({ x: t.x, y: t.y - 26, text: `-${e.amount}`, color: colors[e.hitType], big: e.hitType === 'weak' || e.hitType === 'direct' });
         if (e.hitType !== 'weak') this.popup({ x: t.x, y: t.y - 40, text: labels[e.hitType], color: colors[e.hitType] });
         audio.hit();

@@ -3,7 +3,7 @@ import { PILOT_LIST } from '../data/pilots';
 import type { ItemIconDef } from '../data/pilots';
 import { UNIT_LIST, UNIT_SIZE } from '../data/tanks';
 import type { TankDef, TankId } from '../data/tanks';
-import { drawDowned, drawInfantry, drawProjectile, drawRaider, drawUnit, drawWeapon, RES, UNIT_H, weaponOriginX } from './characters';
+import { drawDowned, drawProjectile, drawRaider, drawUnit, drawWeapon, RES, UNIT_H, weaponOriginX } from './characters';
 import { sheetFor } from './spriteSheets';
 import { OUTLINE, TEAM_PALETTES } from './palette';
 import type { TeamPalette } from './palette';
@@ -124,15 +124,7 @@ export function generateTankTextures(): GeneratedTexture[] {
       out.push({ key: barrelTextureKey(id, team), canvas: drawWeapon(def, pal).toCanvas() });
     });
   }
-  // 歩兵（陣営ごと・歩行2フレーム）。陣営0は人間、それ以外は魔物
-  TEAM_PALETTES.forEach((pal, team) => {
-    for (const frame of [0, 1] as const) out.push({ key: infantryTextureKey(team, frame), canvas: drawInfantry(pal, frame, team !== 0).toCanvas() });
-  });
   return out;
-}
-
-export function infantryTextureKey(team: number, frame: number) {
-  return `infantry_${team}_${frame}`;
 }
 
 export const PORTRAIT_SIZE = 32;

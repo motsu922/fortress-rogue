@@ -51,8 +51,6 @@ export interface SpriteManifest {
   units?: Record<string, SheetDef>;
   /** 装備ごとの見た目違い：職業ID → 装備ID → シート */
   skins?: Record<string, Record<string, SheetDef>>;
-  /** 歩兵の見た目：'human'（味方側）/ 'monster'（魔物側）→ シート */
-  infantry?: Record<string, SheetDef>;
   /** 着弾エフェクト：fire / dirt / magic / ice / poison / holy → 横一列のシート */
   effects?: Record<string, EffectDef>;
   /** 弾の画像：弾の種類（arrow, bullet, potion, orb …）→ 画像 */
@@ -104,7 +102,6 @@ export function sheetLoads(m: SpriteManifest | null | undefined): { key: string;
   if (!m || typeof m !== 'object') return out;
   const ok = (d: SheetDef | undefined): d is SheetDef => !!d && typeof d.file === 'string' && d.frameWidth > 0 && d.frameHeight > 0;
   for (const [unit, d] of Object.entries(m.units ?? {})) if (ok(d)) out.push({ key: `sheet_${unit}`, file: d.file, frameWidth: d.frameWidth, frameHeight: d.frameHeight, lookup: unit, def: d });
-  for (const [side, d] of Object.entries(m.infantry ?? {})) if (ok(d)) out.push({ key: `sheet_infantry_${side}`, file: d.file, frameWidth: d.frameWidth, frameHeight: d.frameHeight, lookup: `infantry:${side}`, def: d });
   for (const [unit, bySkin] of Object.entries(m.skins ?? {}))
     for (const [skin, d] of Object.entries(bySkin ?? {})) if (ok(d)) out.push({ key: `sheet_${unit}@${skin}`, file: d.file, frameWidth: d.frameWidth, frameHeight: d.frameHeight, lookup: `${unit}@${skin}`, def: d });
   return out;

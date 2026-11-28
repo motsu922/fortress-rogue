@@ -11,8 +11,6 @@ export const REALTIME = {
   WIND_SECONDS: 8,
   /** 足止め：待ち時間の値 ÷ これ 秒だけ動けず、わざのクールタイムも同じだけ延びる */
   SNARE_DIVISOR: 100,
-  /** 歩兵の攻撃間隔（秒） */
-  INFANTRY_ATTACK_SECONDS: 1.5,
 };
 
 /** フック付きロープ（全員が使える）。地形に刺さると引き寄せられ、着いたら縁へよじ登る */

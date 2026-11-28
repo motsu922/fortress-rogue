@@ -63,17 +63,12 @@ test('プレイヤー操作：角度・強さ・わざを変えて放つと地�
   expect(adjusted.angle).toBe(before.angle + 2);
   expect(adjusted.power).toBe(before.power + 1);
   expect(adjusted.weapon).not.toBe(before.weapon);
-  // 歩兵：各陣営2体（不死身・自動で前進）
-  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.infantry.length)).toBe(4);
   const logStart = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.length);
   await tapLogical(page, 990, 666); // 放つ
   await expect.poll(async () => (await snap(page))?.phase).not.toBe('aiming');
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'e2e/screenshots/battle-shot.png' });
   await expect.poll(async () => (await snap(page))!.turn, { timeout: 60_000 }).toBeGreaterThan(before.turn);
-  // 行動のあとに歩兵が行軍した
-  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.some((e: any) => e.type === 'march'))).toBe(true);
-  await page.screenshot({ path: 'e2e/screenshots/infantry.png' });
   // 自分の一撃で地形が削れた（敵のトロールが岩壁を建てることがあるので、地形の総量ではなく爆発の記録で確かめる）
   const removed = await page.evaluate((from) =>
     (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog
