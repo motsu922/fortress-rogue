@@ -3,7 +3,7 @@ import { audio } from '../audio/audio';
 import { resetSave } from '../meta/store';
 import { services } from './services';
 import { saveSettings, settings } from './settings';
-import { COLORS, NeonButton, panel, textJP, textPX } from './widgets';
+import { COLORS, NeonButton, panel, textJP } from './widgets';
 
 export class SettingsScene extends Phaser.Scene {
   constructor() {
@@ -11,13 +11,10 @@ export class SettingsScene extends Phaser.Scene {
   }
   create() {
     panel(this, 290, 40, 700, 666, COLORS.magenta, 0.92);
-    textPX(this, 640, 84, 'SETTINGS', 28, COLORS.magenta).setOrigin(0.5);
-    textJP(this, 640, 120, '設定', 20, COLORS.dim).setOrigin(0.5);
+    textJP(this, 640, 84, '設定', 40, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 8);
+    textJP(this, 640, 120, 'OPTIONS', 16, COLORS.dim).setOrigin(0.5);
     const rows: [string, () => string, () => void][] = [
-      ['パワー操作', () => (settings.powerMode === 'charge' ? '溜め撃ち（長押し）' : '数値指定'), () => {
-        settings.powerMode = settings.powerMode === 'charge' ? 'numeric' : 'charge';
-      }],
-      ['画質', () => (settings.quality === 'high' ? '高（ブルーム有）' : '低（軽量）'), () => {
+      ['画質', () => (settings.quality === 'high' ? '高（エフェクト多め）' : '低（軽量）'), () => {
         settings.quality = settings.quality === 'high' ? 'low' : 'high';
         services.bg?.setQuality(settings.quality);
       }],
@@ -61,7 +58,7 @@ export class SettingsScene extends Phaser.Scene {
         reset.setLabel('初期化しました');
       },
     });
-    textJP(this, 360, 584, 'ガチャ・コア', 24, COLORS.text).setOrigin(0, 0.5);
+    textJP(this, 360, 584, 'ガチャ・金貨', 24, COLORS.text).setOrigin(0, 0.5);
     new NeonButton(this, 640, 660, { w: 260, h: 56, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start('Title'));
   }

@@ -15,7 +15,7 @@ import { persist, save } from '../meta/store';
 import { FX_ATLAS, pilotTextureKey, tankTextureKey, PORTRAIT_SCALE } from '../rendering/sprites';
 import { RARITY_COLOR } from './SelectScene';
 import { services } from './services';
-import { COLORS, NeonButton, css, panel, textJP, textPX } from './widgets';
+import { COLORS, NeonButton, panel, textJP, textPX } from './widgets';
 
 const RARITY_LABEL: Record<Rarity, string> = { R: 'R', SR: 'SR', SSR: 'SSR' };
 
@@ -54,7 +54,7 @@ export class GachaScene extends Phaser.Scene {
   create() {
     services.bg?.setTheme('twilightHighland');
     const veil = this.add.graphics();
-    veil.fillStyle(0x05060f, 0.55);
+    veil.fillStyle(0x1a0e06, 0.55);
     veil.fillRect(0, 0, 1280, 720);
     this.fx = new Effects(this, 600);
     this.ui = this.add.container(0, 0);
@@ -75,10 +75,10 @@ export class GachaScene extends Phaser.Scene {
   private drawUi() {
     const u = this.ui;
     u.removeAll(true);
-    u.add(textPX(this, 24, 18, 'GACHA', 26, COLORS.yellow).setShadow(0, 0, css(COLORS.yellow), 12, true, true));
+    u.add(textJP(this, 24, 14, '召喚と宝箱', 30, COLORS.yellow).setStroke('#1a0e06', 6));
     u.add(textJP(this, 24, 52, '英雄と装備品を手に入れる', 16, COLORS.text));
     u.add(textPX(this, 1256, 20, `${save.coins}`, 20, COLORS.yellow).setOrigin(1, 0));
-    u.add(textJP(this, 1256, 48, '所持コア（AI対戦で獲得）', 13, COLORS.dim).setOrigin(1, 0));
+    u.add(textJP(this, 1256, 48, '所持金貨（冒険で獲得）', 13, COLORS.dim).setOrigin(1, 0));
 
     // バナー切替タブ
     (['pilot', 'tank'] as BannerId[]).forEach((b, i) => {
@@ -112,7 +112,7 @@ export class GachaScene extends Phaser.Scene {
       const cw = Math.min(280, sp - 20);
       const cy = 290;
       const g = this.add.graphics();
-      g.fillStyle(0x161230, 0.95);
+      g.fillStyle(0x2e1e14, 0.95);
       g.fillRoundedRect(cx - cw / 2, cy - 120, cw, 250, 10);
       g.lineStyle(3, RARITY_COLOR.SSR, 0.9);
       g.strokeRoundedRect(cx - cw / 2, cy - 120, cw, 250, 10);
@@ -129,13 +129,13 @@ export class GachaScene extends Phaser.Scene {
     const rates = `提供割合  SSR ${(GACHA.rates.SSR * 100).toFixed(0)}% / SR ${(GACHA.rates.SR * 100).toFixed(0)}% / R ${(GACHA.rates.R * 100).toFixed(0)}%   10連はSR以上1枠確定`;
     u.add(textJP(this, 70, 486, rates, 14, COLORS.dim));
     const left = GACHA.pity - save.pity[b];
-    u.add(textJP(this, 70, 512, `SSR確定まで あと ${left} 回（天井 ${GACHA.pity} 回）   重複は限界突破（最大+4）→ 以降はコアに変換`, 14, COLORS.dim));
+    u.add(textJP(this, 70, 512, `SSR確定まで あと ${left} 回（天井 ${GACHA.pity} 回）   重複は限界突破（最大+4）→ 以降は金貨に変換`, 14, COLORS.dim));
 
     const one = new NeonButton(this, 640 - 170, 628, {
       w: 300,
       h: 76,
       label: '1回 引く',
-      sub: `${GACHA.costSingle} CORE`,
+      sub: `金貨 ${GACHA.costSingle}`,
       size: 24,
       accent,
       onPress: () => this.doPull(1),
@@ -144,16 +144,16 @@ export class GachaScene extends Phaser.Scene {
       w: 300,
       h: 76,
       label: '10連 引く',
-      sub: `${GACHA.costTen} CORE`,
+      sub: `金貨 ${GACHA.costTen}`,
       size: 24,
       accent: COLORS.yellow,
-      fill: 0x2a2410,
+      fill: 0x4a3410,
       onPress: () => this.doPull(10),
     });
     one.setEnabled(save.coins >= GACHA.costSingle).setName('pull-1');
     ten.setEnabled(save.coins >= GACHA.costTen).setName('pull-10');
     u.add([one, ten]);
-    if (save.coins < GACHA.costSingle) u.add(textJP(this, 640, 682, 'コアが足りません。AI対戦で勝利すると獲得できます。', 15, COLORS.red).setOrigin(0.5, 0));
+    if (save.coins < GACHA.costSingle) u.add(textJP(this, 640, 682, '金貨が足りません。冒険で勝利すると獲得できます。', 15, COLORS.red).setOrigin(0.5, 0));
     u.add(new NeonButton(this, 120, 650, { w: 180, h: 54, label: '戻る', size: 22, accent: COLORS.magenta, onPress: () => this.leave() }));
     u.add(
       new NeonButton(this, 1160, 650, {
@@ -180,7 +180,7 @@ export class GachaScene extends Phaser.Scene {
   private playReveal(results: PullResult[]) {
     const o = this.add.container(0, 0).setDepth(100);
     this.overlay = o;
-    const dim = this.add.rectangle(640, 360, 1280, 720, 0x02030a, 0.88);
+    const dim = this.add.rectangle(640, 360, 1280, 720, 0x0e0804, 0.88);
     o.add(dim);
     const best: Rarity = results.some((r) => r.rarity === 'SSR') ? 'SSR' : results.some((r) => r.rarity === 'SR') ? 'SR' : 'R';
     const col = RARITY_COLOR[best];
@@ -269,7 +269,7 @@ export class GachaScene extends Phaser.Scene {
       g.lineStyle(10, col, 0.25);
       g.strokeRoundedRect(-w / 2 - 4, -h / 2 - 4, w + 8, h + 8, 12);
     }
-    g.fillStyle(r.rarity === 'SSR' ? 0x2a2210 : r.rarity === 'SR' ? 0x24123a : 0x101a30, 1);
+    g.fillStyle(r.rarity === 'SSR' ? 0x4a3410 : r.rarity === 'SR' ? 0x3e2030 : 0x2a1c12, 1);
     g.fillRoundedRect(-w / 2, -h / 2, w, h, 10);
     g.fillStyle(col, 0.15);
     g.fillRoundedRect(-w / 2 + 4, -h / 2 + 4, w - 8, h * 0.58, 8);
@@ -294,7 +294,7 @@ export class GachaScene extends Phaser.Scene {
       tag = `限界突破 +${r.limitBreak}`;
       tagCol = COLORS.green;
     } else {
-      tag = `+${r.refund} コア`;
+      tag = `+${r.refund} 金貨`;
       tagCol = COLORS.cyan;
     }
     const isPx = /^[\x20-\x7e]+$/.test(tag);

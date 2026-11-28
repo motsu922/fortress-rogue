@@ -2,21 +2,29 @@ import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 
 export const FONT_JP = '"DotGothic16", "Hiragino Kaku Gothic ProN", "Meiryo", monospace';
-export const FONT_PX = '"Press Start 2P", "DotGothic16", monospace';
+/** 英数字も同じドット書体（アーケード風の書体は使わない） */
+export const FONT_PX = FONT_JP;
 
+/**
+ * 王道ファンタジーの配色：焦げ茶の木枠・金の縁取り・羊皮紙色の文字。
+ * （キー名は互換のため据え置き。cyan＝金、magenta＝深紅、yellow＝琥珀）
+ */
 export const COLORS = {
-  bg: 0x0b0d1a,
-  panel: 0x121528,
-  panel2: 0x1a1e38,
-  line: 0x2c3360,
-  cyan: 0x4dfcff,
-  magenta: 0xff4df0,
-  yellow: 0xffd24d,
-  red: 0xff4d6a,
-  green: 0x6dff8a,
-  text: 0xe8ecff,
-  dim: 0x8088b0,
+  bg: 0x1a120c,
+  panel: 0x2a1c12,
+  panel2: 0x3a2716,
+  line: 0x8a6a3a,
+  cyan: 0xf0c860,
+  magenta: 0xd8484a,
+  yellow: 0xffd870,
+  red: 0xe85a4a,
+  green: 0x8ad860,
+  text: 0xf6ead0,
+  dim: 0xb8a07a,
 };
+/** 金の縁取り */
+export const GOLD = 0xe8b850;
+const GOLD_DARK = 0x8a6424;
 
 export const css = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 
@@ -24,17 +32,40 @@ export function textJP(scene: Phaser.Scene, x: number, y: number, s: string, siz
   return scene.add.text(x, y, s, { fontFamily: FONT_JP, fontSize: `${size}px`, color: css(color), ...opts }).setResolution(2);
 }
 
+/** 数値・英字ラベル（以前の幅広ピクセル書体の指定サイズに合わせて少し大きく描く） */
 export function textPX(scene: Phaser.Scene, x: number, y: number, s: string, size = 16, color = COLORS.text, opts: Phaser.Types.GameObjects.Text.TextStyle = {}) {
-  return scene.add.text(x, y, s, { fontFamily: FONT_PX, fontSize: `${size}px`, color: css(color), ...opts }).setResolution(2);
+  return scene.add.text(x, y, s, { fontFamily: FONT_PX, fontSize: `${Math.round(size * 1.35)}px`, color: css(color), ...opts }).setResolution(2);
 }
 
-/** ネオン枠のパネル */
-export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: number, accent: number = COLORS.line, alpha = 0.88) {
-  const g = scene.add.graphics();
-  g.fillStyle(COLORS.panel, alpha);
+/** 木の板に金の縁取りを付けた枠を描く（四隅に鋲） */
+export function drawFrame(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, alpha = 0.92, fill: number = COLORS.panel) {
+  g.fillStyle(0x000000, 0.35 * alpha);
+  g.fillRoundedRect(x + 2, y + 3, w, h, 6);
+  g.fillStyle(fill, alpha);
   g.fillRoundedRect(x, y, w, h, 6);
-  g.lineStyle(2, accent, 0.9);
-  g.strokeRoundedRect(x + 1, y + 1, w - 2, h - 2, 6);
+  // 木目
+  g.lineStyle(1, 0x000000, 0.12 * alpha);
+  for (let yy = y + 7; yy < y + h - 4; yy += 9) g.lineBetween(x + 6, yy, x + w - 6, yy + ((yy * 7) % 3) - 1);
+  g.lineStyle(3, GOLD_DARK, alpha);
+  g.strokeRoundedRect(x + 1.5, y + 1.5, w - 3, h - 3, 6);
+  g.lineStyle(1, GOLD, alpha);
+  g.strokeRoundedRect(x + 3.5, y + 3.5, w - 7, h - 7, 4);
+  if (w > 40 && h > 30) {
+    g.fillStyle(GOLD, alpha);
+    for (const [cx, cy] of [
+      [x + 7, y + 7],
+      [x + w - 7, y + 7],
+      [x + 7, y + h - 7],
+      [x + w - 7, y + h - 7],
+    ])
+      g.fillCircle(cx, cy, 2);
+  }
+}
+
+/** 木枠・金縁のパネル（accent は内側の細い縁の色） */
+export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: number, _accent: number = COLORS.line, alpha = 0.88) {
+  const g = scene.add.graphics();
+  drawFrame(g, x, y, w, h, alpha);
   return g;
 }
 
@@ -54,7 +85,7 @@ export interface ButtonOptions {
   silent?: boolean;
 }
 
-/** タッチしやすいネオンボタン */
+/** タッチしやすいボタン（木の板・金縁。選択中は金色に光る） */
 export class NeonButton extends Phaser.GameObjects.Container {
   private g: Phaser.GameObjects.Graphics;
   readonly label: Phaser.GameObjects.Text;
@@ -73,10 +104,10 @@ export class NeonButton extends Phaser.GameObjects.Container {
     this.add(this.g);
     const size = opts.size ?? 20;
     const mk = opts.font === 'px' ? textPX : textJP;
-    this.label = mk(scene, 0, opts.sub ? -9 : 0, opts.label, size, COLORS.text).setOrigin(0.5);
+    this.label = mk(scene, 0, opts.sub ? -10 : 0, opts.label, size, COLORS.text).setOrigin(0.5);
     this.add(this.label);
     if (opts.sub) {
-      this.sub = textPX(scene, 0, 14, opts.sub, 10, COLORS.dim).setOrigin(0.5);
+      this.sub = textJP(scene, 0, Math.min(opts.h / 2 - 14, 18), opts.sub, 12, COLORS.dim).setOrigin(0.5);
       this.add(this.sub);
     }
     this.setSize(opts.w, opts.h);
@@ -141,23 +172,31 @@ export class NeonButton extends Phaser.GameObjects.Container {
     const accent = this.opts.accent ?? COLORS.cyan;
     const g = this.g;
     g.clear();
-    const fill = this.pressed ? 0x262c55 : this.selectedFlag ? 0x1f2a50 : (this.opts.fill ?? COLORS.panel2);
-    // 発光風の外枠
-    g.lineStyle(6, accent, this.selectedFlag || this.pressed ? 0.28 : 0.1);
-    g.strokeRoundedRect(-w / 2 - 2, -h / 2 - 2, w + 4, h + 4, 8);
-    g.fillStyle(fill, 0.95);
-    g.fillRoundedRect(-w / 2, -h / 2, w, h, 6);
-    g.fillStyle(0xffffff, 0.06);
-    g.fillRoundedRect(-w / 2 + 3, -h / 2 + 3, w - 6, h / 2 - 3, 4);
-    g.lineStyle(2, accent, this.selectedFlag || this.pressed ? 1 : 0.7);
-    g.strokeRoundedRect(-w / 2, -h / 2, w, h, 6);
-    this.label.setColor(this.selectedFlag ? css(accent) : css(COLORS.text));
+    const fill = this.pressed ? 0x5a3c20 : this.selectedFlag ? 0x4e3418 : (this.opts.fill ?? COLORS.panel2);
+    const hot = this.selectedFlag || this.pressed;
+    // 影・板・上半分の明るい面・金の二重縁
+    g.fillStyle(0x000000, 0.4);
+    g.fillRoundedRect(-w / 2 + 1, -h / 2 + 3, w, h, 7);
+    g.fillStyle(fill, 0.97);
+    g.fillRoundedRect(-w / 2, -h / 2, w, h, 7);
+    g.fillStyle(0xffe0a0, hot ? 0.14 : 0.07);
+    g.fillRoundedRect(-w / 2 + 3, -h / 2 + 3, w - 6, h / 2 - 3, 5);
+    g.lineStyle(3, hot ? GOLD : GOLD_DARK, 1);
+    g.strokeRoundedRect(-w / 2 + 1.5, -h / 2 + 1.5, w - 3, h - 3, 7);
+    g.lineStyle(1, accent, hot ? 1 : 0.55);
+    g.strokeRoundedRect(-w / 2 + 4.5, -h / 2 + 4.5, w - 9, h - 9, 5);
+    if (hot) {
+      g.lineStyle(4, GOLD, 0.25);
+      g.strokeRoundedRect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6, 9);
+    }
+    this.label.setColor(this.selectedFlag ? css(COLORS.yellow) : css(COLORS.text));
+    this.label.setShadow(0, 2, '#1a0e06', 0, true, true);
     this.setScale(this.pressed ? 0.96 : 1);
   }
 }
 
 /** 0〜1 の横棒ゲージ */
-export function drawBar(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, t: number, color: number, back = 0x060814) {
+export function drawBar(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, t: number, color: number, back = 0x1a0e08) {
   g.fillStyle(back, 0.95);
   g.fillRect(x, y, w, h);
   const fw = Math.max(0, Math.min(1, t)) * (w - 4);
@@ -165,6 +204,6 @@ export function drawBar(g: Phaser.GameObjects.Graphics, x: number, y: number, w:
   g.fillRect(x + 2, y + 2, fw, h - 4);
   g.fillStyle(0xffffff, 0.25);
   g.fillRect(x + 2, y + 2, fw, Math.max(1, Math.floor((h - 4) / 3)));
-  g.lineStyle(1, 0xffffff, 0.18);
+  g.lineStyle(1, GOLD_DARK, 0.9);
   g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
 }

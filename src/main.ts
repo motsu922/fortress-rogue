@@ -14,12 +14,12 @@ import { settings } from './ui/settings';
 async function boot() {
   // 通常ビルドはフォントを同梱。VITE_GOOGLE_FONTS=1 のビルドは Google Fonts を利用（ファイル数削減）
   if (!import.meta.env.VITE_GOOGLE_FONTS) {
-    await Promise.all([import('@fontsource/dotgothic16'), import('@fontsource/press-start-2p')]);
+    await import('@fontsource/dotgothic16');
   }
   // ピクセルフォントの読み込みを待ってからテキストを生成する
   try {
     await Promise.race([
-      Promise.all([document.fonts.load('16px "DotGothic16"', 'あ'), document.fonts.load('16px "Press Start 2P"', 'A')]),
+      document.fonts.load('16px "DotGothic16"', 'あA'),
       new Promise((r) => setTimeout(r, 2500)),
     ]);
   } catch {

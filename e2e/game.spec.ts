@@ -50,25 +50,35 @@ test('タイトル→機体選択→戦闘画面が表示され、3D背景と戦
   await page.screenshot({ path: 'e2e/screenshots/battle.png' });
 });
 
-test('プレイヤー操作：角度・パワー・武器を変えて発射すると地形が破壊されターンが進む', async ({ page }) => {
+test('プレイヤー操作：角度・強さ・わざを変えて放つと地形が壊れターンが進む', async ({ page }) => {
   await lowQuality(page);
   await startBattle(page, 'vsAi', '?speed=3');
   await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 90_000 }).toBe(true);
   const before = (await snap(page))!;
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
-  await tapLogical(page, 756, 668); // パワー＋
-  await tapLogical(page, 1004, 644); // 3番目の武器（ストームは地形破壊弾）
+  await page.keyboard.press('KeyE'); // 強さ＋
+  await tapLogical(page, 634, 666); // 3番目のわざ（弓使いは爆裂矢）
   const adjusted = (await snap(page))!;
   expect(adjusted.angle).toBe(before.angle + 2);
   expect(adjusted.power).toBe(before.power + 1);
   expect(adjusted.weapon).not.toBe(before.weapon);
-  await tapLogical(page, 1172, 628); // 発射
+  const logStart = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.length);
+  await tapLogical(page, 990, 666); // 放つ
   await expect.poll(async () => (await snap(page))?.phase).not.toBe('aiming');
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'e2e/screenshots/battle-shot.png' });
   await expect.poll(async () => (await snap(page))!.turn, { timeout: 60_000 }).toBeGreaterThan(before.turn);
-  expect((await snap(page))!.solid).toBeLessThan(before.solid);
+  // 自分の一撃で地形が削れた（敵のトロールが岩壁を建てることがあるので、地形の総量ではなく爆発の記録で確かめる）
+  const removed = await page.evaluate((from) =>
+    (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog
+      .slice(from)
+      .filter((e: any) => e.type === 'explosion')
+      .slice(0, 1)
+      .reduce((n: number, e: any) => n + [...(e.removedByMaterial as number[])].reduce((a, b) => a + b, 0), 0),
+    logStart,
+  );
+  expect(removed).toBeGreaterThan(0);
 });
 
 test('練習モード：予測弾道を切り替えられ、標的は反撃しない', async ({ page }) => {
@@ -108,9 +118,9 @@ test.describe('スマートフォン横画面', () => {
     const box = (await page.locator('#game canvas').boundingBox())!;
     expect(box.width).toBeGreaterThan(680); // 横画面にフィット
     const before = (await snap(page))!;
-    await page.touchscreen.tap(box.x + (404 / 1280) * box.width, box.y + (690 / 720) * box.height); // 角度＋
-    expect((await snap(page))!.angle).toBe(before.angle + 1);
-    await page.touchscreen.tap(box.x + (1172 / 1280) * box.width, box.y + (628 / 720) * box.height); // 発射
+    await page.touchscreen.tap(box.x + (476 / 1280) * box.width, box.y + (666 / 720) * box.height); // 2番目のわざ
+    expect((await snap(page))!.weapon).not.toBe(before.weapon);
+    await page.touchscreen.tap(box.x + (990 / 1280) * box.width, box.y + (666 / 720) * box.height); // 放つ
     await expect.poll(async () => (await snap(page))?.phase).not.toBe('aiming');
     await page.waitForTimeout(600);
     await page.screenshot({ path: 'e2e/screenshots/mobile.png' });
@@ -185,50 +195,41 @@ test('編成：入手済みの機体とパイロットで出撃でき、補正�
   expect(info.width).toBeGreaterThan(1200); // チーム戦は広いフィールド
 });
 
-test('溜め撃ち：発射ボタン長押しでパワーが溜まり、離すと発射される', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, powerMode: 'charge' })));
-  await startBattle(page, 'practice', '?speed=3');
-  await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 60_000 }).toBe(true);
-  await page.keyboard.down('Space');
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.charge?.power ?? 0)).toBeGreaterThan(30);
-  await page.screenshot({ path: 'e2e/screenshots/charge.png' });
-  await page.keyboard.up('Space');
-  await expect.poll(async () => (await snap(page))?.phase).not.toBe('aiming');
-  const shot = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.tanks[0].lastShot);
-  expect(shot.power).toBeGreaterThan(30);
-  expect(shot.power).toBeLessThan(100);
-  // 発射されたパワーがコマンドとして記録されている（リプレイ可能）
-  const logged = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.commandLog.filter((c: any) => c.cmd.type === 'power').length);
-  expect(logged).toBeGreaterThan(0);
-});
-
-test('角度スライダー：目盛りをタップ・ドラッグした位置がそのまま角度になる', async ({ page }) => {
+test('引っぱり照準：画面を後ろへ引くと向き・角度・強さが決まり、離すと放つ（短い引きは取り消し）', async ({ page }) => {
   await lowQuality(page);
   await startBattle(page, 'practice', '?speed=3');
   await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 60_000 }).toBe(true);
-  const angle = async () => (await snap(page))!.angle;
-  const yOf = (a: number) => 528 - (a / 90) * (528 - 208);
-  const start = await angle();
-  // フィールドのドラッグでは角度は変わらない
-  await page.mouse.move(640, 300);
+  const scene = () =>
+    page.evaluate(() => {
+      const s = (window as unknown as { __battleScene: any }).__battleScene;
+      const t = s.battle.tanks[0];
+      return { facing: t.facing, angle: t.angle, power: t.power, phase: s.battle.phase, drawing: !!s.draw, lastShot: t.lastShot };
+    });
+  const box = (await page.locator('#game canvas').boundingBox())!;
+  const at = (x: number, y: number) => [box.x + (x / 1280) * box.width, box.y + (y / 720) * box.height] as const;
+  // 短い引きで離す → 放たない
+  await page.mouse.move(...at(640, 300));
   await page.mouse.down();
-  await page.mouse.move(560, 220, { steps: 5 });
+  await page.mouse.move(...at(650, 306), { steps: 3 });
   await page.mouse.up();
-  expect(await angle()).toBe(start);
-  // 30°の目盛りをタップ → 30°
-  await page.mouse.move(1236, yOf(30));
+  expect((await scene()).phase).toBe('aiming');
+  // 右下へ 160×120 引く → 左上へ放つ：角度≒36.9°、強さ≒200/2.4
+  await page.mouse.move(...at(640, 300));
   await page.mouse.down();
-  expect(await angle()).toBe(30);
-  // そのまま70°までドラッグ（つまみの左に角度が大きく表示される）
-  await page.mouse.move(1236, yOf(70), { steps: 8 });
-  expect(await angle()).toBe(70);
-  await page.screenshot({ path: 'e2e/screenshots/angle-slider.png' });
-  // スライダーの外（左）へ指がずれても、離すまで縦位置で追従
-  await page.mouse.move(1100, yOf(55), { steps: 6 });
-  expect(await angle()).toBe(55);
+  await page.mouse.move(...at(800, 420), { steps: 10 });
+  const aimed = await scene();
+  expect(aimed.drawing).toBe(true);
+  expect(aimed.facing).toBe(-1);
+  expect(Math.abs(aimed.angle - 37)).toBeLessThanOrEqual(1);
+  expect(Math.abs(aimed.power - 83)).toBeLessThanOrEqual(2);
+  await page.screenshot({ path: 'e2e/screenshots/draw-aim.png' });
   await page.mouse.up();
-  await page.mouse.move(1236, yOf(10), { steps: 4 });
-  expect(await angle()).toBe(55);
+  await expect.poll(async () => (await scene()).phase).not.toBe('aiming');
+  const shot = (await scene()).lastShot;
+  expect(Math.abs(shot.angle - aimed.angle)).toBeLessThan(0.01);
+  // 狙いはコマンドとして記録されている（リプレイ可能）
+  const logged = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.commandLog.filter((c: any) => c.cmd.type === 'aim').length);
+  expect(logged).toBeGreaterThan(0);
 });
 
 test('ジャンプ：ボタンで跳び、移動力を消費して着地する', async ({ page }) => {
@@ -253,7 +254,7 @@ test('ジャンプ：ボタンで跳び、移動力を消費して着地する',
   // →（前進）を押したまま右側のジャンプボタン → 前方へ跳ぶ
   await page.keyboard.down('ArrowRight');
   await page.waitForTimeout(150);
-  await tapLogical(page, 1081, 644); // ジャンプ（右側）
+  await tapLogical(page, 842, 666); // 跳ぶ（右側）
   await expect.poll(async () => (await state()).grounded).toBe(false);
   await page.screenshot({ path: 'e2e/screenshots/jump.png' });
   await expect.poll(async () => (await state()).grounded, { timeout: 10_000 }).toBe(true);

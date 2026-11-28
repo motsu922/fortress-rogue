@@ -1,7 +1,7 @@
 import type { DelayKey } from './delays';
 
 export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double' | 'bulwark' | 'repair' | 'rally' | 'airstrike';
-/** 地形破壊形状。新しい形状は terrain/terrain.ts の carve に追加する。 */
+/** 破壊力形状。新しい形状は terrain/terrain.ts の carve に追加する。 */
 export type CraterShape = 'circle' | 'drill' | 'wide';
 /** 弾の振る舞い。新武器（貫通・跳弾・重力弾など）は combat/weaponBehaviors.ts に登録して追加する。 */
 export type BehaviorId = 'standard' | 'split' | 'bounce' | 'pierce' | 'meteor' | 'airstrike';
@@ -9,7 +9,7 @@ export type BehaviorId = 'standard' | 'split' | 'bounce' | 'pierce' | 'meteor' |
 export interface WarheadDef {
   damage: number;
   blastRadius: number; // ダメージ半径
-  craterRadius: number; // 地形破壊半径
+  craterRadius: number; // 破壊力半径
   craterShape: CraterShape;
   /** 岩盤を掘る力（0〜1）。1で岩も土と同様に削る */
   rockPower: number;
@@ -17,7 +17,7 @@ export interface WarheadDef {
   chain?: { range: number; damage: number };
   /** 修理：着弾点から radius 内の味方のHPを回復 */
   heal?: { radius: number; amount: number };
-  /** 鼓舞：着弾点から radius 内の味方の攻撃力を actions 回の射撃の間 attack 倍 */
+  /** 鼓舞：着弾点から radius 内の味方の攻撃力を actions 回の攻撃の間 attack 倍 */
   buff?: { radius: number; attack: number; actions: number };
   /** 防壁：着弾点に幅 w・高さ h の壁を建てる */
   wall?: { w: number; h: number };
@@ -71,7 +71,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
     id: 'normal',
     name: '通常攻撃',
     short: 'NORMAL',
-    description: '標準的な放物線の攻撃。安定した威力と地形破壊。',
+    description: '標準的な放物線の攻撃。安定した威力と破壊力。',
     delayKey: 'normalShot',
     behavior: 'standard',
     muzzleSpeed: 520,
@@ -101,7 +101,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
       speedScale: 1,
       child: { damage: 105, blastRadius: 24, craterRadius: 13, craterShape: 'circle', rockPower: 0.4 },
     },
-    fx: { color: 0x7dfcff, trailColor: 0x40c8ff, explosionScale: 0.7, shake: 4 },
+    fx: { color: 0xfff0c0, trailColor: 0xffd080, explosionScale: 0.7, shake: 4 },
   },
   terrain: {
     id: 'terrain',
@@ -115,7 +115,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
     gravityScale: 1.05,
     windFactor: 0.7,
     warhead: { damage: 110, blastRadius: 30, craterRadius: 40, craterShape: 'drill', rockPower: 1 },
-    fx: { color: 0xff5cf0, trailColor: 0xb04dff, explosionScale: 1.35, shake: 9 },
+    fx: { color: 0xffa860, trailColor: 0xd8703a, explosionScale: 1.35, shake: 9 },
   },
 };
 
@@ -125,7 +125,7 @@ const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain'>, Weapo
     id: 'howitzer',
     name: '火球',
     short: 'HOWITZER',
-    description: '重く山なりに飛ぶ大きな火球。爆風が広く、風の影響を受けにくい。',
+    description: '重く山なりに飛ぶ大きな火球。爆発が広く、風の影響を受けにくい。',
     delayKey: 'howitzerShot',
     behavior: 'standard',
     muzzleSpeed: 570,
@@ -139,7 +139,7 @@ const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain'>, Weapo
     id: 'piercer',
     name: '貫通',
     short: 'PIERCER',
-    description: '地形を最大45px貫いて進む高速の一撃。物陰の敵を直撃できる。',
+    description: '地形を少し（45）貫いて進む高速の一撃。物陰の敵を直撃できる。',
     delayKey: 'pierceShot',
     behavior: 'pierce',
     muzzleSpeed: 600,
@@ -183,7 +183,7 @@ const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain'>, Weapo
     id: 'rail',
     name: '狙撃',
     short: 'RAIL',
-    description: '超高速でほぼ一直線に飛ぶ。風の影響を受けない精密狙撃。爆風は小さい。',
+    description: '超高速でほぼ一直線に飛ぶ。風の影響を受けない精密狙撃。爆発は小さい。',
     delayKey: 'railShot',
     behavior: 'standard',
     muzzleSpeed: 980,
@@ -197,7 +197,7 @@ const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain'>, Weapo
     id: 'thunder',
     name: '雷撃',
     short: 'THUNDER',
-    description: '着弾点から110px以内で最も近い敵に雷が連鎖する。物陰にも届く。',
+    description: '着弾点から110以内で最も近い敵に雷が連鎖する。物陰にも届く。',
     delayKey: 'thunderShot',
     behavior: 'standard',
     muzzleSpeed: 520,
@@ -241,7 +241,7 @@ const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain'>, Weapo
     id: 'bulwark',
     name: '障壁',
     short: 'BULWARK',
-    description: '着弾点に高さ44pxの光の障壁を建てる。味方の盾にも、敵の射線封じにも。',
+    description: '着弾点に背丈ほどの光の障壁を建てる。味方の盾にも、敵の射線封じにも。',
     delayKey: 'wallShot',
     behavior: 'standard',
     muzzleSpeed: 500,
@@ -255,7 +255,7 @@ const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain'>, Weapo
     id: 'repair',
     name: '癒しの光',
     short: 'REPAIR',
-    description: '着弾点から60px以内の味方のHPを200回復する（敵には効かない）。',
+    description: '着弾点から60以内の味方のHPを200回復する（敵には効かない）。',
     delayKey: 'supportShot',
     behavior: 'standard',
     muzzleSpeed: 500,
@@ -269,7 +269,7 @@ const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain'>, Weapo
     id: 'rally',
     name: '鼓舞の歌',
     short: 'RALLY',
-    description: '着弾点から80px以内の味方の攻撃力を、次の2回の攻撃まで1.3倍にする。',
+    description: '着弾点から80以内の味方の攻撃力を、次の2回の攻撃まで1.3倍にする。',
     delayKey: 'supportShot',
     behavior: 'standard',
     muzzleSpeed: 500,

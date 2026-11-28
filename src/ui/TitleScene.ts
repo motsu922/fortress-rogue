@@ -5,7 +5,7 @@ import type { TankId } from '../data/tanks';
 import { save } from '../meta/store';
 import { barrelTextureKey, tankTextureKey, UNIT_SCALE, weaponOrigin } from '../rendering/sprites';
 import { services } from './services';
-import { COLORS, NeonButton, css, textJP, textPX } from './widgets';
+import { COLORS, NeonButton, textJP, textPX } from './widgets';
 
 export class TitleScene extends Phaser.Scene {
   constructor() {
@@ -15,17 +15,18 @@ export class TitleScene extends Phaser.Scene {
   create() {
     services.bg?.setTheme('sunsetCanyon');
     const cx = 640;
-    // 帯状の暗幕で可読性を確保
+    // 下半分に夕暮れの影（メニューを読みやすく）
     const veil = this.add.graphics();
-    veil.fillGradientStyle(0x05060f, 0x05060f, 0x05060f, 0x05060f, 0.0, 0.0, 0.75, 0.75);
+    veil.fillGradientStyle(0x1a0e06, 0x1a0e06, 0x1a0e06, 0x1a0e06, 0.0, 0.0, 0.6, 0.6);
     veil.fillRect(0, 300, 1280, 420);
 
-    const title = textPX(this, cx, 150, 'FORTRESS ROGUE', 64, COLORS.cyan).setOrigin(0.5);
-    title.setShadow(0, 0, css(COLORS.cyan), 18, true, true);
-    const title2 = textPX(this, cx + 4, 154, 'FORTRESS ROGUE', 64, COLORS.magenta).setOrigin(0.5).setAlpha(0.35);
-    title2.setDepth(-1);
-    textJP(this, cx, 222, 'ターン制射撃ファンタジーRPG ─ フォートレス・ローグ', 24, COLORS.text).setOrigin(0.5).setShadow(0, 2, '#000', 4, true, true);
-    this.tweens.add({ targets: title2, x: cx - 3, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    // タイトルロゴ：金の文字・焦げ茶の縁・左右の飾り
+    textJP(this, cx, 70, '─  ARC LEGEND  ─', 20, COLORS.yellow).setOrigin(0.5).setStroke('#3a1e08', 6);
+    const title = textJP(this, cx, 142, 'アーク・レジェンド', 80, 0xffe08a).setOrigin(0.5);
+    title.setStroke('#3a1e08', 14).setShadow(0, 6, '#000000', 8, true, true);
+    const shine = textJP(this, cx, 142, 'アーク・レジェンド', 80, 0xffffff).setOrigin(0.5).setAlpha(0);
+    this.tweens.add({ targets: shine, alpha: { from: 0, to: 0.35 }, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    textJP(this, cx, 214, '〜 弓と魔法で魔物を討つ、ターン制の冒険譚 〜', 22, COLORS.text).setOrigin(0.5).setStroke('#1a0e06', 6);
 
     // 冒険者（左）とモンスター（右）がにらみ合う
     const lineup: [TankId, number, number, boolean][] = [
@@ -54,10 +55,10 @@ export class TitleScene extends Phaser.Scene {
     });
 
     const items: [string, string, () => void][] = [
-      ['AI対戦', 'VS CPU', () => this.scene.start('Select', { mode: 'vsAi' })],
-      ['練習モード', 'PRACTICE', () => this.scene.start('Select', { mode: 'practice' })],
-      ['ガチャ', 'GACHA', () => this.scene.start('Gacha', { back: { scene: 'Title' } })],
-      ['設定', 'SETTINGS', () => this.scene.start('Settings')],
+      ['冒険に出る', '魔物の群れ・巨竜に挑む', () => this.scene.start('Select', { mode: 'vsAi' })],
+      ['練習場', 'かかしで狙いを磨く', () => this.scene.start('Select', { mode: 'practice' })],
+      ['召喚・宝箱', '仲間と装備を手に入れる', () => this.scene.start('Gacha', { back: { scene: 'Title' } })],
+      ['設定', '音・画質・操作', () => this.scene.start('Settings')],
     ];
     const accents = [COLORS.cyan, COLORS.yellow, 0xffd84d, COLORS.magenta];
     items.forEach(([label, sub, fn], i) => {
@@ -66,7 +67,7 @@ export class TitleScene extends Phaser.Scene {
         h: 60,
         label,
         sub,
-        size: 26,
+        size: 24,
         accent: accents[i],
         onPress: () => {
           audio.resume();
@@ -75,10 +76,10 @@ export class TitleScene extends Phaser.Scene {
         },
       }).setName(`menu-${i}`);
     });
-    textPX(this, 1270, 712, 'PHASE 1 PROTOTYPE v0.2', 10, COLORS.dim).setOrigin(1, 1);
+    textJP(this, 1270, 712, 'Phase 1 試作版 v0.3', 13, COLORS.dim).setOrigin(1, 1);
     textPX(this, 1262, 18, `${save.coins}`, 18, COLORS.yellow).setOrigin(1, 0);
-    textJP(this, 1262, 44, '所持コア', 13, COLORS.dim).setOrigin(1, 0);
-    textJP(this, 10, 712, 'PC: ←→移動 ↑↓角度 Q/E パワー 1-3武器 SPACE攻撃 ENTERターン終了', 14, COLORS.dim).setOrigin(0, 1);
+    textJP(this, 1262, 48, '所持金貨', 13, COLORS.dim).setOrigin(1, 0);
+    textJP(this, 10, 712, '画面を後ろへ引っぱって離すと放つ ／ PC: ←→歩く ↑↓角度 Q/E強さ 1-3わざ Space放つ Enter待機', 14, COLORS.dim).setOrigin(0, 1);
 
     this.input.once('pointerdown', () => {
       audio.resume();

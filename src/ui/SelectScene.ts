@@ -58,12 +58,12 @@ export class SelectScene extends Phaser.Scene {
   create() {
     services.bg?.setTheme('skyRuins');
     const veil = this.add.graphics();
-    veil.fillStyle(0x05060f, 0.62);
+    veil.fillStyle(0x1a0e06, 0.62);
     veil.fillRect(0, 0, 1280, 720);
     textPX(this, 24, 14, 'GUILD', 22, COLORS.cyan);
     textJP(this, 190, 16, this.mode === 'vsAi' ? '出陣準備 ─ 3人パーティを編成' : '出陣準備 ─ 練習モード（1枠目のキャラクターで出陣）', 17, COLORS.text);
     textPX(this, 1256, 14, `${save.coins}`, 16, COLORS.yellow).setOrigin(1, 0);
-    textJP(this, 1256, 36, '所持コア', 12, COLORS.dim).setOrigin(1, 0);
+    textJP(this, 1256, 36, '所持金貨', 12, COLORS.dim).setOrigin(1, 0);
 
     this.slots = this.add.container(0, 0);
 
@@ -132,12 +132,12 @@ export class SelectScene extends Phaser.Scene {
       w: 170,
       h: 54,
       label: 'ガチャ',
-      sub: 'GACHA',
+      sub: '召喚・宝箱',
       size: 20,
       accent: COLORS.yellow,
       onPress: () => this.scene.start('Gacha', { back: { scene: 'Select', data: { mode: this.mode } } }),
     });
-    new NeonButton(this, 1130, 682, { w: 240, h: 58, label: '出陣', sub: 'SORTIE', size: 26, accent: COLORS.red, onPress: () => this.start() }).setName('sortie');
+    new NeonButton(this, 1130, 682, { w: 240, h: 58, label: '出陣', sub: 'いざ冒険へ', size: 26, accent: COLORS.red, onPress: () => this.start() }).setName('sortie');
 
     const kb = this.input.keyboard;
     kb?.on('keydown-ENTER', () => this.start());
@@ -169,7 +169,7 @@ export class SelectScene extends Phaser.Scene {
       });
     };
     if (this.mode === 'vsAi') {
-      group<Difficulty>(36, '難易度', [{ id: 'easy', label: 'EASY' }, { id: 'normal', label: 'NORMAL' }, { id: 'hard', label: 'HARD' }], () => this.difficulty, (v) => (this.difficulty = v), 88, 'px');
+      group<Difficulty>(36, '難易度', [{ id: 'easy', label: 'やさしい' }, { id: 'normal', label: 'ふつう' }, { id: 'hard', label: 'むずかしい' }], () => this.difficulty, (v) => (this.difficulty = v), 88);
       group<EnemyFormation>(398, '敵', FORMATIONS.map((f) => ({ id: f.id, label: f.label })), () => this.formation, (v) => (this.formation = v), 62);
       group<AllyControl>(722, '味方', [{ id: 'all', label: '3人とも操作' }, { id: 'leader', label: 'リーダーのみ' }], () => this.allyControl, (v) => (this.allyControl = v), 116);
     }
@@ -202,9 +202,9 @@ export class SelectScene extends Phaser.Scene {
       const owned = !!save.tanks[c.id];
       const col = RARITY_COLOR[TANKS[c.id].rarity];
       c.g.clear();
-      c.g.fillStyle(sel ? 0x1c2446 : 0x0f1226, owned ? 0.92 : 0.6);
+      c.g.fillStyle(sel ? 0x4a3220 : 0x24180e, owned ? 0.92 : 0.6);
       c.g.fillRoundedRect(c.x, c.y, 118, 84, 6);
-      c.g.lineStyle(2, sel ? col : owned ? COLORS.line : 0x1a1e30, 1);
+      c.g.lineStyle(2, sel ? col : owned ? COLORS.line : 0x3a2616, 1);
       c.g.strokeRoundedRect(c.x, c.y, 118, 84, 6);
       c.g.setDepth(-1);
     }
@@ -214,9 +214,9 @@ export class SelectScene extends Phaser.Scene {
       const usedElsewhere = c.id !== null && save.team.some((s, k) => k !== this.slot && s.pilot === c.id);
       const col = c.id ? RARITY_COLOR[PILOTS[c.id].rarity] : COLORS.dim;
       c.g.clear();
-      c.g.fillStyle(sel ? 0x1c2446 : 0x0f1226, owned ? 0.92 : 0.6);
+      c.g.fillStyle(sel ? 0x4a3220 : 0x24180e, owned ? 0.92 : 0.6);
       c.g.fillRoundedRect(c.x, c.y, 64, 64, 6);
-      c.g.lineStyle(sel ? 3 : 2, sel ? col : usedElsewhere ? COLORS.yellow : owned ? COLORS.line : 0x1a1e30, usedElsewhere ? 0.6 : 1);
+      c.g.lineStyle(sel ? 3 : 2, sel ? col : usedElsewhere ? COLORS.yellow : owned ? COLORS.line : 0x3a2616, usedElsewhere ? 0.6 : 1);
       c.g.strokeRoundedRect(c.x, c.y, 64, 64, 6);
       c.g.setDepth(-1);
     }
@@ -238,7 +238,7 @@ export class SelectScene extends Phaser.Scene {
       const sel = i === this.slot;
       const active = i < count;
       const g = this.add.graphics();
-      g.fillStyle(sel ? 0x182246 : 0x0d1024, active ? 0.95 : 0.5);
+      g.fillStyle(sel ? 0x4a3220 : 0x22160c, active ? 0.95 : 0.5);
       g.fillRoundedRect(x, y, w, h, 8);
       if (sel) {
         g.lineStyle(8, COLORS.cyan, 0.2);
@@ -288,7 +288,7 @@ export class SelectScene extends Phaser.Scene {
     const H = 264;
     const col = RARITY_COLOR[tank.rarity];
     const g = this.add.graphics();
-    g.fillStyle(0x10142c, 0.92);
+    g.fillStyle(0x2a1c12, 0.92);
     g.fillRoundedRect(x0, y0, W, H, 8);
     g.lineStyle(2, col, 0.9);
     g.strokeRoundedRect(x0, y0, W, H, 8);
@@ -317,16 +317,16 @@ export class SelectScene extends Phaser.Scene {
     };
     const fmt = (v: number) => v.toFixed(2);
     row(0, 'HP', `${tank.maxHp}`, `${eff.maxHp}`, eff.maxHp > tank.maxHp);
-    row(1, '火力', `×${fmt(tank.firepower)}`, `×${fmt(eff.firepower)}`, eff.firepower > tank.firepower + 1e-9);
-    row(2, '移動力', `${tank.moveRange}px`, `${eff.moveRange}px`, eff.moveRange > tank.moveRange);
-    row(3, 'ディレイ', `×${fmt(tank.delayMult)}`, `×${fmt(eff.delayMult)}`, eff.delayMult < tank.delayMult - 1e-9);
-    row(4, '地形破壊', `×${fmt(tank.craterMult)}`, `×${fmt(eff.craterMult)}`, eff.craterMult > tank.craterMult + 1e-9);
+    row(1, '攻撃力', `×${fmt(tank.firepower)}`, `×${fmt(eff.firepower)}`, eff.firepower > tank.firepower + 1e-9);
+    row(2, '移動力', `${tank.moveRange}`, `${eff.moveRange}`, eff.moveRange > tank.moveRange);
+    row(3, '待ち時間', `×${fmt(tank.delayMult)}`, `×${fmt(eff.delayMult)}`, eff.delayMult < tank.delayMult - 1e-9);
+    row(4, '破壊力', `×${fmt(tank.craterMult)}`, `×${fmt(eff.craterMult)}`, eff.craterMult > tank.craterMult + 1e-9);
     const wy = y0 + 156;
-    d.add(textJP(this, sx, wy, '武器（ディレイ）', 12, COLORS.dim));
+    d.add(textJP(this, sx, wy, 'わざ（待ち時間）', 12, COLORS.dim));
     tank.weapons.forEach((wid, k) => {
       const w = WEAPONS[wid];
       d.add(textJP(this, sx, wy + 18 + k * 18, weaponLabel(tank, wid, w.name), 13, k === 1 ? COLORS.yellow : COLORS.text));
-      d.add(textPX(this, sx + 150, wy + 21 + k * 18, `D${Math.round(DEFAULT_DELAYS[w.delayKey] * (eff.weaponDelayMult ?? 1) * eff.delayMult)}`, 8, COLORS.yellow).setOrigin(1, 0));
+      d.add(textPX(this, sx + 150, wy + 21 + k * 18, `${Math.round(DEFAULT_DELAYS[w.delayKey] * (eff.weaponDelayMult ?? 1) * eff.delayMult)}`, 8, COLORS.yellow).setOrigin(1, 0));
     });
     d.add(textJP(this, sx, y0 + 228, `特性【${tank.trait.name}】${tank.trait.text}`, 10, COLORS.text, { wordWrap: { width: 205, useAdvancedWrap: true } }));
 
@@ -334,7 +334,7 @@ export class SelectScene extends Phaser.Scene {
     const pxx = x0 + 518;
     const pg = this.add.graphics();
     const pcol = pilot ? RARITY_COLOR[pilot.rarity] : COLORS.line;
-    pg.fillStyle(0x0a0d1e, 1);
+    pg.fillStyle(0x1e140a, 1);
     pg.fillRoundedRect(pxx - 52, y0 + 12, 104, 104, 6);
     pg.lineStyle(2, pcol, 1);
     pg.strokeRoundedRect(pxx - 52, y0 + 12, 104, 104, 6);

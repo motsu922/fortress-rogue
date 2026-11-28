@@ -96,7 +96,7 @@ export class BattleScene extends Phaser.Scene {
     this.popups.length = 0;
     this.predictionKey = '';
     this.predictionPaths = [];
-    this.charge = null;
+    this.draw = null;
     this.cinematic = null;
     this.slowSpeed = 0.3;
   }
@@ -240,46 +240,63 @@ export class BattleScene extends Phaser.Scene {
     const id = this.battle.defOf(a).weapons[i];
     if (id) this.battle.apply({ type: 'weapon', weaponId: id });
   }
-  /** 溜め撃ちの状態（UI側のみ。確定したパワーはコマンドとして記録される） */
-  charge: { power: number } | null = null;
-  /** 溜め速度（パワー/秒）：最小→最大まで約2.1秒 */
-  static readonly CHARGE_RATE = 45;
+  /**
+   * 引っぱり照準（UI側の状態）。画面を後ろへ引っぱると、引いた向きの反対へ・引いた長さの強さで狙い、離すと放つ。
+   * 角度・強さ・向きは通常のコマンド（aim / power / face）として記録されるので、リプレイ・AIと同じ扱いになる。
+   */
+  draw: { sx: number; sy: number; x: number; y: number } | null = null;
+  /** 引っぱりの長さ（画面px）→ 強さの換算。約240pxで最大 */
+  static readonly DRAW_PX_PER_POWER = 2.4;
+  /** これより短い引っぱりで離すと、放たずに取り消す */
+  static readonly DRAW_CANCEL_PX = 26;
 
-  get chargeMode() {
-    return settings.powerMode === 'charge';
-  }
-
-  /** 発射ボタンを押した：数値指定なら即発射、溜め撃ちなら溜め開始 */
-  firePress() {
-    if (!this.chargeMode) return this.cmdFire();
-    if (!this.isPlayerTurn || this.charge || !this.battle.active?.grounded) return;
+  drawStart(x: number, y: number) {
+    if (!this.isPlayerTurn || !this.battle.active?.grounded) return false;
     this.cmdMove(0);
-    this.charge = { power: POWER_MIN };
-    audio.charge(POWER_MIN);
+    this.draw = { sx: x, sy: y, x, y };
+    this.aiming = true;
+    return true;
   }
 
-  /** 発射ボタンを離した：溜めたパワーで発射 */
-  fireRelease() {
-    const c = this.charge;
-    if (!c) return;
-    this.charge = null;
+  drawMove(x: number, y: number) {
+    const d = this.draw;
+    const a = this.battle.active;
+    if (!d || !a || !this.isPlayerTurn) return;
+    d.x = x;
+    d.y = y;
+    const vx = d.sx - x;
+    const vy = d.sy - y;
+    const len = Math.hypot(vx, vy);
+    if (len < 8) return;
+    const facing: 1 | -1 = Math.abs(vx) < 3 ? a.facing : vx > 0 ? 1 : -1;
+    const angle = Math.round(Phaser.Math.Clamp((Math.atan2(-vy, Math.abs(vx)) * 180) / Math.PI, 0, 90) * 2) / 2;
+    const power = Math.round(Phaser.Math.Clamp(len / BattleScene.DRAW_PX_PER_POWER, POWER_MIN, POWER_MAX) * 2) / 2;
+    if (facing !== a.facing) this.battle.apply({ type: 'face', facing });
+    if (angle !== a.angle) this.battle.apply({ type: 'aim', angle });
+    if (power !== a.power) {
+      this.battle.apply({ type: 'power', power });
+      audio.charge(power);
+    }
+  }
+
+  /** 指を離した：十分に引いていれば放つ。fire=false なら取り消し */
+  drawEnd(fire = true) {
+    const d = this.draw;
+    if (!d) return;
+    this.draw = null;
+    this.aiming = false;
     audio.charge(null);
-    if (!this.isPlayerTurn) return;
-    this.battle.apply({ type: 'power', power: Math.round(c.power * 10) / 10 });
+    if (!fire || !this.isPlayerTurn) return;
+    if (Math.hypot(d.sx - d.x, d.sy - d.y) < BattleScene.DRAW_CANCEL_PX) return;
     this.cmdFire();
   }
 
-  private updateCharge(dtSec: number) {
-    const c = this.charge;
-    if (!c) return;
-    if (!this.isPlayerTurn) {
-      this.charge = null;
-      audio.charge(null);
-      return;
-    }
-    c.power = Math.min(POWER_MAX, c.power + BattleScene.CHARGE_RATE * dtSec);
-    audio.charge(c.power);
-    if (c.power >= POWER_MAX) this.fireRelease(); // 最大まで溜まったら自動発射
+  /** 「放つ」ボタン・Spaceキー：今の狙いのまま放つ */
+  firePress() {
+    this.cmdFire();
+  }
+  fireRelease() {
+    /* 溜め撃ちは廃止（引っぱり照準に統一） */
   }
 
   cmdFire() {
@@ -299,6 +316,10 @@ export class BattleScene extends Phaser.Scene {
   toggleZoom() {
     this.zoomLevel = this.zoomLevel === 2 ? 1 : 2;
     this.cameras.main.zoomTo(this.zoomLevel, 260, 'Sine.easeInOut');
+  }
+  /** 地図で指定した場所を見る */
+  lookAt(wx: number, wy: number) {
+    this.manualPan = { x: wx, y: wy };
   }
   pan(dxScreen: number, dyScreen: number) {
     const cam = this.cameras.main;
@@ -337,7 +358,6 @@ export class BattleScene extends Phaser.Scene {
       this.perf.simMs = performance.now() - s0;
     }
     if (this.battle.phase === 'aiming') this.ai.update(realDt);
-    this.updateCharge(deltaMs / 1000);
     // 地形の再描画（変化した領域のみ）
     const dirty = this.battle.terrain.dirty;
     if (dirty) {
@@ -408,7 +428,10 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  /** 照準ガイド（通常は短い方向線のみ。練習モードは完全な予測弾道） */
+  /**
+   * 照準ガイド：狙いの向きを示す短い点線。引っぱり中は弾道の出だし（約3割）を金の点で示す。
+   * 練習モードで予測線ONなら着弾点まで全部を表示する。
+   */
   private drawGuide() {
     const g = this.guide;
     g.clear();
@@ -418,23 +441,15 @@ export class BattleScene extends Phaser.Scene {
     const ang = (a.angle * Math.PI) / 180;
     const dx = Math.cos(ang) * a.facing;
     const dy = -Math.sin(ang);
-    // 方向ガイド（弾道予測ではなく砲身の向きのみ）。ドラッグ照準中は長く表示
-    const n = this.aiming ? 16 : 6;
-    g.fillStyle(0x4dfcff, 0.9);
-    for (let i = 0; i < n; i++) {
-      const d = 6 + i * 5;
-      g.fillRect(Math.round(geo.muzzleX + dx * d), Math.round(geo.muzzleY + dy * d), 1, 1);
+    const full = this.config.mode === 'practice' && this.showPrediction;
+    if (!this.aiming && !full) {
+      g.fillStyle(0xf0c860, 0.85);
+      for (let i = 0; i < 5; i++) {
+        const d = 6 + i * 5;
+        g.fillRect(Math.round(geo.muzzleX + dx * d), Math.round(geo.muzzleY + dy * d), 1, 1);
+      }
+      return;
     }
-    if (this.aiming) {
-      // 仰角の扇形
-      g.lineStyle(1, 0x4dfcff, 0.5);
-      g.beginPath();
-      g.arc(geo.pivotX, geo.pivotY, 22, a.facing > 0 ? -Math.PI / 2 : Math.PI, a.facing > 0 ? 0 : (3 * Math.PI) / 2, false);
-      g.strokePath();
-      g.lineStyle(1, 0xffffff, 0.35);
-      g.lineBetween(geo.pivotX, geo.pivotY, geo.pivotX + 26 * a.facing, geo.pivotY);
-    }
-    if (this.config.mode !== 'practice' || !this.showPrediction) return;
     const key = `${a.x.toFixed(1)}|${a.y}|${a.angle}|${a.power}|${a.weaponId}|${a.facing}|${this.battle.wind}|${this.terrainVersion}`;
     if (key !== this.predictionKey) {
       this.predictionKey = key;
@@ -443,15 +458,18 @@ export class BattleScene extends Phaser.Scene {
       const p = spawnShot(w, geo.muzzleX, geo.muzzleY, a.angle, a.power, a.facing, a.id, this.battle.defOf(a).windScale ?? 1, () => pid++);
       this.predictionPaths = simulateShot(this.battle.env(), p, true, 4).paths;
     }
-    for (const path of this.predictionPaths) {
-      path.forEach((pt, i) => {
-        if (i % 3 === 2) return;
-        g.fillStyle(i % 6 < 3 ? 0xffd24d : 0xff9a3d, 0.95);
-        g.fillRect(Math.round(pt.x), Math.round(pt.y), 2, 2);
-      });
+    for (const path of this.predictionPaths.slice(0, full ? undefined : 1)) {
+      // 引っぱり中は出だしだけ（先へ行くほど薄く）
+      const n = full ? path.length : Math.min(path.length, Math.max(8, Math.floor(path.length * 0.3)));
+      for (let i = 0; i < n; i++) {
+        if (i % 3 === 2) continue;
+        const fade = full ? 0.95 : 0.95 * (1 - i / n);
+        g.fillStyle(i % 6 < 3 ? 0xffe08a : 0xf0b040, fade);
+        g.fillRect(Math.round(path[i].x), Math.round(path[i].y), 2, 2);
+      }
       const end = path[path.length - 1];
-      if (end) {
-        g.lineStyle(1, 0xff4df0, 0.9);
+      if (full && end) {
+        g.lineStyle(1, 0xd8484a, 0.9);
         g.strokeCircle(end.x, end.y, 4);
       }
     }
@@ -624,7 +642,7 @@ export class BattleScene extends Phaser.Scene {
       case 'buff': {
         const t = this.tank(e.unitId);
         this.effects.buff(t.x, t.y - 8);
-        this.popup({ x: t.x, y: t.y - 42, text: `ATK ×${e.attack.toFixed(1)}`, color: 0xffb030 });
+        this.popup({ x: t.x, y: t.y - 42, text: `攻撃 ×${e.attack.toFixed(1)}`, color: 0xffb030 });
         audio.buff();
         break;
       }
@@ -664,7 +682,7 @@ export class BattleScene extends Phaser.Scene {
       case 'damage': {
         const t = this.tank(e.unitId);
         this.views[e.unitId].hit();
-        const labels = { blast: '爆風', near: '至近弾', direct: '直撃!', weak: 'PERFECT HIT', chain: '雷撃' } as const;
+        const labels = { blast: '余波', near: 'かすった', direct: '命中!', weak: '会心!', chain: '雷撃' } as const;
         const colors = { blast: 0xb8c0e0, near: 0xffd24d, direct: 0xff8a3d, weak: 0xff4df0, chain: 0xb0a0ff } as const;
         this.popup({ x: t.x, y: t.y - 26, text: `-${e.amount}`, color: colors[e.hitType], big: e.hitType === 'weak' || e.hitType === 'direct' });
         if (e.hitType !== 'weak') this.popup({ x: t.x, y: t.y - 40, text: labels[e.hitType], color: colors[e.hitType] });
@@ -694,14 +712,14 @@ export class BattleScene extends Phaser.Scene {
           audio.fall();
         }
         audio.destroyed();
-        this.popup({ x: t.x, y: Math.min(t.y, this.battle.terrain.height) - 50, text: e.cause === 'fall' ? '落下撃破!' : '撃破!', color: 0xff4d6a, big: true });
+        this.popup({ x: t.x, y: Math.min(t.y, this.battle.terrain.height) - 50, text: e.cause === 'fall' ? '転落!' : '討伐!', color: 0xff4d6a, big: true });
         this.focus = { x: t.x, y: Math.min(t.y, this.battle.terrain.height - 40) - 30, until: this.time.now + 1200 };
         this.events.emit('destroyed', e);
         break;
       }
       case 'turnEnd': {
         const t = this.tank(e.unitId);
-        if (t.alive) this.popup({ x: t.x, y: t.y - 52, text: `DELAY +${e.delay}`, color: 0x4dfcff });
+        if (t.alive) this.popup({ x: t.x, y: t.y - 52, text: `待ち +${e.delay}`, color: 0xf0c860 });
         break;
       }
       case 'battleEnd': {

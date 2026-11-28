@@ -25,7 +25,7 @@ export interface StageDef {
   islands: { x: number; y: number; w: number; h: number }[];
   /** 板状の構造物：木の橋（壊すと落とせる）・岩の屋根（高い弾道を防ぐ）・土の張り出し */
   slabs?: { x: number; y: number; w: number; h: number; material: SlabMaterial }[];
-  /** 岩柱：top（上端y）から地面まで。直射を防ぐ遮蔽物。地形破壊弾でないと壊しにくい */
+  /** 岩柱：top（上端y）から地面まで。直射を防ぐ遮蔽物。破壊力弾でないと壊しにくい */
   pillars?: { x: number; w: number; top: number }[];
   /** 洞窟・えぐれ（楕円で掘る）。斜面に作ると上からの弾を防ぐ張り出しになる */
   caves?: { x: number; y: number; rx: number; ry: number }[];
@@ -173,7 +173,7 @@ export const STAGES: StageDef[] = [
     name: '断崖の要塞',
     nameEn: 'CLIFF FORTRESS',
     theme: 'sunsetCanyon',
-    description: '低地から高さ250の断崖上の要塞を攻める。胸壁・砲座の屋根・崖下のトンネル・奈落の堀。',
+    description: '低地から高さ250の断崖上の要塞を攻める。胸壁・見張り台の屋根・崖下のトンネル・奈落の堀。',
     width: 1200,
     height: 600,
     terrainSeed: 9090,

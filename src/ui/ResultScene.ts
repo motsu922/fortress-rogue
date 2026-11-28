@@ -21,10 +21,10 @@ export class ResultScene extends Phaser.Scene {
     const me = battle.tanks.find((t) => t.team === PLAYER_TEAM)!;
     const color = win ? COLORS.cyan : COLORS.red;
     const veil = this.add.graphics();
-    veil.fillStyle(0x05060f, 0.6);
+    veil.fillStyle(0x1a0e06, 0.6);
     veil.fillRect(0, 0, 1280, 720);
     panel(this, 290, 40, 700, 640, color, 0.92);
-    const title = textPX(this, 640, 100, win ? 'VICTORY' : 'DEFEAT', 54, color).setOrigin(0.5);
+    const title = textJP(this, 640, 100, win ? '勝利!' : '敗北…', 64, color).setOrigin(0.5).setStroke('#1a0e06', 10);
     title.setShadow(0, 0, css(color), 20, true, true);
     textJP(this, 640, 152, win ? '勝利 ─ 敵を討ち果たした' : '敗北 ─ パーティが全滅した', 22, COLORS.text).setOrigin(0.5);
     // チーム全体の戦績を合算
@@ -50,11 +50,11 @@ export class ResultScene extends Phaser.Scene {
       ['与ダメージ', `${s.damageDealt}`],
       ['命中率', `${acc}%  (${s.hits}/${s.shots})`],
       ['精密命中回数', `${s.perfectHits}`],
-      ['地形破壊量', `${s.terrainDestroyed} px`],
-      ['撃破数', `${s.kills}`],
+      ['壊した地形', `${s.terrainDestroyed}`],
+      ['討伐数', `${s.kills}`],
       ['戦闘時間', `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}  (${battle.turn} ターン)`],
     ];
-    rows.push(['獲得コア', reward > 0 ? `+${reward}  (所持 ${save.coins})` : config.mode === 'practice' ? '練習モードは報酬なし' : '-']);
+    rows.push(['獲得金貨', reward > 0 ? `+${reward}  (所持 ${save.coins})` : config.mode === 'practice' ? '練習モードは報酬なし' : '-']);
     rows.forEach(([k, v], i) => {
       const y = 188 + i * 44;
       textJP(this, 370, y, k, 22, COLORS.dim);

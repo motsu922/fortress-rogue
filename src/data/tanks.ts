@@ -53,13 +53,13 @@ export interface TankDef {
   weakPointBonus?: number;
   /** 機体固有の特性（性能の個性） */
   trait: { name: string; text: string };
-  /** 爆風・至近弾で受けるダメージ倍率 */
+  /** 余波・かすりで受けるダメージ倍率 */
   blastTakenMult?: number;
   /** 直撃・弱点で受けるダメージ倍率 */
   directTakenMult?: number;
-  /** 移動によるディレイの倍率 */
+  /** 移動による待ち時間の倍率 */
   moveDelayMult?: number;
-  /** 射撃のディレイ倍率（移動分は含まない） */
+  /** 攻撃の待ち時間倍率（移動分は含まない） */
   weaponDelayMult?: number;
   /** HPが半分以下のときの火力倍率 */
   berserk?: number;
@@ -82,7 +82,7 @@ export interface TankDef {
   auraGuard?: { radius: number; mult: number };
   /** 自分の手番開始時にHPを最大HPの割合で回復 */
   regen?: number;
-  /** 号令：自分の手番開始時、radius 内の味方に攻撃 attack 倍（1回の射撃） */
+  /** 号令：自分の手番開始時、radius 内の味方に攻撃 attack 倍（1回の攻撃） */
   rallyAura?: { radius: number; attack: number };
   /** 敵専用のモンスター */
   monster?: boolean;
@@ -95,12 +95,12 @@ export interface TankDef {
   maxHp: number;
   firepower: number; // 与ダメージ倍率
   armor: number; // 被ダメージ倍率（1未満で軽減）
-  craterMult: number; // 地形破壊半径倍率
+  craterMult: number; // 破壊力半径倍率
   moveRange: number; // 1行動あたりの移動可能距離(px)
   moveSpeed: number; // px/s
   climbMaxDeg: number; // 登坂可能角度
-  delayMult: number; // ディレイ倍率
-  initiative: number; // 初期ディレイ
+  delayMult: number; // 待ち時間倍率
+  initiative: number; // 初期待ち時間
   weapons: WeaponId[];
   hitbox: { w: number; h: number };
   weakPoints: LocalRect[];
@@ -129,7 +129,7 @@ const BASE: Record<ChassisId, TankDef> = {
     delayMult: 1,
     initiative: 20,
     weapons: ['normal', 'split', 'terrain'],
-    trait: { name: '万能', text: '射撃のディレイ -8%・自弾が受ける風の影響 -15%' },
+    trait: { name: '万能', text: '攻撃の待ち時間 -8%・自弾が受ける風の影響 -15%' },
     windScale: 0.85,
     weaponDelayMult: 0.92,
     barrelStyle: 'bow',
@@ -147,8 +147,8 @@ const BASE: Record<ChassisId, TankDef> = {
     rarity: 'R',
     name: '魔法使い',
     nameEn: 'WIZARD',
-    role: '重砲撃型',
-    description: '大きな火球を操る魔法使い。高火力・高耐久だが、詠唱が長く足も遅い。',
+    role: '大魔法型',
+    description: '大きな火球を操る魔法使い。高威力・高耐久だが、詠唱が長く足も遅い。',
     maxHp: 1000,
     firepower: 1.12,
     armor: 1,
@@ -160,7 +160,7 @@ const BASE: Record<ChassisId, TankDef> = {
     initiative: 45,
     weapons: ['normal', 'howitzer', 'terrain'],
     jumpMult: 0.75,
-    trait: { name: '魔力障壁', text: '爆風・至近弾で受けるダメージ -12%' },
+    trait: { name: '魔力障壁', text: '余波・かすりで受けるダメージ -12%' },
     blastTakenMult: 0.88,
     barrelStyle: 'staff',
     hitbox: { w: 14, h: 23 },
@@ -190,7 +190,7 @@ const BASE: Record<ChassisId, TankDef> = {
     initiative: 0,
     weapons: ['normal', 'piercer', 'split'],
     jumpMult: 1.35,
-    trait: { name: '疾風', text: '移動によるディレイ増加が半分' },
+    trait: { name: '疾風', text: '歩いたときの待ち時間が半分' },
     moveDelayMult: 0.5,
     barrelStyle: 'dagger',
     hitbox: { w: 10, h: 22 },
@@ -210,7 +210,7 @@ const BASE: Record<ChassisId, TankDef> = {
     name: '盾騎士',
     nameEn: 'KNIGHT',
     role: '壁役',
-    description: '大盾の騎士。聖なる障壁で味方を守り、そばの仲間への攻撃を和らげる。火力は低い。',
+    description: '大盾の騎士。聖なる障壁で味方を守り、そばの仲間への攻撃を和らげる。攻撃力は低い。',
     maxHp: 1700,
     firepower: 0.75,
     armor: 0.85,
@@ -221,7 +221,7 @@ const BASE: Record<ChassisId, TankDef> = {
     delayMult: 1.15,
     initiative: 40,
     weapons: ['normal', 'bulwark', 'terrain'],
-    trait: { name: '守護', text: '周囲90pxの味方（自分以外）が受けるダメージ -25%' },
+    trait: { name: '守護', text: '近く（90以内）の味方（自分以外）が受けるダメージ -25%' },
     auraGuard: { radius: 90, mult: 0.75 },
     jumpMult: 0.8,
     barrelStyle: 'lance',
@@ -283,7 +283,7 @@ const BASE: Record<ChassisId, TankDef> = {
     delayMult: 0.85,
     initiative: 10,
     weapons: ['normal', 'rally', 'split'],
-    trait: { name: '号令', text: '自分の手番開始時、周囲100pxの味方の攻撃力を次の射撃まで1.1倍' },
+    trait: { name: '号令', text: '自分の手番開始時、近く（100以内）の味方の攻撃力を次の攻撃まで1.1倍' },
     rallyAura: { radius: 100, attack: 1.1 },
     barrelStyle: 'lute',
     hitbox: { w: 12, h: 23 },
@@ -345,7 +345,7 @@ const VARIANTS: TankDef[] = [
     maxHp: 980,
     ratings: { hp: 3, power: 4, mobility: 3, delay: 3 },
     weapons: ['normal', 'bouncer', 'split'],
-    trait: { name: '闘志', text: 'HPが半分以下になると火力 +15%' },
+    trait: { name: '闘志', text: 'HPが半分以下になると攻撃力 +15%' },
     berserk: 1.15,
     windScale: 1,
     weaponDelayMult: 1,
@@ -369,7 +369,7 @@ const VARIANTS: TankDef[] = [
     ratings: { hp: 5, power: 5, mobility: 1, delay: 1 },
     delayTrait: '鈍重 ×1.25',
     weapons: ['normal', 'quake', 'terrain'],
-    trait: { name: '鉄壁', text: '直撃・弱点で受けるダメージ -20%（爆風 -15%）' },
+    trait: { name: '鉄壁', text: '直撃・弱点で受けるダメージ -20%（余波 -15%）' },
     directTakenMult: 0.8,
     blastTakenMult: 0.85,
     barrel: { pivotX: 5, pivotY: -12, length: 15 },
@@ -417,7 +417,7 @@ const VARIANTS: TankDef[] = [
     ratings: { hp: 4, power: 4, mobility: 3, delay: 4 },
     delayTrait: '軽快 ×0.97',
     weapons: ['normal', 'thunder', 'split'],
-    trait: { name: '指揮官', text: '射撃のディレイ -10%' },
+    trait: { name: '指揮官', text: '攻撃の待ち時間 -10%' },
     weaponDelayMult: 0.9,
     windScale: 1,
     barrel: { pivotX: 4, pivotY: -12, length: 14 },
@@ -464,7 +464,7 @@ const VARIANTS: TankDef[] = [
     ratings: { hp: 1, power: 2, mobility: 5, delay: 5 },
     delayTrait: '迅速 ×0.72',
     weapons: ['normal', 'double', 'piercer'],
-    trait: { name: '残像', text: '爆風・至近弾で受けるダメージ -25%（移動ディレイ半減は失う）' },
+    trait: { name: '残像', text: '余波・かすりで受けるダメージ -25%（歩きの待ち時間半減は失う）' },
     blastTakenMult: 0.75,
     moveDelayMult: 1,
     barrel: { pivotX: 4, pivotY: -12, length: 9 },
@@ -503,7 +503,7 @@ const MONSTERS: TankDef[] = [
     delayMult: 0.9,
     initiative: 35,
     weapons: ['normal', 'split', 'meteor'],
-    trait: { name: '竜鱗', text: '爆風・至近弾で受けるダメージ -30%。動かない' },
+    trait: { name: '竜鱗', text: '余波・かすりで受けるダメージ -30%。動かない' },
     blastTakenMult: 0.7,
     jumpMult: 0,
     barrelStyle: 'talon',
@@ -525,7 +525,7 @@ const MONSTERS: TankDef[] = [
     description: '小柄ですばしこいゴブリンの射手。粗末な矢をばら撒く。',
     maxHp: 1000,
     moveRange: 140,
-    trait: { name: 'ずる賢い', text: '射撃のディレイ -8%' },
+    trait: { name: 'ずる賢い', text: '攻撃の待ち時間 -8%' },
     windScale: 1,
     barrelStyle: 'bow',
     hitbox: { w: 11, h: 18 },
@@ -540,11 +540,11 @@ const MONSTERS: TankDef[] = [
     name: 'ゴブリン爆弾兵',
     nameEn: 'GOBLIN BOMBER',
     rarity: 'R',
-    role: '砲撃',
+    role: '投てき',
     description: '火薬が大好きなゴブリン。大樽爆弾で地形ごと吹き飛ばす。',
     maxHp: 980,
     craterMult: 1.25,
-    trait: { name: '火薬狂い', text: '地形破壊 +25%・爆風で受けるダメージ -12%' },
+    trait: { name: '火薬狂い', text: '破壊力 +25%・余波で受けるダメージ -12%' },
     barrelStyle: 'bomb',
     hitbox: { w: 12, h: 18 },
     weakPoints: head(-3, -18),
@@ -611,7 +611,7 @@ const MONSTERS: TankDef[] = [
     nameEn: 'TROLL',
     rarity: 'SR',
     description: '岩のような巨体のトロール。岩壁を築き、その巨体で仲間をかばう。',
-    trait: { name: '巨体の盾', text: '周囲90pxの仲間（自分以外）が受けるダメージ -25%' },
+    trait: { name: '巨体の盾', text: '近く（90以内）の仲間（自分以外）が受けるダメージ -25%' },
     barrelStyle: 'club',
     hitbox: { w: 22, h: 29 },
     weakPoints: head(4, -27),

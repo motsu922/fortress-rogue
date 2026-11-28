@@ -2,7 +2,6 @@ import Phaser from 'phaser';
 import { barrelGeometry } from '../core/battle';
 import type { TankState } from '../core/types';
 import { TANKS } from '../data/tanks';
-import { TEAM_PALETTES } from './palette';
 import { barrelTextureKey, tankTextureKey, UNIT_SCALE, weaponOrigin } from './sprites';
 
 /** 戦車の表示（車体と砲身を分離、移動・射撃反動・被弾・撃破のアニメーション） */
@@ -98,15 +97,16 @@ export class TankView {
     const g = this.hud;
     g.clear();
     if (!s.alive) return;
-    const pal = TEAM_PALETTES[this.colorIndex];
-    const w = 24;
+    // 陣営の色：味方＝若草、敵＝紅、第三勢力＝紫（HUDと同じ）
+    const hpCol = [0x8ad860, 0xe05a4a, 0xb070e0][this.colorIndex] ?? 0xe05a4a;
+    const w = def.boss ? 60 : 24;
     const x = Math.round(s.x - w / 2);
     const y = Math.round(s.y - def.hitbox.h - 9);
-    g.fillStyle(0x05060c, 0.85);
+    g.fillStyle(0x1a0e08, 0.9);
     g.fillRect(x - 1, y - 1, w + 2, 4);
-    g.fillStyle(0xff3050, 1);
+    g.fillStyle(0xf0e0b0, 1);
     g.fillRect(x, y, Math.round((w * this.shownHp) / s.maxHp), 2);
-    g.fillStyle(pal.neon, 1);
+    g.fillStyle(hpCol, 1);
     g.fillRect(x, y, Math.round((w * s.hp) / s.maxHp), 2);
     if (s.buff) {
       // 攻撃強化中：オレンジの▲
@@ -116,7 +116,9 @@ export class TankView {
     if (active) {
       const t = (Date.now() % 800) / 800;
       const yy = y - 6 - Math.round(Math.sin(t * Math.PI * 2) * 2);
-      g.fillStyle(pal.neon, 1);
+      g.fillStyle(0x3a1e08, 1);
+      g.fillTriangle(s.x - 4, yy - 4, s.x + 4, yy - 4, s.x, yy + 2);
+      g.fillStyle(0xf0c860, 1);
       g.fillTriangle(s.x - 3, yy - 3, s.x + 3, yy - 3, s.x, yy + 1);
     }
   }
