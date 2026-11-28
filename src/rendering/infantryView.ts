@@ -59,7 +59,7 @@ export class InfantryView {
       // 画像素材：突き（1回）→ 歩き → 待機
       const sh = this.sheet;
       let anim: 'attack' | 'walk' | 'idle' = moving ? 'walk' : 'idle';
-      let t = this.animT;
+      let t = anim === 'idle' ? 0 : this.animT; // 待機中は動かさない
       if (this.attackT >= 0) {
         this.attackT += dt;
         const len = sh.anims.attack.frames / sh.anims.attack.fps;

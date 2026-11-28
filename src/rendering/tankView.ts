@@ -11,7 +11,7 @@ import { barrelTextureKey, tankTextureKey, UNIT_SCALE, weaponOrigin } from './sp
  * キャラクターの表示とアニメーション。
  * 状態：待機（idle）・移動（walk）・構え（aim）・発動（attack）・被弾（hit）・撃破（death）。
  * 画像素材（スプライトシート）があればそのコマを再生し、無ければコードで描いたドット絵を
- * 呼吸・上下動・のけぞり・踏み込み・倒れ込みなどの動きで同じ状態を表現する。
+ * 上下動・のけぞり・踏み込み・倒れ込みなどの動きで同じ状態を表現する。
  */
 export class TankView {
   readonly body: Phaser.GameObjects.Image;
@@ -131,12 +131,13 @@ export class TankView {
     let oy = 0;
     let rot = s.grounded ? 0 : Phaser.Math.Clamp(-s.vy / 700, -0.3, 0.3) * -s.facing * 0.5;
     let sx = this.baseScale;
-    let sy = this.baseScale;
+    const sy = this.baseScale;
     // 画像素材でも、その動作のコマが1枚しか無ければ（素材未収録）コード描画と同じ「動き」で表す
     const single = !this.sheet || this.sheet.anims[this.anim].frames <= 1;
     if (this.sheet) {
       // 画像素材：コマを再生（撃破は最後のコマで止める）
-      const { index } = frameAt(this.sheet, this.anim, this.anim === 'death' ? this.deathT : this.anim === 'attack' || this.anim === 'hit' || this.anim === 'cast' ? shotT : this.animT);
+      // 待機中は動かさない（待機の1コマ目で止める）
+      const { index } = frameAt(this.sheet, this.anim, this.anim === 'idle' ? 0 : this.anim === 'death' ? this.deathT : this.anim === 'attack' || this.anim === 'hit' || this.anim === 'cast' ? shotT : this.animT);
       this.body.setTexture(this.sheet.key, index);
       if (this.anim === 'death' && !single) rot = 0;
     }
@@ -154,7 +155,6 @@ export class TankView {
         }
       } else {
         if (!this.sheet) this.body.setTexture(tankTextureKey(s.defId, this.colorIndex, this.anim === 'walk' ? this.frame : 0));
-        if (this.anim === 'idle') sy *= 1 + 0.018 * Math.sin(this.time * 2.6); // 呼吸
         if (this.anim === 'walk' && s.grounded) {
           oy = this.frame ? -1 : 0;
           if (this.sheet) rot = s.facing * (this.frame ? 0.04 : -0.02); // 1枚絵は左右に揺らして歩かせる
