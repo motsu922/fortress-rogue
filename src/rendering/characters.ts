@@ -321,7 +321,7 @@ function drawHuman(d: Painter, c: TeamPalette, frame: number, look: HumanLook) {
 
 // ---------- モンスター ----------
 interface GoblinLook {
-  kind: 'archer' | 'bomber' | 'shaman';
+  kind: 'archer' | 'bomber' | 'shaman' | 'spear';
 }
 const GOBLIN = '#7cb444';
 function drawGoblin(d: Painter, c: TeamPalette, frame: number, look: GoblinLook) {
@@ -371,6 +371,7 @@ function drawGoblin(d: Painter, c: TeamPalette, frame: number, look: GoblinLook)
   d.dot(hx + 4, hy + 11, WHITE);
   d.dot(hx + 8, hy + 11, WHITE);
   switch (look.kind) {
+    case 'spear':
     case 'archer':
       d.fill((s) => {
         s.ellipse(hx + 3, hy + 2, 8, 3.5);
@@ -769,6 +770,23 @@ const LOOKS: Record<TankId, Look> = {
 export function isFlyerLook(id: TankId) {
   const t = LOOKS[id].type;
   return t === 'griffin' || t === 'wyvern' || t === 'dragon';
+}
+
+/** 歩兵（不死身・自動で前進）：人間側は兜と鎧の槍兵、魔物側はゴブリンの槍兵。槍は絵に含める */
+export function drawInfantry(pal: TeamPalette, frame: number, monster: boolean): Pix {
+  const d = new Painter();
+  if (monster) {
+    drawGoblin(d, pal, frame, { kind: 'spear' });
+    d.fill((s) => s.line(OX + 9, G - 6, OX + 11, G - 44, 0.9), '#7a4a26');
+    d.fill((s) => s.poly([[OX + 9, G - 44], [OX + 11, G - 52], [OX + 13, G - 44]]), '#b8c0d4', { gloss: true });
+  } else {
+    drawHuman(d, pal, frame, { hat: 'helmet', hair: '#5a3a20', armor: true, cape: 'team', pants: '#3a3a4a' });
+    d.fill((s) => s.line(OX + 7, G - 4, OX + 10, G - 58, 0.9), '#7a4a26');
+    d.fill((s) => s.poly([[OX + 8, G - 58], [OX + 10.5, G - 68], [OX + 13, G - 58]]), '#d8dcec', { gloss: true });
+    d.fill((s) => s.rect(OX + 7, G - 58, 6, 2), pal.accent, { flat: true });
+  }
+  d.p.outlineEdge();
+  return d.p;
 }
 
 /** キャラクター1フレームを描く */
