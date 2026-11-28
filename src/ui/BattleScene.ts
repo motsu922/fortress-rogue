@@ -459,7 +459,7 @@ export class BattleScene extends Phaser.Scene {
       }
       v.core.setPosition(p.x, p.y);
       if (p.generation === 0 && (style === 'blade' || style === 'axe')) v.core.rotation += 0.5 * (p.vx < 0 ? -1 : 1);
-      else if (p.generation === 0 && (style === 'rock' || style === 'bomb' || style === 'potion')) v.core.rotation += 0.12 * (p.vx < 0 ? -1 : 1);
+      else if (p.generation === 0 && (style === 'bomb' || style === 'potion')) v.core.rotation += 0.12 * (p.vx < 0 ? -1 : 1);
       else v.core.setRotation(Math.atan2(p.vy, p.vx));
       v.glow.setPosition(p.x, p.y).setAlpha(0.75 + Math.random() * 0.25);
       if (this.hitStop <= 0) {

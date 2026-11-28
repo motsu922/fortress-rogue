@@ -740,11 +740,76 @@ def convert_effects(write: bool) -> dict:
     return report
 
 
+# ---------- 弾（3×3に並んだ原画） ----------
+# 並び（左上から横へ）と、戦闘座標での横幅。flip=True は原画が左向きなので反転して右向きにする。soft=True は半透明の光を残す
+PROJECTILE_SHEET = 'projectiles.png'
+PROJECTILES = [
+    ('arrow', 18, False, False), ('bullet', 12, False, True), ('potion', 9, False, False),
+    ('blade', 13, False, False), ('axe', 13, False, False), ('rock', 11, False, False),
+    ('bomb', 10, False, True), ('feather', 14, True, False), ('orb', 14, False, True),
+]
+
+
+def convert_projectiles(write: bool) -> dict:
+    im = load(SRC / PROJECTILE_SHEET)
+    im[im[..., 3] < 24] = 0
+    h, w = im.shape[:2]
+    # 小さくしてから塊を探し（速さのため）、塊の中心がどのマスにあるかで振り分ける（マスの境目をまたぐ絵も切らない）
+    k = 4
+    small = im[::k, ::k, 3] > 0
+    lab = components(small)
+    cell_of = {}
+    for c in range(1, lab.max() + 1):
+        ys, xs = np.where(lab == c)
+        cell_of[c] = int(min(2, ys.mean() * k * 3 // h) * 3 + min(2, xs.mean() * k * 3 // w))
+    report: dict = {'projectiles': {}}
+    manifest_path = OUT / 'manifest.json'
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8')) if manifest_path.exists() else {}
+    tiles = []
+    for idx, (style, world_w, flip, soft) in enumerate(PROJECTILES):
+        ids = [c for c, cell in cell_of.items() if cell == idx]
+        m = np.isin(lab, ids)
+        mask = np.repeat(np.repeat(m, k, 0), k, 1)[:h, :w] & (im[..., 3] > 0)
+        ys, xs = np.where(mask)
+        crop = im[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1].copy()
+        crop[~mask[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]] = 0
+        img = Image.fromarray(crop, 'RGBA')
+        if flip:
+            img = img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        tw = world_w * 2  # 表示倍率0.5
+        th = max(2, round(img.height * tw / img.width))
+        img = img.resize((tw, th), Image.Resampling.LANCZOS)
+        arr = np.array(img)
+        if not soft:  # ドット絵らしく：αを2値化
+            arr[..., 3] = np.where(arr[..., 3] >= 110, 255, 0)
+        else:
+            arr[arr[..., 3] < 20] = 0
+        out = Image.fromarray(arr, 'RGBA')
+        report['projectiles'][style] = {'size': [out.width, out.height]}
+        if write:
+            out.save(OUT / f'proj_{style}.png', optimize=True)
+            manifest.setdefault('projectiles', {})[style] = {'file': f'proj_{style}.png', 'scale': 0.5}
+            bg = checker(out.width, out.height, 2)
+            bg.alpha_composite(out)
+            tiles.append(bg.resize((out.width * 6, out.height * 6), Image.Resampling.NEAREST))
+    if write:
+        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        W = sum(t.width + 12 for t in tiles)
+        H = max(t.height for t in tiles)
+        sheet = Image.new('RGBA', (W, H), (30, 30, 30, 255))
+        x = 0
+        for t in tiles:
+            sheet.paste(t, (x, (H - t.height) // 2))
+            x += t.width + 12
+        sheet.save(PREVIEW / 'projectiles.png')
+    return report
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--check', action='store_true', help='書き出さずに検査だけ行う')
     ap.add_argument('--source', choices=['grid', 'single'], default='grid', help='grid=全職業の一覧シート（party_sheet.png）, single=1職業1枚の原画')
-    ap.add_argument('--only', choices=['all', 'classes', 'monsters', 'effects'], default='all', help='変換する対象')
+    ap.add_argument('--only', choices=['all', 'classes', 'monsters', 'effects', 'projectiles'], default='all', help='変換する対象')
     args = ap.parse_args()
     report = {}
     if args.only in ('all', 'classes'):
@@ -753,6 +818,8 @@ def main() -> None:
         report['monsters'] = convert_monsters(write=not args.check)
     if args.only in ('all', 'effects'):
         report['effects'] = convert_effects(write=not args.check)
+    if args.only in ('all', 'projectiles'):
+        report['projectiles'] = convert_projectiles(write=not args.check)
     json.dump(report, sys.stdout, ensure_ascii=False, indent=2)
     print()
 

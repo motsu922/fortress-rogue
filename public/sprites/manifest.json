@@ -695,7 +695,44 @@
     }
   },
   "skins": {},
-  "projectiles": {},
+  "projectiles": {
+    "arrow": {
+      "file": "proj_arrow.png",
+      "scale": 0.5
+    },
+    "bullet": {
+      "file": "proj_bullet.png",
+      "scale": 0.5
+    },
+    "potion": {
+      "file": "proj_potion.png",
+      "scale": 0.5
+    },
+    "blade": {
+      "file": "proj_blade.png",
+      "scale": 0.5
+    },
+    "axe": {
+      "file": "proj_axe.png",
+      "scale": 0.5
+    },
+    "rock": {
+      "file": "proj_rock.png",
+      "scale": 0.5
+    },
+    "bomb": {
+      "file": "proj_bomb.png",
+      "scale": 0.5
+    },
+    "feather": {
+      "file": "proj_feather.png",
+      "scale": 0.5
+    },
+    "orb": {
+      "file": "proj_orb.png",
+      "scale": 0.5
+    }
+  },
   "infantry": {
     "monster": {
       "file": "goblin_spearman.png",
