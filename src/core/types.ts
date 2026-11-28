@@ -32,6 +32,8 @@ export interface BattleSetup {
   stageScale?: number;
   /** 各陣営の歩兵の数（既定0） */
   infantry?: number;
+  /** リアルタイム戦闘（全員が同時に動く。わざはクールタイム制） */
+  realtime?: boolean;
 }
 
 /** 歩兵（不死身・操作不能・自動で前進） */
@@ -87,6 +89,20 @@ export interface TankState extends TankBody {
   poison?: { turns: number; damage: number; sourceId: number };
   /** 直前の射撃（HUDの前回マーカー用） */
   lastShot?: { angle: number; power: number };
+  /** リアルタイム：移動入力（-1/0/1） */
+  moveDir?: -1 | 0 | 1;
+  /** リアルタイム：わざごとの残りクールタイム（秒） */
+  cooldowns?: Partial<Record<WeaponId, number>>;
+  /** フックの残りクールタイム（秒、リアルタイム） */
+  hookCd?: number;
+  /** フックで引き寄せられている先 */
+  hook?: { ax: number; ay: number } | null;
+  /** 足止めで動けない残り時間（秒、リアルタイム） */
+  stun?: number;
+  /** 毒・祈り・号令の間隔タイマー（秒、リアルタイム） */
+  pulse?: number;
+  /** 使い切った攻撃強化を消すティック（リアルタイム） */
+  buffUntil?: number;
 }
 
 export type BattleCommand =
@@ -97,7 +113,9 @@ export type BattleCommand =
   | { type: 'move'; dir: -1 | 0 | 1 }
   | { type: 'jump' }
   | { type: 'fire' }
-  | { type: 'endTurn' };
+  | { type: 'endTurn' }
+  /** フック付きロープ：(x, y) の方向へ撃つ */
+  | { type: 'hook'; x: number; y: number };
 
 export interface RecordedCommand {
   tick: number;
@@ -105,7 +123,7 @@ export interface RecordedCommand {
   cmd: BattleCommand;
 }
 
-export type Phase = 'aiming' | 'flight' | 'settling' | 'march' | 'over';
+export type Phase = 'aiming' | 'flight' | 'settling' | 'march' | 'live' | 'over';
 export type BattleResult = 'victory' | 'defeat';
 
 export type BattleEvent =
@@ -148,6 +166,7 @@ export type BattleEvent =
   | { type: 'chain'; tick: number; sourceId: number; targetId: number; x: number; y: number; tx: number; ty: number }
   | { type: 'infantryAttack'; tick: number; infantryId: number; targetId: number; x: number; y: number }
   | { type: 'march'; tick: number }
+  | { type: 'hook'; tick: number; unitId: number; x: number; y: number; ax: number; ay: number; hit: boolean }
   | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare'; value: number; x: number; y: number }
   | { type: 'damage'; tick: number; unitId: number; sourceId: number; amount: number; hitType: HitType; x: number; y: number; hpAfter: number }
   | { type: 'destroyed'; tick: number; unitId: number; cause: 'hp' | 'fall'; x: number; y: number }

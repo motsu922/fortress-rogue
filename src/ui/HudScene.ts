@@ -79,6 +79,10 @@ export class HudScene extends Phaser.Scene {
     let pan: { x: number; y: number } | null = null;
     field.on('pointerdown', (p: Phaser.Input.Pointer) => {
       audio.resume();
+      if (this.bs.hookMode) {
+        this.bs.cmdHookAt(p.x, p.y);
+        return;
+      }
       if (this.bs.drawStart(p.x, p.y)) return;
       pan = { x: p.x, y: p.y };
     });
@@ -121,7 +125,8 @@ export class HudScene extends Phaser.Scene {
     this.statusText = textJP(this, 640, 76, '', 22, COLORS.yellow).setOrigin(0.5, 0).setStroke('#1a0e06', 5);
 
     // 行動順（メダル）
-    textJP(this, 14, 70, '行動順', 13, COLORS.dim);
+    const rt = this.bs.realtime;
+    textJP(this, 14, 70, '行動順', 13, COLORS.dim).setVisible(!rt);
     for (let i = 0; i < 5; i++) {
       const icon = this.add.image(84 + i * 54, 112, tankTextureKey('storm', 0, 0)).setOrigin(0.5, 1).setScale(UNIT_SCALE).setDepth(6);
       const label = textJP(this, 84 + i * 54, 116, '', 12, COLORS.dim).setOrigin(0.5, 0).setStroke('#1a0e06', 3).setDepth(7);
@@ -162,11 +167,18 @@ export class HudScene extends Phaser.Scene {
     const player = b.tanks.find((t) => t.team === PLAYER_TEAM)!;
     this.buildWeaponButtons(player);
     // 跳ぶ・放つ・待機（右手側）
-    this.jumpBtn = mkBtn(842, by, 84, 84, '跳ぶ', () => this.bs.cmdJump(), { size: 20, accent: COLORS.green });
+    this.jumpBtn = mkBtn(812, by, 70, 84, '跳ぶ', () => this.bs.cmdJump(), { size: 18, accent: COLORS.green });
+    this.hookBtn = mkBtn(890, by, 70, 84, 'フック', () => this.bs.cmdHookMode(), { size: 16, sub: 'ロープ', accent: 0xd8c8a0 });
+    this.hookBtn.setName('hook');
     this.jumpBtn.setName('jump');
-    this.fire = mkBtn(990, by, 180, 84, '放つ', () => this.bs.firePress(), { size: 26, sub: '今の狙いで', accent: COLORS.red, fill: 0x5a1e16 });
+    this.fire = mkBtn(1010, by, 150, 84, '放つ', () => this.bs.firePress(), { size: 26, sub: '今の狙いで', accent: COLORS.red, fill: 0x5a1e16 });
     this.fire.setName('fire');
-    mkBtn(1176, by, 172, 84, '待機', () => this.bs.cmdEndTurn(), { size: 20, sub: 'ターンを終える', accent: COLORS.dim }).setName('end-turn');
+    mkBtn(1176, by, 172, 84, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 20, sub: rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim }).setName('end-turn');
+    this.bs.events.on('focus', (id: number) => {
+      const t = this.bs.battle.tanks[id];
+      this.buildWeaponButtons(t);
+      this.banner(`${this.bs.battle.defOf(t).name}を操作`, COLORS.yellow, false);
+    });
     // 引っぱり中の角度・強さ
     this.aimText = textJP(this, 0, 0, '', 18, COLORS.yellow).setOrigin(0.5, 1).setDepth(8).setStroke('#1a0e06', 5);
 
@@ -203,6 +215,10 @@ export class HudScene extends Phaser.Scene {
     });
 
     this.bs.events.on('turnStart', (e: Extract<BattleEvent, { type: 'turnStart' }>) => this.onTurnStart(e));
+    if (rt) for (const o of this.orderIcons) {
+      o.icon.setVisible(false);
+      o.label.setVisible(false);
+    }
     this.bs.events.on('perfect', () => {
       // 会心の一撃：白い閃光＋大きな見出し
       const fl = this.add.rectangle(640, 360, 1280, 720, 0xffffff, 0.45).setDepth(98).setBlendMode(blend.glow);
@@ -259,14 +275,32 @@ export class HudScene extends Phaser.Scene {
     const name = textJP(this, x + (big ? 46 : 26), y + (big ? 2 : Math.max(0, h / 2 - 8)), label, big ? 16 : 12, TEAM_NAME[ci]).setStroke('#1a0e06', 3);
     const hp = textJP(this, x + w, y + (big ? 4 : Math.max(0, h / 2 - 8)), '', big ? 14 : 11, COLORS.text).setOrigin(1, 0).setStroke('#1a0e06', 3);
     this.cards.push({ name, hp, icon, x, y, w, h, tank: t });
+    // リアルタイム：味方のカードを押すとそのキャラクターに切り替え
+    if (this.bs.realtime && t.team === PLAYER_TEAM) {
+      this.add
+        .zone(x + w / 2, y + h / 2, w, h)
+        .setInteractive({ useHandCursor: true })
+        .setName(`ally-${t.id}`)
+        .on('pointerdown', () => this.bs.cmdFocus(t.id));
+    }
   }
 
   private jumpBtn!: NeonButton;
+  private hookBtn!: NeonButton;
   private aimText!: Phaser.GameObjects.Text;
 
   private onTurnStart(e: Extract<BattleEvent, { type: 'turnStart' }>) {
     const t = this.bs.battle.tanks[e.unitId];
     if (!t) return;
+    if (this.bs.realtime) {
+      // リアルタイム：開始の合図と操作の説明だけ
+      if (t.team === PLAYER_TEAM && this.weaponsFor !== t.id) this.buildWeaponButtons(t);
+      this.banner('戦闘開始！', COLORS.yellow, false);
+      const tip = '引っぱって離すと放つ（狙っている間は時間がゆっくり）／フックで高い所へ／交代で仲間に切り替え';
+      const hint = textJP(this, 640, 170, tip, 18, COLORS.text).setOrigin(0.5).setDepth(100).setStroke('#1a0e06', 5);
+      this.tweens.add({ targets: hint, alpha: 0, delay: 4200, duration: 600, onComplete: () => hint.destroy() });
+      return;
+    }
     if (t.team === PLAYER_TEAM) {
       if (t.controller === 'human' && this.weaponsFor !== t.id) this.buildWeaponButtons(t);
       const allies = this.bs.battle.tanks.filter((u) => u.team === PLAYER_TEAM).length;
@@ -340,6 +374,13 @@ export class HudScene extends Phaser.Scene {
           break;
         case 'Digit3':
           bs.cmdWeapon(2);
+          break;
+        case 'KeyH':
+          bs.cmdHookMode();
+          break;
+        case 'Tab':
+          ev.preventDefault();
+          bs.cmdFocus();
           break;
         case 'KeyJ':
           bs.cmdJump();
@@ -453,7 +494,10 @@ export class HudScene extends Phaser.Scene {
     const sgn = wind >= 0 ? 1 : -1;
     g.fillStyle(wind === 0 ? 0x8a7a60 : COLORS.red, 1);
     g.fillTriangle(fx + 1, fy - 4, fx + 1, fy + 6, fx + 1 + sgn * len, fy + 1 + flutter * k);
-    this.turnText.setText(`ターン ${b.turn}`);
+    if (this.bs.realtime) {
+      const sec = Math.floor((b.tick * 1) / 120);
+      this.turnText.setText(`${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`);
+    } else this.turnText.setText(`ターン ${b.turn}`);
 
     // 状態表示
     const a = b.active;
@@ -461,12 +505,14 @@ export class HudScene extends Phaser.Scene {
     let status = '';
     if (b.phase === 'over') status = b.result === 'victory' ? '勝利!' : '敗北…';
     else if (b.phase === 'march') status = '歩兵が前進中…';
+    else if (this.bs.hookMode) status = 'フック：つかまりたい場所を押す';
+    else if (b.realtime && a && (a.stun ?? 0) > 0) status = `${b.defOf(a).name}は足止めされている`;
     else if (a && a.controller !== 'human' && b.phase === 'aiming') status = this.bs.ai.thinking ? `${b.defOf(a).name}が様子をうかがっている…` : `${b.defOf(a).name}が狙いを定めている`;
     this.statusText.setText(status);
 
     // 行動順（メダル）
-    const fc = b.forecast(5);
-    this.orderIcons.forEach((o, i) => {
+    const fc = b.realtime ? [] : b.forecast(5);
+    if (!b.realtime) this.orderIcons.forEach((o, i) => {
       const e = fc[i];
       if (!e) {
         o.icon.setVisible(false);
@@ -488,6 +534,7 @@ export class HudScene extends Phaser.Scene {
     // 操作盤
     for (const c of this.controls) c.setEnabled(mine);
     this.jumpBtn.setEnabled(mine && this.bs.canJump);
+    this.hookBtn.setEnabled(mine && this.bs.canHook).setSelected(this.bs.hookMode);
     if (a) {
       const def = b.defOf(a);
       const human = b.tanks.find((t) => t.team === PLAYER_TEAM)!;
@@ -498,6 +545,22 @@ export class HudScene extends Phaser.Scene {
       this.moveText.setText('');
       const hdef = TANKS[shown.defId];
       this.weaponBtns.forEach((btn, i) => btn.setSelected(hdef.weapons[i] === shown.weaponId));
+      // リアルタイム：わざの札にクールタイムの影、放つボタンに残り秒数
+      if (this.bs.realtime && mine) {
+        hdef.weapons.forEach((w, i) => {
+          const left = b.cooldownLeft(a, w);
+          if (left <= 0) return;
+          const total = Math.max(0.01, b.weaponCooldown(a, WEAPONS[w]));
+          const k = Math.min(1, left / total);
+          const bx = 318 + i * 158 - 75;
+          const byy = PANEL_Y + 60 - 42;
+          g.fillStyle(0x0e0804, 0.62);
+          g.fillRect(bx + 4, byy + 4 + (84 - 8) * (1 - k), 150 - 8, (84 - 8) * k);
+        });
+        const left = b.cooldownLeft(a, a.weaponId);
+        this.fire.setLabel(left > 0 ? `${left.toFixed(1)}秒` : '放つ');
+        this.fire.setEnabled(left <= 0 && a.grounded);
+      }
       // 引っぱり照準：弦（引いた位置から押した位置へ）と、角度・強さ
       const d = this.bs.draw;
       if (d && mine) {

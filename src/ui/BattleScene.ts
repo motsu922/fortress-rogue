@@ -4,7 +4,7 @@ import { audio } from '../audio/audio';
 import { simulateShot, spawnShot } from '../combat/shot';
 import { Battle, PLAYER_TEAM, barrelGeometry } from '../core/battle';
 import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/types';
-import { FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
+import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
 import { BOSS_STAGE, STAGES, getStage } from '../data/stages';
 import { BOSS, ENEMY_ATTACKERS, ENEMY_FLYER, ENEMY_SUPPORTS } from '../data/tanks';
 import { limitBreakOf } from '../meta/collection';
@@ -15,6 +15,8 @@ import type { WeaponId } from '../data/weapons';
 import { Effects } from '../effects/effects';
 import { TerrainPainter } from '../rendering/terrainRenderer';
 import { FX_ATLAS, UNIT_SCALE } from '../rendering/sprites';
+import { RealtimeAi } from './realtimeAi';
+import { HOOK } from '../data/realtime';
 import { effectSheet, projectileImage } from '../rendering/spriteSheets';
 import { TankView } from '../rendering/tankView';
 import { InfantryView } from '../rendering/infantryView';
@@ -155,9 +157,11 @@ export class BattleScene extends Phaser.Scene {
     // 4台以上の戦闘はフィールドを1.25倍に広げる（標準弾の射程内に最寄りの敵が入る広さ）
     const stageScale = units.length > 3 ? 1.25 : 1;
     // 歩兵：練習モード以外は各陣営2体ずつ
-    const setup: BattleSetup = { seed, stageId, mode: cfg.mode, units, stageScale, infantry: cfg.mode === 'practice' ? 0 : INFANTRY.perTeam };
+    const realtime = (PARAMS.get('battle') ?? settings.battleMode) !== 'turn';
+    const setup: BattleSetup = { seed, stageId, mode: cfg.mode, units, stageScale, infantry: cfg.mode === 'practice' ? 0 : INFANTRY.perTeam, realtime };
     this.battle = new Battle(setup);
     this.ai = new AiController(this.battle);
+    this.rtAi = new RealtimeAi(this.battle);
     const stage = getStage(stageId);
     services.bg?.setTheme(stage.theme);
 
@@ -205,7 +209,57 @@ export class BattleScene extends Phaser.Scene {
 
   get isPlayerTurn(): boolean {
     const a = this.battle.active;
+    if (this.battle.realtime) return !AUTO_PLAYER && !!a && a.alive && a.team === PLAYER_TEAM && this.battle.phase === 'live';
     return !!a && a.controller === 'human' && this.battle.phase === 'aiming';
+  }
+  get realtime(): boolean {
+    return this.battle.realtime;
+  }
+  /** リアルタイム：AI */
+  rtAi!: RealtimeAi;
+  /** フックの狙い待ち（次にフィールドを押した場所へ撃つ） */
+  hookMode = false;
+  /** 表示中のロープ */
+  private ropes: { unitId: number; ax: number; ay: number; hit: boolean; until: number }[] = [];
+
+  /** リアルタイム：操作するキャラクターを替える（id 省略で次の仲間） */
+  cmdFocus(id?: number) {
+    const b = this.battle;
+    if (!b.realtime || b.phase !== 'live') return;
+    const allies = b.tanks.filter((t) => t.team === PLAYER_TEAM && t.alive);
+    if (allies.length === 0) return;
+    const cur = allies.findIndex((t) => t.id === b.activeId);
+    const next = id !== undefined ? b.tanks[id] : allies[(cur + 1) % allies.length];
+    if (!next || !next.alive || next.team !== PLAYER_TEAM || next.id === b.activeId) return;
+    this.drawEnd(false);
+    this.hookMode = false;
+    const prev = b.active;
+    if (prev?.alive) b.apply({ type: 'move', dir: 0 }, prev.id);
+    audio.moveHum(false);
+    this.rtAi.release(next.id);
+    b.setFocus(next.id);
+    this.manualPan = null;
+    audio.turn(true);
+    this.events.emit('focus', next.id);
+  }
+
+  /** フック：ボタンで狙い待ちにし、次に押した場所へ撃つ */
+  cmdHookMode() {
+    if (!this.isPlayerTurn || !this.canHook) return;
+    this.hookMode = !this.hookMode;
+  }
+  cmdHookAt(screenX: number, screenY: number) {
+    this.hookMode = false;
+    if (!this.isPlayerTurn) return;
+    const p = this.cameras.main.getWorldPoint(screenX, screenY);
+    this.cmdMove(0);
+    this.battle.apply({ type: 'hook', x: p.x, y: p.y });
+  }
+  get canHook(): boolean {
+    const a = this.battle.active;
+    if (!a || !this.isPlayerTurn || a.hook || this.battle.defOf(a).flying) return false;
+    if (this.battle.realtime) return (a.hookCd ?? 0) <= 0;
+    return this.battle.defOf(a).moveRange - a.moveUsed >= HOOK.TURN_COST;
   }
 
   // ---------- 入力（HUD/キーボードから） ----------
@@ -225,7 +279,7 @@ export class BattleScene extends Phaser.Scene {
   }
   cmdMove(dir: -1 | 0 | 1) {
     if (!this.isPlayerTurn && dir !== 0) return;
-    if (this.battle.moveInput === dir) return;
+    if (this.battle.realtime ? (this.battle.active?.moveDir ?? 0) === dir : this.battle.moveInput === dir) return;
     if (this.battle.apply({ type: 'move', dir })) {
       audio.moveHum(dir !== 0);
       if (dir !== 0) this.manualPan = null;
@@ -234,6 +288,7 @@ export class BattleScene extends Phaser.Scene {
   /** ジャンプできる状態か（地上・移動力が残っている） */
   get canJump(): boolean {
     const a = this.battle.active;
+    if (this.battle.realtime) return !!a && this.isPlayerTurn && a.grounded && !a.hook && !this.battle.defOf(a).flying;
     return !!a && this.isPlayerTurn && a.grounded && this.battle.defOf(a).moveRange - a.moveUsed >= JUMP_COST_PX;
   }
   /** ジャンプ（移動ボタンを押したままなら、その方向へ跳ぶ） */
@@ -281,7 +336,7 @@ export class BattleScene extends Phaser.Scene {
     const len = Math.hypot(vx, vy);
     if (len < 8) return;
     const facing: 1 | -1 = Math.abs(vx) < 3 ? a.facing : vx > 0 ? 1 : -1;
-    const angle = Math.round(Phaser.Math.Clamp((Math.atan2(-vy, Math.abs(vx)) * 180) / Math.PI, 0, 90) * 2) / 2;
+    const angle = Math.round(Phaser.Math.Clamp((Math.atan2(-vy, Math.abs(vx)) * 180) / Math.PI, ANGLE_MIN, ANGLE_MAX) * 2) / 2;
     const power = Math.round(Phaser.Math.Clamp(len / BattleScene.DRAW_PX_PER_POWER, POWER_MIN, POWER_MAX) * 2) / 2;
     if (facing !== a.facing) this.battle.apply({ type: 'face', facing });
     if (angle !== a.angle) this.battle.apply({ type: 'aim', angle });
@@ -318,6 +373,7 @@ export class BattleScene extends Phaser.Scene {
     this.battle.apply({ type: 'fire' });
   }
   cmdEndTurn() {
+    if (this.battle.realtime) return this.cmdFocus();
     if (!this.isPlayerTurn) return;
     audio.moveHum(false);
     this.battle.apply({ type: 'move', dir: 0 });
@@ -369,12 +425,16 @@ export class BattleScene extends Phaser.Scene {
   /** 地図で指定した場所を見る */
   lookAt(wx: number, wy: number) {
     this.manualPan = { x: wx, y: wy };
+    this.panAt = this.time.now;
   }
   pan(dxScreen: number, dyScreen: number) {
     const cam = this.cameras.main;
     const base = this.manualPan ?? { x: this.camPoint.x, y: this.camPoint.y };
     this.manualPan = { x: base.x - dxScreen / cam.zoom, y: base.y - dyScreen / cam.zoom };
+    this.panAt = this.time.now;
   }
+  /** 手動で視点を動かした時刻（リアルタイムでは少しすると操作キャラへ戻る） */
+  private panAt = 0;
 
   // ---------- ループ ----------
   private lastWall = 0;
@@ -394,6 +454,8 @@ export class BattleScene extends Phaser.Scene {
         this.slowMo -= realDt;
         speed = this.slowSpeed;
       }
+      // リアルタイムで引っぱって狙っている間は、時間がゆっくり流れる
+      if (this.battle.realtime && this.draw) speed *= 0.35;
       this.acc += realDt * speed;
       let steps = 0;
       const s0 = performance.now();
@@ -406,7 +468,8 @@ export class BattleScene extends Phaser.Scene {
       if (steps >= 14 * SIM_SPEED) this.acc = 0;
       this.perf.simMs = performance.now() - s0;
     }
-    if (this.battle.phase === 'aiming') this.ai.update(realDt);
+    if (this.battle.realtime) this.rtAi.update(realDt * (this.draw ? 0.35 : 1), AUTO_PLAYER ? -1 : this.battle.activeId);
+    else if (this.battle.phase === 'aiming') this.ai.update(realDt);
     // 地形の再描画（変化した領域のみ）
     const dirty = this.battle.terrain.dirty;
     if (dirty) {
@@ -419,7 +482,7 @@ export class BattleScene extends Phaser.Scene {
     this.views.forEach((v, i) => {
       const t = this.battle.tanks[i];
       v.aiming = this.aiming;
-      v.sync(realDt, this.battle.phase === 'aiming' && active?.id === t.id);
+      v.sync(realDt, (this.battle.phase === 'aiming' || (this.battle.phase === 'live' && !AUTO_PLAYER)) && active?.id === t.id);
       if (t.alive && this.battle.defOf(t).flying) this.effects.thruster(t.x - t.facing * 12, t.y - 4);
       else if (v.moving && t.grounded) this.effects.dust(t.x, t.y, t.facing);
       if (!t.alive && !t.fellOut) this.effects.wreckSmoke(t.x, t.y);
@@ -489,6 +552,18 @@ export class BattleScene extends Phaser.Scene {
   private drawGuide() {
     const g = this.guide;
     g.clear();
+    // フックのロープ
+    this.ropes = this.ropes.filter((r) => {
+      const t = this.battle.tanks[r.unitId];
+      if (this.time.now > r.until || !t?.alive || (r.hit && !t.hook)) return false;
+      const sx = t.x;
+      const sy = t.y - this.battle.defOf(t).hitbox.h * 0.6;
+      g.lineStyle(1, 0xd8c8a0, 1);
+      g.lineBetween(sx, sy, r.ax, r.ay);
+      g.fillStyle(0x9aa3b8, 1);
+      g.fillRect(Math.round(r.ax) - 1, Math.round(r.ay) - 1, 3, 3);
+      return true;
+    });
     const a = this.battle.active;
     if (!a || !this.isPlayerTurn) return;
     const geo = barrelGeometry(a);
@@ -562,9 +637,17 @@ export class BattleScene extends Phaser.Scene {
     let ty: number;
     const now = this.time.now;
     if (this.cinematic && now > this.cinematic.until) this.endCinematic();
+    if (b.realtime && this.manualPan && now - this.panAt > 2500) this.manualPan = null;
     if (this.cinematic) {
       tx = this.cinematic.x;
       ty = this.cinematic.y;
+    } else if (b.realtime && !AUTO_PLAYER && !this.manualPan) {
+      // リアルタイム：操作中のキャラクターを中心に、いちばん近い敵の方を少し多めに映す
+      const a = b.active?.alive ? b.active : (b.tanks.find((t) => t.alive && t.team === PLAYER_TEAM) ?? b.tanks[0]);
+      const foes = b.tanks.filter((t) => t.alive && t.team !== a.team);
+      const near = foes.length ? foes.reduce((p, c) => (Math.abs(p.x - a.x) < Math.abs(c.x - a.x) ? p : c)) : null;
+      tx = a.x + (near ? Phaser.Math.Clamp((near.x - a.x) * 0.35, -170, 170) : a.facing * 60);
+      ty = a.y - 40;
     } else if (b.projectiles.length > 0) {
       let sx = 0;
       let sy = 0;
@@ -589,7 +672,7 @@ export class BattleScene extends Phaser.Scene {
       tx = a.x;
       ty = a.y - 30;
     }
-    const k = 1 - Math.exp(-dt * (this.cinematic ? 14 : b.projectiles.length > 0 ? 7 : 4));
+    const k = 1 - Math.exp(-dt * (this.cinematic ? 14 : b.realtime && !AUTO_PLAYER ? 5 : b.projectiles.length > 0 ? 7 : 4));
     this.camPoint.x += (tx - this.camPoint.x) * k;
     this.camPoint.y += (ty - this.camPoint.y) * k;
     this.centerCamera();
@@ -787,6 +870,7 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
       case 'destroyed': {
+        if (this.battle.realtime && e.unitId === this.battle.activeId && this.battle.phase === 'live') this.time.delayedCall(400, () => this.cmdFocus());
         const t = this.tank(e.unitId);
         if (e.cause === 'hp') {
           this.effects.explosion(t.x, t.y - 8, 46, 0xffa040, [0x3a3a48, 0x6c6c80, 0xffd24d], 120);
@@ -808,6 +892,12 @@ export class BattleScene extends Phaser.Scene {
       case 'turnEnd': {
         const t = this.tank(e.unitId);
         if (t.alive) this.popup({ x: t.x, y: t.y - 52, text: `待ち +${e.delay}`, color: 0xf0c860 });
+        break;
+      }
+      case 'hook': {
+        this.ropes.push({ unitId: e.unitId, ax: e.ax, ay: e.ay, hit: e.hit, until: this.time.now + (e.hit ? 4000 : 250) });
+        audio.jump();
+        if (e.hit) this.effects.bounce(e.ax, e.ay, 0xd8c8a0);
         break;
       }
       case 'battleEnd': {

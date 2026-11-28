@@ -22,7 +22,7 @@ async function snap(page: Page): Promise<Snap | null> {
 }
 
 async function lowQuality(page: Page) {
-  await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, powerMode: 'numeric' })));
+  await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, powerMode: 'numeric', battleMode: 'turn' })));
 }
 
 async function startBattle(page: Page, mode: 'vsAi' | 'practice', query = '') {
@@ -336,4 +336,42 @@ test('画像素材：manifest にスプライトシートを書くと、その�
   await page.screenshot({ path: 'e2e/screenshots/sprite-sheet.png' });
   await page.mouse.up();
   await expect.poll(async () => (await view()).anim, { timeout: 5_000 }).toBe('attack');
+});
+
+test('リアルタイム戦闘：敵味方が同時に撃ち合い、わざはクールタイム制。斜め下にも撃て、交代とフックが使える', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, battleMode: 'realtime' })));
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await tapLogical(page, 640, 300);
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
+  await tapLogical(page, 1130, 682);
+  await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
+  const bs = () => (window as unknown as { __battleScene: any }).__battleScene;
+  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.phase)).toBe('live');
+  // 敵が自分の判断で撃ってくる（プレイヤーが何もしなくても）
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.tanks.filter((t: any) => t.team !== 0).reduce((n: number, t: any) => n + t.stats.shots, 0)), { timeout: 30_000 })
+    .toBeGreaterThan(0);
+  void bs;
+  // 斜め下へ引っぱって放つ（引く向きの反対へ飛ぶ＝右上へ引くと左下へ）→ クールタイムが始まる
+  const box = (await page.locator('#game canvas').boundingBox())!;
+  const at = (x: number, y: number) => [box.x + (x / 1280) * box.width, box.y + (y / 720) * box.height] as const;
+  await page.mouse.move(...at(640, 300));
+  await page.mouse.down();
+  await page.mouse.move(...at(520, 250), { steps: 8 });
+  const ang = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.active.angle);
+  expect(ang).toBeLessThan(0);
+  expect(ang).toBeGreaterThanOrEqual(-45);
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => { const b = (window as unknown as { __battleScene: any }).__battleScene.battle; return b.cooldownLeft(b.active, b.active.weaponId); })).toBeGreaterThan(0);
+  await page.screenshot({ path: 'e2e/screenshots/realtime.png' });
+  // 交代
+  const before = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.activeId);
+  await tapLogical(page, 1176, 666);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.activeId)).not.toBe(before);
+  // フック：ボタン→押した場所へロープを撃つ
+  await tapLogical(page, 890, 666);
+  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.hookMode)).toBe(true);
+  await tapLogical(page, 600, 200);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.some((e: any) => e.type === 'hook'))).toBe(true);
 });

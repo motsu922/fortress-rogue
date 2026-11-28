@@ -6,10 +6,12 @@ export interface Settings {
   showFps: boolean;
   /** パワー操作：'charge' = 発射ボタン長押しで溜めて離して撃つ / 'numeric' = 数値を指定して撃つ */
   powerMode: 'charge' | 'numeric';
+  /** 戦闘の進み方：'realtime' = 全員が同時に動く（わざはクールタイム制） / 'turn' = ターン制 */
+  battleMode: 'realtime' | 'turn';
 }
 
 const KEY = 'fortress-rogue.settings.v1';
-const DEFAULTS: Settings = { quality: 'high', sfx: true, bgm: true, shake: true, showFps: false, powerMode: 'charge' };
+const DEFAULTS: Settings = { quality: 'high', sfx: true, bgm: true, shake: true, showFps: false, powerMode: 'charge', battleMode: 'realtime' };
 
 function load(): Settings {
   try {

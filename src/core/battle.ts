@@ -12,10 +12,11 @@ import type { StageDef } from '../data/stages';
 import { TANKS } from '../data/tanks';
 import type { TankDef } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
-import type { WarheadDef, WeaponDef } from '../data/weapons';
+import type { WarheadDef, WeaponDef, WeaponId } from '../data/weapons';
 import type { Collision, HitboxView, PhysicsEnv, Projectile } from '../physics/projectile';
-import { dropToGround, groundAt, hoverMove, hoverStep, moveStep, settleStep, startJump } from '../physics/tankBody';
+import { bodyBlocked, dropToGround, groundAt, hoverMove, hoverStep, moveStep, settleStep, startJump } from '../physics/tankBody';
 import { INFANTRY } from '../data/infantry';
+import { HOOK, REALTIME } from '../data/realtime';
 import { generateTerrain } from '../terrain/generate';
 import type { Terrain } from '../terrain/terrain';
 import { forecast, pickNext } from '../turn/delayQueue';
@@ -146,6 +147,8 @@ export class Battle {
   private projSeq = 1;
   private actSeq = 0;
   private settleTicks = 0;
+  private windTimer = 0;
+  private infantryAttackTimer = 0;
   private actionFired = false;
   private actionHitEnemy = false;
   /** 歩兵（不死身・操作不能） */
@@ -208,7 +211,47 @@ export class Battle {
     });
     this.spawnInfantry(setup.infantry ?? 0);
     this.wind = this.rng.int(-5, 5);
+    if (setup.realtime) {
+      // リアルタイム：全員が同時に動く。activeId は「プレイヤーが操作中のユニット」（見た目・操作の対象）
+      this.phase = 'live';
+      this.turn = 1;
+      const lead = this.tanks.find((t) => t.team === PLAYER_TEAM) ?? this.tanks[0];
+      this.activeId = lead.id;
+      for (const t of this.tanks) {
+        t.moveDir = 0;
+        t.cooldowns = {};
+        t.hookCd = 0;
+        t.stun = 0;
+        t.pulse = REALTIME.PULSE_SECONDS + (t.id % 5) * 0.37; // 一斉に効かないよう少しずらす
+      }
+      this.windTimer = REALTIME.WIND_SECONDS;
+      return;
+    }
     this.startTurn(true);
+  }
+
+  get realtime(): boolean {
+    return !!this.setup.realtime;
+  }
+
+  /** リアルタイム：プレイヤーが操作するユニットを変える（戦闘の結果には影響しない） */
+  setFocus(id: number): boolean {
+    const t = this.tanks[id];
+    if (!this.realtime || !t || !t.alive) return false;
+    const prev = this.tanks[this.activeId];
+    if (prev && prev.id !== id) prev.moveDir = 0;
+    this.activeId = id;
+    return true;
+  }
+
+  /** わざのクールタイム（秒）＝待ち時間 ÷ 100 × 職業の倍率 */
+  weaponCooldown(t: TankState, weapon: WeaponDef): number {
+    const def = this.defOf(t);
+    return (this.delays[weapon.delayKey] * (def.weaponDelayMult ?? 1) * def.delayMult) / REALTIME.COOLDOWN_DIVISOR;
+  }
+  /** わざの残りクールタイム（秒） */
+  cooldownLeft(t: TankState, weaponId: WeaponId): number {
+    return Math.max(0, t.cooldowns?.[weaponId] ?? 0);
   }
 
   // ---------- 歩兵 ----------
@@ -398,7 +441,8 @@ export class Battle {
 
   // ---------- 入力 ----------
   /** 行動中ユニットへのコマンド。受理されたら記録して true */
-  apply(cmd: BattleCommand): boolean {
+  apply(cmd: BattleCommand, unitId: number = this.activeId): boolean {
+    if (this.realtime) return this.applyRealtime(cmd, unitId);
     const t = this.active;
     if (!t || !t.alive || this.phase !== 'aiming') return false;
     const def = this.defOf(t);
@@ -435,6 +479,11 @@ export class Battle {
         if (!t.grounded) return false;
         this.fire(t);
         break;
+      case 'hook':
+        // フック：歩ける距離を少し使う（刺さったときだけ）
+        if (def.flying || t.hook || def.moveRange - t.moveUsed < HOOK.TURN_COST) return false;
+        if (this.startHook(t, cmd.x, cmd.y)) t.moveUsed += HOOK.TURN_COST;
+        break;
       case 'endTurn':
         this.moveInput = 0;
         this.actionFired = false;
@@ -444,6 +493,132 @@ export class Battle {
     }
     this.commandLog.push({ tick: this.tick, unitId: t.id, cmd });
     return true;
+  }
+
+  private applyRealtime(cmd: BattleCommand, id: number): boolean {
+    const t = this.tanks[id];
+    if (!t || !t.alive || this.phase !== 'live') return false;
+    const def = this.defOf(t);
+    const stunned = (t.stun ?? 0) > 0;
+    switch (cmd.type) {
+      case 'aim':
+        t.angle = Math.round(Math.max(ANGLE_MIN, Math.min(ANGLE_MAX, cmd.angle)) * 10) / 10;
+        break;
+      case 'power':
+        t.power = Math.round(Math.max(POWER_MIN, Math.min(POWER_MAX, cmd.power)) * 10) / 10;
+        break;
+      case 'weapon':
+        if (!def.weapons.includes(cmd.weaponId)) return false;
+        t.weaponId = cmd.weaponId;
+        break;
+      case 'face':
+        t.facing = cmd.facing;
+        break;
+      case 'move':
+        t.moveDir = cmd.dir;
+        if (cmd.dir !== 0) t.facing = cmd.dir;
+        break;
+      case 'jump': {
+        if (def.flying || !t.grounded || t.hook || stunned) return false;
+        const k = def.jumpMult ?? 1;
+        const dir = t.moveDir ?? 0;
+        startJump(t, dir === 0 ? t.facing : dir, JUMP_VY * k, dir === 0 ? 0 : JUMP_VX * k);
+        this.emit({ type: 'jump', tick: this.tick, unitId: t.id, x: t.x, y: t.y, facing: t.facing });
+        break;
+      }
+      case 'fire':
+        if (!t.grounded || stunned || this.cooldownLeft(t, t.weaponId) > 0) return false;
+        this.fireRealtime(t);
+        break;
+      case 'hook':
+        if (def.flying || t.hook || stunned || (t.hookCd ?? 0) > 0) return false;
+        this.startHook(t, cmd.x, cmd.y);
+        t.hookCd = HOOK.COOLDOWN;
+        break;
+      case 'endTurn':
+        return false;
+    }
+    this.commandLog.push({ tick: this.tick, unitId: t.id, cmd });
+    return true;
+  }
+
+  private fireRealtime(t: TankState): void {
+    const weapon = this.weaponOf(t);
+    const g = barrelGeometry(t, this.defOf(t));
+    const shots = spawnShot(weapon, g.muzzleX, g.muzzleY, t.angle, t.power, t.facing, t.id, this.defOf(t).windScale ?? 1, () => this.projSeq++);
+    this.projectiles.push(...shots);
+    t.stats.shots++;
+    t.lastShot = { angle: t.angle, power: t.power };
+    t.cooldowns = { ...t.cooldowns, [weapon.id]: this.weaponCooldown(t, weapon) };
+    // 攻撃強化は撃つたびに1回分。使い切っても、放った弾が届くまでの少しの間は残す
+    if (t.buff && t.buff.actions > 0 && --t.buff.actions <= 0) t.buffUntil = this.tick + Math.round(2.5 / FIXED_DT);
+    const p = shots[0];
+    this.emit({ type: 'fire', tick: this.tick, unitId: t.id, weaponId: weapon.id, x: p.x, y: p.y, angle: t.angle, power: t.power, facing: t.facing });
+    for (const s of shots) this.emit({ type: 'projectileSpawn', tick: this.tick, projId: s.id, x: s.x, y: s.y, weaponId: weapon.id, generation: 0 });
+  }
+
+  /** フックを (tx, ty) の方向へ撃つ。地形に刺されば引き寄せを始めて true */
+  private startHook(t: TankState, tx: number, ty: number): boolean {
+    const def = this.defOf(t);
+    const ox = t.x;
+    const oy = t.y - def.hitbox.h * 0.6;
+    let dx = tx - ox;
+    let dy = ty - oy;
+    const len = Math.hypot(dx, dy);
+    if (len < 1) {
+      dx = t.facing;
+      dy = -1;
+    }
+    const n = Math.hypot(dx, dy);
+    dx /= n;
+    dy /= n;
+    let hit = false;
+    let ax = ox + dx * HOOK.RANGE;
+    let ay = oy + dy * HOOK.RANGE;
+    for (let d = 2; d <= HOOK.RANGE; d += 1) {
+      const x = ox + dx * d;
+      const y = oy + dy * d;
+      if (this.terrain.isSolid(Math.floor(x), Math.floor(y))) {
+        hit = true;
+        ax = ox + dx * Math.max(0, d - 3);
+        ay = oy + dy * Math.max(0, d - 3);
+        break;
+      }
+    }
+    if (Math.abs(dx) > 0.05) t.facing = dx > 0 ? 1 : -1;
+    this.emit({ type: 'hook', tick: this.tick, unitId: t.id, x: ox, y: oy, ax, ay, hit });
+    if (!hit) return false;
+    t.hook = { ax, ay };
+    t.grounded = false;
+    t.vy = 0;
+    t.vx = 0;
+    if (this.realtime) t.moveDir = 0;
+    else this.moveInput = 0;
+    return true;
+  }
+
+  /** フックで引き寄せる（体の中心を刺さった点へ）。着いたら縁へよじ登る */
+  private stepHook(t: TankState): void {
+    const h = t.hook!;
+    const def = this.defOf(t);
+    const cy = def.hitbox.h * 0.6;
+    const dx = h.ax - t.x;
+    const dy = h.ay - (t.y - cy);
+    const dist = Math.hypot(dx, dy);
+    const step = HOOK.SPEED * FIXED_DT;
+    t.grounded = false;
+    t.vy = 0;
+    if (dist > step) {
+      t.x += (dx / dist) * step;
+      t.y += (dy / dist) * step;
+      return;
+    }
+    t.x = h.ax;
+    t.y = h.ay + cy;
+    t.hook = null;
+    // 足が地形に埋まっていたら、体が入る高さまで持ち上げる
+    for (let k = 0; k < 60 && (this.terrain.isSolid(Math.floor(t.x), Math.floor(t.y) - 1) || bodyBlocked(this.terrain, t.x, t.y, t.halfSpan, t.bodyH ?? 20)); k++) t.y -= 1;
+    startJump(t, t.facing, HOOK.MANTLE_VY, HOOK.MANTLE_VX);
   }
 
   private fire(t: TankState): void {
@@ -465,6 +640,10 @@ export class Battle {
   // ---------- 進行 ----------
   step(): void {
     if (this.phase === 'over') return;
+    if (this.realtime) {
+      this.stepRealtime();
+      return;
+    }
     this.tick++;
     const a = this.active;
     if (this.phase === 'aiming' && a && a.alive && this.moveInput !== 0) {
@@ -486,6 +665,10 @@ export class Battle {
       }
       if (def.flying) {
         hoverStep(t, this.terrain, def.hoverHeight ?? 60, FIXED_DT);
+        continue;
+      }
+      if (t.hook) {
+        this.stepHook(t);
         continue;
       }
       const wasGrounded = t.grounded;
@@ -525,6 +708,83 @@ export class Battle {
       const settled = this.tanks.every((t) => !t.alive || t.grounded);
       if (settled && this.settleTicks >= MIN_SETTLE_TICKS) this.finishAction();
     }
+  }
+
+  /** リアルタイムの1ステップ：全員の移動・タイマー・弾・歩兵を同時に進める */
+  private stepRealtime(): void {
+    this.tick++;
+    const dt = FIXED_DT;
+    for (const t of this.tanks) {
+      if (!t.alive) continue;
+      const def = this.defOf(t);
+      // クールタイム・足止め・攻撃強化の期限
+      if (t.cooldowns) for (const k of Object.keys(t.cooldowns) as WeaponId[]) t.cooldowns[k] = Math.max(0, (t.cooldowns[k] ?? 0) - dt);
+      t.hookCd = Math.max(0, (t.hookCd ?? 0) - dt);
+      t.stun = Math.max(0, (t.stun ?? 0) - dt);
+      if (t.buff && t.buff.actions <= 0 && t.buffUntil !== undefined && this.tick >= t.buffUntil) {
+        t.buff = undefined;
+        t.buffUntil = undefined;
+      }
+      // 毒・祈り・号令は一定の間隔で働く
+      t.pulse = (t.pulse ?? REALTIME.PULSE_SECONDS) - dt;
+      if (t.pulse <= 0) {
+        t.pulse += REALTIME.PULSE_SECONDS;
+        this.pulseEffects(t);
+      }
+      // 移動
+      const dir = t.moveDir ?? 0;
+      if (dir !== 0 && !t.hook && (t.stun ?? 0) <= 0) {
+        if (def.flying) hoverMove(t, this.terrain, dir, def.moveSpeed, dt);
+        else if (t.grounded) moveStep(t, this.terrain, dir, { speed: def.moveSpeed, climbMaxDeg: def.climbMaxDeg }, dt);
+        else if (t.vx === 0 || t.vx === undefined) t.facing = dir;
+      }
+    }
+    for (const t of this.tanks) {
+      const def = this.defOf(t);
+      if (!t.alive) {
+        if (def.flying && !t.fellOut) settleStep(t, this.terrain, dt);
+        continue;
+      }
+      if (def.flying) {
+        hoverStep(t, this.terrain, def.hoverHeight ?? 60, dt);
+        continue;
+      }
+      if (t.hook) {
+        this.stepHook(t);
+        continue;
+      }
+      const wasGrounded = t.grounded;
+      const vy = t.vy;
+      if (settleStep(t, this.terrain, dt)) this.destroy(t, 'fall');
+      else if (!wasGrounded && t.grounded) this.emit({ type: 'land', tick: this.tick, unitId: t.id, x: t.x, y: t.y, impact: vy });
+    }
+    // 歩兵：常に前進し、一定間隔で攻撃する
+    for (const f of this.infantry) if (!f.fellOut) settleStep(f, this.terrain, dt);
+    this.infantryAttackTimer -= dt;
+    if (this.infantryAttackTimer <= 0) {
+      this.infantryAttackTimer = REALTIME.INFANTRY_ATTACK_SECONDS;
+      this.marchAttacked.clear();
+    }
+    this.marchStep(this.marchAttacked);
+    // 弾
+    if (this.projectiles.length > 0) {
+      const env = this.env();
+      const res = advanceProjectiles(this.projectiles, env, () => this.projSeq++);
+      for (const s of res.spawned) {
+        this.emit({ type: 'split', tick: this.tick, projId: s.parent.id, x: s.parent.x, y: s.parent.y, weaponId: s.parent.weaponId });
+        for (const c of s.children) this.emit({ type: 'projectileSpawn', tick: this.tick, projId: c.id, parentId: s.parent.id, x: c.x, y: c.y, weaponId: c.weaponId, generation: c.generation });
+      }
+      for (const b of res.bounces) this.emit({ type: 'bounce', tick: this.tick, projId: b.projectile.id, x: b.x, y: b.y, weaponId: b.projectile.weaponId });
+      for (const im of res.impacts) this.resolveImpact(im.projectile, im.collision);
+    }
+    // 風
+    this.windTimer -= dt;
+    if (this.windTimer <= 0) {
+      this.windTimer = REALTIME.WIND_SECONDS;
+      if (this.rng.next() < 0.15) this.wind = this.rng.int(-WIND_MAX, WIND_MAX);
+      else this.wind = Math.max(-WIND_MAX, Math.min(WIND_MAX, this.wind + this.rng.int(-WIND_MAX_CHANGE, WIND_MAX_CHANGE)));
+    }
+    this.checkEnd();
   }
 
   private resolveImpact(p: Projectile, col: Collision): void {
@@ -592,7 +852,15 @@ export class Battle {
           this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'poison', value: wh.poison.turns, x: t.x, y: t.y });
         }
         if (wh.snare) {
-          t.nextTime += wh.snare.delay;
+          if (this.realtime) {
+            // 足止め：少しの間動けず、わざのクールタイムも延びる
+            const sec = wh.snare.delay / REALTIME.SNARE_DIVISOR;
+            t.stun = Math.max(t.stun ?? 0, sec);
+            t.moveDir = 0;
+            const cds = { ...t.cooldowns };
+            for (const w of this.defOf(t).weapons) cds[w] = (cds[w] ?? 0) + sec;
+            t.cooldowns = cds;
+          } else t.nextTime += wh.snare.delay;
           this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'snare', value: wh.snare.delay, x: t.x, y: t.y });
         }
       }
@@ -702,7 +970,13 @@ export class Battle {
     this.moveInput = 0;
     this.actionFired = false;
     this.phase = 'aiming';
-    // 毒：手番の開始時にダメージ（毒ではHP1未満にならない）
+    this.pulseEffects(t);
+    this.emit({ type: 'turnStart', tick: this.tick, unitId: t.id, wind: this.wind, turn: this.turn });
+  }
+
+  /** 手番の開始時（リアルタイムでは一定間隔）に働く効果：毒・祈り（回復）・号令 */
+  private pulseEffects(t: TankState): void {
+    // 毒：ダメージ（毒ではHP1未満にならない）
     if (t.poison) {
       const amount = Math.min(t.poison.damage, t.hp - 1);
       if (amount > 0) {
@@ -727,7 +1001,6 @@ export class Battle {
         if (Math.abs(o.x - t.x) <= def.rallyAura.radius && Math.abs(o.y - t.y) <= def.rallyAura.radius) this.giveBuff(o, t, def.rallyAura.attack, 1);
       }
     }
-    this.emit({ type: 'turnStart', tick: this.tick, unitId: t.id, wind: this.wind, turn: this.turn });
   }
 
   private emit(e: BattleEvent): void {
@@ -769,7 +1042,7 @@ export class Battle {
     let ci = 0;
     while (b.tick < untilTick && b.phase !== 'over') {
       while (ci < commands.length && commands[ci].tick === b.tick) {
-        b.apply(commands[ci].cmd);
+        b.apply(commands[ci].cmd, commands[ci].unitId);
         ci++;
       }
       b.step();

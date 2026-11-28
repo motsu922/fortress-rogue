@@ -1,4 +1,4 @@
-import { FIXED_DT } from '../data/balance';
+import { ANGLE_MAX, ANGLE_MIN, FIXED_DT } from '../data/balance';
 import { WEAPONS } from '../data/weapons';
 import type { WarheadDef } from '../data/weapons';
 import { launchVelocity, stepProjectile } from '../physics/projectile';
@@ -145,7 +145,7 @@ export function spawnShot(
   const count = weapon.volley?.count ?? 1;
   const out: Projectile[] = [];
   for (let i = 0; i < count; i++) {
-    const a = Math.max(0, Math.min(90, angle + i * (weapon.volley?.angleStep ?? 0)));
+    const a = Math.max(ANGLE_MIN, Math.min(ANGLE_MAX, angle + i * (weapon.volley?.angleStep ?? 0)));
     const pw = Math.max(5, Math.min(100, power + i * (weapon.volley?.powerStep ?? 0)));
     const v = launchVelocity(weapon, a, pw, facing);
     out.push({

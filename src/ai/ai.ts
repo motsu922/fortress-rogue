@@ -248,12 +248,15 @@ function searchShots(battle: Battle, shooter: TankState, profile: AiProfile, rng
   const facing: 1 | -1 = nearest.x >= me.x ? 1 : -1;
   const all: (ShotCandidate & { impacts: TracedImpact[] })[] = [];
   const angleJitter = rng.range(0, profile.angleStep);
+  // 敵が自分より下にいるときは、斜め下（-40°まで）も探す
+  const below = enemies.some((e) => e.y > me.y + 30);
+  const angleFrom = below ? -40 : 8;
   for (const weaponId of def.weapons) {
     // 回復・強化弾は後ろの味方にも撃てるよう、両方向を探索する
     const wh = WEAPONS[weaponId].warhead;
     const facings: (1 | -1)[] = wh.heal || wh.buff ? [1, -1] : [facing];
     for (const fc of facings)
-    for (let angle = 8 + angleJitter; angle <= 88; angle += profile.angleStep) {
+    for (let angle = angleFrom + angleJitter; angle <= 88; angle += profile.angleStep) {
       for (let power = 25; power <= 100; power += profile.powerStep) {
         const tr = simulateShot(env, makeProjectile(me, weaponId, angle, power, fc, ws));
         const ev = evaluateImpacts(battle, me, tanks, tr.impacts);
@@ -307,7 +310,7 @@ function refine(battle: Battle, shooter: TankState, c: ShotCandidate, step: numb
   let bestScore = -Infinity;
   for (let da = -step; da <= step; da += step / 3) {
     for (let dp = -step; dp <= step; dp += step / 3) {
-      const angle = Math.max(0, Math.min(90, c.angle + da));
+      const angle = Math.max(-45, Math.min(90, c.angle + da));
       const power = Math.max(5, Math.min(100, c.power + dp));
       const tr = simulateShot(env, makeProjectile(shooter, c.weaponId, angle, power, c.facing, battle.defOf(shooter).windScale ?? 1));
       const ev = evaluateImpacts(battle, shooter, tanks, tr.impacts);
@@ -363,10 +366,91 @@ export function planAiAction(battle: Battle, unitId: number, difficulty: Difficu
   if (shot) {
     shot = {
       ...shot,
-      angle: Math.round(Math.max(0, Math.min(90, shot.angle + rng.gaussian() * profile.aimErrorAngle)) * 10) / 10,
+      angle: Math.round(Math.max(-45, Math.min(90, shot.angle + rng.gaussian() * profile.aimErrorAngle)) * 10) / 10,
       power: Math.round(Math.max(5, Math.min(100, shot.power + rng.gaussian() * profile.aimErrorPower)) * 10) / 10,
     };
   }
   const end = typeof performance !== 'undefined' ? performance.now() : 0;
   return { moveTargetX: bestX, shot, thinkMs: end - start };
+}
+
+/**
+ * リアルタイム用：少しずつ進める射撃の探索（1フレームに数ミリ秒だけ計算し、画面が止まらないようにする）。
+ * 使えるわざ（クールタイムが明けたもの）だけを、同じ物理で角度・強さを総当たりして評価する。
+ * 物理・評価は planAiAction と同じものを使う（AIに特別な物理は与えない）。
+ */
+export class ShotSearch {
+  private queue: { weaponId: WeaponId; facing: 1 | -1; angle: number; power: number }[] = [];
+  private best: (ShotCandidate & { impacts: TracedImpact[] })[] = [];
+  private tanks: TankState[];
+  private env: PhysicsEnv;
+  private me: TankState;
+  private ws: number;
+  private profile: AiProfile;
+  done = false;
+  result: ShotCandidate | null = null;
+
+  constructor(
+    private battle: Battle,
+    readonly unitId: number,
+    difficulty: Difficulty,
+    private rng: Rng,
+    weapons: WeaponId[],
+  ) {
+    const shooter = battle.tanks[unitId];
+    this.profile = AI_PROFILES[difficulty];
+    this.tanks = battle.tanks.map(cloneTank);
+    this.me = this.tanks[unitId];
+    this.ws = battle.defOf(shooter).windScale ?? 1;
+    this.env = { terrain: battle.terrain, tanks: this.tanks.map(hitboxOf), wind: battle.wind };
+    const enemies = this.tanks.filter((t) => t.alive && t.team !== shooter.team);
+    if (enemies.length === 0 || weapons.length === 0) {
+      this.done = true;
+      return;
+    }
+    const nearest = enemies.reduce((a, b) => (Math.abs(a.x - shooter.x) < Math.abs(b.x - shooter.x) ? a : b));
+    const facing: 1 | -1 = nearest.x >= shooter.x ? 1 : -1;
+    const below = enemies.some((e) => e.y > shooter.y + 30);
+    // リアルタイムでは探索をやや粗くする（そのぶん何度も考え直す）
+    const aStep = this.profile.angleStep * 1.5;
+    const pStep = this.profile.powerStep * 1.5;
+    const jitter = rng.range(0, aStep);
+    for (const weaponId of weapons) {
+      const wh = WEAPONS[weaponId].warhead;
+      const facings: (1 | -1)[] = wh.heal || wh.buff ? [1, -1] : [facing];
+      for (const fc of facings)
+        for (let angle = (below ? -40 : 8) + jitter; angle <= 88; angle += aStep)
+          for (let power = 25; power <= 100; power += pStep) this.queue.push({ weaponId, facing: fc, angle, power });
+    }
+  }
+
+  /** budgetMs だけ計算を進める。終わったら done=true・result に結果（撃つ価値が無ければ null） */
+  run(budgetMs: number): void {
+    if (this.done) return;
+    const t0 = performance.now();
+    while (this.queue.length > 0 && performance.now() - t0 < budgetMs) {
+      const c = this.queue.pop()!;
+      const tr = simulateShot(this.env, makeProjectile(this.me, c.weaponId, c.angle, c.power, c.facing, this.ws));
+      const ev = evaluateImpacts(this.battle, this.me, this.tanks, tr.impacts);
+      if (ev.score > 0) {
+        this.best.push({ ...c, score: ev.score, expectedDamage: ev.expectedDamage, selfDamage: ev.selfDamage, fallKill: false, impacts: tr.impacts });
+        if (this.best.length > 24) {
+          this.best.sort((a, b) => b.score - a.score);
+          this.best.length = 12;
+        }
+      }
+    }
+    if (this.queue.length > 0) return;
+    this.done = true;
+    if (this.best.length === 0) return;
+    this.best.sort((a, b) => b.score - a.score);
+    const pool = this.best.slice(0, Math.max(1, this.profile.pickFromTop));
+    const pick = pool[Math.floor(this.rng.next() * pool.length)];
+    const { impacts: _i, ...shot } = pick;
+    this.result = {
+      ...shot,
+      angle: Math.round(Math.max(-45, Math.min(90, shot.angle + this.rng.gaussian() * this.profile.aimErrorAngle)) * 10) / 10,
+      power: Math.round(Math.max(5, Math.min(100, shot.power + this.rng.gaussian() * this.profile.aimErrorPower)) * 10) / 10,
+    };
+  }
 }
