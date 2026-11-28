@@ -16,6 +16,7 @@ export class SettingsScene extends Phaser.Scene {
     const rows: [string, () => string, () => void][] = [
       ['戦闘の進み方', () => (settings.battleMode === 'realtime' ? 'リアルタイム' : 'ターン制'), () => {
         settings.battleMode = settings.battleMode === 'realtime' ? 'turn' : 'realtime';
+        settings.battleModeChosen = true;
       }],
       ['画質', () => (settings.quality === 'high' ? '高（エフェクト多め）' : '低（軽量）'), () => {
         settings.quality = settings.quality === 'high' ? 'low' : 'high';

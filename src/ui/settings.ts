@@ -8,15 +8,22 @@ export interface Settings {
   powerMode: 'charge' | 'numeric';
   /** 戦闘の進み方：'realtime' = 全員が同時に動く（わざはクールタイム制） / 'turn' = ターン制 */
   battleMode: 'realtime' | 'turn';
+  /** 戦闘の進み方を設定画面で自分で選んだか（選んでいなければ既定のターン制にする） */
+  battleModeChosen?: boolean;
 }
 
 const KEY = 'fortress-rogue.settings.v1';
-const DEFAULTS: Settings = { quality: 'high', sfx: true, bgm: true, shake: true, showFps: false, powerMode: 'charge', battleMode: 'realtime' };
+const DEFAULTS: Settings = { quality: 'high', sfx: true, bgm: true, shake: true, showFps: false, powerMode: 'charge', battleMode: 'turn' };
 
 function load(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...DEFAULTS, ...JSON.parse(raw) };
+    if (raw) {
+      const s: Settings = { ...DEFAULTS, ...JSON.parse(raw) };
+      // 一時期リアルタイムが既定だったため、自分で選んでいない場合はターン制に戻す
+      if (!s.battleModeChosen) s.battleMode = 'turn';
+      return s;
+    }
   } catch {
     /* ストレージ不可でも既定値で動作 */
   }

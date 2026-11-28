@@ -334,7 +334,7 @@ test('画像素材：manifest にスプライトシートを書くと、その�
 });
 
 test('リアルタイム戦闘：敵味方が同時に撃ち合い、わざはクールタイム制。斜め下にも撃て、交代とフックが使える', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, battleMode: 'realtime' })));
+  await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, battleMode: 'realtime', battleModeChosen: true })));
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await tapLogical(page, 640, 300);
