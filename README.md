@@ -92,7 +92,7 @@ npm run e2e       # Playwright：画面遷移・操作・練習モード・AI対
 
 ### 画像素材への差し替え
 
-キャラクター・モンスター・弾は PNG のスプライトシートに差し替えられます（待機・移動・構え・発動・被弾・撃破の6動作）。`public/sprites/manifest.json` に書くだけで、無いものはコードで描いた絵のまま動きます。書式は [docs/SPRITE_SPEC.md](docs/SPRITE_SPEC.md)。
+キャラクター・モンスター・弾は PNG のスプライトシートに差し替えられます（待機・移動・構え・発動・被弾・撃破の6動作）。`public/sprites/manifest.json` に書くだけで、無いものはコードで描いた絵のまま動きます。書式は [docs/SPRITE_SPEC.md](docs/SPRITE_SPEC.md)、画像生成AI向けの指示文は [docs/ART_PROMPTS.md](docs/ART_PROMPTS.md)。
 コードで描いた絵も同じ6つの状態（呼吸・歩行・のけぞって構える・踏み込み・被弾ののけぞり・倒れ込み）で動きます。
 
 ### 敵モンスター
