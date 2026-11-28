@@ -1,7 +1,7 @@
 import { PILOT_LIST } from '../data/pilots';
 import type { PortraitDef } from '../data/pilots';
 import { TANK_LIST } from '../data/tanks';
-import type { ChassisId, TankId } from '../data/tanks';
+import type { ChassisId, TankDef, TankId } from '../data/tanks';
 import { METAL, METAL_DARK, METAL_HI, OUTLINE, TEAM_PALETTES, TREAD_DARK, TREAD_MID, WHEEL } from './palette';
 import type { TeamPalette } from './palette';
 
@@ -150,12 +150,97 @@ const DRAWERS: Record<ChassisId, (p: PixelCanvas, c: TeamPalette, frame: number)
   phantom: drawPhantom,
 };
 
-/** 砲身テクスチャ（原点=支点） */
-const BARREL: Record<ChassisId, { len: number; thick: number }> = {
-  storm: { len: 13, thick: 3 },
-  vulcan: { len: 16, thick: 4 },
-  phantom: { len: 15, thick: 2 },
+type Decorator = (p: PixelCanvas, c: TeamPalette, frame: number) => void;
+
+/** 派生機体ごとの装飾（シルエットに個性を出す） */
+const DECOR: Partial<Record<TankId, Decorator>> = {
+  storm_blaze: (p, c, frame) => {
+    p.rect(4, 12, 3, 6, c.light); // 後部スポイラー
+    p.hline(3, 7, 11, c.hi);
+    for (let x = 14; x < 30; x += 4) p.set(x, 20, c.accent); // 炎のライン
+    p.hline(15, 18, 19, c.accent);
+    p.hline(22, 25, 19, c.accent);
+    // 排気炎（フレームで揺らぐ）
+    p.set(4, 19, '#ffe14d');
+    p.set(3, 19 + (frame % 2), '#ff7a2a');
+    p.set(2, 20, frame ? '#ff3a1a' : '#ffb03a');
+  },
+  vulcan_titan: (p, c) => {
+    p.rect(4, 20, 33, 4, c.mid); // 履帯を覆うサイドスカート
+    p.hline(4, 36, 20, c.hi);
+    for (let x = 6; x < 36; x += 5) p.set(x, 22, c.hi);
+    p.rect(15, 5, 13, 3, c.light); // 増加装甲の砲塔
+    p.hline(15, 27, 5, c.hi);
+    p.rect(30, 10, 3, 4, c.dark);
+  },
+  phantom_mirage: (p, c) => {
+    // レーダードーム＋アンテナ翼
+    p.round(11, 10, 6, 4, c.light);
+    p.hline(12, 15, 10, c.hi);
+    p.set(14, 8, c.accent);
+    p.set(14, 9, c.light);
+    p.hline(3, 9, 17, c.light);
+    p.set(2, 16, c.accent);
+    p.rect(29, 18, 4, 2, c.hi);
+  },
+  storm_zenith: (p, c) => {
+    // 王冠状のフィンと紋章
+    for (const x of [15, 18, 21, 24]) {
+      p.rect(x, 8, 1, 3, c.hi);
+      p.set(x, 7, c.accent);
+    }
+    p.set(27, 18, c.accent);
+    p.set(26, 19, c.accent);
+    p.set(28, 19, c.accent);
+    p.set(27, 20, c.accent);
+    for (let y = 4; y < 11; y++) p.set(27, y, c.hi); // 2本目のアンテナ
+    p.set(27, 3, c.accent);
+  },
+  vulcan_meteor: (p, c) => {
+    // 背部のミサイルポッドと発光する冷却口
+    p.rect(3, 4, 9, 5, c.dark);
+    p.hline(3, 11, 4, c.mid);
+    for (const x of [4, 7, 10]) p.set(x, 3, '#ff5a3d');
+    p.hline(16, 27, 16, c.accent);
+    p.hline(16, 27, 18, c.accent);
+  },
+  phantom_nocturne: (p, c) => {
+    // 鋭いトゲと赤いバイザー、高い尾翼
+    for (const x of [12, 16, 29]) {
+      p.set(x, 18, c.dark);
+      p.set(x + 1, 17, c.dark);
+    }
+    p.rect(4, 11, 2, 8, c.light);
+    p.set(4, 10, c.accent);
+    p.hline(11, 17, 18, c.accent);
+    p.hline(30, 36, 23, c.accent);
+  },
 };
+
+function drawBarrel(def: TankDef, pal: TeamPalette): PixelCanvas {
+  const len = def.barrel.length;
+  const style = def.barrelStyle;
+  const thick = style === 'mortar' ? 6 : style === 'thick' ? 4 : style === 'twin' ? 5 : style === 'long' ? 2 : 3;
+  const bp = new PixelCanvas(len + 2, thick + 2 + (style === 'brake' ? 2 : 0));
+  const o = style === 'brake' ? 1 : 0;
+  if (style === 'twin') {
+    bp.rect(1, 1, len, 2, METAL);
+    bp.rect(1, 4, len - 2, 2, METAL);
+    bp.hline(1, len, 1, METAL_HI);
+    bp.hline(1, len - 2, 4, METAL_HI);
+    bp.rect(1, 3, 4, 1, METAL_DARK);
+  } else {
+    bp.rect(1, 1 + o, len, thick, METAL);
+    bp.hline(1, len, 1 + o, METAL_HI);
+    if (thick > 2) bp.hline(1, len, thick + o, METAL_DARK);
+  }
+  if (style === 'rail') bp.hline(2, len - 1, 2, pal.accent); // 発光するレール
+  if (style === 'mortar') bp.rect(len - 3, 1, 3, thick, pal.light); // 太い砲口
+  else if (style === 'brake') bp.rect(len - 3, 0, 3, thick + 2, METAL_DARK); // マズルブレーキ
+  else bp.rect(len - 2, 1 + o, 2, style === 'twin' ? 2 : thick, pal.light);
+  bp.outline();
+  return bp;
+}
 
 function darken(hex: string, f: number): string {
   const n = parseInt(hex.slice(1), 16);
@@ -187,24 +272,20 @@ export function generateTankTextures(): GeneratedTexture[] {
       for (const frame of [0, 1] as const) {
         const p = new PixelCanvas(TANK_W, TANK_H);
         DRAWERS[chassis](p, pal, frame);
+        DECOR[id]?.(p, pal, frame);
         p.outline();
         out.push({ key: tankTextureKey(id, team, frame), canvas: p.toCanvas() });
       }
       // 撃破後の残骸
       const w = new PixelCanvas(TANK_W, TANK_H);
       DRAWERS[chassis](w, pal, 0);
+      DECOR[id]?.(w, pal, 0);
       w.outline();
       w.map((c) => (c === OUTLINE ? c : darken(c, 0.32)));
       for (let i = 0; i < 18; i++) w.set(8 + ((i * 7) % 24), 12 + ((i * 5) % 12), w.get(8 + ((i * 7) % 24), 12 + ((i * 5) % 12)) ? '#1a120e' : null);
       out.push({ key: tankTextureKey(id, team, 'wreck'), canvas: w.toCanvas() });
-      // 砲身
-      const b = BARREL[chassis];
-      const bp = new PixelCanvas(b.len + 2, b.thick + 2);
-      bp.rect(1, 1, b.len, b.thick, METAL);
-      bp.hline(1, b.len, 1, METAL_HI);
-      if (b.thick > 2) bp.hline(1, b.len, b.thick, METAL_DARK);
-      bp.rect(b.len - 2, 1, 2, b.thick, pal.light); // 砲口リング
-      bp.outline();
+      // 砲身（機体ごとの形状）
+      const bp = drawBarrel(def, pal);
       out.push({ key: barrelTextureKey(id, team), canvas: bp.toCanvas() });
     });
   }
@@ -316,6 +397,9 @@ function drawPortrait(d: PortraitDef): PixelCanvas {
 export function generatePilotTextures(): GeneratedTexture[] {
   return PILOT_LIST.map((pl) => ({ key: pilotTextureKey(pl.id), canvas: drawPortrait(pl.portrait).toCanvas() }));
 }
+
+/** エフェクト用アトラスのテクスチャキー（各エフェクトはフレーム名 fx_glow 等で参照） */
+export const FX_ATLAS = 'fx';
 
 /** エフェクト用テクスチャ（こちらはドット制約なし、滑らかに補間する） */
 export function generateFxTextures(): GeneratedTexture[] {

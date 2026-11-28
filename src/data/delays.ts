@@ -7,17 +7,18 @@ export interface DelayTable {
   terrainShot: number;
   doubleShot: number;
   special: number;
+  howitzerShot: number;
+  pierceShot: number;
+  bounceShot: number;
+  quakeShot: number;
+  railShot: number;
+  thunderShot: number;
+  meteorShot: number;
   movePerPx: number;
 }
 
 export type DelayKey = Exclude<keyof DelayTable, 'movePerPx'>;
 
-export const DEFAULT_DELAYS: DelayTable = {
-  moveOnly: raw.moveOnly,
-  normalShot: raw.normalShot,
-  splitShot: raw.splitShot,
-  terrainShot: raw.terrainShot,
-  doubleShot: raw.doubleShot,
-  special: raw.special,
-  movePerPx: raw.movePerPx,
-};
+const { _comment, ...values } = raw;
+void _comment;
+export const DEFAULT_DELAYS: DelayTable = values;

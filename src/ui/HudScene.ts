@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { blend } from '../rendering/blend';
 import { audio } from '../audio/audio';
 import { PLAYER_TEAM } from '../core/battle';
 import type { BattleEvent, TankState } from '../core/types';
@@ -49,6 +50,10 @@ export class HudScene extends Phaser.Scene {
   private pauseLayer: Phaser.GameObjects.Container | null = null;
   private powerDrag = false;
   private offscreen: Phaser.GameObjects.Text[] = [];
+  /** クリティカル演出：上下の黒帯と集中線 */
+  private letterbox: Phaser.GameObjects.Rectangle[] = [];
+  private speedLines!: Phaser.GameObjects.Graphics;
+  private cine = false;
 
   constructor() {
     super('Hud');
@@ -240,13 +245,29 @@ export class HudScene extends Phaser.Scene {
     }
 
     this.perfText = textPX(this, 1268, 168, '', 9, COLORS.green).setOrigin(1, 0);
+    this.speedLines = this.add.graphics().setDepth(94);
+    this.letterbox = [
+      this.add.rectangle(640, -50, 1280, 100, 0x000000, 1).setDepth(96),
+      this.add.rectangle(640, 770, 1280, 100, 0x000000, 1).setDepth(96),
+    ];
+    this.bs.events.on('cinematic', (on: boolean) => {
+      this.cine = on;
+      this.tweens.killTweensOf(this.letterbox);
+      this.tweens.add({ targets: this.letterbox[0], y: on ? 40 : -50, duration: on ? 140 : 300, ease: 'Cubic.out' });
+      this.tweens.add({ targets: this.letterbox[1], y: on ? 680 : 770, duration: on ? 140 : 300, ease: 'Cubic.out' });
+      if (!on) this.speedLines.clear();
+    });
 
     this.bs.events.on('turnStart', (e: Extract<BattleEvent, { type: 'turnStart' }>) => this.onTurnStart(e));
     this.bs.events.on('perfect', () => {
       // 精密命中：白い閃光＋大きなバナー
-      const fl = this.add.rectangle(640, 360, 1280, 720, 0xffffff, 0.45).setDepth(98).setBlendMode(Phaser.BlendModes.ADD);
+      const fl = this.add.rectangle(640, 360, 1280, 720, 0xffffff, 0.45).setDepth(98).setBlendMode(blend.glow);
       this.tweens.add({ targets: fl, alpha: 0, duration: 260, onComplete: () => fl.destroy() });
       this.banner('PERFECT HIT', COLORS.magenta, true);
+      const sub = textPX(this, 640, 318, 'CRITICAL!!', 22, COLORS.yellow).setOrigin(0.5).setDepth(100).setAlpha(0);
+      sub.setShadow(0, 0, css(COLORS.yellow), 12, true, true);
+      this.tweens.add({ targets: sub, alpha: 1, x: { from: 560, to: 640 }, duration: 180, delay: 120, ease: 'Back.out' });
+      this.tweens.add({ targets: sub, alpha: 0, delay: 1250, duration: 300, onComplete: () => sub.destroy() });
     });
     this.bs.events.on('destroyed', (e: Extract<BattleEvent, { type: 'destroyed' }>) => {
       const t = b.tanks[e.unitId];
@@ -528,6 +549,18 @@ export class HudScene extends Phaser.Scene {
     }
 
     this.drawMinimap(g);
+    if (this.cine) {
+      // 集中線（毎フレームちらつかせる）
+      const sl = this.speedLines;
+      sl.clear();
+      for (let i = 0; i < 42; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r0 = 230 + Math.random() * 120;
+        const r1 = r0 + 260 + Math.random() * 300;
+        sl.lineStyle(1 + Math.random() * 3, 0xffffff, 0.18 + Math.random() * 0.25);
+        sl.lineBetween(640 + Math.cos(a) * r0, 360 + Math.sin(a) * r0 * 0.7, 640 + Math.cos(a) * r1, 360 + Math.sin(a) * r1 * 0.7);
+      }
+    }
     this.updateFloats(dt);
     this.drawOffscreen();
 

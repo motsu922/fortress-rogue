@@ -1,10 +1,10 @@
 import type { DelayKey } from './delays';
 
-export type WeaponId = 'normal' | 'split' | 'terrain';
+export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double';
 /** 地形破壊形状。新しい形状は terrain/terrain.ts の carve に追加する。 */
 export type CraterShape = 'circle' | 'drill' | 'wide';
 /** 弾の振る舞い。新武器（貫通・跳弾・重力弾など）は combat/weaponBehaviors.ts に登録して追加する。 */
-export type BehaviorId = 'standard' | 'split';
+export type BehaviorId = 'standard' | 'split' | 'bounce' | 'pierce' | 'meteor';
 
 export interface WarheadDef {
   damage: number;
@@ -13,6 +13,8 @@ export interface WarheadDef {
   craterShape: CraterShape;
   /** 岩盤を掘る力（0〜1）。1で岩も土と同様に削る */
   rockPower: number;
+  /** 雷撃：着弾点から range 内で最も近い敵へ連鎖ダメージ */
+  chain?: { range: number; damage: number };
 }
 
 export interface SplitDef {
@@ -45,10 +47,18 @@ export interface WeaponDef {
   windFactor: number;
   warhead: WarheadDef;
   split?: SplitDef;
+  /** 跳弾：地形で跳ね返る回数と反発係数 */
+  bounce?: { count: number; restitution: number };
+  /** 貫通：地形を貫いて進める距離(px) */
+  pierce?: number;
+  /** メテオ：最高点で真下へ急降下 */
+  meteor?: { dropSpeed: number };
+  /** 一斉射：同時に撃つ弾数と、2発目以降の角度・パワーのずれ */
+  volley?: { count: number; angleStep: number; powerStep: number };
   fx: WeaponFx;
 }
 
-export const WEAPONS: Record<WeaponId, WeaponDef> = {
+const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
   normal: {
     id: 'normal',
     name: '通常弾',
@@ -100,5 +110,127 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     fx: { color: 0xff5cf0, trailColor: 0xb04dff, explosionScale: 1.35, shake: 9 },
   },
 };
+
+// ---------- 機体ごとの専用武器 ----------
+const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain'>, WeaponDef> = {
+  howitzer: {
+    id: 'howitzer',
+    name: '榴弾砲',
+    short: 'HOWITZER',
+    description: '重く山なりに飛ぶ大口径弾。爆風が広く、風の影響をほとんど受けない。',
+    delayKey: 'howitzerShot',
+    behavior: 'standard',
+    muzzleSpeed: 570,
+    mass: 2.4,
+    gravityScale: 1.1,
+    windFactor: 0.8,
+    warhead: { damage: 280, blastRadius: 50, craterRadius: 26, craterShape: 'circle', rockPower: 0.7 },
+    fx: { color: 0xff8a3d, trailColor: 0xff5a20, explosionScale: 1.5, shake: 11 },
+  },
+  piercer: {
+    id: 'piercer',
+    name: '貫通弾',
+    short: 'PIERCER',
+    description: '地形を最大45px貫いて進む高速弾。遮蔽物の向こうの敵を直撃できる。',
+    delayKey: 'pierceShot',
+    behavior: 'pierce',
+    muzzleSpeed: 600,
+    mass: 0.9,
+    gravityScale: 0.9,
+    windFactor: 0.6,
+    pierce: 45,
+    warhead: { damage: 200, blastRadius: 22, craterRadius: 12, craterShape: 'circle', rockPower: 0.8 },
+    fx: { color: 0x9affea, trailColor: 0x40e0c0, explosionScale: 0.8, shake: 5 },
+  },
+  bouncer: {
+    id: 'bouncer',
+    name: '跳弾',
+    short: 'BOUNCER',
+    description: '地形で1回跳ね返ってから爆発。壁や屋根の裏を狙える。',
+    delayKey: 'bounceShot',
+    behavior: 'bounce',
+    muzzleSpeed: 520,
+    mass: 1,
+    gravityScale: 1,
+    windFactor: 1,
+    bounce: { count: 1, restitution: 0.72 },
+    warhead: { damage: 250, blastRadius: 32, craterRadius: 18, craterShape: 'circle', rockPower: 0.5 },
+    fx: { color: 0xffe14d, trailColor: 0xffb020, explosionScale: 1, shake: 6 },
+  },
+  quake: {
+    id: 'quake',
+    name: '震撃弾',
+    short: 'QUAKE',
+    description: '着弾点の地面を横に広く平らに削る。敵の足場を下げ、斜面を崩す。',
+    delayKey: 'quakeShot',
+    behavior: 'standard',
+    muzzleSpeed: 540,
+    mass: 1.6,
+    gravityScale: 1,
+    windFactor: 0.8,
+    warhead: { damage: 210, blastRadius: 50, craterRadius: 30, craterShape: 'wide', rockPower: 0.9 },
+    fx: { color: 0xc8a060, trailColor: 0xa07a40, explosionScale: 1.4, shake: 14 },
+  },
+  rail: {
+    id: 'rail',
+    name: 'レールガン',
+    short: 'RAIL',
+    description: '超高速でほぼ一直線に飛ぶ。風の影響を受けない精密狙撃用。爆風は小さい。',
+    delayKey: 'railShot',
+    behavior: 'standard',
+    muzzleSpeed: 980,
+    mass: 1,
+    gravityScale: 0.32,
+    windFactor: 0,
+    warhead: { damage: 325, blastRadius: 18, craterRadius: 9, craterShape: 'circle', rockPower: 0.6 },
+    fx: { color: 0x7ad8ff, trailColor: 0xffffff, explosionScale: 0.7, shake: 6 },
+  },
+  thunder: {
+    id: 'thunder',
+    name: '雷撃弾',
+    short: 'THUNDER',
+    description: '着弾点から110px以内で最も近い敵に雷が連鎖する。遮蔽物の陰にも届く。',
+    delayKey: 'thunderShot',
+    behavior: 'standard',
+    muzzleSpeed: 520,
+    mass: 1,
+    gravityScale: 1,
+    windFactor: 1,
+    warhead: { damage: 170, blastRadius: 28, craterRadius: 14, craterShape: 'circle', rockPower: 0.5, chain: { range: 110, damage: 120 } },
+    fx: { color: 0xb0a0ff, trailColor: 0x7a6aff, explosionScale: 1, shake: 7 },
+  },
+  meteor: {
+    id: 'meteor',
+    name: 'メテオ弾',
+    short: 'METEOR',
+    description: '最高点で真下へ急降下する巨大弾。屋根も地面もまとめて叩き割る。',
+    delayKey: 'meteorShot',
+    behavior: 'meteor',
+    muzzleSpeed: 720,
+    mass: 2,
+    gravityScale: 1,
+    windFactor: 0.9,
+    meteor: { dropSpeed: 520 },
+    warhead: { damage: 320, blastRadius: 44, craterRadius: 24, craterShape: 'drill', rockPower: 1 },
+    fx: { color: 0xff6a2a, trailColor: 0xff3000, explosionScale: 1.7, shake: 16 },
+  },
+  double: {
+    id: 'double',
+    name: '二連射',
+    short: 'DOUBLE',
+    description: '少しずつ角度とパワーを変えた2発を同時に撃つ（ダブルショット）。',
+    delayKey: 'doubleShot',
+    behavior: 'standard',
+    muzzleSpeed: 520,
+    mass: 1,
+    gravityScale: 1,
+    windFactor: 1,
+    volley: { count: 2, angleStep: 1.5, powerStep: -2 },
+    warhead: { damage: 230, blastRadius: 28, craterRadius: 16, craterShape: 'circle', rockPower: 0.5 },
+    fx: { color: 0xff4d8a, trailColor: 0xff2a6a, explosionScale: 0.9, shake: 6 },
+  },
+};
+
+export const WEAPONS: Record<WeaponId, WeaponDef> = { ...CORE, ...SIGNATURE };
 
 export const WEAPON_LIST: WeaponDef[] = Object.values(WEAPONS);

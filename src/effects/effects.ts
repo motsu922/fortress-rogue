@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { blend } from '../rendering/blend';
+import { FX_ATLAS } from '../rendering/sprites';
 
 interface Particle {
   img: Phaser.GameObjects.Image;
@@ -56,10 +58,78 @@ export class Effects {
   private live: Particle[] = [];
   private limit: number;
   intensity = 1;
+  /** 発光する弾道（線分を短時間残す） */
+  private streaks: { x0: number; y0: number; x1: number; y1: number; color: number; w: number; life: number; max: number }[] = [];
+  private streakG: Phaser.GameObjects.Graphics;
 
   constructor(scene: Phaser.Scene, limit = 900) {
     this.scene = scene;
     this.limit = limit;
+    this.streakG = scene.add.graphics().setDepth(58).setBlendMode(blend.glow);
+  }
+
+  streak(x0: number, y0: number, x1: number, y1: number, color: number, w = 2, life = 0.28) {
+    this.streaks.push({ x0, y0, x1, y1, color, w, life: 0, max: life });
+  }
+
+  private drawStreaks(dt: number) {
+    const g = this.streakG;
+    g.clear();
+    for (let i = this.streaks.length - 1; i >= 0; i--) {
+      const s = this.streaks[i];
+      s.life += dt;
+      const k = 1 - s.life / s.max;
+      if (k <= 0) {
+        this.streaks.splice(i, 1);
+        continue;
+      }
+      g.lineStyle(s.w * 2.5 * k + 1, s.color, 0.25 * k);
+      g.lineBetween(s.x0, s.y0, s.x1, s.y1);
+      g.lineStyle(Math.max(1, s.w * k), 0xffffff, 0.8 * k);
+      g.lineBetween(s.x0, s.y0, s.x1, s.y1);
+    }
+  }
+
+  /** 稲妻（ジグザグの発光線） */
+  lightning(x0: number, y0: number, x1: number, y1: number, color: number) {
+    const g = this.scene.add.graphics().setDepth(72).setBlendMode(blend.glow);
+    const draw = () => {
+      g.clear();
+      const pts: [number, number][] = [[x0, y0]];
+      const n = 9;
+      for (let i = 1; i < n; i++) {
+        const t = i / n;
+        pts.push([x0 + (x1 - x0) * t + rand(-7, 7), y0 + (y1 - y0) * t + rand(-7, 7)]);
+      }
+      pts.push([x1, y1]);
+      for (const [w, a, c] of [[6, 0.25, color], [3, 0.6, color], [1, 1, 0xffffff]] as const) {
+        g.lineStyle(w, c, a);
+        g.beginPath();
+        g.moveTo(pts[0][0], pts[0][1]);
+        for (const [x, y] of pts) g.lineTo(x, y);
+        g.strokePath();
+      }
+    };
+    draw();
+    let k = 0;
+    const timer = this.scene.time.addEvent({ delay: 45, repeat: 6, callback: () => (++k % 2 ? draw() : undefined) });
+    this.scene.tweens.add({ targets: g, alpha: 0, delay: 200, duration: 260, onComplete: () => { timer.remove(); g.destroy(); } });
+    this.emit({ tex: 'fx_glow', x: x1, y: y1, life: 0.4, scale: [0.6, 2.2], alpha: [1, 0], color, additive: true, depth: 73 });
+    for (let i = 0; i < 16; i++) {
+      const a = rand(0, Math.PI * 2);
+      const sp = rand(80, 220);
+      this.emit({ tex: 'fx_spark', x: x1, y: y1, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.2, 0.45), drag: 3, scale: [0.6, 0.2], alpha: [1, 0], color: [0xffffff, color], additive: true, stretch: true, depth: 73 });
+    }
+  }
+
+  /** 跳弾の火花 */
+  bounce(x: number, y: number, color: number) {
+    this.emit({ tex: 'fx_ring', x, y, life: 0.3, scale: [0.05, 0.4], alpha: [1, 0], color, additive: true });
+    for (let i = 0; i < 18; i++) {
+      const a = rand(-Math.PI, 0);
+      const sp = rand(90, 260);
+      this.emit({ tex: 'fx_spark', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.2, 0.5), drag: 2, gravity: 300, scale: [0.6, 0.2], alpha: [1, 0], color: [0xffffff, color], additive: true, stretch: true });
+    }
   }
 
   get count() {
@@ -68,9 +138,9 @@ export class Effects {
 
   emit(o: EmitOptions): void {
     if (this.live.length >= this.limit) return;
-    const img = this.pool.pop() ?? this.scene.add.image(0, 0, o.tex);
-    img.setTexture(o.tex).setPosition(o.x, o.y).setVisible(true).setActive(true);
-    img.setBlendMode(o.additive ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL);
+    const img = this.pool.pop() ?? this.scene.add.image(0, 0, FX_ATLAS, o.tex);
+    img.setTexture(FX_ATLAS, o.tex).setPosition(o.x, o.y).setVisible(true).setActive(true);
+    img.setBlendMode(o.additive ? blend.glow : Phaser.BlendModes.NORMAL);
     img.setDepth(o.depth ?? (o.additive ? 60 : 50));
     img.setRotation(o.rot ?? 0);
     const [c0, c1] = Array.isArray(o.color) ? o.color : [o.color ?? 0xffffff, o.color ?? 0xffffff];
@@ -98,6 +168,7 @@ export class Effects {
   }
 
   update(dtSec: number): void {
+    this.drawStreaks(dtSec);
     for (let i = this.live.length - 1; i >= 0; i--) {
       const p = this.live[i];
       p.life += dtSec;
@@ -168,8 +239,10 @@ export class Effects {
   explosion(x: number, y: number, radius: number, color: number, debrisColors: number[], debrisCount: number) {
     const k = this.intensity;
     const R = radius;
-    // 閃光
-    this.emit({ tex: 'fx_glow', x, y, life: 0.32, scale: [R / 14, R / 7], alpha: [1, 0], color: 0xffffff, additive: true, depth: 70 });
+    // 閃光（白熱した芯＋二重の光）
+    this.emit({ tex: 'fx_core', x, y, life: 0.24, scale: [R / 22, R / 10], alpha: [1, 0], color: 0xffffff, additive: true, depth: 71 });
+    this.emit({ tex: 'fx_glow', x, y, life: 0.32, scale: [R / 14, R / 6], alpha: [1, 0], color: 0xffffff, additive: true, depth: 70 });
+    this.emit({ tex: 'fx_glow', x, y, life: 0.45, scale: [R / 10, R / 5], alpha: [0.9, 0], color: [0xfff0c0, 0xff9040], additive: true, depth: 70 });
     this.emit({ tex: 'fx_glow', x, y, life: 0.6, scale: [R / 10, R / 5], alpha: [0.85, 0], color: [color, 0xff3010], additive: true, depth: 69 });
     // 衝撃波リング
     this.emit({ tex: 'fx_ring', x, y, life: 0.42, scale: [0.05, R / 26], alpha: [0.9, 0], color: 0xfff0d0, additive: true, depth: 71 });
@@ -198,6 +271,55 @@ export class Effects {
       const a = rand(0, Math.PI * 2);
       const sp = rand(10, 50);
       this.emit({ tex: 'fx_smoke', x: x + rand(-R / 2, R / 2), y: y + rand(-R / 2, R / 6), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 22, life: rand(1.0, 2.0), drag: 1.4, gravity: -14, scale: [R / 70, R / 26], alpha: [0.45, 0], color: [0x9a8e94, 0x4a4450], rotV: rand(-0.6, 0.6), depth: 52 });
+    }
+  }
+
+  /**
+   * 大爆発の追加演出：地面を這う衝撃の土煙・二次爆発・燃え残る炎・火の粉・立ち上る煙柱・大きな破片。
+   * power は 0〜2 程度（武器と爆発規模で決まる）
+   */
+  bigImpact(x: number, y: number, radius: number, color: number, debrisColors: number[], power: number) {
+    const k = this.intensity;
+    const R = radius;
+    // 地表を照らす残光
+    this.emit({ tex: 'fx_glow', x, y: y - 4, life: 0.8, scale: [R / 18, R / 11], alpha: [0.45, 0], color: [0xffb060, color], additive: true, depth: 49 });
+    // 地面を這う衝撃波（左右へ広がる土煙）
+    for (let i = 0; i < 14 * k; i++) {
+      const dir = i % 2 ? 1 : -1;
+      this.emit({ tex: 'fx_smoke', x: x + dir * rand(0, R * 0.4), y: y + rand(-3, 3), vx: dir * rand(140, 300) * (0.6 + power * 0.3), vy: rand(-26, -4), life: rand(0.5, 0.9), drag: 3.2, scale: [R / 60, R / 22], alpha: [0.55, 0], color: [0xd8c0a0, 0x6a5a50], rotV: rand(-1, 1), depth: 53 });
+    }
+    // 二次爆発（少し遅れて周囲で弾ける）
+    const n2 = Math.round((2 + power * 2) * k);
+    for (let i = 0; i < n2; i++) {
+      this.scene.time.delayedCall(rand(70, 300), () => {
+        const ox = x + rand(-R * 0.8, R * 0.8);
+        const oy = y + rand(-R * 0.6, R * 0.1);
+        this.emit({ tex: 'fx_glow', x: ox, y: oy, life: 0.35, scale: [R / 30, R / 12], alpha: [1, 0], color: [0xffe0a0, 0xff3a10], additive: true, depth: 69 });
+        this.emit({ tex: 'fx_ring', x: ox, y: oy, life: 0.3, scale: [0.05, R / 60], alpha: [0.7, 0], color: 0xffd0a0, additive: true });
+        for (let j = 0; j < 8; j++) {
+          const a = rand(0, Math.PI * 2);
+          const sp = rand(60, 180);
+          this.emit({ tex: 'fx_spark', x: ox, y: oy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.2, 0.45), drag: 2, gravity: 200, scale: [0.5, 0.2], alpha: [1, 0], color: [0xffffff, 0xff9030], additive: true, stretch: true });
+        }
+      });
+    }
+    // 燃え残る炎と火の粉
+    for (let i = 0; i < 10 * k; i++) {
+      const fx = x + rand(-R, R);
+      this.emit({ tex: 'fx_glow', x: fx, y: y + rand(-2, 4), vx: rand(-6, 6), vy: rand(-20, -6), life: rand(0.8, 1.6), drag: 1, scale: [rand(0.18, 0.35), 0.05], alpha: [0.9, 0], color: [0xffc040, 0xff2000], additive: true, depth: 56 });
+    }
+    for (let i = 0; i < 18 * k; i++) {
+      this.emit({ tex: 'fx_px', x: x + rand(-R / 2, R / 2), y: y + rand(-R / 3, 0), vx: rand(-30, 30), vy: rand(-90, -30), life: rand(1, 2.2), drag: 0.8, gravity: -10, scale: [0.6, 0.2], alpha: [1, 0], color: [0xffe080, 0xff4010], additive: true, depth: 57 });
+    }
+    // 立ち上る煙柱（キノコ雲風）
+    for (let i = 0; i < 8 * k; i++) {
+      this.emit({ tex: 'fx_smoke', x: x + rand(-R / 4, R / 4), y: y - rand(0, R / 2), vx: rand(-8, 8), vy: rand(-70, -35) * (0.7 + power * 0.25), life: rand(1.6, 2.6), drag: 0.9, gravity: 6, scale: [R / 50, R / 13], alpha: [0.5, 0], color: [0x8a7e86, 0x2e2a34], rotV: rand(-0.5, 0.5), depth: 51 });
+    }
+    // 大きな破片（回転しながら飛ぶ）
+    for (let i = 0; i < Math.round((5 + power * 6) * k) && debrisColors.length > 0; i++) {
+      const a = rand(-Math.PI * 0.9, -Math.PI * 0.1);
+      const sp = rand(120, 300);
+      this.emit({ tex: 'fx_shell', x: x + rand(-R / 3, R / 3), y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.9, 1.5), drag: 0.4, gravity: 480, scale: [rand(0.8, 1.6), 0.8], alpha: [1, 0.9], color: debrisColors[i % debrisColors.length], rotV: rand(-12, 12), depth: 55 });
     }
   }
 

@@ -1,5 +1,4 @@
-import { computeHit } from '../combat/damage';
-import { simulateShot } from '../combat/shot';
+import { simulateShot, spawnShot } from '../combat/shot';
 import type { TracedImpact } from '../combat/shot';
 import { barrelGeometry, hitboxOf } from '../core/battle';
 import type { Battle } from '../core/battle';
@@ -10,7 +9,6 @@ import { TANKS } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import type { WeaponId } from '../data/weapons';
 import type { TankDef } from '../data/tanks';
-import { launchVelocity } from '../physics/projectile';
 import type { PhysicsEnv, Projectile } from '../physics/projectile';
 import { moveStep, settleStep } from '../physics/tankBody';
 import type { Terrain } from '../terrain/terrain';
@@ -135,11 +133,12 @@ export function positionSafety(terrain: Terrain, x: number, y: number): number {
   return -danger;
 }
 
-function makeProjectile(t: TankState, weaponId: WeaponId, angle: number, power: number, facing: 1 | -1, windScale = 1): Projectile {
+/** 戦闘本体と同じ spawnShot で射撃を生成（一斉射・貫通・跳弾も同条件） */
+function makeProjectile(t: TankState, weaponId: WeaponId, angle: number, power: number, facing: 1 | -1, windScale = 1): Projectile[] {
   const weapon = WEAPONS[weaponId];
   const g = barrelGeometry({ ...t, angle, facing });
-  const v = launchVelocity(weapon, angle, power, facing);
-  return { id: 1, ownerId: t.id, weaponId, generation: 0, x: g.muzzleX, y: g.muzzleY, vx: v.vx, vy: v.vy, t: 0, prevVy: v.vy, warhead: weapon.warhead, alive: true, windScale };
+  let id = 1;
+  return spawnShot(weapon, g.muzzleX, g.muzzleY, angle, power, facing, t.id, windScale, () => id++);
 }
 
 interface Evaluation {
@@ -151,8 +150,6 @@ interface Evaluation {
 
 /** 着弾リストを評価（ダメージ計算は戦闘本体と同じ computeHit） */
 function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[], impacts: TracedImpact[]): Evaluation {
-  const def = battle.defOf(shooter);
-  const table = battle.hitTableFor(shooter);
   let enemyDmg = 0;
   let selfDmg = 0;
   let killBonus = 0;
@@ -161,10 +158,12 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
     if (im.kind === 'out') continue;
     for (const t of tanks) {
       if (!t.alive) continue;
-      const r = computeHit({ id: t.id, x: t.x, y: t.y, facing: t.facing, def: battle.defOf(t) }, { x: im.x, y: im.y, directTankId: im.tankId }, im.warhead, def.firepower, table);
+      const r = battle.hitFor(shooter, t, im.x, im.y, im.tankId, im.warhead);
       if (!r) continue;
       dmgByTank.set(t.id, (dmgByTank.get(t.id) ?? 0) + r.damage);
     }
+    const ct = battle.chainTarget(shooter, im.x, im.y, im.warhead, tanks);
+    if (ct) dmgByTank.set(ct.id, (dmgByTank.get(ct.id) ?? 0) + battle.chainDamage(shooter, ct, im.warhead));
   }
   for (const [id, d] of dmgByTank) {
     const t = tanks[id];
@@ -183,7 +182,7 @@ function checkFallKill(battle: Battle, shooter: TankState, impacts: TracedImpact
   const terrain = battle.terrain.clone();
   for (const im of impacts) {
     if (im.kind === 'out') continue;
-    terrain.carve(im.x, im.y, im.warhead.craterRadius * def.craterMult, im.warhead.craterShape, im.warhead.rockPower);
+    terrain.carve(im.x, im.y, im.warhead.craterRadius * def.craterMult, im.warhead.craterShape, def.rockBreaker ? 1 : im.warhead.rockPower);
   }
   let kills = 0;
   let undermined = 0;

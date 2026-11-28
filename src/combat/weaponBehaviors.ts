@@ -1,5 +1,5 @@
 import type { BehaviorId, WeaponDef } from '../data/weapons';
-import type { Projectile } from '../physics/projectile';
+import type { Collision, PhysicsEnv, Projectile } from '../physics/projectile';
 
 /**
  * 弾の振る舞い拡張ポイント。
@@ -14,7 +14,55 @@ export interface BehaviorContext {
 export interface WeaponBehavior {
   /** 物理ステップ後（衝突なし時）に呼ばれる。返した配列で弾を置き換える（分裂など）。null なら変化なし */
   afterStep?(p: Projectile, ctx: BehaviorContext): Projectile[] | null;
+  /** 地形・戦車に衝突した時。true を返すと爆発せず飛び続ける（跳弾など） */
+  onCollide?(p: Projectile, col: Collision, env: PhysicsEnv, ctx: BehaviorContext): boolean;
 }
+
+/** 地形の法線（空いている方向）を周囲のセルから推定 */
+export function terrainNormal(env: PhysicsEnv, x: number, y: number): { nx: number; ny: number } {
+  let sx = 0;
+  let sy = 0;
+  for (let dy = -4; dy <= 4; dy++)
+    for (let dx = -4; dx <= 4; dx++) {
+      if (dx * dx + dy * dy > 16) continue;
+      if (env.terrain.isSolid(x + dx, y + dy)) {
+        sx -= dx;
+        sy -= dy;
+      }
+    }
+  const l = Math.hypot(sx, sy);
+  return l < 1e-6 ? { nx: 0, ny: -1 } : { nx: sx / l, ny: sy / l };
+}
+
+const bounce: WeaponBehavior = {
+  onCollide(p, col, env, { weapon }) {
+    if (col.kind !== 'terrain' || (p.bouncesLeft ?? 0) <= 0) return false;
+    const { nx, ny } = terrainNormal(env, col.x, col.y);
+    const dot = p.vx * nx + p.vy * ny;
+    if (dot >= 0) return false;
+    const e = weapon.bounce?.restitution ?? 0.7;
+    p.vx = (p.vx - 2 * dot * nx) * e;
+    p.vy = (p.vy - 2 * dot * ny) * e;
+    p.x = col.prevX + nx;
+    p.y = col.prevY + ny;
+    p.bouncesLeft = (p.bouncesLeft ?? 0) - 1;
+    return true;
+  },
+};
+
+const pierce: WeaponBehavior = {};
+
+const meteor: WeaponBehavior = {
+  afterStep(p, { weapon }) {
+    if (p.dived || !weapon.meteor) return null;
+    if (p.prevVy < 0 && p.vy >= 0) {
+      p.dived = true;
+      p.vx *= 0.08;
+      p.vy = weapon.meteor.dropSpeed;
+    }
+    return null;
+  },
+};
 
 const standard: WeaponBehavior = {};
 
@@ -51,4 +99,4 @@ const split: WeaponBehavior = {
   },
 };
 
-export const BEHAVIORS: Record<BehaviorId, WeaponBehavior> = { standard, split };
+export const BEHAVIORS: Record<BehaviorId, WeaponBehavior> = { standard, split, bounce, pierce, meteor };

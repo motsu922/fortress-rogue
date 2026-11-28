@@ -121,7 +121,7 @@ describe('loadout', () => {
     expect(a.stateHash()).toBe(b.stateHash());
     expect(a.hitTableFor(a.tanks[0]).weakPoint).toBeCloseTo(1.7);
     expect(new Battle(setup()).hitTableFor(a.tanks[0]).weakPoint).toBeCloseTo(1.5);
-    expect(a.tanks[0].maxHp).toBe(1000);
+    expect(a.tanks[0].maxHp).toBe(TANKS.storm.maxHp);
   });
 });
 

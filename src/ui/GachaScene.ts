@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { blend } from '../rendering/blend';
 import { audio } from '../audio/audio';
 import { Rng } from '../core/rng';
 import { BANNERS, GACHA } from '../data/gacha';
@@ -11,7 +12,7 @@ import { Effects } from '../effects/effects';
 import { pull } from '../meta/gacha';
 import type { PullResult } from '../meta/gacha';
 import { persist, save } from '../meta/store';
-import { pilotTextureKey, tankTextureKey } from '../rendering/sprites';
+import { FX_ATLAS, pilotTextureKey, tankTextureKey } from '../rendering/sprites';
 import { RARITY_COLOR } from './SelectScene';
 import { services } from './services';
 import { COLORS, NeonButton, css, panel, textJP, textPX } from './widgets';
@@ -182,8 +183,8 @@ export class GachaScene extends Phaser.Scene {
     const best: Rarity = results.some((r) => r.rarity === 'SSR') ? 'SSR' : results.some((r) => r.rarity === 'SR') ? 'SR' : 'R';
     const col = RARITY_COLOR[best];
     // カプセル降下
-    const glow = this.add.image(640, -60, 'fx_glow').setTint(col).setScale(2.2).setBlendMode(Phaser.BlendModes.ADD);
-    const core = this.add.image(640, -60, 'fx_core').setScale(1.2);
+    const glow = this.add.image(640, -60, FX_ATLAS, 'fx_glow').setTint(col).setScale(2.2).setBlendMode(blend.glow);
+    const core = this.add.image(640, -60, FX_ATLAS, 'fx_core').setScale(1.2);
     o.add([glow, core]);
     audio.capsule();
     let revealed = false;

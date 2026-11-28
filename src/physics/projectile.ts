@@ -24,6 +24,12 @@ export interface Projectile {
   alive: boolean;
   /** 発射者（パイロット）による風の影響倍率。既定1 */
   windScale?: number;
+  /** 貫通弾：残りの地形貫通距離(px) */
+  pierceLeft?: number;
+  /** 跳弾：残りの跳ね返り回数 */
+  bouncesLeft?: number;
+  /** メテオ弾：急降下済み */
+  dived?: boolean;
 }
 
 /** 衝突判定に必要な戦車の矩形情報（読み取り専用ビュー） */
@@ -43,7 +49,7 @@ export interface PhysicsEnv {
 }
 
 export type Collision =
-  | { kind: 'terrain'; x: number; y: number }
+  | { kind: 'terrain'; x: number; y: number; prevX: number; prevY: number }
   | { kind: 'tank'; x: number; y: number; tankId: number }
   | { kind: 'out'; x: number; y: number };
 
@@ -83,6 +89,9 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
   const armed = p.t >= SELF_HIT_ARM_TIME;
   p.t += dt;
   const terrain = env.terrain;
+  const subLen = len / n;
+  let freeX = x0;
+  let freeY = y0;
   for (let i = 1; i <= n; i++) {
     const sx = x0 + (dx * i) / n;
     const sy = y0 + (dy * i) / n;
@@ -96,10 +105,17 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
       }
     }
     if (terrain.isSolid(sx, sy)) {
+      // 貫通弾は残り距離がある間は地形を通り抜ける
+      if ((p.pierceLeft ?? 0) > 0) {
+        p.pierceLeft = (p.pierceLeft ?? 0) - subLen;
+        continue;
+      }
       p.x = sx;
       p.y = sy;
-      return { kind: 'terrain', x: sx, y: sy };
+      return { kind: 'terrain', x: sx, y: sy, prevX: freeX, prevY: freeY };
     }
+    freeX = sx;
+    freeY = sy;
     if (sy > terrain.height + 40 || sx < -PROJECTILE_SIDE_MARGIN || sx > terrain.width + PROJECTILE_SIDE_MARGIN) {
       p.x = sx;
       p.y = sy;

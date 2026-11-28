@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
+import { blend } from '../rendering/blend';
 import { audio } from '../audio/audio';
-import { simulateShot } from '../combat/shot';
+import { simulateShot, spawnShot } from '../combat/shot';
 import { Battle, PLAYER_TEAM, barrelGeometry } from '../core/battle';
 import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/types';
 import { FIXED_DT, POWER_MAX, POWER_MIN } from '../data/balance';
@@ -11,9 +12,8 @@ import { save } from '../meta/store';
 import type { TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import { Effects } from '../effects/effects';
-import { launchVelocity } from '../physics/projectile';
-import type { Projectile } from '../physics/projectile';
 import { TerrainPainter } from '../rendering/terrainRenderer';
+import { FX_ATLAS } from '../rendering/sprites';
 import { TankView } from '../rendering/tankView';
 import { Material } from '../terrain/terrain';
 import { AiController } from './aiController';
@@ -53,7 +53,10 @@ export class BattleScene extends Phaser.Scene {
   private painter!: TerrainPainter;
   private terrainTex!: Phaser.Textures.CanvasTexture;
   private views: TankView[] = [];
-  private projViews = new Map<number, { core: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image }>();
+  private projViews = new Map<number, { core: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; lx: number; ly: number }>();
+  /** クリティカル／撃破時のズーム演出 */
+  cinematic: { x: number; y: number; until: number; zoom: number } | null = null;
+  private slowSpeed = 0.3;
   private guide!: Phaser.GameObjects.Graphics;
   private acc = 0;
   private hitStop = 0;
@@ -91,6 +94,8 @@ export class BattleScene extends Phaser.Scene {
     this.predictionKey = '';
     this.predictionPaths = [];
     this.charge = null;
+    this.cinematic = null;
+    this.slowSpeed = 0.3;
   }
 
   create() {
@@ -307,7 +312,7 @@ export class BattleScene extends Phaser.Scene {
       let speed = 1;
       if (this.slowMo > 0) {
         this.slowMo -= realDt;
-        speed = 0.3;
+        speed = this.slowSpeed;
       }
       this.acc += realDt * speed;
       let steps = 0;
@@ -353,14 +358,26 @@ export class BattleScene extends Phaser.Scene {
       const w = WEAPONS[p.weaponId];
       if (!v) {
         v = {
-          glow: this.add.image(p.x, p.y, 'fx_glow').setBlendMode(Phaser.BlendModes.ADD).setTint(w.fx.color).setScale(p.generation ? 0.45 : 0.65).setDepth(31),
-          core: this.add.image(p.x, p.y, 'fx_shell').setTint(0xffffff).setScale(p.generation ? 0.6 : 0.85).setDepth(32),
+          glow: this.add.image(p.x, p.y, FX_ATLAS, 'fx_glow').setBlendMode(blend.glow).setTint(w.fx.color).setScale(p.generation ? 0.45 : 0.65).setDepth(31),
+          core: this.add.image(p.x, p.y, FX_ATLAS, 'fx_shell').setTint(0xffffff).setScale(p.generation ? 0.6 : 0.85).setDepth(32),
+          lx: p.x,
+          ly: p.y,
         };
+        if (w.id === 'meteor') v.glow.setScale(1.1);
         this.projViews.set(p.id, v);
       }
       v.core.setPosition(p.x, p.y).setRotation(Math.atan2(p.vy, p.vx));
       v.glow.setPosition(p.x, p.y).setAlpha(0.75 + Math.random() * 0.25);
-      if (this.hitStop <= 0) this.effects.trail(p.x, p.y, p.vx, p.vy, w.fx.color, w.fx.trailColor, p.generation > 0);
+      if (this.hitStop <= 0) {
+        this.effects.trail(p.x, p.y, p.vx, p.vy, w.fx.color, w.fx.trailColor, p.generation > 0);
+        // 発光する弾道の軌跡（レールガンは長く太く）
+        const rail = w.id === 'rail';
+        this.effects.streak(v.lx, v.ly, p.x, p.y, w.fx.trailColor, rail ? 3 : p.dived ? 3 : 1.5, rail ? 0.7 : 0.3);
+        if (p.dived) this.effects.trail(p.x, p.y - 4, p.vx, p.vy, 0xffa040, 0xff3000, false);
+        if ((p.pierceLeft ?? 0) > 0 && this.battle.terrain.isSolid(p.x, p.y)) this.effects.dust(p.x, p.y, Math.sign(p.vx) || 1);
+      }
+      v.lx = p.x;
+      v.ly = p.y;
     }
     for (const [id, v] of this.projViews) {
       if (!live.has(id)) {
@@ -402,8 +419,8 @@ export class BattleScene extends Phaser.Scene {
     if (key !== this.predictionKey) {
       this.predictionKey = key;
       const w = WEAPONS[a.weaponId];
-      const v = launchVelocity(w, a.angle, a.power, a.facing);
-      const p: Projectile = { id: 1, ownerId: a.id, weaponId: w.id, generation: 0, x: geo.muzzleX, y: geo.muzzleY, vx: v.vx, vy: v.vy, t: 0, prevVy: v.vy, warhead: w.warhead, alive: true };
+      let pid = 1;
+      const p = spawnShot(w, geo.muzzleX, geo.muzzleY, a.angle, a.power, a.facing, a.id, this.battle.defOf(a).windScale ?? 1, () => pid++);
       this.predictionPaths = simulateShot(this.battle.env(), p, true, 4).paths;
     }
     for (const path of this.predictionPaths) {
@@ -420,10 +437,30 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  /** クリティカル・撃破時：着弾点へズームアップしてスロー演出 */
+  startCinematic(x: number, y: number, zoom: number, ms: number, slow: number) {
+    const now = this.time.now;
+    const until = now + ms;
+    if (this.cinematic && this.cinematic.zoom >= zoom && this.cinematic.until > until) return;
+    this.cinematic = { x, y, until, zoom };
+    this.camPoint.set(this.camPoint.x + (x - this.camPoint.x) * 0.6, this.camPoint.y + (y - this.camPoint.y) * 0.6);
+    this.slowMo = Math.max(this.slowMo, (ms / 1000) * 0.9);
+    this.slowSpeed = slow;
+    this.cameras.main.zoomTo(zoom, 170, 'Cubic.easeOut', true);
+    this.events.emit('cinematic', true);
+  }
+
+  private endCinematic() {
+    this.cinematic = null;
+    this.slowSpeed = 0.3;
+    this.cameras.main.zoomTo(this.zoomLevel, 380, 'Cubic.easeInOut', true);
+    this.events.emit('cinematic', false);
+  }
+
   private centerCamera() {
     const cam = this.cameras.main;
-    // HUDに隠れない領域の中心に合わせる
-    const offset = (HUD_BOTTOM - HUD_TOP) / 2 / cam.zoom;
+    // HUDに隠れない領域の中心に合わせる（演出中は画面中央）
+    const offset = this.cinematic ? 0 : (HUD_BOTTOM - HUD_TOP) / 2 / cam.zoom;
     cam.centerOn(this.camPoint.x, this.camPoint.y + offset);
   }
 
@@ -432,7 +469,11 @@ export class BattleScene extends Phaser.Scene {
     let tx: number;
     let ty: number;
     const now = this.time.now;
-    if (b.projectiles.length > 0) {
+    if (this.cinematic && now > this.cinematic.until) this.endCinematic();
+    if (this.cinematic) {
+      tx = this.cinematic.x;
+      ty = this.cinematic.y;
+    } else if (b.projectiles.length > 0) {
       let sx = 0;
       let sy = 0;
       for (const p of b.projectiles) {
@@ -456,7 +497,7 @@ export class BattleScene extends Phaser.Scene {
       tx = a.x;
       ty = a.y - 30;
     }
-    const k = 1 - Math.exp(-dt * (b.projectiles.length > 0 ? 7 : 4));
+    const k = 1 - Math.exp(-dt * (this.cinematic ? 14 : b.projectiles.length > 0 ? 7 : 4));
     this.camPoint.x += (tx - this.camPoint.x) * k;
     this.camPoint.y += (ty - this.camPoint.y) * k;
     this.centerCamera();
@@ -519,6 +560,13 @@ export class BattleScene extends Phaser.Scene {
         });
         const r = Math.max(e.blastRadius, e.craterRadius) * w.fx.explosionScale;
         this.effects.explosion(e.x, e.y, r, w.fx.color, colors, e.removed);
+        const power = (e.generation ? 0.3 : 1) * w.fx.explosionScale;
+        if (power >= 0.5) this.effects.bigImpact(e.x, e.y, r, w.fx.color, colors, power);
+        // 大きな爆発はカメラを一瞬押し込む
+        if (!this.cinematic && power >= 0.9) {
+          const cam = this.cameras.main;
+          this.tweens.add({ targets: cam, zoom: this.zoomLevel * (1 + 0.05 * power), duration: 70, yoyo: true, ease: 'Quad.out' });
+        }
         this.painter.addScorch(e.x, e.y, e.craterRadius);
         this.battle.terrain.markDirty({ x: Math.floor(e.x - e.craterRadius - 6), y: Math.floor(e.y - e.craterRadius - 6), w: Math.ceil(e.craterRadius * 2 + 12), h: Math.ceil(e.craterRadius * 3 + 12) });
         this.shake(w.fx.shake * (e.generation ? 0.6 : 1) + e.removed * 0.004, 260);
@@ -528,23 +576,33 @@ export class BattleScene extends Phaser.Scene {
         this.focus = { x: e.x, y: e.y - 20, until: this.time.now + 700 };
         break;
       }
+      case 'bounce': {
+        this.effects.bounce(e.x, e.y, WEAPONS[e.weaponId].fx.color);
+        audio.hit();
+        this.shake(3, 100);
+        break;
+      }
+      case 'chain': {
+        this.effects.lightning(e.x, e.y, e.tx, e.ty, 0xb0a0ff);
+        services.bg?.flash(0.6);
+        audio.split();
+        break;
+      }
       case 'damage': {
         const t = this.tank(e.unitId);
         this.views[e.unitId].hit();
-        const labels = { blast: '爆風', near: '至近弾', direct: '直撃!', weak: 'PERFECT HIT' } as const;
-        const colors = { blast: 0xb8c0e0, near: 0xffd24d, direct: 0xff8a3d, weak: 0xff4df0 } as const;
+        const labels = { blast: '爆風', near: '至近弾', direct: '直撃!', weak: 'PERFECT HIT', chain: '雷撃' } as const;
+        const colors = { blast: 0xb8c0e0, near: 0xffd24d, direct: 0xff8a3d, weak: 0xff4df0, chain: 0xb0a0ff } as const;
         this.popup({ x: t.x, y: t.y - 26, text: `-${e.amount}`, color: colors[e.hitType], big: e.hitType === 'weak' || e.hitType === 'direct' });
         if (e.hitType !== 'weak') this.popup({ x: t.x, y: t.y - 40, text: labels[e.hitType], color: colors[e.hitType] });
         audio.hit();
         if (e.hitType === 'weak') {
           // 精密命中：ヒットストップ・スロー・専用SE・強調エフェクト・PERFECT HIT表示
-          this.hitStop = 240;
-          this.slowMo = 0.7;
+          this.hitStop = 260;
           this.effects.perfect(e.x, e.y);
+          this.effects.perfect(t.x, t.y - 8);
           audio.perfect();
-
-          const cam = this.cameras.main;
-          this.tweens.add({ targets: cam, zoom: this.zoomLevel * 1.12, duration: 90, yoyo: true, ease: 'Quad.out' });
+          this.startCinematic(t.x, t.y - 10, 4, 1300, 0.12);
           this.events.emit('perfect', e);
         }
         break;
@@ -557,6 +615,8 @@ export class BattleScene extends Phaser.Scene {
           this.shake(14, 450);
           services.bg?.flash(1.6);
           this.hitStop = Math.max(this.hitStop, 120);
+          this.effects.bigImpact(t.x, t.y - 6, 50, 0xffa040, [0x3a3a48, 0x6c6c80, 0xffd24d], 1.6);
+          this.startCinematic(t.x, t.y - 12, 3, 1000, 0.25);
         } else {
           audio.fall();
         }

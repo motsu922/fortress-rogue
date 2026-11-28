@@ -1,6 +1,7 @@
 import { computeHit } from '../combat/damage';
+import type { HitResult } from '../combat/damage';
 import { effectiveTankDef } from '../combat/loadout';
-import { advanceProjectiles } from '../combat/shot';
+import { advanceProjectiles, spawnShot } from '../combat/shot';
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, POWER_MAX, POWER_MIN, WIND_MAX, WIND_MAX_CHANGE } from '../data/balance';
 import { DEFAULT_DELAYS } from '../data/delays';
 import type { DelayTable } from '../data/delays';
@@ -11,13 +12,12 @@ import type { StageDef } from '../data/stages';
 import { TANKS } from '../data/tanks';
 import type { TankDef } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
-import type { WeaponDef } from '../data/weapons';
-import { launchVelocity } from '../physics/projectile';
+import type { WarheadDef, WeaponDef } from '../data/weapons';
 import type { Collision, HitboxView, PhysicsEnv, Projectile } from '../physics/projectile';
 import { dropToGround, moveStep, settleStep } from '../physics/tankBody';
 import { generateTerrain } from '../terrain/generate';
 import type { Terrain } from '../terrain/terrain';
-import { computeDelay, forecast, pickNext } from '../turn/delayQueue';
+import { forecast, pickNext } from '../turn/delayQueue';
 import type { ForecastEntry } from '../turn/delayQueue';
 import { Rng } from './rng';
 import type {
@@ -159,8 +159,50 @@ export class Battle {
   }
   /** 行動ごとのディレイ（移動距離込み） */
   delayFor(t: TankState, fired: boolean, weapon: WeaponDef = this.weaponOf(t), moved = t.moveUsed): number {
-    const base = fired ? this.delays[weapon.delayKey] : this.delays.moveOnly;
-    return computeDelay(base, moved, this.delays.movePerPx, this.defOf(t).delayMult);
+    const def = this.defOf(t);
+    const base = fired ? this.delays[weapon.delayKey] * (def.weaponDelayMult ?? 1) : this.delays.moveOnly;
+    const move = moved * this.delays.movePerPx * (def.moveDelayMult ?? 1);
+    return Math.round((base + move) * def.delayMult);
+  }
+
+  /** 攻撃者の実効火力（闘志：HP半分以下で上昇） */
+  firepowerOf(owner: TankState): number {
+    const d = this.defOf(owner);
+    return d.firepower * (d.berserk && owner.hp <= owner.maxHp / 2 ? d.berserk : 1);
+  }
+
+  /**
+   * 1つの着弾が1両に与えるダメージ（副作用なし）。戦闘本体とAIの評価が共通で使う。
+   * 命中区分 → 攻撃者の火力・弱点補正 → 被弾側の特性（重装甲など）の順に適用。
+   */
+  hitFor(owner: TankState, target: TankState, x: number, y: number, directTankId: number | undefined, wh: WarheadDef): HitResult | null {
+    const tdef = this.defOf(target);
+    const r = computeHit({ id: target.id, x: target.x, y: target.y, facing: target.facing, def: tdef }, { x, y, directTankId }, wh, this.firepowerOf(owner), this.hitTableFor(owner));
+    if (!r) return null;
+    const taken = r.hitType === 'direct' || r.hitType === 'weak' ? (tdef.directTakenMult ?? 1) : (tdef.blastTakenMult ?? 1);
+    const damage = Math.round(r.damage * taken);
+    return damage > 0 ? { ...r, damage } : null;
+  }
+
+  /** 雷撃の連鎖先：着弾点から range 内で最も近い敵 */
+  chainTarget(owner: TankState, x: number, y: number, wh: WarheadDef, tanks: readonly TankState[] = this.tanks): TankState | null {
+    if (!wh.chain) return null;
+    let best: TankState | null = null;
+    let bestD = wh.chain.range;
+    for (const t of tanks) {
+      if (!t.alive || t.team === owner.team) continue;
+      const d = Math.hypot(t.x - x, t.y - 8 - y);
+      if (d <= bestD) {
+        bestD = d;
+        best = t;
+      }
+    }
+    return best;
+  }
+
+  chainDamage(owner: TankState, target: TankState, wh: WarheadDef): number {
+    if (!wh.chain) return 0;
+    return Math.round(wh.chain.damage * this.firepowerOf(owner) * this.defOf(target).armor);
   }
   /** HUD用：今後 n 回の行動順予測 */
   forecast(n = 5): ForecastEntry[] {
@@ -219,23 +261,9 @@ export class Battle {
   private fire(t: TankState): void {
     const weapon = this.weaponOf(t);
     const g = barrelGeometry(t);
-    const v = launchVelocity(weapon, t.angle, t.power, t.facing);
-    const p: Projectile = {
-      id: this.projSeq++,
-      ownerId: t.id,
-      weaponId: weapon.id,
-      generation: 0,
-      x: g.muzzleX,
-      y: g.muzzleY,
-      vx: v.vx,
-      vy: v.vy,
-      t: 0,
-      prevVy: v.vy,
-      warhead: weapon.warhead,
-      alive: true,
-      windScale: this.defOf(t).windScale ?? 1,
-    };
-    this.projectiles.push(p);
+    const shots = spawnShot(weapon, g.muzzleX, g.muzzleY, t.angle, t.power, t.facing, t.id, this.defOf(t).windScale ?? 1, () => this.projSeq++);
+    this.projectiles.push(...shots);
+    const p = shots[0];
     t.stats.shots++;
     t.lastShot = { angle: t.angle, power: t.power };
     this.moveInput = 0;
@@ -243,7 +271,7 @@ export class Battle {
     this.actionHitEnemy = false;
     this.phase = 'flight';
     this.emit({ type: 'fire', tick: this.tick, unitId: t.id, weaponId: weapon.id, x: p.x, y: p.y, angle: t.angle, power: t.power, facing: t.facing });
-    this.emit({ type: 'projectileSpawn', tick: this.tick, projId: p.id, x: p.x, y: p.y, weaponId: weapon.id, generation: 0 });
+    for (const s of shots) this.emit({ type: 'projectileSpawn', tick: this.tick, projId: s.id, x: s.x, y: s.y, weaponId: weapon.id, generation: 0 });
   }
 
   // ---------- 進行 ----------
@@ -272,6 +300,7 @@ export class Battle {
           this.emit({ type: 'projectileSpawn', tick: this.tick, projId: c.id, parentId: s.parent.id, x: c.x, y: c.y, weaponId: c.weaponId, generation: c.generation });
         }
       }
+      for (const b of res.bounces) this.emit({ type: 'bounce', tick: this.tick, projId: b.projectile.id, x: b.x, y: b.y, weaponId: b.projectile.weaponId });
       for (const im of res.impacts) this.resolveImpact(im.projectile, im.collision);
       if (this.projectiles.length === 0) {
         this.phase = 'settling';
@@ -298,7 +327,7 @@ export class Battle {
     const ownerDef = this.defOf(owner);
     const wh = p.warhead;
     const craterR = wh.craterRadius * ownerDef.craterMult;
-    const carve = this.terrain.carve(col.x, col.y, craterR, wh.craterShape, wh.rockPower);
+    const carve = this.terrain.carve(col.x, col.y, craterR, wh.craterShape, ownerDef.rockBreaker ? 1 : wh.rockPower);
     owner.stats.terrainDestroyed += carve.removed;
     const directTankId = col.kind === 'tank' ? col.tankId : undefined;
     this.emit({
@@ -316,16 +345,21 @@ export class Battle {
       removedByMaterial: [...carve.removedByMaterial],
       directTankId,
     });
+    const hits: { t: TankState; damage: number; hitType: HitResult['hitType'] }[] = [];
     for (const t of this.tanks) {
       if (!t.alive) continue;
-      const r = computeHit(
-        { id: t.id, x: t.x, y: t.y, facing: t.facing, def: this.defOf(t) },
-        { x: col.x, y: col.y, directTankId },
-        wh,
-        ownerDef.firepower,
-        this.hitTableFor(owner),
-      );
-      if (!r) continue;
+      const r = this.hitFor(owner, t, col.x, col.y, directTankId, wh);
+      if (r) hits.push({ t, damage: r.damage, hitType: r.hitType });
+    }
+    // 雷撃：最も近い敵へ連鎖
+    const ct = this.chainTarget(owner, col.x, col.y, wh);
+    if (ct) {
+      this.emit({ type: 'chain', tick: this.tick, sourceId: owner.id, targetId: ct.id, x: col.x, y: col.y, tx: ct.x, ty: ct.y - 8 });
+      hits.push({ t: ct, damage: this.chainDamage(owner, ct, wh), hitType: 'chain' });
+    }
+    for (const r of hits) {
+      const t = r.t;
+      if (!t.alive) continue;
       t.hp = Math.max(0, t.hp - r.damage);
       t.stats.damageTaken += r.damage;
       if (t.team !== owner.team) {

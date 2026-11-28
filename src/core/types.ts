@@ -113,6 +113,8 @@ export type BattleEvent =
       directTankId?: number;
     }
   | { type: 'projectileLost'; tick: number; projId: number; x: number; y: number }
+  | { type: 'bounce'; tick: number; projId: number; x: number; y: number; weaponId: WeaponId }
+  | { type: 'chain'; tick: number; sourceId: number; targetId: number; x: number; y: number; tx: number; ty: number }
   | { type: 'damage'; tick: number; unitId: number; sourceId: number; amount: number; hitType: HitType; x: number; y: number; hpAfter: number }
   | { type: 'destroyed'; tick: number; unitId: number; cause: 'hp' | 'fall'; x: number; y: number }
   | { type: 'turnEnd'; tick: number; unitId: number; delay: number; nextTime: number; fired: boolean }

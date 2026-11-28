@@ -33,7 +33,7 @@ function duel(a: TankId, b: TankId, seed: number, stageId: string) {
 
 run('balance', () => {
   it('matchups', () => {
-    const tanks: TankId[] = ['storm', 'vulcan', 'phantom'];
+    const tanks: TankId[] = (process.env.BALANCE_TANKS ?? 'storm,vulcan,phantom').split(',') as TankId[];
     for (const a of tanks)
       for (const b of tanks) {
         if (a === b) continue;
@@ -41,7 +41,7 @@ run('balance', () => {
         let turns = 0;
         let falls = 0;
         const wc: Record<string, number> = {};
-        const N = 12;
+        const N = Number(process.env.BALANCE_N ?? 12);
         for (let s = 0; s < N; s++) {
           const r = duel(a, b, 100 + s, ['canyon', 'sky', 'highland'][s % 3]);
           if (r.result === 'victory') wins++;

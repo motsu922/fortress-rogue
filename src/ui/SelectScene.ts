@@ -279,6 +279,9 @@ export class SelectScene extends Phaser.Scene {
       d.add(textPX(this, sx + 168, wy + 25 + k * 22, `D${Math.round(DEFAULT_DELAYS[w.delayKey] * eff.delayMult)}`, 9, COLORS.yellow).setOrigin(1, 0));
     });
 
+    // 機体固有の特性
+    d.add(textJP(this, sx, y0 + 288, `特性【${tank.trait.name}】`, 14, COLORS.yellow));
+    d.add(textJP(this, sx, y0 + 308, tank.trait.text, 12, COLORS.text, { wordWrap: { width: 205, useAdvancedWrap: true } }));
     // パイロット
     const pxx = x0 + 650;
     const pcol = RARITY_COLOR[pilot.rarity];
