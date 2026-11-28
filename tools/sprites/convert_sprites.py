@@ -53,7 +53,7 @@ CLASSES: dict[str, dict] = {
 }
 # 採用していない別案（プレビューだけ作る）
 ALTERNATES = {'storm': 'archer_alt.png', 'phantom': 'thief_alt.png'}
-OUT_NAMES = {'storm': 'archer', 'phantom': 'thief', 'vulcan_titan': 'alchemist', 'medic': 'cleric', 'commander': 'summoner'}
+OUT_NAMES = {'storm': 'archer', 'phantom': 'thief', 'vulcan_titan': 'alchemist', 'medic': 'cleric', 'commander': 'summoner', 'guardian': 'knight', 'vulcan': 'mage', 'phantom_mirage': 'musketeer'}
 
 
 # ---------- 基本処理 ----------
@@ -194,8 +194,8 @@ def solid_height(im: np.ndarray) -> int:
 
 
 # ---------- 本体 ----------
-def convert(write: bool) -> dict:
-    report: dict = {'classes': {}, 'warnings': []}
+def frames_single(report: dict) -> dict[str, dict[str, list[np.ndarray]]]:
+    """1職業1枚の大きな原画（＋横一列の発動原画）から"""
     frames_by_class: dict[str, dict[str, list[np.ndarray]]] = {}
     for cid, cfg in CLASSES.items():
         idle_src = load(SRC / cfg['idle'])
@@ -209,13 +209,142 @@ def convert(write: bool) -> dict:
             srcs['attack'] = [scale_to(p, k) for p in parts]
         pal = build_palette([f for fs in srcs.values() for f in fs])
         frames_by_class[cid] = {a: [clean(reduce(f, pal)) for f in fs] for a, fs in srcs.items()}
+    return frames_by_class
+
+
+# ---------- 一覧シート（全職業×全動作が1枚に並んだ原画） ----------
+GRID = {
+    'file': 'party_sheet.png',
+    # 上から並んでいる職業（ゲーム内ID）
+    'rows': ['guardian', 'storm', 'vulcan', 'vulcan_titan', 'phantom_mirage', 'phantom', 'medic', 'commander'],
+    # 弓使いの待機1コマ目の身長を何ドットにするか（表示倍率0.5で当たり判定の高さ35にそろう）
+    'archer_height': 69,
+}
+GRID_NAMES = {'guardian': '騎士', 'storm': '弓使い', 'vulcan': '魔法使い', 'vulcan_titan': '錬金術師', 'phantom_mirage': '銃士', 'phantom': '盗賊', 'medic': '聖職者', 'commander': '召喚士'}
+
+
+def runs(mask1d: np.ndarray, gap: int) -> list[tuple[int, int]]:
+    xs = np.where(mask1d)[0]
+    out: list[tuple[int, int]] = []
+    for x in xs:
+        if out and x - out[-1][1] <= gap:
+            out[-1] = (out[-1][0], x)
+        else:
+            out.append((x, x))
+    return out
+
+
+def frames_grid(report: dict) -> dict[str, dict[str, list[np.ndarray]]]:
+    """見出し（動作名の枠）と行（職業）を自動で見つけ、各動作の範囲をコマ数ぶんに切り分ける。
+    コマの境目は等分位置の近くで「絵の無い（少ない）列」を探して決める。各コマの横位置はコマの中心でそろえる
+    （原画の並びの中での踏み込み・のけぞりの動きを保つ）。縦位置は足元でそろえる。"""
+    global ANCHOR
+    ANCHOR = 'center'
+    im = load(SRC / GRID['file'])
+    op = im[..., 3] >= ALPHA_CUT
+    headers = runs(op[10:70].sum(0) > 20, 5)
+    if len(headers) != len(ANIMS):
+        raise SystemExit(f'動作の見出しが {len(headers)} 個見つかりました（{len(ANIMS)} 個のはず）')
+    x_body = headers[0][0] - 12
+    bands = runs(op[75:, x_body:].sum(1) > 0, 3)
+    bands = [(a + 75, b + 75) for a, b in bands]
+    if len(bands) != len(GRID['rows']):
+        raise SystemExit(f'職業の行が {len(bands)} 本見つかりました（{len(GRID["rows"])} 本のはず）')
+    counts = [DEFAULT_FRAMES[a] for a in ANIMS]
+    raw: dict[str, dict[str, list[np.ndarray]]] = {}
+    for (y0, y1), cid in zip(bands, GRID['rows']):
+        raw[cid] = {}
+        for gi, (a, n) in enumerate(zip(ANIMS, counts)):
+            gx0 = headers[gi][0] - 12 if gi > 0 else x_body
+            gx1 = headers[gi + 1][0] - 12 if gi + 1 < len(headers) else im.shape[1]
+            band = op[y0 - 2 : y1 + 3, gx0:gx1]
+            proj = band.sum(0)
+            content = np.where(proj > 0)[0]
+            c0, c1 = content.min(), content.max() + 1
+            w = (c1 - c0) / n
+            cuts = [c0]
+            for k in range(1, n):
+                ideal = c0 + w * k
+                lo, hi = int(ideal - w * 0.3), int(ideal + w * 0.3) + 1
+                cuts.append(lo + int(np.argmin(proj[lo:hi])))
+            cuts.append(c1)
+            frames = []
+            for k in range(n):
+                sx0, sx1 = gx0 + cuts[k], gx0 + cuts[k + 1]
+                crop = im[y0 - 2 : y1 + 3, sx0:sx1].copy()
+                lab = components(crop[..., 3] >= ALPHA_CUT)
+                if lab.max() == 0:
+                    report['warnings'].append(f'{GRID_NAMES[cid]}・{a} {k + 1}コマ目が空です')
+                    frames.append(crop)
+                    continue
+                sizes = np.bincount(lab.ravel())
+                sizes[0] = 0
+                main = sizes.argmax()
+                drop = np.zeros(lab.max() + 1, dtype=bool)
+                for c in range(1, lab.max() + 1):
+                    if c == main:
+                        continue
+                    xs2 = np.where(lab == c)[1]
+                    if xs2.min() == 0 or xs2.max() == crop.shape[1] - 1:
+                        drop[c] = True  # 隣のコマからはみ出した部分
+                if drop.any():
+                    report['warnings'].append(f'{GRID_NAMES[cid]}・{a} {k + 1}コマ目：隣のコマの一部を取り除きました')
+                crop[drop[lab]] = 0
+                # 境目の列に3ドット以上の絵がある＝隣のコマと重なっていて、切れている可能性がある
+                if (k > 0 and proj[cuts[k]] >= 3) or (k < n - 1 and proj[min(len(proj) - 1, cuts[k + 1])] >= 3):
+                    report['warnings'].append(f'{GRID_NAMES[cid]}・{a} {k + 1}コマ目：隣のコマと接していて、境目で切れている可能性があります')
+                frames.append(crop)
+            raw[cid][a] = frames
+    # 縮尺：全職業共通（弓使いの待機1コマ目の身長を基準）
+    f = GRID['archer_height'] / solid_height(raw['storm']['idle'][0])
+    report['grid_scale'] = round(f, 4)
+    out: dict[str, dict[str, list[np.ndarray]]] = {}
+    for cid, anims in raw.items():
+        scaled = {a: [upscale(fr, f) for fr in fs] for a, fs in anims.items()}
+        pal = build_palette([fr for fs in scaled.values() for fr in fs])
+        out[cid] = {a: [clean(posterize(fr, pal)) for fr in fs] for a, fs in scaled.items()}
+    return out
+
+
+def upscale(im: np.ndarray, f: float) -> np.ndarray:
+    """小さな原画をゲームの大きさへ（なめらかに拡大してから、αの2値化と減色で輪郭を立てる）。
+    横幅は中心がずれないよう偶数ドットにそろえる"""
+    h, w = im.shape[:2]
+    nw = max(2, int(round(w * f / 2)) * 2)
+    nh = max(1, round(h * f))
+    return np.array(Image.fromarray(im, 'RGBA').resize((nw, nh), Image.Resampling.LANCZOS))
+
+
+def posterize(im: np.ndarray, pal: Image.Image) -> np.ndarray:
+    """αの2値化＋パレットへの減色（ディザなし）"""
+    opaque = im[..., 3] >= ALPHA_CUT
+    idx = np.array(Image.fromarray(im[..., :3], 'RGB').quantize(palette=pal, dither=Image.Dither.NONE))
+    colors = np.array(pal.getpalette()[: COLORS * 3], dtype=np.uint8).reshape(-1, 3)
+    out = np.zeros_like(im)
+    out[..., :3] = colors[np.minimum(idx, len(colors) - 1)]
+    out[..., 3] = np.where(opaque, 255, 0)
+    out[~opaque, :3] = 0
+    return out
+
+
+def anchor_x(f: np.ndarray) -> float:
+    return f.shape[1] / 2 if ANCHOR == 'center' else feet(f)[1]
+
+
+ANCHOR = 'feet'
+
+
+def convert(write: bool, source: str = 'grid') -> dict:
+    report: dict = {'classes': {}, 'warnings': [], 'source': source}
+    frames_by_class = frames_grid(report) if source == 'grid' else frames_single(report)
 
     # コマの大きさ：全職業・全コマが入る最小の大きさ（8の倍数）
     left = right = top = 0
     for anims in frames_by_class.values():
         for fs in anims.values():
             for f in fs:
-                b, cx = feet(f)
+                b = feet(f)[0]
+                cx = anchor_x(f)
                 ys, xs = np.where(f[..., 3] > 0)
                 left = max(left, cx - xs.min())
                 right = max(right, xs.max() - cx)
@@ -238,7 +367,8 @@ def convert(write: bool) -> dict:
                 anim_defs[a] = {'row': 0, 'frames': 1, 'fps': 1, 'loop': a in ('idle', 'walk')}
                 continue
             for i, f in enumerate(fs[:COLS]):
-                b, cx = feet(f)
+                b = feet(f)[0]
+                cx = anchor_x(f)
                 ox = int(round(fw / 2 - cx)) + i * fw
                 oy = fh - 2 - b + row * fh
                 h, w = f.shape[:2]
@@ -249,7 +379,7 @@ def convert(write: bool) -> dict:
             n = min(len(fs), COLS)
             anim_defs[a] = {'row': row, 'frames': n, 'fps': DEFAULT_FPS[a] if n > 1 else 1, 'loop': a in ('idle', 'walk')}
         name = OUT_NAMES[cid]
-        report['classes'][cid] = {'name': CLASSES[cid]['name'], 'file': f'{name}.png', 'frames': {a: len(fs) for a, fs in anims.items()}, 'missing': missing}
+        report['classes'][cid] = {'name': GRID_NAMES[cid], 'file': f'{name}.png', 'frames': {a: len(fs) for a, fs in anims.items()}, 'missing': missing}
         if write:
             OUT.mkdir(parents=True, exist_ok=True)
             Image.fromarray(sheet, 'RGBA').save(OUT / f'{name}.png', optimize=True)
@@ -324,8 +454,9 @@ def write_previews(frames_by_class: dict, fw: int, fh: int) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--check', action='store_true', help='書き出さずに検査だけ行う')
+    ap.add_argument('--source', choices=['grid', 'single'], default='grid', help='grid=全職業の一覧シート（party_sheet.png）, single=1職業1枚の原画')
     args = ap.parse_args()
-    report = convert(write=not args.check)
+    report = convert(write=not args.check, source=args.source)
     json.dump(report, sys.stdout, ensure_ascii=False, indent=2)
     print()
 

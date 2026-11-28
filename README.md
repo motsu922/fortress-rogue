@@ -93,7 +93,7 @@ npm run e2e       # Playwright：画面遷移・操作・練習モード・AI対
 ### 画像素材への差し替え
 
 キャラクター・モンスター・弾は PNG のスプライトシートに差し替えられます（待機・移動・構え・発動・被弾・撃破の6動作）。`public/sprites/manifest.json` に書くだけで、無いものはコードで描いた絵のまま動きます。書式は [docs/SPRITE_SPEC.md](docs/SPRITE_SPEC.md)、画像生成AI向けの指示文は [docs/ART_PROMPTS.md](docs/ART_PROMPTS.md)、原画からの変換は `tools/sprites/convert_sprites.py`、収録状況は [docs/ASSET_STATUS.md](docs/ASSET_STATUS.md)。
-現在、弓使い・盗賊・錬金術師・聖職者・召喚士の待機と、聖職者の発動を画像素材で表示しています。
+現在、8職業すべての6動作（待機・移動・構え・発動・被弾・撃破）を画像素材で表示しています。モンスター・歩兵・弾はコード描画のままです。
 コードで描いた絵も同じ6つの状態（呼吸・歩行・のけぞって構える・踏み込み・被弾ののけぞり・倒れ込み）で動きます。
 
 ### 歩兵

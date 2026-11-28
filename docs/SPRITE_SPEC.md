@@ -99,14 +99,16 @@ public/sprites/
 画像生成AIなどで作った大きな原画を、上の書式のシートに自動で変換します（Python 3・Pillow・numpy が必要）。
 
 ```bash
-python3 tools/sprites/convert_sprites.py          # art/source → public/sprites（manifest.json も更新）
-python3 tools/sprites/convert_sprites.py --check  # 書き出さずに検査だけ
+python3 tools/sprites/convert_sprites.py                  # 全職業の一覧シート art/source/party_sheet.png → public/sprites
+python3 tools/sprites/convert_sprites.py --source single  # 1職業1枚の大きな原画から
+python3 tools/sprites/convert_sprites.py --check          # 書き出さずに検査だけ
 ```
 
 - 背景透過：αを2値化（128未満は透明）し、孤立した数ドットのゴミを消す
 - 減色：職業ごとに最大40色（ディザなし）
 - 縮小：原画の14×14ドットごとに最も多い色を選ぶ（色を混ぜない）
 - 足元合わせ：各コマの最下行の中心を、コマの下端中央（下から2ドット）にそろえる
+- 一覧シート（行＝職業、横＝待機4・移動4・構え4・発動8・被弾3・撃破4）は、上の見出しと行を自動で見つけ、等分位置の近くの「絵の無い列」で切り分ける。小さな原画は全職業共通の倍率で拡大し（弓使いの身長＝当たり判定の高さ）、αの2値化と減色で輪郭を立てる。横位置はコマの中心でそろえる（踏み込みなどの動きを保つ）
 - 横一列の原画は、等分ではなく **足元の位置** で1コマずつ切り分け、隣のコマから入り込んだ部分を取り除く（取り除けなかったときは警告）
 - 全職業で同じコマの大きさにそろえる（いまは 80×104、表示倍率 0.5）
 - 収録していない動作は待機の1コマで代用し、manifest の `missing` に記録する（ゲームではその動作を「動き」で表現）
