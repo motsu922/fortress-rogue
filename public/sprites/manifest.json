@@ -1,6 +1,266 @@
 {
   "_comment": "画像素材の一覧。書式は docs/SPRITE_SPEC.md。ここに書いた職業・モンスター・弾は、コードで描いたドット絵の代わりにこの画像で表示されます。",
-  "units": {},
+  "units": {
+    "storm": {
+      "file": "archer.png",
+      "frameWidth": 80,
+      "frameHeight": 104,
+      "anchorY": 0.9808,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": true
+        },
+        "walk": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": true
+        },
+        "aim": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "attack": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "hit": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "death": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        }
+      },
+      "missing": [
+        "walk",
+        "aim",
+        "attack",
+        "hit",
+        "death"
+      ]
+    },
+    "phantom": {
+      "file": "thief.png",
+      "frameWidth": 80,
+      "frameHeight": 104,
+      "anchorY": 0.9808,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": true
+        },
+        "walk": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": true
+        },
+        "aim": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "attack": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "hit": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "death": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        }
+      },
+      "missing": [
+        "walk",
+        "aim",
+        "attack",
+        "hit",
+        "death"
+      ]
+    },
+    "vulcan_titan": {
+      "file": "alchemist.png",
+      "frameWidth": 80,
+      "frameHeight": 104,
+      "anchorY": 0.9808,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": true
+        },
+        "walk": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": true
+        },
+        "aim": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "attack": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "hit": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "death": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        }
+      },
+      "missing": [
+        "walk",
+        "aim",
+        "attack",
+        "hit",
+        "death"
+      ]
+    },
+    "medic": {
+      "file": "cleric.png",
+      "frameWidth": 80,
+      "frameHeight": 104,
+      "anchorY": 0.9808,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": true
+        },
+        "walk": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": true
+        },
+        "aim": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 8,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "death": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        }
+      },
+      "missing": [
+        "walk",
+        "aim",
+        "hit",
+        "death"
+      ]
+    },
+    "commander": {
+      "file": "summoner.png",
+      "frameWidth": 80,
+      "frameHeight": 104,
+      "anchorY": 0.9808,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": true
+        },
+        "walk": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": true
+        },
+        "aim": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "attack": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "hit": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "death": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        }
+      },
+      "missing": [
+        "walk",
+        "aim",
+        "attack",
+        "hit",
+        "death"
+      ]
+    }
+  },
   "skins": {},
   "projectiles": {}
 }

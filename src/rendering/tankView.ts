@@ -107,9 +107,12 @@ export class TankView {
       this.anim = next;
       this.animT = 0;
     } else this.animT += dt;
+    // 一度きりの動作の経過時間（このフレームで描くのは進める前の時刻＝1コマ目から再生）
+    const shotT = this.oneShot?.t ?? 0;
     if (this.oneShot) {
       this.oneShot.t += dt;
-      const len = this.sheet ? this.sheet.anims[this.oneShot.anim].frames / this.sheet.anims[this.oneShot.anim].fps : this.oneShot.anim === 'attack' ? 0.36 : 0.3;
+      const sa = this.sheet?.anims[this.oneShot.anim];
+      const len = sa && sa.frames > 1 ? sa.frames / sa.fps : this.oneShot.anim === 'attack' ? 0.36 : 0.3;
       if (this.oneShot.t >= len) this.oneShot = null;
     }
     if (!s.alive && this.deathT < 0) {
@@ -127,36 +130,41 @@ export class TankView {
     let rot = s.grounded ? 0 : Phaser.Math.Clamp(-s.vy / 700, -0.3, 0.3) * -s.facing * 0.5;
     let sx = this.baseScale;
     let sy = this.baseScale;
+    // 画像素材でも、その動作のコマが1枚しか無ければ（素材未収録）コード描画と同じ「動き」で表す
+    const single = !this.sheet || this.sheet.anims[this.anim].frames <= 1;
     if (this.sheet) {
       // 画像素材：コマを再生（撃破は最後のコマで止める）
-      const { index } = frameAt(this.sheet, this.anim, this.anim === 'death' ? this.deathT : this.anim === 'attack' || this.anim === 'hit' ? (this.oneShot?.t ?? this.animT) : this.animT);
+      const { index } = frameAt(this.sheet, this.anim, this.anim === 'death' ? this.deathT : this.anim === 'attack' || this.anim === 'hit' ? shotT : this.animT);
       this.body.setTexture(this.sheet.key, index);
-      if (this.anim === 'death') rot = 0;
-    } else {
-      // コード描画：同じ状態を動きで表す
+      if (this.anim === 'death' && !single) rot = 0;
+    }
+    if (single) {
       const flyer = isFlyerLook(s.defId);
       if (this.anim === 'death') {
-        if (flyer) this.body.setTexture(tankTextureKey(s.defId, this.colorIndex, 'wreck'));
-        else {
+        if (flyer && !this.sheet) this.body.setTexture(tankTextureKey(s.defId, this.colorIndex, 'wreck'));
+        else if (!flyer) {
           // 後ろへ倒れ込む（0.45秒）。体の厚みの半分だけ持ち上げて地面に寝かせる
           const k = Phaser.Math.Easing.Quadratic.In(Math.min(1, this.deathT / 0.45));
-          this.body.setTexture(tankTextureKey(s.defId, this.colorIndex, 0));
+          if (!this.sheet) this.body.setTexture(tankTextureKey(s.defId, this.colorIndex, 0));
           rot = -s.facing * (Math.PI / 2) * k;
           oy = -Math.round(def.hitbox.w * 0.4 * k);
           ox = Math.round(-s.facing * 3 * k);
         }
       } else {
-        this.body.setTexture(tankTextureKey(s.defId, this.colorIndex, this.anim === 'walk' ? this.frame : 0));
+        if (!this.sheet) this.body.setTexture(tankTextureKey(s.defId, this.colorIndex, this.anim === 'walk' ? this.frame : 0));
         if (this.anim === 'idle') sy *= 1 + 0.018 * Math.sin(this.time * 2.6); // 呼吸
-        if (this.anim === 'walk' && s.grounded) oy = this.frame ? -1 : 0;
+        if (this.anim === 'walk' && s.grounded) {
+          oy = this.frame ? -1 : 0;
+          if (this.sheet) rot = s.facing * (this.frame ? 0.04 : -0.02); // 1枚絵は左右に揺らして歩かせる
+        }
         if (this.anim === 'aim') rot = -s.facing * 0.07 * Math.min(1, this.animT / 0.15); // 少しのけぞって構える
         if (this.anim === 'attack' && this.oneShot) {
-          const t = this.oneShot.t / 0.36;
+          const t = shotT / 0.36;
           ox += Math.round(s.facing * 3 * Math.sin(Math.PI * Math.min(1, t))); // 踏み込み
           rot = s.facing * 0.08 * Math.sin(Math.PI * Math.min(1, t));
         }
         if (this.anim === 'hit' && this.oneShot) {
-          rot = -s.facing * 0.15 * (1 - this.oneShot.t / 0.3); // のけぞる
+          rot = -s.facing * 0.15 * (1 - shotT / 0.3); // のけぞる
           ox += Math.round((Math.random() - 0.5) * 2);
         }
       }

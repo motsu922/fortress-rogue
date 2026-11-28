@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""
+画像素材 → ゲーム用スプライトシートの変換ツール（docs/SPRITE_SPEC.md 準拠）。
+
+  python3 tools/sprites/convert_sprites.py            # art/source → public/sprites
+  python3 tools/sprites/convert_sprites.py --check    # 変換結果の検査だけ（書き出さない）
+
+処理:
+  1. 背景透過の整理：半透明（α<128）を透明、それ以外を不透明にする。細かいゴミ（孤立した数ドット）を消す
+  2. 減色：職業ごとに最大 COLORS 色のパレットに落とす（ディザなし）
+  3. 縮小：BLOCK×BLOCK ドットごとに最も多い色を選ぶ（混色しない＝最近傍系の縮小。輪郭がぼけない）
+  4. 足元合わせ：各コマの足元（いちばん下の行）の中心を、コマの下端中央にそろえる
+  5. 横一列の原画（発動など）は、足元の位置で1コマずつ切り分ける（等分では切らない）。
+     隣のコマの髪・エフェクトが入り込んだ部分は、切り出し窓の端に触れている塊を消して取り除き、
+     本体と隣のコマがつながっていた場合は警告する
+  6. 全職業で同じコマの大きさ（FRAME_W×FRAME_H）にそろえ、8列×6行のシートに並べる
+  7. public/sprites/manifest.json に登録する（無い動作は待機の1コマで代用し、"missing" に記録）
+
+必要: Python 3 と Pillow・numpy
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / 'art' / 'source'
+OUT = ROOT / 'public' / 'sprites'
+PREVIEW = ROOT / 'art' / 'preview'
+
+# 原画（約1200px四方）の BLOCK ドットをゲームの1ドットにする。14 → 弓使いの身長が約69ドット（表示倍率0.5で戦闘座標35＝当たり判定の高さ。頭が弱点の位置に重なる）
+BLOCK = 14
+COLORS = 40
+ALPHA_CUT = 128
+COLS, ROWS = 8, 6
+ANIMS = ['idle', 'walk', 'aim', 'attack', 'hit', 'death']
+DEFAULT_FRAMES = {'idle': 4, 'walk': 4, 'aim': 4, 'attack': 8, 'hit': 3, 'death': 4}
+DEFAULT_FPS = {'idle': 6, 'walk': 10, 'aim': 10, 'attack': 18, 'hit': 12, 'death': 8}
+SCALE = 0.5  # 表示倍率（ズーム2倍で1ドット＝画面1px）
+
+# 職業ID（ゲーム内部ID）→ 素材。strip は横一列の原画（frames コマ）
+CLASSES: dict[str, dict] = {
+    'storm': {'name': '弓使い', 'idle': 'archer_base.png'},
+    'phantom': {'name': '盗賊', 'idle': 'thief_base.png'},
+    'vulcan_titan': {'name': '錬金術師', 'idle': 'alchemist_base.png'},
+    'medic': {'name': '聖職者', 'idle': 'cleric_base.png', 'attack': {'strip': 'cleric_attack.png', 'frames': 8}},
+    'commander': {'name': '召喚士', 'idle': 'summoner_base.png'},
+}
+# 採用していない別案（プレビューだけ作る）
+ALTERNATES = {'storm': 'archer_alt.png', 'phantom': 'thief_alt.png'}
+OUT_NAMES = {'storm': 'archer', 'phantom': 'thief', 'vulcan_titan': 'alchemist', 'medic': 'cleric', 'commander': 'summoner'}
+
+
+# ---------- 基本処理 ----------
+def load(path: Path) -> np.ndarray:
+    return np.array(Image.open(path).convert('RGBA'))
+
+
+def components(mask: np.ndarray) -> np.ndarray:
+    """4近傍の連結成分ラベル（0=背景）。scipy なしの素朴な実装"""
+    h, w = mask.shape
+    lab = np.zeros((h, w), dtype=np.int32)
+    cur = 0
+    for y0 in range(h):
+        for x0 in range(w):
+            if not mask[y0, x0] or lab[y0, x0]:
+                continue
+            cur += 1
+            stack = [(y0, x0)]
+            lab[y0, x0] = cur
+            while stack:
+                y, x = stack.pop()
+                for ny, nx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                    if 0 <= ny < h and 0 <= nx < w and mask[ny, nx] and not lab[ny, nx]:
+                        lab[ny, nx] = cur
+                        stack.append((ny, nx))
+    return lab
+
+
+def build_palette(images: list[np.ndarray]) -> Image.Image:
+    px = np.concatenate([im[im[..., 3] >= ALPHA_CUT][:, :3] for im in images])
+    if len(px) > 400_000:
+        px = px[:: len(px) // 400_000]
+    strip = Image.fromarray(px.reshape(1, -1, 3).astype(np.uint8), 'RGB')
+    return strip.quantize(colors=COLORS, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+
+
+def reduce(im: np.ndarray, pal: Image.Image) -> np.ndarray:
+    """減色＋BLOCK単位の多数決縮小（混色しない）。戻り値は RGBA"""
+    h, w = im.shape[:2]
+    H, W = (h + BLOCK - 1) // BLOCK, (w + BLOCK - 1) // BLOCK
+    pad = np.zeros((H * BLOCK, W * BLOCK, 4), dtype=np.uint8)
+    pad[:h, :w] = im
+    opaque = pad[..., 3] >= ALPHA_CUT
+    idx = np.array(Image.fromarray(pad[..., :3], 'RGB').quantize(palette=pal, dither=Image.Dither.NONE))
+    idx = np.where(opaque, idx.astype(np.int32), -1)
+    blocks = idx.reshape(H, BLOCK, W, BLOCK).transpose(0, 2, 1, 3).reshape(H, W, BLOCK * BLOCK)
+    colors = np.array(pal.getpalette()[: COLORS * 3], dtype=np.uint8).reshape(-1, 3)
+    out = np.zeros((H, W, 4), dtype=np.uint8)
+    n = len(colors)
+    for y in range(H):
+        for x in range(W):
+            b = blocks[y, x]
+            b = b[b >= 0]
+            if len(b) < BLOCK * BLOCK * 0.45:
+                continue
+            c = np.bincount(b, minlength=n).argmax()
+            out[y, x, :3] = colors[c]
+            out[y, x, 3] = 255
+    return out
+
+
+def clean(img: np.ndarray, min_size: int = 4) -> np.ndarray:
+    """孤立した小さな塊（ゴミ）を消す"""
+    lab = components(img[..., 3] > 0)
+    sizes = np.bincount(lab.ravel())
+    small = np.isin(lab, np.where(sizes < min_size)[0]) & (lab > 0)
+    img = img.copy()
+    img[small] = 0
+    return img
+
+
+def feet(img: np.ndarray) -> tuple[int, float]:
+    """足元：2ドット以上ある最下行と、その下3行の不透明ドットの中心x"""
+    op = img[..., 3] > 0
+    rows = op.sum(1)
+    bottom = max(y for y in range(len(rows)) if rows[y] >= 2)
+    xs = np.where(op[max(0, bottom - 3) : bottom + 1].any(0))[0]
+    return bottom, float(xs.mean())
+
+
+# ---------- 横一列の原画を足元で切り分ける ----------
+def split_strip(im: np.ndarray, frames: int) -> tuple[list[np.ndarray], list[str]]:
+    op = im[..., 3] >= ALPHA_CUT
+    rows = op.sum(1)
+    bottom = max(y for y in range(len(rows)) if rows[y] > 0)
+    band = op[bottom - 22 : bottom + 1].sum(0)
+    xs = np.where(band > 0)[0]
+    clusters: list[list[int]] = []
+    for x in xs:
+        if clusters and x - clusters[-1][1] <= 60:
+            clusters[-1][1] = x
+        else:
+            clusters.append([x, x])
+    warnings: list[str] = []
+    if len(clusters) != frames:
+        raise SystemExit(f'足元が {len(clusters)} か所見つかりました（{frames} コマのはず）。原画の並びを確認してください')
+    centers = [(a + b) / 2 for a, b in clusters]
+    bounds = [0] + [round((centers[i] + centers[i + 1]) / 2) for i in range(frames - 1)] + [im.shape[1]]
+    out = []
+    for i in range(frames):
+        x0, x1 = bounds[i], bounds[i + 1]
+        win = im[:, x0:x1].copy()
+        lab = components(win[..., 3] >= ALPHA_CUT)
+        # 本体：足元の帯にかかる最大の塊
+        fb = lab[bottom - 22 : bottom + 1]
+        ids, counts = np.unique(fb[fb > 0], return_counts=True)
+        main = ids[counts.argmax()]
+        keep = np.zeros(lab.max() + 1, dtype=bool)
+        keep[main] = True
+        for c in range(1, lab.max() + 1):
+            if c == main:
+                continue
+            ys, xs2 = np.where(lab == c)
+            touches_edge = xs2.min() == 0 or xs2.max() == win.shape[1] - 1
+            if not touches_edge:
+                keep[c] = True  # 自分のコマの中のエフェクト・小物
+        mys, mxs = np.where(lab == main)
+        if (mxs.min() == 0 and i > 0) or (mxs.max() == win.shape[1] - 1 and i < frames - 1):
+            warnings.append(f'コマ{i + 1}: 隣のコマとつながった部分があり、切り分けが不完全な可能性があります')
+        removed = (~keep[lab]) & (lab > 0)
+        if removed.sum() > 50:
+            warnings.append(f'コマ{i + 1}: 隣のコマから入り込んだ部分（{int(removed.sum())}ドット、原画の解像度）を取り除きました')
+        win[~keep[lab]] = 0
+        out.append(win)
+    return out, warnings
+
+
+def scale_to(im: np.ndarray, factor: float) -> np.ndarray:
+    if abs(factor - 1) < 1e-3:
+        return im
+    h, w = im.shape[:2]
+    return np.array(Image.fromarray(im, 'RGBA').resize((max(1, round(w * factor)), max(1, round(h * factor))), Image.Resampling.NEAREST))
+
+
+def solid_height(im: np.ndarray) -> int:
+    ys = np.where((im[..., 3] >= ALPHA_CUT).any(1))[0]
+    return int(ys.max() - ys.min() + 1)
+
+
+# ---------- 本体 ----------
+def convert(write: bool) -> dict:
+    report: dict = {'classes': {}, 'warnings': []}
+    frames_by_class: dict[str, dict[str, list[np.ndarray]]] = {}
+    for cid, cfg in CLASSES.items():
+        idle_src = load(SRC / cfg['idle'])
+        srcs = {'idle': [idle_src]}
+        if 'attack' in cfg:
+            strip = load(SRC / cfg['attack']['strip'])
+            parts, warns = split_strip(strip, cfg['attack']['frames'])
+            report['warnings'] += [f"{cfg['name']}（発動）{w}" for w in warns]
+            # 縮尺合わせ：発動の1コマ目（待機と同じ構え）の高さを待機の原画にそろえる
+            k = solid_height(idle_src) / solid_height(parts[0])
+            srcs['attack'] = [scale_to(p, k) for p in parts]
+        pal = build_palette([f for fs in srcs.values() for f in fs])
+        frames_by_class[cid] = {a: [clean(reduce(f, pal)) for f in fs] for a, fs in srcs.items()}
+
+    # コマの大きさ：全職業・全コマが入る最小の大きさ（8の倍数）
+    left = right = top = 0
+    for anims in frames_by_class.values():
+        for fs in anims.values():
+            for f in fs:
+                b, cx = feet(f)
+                ys, xs = np.where(f[..., 3] > 0)
+                left = max(left, cx - xs.min())
+                right = max(right, xs.max() - cx)
+                top = max(top, b - ys.min())
+    fw = int(np.ceil((2 * max(left, right) + 4) / 8) * 8)
+    fh = int(np.ceil((top + 4) / 8) * 8)
+    report['frame'] = [fw, fh]
+
+    manifest_path = OUT / 'manifest.json'
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8')) if manifest_path.exists() else {}
+    manifest.setdefault('units', {})
+    for cid, anims in frames_by_class.items():
+        sheet = np.zeros((fh * ROWS, fw * COLS, 4), dtype=np.uint8)
+        anim_defs = {}
+        missing = []
+        for row, a in enumerate(ANIMS):
+            fs = anims.get(a)
+            if not fs:
+                missing.append(a)
+                anim_defs[a] = {'row': 0, 'frames': 1, 'fps': 1, 'loop': a in ('idle', 'walk')}
+                continue
+            for i, f in enumerate(fs[:COLS]):
+                b, cx = feet(f)
+                ox = int(round(fw / 2 - cx)) + i * fw
+                oy = fh - 2 - b + row * fh
+                h, w = f.shape[:2]
+                region = sheet[max(0, oy) : oy + h, max(0, ox) : ox + w]
+                src = f[max(0, -oy) : max(0, -oy) + region.shape[0], max(0, -ox) : max(0, -ox) + region.shape[1]]
+                m = src[..., 3] > 0
+                region[m] = src[m]
+            n = min(len(fs), COLS)
+            anim_defs[a] = {'row': row, 'frames': n, 'fps': DEFAULT_FPS[a] if n > 1 else 1, 'loop': a in ('idle', 'walk')}
+        name = OUT_NAMES[cid]
+        report['classes'][cid] = {'name': CLASSES[cid]['name'], 'file': f'{name}.png', 'frames': {a: len(fs) for a, fs in anims.items()}, 'missing': missing}
+        if write:
+            OUT.mkdir(parents=True, exist_ok=True)
+            Image.fromarray(sheet, 'RGBA').save(OUT / f'{name}.png', optimize=True)
+            manifest['units'][cid] = {
+                'file': f'{name}.png',
+                'frameWidth': fw,
+                'frameHeight': fh,
+                'anchorY': round((fh - 2) / fh, 4),
+                'scale': SCALE,
+                'animations': anim_defs,
+                'missing': missing,
+            }
+    if write:
+        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        write_previews(frames_by_class, fw, fh)
+    return report
+
+
+def checker(w: int, h: int, s: int = 8) -> Image.Image:
+    yy, xx = np.mgrid[0:h, 0:w]
+    c = np.where(((yy // s) + (xx // s)) % 2 == 0, 70, 90).astype(np.uint8)
+    return Image.fromarray(np.stack([c, c + 10, c + 30, np.full_like(c, 255)], -1), 'RGBA')
+
+
+def write_previews(frames_by_class: dict, fw: int, fh: int) -> None:
+    """確認用：職業ごとに収録済みのコマだけを横に並べる（3倍・市松模様の背景・赤線＝足元の基準線）"""
+    PREVIEW.mkdir(parents=True, exist_ok=True)
+    z = 3
+    lines = []
+    for cid in frames_by_class:
+        sheet = Image.open(OUT / f'{OUT_NAMES[cid]}.png')
+        cells = []
+        for row, a in enumerate(ANIMS):
+            n = len(frames_by_class[cid].get(a, []))
+            for i in range(min(n, COLS)):
+                cells.append(sheet.crop((i * fw, row * fh, (i + 1) * fw, (row + 1) * fh)))
+        line = Image.new('RGBA', (len(cells) * (fw + 2), fh), (30, 30, 30, 255))
+        for i, c in enumerate(cells):
+            bg = checker(fw, fh, 4)
+            bg.alpha_composite(c)
+            arr = np.array(bg)
+            arr[fh - 2, :, :3] = (255, 80, 80)
+            line.paste(Image.fromarray(arr), (i * (fw + 2), 0))
+        lines.append(line.resize((line.width * z, line.height * z), Image.Resampling.NEAREST))
+    W = max(l.width for l in lines)
+    out = Image.new('RGBA', (W, sum(l.height + 10 for l in lines)), (30, 30, 30, 255))
+    y = 0
+    for l in lines:
+        out.paste(l, (0, y))
+        y += l.height + 10
+    out.save(PREVIEW / 'sheets.png')
+    # 別案
+    alts = []
+    for cid, file in ALTERNATES.items():
+        im = load(SRC / file)
+        pal = build_palette([im])
+        f = clean(reduce(im, pal))
+        bg = checker(f.shape[1], f.shape[0], 4)
+        bg.alpha_composite(Image.fromarray(f, 'RGBA'))
+        alts.append(bg.resize((f.shape[1] * 4, f.shape[0] * 4), Image.Resampling.NEAREST))
+    if alts:
+        aw = sum(a.width + 16 for a in alts)
+        ah = max(a.height for a in alts)
+        sheet = Image.new('RGBA', (aw, ah), (30, 30, 30, 255))
+        x = 0
+        for a in alts:
+            sheet.paste(a, (x, 0))
+            x += a.width + 16
+        sheet.save(PREVIEW / 'alternates.png')
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--check', action='store_true', help='書き出さずに検査だけ行う')
+    args = ap.parse_args()
+    report = convert(write=not args.check)
+    json.dump(report, sys.stdout, ensure_ascii=False, indent=2)
+    print()
+
+
+if __name__ == '__main__':
+    main()
