@@ -10,6 +10,7 @@
 必要環境: Node.js 20 以上（22 推奨）
 
 ```bash
+git clone https://github.com/motsu922/fortress-rogue.git
 cd fortress-rogue
 npm install
 npm run dev

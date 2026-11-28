@@ -1,6 +1,6 @@
 # AGENTS.md — FORTRESS ROGUE 開発方針と遵守事項
 
-このディレクトリ (`fortress-rogue/`) は FORTRESS ROGUE 本体です。リポジトリ直下の別アプリ（動画マニュアル）とは独立しており、互いのファイルを変更しないこと。
+このリポジトリは FORTRESS ROGUE 本体です（当初 `motsu922/miyama-video-manual` の `fortress-rogue/` で開発し、履歴ごと独立リポジトリへ移設）。
 
 ## 最優先ドキュメント
 - 要件: `docs/REQUIREMENTS.md`（原文。改変しない）
