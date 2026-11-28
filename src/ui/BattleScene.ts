@@ -263,29 +263,8 @@ export class BattleScene extends Phaser.Scene {
     this.battle.apply({ type: 'move', dir: 0 });
     this.battle.apply({ type: 'endTurn' });
   }
-  /** ドラッグ照準中（ガイドを長く表示する） */
+  /** 照準ボタンでスライド中（照準ガイドを長く表示する） */
   aiming = false;
-  /** 自機付近かどうか（画面座標）：ドラッグ照準の開始判定 */
-  isNearActiveTank(screenX: number, screenY: number): boolean {
-    const a = this.battle.active;
-    if (!a || !this.isPlayerTurn) return false;
-    const w = this.cameras.main.getWorldPoint(screenX, screenY);
-    return Math.hypot(w.x - a.x, w.y - (a.y - 10)) < 34;
-  }
-  /** 画面上の点に向けて砲身を向ける（向き・仰角を同時に設定） */
-  aimAtScreen(screenX: number, screenY: number) {
-    const a = this.battle.active;
-    if (!a || !this.isPlayerTurn) return;
-    const w = this.cameras.main.getWorldPoint(screenX, screenY);
-    const g = barrelGeometry(a);
-    const dx = w.x - g.pivotX;
-    const dy = g.pivotY - w.y;
-    if (Math.hypot(dx, dy) < 4) return; // 支点付近は不安定なので無視
-    const facing: 1 | -1 = dx >= 0 ? 1 : -1;
-    const deg = Math.round(Phaser.Math.Clamp((Math.atan2(dy, Math.abs(dx)) * 180) / Math.PI, 0, 90));
-    if (facing !== a.facing) this.battle.apply({ type: 'face', facing });
-    if (deg !== a.angle) this.battle.apply({ type: 'aim', angle: deg });
-  }
   toggleZoom() {
     this.zoomLevel = this.zoomLevel === 2 ? 1 : 2;
     this.cameras.main.zoomTo(this.zoomLevel, 260, 'Sine.easeInOut');

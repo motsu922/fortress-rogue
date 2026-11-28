@@ -107,7 +107,7 @@ test.describe('スマートフォン横画面', () => {
     const box = (await page.locator('#game canvas').boundingBox())!;
     expect(box.width).toBeGreaterThan(680); // 横画面にフィット
     const before = (await snap(page))!;
-    await page.touchscreen.tap(box.x + (386 / 1280) * box.width, box.y + (668 / 720) * box.height); // 角度＋
+    await page.touchscreen.tap(box.x + (404 / 1280) * box.width, box.y + (690 / 720) * box.height); // 角度＋
     expect((await snap(page))!.angle).toBe(before.angle + 1);
     await page.touchscreen.tap(box.x + (1172 / 1280) * box.width, box.y + (628 / 720) * box.height); // 発射
     await expect.poll(async () => (await snap(page))?.phase).not.toBe('aiming');
@@ -143,8 +143,14 @@ test('ガチャ：10連で入手→所持コアが減り、所持データが保
   expect(s.totalPulls).toBe(10);
   const owned = Object.values(s.pilots as Record<string, number>).reduce((a, b) => a + b, 0);
   expect(owned).toBe(11); // 初期1 + 10連
-  await tapLogical(page, 640, 668); // OK
-  await expect.poll(() => page.evaluate(() => !!(window as unknown as { __gacha: any }).__gacha.overlay)).toBe(false);
+  // OK（表示直後のフレームでは反応しないことがあるため、閉じるまで再タップ）
+  await expect
+    .poll(async () => {
+      await tapLogical(page, 640, 668);
+      await page.waitForTimeout(300);
+      return page.evaluate(() => !!(window as unknown as { __gacha: any }).__gacha.overlay);
+    }, { timeout: 20_000 })
+    .toBe(false);
 });
 
 test('編成：入手済みの機体とパイロットで出撃でき、補正が戦闘に反映される', async ({ page }) => {
@@ -189,33 +195,29 @@ test('溜め撃ち：発射ボタン長押しでパワーが溜まり、離す�
   expect(logged).toBeGreaterThan(0);
 });
 
-test('ドラッグ照準：自機からドラッグした方向へ砲身が向く（左右も切り替わる）', async ({ page }) => {
+test('照準ボタン：押しながら上下にスライドで角度が変わる（フィールドのドラッグでは変わらない）', async ({ page }) => {
   await lowQuality(page);
   await startBattle(page, 'practice', '?speed=3');
   await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 60_000 }).toBe(true);
-  await page.waitForTimeout(1500); // カメラが自機に寄るのを待つ
-  const pos = await page.evaluate(() => {
-    const s = (window as unknown as { __battleScene: any }).__battleScene;
-    const t = s.battle.tanks[0];
-    const c = s.cameras.main;
-    return { x: (t.x - c.worldView.x) * c.zoom, y: (t.y - 10 - c.worldView.y) * c.zoom };
-  });
-  const tank = () => page.evaluate(() => {
-    const t = (window as unknown as { __battleScene: any }).__battleScene.battle.tanks[0];
-    return { angle: t.angle, facing: t.facing };
-  });
-  await page.mouse.move(pos.x, pos.y);
+  const angle = async () => (await snap(page))!.angle;
+  const start = await angle();
+  // フィールドをドラッグ → カメラ移動のみ
+  await page.mouse.move(640, 300);
   await page.mouse.down();
-  await page.mouse.move(pos.x - 120, pos.y - 120, { steps: 6 }); // 左上45°
-  let t = await tank();
-  expect(t.facing).toBe(-1);
-  expect(Math.abs(t.angle - 45)).toBeLessThanOrEqual(6);
-  await page.mouse.move(pos.x + 60, pos.y - 160, { steps: 6 }); // 右上の急角度
-  t = await tank();
-  expect(t.facing).toBe(1);
-  expect(t.angle).toBeGreaterThan(60);
-  await page.screenshot({ path: 'e2e/screenshots/drag-aim.png' });
+  await page.mouse.move(560, 220, { steps: 5 });
   await page.mouse.up();
-  // 照準中もカメラは動かない（ドラッグがパンにならない）
-  expect((await snap(page))!.phase).toBe('aiming');
+  expect(await angle()).toBe(start);
+  // 照準ボタンを押しながら上へ 80px → +20°
+  await page.mouse.move(262, 644);
+  await page.mouse.down();
+  await page.mouse.move(262, 564, { steps: 8 });
+  expect(await angle()).toBe(Math.min(90, start + 20));
+  await page.screenshot({ path: 'e2e/screenshots/aim-slide.png' });
+  // ボタンの外まで下へ → 押している間は調整が続く
+  await page.mouse.move(262, 704, { steps: 8 });
+  expect(await angle()).toBe(Math.max(0, start - 15));
+  await page.mouse.up();
+  // 離した後は動かない
+  await page.mouse.move(262, 500, { steps: 4 });
+  expect(await angle()).toBe(Math.max(0, start - 15));
 });

@@ -15,6 +15,8 @@ import { settings } from './settings';
 import { COLORS, NeonButton, css, drawBar, panel, textJP, textPX } from './widgets';
 
 const PANEL_Y = 560;
+/** 照準スライドの感度（論理px あたりの角度） */
+const AIM_SLIDE_DEG_PER_PX = 0.25;
 const MINI_W = 240;
 const MINI_H = 88;
 
@@ -75,30 +77,15 @@ export class HudScene extends Phaser.Scene {
     const b = this.bs.battle;
     // フィールドのドラッグでカメラ移動（HUD要素より背面）
     const drag = this.add.zone(640, (64 + PANEL_Y) / 2, 1280, PANEL_Y - 64).setInteractive();
-    // 自機付近からドラッグ → 照準（指した方向へ砲身を向ける）／それ以外 → カメラ移動
     let last: { x: number; y: number } | null = null;
-    drag.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (this.bs.isNearActiveTank(p.x, p.y)) {
-        this.bs.aiming = true;
-        last = null;
-      } else last = { x: p.x, y: p.y };
-    });
+    drag.on('pointerdown', (p: Phaser.Input.Pointer) => (last = { x: p.x, y: p.y }));
     drag.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (!p.isDown) return;
-      if (this.bs.aiming) {
-        this.bs.aimAtScreen(p.x, p.y);
-        return;
-      }
-      if (!last) return;
+      if (!last || !p.isDown) return;
       this.bs.pan(p.x - last.x, p.y - last.y);
       last = { x: p.x, y: p.y };
     });
-    const endDrag = () => {
-      last = null;
-      this.bs.aiming = false;
-    };
-    drag.on('pointerup', endDrag);
-    this.input.on('pointerup', endDrag);
+    drag.on('pointerup', () => (last = null));
+    this.input.on('pointerup', () => (last = null));
     // マウスホイールで角度調整
     this.input.on('wheel', (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => this.bs.cmdAngle(dy > 0 ? -1 : 1));
 
@@ -152,28 +139,33 @@ export class HudScene extends Phaser.Scene {
     this.moveText = textPX(this, 108, PANEL_Y + 10, '', 9, COLORS.dim).setOrigin(0.5, 0);
     // 角度
     textJP(this, 222, PANEL_Y + 8, '角度', 14, COLORS.dim);
-    this.angleText = textPX(this, 320, PANEL_Y + 34, '45°', 22, COLORS.cyan).setOrigin(0.5, 0);
-    // 角度ダイヤル：角度表示を上下にドラッグして調整
-    const knob = this.add.zone(320, PANEL_Y + 44, 190, 40).setInteractive({ useHandCursor: true, draggable: false });
-    let knobStart: { y: number; angle: number } | null = null;
-    knob.on('pointerdown', (p: Phaser.Input.Pointer) => {
+    this.angleText = textPX(this, 374, PANEL_Y + 30, '45°', 22, COLORS.cyan).setOrigin(0.5, 0);
+    // 照準ボタン：押しながら上下にスライドで角度調整（指がボタンの外に出ても離すまで有効）
+    let aimStart: { y: number; angle: number } | null = null;
+    const aimBtn = mkBtn(262, by + 6, 88, 124, '照準', () => {
       const a = this.bs.battle.active;
-      if (a && this.bs.isPlayerTurn) knobStart = { y: p.y, angle: a.angle };
-    });
+      if (!a || !this.bs.isPlayerTurn) return;
+      aimStart = { y: this.input.activePointer.y, angle: a.angle };
+      this.bs.aiming = true;
+    }, { size: 24, sub: '↕ SLIDE', accent: COLORS.cyan, silent: true });
+    aimBtn.setName('aim');
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (!knobStart || !p.isDown) return;
-      const target = Math.round(Phaser.Math.Clamp(knobStart.angle + (knobStart.y - p.y) * 0.35, 0, 90));
+      if (!aimStart || !p.isDown) return;
+      // 上にスライドで角度を上げる（1px = 0.25°）
+      const target = Math.round(Phaser.Math.Clamp(aimStart.angle + (aimStart.y - p.y) * AIM_SLIDE_DEG_PER_PX, 0, 90));
       const a = this.bs.battle.active;
       if (a && target !== a.angle) {
         this.bs.cmdAngle(target - a.angle);
         audio.tick();
       }
     });
-    this.input.on('pointerup', () => (knobStart = null));
-    textJP(this, 320, PANEL_Y + 8, '↕ドラッグ', 11, COLORS.dim).setOrigin(0, 0);
-    mkBtn(254, by + 30, 64, 60, '－', () => this.bs.cmdAngle(-1), { size: 26, repeat: true }).setName('angle-down');
-    mkBtn(386, by + 30, 64, 60, '＋', () => this.bs.cmdAngle(1), { size: 26, repeat: true }).setName('angle-up');
-    mkBtn(320, by + 30, 56, 60, '⇄', () => this.bs.cmdFlip(), { size: 22, accent: COLORS.yellow }).setName('flip');
+    this.input.on('pointerup', () => {
+      aimStart = null;
+      this.bs.aiming = false;
+    });
+    mkBtn(344, by + 52, 54, 42, '－', () => this.bs.cmdAngle(-1), { size: 22, repeat: true }).setName('angle-down');
+    mkBtn(404, by + 52, 54, 42, '＋', () => this.bs.cmdAngle(1), { size: 22, repeat: true }).setName('angle-up');
+    mkBtn(408, by + 8, 48, 36, '⇄', () => this.bs.cmdFlip(), { size: 18, accent: COLORS.yellow }).setName('flip');
     // パワー
     textJP(this, 440, PANEL_Y + 8, 'パワー', 14, COLORS.dim);
     this.powerText = textPX(this, 790, PANEL_Y + 8, '60', 18, COLORS.yellow).setOrigin(1, 0);
@@ -293,7 +285,7 @@ export class HudScene extends Phaser.Scene {
     if (t.team === PLAYER_TEAM) {
       this.banner('YOUR TURN', COLORS.cyan, false);
       if (e.turn <= 3 && t.controller === 'human') {
-        const tip = this.bs.chargeMode ? '自機をドラッグして狙う ／ 発射ボタン長押しで溜めて離す' : '自機をドラッグして狙う ／ パワーを決めて発射';
+        const tip = this.bs.chargeMode ? '照準ボタンを押しながら上下にスライドで角度 ／ 発射ボタン長押しで溜めて離す' : '照準ボタンを押しながら上下にスライドで角度 ／ パワーを決めて発射';
         const hint = textJP(this, 640, 300, tip, 18, COLORS.text).setOrigin(0.5).setDepth(100).setStroke('#000000', 4);
         this.tweens.add({ targets: hint, alpha: 0, delay: 2600, duration: 600, onComplete: () => hint.destroy() });
       }
@@ -536,16 +528,18 @@ export class HudScene extends Phaser.Scene {
       this.weaponBtns.forEach((btn, i) => btn.setSelected(hdef.weapons[i] === shown.weaponId));
       // この行動のディレイ予告
       this.delayText.setText(mine ? `DELAY ${b.delayFor(a, true)}` : '');
-      // 角度インジケーター
-      const cx = 320;
-      const cy = PANEL_Y + 74;
-      g.lineStyle(1, COLORS.cyan, 0.35);
+      // 角度インジケーター（照準中は強調）
+      const cx = 352;
+      const cy = PANEL_Y + 104;
+      const r = 18;
+      g.lineStyle(1, COLORS.cyan, this.bs.aiming ? 0.8 : 0.35);
       g.beginPath();
-      g.arc(cx, cy, 22, Math.PI, Math.PI * 2);
+      g.arc(cx, cy, r, Math.PI, Math.PI * 2);
       g.strokePath();
       const ar = (shown.angle * Math.PI) / 180;
-      g.lineStyle(2, COLORS.cyan, 1);
-      g.lineBetween(cx, cy, cx + Math.cos(ar) * 22 * shown.facing, cy - Math.sin(ar) * 22);
+      g.lineStyle(this.bs.aiming ? 3 : 2, COLORS.cyan, 1);
+      g.lineBetween(cx, cy, cx + Math.cos(ar) * r * shown.facing, cy - Math.sin(ar) * r);
+      this.angleText.setScale(this.bs.aiming ? 1.15 : 1);
     }
 
     this.drawMinimap(g);
