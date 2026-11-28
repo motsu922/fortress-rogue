@@ -15,8 +15,10 @@ import { settings } from './settings';
 import { COLORS, NeonButton, css, drawBar, panel, textJP, textPX } from './widgets';
 
 const PANEL_Y = 560;
-/** 照準スライドの感度（論理px あたりの角度） */
-const AIM_SLIDE_DEG_PER_PX = 0.25;
+/** 角度スライダー（画面右端・目盛り付き）。上端=90°、下端=0° */
+const SLIDER = { x: 1236, top: 208, bottom: 528, panelX: 1190, panelW: 84 };
+const angleToY = (a: number) => SLIDER.bottom - (a / 90) * (SLIDER.bottom - SLIDER.top);
+const yToAngle = (y: number) => Math.round(Phaser.Math.Clamp(((SLIDER.bottom - y) / (SLIDER.bottom - SLIDER.top)) * 90, 0, 90));
 const MINI_W = 240;
 const MINI_H = 88;
 
@@ -139,33 +141,11 @@ export class HudScene extends Phaser.Scene {
     this.moveText = textPX(this, 108, PANEL_Y + 10, '', 9, COLORS.dim).setOrigin(0.5, 0);
     // 角度
     textJP(this, 222, PANEL_Y + 8, '角度', 14, COLORS.dim);
-    this.angleText = textPX(this, 374, PANEL_Y + 30, '45°', 22, COLORS.cyan).setOrigin(0.5, 0);
-    // 照準ボタン：押しながら上下にスライドで角度調整（指がボタンの外に出ても離すまで有効）
-    let aimStart: { y: number; angle: number } | null = null;
-    const aimBtn = mkBtn(262, by + 6, 88, 124, '照準', () => {
-      const a = this.bs.battle.active;
-      if (!a || !this.bs.isPlayerTurn) return;
-      aimStart = { y: this.input.activePointer.y, angle: a.angle };
-      this.bs.aiming = true;
-    }, { size: 24, sub: '↕ SLIDE', accent: COLORS.cyan, silent: true });
-    aimBtn.setName('aim');
-    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (!aimStart || !p.isDown) return;
-      // 上にスライドで角度を上げる（1px = 0.25°）
-      const target = Math.round(Phaser.Math.Clamp(aimStart.angle + (aimStart.y - p.y) * AIM_SLIDE_DEG_PER_PX, 0, 90));
-      const a = this.bs.battle.active;
-      if (a && target !== a.angle) {
-        this.bs.cmdAngle(target - a.angle);
-        audio.tick();
-      }
-    });
-    this.input.on('pointerup', () => {
-      aimStart = null;
-      this.bs.aiming = false;
-    });
-    mkBtn(344, by + 52, 54, 42, '－', () => this.bs.cmdAngle(-1), { size: 22, repeat: true }).setName('angle-down');
-    mkBtn(404, by + 52, 54, 42, '＋', () => this.bs.cmdAngle(1), { size: 22, repeat: true }).setName('angle-up');
-    mkBtn(408, by + 8, 48, 36, '⇄', () => this.bs.cmdFlip(), { size: 18, accent: COLORS.yellow }).setName('flip');
+    this.angleText = textPX(this, 320, PANEL_Y + 34, '45°', 22, COLORS.cyan).setOrigin(0.5, 0);
+    mkBtn(254, by + 30, 64, 60, '－', () => this.bs.cmdAngle(-1), { size: 26, repeat: true }).setName('angle-down');
+    mkBtn(386, by + 30, 64, 60, '＋', () => this.bs.cmdAngle(1), { size: 26, repeat: true }).setName('angle-up');
+    mkBtn(320, by + 30, 56, 60, '⇄', () => this.bs.cmdFlip(), { size: 22, accent: COLORS.yellow }).setName('flip');
+    this.createAngleSlider();
     // パワー
     textJP(this, 440, PANEL_Y + 8, 'パワー', 14, COLORS.dim);
     this.powerText = textPX(this, 790, PANEL_Y + 8, '60', 18, COLORS.yellow).setOrigin(1, 0);
@@ -279,13 +259,102 @@ export class HudScene extends Phaser.Scene {
     this.cards.push({ name, hp, icon, x, y, w, tank: t });
   }
 
+  private sliderReadout!: Phaser.GameObjects.Text;
+  private sliderDragging = false;
+
+  /** 画面右端の目盛り付き角度スライダー：つまみの位置＝角度。タップした目盛りへ即移動し、離した位置で止まる */
+  private createAngleSlider() {
+    for (let a = 0; a <= 90; a += 15) {
+      textPX(this, SLIDER.x - 16, angleToY(a), `${a}`, 9, COLORS.dim).setOrigin(1, 0.5).setDepth(6);
+    }
+    textJP(this, SLIDER.panelX + SLIDER.panelW / 2, SLIDER.top - 30, '角度', 13, COLORS.cyan).setOrigin(0.5, 0.5).setDepth(6);
+    this.sliderReadout = textPX(this, SLIDER.panelX - 10, angleToY(45), '45°', 22, COLORS.cyan).setOrigin(1, 0.5).setDepth(7);
+    this.sliderReadout.setStroke('#000000', 6);
+    const zone = this.add
+      .zone(SLIDER.panelX + SLIDER.panelW / 2, (SLIDER.top + SLIDER.bottom) / 2, SLIDER.panelW + 20, SLIDER.bottom - SLIDER.top + 60)
+      .setInteractive({ useHandCursor: true });
+    zone.setName('angle-slider');
+    const apply = (y: number) => {
+      const a = this.bs.battle.active;
+      if (!a || !this.bs.isPlayerTurn) return;
+      const target = yToAngle(y);
+      if (target !== a.angle) {
+        this.bs.cmdAngle(target - a.angle);
+        audio.tick();
+      }
+    };
+    zone.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (!this.bs.isPlayerTurn) return;
+      this.sliderDragging = true;
+      this.bs.aiming = true;
+      apply(p.y);
+    });
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (this.sliderDragging && p.isDown) apply(p.y);
+    });
+    this.input.on('pointerup', () => {
+      this.sliderDragging = false;
+      this.bs.aiming = false;
+    });
+  }
+
+  private drawAngleSlider(g: Phaser.GameObjects.Graphics, angle: number, facing: number, last: number | undefined, mine: boolean) {
+    const { x, top, bottom, panelX, panelW } = SLIDER;
+    const active = mine && this.sliderDragging;
+    // 背景パネル
+    g.fillStyle(0x080a16, 0.78);
+    g.fillRoundedRect(panelX, top - 44, panelW, bottom - top + 64, 8);
+    g.lineStyle(2, COLORS.cyan, active ? 0.9 : 0.45);
+    g.strokeRoundedRect(panelX, top - 44, panelW, bottom - top + 64, 8);
+    // 目盛り（5°ごと、15°ごとに長く）
+    for (let a = 0; a <= 90; a += 5) {
+      const y = angleToY(a);
+      const major = a % 15 === 0;
+      g.fillStyle(0xffffff, major ? 0.55 : 0.22);
+      g.fillRect(x - (major ? 12 : 7), y, major ? 10 : 5, 1);
+    }
+    // トラックと現在値までの発光
+    g.fillStyle(0x1a2040, 1);
+    g.fillRect(x - 3, top, 6, bottom - top);
+    const ky = angleToY(angle);
+    g.fillStyle(COLORS.cyan, mine ? 0.9 : 0.35);
+    g.fillRect(x - 3, ky, 6, bottom - ky);
+    // 前回の角度（マゼンタの▶）
+    if (last !== undefined) {
+      const ly = angleToY(last);
+      g.fillStyle(COLORS.magenta, 1);
+      g.fillTriangle(x + 8, ly, x + 16, ly - 5, x + 16, ly + 5);
+    }
+    // つまみ（砲身の向きを示す線入り）
+    const kw = active ? 50 : 44;
+    const kh = active ? 26 : 22;
+    if (active) {
+      g.fillStyle(COLORS.cyan, 0.25);
+      g.fillRoundedRect(x - kw / 2 - 5, ky - kh / 2 - 5, kw + 10, kh + 10, 8);
+    }
+    g.fillStyle(mine ? 0x123048 : 0x1a1e30, 1);
+    g.fillRoundedRect(x - kw / 2, ky - kh / 2, kw, kh, 6);
+    g.lineStyle(2, mine ? COLORS.cyan : COLORS.dim, 1);
+    g.strokeRoundedRect(x - kw / 2, ky - kh / 2, kw, kh, 6);
+    const ar = (angle * Math.PI) / 180;
+    const cx = x - (facing > 0 ? 10 : -10);
+    g.lineStyle(3, mine ? 0xffffff : COLORS.dim, 1);
+    g.lineBetween(cx, ky + 6, cx + Math.cos(ar) * 16 * facing, ky + 6 - Math.sin(ar) * 16);
+    // 角度の数字はつまみの左（指で隠れない位置）
+    this.sliderReadout
+      .setText(`${Number.isInteger(angle) ? angle : angle.toFixed(1)}°`)
+      .setY(ky)
+      .setScale(active ? 1.35 : 1)
+      .setAlpha(mine ? 1 : 0.5);
+  }
+
   private onTurnStart(e: Extract<BattleEvent, { type: 'turnStart' }>) {
     const t = this.bs.battle.tanks[e.unitId];
     if (!t) return;
     if (t.team === PLAYER_TEAM) {
       this.banner('YOUR TURN', COLORS.cyan, false);
       if (e.turn <= 3 && t.controller === 'human') {
-        const tip = this.bs.chargeMode ? '照準ボタンを押しながら上下にスライドで角度 ／ 発射ボタン長押しで溜めて離す' : '照準ボタンを押しながら上下にスライドで角度 ／ パワーを決めて発射';
+        const tip = this.bs.chargeMode ? '右端のスライダーで角度 ／ 発射ボタン長押しで溜めて離す' : '右端のスライダーで角度 ／ パワーを決めて発射';
         const hint = textJP(this, 640, 300, tip, 18, COLORS.text).setOrigin(0.5).setDepth(100).setStroke('#000000', 4);
         this.tweens.add({ targets: hint, alpha: 0, delay: 2600, duration: 600, onComplete: () => hint.destroy() });
       }
@@ -528,18 +597,7 @@ export class HudScene extends Phaser.Scene {
       this.weaponBtns.forEach((btn, i) => btn.setSelected(hdef.weapons[i] === shown.weaponId));
       // この行動のディレイ予告
       this.delayText.setText(mine ? `DELAY ${b.delayFor(a, true)}` : '');
-      // 角度インジケーター（照準中は強調）
-      const cx = 352;
-      const cy = PANEL_Y + 104;
-      const r = 18;
-      g.lineStyle(1, COLORS.cyan, this.bs.aiming ? 0.8 : 0.35);
-      g.beginPath();
-      g.arc(cx, cy, r, Math.PI, Math.PI * 2);
-      g.strokePath();
-      const ar = (shown.angle * Math.PI) / 180;
-      g.lineStyle(this.bs.aiming ? 3 : 2, COLORS.cyan, 1);
-      g.lineBetween(cx, cy, cx + Math.cos(ar) * r * shown.facing, cy - Math.sin(ar) * r);
-      this.angleText.setScale(this.bs.aiming ? 1.15 : 1);
+      this.drawAngleSlider(g, shown.angle, shown.facing, shown.lastShot?.angle, mine);
     }
 
     this.drawMinimap(g);
@@ -645,7 +703,7 @@ export class HudScene extends Phaser.Scene {
       const inX = s.x >= 0 && s.x <= 1280;
       const inY = s.y >= 64 && s.y <= PANEL_Y;
       if (inX && inY) return;
-      const x = Phaser.Math.Clamp(s.x, 30, 1250);
+      const x = Phaser.Math.Clamp(s.x, 30, SLIDER.panelX - 130); // 右端は角度スライダーと角度表示を避ける
       const y = Phaser.Math.Clamp(s.y, 130, PANEL_Y - 24);
       g.fillStyle(color, 0.9);
       if (s.x < 0) g.fillTriangle(x - 18, y, x - 4, y - 9, x - 4, y + 9);

@@ -195,29 +195,31 @@ test('溜め撃ち：発射ボタン長押しでパワーが溜まり、離す�
   expect(logged).toBeGreaterThan(0);
 });
 
-test('照準ボタン：押しながら上下にスライドで角度が変わる（フィールドのドラッグでは変わらない）', async ({ page }) => {
+test('角度スライダー：目盛りをタップ・ドラッグした位置がそのまま角度になる', async ({ page }) => {
   await lowQuality(page);
   await startBattle(page, 'practice', '?speed=3');
   await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 60_000 }).toBe(true);
   const angle = async () => (await snap(page))!.angle;
+  const yOf = (a: number) => 528 - (a / 90) * (528 - 208);
   const start = await angle();
-  // フィールドをドラッグ → カメラ移動のみ
+  // フィールドのドラッグでは角度は変わらない
   await page.mouse.move(640, 300);
   await page.mouse.down();
   await page.mouse.move(560, 220, { steps: 5 });
   await page.mouse.up();
   expect(await angle()).toBe(start);
-  // 照準ボタンを押しながら上へ 80px → +20°
-  await page.mouse.move(262, 644);
+  // 30°の目盛りをタップ → 30°
+  await page.mouse.move(1236, yOf(30));
   await page.mouse.down();
-  await page.mouse.move(262, 564, { steps: 8 });
-  expect(await angle()).toBe(Math.min(90, start + 20));
-  await page.screenshot({ path: 'e2e/screenshots/aim-slide.png' });
-  // ボタンの外まで下へ → 押している間は調整が続く
-  await page.mouse.move(262, 704, { steps: 8 });
-  expect(await angle()).toBe(Math.max(0, start - 15));
+  expect(await angle()).toBe(30);
+  // そのまま70°までドラッグ（つまみの左に角度が大きく表示される）
+  await page.mouse.move(1236, yOf(70), { steps: 8 });
+  expect(await angle()).toBe(70);
+  await page.screenshot({ path: 'e2e/screenshots/angle-slider.png' });
+  // スライダーの外（左）へ指がずれても、離すまで縦位置で追従
+  await page.mouse.move(1100, yOf(55), { steps: 6 });
+  expect(await angle()).toBe(55);
   await page.mouse.up();
-  // 離した後は動かない
-  await page.mouse.move(262, 500, { steps: 4 });
-  expect(await angle()).toBe(Math.max(0, start - 15));
+  await page.mouse.move(1236, yOf(10), { steps: 4 });
+  expect(await angle()).toBe(55);
 });
