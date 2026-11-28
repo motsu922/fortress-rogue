@@ -223,3 +223,24 @@ test('角度スライダー：目盛りをタップ・ドラッグした位置�
   await page.mouse.move(1236, yOf(10), { steps: 4 });
   expect(await angle()).toBe(55);
 });
+
+test('ジャンプ：ボタンで跳び、移動力を消費して着地する', async ({ page }) => {
+  await lowQuality(page);
+  await startBattle(page, 'practice', '?speed=2');
+  await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 60_000 }).toBe(true);
+  const state = () =>
+    page.evaluate(() => {
+      const s = (window as unknown as { __battleScene: any }).__battleScene;
+      const t = s.battle.tanks[0];
+      return { y: t.y, x: t.x, grounded: t.grounded, moveUsed: t.moveUsed, jumps: s.battle.eventLog.filter((e: any) => e.type === 'jump').length };
+    });
+  const before = await state();
+  await tapLogical(page, 190, 644); // ジャンプ
+  await expect.poll(async () => (await state()).grounded).toBe(false);
+  await page.screenshot({ path: 'e2e/screenshots/jump.png' });
+  await expect.poll(async () => (await state()).grounded, { timeout: 10_000 }).toBe(true);
+  const after = await state();
+  expect(after.jumps).toBe(1);
+  expect(after.moveUsed).toBe(before.moveUsed + 30);
+  expect(after.x).not.toBe(before.x);
+});

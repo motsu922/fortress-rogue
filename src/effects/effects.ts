@@ -344,6 +344,23 @@ export class Effects {
     }
   }
 
+  /** ジャンプの踏み切り */
+  jumpBurst(x: number, y: number) {
+    for (let i = 0; i < 10 * this.intensity; i++) {
+      const dir = i % 2 ? 1 : -1;
+      this.emit({ tex: 'fx_smoke', x: x + dir * rand(2, 10), y: y - 1, vx: dir * rand(30, 90), vy: rand(-30, -8), life: rand(0.4, 0.7), drag: 3, scale: [0.15, 0.45], alpha: [0.6, 0], color: [0xd8c0a0, 0x8a7a6a] });
+    }
+    this.emit({ tex: 'fx_ring', x, y: y - 2, life: 0.3, scale: [0.05, 0.35], alpha: [0.6, 0], color: 0xb0ffb0, additive: true });
+  }
+
+  /** 着地の土煙（衝撃に応じて大きく） */
+  landDust(x: number, y: number, power: number) {
+    for (let i = 0; i < (8 + power * 8) * this.intensity; i++) {
+      const dir = i % 2 ? 1 : -1;
+      this.emit({ tex: 'fx_smoke', x: x + dir * rand(0, 12), y: y - 1, vx: dir * rand(40, 120) * (0.6 + power * 0.4), vy: rand(-24, -4), life: rand(0.4, 0.8), drag: 3, scale: [0.15, 0.4 + power * 0.2], alpha: [0.6, 0], color: [0xd8c0a0, 0x7a6a5a] });
+    }
+  }
+
   dust(x: number, y: number, dir: number) {
     if (Math.random() > 0.35) return;
     this.emit({ tex: 'fx_smoke', x: x - dir * 10 + rand(-3, 3), y: y - 2, vx: -dir * rand(5, 20), vy: rand(-14, -4), life: rand(0.4, 0.8), drag: 2, scale: [0.12, 0.35], alpha: [0.5, 0], color: 0xb8a088 });

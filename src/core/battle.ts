@@ -2,7 +2,7 @@ import { computeHit } from '../combat/damage';
 import type { HitResult } from '../combat/damage';
 import { effectiveTankDef } from '../combat/loadout';
 import { advanceProjectiles, spawnShot } from '../combat/shot';
-import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, POWER_MAX, POWER_MIN, WIND_MAX, WIND_MAX_CHANGE } from '../data/balance';
+import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, JUMP_VX, JUMP_VY, POWER_MAX, POWER_MIN, WIND_MAX, WIND_MAX_CHANGE } from '../data/balance';
 import { DEFAULT_DELAYS } from '../data/delays';
 import type { DelayTable } from '../data/delays';
 import { DEFAULT_HIT } from '../data/hit';
@@ -14,7 +14,7 @@ import type { TankDef } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import type { WarheadDef, WeaponDef } from '../data/weapons';
 import type { Collision, HitboxView, PhysicsEnv, Projectile } from '../physics/projectile';
-import { dropToGround, moveStep, settleStep } from '../physics/tankBody';
+import { dropToGround, moveStep, settleStep, startJump } from '../physics/tankBody';
 import { generateTerrain } from '../terrain/generate';
 import type { Terrain } from '../terrain/terrain';
 import { forecast, pickNext } from '../turn/delayQueue';
@@ -116,6 +116,7 @@ export class Battle {
         grounded: false,
         slope: 0,
         halfSpan: Math.max(3, Math.floor(def.hitbox.w / 2) - 3),
+        bodyH: def.hitbox.h,
         fellOut: false,
         facing: x < W / 2 ? 1 : -1,
         angle: 45,
@@ -243,6 +244,16 @@ export class Battle {
         this.moveInput = cmd.dir;
         if (cmd.dir !== 0) t.facing = cmd.dir;
         break;
+      case 'jump': {
+        // 地上にいて、移動力が残っているときだけ跳べる（移動力を消費＝ディレイ加算）
+        if (!t.grounded || def.moveRange - t.moveUsed < JUMP_COST_PX) return false;
+        const k = def.jumpMult ?? 1;
+        this.moveInput = 0;
+        t.moveUsed += JUMP_COST_PX;
+        startJump(t, t.facing, JUMP_VY * k, JUMP_VX * k);
+        this.emit({ type: 'jump', tick: this.tick, unitId: t.id, x: t.x, y: t.y, facing: t.facing });
+        break;
+      }
       case 'fire':
         if (!t.grounded) return false;
         this.fire(t);
@@ -289,7 +300,10 @@ export class Battle {
     }
     for (const t of this.tanks) {
       if (!t.alive) continue;
+      const wasGrounded = t.grounded;
+      const vy = t.vy;
       if (settleStep(t, this.terrain, FIXED_DT)) this.destroy(t, 'fall');
+      else if (!wasGrounded && t.grounded) this.emit({ type: 'land', tick: this.tick, unitId: t.id, x: t.x, y: t.y, impact: vy });
     }
     if (this.phase === 'flight') {
       const env = this.env();

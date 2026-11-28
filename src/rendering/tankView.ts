@@ -75,7 +75,9 @@ export class TankView {
     const fellOut = s.fellOut;
     this.body.setVisible(!fellOut || s.y < 520);
     this.body.setPosition(Math.round(s.x) + kx, Math.round(s.y) + bob);
-    this.body.setRotation(s.slope);
+    // 空中では上昇中に機首を上げ、落下中は下げる
+    const tilt = s.grounded ? 0 : Phaser.Math.Clamp(-s.vy / 700, -0.3, 0.3) * -s.facing;
+    this.body.setRotation(s.slope + tilt);
     this.body.setFlipX(s.facing < 0);
     if (this.flash > 0) {
       this.flash -= dt;

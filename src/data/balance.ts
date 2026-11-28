@@ -17,4 +17,7 @@ export const POWER_MIN = 5;
 export const POWER_MAX = 100;
 export const SNAP_DOWN_PX = 5; // 移動時に吸着する下り段差
 export const SLOPE_PROBE_PX = 6; // 登坂判定の水平サンプル距離
+export const JUMP_VY = 175; // ジャンプの初速（上向き） px/s
+export const JUMP_VX = 62; // ジャンプの水平速度 px/s
+export const JUMP_COST_PX = 30; // ジャンプ1回で消費する移動力(px)
 export const STEP_UP_PX = 2; // 傾斜に関係なく乗り越えられる小さな段差（ドットのギザギザ対策）

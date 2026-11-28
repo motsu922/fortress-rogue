@@ -70,6 +70,7 @@ export type BattleCommand =
   | { type: 'weapon'; weaponId: WeaponId }
   | { type: 'face'; facing: 1 | -1 }
   | { type: 'move'; dir: -1 | 0 | 1 }
+  | { type: 'jump' }
   | { type: 'fire' }
   | { type: 'endTurn' };
 
@@ -113,6 +114,8 @@ export type BattleEvent =
       directTankId?: number;
     }
   | { type: 'projectileLost'; tick: number; projId: number; x: number; y: number }
+  | { type: 'jump'; tick: number; unitId: number; x: number; y: number; facing: 1 | -1 }
+  | { type: 'land'; tick: number; unitId: number; x: number; y: number; impact: number }
   | { type: 'bounce'; tick: number; projId: number; x: number; y: number; weaponId: WeaponId }
   | { type: 'chain'; tick: number; sourceId: number; targetId: number; x: number; y: number; tx: number; ty: number }
   | { type: 'damage'; tick: number; unitId: number; sourceId: number; amount: number; hitType: HitType; x: number; y: number; hpAfter: number }

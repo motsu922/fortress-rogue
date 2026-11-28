@@ -136,8 +136,10 @@ export class HudScene extends Phaser.Scene {
     };
     // 移動
     textJP(this, 20, PANEL_Y + 8, '移動', 14, COLORS.dim);
-    mkBtn(62, by + 6, 84, 84, '◀', () => this.bs.cmdMove(-1), { size: 30, onRelease: () => this.bs.cmdMove(0), silent: true }).setName('move-left');
-    mkBtn(154, by + 6, 84, 84, '▶', () => this.bs.cmdMove(1), { size: 30, onRelease: () => this.bs.cmdMove(0), silent: true }).setName('move-right');
+    mkBtn(50, by + 6, 70, 84, '◀', () => this.bs.cmdMove(-1), { size: 28, onRelease: () => this.bs.cmdMove(0), silent: true }).setName('move-left');
+    mkBtn(124, by + 6, 70, 84, '▶', () => this.bs.cmdMove(1), { size: 28, onRelease: () => this.bs.cmdMove(0), silent: true }).setName('move-right');
+    this.jumpBtn = mkBtn(190, by + 6, 56, 84, '↑', () => this.bs.cmdJump(), { size: 26, sub: 'JUMP', accent: COLORS.green });
+    this.jumpBtn.setName('jump');
     this.moveText = textPX(this, 108, PANEL_Y + 10, '', 9, COLORS.dim).setOrigin(0.5, 0);
     // 角度
     textJP(this, 222, PANEL_Y + 8, '角度', 14, COLORS.dim);
@@ -259,6 +261,7 @@ export class HudScene extends Phaser.Scene {
     this.cards.push({ name, hp, icon, x, y, w, tank: t });
   }
 
+  private jumpBtn!: NeonButton;
   private sliderReadout!: Phaser.GameObjects.Text;
   private sliderDragging = false;
 
@@ -422,6 +425,9 @@ export class HudScene extends Phaser.Scene {
         case 'Digit3':
           bs.cmdWeapon(2);
           break;
+        case 'KeyJ':
+          bs.cmdJump();
+          break;
         case 'KeyF':
           bs.cmdFlip();
           break;
@@ -554,6 +560,7 @@ export class HudScene extends Phaser.Scene {
 
     // 操作パネル
     for (const c of this.controls) c.setEnabled(mine);
+    this.jumpBtn.setEnabled(mine && this.bs.canJump);
     if (a) {
       const def = b.defOf(a);
       const human = b.tanks.find((t) => t.team === PLAYER_TEAM)!;

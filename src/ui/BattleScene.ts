@@ -4,7 +4,7 @@ import { audio } from '../audio/audio';
 import { simulateShot, spawnShot } from '../combat/shot';
 import { Battle, PLAYER_TEAM, barrelGeometry } from '../core/battle';
 import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/types';
-import { FIXED_DT, POWER_MAX, POWER_MIN } from '../data/balance';
+import { FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
 import { STAGES, getStage } from '../data/stages';
 import { BASE_TANKS } from '../data/tanks';
 import { limitBreakOf } from '../meta/collection';
@@ -197,6 +197,17 @@ export class BattleScene extends Phaser.Scene {
       audio.moveHum(dir !== 0);
       if (dir !== 0) this.manualPan = null;
     }
+  }
+  /** ジャンプできる状態か（地上・移動力が残っている） */
+  get canJump(): boolean {
+    const a = this.battle.active;
+    return !!a && this.isPlayerTurn && a.grounded && this.battle.defOf(a).moveRange - a.moveUsed >= JUMP_COST_PX;
+  }
+  cmdJump() {
+    if (!this.canJump) return;
+    audio.moveHum(false);
+    this.battle.apply({ type: 'move', dir: 0 });
+    this.battle.apply({ type: 'jump' });
   }
   cmdFlip() {
     const a = this.battle.active;
@@ -553,6 +564,19 @@ export class BattleScene extends Phaser.Scene {
         audio.explosion(Math.min(1, r / 45));
         if (e.generation === 0 && r > 30) this.hitStop = Math.max(this.hitStop, 45);
         this.focus = { x: e.x, y: e.y - 20, until: this.time.now + 700 };
+        break;
+      }
+      case 'jump': {
+        this.effects.jumpBurst(e.x, e.y);
+        audio.jump();
+        break;
+      }
+      case 'land': {
+        if (e.impact > 120) {
+          this.effects.landDust(e.x, e.y, Math.min(2, e.impact / 200));
+          audio.land(Math.min(1, e.impact / 300));
+          if (e.impact > 220) this.shake(2 + e.impact * 0.01, 120);
+        }
         break;
       }
       case 'bounce': {

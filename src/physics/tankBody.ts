@@ -17,6 +17,27 @@ export interface TankBody {
   slope: number; // 地面の傾き（ラジアン、描画用）
   halfSpan: number; // 支持判定に使う半幅
   fellOut: boolean;
+  /** 空中での水平速度（ジャンプ中のみ） */
+  vx?: number;
+  /** 胴体の高さ（ジャンプ時の天井・壁判定用） */
+  bodyH?: number;
+}
+
+/** 胴体（足元より上の範囲）が地形に食い込むか */
+function bodyBlocked(terrain: Terrain, x: number, y: number, half: number, h: number): boolean {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  for (let r = iy - h + 2; r <= iy - 3; r += 2) {
+    for (let c = ix - half; c <= ix + half; c++) if (terrain.isSolid(c, r)) return true;
+  }
+  return false;
+}
+
+/** ジャンプ開始（向いている方向へ放物線） */
+export function startJump(body: TankBody, facing: 1 | -1, vy: number, vx: number): void {
+  body.vy = -vy;
+  body.vx = facing * vx;
+  body.grounded = false;
 }
 
 const CLIMB_SCAN = 14;
@@ -62,7 +83,9 @@ export function updateSlope(body: TankBody, terrain: Terrain): void {
  */
 export function settleStep(body: TankBody, terrain: Terrain, dt: number): boolean {
   if (body.fellOut) return false;
-  if (hasSupport(terrain, body.x, body.y, body.halfSpan)) {
+  const vx = body.vx ?? 0;
+  const airborne = body.vy < 0 || vx !== 0 || !hasSupport(terrain, body.x, body.y, body.halfSpan);
+  if (!airborne) {
     if (!body.grounded) {
       body.grounded = true;
       body.vy = 0;
@@ -71,18 +94,57 @@ export function settleStep(body: TankBody, terrain: Terrain, dt: number): boolea
     return false;
   }
   body.grounded = false;
+  const h = body.bodyH ?? 14;
   body.vy = Math.min(TANK_FALL_MAX_SPEED, body.vy + TANK_FALL_GRAVITY * dt);
-  let remaining = body.vy * dt;
-  while (remaining > 0) {
-    const stepPx = Math.min(1, remaining);
-    body.y += stepPx;
-    remaining -= stepPx;
-    if (hasSupport(terrain, body.x, body.y, body.halfSpan)) {
-      body.y = Math.floor(body.y);
-      body.grounded = true;
-      body.vy = 0;
-      updateSlope(body, terrain);
-      break;
+  // 水平移動（ジャンプ中）：壁に当たったら水平速度を失う
+  if (vx !== 0) {
+    let rem = Math.abs(vx * dt);
+    const dir = Math.sign(vx);
+    while (rem > 0) {
+      const stepPx = Math.min(1, rem);
+      const nx = Math.max(body.halfSpan + 1, Math.min(terrain.width - body.halfSpan - 2, body.x + dir * stepPx));
+      if (nx === body.x || bodyBlocked(terrain, nx, body.y, body.halfSpan, h)) {
+        body.vx = 0;
+        break;
+      }
+      body.x = nx;
+      rem -= stepPx;
+    }
+  }
+  if (body.vy < 0) {
+    // 上昇：天井に当たったら止まる
+    let rem = -body.vy * dt;
+    while (rem > 0) {
+      const stepPx = Math.min(1, rem);
+      const ceil = Math.floor(body.y - stepPx) - h;
+      let hit = false;
+      for (let c = Math.floor(body.x) - body.halfSpan; c <= Math.floor(body.x) + body.halfSpan; c++) {
+        if (terrain.isSolid(c, ceil)) {
+          hit = true;
+          break;
+        }
+      }
+      if (hit) {
+        body.vy = 0;
+        break;
+      }
+      body.y -= stepPx;
+      rem -= stepPx;
+    }
+  } else {
+    let remaining = body.vy * dt;
+    while (remaining > 0) {
+      const stepPx = Math.min(1, remaining);
+      body.y += stepPx;
+      remaining -= stepPx;
+      if (hasSupport(terrain, body.x, body.y, body.halfSpan)) {
+        body.y = Math.floor(body.y);
+        body.grounded = true;
+        body.vy = 0;
+        body.vx = 0;
+        updateSlope(body, terrain);
+        break;
+      }
     }
   }
   if (body.y > terrain.height + OUT_OF_STAGE_MARGIN) {

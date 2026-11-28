@@ -140,6 +140,16 @@ class AudioEngine {
       this.noise(0.8, 9000, 0.25, 1, 4000, 'highpass', 0.05);
     }
   }
+  jump() {
+    if (!this.ok) return;
+    this.tone('square', 260, 760, 0.14, 0.08);
+    this.noise(0.12, 1200, 0.15, 0.7, 300);
+  }
+  land(power: number) {
+    if (!this.ok) return;
+    this.tone('sine', 120, 50, 0.18, 0.3 + power * 0.3);
+    this.noise(0.15, 900, 0.2 + power * 0.2, 0.7, 120);
+  }
   destroyed() {
     if (!this.ok) return;
     this.noise(1.4, 1200, 0.8, 0.4, 40);

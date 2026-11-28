@@ -57,6 +57,8 @@ export interface TankDef {
   rockBreaker?: boolean;
   /** 砲身の見た目 */
   barrelStyle: BarrelStyle;
+  /** ジャンプ力の倍率（既定1） */
+  jumpMult?: number;
   name: string;
   nameEn: string;
   role: string;
@@ -126,6 +128,7 @@ const BASE: Record<ChassisId, TankDef> = {
     delayMult: 1.22,
     initiative: 45,
     weapons: ['normal', 'howitzer', 'terrain'],
+    jumpMult: 0.85,
     trait: { name: '重装甲', text: '爆風・至近弾で受けるダメージ -20%' },
     blastTakenMult: 0.8,
     barrelStyle: 'thick',
@@ -153,6 +156,7 @@ const BASE: Record<ChassisId, TankDef> = {
     delayMult: 0.76,
     initiative: 0,
     weapons: ['normal', 'piercer', 'split'],
+    jumpMult: 1.15,
     trait: { name: '疾風', text: '移動によるディレイ増加が半分' },
     moveDelayMult: 0.5,
     barrelStyle: 'long',
