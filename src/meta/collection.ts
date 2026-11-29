@@ -23,7 +23,7 @@ export function newSave(): SaveData {
   return {
     version: 1,
     coins: GACHA.startCoins,
-    tanks: { storm: 1 },
+    tanks: { storm: 1, swordsman: 1 },
     pilots: { hal: 1 },
     pity: { pilot: 0, tank: 0 },
     selectedTank: 'storm',
@@ -44,6 +44,7 @@ export function sanitizeSave(raw: unknown): SaveData {
   const pilots: SaveData['pilots'] = {};
   for (const [k, v] of Object.entries(r.pilots ?? {})) if (k in PILOTS && num(v, 0) > 0) pilots[k as PilotId] = num(v, 0);
   if (!tanks.storm) tanks.storm = 1;
+  if (!tanks.swordsman) tanks.swordsman = 1;
   if (!pilots.hal) pilots.hal = 1;
   const selectedTank = r.selectedTank && tanks[r.selectedTank] ? r.selectedTank : 'storm';
   const selectedPilot = r.selectedPilot && pilots[r.selectedPilot] ? r.selectedPilot : 'hal';

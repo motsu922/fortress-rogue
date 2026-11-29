@@ -144,6 +144,20 @@ function drawPhantom(p: PixelCanvas, c: TeamPalette, frame: number) {
   p.rect(20, 16, 3, 2, c.accent);
 }
 
+function drawSwordsman(p: PixelCanvas, c: TeamPalette, frame: number) {
+  p.round(15, 4, 11, 8, c.light);
+  p.rect(17, 4, 7, 1, c.hi);
+  p.rect(20, 8, 6, 2, c.accent);
+  p.round(14, 11, 11, 10, c.mid);
+  p.rect(14, 12, 4, 8, c.dark);
+  p.rect(18, 13, 6, 2, c.light);
+  p.rect(15, 19, 10, 2, c.accent);
+  p.rect(15 - frame, 21, 4, 6, c.dark);
+  p.rect(21 + frame, 21, 4, 6, c.mid);
+  p.rect(14 - frame, 26, 6, 2, METAL_DARK);
+  p.rect(21 + frame, 26, 6, 2, METAL);
+}
+
 const DRAWERS: Record<ChassisId, (p: PixelCanvas, c: TeamPalette, frame: number) => void> = {
   storm: drawStorm,
   vulcan: drawVulcan,
@@ -183,27 +197,36 @@ export function generateTankTextures(): GeneratedTexture[] {
     const id = def.id;
     const chassis = def.chassis;
     const palettes: TeamPalette[] = def.palette ? [def.palette, TEAM_PALETTES[1], TEAM_PALETTES[2]] : TEAM_PALETTES;
+    const drawBody = def.sword ? drawSwordsman : DRAWERS[chassis];
     palettes.forEach((pal, team) => {
       for (const frame of [0, 1] as const) {
         const p = new PixelCanvas(TANK_W, TANK_H);
-        DRAWERS[chassis](p, pal, frame);
+        drawBody(p, pal, frame);
         p.outline();
         out.push({ key: tankTextureKey(id, team, frame), canvas: p.toCanvas() });
       }
       // 撃破後の残骸
       const w = new PixelCanvas(TANK_W, TANK_H);
-      DRAWERS[chassis](w, pal, 0);
+      drawBody(w, pal, 0);
       w.outline();
       w.map((c) => (c === OUTLINE ? c : darken(c, 0.32)));
       for (let i = 0; i < 18; i++) w.set(8 + ((i * 7) % 24), 12 + ((i * 5) % 12), w.get(8 + ((i * 7) % 24), 12 + ((i * 5) % 12)) ? '#1a120e' : null);
       out.push({ key: tankTextureKey(id, team, 'wreck'), canvas: w.toCanvas() });
       // 砲身
-      const b = BARREL[chassis];
+      const b = def.sword ? { len: def.barrel.length, thick: 5 } : BARREL[chassis];
       const bp = new PixelCanvas(b.len + 2, b.thick + 2);
-      bp.rect(1, 1, b.len, b.thick, METAL);
-      bp.hline(1, b.len, 1, METAL_HI);
-      if (b.thick > 2) bp.hline(1, b.len, b.thick, METAL_DARK);
-      bp.rect(b.len - 2, 1, 2, b.thick, pal.light); // 砲口リング
+      if (def.sword) {
+        bp.rect(1, 3, 4, 1, pal.accent);
+        bp.rect(4, 1, 2, 5, pal.dark);
+        bp.rect(6, 2, b.len - 7, 3, METAL);
+        bp.hline(6, b.len, 2, METAL_HI);
+        bp.set(b.len - 1, 3, METAL_HI);
+      } else {
+        bp.rect(1, 1, b.len, b.thick, METAL);
+        bp.hline(1, b.len, 1, METAL_HI);
+        if (b.thick > 2) bp.hline(1, b.len, b.thick, METAL_DARK);
+        bp.rect(b.len - 2, 1, 2, b.thick, pal.light);
+      }
       bp.outline();
       out.push({ key: barrelTextureKey(id, team), canvas: bp.toCanvas() });
     });

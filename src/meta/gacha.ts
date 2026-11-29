@@ -20,7 +20,7 @@ export interface PullResult {
 }
 
 export function poolOf(banner: BannerId): { id: TankId | PilotId; rarity: Rarity }[] {
-  return banner === 'pilot' ? PILOT_LIST.map((p) => ({ id: p.id, rarity: p.rarity })) : TANK_LIST.map((t) => ({ id: t.id, rarity: t.rarity }));
+  return banner === 'pilot' ? PILOT_LIST.map((p) => ({ id: p.id, rarity: p.rarity })) : TANK_LIST.filter((t) => !t.sword).map((t) => ({ id: t.id, rarity: t.rarity }));
 }
 
 function rollRarity(rng: Rng, minSR: boolean): Rarity {

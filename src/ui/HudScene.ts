@@ -47,6 +47,8 @@ export class HudScene extends Phaser.Scene {
   private miniVersion = -1;
   private perfText!: Phaser.GameObjects.Text;
   private pauseLayer: Phaser.GameObjects.Container | null = null;
+  private slashButton: NeonButton | null = null;
+  private staminaText: Phaser.GameObjects.Text | null = null;
   private powerDrag = false;
   private offscreen: Phaser.GameObjects.Text[] = [];
 
@@ -60,6 +62,8 @@ export class HudScene extends Phaser.Scene {
     this.orderIcons = [];
     this.controls = [];
     this.weaponBtns = [];
+    this.slashButton = null;
+    this.staminaText = null;
     this.floats = [];
     this.miniVersion = -1;
     this.pauseLayer = null;
@@ -89,6 +93,7 @@ export class HudScene extends Phaser.Scene {
     this.g.lineBetween(0, 64, 1280, 64);
 
     const player = b.tanks.find((t) => t.team === PLAYER_TEAM)!;
+    const sword = b.defOf(player).sword;
     const enemies = b.tanks.filter((t) => t.team !== PLAYER_TEAM);
     this.addCard(player, 10, 6, 400);
     enemies.forEach((e, i) => {
@@ -142,7 +147,7 @@ export class HudScene extends Phaser.Scene {
       mkBtn(476, by + 30, 64, 60, '－', () => this.bs.cmdPower(-1), { size: 26, repeat: true, accent: COLORS.yellow }).setName('power-down');
       mkBtn(756, by + 30, 64, 60, '＋', () => this.bs.cmdPower(1), { size: 26, repeat: true, accent: COLORS.yellow }).setName('power-up');
     } else {
-      textJP(this, 616, by + 14, '発射ボタン（Space）を長押しで溜めて、離して発射', 14, COLORS.yellow).setOrigin(0.5, 0);
+      textJP(this, 616, by + 14, sword ? '飛び込み（Space）を長押しして溜める' : '発射ボタン（Space）を長押しで溜めて、離して発射', 14, COLORS.yellow).setOrigin(0.5, 0);
     }
     this.lastShotText = textJP(this, 616, by + 42, '', 13, COLORS.dim).setOrigin(0.5, 0);
     const pz = this.add.zone(616, PANEL_Y + 52, 300, 40);
@@ -159,7 +164,14 @@ export class HudScene extends Phaser.Scene {
     pz.on('pointerup', () => (this.powerDrag = false));
     pz.on('pointerout', () => (this.powerDrag = false));
     // 武器
-    textJP(this, 828, PANEL_Y + 8, '武器', 14, COLORS.dim);
+    if (sword) {
+      this.staminaText = textJP(this, 828, PANEL_Y + 8, '', 14, COLORS.dim);
+      this.slashButton = mkBtn(953, by + 12, 254, 84, '斬撃', () => this.bs.cmdSlash(), {
+        size: 26, accent: COLORS.cyan, sub: `R  /  ST -${sword.slashCost}`,
+      }).setName('slash');
+    } else {
+      textJP(this, 828, PANEL_Y + 8, '武器', 14, COLORS.dim);
+    }
     const player0 = player;
     TANKS[player0.defId].weapons.forEach((wid, i) => {
       const w = WEAPONS[wid];
@@ -173,9 +185,9 @@ export class HudScene extends Phaser.Scene {
       this.weaponBtns.push(btn);
     });
     // 発射・ターン終了
-    this.fire = mkBtn(1172, by - 10, 176, 92, '発射', () => this.bs.firePress(), {
+    this.fire = mkBtn(1172, by - 10, 176, 92, sword ? '飛び込み' : '発射', () => this.bs.firePress(), {
       size: 32,
-      sub: charge ? 'HOLD → RELEASE' : 'FIRE',
+      sub: charge ? 'HOLD → RELEASE' : sword ? 'SPACE' : 'FIRE',
       accent: COLORS.red,
       fill: 0x3a1020,
       onRelease: () => this.bs.fireRelease(),
@@ -304,6 +316,9 @@ export class HudScene extends Phaser.Scene {
         case 'Space':
           if (!ev.repeat) bs.firePress();
           break;
+        case 'KeyR':
+          if (!ev.repeat) bs.cmdSlash();
+          break;
         case 'Enter':
           bs.cmdEndTurn();
           break;
@@ -429,11 +444,21 @@ export class HudScene extends Phaser.Scene {
     });
 
     // 操作パネル
-    for (const c of this.controls) c.setEnabled(mine);
+    for (const c of this.controls) {
+      if (c !== this.fire && c !== this.slashButton) c.setEnabled(mine);
+    }
+    this.fire.setEnabled(this.bs.canFire);
+    if (b.phase === 'leaping' && a?.controller === 'human') this.statusText.setText('飛び込み中');
     if (a) {
       const def = b.defOf(a);
       const human = b.tanks.find((t) => t.team === PLAYER_TEAM)!;
       const shown = mine ? a : human;
+      const sword = b.defOf(human).sword;
+      if (sword) {
+        this.staminaText?.setText(`スタミナ ${human.stamina} / ${sword.stamina}`);
+        drawBar(g, 828, PANEL_Y + 28, 250, 10, human.stamina / sword.stamina, COLORS.cyan);
+        this.slashButton?.setEnabled(mine && human.grounded && human.stamina >= sword.slashCost && !this.bs.charge);
+      }
       this.angleText.setText(`${Number.isInteger(shown.angle) ? shown.angle : shown.angle.toFixed(1)}°`);
       const charging = mine ? this.bs.charge : null;
       const power = charging ? charging.power : shown.power;

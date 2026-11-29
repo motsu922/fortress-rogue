@@ -3,6 +3,7 @@ import type { WeaponId } from './weapons';
 export type ChassisId = 'storm' | 'vulcan' | 'phantom';
 export type TankId =
   | ChassisId
+  | 'swordsman'
   | 'storm_blaze'
   | 'vulcan_titan'
   | 'phantom_mirage'
@@ -46,6 +47,7 @@ export interface TankDef {
   description: string;
   maxHp: number;
   firepower: number; // 与ダメージ倍率
+  sword?: { stamina: number; slashCost: number; reach: number; launchSpeed: number };
   armor: number; // 被ダメージ倍率（1未満で軽減）
   craterMult: number; // 地形破壊半径倍率
   moveRange: number; // 1行動あたりの移動可能距離(px)
@@ -229,6 +231,21 @@ const VARIANTS: TankDef[] = [
 export const TANKS: Record<TankId, TankDef> = {
   ...BASE,
   ...Object.fromEntries(VARIANTS.map((v) => [v.id, v])),
+  swordsman: variant('phantom', {
+    id: 'swordsman',
+    name: '剣士',
+    nameEn: 'SWORDSMAN',
+    rarity: 'R',
+    role: '近接型',
+    description: '角度とパワーを決めて飛び込み、目の前の敵を斬る。受けるダメージは常に半分。',
+    maxHp: 820,
+    armor: 0.5,
+    sword: { stamina: 100, slashCost: 25, reach: 30, launchSpeed: 570 },
+    weapons: [],
+    hitbox: { w: 12, h: 23 },
+    weakPoints: [],
+    barrel: { pivotX: 4, pivotY: -11, length: 16 },
+  }),
 } as Record<TankId, TankDef>;
 
 export const TANK_LIST: TankDef[] = Object.values(TANKS);

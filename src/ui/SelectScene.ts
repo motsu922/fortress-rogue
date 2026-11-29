@@ -55,8 +55,8 @@ export class SelectScene extends Phaser.Scene {
     // 機体（3x3）
     textJP(this, 24, 78, '機体', 15, COLORS.dim);
     TANK_LIST.forEach((def, i) => {
-      const x = 24 + (i % 3) * 160;
-      const y = 98 + Math.floor(i / 3) * 106;
+      const x = def.sword ? 1104 : 24 + (i % 3) * 160;
+      const y = def.sword ? 424 : 98 + Math.floor(i / 3) * 106;
       const g = this.add.graphics();
       this.tankCards.push({ g, id: def.id, x, y });
       const owned = !!save.tanks[def.id];
@@ -270,9 +270,14 @@ export class SelectScene extends Phaser.Scene {
     row(1, '火力', `×${fmt(tank.firepower)}`, `×${fmt(eff.firepower)}`, eff.firepower > tank.firepower + 1e-9);
     row(2, '移動力', `${tank.moveRange}px`, `${eff.moveRange}px`, eff.moveRange > tank.moveRange);
     row(3, 'ディレイ', `×${fmt(tank.delayMult)}`, `×${fmt(eff.delayMult)}`, false, eff.delayMult < tank.delayMult - 1e-9);
-    row(4, '地形破壊', `×${fmt(tank.craterMult)}`, `×${fmt(eff.craterMult)}`, eff.craterMult > tank.craterMult + 1e-9);
+    if (tank.sword) row(4, '被ダメージ', '50%', '50%', false);
+    else row(4, '地形破壊', `×${fmt(tank.craterMult)}`, `×${fmt(eff.craterMult)}`, eff.craterMult > tank.craterMult + 1e-9);
     const wy = y0 + 200;
-    d.add(textJP(this, sx, wy, '使用可能武器（ディレイ）', 13, COLORS.dim));
+    d.add(textJP(this, sx, wy, tank.sword ? '行動' : '使用可能武器（ディレイ）', 13, COLORS.dim));
+    if (tank.sword) {
+      d.add(textJP(this, sx, wy + 22, '飛び込み　ターンに1回', 14, COLORS.text));
+      d.add(textJP(this, sx, wy + 44, `斬撃　スタミナ ${tank.sword.slashCost} 消費`, 14, COLORS.text));
+    }
     tank.weapons.forEach((wid, k) => {
       const w = WEAPONS[wid];
       d.add(textJP(this, sx, wy + 22 + k * 22, w.name, 14, COLORS.text));

@@ -1,7 +1,8 @@
+import type { HitType } from '../combat/damage';
 import { computeHit } from '../combat/damage';
 import { effectiveTankDef } from '../combat/loadout';
 import { advanceProjectiles } from '../combat/shot';
-import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, POWER_MAX, POWER_MIN, WIND_MAX, WIND_MAX_CHANGE } from '../data/balance';
+import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, LEAP_ANGLE_MIN, POWER_MAX, POWER_MIN, WIND_MAX, WIND_MAX_CHANGE } from '../data/balance';
 import { DEFAULT_DELAYS } from '../data/delays';
 import type { DelayTable } from '../data/delays';
 import { DEFAULT_HIT } from '../data/hit';
@@ -12,6 +13,8 @@ import { TANKS } from '../data/tanks';
 import type { TankDef } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import type { WeaponDef } from '../data/weapons';
+import { startLeap, stepLeap } from '../physics/leap';
+import type { LeapBody } from '../physics/leap';
 import { launchVelocity } from '../physics/projectile';
 import type { Collision, HitboxView, PhysicsEnv, Projectile } from '../physics/projectile';
 import { dropToGround, moveStep, settleStep } from '../physics/tankBody';
@@ -85,6 +88,7 @@ export class Battle {
   private projSeq = 1;
   private actSeq = 0;
   private settleTicks = 0;
+  private leap: LeapBody | null = null;
   private actionFired = false;
   private actionHitEnemy = false;
 
@@ -120,13 +124,15 @@ export class Battle {
         facing: x < W / 2 ? 1 : -1,
         angle: 45,
         power: 60,
-        weaponId: def.weapons[0],
+        weaponId: def.weapons[0] ?? 'normal',
         hp: def.maxHp,
         maxHp: def.maxHp,
         alive: true,
         nextTime: def.initiative + this.rng.int(0, 9),
         lastActSeq: 0,
         moveUsed: 0,
+        stamina: 0,
+        launched: false,
         stats: { damageDealt: 0, damageTaken: 0, shots: 0, hits: 0, perfectHits: 0, terrainDestroyed: 0, kills: 0 },
       };
       dropToGround(t, this.terrain);
@@ -185,7 +191,7 @@ export class Battle {
     const def = this.defOf(t);
     switch (cmd.type) {
       case 'aim':
-        t.angle = Math.round(Math.max(ANGLE_MIN, Math.min(ANGLE_MAX, cmd.angle)) * 10) / 10;
+        t.angle = Math.round(Math.max(def.sword ? LEAP_ANGLE_MIN : ANGLE_MIN, Math.min(ANGLE_MAX, cmd.angle)) * 10) / 10;
         break;
       case 'power':
         t.power = Math.round(Math.max(POWER_MIN, Math.min(POWER_MAX, cmd.power)) * 10) / 10;
@@ -203,17 +209,64 @@ export class Battle {
         break;
       case 'fire':
         if (!t.grounded) return false;
-        this.fire(t);
+        if (def.sword) {
+          if (t.launched) return false;
+          this.leap = startLeap(t, t.angle, t.power, t.facing, def.sword.launchSpeed);
+          t.launched = true;
+          t.lastShot = { angle: t.angle, power: t.power };
+          t.grounded = false;
+          this.moveInput = 0;
+          this.actionFired = true;
+          this.phase = 'leaping';
+          this.emit({ type: 'leap', tick: this.tick, unitId: t.id });
+        } else this.fire(t);
+        break;
+      case 'slash':
+        if (!def.sword || !t.grounded || t.stamina < def.sword.slashCost) return false;
+        this.slash(t, def.sword);
         break;
       case 'endTurn':
         this.moveInput = 0;
-        this.actionFired = false;
         this.phase = 'settling';
         this.settleTicks = MIN_SETTLE_TICKS;
         break;
     }
     this.commandLog.push({ tick: this.tick, unitId: t.id, cmd });
     return true;
+  }
+
+  slashTargets(t: TankState): TankState[] {
+    const def = this.defOf(t);
+    if (!def.sword) return [];
+    const y = t.y - def.hitbox.h / 2;
+    const reach = def.sword.reach;
+    return this.enemiesOf(t).filter((enemy) => {
+      const forward = (enemy.x - t.x) * t.facing;
+      const edge = Math.max(0, forward - this.defOf(enemy).hitbox.w / 2);
+      if (forward <= 0 || edge > reach) return false;
+      if (y < enemy.y - this.defOf(enemy).hitbox.h || y >= enemy.y) return false;
+      for (let d = 0; d <= edge; d++) {
+        if (this.terrain.isSolid(t.x + d * t.facing, y)) return false;
+      }
+      return !this.terrain.isSolid(t.x + edge * t.facing, y);
+    });
+  }
+
+  private slash(t: TankState, sword: NonNullable<TankDef['sword']>): void {
+    t.stamina -= sword.slashCost;
+    this.actionFired = true;
+    this.actionHitEnemy = false;
+    this.moveInput = 0;
+    t.stats.shots++;
+    this.emit({ type: 'slash', tick: this.tick, unitId: t.id, facing: t.facing, reach: sword.reach });
+    for (const enemy of this.slashTargets(t)) {
+      const damage = Math.round(enemy.maxHp * this.defOf(enemy).armor);
+      this.dealDamage(enemy, t, damage, 'direct', enemy.x, t.y - this.defOf(t).hitbox.h / 2);
+    }
+    if (this.enemiesOf(t).length === 0) {
+      this.phase = 'settling';
+      this.settleTicks = 0;
+    }
   }
 
   private fire(t: TankState): void {
@@ -261,9 +314,20 @@ export class Battle {
     }
     for (const t of this.tanks) {
       if (!t.alive) continue;
+      if (t === a && this.leap) continue;
       if (settleStep(t, this.terrain, FIXED_DT)) this.destroy(t, 'fall');
     }
-    if (this.phase === 'flight') {
+    if (a && this.leap) {
+      const body = this.leap;
+      stepLeap(body, this.terrain, this.defOf(a).hitbox.h);
+      Object.assign(a, { x: body.x, y: body.y, vy: body.vy, grounded: body.grounded, slope: body.slope, fellOut: body.fellOut });
+      if (a.fellOut) this.destroy(a, 'fall');
+      if (a.grounded || !a.alive) {
+        this.leap = null;
+        this.phase = a.alive ? 'aiming' : 'settling';
+        this.settleTicks = 0;
+      }
+    } else if (this.phase === 'flight') {
       const env = this.env();
       const res = advanceProjectiles(this.projectiles, env, () => this.projSeq++);
       for (const s of res.spawned) {
@@ -326,21 +390,25 @@ export class Battle {
         this.hitTableFor(owner),
       );
       if (!r) continue;
-      t.hp = Math.max(0, t.hp - r.damage);
-      t.stats.damageTaken += r.damage;
-      if (t.team !== owner.team) {
-        owner.stats.damageDealt += r.damage;
-        if (r.hitType === 'weak') owner.stats.perfectHits++;
-        if (!this.actionHitEnemy) {
-          this.actionHitEnemy = true;
-          owner.stats.hits++;
-        }
+      this.dealDamage(t, owner, r.damage, r.hitType, col.x, col.y);
+    }
+  }
+
+  private dealDamage(t: TankState, owner: TankState, amount: number, hitType: HitType, x: number, y: number): void {
+    t.hp = Math.max(0, t.hp - amount);
+    t.stats.damageTaken += amount;
+    if (t.team !== owner.team) {
+      owner.stats.damageDealt += amount;
+      if (hitType === 'weak') owner.stats.perfectHits++;
+      if (!this.actionHitEnemy) {
+        this.actionHitEnemy = true;
+        owner.stats.hits++;
       }
-      this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount: r.damage, hitType: r.hitType, x: col.x, y: col.y, hpAfter: t.hp });
-      if (t.hp <= 0) {
-        if (t.team !== owner.team) owner.stats.kills++;
-        this.destroy(t, 'hp');
-      }
+    }
+    this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount, hitType, x, y, hpAfter: t.hp });
+    if (t.hp <= 0) {
+      if (t.team !== owner.team) owner.stats.kills++;
+      this.destroy(t, 'hp');
     }
   }
 
@@ -388,6 +456,8 @@ export class Battle {
     }
     const t = this.tanks[next.id];
     t.moveUsed = 0;
+    t.stamina = this.defOf(t).sword?.stamina ?? 0;
+    t.launched = false;
     this.moveInput = 0;
     this.actionFired = false;
     this.phase = 'aiming';
@@ -410,8 +480,9 @@ export class Battle {
   stateHash(): string {
     const parts: (string | number)[] = [this.tick, this.turn, this.wind, this.phase, this.terrain.hash()];
     for (const t of this.tanks) {
-      parts.push(t.x.toFixed(3), t.y.toFixed(3), t.hp, t.alive ? 1 : 0, t.nextTime);
+      parts.push(t.x.toFixed(3), t.y.toFixed(3), t.hp, t.alive ? 1 : 0, t.nextTime, t.stamina, t.launched ? 1 : 0);
     }
+    if (this.leap) parts.push(this.leap.vx, this.leap.vy);
     return parts.join('|');
   }
 

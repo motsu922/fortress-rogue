@@ -11,6 +11,7 @@ import { save } from '../meta/store';
 import type { TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import { Effects } from '../effects/effects';
+import { startLeap, stepLeap } from '../physics/leap';
 import { launchVelocity } from '../physics/projectile';
 import type { Projectile } from '../physics/projectile';
 import { TerrainPainter } from '../rendering/terrainRenderer';
@@ -212,10 +213,15 @@ export class BattleScene extends Phaser.Scene {
     return settings.powerMode === 'charge';
   }
 
+  get canFire() {
+    const a = this.battle.active;
+    return this.isPlayerTurn && !!a?.grounded && !a.launched;
+  }
+
   /** 発射ボタンを押した：数値指定なら即発射、溜め撃ちなら溜め開始 */
   firePress() {
+    if (!this.canFire || this.charge) return;
     if (!this.chargeMode) return this.cmdFire();
-    if (!this.isPlayerTurn || this.charge || !this.battle.active?.grounded) return;
     this.cmdMove(0);
     this.charge = { power: POWER_MIN };
     audio.charge(POWER_MIN);
@@ -251,6 +257,11 @@ export class BattleScene extends Phaser.Scene {
     this.battle.apply({ type: 'move', dir: 0 });
     this.battle.apply({ type: 'fire' });
   }
+  cmdSlash() {
+    if (!this.isPlayerTurn || this.charge) return;
+    if (this.battle.apply({ type: 'slash' })) audio.moveHum(false);
+  }
+
   cmdEndTurn() {
     if (!this.isPlayerTurn) return;
     audio.moveHum(false);
@@ -353,7 +364,9 @@ export class BattleScene extends Phaser.Scene {
     g.clear();
     const a = this.battle.active;
     if (!a || !this.isPlayerTurn) return;
-    const geo = barrelGeometry(a);
+    const def = this.battle.defOf(a);
+    if (a.launched) return;
+    const geo = def.sword ? { muzzleX: a.x, muzzleY: a.y - def.hitbox.h / 2 } : barrelGeometry(a);
     const ang = (a.angle * Math.PI) / 180;
     const dx = Math.cos(ang) * a.facing;
     const dy = -Math.sin(ang);
@@ -366,10 +379,20 @@ export class BattleScene extends Phaser.Scene {
     const key = `${a.x.toFixed(1)}|${a.y}|${a.angle}|${a.power}|${a.weaponId}|${a.facing}|${this.battle.wind}|${this.terrainVersion}`;
     if (key !== this.predictionKey) {
       this.predictionKey = key;
-      const w = WEAPONS[a.weaponId];
-      const v = launchVelocity(w, a.angle, a.power, a.facing);
-      const p: Projectile = { id: 1, ownerId: a.id, weaponId: w.id, generation: 0, x: geo.muzzleX, y: geo.muzzleY, vx: v.vx, vy: v.vy, t: 0, prevVy: v.vy, warhead: w.warhead, alive: true };
-      this.predictionPaths = simulateShot(this.battle.env(), p, true, 4).paths;
+      if (def.sword) {
+        const body = startLeap(a, a.angle, a.power, a.facing, def.sword.launchSpeed);
+        const path: { x: number; y: number }[] = [];
+        for (let i = 0; !body.grounded && !body.fellOut; i++) {
+          stepLeap(body, this.battle.terrain, def.hitbox.h);
+          if (i % 4 === 0 || body.grounded) path.push({ x: body.x, y: body.y - def.hitbox.h / 2 });
+        }
+        this.predictionPaths = [path];
+      } else {
+        const w = WEAPONS[a.weaponId];
+        const v = launchVelocity(w, a.angle, a.power, a.facing);
+        const p: Projectile = { id: 1, ownerId: a.id, weaponId: w.id, generation: 0, x: geo.muzzleX, y: geo.muzzleY, vx: v.vx, vy: v.vy, t: 0, prevVy: v.vy, warhead: w.warhead, alive: true };
+        this.predictionPaths = simulateShot(this.battle.env(), p, true, 4).paths;
+      }
     }
     for (const path of this.predictionPaths) {
       path.forEach((pt, i) => {
@@ -458,6 +481,26 @@ export class BattleScene extends Phaser.Scene {
         audio.turn(t.controller === 'human');
         if (t.controller !== 'human') this.ai.begin(t.id);
         this.events.emit('turnStart', e);
+        break;
+      }
+      case 'leap':
+        this.manualPan = null;
+        this.focus = null;
+        audio.moveHum(false);
+        audio.slash();
+        break;
+      case 'slash': {
+        const t = this.tank(e.unitId);
+        this.views[e.unitId].slash();
+        audio.slash();
+        const y = t.y - this.battle.defOf(t).hitbox.h / 2;
+        const arc = this.add.graphics().setDepth(22);
+        arc.lineStyle(2, 0xc9ffff, 0.9);
+        arc.beginPath();
+        const a = e.facing > 0 ? 0 : Math.PI;
+        arc.arc(t.x, y, e.reach, a - 0.55, a + 0.55);
+        arc.strokePath();
+        this.tweens.add({ targets: arc, alpha: 0, duration: 220, onComplete: () => arc.destroy() });
         break;
       }
       case 'fire': {

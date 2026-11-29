@@ -18,6 +18,7 @@ export class TankView {
   private recoil = 0;
   private kick = 0;
   private flash = 0;
+  private swing = 0;
   private wrecked = false;
   private shownHp: number;
   moving = false;
@@ -42,6 +43,10 @@ export class TankView {
   fire() {
     this.recoil = 4;
     this.kick = 1;
+  }
+
+  slash() {
+    this.swing = 0.22;
   }
 
   hit() {
@@ -85,7 +90,10 @@ export class TankView {
     }
     if (!this.wrecked) {
       const g = barrelGeometry(s, def);
-      const a = (s.angle * Math.PI) / 180;
+      this.swing = Math.max(0, this.swing - dt);
+      const a = def.sword
+        ? (this.swing > 0 ? 2 * this.swing / 0.22 - 0.7 : 0.55)
+        : (s.angle * Math.PI) / 180;
       const rx = -Math.cos(a) * s.facing * this.recoil;
       const ry = Math.sin(a) * this.recoil;
       this.barrel.setPosition(Math.round(g.pivotX + rx) + kx, Math.round(g.pivotY + ry) + bob);
