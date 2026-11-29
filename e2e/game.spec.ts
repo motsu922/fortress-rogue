@@ -209,12 +209,13 @@ test('剣士を選び、飛び込み後に同じターンで斬撃できる', as
     return b.tanks[0].launched && b.tanks[0].grounded;
   });
   await expect.poll(leapt).toBe(true);
-  await tapLogical(page, 953, 650);
-  await page.keyboard.press('r');
   const stamina = () => page.evaluate(() => {
     const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
     return b.tanks[0].stamina;
   });
+  await tapLogical(page, 953, 650);
+  await expect.poll(stamina).toBe(75);
+  await page.keyboard.press('KeyR');
   await expect.poll(stamina).toBe(50);
   expect((await snap(page))!.turn).toBe(before);
 });
