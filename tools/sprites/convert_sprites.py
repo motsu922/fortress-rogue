@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / 'art' / 'source'
@@ -42,6 +42,10 @@ ANIMS = ['idle', 'walk', 'aim', 'attack', 'hit', 'death']
 DEFAULT_FRAMES = {'idle': 4, 'walk': 4, 'aim': 4, 'attack': 8, 'hit': 3, 'death': 4}
 DEFAULT_FPS = {'idle': 6, 'walk': 10, 'aim': 10, 'attack': 18, 'hit': 12, 'death': 8}
 SCALE = 0.5  # 表示倍率（ズーム2倍で1ドット＝画面1px）
+# 小さく・ぼやけた原画（ゲームの大きさより原画のほうが小さい／ほぼ同じ）は、ドット絵として描き直す：1ドットを1.5倍の大きさにして（表示倍率 ×1.5）、
+# 多数決の縮小と輪郭で、くっきりさせる。大きくくっきりした原画は、従来どおり（なめらかに縮小して減色）の細かいドット
+PIXELIZE_K = 1.5
+PIXELIZE_IF = 0.6  # 従来の倍率で、原画を 0.6〜1.0 倍で使う（＝原画が小さくぼやけている）ときに描き直す。拡大が要る大きな絵（ボス）は従来どおり
 
 # 職業ID（ゲーム内部ID）→ 素材。strip は横一列の原画（frames コマ）
 CLASSES: dict[str, dict] = {
@@ -323,7 +327,7 @@ GRID2 = {
         ('medic', 1068, 6),
         ('commander', 950, 4),
     ],
-    'archer_height': 69,
+    'archer_height': 46,
 }
 # 一覧シートに無い職業は、剣士（赤いフード・剣）の行を色替えして作る：職業ID → (色相°, 彩度, 明るさの倍率)
 RECOLOR: dict[str, tuple[float, float, float]] = {}  # 盗賊は専用の絵（thief_v2.png）を収録したので色替えは不要
@@ -424,9 +428,8 @@ def frames_grid_v2(report: dict) -> dict[str, dict[str, list[np.ndarray]]]:
     report['grid_scale'] = round(f, 4)
     out: dict[str, dict[str, list[np.ndarray]]] = {}
     for cid, anims in raw.items():
-        scaled = {a: [upscale(fr, f) for fr in fs] for a, fs in anims.items()}
-        pal = build_palette([fr for fs in scaled.values() for fr in fs])
-        out[cid] = {a: [clean(posterize(fr, pal)) for fr in fs] for a, fs in scaled.items()}
+        pal, cols = unit_palette([fr for fs in anims.values() for fr in fs])
+        out[cid] = {a: [clean(pixelize(fr, f, pal, cols)) for fr in fs] for a, fs in anims.items()}
     return out
 
 
@@ -448,6 +451,72 @@ def posterize(im: np.ndarray, pal: Image.Image) -> np.ndarray:
     out[..., :3] = colors[np.minimum(idx, len(colors) - 1)]
     out[..., 3] = np.where(opaque, 255, 0)
     out[~opaque, :3] = 0
+    return out
+
+
+# ---------- ドット絵として描き直す（ぼやけた原画をくっきりさせる） ----------
+OUTLINE = (28, 18, 30)
+PIXEL_COLORS = 32
+
+
+def unit_palette(frames: list[np.ndarray]) -> tuple[Image.Image, np.ndarray]:
+    """1体ぶんの全コマで共通のパレット（コマごとに色がちらつかないように）"""
+    px = np.concatenate([f[f[..., 3] >= ALPHA_CUT][:, :3] for f in frames if (f[..., 3] >= ALPHA_CUT).any()])
+    if len(px) > 300_000:
+        px = px[:: len(px) // 300_000]
+    pal = Image.fromarray(px.reshape(1, -1, 3).astype(np.uint8), 'RGB').quantize(colors=PIXEL_COLORS, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    cols = np.array(pal.getpalette()[: PIXEL_COLORS * 3], dtype=np.uint8).reshape(-1, 3)
+    return pal, cols
+
+
+def pixelize(im: np.ndarray, f: float, pal: Image.Image, cols: np.ndarray, outline: bool = True) -> np.ndarray:
+    """原画を f 倍のドット絵にする。
+    1) 少しだけ輪郭を立てる（アンシャープ）  2) 共通パレットへ減色  3) 縮小先の1ドットに入る原画の範囲で、いちばん多い色を選ぶ（混色しない）
+    4) 外側に1ドットの濃い輪郭を足す。なめらかに縮小してから減色する方法より、ぼやけずに輪郭がくっきりする"""
+    if f > 1:  # 拡大が必要なとき（小さな原画）は最近傍で整数倍まで上げてから縮める
+        n = int(np.ceil(f))
+        im = np.array(Image.fromarray(im, 'RGBA').resize((im.shape[1] * n, im.shape[0] * n), Image.Resampling.NEAREST))
+        f /= n
+    if f < 0.5:  # 大きく縮める（細かく描かれた大きな原画）：まず目標の2倍までなめらかに縮め、2×2の多数決で仕上げる
+        im = upscale(im, 2 * f)
+        f = 0.5
+    sharp = np.array(Image.fromarray(im, 'RGBA').filter(ImageFilter.UnsharpMask(radius=1.2, percent=110, threshold=2)))
+    sharp[..., 3] = im[..., 3]
+    op = sharp[..., 3] >= ALPHA_CUT
+    idx = np.array(Image.fromarray(sharp[..., :3], 'RGB').quantize(palette=pal, dither=Image.Dither.NONE)).astype(np.int32)
+    idx[~op] = -1
+    h, w = op.shape
+    oh, ow = max(1, int(round(h * f))), max(2, int(round(w * f / 2)) * 2)
+    ys = (np.arange(oh + 1) * (h / oh)).astype(int)
+    xs = (np.arange(ow + 1) * (w / ow)).astype(int)
+    out = np.zeros((oh, ow, 4), dtype=np.uint8)
+    n = len(cols)
+    for y in range(oh):
+        for x in range(ow):
+            b = idx[ys[y] : max(ys[y] + 1, ys[y + 1]), xs[x] : max(xs[x] + 1, xs[x + 1])].ravel()
+            k = b[b >= 0]
+            if len(k) < len(b) * 0.5:
+                continue
+            out[y, x, :3] = cols[min(n - 1, np.bincount(k, minlength=n).argmax())]
+            out[y, x, 3] = 255
+    if outline:
+        o = out[..., 3] > 0
+        ring = np.zeros_like(o)
+        ring[1:] |= o[:-1]
+        ring[:-1] |= o[1:]
+        ring[:, 1:] |= o[:, :-1]
+        ring[:, :-1] |= o[:, 1:]
+        ring &= ~o
+        out = np.pad(out, ((1, 1), (1, 1), (0, 0)))
+        ring = np.pad(ring, 1)
+        o2 = np.pad(o, 1)
+        ring2 = np.zeros_like(o2)
+        ring2[1:] |= o2[:-1]
+        ring2[:-1] |= o2[1:]
+        ring2[:, 1:] |= o2[:, :-1]
+        ring2[:, :-1] |= o2[:, 1:]
+        ring2 &= ~o2
+        out[ring2] = (*OUTLINE, 255)
     return out
 
 
@@ -512,7 +581,7 @@ def convert(write: bool, source: str = 'grid') -> dict:
                 'frameWidth': fw,
                 'frameHeight': fh,
                 'anchorY': round((fh - 2) / fh, 4),
-                'scale': SCALE,
+                'scale': SCALE * PIXELIZE_K if source == 'grid2' else SCALE,
                 'animations': anim_defs,
                 'missing': missing,
             }
@@ -850,9 +919,16 @@ def convert_monsters(write: bool) -> dict:
             else:
                 xs = np.where((idle0[..., 3] > 0).any(0))[0]
                 f = (t['w'] / scale) / (xs.max() - xs.min() + 1)
-            scaled = {a: [upscale(fr, f) for fr in fs] for a, fs in raw[ui].items()}
-            pal = build_palette([fr for fs in scaled.values() for fr in fs])
-            frames = {a: [clean(posterize(fr, pal)) for fr in fs] for a, fs in scaled.items()}
+            if PIXELIZE_IF <= f <= 1.0:
+                # 原画が小さい（ぼやけている）：ドット絵として描き直す（1ドットを PIXELIZE_K 倍の大きさに）
+                scale *= PIXELIZE_K
+                f /= PIXELIZE_K
+                pal, cols = unit_palette([fr for fs in raw[ui].values() for fr in fs])
+                frames = {a: [clean(pixelize(fr, f, pal, cols)) for fr in fs] for a, fs in raw[ui].items()}
+            else:
+                scaled = {a: [upscale(fr, f) for fr in fs] for a, fs in raw[ui].items()}
+                pal = build_palette([fr for fs in scaled.values() for fr in fs])
+                frames = {a: [clean(posterize(fr, pal)) for fr in fs] for a, fs in scaled.items()}
             # コマの大きさ（この体の全コマが入る大きさ）と、足元合わせ
             l = r = tp = 0
             for fs in frames.values():

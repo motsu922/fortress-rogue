@@ -3,10 +3,10 @@
   "units": {
     "storm": {
       "file": "archer.png",
-      "frameWidth": 80,
-      "frameHeight": 80,
-      "anchorY": 0.975,
-      "scale": 0.5,
+      "frameWidth": 56,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
+      "scale": 0.75,
       "animations": {
         "idle": {
           "row": 0,
@@ -103,10 +103,10 @@
     },
     "vulcan_titan": {
       "file": "alchemist.png",
-      "frameWidth": 80,
-      "frameHeight": 80,
-      "anchorY": 0.975,
-      "scale": 0.5,
+      "frameWidth": 56,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
+      "scale": 0.75,
       "animations": {
         "idle": {
           "row": 0,
@@ -149,10 +149,10 @@
     },
     "medic": {
       "file": "cleric.png",
-      "frameWidth": 80,
-      "frameHeight": 80,
-      "anchorY": 0.975,
-      "scale": 0.5,
+      "frameWidth": 56,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
+      "scale": 0.75,
       "animations": {
         "idle": {
           "row": 0,
@@ -195,10 +195,10 @@
     },
     "commander": {
       "file": "summoner.png",
-      "frameWidth": 80,
-      "frameHeight": 80,
-      "anchorY": 0.975,
-      "scale": 0.5,
+      "frameWidth": 56,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
+      "scale": 0.75,
       "animations": {
         "idle": {
           "row": 0,
@@ -241,10 +241,10 @@
     },
     "guardian": {
       "file": "knight.png",
-      "frameWidth": 80,
-      "frameHeight": 80,
-      "anchorY": 0.975,
-      "scale": 0.5,
+      "frameWidth": 56,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
+      "scale": 0.75,
       "animations": {
         "idle": {
           "row": 0,
@@ -287,10 +287,10 @@
     },
     "vulcan": {
       "file": "mage.png",
-      "frameWidth": 80,
-      "frameHeight": 80,
-      "anchorY": 0.975,
-      "scale": 0.5,
+      "frameWidth": 56,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
+      "scale": 0.75,
       "animations": {
         "idle": {
           "row": 0,
@@ -333,10 +333,10 @@
     },
     "phantom_mirage": {
       "file": "musketeer.png",
-      "frameWidth": 80,
-      "frameHeight": 80,
-      "anchorY": 0.975,
-      "scale": 0.5,
+      "frameWidth": 56,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
+      "scale": 0.75,
       "animations": {
         "idle": {
           "row": 0,
@@ -379,10 +379,10 @@
     },
     "goblin_archer": {
       "file": "goblin_archer.png",
-      "frameWidth": 128,
-      "frameHeight": 64,
-      "anchorY": 0.9688,
-      "scale": 0.5,
+      "frameWidth": 88,
+      "frameHeight": 48,
+      "anchorY": 0.9583,
+      "scale": 0.75,
       "animations": {
         "idle": {
           "row": 0,
@@ -541,10 +541,10 @@
     },
     "orc_warrior": {
       "file": "orc_warrior.png",
-      "frameWidth": 120,
-      "frameHeight": 96,
-      "anchorY": 0.9792,
-      "scale": 0.5,
+      "frameWidth": 88,
+      "frameHeight": 72,
+      "anchorY": 0.9722,
+      "scale": 0.75,
       "animations": {
         "idle": {
           "row": 0,
@@ -703,10 +703,10 @@
     },
     "swordsman": {
       "file": "swordsman.png",
-      "frameWidth": 80,
-      "frameHeight": 80,
-      "anchorY": 0.975,
-      "scale": 0.5,
+      "frameWidth": 56,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
+      "scale": 0.75,
       "animations": {
         "idle": {
           "row": 0,
@@ -749,10 +749,10 @@
     },
     "necromancer": {
       "file": "necromancer.png",
-      "frameWidth": 176,
-      "frameHeight": 88,
-      "anchorY": 0.9773,
-      "scale": 0.5,
+      "frameWidth": 128,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
+      "scale": 0.75,
       "animations": {
         "idle": {
           "row": 0,
@@ -1060,10 +1060,10 @@
     },
     "goblin_spearman": {
       "file": "goblin_spearman.png",
-      "frameWidth": 104,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
-      "scale": 0.5,
+      "frameWidth": 72,
+      "frameHeight": 48,
+      "anchorY": 0.9583,
+      "scale": 0.75,
       "animations": {
         "idle": {
           "row": 0,
