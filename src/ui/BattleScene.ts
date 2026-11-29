@@ -1,3 +1,4 @@
+import { heroLevel, heroOf } from '../meta/progression';
 import Phaser from 'phaser';
 import { blend } from '../rendering/blend';
 import { audio } from '../audio/audio';
@@ -135,6 +136,8 @@ export class BattleScene extends Phaser.Scene {
       tankLimitBreak: limitBreakOf(save.tanks[m.tankId]),
       pilotLimitBreak: m.pilotId ? limitBreakOf(save.pilots[m.pilotId]) : 0,
       startHp: cfg.expedition?.startHp[i],
+      level: heroLevel(save, m.tankId),
+      skillLevels: heroOf(save, m.tankId).skills,
       blessings: cfg.expedition?.blessings,
     }));
     if (cfg.mode === 'practice') {
@@ -861,6 +864,27 @@ export class BattleScene extends Phaser.Scene {
         this.effects.buff(t.x, t.y - 8);
         this.popup({ x: t.x, y: t.y - 42, text: `攻撃 ×${e.attack.toFixed(1)}`, color: 0xffb030 });
         audio.buff();
+        break;
+      }
+      case 'island': {
+        if (e.cells > 0) {
+          this.playFx('magic', e.x, e.y, e.w * 1.6);
+          this.effects.splitBurst(e.x, e.y, 0x8aff5a);
+          audio.wall();
+          this.shake(2, 100);
+        }
+        break;
+      }
+      case 'hide': {
+        const t = this.tank(e.unitId);
+        this.popup({ x: t.x, y: t.y - 56, text: '身を隠した', color: 0x9a70d0 });
+        this.effects.jumpBurst(e.x, e.y);
+        break;
+      }
+      case 'intercept': {
+        const g = this.tank(e.guardId);
+        this.popup({ x: g.x, y: g.y - 60, text: 'かばった!', color: 0x8ab8ff, big: true });
+        this.effects.splitBurst(g.x + g.facing * 10, g.y - 18, 0x8ab8ff);
         break;
       }
       case 'wall': {

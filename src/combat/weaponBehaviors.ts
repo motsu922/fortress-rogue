@@ -18,6 +18,8 @@ export interface WeaponBehavior {
   onCollide?(p: Projectile, col: Collision, env: PhysicsEnv, ctx: BehaviorContext): boolean;
   /** 着弾時に爆発の代わりに新しい弾を生む（空爆など）。null なら通常の爆発 */
   onImpact?(p: Projectile, col: Collision, ctx: BehaviorContext): Projectile[] | null;
+  /** 物理ステップ後に true を返すと、その場（空中）で炸裂する */
+  detonate?(p: Projectile): boolean;
 }
 
 /** 空爆：信号弾の着弾点の上空から、少しずつ時間差をつけて爆弾を落とす */
@@ -116,4 +118,11 @@ const split: WeaponBehavior = {
   },
 };
 
-export const BEHAVIORS: Record<BehaviorId, WeaponBehavior> = { standard, split, bounce, pierce, meteor, airstrike };
+/** 頂点炸裂：放物線のいちばん高い所で、空中で弾ける（浮島生成など） */
+const apex: WeaponBehavior = {
+  detonate(p) {
+    return p.prevVy < 0 && p.vy >= 0;
+  },
+};
+
+export const BEHAVIORS: Record<BehaviorId, WeaponBehavior> = { standard, split, bounce, pierce, meteor, airstrike, apex };

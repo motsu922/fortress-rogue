@@ -156,7 +156,7 @@ export class AiController {
         this.timer = 0.45;
         return;
       case 'leap':
-        this.cmd({ type: 'weapon', weaponId: 'leap' });
+        this.cmd({ type: 'weapon', weaponId: step.weaponId });
         this.cmd({ type: 'face', facing: step.facing });
         this.cmd({ type: 'aim', angle: step.angle });
         this.cmd({ type: 'power', power: step.power });

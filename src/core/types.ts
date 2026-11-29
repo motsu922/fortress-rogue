@@ -21,6 +21,9 @@ export interface UnitSetup {
   startHp?: number;
   /** 遠征：祝福（全員に効く強化） */
   blessings?: BlessingId[];
+  /** 英雄レベル（最大HP +1%/Lv）とスキルレベル（わざごと 1〜5） */
+  level?: number;
+  skillLevels?: Partial<Record<WeaponId, number>>;
   difficulty?: Difficulty;
   name: string;
   pilotId?: PilotId;
@@ -95,6 +98,11 @@ export interface TankState extends TankBody {
   charging?: number[] | null;
   /** 盾を構えている（ターン制：次の自分の手番まで＝1、リアルタイム：残り秒） */
   guarding?: number;
+  /** 特攻に使ったわざ・着地後に身を隠すか */
+  chargeWeapon?: WeaponId;
+  chargeHide?: boolean;
+  /** 身を隠している（闇討ちの後。攻撃を受けない。ターン制：次の自分の手番まで＝1、リアルタイム：残り秒） */
+  hidden?: number;
   /** 使い切った攻撃強化を消すティック（リアルタイム） */
   buffUntil?: number;
 }
@@ -158,6 +166,9 @@ export type BattleEvent =
   /** 剣士：跳躍・斬撃（hits は斬った相手の数） */
   | { type: 'leap'; tick: number; unitId: number; x: number; y: number; facing: 1 | -1 }
   | { type: 'guard'; tick: number; unitId: number; x: number; y: number }
+  | { type: 'hide'; tick: number; unitId: number; x: number; y: number }
+  | { type: 'intercept'; tick: number; unitId: number; guardId: number; x: number; y: number }
+  | { type: 'island'; tick: number; x: number; y: number; w: number; cells: number }
   | { type: 'slash'; tick: number; unitId: number; weaponId: WeaponId; x: number; y: number; facing: 1 | -1; hits: number; backstabs: number; stamina: number }
   | { type: 'land'; tick: number; unitId: number; x: number; y: number; impact: number }
   | { type: 'bounce'; tick: number; projId: number; x: number; y: number; weaponId: WeaponId }

@@ -114,10 +114,10 @@ export class RealtimeAi {
       b.apply({ type: 'face', facing: step.facing }, id);
       b.apply({ type: 'fire' }, id);
     } else if (step.kind === 'leap') {
-      if (b.cooldownLeft(t, 'leap') > 0) return;
+      if (b.cooldownLeft(t, step.weaponId) > 0) return;
       b.apply({ type: 'move', dir: 0 }, id);
       br.moveUntil = 0;
-      b.apply({ type: 'weapon', weaponId: 'leap' }, id);
+      b.apply({ type: 'weapon', weaponId: step.weaponId }, id);
       b.apply({ type: 'face', facing: step.facing }, id);
       b.apply({ type: 'aim', angle: step.angle }, id);
       b.apply({ type: 'power', power: step.power }, id);

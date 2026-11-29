@@ -48,6 +48,11 @@ export function advanceProjectiles(
       } else result.impacts.push({ projectile: p, collision: col });
       continue;
     }
+    if (behavior.detonate?.(p)) {
+      p.alive = false;
+      result.impacts.push({ projectile: p, collision: { kind: 'air', x: p.x, y: p.y } });
+      continue;
+    }
     const replaced = behavior.afterStep?.(p, { weapon, allocId }) ?? null;
     if (replaced) {
       p.alive = false;

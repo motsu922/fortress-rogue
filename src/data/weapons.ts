@@ -1,10 +1,10 @@
 import type { DelayKey } from './delays';
 
-export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double' | 'bulwark' | 'repair' | 'rally' | 'airstrike' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard';
+export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double' | 'bulwark' | 'repair' | 'rally' | 'airstrike' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy';
 /** 破壊力形状。新しい形状は terrain/terrain.ts の carve に追加する。 */
 export type CraterShape = 'circle' | 'drill' | 'wide';
 /** 弾の振る舞い。新武器（貫通・跳弾・重力弾など）は combat/weaponBehaviors.ts に登録して追加する。 */
-export type BehaviorId = 'standard' | 'split' | 'bounce' | 'pierce' | 'meteor' | 'airstrike';
+export type BehaviorId = 'standard' | 'split' | 'bounce' | 'pierce' | 'meteor' | 'airstrike' | 'apex';
 
 export interface WarheadDef {
   damage: number;
@@ -23,6 +23,8 @@ export interface WarheadDef {
   wall?: { w: number; h: number };
   /** 毒：当たった敵は turns 回の手番の開始時に damage を受ける（毒ではHP1未満にならない） */
   poison?: { turns: number; damage: number };
+  /** 浮島：その場（空中）に幅 w・厚み h の足場を作る */
+  island?: { w: number; h: number };
   /** 狙撃：頭（弱点）に当たると一撃で倒す（ボスには効かない） */
   executeOnWeak?: boolean;
   /** 足止め：当たった敵の次の手番を delay 遅らせる */
@@ -68,7 +70,7 @@ export interface WeaponDef {
   /** 空爆：着弾点（信号弾）の上空から爆弾を投下する */
   airstrike?: { bombs: number; spacing: number; bomb: WarheadDef };
   /** 跳躍（剣士）：弾の代わりに自分が飛ぶ。強さ100で初速 speed px/s、スタミナ stamina を使う */
-  leap?: { speed: number; stamina: number; cooldown: number; damage?: number };
+  leap?: { speed: number; stamina: number; cooldown: number; damage?: number; hide?: boolean };
   /** 盾を構える（騎士）：次の自分の手番まで受けるダメージを mult 倍 */
   guard?: { mult: number; cooldown: number; seconds: number };
   /** 近接（剣士）：目の前（reach px）の敵を斬る。スタミナ stamina を使い、cooldown 秒おきに振れる */
@@ -132,7 +134,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
 };
 
 // ---------- 機体ごとの専用武器 ----------
-const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard'>, WeaponDef> = {
+const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy'>, WeaponDef> = {
   howitzer: {
     id: 'howitzer',
     name: '火球',
@@ -405,7 +407,83 @@ const SWORD: Record<'leap' | 'slash' | 'stab' | 'guard', WeaponDef> = {
   },
 };
 
-export const WEAPONS: Record<WeaponId, WeaponDef> = { ...CORE, ...SIGNATURE, ...STATUS, ...SWORD };
+/** 職業の個性を出すわざ（2026-11 の職業再定義） */
+const CLASS_KIT: Record<'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy', WeaponDef> = {
+  bullet: {
+    id: 'bullet',
+    name: '銃撃',
+    short: 'SHOT',
+    description: '相手に向かってほぼ真っ直ぐ飛ぶ銃弾。風の影響を受けない。見晴らしの良い場所で強い。',
+    delayKey: 'normalShot',
+    behavior: 'standard',
+    muzzleSpeed: 1150,
+    mass: 1,
+    gravityScale: 0.06,
+    windFactor: 0,
+    warhead: { damage: 250, blastRadius: 22, craterRadius: 12, craterShape: 'circle', rockPower: 0.4 },
+    fx: { color: 0xffd36b, trailColor: 0xffffff, explosionScale: 0.6, shake: 4 },
+  },
+  bullet_pierce: {
+    id: 'bullet_pierce',
+    name: '貫通弾',
+    short: 'PIERCE',
+    description: '真っ直ぐ飛び、薄い壁を撃ち抜いてから炸裂する銃弾。風の影響を受けない。',
+    delayKey: 'pierceShot',
+    behavior: 'pierce',
+    muzzleSpeed: 1150,
+    mass: 1,
+    gravityScale: 0.06,
+    windFactor: 0,
+    pierce: 50,
+    warhead: { damage: 280, blastRadius: 26, craterRadius: 14, craterShape: 'drill', rockPower: 0.8 },
+    fx: { color: 0xffb040, trailColor: 0xffffff, explosionScale: 0.7, shake: 5 },
+  },
+  island: {
+    id: 'island',
+    name: '浮島生成',
+    short: 'ISLAND',
+    description: '錬金の瓶を投げると、放物線のいちばん高い所で弾けて空中に浮島（足場）ができる。高所を取ったり、壁にしたりできる。',
+    delayKey: 'wallShot',
+    behavior: 'apex',
+    muzzleSpeed: 480,
+    mass: 1,
+    gravityScale: 1,
+    windFactor: 0.6,
+    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, island: { w: 64, h: 10 } },
+    fx: { color: 0x8aff5a, trailColor: 0xc8ffa0, explosionScale: 0.6, shake: 2 },
+  },
+  ambush: {
+    id: 'ambush',
+    name: '闇討ち',
+    short: 'AMBUSH',
+    description: '特攻と同じく自分を飛ばして体当たりする。着地すると身を隠し、次の自分の手番まで攻撃を受けない。',
+    delayKey: 'bounceShot',
+    behavior: 'standard',
+    muzzleSpeed: 0,
+    mass: 1,
+    gravityScale: 1,
+    windFactor: 0,
+    warhead: NO_WARHEAD,
+    leap: { speed: 460, stamina: 45, cooldown: 1, damage: 260, hide: true },
+    fx: { color: 0x9a70d0, trailColor: 0x4a2a70, explosionScale: 0, shake: 2 },
+  },
+  holy: {
+    id: 'holy',
+    name: '聖光',
+    short: 'HOLY',
+    description: '聖なる光の玉。中くらいの威力で広い範囲を焼く。地形はほとんど壊さない。',
+    delayKey: 'splitShot',
+    behavior: 'standard',
+    muzzleSpeed: 520,
+    mass: 1,
+    gravityScale: 1,
+    windFactor: 0.8,
+    warhead: { damage: 190, blastRadius: 78, craterRadius: 8, craterShape: 'circle', rockPower: 0.1 },
+    fx: { color: 0xfff0a0, trailColor: 0xffe080, explosionScale: 1.4, shake: 4 },
+  },
+};
+
+export const WEAPONS: Record<WeaponId, WeaponDef> = { ...CORE, ...SIGNATURE, ...STATUS, ...SWORD, ...CLASS_KIT };
 /** 弾を撃たないわざ（跳躍・斬撃） */
 export const isSwordMove = (w: WeaponDef) => !!(w.leap || w.melee || w.guard);
 

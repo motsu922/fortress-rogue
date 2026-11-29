@@ -1,8 +1,8 @@
+import { awakening, canRaise, heroLevel, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent } from '../meta/progression';
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { effectiveTankDef } from '../combat/loadout';
 import type { BattleMode, Difficulty } from '../core/types';
-import { DEFAULT_DELAYS } from '../data/delays';
 import { PILOTS, PILOT_LIST } from '../data/pilots';
 import type { PilotId } from '../data/pilots';
 import { STAGES } from '../data/stages';
@@ -290,8 +290,7 @@ export class SelectScene extends Phaser.Scene {
       c.add(textJP(this, x + 32, y + 6, i === 0 ? 'リーダー' : `仲間${i}`, 12, COLORS.dim));
       c.add(unitImage(this, x + 74, y + 92, s.tank, 0, 2 * PORTRAIT_SCALE));
       c.add(textJP(this, x + 140, y + 24, tank.name, 17, RARITY_COLOR[tank.rarity]));
-      const w0 = WEAPONS[tank.weapons[1]];
-      c.add(textJP(this, x + 140, y + 48, `${tank.role} / 得意技：${weaponLabel(tank, tank.weapons[1], w0.name)}`, 12, COLORS.dim));
+      c.add(textJP(this, x + 140, y + 48, `${tank.role} / 固有スキル：${weaponLabel(tank, tank.signature ?? tank.weapons[tank.weapons.length - 1], WEAPONS[tank.signature ?? tank.weapons[tank.weapons.length - 1]].name)}`, 12, COLORS.dim));
       if (s.pilot) {
         const p = PILOTS[s.pilot];
         c.add(this.add.image(x + 160, y + 82, pilotTextureKey(s.pilot)).setScale(0.9));
@@ -359,14 +358,51 @@ export class SelectScene extends Phaser.Scene {
     row(2, '移動力', `${tank.moveRange}`, `${eff.moveRange}`, eff.moveRange > tank.moveRange);
     row(3, '待ち時間', `×${fmt(tank.delayMult)}`, `×${fmt(eff.delayMult)}`, eff.delayMult < tank.delayMult - 1e-9);
     row(4, '破壊力', `×${fmt(tank.craterMult)}`, `×${fmt(eff.craterMult)}`, eff.craterMult > tank.craterMult + 1e-9);
-    const wy = y0 + 156;
-    d.add(textJP(this, sx, wy, 'わざ（待ち時間）', 12, COLORS.dim));
+    // 成長：レベル・覚醒・スキルポイント。わざごとのスキルレベルを ＋ で上げる（★＝固有スキル）
+    const wy = y0 + 150;
+    const lv = heroLevel(save, tank.id);
+    const left = skillPointsLeft(save, tank.id);
+    d.add(textJP(this, sx, wy, `Lv${lv}  覚醒${awakening(save, tank.id)}  SP ${left}`, 12, left > 0 ? COLORS.yellow : COLORS.dim));
+    const sig = tank.signature ?? tank.weapons[tank.weapons.length - 1];
     tank.weapons.forEach((wid, k) => {
       const w = WEAPONS[wid];
-      d.add(textJP(this, sx, wy + 18 + k * 18, weaponLabel(tank, wid, w.name), 13, k === 1 ? COLORS.yellow : COLORS.text));
-      d.add(textPX(this, sx + 150, wy + 21 + k * 18, `${Math.round(DEFAULT_DELAYS[w.delayKey] * (eff.weaponDelayMult ?? 1) * eff.delayMult)}`, 8, COLORS.yellow).setOrigin(1, 0));
+      const yy = wy + 18 + k * 20;
+      const sl = skillLevelOf(save, tank.id, wid);
+      d.add(textJP(this, sx, yy, `${wid === sig ? '★' : '・'}${weaponLabel(tank, wid, w.name)}`, 13, wid === sig ? COLORS.yellow : COLORS.text));
+      d.add(textPX(this, sx + 150, yy + 3, `Lv${sl}`, 8, sl > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0));
+      const btn = new NeonButton(this, sx + 172, yy + 8, {
+        w: 30,
+        h: 18,
+        label: '＋',
+        size: 13,
+        accent: COLORS.green,
+        onPress: () => {
+          if (raiseSkill(save, tank.id, wid)) {
+            persist();
+            this.drawDetail();
+          }
+        },
+      }).setName(`skill-${k}`);
+      btn.setEnabled(canRaise(save, tank.id, wid));
+      d.add(btn);
     });
-    d.add(textJP(this, sx, y0 + 228, `特性【${tank.trait.name}】${tank.trait.text}`, 10, COLORS.text, { wordWrap: { width: 205, useAdvancedWrap: true } }));
+    if (skillPointsSpent(save, tank.id) > 0) {
+      d.add(
+        new NeonButton(this, sx + 172, wy + 6, {
+          w: 52,
+          h: 18,
+          label: '振り直し',
+          size: 9,
+          accent: COLORS.dim,
+          onPress: () => {
+            resetSkills(save, tank.id);
+            persist();
+            this.drawDetail();
+          },
+        }).setName('skill-reset'),
+      );
+    }
+    d.add(textJP(this, sx, y0 + 232, `特性【${tank.trait.name}】${tank.trait.text}`, 10, COLORS.text, { wordWrap: { width: 205, useAdvancedWrap: true } }));
 
     // パイロット
     const pxx = x0 + 518;

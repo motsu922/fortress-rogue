@@ -263,6 +263,26 @@ export class Terrain {
     return added;
   }
 
+  /** 空中に浮島（上が草・下が土の、下に向かって細くなる足場）を作る。ユニットの矩形は避ける */
+  addIsland(cx: number, cy: number, w: number, h: number, avoid: Rect[]): number {
+    let added = 0;
+    const x0 = Math.round(cx - w / 2);
+    const y0 = Math.round(cy);
+    for (let x = x0; x < x0 + w; x++) {
+      if (x < 0 || x >= this.width) continue;
+      const u = (x - x0) / Math.max(1, w - 1);
+      const depth = Math.max(2, Math.round(h * (1 - Math.pow(Math.abs(u - 0.5) * 2, 2) * 0.7)));
+      for (let y = y0; y < y0 + depth && y < this.height; y++) {
+        if (y < 0 || this.cells[y * this.width + x] !== Material.Empty) continue;
+        if (avoid.some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)) continue;
+        this.cells[y * this.width + x] = y === y0 ? Material.Grass : Material.Dirt;
+        added++;
+      }
+    }
+    if (added > 0) this.markDirty({ x: x0 - 1, y: y0 - 2, w: w + 2, h: h + 4 });
+    return added;
+  }
+
   markDirty(r: Rect): void {
     if (!this.dirty) {
       this.dirty = { ...r };

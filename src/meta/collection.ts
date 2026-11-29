@@ -1,3 +1,5 @@
+import { sanitizeHeroes } from './progression';
+import type { HeroProgress } from './progression';
 import { sanitizeRun } from './expedition';
 import type { RunState } from './expedition';
 import { GACHA } from '../data/gacha';
@@ -33,6 +35,8 @@ export interface SaveData {
   run?: RunState | null;
   /** 遠征の踏破数（深度の解放） */
   expeditionsCleared?: number;
+  /** 英雄ごとの経験値とスキルレベル */
+  heroes?: Partial<Record<TankId, HeroProgress>>;
 }
 
 export function newSave(): SaveData {
@@ -106,6 +110,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     totalPulls: num(r.totalPulls, 0),
     run: sanitizeRun(r.run),
     expeditionsCleared: num(r.expeditionsCleared, 0),
+    heroes: sanitizeHeroes(r.heroes),
     battlesWon: num(r.battlesWon, 0),
   };
 }

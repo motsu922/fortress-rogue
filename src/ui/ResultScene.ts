@@ -1,3 +1,5 @@
+import { battleXp, giveXp } from '../meta/progression';
+import { TANKS } from '../data/tanks';
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { PLAYER_TEAM } from '../core/battle';
@@ -41,6 +43,16 @@ export class ResultScene extends Phaser.Scene {
     // 報酬（AI対戦のみ・自動観戦モードは対象外）
     const auto = typeof location !== 'undefined' && new URLSearchParams(location.search).get('auto') === '1';
     const exp = config.expedition;
+    // 経験値（練習モード・自動観戦は除く）。戦闘に出た仲間全員に、勝敗と本人の撃破数で
+    const xpLines: string[] = [];
+    if (config.mode === 'vsAi' && !auto) {
+      for (const t of team) {
+        const amount = battleXp(win, t.stats.kills);
+        const up = giveXp(save, t.defId, amount);
+        if (up) xpLines.push(`${TANKS[t.defId].name} Lv${up.to}`);
+      }
+      persist();
+    }
     const reward = config.mode === 'vsAi' && !auto && !exp ? battleReward(win, config.difficulty, config.enemyCount, s) : 0;
     if (reward > 0) {
       save.coins += reward;
@@ -55,14 +67,15 @@ export class ResultScene extends Phaser.Scene {
       ['討伐数', `${s.kills}`],
       ['戦闘時間', `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}  (${battle.turn} ターン)`],
     ];
+    rows.push(['経験値', config.mode === 'vsAi' && !auto ? `+${battleXp(win, 0)}〜${xpLines.length ? `  レベルアップ！ ${xpLines.join('・')}` : ''}` : '-']);
     rows.push(['獲得金貨', exp ? '遠征の地図で受け取る' : reward > 0 ? `+${reward}  (所持 ${save.coins})` : config.mode === 'practice' ? '練習モードは報酬なし' : '-']);
     rows.forEach(([k, v], i) => {
-      const y = 188 + i * 44;
+      const y = 182 + i * 40;
       textJP(this, 370, y, k, 22, COLORS.dim);
       textPX(this, 910, y + 4, v, 16, COLORS.text).setOrigin(1, 0);
       const g = this.add.graphics();
       g.lineStyle(1, COLORS.line, 1);
-      g.lineBetween(370, y + 34, 910, y + 34);
+      g.lineBetween(370, y + 32, 910, y + 32);
     });
     if (exp) {
       // 遠征：残りHPを持って地図へ戻る（出撃した仲間の順＝戦闘の味方の順）

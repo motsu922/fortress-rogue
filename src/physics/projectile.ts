@@ -51,7 +51,9 @@ export interface PhysicsEnv {
 export type Collision =
   | { kind: 'terrain'; x: number; y: number; prevX: number; prevY: number }
   | { kind: 'tank'; x: number; y: number; tankId: number }
-  | { kind: 'out'; x: number; y: number };
+  | { kind: 'out'; x: number; y: number }
+  /** 空中で炸裂（頂点炸裂の弾） */
+  | { kind: 'air'; x: number; y: number };
 
 export function pointInHitbox(t: HitboxView, px: number, py: number): boolean {
   return px >= t.x - t.w / 2 && px <= t.x + t.w / 2 && py >= t.y - t.h && py <= t.y;

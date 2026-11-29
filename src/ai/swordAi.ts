@@ -12,7 +12,7 @@ import { AI_PROFILES } from './ai';
 
 export type SwordStep =
   | { kind: 'slash'; weaponId: WeaponId; facing: 1 | -1 }
-  | { kind: 'leap'; facing: 1 | -1; angle: number; power: number }
+  | { kind: 'leap'; weaponId: WeaponId; facing: 1 | -1; angle: number; power: number }
   | { kind: 'guard' }
   | { kind: 'move'; dir: -1 | 1 }
   | { kind: 'end' };
@@ -36,7 +36,7 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   const me = b.tanks[unitId];
   const def = b.defOf(me);
   const melee = meleeWeapon(b, me);
-  const leap = def.weapons.includes('leap') ? WEAPONS.leap : null;
+  const leap = def.weapons.map((w) => WEAPONS[w]).find((w) => w.leap) ?? null;
   const guard = def.weapons.includes('guard') ? WEAPONS.guard : null;
   const st = me.stamina ?? 0;
   const foes = b.tanks.filter((o) => o.alive && o.team !== me.team);
@@ -70,7 +70,7 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
       const p = AI_PROFILES[difficulty];
       const angle = Math.round(Math.max(0, Math.min(85, best.angle + rng.gaussian() * p.aimErrorAngle * 0.5)) * 10) / 10;
       const power = Math.round(Math.max(10, Math.min(100, best.power + rng.gaussian() * p.aimErrorPower * 0.5)) * 10) / 10;
-      return { kind: 'leap', facing: best.facing, angle, power };
+      return { kind: 'leap', weaponId: leap.id, facing: best.facing, angle, power };
     }
   }
   // 3) 歩いて近づく（ターン制は歩ける距離が残っているときだけ）
