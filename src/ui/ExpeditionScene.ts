@@ -3,7 +3,7 @@ import { audio } from '../audio/audio';
 import { BLESSINGS } from '../data/blessings';
 import type { BlessingId } from '../data/blessings';
 import { TANKS } from '../data/tanks';
-import { aliveMembers, applyBattle, applyRest, applyTreasure, bankedGold, battleFor, chooseBlessing, kindLabel, newRun, reachable } from '../meta/expedition';
+import { aliveMembers, applyBattle, applyRest, applyTreasure, bankedGold, battleFor, buy, canBuy, canChoose, chooseBlessing, EVENTS, kindLabel, leaveShop, newRun, openEvent, openShop, reachable, resolveEvent, shopItemLabel } from '../meta/expedition';
 import type { MapNode, NodeKind, RunState } from '../meta/expedition';
 import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
@@ -17,8 +17,8 @@ export interface ExpeditionResult {
   hp: { member: number; ratio: number }[];
 }
 
-const KIND_ICON: Record<NodeKind, string> = { battle: '戦', elite: '強', rest: '休', treasure: '宝', boss: '主' };
-const KIND_COLOR: Record<NodeKind, number> = { battle: 0xb8a07a, elite: 0xe85a4a, rest: 0x8ad860, treasure: 0xffd870, boss: 0xd060ff };
+const KIND_ICON: Record<NodeKind, string> = { battle: '戦', elite: '強', rest: '休', treasure: '宝', shop: '商', event: '？', boss: '主' };
+const KIND_COLOR: Record<NodeKind, number> = { battle: 0xb8a07a, elite: 0xe85a4a, rest: 0x8ad860, treasure: 0xffd870, shop: 0x6ab0ff, event: 0xf2e8f6, boss: 0xd060ff };
 
 /**
  * 遠征の地図：道を選んで進む。戦闘マスは今の戦闘をそのまま使い、HPは持ち越す。
@@ -81,6 +81,8 @@ export class ExpeditionScene extends Phaser.Scene {
     }).setName('exp-retreat');
 
     if (run.pending) this.showChoices(run.pending.choices);
+    else if (run.shop) this.showShop();
+    else if (run.event) this.showEvent();
     else if (run.over) this.showEnd();
     audio.playBgm('title');
   }
@@ -176,6 +178,16 @@ export class ExpeditionScene extends Phaser.Scene {
       this.scene.restart();
       return;
     }
+    if (n.kind === 'shop') {
+      this.run = openShop(run, n.id);
+      this.scene.restart();
+      return;
+    }
+    if (n.kind === 'event') {
+      this.run = openEvent(run, n.id);
+      this.scene.restart();
+      return;
+    }
     const members = aliveMembers(run);
     const b = battleFor(run, n.id);
     const config: BattleConfig = {
@@ -229,6 +241,78 @@ export class ExpeditionScene extends Phaser.Scene {
         },
       }),
     );
+  }
+
+  private overlay(title: string, sub: string) {
+    const c = this.add.container(0, 0).setDepth(50);
+    c.add(this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.6).setInteractive());
+    c.add(panel(this, 330, 110, 900, 500, COLORS.line, 0.96));
+    c.add(textJP(this, 780, 150, title, 32, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 6));
+    c.add(textJP(this, 780, 200, sub, 17, COLORS.text, { wordWrap: { width: 820, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
+    return c;
+  }
+
+  /** 商人：品を買う（何度でも）→ 立ち去る */
+  private showShop() {
+    const run = this.run;
+    const c = this.overlay('旅の商人', `所持している遠征の金貨：${run.gold}`);
+    run.shop!.items.forEach((it, i) => {
+      const { name, text } = shopItemLabel(it);
+      const x = 470 + (i % 3) * 300;
+      const y = 300 + Math.floor(i / 3) * 140;
+      const btn = new NeonButton(this, x, y, {
+        w: 280,
+        h: 120,
+        label: it.sold ? `${name}（売り切れ）` : `${name}  ${it.price}金`,
+        sub: text,
+        size: 19,
+        accent: it.kind === 'blessing' ? COLORS.yellow : COLORS.green,
+        onPress: () => {
+          audio.select();
+          this.run = buy(this.run, i);
+          this.scene.restart();
+        },
+      }).setName(`shop-${i}`);
+      btn.setEnabled(canBuy(run, i));
+      c.add(btn);
+    });
+    c.add(
+      new NeonButton(this, 1070, 560, {
+        w: 200,
+        h: 54,
+        label: '立ち去る',
+        size: 20,
+        accent: COLORS.dim,
+        onPress: () => {
+          this.run = leaveShop(this.run);
+          this.scene.restart();
+        },
+      }).setName('shop-leave'),
+    );
+  }
+
+  /** 出来事：文章と選択肢 */
+  private showEvent() {
+    const run = this.run;
+    const ev = EVENTS[run.event!.id];
+    const c = this.overlay(ev.title, ev.text);
+    ev.choices.forEach((ch, i) => {
+      const btn = new NeonButton(this, 780, 360 + i * 110, {
+        w: 600,
+        h: 90,
+        label: ch.label,
+        sub: ch.text,
+        size: 22,
+        accent: i === 0 ? COLORS.yellow : COLORS.dim,
+        onPress: () => {
+          audio.select();
+          this.run = resolveEvent(this.run, i);
+          this.scene.restart();
+        },
+      }).setName(`event-${i}`);
+      btn.setEnabled(canChoose(run, i));
+      c.add(btn);
+    });
   }
 
   private showEnd() {

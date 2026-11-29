@@ -5,13 +5,13 @@
  */
 import { Rng } from '../core/rng';
 import type { Difficulty } from '../core/types';
-import { BLESSING_LIST } from '../data/blessings';
+import { BLESSINGS, BLESSING_LIST } from '../data/blessings';
 import type { BlessingId } from '../data/blessings';
 import { STAGES } from '../data/stages';
 import type { PilotId } from '../data/pilots';
 import type { TankId } from '../data/tanks';
 
-export type NodeKind = 'battle' | 'elite' | 'rest' | 'treasure' | 'boss';
+export type NodeKind = 'battle' | 'elite' | 'rest' | 'treasure' | 'shop' | 'event' | 'boss';
 
 export interface MapNode {
   id: number;
@@ -44,6 +44,10 @@ export interface RunState {
   pending: { choices: BlessingId[] } | null;
   /** 直前の出来事の知らせ */
   log: string;
+  /** 開いている商人（無ければ null） */
+  shop?: { nodeId: number; items: ShopItem[] } | null;
+  /** 選択待ちの出来事（無ければ null） */
+  event?: { nodeId: number; id: EventId } | null;
   over: 'victory' | 'defeat' | null;
 }
 
@@ -55,7 +59,7 @@ export const EXPEDITION = {
   bankRate: { victory: 1, defeat: 0.5 },
 };
 
-const KIND_LABEL: Record<NodeKind, string> = { battle: '戦闘', elite: '強敵', rest: '休息', treasure: '宝箱', boss: 'ボス' };
+const KIND_LABEL: Record<NodeKind, string> = { battle: '戦闘', elite: '強敵', rest: '休息', treasure: '宝箱', shop: '商人', event: '出来事', boss: 'ボス' };
 export const kindLabel = (k: NodeKind) => KIND_LABEL[k];
 
 /** 地図を作る */
@@ -71,13 +75,22 @@ export function generateMap(seed: number, floors = EXPEDITION.floors): MapNode[]
       if (f === floors - 1) kind = 'rest'; // ボスの直前は休息
       else if (f >= 2) {
         const r = rng.next();
-        kind = r < 0.5 ? 'battle' : r < 0.68 ? 'elite' : r < 0.84 ? 'rest' : 'treasure';
-      } else if (f === 1 && rng.next() < 0.3) kind = 'treasure';
+        kind = r < 0.4 ? 'battle' : r < 0.55 ? 'elite' : r < 0.67 ? 'rest' : r < 0.75 ? 'treasure' : r < 0.85 ? 'shop' : 'event';
+      } else if (f === 1) {
+        const r = rng.next();
+        if (r < 0.2) kind = 'treasure';
+        else if (r < 0.4) kind = 'event';
+      }
       const node: MapNode = { id: nodes.length, floor: f, lane, kind, next: [] };
       nodes.push(node);
       row.push(node);
     }
     byFloor.push(row);
+  }
+  // 商人は必ず1つ以上（中盤の階に）
+  if (!nodes.some((n) => n.kind === 'shop') && floors > 5) {
+    const mid = byFloor[Math.floor(floors / 2)];
+    mid[rng.int(0, mid.length - 1)].kind = 'shop';
   }
   const boss: MapNode = { id: nodes.length, floor: floors, lane: 0, kind: 'boss', next: [] };
   nodes.push(boss);
@@ -120,7 +133,7 @@ export function newRun(seed: number, team: { tankId: TankId; pilotId: PilotId | 
 
 /** いま進めるマス */
 export function reachable(run: RunState): number[] {
-  if (run.over || run.pending) return [];
+  if (run.over || run.pending || run.shop || run.event) return [];
   if (run.current === null) return run.nodes.filter((n) => n.floor === 0).map((n) => n.id);
   return run.nodes[run.current].next;
 }
@@ -192,6 +205,186 @@ export function bankedGold(run: RunState): number {
   return Math.round(run.gold * (run.over === 'victory' ? EXPEDITION.bankRate.victory : EXPEDITION.bankRate.defeat));
 }
 
+// ---------- 商人 ----------
+export type ShopItemKind = 'potion' | 'revive' | 'blessing';
+export interface ShopItem {
+  kind: ShopItemKind;
+  price: number;
+  blessing?: BlessingId;
+  sold: boolean;
+}
+export const SHOP = { potion: { price: 40, heal: 0.25 }, revive: { price: 60, hp: 0.5 }, blessing: 85 };
+
+export function shopItemLabel(it: ShopItem): { name: string; text: string } {
+  if (it.kind === 'potion') return { name: '回復薬', text: `全員のHP +${SHOP.potion.heal * 100}%` };
+  if (it.kind === 'revive') return { name: '蘇生の羽根', text: `倒れた仲間を1人、HP${SHOP.revive.hp * 100}%で復活` };
+  return { name: BLESSINGS[it.blessing!].name, text: BLESSINGS[it.blessing!].text };
+}
+
+export function openShop(run: RunState, nodeId: number): RunState {
+  const r = enter(run, nodeId);
+  const rng = new Rng((run.seed ^ (nodeId * 104729) ^ 0x5409) >>> 0);
+  const pool = BLESSING_LIST.map((b) => b.id);
+  const bl: BlessingId[] = [];
+  while (bl.length < 3) bl.push(pool.splice(rng.int(0, pool.length - 1), 1)[0]);
+  const items: ShopItem[] = [
+    { kind: 'potion', price: SHOP.potion.price, sold: false },
+    { kind: 'revive', price: SHOP.revive.price, sold: false },
+    ...bl.map((b) => ({ kind: 'blessing' as const, blessing: b, price: SHOP.blessing + rng.int(-10, 10), sold: false })),
+  ];
+  return { ...r, shop: { nodeId, items }, log: '旅の商人に出会った。金貨で品を買える。' };
+}
+
+/** 買えるか（売り切れ・金貨不足・効果が無い） */
+export function canBuy(run: RunState, i: number): boolean {
+  const it = run.shop?.items[i];
+  if (!it || it.sold || run.gold < it.price) return false;
+  if (it.kind === 'revive') return run.party.some((m) => m.hp <= 0);
+  if (it.kind === 'potion') return run.party.some((m) => m.hp > 0 && m.hp < 1);
+  return true;
+}
+
+export function buy(run: RunState, i: number): RunState {
+  if (!canBuy(run, i)) return run;
+  const it = run.shop!.items[i];
+  let party = run.party.map((m) => ({ ...m }));
+  let blessings = run.blessings;
+  if (it.kind === 'potion') party = party.map((m) => (m.hp > 0 ? { ...m, hp: Math.min(1, m.hp + SHOP.potion.heal) } : m));
+  else if (it.kind === 'revive') {
+    const k = party.findIndex((m) => m.hp <= 0);
+    party[k].hp = SHOP.revive.hp;
+  } else blessings = [...blessings, it.blessing!];
+  const items = run.shop!.items.map((x, j) => (j === i ? { ...x, sold: true } : x));
+  return { ...run, party, blessings, gold: run.gold - it.price, shop: { ...run.shop!, items }, log: `${shopItemLabel(it).name}を買った。` };
+}
+
+export function leaveShop(run: RunState): RunState {
+  return { ...run, shop: null, log: '商人と別れて先へ進む。' };
+}
+
+// ---------- 出来事 ----------
+export type EventId = 'shrine' | 'peddler' | 'spring' | 'trapped_chest' | 'fallen_adventurer' | 'gamble';
+export interface EventDef {
+  id: EventId;
+  title: string;
+  text: string;
+  choices: { label: string; text: string }[];
+}
+export const EVENTS: Record<EventId, EventDef> = {
+  shrine: {
+    id: 'shrine',
+    title: '古い祠',
+    text: '苔むした祠がある。祈ると力を授かるが、代わりに生命を少し捧げることになるという。',
+    choices: [
+      { label: '祈る', text: '全員のHP -15%・祝福を1つ得る' },
+      { label: '立ち去る', text: '何もしない' },
+    ],
+  },
+  peddler: {
+    id: 'peddler',
+    title: '迷子の行商人',
+    text: '道に迷った行商人が、案内のお礼に品を譲ると言っている。',
+    choices: [
+      { label: '道を教える', text: '金貨 -40・祝福の3択' },
+      { label: '断る', text: '何もしない' },
+    ],
+  },
+  spring: {
+    id: 'spring',
+    title: '癒しの泉',
+    text: '澄んだ泉が湧いている。水を飲むと疲れが取れそうだ。',
+    choices: [
+      { label: '水を飲む', text: '全員のHP +30%' },
+      { label: '金貨を投げ入れる', text: '金貨 -30・倒れた仲間を全員HP25%で復活' },
+    ],
+  },
+  trapped_chest: {
+    id: 'trapped_chest',
+    title: '怪しい宝箱',
+    text: '道の真ん中に宝箱がぽつんと置かれている。罠かもしれない。',
+    choices: [
+      { label: '開ける', text: '金貨 +90。ただし半々の確率で全員のHP -20%' },
+      { label: '放っておく', text: '何もしない' },
+    ],
+  },
+  fallen_adventurer: {
+    id: 'fallen_adventurer',
+    title: '倒れた冒険者',
+    text: '傷ついた冒険者が倒れている。手当てをすれば何かくれるかもしれない。',
+    choices: [
+      { label: '手当てをする', text: '金貨 -20・祝福を1つ得る' },
+      { label: '持ち物を探る', text: '金貨 +60' },
+    ],
+  },
+  gamble: {
+    id: 'gamble',
+    title: 'ゴブリンの賭場',
+    text: 'ゴブリンたちがサイコロ賭博をしている。「金貨を倍にしてやるぜ」',
+    choices: [
+      { label: '50賭ける', text: '半々で金貨 +50 か -50' },
+      { label: '立ち去る', text: '何もしない' },
+    ],
+  },
+};
+const EVENT_IDS = Object.keys(EVENTS) as EventId[];
+
+export function openEvent(run: RunState, nodeId: number): RunState {
+  const r = enter(run, nodeId);
+  const rng = new Rng((run.seed ^ (nodeId * 15485863) ^ 0xe7e7) >>> 0);
+  const id = EVENT_IDS[rng.int(0, EVENT_IDS.length - 1)];
+  return { ...r, event: { nodeId, id }, log: EVENTS[id].title };
+}
+
+/** 選べるか（金貨が足りない選択肢は選べない） */
+export function canChoose(run: RunState, choice: number): boolean {
+  const e = run.event;
+  if (!e) return false;
+  const cost = e.id === 'peddler' && choice === 0 ? 40 : e.id === 'spring' && choice === 1 ? 30 : e.id === 'fallen_adventurer' && choice === 0 ? 20 : e.id === 'gamble' && choice === 0 ? 50 : 0;
+  if (e.id === 'spring' && choice === 1 && !run.party.some((m) => m.hp <= 0)) return false;
+  return run.gold >= cost;
+}
+
+export function resolveEvent(run: RunState, choice: number): RunState {
+  const e = run.event;
+  if (!e || !canChoose(run, choice)) return run;
+  const rng = new Rng((run.seed ^ (e.nodeId * 7368787) ^ 0xd1ce) >>> 0);
+  const base: RunState = { ...run, event: null };
+  const hurt = (r: RunState, k: number) => ({ ...r, party: r.party.map((m) => (m.hp > 0 ? { ...m, hp: Math.max(0.05, m.hp - k) } : m)) });
+  const randomBlessing = (r: RunState) => {
+    const id = BLESSING_LIST[rng.int(0, BLESSING_LIST.length - 1)].id;
+    return { r: { ...r, blessings: [...r.blessings, id] }, name: BLESSINGS[id].name };
+  };
+  switch (e.id) {
+    case 'shrine': {
+      if (choice !== 0) return { ...base, log: '祠をあとにした。' };
+      const { r, name } = randomBlessing(hurt(base, 0.15));
+      return { ...r, log: `祈りを捧げた。${name}を授かった。` };
+    }
+    case 'peddler':
+      if (choice !== 0) return { ...base, log: '行商人と別れた。' };
+      return { ...base, gold: base.gold - 40, pending: { choices: choicesFor(base, e.nodeId) }, log: '行商人が品を並べた。1つ選ぼう。' };
+    case 'spring':
+      if (choice === 0) return { ...base, party: base.party.map((m) => (m.hp > 0 ? { ...m, hp: Math.min(1, m.hp + 0.3) } : m)), log: '泉の水で元気を取り戻した。' };
+      return { ...base, gold: base.gold - 30, party: base.party.map((m) => (m.hp <= 0 ? { ...m, hp: 0.25 } : m)), log: '泉が輝き、倒れた仲間が目を覚ました。' };
+    case 'trapped_chest': {
+      if (choice !== 0) return { ...base, log: '宝箱を放っておいた。' };
+      const trap = rng.next() < 0.5;
+      const r = { ...(trap ? hurt(base, 0.2) : base), gold: base.gold + 90 };
+      return { ...r, log: trap ? '金貨 +90…しかし毒針の罠だった！' : '金貨 +90。罠は無かった。' };
+    }
+    case 'fallen_adventurer': {
+      if (choice !== 0) return { ...base, gold: base.gold + 60, log: '持ち物から金貨 +60 を見つけた。' };
+      const { r, name } = randomBlessing({ ...base, gold: base.gold - 20 });
+      return { ...r, log: `手当てのお礼に${name}を教わった。` };
+    }
+    case 'gamble': {
+      if (choice !== 0) return { ...base, log: '賭場を素通りした。' };
+      const win = rng.next() < 0.5;
+      return { ...base, gold: base.gold + (win ? 50 : -50), log: win ? 'サイコロが当たった！ 金貨 +50' : 'イカサマだった… 金貨 -50' };
+    }
+  }
+}
+
 /** 保存データから読み戻すときの検査（壊れていたら null） */
 export function sanitizeRun(raw: unknown): RunState | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -207,5 +400,7 @@ export function sanitizeRun(raw: unknown): RunState | null {
     current: typeof r.current === 'number' ? r.current : null,
     log: typeof r.log === 'string' ? r.log : '',
     over: r.over === 'victory' || r.over === 'defeat' ? r.over : null,
+    shop: r.shop && Array.isArray(r.shop.items) ? r.shop : null,
+    event: r.event && r.event.id in EVENTS ? r.event : null,
   };
 }

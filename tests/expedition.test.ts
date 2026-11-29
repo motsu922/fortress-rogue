@@ -3,7 +3,8 @@ import { Battle } from '../src/core/battle';
 import { BLESSINGS, applyBlessings } from '../src/data/blessings';
 import { TANKS } from '../src/data/tanks';
 import { sanitizeSave } from '../src/meta/collection';
-import { aliveMembers, applyBattle, applyRest, applyTreasure, bankedGold, battleFor, chooseBlessing, EXPEDITION, generateMap, newRun, reachable } from '../src/meta/expedition';
+import { aliveMembers, applyBattle, applyRest, applyTreasure, bankedGold, battleFor, buy, canBuy, canChoose, chooseBlessing, EVENTS, EXPEDITION, generateMap, leaveShop, newRun, openEvent, openShop, reachable, resolveEvent } from '../src/meta/expedition';
+import type { EventId, RunState } from '../src/meta/expedition';
 
 const team = [
   { tankId: 'guardian' as const, pilotId: null },
@@ -108,5 +109,82 @@ describe('祝福と開始HP', () => {
     const me = b.tanks[0];
     expect(me.maxHp).toBe(Math.round(base.maxHp * 1.15));
     expect(me.hp).toBe(Math.round(me.maxHp * 0.5));
+  });
+});
+
+/** そのマスの1つ前に居ることにする */
+const before = (run: RunState, id: number): RunState => ({ ...run, current: run.nodes.find((n) => n.next.includes(id))?.id ?? null });
+
+describe('商人', () => {
+  it('どの地図にも商人が1つ以上ある', () => {
+    for (let seed = 1; seed < 40; seed++) expect(generateMap(seed).some((n) => n.kind === 'shop')).toBe(true);
+  });
+
+  it('回復薬・蘇生・祝福を金貨で買える。売り切れ・金貨不足・効果が無いときは買えない。開いている間は先へ進めない', () => {
+    let run = newRun(21, team);
+    const shopId = run.nodes.find((n) => n.kind === 'shop')!.id;
+    run = { ...before(run, shopId), gold: 300, party: [{ ...run.party[0], hp: 0.4 }, { ...run.party[1], hp: 0 }, run.party[2]] };
+    run = openShop(run, shopId);
+    expect(run.shop!.items.map((i) => i.kind)).toEqual(['potion', 'revive', 'blessing', 'blessing', 'blessing']);
+    expect(reachable(run)).toEqual([]);
+    run = buy(run, 0); // 回復薬
+    expect(run.party[0].hp).toBeCloseTo(0.65);
+    expect(run.party[1].hp).toBe(0); // 倒れた仲間には効かない
+    run = buy(run, 1); // 蘇生
+    expect(run.party[1].hp).toBe(0.5);
+    expect(canBuy(run, 1)).toBe(false); // 売り切れ
+    const price = run.shop!.items[2].price;
+    const g = run.gold;
+    run = buy(run, 2);
+    expect(run.blessings).toHaveLength(1);
+    expect(run.gold).toBe(g - price);
+    run = { ...run, gold: 5 };
+    expect(canBuy(run, 3)).toBe(false); // 金貨不足
+    run = leaveShop(run);
+    expect(reachable(run).length).toBeGreaterThan(0);
+  });
+});
+
+describe('出来事', () => {
+  const at = (id: EventId, extra: Partial<RunState> = {}) => {
+    const run = newRun(31, team);
+    const node = run.nodes.find((n) => n.floor === 2)!;
+    return { ...before(run, node.id), ...extra, current: node.id, visited: [node.id], event: { nodeId: node.id, id } } as RunState;
+  };
+  it('出来事のマスに入ると選択肢が出て、選ぶまで進めない', () => {
+    let run = newRun(31, team);
+    const ev = run.nodes.find((n) => n.floor >= 1)!;
+    run = openEvent(before(run, ev.id), ev.id);
+    expect(run.event).not.toBeNull();
+    expect(EVENTS[run.event!.id].choices.length).toBeGreaterThanOrEqual(2);
+    expect(reachable(run)).toEqual([]);
+    run = resolveEvent(run, 1);
+    expect(run.event).toBeNull();
+  });
+  it('祠：HPを捧げて祝福', () => {
+    const r = resolveEvent(at('shrine'), 0);
+    expect(r.blessings).toHaveLength(1);
+    expect(r.party[0].hp).toBeCloseTo(0.85);
+  });
+  it('行商人：金貨40で祝福の3択（金貨が足りなければ選べない）', () => {
+    expect(canChoose(at('peddler', { gold: 10 }), 0)).toBe(false);
+    const r = resolveEvent(at('peddler', { gold: 100 }), 0);
+    expect(r.gold).toBe(60);
+    expect(r.pending?.choices).toHaveLength(3);
+  });
+  it('泉：HP回復、または金貨で倒れた仲間を復活', () => {
+    const hurt = at('spring', { gold: 50 });
+    hurt.party = [{ ...hurt.party[0], hp: 0.5 }, { ...hurt.party[1], hp: 0 }, hurt.party[2]];
+    expect(resolveEvent(hurt, 0).party[0].hp).toBeCloseTo(0.8);
+    const rev = resolveEvent(hurt, 1);
+    expect(rev.party[1].hp).toBe(0.25);
+    expect(rev.gold).toBe(20);
+  });
+  it('宝箱・賭場は同じシードなら同じ結果', () => {
+    const a = resolveEvent(at('trapped_chest'), 0);
+    expect(resolveEvent(at('trapped_chest'), 0)).toEqual(a);
+    expect(a.gold).toBe(90);
+    const g = resolveEvent(at('gamble', { gold: 100 }), 0);
+    expect([50, 150]).toContain(g.gold);
   });
 });
