@@ -5,7 +5,7 @@ import { Rng } from '../src/core/rng';
 import { GACHA } from '../src/data/gacha';
 import { PILOTS } from '../src/data/pilots';
 import { TANKS } from '../src/data/tanks';
-import { limitBreakOf, newSave, sanitizeSave } from '../src/meta/collection';
+import { newSave, sanitizeSave } from '../src/meta/collection';
 import { pull } from '../src/meta/gacha';
 import { battleReward } from '../src/meta/rewards';
 
@@ -71,16 +71,17 @@ describe('gacha', () => {
     expect(s.pity.tank).toBe(0);
   });
 
-  it('duplicates limit-break up to 4, then refund coins', () => {
+  it('装備は1つずつ数値・追加効果が違う個体として増える（重複しても限界突破しない）', () => {
     const s = rich();
-    const always = { next: () => 0.99, pick: <T,>(a: readonly T[]) => a.find((x) => (x as { id: string }).id === 'mina') ?? a[0] } as unknown as Rng;
+    const always = { next: (() => { let k = 0; return () => ((k = (k * 9301 + 49297) % 233280) / 233280) * 0.98 + 0.01; })(), pick: <T,>(a: readonly T[]) => a.find((x) => (x as { id: string }).id === 'mina') ?? a[0] } as unknown as Rng;
     const res = [];
     for (let i = 0; i < 6; i++) res.push(pull(s, 'pilot', 1, always)![0]);
     expect(res[0].isNew).toBe(true);
-    expect(res.slice(1, 5).map((r) => r.limitBreak)).toEqual([1, 2, 3, 4]);
-    expect(res[5].limitBreak).toBeNull();
-    expect(res[5].refund).toBe(GACHA.duplicateRefund.R);
-    expect(limitBreakOf(s.pilots.mina)).toBe(4);
+    expect(res.every((r) => r.gear && r.gear.id === 'mina' && r.refund === 0)).toBe(true);
+    expect(s.pilots.mina).toBe(6);
+    expect(s.gear.filter((g) => g.id === 'mina')).toHaveLength(6);
+    // 数値はばらつく
+    expect(new Set(res.map((r) => r.gear!.q)).size).toBeGreaterThan(1);
   });
 
   it('sanitizes corrupted save data', () => {
@@ -141,5 +142,48 @@ describe('rewards', () => {
     expect(battleReward(true, 'normal', 2, z)).toBeGreaterThan(battleReward(true, 'normal', 1, z));
     expect(battleReward(false, 'normal', 1, z)).toBeLessThan(battleReward(true, 'normal', 1, z));
     expect(battleReward(true, 'easy', 1, { perfectHits: 2, kills: 1 })).toBe(250 + 40 + 40);
+  });
+});
+
+describe('装備の個体差（厳選）', () => {
+  it('主効果は幅の中、追加効果はレアリティで0〜2個（主効果と同じ種類は付かない）、等級はS〜C', async () => {
+    const { rollGear, mainValue, gearGrade, gearMods } = await import('../src/meta/gear');
+    const { GEAR_MAIN } = await import('../src/data/gear');
+    const rng = new Rng(7);
+    for (let i = 0; i < 200; i++) {
+      const id = (['hal', 'rei', 'artemis'] as const)[i % 3];
+      const g = rollGear(id, rng, `t${i}`);
+      const m = GEAR_MAIN[id];
+      expect(mainValue(g)).toBeGreaterThanOrEqual(m.min - 1e-9);
+      expect(mainValue(g)).toBeLessThanOrEqual(m.max + 1e-9);
+      const [lo, hi] = id === 'hal' ? [0, 1] : id === 'rei' ? [1, 2] : [2, 2];
+      expect(g.subs.length).toBeGreaterThanOrEqual(lo);
+      expect(g.subs.length).toBeLessThanOrEqual(hi);
+      expect(g.subs.some((sb) => sb.k === m.key)).toBe(false);
+      expect(['S', 'A', 'B', 'C']).toContain(gearGrade(g));
+      expect(Object.keys(gearMods(g)).length).toBeGreaterThanOrEqual(1 + g.subs.length - 0);
+    }
+  });
+
+  it('同じ数値の装備なら戦闘の効果は同じ・良い個体ほど強い（決定論）', async () => {
+    const { gearMods } = await import('../src/meta/gear');
+    const lo = effectiveTankDef('storm', 'hal', 0, 0, gearMods({ uid: 'a', id: 'hal', q: 0, subs: [] }));
+    const hi = effectiveTankDef('storm', 'hal', 0, 0, gearMods({ uid: 'b', id: 'hal', q: 1, subs: [] }));
+    expect(lo.moveRange).toBe(Math.round(TANKS.storm.moveRange * 1.15));
+    expect(hi.moveRange).toBe(Math.round(TANKS.storm.moveRange * 1.35));
+  });
+
+  it('旧データ（種類ごとの所持数）は1つずつの個体に、編成の装備も引き継ぐ。売ると金貨', async () => {
+    const { sellGear } = await import('../src/meta/collection');
+    const s = sanitizeSave({ coins: 0, pilots: { hal: 1, rei: 3 }, team: [{ tank: 'storm', pilot: 'rei' }] });
+    expect(s.gear.filter((g) => g.id === 'rei')).toHaveLength(1);
+    expect(s.gear.find((g) => g.id === 'rei')!.q).toBeCloseTo(0.7); // 限界突破2段 → 少し良い個体
+    expect(s.team[0].gear).toBe(s.gear.find((g) => g.id === 'rei')!.uid);
+    // 装備中は売れない
+    expect(sellGear(s, s.team[0].gear!)).toBe(0);
+    const hal = s.gear.find((g) => g.id === 'hal')!;
+    expect(sellGear(s, hal.uid)).toBeGreaterThan(0);
+    expect(s.coins).toBeGreaterThan(0);
+    expect(s.gear.some((g) => g.uid === hal.uid)).toBe(false);
   });
 });

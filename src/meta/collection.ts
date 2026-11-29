@@ -1,4 +1,8 @@
 import { sanitizeSkills, skillPointsLeft } from './progression';
+import { gearMods, rollGear, sanitizeGear, sellPrice } from './gear';
+import type { GearItem } from './gear';
+import type { Rng } from '../core/rng';
+import type { PilotMods } from '../data/pilots';
 import { sanitizeRun } from './expedition';
 import type { RunState } from './expedition';
 import { GACHA } from '../data/gacha';
@@ -15,8 +19,10 @@ export const TEAM_SIZE = 3;
 /** 編成の1枠：所持キャラ1体（unit＝個体ID）と装備。tank はその個体の職業（表示・互換用） */
 export interface TeamSlot {
   tank: TankId;
+  /** 装備の種類（表示・互換用）。実体は gear（個体ID） */
   pilot: PilotId | null;
   unit?: string;
+  gear?: string | null;
 }
 
 /**
@@ -54,6 +60,9 @@ export interface SaveData {
   nextUid: number;
   /** 星の決まりの版（2＝レアリティで初期星・赤星あり） */
   starRule?: number;
+  /** 所持している装備品（1つずつ数値・追加効果が違う） */
+  gear: GearItem[];
+  nextGearUid: number;
   pilots: Partial<Record<PilotId, number>>;
   pity: Record<BannerId, number>;
   selectedTank: TankId;
@@ -70,12 +79,14 @@ export function newSave(): SaveData {
   const units: HeroUnit[] = [0, 1, 2].map((i) => ({ uid: `u${i + 1}`, tank: 'storm' as TankId, xp: 0, stars: initialStars('storm'), skills: {} }));
   return {
     version: 1,
-    team: units.map((u, i) => ({ tank: u.tank, pilot: i === 0 ? 'hal' : null, unit: u.uid })),
+    team: units.map((u, i) => ({ tank: u.tank, pilot: i === 0 ? 'hal' : null, unit: u.uid, gear: i === 0 ? 'g1' : null })),
     coins: GACHA.startCoins,
     tanks: { storm: 3 },
     units,
     nextUid: 4,
     starRule: 2,
+    gear: [{ uid: 'g1', id: 'hal', q: 0.5, subs: [] }],
+    nextGearUid: 2,
     pilots: { hal: 1 },
     pity: { pilot: 0, tank: 0 },
     selectedTank: 'storm',
@@ -138,12 +149,37 @@ export function sanitizeSave(raw: unknown): SaveData {
     }
   }
   if (!units.some((u) => u.tank === 'storm')) mk('storm', 0, initialStars('storm'), {});
-  const pilots: SaveData['pilots'] = {};
-  for (const [k, v] of Object.entries(r.pilots ?? {})) if (k in PILOTS && num(v, 0) > 0) pilots[k as PilotId] = num(v, 0);
-  if (!pilots.hal) pilots.hal = 1;
+  // 装備品：個体の一覧。古いデータ（種類ごとの所持数・限界突破）は1つずつの個体へ（限界突破は数値の良さに）
+  let nextGearUid = Math.max(1, num(r.nextGearUid, 1));
+  const gear: GearItem[] = [];
+  const gearSeen = new Set<string>();
+  const addGear = (g: GearItem) => {
+    if (gearSeen.has(g.uid)) g = { ...g, uid: '' };
+    if (!g.uid) {
+      while (gearSeen.has(`g${nextGearUid}`)) nextGearUid++;
+      g = { ...g, uid: `g${nextGearUid++}` };
+    }
+    gearSeen.add(g.uid);
+    gear.push(g);
+    return g;
+  };
+  if (Array.isArray(r.gear)) {
+    for (const v of r.gear as unknown[]) {
+      const g = sanitizeGear(v);
+      if (g) addGear(g);
+    }
+  } else {
+    for (const [k, v] of Object.entries(r.pilots ?? {})) {
+      if (!(k in PILOTS) || num(v, 0) <= 0) continue;
+      addGear({ uid: '', id: k as PilotId, q: Math.min(1, 0.5 + 0.1 * Math.min(LIMIT_BREAK_MAX, num(v, 0) - 1)), subs: [] });
+    }
+  }
+  if (!gear.some((g) => g.id === 'hal')) addGear({ uid: '', id: 'hal', q: 0.5, subs: [] });
+  const pilots = gearCounts(gear);
   const selRaw = r.selectedTank ? mapId(r.selectedTank) : null;
   const selectedTank = selRaw && units.some((u) => u.tank === selRaw) ? selRaw : 'storm';
   const selectedPilot = r.selectedPilot && pilots[r.selectedPilot] ? r.selectedPilot : 'hal';
+  const usedGear = new Set<string>();
   // 編成：個体IDで。旧データ（職業だけ）はその職業の空いている個体を当て、足りなければ複製（同じ育ち具合・星1）
   const rawTeam = Array.isArray(r.team) ? r.team : [{ tank: selectedTank, pilot: selectedPilot }];
   const team: TeamSlot[] = [];
@@ -162,10 +198,14 @@ export function sanitizeSave(raw: unknown): SaveData {
       }
     }
     usedUnits.add(u.uid);
-    let pilot: PilotId | null = s.pilot && pilots[s.pilot] ? s.pilot : null;
-    if (pilot && usedPilots.has(pilot)) pilot = null;
-    if (pilot) usedPilots.add(pilot);
-    team.push({ tank: u.tank, pilot, unit: u.uid });
+    // 装備：個体ID。古いデータは種類から、まだ使っていないその種類の個体を当てる
+    let g = s.gear ? gear.find((x) => x.uid === s.gear && !usedGear.has(x.uid)) : undefined;
+    if (!g && !Array.isArray(r.gear) && s.pilot && !usedPilots.has(s.pilot)) g = gear.find((x) => x.id === s.pilot && !usedGear.has(x.uid));
+    if (g) {
+      usedGear.add(g.uid);
+      usedPilots.add(g.id);
+    }
+    team.push({ tank: u.tank, pilot: g ? g.id : null, unit: u.uid, gear: g ? g.uid : null });
   }
   // 決まりの変更でスキルポイントが足りなくなった個体は、振り直し（ポイントを全部戻す）
   for (const u of units) if (skillPointsLeft(u) < 0) u.skills = {};
@@ -176,6 +216,8 @@ export function sanitizeSave(raw: unknown): SaveData {
     tanks: ownedCounts(units),
     units,
     starRule: 2,
+    gear,
+    nextGearUid: Math.max(nextGearUid, ...gear.map((g) => (/^g(\d+)$/.test(g.uid) ? Number(g.uid.slice(1)) + 1 : 1))),
     nextUid: Math.max(nextUid, ...units.map((u) => (/^u(\d+)$/.test(u.uid) ? Number(u.uid.slice(1)) + 1 : 1))),
     pilots,
     pity: { pilot: num(r.pity?.pilot, 0), tank: num(r.pity?.tank, 0) },
@@ -202,6 +244,38 @@ export function ownedCounts(units: HeroUnit[]): Partial<Record<TankId, number>> 
 /** 所持数を個体の一覧から作り直す（個体を増やした・減らした後に呼ぶ） */
 export function syncOwned(save: SaveData): void {
   save.tanks = ownedCounts(save.units);
+}
+
+/** 装備の種類ごとの所持数 */
+export function gearCounts(gear: GearItem[]): Partial<Record<PilotId, number>> {
+  const out: Partial<Record<PilotId, number>> = {};
+  for (const g of gear) out[g.id] = (out[g.id] ?? 0) + 1;
+  return out;
+}
+/** 装備品を加える（数値・追加効果はくじ） */
+export function addGear(save: SaveData, id: PilotId, rng: Rng): GearItem {
+  const g = rollGear(id, rng, `g${save.nextGearUid++}`);
+  save.gear.push(g);
+  save.pilots[id] = (save.pilots[id] ?? 0) + 1;
+  return g;
+}
+export function gearById(save: SaveData, uid: string | null | undefined): GearItem | undefined {
+  return uid ? save.gear.find((g) => g.uid === uid) : undefined;
+}
+/** 編成の枠の装備の補正（無ければ undefined） */
+export function slotGearMods(save: SaveData, slot: TeamSlot): PilotMods | undefined {
+  const g = gearById(save, slot.gear);
+  return g ? gearMods(g) : undefined;
+}
+/** 装備品を売る（装備中・ロック中は売れない） */
+export function sellGear(save: SaveData, uid: string): number {
+  const g = gearById(save, uid);
+  if (!g || g.lock || save.team.some((t) => t.gear === uid)) return 0;
+  const price = sellPrice(g);
+  save.gear = save.gear.filter((x) => x.uid !== uid);
+  save.pilots = gearCounts(save.gear);
+  save.coins += price;
+  return price;
 }
 
 /** 新しい個体を加える（星1・Lv1） */

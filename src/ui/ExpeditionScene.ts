@@ -12,6 +12,8 @@ import type { BattleConfig } from './services';
 import { COLORS, GOLD, NeonButton, diamond, drawBar, drawCard, headerBar, openModal, panel, sectionTitle, textJP, textPX } from './widgets';
 import type { Modal } from './widgets';
 import { PILOTS } from '../data/pilots';
+import { slotGearMods } from '../meta/collection';
+import { modsSummary } from '../meta/gear';
 
 export interface ExpeditionResult {
   nodeId: number;
@@ -58,7 +60,7 @@ export class ExpeditionScene extends Phaser.Scene {
     services.bg?.setTheme('twilightHighland');
     if (!save.run) {
       const seed = Math.floor(Math.random() * 1e9) >>> 0;
-      this.run = newRun(seed, save.team.map((t) => ({ tankId: t.tank, pilotId: t.pilot, unitUid: t.unit })), 1 + (save.expeditionsCleared ?? 0));
+      this.run = newRun(seed, save.team.map((t) => ({ tankId: t.tank, pilotId: t.pilot, unitUid: t.unit, gearMods: slotGearMods(save, t) })), 1 + (save.expeditionsCleared ?? 0));
     }
     if (this.result) {
       const r = this.result;
@@ -150,7 +152,7 @@ export class ExpeditionScene extends Phaser.Scene {
     c.add(textJP(this, rx, y + 170, m.hp > 0 ? `HP ${Math.round(m.hp * 100)}%（最大 ${def.maxHp}）` : '戦闘不能（休息か復活の薬で立ち上がる）', 22, m.hp > 0 ? COLORS.text : COLORS.red));
     c.add(sectionTitle(this, rx, y + 230, '装備', 460));
     const p = m.pilotId ? PILOTS[m.pilotId] : null;
-    c.add(textJP(this, rx + 10, y + 276, p ? `${p.name}：${p.skillText}` : 'なし', 21, p ? COLORS.green : COLORS.dim, { wordWrap: { width: 450, useAdvancedWrap: true } }));
+    c.add(textJP(this, rx + 10, y + 276, p ? `${p.name}：${(m.gearMods ? modsSummary(m.gearMods) : [p.skillText]).join('・')}` : 'なし', 19, p ? COLORS.green : COLORS.dim, { wordWrap: { width: 450, useAdvancedWrap: true } }));
     c.add(sectionTitle(this, rx, y + 340, `特性【${def.trait.name}】`, 460));
     c.add(textJP(this, rx + 10, y + 384, def.trait.text, 18, COLORS.text, { wordWrap: { width: 450, useAdvancedWrap: true } }));
   }
@@ -312,7 +314,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const b = battleFor(run, n.id);
     const config: BattleConfig = {
       mode: 'vsAi',
-      team: members.map((i) => ({ tankId: run.party[i].tankId, pilotId: run.party[i].pilotId, unitUid: run.party[i].unitUid })),
+      team: members.map((i) => ({ tankId: run.party[i].tankId, pilotId: run.party[i].pilotId, unitUid: run.party[i].unitUid, gearMods: run.party[i].gearMods })),
       allyControl: 'all',
       difficulty: b.difficulty,
       formation: b.formation,

@@ -9,7 +9,7 @@ import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } fr
 import { BOSS_STAGE, STAGES, getStage } from '../data/stages';
 import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS } from '../data/tanks';
 import { ENEMY_DAMAGE } from '../data/difficulty';
-import { limitBreakOf, unitById } from '../meta/collection';
+import { unitById } from '../meta/collection';
 import { save } from '../meta/store';
 import type { TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
@@ -137,7 +137,8 @@ export class BattleScene extends Phaser.Scene {
       name: members.length > 1 ? `P${i + 1}` : 'YOU',
       pilotId: m.pilotId ?? undefined,
       tankLimitBreak: hero(m) ? awakening(hero(m)!) : 0,
-      pilotLimitBreak: m.pilotId ? limitBreakOf(save.pilots[m.pilotId]) : 0,
+      pilotLimitBreak: 0,
+      gearMods: m.gearMods,
       startHp: cfg.expedition?.startHp[i],
       level: hero(m) ? unitLevel(hero(m)!) : 1,
       skillLevels: hero(m)?.skills ?? {},

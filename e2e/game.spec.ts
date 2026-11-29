@@ -185,12 +185,25 @@ test('編成：入手済みの職業と装備で出陣でき、補正が戦闘�
   await tapLogical(page, 1060, 620); // 仲間1に編成
   await tapLogical(page, 704, 174); // 2枠目の装備ボタン → 装備の画面
   await page.waitForTimeout(300);
-  await tapLogical(page, 728, 326); // 影渡りの外套（10番目）
+  // 影渡りの外套のカード（並びは等級順なので名前で探す）→ 右の詳細で「装備」
+  const gearPos = await page.evaluate(() => {
+    const sc = (window as unknown as { __game: any }).__game.scene.getScene('Select');
+    const find = (list: any[]): any => { for (const o of list) { if (o.name === 'pilot-crow') return o; if (o.list) { const r = find(o.list); if (r) return r; } } return null; };
+    const z = find(sc.children.list);
+    const m = z.getWorldTransformMatrix();
+    return { x: m.tx, y: m.ty };
+  });
+  await tapLogical(page, gearPos.x, gearPos.y);
+  await page.waitForTimeout(300);
+  await tapLogical(page, 40 + 770 + 200, 30 + 494); // 仲間1に装備
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'e2e/screenshots/gear.png' });
   await tapLogical(page, 1160, 70); // 閉じる
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'e2e/screenshots/hangar.png' });
   const s = await saveData(page);
   expect(s.team[1]).toMatchObject({ tank: 'phantom', pilot: 'crow' });
+  expect(s.gear.find((g: any) => g.uid === s.team[1].gear).id).toBe('crow');
   expect(s.team[0].tank).toBe('storm');
   await tapLogical(page, 1130, 682);
   await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);

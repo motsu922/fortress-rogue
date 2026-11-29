@@ -1,7 +1,7 @@
 import type { BlessingId } from '../data/blessings';
 import type { Backdrop } from '../background/pixelBackground';
 import type { BattleMode, Difficulty } from '../core/types';
-import type { PilotId } from '../data/pilots';
+import type { PilotId, PilotMods } from '../data/pilots';
 import type { TankId } from '../data/tanks';
 
 /** シーン間で共有するサービス */
@@ -15,7 +15,7 @@ export type AllyControl = 'all' | 'leader';
 export interface BattleConfig {
   mode: BattleMode;
   /** 味方の編成（1枠目がリーダー） */
-  team: { tankId: TankId; pilotId: PilotId | null; unitUid?: string }[];
+  team: { tankId: TankId; pilotId: PilotId | null; unitUid?: string; gearMods?: PilotMods }[];
   allyControl: AllyControl;
   difficulty: Difficulty;
   formation: EnemyFormation;

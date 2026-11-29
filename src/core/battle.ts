@@ -183,7 +183,7 @@ export class Battle {
     const auto = (setup.stageScale ?? 1) !== 1 || setup.units.length > this.stage.spawns.length;
     const autoXs = auto ? teamSpawns(this.terrain, setup.units.map((u) => u.team), this.rng, setup.units.map((u) => TANKS[u.tankId].hitbox.w)) : [];
     setup.units.forEach((u, i) => {
-      const base = effectiveTankDef(u.tankId, u.pilotId, u.tankLimitBreak ?? 0, u.pilotLimitBreak ?? 0);
+      const base = effectiveTankDef(u.tankId, u.pilotId, u.tankLimitBreak ?? 0, u.pilotLimitBreak ?? 0, u.gearMods);
       const powered = u.firepowerMult && u.firepowerMult !== 1 ? { ...base, firepower: base.firepower * u.firepowerMult } : base;
       const blessed = applyBlessings(powered, u.blessings);
       const def = u.level && u.level > 1 ? { ...blessed, maxHp: Math.round(blessed.maxHp * (1 + LEVEL_HP * (u.level - 1))) } : blessed;

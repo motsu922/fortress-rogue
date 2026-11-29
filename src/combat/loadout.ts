@@ -1,5 +1,5 @@
 import { PILOTS } from '../data/pilots';
-import type { PilotId } from '../data/pilots';
+import type { PilotId, PilotMods } from '../data/pilots';
 import { TANKS } from '../data/tanks';
 import type { TankDef, TankId } from '../data/tanks';
 
@@ -10,9 +10,10 @@ export const LIMIT_BREAK_MAX = 4;
 /**
  * 機体＋パイロット＋限界突破から、戦闘で使う実効性能を作る（純粋関数）。
  */
-export function effectiveTankDef(tankId: TankId, pilotId?: PilotId, tankLimitBreak = 0, pilotLimitBreak = 0): TankDef {
+/** gearMods：装備の個体の効果（数値・追加効果込み）。無ければその装備の標準の効果 */
+export function effectiveTankDef(tankId: TankId, pilotId?: PilotId, tankLimitBreak = 0, pilotLimitBreak = 0, gearMods?: PilotMods): TankDef {
   const base = TANKS[tankId];
-  const m = pilotId ? PILOTS[pilotId].mods : {};
+  const m = gearMods ?? (pilotId ? PILOTS[pilotId].mods : {});
   const lb = 1 + Math.min(LIMIT_BREAK_MAX, Math.max(0, tankLimitBreak)) * LIMIT_BREAK_STEP;
   const plb = 1 + Math.min(LIMIT_BREAK_MAX, Math.max(0, pilotLimitBreak)) * LIMIT_BREAK_STEP * (pilotId ? 1 : 0);
   return {

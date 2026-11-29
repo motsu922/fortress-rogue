@@ -5,8 +5,8 @@ import { PILOT_LIST } from '../data/pilots';
 import type { PilotId } from '../data/pilots';
 import { TANK_LIST } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
-import { LIMIT_BREAK_MAX } from '../combat/loadout';
-import { addUnit } from './collection';
+import { addGear, addUnit } from './collection';
+import type { GearItem } from './gear';
 import type { SaveData } from './collection';
 
 export interface PullResult {
@@ -18,8 +18,10 @@ export interface PullResult {
   limitBreak: number | null;
   refund: number;
   pity: boolean; // 天井で確定した
-  /** 英雄：引いた後の同じキャラの所持数 */
+  /** 引いた後の同じ物の所持数 */
   owned?: number;
+  /** 装備品：引いた個体 */
+  gear?: GearItem;
 }
 
 export function poolOf(banner: BannerId): { id: TankId | PilotId; rarity: Rarity }[] {
@@ -60,20 +62,10 @@ export function pull(save: SaveData, banner: BannerId, count: 1 | 10, rng: Rng):
       results.push({ banner, id: item.id, rarity: item.rarity, isNew: prev === 0, limitBreak: null, refund: 0, pity: pityHit, owned: prev + 1 });
       continue;
     }
-    const store = save.pilots as Record<string, number | undefined>;
-    const prev = store[item.id] ?? 0;
-    let limitBreak: number | null = null;
-    let refund = 0;
-    if (prev === 0) {
-      store[item.id] = 1;
-    } else if (prev - 1 < LIMIT_BREAK_MAX) {
-      store[item.id] = prev + 1;
-      limitBreak = prev; // 新しい段階
-    } else {
-      refund = GACHA.duplicateRefund[item.rarity];
-      save.coins += refund;
-    }
-    results.push({ banner, id: item.id, rarity: item.rarity, isNew: prev === 0, limitBreak, refund, pity: pityHit });
+    // 装備品：1つずつ数値と追加効果が違う個体として増える（同じ物でも厳選できる）
+    const prev = save.pilots[item.id as PilotId] ?? 0;
+    const gear = addGear(save, item.id as PilotId, rng);
+    results.push({ banner, id: item.id, rarity: item.rarity, isNew: prev === 0, limitBreak: null, refund: 0, pity: pityHit, owned: prev + 1, gear });
   }
   return results;
 }

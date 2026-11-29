@@ -8,7 +8,7 @@ import type { Difficulty } from '../core/types';
 import { BLESSINGS, BLESSING_LIST } from '../data/blessings';
 import type { BlessingId } from '../data/blessings';
 import { STAGES } from '../data/stages';
-import type { PilotId } from '../data/pilots';
+import type { PilotId, PilotMods } from '../data/pilots';
 import type { TankId } from '../data/tanks';
 
 export type NodeKind = 'battle' | 'elite' | 'rest' | 'treasure' | 'shop' | 'event' | 'boss';
@@ -27,6 +27,8 @@ export interface RunMember {
   pilotId: PilotId | null;
   /** 所持キャラの個体ID（経験値を渡す先） */
   unitUid?: string;
+  /** 出発時の装備の効果（遠征中は変わらない） */
+  gearMods?: PilotMods;
   /** 残りHP（最大HPに対する割合 0〜1。0は戦闘不能） */
   hp: number;
 }
@@ -117,14 +119,14 @@ export function generateMap(seed: number, floors = EXPEDITION.floors): MapNode[]
   return nodes;
 }
 
-export function newRun(seed: number, team: { tankId: TankId; pilotId: PilotId | null; unitUid?: string }[], depth = 1): RunState {
+export function newRun(seed: number, team: { tankId: TankId; pilotId: PilotId | null; unitUid?: string; gearMods?: PilotMods }[], depth = 1): RunState {
   return {
     seed,
     depth,
     nodes: generateMap(seed),
     current: null,
     visited: [],
-    party: team.map((m) => ({ tankId: m.tankId, pilotId: m.pilotId, unitUid: m.unitUid, hp: 1 })),
+    party: team.map((m) => ({ tankId: m.tankId, pilotId: m.pilotId, unitUid: m.unitUid, gearMods: m.gearMods, hp: 1 })),
     gold: 0,
     blessings: [],
     pending: null,

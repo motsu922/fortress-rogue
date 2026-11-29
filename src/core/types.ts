@@ -2,7 +2,7 @@ import type { HitType } from '../combat/damage';
 import type { BlessingId } from '../data/blessings';
 import type { DelayTable } from '../data/delays';
 import type { HitTable } from '../data/hit';
-import type { PilotId } from '../data/pilots';
+import type { PilotId, PilotMods } from '../data/pilots';
 import type { TankId } from '../data/tanks';
 import type { WeaponId } from '../data/weapons';
 import type { TankBody } from '../physics/tankBody';
@@ -29,6 +29,8 @@ export interface UnitSetup {
   pilotId?: PilotId;
   tankLimitBreak?: number;
   pilotLimitBreak?: number;
+  /** 装備の個体の効果（数値・追加効果込み） */
+  gearMods?: PilotMods;
 }
 
 export interface BattleSetup {
