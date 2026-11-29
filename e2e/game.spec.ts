@@ -251,7 +251,7 @@ test('スキルパッド：右下のパッドを引くと向き・角度・強�
   expect(logged).toBeGreaterThan(0);
 });
 
-test('ジャンプ：ボタンで跳び、移動力を消費して着地する', async ({ page }) => {
+test('ジャンプ：「跳ぶ」を押して右のパッドで向きと強さを決めて跳び、移動力を消費して着地する', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/?speed=2');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -270,14 +270,22 @@ test('ジャンプ：ボタンで跳び、移動力を消費して着地する',
       return { y: t.y, x: t.x, grounded: t.grounded, moveUsed: t.moveUsed, jumps: s.battle.eventLog.filter((e: any) => e.type === 'jump').length };
     });
   const before = await state();
-  // →（前進）を押したまま右側のジャンプボタン → 前方へ跳ぶ
-  await page.keyboard.down('ArrowRight');
-  await page.waitForTimeout(150);
-  await tapLogical(page, 616, 666); // 跳ぶ（右側）
+  // 「跳ぶ」で狙い待ち → 右のパッドを左下へ引く → 右上へ跳ぶ
+  await tapLogical(page, 616, 666);
+  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.jumpMode)).toBe(true);
+  const box = (await page.locator('#game canvas').boundingBox())!;
+  const at = (x: number, y: number) => [box.x + (x / 1280) * box.width, box.y + (y / 720) * box.height] as const;
+  await page.mouse.move(...at(1130, 390));
+  await page.mouse.down();
+  await page.mouse.move(...at(1010, 450), { steps: 6 });
+  await page.screenshot({ path: 'e2e/screenshots/jump-aim.png' });
+  await page.mouse.up();
   await expect.poll(async () => (await state()).grounded).toBe(false);
   await page.screenshot({ path: 'e2e/screenshots/jump.png' });
   await expect.poll(async () => (await state()).grounded, { timeout: 10_000 }).toBe(true);
-  await page.keyboard.up('ArrowRight');
+  const cmd = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.commandLog.find((c: any) => c.cmd.type === 'jump').cmd);
+  expect(cmd.dir).toBe(1);
+  expect(cmd.power).toBeGreaterThan(50);
   const after = await state();
   expect(after.jumps).toBe(1);
   expect(after.moveUsed).toBeGreaterThanOrEqual(before.moveUsed + 30);
@@ -514,8 +522,13 @@ test('リアルタイム戦闘：敵味方が同時に撃ち合い、わざは�
   // フック：ボタン→押した場所へロープを撃つ
   await tapLogical(page, 742, 666);
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.hookMode)).toBe(true);
-  await tapLogical(page, 600, 200);
+  // 右のパッドで向きを決めて撃つ（左下へ引く → 右上へ）
+  await page.mouse.move(...at(1130, 390));
+  await page.mouse.down();
+  await page.mouse.move(...at(1050, 470), { steps: 6 });
+  await page.mouse.up();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.some((e: any) => e.type === 'hook'))).toBe(true);
+  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.hookMode)).toBe(false);
 });
 
 test('遠征：地図のマスを選ぶと戦闘、勝つとHPを持ったまま地図へ戻り、祝福を選べる。続きは保存される', async ({ page }) => {

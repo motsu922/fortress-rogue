@@ -235,6 +235,7 @@ export class BattleScene extends Phaser.Scene {
     if (!next || !next.alive || next.team !== PLAYER_TEAM || next.id === b.activeId) return;
     this.drawEnd(false);
     this.hookMode = false;
+    this.jumpMode = false;
     const prev = b.active;
     if (prev?.alive) b.apply({ type: 'move', dir: 0 }, prev.id);
     audio.moveHum(false);
@@ -245,10 +246,33 @@ export class BattleScene extends Phaser.Scene {
     this.events.emit('focus', next.id);
   }
 
-  /** フック：ボタンで狙い待ちにし、次に押した場所へ撃つ */
+  /** ジャンプの狙い待ち（右のパッドで向きと強さを決めて跳ぶ） */
+  jumpMode = false;
+  /** フック：ボタンで狙い待ちにし、右のパッドの向き（または画面で押した場所）へ撃つ */
   cmdHookMode() {
     if (!this.isPlayerTurn || !this.canHook) return;
     this.hookMode = !this.hookMode;
+    if (this.hookMode) this.jumpMode = false;
+  }
+  cmdJumpMode() {
+    if (!this.isPlayerTurn) return;
+    this.jumpMode = !this.jumpMode;
+    if (this.jumpMode) this.hookMode = false;
+  }
+  /** 右のパッドで決めた向き（画面上の単位ベクトル）へフックを撃つ */
+  cmdHookDir(ux: number, uy: number) {
+    this.hookMode = false;
+    const a = this.battle.active;
+    if (!this.isPlayerTurn || !a || !this.canHook) return;
+    this.cmdMove(0);
+    const oy = a.y - this.battle.defOf(a).hitbox.h * 0.6;
+    this.battle.apply({ type: 'hook', x: a.x + ux * HOOK.RANGE, y: oy + uy * HOOK.RANGE });
+  }
+  /** 右のパッドで決めた向き（-1/0/1）と強さ（0〜100）で跳ぶ */
+  cmdJumpAim(dir: -1 | 0 | 1, power: number) {
+    this.jumpMode = false;
+    if (!this.canJump) return;
+    this.battle.apply({ type: 'jump', dir, power: Math.round(power) });
   }
   cmdHookAt(screenX: number, screenY: number) {
     this.hookMode = false;
@@ -791,6 +815,8 @@ export class BattleScene extends Phaser.Scene {
         const t = this.tank(e.unitId);
         this.manualPan = null;
         this.focus = null;
+        this.hookMode = false;
+        this.jumpMode = false;
         audio.turn(t.controller === 'human');
         if (t.controller !== 'human') this.ai.begin(t.id);
         this.events.emit('turnStart', e);

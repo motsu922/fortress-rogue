@@ -328,7 +328,7 @@ export class SelectScene extends Phaser.Scene {
       c.add(bg);
       c.add(textJP(this, mx + 12, sy + 6, `${wid === sig ? '★' : '・'}${weaponLabel(tank, wid, w.name)}`, 21, wid === sig ? COLORS.yellow : COLORS.text));
       c.add(textJP(this, mx + 12, sy + 34, w.short, 13, COLORS.dim));
-      c.add(textJP(this, mx + 300, sy + 16, `Lv${sl}`, 21, sl > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0));
+      c.add(textJP(this, mx + 300, sy + 16, `Lv ${sl}/${PROGRESSION.skillMax}`, 21, sl > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0));
       // 行をタップ：スキルの詳細（＋ボタンは別）
       const rz = this.add.zone(mx + 158, sy + 29, 316, 58).setInteractive({ useHandCursor: true }).setName(`skill-info-${k}`);
       rz.on('pointerdown', () => this.openSkillDetail(u, wid, eff.firepower));
@@ -428,7 +428,7 @@ export class SelectScene extends Phaser.Scene {
     const W = 820;
     const x = 640 - W / 2;
     const title = textJP(this, x + 34, 0, `${sig ? '★' : ''}${weaponLabel(tank, wid, w.name)}`, 30, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 5);
-    const lvT = textJP(this, x + W - 34, 6, `スキルLv${lv}`, 22, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
+    const lvT = textJP(this, x + W - 34, 6, `スキルLv ${lv}/${PROGRESSION.skillMax}`, 22, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
     const desc = textJP(this, x + 34, 52, w.description, 21, COLORS.text, { wordWrap: { width: W - 68, useAdvancedWrap: true }, lineSpacing: 5 });
     const now = skillStats(w, { firepower, lv, delay });
     let yy = 66 + desc.height;
@@ -442,10 +442,10 @@ export class SelectScene extends Phaser.Scene {
       parts.push(t);
       yy += t.height + 10;
     };
-    head(`今（Lv${lv}）`, COLORS.dim);
+    head(`今（Lv ${lv}/${PROGRESSION.skillMax}）`, COLORS.dim);
     line(now.join('　'), COLORS.yellow);
     if (lv < PROGRESSION.skillMax) {
-      head(`次（Lv${lv + 1}）`, COLORS.dim);
+      head(`次（Lv ${lv + 1}/${PROGRESSION.skillMax}）`, COLORS.dim);
       line(skillStats(w, { firepower, lv: lv + 1, delay }).join('　'), COLORS.green);
     }
     head('', COLORS.dim);

@@ -100,3 +100,13 @@ describe('jump', () => {
     expect(apex(1)).toBeGreaterThan(30);
   });
 });
+
+describe('ジャンプの向きと強さ（右のパッド）', () => {
+  it('jumpScale：指定なしは全力、弱くても0.55倍', async () => {
+    const { jumpScale } = await import('../src/core/battle');
+    expect(jumpScale()).toBe(1);
+    expect(jumpScale(100)).toBe(1);
+    expect(jumpScale(0)).toBeCloseTo(0.55);
+    expect(jumpScale(50)).toBeGreaterThan(jumpScale(20));
+  });
+});

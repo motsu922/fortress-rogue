@@ -116,6 +116,11 @@ export function teamSpawns(terrain: Terrain, teams: number[], rng: Rng, widths: 
 export const LEVEL_HP = 0.01;
 export const SKILL_STEP = 0.08;
 const REALTIME_HIDE_SECONDS = 2.5;
+/** ジャンプの強さ（0〜100）→ 初速の倍率。指定なしは全力。弱くても低すぎない（0.55〜1） */
+export function jumpScale(power?: number): number {
+  if (power === undefined) return 1;
+  return 0.55 + 0.45 * Math.max(0, Math.min(100, power)) / 100;
+}
 
 export function hitboxOf(t: TankState): HitboxView {
   const def = TANKS[t.defId];
@@ -414,8 +419,8 @@ export class Battle {
         // 地上にいて、移動力が残っているときだけ跳べる（移動力を消費＝ディレイ加算）
         if (def.flying || !t.grounded || def.moveRange - t.moveUsed < JUMP_COST_PX) return false;
         // 移動入力中ならその方向へ、入力が無ければ真上へ跳ぶ。移動入力は保持し、着地後も移動を続ける
-        const k = def.jumpMult ?? 1;
-        const dir = this.moveInput;
+        const k = (def.jumpMult ?? 1) * jumpScale(cmd.power);
+        const dir = cmd.dir ?? this.moveInput;
         t.moveUsed += JUMP_COST_PX;
         startJump(t, dir === 0 ? t.facing : dir, JUMP_VY * k, dir === 0 ? 0 : JUMP_VX * k);
         this.emit({ type: 'jump', tick: this.tick, unitId: t.id, x: t.x, y: t.y, facing: t.facing });
@@ -472,8 +477,8 @@ export class Battle {
         break;
       case 'jump': {
         if (def.flying || !t.grounded || t.hook || stunned) return false;
-        const k = def.jumpMult ?? 1;
-        const dir = t.moveDir ?? 0;
+        const k = (def.jumpMult ?? 1) * jumpScale(cmd.power);
+        const dir = cmd.dir ?? t.moveDir ?? 0;
         startJump(t, dir === 0 ? t.facing : dir, JUMP_VY * k, dir === 0 ? 0 : JUMP_VX * k);
         this.emit({ type: 'jump', tick: this.tick, unitId: t.id, x: t.x, y: t.y, facing: t.facing });
         break;

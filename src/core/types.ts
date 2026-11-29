@@ -115,7 +115,8 @@ export type BattleCommand =
   | { type: 'weapon'; weaponId: WeaponId }
   | { type: 'face'; facing: 1 | -1 }
   | { type: 'move'; dir: -1 | 0 | 1 }
-  | { type: 'jump' }
+  /** ジャンプ。dir・power を付けると向き（-1/0/1）と強さ（0〜100）を指定（右のパッドで狙う）。無ければ移動入力の向き・全力 */
+  | { type: 'jump'; dir?: -1 | 0 | 1; power?: number }
   | { type: 'fire' }
   | { type: 'endTurn' }
   /** フック付きロープ：(x, y) の方向へ撃つ */

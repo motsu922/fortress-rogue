@@ -8,6 +8,7 @@ import { TANKS, weaponLabel } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import type { WeaponId } from '../data/weapons';
 import { skillStats } from './skillInfo';
+import { PROGRESSION } from '../meta/progression';
 import { PILOTS } from '../data/pilots';
 import { fitIcon, setUnitTexture, tankTextureKey, UNIT_SCALE } from '../rendering/sprites';
 import type { BattleScene } from './BattleScene';
@@ -244,8 +245,8 @@ export class HudScene extends Phaser.Scene {
     const player = b.tanks.find((t) => t.team === PLAYER_TEAM)!;
     this.buildWeaponButtons(player);
     // 跳ぶ・放つ・待機（右手側）
-    this.jumpBtn = mkBtn(616, by, 120, 100, '跳ぶ', () => this.bs.cmdJump(), { size: 22, accent: COLORS.green });
-    this.hookBtn = mkBtn(742, by, 120, 100, 'フック', () => this.bs.cmdHookMode(), { size: 20, sub: 'ロープ', accent: 0xd8c8a0 });
+    this.jumpBtn = mkBtn(616, by, 120, 100, '跳ぶ', () => this.bs.cmdJumpMode(), { size: 21, sub: '右パッド', accent: COLORS.green });
+    this.hookBtn = mkBtn(742, by, 120, 100, 'フック', () => this.bs.cmdHookMode(), { size: 20, sub: '右パッド', accent: 0xd8c8a0 });
     this.hookBtn.setName('hook');
     this.jumpBtn.setName('jump');
     this.fire = mkBtn(920, by, 220, 100, '放つ', () => this.bs.firePress(), { size: 30, sub: '今の狙いで', accent: COLORS.red, fill: 0x5a1a34 });
@@ -374,7 +375,7 @@ export class HudScene extends Phaser.Scene {
     const W = 460;
     const c = this.add.container(Phaser.Math.Clamp(bx, W / 2 + 10, 1270 - W / 2), PANEL_Y - 12).setDepth(150);
     const title = textJP(this, -W / 2 + 22, 0, `${sig ? '★' : ''}${weaponLabel(def, wid, w.name)}`, 24, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 4);
-    const lvT = textJP(this, W / 2 - 22, 4, `スキルLv${lv}`, 18, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
+    const lvT = textJP(this, W / 2 - 22, 4, `スキルLv ${lv}/${PROGRESSION.skillMax}`, 18, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
     const desc = textJP(this, -W / 2 + 22, 36, w.description, 17, COLORS.text, { wordWrap: { width: W - 44, useAdvancedWrap: true }, lineSpacing: 3 });
     const st = textJP(this, -W / 2 + 22, 44 + desc.height, stats.join('　'), 17, COLORS.yellow, { wordWrap: { width: W - 44, useAdvancedWrap: true } });
     const H = 74 + desc.height + st.height;
@@ -638,7 +639,29 @@ export class HudScene extends Phaser.Scene {
     if (st.pointerId !== -1) return;
     Object.assign(st, newStick(), { pointerId: p.id, bx: p.x, by: p.y, kx: p.x, ky: p.y });
     // 右のスキルパッド：触れた所を中心に、引っぱった向きの反対へ狙う（自分の番で地上にいるとき）
-    if (st === this.jog) this.bs.drawStart(p.x, p.y);
+    if (st === this.jog) {
+      // ジャンプ・フックの狙い待ちなら、その向き（と強さ）を決める。そうでなければスキルの狙い
+      if (this.bs.jumpMode && this.bs.canJump) this.padAction = 'jump';
+      else if (this.bs.hookMode && this.bs.canHook) this.padAction = 'hook';
+      else {
+        this.padAction = null;
+        this.bs.drawStart(p.x, p.y);
+      }
+    }
+  }
+  /** 右のパッドで狙っているもの（スキル以外） */
+  private padAction: 'jump' | 'hook' | null = null;
+  /** 右のパッドの今の引き：放つ向き（単位ベクトル）と長さ */
+  private padPull() {
+    const j = this.jog;
+    const vx = j.bx - j.kx;
+    const vy = j.by - j.ky;
+    const len = Math.hypot(vx, vy);
+    return { ux: len > 0 ? vx / len : 0, uy: len > 0 ? vy / len : -1, len };
+  }
+  /** ジャンプの向き：ほぼ真上なら 0、それ以外は左右 */
+  private jumpDir(ux: number): -1 | 0 | 1 {
+    return Math.abs(ux) < 0.35 ? 0 : ux > 0 ? 1 : -1;
   }
 
   private stickMove(st: Stick, p: Phaser.Input.Pointer) {
@@ -674,6 +697,14 @@ export class HudScene extends Phaser.Scene {
     if (st === this.pad && st.dir !== 0) this.bs.cmdMove(0);
     // 中心近くへ戻して離すと取り消し（BattleScene.drawEnd が短い引きを取り消す）
     if (st === this.jog && this.bs.draw) this.bs.drawEnd(true);
+    if (st === this.jog && this.padAction) {
+      const { ux, uy, len } = this.padPull();
+      if (len >= BattleScene_DRAW_CANCEL) {
+        if (this.padAction === 'jump') this.bs.cmdJumpAim(this.jumpDir(ux), Math.min(100, (len / AIM_FULL_PX) * 100));
+        else this.bs.cmdHookDir(ux, uy);
+      }
+      this.padAction = null;
+    }
     Object.assign(st, newStick());
   }
 
@@ -705,9 +736,9 @@ export class HudScene extends Phaser.Scene {
     const ky = active ? st.ky : cy;
     const usable = this.bs.isPlayerTurn;
     const a = (active ? 0.75 : 0.38) * (usable ? 1 : 0.5);
-    const R = walk || !active ? STICK_R + 14 : AIM_FULL_PX;
+    const R = walk || !active ? STICK_R + 14 : this.padAction === 'hook' ? STICK_R + 14 : AIM_FULL_PX;
     // スキルパッド：狙っている間は、放つ向き（引いた向きの反対）と強さの輪
-    if (!walk && active && this.bs.draw) {
+    if (!walk && active && (this.bs.draw || this.padAction)) {
       const vx = cx - kx;
       const vy = cy - ky;
       const len = Math.hypot(vx, vy);
@@ -795,7 +826,7 @@ export class HudScene extends Phaser.Scene {
   /** 狙っている間：スキルパッドの上に強さと取り消し方を出す */
   private drawCancelZone(_g: Phaser.GameObjects.Graphics) {
     const d = this.bs.draw;
-    const show = !!d && this.bs.isPlayerTurn && this.jog.pointerId !== -1;
+    const show = (!!d || !!this.padAction) && this.bs.isPlayerTurn && this.jog.pointerId !== -1;
     this.cancelText.setVisible(show);
     if (!show) return;
     const j = this.jog;
@@ -804,7 +835,7 @@ export class HudScene extends Phaser.Scene {
     this.cancelText
       .setOrigin(1, 0.5)
       .setPosition(Math.max(200, j.bx - AIM_FULL_PX - 18), j.by)
-      .setText(cancel ? '中心で離すと取り消し' : '離すと発動！')
+      .setText(cancel ? '中心で離すと取り消し' : this.padAction === 'jump' ? '離すとジャンプ！' : this.padAction === 'hook' ? '離すとフックを撃つ！' : '離すと発動！')
       .setColor(cancel ? '#ffd0c8' : '#ffe8a8');
   }
   private cancelText!: Phaser.GameObjects.Text;
@@ -863,7 +894,8 @@ export class HudScene extends Phaser.Scene {
     const mine = this.bs.isPlayerTurn;
     let status = '';
     if (b.phase === 'over') status = b.result === 'victory' ? '勝利!' : '敗北…';
-    else if (this.bs.hookMode) status = 'フック：つかまりたい場所を押す';
+    else if (this.bs.hookMode) status = 'フック：右のパッドを引いて向きを決める（画面を押してもよい）';
+    else if (this.bs.jumpMode) status = 'ジャンプ：右のパッドを引いて向きと強さを決める';
     else if (b.realtime && a && (a.stun ?? 0) > 0) status = `${b.defOf(a).name}は足止めされている`;
     else if (a && a.controller !== 'human' && b.phase === 'aiming') status = this.bs.ai.thinking ? `${b.defOf(a).name}が様子をうかがっている…` : `${b.defOf(a).name}が狙いを定めている`;
     this.statusText.setText(status);
@@ -904,7 +936,7 @@ export class HudScene extends Phaser.Scene {
 
     // 操作盤
     for (const c of this.controls) c.setEnabled(mine);
-    this.jumpBtn.setEnabled(mine && this.bs.canJump);
+    this.jumpBtn.setEnabled(mine && this.bs.canJump).setSelected(this.bs.jumpMode);
     this.hookBtn.setEnabled(mine && this.bs.canHook).setSelected(this.bs.hookMode);
     if (a) {
       const human = b.tanks.find((t) => t.team === PLAYER_TEAM)!;
