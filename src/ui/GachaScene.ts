@@ -6,7 +6,7 @@ import { BANNERS, GACHA } from '../data/gacha';
 import type { BannerId } from '../data/gacha';
 import { PILOTS } from '../data/pilots';
 import type { PilotId } from '../data/pilots';
-import { TANKS } from '../data/tanks';
+import { TANKS, weaponLabel } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
 import { Effects } from '../effects/effects';
 import { pull } from '../meta/gacha';
@@ -15,7 +15,9 @@ import { persist, save } from '../meta/store';
 import { FX_ATLAS, pilotTextureKey, PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { RARITY_COLOR } from './SelectScene';
 import { services } from './services';
-import { COLORS, NeonButton, panel, textJP, textPX } from './widgets';
+import { COLORS, NeonButton, drawCard, headerBar, openModal, panel, sectionTitle, sparkles, textJP, textPX } from './widgets';
+import type { Modal } from './widgets';
+import { WEAPONS } from '../data/weapons';
 
 const RARITY_LABEL: Record<Rarity, string> = { R: 'R', SR: 'SR', SSR: 'SSR' };
 
@@ -69,25 +71,28 @@ export class GachaScene extends Phaser.Scene {
 
   private leave() {
     if (this.overlay) return;
+    if (this.modal) {
+      this.modal.close();
+      return;
+    }
     this.scene.start(this.back.scene, this.back.data);
   }
 
   private drawUi() {
     const u = this.ui;
     u.removeAll(true);
-    u.add(textJP(this, 24, 14, '召喚と宝箱', 30, COLORS.yellow).setStroke('#1a0e06', 6));
-    u.add(textJP(this, 24, 52, '英雄と装備品を手に入れる', 16, COLORS.text));
-    u.add(textPX(this, 1256, 20, `${save.coins}`, 20, COLORS.yellow).setOrigin(1, 0));
-    u.add(textJP(this, 1256, 48, '所持金貨（冒険で獲得）', 15, COLORS.dim).setOrigin(1, 0));
+    u.add(headerBar(this, '召喚と宝箱', '英雄と装備品を手に入れる'));
+    u.add(textPX(this, 1256, 6, `${save.coins}`, 18, COLORS.yellow).setOrigin(1, 0));
+    u.add(textJP(this, 1256, 34, '所持金貨', 14, COLORS.dim).setOrigin(1, 0));
 
     // バナー切替タブ
     (['pilot', 'tank'] as BannerId[]).forEach((b, i) => {
-      const btn = new NeonButton(this, 390 + i * 250, 40, {
-        w: 236,
-        h: 52,
+      const btn = new NeonButton(this, 330 + i * 310, 100, {
+        w: 290,
+        h: 62,
         label: BANNERS[b].name,
         sub: BANNERS[b].nameEn,
-        size: 18,
+        size: 22,
         accent: b === 'pilot' ? COLORS.magenta : COLORS.cyan,
         onPress: () => {
           this.banner = b;
@@ -97,74 +102,155 @@ export class GachaScene extends Phaser.Scene {
       btn.setSelected(this.banner === b).setName(`banner-${b}`);
       u.add(btn);
     });
+    u.add(
+      new NeonButton(this, 1090, 100, { w: 260, h: 62, label: '提供割合・天井', size: 20, accent: COLORS.dim, onPress: () => this.openRates() }).setName('gacha-rates'),
+    );
 
     const b = this.banner;
     const accent = b === 'pilot' ? COLORS.magenta : COLORS.cyan;
-    u.add(panel(this, 40, 90, 1200, 470, accent, 0.9));
-    u.add(textJP(this, 70, 108, BANNERS[b].description, 16, COLORS.text));
-    u.add(textPX(this, 70, 138, 'PICK UP  SSR', 12, COLORS.yellow));
+    u.add(panel(this, 24, 140, 1232, 440, accent, 0.9));
+    u.add(textJP(this, 56, 160, BANNERS[b].description, 18, COLORS.text));
+    u.add(textJP(this, 1224, 160, 'カードをタップで詳細', 16, COLORS.dim).setOrigin(1, 0));
 
-    // SSR ピックアップ表示
-    const ssr = b === 'pilot' ? Object.values(PILOTS).filter((p) => p.rarity === 'SSR') : Object.values(TANKS).filter((t) => t.rarity === 'SSR');
+    // SSR ピックアップ（大きなカード。タップで詳細）
+    const ssr = b === 'pilot' ? Object.values(PILOTS).filter((p) => p.rarity === 'SSR') : Object.values(TANKS).filter((t) => t.rarity === 'SSR' && !t.retired && !t.monster).slice(0, 4);
+    const sp = Math.min(290, 1160 / ssr.length);
+    const cw = Math.min(270, sp - 16);
     ssr.forEach((it, i) => {
-      const sp = Math.min(330, 1120 / ssr.length);
       const cx = 640 + (i - (ssr.length - 1) / 2) * sp;
-      const cw = Math.min(280, sp - 20);
-      const cy = 290;
+      const top = 196;
+      const ch = 300;
       const g = this.add.graphics();
-      g.fillStyle(0x2e1e14, 0.95);
-      g.fillRoundedRect(cx - cw / 2, cy - 120, cw, 250, 10);
-      g.lineStyle(3, RARITY_COLOR.SSR, 0.9);
-      g.strokeRoundedRect(cx - cw / 2, cy - 120, cw, 250, 10);
+      drawCard(g, cx - cw / 2, top, cw, ch, 'SSR');
       u.add(g);
+      sparkles(this, u, cx - cw / 2, top, cw, ch, 0xffe8a8, 3);
+      u.add(textPX(this, cx - cw / 2 + 12, top + 10, 'PICK UP', 11, COLORS.yellow));
       const owned = b === 'pilot' ? !!save.pilots[it.id as PilotId] : !!save.tanks[it.id as TankId];
-      if (b === 'pilot') u.add(this.add.image(cx, cy - 20, pilotTextureKey(it.id)).setScale(5));
-      else u.add(unitImage(this, cx, cy + 30, it.id as TankId, 0, 5 * PORTRAIT_SCALE));
-      u.add(textJP(this, cx, cy + 70, it.name, 20, RARITY_COLOR.SSR).setOrigin(0.5, 0));
+      if (b === 'pilot') u.add(this.add.image(cx, top + 120, pilotTextureKey(it.id)).setScale(5));
+      else u.add(unitImage(this, cx, top + 196, it.id as TankId, 0, 5 * PORTRAIT_SCALE));
+      u.add(textJP(this, cx, top + 210, it.name, 22, RARITY_COLOR.SSR).setOrigin(0.5, 0).setStroke('#1a0e06', 4));
       const sub = b === 'pilot' ? PILOTS[it.id as PilotId].skillText : TANKS[it.id as TankId].role;
-      u.add(textJP(this, cx, cy + 98, sub, 16, COLORS.dim).setOrigin(0.5, 0));
-      if (owned) u.add(textPX(this, cx + cw / 2 - 8, cy - 112, 'OWNED', 9, COLORS.green).setOrigin(1, 0));
+      u.add(textJP(this, cx, top + 244, sub, 16, COLORS.text, { wordWrap: { width: cw - 20, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
+      if (owned) u.add(textJP(this, cx + cw / 2 - 12, top + 8, '入手済み', 15, COLORS.green).setOrigin(1, 0));
+      const z = this.add.zone(cx, top + ch / 2, cw, ch).setInteractive({ useHandCursor: true }).setName(`pickup-${i}`);
+      z.on('pointerdown', () => this.openItem(b, it.id));
+      u.add(z);
     });
 
-    const rates = `提供割合  SSR ${(GACHA.rates.SSR * 100).toFixed(0)}% / SR ${(GACHA.rates.SR * 100).toFixed(0)}% / R ${(GACHA.rates.R * 100).toFixed(0)}%   10連はSR以上1枠確定`;
-    u.add(textJP(this, 70, 486, rates, 16, COLORS.dim));
+    // 天井まで（大きく1行）
     const left = GACHA.pity - save.pity[b];
-    u.add(textJP(this, 70, 512, `SSR確定まで あと ${left} 回（天井 ${GACHA.pity} 回）   重複は限界突破（最大+4）→ 以降は金貨に変換`, 16, COLORS.dim));
+    u.add(textJP(this, 640, 520, `SSR確定まで あと ${left} 回`, 24, COLORS.yellow).setOrigin(0.5, 0).setStroke('#1a0e06', 5));
 
     const one = new NeonButton(this, 640 - 170, 628, {
       w: 300,
-      h: 76,
+      h: 80,
       label: '1回 引く',
       sub: `金貨 ${GACHA.costSingle}`,
-      size: 24,
+      size: 26,
       accent,
       onPress: () => this.doPull(1),
     });
     const ten = new NeonButton(this, 640 + 170, 628, {
       w: 300,
-      h: 76,
+      h: 80,
       label: '10連 引く',
-      sub: `金貨 ${GACHA.costTen}`,
-      size: 24,
+      sub: `金貨 ${GACHA.costTen}・SR以上1枠確定`,
+      size: 26,
       accent: COLORS.yellow,
-      fill: 0x4a3410,
+      fill: 0x5a4018,
       onPress: () => this.doPull(10),
     });
     one.setEnabled(save.coins >= GACHA.costSingle).setName('pull-1');
     ten.setEnabled(save.coins >= GACHA.costTen).setName('pull-10');
     u.add([one, ten]);
-    if (save.coins < GACHA.costSingle) u.add(textJP(this, 640, 682, '金貨が足りません。冒険で勝利すると獲得できます。', 15, COLORS.red).setOrigin(0.5, 0));
-    u.add(new NeonButton(this, 120, 650, { w: 180, h: 54, label: '戻る', size: 22, accent: COLORS.magenta, onPress: () => this.leave() }));
+    if (save.coins >= GACHA.costTen) {
+      // 10連ボタンをゆっくり光らせる
+      const halo = this.add.graphics();
+      halo.lineStyle(6, COLORS.yellow, 0.5);
+      halo.strokeRoundedRect(640 + 170 - 156, 628 - 46, 312, 92, 12);
+      u.addAt(halo, u.getIndex(ten));
+      this.tweens.add({ targets: halo, alpha: 0.1, duration: 900, yoyo: true, repeat: -1 });
+    }
+    if (save.coins < GACHA.costSingle) u.add(textJP(this, 640, 692, '金貨が足りません。冒険で勝つと手に入ります。', 16, COLORS.red).setOrigin(0.5, 0));
+    u.add(new NeonButton(this, 120, 640, { w: 190, h: 62, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.leave() }));
     u.add(
-      new NeonButton(this, 1160, 650, {
-        w: 180,
-        h: 54,
+      new NeonButton(this, 1160, 640, {
+        w: 190,
+        h: 62,
         label: '編成へ',
-        size: 20,
+        size: 22,
         accent: COLORS.cyan,
         onPress: () => this.scene.start('Select', { mode: 'vsAi' }),
       }),
     );
+  }
+
+  private modal: Modal | null = null;
+
+  /** 提供割合・天井・重複の説明（大きな文字で） */
+  private openRates() {
+    if (this.overlay) return;
+    audio.select();
+    const m = openModal(this, '提供割合と天井', { w: 900, h: 520, onClose: () => (this.modal = null) });
+    this.modal = m;
+    const { c, x, y } = m;
+    const rows: [string, string, number][] = [
+      ['SSR', `${(GACHA.rates.SSR * 100).toFixed(0)}%`, RARITY_COLOR.SSR],
+      ['SR', `${(GACHA.rates.SR * 100).toFixed(0)}%`, RARITY_COLOR.SR],
+      ['R', `${(GACHA.rates.R * 100).toFixed(0)}%`, RARITY_COLOR.R],
+    ];
+    c.add(sectionTitle(this, x + 50, y + 70, '出る確率', 800));
+    rows.forEach(([r, p, col], i) => {
+      const g = this.add.graphics();
+      drawCard(g, x + 60 + i * 265, y + 116, 245, 84, r as Rarity);
+      c.add(g);
+      c.add(textPX(this, x + 90 + i * 265, y + 140, r, 18, col));
+      c.add(textJP(this, x + 280 + i * 265, y + 136, p, 30, COLORS.text).setOrigin(1, 0));
+    });
+    c.add(sectionTitle(this, x + 50, y + 230, 'おまけ', 800));
+    const lines = [
+      '・10連は SR 以上が1枠確定',
+      `・${GACHA.pity} 回引くと SSR 確定（天井）。今の宝箱はあと ${GACHA.pity - save.pity[this.banner]} 回`,
+      '・同じ物が出ると限界突破（最大 +4）。それ以降は金貨に変わる',
+    ];
+    lines.forEach((l, i) => c.add(textJP(this, x + 60, y + 280 + i * 44, l, 22, COLORS.text)));
+  }
+
+  /** ピックアップの詳細 */
+  private openItem(b: BannerId, id: string) {
+    if (this.overlay) return;
+    audio.select();
+    const isPilot = b === 'pilot';
+    const name = isPilot ? PILOTS[id as PilotId].name : TANKS[id as TankId].name;
+    const m = openModal(this, name, { w: 1000, h: 560, onClose: () => (this.modal = null) });
+    this.modal = m;
+    const { c, x, y } = m;
+    const g = this.add.graphics();
+    drawCard(g, x + 40, y + 70, 340, 440, 'SSR');
+    c.add(g);
+    sparkles(this, c, x + 40, y + 70, 340, 440, 0xffe8a8, 5);
+    if (isPilot) c.add(this.add.image(x + 210, y + 260, pilotTextureKey(id as PilotId)).setScale(7));
+    else c.add(unitImage(this, x + 210, y + 420, id as TankId, 0, 6.5 * PORTRAIT_SCALE));
+    c.add(textPX(this, x + 58, y + 84, 'SSR', 16, RARITY_COLOR.SSR));
+    const rx = x + 420;
+    if (isPilot) {
+      const p = PILOTS[id as PilotId];
+      c.add(textJP(this, rx, y + 80, p.title, 20, COLORS.dim));
+      c.add(sectionTitle(this, rx, y + 130, `【${p.skillName}】`, 520));
+      c.add(textJP(this, rx, y + 178, p.skillText, 24, COLORS.green, { wordWrap: { width: 520, useAdvancedWrap: true } }));
+      c.add(textJP(this, rx, y + 280, `「${p.quote}」`, 19, COLORS.dim, { wordWrap: { width: 520, useAdvancedWrap: true }, lineSpacing: 4 }));
+    } else {
+      const t = TANKS[id as TankId];
+      c.add(textJP(this, rx, y + 80, t.role, 20, COLORS.dim));
+      c.add(textJP(this, rx, y + 120, t.description, 19, COLORS.text, { wordWrap: { width: 520, useAdvancedWrap: true }, lineSpacing: 4 }));
+      c.add(sectionTitle(this, rx, y + 260, 'わざ', 520));
+      t.weapons.forEach((w, k) => {
+        const sig = (t.signature ?? t.weapons[t.weapons.length - 1]) === w;
+        c.add(textJP(this, rx + 10, y + 304 + k * 40, `${sig ? '★' : '・'}${weaponLabel(t, w, WEAPONS[w].name)}`, 22, sig ? COLORS.yellow : COLORS.text));
+      });
+    }
+    const owned = isPilot ? !!save.pilots[id as PilotId] : !!save.tanks[id as TankId];
+    c.add(textJP(this, rx, y + 470, owned ? '入手済み' : 'まだ持っていない', 22, owned ? COLORS.green : COLORS.dim));
   }
 
   private doPull(count: 1 | 10) {
@@ -265,17 +351,9 @@ export class GachaScene extends Phaser.Scene {
     const c = this.add.container(0, 0);
     const col = RARITY_COLOR[r.rarity];
     const g = this.add.graphics();
-    if (r.rarity !== 'R') {
-      g.lineStyle(10, col, 0.25);
-      g.strokeRoundedRect(-w / 2 - 4, -h / 2 - 4, w + 8, h + 8, 12);
-    }
-    g.fillStyle(r.rarity === 'SSR' ? 0x4a3410 : r.rarity === 'SR' ? 0x3e2030 : 0x211a2e, 1);
-    g.fillRoundedRect(-w / 2, -h / 2, w, h, 10);
-    g.fillStyle(col, 0.15);
-    g.fillRoundedRect(-w / 2 + 4, -h / 2 + 4, w - 8, h * 0.58, 8);
-    g.lineStyle(3, col, 1);
-    g.strokeRoundedRect(-w / 2, -h / 2, w, h, 10);
+    drawCard(g, -w / 2, -h / 2, w, h, r.rarity, { selected: r.rarity === 'SSR' });
     c.add(g);
+    if (r.rarity === 'SSR') sparkles(this, c, -w / 2, -h / 2, w, h, 0xffe8a8, 3);
     const big = w > 250;
     const isPilot = r.banner === 'pilot';
     const name = isPilot ? PILOTS[r.id as PilotId].name : TANKS[r.id as TankId].name;

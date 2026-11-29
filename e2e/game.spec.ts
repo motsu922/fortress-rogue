@@ -519,7 +519,10 @@ test('遠征：地図のマスを選ぶと戦闘、勝つとHPを持ったまま
     const z = sc.children.list.find((o: any) => typeof o.name === 'string' && o.name.startsWith('node-'));
     return { x: z.x, y: z.y };
   });
-  await tapLogical(page, pos.x, pos.y);
+  await tapLogical(page, pos.x, pos.y); // マスの説明が開く
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'e2e/screenshots/expedition-node.png' });
+  await tapLogical(page, 640, 510); // 進む
   await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle?.setup?.units);
   // 敵を全員倒したことにして勝つ（味方は少し傷を負う）
   await page.waitForTimeout(500);

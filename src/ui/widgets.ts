@@ -41,28 +41,65 @@ export function textPX(scene: Phaser.Scene, x: number, y: number, s: string, siz
   return scene.add.text(x, y, s, { fontFamily: FONT_PX, fontSize: `${Math.round(Math.max(MIN_PX, size) * 1.35)}px`, color: css(color), ...opts }).setResolution(2);
 }
 
-/** 木の板に金の縁取りを付けた枠を描く（四隅に鋲） */
+/** 金の唐草風の角飾り（L字の二重線と菱形） */
+function cornerOrnament(g: Phaser.GameObjects.Graphics, cx: number, cy: number, sx: 1 | -1, sy: 1 | -1, size: number, alpha: number) {
+  g.lineStyle(2, GOLD, alpha);
+  g.lineBetween(cx, cy, cx + sx * size, cy);
+  g.lineBetween(cx, cy, cx, cy + sy * size);
+  g.lineStyle(1, 0xffe8a8, alpha * 0.8);
+  g.lineBetween(cx + sx * 4, cy + sy * 4, cx + sx * size * 0.6, cy + sy * 4);
+  g.lineBetween(cx + sx * 4, cy + sy * 4, cx + sx * 4, cy + sy * size * 0.6);
+  g.fillStyle(0xffe8a8, alpha);
+  diamond(g, cx, cy, 4);
+  g.fillStyle(GOLD, alpha);
+  diamond(g, cx + sx * size, cy, 2.5);
+  diamond(g, cx, cy + sy * size, 2.5);
+}
+
+/** 菱形 */
+export function diamond(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number) {
+  g.fillPoints([new Phaser.Math.Vector2(x, y - r), new Phaser.Math.Vector2(x + r, y), new Phaser.Math.Vector2(x, y + r), new Phaser.Math.Vector2(x - r, y)], true);
+}
+
+/** 上から下へ色を変えた面（角丸の帯を重ねて近似） */
+export function gradientRect(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, top: number, bottom: number, alpha = 1, radius = 6) {
+  g.fillStyle(bottom, alpha);
+  g.fillRoundedRect(x, y, w, h, radius);
+  // 上の色を、上ほど濃く重ねる
+  const steps = 6;
+  for (let i = 0; i < steps; i++) {
+    const hh = h * (1 - i / steps);
+    g.fillStyle(top, alpha * 0.2);
+    g.fillRoundedRect(x, y, w, Math.max(radius * 2 + 1, hh), i === 0 ? radius : { tl: radius, tr: radius, bl: 0, br: 0 });
+  }
+}
+
+/** 紫の石板に金の縁取りと角飾りを付けた枠（グラデーション・内側の影） */
 export function drawFrame(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, alpha = 0.92, fill: number = COLORS.panel) {
-  g.fillStyle(0x000000, 0.35 * alpha);
-  g.fillRoundedRect(x + 2, y + 3, w, h, 6);
-  g.fillStyle(fill, alpha);
-  g.fillRoundedRect(x, y, w, h, 6);
-  // 木目
-  g.lineStyle(1, 0x000000, 0.12 * alpha);
-  for (let yy = y + 7; yy < y + h - 4; yy += 9) g.lineBetween(x + 6, yy, x + w - 6, yy + ((yy * 7) % 3) - 1);
-  g.lineStyle(3, GOLD_DARK, alpha);
-  g.strokeRoundedRect(x + 1.5, y + 1.5, w - 3, h - 3, 6);
-  g.lineStyle(1, GOLD, alpha);
-  g.strokeRoundedRect(x + 3.5, y + 3.5, w - 7, h - 7, 4);
-  if (w > 40 && h > 30) {
-    g.fillStyle(GOLD, alpha);
-    for (const [cx, cy] of [
-      [x + 7, y + 7],
-      [x + w - 7, y + 7],
-      [x + 7, y + h - 7],
-      [x + w - 7, y + h - 7],
-    ])
-      g.fillCircle(cx, cy, 2);
+  // 外側の影と淡い光
+  g.fillStyle(0x000000, 0.45 * alpha);
+  g.fillRoundedRect(x + 3, y + 5, w, h, 8);
+  g.lineStyle(6, 0x9a70d0, 0.12 * alpha);
+  g.strokeRoundedRect(x - 2, y - 2, w + 4, h + 4, 10);
+  // 面：上が明るく下が暗い
+  const top = Phaser.Display.Color.IntegerToColor(fill).lighten(10).color;
+  gradientRect(g, x, y, w, h, top, Phaser.Display.Color.IntegerToColor(fill).darken(8).color, alpha, 8);
+  // 上の光沢
+  g.fillStyle(0xe0d0ff, 0.05 * alpha);
+  g.fillRoundedRect(x + 6, y + 6, w - 12, Math.min(40, h * 0.3), 6);
+  // 縁：暗い金・明るい金の二重線
+  g.lineStyle(4, GOLD_DARK, alpha);
+  g.strokeRoundedRect(x + 2, y + 2, w - 4, h - 4, 8);
+  g.lineStyle(1.5, GOLD, alpha);
+  g.strokeRoundedRect(x + 5, y + 5, w - 10, h - 10, 6);
+  g.lineStyle(1, GOLD, 0.35 * alpha);
+  g.strokeRoundedRect(x + 9, y + 9, w - 18, h - 18, 4);
+  if (w > 80 && h > 60) {
+    const k = Math.min(26, w / 8, h / 6);
+    cornerOrnament(g, x + 8, y + 8, 1, 1, k, alpha);
+    cornerOrnament(g, x + w - 8, y + 8, -1, 1, k, alpha);
+    cornerOrnament(g, x + 8, y + h - 8, 1, -1, k, alpha);
+    cornerOrnament(g, x + w - 8, y + h - 8, -1, -1, k, alpha);
   }
 }
 
@@ -176,22 +213,30 @@ export class NeonButton extends Phaser.GameObjects.Container {
     const accent = this.opts.accent ?? COLORS.cyan;
     const g = this.g;
     g.clear();
-    const fill = this.pressed ? 0x4a3866 : this.selectedFlag ? 0x3e2e5a : (this.opts.fill ?? COLORS.panel2);
+    const fill = this.pressed ? 0x4a3866 : this.selectedFlag ? 0x46325e : (this.opts.fill ?? COLORS.panel2);
     const hot = this.selectedFlag || this.pressed;
-    // 影・板・上半分の明るい面・金の二重縁
-    g.fillStyle(0x000000, 0.4);
-    g.fillRoundedRect(-w / 2 + 1, -h / 2 + 3, w, h, 7);
-    g.fillStyle(fill, 0.97);
-    g.fillRoundedRect(-w / 2, -h / 2, w, h, 7);
-    g.fillStyle(0xe0d0ff, hot ? 0.14 : 0.06);
-    g.fillRoundedRect(-w / 2 + 3, -h / 2 + 3, w - 6, h / 2 - 3, 5);
-    g.lineStyle(3, hot ? GOLD : GOLD_DARK, 1);
-    g.strokeRoundedRect(-w / 2 + 1.5, -h / 2 + 1.5, w - 3, h - 3, 7);
-    g.lineStyle(1, accent, hot ? 1 : 0.55);
-    g.strokeRoundedRect(-w / 2 + 4.5, -h / 2 + 4.5, w - 9, h - 9, 5);
+    const C = Phaser.Display.Color;
+    // 影・グラデーションの板・上半分の光沢・下の暗い帯・金の二重縁
+    g.fillStyle(0x000000, 0.45);
+    g.fillRoundedRect(-w / 2 + 1, -h / 2 + 4, w, h, 8);
     if (hot) {
-      g.lineStyle(4, GOLD, 0.25);
-      g.strokeRoundedRect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6, 9);
+      g.lineStyle(8, GOLD, 0.22);
+      g.strokeRoundedRect(-w / 2 - 4, -h / 2 - 4, w + 8, h + 8, 11);
+    }
+    gradientRect(g, -w / 2, -h / 2, w, h, C.IntegerToColor(fill).lighten(14).color, C.IntegerToColor(fill).darken(10).color, 0.98, 8);
+    g.fillStyle(0xe0d0ff, hot ? 0.16 : 0.08);
+    g.fillRoundedRect(-w / 2 + 4, -h / 2 + 4, w - 8, h * 0.42, { tl: 6, tr: 6, bl: 2, br: 2 });
+    g.fillStyle(0x000000, 0.18);
+    g.fillRoundedRect(-w / 2 + 4, h / 2 - Math.max(6, h * 0.16), w - 8, Math.max(6, h * 0.16) - 4, { tl: 0, tr: 0, bl: 6, br: 6 });
+    g.lineStyle(3, hot ? GOLD : GOLD_DARK, 1);
+    g.strokeRoundedRect(-w / 2 + 1.5, -h / 2 + 1.5, w - 3, h - 3, 8);
+    g.lineStyle(1, hot ? 0xffe8a8 : accent, hot ? 0.9 : 0.6);
+    g.strokeRoundedRect(-w / 2 + 5, -h / 2 + 5, w - 10, h - 10, 5);
+    // 幅のあるボタンは左右に金の菱形
+    if (w >= 120 && h >= 40) {
+      g.fillStyle(hot ? 0xffe8a8 : GOLD, hot ? 1 : 0.75);
+      diamond(g, -w / 2 + 12, 0, 4);
+      diamond(g, w / 2 - 12, 0, 4);
     }
     this.label.setColor(this.selectedFlag ? css(COLORS.yellow) : css(COLORS.text));
     this.label.setShadow(0, 2, '#1a0e06', 0, true, true);
@@ -210,4 +255,153 @@ export function drawBar(g: Phaser.GameObjects.Graphics, x: number, y: number, w:
   g.fillRect(x + 2, y + 2, fw, Math.max(1, Math.floor((h - 4) / 3)));
   g.lineStyle(1, GOLD_DARK, 0.9);
   g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+}
+
+// ---------- リッチな部品（カード・きらめき・見出し・モーダル） ----------
+
+export type CardTier = 'R' | 'SR' | 'SSR' | 'plain';
+const TIER: Record<CardTier, { edge: number; top: number; bottom: number; glow: number }> = {
+  R: { edge: 0x6ab0ff, top: 0x2c3450, bottom: 0x18142a, glow: 0 },
+  SR: { edge: 0xd77bff, top: 0x45285e, bottom: 0x1c1228, glow: 0.18 },
+  SSR: { edge: 0xffd84d, top: 0x5a4220, bottom: 0x22160e, glow: 0.28 },
+  plain: { edge: 0x7a6496, top: 0x34284a, bottom: 0x1a1426, glow: 0 },
+};
+
+/** レア度で色の変わるカード（上が明るいグラデーション・縁の光・角の宝石） */
+export function drawCard(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, tier: CardTier, opts: { selected?: boolean; dim?: boolean } = {}) {
+  const t = TIER[tier];
+  const a = opts.dim ? 0.55 : 1;
+  g.fillStyle(0x000000, 0.4 * a);
+  g.fillRoundedRect(x + 2, y + 4, w, h, 9);
+  if (t.glow > 0 || opts.selected) {
+    g.lineStyle(10, opts.selected ? GOLD : t.edge, (opts.selected ? 0.3 : t.glow) * a);
+    g.strokeRoundedRect(x - 3, y - 3, w + 6, h + 6, 12);
+  }
+  gradientRect(g, x, y, w, h, opts.selected ? Phaser.Display.Color.IntegerToColor(t.top).lighten(12).color : t.top, t.bottom, 0.96 * a, 9);
+  // 足元の光（キャラが立つ台）
+  g.fillStyle(t.edge, 0.1 * a);
+  g.fillEllipse(x + w * 0.27, y + h - 16, w * 0.4, 18);
+  g.lineStyle(opts.selected ? 4 : 2.5, opts.selected ? GOLD : t.edge, (opts.selected ? 1 : 0.85) * a);
+  g.strokeRoundedRect(x + 1, y + 1, w - 2, h - 2, 9);
+  g.lineStyle(1, 0xffffff, 0.12 * a);
+  g.strokeRoundedRect(x + 5, y + 5, w - 10, h - 10, 6);
+  if (tier !== 'plain' && tier !== 'R') {
+    g.fillStyle(t.edge, a);
+    diamond(g, x + w / 2, y + 2, 5);
+    diamond(g, x + w / 2, y + h - 2, 5);
+  }
+}
+
+/** 星のきらめき（SSR のカードなど）。container に入れて一緒に消える */
+export function sparkles(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, x: number, y: number, w: number, h: number, color = 0xffe8a8, count = 4) {
+  for (let i = 0; i < count; i++) {
+    const s = scene.add.graphics();
+    s.fillStyle(color, 1);
+    diamond(s, 0, 0, 5);
+    s.fillStyle(0xffffff, 1);
+    s.fillRect(-0.75, -9, 1.5, 18);
+    s.fillRect(-9, -0.75, 18, 1.5);
+    s.setPosition(x + 10 + Math.random() * (w - 20), y + 10 + Math.random() * (h - 20)).setScale(0).setAlpha(0.9);
+    parent.add(s);
+    scene.tweens.add({
+      targets: s,
+      scale: { from: 0, to: 0.8 },
+      alpha: { from: 1, to: 0 },
+      duration: 900,
+      delay: i * 450 + Math.random() * 600,
+      repeat: -1,
+      repeatDelay: 1200 + Math.random() * 1400,
+      onRepeat: () => s.setPosition(x + 10 + Math.random() * (w - 20), y + 10 + Math.random() * (h - 20)),
+    });
+  }
+}
+
+/** 画面上部の見出し帯（暗い帯・金の線・菱形の飾り・題名） */
+export function headerBar(scene: Phaser.Scene, title: string, sub = '') {
+  const g = scene.add.graphics();
+  gradientRect(g, -8, -8, 1296, 64, 0x2e2244, 0x120c1c, 0.9, 0);
+  g.lineStyle(2, GOLD, 0.9);
+  g.lineBetween(0, 56, 1280, 56);
+  g.lineStyle(1, GOLD_DARK, 1);
+  g.lineBetween(0, 60, 1280, 60);
+  g.fillStyle(GOLD, 1);
+  diamond(g, 16, 28, 6);
+  g.fillStyle(0xffe8a8, 1);
+  diamond(g, 16, 28, 3);
+  const t = textJP(scene, 32, 8, title, 30, COLORS.yellow).setStroke('#1a0e06', 6).setShadow(0, 0, '#d8b060', 8, false, true);
+  if (sub) textJP(scene, 44 + t.width, 18, sub, 18, COLORS.text);
+  return g;
+}
+
+export interface Modal {
+  /** 中身を入れる入れ物 */
+  c: Phaser.GameObjects.Container;
+  /** モーダル全体（消すときはこれ） */
+  root: Phaser.GameObjects.Container;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  close: () => void;
+}
+
+/**
+ * 画面を暗くして大きなパネルを出す（後ろはタップできない）。題名の札・閉じるボタン付き。
+ * 開くときは少し拡大しながら現れる（`instant` で演出なし：同じモーダルを描き直すとき）
+ */
+export function openModal(scene: Phaser.Scene, title: string, opts: { w?: number; h?: number; onClose?: () => void; closable?: boolean; instant?: boolean; accent?: number } = {}): Modal {
+  const w = opts.w ?? 1200;
+  const h = opts.h ?? 660;
+  const c = scene.add.container(0, 0).setDepth(100);
+  const dim = scene.add.graphics();
+  dim.fillStyle(0x07040c, 0.8);
+  dim.fillRect(0, 0, 1280, 720);
+  const block = scene.add.zone(640, 360, 1280, 720).setInteractive();
+  c.add([dim, block]);
+  const body = scene.add.container(640, 360);
+  c.add(body);
+  const x = (1280 - w) / 2;
+  const y = (720 - h) / 2;
+  const inner = scene.add.container(-640, -360);
+  body.add(inner);
+  const g = scene.add.graphics();
+  drawFrame(g, x, y, w, h, 0.98, 0x241c34);
+  // 題名の札（中央上）
+  const plateW = Math.max(260, title.length * 30 + 80);
+  const pg = scene.add.graphics();
+  gradientRect(pg, 640 - plateW / 2, y - 22, plateW, 50, 0x5a4220, 0x2a1c10, 1, 10);
+  pg.lineStyle(2.5, GOLD, 1);
+  pg.strokeRoundedRect(640 - plateW / 2, y - 22, plateW, 50, 10);
+  pg.fillStyle(GOLD, 1);
+  diamond(pg, 640 - plateW / 2, y + 3, 7);
+  diamond(pg, 640 + plateW / 2, y + 3, 7);
+  inner.add([g, pg, textJP(scene, 640, y + 3, title, 28, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 6)]);
+  const close = () => {
+    c.destroy(true);
+    opts.onClose?.();
+  };
+  if (opts.closable !== false) {
+    const btn = new NeonButton(scene, x + w - 78, y + 44, { w: 120, h: 54, label: '閉じる', size: 20, accent: COLORS.magenta, onPress: close }).setName('modal-close');
+    inner.add(btn);
+  }
+  if (!opts.instant) {
+    body.setScale(0.9).setAlpha(0);
+    dim.setAlpha(0);
+    scene.tweens.add({ targets: body, scale: 1, alpha: 1, duration: 180, ease: 'Back.out' });
+    scene.tweens.add({ targets: dim, alpha: 1, duration: 150 });
+  }
+  return { c: inner, root: c, x, y, w, h, close: () => close() };
+}
+
+/** 見出し（金の菱形と下線） */
+export function sectionTitle(scene: Phaser.Scene, x: number, y: number, s: string, w = 300, color: number = COLORS.yellow) {
+  const g = scene.add.graphics();
+  g.fillStyle(GOLD, 1);
+  diamond(g, x + 6, y + 12, 5);
+  g.lineStyle(1.5, GOLD, 0.7);
+  g.lineBetween(x, y + 30, x + w, y + 30);
+  g.lineStyle(1, GOLD, 0.25);
+  g.lineBetween(x, y + 33, x + w * 0.6, y + 33);
+  const t = textJP(scene, x + 18, y, s, 20, color);
+  return [g, t] as Phaser.GameObjects.GameObject[];
 }

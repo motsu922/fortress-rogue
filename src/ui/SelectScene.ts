@@ -14,7 +14,8 @@ import { persist, save } from '../meta/store';
 import { pilotTextureKey, PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { services } from './services';
 import type { AllyControl, BattleConfig, EnemyFormation } from './services';
-import { COLORS, NeonButton, drawFrame, textJP, textPX } from './widgets';
+import { COLORS, NeonButton, drawCard, headerBar, openModal, sectionTitle, sparkles, textJP, textPX } from './widgets';
+import type { Modal } from './widgets';
 
 export const RARITY_COLOR: Record<Rarity, number> = { R: 0x6ab0ff, SR: 0xd77bff, SSR: 0xffd84d };
 
@@ -60,7 +61,7 @@ export class SelectScene extends Phaser.Scene {
   private slot = 0;
   private slots!: Phaser.GameObjects.Container;
   private grid!: Phaser.GameObjects.Container;
-  private modal: Phaser.GameObjects.Container | null = null;
+  private modal: Modal | null = null;
   private page = 0;
   private pages: TankId[][] = [];
   private pageText!: Phaser.GameObjects.Text;
@@ -87,9 +88,8 @@ export class SelectScene extends Phaser.Scene {
     const veil = this.add.graphics();
     veil.fillStyle(0x1a0e06, 0.62);
     veil.fillRect(0, 0, 1280, 720);
-    textJP(this, 24, 10, this.mode === 'vsAi' ? '編成' : '編成（練習）', 30, COLORS.yellow).setStroke('#1a0e06', 6);
-    textJP(this, 150, 18, this.mode === 'vsAi' ? '枠を選んでキャラをタップ' : '1枠目のキャラで練習', 18, COLORS.text);
-    textPX(this, 1256, 8, `${save.coins}`, 16, COLORS.yellow).setOrigin(1, 0);
+    headerBar(this, this.mode === 'vsAi' ? '編成' : '編成（練習）', this.mode === 'vsAi' ? '枠を選んでキャラをタップ' : '1枠目のキャラで練習');
+    textPX(this, 1256, 6, `${save.coins}`, 16, COLORS.yellow).setOrigin(1, 0);
     textJP(this, 1256, 32, '所持金貨', 14, COLORS.dim).setOrigin(1, 0);
 
     // ページ分け：基本の職業 → ガチャ限定（SSR → SR の順）
@@ -164,15 +164,9 @@ export class SelectScene extends Phaser.Scene {
       const active = i < count;
       const tank = TANKS[s.tank];
       const g = this.add.graphics();
-      g.fillStyle(sel ? 0x4a3220 : 0x22160c, active ? 0.95 : 0.5);
-      g.fillRoundedRect(x, y, w, h, 10);
-      if (sel) {
-        g.lineStyle(8, COLORS.cyan, 0.25);
-        g.strokeRoundedRect(x - 3, y - 3, w + 6, h + 6, 12);
-      }
-      g.lineStyle(3, sel ? COLORS.cyan : COLORS.line, 1);
-      g.strokeRoundedRect(x, y, w, h, 10);
+      drawCard(g, x, y, w, h, tank.rarity, { selected: sel, dim: !active });
       c.add(g);
+      if (tank.rarity === 'SSR' && active) sparkles(this, c, x, y, w, h);
       const zone = this.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => {
         audio.resume();
@@ -224,11 +218,9 @@ export class SelectScene extends Phaser.Scene {
       const inTeam = save.team.findIndex((s) => s.tank === id);
       const col = RARITY_COLOR[def.rarity];
       const g = this.add.graphics();
-      g.fillStyle(sel ? 0x4a3220 : 0x24180e, owned ? 0.92 : 0.6);
-      g.fillRoundedRect(x, y, CARD.w, CARD.h, 8);
-      g.lineStyle(sel ? 4 : 2, sel ? col : owned ? COLORS.line : 0x3a2616, 1);
-      g.strokeRoundedRect(x, y, CARD.w, CARD.h, 8);
+      drawCard(g, x, y, CARD.w, CARD.h, owned ? def.rarity : 'plain', { selected: sel, dim: !owned });
       c.add(g);
+      if (owned && def.rarity === 'SSR') sparkles(this, c, x, y, CARD.w, CARD.h, 0xffe8a8, 2);
       const img = unitImage(this, x + 62, y + CARD.h - 10, id, 0, 2.9 * PORTRAIT_SCALE);
       if (!owned) img.setTint(0x000000).setAlpha(0.6);
       c.add(img);
@@ -253,27 +245,16 @@ export class SelectScene extends Phaser.Scene {
 
   // ---------- モーダル ----------
 
-  /** 画面を暗くして大きなパネルを出す（後ろはタップできない） */
-  private openModal(title: string, w = 1200, h = 660): { c: Phaser.GameObjects.Container; x: number; y: number; w: number; h: number } {
+  /** タップで開く画面（共通のモーダル）。同じ画面を描き直すときは演出なし */
+  private openModal(title: string) {
+    const again = !!this.modal;
     this.closeModal();
-    const c = this.add.container(0, 0).setDepth(100);
-    const block = this.add.zone(640, 360, 1280, 720).setInteractive();
-    const dim = this.add.graphics();
-    dim.fillStyle(0x07040c, 0.78);
-    dim.fillRect(0, 0, 1280, 720);
-    const x = (1280 - w) / 2;
-    const y = (720 - h) / 2;
-    const g = this.add.graphics();
-    drawFrame(g, x, y, w, h, 0.98);
-    c.add([dim, block, g]);
-    c.add(textJP(this, x + 28, y + 16, title, 28, COLORS.yellow).setStroke('#1a0e06', 6));
-    c.add(new NeonButton(this, x + w - 80, y + 40, { w: 120, h: 54, label: '閉じる', size: 20, accent: COLORS.magenta, onPress: () => this.closeModal() }).setName('modal-close'));
-    this.modal = c;
-    return { c, x, y, w, h };
+    this.modal = openModal(this, title, { instant: again, onClose: () => (this.modal = null) });
+    return this.modal;
   }
 
   private closeModal() {
-    this.modal?.destroy(true);
+    this.modal?.root.destroy(true);
     this.modal = null;
   }
 
@@ -287,14 +268,18 @@ export class SelectScene extends Phaser.Scene {
     const eff = effectiveTankDef(id, pilot?.id, limitBreakOf(save.tanks[id]), pilot ? limitBreakOf(save.pilots[pilot.id]) : 0);
     // 左：絵・名前・説明
     const lx = x + 40;
-    c.add(textPX(this, lx, y + 74, tank.rarity, 14, col));
-    c.add(textJP(this, lx + 60, y + 72, tank.role, 18, COLORS.dim));
+    const pg = this.add.graphics();
+    drawCard(pg, lx - 10, y + 64, 350, 260, tank.rarity);
+    c.add(pg);
+    if (tank.rarity === 'SSR') sparkles(this, c, lx - 10, y + 64, 350, 260);
+    c.add(textPX(this, lx + 4, y + 76, tank.rarity, 14, col));
+    c.add(textJP(this, lx + 326, y + 74, tank.role, 18, COLORS.text).setOrigin(1, 0));
     c.add(unitImage(this, lx + 150, y + 300, id, 0, 5.6 * PORTRAIT_SCALE));
     c.add(textJP(this, lx, y + 320, tank.description, 17, COLORS.text, { wordWrap: { width: 330, useAdvancedWrap: true }, lineSpacing: 4 }));
 
     // 中：性能・成長・スキル
     const mx = x + 410;
-    c.add(textJP(this, mx, y + 72, '性能（装備の補正込み）', 18, COLORS.dim));
+    c.add(sectionTitle(this, mx, y + 64, '性能（装備の補正込み）', 420));
     const fmt = (v: number) => `×${v.toFixed(2)}`;
     const stats: [string, string, boolean][] = [
       ['HP', `${eff.maxHp}`, eff.maxHp > tank.maxHp],
@@ -305,22 +290,21 @@ export class SelectScene extends Phaser.Scene {
     ];
     stats.forEach(([label, val, up], k) => {
       const sx = mx + (k % 2) * 210;
-      const sy = y + 102 + Math.floor(k / 2) * 34;
+      const sy = y + 106 + Math.floor(k / 2) * 34;
       c.add(textJP(this, sx, sy, label, 20, COLORS.text));
       c.add(textJP(this, sx + 190, sy, val, 20, up ? COLORS.green : COLORS.text).setOrigin(1, 0));
     });
     const lv = heroLevel(save, id);
     const left = skillPointsLeft(save, id);
     const gy = y + 222;
-    c.add(textJP(this, mx, gy, `Lv${lv}　覚醒${awakening(save, id)}　スキルポイント ${left}`, 20, left > 0 ? COLORS.yellow : COLORS.text));
+    c.add(sectionTitle(this, mx, gy - 8, `Lv${lv}　覚醒${awakening(save, id)}　スキルポイント ${left}`, 420, left > 0 ? COLORS.yellow : COLORS.text));
     const sig = sigOf(id);
     tank.weapons.forEach((wid, k) => {
       const w = WEAPONS[wid];
       const sy = gy + 40 + k * 66;
       const sl = skillLevelOf(save, id, wid);
       const bg = this.add.graphics();
-      bg.fillStyle(0x2a2036, 0.9);
-      bg.fillRoundedRect(mx, sy, 420, 58, 8);
+      drawCard(bg, mx, sy, 420, 58, wid === sig ? 'SSR' : 'plain');
       c.add(bg);
       c.add(textJP(this, mx + 12, sy + 6, `${wid === sig ? '★' : '・'}${weaponLabel(tank, wid, w.name)}`, 21, wid === sig ? COLORS.yellow : COLORS.text));
       c.add(textJP(this, mx + 12, sy + 34, w.short, 13, COLORS.dim));
@@ -360,10 +344,10 @@ export class SelectScene extends Phaser.Scene {
 
     // 右：特性・編成ボタン
     const rx = x + 870;
-    c.add(textJP(this, rx, y + 72, `特性【${tank.trait.name}】`, 20, COLORS.yellow));
+    c.add(sectionTitle(this, rx, y + 64, `特性【${tank.trait.name}】`, 300));
     c.add(textJP(this, rx, y + 104, tank.trait.text, 17, COLORS.text, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 4 }));
     const sw = WEAPONS[sig];
-    c.add(textJP(this, rx, y + 250, `★固有スキル【${weaponLabel(tank, sig, sw.name)}】`, 18, COLORS.yellow, { wordWrap: { width: 300, useAdvancedWrap: true } }));
+    c.add(sectionTitle(this, rx, y + 242, `固有スキル【${weaponLabel(tank, sig, sw.name)}】`, 300));
     c.add(textJP(this, rx, y + 280, sw.description, 16, COLORS.text, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 3 }));
     const here = s.tank === id;
     const slotName = this.slot === 0 ? 'リーダー' : `仲間${this.slot}`;
@@ -401,10 +385,7 @@ export class SelectScene extends Phaser.Scene {
       const usedBy = pid === null ? -1 : save.team.findIndex((s, k) => k !== this.slot && s.pilot === pid);
       const col = pid ? RARITY_COLOR[PILOTS[pid].rarity] : COLORS.dim;
       const g = this.add.graphics();
-      g.fillStyle(sel ? 0x4a3220 : 0x24180e, owned ? 0.95 : 0.6);
-      g.fillRoundedRect(cx, cy, cw, ch, 8);
-      g.lineStyle(sel ? 4 : 2, sel ? col : owned ? COLORS.line : 0x3a2616, 1);
-      g.strokeRoundedRect(cx, cy, cw, ch, 8);
+      drawCard(g, cx, cy, cw, ch, pid && owned ? PILOTS[pid].rarity : 'plain', { selected: sel, dim: !owned });
       c.add(g);
       if (pid) {
         const pl = PILOTS[pid];

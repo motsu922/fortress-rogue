@@ -9,7 +9,9 @@ import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { services } from './services';
 import type { BattleConfig } from './services';
-import { COLORS, GOLD, NeonButton, drawBar, panel, textJP, textPX } from './widgets';
+import { COLORS, GOLD, NeonButton, diamond, drawBar, drawCard, headerBar, openModal, panel, sectionTitle, textJP, textPX } from './widgets';
+import type { Modal } from './widgets';
+import { PILOTS } from '../data/pilots';
 
 export interface ExpeditionResult {
   nodeId: number;
@@ -18,6 +20,15 @@ export interface ExpeditionResult {
 }
 
 const KIND_ICON: Record<NodeKind, string> = { battle: '戦', elite: '強', rest: '休', treasure: '宝', shop: '商', event: '？', boss: '主' };
+const KIND_TEXT: Record<NodeKind, string> = {
+  battle: '魔物の群れと戦う。勝つと金貨と、祝福を1つ選べる。HPは次の戦闘へ持ち越す。',
+  elite: '強い魔物（4体）と戦う。手ごわいが、金貨が多くもらえる。',
+  rest: '焚き火で休む。全員のHPが回復し、倒れた仲間も立ち上がる。',
+  treasure: '宝箱を開ける。金貨と、祝福を1つ選べる。',
+  shop: '旅の商人。遠征の金貨で回復薬・復活の薬・祝福を買える。',
+  event: '何かが起きる。選んだ答えで、良いことも悪いことも起きる。',
+  boss: '深度の主（大型ボス）との決戦。倒せば遠征は踏破。',
+};
 const KIND_COLOR: Record<NodeKind, number> = { battle: 0xb8a07a, elite: 0xe85a4a, rest: 0x8ad860, treasure: 0xffd870, shop: 0x6ab0ff, event: 0xf2e8f6, boss: 0xd060ff };
 
 /**
@@ -26,6 +37,7 @@ const KIND_COLOR: Record<NodeKind, number> = { battle: 0xb8a07a, elite: 0xe85a4a
  */
 export class ExpeditionScene extends Phaser.Scene {
   private result: ExpeditionResult | null = null;
+  private modal: Modal | null = null;
   constructor() {
     super('Expedition');
   }
@@ -57,18 +69,21 @@ export class ExpeditionScene extends Phaser.Scene {
     veil.fillStyle(0x0e0a16, 0.55);
     veil.fillRect(0, 0, 1280, 720);
     const run = this.run;
-    textJP(this, 24, 14, `遠征 ─ 深度 ${run.depth}`, 28, COLORS.yellow).setStroke('#1a0e06', 6);
-    textJP(this, 330, 24, run.log, 17, COLORS.text).setName('log');
-    textPX(this, 1256, 14, `${run.gold}`, 18, COLORS.yellow).setOrigin(1, 0);
-    textJP(this, 1256, 44, '遠征の金貨', 14, COLORS.dim).setOrigin(1, 0);
+    headerBar(this, `遠征 ─ 深度 ${run.depth}`);
+    textPX(this, 1256, 6, `${run.gold}`, 18, COLORS.yellow).setOrigin(1, 0);
+    textJP(this, 1256, 34, '遠征の金貨', 14, COLORS.dim).setOrigin(1, 0);
+    // 直前の知らせ（地図の上の巻物）
+    const lg = this.add.graphics();
+    drawCard(lg, 330, 70, 930, 50, 'plain');
+    textJP(this, 795, 95, run.log, 19, COLORS.text).setOrigin(0.5).setName('log');
 
     this.drawParty();
     this.drawMap();
 
-    new NeonButton(this, 110, 676, { w: 190, h: 54, label: 'タイトルへ', sub: '続きはあとで', size: 20, accent: COLORS.dim, onPress: () => this.scene.start('Title') }).setName('exp-title');
-    new NeonButton(this, 320, 676, {
-      w: 190,
-      h: 54,
+    new NeonButton(this, 112, 676, { w: 196, h: 62, label: 'タイトルへ', sub: '続きはあとで', size: 20, accent: COLORS.dim, onPress: () => this.scene.start('Title') }).setName('exp-title');
+    new NeonButton(this, 322, 676, {
+      w: 196,
+      h: 62,
       label: '撤退する',
       sub: '金貨の半分を持ち帰る',
       size: 20,
@@ -89,25 +104,76 @@ export class ExpeditionScene extends Phaser.Scene {
 
   private drawParty() {
     const run = this.run;
-    panel(this, 12, 70, 296, 560, COLORS.line, 0.9);
-    textJP(this, 28, 80, 'パーティ', 16, COLORS.dim);
+    panel(this, 12, 70, 300, 570, COLORS.line, 0.9);
+    textJP(this, 30, 84, 'パーティ（タップで詳細）', 16, COLORS.dim);
     run.party.forEach((m, i) => {
-      const y = 108 + i * 104;
+      const y = 112 + i * 128;
       const def = TANKS[m.tankId];
-      const img = unitImage(this, 70, y + 88, m.tankId, 0, 1.6 * PORTRAIT_SCALE);
-      if (m.hp <= 0) img.setTint(0x403848).setAlpha(0.6);
-      textJP(this, 122, y + 18, def.name, 16, m.hp > 0 ? COLORS.text : COLORS.dim);
       const g = this.add.graphics();
-      drawBar(g, 122, y + 48, 170, 14, m.hp, m.hp > 0.5 ? COLORS.green : m.hp > 0.2 ? COLORS.yellow : COLORS.red);
-      textJP(this, 292, y + 66, m.hp > 0 ? `HP ${Math.round(m.hp * 100)}%` : '戦闘不能', 15, m.hp > 0 ? COLORS.dim : COLORS.red).setOrigin(1, 0);
+      drawCard(g, 24, y, 276, 118, m.hp > 0 ? def.rarity : 'plain', { dim: m.hp <= 0 });
+      const img = unitImage(this, 74, y + 108, m.tankId, 0, 2 * PORTRAIT_SCALE);
+      if (m.hp <= 0) img.setTint(0x403848).setAlpha(0.6);
+      textJP(this, 126, y + 14, def.name, 19, m.hp > 0 ? COLORS.text : COLORS.dim);
+      const bar = this.add.graphics();
+      drawBar(bar, 126, y + 50, 160, 18, m.hp, m.hp > 0.5 ? COLORS.green : m.hp > 0.2 ? COLORS.yellow : COLORS.red);
+      textJP(this, 286, y + 76, m.hp > 0 ? `HP ${Math.round(m.hp * 100)}%` : '戦闘不能', 18, m.hp > 0 ? COLORS.text : COLORS.red).setOrigin(1, 0);
+      this.add.zone(162, y + 59, 276, 118).setInteractive({ useHandCursor: true }).setName(`member-${i}`).on('pointerdown', () => this.openMember(i));
     });
-    textJP(this, 28, 424, `祝福（${run.blessings.length}）`, 16, COLORS.dim);
+    // 祝福：数だけ出し、タップで一覧
+    const n = run.blessings.length;
+    new NeonButton(this, 162, 566, {
+      w: 276,
+      h: 74,
+      label: `祝福 ${n}個`,
+      sub: n ? 'タップで一覧' : '戦闘に勝つと選べる',
+      size: 24,
+      accent: COLORS.yellow,
+      onPress: () => this.openBlessings(),
+    }).setName('exp-blessings');
+  }
+
+  private openMember(i: number) {
+    audio.select();
+    const m = this.run.party[i];
+    const def = TANKS[m.tankId];
+    this.modal = openModal(this, def.name, { w: 900, h: 480, onClose: () => (this.modal = null) });
+    const { c, x, y } = this.modal;
+    const g = this.add.graphics();
+    drawCard(g, x + 40, y + 70, 300, 360, def.rarity);
+    c.add(g);
+    c.add(unitImage(this, x + 190, y + 400, m.tankId, 0, 5.5 * PORTRAIT_SCALE));
+    const rx = x + 380;
+    c.add(textJP(this, rx, y + 76, def.role, 20, COLORS.dim));
+    const bar = this.add.graphics();
+    drawBar(bar, rx, y + 130, 460, 30, m.hp, m.hp > 0.5 ? COLORS.green : m.hp > 0.2 ? COLORS.yellow : COLORS.red);
+    c.add(bar);
+    c.add(textJP(this, rx, y + 170, m.hp > 0 ? `HP ${Math.round(m.hp * 100)}%（最大 ${def.maxHp}）` : '戦闘不能（休息か復活の薬で立ち上がる）', 22, m.hp > 0 ? COLORS.text : COLORS.red));
+    c.add(sectionTitle(this, rx, y + 230, '装備', 460));
+    const p = m.pilotId ? PILOTS[m.pilotId] : null;
+    c.add(textJP(this, rx + 10, y + 276, p ? `${p.name}：${p.skillText}` : 'なし', 21, p ? COLORS.green : COLORS.dim, { wordWrap: { width: 450, useAdvancedWrap: true } }));
+    c.add(sectionTitle(this, rx, y + 340, `特性【${def.trait.name}】`, 460));
+    c.add(textJP(this, rx + 10, y + 384, def.trait.text, 18, COLORS.text, { wordWrap: { width: 450, useAdvancedWrap: true } }));
+  }
+
+  private openBlessings() {
+    const run = this.run;
+    this.modal = openModal(this, `祝福（${run.blessings.length}）`, { w: 1000, h: 600, onClose: () => (this.modal = null) });
+    const { c, x, y } = this.modal;
     const counts = new Map<BlessingId, number>();
     for (const b of run.blessings) counts.set(b, (counts.get(b) ?? 0) + 1);
-    [...counts.entries()].slice(0, 9).forEach(([id, n], i) => {
-      textJP(this, 30, 450 + i * 21, `・${BLESSINGS[id].name}${n > 1 ? ` ×${n}` : ''}`, 15, COLORS.text);
+    if (counts.size === 0) {
+      c.add(textJP(this, 640, y + 280, 'まだ祝福はない。\n戦闘に勝つか宝箱を開けると、3つから1つ選べる。', 24, COLORS.dim, { align: 'center' }).setOrigin(0.5));
+      return;
+    }
+    [...counts.entries()].slice(0, 12).forEach(([id, n], i) => {
+      const bx = x + 40 + (i % 2) * 470;
+      const by = y + 70 + Math.floor(i / 2) * 84;
+      const g = this.add.graphics();
+      drawCard(g, bx, by, 450, 74, 'SR');
+      c.add(g);
+      c.add(textJP(this, bx + 16, by + 8, `${BLESSINGS[id].name}${n > 1 ? `  ×${n}` : ''}`, 21, COLORS.yellow));
+      c.add(textJP(this, bx + 16, by + 40, BLESSINGS[id].text, 16, COLORS.text));
     });
-    if (counts.size === 0) textJP(this, 30, 450, '（戦闘に勝つと選べる）', 15, COLORS.dim);
   }
 
   private nodePos(n: MapNode) {
@@ -149,19 +215,73 @@ export class ExpeditionScene extends Phaser.Scene {
       const r = n.kind === 'boss' ? 44 : 32;
       const c = KIND_COLOR[n.kind];
       const ng = this.add.graphics();
-      ng.fillStyle(visited ? 0x2a2236 : 0x211a2e, 1);
+      // 光の輪・宝石のような丸（上が明るい）
+      if (can || n.kind === 'boss') {
+        ng.fillStyle(c, 0.16);
+        ng.fillCircle(x, y, r + 12);
+      }
+      ng.fillStyle(0x000000, 0.45);
+      ng.fillCircle(x + 2, y + 4, r);
+      ng.fillStyle(visited ? 0x241e30 : 0x2a2040, 1);
       ng.fillCircle(x, y, r);
-      ng.lineStyle(here ? 5 : 3, here ? GOLD : c, visited && !here ? 0.45 : 1);
+      ng.fillStyle(c, visited && !here ? 0.06 : 0.18);
+      ng.fillCircle(x, y - r * 0.2, r * 0.8);
+      ng.fillStyle(0xffffff, 0.1);
+      ng.fillEllipse(x, y - r * 0.5, r * 1.1, r * 0.5);
+      ng.lineStyle(here ? 5 : 3.5, here ? GOLD : c, visited && !here ? 0.45 : 1);
       ng.strokeCircle(x, y, r);
+      ng.lineStyle(1, 0xffffff, visited && !here ? 0.1 : 0.3);
+      ng.strokeCircle(x, y, r - 5);
+      if (here) {
+        ng.fillStyle(GOLD, 1);
+        diamond(ng, x, y - r - 12, 7);
+      }
       textJP(this, x, y, KIND_ICON[n.kind], n.kind === 'boss' ? 36 : 28, visited && !here ? COLORS.dim : c).setOrigin(0.5).setStroke('#1a0e06', 4);
       textJP(this, x, y + r + 4, kindLabel(n.kind), 15, COLORS.text).setOrigin(0.5, 0);
       if (can) {
         const ring = this.add.circle(x, y, r + 6).setStrokeStyle(3, 0xf2e8f6, 1);
         this.tweens.add({ targets: ring, scale: 1.18, alpha: 0.25, duration: 700, yoyo: true, repeat: -1 });
         const z = this.add.zone(x, y, r * 2 + 36, r * 2 + 36).setInteractive({ useHandCursor: true }).setName(`node-${n.id}`);
-        z.on('pointerdown', () => this.enter(n));
+        z.on('pointerdown', () => this.openNode(n));
       }
     }
+  }
+
+  /** マスの説明を出し、「進む」で入る */
+  private openNode(n: MapNode) {
+    if (this.modal) return;
+    audio.resume();
+    audio.select();
+    this.modal = openModal(this, `${KIND_ICON[n.kind]}  ${kindLabel(n.kind)}`, { w: 820, h: 440, onClose: () => (this.modal = null) });
+    const { c, x, y } = this.modal;
+    const col = KIND_COLOR[n.kind];
+    const g = this.add.graphics();
+    g.fillStyle(col, 0.18);
+    g.fillCircle(x + 130, y + 190, 80);
+    g.lineStyle(5, col, 1);
+    g.strokeCircle(x + 130, y + 190, 70);
+    c.add(g);
+    c.add(textJP(this, x + 130, y + 190, KIND_ICON[n.kind], 64, col).setOrigin(0.5).setStroke('#1a0e06', 6));
+    c.add(textJP(this, x + 250, y + 90, KIND_TEXT[n.kind], 22, COLORS.text, { wordWrap: { width: 530, useAdvancedWrap: true }, lineSpacing: 6 }));
+    if (n.kind === 'battle' || n.kind === 'elite' || n.kind === 'boss') {
+      const b = battleFor(this.run, n.id);
+      const diff = { easy: 'やさしい', normal: 'ふつう', hard: 'むずかしい' }[b.difficulty];
+      c.add(textJP(this, x + 250, y + 230, `敵 ${n.kind === 'boss' ? '大型ボス＋手下2体' : `${b.enemyCount}体`}・${diff}`, 22, COLORS.yellow));
+    }
+    c.add(
+      new NeonButton(this, 640, y + 370, {
+        w: 300,
+        h: 70,
+        label: '進む',
+        size: 28,
+        accent: col,
+        onPress: () => {
+          this.modal?.root.destroy(true);
+          this.modal = null;
+          this.enter(n);
+        },
+      }).setName('node-go'),
+    );
   }
 
   private enter(n: MapNode) {
@@ -205,35 +325,36 @@ export class ExpeditionScene extends Phaser.Scene {
   }
 
   private showChoices(choices: BlessingId[]) {
-    const c = this.add.container(0, 0).setDepth(50);
-    const shade = this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.6).setInteractive();
-    c.add(shade);
-    c.add(textJP(this, 640, 150, '祝福を1つ選ぶ', 32, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 6));
-    c.add(textJP(this, 640, 196, 'この遠征の間、パーティ全員に効く（重ねて取ると重なる）', 16, COLORS.dim).setOrigin(0.5));
+    const { c } = openModal(this, '祝福を1つ選ぶ', { w: 1060, h: 560, closable: false });
+    c.add(textJP(this, 640, 128, 'この遠征の間、パーティ全員に効く（重ねて取ると重なる）', 20, COLORS.dim).setOrigin(0.5));
     choices.forEach((id, i) => {
       const b = BLESSINGS[id];
       const x = 640 + (i - 1) * 300;
-      const btn = new NeonButton(this, x, 360, {
-        w: 270,
-        h: 200,
-        label: b.name,
-        sub: b.text,
-        size: 24,
-        accent: COLORS.yellow,
-        onPress: () => {
-          audio.select();
-          this.run = chooseBlessing(this.run, id);
-          this.scene.restart();
-        },
-      }).setName(`bless-${i}`);
-      c.add(btn);
+      const g = this.add.graphics();
+      drawCard(g, x - 135, 220, 270, 280, 'SSR');
+      c.add(g);
+      const gem = this.add.graphics();
+      gem.fillStyle(COLORS.yellow, 1);
+      diamond(gem, x, 262, 18);
+      gem.fillStyle(0xffffff, 0.7);
+      diamond(gem, x - 4, 256, 6);
+      c.add(gem);
+      c.add(textJP(this, x, 300, b.name, 26, COLORS.yellow).setOrigin(0.5, 0).setStroke('#1a0e06', 5));
+      c.add(textJP(this, x, 350, b.text, 19, COLORS.text, { wordWrap: { width: 240, useAdvancedWrap: true }, align: 'center', lineSpacing: 4 }).setOrigin(0.5, 0));
+      const z = this.add.zone(x, 360, 270, 280).setInteractive({ useHandCursor: true }).setName(`bless-${i}`);
+      z.on('pointerdown', () => {
+        audio.select();
+        this.run = chooseBlessing(this.run, id);
+        this.scene.restart();
+      });
+      c.add(z);
     });
     c.add(
-      new NeonButton(this, 640, 520, {
-        w: 220,
-        h: 50,
+      new NeonButton(this, 640, 560, {
+        w: 240,
+        h: 56,
         label: '受け取らない',
-        size: 18,
+        size: 20,
         accent: COLORS.dim,
         onPress: () => {
           this.run = chooseBlessing(this.run, null);
@@ -244,11 +365,8 @@ export class ExpeditionScene extends Phaser.Scene {
   }
 
   private overlay(title: string, sub: string) {
-    const c = this.add.container(0, 0).setDepth(50);
-    c.add(this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.6).setInteractive());
-    c.add(panel(this, 330, 110, 900, 500, COLORS.line, 0.96));
-    c.add(textJP(this, 780, 150, title, 32, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 6));
-    c.add(textJP(this, 780, 200, sub, 17, COLORS.text, { wordWrap: { width: 820, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
+    const { c, y } = openModal(this, title, { w: 1000, h: 600, closable: false });
+    c.add(textJP(this, 640, y + 60, sub, 21, COLORS.text, { wordWrap: { width: 900, useAdvancedWrap: true }, align: 'center', lineSpacing: 4 }).setOrigin(0.5, 0));
     return c;
   }
 
@@ -258,14 +376,14 @@ export class ExpeditionScene extends Phaser.Scene {
     const c = this.overlay('旅の商人', `所持している遠征の金貨：${run.gold}`);
     run.shop!.items.forEach((it, i) => {
       const { name, text } = shopItemLabel(it);
-      const x = 470 + (i % 3) * 300;
-      const y = 300 + Math.floor(i / 3) * 140;
+      const x = 640 + ((i % 3) - 1) * 310;
+      const y = 270 + Math.floor(i / 3) * 150;
       const btn = new NeonButton(this, x, y, {
-        w: 280,
-        h: 120,
+        w: 290,
+        h: 130,
         label: it.sold ? `${name}（売り切れ）` : `${name}  ${it.price}金`,
         sub: text,
-        size: 19,
+        size: 21,
         accent: it.kind === 'blessing' ? COLORS.yellow : COLORS.green,
         onPress: () => {
           audio.select();
@@ -277,9 +395,9 @@ export class ExpeditionScene extends Phaser.Scene {
       c.add(btn);
     });
     c.add(
-      new NeonButton(this, 1070, 560, {
-        w: 200,
-        h: 54,
+      new NeonButton(this, 640, 590, {
+        w: 260,
+        h: 62,
         label: '立ち去る',
         size: 20,
         accent: COLORS.dim,
@@ -297,12 +415,12 @@ export class ExpeditionScene extends Phaser.Scene {
     const ev = EVENTS[run.event!.id];
     const c = this.overlay(ev.title, ev.text);
     ev.choices.forEach((ch, i) => {
-      const btn = new NeonButton(this, 780, 360 + i * 110, {
-        w: 600,
-        h: 90,
+      const btn = new NeonButton(this, 640, 330 + i * 116, {
+        w: 800,
+        h: 100,
         label: ch.label,
         sub: ch.text,
-        size: 22,
+        size: 24,
         accent: i === 0 ? COLORS.yellow : COLORS.dim,
         onPress: () => {
           audio.select();
@@ -319,15 +437,14 @@ export class ExpeditionScene extends Phaser.Scene {
     const run = this.run;
     const win = run.over === 'victory';
     const bank = bankedGold(run);
-    const c = this.add.container(0, 0).setDepth(50);
-    c.add(this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.65).setInteractive());
-    c.add(textJP(this, 640, 210, win ? '遠征 踏破！' : '遠征 終了', 54, win ? COLORS.yellow : COLORS.red).setOrigin(0.5).setStroke('#1a0e06', 8));
-    c.add(textJP(this, 640, 290, win ? `深度 ${run.depth} のボスを倒した。次はさらに深い遠征へ。` : 'パーティは引き返した。', 20, COLORS.text).setOrigin(0.5));
-    c.add(textJP(this, 640, 340, `持ち帰る金貨  ${bank}${win ? '' : `（遠征の金貨 ${run.gold} の半分）`}`, 22, COLORS.yellow).setOrigin(0.5));
+    const { c } = openModal(this, win ? '遠征 踏破！' : '遠征 終了', { w: 900, h: 480, closable: false });
+    c.add(textJP(this, 640, 210, win ? '★ 踏破 ★' : '帰還', 54, win ? COLORS.yellow : COLORS.red).setOrigin(0.5).setStroke('#1a0e06', 8));
+    c.add(textJP(this, 640, 290, win ? `深度 ${run.depth} のボスを倒した。次はさらに深い遠征へ。` : 'パーティは引き返した。', 22, COLORS.text).setOrigin(0.5));
+    c.add(textJP(this, 640, 340, `持ち帰る金貨  ${bank}${win ? '' : `（遠征の金貨 ${run.gold} の半分）`}`, 24, COLORS.yellow).setOrigin(0.5));
     c.add(
-      new NeonButton(this, 640, 440, {
-        w: 300,
-        h: 64,
+      new NeonButton(this, 640, 470, {
+        w: 320,
+        h: 70,
         label: win ? '凱旋する' : '帰還する',
         size: 26,
         accent: COLORS.yellow,
