@@ -1029,20 +1029,20 @@
     },
     "moon_witch": {
       "file": "moon_witch.png",
-      "frameWidth": 152,
+      "frameWidth": 144,
       "frameHeight": 80,
       "anchorY": 0.975,
       "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 3,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 7,
+          "frames": 6,
           "fps": 10,
           "loop": true
         },
@@ -1066,13 +1066,13 @@
         },
         "death": {
           "row": 5,
-          "frames": 6,
+          "frames": 5,
           "fps": 8,
           "loop": false
         },
         "cast": {
           "row": 6,
-          "frames": 5,
+          "frames": 4,
           "fps": 14,
           "loop": false
         }
@@ -1083,20 +1083,20 @@
     },
     "flower_fairy": {
       "file": "flower_fairy.png",
-      "frameWidth": 96,
+      "frameWidth": 104,
       "frameHeight": 80,
       "anchorY": 0.975,
       "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 3,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 8,
+          "frames": 6,
           "fps": 10,
           "loop": true
         },
@@ -1108,7 +1108,7 @@
         },
         "attack": {
           "row": 3,
-          "frames": 9,
+          "frames": 7,
           "fps": 18,
           "loop": false
         },
@@ -1120,13 +1120,13 @@
         },
         "death": {
           "row": 5,
-          "frames": 7,
+          "frames": 5,
           "fps": 8,
           "loop": false
         },
         "cast": {
           "row": 6,
-          "frames": 8,
+          "frames": 4,
           "fps": 14,
           "loop": false
         }
@@ -1137,27 +1137,27 @@
     },
     "star_princess": {
       "file": "star_princess.png",
-      "frameWidth": 80,
-      "frameHeight": 64,
-      "anchorY": 0.9688,
-      "scale": 0.75,
+      "frameWidth": 136,
+      "frameHeight": 88,
+      "anchorY": 0.9773,
+      "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 3,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 4,
+          "frames": 6,
           "fps": 10,
           "loop": true
         },
         "aim": {
           "row": 2,
-          "frames": 1,
-          "fps": 1,
+          "frames": 4,
+          "fps": 10,
           "loop": false
         },
         "attack": {
@@ -1168,18 +1168,26 @@
         },
         "hit": {
           "row": 4,
-          "frames": 4,
+          "frames": 3,
           "fps": 12,
           "loop": false
         },
         "death": {
           "row": 5,
-          "frames": 3,
+          "frames": 5,
           "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 4,
+          "fps": 14,
           "loop": false
         }
       },
-      "missing": []
+      "missing": [
+        "aim"
+      ]
     },
     "abyss_knight": {
       "file": "abyss_knight.png",
