@@ -234,7 +234,7 @@ export class HudScene extends Phaser.Scene {
     this.hookBtn = mkBtn(742, by, 120, 100, 'フック', () => this.bs.cmdHookMode(), { size: 20, sub: 'ロープ', accent: 0xd8c8a0 });
     this.hookBtn.setName('hook');
     this.jumpBtn.setName('jump');
-    this.fire = mkBtn(920, by, 220, 100, '放つ', () => this.bs.firePress(), { size: 30, sub: '今の狙いで', accent: COLORS.red, fill: 0x5a1e16 });
+    this.fire = mkBtn(920, by, 220, 100, '放つ', () => this.bs.firePress(), { size: 30, sub: '今の狙いで', accent: COLORS.red, fill: 0x5a1a34 });
     this.fire.setName('fire');
     mkBtn(1150, by, 228, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim }).setName('end-turn');
     this.bs.events.on('aimCancel', () => this.flash('狙いを取り消しました'));

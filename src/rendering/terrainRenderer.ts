@@ -7,16 +7,16 @@ const hex = (n: number): RGB => [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 
 /** 材質ごとのパレット [基本, 明, 暗, 最暗（ひび・継ぎ目）]。自然な土と岩の暖色系 */
 const PAL: Record<number, RGB[]> = {
-  [Material.Grass]: [hex(0x5aa83a), hex(0x7cc84a), hex(0x3e8030), hex(0x2a5a24)],
-  [Material.Dirt]: [hex(0xb06a3a), hex(0xc8844a), hex(0x8a4e2a), hex(0x52281a)],
-  [Material.Rock]: [hex(0x8c7a6c), hex(0xaa9888), hex(0x6a5a4e), hex(0x3a2e26)],
-  [Material.Sand]: [hex(0xd4aa6a), hex(0xe8c486), hex(0xb08850), hex(0x7a5a34)],
-  [Material.Wood]: [hex(0x9a6432), hex(0xb87c40), hex(0x6a4020), hex(0x3a2210)],
+  [Material.Grass]: [hex(0x4a7a3e), hex(0x62945a), hex(0x34582e), hex(0x223c22)],
+  [Material.Dirt]: [hex(0x7a4a40), hex(0x92604e), hex(0x5c362e), hex(0x341c1c)],
+  [Material.Rock]: [hex(0x6a6070), hex(0x847a8a), hex(0x4e4656), hex(0x2a2432)],
+  [Material.Sand]: [hex(0xa08468), hex(0xb89a7a), hex(0x7c6450), hex(0x4e3c32)],
+  [Material.Wood]: [hex(0x6e4a3a), hex(0x8a5e48), hex(0x4c3028), hex(0x2a1a16)],
   [Material.Shield]: [hex(0x3ab8d8), hex(0x7af0ff), hex(0x2a7aa0), hex(0x1a4a70)],
 };
-const GRASS_TOP = hex(0xa8e060);
-const EDGE_DARK = hex(0x2a1810);
-const ROCK_EDGE = hex(0x2a221c);
+const GRASS_TOP = hex(0x8ab070);
+const EDGE_DARK = hex(0x1e1018);
+const ROCK_EDGE = hex(0x1c1822);
 
 /** ボロノイ（石・土の塊）：最も近い種点の番号と、境界までの近さ */
 function cellular(x: number, y: number, sx: number, sy: number): { id: number; edge: number; dx: number; dy: number } {

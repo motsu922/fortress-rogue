@@ -289,7 +289,7 @@ export class SelectScene extends Phaser.Scene {
     const H = 264;
     const col = RARITY_COLOR[tank.rarity];
     const g = this.add.graphics();
-    g.fillStyle(0x2a1c12, 0.92);
+    g.fillStyle(0x211a2e, 0.92);
     g.fillRoundedRect(x0, y0, W, H, 8);
     g.lineStyle(2, col, 0.9);
     g.strokeRoundedRect(x0, y0, W, H, 8);

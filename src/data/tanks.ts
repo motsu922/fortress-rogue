@@ -17,7 +17,7 @@ export type TankId =
   | 'ninja'
   | MonsterId;
 /** 敵専用のモンスター（ガチャ・編成には出ない） */
-export type MonsterId = 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'dragon';
+export type MonsterId = 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'necromancer' | 'dragon';
 /** 役割の分類（HANGARの表示・敵編成の組み立てに使う） */
 export type RoleClass = 'attacker' | 'tank' | 'support' | 'air'
 export type Rarity = 'R' | 'SR' | 'SSR';
@@ -897,6 +897,26 @@ const MONSTERS: TankDef[] = [
     barrel: { pivotX: 6, pivotY: -14, length: 14 },
     projectile: 'axe',
     weaponNames: { normal: '投げ斧', quake: '大地割り', double: '二連斧' },
+  }),
+  variant('vulcan', {
+    id: 'necromancer',
+    monster: true,
+    name: 'ネクロマンサー',
+    nameEn: 'NECROMANCER',
+    rarity: 'SR',
+    role: '呪術・魔法',
+    description: '髑髏の杖を携えたフードの死霊術師。呪いの髑髏を飛ばし、死霊の雷で近くの者を次々に打つ。瘴気は毒になる。',
+    maxHp: 1050,
+    firepower: 1.05,
+    moveRange: 90,
+    weapons: ['normal', 'thunder', 'poison'],
+    trait: { name: '死霊術', text: '雷が近くの敵へ連鎖・瘴気で毒' },
+    barrelStyle: 'darkstaff',
+    hitbox: { w: 12, h: 24 },
+    weakPoints: head(-3, -24),
+    barrel: { pivotX: 5, pivotY: -13, length: 13 },
+    projectile: 'orb',
+    weaponNames: { normal: '呪いの髑髏', thunder: '死霊の雷', poison: '瘴気' },
   }),
   variant('medic', {
     id: 'goblin_shaman',

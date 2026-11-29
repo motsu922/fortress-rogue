@@ -1,4 +1,4 @@
-# 画像生成の要望まとめ（2026-11-29 時点）
+# 画像生成の要望まとめ（2026-11-29 時点・新しい絵柄の取り込み後に更新）
 
 ゲームに足りない絵・作り直したい絵の一覧です。上から優先順。
 指示文はそのまま画像生成AI（ChatGPT など）に貼れる英語にしてあります。詳しい書き方は [ART_PROMPTS.md](ART_PROMPTS.md)。
@@ -44,39 +44,34 @@ Sprite sheet, {コマ数} frames in a single horizontal row, {動き}, evenly sp
 
 ---
 
-## ★優先1：新しい職業（今は別の職業の色違いで代用中）
+## ★優先1：一覧シートに無い職業（今は剣士の絵を色替えで代用中）
 
-### 1. 剣士 `swordsman`（今は騎士の青い色違い。槍と盾を持っているのが合っていない）
+新しい一覧シート（`art/source/party_sheet_v2.png`：黒背景・顔が影で目だけ光るフードの絵柄）を**参照画像として添付**し、同じ絵柄・同じ動作の並び（待機4・移動4・構え3・発動6・被弾3・撃破4）で頼んでください。
 
-外見：
+### 1. 盗賊 `phantom`（今は剣士のフードを灰色にしたもの）
+
 ```
-a young swordsman in light blue steel armor with silver trim, short dark blue cape, spiky dark blue hair, no helmet, no shield, wielding a long straight sword with both hands, determined expression, athletic build
+Same art style as the reference sheet. A thief in a dark grey hood with a dark red scarf, face hidden in shadow with two glowing yellow eyes, light leather armor, holding a short dagger in each hand.
 ```
+発動：`quickly slashing and throwing a dagger forward`
 
-| 動作 | 動き |
-| --- | --- |
-| 発動（斬撃） | `swinging the long sword in a wide horizontal slash in front, follow-through, then back to a ready stance` |
-| 特殊（跳躍） | `crouching then leaping forward into the air with the sword held back, airborne pose, then landing crouch` |
-| 構え | `lowering the body and pulling the sword back, ready to leap` |
+### 2. 忍者 `ninja`（今は剣士のフードを紺色にしたもの）
 
-### 2. 忍者 `ninja`（今は盗賊の色違い）
-
-外見：
 ```
-a ninja in dark navy garb, black face mask covering the mouth, long dark red scarf trailing behind, headband with a small metal plate, light leather arm guards, shuriken pouch on the belt, slim agile build
+Same art style as the reference sheet. A ninja in dark navy garb with a hood and a long red scarf trailing behind, face hidden in shadow with two glowing eyes, slim agile build, holding shuriken.
 ```
-
-| 動作 | 動き |
-| --- | --- |
-| 発動（手裏剣） | `throwing a shuriken forward with a quick arm snap` |
-| 特殊（跳躍・乱れ手裏剣） | `springing high into the air in a spinning flip, throwing several shuriken in a spread` |
-| 構え | `crouching low, shuriken held between fingers, ready` |
+発動：`throwing a shuriken forward with a quick arm snap`
+特殊（あれば7行目に6コマ）：`springing high into the air in a spinning flip`
 
 ### 3. 弾：手裏剣（忍者用。今は短剣の絵で代用）
 
 ```
-16-bit pixel art, a single four-pointed steel shuriken (ninja throwing star), dark grey with bright edges, top-down flat view, centered, plain transparent background, no text, about 32x32 pixels
+16-bit pixel art, a single four-pointed steel shuriken (ninja throwing star), dark grey with bright edges, centered, plain transparent background, no text, about 32x32 pixels
 ```
+
+### 4. ゴブリン・オーク・竜を新しい絵柄に（任意）
+
+敵はまだ前の絵柄です。新しい絵柄にそろえたい場合は、一覧シートとネクロマンサーを参照画像にして作り直してください（動作の並びは今のモンスターと同じ：待機4・移動4・攻撃6・特殊6・被弾3・撃破4）。
 
 ---
 
@@ -94,10 +89,13 @@ a ninja in dark navy garb, black face mask covering the mouth, long dark red sca
 16-bit pixel art game effect, sprite sheet, 6 frames in a single horizontal row, a burst of brown dust and small pebbles kicked up from the ground spreading left and right, then fading, evenly spaced, plain transparent background, no text
 ```
 
-### 6. 8職業の高解像度版（作り直し・任意）
+### 6. （済）8職業の作り直し
 
-今の一覧シートはキャラが小さく輪郭がぼやけています。キャラ1体が縦200ドット以上・コマ間に余白ありで作り直すと、ゲーム内の見た目がかなり良くなります。
-職業ごとの外見と発動の動きは [ART_PROMPTS.md](ART_PROMPTS.md) の 2章・3章のまま使えます。特殊（7行目）の動きは次のとおり。
+新しい一覧シートで差し替え済み。
+
+### 6b. 参考：特殊の動き
+
+特殊（7行目）を足すときの動きの例。
 
 | 職業 | 特殊（`{動き}`） |
 | --- | --- |

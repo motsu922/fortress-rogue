@@ -643,6 +643,7 @@ const LOOKS: Record<TankId, Look> = {
   goblin_archer: { type: 'goblin', look: { kind: 'archer' } },
   goblin_bomber: { type: 'goblin', look: { kind: 'bomber' } },
   goblin_shaman: { type: 'goblin', look: { kind: 'shaman' } },
+  necromancer: { type: 'human', look: { hat: 'hoodDark', hair: '#1a1020', robe: true, cape: '#4a2a5a', eyes: '#d080ff' } },
   orc_warrior: { type: 'orc', look: {} },
   orc_chief: { type: 'orc', look: { chief: true } },
   dragon: { type: 'dragon' },

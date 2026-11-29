@@ -6,25 +6,25 @@ export const FONT_JP = '"DotGothic16", "Hiragino Kaku Gothic ProN", "Meiryo", mo
 export const FONT_PX = FONT_JP;
 
 /**
- * 王道ファンタジーの配色：焦げ茶の木枠・金の縁取り・羊皮紙色の文字。
+ * ダークゴシックの配色：紫がかった黒の板・くすんだ金の縁取り・淡い藤色の文字。
  * （キー名は互換のため据え置き。cyan＝金、magenta＝深紅、yellow＝琥珀）
  */
 export const COLORS = {
-  bg: 0x1a120c,
-  panel: 0x2a1c12,
-  panel2: 0x3a2716,
-  line: 0x8a6a3a,
+  bg: 0x141020,
+  panel: 0x211a2e,
+  panel2: 0x2e2442,
+  line: 0x7a6496,
   cyan: 0xf0c860,
   magenta: 0xd8484a,
   yellow: 0xffd870,
   red: 0xe85a4a,
   green: 0x8ad860,
-  text: 0xf6ead0,
-  dim: 0xb8a07a,
+  text: 0xf2e8f6,
+  dim: 0xa898bc,
 };
 /** 金の縁取り */
-export const GOLD = 0xe8b850;
-const GOLD_DARK = 0x8a6424;
+export const GOLD = 0xd8b060;
+const GOLD_DARK = 0x5e4a6e;
 
 export const css = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 
@@ -172,14 +172,14 @@ export class NeonButton extends Phaser.GameObjects.Container {
     const accent = this.opts.accent ?? COLORS.cyan;
     const g = this.g;
     g.clear();
-    const fill = this.pressed ? 0x5a3c20 : this.selectedFlag ? 0x4e3418 : (this.opts.fill ?? COLORS.panel2);
+    const fill = this.pressed ? 0x4a3866 : this.selectedFlag ? 0x3e2e5a : (this.opts.fill ?? COLORS.panel2);
     const hot = this.selectedFlag || this.pressed;
     // 影・板・上半分の明るい面・金の二重縁
     g.fillStyle(0x000000, 0.4);
     g.fillRoundedRect(-w / 2 + 1, -h / 2 + 3, w, h, 7);
     g.fillStyle(fill, 0.97);
     g.fillRoundedRect(-w / 2, -h / 2, w, h, 7);
-    g.fillStyle(0xffe0a0, hot ? 0.14 : 0.07);
+    g.fillStyle(0xe0d0ff, hot ? 0.14 : 0.06);
     g.fillRoundedRect(-w / 2 + 3, -h / 2 + 3, w - 6, h / 2 - 3, 5);
     g.lineStyle(3, hot ? GOLD : GOLD_DARK, 1);
     g.strokeRoundedRect(-w / 2 + 1.5, -h / 2 + 1.5, w - 3, h - 3, 7);

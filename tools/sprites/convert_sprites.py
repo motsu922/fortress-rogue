@@ -53,7 +53,7 @@ CLASSES: dict[str, dict] = {
 }
 # 採用していない別案（プレビューだけ作る）
 ALTERNATES = {'storm': 'archer_alt.png', 'phantom': 'thief_alt.png'}
-OUT_NAMES = {'storm': 'archer', 'phantom': 'thief', 'vulcan_titan': 'alchemist', 'medic': 'cleric', 'commander': 'summoner', 'guardian': 'knight', 'vulcan': 'mage', 'phantom_mirage': 'musketeer'}
+OUT_NAMES = {'swordsman': 'swordsman', 'ninja': 'ninja', 'storm': 'archer', 'phantom': 'thief', 'vulcan_titan': 'alchemist', 'medic': 'cleric', 'commander': 'summoner', 'guardian': 'knight', 'vulcan': 'mage', 'phantom_mirage': 'musketeer'}
 
 
 # ---------- 基本処理 ----------
@@ -220,7 +220,7 @@ GRID = {
     # 弓使いの待機1コマ目の身長を何ドットにするか（表示倍率0.5で当たり判定の高さ35にそろう）
     'archer_height': 69,
 }
-GRID_NAMES = {'guardian': '騎士', 'storm': '弓使い', 'vulcan': '魔法使い', 'vulcan_titan': '錬金術師', 'phantom_mirage': '銃士', 'phantom': '盗賊', 'medic': '聖職者', 'commander': '召喚士'}
+GRID_NAMES = {'swordsman': '剣士', 'ninja': '忍者', 'guardian': '騎士', 'storm': '弓使い', 'vulcan': '魔法使い', 'vulcan_titan': '錬金術師', 'phantom_mirage': '銃士', 'phantom': '盗賊', 'medic': '聖職者', 'commander': '召喚士'}
 
 
 def runs(mask1d: np.ndarray, gap: int) -> list[tuple[int, int]]:
@@ -306,6 +306,130 @@ def frames_grid(report: dict) -> dict[str, dict[str, list[np.ndarray]]]:
     return out
 
 
+# ---------- 一覧シート 第2版（黒背景・見出しなし。2026-11 の絵柄変更） ----------
+# 行＝職業、横＝動作のまとまり（待機4・移動4・構え3・発動・被弾3・撃破4）。まとまりの横位置は全行で共通。
+# 発動の後ろに付いている弾・閃光・毒霧などのエフェクトのコマはゲーム側で描くので切り捨てる（attack の end まで）。
+GRID2 = {
+    'file': 'party_sheet_v2.png',
+    'groups': {'idle': (0, 290, 4), 'walk': (290, 500, 4), 'aim': (500, 705, 3), 'hit': (1085, 1255, 3), 'death': (1255, 1536, 4)},
+    # 職業ID・発動の右端（ここから右はエフェクト）・発動のコマ数
+    'rows': [
+        ('swordsman', 1062, 6),
+        ('guardian', 1068, 6),
+        ('storm', 980, 5),
+        ('vulcan', 962, 5),
+        ('vulcan_titan', 985, 5),
+        ('phantom_mirage', 1035, 6),
+        ('medic', 1068, 6),
+        ('commander', 950, 4),
+    ],
+    'archer_height': 69,
+}
+# 一覧シートに無い職業は、剣士（赤いフード・剣）の行を色替えして作る：職業ID → (色相°, 彩度, 明るさの倍率)
+RECOLOR = {'phantom': (0, 0.08, 0.62), 'ninja': (222, 0.42, 0.7)}
+
+
+def recolor_hood(im: np.ndarray, hue: float, sat: float, val: float) -> np.ndarray:
+    """赤〜ピンク系の色（フード・マント）だけを別の色に塗り替える（肌・金具・剣はそのまま）"""
+    rgb = im[..., :3].astype(np.float32) / 255
+    mx = rgb.max(-1)
+    mn = rgb.min(-1)
+    d = mx - mn
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    h = np.zeros_like(mx)
+    nz = d > 1e-6
+    hr = nz & (mx == r)
+    hg = nz & (mx == g) & ~hr
+    hb = nz & ~hr & ~hg
+    h[hr] = ((g - b)[hr] / d[hr]) % 6
+    h[hg] = (b - r)[hg] / d[hg] + 2
+    h[hb] = (r - g)[hb] / d[hb] + 4
+    h *= 60
+    s_ = np.where(mx > 0, d / np.maximum(mx, 1e-6), 0)
+    red = ((h >= 330) | (h <= 14)) & (s_ > 0.28) & (im[..., 3] > 0)
+    v = np.clip(mx * val, 0, 1)
+    c = v * sat
+    hh = (hue / 60) % 6
+    x = c * (1 - abs(hh % 2 - 1))
+    m = v - c
+    i = int(hh)
+    rr, gg, bb = [(c, x, 0), (x, c, 0), (0, c, x), (0, x, c), (x, 0, c), (c, 0, x)][i]
+    out = im.copy()
+    for k, comp in enumerate((rr, gg, bb)):
+        ch = np.asarray(comp + m) if not np.isscalar(comp) else comp + m
+        out[..., k] = np.where(red, np.clip(ch * 255, 0, 255), im[..., k]).astype(np.uint8)
+    return out
+
+
+def split_group(im: np.ndarray, op: np.ndarray, y0: int, y1: int, gx0: int, gx1: int, n: int, label: str, report: dict) -> list[np.ndarray]:
+    band = op[y0:y1, gx0:gx1]
+    proj = band.sum(0)
+    content = np.where(proj > 0)[0]
+    c0, c1 = int(content.min()), int(content.max()) + 1
+    w = (c1 - c0) / n
+    cuts = [c0]
+    for k in range(1, n):
+        ideal = c0 + w * k
+        lo, hi = int(ideal - w * 0.3), int(ideal + w * 0.3) + 1
+        cuts.append(lo + int(np.argmin(proj[lo:hi])))
+    cuts.append(c1)
+    frames = []
+    for k in range(n):
+        crop = im[y0:y1, gx0 + cuts[k] : gx0 + cuts[k + 1]].copy()
+        lab = components(crop[..., 3] >= ALPHA_CUT)
+        if lab.max() > 0:
+            sizes = np.bincount(lab.ravel())
+            sizes[0] = 0
+            main = sizes.argmax()
+            drop = np.zeros(lab.max() + 1, dtype=bool)
+            for c in range(1, lab.max() + 1):
+                if c == main:
+                    continue
+                xs2 = np.where(lab == c)[1]
+                if xs2.min() == 0 or xs2.max() == crop.shape[1] - 1:
+                    drop[c] = True
+            crop[drop[lab]] = 0
+        if (k > 0 and proj[cuts[k]] >= 3) or (k < n - 1 and proj[min(len(proj) - 1, cuts[k + 1])] >= 3):
+            report['warnings'].append(f'{label} {k + 1}コマ目：隣のコマと接していて、境目で切れている可能性があります')
+        # 半透明の光（もや）は落とす
+        crop[crop[..., 3] < ALPHA_CUT] = 0
+        frames.append(crop)
+    return frames
+
+
+def frames_grid_v2(report: dict) -> dict[str, dict[str, list[np.ndarray]]]:
+    global ANCHOR
+    ANCHOR = 'center'
+    im = load(SRC / GRID2['file'])
+    op = im[..., 3] >= ALPHA_CUT
+    bands = [(a, b) for a, b in runs(op.sum(1) > 3, 4) if b - a > 30]
+    if len(bands) != len(GRID2['rows']):
+        raise SystemExit(f'職業の行が {len(bands)} 本見つかりました（{len(GRID2["rows"])} 本のはず）')
+    raw: dict[str, dict[str, list[np.ndarray]]] = {}
+    for (y0, y1), (cid, atk_end, atk_n) in zip(bands, GRID2['rows']):
+        ya, yb = y0 - 3, y1 + 4
+        groups = dict(GRID2['groups'])
+        groups['attack'] = (705, atk_end, atk_n)
+        raw[cid] = {a: split_group(im, op, ya, yb, *groups[a], f'{GRID_NAMES[cid]}・{a}', report) for a in ANIMS}
+        # 原画は動作ごとに描かれた大きさが少し違う（移動・構え・被弾が小さめ）。各動作の背の高さの中央値を待機にそろえる（撃破は除く）
+        hi = np.median([solid_height(f) for f in raw[cid]['idle']])
+        for an in ('walk', 'aim', 'attack', 'hit'):
+            k = float(np.clip(hi / np.median([solid_height(f) for f in raw[cid][an]]), 1, 1.3))
+            if k > 1.02:
+                raw[cid][an] = [upscale(f, k) for f in raw[cid][an]]
+                report.setdefault('group_scale', {})[f'{cid}.{an}'] = round(k, 3)
+    for cid, (hue, sat, val) in RECOLOR.items():
+        raw[cid] = {a: [recolor_hood(f, hue, sat, val) for f in fs] for a, fs in raw['swordsman'].items()}
+    f = GRID2['archer_height'] / solid_height(raw['storm']['idle'][0])
+    report['grid_scale'] = round(f, 4)
+    out: dict[str, dict[str, list[np.ndarray]]] = {}
+    for cid, anims in raw.items():
+        scaled = {a: [upscale(fr, f) for fr in fs] for a, fs in anims.items()}
+        pal = build_palette([fr for fs in scaled.values() for fr in fs])
+        out[cid] = {a: [clean(posterize(fr, pal)) for fr in fs] for a, fs in scaled.items()}
+    return out
+
+
 def upscale(im: np.ndarray, f: float) -> np.ndarray:
     """小さな原画をゲームの大きさへ（なめらかに拡大してから、αの2値化と減色で輪郭を立てる）。
     横幅は中心がずれないよう偶数ドットにそろえる"""
@@ -336,7 +460,7 @@ ANCHOR = 'feet'
 
 def convert(write: bool, source: str = 'grid') -> dict:
     report: dict = {'classes': {}, 'warnings': [], 'source': source}
-    frames_by_class = frames_grid(report) if source == 'grid' else frames_single(report)
+    frames_by_class = frames_grid_v2(report) if source == 'grid2' else frames_grid(report) if source == 'grid' else frames_single(report)
 
     # コマの大きさ：全職業・全コマが入る最小の大きさ（8の倍数）
     left = right = top = 0
@@ -480,6 +604,11 @@ MONSTER_SHEETS = [
         'file': 'monsters_dragon.png',
         'units': [{'key': 'dragon', 'name': '紫晶竜（ボス）', 'target': {'w': 240}, 'scale': 1.0}],
         'rows': [('idle', [4]), ('walk', [4]), ('attack', [4]), ('cast', [6]), ('hit', [3]), ('death', [4])],
+    },
+    {
+        'file': 'monsters_necromancer.png',
+        'units': [{'key': 'necromancer', 'name': 'ネクロマンサー', 'target': {'h': 37}}],
+        'rows': [('idle', [4]), ('walk', [4]), ('attack', [8]), ('hit', [3]), ('death', [4])],
     },
     {
         'file': 'monsters_skeleton.png',
@@ -806,7 +935,7 @@ def convert_projectiles(write: bool) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--check', action='store_true', help='書き出さずに検査だけ行う')
-    ap.add_argument('--source', choices=['grid', 'single'], default='grid', help='grid=全職業の一覧シート（party_sheet.png）, single=1職業1枚の原画')
+    ap.add_argument('--source', choices=['grid2', 'grid', 'single'], default='grid2', help='grid2=新しい一覧シート（party_sheet_v2.png、既定）, grid=前の一覧シート（party_sheet.png）, single=1職業1枚の原画')
     ap.add_argument('--only', choices=['all', 'classes', 'monsters', 'effects', 'projectiles'], default='all', help='変換する対象')
     args = ap.parse_args()
     report = {}

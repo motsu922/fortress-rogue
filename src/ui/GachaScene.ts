@@ -269,7 +269,7 @@ export class GachaScene extends Phaser.Scene {
       g.lineStyle(10, col, 0.25);
       g.strokeRoundedRect(-w / 2 - 4, -h / 2 - 4, w + 8, h + 8, 12);
     }
-    g.fillStyle(r.rarity === 'SSR' ? 0x4a3410 : r.rarity === 'SR' ? 0x3e2030 : 0x2a1c12, 1);
+    g.fillStyle(r.rarity === 'SSR' ? 0x4a3410 : r.rarity === 'SR' ? 0x3e2030 : 0x211a2e, 1);
     g.fillRoundedRect(-w / 2, -h / 2, w, h, 10);
     g.fillStyle(col, 0.15);
     g.fillRoundedRect(-w / 2 + 4, -h / 2 + 4, w - 8, h * 0.58, 8);
