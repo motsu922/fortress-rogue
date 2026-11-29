@@ -1,4 +1,4 @@
-import { awakening, canRaise, heroLevel, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent } from '../meta/progression';
+import { awakening, canFuse, canRaise, fuse, fusionCost, fusionMaterials, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent, unitLevel } from '../meta/progression';
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { effectiveTankDef } from '../combat/loadout';
@@ -9,12 +9,13 @@ import { STAGES } from '../data/stages';
 import { TANKS, TANK_LIST, weaponLabel } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
-import { TEAM_SIZE, limitBreakOf } from '../meta/collection';
+import { STAR_MAX, TEAM_SIZE, inTeam, limitBreakOf, unitById, unitOfSlot } from '../meta/collection';
+import type { HeroUnit } from '../meta/collection';
 import { persist, save } from '../meta/store';
 import { pilotTextureKey, PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { services } from './services';
 import type { AllyControl, BattleConfig, EnemyFormation } from './services';
-import { COLORS, NeonButton, drawCard, headerBar, openModal, sectionTitle, sparkles, textJP, textPX } from './widgets';
+import { COLORS, NeonButton, drawCard, drawRibbon, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX } from './widgets';
 import type { Modal } from './widgets';
 
 export const RARITY_COLOR: Record<Rarity, number> = { R: 0x6ab0ff, SR: 0xd77bff, SSR: 0xffd84d };
@@ -63,7 +64,7 @@ export class SelectScene extends Phaser.Scene {
   private grid!: Phaser.GameObjects.Container;
   private modal: Modal | null = null;
   private page = 0;
-  private pages: TankId[][] = [];
+  private pages: HeroUnit[][] = [];
   private pageText!: Phaser.GameObjects.Text;
   private settingsBtn!: NeonButton;
 
@@ -92,12 +93,8 @@ export class SelectScene extends Phaser.Scene {
     textPX(this, 1256, 6, `${save.coins}`, 16, COLORS.yellow).setOrigin(1, 0);
     textJP(this, 1256, 32, '所持金貨', 14, COLORS.dim).setOrigin(1, 0);
 
-    // ページ分け：基本の職業 → ガチャ限定（SSR → SR の順）
-    const basic = TANK_LIST.filter((d) => !d.limited).map((d) => d.id);
-    const limitedList = [...TANK_LIST.filter((d) => d.limited && d.rarity === 'SSR'), ...TANK_LIST.filter((d) => d.limited && d.rarity !== 'SSR')].map((d) => d.id);
-    this.pages = [basic];
-    for (let k = 0; k < limitedList.length; k += PER_PAGE) this.pages.push(limitedList.slice(k, k + PER_PAGE));
-    this.page = Math.max(0, this.pages.findIndex((list) => list.includes(save.team[this.slot]?.tank)));
+    this.buildPages();
+    this.page = Math.max(0, this.pages.findIndex((list) => list.some((u) => u.uid === save.team[this.slot]?.unit)));
 
     this.slots = this.add.container(0, 0);
     this.grid = this.add.container(0, 0);
@@ -134,6 +131,17 @@ export class SelectScene extends Phaser.Scene {
     this.refresh();
   }
 
+  /** 所持キャラ（個体）を並べる：基本の職業 → ガチャ限定（SSR → SR）、同じキャラは星・レベルの高い順 */
+  private buildPages() {
+    const order = [...TANK_LIST.filter((d) => !d.limited), ...TANK_LIST.filter((d) => d.limited && d.rarity === 'SSR'), ...TANK_LIST.filter((d) => d.limited && d.rarity !== 'SSR')].map((d) => d.id);
+    const rank = new Map(order.map((id, i) => [id, i]));
+    const list = save.units.filter((u) => rank.has(u.tank)).sort((a, b) => rank.get(a.tank)! - rank.get(b.tank)! || b.stars - a.stars || b.xp - a.xp);
+    this.pages = [];
+    for (let k = 0; k < list.length; k += PER_PAGE) this.pages.push(list.slice(k, k + PER_PAGE));
+    if (this.pages.length === 0) this.pages.push([]);
+    this.page = Math.min(this.page, this.pages.length - 1);
+  }
+
   private refresh() {
     this.drawSlots();
     this.drawGrid();
@@ -157,6 +165,7 @@ export class SelectScene extends Phaser.Scene {
     const count = this.mode === 'practice' ? 1 : TEAM_SIZE;
     for (let i = 0; i < TEAM_SIZE; i++) {
       const s = save.team[i];
+      const unit = unitOfSlot(save, s);
       const x = SLOT.x + i * (SLOT.w + SLOT.gap);
       const y = SLOT.y;
       const { w, h } = SLOT;
@@ -171,7 +180,7 @@ export class SelectScene extends Phaser.Scene {
       zone.on('pointerdown', () => {
         audio.resume();
         audio.select();
-        if (this.slot === i) this.openHero(s.tank);
+        if (this.slot === i) this.openHero(unit.uid);
         else {
           this.slot = i;
           this.refresh();
@@ -182,7 +191,8 @@ export class SelectScene extends Phaser.Scene {
       c.add(textJP(this, x + 12, y + 8, i === 0 ? 'リーダー' : `仲間${i}`, 16, sel ? COLORS.cyan : COLORS.dim));
       c.add(unitImage(this, x + 70, y + h - 10, s.tank, 0, 3.2 * PORTRAIT_SCALE));
       c.add(textJP(this, x + 140, y + 16, tank.name, 24, RARITY_COLOR[tank.rarity], { wordWrap: { width: w - 150, useAdvancedWrap: true } }));
-      c.add(textJP(this, x + 140, y + 52, `Lv${heroLevel(save, tank.id)}`, 18, COLORS.text));
+      c.add(textJP(this, x + 140, y + 52, `Lv${unitLevel(unit)}`, 18, COLORS.text));
+      c.add(starRow(this, x + 210, y + 50, unit.stars, 24));
       if (!active) c.add(textJP(this, x + w - 12, y + 10, '練習では出ない', 15, COLORS.dim).setOrigin(1, 0));
       // 装備ボタン（装備の名前を表示）
       const eq = new NeonButton(this, x + 140 + (w - 152) / 2, y + h - 34, {
@@ -207,40 +217,40 @@ export class SelectScene extends Phaser.Scene {
   private drawGrid() {
     const c = this.grid;
     c.removeAll(true);
-    const cur = save.team[this.slot].tank;
+    const cur = save.team[this.slot].unit;
     const list = this.pages[this.page];
-    list.forEach((id, i) => {
+    list.forEach((u, i) => {
+      const id = u.tank;
       const def = TANKS[id];
       const x = CARD.x + (i % 5) * (CARD.w + CARD.gapX);
       const y = CARD.y + Math.floor(i / 5) * (CARD.h + CARD.gapY);
-      const owned = !!save.tanks[id];
-      const sel = id === cur;
-      const inTeam = save.team.findIndex((s) => s.tank === id);
+      const sel = u.uid === cur;
+      const slotNo = inTeam(save, u.uid);
       const col = RARITY_COLOR[def.rarity];
       const g = this.add.graphics();
-      drawCard(g, x, y, CARD.w, CARD.h, owned ? def.rarity : 'plain', { selected: sel, dim: !owned });
+      drawCard(g, x, y, CARD.w, CARD.h, def.rarity, { selected: sel });
       c.add(g);
-      if (owned && def.rarity === 'SSR') sparkles(this, c, x, y, CARD.w, CARD.h, 0xffe8a8, 2);
-      const img = unitImage(this, x + 62, y + CARD.h - 10, id, 0, 2.9 * PORTRAIT_SCALE);
-      if (!owned) img.setTint(0x000000).setAlpha(0.6);
-      c.add(img);
+      if (def.rarity === 'SSR' || u.stars >= 4) sparkles(this, c, x, y, CARD.w, CARD.h, 0xffe8a8, 2);
+      c.add(unitImage(this, x + 62, y + CARD.h - 10, id, 0, 2.9 * PORTRAIT_SCALE));
       c.add(textPX(this, x + 10, y + 8, def.rarity, 11, col));
       if (def.limited) c.add(textJP(this, x + CARD.w - 10, y + 6, '限定', 15, COLORS.yellow).setOrigin(1, 0));
-      c.add(textJP(this, x + 122, y + 40, owned ? def.name : '？？？', 20, owned ? COLORS.text : COLORS.dim, { wordWrap: { width: CARD.w - 128, useAdvancedWrap: true } }));
-      if (owned) c.add(textJP(this, x + 122, y + CARD.h - 34, `Lv${heroLevel(save, id)}`, 17, COLORS.dim));
-      if (inTeam >= 0) c.add(textJP(this, x + CARD.w - 10, y + CARD.h - 34, inTeam === 0 ? 'リーダー' : `仲間${inTeam}`, 15, COLORS.cyan).setOrigin(1, 0));
-      const zone = this.add.zone(x + CARD.w / 2, y + CARD.h / 2, CARD.w, CARD.h).setInteractive({ useHandCursor: owned });
+      c.add(textJP(this, x + 122, y + 34, def.name, 20, COLORS.text, { wordWrap: { width: CARD.w - 128, useAdvancedWrap: true } }));
+      c.add(starRow(this, x + 120, y + CARD.h - 62, u.stars, 21));
+      c.add(textJP(this, x + 122, y + CARD.h - 32, `Lv${unitLevel(u)}`, 17, COLORS.dim));
+      if (slotNo >= 0) c.add(textJP(this, x + CARD.w - 10, y + CARD.h - 32, slotNo === 0 ? 'リーダー' : `仲間${slotNo}`, 15, COLORS.cyan).setOrigin(1, 0));
+      const zone = this.add.zone(x + CARD.w / 2, y + CARD.h / 2, CARD.w, CARD.h).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => {
-        if (!owned) return;
         audio.resume();
         audio.select();
-        this.openHero(id);
+        this.openHero(u.uid);
       });
-      zone.setName(`tank-${id}`);
+      zone.setName(`unit-${u.uid}`);
+      // 職業の最初の個体には、職業名でも辿れる名前を付ける（テスト・互換）
+      if (!list.slice(0, i).some((v) => v.tank === id) && !this.pages.slice(0, this.page).some((p) => p.some((v) => v.tank === id))) zone.setName(`tank-${id}`);
       c.add(zone);
     });
-    const name = this.page === 0 ? '基本の職業' : `ガチャ限定 ${this.page}/${this.pages.length - 1}`;
-    this.pageText.setText(`${name}（${this.page + 1}/${this.pages.length}）`);
+    const total = save.units.length;
+    this.pageText.setText(`所持キャラ ${total}体（${this.page + 1}/${this.pages.length}）`);
   }
 
   // ---------- モーダル ----------
@@ -259,13 +269,16 @@ export class SelectScene extends Phaser.Scene {
   }
 
   /** キャラの詳細：性能・スキル（＋で上げる）・特性。「この枠に編成」で決める */
-  private openHero(id: TankId) {
+  private openHero(uid: string) {
+    const u = unitById(save, uid);
+    if (!u) return;
+    const id = u.tank;
     const tank = TANKS[id];
     const col = RARITY_COLOR[tank.rarity];
     const { c, x, y } = this.openModal(tank.name);
     const s = save.team[this.slot];
     const pilot = s.pilot ? PILOTS[s.pilot] : null;
-    const eff = effectiveTankDef(id, pilot?.id, limitBreakOf(save.tanks[id]), pilot ? limitBreakOf(save.pilots[pilot.id]) : 0);
+    const eff = effectiveTankDef(id, pilot?.id, awakening(u), pilot ? limitBreakOf(save.pilots[pilot.id]) : 0);
     // 左：絵・名前・説明
     const lx = x + 40;
     const pg = this.add.graphics();
@@ -274,8 +287,9 @@ export class SelectScene extends Phaser.Scene {
     if (tank.rarity === 'SSR') sparkles(this, c, lx - 10, y + 64, 350, 260);
     c.add(textPX(this, lx + 4, y + 76, tank.rarity, 14, col));
     c.add(textJP(this, lx + 326, y + 74, tank.role, 18, COLORS.text).setOrigin(1, 0));
+    c.add(starRow(this, lx + 4, y + 104, u.stars, 24));
     c.add(unitImage(this, lx + 150, y + 300, id, 0, 5.6 * PORTRAIT_SCALE));
-    c.add(textJP(this, lx, y + 320, tank.description, 17, COLORS.text, { wordWrap: { width: 330, useAdvancedWrap: true }, lineSpacing: 4 }));
+    c.add(textJP(this, lx, y + 336, tank.description, 17, COLORS.text, { wordWrap: { width: 330, useAdvancedWrap: true }, lineSpacing: 4 }));
 
     // 中：性能・成長・スキル
     const mx = x + 410;
@@ -294,15 +308,15 @@ export class SelectScene extends Phaser.Scene {
       c.add(textJP(this, sx, sy, label, 20, COLORS.text));
       c.add(textJP(this, sx + 190, sy, val, 20, up ? COLORS.green : COLORS.text).setOrigin(1, 0));
     });
-    const lv = heroLevel(save, id);
-    const left = skillPointsLeft(save, id);
+    const lv = unitLevel(u);
+    const left = skillPointsLeft(u);
     const gy = y + 222;
-    c.add(sectionTitle(this, mx, gy - 8, `Lv${lv}　覚醒${awakening(save, id)}　スキルポイント ${left}`, 420, left > 0 ? COLORS.yellow : COLORS.text));
+    c.add(sectionTitle(this, mx, gy - 8, `Lv${lv}　★${u.stars}　スキルポイント ${left}`, 420, left > 0 ? COLORS.yellow : COLORS.text));
     const sig = sigOf(id);
     tank.weapons.forEach((wid, k) => {
       const w = WEAPONS[wid];
       const sy = gy + 40 + k * 66;
-      const sl = skillLevelOf(save, id, wid);
+      const sl = skillLevelOf(u, wid);
       const bg = this.add.graphics();
       drawCard(bg, mx, sy, 420, 58, wid === sig ? 'SSR' : 'plain');
       c.add(bg);
@@ -316,16 +330,16 @@ export class SelectScene extends Phaser.Scene {
         size: 26,
         accent: COLORS.green,
         onPress: () => {
-          if (raiseSkill(save, id, wid)) {
+          if (raiseSkill(u, wid)) {
             persist();
-            this.openHero(id);
+            this.openHero(uid);
           }
         },
       }).setName(`skill-${k}`);
-      btn.setEnabled(canRaise(save, id, wid));
+      btn.setEnabled(canRaise(u, wid));
       c.add(btn);
     });
-    if (skillPointsSpent(save, id) > 0) {
+    if (skillPointsSpent(u) > 0) {
       c.add(
         new NeonButton(this, mx + 350, y + 600, {
           w: 140,
@@ -334,9 +348,9 @@ export class SelectScene extends Phaser.Scene {
           size: 18,
           accent: COLORS.dim,
           onPress: () => {
-            resetSkills(save, id);
+            resetSkills(u);
             persist();
-            this.openHero(id);
+            this.openHero(uid);
           },
         }).setName('skill-reset'),
       );
@@ -349,7 +363,19 @@ export class SelectScene extends Phaser.Scene {
     const sw = WEAPONS[sig];
     c.add(sectionTitle(this, rx, y + 242, `固有スキル【${weaponLabel(tank, sig, sw.name)}】`, 300));
     c.add(textJP(this, rx, y + 280, sw.description, 16, COLORS.text, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 3 }));
-    const here = s.tank === id;
+    // 覚醒（融合）
+    const fz = new NeonButton(this, rx + 150, y + 506, {
+      w: 300,
+      h: 70,
+      label: u.stars >= STAR_MAX ? '覚醒は最大（★5）' : '覚醒（融合）',
+      sub: u.stars >= STAR_MAX ? ' ' : `同じキャラ ${fusionCost(u)}体で ★${u.stars + 1}`,
+      size: 22,
+      accent: COLORS.yellow,
+      onPress: () => this.openFusion(uid),
+    }).setName('hero-fuse');
+    fz.setEnabled(u.stars < STAR_MAX);
+    c.add(fz);
+    const here = s.unit === uid;
     const slotName = this.slot === 0 ? 'リーダー' : `仲間${this.slot}`;
     const pick = new NeonButton(this, rx + 150, y + 590, {
       w: 300,
@@ -359,7 +385,11 @@ export class SelectScene extends Phaser.Scene {
       accent: COLORS.cyan,
       onPress: () => {
         if (here) return;
-        save.team[this.slot].tank = id;
+        // ほかの枠に入っている個体なら、その枠と入れ替える
+        const other = inTeam(save, uid);
+        const prev = save.team[this.slot];
+        if (other >= 0) save.team[other] = { ...save.team[other], unit: prev.unit, tank: prev.tank };
+        save.team[this.slot] = { ...prev, unit: uid, tank: id };
         persist();
         this.closeModal();
         this.refresh();
@@ -367,6 +397,77 @@ export class SelectScene extends Phaser.Scene {
     }).setName('hero-pick');
     pick.setSelected(here);
     c.add(pick);
+  }
+
+  /** 覚醒（融合）：今の星の数だけ同じキャラを素材にして星を1つ増やす */
+  private openFusion(uid: string) {
+    const u = unitById(save, uid);
+    if (!u) return;
+    const tank = TANKS[u.tank];
+    const { c, x, y } = this.openModal(`${tank.name}の覚醒`);
+    const need = fusionCost(u);
+    const mats = fusionMaterials(save, u);
+    const use = mats.slice(0, need);
+    // 左：今 → 覚醒後
+    const g = this.add.graphics();
+    drawCard(g, x + 40, y + 70, 320, 300, tank.rarity);
+    c.add(g);
+    c.add(unitImage(this, x + 200, y + 330, u.tank, 0, 5 * PORTRAIT_SCALE));
+    c.add(starRow(this, x + 60, y + 86, u.stars, 24));
+    c.add(textJP(this, x + 200, y + 390, `★${u.stars} → ★${u.stars + 1}`, 30, COLORS.yellow).setOrigin(0.5, 0).setStroke('#1a0e06', 5));
+    c.add(textJP(this, x + 200, y + 440, 'スキルポイント +1\n能力が少し上がる', 20, COLORS.green, { align: 'center' }).setOrigin(0.5, 0));
+    // 右：素材
+    const rx = x + 400;
+    c.add(sectionTitle(this, rx, y + 70, `素材：同じキャラ ${need}体（編成中の個体は使わない）`, 760));
+    use.forEach((m, i) => {
+      const mx = rx + (i % 4) * 190;
+      const my = y + 120 + Math.floor(i / 4) * 150;
+      const mg = this.add.graphics();
+      drawCard(mg, mx, my, 176, 136, tank.rarity);
+      c.add(mg);
+      c.add(unitImage(this, mx + 50, my + 128, m.tank, 0, 2.2 * PORTRAIT_SCALE));
+      c.add(starRow(this, mx + 92, my + 14, m.stars, 15));
+      c.add(textJP(this, mx + 96, my + 46, `Lv${unitLevel(m)}`, 18, COLORS.text));
+      if (skillPointsSpent(m) > 0) c.add(textJP(this, mx + 96, my + 74, 'スキル振り済み', 13, COLORS.red));
+    });
+    // 足りない分は空の枠
+    for (let i = use.length; i < need; i++) {
+      const mx = rx + (i % 4) * 190;
+      const my = y + 120 + Math.floor(i / 4) * 150;
+      const mg = this.add.graphics();
+      drawCard(mg, mx, my, 176, 136, 'plain', { dim: true });
+      c.add(mg);
+      c.add(textJP(this, mx + 88, my + 68, '？', 44, COLORS.dim).setOrigin(0.5));
+    }
+    const lack = need - use.length;
+    if (lack > 0) c.add(textJP(this, rx + 10, y + 440, `あと ${lack} 体足りない（ガチャで同じキャラを引くと増える）`, 21, COLORS.red));
+    else c.add(textJP(this, rx + 10, y + 440, '素材にしたキャラはいなくなります（レベル・スキルは引き継がない）', 19, COLORS.dim));
+    const go = new NeonButton(this, rx + 380, y + 560, {
+      w: 340,
+      h: 76,
+      label: '融合して覚醒',
+      size: 26,
+      accent: COLORS.yellow,
+      fill: 0x5a4018,
+      onPress: () => {
+        if (!fuse(save, uid)) return;
+        persist();
+        audio.select();
+        this.buildPages();
+        this.refresh();
+        this.openHero(uid);
+        const ok = this.add.container(640, 300).setDepth(300);
+        const rg = this.add.graphics();
+        drawRibbon(rg, 0, 0, 420, 80, COLORS.yellow);
+        ok.add([rg, textJP(this, 0, 0, `覚醒！ ★${u.stars}`, 40, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 8)]);
+        sparkles(this, ok, -220, -60, 440, 120, 0xffe8a8, 8);
+        ok.setScale(0.6).setAlpha(0);
+        this.tweens.add({ targets: ok, scale: 1, alpha: 1, duration: 220, ease: 'Back.out' });
+        this.tweens.add({ targets: ok, alpha: 0, delay: 1200, duration: 400, onComplete: () => ok.destroy() });
+      },
+    }).setName('fuse-go');
+    go.setEnabled(canFuse(save, u));
+    c.add(go);
   }
 
   /** 装備の選択：タップで今の枠に装備（同じ物は1人まで） */
@@ -466,7 +567,7 @@ export class SelectScene extends Phaser.Scene {
     const f = FORMATIONS.find((x) => x.id === this.formation)!;
     const config: BattleConfig = {
       mode: this.mode,
-      team: save.team.map((s) => ({ tankId: s.tank, pilotId: s.pilot })),
+      team: save.team.map((s) => ({ tankId: s.tank, pilotId: s.pilot, unitUid: s.unit })),
       allyControl: this.allyControl,
       difficulty: this.difficulty,
       formation: this.mode === 'practice' ? '1' : this.formation,

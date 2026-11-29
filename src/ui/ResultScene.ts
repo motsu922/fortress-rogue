@@ -1,4 +1,5 @@
-import { battleXp, giveXp, heroLevel } from '../meta/progression';
+import { battleXp, giveXp, unitLevel } from '../meta/progression';
+import { unitById } from '../meta/collection';
 import { TANKS } from '../data/tanks';
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
@@ -51,14 +52,18 @@ export class ResultScene extends Phaser.Scene {
     const auto = typeof location !== 'undefined' && new URLSearchParams(location.search).get('auto') === '1';
     const exp = config.expedition;
     // 経験値（練習モード・自動観戦は除く）。戦闘に出た仲間全員に、勝敗と本人の撃破数で
-    const xpOf = new Map<number, { amount: number; up: boolean }>();
+    const xpOf = new Map<number, { amount: number; up: boolean; level: number }>();
     const giveExp = config.mode === 'vsAi' && !auto;
     if (giveExp) {
-      for (const t of team) {
+      // 味方は編成の順に並ぶ：同じ順の個体へ経験値
+      team.forEach((t, i) => {
+        const m = config.team[i];
+        const u = unitById(save, m?.unitUid) ?? save.units.find((x) => x.tank === t.defId);
+        if (!u) return;
         const amount = battleXp(win, t.stats.kills);
-        const up = giveXp(save, t.defId, amount);
-        xpOf.set(t.id, { amount, up: !!up });
-      }
+        const up = giveXp(u, amount);
+        xpOf.set(t.id, { amount, up: !!up, level: unitLevel(u) });
+      });
       persist();
     }
     const reward = config.mode === 'vsAi' && !auto && !exp ? battleReward(win, config.difficulty, config.enemyCount, s) : 0;
@@ -98,7 +103,7 @@ export class ResultScene extends Phaser.Scene {
       drawCard(g, x, y, 330, 96, xp?.up ? 'SSR' : def.rarity);
       unitImage(this, x + 52, y + 90, t.defId, 0, 2.2 * PORTRAIT_SCALE).setAlpha(t.alive ? 1 : 0.5);
       textJP(this, x + 104, y + 12, def.name, 20, COLORS.text);
-      textJP(this, x + 104, y + 46, giveExp ? `Lv${heroLevel(save, t.defId)}　経験値 +${xp?.amount ?? 0}` : '経験値なし', 18, COLORS.dim);
+      textJP(this, x + 104, y + 46, giveExp ? `Lv${xp?.level ?? 1}　経験値 +${xp?.amount ?? 0}` : '経験値なし', 18, COLORS.dim);
       if (xp?.up) {
         const lu = textJP(this, x + 316, y + 8, 'Lv UP!', 20, COLORS.yellow).setOrigin(1, 0).setStroke('#1a0e06', 4);
         this.tweens.add({ targets: lu, scale: 1.15, duration: 500, yoyo: true, repeat: -1 });

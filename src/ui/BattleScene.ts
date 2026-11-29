@@ -1,4 +1,4 @@
-import { heroLevel, heroOf } from '../meta/progression';
+import { awakening, unitLevel } from '../meta/progression';
 import Phaser from 'phaser';
 import { blend } from '../rendering/blend';
 import { audio } from '../audio/audio';
@@ -9,7 +9,7 @@ import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } fr
 import { BOSS_STAGE, STAGES, getStage } from '../data/stages';
 import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS } from '../data/tanks';
 import { ENEMY_DAMAGE } from '../data/difficulty';
-import { limitBreakOf } from '../meta/collection';
+import { limitBreakOf, unitById } from '../meta/collection';
 import { save } from '../meta/store';
 import type { TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
@@ -126,6 +126,8 @@ export class BattleScene extends Phaser.Scene {
     const pick = (i: number): TankId => ENEMY_ATTACKERS[roll(i, ENEMY_ATTACKERS.length)].id;
     // 味方：編成の枠順（練習モードはリーダー1台のみ）
     const members = cfg.mode === 'practice' ? cfg.team.slice(0, 1) : cfg.team;
+    // 個体（レベル・スキル・星）。古い設定は同じ職業の最初の個体
+    const hero = (m: (typeof members)[number]) => unitById(save, m.unitUid) ?? save.units.find((u) => u.tank === m.tankId);
     const units: UnitSetup[] = members.map((m, i) => ({
       tankId: m.tankId,
       team: PLAYER_TEAM,
@@ -133,11 +135,11 @@ export class BattleScene extends Phaser.Scene {
       difficulty: AUTO_PLAYER ? 'hard' : 'normal',
       name: members.length > 1 ? `P${i + 1}` : 'YOU',
       pilotId: m.pilotId ?? undefined,
-      tankLimitBreak: limitBreakOf(save.tanks[m.tankId]),
+      tankLimitBreak: hero(m) ? awakening(hero(m)!) : 0,
       pilotLimitBreak: m.pilotId ? limitBreakOf(save.pilots[m.pilotId]) : 0,
       startHp: cfg.expedition?.startHp[i],
-      level: heroLevel(save, m.tankId),
-      skillLevels: heroOf(save, m.tankId).skills,
+      level: hero(m) ? unitLevel(hero(m)!) : 1,
+      skillLevels: hero(m)?.skills ?? {},
       blessings: cfg.expedition?.blessings,
     }));
     if (cfg.mode === 'practice') {

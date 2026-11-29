@@ -211,7 +211,7 @@ export class GachaScene extends Phaser.Scene {
     const lines = [
       '・10連は SR 以上が1枠確定',
       `・${GACHA.pity} 回引くと SSR 確定（天井）。今の宝箱はあと ${GACHA.pity - save.pity[this.banner]} 回`,
-      '・同じ物が出ると限界突破（最大 +4）。それ以降は金貨に変わる',
+      this.banner === 'tank' ? '・同じ英雄はもう1体増える。同じキャラを融合すると覚醒（星）' : '・同じ装備が出ると限界突破（最大 +4）。それ以降は金貨に変わる',
     ];
     lines.forEach((l, i) => c.add(textJP(this, x + 60, y + 280 + i * 44, l, 22, COLORS.text)));
   }
@@ -368,6 +368,9 @@ export class GachaScene extends Phaser.Scene {
     if (r.isNew) {
       tag = 'NEW!';
       tagCol = COLORS.yellow;
+    } else if (r.owned !== undefined) {
+      tag = `${r.owned}体目（融合で覚醒）`;
+      tagCol = COLORS.green;
     } else if (r.limitBreak !== null) {
       tag = `限界突破 +${r.limitBreak}`;
       tagCol = COLORS.green;

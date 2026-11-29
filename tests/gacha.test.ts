@@ -18,7 +18,9 @@ function rich() {
 describe('gacha', () => {
   it('starts with Storm + Hal and enough coins for one 10-pull', () => {
     const s = newSave();
-    expect(s.tanks.storm).toBe(1);
+    expect(s.tanks.storm).toBe(3); // 弓使い3体（3枠に1体ずつ）
+    expect(s.units).toHaveLength(3);
+    expect(new Set(s.team.map((t) => t.unit)).size).toBe(3);
     expect(s.pilots.hal).toBe(1);
     expect(s.coins).toBeGreaterThanOrEqual(GACHA.costTen);
   });
@@ -87,7 +89,7 @@ describe('gacha', () => {
     expect(Object.keys(s.tanks)).toEqual(['storm']);
     expect(s.pilots.hal).toBe(1);
     expect(s.selectedTank).toBe('storm');
-    expect(sanitizeSave('garbage').tanks.storm).toBe(1);
+    expect(sanitizeSave('garbage').tanks.storm).toBe(3);
   });
 });
 

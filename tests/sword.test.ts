@@ -256,6 +256,7 @@ describe('盗賊（近接）', () => {
   it('古い保存データの忍者は盗賊として引き継ぐ', async () => {
     const { sanitizeSave } = await import('../src/meta/collection');
     const s = sanitizeSave({ tanks: { ninja: 2 } });
-    expect(s.tanks.phantom).toBe(2);
+    expect(s.tanks.phantom).toBe(1);
+    expect(s.units.find((u) => u.tank === 'phantom')!.stars).toBe(2);
   });
 });

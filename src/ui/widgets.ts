@@ -460,3 +460,12 @@ export function sectionTitle(scene: Phaser.Scene, x: number, y: number, s: strin
   const t = textJP(scene, x + 18, y, s, 20, color);
   return [g, t] as Phaser.GameObjects.GameObject[];
 }
+
+/** 星の列（覚醒）：★ を数だけ金色、残りは暗い ☆ */
+export function starRow(scene: Phaser.Scene, x: number, y: number, stars: number, size = 18, max = 5) {
+  const c = scene.add.container(x, y);
+  const on = textJP(scene, 0, 0, '★'.repeat(stars), size, COLORS.yellow).setStroke('#1a0e06', Math.max(2, size / 6));
+  const off = textJP(scene, on.width, 0, '★'.repeat(Math.max(0, max - stars)), size, 0x4a3e5a).setStroke('#1a0e06', Math.max(2, size / 6));
+  c.add([on, off]);
+  return c;
+}

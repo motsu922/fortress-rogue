@@ -173,7 +173,13 @@ test('編成：入手済みの職業と装備で出陣でき、補正が戦闘�
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   // 2枠目を選び、盗賊＋影渡りの外套を割り当てる
   await tapLogical(page, 640, 98); // 2枠目
-  await tapLogical(page, 142, 484); // 盗賊（6番目＝2段目の左端）→ 詳細が開く
+  // 盗賊のカード（所持キャラの一覧から名前で位置を調べる）→ 詳細が開く
+  const card = await page.evaluate(() => {
+    const sc = (window as unknown as { __game: any }).__game.scene.getScene('Select');
+    const z = sc.grid.list.find((o: any) => o.name === 'tank-phantom');
+    return { x: z.x, y: z.y };
+  });
+  await tapLogical(page, card.x, card.y);
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'e2e/screenshots/hero-modal.png' });
   await tapLogical(page, 1060, 620); // 仲間1に編成
@@ -184,7 +190,7 @@ test('編成：入手済みの職業と装備で出陣でき、補正が戦闘�
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'e2e/screenshots/hangar.png' });
   const s = await saveData(page);
-  expect(s.team[1]).toEqual({ tank: 'phantom', pilot: 'crow' });
+  expect(s.team[1]).toMatchObject({ tank: 'phantom', pilot: 'crow' });
   expect(s.team[0].tank).toBe('storm');
   await tapLogical(page, 1130, 682);
   await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);

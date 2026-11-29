@@ -5,8 +5,8 @@ import { FIXED_DT } from '../src/data/balance';
 import { TANKS } from '../src/data/tanks';
 import { WEAPONS } from '../src/data/weapons';
 import { simulateShot, spawnShot } from '../src/combat/shot';
-import { newSave } from '../src/meta/collection';
-import { battleXp, canRaise, giveXp, heroLevel, raiseSkill, resetSkills, skillPointsLeft, xpForLevel } from '../src/meta/progression';
+import { STAR_MAX, addUnit, newSave, sanitizeSave } from '../src/meta/collection';
+import { battleXp, canFuse, canRaise, fuse, fusionCost, fusionMaterials, giveXp, raiseSkill, resetSkills, skillPointsLeft, unitLevel, xpForLevel } from '../src/meta/progression';
 
 const run = (b: Battle, sec: number) => {
   for (let i = 0; i < sec / FIXED_DT; i++) b.step();
@@ -149,24 +149,74 @@ describe('職業の個性', () => {
   });
 });
 
-describe('成長（レベル・覚醒・スキルポイント）', () => {
-  it('経験値でレベルが上がり、レベルと覚醒でスキルポイントを得て、好きなわざに振れる', () => {
+describe('成長（個体ごとのレベル・星・スキルポイント）', () => {
+  it('経験値でレベルが上がり、レベルと覚醒（星）でスキルポイントを得て、好きなわざに振れる', () => {
     const s = newSave();
-    s.tanks.vulcan = 1;
-    expect(heroLevel(s, 'vulcan')).toBe(1);
-    expect(skillPointsLeft(s, 'vulcan')).toBe(0);
-    expect(canRaise(s, 'vulcan', 'meteor')).toBe(false);
-    const up = giveXp(s, 'vulcan', xpForLevel(4));
+    const u = addUnit(s, 'vulcan');
+    expect(unitLevel(u)).toBe(1);
+    expect(skillPointsLeft(u)).toBe(0);
+    expect(canRaise(u, 'meteor')).toBe(false);
+    const up = giveXp(u, xpForLevel(4));
     expect(up).toEqual({ from: 1, to: 4 });
-    expect(skillPointsLeft(s, 'vulcan')).toBe(3);
-    s.tanks.vulcan = 3; // 覚醒2段（限界突破+2）
-    expect(skillPointsLeft(s, 'vulcan')).toBe(3 + 4);
-    for (let i = 0; i < 4; i++) expect(raiseSkill(s, 'vulcan', 'meteor')).toBe(true);
-    expect(raiseSkill(s, 'vulcan', 'meteor')).toBe(false); // 上限5
-    expect(s.heroes?.vulcan?.skills.meteor).toBe(5);
-    expect(raiseSkill(s, 'vulcan', 'storm' as never)).toBe(false); // 持っていないわざ
-    resetSkills(s, 'vulcan');
-    expect(skillPointsLeft(s, 'vulcan')).toBe(7);
+    expect(skillPointsLeft(u)).toBe(3);
+    u.stars = 3; // 覚醒2回
+    expect(skillPointsLeft(u)).toBe(3 + 2);
+    for (let i = 0; i < 4; i++) expect(raiseSkill(u, 'meteor')).toBe(true);
+    expect(raiseSkill(u, 'meteor')).toBe(false); // 上限5
+    expect(u.skills.meteor).toBe(5);
+    expect(raiseSkill(u, 'storm' as never)).toBe(false); // 持っていないわざ
+    resetSkills(u);
+    expect(skillPointsLeft(u)).toBe(5);
     expect(battleXp(true, 2)).toBeGreaterThan(battleXp(false, 0));
+  });
+
+  it('同じキャラを複数持て、それぞれ別のビルドにできる', () => {
+    const s = newSave();
+    const a = addUnit(s, 'vulcan');
+    const b = addUnit(s, 'vulcan');
+    expect(s.tanks.vulcan).toBe(2);
+    giveXp(a, xpForLevel(3));
+    giveXp(b, xpForLevel(3));
+    raiseSkill(a, 'meteor');
+    raiseSkill(b, 'normal');
+    expect(a.skills).not.toEqual(b.skills);
+  });
+
+  it('覚醒：今の星の数だけ同じキャラを融合すると星が増える（最大5）。編成中の個体は素材にしない', () => {
+    const s = newSave();
+    const base = addUnit(s, 'guardian');
+    expect(canFuse(s, base)).toBe(false); // 素材なし
+    addUnit(s, 'guardian');
+    expect(fusionCost(base)).toBe(1);
+    expect(fuse(s, base.uid)).toHaveLength(1);
+    expect(base.stars).toBe(2);
+    expect(s.tanks.guardian).toBe(1);
+    // ★2→3 は2体、★3→4 は3体、★4→5 は4体
+    for (let st = 2; st < STAR_MAX; st++) {
+      for (let k = 0; k < st; k++) addUnit(s, 'guardian');
+      expect(fuse(s, base.uid)).toHaveLength(st);
+      expect(base.stars).toBe(st + 1);
+    }
+    addUnit(s, 'guardian');
+    expect(canFuse(s, base)).toBe(false); // ★5で最大
+    // 編成中の個体は素材にしない
+    const t = newSave();
+    const lead = t.units[0]; // 弓使い3体はすべて編成中
+    expect(fusionMaterials(t, lead)).toHaveLength(0);
+  });
+
+  it('旧データ（職業ごとの所持数・経験値）を個体へ引き継ぐ：限界突破の段数は星に', () => {
+    const s = sanitizeSave({ tanks: { storm: 1, vulcan: 3 }, heroes: { vulcan: { xp: xpForLevel(5), skills: { meteor: 3 } } }, team: [{ tank: 'vulcan', pilot: null }, { tank: 'storm', pilot: null }, { tank: 'storm', pilot: null }] });
+    const v = s.units.filter((u) => u.tank === 'vulcan');
+    expect(v[0].stars).toBe(3);
+    expect(unitLevel(v[0])).toBe(5);
+    expect(v[0].skills.meteor).toBe(3);
+    expect(s.team[0].unit).toBe(v[0].uid);
+    // 同じ職業を2枠に入れていた場合は、育ちを写した個体を作って別々に
+    expect(s.team[1].unit).not.toBe(s.team[2].unit);
+    // 読み直しても同じ
+    const again = sanitizeSave(JSON.parse(JSON.stringify(s)));
+    expect(again.units).toEqual(s.units);
+    expect(again.team).toEqual(s.team);
   });
 });

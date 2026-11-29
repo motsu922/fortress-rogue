@@ -25,6 +25,8 @@ export interface MapNode {
 export interface RunMember {
   tankId: TankId;
   pilotId: PilotId | null;
+  /** 所持キャラの個体ID（経験値を渡す先） */
+  unitUid?: string;
   /** 残りHP（最大HPに対する割合 0〜1。0は戦闘不能） */
   hp: number;
 }
@@ -115,14 +117,14 @@ export function generateMap(seed: number, floors = EXPEDITION.floors): MapNode[]
   return nodes;
 }
 
-export function newRun(seed: number, team: { tankId: TankId; pilotId: PilotId | null }[], depth = 1): RunState {
+export function newRun(seed: number, team: { tankId: TankId; pilotId: PilotId | null; unitUid?: string }[], depth = 1): RunState {
   return {
     seed,
     depth,
     nodes: generateMap(seed),
     current: null,
     visited: [],
-    party: team.map((m) => ({ tankId: m.tankId, pilotId: m.pilotId, hp: 1 })),
+    party: team.map((m) => ({ tankId: m.tankId, pilotId: m.pilotId, unitUid: m.unitUid, hp: 1 })),
     gold: 0,
     blessings: [],
     pending: null,

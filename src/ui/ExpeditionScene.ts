@@ -58,7 +58,7 @@ export class ExpeditionScene extends Phaser.Scene {
     services.bg?.setTheme('twilightHighland');
     if (!save.run) {
       const seed = Math.floor(Math.random() * 1e9) >>> 0;
-      this.run = newRun(seed, save.team.map((t) => ({ tankId: t.tank, pilotId: t.pilot })), 1 + (save.expeditionsCleared ?? 0));
+      this.run = newRun(seed, save.team.map((t) => ({ tankId: t.tank, pilotId: t.pilot, unitUid: t.unit })), 1 + (save.expeditionsCleared ?? 0));
     }
     if (this.result) {
       const r = this.result;
@@ -312,7 +312,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const b = battleFor(run, n.id);
     const config: BattleConfig = {
       mode: 'vsAi',
-      team: members.map((i) => ({ tankId: run.party[i].tankId, pilotId: run.party[i].pilotId })),
+      team: members.map((i) => ({ tankId: run.party[i].tankId, pilotId: run.party[i].pilotId, unitUid: run.party[i].unitUid })),
       allyControl: 'all',
       difficulty: b.difficulty,
       formation: b.formation,

@@ -6,6 +6,7 @@ import type { PilotId } from '../data/pilots';
 import { TANK_LIST } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
 import { LIMIT_BREAK_MAX } from '../combat/loadout';
+import { addUnit } from './collection';
 import type { SaveData } from './collection';
 
 export interface PullResult {
@@ -17,6 +18,8 @@ export interface PullResult {
   limitBreak: number | null;
   refund: number;
   pity: boolean; // 天井で確定した
+  /** 英雄：引いた後の同じキャラの所持数 */
+  owned?: number;
 }
 
 export function poolOf(banner: BannerId): { id: TankId | PilotId; rarity: Rarity }[] {
@@ -50,7 +53,14 @@ export function pull(save: SaveData, banner: BannerId, count: 1 | 10, rng: Rng):
     const item = rng.pick(candidates.length ? candidates : pool.filter((p) => p.rarity === 'R'));
     save.pity[banner] = rarity === 'SSR' ? 0 : save.pity[banner] + 1;
     save.totalPulls++;
-    const store = (banner === 'pilot' ? save.pilots : save.tanks) as Record<string, number | undefined>;
+    // 英雄：同じキャラも別の個体として増える（星1・Lv1）。覚醒は融合で
+    if (banner === 'tank') {
+      const prev = save.tanks[item.id as TankId] ?? 0;
+      addUnit(save, item.id as TankId);
+      results.push({ banner, id: item.id, rarity: item.rarity, isNew: prev === 0, limitBreak: null, refund: 0, pity: pityHit, owned: prev + 1 });
+      continue;
+    }
+    const store = save.pilots as Record<string, number | undefined>;
     const prev = store[item.id] ?? 0;
     let limitBreak: number | null = null;
     let refund = 0;

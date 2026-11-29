@@ -1489,6 +1489,12 @@ def main() -> None:
         report['effects'] = convert_effects(write=not args.check)
     if args.only in ('all', 'projectiles'):
         report['projectiles'] = convert_projectiles(write=not args.check)
+    if not args.check and args.only in ('all', 'classes', 'monsters'):
+        # 歩き・待機・被弾のコマのがたつきを取る（上半身の位置を揃える）
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from stabilize import stabilize
+
+        report['stabilized'] = stabilize(write=True)
     json.dump(report, sys.stdout, ensure_ascii=False, indent=2)
     print()
 

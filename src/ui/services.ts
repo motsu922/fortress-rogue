@@ -15,7 +15,7 @@ export type AllyControl = 'all' | 'leader';
 export interface BattleConfig {
   mode: BattleMode;
   /** 味方の編成（1枠目がリーダー） */
-  team: { tankId: TankId; pilotId: PilotId | null }[];
+  team: { tankId: TankId; pilotId: PilotId | null; unitUid?: string }[];
   allyControl: AllyControl;
   difficulty: Difficulty;
   formation: EnemyFormation;

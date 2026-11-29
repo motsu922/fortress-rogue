@@ -1,5 +1,4 @@
-import { sanitizeHeroes } from './progression';
-import type { HeroProgress } from './progression';
+import { sanitizeSkills } from './progression';
 import { sanitizeRun } from './expedition';
 import type { RunState } from './expedition';
 import { GACHA } from '../data/gacha';
@@ -9,14 +8,29 @@ import type { PilotId } from '../data/pilots';
 import { RETIRED_TO, TANK_LIST, TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
 import { LIMIT_BREAK_MAX } from '../combat/loadout';
+import type { WeaponId } from '../data/weapons';
 
 export const TEAM_SIZE = 3;
 
-/** 編成の1枠（機体は同型を複数枠で使える。パイロットは1人1枠、空きも可） */
+/** 編成の1枠：所持キャラ1体（unit＝個体ID）と装備。tank はその個体の職業（表示・互換用） */
 export interface TeamSlot {
   tank: TankId;
   pilot: PilotId | null;
+  unit?: string;
 }
+
+/**
+ * 所持キャラの1体。同じキャラを何体でも持て、それぞれレベル・スキル・覚醒（星）が別（ビルド違い）。
+ * 星は1〜5。今の星の数だけ同じキャラを融合すると覚醒して星が1つ増える。
+ */
+export interface HeroUnit {
+  uid: string;
+  tank: TankId;
+  xp: number;
+  stars: number;
+  skills: Partial<Record<WeaponId, number>>;
+}
+export const STAR_MAX = 5;
 
 /** プレイヤーの所持状況（シリアライズ可能なプレーンオブジェクト） */
 export interface SaveData {
@@ -24,7 +38,12 @@ export interface SaveData {
   team: TeamSlot[];
   version: 1;
   coins: number;
-  tanks: Partial<Record<TankId, number>>; // 所持数（1 = 入手, 2以上 = 限界突破）
+  /** 職業ごとの所持数（units から作る。入手済みかどうかの判定用） */
+  tanks: Partial<Record<TankId, number>>;
+  /** 所持キャラ（個体）の一覧 */
+  units: HeroUnit[];
+  /** 次に振る個体ID */
+  nextUid: number;
   pilots: Partial<Record<PilotId, number>>;
   pity: Record<BannerId, number>;
   selectedTank: TankId;
@@ -35,20 +54,17 @@ export interface SaveData {
   run?: RunState | null;
   /** 遠征の踏破数（深度の解放） */
   expeditionsCleared?: number;
-  /** 英雄ごとの経験値とスキルレベル */
-  heroes?: Partial<Record<TankId, HeroProgress>>;
 }
 
 export function newSave(): SaveData {
+  const units: HeroUnit[] = [0, 1, 2].map((i) => ({ uid: `u${i + 1}`, tank: 'storm' as TankId, xp: 0, stars: 1, skills: {} }));
   return {
     version: 1,
-    team: [
-      { tank: 'storm', pilot: 'hal' },
-      { tank: 'storm', pilot: null },
-      { tank: 'storm', pilot: null },
-    ],
+    team: units.map((u, i) => ({ tank: u.tank, pilot: i === 0 ? 'hal' : null, unit: u.uid })),
     coins: GACHA.startCoins,
-    tanks: { storm: 1 },
+    tanks: { storm: 3 },
+    units,
+    nextUid: 4,
     pilots: { hal: 1 },
     pity: { pilot: 0, tank: 0 },
     selectedTank: 'storm',
@@ -64,8 +80,7 @@ export function sanitizeSave(raw: unknown): SaveData {
   if (!raw || typeof raw !== 'object') return base;
   const r = raw as Partial<SaveData>;
   const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : d);
-  const tanks: SaveData['tanks'] = {};
-  // 旧職業は引き継ぎ先の職業として所持（すでに持っていれば多い方）。モンスターは所持できない
+  // 旧職業は引き継ぎ先の職業として所持。モンスターは所持できない
   const mapId = (k: string): TankId | null => {
     // 廃止した職業：忍者 → 盗賊、剣士 → 騎士（騎士に統合）
     if (k === 'ninja') k = 'phantom';
@@ -74,35 +89,78 @@ export function sanitizeSave(raw: unknown): SaveData {
     const id = RETIRED_TO[k as TankId] ?? (k as TankId);
     return TANKS[id].monster || TANKS[id].retired ? null : id;
   };
-  for (const [k, v] of Object.entries(r.tanks ?? {})) {
-    const id = mapId(k);
-    if (id && num(v, 0) > 0) tanks[id] = Math.max(tanks[id] ?? 0, num(v, 0));
+  let nextUid = Math.max(1, num(r.nextUid, 1));
+  const units: HeroUnit[] = [];
+  const seen = new Set<string>();
+  const mk = (tank: TankId, xp: number, stars: number, skills: HeroUnit['skills'], uid?: string): HeroUnit => {
+    let id = typeof uid === 'string' && uid && !seen.has(uid) ? uid : '';
+    if (!id) {
+      while (seen.has(`u${nextUid}`)) nextUid++;
+      id = `u${nextUid++}`;
+    }
+    seen.add(id);
+    const u = { uid: id, tank, xp: Math.max(0, Math.floor(xp)), stars: Math.max(1, Math.min(STAR_MAX, Math.floor(stars))), skills };
+    units.push(u);
+    return u;
+  };
+  if (Array.isArray(r.units)) {
+    for (const v of r.units as unknown[]) {
+      if (!v || typeof v !== 'object') continue;
+      const u = v as Partial<HeroUnit>;
+      const tank = typeof u.tank === 'string' ? mapId(u.tank) : null;
+      if (!tank) continue;
+      mk(tank, num(u.xp, 0), num(u.stars, 1), sanitizeSkills(u.skills), u.uid);
+    }
+  } else {
+    // 旧データ：職業ごとの所持数（2以上は限界突破）と経験値・スキル → 1体ずつの個体へ（限界突破の段数＝星-1）
+    const heroes = ((r as { heroes?: Record<string, { xp?: number; skills?: unknown }> }).heroes ?? {}) as Record<string, { xp?: number; skills?: unknown }>;
+    const best = new Map<TankId, number>();
+    for (const [k, v] of Object.entries(r.tanks ?? {})) {
+      const id = mapId(k);
+      if (id && num(v, 0) > 0) best.set(id, Math.max(best.get(id) ?? 0, num(v, 0)));
+    }
+    for (const [id, count] of best) {
+      const h = heroes[id] ?? {};
+      mk(id, num(h.xp, 0), Math.min(STAR_MAX, 1 + Math.min(LIMIT_BREAK_MAX, count - 1)), sanitizeSkills(h.skills));
+    }
   }
+  if (!units.some((u) => u.tank === 'storm')) mk('storm', 0, 1, {});
   const pilots: SaveData['pilots'] = {};
   for (const [k, v] of Object.entries(r.pilots ?? {})) if (k in PILOTS && num(v, 0) > 0) pilots[k as PilotId] = num(v, 0);
-  if (!tanks.storm) tanks.storm = 1;
   if (!pilots.hal) pilots.hal = 1;
   const selRaw = r.selectedTank ? mapId(r.selectedTank) : null;
-  const selectedTank = selRaw && tanks[selRaw] ? selRaw : 'storm';
+  const selectedTank = selRaw && units.some((u) => u.tank === selRaw) ? selRaw : 'storm';
   const selectedPilot = r.selectedPilot && pilots[r.selectedPilot] ? r.selectedPilot : 'hal';
-  // 編成：旧データ（1台のみ）からは1枠目に引き継ぐ。未所持の機体・重複パイロットは外す
+  // 編成：個体IDで。旧データ（職業だけ）はその職業の空いている個体を当て、足りなければ複製（同じ育ち具合・星1）
   const rawTeam = Array.isArray(r.team) ? r.team : [{ tank: selectedTank, pilot: selectedPilot }];
   const team: TeamSlot[] = [];
   const usedPilots = new Set<string>();
+  const usedUnits = new Set<string>();
   for (let i = 0; i < TEAM_SIZE; i++) {
     const s = (rawTeam[i] ?? {}) as Partial<TeamSlot>;
-    const mapped = s.tank ? mapId(s.tank) : null;
-    const tank = mapped && tanks[mapped] ? mapped : 'storm';
+    let u = s.unit ? units.find((x) => x.uid === s.unit && !usedUnits.has(x.uid)) : undefined;
+    if (!u) {
+      const mapped = s.tank ? mapId(s.tank) : null;
+      const tank = mapped && units.some((x) => x.tank === mapped) ? mapped : 'storm';
+      u = units.find((x) => x.tank === tank && !usedUnits.has(x.uid));
+      if (!u) {
+        const src = units.find((x) => x.tank === tank)!;
+        u = mk(tank, src.xp, 1, { ...src.skills });
+      }
+    }
+    usedUnits.add(u.uid);
     let pilot: PilotId | null = s.pilot && pilots[s.pilot] ? s.pilot : null;
     if (pilot && usedPilots.has(pilot)) pilot = null;
     if (pilot) usedPilots.add(pilot);
-    team.push({ tank, pilot });
+    team.push({ tank: u.tank, pilot, unit: u.uid });
   }
   return {
     version: 1,
     team,
     coins: num(r.coins, base.coins),
-    tanks,
+    tanks: ownedCounts(units),
+    units,
+    nextUid: Math.max(nextUid, ...units.map((u) => (/^u(\d+)$/.test(u.uid) ? Number(u.uid.slice(1)) + 1 : 1))),
     pilots,
     pity: { pilot: num(r.pity?.pilot, 0), tank: num(r.pity?.tank, 0) },
     selectedTank,
@@ -110,7 +168,6 @@ export function sanitizeSave(raw: unknown): SaveData {
     totalPulls: num(r.totalPulls, 0),
     run: sanitizeRun(r.run),
     expeditionsCleared: num(r.expeditionsCleared, 0),
-    heroes: sanitizeHeroes(r.heroes),
     battlesWon: num(r.battlesWon, 0),
   };
 }
@@ -119,14 +176,50 @@ export function limitBreakOf(count: number | undefined): number {
   return Math.max(0, Math.min(LIMIT_BREAK_MAX, (count ?? 0) - 1));
 }
 
-/** すべてのキャラクターを所持状態にする（持っていないものだけ1にする。限界突破の数は変えない） */
+/** 職業ごとの所持数 */
+export function ownedCounts(units: HeroUnit[]): Partial<Record<TankId, number>> {
+  const out: Partial<Record<TankId, number>> = {};
+  for (const u of units) out[u.tank] = (out[u.tank] ?? 0) + 1;
+  return out;
+}
+
+/** 所持数を個体の一覧から作り直す（個体を増やした・減らした後に呼ぶ） */
+export function syncOwned(save: SaveData): void {
+  save.tanks = ownedCounts(save.units);
+}
+
+/** 新しい個体を加える（星1・Lv1） */
+export function addUnit(save: SaveData, tank: TankId): HeroUnit {
+  // nextUid は読み込み時に既存の番号より大きくしてあるので重ならない
+  const u: HeroUnit = { uid: `u${save.nextUid++}`, tank, xp: 0, stars: 1, skills: {} };
+  save.units.push(u);
+  save.tanks[tank] = (save.tanks[tank] ?? 0) + 1;
+  return u;
+}
+
+export function unitById(save: SaveData, uid: string | undefined): HeroUnit | undefined {
+  return uid ? save.units.find((u) => u.uid === uid) : undefined;
+}
+
+/** 編成の枠の個体（無ければ同じ職業の最初の個体） */
+export function unitOfSlot(save: SaveData, slot: TeamSlot): HeroUnit {
+  return unitById(save, slot.unit) ?? save.units.find((u) => u.tank === slot.tank) ?? save.units[0];
+}
+
+/** 編成に入っている個体か */
+export function inTeam(save: SaveData, uid: string): number {
+  return save.team.findIndex((s) => s.unit === uid);
+}
+
+/** すべてのキャラクターを所持状態にする（持っていない職業だけ1体加える） */
 export function unlockAllHeroes(save: SaveData): number {
   let added = 0;
   for (const t of TANK_LIST) {
-    if (!save.tanks[t.id]) {
-      save.tanks[t.id] = 1;
+    if (!save.units.some((u) => u.tank === t.id)) {
+      addUnit(save, t.id);
       added++;
     }
   }
   return added;
 }
+
