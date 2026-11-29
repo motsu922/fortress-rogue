@@ -72,6 +72,8 @@ export class BattleScene extends Phaser.Scene {
   private slowMo = 0;
   private camPoint = new Phaser.Math.Vector2();
   private focus: { x: number; y: number; until: number } | null = null;
+  /** 手番が替わって次のキャラへ視点を移している間（少し速く追う） */
+  private turnPanUntil = 0;
   manualPan: { x: number; y: number } | null = null;
   zoomLevel = 2;
   /** 最後に攻撃したユニットの種類（空爆演出の見た目に使う） */
@@ -345,7 +347,7 @@ export class BattleScene extends Phaser.Scene {
 
   drawStart(x: number, y: number) {
     if (!this.isPlayerTurn || !this.battle.active?.grounded) return false;
-    this.ensureEnemyInView();
+    this.frameTarget();
     this.cmdMove(0);
     const a = this.battle.active!;
     this.draw = { sx: x, sy: y, x, y };
@@ -379,7 +381,7 @@ export class BattleScene extends Phaser.Scene {
   private aimBefore: { angle: number; power: number; facing: 1 | -1 } | null = null;
 
   /** 指を離した：十分に引いていれば放つ。fire=false または短い引きなら取り消して、狙いを引く前に戻す */
-  drawEnd(fire = true) {
+  drawEnd(fire = true, silent = false) {
     const d = this.draw;
     if (!d) return;
     this.draw = null;
@@ -399,7 +401,7 @@ export class BattleScene extends Phaser.Scene {
       if (a.angle !== before.angle) this.battle.apply({ type: 'aim', angle: before.angle });
       if (a.power !== before.power) this.battle.apply({ type: 'power', power: before.power });
     }
-    if (fire || before) this.events.emit('aimCancel');
+    if (!silent && (fire || before)) this.events.emit('aimCancel');
   }
 
   /**
@@ -477,8 +479,11 @@ export class BattleScene extends Phaser.Scene {
   /** 視点の拡大率（0.75〜3、0.25刻みのボタン・ピンチで細かく） */
   static readonly ZOOM_MIN = 0.75;
   static readonly ZOOM_MAX = 3;
-  setZoom(z: number, instant = false) {
+  /** プレイヤーが選んだ拡大率（ボタン・ピンチ）。ターゲットに合わせた自動の拡大率は手番が替わると戻す */
+  userZoom = 2;
+  setZoom(z: number, instant = false, auto = false) {
     const nz = Phaser.Math.Clamp(Math.round(z * 100) / 100, BattleScene.ZOOM_MIN, BattleScene.ZOOM_MAX);
+    if (!auto) this.userZoom = nz;
     if (Math.abs(nz - this.zoomLevel) < 0.001) return;
     this.zoomLevel = nz;
     if (this.cinematic) return; // 演出が終わるとこの拡大率へ戻る
@@ -525,31 +530,46 @@ export class BattleScene extends Phaser.Scene {
     return 'fire';
   }
 
+  /** 敵をタップして指定したターゲット（無ければ null） */
+  targetId: number | null = null;
+
+  /** 画面をタップした場所に敵がいればターゲットにする（同じ敵をもう一度タップで解除）。戻り値：敵に当たったか */
+  tapTarget(screenX: number, screenY: number): boolean {
+    const b = this.battle;
+    const me = b.active ?? b.tanks.find((t) => t.team === PLAYER_TEAM);
+    const p = this.cameras.main.getWorldPoint(screenX, screenY);
+    const pad = 14 / this.cameras.main.zoom + 6;
+    const hit = b.tanks.find((t) => {
+      if (!t.alive || t.team === (me?.team ?? PLAYER_TEAM)) return false;
+      const h = b.defOf(t).hitbox;
+      return Math.abs(p.x - t.x) <= h.w / 2 + pad && p.y <= t.y + pad && p.y >= t.y - h.h - pad;
+    });
+    if (!hit) return false;
+    this.targetId = this.targetId === hit.id ? null : hit.id;
+    audio.select();
+    return true;
+  }
+
   /**
-   * 右のパッドで狙い始めたとき：見えている範囲（HUDに隠れない所）に敵が1体もいなければ、
-   * 操作キャラといちばん近い敵が両方入るまで引いて（拡大率を下げて）、その間を映す。
+   * 右のパッドで狙い始めたとき：ターゲットを指定していれば、操作キャラとターゲットが両方見える
+   * いちばん大きな拡大率（最大2倍）にして、その間を映す。ターゲットが無ければ視点は動かさない。
    */
-  ensureEnemyInView() {
+  frameTarget() {
     const b = this.battle;
     const a = b.active;
-    if (!a) return;
-    const foes = b.tanks.filter((t) => t.alive && t.team !== a.team);
-    if (foes.length === 0) return;
-    const cam = this.cameras.main;
-    const z = cam.zoom;
-    const v = cam.worldView;
-    const top = v.y + HUD_TOP / z;
-    const bottom = v.y + (cam.height - HUD_BOTTOM) / z;
-    const seen = (t: TankState) => t.x >= v.x + 10 && t.x <= v.right - 10 && t.y >= top + 10 && t.y - 10 <= bottom;
-    if (foes.some(seen)) return;
-    const near = foes.reduce((p, c) => (Math.hypot(p.x - a.x, p.y - a.y) < Math.hypot(c.x - a.x, c.y - a.y) ? p : c));
+    if (!a || this.targetId === null) return;
+    const tg = b.tanks[this.targetId];
+    if (!tg?.alive) {
+      this.targetId = null;
+      return;
+    }
     // 左右のパッド（狙っている間の右のパッドは半径195px）に隠れないよう、画面の真ん中の帯（幅560px・高さ380px）に収める
-    const minX = Math.min(a.x, near.x) - 30;
-    const maxX = Math.max(a.x, near.x) + 30;
-    const minY = Math.min(a.y, near.y) - 60;
-    const maxY = Math.max(a.y, near.y) + 10;
-    const fit = Math.min(560 / (maxX - minX), 380 / (maxY - minY));
-    if (fit < this.zoomLevel) this.setZoom(fit);
+    const minX = Math.min(a.x, tg.x) - 30;
+    const maxX = Math.max(a.x, tg.x) + 30;
+    const minY = Math.min(a.y, tg.y) - 60;
+    const maxY = Math.max(a.y, tg.y) + 10;
+    const fit = Math.min(560 / (maxX - minX), 380 / (maxY - minY), 2);
+    this.setZoom(fit, false, true);
     // 手番の初めの「注目」より優先して、2体の間を映す
     this.focus = null;
     this.lookAt((minX + maxX) / 2, (minY + maxY) / 2);
@@ -697,6 +717,33 @@ export class BattleScene extends Phaser.Scene {
       g.fillRect(Math.round(r.ax) - 1, Math.round(r.ay) - 1, 3, 3);
       return true;
     });
+    // ターゲット（タップで指定した敵）：回る照準の輪と「ターゲット」の印
+    if (this.targetId !== null) {
+      const tg = this.battle.tanks[this.targetId];
+      if (!tg?.alive) this.targetId = null;
+      else {
+        const px = 1 / this.cameras.main.zoom;
+        const h = this.battle.defOf(tg).hitbox;
+        const cx = tg.x;
+        const cy = tg.y - h.h / 2;
+        const r = Math.max(h.w, h.h) * 0.75 + 6;
+        const t = this.time.now / 1000;
+        g.lineStyle(5 * px, 0x1a0e08, 0.6);
+        g.strokeCircle(cx, cy, r);
+        g.lineStyle(2.5 * px, 0xff5a4a, 1);
+        g.strokeCircle(cx, cy, r);
+        // 回る4つの刻み
+        for (let k = 0; k < 4; k++) {
+          const ang = t * 1.6 + (k * Math.PI) / 2;
+          const ux = Math.cos(ang);
+          const uy = Math.sin(ang);
+          g.lineStyle(3 * px, 0xff5a4a, 1);
+          g.lineBetween(cx + ux * (r - 5 * px * 2), cy + uy * (r - 5 * px * 2), cx + ux * (r + 6 * px * 2), cy + uy * (r + 6 * px * 2));
+        }
+        g.fillStyle(0xff5a4a, 1);
+        g.fillCircle(cx, cy, 2 * px * 1.5);
+      }
+    }
     const a = this.battle.active;
     if (!a || !this.isPlayerTurn) return;
     const geo = barrelGeometry(a);
@@ -850,7 +897,7 @@ export class BattleScene extends Phaser.Scene {
       tx = a.x;
       ty = a.y - 30;
     }
-    const k = 1 - Math.exp(-dt * (this.cinematic ? 14 : b.realtime && !AUTO_PLAYER ? 5 : b.projectiles.length > 0 ? 7 : 4));
+    const k = 1 - Math.exp(-dt * (this.cinematic ? 14 : b.realtime && !AUTO_PLAYER ? 5 : b.projectiles.length > 0 ? 7 : now < this.turnPanUntil ? 6 : 4));
     this.camPoint.x += (tx - this.camPoint.x) * k;
     this.camPoint.y += (ty - this.camPoint.y) * k;
     this.centerCamera();
@@ -894,8 +941,11 @@ export class BattleScene extends Phaser.Scene {
     switch (e.type) {
       case 'turnStart': {
         const t = this.tank(e.unitId);
+        // 次に行動するキャラへ視点を移す（ターゲットに合わせて変えた拡大率は元へ）
         this.manualPan = null;
-        this.focus = null;
+        this.focus = { x: t.x, y: t.y - 30, until: this.time.now + 900 };
+        this.turnPanUntil = this.time.now + 900;
+        if (Math.abs(this.zoomLevel - this.userZoom) > 0.001) this.setZoom(this.userZoom, false, true);
         this.hookMode = false;
         this.jumpMode = false;
         audio.turn(t.controller === 'human');

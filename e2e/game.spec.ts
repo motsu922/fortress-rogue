@@ -185,7 +185,7 @@ test('編成：入手済みの職業と装備で出陣でき、補正が戦闘�
   await tapLogical(page, 1060, 620); // 仲間1に編成
   await tapLogical(page, 704, 174); // 2枠目の装備ボタン → 装備の画面
   await page.waitForTimeout(300);
-  await tapLogical(page, 538, 326); // 影渡りの外套（9番目）
+  await tapLogical(page, 728, 326); // 影渡りの外套（10番目）
   await tapLogical(page, 1160, 70); // 閉じる
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'e2e/screenshots/hangar.png' });
@@ -532,6 +532,10 @@ test('リアルタイム戦闘：敵味方が同時に撃ち合い、わざは�
   await page.mouse.up();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.some((e: any) => e.type === 'hook'))).toBe(true);
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.hookMode)).toBe(false);
+  // 引いた向きの反対（右上）へ撃っている（押した場所へ撃ったのではない）
+  const hk = await page.evaluate(() => { const b = (window as unknown as { __battleScene: any }).__battleScene.battle; const c = b.commandLog.filter((x: any) => x.cmd.type === 'hook').pop(); const u = b.tanks[c.unitId ?? b.activeId]; return { cx: c.cmd.x, cy: c.cmd.y, ux: u.x, uy: u.y }; });
+  expect(hk.cx).toBeGreaterThan(hk.ux);
+  expect(hk.cy).toBeLessThan(hk.uy);
 });
 
 test('遠征：地図のマスを選ぶと戦闘、勝つとHPを持ったまま地図へ戻り、祝福を選べる。続きは保存される', async ({ page }) => {
@@ -573,4 +577,53 @@ test('遠征：地図のマスを選ぶと戦闘、勝つとHPを持ったまま
   await tapLogical(page, 340, 360); // 1つ目の祝福
   await expect.poll(async () => (await saved()).blessings.length).toBe(1);
   expect((await saved()).pending).toBeNull();
+});
+
+test('ターゲット：敵をタップで指定すると、狙う時に自分と敵が見える視野へ。指定しなければ視点は動かない', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/?speed=2');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await page.evaluate(() => {
+    const g = (window as unknown as { __game: any }).__game;
+    g.scene.stop('Title');
+    g.scene.start('Battle', { config: { mode: 'practice', team: [{ tankId: 'storm', pilotId: null }], allyControl: 'all', difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'fortress', seed: 11 } });
+  });
+  await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
+  await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 60_000 }).toBe(true);
+  await page.waitForTimeout(1500);
+  const cam = () => page.evaluate(() => { const c = (window as unknown as { __battleScene: any }).__battleScene.cameras.main; return { x: c.scrollX, z: c.zoom }; });
+  const box = (await page.locator('#game canvas').boundingBox())!;
+  const at = (x: number, y: number) => [box.x + (x / 1280) * box.width, box.y + (y / 720) * box.height] as const;
+  // ターゲット無し：狙っても視点は動かない
+  const c0 = await cam();
+  await page.mouse.move(...at(1130, 390));
+  await page.mouse.down();
+  await page.mouse.move(...at(1200, 450), { steps: 6 });
+  await page.waitForTimeout(500);
+  const c1 = await cam();
+  expect(Math.abs(c1.x - c0.x)).toBeLessThan(2);
+  expect(c1.z).toBeCloseTo(c0.z);
+  await page.mouse.move(...at(1131, 391), { steps: 4 });
+  await page.mouse.up();
+  // 敵が画面に入るように引いてからタップ（スクロールしてもカメラが追うので位置は直前に計算）
+  await page.evaluate(() => { const s = (window as unknown as { __battleScene: any }).__battleScene; const f = s.battle.tanks[1]; s.setZoom(1, true); s.lookAt(f.x, f.y - 20); });
+  await page.waitForTimeout(800);
+  const foe = await page.evaluate(() => { const s = (window as unknown as { __battleScene: any }).__battleScene; const f = s.battle.tanks[1]; const c = s.cameras.main; return { x: (f.x - c.worldView.x) * c.zoom, y: (f.y - 12 - c.worldView.y) * c.zoom }; });
+  await tapLogical(page, foe.x, foe.y);
+  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.targetId)).toBe(1);
+  // 狙うと、自分と敵の両方が見える視野へ
+  await page.mouse.move(...at(1130, 390));
+  await page.mouse.down();
+  await page.mouse.move(...at(1200, 450), { steps: 6 });
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: 'e2e/screenshots/target.png' });
+  const both = await page.evaluate(() => {
+    const s = (window as unknown as { __battleScene: any }).__battleScene;
+    const v = s.cameras.main.worldView;
+    const inV = (t: any) => t.x >= v.x && t.x <= v.right && t.y >= v.y && t.y <= v.bottom;
+    return inV(s.battle.tanks[0]) && inV(s.battle.tanks[1]);
+  });
+  expect(both).toBe(true);
+  await page.mouse.move(...at(1131, 391), { steps: 4 });
+  await page.mouse.up();
 });

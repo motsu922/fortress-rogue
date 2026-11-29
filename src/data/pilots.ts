@@ -1,6 +1,6 @@
 import type { Rarity } from './tanks';
 
-export type PilotId = 'hal' | 'mina' | 'gou' | 'sora' | 'rei' | 'kagura' | 'jin' | 'artemis' | 'crow' | 'elena';
+export type PilotId = 'hal' | 'mina' | 'gou' | 'sora' | 'kaze' | 'rei' | 'kagura' | 'jin' | 'artemis' | 'crow' | 'elena';
 
 /** 装備品の効果：能力の補正は控えめに、主に操作や性能（フック・予測線・照準補正・回復量など）に効く */
 export interface PilotMods {
@@ -90,6 +90,17 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     quote: '風の精が落とした白い羽根。弾の行く先が少し先まで見える。',
     mods: { guideMult: 2 },
     icon: { kind: 'feather', main: '#eaf4ff', gem: '#7ad8ff' },
+  },
+  kaze: {
+    id: 'kaze',
+    name: '風読みの羽根',
+    title: '髪飾り',
+    rarity: 'R',
+    skillName: '風読み',
+    skillText: '自分の攻撃が受ける風の影響 -40%',
+    quote: '風の精の若草色の羽根。風の流れが見え、矢がまっすぐ飛ぶ。',
+    mods: { windScale: 0.6 },
+    icon: { kind: 'feather', main: '#c8f0b0', gem: '#5ad870' },
   },
   rei: {
     id: 'rei',
