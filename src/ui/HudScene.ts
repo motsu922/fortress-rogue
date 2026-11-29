@@ -173,15 +173,15 @@ export class HudScene extends Phaser.Scene {
     this.turnText = textJP(this, 640, 6, 'ターン 1', 15, COLORS.dim).setOrigin(0.5, 0);
     this.windText = textJP(this, 640, 26, '', 17, COLORS.text).setOrigin(0.5, 0);
     this.statusText = textJP(this, 640, 76, '', 22, COLORS.yellow).setOrigin(0.5, 0).setStroke('#1a0e06', 5);
-    this.staminaText = textJP(this, 20, PANEL_Y - 23, '', 13, COLORS.text).setDepth(6).setStroke('#1a0e06', 3).setVisible(false);
+    this.staminaText = textJP(this, 20, PANEL_Y - 25, '', 15, COLORS.text).setDepth(6).setStroke('#1a0e06', 3).setVisible(false);
     this.cancelText = textJP(this, 640, CANCEL_ZONE.y + CANCEL_ZONE.h / 2, '', 17, COLORS.text, { align: 'center' }).setOrigin(0.5).setDepth(21).setVisible(false);
 
     // 行動順（メダル）
     const rt = this.bs.realtime;
-    textJP(this, 14, 70, '行動順', 13, COLORS.dim).setVisible(!rt);
+    textJP(this, 14, 70, '行動順', 14, COLORS.dim).setVisible(!rt);
     for (let i = 0; i < 5; i++) {
       const icon = this.add.image(84 + i * 54, 112, tankTextureKey('storm', 0, 0)).setOrigin(0.5, 1).setScale(UNIT_SCALE).setDepth(6);
-      const label = textJP(this, 84 + i * 54, 116, '', 12, COLORS.dim).setOrigin(0.5, 0).setStroke('#1a0e06', 3).setDepth(7);
+      const label = textJP(this, 84 + i * 54, 116, '', 14, COLORS.dim).setOrigin(0.5, 0).setStroke('#1a0e06', 3).setDepth(7);
       this.orderIcons.push({ icon, label });
     }
 
@@ -211,7 +211,7 @@ export class HudScene extends Phaser.Scene {
     };
     // 戦場の上に透けたスティック：左下＝歩く（触れた所が中心・左右で歩く・上へはじくと跳ぶ）、右下＝視点を動かすジョグ
     this.padG = this.add.graphics().setDepth(20);
-    this.padLabels = ['歩く', '視点'].map((s) => textJP(this, 0, 0, s, 14, COLORS.text).setOrigin(0.5, 0).setDepth(20).setStroke('#1a0e06', 4));
+    this.padLabels = ['歩く', '視点'].map((s) => textJP(this, 0, 0, s, 16, COLORS.text).setOrigin(0.5, 0).setDepth(20).setStroke('#1a0e06', 4));
     const stickZone = (z: typeof PAD_ZONE, name: string, st: () => Stick) =>
       this.add
         .zone(z.x + z.w / 2, z.y + z.h / 2, z.w, z.h)
@@ -340,8 +340,8 @@ export class HudScene extends Phaser.Scene {
     fitIcon(icon, big ? 40 : 22, big ? 40 : 20);
     // 表示はキャラクター（職業）名。装備品は名前の後ろに小さく
     const label = big ? `${t.name}  ${def.name}${pilot ? `（${pilot.name}）` : ''}` : `${t.name} ${def.name}`;
-    const name = textJP(this, x + (big ? 46 : 26), y + (big ? 2 : Math.max(0, h / 2 - 8)), label, big ? 16 : 12, TEAM_NAME[ci]).setStroke('#1a0e06', 3);
-    const hp = textJP(this, x + w, y + (big ? 4 : Math.max(0, h / 2 - 8)), '', big ? 14 : 11, COLORS.text).setOrigin(1, 0).setStroke('#1a0e06', 3);
+    const name = textJP(this, x + (big ? 46 : 26), y + (big ? 2 : Math.max(0, h / 2 - 9)), label, big ? 16 : 14, TEAM_NAME[ci]).setStroke('#1a0e06', 3);
+    const hp = textJP(this, x + w, y + (big ? 4 : Math.max(0, h / 2 - 9)), '', big ? 14 : 13, COLORS.text).setOrigin(1, 0).setStroke('#1a0e06', 3);
     this.cards.push({ name, hp, icon, x, y, w, h, tank: t });
     // リアルタイム：味方のカードを押すとそのキャラクターに切り替え
     if (this.bs.realtime && t.team === PLAYER_TEAM) {
@@ -718,7 +718,7 @@ export class HudScene extends Phaser.Scene {
       const col = t.alive ? TEAM_HP[ci] : 0x4a3a30;
       if (big) drawBar(g, c.x + 46, c.y + 26, c.w - 46, 16, t.hp / t.maxHp, col);
       else {
-        const bx = c.x + Math.min(124, c.w * 0.5);
+        const bx = c.x + Math.min(Math.max(124, c.name.width + 32), c.w * 0.6);
         drawBar(g, bx, c.y + 3, c.w - (bx - c.x) - 48, Math.max(6, c.h - 7), t.hp / t.maxHp, col);
       }
       c.hp.setText(t.alive ? (big ? `${t.hp}/${t.maxHp}` : `${t.hp}`) : t.deathCause === 'fall' ? '転落' : '戦闘不能');

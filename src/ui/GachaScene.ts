@@ -78,7 +78,7 @@ export class GachaScene extends Phaser.Scene {
     u.add(textJP(this, 24, 14, '召喚と宝箱', 30, COLORS.yellow).setStroke('#1a0e06', 6));
     u.add(textJP(this, 24, 52, '英雄と装備品を手に入れる', 16, COLORS.text));
     u.add(textPX(this, 1256, 20, `${save.coins}`, 20, COLORS.yellow).setOrigin(1, 0));
-    u.add(textJP(this, 1256, 48, '所持金貨（冒険で獲得）', 13, COLORS.dim).setOrigin(1, 0));
+    u.add(textJP(this, 1256, 48, '所持金貨（冒険で獲得）', 15, COLORS.dim).setOrigin(1, 0));
 
     // バナー切替タブ
     (['pilot', 'tank'] as BannerId[]).forEach((b, i) => {
@@ -122,14 +122,14 @@ export class GachaScene extends Phaser.Scene {
       else u.add(unitImage(this, cx, cy + 30, it.id as TankId, 0, 5 * PORTRAIT_SCALE));
       u.add(textJP(this, cx, cy + 70, it.name, 20, RARITY_COLOR.SSR).setOrigin(0.5, 0));
       const sub = b === 'pilot' ? PILOTS[it.id as PilotId].skillText : TANKS[it.id as TankId].role;
-      u.add(textJP(this, cx, cy + 98, sub, 13, COLORS.dim).setOrigin(0.5, 0));
+      u.add(textJP(this, cx, cy + 98, sub, 16, COLORS.dim).setOrigin(0.5, 0));
       if (owned) u.add(textPX(this, cx + cw / 2 - 8, cy - 112, 'OWNED', 9, COLORS.green).setOrigin(1, 0));
     });
 
     const rates = `提供割合  SSR ${(GACHA.rates.SSR * 100).toFixed(0)}% / SR ${(GACHA.rates.SR * 100).toFixed(0)}% / R ${(GACHA.rates.R * 100).toFixed(0)}%   10連はSR以上1枠確定`;
-    u.add(textJP(this, 70, 486, rates, 14, COLORS.dim));
+    u.add(textJP(this, 70, 486, rates, 16, COLORS.dim));
     const left = GACHA.pity - save.pity[b];
-    u.add(textJP(this, 70, 512, `SSR確定まで あと ${left} 回（天井 ${GACHA.pity} 回）   重複は限界突破（最大+4）→ 以降は金貨に変換`, 14, COLORS.dim));
+    u.add(textJP(this, 70, 512, `SSR確定まで あと ${left} 回（天井 ${GACHA.pity} 回）   重複は限界突破（最大+4）→ 以降は金貨に変換`, 16, COLORS.dim));
 
     const one = new NeonButton(this, 640 - 170, 628, {
       w: 300,
@@ -299,7 +299,7 @@ export class GachaScene extends Phaser.Scene {
     }
     const isPx = /^[\x20-\x7e]+$/.test(tag);
     c.add((isPx ? textPX : textJP)(this, 0, h / 2 - (big ? 40 : 30), tag, isPx ? (big ? 16 : 12) : big ? 18 : 14, tagCol).setOrigin(0.5, 0));
-    if (isPilot && big) c.add(textJP(this, 0, h * 0.14 + 62, `【${PILOTS[r.id as PilotId].skillName}】${PILOTS[r.id as PilotId].skillText}`, 13, COLORS.green, { wordWrap: { width: w - 20, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
+    if (isPilot && big) c.add(textJP(this, 0, h * 0.14 + 62, `【${PILOTS[r.id as PilotId].skillName}】${PILOTS[r.id as PilotId].skillText}`, 15, COLORS.green, { wordWrap: { width: w - 20, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
     if (r.pity) c.add(textPX(this, w / 2 - 10, -h / 2 + 12, 'PITY', 9, COLORS.yellow).setOrigin(1, 0));
     return c;
   }

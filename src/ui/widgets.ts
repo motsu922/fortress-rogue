@@ -28,13 +28,17 @@ const GOLD_DARK = 0x5e4a6e;
 
 export const css = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 
+/** スマホ（1280×720 を約0.6倍で表示）でも読める最小の文字の大きさ */
+const MIN_JP = 12;
+const MIN_PX = 8;
+
 export function textJP(scene: Phaser.Scene, x: number, y: number, s: string, size = 20, color = COLORS.text, opts: Phaser.Types.GameObjects.Text.TextStyle = {}) {
-  return scene.add.text(x, y, s, { fontFamily: FONT_JP, fontSize: `${size}px`, color: css(color), ...opts }).setResolution(2);
+  return scene.add.text(x, y, s, { fontFamily: FONT_JP, fontSize: `${Math.max(MIN_JP, size)}px`, color: css(color), ...opts }).setResolution(2);
 }
 
 /** 数値・英字ラベル（以前の幅広ピクセル書体の指定サイズに合わせて少し大きく描く） */
 export function textPX(scene: Phaser.Scene, x: number, y: number, s: string, size = 16, color = COLORS.text, opts: Phaser.Types.GameObjects.Text.TextStyle = {}) {
-  return scene.add.text(x, y, s, { fontFamily: FONT_PX, fontSize: `${Math.round(size * 1.35)}px`, color: css(color), ...opts }).setResolution(2);
+  return scene.add.text(x, y, s, { fontFamily: FONT_PX, fontSize: `${Math.round(Math.max(MIN_PX, size) * 1.35)}px`, color: css(color), ...opts }).setResolution(2);
 }
 
 /** 木の板に金の縁取りを付けた枠を描く（四隅に鋲） */
@@ -107,7 +111,7 @@ export class NeonButton extends Phaser.GameObjects.Container {
     this.label = mk(scene, 0, opts.sub ? -Math.min(14, opts.h * 0.13) : 0, opts.label, size, COLORS.text).setOrigin(0.5);
     this.add(this.label);
     if (opts.sub) {
-      this.sub = textJP(scene, 0, Math.min(opts.h / 2 - 16, 24), opts.sub, opts.h >= 90 ? 15 : 12, COLORS.dim).setOrigin(0.5);
+      this.sub = textJP(scene, 0, Math.min(opts.h / 2 - 16, 24), opts.sub, opts.h >= 90 ? 16 : 13, COLORS.dim).setOrigin(0.5);
       this.add(this.sub);
     }
     this.setSize(opts.w, opts.h);

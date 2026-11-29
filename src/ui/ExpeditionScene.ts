@@ -60,7 +60,7 @@ export class ExpeditionScene extends Phaser.Scene {
     textJP(this, 24, 14, `遠征 ─ 深度 ${run.depth}`, 28, COLORS.yellow).setStroke('#1a0e06', 6);
     textJP(this, 330, 24, run.log, 17, COLORS.text).setName('log');
     textPX(this, 1256, 14, `${run.gold}`, 18, COLORS.yellow).setOrigin(1, 0);
-    textJP(this, 1256, 44, '遠征の金貨', 12, COLORS.dim).setOrigin(1, 0);
+    textJP(this, 1256, 44, '遠征の金貨', 14, COLORS.dim).setOrigin(1, 0);
 
     this.drawParty();
     this.drawMap();
@@ -99,15 +99,15 @@ export class ExpeditionScene extends Phaser.Scene {
       textJP(this, 122, y + 18, def.name, 16, m.hp > 0 ? COLORS.text : COLORS.dim);
       const g = this.add.graphics();
       drawBar(g, 122, y + 48, 170, 14, m.hp, m.hp > 0.5 ? COLORS.green : m.hp > 0.2 ? COLORS.yellow : COLORS.red);
-      textJP(this, 292, y + 66, m.hp > 0 ? `HP ${Math.round(m.hp * 100)}%` : '戦闘不能', 12, m.hp > 0 ? COLORS.dim : COLORS.red).setOrigin(1, 0);
+      textJP(this, 292, y + 66, m.hp > 0 ? `HP ${Math.round(m.hp * 100)}%` : '戦闘不能', 15, m.hp > 0 ? COLORS.dim : COLORS.red).setOrigin(1, 0);
     });
     textJP(this, 28, 424, `祝福（${run.blessings.length}）`, 16, COLORS.dim);
     const counts = new Map<BlessingId, number>();
     for (const b of run.blessings) counts.set(b, (counts.get(b) ?? 0) + 1);
     [...counts.entries()].slice(0, 9).forEach(([id, n], i) => {
-      textJP(this, 30, 450 + i * 19, `・${BLESSINGS[id].name}${n > 1 ? ` ×${n}` : ''}`, 13, COLORS.text);
+      textJP(this, 30, 450 + i * 21, `・${BLESSINGS[id].name}${n > 1 ? ` ×${n}` : ''}`, 15, COLORS.text);
     });
-    if (counts.size === 0) textJP(this, 30, 450, '（戦闘に勝つと選べる）', 13, COLORS.dim);
+    if (counts.size === 0) textJP(this, 30, 450, '（戦闘に勝つと選べる）', 15, COLORS.dim);
   }
 
   private nodePos(n: MapNode) {
@@ -146,19 +146,19 @@ export class ExpeditionScene extends Phaser.Scene {
       const visited = run.visited.includes(n.id);
       const here = run.current === n.id;
       const can = open.has(n.id);
-      const r = n.kind === 'boss' ? 40 : 28;
+      const r = n.kind === 'boss' ? 44 : 32;
       const c = KIND_COLOR[n.kind];
       const ng = this.add.graphics();
       ng.fillStyle(visited ? 0x2a2236 : 0x211a2e, 1);
       ng.fillCircle(x, y, r);
       ng.lineStyle(here ? 5 : 3, here ? GOLD : c, visited && !here ? 0.45 : 1);
       ng.strokeCircle(x, y, r);
-      textJP(this, x, y, KIND_ICON[n.kind], n.kind === 'boss' ? 32 : 24, visited && !here ? COLORS.dim : c).setOrigin(0.5).setStroke('#1a0e06', 4);
-      textJP(this, x, y + r + 6, kindLabel(n.kind), 12, COLORS.dim).setOrigin(0.5, 0);
+      textJP(this, x, y, KIND_ICON[n.kind], n.kind === 'boss' ? 36 : 28, visited && !here ? COLORS.dim : c).setOrigin(0.5).setStroke('#1a0e06', 4);
+      textJP(this, x, y + r + 4, kindLabel(n.kind), 15, COLORS.text).setOrigin(0.5, 0);
       if (can) {
         const ring = this.add.circle(x, y, r + 6).setStrokeStyle(3, 0xf2e8f6, 1);
         this.tweens.add({ targets: ring, scale: 1.18, alpha: 0.25, duration: 700, yoyo: true, repeat: -1 });
-        const z = this.add.zone(x, y, r * 2 + 20, r * 2 + 20).setInteractive({ useHandCursor: true }).setName(`node-${n.id}`);
+        const z = this.add.zone(x, y, r * 2 + 36, r * 2 + 36).setInteractive({ useHandCursor: true }).setName(`node-${n.id}`);
         z.on('pointerdown', () => this.enter(n));
       }
     }
