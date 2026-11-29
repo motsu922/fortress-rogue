@@ -217,7 +217,7 @@ Sprite sheet, 8 frames in a single horizontal row, attack animation: thrusting t
 | --- | --- |
 | 剣士 `swordsman` | `a young swordsman in light blue steel armor with a short cape, wielding a long sword, no shield, no helmet, spiky dark blue hair` |
 
-剣士の「発動」は剣を横に大きく振る動き、忍者の「発動」は手裏剣を投げる動きにしてください。
+剣士の「発動」は剣を横に大きく振る動きにしてください。
 
 ---
 
