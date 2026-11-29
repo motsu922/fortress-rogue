@@ -17,6 +17,14 @@ const PANEL_Y = 590;
 const TOP_H = 64;
 const MINI_W = 220;
 const MINI_H = 80;
+/** バーチャルパッドの受け付け範囲（操作盤の左端） */
+const PAD_ZONE = { x: 8, y: 590 + 22, w: 268, h: 104 };
+/** パッドの倒せる半径・歩き出すしきい値・上へはじいて跳ぶしきい値 */
+const PAD_R = 46;
+const PAD_DEAD = 12;
+const PAD_JUMP = 40;
+/** 狙いの取り消し枠（画面上部の中央。引っぱったままここで離すと放たない） */
+const CANCEL_ZONE = { x: 640 - 110, y: 68, w: 220, h: 74 };
 
 /** 陣営ごとのHPバーの色（味方＝若草、敵＝紅、第三勢力＝紫） */
 const TEAM_HP = [0x8ad860, 0xe05a4a, 0xb070e0];
@@ -79,24 +87,47 @@ export class HudScene extends Phaser.Scene {
     let pan: { x: number; y: number } | null = null;
     field.on('pointerdown', (p: Phaser.Input.Pointer) => {
       audio.resume();
+      // 右クリック：狙いの取り消し
+      if (p.rightButtonDown()) {
+        this.bs.drawEnd(false);
+        return;
+      }
+      if (p.id === this.pad.pointerId) return;
+      // 引っぱり中に別の指でタッチ：取り消し
+      if (this.bs.draw && this.drawPointer !== -1 && p.id !== this.drawPointer) {
+        this.bs.drawEnd(false);
+        return;
+      }
       if (this.bs.hookMode) {
         this.bs.cmdHookAt(p.x, p.y);
         return;
       }
-      if (this.bs.drawStart(p.x, p.y)) return;
+      if (this.bs.drawStart(p.x, p.y)) {
+        this.drawPointer = p.id;
+        return;
+      }
       pan = { x: p.x, y: p.y };
     });
+    this.input.mouse?.disableContextMenu();
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (!p.isDown) return;
-      if (this.bs.draw) this.bs.drawMove(p.x, p.y);
+      if (p.id === this.pad.pointerId) return this.padMove(p);
+      if (this.bs.draw) {
+        if (p.id === this.drawPointer || this.drawPointer === -1) this.bs.drawMove(p.x, p.y);
+      }
       else if (pan) {
         this.bs.pan(p.x - pan.x, p.y - pan.y);
         pan = { x: p.x, y: p.y };
       }
     });
-    this.input.on('pointerup', () => {
+    this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (p.id === this.pad.pointerId) return this.padEnd();
       pan = null;
-      if (this.bs.draw) this.bs.drawEnd(true);
+      if (this.bs.draw && (p.id === this.drawPointer || this.drawPointer === -1)) {
+        // 取り消しの枠の上で離したら放たない
+        this.bs.drawEnd(!this.inCancelZone(p.x, p.y));
+        this.drawPointer = -1;
+      }
     });
     // マウスホイールで角度の微調整
     this.input.on('wheel', (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
@@ -129,6 +160,7 @@ export class HudScene extends Phaser.Scene {
     this.turnText = textJP(this, 640, 6, 'ターン 1', 15, COLORS.dim).setOrigin(0.5, 0);
     this.windText = textJP(this, 640, 26, '', 17, COLORS.text).setOrigin(0.5, 0);
     this.statusText = textJP(this, 640, 76, '', 22, COLORS.yellow).setOrigin(0.5, 0).setStroke('#1a0e06', 5);
+    this.cancelText = textJP(this, 640, CANCEL_ZONE.y + CANCEL_ZONE.h / 2, '', 17, COLORS.text, { align: 'center' }).setOrigin(0.5).setDepth(21).setVisible(false);
 
     // 行動順（メダル）
     const rt = this.bs.realtime;
@@ -164,9 +196,14 @@ export class HudScene extends Phaser.Scene {
       return btn;
     };
     // 歩く
+    // 歩く：触れた所が中心になるバーチャルパッド（左右に倒すと歩く・上へはじくと跳ぶ）
     textJP(this, 20, PANEL_Y + 6, '歩く', 13, COLORS.dim);
-    mkBtn(62, by, 98, 100, '◀', () => this.bs.cmdMove(-1), { size: 36, onRelease: () => this.bs.cmdMove(0), silent: true }).setName('move-left');
-    mkBtn(166, by, 98, 100, '▶', () => this.bs.cmdMove(1), { size: 36, onRelease: () => this.bs.cmdMove(0), silent: true }).setName('move-right');
+    this.padG = this.add.graphics().setDepth(20);
+    this.add
+      .zone(PAD_ZONE.x + PAD_ZONE.w / 2, PAD_ZONE.y + PAD_ZONE.h / 2, PAD_ZONE.w, PAD_ZONE.h)
+      .setInteractive()
+      .setName('pad')
+      .on('pointerdown', (p: Phaser.Input.Pointer) => this.padStart(p));
     this.moveText = textJP(this, 196, PANEL_Y + 9, '', 12, COLORS.dim).setOrigin(1, 0);
     // わざ（行動中のキャラクターの3つの技）
     this.mkBtn = mkBtn;
@@ -180,6 +217,7 @@ export class HudScene extends Phaser.Scene {
     this.fire = mkBtn(990, by, 188, 100, '放つ', () => this.bs.firePress(), { size: 30, sub: '今の狙いで', accent: COLORS.red, fill: 0x5a1e16 });
     this.fire.setName('fire');
     mkBtn(1182, by, 176, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim }).setName('end-turn');
+    this.bs.events.on('aimCancel', () => this.flash('狙いを取り消しました'));
     this.bs.events.on('focus', (id: number) => {
       const t = this.bs.battle.tanks[id];
       this.buildWeaponButtons(t);
@@ -306,7 +344,7 @@ export class HudScene extends Phaser.Scene {
       // リアルタイム：開始の合図と操作の説明だけ
       if (t.team === PLAYER_TEAM && this.weaponsFor !== t.id) this.buildWeaponButtons(t);
       this.banner('戦闘開始！', COLORS.yellow, false);
-      const tip = '引っぱって離すと放つ（狙っている間は時間がゆっくり）／フックで高い所へ／交代で仲間に切り替え';
+      const tip = '左下のパッドで歩く・上へはじいて跳ぶ／引っぱって離すと放つ（上の枠で離すと取り消し）／交代で仲間に切り替え';
       const hint = textJP(this, 640, 170, tip, 18, COLORS.text).setOrigin(0.5).setDepth(100).setStroke('#1a0e06', 5);
       this.tweens.add({ targets: hint, alpha: 0, delay: 4200, duration: 600, onComplete: () => hint.destroy() });
       return;
@@ -317,12 +355,18 @@ export class HudScene extends Phaser.Scene {
       const n = this.bs.battle.defOf(t).name;
       this.banner(allies > 1 ? `${n}（${t.name}）の番` : `${n}の番`, COLORS.yellow, false);
       if (e.turn <= 3 && t.controller === 'human') {
-        const tip = '画面を後ろへ引っぱって、離すと放つ（引くほど遠くへ）';
+        const tip = '画面を後ろへ引っぱって離すと放つ（上の「取り消し」枠で離すとやめる）／左下のパッドで歩く';
         const hint = textJP(this, 640, 170, tip, 20, COLORS.text).setOrigin(0.5).setDepth(100).setStroke('#1a0e06', 5);
         this.tweens.add({ targets: hint, alpha: 0, delay: 2600, duration: 600, onComplete: () => hint.destroy() });
       }
     }
     else this.banner(`${this.bs.battle.defOf(t).name}の番`, COLORS.red, false);
+  }
+
+  /** 短い知らせ（画面上部に一瞬） */
+  private flash(text: string) {
+    const t = textJP(this, 640, 160, text, 18, COLORS.dim).setOrigin(0.5).setDepth(100).setStroke('#1a0e06', 5);
+    this.tweens.add({ targets: t, alpha: 0, y: 150, delay: 700, duration: 400, onComplete: () => t.destroy() });
   }
 
   private banner(text: string, color: number, big: boolean) {
@@ -416,7 +460,8 @@ export class HudScene extends Phaser.Scene {
           bs.zoomBy(0.25);
           break;
         case 'Escape':
-          this.togglePause();
+          if (this.bs.draw) this.bs.drawEnd(false);
+          else this.togglePause();
           break;
       }
     });
@@ -481,7 +526,7 @@ export class HudScene extends Phaser.Scene {
   private updatePinch() {
     const p1 = this.input.pointer1;
     const p2 = this.input.pointer2;
-    if (p1?.isDown && p2?.isDown) {
+    if (p1?.isDown && p2?.isDown && p1.id !== this.pad.pointerId && p2.id !== this.pad.pointerId) {
       const d = Math.hypot(p1.x - p2.x, p1.y - p2.y);
       if (!this.pinch) {
         this.pinch = { d0: Math.max(10, d), z0: this.bs.zoomLevel };
@@ -490,9 +535,112 @@ export class HudScene extends Phaser.Scene {
     } else this.pinch = null;
   }
 
+  // ── バーチャルパッド（歩く） ──
+  private pad = { pointerId: -1, bx: 0, by: 0, kx: 0, ky: 0, dir: 0 as -1 | 0 | 1, jumped: false };
+  private padG!: Phaser.GameObjects.Graphics;
+  private drawPointer = -1;
+
+  private padStart(p: Phaser.Input.Pointer) {
+    audio.resume();
+    if (this.pad.pointerId !== -1) return;
+    this.pad = { pointerId: p.id, bx: p.x, by: p.y, kx: p.x, ky: p.y, dir: 0, jumped: false };
+  }
+
+  private padMove(p: Phaser.Input.Pointer) {
+    const pd = this.pad;
+    let dx = p.x - pd.bx;
+    let dy = p.y - pd.by;
+    const len = Math.hypot(dx, dy);
+    if (len > PAD_R) {
+      dx = (dx / len) * PAD_R;
+      dy = (dy / len) * PAD_R;
+    }
+    pd.kx = pd.bx + dx;
+    pd.ky = pd.by + dy;
+    const dir: -1 | 0 | 1 = dx > PAD_DEAD ? 1 : dx < -PAD_DEAD ? -1 : 0;
+    if (dir !== pd.dir) {
+      pd.dir = dir;
+      this.bs.cmdMove(dir);
+    }
+    // 上へはじく：跳ぶ（1回の操作で1回）
+    if (!pd.jumped && p.y - pd.by < -PAD_JUMP && Math.abs(p.y - pd.by) > Math.abs(p.x - pd.bx) * 0.8) {
+      pd.jumped = true;
+      this.bs.cmdJump();
+    } else if (p.y - pd.by > -PAD_JUMP * 0.5) pd.jumped = false;
+  }
+
+  private padEnd() {
+    if (this.pad.dir !== 0) this.bs.cmdMove(0);
+    this.pad = { pointerId: -1, bx: 0, by: 0, kx: 0, ky: 0, dir: 0, jumped: false };
+  }
+
+  private drawPad() {
+    const g = this.padG;
+    g.clear();
+    const pd = this.pad;
+    const active = pd.pointerId !== -1;
+    const cx = active ? pd.bx : PAD_ZONE.x + PAD_ZONE.w / 2;
+    const cy = active ? pd.by : PAD_ZONE.y + PAD_ZONE.h / 2 - 4;
+    const kx = active ? pd.kx : cx;
+    const ky = active ? pd.ky : cy;
+    const on = this.bs.isPlayerTurn;
+    const a = on ? 1 : 0.35;
+    // 台座：半透明の円と左右の矢印
+    g.fillStyle(0x1a0e08, (active ? 0.55 : 0.35) * a);
+    g.fillCircle(cx, cy, PAD_R + 8);
+    g.lineStyle(3, GOLD, (active ? 0.9 : 0.5) * a);
+    g.strokeCircle(cx, cy, PAD_R + 8);
+    g.fillStyle(GOLD, (pd.dir === -1 ? 1 : 0.45) * a);
+    g.fillTriangle(cx - PAD_R - 2, cy, cx - PAD_R + 10, cy - 8, cx - PAD_R + 10, cy + 8);
+    g.fillStyle(GOLD, (pd.dir === 1 ? 1 : 0.45) * a);
+    g.fillTriangle(cx + PAD_R + 2, cy, cx + PAD_R - 10, cy - 8, cx + PAD_R - 10, cy + 8);
+    g.fillStyle(GOLD, (pd.jumped ? 1 : 0.3) * a);
+    g.fillTriangle(cx, cy - PAD_R - 2, cx - 7, cy - PAD_R + 9, cx + 7, cy - PAD_R + 9);
+    // つまみ：ぷにっと伸びる胴（台座の中心からつまみへ）と丸い頭
+    const d = Math.hypot(kx - cx, ky - cy);
+    if (d > 2) {
+      const steps = 6;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        g.fillStyle(0xd8a040, 0.85 * a);
+        g.fillCircle(cx + (kx - cx) * t, cy + (ky - cy) * t, 20 - 6 * t * Math.min(1, d / PAD_R));
+      }
+    }
+    g.fillStyle(0x6a4418, a);
+    g.fillCircle(kx, ky + 2, 26);
+    g.fillStyle(active ? 0xffd870 : 0xe8b850, a);
+    g.fillCircle(kx, ky, 25);
+    g.fillStyle(0xffffff, 0.35 * a);
+    g.fillCircle(kx - 8, ky - 9, 8);
+  }
+
+  /** 取り消し枠の上か */
+  private inCancelZone(x: number, y: number) {
+    const z = CANCEL_ZONE;
+    return x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h;
+  }
+
+  /** 引っぱり中：上部に取り消し枠を出す（指が乗ると赤く光る） */
+  private drawCancelZone(g: Phaser.GameObjects.Graphics) {
+    const d = this.bs.draw;
+    const show = !!d && this.bs.isPlayerTurn;
+    this.cancelText.setVisible(show);
+    if (!d || !show) return;
+    const z = CANCEL_ZONE;
+    const hot = this.inCancelZone(d.x, d.y);
+    g.fillStyle(hot ? 0x8a1e16 : 0x1a0e08, hot ? 0.9 : 0.6);
+    g.fillRoundedRect(z.x, z.y, z.w, z.h, 12);
+    g.lineStyle(3, hot ? 0xff7060 : GOLD, hot ? 1 : 0.7);
+    g.strokeRoundedRect(z.x, z.y, z.w, z.h, 12);
+    this.cancelText.setText(hot ? '離すと取り消し' : '✕ 取り消し\nここへ動かして離す').setColor(hot ? '#ffd0c8' : '#f6ead0');
+  }
+  private cancelText!: Phaser.GameObjects.Text;
+
   update(_t: number, deltaMs: number) {
     const b = this.bs.battle;
     this.updatePinch();
+    this.drawPad();
+    this.drawCancelZone(this.padG);
     this.zoomText.setText(`×${this.bs.zoomLevel.toFixed(2)}`);
     const dt = Math.min(50, deltaMs) / 1000;
     const g = this.dyn;
@@ -610,7 +758,7 @@ export class HudScene extends Phaser.Scene {
         g.fillStyle(ok ? COLORS.yellow : 0x8a7a60, 1);
         g.fillCircle(d.x, d.y, 6);
         this.aimText
-          .setVisible(true)
+          .setVisible(!this.inCancelZone(d.x, d.y))
           .setPosition(Phaser.Math.Clamp(d.x, 90, 1190), Phaser.Math.Clamp(d.y - 16, 100, PANEL_Y - 10))
           .setText(ok ? `${a.angle}°  強さ ${Math.round(a.power)}` : '離すと取り消し');
       } else this.aimText.setVisible(false);

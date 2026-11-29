@@ -265,6 +265,66 @@ test('ジャンプ：ボタンで跳び、移動力を消費して着地する',
   expect(after.x).toBeGreaterThan(before.x + 20); // 前方へ跳んだ
 });
 
+test('取り消しとパッド：引っぱり中に上の枠で離すと放たず狙いが戻る／左下のパッドで歩き、上へはじくと跳ぶ', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/?speed=2');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await page.evaluate(() => {
+    const g = (window as unknown as { __game: any }).__game;
+    g.scene.stop('Title');
+    g.scene.start('Battle', { config: { mode: 'practice', team: [{ tankId: 'storm', pilotId: null }], allyControl: 'all', difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'fortress', seed: 11 } });
+  });
+  await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
+  await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 60_000 }).toBe(true);
+  const state = () =>
+    page.evaluate(() => {
+      const s = (window as unknown as { __battleScene: any }).__battleScene;
+      const t = s.battle.tanks[0];
+      return { x: t.x, grounded: t.grounded, angle: t.angle, power: t.power, facing: t.facing, phase: s.battle.phase, drawing: !!s.draw, jumps: s.battle.eventLog.filter((e: any) => e.type === 'jump').length };
+    });
+  const box = (await page.locator('#game canvas').boundingBox())!;
+  const at = (x: number, y: number) => [box.x + (x / 1280) * box.width, box.y + (y / 720) * box.height] as const;
+  const before = await state();
+  // 引っぱって狙いを変え、上の取り消し枠まで動かして離す → 放たない・狙いが元に戻る
+  await page.mouse.move(...at(640, 300));
+  await page.mouse.down();
+  await page.mouse.move(...at(800, 440), { steps: 8 });
+  expect((await state()).angle).not.toBe(before.angle);
+  await page.mouse.move(...at(640, 100), { steps: 8 });
+  await page.screenshot({ path: 'e2e/screenshots/aim-cancel.png' });
+  await page.mouse.up();
+  const canceled = await state();
+  expect(canceled.phase).toBe('aiming');
+  expect(canceled.drawing).toBe(false);
+  expect(canceled.angle).toBe(before.angle);
+  expect(canceled.power).toBe(before.power);
+  expect(canceled.facing).toBe(before.facing);
+  // Esc でも取り消せる
+  await page.mouse.move(...at(640, 300));
+  await page.mouse.down();
+  await page.mouse.move(...at(780, 400), { steps: 6 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  expect((await state()).phase).toBe('aiming');
+  expect((await state()).angle).toBe(before.angle);
+  // パッド：触れた所から右へ倒すと歩く
+  await page.mouse.move(...at(140, 660));
+  await page.mouse.down();
+  await page.mouse.move(...at(185, 660), { steps: 4 });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'e2e/screenshots/pad.png' });
+  const walked = await state();
+  expect(walked.x).toBeGreaterThan(before.x + 3);
+  // そのまま上へはじくと跳ぶ
+  await page.mouse.move(...at(160, 600), { steps: 3 });
+  await expect.poll(async () => (await state()).jumps).toBe(1);
+  await page.mouse.up();
+  await expect.poll(async () => (await state()).grounded, { timeout: 10_000 }).toBe(true);
+  const stopped = (await state()).x;
+  await page.waitForTimeout(300);
+  expect(Math.abs((await state()).x - stopped)).toBeLessThan(0.5); // 離すと止まる
+});
+
 test('ボス戦：編成で「ボス」を選ぶと竜の巣で巨竜と手下2体が現れる', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/');

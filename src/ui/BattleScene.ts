@@ -314,7 +314,9 @@ export class BattleScene extends Phaser.Scene {
   drawStart(x: number, y: number) {
     if (!this.isPlayerTurn || !this.battle.active?.grounded) return false;
     this.cmdMove(0);
+    const a = this.battle.active!;
     this.draw = { sx: x, sy: y, x, y };
+    this.aimBefore = { angle: a.angle, power: a.power, facing: a.facing };
     this.aiming = true;
     return true;
   }
@@ -340,16 +342,30 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  /** 指を離した：十分に引いていれば放つ。fire=false なら取り消し */
+  /** 引っぱり始める前の狙い（取り消したら元に戻す） */
+  private aimBefore: { angle: number; power: number; facing: 1 | -1 } | null = null;
+
+  /** 指を離した：十分に引いていれば放つ。fire=false または短い引きなら取り消して、狙いを引く前に戻す */
   drawEnd(fire = true) {
     const d = this.draw;
     if (!d) return;
     this.draw = null;
     this.aiming = false;
     audio.charge(null);
-    if (!fire || !this.isPlayerTurn) return;
-    if (Math.hypot(d.sx - d.x, d.sy - d.y) < BattleScene.DRAW_CANCEL_PX) return;
-    this.cmdFire();
+    const before = this.aimBefore;
+    this.aimBefore = null;
+    if (fire && this.isPlayerTurn && Math.hypot(d.sx - d.x, d.sy - d.y) >= BattleScene.DRAW_CANCEL_PX) {
+      this.cmdFire();
+      return;
+    }
+    // 取り消し：向き・角度・強さを引っぱる前に戻す
+    const a = this.battle.active;
+    if (before && a && this.isPlayerTurn) {
+      if (a.facing !== before.facing) this.battle.apply({ type: 'face', facing: before.facing });
+      if (a.angle !== before.angle) this.battle.apply({ type: 'aim', angle: before.angle });
+      if (a.power !== before.power) this.battle.apply({ type: 'power', power: before.power });
+    }
+    if (fire || before) this.events.emit('aimCancel');
   }
 
   /** 「放つ」ボタン・Spaceキー：今の狙いのまま放つ */
@@ -573,24 +589,11 @@ export class BattleScene extends Phaser.Scene {
     const a = this.battle.active;
     if (!a || !this.isPlayerTurn) return;
     const geo = barrelGeometry(a);
-    const ang = (a.angle * Math.PI) / 180;
-    const dx = Math.cos(ang) * a.facing;
-    const dy = -Math.sin(ang);
     const full = this.config.mode === 'practice' && this.showPrediction;
     // 線の太さは画面上で一定に見えるよう、拡大率で割る
     const px = 1 / this.cameras.main.zoom;
-    if (!this.aiming && !full) {
-      // 待機中：狙いの向きを示す短い線（暗い縁どり＋金）
-      const x0 = geo.muzzleX + dx * 4;
-      const y0 = geo.muzzleY + dy * 4;
-      const x1 = geo.muzzleX + dx * 30;
-      const y1 = geo.muzzleY + dy * 30;
-      g.lineStyle(5 * px, 0x1a0e08, 0.55);
-      g.lineBetween(x0, y0, x1, y1);
-      g.lineStyle(2.5 * px, 0xffe08a, 0.95);
-      g.lineBetween(x0, y0, x1, y1);
-      return;
-    }
+    // 待機中は何も描かない（狙いの線は引っぱっている間だけ）
+    if (!this.aiming && !full) return;
     const key = `${a.x.toFixed(1)}|${a.y}|${a.angle}|${a.power}|${a.weaponId}|${a.facing}|${this.battle.wind}|${this.terrainVersion}`;
     if (key !== this.predictionKey) {
       this.predictionKey = key;
