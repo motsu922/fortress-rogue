@@ -28,7 +28,8 @@ describe('imported sprite sheets', () => {
 
   it('hero classes from the party sheet share one frame size and scale (unified size and foot line)', () => {
     // 盗賊は専用のシート（特殊＝跳躍の行つき・大きくくっきりした原画）から変換するので、コマの大きさ・表示倍率が別
-    const defs = TANK_LIST.filter((t) => t.id !== 'phantom').map((t) => manifest.units?.[t.id]).filter(Boolean);
+    // 専用シート（盗賊・詳しいシートのガチャ限定キャラ）は「特殊」の行を持ち、コマの大きさが別。一覧シートから作ったものだけを比べる
+    const defs = TANK_LIST.map((t) => manifest.units?.[t.id]).filter((d) => d && !d.animations?.cast);
     expect(defs.length).toBeGreaterThan(0);
     for (const d of defs) {
       expect([d.frameWidth, d.frameHeight, d.anchorY, d.scale]).toEqual([defs[0].frameWidth, defs[0].frameHeight, defs[0].anchorY, defs[0].scale]);

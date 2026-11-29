@@ -472,6 +472,10 @@ GACHA = {
 }
 
 
+# 専用の詳しいシートで変換するガチャ限定キャラ（一覧シートからは作らない）
+DETAILED = {'flower_fairy', 'abyss_knight', 'moon_witch'}
+
+
 def frames_gacha(report: dict) -> dict[str, dict[str, list[np.ndarray]]]:
     im = load(SRC / GACHA['file'])
     op = im[..., 3] >= ALPHA_CUT
@@ -481,6 +485,8 @@ def frames_gacha(report: dict) -> dict[str, dict[str, list[np.ndarray]]]:
         raise SystemExit(f'{GACHA["file"]}: 行が {len(bands)} 本見つかりました（{len(GACHA["rows"])} 本のはず）')
     raw: dict[str, dict[str, list[np.ndarray]]] = {}
     for (y0, y1), (cid, atk, extra) in zip(bands, GACHA['rows']):
+        if cid in DETAILED:
+            continue  # 詳しい専用シートがあるキャラは、そちら（モンスターと同じ変換）を使う
         groups = {**GACHA['groups'], 'attack': atk, **extra}
         r = {a: split_group(im, op, y0 - 3, y1 + 4, *g, f'{GRID_NAMES[cid]}・{a}', report) for a, g in groups.items()}
         r['walk'] = list(r['idle'])  # 移動の絵は無いので待機のコマで足踏み
@@ -882,6 +888,40 @@ MONSTER_SHEETS = [
             'scale_rows': {1: 'walk'},
         }],
     },
+    # ガチャ限定キャラの詳しいシート（1体1枚・6行：待機｜移動｜構え｜発動｜被弾｜撃破）。erase＝キャラのいないエフェクトだけのコマを消す範囲 (x0, y0, x1, y1)
+    {
+        'file': 'flower_fairy_v2.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'erase': [(1095, 530, 1240, 680)],
+        'units': [{
+            'key': 'flower_fairy', 'name': '花舞の妖精姫', 'target': {'h': 35},
+            'rows': [9, 8, 8, 9, 9, 9],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5, 6, 7]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3, 4, 5, 6, 7]), 'attack': (3, [0, 1, 2, 3, 4, 5, 6, 7, 8]), 'hit': (4, [1, 2, 3]), 'death': (5, [2, 3, 4, 5, 6, 7, 8])},
+        }],
+    },
+    {
+        'file': 'abyss_knight_v2.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'erase': [],
+        'units': [{
+            'key': 'abyss_knight', 'name': '深淵の黒騎士', 'target': {'h': 37},
+            'rows': [11, 10, 10, 10, 10, 10],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [4, 5, 6, 7, 8, 9]), 'attack': (3, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), 'hit': (4, [1, 2, 3]), 'death': (5, [2, 3, 4, 5, 6, 7, 8, 9])},
+        }],
+    },
+    {
+        'file': 'moon_witch_v2.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'erase': [(1360, 505, 1536, 665)],
+        'units': [{
+            'key': 'moon_witch', 'name': '月影の魔女', 'target': {'h': 35},
+            'rows': [4, 7, 5, 7, 6, 6],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5, 6]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3, 4]), 'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4, 5])},
+        }],
+    },
     # 盗賊（仲間の職業だが、特殊＝跳躍の行があるのでモンスターと同じ形式で変換する）
     {
         'file': 'thief_v2.png',
@@ -976,6 +1016,9 @@ def convert_monsters(write: bool) -> dict:
                 raw[ui]['cast'] = cut(yb0, yb1, g[1], g[2], cast_n)
                 hd = cut(yb0, yb1, g[2], g[3], 5)
                 raw[ui]['hit'], raw[ui]['death'] = hd[:2], hd[2:]
+        for ex0, ey0, ex1, ey1 in sh.get('erase', []):
+            im[ey0:ey1, ex0:ex1] = 0
+            op[ey0:ey1, ex0:ex1] = False
         if sh.get('layout') == 'indexed':
             u = sh['units'][0]
             bands = [(a, b + 1) for a, b in runs(op.sum(1) > 0, 6) if b - a >= 20]
