@@ -433,7 +433,7 @@ def raw_grid(grid: dict, report: dict, only: set[str] | None = None) -> dict[str
 SHADOW_SERIES = {'swordsman': 'hood_sword', 'guardian': 'shadow_guard', 'storm': 'shadow_hunter', 'vulcan': 'dusk_mage', 'vulcan_titan': 'smoke_alchemist', 'phantom_mirage': 'iron_gunner', 'medic': 'twilight_priest', 'commander': 'abyss_summoner'}
 
 # 統一版（第4版）の1体1枚のシートで作る基本職（第3版の一覧シートからは作らない）
-V4_CLASSES = {'guardian', 'storm', 'vulcan'}
+V4_CLASSES = {'guardian', 'storm', 'vulcan', 'phantom_mirage', 'phantom', 'vulcan_titan'}
 
 # 職業ごとの大きさの補正（原画の描かれた大きさの違いをそろえる）
 CLASS_SCALE = {'guardian': 0.85}
@@ -936,6 +936,39 @@ MONSTER_SHEETS = [
             'rows': [4, 6, 4, 8, 3, 5],
             'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
                      'attack': (3, [0, 1, 2, 3, 4, 5, 6, 7]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
+        'file': 'musketeer_v4.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'phantom_mirage', 'file': 'musketeer.png', 'name': '銃士', 'target': {'h': 37},
+            'rows': [4, 6, 4, 8, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6, 7]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
+        'file': 'thief_v4.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'phantom', 'file': 'thief.png', 'name': '盗賊', 'target': {'h': 35},
+            'rows': [4, 6, 4, 8, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6, 7]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
+        'file': 'alchemist_v4.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'vulcan_titan', 'file': 'alchemist.png', 'name': '錬金術師', 'target': {'h': 35},
+            'rows': [4, 6, 4, 7, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
         }],
     },
     # ガチャ限定キャラの詳しいシート（1体1枚・6行：待機｜移動｜構え｜発動｜被弾｜撃破）。erase＝キャラのいないエフェクトだけのコマを消す範囲 (x0, y0, x1, y1)

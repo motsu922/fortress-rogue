@@ -57,10 +57,10 @@
     },
     "phantom": {
       "file": "thief.png",
-      "frameWidth": 80,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
-      "scale": 0.75,
+      "frameWidth": 120,
+      "frameHeight": 80,
+      "anchorY": 0.975,
+      "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
@@ -70,19 +70,19 @@
         },
         "walk": {
           "row": 1,
-          "frames": 4,
+          "frames": 6,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "row": 2,
+          "frames": 4,
+          "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 5,
+          "frames": 8,
           "fps": 18,
           "loop": false
         },
@@ -94,8 +94,14 @@
         },
         "death": {
           "row": 5,
-          "frames": 3,
+          "frames": 5,
           "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 4,
+          "fps": 14,
           "loop": false
         }
       },
@@ -106,9 +112,9 @@
     "vulcan_titan": {
       "file": "alchemist.png",
       "frameWidth": 80,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
-      "scale": 0.75,
+      "frameHeight": 80,
+      "anchorY": 0.975,
+      "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
@@ -118,19 +124,19 @@
         },
         "walk": {
           "row": 1,
-          "frames": 4,
+          "frames": 6,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "row": 2,
+          "frames": 4,
+          "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 5,
+          "frames": 7,
           "fps": 18,
           "loop": false
         },
@@ -142,8 +148,14 @@
         },
         "death": {
           "row": 5,
-          "frames": 3,
+          "frames": 5,
           "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 4,
+          "fps": 14,
           "loop": false
         }
       },
@@ -357,10 +369,10 @@
     },
     "phantom_mirage": {
       "file": "musketeer.png",
-      "frameWidth": 80,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
-      "scale": 0.75,
+      "frameWidth": 104,
+      "frameHeight": 80,
+      "anchorY": 0.975,
+      "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
@@ -370,19 +382,19 @@
         },
         "walk": {
           "row": 1,
-          "frames": 4,
+          "frames": 6,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "row": 2,
+          "frames": 4,
+          "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 5,
+          "frames": 8,
           "fps": 18,
           "loop": false
         },
@@ -394,8 +406,14 @@
         },
         "death": {
           "row": 5,
-          "frames": 3,
+          "frames": 5,
           "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 4,
+          "fps": 14,
           "loop": false
         }
       },
