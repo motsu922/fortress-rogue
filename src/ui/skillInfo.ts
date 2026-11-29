@@ -1,0 +1,44 @@
+/** わざの効果の数値（戦闘中の長押し・編成画面のスキル詳細で共通） */
+import { SKILL_STEP } from '../core/battle';
+import type { WeaponDef } from '../data/weapons';
+
+export interface SkillStatOpts {
+  /** 攻撃力（実効の倍率） */
+  firepower: number;
+  /** スキルレベル */
+  lv: number;
+  /** ターン制の待ち時間（無ければ出さない） */
+  delay?: number;
+  /** リアルタイムのクールタイム（秒） */
+  cooldown?: number;
+}
+
+export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
+  const sp = 1 + SKILL_STEP * (o.lv - 1);
+  const fp = o.firepower;
+  const out: string[] = [];
+  const wh = w.warhead;
+  if (w.melee) {
+    out.push(`威力 ${Math.round(w.melee.damage * fp * sp)}`, `届く距離 ${w.melee.reach}`, `スタミナ ${w.melee.stamina}`);
+    if (w.melee.backstab) out.push(`背後 ×${w.melee.backstab}`);
+  } else if (w.leap) {
+    if (w.leap.damage) out.push(`体当たり ${Math.round(w.leap.damage * fp * sp)}`);
+    out.push(`スタミナ ${w.leap.stamina}`);
+    if (w.leap.hide) out.push('着地で隠れる');
+  } else if (w.guard) {
+    // 戦闘側（Battle.guardingFactor）と同じ式
+    out.push(`受けるダメージ ×${Math.max(0.3, w.guard.mult - 0.05 * (o.lv - 1)).toFixed(2)}`, '手番は終わらない');
+  } else {
+    if (wh.damage > 0) out.push(`威力 ${Math.round(wh.damage * fp * sp)}`);
+    if (wh.blastRadius > 0) out.push(`範囲 ${wh.blastRadius}`);
+    if (wh.heal) out.push(`回復 ${Math.round(wh.heal.amount * sp)}`);
+    if (wh.buff) out.push(`攻撃 ×${(1 + (wh.buff.attack - 1) * sp).toFixed(2)}（${wh.buff.actions}回）`);
+    if (wh.poison) out.push(`毒 ${wh.poison.damage}×${wh.poison.turns}`);
+    if (wh.chain) out.push(`連鎖 ${Math.round(wh.chain.damage * fp)}`);
+    if (wh.island) out.push(`浮島の幅 ${Math.round(wh.island.w * sp)}`);
+    if (wh.snare) out.push(`足止め（待ち時間 +${wh.snare.delay}）`);
+  }
+  if (o.cooldown !== undefined) out.push(`クールタイム ${o.cooldown.toFixed(1)}秒`);
+  else if (o.delay !== undefined && !w.melee && !w.leap && !w.guard) out.push(`待ち時間 ${o.delay}`);
+  return out;
+}

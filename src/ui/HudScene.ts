@@ -7,6 +7,7 @@ import { WIND_MAX } from '../data/balance';
 import { TANKS, weaponLabel } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import type { WeaponId } from '../data/weapons';
+import { skillStats } from './skillInfo';
 import { PILOTS } from '../data/pilots';
 import { fitIcon, setUnitTexture, tankTextureKey, UNIT_SCALE } from '../rendering/sprites';
 import type { BattleScene } from './BattleScene';
@@ -366,24 +367,10 @@ export class HudScene extends Phaser.Scene {
     const def = b.defOf(t);
     const w = WEAPONS[wid];
     const lv = b.skillLevel(t, wid);
-    const sp = b.skillPower(t, wid);
     const fp = b.firepowerOf(t);
     const sig = (def.signature ?? def.weapons[def.weapons.length - 1]) === wid;
-    const stats: string[] = [];
-    const wh = w.warhead;
-    if (w.melee) stats.push(`威力 ${Math.round(w.melee.damage * fp * sp)}`, `届く距離 ${w.melee.reach}`, `スタミナ ${w.melee.stamina}`, ...(w.melee.backstab ? [`背後 ×${w.melee.backstab}`] : []));
-    else if (w.leap) stats.push(...(w.leap.damage ? [`体当たり ${Math.round(w.leap.damage * fp * sp)}`] : []), `スタミナ ${w.leap.stamina}`, ...(w.leap.hide ? ['着地で隠れる'] : []));
-    else if (w.guard) stats.push(`受けるダメージ ×${Math.max(0.3, w.guard.mult - (sp - 1) * 0.5).toFixed(2)}`, '手番は終わらない');
-    else {
-      if (wh.damage > 0) stats.push(`威力 ${Math.round(wh.damage * fp * sp)}`);
-      if (wh.blastRadius > 0) stats.push(`範囲 ${wh.blastRadius}`);
-      if (wh.heal) stats.push(`回復 ${Math.round(wh.heal.amount * sp)}`);
-      if (wh.buff) stats.push(`攻撃 ×${wh.buff.attack.toFixed(2)}（${wh.buff.actions}回）`);
-      if (wh.poison) stats.push(`毒 ${wh.poison.damage}×${wh.poison.turns}`);
-      if (wh.chain) stats.push(`連鎖 ${wh.chain.damage}`);
-      const d = Math.round(b.delays[w.delayKey] * (def.weaponDelayMult ?? 1) * def.delayMult);
-      stats.push(this.bs.realtime ? `クールタイム ${b.weaponCooldown(t, w).toFixed(1)}秒` : `待ち時間 ${d}`);
-    }
+    const d = Math.round(b.delays[w.delayKey] * (def.weaponDelayMult ?? 1) * def.delayMult);
+    const stats = skillStats(w, { firepower: fp, lv, ...(this.bs.realtime ? { cooldown: b.weaponCooldown(t, w) } : { delay: d }) });
     const W = 460;
     const c = this.add.container(Phaser.Math.Clamp(bx, W / 2 + 10, 1270 - W / 2), PANEL_Y - 12).setDepth(150);
     const title = textJP(this, -W / 2 + 22, 0, `${sig ? '★' : ''}${weaponLabel(def, wid, w.name)}`, 24, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 4);

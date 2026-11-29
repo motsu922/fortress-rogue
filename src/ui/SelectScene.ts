@@ -1,4 +1,4 @@
-import { awakening, canFuse, canRaise, fuse, fusionCost, fusionMaterialStars, fusionMaterials, fusionNeedsSameName, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent, unitLevel } from '../meta/progression';
+import { awakening, canFuse, canRaise, fuse, fusionCost, fusionMaterialStars, fusionMaterials, fusionNeedsSameName, PROGRESSION, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent, unitLevel } from '../meta/progression';
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { LIMIT_BREAK_MAX, effectiveTankDef } from '../combat/loadout';
@@ -9,13 +9,16 @@ import { STAGES } from '../data/stages';
 import { TANKS, TANK_LIST, weaponLabel } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
+import type { WeaponId } from '../data/weapons';
+import { DEFAULT_DELAYS } from '../data/delays';
+import { skillStats } from './skillInfo';
 import { STAR_MAX, TEAM_SIZE, inTeam, limitBreakOf, starLabel, unitById, unitOfSlot } from '../meta/collection';
 import type { HeroUnit } from '../meta/collection';
 import { persist, save } from '../meta/store';
 import { pilotTextureKey, PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { services } from './services';
 import type { AllyControl, BattleConfig, EnemyFormation } from './services';
-import { COLORS, NeonButton, drawCard, drawRibbon, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX } from './widgets';
+import { COLORS, NeonButton, drawCard, drawFrame, drawRibbon, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX } from './widgets';
 import type { Modal } from './widgets';
 
 export const RARITY_COLOR: Record<Rarity, number> = { R: 0x6ab0ff, SR: 0xd77bff, SSR: 0xffd84d };
@@ -326,6 +329,10 @@ export class SelectScene extends Phaser.Scene {
       c.add(textJP(this, mx + 12, sy + 6, `${wid === sig ? '★' : '・'}${weaponLabel(tank, wid, w.name)}`, 21, wid === sig ? COLORS.yellow : COLORS.text));
       c.add(textJP(this, mx + 12, sy + 34, w.short, 13, COLORS.dim));
       c.add(textJP(this, mx + 300, sy + 16, `Lv${sl}`, 21, sl > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0));
+      // 行をタップ：スキルの詳細（＋ボタンは別）
+      const rz = this.add.zone(mx + 158, sy + 29, 316, 58).setInteractive({ useHandCursor: true }).setName(`skill-info-${k}`);
+      rz.on('pointerdown', () => this.openSkillDetail(u, wid, eff.firepower));
+      c.add(rz);
       const btn = new NeonButton(this, mx + 366, sy + 29, {
         w: 96,
         h: 50,
@@ -400,6 +407,56 @@ export class SelectScene extends Phaser.Scene {
     }).setName('hero-pick');
     pick.setSelected(here);
     c.add(pick);
+  }
+
+  /** スキルの詳細（編成画面）：説明と、今のLv・次のLvの数値。どこかをタップで閉じる */
+  private openSkillDetail(u: HeroUnit, wid: WeaponId, firepower: number) {
+    const m = this.modal;
+    if (!m) return;
+    audio.select();
+    const tank = TANKS[u.tank];
+    const w = WEAPONS[wid];
+    const lv = skillLevelOf(u, wid);
+    const sig = sigOf(u.tank) === wid;
+    const delay = Math.round(DEFAULT_DELAYS[w.delayKey] * (tank.weaponDelayMult ?? 1) * tank.delayMult);
+    const layer = this.add.container(0, 0);
+    const dim = this.add.graphics();
+    dim.fillStyle(0x07040c, 0.7);
+    dim.fillRect(0, 0, 1280, 720);
+    const block = this.add.zone(640, 360, 1280, 720).setInteractive().setName('skill-detail-close');
+    block.on('pointerdown', () => layer.destroy(true));
+    const W = 820;
+    const x = 640 - W / 2;
+    const title = textJP(this, x + 34, 0, `${sig ? '★' : ''}${weaponLabel(tank, wid, w.name)}`, 30, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 5);
+    const lvT = textJP(this, x + W - 34, 6, `スキルLv${lv}`, 22, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
+    const desc = textJP(this, x + 34, 52, w.description, 21, COLORS.text, { wordWrap: { width: W - 68, useAdvancedWrap: true }, lineSpacing: 5 });
+    const now = skillStats(w, { firepower, lv, delay });
+    let yy = 66 + desc.height;
+    const parts: Phaser.GameObjects.GameObject[] = [title, lvT, desc];
+    const head = (s: string, col: number) => {
+      parts.push(textJP(this, x + 34, yy, s, 19, col));
+      yy += 30;
+    };
+    const line = (s: string, col: number) => {
+      const t = textJP(this, x + 52, yy, s, 21, col, { wordWrap: { width: W - 90, useAdvancedWrap: true } });
+      parts.push(t);
+      yy += t.height + 10;
+    };
+    head(`今（Lv${lv}）`, COLORS.dim);
+    line(now.join('　'), COLORS.yellow);
+    if (lv < PROGRESSION.skillMax) {
+      head(`次（Lv${lv + 1}）`, COLORS.dim);
+      line(skillStats(w, { firepower, lv: lv + 1, delay }).join('　'), COLORS.green);
+    }
+    head('', COLORS.dim);
+    const H = yy + 10;
+    const y0 = 360 - H / 2;
+    for (const p of parts) (p as Phaser.GameObjects.Text).y += y0 + 24;
+    const g = this.add.graphics();
+    drawFrame(g, x, y0, W, H + 20, 0.98, 0x241c34);
+    const hint = textJP(this, 640, y0 + H + 4, 'タップで閉じる', 15, COLORS.dim).setOrigin(0.5, 1);
+    layer.add([dim, block, g, ...parts, hint]);
+    m.c.add(layer);
   }
 
   /** 覚醒（融合）：今の星の数だけ同じキャラを素材にして星を1つ増やす */
