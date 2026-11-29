@@ -1,7 +1,9 @@
 import { planAiAction } from '../ai/ai';
 import type { ShotCandidate } from '../ai/ai';
 import type { Battle } from '../core/battle';
-import type { BattleCommand } from '../core/types';
+import { startLeap, stepLeap } from '../physics/leap';
+import type { TankDef } from '../data/tanks';
+import type { BattleCommand, TankState } from '../core/types';
 
 type Stage = 'wait' | 'move' | 'aim' | 'fire' | 'done';
 
@@ -50,6 +52,12 @@ export class AiController {
         this.stage = 'done';
         this.cmd({ type: 'endTurn' });
       }
+      return;
+    }
+    const sword = b.defOf(me).sword;
+    if (sword) {
+      this.timer -= dt;
+      if (this.timer <= 0 && me.grounded) this.playSwordsman(me, sword);
       return;
     }
     const difficulty = me.difficulty ?? 'normal';
@@ -115,6 +123,42 @@ export class AiController {
         }
         return;
     }
+  }
+
+  private playSwordsman(me: TankState, sword: NonNullable<TankDef['sword']>) {
+    const b = this.battle;
+    this.thinking = false;
+    this.timer = 0.4;
+    const enemies = b.enemiesOf(me).sort((a, c) => Math.abs(a.x - me.x) - Math.abs(c.x - me.x));
+    const enemy = enemies[0];
+    if (enemy) {
+      const facing = enemy.x >= me.x ? 1 : -1;
+      this.cmd({ type: 'face', facing });
+      if (b.slashTargets(me).length && b.apply({ type: 'slash' })) return;
+      if (!me.launched) {
+        let best = Math.hypot(enemy.x - me.x, enemy.y - me.y);
+        let choice: { angle: number; power: number } | undefined;
+        for (const angle of [20, 35, 45, 60, 75]) {
+          for (let power = 10; power <= 100; power += 5) {
+            const body = startLeap(me, angle, power, facing, sword.launchSpeed);
+            while (!body.grounded && !body.fellOut) stepLeap(body, b.terrain, b.defOf(me).hitbox.h);
+            if (body.fellOut) continue;
+            const score = Math.hypot(enemy.x - body.x, enemy.y - body.y);
+            if (score >= best) continue;
+            best = score;
+            choice = { angle, power };
+          }
+        }
+        if (choice) {
+          this.cmd({ type: 'aim', angle: choice.angle });
+          this.cmd({ type: 'power', power: choice.power });
+          this.cmd({ type: 'fire' });
+          return;
+        }
+      }
+    }
+    this.stage = 'done';
+    this.cmd({ type: 'endTurn' });
   }
 
   private beginAim() {

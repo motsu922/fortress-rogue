@@ -12,6 +12,7 @@ export const PROJECTILE_MAX_TIME = 14; // 秒
 export const SELF_HIT_ARM_TIME = 0.12; // 発射直後に自機へ当たらない猶予（秒）
 export const COLLISION_SUBSTEP = 0.75; // 連続衝突判定の最大サンプリング間隔(px)
 export const ANGLE_MIN = 0;
+export const LEAP_ANGLE_MIN = 5;
 export const ANGLE_MAX = 90;
 export const POWER_MIN = 5;
 export const POWER_MAX = 100;

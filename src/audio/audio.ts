@@ -100,6 +100,10 @@ class AudioEngine {
     this.tone('sine', 160 - heavy * 30, 40, 0.3, 0.55);
     this.tone('square', 420, 90, 0.12, 0.12);
   }
+  slash() {
+    this.noise(0.16, 2200, 0.12, 1.2, 500);
+  }
+
   split() {
     if (!this.ok) return;
     this.tone('square', 1400, 500, 0.12, 0.1);

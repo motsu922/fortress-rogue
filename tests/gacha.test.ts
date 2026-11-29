@@ -84,7 +84,7 @@ describe('gacha', () => {
   it('sanitizes corrupted save data', () => {
     const s = sanitizeSave({ coins: -5, tanks: { storm: 1, nope: 3, vulcan: 'x' }, pilots: {}, selectedTank: 'phantom' });
     expect(s.coins).toBe(GACHA.startCoins);
-    expect(Object.keys(s.tanks)).toEqual(['storm']);
+    expect(Object.keys(s.tanks)).toEqual(['storm', 'swordsman']);
     expect(s.pilots.hal).toBe(1);
     expect(s.selectedTank).toBe('storm');
     expect(sanitizeSave('garbage').tanks.storm).toBe(1);

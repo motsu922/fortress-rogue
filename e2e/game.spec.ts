@@ -188,3 +188,34 @@ test('溜め撃ち：発射ボタン長押しでパワーが溜まり、離す�
   const logged = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.commandLog.filter((c: any) => c.cmd.type === 'power').length);
   expect(logged).toBeGreaterThan(0);
 });
+
+test('剣士を選び、飛び込み後に同じターンで斬撃できる', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/?speed=3');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await tapLogical(page, 640, 372);
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
+  await tapLogical(page, 1180, 474);
+  expect((await saveData(page)).selectedTank).toBe('swordsman');
+  await tapLogical(page, 1130, 682);
+  await expect.poll(async () => (await snap(page))?.isPlayerTurn).toBe(true);
+  await page.screenshot({ path: 'e2e/screenshots/swordsman.png' });
+
+  const before = (await snap(page))!.turn;
+  await tapLogical(page, 527, 616); // パワーを下げ、足元付近に着地
+  await tapLogical(page, 1172, 628);
+  const leapt = () => page.evaluate(() => {
+    const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
+    return b.tanks[0].launched && b.tanks[0].grounded;
+  });
+  await expect.poll(leapt).toBe(true);
+  const stamina = () => page.evaluate(() => {
+    const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
+    return b.tanks[0].stamina;
+  });
+  await tapLogical(page, 953, 650);
+  await expect.poll(stamina).toBe(75);
+  await page.keyboard.press('KeyR');
+  await expect.poll(stamina).toBe(50);
+  expect((await snap(page))!.turn).toBe(before);
+});

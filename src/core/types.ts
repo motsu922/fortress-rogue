@@ -59,6 +59,8 @@ export interface TankState extends TankBody {
   nextTime: number;
   lastActSeq: number;
   moveUsed: number;
+  stamina: number;
+  launched: boolean;
   stats: UnitStats;
   /** 直前の射撃（HUDの前回マーカー用） */
   lastShot?: { angle: number; power: number };
@@ -71,6 +73,7 @@ export type BattleCommand =
   | { type: 'face'; facing: 1 | -1 }
   | { type: 'move'; dir: -1 | 0 | 1 }
   | { type: 'fire' }
+  | { type: 'slash' }
   | { type: 'endTurn' };
 
 export interface RecordedCommand {
@@ -79,10 +82,12 @@ export interface RecordedCommand {
   cmd: BattleCommand;
 }
 
-export type Phase = 'aiming' | 'flight' | 'settling' | 'over';
+export type Phase = 'aiming' | 'leaping' | 'flight' | 'settling' | 'over';
 export type BattleResult = 'victory' | 'defeat';
 
 export type BattleEvent =
+  | { type: 'leap'; tick: number; unitId: number }
+  | { type: 'slash'; tick: number; unitId: number; facing: 1 | -1; reach: number }
   | { type: 'turnStart'; tick: number; unitId: number; wind: number; turn: number }
   | {
       type: 'fire';
