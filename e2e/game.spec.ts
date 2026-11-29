@@ -172,9 +172,15 @@ test('編成：入手済みの職業と装備で出陣でき、補正が戦闘�
   await tapLogical(page, 640, 352);
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   // 2枠目を選び、盗賊＋影渡りの外套を割り当てる
-  await tapLogical(page, 24 + 412 + 200, 56 + 52);
-  await tapLogical(page, 24 + 0 * 124 + 59, 172 + 1 * 90 + 42); // 盗賊（6番目＝2段目の左端）
-  await tapLogical(page, 24 + 8 * 70 + 32, 464 + 32); // 影渡りの外套
+  await tapLogical(page, 640, 98); // 2枠目
+  await tapLogical(page, 142, 484); // 盗賊（6番目＝2段目の左端）→ 詳細が開く
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'e2e/screenshots/hero-modal.png' });
+  await tapLogical(page, 1060, 620); // 仲間1に編成
+  await tapLogical(page, 704, 174); // 2枠目の装備ボタン → 装備の画面
+  await page.waitForTimeout(300);
+  await tapLogical(page, 538, 326); // 影渡りの外套（9番目）
+  await tapLogical(page, 1160, 70); // 閉じる
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'e2e/screenshots/hangar.png' });
   const s = await saveData(page);
@@ -398,7 +404,9 @@ test('ボス戦：編成で「ボス」を選ぶと魔物の巣で大型ボス�
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await tapLogical(page, 640, 352);
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
-  await tapLogical(page, 657, 568); // 敵：ボス
+  await tapLogical(page, 420, 676); // 戦闘の設定
+  await tapLogical(page, 866, 260); // 敵：ボス
+  await tapLogical(page, 640, 640); // 決定
   await tapLogical(page, 1130, 682);
   await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
   const info = await page.evaluate(() => {

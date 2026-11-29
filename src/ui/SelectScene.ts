@@ -6,16 +6,15 @@ import type { BattleMode, Difficulty } from '../core/types';
 import { PILOTS, PILOT_LIST } from '../data/pilots';
 import type { PilotId } from '../data/pilots';
 import { STAGES } from '../data/stages';
-import { TANKS, TANK_LIST, UNIT_SIZE, weaponLabel } from '../data/tanks';
+import { TANKS, TANK_LIST, weaponLabel } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import { TEAM_SIZE, limitBreakOf } from '../meta/collection';
 import { persist, save } from '../meta/store';
-import { barrelTextureKey, pilotTextureKey, PORTRAIT_SCALE, unitImage, weaponOrigin } from '../rendering/sprites';
-import { sheetFor } from '../rendering/spriteSheets';
+import { pilotTextureKey, PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { services } from './services';
 import type { AllyControl, BattleConfig, EnemyFormation } from './services';
-import { COLORS, NeonButton, panel, textJP, textPX } from './widgets';
+import { COLORS, NeonButton, drawFrame, textJP, textPX } from './widgets';
 
 export const RARITY_COLOR: Record<Rarity, number> = { R: 0x6ab0ff, SR: 0xd77bff, SSR: 0xffd84d };
 
@@ -25,8 +24,33 @@ const FORMATIONS: { id: EnemyFormation; label: string; count: number }[] = [
   { id: '3x2', label: '混戦', count: 6 },
   { id: 'boss', label: 'ボス', count: 3 },
 ];
+const DIFFICULTIES: { id: Difficulty; label: string }[] = [
+  { id: 'easy', label: 'やさしい' },
+  { id: 'normal', label: 'ふつう' },
+  { id: 'hard', label: 'むずかしい' },
+];
+const ALLY: { id: AllyControl; label: string }[] = [
+  { id: 'all', label: '3人とも操作' },
+  { id: 'leader', label: 'リーダーのみ' },
+];
 
-/** 出陣準備：3人パーティを編成する（枠を選んでキャラクターと装備を割り当てる） */
+/** 1ページのキャラ数（5列×2段） */
+const PER_PAGE = 10;
+/** 編成の枠 */
+const SLOT = { x: 24, y: 58, w: 400, h: 150, gap: 16 };
+/** キャラ一覧のカード */
+const CARD = { x: 24, y: 286, w: 236, h: 146, gapX: 12, gapY: 12 };
+
+const sigOf = (id: TankId) => {
+  const t = TANKS[id];
+  return t.signature ?? t.weapons[t.weapons.length - 1];
+};
+
+/**
+ * 出陣準備：3人パーティを編成する。
+ * スマホで読めるよう、画面には大きな枠とキャラのカードだけを置き、
+ * 性能・スキル・装備・戦闘の設定はタップで開く画面（モーダル）に大きな文字で出す。
+ */
 export class SelectScene extends Phaser.Scene {
   private mode: BattleMode = 'vsAi';
   private difficulty: Difficulty = 'normal';
@@ -34,13 +58,13 @@ export class SelectScene extends Phaser.Scene {
   private allyControl: AllyControl = 'all';
   private stageId = 'random';
   private slot = 0;
-  private detail!: Phaser.GameObjects.Container;
   private slots!: Phaser.GameObjects.Container;
-  private tankCards: { g: Phaser.GameObjects.Graphics; id: TankId; x: number; y: number; page: number; parts: Phaser.GameObjects.GameObject[]; zone: Phaser.GameObjects.Zone }[] = [];
-  /** 職業の一覧のページ（1ページ10人。1ページ目は基本の職業、2ページ目からはガチャ限定） */
+  private grid!: Phaser.GameObjects.Container;
+  private modal: Phaser.GameObjects.Container | null = null;
   private page = 0;
+  private pages: TankId[][] = [];
   private pageText!: Phaser.GameObjects.Text;
-  private pilotCards: { g: Phaser.GameObjects.Graphics; id: PilotId | null; x: number; y: number }[] = [];
+  private settingsBtn!: NeonButton;
 
   constructor() {
     super('Select');
@@ -55,8 +79,7 @@ export class SelectScene extends Phaser.Scene {
       this.stageId = data.config.stageId;
     }
     this.slot = 0;
-    this.tankCards = [];
-    this.pilotCards = [];
+    this.modal = null;
   }
 
   create() {
@@ -64,368 +87,396 @@ export class SelectScene extends Phaser.Scene {
     const veil = this.add.graphics();
     veil.fillStyle(0x1a0e06, 0.62);
     veil.fillRect(0, 0, 1280, 720);
-    textPX(this, 24, 14, 'GUILD', 22, COLORS.cyan);
-    textJP(this, 190, 16, this.mode === 'vsAi' ? '出陣準備 ─ 3人パーティを編成' : '出陣準備 ─ 練習モード（1枠目のキャラクターで出陣）', 17, COLORS.text);
-    textPX(this, 1256, 14, `${save.coins}`, 16, COLORS.yellow).setOrigin(1, 0);
-    textJP(this, 1256, 36, '所持金貨', 14, COLORS.dim).setOrigin(1, 0);
+    textJP(this, 24, 10, this.mode === 'vsAi' ? '編成' : '編成（練習）', 30, COLORS.yellow).setStroke('#1a0e06', 6);
+    textJP(this, 150, 18, this.mode === 'vsAi' ? '枠を選んでキャラをタップ' : '1枠目のキャラで練習', 18, COLORS.text);
+    textPX(this, 1256, 8, `${save.coins}`, 16, COLORS.yellow).setOrigin(1, 0);
+    textJP(this, 1256, 32, '所持金貨', 14, COLORS.dim).setOrigin(1, 0);
+
+    // ページ分け：基本の職業 → ガチャ限定（SSR → SR の順）
+    const basic = TANK_LIST.filter((d) => !d.limited).map((d) => d.id);
+    const limitedList = [...TANK_LIST.filter((d) => d.limited && d.rarity === 'SSR'), ...TANK_LIST.filter((d) => d.limited && d.rarity !== 'SSR')].map((d) => d.id);
+    this.pages = [basic];
+    for (let k = 0; k < limitedList.length; k += PER_PAGE) this.pages.push(limitedList.slice(k, k + PER_PAGE));
+    this.page = Math.max(0, this.pages.findIndex((list) => list.includes(save.team[this.slot]?.tank)));
 
     this.slots = this.add.container(0, 0);
+    this.grid = this.add.container(0, 0);
 
-    // 機体（3x3）
-    // ページ分け：基本の職業（1ページ目）→ ガチャ限定（SSR → SR の順、10人ずつ）
-    const basic = TANK_LIST.filter((d) => !d.limited);
-    const limitedList = [...TANK_LIST.filter((d) => d.limited && d.rarity === 'SSR'), ...TANK_LIST.filter((d) => d.limited && d.rarity !== 'SSR')];
-    const pages: (typeof TANK_LIST)[] = [basic];
-    for (let k = 0; k < limitedList.length; k += 10) pages.push(limitedList.slice(k, k + 10));
-    const placed = pages.flatMap((list, page) => list.map((def, i) => ({ def, page, i })));
-    // 選んでいる職業のページから始める
-    this.page = Math.max(0, pages.findIndex((list) => list.some((d) => d.id === save.team[this.slot]?.tank)));
-    placed.forEach(({ def, page, i }) => {
-      const x = 24 + (i % 5) * 124;
-      const y = 172 + Math.floor(i / 5) * 90;
-      const g = this.add.graphics();
-      const owned = !!save.tanks[def.id];
-      const parts: Phaser.GameObjects.GameObject[] = [g];
-      const img = unitImage(this, x + 59, y + 56, def.id, 0, 2 * PORTRAIT_SCALE);
-      if (!owned) img.setTint(0x000000).setAlpha(0.6);
-      parts.push(img);
-      parts.push(textJP(this, x + 59, y + 61, owned ? def.name : '？？？', 15, owned ? COLORS.text : COLORS.dim).setOrigin(0.5, 0));
-      parts.push(textPX(this, x + 5, y + 5, def.rarity, 9, RARITY_COLOR[def.rarity]));
-      if (def.limited) parts.push(textJP(this, x + 113, y + 3, '限定', 13, COLORS.yellow).setOrigin(1, 0));
-      const lb = limitBreakOf(save.tanks[def.id]);
-      if (lb > 0) parts.push(textPX(this, x + 113, y + 20, `+${lb}`, 9, COLORS.yellow).setOrigin(1, 0));
-      const zone = this.add.zone(x + 59, y + 42, 118, 84).setInteractive({ useHandCursor: owned });
-      this.tankCards.push({ g, id: def.id, x, y, page, parts, zone });
-      zone.on('pointerdown', () => {
-        if (!owned) return;
-        audio.resume();
-        audio.select();
-        save.team[this.slot].tank = def.id;
-        persist();
-        this.refresh();
-      });
-      zone.setName(`tank-${def.id}`);
-    });
     // ページ送り
     const turn = (d: number) => {
-      this.page = (this.page + d + pages.length) % pages.length;
+      this.page = (this.page + d + this.pages.length) % this.pages.length;
       audio.select();
-      this.showPage();
+      this.drawGrid();
     };
-    new NeonButton(this, 58, 378, { w: 80, h: 50, label: '◀', size: 22, accent: COLORS.dim, onPress: () => turn(-1) }).setName('page-prev');
-    new NeonButton(this, 610, 378, { w: 80, h: 50, label: '▶', size: 22, accent: COLORS.dim, onPress: () => turn(1) }).setName('page-next');
-    this.pageText = textJP(this, 334, 378, '', 18, COLORS.text).setOrigin(0.5);
-    this.pageNames = pages.map((_, k) => (k === 0 ? '基本の職業' : `ガチャ限定 ${k}/${pages.length - 1}`));
-    this.pageCount = pages.length;
-    this.showPage();
+    new NeonButton(this, 74, 250, { w: 100, h: 50, label: '◀', size: 24, accent: COLORS.dim, onPress: () => turn(-1) }).setName('page-prev');
+    new NeonButton(this, 1206, 250, { w: 100, h: 50, label: '▶', size: 24, accent: COLORS.dim, onPress: () => turn(1) }).setName('page-next');
+    this.pageText = textJP(this, 640, 250, '', 22, COLORS.text).setOrigin(0.5);
 
-    // パイロット（横一列＋「なし」）
-    textJP(this, 24, 444, '装備品（1人1つ・同じ物は1人まで）', 15, COLORS.dim);
-    [...PILOT_LIST.map((p) => p.id), null].forEach((pid, i) => {
-      const x = 24 + i * 70;
-      const y = 464;
-      const g = this.add.graphics();
-      this.pilotCards.push({ g, id: pid, x, y });
-      if (pid === null) {
-        textJP(this, x + 32, y + 32, 'なし', 16, COLORS.dim).setOrigin(0.5);
-      } else {
-        const pl = PILOTS[pid];
-        const owned = !!save.pilots[pid];
-        const img = this.add.image(x + 32, y + 32, pilotTextureKey(pid)).setScale(1.75);
-        if (!owned) img.setTint(0x000000).setAlpha(0.55);
-        textPX(this, x + 4, y + 4, pl.rarity, 7, RARITY_COLOR[pl.rarity]);
-      }
-      const owned = pid === null || !!save.pilots[pid];
-      const zone = this.add.zone(x + 32, y + 32, 64, 64).setInteractive({ useHandCursor: owned });
-      zone.on('pointerdown', () => {
-        if (!owned) return;
-        audio.resume();
-        audio.select();
-        // 同じパイロットは1枠のみ：他の枠から外して割り当てる
-        if (pid) save.team.forEach((s, k) => k !== this.slot && s.pilot === pid && (s.pilot = null));
-        save.team[this.slot].pilot = pid;
-        persist();
-        this.refresh();
-      });
-      zone.setName(pid ? `pilot-${pid}` : 'pilot-none');
-    });
-
-    this.detail = this.add.container(0, 0);
-    this.buildOptions();
-
-    new NeonButton(this, 100, 682, { w: 160, h: 54, label: '戻る', size: 22, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
-    new NeonButton(this, 885, 682, {
-      w: 170,
-      h: 54,
+    // 下段：戻る・戦闘の設定・ガチャ・出陣
+    new NeonButton(this, 110, 676, { w: 180, h: 62, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
+    if (this.mode === 'vsAi') {
+      this.settingsBtn = new NeonButton(this, 420, 676, { w: 380, h: 62, label: '戦闘の設定', sub: ' ', size: 22, accent: COLORS.cyan, onPress: () => this.openSettings() }).setName('battle-settings');
+    }
+    new NeonButton(this, 795, 676, {
+      w: 220,
+      h: 62,
       label: 'ガチャ',
       sub: '召喚・宝箱',
-      size: 20,
+      size: 22,
       accent: COLORS.yellow,
       onPress: () => this.scene.start('Gacha', { back: { scene: 'Select', data: { mode: this.mode } } }),
     });
-    new NeonButton(this, 1130, 682, { w: 240, h: 58, label: '出陣', sub: 'いざ冒険へ', size: 26, accent: COLORS.red, onPress: () => this.start() }).setName('sortie');
+    new NeonButton(this, 1130, 676, { w: 260, h: 66, label: '出陣', sub: 'いざ冒険へ', size: 28, accent: COLORS.red, onPress: () => this.start() }).setName('sortie');
 
     const kb = this.input.keyboard;
-    kb?.on('keydown-ENTER', () => this.start());
-    kb?.on('keydown-ESC', () => this.scene.start('Title'));
+    kb?.on('keydown-ENTER', () => !this.modal && this.start());
+    kb?.on('keydown-ESC', () => (this.modal ? this.closeModal() : this.scene.start('Title')));
     this.refresh();
   }
 
-  private buildOptions() {
-    const oy = 566;
-    panel(this, 16, oy - 26, 1248, 58, COLORS.line, 0.85);
-    const group = <T extends string>(x: number, label: string, items: { id: T; label: string }[], get: () => T, set: (v: T) => void, w: number, font: 'jp' | 'px' = 'jp') => {
-      textJP(this, x, oy - 10, label, 16, COLORS.dim);
-      const lw = label.length * 16 + 8;
-      const btns: NeonButton[] = [];
-      items.forEach((it, k) => {
-        const b = new NeonButton(this, x + lw + w / 2 + k * (w + 6), oy + 3, {
-          w,
-          h: 42,
-          label: it.label,
-          font,
-          size: font === 'px' ? 11 : 16,
-          onPress: () => {
-            set(it.id);
-            btns.forEach((bb, j) => bb.setSelected(items[j].id === it.id));
-          },
-        });
-        b.setSelected(get() === it.id);
-        btns.push(b);
-      });
-    };
-    if (this.mode === 'vsAi') {
-      group<Difficulty>(36, '難易度', [{ id: 'easy', label: 'やさしい' }, { id: 'normal', label: 'ふつう' }, { id: 'hard', label: 'むずかしい' }], () => this.difficulty, (v) => (this.difficulty = v), 88);
-      group<EnemyFormation>(398, '敵', FORMATIONS.map((f) => ({ id: f.id, label: f.label })), () => this.formation, (v) => (this.formation = v), 62);
-      group<AllyControl>(722, '味方', [{ id: 'all', label: '3人とも操作' }, { id: 'leader', label: 'リーダーのみ' }], () => this.allyControl, (v) => (this.allyControl = v), 116);
-    }
-    // ステージ（下段）
-    const stageIds = ['random', ...STAGES.map((s) => s.id)];
-    const stageNames = ['ランダム', ...STAGES.map((s) => s.name)];
-    const sb: NeonButton[] = [];
-    stageIds.forEach((id, k) => {
-      const b = new NeonButton(this, 248 + k * 104, 682, {
-        w: 98,
-        h: 46,
-        label: stageNames[k],
-        size: 14,
-        accent: COLORS.cyan,
-        onPress: () => {
-          this.stageId = id;
-          sb.forEach((x, j) => x.setSelected(stageIds[j] === id));
-        },
-      });
-      b.setSelected(this.stageId === id);
-      sb.push(b);
-    });
-  }
-
-  /** 選択状態の表示を更新 */
-  private pageNames: string[] = [];
-  private pageCount = 1;
-  private showPage() {
-    for (const c of this.tankCards) {
-      const on = c.page === this.page;
-      for (const o of c.parts) (o as unknown as { setVisible(v: boolean): void }).setVisible(on);
-      if (on) c.zone.setInteractive();
-      else c.zone.disableInteractive();
-    }
-    this.pageText.setText(`${this.pageNames[this.page]}（${this.page + 1}/${this.pageCount}）`);
-  }
-
   private refresh() {
-    const cur = save.team[this.slot];
-    for (const c of this.tankCards) {
-      const sel = c.id === cur.tank;
-      const owned = !!save.tanks[c.id];
-      const col = RARITY_COLOR[TANKS[c.id].rarity];
-      c.g.clear();
-      c.g.fillStyle(sel ? 0x4a3220 : 0x24180e, owned ? 0.92 : 0.6);
-      c.g.fillRoundedRect(c.x, c.y, 118, 84, 6);
-      c.g.lineStyle(2, sel ? col : owned ? COLORS.line : 0x3a2616, 1);
-      c.g.strokeRoundedRect(c.x, c.y, 118, 84, 6);
-      c.g.setDepth(-1);
-    }
-    for (const c of this.pilotCards) {
-      const sel = c.id === cur.pilot;
-      const owned = c.id === null || !!save.pilots[c.id];
-      const usedElsewhere = c.id !== null && save.team.some((s, k) => k !== this.slot && s.pilot === c.id);
-      const col = c.id ? RARITY_COLOR[PILOTS[c.id].rarity] : COLORS.dim;
-      c.g.clear();
-      c.g.fillStyle(sel ? 0x4a3220 : 0x24180e, owned ? 0.92 : 0.6);
-      c.g.fillRoundedRect(c.x, c.y, 64, 64, 6);
-      c.g.lineStyle(sel ? 3 : 2, sel ? col : usedElsewhere ? COLORS.yellow : owned ? COLORS.line : 0x3a2616, usedElsewhere ? 0.6 : 1);
-      c.g.strokeRoundedRect(c.x, c.y, 64, 64, 6);
-      c.g.setDepth(-1);
-    }
     this.drawSlots();
-    this.drawDetail();
+    this.drawGrid();
+    this.updateSettingsLabel();
   }
 
-  /** 3つの編成枠（タップで編集する枠を切り替え） */
+  private updateSettingsLabel() {
+    if (!this.settingsBtn) return;
+    const d = DIFFICULTIES.find((x) => x.id === this.difficulty)!.label;
+    const f = FORMATIONS.find((x) => x.id === this.formation)!.label;
+    const st = this.stageId === 'random' ? 'ランダム' : STAGES.find((s) => s.id === this.stageId)?.name ?? '';
+    this.settingsBtn.sub?.setText(`${d}・敵${f}・${st}`);
+  }
+
+  // ---------- 編成の枠 ----------
+
+  /** 3つの編成枠。タップで編集する枠を選び、選んでいる枠をもう一度タップすると詳細 */
   private drawSlots() {
     const c = this.slots;
     c.removeAll(true);
     const count = this.mode === 'practice' ? 1 : TEAM_SIZE;
     for (let i = 0; i < TEAM_SIZE; i++) {
       const s = save.team[i];
-      const x = 24 + i * 412;
-      const y = 56;
-      const w = 400;
-      const h = 104;
+      const x = SLOT.x + i * (SLOT.w + SLOT.gap);
+      const y = SLOT.y;
+      const { w, h } = SLOT;
       const sel = i === this.slot;
       const active = i < count;
+      const tank = TANKS[s.tank];
       const g = this.add.graphics();
       g.fillStyle(sel ? 0x4a3220 : 0x22160c, active ? 0.95 : 0.5);
-      g.fillRoundedRect(x, y, w, h, 8);
+      g.fillRoundedRect(x, y, w, h, 10);
       if (sel) {
-        g.lineStyle(8, COLORS.cyan, 0.2);
-        g.strokeRoundedRect(x - 3, y - 3, w + 6, h + 6, 10);
+        g.lineStyle(8, COLORS.cyan, 0.25);
+        g.strokeRoundedRect(x - 3, y - 3, w + 6, h + 6, 12);
       }
-      g.lineStyle(2, sel ? COLORS.cyan : COLORS.line, 1);
-      g.strokeRoundedRect(x, y, w, h, 8);
+      g.lineStyle(3, sel ? COLORS.cyan : COLORS.line, 1);
+      g.strokeRoundedRect(x, y, w, h, 10);
       c.add(g);
-      const tank = TANKS[s.tank];
-      c.add(textPX(this, x + 10, y + 8, `${i + 1}`, 14, sel ? COLORS.cyan : COLORS.dim));
-      c.add(textJP(this, x + 32, y + 6, i === 0 ? 'リーダー' : `仲間${i}`, 13, COLORS.dim));
-      c.add(unitImage(this, x + 74, y + 92, s.tank, 0, 2 * PORTRAIT_SCALE));
-      c.add(textJP(this, x + 140, y + 24, tank.name, 17, RARITY_COLOR[tank.rarity]));
-      c.add(textJP(this, x + 140, y + 48, `固有スキル：${weaponLabel(tank, tank.signature ?? tank.weapons[tank.weapons.length - 1], WEAPONS[tank.signature ?? tank.weapons[tank.weapons.length - 1]].name)}`, 14, COLORS.dim));
-      if (s.pilot) {
-        const p = PILOTS[s.pilot];
-        c.add(this.add.image(x + 160, y + 82, pilotTextureKey(s.pilot)).setScale(0.9));
-        c.add(textJP(this, x + 182, y + 72, `${p.name}（${p.skillText}）`, 14, COLORS.green, { wordWrap: { width: 220, useAdvancedWrap: true } }));
-      } else {
-        c.add(textJP(this, x + 140, y + 74, '装備なし', 14, COLORS.dim));
-      }
-      if (!active) c.add(textJP(this, x + w - 10, y + 8, '練習では出陣しない', 13, COLORS.dim).setOrigin(1, 0));
       const zone = this.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => {
+        audio.resume();
         audio.select();
-        this.slot = i;
-        this.refresh();
+        if (this.slot === i) this.openHero(s.tank);
+        else {
+          this.slot = i;
+          this.refresh();
+        }
       });
       zone.setName(`slot-${i}`);
       c.add(zone);
+      c.add(textJP(this, x + 12, y + 8, i === 0 ? 'リーダー' : `仲間${i}`, 16, sel ? COLORS.cyan : COLORS.dim));
+      c.add(unitImage(this, x + 70, y + h - 10, s.tank, 0, 3.2 * PORTRAIT_SCALE));
+      c.add(textJP(this, x + 140, y + 16, tank.name, 24, RARITY_COLOR[tank.rarity], { wordWrap: { width: w - 150, useAdvancedWrap: true } }));
+      c.add(textJP(this, x + 140, y + 52, `Lv${heroLevel(save, tank.id)}`, 18, COLORS.text));
+      if (!active) c.add(textJP(this, x + w - 12, y + 10, '練習では出ない', 15, COLORS.dim).setOrigin(1, 0));
+      // 装備ボタン（装備の名前を表示）
+      const eq = new NeonButton(this, x + 140 + (w - 152) / 2, y + h - 34, {
+        w: w - 152,
+        h: 48,
+        label: s.pilot ? PILOTS[s.pilot].name : '装備なし',
+        size: 17,
+        accent: s.pilot ? COLORS.green : COLORS.dim,
+        onPress: () => {
+          this.slot = i;
+          this.refresh();
+          this.openEquip();
+        },
+      }).setName(`equip-${i}`);
+      eq.label.setColor(s.pilot ? '#a8f0a0' : '#a090b0');
+      c.add(eq);
     }
   }
 
-  private drawDetail() {
-    const d = this.detail;
-    d.removeAll(true);
-    const s = save.team[this.slot];
-    const tank = TANKS[s.tank];
-    const pilot = s.pilot ? PILOTS[s.pilot] : null;
-    const tlb = limitBreakOf(save.tanks[tank.id]);
-    const plb = pilot ? limitBreakOf(save.pilots[pilot.id]) : 0;
-    const eff = effectiveTankDef(tank.id, pilot?.id, tlb, plb);
-    const x0 = 652;
-    const y0 = 172;
-    const W = 612;
-    const H = 264;
-    const col = RARITY_COLOR[tank.rarity];
-    const g = this.add.graphics();
-    g.fillStyle(0x211a2e, 0.92);
-    g.fillRoundedRect(x0, y0, W, H, 8);
-    g.lineStyle(2, col, 0.9);
-    g.strokeRoundedRect(x0, y0, W, H, 8);
-    g.fillStyle(col, 0.12);
-    g.fillRect(x0 + 2, y0 + 2, 190, H - 4);
-    d.add(g);
-    // 機体プレビュー（整数倍拡大）
-    const px = x0 + 96;
-    const py = y0 + 104;
-    d.add(this.add.image(px + (tank.barrel.pivotX * 3) / UNIT_SIZE, py + (tank.barrel.pivotY * 3) / UNIT_SIZE, barrelTextureKey(tank.id, 0)).setOrigin(weaponOrigin(tank), 0.5).setScale(3 * PORTRAIT_SCALE).setRotation(-0.55).setVisible(!sheetFor(tank.id) || !!sheetFor(tank.id)!.def.weaponLayer));
-    d.add(unitImage(this, px, py, tank.id, 0, 3 * PORTRAIT_SCALE));
-    d.add(textPX(this, x0 + 10, y0 + 10, tank.rarity, 12, col));
-    d.add(textJP(this, x0 + 182, y0 + 8, tank.role, 14, COLORS.text).setOrigin(1, 0));
-    d.add(textJP(this, px, y0 + 110, tank.name, 20, col).setOrigin(0.5, 0));
-    d.add(textPX(this, px, y0 + 136, `${tank.nameEn}${tlb ? `  +${tlb}` : ''}`, 9, COLORS.dim).setOrigin(0.5, 0));
-    d.add(textJP(this, px, y0 + 152, tank.description, 13, COLORS.dim, { wordWrap: { width: 180, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
+  // ---------- キャラ一覧 ----------
 
-    // 実効性能（パイロット補正込み）
-    const sx = x0 + 204;
-    d.add(textJP(this, sx, y0 + 8, '性能（補正込み・緑は強化）', 14, COLORS.dim));
-    // 2列×3行（スマホでも読める大きさ）
-    const row = (k: number, label: string, _base: string, val: string, up: boolean) => {
-      const cx = sx + (k % 2) * 124;
-      const yy = y0 + 32 + Math.floor(k / 2) * 26;
-      d.add(textJP(this, cx, yy, label, 16, COLORS.text));
-      d.add(textPX(this, cx + 116, yy + 3, val, 12, up ? COLORS.green : COLORS.text).setOrigin(1, 0));
-    };
-    const fmt = (v: number) => v.toFixed(2);
-    row(0, 'HP', `${tank.maxHp}`, `${eff.maxHp}`, eff.maxHp > tank.maxHp);
-    row(1, '攻撃力', `×${fmt(tank.firepower)}`, `×${fmt(eff.firepower)}`, eff.firepower > tank.firepower + 1e-9);
-    row(2, '移動力', `${tank.moveRange}`, `${eff.moveRange}`, eff.moveRange > tank.moveRange);
-    row(3, '待ち時間', `×${fmt(tank.delayMult)}`, `×${fmt(eff.delayMult)}`, eff.delayMult < tank.delayMult - 1e-9);
-    row(4, '破壊力', `×${fmt(tank.craterMult)}`, `×${fmt(eff.craterMult)}`, eff.craterMult > tank.craterMult + 1e-9);
-    // 成長：レベル・覚醒・スキルポイント。わざごとのスキルレベルを ＋ で上げる（★＝固有スキル）
-    const wy = y0 + 112;
-    const lv = heroLevel(save, tank.id);
-    const left = skillPointsLeft(save, tank.id);
-    d.add(textJP(this, sx, wy, `Lv${lv}  覚醒${awakening(save, tank.id)}  SP ${left}`, 16, left > 0 ? COLORS.yellow : COLORS.dim));
-    const sig = tank.signature ?? tank.weapons[tank.weapons.length - 1];
+  private drawGrid() {
+    const c = this.grid;
+    c.removeAll(true);
+    const cur = save.team[this.slot].tank;
+    const list = this.pages[this.page];
+    list.forEach((id, i) => {
+      const def = TANKS[id];
+      const x = CARD.x + (i % 5) * (CARD.w + CARD.gapX);
+      const y = CARD.y + Math.floor(i / 5) * (CARD.h + CARD.gapY);
+      const owned = !!save.tanks[id];
+      const sel = id === cur;
+      const inTeam = save.team.findIndex((s) => s.tank === id);
+      const col = RARITY_COLOR[def.rarity];
+      const g = this.add.graphics();
+      g.fillStyle(sel ? 0x4a3220 : 0x24180e, owned ? 0.92 : 0.6);
+      g.fillRoundedRect(x, y, CARD.w, CARD.h, 8);
+      g.lineStyle(sel ? 4 : 2, sel ? col : owned ? COLORS.line : 0x3a2616, 1);
+      g.strokeRoundedRect(x, y, CARD.w, CARD.h, 8);
+      c.add(g);
+      const img = unitImage(this, x + 62, y + CARD.h - 10, id, 0, 2.9 * PORTRAIT_SCALE);
+      if (!owned) img.setTint(0x000000).setAlpha(0.6);
+      c.add(img);
+      c.add(textPX(this, x + 10, y + 8, def.rarity, 11, col));
+      if (def.limited) c.add(textJP(this, x + CARD.w - 10, y + 6, '限定', 15, COLORS.yellow).setOrigin(1, 0));
+      c.add(textJP(this, x + 122, y + 40, owned ? def.name : '？？？', 20, owned ? COLORS.text : COLORS.dim, { wordWrap: { width: CARD.w - 128, useAdvancedWrap: true } }));
+      if (owned) c.add(textJP(this, x + 122, y + CARD.h - 34, `Lv${heroLevel(save, id)}`, 17, COLORS.dim));
+      if (inTeam >= 0) c.add(textJP(this, x + CARD.w - 10, y + CARD.h - 34, inTeam === 0 ? 'リーダー' : `仲間${inTeam}`, 15, COLORS.cyan).setOrigin(1, 0));
+      const zone = this.add.zone(x + CARD.w / 2, y + CARD.h / 2, CARD.w, CARD.h).setInteractive({ useHandCursor: owned });
+      zone.on('pointerdown', () => {
+        if (!owned) return;
+        audio.resume();
+        audio.select();
+        this.openHero(id);
+      });
+      zone.setName(`tank-${id}`);
+      c.add(zone);
+    });
+    const name = this.page === 0 ? '基本の職業' : `ガチャ限定 ${this.page}/${this.pages.length - 1}`;
+    this.pageText.setText(`${name}（${this.page + 1}/${this.pages.length}）`);
+  }
+
+  // ---------- モーダル ----------
+
+  /** 画面を暗くして大きなパネルを出す（後ろはタップできない） */
+  private openModal(title: string, w = 1200, h = 660): { c: Phaser.GameObjects.Container; x: number; y: number; w: number; h: number } {
+    this.closeModal();
+    const c = this.add.container(0, 0).setDepth(100);
+    const block = this.add.zone(640, 360, 1280, 720).setInteractive();
+    const dim = this.add.graphics();
+    dim.fillStyle(0x07040c, 0.78);
+    dim.fillRect(0, 0, 1280, 720);
+    const x = (1280 - w) / 2;
+    const y = (720 - h) / 2;
+    const g = this.add.graphics();
+    drawFrame(g, x, y, w, h, 0.98);
+    c.add([dim, block, g]);
+    c.add(textJP(this, x + 28, y + 16, title, 28, COLORS.yellow).setStroke('#1a0e06', 6));
+    c.add(new NeonButton(this, x + w - 80, y + 40, { w: 120, h: 54, label: '閉じる', size: 20, accent: COLORS.magenta, onPress: () => this.closeModal() }).setName('modal-close'));
+    this.modal = c;
+    return { c, x, y, w, h };
+  }
+
+  private closeModal() {
+    this.modal?.destroy(true);
+    this.modal = null;
+  }
+
+  /** キャラの詳細：性能・スキル（＋で上げる）・特性。「この枠に編成」で決める */
+  private openHero(id: TankId) {
+    const tank = TANKS[id];
+    const col = RARITY_COLOR[tank.rarity];
+    const { c, x, y } = this.openModal(tank.name);
+    const s = save.team[this.slot];
+    const pilot = s.pilot ? PILOTS[s.pilot] : null;
+    const eff = effectiveTankDef(id, pilot?.id, limitBreakOf(save.tanks[id]), pilot ? limitBreakOf(save.pilots[pilot.id]) : 0);
+    // 左：絵・名前・説明
+    const lx = x + 40;
+    c.add(textPX(this, lx, y + 74, tank.rarity, 14, col));
+    c.add(textJP(this, lx + 60, y + 72, tank.role, 18, COLORS.dim));
+    c.add(unitImage(this, lx + 150, y + 300, id, 0, 5.6 * PORTRAIT_SCALE));
+    c.add(textJP(this, lx, y + 320, tank.description, 17, COLORS.text, { wordWrap: { width: 330, useAdvancedWrap: true }, lineSpacing: 4 }));
+
+    // 中：性能・成長・スキル
+    const mx = x + 410;
+    c.add(textJP(this, mx, y + 72, '性能（装備の補正込み）', 18, COLORS.dim));
+    const fmt = (v: number) => `×${v.toFixed(2)}`;
+    const stats: [string, string, boolean][] = [
+      ['HP', `${eff.maxHp}`, eff.maxHp > tank.maxHp],
+      ['攻撃力', fmt(eff.firepower), eff.firepower > tank.firepower + 1e-9],
+      ['移動力', `${eff.moveRange}`, eff.moveRange > tank.moveRange],
+      ['待ち時間', fmt(eff.delayMult), eff.delayMult < tank.delayMult - 1e-9],
+      ['破壊力', fmt(eff.craterMult), eff.craterMult > tank.craterMult + 1e-9],
+    ];
+    stats.forEach(([label, val, up], k) => {
+      const sx = mx + (k % 2) * 210;
+      const sy = y + 102 + Math.floor(k / 2) * 34;
+      c.add(textJP(this, sx, sy, label, 20, COLORS.text));
+      c.add(textJP(this, sx + 190, sy, val, 20, up ? COLORS.green : COLORS.text).setOrigin(1, 0));
+    });
+    const lv = heroLevel(save, id);
+    const left = skillPointsLeft(save, id);
+    const gy = y + 222;
+    c.add(textJP(this, mx, gy, `Lv${lv}　覚醒${awakening(save, id)}　スキルポイント ${left}`, 20, left > 0 ? COLORS.yellow : COLORS.text));
+    const sig = sigOf(id);
     tank.weapons.forEach((wid, k) => {
       const w = WEAPONS[wid];
-      const yy = wy + 28 + k * 32;
-      const sl = skillLevelOf(save, tank.id, wid);
-      d.add(textJP(this, sx, yy, `${wid === sig ? '★' : '・'}${weaponLabel(tank, wid, w.name)}`, 16, wid === sig ? COLORS.yellow : COLORS.text));
-      d.add(textPX(this, sx + 186, yy + 3, `Lv${sl}`, 11, sl > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0));
-      const btn = new NeonButton(this, sx + 220, yy + 10, {
-        w: 50,
-        h: 30,
+      const sy = gy + 40 + k * 66;
+      const sl = skillLevelOf(save, id, wid);
+      const bg = this.add.graphics();
+      bg.fillStyle(0x2a2036, 0.9);
+      bg.fillRoundedRect(mx, sy, 420, 58, 8);
+      c.add(bg);
+      c.add(textJP(this, mx + 12, sy + 6, `${wid === sig ? '★' : '・'}${weaponLabel(tank, wid, w.name)}`, 21, wid === sig ? COLORS.yellow : COLORS.text));
+      c.add(textJP(this, mx + 12, sy + 34, w.short, 13, COLORS.dim));
+      c.add(textJP(this, mx + 300, sy + 16, `Lv${sl}`, 21, sl > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0));
+      const btn = new NeonButton(this, mx + 366, sy + 29, {
+        w: 96,
+        h: 50,
         label: '＋',
-        size: 18,
+        size: 26,
         accent: COLORS.green,
         onPress: () => {
-          if (raiseSkill(save, tank.id, wid)) {
+          if (raiseSkill(save, id, wid)) {
             persist();
-            this.drawDetail();
+            this.openHero(id);
           }
         },
       }).setName(`skill-${k}`);
-      btn.setEnabled(canRaise(save, tank.id, wid));
-      d.add(btn);
+      btn.setEnabled(canRaise(save, id, wid));
+      c.add(btn);
     });
-    if (skillPointsSpent(save, tank.id) > 0) {
-      d.add(
-        new NeonButton(this, sx + 210, wy + 9, {
-          w: 70,
-          h: 28,
+    if (skillPointsSpent(save, id) > 0) {
+      c.add(
+        new NeonButton(this, mx + 350, y + 600, {
+          w: 140,
+          h: 48,
           label: '振り直し',
-          size: 13,
+          size: 18,
           accent: COLORS.dim,
           onPress: () => {
-            resetSkills(save, tank.id);
+            resetSkills(save, id);
             persist();
-            this.drawDetail();
+            this.openHero(id);
           },
         }).setName('skill-reset'),
       );
     }
-    d.add(textJP(this, sx, y0 + 226, `特性【${tank.trait.name}】${tank.trait.text}`, 13, COLORS.text, { wordWrap: { width: 240, useAdvancedWrap: true } }));
 
-    // パイロット
-    const pxx = x0 + 518;
-    const pg = this.add.graphics();
-    const pcol = pilot ? RARITY_COLOR[pilot.rarity] : COLORS.line;
-    pg.fillStyle(0x1e140a, 1);
-    pg.fillRoundedRect(pxx - 52, y0 + 12, 104, 104, 6);
-    pg.lineStyle(2, pcol, 1);
-    pg.strokeRoundedRect(pxx - 52, y0 + 12, 104, 104, 6);
-    d.add(pg);
-    if (pilot) {
-      d.add(this.add.image(pxx, y0 + 64, pilotTextureKey(pilot.id)).setScale(3));
-      d.add(textPX(this, pxx - 46, y0 + 18, pilot.rarity, 10, pcol));
-      d.add(textJP(this, pxx, y0 + 122, `${pilot.name}${plb ? ` +${plb}` : ''}`, 17, pcol).setOrigin(0.5, 0));
-      d.add(textJP(this, pxx, y0 + 144, pilot.title, 13, COLORS.dim).setOrigin(0.5, 0));
-      d.add(textJP(this, pxx, y0 + 162, `【${pilot.skillName}】`, 15, COLORS.text).setOrigin(0.5, 0));
-      d.add(textJP(this, pxx, y0 + 182, pilot.skillText, 14, COLORS.green, { wordWrap: { width: 132, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
+    // 右：特性・編成ボタン
+    const rx = x + 870;
+    c.add(textJP(this, rx, y + 72, `特性【${tank.trait.name}】`, 20, COLORS.yellow));
+    c.add(textJP(this, rx, y + 104, tank.trait.text, 17, COLORS.text, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 4 }));
+    const sw = WEAPONS[sig];
+    c.add(textJP(this, rx, y + 250, `★固有スキル【${weaponLabel(tank, sig, sw.name)}】`, 18, COLORS.yellow, { wordWrap: { width: 300, useAdvancedWrap: true } }));
+    c.add(textJP(this, rx, y + 280, sw.description, 16, COLORS.text, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 3 }));
+    const here = s.tank === id;
+    const slotName = this.slot === 0 ? 'リーダー' : `仲間${this.slot}`;
+    const pick = new NeonButton(this, rx + 150, y + 590, {
+      w: 300,
+      h: 72,
+      label: here ? `${slotName}に編成中` : `${slotName}に編成`,
+      size: 24,
+      accent: COLORS.cyan,
+      onPress: () => {
+        if (here) return;
+        save.team[this.slot].tank = id;
+        persist();
+        this.closeModal();
+        this.refresh();
+      },
+    }).setName('hero-pick');
+    pick.setSelected(here);
+    c.add(pick);
+  }
+
+  /** 装備の選択：タップで今の枠に装備（同じ物は1人まで） */
+  private openEquip() {
+    const slotName = this.slot === 0 ? 'リーダー' : `仲間${this.slot}`;
+    const { c, x, y } = this.openModal(`${slotName}の装備`);
+    const cur = save.team[this.slot].pilot;
+    const ids: (PilotId | null)[] = [...PILOT_LIST.map((p) => p.id), null];
+    const cw = 176;
+    const ch = 132;
+    ids.forEach((pid, i) => {
+      const cx = x + 30 + (i % 6) * (cw + 14);
+      const cy = y + 84 + Math.floor(i / 6) * (ch + 14);
+      const owned = pid === null || !!save.pilots[pid];
+      const sel = pid === cur;
+      const usedBy = pid === null ? -1 : save.team.findIndex((s, k) => k !== this.slot && s.pilot === pid);
+      const col = pid ? RARITY_COLOR[PILOTS[pid].rarity] : COLORS.dim;
+      const g = this.add.graphics();
+      g.fillStyle(sel ? 0x4a3220 : 0x24180e, owned ? 0.95 : 0.6);
+      g.fillRoundedRect(cx, cy, cw, ch, 8);
+      g.lineStyle(sel ? 4 : 2, sel ? col : owned ? COLORS.line : 0x3a2616, 1);
+      g.strokeRoundedRect(cx, cy, cw, ch, 8);
+      c.add(g);
+      if (pid) {
+        const pl = PILOTS[pid];
+        const img = this.add.image(cx + cw / 2, cy + 50, pilotTextureKey(pid)).setScale(2.2);
+        if (!owned) img.setTint(0x000000).setAlpha(0.55);
+        c.add(img);
+        c.add(textPX(this, cx + 8, cy + 6, pl.rarity, 11, col));
+        c.add(textJP(this, cx + cw / 2, cy + ch - 30, owned ? pl.name : '？？？', 16, owned ? COLORS.text : COLORS.dim).setOrigin(0.5, 0));
+        if (usedBy >= 0) c.add(textJP(this, cx + cw - 8, cy + 6, usedBy === 0 ? 'リーダー' : `仲間${usedBy}`, 14, COLORS.yellow).setOrigin(1, 0));
+      } else {
+        c.add(textJP(this, cx + cw / 2, cy + ch / 2, 'はずす', 22, COLORS.dim).setOrigin(0.5));
+      }
+      const zone = this.add.zone(cx + cw / 2, cy + ch / 2, cw, ch).setInteractive({ useHandCursor: owned });
+      zone.on('pointerdown', () => {
+        if (!owned) return;
+        audio.select();
+        if (pid) save.team.forEach((s, k) => k !== this.slot && s.pilot === pid && (s.pilot = null));
+        save.team[this.slot].pilot = pid;
+        persist();
+        this.refresh();
+        this.openEquip();
+      });
+      zone.setName(pid ? `pilot-${pid}` : 'pilot-none');
+      c.add(zone);
+    });
+    // 下：選んでいる装備の説明
+    const pl = cur ? PILOTS[cur] : null;
+    const dy = y + 84 + 2 * (ch + 14) + 6;
+    if (pl) {
+      c.add(textJP(this, x + 30, dy, `${pl.name}（${pl.title}）${limitBreakOf(save.pilots[pl.id]) ? ` +${limitBreakOf(save.pilots[pl.id])}` : ''}`, 24, RARITY_COLOR[pl.rarity]));
+      c.add(textJP(this, x + 30, dy + 38, `【${pl.skillName}】${pl.skillText}`, 21, COLORS.green, { wordWrap: { width: 1130, useAdvancedWrap: true } }));
+      c.add(textJP(this, x + 30, dy + 76, `「${pl.quote}」`, 17, COLORS.dim, { wordWrap: { width: 1130, useAdvancedWrap: true } }));
     } else {
-      d.add(textJP(this, pxx, y0 + 64, '空き', 18, COLORS.dim).setOrigin(0.5));
-      d.add(textJP(this, pxx, y0 + 130, '装備なし', 15, COLORS.dim).setOrigin(0.5, 0));
-      d.add(textJP(this, pxx, y0 + 156, '下の一覧から選ぶと\n装備します', 14, COLORS.dim).setOrigin(0.5, 0));
+      c.add(textJP(this, x + 30, dy, '装備なし（タップで装備する。同じ物は1人まで）', 21, COLORS.dim));
     }
+  }
+
+  /** 戦闘の設定：難易度・敵・味方の操作・ステージ */
+  private openSettings() {
+    const { c, x, y } = this.openModal('戦闘の設定');
+    const row = <T extends string>(ry: number, label: string, items: { id: T; label: string }[], get: () => T, set: (v: T) => void, bw: number, prefix: string) => {
+      c.add(textJP(this, x + 40, ry - 14, label, 22, COLORS.dim));
+      const btns: NeonButton[] = [];
+      items.forEach((it, k) => {
+        const b = new NeonButton(this, x + 230 + bw / 2 + k * (bw + 12), ry, {
+          w: bw,
+          h: 64,
+          label: it.label,
+          size: 21,
+          onPress: () => {
+            set(it.id);
+            btns.forEach((bb, j) => bb.setSelected(items[j].id === it.id));
+            this.updateSettingsLabel();
+          },
+        }).setName(`${prefix}-${it.id}`);
+        b.setSelected(get() === it.id);
+        btns.push(b);
+        c.add(b);
+      });
+    };
+    row(y + 130, '難易度', DIFFICULTIES, () => this.difficulty, (v) => (this.difficulty = v), 200, 'diff');
+    row(y + 230, '敵', FORMATIONS.map((f) => ({ id: f.id, label: f.label })), () => this.formation, (v) => (this.formation = v), 160, 'enemy');
+    row(y + 330, '味方', ALLY, () => this.allyControl, (v) => (this.allyControl = v), 240, 'ally');
+    const stages = [{ id: 'random', label: 'ランダム' }, ...STAGES.map((s) => ({ id: s.id, label: s.name }))];
+    row(y + 430, 'ステージ', stages.slice(0, 3), () => this.stageId, (v) => (this.stageId = v), 220, 'stage');
+    row(y + 510, '', stages.slice(3), () => this.stageId, (v) => (this.stageId = v), 220, 'stage');
+    // ステージは2段に分けたので、選択表示を両方の段で揃える
+    const all = c.list.filter((o) => (o as Phaser.GameObjects.GameObject).name?.startsWith('stage-')) as NeonButton[];
+    for (const b of all) {
+      b.on('pointerdown', () => all.forEach((o) => o.setSelected(o.name === `stage-${this.stageId}`)));
+    }
+    c.add(new NeonButton(this, 640, y + 610, { w: 260, h: 60, label: '決定', size: 24, accent: COLORS.cyan, onPress: () => this.closeModal() }).setName('settings-ok'));
   }
 
   private start() {
