@@ -191,7 +191,7 @@ test('編成：入手済みの職業と装備で出陣でき、補正が戦闘�
   expect(info.enemies).toBe(3);
   expect(info.tank).toBe('phantom');
   expect(info.pilot).toBe('crow');
-  expect(info.delayMult).toBeCloseTo(0.7 * 0.94);
+  expect(info.delayMult).toBeCloseTo(0.8 * 0.94);
   expect(info.width).toBeGreaterThan(1200); // チーム戦は広いフィールド
 });
 

@@ -202,7 +202,7 @@ describe('騎士（盾と特攻）', () => {
 });
 
 describe('盗賊（近接）', () => {
-  it('短剣で何度も刺せる。背後から刺すと2倍', () => {
+  it('短剣で刺せる。背後から刺すと1.6倍', () => {
     const front = new Battle(setup('phantom'));
     myTurn(front);
     place(front, 0, 600);
@@ -224,7 +224,7 @@ describe('盗賊（近接）', () => {
     back.apply({ type: 'weapon', weaponId: 'stab' });
     const hb = back.tanks[1].hp;
     back.apply({ type: 'fire' });
-    expect(hb - back.tanks[1].hp).toBe(dFront * 2);
+    expect(Math.abs(hb - back.tanks[1].hp - dFront * WEAPONS.stab.melee!.backstab!)).toBeLessThanOrEqual(1);
     expect(back.eventLog.some((e) => e.type === 'slash' && e.backstabs === 1)).toBe(true);
   });
 

@@ -103,6 +103,8 @@ export interface TankState extends TankBody {
   chargeHide?: boolean;
   /** 身を隠している（闇討ちの後。攻撃を受けない。ターン制：次の自分の手番まで＝1、リアルタイム：残り秒） */
   hidden?: number;
+  /** ターン制：この手番で闇討ちを使った */
+  hiddenUsed?: boolean;
   /** 使い切った攻撃強化を消すティック（リアルタイム） */
   buffUntil?: number;
 }
@@ -166,7 +168,7 @@ export type BattleEvent =
   /** 剣士：跳躍・斬撃（hits は斬った相手の数） */
   | { type: 'leap'; tick: number; unitId: number; x: number; y: number; facing: 1 | -1 }
   | { type: 'guard'; tick: number; unitId: number; x: number; y: number }
-  | { type: 'hide'; tick: number; unitId: number; x: number; y: number }
+  | { type: 'hide'; tick: number; unitId: number; x: number; y: number; reveal?: boolean }
   | { type: 'intercept'; tick: number; unitId: number; guardId: number; x: number; y: number }
   | { type: 'island'; tick: number; x: number; y: number; w: number; cells: number }
   | { type: 'slash'; tick: number; unitId: number; weaponId: WeaponId; x: number; y: number; facing: 1 | -1; hits: number; backstabs: number; stamina: number }

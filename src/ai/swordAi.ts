@@ -52,7 +52,9 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   const near = foes.reduce((a, c) => (Math.abs(a.x - me.x) + Math.abs(a.y - me.y) < Math.abs(c.x - me.x) + Math.abs(c.y - me.y) ? a : c));
   const dirTo: 1 | -1 = near.x >= me.x ? 1 : -1;
   // 2) 特攻：軌跡が敵の体を通る跳び方を探す（当たる敵が多いほど、着地が安全なほど良い）
-  if (leap && st >= (leap.leap?.stamina ?? 0)) {
+  // 闇討ちは1手番に1回・クールタイム中は使えない
+  const leapReady = !!leap && st >= (leap.leap?.stamina ?? 0) && !(leap.leap?.hide && me.hiddenUsed && !b.realtime) && b.cooldownLeft(me, leap.id) <= 0;
+  if (leap && leapReady) {
     let best: { angle: number; power: number; score: number; facing: 1 | -1 } | null = null;
     for (const facing of [dirTo, -dirTo as 1 | -1]) {
       for (let angle = 5; angle <= 80; angle += 5) {

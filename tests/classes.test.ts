@@ -123,6 +123,13 @@ describe('職業の個性', () => {
     expect(foe.hp).toBeLessThan(hp0);
     expect(me.hidden).toBe(1);
     expect(b.hitFor(foe, me, me.x, me.y - 10, me.id, WEAPONS.normal.warhead)).toBeNull();
+    // 闇討ちは1手番に1回。隠れている間に刺すと姿を現す
+    b.apply({ type: 'weapon', weaponId: 'ambush' });
+    expect(b.apply({ type: 'fire' })).toBe(false);
+    b.apply({ type: 'weapon', weaponId: 'stab' });
+    expect(b.apply({ type: 'fire' })).toBe(true);
+    expect(me.hidden).toBe(0);
+    expect(b.eventLog.some((e) => e.type === 'hide' && e.reveal)).toBe(true);
   });
 
   it('聖職者：回復と、中くらいの威力の広い範囲攻撃（聖光）', () => {

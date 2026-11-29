@@ -115,7 +115,7 @@ export function teamSpawns(terrain: Terrain, teams: number[], rng: Rng, widths: 
 /** 英雄レベル1つごとの最大HPの上がり幅・スキルレベル1段ごとの威力の上がり幅・リアルタイムの隠れ身の秒数 */
 export const LEVEL_HP = 0.01;
 export const SKILL_STEP = 0.08;
-const REALTIME_HIDE_SECONDS = 4;
+const REALTIME_HIDE_SECONDS = 2.5;
 
 export function hitboxOf(t: TankState): HitboxView {
   const def = TANKS[t.defId];
@@ -508,8 +508,16 @@ export class Battle {
     if ((t.stamina ?? 0) < cost) return false;
     // ターン制：振り終わる前に続けて振れないよう、短い間を空ける
     if (!this.realtime && this.cooldownLeft(t, w.id) > 0) return false;
+    // 隠れ身は1手番に1回（ターン制）
+    if (!this.realtime && w.leap?.hide && t.hiddenUsed) return false;
+    if (w.leap && (!t.grounded || t.hook)) return false;
+    // 隠れている間に攻撃すると姿を現す（構えは攻撃ではない）
+    if (!w.guard && (t.hidden ?? 0) > 0) {
+      t.hidden = 0;
+      this.emit({ type: 'hide', tick: this.tick, unitId: t.id, x: t.x, y: t.y, reveal: true });
+    }
+    if (w.leap?.hide) t.hiddenUsed = true;
     if (w.leap) {
-      if (!t.grounded || t.hook) return false;
       t.stamina = (t.stamina ?? 0) - cost;
       if (this.realtime) t.moveDir = 0;
       else this.moveInput = 0;
@@ -1037,6 +1045,7 @@ export class Battle {
     // 盾の構え・隠れ身は自分の次の手番で解ける
     t.guarding = 0;
     t.hidden = 0;
+    t.hiddenUsed = false;
     this.moveInput = 0;
     this.actionFired = false;
     this.phase = 'aiming';

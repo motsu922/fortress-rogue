@@ -877,8 +877,8 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'hide': {
         const t = this.tank(e.unitId);
-        this.popup({ x: t.x, y: t.y - 56, text: '身を隠した', color: 0x9a70d0 });
-        this.effects.jumpBurst(e.x, e.y);
+        this.popup({ x: t.x, y: t.y - 56, text: e.reveal ? '姿を現した' : '身を隠した', color: 0x9a70d0 });
+        if (!e.reveal) this.effects.jumpBurst(e.x, e.y);
         break;
       }
       case 'intercept': {
