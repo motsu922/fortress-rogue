@@ -72,7 +72,7 @@ export function giveXp(u: HeroUnit, amount: number): { from: number; to: number 
 
 // ---------- 覚醒（融合） ----------
 //  ★3（R）・★4（SR）・★5（SSR）で入手。
-//  ★5まで：今の星の数だけ同じキャラ（星は問わない）を融合すると星+1。
+//  ★5まで：今の星の数だけ、同じ星のキャラ（どのキャラでもよい）を融合すると星+1。
 //  ★5→★6、★6→赤★1 …… 赤★4→赤★5：同じキャラの ★5以上 を1体。
 //  赤★5→赤★6：同じキャラの ★5以上 を2体。
 
@@ -81,17 +81,27 @@ export function fusionCost(u: HeroUnit): number {
   if (u.stars < 5) return u.stars;
   return u.stars + 1 === STAR_MAX ? 2 : 1;
 }
-/** 素材に必要な星（★5からは ★5以上の同じキャラ） */
+/** 素材に必要な星（★5からは ★5以上） */
 export function fusionMaterialStars(u: HeroUnit): number {
-  return u.stars >= 5 ? 5 : 1;
+  return u.stars >= 5 ? 5 : u.stars;
 }
-/** 素材にできる同じキャラ（自分と編成中の個体は除く）。星・経験値の低い順 */
+/** 素材は同じキャラでなければならないか（★5から） */
+export function fusionNeedsSameName(u: HeroUnit): boolean {
+  return u.stars >= 5;
+}
+/**
+ * 素材にできる個体（自分と編成中は除く）。
+ * ★5まで：同じ星のキャラなら何でも（同じキャラを優先して残さないよう、ほかのキャラ→経験値の低い順）。
+ * ★5から：同じキャラの★5以上（星・経験値の低い順）。
+ */
 export function fusionMaterials(save: SaveData, u: HeroUnit): HeroUnit[] {
+  const same = fusionNeedsSameName(u);
   const min = fusionMaterialStars(u);
   return save.units
-    .filter((x) => x.tank === u.tank && x.uid !== u.uid && x.stars >= min && inTeam(save, x.uid) < 0)
-    .sort((a, b) => a.stars - b.stars || a.xp - b.xp || skillPointsSpent(a) - skillPointsSpent(b));
+    .filter((x) => x.uid !== u.uid && inTeam(save, x.uid) < 0 && (same ? x.tank === u.tank && x.stars >= min : x.stars === u.stars))
+    .sort((a, b) => a.stars - b.stars || RARITY_RANK[TANKS[a.tank].rarity] - RARITY_RANK[TANKS[b.tank].rarity] || a.xp - b.xp || skillPointsSpent(a) - skillPointsSpent(b));
 }
+const RARITY_RANK = { R: 0, SR: 1, SSR: 2 } as const;
 export function canFuse(save: SaveData, u: HeroUnit): boolean {
   return u.stars < STAR_MAX && fusionMaterials(save, u).length >= fusionCost(u);
 }

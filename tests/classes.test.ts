@@ -192,7 +192,7 @@ describe('成長（個体ごとのレベル・星・スキルポイント）', (
     expect(starLabel(STAR_MAX)).toBe('赤★6');
   });
 
-  it('覚醒：★5までは今の星の数だけ、★6〜赤★5は ★5以上を1体、赤★6は2体。編成中の個体は素材にしない', () => {
+  it('覚醒：★5までは同じ星のキャラ（何でも）を今の星の数だけ、★6〜赤★5は同じキャラの★5以上を1体、赤★6は2体。編成中は素材にしない', () => {
     const s = newSave();
     const base = addUnit(s, 'guardian'); // ★3
     expect(canFuse(s, base)).toBe(false); // 素材なし
@@ -200,9 +200,14 @@ describe('成長（個体ごとのレベル・星・スキルポイント）', (
     expect(fusionCost(base)).toBe(3);
     expect(fuse(s, base.uid)).toHaveLength(3);
     expect(base.stars).toBe(4);
-    for (let k = 0; k < 4; k++) addUnit(s, 'guardian');
+    // ★4→★5：★4のキャラ4体（同じキャラでなくてよい。★3は素材にならない）
+    addUnit(s, 'guardian');
+    expect(canFuse(s, base)).toBe(false);
+    for (const id of ['vulcan', 'phantom', 'medic', 'storm'] as const) addUnit(s, id).stars = 4;
+    expect(fusionMaterials(s, base).every((m) => m.stars === 4)).toBe(true);
     expect(fuse(s, base.uid)).toHaveLength(4);
     expect(base.stars).toBe(5);
+    s.units = s.units.filter((x) => x.uid === base.uid || s.team.some((t) => t.unit === x.uid));
     expect(awakening(base)).toBe(2);
     // ★5→★6 は ★5以上の同じキャラが必要（★3では足りない）
     const low = addUnit(s, 'guardian');

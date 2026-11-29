@@ -6,6 +6,7 @@ import type { BattleEvent, TankState } from '../core/types';
 import { WIND_MAX } from '../data/balance';
 import { TANKS, weaponLabel } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
+import type { WeaponId } from '../data/weapons';
 import { PILOTS } from '../data/pilots';
 import { fitIcon, setUnitTexture, tankTextureKey, UNIT_SCALE } from '../rendering/sprites';
 import type { BattleScene } from './BattleScene';
@@ -338,11 +339,72 @@ export class HudScene extends Phaser.Scene {
         accent: w.fx.color,
       });
       btn.setName(`weapon-${i}`);
+      // 長押し：スキルの効果を表示（離すと消える）
+      let timer: Phaser.Time.TimerEvent | null = null;
+      const hide = () => {
+        timer?.remove();
+        timer = null;
+        this.hideSkillInfo();
+      };
+      btn.on('pointerdown', () => {
+        hide();
+        timer = this.time.delayedCall(380, () => this.showSkillInfo(t, wid, btn.x));
+      });
+      btn.on('pointerup', hide);
+      btn.on('pointerout', hide);
       this.weaponBtns.push(btn);
     });
     this.weaponsFor = t.id;
   }
   private weaponsFor = -1;
+  private skillInfo: Phaser.GameObjects.Container | null = null;
+
+  /** わざの効果（長押しで表示）：名前・スキルLv・説明・威力などの数値 */
+  private showSkillInfo(t: TankState, wid: WeaponId, bx: number) {
+    this.hideSkillInfo();
+    const b = this.bs.battle;
+    const def = b.defOf(t);
+    const w = WEAPONS[wid];
+    const lv = b.skillLevel(t, wid);
+    const sp = b.skillPower(t, wid);
+    const fp = b.firepowerOf(t);
+    const sig = (def.signature ?? def.weapons[def.weapons.length - 1]) === wid;
+    const stats: string[] = [];
+    const wh = w.warhead;
+    if (w.melee) stats.push(`威力 ${Math.round(w.melee.damage * fp * sp)}`, `届く距離 ${w.melee.reach}`, `スタミナ ${w.melee.stamina}`, ...(w.melee.backstab ? [`背後 ×${w.melee.backstab}`] : []));
+    else if (w.leap) stats.push(...(w.leap.damage ? [`体当たり ${Math.round(w.leap.damage * fp * sp)}`] : []), `スタミナ ${w.leap.stamina}`, ...(w.leap.hide ? ['着地で隠れる'] : []));
+    else if (w.guard) stats.push(`受けるダメージ ×${Math.max(0.3, w.guard.mult - (sp - 1) * 0.5).toFixed(2)}`, '手番は終わらない');
+    else {
+      if (wh.damage > 0) stats.push(`威力 ${Math.round(wh.damage * fp * sp)}`);
+      if (wh.blastRadius > 0) stats.push(`範囲 ${wh.blastRadius}`);
+      if (wh.heal) stats.push(`回復 ${Math.round(wh.heal.amount * sp)}`);
+      if (wh.buff) stats.push(`攻撃 ×${wh.buff.attack.toFixed(2)}（${wh.buff.actions}回）`);
+      if (wh.poison) stats.push(`毒 ${wh.poison.damage}×${wh.poison.turns}`);
+      if (wh.chain) stats.push(`連鎖 ${wh.chain.damage}`);
+      const d = Math.round(b.delays[w.delayKey] * (def.weaponDelayMult ?? 1) * def.delayMult);
+      stats.push(this.bs.realtime ? `クールタイム ${b.weaponCooldown(t, w).toFixed(1)}秒` : `待ち時間 ${d}`);
+    }
+    const W = 460;
+    const c = this.add.container(Phaser.Math.Clamp(bx, W / 2 + 10, 1270 - W / 2), PANEL_Y - 12).setDepth(150);
+    const title = textJP(this, -W / 2 + 22, 0, `${sig ? '★' : ''}${weaponLabel(def, wid, w.name)}`, 24, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 4);
+    const lvT = textJP(this, W / 2 - 22, 4, `スキルLv${lv}`, 18, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
+    const desc = textJP(this, -W / 2 + 22, 36, w.description, 17, COLORS.text, { wordWrap: { width: W - 44, useAdvancedWrap: true }, lineSpacing: 3 });
+    const st = textJP(this, -W / 2 + 22, 44 + desc.height, stats.join('　'), 17, COLORS.yellow, { wordWrap: { width: W - 44, useAdvancedWrap: true } });
+    const H = 74 + desc.height + st.height;
+    for (const o of [title, lvT, desc, st]) o.y -= H - 14;
+    const g = this.add.graphics();
+    drawFrame(g, -W / 2, -H, W, H, 0.97, 0x241c34);
+    g.fillStyle(GOLD, 1);
+    g.fillTriangle(Phaser.Math.Clamp(bx - c.x, -W / 2 + 20, W / 2 - 20) - 10, -2, Phaser.Math.Clamp(bx - c.x, -W / 2 + 20, W / 2 - 20) + 10, -2, Phaser.Math.Clamp(bx - c.x, -W / 2 + 20, W / 2 - 20), 10);
+    c.add([g, title, lvT, desc, st]);
+    c.setAlpha(0).setScale(0.95);
+    this.tweens.add({ targets: c, alpha: 1, scale: 1, duration: 120 });
+    this.skillInfo = c;
+  }
+  private hideSkillInfo() {
+    this.skillInfo?.destroy(true);
+    this.skillInfo = null;
+  }
 
   private addCard(t: TankState, x: number, y: number, w: number, h = 52) {
     const def = TANKS[t.defId];
