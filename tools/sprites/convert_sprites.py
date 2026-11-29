@@ -429,6 +429,9 @@ def raw_grid(grid: dict, report: dict, only: set[str] | None = None) -> dict[str
     return raw
 
 
+# 職業ごとの大きさの補正（原画の描かれた大きさの違いをそろえる）
+CLASS_SCALE = {'guardian': 0.85}
+
 # 第3版（2026-11）：顔の見える丸い頭身の一覧シート。構えの列は無い（待機で代用）。剣士は騎士に統合したので不要
 GRID3 = {
     'file': 'party_sheet_v3.png',
@@ -436,7 +439,7 @@ GRID3 = {
     'attack_x': 595,
     # 職業ID（None＝使わない行）・発動の右端（ここから右は弾・閃光などのエフェクト）・発動のコマ数
     'rows': [
-        ('guardian', 975, 5, {'hit': (1110, 1300, 3)}),  # 騎士は「！」のポーズが境目にかかるので被弾の範囲を右へ
+        ('guardian', 975, 5, {'hit': (1110, 1300, 3)}),  # 騎士は原画が大きめに描かれているので CLASS_SCALE で縮める  # 騎士は「！」のポーズが境目にかかるので被弾の範囲を右へ
         ('storm', 990, 5),
         ('vulcan', 1007, 6),
         ('vulcan_titan', 950, 5),
@@ -510,7 +513,7 @@ def frames_grid_v3(report: dict) -> dict[str, dict[str, list[np.ndarray]]]:
     report['grid_scale'] = round(f3, 4)
     out: dict[str, dict[str, list[np.ndarray]]] = frames_gacha(report)
     for cid, anims in raw.items():
-        f = f2 if cid == 'swordsman' else f3
+        f = (f2 if cid == 'swordsman' else f3) * CLASS_SCALE.get(cid, 1)
         pal, cols = unit_palette([fr for fs in anims.values() for fr in fs])
         out[cid] = {a: [clean(pixelize(fr, f, pal, cols)) for fr in fs] for a, fs in anims.items() if fs}
     return out
