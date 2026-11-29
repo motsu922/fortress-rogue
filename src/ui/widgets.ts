@@ -461,11 +461,23 @@ export function sectionTitle(scene: Phaser.Scene, x: number, y: number, s: strin
   return [g, t] as Phaser.GameObjects.GameObject[];
 }
 
-/** 星の列（覚醒）：★ を数だけ金色、残りは暗い ☆ */
-export function starRow(scene: Phaser.Scene, x: number, y: number, stars: number, size = 18, max = 5) {
+/** 星の列（覚醒）：★6 までは金の★（空きは暗く）、その上は赤星が左から金の★を置き換える */
+export function starRow(scene: Phaser.Scene, x: number, y: number, stars: number, size = 18) {
   const c = scene.add.container(x, y);
-  const on = textJP(scene, 0, 0, '★'.repeat(stars), size, COLORS.yellow).setStroke('#1a0e06', Math.max(2, size / 6));
-  const off = textJP(scene, on.width, 0, '★'.repeat(Math.max(0, max - stars)), size, 0x4a3e5a).setStroke('#1a0e06', Math.max(2, size / 6));
-  c.add([on, off]);
+  const st = Math.max(2, size / 6);
+  const red = Math.max(0, stars - 6);
+  const gold = Math.min(6, stars) - red;
+  const dim = Math.max(0, 6 - Math.min(6, stars));
+  let px = 0;
+  for (const [n, col] of [
+    [red, 0xff4a5a],
+    [gold, COLORS.yellow],
+    [dim, 0x4a3e5a],
+  ] as [number, number][]) {
+    if (n <= 0) continue;
+    const t = textJP(scene, px, 0, '★'.repeat(n), size, col).setStroke('#1a0e06', st);
+    c.add(t);
+    px += t.width;
+  }
   return c;
 }

@@ -5,7 +5,7 @@
  */
 import { TANKS } from '../data/tanks';
 import type { WeaponId } from '../data/weapons';
-import { STAR_MAX, inTeam, syncOwned } from './collection';
+import { STAR_MAX, inTeam, initialStars, syncOwned } from './collection';
 import type { HeroUnit, SaveData } from './collection';
 
 export const PROGRESSION = {
@@ -28,9 +28,9 @@ export function xpForLevel(level: number): number {
 export function unitLevel(u: HeroUnit): number {
   return levelFromXp(u.xp);
 }
-/** 覚醒の回数（星-1。能力の補正は以前の限界突破と同じ段数で効く） */
+/** 覚醒の回数（入手したときの星から増えた数）。スキルポイント +1 ずつ。能力の補正は最大4段（loadout の LIMIT_BREAK_MAX） */
 export function awakening(u: HeroUnit): number {
-  return Math.max(0, u.stars - 1);
+  return Math.max(0, u.stars - initialStars(u.tank));
 }
 export function skillPointsTotal(u: HeroUnit): number {
   return unitLevel(u) - 1 + awakening(u) * PROGRESSION.pointsPerAwakening;
@@ -71,15 +71,25 @@ export function giveXp(u: HeroUnit, amount: number): { from: number; to: number 
 }
 
 // ---------- 覚醒（融合） ----------
+//  ★3（R）・★4（SR）・★5（SSR）で入手。
+//  ★5まで：今の星の数だけ同じキャラ（星は問わない）を融合すると星+1。
+//  ★5→★6、★6→赤★1 …… 赤★4→赤★5：同じキャラの ★5以上 を1体。
+//  赤★5→赤★6：同じキャラの ★5以上 を2体。
 
-/** 覚醒に必要な素材の数（今の星の数） */
+/** 次の段階に必要な素材の数 */
 export function fusionCost(u: HeroUnit): number {
-  return u.stars;
+  if (u.stars < 5) return u.stars;
+  return u.stars + 1 === STAR_MAX ? 2 : 1;
+}
+/** 素材に必要な星（★5からは ★5以上の同じキャラ） */
+export function fusionMaterialStars(u: HeroUnit): number {
+  return u.stars >= 5 ? 5 : 1;
 }
 /** 素材にできる同じキャラ（自分と編成中の個体は除く）。星・経験値の低い順 */
 export function fusionMaterials(save: SaveData, u: HeroUnit): HeroUnit[] {
+  const min = fusionMaterialStars(u);
   return save.units
-    .filter((x) => x.tank === u.tank && x.uid !== u.uid && inTeam(save, x.uid) < 0)
+    .filter((x) => x.tank === u.tank && x.uid !== u.uid && x.stars >= min && inTeam(save, x.uid) < 0)
     .sort((a, b) => a.stars - b.stars || a.xp - b.xp || skillPointsSpent(a) - skillPointsSpent(b));
 }
 export function canFuse(save: SaveData, u: HeroUnit): boolean {

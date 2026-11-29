@@ -14,7 +14,7 @@ describe('7-class roster', () => {
   it('migrates retired classes in old saves to their successors and drops monsters', () => {
     const s = sanitizeSave({ tanks: { storm: 1, storm_zenith: 2, striker: 1, goblin_archer: 1 }, team: [{ tank: 'striker', pilot: null }, { tank: 'storm_zenith', pilot: null }] });
     expect(s.tanks.guardian).toBe(1);
-    expect(s.units.find((u) => u.tank === 'guardian')!.stars).toBe(2); // 限界突破+1 → ★2
+    expect(s.units.find((u) => u.tank === 'guardian')!.stars).toBe(4); // R ★3 ＋ 限界突破1段
     expect(s.tanks.vulcan).toBe(1);
     expect(s.tanks.commander).toBeUndefined();
     expect(s.tanks.storm_zenith).toBeUndefined();

@@ -1,7 +1,7 @@
-import { awakening, canFuse, canRaise, fuse, fusionCost, fusionMaterials, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent, unitLevel } from '../meta/progression';
+import { awakening, canFuse, canRaise, fuse, fusionCost, fusionMaterialStars, fusionMaterials, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent, unitLevel } from '../meta/progression';
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
-import { effectiveTankDef } from '../combat/loadout';
+import { LIMIT_BREAK_MAX, effectiveTankDef } from '../combat/loadout';
 import type { BattleMode, Difficulty } from '../core/types';
 import { PILOTS, PILOT_LIST } from '../data/pilots';
 import type { PilotId } from '../data/pilots';
@@ -9,7 +9,7 @@ import { STAGES } from '../data/stages';
 import { TANKS, TANK_LIST, weaponLabel } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
-import { STAR_MAX, TEAM_SIZE, inTeam, limitBreakOf, unitById, unitOfSlot } from '../meta/collection';
+import { STAR_MAX, TEAM_SIZE, inTeam, limitBreakOf, starLabel, unitById, unitOfSlot } from '../meta/collection';
 import type { HeroUnit } from '../meta/collection';
 import { persist, save } from '../meta/store';
 import { pilotTextureKey, PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
@@ -192,7 +192,7 @@ export class SelectScene extends Phaser.Scene {
       c.add(unitImage(this, x + 70, y + h - 10, s.tank, 0, 3.2 * PORTRAIT_SCALE));
       c.add(textJP(this, x + 140, y + 16, tank.name, 24, RARITY_COLOR[tank.rarity], { wordWrap: { width: w - 150, useAdvancedWrap: true } }));
       c.add(textJP(this, x + 140, y + 52, `Lv${unitLevel(unit)}`, 18, COLORS.text));
-      c.add(starRow(this, x + 210, y + 50, unit.stars, 24));
+      c.add(starRow(this, x + 196, y + 52, unit.stars, 22));
       if (!active) c.add(textJP(this, x + w - 12, y + 10, '練習では出ない', 15, COLORS.dim).setOrigin(1, 0));
       // 装備ボタン（装備の名前を表示）
       const eq = new NeonButton(this, x + 140 + (w - 152) / 2, y + h - 34, {
@@ -230,12 +230,12 @@ export class SelectScene extends Phaser.Scene {
       const g = this.add.graphics();
       drawCard(g, x, y, CARD.w, CARD.h, def.rarity, { selected: sel });
       c.add(g);
-      if (def.rarity === 'SSR' || u.stars >= 4) sparkles(this, c, x, y, CARD.w, CARD.h, 0xffe8a8, 2);
+      if (def.rarity === 'SSR' || u.stars >= 6) sparkles(this, c, x, y, CARD.w, CARD.h, 0xffe8a8, 2);
       c.add(unitImage(this, x + 62, y + CARD.h - 10, id, 0, 2.9 * PORTRAIT_SCALE));
       c.add(textPX(this, x + 10, y + 8, def.rarity, 11, col));
       if (def.limited) c.add(textJP(this, x + CARD.w - 10, y + 6, '限定', 15, COLORS.yellow).setOrigin(1, 0));
       c.add(textJP(this, x + 122, y + 34, def.name, 20, COLORS.text, { wordWrap: { width: CARD.w - 128, useAdvancedWrap: true } }));
-      c.add(starRow(this, x + 120, y + CARD.h - 62, u.stars, 21));
+      c.add(starRow(this, x + 116, y + CARD.h - 60, u.stars, 18));
       c.add(textJP(this, x + 122, y + CARD.h - 32, `Lv${unitLevel(u)}`, 17, COLORS.dim));
       if (slotNo >= 0) c.add(textJP(this, x + CARD.w - 10, y + CARD.h - 32, slotNo === 0 ? 'リーダー' : `仲間${slotNo}`, 15, COLORS.cyan).setOrigin(1, 0));
       const zone = this.add.zone(x + CARD.w / 2, y + CARD.h / 2, CARD.w, CARD.h).setInteractive({ useHandCursor: true });
@@ -311,7 +311,7 @@ export class SelectScene extends Phaser.Scene {
     const lv = unitLevel(u);
     const left = skillPointsLeft(u);
     const gy = y + 222;
-    c.add(sectionTitle(this, mx, gy - 8, `Lv${lv}　★${u.stars}　スキルポイント ${left}`, 420, left > 0 ? COLORS.yellow : COLORS.text));
+    c.add(sectionTitle(this, mx, gy - 8, `Lv${lv}　${starLabel(u.stars)}　スキルポイント ${left}`, 420, left > 0 ? COLORS.yellow : COLORS.text));
     const sig = sigOf(id);
     tank.weapons.forEach((wid, k) => {
       const w = WEAPONS[wid];
@@ -367,8 +367,8 @@ export class SelectScene extends Phaser.Scene {
     const fz = new NeonButton(this, rx + 150, y + 506, {
       w: 300,
       h: 70,
-      label: u.stars >= STAR_MAX ? '覚醒は最大（★5）' : '覚醒（融合）',
-      sub: u.stars >= STAR_MAX ? ' ' : `同じキャラ ${fusionCost(u)}体で ★${u.stars + 1}`,
+      label: u.stars >= STAR_MAX ? '覚醒は最大（赤★6）' : '覚醒（融合）',
+      sub: u.stars >= STAR_MAX ? ' ' : `${fusionMaterialStars(u) >= 5 ? '★5以上の' : ''}同じキャラ ${fusionCost(u)}体で ${starLabel(u.stars + 1)}`,
       size: 22,
       accent: COLORS.yellow,
       onPress: () => this.openFusion(uid),
@@ -413,12 +413,12 @@ export class SelectScene extends Phaser.Scene {
     drawCard(g, x + 40, y + 70, 320, 300, tank.rarity);
     c.add(g);
     c.add(unitImage(this, x + 200, y + 330, u.tank, 0, 5 * PORTRAIT_SCALE));
-    c.add(starRow(this, x + 60, y + 86, u.stars, 24));
-    c.add(textJP(this, x + 200, y + 390, `★${u.stars} → ★${u.stars + 1}`, 30, COLORS.yellow).setOrigin(0.5, 0).setStroke('#1a0e06', 5));
-    c.add(textJP(this, x + 200, y + 440, 'スキルポイント +1\n能力が少し上がる', 20, COLORS.green, { align: 'center' }).setOrigin(0.5, 0));
+    c.add(starRow(this, x + 56, y + 86, u.stars, 22));
+    c.add(textJP(this, x + 200, y + 390, `${starLabel(u.stars)} → ${starLabel(u.stars + 1)}`, 30, COLORS.yellow).setOrigin(0.5, 0).setStroke('#1a0e06', 5));
+    c.add(textJP(this, x + 200, y + 440, awakening(u) < LIMIT_BREAK_MAX ? 'スキルポイント +1\n能力が少し上がる' : 'スキルポイント +1', 20, COLORS.green, { align: 'center' }).setOrigin(0.5, 0));
     // 右：素材
     const rx = x + 400;
-    c.add(sectionTitle(this, rx, y + 70, `素材：同じキャラ ${need}体（編成中の個体は使わない）`, 760));
+    c.add(sectionTitle(this, rx, y + 70, `素材：${fusionMaterialStars(u) >= 5 ? '★5以上の' : ''}同じキャラ ${need}体（編成中は使わない）`, 760));
     use.forEach((m, i) => {
       const mx = rx + (i % 4) * 190;
       const my = y + 120 + Math.floor(i / 4) * 150;
@@ -426,7 +426,7 @@ export class SelectScene extends Phaser.Scene {
       drawCard(mg, mx, my, 176, 136, tank.rarity);
       c.add(mg);
       c.add(unitImage(this, mx + 50, my + 128, m.tank, 0, 2.2 * PORTRAIT_SCALE));
-      c.add(starRow(this, mx + 92, my + 14, m.stars, 15));
+      c.add(starRow(this, mx + 8, my + 10, m.stars, 14));
       c.add(textJP(this, mx + 96, my + 46, `Lv${unitLevel(m)}`, 18, COLORS.text));
       if (skillPointsSpent(m) > 0) c.add(textJP(this, mx + 96, my + 74, 'スキル振り済み', 13, COLORS.red));
     });
@@ -440,7 +440,7 @@ export class SelectScene extends Phaser.Scene {
       c.add(textJP(this, mx + 88, my + 68, '？', 44, COLORS.dim).setOrigin(0.5));
     }
     const lack = need - use.length;
-    if (lack > 0) c.add(textJP(this, rx + 10, y + 440, `あと ${lack} 体足りない（ガチャで同じキャラを引くと増える）`, 21, COLORS.red));
+    if (lack > 0) c.add(textJP(this, rx + 10, y + 440, `${fusionMaterialStars(u) >= 5 ? '★5以上の同じキャラが' : ''}あと ${lack} 体足りない（ガチャ・融合で増やす）`, 21, COLORS.red));
     else c.add(textJP(this, rx + 10, y + 440, '素材にしたキャラはいなくなります（レベル・スキルは引き継がない）', 19, COLORS.dim));
     const go = new NeonButton(this, rx + 380, y + 560, {
       w: 340,
@@ -459,7 +459,7 @@ export class SelectScene extends Phaser.Scene {
         const ok = this.add.container(640, 300).setDepth(300);
         const rg = this.add.graphics();
         drawRibbon(rg, 0, 0, 420, 80, COLORS.yellow);
-        ok.add([rg, textJP(this, 0, 0, `覚醒！ ★${u.stars}`, 40, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 8)]);
+        ok.add([rg, textJP(this, 0, 0, `覚醒！ ${starLabel(u.stars)}`, 40, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 8)]);
         sparkles(this, ok, -220, -60, 440, 120, 0xffe8a8, 8);
         ok.setScale(0.6).setAlpha(0);
         this.tweens.add({ targets: ok, scale: 1, alpha: 1, duration: 220, ease: 'Back.out' });

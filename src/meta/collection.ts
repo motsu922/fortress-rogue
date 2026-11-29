@@ -21,7 +21,7 @@ export interface TeamSlot {
 
 /**
  * 所持キャラの1体。同じキャラを何体でも持て、それぞれレベル・スキル・覚醒（星）が別（ビルド違い）。
- * 星は1〜5。今の星の数だけ同じキャラを融合すると覚醒して星が1つ増える。
+ * 星：入手時は R=★3・SR=★4・SSR=★5。★6 の上は赤星1〜6（stars の 7〜12）。融合の決まりは progression.ts。
  */
 export interface HeroUnit {
   uid: string;
@@ -30,7 +30,15 @@ export interface HeroUnit {
   stars: number;
   skills: Partial<Record<WeaponId, number>>;
 }
-export const STAR_MAX = 5;
+/** 星の上限（★6 の上に赤星1〜6 → 6+6） */
+export const STAR_MAX = 12;
+/** ★の上限（これより上は赤星） */
+export const GOLD_STAR_MAX = 6;
+/** 入手したときの星（レアリティで決まる） */
+export const INITIAL_STARS: Record<'R' | 'SR' | 'SSR', number> = { R: 3, SR: 4, SSR: 5 };
+export const initialStars = (tank: TankId): number => INITIAL_STARS[TANKS[tank].rarity];
+/** 星の表記：★1〜★6、その上は 赤★1〜赤★6 */
+export const starLabel = (stars: number): string => (stars > GOLD_STAR_MAX ? `赤★${stars - GOLD_STAR_MAX}` : `★${stars}`);
 
 /** プレイヤーの所持状況（シリアライズ可能なプレーンオブジェクト） */
 export interface SaveData {
@@ -44,6 +52,8 @@ export interface SaveData {
   units: HeroUnit[];
   /** 次に振る個体ID */
   nextUid: number;
+  /** 星の決まりの版（2＝レアリティで初期星・赤星あり） */
+  starRule?: number;
   pilots: Partial<Record<PilotId, number>>;
   pity: Record<BannerId, number>;
   selectedTank: TankId;
@@ -57,7 +67,7 @@ export interface SaveData {
 }
 
 export function newSave(): SaveData {
-  const units: HeroUnit[] = [0, 1, 2].map((i) => ({ uid: `u${i + 1}`, tank: 'storm' as TankId, xp: 0, stars: 1, skills: {} }));
+  const units: HeroUnit[] = [0, 1, 2].map((i) => ({ uid: `u${i + 1}`, tank: 'storm' as TankId, xp: 0, stars: initialStars('storm'), skills: {} }));
   return {
     version: 1,
     team: units.map((u, i) => ({ tank: u.tank, pilot: i === 0 ? 'hal' : null, unit: u.uid })),
@@ -65,6 +75,7 @@ export function newSave(): SaveData {
     tanks: { storm: 3 },
     units,
     nextUid: 4,
+    starRule: 2,
     pilots: { hal: 1 },
     pity: { pilot: 0, tank: 0 },
     selectedTank: 'storm',
@@ -99,7 +110,7 @@ export function sanitizeSave(raw: unknown): SaveData {
       id = `u${nextUid++}`;
     }
     seen.add(id);
-    const u = { uid: id, tank, xp: Math.max(0, Math.floor(xp)), stars: Math.max(1, Math.min(STAR_MAX, Math.floor(stars))), skills };
+    const u = { uid: id, tank, xp: Math.max(0, Math.floor(xp)), stars: Math.max(initialStars(tank), Math.min(STAR_MAX, Math.floor(stars))), skills };
     units.push(u);
     return u;
   };
@@ -109,7 +120,9 @@ export function sanitizeSave(raw: unknown): SaveData {
       const u = v as Partial<HeroUnit>;
       const tank = typeof u.tank === 'string' ? mapId(u.tank) : null;
       if (!tank) continue;
-      mk(tank, num(u.xp, 0), num(u.stars, 1), sanitizeSkills(u.skills), u.uid);
+      // 星の決まりが古い（★1始まり）データは、覚醒の回数を保ったままレアリティの初期星へ
+      const st = r.starRule === 2 ? num(u.stars, 1) : initialStars(tank) + Math.max(0, num(u.stars, 1) - 1);
+      mk(tank, num(u.xp, 0), st, sanitizeSkills(u.skills), u.uid);
     }
   } else {
     // 旧データ：職業ごとの所持数（2以上は限界突破）と経験値・スキル → 1体ずつの個体へ（限界突破の段数＝星-1）
@@ -121,10 +134,10 @@ export function sanitizeSave(raw: unknown): SaveData {
     }
     for (const [id, count] of best) {
       const h = heroes[id] ?? {};
-      mk(id, num(h.xp, 0), Math.min(STAR_MAX, 1 + Math.min(LIMIT_BREAK_MAX, count - 1)), sanitizeSkills(h.skills));
+      mk(id, num(h.xp, 0), initialStars(id) + Math.min(LIMIT_BREAK_MAX, count - 1), sanitizeSkills(h.skills));
     }
   }
-  if (!units.some((u) => u.tank === 'storm')) mk('storm', 0, 1, {});
+  if (!units.some((u) => u.tank === 'storm')) mk('storm', 0, initialStars('storm'), {});
   const pilots: SaveData['pilots'] = {};
   for (const [k, v] of Object.entries(r.pilots ?? {})) if (k in PILOTS && num(v, 0) > 0) pilots[k as PilotId] = num(v, 0);
   if (!pilots.hal) pilots.hal = 1;
@@ -145,7 +158,7 @@ export function sanitizeSave(raw: unknown): SaveData {
       u = units.find((x) => x.tank === tank && !usedUnits.has(x.uid));
       if (!u) {
         const src = units.find((x) => x.tank === tank)!;
-        u = mk(tank, src.xp, 1, { ...src.skills });
+        u = mk(tank, src.xp, initialStars(tank), { ...src.skills });
       }
     }
     usedUnits.add(u.uid);
@@ -160,6 +173,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     coins: num(r.coins, base.coins),
     tanks: ownedCounts(units),
     units,
+    starRule: 2,
     nextUid: Math.max(nextUid, ...units.map((u) => (/^u(\d+)$/.test(u.uid) ? Number(u.uid.slice(1)) + 1 : 1))),
     pilots,
     pity: { pilot: num(r.pity?.pilot, 0), tank: num(r.pity?.tank, 0) },
@@ -191,7 +205,7 @@ export function syncOwned(save: SaveData): void {
 /** 新しい個体を加える（星1・Lv1） */
 export function addUnit(save: SaveData, tank: TankId): HeroUnit {
   // nextUid は読み込み時に既存の番号より大きくしてあるので重ならない
-  const u: HeroUnit = { uid: `u${save.nextUid++}`, tank, xp: 0, stars: 1, skills: {} };
+  const u: HeroUnit = { uid: `u${save.nextUid++}`, tank, xp: 0, stars: initialStars(tank), skills: {} };
   save.units.push(u);
   save.tanks[tank] = (save.tanks[tank] ?? 0) + 1;
   return u;

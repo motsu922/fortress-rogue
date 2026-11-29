@@ -15,7 +15,8 @@ import { persist, save } from '../meta/store';
 import { FX_ATLAS, pilotTextureKey, PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { RARITY_COLOR } from './SelectScene';
 import { services } from './services';
-import { COLORS, NeonButton, drawCard, headerBar, openModal, panel, sectionTitle, sparkles, textJP, textPX } from './widgets';
+import { COLORS, NeonButton, drawCard, headerBar, openModal, panel, sectionTitle, sparkles, starRow, textJP, textPX } from './widgets';
+import { initialStars } from '../meta/collection';
 import type { Modal } from './widgets';
 import { WEAPONS } from '../data/weapons';
 
@@ -211,7 +212,7 @@ export class GachaScene extends Phaser.Scene {
     const lines = [
       '・10連は SR 以上が1枠確定',
       `・${GACHA.pity} 回引くと SSR 確定（天井）。今の宝箱はあと ${GACHA.pity - save.pity[this.banner]} 回`,
-      this.banner === 'tank' ? '・同じ英雄はもう1体増える。同じキャラを融合すると覚醒（星）' : '・同じ装備が出ると限界突破（最大 +4）。それ以降は金貨に変わる',
+      this.banner === 'tank' ? '・英雄は R=★3・SR=★4・SSR=★5 で仲間に。同じキャラを融合すると覚醒（★6・赤★まで）' : '・同じ装備が出ると限界突破（最大 +4）。それ以降は金貨に変わる',
     ];
     lines.forEach((l, i) => c.add(textJP(this, x + 60, y + 280 + i * 44, l, 22, COLORS.text)));
   }
@@ -362,6 +363,11 @@ export class GachaScene extends Phaser.Scene {
     else c.add(unitImage(this, 0, -h * 0.06, r.id as TankId, 0, (big ? 5 : 3) * PORTRAIT_SCALE));
     c.add(textPX(this, -w / 2 + 12, -h / 2 + 10, RARITY_LABEL[r.rarity], big ? 18 : 13, col));
     c.add(textJP(this, 0, h * 0.14, name, big ? 26 : 17, col).setOrigin(0.5, 0));
+    if (!isPilot) {
+      const sr = starRow(this, 0, h * 0.14 - (big ? 34 : 26), initialStars(r.id as TankId), big ? 22 : 15);
+      sr.x = -sr.getBounds().width / 2;
+      c.add(sr);
+    }
     c.add(textJP(this, 0, h * 0.14 + (big ? 36 : 26), sub, big ? 15 : 12, COLORS.dim).setOrigin(0.5, 0));
     let tag = '';
     let tagCol: number = COLORS.text;

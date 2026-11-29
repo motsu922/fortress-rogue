@@ -5,8 +5,8 @@ import { FIXED_DT } from '../src/data/balance';
 import { TANKS } from '../src/data/tanks';
 import { WEAPONS } from '../src/data/weapons';
 import { simulateShot, spawnShot } from '../src/combat/shot';
-import { STAR_MAX, addUnit, newSave, sanitizeSave } from '../src/meta/collection';
-import { battleXp, canFuse, canRaise, fuse, fusionCost, fusionMaterials, giveXp, raiseSkill, resetSkills, skillPointsLeft, unitLevel, xpForLevel } from '../src/meta/progression';
+import { STAR_MAX, addUnit, newSave, sanitizeSave, starLabel } from '../src/meta/collection';
+import { awakening, battleXp, canFuse, canRaise, fuse, fusionCost, fusionMaterials, giveXp, raiseSkill, resetSkills, skillPointsLeft, unitLevel, xpForLevel } from '../src/meta/progression';
 
 const run = (b: Battle, sec: number) => {
   for (let i = 0; i < sec / FIXED_DT; i++) b.step();
@@ -159,7 +159,7 @@ describe('成長（個体ごとのレベル・星・スキルポイント）', (
     const up = giveXp(u, xpForLevel(4));
     expect(up).toEqual({ from: 1, to: 4 });
     expect(skillPointsLeft(u)).toBe(3);
-    u.stars = 3; // 覚醒2回
+    u.stars += 2; // 覚醒2回（入手時の星から+2）
     expect(skillPointsLeft(u)).toBe(3 + 2);
     for (let i = 0; i < 4; i++) expect(raiseSkill(u, 'meteor')).toBe(true);
     expect(raiseSkill(u, 'meteor')).toBe(false); // 上限5
@@ -182,33 +182,60 @@ describe('成長（個体ごとのレベル・星・スキルポイント）', (
     expect(a.skills).not.toEqual(b.skills);
   });
 
-  it('覚醒：今の星の数だけ同じキャラを融合すると星が増える（最大5）。編成中の個体は素材にしない', () => {
+  it('入手時の星はレアリティで決まる（R=★3・SR=★4・SSR=★5）', () => {
     const s = newSave();
-    const base = addUnit(s, 'guardian');
+    expect(addUnit(s, 'guardian').stars).toBe(3); // R
+    expect(addUnit(s, 'vulcan_titan').stars).toBe(4); // SR
+    expect(addUnit(s, 'star_princess').stars).toBe(5); // SSR
+    expect(starLabel(6)).toBe('★6');
+    expect(starLabel(7)).toBe('赤★1');
+    expect(starLabel(STAR_MAX)).toBe('赤★6');
+  });
+
+  it('覚醒：★5までは今の星の数だけ、★6〜赤★5は ★5以上を1体、赤★6は2体。編成中の個体は素材にしない', () => {
+    const s = newSave();
+    const base = addUnit(s, 'guardian'); // ★3
     expect(canFuse(s, base)).toBe(false); // 素材なし
-    addUnit(s, 'guardian');
+    for (let k = 0; k < 3; k++) addUnit(s, 'guardian');
+    expect(fusionCost(base)).toBe(3);
+    expect(fuse(s, base.uid)).toHaveLength(3);
+    expect(base.stars).toBe(4);
+    for (let k = 0; k < 4; k++) addUnit(s, 'guardian');
+    expect(fuse(s, base.uid)).toHaveLength(4);
+    expect(base.stars).toBe(5);
+    expect(awakening(base)).toBe(2);
+    // ★5→★6 は ★5以上の同じキャラが必要（★3では足りない）
+    const low = addUnit(s, 'guardian');
     expect(fusionCost(base)).toBe(1);
+    expect(canFuse(s, base)).toBe(false);
+    low.stars = 5;
     expect(fuse(s, base.uid)).toHaveLength(1);
-    expect(base.stars).toBe(2);
-    expect(s.tanks.guardian).toBe(1);
-    // ★2→3 は2体、★3→4 は3体、★4→5 は4体
-    for (let st = 2; st < STAR_MAX; st++) {
-      for (let k = 0; k < st; k++) addUnit(s, 'guardian');
-      expect(fuse(s, base.uid)).toHaveLength(st);
-      expect(base.stars).toBe(st + 1);
+    expect(starLabel(base.stars)).toBe('★6');
+    // ★6→赤★1 …… 赤★4→赤★5 は1体ずつ
+    for (let st = 6; st < STAR_MAX - 1; st++) {
+      addUnit(s, 'guardian').stars = 5;
+      expect(fuse(s, base.uid)).toHaveLength(1);
     }
-    addUnit(s, 'guardian');
-    expect(canFuse(s, base)).toBe(false); // ★5で最大
+    expect(starLabel(base.stars)).toBe('赤★5');
+    // 赤★6 は2体
+    addUnit(s, 'guardian').stars = 5;
+    expect(fusionCost(base)).toBe(2);
+    expect(canFuse(s, base)).toBe(false);
+    addUnit(s, 'guardian').stars = 5;
+    expect(fuse(s, base.uid)).toHaveLength(2);
+    expect(starLabel(base.stars)).toBe('赤★6');
+    expect(awakening(base)).toBe(STAR_MAX - 3);
+    addUnit(s, 'guardian').stars = 5;
+    expect(canFuse(s, base)).toBe(false); // 最大
     // 編成中の個体は素材にしない
     const t = newSave();
-    const lead = t.units[0]; // 弓使い3体はすべて編成中
-    expect(fusionMaterials(t, lead)).toHaveLength(0);
+    expect(fusionMaterials(t, t.units[0])).toHaveLength(0);
   });
 
   it('旧データ（職業ごとの所持数・経験値）を個体へ引き継ぐ：限界突破の段数は星に', () => {
     const s = sanitizeSave({ tanks: { storm: 1, vulcan: 3 }, heroes: { vulcan: { xp: xpForLevel(5), skills: { meteor: 3 } } }, team: [{ tank: 'vulcan', pilot: null }, { tank: 'storm', pilot: null }, { tank: 'storm', pilot: null }] });
     const v = s.units.filter((u) => u.tank === 'vulcan');
-    expect(v[0].stars).toBe(3);
+    expect(v[0].stars).toBe(3 + 2); // R の★3 ＋ 限界突破2段
     expect(unitLevel(v[0])).toBe(5);
     expect(v[0].skills.meteor).toBe(3);
     expect(s.team[0].unit).toBe(v[0].uid);
@@ -218,5 +245,8 @@ describe('成長（個体ごとのレベル・星・スキルポイント）', (
     const again = sanitizeSave(JSON.parse(JSON.stringify(s)));
     expect(again.units).toEqual(s.units);
     expect(again.team).toEqual(s.team);
+    // 前の版（★1始まり）の個体データは、覚醒の回数を保って初期星へ
+    const old = sanitizeSave({ units: [{ uid: 'u1', tank: 'star_princess', xp: 0, stars: 2, skills: {} }] });
+    expect(old.units.find((u) => u.uid === 'u1')!.stars).toBe(6);
   });
 });

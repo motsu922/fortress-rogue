@@ -257,6 +257,6 @@ describe('盗賊（近接）', () => {
     const { sanitizeSave } = await import('../src/meta/collection');
     const s = sanitizeSave({ tanks: { ninja: 2 } });
     expect(s.tanks.phantom).toBe(1);
-    expect(s.units.find((u) => u.tank === 'phantom')!.stars).toBe(2);
+    expect(s.units.find((u) => u.tank === 'phantom')!.stars).toBe(4);
   });
 });
