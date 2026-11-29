@@ -595,7 +595,7 @@ MONSTER_SHEETS = [
         'file': 'monsters_orcs.png',
         'units': [
             {'key': 'old:orc_warrior', 'name': 'オーク戦士（旧絵）', 'target': {'h': 40}},
-            {'key': 'orc_chief', 'name': 'オーク族長', 'target': {'h': 44}},
+            {'key': 'old:orc_chief', 'name': 'オーク族長（旧絵）', 'target': {'h': 44}},
         ],
         'columns': [0, 745, 1536],
         'rows': [('idle', [4, 4]), ('walk', [4, 4]), ('attack', [7, 6]), ('cast', [7, 6]), ('hit', [3, 3]), ('death', [4, 4])],
@@ -622,6 +622,19 @@ MONSTER_SHEETS = [
             {'key': 'necromancer', 'name': 'ネクロマンサー', 'target': {'h': 37}, 'counts': (5, 6)},
             {'key': 'dragon', 'name': '紫晶竜（ボス）', 'target': {'w': 240}, 'scale': 2.0, 'counts': (5, 6)},
         ],
+    },
+    # 1体1枚・2行のシート。各行をコマに分けてから、動作ごとにコマ番号で拾う。scale_rows：行ごとの大きさを待機にそろえる
+    {
+        'file': 'orc_chief_v2.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'orc_chief', 'name': 'オーク族長', 'target': {'h': 44},
+            'rows': [11, 14],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'attack': (0, [4, 5, 6, 7, 8, 9, 10]), 'walk': (1, [0, 1, 2, 3]),
+                     'cast': (1, [4, 5, 6, 7, 8, 9]), 'hit': (1, [9, 10]), 'death': (1, [11, 12, 13])},
+            'scale_rows': {1: 'walk'},
+        }],
     },
     # 盗賊（仲間の職業だが、特殊＝跳躍の行があるのでモンスターと同じ形式で変換する）
     {
@@ -717,8 +730,23 @@ def convert_monsters(write: bool) -> dict:
                 raw[ui]['cast'] = cut(yb0, yb1, g[1], g[2], cast_n)
                 hd = cut(yb0, yb1, g[2], g[3], 5)
                 raw[ui]['hit'], raw[ui]['death'] = hd[:2], hd[2:]
+        if sh.get('layout') == 'indexed':
+            u = sh['units'][0]
+            bands = [(a, b + 1) for a, b in runs(op.sum(1) > 0, 6) if b - a >= 20]
+            if len(bands) != len(u['rows']):
+                raise SystemExit(f"{sh['file']}: 行が {len(bands)} 本見つかりました（{len(u['rows'])} 本のはず）")
+            rows_frames = [cut(y0, y1, 0, im.shape[1], n) for (y0, y1), n in zip(bands, u['rows'])]
+            for anim, (ri, idxs) in u['pick'].items():
+                raw[0][anim] = [rows_frames[ri][i] for i in idxs]
+            # 行ごとに描かれた大きさが違う：その行の立ち姿（scale_rows の動作の1コマ目）の身長を待機にそろえる
+            for ri, ref in u.get('scale_rows', {}).items():
+                k = solid_height(raw[0]['idle'][0]) / solid_height(raw[0][ref][0])
+                report['warnings'].append(f"{u['name']}：{ri + 1}行目を {k:.2f} 倍にそろえました")
+                for anim, (r2, _) in u['pick'].items():
+                    if r2 == ri:
+                        raw[0][anim] = [upscale(f, k) for f in raw[0][anim]]
         # 体ごとに縦の範囲を切り出してから、行（動作）とコマを探す（体ごとに行の高さがずれていてもよい）
-        for ui, u in (enumerate(sh['units']) if sh.get('layout') != 'pairs' else []):
+        for ui, u in (enumerate(sh['units']) if sh.get('layout') not in ('pairs', 'indexed') else []):
             cx0, cx1 = cols[ui], cols[ui + 1]
             uop = op[:, cx0:cx1]
             bands = [(a, b + 1) for a, b in runs(uop.sum(1) > 0, 6)]

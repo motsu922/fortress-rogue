@@ -27,7 +27,7 @@
 
 ## ★A. いちばん効果が大きいもの
 
-### A1. 残りの敵3体（前の絵柄のまま浮いている）　ゲーム側の対応：不要
+### A1. 残りの敵2体（前の絵柄のまま浮いている）※オーク族長は差し替え済み　ゲーム側の対応：不要
 
 `monsters_v2.png` を添付し、同じ並び（**1体につき2行**：上＝待機4｜攻撃5〜6、下＝移動4｜特殊5〜6｜被弾2＋撃破3）で。
 
@@ -39,7 +39,6 @@ Same art style and layout as the reference sheet. Sprite sheet of {敵}, two row
 | --- | --- | --- | --- |
 | ゴブリン爆弾兵 | `a small green goblin with brass goggles and a sack of black bombs on its back` | `throwing a lit round bomb` | `hurling a huge barrel bomb overhead` |
 | ゴブリン呪術師 | `a small goblin shaman with a bone skull mask with feathers and a bone totem staff` | `casting a cursed green fireball` | `raising the totem as green healing light glows` |
-| オーク族長 | `a big orc chieftain with a horned iron helmet, fur cape and a huge war axe` | `swinging the war axe` | `roaring a war cry` |
 
 ### A2. 背景（今はコードで描いた単純な雲・岩）　ゲーム側の対応：**要**
 

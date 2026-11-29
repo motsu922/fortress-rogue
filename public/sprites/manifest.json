@@ -595,9 +595,9 @@
     },
     "orc_chief": {
       "file": "orc_chief.png",
-      "frameWidth": 144,
-      "frameHeight": 120,
-      "anchorY": 0.9833,
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "anchorY": 0.9844,
       "scale": 0.5,
       "animations": {
         "idle": {
@@ -620,19 +620,19 @@
         },
         "attack": {
           "row": 3,
-          "frames": 6,
+          "frames": 7,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 3,
+          "frames": 2,
           "fps": 12,
           "loop": false
         },
         "death": {
           "row": 5,
-          "frames": 4,
+          "frames": 3,
           "fps": 8,
           "loop": false
         },
