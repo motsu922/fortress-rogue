@@ -401,6 +401,71 @@ def split_group(im: np.ndarray, op: np.ndarray, y0: int, y1: int, gx0: int, gx1:
     return frames
 
 
+def raw_grid(grid: dict, report: dict, only: set[str] | None = None) -> dict[str, dict[str, list[np.ndarray]]]:
+    """行＝職業・横＝動作のまとまり の一覧シートから、職業ごとの原画のコマを切り出す（縮小前）"""
+    im = load(SRC / grid['file'])
+    op = im[..., 3] >= ALPHA_CUT
+    bands = [(a, b) for a, b in runs(op.sum(1) > 3, 4) if b - a > 30]
+    if len(bands) != len(grid['rows']):
+        raise SystemExit(f'{grid["file"]}: 職業の行が {len(bands)} 本見つかりました（{len(grid["rows"])} 本のはず）')
+    raw: dict[str, dict[str, list[np.ndarray]]] = {}
+    for (y0, y1), row in zip(bands, grid['rows']):
+        cid, atk_end, atk_n = row[:3]
+        if cid is None or (only is not None and cid not in only):
+            continue
+        ya, yb = y0 - 3, y1 + 4
+        groups = dict(grid['groups'])
+        if len(row) > 3:
+            groups.update(row[3])
+        groups['attack'] = (grid.get('attack_x', 705), atk_end, atk_n)
+        raw[cid] = {a: (split_group(im, op, ya, yb, *groups[a], f'{GRID_NAMES[cid]}・{a}', report) if a in groups else []) for a in ANIMS}
+        hi = np.median([solid_height(f) for f in raw[cid]['idle']])
+        for an in ('walk', 'aim', 'attack', 'hit'):
+            if not raw[cid][an]:
+                continue
+            k = float(np.clip(hi / np.median([solid_height(f) for f in raw[cid][an]]), 1, 1.3))
+            if k > 1.02:
+                raw[cid][an] = [upscale(f, k) for f in raw[cid][an]]
+    return raw
+
+
+# 第3版（2026-11）：顔の見える丸い頭身の一覧シート。構えの列は無い（待機で代用）。剣士は無いので第2版から持ってくる
+GRID3 = {
+    'file': 'party_sheet_v3.png',
+    'groups': {'idle': (0, 300, 4), 'walk': (300, 595, 4), 'hit': (1085, 1300, 3), 'death': (1300, 1536, 3)},
+    'attack_x': 595,
+    # 職業ID（None＝使わない行）・発動の右端（ここから右は弾・閃光などのエフェクト）・発動のコマ数
+    'rows': [
+        ('guardian', 975, 5, {'hit': (1110, 1300, 3)}),  # 騎士は「！」のポーズが境目にかかるので被弾の範囲を右へ
+        ('storm', 990, 5),
+        ('vulcan', 1007, 6),
+        ('vulcan_titan', 950, 5),
+        ('phantom_mirage', 962, 5),
+        (None, 1012, 6),  # 盗賊：専用シート（thief_v2.png・跳躍のダッシュつき）を使うので、この行は使わない
+        ('medic', 985, 6),
+        ('commander', 905, 5),
+    ],
+}
+
+
+def frames_grid_v3(report: dict) -> dict[str, dict[str, list[np.ndarray]]]:
+    global ANCHOR
+    ANCHOR = 'center'
+    raw = raw_grid(GRID3, report)
+    raw.update(raw_grid(GRID2, report, only={'swordsman'}))
+    # 縮尺：第3版の弓使いの身長を基準に、剣士（第2版）は第2版の弓使いとの比で合わせる
+    f3 = GRID2['archer_height'] / solid_height(raw['storm']['idle'][0])
+    v2_archer = raw_grid(GRID2, report, only={'storm'})['storm']['idle'][0]
+    f2 = GRID2['archer_height'] / solid_height(v2_archer)
+    report['grid_scale'] = round(f3, 4)
+    out: dict[str, dict[str, list[np.ndarray]]] = {}
+    for cid, anims in raw.items():
+        f = f2 if cid == 'swordsman' else f3
+        pal, cols = unit_palette([fr for fs in anims.values() for fr in fs])
+        out[cid] = {a: [clean(pixelize(fr, f, pal, cols)) for fr in fs] for a, fs in anims.items() if fs}
+    return out
+
+
 def frames_grid_v2(report: dict) -> dict[str, dict[str, list[np.ndarray]]]:
     global ANCHOR
     ANCHOR = 'center'
@@ -529,7 +594,7 @@ ANCHOR = 'feet'
 
 def convert(write: bool, source: str = 'grid') -> dict:
     report: dict = {'classes': {}, 'warnings': [], 'source': source}
-    frames_by_class = frames_grid_v2(report) if source == 'grid2' else frames_grid(report) if source == 'grid' else frames_single(report)
+    frames_by_class = frames_grid_v3(report) if source == 'grid3' else frames_grid_v2(report) if source == 'grid2' else frames_grid(report) if source == 'grid' else frames_single(report)
 
     # コマの大きさ：全職業・全コマが入る最小の大きさ（8の倍数）
     left = right = top = 0
@@ -581,7 +646,7 @@ def convert(write: bool, source: str = 'grid') -> dict:
                 'frameWidth': fw,
                 'frameHeight': fh,
                 'anchorY': round((fh - 2) / fh, 4),
-                'scale': SCALE * PIXELIZE_K if source == 'grid2' else SCALE,
+                'scale': SCALE * PIXELIZE_K if source in ('grid2', 'grid3') else SCALE,
                 'animations': anim_defs,
                 'missing': missing,
             }
@@ -1150,7 +1215,7 @@ def convert_projectiles(write: bool) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--check', action='store_true', help='書き出さずに検査だけ行う')
-    ap.add_argument('--source', choices=['grid2', 'grid', 'single'], default='grid2', help='grid2=新しい一覧シート（party_sheet_v2.png、既定）, grid=前の一覧シート（party_sheet.png）, single=1職業1枚の原画')
+    ap.add_argument('--source', choices=['grid3', 'grid2', 'grid', 'single'], default='grid3', help='grid3=第3版の一覧シート（party_sheet_v3.png、既定）, grid2=第2版（party_sheet_v2.png）, grid=前の一覧シート（party_sheet.png）, single=1職業1枚の原画')
     ap.add_argument('--only', choices=['all', 'classes', 'monsters', 'effects', 'projectiles'], default='all', help='変換する対象')
     args = ap.parse_args()
     report = {}

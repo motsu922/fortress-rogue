@@ -3,9 +3,9 @@
   "units": {
     "storm": {
       "file": "archer.png",
-      "frameWidth": 56,
-      "frameHeight": 64,
-      "anchorY": 0.9688,
+      "frameWidth": 72,
+      "frameHeight": 72,
+      "anchorY": 0.9722,
       "scale": 0.75,
       "animations": {
         "idle": {
@@ -21,9 +21,9 @@
           "loop": true
         },
         "aim": {
-          "row": 2,
-          "frames": 3,
-          "fps": 10,
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
           "loop": false
         },
         "attack": {
@@ -40,12 +40,14 @@
         },
         "death": {
           "row": 5,
-          "frames": 4,
+          "frames": 3,
           "fps": 8,
           "loop": false
         }
       },
-      "missing": []
+      "missing": [
+        "aim"
+      ]
     },
     "phantom": {
       "file": "thief.png",
@@ -103,9 +105,9 @@
     },
     "vulcan_titan": {
       "file": "alchemist.png",
-      "frameWidth": 56,
-      "frameHeight": 64,
-      "anchorY": 0.9688,
+      "frameWidth": 72,
+      "frameHeight": 72,
+      "anchorY": 0.9722,
       "scale": 0.75,
       "animations": {
         "idle": {
@@ -121,9 +123,9 @@
           "loop": true
         },
         "aim": {
-          "row": 2,
-          "frames": 3,
-          "fps": 10,
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
           "loop": false
         },
         "attack": {
@@ -140,18 +142,20 @@
         },
         "death": {
           "row": 5,
-          "frames": 4,
+          "frames": 3,
           "fps": 8,
           "loop": false
         }
       },
-      "missing": []
+      "missing": [
+        "aim"
+      ]
     },
     "medic": {
       "file": "cleric.png",
-      "frameWidth": 56,
-      "frameHeight": 64,
-      "anchorY": 0.9688,
+      "frameWidth": 72,
+      "frameHeight": 72,
+      "anchorY": 0.9722,
       "scale": 0.75,
       "animations": {
         "idle": {
@@ -167,9 +171,9 @@
           "loop": true
         },
         "aim": {
-          "row": 2,
-          "frames": 3,
-          "fps": 10,
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
           "loop": false
         },
         "attack": {
@@ -186,18 +190,20 @@
         },
         "death": {
           "row": 5,
-          "frames": 4,
+          "frames": 3,
           "fps": 8,
           "loop": false
         }
       },
-      "missing": []
+      "missing": [
+        "aim"
+      ]
     },
     "commander": {
       "file": "summoner.png",
-      "frameWidth": 56,
-      "frameHeight": 64,
-      "anchorY": 0.9688,
+      "frameWidth": 72,
+      "frameHeight": 72,
+      "anchorY": 0.9722,
       "scale": 0.75,
       "animations": {
         "idle": {
@@ -213,101 +219,9 @@
           "loop": true
         },
         "aim": {
-          "row": 2,
-          "frames": 3,
-          "fps": 10,
-          "loop": false
-        },
-        "attack": {
-          "row": 3,
-          "frames": 4,
-          "fps": 18,
-          "loop": false
-        },
-        "hit": {
-          "row": 4,
-          "frames": 3,
-          "fps": 12,
-          "loop": false
-        },
-        "death": {
-          "row": 5,
-          "frames": 4,
-          "fps": 8,
-          "loop": false
-        }
-      },
-      "missing": []
-    },
-    "guardian": {
-      "file": "knight.png",
-      "frameWidth": 56,
-      "frameHeight": 64,
-      "anchorY": 0.9688,
-      "scale": 0.75,
-      "animations": {
-        "idle": {
           "row": 0,
-          "frames": 4,
-          "fps": 6,
-          "loop": true
-        },
-        "walk": {
-          "row": 1,
-          "frames": 4,
-          "fps": 10,
-          "loop": true
-        },
-        "aim": {
-          "row": 2,
-          "frames": 3,
-          "fps": 10,
-          "loop": false
-        },
-        "attack": {
-          "row": 3,
-          "frames": 6,
-          "fps": 18,
-          "loop": false
-        },
-        "hit": {
-          "row": 4,
-          "frames": 3,
-          "fps": 12,
-          "loop": false
-        },
-        "death": {
-          "row": 5,
-          "frames": 4,
-          "fps": 8,
-          "loop": false
-        }
-      },
-      "missing": []
-    },
-    "vulcan": {
-      "file": "mage.png",
-      "frameWidth": 56,
-      "frameHeight": 64,
-      "anchorY": 0.9688,
-      "scale": 0.75,
-      "animations": {
-        "idle": {
-          "row": 0,
-          "frames": 4,
-          "fps": 6,
-          "loop": true
-        },
-        "walk": {
-          "row": 1,
-          "frames": 4,
-          "fps": 10,
-          "loop": true
-        },
-        "aim": {
-          "row": 2,
-          "frames": 3,
-          "fps": 10,
+          "frames": 1,
+          "fps": 1,
           "loop": false
         },
         "attack": {
@@ -324,18 +238,20 @@
         },
         "death": {
           "row": 5,
-          "frames": 4,
+          "frames": 3,
           "fps": 8,
           "loop": false
         }
       },
-      "missing": []
+      "missing": [
+        "aim"
+      ]
     },
-    "phantom_mirage": {
-      "file": "musketeer.png",
-      "frameWidth": 56,
-      "frameHeight": 64,
-      "anchorY": 0.9688,
+    "guardian": {
+      "file": "knight.png",
+      "frameWidth": 72,
+      "frameHeight": 72,
+      "anchorY": 0.9722,
       "scale": 0.75,
       "animations": {
         "idle": {
@@ -351,9 +267,57 @@
           "loop": true
         },
         "aim": {
-          "row": 2,
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 5,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
           "frames": 3,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 3,
+          "fps": 8,
+          "loop": false
+        }
+      },
+      "missing": [
+        "aim"
+      ]
+    },
+    "vulcan": {
+      "file": "mage.png",
+      "frameWidth": 72,
+      "frameHeight": 72,
+      "anchorY": 0.9722,
+      "scale": 0.75,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 4,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 4,
           "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
           "loop": false
         },
         "attack": {
@@ -370,12 +334,62 @@
         },
         "death": {
           "row": 5,
-          "frames": 4,
+          "frames": 3,
           "fps": 8,
           "loop": false
         }
       },
-      "missing": []
+      "missing": [
+        "aim"
+      ]
+    },
+    "phantom_mirage": {
+      "file": "musketeer.png",
+      "frameWidth": 72,
+      "frameHeight": 72,
+      "anchorY": 0.9722,
+      "scale": 0.75,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 4,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 4,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 5,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 3,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 3,
+          "fps": 8,
+          "loop": false
+        }
+      },
+      "missing": [
+        "aim"
+      ]
     },
     "goblin_archer": {
       "file": "goblin_archer.png",
@@ -703,9 +717,9 @@
     },
     "swordsman": {
       "file": "swordsman.png",
-      "frameWidth": 56,
-      "frameHeight": 64,
-      "anchorY": 0.9688,
+      "frameWidth": 72,
+      "frameHeight": 72,
+      "anchorY": 0.9722,
       "scale": 0.75,
       "animations": {
         "idle": {
