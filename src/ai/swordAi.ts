@@ -13,61 +13,69 @@ import { AI_PROFILES } from './ai';
 export type SwordStep =
   | { kind: 'slash'; weaponId: WeaponId; facing: 1 | -1 }
   | { kind: 'leap'; facing: 1 | -1; angle: number; power: number }
+  | { kind: 'guard' }
   | { kind: 'move'; dir: -1 | 1 }
   | { kind: 'end' };
 
-/** 近接のわざ（斬撃・刺突）を持つユニット */
+/** 近接のわざ（刺突）を持つユニット */
 export const meleeWeapon = (b: Battle, t: TankState): WeaponDef | null => {
   const id = b.defOf(t).weapons.find((w) => WEAPONS[w].melee);
   return id ? WEAPONS[id] : null;
 };
-export const isSwordUnit = (b: Battle, t: TankState) => !!meleeWeapon(b, t);
+/** 近接職（刺突・特攻・盾のどれかを持つ） */
+export const isSwordUnit = (b: Battle, t: TankState) => b.defOf(t).weapons.some((w) => !!(WEAPONS[w].melee || WEAPONS[w].leap || WEAPONS[w].guard));
+
+/** 特攻の軌跡が敵の体を通るか（戦闘本体と同じ当たりの形：体の矩形どうしの重なり） */
+function chargeHits(b: Battle, me: TankState, path: { x: number; y: number }[], foe: TankState): boolean {
+  const md = b.defOf(me);
+  const od = b.defOf(foe);
+  return path.some((p) => Math.abs(foe.x - p.x) <= (od.hitbox.w + md.hitbox.w) / 2 && p.y >= foe.y - od.hitbox.h && p.y - md.hitbox.h <= foe.y);
+}
 
 export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty, rng: Rng): SwordStep {
   const me = b.tanks[unitId];
   const def = b.defOf(me);
-  const slash = meleeWeapon(b, me);
-  if (!slash) return { kind: 'end' };
+  const melee = meleeWeapon(b, me);
   const leap = def.weapons.includes('leap') ? WEAPONS.leap : null;
+  const guard = def.weapons.includes('guard') ? WEAPONS.guard : null;
   const st = me.stamina ?? 0;
   const foes = b.tanks.filter((o) => o.alive && o.team !== me.team);
   if (foes.length === 0) return { kind: 'end' };
-  // 1) 目の前の敵を斬る（向きも合わせる）
-  if (st >= (slash.melee?.stamina ?? 0)) {
+  // 1) 目の前の敵を刺す（刺突を持つとき）
+  if (melee && st >= (melee.melee?.stamina ?? 0)) {
     for (const f of [me.facing, -me.facing as 1 | -1]) {
-      const box = slashBox(me.x, me.y, f, def, slash);
-      if (foes.some((o) => inSlash(box, o.x, o.y, b.defOf(o)))) return { kind: 'slash', weaponId: slash.id, facing: f };
+      const box = slashBox(me.x, me.y, f, def, melee);
+      if (foes.some((o) => inSlash(box, o.x, o.y, b.defOf(o)))) return { kind: 'slash', weaponId: melee.id, facing: f };
     }
   }
   if (!me.grounded) return { kind: 'end' };
   const near = foes.reduce((a, c) => (Math.abs(a.x - me.x) + Math.abs(a.y - me.y) < Math.abs(c.x - me.x) + Math.abs(c.y - me.y) ? a : c));
   const dirTo: 1 | -1 = near.x >= me.x ? 1 : -1;
-  const reach = slash.melee?.reach ?? 30;
-  const distNow = Math.hypot(near.x - me.x, near.y - me.y);
-  // 2) 跳躍：敵の目の前（斬れる位置）に降りられる跳び方を探す。斬る分のスタミナも残す
-  const leapCost = leap?.leap?.stamina ?? 0;
-  if (leap && st >= leapCost + (slash.melee?.stamina ?? 0) && distNow > reach) {
-    let best: { angle: number; power: number; d: number } | null = null;
-    for (let angle = 15; angle <= 80; angle += 5) {
-      for (let power = 20; power <= 100; power += 5) {
-        const r = simulateLeap(b.terrain, me, leap, angle, power, dirTo);
-        if (r.fell) continue;
-        // 斬れる位置：敵の手前 reach の半分ほど。背後からの一撃が強いわざなら敵の向こう側（背中側）
-        const behindSide = slash.melee?.backstab ? -near.facing : -dirTo;
-        const spotX = near.x + behindSide * reach * 0.55;
-        const d = Math.abs(r.x - spotX) + Math.abs(r.y - near.y) * 1.5;
-        if (!best || d < best.d) best = { angle, power, d };
+  // 2) 特攻：軌跡が敵の体を通る跳び方を探す（当たる敵が多いほど、着地が安全なほど良い）
+  if (leap && st >= (leap.leap?.stamina ?? 0)) {
+    let best: { angle: number; power: number; score: number; facing: 1 | -1 } | null = null;
+    for (const facing of [dirTo, -dirTo as 1 | -1]) {
+      for (let angle = 5; angle <= 80; angle += 5) {
+        for (let power = 15; power <= 100; power += 5) {
+          const r = simulateLeap(b.terrain, me, leap, angle, power, facing);
+          if (r.fell) continue;
+          const hits = foes.filter((o) => chargeHits(b, me, r.path, o)).length;
+          if (hits === 0) continue;
+          const score = hits * 100 - power * 0.2;
+          if (!best || score > best.score) best = { angle, power, score, facing };
+        }
       }
     }
-    if (best && best.d < distNow - 40) {
-      // 難易度に応じた狙いのぶれ（射撃より小さめ）
+    if (best) {
       const p = AI_PROFILES[difficulty];
-      const angle = Math.round(Math.max(10, Math.min(85, best.angle + rng.gaussian() * p.aimErrorAngle * 0.5)) * 10) / 10;
+      const angle = Math.round(Math.max(0, Math.min(85, best.angle + rng.gaussian() * p.aimErrorAngle * 0.5)) * 10) / 10;
       const power = Math.round(Math.max(10, Math.min(100, best.power + rng.gaussian() * p.aimErrorPower * 0.5)) * 10) / 10;
-      return { kind: 'leap', facing: dirTo, angle, power };
+      return { kind: 'leap', facing: best.facing, angle, power };
     }
   }
   // 3) 歩いて近づく（ターン制は歩ける距離が残っているときだけ）
-  if (Math.abs(near.x - me.x) > reach * 0.6 && (b.realtime || def.moveRange - me.moveUsed > 4)) return { kind: 'move', dir: dirTo };
+  if (Math.abs(near.x - me.x) > 30 && (b.realtime || def.moveRange - me.moveUsed > 4)) return { kind: 'move', dir: dirTo };
+  // 4) 届かないなら盾を構えて待つ
+  if (guard && !((me.guarding ?? 0) > 0)) return { kind: 'guard' };
   return { kind: 'end' };
 }

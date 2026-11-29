@@ -91,6 +91,10 @@ export interface TankState extends TankBody {
   pulse?: number;
   /** スタミナ（剣士） */
   stamina?: number;
+  /** 特攻で飛んでいる間：もう当てた敵のID（null は特攻中でない） */
+  charging?: number[] | null;
+  /** 盾を構えている（ターン制：次の自分の手番まで＝1、リアルタイム：残り秒） */
+  guarding?: number;
   /** 使い切った攻撃強化を消すティック（リアルタイム） */
   buffUntil?: number;
 }
@@ -153,6 +157,7 @@ export type BattleEvent =
   | { type: 'jump'; tick: number; unitId: number; x: number; y: number; facing: 1 | -1 }
   /** 剣士：跳躍・斬撃（hits は斬った相手の数） */
   | { type: 'leap'; tick: number; unitId: number; x: number; y: number; facing: 1 | -1 }
+  | { type: 'guard'; tick: number; unitId: number; x: number; y: number }
   | { type: 'slash'; tick: number; unitId: number; weaponId: WeaponId; x: number; y: number; facing: 1 | -1; hits: number; backstabs: number; stamina: number }
   | { type: 'land'; tick: number; unitId: number; x: number; y: number; impact: number }
   | { type: 'bounce'; tick: number; projId: number; x: number; y: number; weaponId: WeaponId }

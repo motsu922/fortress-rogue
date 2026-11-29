@@ -243,7 +243,7 @@ export class Battle {
 
   /** わざのクールタイム（秒）＝待ち時間 ÷ 100 × 職業の倍率 */
   weaponCooldown(t: TankState, weapon: WeaponDef): number {
-    const sword = weapon.melee?.cooldown ?? weapon.leap?.cooldown;
+    const sword = weapon.melee?.cooldown ?? weapon.leap?.cooldown ?? weapon.guard?.cooldown;
     if (sword !== undefined) return sword;
     const def = this.defOf(t);
     return (this.delays[weapon.delayKey] * (def.weaponDelayMult ?? 1) * def.delayMult) / REALTIME.COOLDOWN_DIVISOR;
@@ -288,6 +288,11 @@ export class Battle {
     return d.firepower * (d.berserk && owner.hp <= owner.maxHp / 2 ? d.berserk : 1) * (owner.buff?.attack ?? 1);
   }
 
+  /** 盾を構えている間の被ダメージ倍率 */
+  guardingFactor(t: TankState): number {
+    return (t.guarding ?? 0) > 0 ? WEAPONS.guard.guard!.mult : 1;
+  }
+
   /** 守護：近くに味方の騎士がいれば被ダメージを軽減（自分自身は対象外） */
   guardFactor(target: TankState): number {
     for (const g of this.tanks) {
@@ -306,7 +311,7 @@ export class Battle {
     const tdef = this.defOf(target);
     const r = computeHit({ id: target.id, x: target.x, y: target.y, facing: target.facing, def: tdef }, { x, y, directTankId }, wh, this.firepowerOf(owner), this.hitTableFor(owner));
     if (!r) return null;
-    const taken = (r.hitType === 'direct' || r.hitType === 'weak' ? (tdef.directTakenMult ?? 1) : (tdef.blastTakenMult ?? 1)) * this.guardFactor(target);
+    const taken = (r.hitType === 'direct' || r.hitType === 'weak' ? (tdef.directTakenMult ?? 1) : (tdef.blastTakenMult ?? 1)) * this.guardFactor(target) * this.guardingFactor(target);
     // 狙撃のクリティカル（頭への命中）は一撃必殺（ボスは除く）
     if (wh.executeOnWeak && r.hitType === 'weak' && !tdef.boss && target.hp > 0) return { ...r, damage: target.hp };
     const damage = Math.round(r.damage * taken);
@@ -331,7 +336,7 @@ export class Battle {
 
   chainDamage(owner: TankState, target: TankState, wh: WarheadDef): number {
     if (!wh.chain) return 0;
-    return Math.round(wh.chain.damage * this.firepowerOf(owner) * this.defOf(target).armor);
+    return Math.round(wh.chain.damage * this.firepowerOf(owner) * this.defOf(target).armor * this.guardingFactor(target));
   }
   /** HUD用：今後 n 回の行動順予測 */
   forecast(n = 5): ForecastEntry[] {
@@ -386,7 +391,7 @@ export class Battle {
       }
       case 'fire': {
         const w = this.weaponOf(t);
-        if (w.melee || w.leap) {
+        if (w.melee || w.leap || w.guard) {
           if (!this.swordMove(t, w)) return false;
           break;
         }
@@ -444,7 +449,7 @@ export class Battle {
       case 'fire': {
         const w = this.weaponOf(t);
         if (stunned || this.cooldownLeft(t, t.weaponId) > 0) return false;
-        if (w.melee || w.leap) {
+        if (w.melee || w.leap || w.guard) {
           if (!this.swordMove(t, w)) return false;
           t.cooldowns = { ...t.cooldowns, [w.id]: this.weaponCooldown(t, w) };
           break;
@@ -477,7 +482,13 @@ export class Battle {
       if (this.realtime) t.moveDir = 0;
       else this.moveInput = 0;
       startLeap(t, w, t.angle, t.power, t.facing);
+      if (w.leap.damage) t.charging = [];
       this.emit({ type: 'leap', tick: this.tick, unitId: t.id, x: t.x, y: t.y, facing: t.facing });
+    } else if (w.guard) {
+      t.guarding = this.realtime ? w.guard.seconds : 1;
+      if (this.realtime) t.moveDir = 0;
+      else this.moveInput = 0;
+      this.emit({ type: 'guard', tick: this.tick, unitId: t.id, x: t.x, y: t.y });
     } else if (w.melee) {
       t.stamina = (t.stamina ?? 0) - cost;
       const def = this.defOf(t);
@@ -491,7 +502,7 @@ export class Battle {
         // 背後から（相手がこちらに背を向けている）：倍率
         const behind = !!w.melee.backstab && o.facing === t.facing && (o.x - t.x) * t.facing >= 0;
         if (behind) backstabs++;
-        const damage = Math.max(1, Math.round(w.melee.damage * (behind ? w.melee.backstab! : 1) * this.firepowerOf(t) * odef.armor * this.guardFactor(o)));
+        const damage = Math.max(1, Math.round(w.melee.damage * (behind ? w.melee.backstab! : 1) * this.firepowerOf(t) * odef.armor * this.guardFactor(o) * this.guardingFactor(o)));
         o.hp = Math.max(0, o.hp - damage);
         o.stats.damageTaken += damage;
         t.stats.damageDealt += damage;
@@ -516,6 +527,41 @@ export class Battle {
       if (this.checkEnd()) return true;
     }
     return true;
+  }
+
+  /** 特攻：飛んでいる間、体が敵に触れたらダメージ。当たると勢いを失う。着地で特攻は終わる */
+  private chargeContact(t: TankState): void {
+    if (!t.charging || !t.alive) return;
+    if (t.grounded || t.fellOut) {
+      t.charging = null;
+      return;
+    }
+    const def = this.defOf(t);
+    const w = WEAPONS.leap;
+    for (const o of this.tanks) {
+      if (!o.alive || o.team === t.team || t.charging.includes(o.id)) continue;
+      const od = this.defOf(o);
+      const overlapX = Math.abs(o.x - t.x) <= (od.hitbox.w + def.hitbox.w) / 2;
+      const overlapY = t.y >= o.y - od.hitbox.h && t.y - def.hitbox.h <= o.y;
+      if (!overlapX || !overlapY) continue;
+      t.charging.push(o.id);
+      const damage = Math.max(1, Math.round((w.leap!.damage ?? 0) * this.firepowerOf(t) * od.armor * this.guardFactor(o) * this.guardingFactor(o)));
+      o.hp = Math.max(0, o.hp - damage);
+      o.stats.damageTaken += damage;
+      t.stats.damageDealt += damage;
+      if (!this.actionHitEnemy) {
+        this.actionHitEnemy = true;
+        t.stats.hits++;
+      }
+      t.vx = 0; // ぶつかって勢いが止まる
+      this.emit({ type: 'damage', tick: this.tick, unitId: o.id, sourceId: t.id, amount: damage, hitType: 'direct', x: o.x, y: o.y - od.hitbox.h / 2, hpAfter: o.hp });
+      this.emit({ type: 'slash', tick: this.tick, unitId: t.id, weaponId: 'leap', x: t.x, y: t.y, facing: t.facing, hits: 1, backstabs: 0, stamina: t.stamina ?? 0 });
+      if (o.hp <= 0) {
+        t.stats.kills++;
+        this.destroy(o, 'hp');
+        if (!this.realtime) this.checkEnd();
+      }
+    }
   }
 
   private fireRealtime(t: TankState): void {
@@ -653,7 +699,9 @@ export class Battle {
       const vy = t.vy;
       if (settleStep(t, this.terrain, FIXED_DT)) this.destroy(t, 'fall');
       else if (!wasGrounded && t.grounded) this.emit({ type: 'land', tick: this.tick, unitId: t.id, x: t.x, y: t.y, impact: vy });
+      this.chargeContact(t);
     }
+    if ((this.phase as string) === 'over') return;
     if (this.phase === 'flight') {
       const env = this.env();
       const res = advanceProjectiles(this.projectiles, env, () => this.projSeq++);
@@ -691,6 +739,7 @@ export class Battle {
       // クールタイム・足止め・攻撃強化の期限
       if (t.cooldowns) for (const k of Object.keys(t.cooldowns) as WeaponId[]) t.cooldowns[k] = Math.max(0, (t.cooldowns[k] ?? 0) - dt);
       t.hookCd = Math.max(0, (t.hookCd ?? 0) - dt);
+      if (t.guarding) t.guarding = Math.max(0, t.guarding - dt);
       if (def.stamina !== undefined) t.stamina = Math.min(def.stamina, (t.stamina ?? 0) + STAMINA.REGEN_PER_SEC * dt);
       t.stun = Math.max(0, (t.stun ?? 0) - dt);
       if (t.buff && t.buff.actions <= 0 && t.buffUntil !== undefined && this.tick >= t.buffUntil) {
@@ -729,6 +778,7 @@ export class Battle {
       const vy = t.vy;
       if (settleStep(t, this.terrain, dt)) this.destroy(t, 'fall');
       else if (!wasGrounded && t.grounded) this.emit({ type: 'land', tick: this.tick, unitId: t.id, x: t.x, y: t.y, impact: vy });
+      this.chargeContact(t);
     }
     // 弾
     if (this.projectiles.length > 0) {
@@ -921,6 +971,8 @@ export class Battle {
     const sd = this.defOf(t).stamina;
     if (sd !== undefined) t.stamina = sd;
     t.cooldowns = {};
+    // 盾の構えは自分の次の手番で解ける
+    t.guarding = 0;
     this.moveInput = 0;
     this.actionFired = false;
     this.phase = 'aiming';

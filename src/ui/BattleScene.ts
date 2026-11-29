@@ -597,6 +597,7 @@ export class BattleScene extends Phaser.Scene {
     const full = (this.config.mode === 'practice' && this.showPrediction) || (!!sw.leap && this.aiming);
     // 線の太さは画面上で一定に見えるよう、拡大率で割る
     const px = 1 / this.cameras.main.zoom;
+    if (sw.guard) return; // 盾を構える：狙いは無い
     if (sw.melee) {
       // 斬撃：狙いは不要。引っぱっている間だけ届く範囲を薄く示す（待機中は何も出さない）
       if (!this.aiming) return;
@@ -881,6 +882,13 @@ export class BattleScene extends Phaser.Scene {
         this.effects.jumpBurst(e.x, e.y);
         this.views[e.unitId].fire(true);
         audio.jump();
+        break;
+      }
+      case 'guard': {
+        const t = this.tank(e.unitId);
+        this.popup({ x: t.x, y: t.y - 56, text: '盾を構えた', color: 0x8ab8ff });
+        this.effects.splitBurst(t.x + t.facing * 10, t.y - 18, 0x8ab8ff);
+        audio.wall();
         break;
       }
       case 'slash': {

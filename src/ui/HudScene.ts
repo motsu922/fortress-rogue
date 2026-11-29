@@ -321,7 +321,7 @@ export class HudScene extends Phaser.Scene {
       const d = Math.round(b.delays[w.delayKey] * (b.defOf(t).weaponDelayMult ?? 1) * b.defOf(t).delayMult);
       const btn = this.mkBtn(100 + i * 180, by, 172, 100, weaponLabel(b.defOf(t), wid, w.name), () => this.bs.cmdWeapon(i), {
         size: 21,
-        sub: w.melee || w.leap ? `スタミナ ${w.melee?.stamina ?? w.leap?.stamina}` : `待ち時間 ${d}`,
+        sub: w.guard ? '次の手番まで守る' : w.melee || w.leap ? `スタミナ ${w.melee?.stamina ?? w.leap?.stamina}` : `待ち時間 ${d}`,
         accent: w.fx.color,
       });
       btn.setName(`weapon-${i}`);
@@ -801,8 +801,8 @@ export class HudScene extends Phaser.Scene {
           if (cost !== undefined && mine) this.weaponBtns[i]?.setEnabled(st >= cost);
         });
       } else this.staminaText.setVisible(false);
-      const fireLabel = sw.melee ? (sw.melee.backstab ? '刺す' : '斬る') : sw.leap ? '跳ぶ!' : '放つ';
-      this.fire.sub?.setText(sw.melee ? (sw.melee.backstab ? '目の前を刺す' : '目の前を斬る') : sw.leap ? '自分を飛ばす' : '今の狙いで');
+      const fireLabel = sw.melee ? (sw.melee.backstab ? '刺す' : '斬る') : sw.leap ? '特攻!' : sw.guard ? '構える' : '放つ';
+      this.fire.sub?.setText(sw.melee ? (sw.melee.backstab ? '目の前を刺す' : '目の前を斬る') : sw.leap ? '飛んで体当たり' : sw.guard ? '被ダメージ半分' : '今の狙いで');
       if (!this.bs.realtime) this.fire.setLabel(fireLabel);
       if (mine && (sw.melee || sw.leap)) {
         const cost = sw.melee?.stamina ?? sw.leap?.stamina ?? 0;

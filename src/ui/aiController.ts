@@ -163,6 +163,11 @@ export class AiController {
         this.cmd({ type: 'fire' });
         this.timer = 0.5;
         return;
+      case 'guard':
+        this.cmd({ type: 'weapon', weaponId: 'guard' });
+        this.cmd({ type: 'fire' });
+        this.timer = 0.4;
+        return;
       case 'move':
         this.cmd({ type: 'move', dir: step.dir });
         this.swordMoveUntil = this.swordClock + 0.6;

@@ -108,7 +108,7 @@ export interface TankDef {
   regen?: number;
   /** 号令：自分の手番開始時、radius 内の味方に攻撃 attack 倍（1回の攻撃） */
   rallyAura?: { radius: number; attack: number };
-  /** スタミナの最大値（剣士：跳躍・斬撃で使い、自分の手番の始めに満タンに戻る） */
+  /** スタミナの最大値（剣士：特攻・刺突で使い、自分の手番の始めに満タンに戻る） */
   stamina?: number;
   /** ガチャ限定キャラ */
   limited?: boolean;
@@ -523,7 +523,7 @@ const HEROES: TankDef[] = [
     name: '騎士',
     nameEn: 'KNIGHT',
     role: '近接・突撃',
-    description: '鎧と盾の騎士。投げる代わりに自分を飛ばして敵の目の前へ跳び込み、剣で斬る。スタミナが続く限り何度でも斬れる。鍛えた体と鎧で受けるダメージは常に半分。',
+    description: '鎧と盾の騎士。盾を構えて仲間の前に立ち、自分を飛ばして敵に体当たりする（特攻）。鍛えた体と鎧で受けるダメージは常に半分、盾を構えるとさらに半分。',
     maxHp: 1300,
     firepower: 1,
     armor: 0.5,
@@ -533,8 +533,8 @@ const HEROES: TankDef[] = [
     climbMaxDeg: 50,
     delayMult: 1,
     initiative: 25,
-    weapons: ['slash', 'leap'],
-    trait: { name: '剛の剣', text: '受けるダメージが常に半分・スタミナ100（斬撃20／跳躍35、毎手番満タン）' },
+    weapons: ['guard', 'leap'],
+    trait: { name: '鉄壁', text: '受けるダメージが常に半分。盾を構えるとさらに半分・スタミナ100（特攻35、毎手番満タン）' },
     stamina: 100,
     barrelStyle: 'sword',
     palette: { dark: '#4a1218', mid: '#8a2028', light: '#c43a3a', hi: '#ffb0a0', accent: '#f0c040', neon: 0xe05a4a },
@@ -544,7 +544,7 @@ const HEROES: TankDef[] = [
     ratings: { hp: 4, power: 4, mobility: 4, delay: 3 },
     delayTrait: '標準 ×1.00',
     projectile: 'blade',
-    weaponNames: { slash: '斬撃', leap: '跳躍' },
+    weaponNames: { guard: '盾を構える', leap: '特攻' },
   },
   {
     id: 'storm',
@@ -675,7 +675,7 @@ const HEROES: TankDef[] = [
     name: '盗賊',
     nameEn: 'THIEF',
     role: '近接・奇襲',
-    description: '影に紛れる盗賊。身軽に駆け寄り、短剣ですばやく刺す。背後から刺すと2倍。跳躍で敵の背中へ回り込み、足止めの罠も投げられる。打たれ弱い。',
+    description: '影に紛れる盗賊。身軽に駆け寄り、短剣ですばやく刺す。背後から刺すと2倍。特攻で敵に体当たりし、足止めの罠も投げられる。打たれ弱い。',
     maxHp: 820,
     firepower: 1,
     armor: 1,
@@ -686,7 +686,7 @@ const HEROES: TankDef[] = [
     delayMult: 0.7,
     initiative: 0,
     weapons: ['stab', 'leap', 'snare'],
-    trait: { name: '暗殺', text: '背後から刺すと2倍・スタミナ100（刺突12／跳躍35、毎手番満タン）・歩いたときの待ち時間が半分' },
+    trait: { name: '暗殺', text: '背後から刺すと2倍・スタミナ100（刺突12／特攻35、毎手番満タン）・歩いたときの待ち時間が半分' },
     stamina: 100,
     moveDelayMult: 0.5,
     jumpMult: 1.35,
@@ -698,7 +698,7 @@ const HEROES: TankDef[] = [
     ratings: { hp: 1, power: 3, mobility: 5, delay: 5 },
     delayTrait: '俊敏 ×0.70',
     projectile: 'blade',
-    weaponNames: { stab: '刺突', leap: '跳躍', snare: '足止めの罠' },
+    weaponNames: { stab: '刺突', leap: '特攻', snare: '足止めの罠' },
   },
   {
     id: 'medic',
@@ -776,8 +776,8 @@ const LIMITED: TankDef[] = [
   // ── SSR ──
   limited('guardian', { id: 'seraph_knight', rarity: 'SSR', name: '天翼の聖騎士', nameEn: 'SERAPH KNIGHT', role: '近接・鼓舞',
     description: '光の翼を持つ聖騎士。跳び込んで斬り、聖なる号令で仲間の攻撃を高める。受けるダメージは常に半分。',
-    maxHp: 1450, firepower: 1.1, weapons: ['slash', 'leap', 'rally'], trait: { name: '天翼', text: '受けるダメージが常に半分・跳躍が高い（×1.2）' }, jumpMult: 1.2,
-    weaponNames: { slash: '聖剣', leap: '天翔', rally: '天使の号令' } }),
+    maxHp: 1450, firepower: 1.1, weapons: ['guard', 'leap', 'rally'], trait: { name: '天翼', text: '受けるダメージが常に半分・特攻が高く飛ぶ（×1.2）' }, jumpMult: 1.2,
+    weaponNames: { guard: '聖盾', leap: '天翔', rally: '天使の号令' } }),
   limited('vulcan', { id: 'moon_witch', rarity: 'SSR', name: '月影の魔女', nameEn: 'MOON WITCH', role: '広範囲・属性魔法',
     description: '月の魔力を操る魔女。雷は近くの敵へ連鎖し、月の隕石で地形ごと吹き飛ばす。',
     firepower: 1.2, weapons: ['normal', 'thunder', 'meteor'], weaponNames: { normal: '月光弾', thunder: '月雷', meteor: '月堕とし' } }),
@@ -790,15 +790,15 @@ const LIMITED: TankDef[] = [
     firepower: 1.15, weapons: ['normal', 'meteor', 'airstrike'], weaponNames: { normal: '星弾', meteor: '流星', airstrike: '星の雨' } }),
   limited('guardian', { id: 'abyss_knight', rarity: 'SSR', name: '深淵の黒騎士', nameEn: 'ABYSS KNIGHT', role: '近接・重撃',
     description: '紅い魔剣を振るう黒騎士。一太刀が重く、大地を割って足場ごと崩す。受けるダメージは常に半分。',
-    maxHp: 1400, firepower: 1.3, weapons: ['slash', 'leap', 'quake'], trait: { name: '魔剣', text: '受けるダメージが常に半分・攻撃 ×1.3' },
-    weaponNames: { slash: '魔剣', leap: '跳躍', quake: '深淵割り' } }),
+    maxHp: 1400, firepower: 1.3, weapons: ['guard', 'leap', 'quake'], trait: { name: '魔剣', text: '受けるダメージが常に半分・攻撃 ×1.3' },
+    weaponNames: { guard: '魔剣の構え', leap: '魔剣突撃', quake: '深淵割り' } }),
   limited('commander', { id: 'storm_dragoon', rarity: 'SSR', name: '蒼雷の竜騎士', nameEn: 'STORM DRAGOON', role: '雷・召喚',
     description: '蒼い雷竜を従える竜騎士。連鎖する雷と、空から襲う雷竜の群れで戦う。',
     maxHp: 1300, firepower: 1.15, weapons: ['normal', 'thunder', 'airstrike'], weaponNames: { normal: '雷槍', thunder: '蒼雷', airstrike: '雷竜の群れ' } }),
   // ── SR ──
   limited('guardian', { id: 'crimson_sword', rarity: 'SR', name: '紅蓮の剣士', nameEn: 'CRIMSON BLADE', role: '近接・突撃',
     description: '炎の剣を振るう剣士。軽い身のこなしで何度も斬り込む。受けるダメージは常に半分。',
-    maxHp: 1250, firepower: 1.1, moveRange: 130, weapons: ['slash', 'leap'], weaponNames: { slash: '紅蓮斬り', leap: '跳躍' } }),
+    maxHp: 1250, firepower: 1.1, moveRange: 130, weapons: ['guard', 'leap'], weaponNames: { guard: '受け流し', leap: '紅蓮突撃' } }),
   limited('phantom', { id: 'cat_blades', rarity: 'SR', name: '猫耳の双剣士', nameEn: 'CAT BLADES', role: '近接・奇襲',
     description: '猫耳の双剣使い。すばやく刺し、背後から刺すと2倍。二刀を投げる技も持つ。',
     maxHp: 900, weapons: ['stab', 'leap', 'double'], weaponNames: { stab: '双剣', leap: '猫跳び', double: '二刀投げ' } }),
@@ -814,12 +814,12 @@ const LIMITED: TankDef[] = [
     weapons: ['normal', 'repair', 'rally'], weaponNames: { normal: '桜弾', repair: '癒しの舞', rally: '桜吹雪' } }),
   limited('guardian', { id: 'dragonblood', rarity: 'SR', name: '竜血の戦士', nameEn: 'DRAGONBLOOD', role: '近接・破壊',
     description: '竜の血を引く戦士。大鎌で斬り、地面を深く抉る技も持つ。受けるダメージは常に半分。',
-    maxHp: 1350, weapons: ['slash', 'leap', 'terrain'], weaponNames: { slash: '大鎌', leap: '跳躍', terrain: '竜爪' } }),
+    maxHp: 1350, weapons: ['guard', 'leap', 'terrain'], weaponNames: { guard: '竜鱗の構え', leap: '竜血突撃', terrain: '竜爪' } }),
   // ── 影の一族（フードで顔が影になった絵柄のシリーズ。前の一覧シート party_sheet_v2.png と盗賊の専用シート thief_v2.png の絵） ──
   limited('guardian', { id: 'hood_sword', rarity: 'SSR', name: '紅頭巾の剣士', nameEn: 'CRIMSON HOOD', role: '近接・突撃',
     description: '赤い頭巾の剣士。目にも止まらぬ跳び込みで斬る。受けるダメージは常に半分。',
-    maxHp: 1350, firepower: 1.2, moveRange: 130, weapons: ['slash', 'leap'], trait: { name: '紅の剣', text: '受けるダメージが常に半分・攻撃 ×1.2' },
-    weaponNames: { slash: '紅閃', leap: '影跳び' } }),
+    maxHp: 1350, firepower: 1.2, moveRange: 130, weapons: ['guard', 'leap'], trait: { name: '紅の剣', text: '受けるダメージが常に半分・攻撃 ×1.2' },
+    weaponNames: { guard: '受け流し', leap: '紅閃突き' } }),
   limited('guardian', { id: 'shadow_guard', rarity: 'SR', name: '影盾の騎士', nameEn: 'SHADOW GUARD', role: '防御・壁役',
     description: '影の大盾を構える騎士。守りの壁を築き、そばの仲間への攻撃を和らげる。',
     maxHp: 1700, firepower: 0.85, armor: 0.85, moveRange: 80, stamina: undefined, weapons: ['normal', 'bulwark', 'terrain'],

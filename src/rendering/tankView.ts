@@ -214,6 +214,14 @@ export class TankView {
       g.fillCircle(x - 5, y + 1, 2);
       g.fillTriangle(x - 7, y + 1, x - 3, y + 1, x - 5, y - 3);
     }
+    if ((s.guarding ?? 0) > 0) {
+      // 盾を構えている：青い盾のしるし
+      g.fillStyle(0x1a2a4a, 1);
+      g.fillRect(x - 15, y - 3, 7, 7);
+      g.fillStyle(0x8ab8ff, 1);
+      g.fillRect(x - 14, y - 2, 5, 4);
+      g.fillTriangle(x - 14, y + 2, x - 9, y + 2, x - 11.5, y + 5);
+    }
     if (s.buff) {
       // 攻撃強化中：オレンジの▲
       g.fillStyle(0xffb030, 1);
