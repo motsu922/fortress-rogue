@@ -329,7 +329,7 @@ export class BattleScene extends Phaser.Scene {
     return true;
   }
 
-  drawMove(x: number, y: number) {
+  drawMove(x: number, y: number, pxPerPower: number = BattleScene.DRAW_PX_PER_POWER) {
     const d = this.draw;
     const a = this.battle.active;
     if (!d || !a || !this.isPlayerTurn) return;
@@ -341,7 +341,7 @@ export class BattleScene extends Phaser.Scene {
     if (len < 8) return;
     const facing: 1 | -1 = Math.abs(vx) < 3 ? a.facing : vx > 0 ? 1 : -1;
     const angle = Math.round(Phaser.Math.Clamp((Math.atan2(-vy, Math.abs(vx)) * 180) / Math.PI, ANGLE_MIN, ANGLE_MAX) * 2) / 2;
-    const power = Math.round(Phaser.Math.Clamp(len / BattleScene.DRAW_PX_PER_POWER, POWER_MIN, POWER_MAX) * 2) / 2;
+    const power = Math.round(Phaser.Math.Clamp(len / pxPerPower, POWER_MIN, POWER_MAX) * 2) / 2;
     if (facing !== a.facing) this.battle.apply({ type: 'face', facing });
     if (angle !== a.angle) this.battle.apply({ type: 'aim', angle });
     if (power !== a.power) {
