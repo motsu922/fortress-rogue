@@ -326,7 +326,7 @@ GRID2 = {
     'archer_height': 69,
 }
 # 一覧シートに無い職業は、剣士（赤いフード・剣）の行を色替えして作る：職業ID → (色相°, 彩度, 明るさの倍率)
-RECOLOR = {'phantom': (0, 0.08, 0.62)}
+RECOLOR: dict[str, tuple[float, float, float]] = {}  # 盗賊は専用の絵（thief_v2.png）を収録したので色替えは不要
 
 
 def recolor_hood(im: np.ndarray, hue: float, sat: float, val: float) -> np.ndarray:
@@ -584,7 +584,7 @@ MONSTER_SHEETS = [
         'skip_top': 120, 'skip_left': 90,  # 見出しと行ラベルの帯
         'columns': [90, 442, 778, 1145, 1536],  # 体ごとの横の範囲（境目のx）
         'units': [
-            {'key': 'goblin_archer', 'name': 'ゴブリン弓兵', 'target': {'h': 27}},
+            {'key': 'old:goblin_archer', 'name': 'ゴブリン弓兵（旧絵・新しい絵に差し替え済み）', 'target': {'h': 27}},
             {'key': 'goblin_bomber', 'name': 'ゴブリン爆弾兵', 'target': {'h': 27}},
             {'key': 'goblin_shaman', 'name': 'ゴブリン呪術師', 'target': {'h': 27}},
             {'key': 'extra:goblin_spearman', 'name': 'ゴブリン槍兵（歩兵の廃止により未使用）', 'target': {'h': 27}},
@@ -594,7 +594,7 @@ MONSTER_SHEETS = [
     {
         'file': 'monsters_orcs.png',
         'units': [
-            {'key': 'orc_warrior', 'name': 'オーク戦士', 'target': {'h': 40}},
+            {'key': 'old:orc_warrior', 'name': 'オーク戦士（旧絵）', 'target': {'h': 40}},
             {'key': 'orc_chief', 'name': 'オーク族長', 'target': {'h': 44}},
         ],
         'columns': [0, 745, 1536],
@@ -602,18 +602,33 @@ MONSTER_SHEETS = [
     },
     {
         'file': 'monsters_dragon.png',
-        'units': [{'key': 'dragon', 'name': '紫晶竜（ボス）', 'target': {'w': 240}, 'scale': 1.0}],
+        'units': [{'key': 'old:dragon', 'name': '紫晶竜（旧絵）', 'target': {'w': 240}, 'scale': 1.0}],
         'rows': [('idle', [4]), ('walk', [4]), ('attack', [4]), ('cast', [6]), ('hit', [3]), ('death', [4])],
-    },
-    {
-        'file': 'monsters_necromancer.png',
-        'units': [{'key': 'necromancer', 'name': 'ネクロマンサー', 'target': {'h': 37}}],
-        'rows': [('idle', [4]), ('walk', [4]), ('attack', [8]), ('hit', [3]), ('death', [4])],
     },
     {
         'file': 'monsters_skeleton.png',
         'units': [{'key': 'extra:skeleton', 'name': 'スケルトン魔導士（ゲーム内に該当なし）', 'target': {'h': 35}}],
         'rows': [('idle', [4]), ('walk', [4]), ('attack', [8]), ('cast', [8]), ('hit', [3]), ('death', [4])],
+    },
+    # 新しい絵柄（2026-11）：1体につき2行。上の行＝待機4｜攻撃｜（別ポーズ・未使用）、下の行＝移動4｜特殊｜被弾2＋撃破3
+    {
+        'file': 'monsters_v2.png',
+        'layout': 'pairs',
+        'no_norm': True,  # 新しい絵は動作ごとの大きさがそろっている（撃破・特殊の1コマ目は立ち姿ではないので比べない）
+        'groups': [0, 450, 1012, 1536],
+        'units': [
+            {'key': 'goblin_archer', 'name': 'ゴブリン弓兵', 'target': {'h': 27}, 'counts': (5, 5)},
+            {'key': 'orc_warrior', 'name': 'オーク戦士', 'target': {'h': 40}, 'counts': (6, 6)},
+            {'key': 'necromancer', 'name': 'ネクロマンサー', 'target': {'h': 37}, 'counts': (5, 6)},
+            {'key': 'dragon', 'name': '紫晶竜（ボス）', 'target': {'w': 240}, 'scale': 2.0, 'counts': (5, 6)},
+        ],
+    },
+    # 盗賊（仲間の職業だが、特殊＝跳躍の行があるのでモンスターと同じ形式で変換する）
+    {
+        'file': 'thief_v2.png',
+        'no_norm': True,
+        'units': [{'key': 'phantom', 'file': 'thief.png', 'name': '盗賊', 'target': {'h': 35}}],
+        'rows': [('idle', [4]), ('walk', [4]), ('attack', [6]), ('cast', [6]), ('hit', [3]), ('death', [4])],
     },
 ]
 # モンスターのシートは「特殊（cast）」の行を7行目に持つ
@@ -676,8 +691,34 @@ def convert_monsters(write: bool) -> dict:
         op[:, :left] = False
         cols = sh.get('columns', [0, im.shape[1]])
         raw: list[dict[str, list[np.ndarray]]] = [dict() for _ in sh['units']]
+
+        def cut(y0: int, y1: int, x0: int, x1: int, n: int) -> list[np.ndarray]:
+            masks = split_row(op[y0:y1, x0:x1], n)
+            out = []
+            for mk in masks:
+                xs = np.where(mk.any(0))[0]
+                a0, a1 = xs.min(), xs.max() + 1
+                crop = im[y0:y1, x0 + a0 : x0 + a1].copy()
+                crop[~mk[:, a0:a1]] = 0
+                out.append(crop)
+            return out
+
+        if sh.get('layout') == 'pairs':
+            bands = [(a, b + 1) for a, b in runs(op.sum(1) > 0, 4) if b - a >= 15]
+            if len(bands) != 2 * len(sh['units']):
+                raise SystemExit(f"{sh['file']}: 行が {len(bands)} 本見つかりました（{2 * len(sh['units'])} 本のはず）")
+            g = sh['groups']
+            for ui, u in enumerate(sh['units']):
+                (ya0, ya1), (yb0, yb1) = bands[2 * ui], bands[2 * ui + 1]
+                atk_n, cast_n = u['counts']
+                raw[ui]['idle'] = cut(ya0, ya1, g[0], g[1], 4)
+                raw[ui]['walk'] = cut(yb0, yb1, g[0], g[1], 4)
+                raw[ui]['attack'] = cut(ya0, ya1, g[1], g[2], atk_n)
+                raw[ui]['cast'] = cut(yb0, yb1, g[1], g[2], cast_n)
+                hd = cut(yb0, yb1, g[2], g[3], 5)
+                raw[ui]['hit'], raw[ui]['death'] = hd[:2], hd[2:]
         # 体ごとに縦の範囲を切り出してから、行（動作）とコマを探す（体ごとに行の高さがずれていてもよい）
-        for ui, u in enumerate(sh['units']):
+        for ui, u in (enumerate(sh['units']) if sh.get('layout') != 'pairs' else []):
             cx0, cx1 = cols[ui], cols[ui + 1]
             uop = op[:, cx0:cx1]
             bands = [(a, b + 1) for a, b in runs(uop.sum(1) > 0, 6)]
@@ -697,7 +738,7 @@ def convert_monsters(write: bool) -> dict:
         for ui, u in enumerate(sh['units']):
             idle0 = raw[ui]['idle'][0]
             # 原画の行ごとに大きさが違うことがある（被弾の行だけ大きい等）。各行の1コマ目（立ち姿）の身長を待機にそろえる
-            for anim, fs in raw[ui].items():
+            for anim, fs in (raw[ui].items() if not sh.get('no_norm') else []):
                 if 'w' in u['target']:  # 横長の体（竜）は翼の上げ下げで高さが変わるので幅で比べる
                     wid = lambda f: int(np.ptp(np.where((f[..., 3] >= ALPHA_CUT).any(0))[0])) + 1
                     r = wid(idle0) / wid(fs[0])
@@ -744,7 +785,9 @@ def convert_monsters(write: bool) -> dict:
                     region[m] = src[m]
                 anim_defs[a] = {'row': row, 'frames': len(fs), 'fps': M_FPS[a] if len(fs) > 1 else 1, 'loop': a in ('idle', 'walk')}
             key = u['key']
-            fname = key.split(':')[-1] + '.png'
+            if key.startswith('old:'):
+                continue  # 新しい絵に差し替え済み（旧絵の原画は残すが書き出さない）
+            fname = u.get('file', key.split(':')[-1] + '.png')
             entry = {'file': fname, 'frameWidth': fw, 'frameHeight': fh, 'anchorY': round((fh - 2) / fh, 4), 'scale': scale, 'animations': anim_defs, 'missing': ['aim']}
             report['units'][key] = {'name': u['name'], 'frame': [fw, fh], 'scale_from_source': round(f, 3), 'frames': {a: len(v) for a, v in frames.items()}}
             if write:

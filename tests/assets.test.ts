@@ -26,16 +26,18 @@ describe('imported sprite sheets', () => {
     }
   });
 
-  it('all imported hero classes share one frame size and scale (unified size and foot line)', () => {
-    const defs = TANK_LIST.map((t) => manifest.units?.[t.id]).filter(Boolean);
+  it('hero classes from the party sheet share one frame size and scale (unified size and foot line)', () => {
+    // 盗賊は専用のシート（特殊＝跳躍の行つき）から変換するので別の大きさ。表示倍率・足元の高さはそろえる
+    const defs = TANK_LIST.filter((t) => t.id !== 'phantom').map((t) => manifest.units?.[t.id]).filter(Boolean);
     expect(defs.length).toBeGreaterThan(0);
+    expect(manifest.units.phantom.scale).toBe(defs[0].scale);
     for (const d of defs) {
       expect([d.frameWidth, d.frameHeight, d.anchorY, d.scale]).toEqual([defs[0].frameWidth, defs[0].frameHeight, defs[0].anchorY, defs[0].scale]);
     }
   });
 
   it('monster sheets cover the goblins, orcs and the dragon boss, with a special (cast) row', () => {
-    for (const id of ['goblin_archer', 'goblin_bomber', 'goblin_shaman', 'orc_warrior', 'orc_chief', 'dragon']) {
+    for (const id of ['goblin_archer', 'goblin_bomber', 'goblin_shaman', 'orc_warrior', 'orc_chief', 'necromancer', 'dragon', 'phantom']) {
       expect(manifest.units[id], id).toBeDefined();
       expect(manifest.units[id].animations.cast.frames, id).toBeGreaterThan(1);
     }

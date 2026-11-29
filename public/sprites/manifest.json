@@ -49,7 +49,7 @@
     },
     "phantom": {
       "file": "thief.png",
-      "frameWidth": 80,
+      "frameWidth": 216,
       "frameHeight": 80,
       "anchorY": 0.975,
       "scale": 0.5,
@@ -67,9 +67,9 @@
           "loop": true
         },
         "aim": {
-          "row": 2,
-          "frames": 3,
-          "fps": 10,
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
           "loop": false
         },
         "attack": {
@@ -89,9 +89,17 @@
           "frames": 4,
           "fps": 8,
           "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 6,
+          "fps": 14,
+          "loop": false
         }
       },
-      "missing": []
+      "missing": [
+        "aim"
+      ]
     },
     "vulcan_titan": {
       "file": "alchemist.png",
@@ -371,7 +379,7 @@
     },
     "goblin_archer": {
       "file": "goblin_archer.png",
-      "frameWidth": 64,
+      "frameWidth": 128,
       "frameHeight": 64,
       "anchorY": 0.9688,
       "scale": 0.5,
@@ -396,25 +404,25 @@
         },
         "attack": {
           "row": 3,
-          "frames": 6,
+          "frames": 5,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 3,
+          "frames": 2,
           "fps": 12,
           "loop": false
         },
         "death": {
           "row": 5,
-          "frames": 4,
+          "frames": 3,
           "fps": 8,
           "loop": false
         },
         "cast": {
           "row": 6,
-          "frames": 6,
+          "frames": 5,
           "fps": 14,
           "loop": false
         }
@@ -533,9 +541,9 @@
     },
     "orc_warrior": {
       "file": "orc_warrior.png",
-      "frameWidth": 152,
-      "frameHeight": 112,
-      "anchorY": 0.9821,
+      "frameWidth": 120,
+      "frameHeight": 96,
+      "anchorY": 0.9792,
       "scale": 0.5,
       "animations": {
         "idle": {
@@ -558,25 +566,25 @@
         },
         "attack": {
           "row": 3,
-          "frames": 7,
+          "frames": 6,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 3,
+          "frames": 2,
           "fps": 12,
           "loop": false
         },
         "death": {
           "row": 5,
-          "frames": 4,
+          "frames": 3,
           "fps": 8,
           "loop": false
         },
         "cast": {
           "row": 6,
-          "frames": 7,
+          "frames": 6,
           "fps": 14,
           "loop": false
         }
@@ -641,10 +649,10 @@
     },
     "dragon": {
       "file": "dragon.png",
-      "frameWidth": 512,
-      "frameHeight": 160,
-      "anchorY": 0.9875,
-      "scale": 1.0,
+      "frameWidth": 160,
+      "frameHeight": 96,
+      "anchorY": 0.9792,
+      "scale": 2.0,
       "animations": {
         "idle": {
           "row": 0,
@@ -666,19 +674,19 @@
         },
         "attack": {
           "row": 3,
-          "frames": 4,
+          "frames": 5,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 3,
+          "frames": 2,
           "fps": 12,
           "loop": false
         },
         "death": {
           "row": 5,
-          "frames": 4,
+          "frames": 3,
           "fps": 8,
           "loop": false
         },
@@ -741,7 +749,7 @@
     },
     "necromancer": {
       "file": "necromancer.png",
-      "frameWidth": 120,
+      "frameWidth": 176,
       "frameHeight": 88,
       "anchorY": 0.9773,
       "scale": 0.5,
@@ -766,26 +774,26 @@
         },
         "attack": {
           "row": 3,
-          "frames": 8,
+          "frames": 5,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 3,
+          "frames": 2,
           "fps": 12,
           "loop": false
         },
         "death": {
           "row": 5,
-          "frames": 4,
+          "frames": 3,
           "fps": 8,
           "loop": false
         },
         "cast": {
-          "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "row": 6,
+          "frames": 6,
+          "fps": 14,
           "loop": false
         }
       },

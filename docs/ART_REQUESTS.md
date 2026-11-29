@@ -48,16 +48,19 @@ Sprite sheet, {コマ数} frames in a single horizontal row, {動き}, evenly sp
 
 新しい一覧シート（`art/source/party_sheet_v2.png`：黒背景・顔が影で目だけ光るフードの絵柄）を**参照画像として添付**し、同じ絵柄・同じ動作の並び（待機4・移動4・構え3・発動6・被弾3・撃破4）で頼んでください。
 
-### 1. 盗賊 `phantom`（今は剣士のフードを灰色にしたもの。近接職）
+### 1. （済）盗賊
 
-```
-Same art style as the reference sheet. A thief in a dark grey hood with a dark red scarf, face hidden in shadow with two glowing yellow eyes, light leather armor, holding a short dagger in each hand.
-```
-発動：`quick forward dagger stab, lunging, then back to a crouched ready pose`（近接職なので投げずに刺す動き）
+専用の絵（`thief_v2.png`）で差し替え済み。
 
-### 2. ゴブリン・オーク・竜を新しい絵柄に（任意）
+### 2. 残りの敵を新しい絵柄に：ゴブリン爆弾兵・ゴブリン呪術師・オーク族長
 
-敵はまだ前の絵柄です。新しい絵柄にそろえたい場合は、一覧シートとネクロマンサーを参照画像にして作り直してください（動作の並びは今のモンスターと同じ：待機4・移動4・攻撃6・特殊6・被弾3・撃破4）。
+ゴブリン弓兵・オーク戦士・ネクロマンサー・竜は差し替え済み。残る3体はまだ前の絵柄です。送ってもらった敵のシート（`art/source/monsters_v2.png`）を参照画像にして、同じ並び（1体につき2行：上＝待機4｜攻撃5〜6、下＝移動4｜特殊5〜6｜被弾2＋撃破3）で頼んでください。
+
+| 敵 | 外見 | 攻撃 | 特殊 |
+| --- | --- | --- | --- |
+| ゴブリン爆弾兵 | `a small green goblin with brass goggles and a sack of black bombs on the back` | `throwing a lit round bomb` | `hurling a huge barrel bomb overhead` |
+| ゴブリン呪術師 | `a small goblin shaman with a bone skull mask with feathers and a bone totem staff` | `casting a cursed green fireball` | `raising the totem as green healing light glows` |
+| オーク族長 | `an orc chieftain with a horned iron helmet, fur cape and a big war axe` | `swinging the war axe` | `roaring a war cry with fiery aura` |
 
 ---
 
