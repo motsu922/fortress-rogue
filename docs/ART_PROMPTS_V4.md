@@ -105,3 +105,83 @@ Facing right. Fully transparent background. No text, no glow, no aura, no magic 
 
 - 1キャラ1枚。ファイル名に名前を入れる（例：`knight.png`、`moon_witch.png`）。
 - 届いたら、こちらで背景抜き・コマ分け・大きさ合わせをして、まとめて差し替えます。並びが6行と違っても大丈夫です（コマ番号で指定し直します）。
+
+---
+
+# 敵キャラクター（統一版）
+
+仲間と同じ絵柄にそろえつつ、敵らしく見せるための指示文です。仲間と同じく**全員を同じ共通スタイル＋同じ参照画像**で作ります。
+
+## 6. 敵の統一ルール
+
+| 項目 | 決まり |
+| --- | --- |
+| 参照画像 | **2枚を毎回添付**：`flower_fairy_v2.png`（絵柄・線・塗りの基準）＋ `orc_chief_v2.png`（モンスターの描き込みの基準） |
+| 頭身 | 仲間より少しリアル寄り（ゴブリン2.5頭身・オーク3頭身・大型ボスは自由） |
+| 目 | 黄色か赤の光る目（白目なし）で、敵とひと目で分かるように |
+| 大きさ | 仲間の身長150ドットを基準に、ゴブリン110・ネクロマンサー160・オーク戦士170・オーク族長185 |
+| 色 | 仲間より少し暗め・濁った色（緑・茶・紫・暗い赤）。金のアクセントは族長・ボスだけ |
+| ほかの決まり | 仲間と同じ（右向き・透明背景・エフェクトを描かない・コマの間を空ける・足の高さをそろえる） |
+
+## 7. 敵の共通プロンプト（`{外見}` `{攻撃}` `{特殊}` `{身長}` を差し替え）
+
+```
+16-bit pixel art sprite sheet for a 2D fantasy game, exactly the same art style, outline and shading as the attached reference images (cute chibi style, but this is a menacing monster enemy).
+Monster: {外見}
+About {身長} pixels tall, glowing eyes, dark purple-black 1-pixel outline, light from the upper left, 2-3 shading tones, slightly darker and dirtier colors than the heroes.
+Facing right. Fully transparent background. No text, no glow, no aura, no magic effects, no projectiles, no motion trails. Frames evenly spaced with empty space between them, feet on the same baseline in every frame.
+6 rows:
+1) 4 frames idle
+2) 6 frames walk cycle
+3) 7 frames attack: {攻撃}
+4) 7 frames special move: {特殊}
+5) 3 frames hurt
+6) 5 frames defeat (falling and lying on the ground)
+```
+
+## 8. 敵一覧
+
+| 敵 | {身長} | {外見} | {攻撃} | {特殊} |
+| --- | --- | --- | --- | --- |
+| ゴブリン弓兵 `goblin_archer` | 110 | `a small green goblin archer with big pointed ears, red hood, ragged leather, crude short bow` | `drawing the short bow and shooting` | `aiming high and shooting several arrows in a row` |
+| ゴブリン爆弾兵 `goblin_bomber` | 110 | `a small green goblin with brass goggles, leather cap, red bandana, a big sack of black bombs on the back` | `lighting a round bomb and throwing it` | `lifting a big barrel bomb over the head and hurling it` |
+| ゴブリン呪術師 `goblin_shaman` | 110 | `a small goblin shaman wearing a big bone skull mask with red feathers, bone necklace, bone totem staff` | `swinging the totem staff to throw a curse` | `raising the totem staff with both hands to heal allies` |
+| ネクロマンサー `necromancer` | 160 | `a hooded necromancer in tattered purple robes, pale skull-like face, staff topped with a large skull` | `pointing the skull staff forward to fire a curse` | `raising both arms to call lightning from the dead` |
+| オーク戦士 `orc_warrior` | 170 | `a muscular green orc warrior with tusks, red mohawk, spiked iron shoulder pad, leather harness, big battle axe` | `throwing the battle axe forward` | `lifting the axe high and slamming it into the ground` |
+| オーク族長 `orc_chief` | 185 | `an orc chieftain with a horned iron helmet, white fur cape, red cloth, skull belt, huge double-bladed axe` | `a heavy overhead axe swing` | `roaring a war cry with both fists raised` |
+
+### 大型ボス（動かないので「歩く」の行の代わりに「威嚇」）
+
+ボスは仲間の3〜4倍の大きさです。並びは次の5行にしてください。
+
+```
+5 rows:
+1) 4 frames idle
+2) 4 frames intimidating roar
+3) 7 frames attack: {攻撃}
+4) 7 frames special move: {特殊}
+5) 3 frames hurt, then 4 frames defeat (collapsing)
+```
+
+| ボス | 大きさ | {外見} | {攻撃} | {特殊} |
+| --- | --- | --- | --- | --- |
+| 紫晶竜 `dragon` | 横幅 450 | `a giant purple amethyst dragon with bronze horns and spikes, large membrane wings, glowing violet crystal in the chest` | `rearing back and breathing (mouth wide open, no fire drawn)` | `spreading the wings and stomping the ground` |
+| 単眼の巨人 `cyclops` | 身長 400 | `a giant one-eyed cyclops in rusty spiked armor, tattered war banner on the back, skull belt, huge spiked club` | `smashing the spiked club down` | `beating its chest and roaring` |
+| 水晶ゴーレム `golem` | 身長 380 | `a giant stone golem made of purple rocks with large cyan crystals growing from the shoulders and back, glowing cyan core in the chest` | `a heavy downward punch into the ground` | `thrusting both fists forward` |
+| ヒュドラ `hydra` | 横幅 420 | `a giant three-headed hydra with mossy green scales, long necks, sharp teeth, heavy tail` | `the three heads lunging forward to bite one after another` | `all three heads rearing back and spitting (mouths wide open, no liquid drawn)` |
+
+### 追加候補の敵（今はいない。作れば追加できる）
+
+| 敵 | {身長} | {外見} | {攻撃} | {特殊} |
+| --- | --- | --- | --- | --- |
+| スケルトン兵 | 140 | `a skeleton soldier with a rusty helmet, cracked round shield and a notched sword` | `a sword slash` | `raising the shield and rattling the bones` |
+| コウモリ（飛行） | 80 | `a giant purple bat with red eyes and torn wings, flying pose` | `diving forward to bite` | `screeching with wings spread` |
+| スライム | 90 | `a big green slime with a cute but evil face, a small crown on top` | `jumping forward and splashing` | `splitting into two smaller slimes` |
+| ダークエルフの弓兵 | 150 | `a dark elf archer with grey skin, white hair, black leather armor, black recurve bow` | `drawing the bow and shooting` | `shooting an arrow straight up into the sky` |
+| ゴブリン槍兵 | 110 | `a small green goblin with a wooden spear and a pot helmet` | `a quick spear thrust` | `charging forward with the spear` |
+
+## 9. 作る順番（敵）
+
+1. よく出てくる順：ゴブリン弓兵 → オーク戦士 → ゴブリン爆弾兵 → ゴブリン呪術師 → オーク族長 → ネクロマンサー
+2. 大型ボス4体
+3. 追加候補（作ったものから敵として登録）
