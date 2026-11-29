@@ -118,6 +118,12 @@ export const LEVEL_HP = 0.005;
 export const SKILL_STEP = 0.08;
 const REALTIME_HIDE_SECONDS = 2.5;
 /** ジャンプの強さ（0〜100）→ 初速の倍率。指定なしは全力。弱くても低すぎない（0.55〜1） */
+export function hookRange(def: TankDef): number {
+  return HOOK.RANGE * (def.hookRangeMult ?? 1);
+}
+export function hookTurnCost(def: TankDef): number {
+  return Math.round(HOOK.TURN_COST * (def.hookCostMult ?? 1));
+}
 export function jumpScale(power?: number): number {
   if (power === undefined) return 1;
   return 0.55 + 0.45 * Math.max(0, Math.min(100, power)) / 100;
@@ -439,8 +445,8 @@ export class Battle {
       }
       case 'hook':
         // フック：歩ける距離を少し使う（刺さったときだけ）
-        if (def.flying || t.hook || def.moveRange - t.moveUsed < HOOK.TURN_COST) return false;
-        if (this.startHook(t, cmd.x, cmd.y)) t.moveUsed += HOOK.TURN_COST;
+        if (def.flying || t.hook || def.moveRange - t.moveUsed < hookTurnCost(def)) return false;
+        if (this.startHook(t, cmd.x, cmd.y)) t.moveUsed += hookTurnCost(def);
         break;
       case 'endTurn':
         this.moveInput = 0;
@@ -499,7 +505,7 @@ export class Battle {
       case 'hook':
         if (def.flying || t.hook || stunned || (t.hookCd ?? 0) > 0) return false;
         this.startHook(t, cmd.x, cmd.y);
-        t.hookCd = HOOK.COOLDOWN;
+        t.hookCd = HOOK.COOLDOWN * (this.defOf(t).hookCostMult ?? 1);
         break;
       case 'endTurn':
         return false;
@@ -651,9 +657,10 @@ export class Battle {
     dx /= n;
     dy /= n;
     let hit = false;
-    let ax = ox + dx * HOOK.RANGE;
-    let ay = oy + dy * HOOK.RANGE;
-    for (let d = 2; d <= HOOK.RANGE; d += 1) {
+    const range = hookRange(def);
+    let ax = ox + dx * range;
+    let ay = oy + dy * range;
+    for (let d = 2; d <= range; d += 1) {
       const x = ox + dx * d;
       const y = oy + dy * d;
       if (this.terrain.isSolid(Math.floor(x), Math.floor(y))) {
@@ -960,7 +967,8 @@ export class Battle {
 
   /** 修理・鼓舞・防壁の効果（味方＝発射者と同じチーム） */
   private applySupport(owner: TankState, wh: WarheadDef, x: number, y: number, weaponId?: WeaponId): void {
-    const k = this.skillPower(owner, weaponId);
+    // スキルレベルと装備（回復・強化の量）
+    const k = this.skillPower(owner, weaponId) * (this.defOf(owner).supportMult ?? 1);
     const near = (t: TankState, r: number) => Math.hypot(t.x - x, t.y - 8 - y) <= r;
     if (wh.heal) {
       for (const t of this.tanks) {

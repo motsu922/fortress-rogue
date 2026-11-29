@@ -75,6 +75,17 @@ export interface TankDef {
   windScale?: number;
   /** 弱点精密命中の倍率加算（パイロット補正用、既定0） */
   weakPointBonus?: number;
+  // ---- 装備品で付く、操作・性能の効果 ----
+  /** フックの届く距離の倍率 */
+  hookRangeMult?: number;
+  /** フックの消費（ターン制は使う移動力、リアルタイムはクールタイム）の倍率。小さいほど多く使える */
+  hookCostMult?: number;
+  /** 狙っている間に見える予測の矢印の長さの倍率 */
+  guideMult?: number;
+  /** 照準の自動補正：放つ時、この角度（度）の範囲で敵に当たる向きへ寄せる */
+  aimAssistDeg?: number;
+  /** 回復・強化（バフ）の量の倍率 */
+  supportMult?: number;
   /** 機体固有の特性（性能の個性） */
   trait: { name: string; text: string };
   /** 余波・かすりで受けるダメージ倍率 */

@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { blend } from '../rendering/blend';
 import { audio } from '../audio/audio';
 import { simulateShot, spawnShot } from '../combat/shot';
-import { Battle, PLAYER_TEAM, barrelGeometry } from '../core/battle';
+import { Battle, PLAYER_TEAM, barrelGeometry, hookRange, hookTurnCost } from '../core/battle';
 import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/types';
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
 import { BOSS_STAGE, STAGES, getStage } from '../data/stages';
@@ -19,7 +19,6 @@ import { Effects } from '../effects/effects';
 import { TerrainPainter } from '../rendering/terrainRenderer';
 import { FX_ATLAS, UNIT_SCALE } from '../rendering/sprites';
 import { RealtimeAi } from './realtimeAi';
-import { HOOK } from '../data/realtime';
 import { effectSheet, projectileImage } from '../rendering/spriteSheets';
 import { TankView } from '../rendering/tankView';
 import { Material } from '../terrain/terrain';
@@ -266,7 +265,8 @@ export class BattleScene extends Phaser.Scene {
     if (!this.isPlayerTurn || !a || !this.canHook) return;
     this.cmdMove(0);
     const oy = a.y - this.battle.defOf(a).hitbox.h * 0.6;
-    this.battle.apply({ type: 'hook', x: a.x + ux * HOOK.RANGE, y: oy + uy * HOOK.RANGE });
+    const range = hookRange(this.battle.defOf(a));
+    this.battle.apply({ type: 'hook', x: a.x + ux * range, y: oy + uy * range });
   }
   /** 右のパッドで決めた向き（-1/0/1）と強さ（0〜100）で跳ぶ */
   cmdJumpAim(dir: -1 | 0 | 1, power: number) {
@@ -285,7 +285,7 @@ export class BattleScene extends Phaser.Scene {
     const a = this.battle.active;
     if (!a || !this.isPlayerTurn || a.hook || this.battle.defOf(a).flying) return false;
     if (this.battle.realtime) return (a.hookCd ?? 0) <= 0;
-    return this.battle.defOf(a).moveRange - a.moveUsed >= HOOK.TURN_COST;
+    return this.battle.defOf(a).moveRange - a.moveUsed >= hookTurnCost(this.battle.defOf(a));
   }
 
   // ---------- 入力（HUD/キーボードから） ----------
@@ -388,6 +388,7 @@ export class BattleScene extends Phaser.Scene {
     const before = this.aimBefore;
     this.aimBefore = null;
     if (fire && this.isPlayerTurn && Math.hypot(d.sx - d.x, d.sy - d.y) >= BattleScene.DRAW_CANCEL_PX) {
+      this.applyAimAssist();
       this.cmdFire();
       return;
     }
@@ -399,6 +400,52 @@ export class BattleScene extends Phaser.Scene {
       if (a.power !== before.power) this.battle.apply({ type: 'power', power: before.power });
     }
     if (fire || before) this.events.emit('aimCancel');
+  }
+
+  /**
+   * 照準の自動補正（装備）：放つ直前、今の角度から ±aimAssistDeg の範囲で、敵に当たる角度
+   * （無ければ着弾点が敵にいちばん近い角度）へ寄せる。補正は 'aim' コマンドとして記録されるのでリプレイできる。
+   */
+  applyAimAssist(): 'hit' | 'near' | 'none' {
+    const b = this.battle;
+    const a = b.active;
+    if (!a) return 'none';
+    const def = b.defOf(a);
+    const deg = def.aimAssistDeg ?? 0;
+    const w = WEAPONS[a.weaponId];
+    if (deg <= 0 || w.melee || w.leap || w.guard) return 'none';
+    const foes = b.tanks.filter((t) => t.alive && t.team !== a.team);
+    if (foes.length === 0) return 'none';
+    const geo = barrelGeometry(a);
+    // 角度ごとに試し撃ち（AIと同じ弾道計算）：敵へのダメージ（直撃・爆風）と、外れた時の着弾点と敵の距離
+    const trial = (angle: number) => {
+      let pid = 1;
+      const p = spawnShot(w, geo.muzzleX, geo.muzzleY, angle, a.power, a.facing, a.id, def.windScale ?? 1, () => pid++);
+      const r = simulateShot(b.env(), p, false);
+      let dmg = 0;
+      let dist = Infinity;
+      for (const im of r.impacts) {
+        for (const f of foes) {
+          dmg += b.hitFor(a, f, im.x, im.y, im.tankId, im.warhead)?.damage ?? 0;
+          dist = Math.min(dist, Math.hypot(im.x - f.x, im.y - (f.y - b.defOf(f).hitbox.h / 2)));
+        }
+      }
+      return { dmg, dist };
+    };
+    const base = trial(a.angle);
+    let best = { angle: a.angle, ...base };
+    for (let k = 0.5; k <= deg + 1e-9; k += 0.5) {
+      for (const ang of [a.angle - k, a.angle + k]) {
+        if (ang < ANGLE_MIN || ang > ANGLE_MAX) continue;
+        const t = trial(ang);
+        // 当たるならダメージの大きい方、当たらないなら着弾点が敵に近い方（少しでも良い時だけ動かす）
+        const better = t.dmg > best.dmg || (best.dmg === 0 && t.dmg === 0 && t.dist < best.dist - 4);
+        if (better) best = { angle: ang, ...t };
+      }
+    }
+    const bestAngle = best.angle;
+    if (bestAngle !== a.angle) b.apply({ type: 'aim', angle: bestAngle });
+    return best.dmg > 0 ? 'hit' : bestAngle !== a.angle ? 'near' : 'none';
   }
 
   /** 「放つ」ボタン・Spaceキー：今の狙いのまま放つ */
@@ -682,7 +729,9 @@ export class BattleScene extends Phaser.Scene {
     }
     for (const path of this.predictionPaths.slice(0, full ? undefined : 1)) {
       // 引っぱり中は出だしだけ（約3割）。暗い縁どりの上に、くっきりした金の破線
-      const n = full ? path.length : Math.min(path.length, Math.max(8, Math.floor(path.length * 0.3)));
+      // 見える長さ：ふだんは出だしの3割、装備（遠見）で長くなる
+      const frac = Math.min(1, 0.3 * (this.battle.defOf(a).guideMult ?? 1));
+      const n = full ? path.length : Math.min(path.length, Math.max(8, Math.floor(path.length * frac)));
       if (n < 2) continue;
       const dash = 6;
       const gap = 3;

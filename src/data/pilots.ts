@@ -2,7 +2,7 @@ import type { Rarity } from './tanks';
 
 export type PilotId = 'hal' | 'mina' | 'gou' | 'sora' | 'rei' | 'kagura' | 'jin' | 'artemis' | 'crow' | 'elena';
 
-/** 装備品による能力補正（いずれも控えめな値。腕前を上回らない範囲） */
+/** 装備品の効果：能力の補正は控えめに、主に操作や性能（フック・予測線・照準補正・回復量など）に効く */
 export interface PilotMods {
   hpMult?: number;
   firepowerMult?: number;
@@ -11,6 +11,11 @@ export interface PilotMods {
   craterMult?: number;
   windScale?: number; // 自弾が受ける風の影響（1未満で軽減）
   weakPointBonus?: number; // 弱点精密命中の倍率加算
+  hookRangeMult?: number;
+  hookCostMult?: number;
+  guideMult?: number;
+  aimAssistDeg?: number;
+  supportMult?: number;
 }
 
 /** 装備品アイコン（ドット絵）の生成パラメータ */
@@ -48,9 +53,9 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     title: '靴',
     rarity: 'R',
     skillName: '健脚',
-    skillText: '移動力 +6%',
-    quote: '幾千の街道を歩いた革靴。足取りが軽くなる。',
-    mods: { moveRangeMult: 1.06 },
+    skillText: '移動エネルギー +25%（歩ける距離が伸びる）',
+    quote: '幾千の街道を歩いた革靴。どこまでも歩いて行ける。',
+    mods: { moveRangeMult: 1.25 },
     icon: { kind: 'boots', main: '#8a5a32', gem: '#e0b060' },
   },
   mina: {
@@ -59,9 +64,9 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     title: '指輪',
     rarity: 'R',
     skillName: '小さな守護',
-    skillText: 'HP +6%',
+    skillText: '最大HP +10%',
     quote: '母の形見の銀の指輪。小さな加護が宿る。',
-    mods: { hpMult: 1.06 },
+    mods: { hpMult: 1.1 },
     icon: { kind: 'ring', main: '#c8ccd8', gem: '#4dfcff' },
   },
   gou: {
@@ -70,20 +75,20 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     title: '腕輪',
     rarity: 'R',
     skillName: '剛力',
-    skillText: '攻撃力 +4%',
+    skillText: '攻撃力 +8%',
     quote: '巨人族の鍛冶が打った鉄の腕輪。',
-    mods: { firepowerMult: 1.04 },
+    mods: { firepowerMult: 1.08 },
     icon: { kind: 'bracelet', main: '#8a8a9a', gem: '#ff5a3d' },
   },
   sora: {
     id: 'sora',
-    name: '風読みの羽根',
+    name: '遠見の羽根',
     title: '髪飾り',
     rarity: 'R',
-    skillName: '風読み',
-    skillText: '自分の攻撃が受ける風の影響 -15%',
-    quote: '風の精が落とした白い羽根。風の流れが見える。',
-    mods: { windScale: 0.85 },
+    skillName: '遠見',
+    skillText: '狙う時の予測の矢印が2倍の長さで見える',
+    quote: '風の精が落とした白い羽根。弾の行く先が少し先まで見える。',
+    mods: { guideMult: 2 },
     icon: { kind: 'feather', main: '#eaf4ff', gem: '#7ad8ff' },
   },
   rei: {
@@ -91,10 +96,10 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     name: '鷹眼のサークレット',
     title: '額冠',
     rarity: 'SR',
-    skillName: '急所射抜き',
-    skillText: '弱点（頭）への精密命中の倍率 +0.2',
+    skillName: '弱点特効',
+    skillText: '弱点（頭）に当てた時の倍率 +0.4',
     quote: '鷹匠の一族に伝わる額冠。遠くの急所が浮かび上がる。',
-    mods: { weakPointBonus: 0.2 },
+    mods: { weakPointBonus: 0.4 },
     icon: { kind: 'circlet', main: '#e0b040', gem: '#ff4d6a' },
   },
   kagura: {
@@ -102,21 +107,21 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     name: '爆炎の宝珠',
     title: '宝珠',
     rarity: 'SR',
-    skillName: '爆炎',
-    skillText: '破壊力 +20%',
+    skillName: '大地砕き',
+    skillText: '地形を壊す力 +35%',
     quote: '火山の奥で生まれた宝珠。触れた大地が弾け飛ぶ。',
-    mods: { craterMult: 1.2 },
+    mods: { craterMult: 1.35 },
     icon: { kind: 'orb', main: '#ff6a2a', gem: '#ffe14d' },
   },
   jin: {
     id: 'jin',
-    name: '疾風のマント',
-    title: '外套',
+    name: '軽業の手袋',
+    title: '手袋',
     rarity: 'SR',
-    skillName: '電光石火',
-    skillText: '待ち時間 -5%',
-    quote: '風を織り込んだ緑のマント。次の一手が早くなる。',
-    mods: { delayMult: 0.95 },
+    skillName: '軽業',
+    skillText: 'フックの消費が半分（ターン制は2倍の回数、リアルタイムは早く撃てる）',
+    quote: '曲芸師の手袋。ロープを何度でも投げられる。',
+    mods: { hookCostMult: 0.5 },
     icon: { kind: 'cloak', main: '#3a9a5a', gem: '#b0ffc0' },
   },
   artemis: {
@@ -125,9 +130,9 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     title: '首飾り',
     rarity: 'SSR',
     skillName: '必中の加護',
-    skillText: '攻撃力 +5% / 弱点倍率 +0.15',
-    quote: '月の女神が狩人に授けたと伝わる首飾り。',
-    mods: { firepowerMult: 1.05, weakPointBonus: 0.15 },
+    skillText: '照準の自動補正：放つ時、±4°の範囲で敵に当たる向きへ寄せる',
+    quote: '月の女神が狩人に授けたと伝わる首飾り。矢は自ら獲物を探す。',
+    mods: { aimAssistDeg: 4 },
     icon: { kind: 'necklace', main: '#f0d060', gem: '#c8e8ff' },
   },
   crow: {
@@ -136,9 +141,9 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     title: '外套',
     rarity: 'SSR',
     skillName: '影渡り',
-    skillText: '待ち時間 -6% / 移動力 +12%',
-    quote: '夜を縫い合わせた漆黒の外套。影から影へ渡る。',
-    mods: { delayMult: 0.94, moveRangeMult: 1.12 },
+    skillText: 'フックの届く距離 +60%',
+    quote: '夜を縫い合わせた漆黒の外套。遠くの影へ一息に渡る。',
+    mods: { hookRangeMult: 1.6 },
     icon: { kind: 'cloak', main: '#24243a', gem: '#ff4d8a' },
   },
   elena: {
@@ -146,10 +151,10 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     name: '賢者の護符',
     title: '護符',
     rarity: 'SSR',
-    skillName: '賢者の知恵',
-    skillText: 'HP +7% / 破壊力 +12% / 風 -10%',
-    quote: '大賢者が晩年に刻んだ護符。三つの加護を宿す。',
-    mods: { hpMult: 1.07, craterMult: 1.12, windScale: 0.9 },
+    skillName: '癒しの智慧',
+    skillText: '回復・強化（バフ）の量 +30%',
+    quote: '大賢者が晩年に刻んだ護符。祈りの力を強める。',
+    mods: { supportMult: 1.3 },
     icon: { kind: 'amulet', main: '#7a40d0', gem: '#40f0a0' },
   },
 };

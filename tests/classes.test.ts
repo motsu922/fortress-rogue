@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { Battle } from '../src/core/battle';
+import { Battle, hookRange, hookTurnCost } from '../src/core/battle';
 import type { BattleSetup } from '../src/core/types';
 import { FIXED_DT } from '../src/data/balance';
 import { TANKS } from '../src/data/tanks';
+import type { TankId } from '../src/data/tanks';
+import type { PilotId } from '../src/data/pilots';
 import { WEAPONS } from '../src/data/weapons';
 import { simulateShot, spawnShot } from '../src/combat/shot';
 import { STAR_MAX, addUnit, newSave, sanitizeSave, starLabel } from '../src/meta/collection';
@@ -276,5 +278,27 @@ describe('成長（個体ごとのレベル・星・スキルポイント）', (
     // 前の版（★1始まり）の個体データは、覚醒の回数を保って初期星へ
     const old = sanitizeSave({ units: [{ uid: 'u1', tank: 'star_princess', xp: 0, stars: 2, skills: {} }] });
     expect(old.units.find((u) => u.uid === 'u1')!.stars).toBe(6);
+  });
+});
+
+describe('装備品：操作・性能に効く効果', () => {
+  const mk = (tankId: TankId, pilotId?: PilotId) =>
+    new Battle({ seed: 5, stageId: 'canyon', mode: 'vsAi', units: [{ tankId, team: 0, controller: 'human', name: 'P', pilotId }, { tankId: 'orc_warrior', team: 1, controller: 'dummy', name: 'E' }] });
+  it('フック：消費が半分・届く距離が伸びる', () => {
+    const plain = mk('storm');
+    const glove = mk('storm', 'jin');
+    expect(hookTurnCost(glove.defOf(glove.tanks[0]))).toBe(hookTurnCost(plain.defOf(plain.tanks[0])) / 2);
+    const far = mk('storm', 'crow');
+    expect(hookRange(far.defOf(far.tanks[0]))).toBeCloseTo(hookRange(plain.defOf(plain.tanks[0])) * 1.6);
+  });
+  it('回復量が増える', () => {
+    const heal = (pilotId?: PilotId) => {
+      const b = mk('medic', pilotId);
+      const me = b.tanks[0];
+      me.hp = 100;
+      (b as unknown as { applySupport: (o: unknown, w: unknown, x: number, y: number, id: string) => void }).applySupport(me, WEAPONS.repair.warhead, me.x, me.y - 8, 'repair');
+      return me.hp - 100;
+    };
+    expect(heal('elena')).toBe(Math.round(heal() * 1.3));
   });
 });

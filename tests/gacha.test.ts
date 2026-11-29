@@ -96,10 +96,14 @@ describe('gacha', () => {
 describe('loadout', () => {
   it('pilot modifiers stay modest and apply to the effective tank', () => {
     const d = effectiveTankDef('storm', 'gou');
-    expect(d.firepower).toBeCloseTo(TANKS.storm.firepower * 1.04);
-    const e = effectiveTankDef('phantom', 'crow', 4, 4);
-    expect(e.delayMult).toBeCloseTo(TANKS.phantom.delayMult * 0.94);
-    expect(e.moveRange).toBe(Math.round(TANKS.phantom.moveRange * 1.12));
+    expect(d.firepower).toBeCloseTo(TANKS.storm.firepower * 1.08);
+    // 操作・性能に効く効果
+    expect(effectiveTankDef('phantom', 'crow').hookRangeMult).toBeCloseTo(1.6);
+    expect(effectiveTankDef('phantom', 'jin').hookCostMult).toBeCloseTo(0.5);
+    expect(effectiveTankDef('storm', 'sora').guideMult).toBe(2);
+    expect(effectiveTankDef('storm', 'artemis').aimAssistDeg).toBe(4);
+    expect(effectiveTankDef('medic', 'elena').supportMult).toBeCloseTo(1.3);
+    expect(effectiveTankDef('storm', 'hal').moveRange).toBe(Math.round(TANKS.storm.moveRange * 1.25));
     for (const p of Object.values(PILOTS)) {
       const m = p.mods;
       expect(m.hpMult ?? 1).toBeLessThanOrEqual(1.1);
@@ -121,8 +125,8 @@ describe('loadout', () => {
     const a = new Battle(setup('rei'));
     const b = new Battle(setup('rei'));
     expect(a.stateHash()).toBe(b.stateHash());
-    // 弓使いは弱点の補正を持たない（職業の再定義）。装備の +0.2 だけが加わる
-    expect(a.hitTableFor(a.tanks[0]).weakPoint).toBeCloseTo(1.7);
+    // 弓使いは弱点の補正を持たない（職業の再定義）。装備の +0.4 だけが加わる
+    expect(a.hitTableFor(a.tanks[0]).weakPoint).toBeCloseTo(1.9);
     expect(new Battle(setup()).hitTableFor(a.tanks[0]).weakPoint).toBeCloseTo(1.5);
 
 

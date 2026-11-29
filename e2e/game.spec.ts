@@ -203,7 +203,8 @@ test('編成：入手済みの職業と装備で出陣でき、補正が戦闘�
   expect(info.enemies).toBe(3);
   expect(info.tank).toBe('phantom');
   expect(info.pilot).toBe('crow');
-  expect(info.delayMult).toBeCloseTo(0.8 * 0.94);
+  expect(info.delayMult).toBeCloseTo(0.8); // 装備は待ち時間を変えない（操作に効く効果へ）
+  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.defOf((window as unknown as { __battleScene: any }).__battleScene.battle.tanks.filter((t: any) => t.team === 0)[1]).hookRangeMult)).toBeCloseTo(1.6);
   expect(info.width).toBeGreaterThan(1200); // チーム戦は広いフィールド
 });
 

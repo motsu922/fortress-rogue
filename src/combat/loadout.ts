@@ -24,5 +24,10 @@ export function effectiveTankDef(tankId: TankId, pilotId?: PilotId, tankLimitBre
     craterMult: base.craterMult * (m.craterMult ?? 1),
     windScale: (base.windScale ?? 1) * (m.windScale ?? 1),
     weakPointBonus: (base.weakPointBonus ?? 0) + (m.weakPointBonus ?? 0),
+    hookRangeMult: (base.hookRangeMult ?? 1) * (m.hookRangeMult ?? 1),
+    hookCostMult: (base.hookCostMult ?? 1) * (m.hookCostMult ?? 1),
+    guideMult: (base.guideMult ?? 1) * (m.guideMult ?? 1),
+    aimAssistDeg: (base.aimAssistDeg ?? 0) + (m.aimAssistDeg ?? 0),
+    supportMult: (base.supportMult ?? 1) * (m.supportMult ?? 1),
   };
 }
