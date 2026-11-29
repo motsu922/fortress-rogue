@@ -27,18 +27,9 @@
 
 ## ★A. いちばん効果が大きいもの
 
-### A1. 残りの敵2体（前の絵柄のまま浮いている）※オーク族長は差し替え済み　ゲーム側の対応：不要
+### A1. （済）敵の差し替え
 
-`monsters_v2.png` を添付し、同じ並び（**1体につき2行**：上＝待機4｜攻撃5〜6、下＝移動4｜特殊5〜6｜被弾2＋撃破3）で。
-
-```
-Same art style and layout as the reference sheet. Sprite sheet of {敵}, two rows: top row = 4 idle frames, then 6 attack frames ({攻撃}); bottom row = 4 walk frames, then 6 special frames ({特殊}), then 2 hurt frames and 3 defeat frames. Facing right, transparent background, frames evenly spaced.
-```
-
-| 敵 | {敵} | {攻撃} | {特殊} |
-| --- | --- | --- | --- |
-| ゴブリン爆弾兵 | `a small green goblin with brass goggles and a sack of black bombs on its back` | `throwing a lit round bomb` | `hurling a huge barrel bomb overhead` |
-| ゴブリン呪術師 | `a small goblin shaman with a bone skull mask with feathers and a bone totem staff` | `casting a cursed green fireball` | `raising the totem as green healing light glows` |
+敵はすべて新しい絵柄になりました。
 
 ### A2. 背景（今はコードで描いた単純な雲・岩）　ゲーム側の対応：**要**
 
@@ -174,7 +165,11 @@ Same art style and layout as the reference sheet. Sprite sheet of {敵}, two row
 
 - トロール・グリフィン・忍者：廃止済み。
 - 歩兵（ゴブリン槍兵）・スケルトン魔導士：使う場面がない。
-- 8職業・盗賊・ゴブリン弓兵・オーク戦士・ネクロマンサー・竜：新しい絵で差し替え済み。
+- 全職業・全敵（ゴブリン3種・オーク2種・ネクロマンサー・竜）：新しい絵で差し替え済み。
+
+### 送るときの注意（背景）
+
+今回のゴブリン2体のように、背景に白い市松模様が「絵として」描き込まれた画像（本当は透明ではない）でも、こちらで抜けます（`tools/sprites/remove_checker.py`）。ただし、キャラの輪郭が白っぽい所は一緒に消えることがあるので、できれば本当に透明な PNG で。
 
 ---
 

@@ -62,8 +62,8 @@
 | オーク戦士 `orc_warrior` | ✅4 | ✅4 | ✅6 | ✅6 | ✅2 | ✅3 | **新しい絵柄** monsters_v2.png |
 | ネクロマンサー `necromancer` | ✅4 | ✅4 | ✅5 | ✅6 | ✅2 | ✅3 | **新しい絵柄** monsters_v2.png |
 | 紫晶竜（ボス）`dragon` | ✅4 | ✅4 | ✅5 | ✅6 | ✅2 | ✅3 | **新しい絵柄** monsters_v2.png（表示倍率2.0で横幅240） |
-| ゴブリン爆弾兵 `goblin_bomber` | ✅4 | ✅4 | ✅6 | ✅6 | ✅3 | ✅4 | 前の絵柄（monsters_goblins.png） |
-| ゴブリン呪術師 `goblin_shaman` | ✅4 | ✅4 | ✅6 | ✅6 | ✅3 | ✅4 | 前の絵柄 |
+| ゴブリン爆弾兵 `goblin_bomber` | ✅4 | ✅4 | ✅7 | ✅5 | ✅2 | ✅3 | **新しい絵柄** goblin_bomber_v2.png（白い市松模様の背景を remove_checker.py で抜いた） |
+| ゴブリン呪術師 `goblin_shaman` | ✅4 | ✅4 | ✅7 | ✅5 | ✅2 | ✅4 | **新しい絵柄** goblin_shaman_v2.png（同上） |
 | オーク族長 `orc_chief` | ✅4 | ✅4 | ✅7 | ✅6 | ✅2 | ✅3 | **新しい絵柄** orc_chief_v2.png（2行目は1.16倍して待機の大きさにそろえた。変換ツールの `layout: 'indexed'`） |
 
 - monsters_v2.png は1体につき2行（上：待機4｜攻撃｜別ポーズ（未使用）、下：移動4｜特殊｜被弾2＋撃破3）。変換ツールの `layout: 'pairs'`。

@@ -585,8 +585,8 @@ MONSTER_SHEETS = [
         'columns': [90, 442, 778, 1145, 1536],  # 体ごとの横の範囲（境目のx）
         'units': [
             {'key': 'old:goblin_archer', 'name': 'ゴブリン弓兵（旧絵・新しい絵に差し替え済み）', 'target': {'h': 27}},
-            {'key': 'goblin_bomber', 'name': 'ゴブリン爆弾兵', 'target': {'h': 27}},
-            {'key': 'goblin_shaman', 'name': 'ゴブリン呪術師', 'target': {'h': 27}},
+            {'key': 'old:goblin_bomber', 'name': 'ゴブリン爆弾兵（旧絵）', 'target': {'h': 27}},
+            {'key': 'old:goblin_shaman', 'name': 'ゴブリン呪術師（旧絵）', 'target': {'h': 27}},
             {'key': 'extra:goblin_spearman', 'name': 'ゴブリン槍兵（歩兵の廃止により未使用）', 'target': {'h': 27}},
         ],
         'rows': [('idle', [4, 4, 4, 4]), ('walk', [4, 4, 4, 4]), ('attack', [6, 6, 6, 6]), ('cast', [6, 6, 6, 6]), ('hit', [3, 3, 3, 3]), ('death', [4, 4, 4, 4])],
@@ -634,6 +634,29 @@ MONSTER_SHEETS = [
             'pick': {'idle': (0, [0, 1, 2, 3]), 'attack': (0, [4, 5, 6, 7, 8, 9, 10]), 'walk': (1, [0, 1, 2, 3]),
                      'cast': (1, [4, 5, 6, 7, 8, 9]), 'hit': (1, [9, 10]), 'death': (1, [11, 12, 13])},
             'scale_rows': {1: 'walk'},
+        }],
+    },
+    # 白い市松模様が描き込まれた原画は tools/sprites/remove_checker.py で背景を抜いてから使う（*_raw.png → *.png）
+    {
+        'file': 'goblin_bomber_v2.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'goblin_bomber', 'name': 'ゴブリン爆弾兵', 'target': {'h': 27},
+            'rows': [11, 14],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'attack': (0, [4, 5, 6, 7, 8, 9, 10]), 'walk': (1, [0, 1, 2, 3]),
+                     'cast': (1, [4, 5, 6, 7, 8]), 'hit': (1, [9, 10]), 'death': (1, [11, 12, 13])},
+        }],
+    },
+    {
+        'file': 'goblin_shaman_v2.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'goblin_shaman', 'name': 'ゴブリン呪術師', 'target': {'h': 27},
+            'rows': [14, 15],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'attack': (0, [4, 5, 6, 7, 8, 9, 10]), 'walk': (1, [0, 1, 2, 3]),
+                     'cast': (1, [4, 5, 6, 7, 8]), 'hit': (1, [9, 10]), 'death': (1, [11, 12, 13, 14])},
         }],
     },
     # 盗賊（仲間の職業だが、特殊＝跳躍の行があるのでモンスターと同じ形式で変換する）

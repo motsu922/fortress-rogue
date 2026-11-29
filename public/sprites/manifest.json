@@ -433,9 +433,9 @@
     },
     "goblin_bomber": {
       "file": "goblin_bomber.png",
-      "frameWidth": 80,
-      "frameHeight": 64,
-      "anchorY": 0.9688,
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "anchorY": 0.9792,
       "scale": 0.5,
       "animations": {
         "idle": {
@@ -458,25 +458,25 @@
         },
         "attack": {
           "row": 3,
-          "frames": 6,
+          "frames": 7,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 3,
+          "frames": 2,
           "fps": 12,
           "loop": false
         },
         "death": {
           "row": 5,
-          "frames": 4,
+          "frames": 3,
           "fps": 8,
           "loop": false
         },
         "cast": {
           "row": 6,
-          "frames": 6,
+          "frames": 5,
           "fps": 14,
           "loop": false
         }
@@ -487,9 +487,9 @@
     },
     "goblin_shaman": {
       "file": "goblin_shaman.png",
-      "frameWidth": 88,
-      "frameHeight": 64,
-      "anchorY": 0.9688,
+      "frameWidth": 112,
+      "frameHeight": 88,
+      "anchorY": 0.9773,
       "scale": 0.5,
       "animations": {
         "idle": {
@@ -512,13 +512,13 @@
         },
         "attack": {
           "row": 3,
-          "frames": 6,
+          "frames": 7,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 3,
+          "frames": 2,
           "fps": 12,
           "loop": false
         },
@@ -530,7 +530,7 @@
         },
         "cast": {
           "row": 6,
-          "frames": 6,
+          "frames": 5,
           "fps": 14,
           "loop": false
         }
