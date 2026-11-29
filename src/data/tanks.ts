@@ -1126,7 +1126,7 @@ function sized(d: TankDef): TankDef {
 
 // 並び順：基本3機体 → 派生機体 → 支援・特殊機（HANGAR・ガチャの表示順）
 export const TANKS: Record<TankId, TankDef> = {
-  // 8職業（参考シートの並び：騎士・弓使い・魔法使い・錬金術師・銃士・盗賊・聖職者・召喚士）
+  // 7職業（騎士・弓使い・魔法使い・錬金術師・銃士・盗賊・聖職者。召喚士は廃止）
   ...Object.fromEntries(HEROES.map((h) => [h.id, h])),
   // ガチャ限定キャラ
   ...Object.fromEntries(LIMITED.map((h) => [h.id, h])),
@@ -1136,6 +1136,8 @@ export const TANKS: Record<TankId, TankDef> = {
   ),
   ...Object.fromEntries(MONSTERS.map((m) => [m.id, m])),
 } as Record<TankId, TankDef>;
+// 廃止した職業（2026-11-29：召喚士。冥府の召喚士も同じ職業なので一緒に外す）。戦闘データ・絵は残す
+for (const id of ['commander', 'abyss_summoner'] as TankId[]) TANKS[id] = { ...TANKS[id], retired: true };
 for (const id of Object.keys(TANKS) as TankId[]) TANKS[id] = sized(TANKS[id]);
 
 /** 仲間にできる冒険者（ガチャ・編成） */
@@ -1153,7 +1155,7 @@ export const BOSS: TankDef = BOSSES[0];
 /** 基本3機体（敵機・タイトル表示用） */
 export const BASE_TANKS: TankDef[] = [TANKS.storm, TANKS.vulcan, TANKS.phantom];
 /** 旧職業を引き継ぐ先（保存データの移行用） */
-export const RETIRED_TO: Partial<Record<TankId, TankId>> = { storm_blaze: 'storm', storm_zenith: 'guardian', vulcan_meteor: 'vulcan', phantom_nocturne: 'phantom', striker: 'commander' };
+export const RETIRED_TO: Partial<Record<TankId, TankId>> = { storm_blaze: 'storm', storm_zenith: 'guardian', vulcan_meteor: 'vulcan', phantom_nocturne: 'phantom', striker: 'vulcan', commander: 'vulcan', abyss_summoner: 'vulcan' };
 /** 支援・特殊機（敵チームにも混ざる） */
 export const SUPPORT_TANKS: TankDef[] = [TANKS.guardian, TANKS.medic, TANKS.commander, TANKS.striker];
 
