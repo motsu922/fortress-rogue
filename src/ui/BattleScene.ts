@@ -345,6 +345,7 @@ export class BattleScene extends Phaser.Scene {
 
   drawStart(x: number, y: number) {
     if (!this.isPlayerTurn || !this.battle.active?.grounded) return false;
+    this.ensureEnemyInView();
     this.cmdMove(0);
     const a = this.battle.active!;
     this.draw = { sx: x, sy: y, x, y };
@@ -477,6 +478,36 @@ export class BattleScene extends Phaser.Scene {
     return 'fire';
   }
 
+  /**
+   * 右のパッドで狙い始めたとき：見えている範囲（HUDに隠れない所）に敵が1体もいなければ、
+   * 操作キャラといちばん近い敵が両方入るまで引いて（拡大率を下げて）、その間を映す。
+   */
+  ensureEnemyInView() {
+    const b = this.battle;
+    const a = b.active;
+    if (!a) return;
+    const foes = b.tanks.filter((t) => t.alive && t.team !== a.team);
+    if (foes.length === 0) return;
+    const cam = this.cameras.main;
+    const z = cam.zoom;
+    const v = cam.worldView;
+    const top = v.y + HUD_TOP / z;
+    const bottom = v.y + (cam.height - HUD_BOTTOM) / z;
+    const seen = (t: TankState) => t.x >= v.x + 10 && t.x <= v.right - 10 && t.y >= top + 10 && t.y - 10 <= bottom;
+    if (foes.some(seen)) return;
+    const near = foes.reduce((p, c) => (Math.hypot(p.x - a.x, p.y - a.y) < Math.hypot(c.x - a.x, c.y - a.y) ? p : c));
+    // 左右のパッド（狙っている間の右のパッドは半径195px）に隠れないよう、画面の真ん中の帯（幅560px・高さ380px）に収める
+    const minX = Math.min(a.x, near.x) - 30;
+    const maxX = Math.max(a.x, near.x) + 30;
+    const minY = Math.min(a.y, near.y) - 60;
+    const maxY = Math.max(a.y, near.y) + 10;
+    const fit = Math.min(560 / (maxX - minX), 380 / (maxY - minY));
+    if (fit < this.zoomLevel) this.setZoom(fit);
+    // 手番の初めの「注目」より優先して、2体の間を映す
+    this.focus = null;
+    this.lookAt((minX + maxX) / 2, (minY + maxY) / 2);
+  }
+
   /** 地図で指定した場所を見る */
   lookAt(wx: number, wy: number) {
     this.manualPan = { x: wx, y: wy };
@@ -537,7 +568,8 @@ export class BattleScene extends Phaser.Scene {
     this.views.forEach((v, i) => {
       const t = this.battle.tanks[i];
       v.aiming = this.aiming;
-      v.sync(realDt, (this.battle.phase === 'aiming' || (this.battle.phase === 'live' && !AUTO_PLAYER)) && active?.id === t.id);
+      const isActive = (this.battle.phase === 'aiming' || (this.battle.phase === 'live' && !AUTO_PLAYER)) && active?.id === t.id;
+      v.sync(realDt, isActive, isActive && t.team === PLAYER_TEAM && t.controller === 'human' && !AUTO_PLAYER);
       if (t.alive && this.battle.defOf(t).flying) this.effects.thruster(t.x - t.facing * 12, t.y - 4);
       else if (v.moving && t.grounded) this.effects.dust(t.x, t.y, t.facing);
       if (!t.alive && !t.fellOut) this.effects.wreckSmoke(t.x, t.y);

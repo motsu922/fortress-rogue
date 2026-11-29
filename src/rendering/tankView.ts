@@ -57,6 +57,15 @@ export class TankView {
       this.body = scene.add.image(0, 0, tankTextureKey(state.defId, colorIndex, 0)).setOrigin(0.5, 1).setDepth(20).setScale(UNIT_SCALE);
     }
     this.hud = scene.add.graphics().setDepth(40);
+    // 操作中のキャラの足元の光（体より奥）と頭上の「操作中」
+    this.under = scene.add.graphics().setDepth(18);
+    this.label = scene.add
+      .text(0, 0, '操作中', { fontFamily: '"DotGothic16", monospace', fontSize: '10px', color: '#ffe8a8' })
+      .setOrigin(0.5, 1)
+      .setDepth(41)
+      .setResolution(4)
+      .setStroke('#1a0e06', 3)
+      .setVisible(false);
     this.sync(0, false);
   }
 
@@ -85,7 +94,11 @@ export class TankView {
     if (this.state.alive) this.oneShot = { anim: 'hit', t: 0 };
   }
 
-  sync(dt: number, active: boolean) {
+  private under: Phaser.GameObjects.Graphics;
+  private label: Phaser.GameObjects.Text;
+
+  /** active：いま行動中。mine：プレイヤーが操作しているキャラ（大きな目印を出す） */
+  sync(dt: number, active: boolean, mine = false) {
     const s = this.state;
     const def = TANKS[s.defId];
     this.time += dt;
@@ -198,6 +211,8 @@ export class TankView {
     this.shownHp += (s.hp - this.shownHp) * Math.min(1, dt * 6);
     const g = this.hud;
     g.clear();
+    this.under.clear();
+    this.label.setVisible(false);
     if (!s.alive) return;
     // 陣営の色：味方＝若草、敵＝紅、第三勢力＝紫（HUDと同じ）
     const hpCol = [0x8ad860, 0xe05a4a, 0xb070e0][this.colorIndex] ?? 0xe05a4a;
@@ -229,12 +244,36 @@ export class TankView {
       g.fillStyle(0xffb030, 1);
       g.fillTriangle(x + w + 2, y + 2, x + w + 8, y + 2, x + w + 5, y - 3);
     }
-    if (active) {
+    if (active && mine) {
+      // 操作中：足元に広がる金の輪・光の柱、頭上に大きくはねる矢印と「操作中」
+      const now = Date.now();
+      const t = (now % 1000) / 1000;
+      const rw = Math.max(16, def.hitbox.w * 1.3);
+      const u = this.under;
+      u.fillStyle(0xffd870, 0.1 + 0.05 * Math.sin(t * Math.PI * 2));
+      u.fillRect(s.x - rw * 0.55, s.y - def.hitbox.h - 14, rw * 1.1, def.hitbox.h + 14);
+      u.fillStyle(0xffd870, 0.28);
+      u.fillEllipse(s.x, s.y, rw * 2, rw * 0.55);
+      u.lineStyle(1.5, 0xffe8a8, 0.95);
+      u.strokeEllipse(s.x, s.y, rw * 2, rw * 0.55);
+      // 外へ広がる波紋
+      const k = t;
+      u.lineStyle(1.5, 0xffd870, 0.8 * (1 - k));
+      u.strokeEllipse(s.x, s.y, rw * 2 * (1 + k * 0.8), rw * 0.55 * (1 + k * 0.8));
+      const yy = y - 9 - Math.round(Math.abs(Math.sin(t * Math.PI * 2)) * 4);
+      g.fillStyle(0x3a1e08, 1);
+      g.fillTriangle(s.x - 8, yy - 8, s.x + 8, yy - 8, s.x, yy + 3);
+      g.fillStyle(0xffd870, 1);
+      g.fillTriangle(s.x - 6, yy - 7, s.x + 6, yy - 7, s.x, yy + 1);
+      g.fillStyle(0xffffff, 0.7);
+      g.fillTriangle(s.x - 4, yy - 6, s.x - 1, yy - 6, s.x - 1, yy - 2);
+      this.label.setPosition(s.x, yy - 9).setVisible(true);
+    } else if (active) {
       const t = (Date.now() % 800) / 800;
       const yy = y - 6 - Math.round(Math.sin(t * Math.PI * 2) * 2);
       g.fillStyle(0x3a1e08, 1);
       g.fillTriangle(s.x - 4, yy - 4, s.x + 4, yy - 4, s.x, yy + 2);
-      g.fillStyle(0xf0c860, 1);
+      g.fillStyle(s.team === 0 ? 0xf0c860 : 0xff7060, 1);
       g.fillTriangle(s.x - 3, yy - 3, s.x + 3, yy - 3, s.x, yy + 1);
     }
   }
@@ -243,5 +282,7 @@ export class TankView {
     this.body.destroy();
     this.barrel.destroy();
     this.hud.destroy();
+    this.under.destroy();
+    this.label.destroy();
   }
 }

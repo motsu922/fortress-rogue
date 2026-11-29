@@ -643,6 +643,7 @@ export class HudScene extends Phaser.Scene {
       // ジャンプ・フックの狙い待ちなら、その向き（と強さ）を決める。そうでなければスキルの狙い
       if (this.bs.jumpMode && this.bs.canJump) this.padAction = 'jump';
       else if (this.bs.hookMode && this.bs.canHook) this.padAction = 'hook';
+      if (this.padAction) this.bs.ensureEnemyInView();
       else {
         this.padAction = null;
         this.bs.drawStart(p.x, p.y);

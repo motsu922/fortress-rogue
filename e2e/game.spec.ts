@@ -349,7 +349,9 @@ test('取り消しとパッド：スキルパッドを中心へ戻して離す�
   const stopped = (await state()).x;
   await page.waitForTimeout(300);
   expect(Math.abs((await state()).x - stopped)).toBeLessThan(0.5); // 離すと止まる
-  // 画面スワイプ：視点が動く
+  // 画面スワイプ：視点が動く（狙いで引いた視野を戻してから）
+  await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.setZoom(2, true));
+  await page.waitForTimeout(200);
   const camX = () => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.cameras.main.scrollX as number);
   const cam0 = await camX();
   await page.mouse.move(...at(800, 250));
