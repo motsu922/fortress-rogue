@@ -817,8 +817,8 @@ MONSTER_SHEETS = [
         'no_norm': True,  # 新しい絵は動作ごとの大きさがそろっている（撃破・特殊の1コマ目は立ち姿ではないので比べない）
         'groups': [0, 450, 1012, 1536],
         'units': [
-            {'key': 'goblin_archer', 'name': 'ゴブリン弓兵', 'target': {'h': 27}, 'counts': (5, 5)},
-            {'key': 'orc_warrior', 'name': 'オーク戦士', 'target': {'h': 40}, 'counts': (6, 6)},
+            {'key': 'old:goblin_archer_prev', 'name': 'ゴブリン弓兵', 'target': {'h': 27}, 'counts': (5, 5)},
+            {'key': 'old:orc_warrior_prev', 'name': 'オーク戦士', 'target': {'h': 40}, 'counts': (6, 6)},
             {'key': 'necromancer', 'name': 'ネクロマンサー', 'target': {'h': 37}, 'counts': (5, 6)},
             {'key': 'old:dragon_v2', 'name': '紫晶竜（小さい絵・大型ボスの絵に差し替え済み）', 'target': {'w': 240}, 'scale': 2.0, 'counts': (5, 6)},
         ],
@@ -842,7 +842,7 @@ MONSTER_SHEETS = [
         'layout': 'indexed',
         'no_norm': True,
         'units': [{
-            'key': 'goblin_bomber', 'name': 'ゴブリン爆弾兵', 'target': {'h': 27},
+            'key': 'old:goblin_bomber_prev', 'name': 'ゴブリン爆弾兵', 'target': {'h': 27},
             'rows': [11, 14],
             'pick': {'idle': (0, [0, 1, 2, 3]), 'attack': (0, [4, 5, 6, 7, 8, 9, 10]), 'walk': (1, [0, 1, 2, 3]),
                      'cast': (1, [4, 5, 6, 7, 8]), 'hit': (1, [9, 10]), 'death': (1, [11, 12, 13])},
@@ -1030,6 +1030,37 @@ MONSTER_SHEETS = [
             'key': 'flower_fairy', 'name': '花舞の妖精姫', 'target': {'h': 35},
             'rows': [3, 6, 4, 7, 3, 5],
             'pick': {'idle': (0, [0, 1, 2]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]), 'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    # 統一版（第4版）の敵：6行（待機｜移動｜攻撃｜特殊｜被弾｜撃破）
+    {
+        'file': 'goblin_bomber_v4.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'goblin_bomber', 'name': 'ゴブリン爆弾兵', 'target': {'h': 28},
+            'rows': [4, 6, 7, 8, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6, 7]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
+        'file': 'goblin_archer_v4.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'goblin_archer', 'name': 'ゴブリン弓兵', 'target': {'h': 28},
+            'rows': [4, 6, 7, 7, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
+        'file': 'orc_warrior_v4.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'orc_warrior', 'name': 'オーク戦士', 'target': {'h': 40},
+            'rows': [3, 6, 8, 8, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 6, 7]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6, 7]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
         }],
     },
     # ガチャ限定キャラの詳しいシート（1体1枚・6行：待機｜移動｜構え｜発動｜被弾｜撃破）。erase＝キャラのいないエフェクトだけのコマを消す範囲 (x0, y0, x1, y1)

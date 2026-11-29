@@ -435,63 +435,9 @@
     },
     "goblin_archer": {
       "file": "goblin_archer.png",
-      "frameWidth": 88,
-      "frameHeight": 48,
-      "anchorY": 0.9583,
-      "scale": 0.75,
-      "animations": {
-        "idle": {
-          "row": 0,
-          "frames": 4,
-          "fps": 6,
-          "loop": true
-        },
-        "walk": {
-          "row": 1,
-          "frames": 4,
-          "fps": 10,
-          "loop": true
-        },
-        "aim": {
-          "row": 0,
-          "frames": 1,
-          "fps": 1,
-          "loop": false
-        },
-        "attack": {
-          "row": 3,
-          "frames": 5,
-          "fps": 18,
-          "loop": false
-        },
-        "hit": {
-          "row": 4,
-          "frames": 2,
-          "fps": 12,
-          "loop": false
-        },
-        "death": {
-          "row": 5,
-          "frames": 3,
-          "fps": 8,
-          "loop": false
-        },
-        "cast": {
-          "row": 6,
-          "frames": 5,
-          "fps": 14,
-          "loop": false
-        }
-      },
-      "missing": [
-        "aim"
-      ]
-    },
-    "goblin_bomber": {
-      "file": "goblin_bomber.png",
-      "frameWidth": 96,
-      "frameHeight": 96,
-      "anchorY": 0.9792,
+      "frameWidth": 104,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
       "scale": 0.5,
       "animations": {
         "idle": {
@@ -502,7 +448,7 @@
         },
         "walk": {
           "row": 1,
-          "frames": 4,
+          "frames": 6,
           "fps": 10,
           "loop": true
         },
@@ -520,19 +466,73 @@
         },
         "hit": {
           "row": 4,
-          "frames": 2,
+          "frames": 3,
           "fps": 12,
           "loop": false
         },
         "death": {
           "row": 5,
-          "frames": 3,
+          "frames": 5,
           "fps": 8,
           "loop": false
         },
         "cast": {
           "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": [
+        "aim"
+      ]
+    },
+    "goblin_bomber": {
+      "file": "goblin_bomber.png",
+      "frameWidth": 128,
+      "frameHeight": 72,
+      "anchorY": 0.9722,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 4,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 6,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 7,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 3,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
           "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 8,
           "fps": 14,
           "loop": false
         }
@@ -597,20 +597,20 @@
     },
     "orc_warrior": {
       "file": "orc_warrior.png",
-      "frameWidth": 88,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
-      "scale": 0.75,
+      "frameWidth": 144,
+      "frameHeight": 96,
+      "anchorY": 0.9792,
+      "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 3,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 4,
+          "frames": 6,
           "fps": 10,
           "loop": true
         },
@@ -622,25 +622,25 @@
         },
         "attack": {
           "row": 3,
-          "frames": 6,
+          "frames": 7,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 2,
+          "frames": 3,
           "fps": 12,
           "loop": false
         },
         "death": {
           "row": 5,
-          "frames": 3,
+          "frames": 5,
           "fps": 8,
           "loop": false
         },
         "cast": {
           "row": 6,
-          "frames": 6,
+          "frames": 8,
           "fps": 14,
           "loop": false
         }
