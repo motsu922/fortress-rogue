@@ -30,3 +30,14 @@ describe('ガチャ限定キャラ', () => {
     for (const t of lim) expect(pool).toContain(t.id);
   });
 });
+
+describe('お試し：全キャラ解放', () => {
+  it('持っていないキャラだけ所持1にし、限界突破の数は変えない', async () => {
+    const { newSave, unlockAllHeroes } = await import('../src/meta/collection');
+    const s = newSave();
+    s.tanks.storm = 3;
+    unlockAllHeroes(s);
+    for (const t of TANK_LIST) expect(s.tanks[t.id]).toBeGreaterThanOrEqual(1);
+    expect(s.tanks.storm).toBe(3);
+  });
+});

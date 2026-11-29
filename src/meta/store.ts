@@ -1,4 +1,5 @@
-import { newSave, sanitizeSave } from './collection';
+import { GACHA } from '../data/gacha';
+import { newSave, sanitizeSave, unlockAllHeroes } from './collection';
 import type { SaveData } from './collection';
 
 const KEY = 'fortress-rogue.save.v1';
@@ -15,6 +16,8 @@ function load(): SaveData {
 }
 
 export const save: SaveData = load();
+// お試し：すべてのキャラクターを使えるようにする（data/gacha.ts の unlockAllHeroes）
+if (GACHA.unlockAllHeroes && unlockAllHeroes(save) > 0) persist();
 
 export function persist(): void {
   try {

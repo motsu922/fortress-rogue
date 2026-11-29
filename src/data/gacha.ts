@@ -15,6 +15,8 @@ export const GACHA = {
   duplicateRefund: { R: 20, SR: 60, SSR: 200 } as Record<Rarity, number>,
   /** 初期所持 */
   startCoins: 1500,
+  /** お試し：すべてのキャラクター（ガチャ限定も）を初めから使える（調整中の確認用。false でガチャで集める遊び方に戻る） */
+  unlockAllHeroes: true,
 };
 
 /** 戦闘報酬（AI対戦のみ。練習モードは報酬なし） */

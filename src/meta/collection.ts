@@ -4,7 +4,7 @@ import { GACHA } from '../data/gacha';
 import type { BannerId } from '../data/gacha';
 import { PILOTS } from '../data/pilots';
 import type { PilotId } from '../data/pilots';
-import { RETIRED_TO, TANKS } from '../data/tanks';
+import { RETIRED_TO, TANK_LIST, TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
 import { LIMIT_BREAK_MAX } from '../combat/loadout';
 
@@ -112,4 +112,16 @@ export function sanitizeSave(raw: unknown): SaveData {
 
 export function limitBreakOf(count: number | undefined): number {
   return Math.max(0, Math.min(LIMIT_BREAK_MAX, (count ?? 0) - 1));
+}
+
+/** すべてのキャラクターを所持状態にする（持っていないものだけ1にする。限界突破の数は変えない） */
+export function unlockAllHeroes(save: SaveData): number {
+  let added = 0;
+  for (const t of TANK_LIST) {
+    if (!save.tanks[t.id]) {
+      save.tanks[t.id] = 1;
+      added++;
+    }
+  }
+  return added;
 }
