@@ -35,12 +35,15 @@ interface Stick {
   pointerId: number;
   bx: number;
   by: number;
+  /** 触れた所（引いた量はここから測る。bx/by は輪を描く中心で、画面からはみ出さないようずらすことがある） */
+  ox: number;
+  oy: number;
   kx: number;
   ky: number;
   dir: -1 | 0 | 1;
   jumped: boolean;
 }
-const newStick = (): Stick => ({ pointerId: -1, bx: 0, by: 0, kx: 0, ky: 0, dir: 0, jumped: false });
+const newStick = (): Stick => ({ pointerId: -1, bx: 0, by: 0, ox: 0, oy: 0, kx: 0, ky: 0, dir: 0, jumped: false });
 /** 狙いの取り消し枠（画面上部の中央。引っぱったままここで離すと放たない） */
 const CANCEL_ZONE = { x: 640 - 110, y: 68, w: 220, h: 74 };
 
@@ -637,7 +640,15 @@ export class HudScene extends Phaser.Scene {
   private stickStart(st: Stick, p: Phaser.Input.Pointer) {
     audio.resume();
     if (st.pointerId !== -1) return;
-    Object.assign(st, newStick(), { pointerId: p.id, bx: p.x, by: p.y, kx: p.x, ky: p.y });
+    Object.assign(st, newStick(), { pointerId: p.id, bx: p.x, by: p.y, ox: p.x, oy: p.y, kx: p.x, ky: p.y });
+    if (st === this.jog) {
+      // 狙っている間の大きな輪（半径 AIM_FULL_PX）が画面の端や下の操作盤からはみ出さないよう、輪の中心だけ内側へ
+      const m = AIM_FULL_PX + 10;
+      st.bx = Phaser.Math.Clamp(p.x, m, 1280 - m);
+      st.by = Phaser.Math.Clamp(p.y, TOP_H + m - 40, PANEL_Y - m);
+      st.kx = st.bx;
+      st.ky = st.by;
+    }
     // 右のスキルパッド：触れた所を中心に、引っぱった向きの反対へ狙う（自分の番で地上にいるとき）
     if (st === this.jog) {
       // ジャンプ・フックの狙い待ちなら、その向き（と強さ）を決める。そうでなければスキルの狙い
@@ -646,7 +657,7 @@ export class HudScene extends Phaser.Scene {
       if (this.padAction) this.bs.ensureEnemyInView();
       else {
         this.padAction = null;
-        this.bs.drawStart(p.x, p.y);
+        this.bs.drawStart(st.bx, st.by);
       }
     }
   }
@@ -666,8 +677,8 @@ export class HudScene extends Phaser.Scene {
   }
 
   private stickMove(st: Stick, p: Phaser.Input.Pointer) {
-    let dx = p.x - st.bx;
-    let dy = p.y - st.by;
+    let dx = p.x - st.ox;
+    let dy = p.y - st.oy;
     const len = Math.hypot(dx, dy);
     const lim = st === this.jog ? AIM_FULL_PX : STICK_R;
     if (len > lim) {
