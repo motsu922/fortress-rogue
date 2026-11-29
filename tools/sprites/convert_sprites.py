@@ -57,7 +57,7 @@ CLASSES: dict[str, dict] = {
 }
 # 採用していない別案（プレビューだけ作る）
 ALTERNATES = {'storm': 'archer_alt.png', 'phantom': 'thief_alt.png'}
-OUT_NAMES = {'seraph_knight': 'seraph_knight', 'moon_witch': 'moon_witch', 'flower_fairy': 'flower_fairy', 'star_princess': 'star_princess', 'abyss_knight': 'abyss_knight', 'storm_dragoon': 'storm_dragoon', 'crimson_sword': 'crimson_sword', 'cat_blades': 'cat_blades', 'frost_witch': 'frost_witch', 'elf_archer': 'elf_archer', 'sakura_miko': 'sakura_miko', 'dragonblood': 'dragonblood', 'swordsman': 'swordsman', 'storm': 'archer', 'phantom': 'thief', 'vulcan_titan': 'alchemist', 'medic': 'cleric', 'commander': 'summoner', 'guardian': 'knight', 'vulcan': 'mage', 'phantom_mirage': 'musketeer'}
+OUT_NAMES = {'hood_sword': 'hood_sword', 'shadow_guard': 'shadow_guard', 'shadow_hunter': 'shadow_hunter', 'dusk_mage': 'dusk_mage', 'smoke_alchemist': 'smoke_alchemist', 'iron_gunner': 'iron_gunner', 'twilight_priest': 'twilight_priest', 'abyss_summoner': 'abyss_summoner', 'shadow_assassin': 'shadow_assassin', 'seraph_knight': 'seraph_knight', 'moon_witch': 'moon_witch', 'flower_fairy': 'flower_fairy', 'star_princess': 'star_princess', 'abyss_knight': 'abyss_knight', 'storm_dragoon': 'storm_dragoon', 'crimson_sword': 'crimson_sword', 'cat_blades': 'cat_blades', 'frost_witch': 'frost_witch', 'elf_archer': 'elf_archer', 'sakura_miko': 'sakura_miko', 'dragonblood': 'dragonblood', 'swordsman': 'swordsman', 'storm': 'archer', 'phantom': 'thief', 'vulcan_titan': 'alchemist', 'medic': 'cleric', 'commander': 'summoner', 'guardian': 'knight', 'vulcan': 'mage', 'phantom_mirage': 'musketeer'}
 
 
 # ---------- 基本処理 ----------
@@ -224,7 +224,7 @@ GRID = {
     # 弓使いの待機1コマ目の身長を何ドットにするか（表示倍率0.5で当たり判定の高さ35にそろう）
     'archer_height': 69,
 }
-GRID_NAMES = {'seraph_knight': '天翼の聖騎士', 'moon_witch': '月影の魔女', 'flower_fairy': '花舞の妖精姫', 'star_princess': '星詠みの皇女', 'abyss_knight': '深淵の黒騎士', 'storm_dragoon': '蒼雷の竜騎士', 'crimson_sword': '紅蓮の剣士', 'cat_blades': '猫耳の双剣士', 'frost_witch': '氷雪の魔女', 'elf_archer': '森のエルフ弓兵', 'sakura_miko': '桜花の巫女', 'dragonblood': '竜血の戦士', 'swordsman': '剣士', 'guardian': '騎士', 'storm': '弓使い', 'vulcan': '魔法使い', 'vulcan_titan': '錬金術師', 'phantom_mirage': '銃士', 'phantom': '盗賊', 'medic': '聖職者', 'commander': '召喚士'}
+GRID_NAMES = {'hood_sword': '紅頭巾の剣士', 'shadow_guard': '影盾の騎士', 'shadow_hunter': '影弓の狩人', 'dusk_mage': '宵闇の魔導士', 'smoke_alchemist': '毒煙の錬金術師', 'iron_gunner': '黒鉄の銃士', 'twilight_priest': '黄昏の司祭', 'abyss_summoner': '冥府の召喚士', 'shadow_assassin': '影走りの暗殺者', 'seraph_knight': '天翼の聖騎士', 'moon_witch': '月影の魔女', 'flower_fairy': '花舞の妖精姫', 'star_princess': '星詠みの皇女', 'abyss_knight': '深淵の黒騎士', 'storm_dragoon': '蒼雷の竜騎士', 'crimson_sword': '紅蓮の剣士', 'cat_blades': '猫耳の双剣士', 'frost_witch': '氷雪の魔女', 'elf_archer': '森のエルフ弓兵', 'sakura_miko': '桜花の巫女', 'dragonblood': '竜血の戦士', 'swordsman': '剣士', 'guardian': '騎士', 'storm': '弓使い', 'vulcan': '魔法使い', 'vulcan_titan': '錬金術師', 'phantom_mirage': '銃士', 'phantom': '盗賊', 'medic': '聖職者', 'commander': '召喚士'}
 
 
 def runs(mask1d: np.ndarray, gap: int) -> list[tuple[int, int]]:
@@ -429,6 +429,9 @@ def raw_grid(grid: dict, report: dict, only: set[str] | None = None) -> dict[str
     return raw
 
 
+# 第2版の一覧シートの行 → ガチャ限定「影の一族」のキャラ
+SHADOW_SERIES = {'swordsman': 'hood_sword', 'guardian': 'shadow_guard', 'storm': 'shadow_hunter', 'vulcan': 'dusk_mage', 'vulcan_titan': 'smoke_alchemist', 'phantom_mirage': 'iron_gunner', 'medic': 'twilight_priest', 'commander': 'abyss_summoner'}
+
 # 職業ごとの大きさの補正（原画の描かれた大きさの違いをそろえる）
 CLASS_SCALE = {'guardian': 0.85}
 
@@ -508,10 +511,15 @@ def frames_grid_v3(report: dict) -> dict[str, dict[str, list[np.ndarray]]]:
     raw = raw_grid(GRID3, report)
     # 縮尺：第3版の弓使いの身長を基準に、剣士（第2版）は第2版の弓使いとの比で合わせる
     f3 = GRID2['archer_height'] / solid_height(raw['storm']['idle'][0])
-    v2_archer = raw_grid(GRID2, report, only={'storm'})['storm']['idle'][0]
-    f2 = GRID2['archer_height'] / solid_height(v2_archer)
+    v2 = raw_grid(GRID2, report)
+    f2 = GRID2['archer_height'] / solid_height(v2['storm']['idle'][0])
     report['grid_scale'] = round(f3, 4)
     out: dict[str, dict[str, list[np.ndarray]]] = frames_gacha(report)
+    # 前の一覧シート（第2版）の8人は、ガチャ限定「影の一族」として使う
+    for src_id, new_id in SHADOW_SERIES.items():
+        anims = v2[src_id]
+        pal, cols = unit_palette([fr for fs in anims.values() for fr in fs])
+        out[new_id] = {a: [clean(pixelize(fr, f2, pal, cols)) for fr in fs] for a, fs in anims.items() if fs}
     for cid, anims in raw.items():
         f = (f2 if cid == 'swordsman' else f3) * CLASS_SCALE.get(cid, 1)
         pal, cols = unit_palette([fr for fs in anims.values() for fr in fs])
@@ -929,7 +937,7 @@ MONSTER_SHEETS = [
     {
         'file': 'thief_v2.png',
         'no_norm': True,
-        'units': [{'key': 'old:phantom', 'file': 'thief.png', 'name': '盗賊（前の専用シート。一覧シート第3版の絵に差し替え済み）', 'target': {'h': 35}}],
+        'units': [{'key': 'shadow_assassin', 'name': '影走りの暗殺者（前の盗賊の専用シート）', 'target': {'h': 35}}],
         'rows': [('idle', [4]), ('walk', [4]), ('attack', [6]), ('cast', [6]), ('hit', [3]), ('death', [4])],
     },
 ]

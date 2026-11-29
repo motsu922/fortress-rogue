@@ -28,7 +28,16 @@ export type LimitedId =
   | 'frost_witch'
   | 'elf_archer'
   | 'sakura_miko'
-  | 'dragonblood';
+  | 'dragonblood'
+  | 'hood_sword'
+  | 'shadow_guard'
+  | 'shadow_hunter'
+  | 'dusk_mage'
+  | 'smoke_alchemist'
+  | 'iron_gunner'
+  | 'twilight_priest'
+  | 'abyss_summoner'
+  | 'shadow_assassin';
 /** 敵専用のモンスター（ガチャ・編成には出ない） */
 export type MonsterId = 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'necromancer' | 'dragon' | 'cyclops' | 'golem' | 'hydra';
 /** 役割の分類（HANGARの表示・敵編成の組み立てに使う） */
@@ -806,6 +815,37 @@ const LIMITED: TankDef[] = [
   limited('guardian', { id: 'dragonblood', rarity: 'SR', name: '竜血の戦士', nameEn: 'DRAGONBLOOD', role: '近接・破壊',
     description: '竜の血を引く戦士。大鎌で斬り、地面を深く抉る技も持つ。受けるダメージは常に半分。',
     maxHp: 1350, weapons: ['slash', 'leap', 'terrain'], weaponNames: { slash: '大鎌', leap: '跳躍', terrain: '竜爪' } }),
+  // ── 影の一族（フードで顔が影になった絵柄のシリーズ。前の一覧シート party_sheet_v2.png と盗賊の専用シート thief_v2.png の絵） ──
+  limited('guardian', { id: 'hood_sword', rarity: 'SSR', name: '紅頭巾の剣士', nameEn: 'CRIMSON HOOD', role: '近接・突撃',
+    description: '赤い頭巾の剣士。目にも止まらぬ跳び込みで斬る。受けるダメージは常に半分。',
+    maxHp: 1350, firepower: 1.2, moveRange: 130, weapons: ['slash', 'leap'], trait: { name: '紅の剣', text: '受けるダメージが常に半分・攻撃 ×1.2' },
+    weaponNames: { slash: '紅閃', leap: '影跳び' } }),
+  limited('guardian', { id: 'shadow_guard', rarity: 'SR', name: '影盾の騎士', nameEn: 'SHADOW GUARD', role: '防御・壁役',
+    description: '影の大盾を構える騎士。守りの壁を築き、そばの仲間への攻撃を和らげる。',
+    maxHp: 1700, firepower: 0.85, armor: 0.85, moveRange: 80, stamina: undefined, weapons: ['normal', 'bulwark', 'terrain'],
+    trait: { name: '守護', text: '近く（90以内）の仲間（自分以外）が受けるダメージ -25%' }, auraGuard: { radius: 90, mult: 0.75 }, barrelStyle: 'lance', projectile: 'arrow',
+    weaponNames: { normal: '投げ槍', bulwark: '影の壁', terrain: '大地割り' } }),
+  limited('storm', { id: 'shadow_hunter', rarity: 'SR', name: '影弓の狩人', nameEn: 'SHADOW HUNTER', role: '精密射撃',
+    description: '夜の森に潜む狩人。音もなく遠くの頭を射抜く。',
+    firepower: 1.12, weapons: ['normal', 'rail', 'split'], weaponNames: { normal: '影矢', rail: '必中矢', split: '夜の矢雨' } }),
+  limited('vulcan', { id: 'dusk_mage', rarity: 'SR', name: '宵闇の魔導士', nameEn: 'DUSK MAGE', role: '広範囲・属性魔法',
+    description: '宵闇の魔力を操る魔導士。大きな火球と連鎖する雷を使い分ける。',
+    weapons: ['normal', 'howitzer', 'thunder'], weaponNames: { normal: '闇弾', howitzer: '宵の大火球', thunder: '黒雷' } }),
+  limited('vulcan_titan', { id: 'smoke_alchemist', rarity: 'SR', name: '毒煙の錬金術師', nameEn: 'SMOKE ALCHEMIST', role: '毒・破壊',
+    description: '毒の煙を操る錬金術師。毒の瓶で敵を蝕み、爆薬で足場を崩す。',
+    weapons: ['normal', 'poison', 'terrain'], weaponNames: { normal: '薬瓶', poison: '毒煙の瓶', terrain: '大爆薬' } }),
+  limited('phantom_mirage', { id: 'iron_gunner', rarity: 'SR', name: '黒鉄の銃士', nameEn: 'IRON GUNNER', role: '直線攻撃・狙撃',
+    description: '黒鉄の長銃を携えた銃士。壁ごと撃ち抜き、頭を撃てば一撃必殺。',
+    weapons: ['normal', 'piercer', 'rail'], weaponNames: { normal: '銃撃', piercer: '徹甲弾', rail: '狙撃弾' } }),
+  limited('medic', { id: 'twilight_priest', rarity: 'SR', name: '黄昏の司祭', nameEn: 'TWILIGHT PRIEST', role: '回復・鼓舞',
+    description: '黄昏の祈りを捧げる司祭。仲間を癒し、祈りで攻撃を高める。',
+    weapons: ['normal', 'repair', 'rally'], weaponNames: { normal: '光弾', repair: '黄昏の癒し', rally: '祈りの鐘' } }),
+  limited('commander', { id: 'abyss_summoner', rarity: 'SSR', name: '冥府の召喚士', nameEn: 'ABYSS SUMMONER', role: '召喚・天体',
+    description: '冥府の竜を呼ぶ召喚士。竜の群れで空から襲い、星を落とす。',
+    firepower: 1.15, weapons: ['normal', 'airstrike', 'meteor'], weaponNames: { normal: '冥弾', airstrike: '冥竜の群れ', meteor: '冥星落とし' } }),
+  limited('phantom', { id: 'shadow_assassin', rarity: 'SSR', name: '影走りの暗殺者', nameEn: 'SHADOW ASSASSIN', role: '近接・奇襲',
+    description: '影のように駆ける暗殺者。紫の残像とともに背後へ回り込み、急所を刺す。',
+    maxHp: 950, firepower: 1.15, weapons: ['stab', 'leap', 'snare'], weaponNames: { stab: '影刺し', leap: '影走り', snare: '影縫い' } }),
 ];
 
 const head = (x: number, y: number, label = '頭'): LocalRect[] => [{ x, y, w: 8, h: 7, label }];

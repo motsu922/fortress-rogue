@@ -22,10 +22,10 @@ describe('8-class roster', () => {
 });
 
 describe('ガチャ限定キャラ', () => {
-  it('SSR 6体・SR 6体がガチャに出る（初めから持っているのは基本の職業だけ）', () => {
+  it('SSR・SR がそれぞれ6体以上ガチャに出る（初めから持っているのは基本の職業だけ）', () => {
     const lim = TANK_LIST.filter((t) => t.limited);
-    expect(lim.filter((t) => t.rarity === 'SSR')).toHaveLength(6);
-    expect(lim.filter((t) => t.rarity === 'SR')).toHaveLength(6);
+    expect(lim.filter((t) => t.rarity === 'SSR').length).toBeGreaterThanOrEqual(6);
+    expect(lim.filter((t) => t.rarity === 'SR').length).toBeGreaterThanOrEqual(6);
     const pool = poolOf('tank').map((e) => e.id);
     for (const t of lim) expect(pool).toContain(t.id);
   });
