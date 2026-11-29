@@ -4,6 +4,7 @@ import { effectiveTankDef } from '../combat/loadout';
 import { advanceProjectiles, spawnShot } from '../combat/shot';
 import { inSlash, slashBox, STAMINA, startLeap } from '../combat/melee';
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, JUMP_VX, JUMP_VY, POWER_MAX, POWER_MIN, WIND_MAX, WIND_MAX_CHANGE } from '../data/balance';
+import { applyBlessings } from '../data/blessings';
 import { DEFAULT_DELAYS } from '../data/delays';
 import type { DelayTable } from '../data/delays';
 import { DEFAULT_HIT } from '../data/hit';
@@ -164,7 +165,8 @@ export class Battle {
     const autoXs = auto ? teamSpawns(this.terrain, setup.units.map((u) => u.team), this.rng, setup.units.map((u) => TANKS[u.tankId].hitbox.w)) : [];
     setup.units.forEach((u, i) => {
       const base = effectiveTankDef(u.tankId, u.pilotId, u.tankLimitBreak ?? 0, u.pilotLimitBreak ?? 0);
-      const def = u.firepowerMult && u.firepowerMult !== 1 ? { ...base, firepower: base.firepower * u.firepowerMult } : base;
+      const powered = u.firepowerMult && u.firepowerMult !== 1 ? { ...base, firepower: base.firepower * u.firepowerMult } : base;
+      const def = applyBlessings(powered, u.blessings);
       this.defs.push(def);
       let x = auto ? autoXs[i] : (this.stage.spawns[i] ?? (W * (i + 1)) / (setup.units.length + 1));
       if (!auto) x += this.rng.int(-16, 16);
@@ -188,7 +190,7 @@ export class Battle {
         angle: 45,
         power: 60,
         weaponId: def.weapons[0],
-        hp: def.maxHp,
+        hp: u.startHp !== undefined ? Math.max(1, Math.round(def.maxHp * Math.min(1, u.startHp))) : def.maxHp,
         maxHp: def.maxHp,
         alive: true,
         nextTime: def.initiative + this.rng.int(0, 9),

@@ -40,7 +40,8 @@ export class ResultScene extends Phaser.Scene {
     const sec = Math.round(durationMs / 1000);
     // 報酬（AI対戦のみ・自動観戦モードは対象外）
     const auto = typeof location !== 'undefined' && new URLSearchParams(location.search).get('auto') === '1';
-    const reward = config.mode === 'vsAi' && !auto ? battleReward(win, config.difficulty, config.enemyCount, s) : 0;
+    const exp = config.expedition;
+    const reward = config.mode === 'vsAi' && !auto && !exp ? battleReward(win, config.difficulty, config.enemyCount, s) : 0;
     if (reward > 0) {
       save.coins += reward;
       if (win) save.battlesWon++;
@@ -54,7 +55,7 @@ export class ResultScene extends Phaser.Scene {
       ['討伐数', `${s.kills}`],
       ['戦闘時間', `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}  (${battle.turn} ターン)`],
     ];
-    rows.push(['獲得金貨', reward > 0 ? `+${reward}  (所持 ${save.coins})` : config.mode === 'practice' ? '練習モードは報酬なし' : '-']);
+    rows.push(['獲得金貨', exp ? '遠征の地図で受け取る' : reward > 0 ? `+${reward}  (所持 ${save.coins})` : config.mode === 'practice' ? '練習モードは報酬なし' : '-']);
     rows.forEach(([k, v], i) => {
       const y = 188 + i * 44;
       textJP(this, 370, y, k, 22, COLORS.dim);
@@ -63,6 +64,16 @@ export class ResultScene extends Phaser.Scene {
       g.lineStyle(1, COLORS.line, 1);
       g.lineBetween(370, y + 34, 910, y + 34);
     });
+    if (exp) {
+      // 遠征：残りHPを持って地図へ戻る（出撃した仲間の順＝戦闘の味方の順）
+      const hp = team.map((t, i) => ({ member: exp.members[i], ratio: t.alive ? t.hp / t.maxHp : 0 }));
+      const back = () => this.scene.start('Expedition', { result: { nodeId: exp.nodeId, win, hp } });
+      new NeonButton(this, 640, 560, { w: 380, h: 72, label: win ? '遠征の地図へ' : '遠征の結果へ', sub: 'EXPEDITION', size: 28, accent: COLORS.yellow, onPress: back }).setName('to-expedition');
+      this.input.keyboard?.on('keydown-ENTER', back);
+      audio.playBgm('title');
+      (window as unknown as { __result?: unknown }).__result = { result: battle.result, stats: s, turns: battle.turn, reward: 0, record: battle.record() };
+      return;
+    }
     new NeonButton(this, 640, 525, { w: 360, h: 64, label: 'リトライ', sub: 'RETRY', size: 26, accent: COLORS.yellow, onPress: () => this.scene.start('Battle', { config: { ...config, seed: undefined } }) }).setName('retry');
     new NeonButton(this, 420, 615, { w: 220, h: 56, label: '編成へ', size: 20, onPress: () => this.scene.start('Select', { config }) });
     new NeonButton(this, 640, 615, { w: 200, h: 56, label: 'ガチャ', size: 20, accent: 0xffd84d, onPress: () => this.scene.start('Gacha', { back: { scene: 'Title' } }) }).setName('to-gacha');

@@ -1,4 +1,5 @@
 import type { HitType } from '../combat/damage';
+import type { BlessingId } from '../data/blessings';
 import type { DelayTable } from '../data/delays';
 import type { HitTable } from '../data/hit';
 import type { PilotId } from '../data/pilots';
@@ -16,6 +17,10 @@ export interface UnitSetup {
   controller: Controller;
   /** 与えるダメージの倍率（難易度による敵の手加減。既定1） */
   firepowerMult?: number;
+  /** 遠征：開始時のHP（最大HPに対する割合。省略時は満タン） */
+  startHp?: number;
+  /** 遠征：祝福（全員に効く強化） */
+  blessings?: BlessingId[];
   difficulty?: Difficulty;
   name: string;
   pilotId?: PilotId;

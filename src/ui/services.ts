@@ -1,3 +1,4 @@
+import type { BlessingId } from '../data/blessings';
 import type { Backdrop } from '../background/pixelBackground';
 import type { BattleMode, Difficulty } from '../core/types';
 import type { PilotId } from '../data/pilots';
@@ -22,6 +23,8 @@ export interface BattleConfig {
   enemyCount: number;
   stageId: string; // 'random' 可
   seed?: number;
+  /** 遠征の戦闘：どのマスか・出撃した仲間（パーティ内の番号）・開始HP・祝福 */
+  expedition?: { nodeId: number; members: number[]; startHp: number[]; blessings: BlessingId[] };
 }
 
 export const LOGICAL_W = 1280;

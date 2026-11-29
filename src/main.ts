@@ -1,3 +1,4 @@
+import { ExpeditionScene } from './ui/ExpeditionScene';
 import Phaser from 'phaser';
 import { PixelBackground } from './background/pixelBackground';
 import { BattleScene } from './ui/BattleScene';
@@ -43,7 +44,7 @@ async function boot() {
     pixelArt: true,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 3 },
-    scene: [BootScene, TitleScene, SelectScene, BattleScene, HudScene, ResultScene, SettingsScene, GachaScene],
+    scene: [BootScene, TitleScene, SelectScene, BattleScene, HudScene, ResultScene, SettingsScene, GachaScene, ExpeditionScene],
   });
   (window as unknown as { __game: Phaser.Game }).__game = game;
 }

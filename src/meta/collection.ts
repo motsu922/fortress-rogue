@@ -1,3 +1,5 @@
+import { sanitizeRun } from './expedition';
+import type { RunState } from './expedition';
 import { GACHA } from '../data/gacha';
 import type { BannerId } from '../data/gacha';
 import { PILOTS } from '../data/pilots';
@@ -27,6 +29,10 @@ export interface SaveData {
   selectedPilot: PilotId;
   totalPulls: number;
   battlesWon: number;
+  /** 進行中の遠征（無ければ null） */
+  run?: RunState | null;
+  /** 遠征の踏破数（深度の解放） */
+  expeditionsCleared?: number;
 }
 
 export function newSave(): SaveData {
@@ -98,6 +104,8 @@ export function sanitizeSave(raw: unknown): SaveData {
     selectedTank,
     selectedPilot,
     totalPulls: num(r.totalPulls, 0),
+    run: sanitizeRun(r.run),
+    expeditionsCleared: num(r.expeditionsCleared, 0),
     battlesWon: num(r.battlesWon, 0),
   };
 }

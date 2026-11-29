@@ -134,6 +134,8 @@ export class BattleScene extends Phaser.Scene {
       pilotId: m.pilotId ?? undefined,
       tankLimitBreak: limitBreakOf(save.tanks[m.tankId]),
       pilotLimitBreak: m.pilotId ? limitBreakOf(save.pilots[m.pilotId]) : 0,
+      startHp: cfg.expedition?.startHp[i],
+      blessings: cfg.expedition?.blessings,
     }));
     if (cfg.mode === 'practice') {
       units.push({ tankId: 'orc_warrior', team: 1, controller: 'dummy', name: 'TARGET' });
