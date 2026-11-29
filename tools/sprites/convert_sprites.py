@@ -432,6 +432,9 @@ def raw_grid(grid: dict, report: dict, only: set[str] | None = None) -> dict[str
 # 第2版の一覧シートの行 → ガチャ限定「影の一族」のキャラ
 SHADOW_SERIES = {'swordsman': 'hood_sword', 'guardian': 'shadow_guard', 'storm': 'shadow_hunter', 'vulcan': 'dusk_mage', 'vulcan_titan': 'smoke_alchemist', 'phantom_mirage': 'iron_gunner', 'medic': 'twilight_priest', 'commander': 'abyss_summoner'}
 
+# 統一版（第4版）の1体1枚のシートで作る基本職（第3版の一覧シートからは作らない）
+V4_CLASSES = {'guardian', 'storm', 'vulcan'}
+
 # 職業ごとの大きさの補正（原画の描かれた大きさの違いをそろえる）
 CLASS_SCALE = {'guardian': 0.85}
 
@@ -514,6 +517,8 @@ def frames_grid_v3(report: dict) -> dict[str, dict[str, list[np.ndarray]]]:
     v2 = raw_grid(GRID2, report)
     f2 = GRID2['archer_height'] / solid_height(v2['storm']['idle'][0])
     report['grid_scale'] = round(f3, 4)
+    for cid in V4_CLASSES:
+        raw.pop(cid, None)  # 統一版（第4版）の絵があるものは、モンスターと同じ変換で作る
     out: dict[str, dict[str, list[np.ndarray]]] = frames_gacha(report)
     # 前の一覧シート（第2版）の8人は、ガチャ限定「影の一族」として使う
     for src_id, new_id in SHADOW_SERIES.items():
@@ -897,6 +902,40 @@ MONSTER_SHEETS = [
             'rows': [11, 16],
             'pick': {'idle': (0, [0, 1, 2, 3]), 'attack': (0, [4, 5, 6, 7, 8, 9, 10]), 'walk': (1, [0, 1, 2, 3]), 'cast': (1, [4, 5, 6, 7, 8, 9, 10]), 'hit': (1, [11, 12]), 'death': (1, [13, 14, 15])},
             'scale_rows': {1: 'walk'},
+        }],
+    },
+    # 統一版（第4版）の基本職：1体1枚・6行（待機4｜移動6｜構え4｜発動8｜被弾3｜撃破5）。docs/ART_PROMPTS_V4.md の指示文で作ったもの
+    {
+        'file': 'knight_v4.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'guardian', 'file': 'knight.png', 'name': '騎士', 'target': {'h': 38},
+            'rows': [4, 6, 4, 8, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6, 7]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
+        'file': 'archer_v4.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'storm', 'file': 'archer.png', 'name': '弓使い', 'target': {'h': 35},
+            'rows': [4, 6, 4, 8, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6, 7]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
+        'file': 'mage_v4.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'vulcan', 'file': 'mage.png', 'name': '魔法使い', 'target': {'h': 38},
+            'rows': [4, 6, 4, 8, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6, 7]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
         }],
     },
     # ガチャ限定キャラの詳しいシート（1体1枚・6行：待機｜移動｜構え｜発動｜被弾｜撃破）。erase＝キャラのいないエフェクトだけのコマを消す範囲 (x0, y0, x1, y1)
