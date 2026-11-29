@@ -6,7 +6,7 @@ import { Battle, PLAYER_TEAM, barrelGeometry } from '../core/battle';
 import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/types';
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
 import { BOSS_STAGE, STAGES, getStage } from '../data/stages';
-import { BOSS, ENEMY_ATTACKERS, ENEMY_SUPPORTS } from '../data/tanks';
+import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS } from '../data/tanks';
 import { ENEMY_DAMAGE } from '../data/difficulty';
 import { limitBreakOf } from '../meta/collection';
 import { save } from '../meta/store';
@@ -144,9 +144,9 @@ export class BattleScene extends Phaser.Scene {
         const prefix = teams.length > 1 ? (ti === 0 ? 'A' : 'B') : 'E';
         for (let i = 0; i < count; i++) {
           n++;
-          // ボス戦：1体目が巨竜、手下は攻撃役と支援役
+          // ボス戦：1体目は大型ボス（竜・単眼の巨人・水晶ゴーレム・ヒュドラから1体）、手下は攻撃役と支援役
           const boss = cfg.formation === 'boss';
-          const id: TankId = boss ? (i === 0 ? BOSS.id : i === 1 ? pick(n) : pickMember(n, 2)) : count >= 3 ? pickMember(n, i) : pick(n);
+          const id: TankId = boss ? (i === 0 ? BOSSES[seed % BOSSES.length].id : i === 1 ? pick(n) : pickMember(n, 2)) : count >= 3 ? pickMember(n, i) : pick(n);
           units.push({ tankId: id, team: ti + 1, controller: 'ai', difficulty: cfg.difficulty, firepowerMult: ENEMY_DAMAGE[cfg.difficulty], name: boss && i === 0 ? 'BOSS' : count > 1 ? `${prefix}${i + 1}` : 'CPU' });
         }
       });

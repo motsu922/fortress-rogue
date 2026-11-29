@@ -649,10 +649,10 @@
     },
     "dragon": {
       "file": "dragon.png",
-      "frameWidth": 160,
-      "frameHeight": 96,
-      "anchorY": 0.9792,
-      "scale": 2.0,
+      "frameWidth": 352,
+      "frameHeight": 224,
+      "anchorY": 0.9911,
+      "scale": 1.0,
       "animations": {
         "idle": {
           "row": 0,
@@ -674,7 +674,7 @@
         },
         "attack": {
           "row": 3,
-          "frames": 5,
+          "frames": 6,
           "fps": 18,
           "loop": false
         },
@@ -692,7 +692,7 @@
         },
         "cast": {
           "row": 6,
-          "frames": 6,
+          "frames": 5,
           "fps": 14,
           "loop": false
         }
@@ -793,6 +793,168 @@
         "cast": {
           "row": 6,
           "frames": 6,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": [
+        "aim"
+      ]
+    },
+    "cyclops": {
+      "file": "cyclops.png",
+      "frameWidth": 168,
+      "frameHeight": 152,
+      "anchorY": 0.9868,
+      "scale": 1.0,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 4,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 4,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 7,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 3,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 5,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": [
+        "aim"
+      ]
+    },
+    "golem": {
+      "file": "golem.png",
+      "frameWidth": 184,
+      "frameHeight": 120,
+      "anchorY": 0.9833,
+      "scale": 1.0,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 4,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 4,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 8,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 3,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 6,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": [
+        "aim"
+      ]
+    },
+    "hydra": {
+      "file": "hydra.png",
+      "frameWidth": 336,
+      "frameHeight": 200,
+      "anchorY": 0.99,
+      "scale": 1.0,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 4,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 4,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 7,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 3,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
           "fps": 14,
           "loop": false
         }

@@ -8,7 +8,7 @@ import { poolOf } from '../src/meta/gacha';
 describe('monsters (enemy-only units)', () => {
   it('are never in the gacha pool or the party roster', () => {
     const ids = new Set(MONSTER_LIST.map((m) => m.id));
-    expect(ids.size).toBe(7);
+    expect(ids.size).toBe(10);
     for (const t of TANK_LIST) expect(ids.has(t.id)).toBe(false);
     for (const e of poolOf('tank')) expect(ids.has(e.id as never)).toBe(false);
   });
@@ -85,4 +85,28 @@ describe('monsters (enemy-only units)', () => {
     expect(plan.shot).not.toBeNull();
     expect(plan.shot!.selfDamage).toBe(0);
   }, 60000);
+});
+
+describe('大型ボス', () => {
+  it('竜・単眼の巨人・水晶ゴーレム・ヒュドラの4体。どれも動かず、弱点がある', async () => {
+    const { BOSSES } = await import('../src/data/tanks');
+    expect(BOSSES.map((b) => b.id).sort()).toEqual(['cyclops', 'dragon', 'golem', 'hydra']);
+    for (const b of BOSSES) {
+      expect(b.moveRange).toBe(0);
+      expect(b.weakPoints.length).toBeGreaterThan(0);
+      expect(b.maxHp).toBeGreaterThanOrEqual(5000);
+    }
+  });
+});
+
+describe('大型ボスの弱点', () => {
+  it('弱点（頭・目・首）はすべて体の当たり判定の中にある（弾が頭だけに当たっても素通りしない）', async () => {
+    const { BOSSES } = await import('../src/data/tanks');
+    for (const b of BOSSES) {
+      for (const w of b.weakPoints) {
+        expect(Math.abs(w.x) <= b.hitbox.w / 2 && Math.abs(w.x + w.w) <= b.hitbox.w / 2 + 1, `${b.id} x`).toBe(true);
+        expect(w.y >= -b.hitbox.h - 1, `${b.id} y`).toBe(true);
+      }
+    }
+  });
 });

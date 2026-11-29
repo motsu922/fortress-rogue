@@ -391,7 +391,7 @@ test('剣士：引っぱって離すと自分が跳び、斬るボタンで目�
   expect(after.active).toBe(0);
 });
 
-test('ボス戦：編成で「ボス」を選ぶと竜の巣で巨竜と手下2体が現れる', async ({ page }) => {
+test('ボス戦：編成で「ボス」を選ぶと魔物の巣で大型ボス（4体のどれか）と手下2体が現れる', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -406,7 +406,7 @@ test('ボス戦：編成で「ボス」を選ぶと竜の巣で巨竜と手下2�
   });
   expect(info.stage).toBe('lair');
   expect(info.enemies).toHaveLength(3);
-  expect(info.enemies[0]).toBe('dragon');
+  expect(['dragon', 'cyclops', 'golem', 'hydra']).toContain(info.enemies[0]);
 });
 
 test('画像素材：manifest にスプライトシートを書くと、その絵で表示され動作ごとにコマが切り替わる', async ({ page }) => {

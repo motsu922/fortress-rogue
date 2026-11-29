@@ -14,12 +14,14 @@ from PIL import Image
 
 MIN_BRIGHT = 205  # これより明るく
 MAX_SAT = 14  # RGB の最大と最小の差がこれ以下（色が無い）
+HAZE_ALPHA = 170  # これより薄い（半透明の）ドットは背景のもやとみなす
 
 
 def remove(src: str, dst: str) -> float:
     a = np.array(Image.open(src).convert('RGBA'))
     rgb = a[..., :3].astype(np.int16)
-    bgish = (rgb.min(-1) >= MIN_BRIGHT) & ((rgb.max(-1) - rgb.min(-1)) <= MAX_SAT)
+    # 白っぽく色の無いドット、または半透明のもや（αが低い）を背景の候補にする
+    bgish = ((rgb.min(-1) >= MIN_BRIGHT) & ((rgb.max(-1) - rgb.min(-1)) <= MAX_SAT)) | (a[..., 3] < HAZE_ALPHA)
     reach = np.zeros_like(bgish)
     reach[0, :] = bgish[0, :]
     reach[-1, :] = bgish[-1, :]
@@ -36,6 +38,8 @@ def remove(src: str, dst: str) -> float:
             break
         reach = grow
     a[reach] = 0
+    # 残った部分は不透明にする（内側に残った半透明は輪郭の中なので絵の一部）
+    a[~reach, 3] = 255
     Image.fromarray(a, 'RGBA').save(dst)
     return float(reach.mean())
 

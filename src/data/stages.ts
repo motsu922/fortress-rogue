@@ -238,13 +238,13 @@ export const STAGES: StageDef[] = [
   },
 ];
 
-/** ボス戦の舞台：竜の巣（ボスの立つ右側は分厚い岩盤の台地。ランダム選択には含めない） */
+/** ボス戦の舞台：魔物の巣（ボスの立つ右側は分厚い岩盤の台地。ランダム選択には含めない） */
 export const BOSS_STAGE: StageDef = {
   id: 'lair',
-  name: '竜の巣',
-  nameEn: "DRAGON'S LAIR",
+  name: '魔物の巣',
+  nameEn: 'MONSTER LAIR',
   theme: 'sunsetCanyon',
-  description: '赤い渓谷の奥にある竜の巣。左の岩場から、右の台地に陣取る巨竜を攻める。',
+  description: '赤い渓谷の奥にある大型の魔物の巣。左の岩場から、右の台地に陣取る主を攻める。',
   width: 1200,
   height: 600,
   terrainSeed: 4242,
