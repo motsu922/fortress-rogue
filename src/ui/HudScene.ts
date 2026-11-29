@@ -21,13 +21,13 @@ const MINI_W = 220;
 const MINI_H = 80;
 /** 画面上のスティックの受け付け範囲（戦場の左下＝歩く、右下＝視点） */
 const PAD_ZONE = { x: 0, y: 330, w: 340, h: 256 };
-const JOG_ZONE = { x: 1280 - 300, y: 330, w: 300, h: 256 };
+const JOG_ZONE = { x: 1280 - 300, y: 240, w: 300, h: 300 };
 /** つまみの倒せる半径・歩き出すしきい値・上へはじいて跳ぶしきい値 */
 const STICK_R = 70;
 const STICK_DEAD = 16;
 const STICK_JUMP = 52;
 /** スキルパッド：中心からこれだけ引くと強さ100 */
-const AIM_FULL_PX = 130;
+const AIM_FULL_PX = 195;
 /** これより短い引きで離すと取り消し（BattleScene.DRAW_CANCEL_PX と同じ） */
 const BattleScene_DRAW_CANCEL = 26;
 interface Stick {
@@ -769,7 +769,7 @@ export class HudScene extends Phaser.Scene {
     g.strokeCircle(kx, ky, 36);
     g.fillStyle(0xffffff, 0.35 * a);
     g.fillEllipse(kx - 8, ky - 16, 30, 14);
-    this.padLabels[walk ? 0 : 1].setPosition(cx, cy + R + 4).setAlpha(Math.min(1, a * 1.6));
+    this.padLabels[walk ? 0 : 1].setPosition(cx, cy + STICK_R + 18).setAlpha(Math.min(1, a * 1.6));
     // 歩ける残り（足あと）
     if (walk) {
       const b = this.bs.battle;
@@ -802,7 +802,8 @@ export class HudScene extends Phaser.Scene {
     const len = Math.hypot(j.kx - j.bx, j.ky - j.by);
     const cancel = len < BattleScene_DRAW_CANCEL;
     this.cancelText
-      .setPosition(Phaser.Math.Clamp(j.bx, 160, 1120), Math.max(TOP_H + 40, j.by - AIM_FULL_PX - 36))
+      .setOrigin(1, 0.5)
+      .setPosition(Math.max(200, j.bx - AIM_FULL_PX - 18), j.by)
       .setText(cancel ? '中心で離すと取り消し' : '離すと発動！')
       .setColor(cancel ? '#ffd0c8' : '#ffe8a8');
   }
