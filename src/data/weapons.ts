@@ -1,6 +1,6 @@
 import type { DelayKey } from './delays';
 
-export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double' | 'bulwark' | 'repair' | 'rally' | 'airstrike' | 'poison' | 'snare';
+export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double' | 'bulwark' | 'repair' | 'rally' | 'airstrike' | 'poison' | 'snare' | 'leap' | 'slash';
 /** 破壊力形状。新しい形状は terrain/terrain.ts の carve に追加する。 */
 export type CraterShape = 'circle' | 'drill' | 'wide';
 /** 弾の振る舞い。新武器（貫通・跳弾・重力弾など）は combat/weaponBehaviors.ts に登録して追加する。 */
@@ -67,6 +67,10 @@ export interface WeaponDef {
   meteor?: { dropSpeed: number };
   /** 空爆：着弾点（信号弾）の上空から爆弾を投下する */
   airstrike?: { bombs: number; spacing: number; bomb: WarheadDef };
+  /** 跳躍（剣士）：弾の代わりに自分が飛ぶ。強さ100で初速 speed px/s、スタミナ stamina を使う */
+  leap?: { speed: number; stamina: number; cooldown: number };
+  /** 近接（剣士）：目の前（reach px）の敵を斬る。スタミナ stamina を使い、cooldown 秒おきに振れる */
+  melee?: { damage: number; reach: number; stamina: number; cooldown: number };
   /** 一斉射：同時に撃つ弾数と、2発目以降の角度・パワーのずれ */
   volley?: { count: number; angleStep: number; powerStep: number };
   fx: WeaponFx;
@@ -126,7 +130,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
 };
 
 // ---------- 機体ごとの専用武器 ----------
-const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare'>, WeaponDef> = {
+const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash'>, WeaponDef> = {
   howitzer: {
     id: 'howitzer',
     name: '火球',
@@ -334,6 +338,43 @@ const STATUS: Record<'poison' | 'snare', WeaponDef> = {
   },
 };
 
-export const WEAPONS: Record<WeaponId, WeaponDef> = { ...CORE, ...SIGNATURE, ...STATUS };
+/** 剣士のわざ（弾を撃たない）。弾の項目は使わないが型をそろえるために持つ */
+const NO_WARHEAD: WarheadDef = { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0 };
+const SWORD: Record<'leap' | 'slash', WeaponDef> = {
+  leap: {
+    id: 'leap',
+    name: '跳躍',
+    short: 'LEAP',
+    description: '投げる代わりに自分を飛ばす。引いた向き・強さで放物線を描いて跳び、着地点まで移動する。',
+    delayKey: 'bounceShot',
+    behavior: 'standard',
+    muzzleSpeed: 0,
+    mass: 1,
+    gravityScale: 1,
+    windFactor: 0,
+    warhead: NO_WARHEAD,
+    leap: { speed: 440, stamina: 35, cooldown: 0.8 },
+    fx: { color: 0xd8e8ff, trailColor: 0xa0c0ff, explosionScale: 0, shake: 2 },
+  },
+  slash: {
+    id: 'slash',
+    name: '斬撃',
+    short: 'SLASH',
+    description: '剣を振って目の前の敵を斬る。スタミナがある限り何度でも振れる。',
+    delayKey: 'normalShot',
+    behavior: 'standard',
+    muzzleSpeed: 0,
+    mass: 1,
+    gravityScale: 1,
+    windFactor: 0,
+    warhead: NO_WARHEAD,
+    melee: { damage: 260, reach: 40, stamina: 20, cooldown: 0.35 },
+    fx: { color: 0xe8f0ff, trailColor: 0xffffff, explosionScale: 0, shake: 5 },
+  },
+};
+
+export const WEAPONS: Record<WeaponId, WeaponDef> = { ...CORE, ...SIGNATURE, ...STATUS, ...SWORD };
+/** 弾を撃たないわざ（跳躍・斬撃） */
+export const isSwordMove = (w: WeaponDef) => !!(w.leap || w.melee);
 
 export const WEAPON_LIST: WeaponDef[] = Object.values(WEAPONS);

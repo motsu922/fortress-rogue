@@ -394,6 +394,45 @@ export class Effects {
     this.emit({ tex: 'fx_glow', x: x + rand(-2, 2), y: y + rand(-1, 1), vx: rand(-10, 10), vy: rand(20, 50), life: 0.25, scale: [0.22, 0.05], alpha: [0.9, 0], color: [0x9af0ff, 0x4080ff], additive: true, depth: 18 });
   }
 
+  /** 剣の一閃：体の前に弧を描く白い軌跡と火花 */
+  slash(x: number, y: number, facing: 1 | -1, reach: number, hit: boolean) {
+    const g = this.scene.add.graphics().setDepth(60).setBlendMode(blend.glow);
+    const cy = y - 18;
+    const r = reach * 0.9;
+    let t = 0;
+    const timer = this.scene.time.addEvent({
+      delay: 16,
+      repeat: 14,
+      callback: () => {
+        t += 1 / 14;
+        g.clear();
+        const sweep = Math.min(1, t * 2.2);
+        const a0 = -1.25;
+        const a1 = a0 + 2.3 * sweep;
+        const alpha = 1 - Math.max(0, t - 0.45) / 0.55;
+        for (let k = 0; k < 3; k++) {
+          g.lineStyle(6 - k * 2, k === 2 ? 0xffffff : 0xb8d0ff, alpha * (0.35 + k * 0.3));
+          g.beginPath();
+          for (let i = 0; i <= 12; i++) {
+            const a = a0 + ((a1 - a0) * i) / 12;
+            const px = x + facing * Math.cos(a) * (r - k * 3);
+            const py = cy + Math.sin(a) * (r - k * 3);
+            if (i === 0) g.moveTo(px, py);
+            else g.lineTo(px, py);
+          }
+          g.strokePath();
+        }
+        if (t >= 1) {
+          timer.remove();
+          g.destroy();
+        }
+      },
+    });
+    if (hit)
+      for (let i = 0; i < 10 * this.intensity; i++)
+        this.emit({ tex: 'fx_glow', x: x + facing * reach * 0.7, y: cy, vx: facing * rand(40, 160), vy: rand(-80, 40), life: rand(0.2, 0.4), drag: 4, scale: [0.18, 0.02], alpha: [1, 0], color: [0xffffff, 0x8ab0ff], additive: true });
+  }
+
   /** ジャンプの踏み切り */
   jumpBurst(x: number, y: number) {
     for (let i = 0; i < 10 * this.intensity; i++) {

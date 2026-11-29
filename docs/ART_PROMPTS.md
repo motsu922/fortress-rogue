@@ -210,6 +210,19 @@ Sprite sheet, 8 frames in a single horizontal row, attack animation: thrusting t
 
 ---
 
+## 7b. 剣士・忍者（今は騎士・盗賊の絵を色違いで代用中）
+
+一覧シート（6動作：待機4・移動4・構え4・発動8・被弾3・撃破4）と同じ指示文で、{キャラ} を次に差し替えてください。
+
+| 職業 | {キャラ} |
+| --- | --- |
+| 剣士 `swordsman` | `a young swordsman in light blue steel armor with a short cape, wielding a long sword, no shield, no helmet, spiky dark blue hair` |
+| 忍者 `ninja` | `a ninja in dark navy garb with a face mask and a long scarf, throwing shuriken, light and agile pose` |
+
+剣士の「発動」は剣を横に大きく振る動き、忍者の「発動」は手裏剣を投げる動きにしてください。
+
+---
+
 ## 8. 送ってもらうときのお願い
 
 - ファイル名に職業と動作を入れてください（例：`knight_idle.png`、`knight_attack.png`）。

@@ -335,6 +335,62 @@ test('取り消しとパッド：引っぱり中に上の枠で離すと放た�
   expect(await camX()).toBeGreaterThan(cam0 + 40);
 });
 
+test('剣士：引っぱって離すと自分が跳び、斬るボタンで目の前の敵を何度も斬れる（スタミナ制）', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/?speed=2');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await page.evaluate(() => {
+    const g = (window as unknown as { __game: any }).__game;
+    g.scene.stop('Title');
+    g.scene.start('Battle', { config: { mode: 'practice', team: [{ tankId: 'swordsman', pilotId: null }], allyControl: 'all', difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'fortress', seed: 11 } });
+  });
+  await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
+  await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 60_000 }).toBe(true);
+  const state = () =>
+    page.evaluate(() => {
+      const s = (window as unknown as { __battleScene: any }).__battleScene;
+      const me = s.battle.tanks[0];
+      const foe = s.battle.tanks[1];
+      return { x: me.x, grounded: me.grounded, stamina: me.stamina, weapon: me.weaponId, foeHp: foe.hp, phase: s.battle.phase, active: s.battle.activeId };
+    });
+  const box = (await page.locator('#game canvas').boundingBox())!;
+  const at = (x: number, y: number) => [box.x + (x / 1280) * box.width, box.y + (y / 720) * box.height] as const;
+  // 跳躍を選んで、左下へ引っぱって離す → 右上へ自分が跳ぶ
+  await tapLogical(page, 280, 666); // 2番目のわざ＝跳躍
+  expect((await state()).weapon).toBe('leap');
+  const before = await state();
+  await page.mouse.move(...at(640, 300));
+  await page.mouse.down();
+  await page.mouse.move(...at(560, 380), { steps: 8 });
+  await page.screenshot({ path: 'e2e/screenshots/sword-leap-aim.png' });
+  await page.mouse.up();
+  await expect.poll(async () => (await state()).grounded).toBe(false);
+  await expect.poll(async () => (await state()).grounded, { timeout: 10_000 }).toBe(true);
+  const landed = await state();
+  expect(landed.x).toBeGreaterThan(before.x + 20);
+  expect(landed.stamina).toBe(65);
+  expect(landed.phase).toBe('aiming'); // 跳んでも手番は続く
+  // 敵を目の前に置いて、斬るボタンを連打
+  await page.evaluate(() => {
+    const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
+    const me = b.tanks[0];
+    const foe = b.tanks[1];
+    me.facing = 1;
+    foe.x = me.x + 24;
+    foe.y = me.y;
+  });
+  await tapLogical(page, 100, 666); // 1番目のわざ＝斬撃
+  for (let i = 0; i < 5; i++) {
+    await tapLogical(page, 920, 666); // 斬る
+    await page.waitForTimeout(250);
+  }
+  await page.screenshot({ path: 'e2e/screenshots/sword-slash.png' });
+  const after = await state();
+  expect(after.foeHp).toBeLessThan(before.foeHp);
+  expect(after.stamina).toBeLessThan(20); // 65 → 3回で 5
+  expect(after.active).toBe(0);
+});
+
 test('ボス戦：編成で「ボス」を選ぶと竜の巣で巨竜と手下2体が現れる', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/');

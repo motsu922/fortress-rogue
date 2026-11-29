@@ -173,6 +173,7 @@ export class HudScene extends Phaser.Scene {
     this.turnText = textJP(this, 640, 6, 'ターン 1', 15, COLORS.dim).setOrigin(0.5, 0);
     this.windText = textJP(this, 640, 26, '', 17, COLORS.text).setOrigin(0.5, 0);
     this.statusText = textJP(this, 640, 76, '', 22, COLORS.yellow).setOrigin(0.5, 0).setStroke('#1a0e06', 5);
+    this.staminaText = textJP(this, 20, PANEL_Y - 23, '', 13, COLORS.text).setDepth(6).setStroke('#1a0e06', 3).setVisible(false);
     this.cancelText = textJP(this, 640, CANCEL_ZONE.y + CANCEL_ZONE.h / 2, '', 17, COLORS.text, { align: 'center' }).setOrigin(0.5).setDepth(21).setVisible(false);
 
     // 行動順（メダル）
@@ -320,7 +321,7 @@ export class HudScene extends Phaser.Scene {
       const d = Math.round(b.delays[w.delayKey] * (b.defOf(t).weaponDelayMult ?? 1) * b.defOf(t).delayMult);
       const btn = this.mkBtn(100 + i * 180, by, 172, 100, weaponLabel(b.defOf(t), wid, w.name), () => this.bs.cmdWeapon(i), {
         size: 21,
-        sub: `待ち時間 ${d}`,
+        sub: w.melee || w.leap ? `スタミナ ${w.melee?.stamina ?? w.leap?.stamina}` : `待ち時間 ${d}`,
         accent: w.fx.color,
       });
       btn.setName(`weapon-${i}`);
@@ -697,6 +698,7 @@ export class HudScene extends Phaser.Scene {
     this.cancelText.setText(hot ? '離すと取り消し' : '✕ 取り消し\nここへ動かして離す').setColor(hot ? '#ffd0c8' : '#f6ead0');
   }
   private cancelText!: Phaser.GameObjects.Text;
+  private staminaText!: Phaser.GameObjects.Text;
 
   update(_t: number, deltaMs: number) {
     const b = this.bs.battle;
@@ -787,6 +789,25 @@ export class HudScene extends Phaser.Scene {
       this.moveText.setText('');
       const hdef = TANKS[shown.defId];
       this.weaponBtns.forEach((btn, i) => btn.setSelected(hdef.weapons[i] === shown.weaponId));
+      // 剣士・忍者：スタミナのゲージ（操作盤の上）。足りないわざは押せない
+      const sdef = b.defOf(shown);
+      const sw = WEAPONS[shown.weaponId];
+      if (sdef.stamina !== undefined) {
+        const st = shown.stamina ?? 0;
+        drawBar(g, 14, PANEL_Y - 24, 260, 16, st / sdef.stamina, 0x6ab0ff);
+        this.staminaText.setVisible(true).setText(`スタミナ ${Math.floor(st)}/${sdef.stamina}`);
+        hdef.weapons.forEach((wid, i) => {
+          const cost = WEAPONS[wid].melee?.stamina ?? WEAPONS[wid].leap?.stamina;
+          if (cost !== undefined && mine) this.weaponBtns[i]?.setEnabled(st >= cost);
+        });
+      } else this.staminaText.setVisible(false);
+      const fireLabel = sw.melee ? '斬る' : sw.leap ? '跳ぶ!' : '放つ';
+      this.fire.sub?.setText(sw.melee ? '目の前を斬る' : sw.leap ? '自分を飛ばす' : '今の狙いで');
+      if (!this.bs.realtime) this.fire.setLabel(fireLabel);
+      if (mine && (sw.melee || sw.leap)) {
+        const cost = sw.melee?.stamina ?? sw.leap?.stamina ?? 0;
+        if ((shown.stamina ?? 0) < cost) this.fire.setEnabled(false);
+      }
       // リアルタイム：わざの札にクールタイムの影、放つボタンに残り秒数
       if (this.bs.realtime && mine) {
         hdef.weapons.forEach((w, i) => {
@@ -800,8 +821,9 @@ export class HudScene extends Phaser.Scene {
           g.fillRect(bx + 4, byy + 4 + (100 - 8) * (1 - k), 172 - 8, (100 - 8) * k);
         });
         const left = b.cooldownLeft(a, a.weaponId);
-        this.fire.setLabel(left > 0 ? `${left.toFixed(1)}秒` : '放つ');
-        this.fire.setEnabled(left <= 0 && a.grounded);
+        this.fire.setLabel(left > 0 ? `${left.toFixed(1)}秒` : fireLabel);
+        const cost = sw.melee?.stamina ?? sw.leap?.stamina ?? 0;
+        this.fire.setEnabled(left <= 0 && (a.grounded || !!sw.melee) && (a.stamina ?? 0) >= cost);
       }
       // 引っぱり照準：弦（引いた位置から押した位置へ）と、角度・強さ
       const d = this.bs.draw;

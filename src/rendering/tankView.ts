@@ -181,7 +181,7 @@ export class TankView {
     } else if (!s.alive) {
       this.body.setTint(0x6a6070).setTintMode(Phaser.TintModes.MULTIPLY);
     } else {
-      this.body.setTint(0xffffff).setTintMode(Phaser.TintModes.MULTIPLY);
+      this.body.setTint(this.sheet?.def.tint ?? 0xffffff).setTintMode(Phaser.TintModes.MULTIPLY);
     }
     if (s.alive && this.barrel.visible !== false) {
       const g = barrelGeometry(s, def);

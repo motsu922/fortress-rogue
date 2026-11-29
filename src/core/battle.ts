@@ -2,6 +2,7 @@ import { computeHit } from '../combat/damage';
 import type { HitResult } from '../combat/damage';
 import { effectiveTankDef } from '../combat/loadout';
 import { advanceProjectiles, spawnShot } from '../combat/shot';
+import { inSlash, slashBox, STAMINA, startLeap } from '../combat/melee';
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, JUMP_VX, JUMP_VY, POWER_MAX, POWER_MIN, WIND_MAX, WIND_MAX_CHANGE } from '../data/balance';
 import { DEFAULT_DELAYS } from '../data/delays';
 import type { DelayTable } from '../data/delays';
@@ -193,6 +194,7 @@ export class Battle {
         nextTime: def.initiative + this.rng.int(0, 9),
         lastActSeq: 0,
         moveUsed: 0,
+        stamina: def.stamina,
         stats: { damageDealt: 0, damageTaken: 0, shots: 0, hits: 0, perfectHits: 0, terrainDestroyed: 0, kills: 0 },
       };
       dropToGround(t, this.terrain);
@@ -239,6 +241,8 @@ export class Battle {
 
   /** わざのクールタイム（秒）＝待ち時間 ÷ 100 × 職業の倍率 */
   weaponCooldown(t: TankState, weapon: WeaponDef): number {
+    const sword = weapon.melee?.cooldown ?? weapon.leap?.cooldown;
+    if (sword !== undefined) return sword;
     const def = this.defOf(t);
     return (this.delays[weapon.delayKey] * (def.weaponDelayMult ?? 1) * def.delayMult) / REALTIME.COOLDOWN_DIVISOR;
   }
@@ -378,10 +382,16 @@ export class Battle {
         this.emit({ type: 'jump', tick: this.tick, unitId: t.id, x: t.x, y: t.y, facing: t.facing });
         break;
       }
-      case 'fire':
+      case 'fire': {
+        const w = this.weaponOf(t);
+        if (w.melee || w.leap) {
+          if (!this.swordMove(t, w)) return false;
+          break;
+        }
         if (!t.grounded) return false;
         this.fire(t);
         break;
+      }
       case 'hook':
         // フック：歩ける距離を少し使う（刺さったときだけ）
         if (def.flying || t.hook || def.moveRange - t.moveUsed < HOOK.TURN_COST) return false;
@@ -429,10 +439,18 @@ export class Battle {
         this.emit({ type: 'jump', tick: this.tick, unitId: t.id, x: t.x, y: t.y, facing: t.facing });
         break;
       }
-      case 'fire':
-        if (!t.grounded || stunned || this.cooldownLeft(t, t.weaponId) > 0) return false;
+      case 'fire': {
+        const w = this.weaponOf(t);
+        if (stunned || this.cooldownLeft(t, t.weaponId) > 0) return false;
+        if (w.melee || w.leap) {
+          if (!this.swordMove(t, w)) return false;
+          t.cooldowns = { ...t.cooldowns, [w.id]: this.weaponCooldown(t, w) };
+          break;
+        }
+        if (!t.grounded) return false;
         this.fireRealtime(t);
         break;
+      }
       case 'hook':
         if (def.flying || t.hook || stunned || (t.hookCd ?? 0) > 0) return false;
         this.startHook(t, cmd.x, cmd.y);
@@ -442,6 +460,55 @@ export class Battle {
         return false;
     }
     this.commandLog.push({ tick: this.tick, unitId: t.id, cmd });
+    return true;
+  }
+
+  /** 剣士のわざ：跳躍（自分を飛ばす）・斬撃（目の前の敵を斬る）。スタミナを使い、手番は終わらない */
+  private swordMove(t: TankState, w: WeaponDef): boolean {
+    const cost = w.melee?.stamina ?? w.leap?.stamina ?? 0;
+    if ((t.stamina ?? 0) < cost) return false;
+    // ターン制：振り終わる前に続けて振れないよう、短い間を空ける
+    if (!this.realtime && this.cooldownLeft(t, w.id) > 0) return false;
+    if (w.leap) {
+      if (!t.grounded || t.hook) return false;
+      t.stamina = (t.stamina ?? 0) - cost;
+      if (this.realtime) t.moveDir = 0;
+      else this.moveInput = 0;
+      startLeap(t, w, t.angle, t.power, t.facing);
+      this.emit({ type: 'leap', tick: this.tick, unitId: t.id, x: t.x, y: t.y, facing: t.facing });
+    } else if (w.melee) {
+      t.stamina = (t.stamina ?? 0) - cost;
+      const def = this.defOf(t);
+      const box = slashBox(t.x, t.y, t.facing, def, w);
+      let hits = 0;
+      for (const o of this.tanks) {
+        if (!o.alive || o.team === t.team) continue;
+        const odef = this.defOf(o);
+        if (!inSlash(box, o.x, o.y, odef)) continue;
+        const damage = Math.max(1, Math.round(w.melee.damage * this.firepowerOf(t) * odef.armor * this.guardFactor(o)));
+        o.hp = Math.max(0, o.hp - damage);
+        o.stats.damageTaken += damage;
+        t.stats.damageDealt += damage;
+        if (hits === 0 && !this.actionHitEnemy) {
+          this.actionHitEnemy = true;
+          t.stats.hits++;
+        }
+        hits++;
+        this.emit({ type: 'damage', tick: this.tick, unitId: o.id, sourceId: t.id, amount: damage, hitType: 'direct', x: o.x, y: o.y - odef.hitbox.h / 2, hpAfter: o.hp });
+        if (o.hp <= 0) {
+          t.stats.kills++;
+          this.destroy(o, 'hp');
+        }
+      }
+      t.stats.shots++;
+      this.emit({ type: 'slash', tick: this.tick, unitId: t.id, x: t.x, y: t.y, facing: t.facing, hits, stamina: t.stamina });
+    }
+    if (!this.realtime) {
+      this.actionFired = true;
+      t.cooldowns = { ...t.cooldowns, [w.id]: this.weaponCooldown(t, w) };
+      // 斬って敵がいなくなったら決着
+      if (this.checkEnd()) return true;
+    }
     return true;
   }
 
@@ -549,6 +616,8 @@ export class Battle {
     }
     this.tick++;
     const a = this.active;
+    // 剣士の連続攻撃の間合い（ターン制でも振りの間を空ける）
+    if (a?.cooldowns) for (const k of Object.keys(a.cooldowns) as WeaponId[]) a.cooldowns[k] = Math.max(0, (a.cooldowns[k] ?? 0) - FIXED_DT);
     if (this.phase === 'aiming' && a && a.alive && this.moveInput !== 0) {
       const def = this.defOf(a);
       const remaining = def.moveRange - a.moveUsed;
@@ -616,6 +685,7 @@ export class Battle {
       // クールタイム・足止め・攻撃強化の期限
       if (t.cooldowns) for (const k of Object.keys(t.cooldowns) as WeaponId[]) t.cooldowns[k] = Math.max(0, (t.cooldowns[k] ?? 0) - dt);
       t.hookCd = Math.max(0, (t.hookCd ?? 0) - dt);
+      if (def.stamina !== undefined) t.stamina = Math.min(def.stamina, (t.stamina ?? 0) + STAMINA.REGEN_PER_SEC * dt);
       t.stun = Math.max(0, (t.stun ?? 0) - dt);
       if (t.buff && t.buff.actions <= 0 && t.buffUntil !== undefined && this.tick >= t.buffUntil) {
         t.buff = undefined;
@@ -841,6 +911,10 @@ export class Battle {
     }
     const t = this.tanks[next.id];
     t.moveUsed = 0;
+    // スタミナは自分の手番の始めに満タン
+    const sd = this.defOf(t).stamina;
+    if (sd !== undefined) t.stamina = sd;
+    t.cooldowns = {};
     this.moveInput = 0;
     this.actionFired = false;
     this.phase = 'aiming';
@@ -852,7 +926,7 @@ export class Battle {
   private pulseEffects(t: TankState): void {
     // 毒：ダメージ（毒ではHP1未満にならない）
     if (t.poison) {
-      const amount = Math.min(t.poison.damage, t.hp - 1);
+      const amount = Math.min(Math.round(t.poison.damage * Math.min(1, this.defOf(t).armor)), t.hp - 1);
       if (amount > 0) {
         t.hp -= amount;
         t.stats.damageTaken += amount;
@@ -893,7 +967,7 @@ export class Battle {
   stateHash(): string {
     const parts: (string | number)[] = [this.tick, this.turn, this.wind, this.phase, this.terrain.hash()];
     for (const t of this.tanks) {
-      parts.push(t.x.toFixed(3), t.y.toFixed(3), t.hp, t.alive ? 1 : 0, t.nextTime, t.poison ? `${t.poison.turns}` : '-');
+      parts.push(t.x.toFixed(3), t.y.toFixed(3), t.hp, t.alive ? 1 : 0, t.nextTime, t.poison ? `${t.poison.turns}` : '-', t.stamina ?? '-');
     }
     return parts.join('|');
   }

@@ -42,6 +42,8 @@ export interface SheetDef {
   scale?: number;
   /** アニメーションの行構成（省略した動作は既定値） */
   animations?: Partial<Record<AnimName, AnimDef>>;
+  /** 色の掛け合わせ（別の職業の絵を流用するときの色違い。既定は白＝そのまま） */
+  tint?: number;
   /** 手持ち武器を別レイヤーで重ねて照準の角度に回すか（既定 false：武器は絵に含める） */
   weaponLayer?: boolean;
 }

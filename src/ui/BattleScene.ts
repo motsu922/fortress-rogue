@@ -12,6 +12,7 @@ import { limitBreakOf } from '../meta/collection';
 import { save } from '../meta/store';
 import type { TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
+import { simulateLeap, slashBox } from '../combat/melee';
 import type { WeaponId } from '../data/weapons';
 import { Effects } from '../effects/effects';
 import { TerrainPainter } from '../rendering/terrainRenderer';
@@ -589,18 +590,31 @@ export class BattleScene extends Phaser.Scene {
     const a = this.battle.active;
     if (!a || !this.isPlayerTurn) return;
     const geo = barrelGeometry(a);
-    const full = this.config.mode === 'practice' && this.showPrediction;
+    const sw = WEAPONS[a.weaponId];
+    // 跳躍は自分が飛ぶ軌跡なので着地点まで全部見せる
+    const full = (this.config.mode === 'practice' && this.showPrediction) || (!!sw.leap && this.aiming);
     // 線の太さは画面上で一定に見えるよう、拡大率で割る
     const px = 1 / this.cameras.main.zoom;
+    if (sw.melee) {
+      // 斬撃：狙いは不要。引っぱっている間だけ届く範囲を薄く示す（待機中は何も出さない）
+      if (!this.aiming) return;
+      const box = slashBox(a.x, a.y, a.facing, this.battle.defOf(a), sw);
+      g.lineStyle(2 * px, 0xe8f0ff, 0.55);
+      g.strokeRect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0);
+      return;
+    }
     // 待機中は何も描かない（狙いの線は引っぱっている間だけ）
     if (!this.aiming && !full) return;
     const key = `${a.x.toFixed(1)}|${a.y}|${a.angle}|${a.power}|${a.weaponId}|${a.facing}|${this.battle.wind}|${this.terrainVersion}`;
     if (key !== this.predictionKey) {
       this.predictionKey = key;
-      const w = WEAPONS[a.weaponId];
-      let pid = 1;
-      const p = spawnShot(w, geo.muzzleX, geo.muzzleY, a.angle, a.power, a.facing, a.id, this.battle.defOf(a).windScale ?? 1, () => pid++);
-      this.predictionPaths = simulateShot(this.battle.env(), p, true, 4).paths;
+      if (sw.leap) {
+        this.predictionPaths = [simulateLeap(this.battle.terrain, a, sw, a.angle, a.power, a.facing).path];
+      } else {
+        let pid = 1;
+        const p = spawnShot(sw, geo.muzzleX, geo.muzzleY, a.angle, a.power, a.facing, a.id, this.battle.defOf(a).windScale ?? 1, () => pid++);
+        this.predictionPaths = simulateShot(this.battle.env(), p, true, 4).paths;
+      }
     }
     for (const path of this.predictionPaths.slice(0, full ? undefined : 1)) {
       // 引っぱり中は出だしだけ（約3割）。暗い縁どりの上に、くっきりした金の破線
@@ -858,6 +872,24 @@ export class BattleScene extends Phaser.Scene {
       case 'jump': {
         this.effects.jumpBurst(e.x, e.y);
         audio.jump();
+        break;
+      }
+      case 'leap': {
+        this.effects.jumpBurst(e.x, e.y);
+        this.effects.jumpBurst(e.x, e.y);
+        this.views[e.unitId].fire(true);
+        audio.jump();
+        break;
+      }
+      case 'slash': {
+        const t = this.tank(e.unitId);
+        this.views[e.unitId].fire(false);
+        this.effects.slash(t.x, t.y, e.facing, WEAPONS.slash.melee?.reach ?? 40, e.hits > 0);
+        audio.slash(e.hits > 0);
+        if (e.hits > 0) {
+          this.shake(4, 110);
+          this.hitStop = Math.max(this.hitStop, 70);
+        }
         break;
       }
       case 'land': {

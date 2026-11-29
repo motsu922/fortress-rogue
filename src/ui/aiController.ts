@@ -1,9 +1,10 @@
 import { planAiAction } from '../ai/ai';
+import { isSwordUnit, planSwordStep } from '../ai/swordAi';
 import type { ShotCandidate } from '../ai/ai';
 import type { Battle } from '../core/battle';
 import type { BattleCommand } from '../core/types';
 
-type Stage = 'wait' | 'move' | 'aim' | 'fire' | 'done';
+type Stage = 'wait' | 'move' | 'aim' | 'fire' | 'sword' | 'done';
 
 /**
  * AIの行動を、プレイヤーと同じコマンド経由で段階的に実行する（思考→移動→照準→発射）。
@@ -57,6 +58,14 @@ export class AiController {
       case 'wait': {
         this.timer -= dt;
         if (this.timer > 0) return;
+        if (isSwordUnit(b, me)) {
+          this.stage = 'sword';
+          this.swordSteps = 0;
+          this.swordMoveUntil = 0;
+          this.timer = 0;
+          this.thinking = false;
+          return;
+        }
         const plan = planAiAction(b, this.unitId, difficulty, b.aiRng, true);
         this.lastThinkMs = plan.thinkMs;
         if (plan.moveTargetX !== null) {
@@ -107,6 +116,9 @@ export class AiController {
         }
         return;
       }
+      case 'sword':
+        this.updateSword(dt, me, difficulty);
+        return;
       case 'fire':
         this.timer -= dt;
         if (this.timer <= 0) {
@@ -115,6 +127,55 @@ export class AiController {
         }
         return;
     }
+  }
+
+  // ── 剣士：斬る・跳ぶ・歩くを、プレイヤーと同じコマンドで少しずつ ──
+  private swordSteps = 0;
+  private swordMoveUntil = 0;
+  private swordClock = 0;
+  private updateSword(dt: number, me: import('../core/types').TankState, difficulty: import('../core/types').Difficulty) {
+    const b = this.battle;
+    this.swordClock += dt;
+    // 歩いている間：時間が来たら止まって考え直す
+    if (this.swordMoveUntil > 0) {
+      const def = b.defOf(me);
+      if (this.swordClock < this.swordMoveUntil && me.moveUsed < def.moveRange - 0.01) return;
+      this.swordMoveUntil = 0;
+      this.cmd({ type: 'move', dir: 0 });
+      this.timer = 0.25;
+    }
+    this.timer -= dt;
+    if (this.timer > 0 || !me.grounded) return;
+    if (++this.swordSteps > 14) return this.swordEnd();
+    const step = planSwordStep(b, this.unitId, difficulty, b.aiRng);
+    switch (step.kind) {
+      case 'slash':
+        this.cmd({ type: 'weapon', weaponId: 'slash' });
+        if (me.facing !== step.facing) this.cmd({ type: 'face', facing: step.facing });
+        this.cmd({ type: 'fire' });
+        this.timer = 0.45;
+        return;
+      case 'leap':
+        this.cmd({ type: 'weapon', weaponId: 'leap' });
+        this.cmd({ type: 'face', facing: step.facing });
+        this.cmd({ type: 'aim', angle: step.angle });
+        this.cmd({ type: 'power', power: step.power });
+        this.cmd({ type: 'fire' });
+        this.timer = 0.5;
+        return;
+      case 'move':
+        this.cmd({ type: 'move', dir: step.dir });
+        this.swordMoveUntil = this.swordClock + 0.6;
+        return;
+      case 'end':
+        return this.swordEnd();
+    }
+  }
+  private swordEnd() {
+    this.stage = 'done';
+    this.thinking = false;
+    this.cmd({ type: 'move', dir: 0 });
+    this.cmd({ type: 'endTurn' });
   }
 
   private beginAim() {

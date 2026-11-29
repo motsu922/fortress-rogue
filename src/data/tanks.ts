@@ -13,6 +13,8 @@ export type TankId =
   | 'medic'
   | 'commander'
   | 'striker'
+  | 'swordsman'
+  | 'ninja'
   | MonsterId;
 /** 敵専用のモンスター（ガチャ・編成には出ない） */
 export type MonsterId = 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'dragon';
@@ -84,6 +86,8 @@ export interface TankDef {
   regen?: number;
   /** 号令：自分の手番開始時、radius 内の味方に攻撃 attack 倍（1回の攻撃） */
   rallyAura?: { radius: number; attack: number };
+  /** スタミナの最大値（剣士：跳躍・斬撃で使い、自分の手番の始めに満タンに戻る） */
+  stamina?: number;
   /** 敵専用のモンスター */
   monster?: boolean;
   /** 旧職業（保存データ互換のため残すが、ガチャ・編成には出さない） */
@@ -733,6 +737,68 @@ const HEROES: TankDef[] = [
     delayTrait: '×1.00',
     projectile: 'orb',
     weaponNames: { normal: '闇の弾', airstrike: '幻竜の群れ', split: '魔の雨' },
+  },
+  {
+    id: 'swordsman',
+    chassis: 'guardian',
+    rarity: 'SR',
+    roleClass: 'tank',
+    name: '剣士',
+    nameEn: 'SWORDSMAN',
+    role: '近接・突撃',
+    description: '投げる代わりに自分を飛ばして敵の目の前へ跳び込み、剣で斬る。スタミナが続く限り何度でも斬れる。鍛えた体で受けるダメージは常に半分。',
+    maxHp: 1300,
+    firepower: 1,
+    armor: 0.5,
+    craterMult: 1,
+    moveRange: 110,
+    moveSpeed: 46,
+    climbMaxDeg: 50,
+    delayMult: 1,
+    initiative: 25,
+    weapons: ['slash', 'leap'],
+    trait: { name: '剛の剣', text: '受けるダメージが常に半分・スタミナ100（斬撃20／跳躍35、毎手番満タン）' },
+    stamina: 100,
+    barrelStyle: 'sword',
+    palette: { dark: '#1a2a4a', mid: '#2a4a7a', light: '#4a78b0', hi: '#c0d8ff', accent: '#e8e8f0', neon: 0x8ab8ff },
+    hitbox: { w: 14, h: 24 },
+    weakPoints: HEAD,
+    barrel: { pivotX: 5, pivotY: -12, length: 14 },
+    ratings: { hp: 4, power: 4, mobility: 4, delay: 3 },
+    delayTrait: '標準 ×1.00',
+    projectile: 'blade',
+    weaponNames: { slash: '斬撃', leap: '跳躍' },
+  },
+  {
+    id: 'ninja',
+    chassis: 'phantom',
+    rarity: 'SR',
+    name: '忍者',
+    nameEn: 'NINJA',
+    role: '跳躍・奇襲',
+    description: '手裏剣を投げる忍び。投げる代わりに自分を飛ばして高所や敵の背後へ跳べる。体力は多いが紙の装甲で、受けるダメージは大きい。',
+    maxHp: 2000,
+    firepower: 1,
+    armor: 1.6,
+    craterMult: 0.9,
+    moveRange: 170,
+    moveSpeed: 70,
+    climbMaxDeg: 60,
+    delayMult: 0.85,
+    initiative: 5,
+    weapons: ['normal', 'leap', 'split'],
+    trait: { name: '紙装甲', text: '体力2000の代わりに受けるダメージ ×1.6・跳躍で自分を飛ばせる（スタミナ100、跳躍35）' },
+    stamina: 100,
+    jumpMult: 1.3,
+    barrelStyle: 'dagger',
+    palette: { dark: '#101018', mid: '#20202e', light: '#363648', hi: '#8a8aa8', accent: '#a8c8ff', neon: 0x8ab0ff },
+    hitbox: { w: 10, h: 22 },
+    weakPoints: HEAD,
+    barrel: { pivotX: 4, pivotY: -12, length: 9 },
+    ratings: { hp: 5, power: 2, mobility: 5, delay: 4 },
+    delayTrait: '身軽 ×0.85',
+    projectile: 'blade',
+    weaponNames: { normal: '手裏剣', leap: '跳躍', split: '乱れ手裏剣' },
   },
 ];
 

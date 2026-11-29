@@ -29,6 +29,7 @@ export function setUnitTexture(img: Phaser.GameObjects.Image, id: TankId, team: 
     // 画像素材は陣営の色違いを持たない（必要なら別シートを用意する）
     img.setTexture(sh.key, sh.anims.idle.row * sh.cols).setOrigin(0.5, sh.def.anchorY ?? 1);
     img.setScale((procScale * UNIT_H * RES) / sh.def.frameHeight);
+    if (sh.def.tint !== undefined) img.setTint(sh.def.tint);
   } else img.setTexture(tankTextureKey(id, team, 0)).setOrigin(0.5, 1).setScale(procScale);
   return img;
 }

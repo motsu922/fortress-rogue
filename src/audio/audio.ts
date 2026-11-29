@@ -162,6 +162,13 @@ class AudioEngine {
     this.noise(1.2, 400, 0.3, 0.8, 2400, 'bandpass');
     this.tone('sawtooth', 80, 160, 1.0, 0.08);
   }
+  /** 剣を振る音（当たると重い打撃音も） */
+  slash(hit: boolean) {
+    if (!this.ok) return;
+    this.noise(0.16, 3800, 0.24, 2.5, 900, 'bandpass');
+    this.tone('sine', 1500, 600, 0.08, 0.06);
+    if (hit) this.tone('triangle', 220, 90, 0.18, 0.25);
+  }
   jump() {
     if (!this.ok) return;
     this.tone('square', 260, 760, 0.14, 0.08);

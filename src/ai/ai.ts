@@ -6,7 +6,7 @@ import type { Rng } from '../core/rng';
 import type { Difficulty, TankState } from '../core/types';
 import { FIXED_DT } from '../data/balance';
 import { TANKS } from '../data/tanks';
-import { WEAPONS } from '../data/weapons';
+import { isSwordMove, WEAPONS } from '../data/weapons';
 import type { WeaponId } from '../data/weapons';
 import type { TankDef } from '../data/tanks';
 import type { PhysicsEnv, Projectile } from '../physics/projectile';
@@ -252,6 +252,7 @@ function searchShots(battle: Battle, shooter: TankState, profile: AiProfile, rng
   const below = enemies.some((e) => e.y > me.y + 30);
   const angleFrom = below ? -40 : 8;
   for (const weaponId of def.weapons) {
+    if (isSwordMove(WEAPONS[weaponId])) continue;
     // 回復・強化弾は後ろの味方にも撃てるよう、両方向を探索する
     const wh = WEAPONS[weaponId].warhead;
     const facings: (1 | -1)[] = wh.heal || wh.buff ? [1, -1] : [facing];
@@ -416,6 +417,7 @@ export class ShotSearch {
     const pStep = this.profile.powerStep * 1.5;
     const jitter = rng.range(0, aStep);
     for (const weaponId of weapons) {
+      if (isSwordMove(WEAPONS[weaponId])) continue;
       const wh = WEAPONS[weaponId].warhead;
       const facings: (1 | -1)[] = wh.heal || wh.buff ? [1, -1] : [facing];
       for (const fc of facings)

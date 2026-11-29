@@ -1,4 +1,6 @@
 import { ShotSearch } from '../ai/ai';
+import { isSwordUnit, planSwordStep } from '../ai/swordAi';
+import { isSwordMove, WEAPONS } from '../data/weapons';
 import type { Battle } from '../core/battle';
 import type { Difficulty } from '../core/types';
 import type { WeaponId } from '../data/weapons';
@@ -66,7 +68,11 @@ export class RealtimeAi {
         const br = this.brains.get(due.id)!;
         const diff: Difficulty = due.difficulty ?? 'normal';
         br.next = this.time + THINK[diff] * (0.8 + b.aiRng.next() * 0.4);
-        const ready = b.defOf(due).weapons.filter((w: WeaponId) => b.cooldownLeft(due, w) <= 0);
+        if (isSwordUnit(b, due)) {
+          this.sword(due.id, diff, br);
+          return;
+        }
+        const ready = b.defOf(due).weapons.filter((w: WeaponId) => b.cooldownLeft(due, w) <= 0 && !isSwordMove(WEAPONS[w]));
         if (ready.length > 0) this.search = new ShotSearch(b, due.id, diff, b.aiRng, ready);
         else this.wander(due.id);
       }
@@ -91,6 +97,37 @@ export class RealtimeAi {
           b.apply({ type: 'fire' }, t.id);
         } else this.wander(t.id);
       }
+    }
+  }
+
+  /** 剣士：斬る・跳ぶ・歩く（考える間隔は短め） */
+  private sword(id: number, diff: Difficulty, br: UnitBrain) {
+    const b = this.battle;
+    const t = b.tanks[id];
+    br.next = this.time + 0.35;
+    const step = planSwordStep(b, id, diff, b.aiRng);
+    if (step.kind === 'slash') {
+      if (b.cooldownLeft(t, 'slash') > 0) return;
+      b.apply({ type: 'move', dir: 0 }, id);
+      br.moveUntil = 0;
+      b.apply({ type: 'weapon', weaponId: 'slash' }, id);
+      b.apply({ type: 'face', facing: step.facing }, id);
+      b.apply({ type: 'fire' }, id);
+    } else if (step.kind === 'leap') {
+      if (b.cooldownLeft(t, 'leap') > 0) return;
+      b.apply({ type: 'move', dir: 0 }, id);
+      br.moveUntil = 0;
+      b.apply({ type: 'weapon', weaponId: 'leap' }, id);
+      b.apply({ type: 'face', facing: step.facing }, id);
+      b.apply({ type: 'aim', angle: step.angle }, id);
+      b.apply({ type: 'power', power: step.power }, id);
+      b.apply({ type: 'fire' }, id);
+      br.next = this.time + 1.2;
+    } else if (step.kind === 'move') {
+      b.apply({ type: 'move', dir: step.dir }, id);
+      br.moveUntil = this.time + 0.5;
+      br.lastX = t.x;
+      br.stuck = 0;
     }
   }
 
