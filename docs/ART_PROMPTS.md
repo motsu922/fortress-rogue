@@ -6,6 +6,7 @@
 - プロンプトは **英語**のほうが安定します（日本語訳を添えています）。
 - `{…}` の部分を差し替えて使います。
 - シートの書式は [SPRITE_SPEC.md](SPRITE_SPEC.md) を参照。
+- **いま必要な絵の一覧（優先順）は [ART_REQUESTS.md](ART_REQUESTS.md)**。
 
 ---
 
@@ -165,8 +166,6 @@ Sprite sheet, 8 frames in a single horizontal row, attack animation: thrusting t
 | ゴブリン呪術師 | `a small goblin shaman, bone skull mask with feathers, bone necklace, holding a bone totem staff` |
 | オーク戦士 | `a muscular green orc warrior, tusks, red mohawk, spiked steel shoulder pad, leather harness, big battle axe` |
 | オーク族長 | `an orc chieftain, horned iron helmet, fur cape, scarred green skin, war axe, commanding pose` |
-| トロール | `a huge hunched stone-grey troll, mossy back, long arms reaching the ground, small yellow eyes, wooden club` |
-| グリフィン | `a griffin with a white eagle head and golden lion body, large brown feathered wings spread, flying pose` |
 | 紫晶竜（ボス） | `a giant purple amethyst dragon, crystal spikes along the back, huge membrane wings spread, head low breathing fire, very large boss monster` |
 
 紫晶竜は大きく作るので、1コマを 256×192 以上にするのがおすすめです。
