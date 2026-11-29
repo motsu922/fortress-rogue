@@ -1,4 +1,4 @@
-import { awakening, canFuse, canRaise, fuse, fusionCost, fusionMaterialStars, fusionMaterials, fusionNeedsSameName, PROGRESSION, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent, unitLevel } from '../meta/progression';
+import { awakening, canFuse, canRaise, fuse, fusionCost, fusionMaterialStars, fusionMaterials, fusionNeedsSameName, PROGRESSION, maxLevel, maxLevelFor, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent, unitLevel } from '../meta/progression';
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { LIMIT_BREAK_MAX, effectiveTankDef } from '../combat/loadout';
@@ -317,7 +317,7 @@ export class SelectScene extends Phaser.Scene {
     const lv = unitLevel(u);
     const left = skillPointsLeft(u);
     const gy = y + 222;
-    c.add(sectionTitle(this, mx, gy - 8, `Lv${lv}　${starLabel(u.stars)}　スキルポイント ${left}`, 420, left > 0 ? COLORS.yellow : COLORS.text));
+    c.add(sectionTitle(this, mx, gy - 8, `Lv ${lv}/${maxLevel(u)}　${starLabel(u.stars)}　SP ${left}`, 420, left > 0 ? COLORS.yellow : COLORS.text));
     const sig = sigOf(id);
     tank.weapons.forEach((wid, k) => {
       const w = WEAPONS[wid];
@@ -475,7 +475,7 @@ export class SelectScene extends Phaser.Scene {
     c.add(unitImage(this, x + 200, y + 330, u.tank, 0, 5 * PORTRAIT_SCALE));
     c.add(starRow(this, x + 56, y + 86, u.stars, 22));
     c.add(textJP(this, x + 200, y + 390, `${starLabel(u.stars)} → ${starLabel(u.stars + 1)}`, 30, COLORS.yellow).setOrigin(0.5, 0).setStroke('#1a0e06', 5));
-    c.add(textJP(this, x + 200, y + 440, awakening(u) < LIMIT_BREAK_MAX ? 'スキルポイント +1\n能力が少し上がる' : 'スキルポイント +1', 20, COLORS.green, { align: 'center' }).setOrigin(0.5, 0));
+    c.add(textJP(this, x + 200, y + 440, ['スキルポイント +1', ...(awakening(u) < LIMIT_BREAK_MAX ? ['能力が少し上がる'] : []), ...(maxLevelFor(u.stars + 1) > maxLevel(u) ? [`最大レベル ${maxLevel(u)} → ${maxLevelFor(u.stars + 1)}`] : [])].join('\n'), 20, COLORS.green, { align: 'center' }).setOrigin(0.5, 0));
     // 右：素材
     const rx = x + 400;
     c.add(sectionTitle(this, rx, y + 70, `素材：${matLabel(u)} ${need}体（編成中は使わない）`, 760));

@@ -1,4 +1,4 @@
-import { sanitizeSkills } from './progression';
+import { sanitizeSkills, skillPointsLeft } from './progression';
 import { sanitizeRun } from './expedition';
 import type { RunState } from './expedition';
 import { GACHA } from '../data/gacha';
@@ -167,6 +167,8 @@ export function sanitizeSave(raw: unknown): SaveData {
     if (pilot) usedPilots.add(pilot);
     team.push({ tank: u.tank, pilot, unit: u.uid });
   }
+  // 決まりの変更でスキルポイントが足りなくなった個体は、振り直し（ポイントを全部戻す）
+  for (const u of units) if (skillPointsLeft(u) < 0) u.skills = {};
   return {
     version: 1,
     team,

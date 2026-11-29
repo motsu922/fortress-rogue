@@ -113,7 +113,8 @@ export function teamSpawns(terrain: Terrain, teams: number[], rng: Rng, widths: 
 }
 
 /** 英雄レベル1つごとの最大HPの上がり幅・スキルレベル1段ごとの威力の上がり幅・リアルタイムの隠れ身の秒数 */
-export const LEVEL_HP = 0.01;
+/** レベル1つごとの最大HP（最大レベル41で +20%。補正は小さく） */
+export const LEVEL_HP = 0.005;
 export const SKILL_STEP = 0.08;
 const REALTIME_HIDE_SECONDS = 2.5;
 /** ジャンプの強さ（0〜100）→ 初速の倍率。指定なしは全力。弱くても低すぎない（0.55〜1） */

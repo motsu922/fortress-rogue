@@ -6,7 +6,7 @@ import { TANKS } from '../src/data/tanks';
 import { WEAPONS } from '../src/data/weapons';
 import { simulateShot, spawnShot } from '../src/combat/shot';
 import { STAR_MAX, addUnit, newSave, sanitizeSave, starLabel } from '../src/meta/collection';
-import { awakening, battleXp, canFuse, canRaise, fuse, fusionCost, fusionMaterials, giveXp, raiseSkill, resetSkills, skillPointsLeft, unitLevel, xpForLevel } from '../src/meta/progression';
+import { awakening, battleXp, canFuse, canRaise, fuse, fusionCost, fusionMaterials, giveXp, maxLevelFor, raiseSkill, resetSkills, skillPointsLeft, unitLevel, xpForLevel } from '../src/meta/progression';
 
 const run = (b: Battle, sec: number) => {
   for (let i = 0; i < sec / FIXED_DT; i++) b.step();
@@ -156,18 +156,38 @@ describe('成長（個体ごとのレベル・星・スキルポイント）', (
     expect(unitLevel(u)).toBe(1);
     expect(skillPointsLeft(u)).toBe(0);
     expect(canRaise(u, 'meteor')).toBe(false);
-    const up = giveXp(u, xpForLevel(4));
-    expect(up).toEqual({ from: 1, to: 4 });
-    expect(skillPointsLeft(u)).toBe(3);
+    expect(giveXp(u, xpForLevel(4))).toEqual({ from: 1, to: 4 });
+    expect(skillPointsLeft(u)).toBe(0); // レベル5ごとに1
+    giveXp(u, xpForLevel(10) - u.xp);
+    expect(unitLevel(u)).toBe(10);
+    expect(skillPointsLeft(u)).toBe(2);
     u.stars += 2; // 覚醒2回（入手時の星から+2）
-    expect(skillPointsLeft(u)).toBe(3 + 2);
+    expect(skillPointsLeft(u)).toBe(2 + 2);
     for (let i = 0; i < 4; i++) expect(raiseSkill(u, 'meteor')).toBe(true);
     expect(raiseSkill(u, 'meteor')).toBe(false); // 上限5
     expect(u.skills.meteor).toBe(5);
     expect(raiseSkill(u, 'storm' as never)).toBe(false); // 持っていないわざ
     resetSkills(u);
-    expect(skillPointsLeft(u)).toBe(5);
+    expect(skillPointsLeft(u)).toBe(4);
     expect(battleXp(true, 2)).toBeGreaterThan(battleXp(false, 0));
+  });
+
+  it('最大レベル：★5まで30、★6で35、その上は星1つごとに+1。経験値は今の最大で止まる', () => {
+    expect(maxLevelFor(3)).toBe(30);
+    expect(maxLevelFor(5)).toBe(30);
+    expect(maxLevelFor(6)).toBe(35);
+    expect(maxLevelFor(7)).toBe(36); // 赤★1
+    expect(maxLevelFor(STAR_MAX)).toBe(41); // 赤★6
+    const s = newSave();
+    const u = addUnit(s, 'star_princess'); // SSR ★5
+    giveXp(u, 1e9);
+    expect(unitLevel(u)).toBe(30);
+    expect(skillPointsLeft(u)).toBe(6);
+    u.stars = 6;
+    expect(unitLevel(u)).toBe(30); // 経験値は30で止まっていたので、上がった枠はこれから
+    giveXp(u, 1e9);
+    expect(unitLevel(u)).toBe(35);
+    expect(skillPointsLeft(u)).toBe(7 + 1); // Lv35 → 7、覚醒1回 → 1
   });
 
   it('同じキャラを複数持て、それぞれ別のビルドにできる', () => {
@@ -175,8 +195,8 @@ describe('成長（個体ごとのレベル・星・スキルポイント）', (
     const a = addUnit(s, 'vulcan');
     const b = addUnit(s, 'vulcan');
     expect(s.tanks.vulcan).toBe(2);
-    giveXp(a, xpForLevel(3));
-    giveXp(b, xpForLevel(3));
+    giveXp(a, xpForLevel(5));
+    giveXp(b, xpForLevel(5));
     raiseSkill(a, 'meteor');
     raiseSkill(b, 'normal');
     expect(a.skills).not.toEqual(b.skills);
@@ -250,6 +270,9 @@ describe('成長（個体ごとのレベル・星・スキルポイント）', (
     const again = sanitizeSave(JSON.parse(JSON.stringify(s)));
     expect(again.units).toEqual(s.units);
     expect(again.team).toEqual(s.team);
+    // スキルポイントが足りなくなった個体は振り直し
+    const over = sanitizeSave({ starRule: 2, units: [{ uid: 'u1', tank: 'vulcan', xp: 0, stars: 3, skills: { meteor: 5 } }] });
+    expect(over.units.find((u) => u.uid === 'u1')!.skills).toEqual({});
     // 前の版（★1始まり）の個体データは、覚醒の回数を保って初期星へ
     const old = sanitizeSave({ units: [{ uid: 'u1', tank: 'star_princess', xp: 0, stars: 2, skills: {} }] });
     expect(old.units.find((u) => u.uid === 'u1')!.stars).toBe(6);

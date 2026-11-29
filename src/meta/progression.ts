@@ -9,31 +9,46 @@ import { STAR_MAX, inTeam, initialStars, syncOwned } from './collection';
 import type { HeroUnit, SaveData } from './collection';
 
 export const PROGRESSION = {
-  maxLevel: 20,
-  /** レベル L に必要な累計経験値 = xpBase × (L-1)^2 */
-  xpBase: 30,
+  /** ★5までの最大レベル。★6で35、その上は星1つごとに +1（赤★6で41） */
+  maxLevelBase: 30,
+  maxLevelStar6: 35,
+  /** レベル L に必要な累計経験値 = xpBase × (L-1)^xpExp */
+  xpBase: 20,
+  xpExp: 1.6,
+  /** このレベルごとにスキルポイント +1 */
+  levelsPerPoint: 5,
   skillMax: 5,
   /** 覚醒（星）1つごとのスキルポイント */
   pointsPerAwakening: 1,
   xp: { win: 50, lose: 20, perKill: 12 },
 };
 
-export function levelFromXp(xp: number): number {
-  const l = Math.floor(Math.sqrt(Math.max(0, xp) / PROGRESSION.xpBase)) + 1;
-  return Math.min(PROGRESSION.maxLevel, l);
+/** 星で決まる最大レベル：★5まで30、★6で35、それより上は星1つごとに +1 */
+export function maxLevelFor(stars: number): number {
+  if (stars < 6) return PROGRESSION.maxLevelBase;
+  return PROGRESSION.maxLevelStar6 + (stars - 6);
+}
+export function maxLevel(u: HeroUnit): number {
+  return maxLevelFor(u.stars);
 }
 export function xpForLevel(level: number): number {
-  return PROGRESSION.xpBase * (level - 1) ** 2;
+  return Math.round(PROGRESSION.xpBase * Math.max(0, level - 1) ** PROGRESSION.xpExp);
+}
+export function levelFromXp(xp: number, cap: number = maxLevelFor(STAR_MAX)): number {
+  let l = 1;
+  while (l < cap && xp >= xpForLevel(l + 1)) l++;
+  return l;
 }
 export function unitLevel(u: HeroUnit): number {
-  return levelFromXp(u.xp);
+  return levelFromXp(u.xp, maxLevel(u));
 }
 /** 覚醒の回数（入手したときの星から増えた数）。スキルポイント +1 ずつ。能力の補正は最大4段（loadout の LIMIT_BREAK_MAX） */
 export function awakening(u: HeroUnit): number {
   return Math.max(0, u.stars - initialStars(u.tank));
 }
+/** スキルポイント：レベル5ごとに1 ＋ 覚醒（星が増える）ごとに1 */
 export function skillPointsTotal(u: HeroUnit): number {
-  return unitLevel(u) - 1 + awakening(u) * PROGRESSION.pointsPerAwakening;
+  return Math.floor(unitLevel(u) / PROGRESSION.levelsPerPoint) + awakening(u) * PROGRESSION.pointsPerAwakening;
 }
 export function skillPointsSpent(u: HeroUnit): number {
   return Object.values(u.skills).reduce((a, v) => a + Math.max(0, (v ?? 1) - 1), 0);
@@ -63,10 +78,11 @@ export function battleXp(win: boolean, kills: number): number {
   return (win ? PROGRESSION.xp.win : PROGRESSION.xp.lose) + kills * PROGRESSION.xp.perKill;
 }
 /** 経験値を与える。戻り値：上がったレベル（上がらなければ空） */
+/** 経験値を与える（今の最大レベルで止まる）。戻り値：上がったレベル（上がらなければ空） */
 export function giveXp(u: HeroUnit, amount: number): { from: number; to: number } | null {
-  const from = levelFromXp(u.xp);
-  u.xp = Math.min(xpForLevel(PROGRESSION.maxLevel), u.xp + Math.max(0, amount));
-  const to = levelFromXp(u.xp);
+  const from = unitLevel(u);
+  u.xp = Math.min(xpForLevel(maxLevel(u)), u.xp + Math.max(0, amount));
+  const to = unitLevel(u);
   return to > from ? { from, to } : null;
 }
 
