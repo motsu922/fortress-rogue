@@ -57,8 +57,9 @@ export function sanitizeSave(raw: unknown): SaveData {
   const tanks: SaveData['tanks'] = {};
   // 旧職業は引き継ぎ先の職業として所持（すでに持っていれば多い方）。モンスターは所持できない
   const mapId = (k: string): TankId | null => {
-    // 廃止した職業：忍者 → 盗賊
+    // 廃止した職業：忍者 → 盗賊、剣士 → 騎士（騎士に統合）
     if (k === 'ninja') k = 'phantom';
+    if (k === 'swordsman') k = 'guardian';
     if (!(k in TANKS)) return null;
     const id = RETIRED_TO[k as TankId] ?? (k as TankId);
     return TANKS[id].monster || TANKS[id].retired ? null : id;

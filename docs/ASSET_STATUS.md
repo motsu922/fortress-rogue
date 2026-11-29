@@ -1,6 +1,6 @@
 # 画像素材の収録状況
 
-最終更新：第3版の一覧シート（`art/source/party_sheet_v3.png`）の取り込み時点。剣士だけは第2版（`party_sheet_v2.png`）、盗賊は専用シート（`thief_v2.png`）。
+最終更新：第3版の一覧シート（`art/source/party_sheet_v3.png`）の取り込み時点。盗賊は専用シート（`thief_v2.png`）。剣士は騎士に統合したので無し。
 変換は `python3 tools/sprites/convert_sprites.py`（既定 `--source grid3`。第2版に戻すときは `--source grid2`。前の一覧シートに戻すときは `--source grid`）。確認用画像は `art/preview/sheets.png`。
 
 凡例：✅ 収録済み ／ 🎨 別の職業の絵を色替え

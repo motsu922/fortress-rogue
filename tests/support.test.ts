@@ -1,3 +1,4 @@
+import type { TankDef } from '../src/data/tanks';
 import { describe, expect, it } from 'vitest';
 import { planAiAction } from '../src/ai/ai';
 import { simulateShot, spawnShot } from '../src/combat/shot';
@@ -64,9 +65,11 @@ describe('support roles', () => {
     expect(ally.buff?.actions).toBe(2);
   });
 
-  it('guardian reduces damage to nearby allies but not to itself', () => {
+  it('a guard aura reduces damage to nearby allies but not to itself', () => {
+    // 騎士は剣士の性能に統合して守護を持たなくなったので、仕組みだけを確かめる（守護を付けた騎士）
     const b = new Battle(setup(['guardian', 'storm'], ['storm']));
     const [g, ally, enemy] = b.tanks;
+    (b as unknown as { defs: TankDef[] }).defs[0] = { ...b.defOf(g), auraGuard: { radius: 90, mult: 0.75 } };
     place(b, 0, 300);
     place(b, 1, 360);
     const wh = WEAPONS.normal.warhead;

@@ -429,7 +429,7 @@ def raw_grid(grid: dict, report: dict, only: set[str] | None = None) -> dict[str
     return raw
 
 
-# 第3版（2026-11）：顔の見える丸い頭身の一覧シート。構えの列は無い（待機で代用）。剣士は無いので第2版から持ってくる
+# 第3版（2026-11）：顔の見える丸い頭身の一覧シート。構えの列は無い（待機で代用）。剣士は騎士に統合したので不要
 GRID3 = {
     'file': 'party_sheet_v3.png',
     'groups': {'idle': (0, 300, 4), 'walk': (300, 595, 4), 'hit': (1085, 1300, 3), 'death': (1300, 1536, 3)},
@@ -452,7 +452,6 @@ def frames_grid_v3(report: dict) -> dict[str, dict[str, list[np.ndarray]]]:
     global ANCHOR
     ANCHOR = 'center'
     raw = raw_grid(GRID3, report)
-    raw.update(raw_grid(GRID2, report, only={'swordsman'}))
     # 縮尺：第3版の弓使いの身長を基準に、剣士（第2版）は第2版の弓使いとの比で合わせる
     f3 = GRID2['archer_height'] / solid_height(raw['storm']['idle'][0])
     v2_archer = raw_grid(GRID2, report, only={'storm'})['storm']['idle'][0]

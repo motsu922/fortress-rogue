@@ -32,7 +32,7 @@ function nextTo(b: Battle, id: number, other: number, dx: number) {
   t.vy = 0;
   t.vx = 0;
 }
-const setup = (tankId: 'swordsman' | 'phantom', realtime = false): BattleSetup => ({
+const setup = (tankId: 'guardian' | 'phantom', realtime = false): BattleSetup => ({
   seed: 7,
   stageId: 'fortress',
   mode: 'practice',
@@ -55,16 +55,17 @@ const settle = (b: Battle, sec = 0.5) => {
   for (let i = 0; i < sec / FIXED_DT; i++) b.step();
 };
 
-describe('剣士', () => {
+describe('騎士（剣士の性能）', () => {
   it('ガチャ・編成に出る。忍者は廃止', () => {
     const ids = TANK_LIST.map((t) => t.id);
-    expect(ids).toContain('swordsman');
+    expect(ids).toContain('guardian');
+    expect(ids as string[]).not.toContain('swordsman'); // 騎士に統合
     expect(ids as string[]).not.toContain('ninja');
   });
 
   it('受けるダメージは常に半分（armor 0.5、毒も半分）', () => {
-    expect(TANKS.swordsman.armor).toBe(0.5);
-    const b = new Battle(setup('swordsman'));
+    expect(TANKS.guardian.armor).toBe(0.5);
+    const b = new Battle(setup('guardian'));
     const sw = b.tanks[0];
     const orc = b.tanks[1];
     const wh = WEAPONS.normal.warhead;
@@ -77,7 +78,7 @@ describe('剣士', () => {
   });
 
   it('目の前の敵を斬れる。スタミナがある限り何度でも斬れ、手番は終わらない', () => {
-    const b = new Battle(setup('swordsman'));
+    const b = new Battle(setup('guardian'));
     myTurn(b);
     const me = b.tanks[0];
     const orc = b.tanks[1];
@@ -93,14 +94,14 @@ describe('剣士', () => {
       settle(b, 0.4);
     }
     const cost = WEAPONS.slash.melee!.stamina;
-    expect(slashes).toBe(Math.floor(TANKS.swordsman.stamina! / cost));
+    expect(slashes).toBe(Math.floor(TANKS.guardian.stamina! / cost));
     expect(me.stamina).toBeLessThan(cost);
     expect(orc.hp).toBeLessThan(hp0);
     // まだ自分の手番
     expect(b.activeId).toBe(0);
     expect(b.phase === 'aiming' || b.phase === 'over').toBe(true);
     // 続けて振るには間合い（クールタイム）が必要
-    const b2 = new Battle(setup('swordsman'));
+    const b2 = new Battle(setup('guardian'));
     myTurn(b2);
     b2.apply({ type: 'weapon', weaponId: 'slash' });
     expect(b2.apply({ type: 'fire' })).toBe(true);
@@ -108,7 +109,7 @@ describe('剣士', () => {
   });
 
   it('遠くの敵には斬撃が当たらない', () => {
-    const b = new Battle(setup('swordsman'));
+    const b = new Battle(setup('guardian'));
     myTurn(b);
     place(b, 0, 500);
     place(b, 1, 800);
@@ -120,7 +121,7 @@ describe('剣士', () => {
   });
 
   it('跳躍：投げる代わりに自分が飛び、予測どおりの場所に着地する。スタミナを使い、手番は続く', () => {
-    const b = new Battle(setup('swordsman'));
+    const b = new Battle(setup('guardian'));
     myTurn(b);
     place(b, 0, 400);
     place(b, 1, 1400);
@@ -144,19 +145,19 @@ describe('剣士', () => {
   });
 
   it('スタミナは次の自分の手番で満タンに戻る', () => {
-    const b = new Battle(setup('swordsman'));
+    const b = new Battle(setup('guardian'));
     myTurn(b);
     b.apply({ type: 'weapon', weaponId: 'slash' });
     b.apply({ type: 'fire' });
-    expect(b.tanks[0].stamina).toBeLessThan(TANKS.swordsman.stamina!);
+    expect(b.tanks[0].stamina).toBeLessThan(TANKS.guardian.stamina!);
     b.apply({ type: 'endTurn' });
     settle(b, 0.5);
     myTurn(b);
-    expect(b.tanks[0].stamina).toBe(TANKS.swordsman.stamina);
+    expect(b.tanks[0].stamina).toBe(TANKS.guardian.stamina);
   });
 
   it('リプレイで同じ結果になる（斬撃・跳躍込み）', () => {
-    const s = setup('swordsman');
+    const s = setup('guardian');
     const b = new Battle(s);
     myTurn(b);
     b.apply({ type: 'weapon', weaponId: 'leap' });
@@ -174,7 +175,7 @@ describe('剣士', () => {
   });
 
   it('AI：目の前に敵がいれば斬る。離れていれば跳ぶか歩く', () => {
-    const b = new Battle(setup('swordsman'));
+    const b = new Battle(setup('guardian'));
     myTurn(b);
     place(b, 0, 600);
     nextTo(b, 1, 0, 25);
@@ -184,7 +185,7 @@ describe('剣士', () => {
   });
 
   it('リアルタイム：スタミナは時間で回復し、斬撃にはクールタイムがある', () => {
-    const b = new Battle(setup('swordsman', true));
+    const b = new Battle(setup('guardian', true));
     const me = b.tanks[0];
     b.apply({ type: 'weapon', weaponId: 'slash' }, 0);
     expect(b.apply({ type: 'fire' }, 0)).toBe(true);

@@ -30,15 +30,6 @@
 
 ## ★A. いちばん効果が大きいもの
 
-### A0. 剣士を第3版の絵柄で（今は第2版の赤いフードの絵で、ほかの職業と少し絵柄が違う）
-
-第3版の一覧シートを添付して、同じ並び（待機4｜移動4｜発動5〜6｜被弾3｜撃破3）で。特殊（跳躍）の行もあれば：
-
-```
-Same art style as the reference sheet. A young swordsman with spiky dark blue hair, light steel armor and a short red cape, wielding a long sword, no shield. Rows: 4 idle, 4 walk, 6 attack (wide horizontal sword slash), 3 hurt, 3 defeat, and 6 leap frames (crouch, jump forward with the sword held back, land).
-```
-
-
 ### A1. （済）敵の差し替え
 
 敵はすべて新しい絵柄になりました。

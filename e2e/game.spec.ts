@@ -335,14 +335,14 @@ test('取り消しとパッド：引っぱり中に上の枠で離すと放た�
   expect(await camX()).toBeGreaterThan(cam0 + 40);
 });
 
-test('剣士：引っぱって離すと自分が跳び、斬るボタンで目の前の敵を何度も斬れる（スタミナ制）', async ({ page }) => {
+test('騎士（剣士の性能）：引っぱって離すと自分が跳び、斬るボタンで目の前の敵を何度も斬れる（スタミナ制）', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/?speed=2');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await page.evaluate(() => {
     const g = (window as unknown as { __game: any }).__game;
     g.scene.stop('Title');
-    g.scene.start('Battle', { config: { mode: 'practice', team: [{ tankId: 'swordsman', pilotId: null }], allyControl: 'all', difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'fortress', seed: 11 } });
+    g.scene.start('Battle', { config: { mode: 'practice', team: [{ tankId: 'guardian', pilotId: null }], allyControl: 'all', difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'fortress', seed: 11 } });
   });
   await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
   await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 60_000 }).toBe(true);

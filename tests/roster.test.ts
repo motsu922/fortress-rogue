@@ -4,8 +4,8 @@ import { poolOf } from '../src/meta/gacha';
 import { sanitizeSave } from '../src/meta/collection';
 
 describe('8-class roster', () => {
-  it('offers the eight reference classes in order, then the swordsman', () => {
-    expect(TANK_LIST.map((t) => t.name)).toEqual(['騎士', '弓使い', '魔法使い', '錬金術師', '銃士', '盗賊', '聖職者', '召喚士', '剣士']);
+  it('offers the eight reference classes in order, (the swordsman was merged into the knight)', () => {
+    expect(TANK_LIST.map((t) => t.name)).toEqual(['騎士', '弓使い', '魔法使い', '錬金術師', '銃士', '盗賊', '聖職者', '召喚士']);
     expect(poolOf('tank').map((e) => e.id).sort()).toEqual(TANK_LIST.map((t) => t.id).sort());
   });
 
