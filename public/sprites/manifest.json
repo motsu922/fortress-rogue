@@ -165,32 +165,32 @@
     },
     "medic": {
       "file": "cleric.png",
-      "frameWidth": 80,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
-      "scale": 0.75,
+      "frameWidth": 120,
+      "frameHeight": 80,
+      "anchorY": 0.975,
+      "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 3,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 4,
+          "frames": 6,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "row": 2,
+          "frames": 4,
+          "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 6,
+          "frames": 8,
           "fps": 18,
           "loop": false
         },
@@ -202,8 +202,14 @@
         },
         "death": {
           "row": 5,
-          "frames": 3,
+          "frames": 5,
           "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 4,
+          "fps": 14,
           "loop": false
         }
       },
@@ -213,10 +219,10 @@
     },
     "commander": {
       "file": "summoner.png",
-      "frameWidth": 80,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
-      "scale": 0.75,
+      "frameWidth": 104,
+      "frameHeight": 80,
+      "anchorY": 0.975,
+      "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
@@ -226,19 +232,19 @@
         },
         "walk": {
           "row": 1,
-          "frames": 4,
+          "frames": 8,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "row": 2,
+          "frames": 7,
+          "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 5,
+          "frames": 9,
           "fps": 18,
           "loop": false
         },
@@ -250,8 +256,14 @@
         },
         "death": {
           "row": 5,
-          "frames": 3,
+          "frames": 6,
           "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
           "loop": false
         }
       },
@@ -963,10 +975,10 @@
     },
     "seraph_knight": {
       "file": "seraph_knight.png",
-      "frameWidth": 80,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
-      "scale": 0.75,
+      "frameWidth": 144,
+      "frameHeight": 88,
+      "anchorY": 0.9773,
+      "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
@@ -976,36 +988,44 @@
         },
         "walk": {
           "row": 1,
-          "frames": 4,
+          "frames": 6,
           "fps": 10,
           "loop": true
         },
         "aim": {
           "row": 2,
-          "frames": 1,
-          "fps": 1,
+          "frames": 4,
+          "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 5,
+          "frames": 7,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 1,
-          "fps": 1,
+          "frames": 3,
+          "fps": 12,
           "loop": false
         },
         "death": {
           "row": 5,
-          "frames": 3,
+          "frames": 5,
           "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 4,
+          "fps": 14,
           "loop": false
         }
       },
-      "missing": []
+      "missing": [
+        "aim"
+      ]
     },
     "moon_witch": {
       "file": "moon_witch.png",
@@ -1118,8 +1138,8 @@
     "star_princess": {
       "file": "star_princess.png",
       "frameWidth": 80,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
       "scale": 0.75,
       "animations": {
         "idle": {
@@ -1218,8 +1238,8 @@
     "storm_dragoon": {
       "file": "storm_dragoon.png",
       "frameWidth": 80,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
       "scale": 0.75,
       "animations": {
         "idle": {
@@ -1264,8 +1284,8 @@
     "crimson_sword": {
       "file": "crimson_sword.png",
       "frameWidth": 80,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
       "scale": 0.75,
       "animations": {
         "idle": {
@@ -1310,8 +1330,8 @@
     "cat_blades": {
       "file": "cat_blades.png",
       "frameWidth": 80,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
       "scale": 0.75,
       "animations": {
         "idle": {
@@ -1356,8 +1376,8 @@
     "frost_witch": {
       "file": "frost_witch.png",
       "frameWidth": 80,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
       "scale": 0.75,
       "animations": {
         "idle": {
@@ -1402,8 +1422,8 @@
     "elf_archer": {
       "file": "elf_archer.png",
       "frameWidth": 80,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
       "scale": 0.75,
       "animations": {
         "idle": {
@@ -1448,8 +1468,8 @@
     "sakura_miko": {
       "file": "sakura_miko.png",
       "frameWidth": 80,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
       "scale": 0.75,
       "animations": {
         "idle": {
@@ -1494,8 +1514,8 @@
     "dragonblood": {
       "file": "dragonblood.png",
       "frameWidth": 80,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
       "scale": 0.75,
       "animations": {
         "idle": {
@@ -1540,8 +1560,8 @@
     "hood_sword": {
       "file": "hood_sword.png",
       "frameWidth": 80,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
       "scale": 0.75,
       "animations": {
         "idle": {
@@ -1586,8 +1606,8 @@
     "shadow_guard": {
       "file": "shadow_guard.png",
       "frameWidth": 80,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
       "scale": 0.75,
       "animations": {
         "idle": {
@@ -1632,8 +1652,8 @@
     "shadow_hunter": {
       "file": "shadow_hunter.png",
       "frameWidth": 80,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
       "scale": 0.75,
       "animations": {
         "idle": {
@@ -1678,8 +1698,8 @@
     "dusk_mage": {
       "file": "dusk_mage.png",
       "frameWidth": 80,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
       "scale": 0.75,
       "animations": {
         "idle": {
@@ -1724,8 +1744,8 @@
     "smoke_alchemist": {
       "file": "smoke_alchemist.png",
       "frameWidth": 80,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
       "scale": 0.75,
       "animations": {
         "idle": {
@@ -1770,8 +1790,8 @@
     "iron_gunner": {
       "file": "iron_gunner.png",
       "frameWidth": 80,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
       "scale": 0.75,
       "animations": {
         "idle": {
@@ -1816,8 +1836,8 @@
     "twilight_priest": {
       "file": "twilight_priest.png",
       "frameWidth": 80,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
       "scale": 0.75,
       "animations": {
         "idle": {
@@ -1862,8 +1882,8 @@
     "abyss_summoner": {
       "file": "abyss_summoner.png",
       "frameWidth": 80,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
       "scale": 0.75,
       "animations": {
         "idle": {
