@@ -51,10 +51,10 @@
     },
     "phantom": {
       "file": "thief.png",
-      "frameWidth": 216,
-      "frameHeight": 80,
-      "anchorY": 0.975,
-      "scale": 0.5,
+      "frameWidth": 80,
+      "frameHeight": 72,
+      "anchorY": 0.9722,
+      "scale": 0.75,
       "animations": {
         "idle": {
           "row": 0,
@@ -76,7 +76,7 @@
         },
         "attack": {
           "row": 3,
-          "frames": 6,
+          "frames": 5,
           "fps": 18,
           "loop": false
         },
@@ -88,14 +88,8 @@
         },
         "death": {
           "row": 5,
-          "frames": 4,
+          "frames": 3,
           "fps": 8,
-          "loop": false
-        },
-        "cast": {
-          "row": 6,
-          "frames": 6,
-          "fps": 14,
           "loop": false
         }
       },

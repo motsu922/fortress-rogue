@@ -37,7 +37,7 @@ describe('imported sprite sheets', () => {
   });
 
   it('monster sheets cover the goblins, orcs and the dragon boss, with a special (cast) row', () => {
-    for (const id of ['goblin_archer', 'goblin_bomber', 'goblin_shaman', 'orc_warrior', 'orc_chief', 'necromancer', 'dragon', 'phantom']) {
+    for (const id of ['goblin_archer', 'goblin_bomber', 'goblin_shaman', 'orc_warrior', 'orc_chief', 'necromancer', 'dragon']) {
       expect(manifest.units[id], id).toBeDefined();
       expect(manifest.units[id].animations.cast.frames, id).toBeGreaterThan(1);
     }

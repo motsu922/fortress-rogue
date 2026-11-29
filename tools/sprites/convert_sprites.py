@@ -444,7 +444,7 @@ GRID3 = {
         ('vulcan', 1007, 6),
         ('vulcan_titan', 950, 5),
         ('phantom_mirage', 962, 5),
-        (None, 1012, 6),  # 盗賊：専用シート（thief_v2.png・跳躍のダッシュつき）を使うので、この行は使わない
+        ('phantom', 950, 5),  # 盗賊（後ろの紫の三日月は切り捨て）
         ('medic', 985, 6),
         ('commander', 905, 5),
     ],
@@ -929,7 +929,7 @@ MONSTER_SHEETS = [
     {
         'file': 'thief_v2.png',
         'no_norm': True,
-        'units': [{'key': 'phantom', 'file': 'thief.png', 'name': '盗賊', 'target': {'h': 35}}],
+        'units': [{'key': 'old:phantom', 'file': 'thief.png', 'name': '盗賊（前の専用シート。一覧シート第3版の絵に差し替え済み）', 'target': {'h': 35}}],
         'rows': [('idle', [4]), ('walk', [4]), ('attack', [6]), ('cast', [6]), ('hit', [3]), ('death', [4])],
     },
 ]
