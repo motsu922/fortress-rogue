@@ -58,7 +58,7 @@ test('プレイヤー操作：角度・強さ・わざを変えて放つと地�
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('KeyE'); // 強さ＋
-  await tapLogical(page, 634, 666); // 3番目のわざ（弓使いは爆裂矢）
+  await tapLogical(page, 460, 666); // 3番目のわざ（弓使いは爆裂矢）
   const adjusted = (await snap(page))!;
   expect(adjusted.angle).toBe(before.angle + 2);
   expect(adjusted.power).toBe(before.power + 1);
@@ -118,7 +118,7 @@ test.describe('スマートフォン横画面', () => {
     const box = (await page.locator('#game canvas').boundingBox())!;
     expect(box.width).toBeGreaterThan(680); // 横画面にフィット
     const before = (await snap(page))!;
-    await page.touchscreen.tap(box.x + (476 / 1280) * box.width, box.y + (666 / 720) * box.height); // 2番目のわざ
+    await page.touchscreen.tap(box.x + (280 / 1280) * box.width, box.y + (666 / 720) * box.height); // 2番目のわざ
     expect((await snap(page))!.weapon).not.toBe(before.weapon);
     await page.touchscreen.tap(box.x + (990 / 1280) * box.width, box.y + (666 / 720) * box.height); // 放つ
     await expect.poll(async () => (await snap(page))?.phase).not.toBe('aiming');
@@ -254,7 +254,7 @@ test('ジャンプ：ボタンで跳び、移動力を消費して着地する',
   // →（前進）を押したまま右側のジャンプボタン → 前方へ跳ぶ
   await page.keyboard.down('ArrowRight');
   await page.waitForTimeout(150);
-  await tapLogical(page, 734, 666); // 跳ぶ（右側）
+  await tapLogical(page, 616, 666); // 跳ぶ（右側）
   await expect.poll(async () => (await state()).grounded).toBe(false);
   await page.screenshot({ path: 'e2e/screenshots/jump.png' });
   await expect.poll(async () => (await state()).grounded, { timeout: 10_000 }).toBe(true);
@@ -265,7 +265,7 @@ test('ジャンプ：ボタンで跳び、移動力を消費して着地する',
   expect(after.x).toBeGreaterThan(before.x + 20); // 前方へ跳んだ
 });
 
-test('取り消しとパッド：引っぱり中に上の枠で離すと放たず狙いが戻る／左下のパッドで歩き、上へはじくと跳ぶ', async ({ page }) => {
+test('取り消しとパッド：引っぱり中に上の枠で離すと放たず狙いが戻る／左下のパッドで歩き、上へはじくと跳ぶ／右下のジョグで視点が動く', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/?speed=2');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -308,21 +308,31 @@ test('取り消しとパッド：引っぱり中に上の枠で離すと放た�
   expect((await state()).phase).toBe('aiming');
   expect((await state()).angle).toBe(before.angle);
   // パッド：触れた所から右へ倒すと歩く
-  await page.mouse.move(...at(140, 660));
+  await page.mouse.move(...at(170, 460));
   await page.mouse.down();
-  await page.mouse.move(...at(185, 660), { steps: 4 });
+  await page.mouse.move(...at(230, 460), { steps: 4 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'e2e/screenshots/pad.png' });
   const walked = await state();
   expect(walked.x).toBeGreaterThan(before.x + 3);
   // そのまま上へはじくと跳ぶ
-  await page.mouse.move(...at(160, 600), { steps: 3 });
+  await page.mouse.move(...at(190, 380), { steps: 3 });
   await expect.poll(async () => (await state()).jumps).toBe(1);
   await page.mouse.up();
   await expect.poll(async () => (await state()).grounded, { timeout: 10_000 }).toBe(true);
   const stopped = (await state()).x;
   await page.waitForTimeout(300);
   expect(Math.abs((await state()).x - stopped)).toBeLessThan(0.5); // 離すと止まる
+  // 右下のジョグ：右へ倒している間、視点が右へ流れる
+  const camX = () => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.cameras.main.scrollX as number);
+  const cam0 = await camX();
+  await page.mouse.move(...at(1130, 460));
+  await page.mouse.down();
+  await page.mouse.move(...at(1200, 460), { steps: 4 });
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: 'e2e/screenshots/jog.png' });
+  await page.mouse.up();
+  expect(await camX()).toBeGreaterThan(cam0 + 40);
 });
 
 test('ボス戦：編成で「ボス」を選ぶと竜の巣で巨竜と手下2体が現れる', async ({ page }) => {
@@ -425,7 +435,7 @@ test('リアルタイム戦闘：敵味方が同時に撃ち合い、わざは�
   await tapLogical(page, 1176, 666);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.activeId)).not.toBe(before);
   // フック：ボタン→押した場所へロープを撃つ
-  await tapLogical(page, 840, 666);
+  await tapLogical(page, 742, 666);
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.hookMode)).toBe(true);
   await tapLogical(page, 600, 200);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.some((e: any) => e.type === 'hook'))).toBe(true);
