@@ -36,7 +36,10 @@ export class SelectScene extends Phaser.Scene {
   private slot = 0;
   private detail!: Phaser.GameObjects.Container;
   private slots!: Phaser.GameObjects.Container;
-  private tankCards: { g: Phaser.GameObjects.Graphics; id: TankId; x: number; y: number }[] = [];
+  private tankCards: { g: Phaser.GameObjects.Graphics; id: TankId; x: number; y: number; page: number; parts: Phaser.GameObjects.GameObject[]; zone: Phaser.GameObjects.Zone }[] = [];
+  /** 職業の一覧のページ（1ページ10人。1ページ目は基本の職業、2ページ目からはガチャ限定） */
+  private page = 0;
+  private pageText!: Phaser.GameObjects.Text;
   private pilotCards: { g: Phaser.GameObjects.Graphics; id: PilotId | null; x: number; y: number }[] = [];
 
   constructor() {
@@ -69,20 +72,30 @@ export class SelectScene extends Phaser.Scene {
     this.slots = this.add.container(0, 0);
 
     // 機体（3x3）
-    TANK_LIST.forEach((def, i) => {
+    // ページ分け：基本の職業（1ページ目）→ ガチャ限定（SSR → SR の順、10人ずつ）
+    const basic = TANK_LIST.filter((d) => !d.limited);
+    const limitedList = [...TANK_LIST.filter((d) => d.limited && d.rarity === 'SSR'), ...TANK_LIST.filter((d) => d.limited && d.rarity !== 'SSR')];
+    const pages: (typeof TANK_LIST)[] = [basic];
+    for (let k = 0; k < limitedList.length; k += 10) pages.push(limitedList.slice(k, k + 10));
+    const placed = pages.flatMap((list, page) => list.map((def, i) => ({ def, page, i })));
+    // 選んでいる職業のページから始める
+    this.page = Math.max(0, pages.findIndex((list) => list.some((d) => d.id === save.team[this.slot]?.tank)));
+    placed.forEach(({ def, page, i }) => {
       const x = 24 + (i % 5) * 124;
       const y = 172 + Math.floor(i / 5) * 90;
       const g = this.add.graphics();
-      this.tankCards.push({ g, id: def.id, x, y });
       const owned = !!save.tanks[def.id];
+      const parts: Phaser.GameObjects.GameObject[] = [g];
       const img = unitImage(this, x + 59, y + 56, def.id, 0, 2 * PORTRAIT_SCALE);
       if (!owned) img.setTint(0x000000).setAlpha(0.6);
-      textJP(this, x + 59, y + 62, owned ? def.name : '？？？', 10, owned ? COLORS.text : COLORS.dim).setOrigin(0.5, 0);
-      textPX(this, x + 5, y + 5, def.rarity, 7, RARITY_COLOR[def.rarity]);
-      textJP(this, x + 113, y + 3, def.role, 9, COLORS.dim).setOrigin(1, 0);
+      parts.push(img);
+      parts.push(textJP(this, x + 59, y + 62, owned ? def.name : '？？？', 10, owned ? COLORS.text : COLORS.dim).setOrigin(0.5, 0));
+      parts.push(textPX(this, x + 5, y + 5, def.rarity, 7, RARITY_COLOR[def.rarity]));
+      parts.push(textJP(this, x + 113, y + 3, def.limited ? '限定' : def.role, 9, def.limited ? COLORS.yellow : COLORS.dim).setOrigin(1, 0));
       const lb = limitBreakOf(save.tanks[def.id]);
-      if (lb > 0) textPX(this, x + 113, y + 16, `+${lb}`, 7, COLORS.yellow).setOrigin(1, 0);
+      if (lb > 0) parts.push(textPX(this, x + 113, y + 16, `+${lb}`, 7, COLORS.yellow).setOrigin(1, 0));
       const zone = this.add.zone(x + 59, y + 42, 118, 84).setInteractive({ useHandCursor: owned });
+      this.tankCards.push({ g, id: def.id, x, y, page, parts, zone });
       zone.on('pointerdown', () => {
         if (!owned) return;
         audio.resume();
@@ -93,6 +106,18 @@ export class SelectScene extends Phaser.Scene {
       });
       zone.setName(`tank-${def.id}`);
     });
+    // ページ送り
+    const turn = (d: number) => {
+      this.page = (this.page + d + pages.length) % pages.length;
+      audio.select();
+      this.showPage();
+    };
+    new NeonButton(this, 48, 376, { w: 52, h: 40, label: '◀', size: 18, accent: COLORS.dim, onPress: () => turn(-1) }).setName('page-prev');
+    new NeonButton(this, 620, 376, { w: 52, h: 40, label: '▶', size: 18, accent: COLORS.dim, onPress: () => turn(1) }).setName('page-next');
+    this.pageText = textJP(this, 334, 376, '', 15, COLORS.text).setOrigin(0.5);
+    this.pageNames = pages.map((_, k) => (k === 0 ? '基本の職業' : `ガチャ限定 ${k}/${pages.length - 1}`));
+    this.pageCount = pages.length;
+    this.showPage();
 
     // パイロット（横一列＋「なし」）
     textJP(this, 24, 446, '装備品（1人1つ・同じ物は1人まで）', 13, COLORS.dim);
@@ -196,6 +221,18 @@ export class SelectScene extends Phaser.Scene {
   }
 
   /** 選択状態の表示を更新 */
+  private pageNames: string[] = [];
+  private pageCount = 1;
+  private showPage() {
+    for (const c of this.tankCards) {
+      const on = c.page === this.page;
+      for (const o of c.parts) (o as unknown as { setVisible(v: boolean): void }).setVisible(on);
+      if (on) c.zone.setInteractive();
+      else c.zone.disableInteractive();
+    }
+    this.pageText.setText(`${this.pageNames[this.page]}（${this.page + 1}/${this.pageCount}）`);
+  }
+
   private refresh() {
     const cur = save.team[this.slot];
     for (const c of this.tankCards) {

@@ -5,7 +5,7 @@ import { sanitizeSave } from '../src/meta/collection';
 
 describe('8-class roster', () => {
   it('offers the eight reference classes in order, (the swordsman was merged into the knight)', () => {
-    expect(TANK_LIST.map((t) => t.name)).toEqual(['騎士', '弓使い', '魔法使い', '錬金術師', '銃士', '盗賊', '聖職者', '召喚士']);
+    expect(TANK_LIST.filter((t) => !t.limited).map((t) => t.name)).toEqual(['騎士', '弓使い', '魔法使い', '錬金術師', '銃士', '盗賊', '聖職者', '召喚士']);
     expect(poolOf('tank').map((e) => e.id).sort()).toEqual(TANK_LIST.map((t) => t.id).sort());
   });
 
@@ -18,5 +18,15 @@ describe('8-class roster', () => {
     expect(s.team[0].tank).toBe('commander');
     expect(s.team[1].tank).toBe('guardian');
     expect(TANKS.storm_zenith.retired).toBe(true);
+  });
+});
+
+describe('ガチャ限定キャラ', () => {
+  it('SSR 6体・SR 6体がガチャに出る（初めから持っているのは基本の職業だけ）', () => {
+    const lim = TANK_LIST.filter((t) => t.limited);
+    expect(lim.filter((t) => t.rarity === 'SSR')).toHaveLength(6);
+    expect(lim.filter((t) => t.rarity === 'SR')).toHaveLength(6);
+    const pool = poolOf('tank').map((e) => e.id);
+    for (const t of lim) expect(pool).toContain(t.id);
   });
 });

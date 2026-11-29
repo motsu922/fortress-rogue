@@ -13,7 +13,22 @@ export type TankId =
   | 'medic'
   | 'commander'
   | 'striker'
+  | LimitedId
   | MonsterId;
+/** ガチャ限定キャラ（SSR・SR） */
+export type LimitedId =
+  | 'seraph_knight'
+  | 'moon_witch'
+  | 'flower_fairy'
+  | 'star_princess'
+  | 'abyss_knight'
+  | 'storm_dragoon'
+  | 'crimson_sword'
+  | 'cat_blades'
+  | 'frost_witch'
+  | 'elf_archer'
+  | 'sakura_miko'
+  | 'dragonblood';
 /** 敵専用のモンスター（ガチャ・編成には出ない） */
 export type MonsterId = 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'necromancer' | 'dragon' | 'cyclops' | 'golem' | 'hydra';
 /** 役割の分類（HANGARの表示・敵編成の組み立てに使う） */
@@ -86,6 +101,8 @@ export interface TankDef {
   rallyAura?: { radius: number; attack: number };
   /** スタミナの最大値（剣士：跳躍・斬撃で使い、自分の手番の始めに満タンに戻る） */
   stamina?: number;
+  /** ガチャ限定キャラ */
+  limited?: boolean;
   /** 敵専用のモンスター */
   monster?: boolean;
   /** 旧職業（保存データ互換のため残すが、ガチャ・編成には出さない） */
@@ -738,6 +755,59 @@ const HEROES: TankDef[] = [
   },
 ];
 
+/**
+ * ガチャ限定キャラ（召喚でだけ手に入る）。性能は下敷きの職業を少しだけ強めたもの（腕前で覆せる範囲）。
+ * chassis は下敷きの職業（コード描画の絵・手持ち武器の形に使う）。絵は public/sprites の一覧シート（gacha_sheet.png）から。
+ */
+function limited(baseId: TankId, d: Partial<TankDef> & Pick<TankDef, 'id' | 'name' | 'nameEn' | 'rarity' | 'description' | 'weapons'>): TankDef {
+  const b = HEROES.find((h) => h.id === baseId)!;
+  return { ...b, ...d, chassis: b.chassis, limited: true, ratings: { ...b.ratings, ...d.ratings } };
+}
+const LIMITED: TankDef[] = [
+  // ── SSR ──
+  limited('guardian', { id: 'seraph_knight', rarity: 'SSR', name: '天翼の聖騎士', nameEn: 'SERAPH KNIGHT', role: '近接・鼓舞',
+    description: '光の翼を持つ聖騎士。跳び込んで斬り、聖なる号令で仲間の攻撃を高める。受けるダメージは常に半分。',
+    maxHp: 1450, firepower: 1.1, weapons: ['slash', 'leap', 'rally'], trait: { name: '天翼', text: '受けるダメージが常に半分・跳躍が高い（×1.2）' }, jumpMult: 1.2,
+    weaponNames: { slash: '聖剣', leap: '天翔', rally: '天使の号令' } }),
+  limited('vulcan', { id: 'moon_witch', rarity: 'SSR', name: '月影の魔女', nameEn: 'MOON WITCH', role: '広範囲・属性魔法',
+    description: '月の魔力を操る魔女。雷は近くの敵へ連鎖し、月の隕石で地形ごと吹き飛ばす。',
+    firepower: 1.2, weapons: ['normal', 'thunder', 'meteor'], weaponNames: { normal: '月光弾', thunder: '月雷', meteor: '月堕とし' } }),
+  limited('medic', { id: 'flower_fairy', rarity: 'SSR', name: '花舞の妖精姫', nameEn: 'FLOWER FAIRY', role: '回復・毒',
+    description: '花びらを舞わせる妖精の姫。仲間を大きく癒し、毒の花粉で敵を蝕む。',
+    maxHp: 1100, weapons: ['normal', 'repair', 'poison'], regen: 0.05, trait: { name: '花の加護', text: '自分の手番の始めにHPを5%回復' },
+    weaponNames: { normal: '花弾', repair: '癒しの花', poison: '眠りの花粉' } }),
+  limited('commander', { id: 'star_princess', rarity: 'SSR', name: '星詠みの皇女', nameEn: 'STAR PRINCESS', role: '天体魔法',
+    description: '星を詠む皇女。流星を呼び、星の雨を空から降らせる。',
+    firepower: 1.15, weapons: ['normal', 'meteor', 'airstrike'], weaponNames: { normal: '星弾', meteor: '流星', airstrike: '星の雨' } }),
+  limited('guardian', { id: 'abyss_knight', rarity: 'SSR', name: '深淵の黒騎士', nameEn: 'ABYSS KNIGHT', role: '近接・重撃',
+    description: '紅い魔剣を振るう黒騎士。一太刀が重く、大地を割って足場ごと崩す。受けるダメージは常に半分。',
+    maxHp: 1400, firepower: 1.3, weapons: ['slash', 'leap', 'quake'], trait: { name: '魔剣', text: '受けるダメージが常に半分・攻撃 ×1.3' },
+    weaponNames: { slash: '魔剣', leap: '跳躍', quake: '深淵割り' } }),
+  limited('commander', { id: 'storm_dragoon', rarity: 'SSR', name: '蒼雷の竜騎士', nameEn: 'STORM DRAGOON', role: '雷・召喚',
+    description: '蒼い雷竜を従える竜騎士。連鎖する雷と、空から襲う雷竜の群れで戦う。',
+    maxHp: 1300, firepower: 1.15, weapons: ['normal', 'thunder', 'airstrike'], weaponNames: { normal: '雷槍', thunder: '蒼雷', airstrike: '雷竜の群れ' } }),
+  // ── SR ──
+  limited('guardian', { id: 'crimson_sword', rarity: 'SR', name: '紅蓮の剣士', nameEn: 'CRIMSON BLADE', role: '近接・突撃',
+    description: '炎の剣を振るう剣士。軽い身のこなしで何度も斬り込む。受けるダメージは常に半分。',
+    maxHp: 1250, firepower: 1.1, moveRange: 130, weapons: ['slash', 'leap'], weaponNames: { slash: '紅蓮斬り', leap: '跳躍' } }),
+  limited('phantom', { id: 'cat_blades', rarity: 'SR', name: '猫耳の双剣士', nameEn: 'CAT BLADES', role: '近接・奇襲',
+    description: '猫耳の双剣使い。すばやく刺し、背後から刺すと2倍。二刀を投げる技も持つ。',
+    maxHp: 900, weapons: ['stab', 'leap', 'double'], weaponNames: { stab: '双剣', leap: '猫跳び', double: '二刀投げ' } }),
+  limited('vulcan', { id: 'frost_witch', rarity: 'SR', name: '氷雪の魔女', nameEn: 'FROST WITCH', role: '氷・足止め',
+    description: '雪の結晶を操る魔女。凍てつく魔法で敵の手番を遅らせる。',
+    weapons: ['normal', 'snare', 'split'], weaponNames: { normal: '氷弾', snare: '氷結', split: '吹雪' } }),
+  limited('storm', { id: 'elf_archer', rarity: 'SR', name: '森のエルフ弓兵', nameEn: 'ELF ARCHER', role: '精密射撃',
+    description: '森のエルフの射手。風を読み、遠くの敵の頭を射抜く。',
+    windScale: 0.7, weapons: ['normal', 'rail', 'split'], trait: { name: '風読み', text: '頭への会心の倍率 +0.2・自分の矢が受ける風 -30%' },
+    weaponNames: { normal: '矢', rail: '狙撃矢', split: '木の葉の矢雨' } }),
+  limited('medic', { id: 'sakura_miko', rarity: 'SR', name: '桜花の巫女', nameEn: 'SAKURA MIKO', role: '回復・鼓舞',
+    description: '桜の舞を奉じる巫女。仲間を癒し、舞で攻撃を高める。',
+    weapons: ['normal', 'repair', 'rally'], weaponNames: { normal: '桜弾', repair: '癒しの舞', rally: '桜吹雪' } }),
+  limited('guardian', { id: 'dragonblood', rarity: 'SR', name: '竜血の戦士', nameEn: 'DRAGONBLOOD', role: '近接・破壊',
+    description: '竜の血を引く戦士。大鎌で斬り、地面を深く抉る技も持つ。受けるダメージは常に半分。',
+    maxHp: 1350, weapons: ['slash', 'leap', 'terrain'], weaponNames: { slash: '大鎌', leap: '跳躍', terrain: '竜爪' } }),
+];
+
 const head = (x: number, y: number, label = '頭'): LocalRect[] => [{ x, y, w: 8, h: 7, label }];
 
 /** 敵として現れるモンスター（性能は対応する職業を下敷きに、見た目と技を変えたもの） */
@@ -1008,6 +1078,8 @@ function sized(d: TankDef): TankDef {
 export const TANKS: Record<TankId, TankDef> = {
   // 8職業（参考シートの並び：騎士・弓使い・魔法使い・錬金術師・銃士・盗賊・聖職者・召喚士）
   ...Object.fromEntries(HEROES.map((h) => [h.id, h])),
+  // ガチャ限定キャラ
+  ...Object.fromEntries(LIMITED.map((h) => [h.id, h])),
   // 旧職業（互換のため残す）
   ...Object.fromEntries(
     [...VARIANTS.filter((v) => !HEROES.some((h) => h.id === v.id)), BASE.striker].map((v) => [v.id, { ...v, retired: true }]),

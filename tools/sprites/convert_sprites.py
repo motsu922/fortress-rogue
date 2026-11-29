@@ -57,7 +57,7 @@ CLASSES: dict[str, dict] = {
 }
 # 採用していない別案（プレビューだけ作る）
 ALTERNATES = {'storm': 'archer_alt.png', 'phantom': 'thief_alt.png'}
-OUT_NAMES = {'swordsman': 'swordsman', 'storm': 'archer', 'phantom': 'thief', 'vulcan_titan': 'alchemist', 'medic': 'cleric', 'commander': 'summoner', 'guardian': 'knight', 'vulcan': 'mage', 'phantom_mirage': 'musketeer'}
+OUT_NAMES = {'seraph_knight': 'seraph_knight', 'moon_witch': 'moon_witch', 'flower_fairy': 'flower_fairy', 'star_princess': 'star_princess', 'abyss_knight': 'abyss_knight', 'storm_dragoon': 'storm_dragoon', 'crimson_sword': 'crimson_sword', 'cat_blades': 'cat_blades', 'frost_witch': 'frost_witch', 'elf_archer': 'elf_archer', 'sakura_miko': 'sakura_miko', 'dragonblood': 'dragonblood', 'swordsman': 'swordsman', 'storm': 'archer', 'phantom': 'thief', 'vulcan_titan': 'alchemist', 'medic': 'cleric', 'commander': 'summoner', 'guardian': 'knight', 'vulcan': 'mage', 'phantom_mirage': 'musketeer'}
 
 
 # ---------- 基本処理 ----------
@@ -224,7 +224,7 @@ GRID = {
     # 弓使いの待機1コマ目の身長を何ドットにするか（表示倍率0.5で当たり判定の高さ35にそろう）
     'archer_height': 69,
 }
-GRID_NAMES = {'swordsman': '剣士', 'guardian': '騎士', 'storm': '弓使い', 'vulcan': '魔法使い', 'vulcan_titan': '錬金術師', 'phantom_mirage': '銃士', 'phantom': '盗賊', 'medic': '聖職者', 'commander': '召喚士'}
+GRID_NAMES = {'seraph_knight': '天翼の聖騎士', 'moon_witch': '月影の魔女', 'flower_fairy': '花舞の妖精姫', 'star_princess': '星詠みの皇女', 'abyss_knight': '深淵の黒騎士', 'storm_dragoon': '蒼雷の竜騎士', 'crimson_sword': '紅蓮の剣士', 'cat_blades': '猫耳の双剣士', 'frost_witch': '氷雪の魔女', 'elf_archer': '森のエルフ弓兵', 'sakura_miko': '桜花の巫女', 'dragonblood': '竜血の戦士', 'swordsman': '剣士', 'guardian': '騎士', 'storm': '弓使い', 'vulcan': '魔法使い', 'vulcan_titan': '錬金術師', 'phantom_mirage': '銃士', 'phantom': '盗賊', 'medic': '聖職者', 'commander': '召喚士'}
 
 
 def runs(mask1d: np.ndarray, gap: int) -> list[tuple[int, int]]:
@@ -448,6 +448,51 @@ GRID3 = {
 }
 
 
+# ガチャ限定キャラの一覧シート（左に顔の絵と名前の札。行＝キャラ、横＝待機6｜発動｜被弾4｜撃破3）
+GACHA = {
+    'file': 'gacha_sheet.png',
+    'skip_left': 215,
+    'groups': {'idle': (215, 440, 4), 'aim': (488, 575, 1), 'hit': (1075, 1305, 4), 'death': (1305, 1536, 3)},
+    # 職業ID・発動の範囲（後ろの弾・閃光などのエフェクトは含めない）・コマ数・行ごとの上書き
+    'rows': [
+        ('seraph_knight', (575, 880, 5), {'hit': (1245, 1305, 1)}),  # 三日月の閃光は切り捨て
+        ('moon_witch', (585, 980, 7), {}),
+        ('flower_fairy', (578, 936, 6), {}),
+        ('star_princess', (578, 985, 7), {}),
+        ('abyss_knight', (572, 962, 6), {}),
+        ('storm_dragoon', (576, 988, 7), {}),
+        ('crimson_sword', (572, 925, 6), {}),
+        ('cat_blades', (572, 1000, 7), {}),
+        ('frost_witch', (576, 990, 7), {}),
+        ('elf_archer', (580, 930, 6), {}),
+        ('sakura_miko', (568, 926, 6), {}),
+        ('dragonblood', (574, 1010, 7), {}),
+    ],
+    'height': 46,  # 待機の身長（ドット）の中央値をこれにそろえる（職業の一覧シートの弓使いと同じ）
+}
+
+
+def frames_gacha(report: dict) -> dict[str, dict[str, list[np.ndarray]]]:
+    im = load(SRC / GACHA['file'])
+    op = im[..., 3] >= ALPHA_CUT
+    op[:, : GACHA['skip_left']] = False
+    bands = [(a, b) for a, b in runs(op.sum(1) > 2, 5) if b - a >= 25]
+    if len(bands) != len(GACHA['rows']):
+        raise SystemExit(f'{GACHA["file"]}: 行が {len(bands)} 本見つかりました（{len(GACHA["rows"])} 本のはず）')
+    raw: dict[str, dict[str, list[np.ndarray]]] = {}
+    for (y0, y1), (cid, atk, extra) in zip(bands, GACHA['rows']):
+        groups = {**GACHA['groups'], 'attack': atk, **extra}
+        r = {a: split_group(im, op, y0 - 3, y1 + 4, *g, f'{GRID_NAMES[cid]}・{a}', report) for a, g in groups.items()}
+        r['walk'] = list(r['idle'])  # 移動の絵は無いので待機のコマで足踏み
+        raw[cid] = r
+    f = GACHA['height'] / float(np.median([solid_height(r['idle'][0]) for r in raw.values()]))
+    out: dict[str, dict[str, list[np.ndarray]]] = {}
+    for cid, anims in raw.items():
+        pal, cols = unit_palette([fr for fs in anims.values() for fr in fs])
+        out[cid] = {a: [clean(pixelize(fr, f, pal, cols)) for fr in fs] for a, fs in anims.items() if fs}
+    return out
+
+
 def frames_grid_v3(report: dict) -> dict[str, dict[str, list[np.ndarray]]]:
     global ANCHOR
     ANCHOR = 'center'
@@ -457,7 +502,7 @@ def frames_grid_v3(report: dict) -> dict[str, dict[str, list[np.ndarray]]]:
     v2_archer = raw_grid(GRID2, report, only={'storm'})['storm']['idle'][0]
     f2 = GRID2['archer_height'] / solid_height(v2_archer)
     report['grid_scale'] = round(f3, 4)
-    out: dict[str, dict[str, list[np.ndarray]]] = {}
+    out: dict[str, dict[str, list[np.ndarray]]] = frames_gacha(report)
     for cid, anims in raw.items():
         f = f2 if cid == 'swordsman' else f3
         pal, cols = unit_palette([fr for fs in anims.values() for fr in fs])

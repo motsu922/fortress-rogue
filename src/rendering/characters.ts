@@ -1,4 +1,4 @@
-import { UNIT_SIZE } from '../data/tanks';
+import { TANKS, UNIT_SIZE } from '../data/tanks';
 import type { BarrelStyle, TankDef, TankId } from '../data/tanks';
 import { OUTLINE } from './palette';
 import type { TeamPalette } from './palette';
@@ -624,7 +624,7 @@ type Look =
   | { type: 'wyvern' }
   | { type: 'dragon' };
 
-const LOOKS: Record<TankId, Look> = {
+const LOOKS_BY_ID: Partial<Record<TankId, Look>> = {
   storm: { type: 'human', look: { hat: 'hood', hair: '#7a4a24', cape: 'team', quiver: true, trim: LEATHER, pants: '#4a3a28' } },
   vulcan: { type: 'human', look: { hat: 'wizard', hair: '#a070d8', hairStyle: 'long', robe: true, eyes: '#6a2aa0' } },
   phantom: { type: 'human', look: { hat: 'hoodDark', hair: '#14141e', cape: '#1a1a2a', scarf: true, pants: '#1e1e2e', trim: '#2a2a3e' } },
@@ -649,6 +649,11 @@ const LOOKS: Record<TankId, Look> = {
   orc_chief: { type: 'orc', look: { chief: true } },
   dragon: { type: 'dragon' },
 };
+
+/** ガチャ限定キャラなど、専用の外見が無いものは下敷きの職業（chassis）の外見 */
+const LOOKS = new Proxy(LOOKS_BY_ID as Record<TankId, Look>, {
+  get: (o, id: string) => o[id as TankId] ?? o[TANKS[id as TankId]?.chassis as TankId] ?? o.storm,
+});
 
 export function isFlyerLook(id: TankId) {
   const t = LOOKS[id].type;

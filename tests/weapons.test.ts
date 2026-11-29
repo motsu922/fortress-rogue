@@ -19,8 +19,8 @@ const shot = (id: WeaponId, angle: number, power: number, x = 100, y = 299) => {
 describe('signature weapons', () => {
   it('every tank has 3 weapons including a unique signature weapon (except Storm)', () => {
     // 騎士（剣士の性能）は斬撃・跳躍の2つ（弾を撃たない）
-    for (const t of TANK_LIST) expect(t.weapons).toHaveLength(t.id === 'guardian' ? 2 : 3);
-    const sigs = TANK_LIST.filter((t) => t.id !== 'storm').map((t) => t.weapons[1]);
+    for (const t of TANK_LIST) expect(t.weapons).toHaveLength(t.id === 'guardian' || t.id === 'crimson_sword' ? 2 : 3);
+    const sigs = TANK_LIST.filter((t) => t.id !== 'storm' && !t.limited).map((t) => t.weapons[1]);
     expect(new Set(sigs).size).toBeGreaterThanOrEqual(6); // 騎士と盗賊はどちらも跳躍
   });
 
