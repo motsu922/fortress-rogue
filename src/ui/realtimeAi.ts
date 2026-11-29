@@ -107,10 +107,10 @@ export class RealtimeAi {
     br.next = this.time + 0.35;
     const step = planSwordStep(b, id, diff, b.aiRng);
     if (step.kind === 'slash') {
-      if (b.cooldownLeft(t, 'slash') > 0) return;
+      if (b.cooldownLeft(t, step.weaponId) > 0) return;
       b.apply({ type: 'move', dir: 0 }, id);
       br.moveUntil = 0;
-      b.apply({ type: 'weapon', weaponId: 'slash' }, id);
+      b.apply({ type: 'weapon', weaponId: step.weaponId }, id);
       b.apply({ type: 'face', facing: step.facing }, id);
       b.apply({ type: 'fire' }, id);
     } else if (step.kind === 'leap') {

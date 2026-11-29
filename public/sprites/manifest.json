@@ -739,52 +739,6 @@
       },
       "missing": []
     },
-    "ninja": {
-      "file": "ninja.png",
-      "frameWidth": 80,
-      "frameHeight": 80,
-      "anchorY": 0.975,
-      "scale": 0.5,
-      "animations": {
-        "idle": {
-          "row": 0,
-          "frames": 4,
-          "fps": 6,
-          "loop": true
-        },
-        "walk": {
-          "row": 1,
-          "frames": 4,
-          "fps": 10,
-          "loop": true
-        },
-        "aim": {
-          "row": 2,
-          "frames": 3,
-          "fps": 10,
-          "loop": false
-        },
-        "attack": {
-          "row": 3,
-          "frames": 6,
-          "fps": 18,
-          "loop": false
-        },
-        "hit": {
-          "row": 4,
-          "frames": 3,
-          "fps": 12,
-          "loop": false
-        },
-        "death": {
-          "row": 5,
-          "frames": 4,
-          "fps": 8,
-          "loop": false
-        }
-      },
-      "missing": []
-    },
     "necromancer": {
       "file": "necromancer.png",
       "frameWidth": 120,

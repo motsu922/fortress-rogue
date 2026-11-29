@@ -7,21 +7,28 @@ import type { Rng } from '../core/rng';
 import type { Difficulty, TankState } from '../core/types';
 import { inSlash, simulateLeap, slashBox } from '../combat/melee';
 import { WEAPONS } from '../data/weapons';
+import type { WeaponDef, WeaponId } from '../data/weapons';
 import { AI_PROFILES } from './ai';
 
 export type SwordStep =
-  | { kind: 'slash'; facing: 1 | -1 }
+  | { kind: 'slash'; weaponId: WeaponId; facing: 1 | -1 }
   | { kind: 'leap'; facing: 1 | -1; angle: number; power: number }
   | { kind: 'move'; dir: -1 | 1 }
   | { kind: 'end' };
 
-export const isSwordUnit = (b: Battle, t: TankState) => b.defOf(t).weapons.includes('slash');
+/** 近接のわざ（斬撃・刺突）を持つユニット */
+export const meleeWeapon = (b: Battle, t: TankState): WeaponDef | null => {
+  const id = b.defOf(t).weapons.find((w) => WEAPONS[w].melee);
+  return id ? WEAPONS[id] : null;
+};
+export const isSwordUnit = (b: Battle, t: TankState) => !!meleeWeapon(b, t);
 
 export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty, rng: Rng): SwordStep {
   const me = b.tanks[unitId];
   const def = b.defOf(me);
-  const slash = WEAPONS.slash;
-  const leap = WEAPONS.leap;
+  const slash = meleeWeapon(b, me);
+  if (!slash) return { kind: 'end' };
+  const leap = def.weapons.includes('leap') ? WEAPONS.leap : null;
   const st = me.stamina ?? 0;
   const foes = b.tanks.filter((o) => o.alive && o.team !== me.team);
   if (foes.length === 0) return { kind: 'end' };
@@ -29,7 +36,7 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   if (st >= (slash.melee?.stamina ?? 0)) {
     for (const f of [me.facing, -me.facing as 1 | -1]) {
       const box = slashBox(me.x, me.y, f, def, slash);
-      if (foes.some((o) => inSlash(box, o.x, o.y, b.defOf(o)))) return { kind: 'slash', facing: f };
+      if (foes.some((o) => inSlash(box, o.x, o.y, b.defOf(o)))) return { kind: 'slash', weaponId: slash.id, facing: f };
     }
   }
   if (!me.grounded) return { kind: 'end' };
@@ -38,15 +45,16 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   const reach = slash.melee?.reach ?? 30;
   const distNow = Math.hypot(near.x - me.x, near.y - me.y);
   // 2) 跳躍：敵の目の前（斬れる位置）に降りられる跳び方を探す。斬る分のスタミナも残す
-  const leapCost = leap.leap?.stamina ?? 0;
-  if (st >= leapCost + (slash.melee?.stamina ?? 0) && distNow > reach) {
+  const leapCost = leap?.leap?.stamina ?? 0;
+  if (leap && st >= leapCost + (slash.melee?.stamina ?? 0) && distNow > reach) {
     let best: { angle: number; power: number; d: number } | null = null;
     for (let angle = 15; angle <= 80; angle += 5) {
       for (let power = 20; power <= 100; power += 5) {
         const r = simulateLeap(b.terrain, me, leap, angle, power, dirTo);
         if (r.fell) continue;
-        // 斬れる位置：敵の手前 reach の半分ほど
-        const spotX = near.x - dirTo * reach * 0.55;
+        // 斬れる位置：敵の手前 reach の半分ほど。背後からの一撃が強いわざなら敵の向こう側（背中側）
+        const behindSide = slash.melee?.backstab ? -near.facing : -dirTo;
+        const spotX = near.x + behindSide * reach * 0.55;
         const d = Math.abs(r.x - spotX) + Math.abs(r.y - near.y) * 1.5;
         if (!best || d < best.d) best = { angle, power, d };
       }

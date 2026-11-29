@@ -638,7 +638,6 @@ const LOOKS: Record<TankId, Look> = {
   medic: { type: 'human', look: { hat: 'veil', hair: '#f4e0a0', hairStyle: 'long', robe: true, eyes: '#3a7a9a' } },
   commander: { type: 'human', look: { hat: 'horns', hair: '#8a3ab0', hairStyle: 'long', robe: true, cape: 'team', eyes: '#d040ff' } },
   striker: { type: 'wyvern' },
-  ninja: { type: 'human', look: { hat: 'hoodDark', hair: '#101018', cape: '#20202e', scarf: true, pants: '#181824', trim: '#2a2a3e' } },
   swordsman: { type: 'human', look: { hat: 'none', hair: '#2a3a5a', hairStyle: 'spiky', armor: true, cape: 'team', pants: '#2a2a3a', eyes: '#2a5aa0' } },
   goblin_archer: { type: 'goblin', look: { kind: 'archer' } },
   goblin_bomber: { type: 'goblin', look: { kind: 'bomber' } },

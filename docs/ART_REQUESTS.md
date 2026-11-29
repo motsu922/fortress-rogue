@@ -48,28 +48,14 @@ Sprite sheet, {コマ数} frames in a single horizontal row, {動き}, evenly sp
 
 新しい一覧シート（`art/source/party_sheet_v2.png`：黒背景・顔が影で目だけ光るフードの絵柄）を**参照画像として添付**し、同じ絵柄・同じ動作の並び（待機4・移動4・構え3・発動6・被弾3・撃破4）で頼んでください。
 
-### 1. 盗賊 `phantom`（今は剣士のフードを灰色にしたもの）
+### 1. 盗賊 `phantom`（今は剣士のフードを灰色にしたもの。近接職）
 
 ```
 Same art style as the reference sheet. A thief in a dark grey hood with a dark red scarf, face hidden in shadow with two glowing yellow eyes, light leather armor, holding a short dagger in each hand.
 ```
-発動：`quickly slashing and throwing a dagger forward`
+発動：`quick forward dagger stab, lunging, then back to a crouched ready pose`（近接職なので投げずに刺す動き）
 
-### 2. 忍者 `ninja`（今は剣士のフードを紺色にしたもの）
-
-```
-Same art style as the reference sheet. A ninja in dark navy garb with a hood and a long red scarf trailing behind, face hidden in shadow with two glowing eyes, slim agile build, holding shuriken.
-```
-発動：`throwing a shuriken forward with a quick arm snap`
-特殊（あれば7行目に6コマ）：`springing high into the air in a spinning flip`
-
-### 3. 弾：手裏剣（忍者用。今は短剣の絵で代用）
-
-```
-16-bit pixel art, a single four-pointed steel shuriken (ninja throwing star), dark grey with bright edges, centered, plain transparent background, no text, about 32x32 pixels
-```
-
-### 4. ゴブリン・オーク・竜を新しい絵柄に（任意）
+### 2. ゴブリン・オーク・竜を新しい絵柄に（任意）
 
 敵はまだ前の絵柄です。新しい絵柄にそろえたい場合は、一覧シートとネクロマンサーを参照画像にして作り直してください（動作の並びは今のモンスターと同じ：待機4・移動4・攻撃6・特殊6・被弾3・撃破4）。
 
@@ -127,6 +113,6 @@ Same art style as the reference sheet. A ninja in dark navy garb with a hood and
 
 ## 送ってもらうとき
 
-- ファイル名に職業と動作を入れてください（例：`swordsman_attack.png`、`ninja_cast.png`）。
+- ファイル名に職業と動作を入れてください（例：`swordsman_attack.png`、`thief_attack.png`）。
 - 1動作1枚でも、全部を1枚にまとめた一覧シートでもかまいません。
 - 届いたら、変換ツールで背景抜き・コマ切り出し・大きさと足元合わせをして、ゲームに組み込みます（色違いの代用は外します）。

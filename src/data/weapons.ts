@@ -1,6 +1,6 @@
 import type { DelayKey } from './delays';
 
-export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double' | 'bulwark' | 'repair' | 'rally' | 'airstrike' | 'poison' | 'snare' | 'leap' | 'slash';
+export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double' | 'bulwark' | 'repair' | 'rally' | 'airstrike' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab';
 /** 破壊力形状。新しい形状は terrain/terrain.ts の carve に追加する。 */
 export type CraterShape = 'circle' | 'drill' | 'wide';
 /** 弾の振る舞い。新武器（貫通・跳弾・重力弾など）は combat/weaponBehaviors.ts に登録して追加する。 */
@@ -70,7 +70,7 @@ export interface WeaponDef {
   /** 跳躍（剣士）：弾の代わりに自分が飛ぶ。強さ100で初速 speed px/s、スタミナ stamina を使う */
   leap?: { speed: number; stamina: number; cooldown: number };
   /** 近接（剣士）：目の前（reach px）の敵を斬る。スタミナ stamina を使い、cooldown 秒おきに振れる */
-  melee?: { damage: number; reach: number; stamina: number; cooldown: number };
+  melee?: { damage: number; reach: number; stamina: number; cooldown: number; backstab?: number };
   /** 一斉射：同時に撃つ弾数と、2発目以降の角度・パワーのずれ */
   volley?: { count: number; angleStep: number; powerStep: number };
   fx: WeaponFx;
@@ -130,7 +130,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
 };
 
 // ---------- 機体ごとの専用武器 ----------
-const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash'>, WeaponDef> = {
+const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab'>, WeaponDef> = {
   howitzer: {
     id: 'howitzer',
     name: '火球',
@@ -340,7 +340,7 @@ const STATUS: Record<'poison' | 'snare', WeaponDef> = {
 
 /** 剣士のわざ（弾を撃たない）。弾の項目は使わないが型をそろえるために持つ */
 const NO_WARHEAD: WarheadDef = { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0 };
-const SWORD: Record<'leap' | 'slash', WeaponDef> = {
+const SWORD: Record<'leap' | 'slash' | 'stab', WeaponDef> = {
   leap: {
     id: 'leap',
     name: '跳躍',
@@ -370,6 +370,21 @@ const SWORD: Record<'leap' | 'slash', WeaponDef> = {
     warhead: NO_WARHEAD,
     melee: { damage: 260, reach: 40, stamina: 20, cooldown: 0.35 },
     fx: { color: 0xe8f0ff, trailColor: 0xffffff, explosionScale: 0, shake: 5 },
+  },
+  stab: {
+    id: 'stab',
+    name: '刺突',
+    short: 'STAB',
+    description: '短剣で目の前の敵をすばやく刺す。一撃は軽いがスタミナが少なくて済み、背後から刺すと2倍のダメージ。',
+    delayKey: 'normalShot',
+    behavior: 'standard',
+    muzzleSpeed: 0,
+    mass: 1,
+    gravityScale: 1,
+    windFactor: 0,
+    warhead: NO_WARHEAD,
+    melee: { damage: 150, reach: 32, stamina: 12, cooldown: 0.22, backstab: 2 },
+    fx: { color: 0xff8080, trailColor: 0xffffff, explosionScale: 0, shake: 3 },
   },
 };
 

@@ -884,7 +884,8 @@ export class BattleScene extends Phaser.Scene {
       case 'slash': {
         const t = this.tank(e.unitId);
         this.views[e.unitId].fire(false);
-        this.effects.slash(t.x, t.y, e.facing, WEAPONS.slash.melee?.reach ?? 40, e.hits > 0);
+        this.effects.slash(t.x, t.y, e.facing, WEAPONS[e.weaponId].melee?.reach ?? 40, e.hits > 0);
+        if (e.backstabs > 0) this.popup({ x: t.x + e.facing * 24, y: t.y - 60, text: '背後から!', color: 0xff6070, big: true });
         audio.slash(e.hits > 0);
         if (e.hits > 0) {
           this.shake(4, 110);

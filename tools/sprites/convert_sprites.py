@@ -53,7 +53,7 @@ CLASSES: dict[str, dict] = {
 }
 # 採用していない別案（プレビューだけ作る）
 ALTERNATES = {'storm': 'archer_alt.png', 'phantom': 'thief_alt.png'}
-OUT_NAMES = {'swordsman': 'swordsman', 'ninja': 'ninja', 'storm': 'archer', 'phantom': 'thief', 'vulcan_titan': 'alchemist', 'medic': 'cleric', 'commander': 'summoner', 'guardian': 'knight', 'vulcan': 'mage', 'phantom_mirage': 'musketeer'}
+OUT_NAMES = {'swordsman': 'swordsman', 'storm': 'archer', 'phantom': 'thief', 'vulcan_titan': 'alchemist', 'medic': 'cleric', 'commander': 'summoner', 'guardian': 'knight', 'vulcan': 'mage', 'phantom_mirage': 'musketeer'}
 
 
 # ---------- 基本処理 ----------
@@ -220,7 +220,7 @@ GRID = {
     # 弓使いの待機1コマ目の身長を何ドットにするか（表示倍率0.5で当たり判定の高さ35にそろう）
     'archer_height': 69,
 }
-GRID_NAMES = {'swordsman': '剣士', 'ninja': '忍者', 'guardian': '騎士', 'storm': '弓使い', 'vulcan': '魔法使い', 'vulcan_titan': '錬金術師', 'phantom_mirage': '銃士', 'phantom': '盗賊', 'medic': '聖職者', 'commander': '召喚士'}
+GRID_NAMES = {'swordsman': '剣士', 'guardian': '騎士', 'storm': '弓使い', 'vulcan': '魔法使い', 'vulcan_titan': '錬金術師', 'phantom_mirage': '銃士', 'phantom': '盗賊', 'medic': '聖職者', 'commander': '召喚士'}
 
 
 def runs(mask1d: np.ndarray, gap: int) -> list[tuple[int, int]]:
@@ -326,7 +326,7 @@ GRID2 = {
     'archer_height': 69,
 }
 # 一覧シートに無い職業は、剣士（赤いフード・剣）の行を色替えして作る：職業ID → (色相°, 彩度, 明るさの倍率)
-RECOLOR = {'phantom': (0, 0.08, 0.62), 'ninja': (222, 0.42, 0.7)}
+RECOLOR = {'phantom': (0, 0.08, 0.62)}
 
 
 def recolor_hood(im: np.ndarray, hue: float, sat: float, val: float) -> np.ndarray:

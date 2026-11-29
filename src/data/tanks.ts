@@ -14,7 +14,6 @@ export type TankId =
   | 'commander'
   | 'striker'
   | 'swordsman'
-  | 'ninja'
   | MonsterId;
 /** 敵専用のモンスター（ガチャ・編成には出ない） */
 export type MonsterId = 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'necromancer' | 'dragon';
@@ -651,8 +650,8 @@ const HEROES: TankDef[] = [
     rarity: 'R',
     name: '盗賊',
     nameEn: 'THIEF',
-    role: '機動・妨害',
-    description: '影に紛れる盗賊。身軽に駆け回り、足止めの罠で敵の手番を遅らせる。打たれ弱い。',
+    role: '近接・奇襲',
+    description: '影に紛れる盗賊。身軽に駆け寄り、短剣ですばやく刺す。背後から刺すと2倍。跳躍で敵の背中へ回り込み、足止めの罠も投げられる。打たれ弱い。',
     maxHp: 820,
     firepower: 1,
     armor: 1,
@@ -662,8 +661,9 @@ const HEROES: TankDef[] = [
     climbMaxDeg: 62,
     delayMult: 0.7,
     initiative: 0,
-    weapons: ['normal', 'snare', 'double'],
-    trait: { name: '疾風', text: '歩いたときの待ち時間が半分' },
+    weapons: ['stab', 'leap', 'snare'],
+    trait: { name: '暗殺', text: '背後から刺すと2倍・スタミナ100（刺突12／跳躍35、毎手番満タン）・歩いたときの待ち時間が半分' },
+    stamina: 100,
     moveDelayMult: 0.5,
     jumpMult: 1.35,
     barrelStyle: 'dagger',
@@ -671,10 +671,10 @@ const HEROES: TankDef[] = [
     hitbox: { w: 10, h: 22 },
     weakPoints: HEAD,
     barrel: { pivotX: 4, pivotY: -12, length: 9 },
-    ratings: { hp: 1, power: 2, mobility: 5, delay: 5 },
+    ratings: { hp: 1, power: 3, mobility: 5, delay: 5 },
     delayTrait: '俊敏 ×0.70',
     projectile: 'blade',
-    weaponNames: { normal: '投げ短剣', snare: '足止めの罠', double: '二連投げ' },
+    weaponNames: { stab: '刺突', leap: '跳躍', snare: '足止めの罠' },
   },
   {
     id: 'medic',
@@ -768,37 +768,6 @@ const HEROES: TankDef[] = [
     delayTrait: '標準 ×1.00',
     projectile: 'blade',
     weaponNames: { slash: '斬撃', leap: '跳躍' },
-  },
-  {
-    id: 'ninja',
-    chassis: 'phantom',
-    rarity: 'SR',
-    name: '忍者',
-    nameEn: 'NINJA',
-    role: '跳躍・奇襲',
-    description: '手裏剣を投げる忍び。投げる代わりに自分を飛ばして高所や敵の背後へ跳べる。体力は多いが紙の装甲で、受けるダメージは大きい。',
-    maxHp: 2000,
-    firepower: 1,
-    armor: 1.6,
-    craterMult: 0.9,
-    moveRange: 170,
-    moveSpeed: 70,
-    climbMaxDeg: 60,
-    delayMult: 0.85,
-    initiative: 5,
-    weapons: ['normal', 'leap', 'split'],
-    trait: { name: '紙装甲', text: '体力2000の代わりに受けるダメージ ×1.6・跳躍で自分を飛ばせる（スタミナ100、跳躍35）' },
-    stamina: 100,
-    jumpMult: 1.3,
-    barrelStyle: 'dagger',
-    palette: { dark: '#101018', mid: '#20202e', light: '#363648', hi: '#8a8aa8', accent: '#a8c8ff', neon: 0x8ab0ff },
-    hitbox: { w: 10, h: 22 },
-    weakPoints: HEAD,
-    barrel: { pivotX: 4, pivotY: -12, length: 9 },
-    ratings: { hp: 5, power: 2, mobility: 5, delay: 4 },
-    delayTrait: '身軽 ×0.85',
-    projectile: 'blade',
-    weaponNames: { normal: '手裏剣', leap: '跳躍', split: '乱れ手裏剣' },
   },
 ];
 

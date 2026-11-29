@@ -481,11 +481,15 @@ export class Battle {
       const def = this.defOf(t);
       const box = slashBox(t.x, t.y, t.facing, def, w);
       let hits = 0;
+      let backstabs = 0;
       for (const o of this.tanks) {
         if (!o.alive || o.team === t.team) continue;
         const odef = this.defOf(o);
         if (!inSlash(box, o.x, o.y, odef)) continue;
-        const damage = Math.max(1, Math.round(w.melee.damage * this.firepowerOf(t) * odef.armor * this.guardFactor(o)));
+        // 背後から（相手がこちらに背を向けている）：倍率
+        const behind = !!w.melee.backstab && o.facing === t.facing && (o.x - t.x) * t.facing >= 0;
+        if (behind) backstabs++;
+        const damage = Math.max(1, Math.round(w.melee.damage * (behind ? w.melee.backstab! : 1) * this.firepowerOf(t) * odef.armor * this.guardFactor(o)));
         o.hp = Math.max(0, o.hp - damage);
         o.stats.damageTaken += damage;
         t.stats.damageDealt += damage;
@@ -501,7 +505,7 @@ export class Battle {
         }
       }
       t.stats.shots++;
-      this.emit({ type: 'slash', tick: this.tick, unitId: t.id, x: t.x, y: t.y, facing: t.facing, hits, stamina: t.stamina });
+      this.emit({ type: 'slash', tick: this.tick, unitId: t.id, weaponId: w.id, x: t.x, y: t.y, facing: t.facing, hits, backstabs, stamina: t.stamina ?? 0 });
     }
     if (!this.realtime) {
       this.actionFired = true;

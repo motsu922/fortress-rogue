@@ -32,7 +32,7 @@ function nextTo(b: Battle, id: number, other: number, dx: number) {
   t.vy = 0;
   t.vx = 0;
 }
-const setup = (tankId: 'swordsman' | 'ninja', realtime = false): BattleSetup => ({
+const setup = (tankId: 'swordsman' | 'phantom', realtime = false): BattleSetup => ({
   seed: 7,
   stageId: 'fortress',
   mode: 'practice',
@@ -56,10 +56,10 @@ const settle = (b: Battle, sec = 0.5) => {
 };
 
 describe('剣士', () => {
-  it('ガチャ・編成に出る（剣士・忍者）', () => {
+  it('ガチャ・編成に出る。忍者は廃止', () => {
     const ids = TANK_LIST.map((t) => t.id);
     expect(ids).toContain('swordsman');
-    expect(ids).toContain('ninja');
+    expect(ids as string[]).not.toContain('ninja');
   });
 
   it('受けるダメージは常に半分（armor 0.5、毒も半分）', () => {
@@ -195,28 +195,61 @@ describe('剣士', () => {
   });
 });
 
-describe('忍者', () => {
-  it('体力は多いが紙装甲（受けるダメージ ×1.6）', () => {
-    expect(TANKS.ninja.maxHp).toBeGreaterThanOrEqual(1800);
-    expect(TANKS.ninja.armor).toBeGreaterThan(1.4);
+describe('盗賊（近接）', () => {
+  it('短剣で何度も刺せる。背後から刺すと2倍', () => {
+    const front = new Battle(setup('phantom'));
+    myTurn(front);
+    place(front, 0, 600);
+    nextTo(front, 1, 0, 22);
+    front.tanks[0].facing = 1;
+    front.tanks[1].facing = -1; // こちらを向いている
+    front.apply({ type: 'weapon', weaponId: 'stab' });
+    const hp0 = front.tanks[1].hp;
+    expect(front.apply({ type: 'fire' })).toBe(true);
+    const dFront = hp0 - front.tanks[1].hp;
+    expect(dFront).toBeGreaterThan(0);
+
+    const back = new Battle(setup('phantom'));
+    myTurn(back);
+    place(back, 0, 600);
+    nextTo(back, 1, 0, 22);
+    back.tanks[0].facing = 1;
+    back.tanks[1].facing = 1; // 背を向けている
+    back.apply({ type: 'weapon', weaponId: 'stab' });
+    const hb = back.tanks[1].hp;
+    back.apply({ type: 'fire' });
+    expect(hb - back.tanks[1].hp).toBe(dFront * 2);
+    expect(back.eventLog.some((e) => e.type === 'slash' && e.backstabs === 1)).toBe(true);
   });
-  it('跳躍で自分を飛ばしてから、同じ手番に手裏剣を投げられる', () => {
-    const b = new Battle(setup('ninja'));
+
+  it('スタミナの範囲で何度でも刺せ、手番は終わらない', () => {
+    const b = new Battle(setup('phantom'));
     myTurn(b);
-    place(b, 0, 400);
-    place(b, 1, 1400);
-    settle(b, 0.1);
-    const me = b.tanks[0];
-    me.facing = 1;
-    b.apply({ type: 'weapon', weaponId: 'leap' });
-    b.apply({ type: 'aim', angle: 40 });
-    b.apply({ type: 'power', power: 50 });
-    expect(b.apply({ type: 'fire' })).toBe(true);
-    settle(b, 4);
-    expect(me.x).toBeGreaterThan(440);
-    expect(b.phase).toBe('aiming');
-    b.apply({ type: 'weapon', weaponId: 'normal' });
-    expect(b.apply({ type: 'fire' })).toBe(true);
-    expect(b.phase).toBe('flight');
+    place(b, 0, 600);
+    nextTo(b, 1, 0, 22);
+    b.apply({ type: 'weapon', weaponId: 'stab' });
+    let n = 0;
+    for (let k = 0; k < 12; k++) {
+      if (b.apply({ type: 'fire' })) n++;
+      settle(b, 0.3);
+    }
+    expect(n).toBe(Math.floor(TANKS.phantom.stamina! / WEAPONS.stab.melee!.stamina));
+    expect(b.activeId).toBe(0);
+  });
+
+  it('AI：目の前の敵を刺す', () => {
+    const b = new Battle(setup('phantom'));
+    myTurn(b);
+    place(b, 0, 600);
+    nextTo(b, 1, 0, 22);
+    const step = planSwordStep(b, 0, 'normal', new Rng(1));
+    expect(step.kind).toBe('slash');
+    if (step.kind === 'slash') expect(step.weaponId).toBe('stab');
+  });
+
+  it('古い保存データの忍者は盗賊として引き継ぐ', async () => {
+    const { sanitizeSave } = await import('../src/meta/collection');
+    const s = sanitizeSave({ tanks: { ninja: 2 } });
+    expect(s.tanks.phantom).toBe(2);
   });
 });

@@ -801,8 +801,8 @@ export class HudScene extends Phaser.Scene {
           if (cost !== undefined && mine) this.weaponBtns[i]?.setEnabled(st >= cost);
         });
       } else this.staminaText.setVisible(false);
-      const fireLabel = sw.melee ? '斬る' : sw.leap ? '跳ぶ!' : '放つ';
-      this.fire.sub?.setText(sw.melee ? '目の前を斬る' : sw.leap ? '自分を飛ばす' : '今の狙いで');
+      const fireLabel = sw.melee ? (sw.melee.backstab ? '刺す' : '斬る') : sw.leap ? '跳ぶ!' : '放つ';
+      this.fire.sub?.setText(sw.melee ? (sw.melee.backstab ? '目の前を刺す' : '目の前を斬る') : sw.leap ? '自分を飛ばす' : '今の狙いで');
       if (!this.bs.realtime) this.fire.setLabel(fireLabel);
       if (mine && (sw.melee || sw.leap)) {
         const cost = sw.melee?.stamina ?? sw.leap?.stamina ?? 0;

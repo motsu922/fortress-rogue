@@ -150,7 +150,7 @@ export class AiController {
     const step = planSwordStep(b, this.unitId, difficulty, b.aiRng);
     switch (step.kind) {
       case 'slash':
-        this.cmd({ type: 'weapon', weaponId: 'slash' });
+        this.cmd({ type: 'weapon', weaponId: step.weaponId });
         if (me.facing !== step.facing) this.cmd({ type: 'face', facing: step.facing });
         this.cmd({ type: 'fire' });
         this.timer = 0.45;
