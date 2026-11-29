@@ -317,13 +317,12 @@ test('取り消しとパッド：引っぱり中に上の枠で離すと放た�
   await page.mouse.move(...at(170, 460));
   await page.mouse.down();
   await page.mouse.move(...at(230, 460), { steps: 4 });
-  await page.waitForTimeout(500);
-  await page.screenshot({ path: 'e2e/screenshots/pad.png' });
-  const walked = await state();
-  expect(walked.x).toBeGreaterThan(before.x + 3);
+  // 歩ける距離を使い切る前に（スクリーンショットは跳んだ後で撮る）
+  await expect.poll(async () => (await state()).x, { intervals: [50] }).toBeGreaterThan(before.x + 3);
   // そのまま上へはじくと跳ぶ
   await page.mouse.move(...at(190, 380), { steps: 3 });
   await expect.poll(async () => (await state()).jumps).toBe(1);
+  await page.screenshot({ path: 'e2e/screenshots/pad.png' });
   await page.mouse.up();
   await expect.poll(async () => (await state()).grounded, { timeout: 10_000 }).toBe(true);
   const stopped = (await state()).x;

@@ -244,17 +244,72 @@ export class NeonButton extends Phaser.GameObjects.Container {
   }
 }
 
-/** 0〜1 の横棒ゲージ */
-export function drawBar(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, t: number, color: number, back = 0x1a0e08) {
+/** 0〜1 の横棒ゲージ（暗い溝・上が明るい中身・光沢・10%ごとの目盛り・金の縁） */
+export function drawBar(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, t: number, color: number, back = 0x140c1c) {
+  const r = Math.min(4, h / 2);
   g.fillStyle(back, 0.95);
-  g.fillRect(x, y, w, h);
+  g.fillRoundedRect(x, y, w, h, r);
+  g.fillStyle(0x000000, 0.35);
+  g.fillRect(x + 2, y + 2, w - 4, Math.max(1, h * 0.3));
   const fw = Math.max(0, Math.min(1, t)) * (w - 4);
+  if (fw > 0.5) {
+    const C = Phaser.Display.Color.IntegerToColor(color);
+    g.fillStyle(C.clone().darken(18).color, 1);
+    g.fillRect(x + 2, y + 2, fw, h - 4);
+    g.fillStyle(color, 1);
+    g.fillRect(x + 2, y + 2, fw, Math.max(1, (h - 4) * 0.62));
+    g.fillStyle(0xffffff, 0.32);
+    g.fillRect(x + 2, y + 2, fw, Math.max(1, Math.floor((h - 4) / 4)));
+    // 先端の光
+    g.fillStyle(0xffffff, 0.45);
+    g.fillRect(x + 2 + fw - 2, y + 2, 2, h - 4);
+  }
+  if (w >= 80 && h >= 8) {
+    g.fillStyle(0x000000, 0.28);
+    for (let k = 1; k < 10; k++) g.fillRect(x + 2 + ((w - 4) * k) / 10, y + 2, 1, h - 4);
+  }
+  g.lineStyle(1.5, GOLD_DARK, 1);
+  g.strokeRoundedRect(x + 0.5, y + 0.5, w - 1, h - 1, r);
+  g.lineStyle(1, GOLD, 0.45);
+  g.strokeRoundedRect(x - 1, y - 1, w + 2, h + 2, r + 1);
+}
+
+/** 帯（リボン）：真ん中が明るく、両端に菱形 */
+export function drawRibbon(g: Phaser.GameObjects.Graphics, cx: number, cy: number, w: number, h: number, color: number) {
+  const C = Phaser.Display.Color.IntegerToColor(color);
+  const dark = C.clone().darken(40).color;
+  // 端の切れ込み
+  g.fillStyle(dark, 0.95);
+  g.fillTriangle(cx - w / 2 - 26, cy - h / 2 + 6, cx - w / 2 + 4, cy - h / 2 + 6, cx - w / 2 + 4, cy + h / 2 - 6);
+  g.fillTriangle(cx - w / 2 - 26, cy + h / 2 - 6, cx - w / 2 - 10, cy, cx - w / 2 + 4, cy + h / 2 - 6);
+  g.fillTriangle(cx + w / 2 + 26, cy - h / 2 + 6, cx + w / 2 - 4, cy - h / 2 + 6, cx + w / 2 - 4, cy + h / 2 - 6);
+  g.fillTriangle(cx + w / 2 + 26, cy + h / 2 - 6, cx + w / 2 + 10, cy, cx + w / 2 - 4, cy + h / 2 - 6);
+  gradientRect(g, cx - w / 2, cy - h / 2, w, h, 0x3a2a52, 0x140c20, 0.94, 6);
+  g.fillStyle(color, 0.14);
+  g.fillRect(cx - w / 2, cy - h / 2 + 4, w, h - 8);
+  g.lineStyle(2, color, 0.95);
+  g.lineBetween(cx - w / 2, cy - h / 2 + 3, cx + w / 2, cy - h / 2 + 3);
+  g.lineBetween(cx - w / 2, cy + h / 2 - 3, cx + w / 2, cy + h / 2 - 3);
+  g.lineStyle(1, color, 0.4);
+  g.lineBetween(cx - w / 2, cy - h / 2 + 8, cx + w / 2, cy - h / 2 + 8);
+  g.lineBetween(cx - w / 2, cy + h / 2 - 8, cx + w / 2, cy + h / 2 - 8);
   g.fillStyle(color, 1);
-  g.fillRect(x + 2, y + 2, fw, h - 4);
-  g.fillStyle(0xffffff, 0.25);
-  g.fillRect(x + 2, y + 2, fw, Math.max(1, Math.floor((h - 4) / 3)));
-  g.lineStyle(1, GOLD_DARK, 0.9);
-  g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  diamond(g, cx - w / 2 + 18, cy, 6);
+  diamond(g, cx + w / 2 - 18, cy, 6);
+  g.fillStyle(0xffffff, 0.8);
+  diamond(g, cx - w / 2 + 18, cy, 2.5);
+  diamond(g, cx + w / 2 - 18, cy, 2.5);
+}
+
+/** 半透明の丸い札（ヒント・状態表示の背景） */
+export function drawPill(g: Phaser.GameObjects.Graphics, cx: number, cy: number, w: number, h: number, edge: number = GOLD) {
+  g.fillStyle(0x0c0814, 0.72);
+  g.fillRoundedRect(cx - w / 2, cy - h / 2, w, h, h / 2);
+  g.lineStyle(1.5, edge, 0.7);
+  g.strokeRoundedRect(cx - w / 2, cy - h / 2, w, h, h / 2);
+  g.fillStyle(edge, 0.9);
+  diamond(g, cx - w / 2 + h / 2, cy, 4);
+  diamond(g, cx + w / 2 - h / 2, cy, 4);
 }
 
 // ---------- リッチな部品（カード・きらめき・見出し・モーダル） ----------
