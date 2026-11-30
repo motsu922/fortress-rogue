@@ -15,7 +15,7 @@ import { save } from '../meta/store';
 import type { TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import { simulateLeap, slashBox } from '../combat/melee';
-import type { WarheadDef, WeaponId } from '../data/weapons';
+import type { WeaponId } from '../data/weapons';
 import { Effects } from '../effects/effects';
 import { TerrainPainter } from '../rendering/terrainRenderer';
 import { FX_ATLAS, UNIT_SCALE } from '../rendering/sprites';
@@ -85,8 +85,6 @@ export class BattleScene extends Phaser.Scene {
   showPrediction = true;
   private predictionKey = '';
   private predictionPaths: { x: number; y: number }[][] = [];
-  /** 命中の印（弓使い）：このまま放つと当たる敵 */
-  private predictionMarks: { x: number; y: number; r: number; kind: 'weak' | 'direct' | 'blast' }[] = [];
   terrainVersion = 0;
   /** HUDへ渡す演出イベント */
   readonly popups: Popup[] = [];
@@ -811,13 +809,10 @@ export class BattleScene extends Phaser.Scene {
       this.predictionKey = key;
       if (sw.leap) {
         this.predictionPaths = [simulateLeap(this.battle.terrain, a, sw, a.angle, a.power, a.facing).path];
-        this.predictionMarks = [];
       } else {
         let pid = 1;
         const p = spawnShot(sw, geo.muzzleX, geo.muzzleY, a.angle, a.power, a.facing, a.id, this.battle.defOf(a).windScale ?? 1, () => pid++);
-        const res = simulateShot(this.battle.env(), p, true, 4);
-        this.predictionPaths = res.paths;
-        this.predictionMarks = this.battle.defOf(a).hitPreview ? this.hitMarks(a, res.impacts) : [];
+        this.predictionPaths = simulateShot(this.battle.env(), p, true, 4).paths;
       }
     }
     for (const path of this.predictionPaths.slice(0, full ? undefined : 1)) {
@@ -871,52 +866,6 @@ export class BattleScene extends Phaser.Scene {
       if (full && end) {
         g.lineStyle(2.5 * px, 0xd8484a, 1);
         g.strokeCircle(end.x, end.y, 5);
-      }
-    }
-    this.drawHitMarks(g, px);
-  }
-
-  /** 予測の着弾から、当たる敵の印を作る（頭＞体＞爆風の順に1体ごと1つ） */
-  private hitMarks(a: TankState, impacts: readonly { x: number; y: number; tankId?: number; warhead: WarheadDef }[]) {
-    const b = this.battle;
-    const best = new Map<number, { x: number; y: number; r: number; kind: 'weak' | 'direct' | 'blast' }>();
-    const rank = { weak: 3, direct: 2, blast: 1 } as const;
-    for (const im of impacts) {
-      for (const f of b.tanks) {
-        if (!f.alive || f.team === a.team) continue;
-        const r = b.hitFor(a, f, im.x, im.y, im.tankId, im.warhead);
-        if (!r) continue;
-        const d = b.defOf(f);
-        const kind: 'weak' | 'direct' | 'blast' = r.hitType === 'weak' ? 'weak' : r.hitType === 'direct' ? 'direct' : 'blast';
-        const head = d.weakPoints[0];
-        const m = kind === 'weak' && head
-          ? { x: f.x + (head.x + head.w / 2) * f.facing, y: f.y + head.y + head.h / 2, r: Math.max(head.w, head.h) * 0.9 + 4, kind }
-          : { x: f.x, y: f.y - d.hitbox.h / 2, r: Math.max(d.hitbox.w, d.hitbox.h) * 0.6 + 4, kind };
-        const cur = best.get(f.id);
-        if (!cur || rank[kind] > rank[cur.kind]) best.set(f.id, m);
-      }
-    }
-    return [...best.values()];
-  }
-
-  /** 命中の印：頭は金の照準、体は赤い輪、爆風だけは橙の薄い輪。ゆっくり脈打つ */
-  private drawHitMarks(g: Phaser.GameObjects.Graphics, px: number) {
-    if (!this.aiming || this.predictionMarks.length === 0) return;
-    const pulse = 1 + Math.sin(this.time.now / 140) * 0.12;
-    for (const m of this.predictionMarks) {
-      const color = m.kind === 'weak' ? 0xffd040 : m.kind === 'direct' ? 0xff4a4a : 0xff9a40;
-      const r = m.r * pulse;
-      g.lineStyle(5 * px, 0x1a0e08, 0.6);
-      g.strokeCircle(m.x, m.y, r);
-      g.lineStyle((m.kind === 'blast' ? 2 : 3) * px, color, m.kind === 'blast' ? 0.7 : 1);
-      g.strokeCircle(m.x, m.y, r);
-      if (m.kind !== 'blast') {
-        // 照準の十字（輪の外側へ短く）
-        const L = 6 * px;
-        g.lineBetween(m.x - r - L, m.y, m.x - r + 2 * px, m.y);
-        g.lineBetween(m.x + r - 2 * px, m.y, m.x + r + L, m.y);
-        g.lineBetween(m.x, m.y - r - L, m.x, m.y - r + 2 * px);
-        g.lineBetween(m.x, m.y + r - 2 * px, m.x, m.y + r + L);
       }
     }
   }
