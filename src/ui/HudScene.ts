@@ -8,6 +8,7 @@ import { TANKS, weaponLabel } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import type { WeaponId } from '../data/weapons';
 import { skillStats } from './skillInfo';
+import { actionIcon, weaponIcon } from '../data/icons';
 import { PROGRESSION } from '../meta/progression';
 import { PILOTS } from '../data/pilots';
 import { fitIcon, setUnitTexture, tankTextureKey, UNIT_SCALE } from '../rendering/sprites';
@@ -253,13 +254,13 @@ export class HudScene extends Phaser.Scene {
     const player = b.tanks.find((t) => t.team === PLAYER_TEAM)!;
     this.buildWeaponButtons(player);
     // 跳ぶ・放つ・待機（右手側）
-    this.jumpBtn = mkBtn(616, by, 120, 100, '跳ぶ', () => this.bs.cmdJumpMode(), { size: 21, sub: '右パッド', accent: COLORS.green });
-    this.hookBtn = mkBtn(742, by, 120, 100, 'フック', () => this.bs.cmdHookMode(), { size: 20, sub: '右パッド', accent: 0xd8c8a0 });
+    this.jumpBtn = mkBtn(616, by, 120, 100, '跳ぶ', () => this.bs.cmdJumpMode(), { size: 21, sub: '右パッド', accent: COLORS.green, icon: actionIcon('jump') });
+    this.hookBtn = mkBtn(742, by, 120, 100, 'フック', () => this.bs.cmdHookMode(), { size: 20, sub: '右パッド', accent: 0xd8c8a0, icon: actionIcon('hook') });
     this.hookBtn.setName('hook');
     this.jumpBtn.setName('jump');
-    this.fire = mkBtn(920, by, 220, 100, '放つ', () => this.bs.firePress(), { size: 30, sub: '今の狙いで', accent: COLORS.red, fill: 0x5a1a34 });
+    this.fire = mkBtn(920, by, 220, 100, '放つ', () => this.bs.firePress(), { size: 30, sub: '今の狙いで', accent: COLORS.red, fill: 0x5a1a34, icon: actionIcon('fire') });
     this.fire.setName('fire');
-    mkBtn(1150, by, 228, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim }).setName('end-turn');
+    mkBtn(1150, by, 228, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim, icon: actionIcon(rt ? 'swap' : 'end') }).setName('end-turn');
     this.bs.events.on('aimCancel', () => this.flash('狙いを取り消しました'));
     this.bs.events.on('focus', (id: number) => {
       const t = this.bs.battle.tanks[id];
@@ -347,6 +348,7 @@ export class HudScene extends Phaser.Scene {
         size: 21,
         sub: w.guard ? '次の手番まで守る' : w.melee || w.leap ? `スタミナ ${w.melee?.stamina ?? w.leap?.stamina}` : `待ち時間 ${d}`,
         accent: w.fx.color,
+        icon: weaponIcon(b.defOf(t), wid),
       });
       btn.setName(`weapon-${i}`);
       // 長押し：スキルの効果を表示（離すと消える）

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { ICON_IDS, iconKey } from '../data/icons';
 import { registerBlendModes } from '../rendering/blend';
 import { effectLoads, projectileLoads, registerEffect, registerProjectile, registerSheet, sheetLoads } from '../rendering/spriteSheets';
 import type { SpriteManifest } from '../rendering/spriteSheets';
@@ -14,6 +15,7 @@ export class BootScene extends Phaser.Scene {
   preload() {
     // 画像素材の一覧（無くても動く。読み込み失敗は無視）
     this.load.json(MANIFEST_KEY, 'sprites/manifest.json');
+    for (const id of ICON_IDS) this.load.image(iconKey(id), `sprites/icons/icon_${id}.png`);
     this.load.on('loaderror', () => {
       /* 素材なし：コード描画のドット絵を使う */
     });

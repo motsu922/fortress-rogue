@@ -69,6 +69,8 @@ export interface TankDef {
   id: TankId;
   /** 車体形状（ドット絵の元になる基本機体） */
   chassis: ChassisId;
+  /** ガチャ限定キャラのもとの職業（アイコンなど） */
+  base?: TankId;
   rarity: Rarity;
   palette?: TankPaletteDef;
   /** 自弾への風の影響倍率（パイロット補正用、既定1） */
@@ -791,7 +793,7 @@ const HEROES: TankDef[] = [
  */
 function limited(baseId: TankId, d: Partial<TankDef> & Pick<TankDef, 'id' | 'name' | 'nameEn' | 'rarity' | 'description' | 'weapons'>): TankDef {
   const b = HEROES.find((h) => h.id === baseId)!;
-  return { ...b, ...d, chassis: b.chassis, limited: true, ratings: { ...b.ratings, ...d.ratings } };
+  return { ...b, ...d, chassis: b.chassis, base: baseId, limited: true, ratings: { ...b.ratings, ...d.ratings } };
 }
 const LIMITED: TankDef[] = [
   // ── SSR ──

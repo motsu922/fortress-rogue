@@ -124,6 +124,8 @@ export interface ButtonOptions {
   onPress: () => void;
   onRelease?: () => void;
   silent?: boolean;
+  /** アイコン（テクスチャキー）。幅のあるボタンは左にアイコン・右に文字、細いボタンは上にアイコン・下に小さな文字 */
+  icon?: string;
 }
 
 /** タッチしやすいボタン（木の板・金縁。選択中は金色に光る） */
@@ -131,6 +133,7 @@ export class NeonButton extends Phaser.GameObjects.Container {
   private g: Phaser.GameObjects.Graphics;
   readonly label: Phaser.GameObjects.Text;
   readonly sub?: Phaser.GameObjects.Text;
+  private iconImg?: Phaser.GameObjects.Image;
   private opts: ButtonOptions;
   private enabledFlag = true;
   private selectedFlag = false;
@@ -145,11 +148,37 @@ export class NeonButton extends Phaser.GameObjects.Container {
     this.add(this.g);
     const size = opts.size ?? 20;
     const mk = opts.font === 'px' ? textPX : textJP;
-    this.label = mk(scene, 0, opts.sub ? -Math.min(14, opts.h * 0.13) : 0, opts.label, size, COLORS.text).setOrigin(0.5);
-    this.add(this.label);
-    if (opts.sub) {
-      this.sub = textJP(scene, 0, Math.min(opts.h / 2 - 16, 24), opts.sub, opts.h >= 90 ? 16 : 13, COLORS.dim).setOrigin(0.5);
-      this.add(this.sub);
+    const icon = opts.icon && scene.textures.exists(opts.icon) ? opts.icon : undefined;
+    if (icon && opts.w < 150) {
+      // 細いボタン：上にアイコン、下に小さな名前
+      const s = opts.h - 30;
+      this.iconImg = scene.add.image(0, -12, icon).setDisplaySize(s, s);
+      this.add(this.iconImg);
+      this.label = mk(scene, 0, opts.h / 2 - 15, opts.label, Math.min(size, 15), COLORS.text).setOrigin(0.5);
+      this.add(this.label);
+    } else if (icon) {
+      // 幅のあるボタン：左にアイコン、右に名前と小見出し
+      const s = opts.h - 14;
+      const ix = -opts.w / 2 + 8 + s / 2;
+      this.iconImg = scene.add.image(ix, 0, icon).setDisplaySize(s, s);
+      this.add(this.iconImg);
+      const tx = (ix + s / 2 + opts.w / 2) / 2;
+      const room = opts.w / 2 - (ix + s / 2) - 6;
+      this.label = mk(scene, tx, opts.sub ? -Math.min(14, opts.h * 0.13) : 0, opts.label, size, COLORS.text).setOrigin(0.5);
+      if (this.label.width > room) this.label.setScale(room / this.label.width);
+      this.add(this.label);
+      if (opts.sub) {
+        this.sub = textJP(scene, tx, Math.min(opts.h / 2 - 16, 24), opts.sub, 13, COLORS.dim).setOrigin(0.5);
+        if (this.sub.width > room) this.sub.setScale(room / this.sub.width);
+        this.add(this.sub);
+      }
+    } else {
+      this.label = mk(scene, 0, opts.sub ? -Math.min(14, opts.h * 0.13) : 0, opts.label, size, COLORS.text).setOrigin(0.5);
+      this.add(this.label);
+      if (opts.sub) {
+        this.sub = textJP(scene, 0, Math.min(opts.h / 2 - 16, 24), opts.sub, opts.h >= 90 ? 16 : 13, COLORS.dim).setOrigin(0.5);
+        this.add(this.sub);
+      }
     }
     this.setSize(opts.w, opts.h);
     this.setInteractive({ useHandCursor: true });
@@ -233,7 +262,7 @@ export class NeonButton extends Phaser.GameObjects.Container {
     g.lineStyle(1, hot ? 0xffe8a8 : accent, hot ? 0.9 : 0.6);
     g.strokeRoundedRect(-w / 2 + 5, -h / 2 + 5, w - 10, h - 10, 5);
     // 幅のあるボタンは左右に金の菱形
-    if (w >= 120 && h >= 40) {
+    if (w >= 120 && h >= 40 && !this.iconImg) {
       g.fillStyle(hot ? 0xffe8a8 : GOLD, hot ? 1 : 0.75);
       diamond(g, -w / 2 + 12, 0, 4);
       diamond(g, w / 2 - 12, 0, 4);

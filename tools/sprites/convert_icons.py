@@ -1,0 +1,89 @@
+"""
+アイコンの一覧シート（黒い背景に枠つきのアイコンが格子状に並んだ画像）を、1つずつの透明PNGに切り分ける。
+背景の黒は、画像の端から続いている暗い所だけを透明にする（アイコンの中の黒は残す）。
+
+使い方: python3 tools/sprites/convert_icons.py
+  SHEETS に「元画像 → 並び順のID」を書く。出力は public/sprites/icons/icon_{ID}.png（192×192）
+"""
+from __future__ import annotations
+
+from collections import deque
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / 'public' / 'sprites' / 'icons'
+SIZE = 192
+
+# 左上から右へ、段ごとに
+SHEETS: dict[str, list[str]] = {
+    'art/source/icons/icons_sheet1.png': ['jump', 'hook', 'fire', 'end', 'swap', 'normal_archer', 'normal_mage', 'normal_alchemist'],
+}
+
+
+def runs(a: np.ndarray, min_len: int = 50) -> list[tuple[int, int]]:
+    out, s = [], None
+    for i, v in enumerate(a):
+        if v and s is None:
+            s = i
+        if not v and s is not None:
+            out.append((s, i))
+            s = None
+    if s is not None:
+        out.append((s, len(a)))
+    return [r for r in out if r[1] - r[0] >= min_len]
+
+
+def clear_background(im: np.ndarray, thr: int = 38) -> np.ndarray:
+    """端から続く暗い画素を透明に"""
+    h, w = im.shape[:2]
+    dark = im[..., :3].max(axis=2) <= thr
+    seen = np.zeros((h, w), bool)
+    q = deque()
+    for x in range(w):
+        for y in (0, h - 1):
+            if dark[y, x] and not seen[y, x]:
+                seen[y, x] = True
+                q.append((y, x))
+    for y in range(h):
+        for x in (0, w - 1):
+            if dark[y, x] and not seen[y, x]:
+                seen[y, x] = True
+                q.append((y, x))
+    while q:
+        y, x = q.popleft()
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            ny, nx = y + dy, x + dx
+            if 0 <= ny < h and 0 <= nx < w and dark[ny, nx] and not seen[ny, nx]:
+                seen[ny, nx] = True
+                q.append((ny, nx))
+    out = im.copy()
+    out[seen, 3] = 0
+    return out
+
+
+def main() -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    for src, ids in SHEETS.items():
+        im = np.array(Image.open(ROOT / src).convert('RGBA'))
+        lit = im[..., :3].max(axis=2) > 40
+        cols = runs(lit.any(axis=0))
+        rows = runs(lit.any(axis=1))
+        cells = [(r, c) for r in rows for c in cols]
+        for (r, c), icon_id in zip(cells, ids):
+            cell = im[r[0] : r[1], c[0] : c[1]]
+            cell = clear_background(cell)
+            ys, xs = np.where(cell[..., 3] > 0)
+            cell = cell[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]
+            h, w = cell.shape[:2]
+            side = max(h, w)
+            sq = np.zeros((side, side, 4), np.uint8)
+            sq[(side - h) // 2 : (side - h) // 2 + h, (side - w) // 2 : (side - w) // 2 + w] = cell
+            Image.fromarray(sq, 'RGBA').resize((SIZE, SIZE), Image.LANCZOS).save(OUT / f'icon_{icon_id}.png', optimize=True)
+            print(icon_id, (w, h))
+
+
+if __name__ == '__main__':
+    main()
