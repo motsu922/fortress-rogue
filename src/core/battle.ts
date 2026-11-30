@@ -131,7 +131,7 @@ export function jumpScale(power?: number): number {
 
 export function hitboxOf(t: TankState): HitboxView {
   const def = TANKS[t.defId];
-  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive };
+  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team };
 }
 
 /**
@@ -352,12 +352,15 @@ export class Battle {
   hitFor(owner: TankState, target: TankState, x: number, y: number, directTankId: number | undefined, wh: WarheadDef, weaponId?: WeaponId): HitResult | null {
     // 身を隠している（闇討ちの後）：攻撃を受けない
     if ((target.hidden ?? 0) > 0) return null;
+    // 味方の攻撃は当たらない（撃った本人の自爆は従来どおり）
+    if (target.team === owner.team && target.id !== owner.id) return null;
     const tdef = this.defOf(target);
     const r = computeHit({ id: target.id, x: target.x, y: target.y, facing: target.facing, def: tdef }, { x, y, directTankId }, wh, this.firepowerOf(owner), this.hitTableFor(owner));
     if (!r) return null;
     const taken = (r.hitType === 'direct' || r.hitType === 'weak' ? (tdef.directTakenMult ?? 1) : (tdef.blastTakenMult ?? 1)) * this.guardFactor(target) * this.guardingFactor(target);
     // 狙撃のクリティカル（頭への命中）は一撃必殺（ボスは除く）
-    if (wh.executeOnWeak && r.hitType === 'weak' && !tdef.boss && target.hp > 0) return { ...r, damage: target.hp };
+    // 弓使い（headshotKill）は矢の全部が、頭に当てれば一撃必殺
+    if ((wh.executeOnWeak || this.defOf(owner).headshotKill) && r.hitType === 'weak' && !tdef.boss && target.hp > 0) return { ...r, damage: target.hp };
     const damage = Math.round(r.damage * taken * this.skillPower(owner, weaponId));
     return damage > 0 ? { ...r, damage } : null;
   }

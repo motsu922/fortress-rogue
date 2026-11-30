@@ -69,6 +69,8 @@ export interface TankDef {
   id: TankId;
   /** 車体形状（ドット絵の元になる基本機体） */
   chassis: ChassisId;
+  /** 頭（弱点）に当てると一撃必殺（ボスは除く）。弓使い */
+  headshotKill?: boolean;
   /** ガチャ限定キャラのもとの職業（アイコンなど） */
   base?: TankId;
   rarity: Rarity;
@@ -572,7 +574,7 @@ const HEROES: TankDef[] = [
     name: '弓使い',
     nameEn: 'ARCHER',
     role: '放物線・多段ヒット',
-    description: '森の射手。放物線を描く矢で障害物の向こうを狙う。拡散矢は何本も当たり、大きなボスに特に効く。身軽。',
+    description: '森の射手。放物線を描く矢で障害物の向こうを狙う。頭を射抜けば一撃で倒す。拡散矢は何本も当たり、大きなボスに特に効く。身軽。',
     maxHp: 1100,
     firepower: 1.08,
     armor: 1,
@@ -583,8 +585,9 @@ const HEROES: TankDef[] = [
     delayMult: 1,
     initiative: 20,
     weapons: ['normal', 'double', 'split'],
-    trait: { name: '狩人', text: '歩ける距離が長い・自分の矢が受ける風 -15%' },
+    trait: { name: '狩人', text: '頭に当てると一撃必殺（ボス以外）・歩ける距離が長い・矢が受ける風 -15%' },
     windScale: 0.85,
+    headshotKill: true,
     barrelStyle: 'bow',
     palette: { dark: '#1a3018', mid: '#345a28', light: '#56883a', hi: '#b8e08a', accent: '#e0b850', neon: 0x8ad860 },
     jumpMult: 1.2,

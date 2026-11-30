@@ -302,3 +302,38 @@ describe('装備品：操作・性能に効く効果', () => {
     expect(heal('elena')).toBe(Math.round(heal() * 1.3));
   });
 });
+
+describe('弓のヘッドショットと味方へのすり抜け', () => {
+  const mk = () =>
+    new Battle({ seed: 5, stageId: 'canyon', mode: 'vsAi', units: [
+      { tankId: 'storm', team: 0, controller: 'human', name: 'A' },
+      { tankId: 'guardian', team: 0, controller: 'human', name: 'B' },
+      { tankId: 'orc_warrior', team: 1, controller: 'dummy', name: 'E' },
+    ] });
+  it('弓使いの矢は頭に当たれば一撃必殺（ボス以外）。他の職業の矢は普通のダメージ', () => {
+    const b = mk();
+    const [archer, , foe] = b.tanks;
+    const head = b.defOf(foe).weakPoints[0];
+    const hx = foe.x + (head.x + head.w / 2) * foe.facing;
+    const hy = foe.y + head.y + head.h / 2;
+    const r = b.hitFor(archer, foe, hx, hy, foe.id, WEAPONS.normal.warhead, 'normal')!;
+    expect(r.hitType).toBe('weak');
+    expect(r.damage).toBe(foe.hp);
+    const mage = new Battle({ seed: 5, stageId: 'canyon', mode: 'vsAi', units: [{ tankId: 'vulcan', team: 0, controller: 'human', name: 'M' }, { tankId: 'orc_warrior', team: 1, controller: 'dummy', name: 'E' }] });
+    const f2 = mage.tanks[1];
+    const r2 = mage.hitFor(mage.tanks[0], f2, f2.x + (head.x + head.w / 2) * f2.facing, f2.y + head.y + head.h / 2, f2.id, WEAPONS.normal.warhead, 'normal');
+    expect(r2!.damage).toBeLessThan(f2.hp);
+  });
+  it('味方には当たらない（ダメージも当たり判定も無い）。自分の爆風は従来どおり', () => {
+    const b = mk();
+    const [me, ally] = b.tanks;
+    expect(b.hitFor(me, ally, ally.x, ally.y - 10, ally.id, WEAPONS.normal.warhead)).toBeNull();
+    expect(b.hitFor(me, me, me.x, me.y - 10, me.id, WEAPONS.howitzer.warhead)).not.toBeNull();
+    // 弾は味方の体をすり抜ける：味方の真横を水平に飛ぶ弾が味方に当たらない
+    const env = b.env();
+    const ally2 = env.tanks.find((t) => t.id === ally.id)!;
+    const p = { id: 1, ownerId: me.id, weaponId: 'normal' as const, generation: 0, x: ally2.x - 30, y: ally2.y - 10, vx: 400, vy: 0, t: 1, prevVy: 0, warhead: WEAPONS.normal.warhead, alive: true };
+    const r = simulateShot({ ...env, tanks: env.tanks.filter((t) => t.id !== 2) }, p);
+    expect(r.impacts.some((im) => im.tankId === ally.id)).toBe(false);
+  });
+});

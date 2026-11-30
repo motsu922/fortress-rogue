@@ -40,6 +40,8 @@ export interface HitboxView {
   w: number;
   h: number;
   alive: boolean;
+  /** 陣営（同じ陣営の弾はすり抜ける）。無ければ全員に当たる */
+  team?: number;
 }
 
 export interface PhysicsEnv {
@@ -88,6 +90,7 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
   const dy = p.vy * dt;
   const len = Math.hypot(dx, dy);
   const n = Math.max(1, Math.ceil(len / COLLISION_SUBSTEP));
+  const ownerTeam = env.tanks.find((t) => t.id === p.ownerId)?.team;
   const armed = p.t >= SELF_HIT_ARM_TIME;
   p.t += dt;
   const terrain = env.terrain;
@@ -100,6 +103,8 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
     for (const tank of env.tanks) {
       if (!tank.alive) continue;
       if (!armed && tank.id === p.ownerId) continue;
+      // 味方（撃った本人以外の同じ陣営）の体はすり抜ける
+      if (tank.id !== p.ownerId && tank.team !== undefined && tank.team === ownerTeam) continue;
       if (pointInHitbox(tank, sx, sy)) {
         p.x = sx;
         p.y = sy;

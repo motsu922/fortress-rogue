@@ -103,7 +103,7 @@ describe('traits', () => {
 });
 
 describe('sniping critical', () => {
-  const duel2 = (a: 'storm' | 'phantom_mirage', b: 'guardian' | 'dragon') =>
+  const duel2 = (a: 'storm' | 'phantom_mirage' | 'vulcan', b: 'guardian' | 'dragon') =>
     new Battle({ seed: 3, stageId: 'highland', mode: 'vsAi', units: [{ tankId: a, team: 0, controller: 'human', name: 'A' }, { tankId: b, team: 1, controller: 'ai', name: 'B' }] });
   it('a sniping shot to the head kills outright (not the boss); a body shot does normal damage', () => {
     const b = duel2('storm', 'guardian');
@@ -116,8 +116,10 @@ describe('sniping critical', () => {
     expect(r.damage).toBe(en.hp);
     const body = b.hitFor(me, en, en.x, en.y - 4, en.id, WEAPONS.rail.warhead)!;
     expect(body.damage).toBeLessThan(en.hp);
-    const normal = b.hitFor(me, en, hx, hy, en.id, WEAPONS.normal.warhead)!;
-    expect(normal.damage).toBeLessThan(en.hp); // 狙撃以外のクリティカルは即死しない
+    const m = duel2('vulcan', 'guardian');
+    const normal = m.hitFor(m.tanks[0], m.tanks[1], hx, hy, m.tanks[1].id, WEAPONS.normal.warhead)!;
+    expect(normal.hitType).toBe('weak');
+    expect(normal.damage).toBeLessThan(m.tanks[1].hp); // 弓使い以外の通常攻撃のクリティカルは即死しない
     const boss = duel2('phantom_mirage', 'dragon');
     const [me2, dr] = boss.tanks;
     const bh = boss.defOf(dr).weakPoints[0];
