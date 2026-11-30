@@ -1191,9 +1191,9 @@
     },
     "abyss_knight": {
       "file": "abyss_knight.png",
-      "frameWidth": 200,
-      "frameHeight": 96,
-      "anchorY": 0.9792,
+      "frameWidth": 104,
+      "frameHeight": 80,
+      "anchorY": 0.975,
       "scale": 0.5,
       "animations": {
         "idle": {
@@ -1204,68 +1204,14 @@
         },
         "walk": {
           "row": 1,
-          "frames": 10,
-          "fps": 10,
-          "loop": true
-        },
-        "aim": {
-          "row": 2,
-          "frames": 4,
-          "fps": 10,
-          "loop": false
-        },
-        "attack": {
-          "row": 3,
-          "frames": 10,
-          "fps": 18,
-          "loop": false
-        },
-        "hit": {
-          "row": 4,
-          "frames": 3,
-          "fps": 12,
-          "loop": false
-        },
-        "death": {
-          "row": 5,
-          "frames": 8,
-          "fps": 8,
-          "loop": false
-        },
-        "cast": {
-          "row": 6,
           "frames": 6,
-          "fps": 14,
-          "loop": false
-        }
-      },
-      "missing": [
-        "aim"
-      ]
-    },
-    "storm_dragoon": {
-      "file": "storm_dragoon.png",
-      "frameWidth": 80,
-      "frameHeight": 64,
-      "anchorY": 0.9688,
-      "scale": 0.75,
-      "animations": {
-        "idle": {
-          "row": 0,
-          "frames": 4,
-          "fps": 6,
-          "loop": true
-        },
-        "walk": {
-          "row": 1,
-          "frames": 4,
           "fps": 10,
           "loop": true
         },
         "aim": {
           "row": 2,
-          "frames": 1,
-          "fps": 1,
+          "frames": 4,
+          "fps": 10,
           "loop": false
         },
         "attack": {
@@ -1276,18 +1222,80 @@
         },
         "hit": {
           "row": 4,
-          "frames": 4,
+          "frames": 2,
           "fps": 12,
           "loop": false
         },
         "death": {
           "row": 5,
-          "frames": 3,
+          "frames": 6,
           "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 4,
+          "fps": 14,
           "loop": false
         }
       },
-      "missing": []
+      "missing": [
+        "aim"
+      ]
+    },
+    "storm_dragoon": {
+      "file": "storm_dragoon.png",
+      "frameWidth": 144,
+      "frameHeight": 80,
+      "anchorY": 0.975,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 4,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 6,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 2,
+          "frames": 4,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 7,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 4,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": [
+        "aim"
+      ]
     },
     "crimson_sword": {
       "file": "crimson_sword.png",
@@ -1567,10 +1575,10 @@
     },
     "hood_sword": {
       "file": "hood_sword.png",
-      "frameWidth": 80,
-      "frameHeight": 64,
-      "anchorY": 0.9688,
-      "scale": 0.75,
+      "frameWidth": 104,
+      "frameHeight": 80,
+      "anchorY": 0.975,
+      "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
@@ -1580,36 +1588,44 @@
         },
         "walk": {
           "row": 1,
-          "frames": 4,
+          "frames": 6,
           "fps": 10,
           "loop": true
         },
         "aim": {
           "row": 2,
-          "frames": 3,
+          "frames": 4,
           "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 6,
+          "frames": 7,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 3,
+          "frames": 2,
           "fps": 12,
           "loop": false
         },
         "death": {
           "row": 5,
-          "frames": 4,
+          "frames": 5,
           "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 4,
+          "fps": 14,
           "loop": false
         }
       },
-      "missing": []
+      "missing": [
+        "aim"
+      ]
     },
     "shadow_guard": {
       "file": "shadow_guard.png",

@@ -955,6 +955,40 @@ MONSTER_SHEETS = [
             'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 0, 1]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1]), 'death': (4, [2, 3, 4, 5, 6])},
         }],
     },
+    # 第6版：限定キャラ（1体1枚・6行＝待機3｜移動6｜構え4｜発動7｜被弾3〜4｜撃破6〜7）。背景のもやは remove_checker.py で抜く（*_v6_raw.png → *_v6.png）
+    {
+        'file': 'abyss_knight_v6.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'abyss_knight', 'file': 'abyss_knight.png', 'name': '深淵の黒騎士', 'target': {'h': 38},
+            'rows': [3, 6, 4, 7, 3, 7],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5, 6])},
+        }],
+    },
+    {
+        'file': 'hood_sword_v6.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'hood_sword', 'file': 'hood_sword.png', 'name': '紅頭巾の剣士', 'target': {'h': 35},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'storm_dragoon_v6.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'storm_dragoon', 'file': 'storm_dragoon.png', 'name': '蒼雷の竜騎士', 'target': {'h': 36},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
     # 統一版（第4版）の基本職：1体1枚・6行（待機4｜移動6｜構え4｜発動8｜被弾3｜撃破5）。docs/ART_PROMPTS_V4.md の指示文で作ったもの
     {
         'file': 'knight_v4.png',
@@ -1132,7 +1166,7 @@ MONSTER_SHEETS = [
         'no_norm': True,
         'erase': [],
         'units': [{
-            'key': 'abyss_knight', 'name': '深淵の黒騎士', 'target': {'h': 37},
+            'key': 'old:abyss_knight_v2', 'name': '深淵の黒騎士（旧絵）', 'target': {'h': 37},
             'rows': [11, 10, 10, 10, 10, 10],
             'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [4, 5, 6, 7, 8, 9]), 'attack': (3, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), 'hit': (4, [1, 2, 3]), 'death': (5, [2, 3, 4, 5, 6, 7, 8, 9])},
         }],
