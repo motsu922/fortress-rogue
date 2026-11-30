@@ -9,7 +9,7 @@ import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { services } from './services';
 import type { BattleConfig } from './services';
-import { COLORS, GOLD, NeonButton, diamond, drawBar, drawCard, headerBar, openModal, panel, sectionTitle, textJP, textPX } from './widgets';
+import { COLORS, GOLD, NeonButton, diamond, drawBar, drawCard, headerBar, openModal, panel, sectionTitle, textJP, textPX, fadeIn } from './widgets';
 import type { Modal } from './widgets';
 import { PILOTS } from '../data/pilots';
 import { slotGearMods } from '../meta/collection';
@@ -57,6 +57,7 @@ export class ExpeditionScene extends Phaser.Scene {
   }
 
   create() {
+    fadeIn(this);
     services.bg?.setTheme('twilightHighland');
     if (!save.run) {
       const seed = Math.floor(Math.random() * 1e9) >>> 0;
@@ -112,7 +113,7 @@ export class ExpeditionScene extends Phaser.Scene {
       const y = 112 + i * 128;
       const def = TANKS[m.tankId];
       const g = this.add.graphics();
-      drawCard(g, 24, y, 276, 118, m.hp > 0 ? def.rarity : 'plain', { dim: m.hp <= 0 });
+      drawCard(g, 24, y, 276, 118, m.hp > 0 ? def.rarity : 'plain', { dim: m.hp <= 0, pedestal: { x: 74, y: y + 108, w: 80 } });
       const img = unitImage(this, 74, y + 108, m.tankId, 0, 2 * PORTRAIT_SCALE);
       if (m.hp <= 0) img.setTint(0x403848).setAlpha(0.6);
       textJP(this, 126, y + 14, def.name, 19, m.hp > 0 ? COLORS.text : COLORS.dim);
@@ -141,7 +142,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.modal = openModal(this, def.name, { w: 900, h: 480, onClose: () => (this.modal = null) });
     const { c, x, y } = this.modal;
     const g = this.add.graphics();
-    drawCard(g, x + 40, y + 70, 300, 360, def.rarity);
+    drawCard(g, x + 40, y + 70, 300, 360, def.rarity, { pedestal: { x: x + 190, y: y + 400, w: 180 } });
     c.add(g);
     c.add(unitImage(this, x + 190, y + 400, m.tankId, 0, 5.5 * PORTRAIT_SCALE));
     const rx = x + 380;

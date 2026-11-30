@@ -3,7 +3,7 @@ import { audio } from '../audio/audio';
 import { resetSave } from '../meta/store';
 import { services } from './services';
 import { saveSettings, settings } from './settings';
-import { COLORS, NeonButton, panel, textJP } from './widgets';
+import { COLORS, NeonButton, panel, textJP, fadeIn } from './widgets';
 
 import { haptic } from '../platform/haptics';
 
@@ -12,6 +12,7 @@ export class SettingsScene extends Phaser.Scene {
     super('Settings');
   }
   create() {
+    fadeIn(this);
     panel(this, 290, 40, 700, 666, COLORS.magenta, 0.92);
     textJP(this, 640, 84, '設定', 40, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 8);
     textJP(this, 640, 120, 'OPTIONS', 16, COLORS.dim).setOrigin(0.5);

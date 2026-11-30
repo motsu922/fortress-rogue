@@ -19,7 +19,7 @@ import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { services } from './services';
 import type { AllyControl, BattleConfig, EnemyFormation } from './services';
 import { gearIcon } from './gearIcon';
-import { COLORS, NeonButton, drawBar, drawCard, drawFrame, drawRibbon, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX } from './widgets';
+import { COLORS, NeonButton, drawBar, drawCard, drawFrame, drawRibbon, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn } from './widgets';
 import type { Modal } from './widgets';
 
 export const RARITY_COLOR: Record<Rarity, number> = { R: 0x6ab0ff, SR: 0xd77bff, SSR: 0xffd84d };
@@ -92,6 +92,7 @@ export class SelectScene extends Phaser.Scene {
   }
 
   create() {
+    fadeIn(this);
     services.bg?.setTheme('skyRuins');
     const veil = this.add.graphics();
     veil.fillStyle(0x1a0e06, 0.62);
@@ -180,7 +181,7 @@ export class SelectScene extends Phaser.Scene {
       const active = i < count;
       const tank = TANKS[s.tank];
       const g = this.add.graphics();
-      drawCard(g, x, y, w, h, tank.rarity, { selected: sel, dim: !active });
+      drawCard(g, x, y, w, h, tank.rarity, { selected: sel, dim: !active, pedestal: { x: x + 70, y: y + h - 10, w: 110 } });
       c.add(g);
       if (tank.rarity === 'SSR' && active) sparkles(this, c, x, y, w, h);
       const zone = this.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true });
@@ -235,7 +236,7 @@ export class SelectScene extends Phaser.Scene {
       const slotNo = inTeam(save, u.uid);
       const col = RARITY_COLOR[def.rarity];
       const g = this.add.graphics();
-      drawCard(g, x, y, CARD.w, CARD.h, def.rarity, { selected: sel });
+      drawCard(g, x, y, CARD.w, CARD.h, def.rarity, { selected: sel, pedestal: { x: x + 62, y: y + CARD.h - 10, w: 100 } });
       c.add(g);
       if (def.rarity === 'SSR' || u.stars >= 6) sparkles(this, c, x, y, CARD.w, CARD.h, 0xffe8a8, 2);
       c.add(unitImage(this, x + 62, y + CARD.h - 10, id, 0, 2.9 * PORTRAIT_SCALE));
@@ -288,7 +289,7 @@ export class SelectScene extends Phaser.Scene {
     // 左：絵・名前・説明
     const lx = x + 40;
     const pg = this.add.graphics();
-    drawCard(pg, lx - 10, y + 64, 350, 260, tank.rarity);
+    drawCard(pg, lx - 10, y + 64, 350, 260, tank.rarity, { pedestal: { x: lx + 150, y: y + 300, w: 180 } });
     c.add(pg);
     if (tank.rarity === 'SSR') sparkles(this, c, lx - 10, y + 64, 350, 260);
     c.add(textPX(this, lx + 4, y + 76, tank.rarity, 14, col));
@@ -470,7 +471,7 @@ export class SelectScene extends Phaser.Scene {
     const use = mats.slice(0, need);
     // 左：今 → 覚醒後
     const g = this.add.graphics();
-    drawCard(g, x + 40, y + 70, 320, 300, tank.rarity);
+    drawCard(g, x + 40, y + 70, 320, 300, tank.rarity, { pedestal: { x: x + 200, y: y + 330, w: 170 } });
     c.add(g);
     c.add(unitImage(this, x + 200, y + 330, u.tank, 0, 5 * PORTRAIT_SCALE));
     c.add(starRow(this, x + 56, y + 86, u.stars, 22));
@@ -483,7 +484,7 @@ export class SelectScene extends Phaser.Scene {
       const mx = rx + (i % 4) * 190;
       const my = y + 120 + Math.floor(i / 4) * 150;
       const mg = this.add.graphics();
-      drawCard(mg, mx, my, 176, 136, TANKS[m.tank].rarity);
+      drawCard(mg, mx, my, 176, 136, TANKS[m.tank].rarity, { pedestal: { x: mx + 50, y: my + 128, w: 80 } });
       c.add(mg);
       c.add(unitImage(this, mx + 50, my + 128, m.tank, 0, 2.2 * PORTRAIT_SCALE));
       c.add(starRow(this, mx + 8, my + 10, m.stars, 14));

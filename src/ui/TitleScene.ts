@@ -6,7 +6,7 @@ import { save } from '../meta/store';
 import { barrelTextureKey, UNIT_SCALE, unitImage, weaponOrigin } from '../rendering/sprites';
 import { sheetFor } from '../rendering/spriteSheets';
 import { services } from './services';
-import { COLORS, NeonButton, textJP, textPX } from './widgets';
+import { COLORS, NeonButton, textJP, textPX, fadeIn } from './widgets';
 
 export class TitleScene extends Phaser.Scene {
   constructor() {
@@ -14,6 +14,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create() {
+    fadeIn(this);
     services.bg?.setTheme('sunsetCanyon');
     const cx = 640;
     // 下半分に夕暮れの影（メニューを読みやすく）
@@ -65,9 +66,9 @@ export class TitleScene extends Phaser.Scene {
     ];
     const accents = [0xd060ff, COLORS.cyan, COLORS.yellow, 0xffd84d, COLORS.magenta];
     items.forEach(([label, sub, fn], i) => {
-      new NeonButton(this, cx, 290 + i * 62, {
-        w: 380,
-        h: 56,
+      new NeonButton(this, cx, 276 + i * 64, {
+        w: 400,
+        h: 60,
         label,
         sub,
         size: 24,

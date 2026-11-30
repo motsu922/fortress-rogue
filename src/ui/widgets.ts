@@ -135,6 +135,7 @@ export class NeonButton extends Phaser.GameObjects.Container {
   readonly label: Phaser.GameObjects.Text;
   readonly sub?: Phaser.GameObjects.Text;
   private iconImg?: Phaser.GameObjects.Image;
+  private pressScale = 1;
   private opts: ButtonOptions;
   private enabledFlag = true;
   private selectedFlag = false;
@@ -165,19 +166,19 @@ export class NeonButton extends Phaser.GameObjects.Container {
       this.add(this.iconImg);
       const tx = (ix + s / 2 + opts.w / 2) / 2;
       const room = opts.w / 2 - (ix + s / 2) - 6;
-      this.label = mk(scene, tx, opts.sub ? -Math.min(14, opts.h * 0.13) : 0, opts.label, size, COLORS.text).setOrigin(0.5);
+      this.label = mk(scene, tx, opts.sub ? -Math.min(16, opts.h * 0.16) : 0, opts.label, size, COLORS.text).setOrigin(0.5);
       if (this.label.width > room) this.label.setScale(room / this.label.width);
       this.add(this.label);
       if (opts.sub) {
-        this.sub = textJP(scene, tx, Math.min(opts.h / 2 - 16, 24), opts.sub, 13, COLORS.dim).setOrigin(0.5);
+        this.sub = textJP(scene, tx, Math.min(opts.h * 0.27, 26), opts.sub, 13, COLORS.dim).setOrigin(0.5);
         if (this.sub.width > room) this.sub.setScale(room / this.sub.width);
         this.add(this.sub);
       }
     } else {
-      this.label = mk(scene, 0, opts.sub ? -Math.min(14, opts.h * 0.13) : 0, opts.label, size, COLORS.text).setOrigin(0.5);
+      this.label = mk(scene, 0, opts.sub ? -Math.min(16, opts.h * 0.16) : 0, opts.label, size, COLORS.text).setOrigin(0.5);
       this.add(this.label);
       if (opts.sub) {
-        this.sub = textJP(scene, 0, Math.min(opts.h / 2 - 16, 24), opts.sub, opts.h >= 90 ? 16 : 13, COLORS.dim).setOrigin(0.5);
+        this.sub = textJP(scene, 0, Math.min(opts.h * 0.27, 26), opts.sub, opts.h >= 90 ? 16 : 13, COLORS.dim).setOrigin(0.5);
         this.add(this.sub);
       }
     }
@@ -194,6 +195,10 @@ export class NeonButton extends Phaser.GameObjects.Container {
     if (!this.enabledFlag) return;
     this.pressed = true;
     this.redraw();
+    // 押した時に少し沈む（離すと戻る）
+    this.pressScale = this.scaleX;
+    this.scene.tweens.killTweensOf(this);
+    this.scene.tweens.add({ targets: this, scaleX: this.pressScale * 0.96, scaleY: this.pressScale * 0.96, duration: 60, ease: 'Quad.out' });
     if (!this.opts.silent) audio.click();
     haptic('tap');
     this.opts.onPress();
@@ -216,6 +221,10 @@ export class NeonButton extends Phaser.GameObjects.Container {
     this.holdTimer?.remove();
     this.holdTimer = null;
     this.redraw();
+    if (this.scene) {
+      this.scene.tweens.killTweensOf(this);
+      this.scene.tweens.add({ targets: this, scaleX: this.pressScale, scaleY: this.pressScale, duration: 120, ease: 'Back.out' });
+    }
     this.opts.onRelease?.();
   }
 
@@ -354,7 +363,7 @@ const TIER: Record<CardTier, { edge: number; top: number; bottom: number; glow: 
 };
 
 /** レア度で色の変わるカード（上が明るいグラデーション・縁の光・角の宝石） */
-export function drawCard(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, tier: CardTier, opts: { selected?: boolean; dim?: boolean } = {}) {
+export function drawCard(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, tier: CardTier, opts: { selected?: boolean; dim?: boolean; pedestal?: { x: number; y: number; w: number } } = {}) {
   const t = TIER[tier];
   const a = opts.dim ? 0.55 : 1;
   g.fillStyle(0x000000, 0.4 * a);
@@ -364,9 +373,14 @@ export function drawCard(g: Phaser.GameObjects.Graphics, x: number, y: number, w
     g.strokeRoundedRect(x - 3, y - 3, w + 6, h + 6, 12);
   }
   gradientRect(g, x, y, w, h, opts.selected ? Phaser.Display.Color.IntegerToColor(t.top).lighten(12).color : t.top, t.bottom, 0.96 * a, 9);
-  // 足元の光（キャラが立つ台）
-  g.fillStyle(t.edge, 0.1 * a);
-  g.fillEllipse(x + w * 0.27, y + h - 16, w * 0.4, 18);
+  // 足元の光（キャラが立つ台）：キャラを置くカードだけ、キャラの足元に
+  if (opts.pedestal) {
+    const p = opts.pedestal;
+    g.fillStyle(t.edge, 0.16 * a);
+    g.fillEllipse(p.x, p.y - 2, p.w, p.w * 0.2);
+    g.fillStyle(0x000000, 0.28 * a);
+    g.fillEllipse(p.x, p.y - 2, p.w * 0.6, p.w * 0.1);
+  }
   g.lineStyle(opts.selected ? 4 : 2.5, opts.selected ? GOLD : t.edge, (opts.selected ? 1 : 0.85) * a);
   g.strokeRoundedRect(x + 1, y + 1, w - 2, h - 2, 9);
   g.lineStyle(1, 0xffffff, 0.12 * a);
@@ -511,4 +525,9 @@ export function starRow(scene: Phaser.Scene, x: number, y: number, stars: number
     px += t.width;
   }
   return c;
+}
+
+/** 画面に入る時のフェード（暗い紫から） */
+export function fadeIn(scene: Phaser.Scene, ms = 220) {
+  scene.cameras.main.fadeIn(ms, 20, 16, 32);
 }

@@ -8,7 +8,7 @@ import type { Battle } from '../core/battle';
 import { battleReward } from '../meta/rewards';
 import { persist, save } from '../meta/store';
 import type { BattleConfig } from './services';
-import { COLORS, NeonButton, drawCard, drawRibbon, panel, sparkles, textJP } from './widgets';
+import { COLORS, NeonButton, drawCard, drawRibbon, panel, sparkles, textJP, fadeIn } from './widgets';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 
 export class ResultScene extends Phaser.Scene {
@@ -20,6 +20,7 @@ export class ResultScene extends Phaser.Scene {
     this.data0 = data;
   }
   create() {
+    fadeIn(this);
     const { battle, config, durationMs } = this.data0;
     const win = battle.result === 'victory';
     const me = battle.tanks.find((t) => t.team === PLAYER_TEAM)!;
@@ -90,7 +91,7 @@ export class ResultScene extends Phaser.Scene {
       textJP(this, x + 314, y + 32, v, 26, COLORS.text).setOrigin(1, 0);
     });
     // 報酬：金貨
-    const coinText = exp ? '遠征の地図で受け取る' : reward > 0 ? `+${reward}` : config.mode === 'practice' ? '練習モードは報酬なし' : '-';
+    const coinText = exp ? '遠征の地図で受け取る' : reward > 0 ? `+${reward}` : config.mode === 'practice' ? '練習モードは報酬なし' : '報酬なし';
     drawCard(g, 130, 340, 1020, 70, reward > 0 ? 'SSR' : 'plain');
     textJP(this, 150, 362, '獲得金貨', 20, COLORS.yellow);
     textJP(this, 1130, 356, coinText + (reward > 0 ? `　（所持 ${save.coins}）` : ''), 26, reward > 0 ? COLORS.yellow : COLORS.dim).setOrigin(1, 0);
@@ -100,7 +101,7 @@ export class ResultScene extends Phaser.Scene {
       const y = 424;
       const def = TANKS[t.defId];
       const xp = xpOf.get(t.id);
-      drawCard(g, x, y, 330, 96, xp?.up ? 'SSR' : def.rarity);
+      drawCard(g, x, y, 330, 96, xp?.up ? 'SSR' : def.rarity, { pedestal: { x: x + 52, y: y + 90, w: 80 } });
       unitImage(this, x + 52, y + 90, t.defId, 0, 2.2 * PORTRAIT_SCALE).setAlpha(t.alive ? 1 : 0.5);
       textJP(this, x + 104, y + 12, def.name, 20, COLORS.text);
       textJP(this, x + 104, y + 46, giveExp ? `Lv${xp?.level ?? 1}　経験値 +${xp?.amount ?? 0}` : '経験値なし', 18, COLORS.dim);

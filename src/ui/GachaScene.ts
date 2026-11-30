@@ -18,7 +18,7 @@ import { gearIcon } from './gearIcon';
 import { effectText, mainRangeText, mainShort } from '../meta/gear';
 import { GEAR_KEY, GEAR_MAIN } from '../data/gear';
 import { services } from './services';
-import { COLORS, NeonButton, drawCard, headerBar, openModal, panel, sectionTitle, sparkles, starRow, textJP, textPX } from './widgets';
+import { COLORS, NeonButton, drawCard, headerBar, openModal, panel, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn } from './widgets';
 import { initialStars } from '../meta/collection';
 import type { Modal } from './widgets';
 import { WEAPONS } from '../data/weapons';
@@ -58,6 +58,7 @@ export class GachaScene extends Phaser.Scene {
   }
 
   create() {
+    fadeIn(this);
     services.bg?.setTheme('twilightHighland');
     const veil = this.add.graphics();
     veil.fillStyle(0x1a0e06, 0.55);
@@ -363,7 +364,8 @@ export class GachaScene extends Phaser.Scene {
     const big = w > 250;
     const isPilot = r.banner === 'pilot';
     const name = isPilot ? PILOTS[r.id as PilotId].name : TANKS[r.id as TankId].name;
-    const sub = isPilot ? PILOTS[r.id as PilotId].title : TANKS[r.id as TankId].role;
+    // 装備は「何が伸びるか」を出す（種類の名前より役に立つ）
+    const sub = isPilot ? GEAR_KEY[GEAR_MAIN[r.id as PilotId].key].label : TANKS[r.id as TankId].role;
     if (isPilot) c.add(gearIcon(this, 0, -h * 0.2, r.id, big ? 150 : 104, r.rarity));
     else c.add(unitImage(this, 0, -h * 0.06, r.id as TankId, 0, (big ? 5 : 3) * PORTRAIT_SCALE));
     c.add(textPX(this, -w / 2 + 12, -h / 2 + 10, RARITY_LABEL[r.rarity], big ? 18 : 13, col));
