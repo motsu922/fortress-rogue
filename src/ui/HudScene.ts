@@ -695,6 +695,11 @@ export class HudScene extends Phaser.Scene {
     st.ky = st.by + dy;
     if (st === this.jog) {
       if (this.bs.draw) this.bs.drawMove(st.kx, st.ky, AIM_FULL_PX / 100);
+      // フックの狙い：引いた向きの反対へ。中心に近い間は出さない
+      if (this.padAction === 'hook') {
+        const { ux, uy, len } = this.padPull();
+        this.bs.hookAim = len >= BattleScene_DRAW_CANCEL ? { ux, uy } : null;
+      }
       return;
     }
     if (st !== this.pad) return;
@@ -724,6 +729,7 @@ export class HudScene extends Phaser.Scene {
     if (st === this.pad && st.dir !== 0) this.bs.cmdMove(0);
     // 中心近くへ戻して離すと取り消し（BattleScene.drawEnd が短い引きを取り消す）
     if (st === this.jog && this.bs.draw) this.bs.drawEnd(true);
+    if (st === this.jog) this.bs.hookAim = null;
     if (st === this.jog && this.padAction) {
       const { ux, uy, len } = this.padPull();
       if (len >= BattleScene_DRAW_CANCEL) {

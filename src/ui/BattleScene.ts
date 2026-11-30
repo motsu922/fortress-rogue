@@ -531,6 +531,8 @@ export class BattleScene extends Phaser.Scene {
     return 'fire';
   }
 
+  /** 右のパッドでフックを狙っている向き（画面上の単位ベクトル。狙っていなければ null） */
+  hookAim: { ux: number; uy: number } | null = null;
   /** 敵をタップして指定したターゲット（無ければ null） */
   targetId: number | null = null;
 
@@ -564,16 +566,22 @@ export class BattleScene extends Phaser.Scene {
       this.targetId = null;
       return;
     }
-    // 左右のパッド（狙っている間の右のパッドは半径195px）に隠れないよう、画面の真ん中の帯（幅560px・高さ380px）に収める
-    const minX = Math.min(a.x, tg.x) - 30;
-    const maxX = Math.max(a.x, tg.x) + 30;
-    const minY = Math.min(a.y, tg.y) - 60;
-    const maxY = Math.max(a.y, tg.y) + 10;
-    const fit = Math.min(560 / (maxX - minX), 380 / (maxY - minY), 2);
-    this.setZoom(fit, false, true);
-    // 手番の初めの「注目」より優先して、2体の間を映す
+    // 2体が画面の見える所（左右の端・HUDを除いた幅900px・高さ420px）にちょうど入る拡大率。
+    // 近ければ寄りすぎず（プレイヤーの拡大率まで）、遠くても引きすぎない（1倍まで。入りきらない時は2体の間を映す）
+    const minX = Math.min(a.x, tg.x) - 40;
+    const maxX = Math.max(a.x, tg.x) + 40;
+    const minY = Math.min(a.y, tg.y) - 70;
+    const maxY = Math.max(a.y, tg.y) + 20;
+    const fit = Math.min(900 / (maxX - minX), 420 / (maxY - minY), this.userZoom);
+    const z = Math.max(Math.min(1, this.userZoom), fit);
+    this.setZoom(z, false, true);
+    // 手番の初めの「注目」より優先して映す。2体が入るなら間を、入りきらない時は自分を画面の左寄り（左パッドの右）に置いて敵の方を広く
     this.focus = null;
-    this.lookAt((minX + maxX) / 2, (minY + maxY) / 2);
+    const halfW = 640 / z;
+    const fits = fit >= z - 1e-6;
+    const dir = tg.x >= a.x ? 1 : -1;
+    const cx = fits ? (minX + maxX) / 2 : a.x + dir * (halfW - 380 / z);
+    this.lookAt(cx, (minY + maxY) / 2);
   }
 
   /** 地図で指定した場所を見る */
@@ -747,6 +755,37 @@ export class BattleScene extends Phaser.Scene {
     }
     const a = this.battle.active;
     if (!a || !this.isPlayerTurn) return;
+    // フックを右のパッドで狙っている間：ロープの行き先（届く距離・刺さる所）を見せる
+    if (this.hookAim) {
+      const px = 1 / this.cameras.main.zoom;
+      const c = this.battle.hookCast(a, a.x + this.hookAim.ux * 100, a.y - this.battle.defOf(a).hitbox.h * 0.6 + this.hookAim.uy * 100);
+      const col = c.hit ? 0x8ae860 : 0xff7060;
+      // 届く距離いっぱいの薄い線、刺さる所までは太い破線
+      g.lineStyle(1.5 * px, 0xd8c8a0, 0.35);
+      const full = hookRange(this.battle.defOf(a));
+      g.lineBetween(c.ox, c.oy, c.ox + c.dx * full, c.oy + c.dy * full);
+      const len = Math.hypot(c.ax - c.ox, c.ay - c.oy);
+      for (let d = 0; d < len; d += 8 * px * 2) {
+        const e = Math.min(len, d + 5 * px * 2);
+        g.lineStyle(5 * px, 0x1a0e08, 0.6);
+        g.lineBetween(c.ox + c.dx * d, c.oy + c.dy * d, c.ox + c.dx * e, c.oy + c.dy * e);
+        g.lineStyle(2.5 * px, col, 1);
+        g.lineBetween(c.ox + c.dx * d, c.oy + c.dy * d, c.ox + c.dx * e, c.oy + c.dy * e);
+      }
+      // 先：刺さるなら爪（輪と十字）、届かないなら ×
+      if (c.hit) {
+        g.lineStyle(2.5 * px, col, 1);
+        g.strokeCircle(c.ax, c.ay, 6 * px * 2);
+        g.fillStyle(col, 1);
+        g.fillCircle(c.ax, c.ay, 2.5 * px * 2);
+      } else {
+        const k = 5 * px * 2;
+        g.lineStyle(3 * px, col, 1);
+        g.lineBetween(c.ax - k, c.ay - k, c.ax + k, c.ay + k);
+        g.lineBetween(c.ax - k, c.ay + k, c.ax + k, c.ay - k);
+      }
+      return;
+    }
     const geo = barrelGeometry(a);
     const sw = WEAPONS[a.weaponId];
     // 跳躍は自分が飛ぶ軌跡なので着地点まで全部見せる

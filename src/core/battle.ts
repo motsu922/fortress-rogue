@@ -642,7 +642,8 @@ export class Battle {
   }
 
   /** フックを (tx, ty) の方向へ撃つ。地形に刺されば引き寄せを始めて true */
-  private startHook(t: TankState, tx: number, ty: number): boolean {
+  /** フックの行き先（狙う向きへ届く距離まで地形を調べる。予測線と本番で同じ式）。純粋（状態を変えない） */
+  hookCast(t: TankState, tx: number, ty: number): { ox: number; oy: number; ax: number; ay: number; dx: number; dy: number; hit: boolean } {
     const def = this.defOf(t);
     const ox = t.x;
     const oy = t.y - def.hitbox.h * 0.6;
@@ -670,6 +671,11 @@ export class Battle {
         break;
       }
     }
+    return { ox, oy, ax, ay, dx, dy, hit };
+  }
+
+  private startHook(t: TankState, tx: number, ty: number): boolean {
+    const { ox, oy, ax, ay, dx, hit } = this.hookCast(t, tx, ty);
     if (Math.abs(dx) > 0.05) t.facing = dx > 0 ? 1 : -1;
     this.emit({ type: 'hook', tick: this.tick, unitId: t.id, x: ox, y: oy, ax, ay, hit });
     if (!hit) return false;
