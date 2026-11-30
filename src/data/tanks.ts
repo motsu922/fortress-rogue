@@ -71,6 +71,10 @@ export interface TankDef {
   chassis: ChassisId;
   /** 頭（弱点）に当てると一撃必殺（ボスは除く）。弓使い */
   headshotKill?: boolean;
+  /** 自分の弾の当たり判定を太くする（px）。頭の判定も上と左右に同じだけ広がる */
+  shotHitPad?: number;
+  /** 狙っている間、当たる敵に印を出す（頭なら金、体なら赤、爆風なら橙） */
+  hitPreview?: boolean;
   /** ガチャ限定キャラのもとの職業（アイコンなど） */
   base?: TankId;
   rarity: Rarity;
@@ -585,9 +589,12 @@ const HEROES: TankDef[] = [
     delayMult: 1,
     initiative: 20,
     weapons: ['normal', 'double', 'split'],
-    trait: { name: '狩人', text: '頭に当てると一撃必殺（ボス以外）・歩ける距離が長い・矢が受ける風 -15%' },
+    trait: { name: '狩人', text: '頭に当てると一撃必殺（ボス以外）・狙うと当たる敵に印が出る・予測線が長い・矢の当たり判定が太い・歩ける距離が長い・矢が受ける風 -15%' },
     windScale: 0.85,
     headshotKill: true,
+    shotHitPad: 3,
+    hitPreview: true,
+    guideMult: 1.8,
     barrelStyle: 'bow',
     palette: { dark: '#1a3018', mid: '#345a28', light: '#56883a', hi: '#b8e08a', accent: '#e0b850', neon: 0x8ad860 },
     jumpMult: 1.2,

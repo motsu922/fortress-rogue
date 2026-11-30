@@ -1,3 +1,5 @@
+import { notifyStored } from '../platform/storageHook';
+
 export interface Settings {
   quality: 'high' | 'low';
   sfx: boolean;
@@ -10,10 +12,12 @@ export interface Settings {
   battleMode: 'realtime' | 'turn';
   /** 戦闘の進み方を設定画面で自分で選んだか（選んでいなければ既定のターン制にする） */
   battleModeChosen?: boolean;
+  /** 振動（iPhone アプリでは触覚フィードバック） */
+  haptics: boolean;
 }
 
 const KEY = 'fortress-rogue.settings.v1';
-const DEFAULTS: Settings = { quality: 'high', sfx: true, bgm: true, shake: true, showFps: false, powerMode: 'charge', battleMode: 'turn' };
+const DEFAULTS: Settings = { quality: 'high', sfx: true, bgm: true, shake: true, showFps: false, powerMode: 'charge', battleMode: 'turn', haptics: true };
 
 function load(): Settings {
   try {
@@ -35,7 +39,9 @@ export const settings: Settings = load();
 
 export function saveSettings(): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(settings));
+    const json = JSON.stringify(settings);
+    localStorage.setItem(KEY, json);
+    notifyStored(KEY, json);
   } catch {
     /* noop */
   }

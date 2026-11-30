@@ -131,7 +131,7 @@ export function jumpScale(power?: number): number {
 
 export function hitboxOf(t: TankState): HitboxView {
   const def = TANKS[t.defId];
-  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team };
+  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team, shotPad: def.shotHitPad };
 }
 
 /**
@@ -283,8 +283,12 @@ export class Battle {
   }
   /** 攻撃者の弱点倍率補正を反映した命中テーブル */
   hitTableFor(attacker: TankState): HitTable {
-    const bonus = this.defOf(attacker).weakPointBonus ?? 0;
-    return bonus ? { ...this.hit, weakPoint: this.hit.weakPoint + bonus } : this.hit;
+    const def = this.defOf(attacker);
+    const bonus = def.weakPointBonus ?? 0;
+    const pad = def.shotHitPad ?? 0;
+    if (!bonus && !pad) return this.hit;
+    // 弾が太い分、頭の判定も上と左右に広げる（下＝胴の側は広げない）
+    return { ...this.hit, weakPoint: this.hit.weakPoint + bonus, weakPointPadding: this.hit.weakPointPadding + pad, weakPadBelow: this.hit.weakPointPadding };
   }
   weaponOf(t: TankState): WeaponDef {
     return WEAPONS[t.weaponId];

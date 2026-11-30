@@ -5,6 +5,8 @@ import { services } from './services';
 import { saveSettings, settings } from './settings';
 import { COLORS, NeonButton, panel, textJP } from './widgets';
 
+import { haptic } from '../platform/haptics';
+
 export class SettingsScene extends Phaser.Scene {
   constructor() {
     super('Settings');
@@ -25,14 +27,18 @@ export class SettingsScene extends Phaser.Scene {
       ['効果音', () => (settings.sfx ? 'ON' : 'OFF'), () => (settings.sfx = !settings.sfx)],
       ['BGM', () => (settings.bgm ? 'ON' : 'OFF'), () => (settings.bgm = !settings.bgm)],
       ['画面振動', () => (settings.shake ? 'ON' : 'OFF'), () => (settings.shake = !settings.shake)],
+      ['振動（触覚）', () => (settings.haptics ? 'ON' : 'OFF'), () => {
+        settings.haptics = !settings.haptics;
+        if (settings.haptics) haptic('medium');
+      }],
       ['性能表示（FPS）', () => (settings.showFps ? 'ON' : 'OFF'), () => (settings.showFps = !settings.showFps)],
     ];
     rows.forEach(([label, value, toggle], i) => {
-      const y = 172 + i * 66;
+      const y = 166 + i * 58;
       textJP(this, 360, y, label, 24, COLORS.text).setOrigin(0, 0.5);
       const b = new NeonButton(this, 800, y, {
         w: 300,
-        h: 54,
+        h: 48,
         label: value(),
         size: 22,
         accent: COLORS.cyan,

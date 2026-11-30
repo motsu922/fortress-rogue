@@ -337,3 +337,33 @@ describe('弓のヘッドショットと味方へのすり抜け', () => {
     expect(r.impacts.some((im) => im.tankId === ally.id)).toBe(false);
   });
 });
+
+describe('弓の当てやすさ', () => {
+  const mk = () =>
+    new Battle({ seed: 5, stageId: 'canyon', mode: 'vsAi', units: [
+      { tankId: 'storm', team: 0, controller: 'human', name: 'A' },
+      { tankId: 'vulcan', team: 0, controller: 'human', name: 'M' },
+      { tankId: 'orc_warrior', team: 1, controller: 'dummy', name: 'E' },
+    ] });
+  it('弓使いの矢は当たり判定が太い（体のすぐ横をかすめても当たる）。他の職業はそのまま', () => {
+    const b = mk();
+    const [archer, mage, foe] = b.tanks;
+    const env = b.env();
+    const fv = env.tanks.find((t) => t.id === foe.id)!;
+    const shot = (owner: number) => ({ id: 1, ownerId: owner, weaponId: 'normal' as const, generation: 0, x: fv.x - 14, y: fv.y - fv.h - 2, vx: 900, vy: 0, t: 1, prevVy: 0, warhead: WEAPONS.normal.warhead, alive: true });
+    const r1 = simulateShot(env, shot(archer.id));
+    const r2 = simulateShot(env, shot(mage.id));
+    expect(r1.impacts.some((im) => im.tankId === foe.id)).toBe(true);
+    expect(r2.impacts.some((im) => im.tankId === foe.id)).toBe(false);
+  });
+  it('頭の判定は上と左右に広がるが、下（胴）には広がらない', () => {
+    const b = mk();
+    const [archer, , foe] = b.tanks;
+    const head = b.defOf(foe).weakPoints[0];
+    const cx = foe.x + (head.x + head.w / 2) * foe.facing;
+    const above = b.hitFor(archer, foe, cx, foe.y + head.y - 3, foe.id, WEAPONS.normal.warhead)!;
+    expect(above.hitType).toBe('weak');
+    const below = b.hitFor(archer, foe, cx, foe.y + head.y + head.h + 3, foe.id, WEAPONS.normal.warhead)!;
+    expect(below.hitType).toBe('direct');
+  });
+});

@@ -37,6 +37,15 @@ class AudioEngine {
     this.applySettings();
   }
 
+  /** アプリが裏に回った時：音を止める */
+  suspend(): void {
+    if (this.ctx && this.ctx.state === 'running') void this.ctx.suspend();
+  }
+  /** 戻った時：一度でも音を有効にしていれば再開する（iOS は割り込み後 'interrupted' になる） */
+  wake(): void {
+    if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume();
+  }
+
   applySettings(): void {
     if (this.sfxBus) this.sfxBus.gain.value = settings.sfx ? 1 : 0;
     if (this.bgmBus) this.bgmBus.gain.value = settings.bgm ? 0.32 : 0;

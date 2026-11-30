@@ -28,11 +28,11 @@ export function distanceToHitbox(t: DamageTarget, px: number, py: number): numbe
 }
 
 /** 弱点判定。機体ローカル座標（前方が正）へ変換して判定 */
-export function hitsWeakPoint(t: DamageTarget, px: number, py: number, padding: number): boolean {
+export function hitsWeakPoint(t: DamageTarget, px: number, py: number, padding: number, padBelow = padding): boolean {
   const lx = (px - t.x) * t.facing;
   const ly = py - t.y;
   return t.def.weakPoints.some(
-    (r) => lx >= r.x - padding && lx <= r.x + r.w + padding && ly >= r.y - padding && ly <= r.y + r.h + padding,
+    (r) => lx >= r.x - padding && lx <= r.x + r.w + padding && ly >= r.y - padding && ly <= r.y + r.h + padBelow,
   );
 }
 
@@ -53,7 +53,7 @@ export function computeHit(
   let multiplier: number;
   let distance = 0;
   if (impact.directTankId === target.id) {
-    if (hitsWeakPoint(target, impact.x, impact.y, table.weakPointPadding)) {
+    if (hitsWeakPoint(target, impact.x, impact.y, table.weakPointPadding, table.weakPadBelow ?? table.weakPointPadding)) {
       hitType = 'weak';
       multiplier = table.weakPoint;
     } else {

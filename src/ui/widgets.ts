@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { haptic } from '../platform/haptics';
 import { audio } from '../audio/audio';
 
 export const FONT_JP = '"DotGothic16", "Hiragino Kaku Gothic ProN", "Meiryo", monospace';
@@ -194,6 +195,7 @@ export class NeonButton extends Phaser.GameObjects.Container {
     this.pressed = true;
     this.redraw();
     if (!this.opts.silent) audio.click();
+    haptic('tap');
     this.opts.onPress();
     if (this.opts.repeat) {
       this.holdStart = this.scene.time.now;

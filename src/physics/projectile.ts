@@ -42,6 +42,8 @@ export interface HitboxView {
   alive: boolean;
   /** 陣営（同じ陣営の弾はすり抜ける）。無ければ全員に当たる */
   team?: number;
+  /** この機体が撃った弾の当たり判定の太さ（px） */
+  shotPad?: number;
 }
 
 export interface PhysicsEnv {
@@ -57,8 +59,8 @@ export type Collision =
   /** 空中で炸裂（頂点炸裂の弾） */
   | { kind: 'air'; x: number; y: number };
 
-export function pointInHitbox(t: HitboxView, px: number, py: number): boolean {
-  return px >= t.x - t.w / 2 && px <= t.x + t.w / 2 && py >= t.y - t.h && py <= t.y;
+export function pointInHitbox(t: HitboxView, px: number, py: number, pad = 0): boolean {
+  return px >= t.x - t.w / 2 - pad && px <= t.x + t.w / 2 + pad && py >= t.y - t.h - pad && py <= t.y;
 }
 
 export function accelerationOf(weapon: WeaponDef, wind: number, windScale = 1): { ax: number; ay: number } {
@@ -90,7 +92,9 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
   const dy = p.vy * dt;
   const len = Math.hypot(dx, dy);
   const n = Math.max(1, Math.ceil(len / COLLISION_SUBSTEP));
-  const ownerTeam = env.tanks.find((t) => t.id === p.ownerId)?.team;
+  const ownerView = env.tanks.find((t) => t.id === p.ownerId);
+  const ownerTeam = ownerView?.team;
+  const shotPad = ownerView?.shotPad ?? 0;
   const armed = p.t >= SELF_HIT_ARM_TIME;
   p.t += dt;
   const terrain = env.terrain;
@@ -105,7 +109,7 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
       if (!armed && tank.id === p.ownerId) continue;
       // 味方（撃った本人以外の同じ陣営）の体はすり抜ける
       if (tank.id !== p.ownerId && tank.team !== undefined && tank.team === ownerTeam) continue;
-      if (pointInHitbox(tank, sx, sy)) {
+      if (pointInHitbox(tank, sx, sy, shotPad)) {
         p.x = sx;
         p.y = sy;
         return { kind: 'tank', x: sx, y: sy, tankId: tank.id };

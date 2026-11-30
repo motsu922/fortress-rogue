@@ -1,6 +1,7 @@
 import { GACHA } from '../data/gacha';
 import { newSave, sanitizeSave, unlockAllHeroes } from './collection';
 import type { SaveData } from './collection';
+import { notifyStored } from '../platform/storageHook';
 
 const KEY = 'fortress-rogue.save.v1';
 
@@ -21,7 +22,9 @@ if (GACHA.unlockAllHeroes && unlockAllHeroes(save) > 0) persist();
 
 export function persist(): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(save));
+    const json = JSON.stringify(save);
+    localStorage.setItem(KEY, json);
+    notifyStored(KEY, json);
   } catch {
     /* 保存不可でもプレイは継続 */
   }

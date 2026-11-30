@@ -101,7 +101,7 @@ describe('loadout', () => {
     // 操作・性能に効く効果
     expect(effectiveTankDef('phantom', 'crow').hookRangeMult).toBeCloseTo(1.6);
     expect(effectiveTankDef('phantom', 'jin').hookCostMult).toBeCloseTo(0.5);
-    expect(effectiveTankDef('storm', 'sora').guideMult).toBe(2);
+    expect(effectiveTankDef('storm', 'sora').guideMult).toBeCloseTo((TANKS.storm.guideMult ?? 1) * 2);
     expect(effectiveTankDef('storm', 'artemis').aimAssistDeg).toBe(4);
     expect(effectiveTankDef('medic', 'elena').supportMult).toBeCloseTo(1.3);
     expect(effectiveTankDef('storm', 'hal').moveRange).toBe(Math.round(TANKS.storm.moveRange * 1.25));
