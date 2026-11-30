@@ -12,8 +12,9 @@ import { Effects } from '../effects/effects';
 import { pull } from '../meta/gacha';
 import type { PullResult } from '../meta/gacha';
 import { persist, save } from '../meta/store';
-import { FX_ATLAS, pilotTextureKey, PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
+import { FX_ATLAS, PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { RARITY_COLOR } from './SelectScene';
+import { gearIcon } from './gearIcon';
 import { effectText, mainRangeText, mainShort } from '../meta/gear';
 import { GEAR_KEY, GEAR_MAIN } from '../data/gear';
 import { services } from './services';
@@ -129,7 +130,7 @@ export class GachaScene extends Phaser.Scene {
       sparkles(this, u, cx - cw / 2, top, cw, ch, 0xffe8a8, 3);
       u.add(textPX(this, cx - cw / 2 + 12, top + 10, 'PICK UP', 11, COLORS.yellow));
       const owned = b === 'pilot' ? !!save.pilots[it.id as PilotId] : !!save.tanks[it.id as TankId];
-      if (b === 'pilot') u.add(this.add.image(cx, top + 120, pilotTextureKey(it.id)).setScale(5));
+      if (b === 'pilot') u.add(gearIcon(this, cx, top + 112, it.id, 150, 'SSR'));
       else u.add(unitImage(this, cx, top + 196, it.id as TankId, 0, 5 * PORTRAIT_SCALE));
       u.add(textJP(this, cx, top + 210, it.name, 22, RARITY_COLOR.SSR).setOrigin(0.5, 0).setStroke('#1a0e06', 4));
       const sub = b === 'pilot' ? mainRangeText(it.id as PilotId) : TANKS[it.id as TankId].role;
@@ -232,7 +233,7 @@ export class GachaScene extends Phaser.Scene {
     drawCard(g, x + 40, y + 70, 340, 440, 'SSR');
     c.add(g);
     sparkles(this, c, x + 40, y + 70, 340, 440, 0xffe8a8, 5);
-    if (isPilot) c.add(this.add.image(x + 210, y + 260, pilotTextureKey(id as PilotId)).setScale(7));
+    if (isPilot) c.add(gearIcon(this, x + 210, y + 260, id, 240));
     else c.add(unitImage(this, x + 210, y + 420, id as TankId, 0, 6.5 * PORTRAIT_SCALE));
     if (!isPilot) c.add(textPX(this, x + 58, y + 84, 'SSR', 16, RARITY_COLOR.SSR));
     const rx = x + 420;
@@ -363,7 +364,7 @@ export class GachaScene extends Phaser.Scene {
     const isPilot = r.banner === 'pilot';
     const name = isPilot ? PILOTS[r.id as PilotId].name : TANKS[r.id as TankId].name;
     const sub = isPilot ? PILOTS[r.id as PilotId].title : TANKS[r.id as TankId].role;
-    if (isPilot) c.add(this.add.image(0, -h * 0.2, pilotTextureKey(r.id)).setScale(big ? 5 : 3));
+    if (isPilot) c.add(gearIcon(this, 0, -h * 0.2, r.id, big ? 150 : 104, r.rarity));
     else c.add(unitImage(this, 0, -h * 0.06, r.id as TankId, 0, (big ? 5 : 3) * PORTRAIT_SCALE));
     c.add(textPX(this, -w / 2 + 12, -h / 2 + 10, RARITY_LABEL[r.rarity], big ? 18 : 13, col));
     c.add(textJP(this, 0, h * 0.14, name, big ? 26 : 17, col).setOrigin(0.5, 0));

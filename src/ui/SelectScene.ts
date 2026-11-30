@@ -15,9 +15,10 @@ import { STAR_MAX, TEAM_SIZE, gearById, inTeam, sellGear, slotGearMods, starLabe
 import { effectText, gearRarity, gearScore, mainShort, mainText, sellPrice, subValue } from '../meta/gear';
 import type { HeroUnit } from '../meta/collection';
 import { persist, save } from '../meta/store';
-import { pilotTextureKey, PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
+import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { services } from './services';
 import type { AllyControl, BattleConfig, EnemyFormation } from './services';
+import { gearIcon } from './gearIcon';
 import { COLORS, NeonButton, drawBar, drawCard, drawFrame, drawRibbon, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX } from './widgets';
 import type { Modal } from './widgets';
 
@@ -584,7 +585,7 @@ export class SelectScene extends Phaser.Scene {
       drawCard(g, cx, cy, cw, ch, rar, { selected: gi.uid === this.gearFocus });
       c.add(g);
       if (rar === 'SSR') sparkles(this, c, cx, cy, cw, ch, 0xffe8a8, 2);
-      c.add(this.add.image(cx + 46, cy + 56, pilotTextureKey(gi.id)).setScale(1.9));
+      c.add(gearIcon(this, cx + 50, cy + 58, gi.id, 86, rar));
       c.add(textPX(this, cx + cw - 10, cy + 6, rar, 16, RARITY_COLOR[rar]).setOrigin(1, 0).setStroke('#1a0e06', 4));
       c.add(textJP(this, cx + 8, cy + ch - 50, pl.name, 15, COLORS.text));
       c.add(textJP(this, cx + 8, cy + ch - 28, `${mainShort(gi)}${gi.subs.length ? `  ＋${gi.subs.length}` : ''}`, 18, COLORS.green));
@@ -613,7 +614,7 @@ export class SelectScene extends Phaser.Scene {
     }
     const pl = PILOTS[f.id];
     const rar = gearRarity(f);
-    c.add(this.add.image(rx + 70, y + 140, pilotTextureKey(f.id)).setScale(3));
+    c.add(gearIcon(this, rx + 70, y + 140, f.id, 112, rar));
     c.add(textPX(this, rx + 380, y + 88, rar, 30, RARITY_COLOR[rar]).setOrigin(1, 0).setStroke('#1a0e06', 6));
     c.add(textJP(this, rx + 380, y + 150, `強さ ${Math.round(gearScore(f) * 100)}`, 14, COLORS.dim).setOrigin(1, 0));
     c.add(textJP(this, rx + 130, y + 90, pl.name, 22, RARITY_COLOR[rar]));
