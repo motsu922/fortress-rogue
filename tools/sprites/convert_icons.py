@@ -21,6 +21,7 @@ SIZE = 192
 SHEETS: dict[str, list[str]] = {
     'art/source/icons/icons_sheet1.png': ['jump', 'hook', 'fire', 'end', 'swap', 'normal_archer', 'normal_mage', 'normal_alchemist'],
     'art/source/icons/icons_sheet2.png': ['normal_gunner', 'normal_spear', 'normal_blade', 'double', 'split', 'rail', 'howitzer', 'meteor'],
+    'art/source/icons/icons_sheet3.png': ['airstrike', 'quake', 'terrain', 'piercer', 'bullet', 'bullet_pierce', 'island', 'rally'],
 }
 
 
@@ -72,6 +73,15 @@ def main() -> None:
         lit = (im[..., :3].max(axis=2) > 40) & (im[..., 3] > 40)
         cols = runs(lit.any(axis=0))
         rows = runs(lit.any(axis=1))
+        # 段の飾りがつながって1つに見えるときは、明るい画素のいちばん少ない行で分ける
+        need = -(-len(ids) // len(cols))
+        while len(rows) < need:
+            k = max(range(len(rows)), key=lambda i: rows[i][1] - rows[i][0])
+            r0, r1 = rows[k]
+            prof = lit[r0:r1].sum(axis=1)
+            third = (r1 - r0) // 3
+            cut = r0 + third + int(np.argmin(prof[third : 2 * third]))
+            rows[k : k + 1] = [(r0, cut), (cut + 1, r1)]
         cells = [(r, c) for r in rows for c in cols]
         for (r, c), icon_id in zip(cells, ids):
             cell = im[r[0] : r[1], c[0] : c[1]]

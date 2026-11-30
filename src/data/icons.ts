@@ -5,7 +5,7 @@
 import type { TankDef } from './tanks';
 import type { WeaponId } from './weapons';
 
-export const ICON_IDS = ['jump', 'hook', 'fire', 'end', 'swap', 'normal_archer', 'normal_mage', 'normal_alchemist', 'normal_gunner', 'normal_spear', 'normal_blade', 'double', 'split', 'rail', 'howitzer', 'meteor'] as const;
+export const ICON_IDS = ['jump', 'hook', 'fire', 'end', 'swap', 'normal_archer', 'normal_mage', 'normal_alchemist', 'normal_gunner', 'normal_spear', 'normal_blade', 'double', 'split', 'rail', 'howitzer', 'meteor', 'airstrike', 'quake', 'terrain', 'piercer', 'bullet', 'bullet_pierce', 'island', 'rally'] as const;
 const HAVE = new Set<string>(ICON_IDS);
 
 export const iconKey = (id: string) => `icon_${id}`;
@@ -21,10 +21,10 @@ const NORMAL_BY_BASE: Record<string, string> = {
 
 /** わざのアイコンのテクスチャキー（無ければ undefined） */
 export function weaponIcon(def: TankDef, wid: WeaponId): string | undefined {
-  // 基本攻撃：名前に「槍」なら投げ槍、刃物なら投げナイフ、それ以外はもとの職業の絵。銃撃（bullet）は銃の絵
+  // 基本攻撃：名前に「槍」なら投げ槍、刃物なら投げナイフ、それ以外はもとの職業の絵
   const label = def.weaponNames?.[wid] ?? '';
   const normal = /槍/.test(label) ? 'normal_spear' : /剣|刃|手裏剣|クナイ|短剣/.test(label) ? 'normal_blade' : NORMAL_BY_BASE[def.base ?? def.id];
-  const id = wid === 'normal' ? normal : wid === 'bullet' ? 'normal_gunner' : wid;
+  const id = wid === 'normal' ? normal : wid;
   return id && HAVE.has(id) ? iconKey(id) : undefined;
 }
 /** 操作ボタンのアイコン（跳ぶ・フック・放つ・待機・交代） */
