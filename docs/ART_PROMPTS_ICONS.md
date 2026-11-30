@@ -109,29 +109,70 @@ A sprite sheet of 8 separate icons in a grid of 4 columns and 2 rows, each icon 
 
 ---
 
-### D. 装備品（11個）
+### D. 装備品（11個）— レアリティでエフェクトを変える
 
-装備の一覧・宝箱の結果・編成画面のボタンで使います（今はコードで描いた小さなドット絵）。
-**装備品だけ「少しリッチに」**：同じ共通プロンプトに `slightly more detailed, small highlight sparkle on metal and gems` を足してください。
-レアリティで見た目の豪華さを変えると、宝箱を開けた時に分かりやすくなります（R＝素朴、SR＝飾りが増える、SSR＝金と宝石で豪華）。
+スキルのアイコンと同じ「金の八角形の枠」に入れて、**枠の色と中の光でレアリティが一目で分かる**ようにします。
+3枚に分けて頼みます（同じレアリティを1枚にまとめると、光り方がそろいます）。
 
-ファイル名は `gear_{ID}.png`（例：`gear_crow.png`）。
+#### 共通（装備品）
 
-| ID | 装備（レア） | {アイコン} |
+```
+Game UI item icon, polished hand-painted pixel-art style with crisp dark outlines, same style as the attached reference icon sheet.
+Each icon inside an octagonal ornate frame with small diamond studs at top and bottom, the item centered and large, bold readable silhouette that still reads at 60 pixels.
+Pure black background outside the frames. No text, no letters, no numbers.
+{レアリティの見た目}
+A sheet of {数} separate icons in one row, each about 400x400 pixels, with 40 pixels of empty black space between them:
+{アイコンの一覧}
+```
+
+参照画像：これまでのスキルアイコンのシート（`art/source/icons/icons_sheet1.png` など）を1枚添付すると、枠と絵柄がそろいます。
+
+#### {レアリティの見た目}
+
+| レア | 貼る文 |
+| --- | --- |
+| R | `Rarity R (common): plain bronze frame without gems, a calm dark blue-gray background inside the frame with a soft simple gradient, no glow, no particles. The item looks simple and well-worn.` |
+| SR | `Rarity SR (rare): silver frame with small violet gems at the corners, a deep purple background inside with a soft violet glow behind the item, a few small violet sparkles around it. The item looks finely crafted.` |
+| SSR | `Rarity SSR (legendary): radiant gold frame with large red and blue jewels at the corners, a bright golden radial light burst behind the item, many shining star sparkles and floating light particles, a subtle rainbow shimmer on the frame edge. The item looks magnificent and legendary.` |
+
+#### {アイコンの一覧}
+
+**1枚目：R（5個）**
+```
+1) worn brown leather travel boots with brass buckles
+2) a silver ring with a small cyan protective gem
+3) a heavy iron bracer with a red gem
+4) a long pure white feather with a pale blue tip, a hair ornament
+5) a light green feather with small swirling wind lines around it, a hair ornament
+```
+
+**2枚目：SR（3個）**
+```
+1) an ornate golden circlet with a red hawk-eye gem in the center and small wing motifs
+2) a fiery orange orb held in a dark iron claw setting, with yellow flame patterns inside
+3) a pair of green acrobat gloves with a small coiled rope and a silver hook charm
+```
+
+**3枚目：SSR（3個）**
+```
+1) an elegant gold necklace with a crescent moon pendant and a pale blue moonstone
+2) a black hooded cloak with crimson lining and gold clasps, folded
+3) an ornate purple talisman with gold filigree and a glowing green rune gem
+```
+
+並び順はこの番号どおりにしてください（こちらで `gear_hal.png` などに切り分けます）。
+
+| 番号 | ID | 装備 |
 | --- | --- | --- |
-| hal | 旅人のブーツ（R） | `worn brown leather travel boots with brass buckles, simple` |
-| mina | 守りの指輪（R） | `a silver ring with a small cyan protective gem, simple` |
-| gou | 力の腕輪（R） | `a heavy iron bracer with a red gem, simple` |
-| sora | 遠見の羽根（R） | `a long pure white feather with a pale blue tip, a hair ornament` |
-| kaze | 風読みの羽根（R） | `a light green feather with small swirling wind lines around it, a hair ornament` |
-| rei | 鷹眼のサークレット（SR） | `an ornate golden circlet with a red hawk-eye gem in the center and small wing motifs` |
-| kagura | 爆炎の宝珠（SR） | `a fiery orange orb held in a dark iron claw setting, with yellow flame patterns inside` |
-| jin | 軽業の手袋（SR） | `a pair of green acrobat gloves with a small coiled rope and a silver hook charm` |
-| artemis | 月女神の首飾り（SSR） | `an elegant gold necklace with a crescent moon pendant and a pale blue moonstone, very ornate` |
-| crow | 影渡りの外套（SSR） | `a black hooded cloak with crimson lining and gold clasps, folded, very ornate` |
-| elena | 賢者の護符（SSR） | `an ornate purple talisman with gold filigree and a glowing green rune gem, very ornate` |
+| R-1〜5 | hal, mina, gou, sora, kaze | 旅人のブーツ・守りの指輪・力の腕輪・遠見の羽根・風読みの羽根 |
+| SR-1〜3 | rei, kagura, jin | 鷹眼のサークレット・爆炎の宝珠・軽業の手袋 |
+| SSR-1〜3 | artemis, crow, elena | 月女神の首飾り・影渡りの外套・賢者の護符 |
 
-8個まとめて頼む時は、R の5個＋SR の3個を1枚、SSR の3個を別の1枚にすると、豪華さの差が出やすいです。
+うまくいかないときの追加：
+- レアリティの差が小さい → `Make the rarity difference very obvious: R is plain and dull, SSR is extremely bright and sparkling.`
+- 枠の形がばらつく → `All frames must be identical in shape and size, only colors and effects differ.`
+
+ゲーム側でも、SSR の装備はカードに星のきらめき、SR は紫の縁の光を重ねます（絵のエフェクトと合わせて二重に目立たせる）。
 
 ---
 
