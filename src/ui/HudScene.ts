@@ -346,7 +346,10 @@ export class HudScene extends Phaser.Scene {
       const d = Math.round(b.delays[w.delayKey] * (b.defOf(t).weaponDelayMult ?? 1) * b.defOf(t).delayMult);
       const btn = this.mkBtn(100 + i * 180, by, 172, 100, weaponLabel(b.defOf(t), wid, w.name), () => this.bs.cmdWeapon(i), {
         size: 21,
-        sub: w.guard ? '次の手番まで守る' : w.melee || w.leap ? `スタミナ ${w.melee?.stamina ?? w.leap?.stamina}` : `待ち時間 ${d}`,
+        // アイコン付きは文字の場所が狭いので短く
+        sub: weaponIcon(b.defOf(t), wid)
+          ? w.guard ? '守る' : w.melee || w.leap ? `スタミナ${w.melee?.stamina ?? w.leap?.stamina}` : `待ち ${d}`
+          : w.guard ? '次の手番まで守る' : w.melee || w.leap ? `スタミナ ${w.melee?.stamina ?? w.leap?.stamina}` : `待ち時間 ${d}`,
         accent: w.fx.color,
         icon: weaponIcon(b.defOf(t), wid),
       });

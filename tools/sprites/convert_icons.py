@@ -20,6 +20,7 @@ SIZE = 192
 # 左上から右へ、段ごとに
 SHEETS: dict[str, list[str]] = {
     'art/source/icons/icons_sheet1.png': ['jump', 'hook', 'fire', 'end', 'swap', 'normal_archer', 'normal_mage', 'normal_alchemist'],
+    'art/source/icons/icons_sheet2.png': ['normal_gunner', 'normal_spear', 'normal_blade', 'double', 'split', 'rail', 'howitzer', 'meteor'],
 }
 
 
@@ -39,7 +40,7 @@ def runs(a: np.ndarray, min_len: int = 50) -> list[tuple[int, int]]:
 def clear_background(im: np.ndarray, thr: int = 38) -> np.ndarray:
     """端から続く暗い画素を透明に"""
     h, w = im.shape[:2]
-    dark = im[..., :3].max(axis=2) <= thr
+    dark = (im[..., :3].max(axis=2) <= thr) | (im[..., 3] <= 40)
     seen = np.zeros((h, w), bool)
     q = deque()
     for x in range(w):
@@ -68,7 +69,7 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     for src, ids in SHEETS.items():
         im = np.array(Image.open(ROOT / src).convert('RGBA'))
-        lit = im[..., :3].max(axis=2) > 40
+        lit = (im[..., :3].max(axis=2) > 40) & (im[..., 3] > 40)
         cols = runs(lit.any(axis=0))
         rows = runs(lit.any(axis=1))
         cells = [(r, c) for r in rows for c in cols]
