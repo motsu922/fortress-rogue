@@ -1,4 +1,4 @@
-# スキルボタン用アイコンの画像生成プロンプト
+# スキルボタン・装備品のアイコンの画像生成プロンプト
 
 戦闘画面の下のボタン（わざ・跳ぶ・フック・放つ・待機）を文字からアイコンに替えるための指示文です。
 キャラの絵（ART_PROMPTS_V4.md）と同じ絵柄にそろえます。
@@ -105,7 +105,33 @@ A sprite sheet of 8 separate icons in a grid of 4 columns and 2 rows, each icon 
 | stab | 刺突（双剣・影刺し） | `a short dagger thrusting forward with a sharp tip glint` |
 | ambush | 闇討ち | `a dagger emerging from a purple-black shadow cloak` |
 
-合計 35個（A 5・B 7・C 23）。全部を一度に作らなくても、よく使う基本の7職業の分（A・B と C の double・split・rail・howitzer・meteor・rally・island・bullet・bullet_pierce・repair・holy・snare・ambush・guard・leap・stab）から始めれば十分です。
+合計 35個（A 5・B 7・C 23）＋装備品 11個（D）。全部を一度に作らなくても、よく使う基本の7職業の分（A・B と C の double・split・rail・howitzer・meteor・rally・island・bullet・bullet_pierce・repair・holy・snare・ambush・guard・leap・stab）から始めれば十分です。
+
+---
+
+### D. 装備品（11個）
+
+装備の一覧・宝箱の結果・編成画面のボタンで使います（今はコードで描いた小さなドット絵）。
+**装備品だけ「少しリッチに」**：同じ共通プロンプトに `slightly more detailed, small highlight sparkle on metal and gems` を足してください。
+レアリティで見た目の豪華さを変えると、宝箱を開けた時に分かりやすくなります（R＝素朴、SR＝飾りが増える、SSR＝金と宝石で豪華）。
+
+ファイル名は `gear_{ID}.png`（例：`gear_crow.png`）。
+
+| ID | 装備（レア） | {アイコン} |
+| --- | --- | --- |
+| hal | 旅人のブーツ（R） | `worn brown leather travel boots with brass buckles, simple` |
+| mina | 守りの指輪（R） | `a silver ring with a small cyan protective gem, simple` |
+| gou | 力の腕輪（R） | `a heavy iron bracer with a red gem, simple` |
+| sora | 遠見の羽根（R） | `a long pure white feather with a pale blue tip, a hair ornament` |
+| kaze | 風読みの羽根（R） | `a light green feather with small swirling wind lines around it, a hair ornament` |
+| rei | 鷹眼のサークレット（SR） | `an ornate golden circlet with a red hawk-eye gem in the center and small wing motifs` |
+| kagura | 爆炎の宝珠（SR） | `a fiery orange orb held in a dark iron claw setting, with yellow flame patterns inside` |
+| jin | 軽業の手袋（SR） | `a pair of green acrobat gloves with a small coiled rope and a silver hook charm` |
+| artemis | 月女神の首飾り（SSR） | `an elegant gold necklace with a crescent moon pendant and a pale blue moonstone, very ornate` |
+| crow | 影渡りの外套（SSR） | `a black hooded cloak with crimson lining and gold clasps, folded, very ornate` |
+| elena | 賢者の護符（SSR） | `an ornate purple talisman with gold filigree and a glowing green rune gem, very ornate` |
+
+8個まとめて頼む時は、R の5個＋SR の3個を1枚、SSR の3個を別の1枚にすると、豪華さの差が出やすいです。
 
 ---
 
@@ -113,3 +139,4 @@ A sprite sheet of 8 separate icons in a grid of 4 columns and 2 rows, each icon 
 
 - 切り分けて `public/sprites/icons/` に置き、ボタンを「アイコン＋小さな名前」に替えます（名前を消すと分かりにくいので、ボタンの下に小さく残すのがおすすめ）。
 - アイコンが無いわざは今の文字のボタンのまま表示します（全部そろうまで遊べます）。
+- 装備品は `public/sprites/gear/` に置き、今のコード描きのドット絵と差し替えます（届いていない物は今の絵のまま）。
