@@ -13,9 +13,9 @@ import { pull } from '../meta/gacha';
 import type { PullResult } from '../meta/gacha';
 import { persist, save } from '../meta/store';
 import { FX_ATLAS, pilotTextureKey, PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
-import { GRADE_COLOR, RARITY_COLOR } from './SelectScene';
-import { effectText, gearGrade, mainRangeText, mainShort } from '../meta/gear';
-import { GEAR_KEY, GEAR_MAIN, GEAR_SUB_COUNT } from '../data/gear';
+import { RARITY_COLOR } from './SelectScene';
+import { effectText, mainRangeText, mainShort } from '../meta/gear';
+import { GEAR_KEY, GEAR_MAIN } from '../data/gear';
 import { services } from './services';
 import { COLORS, NeonButton, drawCard, headerBar, openModal, panel, sectionTitle, sparkles, starRow, textJP, textPX } from './widgets';
 import { initialStars } from '../meta/collection';
@@ -116,7 +116,7 @@ export class GachaScene extends Phaser.Scene {
     u.add(textJP(this, 1224, 160, 'カードをタップで詳細', 16, COLORS.dim).setOrigin(1, 0));
 
     // SSR ピックアップ（大きなカード。タップで詳細）
-    const ssr = b === 'pilot' ? Object.values(PILOTS).filter((p) => p.rarity === 'SSR') : Object.values(TANKS).filter((t) => t.rarity === 'SSR' && !t.retired && !t.monster).slice(0, 4);
+    const ssr = b === 'pilot' ? (['artemis', 'crow', 'elena'] as PilotId[]).map((id) => PILOTS[id]) : Object.values(TANKS).filter((t) => t.rarity === 'SSR' && !t.retired && !t.monster).slice(0, 4);
     const sp = Math.min(290, 1160 / ssr.length);
     const cw = Math.min(270, sp - 16);
     ssr.forEach((it, i) => {
@@ -234,16 +234,15 @@ export class GachaScene extends Phaser.Scene {
     sparkles(this, c, x + 40, y + 70, 340, 440, 0xffe8a8, 5);
     if (isPilot) c.add(this.add.image(x + 210, y + 260, pilotTextureKey(id as PilotId)).setScale(7));
     else c.add(unitImage(this, x + 210, y + 420, id as TankId, 0, 6.5 * PORTRAIT_SCALE));
-    c.add(textPX(this, x + 58, y + 84, 'SSR', 16, RARITY_COLOR.SSR));
+    if (!isPilot) c.add(textPX(this, x + 58, y + 84, 'SSR', 16, RARITY_COLOR.SSR));
     const rx = x + 420;
     if (isPilot) {
       const p = PILOTS[id as PilotId];
       c.add(textJP(this, rx, y + 80, p.title, 20, COLORS.dim));
       const m = GEAR_MAIN[p.id];
-      const [lo, hi] = GEAR_SUB_COUNT[p.rarity];
       c.add(sectionTitle(this, rx, y + 130, `【${p.skillName}】主効果（1つずつ数値が違う）`, 520));
       c.add(textJP(this, rx, y + 176, `${effectText(m.key, m.min)} 〜 ${effectText(m.key, m.max).replace(GEAR_KEY[m.key].label + ' ', '')}`, 22, COLORS.green, { wordWrap: { width: 520, useAdvancedWrap: true } }));
-      c.add(textJP(this, rx, y + 220, `追加効果：ランダムで ${lo === hi ? lo : `${lo}〜${hi}`} 個`, 20, COLORS.text));
+      c.add(textJP(this, rx, y + 214, `レアリティは強さで決まる：R 追加効果0〜1・SR 1〜2・SSR 2（数値も高い）`, 18, COLORS.text, { wordWrap: { width: 520, useAdvancedWrap: true } }));
       c.add(textJP(this, rx, y + 280, `「${p.quote}」`, 19, COLORS.dim, { wordWrap: { width: 520, useAdvancedWrap: true }, lineSpacing: 4 }));
     } else {
       const t = TANKS[id as TankId];
@@ -394,10 +393,8 @@ export class GachaScene extends Phaser.Scene {
     }
     const isPx = /^[\x20-\x7e]+$/.test(tag);
     c.add((isPx ? textPX : textJP)(this, 0, h / 2 - (big ? 40 : 30), tag, isPx ? (big ? 16 : 12) : big ? 18 : 14, tagCol).setOrigin(0.5, 0));
-    // 装備：この個体の等級と数値（右上に等級、名前の下に主効果・追加効果の数）
+    // 装備：この個体の数値（名前の下に主効果・追加効果の数。レアリティは個体の強さ）
     if (r.gear) {
-      const gr = gearGrade(r.gear);
-      c.add(textJP(this, w / 2 - 12, -h / 2 + 4, gr, big ? 48 : 32, GRADE_COLOR[gr]).setOrigin(1, 0).setStroke('#1a0e06', 6));
       c.add(textJP(this, 0, h * 0.14 + (big ? 62 : 44), `${mainShort(r.gear)}${r.gear.subs.length ? `  追加${r.gear.subs.length}` : ''}`, big ? 20 : 15, COLORS.green).setOrigin(0.5, 0));
     }
     if (r.pity) c.add(textPX(this, w / 2 - 10, -h / 2 + 12, 'PITY', 9, COLORS.yellow).setOrigin(1, 0));

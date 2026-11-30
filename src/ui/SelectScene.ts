@@ -12,8 +12,7 @@ import type { WeaponId } from '../data/weapons';
 import { DEFAULT_DELAYS } from '../data/delays';
 import { skillStats } from './skillInfo';
 import { STAR_MAX, TEAM_SIZE, gearById, inTeam, sellGear, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
-import { effectText, gearGrade, gearScore, mainShort, mainText, sellPrice, subValue } from '../meta/gear';
-import type { GearGrade } from '../meta/gear';
+import { effectText, gearRarity, gearScore, mainShort, mainText, sellPrice, subValue } from '../meta/gear';
 import type { HeroUnit } from '../meta/collection';
 import { persist, save } from '../meta/store';
 import { pilotTextureKey, PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
@@ -23,8 +22,6 @@ import { COLORS, NeonButton, drawBar, drawCard, drawFrame, drawRibbon, headerBar
 import type { Modal } from './widgets';
 
 export const RARITY_COLOR: Record<Rarity, number> = { R: 0x6ab0ff, SR: 0xd77bff, SSR: 0xffd84d };
-/** 装備の等級の色 */
-export const GRADE_COLOR: Record<GearGrade, number> = { S: 0xffd84d, A: 0xd77bff, B: 0x6ab0ff, C: 0xa898bc };
 
 const FORMATIONS: { id: EnemyFormation; label: string; count: number }[] = [
   { id: '3', label: '3体', count: 3 },
@@ -207,7 +204,7 @@ export class SelectScene extends Phaser.Scene {
       const eq = new NeonButton(this, x + 140 + (w - 152) / 2, y + h - 34, {
         w: w - 152,
         h: 48,
-        label: gearById(save, s.gear) ? `${PILOTS[gearById(save, s.gear)!.id].name} ${gearGrade(gearById(save, s.gear)!)}` : '装備なし',
+        label: gearById(save, s.gear) ? `${PILOTS[gearById(save, s.gear)!.id].name} ${gearRarity(gearById(save, s.gear)!)}` : '装備なし',
         size: 17,
         accent: s.pilot ? COLORS.green : COLORS.dim,
         onPress: () => {
@@ -555,7 +552,7 @@ export class SelectScene extends Phaser.Scene {
     const sortBtn = new NeonButton(this, x + 130, y + 92, {
       w: 200,
       h: 46,
-      label: this.gearSort === 'grade' ? '並び：良い順' : '並び：種類順',
+      label: this.gearSort === 'grade' ? '並び：強い順' : '並び：種類順',
       size: 18,
       accent: COLORS.dim,
       onPress: () => {
@@ -580,14 +577,15 @@ export class SelectScene extends Phaser.Scene {
       const pl = PILOTS[gi.id];
       const cx = x + 30 + (i % 4) * (cw + 10);
       const cy = y + 128 + Math.floor(i / 4) * (ch + 10);
-      const grade = gearGrade(gi);
+      // レアリティはこの個体の強さで決まる
+      const rar = gearRarity(gi);
       const usedBy = save.team.findIndex((t) => t.gear === gi.uid);
       const g = this.add.graphics();
-      drawCard(g, cx, cy, cw, ch, pl.rarity, { selected: gi.uid === this.gearFocus });
+      drawCard(g, cx, cy, cw, ch, rar, { selected: gi.uid === this.gearFocus });
       c.add(g);
+      if (rar === 'SSR') sparkles(this, c, cx, cy, cw, ch, 0xffe8a8, 2);
       c.add(this.add.image(cx + 46, cy + 56, pilotTextureKey(gi.id)).setScale(1.9));
-      c.add(textJP(this, cx + cw - 12, cy + 4, grade, 34, GRADE_COLOR[grade]).setOrigin(1, 0).setStroke('#1a0e06', 5));
-      c.add(textPX(this, cx + 8, cy + 6, pl.rarity, 10, RARITY_COLOR[pl.rarity]));
+      c.add(textPX(this, cx + cw - 10, cy + 6, rar, 16, RARITY_COLOR[rar]).setOrigin(1, 0).setStroke('#1a0e06', 4));
       c.add(textJP(this, cx + 8, cy + ch - 50, pl.name, 15, COLORS.text));
       c.add(textJP(this, cx + 8, cy + ch - 28, `${mainShort(gi)}${gi.subs.length ? `  ＋${gi.subs.length}` : ''}`, 18, COLORS.green));
       if (usedBy >= 0) c.add(textJP(this, cx + cw - 10, cy + 48, usedBy === 0 ? 'リーダー' : `仲間${usedBy}`, 13, COLORS.cyan).setOrigin(1, 0));
@@ -614,17 +612,17 @@ export class SelectScene extends Phaser.Scene {
       return;
     }
     const pl = PILOTS[f.id];
-    const grade = gearGrade(f);
+    const rar = gearRarity(f);
     c.add(this.add.image(rx + 70, y + 140, pilotTextureKey(f.id)).setScale(3));
-    c.add(textJP(this, rx + 380, y + 84, grade, 56, GRADE_COLOR[grade]).setOrigin(1, 0).setStroke('#1a0e06', 7));
-    c.add(textJP(this, rx + 380, y + 150, '等級', 14, COLORS.dim).setOrigin(1, 0));
-    c.add(textJP(this, rx + 130, y + 90, pl.name, 22, RARITY_COLOR[pl.rarity]));
-    c.add(textJP(this, rx + 130, y + 122, `${pl.rarity}・${pl.title}`, 16, COLORS.dim));
+    c.add(textPX(this, rx + 380, y + 88, rar, 30, RARITY_COLOR[rar]).setOrigin(1, 0).setStroke('#1a0e06', 6));
+    c.add(textJP(this, rx + 380, y + 150, `強さ ${Math.round(gearScore(f) * 100)}`, 14, COLORS.dim).setOrigin(1, 0));
+    c.add(textJP(this, rx + 130, y + 90, pl.name, 22, RARITY_COLOR[rar]));
+    c.add(textJP(this, rx + 130, y + 122, pl.title, 16, COLORS.dim));
     c.add(sectionTitle(this, rx + 16, y + 200, '主効果', 368));
     c.add(textJP(this, rx + 26, y + 240, mainText(f), 20, COLORS.green, { wordWrap: { width: 360, useAdvancedWrap: true } }));
     // 幅の中のどこか（ゲージ）
     const bar = this.add.graphics();
-    drawBar(bar, rx + 26, y + 274, 348, 12, f.q, GRADE_COLOR[grade]);
+    drawBar(bar, rx + 26, y + 274, 348, 12, f.q, RARITY_COLOR[rar]);
     c.add(bar);
     c.add(sectionTitle(this, rx + 16, y + 300, `追加効果（${f.subs.length}）`, 368));
     if (f.subs.length === 0) c.add(textJP(this, rx + 26, y + 340, 'なし', 18, COLORS.dim));

@@ -50,7 +50,8 @@ export function pull(save: SaveData, banner: BannerId, count: 1 | 10, rng: Rng):
     const pityHit = save.pity[banner] + 1 >= GACHA.pity;
     const guaranteeSR = count === 10 && GACHA.tenGuaranteeSR && i === count - 1 && !results.some((r) => r.rarity !== 'R');
     let rarity: Rarity = pityHit ? 'SSR' : rollRarity(rng, guaranteeSR);
-    const candidates = pool.filter((p) => p.rarity === rarity);
+    // 装備：種類はどれでも同じ確率。レアリティはその個体の強さ（追加効果の数と数値）で表す
+    const candidates = banner === 'pilot' ? pool : pool.filter((p) => p.rarity === rarity);
     if (candidates.length === 0) rarity = 'R';
     const item = rng.pick(candidates.length ? candidates : pool.filter((p) => p.rarity === 'R'));
     save.pity[banner] = rarity === 'SSR' ? 0 : save.pity[banner] + 1;
@@ -64,8 +65,8 @@ export function pull(save: SaveData, banner: BannerId, count: 1 | 10, rng: Rng):
     }
     // 装備品：1つずつ数値と追加効果が違う個体として増える（同じ物でも厳選できる）
     const prev = save.pilots[item.id as PilotId] ?? 0;
-    const gear = addGear(save, item.id as PilotId, rng);
-    results.push({ banner, id: item.id, rarity: item.rarity, isNew: prev === 0, limitBreak: null, refund: 0, pity: pityHit, owned: prev + 1, gear });
+    const gear = addGear(save, item.id as PilotId, rng, rarity);
+    results.push({ banner, id: item.id, rarity, isNew: prev === 0, limitBreak: null, refund: 0, pity: pityHit, owned: prev + 1, gear });
   }
   return results;
 }

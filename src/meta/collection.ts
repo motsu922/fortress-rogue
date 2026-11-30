@@ -2,6 +2,7 @@ import { sanitizeSkills, skillPointsLeft } from './progression';
 import { gearMods, rollGear, sanitizeGear, sellPrice } from './gear';
 import type { GearItem } from './gear';
 import type { Rng } from '../core/rng';
+import type { Rarity } from '../data/tanks';
 import type { PilotMods } from '../data/pilots';
 import { sanitizeRun } from './expedition';
 import type { RunState } from './expedition';
@@ -253,8 +254,8 @@ export function gearCounts(gear: GearItem[]): Partial<Record<PilotId, number>> {
   return out;
 }
 /** 装備品を加える（数値・追加効果はくじ） */
-export function addGear(save: SaveData, id: PilotId, rng: Rng): GearItem {
-  const g = rollGear(id, rng, `g${save.nextGearUid++}`);
+export function addGear(save: SaveData, id: PilotId, rng: Rng, rarity?: Rarity): GearItem {
+  const g = rollGear(id, rng, `g${save.nextGearUid++}`, rarity);
   save.gear.push(g);
   save.pilots[id] = (save.pilots[id] ?? 0) + 1;
   return g;

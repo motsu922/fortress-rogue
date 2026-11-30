@@ -7,6 +7,7 @@ import { GEAR_KEY, GEAR_MAIN, GEAR_SELL, GEAR_SUB, GEAR_SUB_COUNT } from '../dat
 import type { GearKey } from '../data/gear';
 import { PILOTS } from '../data/pilots';
 import type { PilotId, PilotMods } from '../data/pilots';
+import type { Rarity } from '../data/tanks';
 
 export interface GearSub {
   k: GearKey;
@@ -54,22 +55,38 @@ export function mainShort(g: GearItem): string {
   return d.unit === '%' ? `${d.sign}${Math.round(v * 100)}%` : d.unit === 'deg' ? `±${v.toFixed(1)}°` : `${d.sign}${v.toFixed(2)}`;
 }
 
-/** 等級：数値の出来（主効果7割・追加効果の平均3割）で S・A・B・C。追加効果の数は別に表示する */
-export type GearGrade = 'S' | 'A' | 'B' | 'C';
+/**
+ * 強さ（0〜1）：主効果の位置と追加効果の出来・数で決まる。追加効果が無ければ最大0.5、2つ付けば1まで。
+ * レアリティはこの強さで決まる（装備の種類では決まらない）：SSR 0.75以上、SR 0.45以上、それ未満は R。
+ */
 export function gearScore(g: GearItem): number {
-  const sub = g.subs.length ? g.subs.reduce((a, s) => a + s.q, 0) / g.subs.length : g.q;
-  return g.q * 0.7 + sub * 0.3 + g.subs.length * 0.001;
+  return g.q * 0.5 + g.subs.reduce((a, s) => a + s.q, 0) * 0.25;
 }
-export function gearGrade(g: GearItem): GearGrade {
+export const GEAR_RARITY_MIN = { SR: 0.45, SSR: 0.75 } as const;
+export function gearRarity(g: GearItem): Rarity {
   const s = gearScore(g);
-  return s >= 0.8 ? 'S' : s >= 0.6 ? 'A' : s >= 0.35 ? 'B' : 'C';
+  return s >= GEAR_RARITY_MIN.SSR ? 'SSR' : s >= GEAR_RARITY_MIN.SR ? 'SR' : 'R';
 }
 
-/** 新しい個体を作る（主効果の位置と追加効果をくじで決める） */
-export function rollGear(id: PilotId, rng: Rng, uid: string): GearItem {
+/**
+ * 新しい個体を作る。rarity を指定すると、強さがそのレアリティの幅に入るまでくじを引き直す（決定論的）。
+ * 追加効果の数：R 0〜1、SR 1〜2、SSR 2。
+ */
+export function rollGear(id: PilotId, rng: Rng, uid: string, rarity?: Rarity): GearItem {
+  const want = rarity ?? 'R';
+  const [lo, hi] = GEAR_SUB_COUNT[want];
+  let best: GearItem | null = null;
+  const target = want === 'SSR' ? 0.9 : want === 'SR' ? 0.6 : 0.2;
+  for (let tries = 0; tries < 200; tries++) {
+    const g = rollOnce(id, rng, uid, lo + (hi > lo && rng.next() < 0.5 ? 1 : 0));
+    if (!rarity || gearRarity(g) === want) return g;
+    if (!best || Math.abs(gearScore(g) - target) < Math.abs(gearScore(best) - target)) best = g;
+  }
+  return best!;
+}
+
+function rollOnce(id: PilotId, rng: Rng, uid: string, n: number): GearItem {
   const q = round(rng.next(), 3);
-  const [lo, hi] = GEAR_SUB_COUNT[PILOTS[id].rarity];
-  const n = lo + (hi > lo && rng.next() < 0.5 ? 1 : 0);
   const pool = (Object.keys(GEAR_SUB) as GearKey[]).filter((k) => k !== GEAR_MAIN[id].key);
   const subs: GearSub[] = [];
   for (let i = 0; i < n && pool.length; i++) {
@@ -106,7 +123,7 @@ export function gearMods(g: GearItem): PilotMods {
 }
 
 export function sellPrice(g: GearItem): number {
-  return GEAR_SELL[PILOTS[g.id].rarity];
+  return GEAR_SELL[gearRarity(g)];
 }
 
 /** 読み戻し：壊れた値を捨てる */

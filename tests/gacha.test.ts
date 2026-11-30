@@ -146,23 +146,32 @@ describe('rewards', () => {
 });
 
 describe('装備の個体差（厳選）', () => {
-  it('主効果は幅の中、追加効果はレアリティで0〜2個（主効果と同じ種類は付かない）、等級はS〜C', async () => {
-    const { rollGear, mainValue, gearGrade, gearMods } = await import('../src/meta/gear');
+  it('レアリティは個体の強さで決まる：指定したレアリティの幅に入る個体を作り、追加効果は R 0〜1・SR 1〜2・SSR 2。主効果は幅の中', async () => {
+    const { rollGear, mainValue, gearRarity, gearScore } = await import('../src/meta/gear');
     const { GEAR_MAIN } = await import('../src/data/gear');
     const rng = new Rng(7);
-    for (let i = 0; i < 200; i++) {
-      const id = (['hal', 'rei', 'artemis'] as const)[i % 3];
-      const g = rollGear(id, rng, `t${i}`);
+    for (let i = 0; i < 300; i++) {
+      const id = (['hal', 'rei', 'artemis', 'jin'] as const)[i % 4];
+      const want = (['R', 'SR', 'SSR'] as const)[i % 3];
+      const g = rollGear(id, rng, `t${i}`, want);
+      expect(gearRarity(g)).toBe(want);
       const m = GEAR_MAIN[id];
       expect(mainValue(g)).toBeGreaterThanOrEqual(m.min - 1e-9);
       expect(mainValue(g)).toBeLessThanOrEqual(m.max + 1e-9);
-      const [lo, hi] = id === 'hal' ? [0, 1] : id === 'rei' ? [1, 2] : [2, 2];
+      const [lo, hi] = want === 'R' ? [0, 1] : want === 'SR' ? [1, 2] : [2, 2];
       expect(g.subs.length).toBeGreaterThanOrEqual(lo);
       expect(g.subs.length).toBeLessThanOrEqual(hi);
       expect(g.subs.some((sb) => sb.k === m.key)).toBe(false);
-      expect(['S', 'A', 'B', 'C']).toContain(gearGrade(g));
-      expect(Object.keys(gearMods(g)).length).toBeGreaterThanOrEqual(1 + g.subs.length - 0);
+      if (want === 'SSR') expect(gearScore(g)).toBeGreaterThanOrEqual(0.75);
     }
+  });
+
+  it('ガチャの装備：種類はレアリティに関係なく出る（SSR でブーツも出る）', () => {
+    const s = rich();
+    const r = pull(s, 'pilot', 10, new Rng(11))!;
+    const ids = new Set(r.map((x) => x.id));
+    expect(ids.size).toBeGreaterThan(3);
+    for (const x of r) expect(x.gear && x.rarity).toBeTruthy();
   });
 
   it('同じ数値の装備なら戦闘の効果は同じ・良い個体ほど強い（決定論）', async () => {
