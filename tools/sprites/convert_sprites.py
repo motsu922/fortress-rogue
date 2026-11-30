@@ -819,7 +819,7 @@ MONSTER_SHEETS = [
         'units': [
             {'key': 'old:goblin_archer_prev', 'name': 'ゴブリン弓兵', 'target': {'h': 27}, 'counts': (5, 5)},
             {'key': 'old:orc_warrior_prev', 'name': 'オーク戦士', 'target': {'h': 40}, 'counts': (6, 6)},
-            {'key': 'necromancer', 'name': 'ネクロマンサー', 'target': {'h': 37}, 'counts': (5, 6)},
+            {'key': 'old:necromancer_v2', 'name': 'ネクロマンサー（旧絵）', 'target': {'h': 37}, 'counts': (5, 6)},
             {'key': 'old:dragon_v2', 'name': '紫晶竜（小さい絵・大型ボスの絵に差し替え済み）', 'target': {'w': 240}, 'scale': 2.0, 'counts': (5, 6)},
         ],
     },
@@ -829,7 +829,7 @@ MONSTER_SHEETS = [
         'layout': 'indexed',
         'no_norm': True,
         'units': [{
-            'key': 'orc_chief', 'name': 'オーク族長', 'target': {'h': 44},
+            'key': 'old:orc_chief_v2', 'name': 'オーク族長（旧絵）', 'target': {'h': 44},
             'rows': [11, 14],
             'pick': {'idle': (0, [0, 1, 2, 3]), 'attack': (0, [4, 5, 6, 7, 8, 9, 10]), 'walk': (1, [0, 1, 2, 3]),
                      'cast': (1, [4, 5, 6, 7, 8, 9]), 'hit': (1, [9, 10]), 'death': (1, [11, 12, 13])},
@@ -853,7 +853,7 @@ MONSTER_SHEETS = [
         'layout': 'indexed',
         'no_norm': True,
         'units': [{
-            'key': 'goblin_shaman', 'name': 'ゴブリン呪術師', 'target': {'h': 27},
+            'key': 'old:goblin_shaman_v2', 'name': 'ゴブリン呪術師（旧絵）', 'target': {'h': 27},
             'rows': [14, 15],
             'pick': {'idle': (0, [0, 1, 2, 3]), 'attack': (0, [4, 5, 6, 7, 8, 9, 10]), 'walk': (1, [0, 1, 2, 3]),
                      'cast': (1, [4, 5, 6, 7, 8]), 'hit': (1, [9, 10]), 'death': (1, [11, 12, 13, 14])},
@@ -865,7 +865,7 @@ MONSTER_SHEETS = [
         'layout': 'indexed',
         'no_norm': True,
         'units': [{
-            'key': 'dragon', 'name': '紫晶竜（ボス）', 'target': {'w': 210}, 'scale': 1.0,
+            'key': 'old:dragon_boss1', 'name': '紫晶竜（旧絵）', 'target': {'w': 210}, 'scale': 1.0,
             'rows': [10, 14],
             'pick': {'idle': (0, [0, 1, 2, 3]), 'attack': (0, [4, 5, 6, 7, 8, 9]), 'walk': (1, [0, 1, 2, 3]), 'cast': (1, [4, 5, 6, 7, 8]), 'hit': (1, [9, 10]), 'death': (1, [11, 12, 13])},
             'scale_rows': {1: 'walk'},
@@ -887,7 +887,7 @@ MONSTER_SHEETS = [
         'layout': 'indexed',
         'no_norm': True,
         'units': [{
-            'key': 'golem', 'name': '水晶ゴーレム（ボス）', 'target': {'h': 100}, 'scale': 1.0,
+            'key': 'old:golem_boss1', 'name': '水晶ゴーレム（旧絵）', 'target': {'h': 100}, 'scale': 1.0,
             'rows': [12, 15],
             'pick': {'idle': (0, [0, 1, 2, 3]), 'attack': (0, [4, 5, 6, 7, 8, 9, 10, 11]), 'walk': (1, [0, 1, 2, 3]), 'cast': (1, [4, 5, 6, 7, 8, 9]), 'hit': (1, [10, 11]), 'death': (1, [12, 13, 14])},
             'scale_rows': {1: 'walk'},
@@ -902,6 +902,57 @@ MONSTER_SHEETS = [
             'rows': [11, 16],
             'pick': {'idle': (0, [0, 1, 2, 3]), 'attack': (0, [4, 5, 6, 7, 8, 9, 10]), 'walk': (1, [0, 1, 2, 3]), 'cast': (1, [4, 5, 6, 7, 8, 9, 10]), 'hit': (1, [11, 12]), 'death': (1, [13, 14, 15])},
             'scale_rows': {1: 'walk'},
+        }],
+    },
+    # 統一版の敵（第5版）：6行（待機3｜移動6｜攻撃8｜特殊8｜被弾3｜撃破5）または 5行（待機4｜2行目4｜攻撃7｜特殊7｜被弾2＋撃破5）
+    {
+        'file': 'goblin_shaman_v5.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'goblin_shaman', 'name': 'ゴブリン呪術師', 'target': {'h': 27},
+            'rows': [3, 6, 8, 8, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6, 7]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6, 7]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
+        'file': 'necromancer_v5.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'necromancer', 'name': 'ネクロマンサー', 'target': {'h': 37}, 'scale': 0.75,
+            'rows': [3, 6, 8, 8, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6, 7]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6, 7]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
+        'file': 'orc_chief_v5.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'orc_chief', 'name': 'オーク族長', 'target': {'h': 44},
+            'rows': [4, 4, 7, 7, 7],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 0, 1]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1]), 'death': (4, [2, 3, 4, 5, 6])},
+        }],
+    },
+    {
+        'file': 'golem_v5.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'golem', 'name': '水晶ゴーレム（ボス）', 'target': {'h': 100}, 'scale': 1.0,
+            'rows': [4, 4, 7, 7, 7],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 0, 1]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1]), 'death': (4, [2, 3, 4, 5, 6])},
+        }],
+    },
+    {
+        'file': 'dragon_v5.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'dragon', 'name': '紫晶竜（ボス）', 'target': {'w': 210}, 'scale': 1.0,
+            'rows': [4, 4, 7, 7, 7],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 0, 1]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1]), 'death': (4, [2, 3, 4, 5, 6])},
         }],
     },
     # 統一版（第4版）の基本職：1体1枚・6行（待機4｜移動6｜構え4｜発動8｜被弾3｜撃破5）。docs/ART_PROMPTS_V4.md の指示文で作ったもの

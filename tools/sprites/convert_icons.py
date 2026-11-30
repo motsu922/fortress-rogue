@@ -23,6 +23,7 @@ SHEETS: dict[str, list[str]] = {
     'art/source/icons/icons_sheet2.png': ['normal_gunner', 'normal_spear', 'normal_blade', 'double', 'split', 'rail', 'howitzer', 'meteor'],
     'art/source/icons/icons_sheet3.png': ['airstrike', 'quake', 'terrain', 'piercer', 'bullet', 'bullet_pierce', 'island', 'rally'],
     'art/source/icons/icons_sheet4.png': ['repair', 'holy', 'poison', 'snare', 'bulwark', 'guard', 'leap', 'stab'],
+    'art/source/icons/icons_sheet5.png': ['normal_cleric', 'thunder', 'ambush'],
 }
 
 

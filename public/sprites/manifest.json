@@ -543,20 +543,20 @@
     },
     "goblin_shaman": {
       "file": "goblin_shaman.png",
-      "frameWidth": 112,
-      "frameHeight": 88,
-      "anchorY": 0.9773,
+      "frameWidth": 104,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
       "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 3,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 4,
+          "frames": 6,
           "fps": 10,
           "loop": true
         },
@@ -568,25 +568,25 @@
         },
         "attack": {
           "row": 3,
-          "frames": 7,
+          "frames": 8,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 2,
+          "frames": 3,
           "fps": 12,
           "loop": false
         },
         "death": {
           "row": 5,
-          "frames": 4,
+          "frames": 5,
           "fps": 8,
           "loop": false
         },
         "cast": {
           "row": 6,
-          "frames": 5,
+          "frames": 8,
           "fps": 14,
           "loop": false
         }
@@ -652,8 +652,8 @@
     "orc_chief": {
       "file": "orc_chief.png",
       "frameWidth": 128,
-      "frameHeight": 128,
-      "anchorY": 0.9844,
+      "frameHeight": 104,
+      "anchorY": 0.9808,
       "scale": 0.5,
       "animations": {
         "idle": {
@@ -688,13 +688,13 @@
         },
         "death": {
           "row": 5,
-          "frames": 3,
+          "frames": 5,
           "fps": 8,
           "loop": false
         },
         "cast": {
           "row": 6,
-          "frames": 6,
+          "frames": 7,
           "fps": 14,
           "loop": false
         }
@@ -705,10 +705,10 @@
     },
     "dragon": {
       "file": "dragon.png",
-      "frameWidth": 352,
-      "frameHeight": 224,
-      "anchorY": 0.9911,
-      "scale": 1.0,
+      "frameWidth": 160,
+      "frameHeight": 104,
+      "anchorY": 0.9808,
+      "scale": 1.5,
       "animations": {
         "idle": {
           "row": 0,
@@ -730,7 +730,7 @@
         },
         "attack": {
           "row": 3,
-          "frames": 6,
+          "frames": 7,
           "fps": 18,
           "loop": false
         },
@@ -742,13 +742,13 @@
         },
         "death": {
           "row": 5,
-          "frames": 3,
+          "frames": 5,
           "fps": 8,
           "loop": false
         },
         "cast": {
           "row": 6,
-          "frames": 5,
+          "frames": 7,
           "fps": 14,
           "loop": false
         }
@@ -759,20 +759,20 @@
     },
     "necromancer": {
       "file": "necromancer.png",
-      "frameWidth": 128,
+      "frameWidth": 104,
       "frameHeight": 64,
       "anchorY": 0.9688,
       "scale": 0.75,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 3,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 4,
+          "frames": 6,
           "fps": 10,
           "loop": true
         },
@@ -784,25 +784,25 @@
         },
         "attack": {
           "row": 3,
-          "frames": 5,
+          "frames": 8,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 2,
+          "frames": 3,
           "fps": 12,
           "loop": false
         },
         "death": {
           "row": 5,
-          "frames": 3,
+          "frames": 5,
           "fps": 8,
           "loop": false
         },
         "cast": {
           "row": 6,
-          "frames": 6,
+          "frames": 8,
           "fps": 14,
           "loop": false
         }
@@ -867,10 +867,10 @@
     },
     "golem": {
       "file": "golem.png",
-      "frameWidth": 184,
-      "frameHeight": 120,
-      "anchorY": 0.9833,
-      "scale": 1.0,
+      "frameWidth": 104,
+      "frameHeight": 88,
+      "anchorY": 0.9773,
+      "scale": 1.5,
       "animations": {
         "idle": {
           "row": 0,
@@ -892,7 +892,7 @@
         },
         "attack": {
           "row": 3,
-          "frames": 8,
+          "frames": 7,
           "fps": 18,
           "loop": false
         },
@@ -904,13 +904,13 @@
         },
         "death": {
           "row": 5,
-          "frames": 3,
+          "frames": 5,
           "fps": 8,
           "loop": false
         },
         "cast": {
           "row": 6,
-          "frames": 6,
+          "frames": 7,
           "fps": 14,
           "loop": false
         }
