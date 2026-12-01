@@ -248,7 +248,7 @@ function searchShots(battle: Battle, shooter: TankState, profile: AiProfile, rng
   me.x = shooter.x;
   me.y = shooter.y;
   me.slope = shooter.slope;
-  const env: PhysicsEnv = { terrain: battle.terrain, tanks: tanks.map(hitboxOf), wind: battle.wind };
+  const env: PhysicsEnv = { terrain: battle.terrain, tanks: tanks.map((t) => hitboxOf(t, battle.defOf(t))), wind: battle.wind };
   const enemies = tanks.filter((t) => t.alive && t.team !== shooter.team);
   if (enemies.length === 0) return [];
   const nearest = enemies.reduce((a, b) => (Math.abs(a.x - me.x) < Math.abs(b.x - me.x) ? a : b));
@@ -313,7 +313,7 @@ function searchShots(battle: Battle, shooter: TankState, profile: AiProfile, rng
 /** 細かい角度・パワーで最良候補の周辺を再探索 */
 function refine(battle: Battle, shooter: TankState, c: ShotCandidate, step: number): ShotCandidate {
   const tanks = battle.tanks.map(cloneTank);
-  const env: PhysicsEnv = { terrain: battle.terrain, tanks: tanks.map(hitboxOf), wind: battle.wind };
+  const env: PhysicsEnv = { terrain: battle.terrain, tanks: tanks.map((t) => hitboxOf(t, battle.defOf(t))), wind: battle.wind };
   let best = c;
   let bestScore = -Infinity;
   for (let da = -step; da <= step; da += step / 3) {
@@ -410,7 +410,7 @@ export class ShotSearch {
     this.tanks = battle.tanks.map(cloneTank);
     this.me = this.tanks[unitId];
     this.ws = battle.defOf(shooter).windScale ?? 1;
-    this.env = { terrain: battle.terrain, tanks: this.tanks.map(hitboxOf), wind: battle.wind };
+    this.env = { terrain: battle.terrain, tanks: this.tanks.map((t) => hitboxOf(t, battle.defOf(t))), wind: battle.wind };
     const enemies = this.tanks.filter((t) => t.alive && t.team !== shooter.team);
     if (enemies.length === 0 || weapons.length === 0) {
       this.done = true;

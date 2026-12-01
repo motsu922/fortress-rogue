@@ -50,6 +50,8 @@ export interface HitboxView {
   shotPad?: number;
   /** この機体が撃った弾が敵へ曲がる（ホーミング） */
   homing?: { range: number; turnDeg: number };
+  /** この機体の貫通弾が貫いた敵へのダメージ倍率に足す */
+  pierceBonus?: number;
 }
 
 export interface PhysicsEnv {

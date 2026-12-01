@@ -129,9 +129,8 @@ export function jumpScale(power?: number): number {
   return 0.55 + 0.45 * Math.max(0, Math.min(100, power)) / 100;
 }
 
-export function hitboxOf(t: TankState): HitboxView {
-  const def = TANKS[t.defId];
-  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team, shotPad: def.shotHitPad, homing: def.homing };
+export function hitboxOf(t: TankState, def: TankDef = TANKS[t.defId]): HitboxView {
+  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team, shotPad: def.shotHitPad, homing: def.homing, pierceBonus: def.pierceBonus };
 }
 
 /**
@@ -294,7 +293,7 @@ export class Battle {
     return WEAPONS[t.weaponId];
   }
   env(): PhysicsEnv {
-    return { terrain: this.terrain, tanks: this.tanks.map(hitboxOf), wind: this.wind };
+    return { terrain: this.terrain, tanks: this.tanks.map((t) => hitboxOf(t, this.defOf(t))), wind: this.wind };
   }
   enemiesOf(t: TankState): TankState[] {
     return this.tanks.filter((o) => o.alive && o.team !== t.team);
@@ -893,7 +892,7 @@ export class Battle {
     const r = this.hitFor(owner, t, x, y, tankId, p.warhead, p.weaponId);
     this.emit({ type: 'bounce', tick: this.tick, projId: p.id, x, y, weaponId: p.weaponId });
     if (!r) return;
-    const damage = Math.max(1, Math.round(r.damage * (WEAPONS[p.weaponId].pierceUnits?.damageMult ?? 1)));
+    const damage = Math.max(1, Math.round(r.damage * ((WEAPONS[p.weaponId].pierceUnits?.damageMult ?? 1) + (this.defOf(owner).pierceBonus ?? 0))));
     this.consumeMark(owner, t);
     t.hp = Math.max(0, t.hp - damage);
     t.stats.damageTaken += damage;
@@ -1028,6 +1027,9 @@ export class Battle {
         if (amount <= 0) continue;
         t.hp += amount;
         this.emit({ type: 'heal', tick: this.tick, unitId: t.id, sourceId: owner.id, amount, hpAfter: t.hp, x: t.x, y: t.y });
+        // 回復した仲間の手番を早める（聖職者の装備シナジー）
+        const hh = this.defOf(owner).healHaste ?? 0;
+        if (hh > 0 && t.id !== owner.id) this.hasteAlly(t, owner, hh);
       }
     }
     if (wh.buff) {
@@ -1035,14 +1037,7 @@ export class Battle {
         if (!t.alive || t.team !== owner.team || !near(t, wh.buff.radius)) continue;
         this.giveBuff(t, owner, 1 + (wh.buff.attack - 1) * k, wh.buff.actions);
         // 次の手番を早める（自分以外の、手番を待っている味方）
-        if (wh.buff.haste && !this.realtime && t.id !== owner.id) {
-          const now = owner.nextTime; // 今の手番の時刻（撃った本人はまだディレイが足されていない）
-          const cut = Math.min(Math.round(wh.buff.haste * k), Math.max(0, t.nextTime - now));
-          if (cut > 0) {
-            t.nextTime -= cut;
-            this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'haste', value: cut, x: t.x, y: t.y });
-          }
-        }
+        if (wh.buff.haste && t.id !== owner.id) this.hasteAlly(t, owner, wh.buff.haste * k);
       }
     }
     if (wh.wall) {
@@ -1053,6 +1048,16 @@ export class Battle {
       const cells = this.terrain.addWall(x, Math.round(y), wh.wall.w, wh.wall.h, avoid);
       this.emit({ type: 'wall', tick: this.tick, x, y, w: wh.wall.w, h: wh.wall.h, cells });
     }
+  }
+
+  /** 仲間の次の手番を amount 早める（ターン制のみ。今の時刻より前にはしない） */
+  private hasteAlly(t: TankState, owner: TankState, amount: number): void {
+    if (this.realtime) return;
+    const now = owner.nextTime; // 今の手番の時刻（撃った本人はまだディレイが足されていない）
+    const cut = Math.min(Math.round(amount), Math.max(0, t.nextTime - now));
+    if (cut <= 0) return;
+    t.nextTime -= cut;
+    this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'haste', value: cut, x: t.x, y: t.y });
   }
 
   /** 弱点の印の倍率：印を付けた本人以外の、同じ陣営の味方の攻撃だけ */

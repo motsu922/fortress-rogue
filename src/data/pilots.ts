@@ -16,6 +16,14 @@ export interface PilotMods {
   guideMult?: number;
   aimAssistDeg?: number;
   supportMult?: number;
+  // 職業のシナジー（その仕組みを持つキャラにだけ効く。effectiveTankDef が判定）
+  interceptMult?: number;
+  shotPadAdd?: number;
+  homingRangeMult?: number;
+  markBonusAdd?: number;
+  pierceBonusAdd?: number;
+  refundMoveAdd?: number;
+  healHaste?: number;
 }
 
 /** 装備品アイコン（ドット絵）の生成パラメータ */

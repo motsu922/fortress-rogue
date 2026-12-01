@@ -1,7 +1,8 @@
+import { GEAR_KEY } from '../data/gear';
 import { awakening, canFuse, canRaise, fuse, fusionCost, fusionMaterialStars, fusionMaterials, fusionNeedsSameName, PROGRESSION, maxLevel, maxLevelFor, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent, unitLevel } from '../meta/progression';
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
-import { LIMIT_BREAK_MAX, effectiveTankDef } from '../combat/loadout';
+import { LIMIT_BREAK_MAX, effectiveTankDef, gearKeyActive } from '../combat/loadout';
 import type { BattleMode, Difficulty } from '../core/types';
 import { PILOTS, PILOT_LIST } from '../data/pilots';
 import { STAGES } from '../data/stages';
@@ -628,7 +629,13 @@ export class SelectScene extends Phaser.Scene {
     c.add(bar);
     c.add(sectionTitle(this, rx + 16, y + 300, `追加効果（${f.subs.length}）`, 368));
     if (f.subs.length === 0) c.add(textJP(this, rx + 26, y + 340, 'なし', 18, COLORS.dim));
-    f.subs.forEach((sb, k) => c.add(textJP(this, rx + 26, y + 340 + k * 30, effectText(sb.k, subValue(sb)), 19, COLORS.text)));
+    f.subs.forEach((sb, k) => {
+      // 職業のシナジーは、その職業（仕組みを持つキャラ）にだけ効く。効かないキャラでは暗く「（無効）」
+      const on = gearKeyActive(sb.k, slot.tank);
+      const t = textJP(this, rx + 26, y + 340 + k * 30, effectText(sb.k, subValue(sb)) + (on ? '' : '（無効）'), 18, on ? (GEAR_KEY[sb.k].cls ? COLORS.yellow : COLORS.text) : COLORS.dim);
+      if (t.width > 360) t.setScale(360 / t.width);
+      c.add(t);
+    });
     c.add(textJP(this, rx + 26, y + 410, `「${pl.quote}」`, 14, COLORS.dim, { wordWrap: { width: 360, useAdvancedWrap: true } }));
     const usedBy = save.team.findIndex((t) => t.gear === f.uid);
     const here = slot.gear === f.uid;

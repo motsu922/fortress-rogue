@@ -3,7 +3,7 @@
  * 乱数は注入（ガチャと同じ Rng）。戦闘には効果を PilotMods にして渡す（UnitSetup.gearMods）。
  */
 import type { Rng } from '../core/rng';
-import { GEAR_KEY, GEAR_MAIN, GEAR_SELL, GEAR_SUB, GEAR_SUB_COUNT } from '../data/gear';
+import { GEAR_KEY, GEAR_MAIN, GEAR_SELL, GEAR_SUB, GEAR_SUB_COUNT, GEAR_SUB_WEIGHT } from '../data/gear';
 import type { GearKey } from '../data/gear';
 import { PILOTS } from '../data/pilots';
 import type { PilotId, PilotMods } from '../data/pilots';
@@ -40,9 +40,11 @@ export function subValue(s: GearSub): number {
 /** 効果の量の表記（例：移動エネルギー +28%、照準の自動補正 ±4.0°、弱点の倍率 +0.40） */
 export function effectText(k: GearKey, v: number): string {
   const d = GEAR_KEY[k];
-  if (d.unit === '%') return `${d.label} ${d.sign}${Math.round(v * 100)}%`;
-  if (d.unit === 'deg') return `${d.label} ±${v.toFixed(1)}°`;
-  return `${d.label} ${d.sign}${v.toFixed(2)}`;
+  const label = d.cls ? `【${d.cls}】${d.label}` : d.label;
+  if (d.unit === '%') return `${label} ${d.sign}${Math.round(v * 100)}%`;
+  if (d.unit === 'deg') return `${label} ±${v.toFixed(1)}°`;
+  if (d.unit === 'int') return `${label} ${d.sign}${Math.round(v)}`;
+  return `${label} ${d.sign}${v.toFixed(2)}`;
 }
 export function mainText(g: GearItem): string {
   return effectText(GEAR_MAIN[g.id].key, mainValue(g));
@@ -90,7 +92,12 @@ function rollOnce(id: PilotId, rng: Rng, uid: string, n: number): GearItem {
   const pool = (Object.keys(GEAR_SUB) as GearKey[]).filter((k) => k !== GEAR_MAIN[id].key);
   const subs: GearSub[] = [];
   for (let i = 0; i < n && pool.length; i++) {
-    const k = pool.splice(Math.floor(rng.next() * pool.length), 1)[0];
+    // 重み付きのくじ（職業のシナジーは出にくい）
+    const w = pool.map((k) => GEAR_SUB_WEIGHT[k] ?? 1);
+    let r = rng.next() * w.reduce((a, b) => a + b, 0);
+    let idx = 0;
+    while (idx < pool.length - 1 && r >= w[idx]) r -= w[idx++];
+    const k = pool.splice(idx, 1)[0];
     subs.push({ k, q: round(rng.next(), 3) });
   }
   return { uid, id, q, subs };
@@ -119,6 +126,13 @@ export function gearMods(g: GearItem): PilotMods {
   if (b.aim) m.aimAssistDeg = b.aim;
   if (b.hookRange) m.hookRangeMult = 1 + b.hookRange;
   if (b.support) m.supportMult = 1 + b.support;
+  if (b.c_guard) m.interceptMult = 1 + b.c_guard;
+  if (b.c_archer) m.shotPadAdd = b.c_archer;
+  if (b.c_mage) m.homingRangeMult = 1 + b.c_mage;
+  if (b.c_alch) m.markBonusAdd = b.c_alch;
+  if (b.c_gun) m.pierceBonusAdd = b.c_gun;
+  if (b.c_thief) m.refundMoveAdd = b.c_thief;
+  if (b.c_cleric) m.healHaste = b.c_cleric;
   return m;
 }
 
@@ -150,6 +164,13 @@ export function modsSummary(m: PilotMods): string[] {
   if (m.aimAssistDeg) out.push(effectText('aim', m.aimAssistDeg));
   if (m.hookRangeMult) out.push(effectText('hookRange', m.hookRangeMult - 1));
   if (m.supportMult) out.push(effectText('support', m.supportMult - 1));
+  if (m.interceptMult) out.push(effectText('c_guard', m.interceptMult - 1));
+  if (m.shotPadAdd) out.push(effectText('c_archer', m.shotPadAdd));
+  if (m.homingRangeMult) out.push(effectText('c_mage', m.homingRangeMult - 1));
+  if (m.markBonusAdd) out.push(effectText('c_alch', m.markBonusAdd));
+  if (m.pierceBonusAdd) out.push(effectText('c_gun', m.pierceBonusAdd));
+  if (m.refundMoveAdd) out.push(effectText('c_thief', m.refundMoveAdd));
+  if (m.healHaste) out.push(effectText('c_cleric', m.healHaste));
   return out;
 }
 

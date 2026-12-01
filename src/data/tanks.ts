@@ -79,6 +79,10 @@ export interface TankDef {
   hitRefundMove?: number;
   /** 自分の飛び道具が当たった敵に「弱点の印」：自分以外の味方の次の一撃が (1+bonus) 倍（錬金術師） */
   markOnHit?: { bonus: number };
+  /** 貫通弾で貫いた敵へのダメージ倍率に足す（装備のシナジー） */
+  pierceBonus?: number;
+  /** 回復した仲間の次の手番をこれだけ早める（ターン制。装備のシナジー） */
+  healHaste?: number;
   /** 弾が敵へ曲がる（ホーミング）：敵の体の中心まで range px 以内に入ると、毎秒 turnDeg 度まで向きを変える（隕石は除く） */
   homing?: { range: number; turnDeg: number };
   /** ガチャ限定キャラのもとの職業（アイコンなど） */

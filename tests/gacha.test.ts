@@ -196,3 +196,36 @@ describe('装備の個体差（厳選）', () => {
     expect(s.gear.some((g) => g.uid === hal.uid)).toBe(false);
   });
 });
+
+describe('装備の職業シナジー（DECISIONS 121）', () => {
+  it('職業のシナジーは、その仕組みを持つキャラにだけ効く', async () => {
+    const { gearMods } = await import('../src/meta/gear');
+    const { gearKeyActive } = await import('../src/combat/loadout');
+    const g = { uid: 'x', id: 'hal' as const, q: 0.5, subs: [{ k: 'c_thief' as const, q: 1 }, { k: 'c_mage' as const, q: 1 }] };
+    const m = gearMods(g);
+    // 盗賊：刺突で戻る移動力 +40。魔法使いの追尾の範囲は盗賊には関係ない
+    expect(effectiveTankDef('phantom', undefined, 0, 0, m).hitRefundMove).toBe((TANKS.phantom.hitRefundMove ?? 0) + 40);
+    expect(effectiveTankDef('phantom', undefined, 0, 0, m).homing).toBeUndefined();
+    // 魔法使い：追尾の範囲 +40%。刺突の戻りは関係ない
+    expect(effectiveTankDef('vulcan', undefined, 0, 0, m).homing!.range).toBe(Math.round(TANKS.vulcan.homing!.range * 1.4));
+    expect(effectiveTankDef('vulcan', undefined, 0, 0, m).hitRefundMove).toBeUndefined();
+    expect(gearKeyActive('c_thief', 'phantom')).toBe(true);
+    expect(gearKeyActive('c_thief', 'vulcan')).toBe(false);
+    expect(gearKeyActive('hp', 'vulcan')).toBe(true);
+  });
+  it('追加効果のくじで職業のシナジーも出る（汎用より出にくい）', async () => {
+    const { rollGear } = await import('../src/meta/gear');
+    const { Rng } = await import('../src/core/rng');
+    const rng = new Rng(42);
+    let cls = 0;
+    let all = 0;
+    for (let i = 0; i < 400; i++) {
+      for (const s of rollGear('hal', rng, `g${i}`, 'SSR').subs) {
+        all++;
+        if (s.k.startsWith('c_')) cls++;
+      }
+    }
+    expect(cls).toBeGreaterThan(all * 0.15);
+    expect(cls).toBeLessThan(all * 0.45);
+  });
+});

@@ -260,3 +260,19 @@ describe('盗賊の機動力（DECISIONS 119）', () => {
     expect(me.moveUsed).toBe(60);
   });
 });
+
+describe('装備の職業シナジー：戦闘（DECISIONS 121）', () => {
+  it('聖職者：回復した仲間の手番が早まる', () => {
+    const st = setup(['medic', 'storm'], ['guardian']);
+    st.units[0] = { ...st.units[0], gearMods: { healHaste: 30 } };
+    const b = new Battle(st);
+    const [med, ally] = b.tanks;
+    place(b, 1, med.x + 20);
+    ally.hp = 300;
+    ally.nextTime = med.nextTime + 300;
+    const before = ally.nextTime;
+    detonate(b, med.id, 'repair', ally.x, ally.y - 4);
+    expect(ally.hp).toBeGreaterThan(300);
+    expect(ally.nextTime).toBe(before - 30);
+  });
+});

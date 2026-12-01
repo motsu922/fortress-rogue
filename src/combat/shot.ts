@@ -122,7 +122,7 @@ export function simulateShot(env: PhysicsEnv, initial: Projectile | Projectile[]
       }
     }
     for (const ps of r.passes) {
-      impacts.push({ x: ps.x, y: ps.y, kind: 'tank', tankId: ps.tankId, warhead: ps.projectile.warhead, time: ps.projectile.t, passMult: WEAPONS[ps.projectile.weaponId].pierceUnits?.damageMult ?? 1 });
+      impacts.push({ x: ps.x, y: ps.y, kind: 'tank', tankId: ps.tankId, warhead: ps.projectile.warhead, time: ps.projectile.t, passMult: (WEAPONS[ps.projectile.weaponId].pierceUnits?.damageMult ?? 1) + (env.tanks.find((t) => t.id === ps.projectile.ownerId)?.pierceBonus ?? 0) });
     }
     for (const im of r.impacts) {
       if (recordPath) pathById.get(im.projectile.id)?.push({ x: im.collision.x, y: im.collision.y });

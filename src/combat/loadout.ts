@@ -30,5 +30,28 @@ export function effectiveTankDef(tankId: TankId, pilotId?: PilotId, tankLimitBre
     guideMult: (base.guideMult ?? 1) * (m.guideMult ?? 1),
     aimAssistDeg: (base.aimAssistDeg ?? 0) + (m.aimAssistDeg ?? 0),
     supportMult: (base.supportMult ?? 1) * (m.supportMult ?? 1),
+    // 職業のシナジー：その仕組みを持つキャラにだけ効く（持たないキャラには何も起きない）
+    intercept: base.intercept ? Math.round(base.intercept * (m.interceptMult ?? 1)) : base.intercept,
+    shotHitPad: base.headshotKill ? (base.shotHitPad ?? 0) + (m.shotPadAdd ?? 0) : base.shotHitPad,
+    homing: base.homing ? { ...base.homing, range: Math.round(base.homing.range * (m.homingRangeMult ?? 1)) } : base.homing,
+    markOnHit: base.markOnHit ? { bonus: base.markOnHit.bonus + (m.markBonusAdd ?? 0) } : base.markOnHit,
+    pierceBonus: base.weapons.includes('bullet_pierce') ? (base.pierceBonus ?? 0) + (m.pierceBonusAdd ?? 0) : base.pierceBonus,
+    hitRefundMove: base.hitRefundMove ? base.hitRefundMove + Math.round(m.refundMoveAdd ?? 0) : base.hitRefundMove,
+    healHaste: base.weapons.includes('repair') ? (base.healHaste ?? 0) + Math.round(m.healHaste ?? 0) : base.healHaste,
   };
+}
+
+/** 職業のシナジー効果が、このキャラに効くか（装備の画面で「この職業には効かない」を出す） */
+export function gearKeyActive(k: string, tankId: TankId): boolean {
+  const b = TANKS[tankId];
+  switch (k) {
+    case 'c_guard': return !!b.intercept;
+    case 'c_archer': return !!b.headshotKill;
+    case 'c_mage': return !!b.homing;
+    case 'c_alch': return !!b.markOnHit;
+    case 'c_gun': return b.weapons.includes('bullet_pierce');
+    case 'c_thief': return !!b.hitRefundMove;
+    case 'c_cleric': return b.weapons.includes('repair');
+    default: return true;
+  }
 }
