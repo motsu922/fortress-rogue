@@ -39,7 +39,7 @@ function gachaRng(): Rng {
 }
 
 export class GachaScene extends Phaser.Scene {
-  // はじめは英雄召喚（新しい仲間がいちばん欲しいもの）
+  // 召喚は英雄だけ（装備品は敵のドロップ）
   private banner: BannerId = 'tank';
   private back: { scene: string; data?: object } = { scene: 'Title' };
   private ui!: Phaser.GameObjects.Container;
@@ -54,7 +54,6 @@ export class GachaScene extends Phaser.Scene {
 
   init(data: { back?: { scene: string; data?: object }; banner?: BannerId }) {
     if (data.back) this.back = data.back;
-    if (data.banner) this.banner = data.banner;
     this.overlay = null;
   }
 
@@ -87,27 +86,13 @@ export class GachaScene extends Phaser.Scene {
   private drawUi() {
     const u = this.ui;
     u.removeAll(true);
-    u.add(headerBar(this, '召喚と宝箱', '英雄と装備品を手に入れる'));
+    u.add(headerBar(this, '英雄召喚', '新しい仲間を呼ぶ'));
     u.add(textPX(this, 1256, 6, `${save.coins}`, 18, COLORS.yellow).setOrigin(1, 0));
     u.add(textJP(this, 1256, 34, '所持金貨', 14, COLORS.dim).setOrigin(1, 0));
 
-    // バナー切替タブ
-    (['pilot', 'tank'] as BannerId[]).forEach((b, i) => {
-      const btn = new NeonButton(this, 330 + i * 310, 100, {
-        w: 290,
-        h: 62,
-        label: BANNERS[b].name,
-        sub: BANNERS[b].nameEn,
-        size: 22,
-        accent: b === 'pilot' ? COLORS.magenta : COLORS.cyan,
-        onPress: () => {
-          this.banner = b;
-          this.drawUi();
-        },
-      });
-      btn.setSelected(this.banner === b).setName(`banner-${b}`);
-      u.add(btn);
-    });
+    // 召喚は英雄だけ（装備は敵を倒すと落とす。DECISIONS 130）
+    u.add(textJP(this, 330, 100, BANNERS.tank.name, 30, COLORS.yellow).setOrigin(0, 0.5).setStroke('#1a0e06', 6));
+    u.add(textJP(this, 330 + 160, 104, '装備品は、敵を倒すと落とすことがあります', 16, COLORS.dim).setOrigin(0, 0.5));
     u.add(
       new NeonButton(this, 1090, 100, { w: 260, h: 62, label: '提供割合・天井', size: 20, accent: COLORS.dim, onPress: () => this.openRates() }).setName('gacha-rates'),
     );
@@ -216,7 +201,7 @@ export class GachaScene extends Phaser.Scene {
     c.add(sectionTitle(this, x + 50, y + 230, 'おまけ', 800));
     const lines = [
       '・10連は SR 以上が1枠確定',
-      `・${GACHA.pity} 回引くと SSR 確定（天井）。今の宝箱はあと ${GACHA.pity - save.pity[this.banner]} 回`,
+      `・${GACHA.pity} 回引くと SSR 確定（天井）。今の召喚はあと ${GACHA.pity - save.pity[this.banner]} 回`,
       this.banner === 'tank' ? '・英雄は R=★3・SR=★4・SSR=★5 で仲間に。同じキャラを融合すると覚醒（★6・赤★まで）' : '・同じ装備が出ると限界突破（最大 +4）。それ以降は金貨に変わる',
     ];
     lines.forEach((l, i) => c.add(textJP(this, x + 60, y + 280 + i * 44, l, 22, COLORS.text)));

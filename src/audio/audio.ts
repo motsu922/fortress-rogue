@@ -135,6 +135,15 @@ class AudioEngine {
     this.tone('triangle', 1760, 1760, 0.6, 0.12, 0.24);
     this.noise(0.4, 8000, 0.2, 1, 3000, 'highpass', 0.02);
   }
+  /** 装備のドロップ：光の柱が立つ音（レアほど高く、長く鳴る。0=R 1=SR 2=SSR） */
+  drop(tier: number) {
+    if (!this.ok) return;
+    const base = [660, 784, 988][tier] ?? 660;
+    const notes = [base, base * 1.25, base * 1.5, ...(tier >= 1 ? [base * 2] : []), ...(tier >= 2 ? [base * 2.5, base * 3] : [])];
+    notes.forEach((f, i) => this.tone('triangle', f, f, 0.22, 0.09, i * 0.07));
+    this.tone('sine', base / 2, base / 2, 0.7 + tier * 0.3, 0.1);
+    this.noise(0.5 + tier * 0.2, 6000, 0.12, 1, 2500, 'highpass', 0.05);
+  }
   /** ガチャ演出：カプセル落下 */
   capsule() {
     if (!this.ok) return;

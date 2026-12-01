@@ -138,15 +138,13 @@ async function ownEverything(page: Page, coins = 1500) {
 
 const saveData = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('fortress-rogue.save.v1') ?? 'null'));
 
-test('ガチャ：10連で入手→所持コアが減り、所持データが保存される', async ({ page }) => {
+test('ガチャ：英雄召喚の10連で仲間が増え、金貨が減り、所持データが保存される', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await tapLogical(page, 640, 476); // ガチャ
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Gacha'));
   await page.screenshot({ path: 'e2e/screenshots/gacha.png' });
-  await tapLogical(page, 330, 95); // 装備の宝箱（はじめは英雄召喚が開く）
-  await page.waitForTimeout(300);
   await tapLogical(page, 810, 628); // 10連
   await page.waitForFunction(() => (window as unknown as { __gacha?: any }).__gacha?.overlay?.getByName('gacha-ok'), null, { timeout: 120_000 });
   await page.waitForTimeout(500);
@@ -154,8 +152,7 @@ test('ガチャ：10連で入手→所持コアが減り、所持データが保
   const s = await saveData(page);
   expect(s.coins).toBe(600);
   expect(s.totalPulls).toBe(10);
-  const owned = Object.values(s.pilots as Record<string, number>).reduce((a, b) => a + b, 0);
-  expect(owned).toBe(11); // 初期1 + 10連
+  expect(s.units).toHaveLength(13); // はじめの3人 + 10連（召喚は英雄だけ。装備は敵のドロップ）
   // OK（表示直後のフレームでは反応しないことがあるため、閉じるまで再タップ）
   await expect
     .poll(async () => {

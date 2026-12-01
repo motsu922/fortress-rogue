@@ -9,14 +9,19 @@ import { battleReward } from '../meta/rewards';
 import { persist, save } from '../meta/store';
 import type { BattleConfig } from './services';
 import { COLORS, NeonButton, drawCard, drawRibbon, panel, sparkles, textJP, fadeIn } from './widgets';
-import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
+import { FX_ATLAS, PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
+import { blend } from '../rendering/blend';
+import { claimDrops, DROP_COLOR } from '../meta/drops';
+import type { GearDrop } from '../meta/drops';
+import { gearRarity } from '../meta/gear';
+import { gearIcon } from './gearIcon';
 
 export class ResultScene extends Phaser.Scene {
-  private data0!: { config: BattleConfig; battle: Battle; durationMs: number };
+  private data0!: { config: BattleConfig; battle: Battle; durationMs: number; drops?: GearDrop[] };
   constructor() {
     super('Result');
   }
-  init(data: { config: BattleConfig; battle: Battle; durationMs: number }) {
+  init(data: { config: BattleConfig; battle: Battle; durationMs: number; drops?: GearDrop[] }) {
     this.data0 = data;
   }
   create() {
@@ -94,6 +99,23 @@ export class ResultScene extends Phaser.Scene {
     drawCard(g, 130, 340, 1020, 70, reward > 0 ? 'SSR' : 'plain');
     textJP(this, 150, 362, '獲得金貨', 20, COLORS.yellow);
     textJP(this, 1130, 356, coinText + (reward > 0 ? `　（所持 ${save.coins}）` : ''), 26, reward > 0 ? COLORS.yellow : COLORS.dim).setOrigin(1, 0);
+    // 戦利品：倒した敵が落とした装備（勝ち負けに関わらず拾える）
+    const drops = this.data0.drops ?? [];
+    if (drops.length > 0) {
+      const items = claimDrops(save, config.seed ?? 0, drops);
+      persist();
+      textJP(this, 290, 362, '戦利品', 20, COLORS.yellow);
+      const shown = items.slice(0, 6);
+      shown.forEach((it, i) => {
+        const r = gearRarity(it);
+        const ix = 400 + i * 62;
+        const glow = this.add.image(ix, 375, FX_ATLAS, 'fx_glow').setTint(DROP_COLOR[r]).setBlendMode(blend.glow).setScale(0.55).setAlpha(0.8);
+        this.tweens.add({ targets: glow, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
+        const ic = gearIcon(this, ix, 375, it.id, 54, r).setScale(0.2);
+        this.tweens.add({ targets: ic, scale: 1, delay: 200 + i * 120, duration: 320, ease: 'Back.out' });
+      });
+      if (items.length > shown.length) textJP(this, 400 + shown.length * 62, 362, `+${items.length - shown.length}`, 20, COLORS.text);
+    }
     // 仲間ごとの経験値・レベルアップ
     team.slice(0, 3).forEach((t, i) => {
       const x = 130 + i * 346;
@@ -123,7 +145,7 @@ export class ResultScene extends Phaser.Scene {
     }
     new NeonButton(this, 640, 570, { w: 380, h: 70, label: 'リトライ', sub: 'もう一度戦う', size: 28, accent: COLORS.yellow, onPress: () => this.scene.start('Battle', { config: { ...config, seed: undefined } }) }).setName('retry');
     new NeonButton(this, 330, 650, { w: 260, h: 60, label: '編成へ', size: 22, onPress: () => this.scene.start('Select', { config }) });
-    new NeonButton(this, 640, 650, { w: 260, h: 60, label: 'ガチャ', size: 22, accent: 0xffd84d, onPress: () => this.scene.start('Gacha', { back: { scene: 'Title' } }) }).setName('to-gacha');
+    new NeonButton(this, 640, 650, { w: 260, h: 60, label: '召喚', size: 22, accent: 0xffd84d, onPress: () => this.scene.start('Gacha', { back: { scene: 'Title' } }) }).setName('to-gacha');
     new NeonButton(this, 950, 650, { w: 260, h: 60, label: 'タイトルへ', size: 22, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
     audio.playBgm('title');
     this.input.keyboard?.on('keydown-ENTER', () => this.scene.start('Battle', { config: { ...config, seed: undefined } }));

@@ -126,8 +126,8 @@ export class SelectScene extends Phaser.Scene {
     new NeonButton(this, 795, 676, {
       w: 220,
       h: 62,
-      label: 'ガチャ',
-      sub: '召喚・宝箱',
+      label: '召喚',
+      sub: '新しい仲間',
       size: 22,
       accent: COLORS.yellow,
       onPress: () => this.scene.start('Gacha', { back: { scene: 'Select', data: { mode: this.mode } } }),
@@ -614,7 +614,7 @@ export class SelectScene extends Phaser.Scene {
     c.add(pg);
     const f = gearById(save, this.gearFocus);
     if (!f) {
-      c.add(textJP(this, rx + 200, y + 300, '装備を持っていない\n（装備の宝箱で手に入る）', 20, COLORS.dim, { align: 'center' }).setOrigin(0.5));
+      c.add(textJP(this, rx + 200, y + 300, '装備を持っていない\n（敵を倒すと落とすことがある）', 20, COLORS.dim, { align: 'center' }).setOrigin(0.5));
       return;
     }
     const pl = PILOTS[f.id];

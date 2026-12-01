@@ -61,7 +61,7 @@ export class TitleScene extends Phaser.Scene {
       ['遠征', save.run ? `続きから（深度 ${save.run.depth}）` : '道を選んで進み、ボスを目指す', () => this.scene.start('Expedition')],
       ['自由戦闘', '敵・ステージを選んで1戦', () => this.scene.start('Select', { mode: 'vsAi' })],
       ['練習場', 'かかしで狙いを磨く', () => this.scene.start('Select', { mode: 'practice' })],
-      ['召喚・宝箱', '仲間と装備を手に入れる', () => this.scene.start('Gacha', { back: { scene: 'Title' } })],
+      ['英雄召喚', '新しい仲間を呼ぶ', () => this.scene.start('Gacha', { back: { scene: 'Title' } })],
       ['設定', '音・画質・操作', () => this.scene.start('Settings')],
     ];
     const accents = [0xd060ff, COLORS.cyan, COLORS.yellow, 0xffd84d, COLORS.magenta];

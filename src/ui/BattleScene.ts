@@ -12,6 +12,11 @@ import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS } from '../data/tanks';
 import { ENEMY_DAMAGE } from '../data/difficulty';
 import { unitById } from '../meta/collection';
 import { save } from '../meta/store';
+import { DROP_COLOR, rollDrop } from '../meta/drops';
+import type { GearDrop } from '../meta/drops';
+import { PILOTS } from '../data/pilots';
+import { gearIcon } from './gearIcon';
+import { FONT_JP, css } from './widgets';
 import type { TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import { simulateLeap, slashBox } from '../combat/melee';
@@ -593,6 +598,89 @@ export class BattleScene extends Phaser.Scene {
     const dir = tg.x >= a.x ? 1 : -1;
     const cx = fits ? (minX + maxX) / 2 : a.x + dir * (halfW - 380 / z);
     this.lookAt(cx, (minY + maxY) / 2);
+  }
+
+  // ---------- 装備のドロップ（ディアブロ風の光の柱） ----------
+  /** この戦闘で落ちた装備（結果画面で所持品に加える） */
+  drops: GearDrop[] = [];
+  private tryDrop(t: TankState) {
+    // AI戦のみ（練習・自動観戦は無し）
+    if (this.config.mode !== 'vsAi' || AUTO_PLAYER) return;
+    const terrain = this.battle.terrain;
+    const x = Phaser.Math.Clamp(t.x, 12, terrain.width - 12);
+    let y = Math.min(t.y, terrain.height - 4);
+    // 転落したら、落ちた列の地面（無ければ最後に立っていた高さ）に落とす
+    if (!t.alive && (t.y > terrain.height || t.deathCause === 'fall')) {
+      const g = terrain.firstSolidBelow(Math.floor(x), 0);
+      y = g >= 0 ? g : terrain.height - 40;
+    }
+    const d = rollDrop(this.config.seed ?? 0, t.id, this.config.difficulty, !!this.battle.defOf(t).boss, x, y);
+    if (!d) return;
+    this.drops.push(d);
+    this.time.delayedCall(650, () => this.spawnPillar(d));
+  }
+  /** 縦の光（下が明るく上へ消える）のテクスチャ */
+  private beamTexture(): string {
+    const key = 'drop_beam';
+    if (this.textures.exists(key)) return key;
+    const tex = this.textures.createCanvas(key, 32, 256)!;
+    const ctx = tex.getContext();
+    const v = ctx.createLinearGradient(0, 0, 0, 256);
+    v.addColorStop(0, 'rgba(255,255,255,0)');
+    v.addColorStop(0.55, 'rgba(255,255,255,0.45)');
+    v.addColorStop(1, 'rgba(255,255,255,1)');
+    ctx.fillStyle = v;
+    ctx.fillRect(0, 0, 32, 256);
+    // 横は中心ほど明るく
+    const img = ctx.getImageData(0, 0, 32, 256);
+    for (let yy = 0; yy < 256; yy++)
+      for (let xx = 0; xx < 32; xx++) {
+        const k = 1 - Math.abs(xx - 15.5) / 16;
+        img.data[(yy * 32 + xx) * 4 + 3] *= Math.pow(k, 1.3);
+      }
+    ctx.putImageData(img, 0, 0);
+    tex.refresh();
+    return key;
+  }
+  private spawnPillar(d: GearDrop) {
+    const color = DROP_COLOR[d.rarity];
+    const tier = d.rarity === 'SSR' ? 2 : d.rarity === 'SR' ? 1 : 0;
+    const key = this.beamTexture();
+    const h = 420 + tier * 140;
+    // いちばん外の大きな光・外側の光・色の芯・白い芯・根元の光だまり
+    const halo = this.add.image(d.x, d.y + 2, key).setOrigin(0.5, 1).setDisplaySize(130 + tier * 40, h * 0.75).setTint(color).setBlendMode(blend.glow).setAlpha(0.35).setDepth(28);
+    const outer = this.add.image(d.x, d.y + 2, key).setOrigin(0.5, 1).setDisplaySize(70 + tier * 20, h).setTint(color).setBlendMode(blend.glow).setAlpha(0.8).setDepth(28);
+    const coreTint = this.add.image(d.x, d.y + 2, key).setOrigin(0.5, 1).setDisplaySize(34 + tier * 8, h).setTint(color).setBlendMode(blend.glow).setAlpha(1).setDepth(29);
+    const core = this.add.image(d.x, d.y + 2, key).setOrigin(0.5, 1).setDisplaySize(12 + tier * 4, h * 0.95).setTint(0xffffff).setBlendMode(blend.glow).setAlpha(0.95).setDepth(29);
+    const pool = this.add.image(d.x, d.y, FX_ATLAS, 'fx_glow').setTint(color).setBlendMode(blend.glow).setScale(1.2 + tier * 0.35, 0.4 + tier * 0.1).setDepth(28);
+    // 光が地面から伸びる
+    for (const o of [halo, outer, core, coreTint]) {
+      const full = o.displayHeight;
+      o.displayHeight = 4;
+      this.tweens.add({ targets: o, displayHeight: full, duration: 420, ease: 'Cubic.out' });
+    }
+    this.tweens.add({ targets: [outer, halo], alpha: { from: 0.85, to: 0.4 }, duration: 900 - tier * 150, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    this.tweens.add({ targets: pool, scaleX: pool.scaleX * 1.15, alpha: 0.7, duration: 700, yoyo: true, repeat: -1 });
+    // 装備の絵が跳ねて落ち、その上に名前（レアリティの色）
+    const icon = gearIcon(this, d.x, d.y - 60, d.id, 30, d.rarity).setDepth(34);
+    this.tweens.add({ targets: icon, y: d.y - 14, duration: 520, ease: 'Bounce.out' });
+    const label = this.add.text(d.x, d.y - 40, PILOTS[d.id].name, { fontFamily: FONT_JP, fontSize: '11px', color: css(color) }).setOrigin(0.5, 1).setResolution(4).setStroke('#120a10', 3).setDepth(35).setAlpha(0);
+    this.tweens.add({ targets: label, alpha: 1, delay: 400, duration: 300 });
+    // 光の粒が昇る
+    this.effects.emit({ tex: 'fx_ring', x: d.x, y: d.y - 6, life: 0.6, scale: [0.1, 0.9 + tier * 0.4], alpha: [1, 0], color, additive: true });
+    this.time.addEvent({
+      delay: 160 - tier * 40,
+      loop: true,
+      callback: () => {
+        const r = (Math.random() - 0.5) * (14 + tier * 6);
+        this.effects.emit({ tex: 'fx_shell', x: d.x + r, y: d.y - 4, vx: -r * 0.2, vy: -40 - Math.random() * 40 - tier * 20, life: 1.4 + tier * 0.3, scale: [0.6, 0.15], alpha: [1, 0], color: [0xffffff, color], additive: true, depth: 30 });
+      },
+    });
+    if (tier >= 1) this.shake(4 + tier * 3, 260);
+    if (tier >= 2) services.bg?.flash(0.8);
+    audio.drop(tier);
+    haptic(tier >= 2 ? 'heavy' : 'light');
+    this.popup({ x: d.x, y: d.y - 70, text: d.rarity === 'SSR' ? 'SSR 装備！' : d.rarity === 'SR' ? 'SR 装備！' : '装備を拾った', color, big: tier >= 2 });
   }
 
   /** 地図で指定した場所を見る */
@@ -1385,6 +1473,7 @@ export class BattleScene extends Phaser.Scene {
         this.popup({ x: t.x, y: Math.min(t.y, this.battle.terrain.height) - 50, text: e.cause === 'fall' ? '転落!' : '討伐!', color: 0xff4d6a, big: true });
         this.focus = { x: t.x, y: Math.min(t.y, this.battle.terrain.height - 40) - 30, until: this.time.now + 1200 };
         this.events.emit('destroyed', e);
+        if (t.team !== PLAYER_TEAM) this.tryDrop(t);
         break;
       }
       case 'turnEnd': {
@@ -1405,7 +1494,7 @@ export class BattleScene extends Phaser.Scene {
         haptic(e.result === 'victory' ? 'success' : 'failure');
         this.time.delayedCall(2200 / SIM_SPEED, () => {
           this.scene.stop('Hud');
-          this.scene.start('Result', { config: this.config, battle: this.battle, durationMs: this.endedAt - this.startedAt });
+          this.scene.start('Result', { config: this.config, battle: this.battle, durationMs: this.endedAt - this.startedAt, drops: this.drops });
         });
         break;
       }
