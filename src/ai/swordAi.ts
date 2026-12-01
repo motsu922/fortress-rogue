@@ -8,13 +8,17 @@ import type { Difficulty, TankState } from '../core/types';
 import { inSlash, simulateLeap, slashBox } from '../combat/melee';
 import { WEAPONS } from '../data/weapons';
 import type { WeaponDef, WeaponId } from '../data/weapons';
-import { AI_PROFILES } from './ai';
+import { AI_PROFILES, simulateMove } from './ai';
+import { JUMP_COST_PX } from '../data/balance';
 
 export type SwordStep =
   | { kind: 'slash'; weaponId: WeaponId; facing: 1 | -1 }
   | { kind: 'leap'; weaponId: WeaponId; facing: 1 | -1; angle: number; power: number }
   | { kind: 'guard' }
   | { kind: 'move'; dir: -1 | 1 }
+  | { kind: 'jump'; dir: -1 | 1 }
+  /** 近づけない：飛び道具（盗賊の足止めの罠など）を撃つ。狙いは射撃のAI（planAiAction）に任せる */
+  | { kind: 'shoot' }
   | { kind: 'end' };
 
 /** 近接のわざ（刺突）を持つユニット */
@@ -76,7 +80,15 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
     }
   }
   // 3) 歩いて近づく（ターン制は歩ける距離が残っているときだけ）
-  if (Math.abs(near.x - me.x) > 30 && (b.realtime || def.moveRange - me.moveUsed > 4)) return { kind: 'move', dir: dirTo };
+  const ranged = def.weapons.some((w) => !(WEAPONS[w].melee || WEAPONS[w].leap || WEAPONS[w].guard));
+  if (Math.abs(near.x - me.x) > 30) {
+    const canWalk = b.realtime || def.moveRange - me.moveUsed > 4;
+    const walk = canWalk ? simulateMove(b.terrain, me, dirTo * 24, def) : null;
+    if (walk && walk.moved >= 6) return { kind: 'move', dir: dirTo };
+    // 歩けない（壁・段差・移動力切れ）：飛び道具があれば撃つ。無ければ跳んで越える（跳ぶにも移動力を使う）
+    if (ranged && !b.realtime) return { kind: 'shoot' };
+    if (walk && !def.flying && (b.realtime || def.moveRange - me.moveUsed >= JUMP_COST_PX)) return { kind: 'jump', dir: dirTo };
+  }
   // 4) 届かないなら盾を構えて待つ
   if (guard && !((me.guarding ?? 0) > 0)) return { kind: 'guard' };
   return { kind: 'end' };

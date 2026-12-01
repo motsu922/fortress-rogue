@@ -172,6 +172,21 @@ export class AiController {
         this.cmd({ type: 'move', dir: step.dir });
         this.swordMoveUntil = this.swordClock + 0.6;
         return;
+      case 'shoot': {
+        const plan = planAiAction(b, this.unitId, difficulty, b.aiRng, false);
+        if (plan.shot && plan.shot.expectedDamage > 0) {
+          this.target = plan.shot;
+          this.beginAim();
+          return;
+        }
+        return this.swordEnd();
+      }
+      case 'jump':
+        // 跳ぶ方向へ歩きながら跳ぶ（着地後もそのまま少し歩く）
+        this.cmd({ type: 'move', dir: step.dir });
+        this.cmd({ type: 'jump', dir: step.dir, power: 100 });
+        this.swordMoveUntil = this.swordClock + 0.9;
+        return;
       case 'end':
         return this.swordEnd();
     }
