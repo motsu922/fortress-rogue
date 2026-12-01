@@ -24,6 +24,10 @@ SHEETS: dict[str, list[str]] = {
     'art/source/icons/icons_sheet3.png': ['airstrike', 'quake', 'terrain', 'piercer', 'bullet', 'bullet_pierce', 'island', 'rally'],
     'art/source/icons/icons_sheet4.png': ['repair', 'holy', 'poison', 'snare', 'bulwark', 'guard', 'leap', 'stab'],
     'art/source/icons/icons_sheet5.png': ['normal_cleric', 'thunder', 'ambush'],
+    # 固有スキル（docs/ART_PROMPTS_SKILL_ICONS.md）
+    'art/source/icons/icons_sheet6.png': ['dragon_leap', 'seraph_leap', 'root_arrow', 'thunder_spear', 'frost_bolt', 'moon_thunder', 'decoy', 'crimson_dash'],
+    'art/source/icons/icons_sheet7.png': ['sakura_bless', 'sleep_pollen', 'moon_triple', 'powder_keg', 'time_sand', 'gold_flask', 'triple_shot', 'ricochet'],
+    'art/source/icons/icons_sheet8.png': ['cannon', 'revive', 'dice_shot', 'ally_throw'],
 }
 
 
