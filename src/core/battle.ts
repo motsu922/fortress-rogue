@@ -365,7 +365,7 @@ export class Battle {
     // 狙撃のクリティカル（頭への命中）は一撃必殺（ボスは除く）
     // 弓使い（headshotKill）は矢の全部が、頭に当てれば一撃必殺
     if ((wh.executeOnWeak || this.defOf(owner).headshotKill) && r.hitType === 'weak' && !tdef.boss && target.hp > 0) return { ...r, damage: target.hp };
-    const damage = Math.round(r.damage * taken * this.skillPower(owner, weaponId));
+    const damage = Math.round(r.damage * taken * this.skillPower(owner, weaponId) * this.markMult(owner, target));
     return damage > 0 ? { ...r, damage } : null;
   }
 
@@ -431,11 +431,12 @@ export class Battle {
         break;
       case 'jump': {
         // 地上にいて、移動力が残っているときだけ跳べる（移動力を消費＝ディレイ加算）
-        if (def.flying || !t.grounded || def.moveRange - t.moveUsed < JUMP_COST_PX) return false;
+        const jumpCost = def.freeJump ? 0 : JUMP_COST_PX;
+        if (def.flying || !t.grounded || def.moveRange - t.moveUsed < jumpCost) return false;
         // 移動入力中ならその方向へ、入力が無ければ真上へ跳ぶ。移動入力は保持し、着地後も移動を続ける
         const k = (def.jumpMult ?? 1) * jumpScale(cmd.power);
         const dir = cmd.dir ?? this.moveInput;
-        t.moveUsed += JUMP_COST_PX;
+        t.moveUsed += jumpCost;
         startJump(t, dir === 0 ? t.facing : dir, JUMP_VY * k, dir === 0 ? 0 : JUMP_VX * k);
         this.emit({ type: 'jump', tick: this.tick, unitId: t.id, x: t.x, y: t.y, facing: t.facing });
         break;
@@ -565,7 +566,8 @@ export class Battle {
         // 背後から（相手がこちらに背を向けている）：倍率
         const behind = !!w.melee.backstab && o.facing === t.facing && (o.x - t.x) * t.facing >= 0;
         if (behind) backstabs++;
-        const damage = Math.max(1, Math.round(w.melee.damage * (behind ? w.melee.backstab! : 1) * this.firepowerOf(t) * odef.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id)));
+        const damage = Math.max(1, Math.round(w.melee.damage * (behind ? w.melee.backstab! : 1) * this.firepowerOf(t) * odef.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id) * this.markMult(t, o)));
+        this.consumeMark(t, o);
         o.hp = Math.max(0, o.hp - damage);
         o.stats.damageTaken += damage;
         t.stats.damageDealt += damage;
@@ -581,6 +583,8 @@ export class Battle {
         }
       }
       t.stats.shots++;
+      // 刺して離れる（盗賊）：当たると移動力が戻る（ターン制）
+      if (hits > 0 && def.hitRefundMove && !this.realtime) t.moveUsed = Math.max(0, t.moveUsed - def.hitRefundMove);
       this.emit({ type: 'slash', tick: this.tick, unitId: t.id, weaponId: w.id, x: t.x, y: t.y, facing: t.facing, hits, backstabs, stamina: t.stamina ?? 0 });
     }
     if (!this.realtime) {
@@ -614,7 +618,8 @@ export class Battle {
       const overlapY = t.y >= o.y - od.hitbox.h && t.y - def.hitbox.h <= o.y;
       if (!overlapX || !overlapY) continue;
       t.charging.push(o.id);
-      const damage = Math.max(1, Math.round((w.leap!.damage ?? 0) * this.firepowerOf(t) * od.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id)));
+      const damage = Math.max(1, Math.round((w.leap!.damage ?? 0) * this.firepowerOf(t) * od.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id) * this.markMult(t, o)));
+      this.consumeMark(t, o);
       o.hp = Math.max(0, o.hp - damage);
       o.stats.damageTaken += damage;
       t.stats.damageDealt += damage;
@@ -931,6 +936,7 @@ export class Battle {
       if (!t.alive) continue;
       t.hp = Math.max(0, t.hp - r.damage);
       t.stats.damageTaken += r.damage;
+      if (r.hitType !== 'chain' && r.hitType !== 'poison') this.consumeMark(owner, t);
       if (t.team !== owner.team) {
         owner.stats.damageDealt += r.damage;
         if (r.hitType === 'weak') owner.stats.perfectHits++;
@@ -947,6 +953,11 @@ export class Battle {
       }
       // 状態異常（敵にだけ）
       if (t.team !== owner.team && r.hitType !== 'chain') {
+        const mk = this.defOf(owner).markOnHit;
+        if (mk) {
+          t.mark = { bonus: mk.bonus, sourceId: owner.id, team: owner.team };
+          this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'mark', value: Math.round(mk.bonus * 100), x: t.x, y: t.y });
+        }
         if (wh.poison) {
           t.poison = { turns: wh.poison.turns, damage: wh.poison.damage, sourceId: owner.id };
           this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'poison', value: wh.poison.turns, x: t.x, y: t.y });
@@ -996,6 +1007,15 @@ export class Battle {
       for (const t of this.tanks) {
         if (!t.alive || t.team !== owner.team || !near(t, wh.buff.radius)) continue;
         this.giveBuff(t, owner, 1 + (wh.buff.attack - 1) * k, wh.buff.actions);
+        // 次の手番を早める（自分以外の、手番を待っている味方）
+        if (wh.buff.haste && !this.realtime && t.id !== owner.id) {
+          const now = owner.nextTime; // 今の手番の時刻（撃った本人はまだディレイが足されていない）
+          const cut = Math.min(Math.round(wh.buff.haste * k), Math.max(0, t.nextTime - now));
+          if (cut > 0) {
+            t.nextTime -= cut;
+            this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'haste', value: cut, x: t.x, y: t.y });
+          }
+        }
       }
     }
     if (wh.wall) {
@@ -1006,6 +1026,15 @@ export class Battle {
       const cells = this.terrain.addWall(x, Math.round(y), wh.wall.w, wh.wall.h, avoid);
       this.emit({ type: 'wall', tick: this.tick, x, y, w: wh.wall.w, h: wh.wall.h, cells });
     }
+  }
+
+  /** 弱点の印の倍率：印を付けた本人以外の、同じ陣営の味方の攻撃だけ */
+  markMult(owner: TankState, target: TankState): number {
+    const m = target.mark;
+    return m && m.team === owner.team && m.sourceId !== owner.id ? 1 + m.bonus : 1;
+  }
+  private consumeMark(owner: TankState, target: TankState): void {
+    if (this.markMult(owner, target) > 1) target.mark = undefined;
   }
 
   private giveBuff(t: TankState, source: TankState, attack: number, actions: number): void {
@@ -1073,6 +1102,8 @@ export class Battle {
     t.guarding = 0;
     t.hidden = 0;
     t.hiddenUsed = false;
+    // 自分が付けた弱点の印は、自分の次の手番で消える
+    for (const o of this.tanks) if (o.mark?.sourceId === t.id) o.mark = undefined;
     this.moveInput = 0;
     this.actionFired = false;
     this.phase = 'aiming';

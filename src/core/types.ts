@@ -80,6 +80,8 @@ export interface TankState extends TankBody {
   buff?: { attack: number; actions: number };
   /** 毒（残り手番数・1回のダメージ） */
   poison?: { turns: number; damage: number; sourceId: number };
+  /** 弱点の印（錬金術師）：印を付けた本人以外の味方の次の一撃が (1+bonus) 倍。付けた本人の次の手番で消える */
+  mark?: { bonus: number; sourceId: number; team: number };
   /** 直前の射撃（HUDの前回マーカー用） */
   lastShot?: { angle: number; power: number };
   /** リアルタイム：移動入力（-1/0/1） */
@@ -179,7 +181,7 @@ export type BattleEvent =
   | { type: 'bounce'; tick: number; projId: number; x: number; y: number; weaponId: WeaponId }
   | { type: 'chain'; tick: number; sourceId: number; targetId: number; x: number; y: number; tx: number; ty: number }
   | { type: 'hook'; tick: number; unitId: number; x: number; y: number; ax: number; ay: number; hit: boolean }
-  | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare'; value: number; x: number; y: number }
+  | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare' | 'mark' | 'haste'; value: number; x: number; y: number }
   | { type: 'damage'; tick: number; unitId: number; sourceId: number; amount: number; hitType: HitType; x: number; y: number; hpAfter: number }
   | { type: 'destroyed'; tick: number; unitId: number; cause: 'hp' | 'fall'; x: number; y: number }
   | { type: 'turnEnd'; tick: number; unitId: number; delay: number; nextTime: number; fired: boolean }

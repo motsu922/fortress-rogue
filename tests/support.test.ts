@@ -128,7 +128,7 @@ describe('support roles', () => {
     expect(b.apply({ type: 'jump' })).toBe(false);
   });
 
-  it('cleric regenerates at turn start; the orc chief rallies nearby allies at turn start', () => {
+  it('cleric no longer regenerates at turn start; the orc chief rallies nearby allies at turn start', () => {
     const b = new Battle(setup(['medic', 'orc_chief', 'storm'], ['storm', 'storm', 'storm'], 5));
     const [medic, cmd, storm] = b.tanks;
     medic.hp = 400;
@@ -138,7 +138,7 @@ describe('support roles', () => {
     medic.nextTime = -100;
     cmd.nextTime = -50;
     (b as unknown as { startTurn: (f: boolean) => void }).startTurn(false);
-    expect(medic.hp).toBe(400 + Math.round(medic.maxHp * 0.05));
+    expect(medic.hp).toBe(400); // 聖職者の自然回復は廃止（DECISIONS 119）
     medic.nextTime = 10_000;
     (b as unknown as { startTurn: (f: boolean) => void }).startTurn(false);
     expect(b.activeId).toBe(cmd.id);
@@ -198,4 +198,65 @@ describe('status effects', () => {
     const plan = planAiAction(b, 0, 'hard', new Rng(2), false);
     expect(plan.shot).not.toBeNull();
   }, 30000);
+});
+
+describe('錬金術師の連携（DECISIONS 119）', () => {
+  it('薬瓶を当てた敵に弱点の印：仲間の次の一撃だけ 1.3 倍（錬金術師本人の攻撃には乗らない）', () => {
+    const b = new Battle(setup(['vulcan_titan', 'storm'], ['guardian']));
+    const [alc, archer, foe] = b.tanks;
+    place(b, 2, 600);
+    detonate(b, alc.id, 'normal', foe.x, foe.y - 10);
+    expect(foe.mark?.sourceId).toBe(alc.id);
+    // 本人：倍率なし。仲間：1.3 倍
+    expect(b.markMult(alc, foe)).toBe(1);
+    expect(b.markMult(archer, foe)).toBeCloseTo(1.3);
+    const plain = b.hitFor(archer, foe, foe.x, foe.y - 10, foe.id, WEAPONS.normal.warhead)!.damage;
+    foe.mark = undefined;
+    const base = b.hitFor(archer, foe, foe.x, foe.y - 10, foe.id, WEAPONS.normal.warhead)!.damage;
+    expect(plain).toBe(Math.round(base * 1.3));
+    // 仲間が当てると印は消える
+    foe.mark = { bonus: 0.3, sourceId: alc.id, team: alc.team };
+    const hpBefore = foe.hp;
+    detonate(b, archer.id, 'normal', foe.x, foe.y - 10);
+    expect(foe.hp).toBeLessThan(hpBefore);
+    expect(foe.mark).toBeUndefined();
+  });
+  it('強化薬は仲間の次の手番を早める（ターン制）', () => {
+    const b = new Battle(setup(['vulcan_titan', 'storm'], ['guardian']));
+    const [alc, ally] = b.tanks;
+    place(b, 1, alc.x + 20);
+    ally.nextTime = alc.nextTime + 300;
+    const before = ally.nextTime;
+    detonate(b, alc.id, 'rally', ally.x, ally.y - 4);
+    expect(ally.buff?.attack).toBeGreaterThan(1);
+    expect(ally.nextTime).toBeLessThan(before);
+    expect(ally.nextTime).toBeGreaterThanOrEqual(alc.nextTime);
+  });
+});
+
+describe('盗賊の機動力（DECISIONS 119）', () => {
+  it('跳ぶのに移動力を使わない', () => {
+    const b = new Battle(setup(['phantom'], ['storm']));
+    const me = b.tanks[0];
+    (b as unknown as { activeId: number }).activeId = me.id;
+    (b as unknown as { phase: string }).phase = 'aiming';
+    me.grounded = true;
+    expect(b.apply({ type: 'jump' })).toBe(true);
+    expect(me.moveUsed).toBe(0);
+  });
+  it('刺突が当たると移動力が戻る', () => {
+    const b = new Battle(setup(['phantom'], ['guardian']));
+    const [me, foe] = b.tanks;
+    place(b, 0, 400);
+    place(b, 1, 412);
+    me.facing = 1;
+    (b as unknown as { activeId: number }).activeId = me.id;
+    (b as unknown as { phase: string }).phase = 'aiming';
+    me.moveUsed = 100;
+    me.stamina = 100;
+    b.apply({ type: 'weapon', weaponId: 'stab' });
+    b.apply({ type: 'fire' });
+    expect(foe.hp).toBeLessThan(foe.maxHp);
+    expect(me.moveUsed).toBe(60);
+  });
 });

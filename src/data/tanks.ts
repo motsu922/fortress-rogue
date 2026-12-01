@@ -73,6 +73,12 @@ export interface TankDef {
   headshotKill?: boolean;
   /** 自分の弾の当たり判定を太くする（px）。頭の判定も上と左右に同じだけ広がる */
   shotHitPad?: number;
+  /** 跳ぶのに移動力を使わない（盗賊） */
+  freeJump?: boolean;
+  /** 近接（刺突）が当たると移動力がこれだけ戻る（盗賊の刺して離れる） */
+  hitRefundMove?: number;
+  /** 自分の飛び道具が当たった敵に「弱点の印」：自分以外の味方の次の一撃が (1+bonus) 倍（錬金術師） */
+  markOnHit?: { bonus: number };
   /** 弾が敵へ曲がる（ホーミング）：敵の体の中心まで range px 以内に入ると、毎秒 turnDeg 度まで向きを変える（隕石は除く） */
   homing?: { range: number; turnDeg: number };
   /** ガチャ限定キャラのもとの職業（アイコンなど） */
@@ -615,7 +621,7 @@ const HEROES: TankDef[] = [
     role: '地形破壊・高火力の範囲攻撃',
     description: '炎と星の魔法使い。魔法の弾は敵を追いかけて曲がるので当てやすい。敵の頭上へ放った隕石は、その敵めがけて一直線に落ちる。足は遅い。',
     maxHp: 1000,
-    firepower: 1.2,
+    firepower: 1.1,
     armor: 1,
     craterMult: 1.45,
     moveRange: 60,
@@ -624,8 +630,8 @@ const HEROES: TankDef[] = [
     delayMult: 1.25,
     initiative: 45,
     weapons: ['normal', 'howitzer', 'meteor'],
-    trait: { name: '追尾魔法', text: '魔弾・火球は敵の近くで敵へ曲がる（頭への一撃必殺は無い）・隕石は頭上の敵へまっすぐ落ちる・攻撃 ×1.2・地形を壊す力 ×1.45。歩ける距離が短い' },
-    homing: { range: 120, turnDeg: 150 },
+    trait: { name: '追尾魔法', text: '魔弾・火球は敵の近くで敵へ曲がる（頭への一撃必殺は無い）・隕石は頭上の敵へまっすぐ落ちる・攻撃 ×1.1・地形を壊す力 ×1.45。歩ける距離が短い' },
+    homing: { range: 90, turnDeg: 150 },
     jumpMult: 0.7,
     barrelStyle: 'staff',
     palette: { dark: '#24103a', mid: '#4a2270', light: '#7a40a8', hi: '#e0b0ff', accent: '#c060ff', neon: 0xb070ff },
@@ -645,9 +651,9 @@ const HEROES: TankDef[] = [
     name: '錬金術師',
     nameEn: 'ALCHEMIST',
     role: '支援・浮島生成',
-    description: '錬金術師。強化薬で仲間の攻撃を高め、空中に浮島を作って足場や壁にする。',
+    description: '仲間を活かす錬金術師。薬瓶を当てた敵には「弱点の印」が付き、仲間の次の一撃が1.3倍に。強化薬は仲間の攻撃を高め、次の手番も早める。浮島で足場や壁を作る。',
     maxHp: 1050,
-    firepower: 0.95,
+    firepower: 1,
     armor: 1,
     craterMult: 1.25,
     moveRange: 100,
@@ -656,7 +662,8 @@ const HEROES: TankDef[] = [
     delayMult: 1.05,
     initiative: 30,
     weapons: ['normal', 'rally', 'island'],
-    trait: { name: '錬金', text: '強化薬で周りの仲間の攻撃 ×1.3・浮島で空中に足場を作る' },
+    trait: { name: '調合', text: '薬瓶を当てた敵に「弱点の印」（仲間の次の一撃 ×1.3）・強化薬で周りの仲間の攻撃 ×1.3＋次の手番が早まる・浮島で足場を作る' },
+    markOnHit: { bonus: 0.3 },
     barrelStyle: 'flask',
     palette: { dark: '#3a2414', mid: '#6a4424', light: '#9a6a3a', hi: '#e0c090', accent: '#8aff5a', neon: 0x8aff5a },
     signature: 'island',
@@ -676,7 +683,7 @@ const HEROES: TankDef[] = [
     nameEn: 'MUSKETEER',
     role: '直線射撃',
     description: '長銃の名手。銃弾は相手に向かってほぼ真っ直ぐ飛び、風の影響を受けない。見晴らしの良い場所で強い。',
-    maxHp: 950,
+    maxHp: 1000,
     firepower: 1.05,
     armor: 1,
     craterMult: 0.9,
@@ -706,7 +713,7 @@ const HEROES: TankDef[] = [
     name: '盗賊',
     nameEn: 'THIEF',
     role: '闇討ち',
-    description: '影に紛れる盗賊。闇討ちで敵に体当たりし、そのまま身を隠して次の手番まで攻撃を受けない（攻撃すると姿を現す）。短剣は背後から刺すと1.6倍。打たれ弱い。',
+    description: '影に紛れる盗賊。打たれ弱いが身軽で、跳ぶのに移動力を使わず、刺突が当たると移動力が戻るので「刺して離れる」が得意。足止めの罠で敵の手番を大きく遅らせ、闇討ちの後は身を隠す。背後から刺すと1.6倍。',
     maxHp: 760,
     firepower: 1,
     armor: 1,
@@ -717,7 +724,10 @@ const HEROES: TankDef[] = [
     delayMult: 0.8,
     initiative: 0,
     weapons: ['stab', 'snare', 'ambush'],
-    trait: { name: '隠密', text: '闇討ちの後は次の手番まで攻撃を受けない（攻撃すると解ける）・背後から刺すと1.6倍' },
+    trait: { name: '影走り', text: '跳ぶのに移動力を使わない・フックの消費が半分・刺突が当たると移動力が40戻る（刺して離れる）・闇討ちの後は次の手番まで攻撃を受けない・背後から刺すと1.6倍' },
+    freeJump: true,
+    hookCostMult: 0.5,
+    hitRefundMove: 40,
     stamina: 100,
     moveDelayMult: 0.5,
     jumpMult: 1.35,
@@ -751,8 +761,7 @@ const HEROES: TankDef[] = [
     delayMult: 0.9,
     initiative: 15,
     weapons: ['normal', 'repair', 'holy'],
-    trait: { name: '祈り', text: '自分の手番の開始時にHP +5%' },
-    regen: 0.05,
+    trait: { name: '癒し手', text: '癒しの光で仲間を回復・聖光は広い範囲を焼く（自分は自然回復しない）' },
     jumpMult: 1.1,
     barrelStyle: 'holy',
     palette: { dark: '#8a7a5a', mid: '#e0d8c8', light: '#fff8ea', hi: '#ffffff', accent: '#f0c040', neon: 0xffe080 },

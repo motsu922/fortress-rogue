@@ -32,7 +32,7 @@ const stand = (b: Battle, id: number, x: number, y: number) => {
 describe('職業の個性', () => {
   it('魔法使い：火力と地形破壊が高く、歩ける距離は短い。固有スキルは隕石', () => {
     const m = TANKS.vulcan;
-    expect(m.firepower).toBeGreaterThan(1.1);
+    expect(m.firepower).toBeGreaterThan(1.05);
     expect(m.craterMult).toBeGreaterThan(1.3);
     expect(m.moveRange).toBeLessThan(TANKS.storm.moveRange / 2);
     expect(m.signature).toBe('meteor');

@@ -1228,6 +1228,12 @@ export class BattleScene extends Phaser.Scene {
         if (e.kind === 'poison') {
           this.popup({ x: t.x, y: t.y - 54, text: `毒（${e.value}ターン）`, color: 0x8aff5a });
           this.effects.splitBurst(t.x, t.y - 10, 0x8aff5a);
+        } else if (e.kind === 'mark') {
+          this.popup({ x: t.x, y: t.y - 54, text: `弱点の印（仲間の一撃 +${e.value}%）`, color: 0xff60c0 });
+          this.effects.splitBurst(t.x, t.y - 14, 0xff60c0);
+        } else if (e.kind === 'haste') {
+          this.popup({ x: t.x, y: t.y - 62, text: `手番が早まる -${e.value}`, color: 0x80e0ff });
+          this.effects.splitBurst(t.x, t.y - 8, 0x80e0ff);
         } else {
           this.popup({ x: t.x, y: t.y - 54, text: `足止め +${e.value}`, color: 0xc080ff });
           this.effects.splitBurst(t.x, t.y - 4, 0xc080ff);

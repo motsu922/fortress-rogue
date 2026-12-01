@@ -81,6 +81,17 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   }
   // 3) 歩いて近づく（ターン制は歩ける距離が残っているときだけ）
   const ranged = def.weapons.some((w) => !(WEAPONS[w].melee || WEAPONS[w].leap || WEAPONS[w].guard));
+  // 刺して離れる（盗賊）：もう刺せない（スタミナ切れ）なら近づかない。近くにいれば離れ、遠ければ飛び道具
+  const spent = !!melee && st < (melee.melee?.stamina ?? 0);
+  if (def.hitRefundMove && spent && !b.realtime) {
+    const canWalk = def.moveRange - me.moveUsed > 4;
+    if (Math.abs(near.x - me.x) < 110 && canWalk) {
+      const away = simulateMove(b.terrain, me, -dirTo * 24, def);
+      if (away.ok && away.moved >= 6) return { kind: 'move', dir: -dirTo as 1 | -1 };
+    }
+    if (ranged && !me.hidden) return { kind: 'shoot' };
+    return { kind: 'end' };
+  }
   if (Math.abs(near.x - me.x) > 30) {
     const canWalk = b.realtime || def.moveRange - me.moveUsed > 4;
     const walk = canWalk ? simulateMove(b.terrain, me, dirTo * 24, def) : null;

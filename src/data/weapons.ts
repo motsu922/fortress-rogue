@@ -18,7 +18,8 @@ export interface WarheadDef {
   /** 修理：着弾点から radius 内の味方のHPを回復 */
   heal?: { radius: number; amount: number };
   /** 鼓舞：着弾点から radius 内の味方の攻撃力を actions 回の攻撃の間 attack 倍 */
-  buff?: { radius: number; attack: number; actions: number };
+  /** 強化：半径内の味方の攻撃を attack 倍（actions 回）。haste があれば、まだ行動していない味方の次の手番がその分早まる（ターン制） */
+  buff?: { radius: number; attack: number; actions: number; haste?: number };
   /** 防壁：着弾点に幅 w・高さ h の壁を建てる */
   wall?: { w: number; h: number };
   /** 毒：当たった敵は turns 回の手番の開始時に damage を受ける（毒ではHP1未満にならない） */
@@ -287,14 +288,14 @@ const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'pois
     id: 'rally',
     name: '鼓舞の歌',
     short: 'RALLY',
-    description: '着弾点から80以内の味方の攻撃力を、次の2回の攻撃まで1.3倍にする。',
+    description: '着弾点から80以内の味方の攻撃力を、次の2回の攻撃まで1.3倍にする。ターン制では、その味方の次の手番も早まる。',
     delayKey: 'supportShot',
     behavior: 'standard',
     muzzleSpeed: 500,
     mass: 1,
     gravityScale: 1,
     windFactor: 0.9,
-    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, buff: { radius: 80, attack: 1.3, actions: 2 } },
+    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, buff: { radius: 80, attack: 1.3, actions: 2, haste: 40 } },
     fx: { color: 0xffb030, trailColor: 0xff8a20, explosionScale: 0.5, shake: 0 },
   },
   airstrike: {
@@ -341,7 +342,7 @@ const STATUS: Record<'poison' | 'snare', WeaponDef> = {
     mass: 1,
     gravityScale: 1,
     windFactor: 0.9,
-    warhead: { damage: 150, blastRadius: 30, craterRadius: 12, craterShape: 'circle', rockPower: 0.4, snare: { delay: 90 } },
+    warhead: { damage: 150, blastRadius: 30, craterRadius: 12, craterShape: 'circle', rockPower: 0.4, snare: { delay: 130 } },
     fx: { color: 0xc080ff, trailColor: 0x8040d0, explosionScale: 0.8, shake: 4 },
   },
 };

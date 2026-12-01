@@ -239,6 +239,20 @@ export class TankView {
       g.fillRect(x - 14, y - 2, 5, 4);
       g.fillTriangle(x - 14, y + 2, x - 9, y + 2, x - 11.5, y + 5);
     }
+    if (s.mark) {
+      // 弱点の印（錬金術師）：頭上に赤紫の照準。仲間の次の一撃が強くなる
+      const mx = Math.round(s.x);
+      const my = y - 9;
+      g.lineStyle(1.5, 0x1a0e08, 0.9);
+      g.strokeCircle(mx, my, 4.5);
+      g.lineStyle(1, 0xff60c0, 1);
+      g.strokeCircle(mx, my, 4);
+      g.fillStyle(0xff60c0, 1);
+      g.fillRect(mx - 7, my - 0.5, 3, 1);
+      g.fillRect(mx + 4, my - 0.5, 3, 1);
+      g.fillRect(mx - 0.5, my - 7, 1, 3);
+      g.fillRect(mx - 0.5, my + 4, 1, 3);
+    }
     if (s.buff) {
       // 攻撃強化中：オレンジの▲
       g.fillStyle(0xffb030, 1);

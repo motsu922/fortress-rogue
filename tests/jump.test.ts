@@ -60,7 +60,7 @@ describe('jump', () => {
       stageId: 'highland',
       mode: 'vsAi' as const,
       units: [
-        { tankId: 'phantom' as const, team: 0, controller: 'human' as const, name: 'P' },
+        { tankId: 'storm' as const, team: 0, controller: 'human' as const, name: 'P' },
         { tankId: 'vulcan' as const, team: 1, controller: 'ai' as const, name: 'E' },
       ],
     };
