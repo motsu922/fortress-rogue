@@ -184,3 +184,73 @@ Facing right. Fully transparent background. No text, no glow, no halo light, no 
 - 1キャラ1枚。どのキャラか分かるように送ってください（ファイル名か一言）。
 - 背景が黒や灰色のもやでも大丈夫です。こちらで背景を抜き、コマ分け・大きさ合わせをして入れます。
 - 行のコマ数が多少違っても、コマ番号で指定し直せます。
+
+---
+
+# ガチャのハズレ枠（R）4体
+
+参照画像と並び（6行）は上の9体と同じです。**見た目は少し素朴・地味め**に（レアキャラより装飾を少なく）。
+
+## 見習い兵 トト　→ `rookie_guard`
+
+```
+16-bit pixel art sprite sheet for a 2D fantasy game, exactly the same art style, proportions, outline and shading as the attached reference images.
+Chibi character, 2.5 heads tall, about 140 pixels tall, big expressive eyes, face clearly visible, dark purple-black 1-pixel outline, light from the upper left, 2-3 shading tones, medium saturation, simple and plain design.
+Character: a nervous but brave rookie village guard boy with messy brown hair, a dented oversized iron pot helmet, a patched brown tunic, a small round wooden shield, a short rusty sword, a bandage on the cheek.
+Facing right. Fully transparent background. No text, no glow, no explosions, no motion trails. Frames evenly spaced with empty space between them, feet on the same baseline in every frame.
+6 rows:
+1) 3 frames idle (trembling slightly but standing firm)
+2) 6 frames walk cycle
+3) 4 frames ready pose: crouching behind the small shield, about to charge
+4) 7 frames attack: a desperate forward charge with the sword held out, then back to ready pose
+5) 4 frames hurt (flinching backward, helmet slipping)
+6) 6 frames defeat (staggering, falling, lying on the ground)
+```
+
+## 賭博師 ラッキ　→ `gambler`
+
+```
+16-bit pixel art sprite sheet for a 2D fantasy game, exactly the same art style, proportions, outline and shading as the attached reference images.
+Chibi character, 2.5 heads tall, about 145 pixels tall, big expressive eyes, face clearly visible, dark purple-black 1-pixel outline, light from the upper left, 2-3 shading tones, medium saturation, simple and plain design.
+Character: a cheeky gambler young man with slicked-back dark green hair, a crooked grin, a worn green vest over a white shirt with rolled sleeves, a loose red tie, a small flintlock pistol, two white dice hanging from the belt.
+Facing right. Fully transparent background. No text, no glow, no muzzle flash, no bullets, no motion trails. Frames evenly spaced with empty space between them, feet on the same baseline in every frame.
+6 rows:
+1) 3 frames idle (tossing a die and catching it)
+2) 6 frames walk cycle (a cocky swagger)
+3) 4 frames ready pose: kissing the dice for luck, then aiming the pistol
+4) 7 frames attack: firing the pistol with small recoil, then back to ready pose
+5) 4 frames hurt (flinching backward)
+6) 6 frames defeat (staggering, falling, lying on the ground with dice scattered)
+```
+
+## 見習い魔法使い ポム　→ `apprentice_mage`
+
+```
+16-bit pixel art sprite sheet for a 2D fantasy game, exactly the same art style, proportions, outline and shading as the attached reference images.
+Chibi character, 2.5 heads tall, about 135 pixels tall, big expressive eyes, face clearly visible, dark purple-black 1-pixel outline, light from the upper left, 2-3 shading tones, medium saturation, simple and plain design.
+Character: a clumsy apprentice mage girl with fluffy light-brown hair, round glasses, an oversized floppy brown witch hat that covers her eyebrows, a plain brown robe that is too long, a short crooked wooden wand.
+Facing right. Fully transparent background. No text, no glow, no magic effects, no motion trails. Frames evenly spaced with empty space between them, feet on the same baseline in every frame.
+6 rows:
+1) 3 frames idle (adjusting her glasses)
+2) 6 frames walk cycle (tripping a little on the long robe)
+3) 4 frames ready pose: holding the wand with both hands, concentrating hard with closed eyes
+4) 7 frames attack: thrusting the wand forward with all her might, then back to ready pose
+5) 4 frames hurt (flinching backward, hat falling over her eyes)
+6) 6 frames defeat (staggering, falling, lying on the ground)
+```
+
+## 荷物持ち ゴンザ　→ `porter`
+
+```
+16-bit pixel art sprite sheet for a 2D fantasy game, exactly the same art style, proportions, outline and shading as the attached reference images.
+Chibi character, 2.5 heads tall, about 155 pixels tall, big expressive eyes, face clearly visible, dark purple-black 1-pixel outline, light from the upper left, 2-3 shading tones, medium saturation, simple and plain design.
+Character: a big gentle porter man with a shaved head and a short beard, a kind smile, a sleeveless beige work shirt, thick arms, a huge overloaded backpack piled with bags, pots and a rolled blanket.
+Facing right. Fully transparent background. No text, no glow, no motion trails. Frames evenly spaced with empty space between them, feet on the same baseline in every frame.
+6 rows:
+1) 3 frames idle (shifting the heavy backpack)
+2) 6 frames walk cycle (slow heavy steps)
+3) 4 frames ready pose: crouching and spreading both arms as if to lift something
+4) 7 frames attack: lifting with both arms and throwing something heavy forward in a big overhand arc, then back to ready pose
+5) 4 frames hurt (flinching backward)
+6) 6 frames defeat (staggering, falling forward, lying on the ground under the backpack)
+```
