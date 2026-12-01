@@ -27,7 +27,7 @@ export const GEAR_KEY: Record<GearKey, { label: string; unit: '%' | 'deg' | 'abs
   c_archer: { label: '矢の当たり判定', unit: 'int', sign: '+', cls: '弓使い' },
   c_mage: { label: '追尾の範囲', unit: '%', sign: '+', cls: '魔法使い' },
   c_alch: { label: '弱点の印の倍率', unit: '%', sign: '+', cls: '錬金術師' },
-  c_gun: { label: '貫いた敵へのダメージ', unit: '%', sign: '+', cls: '銃士' },
+  c_gun: { label: '攻撃の待ち時間', unit: '%', sign: '-', cls: '銃士' },
   c_thief: { label: '刺突で戻る移動力', unit: 'int', sign: '+', cls: '盗賊' },
   c_cleric: { label: '回復で仲間の手番を早める', unit: 'int', sign: '+', cls: '聖職者' },
 };
@@ -63,7 +63,7 @@ export const GEAR_SUB: Record<Exclude<GearKey, 'aim' | 'hookCost'>, { min: numbe
   c_archer: { min: 1, max: 3 },
   c_mage: { min: 0.15, max: 0.4 },
   c_alch: { min: 0.08, max: 0.2 },
-  c_gun: { min: 0.08, max: 0.2 },
+  c_gun: { min: 0.03, max: 0.08 },
   c_thief: { min: 15, max: 40 },
   c_cleric: { min: 15, max: 40 },
 };

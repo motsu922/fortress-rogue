@@ -36,14 +36,14 @@ describe('AI', () => {
   it('HARD reliably damages the enemy with the same physics as the player', () => {
     let total = 0;
     let hits = 0;
-    // 長距離（約850px）でもほとんど当てる。照準のわずかな誤差による外れは許容（8発中6発以上）
+    // 長距離（約850px）でもほとんど当てる。照準のわずかな誤差による外れは許容（8発中5発以上。弓使いは1本ずつの矢なので、2本同時の二連射があった頃より外れが出る）
     for (let s = 1; s <= 8; s++) {
       const r = shootOnce(s, 'hard', s);
       total += r.dmg;
       if (r.dmg > 0) hits++;
       expect(r.self).toBe(0);
     }
-    expect(hits).toBeGreaterThanOrEqual(6);
+    expect(hits).toBeGreaterThanOrEqual(5);
     expect(total).toBeGreaterThan(1000);
   }, 30000);
 

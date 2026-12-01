@@ -51,7 +51,7 @@ describe('職業の個性', () => {
     // 400px 進んでも落ちるのはわずか
     const at = calm.find((p) => p.x >= 500)!;
     expect(Math.abs(at.y - 100)).toBeLessThan(12);
-    expect(TANKS.phantom_mirage.weapons).toEqual(['bullet', 'bullet_pierce', 'rail']);
+    expect(TANKS.phantom_mirage.weapons).toEqual(['bullet', 'rail', 'flash_bomb']); // 真っ直ぐの銃撃・狙撃と、山なりの閃光弾（DECISIONS 133）
   });
 
   it('弓使い：拡散矢は大きな的に何本も当たる（多段ヒット）。歩ける距離が長い', () => {

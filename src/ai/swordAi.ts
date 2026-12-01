@@ -84,7 +84,8 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   const leap = leaps.length ? leaps.reduce((x, y) => ((x.leap?.stamina ?? 0) <= (y.leap?.stamina ?? 0) ? x : y)) : null;
   const leapReady = !!leap;
   // 3) 歩いて近づく（ターン制は歩ける距離が残っているときだけ）
-  const ranged = def.weapons.some((w) => !(WEAPONS[w].melee || WEAPONS[w].leap || WEAPONS[w].guard));
+  // 飛び道具（障壁を建てるだけのわざは攻撃にならないので数えない）
+  const ranged = def.weapons.some((w) => !(WEAPONS[w].melee || WEAPONS[w].leap || WEAPONS[w].guard || WEAPONS[w].warhead.wall));
   // 刺して離れる（盗賊）：もう刺せない（スタミナ切れ）なら近づかない。近くにいれば離れ、遠ければ飛び道具
   const spent = !!melee && st < (melee.melee?.stamina ?? 0);
   if (def.hitRefundMove && spent && !b.realtime) {

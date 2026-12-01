@@ -4,7 +4,7 @@ export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' |
   // キャラ固有のわざ（docs/CHARACTER_PLAN.md）
   | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen'
   | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive'
-  | 'dice_shot' | 'ally_throw';
+  | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet';
 /** 破壊力形状。新しい形状は terrain/terrain.ts の carve に追加する。 */
 export type CraterShape = 'circle' | 'drill' | 'wide';
 /** 弾の振る舞い。新武器（貫通・跳弾・重力弾など）は combat/weaponBehaviors.ts に登録して追加する。 */
@@ -166,7 +166,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
 };
 
 // ---------- 機体ごとの専用武器 ----------
-const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw'>, WeaponDef> = {
+const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet'>, WeaponDef> = {
   howitzer: {
     id: 'howitzer',
     name: '火球',
@@ -518,13 +518,27 @@ const CLASS_KIT: Record<'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy
 };
 
 /** キャラ固有のわざ（docs/CHARACTER_PLAN.md。限定キャラだけが持つ） */
-const UNIQUE: Record<'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw', WeaponDef> = {
+const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw', WeaponDef> = {
+  flash_bomb: {
+    id: 'flash_bomb', name: '閃光弾', short: 'FLASH',
+    description: '山なりに投げる閃光弾。弾けた光で範囲の敵の目をくらませ、次の手番を遅らせる。威力は低い。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 500, mass: 1, gravityScale: 1, windFactor: 0.8,
+    warhead: { damage: 110, blastRadius: 46, craterRadius: 8, craterShape: 'circle', rockPower: 0.2, snare: { delay: 70 } },
+    fx: { color: 0xfff6c0, trailColor: 0xffffff, explosionScale: 1.1, shake: 3 },
+  },
+  hex_bullet: {
+    id: 'hex_bullet', name: '呪いの魔弾', short: 'HEX',
+    description: '真っ直ぐ飛ぶ呪いの弾。当たった敵に呪いをかけ、次に受ける一撃を1.35倍にする。風の影響を受けない。',
+    delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 1150, mass: 1, gravityScale: 0.06, windFactor: 0,
+    warhead: { damage: 170, blastRadius: 20, craterRadius: 10, craterShape: 'circle', rockPower: 0.4, vuln: 0.35 },
+    fx: { color: 0xb060ff, trailColor: 0xe0b0ff, explosionScale: 0.7, shake: 4 },
+  },
   dragon_leap: {
     id: 'dragon_leap', name: '竜爪の大地割り', short: 'DRAGON CLAW',
     description: '特攻と同じく体当たりし、着地の衝撃で足元の地面を大きく割る。乗っていた敵は落ちる。',
     delayKey: 'quakeShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
     warhead: NO_WARHEAD,
-    leap: { speed: 440, stamina: 60, cooldown: 1, damage: 200, landCrater: 34 },
+    leap: { speed: 440, stamina: 45, cooldown: 1, damage: 200, landCrater: 34 },
     fx: { color: 0xff6a3a, trailColor: 0xc03020, explosionScale: 1.2, shake: 12 },
   },
   seraph_leap: {

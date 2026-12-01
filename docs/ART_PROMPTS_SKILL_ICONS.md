@@ -95,3 +95,23 @@ A sheet of 4 separate icons in one row, each about 400x400 pixels, with 40 pixel
 | 3 | 4 | ally_throw | 仲間投げ（ゴンザ・ハズレ枠） |
 
 パッシブ（特性）はボタンに出ないのでアイコンは不要です。キャラ詳細でパッシブにもアイコンを付けたくなったら、同じ形で追加の指示文を作ります。
+
+---
+
+## 4枚目（3個・追加：わざ構成の見直しで増えたわざ。DECISIONS 133）
+
+```
+Game UI skill icon sheet, exactly the same style as the attached reference icon sheet: each icon inside an identical ornate gold octagonal frame with small diamond studs, a glowing colored background inside the frame, rich painterly fantasy rendering with bold shapes and strong highlights.
+Each icon is readable at 60 pixels: one clear central subject, high contrast, no tiny details.
+Pure black background outside the frames. No text, no letters, no numbers.
+A sheet of 3 separate icons in one row, each about 400x400 pixels, with 40 pixels of empty black space between them:
+1) a small round iron grenade bouncing off rocky ground with a curved motion trail, orange background
+2) a flash bomb bursting into blinding white light rays and stars, pale yellow background
+3) a purple cursed bullet wrapped in dark violet smoke and a glowing rune, deep purple background
+```
+
+| シート | 番号 | ID | わざ（キャラ） |
+| --- | --- | --- | --- |
+| 4 | 1 | bouncer | 跳ね矢（弓使い）・手榴弾（グレイヴ）・気まぐれ弾（ラッキ） |
+| 4 | 2 | flash_bomb | 閃光弾（銃士）・目くらまし（リリィ） |
+| 4 | 3 | hex_bullet | 呪いの魔弾（ザミエル） |

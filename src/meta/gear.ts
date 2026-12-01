@@ -130,7 +130,7 @@ export function gearMods(g: GearItem): PilotMods {
   if (b.c_archer) m.shotPadAdd = b.c_archer;
   if (b.c_mage) m.homingRangeMult = 1 + b.c_mage;
   if (b.c_alch) m.markBonusAdd = b.c_alch;
-  if (b.c_gun) m.pierceBonusAdd = b.c_gun;
+  if (b.c_gun) m.gunDelayCut = b.c_gun;
   if (b.c_thief) m.refundMoveAdd = b.c_thief;
   if (b.c_cleric) m.healHaste = b.c_cleric;
   return m;
@@ -168,7 +168,7 @@ export function modsSummary(m: PilotMods): string[] {
   if (m.shotPadAdd) out.push(effectText('c_archer', m.shotPadAdd));
   if (m.homingRangeMult) out.push(effectText('c_mage', m.homingRangeMult - 1));
   if (m.markBonusAdd) out.push(effectText('c_alch', m.markBonusAdd));
-  if (m.pierceBonusAdd) out.push(effectText('c_gun', m.pierceBonusAdd));
+  if (m.gunDelayCut) out.push(effectText('c_gun', m.gunDelayCut));
   if (m.refundMoveAdd) out.push(effectText('c_thief', m.refundMoveAdd));
   if (m.healHaste) out.push(effectText('c_cleric', m.healHaste));
   return out;

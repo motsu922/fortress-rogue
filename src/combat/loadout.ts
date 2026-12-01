@@ -20,7 +20,8 @@ export function effectiveTankDef(tankId: TankId, pilotId?: PilotId, tankLimitBre
     ...base,
     maxHp: Math.round(base.maxHp * (m.hpMult ?? 1) * lb * plb),
     firepower: base.firepower * (m.firepowerMult ?? 1) * lb,
-    delayMult: base.delayMult * (m.delayMult ?? 1),
+    // 銃士は職業シナジーで待ち時間がさらに短くなる
+    delayMult: base.delayMult * (m.delayMult ?? 1) * (isGunner(base) ? 1 - (m.gunDelayCut ?? 0) : 1),
     moveRange: Math.round(base.moveRange * (m.moveRangeMult ?? 1)),
     craterMult: base.craterMult * (m.craterMult ?? 1),
     windScale: (base.windScale ?? 1) * (m.windScale ?? 1),
@@ -41,6 +42,9 @@ export function effectiveTankDef(tankId: TankId, pilotId?: PilotId, tankLimitBre
   };
 }
 
+/** 銃士（銃士から派生したキャラも） */
+const isGunner = (d: TankDef) => d.id === 'phantom_mirage' || d.base === 'phantom_mirage';
+
 /** 職業のシナジー効果が、このキャラに効くか（装備の画面で「この職業には効かない」を出す） */
 export function gearKeyActive(k: string, tankId: TankId): boolean {
   const b = TANKS[tankId];
@@ -49,7 +53,7 @@ export function gearKeyActive(k: string, tankId: TankId): boolean {
     case 'c_archer': return !!b.headshotKill;
     case 'c_mage': return !!b.homing;
     case 'c_alch': return !!b.markOnHit;
-    case 'c_gun': return b.weapons.includes('bullet_pierce');
+    case 'c_gun': return isGunner(b);
     case 'c_thief': return !!b.hitRefundMove;
     case 'c_cleric': return b.weapons.includes('repair');
     default: return true;

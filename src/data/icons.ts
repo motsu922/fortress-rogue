@@ -24,12 +24,15 @@ const NORMAL_BY_BASE: Record<string, string> = {
 };
 
 
+/** 専用の絵がまだ無いわざは、近い絵を借りる */
+const ICON_ALIAS: Partial<Record<string, string>> = { bouncer: 'ricochet', flash_bomb: 'holy', hex_bullet: 'poison' };
+
 /** わざのアイコンのテクスチャキー（無ければ undefined） */
 export function weaponIcon(def: TankDef, wid: WeaponId): string | undefined {
   // 基本攻撃：名前に「槍」なら投げ槍、刃物なら投げナイフ、それ以外はもとの職業の絵
   const label = def.weaponNames?.[wid] ?? '';
   const normal = /槍/.test(label) ? 'normal_spear' : /剣|刃|手裏剣|クナイ|短剣/.test(label) ? 'normal_blade' : NORMAL_BY_BASE[def.base ?? def.id];
-  const id = wid === 'normal' ? normal : wid;
+  const id = wid === 'normal' ? normal : HAVE.has(wid) ? wid : ICON_ALIAS[wid];
   return id && HAVE.has(id) ? iconKey(id) : undefined;
 }
 /** 操作ボタンのアイコン（跳ぶ・フック・放つ・待機・交代） */
