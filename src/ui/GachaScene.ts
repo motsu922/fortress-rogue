@@ -39,7 +39,8 @@ function gachaRng(): Rng {
 }
 
 export class GachaScene extends Phaser.Scene {
-  private banner: BannerId = 'pilot';
+  // はじめは英雄召喚（新しい仲間がいちばん欲しいもの）
+  private banner: BannerId = 'tank';
   private back: { scene: string; data?: object } = { scene: 'Title' };
   private ui!: Phaser.GameObjects.Container;
   private overlay: Phaser.GameObjects.Container | null = null;

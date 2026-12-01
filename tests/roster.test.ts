@@ -41,6 +41,7 @@ describe('お試し：全キャラ解放', () => {
     const s = newSave();
     unlockAllHeroes(s);
     for (const t of TANK_LIST) expect(s.tanks[t.id]).toBeGreaterThanOrEqual(1);
-    expect(s.tanks.storm).toBe(3);
+    expect(s.tanks.storm).toBe(1);
+    expect(s.tanks.medic).toBe(1);
   });
 });

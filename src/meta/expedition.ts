@@ -6,6 +6,7 @@
 import { Rng } from '../core/rng';
 import type { Difficulty } from '../core/types';
 import { BLESSINGS, BLESSING_LIST } from '../data/blessings';
+import { TANKS } from '../data/tanks';
 import type { BlessingId } from '../data/blessings';
 import { STAGES } from '../data/stages';
 import type { PilotId, PilotMods } from '../data/pilots';
@@ -157,7 +158,8 @@ export function battleFor(run: RunState, nodeId: number): { difficulty: Difficul
 
 function choicesFor(run: RunState, nodeId: number): BlessingId[] {
   const rng = new Rng((run.seed ^ (nodeId * 7919) ^ 0xb1e55) >>> 0);
-  const pool = BLESSING_LIST.map((b) => b.id);
+  // パーティの誰にも効かない祝福（近接職がいないのにスタミナ等）は出さない
+  const pool = BLESSING_LIST.filter((b) => run.party.some((m) => TANKS[m.tankId] && b.apply(TANKS[m.tankId]) !== TANKS[m.tankId])).map((b) => b.id);
   const out: BlessingId[] = [];
   while (out.length < 3 && pool.length) out.push(pool.splice(rng.int(0, pool.length - 1), 1)[0]);
   return out;
@@ -228,7 +230,8 @@ export function shopItemLabel(it: ShopItem): { name: string; text: string } {
 export function openShop(run: RunState, nodeId: number): RunState {
   const r = enter(run, nodeId);
   const rng = new Rng((run.seed ^ (nodeId * 104729) ^ 0x5409) >>> 0);
-  const pool = BLESSING_LIST.map((b) => b.id);
+  // パーティの誰にも効かない祝福（近接職がいないのにスタミナ等）は出さない
+  const pool = BLESSING_LIST.filter((b) => run.party.some((m) => TANKS[m.tankId] && b.apply(TANKS[m.tankId]) !== TANKS[m.tankId])).map((b) => b.id);
   const bl: BlessingId[] = [];
   while (bl.length < 3) bl.push(pool.splice(rng.int(0, pool.length - 1), 1)[0]);
   const items: ShopItem[] = [

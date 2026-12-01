@@ -16,7 +16,7 @@ export const GACHA = {
   /** 初期所持 */
   startCoins: 1500,
   /** お試し：すべてのキャラクター（ガチャ限定も）を初めから使える（調整中の確認用。false でガチャで集める遊び方に戻る） */
-  unlockAllHeroes: true,
+  unlockAllHeroes: false,
 };
 
 /** 戦闘報酬（AI対戦のみ。練習モードは報酬なし） */

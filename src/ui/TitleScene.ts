@@ -80,6 +80,20 @@ export class TitleScene extends Phaser.Scene {
         },
       }).setName(`menu-${i}`);
     });
+    // はじめての人への道しるべ：最初は遠征、まだ召喚していなければ召喚
+    const badge = (i: number, text: string) => {
+      const y = 276 + i * 64;
+      const b = this.add.container(cx + 300, y);
+      const t = textJP(this, 0, 0, text, 17, 0x2a1606).setOrigin(0.5);
+      const g = this.add.graphics();
+      g.fillStyle(0xffd84d, 1);
+      g.fillRoundedRect(-t.width / 2 - 14, -17, t.width + 28, 34, 10);
+      g.fillTriangle(-t.width / 2 - 14, -8, -t.width / 2 - 28, 0, -t.width / 2 - 14, 8);
+      b.add([g, t]);
+      this.tweens.add({ targets: b, x: cx + 292, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    };
+    if (save.battlesWon === 0 && !save.run) badge(0, 'はじめはここから！');
+    if (save.totalPulls === 0 && save.battlesWon > 0) badge(3, '仲間を呼ぼう');
     textJP(this, 1270, 712, 'Phase 1 試作版 v0.3', 13, COLORS.dim).setOrigin(1, 1);
     textPX(this, 1262, 18, `${save.coins}`, 18, COLORS.yellow).setOrigin(1, 0);
     textJP(this, 1262, 48, '所持金貨', 15, COLORS.dim).setOrigin(1, 0);

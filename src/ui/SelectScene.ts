@@ -140,9 +140,10 @@ export class SelectScene extends Phaser.Scene {
     this.refresh();
   }
 
-  /** 所持キャラ（個体）を並べる：基本の職業 → ガチャ限定（SSR → SR）、同じキャラは星・レベルの高い順 */
+  /** 所持キャラ（個体）を並べる：レアの高い順（SSR → SR → R）、同じキャラは星・レベルの高い順。召喚した強い仲間が1ページ目に来る */
   private buildPages() {
-    const order = [...TANK_LIST.filter((d) => !d.limited), ...TANK_LIST.filter((d) => d.limited && d.rarity === 'SSR'), ...TANK_LIST.filter((d) => d.limited && d.rarity !== 'SSR')].map((d) => d.id);
+    const tier = (r: string) => (r === 'SSR' ? 0 : r === 'SR' ? 1 : 2);
+    const order = [...TANK_LIST].sort((a, b) => tier(a.rarity) - tier(b.rarity)).map((d) => d.id);
     const rank = new Map(order.map((id, i) => [id, i]));
     const list = save.units.filter((u) => rank.has(u.tank)).sort((a, b) => rank.get(a.tank)! - rank.get(b.tank)! || b.stars - a.stars || b.xp - a.xp);
     this.pages = [];

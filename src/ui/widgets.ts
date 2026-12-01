@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { wrapJP } from './wrapJP';
 import { haptic } from '../platform/haptics';
 import { audio } from '../audio/audio';
 
@@ -34,8 +35,13 @@ const MIN_JP = 12;
 const MIN_PX = 8;
 
 export function textJP(scene: Phaser.Scene, x: number, y: number, s: string, size = 20, color = COLORS.text, opts: Phaser.Types.GameObjects.Text.TextStyle = {}) {
-  return scene.add.text(x, y, s, { fontFamily: FONT_JP, fontSize: `${Math.max(MIN_JP, size)}px`, color: css(color), ...opts }).setResolution(2);
+  // 折り返しは禁則処理つき（「。」「、」などを行の頭にしない）
+  const ww = opts.wordWrap;
+  const style = ww?.width && !ww.callback ? { ...opts, wordWrap: { width: ww.width, callback: (t: string, o: Phaser.GameObjects.Text) => wrapJP(t, ww.width!, (x) => o.context.measureText(x).width) } } : opts;
+  return scene.add.text(x, y, s, { fontFamily: FONT_JP, fontSize: `${Math.max(MIN_JP, size)}px`, color: css(color), ...style }).setResolution(2);
 }
+
+
 
 /** 数値・英字ラベル（以前の幅広ピクセル書体の指定サイズに合わせて少し大きく描く） */
 export function textPX(scene: Phaser.Scene, x: number, y: number, s: string, size = 16, color = COLORS.text, opts: Phaser.Types.GameObjects.Text.TextStyle = {}) {

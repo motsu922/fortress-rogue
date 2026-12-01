@@ -14,6 +14,7 @@ import { PILOTS } from '../data/pilots';
 import { fitIcon, setUnitTexture, tankTextureKey, UNIT_SCALE } from '../rendering/sprites';
 import type { BattleScene } from './BattleScene';
 import { services } from './services';
+import { persist, save } from '../meta/store';
 import { settings } from './settings';
 import { COLORS, GOLD, NeonButton, css, diamond, drawBar, drawFrame, drawPill, drawRibbon, gradientRect, openModal, panel, textJP, textPX } from './widgets';
 
@@ -450,6 +451,7 @@ export class HudScene extends Phaser.Scene {
       const allies = this.bs.battle.tanks.filter((u) => u.team === PLAYER_TEAM).length;
       const n = this.bs.battle.defOf(t).name;
       this.banner(allies > 1 ? `${n}（${t.name}）の番` : `${n}の番`, COLORS.yellow, false);
+      if (t.controller === 'human' && this.startCoach()) return;
       if (e.turn <= 3 && t.controller === 'human') {
         const tip = 'わざを選んで右のパッドを引っぱり、離すと発動（中心で離すと取り消し）／敵をタップでターゲット／スワイプで視点';
         const hint = this.add.container(640, 172).setDepth(100);
@@ -461,6 +463,91 @@ export class HudScene extends Phaser.Scene {
       }
     }
     else this.banner(`${this.bs.battle.defOf(t).name}の番`, COLORS.red, false);
+  }
+
+  // ---------- はじめての案内（最初のAI戦の、最初の自分の番に1回だけ） ----------
+  private coachStep = -1;
+  private coachBox: Phaser.GameObjects.Container | null = null;
+  private coachSteps(): { text: string; point?: { x: number; y: number; r?: number }; y?: number; show?: () => void }[] {
+    const b = this.bs.battle;
+    const a = b.active;
+    const foes = b.tanks.filter((t) => t.alive && t.team !== PLAYER_TEAM);
+    const near = a && foes.length ? foes.reduce((p, c) => (Math.abs(c.x - a.x) < Math.abs(p.x - a.x) ? c : p)) : null;
+    return [
+      {
+        text: 'あれが敵（魔物）。交代で1回ずつ攻撃し合い、敵を全員倒せば勝ち。\n画面の外の敵は、端の赤い印と右上の小さな地図でわかる。',
+        show: () => near && this.bs.lookAt(near.x, near.y - 40),
+      },
+      {
+        text: '右下の「スキル」パッドを引っぱると、点線で弾の飛ぶ向きが出る。\n引く向きが角度、引く長さが強さ。指を離すと放つ（真ん中へ戻して離すと取り消し）。',
+        point: { x: 1130, y: 388, r: 88 },
+        show: () => (this.bs.manualPan = null),
+      },
+      {
+        text: '下の札でわざを選ぶ。「待ち」は撃ったあと次の番が来るまでの長さ。\n強いわざほど待ちが長い。左上の「行動順」で、次に誰が動くかがわかる。',
+        point: { x: 100, y: 652, r: 64 },
+      },
+      {
+        text: '上の旗は風。矢や魔法は風に流される。外れたら、角度と強さを少し変えてもう一度。\n左下のパッドで歩ける。さあ、敵を狙って放とう！',
+        point: { x: 640, y: 30 },
+        y: 150,
+      },
+    ];
+  }
+  /** 案内を始める（もう見た・リアルタイム・練習では出さない）。始めたら true */
+  private startCoach(): boolean {
+    if (this.coachStep >= 0 || save.tutorial?.battle || this.bs.realtime || this.bs.config.mode !== 'vsAi') return false;
+    this.coachStep = 0;
+    this.showCoach();
+    return true;
+  }
+  private endCoach() {
+    this.coachBox?.destroy();
+    this.coachBox = null;
+    this.coachStep = 99;
+    this.bs.manualPan = null;
+    save.tutorial = { ...save.tutorial, battle: true };
+    persist();
+  }
+  private showCoach() {
+    this.coachBox?.destroy();
+    const steps = this.coachSteps();
+    const st = steps[this.coachStep];
+    if (!st) return this.endCoach();
+    st.show?.();
+    const c = this.add.container(0, 0).setDepth(120);
+    this.coachBox = c;
+    // 上寄せ（画面の真ん中の敵や自分を隠さない）。左上の行動順・右上の地図の間に収める
+    const W = 660;
+    const x0 = 640 - W / 2;
+    const y0 = st.y ?? 76;
+    const body = textJP(this, 640, y0 + 46, st.text, 19, COLORS.text, { align: 'center', lineSpacing: 8, wordWrap: { width: W - 60, useAdvancedWrap: true } }).setOrigin(0.5, 0);
+    const H = body.height + 120;
+    const g = panel(this, x0, y0, W, H, COLORS.line, 0.95);
+    const head = textJP(this, 640, y0 + 16, `はじめての戦闘（${this.coachStep + 1}/${steps.length}）`, 17, COLORS.yellow).setOrigin(0.5, 0);
+    const last = this.coachStep === steps.length - 1;
+    const next = new NeonButton(this, 640 + 130, y0 + H - 36, { w: 200, h: 48, label: last ? 'はじめる' : '次へ', size: 20, accent: GOLD, onPress: () => {
+      this.coachStep++;
+      this.showCoach();
+    } });
+    const skip = new NeonButton(this, 640 - 150, y0 + H - 36, { w: 150, h: 44, label: 'とばす', size: 16, accent: COLORS.dim, onPress: () => this.endCoach() });
+    c.add([g, head, body, next, skip]);
+    if (st.point) {
+      // 指し示す所：はねる金の矢印と、広がる輪
+      const p = st.point;
+      const below = p.y > y0 + H;
+      const ring = this.add.circle(p.x, p.y, p.r ?? 34).setStrokeStyle(4, GOLD, 1);
+      const ag = this.add.graphics();
+      ag.fillStyle(GOLD, 1);
+      const ay = below ? p.y - (p.r ?? 34) - 26 : p.y + (p.r ?? 34) + 26;
+      if (below) ag.fillTriangle(p.x, ay + 26, p.x - 16, ay, p.x + 16, ay);
+      else ag.fillTriangle(p.x, ay - 26, p.x - 16, ay, p.x + 16, ay);
+      c.add([ring, ag]);
+      this.tweens.add({ targets: ring, scale: 1.25, alpha: 0.2, duration: 900, repeat: -1 });
+      this.tweens.add({ targets: ag, y: below ? -10 : 10, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    c.setAlpha(0);
+    this.tweens.add({ targets: c, alpha: 1, duration: 200 });
   }
 
   /** 短い知らせ（画面上部に一瞬） */
@@ -1139,19 +1226,25 @@ export class HudScene extends Phaser.Scene {
       const inX = s.x >= 0 && s.x <= 1280;
       const inY = s.y >= TOP_H && s.y <= PANEL_Y;
       if (inX && inY) return;
-      const x = Phaser.Math.Clamp(s.x, 30, 1250);
-      const y = Phaser.Math.Clamp(s.y, 130, PANEL_Y - 24);
-      g.fillStyle(color, 0.9);
-      if (s.x < 0) g.fillTriangle(x - 18, y, x - 4, y - 9, x - 4, y + 9);
-      else if (s.x > 1280) g.fillTriangle(x + 18, y, x + 4, y - 9, x + 4, y + 9);
-      else if (s.y < TOP_H) g.fillTriangle(x, y - 66 + 8, x - 9, y - 50, x + 9, y - 50);
-      else g.fillTriangle(x, y + 18, x - 9, y + 4, x + 9, y + 4);
+      // 右上は小さな地図と拡大ボタンがあるので、その下から
+      const x = Phaser.Math.Clamp(s.x, 40, 1240);
+      const y = Phaser.Math.Clamp(s.y, s.x > 1100 ? 262 : 140, PANEL_Y - 30);
+      // 大きめの矢印と、距離を書いた丸い札（新しく始めた人にも目に入るように）
+      g.fillStyle(0x120a10, 0.85);
+      g.fillCircle(s.x < 0 ? x + 6 : s.x > 1280 ? x - 6 : x, y, 19);
+      g.lineStyle(2, color, 0.95);
+      g.strokeCircle(s.x < 0 ? x + 6 : s.x > 1280 ? x - 6 : x, y, 19);
+      g.fillStyle(color, 0.95);
+      if (s.x < 0) g.fillTriangle(x - 38, y, x - 14, y - 14, x - 14, y + 14);
+      else if (s.x > 1280) g.fillTriangle(x + 38, y, x + 14, y - 14, x + 14, y + 14);
+      else if (s.y < TOP_H) g.fillTriangle(x, y - 38, x - 14, y - 16, x + 14, y - 16);
+      else g.fillTriangle(x, y + 38, x - 14, y + 16, x + 14, y + 16);
       let t = this.offscreen[n];
       if (!t) {
-        t = textPX(this, 0, 0, '', 9, color).setOrigin(0.5);
+        t = textPX(this, 0, 0, '', 10, color).setOrigin(0.5);
         this.offscreen.push(t);
       }
-      t.setText(label).setColor(css(color)).setPosition(s.x < 0 ? x + 18 : s.x > 1280 ? x - 18 : x, s.y < TOP_H ? y - 38 : y).setVisible(true);
+      t.setText(label).setColor('#ffffff').setStroke('#120a10', 3).setPosition(s.x < 0 ? x + 6 : s.x > 1280 ? x - 6 : x, y).setVisible(true);
       n++;
     };
     const a = b.active;

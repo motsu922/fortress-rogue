@@ -145,6 +145,8 @@ test('ガチャ：10連で入手→所持コアが減り、所持データが保
   await tapLogical(page, 640, 476); // ガチャ
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Gacha'));
   await page.screenshot({ path: 'e2e/screenshots/gacha.png' });
+  await tapLogical(page, 330, 95); // 装備の宝箱（はじめは英雄召喚が開く）
+  await page.waitForTimeout(300);
   await tapLogical(page, 810, 628); // 10連
   await page.waitForFunction(() => (window as unknown as { __gacha?: any }).__gacha?.overlay?.getByName('gacha-ok'), null, { timeout: 120_000 });
   await page.waitForTimeout(500);

@@ -68,11 +68,10 @@ export class ResultScene extends Phaser.Scene {
       persist();
     }
     const reward = config.mode === 'vsAi' && !auto && !exp ? battleReward(win, config.difficulty, config.enemyCount, s) : 0;
-    if (reward > 0) {
-      save.coins += reward;
-      if (win) save.battlesWon++;
-      persist();
-    }
+    if (reward > 0) save.coins += reward;
+    // 勝った数（遠征の戦闘も数える。タイトルの道しるべに使う）
+    if (config.mode === 'vsAi' && !auto && win) save.battlesWon++;
+    if (reward > 0 || (config.mode === 'vsAi' && !auto && win)) persist();
     // 戦績（小さなカード 3列×2段）
     const stats: [string, string][] = [
       ['与ダメージ', `${s.damageDealt}`],

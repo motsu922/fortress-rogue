@@ -47,6 +47,9 @@ export const initialStars = (tank: TankId): number => INITIAL_STARS[TANKS[tank].
 /** 星の表記：★1〜★6、その上は 赤★1〜赤★6 */
 export const starLabel = (stars: number): string => (stars > GOLD_STAR_MAX ? `赤★${stars - GOLD_STAR_MAX}` : `★${stars}`);
 
+/** はじめの仲間 */
+export const STARTER_TEAM: TankId[] = ['storm', 'vulcan', 'medic'];
+
 /** プレイヤーの所持状況（シリアライズ可能なプレーンオブジェクト） */
 export interface SaveData {
   /** 3台チームの編成 */
@@ -74,15 +77,18 @@ export interface SaveData {
   run?: RunState | null;
   /** 遠征の踏破数（深度の解放） */
   expeditionsCleared?: number;
+  /** はじめての案内を見終えたもの（battle：最初の戦闘の操作説明） */
+  tutorial?: { battle?: boolean };
 }
 
 export function newSave(): SaveData {
-  const units: HeroUnit[] = [0, 1, 2].map((i) => ({ uid: `u${i + 1}`, tank: 'storm' as TankId, xp: 0, stars: initialStars('storm'), skills: {} }));
+  // はじめの3人は職業を分ける（弓使い・魔法使い・聖職者：どれも遠くから撃てて、役割の違いがわかる）
+  const units: HeroUnit[] = STARTER_TEAM.map((tank, i) => ({ uid: `u${i + 1}`, tank, xp: 0, stars: initialStars(tank), skills: {} }));
   return {
     version: 1,
     team: units.map((u, i) => ({ tank: u.tank, pilot: i === 0 ? 'hal' : null, unit: u.uid, gear: i === 0 ? 'g1' : null })),
     coins: GACHA.startCoins,
-    tanks: { storm: 3 },
+    tanks: Object.fromEntries(STARTER_TEAM.map((t) => [t, 1])),
     units,
     nextUid: 4,
     starRule: 2,
@@ -227,6 +233,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     totalPulls: num(r.totalPulls, 0),
     run: sanitizeRun(r.run),
     expeditionsCleared: num(r.expeditionsCleared, 0),
+    tutorial: r.tutorial && typeof r.tutorial === 'object' ? { battle: !!r.tutorial.battle } : undefined,
     battlesWon: num(r.battlesWon, 0),
   };
 }

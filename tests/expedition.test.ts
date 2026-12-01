@@ -188,3 +188,20 @@ describe('出来事', () => {
     expect([50, 150]).toContain(g.gold);
   });
 });
+
+describe('祝福はパーティに効くものだけ', () => {
+  it('近接職のいないパーティには「持久の祝福（スタミナ）」を出さない・騎士がいれば出ることがある', () => {
+    const ranged = ['storm', 'vulcan', 'medic'].map((t) => ({ tankId: t as 'storm', pilotId: null }));
+    const melee = ['guardian', 'vulcan', 'medic'].map((t) => ({ tankId: t as 'storm', pilotId: null }));
+    let seenStamina = false;
+    for (let seed = 1; seed <= 60; seed++) {
+      const r1 = newRun(seed, ranged);
+      const n1 = reachable(r1)[0];
+      expect(applyTreasure(r1, n1).pending!.choices).not.toContain('stamina');
+      const r2 = newRun(seed, melee);
+      if (applyTreasure(r2, reachable(r2)[0]).pending!.choices!.includes('stamina')) seenStamina = true;
+    }
+    expect(seenStamina).toBe(true);
+  });
+});
+
