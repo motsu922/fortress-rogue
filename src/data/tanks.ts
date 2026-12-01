@@ -3,6 +3,7 @@ import type { WeaponId } from './weapons';
 export type ChassisId = 'storm' | 'vulcan' | 'phantom' | 'guardian' | 'medic' | 'commander' | 'striker';
 export type TankId =
   | ChassisId
+  | 'rookie_guard' | 'gambler' | 'apprentice_mage' | 'porter'
   | 'moon_huntress' | 'powder_alchemist' | 'time_alchemist' | 'gold_alchemist' | 'quick_gunner' | 'magic_marksman' | 'cannon_princess' | 'acrobat' | 'saint'
   | 'storm_blaze'
   | 'vulcan_titan'
@@ -110,6 +111,10 @@ export interface TankDef {
   markUses?: number;
   /** フックで着いた直後の刺突の倍率 */
   hookStrike?: number;
+  /** 捨て身の覚悟：HPで倒れると、その場でこの弾頭の大爆発 */
+  selfDestruct?: { damage: number; blastRadius: number; craterRadius: number; craterShape: 'circle'; rockPower: number };
+  /** 溜め魔法：攻撃せずに手番を終えるたび、次の攻撃 +step（最大 max 回） */
+  chargeMagic?: { step: number; max: number };
   /** 跳ぶのに移動力を使わない（盗賊） */
   freeJump?: boolean;
   /** 近接（刺突）が当たると移動力がこれだけ戻る（盗賊の刺して離れる） */
@@ -855,6 +860,10 @@ function limited(baseId: TankId, d: Partial<TankDef> & Pick<TankDef, 'id' | 'nam
   const b = HEROES.find((h) => h.id === baseId)!;
   return { ...b, ...d, chassis: b.chassis, base: baseId, limited: true, ratings: { ...b.ratings, ...d.ratings } };
 }
+/** ガチャのハズレ枠：限定キャラと同じ作り方だが、限定ではない */
+function filler(baseId: TankId, d: Partial<TankDef> & Pick<TankDef, 'id' | 'name' | 'nameEn' | 'rarity' | 'description'>): TankDef {
+  return { ...limited(baseId, { weapons: HEROES.find((h) => h.id === baseId)!.weapons, ...d }), limited: false };
+}
 const LIMITED: TankDef[] = [
   // 限定キャラ：職業ごとに SR 2体・SSR 2体（docs/CHARACTER_PLAN.md）。name は個人名、epithet は二つ名
   // ── 騎士 ──
@@ -991,6 +1000,27 @@ const LIMITED: TankDef[] = [
     maxHp: 1050, weapons: ['normal', 'repair', 'revive'], auraGuard: { radius: 90, mult: 0.85 },
     trait: { name: '聖域', text: '近く（90以内）の仲間（自分以外）が受けるダメージ -15%・復活の祈りは1戦に1回' },
     weaponNames: { normal: '光弾', repair: '癒しの祈り', revive: '復活の祈り' } }),
+  // ── ガチャのハズレ枠（R）：弱いが使い方で化ける。限定ではない（R の枠に混ざる） ──
+  filler('guardian', { id: 'rookie_guard', rarity: 'R', name: 'トト', epithet: '見習い兵', nameEn: 'TOTO', role: '捨て身',
+    description: '村の自警団の新入り。勇気だけは人一倍。打たれ弱いが、倒れるとその場で大爆発する。',
+    maxHp: 700, armor: 1, firepower: 0.8, weapons: ['guard', 'leap'], selfDestruct: { damage: 350, blastRadius: 70, craterRadius: 32, craterShape: 'circle', rockPower: 0.8 },
+    trait: { name: '捨て身の覚悟', text: '倒れると、その場で大爆発（ダメージ350・半径70）・被ダメ半分は無し' },
+    weaponNames: { guard: '木の盾', leap: '捨て身の突撃' } }),
+  filler('phantom_mirage', { id: 'gambler', rarity: 'R', name: 'ラッキ', epithet: '賭博師', nameEn: 'LUCKY', role: '博打',
+    description: '全財産を賭けるのが生きがい。たいてい負ける。運命のサイコロは、6の目なら大物も落とす。',
+    maxHp: 800, firepower: 0.8, weapons: ['bullet', 'dice_shot', 'rail'],
+    trait: { name: '一か八か', text: '運命のサイコロ：ダメージ ×0〜×3.5、6の目なら次の手番がすぐ来る' },
+    weaponNames: { bullet: '小銃', dice_shot: '運命のサイコロ', rail: '大穴狙い' } }),
+  filler('vulcan', { id: 'apprentice_mage', rarity: 'R', name: 'ポム', epithet: '見習い魔法使い', nameEn: 'POM', role: '溜め魔法',
+    description: '呪文をよく噛む。でも魔力の量だけは底なし。攻撃せずに待つほど、次の魔法が大きくなる。',
+    maxHp: 750, firepower: 0.6, chargeMagic: { step: 0.8, max: 3 },
+    trait: { name: '溜め魔法', text: '攻撃せずに手番を終えるたびに次の攻撃 +80%（3回まで＝×3.4）・撃つと元に戻る' },
+    weaponNames: { normal: 'へなちょこ魔弾', howitzer: 'ふくらむ火球', meteor: 'おっきな隕石' } }),
+  filler('vulcan_titan', { id: 'porter', rarity: 'R', name: 'ゴンザ', epithet: '荷物持ち', nameEn: 'GONZA', role: '運搬',
+    description: 'パーティの荷物を全部背負う力持ち。戦いは苦手だが、仲間を担いで好きな所へ投げ込める。',
+    maxHp: 1500, firepower: 0.4, moveRange: 70, weapons: ['normal', 'rally', 'ally_throw'],
+    trait: { name: '力持ち', text: '仲間投げ：すぐそばの仲間を狙った所へ運ぶ・攻撃は苦手（×0.4）' },
+    weaponNames: { normal: '石ころ', rally: '弁当', ally_throw: '仲間投げ' } }),
   // ── 計画の枠の外（残しているキャラ） ──
   limited('guardian', { id: 'shadow_guard', rarity: 'SR', name: '影盾の騎士', nameEn: 'SHADOW GUARD', role: '防御・壁役',
     description: '影の大盾を構える騎士。守りの壁を築き、そばの仲間への攻撃を和らげる。',

@@ -347,4 +347,71 @@ describe('キャラ固有スキル', () => {
     ally.hp = 0; ally.alive = false; ally.deathCause = 'hp';
     expect(b.apply({ type: 'fire' })).toBe(false);
   });
+
+  // ── ガチャのハズレ枠（R）4体 ──
+  it('ハズレ枠は R で、限定ではない。素の性能は基本職より低い', () => {
+    for (const id of ['rookie_guard', 'gambler', 'apprentice_mage', 'porter'] as const) {
+      expect(TANKS[id].rarity).toBe('R');
+      expect(TANKS[id].limited).toBe(false);
+    }
+    expect(TANKS.rookie_guard.maxHp).toBeLessThan(TANKS.guardian.maxHp);
+    expect(TANKS.apprentice_mage.firepower).toBeLessThan(TANKS.vulcan.firepower);
+  });
+
+  it('トト：倒れるとその場で大爆発し、近くの敵を巻き込む', () => {
+    const b = new Battle(setup(['rookie_guard', 'storm'], ['orc_warrior']));
+    const [me, , foe] = b.tanks;
+    place(b, 0, 500);
+    foe.x = me.x + 30;
+    foe.y = me.y;
+    me.hp = 5;
+    detonate(b, foe.id, 'normal', me.x, me.y - 10, me.id);
+    expect(me.alive).toBe(false);
+    expect(foe.hp).toBeLessThan(foe.maxHp - 150);
+  });
+
+  it('ラッキ：サイコロの目でダメージが変わる（決定論的）', () => {
+    const faces = new Set<number>();
+    for (let seed = 1; seed < 40; seed++) {
+      const b = new Battle(setup(['gambler'], ['orc_warrior'], seed));
+      const me = b.tanks[0];
+      turnOf(b, me);
+      b.apply({ type: 'weapon', weaponId: 'dice_shot' });
+      b.apply({ type: 'fire' });
+      const e = b.eventLog.find((x) => x.type === 'status' && x.kind === 'dice');
+      if (e && e.type === 'status') faces.add(e.value);
+    }
+    expect(faces.size).toBeGreaterThanOrEqual(5);
+  });
+
+  it('ポム：撃たずに手番を終えると溜まり、攻撃が上がる（撃つと戻る）', () => {
+    const b = new Battle(setup(['apprentice_mage'], ['orc_warrior']));
+    const me = b.tanks[0];
+    turnOf(b, me);
+    const f0 = b.firepowerOf(me);
+    b.apply({ type: 'endTurn' });
+    for (let i = 0; i < 200 && me.charge === undefined; i++) b.step();
+    expect(me.charge).toBe(1);
+    expect(b.firepowerOf(me)).toBeCloseTo(f0 * 1.8);
+  });
+
+  it('ゴンザ：そばの仲間を投げて、着いた所へ運ぶ（そばにいなければ使えない）', () => {
+    const b = new Battle(setup(['porter', 'phantom'], ['orc_warrior']));
+    const [me, ally] = b.tanks;
+    place(b, 0, 300); place(b, 1, 320);
+    turnOf(b, me);
+    me.facing = 1;
+    b.apply({ type: 'weapon', weaponId: 'ally_throw' });
+    b.apply({ type: 'aim', angle: 45 });
+    b.apply({ type: 'power', power: 70 });
+    expect(b.apply({ type: 'fire' })).toBe(true);
+    for (let i = 0; i < 2000 && b.projectiles.length; i++) b.step();
+    expect(ally.x).toBeGreaterThan(400);
+    // 仲間が遠いと使えない
+    const b2 = new Battle(setup(['porter', 'phantom'], ['orc_warrior']));
+    place(b2, 0, 300); place(b2, 1, 500);
+    turnOf(b2, b2.tanks[0]);
+    b2.apply({ type: 'weapon', weaponId: 'ally_throw' });
+    expect(b2.apply({ type: 'fire' })).toBe(false);
+  });
 });

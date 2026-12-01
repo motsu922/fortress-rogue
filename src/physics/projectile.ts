@@ -34,6 +34,8 @@ export interface Projectile {
   passed?: number[];
   /** このステップで貫いた敵（advanceProjectiles が取り出して空にする） */
   passHits?: { x: number; y: number; tankId: number }[];
+  /** 仲間投げ：運んでいる仲間 */
+  carryId?: number;
 }
 
 /** 衝突判定に必要な戦車の矩形情報（読み取り専用ビュー） */

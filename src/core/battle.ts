@@ -314,7 +314,8 @@ export class Battle {
   firepowerOf(owner: TankState): number {
     const d = this.defOf(owner);
     const moon = d.moonCycle ? 1 + (owner.moon ?? 0) * d.moonCycle.step : 1;
-    return d.firepower * (d.berserk && owner.hp <= owner.maxHp / 2 ? d.berserk : 1) * (owner.buff?.attack ?? 1) * moon * (1 + (owner.frenzy ?? 0));
+    const charge = d.chargeMagic ? 1 + (owner.charge ?? 0) * d.chargeMagic.step : 1;
+    return d.firepower * (d.berserk && owner.hp <= owner.maxHp / 2 ? d.berserk : 1) * (owner.buff?.attack ?? 1) * moon * charge * (1 + (owner.frenzy ?? 0));
   }
 
   /** スキルレベルによる威力・効果の倍率（Lv1 = 1、1段ごとに +SKILL_STEP） */
@@ -471,6 +472,8 @@ export class Battle {
           break;
         }
         if (!t.grounded) return false;
+        // 仲間投げ：すぐそばに仲間がいなければ使えない
+        if (w.carry && !this.carryTarget(t)) return false;
         this.fire(t);
         // 月の満ち欠け：大技を撃ったら、次の手番で新月に戻る
         if (def.moonCycle?.reset.includes(w.id)) t.moonReset = true;
@@ -814,6 +817,22 @@ export class Battle {
     this.actionHitEnemy = false;
     this.phase = 'flight';
     this.emit({ type: 'fire', tick: this.tick, unitId: t.id, weaponId: weapon.id, x: p.x, y: p.y, angle: t.angle, power: t.power, facing: t.facing });
+    // 運命のサイコロ：ダメージの倍率を目で決める（6なら次の手番が早まる）
+    if (weapon.dice) {
+      const face = this.rng.int(1, 6);
+      const mult = [0, 0, 0.5, 1, 1.5, 2.5, 3.5][face];
+      for (const s of shots) s.warhead = { ...s.warhead, damage: Math.round(s.warhead.damage * mult) };
+      this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'dice', value: face, x: t.x, y: t.y });
+      if (face === 6) {
+        t.nextTime -= 150;
+        this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'haste', value: 150, x: t.x, y: t.y });
+      }
+    }
+    // 仲間投げ：運ぶ仲間を弾に乗せる
+    if (weapon.carry) {
+      const ally = this.carryTarget(t);
+      if (ally) shots[0].carryId = ally.id;
+    }
     // 大砲の反動：撃った向きと反対へ跳ねる
     if (weapon.recoil && t.grounded) startJump(t, (-t.facing) as 1 | -1, 70, weapon.recoil);
     for (const s of shots) this.emit({ type: 'projectileSpawn', tick: this.tick, projId: s.id, x: s.x, y: s.y, weaponId: weapon.id, generation: 0 });
@@ -1014,6 +1033,19 @@ export class Battle {
     const owner = this.tanks[p.ownerId];
     const ownerDef = this.defOf(owner);
     const wh = p.warhead;
+    // 仲間投げ：運んだ仲間を着いた所へ移す
+    if (p.carryId !== undefined) {
+      const a = this.tanks[p.carryId];
+      if (a?.alive) {
+        a.x = Math.max(4, Math.min(this.terrain.width - 4, col.x));
+        a.y = col.y;
+        a.vx = 0;
+        a.vy = 0;
+        dropToGround(a, this.terrain);
+        this.emit({ type: 'status', tick: this.tick, unitId: a.id, sourceId: owner.id, kind: 'thrown', value: 1, x: a.x, y: a.y });
+      }
+      return;
+    }
     // 爆薬樽：その場に置くだけ（爆発しない）
     if (wh.keg) {
       const k = { id: this.kegSeq++, x: col.x, y: col.kind === 'tank' ? this.tanks[col.tankId].y : col.y, ownerId: owner.id, blast: wh.keg };
@@ -1342,6 +1374,28 @@ export class Battle {
       if (a && a.team !== t.team) a.stats.kills++;
     }
     this.emit({ type: 'destroyed', tick: this.tick, unitId: t.id, cause, x: t.x, y: t.y });
+    // 捨て身の覚悟：HPで倒れると、その場で大爆発（倒した後の爆風で敵を巻き込む）
+    const sd = this.defOf(t).selfDestruct;
+    if (cause === 'hp' && sd) {
+      this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'selfDestruct', value: sd.damage, x: t.x, y: t.y });
+      const p: Projectile = { id: -1000 - t.id, ownerId: t.id, weaponId: 'powder_keg', generation: 1, x: t.x, y: t.y - 8, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: sd, alive: false };
+      this.resolveImpact(p, { kind: 'terrain', x: t.x, y: t.y - 8, prevX: t.x, prevY: t.y - 9 });
+    }
+  }
+
+  /** 仲間投げで運べる仲間（すぐそば 40 以内の、生きている仲間。いちばん近い1人） */
+  carryTarget(t: TankState): TankState | null {
+    let best: TankState | null = null;
+    let bd = 40;
+    for (const o of this.tanks) {
+      if (!o.alive || o.team !== t.team || o.id === t.id) continue;
+      const d = Math.hypot(o.x - t.x, o.y - t.y);
+      if (d <= bd) {
+        bd = d;
+        best = o;
+      }
+    }
+    return best;
   }
 
   private finishAction(): void {
@@ -1349,6 +1403,15 @@ export class Battle {
     if (t) {
       const delay = this.delayFor(t, this.actionFired);
       t.nextTime += delay;
+      // 溜め魔法：撃てば元に戻り、撃たずに終えると溜まる
+      const cm = this.defOf(t).chargeMagic;
+      if (cm) {
+        if (this.actionFired) t.charge = 0;
+        else if ((t.charge ?? 0) < cm.max) {
+          t.charge = (t.charge ?? 0) + 1;
+          this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'charge', value: t.charge, x: t.x, y: t.y });
+        }
+      }
       // 攻撃強化は射撃するたびに1回分消費
       if (this.actionFired && t.buff && --t.buff.actions <= 0) t.buff = undefined;
       t.lastActSeq = ++this.actSeq;

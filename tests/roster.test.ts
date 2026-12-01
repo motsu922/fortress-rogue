@@ -5,7 +5,7 @@ import { sanitizeSave } from '../src/meta/collection';
 
 describe('7-class roster', () => {
   it('offers the eight reference classes in order, (the swordsman was merged into the knight)', () => {
-    expect(TANK_LIST.filter((t) => !t.limited).map((t) => t.name)).toEqual(['騎士', '弓使い', '魔法使い', '錬金術師', '銃士', '盗賊', '聖職者']);
+    expect(TANK_LIST.filter((t) => !t.limited && !t.epithet).map((t) => t.name)).toEqual(['騎士', '弓使い', '魔法使い', '錬金術師', '銃士', '盗賊', '聖職者']);
     expect(TANKS.commander.retired).toBe(true);
     expect(TANKS.abyss_summoner.retired).toBe(true);
     expect(poolOf('tank').map((e) => e.id).sort()).toEqual(TANK_LIST.map((t) => t.id).sort());

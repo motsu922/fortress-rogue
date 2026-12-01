@@ -1267,6 +1267,18 @@ export class BattleScene extends Phaser.Scene {
         } else if (e.kind === 'mark') {
           this.popup({ x: t.x, y: t.y - 54, text: `弱点の印（仲間の一撃 +${e.value}%）`, color: 0xff60c0 });
           this.effects.splitBurst(t.x, t.y - 14, 0xff60c0);
+        } else if (e.kind === 'dice') {
+          const msg = ['', '1…ハズレ', '2', '3', '4', '5！', '6！大当たり！'][e.value] ?? '';
+          this.popup({ x: t.x, y: t.y - 58, text: `サイコロ ${msg}`, color: e.value >= 5 ? 0xffe060 : e.value <= 1 ? 0x9a9a9a : 0x9aff9a, big: e.value === 6 });
+          this.effects.splitBurst(t.x, t.y - 20, 0x9aff9a);
+        } else if (e.kind === 'charge') {
+          this.popup({ x: t.x, y: t.y - 54, text: `魔力を溜めた（${e.value}段）`, color: 0xc0a0ff });
+          this.effects.splitBurst(t.x, t.y - 14, 0xc0a0ff);
+        } else if (e.kind === 'thrown') {
+          this.popup({ x: t.x, y: t.y - 50, text: '投げ込んだ！', color: 0xffd8a0 });
+          this.effects.dust(t.x, t.y, 1);
+        } else if (e.kind === 'selfDestruct') {
+          this.popup({ x: t.x, y: t.y - 60, text: '捨て身の大爆発！', color: 0xff6030, big: true });
         } else if (e.kind === 'burn') {
           this.popup({ x: t.x, y: t.y - 54, text: `炎上（${e.value}ターン）`, color: 0xff7040 });
           this.effects.splitBurst(t.x, t.y - 10, 0xff7040);

@@ -3,7 +3,8 @@ import type { DelayKey } from './delays';
 export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double' | 'bulwark' | 'repair' | 'rally' | 'airstrike' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy'
   // キャラ固有のわざ（docs/CHARACTER_PLAN.md）
   | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen'
-  | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive';
+  | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive'
+  | 'dice_shot' | 'ally_throw';
 /** 破壊力形状。新しい形状は terrain/terrain.ts の carve に追加する。 */
 export type CraterShape = 'circle' | 'drill' | 'wide';
 /** 弾の振る舞い。新武器（貫通・跳弾・重力弾など）は combat/weaponBehaviors.ts に登録して追加する。 */
@@ -98,6 +99,10 @@ export interface WeaponDef {
   recoil?: number;
   /** 復活の祈り：倒れた仲間をこの割合のHPで起こす（1戦に1回、構えと同じく弾を撃たない） */
   revive?: number;
+  /** 運命のサイコロ：撃つたびにダメージが ×0〜×3.5（1〜6の目）。6なら次の手番が早まる */
+  dice?: boolean;
+  /** 仲間投げ：すぐそばの仲間を弾の代わりに投げ、着弾点へ運ぶ */
+  carry?: boolean;
   /** 盾を構える（騎士）：次の自分の手番まで受けるダメージを mult 倍 */
   guard?: { mult: number; cooldown: number; seconds: number };
   /** 近接（剣士）：目の前（reach px）の敵を斬る。スタミナ stamina を使い、cooldown 秒おきに振れる */
@@ -161,7 +166,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
 };
 
 // ---------- 機体ごとの専用武器 ----------
-const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive'>, WeaponDef> = {
+const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw'>, WeaponDef> = {
   howitzer: {
     id: 'howitzer',
     name: '火球',
@@ -513,7 +518,7 @@ const CLASS_KIT: Record<'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy
 };
 
 /** キャラ固有のわざ（docs/CHARACTER_PLAN.md。限定キャラだけが持つ） */
-const UNIQUE: Record<'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive', WeaponDef> = {
+const UNIQUE: Record<'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw', WeaponDef> = {
   dragon_leap: {
     id: 'dragon_leap', name: '竜爪の大地割り', short: 'DRAGON CLAW',
     description: '特攻と同じく体当たりし、着地の衝撃で足元の地面を大きく割る。乗っていた敵は落ちる。',
@@ -643,6 +648,22 @@ const UNIQUE: Record<'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spe
     guard: { mult: 1, cooldown: 0.5, seconds: 1 },
     revive: 0.3,
     fx: { color: 0xfff0c0, trailColor: 0xffe080, explosionScale: 0, shake: 0 },
+  },
+  dice_shot: {
+    id: 'dice_shot', name: '運命のサイコロ', short: 'DICE SHOT',
+    description: '撃つたびにサイコロを振る。ダメージは目しだい（1:×0 2:×0.5 3:×1 4:×1.5 5:×2.5 6:×3.5）。6の目なら次の手番がすぐ来る。',
+    delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 1150, mass: 1, gravityScale: 0.06, windFactor: 0,
+    dice: true,
+    warhead: { damage: 200, blastRadius: 22, craterRadius: 12, craterShape: 'circle', rockPower: 0.4 },
+    fx: { color: 0x80ff80, trailColor: 0xffffff, explosionScale: 0.7, shake: 5 },
+  },
+  ally_throw: {
+    id: 'ally_throw', name: '仲間投げ', short: 'ALLY THROW',
+    description: 'すぐそば（40以内）の仲間を担いで投げる。仲間は着いた所へ移る（着地のダメージなし）。そばに仲間がいないと使えない。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
+    carry: true,
+    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0 },
+    fx: { color: 0xd8b080, trailColor: 0xffffff, explosionScale: 0, shake: 2 },
   },
   sleep_pollen: {
     id: 'sleep_pollen', name: '眠りの花粉', short: 'SLEEP POLLEN',

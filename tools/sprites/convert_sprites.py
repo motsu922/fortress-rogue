@@ -1090,6 +1090,51 @@ MONSTER_SHEETS = [
                      'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4])},
         }],
     },
+    # ガチャのハズレ枠（R）4体（docs/CHARACTER_PLAN.md）
+    {
+        'file': 'rookie_guard_v7.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'rookie_guard', 'file': 'rookie_guard.png', 'name': '見習い兵 トト', 'target': {'h': 33},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'gambler_v7.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'gambler', 'file': 'gambler.png', 'name': '賭博師 ラッキ', 'target': {'h': 35},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'apprentice_mage_v7.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'apprentice_mage', 'file': 'apprentice_mage.png', 'name': '見習い魔法使い ポム', 'target': {'h': 32},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'porter_v7.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'porter', 'file': 'porter.png', 'name': '荷物持ち ゴンザ', 'target': {'h': 37},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
     # 統一版（第4版）の基本職：1体1枚・6行（待機4｜移動6｜構え4｜発動8｜被弾3｜撃破5）。docs/ART_PROMPTS_V4.md の指示文で作ったもの
     {
         'file': 'knight_v4.png',

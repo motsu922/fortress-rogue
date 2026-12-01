@@ -66,6 +66,14 @@ export class AiController {
           this.thinking = false;
           return;
         }
+        // 溜め魔法：2段溜まるまでは撃たずに待つ（敵がすぐそばにいる時は撃つ）
+        const cmg = b.defOf(me).chargeMagic;
+        if (cmg && (me.charge ?? 0) < 2 && !b.tanks.some((o) => o.alive && o.team !== me.team && Math.abs(o.x - me.x) < 90)) {
+          this.stage = 'done';
+          this.thinking = false;
+          this.cmd({ type: 'endTurn' });
+          return;
+        }
         // 復活の祈り：倒れた仲間がいれば先に起こす（手番は終わらない）
         const md = b.defOf(me);
         if (md.weapons.includes('revive') && !me.reviveUsed && b.tanks.some((o) => !o.alive && o.team === me.team && o.deathCause === 'hp')) {
