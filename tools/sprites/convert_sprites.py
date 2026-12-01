@@ -1565,6 +1565,27 @@ EFFECTS = {
     'ice': {'file': 'fx_ice.png', 'ground': True, 'name': '氷の結晶'},
     'poison': {'file': 'fx_poison.png', 'ground': True, 'name': '毒'},
     'holy': {'file': 'fx_holy.png', 'ground': True, 'name': '聖なる光'},
+    # 固有スキル（tools/sprites/import_fx_sheet.py で一覧シートから切り出したもの）
+    'lightning': {'file': 'fx2/fx_lightning.png', 'ground': True, 'name': '雷の連鎖'},
+    'moon': {'file': 'fx2/fx_moon.png', 'ground': False, 'name': '月の雷'},
+    'frost': {'file': 'fx2/fx_frost.png', 'ground': True, 'name': '氷結'},
+    'gold': {'file': 'fx2/fx_gold.png', 'ground': True, 'name': '黄金錬成'},
+    'meteor': {'file': 'fx2/fx_meteor.png', 'ground': True, 'name': '隕石の大爆発'},
+    'keg': {'file': 'fx2/fx_keg.png', 'ground': True, 'name': '爆薬樽の大爆発'},
+    'cannon': {'file': 'fx2/fx_cannon.png', 'ground': True, 'name': '砲弾の爆発'},
+    'spark': {'file': 'fx2/fx_spark.png', 'ground': True, 'name': '跳弾の火花'},
+    'crack': {'file': 'fx2/fx_crack.png', 'ground': True, 'name': '大地割り'},
+    'shadow_bind': {'file': 'fx2/fx_shadow_bind.png', 'ground': True, 'name': '影縫い'},
+    'sleep': {'file': 'fx2/fx_sleep.png', 'ground': False, 'name': '眠りの花粉'},
+    'sakura': {'file': 'fx2/fx_sakura.png', 'ground': True, 'name': '桜吹雪'},
+    'time': {'file': 'fx2/fx_time.png', 'ground': False, 'name': '時の砂'},
+    'revive': {'file': 'fx2/fx_revive.png', 'ground': True, 'name': '復活の光'},
+    'ward': {'file': 'fx2/fx_ward.png', 'ground': False, 'name': '守りの羽'},
+    'decoy': {'file': 'fx2/fx_decoy.png', 'ground': True, 'name': '影分身'},
+    'burn': {'file': 'fx2/fx_burn.png', 'ground': True, 'name': '炎上'},
+    'regen': {'file': 'fx2/fx_regen.png', 'ground': True, 'name': '花の再生'},
+    'slash': {'file': 'fx2/fx_slash.png', 'ground': False, 'name': '紅の斬撃'},
+    'dice': {'file': 'fx2/fx_dice.png', 'ground': True, 'name': 'サイコロ'},
 }
 FX_FRAMES = 8
 FX_DOWNSCALE = 0.5  # 原画を半分にする（エフェクトはなめらかな縮小・半透明のままでよい）

@@ -526,6 +526,14 @@ export class BattleScene extends Phaser.Scene {
   private fxFor(weaponId: WeaponId, ownerId: number): string {
     const owner = this.battle.tanks[ownerId];
     const proj = owner ? this.battle.defOf(owner).projectile : undefined;
+    // 固有スキルの専用エフェクト（届いていなければ下の汎用のものになる）
+    const unique: Partial<Record<WeaponId, string>> = {
+      meteor: 'meteor', airstrike: 'meteor', powder_keg: 'keg', cannon: 'cannon', ricochet: 'spark', triple_shot: 'spark', dice_shot: 'dice',
+      thunder: 'lightning', thunder_spear: 'lightning', moon_thunder: 'moon', frost_bolt: 'frost', gold_flask: 'gold', root_arrow: 'shadow_bind',
+      sleep_pollen: 'sleep', dragon_leap: 'crack', quake: 'crack', time_sand: 'time', sakura_bless: 'sakura',
+    };
+    const u = unique[weaponId];
+    if (u && effectSheet(u)) return u;
     if (weaponId === 'poison') return 'poison';
     if (weaponId === 'repair' || weaponId === 'rally') return 'holy';
     if (weaponId === 'terrain' || weaponId === 'quake') return 'dirt';
@@ -670,7 +678,8 @@ export class BattleScene extends Phaser.Scene {
       const style = this.battle.defOf(this.battle.tanks[p.ownerId]).projectile ?? 'orb';
       if (!v) {
         // 矢・刃・斧・岩・爆弾・羽根はドット絵、魔法は光球（分裂した子弾は小さな光）
-        const ext = p.generation === 0 ? projectileImage(style) : null;
+        // 固有スキルの弾は専用の絵（あれば）、無ければ職業の弾の絵
+        const ext = p.generation === 0 ? projectileImage(p.weaponId) ?? projectileImage(style) : null;
         const core = ext
           ? this.add.image(p.x, p.y, ext.key).setDepth(32).setScale(ext.scale)
           : style !== 'orb' && p.generation === 0
@@ -1199,6 +1208,7 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'revive': {
         const t = this.tank(e.unitId);
+        this.playFx('revive', t.x, t.y, 56);
         this.popup({ x: t.x, y: t.y - 50, text: `復活！（HP ${e.hp}）`, color: 0xfff0a0, big: true });
         this.effects.splitBurst(t.x, t.y - 12, 0xfff0a0);
         this.effects.splitBurst(t.x, t.y - 24, 0xffffff);
@@ -1237,6 +1247,7 @@ export class BattleScene extends Phaser.Scene {
         const t = this.tank(e.unitId);
         this.views[e.unitId].fire(false);
         this.effects.slash(t.x, t.y, e.facing, WEAPONS[e.weaponId].melee?.reach ?? 40, e.hits > 0);
+        if (e.hits > 0) this.playFx('slash', t.x + e.facing * 18, t.y - 14, 48);
         if (e.backstabs > 0) this.popup({ x: t.x + e.facing * 24, y: t.y - 60, text: '背後から!', color: 0xff6070, big: true });
         audio.slash(e.hits > 0);
         if (e.hits > 0) {
@@ -1255,12 +1266,22 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'bounce': {
         this.effects.bounce(e.x, e.y, WEAPONS[e.weaponId].fx.color);
+        this.playFx('spark', e.x, e.y + 4, 30);
         audio.hit();
         this.shake(3, 100);
         break;
       }
       case 'status': {
         const t = this.tank(e.unitId);
+        {
+          // 状態の専用エフェクト（地面型は足元、中心型は体の真ん中）
+          const fx: Partial<Record<string, [string, number, number]>> = {
+            burn: ['burn', 0, 34], regen: ['regen', 0, 40], ward: ['ward', -14, 44], decoy: ['decoy', 0, 46], sleep: ['sleep', -16, 44],
+            haste: ['time', -14, 40], root: ['shadow_bind', 0, 44], vuln: ['frost', 0, 40], cleanse: ['sakura', 0, 44], dice: ['dice', 0, 36],
+          };
+          const f = fx[e.kind];
+          if (f) this.playFx(f[0], t.x, t.y + f[1], f[2]);
+        }
         if (e.kind === 'poison') {
           this.popup({ x: t.x, y: t.y - 54, text: `毒（${e.value}ターン）`, color: 0x8aff5a });
           this.effects.splitBurst(t.x, t.y - 10, 0x8aff5a);
@@ -1316,6 +1337,7 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'chain': {
         this.effects.lightning(e.x, e.y, e.tx, e.ty, 0xb0a0ff);
+        this.playFx(WEAPONS[this.tank(e.sourceId)?.weaponId ?? 'thunder']?.id === 'moon_thunder' ? 'moon' : 'lightning', e.tx, e.ty + 8, 46);
         services.bg?.flash(0.6);
         audio.split();
         break;

@@ -2743,6 +2743,38 @@
     "orb": {
       "file": "proj_orb.png",
       "scale": 0.5
+    },
+    "thunder_spear": {
+      "file": "proj_thunder_spear.png",
+      "scale": 0.5
+    },
+    "powder_keg": {
+      "file": "proj_powder_keg.png",
+      "scale": 0.5
+    },
+    "cannon": {
+      "file": "proj_cannon.png",
+      "scale": 0.5
+    },
+    "time_sand": {
+      "file": "proj_time_sand.png",
+      "scale": 0.5
+    },
+    "gold_flask": {
+      "file": "proj_gold_flask.png",
+      "scale": 0.5
+    },
+    "moon_triple": {
+      "file": "proj_moon_triple.png",
+      "scale": 0.5
+    },
+    "root_arrow": {
+      "file": "proj_root_arrow.png",
+      "scale": 0.5
+    },
+    "dice_shot": {
+      "file": "proj_dice_shot.png",
+      "scale": 0.5
     }
   },
   "unused": {
@@ -2914,6 +2946,206 @@
       "fps": 18,
       "anchorY": 1.0,
       "contentWidth": 140,
+      "ground": true
+    },
+    "lightning": {
+      "file": "fx_lightning.png",
+      "frameWidth": 68,
+      "frameHeight": 24,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 1.0,
+      "contentWidth": 67,
+      "ground": true
+    },
+    "moon": {
+      "file": "fx_moon.png",
+      "frameWidth": 80,
+      "frameHeight": 23,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 0.4783,
+      "contentWidth": 79,
+      "ground": false
+    },
+    "frost": {
+      "file": "fx_frost.png",
+      "frameWidth": 79,
+      "frameHeight": 24,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 1.0,
+      "contentWidth": 77,
+      "ground": true
+    },
+    "gold": {
+      "file": "fx_gold.png",
+      "frameWidth": 82,
+      "frameHeight": 26,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 1.0,
+      "contentWidth": 79,
+      "ground": true
+    },
+    "meteor": {
+      "file": "fx_meteor.png",
+      "frameWidth": 76,
+      "frameHeight": 26,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 1.0,
+      "contentWidth": 76,
+      "ground": true
+    },
+    "keg": {
+      "file": "fx_keg.png",
+      "frameWidth": 76,
+      "frameHeight": 26,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 1.0,
+      "contentWidth": 75,
+      "ground": true
+    },
+    "cannon": {
+      "file": "fx_cannon.png",
+      "frameWidth": 78,
+      "frameHeight": 24,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 1.0,
+      "contentWidth": 77,
+      "ground": true
+    },
+    "spark": {
+      "file": "fx_spark.png",
+      "frameWidth": 70,
+      "frameHeight": 24,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 1.0,
+      "contentWidth": 66,
+      "ground": true
+    },
+    "crack": {
+      "file": "fx_crack.png",
+      "frameWidth": 82,
+      "frameHeight": 22,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 1.0,
+      "contentWidth": 79,
+      "ground": true
+    },
+    "shadow_bind": {
+      "file": "fx_shadow_bind.png",
+      "frameWidth": 80,
+      "frameHeight": 22,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 1.0,
+      "contentWidth": 78,
+      "ground": true
+    },
+    "sleep": {
+      "file": "fx_sleep.png",
+      "frameWidth": 80,
+      "frameHeight": 21,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 0.4762,
+      "contentWidth": 78,
+      "ground": false
+    },
+    "sakura": {
+      "file": "fx_sakura.png",
+      "frameWidth": 74,
+      "frameHeight": 21,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 1.0,
+      "contentWidth": 74,
+      "ground": true
+    },
+    "time": {
+      "file": "fx_time.png",
+      "frameWidth": 76,
+      "frameHeight": 22,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 0.4773,
+      "contentWidth": 76,
+      "ground": false
+    },
+    "revive": {
+      "file": "fx_revive.png",
+      "frameWidth": 60,
+      "frameHeight": 22,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 1.0,
+      "contentWidth": 59,
+      "ground": true
+    },
+    "ward": {
+      "file": "fx_ward.png",
+      "frameWidth": 70,
+      "frameHeight": 20,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 0.475,
+      "contentWidth": 70,
+      "ground": false
+    },
+    "decoy": {
+      "file": "fx_decoy.png",
+      "frameWidth": 71,
+      "frameHeight": 18,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 1.0,
+      "contentWidth": 67,
+      "ground": true
+    },
+    "burn": {
+      "file": "fx_burn.png",
+      "frameWidth": 67,
+      "frameHeight": 21,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 1.0,
+      "contentWidth": 63,
+      "ground": true
+    },
+    "regen": {
+      "file": "fx_regen.png",
+      "frameWidth": 74,
+      "frameHeight": 21,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 1.0,
+      "contentWidth": 74,
+      "ground": true
+    },
+    "slash": {
+      "file": "fx_slash.png",
+      "frameWidth": 74,
+      "frameHeight": 22,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 0.4773,
+      "contentWidth": 74,
+      "ground": false
+    },
+    "dice": {
+      "file": "fx_dice.png",
+      "frameWidth": 74,
+      "frameHeight": 35,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 1.0,
+      "contentWidth": 72,
       "ground": true
     }
   }
