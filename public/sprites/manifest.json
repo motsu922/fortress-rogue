@@ -2950,62 +2950,62 @@
     },
     "lightning": {
       "file": "fx_lightning.png",
-      "frameWidth": 68,
-      "frameHeight": 24,
+      "frameWidth": 136,
+      "frameHeight": 160,
       "frames": 8,
       "fps": 18,
-      "anchorY": 1.0,
-      "contentWidth": 67,
+      "anchorY": 0.9875,
+      "contentWidth": 134,
       "ground": true
     },
     "moon": {
       "file": "fx_moon.png",
-      "frameWidth": 80,
-      "frameHeight": 23,
+      "frameWidth": 137,
+      "frameHeight": 186,
       "frames": 8,
       "fps": 18,
-      "anchorY": 0.4783,
-      "contentWidth": 79,
+      "anchorY": 0.5242,
+      "contentWidth": 135,
       "ground": false
     },
     "frost": {
       "file": "fx_frost.png",
-      "frameWidth": 79,
-      "frameHeight": 24,
+      "frameWidth": 135,
+      "frameHeight": 164,
       "frames": 8,
       "fps": 18,
-      "anchorY": 1.0,
-      "contentWidth": 77,
+      "anchorY": 0.9939,
+      "contentWidth": 133,
       "ground": true
     },
     "gold": {
       "file": "fx_gold.png",
-      "frameWidth": 82,
-      "frameHeight": 26,
+      "frameWidth": 134,
+      "frameHeight": 146,
       "frames": 8,
       "fps": 18,
-      "anchorY": 1.0,
-      "contentWidth": 79,
+      "anchorY": 0.9932,
+      "contentWidth": 132,
       "ground": true
     },
     "meteor": {
       "file": "fx_meteor.png",
-      "frameWidth": 76,
-      "frameHeight": 26,
+      "frameWidth": 134,
+      "frameHeight": 134,
       "frames": 8,
       "fps": 18,
       "anchorY": 1.0,
-      "contentWidth": 76,
+      "contentWidth": 132,
       "ground": true
     },
     "keg": {
       "file": "fx_keg.png",
-      "frameWidth": 76,
-      "frameHeight": 26,
+      "frameWidth": 136,
+      "frameHeight": 132,
       "frames": 8,
       "fps": 18,
       "anchorY": 1.0,
-      "contentWidth": 75,
+      "contentWidth": 127,
       "ground": true
     },
     "cannon": {
@@ -3146,6 +3146,16 @@
       "fps": 18,
       "anchorY": 1.0,
       "contentWidth": 72,
+      "ground": true
+    },
+    "chain": {
+      "file": "fx_chain.png",
+      "frameWidth": 137,
+      "frameHeight": 154,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 0.9935,
+      "contentWidth": 135,
       "ground": true
     }
   }

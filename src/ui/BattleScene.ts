@@ -1337,7 +1337,7 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'chain': {
         this.effects.lightning(e.x, e.y, e.tx, e.ty, 0xb0a0ff);
-        this.playFx(WEAPONS[this.tank(e.sourceId)?.weaponId ?? 'thunder']?.id === 'moon_thunder' ? 'moon' : 'lightning', e.tx, e.ty + 8, 46);
+        this.playFx(WEAPONS[this.tank(e.sourceId)?.weaponId ?? 'thunder']?.id === 'moon_thunder' ? 'moon' : 'chain', e.tx, e.ty + 8, 46);
         services.bg?.flash(0.6);
         audio.split();
         break;

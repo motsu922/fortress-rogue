@@ -1566,12 +1566,12 @@ EFFECTS = {
     'poison': {'file': 'fx_poison.png', 'ground': True, 'name': '毒'},
     'holy': {'file': 'fx_holy.png', 'ground': True, 'name': '聖なる光'},
     # 固有スキル（tools/sprites/import_fx_sheet.py で一覧シートから切り出したもの）
-    'lightning': {'file': 'fx2/fx_lightning.png', 'ground': True, 'name': '雷の連鎖'},
-    'moon': {'file': 'fx2/fx_moon.png', 'ground': False, 'name': '月の雷'},
-    'frost': {'file': 'fx2/fx_frost.png', 'ground': True, 'name': '氷結'},
-    'gold': {'file': 'fx2/fx_gold.png', 'ground': True, 'name': '黄金錬成'},
-    'meteor': {'file': 'fx2/fx_meteor.png', 'ground': True, 'name': '隕石の大爆発'},
-    'keg': {'file': 'fx2/fx_keg.png', 'ground': True, 'name': '爆薬樽の大爆発'},
+    'lightning': {'file': 'fx3/fx_lightning.png', 'ground': True, 'equal': True, 'name': '雷の連鎖'},
+    'moon': {'file': 'fx3/fx_moon.png', 'ground': False, 'equal': True, 'name': '月の雷'},
+    'frost': {'file': 'fx3/fx_frost.png', 'ground': True, 'equal': True, 'name': '氷結'},
+    'gold': {'file': 'fx3/fx_gold.png', 'ground': True, 'equal': True, 'name': '黄金錬成'},
+    'meteor': {'file': 'fx3/fx_meteor.png', 'ground': True, 'equal': True, 'name': '隕石の大爆発'},
+    'keg': {'file': 'fx3/fx_keg.png', 'ground': True, 'equal': True, 'name': '爆薬樽の大爆発'},
     'cannon': {'file': 'fx2/fx_cannon.png', 'ground': True, 'name': '砲弾の爆発'},
     'spark': {'file': 'fx2/fx_spark.png', 'ground': True, 'name': '跳弾の火花'},
     'crack': {'file': 'fx2/fx_crack.png', 'ground': True, 'name': '大地割り'},
@@ -1586,6 +1586,8 @@ EFFECTS = {
     'regen': {'file': 'fx2/fx_regen.png', 'ground': True, 'name': '花の再生'},
     'slash': {'file': 'fx2/fx_slash.png', 'ground': False, 'name': '紅の斬撃'},
     'dice': {'file': 'fx2/fx_dice.png', 'ground': True, 'name': 'サイコロ'},
+    # 単体で届いた高解像度版（fx3。clean_fx.py でにじみを取ったもの）
+    'chain': {'file': 'fx3/fx_chain.png', 'ground': True, 'equal': True, 'name': '雷の当たり'},
 }
 FX_FRAMES = 8
 FX_DOWNSCALE = 0.5  # 原画を半分にする（エフェクトはなめらかな縮小・半透明のままでよい）
@@ -1602,6 +1604,12 @@ def convert_effects(write: bool) -> dict:
         vis = im[..., 3] > 0
         # 列の投影でかたまりを探し、近いもの同士をまとめて8つにする
         blobs = [list(r) for r in runs(vis.sum(0) > 2, 6)]
+        if cfg.get('equal'):
+            # コマ同士がくっついている原画：最初と最後のコマの中心の間に、8つの中心を等間隔に置き、中間で切る
+            c0 = (blobs[0][0] + blobs[0][1]) / 2
+            c1 = (blobs[-1][0] + blobs[-1][1]) / 2
+            cs = [c0 + (c1 - c0) * i / (FX_FRAMES - 1) for i in range(FX_FRAMES)]
+            blobs = [[int(c) - 1, int(c) + 1] for c in cs]
         while len(blobs) > FX_FRAMES:
             gaps = [blobs[i + 1][0] - blobs[i][1] for i in range(len(blobs) - 1)]
             i = int(np.argmin(gaps))
@@ -1614,7 +1622,21 @@ def convert_effects(write: bool) -> dict:
         y0, y1 = ys.min(), ys.max() + 1
         frames = []
         for i in range(FX_FRAMES):
-            crop = im[y0:y1, bounds[i] : bounds[i + 1]]
+            crop = im[y0:y1, bounds[i] : bounds[i + 1]].copy()
+            if cfg.get('equal'):
+                # 隣のコマとの境で切れた所は、なめらかに薄くする（切り口の縦線を出さない）
+                fade = 14
+                ramp = np.linspace(0, 1, fade)
+                if i > 0:
+                    crop[:, :fade, 3] = (crop[:, :fade, 3] * ramp[None, :]).astype(np.uint8)
+                if i < FX_FRAMES - 1:
+                    crop[:, -fade:, 3] = (crop[:, -fade:, 3] * ramp[::-1][None, :]).astype(np.uint8)
+                # 端に入り込んだ隣のコマのかけら（すき間で離れていて、真ん中にかからない塊）を消す
+                colv = (crop[..., 3] > 30).sum(0) > 1
+                cw = crop.shape[1]
+                for a0, a1 in runs(colv, 3):
+                    if a1 < cw * 0.3 or a0 > cw * 0.7:
+                        crop[:, a0 : a1 + 1, 3] = 0
             xs = np.where((crop[..., 3] > 0).any(0))[0]
             frames.append(crop[:, xs.min() : xs.max() + 1])
         fw = max(f.shape[1] for f in frames)
