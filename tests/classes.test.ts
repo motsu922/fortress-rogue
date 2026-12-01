@@ -400,3 +400,43 @@ describe('魔法使いのホーミングと隕石', () => {
     expect(Math.abs(r2.impacts[0].x - far.x)).toBeLessThan(3);
   });
 });
+
+describe('銃士の貫通弾（DECISIONS 120）', () => {
+  it('一直線に並んだ敵を貫いて、全員に当たる（同じ敵には1回）', () => {
+    const b = new Battle({ seed: 5, stageId: 'canyon', mode: 'vsAi', units: [
+      { tankId: 'phantom_mirage', team: 0, controller: 'human', name: 'A' },
+      { tankId: 'orc_warrior', team: 1, controller: 'dummy', name: 'E1' },
+      { tankId: 'orc_warrior', team: 1, controller: 'dummy', name: 'E2' },
+    ] });
+    const env = { ...b.env(), wind: 0 };
+    const [e1, e2] = env.tanks.filter((t) => t.team === 1);
+    // 2体を同じ高さに並べる
+    e2.x = e1.x + 40;
+    e2.y = e1.y;
+    const p = { id: 1, ownerId: 0, weaponId: 'bullet_pierce' as const, generation: 0, x: e1.x - 60, y: e1.y - 12, vx: 1150, vy: 0, t: 1, prevVy: 0, warhead: WEAPONS.bullet_pierce.warhead, alive: true, pierceLeft: WEAPONS.bullet_pierce.pierce };
+    const r = simulateShot(env, p);
+    const passed = r.impacts.filter((im) => im.passMult !== undefined).map((im) => im.tankId);
+    expect(passed).toEqual([e1.id, e2.id]);
+    // 普通の銃撃は1体目で止まる
+    const q = { ...p, weaponId: 'bullet' as const, warhead: WEAPONS.bullet.warhead, pierceLeft: undefined };
+    const r2 = simulateShot(env, q);
+    expect(r2.impacts.filter((im) => im.passMult !== undefined)).toHaveLength(0);
+    expect(r2.impacts[0].tankId).toBe(e1.id);
+  });
+  it('戦闘本体でも、貫いた敵それぞれにダメージが入る', () => {
+    const b = new Battle({ seed: 5, stageId: 'canyon', mode: 'vsAi', units: [
+      { tankId: 'phantom_mirage', team: 0, controller: 'human', name: 'A' },
+      { tankId: 'orc_warrior', team: 1, controller: 'dummy', name: 'E1' },
+      { tankId: 'orc_warrior', team: 1, controller: 'dummy', name: 'E2' },
+    ] });
+    const [, e1, e2] = b.tanks;
+    e2.x = e1.x + 40;
+    e2.y = e1.y;
+    b.wind = 0;
+    b.projectiles.push({ id: 77, ownerId: 0, weaponId: 'bullet_pierce', generation: 0, x: e1.x - 60, y: e1.y - 12, vx: 1150, vy: 0, t: 1, prevVy: 0, warhead: WEAPONS.bullet_pierce.warhead, alive: true, pierceLeft: WEAPONS.bullet_pierce.pierce });
+    (b as unknown as { phase: string }).phase = 'flight';
+    for (let i = 0; i < 400 && b.projectiles.length; i++) b.step();
+    expect(e1.hp).toBeLessThan(e1.maxHp);
+    expect(e2.hp).toBeLessThan(e2.maxHp);
+  });
+});

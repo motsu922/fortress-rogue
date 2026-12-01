@@ -15,6 +15,8 @@ export interface AdvanceResult {
   impacts: ImpactEvent[];
   spawned: { parent: Projectile; children: Projectile[] }[];
   bounces: { projectile: Projectile; x: number; y: number }[];
+  /** 敵を貫いた当たり（爆発せず、その敵にだけ直撃ダメージ） */
+  passes: { projectile: Projectile; x: number; y: number; tankId: number }[];
 }
 
 /**
@@ -27,12 +29,16 @@ export function advanceProjectiles(
   allocId: () => number,
   dt = FIXED_DT,
 ): AdvanceResult {
-  const result: AdvanceResult = { impacts: [], spawned: [], bounces: [] };
+  const result: AdvanceResult = { impacts: [], spawned: [], bounces: [], passes: [] };
   const next: Projectile[] = [];
   for (const p of list) {
     if (!p.alive) continue;
     const weapon = WEAPONS[p.weaponId];
     const col = stepProjectile(p, weapon, env, dt);
+    if (p.passHits?.length) {
+      for (const h of p.passHits) result.passes.push({ projectile: p, ...h });
+      p.passHits = [];
+    }
     const behavior = BEHAVIORS[weapon.behavior];
     if (col && col.kind !== 'out' && behavior.onCollide?.(p, col, env, { weapon, allocId })) {
       result.bounces.push({ projectile: p, x: col.x, y: col.y });
@@ -74,6 +80,8 @@ export interface TracedImpact {
   tankId?: number;
   warhead: WarheadDef;
   time: number;
+  /** 敵を貫いた当たり：tankId の敵にだけ、直撃ダメージ×passMult（爆風なし） */
+  passMult?: number;
 }
 
 export interface TraceResult {
@@ -112,6 +120,9 @@ export function simulateShot(env: PhysicsEnv, initial: Projectile | Projectile[]
           paths.push(path);
         }
       }
+    }
+    for (const ps of r.passes) {
+      impacts.push({ x: ps.x, y: ps.y, kind: 'tank', tankId: ps.tankId, warhead: ps.projectile.warhead, time: ps.projectile.t, passMult: WEAPONS[ps.projectile.weaponId].pierceUnits?.damageMult ?? 1 });
     }
     for (const im of r.impacts) {
       if (recordPath) pathById.get(im.projectile.id)?.push({ x: im.collision.x, y: im.collision.y });

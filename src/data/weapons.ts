@@ -66,6 +66,8 @@ export interface WeaponDef {
   bounce?: { count: number; restitution: number };
   /** 貫通：地形を貫いて進める距離(px) */
   pierce?: number;
+  /** 敵の体も貫く：最大 max 体まで、当たった敵に (直撃ダメージ×damageMult) を与えて飛び続ける */
+  pierceUnits?: { max: number; damageMult: number };
   /** メテオ：最高点で真下へ急降下 */
   /** 隕石：最高点で、近くの敵（lockRange 以内）へ向けて一直線に落ちる。いなければ真下 */
   meteor?: { dropSpeed: number; lockRange: number };
@@ -238,7 +240,7 @@ const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'pois
     windFactor: 0.9,
     meteor: { dropSpeed: 560, lockRange: 220 },
     hitPad: 12,
-    warhead: { damage: 320, blastRadius: 58, craterRadius: 30, craterShape: 'drill', rockPower: 1 },
+    warhead: { damage: 280, blastRadius: 58, craterRadius: 30, craterShape: 'drill', rockPower: 1 },
     fx: { color: 0xff6a2a, trailColor: 0xff3000, explosionScale: 2.4, shake: 22 },
   },
   double: {
@@ -432,14 +434,15 @@ const CLASS_KIT: Record<'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy
     id: 'bullet_pierce',
     name: '貫通弾',
     short: 'PIERCE',
-    description: '真っ直ぐ飛び、薄い壁を撃ち抜いてから炸裂する銃弾。風の影響を受けない。',
+    description: '真っ直ぐ飛び、壁を深く撃ち抜く銃弾。敵の体も貫いて、一直線に並んだ敵（3体まで）すべてに当たる。最後は地面で炸裂。風の影響を受けない。',
     delayKey: 'pierceShot',
     behavior: 'pierce',
     muzzleSpeed: 1150,
     mass: 1,
     gravityScale: 0.06,
     windFactor: 0,
-    pierce: 50,
+    pierce: 140,
+    pierceUnits: { max: 3, damageMult: 0.85 },
     warhead: { damage: 280, blastRadius: 26, craterRadius: 14, craterShape: 'drill', rockPower: 0.8 },
     fx: { color: 0xffb040, trailColor: 0xffffff, explosionScale: 0.7, shake: 5 },
   },

@@ -168,6 +168,13 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
   let statusValue = 0;
   for (const im of impacts) {
     if (im.kind === 'out') continue;
+    if (im.passMult !== undefined) {
+      // 敵を貫いた当たり：その敵にだけ直撃
+      const t = tanks[im.tankId!];
+      const r = t?.alive ? battle.hitFor(shooter, t, im.x, im.y, im.tankId, im.warhead) : null;
+      if (r) dmgByTank.set(t.id, (dmgByTank.get(t.id) ?? 0) + Math.round(r.damage * im.passMult));
+      continue;
+    }
     for (const t of tanks) {
       if (!t.alive) continue;
       const r = battle.hitFor(shooter, t, im.x, im.y, im.tankId, im.warhead);

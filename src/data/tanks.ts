@@ -631,7 +631,7 @@ const HEROES: TankDef[] = [
     initiative: 45,
     weapons: ['normal', 'howitzer', 'meteor'],
     trait: { name: '追尾魔法', text: '魔弾・火球は敵の近くで敵へ曲がる（頭への一撃必殺は無い）・隕石は頭上の敵へまっすぐ落ちる・攻撃 ×1.1・地形を壊す力 ×1.45。歩ける距離が短い' },
-    homing: { range: 90, turnDeg: 150 },
+    homing: { range: 90, turnDeg: 110 },
     jumpMult: 0.7,
     barrelStyle: 'staff',
     palette: { dark: '#24103a', mid: '#4a2270', light: '#7a40a8', hi: '#e0b0ff', accent: '#c060ff', neon: 0xb070ff },

@@ -30,6 +30,10 @@ export interface Projectile {
   bouncesLeft?: number;
   /** メテオ弾：急降下済み */
   dived?: boolean;
+  /** 敵を貫く弾：もう貫いた敵（同じ敵には1回だけ） */
+  passed?: number[];
+  /** このステップで貫いた敵（advanceProjectiles が取り出して空にする） */
+  passHits?: { x: number; y: number; tankId: number }[];
 }
 
 /** 衝突判定に必要な戦車の矩形情報（読み取り専用ビュー） */
@@ -152,7 +156,14 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
       if (!armed && tank.id === p.ownerId) continue;
       // 味方（撃った本人以外の同じ陣営）の体はすり抜ける
       if (tank.id !== p.ownerId && tank.team !== undefined && tank.team === ownerTeam) continue;
+      if (p.passed?.includes(tank.id)) continue;
       if (pointInHitbox(tank, sx, sy, shotPad)) {
+        // 敵を貫く弾：まだ貫ける数が残っていれば、当たりを記録して飛び続ける
+        if (weapon.pierceUnits && tank.id !== p.ownerId && (p.passed?.length ?? 0) < weapon.pierceUnits.max) {
+          p.passed = [...(p.passed ?? []), tank.id];
+          (p.passHits ??= []).push({ x: sx, y: sy, tankId: tank.id });
+          continue;
+        }
         p.x = sx;
         p.y = sy;
         return { kind: 'tank', x: sx, y: sy, tankId: tank.id };

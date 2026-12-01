@@ -793,6 +793,7 @@ export class Battle {
         }
       }
       for (const b of res.bounces) this.emit({ type: 'bounce', tick: this.tick, projId: b.projectile.id, x: b.x, y: b.y, weaponId: b.projectile.weaponId });
+      for (const ps of res.passes) this.resolvePass(ps.projectile, ps.x, ps.y, ps.tankId);
       for (const im of res.impacts) this.resolveImpact(im.projectile, im.collision);
       if (this.projectiles.length === 0) {
         this.phase = 'settling';
@@ -871,6 +872,7 @@ export class Battle {
         for (const c of s.children) this.emit({ type: 'projectileSpawn', tick: this.tick, projId: c.id, parentId: s.parent.id, x: c.x, y: c.y, weaponId: c.weaponId, generation: c.generation });
       }
       for (const b of res.bounces) this.emit({ type: 'bounce', tick: this.tick, projId: b.projectile.id, x: b.x, y: b.y, weaponId: b.projectile.weaponId });
+      for (const ps of res.passes) this.resolvePass(ps.projectile, ps.x, ps.y, ps.tankId);
       for (const im of res.impacts) this.resolveImpact(im.projectile, im.collision);
     }
     // 風
@@ -881,6 +883,31 @@ export class Battle {
       else this.wind = Math.max(-WIND_MAX, Math.min(WIND_MAX, this.wind + this.rng.int(-WIND_MAX_CHANGE, WIND_MAX_CHANGE)));
     }
     this.checkEnd();
+  }
+
+  /** 敵を貫く弾が敵の体を通り抜けた：その敵にだけ直撃ダメージ（爆発・地形の穴なし） */
+  private resolvePass(p: Projectile, x: number, y: number, tankId: number): void {
+    const owner = this.tanks[p.ownerId];
+    const t = this.tanks[tankId];
+    if (!owner || !t || !t.alive) return;
+    const r = this.hitFor(owner, t, x, y, tankId, p.warhead, p.weaponId);
+    this.emit({ type: 'bounce', tick: this.tick, projId: p.id, x, y, weaponId: p.weaponId });
+    if (!r) return;
+    const damage = Math.max(1, Math.round(r.damage * (WEAPONS[p.weaponId].pierceUnits?.damageMult ?? 1)));
+    this.consumeMark(owner, t);
+    t.hp = Math.max(0, t.hp - damage);
+    t.stats.damageTaken += damage;
+    owner.stats.damageDealt += damage;
+    if (r.hitType === 'weak') owner.stats.perfectHits++;
+    if (!this.actionHitEnemy) {
+      this.actionHitEnemy = true;
+      owner.stats.hits++;
+    }
+    this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount: damage, hitType: r.hitType, x, y, hpAfter: t.hp });
+    if (t.hp <= 0) {
+      owner.stats.kills++;
+      this.destroy(t, 'hp');
+    }
   }
 
   private resolveImpact(p: Projectile, col: Collision): void {
