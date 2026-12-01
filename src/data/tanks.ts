@@ -961,7 +961,7 @@ const LIMITED: TankDef[] = [
   // ── 新キャラ（第7版の絵） ──
   limited('storm', { id: 'moon_huntress', rarity: 'SSR', name: 'ルナリア', epithet: '月光の狩姫', nameEn: 'LUNARIA', role: '三連矢・精密',
     description: '月夜の狩猟祭で無敗の王女。三本の矢で獲物を射抜く。歩かずに構えると、狙いがさらに冴える。',
-    maxHp: 1150, firepower: 1.1, weapons: ['normal', 'moon_triple', 'split'], focusHeadPad: 3,
+    maxHp: 1150, firepower: 1.1, weapons: ['normal', 'moon_triple', 'split'], focusHeadPad: 2,
     trait: { name: '狩人の集中', text: '頭に当てると一撃必殺（ボス以外）・その手番に歩かずに放つと頭の判定が大きくなる' },
     weaponNames: { normal: '月の矢', moon_triple: '月光の三連矢', split: '月光の矢雨' } }),
   limited('vulcan_titan', { id: 'powder_alchemist', rarity: 'SR', name: 'ボルカ', epithet: '火薬師', nameEn: 'VOLKA', role: '罠・破壊',

@@ -8,7 +8,7 @@ import type { Difficulty, TankState } from '../core/types';
 import { inSlash, simulateLeap, slashBox } from '../combat/melee';
 import { WEAPONS } from '../data/weapons';
 import type { WeaponDef, WeaponId } from '../data/weapons';
-import { AI_PROFILES, simulateMove } from './ai';
+import { AI_PROFILES, positionSafety, simulateMove } from './ai';
 import { JUMP_COST_PX } from '../data/balance';
 
 export type SwordStep =
@@ -26,8 +26,8 @@ export const meleeWeapon = (b: Battle, t: TankState): WeaponDef | null => {
   const id = b.defOf(t).weapons.find((w) => WEAPONS[w].melee);
   return id ? WEAPONS[id] : null;
 };
-/** 近接職（刺突・特攻・盾のどれかを持つ） */
-export const isSwordUnit = (b: Battle, t: TankState) => b.defOf(t).weapons.some((w) => !!(WEAPONS[w].melee || WEAPONS[w].leap || WEAPONS[w].guard));
+/** 近接職（刺突・特攻・盾のどれかを持つ。復活の祈りは盾の仕組みを借りているだけなので数えない） */
+export const isSwordUnit = (b: Battle, t: TankState) => b.defOf(t).weapons.some((w) => !!(WEAPONS[w].melee || WEAPONS[w].leap || (WEAPONS[w].guard && !WEAPONS[w].revive)));
 
 /** 特攻の軌跡が敵の体を通るか（戦闘本体と同じ当たりの形：体の矩形どうしの重なり） */
 function chargeHits(b: Battle, me: TankState, path: { x: number; y: number }[], foe: TankState): boolean {
@@ -40,7 +40,6 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   const me = b.tanks[unitId];
   const def = b.defOf(me);
   const melee = meleeWeapon(b, me);
-  const leap = def.weapons.map((w) => WEAPONS[w]).find((w) => w.leap) ?? null;
   const guard = def.weapons.includes('guard') ? WEAPONS.guard : null;
   const st = me.stamina ?? 0;
   const foes = b.tanks.filter((o) => o.alive && o.team !== me.team);
@@ -57,13 +56,15 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   const dirTo: 1 | -1 = near.x >= me.x ? 1 : -1;
   // 2) 特攻：軌跡が敵の体を通る跳び方を探す（当たる敵が多いほど、着地が安全なほど良い）
   // 闇討ちは1手番に1回・クールタイム中は使えない
-  const leapReady = !!leap && st >= (leap.leap?.stamina ?? 0) && !(leap.leap?.hide && me.hiddenUsed && !b.realtime) && b.cooldownLeft(me, leap.id) <= 0;
-  if (leap && leapReady) {
+  const ready = (w: WeaponDef) => st >= (w.leap?.stamina ?? 0) && !(w.leap?.hide && me.hiddenUsed && !b.realtime) && b.cooldownLeft(me, w.id) <= 0;
+  const leaps = def.weapons.map((w) => WEAPONS[w]).filter((w) => w.leap && ready(w));
+  // 固有の跳躍（竜爪・天翔・紅の連斬など）は効果が上乗せされるので、当たるなら優先する
+  for (const lw of [...leaps].sort((x, y) => Number(x.id === 'leap') - Number(y.id === 'leap'))) {
     let best: { angle: number; power: number; score: number; facing: 1 | -1 } | null = null;
     for (const facing of [dirTo, -dirTo as 1 | -1]) {
       for (let angle = 5; angle <= 80; angle += 5) {
         for (let power = 15; power <= 100; power += 5) {
-          const r = simulateLeap(b.terrain, me, leap, angle, power, facing);
+          const r = simulateLeap(b.terrain, me, lw, angle, power, facing);
           if (r.fell) continue;
           const hits = foes.filter((o) => chargeHits(b, me, r.path, o)).length;
           if (hits === 0) continue;
@@ -76,9 +77,12 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
       const p = AI_PROFILES[difficulty];
       const angle = Math.round(Math.max(0, Math.min(85, best.angle + rng.gaussian() * p.aimErrorAngle * 0.5)) * 10) / 10;
       const power = Math.round(Math.max(10, Math.min(100, best.power + rng.gaussian() * p.aimErrorPower * 0.5)) * 10) / 10;
-      return { kind: 'leap', weaponId: leap.id, facing: best.facing, angle, power };
+      return { kind: 'leap', weaponId: lw.id, facing: best.facing, angle, power };
     }
   }
+  // 間合いを詰める跳躍：いちばん軽い（スタミナの少ない）跳躍を使い、次の一撃のぶんを残す
+  const leap = leaps.length ? leaps.reduce((x, y) => ((x.leap?.stamina ?? 0) <= (y.leap?.stamina ?? 0) ? x : y)) : null;
+  const leapReady = !!leap;
   // 3) 歩いて近づく（ターン制は歩ける距離が残っているときだけ）
   const ranged = def.weapons.some((w) => !(WEAPONS[w].melee || WEAPONS[w].leap || WEAPONS[w].guard));
   // 刺して離れる（盗賊）：もう刺せない（スタミナ切れ）なら近づかない。近くにいれば離れ、遠ければ飛び道具
@@ -99,6 +103,23 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
     // 歩けない（壁・段差・移動力切れ）：飛び道具があれば撃つ。無ければ跳んで越える（跳ぶにも移動力を使う）
     if (ranged && !b.realtime) return { kind: 'shoot' };
     if (walk && !def.flying && (b.realtime || def.moveRange - me.moveUsed >= JUMP_COST_PX)) return { kind: 'jump', dir: dirTo };
+  }
+  // 3b) 歩き切っても届かない：特攻の跳躍で間合いを詰める（落ちない・足場の安全な所へ、敵に近づくほど良い）
+  // 次の手番で斬り込める距離まで一気に寄る。ターン制だけ（リアルタイムは歩いて寄れる）
+  if (leap && leapReady && !b.realtime && Math.abs(near.x - me.x) > 150) {
+    const d0 = Math.hypot(near.x - me.x, near.y - me.y);
+    let best: { angle: number; power: number; score: number } | null = null;
+    for (let angle = 10; angle <= 70; angle += 10) {
+      for (let power = 30; power <= 100; power += 10) {
+        const r = simulateLeap(b.terrain, me, leap, angle, power, dirTo);
+        if (r.fell) continue;
+        const d = Math.min(...foes.map((o) => Math.hypot(o.x - r.x, o.y - r.y)));
+        if (d < 70 || d0 - d < 80) continue; // 敵の目の前に降りる（囲まれる）のは避ける・近づかないなら無意味
+        const score = -d + positionSafety(b.terrain, r.x, r.y) * 40;
+        if (!best || score > best.score) best = { angle, power, score };
+      }
+    }
+    if (best) return { kind: 'leap', weaponId: leap.id, facing: dirTo, angle: best.angle, power: best.power };
   }
   // 4) 届かないなら盾を構えて待つ。影分身を持っていれば分身を残す
   if (def.weapons.includes('decoy') && !me.decoy && !b.realtime) return { kind: 'guard', weaponId: 'decoy' };

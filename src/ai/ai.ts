@@ -158,21 +158,92 @@ interface Evaluation {
   impacts: TracedImpact[];
 }
 
+/** 仲間投げで運ぶ仲間（戦闘本体の carryTarget と同じ：150 以内でいちばん近い仲間） */
+function carryAlly(shooter: TankState, tanks: TankState[]): TankState | null {
+  let best: TankState | null = null;
+  let bd = 150;
+  for (const o of tanks) {
+    if (!o.alive || o.team !== shooter.team || o.id === shooter.id) continue;
+    const d = Math.hypot(o.x - shooter.x, o.y - shooter.y);
+    if (d <= bd) {
+      bd = d;
+      best = o;
+    }
+  }
+  return best;
+}
+
+/** 近接職か（刺突・特攻・盾のどれかを持つ） */
+const isMeleeDef = (d: TankDef) => d.weapons.some((w) => !!(WEAPONS[w].melee || WEAPONS[w].leap || (WEAPONS[w].guard && !WEAPONS[w].revive)));
+
 /** 着弾リストを評価（ダメージ計算は戦闘本体と同じ computeHit） */
-function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[], impacts: TracedImpact[]): Evaluation {
+function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[], impacts: TracedImpact[], weaponId?: WeaponId): Evaluation {
   let enemyDmg = 0;
   let selfDmg = 0;
   let killBonus = 0;
   const dmgByTank = new Map<number, number>();
   // 状態異常の価値：毒は今後のダメージの6割、足止めは遅らせた分（まだ毒でない敵・倒しきれない敵だけ）
   let statusValue = 0;
+  const weapon = weaponId ? WEAPONS[weaponId] : null;
+  // 仲間投げ：近接の仲間を敵のそばへ送り込めるほど価値がある（落ちる場所・届かない場所は無価値）
+  if (weapon?.carry) {
+    const ally = carryAlly(shooter, tanks);
+    const land = impacts.find((im) => im.kind !== 'out');
+    let v = 0;
+    if (ally && land) {
+      const ad = battle.defOf(ally);
+      const foes = tanks.filter((t) => t.alive && t.team !== shooter.team);
+      const dNow = Math.min(...foes.map((f) => Math.hypot(f.x - ally.x, f.y - ally.y)));
+      const dNew = Math.min(...foes.map((f) => Math.hypot(f.x - land.x, f.y - land.y)));
+      const safe = positionSafety(battle.terrain, land.x, land.y);
+      if (isMeleeDef(ad)) {
+        // 刺せる距離・跳び込める距離に送れれば大きい
+        if (dNew < 70) v = 300;
+        else if (dNew < 160) v = 180;
+        v *= Math.max(0, 1 - Math.max(0, dNew - dNow + 60) / 400);
+        if (dNow < 70) v = 0; // もう届いている
+      } else if (ally.hp < ally.maxHp * 0.4 && dNew > dNow + 120) v = 140; // 弱った射手を逃がす
+      v += safe * 60;
+    }
+    return { score: v, expectedDamage: 0, selfDamage: 0, impacts };
+  }
+  const kegs = battle.kegs;
   for (const im of impacts) {
     if (im.kind === 'out') continue;
-    // 爆薬樽：敵の近くに置けるなら価値がある（後で爆風に巻き込んで大爆発）
+    // 爆薬樽：敵のそばに置けるなら、後で起爆したときの見込みの9割の価値（次の一撃で巻き込める）（すでに樽がある所は低い）
     if (im.warhead.keg) {
-      const near = tanks.some((t) => t.alive && t.team !== shooter.team && Math.hypot(t.x - im.x, t.y - im.y) < 60);
-      if (near) statusValue += 140;
+      const kb = im.warhead.keg;
+      if (kegs.some((k) => Math.hypot(k.x - im.x, k.y - im.y) < kb.blastRadius)) continue;
+      let pot = 0;
+      for (const t of tanks) {
+        if (!t.alive || t.team === shooter.team) continue;
+        // すでに樽で狙っている敵には重ねて置かない（先に起爆する）
+        if (kegs.some((k) => Math.hypot(k.x - t.x, k.y - t.y) < k.blast.blastRadius)) continue;
+        const r = battle.hitFor(shooter, t, im.x, im.y - 4, undefined, kb);
+        if (r) pot += Math.min(r.damage, t.hp);
+      }
+      statusValue += pot * 0.9;
       continue;
+    }
+    // 置いてある爆薬樽を爆風で起爆する（巻き込める敵へのダメージを加える。自分たちの被害も）
+    if (im.warhead.blastRadius > 0 && im.passMult === undefined) {
+      for (const k of kegs) {
+        if (Math.hypot(k.x - im.x, k.y - 6 - im.y) > im.warhead.blastRadius + 12) continue;
+        const kOwner = tanks[k.ownerId] ?? shooter;
+        for (const t of tanks) {
+          if (!t.alive) continue;
+          const r = battle.hitFor(kOwner, t, k.x, k.y - 4, undefined, k.blast);
+          if (r) dmgByTank.set(t.id, (dmgByTank.get(t.id) ?? 0) + r.damage);
+        }
+      }
+    }
+    // 時の砂：範囲の仲間の手番を早め、敵を遅らせる
+    if (im.warhead.timeWarp) {
+      const tw = im.warhead.timeWarp;
+      for (const t of tanks) {
+        if (!t.alive || t.id === shooter.id || Math.hypot(t.x - im.x, t.y - 10 - im.y) > tw.radius) continue;
+        statusValue += t.team === shooter.team ? tw.haste * 1.4 : tw.slow * 1.4;
+      }
     }
     if (im.passMult !== undefined) {
       // 敵を貫いた当たり：その敵にだけ直撃
@@ -197,8 +268,11 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
     }
     for (const ct of battle.chainTargets(shooter, im.x, im.y, im.warhead, tanks)) dmgByTank.set(ct.id, (dmgByTank.get(ct.id) ?? 0) + battle.chainDamage(shooter, ct, im.warhead));
   }
-  for (const [id, d] of dmgByTank) {
+  // 運命のサイコロ：目の倍率の期待値は 1.5 倍
+  const diceMult = weapon?.dice ? 1.5 : 1;
+  for (const [id, d0] of dmgByTank) {
     const t = tanks[id];
+    const d = d0 * diceMult;
     if (t.team === shooter.team) selfDmg += d;
     else {
       enemyDmg += Math.min(d, t.hp);
@@ -269,6 +343,7 @@ function searchShots(battle: Battle, shooter: TankState, profile: AiProfile, rng
   const angleFrom = below ? -40 : 8;
   for (const weaponId of def.weapons) {
     if (isSwordMove(WEAPONS[weaponId])) continue;
+    if (WEAPONS[weaponId].carry && !carryAlly(me, tanks)) continue;
     // 回復・強化弾は後ろの味方にも撃てるよう、両方向を探索する
     const wh = WEAPONS[weaponId].warhead;
     const facings: (1 | -1)[] = wh.heal || wh.buff ? [1, -1] : [facing];
@@ -276,7 +351,7 @@ function searchShots(battle: Battle, shooter: TankState, profile: AiProfile, rng
     for (let angle = angleFrom + angleJitter; angle <= 88; angle += profile.angleStep) {
       for (let power = 25; power <= 100; power += profile.powerStep) {
         const tr = simulateShot(env, makeProjectile(me, weaponId, angle, power, fc, ws));
-        const ev = evaluateImpacts(battle, me, tanks, tr.impacts);
+        const ev = evaluateImpacts(battle, me, tanks, tr.impacts, weaponId);
         all.push({ weaponId, facing: fc, angle, power, score: ev.score, expectedDamage: ev.expectedDamage, selfDamage: ev.selfDamage, fallKill: false, impacts: tr.impacts });
       }
     }
@@ -288,8 +363,19 @@ function searchShots(battle: Battle, shooter: TankState, profile: AiProfile, rng
     return best;
   };
   for (const c of all) if (c.score <= 0) c.score = -proximity(c) * 0.05 - c.selfDamage * 1.6;
-  all.sort((a, b) => b.score - a.score);
+  // 詳しく調べる候補：次回行動順の重みを掛けた点で並べ、わざごとに上位3つは必ず残す（安いわざが埋もれないように）
+  const dwCache = new Map<WeaponId, number>();
+  const dw = (id: WeaponId) => {
+    let v = dwCache.get(id);
+    if (v === undefined) dwCache.set(id, (v = Math.pow(200 / battle.delayFor(me, true, WEAPONS[id]), profile.delayWeight)));
+    return v;
+  };
+  const weighted = (c: { score: number; weaponId: WeaponId }) => (c.score > 0 ? c.score * dw(c.weaponId) : c.score);
+  all.sort((a, b) => weighted(b) - weighted(a));
   const top = all.slice(0, 14);
+  for (const wid of new Set(all.map((c) => c.weaponId))) {
+    for (const c of all.filter((x) => x.weaponId === wid && x.score > 0).slice(0, 3)) if (!top.includes(c)) top.push(c);
+  }
   for (const c of top) {
     const weapon = WEAPONS[c.weaponId];
     if (profile.fallKillCheck) {
@@ -306,7 +392,7 @@ function searchShots(battle: Battle, shooter: TankState, profile: AiProfile, rng
       let n = 0;
       for (const [da, dp] of [[-1, 0], [1, 0], [0, -1.5], [0, 1.5]] as const) {
         const tr = simulateShot(env, makeProjectile(me, c.weaponId, c.angle + da, c.power + dp, c.facing, ws));
-        sum += evaluateImpacts(battle, me, tanks, tr.impacts).score;
+        sum += evaluateImpacts(battle, me, tanks, tr.impacts, c.weaponId).score;
         n++;
       }
       c.score = c.score * 0.55 + (sum / n) * 0.45;
@@ -330,7 +416,7 @@ function refine(battle: Battle, shooter: TankState, c: ShotCandidate, step: numb
       const angle = Math.max(-45, Math.min(90, c.angle + da));
       const power = Math.max(5, Math.min(100, c.power + dp));
       const tr = simulateShot(env, makeProjectile(shooter, c.weaponId, angle, power, c.facing, battle.defOf(shooter).windScale ?? 1));
-      const ev = evaluateImpacts(battle, shooter, tanks, tr.impacts);
+      const ev = evaluateImpacts(battle, shooter, tanks, tr.impacts, c.weaponId);
       if (ev.score > bestScore) {
         bestScore = ev.score;
         best = { ...c, angle, power, expectedDamage: ev.expectedDamage, selfDamage: ev.selfDamage };
@@ -434,6 +520,7 @@ export class ShotSearch {
     const jitter = rng.range(0, aStep);
     for (const weaponId of weapons) {
       if (isSwordMove(WEAPONS[weaponId])) continue;
+      if (WEAPONS[weaponId].carry && !carryAlly(this.me, this.tanks)) continue;
       const wh = WEAPONS[weaponId].warhead;
       const facings: (1 | -1)[] = wh.heal || wh.buff ? [1, -1] : [facing];
       for (const fc of facings)
@@ -449,7 +536,7 @@ export class ShotSearch {
     while (this.queue.length > 0 && performance.now() - t0 < budgetMs) {
       const c = this.queue.pop()!;
       const tr = simulateShot(this.env, makeProjectile(this.me, c.weaponId, c.angle, c.power, c.facing, this.ws));
-      const ev = evaluateImpacts(this.battle, this.me, this.tanks, tr.impacts);
+      const ev = evaluateImpacts(this.battle, this.me, this.tanks, tr.impacts, c.weaponId);
       if (ev.score > 0) {
         this.best.push({ ...c, score: ev.score, expectedDamage: ev.expectedDamage, selfDamage: ev.selfDamage, fallKill: false, impacts: tr.impacts });
         if (this.best.length > 24) {

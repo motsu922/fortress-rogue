@@ -4,6 +4,10 @@ import type { BattleSetup, TankState } from '../src/core/types';
 import { TANKS } from '../src/data/tanks';
 import type { TankId } from '../src/data/tanks';
 import { WEAPONS } from '../src/data/weapons';
+import { planAiAction, ShotSearch } from '../src/ai/ai';
+import { planSwordStep } from '../src/ai/swordAi';
+import { Rng } from '../src/core/rng';
+import { AiController } from '../src/ui/aiController';
 import type { WeaponId } from '../src/data/weapons';
 
 /** キャラ固有スキル（docs/CHARACTER_PLAN.md・DECISIONS 122） */
@@ -414,4 +418,76 @@ describe('キャラ固有スキル', () => {
     b2.apply({ type: 'weapon', weaponId: 'ally_throw' });
     expect(b2.apply({ type: 'fire' })).toBe(false);
   });
+
+  describe('AI が固有スキルを使う（DECISIONS 128）', () => {
+    it('爆薬樽：敵のそばに置く価値を見て、通常弾より樽を選ぶことがある・置いた樽を巻き込む射撃を高く見る', () => {
+      const b = new Battle(setup(['powder_alchemist'], ['orc_warrior'], 5));
+      const [me, foe] = b.tanks;
+      place(b, 0, 300); place(b, 1, 600);
+      turnOf(b, me);
+      const plan = planAiAction(b, me.id, 'hard', new Rng(1), false);
+      expect(plan.shot?.weaponId).toBe('powder_keg');
+      // 樽を敵の足元に置くと、その近くへの通常弾の見込みダメージに樽の大爆発が加わる
+      b.kegs.push({ id: 1, x: foe.x + 8, y: foe.y, ownerId: me.id, blast: WEAPONS.powder_keg.warhead.keg! });
+      const after = planAiAction(b, me.id, 'hard', new Rng(2), false);
+      expect(after.shot?.weaponId).not.toBe('powder_keg'); // もう樽がある所には置かない
+      // 置いた樽を巻き込む通常弾の見込み：樽なしより大きい
+      const n0 = new ShotSearch(b, me.id, 'hard', new Rng(3), ['normal']);
+      b.kegs.length = 0;
+      while (!n0.done) n0.run(1000);
+      b.kegs.push({ id: 1, x: foe.x + 8, y: foe.y, ownerId: me.id, blast: WEAPONS.powder_keg.warhead.keg! });
+      const n1 = new ShotSearch(b, me.id, 'hard', new Rng(3), ['normal']);
+      while (!n1.done) n1.run(1000);
+      expect(n1.result!.expectedDamage).toBeGreaterThan(n0.result!.expectedDamage + 100);
+    });
+
+    it('仲間投げ：近くの騎士を敵のそばへ投げ込む', () => {
+      const b = new Battle(setup(['porter', 'guardian'], ['orc_warrior'], 5));
+      const [me] = b.tanks;
+      place(b, 0, 260); place(b, 1, 300); place(b, 2, 700);
+      turnOf(b, me);
+      const plan = planAiAction(b, me.id, 'hard', new Rng(1), false);
+      expect(plan.shot?.weaponId).toBe('ally_throw');
+    });
+
+    it('時の砂：仲間を巻き込める所へ撒く価値がある', () => {
+      const b = new Battle(setup(['time_alchemist', 'vulcan', 'vulcan'], ['orc_warrior'], 5));
+      const [me] = b.tanks;
+      place(b, 0, 300); place(b, 1, 420); place(b, 2, 450); place(b, 3, 900);
+      turnOf(b, me);
+      const plan = planAiAction(b, me.id, 'hard', new Rng(1), false);
+      expect(plan.shot).not.toBeNull();
+      expect(['time_sand', 'normal']).toContain(plan.shot!.weaponId);
+    });
+
+    it('聖女エルシア（AI）：倒れた仲間がいれば手番の初めに復活の祈りを使う', () => {
+      const b = new Battle({ ...setup(['saint', 'vulcan'], ['orc_warrior'], 5), units: setup(['saint', 'vulcan'], ['orc_warrior'], 5).units.map((u) => ({ ...u, controller: 'ai' as const, difficulty: 'hard' as const })) });
+      const [me, ally] = b.tanks;
+      place(b, 0, 300); place(b, 1, 360); place(b, 2, 800);
+      ally.hp = 0; ally.alive = false; ally.deathCause = 'hp';
+      turnOf(b, me);
+      const ai = new AiController(b);
+      ai.begin(me.id);
+      for (let i = 0; i < 120 && !ally.alive; i++) ai.update(1 / 60);
+      expect(ally.alive).toBe(true);
+      expect(me.reviveUsed).toBe(true);
+    });
+
+    it('騎士：当たるなら固有の跳躍（竜爪）を優先し、遠ければ跳躍で間合いを詰める', () => {
+      const b = new Battle(setup(['dragonblood'], ['orc_warrior'], 5));
+      const [me] = b.tanks;
+      place(b, 0, 300); place(b, 1, 420);
+      turnOf(b, me);
+      const step = planSwordStep(b, me.id, 'hard', new Rng(1));
+      expect(step.kind).toBe('leap');
+      if (step.kind === 'leap') expect(step.weaponId).toBe('dragon_leap');
+      const b2 = new Battle(setup(['guardian'], ['orc_warrior'], 5));
+      place(b2, 0, 200); place(b2, 1, 900);
+      turnOf(b2, b2.tanks[0]);
+      b2.tanks[0].moveUsed = 9999; // 歩き切った
+      const s2 = planSwordStep(b2, 0, 'hard', new Rng(1));
+      expect(s2.kind).toBe('leap');
+    });
+  });
 });
+

@@ -552,8 +552,8 @@ const UNIQUE: Record<'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spe
   frost_bolt: {
     id: 'frost_bolt', name: '氷結の魔弾', short: 'FROST BOLT',
     description: '凍てつく魔弾。当たった敵を凍らせ、手番を遅らせ、次に受ける一撃を1.2倍にする。',
-    delayKey: 'pierceShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.9,
-    warhead: { damage: 170, blastRadius: 30, craterRadius: 12, craterShape: 'circle', rockPower: 0.4, snare: { delay: 80 }, vuln: 0.2 },
+    delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.9,
+    warhead: { damage: 150, blastRadius: 30, craterRadius: 12, craterShape: 'circle', rockPower: 0.4, snare: { delay: 80 }, vuln: 0.2 },
     fx: { color: 0x9ae0ff, trailColor: 0x5ab0ff, explosionScale: 0.9, shake: 4 },
   },
   moon_thunder: {
@@ -590,23 +590,23 @@ const UNIQUE: Record<'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spe
   moon_triple: {
     id: 'moon_triple', name: '月光の三連矢', short: 'TRIPLE MOON',
     description: '3本の矢を同時に放つ。どれかが頭に当たれば一撃必殺（ボス以外）。',
-    delayKey: 'doubleShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 1,
+    delayKey: 'splitShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 1,
     volley: { count: 3, angleStep: 1.5, powerStep: -1.5 },
     warhead: { damage: 180, blastRadius: 26, craterRadius: 14, craterShape: 'circle', rockPower: 0.5 },
     fx: { color: 0xe0e8ff, trailColor: 0xa0b0ff, explosionScale: 0.8, shake: 5 },
   },
   powder_keg: {
     id: 'powder_keg', name: '爆薬樽', short: 'POWDER KEG',
-    description: '着いた所に爆薬樽を置く（その場では爆発しない）。樽が爆風に巻き込まれると大爆発。仲間の攻撃でも起爆できる。',
-    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 500, mass: 1.6, gravityScale: 1, windFactor: 0.7,
-    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, keg: { damage: 320, blastRadius: 62, craterRadius: 30, craterShape: 'circle', rockPower: 0.8 } },
+    description: '着いた所に爆薬樽を置く（その場では爆発しない・次の手番が早い）。樽が爆風に巻き込まれると大爆発。仲間の攻撃でも起爆できる。',
+    delayKey: 'moveOnly', behavior: 'standard', muzzleSpeed: 500, mass: 1.6, gravityScale: 1, windFactor: 0.7,
+    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, keg: { damage: 360, blastRadius: 62, craterRadius: 30, craterShape: 'circle', rockPower: 0.8 } },
     fx: { color: 0xff9040, trailColor: 0xff6020, explosionScale: 2, shake: 16 },
   },
   time_sand: {
     id: 'time_sand', name: '時の砂薬', short: 'TIME SAND',
     description: '時の砂を撒く。範囲の仲間の次の手番を大きく早め、範囲の敵の手番を遅らせる。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.8,
-    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, timeWarp: { radius: 90, haste: 120, slow: 80 } },
+    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, timeWarp: { radius: 120, haste: 120, slow: 80 } },
     fx: { color: 0xffe080, trailColor: 0xd0b040, explosionScale: 0.8, shake: 0 },
   },
   gold_flask: {
@@ -619,9 +619,9 @@ const UNIQUE: Record<'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spe
   triple_shot: {
     id: 'triple_shot', name: '連射', short: 'TRIPLE SHOT',
     description: '同じ狙いで銃弾を3発、わずかにずらして撃つ。風の影響を受けない。',
-    delayKey: 'doubleShot', behavior: 'standard', muzzleSpeed: 1150, mass: 1, gravityScale: 0.06, windFactor: 0,
+    delayKey: 'pierceShot', behavior: 'standard', muzzleSpeed: 1150, mass: 1, gravityScale: 0.06, windFactor: 0,
     volley: { count: 3, angleStep: 1.2, powerStep: 0 },
-    warhead: { damage: 120, blastRadius: 18, craterRadius: 8, craterShape: 'circle', rockPower: 0.3 },
+    warhead: { damage: 150, blastRadius: 18, craterRadius: 8, craterShape: 'circle', rockPower: 0.3 },
     fx: { color: 0xffd36b, trailColor: 0xffffff, explosionScale: 0.5, shake: 3 },
   },
   ricochet: {
@@ -629,7 +629,7 @@ const UNIQUE: Record<'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spe
     description: '壁や地面で2回跳ね返る魔弾。物陰の敵も狙える。風の影響を受けない。',
     delayKey: 'bounceShot', behavior: 'bounce', muzzleSpeed: 950, mass: 1, gravityScale: 0.06, windFactor: 0,
     bounce: { count: 2, restitution: 0.92 },
-    warhead: { damage: 250, blastRadius: 24, craterRadius: 12, craterShape: 'circle', rockPower: 0.4 },
+    warhead: { damage: 290, blastRadius: 24, craterRadius: 12, craterShape: 'circle', rockPower: 0.4 },
     fx: { color: 0xff5050, trailColor: 0xffffff, explosionScale: 0.7, shake: 5 },
   },
   cannon: {
@@ -659,7 +659,7 @@ const UNIQUE: Record<'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spe
   },
   ally_throw: {
     id: 'ally_throw', name: '仲間投げ', short: 'ALLY THROW',
-    description: 'すぐそば（40以内）の仲間を担いで投げる。仲間は着いた所へ移る（着地のダメージなし）。そばに仲間がいないと使えない。',
+    description: '近く（150以内）の仲間を担いで投げる。仲間は着いた所へ移る（着地のダメージなし）。そばに仲間がいないと使えない。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
     carry: true,
     warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0 },

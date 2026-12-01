@@ -1383,10 +1383,10 @@ export class Battle {
     }
   }
 
-  /** 仲間投げで運べる仲間（すぐそば 40 以内の、生きている仲間。いちばん近い1人） */
+  /** 仲間投げで運べる仲間（近く 150 以内の、生きている仲間。いちばん近い1人） */
   carryTarget(t: TankState): TankState | null {
     let best: TankState | null = null;
-    let bd = 40;
+    let bd = 150;
     for (const o of this.tanks) {
       if (!o.alive || o.team !== t.team || o.id === t.id) continue;
       const d = Math.hypot(o.x - t.x, o.y - t.y);
