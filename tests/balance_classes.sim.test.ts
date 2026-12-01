@@ -10,7 +10,8 @@ import { AiController } from '../src/ui/aiController';
 /**
  * 職業バランスの検証（BALANCE=1 のときのみ実行。画面と同じ AiController で戦わせる）
  *   BALANCE=1 BALANCE_MODE=pvp|pve BALANCE_N=3 npx vitest run tests/balance_classes.sim.test.ts
- * pvp：1対1の総当たり（左右入れ替え・4ステージ）。pve：同じ職業3人 vs 魔物3体（遠征・自由戦闘に近い）
+ * pvp：1対1の総当たり（左右入れ替え・4ステージ）。pve：同じ職業3人 vs 魔物3体（遠征・自由戦闘に近い）。
+ * team：弓使い＋魔法使い＋各職業 vs 魔物3体（補助職の連携の効き）
  */
 const CLASSES: TankId[] = ['guardian', 'storm', 'vulcan', 'vulcan_titan', 'phantom_mirage', 'phantom', 'medic'];
 const STAGES = ['canyon', 'sky', 'highland', 'fortress'];
@@ -86,6 +87,25 @@ run('class balance', () => {
         const [y] = pair[`${b}>${a}`].split('/').map(Number);
         return `${TANKS[b].name}:${(x + (N - y))}/${2 * N}`;
       }).join(' '));
+    } else if (mode === 'team') {
+      // 弓使い＋魔法使いに、3人目として各職業を入れる（補助職が仲間をどれだけ活かすか）
+      lines.push(`== 弓使い＋魔法使い＋（3人目） vs 魔物3体（敵の精度 ${process.env.BALANCE_FOE ?? 'normal'}） ==`);
+      for (const c of CLASSES) {
+        let w = 0, turns = 0, dealt = 0, hp = 0;
+        let s2 = 7000;
+        for (let s = 0; s < N; s++) {
+          const sd = s2 + s;
+          const foes: TankId[] = [ENEMY_ATTACKERS[sd % ENEMY_ATTACKERS.length].id, ENEMY_ATTACKERS[(sd * 7 + 3) % ENEMY_ATTACKERS.length].id, ENEMY_SUPPORTS[sd % ENEMY_SUPPORTS.length].id];
+          const units: UnitSetup[] = [
+            ...(['storm', 'vulcan', c] as TankId[]).map((id, i) => ({ tankId: id, team: 0, controller: 'ai' as const, difficulty: 'hard' as const, name: `P${i}` })),
+            ...foes.map((f, i) => ({ tankId: f, team: 1, controller: 'ai' as const, difficulty: (process.env.BALANCE_FOE ?? 'normal') as 'normal', name: `E${i}` })),
+          ];
+          const r = play(units, sd, STAGES[sd % 4]);
+          if (r.winner === 0) w++;
+          turns += r.turns; dealt += r.dealt[0] ?? 0; hp += r.hpLeft[0] ?? 0;
+        }
+        lines.push(`3人目 ${TANKS[c].name.padEnd(6, '　')} 勝率 ${((w / N) * 100).toFixed(0).padStart(3)}%  手番 ${(turns / N).toFixed(0).padStart(3)}  与ダメ ${(dealt / N).toFixed(0).padStart(5)}  残りHP ${((hp / N) * 100).toFixed(0)}%`);
+      }
     } else {
       lines.push(`== 同じ職業3人 vs 魔物3体（攻撃役2＋支援1、敵の精度 ${process.env.BALANCE_FOE ?? 'normal'}） ==`);
       for (const c of CLASSES) {
