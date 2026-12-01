@@ -591,7 +591,7 @@ test('遠征：地図のマスを選ぶと戦闘、勝つとHPを持ったまま
   expect((await saved()).pending).toBeNull();
 });
 
-test('ターゲット：敵をタップで指定すると、狙う時に自分と敵が見える視野へ。指定しなければ視点は動かない', async ({ page }) => {
+test('ターゲット：狙う時に自分と敵が見える視野へ（指定しなければいちばん近い敵、タップで指定した敵を優先）', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/?speed=2');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -603,18 +603,24 @@ test('ターゲット：敵をタップで指定すると、狙う時に自分�
   await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
   await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 60_000 }).toBe(true);
   await page.waitForTimeout(1500);
-  const cam = () => page.evaluate(() => { const c = (window as unknown as { __battleScene: any }).__battleScene.cameras.main; return { x: c.scrollX, z: c.zoom }; });
   const box = (await page.locator('#game canvas').boundingBox())!;
   const at = (x: number, y: number) => [box.x + (x / 1280) * box.width, box.y + (y / 720) * box.height] as const;
-  // ターゲット無し：狙っても視点は動かない
-  const c0 = await cam();
+  // ターゲット無し：狙うと、いちばん近い敵と自分が見える視野へ（ターゲットは指定されないまま）
+  const inView = () => page.evaluate(() => {
+    const s = (window as unknown as { __battleScene: any }).__battleScene;
+    const v = s.cameras.main.worldView;
+    const inV = (t: any) => t.x >= v.x && t.x <= v.right && t.y >= v.y && t.y <= v.bottom;
+    return inV(s.battle.tanks[0]) && inV(s.battle.tanks[1]);
+  });
+  await page.evaluate(() => { const s = (window as unknown as { __battleScene: any }).__battleScene; s.setZoom(2, true); s.lookAt(s.battle.tanks[0].x - 300, s.battle.tanks[0].y); });
+  await page.waitForTimeout(600);
+  expect(await inView()).toBe(false);
   await page.mouse.move(...at(1130, 390));
   await page.mouse.down();
   await page.mouse.move(...at(1200, 450), { steps: 6 });
-  await page.waitForTimeout(500);
-  const c1 = await cam();
-  expect(Math.abs(c1.x - c0.x)).toBeLessThan(2);
-  expect(c1.z).toBeCloseTo(c0.z);
+  await page.waitForTimeout(900);
+  expect(await inView()).toBe(true);
+  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.targetId)).toBeNull();
   await page.mouse.move(...at(1131, 391), { steps: 4 });
   await page.mouse.up();
   // 敵が画面に入るように引いてからタップ（スクロールしてもカメラが追うので位置は直前に計算）

@@ -570,18 +570,16 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /**
-   * 右のパッドで狙い始めたとき：ターゲットを指定していれば、操作キャラとターゲットが両方見える
-   * いちばん大きな拡大率（最大2倍）にして、その間を映す。ターゲットが無ければ視点は動かさない。
+   * 右のパッドで狙い始めたとき：操作キャラとターゲットが両方見える
+   * いちばん大きな拡大率（最大2倍）にして、その間を映す。ターゲットを指定していなければ、いちばん近い敵を映す。
    */
   frameTarget() {
     const b = this.battle;
     const a = b.active;
-    if (!a || this.targetId === null) return;
-    const tg = b.tanks[this.targetId];
-    if (!tg?.alive) {
-      this.targetId = null;
-      return;
-    }
+    if (!a) return;
+    if (this.targetId !== null && !b.tanks[this.targetId]?.alive) this.targetId = null;
+    const tg = this.targetId !== null ? b.tanks[this.targetId] : this.nearestFoe(a);
+    if (!tg) return;
     // 2体が画面の見える所（左右の端・HUDを除いた幅900px・高さ420px）にちょうど入る拡大率。
     // 近ければ寄りすぎず（プレイヤーの拡大率まで）、遠くても引きすぎない（1倍まで。入りきらない時は2体の間を映す）
     const minX = Math.min(a.x, tg.x) - 40;
@@ -598,6 +596,76 @@ export class BattleScene extends Phaser.Scene {
     const dir = tg.x >= a.x ? 1 : -1;
     const cx = fits ? (minX + maxX) / 2 : a.x + dir * (halfW - 380 / z);
     this.lookAt(cx, (minY + maxY) / 2);
+  }
+
+  /** いちばん近い（見えている）敵 */
+  private nearestFoe(a: TankState): TankState | null {
+    let best: TankState | null = null;
+    let bd = Infinity;
+    for (const t of this.battle.tanks) {
+      if (!t.alive || t.team === a.team || (t.hidden ?? 0) > 0) continue;
+      const d = Math.hypot(t.x - a.x, t.y - a.y);
+      if (d < bd) {
+        bd = d;
+        best = t;
+      }
+    }
+    return best;
+  }
+
+  // ---------- 前回の軌道と着弾点（狙いの手がかり） ----------
+  /** ユニットごとの前回の射撃：実際に飛んだ道と着弾点 */
+  private lastShots = new Map<number, { projId: number; path: { x: number; y: number }[]; impact: { x: number; y: number } | null; weaponId: WeaponId }>();
+  /** 撃った直後：その一番目の弾を記録し始める（人が操作するユニットだけ） */
+  private recordShot(unitId: number, weaponId: WeaponId) {
+    const t = this.battle.tanks[unitId];
+    if (t.controller !== 'human' || t.team !== PLAYER_TEAM) return;
+    const mine = this.battle.projectiles.filter((p) => p.ownerId === unitId && p.generation === 0);
+    if (mine.length === 0) return;
+    const p = mine.reduce((x, y) => (x.id < y.id ? x : y));
+    this.lastShots.set(unitId, { projId: p.id, path: [{ x: t.x, y: t.y - 14 }, { x: p.x, y: p.y }], impact: null, weaponId });
+  }
+  /** 毎フレーム：記録中の弾の位置を足していく（6px ごと） */
+  private trackShots() {
+    for (const rec of this.lastShots.values()) {
+      if (rec.impact) continue;
+      const p = this.battle.projectiles.find((q) => q.id === rec.projId);
+      if (!p) continue;
+      const last = rec.path[rec.path.length - 1];
+      if (Math.hypot(p.x - last.x, p.y - last.y) >= 6) rec.path.push({ x: p.x, y: p.y });
+    }
+  }
+  /** 弾が着いた・消えた所 */
+  private endShot(projId: number, x: number, y: number) {
+    for (const rec of this.lastShots.values()) {
+      if (rec.projId !== projId || rec.impact) continue;
+      rec.path.push({ x, y });
+      rec.impact = { x, y };
+    }
+  }
+  /** 狙っている間：前回の軌道をうっすらと、着弾点に小さな×と輪 */
+  private drawLastShot(g: Phaser.GameObjects.Graphics, a: TankState) {
+    const rec = this.lastShots.get(a.id);
+    if (!rec || rec.path.length < 2) return;
+    const px = 1 / this.cameras.main.zoom;
+    const col = 0xbfe0ff;
+    // 点の破線（2点おき）
+    for (let i = 1; i < rec.path.length; i++) {
+      if (i % 3 === 0) continue;
+      const p0 = rec.path[i - 1];
+      const p1 = rec.path[i];
+      g.lineStyle(3 * px, 0x10141c, 0.22);
+      g.lineBetween(p0.x, p0.y, p1.x, p1.y);
+      g.lineStyle(2 * px, col, 0.5);
+      g.lineBetween(p0.x, p0.y, p1.x, p1.y);
+    }
+    const im = rec.impact ?? rec.path[rec.path.length - 1];
+    const k = 6 * px * 1.6;
+    g.lineStyle(2.6 * px, col, 0.75);
+    g.lineBetween(im.x - k, im.y - k, im.x + k, im.y + k);
+    g.lineBetween(im.x - k, im.y + k, im.x + k, im.y - k);
+    g.lineStyle(1.4 * px, col, 0.35);
+    g.strokeCircle(im.x, im.y, k * 1.8);
   }
 
   // ---------- 装備のドロップ（ディアブロ風の光の柱） ----------
@@ -751,6 +819,7 @@ export class BattleScene extends Phaser.Scene {
     });
     this.updateFxSprites(realDt);
     this.syncProjectiles();
+    this.trackShots();
     this.drawGuide();
     this.effects.update(realDt);
     this.updateCamera(realDt);
@@ -936,6 +1005,9 @@ export class BattleScene extends Phaser.Scene {
     }
     const a = this.battle.active;
     if (!a || !this.isPlayerTurn) return;
+    // 前回の軌道と着弾点（飛び道具で狙っている間・構えている間）
+    const cur = WEAPONS[a.weaponId];
+    if (!this.hookAim && !cur.melee && !cur.guard && !cur.leap) this.drawLastShot(g, a);
     // フックを右のパッドで狙っている間：ロープの行き先（届く距離・刺さる所）を見せる
     if (this.hookAim) {
       const px = 1 / this.cameras.main.zoom;
@@ -1182,12 +1254,17 @@ export class BattleScene extends Phaser.Scene {
         this.lastShooterDef = this.tank(e.unitId).defId;
         if (this.tank(e.unitId).controller === 'human') haptic('light');
         this.lastShooterId = e.unitId;
+        this.recordShot(e.unitId, e.weaponId);
         this.shake(2 + e.power * 0.02, 120);
         services.bg?.flash(0.25);
         audio.moveHum(false);
         audio.shot(w.id === 'terrain' ? 1 : 0);
         break;
       }
+      case 'projectileLost':
+        // 画面の外へ飛んでいった：消えた所までを前回の軌道として残す
+        this.endShot(e.projId, e.x, e.y);
+        break;
       case 'split': {
         if (e.weaponId === 'airstrike') {
           // 信号弾：発煙と、上空を横切る爆撃機
@@ -1201,6 +1278,7 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
       case 'explosion': {
+        this.endShot(e.projId, e.x, e.y);
         const w = WEAPONS[e.weaponId];
         const colors: number[] = [];
         e.removedByMaterial.forEach((n, m) => {
