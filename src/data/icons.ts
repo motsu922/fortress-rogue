@@ -19,12 +19,18 @@ const NORMAL_BY_BASE: Record<string, string> = {
   phantom_mirage: 'normal_gunner',
 };
 
+/** キャラ固有のわざは、近い絵のアイコンを使う（専用のアイコンが届くまで） */
+const UNIQUE_ICON: Partial<Record<WeaponId, string>> = {
+  dragon_leap: 'quake', seraph_leap: 'leap', crimson_dash: 'leap', root_arrow: 'snare', thunder_spear: 'thunder',
+  frost_bolt: 'snare', moon_thunder: 'thunder', decoy: 'ambush', sakura_bless: 'repair', sleep_pollen: 'poison',
+};
+
 /** わざのアイコンのテクスチャキー（無ければ undefined） */
 export function weaponIcon(def: TankDef, wid: WeaponId): string | undefined {
   // 基本攻撃：名前に「槍」なら投げ槍、刃物なら投げナイフ、それ以外はもとの職業の絵
   const label = def.weaponNames?.[wid] ?? '';
   const normal = /槍/.test(label) ? 'normal_spear' : /剣|刃|手裏剣|クナイ|短剣/.test(label) ? 'normal_blade' : NORMAL_BY_BASE[def.base ?? def.id];
-  const id = wid === 'normal' ? normal : wid;
+  const id = wid === 'normal' ? normal : (UNIQUE_ICON[wid] ?? wid);
   return id && HAVE.has(id) ? iconKey(id) : undefined;
 }
 /** 操作ボタンのアイコン（跳ぶ・フック・放つ・待機・交代） */

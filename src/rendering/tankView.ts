@@ -226,8 +226,8 @@ export class TankView {
     g.fillStyle(hpCol, 1);
     g.fillRect(x, y, Math.round((w * s.hp) / s.maxHp), 2);
     if (s.poison) {
-      // 毒：緑のしずく
-      g.fillStyle(0x8aff5a, 1);
+      // 毒：緑のしずく（炎上は橙）
+      g.fillStyle(s.poison.burn ? 0xff7040 : 0x8aff5a, 1);
       g.fillCircle(x - 5, y + 1, 2);
       g.fillTriangle(x - 7, y + 1, x - 3, y + 1, x - 5, y - 3);
     }
@@ -239,6 +239,21 @@ export class TankView {
       g.fillRect(x - 14, y - 2, 5, 4);
       g.fillTriangle(x - 14, y + 2, x - 9, y + 2, x - 11.5, y + 5);
     }
+    // 固有スキルの状態：右上に小さな印を並べる
+    let ix = x + w + 10;
+    const icon = (col: number, draw: (cx: number, cy: number) => void) => {
+      g.fillStyle(0x1a0e08, 0.9);
+      g.fillRect(ix - 4, y - 4, 8, 8);
+      g.fillStyle(col, 1);
+      draw(ix, y);
+      ix += 10;
+    };
+    if (s.ward) icon(0xfff0b0, (cx, cy) => g.fillTriangle(cx - 3, cy + 3, cx + 3, cy - 3, cx + 1, cy + 3));
+    if (s.decoy) icon(0xc090ff, (cx, cy) => { g.fillCircle(cx, cy - 1, 2); g.fillRect(cx - 2, cy + 1, 4, 2); });
+    if (s.asleep) icon(0xf0b0ff, (cx, cy) => { g.fillRect(cx - 3, cy - 3, 6, 1); g.fillRect(cx - 1, cy - 2, 2, 3); g.fillRect(cx - 3, cy + 2, 6, 1); });
+    if (s.rooted || s.rootedTurn) icon(0xa080e0, (cx, cy) => { g.fillRect(cx - 3, cy - 1, 6, 2); g.fillRect(cx - 1, cy - 3, 2, 6); });
+    if (s.vuln) icon(0x9ae0ff, (cx, cy) => { g.fillRect(cx - 3, cy - 0.5, 6, 1); g.fillRect(cx - 0.5, cy - 3, 1, 6); });
+    if (s.regenBuff) icon(0x8aff9a, (cx, cy) => { g.fillRect(cx - 3, cy - 1, 6, 2); g.fillRect(cx - 1, cy - 3, 2, 6); });
     if (s.mark) {
       // 弱点の印（錬金術師）：頭上に赤紫の照準。仲間の次の一撃が強くなる
       const mx = Math.round(s.x);

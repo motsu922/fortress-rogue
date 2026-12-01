@@ -79,7 +79,29 @@ export interface TankState extends TankBody {
   /** 攻撃力の一時強化（鼓舞・号令）：残り actions 回の射撃まで attack 倍 */
   buff?: { attack: number; actions: number };
   /** 毒（残り手番数・1回のダメージ） */
-  poison?: { turns: number; damage: number; sourceId: number };
+  poison?: { turns: number; damage: number; sourceId: number; burn?: boolean };
+  // ── キャラ固有スキルの状態（docs/CHARACTER_PLAN.md） ──
+  /** 移動封じ：次の自分の手番で歩けない（その手番の間は rootedTurn） */
+  rooted?: boolean;
+  rootedTurn?: boolean;
+  /** 守りの羽：次に受ける一撃の倍率（0.5 で半分） */
+  ward?: number;
+  /** 脆弱：次に受ける一撃（誰からでも）が (1+vuln) 倍 */
+  vuln?: number;
+  /** 影分身：次に受ける一撃を無効にする */
+  decoy?: boolean;
+  /** 眠り：次の自分の手番を飛ばす（攻撃を受けると起きる） */
+  asleep?: boolean;
+  sleepSkip?: boolean;
+  /** 花の再生：turns 回の手番の始めに最大HPの pct 回復 */
+  regenBuff?: { turns: number; pct: number };
+  /** 月の満ち欠けの段（0〜max）と、大技を撃ったので次の手番で戻す印 */
+  moon?: number;
+  moonReset?: boolean;
+  /** 赤い頭巾：この手番の攻撃の上乗せ */
+  frenzy?: number;
+  /** 竜騎の跳躍：跳んだので、着地で衝撃を出す */
+  shockArmed?: boolean;
   /** 弱点の印（錬金術師）：印を付けた本人以外の味方の次の一撃が (1+bonus) 倍。付けた本人の次の手番で消える */
   mark?: { bonus: number; sourceId: number; team: number };
   /** 直前の射撃（HUDの前回マーカー用） */
@@ -181,7 +203,7 @@ export type BattleEvent =
   | { type: 'bounce'; tick: number; projId: number; x: number; y: number; weaponId: WeaponId }
   | { type: 'chain'; tick: number; sourceId: number; targetId: number; x: number; y: number; tx: number; ty: number }
   | { type: 'hook'; tick: number; unitId: number; x: number; y: number; ax: number; ay: number; hit: boolean }
-  | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare' | 'mark' | 'haste'; value: number; x: number; y: number }
+  | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare' | 'mark' | 'haste' | 'burn' | 'root' | 'vuln' | 'sleep' | 'wake' | 'ward' | 'decoy' | 'regen' | 'cleanse'; value: number; x: number; y: number }
   | { type: 'damage'; tick: number; unitId: number; sourceId: number; amount: number; hitType: HitType; x: number; y: number; hpAfter: number }
   | { type: 'destroyed'; tick: number; unitId: number; cause: 'hp' | 'fall'; x: number; y: number }
   | { type: 'turnEnd'; tick: number; unitId: number; delay: number; nextTime: number; fired: boolean }

@@ -14,7 +14,7 @@ import { JUMP_COST_PX } from '../data/balance';
 export type SwordStep =
   | { kind: 'slash'; weaponId: WeaponId; facing: 1 | -1 }
   | { kind: 'leap'; weaponId: WeaponId; facing: 1 | -1; angle: number; power: number }
-  | { kind: 'guard' }
+  | { kind: 'guard'; weaponId?: WeaponId }
   | { kind: 'move'; dir: -1 | 1 }
   | { kind: 'jump'; dir: -1 | 1 }
   /** 近づけない：飛び道具（盗賊の足止めの罠など）を撃つ。狙いは射撃のAI（planAiAction）に任せる */
@@ -100,7 +100,8 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
     if (ranged && !b.realtime) return { kind: 'shoot' };
     if (walk && !def.flying && (b.realtime || def.moveRange - me.moveUsed >= JUMP_COST_PX)) return { kind: 'jump', dir: dirTo };
   }
-  // 4) 届かないなら盾を構えて待つ
+  // 4) 届かないなら盾を構えて待つ。影分身を持っていれば分身を残す
+  if (def.weapons.includes('decoy') && !me.decoy && !b.realtime) return { kind: 'guard', weaponId: 'decoy' };
   if (guard && !((me.guarding ?? 0) > 0)) return { kind: 'guard' };
   return { kind: 'end' };
 }

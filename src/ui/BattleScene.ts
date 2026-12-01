@@ -1231,6 +1231,31 @@ export class BattleScene extends Phaser.Scene {
         } else if (e.kind === 'mark') {
           this.popup({ x: t.x, y: t.y - 54, text: `弱点の印（仲間の一撃 +${e.value}%）`, color: 0xff60c0 });
           this.effects.splitBurst(t.x, t.y - 14, 0xff60c0);
+        } else if (e.kind === 'burn') {
+          this.popup({ x: t.x, y: t.y - 54, text: `炎上（${e.value}ターン）`, color: 0xff7040 });
+          this.effects.splitBurst(t.x, t.y - 10, 0xff7040);
+        } else if (e.kind === 'root') {
+          this.popup({ x: t.x, y: t.y - 54, text: '影縫い（次の手番は動けない）', color: 0xa080e0 });
+          this.effects.splitBurst(t.x, t.y - 2, 0xa080e0);
+        } else if (e.kind === 'vuln') {
+          this.popup({ x: t.x, y: t.y - 54, text: `凍結（次の一撃 +${e.value}%）`, color: 0x9ae0ff });
+          this.effects.splitBurst(t.x, t.y - 10, 0x9ae0ff);
+        } else if (e.kind === 'sleep') {
+          this.popup({ x: t.x, y: t.y - 54, text: e.value ? '眠った' : '眠っている…（手番を飛ばす）', color: 0xf0b0ff });
+          this.effects.splitBurst(t.x, t.y - 14, 0xf0b0ff);
+        } else if (e.kind === 'wake') {
+          this.popup({ x: t.x, y: t.y - 54, text: '目を覚ました', color: 0xffffff });
+        } else if (e.kind === 'ward') {
+          this.popup({ x: t.x, y: t.y - 54, text: `守りの羽（次の被ダメ -${e.value}%）`, color: 0xfff0b0 });
+          this.effects.splitBurst(t.x, t.y - 10, 0xfff0b0);
+        } else if (e.kind === 'decoy') {
+          this.popup({ x: t.x, y: t.y - 54, text: e.value ? '影分身' : '分身が身代わりに！', color: 0xc090ff, big: !e.value });
+          this.effects.splitBurst(t.x, t.y - 10, 0xa060e0);
+        } else if (e.kind === 'regen') {
+          this.popup({ x: t.x, y: t.y - 62, text: `花の再生（${e.value}ターン）`, color: 0x8aff9a });
+        } else if (e.kind === 'cleanse') {
+          this.popup({ x: t.x, y: t.y - 62, text: '浄化', color: 0xffc0e0 });
+          this.effects.splitBurst(t.x, t.y - 10, 0xffc0e0);
         } else if (e.kind === 'haste') {
           this.popup({ x: t.x, y: t.y - 62, text: `手番が早まる -${e.value}`, color: 0x80e0ff });
           this.effects.splitBurst(t.x, t.y - 8, 0x80e0ff);

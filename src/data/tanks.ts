@@ -73,6 +73,34 @@ export interface TankDef {
   headshotKill?: boolean;
   /** 自分の弾の当たり判定を太くする（px）。頭の判定も上と左右に同じだけ広がる */
   shotHitPad?: number;
+  /** 二つ名（例：深淵の黒騎士）。name は個人名。画面では二つ名を小さく、名を大きく */
+  epithet?: string;
+  // ── キャラ固有のパッシブ（docs/CHARACTER_PLAN.md） ──
+  /** 特攻が当たった敵を炎上（毒と同じ：turns 回の手番の始めに damage） */
+  burnOnLeap?: { turns: number; damage: number };
+  /** 敵を倒すとHPが最大の killHeal 割戻り、次の手番が killHaste 早まる */
+  killHeal?: number;
+  killHaste?: number;
+  /** 盾の肩代わりで受けたダメージのこの割合を回復 */
+  interceptHeal?: number;
+  /** 跳んで着地すると、radius 内の敵に damage（ターン制の「跳ぶ」のみ） */
+  landShock?: { radius: number; damage: number };
+  /** 月の満ち欠け：自分の手番ごとに攻撃 +step（最大 max 段）。reset のわざを撃つと0段に戻る */
+  moonCycle?: { step: number; max: number; reset: string[] };
+  /** 毒を受けている敵は、この陣営の仲間から受けるダメージが (1+corrode) 倍 */
+  corrode?: number;
+  /** 貫通弾が貫ける敵の数に足す */
+  pierceMaxAdd?: number;
+  /** 刺突が2回当たる（1回あたり ×twinStab） */
+  twinStab?: number;
+  /** HPがこの割合以下の敵を背後から刺すと一撃で倒す（ボス以外） */
+  assassinate?: number;
+  /** 刺突が当たるたびに、その手番の攻撃 +step（最大 max） */
+  stabFrenzy?: { step: number; max: number };
+  /** HPが半分以下の仲間を回復すると、回復量がこの倍率 */
+  lowHpHealMult?: number;
+  /** 回復した仲間に再生を付ける（turns 回の手番の始めに最大HPの pct） */
+  healRegen?: { turns: number; pct: number };
   /** 跳ぶのに移動力を使わない（盗賊） */
   freeJump?: boolean;
   /** 近接（刺突）が当たると移動力がこれだけ戻る（盗賊の刺して離れる） */
@@ -84,7 +112,7 @@ export interface TankDef {
   /** 回復した仲間の次の手番をこれだけ早める（ターン制。装備のシナジー） */
   healHaste?: number;
   /** 弾が敵へ曲がる（ホーミング）：敵の体の中心まで range px 以内に入ると、毎秒 turnDeg 度まで向きを変える（隕石は除く） */
-  homing?: { range: number; turnDeg: number };
+  homing?: { range: number; turnDeg: number; head?: boolean };
   /** ガチャ限定キャラのもとの職業（アイコンなど） */
   base?: TankId;
   rarity: Rarity;
@@ -819,79 +847,108 @@ function limited(baseId: TankId, d: Partial<TankDef> & Pick<TankDef, 'id' | 'nam
   return { ...b, ...d, chassis: b.chassis, base: baseId, limited: true, ratings: { ...b.ratings, ...d.ratings } };
 }
 const LIMITED: TankDef[] = [
-  // ── SSR ──
-  limited('guardian', { id: 'seraph_knight', rarity: 'SSR', name: '天翼の聖騎士', nameEn: 'SERAPH KNIGHT', role: '近接・鼓舞',
-    description: '光の翼を持つ聖騎士。跳び込んで斬り、聖なる号令で仲間の攻撃を高める。受けるダメージは常に半分。',
-    maxHp: 1450, firepower: 1.1, weapons: ['guard', 'leap', 'rally'], trait: { name: '天翼', text: '受けるダメージが常に半分・特攻が高く飛ぶ（×1.2）' }, jumpMult: 1.2,
-    weaponNames: { guard: '聖盾', leap: '天翔', rally: '天使の号令' } }),
-  limited('vulcan', { id: 'moon_witch', rarity: 'SSR', name: '月影の魔女', nameEn: 'MOON WITCH', role: '広範囲・属性魔法',
-    description: '月の魔力を操る魔女。雷は近くの敵へ連鎖し、月の隕石で地形ごと吹き飛ばす。',
-    firepower: 1.2, weapons: ['normal', 'thunder', 'meteor'], weaponNames: { normal: '月光弾', thunder: '月雷', meteor: '月堕とし' } }),
-  limited('medic', { id: 'flower_fairy', rarity: 'SSR', name: '花舞の妖精姫', nameEn: 'FLOWER FAIRY', role: '回復・毒',
-    description: '花びらを舞わせる妖精の姫。仲間を大きく癒し、毒の花粉で敵を蝕む。',
-    maxHp: 1100, weapons: ['normal', 'repair', 'poison'], regen: 0.05, trait: { name: '花の加護', text: '自分の手番の始めにHPを5%回復' },
-    weaponNames: { normal: '花弾', repair: '癒しの花', poison: '眠りの花粉' } }),
-  limited('commander', { id: 'star_princess', rarity: 'SSR', name: '星詠みの皇女', nameEn: 'STAR PRINCESS', role: '天体魔法',
-    description: '星を詠む皇女。流星を呼び、星の雨を空から降らせる。',
-    firepower: 1.15, weapons: ['normal', 'meteor', 'airstrike'], weaponNames: { normal: '星弾', meteor: '流星', airstrike: '星の雨' } }),
-  limited('guardian', { id: 'abyss_knight', rarity: 'SSR', name: '深淵の黒騎士', nameEn: 'ABYSS KNIGHT', role: '近接・重撃',
-    description: '紅い魔剣を振るう黒騎士。一太刀が重く、大地を割って足場ごと崩す。受けるダメージは常に半分。',
-    maxHp: 1400, firepower: 1.3, weapons: ['guard', 'leap', 'quake'], trait: { name: '魔剣', text: '受けるダメージが常に半分・攻撃 ×1.3' },
-    weaponNames: { guard: '魔剣の構え', leap: '魔剣突撃', quake: '深淵割り' } }),
-  limited('commander', { id: 'storm_dragoon', rarity: 'SSR', name: '蒼雷の竜騎士', nameEn: 'STORM DRAGOON', role: '雷・召喚',
-    description: '蒼い雷竜を従える竜騎士。連鎖する雷と、空から襲う雷竜の群れで戦う。',
-    maxHp: 1300, firepower: 1.15, weapons: ['normal', 'thunder', 'airstrike'], weaponNames: { normal: '雷槍', thunder: '蒼雷', airstrike: '雷竜の群れ' } }),
-  // ── SR ──
-  limited('guardian', { id: 'crimson_sword', rarity: 'SR', name: '紅蓮の剣士', nameEn: 'CRIMSON BLADE', role: '近接・突撃',
-    description: '炎の剣を振るう剣士。軽い身のこなしで何度も斬り込む。受けるダメージは常に半分。',
-    maxHp: 1250, firepower: 1.1, moveRange: 130, weapons: ['guard', 'leap'], weaponNames: { guard: '受け流し', leap: '紅蓮突撃' } }),
-  limited('phantom', { id: 'cat_blades', rarity: 'SR', name: '猫耳の双剣士', nameEn: 'CAT BLADES', role: '近接・奇襲',
-    description: '猫耳の双剣使い。すばやく刺し、背後から刺すと2倍。二刀を投げる技も持つ。',
-    maxHp: 900, weapons: ['stab', 'leap', 'double'], weaponNames: { stab: '双剣', leap: '猫跳び', double: '二刀投げ' } }),
-  limited('vulcan', { id: 'frost_witch', rarity: 'SR', name: '氷雪の魔女', nameEn: 'FROST WITCH', role: '氷・足止め',
-    description: '雪の結晶を操る魔女。凍てつく魔法で敵の手番を遅らせる。',
-    weapons: ['normal', 'snare', 'split'], weaponNames: { normal: '氷弾', snare: '氷結', split: '吹雪' } }),
-  limited('storm', { id: 'elf_archer', rarity: 'SR', name: '森のエルフ弓兵', nameEn: 'ELF ARCHER', role: '精密射撃',
-    description: '森のエルフの射手。風を読み、遠くの敵の頭を射抜く。',
-    windScale: 0.7, weapons: ['normal', 'rail', 'split'], trait: { name: '風読み', text: '頭への会心の倍率 +0.2・自分の矢が受ける風 -30%' },
+  // 限定キャラ：職業ごとに SR 2体・SSR 2体（docs/CHARACTER_PLAN.md）。name は個人名、epithet は二つ名
+  // ── 騎士 ──
+  limited('guardian', { id: 'crimson_sword', rarity: 'SR', name: 'カイエン', epithet: '紅蓮の剣士', nameEn: 'KAIEN', role: '近接・突撃',
+    description: '熱血の突撃隊長。考えるより先に剣が出る。炎の剣で跳び込み、斬った敵を炎上させる。受けるダメージは常に半分。',
+    maxHp: 1250, firepower: 1.1, moveRange: 130, weapons: ['guard', 'leap'], weaponNames: { guard: '受け流し', leap: '紅蓮突撃' },
+    trait: { name: '烈火の突撃', text: '受けるダメージが常に半分・特攻が当たった敵を炎上させる（2ターン、手番の始めにダメージ）' }, burnOnLeap: { turns: 2, damage: 60 } }),
+  limited('guardian', { id: 'dragonblood', rarity: 'SR', name: 'ガルド', epithet: '竜血の戦士', nameEn: 'GARD', role: '近接・破壊',
+    description: '竜の血を浴びた無口な大男。跳び込んだ着地の衝撃で、大地ごと叩き割る。受けるダメージは常に半分。',
+    maxHp: 1350, weapons: ['guard', 'leap', 'dragon_leap'], weaponNames: { guard: '竜鱗の構え', leap: '竜血突撃', dragon_leap: '竜爪の大地割り' } }),
+  limited('guardian', { id: 'abyss_knight', rarity: 'SSR', name: 'ヴァルゼス', epithet: '深淵の黒騎士', nameEn: 'VALZES', role: '近接・重撃',
+    description: '魔剣に魂を喰われかけた堕ちた騎士。勝利だけを渇望する。大地を割って足場ごと崩し、倒すたびに力を取り戻す。',
+    maxHp: 1400, firepower: 1.25, weapons: ['guard', 'leap', 'quake'], weaponNames: { guard: '魔剣の構え', leap: '魔剣突撃', quake: '深淵割り' },
+    trait: { name: '魔剣の渇き', text: '受けるダメージが常に半分・攻撃 ×1.25・敵を倒すとHPが20%戻り、次の手番が早まる' }, killHeal: 0.2, killHaste: 60 }),
+  limited('guardian', { id: 'seraph_knight', rarity: 'SSR', name: 'セラフィナ', epithet: '天翼の聖騎士', nameEn: 'SERAPHINA', role: '近接・守護',
+    description: '天から降りた守り手。仲間の盾になることを誇りにする。跳び込んだ道の仲間に守りの羽を授け、遠くの仲間まで肩代わりする。',
+    maxHp: 1450, firepower: 1.05, weapons: ['guard', 'seraph_leap', 'rally'], jumpMult: 1.2, intercept: 200, interceptHeal: 0.3,
+    trait: { name: '守護天使', text: '受けるダメージが常に半分・盾の肩代わり範囲が2倍・肩代わりで受けたダメージの3割を回復' },
+    weaponNames: { guard: '聖盾', seraph_leap: '天翔の加護', rally: '天使の号令' } }),
+  // ── 弓使い ──
+  limited('storm', { id: 'elf_archer', rarity: 'SR', name: 'リーフェ', epithet: '森の射手', nameEn: 'LIEFE', role: '精密射撃',
+    description: '風の声を聴く森の少女。のんびり屋だが矢は外さない。矢は風に流されない。',
+    windScale: 0, weapons: ['normal', 'rail', 'split'], trait: { name: '風読み', text: '矢が風の影響を受けない・頭に当てると一撃必殺（ボス以外）' },
     weaponNames: { normal: '矢', rail: '狙撃矢', split: '木の葉の矢雨' } }),
-  limited('medic', { id: 'sakura_miko', rarity: 'SR', name: '桜花の巫女', nameEn: 'SAKURA MIKO', role: '回復・鼓舞',
-    description: '桜の舞を奉じる巫女。仲間を癒し、舞で攻撃を高める。',
-    weapons: ['normal', 'repair', 'rally'], weaponNames: { normal: '桜弾', repair: '癒しの舞', rally: '桜吹雪' } }),
-  limited('guardian', { id: 'dragonblood', rarity: 'SR', name: '竜血の戦士', nameEn: 'DRAGONBLOOD', role: '近接・破壊',
-    description: '竜の血を引く戦士。大鎌で斬り、地面を深く抉る技も持つ。受けるダメージは常に半分。',
-    maxHp: 1350, weapons: ['guard', 'leap', 'terrain'], weaponNames: { guard: '竜鱗の構え', leap: '竜血突撃', terrain: '竜爪' } }),
-  // ── 影の一族（フードで顔が影になった絵柄のシリーズ。前の一覧シート party_sheet_v2.png と盗賊の専用シート thief_v2.png の絵） ──
-  limited('guardian', { id: 'hood_sword', rarity: 'SSR', name: '紅頭巾の剣士', nameEn: 'CRIMSON HOOD', role: '近接・突撃',
-    description: '赤い頭巾の剣士。目にも止まらぬ跳び込みで斬る。受けるダメージは常に半分。',
-    maxHp: 1350, firepower: 1.2, moveRange: 130, weapons: ['guard', 'leap'], trait: { name: '紅の剣', text: '受けるダメージが常に半分・攻撃 ×1.2' },
-    weaponNames: { guard: '受け流し', leap: '紅閃突き' } }),
+  limited('storm', { id: 'shadow_hunter', rarity: 'SR', name: 'ノクト', epithet: '影弓の狩人', nameEn: 'NOCT', role: '精密射撃・足止め',
+    description: '夜にだけ狩りをする寡黙な狩人。影縫いの矢で獲物の足を縫い止める。',
+    firepower: 1.1, weapons: ['normal', 'rail', 'root_arrow'], weaponNames: { normal: '影矢', rail: '必中矢', root_arrow: '影縫いの矢' } }),
+  limited('storm', { id: 'storm_dragoon', rarity: 'SSR', name: 'ジーク', epithet: '蒼雷の竜騎士', nameEn: 'SIEG', role: '投げ槍・雷',
+    description: '雷竜と心を通わせた若き竜騎士。真っ直ぐで負けず嫌い。雷をまとった槍を投げ、高く跳んで着地の衝撃で敵を打つ。',
+    maxHp: 1150, firepower: 1.1, weapons: ['normal', 'double', 'thunder_spear'], jumpMult: 1.5, landShock: { radius: 44, damage: 80 },
+    trait: { name: '竜騎の跳躍', text: '頭に当てると一撃必殺（ボス以外）・跳ぶ高さ1.5倍・跳んで着地すると周りの敵に衝撃ダメージ' },
+    weaponNames: { normal: '投げ槍', double: '二連投げ', thunder_spear: '雷槍' } }),
+  // ── 魔法使い ──
+  limited('vulcan', { id: 'dusk_mage', rarity: 'SR', name: 'ヴェスパー', epithet: '宵闇の魔導士', nameEn: 'VESPER', role: '追尾・範囲魔法',
+    description: '黄昏時にだけ笑う皮肉屋の魔導士。魔弾は獲物を逃さない（追尾の範囲が広い）。',
+    weapons: ['normal', 'howitzer', 'thunder'], homing: { range: 135, turnDeg: 110 },
+    trait: { name: '宵闇の追尾', text: '追尾が効く範囲 +50%・魔弾・火球は敵へ曲がる（頭への一撃必殺は無い）' },
+    weaponNames: { normal: '闇弾', howitzer: '宵の大火球', thunder: '黒雷' } }),
+  limited('vulcan', { id: 'frost_witch', rarity: 'SR', name: 'フリージア', epithet: '氷雪の魔女', nameEn: 'FREESIA', role: '氷・足止め',
+    description: '雪山に住む人見知りの魔女。怒ると何もかも凍らせる。凍った敵は手番が遅れ、次の一撃に弱くなる。',
+    weapons: ['normal', 'frost_bolt', 'split'], trait: { name: '氷結', text: '氷結の魔弾で凍った敵は手番が遅れ、次に受ける一撃が1.2倍・魔弾は敵へ曲がる' },
+    weaponNames: { normal: '氷弾', frost_bolt: '氷結の魔弾', split: '吹雪' } }),
+  limited('vulcan', { id: 'moon_witch', rarity: 'SSR', name: 'セレネ', epithet: '月影の魔女', nameEn: 'SELENE', role: '連鎖雷・隕石',
+    description: '月の満ち欠けとともに力を増す気まぐれな魔女。手番ごとに魔力が満ち、大技を放つと新月に戻る。',
+    firepower: 1.05, weapons: ['normal', 'moon_thunder', 'meteor'], moonCycle: { step: 0.15, max: 2, reset: ['moon_thunder', 'meteor'] },
+    trait: { name: '月の満ち欠け', text: '手番ごとに攻撃 +15%（最大 +30%）。月雷・隕石を撃つと元に戻る・月雷は3回まで連鎖' },
+    weaponNames: { normal: '月光弾', moon_thunder: '月雷', meteor: '月堕とし' } }),
+  limited('vulcan', { id: 'star_princess', rarity: 'SSR', name: 'アストレア', epithet: '星詠みの皇女', nameEn: 'ASTRAEA', role: '流星・追尾',
+    description: '星の運命を読む亡国の皇女。流星を呼び、星の導きで魔弾を敵の頭へ導く。',
+    firepower: 1.1, weapons: ['normal', 'meteor', 'airstrike'], homing: { range: 90, turnDeg: 110, head: true },
+    trait: { name: '星の導き', text: '魔弾・火球の追尾が敵の頭を狙う（会心が出やすい。一撃必殺は無い）・流星群で星を降らせる' },
+    weaponNames: { normal: '星弾', meteor: '流星', airstrike: '流星群' } }),
+  // ── 錬金術師 ──
+  limited('vulcan_titan', { id: 'smoke_alchemist', rarity: 'SR', name: 'ミアズマ', epithet: '毒煙の錬金術師', nameEn: 'MIASMA', role: '毒・弱体',
+    description: '毒の研究に取り憑かれたマスクの男。悪気はない。毒を受けた敵は、仲間の攻撃に弱くなる。',
+    weapons: ['normal', 'poison', 'terrain'], corrode: 0.15,
+    trait: { name: '腐食の毒', text: '毒を受けている敵は、仲間から受けるダメージ +15%・薬瓶を当てた敵に弱点の印' },
+    weaponNames: { normal: '薬瓶', poison: '毒煙の瓶', terrain: '大爆薬' } }),
+  // ── 銃士 ──
+  limited('phantom_mirage', { id: 'iron_gunner', rarity: 'SR', name: 'グレイヴ', epithet: '黒鉄の銃士', nameEn: 'GRAVE', role: '貫通・狙撃',
+    description: '黒い鎧の傭兵。弾丸は並んだ敵ごと貫く（貫通弾が5体まで貫く）。',
+    weapons: ['bullet', 'bullet_pierce', 'rail'], pierceMaxAdd: 2,
+    trait: { name: '徹甲', text: '貫通弾が貫ける敵 3→5・銃弾は真っ直ぐ飛び、風を受けない・攻撃の待ち時間 -10%' },
+    weaponNames: { bullet: '銃撃', bullet_pierce: '徹甲弾', rail: '狙撃弾' } }),
+  // ── 盗賊 ──
+  limited('phantom', { id: 'cat_blades', rarity: 'SR', name: 'ミャオ', epithet: '猫耳の双剣士', nameEn: 'MYAO', role: '近接・奇襲',
+    description: '気まぐれな猫族の双剣使い。二本の刃でじゃれつく（刺突が2回当たる）。',
+    maxHp: 900, weapons: ['stab', 'leap', 'double'], twinStab: 0.6,
+    trait: { name: '二刀', text: '刺突が2回当たる（1回 ×0.6。背後なら両方に倍率）・刺して離れる（跳ぶのに移動力不要、当てると移動力が戻る）' },
+    weaponNames: { stab: '双剣', leap: '猫跳び', double: '二刀投げ' } }),
+  limited('phantom', { id: 'shadow_assassin', rarity: 'SSR', name: 'シェイド', epithet: '影走りの暗殺者', nameEn: 'SHADE', role: '近接・暗殺',
+    description: '名も顔も捨てた暗殺者。影に分身を残して攻撃をかわし、弱った敵を背後から一撃で仕留める。',
+    maxHp: 950, firepower: 1.1, weapons: ['stab', 'leap', 'decoy'], assassinate: 0.3,
+    trait: { name: '暗殺', text: 'HPが3割以下の敵を背後から刺すと一撃で倒す（ボス以外）・刺して離れる' },
+    weaponNames: { stab: '影刺し', leap: '影走り', decoy: '影分身' } }),
+  limited('phantom', { id: 'hood_sword', rarity: 'SSR', name: 'ルージュ', epithet: '紅頭巾の剣士', nameEn: 'ROUGE', role: '近接・連斬',
+    description: '赤い頭巾の少女剣士。斬るたびに勢いづく。通り道の敵をまとめて斬り抜ける。',
+    maxHp: 900, firepower: 1.1, weapons: ['stab', 'crimson_dash', 'ambush'], stabFrenzy: { step: 0.1, max: 0.5 },
+    trait: { name: '赤い頭巾', text: '刺突が当たるたびにその手番の攻撃 +10%（最大 +50%）・刺して離れる' },
+    weaponNames: { stab: '紅の剣', crimson_dash: '紅の連斬', ambush: '赤ずきんの奇襲' } }),
+  // ── 聖職者 ──
+  limited('medic', { id: 'sakura_miko', rarity: 'SR', name: 'サクヤ', epithet: '桜花の巫女', nameEn: 'SAKUYA', role: '回復・浄化',
+    description: '桜の社の巫女。花びらとともに仲間の穢れ（毒・足止め・眠り）を祓う。',
+    weapons: ['normal', 'sakura_bless', 'rally'], weaponNames: { normal: '桜弾', sakura_bless: '桜吹雪の祝福', rally: '桜の舞' } }),
+  limited('medic', { id: 'twilight_priest', rarity: 'SR', name: 'エルド', epithet: '黄昏の司祭', nameEn: 'ELD', role: '回復・鼓舞',
+    description: '老いた司祭。傷の深い者ほど手厚く癒やす（HPが半分以下の仲間への回復が2倍）。',
+    weapons: ['normal', 'repair', 'rally'], lowHpHealMult: 2,
+    trait: { name: '黄昏の祈り', text: 'HPが半分以下の仲間を回復すると、回復量が2倍' },
+    weaponNames: { normal: '光弾', repair: '黄昏の癒し', rally: '祈りの鐘' } }),
+  limited('medic', { id: 'flower_fairy', rarity: 'SSR', name: 'フローラ', epithet: '花舞の妖精姫', nameEn: 'FLORA', role: '回復・眠り',
+    description: '花畑の妖精の姫。眠りの花粉でいたずらもする。癒した仲間には花の再生が続く。',
+    maxHp: 1100, weapons: ['normal', 'repair', 'sleep_pollen'], regen: undefined, healRegen: { turns: 3, pct: 0.03 },
+    trait: { name: '花の加護', text: '癒しの花で回復した仲間に「花の再生」（3ターン、手番の始めにHP +3%）' },
+    weaponNames: { normal: '花弾', repair: '癒しの花', sleep_pollen: '眠りの花粉' } }),
+  // ── 計画の枠の外（残しているキャラ） ──
   limited('guardian', { id: 'shadow_guard', rarity: 'SR', name: '影盾の騎士', nameEn: 'SHADOW GUARD', role: '防御・壁役',
     description: '影の大盾を構える騎士。守りの壁を築き、そばの仲間への攻撃を和らげる。',
     maxHp: 1700, firepower: 0.85, armor: 0.85, moveRange: 80, stamina: undefined, weapons: ['normal', 'bulwark', 'terrain'],
     trait: { name: '守護', text: '近く（90以内）の仲間（自分以外）が受けるダメージ -25%' }, auraGuard: { radius: 90, mult: 0.75 }, barrelStyle: 'lance', projectile: 'arrow',
     weaponNames: { normal: '投げ槍', bulwark: '影の壁', terrain: '大地割り' } }),
-  limited('storm', { id: 'shadow_hunter', rarity: 'SR', name: '影弓の狩人', nameEn: 'SHADOW HUNTER', role: '精密射撃',
-    description: '夜の森に潜む狩人。音もなく遠くの頭を射抜く。',
-    firepower: 1.12, weapons: ['normal', 'rail', 'split'], weaponNames: { normal: '影矢', rail: '必中矢', split: '夜の矢雨' } }),
-  limited('vulcan', { id: 'dusk_mage', rarity: 'SR', name: '宵闇の魔導士', nameEn: 'DUSK MAGE', role: '広範囲・属性魔法',
-    description: '宵闇の魔力を操る魔導士。大きな火球と連鎖する雷を使い分ける。',
-    weapons: ['normal', 'howitzer', 'thunder'], weaponNames: { normal: '闇弾', howitzer: '宵の大火球', thunder: '黒雷' } }),
-  limited('vulcan_titan', { id: 'smoke_alchemist', rarity: 'SR', name: '毒煙の錬金術師', nameEn: 'SMOKE ALCHEMIST', role: '毒・破壊',
-    description: '毒の煙を操る錬金術師。毒の瓶で敵を蝕み、爆薬で足場を崩す。',
-    weapons: ['normal', 'poison', 'terrain'], weaponNames: { normal: '薬瓶', poison: '毒煙の瓶', terrain: '大爆薬' } }),
-  limited('phantom_mirage', { id: 'iron_gunner', rarity: 'SR', name: '黒鉄の銃士', nameEn: 'IRON GUNNER', role: '直線攻撃・狙撃',
-    description: '黒鉄の長銃を携えた銃士。壁ごと撃ち抜き、頭を撃てば一撃必殺。',
-    weapons: ['normal', 'piercer', 'rail'], weaponNames: { normal: '銃撃', piercer: '徹甲弾', rail: '狙撃弾' } }),
-  limited('medic', { id: 'twilight_priest', rarity: 'SR', name: '黄昏の司祭', nameEn: 'TWILIGHT PRIEST', role: '回復・鼓舞',
-    description: '黄昏の祈りを捧げる司祭。仲間を癒し、祈りで攻撃を高める。',
-    weapons: ['normal', 'repair', 'rally'], weaponNames: { normal: '光弾', repair: '黄昏の癒し', rally: '祈りの鐘' } }),
   limited('commander', { id: 'abyss_summoner', rarity: 'SSR', name: '冥府の召喚士', nameEn: 'ABYSS SUMMONER', role: '召喚・天体',
     description: '冥府の竜を呼ぶ召喚士。竜の群れで空から襲い、星を落とす。',
     firepower: 1.15, weapons: ['normal', 'airstrike', 'meteor'], weaponNames: { normal: '冥弾', airstrike: '冥竜の群れ', meteor: '冥星落とし' } }),
-  limited('phantom', { id: 'shadow_assassin', rarity: 'SSR', name: '影走りの暗殺者', nameEn: 'SHADOW ASSASSIN', role: '近接・奇襲',
-    description: '影のように駆ける暗殺者。紫の残像とともに背後へ回り込み、急所を刺す。',
-    maxHp: 950, firepower: 1.15, weapons: ['stab', 'leap', 'snare'], weaponNames: { stab: '影刺し', leap: '影走り', snare: '影縫い' } }),
 ];
 
 const head = (x: number, y: number, label = '頭'): LocalRect[] => [{ x, y, w: 8, h: 7, label }];

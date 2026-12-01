@@ -164,7 +164,7 @@ export class AiController {
         this.timer = 0.5;
         return;
       case 'guard':
-        this.cmd({ type: 'weapon', weaponId: 'guard' });
+        this.cmd({ type: 'weapon', weaponId: step.weaponId ?? 'guard' });
         this.cmd({ type: 'fire' });
         this.timer = 0.4;
         return;

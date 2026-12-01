@@ -49,9 +49,11 @@ export interface HitboxView {
   /** この機体が撃った弾の当たり判定の太さ（px） */
   shotPad?: number;
   /** この機体が撃った弾が敵へ曲がる（ホーミング） */
-  homing?: { range: number; turnDeg: number };
+  homing?: { range: number; turnDeg: number; head?: boolean };
   /** この機体の貫通弾が貫いた敵へのダメージ倍率に足す */
   pierceBonus?: number;
+  /** この機体の貫通弾が貫ける敵の数に足す */
+  pierceMaxAdd?: number;
 }
 
 export interface PhysicsEnv {
@@ -106,11 +108,13 @@ export function nearestFoe(env: PhysicsEnv, team: number | undefined, pick: (t: 
  * ホーミング：敵の体の中心まで range 以内なら、速さを保ったまま向きを敵へ寄せる（1ステップ最大 turnDeg×dt 度）。
  * 敵が進行方向の前（90°以内）にいる時だけ曲がる（通り過ぎた敵の周りを回らない）。
  */
-function steerToward(p: Projectile, env: PhysicsEnv, h: { range: number; turnDeg: number }, team: number | undefined, dt: number) {
+function steerToward(p: Projectile, env: PhysicsEnv, h: { range: number; turnDeg: number; head?: boolean }, team: number | undefined, dt: number) {
   const f = nearestFoe(env, team, (_t, cx, cy) => Math.hypot(cx - p.x, cy - p.y));
   if (!f) return;
+  // 星の導き：体の中心ではなく頭（上の方）を狙う
+  const ty = h.head ? f.t.y - f.t.h + 4 : f.cy;
   const dx = f.cx - p.x;
-  const dy = f.cy - p.y;
+  const dy = ty - p.y;
   if (Math.hypot(dx, dy) > h.range) return;
   const speed = Math.hypot(p.vx, p.vy);
   if (speed < 1) return;
@@ -161,7 +165,7 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
       if (p.passed?.includes(tank.id)) continue;
       if (pointInHitbox(tank, sx, sy, shotPad)) {
         // 敵を貫く弾：まだ貫ける数が残っていれば、当たりを記録して飛び続ける
-        if (weapon.pierceUnits && tank.id !== p.ownerId && (p.passed?.length ?? 0) < weapon.pierceUnits.max) {
+        if (weapon.pierceUnits && tank.id !== p.ownerId && (p.passed?.length ?? 0) < weapon.pierceUnits.max + (ownerView?.pierceMaxAdd ?? 0)) {
           p.passed = [...(p.passed ?? []), tank.id];
           (p.passHits ??= []).push({ x: sx, y: sy, tankId: tank.id });
           continue;

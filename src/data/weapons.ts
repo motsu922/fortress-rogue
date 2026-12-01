@@ -1,6 +1,8 @@
 import type { DelayKey } from './delays';
 
-export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double' | 'bulwark' | 'repair' | 'rally' | 'airstrike' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy';
+export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double' | 'bulwark' | 'repair' | 'rally' | 'airstrike' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy'
+  // キャラ固有のわざ（docs/CHARACTER_PLAN.md）
+  | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen';
 /** 破壊力形状。新しい形状は terrain/terrain.ts の carve に追加する。 */
 export type CraterShape = 'circle' | 'drill' | 'wide';
 /** 弾の振る舞い。新武器（貫通・跳弾・重力弾など）は combat/weaponBehaviors.ts に登録して追加する。 */
@@ -14,7 +16,15 @@ export interface WarheadDef {
   /** 岩盤を掘る力（0〜1）。1で岩も土と同様に削る */
   rockPower: number;
   /** 雷撃：着弾点から range 内で最も近い敵へ連鎖ダメージ */
-  chain?: { range: number; damage: number };
+  chain?: { range: number; damage: number; count?: number };
+  /** 移動封じ：当たった敵は次の手番で歩けない（跳ぶ・フックも不可） */
+  root?: boolean;
+  /** 脆弱：当たった敵が次に受ける一撃（誰からでも）が (1+vuln) 倍 */
+  vuln?: number;
+  /** 眠り：当たった敵は次の手番を飛ばす（攻撃を受けると起きる） */
+  sleep?: boolean;
+  /** 浄化：回復した仲間の毒・足止め・移動封じ・眠りを消す */
+  cleanse?: boolean;
   /** 修理：着弾点から radius 内の味方のHPを回復 */
   heal?: { radius: number; amount: number };
   /** 鼓舞：着弾点から radius 内の味方の攻撃力を actions 回の攻撃の間 attack 倍 */
@@ -76,7 +86,9 @@ export interface WeaponDef {
   /** 空爆：着弾点（信号弾）の上空から爆弾を投下する */
   airstrike?: { bombs: number; spacing: number; bomb: WarheadDef };
   /** 跳躍（剣士）：弾の代わりに自分が飛ぶ。強さ100で初速 speed px/s、スタミナ stamina を使う */
-  leap?: { speed: number; stamina: number; cooldown: number; damage?: number; hide?: boolean };
+  leap?: { speed: number; stamina: number; cooldown: number; damage?: number; hide?: boolean; landCrater?: number; ward?: number };
+  /** 影分身：構えと同じく弾を撃たず、次に受ける攻撃を1回だけ分身が引き受ける */
+  decoy?: boolean;
   /** 盾を構える（騎士）：次の自分の手番まで受けるダメージを mult 倍 */
   guard?: { mult: number; cooldown: number; seconds: number };
   /** 近接（剣士）：目の前（reach px）の敵を斬る。スタミナ stamina を使い、cooldown 秒おきに振れる */
@@ -140,7 +152,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
 };
 
 // ---------- 機体ごとの専用武器 ----------
-const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy'>, WeaponDef> = {
+const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen'>, WeaponDef> = {
   howitzer: {
     id: 'howitzer',
     name: '火球',
@@ -491,7 +503,86 @@ const CLASS_KIT: Record<'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy
   },
 };
 
-export const WEAPONS: Record<WeaponId, WeaponDef> = { ...CORE, ...SIGNATURE, ...STATUS, ...SWORD, ...CLASS_KIT };
+/** キャラ固有のわざ（docs/CHARACTER_PLAN.md。限定キャラだけが持つ） */
+const UNIQUE: Record<'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen', WeaponDef> = {
+  dragon_leap: {
+    id: 'dragon_leap', name: '竜爪の大地割り', short: 'DRAGON CLAW',
+    description: '特攻と同じく体当たりし、着地の衝撃で足元の地面を大きく割る。乗っていた敵は落ちる。',
+    delayKey: 'quakeShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
+    warhead: NO_WARHEAD,
+    leap: { speed: 440, stamina: 60, cooldown: 1, damage: 200, landCrater: 34 },
+    fx: { color: 0xff6a3a, trailColor: 0xc03020, explosionScale: 1.2, shake: 12 },
+  },
+  seraph_leap: {
+    id: 'seraph_leap', name: '天翔の加護', short: 'SERAPH WING',
+    description: '光の翼で跳び込んで体当たりする。飛んだ道の上にいる仲間に「守りの羽」（次に受けるダメージ半分）を授ける。',
+    delayKey: 'bounceShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
+    warhead: NO_WARHEAD,
+    leap: { speed: 480, stamina: 45, cooldown: 0.8, damage: 240, ward: 0.5 },
+    fx: { color: 0xfff0b0, trailColor: 0xffe080, explosionScale: 0, shake: 3 },
+  },
+  root_arrow: {
+    id: 'root_arrow', name: '影縫いの矢', short: 'SHADOW STITCH',
+    description: '影を縫い止める矢。当たった敵は次の手番に歩けず、跳ぶこともフックもできない。手番も少し遅れる。',
+    delayKey: 'splitShot', behavior: 'standard', muzzleSpeed: 540, mass: 1, gravityScale: 1, windFactor: 1,
+    warhead: { damage: 180, blastRadius: 24, craterRadius: 12, craterShape: 'circle', rockPower: 0.4, root: true, snare: { delay: 40 } },
+    fx: { color: 0x8a60d0, trailColor: 0x50308a, explosionScale: 0.8, shake: 4 },
+  },
+  thunder_spear: {
+    id: 'thunder_spear', name: '雷槍', short: 'THUNDER SPEAR',
+    description: '雷をまとった投げ槍。着弾すると近くの敵2体へ雷が連鎖する。',
+    delayKey: 'thunderShot', behavior: 'standard', muzzleSpeed: 560, mass: 1.2, gravityScale: 1, windFactor: 0.8,
+    warhead: { damage: 230, blastRadius: 28, craterRadius: 14, craterShape: 'circle', rockPower: 0.5, chain: { range: 120, damage: 110, count: 2 } },
+    fx: { color: 0x80c0ff, trailColor: 0x4080ff, explosionScale: 1, shake: 7 },
+  },
+  frost_bolt: {
+    id: 'frost_bolt', name: '氷結の魔弾', short: 'FROST BOLT',
+    description: '凍てつく魔弾。当たった敵を凍らせ、手番を遅らせ、次に受ける一撃を1.2倍にする。',
+    delayKey: 'pierceShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.9,
+    warhead: { damage: 170, blastRadius: 30, craterRadius: 12, craterShape: 'circle', rockPower: 0.4, snare: { delay: 80 }, vuln: 0.2 },
+    fx: { color: 0x9ae0ff, trailColor: 0x5ab0ff, explosionScale: 0.9, shake: 4 },
+  },
+  moon_thunder: {
+    id: 'moon_thunder', name: '月雷', short: 'MOON BOLT',
+    description: '月の雷。着弾点から敵から敵へ、3回まで連鎖する。',
+    delayKey: 'thunderShot', behavior: 'standard', muzzleSpeed: 540, mass: 1, gravityScale: 1, windFactor: 1,
+    warhead: { damage: 170, blastRadius: 28, craterRadius: 14, craterShape: 'circle', rockPower: 0.5, chain: { range: 120, damage: 110, count: 3 } },
+    fx: { color: 0xc0a0ff, trailColor: 0x8060ff, explosionScale: 1, shake: 7 },
+  },
+  decoy: {
+    id: 'decoy', name: '影分身', short: 'DECOY',
+    description: '今いる場所に影の分身を残す。次に受ける攻撃を1回だけ分身が引き受けて消える。手番は終わらない。',
+    delayKey: 'moveOnly', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
+    warhead: NO_WARHEAD,
+    guard: { mult: 1, cooldown: 0.5, seconds: 6 },
+    decoy: true,
+    fx: { color: 0xa060e0, trailColor: 0x6030a0, explosionScale: 0, shake: 0 },
+  },
+  crimson_dash: {
+    id: 'crimson_dash', name: '紅の連斬', short: 'CRIMSON DASH',
+    description: '低く速く駆け抜けて、通り道の敵すべてを斬る（同じ敵には1回）。',
+    delayKey: 'bounceShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
+    warhead: NO_WARHEAD,
+    leap: { speed: 560, stamina: 50, cooldown: 1, damage: 170 },
+    fx: { color: 0xff4040, trailColor: 0xc01010, explosionScale: 0, shake: 3 },
+  },
+  sakura_bless: {
+    id: 'sakura_bless', name: '桜吹雪の祝福', short: 'SAKURA BLESS',
+    description: '桜吹雪で周りの仲間を癒し、毒・足止め・移動封じ・眠りを祓う。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.6,
+    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, heal: { radius: 70, amount: 170 }, cleanse: true },
+    fx: { color: 0xffb0d0, trailColor: 0xff80b0, explosionScale: 0.8, shake: 0 },
+  },
+  sleep_pollen: {
+    id: 'sleep_pollen', name: '眠りの花粉', short: 'SLEEP POLLEN',
+    description: '眠りの花粉を撒く。範囲の敵は眠って次の手番を飛ばす（攻撃を受けると起きる）。',
+    delayKey: 'splitShot', behavior: 'standard', muzzleSpeed: 500, mass: 0.8, gravityScale: 1, windFactor: 1.1,
+    warhead: { damage: 40, blastRadius: 46, craterRadius: 6, craterShape: 'circle', rockPower: 0.1, sleep: true },
+    fx: { color: 0xf0b0ff, trailColor: 0xd080ff, explosionScale: 1, shake: 2 },
+  },
+};
+
+export const WEAPONS: Record<WeaponId, WeaponDef> = { ...CORE, ...SIGNATURE, ...STATUS, ...SWORD, ...CLASS_KIT, ...UNIQUE };
 /** 弾を撃たないわざ（跳躍・斬撃） */
 export const isSwordMove = (w: WeaponDef) => !!(w.leap || w.melee || w.guard);
 

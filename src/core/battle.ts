@@ -130,7 +130,7 @@ export function jumpScale(power?: number): number {
 }
 
 export function hitboxOf(t: TankState, def: TankDef = TANKS[t.defId]): HitboxView {
-  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team, shotPad: def.shotHitPad, homing: def.homing, pierceBonus: def.pierceBonus };
+  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team, shotPad: def.shotHitPad, homing: def.homing, pierceBonus: def.pierceBonus, pierceMaxAdd: def.pierceMaxAdd };
 }
 
 /**
@@ -309,7 +309,8 @@ export class Battle {
   /** 攻撃者の実効火力（闘志：HP半分以下で上昇） */
   firepowerOf(owner: TankState): number {
     const d = this.defOf(owner);
-    return d.firepower * (d.berserk && owner.hp <= owner.maxHp / 2 ? d.berserk : 1) * (owner.buff?.attack ?? 1);
+    const moon = d.moonCycle ? 1 + (owner.moon ?? 0) * d.moonCycle.step : 1;
+    return d.firepower * (d.berserk && owner.hp <= owner.maxHp / 2 ? d.berserk : 1) * (owner.buff?.attack ?? 1) * moon * (1 + (owner.frenzy ?? 0));
   }
 
   /** スキルレベルによる威力・効果の倍率（Lv1 = 1、1段ごとに +SKILL_STEP） */
@@ -363,18 +364,36 @@ export class Battle {
     const taken = (r.hitType === 'direct' || r.hitType === 'weak' ? (tdef.directTakenMult ?? 1) : (tdef.blastTakenMult ?? 1)) * this.guardFactor(target) * this.guardingFactor(target);
     // 狙撃のクリティカル（頭への命中）は一撃必殺（ボスは除く）
     // 弓使い（headshotKill）は矢の全部が、頭に当てれば一撃必殺
+    // 影分身：次の一撃を分身が引き受ける（ダメージ0）
+    if (target.decoy && target.team !== owner.team) return { ...r, damage: 0 };
     if ((wh.executeOnWeak || this.defOf(owner).headshotKill) && r.hitType === 'weak' && !tdef.boss && target.hp > 0) return { ...r, damage: target.hp };
-    const damage = Math.round(r.damage * taken * this.skillPower(owner, weaponId) * this.markMult(owner, target));
+    const damage = Math.round(r.damage * taken * this.skillPower(owner, weaponId) * this.markMult(owner, target) * this.incomingMult(owner, target));
     return damage > 0 ? { ...r, damage } : null;
   }
 
   /** 雷撃の連鎖先：着弾点から range 内で最も近い敵 */
-  chainTarget(owner: TankState, x: number, y: number, wh: WarheadDef, tanks: readonly TankState[] = this.tanks): TankState | null {
+  /** 雷撃の連鎖先（count 回まで、前の連鎖先から次の最も近い敵へ。同じ敵には1回） */
+  chainTargets(owner: TankState, x: number, y: number, wh: WarheadDef, tanks: readonly TankState[] = this.tanks): TankState[] {
+    const out: TankState[] = [];
+    if (!wh.chain) return out;
+    let px = x;
+    let py = y;
+    for (let i = 0; i < (wh.chain.count ?? 1); i++) {
+      const t = this.chainTarget(owner, px, py, wh, tanks, out);
+      if (!t) break;
+      out.push(t);
+      px = t.x;
+      py = t.y - 8;
+    }
+    return out;
+  }
+
+  chainTarget(owner: TankState, x: number, y: number, wh: WarheadDef, tanks: readonly TankState[] = this.tanks, exclude: readonly TankState[] = []): TankState | null {
     if (!wh.chain) return null;
     let best: TankState | null = null;
     let bestD = wh.chain.range;
     for (const t of tanks) {
-      if (!t.alive || t.team === owner.team || (t.hidden ?? 0) > 0) continue;
+      if (!t.alive || t.team === owner.team || (t.hidden ?? 0) > 0 || exclude.includes(t)) continue;
       const d = Math.hypot(t.x - x, t.y - 8 - y);
       if (d <= bestD) {
         bestD = d;
@@ -431,7 +450,8 @@ export class Battle {
       case 'jump': {
         // 地上にいて、移動力が残っているときだけ跳べる（移動力を消費＝ディレイ加算）
         const jumpCost = def.freeJump ? 0 : JUMP_COST_PX;
-        if (def.flying || !t.grounded || def.moveRange - t.moveUsed < jumpCost) return false;
+        if (def.flying || !t.grounded || t.rootedTurn || def.moveRange - t.moveUsed < jumpCost) return false;
+        if (def.landShock) t.shockArmed = true;
         // 移動入力中ならその方向へ、入力が無ければ真上へ跳ぶ。移動入力は保持し、着地後も移動を続ける
         const k = (def.jumpMult ?? 1) * jumpScale(cmd.power);
         const dir = cmd.dir ?? this.moveInput;
@@ -448,11 +468,13 @@ export class Battle {
         }
         if (!t.grounded) return false;
         this.fire(t);
+        // 月の満ち欠け：大技を撃ったら、次の手番で新月に戻る
+        if (def.moonCycle?.reset.includes(w.id)) t.moonReset = true;
         break;
       }
       case 'hook':
         // フック：歩ける距離を少し使う（刺さったときだけ）
-        if (def.flying || t.hook || def.moveRange - t.moveUsed < hookTurnCost(def)) return false;
+        if (def.flying || t.hook || t.rootedTurn || def.moveRange - t.moveUsed < hookTurnCost(def)) return false;
         if (this.startHook(t, cmd.x, cmd.y)) t.moveUsed += hookTurnCost(def);
         break;
       case 'endTurn':
@@ -491,6 +513,7 @@ export class Battle {
         break;
       case 'jump': {
         if (def.flying || !t.grounded || t.hook || stunned) return false;
+        if (def.landShock) t.shockArmed = true;
         const k = (def.jumpMult ?? 1) * jumpScale(cmd.power);
         const dir = cmd.dir ?? t.moveDir ?? 0;
         startJump(t, dir === 0 ? t.facing : dir, JUMP_VY * k, dir === 0 ? 0 : JUMP_VX * k);
@@ -547,6 +570,12 @@ export class Battle {
         t.chargeHide = !!w.leap.hide;
       }
       this.emit({ type: 'leap', tick: this.tick, unitId: t.id, x: t.x, y: t.y, facing: t.facing });
+    } else if (w.decoy) {
+      // 影分身：次の一撃を分身が引き受ける
+      t.decoy = true;
+      if (this.realtime) t.moveDir = 0;
+      else this.moveInput = 0;
+      this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'decoy', value: 1, x: t.x, y: t.y });
     } else if (w.guard) {
       t.guarding = this.realtime ? w.guard.seconds : 1;
       if (this.realtime) t.moveDir = 0;
@@ -565,25 +594,34 @@ export class Battle {
         // 背後から（相手がこちらに背を向けている）：倍率
         const behind = !!w.melee.backstab && o.facing === t.facing && (o.x - t.x) * t.facing >= 0;
         if (behind) backstabs++;
-        const damage = Math.max(1, Math.round(w.melee.damage * (behind ? w.melee.backstab! : 1) * this.firepowerOf(t) * odef.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id) * this.markMult(t, o)));
-        this.consumeMark(t, o);
-        o.hp = Math.max(0, o.hp - damage);
-        o.stats.damageTaken += damage;
-        t.stats.damageDealt += damage;
-        if (hits === 0 && !this.actionHitEnemy) {
-          this.actionHitEnemy = true;
-          t.stats.hits++;
+        // 二刀：2回当たる（1回あたり ×twinStab）
+        const times = def.twinStab ? 2 : 1;
+        for (let k = 0; k < times && o.alive; k++) {
+          if (this.dodgeByDecoy(t, o)) break;
+          let damage = Math.max(1, Math.round(w.melee.damage * (behind ? w.melee.backstab! : 1) * (def.twinStab ?? 1) * this.firepowerOf(t) * odef.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id) * this.markMult(t, o) * this.incomingMult(t, o)));
+          // 暗殺：弱った敵を背後から刺すと一撃
+          if (behind && def.assassinate && !odef.boss && o.hp <= o.maxHp * def.assassinate) damage = o.hp;
+          this.consumeOnHit(t, o);
+          o.hp = Math.max(0, o.hp - damage);
+          o.stats.damageTaken += damage;
+          t.stats.damageDealt += damage;
+          if (hits === 0 && !this.actionHitEnemy) {
+            this.actionHitEnemy = true;
+            t.stats.hits++;
+          }
+          this.emit({ type: 'damage', tick: this.tick, unitId: o.id, sourceId: t.id, amount: damage, hitType: 'direct', x: o.x, y: o.y - odef.hitbox.h / 2, hpAfter: o.hp });
+          if (o.hp <= 0) {
+            this.onKill(t);
+            this.destroy(o, 'hp');
+          }
         }
         hits++;
-        this.emit({ type: 'damage', tick: this.tick, unitId: o.id, sourceId: t.id, amount: damage, hitType: 'direct', x: o.x, y: o.y - odef.hitbox.h / 2, hpAfter: o.hp });
-        if (o.hp <= 0) {
-          t.stats.kills++;
-          this.destroy(o, 'hp');
-        }
       }
       t.stats.shots++;
       // 刺して離れる（盗賊）：当たると移動力が戻る（ターン制）
       if (hits > 0 && def.hitRefundMove && !this.realtime) t.moveUsed = Math.max(0, t.moveUsed - def.hitRefundMove);
+      // 赤い頭巾：刺すたびに勢いづく（この手番の攻撃が上がる）
+      if (hits > 0 && def.stabFrenzy) t.frenzy = Math.min(def.stabFrenzy.max, (t.frenzy ?? 0) + def.stabFrenzy.step);
       this.emit({ type: 'slash', tick: this.tick, unitId: t.id, weaponId: w.id, x: t.x, y: t.y, facing: t.facing, hits, backstabs, stamina: t.stamina ?? 0 });
     }
     if (!this.realtime) {
@@ -599,6 +637,9 @@ export class Battle {
   private chargeContact(t: TankState): void {
     if (!t.charging || !t.alive) return;
     if (t.grounded || t.fellOut) {
+      // 竜爪の大地割り：着地の衝撃で前の地面を大きく割る
+      const lw = WEAPONS[t.chargeWeapon ?? 'leap'].leap;
+      if (lw?.landCrater && t.grounded) this.landCrater(t, lw.landCrater);
       t.charging = null;
       // 闇討ち：着地したら身を隠す
       if (t.chargeHide && t.grounded) {
@@ -610,6 +651,17 @@ export class Battle {
     }
     const def = this.defOf(t);
     const w = WEAPONS[t.chargeWeapon ?? 'leap'];
+    // 天翔の加護：飛んだ道の上の仲間に守りの羽
+    if (w.leap?.ward) {
+      for (const o of this.tanks) {
+        if (!o.alive || o.team !== t.team || o.id === t.id || t.charging.includes(o.id)) continue;
+        const od = this.defOf(o);
+        if (Math.abs(o.x - t.x) > (od.hitbox.w + def.hitbox.w) / 2 + 6 || !(t.y >= o.y - od.hitbox.h - 10 && t.y - def.hitbox.h <= o.y + 4)) continue;
+        t.charging.push(o.id);
+        o.ward = w.leap.ward;
+        this.emit({ type: 'status', tick: this.tick, unitId: o.id, sourceId: t.id, kind: 'ward', value: Math.round((1 - w.leap.ward) * 100), x: o.x, y: o.y });
+      }
+    }
     for (const o of this.tanks) {
       if (!o.alive || o.team === t.team || t.charging.includes(o.id) || (o.hidden ?? 0) > 0) continue;
       const od = this.defOf(o);
@@ -617,8 +669,9 @@ export class Battle {
       const overlapY = t.y >= o.y - od.hitbox.h && t.y - def.hitbox.h <= o.y;
       if (!overlapX || !overlapY) continue;
       t.charging.push(o.id);
-      const damage = Math.max(1, Math.round((w.leap!.damage ?? 0) * this.firepowerOf(t) * od.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id) * this.markMult(t, o)));
-      this.consumeMark(t, o);
+      if (this.dodgeByDecoy(t, o)) continue;
+      const damage = Math.max(1, Math.round((w.leap!.damage ?? 0) * this.firepowerOf(t) * od.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id) * this.markMult(t, o) * this.incomingMult(t, o)));
+      this.consumeOnHit(t, o);
       o.hp = Math.max(0, o.hp - damage);
       o.stats.damageTaken += damage;
       t.stats.damageDealt += damage;
@@ -629,8 +682,14 @@ export class Battle {
       t.vx = 0; // ぶつかって勢いが止まる
       this.emit({ type: 'damage', tick: this.tick, unitId: o.id, sourceId: t.id, amount: damage, hitType: 'direct', x: o.x, y: o.y - od.hitbox.h / 2, hpAfter: o.hp });
       this.emit({ type: 'slash', tick: this.tick, unitId: t.id, weaponId: w.id, x: t.x, y: t.y, facing: t.facing, hits: 1, backstabs: 0, stamina: t.stamina ?? 0 });
+      // 烈火の突撃：特攻が当たった敵を炎上
+      const burn = def.burnOnLeap;
+      if (burn && o.hp > 0) {
+        o.poison = { turns: burn.turns, damage: burn.damage, sourceId: t.id, burn: true };
+        this.emit({ type: 'status', tick: this.tick, unitId: o.id, sourceId: t.id, kind: 'burn', value: burn.turns, x: o.x, y: o.y });
+      }
       if (o.hp <= 0) {
-        t.stats.kills++;
+        this.onKill(t);
         this.destroy(o, 'hp');
         if (!this.realtime) this.checkEnd();
       }
@@ -748,6 +807,16 @@ export class Battle {
     }
     this.tick++;
     const a = this.active;
+    // 眠り：この手番は何もせずに終わる
+    if (this.phase === 'aiming' && a?.sleepSkip) {
+      a.sleepSkip = false;
+      this.emit({ type: 'status', tick: this.tick, unitId: a.id, sourceId: a.id, kind: 'sleep', value: 0, x: a.x, y: a.y });
+      this.moveInput = 0;
+      this.actionFired = false;
+      this.phase = 'settling';
+      this.settleTicks = MIN_SETTLE_TICKS;
+      return;
+    }
     // 剣士の連続攻撃の間合い（ターン制でも振りの間を空ける）
     if (a?.cooldowns) for (const k of Object.keys(a.cooldowns) as WeaponId[]) a.cooldowns[k] = Math.max(0, (a.cooldowns[k] ?? 0) - FIXED_DT);
     if (this.phase === 'aiming' && a && a.alive && this.moveInput !== 0) {
@@ -778,7 +847,10 @@ export class Battle {
       const wasGrounded = t.grounded;
       const vy = t.vy;
       if (settleStep(t, this.terrain, FIXED_DT)) this.destroy(t, 'fall');
-      else if (!wasGrounded && t.grounded) this.emit({ type: 'land', tick: this.tick, unitId: t.id, x: t.x, y: t.y, impact: vy });
+      else if (!wasGrounded && t.grounded) {
+        this.emit({ type: 'land', tick: this.tick, unitId: t.id, x: t.x, y: t.y, impact: vy });
+        if (t.shockArmed) this.landShock(t);
+      }
       this.chargeContact(t);
     }
     if ((this.phase as string) === 'over') return;
@@ -859,7 +931,10 @@ export class Battle {
       const wasGrounded = t.grounded;
       const vy = t.vy;
       if (settleStep(t, this.terrain, dt)) this.destroy(t, 'fall');
-      else if (!wasGrounded && t.grounded) this.emit({ type: 'land', tick: this.tick, unitId: t.id, x: t.x, y: t.y, impact: vy });
+      else if (!wasGrounded && t.grounded) {
+        this.emit({ type: 'land', tick: this.tick, unitId: t.id, x: t.x, y: t.y, impact: vy });
+        if (t.shockArmed) this.landShock(t);
+      }
       this.chargeContact(t);
     }
     // 弾
@@ -892,8 +967,9 @@ export class Battle {
     const r = this.hitFor(owner, t, x, y, tankId, p.warhead, p.weaponId);
     this.emit({ type: 'bounce', tick: this.tick, projId: p.id, x, y, weaponId: p.weaponId });
     if (!r) return;
+    if (this.dodgeByDecoy(owner, t)) return;
     const damage = Math.max(1, Math.round(r.damage * ((WEAPONS[p.weaponId].pierceUnits?.damageMult ?? 1) + (this.defOf(owner).pierceBonus ?? 0))));
-    this.consumeMark(owner, t);
+    this.consumeOnHit(owner, t);
     t.hp = Math.max(0, t.hp - damage);
     t.stats.damageTaken += damage;
     owner.stats.damageDealt += damage;
@@ -904,7 +980,7 @@ export class Battle {
     }
     this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount: damage, hitType: r.hitType, x, y, hpAfter: t.hp });
     if (t.hp <= 0) {
-      owner.stats.kills++;
+      this.onKill(owner);
       this.destroy(t, 'hp');
     }
   }
@@ -936,17 +1012,21 @@ export class Battle {
       removedByMaterial: [...carve.removedByMaterial],
       directTankId,
     });
-    const hits: { t: TankState; damage: number; hitType: HitResult['hitType'] }[] = [];
+    const hits: { t: TankState; damage: number; hitType: HitResult['hitType']; healBack?: number }[] = [];
     for (const t of this.tanks) {
       if (!t.alive) continue;
       const r = this.hitFor(owner, t, col.x, col.y, directTankId, wh, p.weaponId);
       if (r) hits.push({ t, damage: r.damage, hitType: r.hitType });
     }
     // 雷撃：最も近い敵へ連鎖
-    const ct = this.chainTarget(owner, col.x, col.y, wh);
-    if (ct) {
-      this.emit({ type: 'chain', tick: this.tick, sourceId: owner.id, targetId: ct.id, x: col.x, y: col.y, tx: ct.x, ty: ct.y - 8 });
+    // 雷撃：敵から敵へ連鎖（count 回まで。同じ敵には1回）
+    let cx0 = col.x;
+    let cy0 = col.y;
+    for (const ct of this.chainTargets(owner, col.x, col.y, wh)) {
+      this.emit({ type: 'chain', tick: this.tick, sourceId: owner.id, targetId: ct.id, x: cx0, y: cy0, tx: ct.x, ty: ct.y - 8 });
       hits.push({ t: ct, damage: Math.round(this.chainDamage(owner, ct, wh) * this.skillPower(owner, p.weaponId)), hitType: 'chain' });
+      cx0 = ct.x;
+      cy0 = ct.y - 8;
     }
     // 騎士の肩代わり：盾を構えた騎士の近くの仲間への攻撃は、騎士が代わりに受ける
     for (const r of hits) {
@@ -956,13 +1036,17 @@ export class Battle {
       this.emit({ type: 'intercept', tick: this.tick, unitId: r.t.id, guardId: g.id, x: g.x, y: g.y });
       r.t = g;
       r.damage = Math.max(1, Math.round(r.damage * ratio));
+      // 守護天使：肩代わりで受けたダメージの一部を回復
+      const ih = this.defOf(g).interceptHeal ?? 0;
+      if (ih > 0) r.healBack = Math.round(r.damage * ih);
     }
     for (const r of hits) {
       const t = r.t;
       if (!t.alive) continue;
+      if (this.dodgeByDecoy(owner, t)) continue;
       t.hp = Math.max(0, t.hp - r.damage);
       t.stats.damageTaken += r.damage;
-      if (r.hitType !== 'chain' && r.hitType !== 'poison') this.consumeMark(owner, t);
+      if (r.hitType !== 'chain' && r.hitType !== 'poison') this.consumeOnHit(owner, t);
       if (t.team !== owner.team) {
         owner.stats.damageDealt += r.damage;
         if (r.hitType === 'weak') owner.stats.perfectHits++;
@@ -972,8 +1056,9 @@ export class Battle {
         }
       }
       this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount: r.damage, hitType: r.hitType, x: col.x, y: col.y, hpAfter: t.hp });
+      if (r.healBack && t.hp > 0) this.healUnit(t, t, r.healBack);
       if (t.hp <= 0) {
-        if (t.team !== owner.team) owner.stats.kills++;
+        if (t.team !== owner.team) this.onKill(owner);
         this.destroy(t, 'hp');
         continue;
       }
@@ -983,6 +1068,18 @@ export class Battle {
         if (mk) {
           t.mark = { bonus: mk.bonus, sourceId: owner.id, team: owner.team };
           this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'mark', value: Math.round(mk.bonus * 100), x: t.x, y: t.y });
+        }
+        if (wh.root) {
+          t.rooted = true;
+          this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'root', value: 1, x: t.x, y: t.y });
+        }
+        if (wh.vuln) {
+          t.vuln = Math.max(t.vuln ?? 0, wh.vuln);
+          this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'vuln', value: Math.round(wh.vuln * 100), x: t.x, y: t.y });
+        }
+        if (wh.sleep && !this.tanks[t.id].asleep && !this.defOf(t).boss) {
+          t.asleep = true;
+          this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'sleep', value: 1, x: t.x, y: t.y });
         }
         if (wh.poison) {
           t.poison = { turns: wh.poison.turns, damage: wh.poison.damage, sourceId: owner.id };
@@ -1023,10 +1120,26 @@ export class Battle {
     if (wh.heal) {
       for (const t of this.tanks) {
         if (!t.alive || t.team !== owner.team || !near(t, wh.heal.radius)) continue;
-        const amount = Math.min(t.maxHp - t.hp, Math.round(wh.heal.amount * k));
+        const od = this.defOf(owner);
+        // 黄昏の祈り：HPが半分以下の仲間への回復は多い
+        const low = od.lowHpHealMult && t.hp <= t.maxHp / 2 ? od.lowHpHealMult : 1;
+        // 桜吹雪の祝福：毒・移動封じ・眠りを祓う（HPが満タンでも）
+        if (wh.cleanse && (t.poison || t.rooted || t.rootedTurn || t.asleep)) {
+          t.poison = undefined;
+          t.rooted = false;
+          t.rootedTurn = false;
+          t.asleep = false;
+          this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'cleanse', value: 1, x: t.x, y: t.y });
+        }
+        const amount = Math.min(t.maxHp - t.hp, Math.round(wh.heal.amount * k * low));
         if (amount <= 0) continue;
         t.hp += amount;
         this.emit({ type: 'heal', tick: this.tick, unitId: t.id, sourceId: owner.id, amount, hpAfter: t.hp, x: t.x, y: t.y });
+        // 花の加護：回復した仲間に花の再生
+        if (od.healRegen && t.id !== owner.id) {
+          t.regenBuff = { ...od.healRegen };
+          this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'regen', value: od.healRegen.turns, x: t.x, y: t.y });
+        }
         // 回復した仲間の手番を早める（聖職者の装備シナジー）
         const hh = this.defOf(owner).healHaste ?? 0;
         if (hh > 0 && t.id !== owner.id) this.hasteAlly(t, owner, hh);
@@ -1067,6 +1180,93 @@ export class Battle {
   }
   private consumeMark(owner: TankState, target: TankState): void {
     if (this.markMult(owner, target) > 1) target.mark = undefined;
+  }
+
+  /** 受け手の状態による一撃の倍率：脆弱（氷結）・守りの羽・腐食の毒（毒を付けた側の陣営の攻撃だけ） */
+  incomingMult(owner: TankState, target: TankState): number {
+    if (target.team === owner.team) return 1;
+    let m = 1;
+    if (target.vuln) m *= 1 + target.vuln;
+    if (target.ward) m *= target.ward;
+    const src = target.poison ? this.tanks[target.poison.sourceId] : undefined;
+    const corrode = src ? this.defOf(src).corrode ?? 0 : 0;
+    if (corrode > 0 && src!.team === owner.team) m *= 1 + corrode;
+    return m;
+  }
+
+  /** 一撃が当たった後：弱点の印・脆弱・守りの羽は消え、眠っていれば起きる */
+  private consumeOnHit(owner: TankState, target: TankState): void {
+    this.consumeMark(owner, target);
+    if (target.team === owner.team) return;
+    target.vuln = undefined;
+    target.ward = undefined;
+    if (target.asleep) {
+      target.asleep = false;
+      this.emit({ type: 'status', tick: this.tick, unitId: target.id, sourceId: owner.id, kind: 'wake', value: 0, x: target.x, y: target.y });
+    }
+  }
+
+  /** 影分身：敵の一撃を分身が引き受けた（true ならダメージを与えない） */
+  private dodgeByDecoy(owner: TankState, target: TankState): boolean {
+    if (!target.decoy || target.team === owner.team) return false;
+    target.decoy = false;
+    this.emit({ type: 'status', tick: this.tick, unitId: target.id, sourceId: owner.id, kind: 'decoy', value: 0, x: target.x, y: target.y });
+    return true;
+  }
+
+  /** HPを回復（最大HPまで）して回復の出来事を出す */
+  private healUnit(t: TankState, source: TankState, amount: number): void {
+    const a = Math.min(t.maxHp - t.hp, Math.round(amount));
+    if (a <= 0 || !t.alive) return;
+    t.hp += a;
+    this.emit({ type: 'heal', tick: this.tick, unitId: t.id, sourceId: source.id, amount: a, hpAfter: t.hp, x: t.x, y: t.y });
+  }
+
+  /** 敵を倒した：魔剣の渇き（HPが戻り、次の手番が早まる） */
+  private onKill(owner: TankState): void {
+    owner.stats.kills++;
+    const d = this.defOf(owner);
+    if (d.killHeal && owner.alive) this.healUnit(owner, owner, owner.maxHp * d.killHeal);
+    if (d.killHaste && !this.realtime) {
+      owner.nextTime -= d.killHaste;
+      this.emit({ type: 'status', tick: this.tick, unitId: owner.id, sourceId: owner.id, kind: 'haste', value: d.killHaste, x: owner.x, y: owner.y });
+    }
+  }
+
+  /** 竜騎の跳躍：跳んで着地した衝撃で、周りの敵にダメージ */
+  private landShock(t: TankState): void {
+    t.shockArmed = false;
+    const s = this.defOf(t).landShock;
+    if (!s || !t.alive) return;
+    this.emit({ type: 'bounce', tick: this.tick, projId: -1, x: t.x, y: t.y - 2, weaponId: 'thunder_spear' });
+    for (const o of this.tanks) {
+      if (!o.alive || o.team === t.team || (o.hidden ?? 0) > 0) continue;
+      if (Math.abs(o.x - t.x) > s.radius || Math.abs(o.y - t.y) > s.radius) continue;
+      if (this.dodgeByDecoy(t, o)) continue;
+      const od = this.defOf(o);
+      const damage = Math.max(1, Math.round(s.damage * this.firepowerOf(t) * od.armor * this.guardFactor(o) * this.guardingFactor(o) * this.incomingMult(t, o)));
+      this.consumeOnHit(t, o);
+      o.hp = Math.max(0, o.hp - damage);
+      o.stats.damageTaken += damage;
+      t.stats.damageDealt += damage;
+      this.emit({ type: 'damage', tick: this.tick, unitId: o.id, sourceId: t.id, amount: damage, hitType: 'blast', x: o.x, y: o.y - od.hitbox.h / 2, hpAfter: o.hp });
+      if (o.hp <= 0) {
+        this.onKill(t);
+        this.destroy(o, 'hp');
+      }
+    }
+  }
+
+  /** 竜爪の大地割り：着地点の前の地面を大きく割る（乗っていた敵は落ちる） */
+  private landCrater(t: TankState, r: number): void {
+    const x = t.x + t.facing * (r + 14);
+    const y = t.y + 4;
+    const carve = this.terrain.carve(x, y, r, 'circle', 0.8);
+    t.stats.terrainDestroyed += carve.removed;
+    this.emit({
+      type: 'explosion', tick: this.tick, projId: -1, ownerId: t.id, x, y, weaponId: 'dragon_leap', generation: 0,
+      blastRadius: r, craterRadius: r, removed: carve.removed, removedByMaterial: [...carve.removedByMaterial],
+    });
   }
 
   private giveBuff(t: TankState, source: TankState, attack: number, actions: number): void {
@@ -1134,6 +1334,21 @@ export class Battle {
     t.guarding = 0;
     t.hidden = 0;
     t.hiddenUsed = false;
+    // 固有スキルの状態：分身は自分の手番で消える。赤い頭巾の勢いもリセット。月は満ちる（大技の後は新月へ）
+    t.decoy = false;
+    t.frenzy = 0;
+    const mc = this.defOf(t).moonCycle;
+    if (mc) {
+      t.moon = t.moonReset ? 0 : Math.min(mc.max, (t.moon ?? -1) + 1);
+      t.moonReset = false;
+    }
+    // 移動封じ：この手番は歩けない
+    t.rootedTurn = !!t.rooted;
+    t.rooted = false;
+    if (t.rootedTurn) t.moveUsed = this.defOf(t).moveRange;
+    // 眠り：この手番を飛ばす（step で手番を終える）
+    t.sleepSkip = !!t.asleep;
+    t.asleep = false;
     // 自分が付けた弱点の印は、自分の次の手番で消える
     for (const o of this.tanks) if (o.mark?.sourceId === t.id) o.mark = undefined;
     this.moveInput = 0;
@@ -1156,6 +1371,15 @@ export class Battle {
         this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: t.poison.sourceId, amount, hitType: 'poison', x: t.x, y: t.y - 10, hpAfter: t.hp });
       }
       if (--t.poison.turns <= 0) t.poison = undefined;
+    }
+    // 花の再生
+    if (t.regenBuff) {
+      const amount = Math.min(t.maxHp - t.hp, Math.round(t.maxHp * t.regenBuff.pct));
+      if (amount > 0) {
+        t.hp += amount;
+        this.emit({ type: 'heal', tick: this.tick, unitId: t.id, sourceId: t.id, amount, hpAfter: t.hp, x: t.x, y: t.y });
+      }
+      if (--t.regenBuff.turns <= 0) t.regenBuff = undefined;
     }
     // 手番開始時の特性：応急修理・号令
     const def = this.defOf(t);

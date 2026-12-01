@@ -1,0 +1,254 @@
+import { describe, expect, it } from 'vitest';
+import { Battle } from '../src/core/battle';
+import type { BattleSetup, TankState } from '../src/core/types';
+import { TANKS } from '../src/data/tanks';
+import type { TankId } from '../src/data/tanks';
+import { WEAPONS } from '../src/data/weapons';
+import type { WeaponId } from '../src/data/weapons';
+
+/** キャラ固有スキル（docs/CHARACTER_PLAN.md・DECISIONS 122） */
+function setup(mine: TankId[], theirs: TankId[], seed = 3): BattleSetup {
+  return {
+    seed, stageId: 'highland', mode: 'vsAi',
+    units: [
+      ...mine.map((tankId, i) => ({ tankId, team: 0, controller: 'human' as const, name: `P${i}` })),
+      ...theirs.map((tankId, i) => ({ tankId, team: 1, controller: 'ai' as const, difficulty: 'normal' as const, name: `E${i}` })),
+    ],
+  };
+}
+function place(b: Battle, id: number, x: number) {
+  const t = b.tanks[id];
+  t.x = x;
+  let y = b.terrain.firstSolidBelow(x, 0);
+  while (y >= 0) {
+    let thick = 0;
+    while (thick < 24 && b.terrain.isSolid(x, y + thick)) thick++;
+    if (thick >= 24) break;
+    y = b.terrain.firstSolidBelow(x, y + thick);
+  }
+  t.y = y;
+  t.grounded = true;
+}
+type Internal = {
+  resolveImpact: (p: object, c: object) => void;
+  chargeContact: (t: TankState) => void;
+  startTurn: (f: boolean) => void;
+  activeId: number;
+  phase: string;
+};
+const I = (b: Battle) => b as unknown as Internal;
+function detonate(b: Battle, ownerId: number, weapon: WeaponId, x: number, y: number, tankId?: number) {
+  I(b).resolveImpact({ id: 999, ownerId, weaponId: weapon, generation: 0, x, y, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: WEAPONS[weapon].warhead, alive: true },
+    tankId !== undefined ? { kind: 'tank', x, y, tankId } : { kind: 'terrain', x, y, prevX: x, prevY: y - 1 });
+}
+/** 指定のユニットの手番にする（ターン制） */
+function turnOf(b: Battle, t: TankState) {
+  for (const o of b.tanks) o.nextTime = o.id === t.id ? -1000 : 10_000;
+  I(b).activeId = -1;
+  I(b).startTurn(false);
+}
+
+describe('キャラ固有スキル', () => {
+  it('名前は個人名、二つ名は epithet。移籍した3体の職業', () => {
+    expect(TANKS.abyss_knight.name).toBe('ヴァルゼス');
+    expect(TANKS.abyss_knight.epithet).toBe('深淵の黒騎士');
+    expect(TANKS.storm_dragoon.base).toBe('storm');
+    expect(TANKS.star_princess.base).toBe('vulcan');
+    expect(TANKS.hood_sword.base).toBe('phantom');
+  });
+
+  it('カイエン：特攻が当たった敵を炎上させる', () => {
+    const b = new Battle(setup(['crimson_sword'], ['orc_warrior']));
+    const [me, foe] = b.tanks;
+    place(b, 1, 600);
+    me.x = foe.x; me.y = foe.y; me.grounded = false;
+    me.charging = []; me.chargeWeapon = 'leap';
+    I(b).chargeContact(me);
+    expect(foe.hp).toBeLessThan(foe.maxHp);
+    expect(foe.poison?.burn).toBe(true);
+  });
+
+  it('ガルド：竜爪の大地割りは着地で前の地面を割る', () => {
+    const b = new Battle(setup(['dragonblood'], ['orc_warrior']));
+    const me = b.tanks[0];
+    place(b, 0, 400);
+    me.facing = 1;
+    const x = me.x + 48;
+    const solidBefore = b.terrain.isSolid(x, me.y + 4);
+    me.charging = []; me.chargeWeapon = 'dragon_leap';
+    I(b).chargeContact(me);
+    expect(solidBefore).toBe(true);
+    expect(b.terrain.isSolid(x, me.y + 4)).toBe(false);
+  });
+
+  it('ヴァルゼス：敵を倒すとHPが戻り、次の手番が早まる', () => {
+    const b = new Battle(setup(['abyss_knight'], ['orc_warrior']));
+    const [me, foe] = b.tanks;
+    me.hp = 500;
+    const next = me.nextTime;
+    foe.hp = 10;
+    detonate(b, me.id, 'normal', foe.x, foe.y - 10, foe.id);
+    expect(foe.alive).toBe(false);
+    expect(me.hp).toBe(500 + Math.round(me.maxHp * 0.2));
+    expect(me.nextTime).toBe(next - 60);
+  });
+
+  it('ノクト：影縫いの矢で次の手番に歩けず、跳べない', () => {
+    const b = new Battle(setup(['shadow_hunter'], ['orc_warrior']));
+    const [me, foe] = b.tanks;
+    detonate(b, me.id, 'root_arrow', foe.x, foe.y - 10, foe.id);
+    expect(foe.rooted).toBe(true);
+    turnOf(b, foe);
+    expect(foe.moveUsed).toBe(b.defOf(foe).moveRange);
+    expect(b.apply({ type: 'jump' })).toBe(false);
+  });
+
+  it('ジーク・セレネ：雷が複数の敵へ連鎖する（雷槍2体・月雷3体）', () => {
+    const b = new Battle(setup(['moon_witch'], ['orc_warrior', 'orc_warrior', 'orc_warrior']));
+    const [me, a, c, d] = b.tanks;
+    place(b, 1, 500); place(b, 2, 560); place(b, 3, 620);
+    expect(b.chainTargets(me, a.x, a.y - 8, WEAPONS.moon_thunder.warhead)).toHaveLength(3);
+    expect(b.chainTargets(me, a.x, a.y - 8, WEAPONS.thunder_spear.warhead)).toHaveLength(2);
+    expect(b.chainTargets(me, a.x, a.y - 8, WEAPONS.thunder.warhead)).toHaveLength(1);
+    void c; void d;
+  });
+
+  it('フリージア：凍った敵は次に受ける一撃が1.2倍（1回で消える）', () => {
+    const b = new Battle(setup(['frost_witch', 'storm'], ['orc_warrior']));
+    const [me, ally, foe] = b.tanks;
+    const base = b.hitFor(ally, foe, foe.x, foe.y - 10, foe.id, WEAPONS.normal.warhead)!.damage;
+    detonate(b, me.id, 'frost_bolt', foe.x, foe.y - 10, foe.id);
+    expect(foe.vuln).toBeCloseTo(0.2);
+    expect(Math.abs(b.hitFor(ally, foe, foe.x, foe.y - 10, foe.id, WEAPONS.normal.warhead)!.damage - base * 1.2)).toBeLessThanOrEqual(1);
+    detonate(b, ally.id, 'normal', foe.x, foe.y - 10, foe.id);
+    expect(foe.vuln).toBeUndefined();
+  });
+
+  it('セレネ：月の満ち欠け（手番ごとに攻撃が上がり、大技の次の手番で戻る）', () => {
+    const b = new Battle(setup(['moon_witch'], ['orc_warrior']));
+    const me = b.tanks[0];
+    const f0 = (b.defOf(me).firepower);
+    turnOf(b, me);
+    const p1 = b.firepowerOf(me);
+    turnOf(b, me);
+    const p2 = b.firepowerOf(me);
+    turnOf(b, me);
+    expect(b.firepowerOf(me)).toBeCloseTo(p2); // 最大で止まる
+    expect(p2).toBeGreaterThan(p1);
+    me.moonReset = true;
+    turnOf(b, me);
+    expect(b.firepowerOf(me)).toBeCloseTo(f0);
+  });
+
+  it('ミアズマ：毒の敵は仲間から受けるダメージ +15%', () => {
+    const b = new Battle(setup(['smoke_alchemist', 'storm'], ['orc_warrior']));
+    const [me, ally, foe] = b.tanks;
+    const base = b.hitFor(ally, foe, foe.x, foe.y - 10, foe.id, WEAPONS.normal.warhead)!.damage;
+    foe.poison = { turns: 3, damage: 50, sourceId: me.id };
+    expect(Math.abs(b.hitFor(ally, foe, foe.x, foe.y - 10, foe.id, WEAPONS.normal.warhead)!.damage - base * 1.15)).toBeLessThanOrEqual(1);
+  });
+
+  it('グレイヴ：貫通弾が5体まで貫く', () => {
+    const b = new Battle(setup(['iron_gunner'], ['orc_warrior']));
+    expect(b.env().tanks[0].pierceMaxAdd).toBe(2);
+  });
+
+  it('ミャオ：刺突が2回当たる', () => {
+    const b = new Battle(setup(['cat_blades'], ['orc_warrior']));
+    const [me, foe] = b.tanks;
+    place(b, 0, 400); place(b, 1, 412);
+    me.facing = 1; foe.facing = -1;
+    turnOf(b, me);
+    b.apply({ type: 'weapon', weaponId: 'stab' });
+    b.apply({ type: 'fire' });
+    expect(b.eventLog.filter((e) => e.type === 'damage' && e.unitId === foe.id)).toHaveLength(2);
+  });
+
+  it('シェイド：影分身は敵の一撃を1回だけ無効に／弱った敵を背後から刺すと一撃', () => {
+    const b = new Battle(setup(['shadow_assassin'], ['orc_warrior']));
+    const [me, foe] = b.tanks;
+    me.decoy = true;
+    const hp = me.hp;
+    detonate(b, foe.id, 'normal', me.x, me.y - 10, me.id);
+    expect(me.hp).toBe(hp);
+    expect(me.decoy).toBe(false);
+    // 暗殺
+    place(b, 0, 400); place(b, 1, 412);
+    me.facing = 1; foe.facing = 1; // 敵は背を向けている
+    foe.hp = Math.floor(foe.maxHp * 0.25);
+    turnOf(b, me);
+    b.apply({ type: 'weapon', weaponId: 'stab' });
+    b.apply({ type: 'fire' });
+    expect(foe.alive).toBe(false);
+  });
+
+  it('ルージュ：刺すたびに攻撃が上がる（手番の始めに戻る）', () => {
+    const b = new Battle(setup(['hood_sword'], ['guardian']));
+    const [me] = b.tanks;
+    place(b, 0, 400); place(b, 1, 412);
+    me.facing = 1;
+    turnOf(b, me);
+    const f0 = b.firepowerOf(me);
+    b.apply({ type: 'weapon', weaponId: 'stab' });
+    b.apply({ type: 'fire' });
+    expect(b.firepowerOf(me)).toBeCloseTo(f0 * 1.1);
+    turnOf(b, me);
+    expect(b.firepowerOf(me)).toBeCloseTo(f0);
+  });
+
+  it('サクヤ：桜吹雪の祝福で毒・移動封じ・眠りを祓う', () => {
+    const b = new Battle(setup(['sakura_miko', 'storm'], ['orc_warrior']));
+    const [me, ally] = b.tanks;
+    place(b, 1, me.x + 20);
+    ally.poison = { turns: 3, damage: 50, sourceId: 2 };
+    ally.rooted = true;
+    detonate(b, me.id, 'sakura_bless', ally.x, ally.y - 4);
+    expect(ally.poison).toBeUndefined();
+    expect(ally.rooted).toBe(false);
+  });
+
+  it('エルド：HPが半分以下の仲間への回復は2倍', () => {
+    const b = new Battle(setup(['twilight_priest', 'storm'], ['orc_warrior']));
+    const [me, ally] = b.tanks;
+    place(b, 1, me.x + 20);
+    ally.hp = 300;
+    detonate(b, me.id, 'repair', ally.x, ally.y - 4);
+    expect(ally.hp).toBe(300 + WEAPONS.repair.warhead.heal!.amount * 2);
+  });
+
+  it('フローラ：眠りの花粉で敵は次の手番を飛ばす（攻撃で起きる）／回復した仲間に花の再生', () => {
+    const b = new Battle(setup(['flower_fairy', 'storm'], ['orc_warrior', 'orc_warrior']));
+    const [me, ally, foe, foe2] = b.tanks;
+    detonate(b, me.id, 'sleep_pollen', foe.x, foe.y - 10, foe.id);
+    expect(foe.asleep).toBe(true);
+    turnOf(b, foe);
+    b.step();
+    expect(b.phase).not.toBe('aiming');
+    // 攻撃を受けると起きる
+    detonate(b, me.id, 'sleep_pollen', foe2.x, foe2.y - 10, foe2.id);
+    expect(foe2.asleep).toBe(true);
+    detonate(b, ally.id, 'normal', foe2.x, foe2.y - 10, foe2.id);
+    expect(foe2.asleep).toBe(false);
+    // 花の再生
+    place(b, 1, me.x + 20);
+    ally.hp = 300;
+    detonate(b, me.id, 'repair', ally.x, ally.y - 4);
+    expect(ally.regenBuff?.turns).toBe(3);
+  });
+
+  it('セラフィナ：盾の肩代わり範囲が2倍', () => {
+    expect(TANKS.seraph_knight.intercept).toBe(200);
+    expect(TANKS.seraph_knight.interceptHeal).toBeCloseTo(0.3);
+  });
+
+  it('ジーク：跳んで着地すると周りの敵に衝撃ダメージ', () => {
+    const b = new Battle(setup(['storm_dragoon'], ['orc_warrior']));
+    const [me, foe] = b.tanks;
+    place(b, 0, 400); place(b, 1, 430);
+    turnOf(b, me);
+    expect(b.apply({ type: 'jump' })).toBe(true);
+    for (let i = 0; i < 600 && !me.grounded; i++) b.step();
+    for (let i = 0; i < 600 && me.shockArmed; i++) b.step();
+    expect(foe.hp).toBeLessThan(foe.maxHp);
+  });
+});

@@ -183,10 +183,13 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       if (t.team !== shooter.team && r.damage < t.hp) {
         if (im.warhead.poison && !t.poison) statusValue += im.warhead.poison.turns * Math.min(im.warhead.poison.damage, t.hp - r.damage) * 0.6;
         if (im.warhead.snare) statusValue += im.warhead.snare.delay * 1.2;
+        // 固有スキルの状態：眠り（手番を1回飛ばす）・移動封じ・脆弱
+        if (im.warhead.sleep && !t.asleep && !battle.defOf(t).boss) statusValue += 220;
+        if (im.warhead.root && !t.rooted) statusValue += 60;
+        if (im.warhead.vuln && !t.vuln) statusValue += 50;
       }
     }
-    const ct = battle.chainTarget(shooter, im.x, im.y, im.warhead, tanks);
-    if (ct) dmgByTank.set(ct.id, (dmgByTank.get(ct.id) ?? 0) + battle.chainDamage(shooter, ct, im.warhead));
+    for (const ct of battle.chainTargets(shooter, im.x, im.y, im.warhead, tanks)) dmgByTank.set(ct.id, (dmgByTank.get(ct.id) ?? 0) + battle.chainDamage(shooter, ct, im.warhead));
   }
   for (const [id, d] of dmgByTank) {
     const t = tanks[id];

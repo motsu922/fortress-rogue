@@ -199,7 +199,8 @@ export class SelectScene extends Phaser.Scene {
       c.add(zone);
       c.add(textJP(this, x + 12, y + 8, i === 0 ? 'リーダー' : `仲間${i}`, 16, sel ? COLORS.cyan : COLORS.dim));
       c.add(unitImage(this, x + 70, y + h - 10, s.tank, 0, 3.2 * PORTRAIT_SCALE));
-      c.add(textJP(this, x + 140, y + 16, tank.name, 24, RARITY_COLOR[tank.rarity], { wordWrap: { width: w - 150, useAdvancedWrap: true } }));
+      if (tank.epithet) c.add(textJP(this, x + 140, y + 6, tank.epithet, 13, COLORS.dim));
+      c.add(textJP(this, x + 140, y + (tank.epithet ? 22 : 16), tank.name, 24, RARITY_COLOR[tank.rarity], { wordWrap: { width: w - 150, useAdvancedWrap: true } }));
       c.add(textJP(this, x + 140, y + 52, `Lv${unitLevel(unit)}`, 18, COLORS.text));
       c.add(starRow(this, x + 196, y + 52, unit.stars, 22));
       if (!active) c.add(textJP(this, x + w - 12, y + 10, '練習では出ない', 15, COLORS.dim).setOrigin(1, 0));
@@ -243,6 +244,7 @@ export class SelectScene extends Phaser.Scene {
       c.add(unitImage(this, x + 62, y + CARD.h - 10, id, 0, 2.9 * PORTRAIT_SCALE));
       c.add(textPX(this, x + 10, y + 8, def.rarity, 11, col));
       if (def.limited) c.add(textJP(this, x + CARD.w - 10, y + 6, '限定', 15, COLORS.yellow).setOrigin(1, 0));
+      if (def.epithet) c.add(textJP(this, x + 122, y + 16, def.epithet, 12, COLORS.dim));
       c.add(textJP(this, x + 122, y + 34, def.name, 20, COLORS.text, { wordWrap: { width: CARD.w - 128, useAdvancedWrap: true } }));
       c.add(starRow(this, x + 116, y + CARD.h - 60, u.stars, 18));
       c.add(textJP(this, x + 122, y + CARD.h - 32, `Lv${unitLevel(u)}`, 17, COLORS.dim));
@@ -284,7 +286,7 @@ export class SelectScene extends Phaser.Scene {
     const id = u.tank;
     const tank = TANKS[id];
     const col = RARITY_COLOR[tank.rarity];
-    const { c, x, y } = this.openModal(tank.name);
+    const { c, x, y } = this.openModal(tank.epithet ? `${tank.epithet} ${tank.name}` : tank.name);
     const s = save.team[this.slot];
     const eff = effectiveTankDef(id, s.pilot ?? undefined, awakening(u), 0, slotGearMods(save, s));
     // 左：絵・名前・説明
