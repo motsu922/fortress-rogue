@@ -87,7 +87,7 @@ run('class balance', () => {
         return `${TANKS[b].name}:${(x + (N - y))}/${2 * N}`;
       }).join(' '));
     } else {
-      lines.push('== 同じ職業3人 vs 魔物3体（攻撃役2＋支援1、敵はふつうの強さ） ==');
+      lines.push(`== 同じ職業3人 vs 魔物3体（攻撃役2＋支援1、敵の精度 ${process.env.BALANCE_FOE ?? 'normal'}） ==`);
       for (const c of CLASSES) {
         let w = 0, turns = 0, dealt = 0, taken = 0, hp = 0;
         for (let s = 0; s < N; s++) {
