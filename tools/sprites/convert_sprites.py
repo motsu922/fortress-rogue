@@ -989,6 +989,107 @@ MONSTER_SHEETS = [
                      'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
         }],
     },
+    # 第7版：新キャラ9体（docs/ART_PROMPTS_NEW_CHARS.md。6行＝待機3｜移動6｜構え4｜発動7｜被弾3〜4｜撃破5〜6）。背景のもやは remove_checker.py で抜く
+    {
+        'file': 'moon_huntress_v7.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'moon_huntress', 'file': 'moon_huntress.png', 'name': '月光の狩姫 ルナリア', 'target': {'h': 35},
+            'rows': [3, 6, 4, 7, 3, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'powder_alchemist_v7.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'erase': [(790, 545, 875, 640)],
+        'units': [{
+            'key': 'powder_alchemist', 'file': 'powder_alchemist.png', 'name': '火薬師 ボルカ', 'target': {'h': 36},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'time_alchemist_v7.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'time_alchemist', 'file': 'time_alchemist.png', 'name': '時の錬金術師 クロノア', 'target': {'h': 35},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'gold_alchemist_v7.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'gold_alchemist', 'file': 'gold_alchemist.png', 'name': '黄金の錬成師 アウレリア', 'target': {'h': 35},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'quick_gunner_v7.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'quick_gunner', 'file': 'quick_gunner.png', 'name': '早撃ちの少女 リリィ', 'target': {'h': 34},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'magic_marksman_v7.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'magic_marksman', 'file': 'magic_marksman.png', 'name': '魔弾の射手 ザミエル', 'target': {'h': 37},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'cannon_princess_v7.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'cannon_princess', 'file': 'cannon_princess.png', 'name': '砲術姫 カノン', 'target': {'h': 33},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'acrobat_v7.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'acrobat', 'file': 'acrobat.png', 'name': '軽業師 ピコ', 'target': {'h': 33},
+            'rows': [3, 6, 4, 7, 4, 5],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4])},
+        }],
+    },
+    {
+        'file': 'saint_v7.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'saint', 'file': 'saint.png', 'name': '聖女 エルシア', 'target': {'h': 35},
+            'rows': [3, 6, 4, 7, 4, 5],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4])},
+        }],
+    },
     # 統一版（第4版）の基本職：1体1枚・6行（待機4｜移動6｜構え4｜発動8｜被弾3｜撃破5）。docs/ART_PROMPTS_V4.md の指示文で作ったもの
     {
         'file': 'knight_v4.png',

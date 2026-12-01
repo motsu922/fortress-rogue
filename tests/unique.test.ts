@@ -251,4 +251,100 @@ describe('キャラ固有スキル', () => {
     for (let i = 0; i < 600 && me.shockArmed; i++) b.step();
     expect(foe.hp).toBeLessThan(foe.maxHp);
   });
+
+  // ── 新キャラ9体（第7版の絵） ──
+  it('ルナリア：歩かずに放つと頭の判定が広がる', () => {
+    const b = new Battle(setup(['moon_huntress'], ['orc_warrior']));
+    const me = b.tanks[0];
+    me.moveUsed = 0;
+    const still = b.hitTableFor(me).weakPointPadding;
+    me.moveUsed = 20;
+    expect(still).toBeGreaterThan(b.hitTableFor(me).weakPointPadding);
+    expect(WEAPONS.moon_triple.volley?.count).toBe(3);
+  });
+
+  it('ボルカ：爆薬樽を置き、爆風に巻き込むと大爆発する', () => {
+    const b = new Battle(setup(['powder_alchemist', 'storm'], ['orc_warrior']));
+    const [me, ally, foe] = b.tanks;
+    detonate(b, me.id, 'powder_keg', foe.x + 10, foe.y);
+    expect(b.kegs).toHaveLength(1);
+    expect(foe.hp).toBe(foe.maxHp);
+    detonate(b, ally.id, 'normal', foe.x + 30, foe.y - 6);
+    expect(b.kegs).toHaveLength(0);
+    expect(b.eventLog.some((e) => e.type === 'keg' && e.state === 'blown')).toBe(true);
+    expect(foe.hp).toBeLessThan(foe.maxHp - 150);
+  });
+
+  it('クロノア：時の砂で仲間の手番が早まり、敵は遅れる。強化薬は3回', () => {
+    const b = new Battle(setup(['time_alchemist', 'storm'], ['orc_warrior']));
+    const [me, ally, foe] = b.tanks;
+    place(b, 1, 500); place(b, 2, 520);
+    ally.nextTime = me.nextTime + 300;
+    const a0 = ally.nextTime;
+    const f0 = foe.nextTime;
+    detonate(b, me.id, 'time_sand', 510, ally.y - 10);
+    expect(ally.nextTime).toBe(a0 - 120);
+    expect(foe.nextTime).toBe(f0 + 80);
+    place(b, 1, me.x + 20);
+    detonate(b, me.id, 'rally', ally.x, ally.y - 4);
+    expect(ally.buff?.actions).toBe(3);
+  });
+
+  it('アウレリア：黄金錬成で動けず次の一撃1.5倍／弱点の印が2回効く', () => {
+    const b = new Battle(setup(['gold_alchemist', 'storm'], ['orc_warrior']));
+    const [me, ally, foe] = b.tanks;
+    detonate(b, me.id, 'gold_flask', foe.x, foe.y - 10, foe.id);
+    expect(foe.rooted).toBe(true);
+    expect(foe.vuln).toBeCloseTo(0.5);
+    expect(foe.mark?.uses).toBe(2);
+    detonate(b, ally.id, 'normal', foe.x, foe.y - 10, foe.id);
+    expect(foe.mark?.uses).toBe(1);
+    detonate(b, ally.id, 'normal', foe.x, foe.y - 10, foe.id);
+    expect(foe.mark).toBeUndefined();
+  });
+
+  it('リリィ・ザミエル・カノン：連射3発／跳弾2回／大砲の反動・爆風に強い', () => {
+    expect(WEAPONS.triple_shot.volley?.count).toBe(3);
+    expect(WEAPONS.ricochet.bounce?.count).toBe(2);
+    expect(TANKS.cannon_princess.blastTakenMult).toBeCloseTo(0.7);
+    expect(TANKS.magic_marksman.aimAssistDeg).toBe(3);
+    const b = new Battle(setup(['cannon_princess'], ['orc_warrior']));
+    const me = b.tanks[0];
+    turnOf(b, me);
+    me.facing = 1;
+    b.apply({ type: 'weapon', weaponId: 'cannon' });
+    b.apply({ type: 'fire' });
+    expect(me.grounded).toBe(false);
+    expect(me.vx).toBeLessThan(0);
+  });
+
+  it('ピコ：フックで着いた直後の刺突は1.3倍', () => {
+    const mk = (ready: boolean) => {
+      const b = new Battle(setup(['acrobat'], ['guardian']));
+      const [me, foe] = b.tanks;
+      place(b, 0, 400); place(b, 1, 412);
+      me.facing = 1; foe.facing = -1;
+      turnOf(b, me);
+      me.hookStrikeReady = ready;
+      b.apply({ type: 'weapon', weaponId: 'stab' });
+      b.apply({ type: 'fire' });
+      return foe.maxHp - foe.hp;
+    };
+    const plain = mk(false);
+    const strike = mk(true);
+    expect(Math.abs(strike - plain * 1.3)).toBeLessThanOrEqual(1);
+  });
+
+  it('エルシア：倒れた仲間を1戦に1回起こす（落下は不可）', () => {
+    const b = new Battle(setup(['saint', 'storm'], ['orc_warrior']));
+    const [me, ally] = b.tanks;
+    ally.hp = 0; ally.alive = false; ally.deathCause = 'hp';
+    turnOf(b, me);
+    b.apply({ type: 'weapon', weaponId: 'revive' });
+    expect(b.apply({ type: 'fire' })).toBe(true);
+    expect(ally.alive).toBe(true);
+    expect(ally.hp).toBe(Math.round(ally.maxHp * 0.3));
+    ally.hp = 0; ally.alive = false; ally.deathCause = 'hp';
+    expect(b.apply({ type: 'fire' })).toBe(false);
+  });
 });

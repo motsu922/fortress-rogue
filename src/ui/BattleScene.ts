@@ -63,6 +63,8 @@ export class BattleScene extends Phaser.Scene {
   private views: TankView[] = [];
   /** 再生中の着弾エフェクト（画像素材） */
   private fxSprites: { img: Phaser.GameObjects.Image; t: number; fps: number; frames: number }[] = [];
+  /** 置かれた爆薬樽の絵 */
+  private kegViews = new Map<number, Phaser.GameObjects.Graphics>();
   private projViews = new Map<number, { core: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; lx: number; ly: number }>();
   /** クリティカル／撃破時のズーム演出 */
   cinematic: { x: number; y: number; until: number; zoom: number } | null = null;
@@ -1167,6 +1169,40 @@ export class BattleScene extends Phaser.Scene {
         const g = this.tank(e.guardId);
         this.popup({ x: g.x, y: g.y - 60, text: 'かばった!', color: 0x8ab8ff, big: true });
         this.effects.splitBurst(g.x + g.facing * 10, g.y - 18, 0x8ab8ff);
+        break;
+      }
+      case 'keg': {
+        if (e.state === 'placed') {
+          // 小さな樽（茶色の胴・黒い帯・導火線の火花）
+          const g = this.add.graphics().setDepth(29);
+          g.fillStyle(0x1a0e08, 1);
+          g.fillRect(-6, -13, 12, 13);
+          g.fillStyle(0x8a5a30, 1);
+          g.fillRect(-5, -12, 10, 11);
+          g.fillStyle(0x5a3a20, 1);
+          g.fillRect(-5, -10, 10, 2);
+          g.fillRect(-5, -5, 10, 2);
+          g.fillStyle(0x3a2a20, 1);
+          g.fillRect(-1, -16, 2, 3);
+          g.fillStyle(0xffd040, 1);
+          g.fillRect(-1, -18, 2, 2);
+          g.setPosition(e.x, e.y);
+          this.kegViews.set(e.id, g);
+          this.tweens.add({ targets: g, scaleY: { from: 0.6, to: 1 }, duration: 160, ease: 'Back.out' });
+          this.popup({ x: e.x, y: e.y - 26, text: '爆薬樽', color: 0xff9040 });
+        } else {
+          this.kegViews.get(e.id)?.destroy();
+          this.kegViews.delete(e.id);
+          this.popup({ x: e.x, y: e.y - 40, text: '大爆発！', color: 0xff6020, big: true });
+        }
+        break;
+      }
+      case 'revive': {
+        const t = this.tank(e.unitId);
+        this.popup({ x: t.x, y: t.y - 50, text: `復活！（HP ${e.hp}）`, color: 0xfff0a0, big: true });
+        this.effects.splitBurst(t.x, t.y - 12, 0xfff0a0);
+        this.effects.splitBurst(t.x, t.y - 24, 0xffffff);
+        services.bg?.flash(0.8);
         break;
       }
       case 'wall': {

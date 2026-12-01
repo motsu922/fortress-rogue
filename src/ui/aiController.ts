@@ -66,6 +66,12 @@ export class AiController {
           this.thinking = false;
           return;
         }
+        // 復活の祈り：倒れた仲間がいれば先に起こす（手番は終わらない）
+        const md = b.defOf(me);
+        if (md.weapons.includes('revive') && !me.reviveUsed && b.tanks.some((o) => !o.alive && o.team === me.team && o.deathCause === 'hp')) {
+          this.cmd({ type: 'weapon', weaponId: 'revive' });
+          this.cmd({ type: 'fire' });
+        }
         const plan = planAiAction(b, this.unitId, difficulty, b.aiRng, true);
         this.lastThinkMs = plan.thinkMs;
         if (plan.moveTargetX !== null) {

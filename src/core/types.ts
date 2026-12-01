@@ -103,7 +103,11 @@ export interface TankState extends TankBody {
   /** 竜騎の跳躍：跳んだので、着地で衝撃を出す */
   shockArmed?: boolean;
   /** 弱点の印（錬金術師）：印を付けた本人以外の味方の次の一撃が (1+bonus) 倍。付けた本人の次の手番で消える */
-  mark?: { bonus: number; sourceId: number; team: number };
+  mark?: { bonus: number; sourceId: number; team: number; uses?: number };
+  /** 復活の祈りを使った（1戦に1回） */
+  reviveUsed?: boolean;
+  /** 軽業：フックで着いた直後（次の刺突が強い） */
+  hookStrikeReady?: boolean;
   /** 直前の射撃（HUDの前回マーカー用） */
   lastShot?: { angle: number; power: number };
   /** リアルタイム：移動入力（-1/0/1） */
@@ -188,6 +192,10 @@ export type BattleEvent =
       directTankId?: number;
     }
   | { type: 'projectileLost'; tick: number; projId: number; x: number; y: number }
+  /** 爆薬樽：置いた（placed）／爆発した（blown） */
+  | { type: 'keg'; tick: number; id: number; x: number; y: number; ownerId: number; state: 'placed' | 'blown' }
+  /** 復活の祈りで倒れた仲間が起きた */
+  | { type: 'revive'; tick: number; unitId: number; sourceId: number; hp: number; x: number; y: number }
   | { type: 'heal'; tick: number; unitId: number; sourceId: number; amount: number; hpAfter: number; x: number; y: number }
   | { type: 'buff'; tick: number; unitId: number; sourceId: number; attack: number; actions: number }
   | { type: 'wall'; tick: number; x: number; y: number; w: number; h: number; cells: number }

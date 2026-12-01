@@ -152,6 +152,9 @@ export class Battle {
   /** ユニットごとのスキルレベル（わざID → 1〜5） */
   readonly skillLv: Partial<Record<WeaponId, number>>[] = [];
   projectiles: Projectile[] = [];
+  /** 置かれた爆薬樽（爆風に巻き込まれると大爆発） */
+  kegs: { id: number; x: number; y: number; ownerId: number; blast: WarheadDef }[] = [];
+  private kegSeq = 1;
   wind = 0;
   tick = 0;
   turn = 0;
@@ -284,7 +287,8 @@ export class Battle {
   hitTableFor(attacker: TankState): HitTable {
     const def = this.defOf(attacker);
     const bonus = def.weakPointBonus ?? 0;
-    const pad = def.shotHitPad ?? 0;
+    // 狩人の集中：その手番に歩いていなければ頭の判定がさらに広がる（ターン制）
+    const pad = (def.shotHitPad ?? 0) + (def.focusHeadPad && !this.realtime && attacker.moveUsed < 1 ? def.focusHeadPad : 0);
     if (!bonus && !pad) return this.hit;
     // 弾が太い分、頭の判定も上と左右に広げる（下＝胴の側は広げない）
     return { ...this.hit, weakPoint: this.hit.weakPoint + bonus, weakPointPadding: this.hit.weakPointPadding + pad, weakPadBelow: this.hit.weakPointPadding };
@@ -570,6 +574,18 @@ export class Battle {
         t.chargeHide = !!w.leap.hide;
       }
       this.emit({ type: 'leap', tick: this.tick, unitId: t.id, x: t.x, y: t.y, facing: t.facing });
+    } else if (w.revive) {
+      // 復活の祈り：倒れた仲間（落下以外）を起こす。1戦に1回
+      const fallen = this.tanks.find((o) => !o.alive && o.team === t.team && o.id !== t.id && o.deathCause === 'hp');
+      if (!fallen || t.reviveUsed) return false;
+      t.reviveUsed = true;
+      fallen.alive = true;
+      fallen.deathCause = undefined;
+      fallen.hp = Math.max(1, Math.round(fallen.maxHp * w.revive));
+      fallen.poison = undefined;
+      fallen.nextTime = Math.max(fallen.nextTime, t.nextTime) + 40;
+      dropToGround(fallen, this.terrain);
+      this.emit({ type: 'revive', tick: this.tick, unitId: fallen.id, sourceId: t.id, hp: fallen.hp, x: fallen.x, y: fallen.y });
     } else if (w.decoy) {
       // 影分身：次の一撃を分身が引き受ける
       t.decoy = true;
@@ -598,7 +614,8 @@ export class Battle {
         const times = def.twinStab ? 2 : 1;
         for (let k = 0; k < times && o.alive; k++) {
           if (this.dodgeByDecoy(t, o)) break;
-          let damage = Math.max(1, Math.round(w.melee.damage * (behind ? w.melee.backstab! : 1) * (def.twinStab ?? 1) * this.firepowerOf(t) * odef.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id) * this.markMult(t, o) * this.incomingMult(t, o)));
+          const strike = t.hookStrikeReady ? def.hookStrike ?? 1 : 1;
+          let damage = Math.max(1, Math.round(w.melee.damage * (behind ? w.melee.backstab! : 1) * (def.twinStab ?? 1) * strike * this.firepowerOf(t) * odef.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id) * this.markMult(t, o) * this.incomingMult(t, o)));
           // 暗殺：弱った敵を背後から刺すと一撃
           if (behind && def.assassinate && !odef.boss && o.hp <= o.maxHp * def.assassinate) damage = o.hp;
           this.consumeOnHit(t, o);
@@ -618,6 +635,7 @@ export class Battle {
         hits++;
       }
       t.stats.shots++;
+      t.hookStrikeReady = false;
       // 刺して離れる（盗賊）：当たると移動力が戻る（ターン制）
       if (hits > 0 && def.hitRefundMove && !this.realtime) t.moveUsed = Math.max(0, t.moveUsed - def.hitRefundMove);
       // 赤い頭巾：刺すたびに勢いづく（この手番の攻撃が上がる）
@@ -750,6 +768,7 @@ export class Battle {
     this.emit({ type: 'hook', tick: this.tick, unitId: t.id, x: ox, y: oy, ax, ay, hit });
     if (!hit) return false;
     t.hook = { ax, ay };
+    if (this.defOf(t).hookStrike) t.hookStrikeReady = true;
     t.grounded = false;
     t.vy = 0;
     t.vx = 0;
@@ -795,6 +814,8 @@ export class Battle {
     this.actionHitEnemy = false;
     this.phase = 'flight';
     this.emit({ type: 'fire', tick: this.tick, unitId: t.id, weaponId: weapon.id, x: p.x, y: p.y, angle: t.angle, power: t.power, facing: t.facing });
+    // 大砲の反動：撃った向きと反対へ跳ねる
+    if (weapon.recoil && t.grounded) startJump(t, (-t.facing) as 1 | -1, 70, weapon.recoil);
     for (const s of shots) this.emit({ type: 'projectileSpawn', tick: this.tick, projId: s.id, x: s.x, y: s.y, weaponId: weapon.id, generation: 0 });
   }
 
@@ -993,6 +1014,37 @@ export class Battle {
     const owner = this.tanks[p.ownerId];
     const ownerDef = this.defOf(owner);
     const wh = p.warhead;
+    // 爆薬樽：その場に置くだけ（爆発しない）
+    if (wh.keg) {
+      const k = { id: this.kegSeq++, x: col.x, y: col.kind === 'tank' ? this.tanks[col.tankId].y : col.y, ownerId: owner.id, blast: wh.keg };
+      this.kegs.push(k);
+      this.emit({ type: 'keg', tick: this.tick, id: k.id, x: k.x, y: k.y, ownerId: k.ownerId, state: 'placed' });
+      return;
+    }
+    // 爆風に巻き込まれた爆薬樽は大爆発する（置いた本人の攻撃として）
+    if (wh.blastRadius > 0) {
+      const hitKegs = this.kegs.filter((k) => Math.hypot(k.x - col.x, k.y - 6 - col.y) <= wh.blastRadius + 12);
+      if (hitKegs.length) {
+        this.kegs = this.kegs.filter((k) => !hitKegs.includes(k));
+        for (const k of hitKegs) {
+          this.emit({ type: 'keg', tick: this.tick, id: k.id, x: k.x, y: k.y, ownerId: k.ownerId, state: 'blown' });
+          const kp: Projectile = { id: -k.id, ownerId: k.ownerId, weaponId: 'powder_keg', generation: 1, x: k.x, y: k.y - 4, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: k.blast, alive: false };
+          this.resolveImpact(kp, { kind: 'terrain', x: k.x, y: k.y - 4, prevX: k.x, prevY: k.y - 5 });
+        }
+      }
+    }
+    // 時の砂：範囲の仲間の手番を早め、敵を遅らせる
+    if (wh.timeWarp && !this.realtime) {
+      for (const t of this.tanks) {
+        if (!t.alive || Math.hypot(t.x - col.x, t.y - 10 - col.y) > wh.timeWarp.radius) continue;
+        if (t.team === owner.team) {
+          if (t.id !== owner.id) this.hasteAlly(t, owner, wh.timeWarp.haste);
+        } else {
+          t.nextTime += wh.timeWarp.slow;
+          this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'snare', value: wh.timeWarp.slow, x: t.x, y: t.y });
+        }
+      }
+    }
     const craterR = wh.craterRadius * ownerDef.craterMult;
     const carve = this.terrain.carve(col.x, col.y, craterR, wh.craterShape, ownerDef.rockBreaker ? 1 : wh.rockPower);
     owner.stats.terrainDestroyed += carve.removed;
@@ -1066,7 +1118,7 @@ export class Battle {
       if (t.team !== owner.team && r.hitType !== 'chain') {
         const mk = this.defOf(owner).markOnHit;
         if (mk) {
-          t.mark = { bonus: mk.bonus, sourceId: owner.id, team: owner.team };
+          t.mark = { bonus: mk.bonus, sourceId: owner.id, team: owner.team, uses: this.defOf(owner).markUses ?? 1 };
           this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'mark', value: Math.round(mk.bonus * 100), x: t.x, y: t.y });
         }
         if (wh.root) {
@@ -1148,7 +1200,7 @@ export class Battle {
     if (wh.buff) {
       for (const t of this.tanks) {
         if (!t.alive || t.team !== owner.team || !near(t, wh.buff.radius)) continue;
-        this.giveBuff(t, owner, 1 + (wh.buff.attack - 1) * k, wh.buff.actions);
+        this.giveBuff(t, owner, 1 + (wh.buff.attack - 1) * k, wh.buff.actions + (this.defOf(owner).buffActionsAdd ?? 0));
         // 次の手番を早める（自分以外の、手番を待っている味方）
         if (wh.buff.haste && t.id !== owner.id) this.hasteAlly(t, owner, wh.buff.haste * k);
       }
@@ -1179,7 +1231,10 @@ export class Battle {
     return m && m.team === owner.team && m.sourceId !== owner.id ? 1 + m.bonus : 1;
   }
   private consumeMark(owner: TankState, target: TankState): void {
-    if (this.markMult(owner, target) > 1) target.mark = undefined;
+    if (this.markMult(owner, target) <= 1 || !target.mark) return;
+    // 錬成の印：2回まで効く
+    if ((target.mark.uses ?? 1) > 1) target.mark.uses = (target.mark.uses ?? 1) - 1;
+    else target.mark = undefined;
   }
 
   /** 受け手の状態による一撃の倍率：脆弱（氷結）・守りの羽・腐食の毒（毒を付けた側の陣営の攻撃だけ） */

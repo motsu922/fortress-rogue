@@ -168,6 +168,12 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
   let statusValue = 0;
   for (const im of impacts) {
     if (im.kind === 'out') continue;
+    // 爆薬樽：敵の近くに置けるなら価値がある（後で爆風に巻き込んで大爆発）
+    if (im.warhead.keg) {
+      const near = tanks.some((t) => t.alive && t.team !== shooter.team && Math.hypot(t.x - im.x, t.y - im.y) < 60);
+      if (near) statusValue += 140;
+      continue;
+    }
     if (im.passMult !== undefined) {
       // 敵を貫いた当たり：その敵にだけ直撃
       const t = tanks[im.tankId!];

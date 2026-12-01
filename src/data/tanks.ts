@@ -3,6 +3,7 @@ import type { WeaponId } from './weapons';
 export type ChassisId = 'storm' | 'vulcan' | 'phantom' | 'guardian' | 'medic' | 'commander' | 'striker';
 export type TankId =
   | ChassisId
+  | 'moon_huntress' | 'powder_alchemist' | 'time_alchemist' | 'gold_alchemist' | 'quick_gunner' | 'magic_marksman' | 'cannon_princess' | 'acrobat' | 'saint'
   | 'storm_blaze'
   | 'vulcan_titan'
   | 'phantom_mirage'
@@ -101,6 +102,14 @@ export interface TankDef {
   lowHpHealMult?: number;
   /** 回復した仲間に再生を付ける（turns 回の手番の始めに最大HPの pct） */
   healRegen?: { turns: number; pct: number };
+  /** 狩人の集中：その手番に歩かずに放つと、頭の判定が上と左右に広がる（px） */
+  focusHeadPad?: number;
+  /** 強化薬の効く攻撃の回数に足す */
+  buffActionsAdd?: number;
+  /** 弱点の印が消えるまでの回数（既定1） */
+  markUses?: number;
+  /** フックで着いた直後の刺突の倍率 */
+  hookStrike?: number;
   /** 跳ぶのに移動力を使わない（盗賊） */
   freeJump?: boolean;
   /** 近接（刺突）が当たると移動力がこれだけ戻る（盗賊の刺して離れる） */
@@ -940,6 +949,48 @@ const LIMITED: TankDef[] = [
     maxHp: 1100, weapons: ['normal', 'repair', 'sleep_pollen'], regen: undefined, healRegen: { turns: 3, pct: 0.03 },
     trait: { name: '花の加護', text: '癒しの花で回復した仲間に「花の再生」（3ターン、手番の始めにHP +3%）' },
     weaponNames: { normal: '花弾', repair: '癒しの花', sleep_pollen: '眠りの花粉' } }),
+  // ── 新キャラ（第7版の絵） ──
+  limited('storm', { id: 'moon_huntress', rarity: 'SSR', name: 'ルナリア', epithet: '月光の狩姫', nameEn: 'LUNARIA', role: '三連矢・精密',
+    description: '月夜の狩猟祭で無敗の王女。三本の矢で獲物を射抜く。歩かずに構えると、狙いがさらに冴える。',
+    maxHp: 1150, firepower: 1.1, weapons: ['normal', 'moon_triple', 'split'], focusHeadPad: 3,
+    trait: { name: '狩人の集中', text: '頭に当てると一撃必殺（ボス以外）・その手番に歩かずに放つと頭の判定が大きくなる' },
+    weaponNames: { normal: '月の矢', moon_triple: '月光の三連矢', split: '月光の矢雨' } }),
+  limited('vulcan_titan', { id: 'powder_alchemist', rarity: 'SR', name: 'ボルカ', epithet: '火薬師', nameEn: 'VOLKA', role: '罠・破壊',
+    description: '爆発こそ芸術と言い張る陽気な火薬職人。爆薬樽を仕掛け、爆風で起爆して大爆発させる。',
+    weapons: ['normal', 'rally', 'powder_keg'], weaponNames: { normal: '火薬瓶', rally: '景気づけ', powder_keg: '爆薬樽' } }),
+  limited('vulcan_titan', { id: 'time_alchemist', rarity: 'SSR', name: 'クロノア', epithet: '時の錬金術師', nameEn: 'CHRONOA', role: '時間操作・支援',
+    description: '時の砂を調合する少女。いつも少しだけ未来を見ている。仲間の手番を早め、敵の手番を遅らせる。',
+    weapons: ['normal', 'rally', 'time_sand'], buffActionsAdd: 1,
+    trait: { name: '加速触媒', text: '強化薬が3回の攻撃まで続く・薬瓶を当てた敵に弱点の印・強化薬で仲間の手番が早まる' },
+    weaponNames: { normal: '時の薬瓶', rally: '加速薬', time_sand: '時の砂薬' } }),
+  limited('vulcan_titan', { id: 'gold_alchemist', rarity: 'SSR', name: 'アウレリア', epithet: '黄金の錬成師', nameEn: 'AURELIA', role: '黄金化・弱体',
+    description: '万物を黄金に変える貴婦人。高飛車だが面倒見がいい。黄金にした敵は動けず、印は2回まで効く。',
+    weapons: ['normal', 'rally', 'gold_flask'], markUses: 2,
+    trait: { name: '錬成の印', text: '弱点の印が2回まで効く（仲間の次の2回の攻撃 ×1.3）・強化薬で仲間の手番が早まる' },
+    weaponNames: { normal: '金の薬瓶', rally: '黄金の祝杯', gold_flask: '黄金錬成' } }),
+  limited('phantom_mirage', { id: 'quick_gunner', rarity: 'SR', name: 'リリィ', epithet: '早撃ちの少女', nameEn: 'LILY', role: '連射',
+    description: '酒場で育った早撃ち娘。抜くのも撃つのも誰より速い。3発の連射で押し切る。',
+    weapons: ['bullet', 'triple_shot', 'rail'], weaponNames: { bullet: '早撃ち', triple_shot: '連射', rail: '狙い撃ち' } }),
+  limited('phantom_mirage', { id: 'magic_marksman', rarity: 'SSR', name: 'ザミエル', epithet: '魔弾の射手', nameEn: 'SAMIEL', role: '跳弾・狙撃',
+    description: '跳ね返る魔弾を操る謎の射手。物陰に逃げ場はない。狙いは自然と敵へ吸い寄せられる。',
+    maxHp: 1050, weapons: ['bullet', 'ricochet', 'rail'], aimAssistDeg: 3,
+    trait: { name: '鷹の目', text: '照準の自動補正 ±3°・銃弾は真っ直ぐ飛び、風を受けない・攻撃の待ち時間 -10%' },
+    weaponNames: { bullet: '魔弾', ricochet: '跳弾', rail: '魔弾の狙撃' } }),
+  limited('phantom_mirage', { id: 'cannon_princess', rarity: 'SSR', name: 'カノン', epithet: '砲術姫', nameEn: 'CANON', role: '大砲・重装',
+    description: '大砲を背負う小柄な姫君。反動で毎回ちょっと転ぶ。大砲は大爆発し、重装なので爆風に強い。',
+    maxHp: 1150, weapons: ['bullet', 'cannon', 'bullet_pierce'], blastTakenMult: 0.7,
+    trait: { name: '重装', text: '受ける爆風のダメージ -30%・大砲は撃つと反動で後ろへ跳ねる・銃弾は風を受けない' },
+    weaponNames: { bullet: '小銃', cannon: '大砲', bullet_pierce: '徹甲弾' } }),
+  limited('phantom', { id: 'acrobat', rarity: 'SR', name: 'ピコ', epithet: '軽業師', nameEn: 'PICO', role: 'フック・奇襲',
+    description: 'サーカス出身の綱渡り名人。フックで宙を舞い、着いた勢いのまま刺す。',
+    maxHp: 820, weapons: ['stab', 'snare', 'ambush'], hookCostMult: 0.25, hookStrike: 1.3,
+    trait: { name: '軽業', text: 'フックの消費がさらに半分（何度も使える）・フックで着いた直後の刺突は1.3倍・刺して離れる' },
+    weaponNames: { stab: '短剣', snare: '投げ鈴', ambush: '宙返り奇襲' } }),
+  limited('medic', { id: 'saint', rarity: 'SSR', name: 'エルシア', epithet: '聖女', nameEn: 'ELSIA', role: '復活・守護',
+    description: '奇跡を一度だけ起こせると伝わる聖女。静かに祈る。倒れた仲間を起こし、そばの仲間を守る。',
+    maxHp: 1050, weapons: ['normal', 'repair', 'revive'], auraGuard: { radius: 90, mult: 0.85 },
+    trait: { name: '聖域', text: '近く（90以内）の仲間（自分以外）が受けるダメージ -15%・復活の祈りは1戦に1回' },
+    weaponNames: { normal: '光弾', repair: '癒しの祈り', revive: '復活の祈り' } }),
   // ── 計画の枠の外（残しているキャラ） ──
   limited('guardian', { id: 'shadow_guard', rarity: 'SR', name: '影盾の騎士', nameEn: 'SHADOW GUARD', role: '防御・壁役',
     description: '影の大盾を構える騎士。守りの壁を築き、そばの仲間への攻撃を和らげる。',

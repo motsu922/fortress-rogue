@@ -2,7 +2,8 @@ import type { DelayKey } from './delays';
 
 export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double' | 'bulwark' | 'repair' | 'rally' | 'airstrike' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy'
   // キャラ固有のわざ（docs/CHARACTER_PLAN.md）
-  | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen';
+  | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen'
+  | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive';
 /** 破壊力形状。新しい形状は terrain/terrain.ts の carve に追加する。 */
 export type CraterShape = 'circle' | 'drill' | 'wide';
 /** 弾の振る舞い。新武器（貫通・跳弾・重力弾など）は combat/weaponBehaviors.ts に登録して追加する。 */
@@ -25,6 +26,10 @@ export interface WarheadDef {
   sleep?: boolean;
   /** 浄化：回復した仲間の毒・足止め・移動封じ・眠りを消す */
   cleanse?: boolean;
+  /** 爆薬樽：着弾点に樽を置く（爆発しない）。後で爆風に巻き込まれると、この弾頭で大爆発する */
+  keg?: WarheadDef;
+  /** 時の砂：半径内の仲間の次の手番を haste 早め、敵を slow 遅らせる */
+  timeWarp?: { radius: number; haste: number; slow: number };
   /** 修理：着弾点から radius 内の味方のHPを回復 */
   heal?: { radius: number; amount: number };
   /** 鼓舞：着弾点から radius 内の味方の攻撃力を actions 回の攻撃の間 attack 倍 */
@@ -89,6 +94,10 @@ export interface WeaponDef {
   leap?: { speed: number; stamina: number; cooldown: number; damage?: number; hide?: boolean; landCrater?: number; ward?: number };
   /** 影分身：構えと同じく弾を撃たず、次に受ける攻撃を1回だけ分身が引き受ける */
   decoy?: boolean;
+  /** 大砲の反動：撃つと自分が後ろへ跳ねる（横の速さ） */
+  recoil?: number;
+  /** 復活の祈り：倒れた仲間をこの割合のHPで起こす（1戦に1回、構えと同じく弾を撃たない） */
+  revive?: number;
   /** 盾を構える（騎士）：次の自分の手番まで受けるダメージを mult 倍 */
   guard?: { mult: number; cooldown: number; seconds: number };
   /** 近接（剣士）：目の前（reach px）の敵を斬る。スタミナ stamina を使い、cooldown 秒おきに振れる */
@@ -152,7 +161,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
 };
 
 // ---------- 機体ごとの専用武器 ----------
-const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen'>, WeaponDef> = {
+const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive'>, WeaponDef> = {
   howitzer: {
     id: 'howitzer',
     name: '火球',
@@ -504,7 +513,7 @@ const CLASS_KIT: Record<'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy
 };
 
 /** キャラ固有のわざ（docs/CHARACTER_PLAN.md。限定キャラだけが持つ） */
-const UNIQUE: Record<'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen', WeaponDef> = {
+const UNIQUE: Record<'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive', WeaponDef> = {
   dragon_leap: {
     id: 'dragon_leap', name: '竜爪の大地割り', short: 'DRAGON CLAW',
     description: '特攻と同じく体当たりし、着地の衝撃で足元の地面を大きく割る。乗っていた敵は落ちる。',
@@ -572,6 +581,68 @@ const UNIQUE: Record<'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spe
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.6,
     warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, heal: { radius: 70, amount: 170 }, cleanse: true },
     fx: { color: 0xffb0d0, trailColor: 0xff80b0, explosionScale: 0.8, shake: 0 },
+  },
+  moon_triple: {
+    id: 'moon_triple', name: '月光の三連矢', short: 'TRIPLE MOON',
+    description: '3本の矢を同時に放つ。どれかが頭に当たれば一撃必殺（ボス以外）。',
+    delayKey: 'doubleShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 1,
+    volley: { count: 3, angleStep: 1.5, powerStep: -1.5 },
+    warhead: { damage: 180, blastRadius: 26, craterRadius: 14, craterShape: 'circle', rockPower: 0.5 },
+    fx: { color: 0xe0e8ff, trailColor: 0xa0b0ff, explosionScale: 0.8, shake: 5 },
+  },
+  powder_keg: {
+    id: 'powder_keg', name: '爆薬樽', short: 'POWDER KEG',
+    description: '着いた所に爆薬樽を置く（その場では爆発しない）。樽が爆風に巻き込まれると大爆発。仲間の攻撃でも起爆できる。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 500, mass: 1.6, gravityScale: 1, windFactor: 0.7,
+    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, keg: { damage: 320, blastRadius: 62, craterRadius: 30, craterShape: 'circle', rockPower: 0.8 } },
+    fx: { color: 0xff9040, trailColor: 0xff6020, explosionScale: 2, shake: 16 },
+  },
+  time_sand: {
+    id: 'time_sand', name: '時の砂薬', short: 'TIME SAND',
+    description: '時の砂を撒く。範囲の仲間の次の手番を大きく早め、範囲の敵の手番を遅らせる。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.8,
+    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, timeWarp: { radius: 90, haste: 120, slow: 80 } },
+    fx: { color: 0xffe080, trailColor: 0xd0b040, explosionScale: 0.8, shake: 0 },
+  },
+  gold_flask: {
+    id: 'gold_flask', name: '黄金錬成', short: 'GOLDEN',
+    description: '当てた敵を黄金に変える。次の手番は動けず、次に受ける一撃が1.5倍。',
+    delayKey: 'pierceShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.9,
+    warhead: { damage: 120, blastRadius: 28, craterRadius: 10, craterShape: 'circle', rockPower: 0.3, root: true, vuln: 0.5 },
+    fx: { color: 0xffd040, trailColor: 0xffb000, explosionScale: 0.9, shake: 4 },
+  },
+  triple_shot: {
+    id: 'triple_shot', name: '連射', short: 'TRIPLE SHOT',
+    description: '同じ狙いで銃弾を3発、わずかにずらして撃つ。風の影響を受けない。',
+    delayKey: 'doubleShot', behavior: 'standard', muzzleSpeed: 1150, mass: 1, gravityScale: 0.06, windFactor: 0,
+    volley: { count: 3, angleStep: 1.2, powerStep: 0 },
+    warhead: { damage: 120, blastRadius: 18, craterRadius: 8, craterShape: 'circle', rockPower: 0.3 },
+    fx: { color: 0xffd36b, trailColor: 0xffffff, explosionScale: 0.5, shake: 3 },
+  },
+  ricochet: {
+    id: 'ricochet', name: '跳弾', short: 'RICOCHET',
+    description: '壁や地面で2回跳ね返る魔弾。物陰の敵も狙える。風の影響を受けない。',
+    delayKey: 'bounceShot', behavior: 'bounce', muzzleSpeed: 950, mass: 1, gravityScale: 0.06, windFactor: 0,
+    bounce: { count: 2, restitution: 0.92 },
+    warhead: { damage: 250, blastRadius: 24, craterRadius: 12, craterShape: 'circle', rockPower: 0.4 },
+    fx: { color: 0xff5050, trailColor: 0xffffff, explosionScale: 0.7, shake: 5 },
+  },
+  cannon: {
+    id: 'cannon', name: '大砲', short: 'CANNON',
+    description: '真っ直ぐ飛ぶ砲弾。着弾で大爆発する。撃った反動で自分が後ろへ跳ねる。',
+    delayKey: 'howitzerShot', behavior: 'standard', muzzleSpeed: 900, mass: 2, gravityScale: 0.15, windFactor: 0,
+    recoil: 150,
+    warhead: { damage: 320, blastRadius: 56, craterRadius: 30, craterShape: 'circle', rockPower: 0.8 },
+    fx: { color: 0xffa040, trailColor: 0xffffff, explosionScale: 1.8, shake: 14 },
+  },
+  revive: {
+    id: 'revive', name: '復活の祈り', short: 'REVIVE',
+    description: '倒れた仲間をHP30%で起こす（1戦に1回。落下で倒れた仲間は起こせない）。手番は終わらない。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
+    warhead: NO_WARHEAD,
+    guard: { mult: 1, cooldown: 0.5, seconds: 1 },
+    revive: 0.3,
+    fx: { color: 0xfff0c0, trailColor: 0xffe080, explosionScale: 0, shake: 0 },
   },
   sleep_pollen: {
     id: 'sleep_pollen', name: '眠りの花粉', short: 'SLEEP POLLEN',

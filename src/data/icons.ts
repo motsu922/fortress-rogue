@@ -23,6 +23,7 @@ const NORMAL_BY_BASE: Record<string, string> = {
 const UNIQUE_ICON: Partial<Record<WeaponId, string>> = {
   dragon_leap: 'quake', seraph_leap: 'leap', crimson_dash: 'leap', root_arrow: 'snare', thunder_spear: 'thunder',
   frost_bolt: 'snare', moon_thunder: 'thunder', decoy: 'ambush', sakura_bless: 'repair', sleep_pollen: 'poison',
+  moon_triple: 'split', powder_keg: 'terrain', time_sand: 'rally', gold_flask: 'snare', triple_shot: 'bullet', ricochet: 'bullet_pierce', cannon: 'howitzer', revive: 'holy',
 };
 
 /** わざのアイコンのテクスチャキー（無ければ undefined） */

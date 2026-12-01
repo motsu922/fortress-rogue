@@ -134,6 +134,12 @@ export class TankView {
       this.deathT = 0;
       this.barrel.setVisible(false);
     }
+    // 復活の祈りで起きた：倒れた演出を戻す
+    if (s.alive && this.deathT >= 0) {
+      this.deathT = -1;
+      this.barrel.setVisible(true);
+      this.body.setRotation(0);
+    }
     if (this.deathT >= 0) this.deathT += dt;
 
     this.recoil = Math.max(0, this.recoil - dt * 22);
