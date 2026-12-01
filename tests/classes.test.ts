@@ -367,3 +367,36 @@ describe('弓の当てやすさ', () => {
     expect(below.hitType).toBe('direct');
   });
 });
+
+describe('魔法使いのホーミングと隕石', () => {
+  const mk = (me: 'vulcan' | 'storm') =>
+    new Battle({ seed: 5, stageId: 'canyon', mode: 'vsAi', units: [
+      { tankId: me, team: 0, controller: 'human', name: 'A' },
+      { tankId: 'orc_warrior', team: 1, controller: 'dummy', name: 'E' },
+    ] });
+  const flyBy = (b: Battle) => {
+    const env = b.env();
+    const fv = env.tanks.find((t) => t.team === 1)!;
+    // 敵の体の少し上（判定の外）を、水平に通り過ぎる弾
+    const p = { id: 1, ownerId: 0, weaponId: 'normal' as const, generation: 0, x: fv.x - 90, y: fv.y - fv.h - 26, vx: 420, vy: 0, t: 1, prevVy: 0, warhead: WEAPONS.normal.warhead, alive: true };
+    return simulateShot({ ...env, wind: 0 }, p).impacts.some((im) => im.tankId === fv.id);
+  };
+  it('魔法使いの魔弾は敵の近くで敵へ曲がって当たる。弓使いの矢は曲がらない', () => {
+    expect(flyBy(mk('vulcan'))).toBe(true);
+    expect(flyBy(mk('storm'))).toBe(false);
+  });
+  it('隕石は最高点で、近くの敵へ向けて一直線に落ちる', () => {
+    const b = mk('vulcan');
+    const env = { ...b.env(), wind: 0 };
+    const fv = env.tanks.find((t) => t.team === 1)!;
+    // 敵の横 150px・上空 300px で最高点を迎える隕石
+    const p = { id: 1, ownerId: 0, weaponId: 'meteor' as const, generation: 0, x: fv.x - 150, y: fv.y - 300, vx: 0, vy: -1, t: 1, prevVy: -1, warhead: WEAPONS.meteor.warhead, alive: true };
+    const r = simulateShot(env, p);
+    expect(r.impacts.some((im) => im.tankId === fv.id)).toBe(true);
+    // 敵が遠すぎる（lockRange の外）なら真下に落ちる
+    const far = { ...p, x: fv.x - 400 };
+    const r2 = simulateShot(env, far);
+    expect(r2.impacts.some((im) => im.tankId === fv.id)).toBe(false);
+    expect(Math.abs(r2.impacts[0].x - far.x)).toBeLessThan(3);
+  });
+});

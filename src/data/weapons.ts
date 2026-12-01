@@ -66,7 +66,10 @@ export interface WeaponDef {
   /** 貫通：地形を貫いて進める距離(px) */
   pierce?: number;
   /** メテオ：最高点で真下へ急降下 */
-  meteor?: { dropSpeed: number };
+  /** 隕石：最高点で、近くの敵（lockRange 以内）へ向けて一直線に落ちる。いなければ真下 */
+  meteor?: { dropSpeed: number; lockRange: number };
+  /** 弾そのものの大きさ（px）：敵の体に当たる判定を太くする（隕石など） */
+  hitPad?: number;
   /** 空爆：着弾点（信号弾）の上空から爆弾を投下する */
   airstrike?: { bombs: number; spacing: number; bomb: WarheadDef };
   /** 跳躍（剣士）：弾の代わりに自分が飛ぶ。強さ100で初速 speed px/s、スタミナ stamina を使う */
@@ -225,16 +228,17 @@ const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'pois
     id: 'meteor',
     name: '流星',
     short: 'METEOR',
-    description: '最高点で真下へ急降下する巨大な星。屋根も地面もまとめて砕く。',
+    description: '最高点で、近くの敵へ向けて一直線に落ちる巨大な隕石。敵の頭上へ放てば狙った相手を直撃する。屋根も地面もまとめて砕く。',
     delayKey: 'meteorShot',
     behavior: 'meteor',
     muzzleSpeed: 720,
     mass: 2,
     gravityScale: 1,
     windFactor: 0.9,
-    meteor: { dropSpeed: 520 },
-    warhead: { damage: 320, blastRadius: 44, craterRadius: 24, craterShape: 'drill', rockPower: 1 },
-    fx: { color: 0xff6a2a, trailColor: 0xff3000, explosionScale: 1.7, shake: 16 },
+    meteor: { dropSpeed: 560, lockRange: 220 },
+    hitPad: 12,
+    warhead: { damage: 320, blastRadius: 58, craterRadius: 30, craterShape: 'drill', rockPower: 1 },
+    fx: { color: 0xff6a2a, trailColor: 0xff3000, explosionScale: 2.4, shake: 22 },
   },
   double: {
     id: 'double',

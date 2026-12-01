@@ -53,7 +53,7 @@ export function advanceProjectiles(
       result.impacts.push({ projectile: p, collision: { kind: 'air', x: p.x, y: p.y } });
       continue;
     }
-    const replaced = behavior.afterStep?.(p, { weapon, allocId }) ?? null;
+    const replaced = behavior.afterStep?.(p, { weapon, allocId, env }) ?? null;
     if (replaced) {
       p.alive = false;
       result.spawned.push({ parent: p, children: replaced });

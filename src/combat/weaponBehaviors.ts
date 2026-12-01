@@ -1,4 +1,5 @@
 import type { BehaviorId, WeaponDef } from '../data/weapons';
+import { nearestFoe } from '../physics/projectile';
 import type { Collision, PhysicsEnv, Projectile } from '../physics/projectile';
 
 /**
@@ -9,6 +10,8 @@ import type { Collision, PhysicsEnv, Projectile } from '../physics/projectile';
 export interface BehaviorContext {
   weapon: WeaponDef;
   allocId: () => number;
+  /** 地形・機体（隕石が落ちる先の敵を探す） */
+  env?: PhysicsEnv;
 }
 
 export interface WeaponBehavior {
@@ -72,12 +75,25 @@ const bounce: WeaponBehavior = {
 const pierce: WeaponBehavior = {};
 
 const meteor: WeaponBehavior = {
-  afterStep(p, { weapon }) {
+  afterStep(p, { weapon, env }) {
     if (p.dived || !weapon.meteor) return null;
     if (p.prevVy < 0 && p.vy >= 0) {
       p.dived = true;
-      p.vx *= 0.08;
-      p.vy = weapon.meteor.dropSpeed;
+      const m = weapon.meteor;
+      // 最高点の真下に近い敵（横の距離が lockRange 以内で、下にいる）へ一直線に落ちる。いなければ真下
+      const ownerTeam = env?.tanks.find((t) => t.id === p.ownerId)?.team;
+      const f = env ? nearestFoe(env, ownerTeam, (_t, cx, cy) => (cy > p.y && Math.abs(cx - p.x) <= m.lockRange ? Math.abs(cx - p.x) : Infinity)) : null;
+      if (f && Math.abs(f.cx - p.x) <= m.lockRange && f.cy > p.y) {
+        const dx = f.cx - p.x;
+        const dy = f.cy - p.y;
+        const l = Math.hypot(dx, dy);
+        p.vx = (dx / l) * m.dropSpeed;
+        p.vy = (dy / l) * m.dropSpeed;
+      } else {
+        p.vx = 0;
+        p.vy = m.dropSpeed;
+      }
+      p.prevVy = p.vy;
     }
     return null;
   },

@@ -131,7 +131,7 @@ export function jumpScale(power?: number): number {
 
 export function hitboxOf(t: TankState): HitboxView {
   const def = TANKS[t.defId];
-  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team, shotPad: def.shotHitPad };
+  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team, shotPad: def.shotHitPad, homing: def.homing };
 }
 
 /**

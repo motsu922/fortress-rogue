@@ -44,6 +44,8 @@ export interface HitboxView {
   team?: number;
   /** この機体が撃った弾の当たり判定の太さ（px） */
   shotPad?: number;
+  /** この機体が撃った弾が敵へ曲がる（ホーミング） */
+  homing?: { range: number; turnDeg: number };
 }
 
 export interface PhysicsEnv {
@@ -77,6 +79,46 @@ export function launchVelocity(weapon: WeaponDef, angleDeg: number, power: numbe
   return { vx: Math.cos(a) * speed * facing, vy: -Math.sin(a) * speed };
 }
 
+/** 敵の体の中心（HitboxView の中心） */
+export function nearestFoe(env: PhysicsEnv, team: number | undefined, pick: (t: HitboxView, cx: number, cy: number) => number): { t: HitboxView; cx: number; cy: number } | null {
+  let best: { t: HitboxView; cx: number; cy: number } | null = null;
+  let bestD = Infinity;
+  for (const t of env.tanks) {
+    if (!t.alive || t.team === undefined || t.team === team) continue;
+    const cx = t.x;
+    const cy = t.y - t.h / 2;
+    const d = pick(t, cx, cy);
+    if (d < bestD) {
+      bestD = d;
+      best = { t, cx, cy };
+    }
+  }
+  return best;
+}
+
+/**
+ * ホーミング：敵の体の中心まで range 以内なら、速さを保ったまま向きを敵へ寄せる（1ステップ最大 turnDeg×dt 度）。
+ * 敵が進行方向の前（90°以内）にいる時だけ曲がる（通り過ぎた敵の周りを回らない）。
+ */
+function steerToward(p: Projectile, env: PhysicsEnv, h: { range: number; turnDeg: number }, team: number | undefined, dt: number) {
+  const f = nearestFoe(env, team, (_t, cx, cy) => Math.hypot(cx - p.x, cy - p.y));
+  if (!f) return;
+  const dx = f.cx - p.x;
+  const dy = f.cy - p.y;
+  if (Math.hypot(dx, dy) > h.range) return;
+  const speed = Math.hypot(p.vx, p.vy);
+  if (speed < 1) return;
+  const cur = Math.atan2(p.vy, p.vx);
+  let diff = Math.atan2(dy, dx) - cur;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  if (Math.abs(diff) > Math.PI / 2) return;
+  const maxTurn = (h.turnDeg * Math.PI / 180) * dt;
+  const a = cur + Math.max(-maxTurn, Math.min(maxTurn, diff));
+  p.vx = Math.cos(a) * speed;
+  p.vy = Math.sin(a) * speed;
+}
+
 /**
  * 弾を固定タイムステップ dt だけ進める（半陰的オイラー法）。
  * 1ステップの移動線分を COLLISION_SUBSTEP 以下に分割して判定するため、高速弾でもすり抜けない。
@@ -86,15 +128,16 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
   p.prevVy = p.vy;
   p.vx += ax * dt;
   p.vy += ay * dt;
+  const ownerView = env.tanks.find((t) => t.id === p.ownerId);
+  const ownerTeam = ownerView?.team;
+  if (ownerView?.homing && !weapon.meteor && !p.dived) steerToward(p, env, ownerView.homing, ownerTeam, dt);
   const x0 = p.x;
   const y0 = p.y;
   const dx = p.vx * dt;
   const dy = p.vy * dt;
   const len = Math.hypot(dx, dy);
   const n = Math.max(1, Math.ceil(len / COLLISION_SUBSTEP));
-  const ownerView = env.tanks.find((t) => t.id === p.ownerId);
-  const ownerTeam = ownerView?.team;
-  const shotPad = ownerView?.shotPad ?? 0;
+  const shotPad = (ownerView?.shotPad ?? 0) + (weapon.hitPad ?? 0);
   const armed = p.t >= SELF_HIT_ARM_TIME;
   p.t += dt;
   const terrain = env.terrain;

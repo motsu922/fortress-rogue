@@ -73,6 +73,8 @@ export interface TankDef {
   headshotKill?: boolean;
   /** 自分の弾の当たり判定を太くする（px）。頭の判定も上と左右に同じだけ広がる */
   shotHitPad?: number;
+  /** 弾が敵へ曲がる（ホーミング）：敵の体の中心まで range px 以内に入ると、毎秒 turnDeg 度まで向きを変える（隕石は除く） */
+  homing?: { range: number; turnDeg: number };
   /** ガチャ限定キャラのもとの職業（アイコンなど） */
   base?: TankId;
   rarity: Rarity;
@@ -611,7 +613,7 @@ const HEROES: TankDef[] = [
     name: '魔法使い',
     nameEn: 'MAGE',
     role: '地形破壊・高火力の範囲攻撃',
-    description: '炎と星の魔法使い。大きな火球と隕石で地形ごと吹き飛ばす。足は遅い。',
+    description: '炎と星の魔法使い。魔法の弾は敵を追いかけて曲がるので当てやすい。敵の頭上へ放った隕石は、その敵めがけて一直線に落ちる。足は遅い。',
     maxHp: 1000,
     firepower: 1.2,
     armor: 1,
@@ -622,7 +624,8 @@ const HEROES: TankDef[] = [
     delayMult: 1.25,
     initiative: 45,
     weapons: ['normal', 'howitzer', 'meteor'],
-    trait: { name: '大魔力', text: '攻撃 ×1.2・地形を壊す力 ×1.45。歩ける距離が短い' },
+    trait: { name: '追尾魔法', text: '魔弾・火球は敵の近くで敵へ曲がる（頭への一撃必殺は無い）・隕石は頭上の敵へまっすぐ落ちる・攻撃 ×1.2・地形を壊す力 ×1.45。歩ける距離が短い' },
+    homing: { range: 120, turnDeg: 150 },
     jumpMult: 0.7,
     barrelStyle: 'staff',
     palette: { dark: '#24103a', mid: '#4a2270', light: '#7a40a8', hi: '#e0b0ff', accent: '#c060ff', neon: 0xb070ff },

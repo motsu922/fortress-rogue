@@ -680,10 +680,35 @@ export class BattleScene extends Phaser.Scene {
           lx: p.x,
           ly: p.y,
         };
-        if (w.id === 'meteor') v.glow.setScale(1.1);
+        if (w.id === 'meteor') {
+          // 隕石：キャラの倍ほどの岩（溶岩のひび）。撃った直後は小さく、上るうちに大きくなる
+          v.core.destroy();
+          v.core = this.add.image(p.x, p.y, this.meteorTexture()).setDepth(33).setScale(0.6);
+          v.glow.setScale(1.4).setTint(0xff6a20);
+        }
         this.projViews.set(p.id, v);
       }
       v.core.setPosition(p.x, p.y);
+      if (w.id === 'meteor') {
+        const grow = Math.min(1, 0.3 + p.t * 1.6);
+        v.core.setScale(2 * grow);
+        v.core.rotation += 0.04 * (p.vx < 0 ? -1 : 1);
+        v.glow.setScale(3.4 * grow).setPosition(p.x, p.y);
+        if (this.hitStop <= 0) {
+          // 炎の尾：進む向きの後ろへ、太く何本も
+          const sp = Math.hypot(p.vx, p.vy) || 1;
+          for (let k = 0; k < 4; k++) {
+            const back = 6 + k * 7;
+            const jx = (Math.random() - 0.5) * 18 * grow;
+            const jy = (Math.random() - 0.5) * 18 * grow;
+            this.effects.trail(p.x - (p.vx / sp) * back * grow + jx, p.y - (p.vy / sp) * back * grow + jy, p.vx, p.vy, k < 2 ? 0xffd060 : 0xff6a20, 0xff3000, false);
+          }
+          this.effects.streak(v.lx, v.ly, p.x, p.y, 0xff5010, 10 * grow, 0.35);
+        }
+        v.lx = p.x;
+        v.ly = p.y;
+        continue;
+      }
       if (p.generation === 0 && (style === 'blade' || style === 'axe')) v.core.rotation += 0.5 * (p.vx < 0 ? -1 : 1);
       else if (p.generation === 0 && (style === 'bomb' || style === 'potion')) v.core.rotation += 0.12 * (p.vx < 0 ? -1 : 1);
       else v.core.setRotation(Math.atan2(p.vy, p.vx));
@@ -706,6 +731,62 @@ export class BattleScene extends Phaser.Scene {
         this.projViews.delete(id);
       }
     }
+  }
+
+  /** 隕石の岩（32×32 のドット絵を一度だけ作る。表示は2倍＝キャラの約2倍の大きさ） */
+  private meteorTexture(): string {
+    const key = 'meteor_rock';
+    if (this.textures.exists(key)) return key;
+    const S = 32;
+    const c = this.textures.createCanvas(key, S, S)!;
+    const ctx = c.getContext();
+    const r = 13;
+    const cx = 16;
+    const cy = 16;
+    const inside = (x: number, y: number) => {
+      const ang = Math.atan2(y - cy, x - cx);
+      const rr = r + Math.sin(ang * 5 + 1) * 1.3 + Math.cos(ang * 3) * 0.9;
+      return Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= rr ? rr : 0;
+    };
+    // 岩肌：左上が明るく、右下が影。小さなくぼみを少し
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const rr = inside(x, y);
+        if (!rr) continue;
+        const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+        const lit = (cx - x + (cy - y)) / (r * 2);
+        const pit = ((x * 7 + y * 13) % 11 === 0 || (x * 5 + y * 3) % 17 === 0) && d < rr - 2;
+        let col = lit > 0.3 ? '#8a5a40' : lit > 0.05 ? '#64402c' : lit > -0.25 ? '#47281a' : '#2e170e';
+        if (pit) col = '#2a1208';
+        if (d > rr - 1.3) col = '#140805';
+        ctx.fillStyle = col;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+    // 溶岩のひび：中心付近から外へ、折れ曲がりながら伸びる筋（決まった形）
+    const cracks = [
+      [0.3, 11], [1.5, 9], [2.6, 12], [3.8, 8], [4.9, 10], [5.7, 7],
+    ];
+    for (const [ang0, len] of cracks) {
+      let x = cx + Math.cos(ang0) * 2;
+      let y = cy + Math.sin(ang0) * 2;
+      let ang = ang0;
+      for (let i = 0; i < len; i++) {
+        ang += Math.sin(i * 1.7 + ang0 * 3) * 0.5;
+        x += Math.cos(ang);
+        y += Math.sin(ang);
+        const ix = Math.round(x);
+        const iy = Math.round(y);
+        if (!inside(ix, iy) || Math.hypot(ix + 0.5 - cx, iy + 0.5 - cy) > r - 1.5) break;
+        ctx.fillStyle = i < len * 0.45 ? '#ffe680' : '#ff7a18';
+        ctx.fillRect(ix, iy, 1, 1);
+      }
+    }
+    // 中心の熱い核
+    ctx.fillStyle = '#fff4c0';
+    ctx.fillRect(cx - 1, cy - 1, 2, 2);
+    c.refresh();
+    return key;
   }
 
   /**
