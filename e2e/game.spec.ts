@@ -620,6 +620,9 @@ test('ターゲット：狙う時に自分と敵が見える視野へ（指定�
   await page.mouse.move(...at(1200, 450), { steps: 6 });
   await page.waitForTimeout(900);
   expect(await inView()).toBe(true);
+  // 敵は右のスキルパッド（指）より左に映る
+  const foeSx = await page.evaluate(() => { const s = (window as unknown as { __battleScene: any }).__battleScene; const c = s.cameras.main; return (s.battle.tanks[1].x - c.worldView.x) * c.zoom; });
+  expect(foeSx).toBeLessThan(880);
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.targetId)).toBeNull();
   await page.mouse.move(...at(1131, 391), { steps: 4 });
   await page.mouse.up();

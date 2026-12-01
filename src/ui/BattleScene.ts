@@ -193,7 +193,9 @@ export class BattleScene extends Phaser.Scene {
 
     const cam = this.cameras.main;
     cam.setZoom(2);
-    cam.setBounds(-60, -260, this.battle.terrain.width + 120, this.battle.terrain.height + 300);
+    // 右端は少し先まで見られるように（狙うとき右端の敵を、右のスキルパッドと指より左へ映せるよう）
+    const rightRoom = (1280 - BattleScene.AIM_SAFE.x1) / 0.8;
+    cam.setBounds(-60, -260, this.battle.terrain.width + 120 + rightRoom, this.battle.terrain.height + 300);
     cam.setRoundPixels(true);
     const a = this.battle.active!;
     this.camPoint.set(a.x, a.y - 30);
@@ -580,23 +582,29 @@ export class BattleScene extends Phaser.Scene {
     if (this.targetId !== null && !b.tanks[this.targetId]?.alive) this.targetId = null;
     const tg = this.targetId !== null ? b.tanks[this.targetId] : this.nearestFoe(a);
     if (!tg) return;
-    // 2体が画面の見える所（左右の端・HUDを除いた幅900px・高さ420px）にちょうど入る拡大率。
-    // 近ければ寄りすぎず（プレイヤーの拡大率まで）、遠くても引きすぎない（1倍まで。入りきらない時は2体の間を映す）
+    // 指とスキルパッド（右の大きな輪）・上の帯・下のわざの札にかからない「見える所」に2体を収める。
+    // 狙っている間、指は右のパッドの上にあるので、敵はその左に映す
+    const SAFE = BattleScene.AIM_SAFE;
     const minX = Math.min(a.x, tg.x) - 40;
     const maxX = Math.max(a.x, tg.x) + 40;
     const minY = Math.min(a.y, tg.y) - 70;
     const maxY = Math.max(a.y, tg.y) + 20;
-    const fit = Math.min(900 / (maxX - minX), 420 / (maxY - minY), this.userZoom);
-    const z = Math.max(Math.min(1, this.userZoom), fit);
+    const fit = Math.min((SAFE.x1 - SAFE.x0) / (maxX - minX), (SAFE.y1 - SAFE.y0) / (maxY - minY), this.userZoom);
+    // 近ければ寄りすぎず（プレイヤーの拡大率まで）、遠ければ 0.8 倍まで引く
+    const z = Math.max(Math.min(0.8, this.userZoom), fit);
     this.setZoom(z, false, true);
-    // 手番の初めの「注目」より優先して映す。2体が入るなら間を、入りきらない時は自分を画面の左寄り（左パッドの右）に置いて敵の方を広く
+    // 手番の初めの「注目」より優先して映す
     this.focus = null;
-    const halfW = 640 / z;
     const fits = fit >= z - 1e-6;
     const dir = tg.x >= a.x ? 1 : -1;
-    const cx = fits ? (minX + maxX) / 2 : a.x + dir * (halfW - 380 / z);
-    this.lookAt(cx, (minY + maxY) / 2);
+    // 入るなら2体の間を見える所の真ん中へ。入りきらない時は自分を見える所の端（敵と反対側）に置いて敵の方を広く
+    const sx = fits ? (SAFE.x0 + SAFE.x1) / 2 : dir > 0 ? SAFE.x0 + 70 : SAFE.x1 - 70;
+    const wx = fits ? (minX + maxX) / 2 : a.x;
+    const sy = (SAFE.y0 + SAFE.y1) / 2;
+    this.lookAt(wx + (640 - sx) / z, (minY + maxY) / 2 + (360 - sy) / z);
   }
+  /** 狙っている間に敵を映す画面の範囲（右のスキルパッドと指・上の帯・下の札を避ける） */
+  static readonly AIM_SAFE = { x0: 60, x1: 860, y0: 110, y1: 570 };
 
   /** いちばん近い（見えている）敵 */
   private nearestFoe(a: TankState): TankState | null {
