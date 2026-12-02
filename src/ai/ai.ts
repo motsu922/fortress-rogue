@@ -371,7 +371,7 @@ function checkFallKill(battle: Battle, shooter: TankState, impacts: TracedImpact
   return { kills, undermined };
 }
 
-function searchShots(battle: Battle, shooter: TankState, profile: AiProfile, rng: Rng): ShotCandidate[] {
+export function searchShots(battle: Battle, shooter: TankState, profile: AiProfile, rng: Rng): ShotCandidate[] {
   const def = battle.defOf(shooter);
   const ws = def.windScale ?? 1;
   const tanks = battle.tanks.map(cloneTank);
