@@ -743,3 +743,37 @@ test('「放つ」「跳ぶ」ボタンは無い。盾を構えるのような�
   await tapLogical(page, 130, 666);
   await expect.poll(guards).toBeGreaterThan(0);
 });
+
+test('一枚絵：騎士の詳細に一枚絵が出て、押すと全画面で見られる', async ({ page }) => {
+  await lowQuality(page);
+  // 騎士を持っているセーブ（sanitizeSave が足りない所を埋める）
+  await page.addInitScript(() => localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({ units: [{ uid: 'k1', tank: 'guardian', xp: 0, stars: 1, skills: {} }] })));
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await tapLogical(page, 640, 352);
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
+  // 騎士の詳細を開く（所持キャラの一覧のどのページにいても）
+  const opened = await page.evaluate(() => {
+    const sc = (window as unknown as { __game: any }).__game.scene.getScene('Select');
+    const u = sc.pages.flat().find((v: any) => v.tank === 'guardian');
+    if (u) sc.openHero(u.uid);
+    return !!u;
+  });
+  expect(opened).toBe(true);
+  // 一枚絵が読み込まれる
+  await page.waitForFunction(() => (window as unknown as { __game: any }).__game.textures.exists('portrait_guardian'));
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'e2e/screenshots/hero-portrait.png' });
+  const hit = await page.evaluate(() => {
+    const sc = (window as unknown as { __game: any }).__game.scene.getScene('Select');
+    const find = (list: any[]): any => { for (const o of list) { if (o.name === 'hero-portrait') return o; if (o.list) { const r = find(o.list); if (r) return r; } } return null; };
+    const m = find(sc.children.list).getWorldTransformMatrix();
+    return { x: m.tx, y: m.ty };
+  });
+  await tapLogical(page, hit.x, hit.y);
+  await page.waitForFunction(() => !!(window as unknown as { __game: any }).__game.scene.getScene('Select').children.getByName('portrait-full'));
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'e2e/screenshots/portrait-full.png' });
+  await tapLogical(page, 640, 360); // どこを押しても閉じる
+  await expect.poll(() => page.evaluate(() => !!(window as unknown as { __game: any }).__game.scene.getScene('Select').children.getByName('portrait-full'))).toBe(false);
+});

@@ -22,6 +22,8 @@ import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { services } from './services';
 import type { AllyControl, BattleConfig, EnemyFormation } from './services';
 import { gearIcon } from './gearIcon';
+import { hasPortrait } from '../data/portraits';
+import { portraitInBox, showPortraitFull } from './portrait';
 import { COLORS, NeonButton, drawBar, drawCard, drawFrame, drawRibbon, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn } from './widgets';
 import type { Modal } from './widgets';
 
@@ -295,13 +297,20 @@ export class SelectScene extends Phaser.Scene {
     // 左：絵・名前・説明
     const lx = x + 40;
     const pg = this.add.graphics();
-    drawCard(pg, lx - 10, y + 64, 350, 260, tank.rarity, { pedestal: { x: lx + 150, y: y + 300, w: 180 } });
+    const art = hasPortrait(id);
+    drawCard(pg, lx - 10, y + 64, 350, 260, tank.rarity, art ? {} : { pedestal: { x: lx + 150, y: y + 300, w: 180 } });
     c.add(pg);
+    // 一枚絵があるキャラ：札いっぱいに一枚絵（押すと全画面）。右下に小さくドット絵
+    if (art) {
+      portraitInBox(this, c, id, lx - 7, y + 67, 344, 254, { focusY: 0.12, onTap: () => showPortraitFull(this, id) }).setName('hero-portrait');
+      c.add(unitImage(this, lx + 296, y + 312, id, 0, 2.6 * PORTRAIT_SCALE));
+      c.add(textJP(this, lx + 4, y + 318, '押すと拡大', 13, COLORS.text).setOrigin(0, 1).setStroke('#1a0e06', 4));
+    }
     if (tank.rarity === 'SSR') sparkles(this, c, lx - 10, y + 64, 350, 260);
-    c.add(textPX(this, lx + 4, y + 76, tank.rarity, 14, col));
-    c.add(textJP(this, lx + 326, y + 74, tank.role, 18, COLORS.text).setOrigin(1, 0));
+    c.add(textPX(this, lx + 4, y + 76, tank.rarity, 14, col).setStroke('#1a0e06', 4));
+    c.add(textJP(this, lx + 326, y + 74, tank.role, 18, COLORS.text).setOrigin(1, 0).setStroke('#1a0e06', 4));
     c.add(starRow(this, lx + 4, y + 104, u.stars, 24));
-    c.add(unitImage(this, lx + 150, y + 300, id, 0, 5.6 * PORTRAIT_SCALE));
+    if (!art) c.add(unitImage(this, lx + 150, y + 300, id, 0, 5.6 * PORTRAIT_SCALE));
     c.add(textJP(this, lx, y + 336, tank.description, 17, COLORS.text, { wordWrap: { width: 330, useAdvancedWrap: true }, lineSpacing: 4 }));
 
     // 中：性能・成長・スキル
