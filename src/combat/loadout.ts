@@ -11,15 +11,24 @@ export const LIMIT_BREAK_MAX = 4;
  * 機体＋パイロット＋限界突破から、戦闘で使う実効性能を作る（純粋関数）。
  */
 /** gearMods：装備の個体の効果（数値・追加効果込み）。無ければその装備の標準の効果 */
+/** レアリティごとの能力の上乗せ（データ駆動。SSR をはっきり強く。DECISIONS 142） */
+export const RARITY_BONUS: Record<string, { hp: number; power: number }> = {
+  R: { hp: 1, power: 1 },
+  SR: { hp: 1, power: 1 },
+  SSR: { hp: 1.12, power: 1.1 },
+};
+
 export function effectiveTankDef(tankId: TankId, pilotId?: PilotId, tankLimitBreak = 0, pilotLimitBreak = 0, gearMods?: PilotMods): TankDef {
   const base = TANKS[tankId];
   const m = gearMods ?? (pilotId ? PILOTS[pilotId].mods : {});
   const lb = 1 + Math.min(LIMIT_BREAK_MAX, Math.max(0, tankLimitBreak)) * LIMIT_BREAK_STEP;
   const plb = 1 + Math.min(LIMIT_BREAK_MAX, Math.max(0, pilotLimitBreak)) * LIMIT_BREAK_STEP * (pilotId ? 1 : 0);
+  // レアリティの上乗せ：SSR ははっきり強く（HP・攻撃力）
+  const rb = RARITY_BONUS[base.rarity ?? 'R'] ?? { hp: 1, power: 1 };
   return {
     ...base,
-    maxHp: Math.round(base.maxHp * (m.hpMult ?? 1) * lb * plb),
-    firepower: base.firepower * (m.firepowerMult ?? 1) * lb,
+    maxHp: Math.round(base.maxHp * (m.hpMult ?? 1) * lb * plb * rb.hp),
+    firepower: base.firepower * (m.firepowerMult ?? 1) * lb * rb.power,
     // 銃士は職業シナジーで待ち時間がさらに短くなる
     delayMult: base.delayMult * (m.delayMult ?? 1) * (isGunner(base) ? 1 - (m.gunDelayCut ?? 0) : 1),
     moveRange: Math.round(base.moveRange * (m.moveRangeMult ?? 1)),

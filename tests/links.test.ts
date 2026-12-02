@@ -139,7 +139,7 @@ describe('連鎖（味方の弾が体を通り抜けると、その味方の効�
     it('大きくなる：当たり判定が太く、爆発と威力も上がる', async () => {
       const { applyLinkToProjectile } = await import('../src/physics/projectile');
       const p: import('../src/physics/projectile').Projectile = { id: 1, ownerId: 0, weaponId: 'bullet', generation: 0, x: 0, y: 0, vx: 1, vy: 0, t: 0, prevVy: 0, warhead: WEAPONS.bullet.warhead, alive: true };
-      applyLinkToProjectile(p, LINK_BY_ID.gold_alchemist);
+      applyLinkToProjectile(p, { name: '大きくなる', kind: 'size', value: 10 });
       expect(p.linkPad).toBe(10);
       expect(p.warhead.blastRadius).toBe(WEAPONS.bullet.warhead.blastRadius + 10);
       expect(p.warhead.damage).toBe(Math.round(WEAPONS.bullet.warhead.damage * 1.15));
@@ -155,5 +155,30 @@ describe('連鎖（味方の弾が体を通り抜けると、その味方の効�
       }
       expect(found).toBe(true);
     });
+  });
+
+  it('SSR の連鎖は2つの効果の組み合わせ（説明も「＋」でつながる）。SR・R は1つ', async () => {
+    const { linkParts, linkText } = await import('../src/data/links');
+    for (const t of Object.values(TANKS)) {
+      if (!t.epithet) continue;
+      const l = linkFor(t.id, t.base)!;
+      expect(linkParts(l).length, t.id).toBe(t.rarity === 'SSR' ? 2 : 1);
+      if (t.rarity === 'SSR') expect(linkText(l)).toContain('＋');
+    }
+    // 複合効果は弾に全部乗る：ルナリア＝追尾＋脆弱
+    const { applyLinkToProjectile } = await import('../src/physics/projectile');
+    const p: import('../src/physics/projectile').Projectile = { id: 1, ownerId: 0, weaponId: 'bullet', generation: 0, x: 0, y: 0, vx: 1, vy: 0, t: 0, prevVy: 0, warhead: WEAPONS.bullet.warhead, alive: true };
+    applyLinkToProjectile(p, LINK_BY_ID.moon_huntress);
+    expect(p.linkHoming).toBeTruthy();
+    expect(p.warhead.vuln).toBeCloseTo(0.3);
+  });
+
+  it('SSR は能力が上乗せされる（HP ×1.12・攻撃力 ×1.1）', async () => {
+    const { effectiveTankDef } = await import('../src/combat/loadout');
+    const ssr = effectiveTankDef('moon_huntress');
+    expect(ssr.maxHp).toBe(Math.round(TANKS.moon_huntress.maxHp * 1.12));
+    expect(ssr.firepower).toBeCloseTo(TANKS.moon_huntress.firepower * 1.1);
+    const sr = effectiveTankDef('elf_archer');
+    expect(sr.maxHp).toBe(TANKS.elf_archer.maxHp);
   });
 });

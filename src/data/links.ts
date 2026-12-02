@@ -18,6 +18,13 @@ export interface LinkDef {
   kind: LinkKind;
   /** 強さ（種類ごとに意味が違う。power は倍率の上乗せ、blast は半径の上乗せ…） */
   value: number;
+  /** 複合効果：同時に乗るもう1つの効果（SSR の連鎖） */
+  also?: { kind: LinkKind; value: number }[];
+}
+
+/** 連鎖に含まれる効果をすべて（主の効果＋複合の効果） */
+export function linkParts(l: LinkDef): { kind: LinkKind; value: number }[] {
+  return [{ kind: l.kind, value: l.value }, ...(l.also ?? [])];
 }
 
 /** 弾そのものを変える連鎖（弾頭ではなく、弾の大きさ・動き・数を変える。physics/projectile.ts の applyLinkToProjectile） */
@@ -44,32 +51,32 @@ export const LINK_BY_BASE: Record<string, LinkDef> = {
 export const LINK_BY_ID: Record<string, LinkDef> = {
   crimson_sword: { name: '紅蓮の付与', kind: 'fire', value: 70 },
   dragonblood: { name: '竜血の猛り', kind: 'power', value: 0.4 },
-  abyss_knight: { name: '深淵の巨弾', kind: 'size', value: 8 },
-  seraph_knight: { name: '天翼の祝福', kind: 'heal', value: 110 },
+  abyss_knight: { name: '深淵の巨弾', kind: 'size', value: 8, also: [{ kind: 'pull', value: 100 }] },
+  seraph_knight: { name: '天翼の祝福', kind: 'heal', value: 110, also: [{ kind: 'power', value: 0.2 }] },
   elf_archer: { name: '風の導き', kind: 'homing', value: 160 },
   shadow_hunter: { name: '影縫い', kind: 'snare', value: 110 },
-  storm_dragoon: { name: '蒼雷の導き', kind: 'chain', value: 120 },
+  storm_dragoon: { name: '蒼雷の導き', kind: 'chain', value: 120, also: [{ kind: 'pierce', value: 1 }] },
   dusk_mage: { name: '宵闇の引力', kind: 'pull', value: 90 },
   frost_witch: { name: '氷結の付与', kind: 'frost', value: 50 },
-  moon_witch: { name: '月雷の共鳴', kind: 'chain', value: 150 },
-  star_princess: { name: '星の増幅', kind: 'blast', value: 26 },
+  moon_witch: { name: '月雷の共鳴', kind: 'chain', value: 150, also: [{ kind: 'homing', value: 160 }] },
+  star_princess: { name: '星の増幅', kind: 'blast', value: 20, also: [{ kind: 'scatter', value: 3 }] },
   smoke_alchemist: { name: '猛毒の煙', kind: 'poison', value: 90 },
   iron_gunner: { name: '徹甲の加工', kind: 'pierce', value: 2 },
   cat_blades: { name: '猫の気まぐれ', kind: 'knockback', value: 160 },
-  shadow_assassin: { name: '影の貫き', kind: 'pierce', value: 2 },
-  hood_sword: { name: '紅い執念', kind: 'drain', value: 0.3 },
+  shadow_assassin: { name: '影の貫き', kind: 'pierce', value: 2, also: [{ kind: 'vuln', value: 0.3 }] },
+  hood_sword: { name: '紅い執念', kind: 'drain', value: 0.3, also: [{ kind: 'power', value: 0.25 }] },
   sakura_miko: { name: '桜の加護', kind: 'heal', value: 90 },
   twilight_priest: { name: '黄昏の吸命', kind: 'drain', value: 0.5 },
-  flower_fairy: { name: '花粉の香り', kind: 'snare', value: 90 },
-  moon_huntress: { name: '月光の導き', kind: 'homing', value: 200 },
+  flower_fairy: { name: '花粉の香り', kind: 'snare', value: 90, also: [{ kind: 'poison', value: 50 }] },
+  moon_huntress: { name: '月光の導き', kind: 'homing', value: 200, also: [{ kind: 'vuln', value: 0.3 }] },
   powder_alchemist: { name: '火薬の詰め足し', kind: 'blast', value: 24 },
-  time_alchemist: { name: '時の遅滞', kind: 'snare', value: 120 },
-  gold_alchemist: { name: '黄金の大玉', kind: 'size', value: 10 },
+  time_alchemist: { name: '時の遅滞', kind: 'snare', value: 120, also: [{ kind: 'blast', value: 14 }] },
+  gold_alchemist: { name: '黄金の大玉', kind: 'size', value: 10, also: [{ kind: 'power', value: 0.2 }] },
   quick_gunner: { name: '早撃ちの散弾', kind: 'scatter', value: 3 },
-  magic_marksman: { name: '呪いの刻印', kind: 'vuln', value: 0.45 },
-  cannon_princess: { name: '砲術の心得', kind: 'blast', value: 20 },
+  magic_marksman: { name: '呪いの刻印', kind: 'vuln', value: 0.45, also: [{ kind: 'homing', value: 160 }] },
+  cannon_princess: { name: '砲術の心得', kind: 'blast', value: 20, also: [{ kind: 'knockback', value: 140 }] },
   acrobat: { name: '軽業の分身弾', kind: 'scatter', value: 3 },
-  saint: { name: '聖女の癒やし', kind: 'heal', value: 140 },
+  saint: { name: '聖女の癒やし', kind: 'heal', value: 140, also: [{ kind: 'drain', value: 0.3 }] },
 };
 
 /** そのキャラの連鎖（キャラ固有→職業の順） */
@@ -78,7 +85,12 @@ export function linkFor(id: string, base?: string): LinkDef | undefined {
 }
 
 /** 連鎖の説明（キャラ詳細などに出す） */
+/** 連鎖の説明（複合効果は「＋」でつなぐ） */
 export function linkText(l: LinkDef): string {
+  return linkParts(l).map((p) => partText(p)).join('＋');
+}
+
+function partText(l: { kind: LinkKind; value: number }): string {
   switch (l.kind) {
     case 'power': return `通り抜けた味方の弾の威力 +${Math.round(l.value * 100)}%`;
     case 'blast': return `通り抜けた味方の弾の爆発が大きくなる（半径 +${l.value}）`;
@@ -100,7 +112,7 @@ export function linkText(l: LinkDef): string {
 }
 
 /** 弾頭に連鎖を乗せる（元の弾頭は変えず、新しい弾頭を返す） */
-export function applyLink(w: WarheadDef, l: LinkDef): WarheadDef {
+export function applyLink(w: WarheadDef, l: { kind: LinkKind; value: number }): WarheadDef {
   switch (l.kind) {
     case 'power': return { ...w, damage: Math.round(w.damage * (1 + l.value)) };
     case 'blast': return { ...w, blastRadius: w.blastRadius + l.value, craterRadius: w.craterRadius + Math.round(l.value / 3) };

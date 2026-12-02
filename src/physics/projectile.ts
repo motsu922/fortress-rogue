@@ -6,7 +6,7 @@ import {
   SELF_HIT_ARM_TIME,
   WIND_ACCEL_PER_UNIT,
 } from '../data/balance';
-import { LINK_MAX, LINK_PAD, applyLink } from '../data/links';
+import { LINK_MAX, LINK_PAD, applyLink, linkParts } from '../data/links';
 import type { LinkDef } from '../data/links';
 import type { WarheadDef, WeaponDef } from '../data/weapons';
 import type { Terrain } from '../terrain/terrain';
@@ -86,12 +86,15 @@ export type Collision =
   | { kind: 'air'; x: number; y: number };
 
 /** 連鎖を弾に乗せる：弾頭の効果と、弾そのもの（大きさ・追尾・貫通・散弾）の変化 */
-export function applyLinkToProjectile(p: Projectile, l: LinkDef, spawnScatter = true): void {
-  p.warhead = applyLink(p.warhead, l);
-  if (l.kind === 'size') p.linkPad = (p.linkPad ?? 0) + l.value;
-  if (l.kind === 'homing') p.linkHoming = { range: Math.max(p.linkHoming?.range ?? 0, l.value), turnDeg: 140 };
-  if (l.kind === 'pierce') p.linkPierce = (p.linkPierce ?? 0) + l.value;
-  if (l.kind === 'scatter' && spawnScatter) p.scatterPending = Math.max(p.scatterPending ?? 0, l.value);
+export function applyLinkToProjectile(p: Projectile, link: LinkDef, spawnScatter = true): void {
+  // 複合効果（SSR）は、含まれる効果を全部乗せる
+  for (const l of linkParts(link)) {
+    p.warhead = applyLink(p.warhead, l);
+    if (l.kind === 'size') p.linkPad = (p.linkPad ?? 0) + l.value;
+    if (l.kind === 'homing') p.linkHoming = { range: Math.max(p.linkHoming?.range ?? 0, l.value), turnDeg: 140 };
+    if (l.kind === 'pierce') p.linkPierce = (p.linkPierce ?? 0) + l.value;
+    if (l.kind === 'scatter' && spawnScatter) p.scatterPending = Math.max(p.scatterPending ?? 0, l.value);
+  }
 }
 
 export function pointInHitbox(t: HitboxView, px: number, py: number, pad = 0): boolean {
