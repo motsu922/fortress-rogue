@@ -138,7 +138,7 @@ describe('連鎖（味方の弾が体を通り抜けると、その味方の効�
 
     it('大きくなる：当たり判定が太く、爆発と威力も上がる', async () => {
       const { applyLinkToProjectile } = await import('../src/physics/projectile');
-      const p = { id: 1, ownerId: 0, weaponId: 'bullet' as const, generation: 0, x: 0, y: 0, vx: 1, vy: 0, t: 0, prevVy: 0, warhead: WEAPONS.bullet.warhead, alive: true };
+      const p: import('../src/physics/projectile').Projectile = { id: 1, ownerId: 0, weaponId: 'bullet', generation: 0, x: 0, y: 0, vx: 1, vy: 0, t: 0, prevVy: 0, warhead: WEAPONS.bullet.warhead, alive: true };
       applyLinkToProjectile(p, LINK_BY_ID.gold_alchemist);
       expect(p.linkPad).toBe(10);
       expect(p.warhead.blastRadius).toBe(WEAPONS.bullet.warhead.blastRadius + 10);
