@@ -184,6 +184,7 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
   const dmgByTank = new Map<number, number>();
   // 状態異常の価値：毒は今後のダメージの6割、足止めは遅らせた分（まだ毒でない敵・倒しきれない敵だけ）
   let statusValue = 0;
+  let blinkValue = 0;
   const weapon = weaponId ? WEAPONS[weaponId] : null;
   // 仲間投げ：近接の仲間を敵のそばへ送り込めるほど価値がある（落ちる場所・届かない場所は無価値）
   if (weapon?.carry) {
@@ -206,6 +207,24 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       v += safe * 60;
     }
     return { score: v, expectedDamage: 0, selfDamage: 0, impacts };
+  }
+  // 影渡り：撃った本人が着弾点へ移る。高い所・安全な所へ、弱っていれば敵から離れる所へ
+  if (weapon?.blink) {
+    const land = impacts.find((im) => im.kind !== 'out');
+    if (land && battle.terrain.firstSolidBelow(Math.floor(land.x), 0) >= 0) {
+      const foes = tanks.filter((t) => t.alive && t.team !== shooter.team);
+      const dNow = Math.min(...foes.map((f) => Math.hypot(f.x - shooter.x, f.y - shooter.y)));
+      const dNew = Math.min(...foes.map((f) => Math.hypot(f.x - land.x, f.y - land.y)));
+      const safe = positionSafety(battle.terrain, land.x, land.y);
+      let v = safe < -0.5 ? -300 : safe * 40;
+      if (shooter.hp < shooter.maxHp * 0.45) v += Math.max(-80, Math.min(160, (dNew - dNow) * 0.6));
+      else {
+        v += Math.max(0, Math.min(120, (shooter.y - land.y) * 0.8)); // 高台へ
+        if (dNew < 120) v -= 80; // 敵の目の前は危ない
+        else if (dNew < 480) v += 40;
+      }
+      blinkValue = v;
+    }
   }
   const kegs = battle.kegs;
   for (const im of impacts) {
@@ -244,8 +263,8 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
         if (Math.hypot(t.x - im.x, t.y - 8 - im.y) <= im.warhead.pull.radius) statusValue += 55;
       }
     }
-    // 残る場：火・吹雪は中の敵、結界は中の仲間（場は次の手番から効く）
-    if (im.warhead.zone) {
+    // 残る場：火・吹雪は中の敵、結界は中の仲間（場は次の手番から効く）（同じ場がすでにある所には重ねない）
+    if (im.warhead.zone && !battle.zones.some((q) => q.team === shooter.team && q.kind === im.warhead.zone!.kind && Math.hypot(q.x - im.x, q.y - im.y) < q.radius)) {
       const z = im.warhead.zone;
       for (const t of tanks) {
         if (!t.alive || Math.hypot(t.x - im.x, t.y - 8 - im.y) > z.radius) continue;
@@ -323,7 +342,7 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       if (wh.buff && dist <= wh.buff.radius && !(t.buff && t.buff.attack >= wh.buff.attack)) support += 70;
     }
   }
-  return { score: enemyDmg + killBonus + support + statusValue - selfDmg * 1.6, expectedDamage: enemyDmg, selfDamage: selfDmg, impacts };
+  return { score: enemyDmg + killBonus + support + statusValue + blinkValue - selfDmg * 1.6, expectedDamage: enemyDmg, selfDamage: selfDmg, impacts };
 }
 
 /** 着弾後に敵が奈落へ落ちるか（地形を複製して実際に削り、落下をシミュレーション） */
