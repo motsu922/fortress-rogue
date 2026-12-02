@@ -725,8 +725,8 @@ const MECHANICS: Record<MechanicId, WeaponDef> = {
   dark_vortex: {
     id: 'dark_vortex', name: '闇の渦', short: 'VORTEX',
     description: '闇の渦を生む魔弾。弾けた所へ、周りの敵を引き寄せる。敵を一か所に集めてまとめて狙える。',
-    delayKey: 'thunderShot', behavior: 'standard', muzzleSpeed: 500, mass: 1, gravityScale: 1, windFactor: 0.9,
-    warhead: { damage: 190, blastRadius: 40, craterRadius: 10, craterShape: 'circle', rockPower: 0.3, pull: { radius: 150, strength: 150 } },
+    delayKey: 'bounceShot', behavior: 'standard', muzzleSpeed: 500, mass: 1, gravityScale: 1, windFactor: 0.9,
+    warhead: { damage: 220, blastRadius: 40, craterRadius: 10, craterShape: 'circle', rockPower: 0.3, pull: { radius: 150, strength: 150 } },
     fx: { color: 0x8040c0, trailColor: 0x40206a, explosionScale: 1.2, shake: 6 },
   },
   swap_blade: {
@@ -740,7 +740,7 @@ const MECHANICS: Record<MechanicId, WeaponDef> = {
   shadow_step: {
     id: 'shadow_step', name: '影渡りの矢', short: 'SHADOW STEP',
     description: '影に溶ける矢。着いた所へ自分が一瞬で移る。高台や敵の背後へ回り込める。',
-    delayKey: 'bounceShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 1,
+    delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 1,
     blink: true,
     warhead: { damage: 120, blastRadius: 22, craterRadius: 6, craterShape: 'circle', rockPower: 0.2 },
     fx: { color: 0x7050b0, trailColor: 0x302050, explosionScale: 0.8, shake: 3 },
@@ -757,7 +757,7 @@ const MECHANICS: Record<MechanicId, WeaponDef> = {
     id: 'gold_shield', name: '黄金の盾', short: 'GOLD SHIELD',
     description: '黄金の霧で、範囲の仲間に盾を張る。盾はダメージを300まで肩代わりする（自分の手番2回で消える）。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.6,
-    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, shield: { radius: 90, amount: 300 } },
+    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, shield: { radius: 110, amount: 300 } },
     fx: { color: 0xffd860, trailColor: 0xffb020, explosionScale: 0.8, shake: 0 },
   },
   fire_field: {
@@ -777,8 +777,8 @@ const MECHANICS: Record<MechanicId, WeaponDef> = {
   blizzard: {
     id: 'blizzard', name: '吹雪', short: 'BLIZZARD',
     description: '吹雪を呼ぶ。2手番のあいだ吹き荒れ、その中で手番を始めた敵は凍えてダメージを受け、歩ける距離が半分になる。',
-    delayKey: 'splitShot', behavior: 'standard', muzzleSpeed: 500, mass: 1, gravityScale: 1, windFactor: 1,
-    warhead: { damage: 100, blastRadius: 40, craterRadius: 6, craterShape: 'circle', rockPower: 0.1, zone: { kind: 'frost', radius: 76, turns: 2, amount: 70 } },
+    delayKey: 'bounceShot', behavior: 'standard', muzzleSpeed: 500, mass: 1, gravityScale: 1, windFactor: 1,
+    warhead: { damage: 130, blastRadius: 40, craterRadius: 6, craterShape: 'circle', rockPower: 0.1, zone: { kind: 'frost', radius: 76, turns: 2, amount: 70 } },
     fx: { color: 0xc0f0ff, trailColor: 0x80d0ff, explosionScale: 1, shake: 3 },
   },
   life_drain: {

@@ -269,8 +269,9 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       for (const t of tanks) {
         if (!t.alive || Math.hypot(t.x - im.x, t.y - 8 - im.y) > z.radius) continue;
         if (z.kind === 'heal') {
-          if (t.team === shooter.team) statusValue += Math.min(t.maxHp - t.hp, z.amount * 2) * 0.6 + 45;
-        } else if (t.team !== shooter.team) statusValue += z.amount * Math.min(2, z.turns) * 0.6 + (z.kind === 'frost' ? 50 : 0);
+          // 結界：数手番の回復（減ったHPの分まで）＋守りの羽
+          if (t.team === shooter.team) statusValue += Math.min(t.maxHp - t.hp, z.amount * z.turns) * 0.9 + 50;
+        } else if (t.team !== shooter.team) statusValue += z.amount * Math.min(2, z.turns) * 0.6 + (z.kind === 'frost' ? 90 : 0);
       }
     }
     // 時の砂：範囲の仲間の手番を早め、敵を遅らせる
@@ -328,7 +329,7 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
     if (wh.shield) {
       for (const t of tanks) {
         if (!t.alive || t.team !== shooter.team || (t.shield ?? 0) > 0) continue;
-        if (Math.hypot(t.x - im.x, t.y - 8 - im.y) <= wh.shield.radius) support += wh.shield.amount * (t.hp < t.maxHp * 0.5 ? 0.8 : 0.55);
+        if (Math.hypot(t.x - im.x, t.y - 8 - im.y) <= wh.shield.radius) support += wh.shield.amount * (t.hp < t.maxHp * 0.4 ? 1.2 : t.hp < t.maxHp * 0.7 ? 0.9 : 0.5);
       }
     }
     if (!wh.heal && !wh.buff) continue;
