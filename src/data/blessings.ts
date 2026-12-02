@@ -20,7 +20,7 @@ export const BLESSINGS: Record<BlessingId, BlessingDef> = {
   calm_wind: B('calm_wind', '凪の祝福', '自分の弾が受ける風 -40%', (d) => ({ ...d, windScale: (d.windScale ?? 1) * 0.6 })),
   eagle: B('eagle', '鷹の目の祝福', '弱点（頭）への会心の倍率 +0.3', (d) => ({ ...d, weakPointBonus: (d.weakPointBonus ?? 0) + 0.3 })),
   blast: B('blast', '爆炎の祝福', '地形を壊す力 +25%', (d) => ({ ...d, craterMult: d.craterMult * 1.25 })),
-  quick: B('quick', '疾風の祝福', '待ち時間 -12%（早く手番が来る）', (d) => ({ ...d, delayMult: d.delayMult * 0.88 })),
+  quick: B('quick', '疾風の祝福', '素早さ +14%（早く手番が来る）', (d) => ({ ...d, delayMult: d.delayMult * 0.88 })),
   stamina: B('stamina', '持久の祝福', 'スタミナ +40（近接職）', (d) => (d.stamina !== undefined ? { ...d, stamina: d.stamina + 40 } : d)),
   regen: B('regen', '癒しの祝福', '自分の手番の始めにHP 4%回復', (d) => ({ ...d, regen: (d.regen ?? 0) + 0.04 })),
   leap: B('leap', '天駆の祝福', 'ジャンプ・跳躍が高い（×1.25）', (d) => ({ ...d, jumpMult: (d.jumpMult ?? 1) * 1.25 })),

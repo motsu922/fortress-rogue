@@ -241,7 +241,7 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
         const r = battle.hitFor(shooter, t, im.x, im.y - 4, undefined, kb);
         if (r) pot += Math.min(r.damage, t.hp);
       }
-      statusValue += pot * 0.9;
+      statusValue += pot * 1.25; // （待ち時間が無くなったので、後で起爆できる価値を少し高く見る）
       continue;
     }
     // 置いてある爆薬樽を爆風で起爆する（巻き込める敵へのダメージを加える。自分たちの被害も）
@@ -392,6 +392,8 @@ export function searchShots(battle: Battle, shooter: TankState, profile: AiProfi
   const angleFrom = below ? -40 : 8;
   for (const weaponId of def.weapons) {
     if (isSwordMove(WEAPONS[weaponId])) continue;
+    // クールダウン中のわざは使えない（ターン制）
+    if (!battle.realtime && battle.turnCdLeft(shooter, weaponId) > 0) continue;
     if (WEAPONS[weaponId].carry && !carryAlly(me, tanks)) continue;
     // 回復・強化弾は後ろの味方にも撃てるよう、両方向を探索する
     const wh = WEAPONS[weaponId].warhead;
@@ -449,6 +451,8 @@ export function searchShots(battle: Battle, shooter: TankState, profile: AiProfi
     // 次回行動順：ディレイが大きい武器ほど割り引く
     const delay = battle.delayFor(me, true, weapon);
     c.score *= Math.pow(200 / delay, profile.delayWeight);
+    // クールダウンの長いわざは、使うと次の手番から使えなくなるので少しだけ割り引く（小さな当たりに大技を使わない）
+    if (!battle.realtime) c.score *= 1 - 0.06 * battle.turnCooldown(weapon);
   }
   top.sort((a, b) => b.score - a.score);
   return top.map(({ impacts: _i, ...rest }) => rest);

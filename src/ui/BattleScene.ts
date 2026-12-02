@@ -1728,7 +1728,8 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'turnEnd': {
         const t = this.tank(e.unitId);
-        if (t.alive) this.popup({ x: t.x, y: t.y - 52, text: `待ち +${e.delay}`, color: 0xf0c860 });
+        // （「待ち時間」は無くなったので、手番の終わりに数字は出さない）
+        void t;
         break;
       }
       case 'hook': {

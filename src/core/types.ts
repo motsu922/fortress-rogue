@@ -119,6 +119,8 @@ export interface TankState extends TankBody {
   moveDir?: -1 | 0 | 1;
   /** リアルタイム：わざごとの残りクールタイム（秒） */
   cooldowns?: Partial<Record<WeaponId, number>>;
+  /** ターン制：わざのクールダウン（あと何回の自分の手番で使えるようになるか） */
+  turnCd?: Partial<Record<WeaponId, number>>;
   /** フックの残りクールタイム（秒、リアルタイム） */
   hookCd?: number;
   /** フックで引き寄せられている先 */

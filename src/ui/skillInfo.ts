@@ -7,8 +7,8 @@ export interface SkillStatOpts {
   firepower: number;
   /** スキルレベル */
   lv: number;
-  /** ターン制の待ち時間（無ければ出さない） */
-  delay?: number;
+  /** ターン制のクールダウン（自分の手番の回数。無ければ出さない） */
+  turnCd?: number;
   /** リアルタイムのクールタイム（秒） */
   cooldown?: number;
 }
@@ -36,9 +36,9 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     if (wh.poison) out.push(`毒 ${wh.poison.damage}×${wh.poison.turns}`);
     if (wh.chain) out.push(`連鎖 ${Math.round(wh.chain.damage * fp)}`);
     if (wh.island) out.push(`浮島の幅 ${Math.round(wh.island.w * sp)}`);
-    if (wh.snare) out.push(`足止め（待ち時間 +${wh.snare.delay}）`);
+    if (wh.snare) out.push(`足止め（敵の手番が遅れる +${wh.snare.delay}）`);
   }
   if (o.cooldown !== undefined) out.push(`クールタイム ${o.cooldown.toFixed(1)}秒`);
-  else if (o.delay !== undefined && !w.melee && !w.leap && !w.guard) out.push(`待ち時間 ${o.delay}`);
+  else if (o.turnCd !== undefined && !w.melee && !w.leap && !w.guard) out.push(o.turnCd === 0 ? 'クールダウン無し（毎回使える）' : `クールダウン ${o.turnCd}（使ったあと自分の手番${o.turnCd}回は使えない）`);
   return out;
 }

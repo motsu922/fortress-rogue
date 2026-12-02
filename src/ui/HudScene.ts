@@ -346,13 +346,15 @@ export class HudScene extends Phaser.Scene {
     const by = PANEL_Y + 68;
     b.defOf(t).weapons.forEach((wid, i) => {
       const w = WEAPONS[wid];
-      const d = Math.round(b.delays[w.delayKey] * (b.defOf(t).weaponDelayMult ?? 1) * b.defOf(t).delayMult);
+      // ターン制：クールダウン（0＝毎回使える）。リアルタイム：秒のクールタイム
+      const cd = b.turnCooldown(w);
+      const cdText = this.bs.realtime ? `${b.weaponCooldown(t, w).toFixed(1)}秒` : cd === 0 ? '毎回使える' : `クール${cd}`;
       const btn = this.mkBtn(100 + i * 180, by, 172, 100, weaponLabel(b.defOf(t), wid, w.name), () => this.pressWeapon(i, wid), {
         size: 21,
         // アイコン付きは文字の場所が狭いので短く
         sub: weaponIcon(b.defOf(t), wid)
-          ? w.guard ? '守る' : w.melee || w.leap ? `スタミナ${w.melee?.stamina ?? w.leap?.stamina}` : `待ち ${d}`
-          : w.guard ? '次の手番まで守る' : w.melee || w.leap ? `スタミナ ${w.melee?.stamina ?? w.leap?.stamina}` : `待ち時間 ${d}`,
+          ? w.guard ? '守る' : w.melee || w.leap ? `スタミナ${w.melee?.stamina ?? w.leap?.stamina}` : cdText
+          : w.guard ? '次の手番まで守る' : w.melee || w.leap ? `スタミナ ${w.melee?.stamina ?? w.leap?.stamina}` : cdText,
         accent: w.fx.color,
         icon: weaponIcon(b.defOf(t), wid),
       });
@@ -386,8 +388,7 @@ export class HudScene extends Phaser.Scene {
     const lv = b.skillLevel(t, wid);
     const fp = b.firepowerOf(t);
     const sig = (def.signature ?? def.weapons[def.weapons.length - 1]) === wid;
-    const d = Math.round(b.delays[w.delayKey] * (def.weaponDelayMult ?? 1) * def.delayMult);
-    const stats = skillStats(w, { firepower: fp, lv, ...(this.bs.realtime ? { cooldown: b.weaponCooldown(t, w) } : { delay: d }) });
+    const stats = skillStats(w, { firepower: fp, lv, ...(this.bs.realtime ? { cooldown: b.weaponCooldown(t, w) } : { turnCd: b.turnCooldown(w) }) });
     const W = 460;
     const c = this.add.container(Phaser.Math.Clamp(bx, W / 2 + 10, 1270 - W / 2), PANEL_Y - 12).setDepth(150);
     const title = textJP(this, -W / 2 + 22, 0, `${sig ? '★' : ''}${weaponLabel(def, wid, w.name)}`, 24, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 4);
@@ -557,7 +558,7 @@ export class HudScene extends Phaser.Scene {
         show: () => (this.bs.manualPan = null),
       },
       {
-        text: '下の札でわざを選ぶ。「待ち」は撃ったあと次の番が来るまでの長さ。\n強いわざほど待ちが長い。左上の「行動順」で、次に誰が動くかがわかる。',
+        text: '下の札でわざを選ぶ。強いわざは使うと「クールダウン」の間（自分の手番○回）使えない。\n手番の回ってくる速さは「素早さ」で決まる。左上の「行動順」で次に誰が動くかがわかる。',
         point: { x: 100, y: 652, r: 64 },
       },
       {
@@ -1129,7 +1130,8 @@ export class HudScene extends Phaser.Scene {
       g.strokeCircle(cx, 96, 19);
       setUnitTexture(o.icon.setVisible(true), t.defId, ci).setFlipX(t.team !== PLAYER_TEAM);
       fitIcon(o.icon, 40, 36);
-      o.label.setText(i === 0 ? '今' : `+${Math.round(e.time - fc[0].time)}`).setColor(css(i === 0 ? COLORS.yellow : TEAM_NAME[ci]));
+      // 「待ち」の数字は出さない（順番だけ）：今・次・3番目…
+      o.label.setText(i === 0 ? '今' : i === 1 ? '次' : `${i + 1}`).setColor(css(i === 0 ? COLORS.yellow : TEAM_NAME[ci]));
     });
 
     // 操作盤
@@ -1141,6 +1143,19 @@ export class HudScene extends Phaser.Scene {
       this.moveText.setText('');
       const hdef = TANKS[shown.defId];
       this.weaponBtns.forEach((btn, i) => btn.setSelected(hdef.weapons[i] === shown.weaponId));
+      // ターン制：クールダウン中のわざは押せず、残りの手番数を出す
+      if (!this.bs.realtime) {
+        hdef.weapons.forEach((wid, i) => {
+          const btn = this.weaponBtns[i];
+          if (!btn?.sub) return;
+          const left = b.turnCdLeft(shown, wid);
+          const base = (btn.getData('sub0') as string | undefined) ?? btn.sub.text;
+          if (btn.getData('sub0') === undefined) btn.setData('sub0', base);
+          const want = left > 0 ? `あと${left}回` : base;
+          if (btn.sub.text !== want) btn.sub.setText(want);
+          if (left > 0) btn.setEnabled(false);
+        });
+      }
       // 剣士・忍者：スタミナのゲージ（操作盤の上）。足りないわざは押せない
       const sdef = b.defOf(shown);
       if (sdef.stamina !== undefined) {

@@ -29,7 +29,7 @@ export function effectiveTankDef(tankId: TankId, pilotId?: PilotId, tankLimitBre
     ...base,
     maxHp: Math.round(base.maxHp * (m.hpMult ?? 1) * lb * plb * rb.hp),
     firepower: base.firepower * (m.firepowerMult ?? 1) * lb * rb.power,
-    // 銃士は職業シナジーで待ち時間がさらに短くなる
+    // 銃士は職業シナジーで素早さがさらに上がる（手番の間が短くなる）
     delayMult: base.delayMult * (m.delayMult ?? 1) * (isGunner(base) ? 1 - (m.gunDelayCut ?? 0) : 1),
     moveRange: Math.round(base.moveRange * (m.moveRangeMult ?? 1)),
     craterMult: base.craterMult * (m.craterMult ?? 1),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { planAiAction } from '../src/ai/ai';
 import { Battle } from '../src/core/battle';
+import { WEAPONS } from '../src/data/weapons';
 import type { BattleSetup } from '../src/core/types';
 import { Rng } from '../src/core/rng';
 
@@ -97,17 +98,39 @@ describe('Battle', () => {
     expect(new Set(winds).size).toBeGreaterThan(1);
   });
 
-  it('a heavier weapon delays the next action more than a light one', () => {
+  it('素早さだけで次の手番までの間が決まる（わざで変わらない）。強いわざはクールダウンで次の手番から使えない', () => {
     const light = new Battle(setup(5));
     const heavy = new Battle(setup(5));
     const a = light.active!;
     const b = heavy.active!;
-    expect(heavy.delayFor(b, true, undefined, 0)).toBe(light.delayFor(a, true, undefined, 0));
     heavy.apply({ type: 'weapon', weaponId: 'split' });
-    expect(heavy.delayFor(b, true)).toBeGreaterThan(light.delayFor(a, true));
+    expect(heavy.delayFor(b, true)).toBe(light.delayFor(a, true));
+    // 撃たずに終えると少し早く回ってくる
+    expect(heavy.delayFor(b, false)).toBeLessThan(heavy.delayFor(b, true));
+    // 拡散矢（重いわざ）はクールダウン2、通常の矢は0
+    expect(heavy.turnCooldown(WEAPONS.split)).toBe(2);
+    expect(heavy.turnCooldown(WEAPONS.normal)).toBe(0);
     const f = heavy.forecast(5);
     expect(f).toHaveLength(5);
     expect(f[0].unitId).toBe(b.id);
+  });
+
+  it('クールダウン：使ったわざは自分の次の手番から N 回使えず、選んでいれば使えるわざに戻る', () => {
+    const b = new Battle(setup(5));
+    const me = b.active!;
+    b.apply({ type: 'weapon', weaponId: 'split' });
+    b.apply({ type: 'fire' });
+    runUntilAiming(b);
+    // 相手の手番を飛ばして自分の番まで進める
+    for (let i = 0; i < 6 && b.activeId !== me.id; i++) {
+      b.apply({ type: 'endTurn' });
+      runUntilAiming(b);
+    }
+    expect(b.activeId).toBe(me.id);
+    expect(b.turnCdLeft(me, 'split')).toBe(2);
+    expect(me.weaponId).not.toBe('split');
+    expect(b.apply({ type: 'weapon', weaponId: 'split' })).toBe(false);
+    expect(b.apply({ type: 'weapon', weaponId: 'normal' })).toBe(true);
   });
 
   it('a phantom (low delay) acts more often than a vulcan (high delay)', () => {

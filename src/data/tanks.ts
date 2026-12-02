@@ -204,8 +204,8 @@ export interface TankDef {
   moveRange: number; // 1行動あたりの移動可能距離(px)
   moveSpeed: number; // px/s
   climbMaxDeg: number; // 登坂可能角度
-  delayMult: number; // 待ち時間倍率
-  initiative: number; // 初期待ち時間
+  delayMult: number; // 手番の間の倍率（素早さ＝100 ÷ この値。data/turns.ts）
+  initiative: number; // 最初の手番までの間
   weapons: WeaponId[];
   hitbox: { w: number; h: number };
   weakPoints: LocalRect[];
@@ -234,7 +234,7 @@ const BASE: Record<ChassisId, TankDef> = {
     delayMult: 1,
     initiative: 20,
     weapons: ['normal', 'split', 'terrain'],
-    trait: { name: '万能', text: '攻撃の待ち時間 -8%・自弾が受ける風の影響 -15%' },
+    trait: { name: '万能', text: '素早さが高い・自弾が受ける風の影響 -15%' },
     windScale: 0.85,
     weaponDelayMult: 0.92,
     barrelStyle: 'bow',
@@ -295,7 +295,7 @@ const BASE: Record<ChassisId, TankDef> = {
     initiative: 0,
     weapons: ['normal', 'piercer', 'split'],
     jumpMult: 1.35,
-    trait: { name: '疾風', text: '歩いたときの待ち時間が半分' },
+    trait: { name: '疾風', text: '素早さが高い' },
     moveDelayMult: 0.5,
     barrelStyle: 'dagger',
     hitbox: { w: 10, h: 22 },
@@ -522,7 +522,7 @@ const VARIANTS: TankDef[] = [
     ratings: { hp: 4, power: 4, mobility: 3, delay: 4 },
     delayTrait: '軽快 ×0.97',
     weapons: ['normal', 'thunder', 'split'],
-    trait: { name: '指揮官', text: '攻撃の待ち時間 -10%' },
+    trait: { name: '指揮官', text: '素早さが高い' },
     weaponDelayMult: 0.9,
     windScale: 1,
     barrel: { pivotX: 4, pivotY: -12, length: 14 },
@@ -569,7 +569,7 @@ const VARIANTS: TankDef[] = [
     ratings: { hp: 1, power: 2, mobility: 5, delay: 5 },
     delayTrait: '迅速 ×0.72',
     weapons: ['normal', 'double', 'piercer'],
-    trait: { name: '残像', text: '余波・かすりで受けるダメージ -25%（歩きの待ち時間半減は失う）' },
+    trait: { name: '残像', text: '余波・かすりで受けるダメージ -25%' },
     blastTakenMult: 0.75,
     moveDelayMult: 1,
     barrel: { pivotX: 4, pivotY: -12, length: 9 },
@@ -739,7 +739,7 @@ const HEROES: TankDef[] = [
     delayMult: 0.95,
     initiative: 25,
     weapons: ['bullet', 'rail', 'flash_bomb'],
-    trait: { name: '直進弾', text: '銃弾は真っ直ぐ飛び、風を受けない・頭に当てると一撃必殺（ボス以外）・攻撃の待ち時間 -10%' },
+    trait: { name: '直進弾', text: '銃弾は真っ直ぐ飛び、風を受けない・頭に当てると一撃必殺（ボス以外）・素早さが高い' },
     weaponDelayMult: 0.9,
     barrelStyle: 'musket',
     palette: { dark: '#3a1a14', mid: '#6a2a20', light: '#9a4a30', hi: '#e0a080', accent: '#e8c060', neon: 0xffb040 },
@@ -926,7 +926,7 @@ const LIMITED: TankDef[] = [
   limited('phantom_mirage', { id: 'iron_gunner', rarity: 'SR', name: 'グレイヴ', epithet: '黒鉄の銃士', nameEn: 'GRAVE', role: '貫通・狙撃',
     description: '黒い鎧の傭兵。弾丸は並んだ敵ごと貫く（貫通弾が5体まで貫く）。',
     weapons: ['bullet_pierce', 'bouncer', 'rail'], pierceMaxAdd: 2,
-    trait: { name: '徹甲', text: '貫通弾が貫ける敵 3→5・銃弾は真っ直ぐ飛び、風を受けない・攻撃の待ち時間 -10%' },
+    trait: { name: '徹甲', text: '貫通弾が貫ける敵 3→5・銃弾は真っ直ぐ飛び、風を受けない・素早さが高い' },
     weaponNames: { bullet_pierce: '徹甲弾', bouncer: '手榴弾', rail: '狙撃弾' } }),
   // ── 盗賊 ──
   limited('phantom', { id: 'cat_blades', rarity: 'SR', name: 'ミャオ', epithet: '猫耳の双剣士', nameEn: 'MYAO', role: '近接・奇襲',
@@ -983,7 +983,7 @@ const LIMITED: TankDef[] = [
   limited('phantom_mirage', { id: 'magic_marksman', rarity: 'SSR', name: 'ザミエル', epithet: '魔弾の射手', nameEn: 'SAMIEL', role: '跳弾・狙撃',
     description: '跳ね返る魔弾を操る謎の射手。物陰に逃げ場はない。狙いは自然と敵へ吸い寄せられる。',
     maxHp: 1050, weapons: ['hex_bullet', 'ricochet', 'rail'], aimAssistDeg: 3,
-    trait: { name: '鷹の目', text: '照準の自動補正 ±3°・銃弾は真っ直ぐ飛び、風を受けない・攻撃の待ち時間 -10%' },
+    trait: { name: '鷹の目', text: '照準の自動補正 ±3°・銃弾は真っ直ぐ飛び、風を受けない・素早さが高い' },
     weaponNames: { hex_bullet: '呪いの魔弾', ricochet: '跳弾', rail: '魔弾の狙撃' } }),
   limited('phantom_mirage', { id: 'cannon_princess', rarity: 'SSR', name: 'カノン', epithet: '砲術姫', nameEn: 'CANON', role: '大砲・重装',
     description: '大砲を背負う小柄な姫君。反動で毎回ちょっと転ぶ。大砲は大爆発し、重装なので爆風に強い。',
@@ -1183,7 +1183,7 @@ const MONSTERS: TankDef[] = [
     description: '小柄ですばしこいゴブリンの射手。粗末な矢をばら撒く。',
     maxHp: 1000,
     moveRange: 140,
-    trait: { name: 'ずる賢い', text: '攻撃の待ち時間 -8%' },
+    trait: { name: 'ずる賢い', text: '素早さが高い' },
     windScale: 1,
     barrelStyle: 'bow',
     hitbox: { w: 11, h: 18 },

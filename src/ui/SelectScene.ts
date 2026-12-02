@@ -7,6 +7,7 @@ import type { BattleMode, Difficulty } from '../core/types';
 import { PILOTS, PILOT_LIST } from '../data/pilots';
 import { EASY_STAGES, NORMAL_STAGES, STAGES } from '../data/stages';
 import { linkFor, linkIconKey, linkText } from '../data/links';
+import { cooldownTurns, speedOf } from '../data/turns';
 import { TANKS, TANK_LIST, weaponLabel } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
@@ -311,7 +312,7 @@ export class SelectScene extends Phaser.Scene {
       ['HP', `${eff.maxHp}`, eff.maxHp > tank.maxHp],
       ['攻撃力', fmt(eff.firepower), eff.firepower > tank.firepower + 1e-9],
       ['移動力', `${eff.moveRange}`, eff.moveRange > tank.moveRange],
-      ['待ち時間', fmt(eff.delayMult), eff.delayMult < tank.delayMult - 1e-9],
+      ['素早さ', `${speedOf(eff)}`, speedOf(eff) > speedOf(tank)],
       ['破壊力', fmt(eff.craterMult), eff.craterMult > tank.craterMult + 1e-9],
     ];
     stats.forEach(([label, val, up], k) => {
@@ -432,7 +433,7 @@ export class SelectScene extends Phaser.Scene {
     const w = WEAPONS[wid];
     const lv = skillLevelOf(u, wid);
     const sig = sigOf(u.tank) === wid;
-    const delay = Math.round(DEFAULT_DELAYS[w.delayKey] * (tank.weaponDelayMult ?? 1) * tank.delayMult);
+    const turnCd = cooldownTurns(w, DEFAULT_DELAYS);
     const layer = this.add.container(0, 0);
     const dim = this.add.graphics();
     dim.fillStyle(0x07040c, 0.7);
@@ -444,7 +445,7 @@ export class SelectScene extends Phaser.Scene {
     const title = textJP(this, x + 34, 0, `${sig ? '★' : ''}${weaponLabel(tank, wid, w.name)}`, 30, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 5);
     const lvT = textJP(this, x + W - 34, 6, `スキルLv ${lv}/${PROGRESSION.skillMax}`, 22, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
     const desc = textJP(this, x + 34, 52, w.description, 21, COLORS.text, { wordWrap: { width: W - 68, useAdvancedWrap: true }, lineSpacing: 5 });
-    const now = skillStats(w, { firepower, lv, delay });
+    const now = skillStats(w, { firepower, lv, turnCd });
     let yy = 66 + desc.height;
     const parts: Phaser.GameObjects.GameObject[] = [title, lvT, desc];
     const head = (s: string, col: number) => {
@@ -460,7 +461,7 @@ export class SelectScene extends Phaser.Scene {
     line(now.join('　'), COLORS.yellow);
     if (lv < PROGRESSION.skillMax) {
       head(`次（Lv ${lv + 1}/${PROGRESSION.skillMax}）`, COLORS.dim);
-      line(skillStats(w, { firepower, lv: lv + 1, delay }).join('　'), COLORS.green);
+      line(skillStats(w, { firepower, lv: lv + 1, turnCd }).join('　'), COLORS.green);
     }
     head('', COLORS.dim);
     const H = yy + 10;

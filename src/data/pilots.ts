@@ -22,7 +22,7 @@ export interface PilotMods {
   homingRangeMult?: number;
   markBonusAdd?: number;
   pierceBonusAdd?: number;
-  /** 銃士の攻撃の待ち時間を減らす割合（装備の職業シナジー） */
+  /** 銃士の素早さを上げる割合（手番の間を減らす。装備の職業シナジー） */
   gunDelayCut?: number;
   refundMoveAdd?: number;
   healHaste?: number;

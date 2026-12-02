@@ -1,0 +1,33 @@
+/**
+ * 手番の速さとわざのクールダウン（ターン制）。「待ち時間」の代わり（DECISIONS 146）。
+ *  - 素早さ（speed）：高いほど手番が早く回ってくる。1回の行動で次の手番までの間が ACTION_COST × 100 / 素早さ だけ空く
+ *    （どのわざを使っても同じ。撃たずに手番を終えたときは REST_COST）。
+ *  - クールダウン：強いわざは、使ったあと自分の手番 N 回のあいだ使えない（基本の攻撃は 0＝毎回使える）。
+ */
+import type { TankDef } from './tanks';
+import type { WeaponDef } from './weapons';
+import type { DelayTable } from './delays';
+
+export const TURN = {
+  /** 1回の行動（撃つ・わざ）のあとの間（素早さ100のとき） */
+  actionCost: 250,
+  /** 撃たずに手番を終えたときの間（素早さ100のとき） */
+  restCost: 150,
+};
+
+/** 素早さ（もとの「待ち時間の倍率」から。1/倍率 × 100） */
+export function speedOf(def: Pick<TankDef, 'delayMult' | 'weaponDelayMult'>): number {
+  return Math.round(100 / Math.max(0.2, def.delayMult * (def.weaponDelayMult ?? 1)));
+}
+
+/**
+ * わざのクールダウン（自分の手番の回数）。weapon.cooldownTurns があればそれ。
+ * 無ければ、わざの重さ（delays.json の値）から：200以下＝0、280以下＝1、340以下＝2、それより重い＝3。
+ * 剣のわざ（斬る・跳び込む・構える）はスタミナで回数が決まるので 0。
+ */
+export function cooldownTurns(w: WeaponDef, delays: DelayTable): number {
+  if (w.cooldownTurns !== undefined) return w.cooldownTurns;
+  if (w.melee || w.leap || w.guard) return 0;
+  const d = delays[w.delayKey];
+  return d <= 210 ? 0 : d <= 280 ? 1 : d <= 340 ? 2 : 3;
+}

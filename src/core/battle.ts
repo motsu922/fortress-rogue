@@ -10,6 +10,7 @@ import type { DelayTable } from '../data/delays';
 import { DEFAULT_HIT } from '../data/hit';
 import type { HitTable } from '../data/hit';
 import { linkFor } from '../data/links';
+import { TURN, cooldownTurns, speedOf } from '../data/turns';
 import { getStage, scaleStage } from '../data/stages';
 import { varyStage } from '../terrain/vary';
 import type { StageDef } from '../data/stages';
@@ -308,12 +309,24 @@ export class Battle {
   enemiesOf(t: TankState): TankState[] {
     return this.tanks.filter((o) => o.alive && o.team !== t.team);
   }
-  /** 行動ごとのディレイ（移動距離込み） */
-  delayFor(t: TankState, fired: boolean, weapon: WeaponDef = this.weaponOf(t), moved = t.moveUsed): number {
-    const def = this.defOf(t);
-    const base = fired ? this.delays[weapon.delayKey] * (def.weaponDelayMult ?? 1) : this.delays.moveOnly;
-    const move = moved * this.delays.movePerPx * (def.moveDelayMult ?? 1);
-    return Math.round((base + move) * def.delayMult);
+  /**
+   * 行動のあと次の手番までの間：素早さだけで決まる（どのわざでも同じ・歩いても増えない）。撃たずに終えたときは少し短い。
+   * （weapon・moved は使わない。呼び出し側の互換のため残す）
+   */
+  delayFor(t: TankState, fired: boolean, _weapon?: WeaponDef, _moved?: number): number {
+    return Math.round(((fired ? TURN.actionCost : TURN.restCost) * 100) / this.speedOf(t));
+  }
+  /** 素早さ */
+  speedOf(t: TankState): number {
+    return speedOf(this.defOf(t));
+  }
+  /** わざのクールダウン（ターン制。自分の手番の回数） */
+  turnCooldown(w: WeaponDef): number {
+    return cooldownTurns(w, this.delays);
+  }
+  /** そのわざがあと何回の自分の手番で使えるようになるか（0＝今使える） */
+  turnCdLeft(t: TankState, id: WeaponId): number {
+    return Math.max(0, t.turnCd?.[id] ?? 0);
   }
 
   /** 攻撃者の実効火力（闘志：HP半分以下で上昇） */
@@ -449,6 +462,8 @@ export class Battle {
         break;
       case 'weapon':
         if (!def.weapons.includes(cmd.weaponId)) return false;
+        // クールダウン中のわざは選べない
+        if (this.turnCdLeft(t, cmd.weaponId) > 0) return false;
         t.weaponId = cmd.weaponId;
         break;
       case 'face':
@@ -478,9 +493,13 @@ export class Battle {
           break;
         }
         if (!t.grounded) return false;
+        if (this.turnCdLeft(t, w.id) > 0) return false;
         // 仲間投げ：すぐそばに仲間がいなければ使えない
         if (w.carry && !this.carryTarget(t)) return false;
         this.fire(t);
+        // クールダウン：自分の次の手番から N 回のあいだ使えない（手番の始めに1つ減るので +1）
+        const cd = this.turnCooldown(w);
+        if (cd > 0) t.turnCd = { ...t.turnCd, [w.id]: cd + 1 };
         // 月の満ち欠け：大技を撃ったら、次の手番で新月に戻る
         if (def.moonCycle?.reset.includes(w.id)) t.moonReset = true;
         break;
@@ -1569,6 +1588,11 @@ export class Battle {
     }
     const t = this.tanks[next.id];
     t.moveUsed = 0;
+    // クールダウンを1つ進める。選んでいたわざがまだ使えなければ、使えるわざ（基本の攻撃）へ
+    if (t.turnCd) {
+      for (const k of Object.keys(t.turnCd) as WeaponId[]) t.turnCd[k] = Math.max(0, (t.turnCd[k] ?? 0) - 1);
+      if (this.turnCdLeft(t, t.weaponId) > 0) t.weaponId = this.defOf(t).weapons.find((w) => this.turnCdLeft(t, w) === 0) ?? t.weaponId;
+    }
     // スタミナは自分の手番の始めに満タン
     const sd = this.defOf(t).stamina;
     if (sd !== undefined) t.stamina = sd;
