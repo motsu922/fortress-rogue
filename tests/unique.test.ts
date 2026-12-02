@@ -489,5 +489,138 @@ describe('キャラ固有スキル', () => {
       expect(s2.kind).toBe('leap');
     });
   });
+
+  describe('新しい仕組みのわざ（DECISIONS 134）', () => {
+    // 実戦と同じく、着弾のあとは「落ち着くまで待つ」段階で全員の体を進める
+    const settle = (b: Battle) => { I(b).phase = 'settling'; for (let i = 0; i < 600 && I(b).phase === 'settling'; i++) b.step(); };
+
+    it('疾風の矢：当たった敵を外へ吹き飛ばす', () => {
+      const b = new Battle(setup(['elf_archer'], ['orc_warrior']));
+      const [me, foe] = b.tanks;
+      place(b, 0, 200); place(b, 1, 520);
+      turnOf(b, me);
+      const x0 = foe.x;
+      detonate(b, me.id, 'wind_arrow', foe.x - 10, foe.y - 10, foe.id);
+      expect(foe.vx).toBeGreaterThan(0);
+      settle(b);
+      expect(foe.x).toBeGreaterThan(x0 + 10);
+    });
+
+    it('闇の渦：周りの敵を着弾点へ引き寄せる', () => {
+      const b = new Battle(setup(['dusk_mage'], ['orc_warrior']));
+      const [me, foe] = b.tanks;
+      place(b, 0, 200); place(b, 1, 600);
+      turnOf(b, me);
+      const x0 = foe.x;
+      detonate(b, me.id, 'dark_vortex', foe.x - 100, foe.y - 10);
+      settle(b);
+      expect(foe.x).toBeLessThan(x0 - 10);
+    });
+
+    it('入れ替わりの刃：直撃した敵と居場所が入れ替わる', () => {
+      const b = new Battle(setup(['cat_blades'], ['orc_warrior']));
+      const [me, foe] = b.tanks;
+      place(b, 0, 200); place(b, 1, 600);
+      turnOf(b, me);
+      detonate(b, me.id, 'swap_blade', foe.x, foe.y - 10, foe.id);
+      expect(me.x).toBeCloseTo(600, 0);
+      expect(foe.x).toBeCloseTo(200, 0);
+    });
+
+    it('影渡りの矢：撃った本人が着弾点へ移る', () => {
+      const b = new Battle(setup(['shadow_hunter'], ['orc_warrior']));
+      const [me] = b.tanks;
+      place(b, 0, 200); place(b, 1, 900);
+      turnOf(b, me);
+      const gy = b.terrain.firstSolidBelow(500, 0);
+      detonate(b, me.id, 'shadow_step', 500, gy);
+      expect(me.x).toBeCloseTo(500, 0);
+    });
+
+    it('反撃の構え：構えている間に攻撃してきた敵へダメージを返す', () => {
+      const b = new Battle(setup(['crimson_sword'], ['orc_warrior']));
+      const [me, foe] = b.tanks;
+      place(b, 0, 300); place(b, 1, 600);
+      turnOf(b, me);
+      b.apply({ type: 'weapon', weaponId: 'counter_stance' });
+      expect(b.apply({ type: 'fire' })).toBe(true);
+      expect(me.counter).toBeCloseTo(0.4);
+      const hp0 = foe.hp;
+      detonate(b, foe.id, 'normal', me.x, me.y - 10, me.id);
+      expect(foe.hp).toBeLessThan(hp0);
+      expect(b.eventLog.some((e) => e.type === 'damage' && e.hitType === 'counter' && e.unitId === foe.id)).toBe(true);
+    });
+
+    it('黄金の盾：範囲の仲間に盾。敵の一撃を先に肩代わりする', () => {
+      const b = new Battle(setup(['gold_alchemist', 'vulcan'], ['orc_warrior']));
+      const [me, ally, foe] = b.tanks;
+      place(b, 0, 200); place(b, 1, 400); place(b, 2, 800);
+      turnOf(b, me);
+      detonate(b, me.id, 'gold_shield', ally.x, ally.y - 10);
+      expect(ally.shield).toBeGreaterThan(200);
+      const hp0 = ally.hp;
+      const sh0 = ally.shield!;
+      detonate(b, foe.id, 'normal', ally.x, ally.y - 10, ally.id);
+      expect((ally.shield ?? 0)).toBeLessThan(sh0);
+      expect(hp0 - ally.hp).toBeLessThan(sh0); // 盾の分は減らない
+    });
+
+    it('火の海：中で手番を始めた敵が焼かれ、置いた本人の手番3回で消える', () => {
+      const b = new Battle(setup(['powder_alchemist'], ['orc_warrior']));
+      const [me, foe] = b.tanks;
+      place(b, 0, 200); place(b, 1, 600);
+      turnOf(b, me);
+      detonate(b, me.id, 'fire_field', foe.x, foe.y - 6);
+      expect(b.zones).toHaveLength(1);
+      const hp0 = foe.hp;
+      turnOf(b, foe);
+      expect(foe.hp).toBeLessThan(hp0);
+      for (let i = 0; i < 3; i++) turnOf(b, me);
+      expect(b.zones).toHaveLength(0);
+    });
+
+    it('桜の結界：中で手番を始めた仲間が回復し、守りの羽を得る', () => {
+      const b = new Battle(setup(['sakura_miko', 'vulcan'], ['orc_warrior']));
+      const [me, ally] = b.tanks;
+      place(b, 0, 200); place(b, 1, 400); place(b, 2, 900);
+      ally.hp = 500;
+      turnOf(b, me);
+      detonate(b, me.id, 'sakura_field', ally.x, ally.y - 6);
+      turnOf(b, ally);
+      expect(ally.hp).toBeGreaterThan(500);
+      expect(ally.ward).toBeCloseTo(0.7);
+    });
+
+    it('吹雪：中で手番を始めた敵は歩ける距離が半分', () => {
+      const b = new Battle(setup(['frost_witch'], ['orc_warrior']));
+      const [me, foe] = b.tanks;
+      place(b, 0, 200); place(b, 1, 600);
+      turnOf(b, me);
+      detonate(b, me.id, 'blizzard', foe.x, foe.y - 6);
+      turnOf(b, foe);
+      expect(foe.moveUsed).toBeGreaterThanOrEqual(b.defOf(foe).moveRange * 0.5 - 0.01);
+    });
+
+    it('吸命の光：与えたダメージの半分だけ回復する', () => {
+      const b = new Battle(setup(['twilight_priest'], ['orc_warrior']));
+      const [me, foe] = b.tanks;
+      place(b, 0, 200); place(b, 1, 600);
+      me.hp = 400;
+      turnOf(b, me);
+      const f0 = foe.hp;
+      detonate(b, me.id, 'life_drain', foe.x, foe.y - 10, foe.id);
+      const dealt = f0 - foe.hp;
+      expect(dealt).toBeGreaterThan(0);
+      expect(me.hp - 400).toBe(Math.round(dealt * 0.5));
+    });
+
+    it('1人のキャラの中で、同じわざが重ならない・全員3つ以内', () => {
+      for (const t of Object.values(TANKS)) {
+        if (t.monster || t.retired) continue;
+        expect(new Set(t.weapons).size).toBe(t.weapons.length);
+        expect(t.weapons.length).toBeLessThanOrEqual(3);
+      }
+    });
+  });
 });
 

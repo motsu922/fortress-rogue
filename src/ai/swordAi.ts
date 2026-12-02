@@ -40,7 +40,8 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   const me = b.tanks[unitId];
   const def = b.defOf(me);
   const melee = meleeWeapon(b, me);
-  const guard = def.weapons.includes('guard') ? WEAPONS.guard : null;
+  // 構え（盾・反撃の構え）。影分身・復活の祈りは構えの仕組みを借りているだけなので除く
+  const guard = def.weapons.map((w) => WEAPONS[w]).find((w) => w.guard && !w.decoy && !w.revive) ?? null;
   const st = me.stamina ?? 0;
   const foes = b.tanks.filter((o) => o.alive && o.team !== me.team);
   if (foes.length === 0) return { kind: 'end' };
@@ -102,7 +103,9 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
     const walk = canWalk ? simulateMove(b.terrain, me, dirTo * 24, def) : null;
     if (walk && walk.moved >= 6) return { kind: 'move', dir: dirTo };
     // 歩けない（壁・段差・移動力切れ）：飛び道具があれば撃つ。無ければ跳んで越える（跳ぶにも移動力を使う）
-    if (ranged && !b.realtime) return { kind: 'shoot' };
+    // ただし跳躍で間合いを詰められるなら、届かない飛び道具より跳ぶ（下の 3b）
+    const canCloseByLeap = leaps.length > 0 && Math.abs(near.x - me.x) > 150;
+    if (ranged && !b.realtime && !canCloseByLeap) return { kind: 'shoot' };
     if (walk && !def.flying && (b.realtime || def.moveRange - me.moveUsed >= JUMP_COST_PX)) return { kind: 'jump', dir: dirTo };
   }
   // 3b) 歩き切っても届かない：特攻の跳躍で間合いを詰める（落ちない・足場の安全な所へ、敵に近づくほど良い）
@@ -124,6 +127,6 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   }
   // 4) 届かないなら盾を構えて待つ。影分身を持っていれば分身を残す
   if (def.weapons.includes('decoy') && !me.decoy && !b.realtime) return { kind: 'guard', weaponId: 'decoy' };
-  if (guard && !((me.guarding ?? 0) > 0)) return { kind: 'guard' };
+  if (guard && !((me.guarding ?? 0) > 0)) return { kind: 'guard', weaponId: guard.id };
   return { kind: 'end' };
 }

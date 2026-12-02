@@ -237,6 +237,23 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
         }
       }
     }
+    // 引き寄せ：寄せられる敵が多いほど（まとめて狙える）
+    if (im.warhead.pull) {
+      for (const t of tanks) {
+        if (!t.alive || t.team === shooter.team || battle.defOf(t).flying || battle.defOf(t).boss) continue;
+        if (Math.hypot(t.x - im.x, t.y - 8 - im.y) <= im.warhead.pull.radius) statusValue += 55;
+      }
+    }
+    // 残る場：火・吹雪は中の敵、結界は中の仲間（場は次の手番から効く）
+    if (im.warhead.zone) {
+      const z = im.warhead.zone;
+      for (const t of tanks) {
+        if (!t.alive || Math.hypot(t.x - im.x, t.y - 8 - im.y) > z.radius) continue;
+        if (z.kind === 'heal') {
+          if (t.team === shooter.team) statusValue += Math.min(t.maxHp - t.hp, z.amount * 2) * 0.6 + 45;
+        } else if (t.team !== shooter.team) statusValue += z.amount * Math.min(2, z.turns) * 0.6 + (z.kind === 'frost' ? 50 : 0);
+      }
+    }
     // 時の砂：範囲の仲間の手番を早め、敵を遅らせる
     if (im.warhead.timeWarp) {
       const tw = im.warhead.timeWarp;
@@ -264,6 +281,8 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
         if (im.warhead.sleep && !t.asleep && !battle.defOf(t).boss) statusValue += 220;
         if (im.warhead.root && !t.rooted) statusValue += 60;
         if (im.warhead.vuln && !t.vuln) statusValue += 50;
+        // 吹き飛ばし：足場の危ない所にいる敵ほど（落ちれば撃破）
+        if (im.warhead.knockback && !battle.defOf(t).flying && !battle.defOf(t).boss) statusValue += positionSafety(battle.terrain, t.x, t.y) < -0.8 ? 160 : 40;
       }
     }
     for (const ct of battle.chainTargets(shooter, im.x, im.y, im.warhead, tanks)) dmgByTank.set(ct.id, (dmgByTank.get(ct.id) ?? 0) + battle.chainDamage(shooter, ct, im.warhead));
@@ -281,8 +300,18 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
   }
   // 支援の価値：回復量（瀕死の味方ほど重視）と攻撃強化
   let support = 0;
+  // 吸命：自分の減ったHPを、与えるダメージの一部で取り戻す
+  const drain = impacts.find((im) => im.warhead.drain)?.warhead.drain ?? 0;
+  if (drain) support += Math.min(shooter.maxHp - shooter.hp, enemyDmg * drain) * 0.9;
   for (const im of impacts) {
     const wh = im.warhead;
+    // 盾：まだ盾の無い仲間に
+    if (wh.shield) {
+      for (const t of tanks) {
+        if (!t.alive || t.team !== shooter.team || (t.shield ?? 0) > 0) continue;
+        if (Math.hypot(t.x - im.x, t.y - 8 - im.y) <= wh.shield.radius) support += wh.shield.amount * (t.hp < t.maxHp * 0.5 ? 0.8 : 0.55);
+      }
+    }
     if (!wh.heal && !wh.buff) continue;
     for (const t of tanks) {
       if (!t.alive || t.team !== shooter.team) continue;
@@ -346,7 +375,7 @@ function searchShots(battle: Battle, shooter: TankState, profile: AiProfile, rng
     if (WEAPONS[weaponId].carry && !carryAlly(me, tanks)) continue;
     // 回復・強化弾は後ろの味方にも撃てるよう、両方向を探索する
     const wh = WEAPONS[weaponId].warhead;
-    const facings: (1 | -1)[] = wh.heal || wh.buff ? [1, -1] : [facing];
+    const facings: (1 | -1)[] = wh.heal || wh.buff || wh.shield || wh.zone?.kind === 'heal' ? [1, -1] : [facing];
     for (const fc of facings)
     for (let angle = angleFrom + angleJitter; angle <= 88; angle += profile.angleStep) {
       for (let power = 25; power <= 100; power += profile.powerStep) {
@@ -522,7 +551,7 @@ export class ShotSearch {
       if (isSwordMove(WEAPONS[weaponId])) continue;
       if (WEAPONS[weaponId].carry && !carryAlly(this.me, this.tanks)) continue;
       const wh = WEAPONS[weaponId].warhead;
-      const facings: (1 | -1)[] = wh.heal || wh.buff ? [1, -1] : [facing];
+      const facings: (1 | -1)[] = wh.heal || wh.buff || wh.shield || wh.zone?.kind === 'heal' ? [1, -1] : [facing];
       for (const fc of facings)
         for (let angle = (below ? -40 : 8) + jitter; angle <= 88; angle += aStep)
           for (let power = 25; power <= 100; power += pStep) this.queue.push({ weaponId, facing: fc, angle, power });

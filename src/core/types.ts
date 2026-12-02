@@ -130,6 +130,11 @@ export interface TankState extends TankBody {
   charging?: number[] | null;
   /** 盾を構えている（ターン制：次の自分の手番まで＝1、リアルタイム：残り秒） */
   guarding?: number;
+  /** 反撃の構え：構えている間に攻撃してきた敵へ、受けたダメージのこの割合を返す */
+  counter?: number;
+  /** 盾（黄金の盾）：残りの肩代わり量と、消えるまでの自分の手番数 */
+  shield?: number;
+  shieldTurns?: number;
   /** 特攻に使ったわざ・着地後に身を隠すか */
   chargeWeapon?: WeaponId;
   chargeHide?: boolean;
@@ -213,7 +218,9 @@ export type BattleEvent =
   | { type: 'bounce'; tick: number; projId: number; x: number; y: number; weaponId: WeaponId }
   | { type: 'chain'; tick: number; sourceId: number; targetId: number; x: number; y: number; tx: number; ty: number }
   | { type: 'hook'; tick: number; unitId: number; x: number; y: number; ax: number; ay: number; hit: boolean }
-  | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare' | 'mark' | 'haste' | 'dice' | 'charge' | 'thrown' | 'selfDestruct' | 'burn' | 'root' | 'vuln' | 'sleep' | 'wake' | 'ward' | 'decoy' | 'regen' | 'cleanse'; value: number; x: number; y: number }
+  | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare' | 'mark' | 'haste' | 'dice' | 'charge' | 'thrown' | 'selfDestruct' | 'burn' | 'root' | 'vuln' | 'sleep' | 'wake' | 'ward' | 'decoy' | 'regen' | 'cleanse' | 'shield' | 'counter' | 'swap' | 'blink' | 'drain' | 'chill'; value: number; x: number; y: number }
+  /** 残る場（火の海・桜の結界・吹雪）：置いた／消えた */
+  | { type: 'zone'; tick: number; id: number; ownerId: number; kind: 'fire' | 'heal' | 'frost'; x: number; y: number; radius: number; turns: number; state: 'placed' | 'gone' }
   | { type: 'damage'; tick: number; unitId: number; sourceId: number; amount: number; hitType: HitType; x: number; y: number; hpAfter: number }
   | { type: 'destroyed'; tick: number; unitId: number; cause: 'hp' | 'fall'; x: number; y: number }
   | { type: 'turnEnd'; tick: number; unitId: number; delay: number; nextTime: number; fired: boolean }

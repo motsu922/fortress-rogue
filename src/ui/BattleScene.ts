@@ -538,6 +538,9 @@ export class BattleScene extends Phaser.Scene {
       meteor: 'meteor', airstrike: 'meteor', powder_keg: 'keg', cannon: 'cannon', ricochet: 'spark', triple_shot: 'spark', dice_shot: 'dice',
       thunder: 'lightning', thunder_spear: 'lightning', moon_thunder: 'moon', frost_bolt: 'frost', gold_flask: 'gold', root_arrow: 'shadow_bind',
       sleep_pollen: 'sleep', dragon_leap: 'crack', quake: 'crack', time_sand: 'time', sakura_bless: 'sakura',
+      // 新しい仕組みのわざ（DECISIONS 134）
+      wind_arrow: 'spark', flame_wave: 'burn', dark_vortex: 'shadow_bind', swap_blade: 'slash', shadow_step: 'shadow_bind',
+      gold_shield: 'gold', fire_field: 'burn', sakura_field: 'sakura', blizzard: 'frost', life_drain: 'regen',
     };
     const u = unique[weaponId];
     if (u && effectSheet(u)) return u;
@@ -674,6 +677,47 @@ export class BattleScene extends Phaser.Scene {
     g.lineBetween(im.x - k, im.y + k, im.x + k, im.y - k);
     g.lineStyle(1.4 * px, col, 0.35);
     g.strokeCircle(im.x, im.y, k * 1.8);
+  }
+
+  // ---------- 残る場（火の海・桜の結界・吹雪） ----------
+  private zoneViews = new Map<number, { g: Phaser.GameObjects.Graphics; timer: Phaser.Time.TimerEvent; label: Phaser.GameObjects.Text }>();
+  private addZoneView(id: number, kind: 'fire' | 'heal' | 'frost', x: number, y: number, r: number) {
+    const color = kind === 'fire' ? 0xff6020 : kind === 'heal' ? 0xffa0d0 : 0xa0e8ff;
+    const g = this.add.graphics().setDepth(27).setBlendMode(blend.glow);
+    // 地面に広がる光の楕円（脈打つ）
+    const draw = (k: number) => {
+      g.clear();
+      g.fillStyle(color, 0.16 + 0.08 * k);
+      g.fillEllipse(x, y + 2, r * 2, r * 0.7);
+      g.lineStyle(2, color, 0.55 + 0.25 * k);
+      g.strokeEllipse(x, y + 2, r * 2, r * 0.7);
+    };
+    draw(0);
+    let ph = 0;
+    // 火の粉・花びら・雪が舞い続ける
+    const timer = this.time.addEvent({
+      delay: 90,
+      loop: true,
+      callback: () => {
+        ph += 0.15;
+        draw((Math.sin(ph) + 1) / 2);
+        const rx = x + (Math.random() - 0.5) * r * 1.8;
+        if (kind === 'fire') this.effects.emit({ tex: 'fx_shell', x: rx, y: y - 2, vx: (Math.random() - 0.5) * 10, vy: -40 - Math.random() * 40, life: 0.8, scale: [0.7, 0.1], alpha: [1, 0], color: [0xffe080, 0xff4010], additive: true, depth: 31 });
+        else if (kind === 'heal') this.effects.emit({ tex: 'fx_shell', x: rx, y: y - 4, vx: (Math.random() - 0.5) * 16, vy: -22 - Math.random() * 20, life: 1.3, scale: [0.6, 0.2], alpha: [1, 0], color: [0xffffff, 0xff80b0], additive: true, depth: 31 });
+        else this.effects.emit({ tex: 'fx_shell', x: rx, y: y - 60 - Math.random() * 30, vx: 30 + Math.random() * 20, vy: 50 + Math.random() * 30, life: 1.1, scale: [0.5, 0.3], alpha: [0.9, 0], color: [0xffffff, 0xa0e0ff], additive: true, depth: 31 });
+      },
+    });
+    const name = kind === 'fire' ? '火の海' : kind === 'heal' ? '結界' : '吹雪';
+    const label = this.add.text(x, y + r * 0.35 + 3, name, { fontFamily: FONT_JP, fontSize: '10px', color: css(color) }).setOrigin(0.5, 0).setResolution(4).setStroke('#120a10', 3).setDepth(35).setAlpha(0.85);
+    this.zoneViews.get(id)?.timer.remove();
+    this.zoneViews.set(id, { g, timer, label });
+  }
+  private removeZoneView(id: number) {
+    const v = this.zoneViews.get(id);
+    if (!v) return;
+    v.timer.remove();
+    this.tweens.add({ targets: [v.g, v.label], alpha: 0, duration: 500, onComplete: () => (v.g.destroy(), v.label.destroy()) });
+    this.zoneViews.delete(id);
   }
 
   // ---------- 装備のドロップ（ディアブロ風の光の柱） ----------
@@ -1452,6 +1496,7 @@ export class BattleScene extends Phaser.Scene {
           const fx: Partial<Record<string, [string, number, number]>> = {
             burn: ['burn', 0, 34], regen: ['regen', 0, 40], ward: ['ward', -14, 44], decoy: ['decoy', 0, 46], sleep: ['sleep', -16, 44],
             haste: ['time', -14, 40], root: ['shadow_bind', 0, 44], vuln: ['frost', 0, 40], cleanse: ['sakura', 0, 44], dice: ['dice', 0, 36],
+            shield: ['gold', -14, 46], counter: ['slash', -14, 46], swap: ['decoy', 0, 46], blink: ['shadow_bind', 0, 46], drain: ['regen', 0, 40], chill: ['frost', 0, 40],
           };
           const f = fx[e.kind];
           if (f) this.playFx(f[0], t.x, t.y + f[1], f[2]);
@@ -1499,6 +1544,22 @@ export class BattleScene extends Phaser.Scene {
         } else if (e.kind === 'cleanse') {
           this.popup({ x: t.x, y: t.y - 62, text: '浄化', color: 0xffc0e0 });
           this.effects.splitBurst(t.x, t.y - 10, 0xffc0e0);
+        } else if (e.kind === 'shield') {
+          this.popup({ x: t.x, y: t.y - 58, text: e.value > 0 ? `黄金の盾 ${e.value}` : `盾が防いだ ${-e.value}`, color: 0xffd860 });
+        } else if (e.kind === 'counter') {
+          this.popup({ x: t.x, y: t.y - 62, text: '反撃！', color: 0xff6040, big: true });
+          this.effects.splitBurst(t.x, t.y - 14, 0xff6040);
+        } else if (e.kind === 'swap') {
+          this.popup({ x: t.x, y: t.y - 54, text: '入れ替わり！', color: 0xffe0a0 });
+          this.effects.splitBurst(t.x, t.y - 10, 0xffe0a0);
+        } else if (e.kind === 'blink') {
+          // 元いた場所に影を残し、移った先へ
+          this.effects.splitBurst(e.x, e.y - 10, 0x7050b0);
+          this.popup({ x: t.x, y: t.y - 54, text: '影渡り', color: 0xb090ff });
+        } else if (e.kind === 'drain') {
+          this.popup({ x: t.x, y: t.y - 66, text: `吸命 +${e.value}`, color: 0xd080ff });
+        } else if (e.kind === 'chill') {
+          this.popup({ x: t.x, y: t.y - 54, text: '凍えて足が鈍る', color: 0xc0f0ff });
         } else if (e.kind === 'haste') {
           this.popup({ x: t.x, y: t.y - 62, text: `手番が早まる -${e.value}`, color: 0x80e0ff });
           this.effects.splitBurst(t.x, t.y - 8, 0x80e0ff);
@@ -1507,6 +1568,11 @@ export class BattleScene extends Phaser.Scene {
           this.effects.splitBurst(t.x, t.y - 4, 0xc080ff);
         }
         audio.split();
+        break;
+      }
+      case 'zone': {
+        if (e.state === 'placed') this.addZoneView(e.id, e.kind, e.x, e.y, e.radius);
+        else this.removeZoneView(e.id);
         break;
       }
       case 'chain': {
@@ -1519,8 +1585,8 @@ export class BattleScene extends Phaser.Scene {
       case 'damage': {
         const t = this.tank(e.unitId);
         this.views[e.unitId].hit();
-        const labels = { blast: '余波', near: 'かすった', direct: '命中!', weak: '会心!', chain: '雷撃', poison: '毒' } as const;
-        const colors = { blast: 0xd8c8a8, near: 0xffd24d, direct: 0xff8a3d, weak: 0xffe060, chain: 0xb0a0ff, poison: 0x8aff5a } as const;
+        const labels = { blast: '余波', near: 'かすった', direct: '命中!', weak: '会心!', chain: '雷撃', poison: '毒', counter: '反撃!', zone: '場' } as const;
+        const colors = { blast: 0xd8c8a8, near: 0xffd24d, direct: 0xff8a3d, weak: 0xffe060, chain: 0xb0a0ff, poison: 0x8aff5a, counter: 0xff6040, zone: 0xffa060 } as const;
         this.popup({ x: t.x, y: t.y - 26, text: `-${e.amount}`, color: colors[e.hitType], big: e.hitType === 'weak' || e.hitType === 'direct' });
         if (e.hitType !== 'weak') this.popup({ x: t.x, y: t.y - 40, text: labels[e.hitType], color: colors[e.hitType] });
         else if (e.hpAfter === 0 && e.hitType === 'weak' && (WEAPONS[this.tank(e.sourceId)?.weaponId ?? 'normal']?.warhead.executeOnWeak || this.battle.defOf(this.tank(e.sourceId)).headshotKill)) this.popup({ x: t.x, y: t.y - 56, text: '一撃必殺!', color: 0xff5040, big: true });

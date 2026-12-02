@@ -124,8 +124,9 @@ export class RealtimeAi {
       b.apply({ type: 'fire' }, id);
       br.next = this.time + 1.2;
     } else if (step.kind === 'guard') {
-      if (b.cooldownLeft(t, 'guard') > 0) return;
-      b.apply({ type: 'weapon', weaponId: 'guard' }, id);
+      const gid = step.weaponId ?? 'guard';
+      if (b.cooldownLeft(t, gid) > 0) return;
+      b.apply({ type: 'weapon', weaponId: gid }, id);
       b.apply({ type: 'fire' }, id);
       br.next = this.time + 2;
     } else if (step.kind === 'move') {

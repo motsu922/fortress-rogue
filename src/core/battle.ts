@@ -154,6 +154,9 @@ export class Battle {
   projectiles: Projectile[] = [];
   /** 置かれた爆薬樽（爆風に巻き込まれると大爆発） */
   kegs: { id: number; x: number; y: number; ownerId: number; blast: WarheadDef }[] = [];
+  /** 残る場（火の海・桜の結界・吹雪）。turnsLeft は置いた本人の手番で減る */
+  zones: { id: number; ownerId: number; team: number; kind: 'fire' | 'heal' | 'frost'; x: number; y: number; radius: number; amount: number; turnsLeft: number }[] = [];
+  private zoneSeq = 1;
   private kegSeq = 1;
   wind = 0;
   tick = 0;
@@ -597,6 +600,8 @@ export class Battle {
       this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'decoy', value: 1, x: t.x, y: t.y });
     } else if (w.guard) {
       t.guarding = this.realtime ? w.guard.seconds : 1;
+      // 反撃の構え：構えている間に攻撃してきた敵へダメージを返す
+      t.counter = w.guard.counter ?? 0;
       if (this.realtime) t.moveDir = 0;
       else this.moveInput = 0;
       this.emit({ type: 'guard', tick: this.tick, unitId: t.id, x: t.x, y: t.y });
@@ -1097,6 +1102,7 @@ export class Battle {
       directTankId,
     });
     const hits: { t: TankState; damage: number; hitType: HitResult['hitType']; healBack?: number }[] = [];
+    let dealtToFoes = 0;
     for (const t of this.tanks) {
       if (!t.alive) continue;
       const r = this.hitFor(owner, t, col.x, col.y, directTankId, wh, p.weaponId);
@@ -1128,11 +1134,24 @@ export class Battle {
       const t = r.t;
       if (!t.alive) continue;
       if (this.dodgeByDecoy(owner, t)) continue;
+      // 黄金の盾：先に盾が肩代わりする
+      if (t.shield && t.team !== owner.team && r.damage > 0) {
+        const ab = Math.min(t.shield, r.damage);
+        t.shield -= ab;
+        r.damage -= ab;
+        if (t.shield <= 0) {
+          t.shield = undefined;
+          t.shieldTurns = undefined;
+        }
+        this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'shield', value: -ab, x: t.x, y: t.y });
+        if (r.damage <= 0) continue;
+      }
       t.hp = Math.max(0, t.hp - r.damage);
       t.stats.damageTaken += r.damage;
       if (r.hitType !== 'chain' && r.hitType !== 'poison') this.consumeOnHit(owner, t);
       if (t.team !== owner.team) {
         owner.stats.damageDealt += r.damage;
+        dealtToFoes += r.damage;
         if (r.hitType === 'weak') owner.stats.perfectHits++;
         if (!this.actionHitEnemy) {
           this.actionHitEnemy = true;
@@ -1141,6 +1160,8 @@ export class Battle {
       }
       this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount: r.damage, hitType: r.hitType, x: col.x, y: col.y, hpAfter: t.hp });
       if (r.healBack && t.hp > 0) this.healUnit(t, t, r.healBack);
+      // 反撃の構え：攻撃してきた敵へ、受けたダメージの一部を返す
+      if (t.team !== owner.team && (t.guarding ?? 0) > 0 && t.counter && owner.alive && r.hitType !== 'chain') this.counterHit(t, owner, Math.round(r.damage * t.counter));
       if (t.hp <= 0) {
         if (t.team !== owner.team) this.onKill(owner);
         this.destroy(t, 'hp');
@@ -1181,7 +1202,60 @@ export class Battle {
           } else t.nextTime += wh.snare.delay;
           this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'snare', value: wh.snare.delay, x: t.x, y: t.y });
         }
+        // 吹き飛ばし：着弾点から外へ跳ね飛ばす（飛行・ボスは動かない）
+        if (wh.knockback && this.canShove(t)) {
+          const dir: 1 | -1 = t.x === col.x ? owner.facing : t.x > col.x ? 1 : -1;
+          this.shove(t, dir, 120, wh.knockback);
+        }
       }
+    }
+    // 吸命：敵に与えたダメージの一部で回復
+    if (wh.drain && owner.alive && dealtToFoes > 0) {
+      this.healUnit(owner, owner, dealtToFoes * wh.drain);
+      this.emit({ type: 'status', tick: this.tick, unitId: owner.id, sourceId: owner.id, kind: 'drain', value: Math.round(dealtToFoes * wh.drain), x: owner.x, y: owner.y });
+    }
+    // 引き寄せ：周りの敵を着弾点の方へ
+    if (wh.pull) {
+      for (const t of this.tanks) {
+        if (!t.alive || t.team === owner.team || !this.canShove(t)) continue;
+        const dx = col.x - t.x;
+        if (Math.hypot(dx, t.y - 8 - col.y) > wh.pull.radius || Math.abs(dx) < 8) continue;
+        this.shove(t, dx > 0 ? 1 : -1, 100, Math.min(wh.pull.strength, Math.max(30, Math.abs(dx) * 1.1)));
+      }
+    }
+    const wdef = WEAPONS[p.weaponId];
+    // 入れ替わり：直撃した敵と居場所を入れ替える
+    if (wdef?.swap && p.generation === 0 && directTankId !== undefined && owner.alive) {
+      const tg = this.tanks[directTankId];
+      if (tg?.alive && tg.team !== owner.team && this.canShove(tg)) {
+        const [ox, oy] = [owner.x, owner.y];
+        owner.x = tg.x;
+        owner.y = tg.y;
+        tg.x = ox;
+        tg.y = oy;
+        for (const u of [owner, tg]) {
+          u.vx = 0;
+          u.vy = 0;
+          dropToGround(u, this.terrain);
+          this.emit({ type: 'status', tick: this.tick, unitId: u.id, sourceId: owner.id, kind: 'swap', value: 1, x: u.x, y: u.y });
+        }
+      }
+    }
+    // 影渡り：撃った本人が着弾点へ移る（下に地面がある所だけ）
+    if (wdef?.blink && p.generation === 0 && owner.alive && this.terrain.firstSolidBelow(Math.floor(col.x), 0) >= 0) {
+      const from = { x: owner.x, y: owner.y };
+      owner.x = Math.max(4, Math.min(this.terrain.width - 4, col.x));
+      owner.vx = 0;
+      owner.vy = 0;
+      dropToGround(owner, this.terrain);
+      this.emit({ type: 'status', tick: this.tick, unitId: owner.id, sourceId: owner.id, kind: 'blink', value: Math.round(Math.hypot(owner.x - from.x, owner.y - from.y)), x: from.x, y: from.y });
+    }
+    // 残る場：着弾点に置く
+    if (wh.zone) {
+      const k = this.skillPower(owner, p.weaponId) * (wh.zone.kind === 'heal' ? this.defOf(owner).supportMult ?? 1 : 1);
+      const z = { id: this.zoneSeq++, ownerId: owner.id, team: owner.team, kind: wh.zone.kind, x: col.x, y: col.y, radius: wh.zone.radius, amount: Math.round(wh.zone.amount * k), turnsLeft: wh.zone.turns };
+      this.zones.push(z);
+      this.emit({ type: 'zone', tick: this.tick, id: z.id, ownerId: owner.id, kind: z.kind, x: z.x, y: z.y, radius: z.radius, turns: z.turnsLeft, state: 'placed' });
     }
     this.applySupport(owner, wh, col.x, col.y, p.weaponId);
     if (wh.island) {
@@ -1235,6 +1309,14 @@ export class Battle {
         this.giveBuff(t, owner, 1 + (wh.buff.attack - 1) * k, wh.buff.actions + (this.defOf(owner).buffActionsAdd ?? 0));
         // 次の手番を早める（自分以外の、手番を待っている味方）
         if (wh.buff.haste && t.id !== owner.id) this.hasteAlly(t, owner, wh.buff.haste * k);
+      }
+    }
+    if (wh.shield) {
+      for (const t of this.tanks) {
+        if (!t.alive || t.team !== owner.team || !near(t, wh.shield.radius)) continue;
+        t.shield = Math.max(t.shield ?? 0, Math.round(wh.shield.amount * k));
+        t.shieldTurns = 2;
+        this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'shield', value: t.shield, x: t.x, y: t.y });
       }
     }
     if (wh.wall) {
@@ -1302,6 +1384,34 @@ export class Battle {
   }
 
   /** HPを回復（最大HPまで）して回復の出来事を出す */
+  /** 吹き飛ばし・引き寄せ・入れ替わりで動かせるか（飛行ユニット・ボスは動かない） */
+  private canShove(t: TankState): boolean {
+    const d = this.defOf(t);
+    return !d.flying && !d.boss;
+  }
+
+  /** 跳ね飛ばす：足元の斜面に引っかからないよう少し浮かせてから、横へ飛ばす */
+  private shove(t: TankState, dir: 1 | -1, vy: number, vx: number): void {
+    // 進む先（横に2px）が地面で塞がっていれば、塞がらない高さまで（最大16px）持ち上げる（斜面では体が少し地面にかかっているため）
+    const h = t.bodyH ?? 14;
+    for (let k = 0; k < 16 && bodyBlocked(this.terrain, t.x + dir * 2, t.y, t.halfSpan, h); k++) t.y -= 1;
+    startJump(t, dir, vy, vx);
+  }
+
+  /** 反撃：構えていたユニット（from）から攻撃してきた敵（to）へ */
+  private counterHit(from: TankState, to: TankState, amount: number): void {
+    if (amount <= 0 || !to.alive) return;
+    to.hp = Math.max(0, to.hp - amount);
+    to.stats.damageTaken += amount;
+    from.stats.damageDealt += amount;
+    this.emit({ type: 'status', tick: this.tick, unitId: from.id, sourceId: from.id, kind: 'counter', value: amount, x: from.x, y: from.y });
+    this.emit({ type: 'damage', tick: this.tick, unitId: to.id, sourceId: from.id, amount, hitType: 'counter', x: to.x, y: to.y - 10, hpAfter: to.hp });
+    if (to.hp <= 0) {
+      this.onKill(from);
+      this.destroy(to, 'hp');
+    }
+  }
+
   private healUnit(t: TankState, source: TankState, amount: number): void {
     const a = Math.min(t.maxHp - t.hp, Math.round(amount));
     if (a <= 0 || !t.alive) return;
@@ -1450,6 +1560,15 @@ export class Battle {
     t.cooldowns = {};
     // 盾の構え・隠れ身は自分の次の手番で解ける
     t.guarding = 0;
+    t.counter = 0;
+    // 黄金の盾：自分の手番2回で消える
+    if (t.shield) {
+      t.shieldTurns = (t.shieldTurns ?? 1) - 1;
+      if (t.shieldTurns <= 0) {
+        t.shield = undefined;
+        t.shieldTurns = undefined;
+      }
+    }
     t.hidden = 0;
     t.hiddenUsed = false;
     // 固有スキルの状態：分身は自分の手番で消える。赤い頭巾の勢いもリセット。月は満ちる（大技の後は新月へ）
@@ -1478,6 +1597,40 @@ export class Battle {
 
   /** 手番の開始時（リアルタイムでは一定間隔）に働く効果：毒・祈り（回復）・号令 */
   private pulseEffects(t: TankState): void {
+    // 残る場：置いた本人（いなければ誰か）の手番で残りを減らし、中で手番を始めたユニットに効く
+    if (this.zones.length) {
+      for (const z of this.zones) if (z.ownerId === t.id || !this.tanks[z.ownerId]?.alive) z.turnsLeft--;
+      for (const z of this.zones.filter((q) => q.turnsLeft <= 0)) this.emit({ type: 'zone', tick: this.tick, id: z.id, ownerId: z.ownerId, kind: z.kind, x: z.x, y: z.y, radius: z.radius, turns: 0, state: 'gone' });
+      this.zones = this.zones.filter((q) => q.turnsLeft > 0);
+      for (const z of this.zones) {
+        if (Math.hypot(t.x - z.x, t.y - 8 - z.y) > z.radius) continue;
+        if (z.kind === 'heal') {
+          if (t.team === z.team) {
+            this.healUnit(t, this.tanks[z.ownerId] ?? t, z.amount);
+            // 守りの羽（次に受けるダメージ -30%）
+            if (!t.ward || t.ward > 0.7) {
+              t.ward = 0.7;
+              this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: z.ownerId, kind: 'ward', value: 30, x: t.x, y: t.y });
+            }
+          }
+          continue;
+        }
+        if (t.team === z.team) continue;
+        // 火・吹雪：ダメージ（場ではHP1未満にならない）。吹雪は歩ける距離が半分
+        const amount = Math.min(Math.round(z.amount * Math.min(1, this.defOf(t).armor)), t.hp - 1);
+        if (amount > 0) {
+          t.hp -= amount;
+          t.stats.damageTaken += amount;
+          const src = this.tanks[z.ownerId];
+          if (src) src.stats.damageDealt += amount;
+          this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: z.ownerId, amount, hitType: 'zone', x: t.x, y: t.y - 10, hpAfter: t.hp });
+        }
+        if (z.kind === 'frost' && !this.realtime) {
+          t.moveUsed = Math.max(t.moveUsed, this.defOf(t).moveRange * 0.5);
+          this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: z.ownerId, kind: 'chill', value: 50, x: t.x, y: t.y });
+        }
+      }
+    }
     // 毒：ダメージ（毒ではHP1未満にならない）
     if (t.poison) {
       const amount = Math.min(Math.round(t.poison.damage * Math.min(1, this.defOf(t).armor)), t.hp - 1);

@@ -4,7 +4,9 @@ export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' |
   // キャラ固有のわざ（docs/CHARACTER_PLAN.md）
   | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen'
   | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive'
-  | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet';
+  | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet'
+  // 新しい仕組みのわざ（DECISIONS 134）
+  | 'wind_arrow' | 'flame_wave' | 'dark_vortex' | 'swap_blade' | 'shadow_step' | 'counter_stance' | 'gold_shield' | 'fire_field' | 'sakura_field' | 'blizzard' | 'life_drain';
 /** 破壊力形状。新しい形状は terrain/terrain.ts の carve に追加する。 */
 export type CraterShape = 'circle' | 'drill' | 'wide';
 /** 弾の振る舞い。新武器（貫通・跳弾・重力弾など）は combat/weaponBehaviors.ts に登録して追加する。 */
@@ -46,6 +48,17 @@ export interface WarheadDef {
   executeOnWeak?: boolean;
   /** 足止め：当たった敵の次の手番を delay 遅らせる */
   snare?: { delay: number };
+  /** 吹き飛ばし：当たった敵を着弾点から外へ、横の速さ knockback で跳ね飛ばす（崖から落ちることも） */
+  knockback?: number;
+  /** 引き寄せ：着弾点から radius 内の敵を、着弾点の方へ跳ねるように寄せる（横の速さの上限 strength） */
+  pull?: { radius: number; strength: number };
+  /** 盾：半径内の仲間に、ダメージを amount まで肩代わりする盾を張る（自分の手番2回で消える） */
+  shield?: { radius: number; amount: number };
+  /** 残る場：着弾点に半径 radius の場を turns 回（置いた本人の手番で数える）残す。
+   *  fire：敵が中で手番を始めると amount のダメージ／heal：仲間が中で手番を始めると amount 回復／frost：敵が中で手番を始めると amount のダメージと、歩ける距離が半分 */
+  zone?: { kind: 'fire' | 'heal' | 'frost'; radius: number; turns: number; amount: number };
+  /** 吸命：敵に与えたダメージの drain 倍だけ、撃った本人が回復する */
+  drain?: number;
 }
 
 export interface SplitDef {
@@ -103,8 +116,12 @@ export interface WeaponDef {
   dice?: boolean;
   /** 仲間投げ：すぐそばの仲間を弾の代わりに投げ、着弾点へ運ぶ */
   carry?: boolean;
+  /** 入れ替わり：直撃した敵と自分の場所を入れ替える（ボスは不可） */
+  swap?: boolean;
+  /** 影渡り：撃った本人が着弾点へ移る */
+  blink?: boolean;
   /** 盾を構える（騎士）：次の自分の手番まで受けるダメージを mult 倍 */
-  guard?: { mult: number; cooldown: number; seconds: number };
+  guard?: { mult: number; cooldown: number; seconds: number; counter?: number };
   /** 近接（剣士）：目の前（reach px）の敵を斬る。スタミナ stamina を使い、cooldown 秒おきに振れる */
   melee?: { damage: number; reach: number; stamina: number; cooldown: number; backstab?: number };
   /** 一斉射：同時に撃つ弾数と、2発目以降の角度・パワーのずれ */
@@ -166,7 +183,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
 };
 
 // ---------- 機体ごとの専用武器 ----------
-const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet'>, WeaponDef> = {
+const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId>, WeaponDef> = {
   howitzer: {
     id: 'howitzer',
     name: '火球',
@@ -688,7 +705,92 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   },
 };
 
-export const WEAPONS: Record<WeaponId, WeaponDef> = { ...CORE, ...SIGNATURE, ...STATUS, ...SWORD, ...CLASS_KIT, ...UNIQUE };
+/** 新しい仕組みのわざ（吹き飛ばし・引き寄せ・入れ替わり・影渡り・反撃・盾・残る場・吸命。DECISIONS 134） */
+type MechanicId = 'wind_arrow' | 'flame_wave' | 'dark_vortex' | 'swap_blade' | 'shadow_step' | 'counter_stance' | 'gold_shield' | 'fire_field' | 'sakura_field' | 'blizzard' | 'life_drain';
+const MECHANICS: Record<MechanicId, WeaponDef> = {
+  wind_arrow: {
+    id: 'wind_arrow', name: '疾風の矢', short: 'GALE',
+    description: '風をまとった矢。当たった敵を大きく吹き飛ばす。崖の近くの敵は落ちることも。',
+    delayKey: 'pierceShot', behavior: 'standard', muzzleSpeed: 540, mass: 1, gravityScale: 1, windFactor: 0.6,
+    warhead: { damage: 190, blastRadius: 26, craterRadius: 10, craterShape: 'circle', rockPower: 0.3, knockback: 150 },
+    fx: { color: 0xb0ffd8, trailColor: 0x60e0a0, explosionScale: 0.9, shake: 5 },
+  },
+  flame_wave: {
+    id: 'flame_wave', name: '紅蓮の薙ぎ払い', short: 'FLAME WAVE',
+    description: '剣を振って炎の衝撃波を飛ばす。近くの敵を焼き、まとめて吹き飛ばす。遠くへは届きにくい。',
+    delayKey: 'bounceShot', behavior: 'standard', muzzleSpeed: 380, mass: 1, gravityScale: 1.3, windFactor: 0.2,
+    warhead: { damage: 170, blastRadius: 44, craterRadius: 14, craterShape: 'circle', rockPower: 0.4, knockback: 190 },
+    fx: { color: 0xff7040, trailColor: 0xffb060, explosionScale: 1.2, shake: 8 },
+  },
+  dark_vortex: {
+    id: 'dark_vortex', name: '闇の渦', short: 'VORTEX',
+    description: '闇の渦を生む魔弾。弾けた所へ、周りの敵を引き寄せる。敵を一か所に集めてまとめて狙える。',
+    delayKey: 'thunderShot', behavior: 'standard', muzzleSpeed: 500, mass: 1, gravityScale: 1, windFactor: 0.9,
+    warhead: { damage: 190, blastRadius: 40, craterRadius: 10, craterShape: 'circle', rockPower: 0.3, pull: { radius: 150, strength: 150 } },
+    fx: { color: 0x8040c0, trailColor: 0x40206a, explosionScale: 1.2, shake: 6 },
+  },
+  swap_blade: {
+    id: 'swap_blade', name: '入れ替わりの刃', short: 'SWAP',
+    description: 'ほぼ真っ直ぐ飛ぶ短剣。直撃した敵と自分の居場所を入れ替える（ボスは不可）。',
+    delayKey: 'pierceShot', behavior: 'standard', muzzleSpeed: 900, mass: 1, gravityScale: 0.3, windFactor: 0,
+    swap: true,
+    warhead: { damage: 170, blastRadius: 16, craterRadius: 8, craterShape: 'circle', rockPower: 0.3 },
+    fx: { color: 0xffe0a0, trailColor: 0xffffff, explosionScale: 0.6, shake: 4 },
+  },
+  shadow_step: {
+    id: 'shadow_step', name: '影渡りの矢', short: 'SHADOW STEP',
+    description: '影に溶ける矢。着いた所へ自分が一瞬で移る。高台や敵の背後へ回り込める。',
+    delayKey: 'bounceShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 1,
+    blink: true,
+    warhead: { damage: 120, blastRadius: 22, craterRadius: 6, craterShape: 'circle', rockPower: 0.2 },
+    fx: { color: 0x7050b0, trailColor: 0x302050, explosionScale: 0.8, shake: 3 },
+  },
+  counter_stance: {
+    id: 'counter_stance', name: '反撃の構え', short: 'COUNTER',
+    description: '盾の構え（受けるダメージが減る）に加え、構えている間に攻撃してきた敵へ、受けたダメージの4割を返す。',
+    delayKey: 'moveOnly', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
+    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0 },
+    guard: { mult: 0.6, cooldown: 0.8, seconds: 4, counter: 0.4 },
+    fx: { color: 0xff6040, trailColor: 0xff9060, explosionScale: 0, shake: 0 },
+  },
+  gold_shield: {
+    id: 'gold_shield', name: '黄金の盾', short: 'GOLD SHIELD',
+    description: '黄金の霧で、範囲の仲間に盾を張る。盾はダメージを300まで肩代わりする（自分の手番2回で消える）。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.6,
+    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, shield: { radius: 90, amount: 300 } },
+    fx: { color: 0xffd860, trailColor: 0xffb020, explosionScale: 0.8, shake: 0 },
+  },
+  fire_field: {
+    id: 'fire_field', name: '火の海', short: 'FIRE FIELD',
+    description: '燃える油をまく。着いた所が3手番のあいだ燃え続け、その中で手番を始めた敵は焼かれる。',
+    delayKey: 'splitShot', behavior: 'standard', muzzleSpeed: 500, mass: 1.2, gravityScale: 1, windFactor: 0.7,
+    warhead: { damage: 110, blastRadius: 44, craterRadius: 8, craterShape: 'circle', rockPower: 0.2, zone: { kind: 'fire', radius: 64, turns: 3, amount: 110 } },
+    fx: { color: 0xff6020, trailColor: 0xffa040, explosionScale: 1.1, shake: 5 },
+  },
+  sakura_field: {
+    id: 'sakura_field', name: '桜の結界', short: 'SAKURA FIELD',
+    description: '桜の結界を張る。3手番のあいだ、その中で手番を始めた仲間はHPが少し回復し、守りの羽（次に受けるダメージ -30%）を得る。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.6,
+    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, zone: { kind: 'heal', radius: 72, turns: 3, amount: 60 } },
+    fx: { color: 0xffb0d0, trailColor: 0xff80b0, explosionScale: 0.8, shake: 0 },
+  },
+  blizzard: {
+    id: 'blizzard', name: '吹雪', short: 'BLIZZARD',
+    description: '吹雪を呼ぶ。2手番のあいだ吹き荒れ、その中で手番を始めた敵は凍えてダメージを受け、歩ける距離が半分になる。',
+    delayKey: 'splitShot', behavior: 'standard', muzzleSpeed: 500, mass: 1, gravityScale: 1, windFactor: 1,
+    warhead: { damage: 100, blastRadius: 40, craterRadius: 6, craterShape: 'circle', rockPower: 0.1, zone: { kind: 'frost', radius: 76, turns: 2, amount: 70 } },
+    fx: { color: 0xc0f0ff, trailColor: 0x80d0ff, explosionScale: 1, shake: 3 },
+  },
+  life_drain: {
+    id: 'life_drain', name: '吸命の光', short: 'DRAIN',
+    description: '黄昏の光で敵の命を吸う。与えたダメージの半分だけ自分のHPが回復する。',
+    delayKey: 'pierceShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.8,
+    warhead: { damage: 210, blastRadius: 30, craterRadius: 10, craterShape: 'circle', rockPower: 0.3, drain: 0.5 },
+    fx: { color: 0xd080ff, trailColor: 0x8040c0, explosionScale: 0.9, shake: 4 },
+  },
+};
+
+export const WEAPONS: Record<WeaponId, WeaponDef> = { ...CORE, ...SIGNATURE, ...STATUS, ...SWORD, ...CLASS_KIT, ...UNIQUE, ...MECHANICS };
 /** 弾を撃たないわざ（跳躍・斬撃） */
 export const isSwordMove = (w: WeaponDef) => !!(w.leap || w.melee || w.guard);
 
