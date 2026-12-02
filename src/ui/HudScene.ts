@@ -60,6 +60,8 @@ interface FloatText {
   wy: number;
   life: number;
   max: number;
+  /** 重なりを避けるための上ずらし（画面のドット） */
+  dy: number;
 }
 
 export class HudScene extends Phaser.Scene {
@@ -1199,14 +1201,23 @@ export class HudScene extends Phaser.Scene {
       const p = pop.shift()!;
       const t = textJP(this, 0, 0, p.text, p.big ? 30 : 18, p.color).setOrigin(0.5).setDepth(90);
       t.setStroke('#1a0e06', 5);
-      this.floats.push({ t, wx: p.x, wy: p.y, life: 0, max: p.big ? 1.6 : 1.1 });
+      // 同じ所にまだ浮いている文字があれば、上へずらして重ならないように
+      // （近くの文字の今の高さを見て、空いている高さまで上へずらす）
+      const h = p.big ? 30 : 22;
+      const zoom = this.bs.cameras.main.zoom;
+      const occupied = this.floats
+        .filter((f) => Math.abs(f.wx - p.x) < 60 && Math.abs(f.wy - p.y) < 30)
+        .map((f) => -(f.life / f.max) * 40 + f.dy + (f.wy - p.y) * zoom);
+      let dy = 0;
+      for (let tries = 0; tries < 8 && occupied.some((y) => Math.abs(y - dy) < h); tries++) dy -= h;
+      this.floats.push({ t, wx: p.x, wy: p.y, life: 0, max: p.big ? 1.6 : 1.1, dy });
     }
     for (let i = this.floats.length - 1; i >= 0; i--) {
       const f = this.floats[i];
       f.life += dt;
       const s = this.worldToScreen(f.wx, f.wy);
       const k = f.life / f.max;
-      f.t.setPosition(Phaser.Math.Clamp(s.x, 110, 1170), Phaser.Math.Clamp(s.y - k * 40, 130, PANEL_Y - 20));
+      f.t.setPosition(Phaser.Math.Clamp(s.x, 110, 1170), Phaser.Math.Clamp(s.y - k * 40 + f.dy, 130, PANEL_Y - 20));
       f.t.setAlpha(k < 0.75 ? 1 : 1 - (k - 0.75) / 0.25);
       f.t.setScale(f.life < 0.1 ? 1.6 - f.life * 6 : 1);
       if (f.life >= f.max) {

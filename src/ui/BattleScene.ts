@@ -687,9 +687,9 @@ export class BattleScene extends Phaser.Scene {
     // 地面に広がる光の楕円（脈打つ）
     const draw = (k: number) => {
       g.clear();
-      g.fillStyle(color, 0.16 + 0.08 * k);
+      g.fillStyle(color, 0.24 + 0.1 * k);
       g.fillEllipse(x, y + 2, r * 2, r * 0.7);
-      g.lineStyle(2, color, 0.55 + 0.25 * k);
+      g.lineStyle(3, color, 0.6 + 0.3 * k);
       g.strokeEllipse(x, y + 2, r * 2, r * 0.7);
     };
     draw(0);
