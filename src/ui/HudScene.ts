@@ -26,6 +26,8 @@ const MINI_H = 80;
 /** 画面上のスティックの受け付け範囲（戦場の左下＝歩く、右下＝視点） */
 const PAD_ZONE = { x: 0, y: 330, w: 340, h: 256 };
 const JOG_ZONE = { x: 1280 - 300, y: 240, w: 300, h: 300 };
+/** わざのボタン：1つめの中心・間隔・幅（「跳ぶ」「放つ」を外したぶん広く） */
+const WBTN = { x0: 130, step: 240, w: 232 };
 /** つまみの倒せる半径・歩き出すしきい値・上へはじいて跳ぶしきい値 */
 const STICK_R = 70;
 const STICK_DEAD = 16;
@@ -259,7 +261,7 @@ export class HudScene extends Phaser.Scene {
     this.buildWeaponButtons(player);
     // フック・待機（右手側）。「跳ぶ」「放つ」のボタンは無い：跳ぶ＝左下のパッドを上へはじく、放つ＝右下のスキルパッドを引いて離す
     // （構える・斬る・刺すのように狙いの要らないわざは、選んでいるわざのボタンをもう一度押す。PC は Space）
-    this.hookBtn = mkBtn(650, by, 120, 100, 'フック', () => this.bs.cmdHookMode(), { size: 20, sub: '右パッド', accent: 0xd8c8a0, icon: actionIcon('hook') });
+    this.hookBtn = mkBtn(840, by, 150, 100, 'フック', () => this.bs.cmdHookMode(), { size: 20, sub: '右パッド', accent: 0xd8c8a0, icon: actionIcon('hook') });
     this.hookBtn.setName('hook');
     mkBtn(1150, by, 228, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim, icon: actionIcon(rt ? 'swap' : 'end') }).setName('end-turn');
     this.bs.events.on('aimCancel', () => this.flash('狙いを取り消しました'));
@@ -349,7 +351,7 @@ export class HudScene extends Phaser.Scene {
       // ターン制：クールダウン（0＝毎回使える）。リアルタイム：秒のクールタイム
       const cd = b.turnCooldown(w);
       const cdText = this.bs.realtime ? `${b.weaponCooldown(t, w).toFixed(1)}秒` : cd === 0 ? '毎回使える' : `クール${cd}`;
-      const btn = this.mkBtn(100 + i * 180, by, 172, 100, weaponLabel(b.defOf(t), wid, w.name), () => this.pressWeapon(i, wid), {
+      const btn = this.mkBtn(WBTN.x0 + i * WBTN.step, by, WBTN.w, 100, weaponLabel(b.defOf(t), wid, w.name), () => this.pressWeapon(i, wid), {
         size: 21,
         // アイコン付きは文字の場所が狭いので短く
         sub: weaponIcon(b.defOf(t), wid)
@@ -515,7 +517,7 @@ export class HudScene extends Phaser.Scene {
       // リアルタイム：開始の合図と操作の説明だけ
       if (t.team === PLAYER_TEAM && this.weaponsFor !== t.id) this.buildWeaponButtons(t);
       this.banner('戦闘開始！', COLORS.yellow, false);
-      const tip = '左下のパッドで歩く・上へはじいて跳ぶ／右下のスキルパッドを引っぱって離すと発動／画面スワイプで視点';
+      const tip = '左下のパッドで歩く・上へはじいて跳ぶ／右下のスキルパッドを引いて狙い、タップで放つ／画面スワイプで視点';
       const hint = textJP(this, 640, 170, tip, 18, COLORS.text).setOrigin(0.5).setDepth(100).setStroke('#1a0e06', 5);
       this.tweens.add({ targets: hint, alpha: 0, delay: 4200, duration: 600, onComplete: () => hint.destroy() });
       return;
@@ -553,7 +555,7 @@ export class HudScene extends Phaser.Scene {
         show: () => near && this.bs.lookAt(near.x, near.y - 40),
       },
       {
-        text: '右下の「スキル」パッドを引っぱると、点線で弾の飛ぶ向きが出る。\n引く向きが角度、引く長さが強さ。指を離すと放つ（真ん中へ戻して離すと取り消し）。',
+        text: '右下の「スキル」パッドを引っぱると、点線で弾の飛ぶ向きが出る。\n引く向きが角度、引く長さが強さ。離すと狙いが決まり、パッドをタップすると放つ（引き直せば狙い直し）。',
         point: { x: 1130, y: 388, r: 88 },
         show: () => (this.bs.manualPan = null),
       },
@@ -884,8 +886,14 @@ export class HudScene extends Phaser.Scene {
 
   private jogTapAt = 0;
   private stickEnd(st: Stick) {
-    // 右のパッドを短く触って離しただけ（ほぼ動かさない）：その下に敵がいればターゲット指定
+    // 右のパッドを短く触って離しただけ（ほぼ動かさない）：狙いが決まっていれば放つ。そうでなければ、その下に敵がいればターゲット指定
     if (st === this.jog && !this.padAction && Math.hypot(st.kx - st.bx, st.ky - st.by) < 12 && this.time.now - this.jogTapAt < 350) {
+      if (this.bs.aimReady) {
+        this.bs.drawEnd(false, true);
+        this.bs.fireReady();
+        Object.assign(st, newStick());
+        return;
+      }
       if (this.bs.tapTarget(st.ox, st.oy)) {
         this.bs.drawEnd(false, true);
         Object.assign(st, newStick());
@@ -1000,6 +1008,18 @@ export class HudScene extends Phaser.Scene {
     g.fillStyle(0xffffff, 0.35 * a);
     g.fillEllipse(kx - 8, ky - 16, 30, 14);
     this.padLabels[walk ? 0 : 1].setPosition(cx, cy + STICK_R + 18).setAlpha(Math.min(1, a * 1.6));
+    // 狙いを決めたあと（ターン制）：スキルパッドが赤く光り「タップで放つ」
+    if (!walk) {
+      const ready = this.bs.aimReady && this.bs.isPlayerTurn && !active;
+      this.padLabels[1].setText(ready ? 'タップで放つ' : 'スキル').setColor(css(ready ? 0xff9a80 : COLORS.text));
+      if (ready) {
+        const pulse = 0.6 + 0.4 * Math.sin(this.time.now / 160);
+        g.fillStyle(0xd83a30, 0.35 * pulse);
+        g.fillCircle(cx, cy, R);
+        g.lineStyle(5, 0xff7060, 0.9 * pulse);
+        g.strokeCircle(cx, cy, R + 4);
+      }
+    }
     // 歩ける残り（足あと）
     if (walk) {
       const b = this.bs.battle;
@@ -1174,10 +1194,10 @@ export class HudScene extends Phaser.Scene {
           if (left <= 0) return;
           const total = Math.max(0.01, b.weaponCooldown(a, WEAPONS[w]));
           const k = Math.min(1, left / total);
-          const bx = 100 + i * 180 - 86;
+          const bx = WBTN.x0 + i * WBTN.step - WBTN.w / 2;
           const byy = PANEL_Y + 68 - 50;
           g.fillStyle(0x0e0804, 0.62);
-          g.fillRect(bx + 4, byy + 4 + (100 - 8) * (1 - k), 172 - 8, (100 - 8) * k);
+          g.fillRect(bx + 4, byy + 4 + (100 - 8) * (1 - k), WBTN.w - 8, (100 - 8) * k);
         });
       }
       // 引っぱり照準：弦（引いた位置から押した位置へ）と、角度・強さ

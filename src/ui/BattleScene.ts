@@ -364,7 +364,7 @@ export class BattleScene extends Phaser.Scene {
     const a = this.battle.active;
     if (!this.isPlayerTurn || !a) return;
     const id = this.battle.defOf(a).weapons[i];
-    if (id) this.battle.apply({ type: 'weapon', weaponId: id });
+    if (id && this.battle.apply({ type: 'weapon', weaponId: id }) && id !== a.weaponId) this.aimReady = false;
   }
   /**
    * 引っぱり照準（UI側の状態）。画面を後ろへ引っぱると、引いた向きの反対へ・引いた長さの強さで狙い、離すと放つ。
@@ -376,8 +376,23 @@ export class BattleScene extends Phaser.Scene {
   /** これより短い引っぱりで離すと、放たずに取り消す */
   static readonly DRAW_CANCEL_PX = 26;
 
+  /**
+   * ターン制：引いて離すと狙いが決まるだけ（すぐには放たない）。右下のスキルパッドをタップすると放つ（誤って放たないように）。
+   * 引き直せば狙いを変えられ、放たずにほかの操作をすれば撃たない。リアルタイム戦闘は今までどおり離すと放つ。
+   */
+  aimReady = false;
+  /** 決めた狙いで放つ（パッドのタップ・Space） */
+  fireReady(): boolean {
+    if (!this.aimReady || !this.isPlayerTurn) return false;
+    this.aimReady = false;
+    this.applyAimAssist();
+    this.cmdFire();
+    return true;
+  }
+
   drawStart(x: number, y: number) {
     if (!this.isPlayerTurn || !this.battle.active?.grounded) return false;
+    // （決めた狙いは、引き直して離したときに置き換わる。短く触れただけなら残る＝タップで放てる）
     this.frameTarget();
     this.cmdMove(0);
     const a = this.battle.active!;
@@ -421,11 +436,18 @@ export class BattleScene extends Phaser.Scene {
     const before = this.aimBefore;
     this.aimBefore = null;
     if (fire && this.isPlayerTurn && Math.hypot(d.sx - d.x, d.sy - d.y) >= BattleScene.DRAW_CANCEL_PX) {
+      // ターン制：狙いを決めるだけ（パッドをタップで放つ）。リアルタイム：離すと放つ
+      if (!this.battle.realtime) {
+        this.aimReady = true;
+        this.events.emit('aimReady');
+        return;
+      }
       this.applyAimAssist();
       this.cmdFire();
       return;
     }
-    // 取り消し：向き・角度・強さを引っぱる前に戻す
+    // 取り消し：向き・角度・強さを引っぱる前に戻す（引いて中心へ戻して離した＝決めていた狙いも取り消す）
+    if (fire) this.aimReady = false;
     const a = this.battle.active;
     if (before && a && this.isPlayerTurn) {
       if (a.facing !== before.facing) this.battle.apply({ type: 'face', facing: before.facing });
@@ -483,6 +505,7 @@ export class BattleScene extends Phaser.Scene {
 
   /** 「放つ」ボタン・Spaceキー：今の狙いのまま放つ */
   firePress() {
+    if (this.fireReady()) return;
     this.cmdFire();
   }
   fireRelease() {
@@ -491,6 +514,7 @@ export class BattleScene extends Phaser.Scene {
 
   cmdFire() {
     if (!this.isPlayerTurn) return;
+    this.aimReady = false;
     audio.moveHum(false);
     this.battle.apply({ type: 'move', dir: 0 });
     this.battle.apply({ type: 'fire' });
@@ -1139,7 +1163,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     // 待機中は何も描かない（狙いの線は引っぱっている間だけ）
-    if (!this.aiming && !full) return;
+    if (!this.aiming && !this.aimReady && !full) return;
     const key = `${a.x.toFixed(1)}|${a.y}|${a.angle}|${a.power}|${a.weaponId}|${a.facing}|${this.battle.wind}|${this.terrainVersion}`;
     if (key !== this.predictionKey) {
       this.predictionKey = key;
@@ -1358,6 +1382,7 @@ export class BattleScene extends Phaser.Scene {
         if (Math.abs(this.zoomLevel - this.userZoom) > 0.001) this.setZoom(this.userZoom, false, true);
         this.hookMode = false;
         this.jumpMode = false;
+        this.aimReady = false;
         audio.turn(t.controller === 'human');
         if (t.controller !== 'human') this.ai.begin(t.id);
         this.events.emit('turnStart', e);

@@ -97,7 +97,7 @@ export class TitleScene extends Phaser.Scene {
     textJP(this, 1270, 712, 'Phase 1 試作版 v0.3', 13, COLORS.dim).setOrigin(1, 1);
     textPX(this, 1262, 18, `${save.coins}`, 18, COLORS.yellow).setOrigin(1, 0);
     textJP(this, 1262, 48, '所持金貨', 15, COLORS.dim).setOrigin(1, 0);
-    textJP(this, 10, 712, '右下のスキルパッドを引っぱって離すと発動・画面スワイプで視点 ／ PC: ←→歩く ↑↓角度 Q/E強さ 1-3わざ Space放つ', 15, COLORS.dim).setOrigin(0, 1);
+    textJP(this, 10, 712, '右下のスキルパッドを引いて狙い、タップで放つ・画面スワイプで視点 ／ PC: ←→歩く ↑↓角度 Q/E強さ 1-3わざ Space放つ', 15, COLORS.dim).setOrigin(0, 1);
 
     this.input.once('pointerdown', () => {
       audio.resume();
