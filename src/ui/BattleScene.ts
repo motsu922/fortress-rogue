@@ -9,6 +9,7 @@ import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/typ
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
 import { BOSS_STAGE, STAGES, getStage } from '../data/stages';
 import { bgmForStage } from '../data/bgm';
+import { linkFor, linkShort } from '../data/links';
 import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS } from '../data/tanks';
 import { ENEMY_DAMAGE } from '../data/difficulty';
 import { unitById } from '../meta/collection';
@@ -97,6 +98,8 @@ export class BattleScene extends Phaser.Scene {
   private predictionLinks: number[] = [];
   /** 連鎖する味方の頭の上の印（画像） */
   private linkMarks = new Map<number, Phaser.GameObjects.Image>();
+  /** 連鎖する味方の頭の上の名前とひとこと */
+  private linkLabels = new Map<number, Phaser.GameObjects.Text>();
   terrainVersion = 0;
   /** HUDへ渡す演出イベント */
   readonly popups: Popup[] = [];
@@ -118,6 +121,7 @@ export class BattleScene extends Phaser.Scene {
     this.kegViews.clear();
     this.counterShownAt.clear();
     this.linkMarks.clear();
+    this.linkLabels.clear();
     // 落ちた装備も戦闘ごと（新しい配列にする。前の戦闘の分を結果画面がもう一度受け取らないように）
     this.drops = [];
     this.acc = 0;
@@ -584,7 +588,16 @@ export class BattleScene extends Phaser.Scene {
       const h = b.defOf(t).hitbox;
       return Math.abs(p.x - t.x) <= h.w / 2 + pad && p.y <= t.y + pad && p.y >= t.y - h.h - pad;
     });
-    if (!hit) return false;
+    if (!hit) {
+      // 味方をタップ：その味方の連鎖を見せる
+      const ally = b.tanks.find((t) => {
+        if (!t.alive || t.team !== (me?.team ?? PLAYER_TEAM)) return false;
+        const h = b.defOf(t).hitbox;
+        return Math.abs(p.x - t.x) <= h.w / 2 + pad && p.y <= t.y + pad && p.y >= t.y - h.h - pad;
+      });
+      if (ally) this.events.emit('linkInfo', ally.id);
+      return false;
+    }
     this.targetId = this.targetId === hit.id ? null : hit.id;
     audio.select();
     return true;
@@ -1073,6 +1086,7 @@ export class BattleScene extends Phaser.Scene {
     }
     // 連鎖の印はいったん隠す（狙いの線を描くときに、連鎖する味方の分だけまた出す）
     for (const m of this.linkMarks.values()) m.setVisible(false);
+    for (const l of this.linkLabels.values()) l.setVisible(false);
     const a = this.battle.active;
     if (!a || !this.isPlayerTurn) return;
     // 前回の軌道と着弾点（飛び道具で狙っている間・構えている間）
@@ -1153,6 +1167,17 @@ export class BattleScene extends Phaser.Scene {
         let m = this.linkMarks.get(id);
         if (!m) this.linkMarks.set(id, (m = this.add.image(0, 0, 'link_mark').setDepth(58)));
         m.setPosition(t.x, cy - 2 + Math.sin(this.time.now / 220) * 1.5).setDisplaySize(26, 26).setAlpha(pulse).setVisible(true);
+        // 名前とひとこと（例「騎士の加護　威力+30%」）
+        const def = this.battle.defOf(t);
+        const lk = linkFor(def.id, def.base);
+        if (lk) {
+          let lb = this.linkLabels.get(id);
+          if (!lb) {
+            lb = this.add.text(0, 0, `${lk.name}　${linkShort(lk)}`, { fontFamily: FONT_JP, fontSize: '10px', color: '#7affc8' }).setOrigin(0.5, 1).setResolution(4).setStroke('#120a10', 3).setDepth(59);
+            this.linkLabels.set(id, lb);
+          }
+          lb.setPosition(t.x, cy - 16).setVisible(true);
+        }
       } else {
         g.lineStyle(1.8 * px, 0x7affc8, 1);
         g.strokeCircle(t.x - 4, cy, 5);

@@ -11,6 +11,7 @@ import { skillStats } from './skillInfo';
 import { actionIcon, weaponIcon } from '../data/icons';
 import { PROGRESSION } from '../meta/progression';
 import { PILOTS } from '../data/pilots';
+import { linkFor, linkIconKey, linkShort, linkText } from '../data/links';
 import { fitIcon, setUnitTexture, tankTextureKey, UNIT_SCALE } from '../rendering/sprites';
 import type { BattleScene } from './BattleScene';
 import { services } from './services';
@@ -99,6 +100,7 @@ export class HudScene extends Phaser.Scene {
     this.controls = [];
     this.weaponBtns = [];
     this.floats = [];
+    this.linkInfo = null;
     this.miniVersion = -1;
     this.pauseLayer = null;
     this.offscreen = [];
@@ -265,6 +267,8 @@ export class HudScene extends Phaser.Scene {
     this.fire.setName('fire');
     mkBtn(1150, by, 228, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim, icon: actionIcon(rt ? 'swap' : 'end') }).setName('end-turn');
     this.bs.events.on('aimCancel', () => this.flash('狙いを取り消しました'));
+    // 味方をタップ・味方の札の鎖の印を押す：その味方の連鎖を見せる
+    this.bs.events.on('linkInfo', (id: number) => this.showLinkInfo(id));
     this.bs.events.on('focus', (id: number) => {
       const t = this.bs.battle.tanks[id];
       this.buildWeaponButtons(t);
@@ -422,6 +426,22 @@ export class HudScene extends Phaser.Scene {
     const name = textJP(this, x + (big ? 46 : 26), y + (big ? 2 : Math.max(0, h / 2 - 9)), label, big ? 16 : 14, TEAM_NAME[ci]).setStroke('#1a0e06', 3);
     const hp = textJP(this, x + w, y + (big ? 4 : Math.max(0, h / 2 - 9)), '', big ? 14 : 13, COLORS.text).setOrigin(1, 0).setStroke('#1a0e06', 3);
     this.cards.push({ name, hp, icon, x, y, w, h, tank: t });
+    // 味方の札：名前の後ろに鎖の印（押すとその味方の連鎖の説明）
+    if (t.team === PLAYER_TEAM && linkFor(def.id, def.base) && this.textures.exists('link_mark')) {
+      const sz = big ? 20 : 15;
+      const lx = name.x + name.width + 4 + sz / 2;
+      const ly = name.y + name.height / 2;
+      this.add
+        .image(lx, ly, 'link_mark')
+        .setDisplaySize(sz, sz)
+        .setDepth(6)
+        .setInteractive({ useHandCursor: true })
+        .setName(`link-${t.id}`)
+        .on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
+          ev.stopPropagation();
+          this.showLinkInfo(t.id);
+        });
+    }
     // リアルタイム：味方のカードを押すとそのキャラクターに切り替え
     if (this.bs.realtime && t.team === PLAYER_TEAM) {
       this.add
@@ -430,6 +450,46 @@ export class HudScene extends Phaser.Scene {
         .setName(`ally-${t.id}`)
         .on('pointerdown', () => this.bs.cmdFocus(t.id));
     }
+  }
+
+  /** 連鎖の説明の札（味方をタップしたとき。4秒で消える） */
+  private linkInfo: Phaser.GameObjects.Container | null = null;
+  showLinkInfo(id: number) {
+    const t = this.bs.battle.tanks[id];
+    if (!t) return;
+    const def = this.bs.battle.defOf(t);
+    const lk = linkFor(def.id, def.base);
+    if (!lk) return;
+    this.linkInfo?.destroy();
+    const w = 640;
+    const h = 92;
+    const x = 640 - w / 2;
+    const y = 150;
+    const c = this.add.container(0, 0).setDepth(40);
+    const g = this.add.graphics();
+    gradientRect(g, x, y, w, h, 0x163028, 0x0c1612, 0.94, 12);
+    g.lineStyle(2, 0x7affc8, 0.9);
+    g.strokeRoundedRect(x, y, w, h, 12);
+    c.add(g);
+    const ik = linkIconKey(lk.kind);
+    const icon = this.textures.exists(ik) ? ik : this.textures.exists('link_mark') ? 'link_mark' : null;
+    if (icon) c.add(this.add.image(x + 46, y + h / 2, icon).setDisplaySize(60, 60));
+    const tx = x + (icon ? 86 : 20);
+    c.add(textJP(this, tx, y + 10, `${TANKS[t.defId].name}の連鎖【${lk.name}】`, 19, 0x7affc8).setStroke('#0c1612', 3));
+    c.add(textJP(this, tx, y + 38, linkText(lk), 15, COLORS.text, { wordWrap: { width: w - (tx - x) - 16, useAdvancedWrap: true }, lineSpacing: 2 }));
+    c.add(textJP(this, x + w - 12, y + h - 22, `このキャラを通り抜けた味方の弾に乗る　${linkShort(lk)}`, 12, COLORS.dim).setOrigin(1, 0));
+    const zone = this.add.zone(640, y + h / 2, w, h).setInteractive().setName('link-info');
+    zone.on('pointerdown', () => close());
+    c.add(zone);
+    c.setAlpha(0);
+    this.tweens.add({ targets: c, alpha: 1, duration: 140 });
+    const close = () => {
+      if (this.linkInfo !== c) return;
+      this.linkInfo = null;
+      this.tweens.add({ targets: c, alpha: 0, duration: 200, onComplete: () => c.destroy() });
+    };
+    this.time.delayedCall(4200, close);
+    this.linkInfo = c;
   }
 
   private jumpBtn!: NeonButton;

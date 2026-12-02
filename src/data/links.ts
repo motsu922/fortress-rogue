@@ -85,6 +85,31 @@ export function linkFor(id: string, base?: string): LinkDef | undefined {
 }
 
 /** 連鎖の説明（キャラ詳細などに出す） */
+/** 連鎖のひとこと（戦闘中に頭の上へ出す短い説明。複合効果は「＋」でつなぐ） */
+export function linkShort(l: LinkDef): string {
+  const one = (p: { kind: LinkKind; value: number }): string => {
+    switch (p.kind) {
+      case 'power': return `威力+${Math.round(p.value * 100)}%`;
+      case 'blast': return '爆発↑';
+      case 'poison': return '毒';
+      case 'snare': return '足止め';
+      case 'vuln': return '弱点の印';
+      case 'knockback': return '吹き飛ばし';
+      case 'drain': return '吸命';
+      case 'fire': return '火の海';
+      case 'frost': return '吹雪';
+      case 'chain': return '雷の連鎖';
+      case 'heal': return '回復';
+      case 'pull': return '引き寄せ';
+      case 'size': return '弾が大きく';
+      case 'homing': return '追尾';
+      case 'scatter': return `散弾×${p.value}`;
+      case 'pierce': return `貫通×${p.value}`;
+    }
+  };
+  return linkParts(l).map(one).join('＋');
+}
+
 /** 連鎖の説明（複合効果は「＋」でつなぐ） */
 export function linkText(l: LinkDef): string {
   return linkParts(l).map((p) => partText(p)).join('＋');

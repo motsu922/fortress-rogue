@@ -677,3 +677,24 @@ test('戦闘を始め直すと、前の戦闘の軌道・落ちた装備・場�
   });
   expect(left).toEqual({ shots: 0, drops: 0, zones: 0 });
 });
+
+test('連鎖：味方の札の鎖の印を押すと、その味方の連鎖の説明が出る', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/?speed=2');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await page.evaluate(() => {
+    const g = (window as unknown as { __game: any }).__game;
+    g.scene.stop('Title');
+    g.scene.start('Battle', { config: { mode: 'vsAi', team: [{ tankId: 'storm', pilotId: null }, { tankId: 'guardian', pilotId: null }, { tankId: 'vulcan', pilotId: null }], allyControl: 'all', difficulty: 'normal', formation: '3', enemyCount: 3, stageId: 'meadow', seed: 4 } });
+  });
+  await page.waitForFunction(() => (window as unknown as { __game: any }).__game.scene.getScene('Hud')?.children?.list?.some((c: any) => c.name === 'link-1'));
+  const icon = await page.evaluate(() => {
+    const h = (window as unknown as { __game: any }).__game.scene.getScene('Hud');
+    const o = h.children.list.find((c: any) => c.name === 'link-1');
+    return { x: o.x, y: o.y };
+  });
+  const box = (await page.locator('#game canvas').boundingBox())!;
+  await page.mouse.click(box.x + (icon.x / 1280) * box.width, box.y + (icon.y / 720) * box.height);
+  await expect.poll(() => page.evaluate(() => !!(window as unknown as { __game: any }).__game.scene.getScene('Hud').linkInfo)).toBe(true);
+  await page.screenshot({ path: 'e2e/screenshots/link-info.png' });
+});
