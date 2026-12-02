@@ -5,7 +5,10 @@
  */
 import type { WarheadDef } from './weapons';
 
-export type LinkKind = 'power' | 'blast' | 'poison' | 'snare' | 'vuln' | 'knockback' | 'drain' | 'fire' | 'frost' | 'chain' | 'heal' | 'pull';
+export const LINK_KINDS = ['power', 'blast', 'poison', 'snare', 'vuln', 'knockback', 'drain', 'fire', 'frost', 'chain', 'heal', 'pull'] as const;
+export type LinkKind = (typeof LINK_KINDS)[number];
+/** 効果ごとのアイコンのテクスチャキー（public/sprites/icons/icon_link_{kind}.png） */
+export const linkIconKey = (k: LinkKind) => `icon_link_${k}`;
 
 export interface LinkDef {
   /** 連鎖の名前（画面に出る） */

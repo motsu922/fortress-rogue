@@ -6,7 +6,7 @@ import { LIMIT_BREAK_MAX, effectiveTankDef, gearKeyActive } from '../combat/load
 import type { BattleMode, Difficulty } from '../core/types';
 import { PILOTS, PILOT_LIST } from '../data/pilots';
 import { EASY_STAGES, NORMAL_STAGES, STAGES } from '../data/stages';
-import { linkFor, linkText } from '../data/links';
+import { linkFor, linkIconKey, linkText } from '../data/links';
 import { TANKS, TANK_LIST, weaponLabel } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
@@ -382,7 +382,9 @@ export class SelectScene extends Phaser.Scene {
     // 連鎖：味方の弾がこのキャラを通り抜けると乗る効果
     const lk = linkFor(tank.id, tank.base);
     if (lk) {
-      c.add(textJP(this, rx, y + 392, `連鎖【${lk.name}】`, 17, 0x7affc8));
+      const ik = linkIconKey(lk.kind);
+      if (this.textures.exists(ik)) c.add(this.add.image(rx + 12, y + 403, ik).setDisplaySize(26, 26));
+      c.add(textJP(this, rx + (this.textures.exists(ik) ? 30 : 0), y + 392, `連鎖【${lk.name}】`, 17, 0x7affc8));
       c.add(textJP(this, rx, y + 416, linkText(lk), 14, COLORS.dim, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 2 }));
     }
     // 覚醒（融合）

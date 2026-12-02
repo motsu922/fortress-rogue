@@ -3157,6 +3157,16 @@
       "anchorY": 0.9935,
       "contentWidth": 135,
       "ground": true
+    },
+    "link": {
+      "file": "fx_link.png",
+      "frameWidth": 180,
+      "frameHeight": 206,
+      "frames": 8,
+      "fps": 18,
+      "anchorY": 0.4976,
+      "contentWidth": 178,
+      "ground": false
     }
   }
 }

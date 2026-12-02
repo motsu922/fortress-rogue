@@ -94,6 +94,8 @@ export class BattleScene extends Phaser.Scene {
   private predictionPaths: { x: number; y: number }[][] = [];
   /** 狙いの線が通り抜けて連鎖する味方 */
   private predictionLinks: number[] = [];
+  /** 連鎖する味方の頭の上の印（画像） */
+  private linkMarks = new Map<number, Phaser.GameObjects.Image>();
   terrainVersion = 0;
   /** HUDへ渡す演出イベント */
   readonly popups: Popup[] = [];
@@ -114,6 +116,7 @@ export class BattleScene extends Phaser.Scene {
     this.zoneViews.clear();
     this.kegViews.clear();
     this.counterShownAt.clear();
+    this.linkMarks.clear();
     // 落ちた装備も戦闘ごと（新しい配列にする。前の戦闘の分を結果画面がもう一度受け取らないように）
     this.drops = [];
     this.acc = 0;
@@ -1066,6 +1069,8 @@ export class BattleScene extends Phaser.Scene {
         g.fillCircle(cx, cy, 2 * px * 1.5);
       }
     }
+    // 連鎖の印はいったん隠す（狙いの線を描くときに、連鎖する味方の分だけまた出す）
+    for (const m of this.linkMarks.values()) m.setVisible(false);
     const a = this.battle.active;
     if (!a || !this.isPlayerTurn) return;
     // 前回の軌道と着弾点（飛び道具で狙っている間・構えている間）
@@ -1142,12 +1147,15 @@ export class BattleScene extends Phaser.Scene {
       g.lineStyle(2.5 * px, 0x7affc8, 0.9 * pulse);
       g.strokeEllipse(t.x, t.y - h / 2, 30, h + 14);
       const cy = t.y - h - 16;
-      g.lineStyle(2.5 * px, 0x1a0e08, 0.8);
-      g.strokeCircle(t.x - 4, cy, 5);
-      g.strokeCircle(t.x + 4, cy, 5);
-      g.lineStyle(1.8 * px, 0x7affc8, 1);
-      g.strokeCircle(t.x - 4, cy, 5);
-      g.strokeCircle(t.x + 4, cy, 5);
+      if (this.textures.exists('link_mark')) {
+        let m = this.linkMarks.get(id);
+        if (!m) this.linkMarks.set(id, (m = this.add.image(0, 0, 'link_mark').setDepth(58)));
+        m.setPosition(t.x, cy - 2 + Math.sin(this.time.now / 220) * 1.5).setDisplaySize(26, 26).setAlpha(pulse).setVisible(true);
+      } else {
+        g.lineStyle(1.8 * px, 0x7affc8, 1);
+        g.strokeCircle(t.x - 4, cy, 5);
+        g.strokeCircle(t.x + 4, cy, 5);
+      }
     }
     for (const path of this.predictionPaths.slice(0, full ? undefined : 1)) {
       // 引っぱり中は出だしだけ（約3割）。暗い縁どりの上に、くっきりした金の破線
@@ -1517,7 +1525,9 @@ export class BattleScene extends Phaser.Scene {
         const t = this.tank(e.unitId);
         const color = 0x7affc8;
         this.popup({ x: t.x, y: t.y - 60, text: e.count > 1 ? `連鎖×${e.count}！ ${e.name}` : `連鎖！ ${e.name}`, color, big: e.count > 1 });
-        this.effects.splitBurst(t.x, t.y - 14, color);
+        const h = this.battle.defOf(t).hitbox.h;
+        if (effectSheet('link')) this.playFx('link', t.x, t.y - h / 2, e.count > 1 ? 74 : 58);
+        else this.effects.splitBurst(t.x, t.y - 14, color);
         const pv = this.projViews.get(e.projId);
         if (pv) {
           pv.glow.setTint(color);

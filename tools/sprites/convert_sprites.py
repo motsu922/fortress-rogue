@@ -1588,6 +1588,7 @@ EFFECTS = {
     'dice': {'file': 'fx2/fx_dice.png', 'ground': True, 'name': 'サイコロ'},
     # 単体で届いた高解像度版（fx3。clean_fx.py でにじみを取ったもの）
     'chain': {'file': 'fx3/fx_chain.png', 'ground': True, 'equal': True, 'name': '雷の当たり'},
+    'link': {'file': 'fx3/fx_link_split.png', 'ground': False, 'name': '連鎖'},  # split_fx_link.py で切り分け
 }
 FX_FRAMES = 8
 FX_DOWNSCALE = 0.5  # 原画を半分にする（エフェクトはなめらかな縮小・半透明のままでよい）

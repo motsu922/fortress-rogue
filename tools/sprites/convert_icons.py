@@ -30,6 +30,8 @@ SHEETS: dict[str, list[str]] = {
     'art/source/icons/icons_sheet8.png': ['cannon', 'revive', 'dice_shot', 'ally_throw'],
     'art/source/icons/icons_sheet9.png': ['bouncer', 'flash_bomb', 'hex_bullet', 'wind_arrow', 'flame_wave', 'dark_vortex', 'swap_blade', 'shadow_step'],
     'art/source/icons/icons_sheet10.png': ['counter_stance', 'gold_shield', 'fire_field', 'sakura_field', 'blizzard', 'life_drain'],
+    # 連鎖の効果（docs/ART_PROMPTS_LINK.md の3）
+    'art/source/icons/link_icons_sheet.png': ['link_power', 'link_blast', 'link_poison', 'link_snare', 'link_vuln', 'link_knockback', 'link_drain', 'link_fire', 'link_frost', 'link_chain', 'link_heal', 'link_pull'],
 }
 
 
