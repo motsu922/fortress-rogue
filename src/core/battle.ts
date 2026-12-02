@@ -10,6 +10,7 @@ import type { DelayTable } from '../data/delays';
 import { DEFAULT_HIT } from '../data/hit';
 import type { HitTable } from '../data/hit';
 import { getStage, scaleStage } from '../data/stages';
+import { varyStage } from '../terrain/vary';
 import type { StageDef } from '../data/stages';
 import { TANKS } from '../data/tanks';
 import type { TankDef } from '../data/tanks';
@@ -177,7 +178,8 @@ export class Battle {
 
   constructor(setup: BattleSetup) {
     this.setup = setup;
-    this.stage = scaleStage(getStage(setup.stageId), setup.stageScale ?? 1);
+    // 配置は戦闘ごとに少し変わる（同じ種なら同じ。src/terrain/vary.ts）
+    this.stage = scaleStage(varyStage(getStage(setup.stageId), setup.seed), setup.stageScale ?? 1);
     this.delays = { ...DEFAULT_DELAYS, ...setup.delays };
     this.hit = { ...DEFAULT_HIT, ...setup.hit };
     this.rng = new Rng(setup.seed);

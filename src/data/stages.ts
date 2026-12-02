@@ -34,6 +34,10 @@ export interface StageDef {
   spawns: number[];
   /** 'easy'＝高低差の少ない、はじめ向けの単純なステージ（遠征の序盤に出る）。省略は通常 */
   tier?: 'easy' | 'normal';
+  /** 左右反転しない（攻める側・守る側が決まっているステージ） */
+  fixedSide?: boolean;
+  /** 戦闘ごとの配置の変化をしない（ボス戦の舞台など） */
+  fixedLayout?: boolean;
 }
 
 export const STAGES: StageDef[] = [
@@ -190,6 +194,7 @@ export const STAGES: StageDef[] = [
   },
   {
     id: 'fortress',
+    fixedSide: true,
     name: '断崖の要塞',
     nameEn: 'CLIFF FORTRESS',
     theme: 'sunsetCanyon',
@@ -392,6 +397,7 @@ export const STAGES: StageDef[] = [
   },
   {
     id: 'terraces',
+    fixedSide: true,
     name: '段々の砦跡',
     nameEn: 'TERRACED RUINS',
     theme: 'twilightHighland',
@@ -438,6 +444,7 @@ export const STAGES: StageDef[] = [
 /** ボス戦の舞台：魔物の巣（ボスの立つ右側は分厚い岩盤の台地。ランダム選択には含めない） */
 export const BOSS_STAGE: StageDef = {
   id: 'lair',
+  fixedLayout: true,
   name: '魔物の巣',
   nameEn: 'MONSTER LAIR',
   theme: 'sunsetCanyon',
