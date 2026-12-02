@@ -1,0 +1,371 @@
+[
+ {
+  "id": "guardian",
+  "rarity": "R",
+  "base": "guardian",
+  "epithet": "",
+  "name": "騎士",
+  "role": "盾・突撃",
+  "desc": "鎧と盾の騎士。盾を構えて味方の前に立ち、近くの仲間への攻撃を肩代わりする。特攻で敵陣に切り込む機動力もある。受けるダメージは常に半分。"
+ },
+ {
+  "id": "storm",
+  "rarity": "R",
+  "base": "storm",
+  "epithet": "",
+  "name": "弓使い",
+  "role": "放物線・多段ヒット",
+  "desc": "森の射手。放物線を描く矢で障害物の向こうを狙う。頭を射抜けば一撃で倒す。拡散矢は何本も当たり、大きなボスに特に効く。身軽。"
+ },
+ {
+  "id": "vulcan",
+  "rarity": "R",
+  "base": "vulcan",
+  "epithet": "",
+  "name": "魔法使い",
+  "role": "地形破壊・高火力の範囲攻撃",
+  "desc": "炎と星の魔法使い。魔法の弾は敵を追いかけて曲がるので当てやすい。敵の頭上へ放った隕石は、その敵めがけて一直線に落ちる。足は遅い。"
+ },
+ {
+  "id": "vulcan_titan",
+  "rarity": "SR",
+  "base": "vulcan_titan",
+  "epithet": "",
+  "name": "錬金術師",
+  "role": "支援・浮島生成",
+  "desc": "仲間を活かす錬金術師。薬瓶を当てた敵には「弱点の印」が付き、仲間の次の一撃が1.3倍に。強化薬は仲間の攻撃を高め、次の手番も早める。浮島で足場や壁を作る。"
+ },
+ {
+  "id": "phantom_mirage",
+  "rarity": "SR",
+  "base": "phantom_mirage",
+  "epithet": "",
+  "name": "銃士",
+  "role": "直線射撃",
+  "desc": "長銃の名手。銃弾は相手に向かってほぼ真っ直ぐ飛び、風の影響を受けない。頭を撃ち抜けば一撃で倒す。見晴らしの良い場所で強い。"
+ },
+ {
+  "id": "phantom",
+  "rarity": "R",
+  "base": "phantom",
+  "epithet": "",
+  "name": "盗賊",
+  "role": "闇討ち",
+  "desc": "影に紛れる盗賊。打たれ弱いが身軽で、跳ぶのに移動力を使わず、刺突が当たると移動力が戻るので「刺して離れる」が得意。足止めの罠で敵の手番を大きく遅らせ、闇討ちの後は身を隠す。背後から刺すと1.6倍。"
+ },
+ {
+  "id": "medic",
+  "rarity": "R",
+  "base": "medic",
+  "epithet": "",
+  "name": "聖職者",
+  "role": "回復・範囲攻撃",
+  "desc": "祈りを捧げる聖職者。仲間を癒し、聖なる光で広い範囲を焼く。"
+ },
+ {
+  "id": "crimson_sword",
+  "rarity": "SR",
+  "base": "guardian",
+  "epithet": "紅蓮の剣士",
+  "name": "カイエン",
+  "role": "近接・突撃",
+  "desc": "熱血の突撃隊長。考えるより先に剣が出る。炎の剣で跳び込み、斬った敵を炎上させる。受けるダメージは常に半分。"
+ },
+ {
+  "id": "dragonblood",
+  "rarity": "SR",
+  "base": "guardian",
+  "epithet": "竜血の戦士",
+  "name": "ガルド",
+  "role": "近接・破壊",
+  "desc": "竜の血を浴びた無口な大男。跳び込んだ着地の衝撃で、大地ごと叩き割る。受けるダメージは常に半分。"
+ },
+ {
+  "id": "abyss_knight",
+  "rarity": "SSR",
+  "base": "guardian",
+  "epithet": "深淵の黒騎士",
+  "name": "ヴァルゼス",
+  "role": "近接・重撃",
+  "desc": "魔剣に魂を喰われかけた堕ちた騎士。勝利だけを渇望する。大地を割って足場ごと崩し、倒すたびに力を取り戻す。"
+ },
+ {
+  "id": "seraph_knight",
+  "rarity": "SSR",
+  "base": "guardian",
+  "epithet": "天翼の聖騎士",
+  "name": "セラフィナ",
+  "role": "近接・守護",
+  "desc": "天から降りた守り手。仲間の盾になることを誇りにする。跳び込んだ道の仲間に守りの羽を授け、遠くの仲間まで肩代わりする。"
+ },
+ {
+  "id": "elf_archer",
+  "rarity": "SR",
+  "base": "storm",
+  "epithet": "森の射手",
+  "name": "リーフェ",
+  "role": "精密射撃",
+  "desc": "風の声を聴く森の少女。のんびり屋だが矢は外さない。矢は風に流されない。"
+ },
+ {
+  "id": "shadow_hunter",
+  "rarity": "SR",
+  "base": "storm",
+  "epithet": "影弓の狩人",
+  "name": "ノクト",
+  "role": "精密射撃・足止め",
+  "desc": "夜にだけ狩りをする寡黙な狩人。影縫いの矢で獲物の足を縫い止める。"
+ },
+ {
+  "id": "storm_dragoon",
+  "rarity": "SSR",
+  "base": "storm",
+  "epithet": "蒼雷の竜騎士",
+  "name": "ジーク",
+  "role": "投げ槍・雷",
+  "desc": "雷竜と心を通わせた若き竜騎士。真っ直ぐで負けず嫌い。雷をまとった槍を投げ、高く跳んで着地の衝撃で敵を打つ。"
+ },
+ {
+  "id": "dusk_mage",
+  "rarity": "SR",
+  "base": "vulcan",
+  "epithet": "宵闇の魔導士",
+  "name": "ヴェスパー",
+  "role": "追尾・範囲魔法",
+  "desc": "黄昏時にだけ笑う皮肉屋の魔導士。魔弾は獲物を逃さない（追尾の範囲が広い）。"
+ },
+ {
+  "id": "frost_witch",
+  "rarity": "SR",
+  "base": "vulcan",
+  "epithet": "氷雪の魔女",
+  "name": "フリージア",
+  "role": "氷・足止め",
+  "desc": "雪山に住む人見知りの魔女。怒ると何もかも凍らせる。凍った敵は手番が遅れ、次の一撃に弱くなる。"
+ },
+ {
+  "id": "moon_witch",
+  "rarity": "SSR",
+  "base": "vulcan",
+  "epithet": "月影の魔女",
+  "name": "セレネ",
+  "role": "連鎖雷・隕石",
+  "desc": "月の満ち欠けとともに力を増す気まぐれな魔女。手番ごとに魔力が満ち、大技を放つと新月に戻る。"
+ },
+ {
+  "id": "star_princess",
+  "rarity": "SSR",
+  "base": "vulcan",
+  "epithet": "星詠みの皇女",
+  "name": "アストレア",
+  "role": "流星・追尾",
+  "desc": "星の運命を読む亡国の皇女。流星を呼び、星の導きで魔弾を敵の頭へ導く。"
+ },
+ {
+  "id": "smoke_alchemist",
+  "rarity": "SR",
+  "base": "vulcan_titan",
+  "epithet": "毒煙の錬金術師",
+  "name": "ミアズマ",
+  "role": "毒・弱体",
+  "desc": "毒の研究に取り憑かれたマスクの男。悪気はない。毒を受けた敵は、仲間の攻撃に弱くなる。"
+ },
+ {
+  "id": "iron_gunner",
+  "rarity": "SR",
+  "base": "phantom_mirage",
+  "epithet": "黒鉄の銃士",
+  "name": "グレイヴ",
+  "role": "貫通・狙撃",
+  "desc": "黒い鎧の傭兵。弾丸は並んだ敵ごと貫く（貫通弾が5体まで貫く）。"
+ },
+ {
+  "id": "cat_blades",
+  "rarity": "SR",
+  "base": "phantom",
+  "epithet": "猫耳の双剣士",
+  "name": "ミャオ",
+  "role": "近接・奇襲",
+  "desc": "気まぐれな猫族の双剣使い。二本の刃でじゃれつく（刺突が2回当たる）。"
+ },
+ {
+  "id": "shadow_assassin",
+  "rarity": "SSR",
+  "base": "phantom",
+  "epithet": "影走りの暗殺者",
+  "name": "シェイド",
+  "role": "近接・暗殺",
+  "desc": "名も顔も捨てた暗殺者。影に分身を残して攻撃をかわし、弱った敵を背後から一撃で仕留める。"
+ },
+ {
+  "id": "hood_sword",
+  "rarity": "SSR",
+  "base": "phantom",
+  "epithet": "紅頭巾の剣士",
+  "name": "ルージュ",
+  "role": "近接・連斬",
+  "desc": "赤い頭巾の少女剣士。斬るたびに勢いづく。通り道の敵をまとめて斬り抜ける。"
+ },
+ {
+  "id": "sakura_miko",
+  "rarity": "SR",
+  "base": "medic",
+  "epithet": "桜花の巫女",
+  "name": "サクヤ",
+  "role": "回復・浄化",
+  "desc": "桜の社の巫女。花びらとともに仲間の穢れ（毒・足止め・眠り）を祓う。"
+ },
+ {
+  "id": "twilight_priest",
+  "rarity": "SR",
+  "base": "medic",
+  "epithet": "黄昏の司祭",
+  "name": "エルド",
+  "role": "回復・鼓舞",
+  "desc": "老いた司祭。傷の深い者ほど手厚く癒やす（HPが半分以下の仲間への回復が2倍）。"
+ },
+ {
+  "id": "flower_fairy",
+  "rarity": "SSR",
+  "base": "medic",
+  "epithet": "花舞の妖精姫",
+  "name": "フローラ",
+  "role": "回復・眠り",
+  "desc": "花畑の妖精の姫。眠りの花粉でいたずらもする。癒した仲間には花の再生が続く。"
+ },
+ {
+  "id": "moon_huntress",
+  "rarity": "SSR",
+  "base": "storm",
+  "epithet": "月光の狩姫",
+  "name": "ルナリア",
+  "role": "三連矢・精密",
+  "desc": "月夜の狩猟祭で無敗の王女。三本の矢で獲物を射抜く。歩かずに構えると、狙いがさらに冴える。"
+ },
+ {
+  "id": "powder_alchemist",
+  "rarity": "SR",
+  "base": "vulcan_titan",
+  "epithet": "火薬師",
+  "name": "ボルカ",
+  "role": "罠・破壊",
+  "desc": "爆発こそ芸術と言い張る陽気な火薬職人。爆薬樽を仕掛け、爆風で起爆して大爆発させる。"
+ },
+ {
+  "id": "time_alchemist",
+  "rarity": "SSR",
+  "base": "vulcan_titan",
+  "epithet": "時の錬金術師",
+  "name": "クロノア",
+  "role": "時間操作・支援",
+  "desc": "時の砂を調合する少女。いつも少しだけ未来を見ている。仲間の手番を早め、敵の手番を遅らせる。"
+ },
+ {
+  "id": "gold_alchemist",
+  "rarity": "SSR",
+  "base": "vulcan_titan",
+  "epithet": "黄金の錬成師",
+  "name": "アウレリア",
+  "role": "黄金化・弱体",
+  "desc": "万物を黄金に変える貴婦人。高飛車だが面倒見がいい。黄金にした敵は動けず、印は2回まで効く。"
+ },
+ {
+  "id": "quick_gunner",
+  "rarity": "SR",
+  "base": "phantom_mirage",
+  "epithet": "早撃ちの少女",
+  "name": "リリィ",
+  "role": "連射",
+  "desc": "酒場で育った早撃ち娘。抜くのも撃つのも誰より速い。3発の連射で押し切る。"
+ },
+ {
+  "id": "magic_marksman",
+  "rarity": "SSR",
+  "base": "phantom_mirage",
+  "epithet": "魔弾の射手",
+  "name": "ザミエル",
+  "role": "跳弾・狙撃",
+  "desc": "跳ね返る魔弾を操る謎の射手。物陰に逃げ場はない。狙いは自然と敵へ吸い寄せられる。"
+ },
+ {
+  "id": "cannon_princess",
+  "rarity": "SSR",
+  "base": "phantom_mirage",
+  "epithet": "砲術姫",
+  "name": "カノン",
+  "role": "大砲・重装",
+  "desc": "大砲を背負う小柄な姫君。反動で毎回ちょっと転ぶ。大砲は大爆発し、重装なので爆風に強い。"
+ },
+ {
+  "id": "acrobat",
+  "rarity": "SR",
+  "base": "phantom",
+  "epithet": "軽業師",
+  "name": "ピコ",
+  "role": "フック・奇襲",
+  "desc": "サーカス出身の綱渡り名人。フックで宙を舞い、着いた勢いのまま刺す。"
+ },
+ {
+  "id": "saint",
+  "rarity": "SSR",
+  "base": "medic",
+  "epithet": "聖女",
+  "name": "エルシア",
+  "role": "復活・守護",
+  "desc": "奇跡を一度だけ起こせると伝わる聖女。静かに祈る。倒れた仲間を起こし、そばの仲間を守る。"
+ },
+ {
+  "id": "rookie_guard",
+  "rarity": "R",
+  "base": "guardian",
+  "epithet": "見習い兵",
+  "name": "トト",
+  "role": "捨て身",
+  "desc": "村の自警団の新入り。勇気だけは人一倍。打たれ弱いが、倒れるとその場で大爆発する。"
+ },
+ {
+  "id": "gambler",
+  "rarity": "R",
+  "base": "phantom_mirage",
+  "epithet": "賭博師",
+  "name": "ラッキ",
+  "role": "博打",
+  "desc": "全財産を賭けるのが生きがい。たいてい負ける。運命のサイコロは、6の目なら大物も落とす。"
+ },
+ {
+  "id": "apprentice_mage",
+  "rarity": "R",
+  "base": "vulcan",
+  "epithet": "見習い魔法使い",
+  "name": "ポム",
+  "role": "溜め魔法",
+  "desc": "呪文をよく噛む。でも魔力の量だけは底なし。攻撃せずに待つほど、次の魔法が大きくなる。"
+ },
+ {
+  "id": "porter",
+  "rarity": "R",
+  "base": "vulcan_titan",
+  "epithet": "荷物持ち",
+  "name": "ゴンザ",
+  "role": "運搬",
+  "desc": "パーティの荷物を全部背負う力持ち。戦いは苦手だが、仲間を担いで好きな所へ投げ込める。"
+ },
+ {
+  "id": "shadow_guard",
+  "rarity": "SR",
+  "base": "guardian",
+  "epithet": "",
+  "name": "影盾の騎士",
+  "role": "防御・壁役",
+  "desc": "影の大盾を構える騎士。守りの壁を築き、そばの仲間への攻撃を和らげる。"
+ },
+ {
+  "id": "abyss_summoner",
+  "rarity": "SSR",
+  "base": "vulcan",
+  "epithet": "",
+  "name": "冥府の召喚士",
+  "role": "魔法・天体",
+  "desc": "冥府の竜を呼ぶ召喚士。竜の群れで空から襲い、星を落とす。"
+ }
+]
