@@ -1217,6 +1217,9 @@ export class HudScene extends Phaser.Scene {
       f.life += dt;
       const s = this.worldToScreen(f.wx, f.wy);
       const k = f.life / f.max;
+      // 画面の外で起きたことの文字は出さない（端に寄せると重なって読めないため）
+      const off = s.x < -20 || s.x > 1300 || s.y < 40 || s.y > PANEL_Y + 20;
+      f.t.setVisible(!off);
       f.t.setPosition(Phaser.Math.Clamp(s.x, 110, 1170), Phaser.Math.Clamp(s.y - k * 40 + f.dy, 130, PANEL_Y - 20));
       f.t.setAlpha(k < 0.75 ? 1 : 1 - (k - 0.75) / 0.25);
       f.t.setScale(f.life < 0.1 ? 1.6 - f.life * 6 : 1);
