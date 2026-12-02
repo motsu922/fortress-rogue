@@ -270,7 +270,7 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
         if (!t.alive || Math.hypot(t.x - im.x, t.y - 8 - im.y) > z.radius) continue;
         if (z.kind === 'heal') {
           // 結界：数手番の回復（減ったHPの分まで）＋守りの羽
-          if (t.team === shooter.team) statusValue += Math.min(t.maxHp - t.hp, z.amount * z.turns) * 0.9 + 50;
+          if (t.team === shooter.team) statusValue += Math.min(t.maxHp - t.hp, z.amount * z.turns) * 0.9 + 90;
         } else if (t.team !== shooter.team) statusValue += z.amount * Math.min(2, z.turns) * 0.6 + (z.kind === 'frost' ? 90 : 0);
       }
     }

@@ -771,7 +771,7 @@ const MECHANICS: Record<MechanicId, WeaponDef> = {
     id: 'sakura_field', name: '桜の結界', short: 'SAKURA FIELD',
     description: '桜の結界を張る。3手番のあいだ、その中で手番を始めた仲間はHPが少し回復し、守りの羽（次に受けるダメージ -30%）を得る。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.6,
-    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, zone: { kind: 'heal', radius: 72, turns: 3, amount: 60 } },
+    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, zone: { kind: 'heal', radius: 100, turns: 3, amount: 70 } },
     fx: { color: 0xffb0d0, trailColor: 0xff80b0, explosionScale: 0.8, shake: 0 },
   },
   blizzard: {
