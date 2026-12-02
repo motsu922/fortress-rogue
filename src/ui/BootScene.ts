@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ICON_IDS, iconKey } from '../data/icons';
-import { LINK_KINDS, linkIconKey } from '../data/links';
+import { LINK_ICON_KINDS, linkIconKey } from '../data/links';
 import { loadGearImages } from './gearIcon';
 import { registerBlendModes } from '../rendering/blend';
 import { effectLoads, projectileLoads, registerEffect, registerProjectile, registerSheet, sheetLoads } from '../rendering/spriteSheets';
@@ -20,7 +20,7 @@ export class BootScene extends Phaser.Scene {
     for (const id of ICON_IDS) this.load.image(iconKey(id), `sprites/icons/icon_${id}.png`);
     // 連鎖：頭の上の印と、効果ごとのアイコン
     this.load.image('link_mark', 'sprites/icons/link_mark.png');
-    for (const k of LINK_KINDS) this.load.image(linkIconKey(k), `sprites/icons/icon_link_${k}.png`);
+    for (const k of LINK_ICON_KINDS) this.load.image(linkIconKey(k), `sprites/icons/icon_link_${k}.png`);
     loadGearImages(this);
     this.load.on('loaderror', () => {
       /* 素材なし：コード描画のドット絵を使う */

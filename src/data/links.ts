@@ -7,6 +7,8 @@ import type { WarheadDef } from './weapons';
 
 export const LINK_KINDS = ['power', 'blast', 'poison', 'snare', 'vuln', 'knockback', 'drain', 'fire', 'frost', 'chain', 'heal', 'pull', 'size', 'homing', 'scatter', 'pierce'] as const;
 export type LinkKind = (typeof LINK_KINDS)[number];
+/** アイコンの絵が届いている効果（届いたらここに足す。無い効果はキャラ詳細で文字だけ） */
+export const LINK_ICON_KINDS: readonly LinkKind[] = ['power', 'blast', 'poison', 'snare', 'vuln', 'knockback', 'drain', 'fire', 'frost', 'chain', 'heal', 'pull'];
 /** 効果ごとのアイコンのテクスチャキー（public/sprites/icons/icon_link_{kind}.png） */
 export const linkIconKey = (k: LinkKind) => `icon_link_${k}`;
 
