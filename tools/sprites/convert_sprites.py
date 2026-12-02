@@ -526,6 +526,9 @@ def frames_grid_v3(report: dict) -> dict[str, dict[str, list[np.ndarray]]]:
         f = (f2 if cid == 'swordsman' else f3) * CLASS_SCALE.get(cid, 1)
         pal, cols = unit_palette([fr for fs in anims.values() for fr in fs])
         out[cid] = {a: [clean(pixelize(fr, f, pal, cols)) for fr in fs] for a, fs in anims.items() if fs}
+    # 描き直し（第8版・*_v8.png）が届いたキャラは、古い一覧シートからは作らない（モンスターと同じ変換で作る）
+    for cid in [c for c in out if (SRC / f'{c}_v8.png').exists()]:
+        out.pop(cid)
     return out
 
 
@@ -1194,6 +1197,95 @@ MONSTER_SHEETS = [
         'no_norm': True,
         'units': [{
             'key': 'abyss_summoner', 'file': 'abyss_summoner.png', 'name': '冥府の召喚士', 'target': {'h': 36},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    # （第8版の続き：2026-12-02 に届いた残り8体。ヴェスパーは背景のもやが濃いので clean_alpha のしきい値 200）
+    {
+        'file': 'elf_archer_v8.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'elf_archer', 'file': 'elf_archer.png', 'name': '森の射手 リーフェ', 'target': {'h': 34},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'sakura_miko_v8.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'sakura_miko', 'file': 'sakura_miko.png', 'name': '桜花の巫女 サクヤ', 'target': {'h': 34},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'dragonblood_v8.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'dragonblood', 'file': 'dragonblood.png', 'name': '竜血の戦士 ガルド', 'target': {'h': 36},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'shadow_guard_v8.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'shadow_guard', 'file': 'shadow_guard.png', 'name': '影盾の騎士', 'target': {'h': 36},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'shadow_hunter_v8.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'shadow_hunter', 'file': 'shadow_hunter.png', 'name': '影弓の狩人 ノクト', 'target': {'h': 35},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'dusk_mage_v8.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'dusk_mage', 'file': 'dusk_mage.png', 'name': '宵闇の魔導士 ヴェスパー', 'target': {'h': 35},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'smoke_alchemist_v8.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'smoke_alchemist', 'file': 'smoke_alchemist.png', 'name': '毒煙の錬金術師 ミアズマ', 'target': {'h': 34},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'iron_gunner_v8.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'iron_gunner', 'file': 'iron_gunner.png', 'name': '黒鉄の銃士 グレイヴ', 'target': {'h': 35},
             'rows': [3, 6, 4, 7, 4, 6],
             'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
                      'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},

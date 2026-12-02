@@ -3,7 +3,8 @@
 背景のもや・光のにじみが「半透明」で入っている原画（キャラはほぼ不透明）から、背景を抜く。
 不透明度 THRESH 未満を透明に、それ以上を不透明にして、小さなかけら（もやの中の点）を消す。
 
-  python3 tools/sprites/clean_alpha.py 入力.png 出力.png
+  python3 tools/sprites/clean_alpha.py 入力.png 出力.png [不透明度のしきい値=128]
+（背景のもやが濃い原画はしきい値を上げる。例：ヴェスパーは 200）
 """
 import sys
 from collections import deque
@@ -15,9 +16,9 @@ THRESH = 128
 MIN_AREA = 400  # これより小さい不透明のかたまりは消す
 
 
-def clean(src: str, dst: str) -> None:
+def clean(src: str, dst: str, thresh: int = THRESH) -> None:
     a = np.array(Image.open(src).convert('RGBA'))
-    solid = a[..., 3] >= THRESH
+    solid = a[..., 3] >= thresh
     h, w = solid.shape
     seen = np.zeros_like(solid)
     keep = np.zeros_like(solid)
@@ -45,4 +46,4 @@ def clean(src: str, dst: str) -> None:
 
 
 if __name__ == '__main__':
-    clean(sys.argv[1], sys.argv[2])
+    clean(sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else THRESH)

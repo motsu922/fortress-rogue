@@ -48,27 +48,20 @@ describe('お試し：全キャラ解放', () => {
 });
 
 describe('抹消したキャラ（イラストが古いもの）', () => {
-  it('ガチャ・編成に出ない。持っていた分は同じ職業の基本キャラになる', async () => {
-    const { RETIRED_OLD_ART, RETIRED_TO } = await import('../src/data/tanks');
+  it('14体すべて描き直して復活したので、抹消中のキャラはいない。持っているキャラはそのまま', async () => {
+    const { RETIRED_OLD_ART } = await import('../src/data/tanks');
     const { sanitizeSave } = await import('../src/meta/collection');
-    const pool = poolOf('tank').map((e) => e.id);
-    expect(RETIRED_OLD_ART.length).toBe(8); // 描き直したカイエン・ミャオ・フリージア・シェイド・エルドは復活
-    for (const id of RETIRED_OLD_ART) {
-      expect(TANK_LIST.some((t) => t.id === id), id).toBe(false);
-      expect(pool, id).not.toContain(id);
-      expect(RETIRED_TO[id], id).toBe(TANKS[id].base);
-    }
+    expect(RETIRED_OLD_ART.length).toBe(0);
     const s = sanitizeSave({ units: [{ uid: 'u1', tank: 'dragonblood', xp: 50, stars: 4, skills: {} }, { uid: 'u2', tank: 'shadow_hunter', xp: 0, stars: 5, skills: {} }] });
-    // （はじめの仲間は別に加わる）
-    expect(s.units.find((u) => u.uid === 'u1')?.tank).toBe('guardian');
-    expect(s.units.find((u) => u.uid === 'u2')?.tank).toBe('storm');
+    expect(s.units.find((u) => u.uid === 'u1')?.tank).toBe('dragonblood');
+    expect(s.units.find((u) => u.uid === 'u2')?.tank).toBe('shadow_hunter');
   });
 });
 
 describe('描き直して復活したキャラ', () => {
-  it('カイエン・ミャオ・フリージア・シェイド・エルド・冥府の召喚士は召喚・編成に戻る（新しい絵）', () => {
+  it('描き直した14体は召喚・編成に戻る（新しい絵）', () => {
     const pool = poolOf('tank').map((e) => e.id);
-    for (const id of ['crimson_sword', 'cat_blades', 'frost_witch', 'shadow_assassin', 'twilight_priest', 'abyss_summoner'] as const) {
+    for (const id of ['crimson_sword', 'cat_blades', 'frost_witch', 'shadow_assassin', 'twilight_priest', 'abyss_summoner', 'elf_archer', 'sakura_miko', 'dragonblood', 'shadow_guard', 'shadow_hunter', 'dusk_mage', 'smoke_alchemist', 'iron_gunner'] as const) {
       expect(TANK_LIST.some((t) => t.id === id), id).toBe(true);
       expect(pool, id).toContain(id);
     }

@@ -26,14 +26,14 @@ describe('imported sprite sheets', () => {
     }
   });
 
-  it('hero classes from the party sheet share one frame size and scale (unified size and foot line)', () => {
-    // 盗賊は専用のシート（特殊＝跳躍の行つき・大きくくっきりした原画）から変換するので、コマの大きさ・表示倍率が別
-    // 専用シート（盗賊・詳しいシートのガチャ限定キャラ）は「特殊」の行を持ち、コマの大きさが別。一覧シートから作ったものだけを比べる
-    // 一覧シートから作ったキャラはイラストが古いため抹消した（DECISIONS 145）が、絵は残しているので抹消したキャラも含めて確かめる
-    const defs = Object.values(TANKS).filter((t) => !t.monster).map((t) => manifest.units?.[t.id]).filter((d) => d && !d.animations?.cast);
-    expect(defs.length).toBeGreaterThan(0);
-    for (const d of defs) {
-      expect([d.frameWidth, d.frameHeight, d.anchorY, d.scale]).toEqual([defs[0].frameWidth, defs[0].frameHeight, defs[0].anchorY, defs[0].scale]);
+  it('every hero uses its own per-character sheet (the old party-sheet art is gone: all 14 redrawn, DECISIONS 152)', () => {
+    // 一覧シート（古いタッチ）から作ったキャラは、描き直しで全員1体1枚のシートになった。どのキャラも「特殊」の行を持つ
+    const heroes = Object.values(TANKS).filter((t) => !t.monster && !t.retired);
+    expect(heroes.length).toBeGreaterThan(30);
+    for (const t of heroes) {
+      const d = manifest.units?.[t.id];
+      expect(d, t.id).toBeDefined();
+      expect(d.animations?.cast, t.id).toBeDefined();
     }
   });
 
