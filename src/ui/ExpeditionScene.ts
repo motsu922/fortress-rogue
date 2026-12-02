@@ -102,7 +102,7 @@ export class ExpeditionScene extends Phaser.Scene {
     else if (run.shop) this.showShop();
     else if (run.event) this.showEvent();
     else if (run.over) this.showEnd();
-    audio.playBgm('title');
+    audio.playTitleBgm();
   }
 
   private drawParty() {

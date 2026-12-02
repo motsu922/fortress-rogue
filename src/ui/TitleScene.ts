@@ -101,11 +101,11 @@ export class TitleScene extends Phaser.Scene {
 
     this.input.once('pointerdown', () => {
       audio.resume();
-      audio.playBgm('title');
+      audio.playTitleBgm();
     });
     this.input.keyboard?.once('keydown', () => {
       audio.resume();
-      audio.playBgm('title');
+      audio.playTitleBgm();
     });
     this.input.keyboard?.on('keydown-ENTER', () => this.scene.start('Select', { mode: 'vsAi' }));
   }

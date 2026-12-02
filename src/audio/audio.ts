@@ -1,4 +1,4 @@
-import { BGM, bgmUrl } from '../data/bgm';
+import { BGM, TITLE_BGM, bgmUrl } from '../data/bgm';
 import type { BgmId } from '../data/bgm';
 import { settings } from '../ui/settings';
 
@@ -283,6 +283,17 @@ class AudioEngine {
     }
     this.startSynth();
   }
+  /**
+   * タイトル・地図・結果などのBGM。タイトルの曲がもう鳴っていればそのまま続け、
+   * そうでなければ（戦闘のあと・はじめ）次のタイトル曲を鳴らす（3曲を順番に）。
+   */
+  private titleIdx = -1;
+  playTitleBgm(next = false) {
+    if (!this.ctx) return;
+    if (!next && this.bgmTrack === 'title' && this.bgmFile && TITLE_BGM.includes(this.bgmFile)) return;
+    this.titleIdx = (this.titleIdx + 1) % TITLE_BGM.length;
+    this.playBgm('title', TITLE_BGM[this.titleIdx]);
+  }
   private startSynth() {
     if (!this.ctx) return;
     this.bgmStep = 0;
@@ -352,7 +363,7 @@ class AudioEngine {
     src.loopEnd = loopEnd;
     const g = ctx.createGain();
     // 合成BGMと同じくらいの大きさに（音源は小さめに録られている）
-    const vol = 1.5;
+    const vol = def.vol ?? 1.5;
     g.gain.setValueAtTime(0, ctx.currentTime);
     g.gain.linearRampToValueAtTime(vol, ctx.currentTime + 0.6);
     src.connect(g).connect(this.bgmBus);

@@ -139,7 +139,7 @@ export class ResultScene extends Phaser.Scene {
       const back = () => this.scene.start('Expedition', { result: { nodeId: exp.nodeId, win, hp } });
       new NeonButton(this, 640, 600, { w: 420, h: 100, label: win ? '遠征の地図へ' : '遠征の結果へ', sub: 'HPを持ったまま戻る', size: 30, accent: COLORS.yellow, onPress: back }).setName('to-expedition');
       this.input.keyboard?.on('keydown-ENTER', back);
-      audio.playBgm('title');
+      audio.playTitleBgm();
       (window as unknown as { __result?: unknown }).__result = { result: battle.result, stats: s, turns: battle.turn, reward: 0, record: battle.record() };
       return;
     }
@@ -147,7 +147,7 @@ export class ResultScene extends Phaser.Scene {
     new NeonButton(this, 330, 650, { w: 260, h: 60, label: '編成へ', size: 22, onPress: () => this.scene.start('Select', { config }) });
     new NeonButton(this, 640, 650, { w: 260, h: 60, label: '召喚', size: 22, accent: 0xffd84d, onPress: () => this.scene.start('Gacha', { back: { scene: 'Title' } }) }).setName('to-gacha');
     new NeonButton(this, 950, 650, { w: 260, h: 60, label: 'タイトルへ', size: 22, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
-    audio.playBgm('title');
+    audio.playTitleBgm();
     this.input.keyboard?.on('keydown-ENTER', () => this.scene.start('Battle', { config: { ...config, seed: undefined } }));
     (window as unknown as { __result?: unknown }).__result = { result: battle.result, stats: s, turns: battle.turn, reward, record: battle.record() };
   }
