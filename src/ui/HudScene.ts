@@ -271,7 +271,7 @@ export class HudScene extends Phaser.Scene {
     this.buildWeaponButtons(player);
     // フック・待機（右手側）。「跳ぶ」「放つ」のボタンは無い：跳ぶ＝左下のパッドを上へはじく、放つ＝右下のスキルパッドを引いて離す
     // （構える・斬る・刺すのように狙いの要らないわざは、選んでいるわざのボタンをもう一度押す。PC は Space）
-    this.hookBtn = mkBtn(840, by, 150, 100, 'フック', () => this.bs.cmdHookMode(), { size: 20, sub: '右パッド', accent: 0xd8c8a0, icon: actionIcon('hook') });
+    this.hookBtn = mkBtn(881, by, 294, 100, 'フック', () => this.bs.cmdHookMode(), { size: 20, sub: '右パッド', accent: 0xd8c8a0, icon: actionIcon('hook') });
     this.hookBtn.setName('hook');
     mkBtn(1150, by, 228, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim, icon: actionIcon(rt ? 'swap' : 'end') }).setName('end-turn');
     this.bs.events.on('aimCancel', () => this.flash('狙いを取り消しました'));
@@ -360,7 +360,7 @@ export class HudScene extends Phaser.Scene {
       const w = WEAPONS[wid];
       // ターン制：クールダウン（0＝毎回使える）。リアルタイム：秒のクールタイム
       const cd = b.turnCooldown(w);
-      const cdText = this.bs.realtime ? `${b.weaponCooldown(t, w).toFixed(1)}秒` : cd === 0 ? '毎回使える' : `クール${cd}`;
+      const cdText = this.bs.realtime ? `${b.weaponCooldown(t, w).toFixed(1)}秒` : cd === 0 ? '毎回使える' : `あと${cd}ターン`;
       const btn = this.mkBtn(WBTN.x0 + i * WBTN.step, by, WBTN.w, 100, weaponLabel(b.defOf(t), wid, w.name), () => this.pressWeapon(i, wid), {
         size: 21,
         // アイコン付きは文字の場所が狭いので短く
@@ -1195,7 +1195,7 @@ export class HudScene extends Phaser.Scene {
           const left = b.turnCdLeft(shown, wid);
           const base = (btn.getData('sub0') as string | undefined) ?? btn.sub.text;
           if (btn.getData('sub0') === undefined) btn.setData('sub0', base);
-          const want = left > 0 ? `あと${left}回` : base;
+          const want = left > 0 ? `あと${left}ターン` : base;
           if (btn.sub.text !== want) btn.sub.setText(want);
           if (left > 0) btn.setEnabled(false);
         });
