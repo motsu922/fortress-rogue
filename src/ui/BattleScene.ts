@@ -95,6 +95,7 @@ export class BattleScene extends Phaser.Scene {
   terrainVersion = 0;
   /** HUDへ渡す演出イベント */
   readonly popups: Popup[] = [];
+  private counterShownAt = new Map<number, number>();
   perf = { fps: 0, simMs: 0, frameMs: 0 };
 
   constructor() {
@@ -1547,7 +1548,11 @@ export class BattleScene extends Phaser.Scene {
         } else if (e.kind === 'shield') {
           this.popup({ x: t.x, y: t.y - 58, text: e.value > 0 ? `黄金の盾 ${e.value}` : `盾が防いだ ${-e.value}`, color: 0xffd860 });
         } else if (e.kind === 'counter') {
-          this.popup({ x: t.x, y: t.y - 62, text: '反撃！', color: 0xff6040, big: true });
+          // 一度の攻撃で何度も反撃しても、構えた側の「反撃！」は1回だけ（相手側には「反撃!」とダメージが出る）
+          if ((this.counterShownAt.get(t.id) ?? -1e9) < this.time.now - 600) {
+            this.counterShownAt.set(t.id, this.time.now);
+            this.popup({ x: t.x, y: t.y - 62, text: '反撃の構え', color: 0xff6040 });
+          }
           this.effects.splitBurst(t.x, t.y - 14, 0xff6040);
         } else if (e.kind === 'swap') {
           this.popup({ x: t.x, y: t.y - 54, text: '入れ替わり！', color: 0xffe0a0 });
