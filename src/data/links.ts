@@ -5,7 +5,7 @@
  */
 import type { WarheadDef } from './weapons';
 
-export const LINK_KINDS = ['power', 'blast', 'poison', 'snare', 'vuln', 'knockback', 'drain', 'fire', 'frost', 'chain', 'heal', 'pull'] as const;
+export const LINK_KINDS = ['power', 'blast', 'poison', 'snare', 'vuln', 'knockback', 'drain', 'fire', 'frost', 'chain', 'heal', 'pull', 'size', 'homing', 'scatter', 'pierce'] as const;
 export type LinkKind = (typeof LINK_KINDS)[number];
 /** 効果ごとのアイコンのテクスチャキー（public/sprites/icons/icon_link_{kind}.png） */
 export const linkIconKey = (k: LinkKind) => `icon_link_${k}`;
@@ -17,6 +17,9 @@ export interface LinkDef {
   /** 強さ（種類ごとに意味が違う。power は倍率の上乗せ、blast は半径の上乗せ…） */
   value: number;
 }
+
+/** 弾そのものを変える連鎖（弾頭ではなく、弾の大きさ・動き・数を変える。physics/projectile.ts の applyLinkToProjectile） */
+export const PROJECTILE_LINKS: readonly LinkKind[] = ['size', 'homing', 'scatter', 'pierce'];
 
 /** 1発の弾に乗る連鎖の最大数 */
 export const LINK_MAX = 2;
@@ -39,9 +42,9 @@ export const LINK_BY_BASE: Record<string, LinkDef> = {
 export const LINK_BY_ID: Record<string, LinkDef> = {
   crimson_sword: { name: '紅蓮の付与', kind: 'fire', value: 70 },
   dragonblood: { name: '竜血の猛り', kind: 'power', value: 0.4 },
-  abyss_knight: { name: '深淵の重圧', kind: 'pull', value: 110 },
+  abyss_knight: { name: '深淵の巨弾', kind: 'size', value: 8 },
   seraph_knight: { name: '天翼の祝福', kind: 'heal', value: 110 },
-  elf_archer: { name: '疾風の追い風', kind: 'knockback', value: 120 },
+  elf_archer: { name: '風の導き', kind: 'homing', value: 160 },
   shadow_hunter: { name: '影縫い', kind: 'snare', value: 110 },
   storm_dragoon: { name: '蒼雷の導き', kind: 'chain', value: 120 },
   dusk_mage: { name: '宵闇の引力', kind: 'pull', value: 90 },
@@ -49,21 +52,21 @@ export const LINK_BY_ID: Record<string, LinkDef> = {
   moon_witch: { name: '月雷の共鳴', kind: 'chain', value: 150 },
   star_princess: { name: '星の増幅', kind: 'blast', value: 26 },
   smoke_alchemist: { name: '猛毒の煙', kind: 'poison', value: 90 },
-  iron_gunner: { name: '徹甲の加工', kind: 'power', value: 0.3 },
+  iron_gunner: { name: '徹甲の加工', kind: 'pierce', value: 2 },
   cat_blades: { name: '猫の気まぐれ', kind: 'knockback', value: 160 },
-  shadow_assassin: { name: '急所の囁き', kind: 'vuln', value: 0.4 },
+  shadow_assassin: { name: '影の貫き', kind: 'pierce', value: 2 },
   hood_sword: { name: '紅い執念', kind: 'drain', value: 0.3 },
   sakura_miko: { name: '桜の加護', kind: 'heal', value: 90 },
   twilight_priest: { name: '黄昏の吸命', kind: 'drain', value: 0.5 },
   flower_fairy: { name: '花粉の香り', kind: 'snare', value: 90 },
-  moon_huntress: { name: '月光の狙い', kind: 'vuln', value: 0.35 },
+  moon_huntress: { name: '月光の導き', kind: 'homing', value: 200 },
   powder_alchemist: { name: '火薬の詰め足し', kind: 'blast', value: 24 },
   time_alchemist: { name: '時の遅滞', kind: 'snare', value: 120 },
-  gold_alchemist: { name: '黄金の輝き', kind: 'power', value: 0.35 },
-  quick_gunner: { name: '早撃ちの勢い', kind: 'power', value: 0.2 },
+  gold_alchemist: { name: '黄金の大玉', kind: 'size', value: 10 },
+  quick_gunner: { name: '早撃ちの散弾', kind: 'scatter', value: 3 },
   magic_marksman: { name: '呪いの刻印', kind: 'vuln', value: 0.45 },
   cannon_princess: { name: '砲術の心得', kind: 'blast', value: 20 },
-  acrobat: { name: '軽業の手品', kind: 'knockback', value: 140 },
+  acrobat: { name: '軽業の分身弾', kind: 'scatter', value: 3 },
   saint: { name: '聖女の癒やし', kind: 'heal', value: 140 },
 };
 
@@ -87,6 +90,10 @@ export function linkText(l: LinkDef): string {
     case 'chain': return `通り抜けた味方の弾から、近くの敵へ雷が走る（${l.value}）`;
     case 'heal': return `通り抜けた味方の弾の着弾点のそばの仲間を回復（${l.value}）`;
     case 'pull': return '通り抜けた味方の弾の着弾点へ、まわりの敵を引き寄せる';
+    case 'size': return `通り抜けた味方の弾が大きくなる（当たり判定 +${l.value}・爆発も大きく・威力 +15%）`;
+    case 'homing': return '通り抜けた味方の弾が、近くの敵へ曲がって飛ぶ';
+    case 'scatter': return `通り抜けた味方の弾が ${l.value} つに分かれて広がる（1つの威力は 6割）`;
+    case 'pierce': return `通り抜けた味方の弾が、敵を ${l.value} 体まで貫いて飛び続ける`;
   }
 }
 
@@ -105,5 +112,13 @@ export function applyLink(w: WarheadDef, l: LinkDef): WarheadDef {
     case 'chain': return { ...w, chain: { range: 160, damage: Math.max(w.chain?.damage ?? 0, l.value), count: Math.max(w.chain?.count ?? 1, 1) } };
     case 'heal': return { ...w, heal: { radius: Math.max(w.heal?.radius ?? 0, 90), amount: (w.heal?.amount ?? 0) + l.value } };
     case 'pull': return { ...w, pull: { radius: Math.max(w.pull?.radius ?? 0, 130), strength: Math.max(w.pull?.strength ?? 0, l.value + 40) } };
+    // 弾の大きさ：弾頭は爆発を少し大きく・威力を少し上げる（当たり判定は弾の linkPad）
+    case 'size': return { ...w, damage: Math.round(w.damage * 1.15), blastRadius: w.blastRadius + l.value, craterRadius: w.craterRadius + Math.round(l.value / 2) };
+    // 散弾：1つあたりの威力を下げる（数は弾の側で増やす）
+    case 'scatter': return { ...w, damage: Math.round(w.damage * 0.6) };
+    // 追尾・貫通：弾頭は変えない（弾の動きだけ）
+    case 'homing':
+    case 'pierce':
+      return w;
   }
 }

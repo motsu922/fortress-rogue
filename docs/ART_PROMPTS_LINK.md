@@ -84,3 +84,28 @@ A sheet of 12 separate icons in a grid of 4 columns and 3 rows, each about 400x4
 | 枠の形がそろわない（3） | `All frames must be identical in shape, size and gold color, only the inside differs.` |
 | 文字が入る | `Absolutely no text, letters or numbers anywhere.` |
 | 数が違う・並びが崩れる（3） | `Exactly 12 icons in a 4 by 3 grid, evenly spaced.` |
+
+---
+
+## 4. 追加の連鎖の効果アイコン（4個・4列×1段）→ `link_icons_sheet2.png`
+
+弾そのものを変える連鎖（DECISIONS 141）のアイコンです。3と同じ見た目にそろえます。**3で作った `link_icons_sheet.png` を添付**してください。
+
+```
+Game UI icon sheet, exactly the same style as the attached reference icon sheet: each icon inside an identical ornate gold octagonal frame with small diamond studs, the same glowing emerald green background inside the frame with a faint pair of interlocking chain links watermark behind the subject, rich painterly fantasy rendering with bold shapes and strong highlights.
+Each icon is readable at 60 pixels: one clear central subject, high contrast, no tiny details.
+Pure black background outside the frames. No text, no letters, no numbers.
+A sheet of 4 separate icons in one row, each about 400x400 pixels, with 40 pixels of empty black space between them:
+1) a giant glowing cannonball-sized bullet next to a tiny one (projectile grows bigger)
+2) a glowing bullet curving along a bright arc toward a red target mark (homing)
+3) one bullet splitting into three bullets fanning out (scatter shot)
+4) a sharp glowing bullet piercing straight through two silhouettes in a row (piercing)
+```
+
+| 番号 | 効果（`LinkKind`） | ファイル名 |
+| --- | --- | --- |
+| 1 | 大きくなる（size） | `icon_link_size.png` |
+| 2 | 追尾（homing） | `icon_link_homing.png` |
+| 3 | 散弾（scatter） | `icon_link_scatter.png` |
+| 4 | 貫通（pierce） | `icon_link_pierce.png` |
+

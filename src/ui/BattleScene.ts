@@ -1534,6 +1534,11 @@ export class BattleScene extends Phaser.Scene {
         if (pv) {
           pv.glow.setTint(color);
           pv.glow.setScale(pv.glow.scaleX * 1.35);
+          // 大きくなる連鎖：弾の絵も大きく
+          if (e.kind === 'size') {
+            pv.core.setScale(pv.core.scaleX * 1.8, pv.core.scaleY * 1.8);
+            pv.glow.setScale(pv.glow.scaleX * 1.5);
+          }
         }
         audio.split();
         // 発動の瞬間：一瞬止めて、通り抜けた味方へズームしてスロー（2人目はもっと強く・長く）。リアルタイム戦闘では止めない

@@ -5,7 +5,7 @@ import { launchVelocity, stepProjectile } from '../physics/projectile';
 import type { WeaponDef } from '../data/weapons';
 import type { Collision, PhysicsEnv, Projectile } from '../physics/projectile';
 import { BEHAVIORS } from './weaponBehaviors';
-import { applyLink } from '../data/links';
+import { applyLinkToProjectile } from '../physics/projectile';
 
 export interface ImpactEvent {
   projectile: Projectile;
@@ -46,6 +46,13 @@ export function advanceProjectiles(
       for (const h of p.linkHits) result.links.push({ projectile: p, ...h });
       p.linkHits = [];
     }
+    // 散弾の連鎖：その場で弾が扇形に分かれる（元の弾も1つとして飛び続ける）
+    if (p.scatterPending && !col) {
+      const kids = scatter(p, p.scatterPending, allocId);
+      p.scatterPending = 0;
+      result.spawned.push({ parent: p, children: kids });
+      next.push(...kids);
+    }
     const behavior = BEHAVIORS[weapon.behavior];
     if (col && col.kind !== 'out' && behavior.onCollide?.(p, col, env, { weapon, allocId })) {
       result.bounces.push({ projectile: p, x: col.x, y: col.y });
@@ -82,15 +89,28 @@ export function advanceProjectiles(
   return result;
 }
 
-/** 分裂した子弾にも、親の弾に乗った連鎖を引き継ぐ */
+/** 分裂した子弾にも、親の弾に乗った連鎖を引き継ぐ（散弾はもう一度は分かれない） */
 function inheritLinks(parent: Projectile, children: Projectile[]): void {
   if (!parent.linkDefs?.length) return;
   for (const c of children) {
     if (c.linkDefs === parent.linkDefs) continue;
     c.links = parent.links;
     c.linkDefs = parent.linkDefs;
-    for (const l of parent.linkDefs) c.warhead = applyLink(c.warhead, l);
+    for (const l of parent.linkDefs) applyLinkToProjectile(c, l, false);
   }
+}
+
+/** 散弾：弾を n 個の扇形に分ける（元の弾は真ん中のまま。±16°ずつ開く） */
+function scatter(p: Projectile, n: number, allocId: () => number): Projectile[] {
+  const out: Projectile[] = [];
+  const speed = Math.hypot(p.vx, p.vy);
+  const base = Math.atan2(p.vy, p.vx);
+  for (let i = 1; i < n; i++) {
+    const k = Math.ceil(i / 2) * (i % 2 ? 1 : -1);
+    const a = base + (k * 16 * Math.PI) / 180;
+    out.push({ ...p, id: allocId(), generation: Math.max(1, p.generation), vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, scatterPending: 0, passed: p.passed ? [...p.passed] : undefined, passHits: [], linkHits: [] });
+  }
+  return out;
 }
 
 export interface TracedImpact {
@@ -146,7 +166,7 @@ export function simulateShot(env: PhysicsEnv, initial: Projectile | Projectile[]
       }
     }
     for (const ps of r.passes) {
-      impacts.push({ x: ps.x, y: ps.y, kind: 'tank', tankId: ps.tankId, warhead: ps.projectile.warhead, time: ps.projectile.t, passMult: (WEAPONS[ps.projectile.weaponId].pierceUnits?.damageMult ?? 1) + (env.tanks.find((t) => t.id === ps.projectile.ownerId)?.pierceBonus ?? 0) });
+      impacts.push({ x: ps.x, y: ps.y, kind: 'tank', tankId: ps.tankId, warhead: ps.projectile.warhead, time: ps.projectile.t, passMult: (WEAPONS[ps.projectile.weaponId].pierceUnits?.damageMult ?? 0.85) + (env.tanks.find((t) => t.id === ps.projectile.ownerId)?.pierceBonus ?? 0) });
     }
     for (const im of r.impacts) {
       if (recordPath) pathById.get(im.projectile.id)?.push({ x: im.collision.x, y: im.collision.y });

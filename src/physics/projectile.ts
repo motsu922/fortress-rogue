@@ -43,6 +43,11 @@ export interface Projectile {
   linkDefs?: LinkDef[];
   /** このステップで起きた連鎖（advanceProjectiles が取り出して空にする） */
   linkHits?: { x: number; y: number; tankId: number }[];
+  /** 連鎖で変わった弾：当たり判定の太さの上乗せ・追尾・敵を貫ける数・散弾に分かれる数（advanceProjectiles が分ける） */
+  linkPad?: number;
+  linkHoming?: { range: number; turnDeg: number };
+  linkPierce?: number;
+  scatterPending?: number;
 }
 
 /** 衝突判定に必要な戦車の矩形情報（読み取り専用ビュー） */
@@ -79,6 +84,15 @@ export type Collision =
   | { kind: 'out'; x: number; y: number }
   /** 空中で炸裂（頂点炸裂の弾） */
   | { kind: 'air'; x: number; y: number };
+
+/** 連鎖を弾に乗せる：弾頭の効果と、弾そのもの（大きさ・追尾・貫通・散弾）の変化 */
+export function applyLinkToProjectile(p: Projectile, l: LinkDef, spawnScatter = true): void {
+  p.warhead = applyLink(p.warhead, l);
+  if (l.kind === 'size') p.linkPad = (p.linkPad ?? 0) + l.value;
+  if (l.kind === 'homing') p.linkHoming = { range: Math.max(p.linkHoming?.range ?? 0, l.value), turnDeg: 140 };
+  if (l.kind === 'pierce') p.linkPierce = (p.linkPierce ?? 0) + l.value;
+  if (l.kind === 'scatter' && spawnScatter) p.scatterPending = Math.max(p.scatterPending ?? 0, l.value);
+}
 
 export function pointInHitbox(t: HitboxView, px: number, py: number, pad = 0): boolean {
   return px >= t.x - t.w / 2 - pad && px <= t.x + t.w / 2 + pad && py >= t.y - t.h - pad && py <= t.y;
@@ -151,14 +165,16 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
   p.vy += ay * dt;
   const ownerView = env.tanks.find((t) => t.id === p.ownerId);
   const ownerTeam = ownerView?.team;
-  if (ownerView?.homing && !weapon.meteor && !p.dived) steerToward(p, env, ownerView.homing, ownerTeam, dt);
+  // 追尾：撃ち手の追尾、または連鎖で追尾になった弾
+  const homing = p.linkHoming ?? ownerView?.homing;
+  if (homing && !weapon.meteor && !p.dived) steerToward(p, env, homing, ownerTeam, dt);
   const x0 = p.x;
   const y0 = p.y;
   const dx = p.vx * dt;
   const dy = p.vy * dt;
   const len = Math.hypot(dx, dy);
   const n = Math.max(1, Math.ceil(len / COLLISION_SUBSTEP));
-  const shotPad = (ownerView?.shotPad ?? 0) + (weapon.hitPad ?? 0);
+  const shotPad = (ownerView?.shotPad ?? 0) + (weapon.hitPad ?? 0) + (p.linkPad ?? 0);
   const armed = p.t >= SELF_HIT_ARM_TIME;
   p.t += dt;
   const terrain = env.terrain;
@@ -176,7 +192,7 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
         if (tank.link && !p.carryId && (p.links?.length ?? 0) < LINK_MAX && !p.links?.includes(tank.id) && pointInHitbox(tank, sx, sy, LINK_PAD)) {
           p.links = [...(p.links ?? []), tank.id];
           p.linkDefs = [...(p.linkDefs ?? []), tank.link];
-          p.warhead = applyLink(p.warhead, tank.link);
+          applyLinkToProjectile(p, tank.link);
           (p.linkHits ??= []).push({ x: sx, y: sy, tankId: tank.id });
         }
         continue;
@@ -184,7 +200,8 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
       if (p.passed?.includes(tank.id)) continue;
       if (pointInHitbox(tank, sx, sy, shotPad)) {
         // 敵を貫く弾：まだ貫ける数が残っていれば、当たりを記録して飛び続ける
-        if (weapon.pierceUnits && tank.id !== p.ownerId && (p.passed?.length ?? 0) < weapon.pierceUnits.max + (ownerView?.pierceMaxAdd ?? 0)) {
+        const pierceMax = (weapon.pierceUnits ? weapon.pierceUnits.max + (ownerView?.pierceMaxAdd ?? 0) : 0) + (p.linkPierce ?? 0);
+        if (pierceMax > 0 && tank.id !== p.ownerId && (p.passed?.length ?? 0) < pierceMax) {
           p.passed = [...(p.passed ?? []), tank.id];
           (p.passHits ??= []).push({ x: sx, y: sy, tankId: tank.id });
           continue;

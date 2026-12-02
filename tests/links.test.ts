@@ -98,4 +98,62 @@ describe('連鎖（味方の弾が体を通り抜けると、その味方の効�
     const hit = tr.impacts.find((im) => im.kind === 'tank');
     expect(hit?.warhead.damage).toBe(Math.round(WEAPONS.bullet.warhead.damage * 1.3));
   });
+
+  describe('弾そのものを変える連鎖', () => {
+    async function trace(ally: TankId | null, angle: number) {
+      const { simulateShot, spawnShot } = await import('../src/combat/shot');
+      const { barrelGeometry } = await import('../src/core/battle');
+      const b = lineUp(ally);
+      const g = b.tanks[0];
+      const geo = barrelGeometry({ ...g, angle, facing: 1 });
+      let id = 1;
+      const shots = spawnShot(WEAPONS.bullet, geo.muzzleX, geo.muzzleY, angle, 100, 1, g.id, 1, () => id++);
+      return { b, tr: simulateShot(b.env(), shots, true) };
+    }
+
+    it('散弾：弾が3つに分かれる（1つの威力は6割）', async () => {
+      const { tr } = await trace('quick_gunner', 1);
+      expect(tr.links.length).toBe(1);
+      expect(tr.paths.length).toBe(3);
+      expect(tr.impacts.length).toBe(3);
+      for (const im of tr.impacts) expect(im.warhead.damage).toBe(Math.round(WEAPONS.bullet.warhead.damage * 0.6));
+    });
+
+    it('貫通：敵を貫いて飛び続ける（貫いた敵には 0.85 倍の直撃）', async () => {
+      const { tr } = await trace('iron_gunner', 1);
+      const pass = tr.impacts.find((im) => im.passMult !== undefined);
+      expect(pass?.tankId).toBe(2);
+      expect(pass?.passMult).toBeCloseTo(0.85);
+      // 敵の向こうで地面か画面外に着く
+      expect(tr.impacts.some((im) => im.passMult === undefined && im.tankId !== 2)).toBe(true);
+    });
+
+    it('追尾：敵の上を通り過ぎるはずの弾が、敵へ曲がって当たる', async () => {
+      const miss = await trace(null, 6);
+      const homing = await trace('moon_huntress', 6);
+      expect(miss.tr.impacts.some((im) => im.tankId === 2)).toBe(false);
+      expect(homing.tr.links.length).toBe(1);
+      expect(homing.tr.impacts.some((im) => im.tankId === 2)).toBe(true);
+    });
+
+    it('大きくなる：当たり判定が太く、爆発と威力も上がる', async () => {
+      const { applyLinkToProjectile } = await import('../src/physics/projectile');
+      const p = { id: 1, ownerId: 0, weaponId: 'bullet' as const, generation: 0, x: 0, y: 0, vx: 1, vy: 0, t: 0, prevVy: 0, warhead: WEAPONS.bullet.warhead, alive: true };
+      applyLinkToProjectile(p, LINK_BY_ID.gold_alchemist);
+      expect(p.linkPad).toBe(10);
+      expect(p.warhead.blastRadius).toBe(WEAPONS.bullet.warhead.blastRadius + 10);
+      expect(p.warhead.damage).toBe(Math.round(WEAPONS.bullet.warhead.damage * 1.15));
+      // 少し上を通る弾（体には当たらない高さ）でも、大きくなると当たる
+      // 体の上をかすめて外れる角度を探し、その角度で大きくなった弾は当たることを確かめる
+      let found = false;
+      for (let a = 3; a <= 9 && !found; a += 0.25) {
+        const miss = await trace(null, a);
+        if (miss.tr.impacts.some((im) => im.tankId === 2)) continue;
+        const big = await trace('gold_alchemist', a);
+        expect(big.tr.impacts.some((im) => im.tankId === 2), `angle ${a}`).toBe(true);
+        found = true;
+      }
+      expect(found).toBe(true);
+    });
+  });
 });

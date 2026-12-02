@@ -1018,7 +1018,8 @@ export class Battle {
     this.emit({ type: 'bounce', tick: this.tick, projId: p.id, x, y, weaponId: p.weaponId });
     if (!r) return;
     if (this.dodgeByDecoy(owner, t)) return;
-    const damage = Math.max(1, Math.round(r.damage * ((WEAPONS[p.weaponId].pierceUnits?.damageMult ?? 1) + (this.defOf(owner).pierceBonus ?? 0))));
+    // 連鎖で貫通になった弾は 0.85 倍
+    const damage = Math.max(1, Math.round(r.damage * ((WEAPONS[p.weaponId].pierceUnits?.damageMult ?? 0.85) + (this.defOf(owner).pierceBonus ?? 0))));
     this.consumeOnHit(owner, t);
     t.hp = Math.max(0, t.hp - damage);
     t.stats.damageTaken += damage;
