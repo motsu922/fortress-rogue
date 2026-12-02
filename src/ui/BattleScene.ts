@@ -8,6 +8,7 @@ import { Battle, PLAYER_TEAM, barrelGeometry, hookRange, hookTurnCost } from '..
 import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/types';
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
 import { BOSS_STAGE, STAGES, getStage } from '../data/stages';
+import { bgmForStage } from '../data/bgm';
 import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS } from '../data/tanks';
 import { ENEMY_DAMAGE } from '../data/difficulty';
 import { unitById } from '../meta/collection';
@@ -226,7 +227,8 @@ export class BattleScene extends Phaser.Scene {
     this.handleEvents(this.battle.drainEvents());
     this.scene.launch('Hud', { battle: this });
     this.scene.bringToTop('Hud');
-    audio.playBgm('battle');
+    // 戦闘のBGM：ステージの雰囲気に合わせた曲（ボス戦は闘技場）
+    audio.playBgm('battle', bgmForStage(stageId, this.config.formation === 'boss' && this.config.mode !== 'practice'));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       audio.moveHum(false);
       audio.charge(null);

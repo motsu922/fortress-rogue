@@ -1,3 +1,5 @@
+import { BGM, bgmUrl } from '../data/bgm';
+import type { BgmId } from '../data/bgm';
 import { settings } from '../ui/settings';
 
 /**
@@ -14,6 +16,11 @@ class AudioEngine {
   private bgmStep = 0;
   private bgmNext = 0;
   private bgmTrack: 'title' | 'battle' | null = null;
+  /** 音源ファイルのBGM（戦闘）。再生中の曲・音源・音量 */
+  private bgmFile: BgmId | null = null;
+  private bgmSrc: AudioBufferSourceNode | null = null;
+  private bgmFileGain: GainNode | null = null;
+  private bgmBuffers = new Map<BgmId, Promise<AudioBuffer | null>>();
 
   resume(): void {
     if (!this.ctx) {
@@ -263,11 +270,21 @@ class AudioEngine {
   }
 
   // ---------- BGM（簡易チップチューン・シーケンサ） ----------
-  playBgm(track: 'title' | 'battle') {
+  /** BGM を鳴らす。file を渡すと音源ファイルの曲（読み込めなければ合成BGM） */
+  playBgm(track: 'title' | 'battle', file?: BgmId) {
     if (!this.ctx) return;
-    if (this.bgmTrack === track) return;
+    if (this.bgmTrack === track && this.bgmFile === (file ?? null)) return;
     this.stopBgm();
     this.bgmTrack = track;
+    this.bgmFile = file ?? null;
+    if (file) {
+      void this.startFile(file);
+      return;
+    }
+    this.startSynth();
+  }
+  private startSynth() {
+    if (!this.ctx) return;
     this.bgmStep = 0;
     this.bgmNext = this.ctx.currentTime + 0.1;
     this.bgmTimer = window.setInterval(() => this.scheduleBgm(), 50);
@@ -276,6 +293,72 @@ class AudioEngine {
     if (this.bgmTimer !== null) window.clearInterval(this.bgmTimer);
     this.bgmTimer = null;
     this.bgmTrack = null;
+    this.bgmFile = null;
+    // 音源の曲は少しずつ小さくして止める
+    const src = this.bgmSrc;
+    const g = this.bgmFileGain;
+    if (src && g && this.ctx) {
+      const t = this.ctx.currentTime;
+      g.gain.cancelScheduledValues(t);
+      g.gain.setValueAtTime(g.gain.value, t);
+      g.gain.linearRampToValueAtTime(0, t + 0.4);
+      try {
+        src.stop(t + 0.45);
+      } catch {
+        /* もう止まっている */
+      }
+    }
+    this.bgmSrc = null;
+    this.bgmFileGain = null;
+  }
+  /** 曲の音源を読み込む（1曲につき1回。失敗したら null） */
+  private loadBgm(id: BgmId): Promise<AudioBuffer | null> {
+    let p = this.bgmBuffers.get(id);
+    if (!p) {
+      const ctx = this.ctx!;
+      p = fetch(bgmUrl(id))
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        // 古い Safari は Promise を返さないので、コールバックの形で呼ぶ
+        .then((data) => new Promise<AudioBuffer>((res, rej) => void ctx.decodeAudioData(data, res, rej)))
+        .catch(() => null);
+      this.bgmBuffers.set(id, p);
+    }
+    return p;
+  }
+  /** 戦闘で使う曲を先に読み込んでおく */
+  preloadBgm(id: BgmId) {
+    if (this.ctx) void this.loadBgm(id);
+  }
+  private async startFile(id: BgmId) {
+    const buf = await this.loadBgm(id);
+    if (this.bgmFile !== id || !this.ctx || !this.bgmBus) return; // 読み込み中に別の曲・停止になった
+    if (!buf) {
+      this.startSynth();
+      return;
+    }
+    const ctx = this.ctx;
+    const def = BGM[id];
+    // ループの頭：デコードした音で最初に音が出る所から、元の WAV の lead 分だけ戻す（MP3 の先頭の無音を飛ばす）
+    const d = buf.getChannelData(0);
+    const thr = 300 / 32768;
+    let i = 0;
+    while (i < d.length && Math.abs(d[i]) <= thr) i++;
+    const loopStart = Math.max(0, i / buf.sampleRate - def.lead / def.rate);
+    const loopEnd = Math.min(buf.duration, loopStart + def.samples / def.rate);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.loopStart = loopStart;
+    src.loopEnd = loopEnd;
+    const g = ctx.createGain();
+    // 合成BGMと同じくらいの大きさに（音源は小さめに録られている）
+    const vol = 1.5;
+    g.gain.setValueAtTime(0, ctx.currentTime);
+    g.gain.linearRampToValueAtTime(vol, ctx.currentTime + 0.6);
+    src.connect(g).connect(this.bgmBus);
+    src.start(0, loopStart);
+    this.bgmSrc = src;
+    this.bgmFileGain = g;
   }
   /**
    * 吟遊詩人風のBGM：リュートの分散和音（三角波の短い弾き）・笛の旋律（正弦波）・低音・枠太鼓。
@@ -334,3 +417,9 @@ class AudioEngine {
 }
 
 export const audio = new AudioEngine();
+/** 自動テスト用：いま鳴っている音源の曲（無ければ null） */
+export function currentBgmFile(): { id: BgmId | null; playing: boolean; loop: number[] | null } {
+  const a = audio as unknown as { bgmFile: BgmId | null; bgmSrc: AudioBufferSourceNode | null };
+  return { id: a.bgmFile, playing: !!a.bgmSrc, loop: a.bgmSrc ? [Math.round(a.bgmSrc.loopStart * 1000) / 1000, Math.round(a.bgmSrc.loopEnd * 1000) / 1000, Math.round((a.bgmSrc.buffer?.duration ?? 0) * 1000) / 1000] : null };
+}
+if (typeof window !== 'undefined') (window as unknown as { __bgm?: typeof currentBgmFile }).__bgm = currentBgmFile;
