@@ -1,3 +1,4 @@
+import type { LinkKind } from '../data/links';
 import type { HitType } from '../combat/damage';
 import type { BlessingId } from '../data/blessings';
 import type { DelayTable } from '../data/delays';
@@ -48,6 +49,8 @@ export interface BattleSetup {
 
 export interface UnitStats {
   damageDealt: number;
+  /** 連鎖させた回数（自分の弾が味方を通り抜けて効果が乗った） */
+  links: number;
   damageTaken: number;
   shots: number;
   hits: number;
@@ -221,6 +224,8 @@ export type BattleEvent =
   | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare' | 'mark' | 'haste' | 'dice' | 'charge' | 'thrown' | 'selfDestruct' | 'burn' | 'root' | 'vuln' | 'sleep' | 'wake' | 'ward' | 'decoy' | 'regen' | 'cleanse' | 'shield' | 'counter' | 'swap' | 'blink' | 'drain' | 'chill'; value: number; x: number; y: number }
   /** 残る場（火の海・桜の結界・吹雪）：置いた／消えた */
   | { type: 'zone'; tick: number; id: number; ownerId: number; kind: 'fire' | 'heal' | 'frost'; x: number; y: number; radius: number; turns: number; state: 'placed' | 'gone' }
+  /** 連鎖：弾が味方（unitId）を通り抜け、その味方の効果が乗った（count＝この弾の何人目か） */
+  | { type: 'link'; tick: number; projId: number; unitId: number; sourceId: number; x: number; y: number; name: string; kind: LinkKind; count: number }
   | { type: 'damage'; tick: number; unitId: number; sourceId: number; amount: number; hitType: HitType; x: number; y: number; hpAfter: number }
   | { type: 'destroyed'; tick: number; unitId: number; cause: 'hp' | 'fall'; x: number; y: number }
   | { type: 'turnEnd'; tick: number; unitId: number; delay: number; nextTime: number; fired: boolean }

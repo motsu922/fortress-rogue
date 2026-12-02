@@ -1,0 +1,106 @@
+/**
+ * 連鎖：味方の弾が自分の体を通り抜けると、その弾にキャラ固有の効果が乗る（1発につき仲間2人まで）。魔物には無い。
+ * 味方を射線に並べるほど火力が上がるので、味方の配置に作戦が生まれる。
+ * データ駆動：キャラ（ID）ごとの効果と、無ければ職業（もとの職業）ごとの効果。
+ */
+import type { WarheadDef } from './weapons';
+
+export type LinkKind = 'power' | 'blast' | 'poison' | 'snare' | 'vuln' | 'knockback' | 'drain' | 'fire' | 'frost' | 'chain' | 'heal' | 'pull';
+
+export interface LinkDef {
+  /** 連鎖の名前（画面に出る） */
+  name: string;
+  kind: LinkKind;
+  /** 強さ（種類ごとに意味が違う。power は倍率の上乗せ、blast は半径の上乗せ…） */
+  value: number;
+}
+
+/** 1発の弾に乗る連鎖の最大数 */
+export const LINK_MAX = 2;
+/** 通り抜けの判定を少し太く（弾が体の端をかすめても連鎖する） */
+export const LINK_PAD = 4;
+
+/** 職業（もとの職業）ごとの連鎖 */
+export const LINK_BY_BASE: Record<string, LinkDef> = {
+  guardian: { name: '騎士の加護', kind: 'power', value: 0.3 },
+  storm: { name: '足止めの矢羽', kind: 'snare', value: 70 },
+  vulcan: { name: '魔力の増幅', kind: 'blast', value: 18 },
+  vulcan_titan: { name: '毒の調合', kind: 'poison', value: 60 },
+  phantom_mirage: { name: '弱点の見極め', kind: 'vuln', value: 0.3 },
+  phantom: { name: '突き飛ばし', kind: 'knockback', value: 130 },
+  medic: { name: '祈りの光', kind: 'drain', value: 0.35 },
+  commander: { name: '冥府の呼び声', kind: 'power', value: 0.25 },
+};
+
+/** キャラ固有の連鎖（職業の連鎖より優先） */
+export const LINK_BY_ID: Record<string, LinkDef> = {
+  crimson_sword: { name: '紅蓮の付与', kind: 'fire', value: 70 },
+  dragonblood: { name: '竜血の猛り', kind: 'power', value: 0.4 },
+  abyss_knight: { name: '深淵の重圧', kind: 'pull', value: 110 },
+  seraph_knight: { name: '天翼の祝福', kind: 'heal', value: 110 },
+  elf_archer: { name: '疾風の追い風', kind: 'knockback', value: 120 },
+  shadow_hunter: { name: '影縫い', kind: 'snare', value: 110 },
+  storm_dragoon: { name: '蒼雷の導き', kind: 'chain', value: 120 },
+  dusk_mage: { name: '宵闇の引力', kind: 'pull', value: 90 },
+  frost_witch: { name: '氷結の付与', kind: 'frost', value: 50 },
+  moon_witch: { name: '月雷の共鳴', kind: 'chain', value: 150 },
+  star_princess: { name: '星の増幅', kind: 'blast', value: 26 },
+  smoke_alchemist: { name: '猛毒の煙', kind: 'poison', value: 90 },
+  iron_gunner: { name: '徹甲の加工', kind: 'power', value: 0.3 },
+  cat_blades: { name: '猫の気まぐれ', kind: 'knockback', value: 160 },
+  shadow_assassin: { name: '急所の囁き', kind: 'vuln', value: 0.4 },
+  hood_sword: { name: '紅い執念', kind: 'drain', value: 0.3 },
+  sakura_miko: { name: '桜の加護', kind: 'heal', value: 90 },
+  twilight_priest: { name: '黄昏の吸命', kind: 'drain', value: 0.5 },
+  flower_fairy: { name: '花粉の香り', kind: 'snare', value: 90 },
+  moon_huntress: { name: '月光の狙い', kind: 'vuln', value: 0.35 },
+  powder_alchemist: { name: '火薬の詰め足し', kind: 'blast', value: 24 },
+  time_alchemist: { name: '時の遅滞', kind: 'snare', value: 120 },
+  gold_alchemist: { name: '黄金の輝き', kind: 'power', value: 0.35 },
+  quick_gunner: { name: '早撃ちの勢い', kind: 'power', value: 0.2 },
+  magic_marksman: { name: '呪いの刻印', kind: 'vuln', value: 0.45 },
+  cannon_princess: { name: '砲術の心得', kind: 'blast', value: 20 },
+  acrobat: { name: '軽業の手品', kind: 'knockback', value: 140 },
+  saint: { name: '聖女の癒やし', kind: 'heal', value: 140 },
+};
+
+/** そのキャラの連鎖（キャラ固有→職業の順） */
+export function linkFor(id: string, base?: string): LinkDef | undefined {
+  return LINK_BY_ID[id] ?? LINK_BY_BASE[base ?? id];
+}
+
+/** 連鎖の説明（キャラ詳細などに出す） */
+export function linkText(l: LinkDef): string {
+  switch (l.kind) {
+    case 'power': return `通り抜けた味方の弾の威力 +${Math.round(l.value * 100)}%`;
+    case 'blast': return `通り抜けた味方の弾の爆発が大きくなる（半径 +${l.value}）`;
+    case 'poison': return `通り抜けた味方の弾に毒（3ターン・毎ターン ${l.value}）`;
+    case 'snare': return `通り抜けた味方の弾に足止め（当たった敵の手番 +${l.value}）`;
+    case 'vuln': return `通り抜けた味方の弾が当たった敵は、次の一撃 ${Math.round((1 + l.value) * 100) / 100}倍`;
+    case 'knockback': return '通り抜けた味方の弾が、当たった敵を吹き飛ばす';
+    case 'drain': return `通り抜けた味方の弾は、与えたダメージの ${Math.round(l.value * 100)}% だけ撃った味方を回復`;
+    case 'fire': return `通り抜けた味方の弾の着弾点に火の海（2ターン・${l.value}）`;
+    case 'frost': return `通り抜けた味方の弾の着弾点に吹雪（2ターン・敵の歩ける距離が半分）`;
+    case 'chain': return `通り抜けた味方の弾から、近くの敵へ雷が走る（${l.value}）`;
+    case 'heal': return `通り抜けた味方の弾の着弾点のそばの仲間を回復（${l.value}）`;
+    case 'pull': return '通り抜けた味方の弾の着弾点へ、まわりの敵を引き寄せる';
+  }
+}
+
+/** 弾頭に連鎖を乗せる（元の弾頭は変えず、新しい弾頭を返す） */
+export function applyLink(w: WarheadDef, l: LinkDef): WarheadDef {
+  switch (l.kind) {
+    case 'power': return { ...w, damage: Math.round(w.damage * (1 + l.value)) };
+    case 'blast': return { ...w, blastRadius: w.blastRadius + l.value, craterRadius: w.craterRadius + Math.round(l.value / 3) };
+    case 'poison': return { ...w, poison: { turns: 3, damage: Math.max(w.poison?.damage ?? 0, l.value) } };
+    case 'snare': return { ...w, snare: { delay: (w.snare?.delay ?? 0) + l.value } };
+    case 'vuln': return { ...w, vuln: Math.max(w.vuln ?? 0, l.value) };
+    case 'knockback': return { ...w, knockback: Math.max(w.knockback ?? 0, l.value) };
+    case 'drain': return { ...w, drain: Math.max(w.drain ?? 0, l.value) };
+    case 'fire': return w.zone ? w : { ...w, zone: { kind: 'fire', radius: 56, turns: 2, amount: l.value } };
+    case 'frost': return w.zone ? w : { ...w, zone: { kind: 'frost', radius: 60, turns: 2, amount: l.value } };
+    case 'chain': return { ...w, chain: { range: 160, damage: Math.max(w.chain?.damage ?? 0, l.value), count: Math.max(w.chain?.count ?? 1, 1) } };
+    case 'heal': return { ...w, heal: { radius: Math.max(w.heal?.radius ?? 0, 90), amount: (w.heal?.amount ?? 0) + l.value } };
+    case 'pull': return { ...w, pull: { radius: Math.max(w.pull?.radius ?? 0, 130), strength: Math.max(w.pull?.strength ?? 0, l.value + 40) } };
+  }
+}

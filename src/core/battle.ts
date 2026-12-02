@@ -9,6 +9,7 @@ import { DEFAULT_DELAYS } from '../data/delays';
 import type { DelayTable } from '../data/delays';
 import { DEFAULT_HIT } from '../data/hit';
 import type { HitTable } from '../data/hit';
+import { linkFor } from '../data/links';
 import { getStage, scaleStage } from '../data/stages';
 import { varyStage } from '../terrain/vary';
 import type { StageDef } from '../data/stages';
@@ -131,7 +132,7 @@ export function jumpScale(power?: number): number {
 }
 
 export function hitboxOf(t: TankState, def: TankDef = TANKS[t.defId]): HitboxView {
-  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team, shotPad: def.shotHitPad, homing: def.homing, pierceBonus: def.pierceBonus, pierceMaxAdd: def.pierceMaxAdd };
+  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team, shotPad: def.shotHitPad, homing: def.homing, pierceBonus: def.pierceBonus, pierceMaxAdd: def.pierceMaxAdd, link: def.monster ? undefined : linkFor(def.id, def.base) };
 }
 
 /**
@@ -225,7 +226,7 @@ export class Battle {
         lastActSeq: 0,
         moveUsed: 0,
         stamina: def.stamina,
-        stats: { damageDealt: 0, damageTaken: 0, shots: 0, hits: 0, perfectHits: 0, terrainDestroyed: 0, kills: 0 },
+        stats: { damageDealt: 0, damageTaken: 0, shots: 0, hits: 0, perfectHits: 0, terrainDestroyed: 0, kills: 0, links: 0 },
       };
       dropToGround(t, this.terrain);
       // 飛行ユニットは地表から浮いた高度で出撃
@@ -911,6 +912,7 @@ export class Battle {
         }
       }
       for (const b of res.bounces) this.emit({ type: 'bounce', tick: this.tick, projId: b.projectile.id, x: b.x, y: b.y, weaponId: b.projectile.weaponId });
+      for (const lk of res.links) this.emitLink(lk.projectile, lk.x, lk.y, lk.tankId);
       for (const ps of res.passes) this.resolvePass(ps.projectile, ps.x, ps.y, ps.tankId);
       for (const im of res.impacts) this.resolveImpact(im.projectile, im.collision);
       if (this.projectiles.length === 0) {
@@ -993,6 +995,7 @@ export class Battle {
         for (const c of s.children) this.emit({ type: 'projectileSpawn', tick: this.tick, projId: c.id, parentId: s.parent.id, x: c.x, y: c.y, weaponId: c.weaponId, generation: c.generation });
       }
       for (const b of res.bounces) this.emit({ type: 'bounce', tick: this.tick, projId: b.projectile.id, x: b.x, y: b.y, weaponId: b.projectile.weaponId });
+      for (const lk of res.links) this.emitLink(lk.projectile, lk.x, lk.y, lk.tankId);
       for (const ps of res.passes) this.resolvePass(ps.projectile, ps.x, ps.y, ps.tankId);
       for (const im of res.impacts) this.resolveImpact(im.projectile, im.collision);
     }
@@ -1398,6 +1401,15 @@ export class Battle {
     const h = t.bodyH ?? 14;
     for (let k = 0; k < 16 && bodyBlocked(this.terrain, t.x + dir * 2, t.y, t.halfSpan, h); k++) t.y -= 1;
     startJump(t, dir, vy, vx);
+  }
+
+  /** 連鎖：弾が味方（allyId）を通り抜けて、その味方の効果が乗った */
+  private emitLink(p: Projectile, x: number, y: number, allyId: number): void {
+    const def = this.defOf(this.tanks[allyId]);
+    const l = linkFor(def.id, def.base);
+    if (!l) return;
+    this.tanks[p.ownerId].stats.links++;
+    this.emit({ type: 'link', tick: this.tick, projId: p.id, unitId: allyId, sourceId: p.ownerId, x, y, name: l.name, kind: l.kind, count: p.links?.length ?? 1 });
   }
 
   /** 反撃：構えていたユニット（from）から攻撃してきた敵（to）へ */

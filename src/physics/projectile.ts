@@ -6,6 +6,8 @@ import {
   SELF_HIT_ARM_TIME,
   WIND_ACCEL_PER_UNIT,
 } from '../data/balance';
+import { LINK_MAX, LINK_PAD, applyLink } from '../data/links';
+import type { LinkDef } from '../data/links';
 import type { WarheadDef, WeaponDef } from '../data/weapons';
 import type { Terrain } from '../terrain/terrain';
 
@@ -36,6 +38,11 @@ export interface Projectile {
   passHits?: { x: number; y: number; tankId: number }[];
   /** 仲間投げ：運んでいる仲間 */
   carryId?: number;
+  /** 連鎖：通り抜けた味方（同じ味方は1回だけ）と、乗った効果 */
+  links?: number[];
+  linkDefs?: LinkDef[];
+  /** このステップで起きた連鎖（advanceProjectiles が取り出して空にする） */
+  linkHits?: { x: number; y: number; tankId: number }[];
 }
 
 /** 衝突判定に必要な戦車の矩形情報（読み取り専用ビュー） */
@@ -56,6 +63,8 @@ export interface HitboxView {
   pierceBonus?: number;
   /** この機体の貫通弾が貫ける敵の数に足す */
   pierceMaxAdd?: number;
+  /** 連鎖：味方の弾がこの体を通り抜けると乗る効果 */
+  link?: LinkDef;
 }
 
 export interface PhysicsEnv {
@@ -162,8 +171,16 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
     for (const tank of env.tanks) {
       if (!tank.alive) continue;
       if (!armed && tank.id === p.ownerId) continue;
-      // 味方（撃った本人以外の同じ陣営）の体はすり抜ける
-      if (tank.id !== p.ownerId && tank.team !== undefined && tank.team === ownerTeam) continue;
+      // 味方（撃った本人以外の同じ陣営）の体はすり抜ける。通り抜けた味方の連鎖が弾に乗る（1発に LINK_MAX 人まで）
+      if (tank.id !== p.ownerId && tank.team !== undefined && tank.team === ownerTeam) {
+        if (tank.link && !p.carryId && (p.links?.length ?? 0) < LINK_MAX && !p.links?.includes(tank.id) && pointInHitbox(tank, sx, sy, LINK_PAD)) {
+          p.links = [...(p.links ?? []), tank.id];
+          p.linkDefs = [...(p.linkDefs ?? []), tank.link];
+          p.warhead = applyLink(p.warhead, tank.link);
+          (p.linkHits ??= []).push({ x: sx, y: sy, tankId: tank.id });
+        }
+        continue;
+      }
       if (p.passed?.includes(tank.id)) continue;
       if (pointInHitbox(tank, sx, sy, shotPad)) {
         // 敵を貫く弾：まだ貫ける数が残っていれば、当たりを記録して飛び続ける

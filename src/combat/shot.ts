@@ -5,6 +5,7 @@ import { launchVelocity, stepProjectile } from '../physics/projectile';
 import type { WeaponDef } from '../data/weapons';
 import type { Collision, PhysicsEnv, Projectile } from '../physics/projectile';
 import { BEHAVIORS } from './weaponBehaviors';
+import { applyLink } from '../data/links';
 
 export interface ImpactEvent {
   projectile: Projectile;
@@ -17,6 +18,8 @@ export interface AdvanceResult {
   bounces: { projectile: Projectile; x: number; y: number }[];
   /** 敵を貫いた当たり（爆発せず、その敵にだけ直撃ダメージ） */
   passes: { projectile: Projectile; x: number; y: number; tankId: number }[];
+  /** 連鎖：弾が味方（tankId）を通り抜けて、その味方の効果が乗った */
+  links: { projectile: Projectile; x: number; y: number; tankId: number }[];
 }
 
 /**
@@ -29,7 +32,7 @@ export function advanceProjectiles(
   allocId: () => number,
   dt = FIXED_DT,
 ): AdvanceResult {
-  const result: AdvanceResult = { impacts: [], spawned: [], bounces: [], passes: [] };
+  const result: AdvanceResult = { impacts: [], spawned: [], bounces: [], passes: [], links: [] };
   const next: Projectile[] = [];
   for (const p of list) {
     if (!p.alive) continue;
@@ -38,6 +41,10 @@ export function advanceProjectiles(
     if (p.passHits?.length) {
       for (const h of p.passHits) result.passes.push({ projectile: p, ...h });
       p.passHits = [];
+    }
+    if (p.linkHits?.length) {
+      for (const h of p.linkHits) result.links.push({ projectile: p, ...h });
+      p.linkHits = [];
     }
     const behavior = BEHAVIORS[weapon.behavior];
     if (col && col.kind !== 'out' && behavior.onCollide?.(p, col, env, { weapon, allocId })) {
@@ -49,6 +56,7 @@ export function advanceProjectiles(
       p.alive = false;
       const spawned = col.kind !== 'out' ? (behavior.onImpact?.(p, col, { weapon, allocId }) ?? null) : null;
       if (spawned) {
+        inheritLinks(p, spawned);
         result.spawned.push({ parent: p, children: spawned });
         next.push(...spawned);
       } else result.impacts.push({ projectile: p, collision: col });
@@ -61,6 +69,7 @@ export function advanceProjectiles(
     }
     const replaced = behavior.afterStep?.(p, { weapon, allocId, env }) ?? null;
     if (replaced) {
+      inheritLinks(p, replaced);
       p.alive = false;
       result.spawned.push({ parent: p, children: replaced });
       next.push(...replaced);
@@ -71,6 +80,17 @@ export function advanceProjectiles(
   list.length = 0;
   list.push(...next);
   return result;
+}
+
+/** 分裂した子弾にも、親の弾に乗った連鎖を引き継ぐ */
+function inheritLinks(parent: Projectile, children: Projectile[]): void {
+  if (!parent.linkDefs?.length) return;
+  for (const c of children) {
+    if (c.linkDefs === parent.linkDefs) continue;
+    c.links = parent.links;
+    c.linkDefs = parent.linkDefs;
+    for (const l of parent.linkDefs) c.warhead = applyLink(c.warhead, l);
+  }
 }
 
 export interface TracedImpact {
@@ -89,6 +109,8 @@ export interface TraceResult {
   /** 各弾の軌跡（練習モードの予測線用）。recordPath=true の時のみ */
   paths: { x: number; y: number }[][];
   apexY: number;
+  /** 連鎖：弾が通り抜けて効果が乗った味方 */
+  links: { x: number; y: number; tankId: number }[];
 }
 
 /**
@@ -98,6 +120,7 @@ export function simulateShot(env: PhysicsEnv, initial: Projectile | Projectile[]
   let idSeq = 1_000_000;
   const list: Projectile[] = (Array.isArray(initial) ? initial : [initial]).map((p) => ({ ...p }));
   const impacts: TracedImpact[] = [];
+  const links: TraceResult['links'] = [];
   const pathById = new Map<number, { x: number; y: number }[]>();
   const paths: { x: number; y: number }[][] = [];
   let apexY = list[0]?.y ?? 0;
@@ -112,6 +135,7 @@ export function simulateShot(env: PhysicsEnv, initial: Projectile | Projectile[]
   while (list.length > 0 && step < 5000) {
     step++;
     const r = advanceProjectiles(list, env, () => idSeq++);
+    for (const l of r.links) links.push({ x: l.x, y: l.y, tankId: l.tankId });
     for (const s of r.spawned) {
       if (recordPath) {
         for (const c of s.children) {
@@ -140,7 +164,7 @@ export function simulateShot(env: PhysicsEnv, initial: Projectile | Projectile[]
       if (recordPath && step % pathStride === 0) pathById.get(p.id)?.push({ x: p.x, y: p.y });
     }
   }
-  return { impacts, paths, apexY };
+  return { impacts, paths, apexY, links };
 }
 
 /**

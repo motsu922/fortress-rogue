@@ -50,7 +50,7 @@ export class ResultScene extends Phaser.Scene {
         for (const k of Object.keys(acc) as (keyof typeof acc)[]) acc[k] += t.stats[k];
         return acc;
       },
-      { ...me.stats, damageDealt: 0, damageTaken: 0, shots: 0, hits: 0, perfectHits: 0, terrainDestroyed: 0, kills: 0 },
+      { ...me.stats, damageDealt: 0, damageTaken: 0, shots: 0, hits: 0, perfectHits: 0, terrainDestroyed: 0, kills: 0, links: 0 },
     );
     const acc = s.shots > 0 ? Math.round((s.hits / s.shots) * 100) : 0;
     const sec = Math.round(durationMs / 1000);

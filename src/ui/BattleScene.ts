@@ -92,6 +92,8 @@ export class BattleScene extends Phaser.Scene {
   showPrediction = true;
   private predictionKey = '';
   private predictionPaths: { x: number; y: number }[][] = [];
+  /** 狙いの線が通り抜けて連鎖する味方 */
+  private predictionLinks: number[] = [];
   terrainVersion = 0;
   /** HUDへ渡す演出イベント */
   readonly popups: Popup[] = [];
@@ -124,6 +126,7 @@ export class BattleScene extends Phaser.Scene {
     this.popups.length = 0;
     this.predictionKey = '';
     this.predictionPaths = [];
+    this.predictionLinks = [];
     this.draw = null;
     this.cinematic = null;
     this.slowSpeed = 0.3;
@@ -1119,13 +1122,32 @@ export class BattleScene extends Phaser.Scene {
     const key = `${a.x.toFixed(1)}|${a.y}|${a.angle}|${a.power}|${a.weaponId}|${a.facing}|${this.battle.wind}|${this.terrainVersion}`;
     if (key !== this.predictionKey) {
       this.predictionKey = key;
+      this.predictionLinks = [];
       if (sw.leap) {
         this.predictionPaths = [simulateLeap(this.battle.terrain, a, sw, a.angle, a.power, a.facing).path];
       } else {
         let pid = 1;
         const p = spawnShot(sw, geo.muzzleX, geo.muzzleY, a.angle, a.power, a.facing, a.id, this.battle.defOf(a).windScale ?? 1, () => pid++);
-        this.predictionPaths = simulateShot(this.battle.env(), p, true, 4).paths;
+        const tr = simulateShot(this.battle.env(), p, true, 4);
+        this.predictionPaths = tr.paths;
+        this.predictionLinks = [...new Set(tr.links.map((l) => l.tankId))];
       }
+    }
+    // 連鎖する味方：体のまわりに緑の輪と、頭の上に鎖の印（この狙いだと効果が乗る）
+    for (const id of this.predictionLinks) {
+      const t = this.battle.tanks[id];
+      if (!t?.alive) continue;
+      const h = this.battle.defOf(t).hitbox.h;
+      const pulse = 0.75 + 0.25 * Math.sin(this.time.now / 140);
+      g.lineStyle(2.5 * px, 0x7affc8, 0.9 * pulse);
+      g.strokeEllipse(t.x, t.y - h / 2, 30, h + 14);
+      const cy = t.y - h - 16;
+      g.lineStyle(2.5 * px, 0x1a0e08, 0.8);
+      g.strokeCircle(t.x - 4, cy, 5);
+      g.strokeCircle(t.x + 4, cy, 5);
+      g.lineStyle(1.8 * px, 0x7affc8, 1);
+      g.strokeCircle(t.x - 4, cy, 5);
+      g.strokeCircle(t.x + 4, cy, 5);
     }
     for (const path of this.predictionPaths.slice(0, full ? undefined : 1)) {
       // 引っぱり中は出だしだけ（約3割）。暗い縁どりの上に、くっきりした金の破線
@@ -1488,6 +1510,21 @@ export class BattleScene extends Phaser.Scene {
           audio.land(Math.min(1, e.impact / 300));
           if (e.impact > 220) this.shake(2 + e.impact * 0.01, 120);
         }
+        break;
+      }
+      case 'link': {
+        // 連鎖：通り抜けた味方が光り、効果の名前が出る。弾も光る
+        const t = this.tank(e.unitId);
+        const color = 0x7affc8;
+        this.popup({ x: t.x, y: t.y - 60, text: e.count > 1 ? `連鎖×${e.count}！ ${e.name}` : `連鎖！ ${e.name}`, color, big: e.count > 1 });
+        this.effects.splitBurst(t.x, t.y - 14, color);
+        const pv = this.projViews.get(e.projId);
+        if (pv) {
+          pv.glow.setTint(color);
+          pv.glow.setScale(pv.glow.scaleX * 1.35);
+        }
+        audio.split();
+        this.shake(2, 80);
         break;
       }
       case 'bounce': {

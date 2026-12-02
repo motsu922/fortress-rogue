@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import { Battle } from '../src/core/battle';
+import type { TankId } from '../src/data/tanks';
+import { LINK_BY_BASE, LINK_BY_ID, LINK_MAX, applyLink, linkFor } from '../src/data/links';
+import { TANKS } from '../src/data/tanks';
+import { WEAPONS } from '../src/data/weapons';
+import { dropToGround } from '../src/physics/tankBody';
+
+/** 平らな草原で、銃士（左）→ 味方（真ん中）→ 敵（右）に並べて、真横に銃撃する */
+function lineUp(ally: TankId | null, allyX = 180) {
+  const units = [
+    { tankId: 'phantom_mirage' as TankId, team: 0, controller: 'human' as const, name: 'G' },
+    { tankId: (ally ?? 'storm') as TankId, team: 0, controller: 'human' as const, name: 'A' },
+    { tankId: 'orc_warrior' as TankId, team: 1, controller: 'dummy' as const, name: 'E' },
+  ];
+  const b = new Battle({ seed: 3, stageId: 'meadow', mode: 'vsAi', units });
+  const [g, a, e] = b.tanks;
+  const place = (t: typeof g, x: number) => {
+    t.x = x;
+    t.y = 0;
+    dropToGround(t, b.terrain);
+  };
+  place(g, 70);
+  place(a, ally ? allyX : 30); // 味方なし＝射線の外（後ろ）へ。真ん中の丘は避けて左の平らな所で
+  place(e, 330);
+  g.facing = 1;
+  b.activeId = 0;
+  b.phase = 'aiming';
+  return b;
+}
+
+function shoot(b: Battle) {
+  const g = b.tanks[0];
+  b.apply({ type: 'weapon', weaponId: 'bullet' });
+  b.apply({ type: 'face', facing: 1 });
+  b.apply({ type: 'aim', angle: 1 });
+  b.apply({ type: 'power', power: 100 });
+  b.apply({ type: 'fire' });
+  for (let i = 0; i < 4000 && (b.phase === 'flight' || b.phase === 'settling'); i++) b.step();
+  const e = b.tanks[2];
+  return { dealt: e.maxHp - e.hp, links: b.eventLog.filter((ev) => ev.type === 'link'), g };
+}
+
+describe('連鎖（味方の弾が体を通り抜けると、その味方の効果が乗る）', () => {
+  it('どの職業・二つ名のキャラにも連鎖がある', () => {
+    for (const t of Object.values(TANKS)) {
+      if (!t.epithet && !['storm', 'vulcan', 'vulcan_titan', 'medic', 'phantom_mirage', 'phantom', 'guardian'].includes(t.id)) continue;
+      expect(linkFor(t.id, t.base), t.id).toBeTruthy();
+    }
+    expect(Object.keys(LINK_BY_BASE).length).toBeGreaterThanOrEqual(7);
+    expect(Object.keys(LINK_BY_ID).length).toBeGreaterThanOrEqual(20);
+  });
+
+  it('騎士を通り抜けた銃弾は威力が上がり、連鎖の知らせが出る', () => {
+    const plain = shoot(lineUp(null));
+    const linked = shoot(lineUp('guardian'));
+    expect(plain.links.length).toBe(0);
+    expect(linked.links.length).toBe(1);
+    expect(linked.links[0]).toMatchObject({ unitId: 1, sourceId: 0, name: LINK_BY_BASE.guardian.name });
+    expect(plain.dealt).toBeGreaterThan(0);
+    expect(linked.dealt).toBeGreaterThan(plain.dealt * 1.2);
+    expect(linked.g.stats.links).toBe(1);
+  });
+
+  it('魔物には連鎖が無い（敵の弾は仲間を通り抜けても強くならない）', async () => {
+    const { hitboxOf } = await import('../src/core/battle');
+    const b = lineUp('guardian');
+    expect(hitboxOf(b.tanks[2], b.defOf(b.tanks[2])).link).toBeUndefined();
+    expect(hitboxOf(b.tanks[1], b.defOf(b.tanks[1])).link?.name).toBe(LINK_BY_BASE.guardian.name);
+  });
+
+  it('錬金術師を通り抜けた弾は毒を与える', () => {
+    const b = lineUp('vulcan_titan');
+    shoot(b);
+    expect(b.tanks[2].poison).toBeTruthy();
+  });
+
+  it('弾頭への効果：元の弾頭は変えない・威力／爆発／毒／足止めなど', () => {
+    const w = WEAPONS.bullet.warhead;
+    const p = applyLink(w, LINK_BY_BASE.guardian);
+    expect(p.damage).toBe(Math.round(w.damage * 1.3));
+    expect(w.damage).toBe(250);
+    expect(applyLink(w, LINK_BY_BASE.vulcan).blastRadius).toBe(w.blastRadius + 18);
+    expect(applyLink(w, LINK_BY_BASE.storm).snare?.delay).toBe(70);
+    expect(applyLink(w, LINK_BY_ID.crimson_sword).zone?.kind).toBe('fire');
+    expect(LINK_MAX).toBe(2);
+  });
+
+  it('AI の弾の予測にも連鎖が入る（同じ物理）', async () => {
+    const { simulateShot, spawnShot } = await import('../src/combat/shot');
+    const { barrelGeometry } = await import('../src/core/battle');
+    const b = lineUp('guardian');
+    const g = b.tanks[0];
+    const geo = barrelGeometry({ ...g, angle: 1, facing: 1 });
+    let id = 1;
+    const shots = spawnShot(WEAPONS.bullet, geo.muzzleX, geo.muzzleY, 1, 100, 1, g.id, 1, () => id++);
+    const tr = simulateShot(b.env(), shots);
+    const hit = tr.impacts.find((im) => im.kind === 'tank');
+    expect(hit?.warhead.damage).toBe(Math.round(WEAPONS.bullet.warhead.damage * 1.3));
+  });
+});
