@@ -44,7 +44,7 @@ describe('AI', () => {
       expect(r.self).toBe(0);
     }
     expect(hits).toBeGreaterThanOrEqual(5);
-    expect(total).toBeGreaterThan(1000);
+    expect(total).toBeGreaterThan(850); // 弓使いの威力を下げた（DECISIONS 135）
   }, 30000);
 
   it('EASY is clearly less accurate than HARD', () => {

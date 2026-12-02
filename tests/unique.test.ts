@@ -242,7 +242,7 @@ describe('キャラ固有スキル', () => {
 
   it('セラフィナ：盾の肩代わり範囲が2倍', () => {
     expect(TANKS.seraph_knight.intercept).toBe(200);
-    expect(TANKS.seraph_knight.interceptHeal).toBeCloseTo(0.3);
+    expect(TANKS.seraph_knight.interceptHeal).toBeCloseTo(0.15);
   });
 
   it('ジーク：跳んで着地すると周りの敵に衝撃ダメージ', () => {
