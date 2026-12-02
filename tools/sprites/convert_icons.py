@@ -28,6 +28,8 @@ SHEETS: dict[str, list[str]] = {
     'art/source/icons/icons_sheet6.png': ['dragon_leap', 'seraph_leap', 'root_arrow', 'thunder_spear', 'frost_bolt', 'moon_thunder', 'decoy', 'crimson_dash'],
     'art/source/icons/icons_sheet7.png': ['sakura_bless', 'sleep_pollen', 'moon_triple', 'powder_keg', 'time_sand', 'gold_flask', 'triple_shot', 'ricochet'],
     'art/source/icons/icons_sheet8.png': ['cannon', 'revive', 'dice_shot', 'ally_throw'],
+    'art/source/icons/icons_sheet9.png': ['bouncer', 'flash_bomb', 'hex_bullet', 'wind_arrow', 'flame_wave', 'dark_vortex', 'swap_blade', 'shadow_step'],
+    'art/source/icons/icons_sheet10.png': ['counter_stance', 'gold_shield', 'fire_field', 'sakura_field', 'blizzard', 'life_drain'],
 }
 
 

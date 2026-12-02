@@ -9,7 +9,9 @@ export const ICON_IDS = ['jump', 'hook', 'fire', 'end', 'swap', 'normal_archer',
   // 固有スキル（docs/ART_PROMPTS_SKILL_ICONS.md）
   'dragon_leap', 'seraph_leap', 'root_arrow', 'thunder_spear', 'frost_bolt', 'moon_thunder', 'decoy', 'crimson_dash',
   'sakura_bless', 'sleep_pollen', 'moon_triple', 'powder_keg', 'time_sand', 'gold_flask', 'triple_shot', 'ricochet',
-  'cannon', 'revive', 'dice_shot', 'ally_throw'] as const;
+  'cannon', 'revive', 'dice_shot', 'ally_throw',
+  'bouncer', 'flash_bomb', 'hex_bullet', 'wind_arrow', 'flame_wave', 'dark_vortex', 'swap_blade', 'shadow_step',
+  'counter_stance', 'gold_shield', 'fire_field', 'sakura_field', 'blizzard', 'life_drain'] as const;
 const HAVE = new Set<string>(ICON_IDS);
 
 export const iconKey = (id: string) => `icon_${id}`;
@@ -24,13 +26,8 @@ const NORMAL_BY_BASE: Record<string, string> = {
 };
 
 
-/** 専用の絵がまだ無いわざは、近い絵を借りる */
-const ICON_ALIAS: Partial<Record<string, string>> = {
-  bouncer: 'ricochet', flash_bomb: 'holy', hex_bullet: 'poison',
-  // 新しい仕組みのわざ（DECISIONS 134。専用の絵は docs/ART_PROMPTS_SKILL_ICONS.md の4・5枚目）
-  wind_arrow: 'rail', flame_wave: 'crimson_dash', dark_vortex: 'moon_thunder', swap_blade: 'decoy', shadow_step: 'root_arrow',
-  counter_stance: 'guard', gold_shield: 'gold_flask', fire_field: 'howitzer', sakura_field: 'sakura_bless', blizzard: 'frost_bolt', life_drain: 'poison',
-};
+/** 専用の絵がまだ無いわざは、近い絵を借りる（今は全部そろっている。新しいわざを足したらここに書く） */
+const ICON_ALIAS: Partial<Record<string, string>> = {};
 
 /** わざのアイコンのテクスチャキー（無ければ undefined） */
 export function weaponIcon(def: TankDef, wid: WeaponId): string | undefined {
