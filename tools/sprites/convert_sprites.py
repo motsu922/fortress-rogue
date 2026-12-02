@@ -470,9 +470,6 @@ GACHA = {
         ('star_princess', (578, 985, 7), {}),
         ('abyss_knight', (572, 962, 6), {}),
         ('storm_dragoon', (576, 988, 7), {}),
-        ('crimson_sword', (572, 925, 6), {}),
-        ('cat_blades', (572, 1000, 7), {}),
-        ('frost_witch', (576, 990, 7), {}),
         ('elf_archer', (580, 930, 6), {}),
         ('sakura_miko', (568, 926, 6), {}),
         ('dragonblood', (574, 1010, 7), {}),
@@ -1130,6 +1127,40 @@ MONSTER_SHEETS = [
         'no_norm': True,
         'units': [{
             'key': 'porter', 'file': 'porter.png', 'name': '荷物持ち ゴンザ', 'target': {'h': 37},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    # 第8版：抹消したキャラの描き直し（docs/ART_PROMPTS_REVIVE.md。6行＝待機3｜移動6｜構え4｜発動7｜被弾4｜撃破6）。背景の半透明のもやは clean_alpha.py で抜く（*_v8_raw.png → *_v8.png）
+    {
+        'file': 'frost_witch_v8.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'frost_witch', 'file': 'frost_witch.png', 'name': '氷雪の魔女 フリージア', 'target': {'h': 35},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'cat_blades_v8.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'cat_blades', 'file': 'cat_blades.png', 'name': '猫耳の双剣士 ミャオ', 'target': {'h': 34},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'crimson_sword_v8.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'crimson_sword', 'file': 'crimson_sword.png', 'name': '紅蓮の剣士 カイエン', 'target': {'h': 36},
             'rows': [3, 6, 4, 7, 4, 6],
             'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
                      'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},

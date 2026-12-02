@@ -51,16 +51,26 @@ describe('抹消したキャラ（イラストが古いもの）', () => {
     const { RETIRED_OLD_ART, RETIRED_TO } = await import('../src/data/tanks');
     const { sanitizeSave } = await import('../src/meta/collection');
     const pool = poolOf('tank').map((e) => e.id);
-    expect(RETIRED_OLD_ART.length).toBe(13);
+    expect(RETIRED_OLD_ART.length).toBe(10); // 描き直したカイエン・ミャオ・フリージアは復活
     for (const id of RETIRED_OLD_ART) {
       expect(TANK_LIST.some((t) => t.id === id), id).toBe(false);
       expect(pool, id).not.toContain(id);
       expect(RETIRED_TO[id], id).toBe(TANKS[id].base);
     }
-    const s = sanitizeSave({ units: [{ uid: 'u1', tank: 'crimson_sword', xp: 50, stars: 4, skills: {} }, { uid: 'u2', tank: 'shadow_assassin', xp: 0, stars: 5, skills: {} }] });
+    const s = sanitizeSave({ units: [{ uid: 'u1', tank: 'dragonblood', xp: 50, stars: 4, skills: {} }, { uid: 'u2', tank: 'shadow_assassin', xp: 0, stars: 5, skills: {} }] });
     // （はじめの仲間は別に加わる）
     expect(s.units.find((u) => u.uid === 'u1')?.tank).toBe('guardian');
     expect(s.units.find((u) => u.uid === 'u2')?.tank).toBe('phantom');
+  });
+});
+
+describe('描き直して復活したキャラ', () => {
+  it('カイエン・ミャオ・フリージアは召喚・編成に戻る（新しい絵）', () => {
+    const pool = poolOf('tank').map((e) => e.id);
+    for (const id of ['crimson_sword', 'cat_blades', 'frost_witch'] as const) {
+      expect(TANK_LIST.some((t) => t.id === id), id).toBe(true);
+      expect(pool, id).toContain(id);
+    }
   });
 });
 

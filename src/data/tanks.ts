@@ -1313,7 +1313,8 @@ export const TANKS: Record<TankId, TankDef> = {
 // 廃止した職業（2026-11-29：召喚士。冥府の召喚士も同じ職業なので一緒に外す）。戦闘データ・絵は残す
 for (const id of ['commander', 'abyss_summoner'] as TankId[]) TANKS[id] = { ...TANKS[id], retired: true };
 // 抹消したキャラ（2026-12-02：イラストが古いタッチのもの）。召喚・編成には出ない。持っていた分は同じ職業の基本キャラへ。戦闘データ・絵は残す
-export const RETIRED_OLD_ART: TankId[] = ['crimson_sword', 'cat_blades', 'frost_witch', 'elf_archer', 'sakura_miko', 'dragonblood', 'shadow_guard', 'shadow_hunter', 'dusk_mage', 'smoke_alchemist', 'iron_gunner', 'twilight_priest', 'shadow_assassin'];
+// （描き直しが届いたキャラはここから外して復活：2026-12-02 カイエン・ミャオ・フリージア）
+export const RETIRED_OLD_ART: TankId[] = ['elf_archer', 'sakura_miko', 'dragonblood', 'shadow_guard', 'shadow_hunter', 'dusk_mage', 'smoke_alchemist', 'iron_gunner', 'twilight_priest', 'shadow_assassin'];
 for (const id of RETIRED_OLD_ART) TANKS[id] = { ...TANKS[id], retired: true };
 for (const id of Object.keys(TANKS) as TankId[]) TANKS[id] = sized(TANKS[id]);
 
