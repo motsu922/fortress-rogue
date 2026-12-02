@@ -372,11 +372,10 @@ export class Battle {
     const r = computeHit({ id: target.id, x: target.x, y: target.y, facing: target.facing, def: tdef }, { x, y, directTankId }, wh, this.firepowerOf(owner), this.hitTableFor(owner));
     if (!r) return null;
     const taken = (r.hitType === 'direct' || r.hitType === 'weak' ? (tdef.directTakenMult ?? 1) : (tdef.blastTakenMult ?? 1)) * this.guardFactor(target) * this.guardingFactor(target);
-    // 弓使い（headshotKill）は矢の全部が、頭に当てれば一撃必殺（ボスは除く）
-    // 狙撃のクリティカル（頭への命中）は、HPが半分以下の敵なら一撃必殺（とどめの一撃。いつでも必殺だと狙撃ばかりになるため）
+    // 弓使い（headshotKill）は矢の全部が、銃弾（executeOnWeak：狙撃・銃撃など）は、頭に当てれば一撃必殺（ボスは除く）
     // 影分身：次の一撃を分身が引き受ける（ダメージ0）
     if (target.decoy && target.team !== owner.team) return { ...r, damage: 0 };
-    const execute = this.defOf(owner).headshotKill || (wh.executeOnWeak && target.hp <= target.maxHp * 0.5);
+    const execute = this.defOf(owner).headshotKill || wh.executeOnWeak;
     if (execute && r.hitType === 'weak' && !tdef.boss && target.hp > 0) return { ...r, damage: target.hp };
     const damage = Math.round(r.damage * taken * this.skillPower(owner, weaponId) * this.markMult(owner, target) * this.incomingMult(owner, target));
     return damage > 0 ? { ...r, damage } : null;

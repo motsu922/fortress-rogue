@@ -324,6 +324,24 @@ describe('弓のヘッドショットと味方へのすり抜け', () => {
     const r2 = mage.hitFor(mage.tanks[0], f2, f2.x + (head.x + head.w / 2) * f2.facing, f2.y + head.y + head.h / 2, f2.id, WEAPONS.normal.warhead, 'normal');
     expect(r2!.damage).toBeLessThan(f2.hp);
   });
+  it('銃士の銃弾（銃撃・狙撃など）も頭に当たれば一撃必殺（ボス以外）。大砲や魔法使いの魔弾は普通のダメージ', () => {
+    const g = new Battle({ seed: 5, stageId: 'canyon', mode: 'vsAi', units: [{ tankId: 'phantom_mirage', team: 0, controller: 'human', name: 'G' }, { tankId: 'orc_warrior', team: 1, controller: 'dummy', name: 'E' }] });
+    const [gun, foe] = g.tanks;
+    const head = g.defOf(foe).weakPoints[0];
+    const hx = foe.x + (head.x + head.w / 2) * foe.facing;
+    const hy = foe.y + head.y + head.h / 2;
+    for (const w of ['bullet', 'rail', 'bullet_pierce', 'hex_bullet', 'ricochet', 'triple_shot', 'dice_shot'] as const) {
+      const r = g.hitFor(gun, foe, hx, hy, foe.id, WEAPONS[w].warhead, w)!;
+      expect(r.hitType, w).toBe('weak');
+      expect(r.damage, w).toBe(foe.hp);
+    }
+    // 体に当てたときは普通のダメージ
+    const body = g.hitFor(gun, foe, foe.x, foe.y - 6, foe.id, WEAPONS.bullet.warhead, 'bullet')!;
+    expect(body.damage).toBeLessThan(foe.hp);
+    // 大砲は頭でも一撃必殺ではない
+    const c = g.hitFor(gun, foe, hx, hy, foe.id, WEAPONS.cannon.warhead, 'cannon');
+    expect(c!.damage).toBeLessThan(foe.hp);
+  });
   it('味方には当たらない（ダメージも当たり判定も無い）。自分の爆風は従来どおり', () => {
     const b = mk();
     const [me, ally] = b.tanks;

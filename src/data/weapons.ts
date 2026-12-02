@@ -44,7 +44,7 @@ export interface WarheadDef {
   poison?: { turns: number; damage: number };
   /** 浮島：その場（空中）に幅 w・厚み h の足場を作る */
   island?: { w: number; h: number };
-  /** 狙撃：頭（弱点）に当たると、HPが半分以下の敵は一撃で倒す（ボスには効かない） */
+  /** 銃弾（狙撃・銃撃など）：頭（弱点）に当たると一撃で倒す（ボスには効かない） */
   executeOnWeak?: boolean;
   /** 足止め：当たった敵の次の手番を delay 遅らせる */
   snare?: { delay: number };
@@ -246,7 +246,7 @@ const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'pois
     id: 'rail',
     name: '狙撃',
     short: 'RAIL',
-    description: '超高速でほぼ一直線に飛ぶ。風の影響を受けない精密狙撃。頭に当てると、HPが半分以下の敵は一撃で倒す（ボス以外）。',
+    description: '超高速でほぼ一直線に飛ぶ。風の影響を受けない精密狙撃。頭に当てると一撃で倒す（ボス以外）。',
     delayKey: 'railShot',
     behavior: 'standard',
     muzzleSpeed: 980,
@@ -463,14 +463,14 @@ const CLASS_KIT: Record<'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy
     id: 'bullet',
     name: '銃撃',
     short: 'SHOT',
-    description: '相手に向かってほぼ真っ直ぐ飛ぶ銃弾。風の影響を受けない。見晴らしの良い場所で強い。',
+    description: '相手に向かってほぼ真っ直ぐ飛ぶ銃弾。風の影響を受けない。頭に当てると一撃で倒す（ボス以外）。見晴らしの良い場所で強い。',
     delayKey: 'normalShot',
     behavior: 'standard',
     muzzleSpeed: 1150,
     mass: 1,
     gravityScale: 0.06,
     windFactor: 0,
-    warhead: { damage: 250, blastRadius: 22, craterRadius: 12, craterShape: 'circle', rockPower: 0.4 },
+    warhead: { damage: 250, blastRadius: 22, craterRadius: 12, craterShape: 'circle', rockPower: 0.4, executeOnWeak: true },
     fx: { color: 0xffd36b, trailColor: 0xffffff, explosionScale: 0.6, shake: 4 },
   },
   bullet_pierce: {
@@ -486,7 +486,7 @@ const CLASS_KIT: Record<'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy
     windFactor: 0,
     pierce: 140,
     pierceUnits: { max: 3, damageMult: 0.85 },
-    warhead: { damage: 280, blastRadius: 26, craterRadius: 14, craterShape: 'drill', rockPower: 0.8 },
+    warhead: { damage: 280, blastRadius: 26, craterRadius: 14, craterShape: 'drill', rockPower: 0.8, executeOnWeak: true },
     fx: { color: 0xffb040, trailColor: 0xffffff, explosionScale: 0.7, shake: 5 },
   },
   island: {
@@ -547,7 +547,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
     id: 'hex_bullet', name: '呪いの魔弾', short: 'HEX',
     description: '真っ直ぐ飛ぶ呪いの弾。当たった敵に呪いをかけ、次に受ける一撃を1.35倍にする。風の影響を受けない。',
     delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 1150, mass: 1, gravityScale: 0.06, windFactor: 0,
-    warhead: { damage: 170, blastRadius: 20, craterRadius: 10, craterShape: 'circle', rockPower: 0.4, vuln: 0.35 },
+    warhead: { damage: 170, blastRadius: 20, craterRadius: 10, craterShape: 'circle', rockPower: 0.4, vuln: 0.35, executeOnWeak: true },
     fx: { color: 0xb060ff, trailColor: 0xe0b0ff, explosionScale: 0.7, shake: 4 },
   },
   dragon_leap: {
@@ -652,7 +652,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
     description: '同じ狙いで銃弾を3発、わずかにずらして撃つ。風の影響を受けない。',
     delayKey: 'pierceShot', behavior: 'standard', muzzleSpeed: 1150, mass: 1, gravityScale: 0.06, windFactor: 0,
     volley: { count: 3, angleStep: 1.2, powerStep: 0 },
-    warhead: { damage: 150, blastRadius: 18, craterRadius: 8, craterShape: 'circle', rockPower: 0.3 },
+    warhead: { damage: 150, blastRadius: 18, craterRadius: 8, craterShape: 'circle', rockPower: 0.3, executeOnWeak: true },
     fx: { color: 0xffd36b, trailColor: 0xffffff, explosionScale: 0.5, shake: 3 },
   },
   ricochet: {
@@ -660,7 +660,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
     description: '壁や地面で2回跳ね返る魔弾。物陰の敵も狙える。風の影響を受けない。',
     delayKey: 'bounceShot', behavior: 'bounce', muzzleSpeed: 950, mass: 1, gravityScale: 0.06, windFactor: 0,
     bounce: { count: 2, restitution: 0.92 },
-    warhead: { damage: 290, blastRadius: 24, craterRadius: 12, craterShape: 'circle', rockPower: 0.4 },
+    warhead: { damage: 290, blastRadius: 24, craterRadius: 12, craterShape: 'circle', rockPower: 0.4, executeOnWeak: true },
     fx: { color: 0xff5050, trailColor: 0xffffff, explosionScale: 0.7, shake: 5 },
   },
   cannon: {
@@ -685,7 +685,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
     description: '撃つたびにサイコロを振る。ダメージは目しだい（1:×0 2:×0.5 3:×1 4:×1.5 5:×2.5 6:×3.5）。6の目なら次の手番がすぐ来る。',
     delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 1150, mass: 1, gravityScale: 0.06, windFactor: 0,
     dice: true,
-    warhead: { damage: 200, blastRadius: 22, craterRadius: 12, craterShape: 'circle', rockPower: 0.4 },
+    warhead: { damage: 200, blastRadius: 22, craterRadius: 12, craterShape: 'circle', rockPower: 0.4, executeOnWeak: true },
     fx: { color: 0x80ff80, trailColor: 0xffffff, explosionScale: 0.7, shake: 5 },
   },
   ally_throw: {
