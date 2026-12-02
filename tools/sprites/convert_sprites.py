@@ -1166,6 +1166,39 @@ MONSTER_SHEETS = [
                      'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
         }],
     },
+    {
+        'file': 'shadow_assassin_v8.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'shadow_assassin', 'file': 'shadow_assassin.png', 'name': '影走りの暗殺者 シェイド', 'target': {'h': 35},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'twilight_priest_v8.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'twilight_priest', 'file': 'twilight_priest.png', 'name': '黄昏の司祭 エルド', 'target': {'h': 35},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'abyss_summoner_v8.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'abyss_summoner', 'file': 'abyss_summoner.png', 'name': '冥府の召喚士', 'target': {'h': 36},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
     # 統一版（第4版）の基本職：1体1枚・6行（待機4｜移動6｜構え4｜発動8｜被弾3｜撃破5）。docs/ART_PROMPTS_V4.md の指示文で作ったもの
     {
         'file': 'knight_v4.png',
@@ -1363,7 +1396,8 @@ MONSTER_SHEETS = [
     {
         'file': 'thief_v2.png',
         'no_norm': True,
-        'units': [{'key': 'shadow_assassin', 'name': '影走りの暗殺者（前の盗賊の専用シート）', 'target': {'h': 35}}],
+        # （第8版で描き直したので、この前のシートは old: として残すだけ）
+        'units': [{'key': 'old:shadow_assassin', 'name': '影走りの暗殺者（前の盗賊の専用シート・旧）', 'target': {'h': 35}}],
         'rows': [('idle', [4]), ('walk', [4]), ('attack', [6]), ('cast', [6]), ('hit', [3]), ('death', [4])],
     },
 ]

@@ -7,7 +7,8 @@ describe('7-class roster', () => {
   it('offers the eight reference classes in order, (the swordsman was merged into the knight)', () => {
     expect(TANK_LIST.filter((t) => !t.limited && !t.epithet).map((t) => t.name)).toEqual(['騎士', '弓使い', '魔法使い', '錬金術師', '銃士', '盗賊', '聖職者']);
     expect(TANKS.commander.retired).toBe(true);
-    expect(TANKS.abyss_summoner.retired).toBe(true);
+    expect(TANKS.abyss_summoner.retired).toBeFalsy(); // 描き直して魔法使いとして復活
+    expect(TANKS.abyss_summoner.base).toBe('vulcan');
     expect(poolOf('tank').map((e) => e.id).sort()).toEqual(TANK_LIST.map((t) => t.id).sort());
   });
 
@@ -51,23 +52,23 @@ describe('抹消したキャラ（イラストが古いもの）', () => {
     const { RETIRED_OLD_ART, RETIRED_TO } = await import('../src/data/tanks');
     const { sanitizeSave } = await import('../src/meta/collection');
     const pool = poolOf('tank').map((e) => e.id);
-    expect(RETIRED_OLD_ART.length).toBe(10); // 描き直したカイエン・ミャオ・フリージアは復活
+    expect(RETIRED_OLD_ART.length).toBe(8); // 描き直したカイエン・ミャオ・フリージア・シェイド・エルドは復活
     for (const id of RETIRED_OLD_ART) {
       expect(TANK_LIST.some((t) => t.id === id), id).toBe(false);
       expect(pool, id).not.toContain(id);
       expect(RETIRED_TO[id], id).toBe(TANKS[id].base);
     }
-    const s = sanitizeSave({ units: [{ uid: 'u1', tank: 'dragonblood', xp: 50, stars: 4, skills: {} }, { uid: 'u2', tank: 'shadow_assassin', xp: 0, stars: 5, skills: {} }] });
+    const s = sanitizeSave({ units: [{ uid: 'u1', tank: 'dragonblood', xp: 50, stars: 4, skills: {} }, { uid: 'u2', tank: 'shadow_hunter', xp: 0, stars: 5, skills: {} }] });
     // （はじめの仲間は別に加わる）
     expect(s.units.find((u) => u.uid === 'u1')?.tank).toBe('guardian');
-    expect(s.units.find((u) => u.uid === 'u2')?.tank).toBe('phantom');
+    expect(s.units.find((u) => u.uid === 'u2')?.tank).toBe('storm');
   });
 });
 
 describe('描き直して復活したキャラ', () => {
-  it('カイエン・ミャオ・フリージアは召喚・編成に戻る（新しい絵）', () => {
+  it('カイエン・ミャオ・フリージア・シェイド・エルド・冥府の召喚士は召喚・編成に戻る（新しい絵）', () => {
     const pool = poolOf('tank').map((e) => e.id);
-    for (const id of ['crimson_sword', 'cat_blades', 'frost_witch'] as const) {
+    for (const id of ['crimson_sword', 'cat_blades', 'frost_witch', 'shadow_assassin', 'twilight_priest', 'abyss_summoner'] as const) {
       expect(TANK_LIST.some((t) => t.id === id), id).toBe(true);
       expect(pool, id).toContain(id);
     }

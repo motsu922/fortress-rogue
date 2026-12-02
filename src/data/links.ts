@@ -77,6 +77,7 @@ export const LINK_BY_ID: Record<string, LinkDef> = {
   cannon_princess: { name: '砲術の心得', kind: 'blast', value: 20, also: [{ kind: 'knockback', value: 140 }] },
   acrobat: { name: '軽業の分身弾', kind: 'scatter', value: 3 },
   saint: { name: '聖女の癒やし', kind: 'heal', value: 140, also: [{ kind: 'drain', value: 0.3 }] },
+  abyss_summoner: { name: '冥竜の咆哮', kind: 'blast', value: 20, also: [{ kind: 'chain', value: 120 }] },
 };
 
 /** そのキャラの連鎖（キャラ固有→職業の順） */

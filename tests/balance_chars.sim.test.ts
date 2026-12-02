@@ -60,7 +60,7 @@ run('character balance', () => {
   it('simulate', () => {
     const N = Number(process.env.BALANCE_N ?? 4);
     const only = process.env.BALANCE_ONLY?.split(',');
-    const chars = Object.values(TANKS).filter((t) => (only ? only.includes(t.id) : t.epithet) && !t.id.startsWith('shadow_guard') && t.id !== 'abyss_summoner');
+    const chars = Object.values(TANKS).filter((t) => (only ? only.includes(t.id) : t.epithet) && !t.id.startsWith('shadow_guard'));
     const lines: string[] = [`== キャラ＋騎士＋魔法使い vs 魔物3体（敵 ${process.env.BALANCE_FOE ?? 'hard'}・${N}戦） ==`];
     for (const c of chars) {
       let w = 0, turns = 0, dealt = 0, mine = 0, surv = 0;

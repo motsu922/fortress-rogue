@@ -1027,7 +1027,8 @@ const LIMITED: TankDef[] = [
     maxHp: 1700, firepower: 0.85, armor: 0.85, moveRange: 80, stamina: undefined, weapons: ['normal', 'bulwark', 'terrain'],
     trait: { name: '守護', text: '近く（90以内）の仲間（自分以外）が受けるダメージ -25%' }, auraGuard: { radius: 90, mult: 0.75 }, barrelStyle: 'lance', projectile: 'arrow',
     weaponNames: { normal: '投げ槍', bulwark: '影の壁', terrain: '大地割り' } }),
-  limited('commander', { id: 'abyss_summoner', rarity: 'SSR', name: '冥府の召喚士', nameEn: 'ABYSS SUMMONER', role: '召喚・天体',
+  // 召喚士の職業は廃止したので、描き直し（2026-12-02）に合わせて魔法使いとして復活
+  limited('vulcan', { id: 'abyss_summoner', rarity: 'SSR', name: '冥府の召喚士', nameEn: 'ABYSS SUMMONER', role: '魔法・天体',
     description: '冥府の竜を呼ぶ召喚士。竜の群れで空から襲い、星を落とす。',
     firepower: 1.15, weapons: ['normal', 'airstrike', 'meteor'], weaponNames: { normal: '冥弾', airstrike: '冥竜の群れ', meteor: '冥星落とし' } }),
 ];
@@ -1311,10 +1312,10 @@ export const TANKS: Record<TankId, TankDef> = {
   ...Object.fromEntries(MONSTERS.map((m) => [m.id, m])),
 } as Record<TankId, TankDef>;
 // 廃止した職業（2026-11-29：召喚士。冥府の召喚士も同じ職業なので一緒に外す）。戦闘データ・絵は残す
-for (const id of ['commander', 'abyss_summoner'] as TankId[]) TANKS[id] = { ...TANKS[id], retired: true };
+for (const id of ['commander'] as TankId[]) TANKS[id] = { ...TANKS[id], retired: true };
 // 抹消したキャラ（2026-12-02：イラストが古いタッチのもの）。召喚・編成には出ない。持っていた分は同じ職業の基本キャラへ。戦闘データ・絵は残す
-// （描き直しが届いたキャラはここから外して復活：2026-12-02 カイエン・ミャオ・フリージア）
-export const RETIRED_OLD_ART: TankId[] = ['elf_archer', 'sakura_miko', 'dragonblood', 'shadow_guard', 'shadow_hunter', 'dusk_mage', 'smoke_alchemist', 'iron_gunner', 'twilight_priest', 'shadow_assassin'];
+// （描き直しが届いたキャラはここから外して復活：2026-12-02 カイエン・ミャオ・フリージア・シェイド・エルド・冥府の召喚士）
+export const RETIRED_OLD_ART: TankId[] = ['elf_archer', 'sakura_miko', 'dragonblood', 'shadow_guard', 'shadow_hunter', 'dusk_mage', 'smoke_alchemist', 'iron_gunner'];
 for (const id of RETIRED_OLD_ART) TANKS[id] = { ...TANKS[id], retired: true };
 for (const id of Object.keys(TANKS) as TankId[]) TANKS[id] = sized(TANKS[id]);
 
@@ -1334,7 +1335,7 @@ export const BOSS: TankDef = BOSSES[0];
 export const BASE_TANKS: TankDef[] = [TANKS.storm, TANKS.vulcan, TANKS.phantom];
 /** 旧職業を引き継ぐ先（保存データの移行用） */
 export const RETIRED_TO: Partial<Record<TankId, TankId>> = {
-  storm_blaze: 'storm', storm_zenith: 'guardian', vulcan_meteor: 'vulcan', phantom_nocturne: 'phantom', striker: 'vulcan', commander: 'vulcan', abyss_summoner: 'vulcan',
+  storm_blaze: 'storm', storm_zenith: 'guardian', vulcan_meteor: 'vulcan', phantom_nocturne: 'phantom', striker: 'vulcan', commander: 'vulcan',
   // 抹消したキャラ → もとの職業
   ...Object.fromEntries(RETIRED_OLD_ART.map((id) => [id, TANKS[id].base ?? id])),
 };
