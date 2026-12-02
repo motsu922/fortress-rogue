@@ -27,7 +27,7 @@ const NORMAL_BY_BASE: Record<string, string> = {
 /** 専用の絵がまだ無いわざは、近い絵を借りる */
 const ICON_ALIAS: Partial<Record<string, string>> = {
   bouncer: 'ricochet', flash_bomb: 'holy', hex_bullet: 'poison',
-  // 新しい仕組みのわざ（DECISIONS 134。専用の絵は docs/ART_PROMPTS_SKILL_ICONS.md の5枚目）
+  // 新しい仕組みのわざ（DECISIONS 134。専用の絵は docs/ART_PROMPTS_SKILL_ICONS.md の4・5枚目）
   wind_arrow: 'rail', flame_wave: 'crimson_dash', dark_vortex: 'moon_thunder', swap_blade: 'decoy', shadow_step: 'root_arrow',
   counter_stance: 'guard', gold_shield: 'gold_flask', fire_field: 'howitzer', sakura_field: 'sakura_bless', blizzard: 'frost_bolt', life_drain: 'poison',
 };

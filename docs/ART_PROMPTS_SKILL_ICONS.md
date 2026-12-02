@@ -98,16 +98,36 @@ A sheet of 4 separate icons in one row, each about 400x400 pixels, with 40 pixel
 
 ---
 
-## 4枚目（3個・追加：わざ構成の見直しで増えたわざ。DECISIONS 133）
+## 4枚目（8個・4列×2段：まだ絵がないわざ その1。DECISIONS 133・134）
 
 ```
 Game UI skill icon sheet, exactly the same style as the attached reference icon sheet: each icon inside an identical ornate gold octagonal frame with small diamond studs, a glowing colored background inside the frame, rich painterly fantasy rendering with bold shapes and strong highlights.
 Each icon is readable at 60 pixels: one clear central subject, high contrast, no tiny details.
 Pure black background outside the frames. No text, no letters, no numbers.
-A sheet of 3 separate icons in one row, each about 400x400 pixels, with 40 pixels of empty black space between them:
+A sheet of 8 separate icons in a grid of 4 columns and 2 rows, each about 400x400 pixels, with 40 pixels of empty black space between them:
 1) a small round iron grenade bouncing off rocky ground with a curved motion trail, orange background
 2) a flash bomb bursting into blinding white light rays and stars, pale yellow background
 3) a purple cursed bullet wrapped in dark violet smoke and a glowing rune, deep purple background
+4) a green arrow wrapped in swirling wind gusts blasting a small silhouette away, mint green background
+5) a red sword swinging a crescent wave of fire, red-orange background
+6) a dark purple vortex sucking small sparks inward in a spiral, deep violet background
+7) two small dagger silhouettes crossing with curved swap arrows between them, cream background
+8) a shadowy arrow with a hooded silhouette stepping out of a dark portal where it landed, dark indigo background
+```
+
+## 5枚目（6個・3列×2段：まだ絵がないわざ その2）
+
+```
+Game UI skill icon sheet, exactly the same style as the attached reference icon sheet: each icon inside an identical ornate gold octagonal frame with small diamond studs, a glowing colored background inside the frame, rich painterly fantasy rendering with bold shapes and strong highlights.
+Each icon is readable at 60 pixels: one clear central subject, high contrast, no tiny details.
+Pure black background outside the frames. No text, no letters, no numbers.
+A sheet of 6 separate icons in a grid of 3 columns and 2 rows, each about 400x400 pixels, with 40 pixels of empty black space between them:
+1) a round shield with a glowing red counter-attack spark bouncing off it, crimson background
+2) a golden translucent dome shield with sparkles, gold background
+3) a puddle of burning oil with tall flames on the ground, orange background
+4) a circle of pink cherry blossom petals forming a glowing protective ring on the ground, pink background
+5) a swirling blizzard of snowflakes and icy wind, pale cyan background
+6) a dark purple hand drawing a red life wisp out of a heart, purple background
 ```
 
 | シート | 番号 | ID | わざ（キャラ） |
@@ -115,46 +135,14 @@ A sheet of 3 separate icons in one row, each about 400x400 pixels, with 40 pixel
 | 4 | 1 | bouncer | 跳ね矢（弓使い）・手榴弾（グレイヴ）・気まぐれ弾（ラッキ） |
 | 4 | 2 | flash_bomb | 閃光弾（銃士）・目くらまし（リリィ） |
 | 4 | 3 | hex_bullet | 呪いの魔弾（ザミエル） |
-
----
-
-## 5枚目（8個・4列×2段：新しい仕組みのわざ。DECISIONS 134）
-
-```
-Game UI skill icon sheet, exactly the same style as the attached reference icon sheet: each icon inside an identical ornate gold octagonal frame with small diamond studs, a glowing colored background inside the frame, rich painterly fantasy rendering with bold shapes and strong highlights.
-Each icon is readable at 60 pixels: one clear central subject, high contrast, no tiny details.
-Pure black background outside the frames. No text, no letters, no numbers.
-A sheet of 8 separate icons in a grid of 4 columns and 2 rows, each about 400x400 pixels, with 40 pixels of empty black space between them:
-1) a green arrow wrapped in swirling wind gusts blasting a small silhouette away, mint green background
-2) a red sword swinging a crescent wave of fire, red-orange background
-3) a dark purple vortex sucking small sparks inward in a spiral, deep violet background
-4) two small dagger silhouettes crossing with curved swap arrows between them, cream background
-5) a shadowy arrow with a hooded silhouette stepping out of a dark portal where it landed, dark indigo background
-6) a round shield with a glowing red counter-attack spark bouncing off it, crimson background
-7) a golden translucent dome shield with sparkles, gold background
-8) a puddle of burning oil with tall flames on the ground, orange background
-```
-
-## 6枚目（3個・1段）
-
-```
-（1枚目と同じ書き出し文に続けて）
-A sheet of 3 separate icons in one row, each about 400x400 pixels, with 40 pixels of empty black space between them:
-1) a circle of pink cherry blossom petals forming a glowing protective ring on the ground, pink background
-2) a swirling blizzard of snowflakes and icy wind, pale cyan background
-3) a dark purple hand drawing a red life wisp out of a heart, purple background
-```
-
-| シート | 番号 | ID | わざ（キャラ） |
-| --- | --- | --- | --- |
-| 5 | 1 | wind_arrow | 疾風の矢（リーフェ） |
-| 5 | 2 | flame_wave | 紅蓮の薙ぎ払い（カイエン） |
-| 5 | 3 | dark_vortex | 宵闇の渦（ヴェスパー） |
-| 5 | 4 | swap_blade | 猫だまし（ミャオ） |
-| 5 | 5 | shadow_step | 影渡りの矢（ノクト） |
-| 5 | 6 | counter_stance | 紅蓮の構え（カイエン） |
-| 5 | 7 | gold_shield | 黄金の盾（アウレリア） |
-| 5 | 8 | fire_field | 火の海（ボルカ） |
-| 6 | 1 | sakura_field | 桜の結界（サクヤ） |
-| 6 | 2 | blizzard | 吹雪（フリージア） |
-| 6 | 3 | life_drain | 黄昏の吸命（エルド） |
+| 4 | 4 | wind_arrow | 疾風の矢（リーフェ） |
+| 4 | 5 | flame_wave | 紅蓮の薙ぎ払い（カイエン） |
+| 4 | 6 | dark_vortex | 宵闇の渦（ヴェスパー） |
+| 4 | 7 | swap_blade | 猫だまし（ミャオ） |
+| 4 | 8 | shadow_step | 影渡りの矢（ノクト） |
+| 5 | 1 | counter_stance | 紅蓮の構え（カイエン） |
+| 5 | 2 | gold_shield | 黄金の盾（アウレリア） |
+| 5 | 3 | fire_field | 火の海（ボルカ） |
+| 5 | 4 | sakura_field | 桜の結界（サクヤ） |
+| 5 | 5 | blizzard | 吹雪（フリージア） |
+| 5 | 6 | life_drain | 黄昏の吸命（エルド） |
