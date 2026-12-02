@@ -649,3 +649,31 @@ test('ターゲット：狙う時に自分と敵が見える視野へ（指定�
   await page.mouse.up();
 });
 
+
+test('戦闘を始め直すと、前の戦闘の軌道・落ちた装備・場が残らない', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/?speed=2');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  const start = (seed: number) =>
+    page.evaluate((seed) => {
+      const g = (window as unknown as { __game: any }).__game;
+      g.scene.stop('Title');
+      g.scene.stop('Battle');
+      g.scene.start('Battle', { config: { mode: 'practice', team: [{ tankId: 'storm', pilotId: null }], allyControl: 'all', difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'fortress', seed } });
+    }, seed);
+  await start(11);
+  await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
+  // 前の戦闘の記録を作っておく
+  await page.evaluate(() => {
+    const s = (window as unknown as { __battleScene: any }).__battleScene;
+    s.lastShots.set(0, { projId: 1, path: [{ x: 1, y: 1 }], impact: { x: 2, y: 2 }, weaponId: 'normal' });
+    s.drops.push({ id: 'x', rarity: 'R', unitId: 1, x: 0, y: 0 });
+  });
+  await start(12);
+  await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle?.seed === 12 || (window as unknown as { __battleScene?: any }).__battleScene?.config?.seed === 12);
+  const left = await page.evaluate(() => {
+    const s = (window as unknown as { __battleScene: any }).__battleScene;
+    return { shots: s.lastShots.size, drops: s.drops.length, zones: s.zoneViews.size };
+  });
+  expect(left).toEqual({ shots: 0, drops: 0, zones: 0 });
+});

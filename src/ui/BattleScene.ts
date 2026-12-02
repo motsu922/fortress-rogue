@@ -107,6 +107,13 @@ export class BattleScene extends Phaser.Scene {
     this.views = [];
     this.fxSprites = [];
     this.projViews = new Map();
+    // 戦闘ごとに作り直す（シーンは使い回されるので、前の戦闘の軌道・場・樽の表示が残らないように）
+    this.lastShots.clear();
+    this.zoneViews.clear();
+    this.kegViews.clear();
+    this.counterShownAt.clear();
+    // 落ちた装備も戦闘ごと（新しい配列にする。前の戦闘の分を結果画面がもう一度受け取らないように）
+    this.drops = [];
     this.acc = 0;
     this.lastWall = 0;
     this.hitStop = 0;
