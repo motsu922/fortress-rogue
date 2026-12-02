@@ -50,7 +50,8 @@ interface Stick {
 }
 const newStick = (): Stick => ({ pointerId: -1, bx: 0, by: 0, ox: 0, oy: 0, kx: 0, ky: 0, dir: 0, jumped: false });
 /** 狙いの取り消し枠（画面上部の中央。引っぱったままここで離すと放たない） */
-const CANCEL_ZONE = { x: 640 - 110, y: 68, w: 220, h: 74 };
+/** 狙っている間だけ、左のパッドの上に出る「取り消し」ボタン */
+const CANCEL_ZONE = { x: 40, y: 240, w: 260, h: 76 };
 
 /** 陣営ごとのHPバーの色（味方＝若草、敵＝紅、第三勢力＝紫） */
 const TEAM_HP = [0x8ad860, 0xe05a4a, 0xb070e0];
@@ -142,7 +143,7 @@ export class HudScene extends Phaser.Scene {
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
       const st = this.stickOf(p.id);
-      if (st) return this.stickEnd(st);
+      if (st) return this.stickEnd(st, p);
       pan = null;
       if (tap && Math.hypot(p.x - tap.x, p.y - tap.y) < 12 && this.time.now - tap.at < 350) this.bs.tapTarget(p.x, p.y);
       tap = null;
@@ -254,6 +255,15 @@ export class HudScene extends Phaser.Scene {
         });
     stickZone(PAD_ZONE, 'pad', () => this.pad);
     stickZone(JOG_ZONE, 'jog', () => this.jog);
+    // 狙いの取り消しボタン（狙っている間だけ。右手で引いたまま左手で押す。引いている指をここまで動かして離しても取り消し）
+    this.cancelBtnText = textJP(this, CANCEL_ZONE.x + CANCEL_ZONE.w / 2, CANCEL_ZONE.y + CANCEL_ZONE.h / 2, '✕ 取り消し', 24, 0xffe8e0).setOrigin(0.5).setDepth(31).setStroke('#2a0806', 5).setVisible(false);
+    this.cancelBtn = this.add
+      .zone(CANCEL_ZONE.x + CANCEL_ZONE.w / 2, CANCEL_ZONE.y + CANCEL_ZONE.h / 2, CANCEL_ZONE.w, CANCEL_ZONE.h)
+      .setInteractive()
+      .setName('aim-cancel')
+      .setDepth(31)
+      .on('pointerdown', () => this.cancelAim());
+    this.cancelBtn.input!.enabled = false;
     this.moveText = textJP(this, 0, 0, '', 12, COLORS.dim).setVisible(false);
     // わざ（行動中のキャラクターの3つの技）
     this.mkBtn = mkBtn;
@@ -517,7 +527,7 @@ export class HudScene extends Phaser.Scene {
       // リアルタイム：開始の合図と操作の説明だけ
       if (t.team === PLAYER_TEAM && this.weaponsFor !== t.id) this.buildWeaponButtons(t);
       this.banner('戦闘開始！', COLORS.yellow, false);
-      const tip = '左下のパッドで歩く・上へはじいて跳ぶ／右下のスキルパッドを引いて狙い、タップで放つ／画面スワイプで視点';
+      const tip = '左下のパッドで歩く・上へはじいて跳ぶ／右下のスキルパッドを引いて離すと放つ（左上の取り消しでやめる）／画面スワイプで視点';
       const hint = textJP(this, 640, 170, tip, 18, COLORS.text).setOrigin(0.5).setDepth(100).setStroke('#1a0e06', 5);
       this.tweens.add({ targets: hint, alpha: 0, delay: 4200, duration: 600, onComplete: () => hint.destroy() });
       return;
@@ -529,7 +539,7 @@ export class HudScene extends Phaser.Scene {
       this.banner(allies > 1 ? `${n}（${t.name}）の番` : `${n}の番`, COLORS.yellow, false);
       if (t.controller === 'human' && this.startCoach()) return;
       if (e.turn <= 3 && t.controller === 'human') {
-        const tip = 'わざを選んで右のパッドを引っぱり、離すと発動（中心で離すと取り消し）／敵をタップでターゲット／スワイプで視点';
+        const tip = 'わざを選んで右のパッドを引っぱり、離すと発動（やめるときは左の「取り消し」）／敵をタップでターゲット／スワイプで視点';
         const hint = this.add.container(640, 172).setDepth(100);
         const ht = textJP(this, 0, 0, tip, 19, COLORS.text).setOrigin(0.5).setStroke('#1a0e06', 4);
         const hg = this.add.graphics();
@@ -884,16 +894,29 @@ export class HudScene extends Phaser.Scene {
     } else if (up < STICK_JUMP * 0.5) st.jumped = false;
   }
 
+  /** 狙っている最中か（取り消しボタンを出す） */
+  private get aimingNow() {
+    return (!!this.bs.draw || !!this.padAction) && this.bs.isPlayerTurn && this.jog.pointerId !== -1;
+  }
+  /** 取り消しボタン：放たずに狙いをやめる（スキル・ジャンプ・フックの狙い） */
+  cancelAim() {
+    if (!this.aimingNow) return;
+    if (this.padAction) {
+      this.padAction = null;
+      this.bs.hookAim = null;
+      this.flash('狙いを取り消しました');
+    }
+    this.bs.cancelAim();
+    // 引いていた指は、離しても何もしない
+    Object.assign(this.jog, newStick());
+  }
+
   private jogTapAt = 0;
-  private stickEnd(st: Stick) {
-    // 右のパッドを短く触って離しただけ（ほぼ動かさない）：狙いが決まっていれば放つ。そうでなければ、その下に敵がいればターゲット指定
+  private stickEnd(st: Stick, p?: Phaser.Input.Pointer) {
+    // 引いている指を取り消しボタンの上まで動かして離した：取り消し
+    if (st === this.jog && p && this.aimingNow && this.inCancelZone(p.x, p.y)) return this.cancelAim();
+    // 右のパッドを短く触って離しただけ（ほぼ動かさない）：その下に敵がいればターゲット指定
     if (st === this.jog && !this.padAction && Math.hypot(st.kx - st.bx, st.ky - st.by) < 12 && this.time.now - this.jogTapAt < 350) {
-      if (this.bs.aimReady) {
-        this.bs.drawEnd(false, true);
-        this.bs.fireReady();
-        Object.assign(st, newStick());
-        return;
-      }
       if (this.bs.tapTarget(st.ox, st.oy)) {
         this.bs.drawEnd(false, true);
         Object.assign(st, newStick());
@@ -1008,18 +1031,6 @@ export class HudScene extends Phaser.Scene {
     g.fillStyle(0xffffff, 0.35 * a);
     g.fillEllipse(kx - 8, ky - 16, 30, 14);
     this.padLabels[walk ? 0 : 1].setPosition(cx, cy + STICK_R + 18).setAlpha(Math.min(1, a * 1.6));
-    // 狙いを決めたあと（ターン制）：スキルパッドが赤く光り「タップで放つ」
-    if (!walk) {
-      const ready = this.bs.aimReady && this.bs.isPlayerTurn && !active;
-      this.padLabels[1].setText(ready ? 'タップで放つ' : 'スキル').setColor(css(ready ? 0xff9a80 : COLORS.text));
-      if (ready) {
-        const pulse = 0.6 + 0.4 * Math.sin(this.time.now / 160);
-        g.fillStyle(0xd83a30, 0.35 * pulse);
-        g.fillCircle(cx, cy, R);
-        g.lineStyle(5, 0xff7060, 0.9 * pulse);
-        g.strokeCircle(cx, cy, R + 4);
-      }
-    }
     // 歩ける残り（足あと）
     if (walk) {
       const b = this.bs.battle;
@@ -1043,21 +1054,34 @@ export class HudScene extends Phaser.Scene {
   }
 
   /** 狙っている間：スキルパッドの上に強さと取り消し方を出す */
-  private drawCancelZone(_g: Phaser.GameObjects.Graphics) {
-    const d = this.bs.draw;
-    const show = (!!d || !!this.padAction) && this.bs.isPlayerTurn && this.jog.pointerId !== -1;
+  private drawCancelZone(g: Phaser.GameObjects.Graphics) {
+    const show = this.aimingNow;
     this.cancelText.setVisible(show);
+    this.cancelBtnText.setVisible(show);
+    this.cancelBtn.input!.enabled = show;
     if (!show) return;
+    // 左のパッドの上に「取り消し」ボタン（引いている指が上に来たら明るく）
+    const z = CANCEL_ZONE;
+    const p = this.input.manager.pointers.find((q) => q.id === this.jog.pointerId);
+    const over = !!p && this.inCancelZone(p.x, p.y);
+    g.fillStyle(0x000000, 0.35);
+    g.fillRoundedRect(z.x + 3, z.y + 5, z.w, z.h, 14);
+    g.fillStyle(over ? 0xd84a3a : 0x8a2a22, over ? 0.95 : 0.85);
+    g.fillRoundedRect(z.x, z.y, z.w, z.h, 14);
+    g.lineStyle(3, over ? 0xffe0a0 : 0xff9a80, 1);
+    g.strokeRoundedRect(z.x, z.y, z.w, z.h, 14);
     const j = this.jog;
     const len = Math.hypot(j.kx - j.bx, j.ky - j.by);
     const cancel = len < BattleScene_DRAW_CANCEL;
     this.cancelText
       .setOrigin(1, 0.5)
       .setPosition(Math.max(200, j.bx - AIM_FULL_PX - 18), j.by)
-      .setText(cancel ? '中心で離すと取り消し' : this.padAction === 'jump' ? '離すとジャンプ！' : this.padAction === 'hook' ? '離すとフックを撃つ！' : '離すと発動！')
+      .setText(over ? '離すと取り消し' : cancel ? 'もっと引いて狙う' : this.padAction === 'jump' ? '離すとジャンプ！' : this.padAction === 'hook' ? '離すとフックを撃つ！' : '離すと発動！')
       .setColor(cancel ? '#ffd0c8' : '#ffe8a8');
   }
   private cancelText!: Phaser.GameObjects.Text;
+  private cancelBtnText!: Phaser.GameObjects.Text;
+  private cancelBtn!: Phaser.GameObjects.Zone;
   private staminaText!: Phaser.GameObjects.Text;
 
   update(_t: number, deltaMs: number) {
@@ -1216,7 +1240,7 @@ export class HudScene extends Phaser.Scene {
         this.aimText
           .setVisible(!this.inCancelZone(d.x, d.y))
           .setPosition(Phaser.Math.Clamp(d.x, 90, 1190), Phaser.Math.Clamp(d.y - 16, 100, PANEL_Y - 10))
-          .setText(ok ? `${a.angle}°  強さ ${Math.round(a.power)}` : '離すと取り消し');
+          .setText(ok ? `${a.angle}°  強さ ${Math.round(a.power)}` : 'もっと引いて狙う');
       } else this.aimText.setVisible(false);
     }
 

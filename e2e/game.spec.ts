@@ -221,7 +221,7 @@ test('編成：入手済みの職業と装備で出陣でき、補正が戦闘�
   expect(info.width).toBeGreaterThan(1200); // チーム戦は広いフィールド
 });
 
-test('スキルパッド：右下のパッドを引くと向き・角度・強さが決まり、離すと狙いが決まる（放たない）。パッドをタップで放つ（中心で離すと取り消し）', async ({ page }) => {
+test('スキルパッド：右下のパッドを引くと向き・角度・強さが決まり、離すと放つ。狙っている間は左のパッドの上に取り消しボタン', async ({ page }) => {
   await lowQuality(page);
   await startBattle(page, 'practice', '?speed=3');
   await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 60_000 }).toBe(true);
@@ -246,6 +246,21 @@ test('スキルパッド：右下のパッドを引くと向き・角度・強�
   expect((await scene()).drawing).toBe(false);
   await page.mouse.up();
   expect((await scene()).phase).toBe('aiming');
+  // 引いたまま、指を左のパッドの上の「取り消し」ボタンまで動かして離す → 放たない・狙いは元に戻る
+  const before = await scene();
+  await page.mouse.move(...at(1130, 390));
+  await page.mouse.down();
+  await page.mouse.move(...at(1210, 450), { steps: 6 });
+  expect(await page.evaluate(() => (window as unknown as { __hud: any }).__hud?.aimingNow ?? true)).toBe(true);
+  await page.mouse.move(...at(170, 278), { steps: 12 });
+  await page.screenshot({ path: 'e2e/screenshots/aim-cancel.png' });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  const cancelled = await scene();
+  expect(cancelled.phase).toBe('aiming');
+  expect(cancelled.drawing).toBe(false);
+  expect(cancelled.angle).toBe(before.angle);
+  expect(cancelled.power).toBe(before.power);
   // パッドを右下へ 80×60 引く → 左上へ放つ：角度≒36.9°、強さ≒100/1.95
   await page.mouse.move(...at(1130, 390));
   await page.mouse.down();
@@ -256,14 +271,8 @@ test('スキルパッド：右下のパッドを引くと向き・角度・強�
   expect(Math.abs(aimed.angle - 37)).toBeLessThanOrEqual(1);
   expect(Math.abs(aimed.power - 51)).toBeLessThanOrEqual(2);
   await page.screenshot({ path: 'e2e/screenshots/draw-aim.png' });
+  // 離すと放つ
   await page.mouse.up();
-  // 離しただけでは放たない（誤って放たないように）
-  await page.waitForTimeout(300);
-  expect((await scene()).phase).toBe('aiming');
-  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.aimReady)).toBe(true);
-  await page.screenshot({ path: 'e2e/screenshots/aim-ready.png' });
-  // パッドをタップすると放つ
-  await page.mouse.click(...at(1130, 390));
   await expect.poll(async () => (await scene()).phase).not.toBe('aiming');
   const shot = (await scene()).lastShot;
   expect(Math.abs(shot.angle - aimed.angle)).toBeLessThan(0.01);
@@ -509,8 +518,7 @@ test('画像素材：manifest にスプライトシートを書くと、その�
   await expect.poll(async () => (await view()).anim).toBe('aim');
   expect((await view()).frame).toBeGreaterThanOrEqual(16);
   await page.screenshot({ path: 'e2e/screenshots/sprite-sheet.png' });
-  await page.mouse.up();
-  await page.mouse.click(...at(1130, 390)); // パッドをタップで放つ
+  await page.mouse.up(); // 離すと放つ
   await expect.poll(async () => (await view()).anim, { timeout: 5_000 }).toBe('attack');
 });
 
