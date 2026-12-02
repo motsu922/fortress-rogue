@@ -4,6 +4,35 @@ import { TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
 import { COLORS, textJP } from './widgets';
 
+const TOP = new Map<string, number>();
+/** 透明な台紙の中で、絵が始まる高さ（テクスチャのドット）。一度だけ調べる */
+function contentTop(scene: Phaser.Scene, key: string): number {
+  const hit = TOP.get(key);
+  if (hit !== undefined) return hit;
+  let top = 0;
+  try {
+    const src = scene.textures.get(key).getSourceImage() as HTMLImageElement;
+    const cv = document.createElement('canvas');
+    cv.width = src.width;
+    cv.height = src.height;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    if (ctx) {
+      ctx.drawImage(src, 0, 0);
+      const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
+      outer: for (let yy = 0; yy < cv.height; yy++) {
+        for (let xx = 0; xx < cv.width; xx += 2) if (d[(yy * cv.width + xx) * 4 + 3] > 40) {
+          top = yy;
+          break outer;
+        }
+      }
+    }
+  } catch {
+    top = 0;
+  }
+  TOP.set(key, top);
+  return top;
+}
+
 /** 一枚絵を必要になったときに読み込む（起動を重くしない）。読み込めたら cb。失敗したら何もしない */
 export function loadPortrait(scene: Phaser.Scene, id: TankId, cb: (key: string) => void) {
   if (!hasPortrait(id)) return;
@@ -30,10 +59,11 @@ export function portraitInBox(scene: Phaser.Scene, container: Phaser.GameObjects
     if (!hit.active) return;
     const s = Math.max(w / PORTRAIT_W, h / PORTRAIT_H);
     const img = scene.add.image(x + w / 2, y + h / 2, key).setScale(s);
-    // はみ出す分は上下（focusY：0＝上を見せる、1＝下）で調整して切る
+    // はみ出す分は上下で切る。絵は台紙の下にそろえてあるので、絵の上端（頭）から少し上を見せる（focusY は上端の上の余白の割合）
     const dh = PORTRAIT_H * s - h;
-    img.y = y + h / 2 + dh * (0.5 - (opts.focusY ?? 0.2));
-    const cropY = (dh * (opts.focusY ?? 0.2)) / s;
+    const top = contentTop(scene, key);
+    const cropY = Math.max(0, Math.min(dh / s, top - (opts.focusY ?? 0.05) * PORTRAIT_H));
+    img.y = y + h / 2 + dh / 2 - cropY * s;
     const cropX = (PORTRAIT_W * s - w) / 2 / s;
     img.setCrop(cropX, cropY, w / s, h / s);
     container.addAt(img, container.getIndex(hit));

@@ -302,7 +302,7 @@ export class SelectScene extends Phaser.Scene {
     c.add(pg);
     // 一枚絵があるキャラ：札いっぱいに一枚絵（押すと全画面）。右下に小さくドット絵
     if (art) {
-      portraitInBox(this, c, id, lx - 7, y + 67, 344, 254, { focusY: 0.12, onTap: () => showPortraitFull(this, id) }).setName('hero-portrait');
+      portraitInBox(this, c, id, lx - 7, y + 67, 344, 254, { focusY: 0.04, onTap: () => showPortraitFull(this, id) }).setName('hero-portrait');
       c.add(unitImage(this, lx + 296, y + 312, id, 0, 2.6 * PORTRAIT_SCALE));
       c.add(textJP(this, lx + 4, y + 318, '押すと拡大', 13, COLORS.text).setOrigin(0, 1).setStroke('#1a0e06', 4));
     }

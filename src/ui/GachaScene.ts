@@ -355,9 +355,9 @@ export class GachaScene extends Phaser.Scene {
     // 装備は「何が伸びるか」を出す（種類の名前より役に立つ）
     const sub = isPilot ? GEAR_KEY[GEAR_MAIN[r.id as PilotId].key].label : TANKS[r.id as TankId].epithet ?? TANKS[r.id as TankId].role;
     if (isPilot) c.add(gearIcon(this, 0, -h * 0.2, r.id, big ? 150 : 104, r.rarity));
-    else if (big && hasPortrait(r.id as TankId)) {
-      // 単発で一枚絵のあるキャラ：札の上半分に一枚絵（押すと全画面）
-      portraitInBox(this, c, r.id as TankId, -w / 2 + 6, -h / 2 + 6, w - 12, h * 0.52, { focusY: 0.08, onTap: () => showPortraitFull(this, r.id as TankId) });
+    else if (hasPortrait(r.id as TankId)) {
+      // 一枚絵のあるキャラ（単発・10連とも）：札の上半分に一枚絵（押すと全画面）
+      portraitInBox(this, c, r.id as TankId, -w / 2 + 6, -h / 2 + 6, w - 12, h * (big ? 0.52 : 0.5), { focusY: 0.03, onTap: () => showPortraitFull(this, r.id as TankId) });
     } else c.add(unitImage(this, 0, -h * 0.06, r.id as TankId, 0, (big ? 5 : 3) * PORTRAIT_SCALE));
     c.add(textPX(this, -w / 2 + 12, -h / 2 + 10, RARITY_LABEL[r.rarity], big ? 18 : 13, col).setStroke('#1a0e06', 4));
     c.add(textJP(this, 0, h * 0.14, name, big ? 26 : 17, col).setOrigin(0.5, 0));
