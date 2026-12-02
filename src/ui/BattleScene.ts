@@ -1534,7 +1534,14 @@ export class BattleScene extends Phaser.Scene {
           pv.glow.setScale(pv.glow.scaleX * 1.35);
         }
         audio.split();
-        this.shake(2, 80);
+        // 発動の瞬間：一瞬止めて、通り抜けた味方へズームしてスロー（2人目はもっと強く・長く）。リアルタイム戦闘では止めない
+        if (!this.battle.realtime) {
+          const two = e.count > 1;
+          this.hitStop = Math.max(this.hitStop, two ? 140 : 90);
+          this.startCinematic(t.x, t.y - h / 2, two ? 3.6 : 3, two ? 1100 : 850, two ? 0.12 : 0.18);
+          services.bg?.flash(two ? 1.2 : 0.8);
+        }
+        this.shake(e.count > 1 ? 6 : 3, 120);
         break;
       }
       case 'bounce': {
