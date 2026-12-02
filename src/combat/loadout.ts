@@ -15,7 +15,7 @@ export const LIMIT_BREAK_MAX = 4;
 export const RARITY_BONUS: Record<string, { hp: number; power: number }> = {
   R: { hp: 1, power: 1 },
   SR: { hp: 1, power: 1 },
-  SSR: { hp: 1.12, power: 1.1 },
+  SSR: { hp: 1.22, power: 1.18 },
 };
 
 export function effectiveTankDef(tankId: TankId, pilotId?: PilotId, tankLimitBreak = 0, pilotLimitBreak = 0, gearMods?: PilotMods): TankDef {
