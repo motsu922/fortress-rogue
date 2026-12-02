@@ -26,10 +26,10 @@ describe('7-class roster', () => {
 });
 
 describe('ガチャ限定キャラ', () => {
-  it('SSR・SR がそれぞれ6体以上ガチャに出る（初めから持っているのは基本の職業だけ）', () => {
+  it('SSR は6体以上・SR は3体以上ガチャに出る（初めから持っているのは基本の職業だけ。イラストの古いキャラは抹消した）', () => {
     const lim = TANK_LIST.filter((t) => t.limited);
     expect(lim.filter((t) => t.rarity === 'SSR').length).toBeGreaterThanOrEqual(6);
-    expect(lim.filter((t) => t.rarity === 'SR').length).toBeGreaterThanOrEqual(6);
+    expect(lim.filter((t) => t.rarity === 'SR').length).toBeGreaterThanOrEqual(3);
     const pool = poolOf('tank').map((e) => e.id);
     for (const t of lim) expect(pool).toContain(t.id);
   });
@@ -45,3 +45,22 @@ describe('お試し：全キャラ解放', () => {
     expect(s.tanks.medic).toBe(1);
   });
 });
+
+describe('抹消したキャラ（イラストが古いもの）', () => {
+  it('ガチャ・編成に出ない。持っていた分は同じ職業の基本キャラになる', async () => {
+    const { RETIRED_OLD_ART, RETIRED_TO } = await import('../src/data/tanks');
+    const { sanitizeSave } = await import('../src/meta/collection');
+    const pool = poolOf('tank').map((e) => e.id);
+    expect(RETIRED_OLD_ART.length).toBe(13);
+    for (const id of RETIRED_OLD_ART) {
+      expect(TANK_LIST.some((t) => t.id === id), id).toBe(false);
+      expect(pool, id).not.toContain(id);
+      expect(RETIRED_TO[id], id).toBe(TANKS[id].base);
+    }
+    const s = sanitizeSave({ units: [{ uid: 'u1', tank: 'crimson_sword', xp: 50, stars: 4, skills: {} }, { uid: 'u2', tank: 'shadow_assassin', xp: 0, stars: 5, skills: {} }] });
+    // （はじめの仲間は別に加わる）
+    expect(s.units.find((u) => u.uid === 'u1')?.tank).toBe('guardian');
+    expect(s.units.find((u) => u.uid === 'u2')?.tank).toBe('phantom');
+  });
+});
+

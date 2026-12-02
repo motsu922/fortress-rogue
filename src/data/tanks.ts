@@ -1312,6 +1312,9 @@ export const TANKS: Record<TankId, TankDef> = {
 } as Record<TankId, TankDef>;
 // 廃止した職業（2026-11-29：召喚士。冥府の召喚士も同じ職業なので一緒に外す）。戦闘データ・絵は残す
 for (const id of ['commander', 'abyss_summoner'] as TankId[]) TANKS[id] = { ...TANKS[id], retired: true };
+// 抹消したキャラ（2026-12-02：イラストが古いタッチのもの）。召喚・編成には出ない。持っていた分は同じ職業の基本キャラへ。戦闘データ・絵は残す
+export const RETIRED_OLD_ART: TankId[] = ['crimson_sword', 'cat_blades', 'frost_witch', 'elf_archer', 'sakura_miko', 'dragonblood', 'shadow_guard', 'shadow_hunter', 'dusk_mage', 'smoke_alchemist', 'iron_gunner', 'twilight_priest', 'shadow_assassin'];
+for (const id of RETIRED_OLD_ART) TANKS[id] = { ...TANKS[id], retired: true };
 for (const id of Object.keys(TANKS) as TankId[]) TANKS[id] = sized(TANKS[id]);
 
 /** 仲間にできる冒険者（ガチャ・編成） */
@@ -1329,7 +1332,11 @@ export const BOSS: TankDef = BOSSES[0];
 /** 基本3機体（敵機・タイトル表示用） */
 export const BASE_TANKS: TankDef[] = [TANKS.storm, TANKS.vulcan, TANKS.phantom];
 /** 旧職業を引き継ぐ先（保存データの移行用） */
-export const RETIRED_TO: Partial<Record<TankId, TankId>> = { storm_blaze: 'storm', storm_zenith: 'guardian', vulcan_meteor: 'vulcan', phantom_nocturne: 'phantom', striker: 'vulcan', commander: 'vulcan', abyss_summoner: 'vulcan' };
+export const RETIRED_TO: Partial<Record<TankId, TankId>> = {
+  storm_blaze: 'storm', storm_zenith: 'guardian', vulcan_meteor: 'vulcan', phantom_nocturne: 'phantom', striker: 'vulcan', commander: 'vulcan', abyss_summoner: 'vulcan',
+  // 抹消したキャラ → もとの職業
+  ...Object.fromEntries(RETIRED_OLD_ART.map((id) => [id, TANKS[id].base ?? id])),
+};
 /** 支援・特殊機（敵チームにも混ざる） */
 export const SUPPORT_TANKS: TankDef[] = [TANKS.guardian, TANKS.medic, TANKS.commander, TANKS.striker];
 
