@@ -64,7 +64,7 @@ test('プレイヤー操作：角度・強さ・わざを変えて放つと地�
   expect(adjusted.power).toBe(before.power + 1);
   expect(adjusted.weapon).not.toBe(before.weapon);
   const logStart = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.length);
-  await tapLogical(page, 990, 666); // 放つ
+  await page.keyboard.press('Space'); // 放つ（PC は Space。「放つ」ボタンは無い）
   await expect.poll(async () => (await snap(page))?.phase).not.toBe('aiming');
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'e2e/screenshots/battle-shot.png' });
@@ -120,7 +120,8 @@ test.describe('スマートフォン横画面', () => {
     const before = (await snap(page))!;
     await page.touchscreen.tap(box.x + (280 / 1280) * box.width, box.y + (666 / 720) * box.height); // 2番目のわざ
     expect((await snap(page))!.weapon).not.toBe(before.weapon);
-    await page.touchscreen.tap(box.x + (990 / 1280) * box.width, box.y + (666 / 720) * box.height); // 放つ
+    // 放つ：右下のスキルパッドを引いて離す（「放つ」ボタンは無い）
+    await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.firePress());
     await expect.poll(async () => (await snap(page))?.phase).not.toBe('aiming');
     await page.waitForTimeout(600);
     await page.screenshot({ path: 'e2e/screenshots/mobile.png' });
@@ -264,7 +265,7 @@ test('スキルパッド：右下のパッドを引くと向き・角度・強�
   expect(logged).toBeGreaterThan(0);
 });
 
-test('ジャンプ：「跳ぶ」を押して右のパッドで向きと強さを決めて跳び、移動力を消費して着地する', async ({ page }) => {
+test('ジャンプ：跳ぶ狙い待ちで右のパッドで向きと強さを決めて跳び、移動力を消費して着地する', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/?speed=2');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -283,8 +284,8 @@ test('ジャンプ：「跳ぶ」を押して右のパッドで向きと強さ�
       return { y: t.y, x: t.x, grounded: t.grounded, moveUsed: t.moveUsed, jumps: s.battle.eventLog.filter((e: any) => e.type === 'jump').length };
     });
   const before = await state();
-  // 「跳ぶ」で狙い待ち → 右のパッドを左下へ引く → 右上へ跳ぶ
-  await tapLogical(page, 616, 666);
+  // 跳ぶ狙い待ち（「跳ぶ」ボタンは無くなったので直接）→ 右のパッドを左下へ引く → 右上へ跳ぶ
+  await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.cmdJumpMode());
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.jumpMode)).toBe(true);
   const box = (await page.locator('#game canvas').boundingBox())!;
   const at = (x: number, y: number) => [box.x + (x / 1280) * box.width, box.y + (y / 720) * box.height] as const;
@@ -535,7 +536,7 @@ test('リアルタイム戦闘：敵味方が同時に撃ち合い、わざは�
   await tapLogical(page, 1176, 666);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.activeId)).not.toBe(before);
   // フック：ボタン→押した場所へロープを撃つ
-  await tapLogical(page, 742, 666);
+  await tapLogical(page, 650, 666);
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.hookMode)).toBe(true);
   // 右のパッドで向きを決めて撃つ（左下へ引く → 右上へ）
   await page.mouse.move(...at(1130, 390));
@@ -697,4 +698,30 @@ test('連鎖：味方の札の鎖の印を押すと、その味方の連鎖の�
   await page.mouse.click(box.x + (icon.x / 1280) * box.width, box.y + (icon.y / 720) * box.height);
   await expect.poll(() => page.evaluate(() => !!(window as unknown as { __game: any }).__game.scene.getScene('Hud').linkInfo)).toBe(true);
   await page.screenshot({ path: 'e2e/screenshots/link-info.png' });
+});
+
+test('「放つ」「跳ぶ」ボタンは無い。盾を構えるのような狙いの要らないわざは、わざのボタンをもう一度押すと発動', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/?speed=2');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await page.evaluate(() => {
+    const g = (window as unknown as { __game: any }).__game;
+    g.scene.stop('Title');
+    g.scene.start('Battle', { config: { mode: 'practice', team: [{ tankId: 'guardian', pilotId: null }], allyControl: 'all', difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'meadow', seed: 11 } });
+  });
+  await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
+  await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 60_000 }).toBe(true);
+  const names = await page.evaluate(() => (window as unknown as { __game: any }).__game.scene.getScene('Hud').children.list.map((c: any) => c.name));
+  expect(names).not.toContain('fire');
+  expect(names).not.toContain('jump');
+  const guards = () => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.filter((e: any) => e.type === 'guard' || (e.type === 'status' && e.kind === 'guard')).length + ((window as unknown as { __battleScene: any }).__battleScene.battle.tanks[0].guarding > 0 ? 100 : 0));
+  // 突撃を選んでから、盾を構えるを選ぶ（選ぶだけでは発動しない）
+  await tapLogical(page, 280, 666);
+  await tapLogical(page, 100, 666);
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.active.weaponId)).toBe('guard');
+  expect(await guards()).toBe(0);
+  // もう一度押すと構える
+  await tapLogical(page, 100, 666);
+  await expect.poll(guards).toBeGreaterThan(0);
 });

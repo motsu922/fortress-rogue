@@ -77,7 +77,6 @@ export class HudScene extends Phaser.Scene {
   private orderIcons: { icon: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text }[] = [];
   private controls: NeonButton[] = [];
   private weaponBtns: NeonButton[] = [];
-  private fire!: NeonButton;
   private floats: FloatText[] = [];
   private miniTex!: Phaser.Textures.CanvasTexture;
   private miniVersion = -1;
@@ -258,13 +257,10 @@ export class HudScene extends Phaser.Scene {
     this.mkBtn = mkBtn;
     const player = b.tanks.find((t) => t.team === PLAYER_TEAM)!;
     this.buildWeaponButtons(player);
-    // 跳ぶ・放つ・待機（右手側）
-    this.jumpBtn = mkBtn(616, by, 120, 100, '跳ぶ', () => this.bs.cmdJumpMode(), { size: 21, sub: '右パッド', accent: COLORS.green, icon: actionIcon('jump') });
-    this.hookBtn = mkBtn(742, by, 120, 100, 'フック', () => this.bs.cmdHookMode(), { size: 20, sub: '右パッド', accent: 0xd8c8a0, icon: actionIcon('hook') });
+    // フック・待機（右手側）。「跳ぶ」「放つ」のボタンは無い：跳ぶ＝左下のパッドを上へはじく、放つ＝右下のスキルパッドを引いて離す
+    // （構える・斬る・刺すのように狙いの要らないわざは、選んでいるわざのボタンをもう一度押す。PC は Space）
+    this.hookBtn = mkBtn(650, by, 120, 100, 'フック', () => this.bs.cmdHookMode(), { size: 20, sub: '右パッド', accent: 0xd8c8a0, icon: actionIcon('hook') });
     this.hookBtn.setName('hook');
-    this.jumpBtn.setName('jump');
-    this.fire = mkBtn(920, by, 220, 100, '放つ', () => this.bs.firePress(), { size: 30, sub: '今の狙いで', accent: COLORS.red, fill: 0x5a1a34, icon: actionIcon('fire') });
-    this.fire.setName('fire');
     mkBtn(1150, by, 228, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim, icon: actionIcon(rt ? 'swap' : 'end') }).setName('end-turn');
     this.bs.events.on('aimCancel', () => this.flash('狙いを取り消しました'));
     // 味方をタップ・味方の札の鎖の印を押す：その味方の連鎖を見せる
@@ -351,7 +347,7 @@ export class HudScene extends Phaser.Scene {
     b.defOf(t).weapons.forEach((wid, i) => {
       const w = WEAPONS[wid];
       const d = Math.round(b.delays[w.delayKey] * (b.defOf(t).weaponDelayMult ?? 1) * b.defOf(t).delayMult);
-      const btn = this.mkBtn(100 + i * 180, by, 172, 100, weaponLabel(b.defOf(t), wid, w.name), () => this.bs.cmdWeapon(i), {
+      const btn = this.mkBtn(100 + i * 180, by, 172, 100, weaponLabel(b.defOf(t), wid, w.name), () => this.pressWeapon(i, wid), {
         size: 21,
         // アイコン付きは文字の場所が狭いので短く
         sub: weaponIcon(b.defOf(t), wid)
@@ -452,6 +448,22 @@ export class HudScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * わざのボタン：押すとそのわざを選ぶ。狙いの要らないわざ（構える・斬る・刺す）は、選んでいるときにもう一度押すと発動
+   * （「放つ」ボタンは無いので。狙うわざは右下のスキルパッドを引いて離す）
+   */
+  private pressWeapon(i: number, wid: WeaponId) {
+    const a = this.bs.battle.active;
+    const w = WEAPONS[wid];
+    const noAim = !!(w.guard || w.melee);
+    if (a && noAim && a.weaponId === wid) {
+      this.bs.cmdFire();
+      return;
+    }
+    this.bs.cmdWeapon(i);
+    if (noAim) this.flash(w.guard ? 'もう一度押すと構える' : w.melee?.backstab ? 'もう一度押すと刺す' : 'もう一度押すと斬る');
+  }
+
   /** 連鎖の説明の札（味方をタップしたとき。4秒で消える） */
   private linkInfo: Phaser.GameObjects.Container | null = null;
   showLinkInfo(id: number) {
@@ -492,7 +504,6 @@ export class HudScene extends Phaser.Scene {
     this.linkInfo = c;
   }
 
-  private jumpBtn!: NeonButton;
   private hookBtn!: NeonButton;
   private aimText!: Phaser.GameObjects.Text;
 
@@ -1123,7 +1134,6 @@ export class HudScene extends Phaser.Scene {
 
     // 操作盤
     for (const c of this.controls) c.setEnabled(mine);
-    this.jumpBtn.setEnabled(mine && this.bs.canJump).setSelected(this.bs.jumpMode);
     this.hookBtn.setEnabled(mine && this.bs.canHook).setSelected(this.bs.hookMode);
     if (a) {
       const human = b.tanks.find((t) => t.team === PLAYER_TEAM)!;
@@ -1133,7 +1143,6 @@ export class HudScene extends Phaser.Scene {
       this.weaponBtns.forEach((btn, i) => btn.setSelected(hdef.weapons[i] === shown.weaponId));
       // 剣士・忍者：スタミナのゲージ（操作盤の上）。足りないわざは押せない
       const sdef = b.defOf(shown);
-      const sw = WEAPONS[shown.weaponId];
       if (sdef.stamina !== undefined) {
         const st = shown.stamina ?? 0;
         drawBar(g, 14, PANEL_Y - 24, 260, 16, st / sdef.stamina, 0x6ab0ff);
@@ -1143,14 +1152,7 @@ export class HudScene extends Phaser.Scene {
           if (cost !== undefined && mine) this.weaponBtns[i]?.setEnabled(st >= cost);
         });
       } else this.staminaText.setVisible(false);
-      const fireLabel = sw.melee ? (sw.melee.backstab ? '刺す' : '斬る') : sw.leap ? (sw.leap.hide ? '闇討ち' : '特攻!') : sw.guard ? '構える' : '放つ';
-      this.fire.sub?.setText(sw.melee ? (sw.melee.backstab ? '目の前を刺す' : '目の前を斬る') : sw.leap ? '飛んで体当たり' : sw.guard ? '被ダメージ半分' : '今の狙いで');
-      if (!this.bs.realtime) this.fire.setLabel(fireLabel);
-      if (mine && (sw.melee || sw.leap)) {
-        const cost = sw.melee?.stamina ?? sw.leap?.stamina ?? 0;
-        if ((shown.stamina ?? 0) < cost) this.fire.setEnabled(false);
-      }
-      // リアルタイム：わざの札にクールタイムの影、放つボタンに残り秒数
+      // リアルタイム：わざの札にクールタイムの影
       if (this.bs.realtime && mine) {
         hdef.weapons.forEach((w, i) => {
           const left = b.cooldownLeft(a, w);
@@ -1162,10 +1164,6 @@ export class HudScene extends Phaser.Scene {
           g.fillStyle(0x0e0804, 0.62);
           g.fillRect(bx + 4, byy + 4 + (100 - 8) * (1 - k), 172 - 8, (100 - 8) * k);
         });
-        const left = b.cooldownLeft(a, a.weaponId);
-        this.fire.setLabel(left > 0 ? `${left.toFixed(1)}秒` : fireLabel);
-        const cost = sw.melee?.stamina ?? sw.leap?.stamina ?? 0;
-        this.fire.setEnabled(left <= 0 && (a.grounded || !!sw.melee) && (a.stamina ?? 0) >= cost);
       }
       // 引っぱり照準：弦（引いた位置から押した位置へ）と、角度・強さ
       const d = this.bs.draw;
