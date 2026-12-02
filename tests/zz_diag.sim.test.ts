@@ -23,7 +23,7 @@ import { Rng } from '../src/core/rng';
     while (b.phase !== 'over' && g++ < 200000 && mine < 4) {
       for (const e of b.drainEvents()) if (e.type === 'turnStart') {
         turns++;
-        if (e.unitId === 0 && b.phase === 'aiming') {
+        if (e.unitId === 0) {
           mine++;
           const shots = searchShots(b, b.tanks[0], AI_PROFILES.hard, new Rng(1));
           const best: Record<string, string> = {};
