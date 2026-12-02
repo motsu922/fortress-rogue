@@ -644,7 +644,7 @@ const HEROES: TankDef[] = [
     trait: { name: '狩人', text: '頭に当てると一撃必殺（ボス以外）・予測線が長い・矢の当たり判定が太い・歩ける距離が長い・矢が受ける風 -15%' },
     windScale: 0.85,
     headshotKill: true,
-    shotHitPad: 3,
+    shotHitPad: 2,
     guideMult: 1.8,
     barrelStyle: 'bow',
     palette: { dark: '#1a3018', mid: '#345a28', light: '#56883a', hi: '#b8e08a', accent: '#e0b850', neon: 0x8ad860 },

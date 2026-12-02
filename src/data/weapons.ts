@@ -44,7 +44,7 @@ export interface WarheadDef {
   poison?: { turns: number; damage: number };
   /** 浮島：その場（空中）に幅 w・厚み h の足場を作る */
   island?: { w: number; h: number };
-  /** 狙撃：頭（弱点）に当たると一撃で倒す（ボスには効かない） */
+  /** 狙撃：頭（弱点）に当たると、HPが半分以下の敵は一撃で倒す（ボスには効かない） */
   executeOnWeak?: boolean;
   /** 足止め：当たった敵の次の手番を delay 遅らせる */
   snare?: { delay: number };
@@ -246,7 +246,7 @@ const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'pois
     id: 'rail',
     name: '狙撃',
     short: 'RAIL',
-    description: '超高速でほぼ一直線に飛ぶ。風の影響を受けない精密狙撃。爆発は小さい。',
+    description: '超高速でほぼ一直線に飛ぶ。風の影響を受けない精密狙撃。頭に当てると、HPが半分以下の敵は一撃で倒す（ボス以外）。',
     delayKey: 'railShot',
     behavior: 'standard',
     muzzleSpeed: 980,
