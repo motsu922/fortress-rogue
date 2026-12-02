@@ -1,0 +1,677 @@
+import Phaser from 'phaser';
+import { audio } from '../audio/audio';
+import type { BackgroundThemeId } from '../data/stages';
+import { PILOTS } from '../data/pilots';
+import type { PilotId } from '../data/pilots';
+import { TANKS } from '../data/tanks';
+import type { Rarity, TankId } from '../data/tanks';
+import { PORTRAIT_H, hasPortrait } from '../data/portraits';
+import { Effects } from '../effects/effects';
+import { initialStars } from '../meta/collection';
+import type { PullResult } from '../meta/gacha';
+import { save } from '../meta/store';
+import { blend } from '../rendering/blend';
+import { FX_ATLAS } from '../rendering/sprites';
+import { frameAt, sheetFor } from '../rendering/spriteSheets';
+import type { AnimName, LoadedSheet } from '../rendering/spriteSheets';
+import { gearIcon } from './gearIcon';
+import { loadPortrait } from './portrait';
+import { RARITY_COLOR } from './SelectScene';
+import { services } from './services';
+import { COLORS, NeonButton, starRow, textJP, textPX } from './widgets';
+
+/**
+ * 召喚の演出（DECISIONS 154）：専用の戦場で、キャラが宝箱へ投げる → 宝箱が開き、レアリティの色の光の柱を放つ結晶が飛び出す
+ * → 1体ずつ結果（一枚絵＋ドット絵）→ ガチャ画面の一覧へ戻る。
+ * SSR があると宝箱が金色になり、戦場に特別な演出（隕石・竜・虹・雷・桜・金の雨）がランダムで1つ入る。
+ * 抽選はガチャ画面で済んでいる（ここは見せるだけ。演出の乱数は Math.random でよい）。
+ */
+
+/** SSR のときの戦場の特別演出 */
+export const SSR_EVENTS = ['meteor', 'dragon', 'rainbow', 'thunder', 'petals', 'goldrain'] as const;
+export type SsrEvent = (typeof SSR_EVENTS)[number];
+
+const GROUND = 600;
+const CHEST_X = 1040;
+const THROWER_X = 230;
+const PILLAR_COLOR: Record<Rarity, number> = { R: 0x6ab0ff, SR: 0xd77bff, SSR: 0xffd84d };
+
+/** 戦場の上のドット絵キャラ（スプライトシートのコマを時間で送る） */
+class Puppet {
+  readonly img: Phaser.GameObjects.Image;
+  private sheet: LoadedSheet | null;
+  private anim: AnimName = 'idle';
+  private t = 0;
+  private then: AnimName | null = null;
+  constructor(scene: Phaser.Scene, x: number, y: number, id: TankId, scale: number) {
+    this.sheet = sheetFor(id);
+    if (this.sheet) {
+      this.img = scene.add.image(x, y, this.sheet.key, this.sheet.anims.idle.row * this.sheet.cols).setOrigin(0.5, this.sheet.def.anchorY ?? 1).setScale(scale);
+      if (this.sheet.def.tint !== undefined) this.img.setTint(this.sheet.def.tint);
+    } else this.img = scene.add.image(x, y, FX_ATLAS, 'fx_glow').setScale(0.5);
+  }
+  /** 1回だけの動き（終わったら then の動きへ） */
+  play(anim: AnimName, then: AnimName | null = 'idle') {
+    this.anim = anim;
+    this.t = 0;
+    this.then = then;
+  }
+  update(dt: number) {
+    if (!this.sheet || !this.img.active) return;
+    this.t += dt;
+    const f = frameAt(this.sheet, this.anim, this.t);
+    this.img.setFrame(f.index);
+    if (f.done && this.then) {
+      this.anim = this.then;
+      this.then = null;
+      this.t = 0;
+    }
+  }
+}
+
+interface Drop {
+  r: PullResult;
+  x: number;
+  y: number;
+  crystal: Phaser.GameObjects.Container;
+  beams: Phaser.GameObjects.Image[];
+  seen: boolean;
+}
+
+export class SummonScene extends Phaser.Scene {
+  private results: PullResult[] = [];
+  private back: { scene: string; data?: object } = { scene: 'Gacha' };
+  private fx!: Effects;
+  private puppets: Puppet[] = [];
+  private drops: Drop[] = [];
+  private best: Rarity = 'R';
+  /** SSR のときの特別演出（テストで固定できる） */
+  event: SsrEvent | null = null;
+  /** 'stage'（宝箱まで）→ 'ready'（結晶が並んだ）→ 'card'（結果を見ている）→ 'done' */
+  phase: 'stage' | 'ready' | 'card' | 'done' = 'stage';
+  private next = 0;
+  private card: Phaser.GameObjects.Container | null = null;
+  private stageSkip: (() => void) | null = null;
+  private hint!: Phaser.GameObjects.Text;
+
+  constructor() {
+    super('Summon');
+  }
+
+  init(data: { results: PullResult[]; back?: { scene: string; data?: object }; event?: SsrEvent }) {
+    this.results = data.results ?? [];
+    this.back = data.back ?? { scene: 'Gacha' };
+    this.puppets = [];
+    this.drops = [];
+    this.next = 0;
+    this.card = null;
+    this.phase = 'stage';
+    this.stageSkip = null;
+    this.best = this.results.some((r) => r.rarity === 'SSR') ? 'SSR' : this.results.some((r) => r.rarity === 'SR') ? 'SR' : 'R';
+    this.event = this.best === 'SSR' ? (data.event ?? SSR_EVENTS[Math.floor(Math.random() * SSR_EVENTS.length)]) : null;
+  }
+
+  /** 始めた時刻（テスト用） */
+  startedAt = 0;
+
+  create() {
+    (window as unknown as { __summon?: SummonScene }).__summon = this;
+    this.startedAt = this.time.now;
+    const themes: BackgroundThemeId[] = ['sunsetCanyon', 'skyRuins', 'twilightHighland'];
+    services.bg?.setTheme(themes[Math.floor(Math.random() * themes.length)]);
+    this.fx = new Effects(this, 900);
+    this.cameras.main.fadeIn(300, 0, 0, 0);
+    // 一枚絵は先に読み込んでおく（結果を開いたときにすぐ出す）
+    for (const r of this.results) if (r.banner === 'tank') loadPortrait(this, r.id as TankId, () => undefined);
+    this.drawGround();
+    // 投げる人：編成のリーダー
+    const leader = (save.team[0]?.tank ?? 'storm') as TankId;
+    const thrower = new Puppet(this, THROWER_X, GROUND + 4, leader, 1.7);
+    thrower.img.setDepth(20);
+    this.puppets.push(thrower);
+    textJP(this, 640, 28, this.results.length > 1 ? `英雄召喚 ×${this.results.length}` : '英雄召喚', 26, COLORS.yellow).setOrigin(0.5, 0).setStroke('#1a0e06', 6).setDepth(50);
+    this.hint = textJP(this, 640, 700, 'タップで早送り', 17, COLORS.text).setOrigin(0.5, 1).setStroke('#1a0e06', 4).setDepth(50);
+    new NeonButton(this, 1186, 40, { w: 168, h: 52, label: 'スキップ', size: 18, accent: COLORS.dim, onPress: () => this.finish() }).setName('summon-skip').setDepth(2000);
+
+    const chest = this.makeChest(this.best === 'SSR');
+    this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      if (over.some((o) => o.name === 'summon-skip')) return;
+      this.tap();
+    });
+    this.input.keyboard?.on('keydown-SPACE', () => this.tap());
+    this.input.keyboard?.on('keydown-ENTER', () => this.tap());
+    // 最初の数コマは準備（テクスチャ作り・一枚絵の読み込み）で時計が大きく進むことがあるので、落ち着いてから始める
+    let frames = 0;
+    const start = () => {
+      if (++frames < 4) return;
+      this.events.off(Phaser.Scenes.Events.UPDATE, start);
+      this.startedAt = this.time.now;
+      this.runStage(thrower, chest);
+    };
+    this.events.on(Phaser.Scenes.Events.UPDATE, start);
+  }
+
+  update(_t: number, dms: number) {
+    const dt = Math.min(50, dms) / 1000;
+    this.fx.update(dt);
+    for (const p of this.puppets) p.update(dt);
+  }
+
+  // ---------- 戦場 ----------
+  private drawGround() {
+    const g = this.add.graphics().setDepth(5);
+    // 土と草（左右に少し起伏）
+    g.fillStyle(0x4a2e1c, 1);
+    g.beginPath();
+    g.moveTo(0, 720);
+    for (let x = 0; x <= 1280; x += 40) g.lineTo(x, GROUND + 6 + Math.sin(x / 140) * 6);
+    g.lineTo(1280, 720);
+    g.closePath();
+    g.fillPath();
+    g.fillStyle(0x5e3c24, 1);
+    for (let i = 0; i < 40; i++) g.fillRect((i * 97) % 1280, GROUND + 30 + ((i * 53) % 80), 14, 6);
+    g.lineStyle(8, 0x6a9a3a, 1);
+    g.beginPath();
+    for (let x = 0; x <= 1280; x += 40) (x === 0 ? g.moveTo(x, GROUND + 6 + Math.sin(x / 140) * 6) : g.lineTo(x, GROUND + 6 + Math.sin(x / 140) * 6));
+    g.strokePath();
+    g.lineStyle(3, 0x9ac85a, 1);
+    g.beginPath();
+    for (let x = 0; x <= 1280; x += 40) (x === 0 ? g.moveTo(x, GROUND + 3 + Math.sin(x / 140) * 6) : g.lineTo(x, GROUND + 3 + Math.sin(x / 140) * 6));
+    g.strokePath();
+  }
+
+  /** 宝箱（SSR は金と宝石の豪華な箱） */
+  private makeChest(rich: boolean) {
+    const s = rich ? 1.25 : 1;
+    const w = 150 * s;
+    const h = 86 * s;
+    const c = this.add.container(CHEST_X, GROUND + 4).setDepth(18);
+    const body = rich ? 0xe0b040 : 0x8a5a2a;
+    const bodyDark = rich ? 0xa8781c : 0x5e3a1a;
+    const band = rich ? 0xfff0b0 : 0x6a6a78;
+    const g = this.add.graphics();
+    g.fillStyle(0x000000, 0.35);
+    g.fillEllipse(0, 2, w * 1.15, 22);
+    g.fillStyle(bodyDark, 1);
+    g.fillRect(-w / 2, -h, w, h);
+    g.fillStyle(body, 1);
+    g.fillRect(-w / 2 + 6, -h + 6, w - 12, h - 12);
+    if (rich) {
+      g.fillStyle(0xb8202a, 1);
+      g.fillRect(-w / 2 + 6, -h + 26 * s, w - 12, 16 * s);
+    }
+    g.fillStyle(band, 1);
+    for (const bx of [-w / 2 + 16 * s, w / 2 - 28 * s]) g.fillRect(bx, -h, 12 * s, h);
+    g.fillRect(-w / 2, -h, w, 7 * s);
+    g.fillRect(-w / 2, -8 * s, w, 8 * s);
+    // 錠前（SSR は大きな宝石）
+    g.fillStyle(rich ? 0xff3060 : 0xc8b070, 1);
+    g.fillRoundedRect(-14 * s, -h + 14 * s, 28 * s, 30 * s, 6);
+    g.fillStyle(0xffffff, 0.6);
+    g.fillRect(-8 * s, -h + 18 * s, 6 * s, 8 * s);
+    if (rich) {
+      for (const [gx, col] of [[-w / 2 + 22 * s, 0x40c8ff], [w / 2 - 22 * s, 0x60ff90]] as [number, number][]) {
+        g.fillStyle(col, 1);
+        g.fillCircle(gx, -h / 2, 7 * s);
+        g.fillStyle(0xffffff, 0.7);
+        g.fillCircle(gx - 2, -h / 2 - 2, 2.5 * s);
+      }
+    }
+    // ふた（奥の上の辺を軸に開く）
+    const lid = this.add.container(w / 2, -h);
+    const lg = this.add.graphics();
+    lg.fillStyle(bodyDark, 1);
+    lg.fillRoundedRect(-w, -40 * s, w, 42 * s, { tl: 26 * s, tr: 26 * s, bl: 0, br: 0 });
+    lg.fillStyle(body, 1);
+    lg.fillRoundedRect(-w + 6, -34 * s, w - 12, 32 * s, { tl: 20 * s, tr: 20 * s, bl: 0, br: 0 });
+    lg.fillStyle(band, 1);
+    for (const bx of [-w + 16 * s, -28 * s]) lg.fillRect(bx, -40 * s, 12 * s, 42 * s);
+    if (rich) {
+      lg.fillStyle(0xff3060, 1);
+      lg.fillCircle(-w / 2, -22 * s, 9 * s);
+      lg.fillStyle(0xffffff, 0.7);
+      lg.fillCircle(-w / 2 - 3, -25 * s, 3 * s);
+    }
+    lid.add(lg);
+    // 中の光（開いたときに見える）
+    const inner = this.add.image(0, -h, FX_ATLAS, 'fx_glow').setTint(PILLAR_COLOR[this.best]).setBlendMode(blend.glow).setScale(1.4 * s, 0.5 * s).setAlpha(0);
+    c.add([g, inner, lid]);
+    if (rich) {
+      // 金の箱：うしろの後光ときらめき
+      const aura = this.add.image(CHEST_X, GROUND - h / 2, FX_ATLAS, 'fx_glow').setTint(0xffd84d).setBlendMode(blend.glow).setScale(3.2).setAlpha(0.5).setDepth(17);
+      this.tweens.add({ targets: aura, alpha: 0.85, scale: 3.6, duration: 600, yoyo: true, repeat: -1 });
+      this.time.addEvent({
+        delay: 120,
+        loop: true,
+        callback: () => this.fx.emit({ tex: 'fx_shell', x: CHEST_X + (Math.random() - 0.5) * w, y: GROUND - Math.random() * h * 1.4, vy: -30, life: 0.8, scale: [0.6, 0], alpha: [1, 0], color: 0xfff0b0, additive: true, depth: 40 }),
+      });
+    }
+    return { c, lid, inner, w, h };
+  }
+
+  /** 投げる → 当たる → 宝箱が揺れて開く → 結晶が飛び出して光の柱 */
+  private runStage(thrower: Puppet, chest: ReturnType<SummonScene['makeChest']>) {
+    const timers: Phaser.Time.TimerEvent[] = [];
+    const at = (ms: number, fn: () => void) => timers.push(this.time.delayedCall(ms, fn));
+    let opened = false;
+    const open = () => {
+      if (opened) return;
+      opened = true;
+      this.tweens.killTweensOf(chest.c);
+      chest.c.setAngle(0);
+      this.tweens.add({ targets: chest.lid, rotation: 1.5, duration: 260, ease: 'Back.out' });
+      this.tweens.add({ targets: chest.inner, alpha: 1, duration: 200 });
+      const col = PILLAR_COLOR[this.best];
+      this.fx.explosion(CHEST_X, GROUND - chest.h, this.best === 'SSR' ? 110 : 70, col, [], 0);
+      this.cameras.main.flash(this.best === 'SSR' ? 420 : 200, 255, 255, 255);
+      if (this.best !== 'R') this.cameras.main.shake(this.best === 'SSR' ? 600 : 260, this.best === 'SSR' ? 0.012 : 0.006);
+      services.bg?.flash(this.best === 'SSR' ? 1 : 0.5);
+      audio.explosion(this.best === 'SSR' ? 3 : 2);
+      this.burstOut(chest.h);
+    };
+    this.stageSkip = () => {
+      timers.forEach((t) => t.remove());
+      this.tweens.killTweensOf(thrower.img);
+      open();
+      this.time.delayedCall(10, () => this.drops.forEach((d) => this.landNow(d)));
+    };
+    // SSR：投げる前から空が変わる
+    if (this.event) at(200, () => this.playEvent(this.event!));
+    at(this.event ? 1300 : 500, () => {
+      thrower.play('aim', null);
+      audio.charge(60);
+    });
+    at(this.event ? 1800 : 1000, () => {
+      audio.charge(null);
+      thrower.play('attack');
+      audio.capsule();
+      // 光の玉が放物線で宝箱へ
+      const orb = this.add.image(THROWER_X + 40, GROUND - 70, FX_ATLAS, 'fx_core').setScale(0.9).setDepth(30).setBlendMode(blend.glow);
+      const glow = this.add.image(orb.x, orb.y, FX_ATLAS, 'fx_glow').setTint(0xfff0c0).setScale(1.4).setBlendMode(blend.glow).setDepth(29);
+      const sx = orb.x;
+      const sy = orb.y;
+      const ex = CHEST_X;
+      const ey = GROUND - chest.h;
+      const prog = { t: 0 };
+      this.tweens.add({
+        targets: prog,
+        t: 1,
+        duration: 850,
+        ease: 'Sine.inOut',
+        onUpdate: () => {
+          const x = sx + (ex - sx) * prog.t;
+          const y = sy + (ey - sy) * prog.t - Math.sin(Math.PI * prog.t) * 260;
+          orb.setPosition(x, y);
+          glow.setPosition(x, y);
+          this.fx.emit({ tex: 'fx_shell', x, y, vx: (Math.random() - 0.5) * 30, vy: (Math.random() - 0.5) * 30, life: 0.5, scale: [0.7, 0.1], alpha: [0.9, 0], color: [0xffffff, 0xffd080], additive: true, depth: 28 });
+        },
+        onComplete: () => {
+          orb.destroy();
+          glow.destroy();
+          this.fx.explosion(ex, ey, 50, 0xfff0c0, [], 0);
+          audio.hit();
+          // 揺れ（SSR は長く大きく、色が漏れる）
+          const n = this.best === 'SSR' ? 4 : this.best === 'SR' ? 3 : 2;
+          this.tweens.add({ targets: chest.c, angle: { from: -6, to: 6 }, duration: 90, yoyo: true, repeat: n * 2 - 1, onComplete: open });
+          if (this.best !== 'R') this.tweens.add({ targets: chest.inner, alpha: 0.6, duration: 150, yoyo: true, repeat: n });
+        },
+      });
+    });
+  }
+
+  /** 結晶が宝箱から飛び出して地面に落ち、光の柱を立てる */
+  private burstOut(chestH: number) {
+    const n = this.results.length;
+    this.results.forEach((r, i) => {
+      // 並び：単発は宝箱の前、10連は左から右へ2段
+      const x = n === 1 ? 760 : 380 + (i % 5) * 150 + (i >= 5 ? 75 : 0);
+      const y = n === 1 ? GROUND + 10 : i >= 5 ? GROUND + 46 : GROUND + 4;
+      const crystal = this.makeCrystal(r.rarity);
+      crystal.setPosition(CHEST_X, GROUND - chestH).setDepth(25 + (i >= 5 ? 2 : 0)).setScale(0.3);
+      const d: Drop = { r, x, y, crystal, beams: [], seen: false };
+      this.drops.push(d);
+      const prog = { t: 0 };
+      const sx = CHEST_X;
+      const sy = GROUND - chestH;
+      this.tweens.add({
+        targets: prog,
+        t: 1,
+        delay: (i % 5) * 25, // 10体分がまとめて飛び出す
+        duration: 650,
+        ease: 'Quad.in',
+        onStart: () => crystal.setScale(1),
+        onUpdate: () => {
+          crystal.setPosition(sx + (x - sx) * prog.t, sy + (y - 16 - sy) * prog.t - Math.sin(Math.PI * prog.t) * (220 + (i % 3) * 40));
+        },
+        onComplete: () => this.landNow(d),
+      });
+    });
+  }
+
+  private landNow(d: Drop) {
+    if (d.beams.length) return;
+    this.tweens.killTweensOf(d.crystal);
+    d.crystal.setPosition(d.x, d.y - 16).setScale(1);
+    this.tweens.add({ targets: d.crystal, y: d.y - 24, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    d.beams = this.pillar(d.x, d.y, d.r.rarity);
+    if (this.drops.every((o) => o.beams.length)) this.ready();
+  }
+
+  /** 縦の光のテクスチャ（戦闘の装備ドロップと同じ作り） */
+  private beamTexture(): string {
+    const key = 'drop_beam';
+    if (this.textures.exists(key)) return key;
+    const tex = this.textures.createCanvas(key, 32, 256)!;
+    const ctx = tex.getContext();
+    const v = ctx.createLinearGradient(0, 0, 0, 256);
+    v.addColorStop(0, 'rgba(255,255,255,0)');
+    v.addColorStop(0.55, 'rgba(255,255,255,0.45)');
+    v.addColorStop(1, 'rgba(255,255,255,1)');
+    ctx.fillStyle = v;
+    ctx.fillRect(0, 0, 32, 256);
+    const img = ctx.getImageData(0, 0, 32, 256);
+    for (let yy = 0; yy < 256; yy++)
+      for (let xx = 0; xx < 32; xx++) img.data[(yy * 32 + xx) * 4 + 3] *= Math.pow(1 - Math.abs(xx - 15.5) / 16, 1.3);
+    ctx.putImageData(img, 0, 0);
+    tex.refresh();
+    return key;
+  }
+
+  private pillar(x: number, y: number, rarity: Rarity) {
+    const color = PILLAR_COLOR[rarity];
+    const tier = rarity === 'SSR' ? 2 : rarity === 'SR' ? 1 : 0;
+    const key = this.beamTexture();
+    const h = 360 + tier * 200;
+    const halo = this.add.image(x, y, key).setOrigin(0.5, 1).setDisplaySize(110 + tier * 50, h * 0.8).setTint(color).setBlendMode(blend.glow).setAlpha(0.35).setDepth(22);
+    const outer = this.add.image(x, y, key).setOrigin(0.5, 1).setDisplaySize(56 + tier * 26, h).setTint(color).setBlendMode(blend.glow).setAlpha(0.85).setDepth(22);
+    const core = this.add.image(x, y, key).setOrigin(0.5, 1).setDisplaySize(12 + tier * 6, h * 0.95).setTint(0xffffff).setBlendMode(blend.glow).setDepth(23);
+    const pool = this.add.image(x, y, FX_ATLAS, 'fx_glow').setTint(color).setBlendMode(blend.glow).setScale(1 + tier * 0.4, 0.35 + tier * 0.1).setDepth(21);
+    for (const o of [halo, outer, core]) {
+      const full = o.displayHeight;
+      o.displayHeight = 4;
+      this.tweens.add({ targets: o, displayHeight: full, duration: 380, ease: 'Cubic.out' });
+    }
+    this.tweens.add({ targets: [outer, halo], alpha: { from: 0.9, to: 0.4 }, duration: 900 - tier * 200, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    this.fx.emit({ tex: 'fx_ring', x, y: y - 6, life: 0.6, scale: [0.1, 0.9 + tier * 0.5], alpha: [1, 0], color, additive: true, depth: 24 });
+    if (tier === 2) {
+      this.fx.perfect(x, y - 80);
+      this.cameras.main.shake(300, 0.008);
+    }
+    audio.drop(tier);
+    return [halo, outer, core, pool];
+  }
+
+  /** 光の柱の根元に浮かぶ結晶 */
+  private makeCrystal(rarity: Rarity) {
+    const col = PILLAR_COLOR[rarity];
+    const c = this.add.container(0, 0);
+    const glow = this.add.image(0, 0, FX_ATLAS, 'fx_glow').setTint(col).setBlendMode(blend.glow).setScale(rarity === 'SSR' ? 1.3 : 0.9);
+    const g = this.add.graphics();
+    const s = rarity === 'SSR' ? 1.4 : rarity === 'SR' ? 1.15 : 1;
+    g.fillStyle(col, 1);
+    g.fillPoints([new Phaser.Math.Vector2(0, -26 * s), new Phaser.Math.Vector2(13 * s, -4 * s), new Phaser.Math.Vector2(0, 20 * s), new Phaser.Math.Vector2(-13 * s, -4 * s)], true);
+    g.fillStyle(0xffffff, 0.55);
+    g.fillPoints([new Phaser.Math.Vector2(0, -26 * s), new Phaser.Math.Vector2(-13 * s, -4 * s), new Phaser.Math.Vector2(-2 * s, -4 * s)], true);
+    g.lineStyle(2, 0xffffff, 0.9);
+    g.strokePoints([new Phaser.Math.Vector2(0, -26 * s), new Phaser.Math.Vector2(13 * s, -4 * s), new Phaser.Math.Vector2(0, 20 * s), new Phaser.Math.Vector2(-13 * s, -4 * s)], true);
+    c.add([glow, g]);
+    return c;
+  }
+
+  private ready() {
+    if (this.phase !== 'stage') return;
+    this.phase = 'ready';
+    this.stageSkip = null;
+    this.hint.setText(this.results.length > 1 ? 'タップで1体ずつ確認' : 'タップで確認');
+    this.tweens.add({ targets: this.hint, alpha: 0.4, duration: 600, yoyo: true, repeat: -1 });
+  }
+
+  private tap() {
+    if (this.phase === 'stage') return this.stageSkip?.();
+    if (this.phase === 'ready') return this.reveal();
+    if (this.phase === 'card') return this.closeCard();
+  }
+
+  // ---------- 1体ずつの結果 ----------
+  private reveal() {
+    const d = this.drops[this.next];
+    if (!d) return this.finish();
+    this.phase = 'card';
+    d.seen = true;
+    // 結晶がはじけて、柱が強く光る
+    const col = PILLAR_COLOR[d.r.rarity];
+    this.fx.explosion(d.x, d.y - 20, d.r.rarity === 'SSR' ? 90 : 50, col, [], 0);
+    this.tweens.killTweensOf(d.crystal);
+    this.tweens.add({ targets: d.crystal, scale: 2.2, alpha: 0, duration: 260, onComplete: () => d.crystal.setVisible(false) });
+    if (d.r.rarity === 'SSR') this.ssrIntro(d, () => this.showCard(d));
+    else this.time.delayedCall(220, () => this.showCard(d));
+  }
+
+  /** SSR：白く光って、大きな「SSR」が落ちてくる */
+  private ssrIntro(d: Drop, then: () => void) {
+    const o = this.add.container(0, 0).setDepth(900);
+    this.card = o;
+    this.cameras.main.flash(500, 255, 250, 220);
+    this.cameras.main.shake(700, 0.014);
+    services.bg?.flash(1);
+    audio.perfect();
+    const dim = this.add.rectangle(640, 360, 1280, 720, 0x0a0604, 0).setOrigin(0.5);
+    const rays = this.rays(0xffd84d, 0.35);
+    rays.setAlpha(0);
+    const big = textPX(this, 640, 330, 'SSR', 150, RARITY_COLOR.SSR).setOrigin(0.5).setStroke('#3a1a00', 14).setScale(4).setAlpha(0);
+    o.add([dim, rays, big]);
+    this.tweens.add({ targets: dim, fillAlpha: 0.85, duration: 300 });
+    this.tweens.add({ targets: rays, alpha: 1, duration: 400 });
+    this.tweens.add({
+      targets: big,
+      scale: 1,
+      alpha: 1,
+      duration: 380,
+      ease: 'Back.out',
+      onComplete: () => {
+        this.fx.perfect(640, 330);
+        for (let k = 0; k < 40; k++) {
+          const a = Math.random() * Math.PI * 2;
+          const v = 200 + Math.random() * 400;
+          this.fx.emit({ tex: 'fx_shell', x: 640, y: 330, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 2, life: 1.2, scale: [1, 0.2], alpha: [1, 0], color: [0xffffff, 0xffd84d], additive: true, depth: 950 });
+        }
+      },
+    });
+    void d;
+    this.time.delayedCall(1300, () => {
+      this.tweens.add({ targets: big, alpha: 0, scale: 1.6, duration: 260 });
+      this.time.delayedCall(240, () => {
+        o.destroy(true);
+        this.card = null;
+        then();
+      });
+    });
+  }
+
+  /** 後ろで回る光の筋 */
+  private rays(color: number, alpha: number) {
+    const g = this.add.graphics({ x: 640, y: 360 });
+    g.fillStyle(color, alpha);
+    const n = 16;
+    for (let k = 0; k < n; k++) {
+      const a0 = (k / n) * Math.PI * 2;
+      const a1 = a0 + Math.PI / n / 1.4;
+      g.fillTriangle(0, 0, Math.cos(a0) * 900, Math.sin(a0) * 900, Math.cos(a1) * 900, Math.sin(a1) * 900);
+    }
+    g.setBlendMode(blend.glow);
+    this.tweens.add({ targets: g, angle: 360, duration: 24000, repeat: -1 });
+    return g;
+  }
+
+  private showCard(d: Drop) {
+    const r = d.r;
+    const ssr = r.rarity === 'SSR';
+    const col = RARITY_COLOR[r.rarity];
+    const o = this.add.container(0, 0).setDepth(1000);
+    o.setName('summon-card');
+    this.card = o;
+    o.add(this.add.rectangle(640, 360, 1280, 720, 0x0a0608, 0.88));
+    o.add(this.rays(PILLAR_COLOR[r.rarity], ssr ? 0.28 : 0.12));
+    const isTank = r.banner === 'tank';
+    const t = isTank ? TANKS[r.id as TankId] : null;
+    const name = t ? t.name : PILOTS[r.id as PilotId].name;
+    // 左：一枚絵（全身）
+    if (t && hasPortrait(t.id)) {
+      const halo = this.add.image(400, 380, FX_ATLAS, 'fx_glow').setTint(PILLAR_COLOR[r.rarity]).setBlendMode(blend.glow).setScale(ssr ? 6 : 4.5).setAlpha(ssr ? 0.55 : 0.3);
+      o.add(halo);
+      if (ssr) this.tweens.add({ targets: halo, alpha: 0.85, duration: 900, yoyo: true, repeat: -1 });
+      loadPortrait(this, t.id, (key) => {
+        if (!o.active) return;
+        const s = 690 / PORTRAIT_H;
+        const img = this.add.image(ssr ? 300 : 360, 714, key).setOrigin(0.5, 1).setScale(s).setAlpha(0);
+        o.addAt(img, o.getIndex(halo) + 1);
+        this.tweens.add({ targets: img, x: 400, alpha: 1, duration: ssr ? 520 : 320, ease: 'Cubic.out' });
+      });
+    } else if (!t) o.add(gearIcon(this, 400, 360, r.id, 300, r.rarity));
+    // 右：レアリティ・名前・説明
+    const rx = 760;
+    const rar = textPX(this, rx, 120, r.rarity, ssr ? 84 : 64, col).setOrigin(0, 0.5).setStroke('#1a0e06', 8);
+    o.add(rar);
+    if (ssr) this.tweens.add({ targets: rar, scale: 1.08, duration: 500, yoyo: true, repeat: -1 });
+    if (t?.epithet) o.add(textJP(this, rx, 192, t.epithet, 24, COLORS.text).setStroke('#1a0e06', 5));
+    o.add(textJP(this, rx, 222, name, 48, col).setStroke('#1a0e06', 7));
+    if (t) {
+      o.add(starRow(this, rx + 4, 294, initialStars(t.id), 30));
+      o.add(textJP(this, rx, 338, t.role, 22, COLORS.yellow).setStroke('#1a0e06', 4));
+      o.add(textJP(this, rx, 376, t.description, 19, COLORS.text, { wordWrap: { width: 470, useAdvancedWrap: true }, lineSpacing: 4 }).setStroke('#1a0e06', 3));
+    }
+    const tag = r.isNew ? 'NEW!' : r.owned !== undefined ? `${r.owned}体目（融合で覚醒）` : r.refund ? `+${r.refund} 金貨` : '';
+    if (tag) {
+      const tt = (r.isNew ? textPX : textJP)(this, rx, 100, tag, r.isNew ? 30 : 22, r.isNew ? COLORS.yellow : COLORS.green).setOrigin(0, 0.5).setStroke('#1a0e06', 5);
+      tt.setPosition(rx + rar.width + 24, 120);
+      o.add(tt);
+    }
+    // 右下：ドット絵（2.5頭身）が台の上で動く
+    if (t) {
+      const ped = this.add.ellipse(1110, 640, 190, 36, PILLAR_COLOR[r.rarity], 0.3);
+      o.add(ped);
+      const pup = new Puppet(this, 1110, 642, t.id, 2.6);
+      o.add(pup.img);
+      this.puppets.push(pup);
+      this.time.delayedCall(ssr ? 700 : 400, () => pup.img.active && pup.play('attack'));
+    }
+    o.add(textPX(this, 1250, 690, `${this.next + 1} / ${this.drops.length}`, 18, COLORS.dim).setOrigin(1, 1));
+    o.add(textJP(this, 900, 700, this.next + 1 < this.drops.length ? 'タップで次へ' : 'タップで一覧へ', 17, COLORS.text).setOrigin(0.5, 1).setStroke('#1a0e06', 4));
+    o.setAlpha(0);
+    this.tweens.add({ targets: o, alpha: 1, duration: 200 });
+    audio.reveal(r.rarity);
+    if (ssr) {
+      this.fx.perfect(1110, 560);
+      this.time.addEvent({
+        delay: 90,
+        repeat: 30,
+        callback: () => o.active && this.fx.emit({ tex: 'fx_shell', x: Math.random() * 1280, y: -10, vx: (Math.random() - 0.5) * 60, vy: 160 + Math.random() * 120, life: 3, scale: [0.8, 0.4], alpha: [1, 0], color: [0xfff4c0, 0xffd84d], additive: true, depth: 1100, rotV: 6 }),
+      });
+    }
+    // すぐに閉じないように少し待つ
+    this.cardReadyAt = this.time.now + (ssr ? 900 : 350);
+  }
+  private cardReadyAt = 0;
+
+  private closeCard() {
+    if (!this.card || this.time.now < this.cardReadyAt) return;
+    const o = this.card;
+    this.card = null;
+    this.puppets = this.puppets.filter((p) => p.img.active && !o.exists(p.img));
+    this.tweens.add({ targets: o, alpha: 0, duration: 150, onComplete: () => o.destroy(true) });
+    // 確認した柱は暗く
+    const d = this.drops[this.next];
+    d?.beams.forEach((b) => {
+      this.tweens.killTweensOf(b);
+      this.tweens.add({ targets: b, alpha: 0.12, duration: 300 });
+    });
+    this.next++;
+    this.phase = 'ready';
+    if (this.next >= this.drops.length) this.time.delayedCall(200, () => this.finish());
+  }
+
+  /** ガチャ画面の一覧へ */
+  finish() {
+    if (this.phase === 'done') return;
+    this.phase = 'done';
+    const back = this.back.scene === 'Gacha' ? { scene: 'Gacha', data: { ...(this.back.data ?? {}), summary: this.results } } : this.back;
+    this.cameras.main.fadeOut(200, 0, 0, 0);
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start(back.scene, back.data));
+  }
+
+  // ---------- SSR の戦場の特別演出 ----------
+  playEvent(ev: SsrEvent) {
+    const night = (a: number) => {
+      const r = this.add.rectangle(640, 360, 1280, 720, 0x060410, 0).setDepth(4);
+      this.tweens.add({ targets: r, fillAlpha: a, duration: 600 });
+      return r;
+    };
+    const label = { meteor: '星が降る……！', dragon: '竜が空を渡る……！', rainbow: '虹がかかった……！', thunder: '雷鳴がとどろく……！', petals: '花が舞い上がる……！', goldrain: '黄金が降りそそぐ……！' }[ev];
+    const t = textJP(this, 640, 90, label, 30, 0xfff0b0).setOrigin(0.5).setStroke('#2a1400', 6).setDepth(60).setAlpha(0);
+    this.tweens.add({ targets: t, alpha: 1, duration: 300, hold: 1600, yoyo: true, onComplete: () => t.destroy() });
+    if (ev === 'meteor') {
+      night(0.5);
+      for (let k = 0; k < 9; k++) {
+        this.time.delayedCall(250 + k * 260, () => {
+          const sx = 700 + Math.random() * 700;
+          const m = this.add.image(sx, -30, FX_ATLAS, 'fx_core').setTint(0xffb060).setBlendMode(blend.glow).setScale(0.7).setDepth(6);
+          const ex = sx - 500 - Math.random() * 200;
+          const ey = 380 + Math.random() * 120;
+          this.tweens.add({
+            targets: m,
+            x: ex,
+            y: ey,
+            duration: 700,
+            ease: 'Quad.in',
+            onUpdate: () => this.fx.emit({ tex: 'fx_shell', x: m.x, y: m.y, life: 0.5, scale: [1, 0.2], alpha: [0.9, 0], color: [0xffffff, 0xff8040], additive: true, depth: 6 }),
+            onComplete: () => {
+              m.destroy();
+              this.fx.explosion(ex, ey, 30, 0xffa040, [], 0);
+            },
+          });
+        });
+      }
+    } else if (ev === 'dragon') {
+      night(0.25);
+      const sh = sheetFor('dragon');
+      if (sh) {
+        const p = new Puppet(this, -200, 260, 'dragon' as TankId, 2.4);
+        p.img.setDepth(7).setFlipX(true).setAlpha(0.9);
+        p.play('walk', 'walk');
+        this.puppets.push(p);
+        this.tweens.add({ targets: p.img, x: 1500, y: 200, duration: 3200, ease: 'Sine.inOut', onComplete: () => p.img.destroy() });
+        this.time.delayedCall(1300, () => {
+          this.cameras.main.shake(500, 0.01);
+          audio.explosion(3);
+        });
+      }
+    } else if (ev === 'rainbow') {
+      const g = this.add.graphics().setDepth(6).setAlpha(0);
+      const cols = [0xff4040, 0xff9a30, 0xffe040, 0x50d060, 0x40a0ff, 0x5060e0, 0xa050e0];
+      cols.forEach((c, k) => {
+        g.lineStyle(14, c, 0.55);
+        g.beginPath();
+        g.arc(640, 760, 560 - k * 14, Math.PI, Math.PI * 2);
+        g.strokePath();
+      });
+      this.tweens.add({ targets: g, alpha: 1, duration: 900 });
+      this.time.addEvent({ delay: 80, repeat: 40, callback: () => this.fx.emit({ tex: 'fx_shell', x: 100 + Math.random() * 1080, y: 120 + Math.random() * 300, life: 1, scale: [0.8, 0], alpha: [1, 0], color: 0xffffff, additive: true, depth: 8 }) });
+    } else if (ev === 'thunder') {
+      night(0.55);
+      for (let k = 0; k < 6; k++) {
+        this.time.delayedCall(200 + k * 330, () => {
+          const x = 300 + Math.random() * 900;
+          this.fx.lightning(x + (Math.random() - 0.5) * 200, -20, x, GROUND, 0xa0d0ff);
+          services.bg?.flash(0.9);
+          this.cameras.main.flash(120, 200, 220, 255);
+          audio.explosion(1);
+        });
+      }
+    } else if (ev === 'petals') {
+      this.time.addEvent({ delay: 30, repeat: 120, callback: () => this.fx.emit({ tex: 'fx_shell', x: -20, y: 100 + Math.random() * 500, vx: 260 + Math.random() * 200, vy: (Math.random() - 0.5) * 80, life: 4, scale: [1.6, 1.1], alpha: [1, 0.3], color: [0xffc0d8, 0xff80b0], depth: 8, rot: Math.random() * 6, rotV: 4 }) });
+    } else if (ev === 'goldrain') {
+      night(0.3);
+      this.time.addEvent({ delay: 25, repeat: 140, callback: () => this.fx.emit({ tex: 'fx_shell', x: Math.random() * 1280, y: -20, vy: 260 + Math.random() * 200, vx: (Math.random() - 0.5) * 40, life: 3, scale: [1.5, 1.1], alpha: [1, 0.4], color: [0xfff0a0, 0xffc020], additive: true, depth: 8, rotV: 8 }) });
+    }
+  }
+}

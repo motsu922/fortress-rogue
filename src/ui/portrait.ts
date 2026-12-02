@@ -41,7 +41,10 @@ export function loadPortrait(scene: Phaser.Scene, id: TankId, cb: (key: string) 
   const done = (k: string) => {
     if (k !== key) return;
     scene.load.off(`filecomplete-image-${key}`, done);
-    if (scene.sys.isActive() && scene.textures.exists(key)) cb(key);
+    if (!scene.textures.exists(key)) return;
+    // 一枚絵はドット絵ではないので、なめらかに縮める（ゲーム全体は pixelArt）
+    scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
+    if (scene.sys.isActive()) cb(key);
   };
   scene.load.on(`filecomplete-image-${key}`, done);
   scene.load.image(key, portraitUrl(id));

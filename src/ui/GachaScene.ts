@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import { hasPortrait } from '../data/portraits';
 import { portraitInBox, showPortraitFull } from './portrait';
-import { blend } from '../rendering/blend';
 import { audio } from '../audio/audio';
 import { Rng } from '../core/rng';
 import { BANNERS, GACHA } from '../data/gacha';
@@ -14,7 +13,7 @@ import { Effects } from '../effects/effects';
 import { pull } from '../meta/gacha';
 import type { PullResult } from '../meta/gacha';
 import { persist, save } from '../meta/store';
-import { FX_ATLAS, PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
+import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { RARITY_COLOR } from './SelectScene';
 import { gearIcon } from './gearIcon';
 import { effectText, mainRangeText, mainShort } from '../meta/gear';
@@ -54,9 +53,13 @@ export class GachaScene extends Phaser.Scene {
     super('Gacha');
   }
 
-  init(data: { back?: { scene: string; data?: object }; banner?: BannerId }) {
+  /** 召喚の演出（SummonScene）から戻ったとき：結果の一覧を出す */
+  private summary: PullResult[] | null = null;
+
+  init(data: { back?: { scene: string; data?: object }; banner?: BannerId; summary?: PullResult[] }) {
     if (data.back) this.back = data.back;
     this.overlay = null;
+    this.summary = data.summary ?? null;
   }
 
   create() {
@@ -68,6 +71,7 @@ export class GachaScene extends Phaser.Scene {
     this.fx = new Effects(this, 600);
     this.ui = this.add.container(0, 0);
     this.drawUi();
+    if (this.summary) this.showSummary(this.summary);
     this.input.keyboard?.on('keydown-ESC', () => this.leave());
     (window as unknown as { __gacha?: GachaScene }).__gacha = this;
   }
@@ -254,51 +258,25 @@ export class GachaScene extends Phaser.Scene {
     const res = pull(save, this.banner, count, this.rng);
     if (!res) return;
     persist();
-    this.playReveal(res);
+    // 専用の戦場での召喚演出へ（終わると一覧を持ってここへ戻る）
+    this.scene.start('Summon', { results: res, back: { scene: 'Gacha', data: { back: this.back } } });
   }
 
-  // ---------- 演出 ----------
-  private playReveal(results: PullResult[]) {
+  /** 結果の一覧（召喚の演出のあと）。カードは押すと一枚絵 */
+  private showSummary(results: PullResult[]) {
     const o = this.add.container(0, 0).setDepth(100);
     this.overlay = o;
-    const dim = this.add.rectangle(640, 360, 1280, 720, 0x0e0804, 0.88);
-    o.add(dim);
-    const best: Rarity = results.some((r) => r.rarity === 'SSR') ? 'SSR' : results.some((r) => r.rarity === 'SR') ? 'SR' : 'R';
-    const col = RARITY_COLOR[best];
-    // カプセル降下
-    const glow = this.add.image(640, -60, FX_ATLAS, 'fx_glow').setTint(col).setScale(2.2).setBlendMode(blend.glow);
-    const core = this.add.image(640, -60, FX_ATLAS, 'fx_core').setScale(1.2);
-    o.add([glow, core]);
-    audio.capsule();
-    let revealed = false;
+    o.add(this.add.rectangle(640, 360, 1280, 720, 0x0e0804, 0.88));
     const cards: Phaser.GameObjects.Container[] = [];
-    const finish = () => {
-      if (revealed) return;
-      revealed = true;
-      this.tweens.killTweensOf([glow, core]);
-      glow.destroy();
-      core.destroy();
-      this.fx.explosion(640, 330, best === 'SSR' ? 90 : 60, col, [], 0);
-      if (best === 'SSR') this.fx.perfect(640, 330);
-      this.cameras.main.flash(180, 255, 255, 255);
-      this.showCards(results, o, cards);
-    };
-    this.skip = () => {
-      if (!revealed) finish();
-      else cards.forEach((c) => c.getData('flip')?.());
-    };
-    // 画面タップで演出スキップ（下のバナーUIへの入力は遮断）
     this.ui.each((c: Phaser.GameObjects.GameObject) => c.input && c.disableInteractive());
+    this.skip = () => cards.forEach((c) => c.getData('flip')?.());
     const onTap = () => this.skip?.();
     this.input.on('pointerdown', onTap);
     o.once(Phaser.GameObjects.Events.DESTROY, () => this.input.off('pointerdown', onTap));
-    this.tweens.add({ targets: [glow, core], y: 330, duration: 700, ease: 'Quad.in', onComplete: () => {
-      // レア度に応じて色が変化する“溜め”
-      this.tweens.add({ targets: glow, scale: best === 'R' ? 3 : 4.5, duration: best === 'SSR' ? 700 : 350, yoyo: true, onComplete: finish });
-      if (best !== 'R') this.cameras.main.shake(best === 'SSR' ? 700 : 300, 0.006);
-    } });
+    this.showCards(results, o, cards);
   }
 
+  // ---------- 演出 ----------
   private showCards(results: PullResult[], o: Phaser.GameObjects.Container, cards: Phaser.GameObjects.Container[]) {
     const single = results.length === 1;
     const cw = single ? 300 : 220;
