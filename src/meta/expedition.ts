@@ -8,7 +8,7 @@ import type { Difficulty } from '../core/types';
 import { BLESSINGS, BLESSING_LIST } from '../data/blessings';
 import { TANKS } from '../data/tanks';
 import type { BlessingId } from '../data/blessings';
-import { STAGES } from '../data/stages';
+import { EASY_STAGES, NORMAL_STAGES } from '../data/stages';
 import type { PilotId, PilotMods } from '../data/pilots';
 import type { TankId } from '../data/tanks';
 
@@ -153,7 +153,16 @@ export function battleFor(run: RunState, nodeId: number): { difficulty: Difficul
   const early = n.floor < 3 && run.depth <= 1;
   const difficulty: Difficulty = run.depth >= 3 ? 'hard' : early ? 'easy' : 'normal';
   const formation = n.kind === 'boss' ? 'boss' : n.kind === 'elite' ? '4' : '3';
-  return { difficulty, formation, enemyCount: formation === '4' ? 4 : 3, stageId: STAGES[seed % STAGES.length].id, seed };
+  return { difficulty, formation, enemyCount: formation === '4' ? 4 : 3, stageId: stageFor(run, n.floor, seed), seed };
+}
+
+/**
+ * 遠征のステージ：はじめての遠征（深さ1）の最初の2階は高低差の少ない単純なステージ、
+ * 3階目は単純なものと通常のものが半々、それより先（と深い遠征）は通常のステージ。
+ */
+export function stageFor(run: Pick<RunState, 'depth'>, floor: number, seed: number): string {
+  const pool = run.depth <= 1 && (floor < 2 || (floor === 2 && (seed >>> 3) % 2 === 0)) ? EASY_STAGES : NORMAL_STAGES;
+  return pool[seed % pool.length].id;
 }
 
 function choicesFor(run: RunState, nodeId: number): BlessingId[] {

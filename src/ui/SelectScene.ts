@@ -5,7 +5,7 @@ import { audio } from '../audio/audio';
 import { LIMIT_BREAK_MAX, effectiveTankDef, gearKeyActive } from '../combat/loadout';
 import type { BattleMode, Difficulty } from '../core/types';
 import { PILOTS, PILOT_LIST } from '../data/pilots';
-import { STAGES } from '../data/stages';
+import { EASY_STAGES, NORMAL_STAGES, STAGES } from '../data/stages';
 import { TANKS, TANK_LIST, weaponLabel } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
@@ -699,15 +699,15 @@ export class SelectScene extends Phaser.Scene {
   /** 戦闘の設定：難易度・敵・味方の操作・ステージ */
   private openSettings() {
     const { c, x, y } = this.openModal('戦闘の設定');
-    const row = <T extends string>(ry: number, label: string, items: { id: T; label: string }[], get: () => T, set: (v: T) => void, bw: number, prefix: string) => {
+    const row = <T extends string>(ry: number, label: string, items: { id: T; label: string }[], get: () => T, set: (v: T) => void, bw: number, prefix: string, bh = 64) => {
       c.add(textJP(this, x + 40, ry - 14, label, 22, COLORS.dim));
       const btns: NeonButton[] = [];
       items.forEach((it, k) => {
         const b = new NeonButton(this, x + 230 + bw / 2 + k * (bw + 12), ry, {
           w: bw,
-          h: 64,
+          h: bh,
           label: it.label,
-          size: 21,
+          size: bh < 64 ? 19 : 21,
           onPress: () => {
             set(it.id);
             btns.forEach((bb, j) => bb.setSelected(items[j].id === it.id));
@@ -722,15 +722,15 @@ export class SelectScene extends Phaser.Scene {
     row(y + 130, '難易度', DIFFICULTIES, () => this.difficulty, (v) => (this.difficulty = v), 200, 'diff');
     row(y + 230, '敵', FORMATIONS.map((f) => ({ id: f.id, label: f.label })), () => this.formation, (v) => (this.formation = v), 160, 'enemy');
     row(y + 330, '味方', ALLY, () => this.allyControl, (v) => (this.allyControl = v), 240, 'ally');
-    const stages = [{ id: 'random', label: 'ランダム' }, ...STAGES.map((s) => ({ id: s.id, label: s.name }))];
-    row(y + 430, 'ステージ', stages.slice(0, 3), () => this.stageId, (v) => (this.stageId = v), 220, 'stage');
-    row(y + 510, '', stages.slice(3), () => this.stageId, (v) => (this.stageId = v), 220, 'stage');
-    // ステージは2段に分けたので、選択表示を両方の段で揃える
+    // ステージ：ランダム・はじめ向け（高低差が少ない）・通常の順に、1段4つずつ
+    const stages = [{ id: 'random', label: 'ランダム' }, ...[...EASY_STAGES, ...NORMAL_STAGES].map((s) => ({ id: s.id, label: s.name }))];
+    for (let k = 0; k * 4 < stages.length; k++) row(y + 416 + k * 62, k === 0 ? 'ステージ' : '', stages.slice(k * 4, k * 4 + 4), () => this.stageId, (v) => (this.stageId = v), 186, 'stage', 54);
+    // ステージは何段かに分けたので、選択表示をすべての段で揃える
     const all = c.list.filter((o) => (o as Phaser.GameObjects.GameObject).name?.startsWith('stage-')) as NeonButton[];
     for (const b of all) {
       b.on('pointerdown', () => all.forEach((o) => o.setSelected(o.name === `stage-${this.stageId}`)));
     }
-    c.add(new NeonButton(this, 640, y + 610, { w: 260, h: 60, label: '決定', size: 24, accent: COLORS.cyan, onPress: () => this.closeModal() }).setName('settings-ok'));
+    c.add(new NeonButton(this, 640, y + 630, { w: 260, h: 56, label: '決定', size: 24, accent: COLORS.cyan, onPress: () => this.closeModal() }).setName('settings-ok'));
   }
 
   private start() {

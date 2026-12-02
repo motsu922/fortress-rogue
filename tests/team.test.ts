@@ -36,8 +36,9 @@ describe('team battles', () => {
           const nearest = Math.min(...b.tanks.filter((o) => o.team !== t.team).map((o) => Math.abs(o.x - t.x)));
           expect(nearest).toBeLessThan(880);
         }
-        const plan = planAiAction(b, b.activeId, 'normal', new Rng(seed), false);
-        expect(plan.shot?.expectedDamage ?? 0, `${st.id}/${seed}`).toBeGreaterThan(0);
+        // 飛び道具の仲間（剣士は撃たない）の誰かが、動かずに敵へ当てられる
+        const best = Math.max(...b.tanks.filter((t) => t.team === 0 && t.defId !== 'phantom').map((t) => planAiAction(b, t.id, 'normal', new Rng(seed), false).shot?.expectedDamage ?? 0));
+        expect(best, `${st.id}/${seed}`).toBeGreaterThan(0);
       }
     }, 60000);
   }

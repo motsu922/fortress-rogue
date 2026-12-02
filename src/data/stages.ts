@@ -32,6 +32,8 @@ export interface StageDef {
   rockDensity: number; // 0〜1
   /** 出撃位置x: [プレイヤー, 敵1, 敵2, ...] */
   spawns: number[];
+  /** 'easy'＝高低差の少ない、はじめ向けの単純なステージ（遠征の序盤に出る）。省略は通常 */
+  tier?: 'easy' | 'normal';
 }
 
 export const STAGES: StageDef[] = [
@@ -236,6 +238,201 @@ export const STAGES: StageDef[] = [
     rockDensity: 0.4,
     spawns: [140, 1060, 840],
   },
+
+  // ---- はじめ向け：高低差の少ない単純なステージ（遠征の序盤）----
+  {
+    id: 'meadow',
+    name: 'はじまりの草原',
+    nameEn: 'FIRST MEADOW',
+    theme: 'twilightHighland',
+    description: 'ほとんど平らな草原。真ん中に低い丘がひとつだけ。狙いの練習にちょうどいい。',
+    tier: 'easy',
+    width: 1200,
+    height: 600,
+    terrainSeed: 2101,
+    surfaceBase: 400,
+    profile: [
+      [0, 404],
+      [380, 402],
+      [520, 386],
+      [600, 378],
+      [680, 386],
+      [820, 402],
+      [1200, 404],
+    ],
+    surfaceAmp: 3,
+    surfaceScale: 120,
+    thicknessMin: 110,
+    thicknessMax: 150,
+    edgeTaper: 50,
+    gaps: [
+      { x: 0, w: 16 },
+      { x: 1184, w: 16 },
+    ],
+    islands: [{ x: 570, y: 292, w: 60, h: 12 }],
+    rockDensity: 0.15,
+    spawns: [160, 1040, 860],
+  },
+  {
+    id: 'riverside',
+    name: 'せせらぎの土手',
+    nameEn: 'RIVERSIDE BANK',
+    theme: 'sunsetCanyon',
+    description: '小川に向かってゆるく下がる土手。川べりの低い所と、両岸の少し高い所。身を隠す岩がひとつずつ。',
+    tier: 'easy',
+    width: 1200,
+    height: 600,
+    terrainSeed: 2202,
+    surfaceBase: 400,
+    profile: [
+      [0, 392],
+      [300, 396],
+      [480, 414],
+      [560, 426],
+      [640, 426],
+      [720, 414],
+      [900, 396],
+      [1200, 392],
+    ],
+    surfaceAmp: 3,
+    surfaceScale: 100,
+    thicknessMin: 110,
+    thicknessMax: 150,
+    edgeTaper: 50,
+    gaps: [
+      { x: 0, w: 16 },
+      { x: 1184, w: 16 },
+    ],
+    islands: [],
+    pillars: [
+      { x: 330, w: 8, top: 362 },
+      { x: 870, w: 8, top: 362 },
+    ],
+    rockDensity: 0.2,
+    spawns: [150, 1050, 880],
+  },
+  {
+    id: 'hills',
+    name: 'ゆるやかな丘',
+    nameEn: 'ROLLING HILLS',
+    theme: 'twilightHighland',
+    description: '低い丘がふたつ並ぶ。丘の上は見晴らしがよく、間のくぼみは弾を避けやすい。',
+    tier: 'easy',
+    width: 1200,
+    height: 600,
+    terrainSeed: 2303,
+    surfaceBase: 400,
+    profile: [
+      [0, 410],
+      [200, 404],
+      [340, 372],
+      [460, 402],
+      [600, 414],
+      [740, 402],
+      [860, 372],
+      [1000, 404],
+      [1200, 410],
+    ],
+    surfaceAmp: 4,
+    surfaceScale: 110,
+    thicknessMin: 100,
+    thicknessMax: 150,
+    edgeTaper: 50,
+    gaps: [
+      { x: 0, w: 16 },
+      { x: 1184, w: 16 },
+    ],
+    islands: [],
+    rockDensity: 0.2,
+    spawns: [170, 1030, 850],
+  },
+  // ---- 新しい通常ステージ ----
+  {
+    id: 'bridge',
+    name: 'つり橋の峡谷',
+    nameEn: 'ROPE BRIDGE GORGE',
+    theme: 'sunsetCanyon',
+    description: '同じ高さの左右の崖を、木のつり橋が結ぶ。橋を壊せば上の者は奈落へ。橋の下には足場の小島。',
+    width: 1200,
+    height: 600,
+    terrainSeed: 3404,
+    surfaceBase: 330,
+    profile: [
+      [0, 326],
+      [300, 320],
+      [470, 330],
+      [520, 336],
+      [680, 336],
+      [730, 330],
+      [900, 320],
+      [1200, 326],
+    ],
+    surfaceAmp: 6,
+    surfaceScale: 90,
+    thicknessMin: 120,
+    thicknessMax: 200,
+    edgeTaper: 60,
+    gaps: [
+      { x: 0, w: 16 },
+      { x: 520, w: 160 },
+      { x: 1184, w: 16 },
+    ],
+    islands: [
+      { x: 572, y: 452, w: 56, h: 12 },
+      { x: 250, y: 226, w: 48, h: 10 },
+      { x: 902, y: 226, w: 48, h: 10 },
+    ],
+    slabs: [{ x: 512, y: 332, w: 176, h: 5, material: 'wood' }],
+    pillars: [
+      { x: 470, w: 8, top: 286 },
+      { x: 726, w: 8, top: 286 },
+    ],
+    rockDensity: 0.35,
+    spawns: [160, 1040, 860],
+  },
+  {
+    id: 'terraces',
+    name: '段々の砦跡',
+    nameEn: 'TERRACED RUINS',
+    theme: 'twilightHighland',
+    description: '左の低地から右の高台へ、4段の段々が続く。段ごとに崩れた石の屋根があり、上の段ほど有利。',
+    width: 1200,
+    height: 600,
+    terrainSeed: 3505,
+    surfaceBase: 400,
+    profile: [
+      [0, 466],
+      [260, 462],
+      [300, 420],
+      [500, 416],
+      [540, 372],
+      [740, 368],
+      [780, 322],
+      [960, 318],
+      [1000, 276],
+      [1200, 272],
+    ],
+    surfaceAmp: 4,
+    surfaceScale: 80,
+    thicknessMin: 100,
+    thicknessMax: 170,
+    edgeTaper: 50,
+    gaps: [
+      { x: 0, w: 18 },
+      { x: 1182, w: 18 },
+    ],
+    islands: [
+      { x: 150, y: 352, w: 54, h: 12 },
+      { x: 640, y: 256, w: 48, h: 10 },
+    ],
+    slabs: [
+      { x: 380, y: 352, w: 90, h: 7, material: 'rock' },
+      { x: 860, y: 258, w: 80, h: 7, material: 'rock' },
+    ],
+    caves: [{ x: 300, y: 432, rx: 26, ry: 10 }],
+    rockDensity: 0.4,
+    spawns: [130, 1080, 880],
+  },
 ];
 
 /** ボス戦の舞台：魔物の巣（ボスの立つ右側は分厚い岩盤の台地。ランダム選択には含めない） */
@@ -280,6 +477,10 @@ export const BOSS_STAGE: StageDef = {
   rockDensity: 0.55,
   spawns: [150, 1000, 860],
 };
+
+/** はじめ向け（高低差の少ない）ステージと、それ以外 */
+export const EASY_STAGES = STAGES.filter((s) => s.tier === 'easy');
+export const NORMAL_STAGES = STAGES.filter((s) => s.tier !== 'easy');
 
 export function getStage(id: string): StageDef {
   if (id === BOSS_STAGE.id) return BOSS_STAGE;
