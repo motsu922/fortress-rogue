@@ -994,7 +994,7 @@ const LIMITED: TankDef[] = [
     weaponNames: { bullet: '小銃', cannon: '大砲', howitzer: '臼砲' } }),
   limited('phantom', { id: 'acrobat', rarity: 'SR', name: 'ピコ', epithet: '軽業師', nameEn: 'PICO', role: 'フック・奇襲',
     description: 'サーカス出身の綱渡り名人。フックで宙を舞い、着いた勢いのまま刺す。',
-    maxHp: 950, firepower: 1.1, weapons: ['stab', 'snare', 'ambush'], hookCostMult: 0.25, hookStrike: 1.3,
+    maxHp: 1050, firepower: 1.2, weapons: ['stab', 'snare', 'ambush'], hookCostMult: 0.25, hookStrike: 1.3,
     trait: { name: '軽業', text: 'フックの消費がさらに半分（何度も使える）・フックで着いた直後の刺突は1.3倍・刺して離れる' },
     weaponNames: { stab: '短剣', snare: '投げ鈴', ambush: '宙返り奇襲' } }),
   limited('medic', { id: 'saint', rarity: 'SSR', name: 'エルシア', epithet: '聖女', nameEn: 'ELSIA', role: '復活・守護',
