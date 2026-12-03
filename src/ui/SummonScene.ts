@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import type { BackgroundThemeId } from '../data/stages';
+import { summonSky } from '../data/summon';
 import { PILOTS } from '../data/pilots';
 import type { PilotId } from '../data/pilots';
 import { TANKS } from '../data/tanks';
@@ -119,7 +120,8 @@ export class SummonScene extends Phaser.Scene {
     super('Summon');
   }
 
-  init(data: { results: PullResult[]; back?: { scene: string; data?: object }; event?: SsrEvent }) {
+  init(data: { results: PullResult[]; back?: { scene: string; data?: object }; event?: SsrEvent; sky?: BackgroundThemeId }) {
+    this.forceSky = data.sky ?? null;
     this.results = data.results ?? [];
     this.back = data.back ?? { scene: 'Gacha' };
     this.puppets = [];
@@ -134,6 +136,9 @@ export class SummonScene extends Phaser.Scene {
 
   /** 始めた時刻（テスト用） */
   startedAt = 0;
+  /** 今回の空（テスト用） */
+  sky: BackgroundThemeId = 'dayMeadow';
+  private forceSky: BackgroundThemeId | null = null;
 
   preload() {
     for (const sh of ART.sheets) if (!this.textures.exists(sh.key)) this.load.spritesheet(sh.key, `summon/${sh.file}`, { frameWidth: sh.w, frameHeight: sh.h });
@@ -147,8 +152,10 @@ export class SummonScene extends Phaser.Scene {
     this.startedAt = this.time.now;
     // 演出の画像はドット絵ではないので、なめらかに縮める（ゲーム全体は pixelArt）
     for (const k of [...ART.sheets.map((x) => x.key), ...ART.images.map((x) => x[0])]) if (this.textures.exists(k)) this.textures.get(k).setFilter(Phaser.Textures.FilterMode.LINEAR);
-    const themes: BackgroundThemeId[] = ['sunsetCanyon', 'skyRuins', 'twilightHighland'];
-    services.bg?.setTheme(themes[Math.floor(Math.random() * themes.length)]);
+    // 空：ふつうは明るい昼（3種からランダム）・SSR が期待できると夕焼け・SSR 確定は満天の星
+    this.sky = this.forceSky ?? summonSky(this.best === 'SSR', Math.random);
+    services.bg?.setTheme(this.sky);
+    if (this.sky === 'starryNight') this.shootingStars();
     this.fx = new Effects(this, 900);
     this.cameras.main.fadeIn(300, 0, 0, 0);
     // 一枚絵は先に読み込んでおく（結果を開いたときにすぐ出す）
@@ -807,5 +814,36 @@ export class SummonScene extends Phaser.Scene {
         });
       });
     }
+  }
+
+  /** 満天の星のとき：ときどき流れ星 */
+  private shootingStars() {
+    this.time.addEvent({
+      delay: 700,
+      loop: true,
+      callback: () => {
+        const x = 300 + Math.random() * 900;
+        const y = 30 + Math.random() * 160;
+        const len = 140 + Math.random() * 120;
+        const g = this.add.graphics().setDepth(3).setBlendMode(blend.glow);
+        const prog = { t: 0 };
+        this.tweens.add({
+          targets: prog,
+          t: 1,
+          duration: 520,
+          onUpdate: () => {
+            g.clear();
+            const hx = x - len * prog.t;
+            const hy = y + len * 0.45 * prog.t;
+            for (let k = 0; k < 8; k++) {
+              const f = k / 8;
+              g.lineStyle(3 - f * 2, 0xe8f0ff, (1 - f) * (1 - prog.t * 0.6));
+              g.lineBetween(hx + f * 60, hy - f * 27, hx + (f + 0.125) * 60, hy - (f + 0.125) * 27);
+            }
+          },
+          onComplete: () => g.destroy(),
+        });
+      },
+    });
   }
 }

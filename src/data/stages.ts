@@ -1,4 +1,13 @@
-export type BackgroundThemeId = 'sunsetCanyon' | 'skyRuins' | 'twilightHighland';
+export type BackgroundThemeId =
+  | 'sunsetCanyon'
+  | 'skyRuins'
+  | 'twilightHighland'
+  // 召喚の演出用（DECISIONS 156）：明るい昼の3種・夕焼け・満天の星
+  | 'dayMeadow'
+  | 'dayCanyon'
+  | 'dayPeaks'
+  | 'goldenSunset'
+  | 'starryNight';
 
 export type SlabMaterial = 'rock' | 'dirt' | 'wood';
 

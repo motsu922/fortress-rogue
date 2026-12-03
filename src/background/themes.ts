@@ -25,7 +25,7 @@ export interface ThemeDef {
   moons: boolean;
 }
 
-export const THEMES: Record<BackgroundThemeId, ThemeDef> = {
+const BASE_THEMES: Record<'sunsetCanyon' | 'skyRuins' | 'twilightHighland', ThemeDef> = {
   sunsetCanyon: {
     skyTop: 0x2a1d5c,
     skyHorizon: 0xf07a40,
@@ -98,4 +98,13 @@ export const THEMES: Record<BackgroundThemeId, ThemeDef> = {
     structure: 'tower',
     moons: true,
   },
+};
+// 召喚の演出用の背景はドット絵の背景（pixelBackground.ts）にだけある。3D の背景は近い雰囲気のものを使う
+export const THEMES: Record<BackgroundThemeId, ThemeDef> = {
+  ...BASE_THEMES,
+  dayMeadow: BASE_THEMES.skyRuins,
+  dayCanyon: BASE_THEMES.skyRuins,
+  dayPeaks: BASE_THEMES.skyRuins,
+  goldenSunset: BASE_THEMES.sunsetCanyon,
+  starryNight: BASE_THEMES.twilightHighland,
 };

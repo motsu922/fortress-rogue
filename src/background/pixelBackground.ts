@@ -144,6 +144,10 @@ interface PixelTheme {
   sun?: { x: number; y: number; r: number; color: RGB; glow: RGB };
   moon?: boolean;
   stars?: boolean;
+  /** 星の数（既定 260） */
+  starCount?: number;
+  /** 天の川（斜めの濃い星の帯） */
+  milky?: boolean;
   cloud: { base: RGB; light: RGB; dark: RGB; count: number };
   far: { color: RGB; rim: RGB; height: number };
   mid: 'arches' | 'islands' | 'spires';
@@ -196,6 +200,74 @@ const THEMES: Record<BackgroundThemeId, PixelTheme> = {
     structure: 'tower',
     haze: hx(0x5a3a7a),
   },
+  // ---- 召喚の演出用（DECISIONS 156） ----
+  // 昼の草原：青空・白い雲・草の浮島と柱の遺跡・遠くの城
+  dayMeadow: {
+    sky: [hx(0x2f6fd0), hx(0x4a8ce4), hx(0x7ab8f2), hx(0xc8ecfc)],
+    sun: { x: 260, y: 64, r: 16, color: hx(0xfffbe0), glow: hx(0xfff0a0) },
+    cloud: { base: hx(0xf0f6ff), light: hx(0xffffff), dark: hx(0xb8cce8), count: 11 },
+    far: { color: hx(0x6a9cc8), rim: hx(0x8ab8de), height: 110 },
+    mid: 'islands',
+    rock: { base: hx(0x9a8a78), light: hx(0xbcae98), dark: hx(0x76685a), deep: hx(0x54483e) },
+    crystal: hx(0x7af0ff),
+    near: hx(0x4a8a46),
+    structure: 'castle',
+    haze: hx(0x9ac8ec),
+  },
+  // 昼の渓谷：青空・白い雲・砂岩のアーチ
+  dayCanyon: {
+    sky: [hx(0x3070c8), hx(0x4e90dc), hx(0x86c0ee), hx(0xd8f0fa)],
+    sun: { x: 980, y: 70, r: 15, color: hx(0xfffbe0), glow: hx(0xfff0a0) },
+    cloud: { base: hx(0xf4f8ff), light: hx(0xffffff), dark: hx(0xc0d0e8), count: 9 },
+    far: { color: hx(0x8aa6c8), rim: hx(0xa8c2dc), height: 120 },
+    mid: 'arches',
+    rock: { base: hx(0xc88a58), light: hx(0xe4aa74), dark: hx(0x9a643e), deep: hx(0x6e4228) },
+    crystal: hx(0x60d0ff),
+    near: hx(0x6a9a44),
+    structure: 'castle',
+    haze: hx(0xa8d0f0),
+  },
+  // 昼の高原：青空・岩の尖塔・遠くの塔
+  dayPeaks: {
+    sky: [hx(0x2a64c0), hx(0x4886d8), hx(0x80baf0), hx(0xd0eefc)],
+    sun: { x: 520, y: 56, r: 14, color: hx(0xfffbe0), glow: hx(0xfff0a0) },
+    cloud: { base: hx(0xeef4ff), light: hx(0xffffff), dark: hx(0xb4c8e4), count: 12 },
+    far: { color: hx(0x7296c2), rim: hx(0x94b4da), height: 130 },
+    mid: 'spires',
+    rock: { base: hx(0x8a92a4), light: hx(0xaab2c2), dark: hx(0x666e80), deep: hx(0x464c5c) },
+    crystal: hx(0x9af8ff),
+    near: hx(0x52904a),
+    structure: 'tower',
+    haze: hx(0xa0c8ee),
+  },
+  // 夕焼け：地平線の大きな夕日・茜色の雲・影になった岩
+  goldenSunset: {
+    sky: [hx(0x2a2a6a), hx(0x7a3a7a), hx(0xe0704a), hx(0xffc060)],
+    sun: { x: 360, y: 150, r: 34, color: hx(0xfff0b0), glow: hx(0xffa040) },
+    cloud: { base: hx(0xe07a6a), light: hx(0xffb48a), dark: hx(0x8a4060), count: 8 },
+    far: { color: hx(0x5a2a50), rim: hx(0x8a3a58), height: 100 },
+    mid: 'arches',
+    rock: { base: hx(0x5a2a3a), light: hx(0x8a4048), dark: hx(0x3e1a2a), deep: hx(0x26101c) },
+    crystal: hx(0xffd060),
+    near: hx(0x2e1424),
+    structure: 'castle',
+    haze: hx(0xc05a50),
+  },
+  // 満天の星：深い紺の空・天の川・細い月
+  starryNight: {
+    sky: [hx(0x02030e), hx(0x070a26), hx(0x101a48), hx(0x223064)],
+    stars: true,
+    starCount: 900,
+    milky: true,
+    cloud: { base: hx(0x1a2048), light: hx(0x2a3264), dark: hx(0x10142e), count: 3 },
+    far: { color: hx(0x0c1028), rim: hx(0x1a2048), height: 110 },
+    mid: 'spires',
+    rock: { base: hx(0x1a1c34), light: hx(0x2a2e4c), dark: hx(0x121428), deep: hx(0x0a0a18) },
+    crystal: hx(0x9ae0ff),
+    near: hx(0x0a0c1c),
+    structure: 'tower',
+    haze: hx(0x1a2048),
+  },
 };
 
 interface Built {
@@ -223,10 +295,20 @@ function buildTheme(id: BackgroundThemeId): Built {
 
   // 天体（星・月・太陽）は最奥の層
   const celestial = new Layer(LW, PH);
+  if (th.milky) {
+    // 天の川：斜めの帯にもやと濃い星
+    for (let x = 0; x < LW; x++)
+      for (let y = 0; y < PH * 0.7; y++) {
+        const c = 40 + x * 0.12;
+        const d = Math.abs(y - c + Math.sin(x / 90) * 14);
+        if (d < 34 && hash2(x, y) < 0.5 * (1 - d / 34)) celestial.set(x, y, [120, 130, 200], Math.round(60 * (1 - d / 34)));
+      }
+  }
   if (th.stars)
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < (th.starCount ?? 260); i++) {
+      const band = th.milky && r() < 0.45;
       const x = Math.floor(r() * LW);
-      const y = Math.floor(r() * PH * 0.6);
+      const y = band ? Math.floor(40 + x * 0.12 + (r() - 0.5) * 50) : Math.floor(r() * PH * 0.6);
       const b = r();
       celestial.set(x, y, b > 0.85 ? [255, 255, 255] : [200, 190, 255], b > 0.5 ? 255 : 150);
       if (b > 0.96) {
