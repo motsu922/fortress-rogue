@@ -62,6 +62,8 @@ export const EXPEDITION = {
   rest: { heal: 0.35, revive: 0.3 },
   /** 遠征を終えて持ち帰る金貨の割合 */
   bankRate: { victory: 1, defeat: 0.5 },
+  /** 踏破の報酬（勝ったときだけ。深度1で 450、深いほど +150。遠征1周でおよそ10連1回ぶん。DECISIONS 171） */
+  clearBonus: { base: 450, perDepth: 150 },
 };
 
 const KIND_LABEL: Record<NodeKind, string> = { battle: '戦闘', elite: '強敵', rest: '休息', treasure: '宝箱', shop: '商人', event: '出来事', boss: 'ボス' };
@@ -215,9 +217,14 @@ export function chooseBlessing(run: RunState, id: BlessingId | null): RunState {
   return { ...run, pending: null, blessings: id ? [...run.blessings, id] : run.blessings };
 }
 
-/** 遠征を終える：持ち帰る金貨 */
+/** 踏破の報酬（深度で増える） */
+export function clearBonus(depth: number): number {
+  return EXPEDITION.clearBonus.base + EXPEDITION.clearBonus.perDepth * Math.max(0, depth - 1);
+}
+/** 遠征を終える：持ち帰る金貨（踏破なら遠征の金貨＋踏破の報酬、途中で倒れたら遠征の金貨の半分） */
 export function bankedGold(run: RunState): number {
-  return Math.round(run.gold * (run.over === 'victory' ? EXPEDITION.bankRate.victory : EXPEDITION.bankRate.defeat));
+  if (run.over === 'victory') return Math.round(run.gold * EXPEDITION.bankRate.victory) + clearBonus(run.depth);
+  return Math.round(run.gold * EXPEDITION.bankRate.defeat);
 }
 
 // ---------- 商人 ----------

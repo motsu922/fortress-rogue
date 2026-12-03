@@ -3,7 +3,7 @@ import { Battle } from '../src/core/battle';
 import { BLESSINGS, applyBlessings } from '../src/data/blessings';
 import { TANKS } from '../src/data/tanks';
 import { sanitizeSave } from '../src/meta/collection';
-import { aliveMembers, applyBattle, applyRest, applyTreasure, bankedGold, battleFor, buy, canBuy, canChoose, chooseBlessing, EVENTS, EXPEDITION, generateMap, leaveShop, newRun, openEvent, openShop, reachable, resolveEvent } from '../src/meta/expedition';
+import { aliveMembers, applyBattle, applyRest, applyTreasure, bankedGold, clearBonus, battleFor, buy, canBuy, canChoose, chooseBlessing, EVENTS, EXPEDITION, generateMap, leaveShop, newRun, openEvent, openShop, reachable, resolveEvent } from '../src/meta/expedition';
 import type { EventId, RunState } from '../src/meta/expedition';
 
 const team = [
@@ -64,7 +64,9 @@ describe('遠征の進行', () => {
     const before = run.nodes.find((n) => n.next.includes(boss.id))!;
     const won = applyBattle({ ...run, current: before.id }, boss.id, true, [{ member: 0, ratio: 0.5 }]);
     expect(won.over).toBe('victory');
-    expect(bankedGold(won)).toBe(won.gold);
+    expect(bankedGold(won)).toBe(won.gold + clearBonus(won.depth));
+    expect(clearBonus(1)).toBe(450);
+    expect(clearBonus(3)).toBe(750);
   });
 
   it('宝箱は金貨と祝福の3択。行けないマスへは入れない', () => {

@@ -143,7 +143,7 @@ describe('rewards', () => {
     expect(battleReward(true, 'hard', 1, z)).toBeGreaterThan(battleReward(true, 'easy', 1, z));
     expect(battleReward(true, 'normal', 2, z)).toBeGreaterThan(battleReward(true, 'normal', 1, z));
     expect(battleReward(false, 'normal', 1, z)).toBeLessThan(battleReward(true, 'normal', 1, z));
-    expect(battleReward(true, 'easy', 1, { perfectHits: 2, kills: 1 })).toBe(250 + 40 + 40);
+    expect(battleReward(true, 'easy', 1, { perfectHits: 2, kills: 1 })).toBe(90 + 8 * 2 + 15);
   });
 });
 

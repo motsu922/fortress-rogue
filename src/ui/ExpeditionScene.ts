@@ -3,7 +3,7 @@ import { audio } from '../audio/audio';
 import { BLESSINGS } from '../data/blessings';
 import type { BlessingId } from '../data/blessings';
 import { TANKS } from '../data/tanks';
-import { aliveMembers, applyBattle, applyRest, applyTreasure, bankedGold, battleFor, buy, canBuy, canChoose, chooseBlessing, EVENTS, kindLabel, leaveShop, newRun, openEvent, openShop, reachable, resolveEvent, shopItemLabel } from '../meta/expedition';
+import { aliveMembers, applyBattle, applyRest, applyTreasure, bankedGold, clearBonus, battleFor, buy, canBuy, canChoose, chooseBlessing, EVENTS, kindLabel, leaveShop, newRun, openEvent, openShop, reachable, resolveEvent, shopItemLabel } from '../meta/expedition';
 import type { MapNode, NodeKind, RunState } from '../meta/expedition';
 import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
@@ -443,7 +443,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const { c } = openModal(this, win ? '遠征 踏破！' : '遠征 終了', { w: 900, h: 480, closable: false });
     c.add(textJP(this, 640, 210, win ? '★ 踏破 ★' : '帰還', 54, win ? COLORS.yellow : COLORS.red).setOrigin(0.5).setStroke('#1a0e06', 8));
     c.add(textJP(this, 640, 290, win ? `深度 ${run.depth} のボスを倒した。次はさらに深い遠征へ。` : 'パーティは引き返した。', 22, COLORS.text).setOrigin(0.5));
-    c.add(textJP(this, 640, 340, `持ち帰る金貨  ${bank}${win ? '' : `（遠征の金貨 ${run.gold} の半分）`}`, 24, COLORS.yellow).setOrigin(0.5));
+    c.add(textJP(this, 640, 340, `持ち帰る金貨  ${bank}${win ? `（遠征の金貨 ${run.gold} ＋ 踏破の報酬 ${clearBonus(run.depth)}）` : `（遠征の金貨 ${run.gold} の半分）`}`, 24, COLORS.yellow).setOrigin(0.5));
     c.add(
       new NeonButton(this, 640, 470, {
         w: 320,

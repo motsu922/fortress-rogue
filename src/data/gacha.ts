@@ -24,14 +24,14 @@ export const GACHA = {
 /** 今の召喚の目玉キャラ（召喚画面に立ち絵と性能を大きく出す） */
 export const FEATURED: TankId[] = ['seraph_knight', 'storm_dragoon', 'moon_witch'];
 
-/** 戦闘報酬（AI対戦のみ。練習モードは報酬なし） */
+/** 戦闘報酬（自由戦闘のみ。練習モードと遠征は別。遠征1周（≒10連1回）のおよそ 1/3 が1勝の目安。DECISIONS 171） */
 export const REWARDS = {
-  victory: 250,
-  defeat: 60,
+  victory: 90,
+  defeat: 25,
   difficultyMult: { easy: 1, normal: 1.5, hard: 2.2 },
   perEnemyExtra: 0.5, // 敵が2体なら +50%
-  perPerfect: 20,
-  perKill: 40,
+  perPerfect: 8,
+  perKill: 15,
 };
 
 export const BANNERS: Record<BannerId, { name: string; nameEn: string; description: string }> = {
