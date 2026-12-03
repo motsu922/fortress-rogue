@@ -1630,6 +1630,31 @@ export class BattleScene extends Phaser.Scene {
             this.tweens.add({ targets: veil, fillAlpha: 0.28, duration: 600 });
             const moon = this.add.circle(T.width * 0.7, 40, 26, 0xfff8e0, 0.95).setDepth(4).setBlendMode(blend.glow);
             objs.push(veil, moon);
+          } else if (e.kind === 'storm' && this.textures.exists('field_storm_cloud')) {
+            // 雷雲の絵を上空に横へ並べる（端は透けてつながる）
+            const imgs: Phaser.GameObjects.Image[] = [];
+            // いちばん高い地面の少し上（画面に入る高さ）に浮かべる
+            let top = T.height;
+            for (let x = 0; x < T.width; x += 16) {
+              const g = T.firstSolidBelow(x, 0);
+              if (g >= 0) top = Math.min(top, g);
+            }
+            const cy = Math.max(30, top - 150);
+            for (let x = 0; x < T.width + 300; x += 520) {
+              const im = this.add.image(x, cy, 'field_storm_cloud').setDepth(5).setScale(0.55).setAlpha(0);
+              imgs.push(im);
+              this.tweens.add({ targets: im, alpha: 0.95, duration: 500 });
+              this.tweens.add({ targets: im, x: x + 40, duration: 6000, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+            }
+            const flick = this.time.addEvent({ delay: 900, loop: true, callback: () => imgs[0]?.active && this.tweens.add({ targets: imgs, alpha: 0.7, duration: 60, yoyo: true }) });
+            objs.push(...imgs, flick as unknown as Phaser.GameObjects.GameObject);
+          } else if (e.kind === 'sanctuary' && this.textures.exists('field_sanctuary')) {
+            // 聖域のドームの絵（底を足もとに）
+            const dome = this.add.image(e.x, e.y + 14, 'field_sanctuary').setOrigin(0.5, 0.92).setDepth(6).setAlpha(0);
+            dome.setScale((e.radius * 2.1) / dome.width);
+            this.tweens.add({ targets: dome, alpha: 0.75, duration: 500 });
+            this.tweens.add({ targets: dome, alpha: 0.5, duration: 1100, yoyo: true, repeat: -1, delay: 500 });
+            objs.push(dome);
           } else if (e.kind === 'storm') {
             const g = this.add.graphics().setDepth(5);
             for (let x = -40; x < T.width + 40; x += 46) {
@@ -1658,7 +1683,7 @@ export class BattleScene extends Phaser.Scene {
           this.shake(5, 200);
           if (!this.battle.realtime) this.startCinematic(owner.x, owner.y - 20, 2.4, 1100, 0.2);
         } else if (e.state === 'pulse') {
-          if (e.kind === 'storm') for (const pt of e.points ?? []) this.effects.lightning(pt.x + 20, 24, pt.x, pt.y, 0x9ad8ff);
+          if (e.kind === 'storm') for (const pt of e.points ?? []) this.effects.lightning(pt.x + 20, Math.max(24, pt.y - 200), pt.x, pt.y, 0x9ad8ff);
           if (e.kind === 'sanctuary') this.effects.heal(e.x, e.y);
         } else {
           for (const o of this.fieldViews.get(e.id) ?? []) {

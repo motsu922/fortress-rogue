@@ -7,7 +7,7 @@ import type { WeaponId } from './weapons';
 
 export const ICON_IDS = ['jump', 'hook', 'fire', 'end', 'swap', 'normal_archer', 'normal_mage', 'normal_alchemist', 'normal_gunner', 'normal_spear', 'normal_blade', 'double', 'split', 'rail', 'howitzer', 'meteor', 'airstrike', 'quake', 'terrain', 'piercer', 'bullet', 'bullet_pierce', 'island', 'rally', 'repair', 'holy', 'poison', 'snare', 'bulwark', 'guard', 'leap', 'stab', 'normal_cleric', 'thunder', 'ambush',
   // 固有スキル（docs/ART_PROMPTS_SKILL_ICONS.md）
-  'dragon_leap', 'seraph_leap', 'root_arrow', 'thunder_spear', 'frost_bolt', 'moon_thunder', 'decoy', 'crimson_dash',
+  'moon_night', 'storm_cloud', 'sanctuary', 'dragon_leap', 'seraph_leap', 'root_arrow', 'thunder_spear', 'frost_bolt', 'moon_thunder', 'decoy', 'crimson_dash',
   'sakura_bless', 'sleep_pollen', 'moon_triple', 'powder_keg', 'time_sand', 'gold_flask', 'triple_shot', 'ricochet',
   'cannon', 'revive', 'dice_shot', 'ally_throw',
   'bouncer', 'flash_bomb', 'hex_bullet', 'wind_arrow', 'flame_wave', 'dark_vortex', 'swap_blade', 'shadow_step',
@@ -27,8 +27,7 @@ const NORMAL_BY_BASE: Record<string, string> = {
 
 
 /** 専用の絵がまだ無いわざは、近い絵を借りる（今は全部そろっている。新しいわざを足したらここに書く） */
-/** 絵が届くまでの代わり（押すだけの固有スキル：月夜・雷雲・聖域） */
-const ICON_ALIAS: Partial<Record<string, string>> = { moon_night: 'moon_thunder', storm_cloud: 'thunder', sanctuary: 'holy' };
+const ICON_ALIAS: Partial<Record<string, string>> = {};
 
 /** わざのアイコンのテクスチャキー（無ければ undefined） */
 export function weaponIcon(def: TankDef, wid: WeaponId): string | undefined {

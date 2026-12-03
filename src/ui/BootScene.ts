@@ -21,10 +21,13 @@ export class BootScene extends Phaser.Scene {
     // 連鎖：頭の上の印と、効果ごとのアイコン
     this.load.image('link_mark', 'sprites/icons/link_mark.png');
     for (const k of LINK_ICON_KINDS) this.load.image(linkIconKey(k), `sprites/icons/icon_link_${k}.png`);
+    // 押すだけの固有スキルの場の絵（雷雲・聖域のドーム）
+    this.load.image('field_storm_cloud', 'fields/storm_cloud.webp');
+    this.load.image('field_sanctuary', 'fields/sanctuary.webp');
     // 連鎖・変化（SR）の弾の絵。ドット絵ではないのでなめらかに縮める
     for (const id of LINK_LOOK_IDS) this.load.image(linkLookKey(id), `chain/proj_${id}.png`);
     this.load.on(Phaser.Loader.Events.FILE_COMPLETE, (key: string) => {
-      if (key.startsWith('chain_proj_') && this.textures.exists(key)) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
+      if ((key.startsWith('chain_proj_') || key.startsWith('field_')) && this.textures.exists(key)) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
     });
     loadGearImages(this);
     this.load.on('loaderror', () => {
