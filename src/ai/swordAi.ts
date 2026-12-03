@@ -68,6 +68,15 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
     const h = planHookStrike(b, me, melee, foes);
     if (h) return h;
   }
+  // 1c) 刺して離れる（ピコ）：もう刺せない（スタミナ切れ）か、弱って囲まれているなら、フックで敵から離れる
+  if (melee && def.hookStrike) {
+    const spentNow = st < (melee.melee?.stamina ?? 0);
+    const crowded = foes.filter((o) => Math.hypot(o.x - me.x, o.y - me.y) < 80).length;
+    if (spentNow || (crowded >= 2 && me.hp < me.maxHp * 0.5)) {
+      const r = planHookRetreat(b, me, foes);
+      if (r) return r;
+    }
+  }
   const near = foes.reduce((a, c) => (Math.abs(a.x - me.x) + Math.abs(a.y - me.y) < Math.abs(c.x - me.x) + Math.abs(c.y - me.y) ? a : c));
   const dirTo: 1 | -1 = near.x >= me.x ? 1 : -1;
   // 2) 特攻：軌跡が敵の体を通る跳び方を探す（当たる敵が多いほど、着地が安全なほど良い）
@@ -168,10 +177,42 @@ function planHookStrike(b: Battle, me: TankState, melee: WeaponDef, foes: TankSt
         const f: 1 | -1 = o.x >= c.ax ? 1 : -1;
         if (!inSlash(slashBox(c.ax, gy, f, def, melee), o.x, o.y, b.defOf(o))) continue;
         if (Math.hypot(c.ax - me.x, gy - me.y) < 30) continue; // ほとんど動かない
-        const score = -Math.abs(c.ax - o.x) + positionSafety(b.terrain, c.ax, gy) * 20 - (o.hp / o.maxHp) * 30;
+        // 深追いしない：降りた所のそばに、狙う敵のほかに2体以上いれば飛び込まない（1体なら減点）
+        const others = foes.filter((x) => x !== o && Math.hypot(x.x - c.ax, x.y - gy) < 90).length;
+        if (others >= 2) continue;
+        const score = -Math.abs(c.ax - o.x) + positionSafety(b.terrain, c.ax, gy) * 20 - (o.hp / o.maxHp) * 30 - others * 40;
         if (!best || score > best.score) best = { x: o.x + off, y: o.y + dy, score };
       }
     }
+  }
+  return best ? { kind: 'hook', x: best.x, y: best.y } : null;
+}
+
+/** 刺して離れる：敵から遠ざかる向きへフックを撃ち、降りた所が今より敵から離れて安全なものを選ぶ */
+function planHookRetreat(b: Battle, me: TankState, foes: TankState[]): SwordStep | null {
+  const def = b.defOf(me);
+  if (def.flying || me.hook || me.rootedTurn) return null;
+  if (b.realtime ? (me.hookCd ?? 0) > 0 : def.moveRange - me.moveUsed < hookTurnCost(def)) return null;
+  const minDist = (x: number, y: number) => Math.min(...foes.map((o) => Math.hypot(o.x - x, o.y - y)));
+  const now = minDist(me.x, me.y);
+  if (now > 110) return null; // もう十分に離れている（何度も逃げ続けない）
+  const cx = foes.reduce((a, o) => a + o.x, 0) / foes.length;
+  const away: 1 | -1 = me.x >= cx ? 1 : -1;
+  const range = 170;
+  let best: { x: number; y: number; score: number } | null = null;
+  for (let deg = -70; deg <= 40; deg += 10) {
+    const rad = (deg * Math.PI) / 180;
+    const tx = me.x + away * Math.cos(rad) * range;
+    const ty = me.y - def.hitbox.h * 0.6 + Math.sin(rad) * range;
+    const c = b.hookCast(me, tx, ty);
+    if (!c.hit) continue;
+    const gy = b.terrain.firstSolidBelow(Math.round(c.ax), Math.max(0, Math.round(c.ay - 24)));
+    if (gy < 0 || gy - c.ay > 40) continue;
+    const d = minDist(c.ax, gy);
+    if (d - now < 40) continue; // ほとんど離れられない
+    if (d > 260) continue; // 離れすぎると次の手番で戻れない
+    const score = Math.min(d, 220) + positionSafety(b.terrain, c.ax, gy) * 20;
+    if (!best || score > best.score) best = { x: tx, y: ty, score };
   }
   return best ? { kind: 'hook', x: best.x, y: best.y } : null;
 }
