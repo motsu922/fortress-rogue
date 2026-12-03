@@ -1,5 +1,5 @@
 import { GEAR_KEY } from '../data/gear';
-import { awakening, canFuse, canRaise, fuse, fusionCost, fusionMaterialStars, fusionMaterials, fusionNeedsSameName, PROGRESSION, maxLevel, maxLevelFor, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent, unitLevel } from '../meta/progression';
+import { awakening, canFuse, canRaise, fuse, fusionCost, fusionMaterialStars, fusionMaterials, fusionNeedsSameName, PROGRESSION, maxLevel, maxLevelFor, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent, unitLevel, xpForLevel } from '../meta/progression';
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { LIMIT_BREAK_MAX, effectiveTankDef, gearKeyActive } from '../combat/loadout';
@@ -16,8 +16,11 @@ import { DEFAULT_DELAYS } from '../data/delays';
 import { skillStats } from './skillInfo';
 import { RED_STAR_SKILL, redStarSkillMult } from '../core/battle';
 import { EVO_MARK, evoName, signatureOf, evolutionPlan, evolutionText, evolvedTiers, evolveWeapon } from '../data/evolutions';
-import { STAR_MAX, TEAM_SIZE, gearById, inTeam, sellGear, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
-import { effectText, gearRarity, gearScore, mainShort, mainText, sellPrice, subValue } from '../meta/gear';
+import { STAR_MAX, TEAM_SIZE, gearById, materialCount, inTeam, sellGear, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
+import { effectText, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainShort, mainText, plusLabel, sellPrice, subValue } from '../meta/gear';
+import { GEAR_ENHANCE, BOOKS, MATERIALS } from '../data/materials';
+import { booksToCap, canEnhanceGear, canUseBook, enhanceGear, useBooks, xpToCap } from '../meta/enhance';
+import { materialIcon } from './materialIcon';
 import type { HeroUnit } from '../meta/collection';
 import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
@@ -421,6 +424,18 @@ export class SelectScene extends Phaser.Scene {
       btn.setEnabled(canRaise(u, wid));
       c.add(btn);
     });
+    // 強化：経験の書を使ってレベルを上げる
+    const bookN = BOOKS.reduce((a, b) => a + materialCount(save, b), 0);
+    const tr = new NeonButton(this, mx + 130, y + 600, {
+      w: 250,
+      h: 56,
+      label: '強化（経験の書）',
+      sub: xpToCap(u) > 0 ? `書 ${bookN}冊` : '最大レベル',
+      size: 19,
+      accent: COLORS.green,
+      onPress: () => this.openTrain(uid),
+    }).setName('hero-train');
+    c.add(tr);
     if (skillPointsSpent(u) > 0) {
       c.add(
         new NeonButton(this, mx + 350, y + 600, {
@@ -487,6 +502,65 @@ export class SelectScene extends Phaser.Scene {
     }).setName('hero-pick');
     pick.setSelected(here);
     c.add(pick);
+  }
+
+  /** 英雄の強化：経験の書（小・中・大）を使って経験値を入れる。最大レベルで止まり、余る分は使わない */
+  private openTrain(uid: string) {
+    const u = unitById(save, uid);
+    if (!u) return;
+    const tank = TANKS[u.tank];
+    const { c, x, y } = this.openModal(`${tank.name}の強化`);
+    const g = this.add.graphics();
+    drawCard(g, x + 40, y + 70, 360, 520, tank.rarity, { pedestal: { x: x + 220, y: y + 400, w: 200 } });
+    c.add(g);
+    c.add(unitImage(this, x + 220, y + 400, u.tank, 0, 6 * PORTRAIT_SCALE));
+    c.add(starRow(this, x + 60, y + 88, u.stars, 24));
+    const lv = unitLevel(u);
+    const cap = maxLevel(u);
+    c.add(textJP(this, x + 220, y + 440, `Lv ${lv} / ${cap}`, 34, lv >= cap ? COLORS.yellow : COLORS.text).setOrigin(0.5, 0).setName('train-level'));
+    // 次のレベルまでの経験値
+    const cur = xpForLevel(lv);
+    const next = xpForLevel(Math.min(cap, lv + 1));
+    const bar = this.add.graphics();
+    drawBar(bar, x + 70, y + 496, 300, 14, lv >= cap ? 1 : (u.xp - cur) / Math.max(1, next - cur), COLORS.green);
+    c.add(bar);
+    c.add(textJP(this, x + 220, y + 520, lv >= cap ? '最大レベル（覚醒で上限が上がる）' : `次のレベルまで ${next - u.xp}　上限まで ${xpToCap(u)}`, 15, COLORS.dim).setOrigin(0.5, 0));
+    // 書の一覧
+    const bx = x + 440;
+    c.add(sectionTitle(this, bx, y + 70, '経験の書（戦闘で手に入る）', 700));
+    BOOKS.forEach((bid, k) => {
+      const m = MATERIALS[bid];
+      const have = materialCount(save, bid);
+      const by = y + 112 + k * 132;
+      const bg = this.add.graphics();
+      drawCard(bg, bx, by, 700, 118, bid === 'book_l' ? 'SSR' : bid === 'book_m' ? 'SR' : 'plain');
+      c.add(bg);
+      c.add(materialIcon(this, bx + 56, by + 59, bid, 72));
+      c.add(textJP(this, bx + 110, by + 18, m.name, 24, m.color));
+      c.add(textJP(this, bx + 110, by + 56, `経験値 +${m.xp}`, 18, COLORS.text));
+      c.add(textJP(this, bx + 110, by + 84, `所持 ${have}冊`, 17, have > 0 ? COLORS.text : COLORS.dim).setName(`book-have-${bid}`));
+      const use = (n: number) => {
+        const r = useBooks(save, u, bid, n);
+        if (r.used <= 0) return;
+        persist();
+        audio.select();
+        this.openTrain(uid);
+        const msg = r.to > r.from ? `Lv UP!  ${r.from} → ${r.to}` : `経験値 +${r.xp}`;
+        const pop = textJP(this, x + 220, y + 300, msg, 30, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 8).setDepth(400);
+        this.tweens.add({ targets: pop, y: y + 240, alpha: 0, delay: 500, duration: 900, onComplete: () => pop.destroy() });
+      };
+      const ok = canUseBook(save, u, bid);
+      const one = new NeonButton(this, bx + 460, by + 59, { w: 130, h: 60, label: '1冊', size: 22, accent: COLORS.green, onPress: () => use(1) }).setName(`book-use-${bid}`);
+      one.setEnabled(ok);
+      c.add(one);
+      const many = Math.min(have, booksToCap(u, bid));
+      const all = new NeonButton(this, bx + 610, by + 59, { w: 150, h: 60, label: 'まとめて', sub: ok ? `${many}冊` : ' ', size: 20, accent: COLORS.yellow, onPress: () => use(many) }).setName(`book-all-${bid}`);
+      all.setEnabled(ok && many > 1);
+      c.add(all);
+    });
+    c.add(textJP(this, bx, y + 520, '強化石・輝石は装備品の強化に使う（装備の画面）', 15, COLORS.dim));
+    c.add(textJP(this, bx, y + 546, `強化石 ${materialCount(save, 'stone')}　輝石 ${materialCount(save, 'gem')}`, 17, COLORS.text));
+    c.add(new NeonButton(this, 640, y + 630, { w: 260, h: 56, label: 'もどる', size: 22, accent: COLORS.cyan, onPress: () => this.openHero(uid) }).setName('train-back'));
   }
 
   /** スキルの詳細（編成画面）：説明と、今のLv・次のLvの数値。どこかをタップで閉じる */
@@ -670,6 +744,7 @@ export class SelectScene extends Phaser.Scene {
       c.add(gearIcon(this, cx + 50, cy + 58, gi.id, 86, rar));
       c.add(textPX(this, cx + cw - 10, cy + 6, rar, 16, RARITY_COLOR[rar]).setOrigin(1, 0).setStroke('#1a0e06', 4));
       c.add(textJP(this, cx + 8, cy + ch - 50, pl.name, 15, COLORS.text));
+      if (gearPlus(gi) > 0) c.add(textPX(this, cx + 10, cy + 8, `+${gearPlus(gi)}`, 16, COLORS.yellow).setStroke('#1a0e06', 4));
       c.add(textJP(this, cx + 8, cy + ch - 28, `${mainShort(gi)}${gi.subs.length ? `  ＋${gi.subs.length}` : ''}`, 18, COLORS.green));
       if (usedBy >= 0) c.add(textJP(this, cx + cw - 10, cy + 48, usedBy === 0 ? 'リーダー' : `仲間${usedBy}`, 13, COLORS.cyan).setOrigin(1, 0));
       if (gi.lock) c.add(textJP(this, cx + cw - 10, cy + 68, 'ロック', 12, COLORS.yellow).setOrigin(1, 0));
@@ -699,7 +774,7 @@ export class SelectScene extends Phaser.Scene {
     c.add(gearIcon(this, rx + 70, y + 140, f.id, 112, rar));
     c.add(textPX(this, rx + 380, y + 88, rar, 30, RARITY_COLOR[rar]).setOrigin(1, 0).setStroke('#1a0e06', 6));
     c.add(textJP(this, rx + 380, y + 150, `強さ ${Math.round(gearScore(f) * 100)}`, 14, COLORS.dim).setOrigin(1, 0));
-    c.add(textJP(this, rx + 130, y + 90, pl.name, 22, RARITY_COLOR[rar]));
+    c.add(textJP(this, rx + 130, y + 90, `${pl.name}${plusLabel(f)}`, 22, RARITY_COLOR[rar]).setName('gear-name'));
     c.add(textJP(this, rx + 130, y + 122, pl.title, 16, COLORS.dim));
     c.add(sectionTitle(this, rx + 16, y + 200, '主効果', 368));
     c.add(textJP(this, rx + 26, y + 240, mainText(f), 20, COLORS.green, { wordWrap: { width: 360, useAdvancedWrap: true } }));
@@ -712,14 +787,49 @@ export class SelectScene extends Phaser.Scene {
     f.subs.forEach((sb, k) => {
       // 職業のシナジーは、その職業（仕組みを持つキャラ）にだけ効く。効かないキャラでは暗く「（無効）」
       const on = gearKeyActive(sb.k, slot.tank);
-      const t = textJP(this, rx + 26, y + 340 + k * 30, effectText(sb.k, subValue(sb)) + (on ? '' : '（無効）'), 18, on ? (GEAR_KEY[sb.k].cls ? COLORS.yellow : COLORS.text) : COLORS.dim);
+      const t = textJP(this, rx + 26, y + 340 + k * 30, effectText(sb.k, subValue(sb, gearPlus(f))) + (on ? '' : '（無効）'), 18, on ? (GEAR_KEY[sb.k].cls ? COLORS.yellow : COLORS.text) : COLORS.dim);
       if (t.width > 360) t.setScale(360 / t.width);
       c.add(t);
     });
-    c.add(textJP(this, rx + 26, y + 410, `「${pl.quote}」`, 14, COLORS.dim, { wordWrap: { width: 360, useAdvancedWrap: true } }));
+    // 強化：強化石・輝石・金貨で +1（最大 +10）。主効果・追加効果が伸びる
+    const plus = gearPlus(f);
+    const cost = enhanceCost(f);
+    c.add(sectionTitle(this, rx + 16, y + 404, `強化 +${plus}/${GEAR_ENHANCE.max}`, 220, plus > 0 ? COLORS.yellow : COLORS.text));
+    if (cost) {
+      c.add(textJP(this, rx + 26, y + 440, `次：${mainText(f, plus + 1)}`, 14, COLORS.green));
+      const need: [string, number, number][] = [
+        ['stone', cost.stone, materialCount(save, 'stone')],
+        ...(cost.gem > 0 ? [['gem', cost.gem, materialCount(save, 'gem')] as [string, number, number]] : []),
+      ];
+      need.forEach(([mid, n, have], k) => {
+        const ix = rx + 36 + k * 92;
+        c.add(materialIcon(this, ix, y + 468, mid as 'stone' | 'gem', 24));
+        c.add(textJP(this, ix + 16, y + 468, `${have}/${n}`, 15, have >= n ? COLORS.text : COLORS.red).setOrigin(0, 0.5));
+      });
+      c.add(textJP(this, rx + 36 + need.length * 92 - 10, y + 468, `金${cost.coins}`, 15, save.coins >= cost.coins ? COLORS.yellow : COLORS.red).setOrigin(0, 0.5));
+    } else c.add(textJP(this, rx + 26, y + 446, '最大まで強化した', 16, COLORS.yellow));
+    const enh = new NeonButton(this, rx + 318, y + 446, {
+      w: 136,
+      h: 56,
+      label: cost ? '強化' : '最大',
+      size: 22,
+      accent: COLORS.green,
+      onPress: () => {
+        const np = enhanceGear(save, f.uid);
+        if (np === null) return;
+        persist();
+        audio.select();
+        this.refresh();
+        this.openEquip();
+        const pop = textPX(this, rx + 200, y + 220, `+${np}`, 44, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 8).setDepth(400);
+        this.tweens.add({ targets: pop, y: y + 170, alpha: 0, duration: 900, ease: 'Cubic.out', onComplete: () => pop.destroy() });
+      },
+    }).setName('gear-enhance');
+    enh.setEnabled(canEnhanceGear(save, f.uid));
+    c.add(enh);
     const usedBy = save.team.findIndex((t) => t.gear === f.uid);
     const here = slot.gear === f.uid;
-    const eqBtn = new NeonButton(this, rx + 200, y + 494, {
+    const eqBtn = new NeonButton(this, rx + 200, y + 512, {
       w: 360,
       h: 58,
       label: here ? 'はずす' : usedBy >= 0 ? `${slotName}に付け替える` : `${slotName}に装備`,
@@ -740,10 +850,11 @@ export class SelectScene extends Phaser.Scene {
       },
     }).setName('gear-equip');
     c.add(eqBtn);
-    const sell = new NeonButton(this, rx + 110, y + 566, {
+    const sell = new NeonButton(this, rx + 110, y + 576, {
       w: 180,
       h: 50,
       label: `売る +${sellPrice(f)}金`,
+      sub: enhanceRefund(f).stone > 0 ? `強化石${enhanceRefund(f).stone}個も戻る` : undefined,
       size: 18,
       accent: COLORS.magenta,
       onPress: () => {
@@ -758,7 +869,7 @@ export class SelectScene extends Phaser.Scene {
     sell.setEnabled(!f.lock && usedBy < 0);
     c.add(sell);
     c.add(
-      new NeonButton(this, rx + 296, y + 566, {
+      new NeonButton(this, rx + 296, y + 576, {
         w: 168,
         h: 50,
         label: f.lock ? 'ロック解除' : 'ロック',

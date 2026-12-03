@@ -852,3 +852,46 @@ test('赤星：赤★4 の英雄の詳細にわざ性能の倍率が出る', asy
   expect(text).toContain('特攻・改');
   expect(text).toContain('盾を構える・真');
 });
+
+test('強化：経験の書でレベルが上がり、強化石で装備が +1 になる', async ({ page }) => {
+  await lowQuality(page);
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem(
+      'fortress-rogue.save.v1',
+      JSON.stringify({ version: 1, coins: 1000, starRule: 2, units: [{ uid: 'u1', tank: 'storm', xp: 0, stars: 3, skills: {} }], team: [{ tank: 'storm', unit: 'u1', gear: 'g1', pilot: 'hal' }], gear: [{ uid: 'g1', id: 'hal', q: 0.5, subs: [] }], materials: { book_m: 2, stone: 5 }, tutorial: { battle: true } }),
+    );
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await tapLogical(page, 880, 262);
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
+  const tapNamed = async (name: string) => {
+    const pos = await page.evaluate((n) => {
+      const sc = (window as unknown as { __game: any }).__game.scene.getScene('Select');
+      const find = (list: any[]): any => { for (const o of list) { if (o.name === n) return o; if (o.list) { const r = find(o.list); if (r) return r; } } return null; };
+      const z = find(sc.children.list);
+      const m = z.getWorldTransformMatrix();
+      return { x: m.tx, y: m.ty };
+    }, name);
+    await tapLogical(page, pos.x, pos.y);
+    await page.waitForTimeout(250);
+  };
+  await page.evaluate(() => (window as unknown as { __game: any }).__game.scene.getScene('Select').openHero('u1'));
+  await page.waitForTimeout(300);
+  await tapNamed('hero-train');
+  await tapNamed('book-all-book_m');
+  await page.screenshot({ path: 'e2e/screenshots/hero-train.png' });
+  let s = await saveData(page);
+  expect(s.units[0].xp).toBe(600);
+  expect(s.materials.book_m ?? 0).toBe(0);
+  await page.evaluate(() => (window as unknown as { __game: any }).__game.scene.getScene('Select').openEquip());
+  await page.waitForTimeout(300);
+  await tapNamed('gear-enhance');
+  await page.screenshot({ path: 'e2e/screenshots/gear-enhance.png' });
+  s = await saveData(page);
+  expect(s.gear[0].plus).toBe(1);
+  expect(s.materials.stone).toBe(4);
+  expect(s.coins).toBe(980);
+});

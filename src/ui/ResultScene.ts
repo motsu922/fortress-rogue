@@ -15,6 +15,11 @@ import { claimDrops, DROP_COLOR } from '../meta/drops';
 import type { GearDrop } from '../meta/drops';
 import { gearRarity } from '../meta/gear';
 import { gearIcon } from './gearIcon';
+import { battleMaterials } from '../meta/enhance';
+import { addMaterials } from '../meta/collection';
+import { MATERIALS } from '../data/materials';
+import type { MaterialId } from '../data/materials';
+import { materialIcon } from './materialIcon';
 
 export class ResultScene extends Phaser.Scene {
   private data0!: { config: BattleConfig; battle: Battle; durationMs: number; drops?: GearDrop[] };
@@ -94,28 +99,55 @@ export class ResultScene extends Phaser.Scene {
       textJP(this, x + 16, y + 10, k, 17, COLORS.dim);
       textJP(this, x + 314, y + 32, v, 26, COLORS.text).setOrigin(1, 0);
     });
-    // 報酬：金貨
-    const coinText = exp ? '遠征の地図で受け取る' : reward > 0 ? `+${reward}` : config.mode === 'practice' ? '練習モードは報酬なし' : '報酬なし';
-    drawCard(g, 130, 340, 1020, 70, reward > 0 ? 'SSR' : 'plain');
-    textJP(this, 150, 362, '獲得金貨', 20, COLORS.yellow);
-    textJP(this, 1130, 356, coinText + (reward > 0 ? `　（所持 ${save.coins}）` : ''), 26, reward > 0 ? COLORS.yellow : COLORS.dim).setOrigin(1, 0);
-    // 戦利品：倒した敵が落とした装備（勝ち負けに関わらず拾える）
+    // 強化の素材（書・強化石・輝石）：練習・自動観戦は無し。勝つと多く、強敵・ボスで増える
+    const mats =
+      config.mode === 'vsAi' && !auto
+        ? battleMaterials(config.seed ?? 0, { win, difficulty: config.difficulty, kills: s.kills, elite: !!config.rivals?.length, boss: config.formation === 'boss' })
+        : {};
+    if (Object.keys(mats).length) {
+      addMaterials(save, mats);
+      persist();
+    }
+    // 報酬：金貨（左）と戦利品（右：装備・素材）
+    const coinText = exp ? '遠征の地図で受け取る' : reward > 0 ? `+${reward}` : config.mode === 'practice' ? '練習は報酬なし' : '報酬なし';
+    drawCard(g, 130, 340, 360, 70, reward > 0 ? 'SSR' : 'plain');
+    textJP(this, 148, 350, '獲得金貨', 18, COLORS.yellow);
+    if (reward > 0) textJP(this, 148, 380, `所持 ${save.coins}`, 15, COLORS.dim);
+    textJP(this, 474, 375, coinText, reward > 0 ? 30 : 18, reward > 0 ? COLORS.yellow : COLORS.dim).setOrigin(1, 0.5);
+    drawCard(g, 500, 340, 650, 70, 'plain');
+    textJP(this, 518, 362, '戦利品', 20, COLORS.yellow);
+    let lx = 618;
+    // 倒した敵が落とした装備（勝ち負けに関わらず拾える）
     const drops = this.data0.drops ?? [];
     if (drops.length > 0) {
       const items = claimDrops(save, config.seed ?? 0, drops);
       persist();
-      textJP(this, 290, 362, '戦利品', 20, COLORS.yellow);
-      const shown = items.slice(0, 6);
+      const shown = items.slice(0, 5);
       shown.forEach((it, i) => {
         const r = gearRarity(it);
-        const ix = 400 + i * 62;
-        const glow = this.add.image(ix, 375, FX_ATLAS, 'fx_glow').setTint(DROP_COLOR[r]).setBlendMode(blend.glow).setScale(0.55).setAlpha(0.8);
+        const ix = lx + i * 56;
+        const glow = this.add.image(ix, 375, FX_ATLAS, 'fx_glow').setTint(DROP_COLOR[r]).setBlendMode(blend.glow).setScale(0.5).setAlpha(0.8);
         this.tweens.add({ targets: glow, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
-        const ic = gearIcon(this, ix, 375, it.id, 54, r).setScale(0.2);
+        const ic = gearIcon(this, ix, 375, it.id, 50, r).setScale(0.2);
         this.tweens.add({ targets: ic, scale: 1, delay: 200 + i * 120, duration: 320, ease: 'Back.out' });
       });
-      if (items.length > shown.length) textJP(this, 400 + shown.length * 62, 362, `+${items.length - shown.length}`, 20, COLORS.text);
+      lx += shown.length * 56;
+      if (items.length > shown.length) {
+        textJP(this, lx - 22, 362, `+${items.length - shown.length}`, 16, COLORS.text);
+        lx += 18;
+      }
+      lx += 8;
     }
+    // 素材：アイコン＋個数
+    const matIds = Object.keys(mats) as MaterialId[];
+    matIds.forEach((id, i) => {
+      const ix = lx + i * 74;
+      if (ix > 1110) return;
+      const ic = materialIcon(this, ix, 375, id, 40).setScale(0.2).setName(`loot-${id}`);
+      this.tweens.add({ targets: ic, scale: 1, delay: 400 + i * 100, duration: 300, ease: 'Back.out' });
+      textJP(this, ix + 20, 392, `×${mats[id]}`, 16, MATERIALS[id].color).setOrigin(0, 1).setStroke('#1a0e06', 4);
+    });
+    if (drops.length === 0 && matIds.length === 0) textJP(this, 618, 362, 'なし', 20, COLORS.dim);
     // 仲間ごとの経験値・レベルアップ
     team.slice(0, 3).forEach((t, i) => {
       const x = 130 + i * 346;
@@ -140,7 +172,7 @@ export class ResultScene extends Phaser.Scene {
       new NeonButton(this, 640, 600, { w: 420, h: 100, label: win ? '遠征の地図へ' : '遠征の結果へ', sub: 'HPを持ったまま戻る', size: 30, accent: COLORS.yellow, onPress: back }).setName('to-expedition');
       this.input.keyboard?.on('keydown-ENTER', back);
       audio.playTitleBgm();
-      (window as unknown as { __result?: unknown }).__result = { result: battle.result, stats: s, turns: battle.turn, reward: 0, record: battle.record() };
+      (window as unknown as { __result?: unknown }).__result = { result: battle.result, stats: s, turns: battle.turn, reward: 0, materials: mats, record: battle.record() };
       return;
     }
     new NeonButton(this, 640, 570, { w: 380, h: 70, label: 'リトライ', sub: 'もう一度戦う', size: 28, accent: COLORS.yellow, onPress: () => this.scene.start('Battle', { config: { ...config, seed: undefined } }) }).setName('retry');
@@ -149,6 +181,6 @@ export class ResultScene extends Phaser.Scene {
     new NeonButton(this, 950, 650, { w: 260, h: 60, label: 'タイトルへ', size: 22, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
     audio.playTitleBgm();
     this.input.keyboard?.on('keydown-ENTER', () => this.scene.start('Battle', { config: { ...config, seed: undefined } }));
-    (window as unknown as { __result?: unknown }).__result = { result: battle.result, stats: s, turns: battle.turn, reward, record: battle.record() };
+    (window as unknown as { __result?: unknown }).__result = { result: battle.result, stats: s, turns: battle.turn, reward, materials: mats, record: battle.record() };
   }
 }

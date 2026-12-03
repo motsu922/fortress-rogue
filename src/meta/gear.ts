@@ -5,6 +5,7 @@
 import type { Rng } from '../core/rng';
 import { GEAR_KEY, GEAR_MAIN, GEAR_SELL, GEAR_SUB, GEAR_SUB_COUNT, GEAR_SUB_WEIGHT } from '../data/gear';
 import type { GearKey } from '../data/gear';
+import { GEAR_ENHANCE } from '../data/materials';
 import { PILOTS } from '../data/pilots';
 import type { PilotId, PilotMods } from '../data/pilots';
 import type { Rarity } from '../data/tanks';
@@ -22,19 +23,54 @@ export interface GearItem {
   subs: GearSub[];
   /** ロック（売れない） */
   lock?: boolean;
+  /** 強化値（+0〜+10。強化石・輝石で上げる。DECISIONS 174） */
+  plus?: number;
 }
 
 const round = (v: number, d: number) => Math.round(v * 10 ** d) / 10 ** d;
 
-/** 主効果の量 */
-export function mainValue(g: GearItem): number {
-  const m = GEAR_MAIN[g.id];
-  return m.min + (m.max - m.min) * g.q;
+/** 強化値（+0〜+10） */
+export function gearPlus(g: GearItem): number {
+  return Math.max(0, Math.min(GEAR_ENHANCE.max, Math.floor(g.plus ?? 0)));
 }
-/** 追加効果の量 */
-export function subValue(s: GearSub): number {
+/** 強化値による倍率（主効果・追加効果） */
+export function plusMainMult(plus: number): number {
+  return 1 + GEAR_ENHANCE.mainPerPlus * plus;
+}
+export function plusSubMult(plus: number): number {
+  return 1 + GEAR_ENHANCE.subPerPlus * plus;
+}
+/** 主効果の量（強化値 plus を指定すると、その強化値のときの量） */
+export function mainValue(g: GearItem, plus: number = gearPlus(g)): number {
+  const m = GEAR_MAIN[g.id];
+  return (m.min + (m.max - m.min) * g.q) * plusMainMult(plus);
+}
+/** 追加効果の量（plus：その装備の強化値） */
+export function subValue(s: GearSub, plus = 0): number {
   const r = GEAR_SUB[s.k as keyof typeof GEAR_SUB];
-  return r ? r.min + (r.max - r.min) * s.q : 0;
+  return r ? (r.min + (r.max - r.min) * s.q) * plusSubMult(plus) : 0;
+}
+
+/** 次の強化（+p → +p+1）の費用。最大なら null */
+export function enhanceCost(g: GearItem): { stone: number; gem: number; coins: number } | null {
+  const p = gearPlus(g);
+  if (p >= GEAR_ENHANCE.max) return null;
+  return { stone: GEAR_ENHANCE.stoneBase + p, gem: Math.max(0, p - (GEAR_ENHANCE.gemFrom - 1)), coins: GEAR_ENHANCE.coinPerPlus * (p + 1) };
+}
+/** これまでに使った強化石・輝石（売ったときの払い戻しに） */
+export function enhanceSpent(plus: number): { stone: number; gem: number } {
+  let stone = 0;
+  let gem = 0;
+  for (let p = 0; p < plus; p++) {
+    stone += GEAR_ENHANCE.stoneBase + p;
+    gem += Math.max(0, p - (GEAR_ENHANCE.gemFrom - 1));
+  }
+  return { stone, gem };
+}
+/** 売ったときに戻る素材 */
+export function enhanceRefund(g: GearItem): { stone: number; gem: number } {
+  const s = enhanceSpent(gearPlus(g));
+  return { stone: Math.floor(s.stone * GEAR_ENHANCE.refund), gem: Math.floor(s.gem * GEAR_ENHANCE.refund) };
 }
 
 /** 効果の量の表記（例：移動エネルギー +28%、照準の自動補正 ±4.0°、弱点の倍率 +0.40） */
@@ -46,8 +82,17 @@ export function effectText(k: GearKey, v: number): string {
   if (d.unit === 'int') return `${label} ${d.sign}${Math.round(v)}`;
   return `${label} ${d.sign}${v.toFixed(2)}`;
 }
-export function mainText(g: GearItem): string {
-  return effectText(GEAR_MAIN[g.id].key, mainValue(g));
+export function mainText(g: GearItem, plus: number = gearPlus(g)): string {
+  return effectText(GEAR_MAIN[g.id].key, mainValue(g, plus));
+}
+/** 追加効果の表記（その装備の強化値で） */
+export function subText(g: GearItem, s: GearSub, plus: number = gearPlus(g)): string {
+  return effectText(s.k, subValue(s, plus));
+}
+/** 名前に付ける強化値（+0 は空） */
+export function plusLabel(g: GearItem): string {
+  const p = gearPlus(g);
+  return p > 0 ? ` +${p}` : '';
 }
 /** 短い表記（カード用）：主効果の数字だけ */
 export function mainShort(g: GearItem): string {
@@ -106,8 +151,9 @@ function rollOnce(id: PilotId, rng: Rng, uid: string, n: number): GearItem {
 /** 効果の合計（主効果＋追加効果。同じ種類は足す） */
 export function gearBonuses(g: GearItem): Partial<Record<GearKey, number>> {
   const out: Partial<Record<GearKey, number>> = {};
-  out[GEAR_MAIN[g.id].key] = mainValue(g);
-  for (const s of g.subs) out[s.k] = (out[s.k] ?? 0) + subValue(s);
+  const plus = gearPlus(g);
+  out[GEAR_MAIN[g.id].key] = mainValue(g, plus);
+  for (const s of g.subs) out[s.k] = (out[s.k] ?? 0) + subValue(s, plus);
   return out;
 }
 
@@ -147,7 +193,8 @@ export function sanitizeGear(raw: unknown): GearItem | null {
   if (typeof r.uid !== 'string' || !r.id || !(r.id in PILOTS)) return null;
   const q01 = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.5);
   const subs = Array.isArray(r.subs) ? r.subs.filter((s): s is GearSub => !!s && typeof s === 'object' && typeof s.k === 'string' && s.k in GEAR_KEY && s.k !== GEAR_MAIN[r.id!].key).slice(0, 2).map((s) => ({ k: s.k, q: q01(s.q) })) : [];
-  return { uid: r.uid, id: r.id, q: q01(r.q), subs, ...(r.lock ? { lock: true } : {}) };
+  const plus = typeof r.plus === 'number' && Number.isFinite(r.plus) ? Math.max(0, Math.min(GEAR_ENHANCE.max, Math.floor(r.plus))) : 0;
+  return { uid: r.uid, id: r.id, q: q01(r.q), subs, ...(r.lock ? { lock: true } : {}), ...(plus > 0 ? { plus } : {}) };
 }
 
 /** 補正（PilotMods）を読める文に（遠征の詳細など） */

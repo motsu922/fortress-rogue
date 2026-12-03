@@ -1,5 +1,7 @@
 import { sanitizeSkills, skillPointsLeft } from './progression';
-import { gearMods, rollGear, sanitizeGear, sellPrice } from './gear';
+import { enhanceRefund, gearMods, rollGear, sanitizeGear, sellPrice } from './gear';
+import { MATERIALS } from '../data/materials';
+import type { MaterialId } from '../data/materials';
 import type { GearItem } from './gear';
 import type { Rng } from '../core/rng';
 import type { Rarity } from '../data/tanks';
@@ -79,6 +81,8 @@ export interface SaveData {
   expeditionsCleared?: number;
   /** はじめての案内を見終えたもの（battle：最初の戦闘の操作説明） */
   tutorial?: { battle?: boolean };
+  /** 強化の素材の所持数（書・強化石・輝石。DECISIONS 174） */
+  materials: Partial<Record<MaterialId, number>>;
 }
 
 export function newSave(): SaveData {
@@ -100,6 +104,7 @@ export function newSave(): SaveData {
     selectedPilot: 'hal',
     totalPulls: 0,
     battlesWon: 0,
+    materials: {},
   };
 }
 
@@ -235,7 +240,31 @@ export function sanitizeSave(raw: unknown): SaveData {
     expeditionsCleared: num(r.expeditionsCleared, 0),
     tutorial: r.tutorial && typeof r.tutorial === 'object' ? { battle: !!r.tutorial.battle } : undefined,
     battlesWon: num(r.battlesWon, 0),
+    materials: sanitizeMaterials(r.materials),
   };
+}
+
+/** 素材の所持数の読み戻し（知らない素材・壊れた数は捨てる） */
+export function sanitizeMaterials(raw: unknown): Partial<Record<MaterialId, number>> {
+  const out: Partial<Record<MaterialId, number>> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!(k in MATERIALS) || typeof v !== 'number' || !Number.isFinite(v) || v <= 0) continue;
+    out[k as MaterialId] = Math.floor(v);
+  }
+  return out;
+}
+export function materialCount(save: SaveData, id: MaterialId): number {
+  return save.materials?.[id] ?? 0;
+}
+/** 素材を加える（負の数で減らす。0未満にはならない） */
+export function addMaterials(save: SaveData, bag: Partial<Record<MaterialId, number>>): void {
+  save.materials ??= {};
+  for (const [k, v] of Object.entries(bag) as [MaterialId, number][]) {
+    const n = Math.max(0, materialCount(save, k) + Math.floor(v ?? 0));
+    if (n > 0) save.materials[k] = n;
+    else delete save.materials[k];
+  }
 }
 
 export function limitBreakOf(count: number | undefined): number {
@@ -283,6 +312,9 @@ export function sellGear(save: SaveData, uid: string): number {
   save.gear = save.gear.filter((x) => x.uid !== uid);
   save.pilots = gearCounts(save.gear);
   save.coins += price;
+  // 強化した装備は、使った強化石・輝石の半分が戻る
+  const back = enhanceRefund(g);
+  addMaterials(save, { stone: back.stone, gem: back.gem });
   return price;
 }
 
