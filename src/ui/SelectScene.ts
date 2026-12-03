@@ -22,6 +22,7 @@ import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { services } from './services';
 import type { AllyControl, BattleConfig, EnemyFormation } from './services';
 import { gearIcon } from './gearIcon';
+import { teamSynergy } from '../meta/synergy';
 import { hasPortrait } from '../data/portraits';
 import { portraitInBox, showPortraitFull } from './portrait';
 import { COLORS, NeonButton, drawBar, drawCard, drawFrame, drawRibbon, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn } from './widgets';
@@ -121,6 +122,8 @@ export class SelectScene extends Phaser.Scene {
     new NeonButton(this, 74, 250, { w: 100, h: 50, label: '◀', size: 24, accent: COLORS.dim, onPress: () => turn(-1) }).setName('page-prev');
     new NeonButton(this, 1206, 250, { w: 100, h: 50, label: '▶', size: 24, accent: COLORS.dim, onPress: () => turn(1) }).setName('page-next');
     this.pageText = textJP(this, 640, 250, '', 22, COLORS.text).setOrigin(0.5);
+    // 連鎖の相性（編成の3人で、誰の弾が誰を通ると何が起きるか）
+    this.synergyBtn = new NeonButton(this, 1000, 250, { w: 300, h: 50, label: '連鎖の相性', size: 19, accent: COLORS.green, onPress: () => this.openSynergy() }).setName('synergy');
 
     // 下段：戻る・戦闘の設定・ガチャ・出陣
     new NeonButton(this, 110, 676, { w: 180, h: 62, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
@@ -156,7 +159,44 @@ export class SelectScene extends Phaser.Scene {
     this.page = Math.min(this.page, this.pages.length - 1);
   }
 
+  private synergyBtn!: NeonButton;
+  private updateSynergy() {
+    if (!this.synergyBtn) return;
+    const vs = this.mode !== 'practice';
+    this.synergyBtn.setVisible(vs);
+    if (!vs) return;
+    const { stars } = teamSynergy(save.team.map((t) => t.tank));
+    this.synergyBtn.label.setText(`連鎖の相性 ${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}`);
+  }
+
+  /** 連鎖の相性の札：撃つ人 → 通す味方 → 乗る効果（よい順） */
+  private openSynergy() {
+    audio.select();
+    const team = save.team.map((t) => t.tank);
+    const { stars, pairs } = teamSynergy(team);
+    const m = this.openModal(`連鎖の相性 ${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}`);
+    const { c, x, y } = m;
+    c.add(textJP(this, x + 40, y + 64, '撃つ人の弾が味方の体を通ると、その味方の連鎖が乗ります（1発に2人まで・2人目で威力+25%）。まっすぐ飛ぶ銃は通しやすく、山なりの弓や魔法は少し難しく、剣はほとんど撃ちません。', 17, COLORS.dim, { wordWrap: { width: 1080, useAdvancedWrap: true }, lineSpacing: 3 }));
+    const name = (id: TankId) => TANKS[id].name;
+    pairs.slice(0, 6).forEach((p, i) => {
+      const yy = y + 130 + i * 62;
+      const col = RARITY_COLOR[p.tier];
+      const g = this.add.graphics();
+      drawCard(g, x + 36, yy, 1090, 54, p.tier);
+      c.add(g);
+      c.add(unitImage(this, x + 76, yy + 50, p.shooter, 0, 1.4 * PORTRAIT_SCALE));
+      c.add(textJP(this, x + 104, yy + 14, `${name(p.shooter)} の弾`, 19, COLORS.text));
+      c.add(textJP(this, x + 270, yy + 12, '→', 22, COLORS.yellow));
+      c.add(unitImage(this, x + 326, yy + 50, p.ally, 0, 1.4 * PORTRAIT_SCALE));
+      c.add(textJP(this, x + 354, yy + 14, `${name(p.ally)} を通す`, 19, col));
+      c.add(textJP(this, x + 540, yy + 15, p.text, 16, COLORS.text, { wordWrap: { width: 570, useAdvancedWrap: true } }));
+    });
+    if (!pairs.length) c.add(textJP(this, x + 40, y + 140, 'この編成では連鎖がほとんど起きません（撃つわざを持つ仲間を入れましょう）', 20, COLORS.dim));
+    else c.add(textJP(this, x + 40, y + 520, 'コツ：撃つ人を後ろに、SR・SSR の仲間をその前に並べると、変化（弾が変わる）や覚醒（着弾で戦場が変わる）が起きやすくなります。', 17, COLORS.green, { wordWrap: { width: 1080, useAdvancedWrap: true } }));
+  }
+
   private refresh() {
+    this.updateSynergy();
     this.drawSlots();
     this.drawGrid();
     this.updateSettingsLabel();
