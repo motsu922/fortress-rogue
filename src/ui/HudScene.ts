@@ -11,7 +11,10 @@ import { skillStats } from './skillInfo';
 import { actionIcon, weaponIcon } from '../data/icons';
 import { PROGRESSION } from '../meta/progression';
 import { PILOTS } from '../data/pilots';
-import { linkFor, linkIconKey, linkShort, linkText } from '../data/links';
+import { LINK_STACK_POWER, LINK_TIER_COLOR, LINK_TIER_NAME, linkFor, linkIconKey, linkShort, linkText } from '../data/links';
+import type { LinkTier } from '../data/links';
+import { hasPortrait } from '../data/portraits';
+import { loadPortrait, portraitInBox } from './portrait';
 import { fitIcon, setUnitTexture, tankTextureKey, UNIT_SCALE } from '../rendering/sprites';
 import type { BattleScene } from './BattleScene';
 import { services } from './services';
@@ -277,6 +280,12 @@ export class HudScene extends Phaser.Scene {
     this.bs.events.on('aimCancel', () => this.flash('狙いを取り消しました'));
     // 味方をタップ・味方の札の鎖の印を押す：その味方の連鎖を見せる
     this.bs.events.on('linkInfo', (id: number) => this.showLinkInfo(id));
+    // 連鎖のカットイン（全員）。一枚絵は先に読み込んでおく
+    for (const t of b.tanks) {
+      const d = TANKS[t.defId];
+      if (d && !d.monster && hasPortrait(d.id)) loadPortrait(this, d.id, () => undefined);
+    }
+    this.bs.events.on('linkCutin', (e: { unitId: number; name: string; count: number; tier: LinkTier }) => this.linkCutin(e));
     this.bs.events.on('focus', (id: number) => {
       const t = this.bs.battle.tanks[id];
       this.buildWeaponButtons(t);
@@ -1387,5 +1396,95 @@ export class HudScene extends Phaser.Scene {
     }
     for (const p of b.projectiles) if (p.y < -10) show(p.x, p.y, 0xffffff, `↑${Math.round(-p.y)}`);
     for (let i = n; i < this.offscreen.length; i++) this.offscreen[i].setVisible(false);
+  }
+
+  // ── 連鎖のカットイン（DECISIONS 157）：全員。R＝細い帯、SR＝太い帯と流れる線、SSR＝画面を暗くして金の帯・光の筋 ──
+  private cutin: Phaser.GameObjects.Container | null = null;
+  linkCutin(e: { unitId: number; name: string; count: number; tier: LinkTier }) {
+    const t = this.bs.battle.tanks[e.unitId];
+    if (!t) return;
+    const def = this.bs.battle.defOf(t);
+    this.cutin?.destroy(true);
+    const tier = e.tier;
+    const col = LINK_TIER_COLOR[tier];
+    const big = tier === 'SSR';
+    const bandH = tier === 'SSR' ? 190 : tier === 'SR' ? 150 : 118;
+    const cy = 250;
+    const o = this.add.container(0, 0).setDepth(900).setName('link-cutin');
+    this.cutin = o;
+    if (big) {
+      const dim = this.add.rectangle(640, 360, 1280, 720, 0x060308, 0.55);
+      o.add(dim);
+    }
+    const band = this.add.container(0, cy);
+    o.add(band);
+    const g = this.add.graphics();
+    const slant = 40;
+    g.fillStyle(0x0c0812, 0.92);
+    g.fillPoints([new Phaser.Math.Vector2(-40, -bandH / 2), new Phaser.Math.Vector2(1320, -bandH / 2), new Phaser.Math.Vector2(1320 - slant, bandH / 2), new Phaser.Math.Vector2(-40 - slant, bandH / 2)], true);
+    g.fillStyle(col, big ? 0.35 : 0.22);
+    g.fillRect(-40, -bandH / 2, 1360, bandH * 0.18);
+    g.lineStyle(big ? 5 : 3, col, 1);
+    g.lineBetween(-40, -bandH / 2, 1320, -bandH / 2);
+    g.lineBetween(-40 - slant, bandH / 2, 1320 - slant, bandH / 2);
+    band.add(g);
+    // SR・SSR：帯の中を流れる線
+    if (tier !== 'R') {
+      for (let k = 0; k < (big ? 16 : 10); k++) {
+        const ly = -bandH / 2 + 10 + Math.random() * (bandH - 20);
+        const line = this.add.rectangle(1300 + Math.random() * 400, ly, 80 + Math.random() * 160, 2, col, 0.5);
+        band.add(line);
+        this.tweens.add({ targets: line, x: -200, duration: 500 + Math.random() * 400, repeat: -1 });
+      }
+    }
+    // 一枚絵（顔から胸まで）を帯の左に
+    const pw = big ? 360 : tier === 'SR' ? 300 : 250;
+    if (hasPortrait(def.id)) {
+      const pc = this.add.container(0, 0);
+      band.add(pc);
+      portraitInBox(this, pc, def.id, 80, -bandH / 2 + 3, pw, bandH - 6, { focusY: 0.02 });
+      pc.x = -260;
+      this.tweens.add({ targets: pc, x: 0, duration: 260, ease: 'Cubic.out' });
+    }
+    // 文字：段階・連鎖の名前・ひとこと・重ねがけ
+    const tx = 80 + pw + 36;
+    const lk = linkFor(def.id, def.base);
+    const lab = textJP(this, tx, -bandH / 2 + 14, `連鎖・${LINK_TIER_NAME[tier]}　${def.epithet ? def.epithet + ' ' : ''}${def.name}`, big ? 22 : 18, col).setStroke('#0c0812', 4);
+    const name = textJP(this, tx, -bandH / 2 + (big ? 46 : 40), e.name, big ? 54 : tier === 'SR' ? 44 : 36, 0xffffff).setStroke('#0c0812', 7);
+    band.add([lab, name]);
+    if (lk) band.add(textJP(this, tx, name.y + name.height + 4, linkShort(lk), big ? 22 : 18, COLORS.text).setStroke('#0c0812', 4));
+    if (e.count > 1) {
+      const st = textJP(this, 1230, 0, `連鎖×${e.count}\n威力+${Math.round(LINK_STACK_POWER * 100)}%`, big ? 40 : 34, COLORS.yellow, { align: 'right' }).setOrigin(1, 0.5).setStroke('#2a1400', 7);
+      band.add(st);
+      st.setScale(2.2).setAlpha(0);
+      this.tweens.add({ targets: st, scale: 1, alpha: 1, delay: 160, duration: 220, ease: 'Back.out' });
+    }
+    // SSR：光の筋が回る・きらめき
+    if (big) {
+      const rays = this.add.graphics({ x: 80 + pw / 2, y: cy }).setBlendMode(blend.glow);
+      rays.fillStyle(col, 0.22);
+      for (let k = 0; k < 14; k++) {
+        const a0 = (k / 14) * Math.PI * 2;
+        rays.fillTriangle(0, 0, Math.cos(a0) * 700, Math.sin(a0) * 700, Math.cos(a0 + 0.12) * 700, Math.sin(a0 + 0.12) * 700);
+      }
+      o.addAt(rays, 1);
+      this.tweens.add({ targets: rays, angle: 90, duration: 1600 });
+    }
+    // 帯が横から飛び込み、少し見せて抜ける
+    band.x = 1400;
+    band.setAlpha(1);
+    const hold = big ? 1150 : tier === 'SR' ? 800 : 560;
+    this.tweens.add({ targets: band, x: 0, duration: 180, ease: 'Cubic.out' });
+    this.tweens.add({ targets: band, x: -1400, delay: 180 + hold, duration: 200, ease: 'Cubic.in' });
+    this.tweens.add({
+      targets: o,
+      alpha: 0,
+      delay: 180 + hold + 120,
+      duration: 160,
+      onComplete: () => {
+        if (this.cutin === o) this.cutin = null;
+        o.destroy(true);
+      },
+    });
   }
 }

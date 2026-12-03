@@ -6,7 +6,7 @@ import {
   SELF_HIT_ARM_TIME,
   WIND_ACCEL_PER_UNIT,
 } from '../data/balance';
-import { LINK_MAX, LINK_PAD, applyLink, linkParts } from '../data/links';
+import { LINK_MAX, LINK_PAD, LINK_STACK_POWER, applyLink, linkParts } from '../data/links';
 import type { LinkDef } from '../data/links';
 import type { WarheadDef, WeaponDef } from '../data/weapons';
 import type { Terrain } from '../terrain/terrain';
@@ -196,6 +196,8 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
           p.links = [...(p.links ?? []), tank.id];
           p.linkDefs = [...(p.linkDefs ?? []), tank.link];
           applyLinkToProjectile(p, tank.link);
+          // 重ねがけ：2人目の連鎖が乗った弾はさらに強く
+          if (p.links.length === 2) p.warhead = { ...p.warhead, damage: Math.round(p.warhead.damage * (1 + LINK_STACK_POWER)) };
           (p.linkHits ??= []).push({ x: sx, y: sy, tankId: tank.id });
         }
         continue;

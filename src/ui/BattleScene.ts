@@ -9,7 +9,7 @@ import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/typ
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
 import { BOSS_STAGE, STAGES, getStage } from '../data/stages';
 import { bgmForStage } from '../data/bgm';
-import { linkFor, linkShort } from '../data/links';
+import { LINK_STACK_POWER, LINK_TIER_COLOR, LINK_TIER_NAME, linkFor, linkShort } from '../data/links';
 import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS } from '../data/tanks';
 import { ENEMY_DAMAGE } from '../data/difficulty';
 import { unitById } from '../meta/collection';
@@ -1178,9 +1178,13 @@ export class BattleScene extends Phaser.Scene {
         if (lk) {
           let lb = this.linkLabels.get(id);
           if (!lb) {
-            lb = this.add.text(0, 0, `${lk.name}　${linkShort(lk)}`, { fontFamily: FONT_JP, fontSize: '10px', color: '#7affc8' }).setOrigin(0.5, 1).setResolution(4).setStroke('#120a10', 3).setDepth(59);
+            lb = this.add.text(0, 0, '', { fontFamily: FONT_JP, fontSize: '10px', color: '#7affc8', align: 'center' }).setOrigin(0.5, 1).setResolution(4).setStroke('#120a10', 3).setDepth(59);
             this.linkLabels.set(id, lb);
           }
+          // 段階（付与・変化・覚醒）と名前・ひとこと。2人目は重ねがけ（威力+25%）
+          const second = this.predictionLinks.indexOf(id) === 1;
+          const txt = `【${LINK_TIER_NAME[def.rarity]}】${lk.name}　${linkShort(lk)}${second ? `\n連鎖×2！ 威力+${Math.round(LINK_STACK_POWER * 100)}%` : ''}`;
+          if (lb.text !== txt) lb.setText(txt).setColor('#' + LINK_TIER_COLOR[def.rarity].toString(16).padStart(6, '0'));
           lb.setPosition(t.x, cy - 16).setVisible(true);
         }
       } else {
@@ -1556,7 +1560,10 @@ export class BattleScene extends Phaser.Scene {
         // 連鎖：通り抜けた味方が光り、効果の名前が出る。弾も光る
         const t = this.tank(e.unitId);
         const color = 0x7affc8;
-        this.popup({ x: t.x, y: t.y - 60, text: e.count > 1 ? `連鎖×${e.count}！ ${e.name}` : `連鎖！ ${e.name}`, color, big: e.count > 1 });
+        const tier = this.battle.defOf(t).rarity;
+        // カットイン（全員。レアリティが高いほど豪華。HUD が描く）
+        this.events.emit('linkCutin', { unitId: e.unitId, name: e.name, count: e.count, tier });
+        this.popup({ x: t.x, y: t.y - 60, text: e.count > 1 ? `連鎖×${e.count}！` : '連鎖！', color: LINK_TIER_COLOR[tier], big: e.count > 1 });
         const h = this.battle.defOf(t).hitbox.h;
         if (effectSheet('link')) this.playFx('link', t.x, t.y - h / 2, e.count > 1 ? 74 : 58);
         else this.effects.splitBurst(t.x, t.y - 14, color);
@@ -1574,8 +1581,9 @@ export class BattleScene extends Phaser.Scene {
         // 発動の瞬間：一瞬止めて、通り抜けた味方へズームしてスロー（2人目はもっと強く・長く）。リアルタイム戦闘では止めない
         if (!this.battle.realtime) {
           const two = e.count > 1;
-          this.hitStop = Math.max(this.hitStop, two ? 140 : 90);
-          this.startCinematic(t.x, t.y - h / 2, two ? 3.6 : 3, two ? 1100 : 850, two ? 0.12 : 0.18);
+          const big = tier === 'SSR' ? 1.5 : tier === 'SR' ? 1.2 : 1;
+          this.hitStop = Math.max(this.hitStop, (two ? 140 : 90) * big);
+          this.startCinematic(t.x, t.y - h / 2, two ? 3.6 : 3, (two ? 1100 : 850) * big, two ? 0.12 : 0.18);
           services.bg?.flash(two ? 1.2 : 0.8);
         }
         this.shake(e.count > 1 ? 6 : 3, 120);
