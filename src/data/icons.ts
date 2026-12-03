@@ -27,7 +27,8 @@ const NORMAL_BY_BASE: Record<string, string> = {
 
 
 /** 専用の絵がまだ無いわざは、近い絵を借りる（今は全部そろっている。新しいわざを足したらここに書く） */
-const ICON_ALIAS: Partial<Record<string, string>> = {};
+/** 絵が届くまでの代わり（押すだけの固有スキル：月夜・雷雲・聖域） */
+const ICON_ALIAS: Partial<Record<string, string>> = { moon_night: 'moon_thunder', storm_cloud: 'thunder', sanctuary: 'holy' };
 
 /** わざのアイコンのテクスチャキー（無ければ undefined） */
 export function weaponIcon(def: TankDef, wid: WeaponId): string | undefined {

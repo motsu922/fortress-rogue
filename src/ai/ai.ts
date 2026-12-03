@@ -400,7 +400,7 @@ export function searchShots(battle: Battle, shooter: TankState, profile: AiProfi
   const below = enemies.some((e) => e.y > me.y + 30);
   const angleFrom = below ? -40 : 8;
   for (const weaponId of def.weapons) {
-    if (isSwordMove(WEAPONS[weaponId])) continue;
+    if (isSwordMove(WEAPONS[weaponId]) || WEAPONS[weaponId].instant) continue;
     // クールダウン中のわざは使えない（ターン制）
     if (!battle.realtime && battle.turnCdLeft(shooter, weaponId) > 0) continue;
     if (WEAPONS[weaponId].carry && !carryAlly(me, tanks)) continue;
@@ -465,8 +465,29 @@ export function searchShots(battle: Battle, shooter: TankState, profile: AiProfi
     // クールダウンの長いわざは、使うと次の手番から使えなくなるので少しだけ割り引く（小さな当たりに大技を使わない）
     if (!battle.realtime) c.score *= 1 - 0.06 * battle.turnCooldown(weapon);
   }
+  // 押すだけの固有スキル（月夜・雷雲・聖域）：狙わないので、効きそうな量を見積もって候補に入れる
+  for (const wid of def.weapons) {
+    const w = WEAPONS[wid];
+    if (!w.instant || (!battle.realtime && battle.turnCdLeft(shooter, wid) > 0)) continue;
+    const v = instantValue(battle, shooter, w.instant.kind) * (battle.realtime ? 1 : 1 - 0.06 * battle.turnCooldown(w));
+    if (v > 0) top.push({ weaponId: wid, facing, angle: shooter.angle, power: shooter.power, score: v, expectedDamage: 0, selfDamage: 0, fallKill: false, impacts: [] });
+  }
   top.sort((a, b) => b.score - a.score);
   return top.map(({ impacts: _i, ...rest }) => rest);
+}
+
+/** 押すだけの固有スキルの見積もり（点はダメージと同じくらいの大きさ） */
+export function instantValue(battle: Battle, me: TankState, kind: 'night' | 'storm' | 'sanctuary'): number {
+  if (battle.fields.some((f) => f.ownerId === me.id && f.kind === kind)) return 0;
+  const foes = battle.tanks.filter((t) => t.alive && t.team !== me.team).length;
+  const mates = battle.tanks.filter((t) => t.alive && t.team === me.team && t.id !== me.id);
+  // 撃つわざの点（倒せる見込み・地形なども足される）と並べられるよう、続くターンの分も見込んで大きめに
+  if (kind === 'storm') return Math.min(2, foes) * 120 * 3.4;
+  if (kind === 'night') return mates.length * 230;
+  // 聖域：まわり130の仲間の減ったHPと、守り
+  let v = 0;
+  for (const a of [me, ...mates]) if (Math.abs(a.x - me.x) <= 130 && Math.abs(a.y - me.y) <= 130) v += Math.min(330, a.maxHp - a.hp) * 1.2 + 140;
+  return v;
 }
 
 /** 細かい角度・パワーで最良候補の周辺を再探索 */
@@ -543,7 +564,7 @@ export function planAiAction(battle: Battle, unitId: number, difficulty: Difficu
   if (best.shots.length > 0) {
     const pool = best.shots.slice(0, Math.max(1, profile.pickFromTop));
     shot = pool[Math.floor(rng.next() * pool.length)];
-    if (bestX === null) shot = refine(battle, me, shot, profile.angleStep / 2);
+    if (bestX === null && !WEAPONS[shot.weaponId].instant) shot = refine(battle, me, shot, profile.angleStep / 2);
   }
   if (shot) {
     shot = {
@@ -598,7 +619,7 @@ export class ShotSearch {
     const pStep = this.profile.powerStep * 1.5;
     const jitter = rng.range(0, aStep);
     for (const weaponId of weapons) {
-      if (isSwordMove(WEAPONS[weaponId])) continue;
+      if (isSwordMove(WEAPONS[weaponId]) || WEAPONS[weaponId].instant) continue;
       if (WEAPONS[weaponId].carry && !carryAlly(this.me, this.tanks)) continue;
       const wh = WEAPONS[weaponId].warhead;
       const facings: (1 | -1)[] = wh.heal || wh.buff || wh.shield || wh.zone?.kind === 'heal' ? [1, -1] : [facing];

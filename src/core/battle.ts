@@ -160,6 +160,17 @@ export class Battle {
   kegs: { id: number; x: number; y: number; ownerId: number; blast: WarheadDef }[] = [];
   /** 残る場（火の海・桜の結界・吹雪）。turnsLeft は置いた本人の手番で減る */
   zones: { id: number; ownerId: number; team: number; kind: 'fire' | 'heal' | 'frost'; x: number; y: number; radius: number; amount: number; turnsLeft: number }[] = [];
+  /** 押すだけの固有スキルの場（DECISIONS 161）：置いた本人の手番の始めに残りを1減らす */
+  fields: { id: number; ownerId: number; team: number; kind: 'night' | 'storm' | 'sanctuary'; x: number; y: number; radius: number; turnsLeft: number }[] = [];
+  private fieldSeq = 1;
+  /** その陣営に月夜がかかっているか（連鎖の乗った弾の威力 +30%） */
+  nightFor(team: number): boolean {
+    return this.fields.some((f) => f.kind === 'night' && f.team === team);
+  }
+  /** 聖域の中か（受けるダメージ -25%） */
+  inSanctuary(t: TankState): boolean {
+    return this.fields.some((f) => f.kind === 'sanctuary' && f.team === t.team && Math.abs(t.x - f.x) <= f.radius && Math.abs(t.y - f.y) <= f.radius);
+  }
   private zoneSeq = 1;
   private kegSeq = 1;
   wind = 0;
@@ -493,8 +504,20 @@ export class Battle {
           if (!this.swordMove(t, w)) return false;
           break;
         }
-        if (!t.grounded) return false;
         if (this.turnCdLeft(t, w.id) > 0) return false;
+        // 押すだけの固有スキル：狙わずにその場で発動して手番を終える
+        if (w.instant) {
+          this.castField(t, w);
+          const cd0 = this.turnCooldown(w);
+          if (cd0 > 0) t.turnCd = { ...t.turnCd, [w.id]: cd0 + 1 };
+          this.moveInput = 0;
+          this.actionFired = true;
+          t.stats.shots++;
+          this.phase = 'settling';
+          this.settleTicks = MIN_SETTLE_TICKS;
+          break;
+        }
+        if (!t.grounded) return false;
         // 仲間投げ：すぐそばに仲間がいなければ使えない
         if (w.carry && !this.carryTarget(t)) return false;
         this.fire(t);
@@ -558,6 +581,14 @@ export class Battle {
         if (stunned || this.cooldownLeft(t, t.weaponId) > 0) return false;
         if (w.melee || w.leap || w.guard) {
           if (!this.swordMove(t, w)) return false;
+          t.cooldowns = { ...t.cooldowns, [w.id]: this.weaponCooldown(t, w) };
+          break;
+        }
+        // 押すだけの固有スキル（リアルタイム）：12秒続き、雷雲・聖域は4秒ごとに効く
+        if (w.instant) {
+          this.castField(t, w);
+          const f = this.fields[this.fields.length - 1];
+          if (f) this.fieldClock.set(f.id, { next: this.tick + Math.round(4 / FIXED_DT), end: this.tick + Math.round(12 / FIXED_DT) });
           t.cooldowns = { ...t.cooldowns, [w.id]: this.weaponCooldown(t, w) };
           break;
         }
@@ -952,9 +983,27 @@ export class Battle {
   }
 
   /** リアルタイムの1ステップ：全員の移動・タイマー・弾を同時に進める */
+  /** リアルタイムの場の時計（次に効く tick・消える tick） */
+  private fieldClock = new Map<number, { next: number; end: number }>();
   private stepRealtime(): void {
     this.tick++;
     const dt = FIXED_DT;
+    if (this.fields.length) {
+      for (const f of this.fields) {
+        const c = this.fieldClock.get(f.id);
+        if (!c) continue;
+        const owner = this.tanks[f.ownerId];
+        if (this.tick >= c.next && owner?.alive) {
+          this.fieldPulse(owner, f);
+          c.next += Math.round(4 / FIXED_DT);
+        }
+        if (this.tick >= c.end || !owner?.alive) {
+          f.turnsLeft = 0;
+          this.emit({ type: 'field', tick: this.tick, id: f.id, ownerId: f.ownerId, kind: f.kind, x: f.x, y: f.y, radius: f.radius, turns: 0, state: 'gone' });
+        }
+      }
+      this.fields = this.fields.filter((f) => f.turnsLeft > 0);
+    }
     for (const t of this.tanks) {
       if (!t.alive) continue;
       const def = this.defOf(t);
@@ -1063,7 +1112,8 @@ export class Battle {
     }
     const owner = this.tanks[p.ownerId];
     const ownerDef = this.defOf(owner);
-    const wh = p.warhead;
+    // 月夜：連鎖の乗った弾は威力 +30%
+    const wh = p.links?.length && this.fields.length && this.nightFor(owner.team) ? { ...p.warhead, damage: Math.round(p.warhead.damage * 1.3) } : p.warhead;
     // 仲間投げ：運んだ仲間を着いた所へ移す
     if (p.carryId !== undefined) {
       const a = this.tanks[p.carryId];
@@ -1302,6 +1352,37 @@ export class Battle {
     }
   }
 
+  /** 押すだけの固有スキル（DECISIONS 161）：場を置き、すぐに1回効かせる。同じ人の同じ場は置き直す */
+  private castField(t: TankState, w: WeaponDef): void {
+    const kind = w.instant!.kind;
+    for (const old of this.fields.filter((f) => f.ownerId === t.id && f.kind === kind)) this.emit({ type: 'field', tick: this.tick, id: old.id, ownerId: old.ownerId, kind: old.kind, x: old.x, y: old.y, radius: old.radius, turns: 0, state: 'gone' });
+    this.fields = this.fields.filter((f) => !(f.ownerId === t.id && f.kind === kind));
+    const f = { id: this.fieldSeq++, ownerId: t.id, team: t.team, kind, x: t.x, y: t.y - 10, radius: kind === 'sanctuary' ? 130 : 9999, turnsLeft: w.instant!.turns };
+    this.fields.push(f);
+    this.emit({ type: 'field', tick: this.tick, id: f.id, ownerId: t.id, kind, x: f.x, y: f.y, radius: f.radius, turns: f.turnsLeft, state: 'placed' });
+    this.fieldPulse(t, f);
+  }
+
+  /** 場が効く：雷雲＝敵2体へ雷、聖域＝中の仲間を回復（月夜は着弾のときに効くので何もしない） */
+  private fieldPulse(owner: TankState, f: { id: number; kind: 'night' | 'storm' | 'sanctuary'; x: number; y: number; radius: number; turnsLeft: number }): void {
+    if (f.kind === 'storm') {
+      const foes = this.tanks.filter((o) => o.alive && o.team !== owner.team);
+      const picks: TankState[] = [];
+      while (picks.length < 2 && foes.length) picks.push(foes.splice(this.rng.int(0, foes.length - 1), 1)[0]);
+      const points: { x: number; y: number }[] = [];
+      for (const o of picks) {
+        const h = this.defOf(o).hitbox.h;
+        points.push({ x: o.x, y: o.y - h / 2 });
+        const kp: Projectile = { id: -(200000 + this.fieldSeq * 10 + points.length), ownerId: owner.id, weaponId: 'thunder', generation: 1, x: o.x, y: o.y - h / 2, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: { ...WEAPONS.normal.warhead, damage: 120, blastRadius: 12, craterRadius: 0 }, alive: false };
+        this.resolveImpact(kp, { kind: 'tank', x: o.x, y: o.y - h / 2, tankId: o.id });
+      }
+      this.emit({ type: 'field', tick: this.tick, id: f.id, ownerId: owner.id, kind: f.kind, x: f.x, y: f.y, radius: f.radius, turns: f.turnsLeft, state: 'pulse', points });
+    } else if (f.kind === 'sanctuary') {
+      for (const a of this.tanks) if (a.alive && a.team === owner.team && this.inSanctuary(a)) this.healUnit(a, owner, 110);
+      this.emit({ type: 'field', tick: this.tick, id: f.id, ownerId: owner.id, kind: f.kind, x: f.x, y: f.y, radius: f.radius, turns: f.turnsLeft, state: 'pulse' });
+    }
+  }
+
   /** 覚醒の効果（DECISIONS 160）。爆発は「その場で起きた弾の着弾」として同じ処理を通す（爆薬樽の誘爆と同じ） */
   private awakenSeq = 1;
   private awaken(owner: TankState, aw: AwakenDef, ssrId: number, x: number, y: number): void {
@@ -1525,6 +1606,7 @@ export class Battle {
     let m = 1;
     if (target.vuln) m *= 1 + target.vuln;
     if (target.ward) m *= target.ward;
+    if (this.fields.length && this.inSanctuary(target)) m *= 0.75;
     const src = target.poison ? this.tanks[target.poison.sourceId] : undefined;
     const corrode = src ? this.defOf(src).corrode ?? 0 : 0;
     if (corrode > 0 && src!.team === owner.team) m *= 1 + corrode;
@@ -1779,6 +1861,16 @@ export class Battle {
 
   /** 手番の開始時（リアルタイムでは一定間隔）に働く効果：毒・祈り（回復）・号令 */
   private pulseEffects(t: TankState): void {
+    // 押すだけの固有スキルの場：置いた本人（いなければ誰か）の手番の始めに効き、残りを減らす
+    if (this.fields.length) {
+      for (const f of this.fields) {
+        if (f.ownerId !== t.id && this.tanks[f.ownerId]?.alive) continue;
+        if (this.tanks[f.ownerId]?.alive) this.fieldPulse(this.tanks[f.ownerId], f);
+        f.turnsLeft--;
+        if (f.turnsLeft <= 0) this.emit({ type: 'field', tick: this.tick, id: f.id, ownerId: f.ownerId, kind: f.kind, x: f.x, y: f.y, radius: f.radius, turns: 0, state: 'gone' });
+      }
+      this.fields = this.fields.filter((f) => f.turnsLeft > 0);
+    }
     // 残る場：置いた本人（いなければ誰か）の手番で残りを減らし、中で手番を始めたユニットに効く
     if (this.zones.length) {
       for (const z of this.zones) if (z.ownerId === t.id || !this.tanks[z.ownerId]?.alive) z.turnsLeft--;

@@ -10,7 +10,7 @@ import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } fr
 import { BOSS_STAGE, STAGES, getStage } from '../data/stages';
 import { bgmForStage } from '../data/bgm';
 import { LINK_STACK_POWER, LINK_TIER_COLOR, LINK_TIER_NAME, awakenText, linkFor, linkLookKey, linkShort, lookOf } from '../data/links';
-import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS } from '../data/tanks';
+import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS, weaponLabel } from '../data/tanks';
 import { ENEMY_DAMAGE } from '../data/difficulty';
 import { unitById } from '../meta/collection';
 import { save } from '../meta/store';
@@ -118,6 +118,7 @@ export class BattleScene extends Phaser.Scene {
     // 戦闘ごとに作り直す（シーンは使い回されるので、前の戦闘の軌道・場・樽の表示が残らないように）
     this.lastShots.clear();
     this.zoneViews.clear();
+    this.fieldViews.clear();
     this.kegViews.clear();
     this.counterShownAt.clear();
     this.linkMarks.clear();
@@ -196,6 +197,7 @@ export class BattleScene extends Phaser.Scene {
     this.rtAi = new RealtimeAi(this.battle);
     const stage = getStage(stageId);
     services.bg?.setTheme(stage.theme);
+    this.stageTheme = stage.theme;
 
     // 地形（ピクセルマスク → キャンバステクスチャ）
     const key = 'terrain';
@@ -715,6 +717,9 @@ export class BattleScene extends Phaser.Scene {
 
   // ---------- 残る場（火の海・桜の結界・吹雪） ----------
   private zoneViews = new Map<number, { g: Phaser.GameObjects.Graphics; timer: Phaser.Time.TimerEvent; label: Phaser.GameObjects.Text }>();
+  /** 押すだけの固有スキルの場の見た目（月夜の暗幕・雷雲・聖域のドーム） */
+  private fieldViews = new Map<number, Phaser.GameObjects.GameObject[]>();
+  private stageTheme: import('../data/stages').BackgroundThemeId = 'skyRuins';
   private addZoneView(id: number, kind: 'fire' | 'heal' | 'frost', x: number, y: number, r: number) {
     const color = kind === 'fire' ? 0xff6020 : kind === 'heal' ? 0xffa0d0 : 0xa0e8ff;
     const g = this.add.graphics().setDepth(27).setBlendMode(blend.glow);
@@ -1609,6 +1614,60 @@ export class BattleScene extends Phaser.Scene {
           services.bg?.flash(two ? 1.2 : 0.8);
         }
         this.shake(e.count > 1 ? 6 : 3, 120);
+        break;
+      }
+      case 'field': {
+        const owner = this.tank(e.ownerId);
+        const T = this.battle.terrain;
+        if (e.state === 'placed') {
+          const wid = ({ night: 'moon_night', storm: 'storm_cloud', sanctuary: 'sanctuary' } as const)[e.kind];
+          const def = this.battle.defOf(owner);
+          this.events.emit('linkCutin', { unitId: owner.id, name: weaponLabel(def, wid, WEAPONS[wid].name), count: 1, tier: 'SSR', label: '固有スキル', desc: ({ night: '2ターン、仲間の連鎖の威力 +30%', storm: '雷雲を呼ぶ。2ターン、敵2体へ雷が落ち続ける', sanctuary: '2ターン、中の仲間のダメージ -25%・毎ターン回復' } as const)[e.kind] });
+          const objs: Phaser.GameObjects.GameObject[] = [];
+          if (e.kind === 'night') {
+            services.bg?.setTheme('starryNight');
+            const veil = this.add.rectangle(T.width / 2, T.height / 2, T.width + 800, T.height + 800, 0x0a1040, 0).setDepth(4);
+            this.tweens.add({ targets: veil, fillAlpha: 0.28, duration: 600 });
+            const moon = this.add.circle(T.width * 0.7, 40, 26, 0xfff8e0, 0.95).setDepth(4).setBlendMode(blend.glow);
+            objs.push(veil, moon);
+          } else if (e.kind === 'storm') {
+            const g = this.add.graphics().setDepth(5);
+            for (let x = -40; x < T.width + 40; x += 46) {
+              const yy = 20 + Math.sin(x / 37) * 8;
+              g.fillStyle(0x2a2e44, 0.85);
+              g.fillEllipse(x, yy, 90, 34);
+              g.fillStyle(0x464c6a, 0.8);
+              g.fillEllipse(x + 10, yy - 6, 60, 22);
+            }
+            g.setAlpha(0);
+            this.tweens.add({ targets: g, alpha: 1, duration: 500 });
+            const flick = this.time.addEvent({ delay: 900, loop: true, callback: () => g.active && this.tweens.add({ targets: g, alpha: 0.75, duration: 60, yoyo: true }) });
+            objs.push(g, flick as unknown as Phaser.GameObjects.GameObject);
+          } else {
+            const g = this.add.graphics().setDepth(6).setBlendMode(blend.glow);
+            g.fillStyle(0xfff0b0, 0.12);
+            g.fillCircle(e.x, e.y, e.radius);
+            g.lineStyle(3, 0xffe080, 0.8);
+            g.strokeCircle(e.x, e.y, e.radius);
+            this.tweens.add({ targets: g, alpha: 0.55, duration: 900, yoyo: true, repeat: -1 });
+            objs.push(g);
+          }
+          this.fieldViews.set(e.id, objs);
+          this.effects.perfect(owner.x, owner.y - 20);
+          audio.perfect();
+          this.shake(5, 200);
+          if (!this.battle.realtime) this.startCinematic(owner.x, owner.y - 20, 2.4, 1100, 0.2);
+        } else if (e.state === 'pulse') {
+          if (e.kind === 'storm') for (const pt of e.points ?? []) this.effects.lightning(pt.x + 20, 24, pt.x, pt.y, 0x9ad8ff);
+          if (e.kind === 'sanctuary') this.effects.heal(e.x, e.y);
+        } else {
+          for (const o of this.fieldViews.get(e.id) ?? []) {
+            if (o instanceof Phaser.Time.TimerEvent) (o as Phaser.Time.TimerEvent).remove();
+            else (o as Phaser.GameObjects.GameObject).destroy();
+          }
+          this.fieldViews.delete(e.id);
+          if (e.kind === 'night' && !this.battle.fields.some((f) => f.kind === 'night')) services.bg?.setTheme(this.stageTheme);
+        }
         break;
       }
       case 'awaken': {

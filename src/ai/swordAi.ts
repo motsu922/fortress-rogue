@@ -8,7 +8,7 @@ import type { Difficulty, TankState } from '../core/types';
 import { inSlash, simulateLeap, slashBox } from '../combat/melee';
 import { WEAPONS } from '../data/weapons';
 import type { WeaponDef, WeaponId } from '../data/weapons';
-import { AI_PROFILES, positionSafety, simulateMove } from './ai';
+import { AI_PROFILES, instantValue, positionSafety, simulateMove } from './ai';
 import { JUMP_COST_PX } from '../data/balance';
 
 export type SwordStep =
@@ -45,6 +45,13 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   const st = me.stamina ?? 0;
   const foes = b.tanks.filter((o) => o.alive && o.team !== me.team);
   if (foes.length === 0) return { kind: 'end' };
+  // 0) 押すだけの固有スキル（聖域など）：効きそうなら先に使う（使うと手番が終わる）
+  for (const wid of def.weapons) {
+    const w = WEAPONS[wid];
+    if (!w.instant) continue;
+    if (b.realtime ? b.cooldownLeft(me, wid) > 0 : b.turnCdLeft(me, wid) > 0) continue;
+    if (instantValue(b, me, w.instant.kind) >= 300) return { kind: 'guard', weaponId: wid };
+  }
   // 1) 目の前の敵を刺す（刺突を持つとき）
   if (melee && st >= (melee.melee?.stamina ?? 0)) {
     for (const f of [me.facing, -me.facing as 1 | -1]) {

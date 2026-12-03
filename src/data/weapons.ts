@@ -6,7 +6,9 @@ export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' |
   | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive'
   | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet'
   // 新しい仕組みのわざ（DECISIONS 134）
-  | 'wind_arrow' | 'flame_wave' | 'dark_vortex' | 'swap_blade' | 'shadow_step' | 'counter_stance' | 'gold_shield' | 'fire_field' | 'sakura_field' | 'blizzard' | 'life_drain';
+  | 'wind_arrow' | 'flame_wave' | 'dark_vortex' | 'swap_blade' | 'shadow_step' | 'counter_stance' | 'gold_shield' | 'fire_field' | 'sakura_field' | 'blizzard' | 'life_drain'
+  // 押すだけで発動する、2ターン続く SSR の固有スキル（DECISIONS 161）
+  | 'moon_night' | 'storm_cloud' | 'sanctuary';
 /** 破壊力形状。新しい形状は terrain/terrain.ts の carve に追加する。 */
 export type CraterShape = 'circle' | 'drill' | 'wide';
 /** 弾の振る舞い。新武器（貫通・跳弾・重力弾など）は combat/weaponBehaviors.ts に登録して追加する。 */
@@ -124,6 +126,8 @@ export interface WeaponDef {
   blink?: boolean;
   /** 盾を構える（騎士）：次の自分の手番まで受けるダメージを mult 倍 */
   guard?: { mult: number; cooldown: number; seconds: number; counter?: number };
+  /** 押すだけで発動（狙わない）。戦場に2ターン続く場を作る（DECISIONS 161） */
+  instant?: { kind: 'night' | 'storm' | 'sanctuary'; turns: number };
   /** 近接（剣士）：目の前（reach px）の敵を斬る。スタミナ stamina を使い、cooldown 秒おきに振れる */
   melee?: { damage: number; reach: number; stamina: number; cooldown: number; backstab?: number };
   /** 一斉射：同時に撃つ弾数と、2発目以降の角度・パワーのずれ */
@@ -708,8 +712,17 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
 };
 
 /** 新しい仕組みのわざ（吹き飛ばし・引き寄せ・入れ替わり・影渡り・反撃・盾・残る場・吸命。DECISIONS 134） */
-type MechanicId = 'wind_arrow' | 'flame_wave' | 'dark_vortex' | 'swap_blade' | 'shadow_step' | 'counter_stance' | 'gold_shield' | 'fire_field' | 'sakura_field' | 'blizzard' | 'life_drain';
+type MechanicId = 'wind_arrow' | 'flame_wave' | 'dark_vortex' | 'swap_blade' | 'shadow_step' | 'counter_stance' | 'gold_shield' | 'fire_field' | 'sakura_field' | 'blizzard' | 'life_drain' | 'moon_night' | 'storm_cloud' | 'sanctuary';
+const INSTANT = (id: 'moon_night' | 'storm_cloud' | 'sanctuary', name: string, short: string, description: string, kind: 'night' | 'storm' | 'sanctuary', color: number): WeaponDef => ({
+  id, name, short, description, delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
+  warhead: NO_WARHEAD, instant: { kind, turns: 2 }, cooldownTurns: 3,
+  fx: { color, trailColor: color, explosionScale: 0, shake: 0 },
+});
+
 const MECHANICS: Record<MechanicId, WeaponDef> = {
+  moon_night: INSTANT('moon_night', '月夜', 'NIGHT', '狙わずに押すだけ。2ターン、戦場を月夜にする。その間、仲間の連鎖が乗った弾の威力 +30%。', 'night', 0xc0a0ff),
+  storm_cloud: INSTANT('storm_cloud', '雷雲', 'STORM', '狙わずに押すだけ。戦場に雷雲を呼ぶ。すぐに敵2体へ雷が落ち、そのあと2ターン、自分の手番の始めに敵2体へ雷が落ちる。', 'storm', 0x6ac8ff),
+  sanctuary: INSTANT('sanctuary', '聖域', 'SANCTUARY', '狙わずに押すだけ。自分のまわりに2ターン続く聖域を作る。中の仲間は受けるダメージが25%減り、自分の手番の始めに回復する。', 'sanctuary', 0xfff0b0),
   wind_arrow: {
     id: 'wind_arrow', name: '疾風の矢', short: 'GALE',
     description: '風をまとった矢。当たった敵を大きく吹き飛ばす。崖の近くの敵は落ちることも。',

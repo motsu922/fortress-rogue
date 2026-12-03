@@ -226,6 +226,8 @@ export type BattleEvent =
   | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare' | 'mark' | 'haste' | 'dice' | 'charge' | 'thrown' | 'selfDestruct' | 'burn' | 'root' | 'vuln' | 'sleep' | 'wake' | 'ward' | 'decoy' | 'regen' | 'cleanse' | 'shield' | 'counter' | 'swap' | 'blink' | 'drain' | 'chill'; value: number; x: number; y: number }
   /** 残る場（火の海・桜の結界・吹雪）：置いた／消えた */
   | { type: 'zone'; tick: number; id: number; ownerId: number; kind: 'fire' | 'heal' | 'frost'; x: number; y: number; radius: number; turns: number; state: 'placed' | 'gone' }
+  /** 押すだけの固有スキルの場（月夜・雷雲・聖域）。pulse＝手番の始めに効いた（points＝雷が落ちた所） */
+  | { type: 'field'; tick: number; id: number; ownerId: number; kind: 'night' | 'storm' | 'sanctuary'; x: number; y: number; radius: number; turns: number; state: 'placed' | 'pulse' | 'gone'; points?: { x: number; y: number }[] }
   /** 連鎖：弾が味方（unitId）を通り抜け、その味方の効果が乗った（count＝この弾の何人目か） */
   | { type: 'link'; tick: number; projId: number; unitId: number; sourceId: number; x: number; y: number; name: string; kind: LinkKind; count: number }
   /** 覚醒（SSR の連鎖）：着弾の瞬間に戦場が変わった。unitId＝覚醒した SSR、sourceId＝撃った人、points＝効果が起きた場所 */

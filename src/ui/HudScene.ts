@@ -285,7 +285,7 @@ export class HudScene extends Phaser.Scene {
       const d = TANKS[t.defId];
       if (d && !d.monster && hasPortrait(d.id)) loadPortrait(this, d.id, () => undefined);
     }
-    this.bs.events.on('linkCutin', (e: { unitId: number; name: string; count: number; tier: LinkTier; awaken?: boolean; desc?: string }) => this.linkCutin(e));
+    this.bs.events.on('linkCutin', (e: { unitId: number; name: string; count: number; tier: LinkTier; awaken?: boolean; desc?: string; label?: string }) => this.linkCutin(e));
     this.bs.events.on('focus', (id: number) => {
       const t = this.bs.battle.tanks[id];
       this.buildWeaponButtons(t);
@@ -477,13 +477,13 @@ export class HudScene extends Phaser.Scene {
   private pressWeapon(i: number, wid: WeaponId) {
     const a = this.bs.battle.active;
     const w = WEAPONS[wid];
-    const noAim = !!(w.guard || w.melee);
+    const noAim = !!(w.guard || w.melee || w.instant);
     if (a && noAim && a.weaponId === wid) {
       this.bs.cmdFire();
       return;
     }
     this.bs.cmdWeapon(i);
-    if (noAim) this.flash(w.guard ? 'もう一度押すと構える' : w.melee?.backstab ? 'もう一度押すと刺す' : 'もう一度押すと斬る');
+    if (noAim) this.flash(w.instant ? 'もう一度押すと発動' : w.guard ? 'もう一度押すと構える' : w.melee?.backstab ? 'もう一度押すと刺す' : 'もう一度押すと斬る');
   }
 
   /** 連鎖の説明の札（味方をタップしたとき。4秒で消える） */
@@ -1400,7 +1400,7 @@ export class HudScene extends Phaser.Scene {
 
   // ── 連鎖のカットイン（DECISIONS 157）：全員。R＝細い帯、SR＝太い帯と流れる線、SSR＝画面を暗くして金の帯・光の筋 ──
   private cutin: Phaser.GameObjects.Container | null = null;
-  linkCutin(e: { unitId: number; name: string; count: number; tier: LinkTier; awaken?: boolean; desc?: string }) {
+  linkCutin(e: { unitId: number; name: string; count: number; tier: LinkTier; awaken?: boolean; desc?: string; label?: string }) {
     const t = this.bs.battle.tanks[e.unitId];
     if (!t) return;
     const def = this.bs.battle.defOf(t);
@@ -1449,7 +1449,7 @@ export class HudScene extends Phaser.Scene {
     // 文字：段階・連鎖の名前・ひとこと・重ねがけ
     const tx = 80 + pw + 36;
     const lk = linkFor(def.id, def.base);
-    const lab = textJP(this, tx, -bandH / 2 + 14, `${e.awaken ? '覚醒！' : '連鎖・' + LINK_TIER_NAME[tier]}　${def.epithet ? def.epithet + ' ' : ''}${def.name}`, big ? 22 : 18, col).setStroke('#0c0812', 4);
+    const lab = textJP(this, tx, -bandH / 2 + 14, `${e.label ?? (e.awaken ? '覚醒！' : '連鎖・' + LINK_TIER_NAME[tier])}　${def.epithet ? def.epithet + ' ' : ''}${def.name}`, big ? 22 : 18, col).setStroke('#0c0812', 4);
     const name = textJP(this, tx, -bandH / 2 + (big ? 46 : 40), e.name, big ? 54 : tier === 'SR' ? 44 : 36, 0xffffff).setStroke('#0c0812', 7);
     band.add([lab, name]);
     if (e.desc || lk) band.add(textJP(this, tx, name.y + name.height + 4, e.desc ?? linkShort(lk!), big ? 22 : 18, COLORS.text).setStroke('#0c0812', 4));
