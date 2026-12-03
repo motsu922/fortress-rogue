@@ -1,4 +1,4 @@
-# アーク・レジェンド（ARC LEGEND）— Phase 1
+# アーチクロニクル（ARCH CHRONICLE）— Phase 1
 
 ※ リポジトリ名・内部名は旧タイトル FORTRESS ROGUE のまま。
 

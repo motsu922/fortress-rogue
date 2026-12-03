@@ -1,4 +1,4 @@
-import type { Rarity } from './tanks';
+import type { Rarity, TankId } from './tanks';
 
 export type BannerId = 'pilot' | 'tank';
 
@@ -17,7 +17,12 @@ export const GACHA = {
   startCoins: 1500,
   /** お試し：すべてのキャラクター（ガチャ限定も）を初めから使える（調整中の確認用。false でガチャで集める遊び方に戻る） */
   unlockAllHeroes: false,
+  /** 目玉（ピックアップ）：SSR が出たとき、この割合で目玉の3体のどれかになる（DECISIONS 168） */
+  featuredShare: 0.5,
 };
+
+/** 今の召喚の目玉キャラ（召喚画面に立ち絵と性能を大きく出す） */
+export const FEATURED: TankId[] = ['seraph_knight', 'storm_dragoon', 'moon_witch'];
 
 /** 戦闘報酬（AI対戦のみ。練習モードは報酬なし） */
 export const REWARDS = {

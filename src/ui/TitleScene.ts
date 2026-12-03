@@ -8,6 +8,9 @@ import { sheetFor } from '../rendering/spriteSheets';
 import { services } from './services';
 import { COLORS, NeonButton, textJP, textPX, fadeIn } from './widgets';
 
+/** メニューの1段目の高さ（ロゴの下） */
+const MENU_Y = 316;
+
 export class TitleScene extends Phaser.Scene {
   constructor() {
     super('Title');
@@ -22,13 +25,27 @@ export class TitleScene extends Phaser.Scene {
     veil.fillGradientStyle(0x1a0e06, 0x1a0e06, 0x1a0e06, 0x1a0e06, 0.0, 0.0, 0.6, 0.6);
     veil.fillRect(0, 300, 1280, 420);
 
-    // タイトルロゴ：金の文字・焦げ茶の縁・左右の飾り
-    textJP(this, cx, 70, '─  ARC LEGEND  ─', 20, COLORS.yellow).setOrigin(0.5).setStroke('#3a1e08', 6);
-    const title = textJP(this, cx, 142, 'アーク・レジェンド', 80, 0xffe08a).setOrigin(0.5);
-    title.setStroke('#3a1e08', 14).setShadow(0, 6, '#000000', 8, true, true);
-    const shine = textJP(this, cx, 142, 'アーク・レジェンド', 80, 0xffffff).setOrigin(0.5).setAlpha(0);
-    this.tweens.add({ targets: shine, alpha: { from: 0, to: 0.35 }, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    textJP(this, cx, 214, '〜 弓と魔法で魔物を討つ、ターン制の冒険譚 〜', 22, COLORS.text).setOrigin(0.5).setStroke('#1a0e06', 6);
+    // タイトルロゴ（アーチクロニクル。public/ui/title_logo.webp）。読み込み前・失敗時は文字で代わりに出す
+    const fallback = textJP(this, cx, 128, 'アーチクロニクル', 76, 0xffe08a).setOrigin(0.5).setStroke('#1a2a5a', 14);
+    const showLogo = () => {
+      if (!this.sys.isActive() || !this.textures.exists('title_logo')) return;
+      fallback.destroy();
+      const tex = this.textures.get('title_logo');
+      tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+      const logo = this.add.image(cx, 128, 'title_logo');
+      logo.setScale(660 / logo.width).setAlpha(0);
+      this.tweens.add({ targets: logo, alpha: 1, duration: 500, ease: 'Quad.out' });
+      // ゆっくり光る
+      const shine = this.add.image(cx, 128, 'title_logo').setScale(logo.scale).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+      this.tweens.add({ targets: shine, alpha: { from: 0, to: 0.22 }, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 600 });
+    };
+    if (this.textures.exists('title_logo')) showLogo();
+    else {
+      this.load.image('title_logo', 'ui/title_logo.webp');
+      this.load.once('complete', showLogo);
+      this.load.start();
+    }
+    textJP(this, cx, 262, '〜 弓と魔法で魔物を討つ、ターン制の冒険譚 〜', 20, COLORS.text).setOrigin(0.5).setStroke('#1a0e06', 6);
 
     // 冒険者（左）とモンスター（右）がにらみ合う
     const lineup: [TankId, number, number, boolean][] = [
@@ -66,7 +83,7 @@ export class TitleScene extends Phaser.Scene {
     ];
     const accents = [0xd060ff, COLORS.cyan, COLORS.yellow, 0xffd84d, COLORS.magenta];
     items.forEach(([label, sub, fn], i) => {
-      new NeonButton(this, cx, 276 + i * 64, {
+      new NeonButton(this, cx, MENU_Y + i * 64, {
         w: 400,
         h: 60,
         label,
@@ -82,7 +99,7 @@ export class TitleScene extends Phaser.Scene {
     });
     // はじめての人への道しるべ：最初は遠征、まだ召喚していなければ召喚
     const badge = (i: number, text: string) => {
-      const y = 276 + i * 64;
+      const y = MENU_Y + i * 64;
       const b = this.add.container(cx + 300, y);
       const t = textJP(this, 0, 0, text, 17, 0x2a1606).setOrigin(0.5);
       const g = this.add.graphics();

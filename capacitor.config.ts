@@ -6,7 +6,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
  */
 const config: CapacitorConfig = {
   appId: 'com.example.arklegend',
-  appName: 'アーク・レジェンド',
+  appName: 'アーチクロニクル',
   webDir: 'dist',
   backgroundColor: '#141020',
   ios: {

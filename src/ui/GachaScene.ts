@@ -3,7 +3,9 @@ import { hasPortrait } from '../data/portraits';
 import { portraitInBox, showPortraitFull } from './portrait';
 import { audio } from '../audio/audio';
 import { Rng } from '../core/rng';
-import { BANNERS, GACHA } from '../data/gacha';
+import { FEATURED, GACHA } from '../data/gacha';
+import { LINK_BY_ID, LINK_TIER_NAME, awakenText } from '../data/links';
+import { speedOf } from '../data/turns';
 import type { BannerId } from '../data/gacha';
 import { PILOTS } from '../data/pilots';
 import type { PilotId } from '../data/pilots';
@@ -16,10 +18,10 @@ import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { RARITY_COLOR } from './SelectScene';
 import { gearIcon } from './gearIcon';
-import { effectText, mainRangeText, mainShort } from '../meta/gear';
+import { effectText, mainShort } from '../meta/gear';
 import { GEAR_KEY, GEAR_MAIN } from '../data/gear';
 import { services } from './services';
-import { COLORS, NeonButton, drawCard, headerBar, openModal, panel, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn } from './widgets';
+import { COLORS, NeonButton, drawCard, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn } from './widgets';
 import { initialStars } from '../meta/collection';
 import type { Modal } from './widgets';
 import { WEAPONS } from '../data/weapons';
@@ -97,48 +99,21 @@ export class GachaScene extends Phaser.Scene {
     u.add(textJP(this, 1256, 34, '所持金貨', 14, COLORS.dim).setOrigin(1, 0));
 
     // 召喚は英雄だけ（装備は敵を倒すと落とす。DECISIONS 130）
-    u.add(textJP(this, 330, 100, BANNERS.tank.name, 30, COLORS.yellow).setOrigin(0, 0.5).setStroke('#1a0e06', 6));
-    u.add(textJP(this, 330 + 160, 104, '装備品は、敵を倒すと落とすことがあります', 16, COLORS.dim).setOrigin(0, 0.5));
     u.add(
       new NeonButton(this, 1090, 100, { w: 260, h: 62, label: '提供割合・天井', size: 20, accent: COLORS.dim, onPress: () => this.openRates() }).setName('gacha-rates'),
     );
 
     const b = this.banner;
     const accent = b === 'pilot' ? COLORS.magenta : COLORS.cyan;
-    u.add(panel(this, 24, 140, 1232, 440, accent, 0.9));
-    u.add(textJP(this, 56, 160, BANNERS[b].description, 18, COLORS.text));
-    u.add(textJP(this, 1224, 160, 'カードをタップで詳細', 16, COLORS.dim).setOrigin(1, 0));
-
-    // SSR ピックアップ（大きなカード。タップで詳細）
-    const ssr = b === 'pilot' ? (['artemis', 'crow', 'elena'] as PilotId[]).map((id) => PILOTS[id]) : Object.values(TANKS).filter((t) => t.rarity === 'SSR' && !t.retired && !t.monster).slice(0, 4);
-    const sp = Math.min(290, 1160 / ssr.length);
-    const cw = Math.min(270, sp - 16);
-    ssr.forEach((it, i) => {
-      const cx = 640 + (i - (ssr.length - 1) / 2) * sp;
-      const top = 196;
-      const ch = 300;
-      const g = this.add.graphics();
-      drawCard(g, cx - cw / 2, top, cw, ch, 'SSR');
-      u.add(g);
-      sparkles(this, u, cx - cw / 2, top, cw, ch, 0xffe8a8, 3);
-      u.add(textPX(this, cx - cw / 2 + 12, top + 10, 'PICK UP', 11, COLORS.yellow));
-      const owned = b === 'pilot' ? !!save.pilots[it.id as PilotId] : !!save.tanks[it.id as TankId];
-      if (b === 'pilot') u.add(gearIcon(this, cx, top + 112, it.id, 150, 'SSR'));
-      else u.add(unitImage(this, cx, top + 196, it.id as TankId, 0, 5 * PORTRAIT_SCALE));
-      u.add(textJP(this, cx, top + 210, it.name, 22, RARITY_COLOR.SSR).setOrigin(0.5, 0).setStroke('#1a0e06', 4));
-      const sub = b === 'pilot' ? mainRangeText(it.id as PilotId) : TANKS[it.id as TankId].role;
-      u.add(textJP(this, cx, top + 244, sub, 16, COLORS.text, { wordWrap: { width: cw - 20, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
-      if (owned) u.add(textJP(this, cx + cw / 2 - 12, top + 8, '入手済み', 15, COLORS.green).setOrigin(1, 0));
-      const z = this.add.zone(cx, top + ch / 2, cw, ch).setInteractive({ useHandCursor: true }).setName(`pickup-${i}`);
-      z.on('pointerdown', () => this.openItem(b, it.id));
-      u.add(z);
-    });
-
-    // 天井まで（大きく1行）
+    // 天井まで（見出しの行に）
     const left = GACHA.pity - save.pity[b];
-    u.add(textJP(this, 640, 520, `SSR確定まで あと ${left} 回`, 24, COLORS.yellow).setOrigin(0.5, 0).setStroke('#1a0e06', 5));
+    u.add(textJP(this, 40, 100, `SSR確定まで あと ${left} 回`, 24, COLORS.yellow).setOrigin(0, 0.5).setStroke('#1a0e06', 5));
+    u.add(textJP(this, 330, 102, '目玉の3体は SSR の半分を占める・装備品は敵が落とす', 16, COLORS.dim).setOrigin(0, 0.5));
 
-    const one = new NeonButton(this, 640 - 170, 628, {
+    // 目玉キャラ3体：立ち絵と性能を大きく（タップで詳細）
+    FEATURED.forEach((id, i) => this.drawFeatured(u, id, 228 + i * 412, i));
+
+    const one = new NeonButton(this, 640 - 170, 652, {
       w: 300,
       h: 80,
       label: '1回 引く',
@@ -147,7 +122,7 @@ export class GachaScene extends Phaser.Scene {
       accent,
       onPress: () => this.doPull(1),
     });
-    const ten = new NeonButton(this, 640 + 170, 628, {
+    const ten = new NeonButton(this, 640 + 170, 652, {
       w: 300,
       h: 80,
       label: '10連 引く',
@@ -164,14 +139,14 @@ export class GachaScene extends Phaser.Scene {
       // 10連ボタンをゆっくり光らせる
       const halo = this.add.graphics();
       halo.lineStyle(6, COLORS.yellow, 0.5);
-      halo.strokeRoundedRect(640 + 170 - 156, 628 - 46, 312, 92, 12);
+      halo.strokeRoundedRect(640 + 170 - 156, 652 - 46, 312, 92, 12);
       u.addAt(halo, u.getIndex(ten));
       this.tweens.add({ targets: halo, alpha: 0.1, duration: 900, yoyo: true, repeat: -1 });
     }
-    if (save.coins < GACHA.costSingle) u.add(textJP(this, 640, 692, '金貨が足りません。冒険で勝つと手に入ります。', 16, COLORS.red).setOrigin(0.5, 0));
-    u.add(new NeonButton(this, 120, 640, { w: 190, h: 62, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.leave() }));
+    if (save.coins < GACHA.costSingle) u.add(textJP(this, 640, 700, '金貨が足りません。冒険で勝つと手に入ります。', 16, COLORS.red).setOrigin(0.5, 0));
+    u.add(new NeonButton(this, 120, 652, { w: 190, h: 62, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.leave() }));
     u.add(
-      new NeonButton(this, 1160, 640, {
+      new NeonButton(this, 1160, 652, {
         w: 190,
         h: 62,
         label: '編成へ',
@@ -182,13 +157,81 @@ export class GachaScene extends Phaser.Scene {
     );
   }
 
+  /** 目玉キャラ1体の大きな札：上に立ち絵、下に名前・性能・固有スキル・連鎖 */
+  private drawFeatured(u: Phaser.GameObjects.Container, id: TankId, cx: number, i: number) {
+    const t = TANKS[id];
+    const cw = 396;
+    const top = 136;
+    const ch = 466;
+    const x0 = cx - cw / 2;
+    const g = this.add.graphics();
+    drawCard(g, x0, top, cw, ch, 'SSR');
+    u.add(g);
+    // 立ち絵（押すと全画面）。絵の無いキャラはドット絵を大きく
+    const ph = 262;
+    if (hasPortrait(id)) portraitInBox(this, u, id, x0 + 4, top + 4, cw - 8, ph, { focusY: 0.03, onTap: () => showPortraitFull(this, id) }).setName(`featured-art-${i}`);
+    else u.add(unitImage(this, cx, top + ph - 10, id, 0, 5 * PORTRAIT_SCALE));
+    // 立ち絵の下を暗くして文字を読みやすく
+    const shade = this.add.graphics();
+    shade.fillGradientStyle(0x0c0814, 0x0c0814, 0x0c0814, 0x0c0814, 0, 0, 0.92, 0.92);
+    shade.fillRect(x0 + 4, top + ph - 70, cw - 8, 70);
+    u.add(shade);
+    sparkles(this, u, x0, top, cw, ph, 0xffe8a8, 3);
+    // 札の上：PICK UP・SSR・入手済み
+    const tag = this.add.graphics();
+    tag.fillStyle(0xc02848, 1).fillRoundedRect(x0 + 10, top + 10, 104, 28, 6);
+    u.add(tag);
+    u.add(textPX(this, x0 + 62, top + 24, 'PICK UP', 12, 0xffffff).setOrigin(0.5));
+    u.add(textPX(this, x0 + cw - 12, top + 14, 'SSR', 18, RARITY_COLOR.SSR).setOrigin(1, 0).setStroke('#1a0e06', 5));
+    if (save.tanks[id]) u.add(textJP(this, x0 + cw - 12, top + 40, '入手済み', 15, COLORS.green).setOrigin(1, 0).setStroke('#1a0e06', 4));
+    // 名前（立ち絵の下端に重ねる）
+    if (t.epithet) u.add(textJP(this, x0 + 16, top + ph - 62, t.epithet, 16, COLORS.text).setStroke('#1a0e06', 4));
+    u.add(textJP(this, x0 + 16, top + ph - 40, t.name, 30, RARITY_COLOR.SSR).setStroke('#1a0e06', 6));
+    u.add(textJP(this, x0 + cw - 14, top + ph - 30, t.role, 16, COLORS.text).setOrigin(1, 0).setStroke('#1a0e06', 4));
+    // 性能
+    const sy = top + ph + 12;
+    const stats: [string, string][] = [
+      ['HP', `${t.maxHp}`],
+      ['攻撃', `×${t.firepower.toFixed(2)}`],
+      ['移動', `${t.moveRange}`],
+      ['素早さ', `${speedOf(t)}`],
+    ];
+    const sw = (cw - 24) / 4;
+    stats.forEach(([k, v], n) => {
+      const bx = x0 + 12 + n * sw;
+      const bg = this.add.graphics();
+      bg.fillStyle(0x000000, 0.35).fillRoundedRect(bx + 2, sy, sw - 4, 50, 6);
+      u.add(bg);
+      u.add(textJP(this, bx + sw / 2, sy + 4, k, 13, COLORS.dim).setOrigin(0.5, 0));
+      u.add(textJP(this, bx + sw / 2, sy + 22, v, 20, COLORS.text).setOrigin(0.5, 0));
+    });
+    // 固有スキル（★のわざ）
+    // 押すだけの固有スキルがあればそれ、無ければ★のわざ
+    const sig = t.weapons.find((wid) => WEAPONS[wid].instant) ?? (t.signature && t.weapons.includes(t.signature) ? t.signature : t.weapons[t.weapons.length - 1]);
+    const w = WEAPONS[sig];
+    u.add(textJP(this, x0 + 14, sy + 60, `★ ${weaponLabel(t, sig, w.name)}`, 19, COLORS.yellow));
+    u.add(textJP(this, x0 + 14, sy + 86, w.description, 14, COLORS.text, { wordWrap: { width: cw - 28, useAdvancedWrap: true } }).setMaxLines(2));
+    // 連鎖（SSR は覚醒）
+    const l = LINK_BY_ID[id];
+    if (l) {
+      const tier = l.awaken ? 'SSR' : l.look ? 'SR' : 'R';
+      u.add(textJP(this, x0 + 14, sy + 124, `連鎖・${LINK_TIER_NAME[tier]}【${l.awaken?.name ?? l.name}】`, 16, 0xc0a0ff));
+      u.add(textJP(this, x0 + 14, sy + 146, l.awaken ? `着弾すると、${awakenText(l.awaken)}` : l.name, 13, COLORS.dim, { wordWrap: { width: cw - 28, useAdvancedWrap: true } }).setMaxLines(2));
+    }
+    u.add(textJP(this, x0 + cw - 14, sy + 64, '詳しく ▶', 14, COLORS.dim).setOrigin(1, 0));
+    // 札の下半分を押すと詳細（立ち絵は全画面）
+    const z = this.add.zone(cx, top + ph + (ch - ph) / 2, cw, ch - ph).setInteractive({ useHandCursor: true }).setName(`pickup-${i}`);
+    z.on('pointerdown', () => this.openItem('tank', id));
+    u.add(z);
+  }
+
   private modal: Modal | null = null;
 
   /** 提供割合・天井・重複の説明（大きな文字で） */
   private openRates() {
     if (this.overlay) return;
     audio.select();
-    const m = openModal(this, '提供割合と天井', { w: 900, h: 520, onClose: () => (this.modal = null) });
+    const m = openModal(this, '提供割合と天井', { w: 900, h: 580, onClose: () => (this.modal = null) });
     this.modal = m;
     const { c, x, y } = m;
     const rows: [string, string, number][] = [
@@ -207,6 +250,7 @@ export class GachaScene extends Phaser.Scene {
     c.add(sectionTitle(this, x + 50, y + 230, 'おまけ', 800));
     const lines = [
       '・10連は SR 以上が1枠確定',
+      `・SSR が出たら ${Math.round(GACHA.featuredShare * 100)}% で目玉の3体（${FEATURED.map((f) => TANKS[f].name).join('・')}）のどれか`,
       `・${GACHA.pity} 回引くと SSR 確定（天井）。今の召喚はあと ${GACHA.pity - save.pity[this.banner]} 回`,
       this.banner === 'tank' ? '・英雄は R=★3・SR=★4・SSR=★5 で仲間に。同じキャラを融合すると覚醒（★6・赤★まで）' : '・同じ装備が出ると限界突破（最大 +4）。それ以降は金貨に変わる',
     ];

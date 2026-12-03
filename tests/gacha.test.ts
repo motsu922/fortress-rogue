@@ -231,3 +231,21 @@ describe('装備の職業シナジー（DECISIONS 121）', () => {
     expect(cls).toBeLessThan(all * 0.45);
   });
 });
+
+describe('featured (目玉) SSR share', () => {
+  it('about half of SSR pulls are one of the 3 featured heroes', async () => {
+    const { pull } = await import('../src/meta/gacha');
+    const { FEATURED, GACHA } = await import('../src/data/gacha');
+    const { newSave } = await import('../src/meta/collection');
+    const { Rng } = await import('../src/core/rng');
+    const s = newSave();
+    s.coins = 1e9;
+    const rng = new Rng(42);
+    let ssr = 0;
+    let feat = 0;
+    for (let i = 0; i < 600; i++) for (const r of pull(s, 'tank', 10, rng)!) if (r.rarity === 'SSR') { ssr++; if (FEATURED.includes(r.id as never)) feat++; }
+    // 目玉3体は「目玉枠 50%」＋「通常枠でも当たる分」なので 50% より少し多い
+    expect(feat / ssr).toBeGreaterThan(GACHA.featuredShare);
+    expect(feat / ssr).toBeLessThan(GACHA.featuredShare + 0.25);
+  });
+});

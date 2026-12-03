@@ -1,5 +1,5 @@
 import type { Rng } from '../core/rng';
-import { GACHA } from '../data/gacha';
+import { FEATURED, GACHA } from '../data/gacha';
 import type { BannerId } from '../data/gacha';
 import { PILOT_LIST } from '../data/pilots';
 import type { PilotId } from '../data/pilots';
@@ -53,7 +53,9 @@ export function pull(save: SaveData, banner: BannerId, count: 1 | 10, rng: Rng):
     // 装備：種類はどれでも同じ確率。レアリティはその個体の強さ（追加効果の数と数値）で表す
     const candidates = banner === 'pilot' ? pool : pool.filter((p) => p.rarity === rarity);
     if (candidates.length === 0) rarity = 'R';
-    const item = rng.pick(candidates.length ? candidates : pool.filter((p) => p.rarity === 'R'));
+    // 目玉：SSR のときは半分の確率で目玉の3体から
+    const featured = banner === 'tank' && rarity === 'SSR' ? candidates.filter((p) => FEATURED.includes(p.id as TankId)) : [];
+    const item = featured.length && rng.next() < GACHA.featuredShare ? rng.pick(featured) : rng.pick(candidates.length ? candidates : pool.filter((p) => p.rarity === 'R'));
     save.pity[banner] = rarity === 'SSR' ? 0 : save.pity[banner] + 1;
     save.totalPulls++;
     // 英雄：同じキャラも別の個体として増える（星1・Lv1）。覚醒は融合で
