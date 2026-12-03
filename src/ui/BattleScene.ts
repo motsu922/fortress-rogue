@@ -9,7 +9,7 @@ import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/typ
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
 import { BOSS_STAGE, STAGES, getStage } from '../data/stages';
 import { bgmForStage } from '../data/bgm';
-import { LINK_STACK_POWER, LINK_TIER_COLOR, LINK_TIER_NAME, linkFor, linkLookKey, linkShort, lookOf } from '../data/links';
+import { LINK_STACK_POWER, LINK_TIER_COLOR, LINK_TIER_NAME, awakenText, linkFor, linkLookKey, linkShort, lookOf } from '../data/links';
 import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS } from '../data/tanks';
 import { ENEMY_DAMAGE } from '../data/difficulty';
 import { unitById } from '../meta/collection';
@@ -1609,6 +1609,34 @@ export class BattleScene extends Phaser.Scene {
           services.bg?.flash(two ? 1.2 : 0.8);
         }
         this.shake(e.count > 1 ? 6 : 3, 120);
+        break;
+      }
+      case 'awaken': {
+        // 覚醒（SSR）：戦場の色が一瞬変わり、カットイン。降ってくる・走る効果は、起きた場所への光の筋
+        const t = this.tank(e.unitId);
+        this.events.emit('linkCutin', { unitId: e.unitId, name: e.name, count: 1, tier: 'SSR', awaken: true, desc: awakenText({ kind: e.kind, name: e.name, color: e.color }) });
+        const cam = this.cameras.main;
+        cam.flash(420, (e.color >> 16) & 255, (e.color >> 8) & 255, e.color & 255);
+        services.bg?.flash(2);
+        const veil = this.add.rectangle(0, 0, 4, 4, e.color, 0).setOrigin(0).setScrollFactor(0).setDepth(70).setBlendMode(blend.glow);
+        veil.setSize(cam.width / cam.zoom + 40, cam.height / cam.zoom + 40);
+        this.tweens.add({ targets: veil, fillAlpha: 0.22, duration: 160, yoyo: true, hold: 700, onComplete: () => veil.destroy() });
+        const sky = ['starfall', 'moonArrows', 'stormBolts', 'barrage'].includes(e.kind);
+        for (const pt of e.points) {
+          if (sky) this.effects.streak(pt.x + 90, pt.y - 320, pt.x, pt.y, e.color, 5, 0.6);
+          else if (e.kind === 'moonBolts') this.effects.lightning(e.x, e.y, pt.x, pt.y, e.color);
+          else this.effects.splitBurst(pt.x, pt.y, e.color);
+        }
+        if (e.kind === 'crimsonSlash') this.effects.streak(e.x - 280, e.y - 8, e.x + 280, e.y - 8, e.color, 8, 0.5);
+        if (e.kind === 'timeStop' || e.kind === 'curseAll' || e.kind === 'saintMiracle') this.playFx(e.kind === 'timeStop' ? 'time' : e.kind === 'curseAll' ? 'frost' : 'holy', e.x, e.y, 260);
+        this.effects.perfect(e.x, e.y - 20);
+        audio.perfect();
+        if (!this.battle.realtime) {
+          this.hitStop = Math.max(this.hitStop, 160);
+          this.startCinematic(e.x, e.y - 20, 2.4, 1500, 0.15);
+        }
+        this.shake(8, 300);
+        void t;
         break;
       }
       case 'bounce': {

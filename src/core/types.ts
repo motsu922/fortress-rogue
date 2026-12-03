@@ -1,4 +1,4 @@
-import type { LinkKind } from '../data/links';
+import type { AwakenKind, LinkKind } from '../data/links';
 import type { HitType } from '../combat/damage';
 import type { BlessingId } from '../data/blessings';
 import type { DelayTable } from '../data/delays';
@@ -228,6 +228,8 @@ export type BattleEvent =
   | { type: 'zone'; tick: number; id: number; ownerId: number; kind: 'fire' | 'heal' | 'frost'; x: number; y: number; radius: number; turns: number; state: 'placed' | 'gone' }
   /** 連鎖：弾が味方（unitId）を通り抜け、その味方の効果が乗った（count＝この弾の何人目か） */
   | { type: 'link'; tick: number; projId: number; unitId: number; sourceId: number; x: number; y: number; name: string; kind: LinkKind; count: number }
+  /** 覚醒（SSR の連鎖）：着弾の瞬間に戦場が変わった。unitId＝覚醒した SSR、sourceId＝撃った人、points＝効果が起きた場所 */
+  | { type: 'awaken'; tick: number; unitId: number; sourceId: number; kind: AwakenKind; name: string; color: number; x: number; y: number; points: { x: number; y: number }[] }
   | { type: 'damage'; tick: number; unitId: number; sourceId: number; amount: number; hitType: HitType; x: number; y: number; hpAfter: number }
   | { type: 'destroyed'; tick: number; unitId: number; cause: 'hp' | 'fall'; x: number; y: number }
   | { type: 'turnEnd'; tick: number; unitId: number; delay: number; nextTime: number; fired: boolean }

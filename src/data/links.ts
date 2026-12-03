@@ -20,8 +20,41 @@ export interface LinkDef {
   value: number;
   /** 複合効果：同時に乗るもう1つの効果（SR・SSR の連鎖） */
   also?: { kind: LinkKind; value: number }[];
+  /** 覚醒（SSR）：この連鎖が乗った弾が着弾した瞬間、戦場に起きること（その1発の間だけ。DECISIONS 160） */
+  awaken?: AwakenDef;
   /** 見た目の変化（SR の「変化」から）：通り抜けた弾がこの絵（public/chain/proj_<proj>.png）になり、光と軌跡がこの色に。spin＝回りながら飛ぶ（丸い物） */
   look?: LinkLook;
+}
+
+export const AWAKEN_KINDS = ['starfall', 'moonArrows', 'barrage', 'abyssRift', 'goldPlatform', 'stormBolts', 'moonBolts', 'seraphLight', 'saintMiracle', 'execute', 'crimsonSlash', 'petalSleep', 'timeStop', 'curseAll', 'dragonBreath'] as const;
+export type AwakenKind = (typeof AWAKEN_KINDS)[number];
+export interface AwakenDef {
+  kind: AwakenKind;
+  /** 覚醒の名前（カットイン・説明に出る） */
+  name: string;
+  /** 戦場が変わるときの色（画面の色・光） */
+  color: number;
+}
+
+/** 覚醒の説明 */
+export function awakenText(a: AwakenDef): string {
+  switch (a.kind) {
+    case 'starfall': return '着弾点のまわりの敵へ星が5つ降る';
+    case 'moonArrows': return '近くの敵3体へ月光の矢が降る';
+    case 'barrage': return '着弾点のまわりに砲弾が3発落ちる';
+    case 'abyssRift': return '地面に大きな裂け目を開き、まわりの敵を引きずり込む';
+    case 'goldPlatform': return '着弾点に黄金の足場ができ、まわりの敵に弱点の印';
+    case 'stormBolts': return '戦場の敵4体へ雷が落ちる';
+    case 'moonBolts': return '月の雷が敵から敵へ3回走り、当たった敵の手番を遅らせる';
+    case 'seraphLight': return '広い範囲の仲間を大きく回復し、毒・足止め・眠りを祓う';
+    case 'saintMiracle': return '戦場の仲間全員を回復し、毒・足止め・眠りを祓う';
+    case 'execute': return '着弾点のまわりの、HPが3割以下の敵を一撃で倒す';
+    case 'crimsonSlash': return '着弾点の左右に赤い斬撃が走り、並んだ敵を斬る';
+    case 'petalSleep': return 'まわりの敵を花吹雪で眠らせる（ボスは眠らない）';
+    case 'timeStop': return '敵全員の手番を遅らせ、仲間全員の手番を早める';
+    case 'curseAll': return '戦場の敵全員に呪いの刻印（次の一撃が1.4倍）';
+    case 'dragonBreath': return '着弾点から横へ冥府の竜の炎が走り、火の海を残す（1ターン）';
+  }
 }
 
 export interface LinkLook {
@@ -81,37 +114,37 @@ export const LINK_BY_BASE: Record<string, LinkDef> = {
 export const LINK_BY_ID: Record<string, LinkDef> = {
   crimson_sword: { name: '紅蓮の付与', kind: 'fire', value: 70, also: [{ kind: 'size', value: 6 }], look: { proj: 'crimson_sword', color: 0xff6a20 } },
   dragonblood: { name: '竜血の猛り', kind: 'power', value: 0.4, also: [{ kind: 'size', value: 6 }], look: { proj: 'dragonblood', color: 0xff3a20 } },
-  abyss_knight: { name: '深淵の巨弾', kind: 'size', value: 8, also: [{ kind: 'pull', value: 100 }] },
-  seraph_knight: { name: '天翼の祝福', kind: 'heal', value: 110, also: [{ kind: 'power', value: 0.2 }] },
+  abyss_knight: { name: '深淵の巨弾', kind: 'size', value: 8, also: [{ kind: 'pull', value: 100 }] , awaken: { kind: 'abyssRift', name: '深淵の裂け目', color: 0x8a40ff } },
+  seraph_knight: { name: '天翼の祝福', kind: 'heal', value: 110, also: [{ kind: 'power', value: 0.2 }] , awaken: { kind: 'seraphLight', name: '天翼の光', color: 0xfff0b0 } },
   elf_archer: { name: '風の導き', kind: 'homing', value: 160, also: [{ kind: 'power', value: 0.15 }], look: { proj: 'elf_archer', color: 0x7ae070 } },
   shadow_hunter: { name: '影縫い', kind: 'snare', value: 110, also: [{ kind: 'pierce', value: 1 }], look: { proj: 'shadow_hunter', color: 0xa060e0 } },
-  storm_dragoon: { name: '蒼雷の導き', kind: 'chain', value: 120, also: [{ kind: 'pierce', value: 1 }] },
+  storm_dragoon: { name: '蒼雷の導き', kind: 'chain', value: 120, also: [{ kind: 'pierce', value: 1 }] , awaken: { kind: 'stormBolts', name: '蒼雷の嵐', color: 0x6ac8ff } },
   dusk_mage: { name: '宵闇の引力', kind: 'pull', value: 90, also: [{ kind: 'homing', value: 140 }], look: { proj: 'dusk_mage', color: 0xb060ff, spin: true } },
   frost_witch: { name: '氷結の付与', kind: 'frost', value: 50, also: [{ kind: 'scatter', value: 3 }], look: { proj: 'frost_witch', color: 0x8ad8ff } },
-  moon_witch: { name: '月雷の共鳴', kind: 'chain', value: 150, also: [{ kind: 'homing', value: 160 }] },
-  star_princess: { name: '星の増幅', kind: 'blast', value: 20, also: [{ kind: 'scatter', value: 3 }] },
+  moon_witch: { name: '月雷の共鳴', kind: 'chain', value: 150, also: [{ kind: 'homing', value: 160 }] , awaken: { kind: 'moonBolts', name: '月雷の連鎖', color: 0xc0a0ff } },
+  star_princess: { name: '星の増幅', kind: 'blast', value: 20, also: [{ kind: 'scatter', value: 3 }] , awaken: { kind: 'starfall', name: '星降り', color: 0xffe080 } },
   smoke_alchemist: { name: '猛毒の煙', kind: 'poison', value: 90, also: [{ kind: 'size', value: 8 }], look: { proj: 'smoke_alchemist', color: 0x7ae050, spin: true } },
   iron_gunner: { name: '徹甲の加工', kind: 'pierce', value: 2, also: [{ kind: 'power', value: 0.2 }], look: { proj: 'iron_gunner', color: 0xff7040 } },
   cat_blades: { name: '猫の気まぐれ', kind: 'knockback', value: 160, also: [{ kind: 'homing', value: 140 }], look: { proj: 'cat_blades', color: 0xe8e0ff } },
-  shadow_assassin: { name: '影の貫き', kind: 'pierce', value: 2, also: [{ kind: 'vuln', value: 0.3 }] },
-  hood_sword: { name: '紅い執念', kind: 'drain', value: 0.3, also: [{ kind: 'power', value: 0.25 }] },
+  shadow_assassin: { name: '影の貫き', kind: 'pierce', value: 2, also: [{ kind: 'vuln', value: 0.3 }] , awaken: { kind: 'execute', name: '影の処刑', color: 0xa040ff } },
+  hood_sword: { name: '紅い執念', kind: 'drain', value: 0.3, also: [{ kind: 'power', value: 0.25 }] , awaken: { kind: 'crimsonSlash', name: '紅の斬閃', color: 0xff3040 } },
   sakura_miko: { name: '桜の加護', kind: 'heal', value: 90, also: [{ kind: 'scatter', value: 3 }], look: { proj: 'sakura_miko', color: 0xff9ac8, spin: true } },
   twilight_priest: { name: '黄昏の吸命', kind: 'drain', value: 0.5, also: [{ kind: 'homing', value: 140 }], look: { proj: 'twilight_priest', color: 0xffa060, spin: true } },
-  flower_fairy: { name: '花粉の香り', kind: 'snare', value: 90, also: [{ kind: 'poison', value: 50 }] },
-  moon_huntress: { name: '月光の導き', kind: 'homing', value: 200, also: [{ kind: 'vuln', value: 0.3 }] },
+  flower_fairy: { name: '花粉の香り', kind: 'snare', value: 90, also: [{ kind: 'poison', value: 50 }] , awaken: { kind: 'petalSleep', name: '眠りの花吹雪', color: 0xff9ad8 } },
+  moon_huntress: { name: '月光の導き', kind: 'homing', value: 200, also: [{ kind: 'vuln', value: 0.3 }] , awaken: { kind: 'moonArrows', name: '月光の矢雨', color: 0xd8e8ff } },
   powder_alchemist: { name: '火薬の詰め足し', kind: 'blast', value: 24, also: [{ kind: 'size', value: 6 }], look: { proj: 'powder_alchemist', color: 0xffb040, spin: true } },
-  time_alchemist: { name: '時の遅滞', kind: 'snare', value: 120, also: [{ kind: 'blast', value: 14 }] },
-  gold_alchemist: { name: '黄金の大玉', kind: 'size', value: 10, also: [{ kind: 'power', value: 0.2 }] },
+  time_alchemist: { name: '時の遅滞', kind: 'snare', value: 120, also: [{ kind: 'blast', value: 14 }] , awaken: { kind: 'timeStop', name: '時の停滞', color: 0x6ae8e0 } },
+  gold_alchemist: { name: '黄金の大玉', kind: 'size', value: 10, also: [{ kind: 'power', value: 0.2 }] , awaken: { kind: 'goldPlatform', name: '黄金の足場', color: 0xffd040 } },
   quick_gunner: { name: '早撃ちの散弾', kind: 'scatter', value: 3, also: [{ kind: 'power', value: 0.15 }], look: { proj: 'quick_gunner', color: 0xff70c0 } },
-  magic_marksman: { name: '呪いの刻印', kind: 'vuln', value: 0.45, also: [{ kind: 'homing', value: 160 }] },
-  cannon_princess: { name: '砲術の心得', kind: 'blast', value: 20, also: [{ kind: 'knockback', value: 140 }] },
+  magic_marksman: { name: '呪いの刻印', kind: 'vuln', value: 0.45, also: [{ kind: 'homing', value: 160 }] , awaken: { kind: 'curseAll', name: '呪いの刻印', color: 0xff4060 } },
+  cannon_princess: { name: '砲術の心得', kind: 'blast', value: 20, also: [{ kind: 'knockback', value: 140 }] , awaken: { kind: 'barrage', name: '砲撃要請', color: 0xffa040 } },
   acrobat: { name: '軽業の分身弾', kind: 'scatter', value: 3, also: [{ kind: 'knockback', value: 120 }], look: { proj: 'acrobat', color: 0xffd040, spin: true } },
-  saint: { name: '聖女の癒やし', kind: 'heal', value: 140, also: [{ kind: 'drain', value: 0.3 }] },
+  saint: { name: '聖女の癒やし', kind: 'heal', value: 140, also: [{ kind: 'drain', value: 0.3 }] , awaken: { kind: 'saintMiracle', name: '聖女の奇跡', color: 0xffffff } },
   // SR の「変化」（DECISIONS 159）：もとの効果＋弾の動き＋見た目。職業そのものの SR（錬金術師・銃士）と影盾の騎士もここ
   vulcan_titan: { name: '毒瓶の破裂', kind: 'poison', value: 60, also: [{ kind: 'scatter', value: 2 }], look: { proj: 'vulcan_titan', color: 0x7ae050, spin: true } },
   phantom_mirage: { name: '弱点の見極め', kind: 'vuln', value: 0.3, also: [{ kind: 'pierce', value: 1 }], look: { proj: 'phantom_mirage', color: 0x8ac8ff } },
   shadow_guard: { name: '影盾の加護', kind: 'power', value: 0.3, also: [{ kind: 'pierce', value: 1 }], look: { proj: 'shadow_guard', color: 0xb070ff, spin: true } },
-  abyss_summoner: { name: '冥竜の咆哮', kind: 'blast', value: 20, also: [{ kind: 'chain', value: 120 }] },
+  abyss_summoner: { name: '冥竜の咆哮', kind: 'blast', value: 20, also: [{ kind: 'chain', value: 120 }] , awaken: { kind: 'dragonBreath', name: '冥竜の息吹', color: 0xb040ff } },
 };
 
 /** そのキャラの連鎖（キャラ固有→職業の順） */
@@ -147,7 +180,9 @@ export function linkShort(l: LinkDef): string {
 
 /** 連鎖の説明（複合効果は「＋」でつなぐ） */
 export function linkText(l: LinkDef): string {
-  return linkParts(l).map((p) => partText(p)).join('＋');
+  const t = linkParts(l).map((p) => partText(p)).join('＋');
+  // 覚醒（SSR）：着弾の瞬間に戦場が変わる
+  return l.awaken ? `${t}\n覚醒【${l.awaken.name}】着弾すると、${awakenText(l.awaken)}` : t;
 }
 
 function partText(l: { kind: LinkKind; value: number }): string {

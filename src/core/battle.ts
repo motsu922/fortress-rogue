@@ -10,6 +10,7 @@ import type { DelayTable } from '../data/delays';
 import { DEFAULT_HIT } from '../data/hit';
 import type { HitTable } from '../data/hit';
 import { linkFor } from '../data/links';
+import type { AwakenDef } from '../data/links';
 import { TURN, cooldownTurns, speedOf } from '../data/turns';
 import { getStage, scaleStage } from '../data/stages';
 import { varyStage } from '../terrain/vary';
@@ -1292,6 +1293,148 @@ export class Battle {
       });
       const cells = this.terrain.addIsland(col.x, col.y, w, wh.island.h, avoid);
       this.emit({ type: 'island', tick: this.tick, x: col.x, y: col.y, w, cells });
+    }
+    // 覚醒（SSR の連鎖）：その弾が着弾した瞬間に戦場が変わる（その1発の間だけ。分裂した子弾・覚醒で起きた爆発では起きない）
+    if (p.generation === 0 && p.id >= 0 && p.linkDefs?.length) {
+      p.linkDefs.forEach((l, i) => {
+        if (l.awaken) this.awaken(owner, l.awaken, p.links?.[i] ?? owner.id, col.x, col.y);
+      });
+    }
+  }
+
+  /** 覚醒の効果（DECISIONS 160）。爆発は「その場で起きた弾の着弾」として同じ処理を通す（爆薬樽の誘爆と同じ） */
+  private awakenSeq = 1;
+  private awaken(owner: TankState, aw: AwakenDef, ssrId: number, x: number, y: number): void {
+    const foes = (r = Infinity) =>
+      this.tanks
+        .filter((t) => t.alive && t.team !== owner.team && Math.hypot(t.x - x, t.y - 8 - y) <= r)
+        .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+    const ground = (gx: number) => {
+      const cx = Math.max(2, Math.min(this.terrain.width - 2, gx));
+      const g = this.terrain.firstSolidBelow(Math.floor(cx), 0);
+      return { x: cx, y: g >= 0 ? g : this.terrain.height - 20 };
+    };
+    const base = WEAPONS.normal.warhead;
+    const wh = (o: Partial<WarheadDef>): WarheadDef => ({ damage: 0, blastRadius: 0, craterRadius: 0, craterShape: base.craterShape, rockPower: base.rockPower, ...o });
+    const points: { x: number; y: number }[] = [];
+    // 先に知らせる（画面の色が変わり、カットイン）。そのあとで効果
+    const ev = { type: 'awaken' as const, tick: this.tick, unitId: ssrId, sourceId: owner.id, kind: aw.kind, name: aw.name, color: aw.color, x, y, points };
+    this.emit(ev);
+    const boom = (w: WarheadDef, weaponId: WeaponId, px: number, py: number, tankId?: number) => {
+      points.push({ x: px, y: py });
+      const kp: Projectile = { id: -(100000 + this.awakenSeq++), ownerId: owner.id, weaponId, generation: 1, x: px, y: py, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: w, alive: false };
+      this.resolveImpact(kp, tankId !== undefined ? { kind: 'tank', x: px, y: py, tankId } : { kind: 'terrain', x: px, y: py, prevX: px, prevY: py - 1 });
+    };
+    const status = (t: TankState, kind: 'vuln' | 'sleep' | 'snare', value: number) => this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind, value, x: t.x, y: t.y });
+    const hit = (t: TankState) => ({ x: t.x, y: t.y - (this.defOf(t).hitbox.h ?? 14) / 2 });
+    switch (aw.kind) {
+      case 'starfall': {
+        const ts = foes(340).slice(0, 5);
+        for (let i = 0; ts.length < 5 && i < 5; i++) ts.push(undefined as unknown as TankState);
+        ts.forEach((t, i) => {
+          if (t?.alive) boom(wh({ damage: 130, blastRadius: 30, craterRadius: 12 }), 'meteor', hit(t).x, hit(t).y, t.id);
+          else {
+            const g = ground(x + (i - 2) * 46 + this.rng.int(-10, 10));
+            boom(wh({ damage: 130, blastRadius: 30, craterRadius: 12 }), 'meteor', g.x, g.y);
+          }
+        });
+        break;
+      }
+      case 'moonArrows':
+        for (const t of foes(420).slice(0, 3)) if (t.alive) boom(wh({ damage: 150, blastRadius: 16, craterRadius: 4 }), 'moon_triple', hit(t).x, hit(t).y, t.id);
+        break;
+      case 'barrage':
+        for (const dx of [-70, 0, 70]) {
+          const g = ground(x + dx + this.rng.int(-12, 12));
+          boom(wh({ damage: 150, blastRadius: 44, craterRadius: 22 }), 'cannon', g.x, g.y);
+        }
+        break;
+      case 'abyssRift':
+        boom(wh({ damage: 120, blastRadius: 70, craterRadius: 48, pull: { radius: 220, strength: 170 } }), 'quake', x, y);
+        break;
+      case 'goldPlatform': {
+        boom(wh({ island: { w: 110, h: 10 } }), 'gold_flask', x, y + 4);
+        for (const t of foes(180)) {
+          t.vuln = Math.max(t.vuln ?? 0, 0.3);
+          status(t, 'vuln', 30);
+        }
+        break;
+      }
+      case 'stormBolts':
+        for (const t of foes().slice(0, 4)) if (t.alive) boom(wh({ damage: 170, blastRadius: 12 }), 'thunder', hit(t).x, hit(t).y, t.id);
+        break;
+      case 'moonBolts': {
+        const ts = this.chainTargets(owner, x, y, wh({ chain: { range: 320, damage: 160, count: 3 } }));
+        for (const t of ts) {
+          if (!t.alive) continue;
+          boom(wh({ damage: 160, blastRadius: 10 }), 'moon_thunder', hit(t).x, hit(t).y, t.id);
+          if (t.alive && !this.realtime) {
+            t.nextTime += 80;
+            status(t, 'snare', 80);
+          }
+        }
+        break;
+      }
+      case 'seraphLight':
+        boom(wh({ heal: { radius: 260, amount: 260 }, cleanse: true }), 'holy', x, y);
+        break;
+      case 'saintMiracle':
+        boom(wh({ heal: { radius: 5000, amount: 220 }, cleanse: true }), 'holy', x, y);
+        break;
+      case 'execute':
+        for (const t of foes(220)) {
+          if (!t.alive || this.defOf(t).boss || t.hp > t.maxHp * 0.3) continue;
+          points.push(hit(t));
+          const dmg = t.hp;
+          t.hp = 0;
+          t.stats.damageTaken += dmg;
+          owner.stats.damageDealt += dmg;
+          this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount: dmg, hitType: 'weak', x: t.x, y: t.y - 10, hpAfter: 0 });
+          this.onKill(owner);
+          this.destroy(t, 'hp');
+        }
+        break;
+      case 'crimsonSlash':
+        for (const t of this.tanks.filter((t) => t.alive && t.team !== owner.team && Math.abs(t.y - 8 - y) < 60 && Math.abs(t.x - x) < 280))
+          boom(wh({ damage: 170, blastRadius: 10 }), 'crimson_dash', hit(t).x, hit(t).y, t.id);
+        if (!points.length) points.push({ x, y });
+        break;
+      case 'petalSleep':
+        for (const t of foes(230)) {
+          if (this.defOf(t).boss || t.asleep) continue;
+          t.asleep = true;
+          status(t, 'sleep', 1);
+          points.push(hit(t));
+        }
+        break;
+      case 'timeStop':
+        if (!this.realtime) {
+          for (const t of foes()) {
+            t.nextTime += 110;
+            status(t, 'snare', 110);
+          }
+          for (const t of this.tanks) if (t.alive && t.team === owner.team && t.id !== owner.id) this.hasteAlly(t, owner, 60);
+        }
+        break;
+      case 'curseAll':
+        for (const t of foes()) {
+          t.vuln = Math.max(t.vuln ?? 0, 0.4);
+          status(t, 'vuln', 40);
+          points.push(hit(t));
+        }
+        break;
+      case 'dragonBreath': {
+        const dir = owner.facing;
+        for (const k of [1, 2, 3]) {
+          const g = ground(x + dir * k * 58);
+          boom(wh({ damage: 120, blastRadius: 34, craterRadius: 10 }), 'flame_wave', g.x, g.y);
+        }
+        const g = ground(x + dir * 116);
+        const z = { id: this.zoneSeq++, ownerId: owner.id, team: owner.team, kind: 'fire' as const, x: g.x, y: g.y, radius: 90, amount: 60, turnsLeft: 1 };
+        this.zones.push(z);
+        this.emit({ type: 'zone', tick: this.tick, id: z.id, ownerId: owner.id, kind: z.kind, x: z.x, y: z.y, radius: z.radius, turns: z.turnsLeft, state: 'placed' });
+        break;
+      }
     }
   }
 
