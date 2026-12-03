@@ -1450,6 +1450,69 @@ MONSTER_SHEETS = [
             'pick': {'idle': (0, [0, 1, 2]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 6, 7]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6, 7]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
         }],
     },
+    # 新しい敵6種（DECISIONS 163・164）。原画は半透明のもやを tools/sprites/clean_alpha.py で抜いたもの
+    {
+        'file': 'skeleton_warrior_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'skeleton_warrior', 'name': '骸骨戦士', 'target': {'h': 36},
+            'rows': [4, 6, 7, 7, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
+        'file': 'harpy_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'harpy', 'name': 'ハーピー', 'target': {'h': 31}, 'scale': 0.6,
+            'rows': [4, 6, 7, 8, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6, 7]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
+        'file': 'dark_elf_sniper_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'dark_elf_sniper', 'name': '闇エルフの狙撃手', 'target': {'h': 37}, 'scale': 0.6,
+            'rows': [4, 6, 7, 7, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
+        'file': 'troll_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'bands': [(11, 160), (177, 326), (335, 528), (529, 705), (724, 857), (868, 1012)],
+        'units': [{
+            'key': 'troll', 'name': 'トロル', 'target': {'h': 46}, 'scale': 0.6,
+            'rows': [4, 6, 8, 8, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6, 7]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6, 7]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
+        'file': 'goblin_shield_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'goblin_shield', 'name': 'ゴブリン盾兵', 'target': {'h': 29},
+            'rows': [3, 6, 7, 7, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
+        'file': 'wisp_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'bands': [(11, 163), (188, 334), (354, 504), (505, 679), (708, 847), (875, 1010)],
+        'units': [{
+            'key': 'wisp', 'name': '鬼火の精', 'target': {'h': 26}, 'scale': 0.65,
+            'rows': [4, 6, 7, 7, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
     # ガチャ限定キャラの詳しいシート（1体1枚・6行：待機｜移動｜構え｜発動｜被弾｜撃破）。erase＝キャラのいないエフェクトだけのコマを消す範囲 (x0, y0, x1, y1)
     {
         'file': 'flower_fairy_v2.png',
