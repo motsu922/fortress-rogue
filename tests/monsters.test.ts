@@ -8,17 +8,17 @@ import { poolOf } from '../src/meta/gacha';
 describe('monsters (enemy-only units)', () => {
   it('are never in the gacha pool or the party roster', () => {
     const ids = new Set(MONSTER_LIST.map((m) => m.id));
-    expect(ids.size).toBe(10);
+    expect(ids.size).toBe(16);
     for (const t of TANK_LIST) expect(ids.has(t.id)).toBe(false);
     for (const e of poolOf('tank')) expect(ids.has(e.id as never)).toBe(false);
   });
 
   it('cover the enemy roles: attackers and supports (heal/rally)', () => {
-    expect(ENEMY_ATTACKERS.map((m) => m.id).sort()).toEqual(['goblin_archer', 'goblin_bomber', 'necromancer', 'orc_warrior']);
+    expect(ENEMY_ATTACKERS.map((m) => m.id).sort()).toEqual(['dark_elf_sniper', 'goblin_archer', 'goblin_bomber', 'harpy', 'necromancer', 'orc_warrior', 'skeleton_warrior']);
     const supportWeapons = ENEMY_SUPPORTS.flatMap((m) => m.weapons);
     for (const w of ['repair', 'rally'] as const) expect(supportWeapons).toContain(w);
-    // イラストの無いモンスター（トロール・グリフィン）は廃止
-    expect(MONSTER_LIST.every((m) => !m.flying)).toBe(true);
+    // 飛ぶ魔物はハーピーと鬼火の精だけ（DECISIONS 163）
+    expect(MONSTER_LIST.filter((m) => m.flying).map((m) => m.id).sort()).toEqual(['harpy', 'wisp']);
     for (const m of MONSTER_LIST) {
       expect(m.weapons).toHaveLength(3);
       expect(m.weakPoints.length).toBeGreaterThan(0);

@@ -2808,6 +2808,342 @@
       "missing": [
         "aim"
       ]
+    },
+    "skeleton_warrior": {
+      "file": "orc_warrior.png",
+      "frameWidth": 144,
+      "frameHeight": 96,
+      "anchorY": 0.9792,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 3,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 6,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 7,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 3,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 8,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": [
+        "aim"
+      ],
+      "tint": 14209216,
+      "_temp": "仮の絵（orc_warrior の色違い）。DECISIONS 163"
+    },
+    "harpy": {
+      "file": "goblin_archer.png",
+      "frameWidth": 104,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 4,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 6,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 7,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 3,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": [
+        "aim"
+      ],
+      "tint": 13674751,
+      "_temp": "仮の絵（goblin_archer の色違い）。DECISIONS 163"
+    },
+    "dark_elf_sniper": {
+      "file": "necromancer.png",
+      "frameWidth": 104,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
+      "scale": 0.75,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 3,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 6,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 8,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 3,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 8,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": [
+        "aim"
+      ],
+      "tint": 9474264,
+      "_temp": "仮の絵（necromancer の色違い）。DECISIONS 163"
+    },
+    "troll": {
+      "file": "orc_chief.png",
+      "frameWidth": 128,
+      "frameHeight": 104,
+      "anchorY": 0.9808,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 4,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 4,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 7,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": [
+        "aim"
+      ],
+      "tint": 10008744,
+      "_temp": "仮の絵（orc_chief の色違い）。DECISIONS 163"
+    },
+    "goblin_shield": {
+      "file": "goblin_bomber.png",
+      "frameWidth": 128,
+      "frameHeight": 72,
+      "anchorY": 0.9722,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 4,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 6,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 7,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 3,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 8,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": [
+        "aim"
+      ],
+      "tint": 13676672,
+      "_temp": "仮の絵（goblin_bomber の色違い）。DECISIONS 163"
+    },
+    "wisp": {
+      "file": "goblin_shaman.png",
+      "frameWidth": 104,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 3,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 6,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 8,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 3,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 8,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": [
+        "aim"
+      ],
+      "tint": 8964351,
+      "_temp": "仮の絵（goblin_shaman の色違い）。DECISIONS 163"
     }
   },
   "skins": {},

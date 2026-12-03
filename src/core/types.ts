@@ -60,6 +60,8 @@ export interface UnitStats {
 }
 
 export interface TankState extends TankBody {
+  /** 不死（reviveOnce）を使った */
+  revivedOnce?: boolean;
   id: number;
   defId: TankId;
   pilotId?: PilotId;

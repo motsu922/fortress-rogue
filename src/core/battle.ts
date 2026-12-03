@@ -1734,6 +1734,15 @@ export class Battle {
 
   private destroy(t: TankState, cause: 'hp' | 'fall'): void {
     if (!t.alive) return;
+    // 不死（骸骨戦士）：1回だけ、HPで倒れても起き上がる（落下では起きない）
+    const ro = this.defOf(t).reviveOnce;
+    if (ro && cause === 'hp' && !t.revivedOnce) {
+      t.revivedOnce = true;
+      t.hp = Math.max(1, Math.round(t.maxHp * ro));
+      t.poison = undefined;
+      this.emit({ type: 'revive', tick: this.tick, unitId: t.id, sourceId: t.id, hp: t.hp, x: t.x, y: t.y });
+      return;
+    }
     t.alive = false;
     t.deathCause = cause;
     if (cause === 'fall') {

@@ -41,7 +41,7 @@ export type LimitedId =
   | 'abyss_summoner'
   | 'shadow_assassin';
 /** 敵専用のモンスター（ガチャ・編成には出ない） */
-export type MonsterId = 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'necromancer' | 'dragon' | 'cyclops' | 'golem' | 'hydra';
+export type MonsterId = 'skeleton_warrior' | 'harpy' | 'dark_elf_sniper' | 'troll' | 'goblin_shield' | 'wisp' | 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'necromancer' | 'dragon' | 'cyclops' | 'golem' | 'hydra';
 /** 役割の分類（HANGARの表示・敵編成の組み立てに使う） */
 export type RoleClass = 'attacker' | 'tank' | 'support' | 'air'
 export type Rarity = 'R' | 'SR' | 'SSR';
@@ -181,6 +181,8 @@ export interface TankDef {
   auraGuard?: { radius: number; mult: number };
   /** 自分の手番開始時にHPを最大HPの割合で回復 */
   regen?: number;
+  /** 不死：1回だけ、倒れても最大HPのこの割合で起き上がる（骸骨戦士。DECISIONS 163） */
+  reviveOnce?: number;
   /** 号令：自分の手番開始時、radius 内の味方に攻撃 attack 倍（1回の攻撃） */
   rallyAura?: { radius: number; attack: number };
   /** スタミナの最大値（剣士：特攻・刺突で使い、自分の手番の始めに満タンに戻る） */
@@ -1282,6 +1284,55 @@ const MONSTERS: TankDef[] = [
     barrel: { pivotX: 6, pivotY: -14, length: 13 },
     projectile: 'axe',
     weaponNames: { normal: '投げ斧', rally: '雄叫び', split: '斧の雨' },
+  }),
+  // ── 新しい魔物（DECISIONS 163）：絵が届くまでは既存の魔物の絵を色違いで使う（manifest.json の tint） ──
+  variant('vulcan', {
+    id: 'skeleton_warrior', monster: true, name: '骸骨戦士', nameEn: 'SKELETON WARRIOR', rarity: 'R', role: '不死',
+    description: '古戦場から起き上がった骸骨の戦士。錆びた剣を投げつける。一度倒しても、骨を鳴らして起き上がる。',
+    maxHp: 900, moveRange: 90, reviveOnce: 0.4, weapons: ['normal', 'double', 'snare'],
+    trait: { name: '不死', text: '1回だけ、倒れても HP 40% で起き上がる' },
+    barrelStyle: 'axe', hitbox: { w: 12, h: 24 }, weakPoints: head(-3, -24), barrel: { pivotX: 5, pivotY: -12, length: 12 }, projectile: 'blade',
+    weaponNames: { normal: '錆びた剣', double: '二連投げ', snare: '骨の鎖' },
+  }),
+  variant('storm', {
+    id: 'harpy', monster: true, name: 'ハーピー', nameEn: 'HARPY', rarity: 'R', role: '飛行',
+    description: '翼をもつ鳥の魔物。空を舞いながら鋭い羽根を降らせる。地形に関係なく飛び回る。',
+    maxHp: 820, moveRange: 170, flying: true, hoverHeight: 36, weapons: ['normal', 'split', 'snare'],
+    trait: { name: '飛行', text: '地形の上を飛び、落ちない' },
+    barrelStyle: 'bow', hitbox: { w: 14, h: 18 }, weakPoints: head(-3, -18), barrel: { pivotX: 4, pivotY: -9, length: 10 }, projectile: 'feather',
+    weaponNames: { normal: '羽根の矢', split: '羽根の雨', snare: '絡みつく羽根' },
+  }),
+  variant('phantom', {
+    id: 'dark_elf_sniper', monster: true, name: '闇エルフの狙撃手', nameEn: 'DARK ELF SNIPER', rarity: 'SR', role: '狙撃',
+    description: '闇に生きるエルフの射手。遠くからまっすぐな魔弾で狙い撃つ。高い所が好き。',
+    maxHp: 900, firepower: 1.08, moveRange: 110, weapons: ['bullet', 'rail', 'hex_bullet'],
+    trait: { name: '狙撃', text: '遠くからまっすぐな弾で狙う' },
+    hitbox: { w: 11, h: 22 }, weakPoints: head(-3, -22), barrel: { pivotX: 4, pivotY: -11, length: 13 }, projectile: 'bullet',
+    weaponNames: { bullet: '闇の魔弾', rail: '貫く闇', hex_bullet: '呪いの魔弾' },
+  }),
+  variant('vulcan', {
+    id: 'troll', monster: true, name: 'トロル', nameEn: 'TROLL', rarity: 'R', role: '巨体・再生', roleClass: 'tank',
+    description: '岩のような肌の大きなトロル。岩を投げつけ、傷はみるみる塞がる。のろいが打たれ強い。',
+    maxHp: 1550, firepower: 1.0, moveRange: 60, regen: 0.08, directTakenMult: 0.9, weapons: ['normal', 'quake', 'howitzer'],
+    trait: { name: '再生', text: '手番の始めに HP 8% 回復・直撃に強い' },
+    barrelStyle: 'axe', hitbox: { w: 20, h: 30 }, weakPoints: head(-2, -31), barrel: { pivotX: 7, pivotY: -15, length: 14 }, projectile: 'rock',
+    weaponNames: { normal: '投げ岩', quake: '地響き', howitzer: '大岩' },
+  }),
+  variant('guardian', {
+    id: 'goblin_shield', monster: true, name: 'ゴブリン盾兵', nameEn: 'GOBLIN SHIELDBEARER', rarity: 'R', role: '盾', roleClass: 'tank',
+    description: '大きな木の盾を構えたゴブリン。そばの仲間をかばい、盾の陰から石を投げる。',
+    maxHp: 1150, moveRange: 90, intercept: 120, auraGuard: { radius: 110, mult: 0.85 }, weapons: ['normal', 'guard', 'split'],
+    trait: { name: 'かばう', text: '盾を構えると、そばの仲間への攻撃を代わりに受ける・そばの仲間のダメージ -15%' },
+    barrelStyle: 'axe', hitbox: { w: 13, h: 19 }, weakPoints: head(-3, -19), barrel: { pivotX: 4, pivotY: -9, length: 10 }, projectile: 'rock',
+    weaponNames: { normal: '石つぶて', guard: '木の大盾', split: '石の雨' },
+  }),
+  variant('medic', {
+    id: 'wisp', monster: true, name: '鬼火の精', nameEn: 'WILL-O-WISP', rarity: 'SR', role: '呪い・支援', roleClass: 'support',
+    description: '青白い炎の精。ふわふわ飛びながら呪いの火を放ち、そばの魔物を奮い立たせる。',
+    maxHp: 760, moveRange: 150, flying: true, hoverHeight: 30, rallyAura: { radius: 150, attack: 1.15 }, weapons: ['normal', 'poison', 'repair'],
+    trait: { name: '鬼火の励まし', text: '手番の始めに、そばの仲間の攻撃 ×1.15' },
+    barrelStyle: 'totem', hitbox: { w: 12, h: 16 }, weakPoints: head(-3, -16), barrel: { pivotX: 4, pivotY: -8, length: 10 }, projectile: 'orb',
+    weaponNames: { normal: '鬼火', poison: '呪いの炎', repair: '魂の灯' },
   }),
 ];
 
