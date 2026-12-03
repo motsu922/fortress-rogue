@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ICON_IDS, iconKey } from '../data/icons';
-import { LINK_ICON_KINDS, linkIconKey } from '../data/links';
+import { LINK_ICON_KINDS, LINK_LOOK_IDS, linkIconKey, linkLookKey } from '../data/links';
 import { loadGearImages } from './gearIcon';
 import { registerBlendModes } from '../rendering/blend';
 import { effectLoads, projectileLoads, registerEffect, registerProjectile, registerSheet, sheetLoads } from '../rendering/spriteSheets';
@@ -21,6 +21,11 @@ export class BootScene extends Phaser.Scene {
     // 連鎖：頭の上の印と、効果ごとのアイコン
     this.load.image('link_mark', 'sprites/icons/link_mark.png');
     for (const k of LINK_ICON_KINDS) this.load.image(linkIconKey(k), `sprites/icons/icon_link_${k}.png`);
+    // 連鎖・変化（SR）の弾の絵。ドット絵ではないのでなめらかに縮める
+    for (const id of LINK_LOOK_IDS) this.load.image(linkLookKey(id), `chain/proj_${id}.png`);
+    this.load.on(Phaser.Loader.Events.FILE_COMPLETE, (key: string) => {
+      if (key.startsWith('chain_proj_') && this.textures.exists(key)) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
+    });
     loadGearImages(this);
     this.load.on('loaderror', () => {
       /* 素材なし：コード描画のドット絵を使う */

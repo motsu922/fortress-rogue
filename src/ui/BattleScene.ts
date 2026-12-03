@@ -9,7 +9,7 @@ import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/typ
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
 import { BOSS_STAGE, STAGES, getStage } from '../data/stages';
 import { bgmForStage } from '../data/bgm';
-import { LINK_STACK_POWER, LINK_TIER_COLOR, LINK_TIER_NAME, linkFor, linkShort } from '../data/links';
+import { LINK_STACK_POWER, LINK_TIER_COLOR, LINK_TIER_NAME, linkFor, linkLookKey, linkShort, lookOf } from '../data/links';
 import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS } from '../data/tanks';
 import { ENEMY_DAMAGE } from '../data/difficulty';
 import { unitById } from '../meta/collection';
@@ -72,7 +72,7 @@ export class BattleScene extends Phaser.Scene {
   private fxSprites: { img: Phaser.GameObjects.Image; t: number; fps: number; frames: number }[] = [];
   /** 置かれた爆薬樽の絵 */
   private kegViews = new Map<number, Phaser.GameObjects.Graphics>();
-  private projViews = new Map<number, { core: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; lx: number; ly: number }>();
+  private projViews = new Map<number, { core: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; lx: number; ly: number; look?: string }>();
   /** クリティカル／撃破時のズーム演出 */
   cinematic: { x: number; y: number; until: number; zoom: number } | null = null;
   private slowSpeed = 0.3;
@@ -958,6 +958,28 @@ export class BattleScene extends Phaser.Scene {
             this.effects.trail(p.x - (p.vx / sp) * back * grow + jx, p.y - (p.vy / sp) * back * grow + jy, p.vx, p.vy, k < 2 ? 0xffd060 : 0xff6a20, 0xff3000, false);
           }
           this.effects.streak(v.lx, v.ly, p.x, p.y, 0xff5010, 10 * grow, 0.35);
+        }
+        v.lx = p.x;
+        v.ly = p.y;
+        continue;
+      }
+      // 連鎖・変化（SR）：通り抜けた味方の弾の絵になる（光と軌跡もその色）
+      const look = lookOf(p.linkDefs);
+      if (look && this.textures.exists(linkLookKey(look.proj))) {
+        if (v.look !== look.proj) {
+          v.look = look.proj;
+          v.core.clearTint().setTexture(linkLookKey(look.proj)).setOrigin(0.5);
+          const h = p.generation ? 11 : 17;
+          v.core.setScale(h / v.core.height);
+          v.glow.setTint(look.color).setScale(p.generation ? 0.5 : 0.8);
+          if (p.generation === 0) this.effects.splitBurst(p.x, p.y, look.color);
+        }
+        if (look.spin) v.core.rotation += 0.18 * (p.vx < 0 ? -1 : 1);
+        else v.core.setRotation(Math.atan2(p.vy, p.vx));
+        v.glow.setPosition(p.x, p.y).setAlpha(0.8 + Math.random() * 0.2);
+        if (this.hitStop <= 0) {
+          this.effects.trail(p.x, p.y, p.vx, p.vy, look.color, look.color, p.generation > 0);
+          this.effects.streak(v.lx, v.ly, p.x, p.y, look.color, p.generation ? 2 : 3.5, 0.45);
         }
         v.lx = p.x;
         v.ly = p.y;

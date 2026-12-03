@@ -18,8 +18,27 @@ export interface LinkDef {
   kind: LinkKind;
   /** 強さ（種類ごとに意味が違う。power は倍率の上乗せ、blast は半径の上乗せ…） */
   value: number;
-  /** 複合効果：同時に乗るもう1つの効果（SSR の連鎖） */
+  /** 複合効果：同時に乗るもう1つの効果（SR・SSR の連鎖） */
   also?: { kind: LinkKind; value: number }[];
+  /** 見た目の変化（SR の「変化」から）：通り抜けた弾がこの絵（public/chain/proj_<proj>.png）になり、光と軌跡がこの色に。spin＝回りながら飛ぶ（丸い物） */
+  look?: LinkLook;
+}
+
+export interface LinkLook {
+  proj: string;
+  color: number;
+  spin?: boolean;
+}
+
+/** 弾の絵がある連鎖（SR の17体。tools/chain/cut_sr.py で切り出し）。テクスチャキー chain_proj_<id> */
+export const LINK_LOOK_IDS = ['vulcan_titan', 'phantom_mirage', 'crimson_sword', 'dragonblood', 'elf_archer', 'shadow_hunter', 'dusk_mage', 'frost_witch', 'smoke_alchemist', 'iron_gunner', 'cat_blades', 'sakura_miko', 'twilight_priest', 'powder_alchemist', 'quick_gunner', 'acrobat', 'shadow_guard'] as const;
+export const linkLookKey = (proj: string) => `chain_proj_${proj}`;
+
+/** 弾に乗った連鎖のうち、見た目を変えるもの（あとから乗ったほうが勝つ） */
+export function lookOf(defs: LinkDef[] | undefined): LinkLook | undefined {
+  if (!defs) return undefined;
+  for (let i = defs.length - 1; i >= 0; i--) if (defs[i].look) return defs[i].look;
+  return undefined;
 }
 
 /** 連鎖に含まれる効果をすべて（主の効果＋複合の効果） */
@@ -60,34 +79,38 @@ export const LINK_BY_BASE: Record<string, LinkDef> = {
 
 /** キャラ固有の連鎖（職業の連鎖より優先） */
 export const LINK_BY_ID: Record<string, LinkDef> = {
-  crimson_sword: { name: '紅蓮の付与', kind: 'fire', value: 70 },
-  dragonblood: { name: '竜血の猛り', kind: 'power', value: 0.4 },
+  crimson_sword: { name: '紅蓮の付与', kind: 'fire', value: 70, also: [{ kind: 'size', value: 6 }], look: { proj: 'crimson_sword', color: 0xff6a20 } },
+  dragonblood: { name: '竜血の猛り', kind: 'power', value: 0.4, also: [{ kind: 'size', value: 6 }], look: { proj: 'dragonblood', color: 0xff3a20 } },
   abyss_knight: { name: '深淵の巨弾', kind: 'size', value: 8, also: [{ kind: 'pull', value: 100 }] },
   seraph_knight: { name: '天翼の祝福', kind: 'heal', value: 110, also: [{ kind: 'power', value: 0.2 }] },
-  elf_archer: { name: '風の導き', kind: 'homing', value: 160 },
-  shadow_hunter: { name: '影縫い', kind: 'snare', value: 110 },
+  elf_archer: { name: '風の導き', kind: 'homing', value: 160, also: [{ kind: 'power', value: 0.15 }], look: { proj: 'elf_archer', color: 0x7ae070 } },
+  shadow_hunter: { name: '影縫い', kind: 'snare', value: 110, also: [{ kind: 'pierce', value: 1 }], look: { proj: 'shadow_hunter', color: 0xa060e0 } },
   storm_dragoon: { name: '蒼雷の導き', kind: 'chain', value: 120, also: [{ kind: 'pierce', value: 1 }] },
-  dusk_mage: { name: '宵闇の引力', kind: 'pull', value: 90 },
-  frost_witch: { name: '氷結の付与', kind: 'frost', value: 50 },
+  dusk_mage: { name: '宵闇の引力', kind: 'pull', value: 90, also: [{ kind: 'homing', value: 140 }], look: { proj: 'dusk_mage', color: 0xb060ff, spin: true } },
+  frost_witch: { name: '氷結の付与', kind: 'frost', value: 50, also: [{ kind: 'scatter', value: 3 }], look: { proj: 'frost_witch', color: 0x8ad8ff } },
   moon_witch: { name: '月雷の共鳴', kind: 'chain', value: 150, also: [{ kind: 'homing', value: 160 }] },
   star_princess: { name: '星の増幅', kind: 'blast', value: 20, also: [{ kind: 'scatter', value: 3 }] },
-  smoke_alchemist: { name: '猛毒の煙', kind: 'poison', value: 90 },
-  iron_gunner: { name: '徹甲の加工', kind: 'pierce', value: 2 },
-  cat_blades: { name: '猫の気まぐれ', kind: 'knockback', value: 160 },
+  smoke_alchemist: { name: '猛毒の煙', kind: 'poison', value: 90, also: [{ kind: 'size', value: 8 }], look: { proj: 'smoke_alchemist', color: 0x7ae050, spin: true } },
+  iron_gunner: { name: '徹甲の加工', kind: 'pierce', value: 2, also: [{ kind: 'power', value: 0.2 }], look: { proj: 'iron_gunner', color: 0xff7040 } },
+  cat_blades: { name: '猫の気まぐれ', kind: 'knockback', value: 160, also: [{ kind: 'homing', value: 140 }], look: { proj: 'cat_blades', color: 0xe8e0ff } },
   shadow_assassin: { name: '影の貫き', kind: 'pierce', value: 2, also: [{ kind: 'vuln', value: 0.3 }] },
   hood_sword: { name: '紅い執念', kind: 'drain', value: 0.3, also: [{ kind: 'power', value: 0.25 }] },
-  sakura_miko: { name: '桜の加護', kind: 'heal', value: 90 },
-  twilight_priest: { name: '黄昏の吸命', kind: 'drain', value: 0.5 },
+  sakura_miko: { name: '桜の加護', kind: 'heal', value: 90, also: [{ kind: 'scatter', value: 3 }], look: { proj: 'sakura_miko', color: 0xff9ac8, spin: true } },
+  twilight_priest: { name: '黄昏の吸命', kind: 'drain', value: 0.5, also: [{ kind: 'homing', value: 140 }], look: { proj: 'twilight_priest', color: 0xffa060, spin: true } },
   flower_fairy: { name: '花粉の香り', kind: 'snare', value: 90, also: [{ kind: 'poison', value: 50 }] },
   moon_huntress: { name: '月光の導き', kind: 'homing', value: 200, also: [{ kind: 'vuln', value: 0.3 }] },
-  powder_alchemist: { name: '火薬の詰め足し', kind: 'blast', value: 24 },
+  powder_alchemist: { name: '火薬の詰め足し', kind: 'blast', value: 24, also: [{ kind: 'size', value: 6 }], look: { proj: 'powder_alchemist', color: 0xffb040, spin: true } },
   time_alchemist: { name: '時の遅滞', kind: 'snare', value: 120, also: [{ kind: 'blast', value: 14 }] },
   gold_alchemist: { name: '黄金の大玉', kind: 'size', value: 10, also: [{ kind: 'power', value: 0.2 }] },
-  quick_gunner: { name: '早撃ちの散弾', kind: 'scatter', value: 3 },
+  quick_gunner: { name: '早撃ちの散弾', kind: 'scatter', value: 3, also: [{ kind: 'power', value: 0.15 }], look: { proj: 'quick_gunner', color: 0xff70c0 } },
   magic_marksman: { name: '呪いの刻印', kind: 'vuln', value: 0.45, also: [{ kind: 'homing', value: 160 }] },
   cannon_princess: { name: '砲術の心得', kind: 'blast', value: 20, also: [{ kind: 'knockback', value: 140 }] },
-  acrobat: { name: '軽業の分身弾', kind: 'scatter', value: 3 },
+  acrobat: { name: '軽業の分身弾', kind: 'scatter', value: 3, also: [{ kind: 'knockback', value: 120 }], look: { proj: 'acrobat', color: 0xffd040, spin: true } },
   saint: { name: '聖女の癒やし', kind: 'heal', value: 140, also: [{ kind: 'drain', value: 0.3 }] },
+  // SR の「変化」（DECISIONS 159）：もとの効果＋弾の動き＋見た目。職業そのものの SR（錬金術師・銃士）と影盾の騎士もここ
+  vulcan_titan: { name: '毒瓶の破裂', kind: 'poison', value: 60, also: [{ kind: 'scatter', value: 2 }], look: { proj: 'vulcan_titan', color: 0x7ae050, spin: true } },
+  phantom_mirage: { name: '弱点の見極め', kind: 'vuln', value: 0.3, also: [{ kind: 'pierce', value: 1 }], look: { proj: 'phantom_mirage', color: 0x8ac8ff } },
+  shadow_guard: { name: '影盾の加護', kind: 'power', value: 0.3, also: [{ kind: 'pierce', value: 1 }], look: { proj: 'shadow_guard', color: 0xb070ff, spin: true } },
   abyss_summoner: { name: '冥竜の咆哮', kind: 'blast', value: 20, also: [{ kind: 'chain', value: 120 }] },
 };
 

@@ -116,7 +116,8 @@ describe('連鎖（味方の弾が体を通り抜けると、その味方の効�
       expect(tr.links.length).toBe(1);
       expect(tr.paths.length).toBe(3);
       expect(tr.impacts.length).toBe(3);
-      for (const im of tr.impacts) expect(im.warhead.damage).toBe(Math.round(WEAPONS.bullet.warhead.damage * 0.6));
+      // リリィ（SR）の連鎖は散弾＋威力+15%（DECISIONS 159）
+      for (const im of tr.impacts) expect(im.warhead.damage).toBe(Math.round(Math.round(WEAPONS.bullet.warhead.damage * 0.6) * 1.15));
     });
 
     it('貫通：敵を貫いて飛び続ける（貫いた敵には 0.85 倍の直撃）', async () => {
@@ -157,13 +158,14 @@ describe('連鎖（味方の弾が体を通り抜けると、その味方の効�
     });
   });
 
-  it('SSR の連鎖は2つの効果の組み合わせ（説明も「＋」でつながる）。SR・R は1つ', async () => {
+  it('SSR・SR の連鎖は2つの効果の組み合わせ（説明も「＋」でつながる）。R は1つ。SR は弾の見た目も変わる', async () => {
     const { linkParts, linkText } = await import('../src/data/links');
     for (const t of Object.values(TANKS)) {
       if (!t.epithet) continue;
       const l = linkFor(t.id, t.base)!;
-      expect(linkParts(l).length, t.id).toBe(t.rarity === 'SSR' ? 2 : 1);
-      if (t.rarity === 'SSR') expect(linkText(l)).toContain('＋');
+      expect(linkParts(l).length, t.id).toBe(t.rarity === 'R' ? 1 : 2);
+      if (t.rarity !== 'R') expect(linkText(l)).toContain('＋');
+      if (t.rarity === 'SR') expect(l.look, t.id).toBeTruthy();
     }
     // 複合効果は弾に全部乗る：ルナリア＝追尾＋脆弱
     const { applyLinkToProjectile } = await import('../src/physics/projectile');
