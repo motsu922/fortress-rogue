@@ -35,6 +35,27 @@ const GROUND = 600;
 const CHEST_X = 1040;
 const THROWER_X = 230;
 const PILLAR_COLOR: Record<Rarity, number> = { R: 0x6ab0ff, SR: 0xd77bff, SSR: 0xffd84d };
+const RKEY: Record<Rarity, string> = { R: 'r', SR: 'sr', SSR: 'ssr' };
+
+/** 演出の画像（docs/ART_PROMPTS_SUMMON.md。tools/summon/cut_summon.py で public/summon/ に切り出す）。無ければコードで描いた仮の絵 */
+const ART = {
+  sheets: [
+    { key: 'summon_chest_normal', file: 'chest_normal.png', w: 204, h: 182 },
+    { key: 'summon_chest_ssr', file: 'chest_ssr.png', w: 210, h: 182 },
+    { key: 'summon_meteor', file: 'meteor.png', w: 155, h: 127 },
+    { key: 'summon_particles', file: 'particles.png', w: 87, h: 90 },
+  ],
+  images: [
+    ['summon_crystal_r', 'crystal_r.png'],
+    ['summon_crystal_sr', 'crystal_sr.png'],
+    ['summon_crystal_ssr', 'crystal_ssr.png'],
+    ['summon_logo_ssr', 'logo_ssr.png'],
+    ['summon_badge_new', 'badge_new.png'],
+    ['summon_bg_r', 'bg_r.webp'],
+    ['summon_bg_sr', 'bg_sr.webp'],
+    ['summon_bg_ssr', 'bg_ssr.webp'],
+  ],
+} as const;
 
 /** 戦場の上のドット絵キャラ（スプライトシートのコマを時間で送る） */
 class Puppet {
@@ -114,9 +135,18 @@ export class SummonScene extends Phaser.Scene {
   /** 始めた時刻（テスト用） */
   startedAt = 0;
 
+  preload() {
+    for (const sh of ART.sheets) if (!this.textures.exists(sh.key)) this.load.spritesheet(sh.key, `summon/${sh.file}`, { frameWidth: sh.w, frameHeight: sh.h });
+    for (const [key, file] of ART.images) if (!this.textures.exists(key)) this.load.image(key, `summon/${file}`);
+    // 読めなくても演出は続ける（コードで描いた仮の絵になる）
+    this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, () => undefined);
+  }
+
   create() {
     (window as unknown as { __summon?: SummonScene }).__summon = this;
     this.startedAt = this.time.now;
+    // 演出の画像はドット絵ではないので、なめらかに縮める（ゲーム全体は pixelArt）
+    for (const k of [...ART.sheets.map((x) => x.key), ...ART.images.map((x) => x[0])]) if (this.textures.exists(k)) this.textures.get(k).setFilter(Phaser.Textures.FilterMode.LINEAR);
     const themes: BackgroundThemeId[] = ['sunsetCanyon', 'skyRuins', 'twilightHighland'];
     services.bg?.setTheme(themes[Math.floor(Math.random() * themes.length)]);
     this.fx = new Effects(this, 900);
@@ -180,8 +210,44 @@ export class SummonScene extends Phaser.Scene {
     g.strokePath();
   }
 
-  /** 宝箱（SSR は金と宝石の豪華な箱） */
+  /** 宝箱（SSR は金と宝石の豪華な箱）。画像があれば4コマ（閉じる→少し開く→全開→開いたまま） */
   private makeChest(rich: boolean) {
+    const key = rich ? 'summon_chest_ssr' : 'summon_chest_normal';
+    if (!this.textures.exists(key)) {
+      const d = this.makeChestDrawn(rich);
+      return { c: d.c, inner: d.inner, w: d.w, h: d.h, openLid: () => void this.tweens.add({ targets: d.lid, rotation: 1.5, duration: 260, ease: 'Back.out' }) };
+    }
+    const s = rich ? 1.2 : 1;
+    const c = this.add.container(CHEST_X, GROUND + 6).setDepth(18);
+    const shadow = this.add.ellipse(0, 0, 200 * s, 26, 0x000000, 0.35);
+    const img = this.add.image(0, 4, key, 0).setOrigin(0.5, 1).setScale(s);
+    const w = 200 * s;
+    const h = 120 * s;
+    const inner = this.add.image(0, -h * 0.75, FX_ATLAS, 'fx_glow').setTint(PILLAR_COLOR[this.best]).setBlendMode(blend.glow).setScale(1.5 * s, 0.6 * s).setAlpha(0);
+    c.add([shadow, img, inner]);
+    img.setName('summon-chest');
+    if (rich) this.chestAura(w, h);
+    const openLid = () => {
+      img.setFrame(1);
+      this.time.delayedCall(110, () => img.active && img.setFrame(2));
+      this.time.delayedCall(1100, () => img.active && img.setFrame(3));
+    };
+    return { c, inner, w, h, openLid };
+  }
+
+  /** 金の箱：うしろの後光ときらめき */
+  private chestAura(w: number, h: number) {
+    const aura = this.add.image(CHEST_X, GROUND - h / 2, FX_ATLAS, 'fx_glow').setTint(0xffd84d).setBlendMode(blend.glow).setScale(3.2).setAlpha(0.5).setDepth(17);
+    this.tweens.add({ targets: aura, alpha: 0.85, scale: 3.6, duration: 600, yoyo: true, repeat: -1 });
+    this.time.addEvent({
+      delay: 120,
+      loop: true,
+      callback: () => this.fx.emit({ tex: 'fx_shell', x: CHEST_X + (Math.random() - 0.5) * w, y: GROUND - Math.random() * h * 1.4, vy: -30, life: 0.8, scale: [0.6, 0], alpha: [1, 0], color: 0xfff0b0, additive: true, depth: 40 }),
+    });
+  }
+
+  /** 画像が無いときの、コードで描いた宝箱 */
+  private makeChestDrawn(rich: boolean) {
     const s = rich ? 1.25 : 1;
     const w = 150 * s;
     const h = 86 * s;
@@ -259,7 +325,7 @@ export class SummonScene extends Phaser.Scene {
       opened = true;
       this.tweens.killTweensOf(chest.c);
       chest.c.setAngle(0);
-      this.tweens.add({ targets: chest.lid, rotation: 1.5, duration: 260, ease: 'Back.out' });
+      chest.openLid();
       this.tweens.add({ targets: chest.inner, alpha: 1, duration: 200 });
       const col = PILLAR_COLOR[this.best];
       this.fx.explosion(CHEST_X, GROUND - chest.h, this.best === 'SSR' ? 110 : 70, col, [], 0);
@@ -391,20 +457,37 @@ export class SummonScene extends Phaser.Scene {
       o.displayHeight = 4;
       this.tweens.add({ targets: o, displayHeight: full, duration: 380, ease: 'Cubic.out' });
     }
-    this.tweens.add({ targets: [outer, halo], alpha: { from: 0.9, to: 0.4 }, duration: 900 - tier * 200, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    this.tweens.add({ targets: [outer, halo], alpha: { from: 0.95, to: tier === 2 ? 0.7 : 0.4 }, duration: 900 - tier * 200, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    const extra: Phaser.GameObjects.Image[] = [];
+    if (tier === 2) {
+      // SSR：色の芯を足して金色をはっきり
+      const tint = this.add.image(x, y, key).setOrigin(0.5, 1).setDisplaySize(44, h).setTint(color).setBlendMode(blend.glow).setDepth(22);
+      const full = tint.displayHeight;
+      tint.displayHeight = 4;
+      this.tweens.add({ targets: tint, displayHeight: full, duration: 380, ease: 'Cubic.out' });
+      extra.push(tint);
+    }
     this.fx.emit({ tex: 'fx_ring', x, y: y - 6, life: 0.6, scale: [0.1, 0.9 + tier * 0.5], alpha: [1, 0], color, additive: true, depth: 24 });
     if (tier === 2) {
       this.fx.perfect(x, y - 80);
       this.cameras.main.shake(300, 0.008);
     }
     audio.drop(tier);
-    return [halo, outer, core, pool];
+    return [halo, outer, core, pool, ...extra];
   }
 
   /** 光の柱の根元に浮かぶ結晶 */
   private makeCrystal(rarity: Rarity) {
     const col = PILLAR_COLOR[rarity];
     const c = this.add.container(0, 0);
+    const key = `summon_crystal_${RKEY[rarity]}`;
+    if (this.textures.exists(key)) {
+      const glow = this.add.image(0, 0, FX_ATLAS, 'fx_glow').setTint(col).setBlendMode(blend.glow).setScale(rarity === 'SSR' ? 1.5 : 1);
+      const img = this.add.image(0, 0, key);
+      img.setScale((rarity === 'SSR' ? 92 : rarity === 'SR' ? 70 : 58) / img.height);
+      c.add([glow, img]);
+      return c;
+    }
     const glow = this.add.image(0, 0, FX_ATLAS, 'fx_glow').setTint(col).setBlendMode(blend.glow).setScale(rarity === 'SSR' ? 1.3 : 0.9);
     const g = this.add.graphics();
     const s = rarity === 'SSR' ? 1.4 : rarity === 'SR' ? 1.15 : 1;
@@ -458,7 +541,10 @@ export class SummonScene extends Phaser.Scene {
     const dim = this.add.rectangle(640, 360, 1280, 720, 0x0a0604, 0).setOrigin(0.5);
     const rays = this.rays(0xffd84d, 0.35);
     rays.setAlpha(0);
-    const big = textPX(this, 640, 330, 'SSR', 150, RARITY_COLOR.SSR).setOrigin(0.5).setStroke('#3a1a00', 14).setScale(4).setAlpha(0);
+    const bigArt: Phaser.GameObjects.Image | Phaser.GameObjects.Text = this.textures.exists('summon_logo_ssr')
+      ? this.add.image(0, 0, 'summon_logo_ssr').setScale(1.6)
+      : textPX(this, 0, 0, 'SSR', 150, RARITY_COLOR.SSR).setOrigin(0.5).setStroke('#3a1a00', 14);
+    const big = this.add.container(640, 330, [bigArt]).setScale(4).setAlpha(0);
     o.add([dim, rays, big]);
     this.tweens.add({ targets: dim, fillAlpha: 0.85, duration: 300 });
     this.tweens.add({ targets: rays, alpha: 1, duration: 400 });
@@ -511,7 +597,17 @@ export class SummonScene extends Phaser.Scene {
     o.setName('summon-card');
     this.card = o;
     o.add(this.add.rectangle(640, 360, 1280, 720, 0x0a0608, 0.88));
-    o.add(this.rays(PILLAR_COLOR[r.rarity], ssr ? 0.28 : 0.12));
+    // 下に魔法陣の背景（画像があれば）。上の端は暗く溶かす
+    const bgKey = `summon_bg_${RKEY[r.rarity]}`;
+    if (this.textures.exists(bgKey)) {
+      const bg = this.add.image(640, 720, bgKey).setOrigin(0.5, 1);
+      bg.setScale(1280 / bg.width);
+      const fade = this.add.graphics();
+      fade.fillGradientStyle(0x0a0608, 0x0a0608, 0x0a0608, 0x0a0608, 1, 1, 0, 0);
+      fade.fillRect(0, 720 - bg.displayHeight - 2, 1280, 110);
+      o.add([bg, fade]);
+    }
+    o.add(this.rays(PILLAR_COLOR[r.rarity], ssr ? 0.22 : 0.07));
     const isTank = r.banner === 'tank';
     const t = isTank ? TANKS[r.id as TankId] : null;
     const name = t ? t.name : PILOTS[r.id as PilotId].name;
@@ -530,7 +626,10 @@ export class SummonScene extends Phaser.Scene {
     } else if (!t) o.add(gearIcon(this, 400, 360, r.id, 300, r.rarity));
     // 右：レアリティ・名前・説明
     const rx = 760;
-    const rar = textPX(this, rx, 120, r.rarity, ssr ? 84 : 64, col).setOrigin(0, 0.5).setStroke('#1a0e06', 8);
+    const rar: Phaser.GameObjects.Image | Phaser.GameObjects.Text =
+      ssr && this.textures.exists('summon_logo_ssr')
+        ? this.add.image(rx, 120, 'summon_logo_ssr').setOrigin(0, 0.5).setScale(0.62)
+        : textPX(this, rx, 120, r.rarity, ssr ? 84 : 64, col).setOrigin(0, 0.5).setStroke('#1a0e06', 8);
     o.add(rar);
     if (ssr) this.tweens.add({ targets: rar, scale: 1.08, duration: 500, yoyo: true, repeat: -1 });
     if (t?.epithet) o.add(textJP(this, rx, 192, t.epithet, 24, COLORS.text).setStroke('#1a0e06', 5));
@@ -541,9 +640,13 @@ export class SummonScene extends Phaser.Scene {
       o.add(textJP(this, rx, 376, t.description, 19, COLORS.text, { wordWrap: { width: 470, useAdvancedWrap: true }, lineSpacing: 4 }).setStroke('#1a0e06', 3));
     }
     const tag = r.isNew ? 'NEW!' : r.owned !== undefined ? `${r.owned}体目（融合で覚醒）` : r.refund ? `+${r.refund} 金貨` : '';
-    if (tag) {
+    if (r.isNew && this.textures.exists('summon_badge_new')) {
+      const badge = this.add.image(rx + rar.displayWidth + 20, 120, 'summon_badge_new').setOrigin(0, 0.5).setScale(0.55).setName('summon-new');
+      o.add(badge);
+      this.tweens.add({ targets: badge, scale: 0.6, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    } else if (tag) {
       const tt = (r.isNew ? textPX : textJP)(this, rx, 100, tag, r.isNew ? 30 : 22, r.isNew ? COLORS.yellow : COLORS.green).setOrigin(0, 0.5).setStroke('#1a0e06', 5);
-      tt.setPosition(rx + rar.width + 24, 120);
+      tt.setPosition(rx + rar.displayWidth + 24, 120);
       o.add(tt);
     }
     // 右下：ドット絵（2.5頭身）が台の上で動く
@@ -614,7 +717,8 @@ export class SummonScene extends Phaser.Scene {
       for (let k = 0; k < 9; k++) {
         this.time.delayedCall(250 + k * 260, () => {
           const sx = 700 + Math.random() * 700;
-          const m = this.add.image(sx, -30, FX_ATLAS, 'fx_core').setTint(0xffb060).setBlendMode(blend.glow).setScale(0.7).setDepth(6);
+          const art = this.textures.exists('summon_meteor');
+          const m = art ? this.add.image(sx, -30, 'summon_meteor', 0).setScale(0.55 + Math.random() * 0.3).setDepth(6) : this.add.image(sx, -30, FX_ATLAS, 'fx_core').setTint(0xffb060).setBlendMode(blend.glow).setScale(0.7).setDepth(6);
           const ex = sx - 500 - Math.random() * 200;
           const ey = 380 + Math.random() * 120;
           this.tweens.add({
@@ -623,7 +727,10 @@ export class SummonScene extends Phaser.Scene {
             y: ey,
             duration: 700,
             ease: 'Quad.in',
-            onUpdate: () => this.fx.emit({ tex: 'fx_shell', x: m.x, y: m.y, life: 0.5, scale: [1, 0.2], alpha: [0.9, 0], color: [0xffffff, 0xff8040], additive: true, depth: 6 }),
+            onUpdate: (tw: Phaser.Tweens.Tween) => {
+              if (art) m.setFrame(Math.min(7, Math.floor(tw.progress * 8)));
+              else this.fx.emit({ tex: 'fx_shell', x: m.x, y: m.y, life: 0.5, scale: [1, 0.2], alpha: [0.9, 0], color: [0xffffff, 0xff8040], additive: true, depth: 6 });
+            },
             onComplete: () => {
               m.destroy();
               this.fx.explosion(ex, ey, 30, 0xffa040, [], 0);
@@ -668,10 +775,37 @@ export class SummonScene extends Phaser.Scene {
         });
       }
     } else if (ev === 'petals') {
-      this.time.addEvent({ delay: 30, repeat: 120, callback: () => this.fx.emit({ tex: 'fx_shell', x: -20, y: 100 + Math.random() * 500, vx: 260 + Math.random() * 200, vy: (Math.random() - 0.5) * 80, life: 4, scale: [1.6, 1.1], alpha: [1, 0.3], color: [0xffc0d8, 0xff80b0], depth: 8, rot: Math.random() * 6, rotV: 4 }) });
+      if (this.textures.exists('summon_particles')) this.drift('petals');
+      else this.time.addEvent({ delay: 30, repeat: 120, callback: () => this.fx.emit({ tex: 'fx_shell', x: -20, y: 100 + Math.random() * 500, vx: 260 + Math.random() * 200, vy: (Math.random() - 0.5) * 80, life: 4, scale: [1.6, 1.1], alpha: [1, 0.3], color: [0xffc0d8, 0xff80b0], depth: 8, rot: Math.random() * 6, rotV: 4 }) });
     } else if (ev === 'goldrain') {
       night(0.3);
-      this.time.addEvent({ delay: 25, repeat: 140, callback: () => this.fx.emit({ tex: 'fx_shell', x: Math.random() * 1280, y: -20, vy: 260 + Math.random() * 200, vx: (Math.random() - 0.5) * 40, life: 3, scale: [1.5, 1.1], alpha: [1, 0.4], color: [0xfff0a0, 0xffc020], additive: true, depth: 8, rotV: 8 }) });
+      if (this.textures.exists('summon_particles')) this.drift('coins');
+      else this.time.addEvent({ delay: 25, repeat: 140, callback: () => this.fx.emit({ tex: 'fx_shell', x: Math.random() * 1280, y: -20, vy: 260 + Math.random() * 200, vx: (Math.random() - 0.5) * 40, life: 3, scale: [1.5, 1.1], alpha: [1, 0.4], color: [0xfff0a0, 0xffc020], additive: true, depth: 8, rotV: 8 }) });
+    }
+  }
+
+  /** 桜の花びら（左から舞う）・金貨（上から回りながら降る）。小物シートの 0〜3＝花びら、4〜7＝金貨の回転 */
+  private drift(kind: 'petals' | 'coins') {
+    const n = kind === 'petals' ? 90 : 110;
+    for (let k = 0; k < n; k++) {
+      this.time.delayedCall(k * 30, () => {
+        const petal = kind === 'petals';
+        const img = this.add.image(petal ? -30 : Math.random() * 1280, petal ? 60 + Math.random() * 520 : -30, 'summon_particles', petal ? k % 4 : 4).setDepth(8);
+        img.setScale(petal ? 0.32 + Math.random() * 0.2 : 0.3 + Math.random() * 0.15).setRotation(Math.random() * 6);
+        const life = petal ? 2600 + Math.random() * 1400 : 1800 + Math.random() * 900;
+        this.tweens.add({
+          targets: img,
+          x: petal ? 1320 : img.x + (Math.random() - 0.5) * 120,
+          y: petal ? img.y + (Math.random() - 0.3) * 260 : 760,
+          rotation: img.rotation + (petal ? 4 : 0),
+          duration: life,
+          ease: petal ? 'Sine.inOut' : 'Quad.in',
+          onUpdate: (tw: Phaser.Tweens.Tween) => {
+            if (!petal) img.setFrame(4 + (Math.floor(tw.elapsed / 90 + k) % 4));
+          },
+          onComplete: () => img.destroy(),
+        });
+      });
     }
   }
 }
