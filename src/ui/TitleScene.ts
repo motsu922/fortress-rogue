@@ -8,8 +8,13 @@ import { sheetFor } from '../rendering/spriteSheets';
 import { services } from './services';
 import { COLORS, NeonButton, textJP, textPX, fadeIn } from './widgets';
 
-/** メニューの1段目の高さ（ロゴの下） */
-const MENU_Y = 316;
+/** メニュー（右の列）：1段目の高さ・段の間隔・列の中心と幅。ロゴは左（DECISIONS 173） */
+const MENU_Y = 196;
+const MENU_STEP = 66;
+const MENU_X = 880;
+const MENU_W = 380;
+/** ロゴ（左）：中心と幅 */
+const LOGO = { x: 352, y: 246, w: 640 };
 
 export class TitleScene extends Phaser.Scene {
   constructor() {
@@ -18,26 +23,25 @@ export class TitleScene extends Phaser.Scene {
 
   create() {
     fadeIn(this);
-    services.bg?.setTheme('sunsetCanyon');
-    const cx = 640;
+    services.bg?.setTheme('dayMeadow');
     // 下半分に夕暮れの影（メニューを読みやすく）
     const veil = this.add.graphics();
-    veil.fillGradientStyle(0x1a0e06, 0x1a0e06, 0x1a0e06, 0x1a0e06, 0.0, 0.0, 0.6, 0.6);
-    veil.fillRect(0, 300, 1280, 420);
+    veil.fillGradientStyle(0x10204a, 0x10204a, 0x10204a, 0x10204a, 0.0, 0.0, 0.45, 0.45);
+    veil.fillRect(0, 420, 1280, 300);
 
     // タイトルロゴ（アーチクロニクル。public/ui/title_logo.webp）。読み込み前・失敗時は文字で代わりに出す
-    const fallback = textJP(this, cx, 128, 'アーチクロニクル', 76, 0xffe08a).setOrigin(0.5).setStroke('#1a2a5a', 14);
+    const fallback = textJP(this, LOGO.x, LOGO.y, 'アーチクロニクル', 64, 0x1a2a6a).setOrigin(0.5).setStroke('#ffffff', 12);
     const showLogo = () => {
       if (!this.sys.isActive() || !this.textures.exists('title_logo')) return;
       fallback.destroy();
       const tex = this.textures.get('title_logo');
       tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
-      const logo = this.add.image(cx, 128, 'title_logo');
-      logo.setScale(660 / logo.width).setAlpha(0);
+      const logo = this.add.image(LOGO.x, LOGO.y, 'title_logo');
+      logo.setScale(LOGO.w / logo.width).setAlpha(0);
       this.tweens.add({ targets: logo, alpha: 1, duration: 500, ease: 'Quad.out' });
       // ゆっくり光る
-      const shine = this.add.image(cx, 128, 'title_logo').setScale(logo.scale).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
-      this.tweens.add({ targets: shine, alpha: { from: 0, to: 0.22 }, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 600 });
+      const shine = this.add.image(LOGO.x, LOGO.y, 'title_logo').setScale(logo.scale).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+      this.tweens.add({ targets: shine, alpha: { from: 0, to: 0.12 }, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 600 });
     };
     if (this.textures.exists('title_logo')) showLogo();
     else {
@@ -45,7 +49,7 @@ export class TitleScene extends Phaser.Scene {
       this.load.once('complete', showLogo);
       this.load.start();
     }
-    textJP(this, cx, 262, '〜 弓と魔法で魔物を討つ、ターン制の冒険譚 〜', 20, COLORS.text).setOrigin(0.5).setStroke('#1a0e06', 6);
+    textJP(this, LOGO.x, LOGO.y + 214, '〜 弓と魔法で魔物を討つ、ターン制の冒険譚 〜', 19, 0xffffff).setOrigin(0.5).setStroke('#10204a', 6);
 
     // 冒険者（左）とモンスター（右）がにらみ合う
     const lineup: [TankId, number, number, boolean][] = [
@@ -83,8 +87,8 @@ export class TitleScene extends Phaser.Scene {
     ];
     const accents = [0xd060ff, COLORS.cyan, COLORS.yellow, 0xffd84d, COLORS.magenta];
     items.forEach(([label, sub, fn], i) => {
-      new NeonButton(this, cx, MENU_Y + i * 64, {
-        w: 400,
+      new NeonButton(this, MENU_X, MENU_Y + i * MENU_STEP, {
+        w: MENU_W,
         h: 60,
         label,
         sub,
@@ -99,21 +103,24 @@ export class TitleScene extends Phaser.Scene {
     });
     // はじめての人への道しるべ：最初は遠征、まだ召喚していなければ召喚
     const badge = (i: number, text: string) => {
-      const y = MENU_Y + i * 64;
-      const b = this.add.container(cx + 300, y);
+      const y = MENU_Y + i * MENU_STEP;
+      const t0 = textJP(this, 0, 0, text, 17, 0x2a1606);
+      const off = MENU_W / 2 + t0.width / 2 + 34;
+      t0.destroy();
+      const b = this.add.container(MENU_X + off, y);
       const t = textJP(this, 0, 0, text, 17, 0x2a1606).setOrigin(0.5);
       const g = this.add.graphics();
       g.fillStyle(0xffd84d, 1);
       g.fillRoundedRect(-t.width / 2 - 14, -17, t.width + 28, 34, 10);
       g.fillTriangle(-t.width / 2 - 14, -8, -t.width / 2 - 28, 0, -t.width / 2 - 14, 8);
       b.add([g, t]);
-      this.tweens.add({ targets: b, x: cx + 292, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      this.tweens.add({ targets: b, x: MENU_X + off - 8, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     };
     if (save.battlesWon === 0 && !save.run) badge(0, 'はじめはここから！');
     if (save.totalPulls === 0 && save.battlesWon > 0) badge(3, '仲間を呼ぼう');
     textJP(this, 1270, 712, 'Phase 1 試作版 v0.3', 13, COLORS.dim).setOrigin(1, 1);
-    textPX(this, 1262, 18, `${save.coins}`, 18, COLORS.yellow).setOrigin(1, 0);
-    textJP(this, 1262, 48, '所持金貨', 15, COLORS.dim).setOrigin(1, 0);
+    textPX(this, 1262, 18, `${save.coins}`, 18, COLORS.yellow).setOrigin(1, 0).setStroke('#10204a', 5);
+    textJP(this, 1262, 48, '所持金貨', 15, 0xffffff).setOrigin(1, 0).setStroke('#10204a', 4);
     textJP(this, 10, 712, '右下のスキルパッドを引いて離すと放つ・画面スワイプで視点 ／ PC: ←→歩く ↑↓角度 Q/E強さ 1-3わざ Space放つ', 15, COLORS.dim).setOrigin(0, 1);
 
     this.input.once('pointerdown', () => {
