@@ -12,7 +12,7 @@ import { bgmForStage } from '../data/bgm';
 import { LINK_STACK_POWER, LINK_TIER_COLOR, LINK_TIER_NAME, awakenText, linkFor, linkLookKey, linkShort, lookOf } from '../data/links';
 import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS, TANKS, weaponLabel } from '../data/tanks';
 import { ENEMY_DAMAGE } from '../data/difficulty';
-import { unitById } from '../meta/collection';
+import { initialStars, unitById } from '../meta/collection';
 import { save } from '../meta/store';
 import { DROP_COLOR, rollDrop } from '../meta/drops';
 import type { GearDrop } from '../meta/drops';
@@ -48,8 +48,8 @@ const HUD_TOP = 64;
 /** デバッグ/自動テスト用：?auto=1 でプレイヤーもAI操作, ?speed=N で実行速度N倍 */
 const PARAMS = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
 const AUTO_PLAYER = PARAMS.get('auto') === '1';
-/** 確認用：?enemies=troll,harpy,wisp で敵の顔ぶれを固定（存在する魔物だけ） */
-const FORCED_ENEMIES = (PARAMS.get('enemies') ?? '').split(',').filter((id) => TANKS[id as TankId]?.monster) as TankId[];
+/** 確認用：?enemies=troll,harpy,wisp で敵の顔ぶれを固定（英雄も可） */
+const FORCED_ENEMIES = (PARAMS.get('enemies') ?? '').split(',').filter((id) => !!TANKS[id as TankId]) as TankId[];
 const SIM_SPEED = Math.max(1, Math.min(16, Number(PARAMS.get('speed')) || 1));
 const HUD_BOTTOM = 160;
 
@@ -187,6 +187,12 @@ export class BattleScene extends Phaser.Scene {
           // ボス戦：1体目は大型ボス（竜・単眼の巨人・水晶ゴーレム・ヒュドラから1体）、手下は攻撃役と支援役
           const boss = cfg.formation === 'boss';
           const forced = FORCED_ENEMIES[n - 1];
+          // 遠征の強敵：先頭はライバルの冒険者（英雄。レベルと星つき）
+          const rival = ti === 0 && !boss ? cfg.rivals?.[i] : undefined;
+          if (rival && TANKS[rival.tankId]) {
+            units.push({ tankId: rival.tankId, team: ti + 1, controller: 'ai', difficulty: cfg.difficulty, firepowerMult: ENEMY_DAMAGE[cfg.difficulty], name: `${prefix}${i + 1}`, level: rival.level, stars: rival.stars, tankLimitBreak: Math.max(0, rival.stars - initialStars(rival.tankId)) });
+            continue;
+          }
           const id: TankId = forced ? forced : boss ? (i === 0 ? BOSSES[seed % BOSSES.length].id : i === 1 ? pick(n) : pickMember(n, 2)) : count >= 3 ? pickMember(n, i) : pick(n);
           units.push({ tankId: id, team: ti + 1, controller: 'ai', difficulty: cfg.difficulty, firepowerMult: ENEMY_DAMAGE[cfg.difficulty], name: boss && i === 0 ? 'BOSS' : count > 1 ? `${prefix}${i + 1}` : 'CPU' });
         }

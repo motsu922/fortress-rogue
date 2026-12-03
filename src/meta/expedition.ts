@@ -6,7 +6,9 @@
 import { Rng } from '../core/rng';
 import type { Difficulty } from '../core/types';
 import { BLESSINGS, BLESSING_LIST } from '../data/blessings';
-import { TANKS } from '../data/tanks';
+import { TANKS, TANK_LIST } from '../data/tanks';
+import type { Rarity } from '../data/tanks';
+import { initialStars } from './collection';
 import type { BlessingId } from '../data/blessings';
 import { EASY_STAGES, NORMAL_STAGES } from '../data/stages';
 import type { PilotId, PilotMods } from '../data/pilots';
@@ -64,7 +66,38 @@ export const EXPEDITION = {
   bankRate: { victory: 1, defeat: 0.5 },
   /** 踏破の報酬（勝ったときだけ。深度1で 450、深いほど +150。遠征1周でおよそ10連1回ぶん。DECISIONS 171） */
   clearBonus: { base: 450, perDepth: 150 },
+  /** 強敵のマス：魔物に混じって、ライバルの冒険者（英雄）が出る（DECISIONS 172） */
+  rivals: {
+    count: 2,
+    /** 深度1は R・SR だけ。深度2から SSR も */
+    rarities: { 1: ['R', 'SR'], 2: ['R', 'SR', 'SSR'] } as Record<number, Rarity[]>,
+    /** レベル：基本 + 階×perFloor + (深度-1)×perDepth（最大41） */
+    level: { base: 4, perFloor: 2, perDepth: 8 },
+  },
 };
+
+/** 強敵のライバル（英雄）。地図の種とマスで決まる（同じ遠征なら同じ顔ぶれ）。パーティにいる英雄とは別のキャラ */
+export interface Rival {
+  tankId: TankId;
+  level: number;
+  stars: number;
+}
+export function rivalsFor(run: Pick<RunState, 'seed' | 'depth' | 'nodes' | 'party'>, nodeId: number): Rival[] {
+  const n = run.nodes[nodeId];
+  if (!n || n.kind !== 'elite') return [];
+  const R = EXPEDITION.rivals;
+  const allowed = R.rarities[Math.min(2, run.depth)] ?? R.rarities[2];
+  const mine = new Set(run.party.map((m) => m.tankId));
+  const pool = TANK_LIST.filter((t) => !t.monster && allowed.includes(t.rarity) && !mine.has(t.id));
+  const rng = new Rng((run.seed ^ Math.imul(nodeId + 1, 0x2c1b3c6d) ^ 0x71fa1) >>> 0);
+  const out: Rival[] = [];
+  const level = Math.min(41, R.level.base + n.floor * R.level.perFloor + (run.depth - 1) * R.level.perDepth);
+  while (out.length < R.count && pool.length) {
+    const t = pool.splice(rng.int(0, pool.length - 1), 1)[0];
+    out.push({ tankId: t.id, level, stars: Math.min(12, initialStars(t.id) + Math.max(0, run.depth - 1)) });
+  }
+  return out;
+}
 
 const KIND_LABEL: Record<NodeKind, string> = { battle: '戦闘', elite: '強敵', rest: '休息', treasure: '宝箱', shop: '商人', event: '出来事', boss: 'ボス' };
 export const kindLabel = (k: NodeKind) => KIND_LABEL[k];
@@ -149,13 +182,13 @@ export function reachable(run: RunState): number[] {
 export const aliveMembers = (run: RunState) => run.party.map((m, i) => (m.hp > 0 ? i : -1)).filter((i) => i >= 0);
 
 /** そのマスの戦闘の内容 */
-export function battleFor(run: RunState, nodeId: number): { difficulty: Difficulty; formation: '3' | '4' | 'boss'; enemyCount: number; stageId: string; seed: number } {
+export function battleFor(run: RunState, nodeId: number): { difficulty: Difficulty; formation: '3' | '4' | 'boss'; enemyCount: number; stageId: string; seed: number; rivals: Rival[] } {
   const n = run.nodes[nodeId];
   const seed = (run.seed * 31 + nodeId * 977 + 13) >>> 0;
   const early = n.floor < 3 && run.depth <= 1;
   const difficulty: Difficulty = run.depth >= 3 ? 'hard' : early ? 'easy' : 'normal';
   const formation = n.kind === 'boss' ? 'boss' : n.kind === 'elite' ? '4' : '3';
-  return { difficulty, formation, enemyCount: formation === '4' ? 4 : 3, stageId: stageFor(run, n.floor, seed), seed };
+  return { difficulty, formation, enemyCount: formation === '4' ? 4 : 3, stageId: stageFor(run, n.floor, seed), seed, rivals: rivalsFor(run, nodeId) };
 }
 
 /**

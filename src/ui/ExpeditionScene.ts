@@ -269,7 +269,7 @@ export class ExpeditionScene extends Phaser.Scene {
     if (n.kind === 'battle' || n.kind === 'elite' || n.kind === 'boss') {
       const b = battleFor(this.run, n.id);
       const diff = { easy: 'やさしい', normal: 'ふつう', hard: 'むずかしい' }[b.difficulty];
-      c.add(textJP(this, x + 250, y + 230, `敵 ${n.kind === 'boss' ? '大型ボス＋手下2体' : `${b.enemyCount}体`}・${diff}`, 22, COLORS.yellow));
+      c.add(textJP(this, x + 250, y + 230, `敵 ${n.kind === 'boss' ? '大型ボス＋手下2体' : b.rivals.length ? `ライバル冒険者${b.rivals.length}人＋魔物${b.enemyCount - b.rivals.length}体` : `${b.enemyCount}体`}・${diff}`, 22, COLORS.yellow));
     }
     c.add(
       new NeonButton(this, 640, y + 370, {
@@ -323,6 +323,7 @@ export class ExpeditionScene extends Phaser.Scene {
       stageId: b.stageId,
       seed: b.seed,
       expedition: { nodeId: n.id, members, startHp: members.map((i) => run.party[i].hp), blessings: run.blessings },
+      rivals: b.rivals,
     };
     this.scene.start('Battle', { config });
   }

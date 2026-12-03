@@ -3,7 +3,7 @@ import { Battle } from '../src/core/battle';
 import { BLESSINGS, applyBlessings } from '../src/data/blessings';
 import { TANKS } from '../src/data/tanks';
 import { sanitizeSave } from '../src/meta/collection';
-import { aliveMembers, applyBattle, applyRest, applyTreasure, bankedGold, clearBonus, battleFor, buy, canBuy, canChoose, chooseBlessing, EVENTS, EXPEDITION, generateMap, leaveShop, newRun, openEvent, openShop, reachable, resolveEvent } from '../src/meta/expedition';
+import { aliveMembers, applyBattle, applyRest, applyTreasure, bankedGold, clearBonus, rivalsFor, battleFor, buy, canBuy, canChoose, chooseBlessing, EVENTS, EXPEDITION, generateMap, leaveShop, newRun, openEvent, openShop, reachable, resolveEvent } from '../src/meta/expedition';
 import type { EventId, RunState } from '../src/meta/expedition';
 
 const team = [
@@ -207,3 +207,36 @@ describe('祝福はパーティに効くものだけ', () => {
   });
 });
 
+
+describe('強敵のライバル冒険者（DECISIONS 172）', () => {
+  it('強敵のマスだけ、パーティにいない英雄が2人出る。深度1は R・SR だけ、同じ遠征なら同じ顔ぶれ', () => {
+    const team = [{ tankId: 'storm' as const, pilotId: null }, { tankId: 'vulcan' as const, pilotId: null }, { tankId: 'medic' as const, pilotId: null }];
+    let elites = 0;
+    for (let s = 1; s < 40; s++) {
+      const run = newRun(s, team);
+      for (const n of run.nodes) {
+        const r = rivalsFor(run, n.id);
+        if (n.kind !== 'elite') {
+          expect(r).toEqual([]);
+          continue;
+        }
+        elites++;
+        expect(r.length).toBe(2);
+        expect(new Set(r.map((x) => x.tankId)).size).toBe(2);
+        for (const x of r) {
+          expect(TANKS[x.tankId].monster).toBeFalsy();
+          expect(['R', 'SR']).toContain(TANKS[x.tankId].rarity);
+          expect(['storm', 'vulcan', 'medic']).not.toContain(x.tankId);
+          expect(x.level).toBeGreaterThan(1);
+        }
+        expect(rivalsFor(run, n.id)).toEqual(r);
+        expect(battleFor(run, n.id).rivals).toEqual(r);
+      }
+    }
+    expect(elites).toBeGreaterThan(10);
+    // 深い遠征では SSR も出うる・星とレベルが上がる
+    const deep = newRun(5, team, 3);
+    const e = deep.nodes.find((n) => n.kind === 'elite');
+    if (e) for (const x of rivalsFor(deep, e.id)) expect(x.level).toBeGreaterThanOrEqual(20);
+  });
+});

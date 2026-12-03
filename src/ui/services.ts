@@ -25,6 +25,8 @@ export interface BattleConfig {
   seed?: number;
   /** 遠征の戦闘：どのマスか・出撃した仲間（パーティ内の番号）・開始HP・祝福 */
   expedition?: { nodeId: number; members: number[]; startHp: number[]; blessings: BlessingId[] };
+  /** 敵に混じるライバルの冒険者（英雄）。敵チームの先頭から入る（遠征の強敵。DECISIONS 172） */
+  rivals?: { tankId: TankId; level: number; stars: number }[];
 }
 
 export const LOGICAL_W = 1280;
