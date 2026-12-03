@@ -129,6 +129,11 @@ export class RealtimeAi {
       b.apply({ type: 'weapon', weaponId: gid }, id);
       b.apply({ type: 'fire' }, id);
       br.next = this.time + 2;
+    } else if (step.kind === 'hook') {
+      b.apply({ type: 'move', dir: 0 }, id);
+      br.moveUntil = 0;
+      b.apply({ type: 'hook', x: step.x, y: step.y }, id);
+      br.next = this.time + 0.9;
     } else if (step.kind === 'move') {
       b.apply({ type: 'move', dir: step.dir }, id);
       br.moveUntil = this.time + 0.5;

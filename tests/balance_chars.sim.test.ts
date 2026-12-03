@@ -22,6 +22,7 @@ function play(units: UnitSetup[], seed: number, stageId: string, watch: number) 
   const used: Record<string, number> = {};
   const orig = b.apply.bind(b);
   b.apply = (c: BattleCommand) => {
+    if (c.type === 'hook' && b.activeId === watch && b.phase === 'aiming') used.hook = (used.hook ?? 0) + 1;
     if (c.type === 'fire' && b.activeId === watch && b.phase === 'aiming') {
       const id = b.weaponOf(b.tanks[watch]).id;
       used[id] = (used[id] ?? 0) + 1;

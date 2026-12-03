@@ -10,6 +10,7 @@ import { WEAPONS } from '../data/weapons';
 import type { WeaponDef, WeaponId } from '../data/weapons';
 import { AI_PROFILES, instantValue, positionSafety, simulateMove } from './ai';
 import { JUMP_COST_PX } from '../data/balance';
+import { hookTurnCost } from '../core/battle';
 
 export type SwordStep =
   | { kind: 'slash'; weaponId: WeaponId; facing: 1 | -1 }
@@ -17,6 +18,8 @@ export type SwordStep =
   | { kind: 'guard'; weaponId?: WeaponId }
   | { kind: 'move'; dir: -1 | 1 }
   | { kind: 'jump'; dir: -1 | 1 }
+  /** フックを (x, y) へ撃って敵のそばへ飛び込む（フック強襲を持つキャラ：着いて最初の一撃が強くなる） */
+  | { kind: 'hook'; x: number; y: number }
   /** 近づけない：飛び道具（盗賊の足止めの罠など）を撃つ。狙いは射撃のAI（planAiAction）に任せる */
   | { kind: 'shoot' }
   | { kind: 'end' };
@@ -60,6 +63,11 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
     }
   }
   if (!me.grounded) return { kind: 'end' };
+  // 1b) フック強襲（ピコ）：刺せる所へフックで飛び込む。着いた次の一撃が強くなる
+  if (melee && def.hookStrike && st >= (melee.melee?.stamina ?? 0)) {
+    const h = planHookStrike(b, me, melee, foes);
+    if (h) return h;
+  }
   const near = foes.reduce((a, c) => (Math.abs(a.x - me.x) + Math.abs(a.y - me.y) < Math.abs(c.x - me.x) + Math.abs(c.y - me.y) ? a : c));
   const dirTo: 1 | -1 = near.x >= me.x ? 1 : -1;
   // 2) 特攻：軌跡が敵の体を通る跳び方を探す（当たる敵が多いほど、着地が安全なほど良い）
@@ -136,4 +144,34 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   if (def.weapons.includes('decoy') && !me.decoy && !b.realtime) return { kind: 'guard', weaponId: 'decoy' };
   if (guard && !((me.guarding ?? 0) > 0)) return { kind: 'guard', weaponId: guard.id };
   return { kind: 'end' };
+}
+
+/**
+ * フック強襲の狙い：敵の足元のまわりの地面へフックを撃ち、刺さる所（途中の壁で止まらない）に着いたとき
+ * その敵が刺突の間合いに入るものを選ぶ。戦闘本体と同じ hookCast で行き先を調べる。
+ */
+function planHookStrike(b: Battle, me: TankState, melee: WeaponDef, foes: TankState[]): SwordStep | null {
+  const def = b.defOf(me);
+  if (def.flying || me.hook || me.rootedTurn) return null;
+  if (b.realtime ? (me.hookCd ?? 0) > 0 : def.moveRange - me.moveUsed < hookTurnCost(def)) return null;
+  let best: { x: number; y: number; score: number } | null = null;
+  for (const o of foes) {
+    const dist = Math.hypot(o.x - me.x, o.y - me.y);
+    if (dist < 40 || dist > 230) continue; // 近ければ歩く・遠すぎれば届かない
+    for (const off of [-30, -20, -10, 0, 10, 20, 30]) {
+      for (const dy of [8, 0, -12]) {
+        // 実際に刺さる所（途中の地面に先に刺さることもある）に着いて、そこから敵を刺せるか
+        const c = b.hookCast(me, o.x + off, o.y + dy);
+        if (!c.hit) continue;
+        const gy = b.terrain.firstSolidBelow(Math.round(c.ax), Math.max(0, Math.round(c.ay - 24)));
+        if (gy < 0 || gy - c.ay > 30) continue;
+        const f: 1 | -1 = o.x >= c.ax ? 1 : -1;
+        if (!inSlash(slashBox(c.ax, gy, f, def, melee), o.x, o.y, b.defOf(o))) continue;
+        if (Math.hypot(c.ax - me.x, gy - me.y) < 30) continue; // ほとんど動かない
+        const score = -Math.abs(c.ax - o.x) + positionSafety(b.terrain, c.ax, gy) * 20 - (o.hp / o.maxHp) * 30;
+        if (!best || score > best.score) best = { x: o.x + off, y: o.y + dy, score };
+      }
+    }
+  }
+  return best ? { kind: 'hook', x: best.x, y: best.y } : null;
 }

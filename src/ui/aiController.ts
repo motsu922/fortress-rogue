@@ -201,6 +201,10 @@ export class AiController {
         this.cmd({ type: 'jump', dir: step.dir, power: 100 });
         this.swordMoveUntil = this.swordClock + 0.9;
         return;
+      case 'hook':
+        this.cmd({ type: 'hook', x: step.x, y: step.y });
+        this.timer = 0.5;
+        return;
       case 'end':
         return this.swordEnd();
     }

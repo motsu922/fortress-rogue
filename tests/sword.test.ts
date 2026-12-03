@@ -260,3 +260,31 @@ describe('盗賊（近接）', () => {
     expect(s.units.find((u) => u.tank === 'phantom')!.stars).toBe(4);
   });
 });
+
+describe('hook strike AI (ピコ)', () => {
+  it('hooks next to a foe it cannot reach on foot, then strikes harder on arrival', async () => {
+    const { Battle } = await import('../src/core/battle');
+    const { planSwordStep } = await import('../src/ai/swordAi');
+    const { Rng } = await import('../src/core/rng');
+    let found = false;
+    for (let seed = 1; seed <= 12 && !found; seed++) {
+      const b = new Battle({ seed, stageId: 'canyon', mode: 'vsAi', units: [
+        { tankId: 'acrobat', team: 0, controller: 'ai', name: 'P' },
+        { tankId: 'goblin_archer', team: 1, controller: 'ai', name: 'E' },
+      ] });
+      while (b.phase !== 'aiming') b.step();
+      const me = b.tanks[0];
+      const foe = b.tanks[1];
+      // 敵を 120 先に置き直して、足元のまわりへフックが届く状況を作る
+      foe.x = me.x + 120 * me.facing;
+      foe.y = b.terrain.firstSolidBelow(Math.round(foe.x), 0);
+      if (b.activeId !== 0) continue;
+      const step = planSwordStep(b, 0, 'hard', new Rng(1));
+      if (step.kind !== 'hook') continue;
+      found = true;
+      expect(b.apply({ type: 'hook', x: step.x, y: step.y })).toBe(true);
+      expect(me.hookStrikeReady).toBe(true);
+    }
+    expect(found).toBe(true);
+  });
+});
