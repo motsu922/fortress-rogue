@@ -7,6 +7,8 @@ export interface SkillStatOpts {
   firepower: number;
   /** スキルレベル */
   lv: number;
+  /** 赤星ボーナスの倍率（省略時 1） */
+  starMult?: number;
   /** ターン制のクールダウン（自分の手番の回数。無ければ出さない） */
   turnCd?: number;
   /** リアルタイムのクールタイム（秒） */
@@ -14,7 +16,7 @@ export interface SkillStatOpts {
 }
 
 export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
-  const sp = 1 + SKILL_STEP * (o.lv - 1);
+  const sp = (1 + SKILL_STEP * (o.lv - 1)) * (o.starMult ?? 1);
   const fp = o.firepower;
   const out: string[] = [];
   const wh = w.warhead;

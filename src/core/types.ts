@@ -25,6 +25,8 @@ export interface UnitSetup {
   /** 英雄レベル（最大HP +1%/Lv）とスキルレベル（わざごと 1〜5） */
   level?: number;
   skillLevels?: Partial<Record<WeaponId, number>>;
+  /** 英雄の星（1〜12。7以上は赤星。赤★2/4/6 でわざの性能が大きく上がる） */
+  stars?: number;
   difficulty?: Difficulty;
   name: string;
   pilotId?: PilotId;

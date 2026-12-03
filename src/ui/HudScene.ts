@@ -409,11 +409,11 @@ export class HudScene extends Phaser.Scene {
     const lv = b.skillLevel(t, wid);
     const fp = b.firepowerOf(t);
     const sig = (def.signature ?? def.weapons[def.weapons.length - 1]) === wid;
-    const stats = skillStats(w, { firepower: fp, lv, ...(this.bs.realtime ? { cooldown: b.weaponCooldown(t, w) } : { turnCd: b.turnCooldown(w) }) });
+    const stats = skillStats(w, { firepower: fp, lv, starMult: b.starSkillMult(t), ...(this.bs.realtime ? { cooldown: b.weaponCooldown(t, w) } : { turnCd: b.turnCooldown(w) }) });
     const W = 460;
     const c = this.add.container(Phaser.Math.Clamp(bx, W / 2 + 10, 1270 - W / 2), PANEL_Y - 12).setDepth(150);
     const title = textJP(this, -W / 2 + 22, 0, `${sig ? '★' : ''}${weaponLabel(def, wid, w.name)}`, 24, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 4);
-    const lvT = textJP(this, W / 2 - 22, 4, `スキルLv ${lv}/${PROGRESSION.skillMax}`, 18, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
+    const lvT = textJP(this, W / 2 - 22, 4, `${b.starSkillMult(t) > 1 ? `赤星×${b.starSkillMult(t).toFixed(2)}　` : ''}スキルLv ${lv}/${PROGRESSION.skillMax}`, 18, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
     const desc = textJP(this, -W / 2 + 22, 36, w.description, 17, COLORS.text, { wordWrap: { width: W - 44, useAdvancedWrap: true }, lineSpacing: 3 });
     const st = textJP(this, -W / 2 + 22, 44 + desc.height, stats.join('　'), 17, COLORS.yellow, { wordWrap: { width: W - 44, useAdvancedWrap: true } });
     const H = 74 + desc.height + st.height;

@@ -14,6 +14,7 @@ import { WEAPONS } from '../data/weapons';
 import type { WeaponId } from '../data/weapons';
 import { DEFAULT_DELAYS } from '../data/delays';
 import { skillStats } from './skillInfo';
+import { RED_STAR_SKILL, redStarSkillMult } from '../core/battle';
 import { STAR_MAX, TEAM_SIZE, gearById, inTeam, sellGear, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
 import { effectText, gearRarity, gearScore, mainShort, mainText, sellPrice, subValue } from '../meta/gear';
 import type { HeroUnit } from '../meta/collection';
@@ -350,6 +351,11 @@ export class SelectScene extends Phaser.Scene {
     c.add(textPX(this, lx + 4, y + 76, tank.rarity, 14, col).setStroke('#1a0e06', 4));
     c.add(textJP(this, lx + 326, y + 74, tank.role, 18, COLORS.text).setOrigin(1, 0).setStroke('#1a0e06', 4));
     c.add(starRow(this, lx + 4, y + 104, u.stars, 24));
+    // 赤星ボーナス（赤★2/4/6 でわざの性能が大きく上がる）
+    const sm = redStarSkillMult(u.stars);
+    const nextRed = RED_STAR_SKILL.find((r) => u.stars - 6 < r.red);
+    const smText = [sm > 1 ? `わざ性能 ×${sm.toFixed(2)}` : '', nextRed ? `赤★${nextRed.red}で ×${nextRed.mult.toFixed(2)}` : ''].filter(Boolean).join('／');
+    if (smText) c.add(textJP(this, lx + 4, y + 136, smText, 15, sm > 1 ? 0xff8a7a : COLORS.text).setStroke('#1a0e06', 4).setName('hero-redstar'));
     if (!art) c.add(unitImage(this, lx + 150, y + 300, id, 0, 5.6 * PORTRAIT_SCALE));
     c.add(textJP(this, lx, y + 336, tank.description, 17, COLORS.text, { wordWrap: { width: 330, useAdvancedWrap: true }, lineSpacing: 4 }));
 
@@ -492,9 +498,10 @@ export class SelectScene extends Phaser.Scene {
     const W = 820;
     const x = 640 - W / 2;
     const title = textJP(this, x + 34, 0, `${sig ? '★' : ''}${weaponLabel(tank, wid, w.name)}`, 30, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 5);
-    const lvT = textJP(this, x + W - 34, 6, `スキルLv ${lv}/${PROGRESSION.skillMax}`, 22, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
+    const lvT = textJP(this, x + W - 34, 6, `${redStarSkillMult(u.stars) > 1 ? `赤星×${redStarSkillMult(u.stars).toFixed(2)}　` : ''}スキルLv ${lv}/${PROGRESSION.skillMax}`, 22, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
     const desc = textJP(this, x + 34, 52, w.description, 21, COLORS.text, { wordWrap: { width: W - 68, useAdvancedWrap: true }, lineSpacing: 5 });
-    const now = skillStats(w, { firepower, lv, turnCd });
+    const starMult = redStarSkillMult(u.stars);
+    const now = skillStats(w, { firepower, lv, turnCd, starMult });
     let yy = 66 + desc.height;
     const parts: Phaser.GameObjects.GameObject[] = [title, lvT, desc];
     const head = (s: string, col: number) => {
@@ -510,7 +517,7 @@ export class SelectScene extends Phaser.Scene {
     line(now.join('　'), COLORS.yellow);
     if (lv < PROGRESSION.skillMax) {
       head(`次（Lv ${lv + 1}/${PROGRESSION.skillMax}）`, COLORS.dim);
-      line(skillStats(w, { firepower, lv: lv + 1, turnCd }).join('　'), COLORS.green);
+      line(skillStats(w, { firepower, lv: lv + 1, turnCd, starMult }).join('　'), COLORS.green);
     }
     head('', COLORS.dim);
     const H = yy + 10;
@@ -539,7 +546,7 @@ export class SelectScene extends Phaser.Scene {
     c.add(unitImage(this, x + 200, y + 330, u.tank, 0, 5 * PORTRAIT_SCALE));
     c.add(starRow(this, x + 56, y + 86, u.stars, 22));
     c.add(textJP(this, x + 200, y + 390, `${starLabel(u.stars)} → ${starLabel(u.stars + 1)}`, 30, COLORS.yellow).setOrigin(0.5, 0).setStroke('#1a0e06', 5));
-    c.add(textJP(this, x + 200, y + 440, ['スキルポイント +1', ...(awakening(u) < LIMIT_BREAK_MAX ? ['能力が少し上がる'] : []), ...(maxLevelFor(u.stars + 1) > maxLevel(u) ? [`最大レベル ${maxLevel(u)} → ${maxLevelFor(u.stars + 1)}`] : [])].join('\n'), 20, COLORS.green, { align: 'center' }).setOrigin(0.5, 0));
+    c.add(textJP(this, x + 200, y + 440, ['スキルポイント +1', ...(redStarSkillMult(u.stars + 1) > redStarSkillMult(u.stars) ? [`★わざ性能が大幅アップ`, `×${redStarSkillMult(u.stars).toFixed(2)} → ×${redStarSkillMult(u.stars + 1).toFixed(2)}`] : []), ...(awakening(u) < LIMIT_BREAK_MAX ? ['能力が少し上がる'] : []), ...(maxLevelFor(u.stars + 1) > maxLevel(u) ? [`最大レベル ${maxLevel(u)} → ${maxLevelFor(u.stars + 1)}`] : [])].join('\n'), 20, COLORS.green, { align: 'center' }).setOrigin(0.5, 0));
     // 右：素材
     const rx = x + 400;
     c.add(sectionTitle(this, rx, y + 70, `素材：${matLabel(u)} ${need}体（編成中は使わない）`, 760));

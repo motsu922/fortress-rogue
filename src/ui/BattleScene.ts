@@ -172,6 +172,7 @@ export class BattleScene extends Phaser.Scene {
       startHp: cfg.expedition?.startHp[i],
       level: hero(m) ? unitLevel(hero(m)!) : 1,
       skillLevels: hero(m)?.skills ?? {},
+      stars: hero(m)?.stars,
       blessings: cfg.expedition?.blessings,
     }));
     if (cfg.mode === 'practice') {

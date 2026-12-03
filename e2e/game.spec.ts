@@ -827,3 +827,24 @@ test('召喚の演出：宝箱へ投げる→光の柱→1体ずつ（一枚絵�
     .toBe(true);
   await page.waitForFunction(() => (window as unknown as { __gacha?: any }).__gacha?.overlay?.getByName('gacha-ok'), null, { timeout: 20_000 });
 });
+
+test('赤星：赤★4 の英雄の詳細にわざ性能の倍率が出る', async ({ page }) => {
+  await lowQuality(page);
+  await page.addInitScript(() => localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({ starRule: 2, units: [{ uid: 'r1', tank: 'guardian', xp: 0, stars: 10, skills: {} }] })));
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await tapLogical(page, 640, 380);
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
+  const text = await page.evaluate(() => {
+    const sc = (window as unknown as { __game: any }).__game.scene.getScene('Select');
+    const u = sc.pages.flat().find((v: any) => v.uid === 'r1');
+    if (!u) return null;
+    sc.openHero(u.uid);
+    const find = (list: any[]): any => { for (const o of list) { if (o.name === 'hero-redstar') return o; if (o.list) { const r = find(o.list); if (r) return r; } } return null; };
+    return find(sc.children.list)?.text ?? null;
+  });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'e2e/screenshots/hero-redstar.png' });
+  expect(text).toContain('×1.45');
+  expect(text).toContain('赤★6');
+});

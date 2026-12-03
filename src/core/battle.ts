@@ -120,6 +120,22 @@ export function teamSpawns(terrain: Terrain, teams: number[], rng: Rng, widths: 
 /** レベル1つごとの最大HP（最大レベル41で +20%。補正は小さく） */
 export const LEVEL_HP = 0.005;
 export const SKILL_STEP = 0.08;
+/**
+ * 赤星の段階ボーナス：赤★2・赤★4・赤★6（星 8・10・12）に届くと、全てのわざの性能（威力・回復・効果）が大きく上がる。
+ * mult は到達した段階の倍率（重ねがけではなく置き換え）。スキルレベルの倍率に掛け合わせる。
+ */
+export const RED_STAR_SKILL: { red: number; mult: number }[] = [
+  { red: 2, mult: 1.2 },
+  { red: 4, mult: 1.45 },
+  { red: 6, mult: 1.8 },
+];
+/** 星の数（1〜12）→ 赤星ボーナスの倍率（届いていなければ 1） */
+export function redStarSkillMult(stars: number): number {
+  const red = stars - 6;
+  let m = 1;
+  for (const s of RED_STAR_SKILL) if (red >= s.red) m = s.mult;
+  return m;
+}
 const REALTIME_HIDE_SECONDS = 2.5;
 /** ジャンプの強さ（0〜100）→ 初速の倍率。指定なしは全力。弱くても低すぎない（0.55〜1） */
 export function hookRange(def: TankDef): number {
@@ -155,6 +171,8 @@ export class Battle {
   readonly defs: TankDef[] = [];
   /** ユニットごとのスキルレベル（わざID → 1〜5） */
   readonly skillLv: Partial<Record<WeaponId, number>>[] = [];
+  /** 赤星ボーナスの倍率（個体ごと） */
+  readonly starMult: number[] = [];
   projectiles: Projectile[] = [];
   /** 置かれた爆薬樽（爆風に巻き込まれると大爆発） */
   kegs: { id: number; x: number; y: number; ownerId: number; blast: WarheadDef }[] = [];
@@ -209,6 +227,7 @@ export class Battle {
       const blessed = applyBlessings(powered, u.blessings);
       const def = u.level && u.level > 1 ? { ...blessed, maxHp: Math.round(blessed.maxHp * (1 + LEVEL_HP * (u.level - 1))) } : blessed;
       this.skillLv.push(u.skillLevels ?? {});
+      this.starMult.push(redStarSkillMult(u.stars ?? 0));
       this.defs.push(def);
       let x = auto ? autoXs[i] : (this.stage.spawns[i] ?? (W * (i + 1)) / (setup.units.length + 1));
       if (!auto) x += this.rng.int(-16, 16);
@@ -352,7 +371,11 @@ export class Battle {
   /** スキルレベルによる威力・効果の倍率（Lv1 = 1、1段ごとに +SKILL_STEP） */
   skillPower(t: TankState, w: WeaponId | undefined): number {
     if (!w) return 1;
-    return 1 + SKILL_STEP * ((this.skillLv[t.id]?.[w] ?? 1) - 1);
+    return (1 + SKILL_STEP * ((this.skillLv[t.id]?.[w] ?? 1) - 1)) * this.starSkillMult(t);
+  }
+  /** 赤星ボーナスの倍率 */
+  starSkillMult(t: TankState): number {
+    return this.starMult[t.id] ?? 1;
   }
   skillLevel(t: TankState, w: WeaponId): number {
     return this.skillLv[t.id]?.[w] ?? 1;
