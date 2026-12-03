@@ -23,6 +23,8 @@ export interface Projectile {
   t: number;
   prevVy: number;
   warhead: WarheadDef;
+  /** 赤星で進化したわざ（無ければ WEAPONS[weaponId]） */
+  weapon?: WeaponDef;
   alive: boolean;
   /** 発射者（パイロット）による風の影響倍率。既定1 */
   windScale?: number;

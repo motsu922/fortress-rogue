@@ -18,6 +18,7 @@ import type { StageDef } from '../data/stages';
 import { TANKS } from '../data/tanks';
 import type { TankDef } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
+import { evolvedWeapons } from '../data/evolutions';
 import type { WarheadDef, WeaponDef, WeaponId } from '../data/weapons';
 import type { Collision, HitboxView, PhysicsEnv, Projectile } from '../physics/projectile';
 import { bodyBlocked, dropToGround, hoverMove, hoverStep, moveStep, settleStep, startJump } from '../physics/tankBody';
@@ -171,6 +172,8 @@ export class Battle {
   readonly defs: TankDef[] = [];
   /** ユニットごとのスキルレベル（わざID → 1〜5） */
   readonly skillLv: Partial<Record<WeaponId, number>>[] = [];
+  /** 赤星で進化したわざ（個体ごと。data/evolutions.ts） */
+  readonly evoW: Partial<Record<WeaponId, WeaponDef>>[] = [];
   /** 赤星ボーナスの倍率（個体ごと） */
   readonly starMult: number[] = [];
   projectiles: Projectile[] = [];
@@ -228,6 +231,7 @@ export class Battle {
       const def = u.level && u.level > 1 ? { ...blessed, maxHp: Math.round(blessed.maxHp * (1 + LEVEL_HP * (u.level - 1))) } : blessed;
       this.skillLv.push(u.skillLevels ?? {});
       this.starMult.push(redStarSkillMult(u.stars ?? 0));
+      this.evoW.push(evolvedWeapons(def, u.stars ?? 0));
       this.defs.push(def);
       let x = auto ? autoXs[i] : (this.stage.spawns[i] ?? (W * (i + 1)) / (setup.units.length + 1));
       if (!auto) x += this.rng.int(-16, 16);
@@ -332,7 +336,16 @@ export class Battle {
     return { ...this.hit, weakPoint: this.hit.weakPoint + bonus, weakPointPadding: this.hit.weakPointPadding + pad, weakPadBelow: this.hit.weakPointPadding };
   }
   weaponOf(t: TankState): WeaponDef {
-    return WEAPONS[t.weaponId];
+    return this.weaponFor(t, t.weaponId);
+  }
+  /** 個体のわざの定義（赤星で進化していれば進化後） */
+  weaponFor(t: TankState, id: WeaponId): WeaponDef {
+    return this.evoW[t.id]?.[id] ?? WEAPONS[id];
+  }
+  /** わざの進化の段階（無ければ null） */
+  evoTier(t: TankState, id: WeaponId): 'kai' | 'shin' | null {
+    const w = this.evoW[t.id]?.[id];
+    return w ? (w.name.endsWith('真') ? 'shin' : 'kai') : null;
   }
   env(): PhysicsEnv {
     return { terrain: this.terrain, tanks: this.tanks.map((t) => hitboxOf(t, this.defOf(t))), wind: this.wind };
@@ -741,7 +754,7 @@ export class Battle {
     if (!t.charging || !t.alive) return;
     if (t.grounded || t.fellOut) {
       // 竜爪の大地割り：着地の衝撃で前の地面を大きく割る
-      const lw = WEAPONS[t.chargeWeapon ?? 'leap'].leap;
+      const lw = this.weaponFor(t, t.chargeWeapon ?? 'leap').leap;
       if (lw?.landCrater && t.grounded) this.landCrater(t, lw.landCrater);
       t.charging = null;
       // 闇討ち：着地したら身を隠す
@@ -753,7 +766,7 @@ export class Battle {
       return;
     }
     const def = this.defOf(t);
-    const w = WEAPONS[t.chargeWeapon ?? 'leap'];
+    const w = this.weaponFor(t, t.chargeWeapon ?? 'leap');
     // 天翔の加護：飛んだ道の上の仲間に守りの羽
     if (w.leap?.ward) {
       for (const o of this.tanks) {
@@ -1111,7 +1124,7 @@ export class Battle {
     if (!r) return;
     if (this.dodgeByDecoy(owner, t)) return;
     // 連鎖で貫通になった弾は 0.85 倍
-    const damage = Math.max(1, Math.round(r.damage * ((WEAPONS[p.weaponId].pierceUnits?.damageMult ?? 0.85) + (this.defOf(owner).pierceBonus ?? 0))));
+    const damage = Math.max(1, Math.round(r.damage * (((p.weapon ?? WEAPONS[p.weaponId]).pierceUnits?.damageMult ?? 0.85) + (this.defOf(owner).pierceBonus ?? 0))));
     this.consumeOnHit(owner, t);
     t.hp = Math.max(0, t.hp - damage);
     t.stats.damageTaken += damage;
@@ -1322,7 +1335,7 @@ export class Battle {
         this.shove(t, dx > 0 ? 1 : -1, 100, Math.min(wh.pull.strength, Math.max(30, Math.abs(dx) * 1.1)));
       }
     }
-    const wdef = WEAPONS[p.weaponId];
+    const wdef = p.weapon ?? WEAPONS[p.weaponId];
     // 入れ替わり：直撃した敵と居場所を入れ替える
     if (wdef?.swap && p.generation === 0 && directTankId !== undefined && owner.alive) {
       const tg = this.tanks[directTankId];

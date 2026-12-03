@@ -7,6 +7,7 @@ import { WIND_MAX } from '../data/balance';
 import { TANKS, weaponLabel } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import type { WeaponId } from '../data/weapons';
+import { EVO_MARK, evoName, evolutionText, signatureOf } from '../data/evolutions';
 import { skillStats } from './skillInfo';
 import { actionIcon, weaponIcon } from '../data/icons';
 import { PROGRESSION } from '../meta/progression';
@@ -366,11 +367,11 @@ export class HudScene extends Phaser.Scene {
     this.weaponBtns = [];
     const by = PANEL_Y + 68;
     b.defOf(t).weapons.forEach((wid, i) => {
-      const w = WEAPONS[wid];
+      const w = b.weaponFor(t, wid);
       // ターン制：クールダウン（0＝毎回使える）。リアルタイム：秒のクールタイム
       const cd = b.turnCooldown(w);
       const cdText = this.bs.realtime ? `${b.weaponCooldown(t, w).toFixed(1)}秒` : cd === 0 ? '毎回使える' : `あと${cd}ターン`;
-      const btn = this.mkBtn(WBTN.x0 + i * WBTN.step, by, WBTN.w, 100, weaponLabel(b.defOf(t), wid, w.name), () => this.pressWeapon(i, wid), {
+      const btn = this.mkBtn(WBTN.x0 + i * WBTN.step, by, WBTN.w, 100, evoName(weaponLabel(b.defOf(t), wid, WEAPONS[wid].name), b.evoTier(t, wid), ''), () => this.pressWeapon(i, wid), {
         size: 21,
         // アイコン付きは文字の場所が狭いので短く
         sub: weaponIcon(b.defOf(t), wid)
@@ -405,16 +406,17 @@ export class HudScene extends Phaser.Scene {
     this.hideSkillInfo();
     const b = this.bs.battle;
     const def = b.defOf(t);
-    const w = WEAPONS[wid];
+    const w = b.weaponFor(t, wid);
     const lv = b.skillLevel(t, wid);
     const fp = b.firepowerOf(t);
-    const sig = (def.signature ?? def.weapons[def.weapons.length - 1]) === wid;
+    const sig = signatureOf(def) === wid;
     const stats = skillStats(w, { firepower: fp, lv, starMult: b.starSkillMult(t), ...(this.bs.realtime ? { cooldown: b.weaponCooldown(t, w) } : { turnCd: b.turnCooldown(w) }) });
     const W = 460;
     const c = this.add.container(Phaser.Math.Clamp(bx, W / 2 + 10, 1270 - W / 2), PANEL_Y - 12).setDepth(150);
-    const title = textJP(this, -W / 2 + 22, 0, `${sig ? '★' : ''}${weaponLabel(def, wid, w.name)}`, 24, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 4);
+    const title = textJP(this, -W / 2 + 22, 0, `${sig ? '★' : ''}${evoName(weaponLabel(def, wid, WEAPONS[wid].name), b.evoTier(t, wid))}`, 24, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 4);
     const lvT = textJP(this, W / 2 - 22, 4, `${b.starSkillMult(t) > 1 ? `赤星×${b.starSkillMult(t).toFixed(2)}　` : ''}スキルLv ${lv}/${PROGRESSION.skillMax}`, 18, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
-    const desc = textJP(this, -W / 2 + 22, 36, w.description, 17, COLORS.text, { wordWrap: { width: W - 44, useAdvancedWrap: true }, lineSpacing: 3 });
+    const tier = b.evoTier(t, wid);
+    const desc = textJP(this, -W / 2 + 22, 36, tier ? `${w.description}\n【${EVO_MARK[tier]}】${evolutionText(wid, tier)}` : w.description, 17, COLORS.text, { wordWrap: { width: W - 44, useAdvancedWrap: true }, lineSpacing: 3 });
     const st = textJP(this, -W / 2 + 22, 44 + desc.height, stats.join('　'), 17, COLORS.yellow, { wordWrap: { width: W - 44, useAdvancedWrap: true } });
     const H = 74 + desc.height + st.height;
     for (const o of [title, lvT, desc, st]) o.y -= H - 14;
@@ -1225,7 +1227,7 @@ export class HudScene extends Phaser.Scene {
         hdef.weapons.forEach((w, i) => {
           const left = b.cooldownLeft(a, w);
           if (left <= 0) return;
-          const total = Math.max(0.01, b.weaponCooldown(a, WEAPONS[w]));
+          const total = Math.max(0.01, b.weaponCooldown(a, b.weaponFor(a, w)));
           const k = Math.min(1, left / total);
           const bx = WBTN.x0 + i * WBTN.step - WBTN.w / 2;
           const byy = PANEL_Y + 68 - 50;

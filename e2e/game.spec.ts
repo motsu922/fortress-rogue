@@ -841,10 +841,14 @@ test('赤星：赤★4 の英雄の詳細にわざ性能の倍率が出る', asy
     if (!u) return null;
     sc.openHero(u.uid);
     const find = (list: any[]): any => { for (const o of list) { if (o.name === 'hero-redstar') return o; if (o.list) { const r = find(o.list); if (r) return r; } } return null; };
-    return find(sc.children.list)?.text ?? null;
+    const evo = (n: number) => { const f = (list: any[]): any => { for (const o of list) { if (o.name === `evo-${n}`) return o; if (o.list) { const r = f(o.list); if (r) return r; } } return null; }; return f(sc.children.list)?.text ?? ''; };
+    return `${find(sc.children.list)?.text ?? ''}|${evo(2)}|${evo(4)}|${evo(6)}`;
   });
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'e2e/screenshots/hero-redstar.png' });
   expect(text).toContain('×1.45');
   expect(text).toContain('赤★6');
+  // 騎士：赤★2 で特攻・改、赤★4 で盾・改、赤★6 で盾・真
+  expect(text).toContain('特攻・改');
+  expect(text).toContain('盾を構える・真');
 });

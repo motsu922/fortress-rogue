@@ -36,7 +36,7 @@ export function advanceProjectiles(
   const next: Projectile[] = [];
   for (const p of list) {
     if (!p.alive) continue;
-    const weapon = WEAPONS[p.weaponId];
+    const weapon = p.weapon ?? WEAPONS[p.weaponId];
     const col = stepProjectile(p, weapon, env, dt);
     if (p.passHits?.length) {
       for (const h of p.passHits) result.passes.push({ projectile: p, ...h });
@@ -166,7 +166,7 @@ export function simulateShot(env: PhysicsEnv, initial: Projectile | Projectile[]
       }
     }
     for (const ps of r.passes) {
-      impacts.push({ x: ps.x, y: ps.y, kind: 'tank', tankId: ps.tankId, warhead: ps.projectile.warhead, time: ps.projectile.t, passMult: (WEAPONS[ps.projectile.weaponId].pierceUnits?.damageMult ?? 0.85) + (env.tanks.find((t) => t.id === ps.projectile.ownerId)?.pierceBonus ?? 0) });
+      impacts.push({ x: ps.x, y: ps.y, kind: 'tank', tankId: ps.tankId, warhead: ps.projectile.warhead, time: ps.projectile.t, passMult: ((ps.projectile.weapon ?? WEAPONS[ps.projectile.weaponId]).pierceUnits?.damageMult ?? 0.85) + (env.tanks.find((t) => t.id === ps.projectile.ownerId)?.pierceBonus ?? 0) });
     }
     for (const im of r.impacts) {
       if (recordPath) pathById.get(im.projectile.id)?.push({ x: im.collision.x, y: im.collision.y });
@@ -220,6 +220,7 @@ export function spawnShot(
       t: 0,
       prevVy: v.vy,
       warhead: weapon.warhead,
+      ...(weapon !== WEAPONS[weapon.id] ? { weapon } : {}),
       alive: true,
       windScale,
       pierceLeft: weapon.pierce,

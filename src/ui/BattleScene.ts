@@ -456,7 +456,7 @@ export class BattleScene extends Phaser.Scene {
     if (!a) return 'none';
     const def = b.defOf(a);
     const deg = def.aimAssistDeg ?? 0;
-    const w = WEAPONS[a.weaponId];
+    const w = this.battle.weaponFor(a, a.weaponId);
     if (deg <= 0 || w.melee || w.leap || w.guard) return 'none';
     const foes = b.tanks.filter((t) => t.alive && t.team !== a.team);
     if (foes.length === 0) return 'none';
@@ -1126,7 +1126,7 @@ export class BattleScene extends Phaser.Scene {
     const a = this.battle.active;
     if (!a || !this.isPlayerTurn) return;
     // 前回の軌道と着弾点（飛び道具で狙っている間・構えている間）
-    const cur = WEAPONS[a.weaponId];
+    const cur = this.battle.weaponFor(a, a.weaponId);
     if (!this.hookAim && !cur.melee && !cur.guard && !cur.leap) this.drawLastShot(g, a);
     // フックを右のパッドで狙っている間：ロープの行き先（届く距離・刺さる所）を見せる
     if (this.hookAim) {
@@ -1160,7 +1160,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     const geo = barrelGeometry(a);
-    const sw = WEAPONS[a.weaponId];
+    const sw = this.battle.weaponFor(a, a.weaponId);
     // 跳躍は自分が飛ぶ軌跡なので着地点まで全部見せる
     const full = (this.config.mode === 'practice' && this.showPrediction) || (!!sw.leap && this.aiming);
     // 線の太さは画面上で一定に見えるよう、拡大率で割る

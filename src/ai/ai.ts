@@ -144,8 +144,8 @@ export function positionSafety(terrain: Terrain, x: number, y: number): number {
 }
 
 /** 戦闘本体と同じ spawnShot で射撃を生成（一斉射・貫通・跳弾も同条件） */
-function makeProjectile(t: TankState, weaponId: WeaponId, angle: number, power: number, facing: 1 | -1, windScale = 1): Projectile[] {
-  const weapon = WEAPONS[weaponId];
+function makeProjectile(battle: Battle, t: TankState, weaponId: WeaponId, angle: number, power: number, facing: 1 | -1, windScale = 1): Projectile[] {
+  const weapon = battle.weaponFor(t, weaponId);
   const g = barrelGeometry({ ...t, angle, facing });
   let id = 1;
   return spawnShot(weapon, g.muzzleX, g.muzzleY, angle, power, facing, t.id, windScale, () => id++);
@@ -194,7 +194,7 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
   // 状態異常の価値：毒は今後のダメージの6割、足止めは遅らせた分（まだ毒でない敵・倒しきれない敵だけ）
   let statusValue = 0;
   let blinkValue = 0;
-  const weapon = weaponId ? WEAPONS[weaponId] : null;
+  const weapon = weaponId ? battle.weaponFor(shooter, weaponId) : null;
   // 仲間投げ：近接の仲間を敵のそばへ送り込めるほど価値がある（落ちる場所・届かない場所は無価値）
   if (weapon?.carry) {
     const ally = carryAlly(shooter, tanks);
@@ -410,7 +410,7 @@ export function searchShots(battle: Battle, shooter: TankState, profile: AiProfi
     for (const fc of facings)
     for (let angle = angleFrom + angleJitter; angle <= 88; angle += profile.angleStep) {
       for (let power = 25; power <= 100; power += profile.powerStep) {
-        const tr = simulateShot(env, makeProjectile(me, weaponId, angle, power, fc, ws));
+        const tr = simulateShot(env, makeProjectile(battle, me, weaponId, angle, power, fc, ws));
         const ev = evaluateImpacts(battle, me, tanks, tr.impacts, weaponId);
         ev.score += linkBonus(new Set(tr.links.map((l) => l.tankId)).size, ev);
         all.push({ weaponId, facing: fc, angle, power, score: ev.score, expectedDamage: ev.expectedDamage, selfDamage: ev.selfDamage, fallKill: false, impacts: tr.impacts });
@@ -428,7 +428,7 @@ export function searchShots(battle: Battle, shooter: TankState, profile: AiProfi
   const dwCache = new Map<WeaponId, number>();
   const dw = (id: WeaponId) => {
     let v = dwCache.get(id);
-    if (v === undefined) dwCache.set(id, (v = Math.pow(200 / battle.delayFor(me, true, WEAPONS[id]), profile.delayWeight)));
+    if (v === undefined) dwCache.set(id, (v = Math.pow(200 / battle.delayFor(me, true, battle.weaponFor(me, id)), profile.delayWeight)));
     return v;
   };
   const weighted = (c: { score: number; weaponId: WeaponId }) => (c.score > 0 ? c.score * dw(c.weaponId) : c.score);
@@ -438,7 +438,7 @@ export function searchShots(battle: Battle, shooter: TankState, profile: AiProfi
     for (const c of all.filter((x) => x.weaponId === wid && x.score > 0).slice(0, 3)) if (!top.includes(c)) top.push(c);
   }
   for (const c of top) {
-    const weapon = WEAPONS[c.weaponId];
+    const weapon = battle.weaponFor(me, c.weaponId);
     if (profile.fallKillCheck) {
       const fk = checkFallKill(battle, me, c.impacts);
       if (fk.kills > 0) {
@@ -452,7 +452,7 @@ export function searchShots(battle: Battle, shooter: TankState, profile: AiProfi
       let sum = 0;
       let n = 0;
       for (const [da, dp] of [[-1, 0], [1, 0], [0, -1.5], [0, 1.5]] as const) {
-        const tr = simulateShot(env, makeProjectile(me, c.weaponId, c.angle + da, c.power + dp, c.facing, ws));
+        const tr = simulateShot(env, makeProjectile(battle, me, c.weaponId, c.angle + da, c.power + dp, c.facing, ws));
         const e2 = evaluateImpacts(battle, me, tanks, tr.impacts, c.weaponId);
         sum += e2.score + linkBonus(new Set(tr.links.map((l) => l.tankId)).size, e2);
         n++;
@@ -467,7 +467,7 @@ export function searchShots(battle: Battle, shooter: TankState, profile: AiProfi
   }
   // 押すだけの固有スキル（月夜・雷雲・聖域）：狙わないので、効きそうな量を見積もって候補に入れる
   for (const wid of def.weapons) {
-    const w = WEAPONS[wid];
+    const w = battle.weaponFor(shooter, wid);
     if (!w.instant || (!battle.realtime && battle.turnCdLeft(shooter, wid) > 0)) continue;
     const v = instantValue(battle, shooter, w.instant.kind) * (battle.realtime ? 1 : 1 - 0.06 * battle.turnCooldown(w));
     if (v > 0) top.push({ weaponId: wid, facing, angle: shooter.angle, power: shooter.power, score: v, expectedDamage: 0, selfDamage: 0, fallKill: false, impacts: [] });
@@ -500,7 +500,7 @@ function refine(battle: Battle, shooter: TankState, c: ShotCandidate, step: numb
     for (let dp = -step; dp <= step; dp += step / 3) {
       const angle = Math.max(-45, Math.min(90, c.angle + da));
       const power = Math.max(5, Math.min(100, c.power + dp));
-      const tr = simulateShot(env, makeProjectile(shooter, c.weaponId, angle, power, c.facing, battle.defOf(shooter).windScale ?? 1));
+      const tr = simulateShot(env, makeProjectile(battle, shooter, c.weaponId, angle, power, c.facing, battle.defOf(shooter).windScale ?? 1));
       const ev = evaluateImpacts(battle, shooter, tanks, tr.impacts, c.weaponId);
       ev.score += linkBonus(new Set(tr.links.map((l) => l.tankId)).size, ev);
       if (ev.score > bestScore) {
@@ -635,7 +635,7 @@ export class ShotSearch {
     const t0 = performance.now();
     while (this.queue.length > 0 && performance.now() - t0 < budgetMs) {
       const c = this.queue.pop()!;
-      const tr = simulateShot(this.env, makeProjectile(this.me, c.weaponId, c.angle, c.power, c.facing, this.ws));
+      const tr = simulateShot(this.env, makeProjectile(this.battle, this.me, c.weaponId, c.angle, c.power, c.facing, this.ws));
       const ev = evaluateImpacts(this.battle, this.me, this.tanks, tr.impacts, c.weaponId);
       ev.score += linkBonus(new Set(tr.links.map((l) => l.tankId)).size, ev);
       if (ev.score > 0) {

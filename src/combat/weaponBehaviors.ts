@@ -34,7 +34,7 @@ const airstrike: WeaponBehavior = {
     for (let i = 0; i < a.bombs; i++) {
       const x = col.x + (i - (a.bombs - 1) / 2) * a.spacing;
       const y = -40 - i * 26;
-      out.push({ id: allocId(), ownerId: p.ownerId, weaponId: p.weaponId, generation: 1, x, y, vx: 0, vy: 160, t: 1, prevVy: 160, warhead: a.bomb, alive: true, windScale: p.windScale });
+      out.push({ id: allocId(), ownerId: p.ownerId, weaponId: p.weaponId, generation: 1, x, y, vx: 0, vy: 160, t: 1, prevVy: 160, warhead: a.bomb, weapon: p.weapon, alive: true, windScale: p.windScale });
     }
     return out;
   },
@@ -126,6 +126,7 @@ const split: WeaponBehavior = {
         t: p.t,
         prevVy: Math.sin(a) * speed,
         warhead: s.child,
+        weapon: p.weapon,
         alive: true,
         windScale: p.windScale,
       });

@@ -15,6 +15,7 @@ import type { WeaponId } from '../data/weapons';
 import { DEFAULT_DELAYS } from '../data/delays';
 import { skillStats } from './skillInfo';
 import { RED_STAR_SKILL, redStarSkillMult } from '../core/battle';
+import { EVO_MARK, evoName, signatureOf, evolutionPlan, evolutionText, evolvedTiers, evolveWeapon } from '../data/evolutions';
 import { STAR_MAX, TEAM_SIZE, gearById, inTeam, sellGear, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
 import { effectText, gearRarity, gearScore, mainShort, mainText, sellPrice, subValue } from '../meta/gear';
 import type { HeroUnit } from '../meta/collection';
@@ -57,10 +58,7 @@ const CARD = { x: 24, y: 286, w: 236, h: 146, gapX: 12, gapY: 12 };
 /** 融合の素材の説明：★5までは同じ星のキャラなら何でも、★5からは同じキャラの★5以上 */
 const matLabel = (u: HeroUnit) => (fusionNeedsSameName(u) ? `★5以上の${TANKS[u.tank].name}` : `${starLabel(fusionMaterialStars(u))}のキャラ`);
 
-const sigOf = (id: TankId) => {
-  const t = TANKS[id];
-  return t.signature ?? t.weapons[t.weapons.length - 1];
-};
+const sigOf = (id: TankId) => signatureOf(TANKS[id]);
 
 /**
  * 出陣準備：3人パーティを編成する。
@@ -357,7 +355,19 @@ export class SelectScene extends Phaser.Scene {
     const smText = [sm > 1 ? `わざ性能 ×${sm.toFixed(2)}` : '', nextRed ? `赤★${nextRed.red}で ×${nextRed.mult.toFixed(2)}` : ''].filter(Boolean).join('／');
     if (smText) c.add(textJP(this, lx + 4, y + 136, smText, 15, sm > 1 ? 0xff8a7a : COLORS.text).setStroke('#1a0e06', 4).setName('hero-redstar'));
     if (!art) c.add(unitImage(this, lx + 150, y + 300, id, 0, 5.6 * PORTRAIT_SCALE));
-    c.add(textJP(this, lx, y + 336, tank.description, 17, COLORS.text, { wordWrap: { width: 330, useAdvancedWrap: true }, lineSpacing: 4 }));
+    const descT = textJP(this, lx, y + 336, tank.description, 17, COLORS.text, { wordWrap: { width: 330, useAdvancedWrap: true }, lineSpacing: 4 });
+    c.add(descT);
+    // 赤星の進化：赤★2・4・6 でわざそのものが変わる（届いた段は赤く）
+    const tiers = evolvedTiers(tank, u.stars);
+    let ey = Math.max(y + 450, descT.y + descT.height + 14);
+    c.add(sectionTitle(this, lx, ey, '赤星でわざが進化', 330, 0xff8a7a));
+    ey += 34;
+    for (const p of evolutionPlan(tank)) {
+      const got = u.stars - 6 >= p.red;
+      const t = textJP(this, lx, ey, `赤★${p.red} ${evoName(weaponLabel(tank, p.weapon, WEAPONS[p.weapon].name), p.tier)}\n　${evolutionText(p.weapon, p.tier, evolutionPlan(tank).some((q) => q.weapon === p.weapon && q.red < p.red))}`, 15, got ? 0xff9a8a : COLORS.dim, { wordWrap: { width: 330, useAdvancedWrap: true }, lineSpacing: 1 }).setName(`evo-${p.red}`);
+      c.add(t);
+      ey += t.height + 6;
+    }
 
     // 中：性能・成長・スキル
     const mx = x + 410;
@@ -388,7 +398,7 @@ export class SelectScene extends Phaser.Scene {
       const bg = this.add.graphics();
       drawCard(bg, mx, sy, 420, 58, wid === sig ? 'SSR' : 'plain');
       c.add(bg);
-      c.add(textJP(this, mx + 12, sy + 6, `${wid === sig ? '★' : '・'}${weaponLabel(tank, wid, w.name)}`, 21, wid === sig ? COLORS.yellow : COLORS.text));
+      c.add(textJP(this, mx + 12, sy + 6, `${wid === sig ? '★' : '・'}${evoName(weaponLabel(tank, wid, w.name), tiers[wid])}`, 21, wid === sig ? COLORS.yellow : COLORS.text));
       c.add(textJP(this, mx + 12, sy + 34, w.short, 13, COLORS.dim));
       c.add(textJP(this, mx + 300, sy + 16, `Lv ${sl}/${PROGRESSION.skillMax}`, 21, sl > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0));
       // 行をタップ：スキルの詳細（＋ボタンは別）
@@ -433,7 +443,7 @@ export class SelectScene extends Phaser.Scene {
     c.add(sectionTitle(this, rx, y + 64, `特性【${tank.trait.name}】`, 300));
     c.add(textJP(this, rx, y + 104, tank.trait.text, 17, COLORS.text, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 4 }));
     const sw = WEAPONS[sig];
-    c.add(sectionTitle(this, rx, y + 242, `固有スキル【${weaponLabel(tank, sig, sw.name)}】`, 300));
+    c.add(sectionTitle(this, rx, y + 242, `固有スキル【${evoName(weaponLabel(tank, sig, sw.name), tiers[sig])}】`, 300));
     c.add(textJP(this, rx, y + 280, sw.description, 16, COLORS.text, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 3 }));
     // 連鎖：味方の弾がこのキャラを通り抜けると乗る効果
     const lk = linkFor(tank.id, tank.base);
@@ -485,7 +495,8 @@ export class SelectScene extends Phaser.Scene {
     if (!m) return;
     audio.select();
     const tank = TANKS[u.tank];
-    const w = WEAPONS[wid];
+    const tier = evolvedTiers(tank, u.stars)[wid];
+    const w = tier ? evolveWeapon(WEAPONS[wid], tier) : WEAPONS[wid];
     const lv = skillLevelOf(u, wid);
     const sig = sigOf(u.tank) === wid;
     const turnCd = cooldownTurns(w, DEFAULT_DELAYS);
@@ -497,9 +508,9 @@ export class SelectScene extends Phaser.Scene {
     block.on('pointerdown', () => layer.destroy(true));
     const W = 820;
     const x = 640 - W / 2;
-    const title = textJP(this, x + 34, 0, `${sig ? '★' : ''}${weaponLabel(tank, wid, w.name)}`, 30, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 5);
+    const title = textJP(this, x + 34, 0, `${sig ? '★' : ''}${evoName(weaponLabel(tank, wid, WEAPONS[wid].name), tier)}`, 30, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 5);
     const lvT = textJP(this, x + W - 34, 6, `${redStarSkillMult(u.stars) > 1 ? `赤星×${redStarSkillMult(u.stars).toFixed(2)}　` : ''}スキルLv ${lv}/${PROGRESSION.skillMax}`, 22, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
-    const desc = textJP(this, x + 34, 52, w.description, 21, COLORS.text, { wordWrap: { width: W - 68, useAdvancedWrap: true }, lineSpacing: 5 });
+    const desc = textJP(this, x + 34, 52, tier ? `${w.description}\n【${EVO_MARK[tier]}】${evolutionText(wid, tier)}` : w.description, 21, COLORS.text, { wordWrap: { width: W - 68, useAdvancedWrap: true }, lineSpacing: 5 });
     const starMult = redStarSkillMult(u.stars);
     const now = skillStats(w, { firepower, lv, turnCd, starMult });
     let yy = 66 + desc.height;
@@ -546,7 +557,7 @@ export class SelectScene extends Phaser.Scene {
     c.add(unitImage(this, x + 200, y + 330, u.tank, 0, 5 * PORTRAIT_SCALE));
     c.add(starRow(this, x + 56, y + 86, u.stars, 22));
     c.add(textJP(this, x + 200, y + 390, `${starLabel(u.stars)} → ${starLabel(u.stars + 1)}`, 30, COLORS.yellow).setOrigin(0.5, 0).setStroke('#1a0e06', 5));
-    c.add(textJP(this, x + 200, y + 440, ['スキルポイント +1', ...(redStarSkillMult(u.stars + 1) > redStarSkillMult(u.stars) ? [`★わざ性能が大幅アップ`, `×${redStarSkillMult(u.stars).toFixed(2)} → ×${redStarSkillMult(u.stars + 1).toFixed(2)}`] : []), ...(awakening(u) < LIMIT_BREAK_MAX ? ['能力が少し上がる'] : []), ...(maxLevelFor(u.stars + 1) > maxLevel(u) ? [`最大レベル ${maxLevel(u)} → ${maxLevelFor(u.stars + 1)}`] : [])].join('\n'), 20, COLORS.green, { align: 'center' }).setOrigin(0.5, 0));
+    c.add(textJP(this, x + 200, y + 440, ['スキルポイント +1', ...evolutionPlan(tank).filter((p) => p.red === u.stars + 1 - 6).map((p) => `★${evoName(weaponLabel(tank, p.weapon, WEAPONS[p.weapon].name), p.tier)}に進化`), ...(redStarSkillMult(u.stars + 1) > redStarSkillMult(u.stars) ? [`★わざ性能が大幅アップ`, `×${redStarSkillMult(u.stars).toFixed(2)} → ×${redStarSkillMult(u.stars + 1).toFixed(2)}`] : []), ...(awakening(u) < LIMIT_BREAK_MAX ? ['能力が少し上がる'] : []), ...(maxLevelFor(u.stars + 1) > maxLevel(u) ? [`最大レベル ${maxLevel(u)} → ${maxLevelFor(u.stars + 1)}`] : [])].join('\n'), 20, COLORS.green, { align: 'center' }).setOrigin(0.5, 0));
     // 右：素材
     const rx = x + 400;
     c.add(sectionTitle(this, rx, y + 70, `素材：${matLabel(u)} ${need}体（編成中は使わない）`, 760));
