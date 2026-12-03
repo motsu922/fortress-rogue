@@ -8,6 +8,12 @@ import type { TankDef } from './tanks';
 import type { WeaponDef } from './weapons';
 import type { DelayTable } from './delays';
 
+/**
+ * 1回の手番で動ける量の倍率（DECISIONS 158）：敵も味方も、歩ける距離（＝跳ぶ・フックにも使う移動力）を 1.4 倍。
+ * 味方の後ろへ回り込んで連鎖を組む・敵へ寄るなど、1ターンでできることを増やす
+ */
+export const MOVE_RANGE_SCALE = 1.4;
+
 export const TURN = {
   /** 1回の行動（撃つ・わざ）のあとの間（素早さ100のとき） */
   actionCost: 250,

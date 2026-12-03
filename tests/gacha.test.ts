@@ -1,3 +1,4 @@
+import { MOVE_RANGE_SCALE } from '../src/data/turns';
 import { describe, expect, it } from 'vitest';
 import { effectiveTankDef } from '../src/combat/loadout';
 import { Battle } from '../src/core/battle';
@@ -105,7 +106,7 @@ describe('loadout', () => {
     expect(effectiveTankDef('storm', 'sora').guideMult).toBeCloseTo((TANKS.storm.guideMult ?? 1) * 2);
     expect(effectiveTankDef('storm', 'artemis').aimAssistDeg).toBe(4);
     expect(effectiveTankDef('medic', 'elena').supportMult).toBeCloseTo(1.3);
-    expect(effectiveTankDef('storm', 'hal').moveRange).toBe(Math.round(TANKS.storm.moveRange * 1.25));
+    expect(effectiveTankDef('storm', 'hal').moveRange).toBe(Math.round(TANKS.storm.moveRange * 1.25 * MOVE_RANGE_SCALE));
     for (const p of Object.values(PILOTS)) {
       const m = p.mods;
       expect(m.hpMult ?? 1).toBeLessThanOrEqual(1.1);
@@ -179,8 +180,8 @@ describe('装備の個体差（厳選）', () => {
     const { gearMods } = await import('../src/meta/gear');
     const lo = effectiveTankDef('storm', 'hal', 0, 0, gearMods({ uid: 'a', id: 'hal', q: 0, subs: [] }));
     const hi = effectiveTankDef('storm', 'hal', 0, 0, gearMods({ uid: 'b', id: 'hal', q: 1, subs: [] }));
-    expect(lo.moveRange).toBe(Math.round(TANKS.storm.moveRange * 1.15));
-    expect(hi.moveRange).toBe(Math.round(TANKS.storm.moveRange * 1.35));
+    expect(lo.moveRange).toBe(Math.round(TANKS.storm.moveRange * 1.15 * MOVE_RANGE_SCALE));
+    expect(hi.moveRange).toBe(Math.round(TANKS.storm.moveRange * 1.35 * MOVE_RANGE_SCALE));
   });
 
   it('旧データ（種類ごとの所持数）は1つずつの個体に、編成の装備も引き継ぐ。売ると金貨', async () => {
