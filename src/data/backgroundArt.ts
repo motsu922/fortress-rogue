@@ -11,7 +11,11 @@ export interface BackgroundArt {
   ground?: { grassTop: number };
 }
 
-export const BG_ART: Partial<Record<BackgroundThemeId, BackgroundArt>> = {};
+export const BG_ART: Partial<Record<BackgroundThemeId, BackgroundArt>> = {
+  dayMeadow: { layers: true, ground: { grassTop: 20 } },
+  sunsetCanyon: { layers: true, ground: { grassTop: 18 } },
+  twilightHighland: { layers: true, ground: { grassTop: 15 } },
+};
 
 /** 地面のタイルの一辺（ゲームのドット） */
 export const GROUND_TILE = 64;

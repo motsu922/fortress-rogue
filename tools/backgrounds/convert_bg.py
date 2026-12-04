@@ -22,7 +22,7 @@ from collections import deque
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / 'art' / 'source' / 'backgrounds'
@@ -85,7 +85,7 @@ def convert_far(src: Path, dst: Path) -> tuple[float, Image.Image]:
 
 
 def convert_mid(src: Path, dst: Path, s: float) -> Image.Image:
-    im = Image.open(src).convert('RGBA')
+    im = Image.fromarray(defringe(np.array(Image.open(src).convert('RGBA'))), 'RGBA')
     im = im.resize((round(im.width * s), round(im.height * s)), Image.Resampling.BOX)
     a = loop_x(np.array(im), SEAM)
     solid = drop_specks(a[..., 3] >= 128, 12)
@@ -96,6 +96,15 @@ def convert_mid(src: Path, dst: Path, s: float) -> Image.Image:
     out = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA')
     out.save(dst, optimize=True)
     return out
+
+
+def defringe(a: np.ndarray, k: int = 3) -> np.ndarray:
+    """生成した絵の透明の縁にある色のにじみ（赤・黄・緑の縁取り）を、元の大きさのまま k ドット削る"""
+    solid = Image.fromarray(((a[..., 3] >= 200) * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(2 * k + 1))
+    m = np.array(solid) > 0
+    a = a.copy()
+    a[~m] = 0
+    return a
 
 
 def bbox(a: np.ndarray) -> tuple[int, int, int, int]:
@@ -114,6 +123,8 @@ def convert_ground(src: Path, dst: Path) -> tuple[int, Image.Image]:
     tiles = []
     for q in quads[:3]:
         x0, y0, x1, y1 = bbox(q)
+        ins = round(min(x1 - x0, y1 - y0) * 0.05)  # 縁のにじみと、端の欠けを避けて内側を使う
+        x0, y0, x1, y1 = x0 + ins, y0 + ins, x1 - ins, y1 - ins
         side = min(x1 - x0, y1 - y0)
         cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
         sq = q[cy - side // 2 : cy - side // 2 + side, cx - side // 2 : cx - side // 2 + side]
@@ -123,9 +134,10 @@ def convert_ground(src: Path, dst: Path) -> tuple[int, Image.Image]:
         t[..., 3] = 255
         tiles.append(np.clip(t, 0, 255).astype(np.uint8))
     # 草の帯
-    q = quads[3]
+    q = defringe(quads[3])
     x0, y0, x1, y1 = bbox(q)
-    strip = q[y0:y1, x0:x1]
+    ins = round((x1 - x0) * 0.04)
+    strip = q[y0 : y1 - ins, x0 + ins : x1 - ins]
     n = TILE + TSEAM
     sh = round(strip.shape[0] * n / strip.shape[1])
     g = np.array(Image.fromarray(strip, 'RGBA').resize((n, sh), Image.Resampling.BOX)).astype(np.float32)
