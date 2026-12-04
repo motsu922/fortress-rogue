@@ -256,6 +256,19 @@ const THEMES: Record<BackgroundThemeId, PixelTheme> = {
     haze: hx(0xc05a50),
   },
   // 満天の星：深い紺の空・天の川・細い月
+  // 魔物の巣：溶岩の赤い光が差す洞窟（生成した絵が読めないときの代わり。手前の丘の色にも使う）
+  monsterLair: {
+    sky: [hx(0x140a18), hx(0x2a1020), hx(0x4a1a24), hx(0x8a2e28)],
+    sun: { x: 300, y: 220, r: 0, color: hx(0xff7040), glow: hx(0x8a2a20) },
+    cloud: { base: hx(0x3a1a22), light: hx(0x5a2a2a), dark: hx(0x24101a), count: 5 },
+    far: { color: hx(0x2a1220), rim: hx(0x4a1a24), height: 120 },
+    mid: 'arches',
+    rock: { base: hx(0x3a2430), light: hx(0x54343e), dark: hx(0x26161e), deep: hx(0x140a10) },
+    crystal: hx(0xff6030),
+    near: hx(0x1a0c12),
+    structure: 'ruins',
+    haze: hx(0x5a1e1e),
+  },
   starryNight: {
     sky: [hx(0x02030e), hx(0x070a26), hx(0x101a48), hx(0x223064)],
     stars: true,
@@ -474,9 +487,9 @@ function buildTheme(id: BackgroundThemeId): Built {
 
 /**
  * 生成した絵の背景（DECISIONS 197）：遠景（空まで塗りつぶし）と中景（透明）の2枚を、下端をそろえて重ねる。
- * いちばん手前の影の丘だけは、プログラムで描いた物（procedural の最後の層）を使う。
+ * プログラムの近景の丘は重ねない（浮島の空に黒い丘が出て合わない。中景の絵が下端まであるので要らない）。
  */
-function buildFromImages(procedural: Built, far: HTMLImageElement, mid: HTMLImageElement | null): Built {
+function buildFromImages(far: HTMLImageElement, mid: HTMLImageElement | null): Built {
   const toCv = (img: HTMLImageElement) => {
     const cv = document.createElement('canvas');
     cv.width = img.width;
@@ -496,8 +509,6 @@ function buildFromImages(procedural: Built, far: HTMLImageElement, mid: HTMLImag
     const midCv = toCv(mid);
     layers.push({ cv: midCv, par: 0.25, drift: 0, y: PH - midCv.height });
   }
-  const near = procedural.layers[procedural.layers.length - 1];
-  if (near) layers.push(near);
   return { sky, layers };
 }
 
@@ -560,10 +571,9 @@ export class PixelBackground implements Backdrop {
       this.cache.set(id, b);
       // 生成した絵が届いているテーマは、読み込めたら差し替える（それまではプログラムの絵）
       if (BG_ART[id]?.layers) {
-        const proc = b;
         void Promise.all([loadImage(bgLayerUrl(id, 'far')), loadImage(bgLayerUrl(id, 'mid'))]).then(([far, mid]) => {
           if (!far) return;
-          const art = buildFromImages(proc, far, mid);
+          const art = buildFromImages(far, mid);
           this.cache.set(id, art);
           if (this.theme === id) this.built = art;
         });

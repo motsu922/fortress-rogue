@@ -107,4 +107,5 @@ export const THEMES: Record<BackgroundThemeId, ThemeDef> = {
   dayPeaks: BASE_THEMES.skyRuins,
   goldenSunset: BASE_THEMES.sunsetCanyon,
   starryNight: BASE_THEMES.twilightHighland,
+  monsterLair: BASE_THEMES.sunsetCanyon,
 };

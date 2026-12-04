@@ -7,7 +7,9 @@ export type BackgroundThemeId =
   | 'dayCanyon'
   | 'dayPeaks'
   | 'goldenSunset'
-  | 'starryNight';
+  | 'starryNight'
+  // 魔物の巣（生成した絵。DECISIONS 199）
+  | 'monsterLair';
 
 export type SlabMaterial = 'rock' | 'dirt' | 'wood';
 
@@ -456,7 +458,7 @@ export const BOSS_STAGE: StageDef = {
   fixedLayout: true,
   name: '魔物の巣',
   nameEn: 'MONSTER LAIR',
-  theme: 'sunsetCanyon',
+  theme: 'monsterLair',
   description: '赤い渓谷の奥にある大型の魔物の巣。左の岩場から、右の台地に陣取る主を攻める。',
   width: 1200,
   height: 600,
