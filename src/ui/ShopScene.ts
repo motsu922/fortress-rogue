@@ -9,9 +9,10 @@ import type { MaterialId } from '../data/materials';
 import { PILOTS } from '../data/pilots';
 import { AD_GEMS, DAILY, FIRST_BUY_MULT, GEM_PRODUCTS, PACKS } from '../data/shop';
 import type { ShopBag } from '../data/shop';
-import { mainRangeText, mainText } from '../meta/gear';
+import { gearRarity, mainRangeText, mainText } from '../meta/gear';
 import { buyDaily, buyPack, claimAdGems, dailyLineup, grantGemProduct, packLeft, shopOf, todayKey, upgradeDaily } from '../meta/shop';
 import { persist, save } from '../meta/store';
+import { noteDaily } from '../meta/daily';
 import { monetizeProvider } from '../platform/monetize';
 import { currencyIcon, walletBar } from './currency';
 import { gearIcon } from './gearIcon';
@@ -33,6 +34,7 @@ type ShopIcon = (typeof ICON_KEYS)[number];
 const iconKey = (id: ShopIcon) => `shop_${id}`;
 const BG_KEY = 'shop_bg';
 const KEEPER_KEY = 'shop_keeper';
+const BUY_LINES = ['まいどあり！\nまた来てね♪', 'お目が高い！\nそれ、いい品だよ。', 'ありがとう！\n大事に使ってね。'];
 const KEEPER_LINES = [
   'いらっしゃい！\n今日の品ぞろえはこちら。',
   'お目が高いねえ。\nどれも掘り出し物だよ！',
@@ -45,13 +47,18 @@ export class ShopScene extends Phaser.Scene {
   private back: { scene: string; data?: object } = { scene: 'Title' };
   private busy = false;
   private day = todayKey();
+  /** 前の操作への店主のひとこと（買ったあとなど） */
+  private say?: string;
+  private keeper?: Phaser.GameObjects.Image;
+  private bubble?: Phaser.GameObjects.Container;
 
   constructor() {
     super('Shop');
   }
 
-  init(data: { tab?: Tab; back?: { scene: string; data?: object } }) {
+  init(data: { tab?: Tab; back?: { scene: string; data?: object }; say?: string }) {
     this.tab = data.tab ?? this.tab ?? 'daily';
+    this.say = data.say;
     if (data.back) this.back = data.back;
     this.busy = false;
     this.day = todayKey();
@@ -98,9 +105,9 @@ export class ShopScene extends Phaser.Scene {
     this.scene.restart({ tab });
   }
 
-  private refresh() {
+  private refresh(say?: string) {
     persist();
-    this.scene.restart({ tab: this.tab });
+    this.scene.restart({ tab: this.tab, say });
   }
 
   private toast(text: string, color: number = COLORS.yellow) {
@@ -124,7 +131,7 @@ export class ShopScene extends Phaser.Scene {
   private drawDaily() {
     const s = shopOf(save, this.day);
     const items = dailyLineup(this.day, s.grade);
-    this.drawKeeper(KEEPER_LINES[Number(this.day.replace(/\D/g, '')) % KEEPER_LINES.length]);
+    this.drawKeeper(this.say ?? KEEPER_LINES[Number(this.day.replace(/\D/g, '')) % KEEPER_LINES.length], !!this.say);
     items.forEach((it, i) => {
       const x = 36 + (i % 3) * 316;
       const y = 150 + Math.floor(i / 3) * 236;
@@ -170,24 +177,58 @@ export class ShopScene extends Phaser.Scene {
       sub: left ? `数が増えて安くなり、装備のレアリティも上がる（あと${left}回）` : '明日また新しい品物が並ぶ',
       size: 20,
       accent: 0xff9a40,
-      onPress: () => this.watchAd('daily', () => upgradeDaily(save, this.day) && this.toast('品ぞろえがアップ！')),
+      onPress: () => this.watchAd('daily', () => upgradeDaily(save, this.day) && this.toast('品ぞろえがアップ！'), '特別に、とっておきを\n出しちゃうね！'),
     }).setName('shop-upgrade');
     if (left) up.add(this.icon('ad', -226, 0, 52));
     up.setEnabled(left > 0);
   }
 
   /** 店主（右側に立つ）と吹き出し */
-  private drawKeeper(line: string) {
+  private drawKeeper(line: string, react = false) {
+    this.keeper = undefined;
     if (this.textures.exists(KEEPER_KEY)) {
-      const k = this.add.image(1128, 724, KEEPER_KEY).setOrigin(0.5, 1).setDisplaySize(366, 488);
-      k.setAlpha(0);
-      this.tweens.add({ targets: k, alpha: 1, y: 720, duration: 280, ease: 'Sine.Out' });
+      const k = this.add.image(1128, react ? 720 : 724, KEEPER_KEY).setOrigin(0.5, 1).setDisplaySize(366, 488);
+      this.keeper = k;
+      if (!react) {
+        k.setAlpha(0);
+        this.tweens.add({ targets: k, alpha: 1, y: 720, duration: 280, ease: 'Sine.Out' });
+      }
     }
+    const b = this.add.container(1125, 177);
     const g = this.add.graphics();
-    g.fillStyle(0xfff6e4, 0.96).fillRoundedRect(990, 140, 270, 74, 14);
-    g.fillTriangle(1110, 212, 1134, 212, 1118, 232);
-    g.lineStyle(2, 0xd8b060, 1).strokeRoundedRect(990, 140, 270, 74, 14);
-    textJP(this, 1125, 177, line, 17, 0x2a1606, { align: 'center' }).setOrigin(0.5);
+    g.fillStyle(0xfff6e4, 0.96).fillRoundedRect(-135, -37, 270, 74, 14);
+    g.fillTriangle(-15, 35, 9, 35, -7, 55);
+    g.lineStyle(2, 0xd8b060, 1).strokeRoundedRect(-135, -37, 270, 74, 14);
+    b.add([g, textJP(this, 0, 0, line, 17, 0x2a1606, { align: 'center' }).setOrigin(0.5).setName('keeper-line')]);
+    this.bubble = b;
+  }
+
+  /** 店主がひとこと言って、ぴょんと跳ねる（日替わりのタブのとき） */
+  private keeperSay(line: string) {
+    const t = this.bubble?.getByName('keeper-line') as Phaser.GameObjects.Text | undefined;
+    if (!t || !this.bubble) return;
+    t.setText(line);
+    this.bubble.setScale(0.6);
+    this.tweens.add({ targets: this.bubble, scale: 1, duration: 260, ease: 'Back.Out' });
+    if (this.keeper) this.tweens.add({ targets: this.keeper, y: 698, duration: 140, yoyo: true, repeat: 1, ease: 'Sine.Out' });
+  }
+
+  /** ダイヤが画面の真ん中から右上の所持数へ飛んでいく */
+  private gemBurst(amount: number) {
+    const n = Math.min(20, 5 + Math.floor(amount / 60));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const r = 60 + (i % 3) * 30;
+      const ic = this.add.existing(currencyIcon(this, 640, 400, 'gems', 34)).setDepth(6900).setScale(0.3);
+      this.tweens.chain({
+        targets: ic,
+        tweens: [
+          { x: 640 + Math.cos(a) * r, y: 400 + Math.sin(a) * r, scale: 1.1, duration: 260, ease: 'Back.Out' },
+          { x: 1110, y: 22, scale: 0.5, duration: 420, delay: 120 + i * 30, ease: 'Cubic.In', onComplete: () => ic.destroy() },
+        ],
+      });
+    }
+    this.time.delayedCall(700, () => audio.select());
   }
 
   private buyDaily(slot: number) {
@@ -196,7 +237,9 @@ export class ShopScene extends Phaser.Scene {
     if (!r.ok) return;
     audio.select();
     this.toast(r.gear ? `${PILOTS[r.gear.id].name}を手に入れた！\n${mainText(r.gear)}` : '購入しました');
-    this.time.delayedCall(700, () => this.refresh());
+    const line = r.gear && gearRarity(r.gear) === 'SSR' ? 'わぁ、極上品だ！\nいい買い物したね！' : BUY_LINES[(save.shop?.bought.length ?? 0) % BUY_LINES.length];
+    this.keeperSay(line);
+    this.time.delayedCall(900, () => this.refresh(line));
     persist();
   }
 
@@ -238,7 +281,7 @@ export class ShopScene extends Phaser.Scene {
     const plus = textPX(this, 260, 380, `+${AD_GEMS.amount}`, 40, 0x7fe8ff).setOrigin(0.5, 0);
     this.add.existing(currencyIcon(this, 260 - plus.width / 2 - 24, 404, 'gems', 34));
     textJP(this, 245, 440, `今日あと ${left} / ${AD_GEMS.perDay} 回`, 20, left ? COLORS.text : COLORS.dim).setOrigin(0.5, 0);
-    const ad = new NeonButton(this, 245, 540, { w: 300, h: 64, label: left ? '広告を見る' : '今日はおしまい', size: 24, accent: 0xff9a40, onPress: () => this.watchAd('gems', () => { const n = claimAdGems(save, this.day); if (n) this.toast(`ダイヤ +${n}`, 0x7fe8ff); }) }).setName('shop-ad');
+    const ad = new NeonButton(this, 245, 540, { w: 300, h: 64, label: left ? '広告を見る' : '今日はおしまい', size: 24, accent: 0xff9a40, onPress: () => this.watchAd('gems', () => { const n = claimAdGems(save, this.day); if (n) { this.toast(`ダイヤ +${n}`, 0x7fe8ff); this.gemBurst(n); } }) }).setName('shop-ad');
     ad.setEnabled(left > 0);
     GEM_PRODUCTS.forEach((p, i) => {
       const x = 450 + (i % 2) * 400;
@@ -259,7 +302,7 @@ export class ShopScene extends Phaser.Scene {
   }
 
   // ── 広告・購入（差し込み口があればそちら、無ければテストの仮の画面） ──
-  private watchAd(placement: string, reward: () => void) {
+  private watchAd(placement: string, reward: () => void, say?: string) {
     if (this.busy) return;
     this.busy = true;
     audio.select();
@@ -267,8 +310,10 @@ export class ShopScene extends Phaser.Scene {
       this.busy = false;
       if (!this.sys.isActive()) return;
       if (ok) {
+        noteDaily(save, 'ad');
         reward();
-        this.time.delayedCall(700, () => this.refresh());
+        if (say) this.keeperSay(say);
+        this.time.delayedCall(placement === 'gems' ? 1300 : 900, () => this.refresh(say));
         persist();
       } else this.toast('最後まで見ると受け取れます', COLORS.dim);
     };
@@ -318,7 +363,8 @@ export class ShopScene extends Phaser.Scene {
       const n = grantGemProduct(save, this.day, productId);
       persist();
       this.toast(`ダイヤ +${n}`, 0x7fe8ff);
-      this.time.delayedCall(700, () => this.refresh());
+      this.gemBurst(n);
+      this.time.delayedCall(1300, () => this.refresh());
     };
     const prov = monetizeProvider();
     if (prov) {

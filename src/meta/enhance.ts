@@ -2,6 +2,7 @@
  * 強化：戦闘で手に入る素材を使って、英雄（書→経験値）と装備品（強化石・輝石→強化値 +1〜+10）を強くする。
  * どれも純粋な関数（セーブを受け取って書き換える）。乱数は戦闘の種から作る（決定論的）。DECISIONS 174。
  */
+import { noteDaily } from './daily';
 import { Rng } from '../core/rng';
 import type { Difficulty } from '../core/types';
 import { BOOKS, MATERIALS, MATERIAL_DROP, MATERIAL_LIST } from '../data/materials';
@@ -67,6 +68,7 @@ export function useBooks(save: SaveData, u: HeroUnit, book: MaterialId, count = 
   const before = u.xp;
   giveXp(u, used * (MATERIALS[book].xp ?? 0));
   addMaterials(save, { [book]: -used });
+  if (used > 0) noteDaily(save, 'enhance');
   return { used, xp: u.xp - before, from, to: unitLevel(u) };
 }
 
@@ -84,5 +86,6 @@ export function enhanceGear(save: SaveData, uid: string): number | null {
   addMaterials(save, { stone: -c.stone, gem: -c.gem });
   save.coins -= c.coins;
   g.plus = gearPlus(g) + 1;
+  noteDaily(save, 'enhance');
   return g.plus;
 }

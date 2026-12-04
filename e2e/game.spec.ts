@@ -27,7 +27,7 @@ async function lowQuality(page: Page) {
 
 /** タイトル → 対戦 → 自由戦闘（vsAi）か練習場（practice）の編成画面 */
 async function toSelect(page: Page, mode: 'vsAi' | 'practice' = 'vsAi') {
-  await tapLogical(page, 880, 328); // 対戦
+  await tapLogical(page, 880, 288); // 対戦
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Arena'));
   await page.waitForTimeout(200);
   await tapLogical(page, mode === 'vsAi' ? 790 : 1080, 676);
@@ -151,7 +151,7 @@ test('ガチャ：英雄召喚の10連で仲間が増え、ダイヤが減り、
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 880, 394); // ガチャ（英雄召喚：メニュー4段目）
+  await tapLogical(page, 880, 346); // ガチャ（英雄召喚：メニュー4段目）
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Gacha'));
   await page.screenshot({ path: 'e2e/screenshots/gacha.png' });
   await tapLogical(page, 810, 652); // 10連
@@ -586,7 +586,7 @@ test('遠征：地図のマスを選ぶと戦闘、勝つとHPを持ったまま
   await lowQuality(page);
   await page.goto('/?speed=3');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 880, 262); // 遠征（メニュー2段目）
+  await tapLogical(page, 880, 230); // 遠征（メニュー2段目）
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Expedition'));
   await page.screenshot({ path: 'e2e/screenshots/expedition-map.png' });
   // 最初に行けるマス（1階の上のマス）
@@ -908,7 +908,7 @@ test('ストーリー：会話→編成→戦闘→★とダイヤ→戦闘の�
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 880, 196); // ストーリー（メニュー1段目）
+  await tapLogical(page, 880, 172); // ストーリー（メニュー1段目）
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Story'));
   await page.waitForTimeout(300);
   await tapLogical(page, 245, 260); // 1-1
@@ -949,7 +949,7 @@ test('対戦：ライバル英雄3人と戦い、勝つとランクポイント�
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 880, 328); // 対戦
+  await tapLogical(page, 880, 288); // 対戦
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Arena'));
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'e2e/screenshots/arena.png' });
@@ -1020,4 +1020,41 @@ test('ショップ：タイトルから開き、広告でダイヤ・パック�
   expect(s.gems).toBe(410);
   expect(s.shop.adGems).toBe(1);
   await page.screenshot({ path: 'e2e/screenshots/shop.png' });
+});
+
+test('ミッション：タイトルから開き、ログインボーナスとログインのミッションを受け取る', async ({ page }) => {
+  await lowQuality(page);
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem(
+      'fortress-rogue.save.v1',
+      JSON.stringify({ version: 1, coins: 0, gems: 0, starRule: 2, units: [{ uid: 'u1', tank: 'storm', xp: 0, stars: 3, skills: {} }], team: [{ tank: 'storm', unit: 'u1', pilot: 'hal' }], gear: [], materials: {}, tutorial: { battle: true } }),
+    );
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await page.waitForTimeout(500);
+  const tapNamed = async (scene: string, name: string) => {
+    const pos = await page.evaluate(([sn, n]) => {
+      const sc = (window as unknown as { __game: any }).__game.scene.getScene(sn);
+      const find = (list: any[]): any => { for (const o of list) { if (o.name === n) return o; if (o.list) { const r = find(o.list); if (r) return r; } } return null; };
+      const m = find(sc.children.list).getWorldTransformMatrix();
+      return { x: m.tx, y: m.ty };
+    }, [scene, name]);
+    await tapLogical(page, pos.x, pos.y);
+    await page.waitForTimeout(400);
+  };
+  await tapNamed('Title', 'menu-5');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Daily'));
+  await page.waitForTimeout(400);
+  await tapNamed('Daily', 'daily-login');
+  await page.waitForTimeout(900);
+  await tapNamed('Daily', 'daily-m-m_login');
+  await page.waitForTimeout(900);
+  const s = await saveData(page);
+  expect(s.gems).toBe(70);
+  expect(s.daily.loginDays).toBe(1);
+  expect(s.daily.claimed).toEqual(['m_login']);
+  await page.screenshot({ path: 'e2e/screenshots/daily.png' });
 });

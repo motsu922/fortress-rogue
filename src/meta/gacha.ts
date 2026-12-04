@@ -6,6 +6,7 @@ import type { PilotId } from '../data/pilots';
 import { TANK_LIST } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
 import { addGear, addUnit } from './collection';
+import { noteDaily } from './daily';
 import type { GearItem } from './gear';
 import type { SaveData } from './collection';
 
@@ -44,6 +45,7 @@ export function pull(save: SaveData, banner: BannerId, count: 1 | 10, rng: Rng):
   const cost = count === 10 ? GACHA.costTen : GACHA.costSingle * count;
   if (save.gems < cost) return null;
   save.gems -= cost;
+  noteDaily(save, 'pull', count);
   const pool = poolOf(banner);
   const results: PullResult[] = [];
   for (let i = 0; i < count; i++) {

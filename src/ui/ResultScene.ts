@@ -7,6 +7,7 @@ import { PLAYER_TEAM } from '../core/battle';
 import type { Battle } from '../core/battle';
 import { battleGems, battleReward } from '../meta/rewards';
 import { judgeStars, recordStory } from '../meta/story';
+import { noteDaily } from '../meta/daily';
 import { rankOf, recordArena } from '../meta/arena';
 import { CURRENCY_COLOR, currencyIcon } from './currency';
 import { persist, save } from '../meta/store';
@@ -94,7 +95,10 @@ export class ResultScene extends Phaser.Scene {
       if (gems > 0) save.gems += gems;
     }
     // 勝った数（遠征の戦闘も数える。タイトルの道しるべに使う）
-    if (config.mode === 'vsAi' && !auto && win) save.battlesWon++;
+    if (config.mode === 'vsAi' && !auto && win) {
+      save.battlesWon++;
+      noteDaily(save, 'win');
+    }
     if (reward > 0 || gems > 0 || storyRec || arenaRec || (config.mode === 'vsAi' && !auto && win)) persist();
     // ストーリー：取った★と条件。対戦：ポイントの増減とランク
     if (story && config.story) {

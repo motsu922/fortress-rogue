@@ -11,6 +11,8 @@ import { sanitizeStory } from './story';
 import type { StoryProgress } from './story';
 import { sanitizeArena } from './arena';
 import { sanitizeShop } from './shop';
+import { sanitizeDaily } from './daily';
+import type { DailyState } from './daily';
 import type { ShopState } from './shop';
 import type { ArenaState } from './arena';
 import type { RunState } from './expedition';
@@ -96,6 +98,8 @@ export interface SaveData {
   arena?: ArenaState;
   /** ショップ（今日の回数・品ぞろえ。DECISIONS 182） */
   shop?: ShopState;
+  /** ログインボーナスと毎日のミッション（DECISIONS 184） */
+  daily?: DailyState;
   /** 強化の素材の所持数（書・強化石・輝石。DECISIONS 174） */
   materials: Partial<Record<MaterialId, number>>;
 }
@@ -262,6 +266,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     story: sanitizeStory(r.story),
     arena: sanitizeArena(r.arena),
     shop: sanitizeShop(r.shop),
+    daily: sanitizeDaily(r.daily),
   };
 }
 

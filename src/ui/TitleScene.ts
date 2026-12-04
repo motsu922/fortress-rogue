@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { dailyReadyCount } from '../meta/daily';
 import { audio } from '../audio/audio';
 import { TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
@@ -21,8 +22,8 @@ function storySub(): string {
 }
 
 /** メニュー（右の列）：1段目の高さ・段の間隔・列の中心と幅。ロゴは左（DECISIONS 173） */
-const MENU_Y = 196;
-const MENU_STEP = 66;
+const MENU_Y = 172;
+const MENU_STEP = 58;
 const MENU_X = 880;
 const MENU_W = 380;
 /** ロゴ（左）：中心と幅 */
@@ -96,13 +97,14 @@ export class TitleScene extends Phaser.Scene {
       ['対戦', `ランク戦（${rankOf(arenaOf(save).points).name}）・自由戦闘`, () => this.scene.start('Arena')],
       ['英雄召喚', '新しい仲間を呼ぶ', () => this.scene.start('Gacha', { back: { scene: 'Title' } })],
       ['ショップ', '日替わりの品・強化パック・ダイヤ', () => this.scene.start('Shop', { back: { scene: 'Title' } })],
+      ['ミッション', 'ログインボーナス・今日のミッション', () => this.scene.start('Daily', { back: { scene: 'Title' } })],
       ['設定', '音・画質・操作', () => this.scene.start('Settings')],
     ];
-    const accents = [COLORS.yellow, 0xd060ff, COLORS.cyan, 0xffd84d, 0xff9a40, COLORS.magenta];
+    const accents = [COLORS.yellow, 0xd060ff, COLORS.cyan, 0xffd84d, 0xff9a40, 0x7fe8ff, COLORS.magenta];
     items.forEach(([label, sub, fn], i) => {
       new NeonButton(this, MENU_X, MENU_Y + i * MENU_STEP, {
         w: MENU_W,
-        h: 60,
+        h: 54,
         label,
         sub,
         size: 24,
@@ -112,7 +114,9 @@ export class TitleScene extends Phaser.Scene {
           audio.select();
           fn();
         },
-      }).setName(`menu-${i}`);
+      })
+        .setName(`menu-${i}`)
+        .setDepth(20);
     });
     // はじめての人への道しるべ：最初は遠征、まだ召喚していなければ召喚
     const badge = (i: number, text: string) => {
@@ -120,7 +124,7 @@ export class TitleScene extends Phaser.Scene {
       const t0 = textJP(this, 0, 0, text, 17, 0x2a1606);
       const off = MENU_W / 2 + t0.width / 2 + 34;
       t0.destroy();
-      const b = this.add.container(MENU_X + off, y);
+      const b = this.add.container(MENU_X + off, y).setDepth(21);
       const t = textJP(this, 0, 0, text, 17, 0x2a1606).setOrigin(0.5);
       const g = this.add.graphics();
       g.fillStyle(0xffd84d, 1);
@@ -131,6 +135,7 @@ export class TitleScene extends Phaser.Scene {
     };
     if (save.battlesWon === 0 && !save.run) badge(0, 'はじめはここから！');
     if (save.totalPulls === 0 && save.battlesWon > 0) badge(3, '仲間を呼ぼう');
+    else if (dailyReadyCount(save) > 0) badge(5, `受け取れます ×${dailyReadyCount(save)}`);
     textJP(this, 1270, 712, 'Phase 1 試作版 v0.3', 13, COLORS.dim).setOrigin(1, 1);
     walletBar(this, 1262, 18, { size: 18, stroke: '#10204a' });
     textJP(this, 1262, 48, 'ダイヤ：召喚　金貨：強化', 14, 0xffffff).setOrigin(1, 0).setStroke('#10204a', 4);
