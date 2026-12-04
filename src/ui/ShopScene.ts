@@ -27,6 +27,19 @@ const TABS: [Tab, string][] = [
 ];
 const RARITY_TIER = { R: 'plain', SR: 'SR', SSR: 'SSR' } as const;
 
+/** ショップの絵（docs/ART_PROMPTS_SHOP.md、tools/shop/convert_shop.py）。無くても動く */
+const ICON_KEYS = ['gems_1', 'gems_2', 'gems_3', 'gems_4', 'ad', 'pack', 'coins'] as const;
+type ShopIcon = (typeof ICON_KEYS)[number];
+const iconKey = (id: ShopIcon) => `shop_${id}`;
+const BG_KEY = 'shop_bg';
+const KEEPER_KEY = 'shop_keeper';
+const KEEPER_LINES = [
+  'いらっしゃい！\n今日の品ぞろえはこちら。',
+  'お目が高いねえ。\nどれも掘り出し物だよ！',
+  '広告を見てくれたら\nとっておきを出しちゃう♪',
+  'ダイヤはいつでも\n大歓迎だよ！',
+];
+
 export class ShopScene extends Phaser.Scene {
   private tab: Tab = 'daily';
   private back: { scene: string; data?: object } = { scene: 'Title' };
@@ -44,11 +57,28 @@ export class ShopScene extends Phaser.Scene {
     this.day = todayKey();
   }
 
+  preload() {
+    const add = (key: string, url: string) => !this.textures.exists(key) && this.load.image(key, url);
+    add(BG_KEY, 'shop/bg.webp');
+    add(KEEPER_KEY, 'shop/keeper.webp');
+    for (const id of ICON_KEYS) add(iconKey(id), `sprites/shop/${id}.png`);
+    this.load.once('complete', () => {
+      for (const k of [BG_KEY, KEEPER_KEY, ...ICON_KEYS.map(iconKey)]) if (this.textures.exists(k)) this.textures.get(k).setFilter(Phaser.Textures.FilterMode.LINEAR);
+    });
+  }
+
+  /** ショップの絵のアイコン（中心 x, y・大きさ size）。絵が無ければダイヤ・金貨のアイコンで代える */
+  private icon(id: ShopIcon, x: number, y: number, size: number): Phaser.GameObjects.GameObject {
+    if (this.textures.exists(iconKey(id))) return this.add.image(x, y, iconKey(id)).setDisplaySize(size, size);
+    return this.add.existing(currencyIcon(this, x, y, id === 'coins' ? 'coins' : 'gems', size * 0.8));
+  }
+
   create() {
     fadeIn(this);
     services.bg?.setTheme('twilightHighland');
+    if (this.textures.exists(BG_KEY)) this.add.image(640, 360, BG_KEY).setDisplaySize(1280, 720);
     const veil = this.add.graphics();
-    veil.fillStyle(0x140a1c, 0.6).fillRect(0, 0, 1280, 720);
+    veil.fillStyle(0x140a1c, this.textures.exists(BG_KEY) ? 0.5 : 0.6).fillRect(0, 0, 1280, 720);
     headerBar(this, 'ショップ', '毎日0時に回数と品ぞろえが新しくなる');
     walletBar(this, 1256, 6, { size: 18 });
     TABS.forEach(([id, label], i) => {
@@ -94,27 +124,28 @@ export class ShopScene extends Phaser.Scene {
   private drawDaily() {
     const s = shopOf(save, this.day);
     const items = dailyLineup(this.day, s.grade);
+    this.drawKeeper(KEEPER_LINES[Number(this.day.replace(/\D/g, '')) % KEEPER_LINES.length]);
     items.forEach((it, i) => {
-      const x = 70 + (i % 3) * 390;
+      const x = 36 + (i % 3) * 316;
       const y = 150 + Math.floor(i / 3) * 236;
       const bought = s.bought.includes(it.slot);
       const g = this.add.graphics();
       const tier = it.kind === 'gear' ? RARITY_TIER[it.rarity] : it.currency === 'gems' ? 'SR' : 'plain';
-      drawCard(g, x, y, 350, 214, tier, { dim: bought });
+      drawCard(g, x, y, 300, 214, tier, { dim: bought });
       if (it.kind === 'gear') {
-        this.add.existing(gearIcon(this, x + 70, y + 84, it.pilot, 92, it.rarity));
-        textJP(this, x + 132, y + 22, PILOTS[it.pilot].name, 22, COLORS.text);
-        textPX(this, x + 132, y + 56, it.rarity, 18, it.rarity === 'SSR' ? COLORS.yellow : it.rarity === 'SR' ? 0xd77bff : 0x8ac8ff);
-        textJP(this, x + 132, y + 84, `主効果 ${mainRangeText(it.pilot)}`, 15, COLORS.dim, { wordWrap: { width: 200 } });
+        this.add.existing(gearIcon(this, x + 58, y + 82, it.pilot, 84, it.rarity));
+        textJP(this, x + 110, y + 20, PILOTS[it.pilot].name, 21, COLORS.text, { wordWrap: { width: 180 } });
+        textPX(this, x + 110, y + 54, it.rarity, 18, it.rarity === 'SSR' ? COLORS.yellow : it.rarity === 'SR' ? 0xd77bff : 0x8ac8ff);
+        textJP(this, x + 110, y + 82, `主効果 ${mainRangeText(it.pilot)}`, 14, COLORS.dim, { wordWrap: { width: 176 } });
       } else {
-        this.add.existing(materialIcon(this, x + 70, y + 84, it.id, 88));
-        textJP(this, x + 132, y + 22, MATERIALS[it.id].name, 22, COLORS.text);
-        textPX(this, x + 132, y + 56, `×${it.n}`, 24, COLORS.yellow);
-        textJP(this, x + 132, y + 92, MATERIALS[it.id].desc, 15, COLORS.dim, { wordWrap: { width: 200 } });
-        if (it.currency === 'gems') textJP(this, x + 334, y + 14, '特売', 16, 0x2a1606).setOrigin(1, 0).setBackgroundColor('#ffd84d').setPadding(6, 2, 6, 2);
+        this.add.existing(materialIcon(this, x + 58, y + 82, it.id, 80));
+        textJP(this, x + 110, y + 20, MATERIALS[it.id].name, 21, COLORS.text);
+        textPX(this, x + 110, y + 54, `×${it.n}`, 24, COLORS.yellow);
+        textJP(this, x + 110, y + 90, MATERIALS[it.id].desc, 14, COLORS.dim, { wordWrap: { width: 176 } });
+        if (it.currency === 'gems') textJP(this, x + 286, y + 12, '特売', 16, 0x2a1606).setOrigin(1, 0).setBackgroundColor('#ffd84d').setPadding(6, 2, 6, 2);
       }
-      const b = new NeonButton(this, x + 175, y + 174, {
-        w: 300,
+      const b = new NeonButton(this, x + 150, y + 174, {
+        w: 260,
         h: 54,
         label: bought ? '購入済み' : `${it.price}`,
         size: 22,
@@ -141,7 +172,22 @@ export class ShopScene extends Phaser.Scene {
       accent: 0xff9a40,
       onPress: () => this.watchAd('daily', () => upgradeDaily(save, this.day) && this.toast('品ぞろえがアップ！')),
     }).setName('shop-upgrade');
+    if (left) up.add(this.icon('ad', -226, 0, 52));
     up.setEnabled(left > 0);
+  }
+
+  /** 店主（右側に立つ）と吹き出し */
+  private drawKeeper(line: string) {
+    if (this.textures.exists(KEEPER_KEY)) {
+      const k = this.add.image(1128, 724, KEEPER_KEY).setOrigin(0.5, 1).setDisplaySize(366, 488);
+      k.setAlpha(0);
+      this.tweens.add({ targets: k, alpha: 1, y: 720, duration: 280, ease: 'Sine.Out' });
+    }
+    const g = this.add.graphics();
+    g.fillStyle(0xfff6e4, 0.96).fillRoundedRect(990, 140, 270, 74, 14);
+    g.fillTriangle(1110, 212, 1134, 212, 1118, 232);
+    g.lineStyle(2, 0xd8b060, 1).strokeRoundedRect(990, 140, 270, 74, 14);
+    textJP(this, 1125, 177, line, 17, 0x2a1606, { align: 'center' }).setOrigin(0.5);
   }
 
   private buyDaily(slot: number) {
@@ -165,7 +211,8 @@ export class ShopScene extends Phaser.Scene {
       textJP(this, x + 20, y + 16, p.name, 24, COLORS.text);
       textJP(this, x + 20, y + 50, p.desc, 16, COLORS.dim);
       textJP(this, x + 330, y + 18, `今日あと${left}回`, 15, left ? COLORS.text : COLORS.dim).setOrigin(1, 0);
-      this.bagRow(p.items, x + 20, y + 106, 40);
+      this.icon(p.id === 'pack_coins' ? 'coins' : 'pack', x + 60, y + 108, 84);
+      this.bagRow(p.items, x + 112, y + 108, 34);
       const b = new NeonButton(this, x + 175, y + 174, { w: 300, h: 54, label: left ? `${p.price}` : '今日は売り切れ', size: 22, accent: 0x7fe8ff, onPress: () => this.buyPack(p.id) }).setName(`shop-pack-${p.id}`);
       if (left) b.add(currencyIcon(this, -60 - String(p.price).length * 7, 0, 'gems', 28));
       b.setEnabled(left > 0 && save.gems >= p.price);
@@ -187,8 +234,9 @@ export class ShopScene extends Phaser.Scene {
     const g = this.add.graphics();
     drawCard(g, 70, 150, 350, 450, 'SR', { dim: left <= 0 });
     textJP(this, 245, 178, '広告を見てダイヤ', 26, COLORS.text).setOrigin(0.5, 0);
-    this.add.existing(currencyIcon(this, 245, 300, 'gems', 120));
-    textPX(this, 245, 380, `+${AD_GEMS.amount}`, 40, 0x7fe8ff).setOrigin(0.5, 0);
+    this.icon('ad', 245, 300, 150);
+    const plus = textPX(this, 260, 380, `+${AD_GEMS.amount}`, 40, 0x7fe8ff).setOrigin(0.5, 0);
+    this.add.existing(currencyIcon(this, 260 - plus.width / 2 - 24, 404, 'gems', 34));
     textJP(this, 245, 440, `今日あと ${left} / ${AD_GEMS.perDay} 回`, 20, left ? COLORS.text : COLORS.dim).setOrigin(0.5, 0);
     const ad = new NeonButton(this, 245, 540, { w: 300, h: 64, label: left ? '広告を見る' : '今日はおしまい', size: 24, accent: 0xff9a40, onPress: () => this.watchAd('gems', () => { const n = claimAdGems(save, this.day); if (n) this.toast(`ダイヤ +${n}`, 0x7fe8ff); }) }).setName('shop-ad');
     ad.setEnabled(left > 0);
@@ -198,7 +246,7 @@ export class ShopScene extends Phaser.Scene {
       const first = !s.firstBuy.includes(p.id);
       const cg = this.add.graphics();
       drawCard(cg, x, y, 380, 214, i >= 2 ? 'SSR' : i === 1 ? 'SR' : 'plain');
-      this.add.existing(currencyIcon(this, x + 64, y + 92, 'gems', 80 + i * 8));
+      this.icon(ICON_KEYS[i] as ShopIcon, x + 66, y + 90, 116);
       textJP(this, x + 130, y + 20, p.name, 22, COLORS.text);
       const total = p.gems * (first ? FIRST_BUY_MULT : 1) + p.bonus;
       textPX(this, x + 130, y + 58, `${total}`, 34, 0x7fe8ff);
