@@ -7,6 +7,7 @@ import { EventScene } from './ui/EventScene';
 import { CollectionScene } from './ui/CollectionScene';
 import Phaser from 'phaser';
 import { PixelBackground } from './background/pixelBackground';
+import { installSideFrame } from './ui/sideFrame';
 import { BattleScene } from './ui/BattleScene';
 import { BootScene } from './ui/BootScene';
 import { GachaScene } from './ui/GachaScene';
@@ -55,6 +56,7 @@ export async function startGame(): Promise<void> {
     scene: [BootScene, TitleScene, SelectScene, BattleScene, HudScene, ResultScene, SettingsScene, GachaScene, SummonScene, ExpeditionScene, StoryScene, ArenaScene, ShopScene, DailyScene, EventScene, CollectionScene],
   });
   (window as unknown as { __game: Phaser.Game }).__game = game;
+  installSideFrame(game);
   installLifecycle();
 }
 
