@@ -38,12 +38,12 @@ function rollRarity(rng: Rng, minSR: boolean): Rarity {
 
 /**
  * ガチャを引く（所持データを更新する）。乱数は注入するため決定論的にテスト可能。
- * @returns 結果。コイン不足なら null
+ * @returns 結果。ダイヤ不足なら null
  */
 export function pull(save: SaveData, banner: BannerId, count: 1 | 10, rng: Rng): PullResult[] | null {
   const cost = count === 10 ? GACHA.costTen : GACHA.costSingle * count;
-  if (save.coins < cost) return null;
-  save.coins -= cost;
+  if (save.gems < cost) return null;
+  save.gems -= cost;
   const pool = poolOf(banner);
   const results: PullResult[] = [];
   for (let i = 0; i < count; i++) {

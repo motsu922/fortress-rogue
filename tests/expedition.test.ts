@@ -54,7 +54,7 @@ describe('遠征の進行', () => {
     expect(r2.party[0].hp).toBeCloseTo(0.95);
   });
 
-  it('全滅か負けで終わり（金貨は半分持ち帰る）。ボスを倒すと踏破（全部持ち帰る）', () => {
+  it('全滅か負けで終わり（金貨は半分持ち帰る）。ボスを倒すと踏破（金貨は全部・ダイヤは踏破の報酬）', () => {
     let run = newRun(3, team);
     run = { ...run, gold: 200 };
     const lost = applyBattle(run, reachable(run)[0], false, [{ member: 0, ratio: 0 }]);
@@ -64,9 +64,9 @@ describe('遠征の進行', () => {
     const before = run.nodes.find((n) => n.next.includes(boss.id))!;
     const won = applyBattle({ ...run, current: before.id }, boss.id, true, [{ member: 0, ratio: 0.5 }]);
     expect(won.over).toBe('victory');
-    expect(bankedGold(won)).toBe(won.gold + clearBonus(won.depth));
-    expect(clearBonus(1)).toBe(450);
-    expect(clearBonus(3)).toBe(750);
+    expect(bankedGold(won)).toBe(won.gold);
+    expect(clearBonus(1)).toBe(900);
+    expect(clearBonus(3)).toBe(1200);
   });
 
   it('宝箱は金貨と祝福の3択。行けないマスへは入れない', () => {

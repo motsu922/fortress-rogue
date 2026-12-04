@@ -6,6 +6,7 @@
 import { Rng } from '../core/rng';
 import type { Difficulty } from '../core/types';
 import { BLESSINGS, BLESSING_LIST } from '../data/blessings';
+import { GEMS } from '../data/gacha';
 import { TANKS, TANK_LIST } from '../data/tanks';
 import type { Rarity } from '../data/tanks';
 import { initialStars } from './collection';
@@ -64,8 +65,6 @@ export const EXPEDITION = {
   rest: { heal: 0.35, revive: 0.3 },
   /** 遠征を終えて持ち帰る金貨の割合 */
   bankRate: { victory: 1, defeat: 0.5 },
-  /** 踏破の報酬（勝ったときだけ。深度1で 450、深いほど +150。遠征1周でおよそ10連1回ぶん。DECISIONS 171） */
-  clearBonus: { base: 450, perDepth: 150 },
   /** 強敵のマス：魔物に混じって、ライバルの冒険者（英雄）が出る（DECISIONS 172） */
   rivals: {
     count: 2,
@@ -250,14 +249,20 @@ export function chooseBlessing(run: RunState, id: BlessingId | null): RunState {
   return { ...run, pending: null, blessings: id ? [...run.blessings, id] : run.blessings };
 }
 
-/** 踏破の報酬（深度で増える） */
+/** 踏破の報酬（ダイヤ。深度で増える。遠征1周でおよそ10連1回ぶん。DECISIONS 171・175） */
 export function clearBonus(depth: number): number {
-  return EXPEDITION.clearBonus.base + EXPEDITION.clearBonus.perDepth * Math.max(0, depth - 1);
+  return GEMS.expeditionClear.base + GEMS.expeditionClear.perDepth * Math.max(0, depth - 1);
 }
-/** 遠征を終える：持ち帰る金貨（踏破なら遠征の金貨＋踏破の報酬、途中で倒れたら遠征の金貨の半分） */
+/** 遠征を終える：持ち帰る金貨（踏破なら遠征の金貨すべて、途中で倒れたら半分） */
 export function bankedGold(run: RunState): number {
-  if (run.over === 'victory') return Math.round(run.gold * EXPEDITION.bankRate.victory) + clearBonus(run.depth);
-  return Math.round(run.gold * EXPEDITION.bankRate.defeat);
+  return Math.round(run.gold * (run.over === 'victory' ? EXPEDITION.bankRate.victory : EXPEDITION.bankRate.defeat));
+}
+/** 遠征を終える：もらえるダイヤ（踏破なら踏破の報酬。倒れたら、進んだ階の割合 × 踏破の報酬の3割） */
+export function bankedGems(run: RunState): number {
+  if (run.over === 'victory') return clearBonus(run.depth);
+  const reached = run.current === null ? 0 : (run.nodes.find((n) => n.id === run.current)?.floor ?? -1) + 1;
+  const progress = Math.min(1, reached / (EXPEDITION.floors + 1));
+  return Math.round(clearBonus(run.depth) * GEMS.expeditionDefeatShare * progress);
 }
 
 // ---------- 商人 ----------

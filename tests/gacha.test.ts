@@ -12,29 +12,41 @@ import { battleReward } from '../src/meta/rewards';
 
 function rich() {
   const s = newSave();
-  s.coins = 10_000_000;
+  s.gems = 10_000_000;
   return s;
 }
 
 describe('gacha', () => {
-  it('starts with Storm + Hal and enough coins for one 10-pull', () => {
+  it('starts with Storm + Hal and enough diamonds for one 10-pull', () => {
     const s = newSave();
     // はじめの3人は弓使い・魔法使い・聖職者（3枠に1体ずつ）
     expect(s.tanks).toEqual({ storm: 1, vulcan: 1, medic: 1 });
     expect(s.units).toHaveLength(3);
     expect(new Set(s.team.map((t) => t.unit)).size).toBe(3);
     expect(s.pilots.hal).toBe(1);
-    expect(s.coins).toBeGreaterThanOrEqual(GACHA.costTen);
+    expect(s.gems).toBeGreaterThanOrEqual(GACHA.costTen);
+    expect(s.coins).toBe(GACHA.startCoins);
   });
 
-  it('charges coins and refuses when short', () => {
+  it('charges diamonds (not gold) and refuses when short', () => {
     const s = newSave();
-    s.coins = 150;
+    s.gems = 150;
+    s.coins = 99999;
     expect(pull(s, 'pilot', 10, new Rng(1))).toBeNull();
-    expect(s.coins).toBe(150);
+    expect(s.gems).toBe(150);
     const r = pull(s, 'pilot', 1, new Rng(1))!;
     expect(r).toHaveLength(1);
-    expect(s.coins).toBe(150 - GACHA.costSingle + r[0].refund);
+    expect(s.gems).toBe(150 - GACHA.costSingle + r[0].refund);
+    expect(s.coins).toBe(99999);
+  });
+
+  it('通貨を分ける前のデータ：持っていた金貨はダイヤへ、金貨は初期の分', () => {
+    const old = sanitizeSave({ coins: 2345, tanks: { storm: 1 } });
+    expect(old.gems).toBe(2345);
+    expect(old.coins).toBe(GACHA.startCoins);
+    const now = sanitizeSave({ coins: 70, gems: 40, tanks: { storm: 1 } });
+    expect(now.coins).toBe(70);
+    expect(now.gems).toBe(40);
   });
 
   it('rarity rates roughly match the configured rates', () => {
@@ -89,6 +101,7 @@ describe('gacha', () => {
   it('sanitizes corrupted save data', () => {
     const s = sanitizeSave({ coins: -5, tanks: { storm: 1, nope: 3, vulcan: 'x' }, pilots: {}, selectedTank: 'phantom' });
     expect(s.coins).toBe(GACHA.startCoins);
+    expect(s.gems).toBe(GACHA.startGems);
     expect(Object.keys(s.tanks)).toEqual(['storm']);
     expect(s.pilots.hal).toBe(1);
     expect(s.selectedTank).toBe('storm');
@@ -186,7 +199,7 @@ describe('装備の個体差（厳選）', () => {
 
   it('旧データ（種類ごとの所持数）は1つずつの個体に、編成の装備も引き継ぐ。売ると金貨', async () => {
     const { sellGear } = await import('../src/meta/collection');
-    const s = sanitizeSave({ coins: 0, pilots: { hal: 1, rei: 3 }, team: [{ tank: 'storm', pilot: 'rei' }] });
+    const s = sanitizeSave({ coins: 0, gems: 0, pilots: { hal: 1, rei: 3 }, team: [{ tank: 'storm', pilot: 'rei' }] });
     expect(s.gear.filter((g) => g.id === 'rei')).toHaveLength(1);
     expect(s.gear.find((g) => g.id === 'rei')!.q).toBeCloseTo(0.7); // 限界突破2段 → 少し良い個体
     expect(s.team[0].gear).toBe(s.gear.find((g) => g.id === 'rei')!.uid);
@@ -239,7 +252,7 @@ describe('featured (目玉) SSR share', () => {
     const { newSave } = await import('../src/meta/collection');
     const { Rng } = await import('../src/core/rng');
     const s = newSave();
-    s.coins = 1e9;
+    s.gems = 1e9;
     const rng = new Rng(42);
     let ssr = 0;
     let feat = 0;

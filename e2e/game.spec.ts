@@ -139,7 +139,7 @@ async function ownEverything(page: Page, coins = 1500) {
 
 const saveData = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('fortress-rogue.save.v1') ?? 'null'));
 
-test('ガチャ：英雄召喚の10連で仲間が増え、金貨が減り、所持データが保存される', async ({ page }) => {
+test('ガチャ：英雄召喚の10連で仲間が増え、ダイヤが減り、所持データが保存される', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -156,7 +156,7 @@ test('ガチャ：英雄召喚の10連で仲間が増え、金貨が減り、所
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'e2e/screenshots/gacha-result.png' });
   const s = await saveData(page);
-  expect(s.coins).toBe(600);
+  expect(s.gems).toBe(600);
   expect(s.totalPulls).toBe(10);
   expect(s.units).toHaveLength(13); // はじめの3人 + 10連（召喚は英雄だけ。装備は敵のドロップ）
   // OK（表示直後のフレームでは反応しないことがあるため、閉じるまで再タップ）
@@ -860,7 +860,7 @@ test('強化：経験の書でレベルが上がり、強化石で装備が +1 �
     sessionStorage.setItem('seeded', '1');
     localStorage.setItem(
       'fortress-rogue.save.v1',
-      JSON.stringify({ version: 1, coins: 1000, starRule: 2, units: [{ uid: 'u1', tank: 'storm', xp: 0, stars: 3, skills: {} }], team: [{ tank: 'storm', unit: 'u1', gear: 'g1', pilot: 'hal' }], gear: [{ uid: 'g1', id: 'hal', q: 0.5, subs: [] }], materials: { book_m: 2, stone: 5 }, tutorial: { battle: true } }),
+      JSON.stringify({ version: 1, coins: 1000, gems: 0, starRule: 2, units: [{ uid: 'u1', tank: 'storm', xp: 0, stars: 3, skills: {} }], team: [{ tank: 'storm', unit: 'u1', gear: 'g1', pilot: 'hal' }], gear: [{ uid: 'g1', id: 'hal', q: 0.5, subs: [] }], materials: { book_m: 2, stone: 5 }, tutorial: { battle: true } }),
     );
   });
   await page.goto('/');
@@ -893,5 +893,5 @@ test('強化：経験の書でレベルが上がり、強化石で装備が +1 �
   s = await saveData(page);
   expect(s.gear[0].plus).toBe(1);
   expect(s.materials.stone).toBe(4);
-  expect(s.coins).toBe(980);
+  expect(s.coins).toBe(960);
 });

@@ -57,7 +57,10 @@ export interface SaveData {
   /** 3台チームの編成 */
   team: TeamSlot[];
   version: 1;
+  /** 金貨：強化（装備の強化値）に使う。戦闘・遠征・装備の売却で手に入る */
   coins: number;
+  /** ダイヤ：召喚に使う。遠征の踏破・自由戦闘の勝利で手に入る（DECISIONS 175） */
+  gems: number;
   /** 職業ごとの所持数（units から作る。入手済みかどうかの判定用） */
   tanks: Partial<Record<TankId, number>>;
   /** 所持キャラ（個体）の一覧 */
@@ -92,6 +95,7 @@ export function newSave(): SaveData {
     version: 1,
     team: units.map((u, i) => ({ tank: u.tank, pilot: i === 0 ? 'hal' : null, unit: u.uid, gear: i === 0 ? 'g1' : null })),
     coins: GACHA.startCoins,
+    gems: GACHA.startGems,
     tanks: Object.fromEntries(STARTER_TEAM.map((t) => [t, 1])),
     units,
     nextUid: 4,
@@ -224,7 +228,9 @@ export function sanitizeSave(raw: unknown): SaveData {
   return {
     version: 1,
     team,
-    coins: num(r.coins, base.coins),
+    // 通貨の分割より前のデータ（gems が無い）：持っていた金貨は召喚に使うためのものだったので、そのままダイヤへ。金貨は初期の分
+    coins: 'gems' in r ? num(r.coins, base.coins) : base.coins,
+    gems: 'gems' in r ? num(r.gems, 0) : num(r.coins, base.gems),
     tanks: ownedCounts(units),
     units,
     starRule: 2,

@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
+import { CURRENCY_COLOR, currencyIcon } from './currency';
 import { audio } from '../audio/audio';
 import { BLESSINGS } from '../data/blessings';
 import type { BlessingId } from '../data/blessings';
 import { TANKS } from '../data/tanks';
-import { aliveMembers, applyBattle, applyRest, applyTreasure, bankedGold, clearBonus, battleFor, buy, canBuy, canChoose, chooseBlessing, EVENTS, kindLabel, leaveShop, newRun, openEvent, openShop, reachable, resolveEvent, shopItemLabel } from '../meta/expedition';
+import { aliveMembers, applyBattle, applyRest, applyTreasure, bankedGems, bankedGold, clearBonus, battleFor, buy, canBuy, canChoose, chooseBlessing, EVENTS, kindLabel, leaveShop, newRun, openEvent, openShop, reachable, resolveEvent, shopItemLabel } from '../meta/expedition';
 import type { MapNode, NodeKind, RunState } from '../meta/expedition';
 import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
@@ -88,7 +89,7 @@ export class ExpeditionScene extends Phaser.Scene {
       w: 196,
       h: 62,
       label: '撤退する',
-      sub: '金貨の半分を持ち帰る',
+      sub: '金貨の半分・ダイヤ少し',
       size: 20,
       accent: COLORS.magenta,
       onPress: () => {
@@ -441,10 +442,17 @@ export class ExpeditionScene extends Phaser.Scene {
     const run = this.run;
     const win = run.over === 'victory';
     const bank = bankedGold(run);
+    const gems = bankedGems(run);
     const { c } = openModal(this, win ? '遠征 踏破！' : '遠征 終了', { w: 900, h: 480, closable: false });
     c.add(textJP(this, 640, 210, win ? '★ 踏破 ★' : '帰還', 54, win ? COLORS.yellow : COLORS.red).setOrigin(0.5).setStroke('#1a0e06', 8));
     c.add(textJP(this, 640, 290, win ? `深度 ${run.depth} のボスを倒した。次はさらに深い遠征へ。` : 'パーティは引き返した。', 22, COLORS.text).setOrigin(0.5));
-    c.add(textJP(this, 640, 340, `持ち帰る金貨  ${bank}${win ? `（遠征の金貨 ${run.gold} ＋ 踏破の報酬 ${clearBonus(run.depth)}）` : `（遠征の金貨 ${run.gold} の半分）`}`, 24, COLORS.yellow).setOrigin(0.5));
+    // 金貨（強化に使う）は遠征で集めた分、ダイヤ（召喚に使う）は踏破の報酬（倒れたら進んだ分だけ少し）
+    c.add(currencyIcon(this, 400, 336, 'coins', 30));
+    c.add(textJP(this, 424, 336, `金貨 +${bank}`, 24, COLORS.yellow).setOrigin(0, 0.5));
+    c.add(textJP(this, 424, 364, win ? '遠征で集めた金貨すべて' : '遠征で集めた金貨の半分', 15, COLORS.dim).setOrigin(0, 0.5));
+    c.add(currencyIcon(this, 680, 336, 'gems', 30));
+    c.add(textJP(this, 704, 336, `ダイヤ +${gems}`, 24, CURRENCY_COLOR.gems).setOrigin(0, 0.5).setName('exp-gems'));
+    c.add(textJP(this, 704, 364, win ? `踏破の報酬（深度${run.depth}）` : `進んだ階の分（踏破なら ${clearBonus(run.depth)}）`, 15, COLORS.dim).setOrigin(0, 0.5));
     c.add(
       new NeonButton(this, 640, 470, {
         w: 320,
@@ -454,6 +462,7 @@ export class ExpeditionScene extends Phaser.Scene {
         accent: COLORS.yellow,
         onPress: () => {
           save.coins += bank;
+          save.gems += gems;
           if (win) save.expeditionsCleared = (save.expeditionsCleared ?? 0) + 1;
           save.run = null;
           persist();

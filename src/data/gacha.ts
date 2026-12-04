@@ -13,8 +13,9 @@ export const GACHA = {
   pity: 60,
   /** 限界突破の上限を超えた重複のコア変換量 */
   duplicateRefund: { R: 20, SR: 60, SSR: 200 } as Record<Rarity, number>,
-  /** 初期所持 */
-  startCoins: 1500,
+  /** 初期所持：ダイヤ（召喚に使う）と金貨（強化に使う）。DECISIONS 175 */
+  startGems: 1500,
+  startCoins: 500,
   /** お試し：すべてのキャラクター（ガチャ限定も）を初めから使える（調整中の確認用。false でガチャで集める遊び方に戻る） */
   unlockAllHeroes: false,
   /** 目玉（ピックアップ）：SSR が出たとき、この割合で目玉の3体のどれかになる（DECISIONS 168） */
@@ -24,7 +25,19 @@ export const GACHA = {
 /** 今の召喚の目玉キャラ（召喚画面に立ち絵と性能を大きく出す） */
 export const FEATURED: TankId[] = ['seraph_knight', 'storm_dragoon', 'moon_witch'];
 
-/** 戦闘報酬（自由戦闘のみ。練習モードと遠征は別。遠征1周（≒10連1回）のおよそ 1/3 が1勝の目安。DECISIONS 171） */
+/**
+ * ダイヤ（召喚の通貨）の入手。主な入り口は遠征の踏破（1周でおよそ10連1回）。自由戦闘は勝ったときに少し。DECISIONS 175。
+ */
+export const GEMS = {
+  /** 自由戦闘の勝利（難易度の倍率は REWARDS.difficultyMult） */
+  battleWin: 30,
+  /** 遠征の踏破：深度1で900（10連1回）、深いほど +150 */
+  expeditionClear: { base: 900, perDepth: 150 },
+  /** 遠征で倒れたとき：踏破の報酬 × この割合 × 進んだ階の割合 */
+  expeditionDefeatShare: 0.3,
+};
+
+/** 戦闘報酬（金貨。自由戦闘のみ。練習モードと遠征は別。遠征1周（≒10連1回）のおよそ 1/3 が1勝の目安。DECISIONS 171） */
 export const REWARDS = {
   victory: 90,
   defeat: 25,

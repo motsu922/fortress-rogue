@@ -31,6 +31,7 @@ import { teamSynergy } from '../meta/synergy';
 import { hasPortrait } from '../data/portraits';
 import { portraitInBox, showPortraitFull } from './portrait';
 import { COLORS, NeonButton, drawBar, drawCard, drawFrame, drawRibbon, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn } from './widgets';
+import { walletBar } from './currency';
 import type { Modal } from './widgets';
 
 export const RARITY_COLOR: Record<Rarity, number> = { R: 0x6ab0ff, SR: 0xd77bff, SSR: 0xffd84d };
@@ -106,8 +107,7 @@ export class SelectScene extends Phaser.Scene {
     veil.fillStyle(0x1a0e06, 0.62);
     veil.fillRect(0, 0, 1280, 720);
     headerBar(this, this.mode === 'vsAi' ? '編成' : '編成（練習）', this.mode === 'vsAi' ? '枠を選んでキャラをタップ' : '1枠目のキャラで練習');
-    textPX(this, 1256, 6, `${save.coins}`, 16, COLORS.yellow).setOrigin(1, 0);
-    textJP(this, 1256, 32, '所持金貨', 14, COLORS.dim).setOrigin(1, 0);
+    this.drawWallet();
 
     this.buildPages();
     this.page = Math.max(0, this.pages.findIndex((list) => list.some((u) => u.uid === save.team[this.slot]?.unit)));
@@ -197,7 +197,17 @@ export class SelectScene extends Phaser.Scene {
     else c.add(textJP(this, x + 40, y + 520, 'コツ：撃つ人を後ろに、SR・SSR の仲間をその前に並べると、変化（弾が変わる）や覚醒（着弾で戦場が変わる）が起きやすくなります。', 17, COLORS.green, { wordWrap: { width: 1080, useAdvancedWrap: true } }));
   }
 
+  private wallet?: Phaser.GameObjects.Container;
+  /** 右上の所持数（ダイヤ・金貨）。強化で金貨が減るので refresh のたびに描き直す */
+  private drawWallet() {
+    this.wallet?.destroy(true);
+    this.wallet = walletBar(this, 1256, 6, { size: 16 });
+    // 開いている画面（モーダル）より下に
+    if (this.modal) this.children.moveBelow(this.wallet as Phaser.GameObjects.GameObject, this.modal.root as Phaser.GameObjects.GameObject);
+  }
+
   private refresh() {
+    this.drawWallet();
     this.updateSynergy();
     this.drawSlots();
     this.drawGrid();

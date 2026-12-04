@@ -6,7 +6,8 @@ import { save } from '../meta/store';
 import { barrelTextureKey, UNIT_SCALE, unitImage, weaponOrigin } from '../rendering/sprites';
 import { sheetFor } from '../rendering/spriteSheets';
 import { services } from './services';
-import { COLORS, NeonButton, textJP, textPX, fadeIn } from './widgets';
+import { COLORS, NeonButton, textJP, fadeIn } from './widgets';
+import { walletBar } from './currency';
 
 /** メニュー（右の列）：1段目の高さ・段の間隔・列の中心と幅。ロゴは左（DECISIONS 173） */
 const MENU_Y = 196;
@@ -119,8 +120,8 @@ export class TitleScene extends Phaser.Scene {
     if (save.battlesWon === 0 && !save.run) badge(0, 'はじめはここから！');
     if (save.totalPulls === 0 && save.battlesWon > 0) badge(3, '仲間を呼ぼう');
     textJP(this, 1270, 712, 'Phase 1 試作版 v0.3', 13, COLORS.dim).setOrigin(1, 1);
-    textPX(this, 1262, 18, `${save.coins}`, 18, COLORS.yellow).setOrigin(1, 0).setStroke('#10204a', 5);
-    textJP(this, 1262, 48, '所持金貨', 15, 0xffffff).setOrigin(1, 0).setStroke('#10204a', 4);
+    walletBar(this, 1262, 18, { size: 18, stroke: '#10204a' });
+    textJP(this, 1262, 48, 'ダイヤ：召喚　金貨：強化', 14, 0xffffff).setOrigin(1, 0).setStroke('#10204a', 4);
     textJP(this, 10, 712, '右下のスキルパッドを引いて離すと放つ・画面スワイプで視点 ／ PC: ←→歩く ↑↓角度 Q/E強さ 1-3わざ Space放つ', 15, COLORS.dim).setOrigin(0, 1);
 
     this.input.once('pointerdown', () => {

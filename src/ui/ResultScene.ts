@@ -5,7 +5,8 @@ import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { PLAYER_TEAM } from '../core/battle';
 import type { Battle } from '../core/battle';
-import { battleReward } from '../meta/rewards';
+import { battleGems, battleReward } from '../meta/rewards';
+import { CURRENCY_COLOR, currencyIcon } from './currency';
 import { persist, save } from '../meta/store';
 import type { BattleConfig } from './services';
 import { COLORS, NeonButton, drawCard, drawRibbon, panel, sparkles, textJP, fadeIn } from './widgets';
@@ -79,9 +80,12 @@ export class ResultScene extends Phaser.Scene {
     }
     const reward = config.mode === 'vsAi' && !auto && !exp ? battleReward(win, config.difficulty, config.enemyCount, s) : 0;
     if (reward > 0) save.coins += reward;
+    // ダイヤ（召喚の通貨）：自由戦闘で勝ったときだけ少し。遠征は踏破の報酬で受け取る
+    const gems = config.mode === 'vsAi' && !auto && !exp ? battleGems(win, config.difficulty) : 0;
+    if (gems > 0) save.gems += gems;
     // 勝った数（遠征の戦闘も数える。タイトルの道しるべに使う）
     if (config.mode === 'vsAi' && !auto && win) save.battlesWon++;
-    if (reward > 0 || (config.mode === 'vsAi' && !auto && win)) persist();
+    if (reward > 0 || gems > 0 || (config.mode === 'vsAi' && !auto && win)) persist();
     // 戦績（小さなカード 3列×2段）
     const stats: [string, string][] = [
       ['与ダメージ', `${s.damageDealt}`],
@@ -109,11 +113,17 @@ export class ResultScene extends Phaser.Scene {
       persist();
     }
     // 報酬：金貨（左）と戦利品（右：装備・素材）
-    const coinText = exp ? '遠征の地図で受け取る' : reward > 0 ? `+${reward}` : config.mode === 'practice' ? '練習は報酬なし' : '報酬なし';
     drawCard(g, 130, 340, 360, 70, reward > 0 ? 'SSR' : 'plain');
-    textJP(this, 148, 350, '獲得金貨', 18, COLORS.yellow);
-    if (reward > 0) textJP(this, 148, 380, `所持 ${save.coins}`, 15, COLORS.dim);
-    textJP(this, 474, 375, coinText, reward > 0 ? 30 : 18, reward > 0 ? COLORS.yellow : COLORS.dim).setOrigin(1, 0.5);
+    textJP(this, 148, 375, '報酬', 20, COLORS.yellow).setOrigin(0, 0.5);
+    if (reward > 0 || gems > 0) {
+      let px = 214;
+      for (const [kind, n] of [['coins', reward], ['gems', gems]] as const) {
+        if (n <= 0) continue;
+        currencyIcon(this, px + 13, 375, kind, 28);
+        const t = textJP(this, px + 32, 375, `+${n}`, 26, CURRENCY_COLOR[kind]).setOrigin(0, 0.5).setName(`reward-${kind}`);
+        px += 32 + t.width + 22;
+      }
+    } else textJP(this, 474, 375, exp ? '遠征の地図で受け取る' : config.mode === 'practice' ? '練習は報酬なし' : '報酬なし', 18, COLORS.dim).setOrigin(1, 0.5);
     drawCard(g, 500, 340, 650, 70, 'plain');
     textJP(this, 518, 362, '戦利品', 20, COLORS.yellow);
     let lx = 618;
@@ -172,7 +182,7 @@ export class ResultScene extends Phaser.Scene {
       new NeonButton(this, 640, 600, { w: 420, h: 100, label: win ? '遠征の地図へ' : '遠征の結果へ', sub: 'HPを持ったまま戻る', size: 30, accent: COLORS.yellow, onPress: back }).setName('to-expedition');
       this.input.keyboard?.on('keydown-ENTER', back);
       audio.playTitleBgm();
-      (window as unknown as { __result?: unknown }).__result = { result: battle.result, stats: s, turns: battle.turn, reward: 0, materials: mats, record: battle.record() };
+      (window as unknown as { __result?: unknown }).__result = { result: battle.result, stats: s, turns: battle.turn, reward: 0, gems: 0, materials: mats, record: battle.record() };
       return;
     }
     new NeonButton(this, 640, 570, { w: 380, h: 70, label: 'リトライ', sub: 'もう一度戦う', size: 28, accent: COLORS.yellow, onPress: () => this.scene.start('Battle', { config: { ...config, seed: undefined } }) }).setName('retry');
@@ -181,6 +191,6 @@ export class ResultScene extends Phaser.Scene {
     new NeonButton(this, 950, 650, { w: 260, h: 60, label: 'タイトルへ', size: 22, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
     audio.playTitleBgm();
     this.input.keyboard?.on('keydown-ENTER', () => this.scene.start('Battle', { config: { ...config, seed: undefined } }));
-    (window as unknown as { __result?: unknown }).__result = { result: battle.result, stats: s, turns: battle.turn, reward, materials: mats, record: battle.record() };
+    (window as unknown as { __result?: unknown }).__result = { result: battle.result, stats: s, turns: battle.turn, reward, gems, materials: mats, record: battle.record() };
   }
 }

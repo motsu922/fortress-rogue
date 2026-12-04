@@ -57,7 +57,7 @@ export const GEAR_ENHANCE = {
   subPerPlus: 0.04,
   stoneBase: 1,
   gemFrom: 5,
-  coinPerPlus: 20,
+  coinPerPlus: 40,
   /** 売ったときに戻る強化石の割合 */
   refund: 0.5,
 };

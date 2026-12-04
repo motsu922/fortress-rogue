@@ -69,7 +69,7 @@ export class SettingsScene extends Phaser.Scene {
         reset.setLabel('初期化しました');
       },
     });
-    textJP(this, 360, 584, 'ガチャ・金貨', 24, COLORS.text).setOrigin(0, 0.5);
+    textJP(this, 360, 584, '所持データ', 24, COLORS.text).setOrigin(0, 0.5);
     new NeonButton(this, 640, 660, { w: 260, h: 56, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start('Title'));
   }

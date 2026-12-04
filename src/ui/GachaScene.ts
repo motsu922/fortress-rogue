@@ -22,6 +22,7 @@ import { effectText, mainShort } from '../meta/gear';
 import { GEAR_KEY, GEAR_MAIN } from '../data/gear';
 import { services } from './services';
 import { COLORS, NeonButton, drawCard, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn } from './widgets';
+import { walletBar } from './currency';
 import { initialStars } from '../meta/collection';
 import type { Modal } from './widgets';
 import { WEAPONS } from '../data/weapons';
@@ -95,8 +96,8 @@ export class GachaScene extends Phaser.Scene {
     const u = this.ui;
     u.removeAll(true);
     u.add(headerBar(this, '英雄召喚', '新しい仲間を呼ぶ'));
-    u.add(textPX(this, 1256, 6, `${save.coins}`, 18, COLORS.yellow).setOrigin(1, 0));
-    u.add(textJP(this, 1256, 34, '所持金貨', 14, COLORS.dim).setOrigin(1, 0));
+    u.add(walletBar(this, 1256, 6, { kinds: ['gems'] }));
+    u.add(textJP(this, 1256, 34, '所持ダイヤ', 14, COLORS.dim).setOrigin(1, 0));
 
     // 召喚は英雄だけ（装備は敵を倒すと落とす。DECISIONS 130）
     u.add(
@@ -117,7 +118,7 @@ export class GachaScene extends Phaser.Scene {
       w: 300,
       h: 80,
       label: '1回 引く',
-      sub: `金貨 ${GACHA.costSingle}`,
+      sub: `ダイヤ ${GACHA.costSingle}`,
       size: 26,
       accent,
       onPress: () => this.doPull(1),
@@ -126,16 +127,16 @@ export class GachaScene extends Phaser.Scene {
       w: 300,
       h: 80,
       label: '10連 引く',
-      sub: `金貨 ${GACHA.costTen}・SR以上1枠確定`,
+      sub: `ダイヤ ${GACHA.costTen}・SR以上1枠確定`,
       size: 26,
       accent: COLORS.yellow,
       fill: 0x5a4018,
       onPress: () => this.doPull(10),
     });
-    one.setEnabled(save.coins >= GACHA.costSingle).setName('pull-1');
-    ten.setEnabled(save.coins >= GACHA.costTen).setName('pull-10');
+    one.setEnabled(save.gems >= GACHA.costSingle).setName('pull-1');
+    ten.setEnabled(save.gems >= GACHA.costTen).setName('pull-10');
     u.add([one, ten]);
-    if (save.coins >= GACHA.costTen) {
+    if (save.gems >= GACHA.costTen) {
       // 10連ボタンをゆっくり光らせる
       const halo = this.add.graphics();
       halo.lineStyle(6, COLORS.yellow, 0.5);
@@ -143,7 +144,7 @@ export class GachaScene extends Phaser.Scene {
       u.addAt(halo, u.getIndex(ten));
       this.tweens.add({ targets: halo, alpha: 0.1, duration: 900, yoyo: true, repeat: -1 });
     }
-    if (save.coins < GACHA.costSingle) u.add(textJP(this, 640, 700, '金貨が足りません。冒険で勝つと手に入ります。', 16, COLORS.red).setOrigin(0.5, 0));
+    if (save.gems < GACHA.costSingle) u.add(textJP(this, 640, 700, 'ダイヤが足りません。遠征を踏破すると多く手に入ります。', 16, COLORS.red).setOrigin(0.5, 0));
     u.add(new NeonButton(this, 120, 652, { w: 190, h: 62, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.leave() }));
     u.add(
       new NeonButton(this, 1160, 652, {
