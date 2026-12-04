@@ -47,7 +47,7 @@ No text, no logo, no watermark, no frame.
 ```
 High-quality anime fantasy key visual, wide horizontal 16:9 composition. Smooth painted anime style, soft cel shading, rich atmospheric lighting. Not pixel art.
 Scene: a highland at twilight with an orange and violet sky, crumbling stone terrace ruins of an old fortress, mist rising from a dark swamp in the valley below, the silhouette of a giant many-headed serpent faintly visible in the fog.
-On a ridge in the middle ground, two rival adventurers stand facing the ruins: a young swordsman with spiky red hair, a crimson coat and a flaming longsword, and an elf archer girl with long green hair and a slender bow.
+On a ridge in the middle ground, two rival adventurers stand facing the ruins: a young swordsman with spiky crimson hair, a red headband, red and gold light armor, a long red scarf and a flame-shaped longsword, and an elf archer girl with long wavy blonde hair, pointed ears, a green short cape and a vine-wrapped wooden longbow.
 Skeleton warriors rising from the ground among the ruins.
 Bittersweet, dramatic mood, long shadows, glowing sunset rim light.
 No text, no logo, no watermark, no frame.
@@ -58,7 +58,7 @@ No text, no logo, no watermark, no frame.
 ```
 High-quality anime fantasy key visual, wide horizontal 16:9 composition. Smooth painted anime style, soft cel shading, rich atmospheric lighting. Not pixel art.
 Scene: floating sky islands above a sea of clouds at night, ancient white stone ruins and arches on the islands, long crystal corridors of glowing purple amethyst, strong wind blowing clouds and banners.
-In the far distance on the largest island, a gigantic purple amethyst dragon with crystal spikes along its back and huge wings spread, roaring at the sky; a dark knight in black armor with a red cape and a horned summoner in violet robes stand before it as small silhouettes.
+In the far distance on the largest island, a gigantic purple amethyst dragon with crystal spikes along its back and huge wings spread, roaring at the sky; a black knight in horned pitch-black armor with a torn dark purple cape and a horned summoner in violet robes stand before it as small silhouettes.
 Deep blue and violet palette with purple crystal glow, a few bright stars, sense of great height.
 No text, no logo, no watermark, no frame.
 ```
@@ -78,7 +78,7 @@ No text, no logo, no watermark, no frame.
 ```
 High-quality anime fantasy event illustration, wide horizontal 16:9 composition. Smooth painted anime style, soft cel shading, dramatic lighting. Not pixel art.
 Scene: a dark misty swamp at dusk with dead twisted trees. A giant three-headed hydra with mossy green scales and long necks rises out of the murky water, the three heads towering high and roaring, water pouring off its body.
-In the lower foreground, five small heroes seen from behind stand ready on a muddy bank: an archer with a longbow, a witch with a big purple hat, a priestess in white, a red-haired swordsman with a flaming sword, an elf archer girl with green hair.
+In the lower foreground, five small heroes seen from behind stand ready on a muddy bank: an archer with a longbow, a witch with a big purple hat, a priestess in white, a crimson-haired swordsman with a red scarf and a flame-shaped sword, a blonde elf archer girl in a green cape.
 Sickly green and dusky purple light, sense of overwhelming size.
 No text, no logo, no watermark, no frame.
 ```
@@ -88,7 +88,7 @@ No text, no logo, no watermark, no frame.
 ```
 High-quality anime fantasy event illustration, wide horizontal 16:9 composition. Smooth painted anime style, soft cel shading, beautiful lighting. Not pixel art.
 Scene: at dawn above a calm swamp, a large glowing golden fragment of an emblem floats in the air; a beam of golden light shoots from it into the clouds, and a bridge of light and floating stepping stones appears, leading up to distant floating islands in the sky.
-Small heroes on the shore look up in wonder: a blond archer in a green cloak, a witch girl with a big purple hat, a priestess in white and gold, a red-haired swordsman, a green-haired elf archer.
+Small heroes on the shore look up in wonder: a blond archer in a green cloak, a witch girl with a big purple hat, a priestess in white and gold, a crimson-haired swordsman with a red scarf, a blonde elf archer girl in a green cape.
 Hopeful, majestic mood, soft pink and gold dawn sky.
 No text, no logo, no watermark, no frame.
 ```
@@ -98,7 +98,7 @@ No text, no logo, no watermark, no frame.
 ```
 High-quality anime fantasy ending illustration, wide horizontal 16:9 composition. Smooth painted anime style, soft cel shading, warm glowing light. Not pixel art.
 Scene: on the edge of a floating sky island at sunrise, the restored golden archway emblem shines whole again in the sky, radiating gentle rays of light over a sea of clouds and the green lands far below.
-In the foreground, the three heroes stand together seen from behind and slightly to the side, smiling: a blond archer in a green hooded cloak holding a longbow, a witch girl with long purple hair and a big purple hat with a golden crescent moon, a gentle priestess in a white hood and white and gold robes with a golden cross staff. A red-haired swordsman and an elf archer girl stand a little apart, watching too.
+In the foreground, the three heroes stand together seen from behind and slightly to the side, smiling: a blond archer in a green hooded cloak holding a longbow, a witch girl with long purple hair and a big purple hat with a golden crescent moon, a gentle priestess in a white hood and white and gold robes with a golden cross staff. A crimson-haired swordsman with a red scarf and a blonde elf archer girl in a green cape stand a little apart, watching too.
 Peaceful, triumphant, emotional mood, gold and pastel sky, small glowing fragments drifting like fireflies.
 No text, no logo, no watermark, no frame.
 ```
