@@ -1,0 +1,117 @@
+/**
+ * 会話の場面（ストーリーの戦闘の前後）：一枚絵を左右に立たせ、下の枠に名前とせりふ。タップで次へ、「スキップ」で終わり。
+ * 一枚絵の無いキャラ（モンスター）はドット絵を大きく出す。DECISIONS 176。
+ */
+import Phaser from 'phaser';
+import { audio } from '../audio/audio';
+import { PORTRAIT_H } from '../data/portraits';
+import type { StoryLine } from '../data/story';
+import { TANKS } from '../data/tanks';
+import type { TankId } from '../data/tanks';
+import { hasPortrait } from '../data/portraits';
+import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
+import { loadPortrait } from './portrait';
+import { COLORS, NeonButton, drawCard, textJP } from './widgets';
+
+const BOX = { x: 40, y: 520, w: 1200, h: 180 };
+
+export function speakerName(l: StoryLine): string {
+  if (l.name) return l.name;
+  if (l.who === 'narr') return '';
+  const t = TANKS[l.who];
+  return t ? t.name : '';
+}
+
+/** 会話を流す。終わったら onDone（スキップでも） */
+export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], onDone: () => void): Phaser.GameObjects.Container {
+  const root = scene.add.container(0, 0).setDepth(6000).setName('dialogue');
+  const dim = scene.add.rectangle(640, 360, 1280, 720, 0x08060c, 0.55).setInteractive();
+  root.add(dim);
+  const stage = scene.add.container(0, 0);
+  root.add(stage);
+  const g = scene.add.graphics();
+  drawCard(g, BOX.x, BOX.y, BOX.w, BOX.h, 'plain');
+  root.add(g);
+  const plate = scene.add.graphics();
+  root.add(plate);
+  const name = textJP(scene, BOX.x + 40, BOX.y - 2, '', 24, COLORS.yellow).setOrigin(0, 0.5).setStroke('#1a0e06', 6);
+  const body = textJP(scene, BOX.x + 40, BOX.y + 34, '', 26, COLORS.text, { wordWrap: { width: BOX.w - 120, useAdvancedWrap: true }, lineSpacing: 10 }).setName('dialogue-text');
+  const next = textJP(scene, BOX.x + BOX.w - 30, BOX.y + BOX.h - 18, '▼', 22, COLORS.yellow).setOrigin(1, 1);
+  scene.tweens.add({ targets: next, y: next.y + 6, duration: 420, yoyo: true, repeat: -1 });
+  root.add([name, body, next]);
+  // 左右に立つ人：入れ替わったときだけ描き直す
+  const side: Record<'l' | 'r', { who: string; obj: Phaser.GameObjects.GameObject | null }> = { l: { who: '', obj: null }, r: { who: '', obj: null } };
+  const place = (k: 'l' | 'r', who: TankId) => {
+    const s = side[k];
+    if (s.who === who) return;
+    s.obj?.destroy();
+    s.who = who;
+    s.obj = null;
+    const x = k === 'l' ? 250 : 1030;
+    if (hasPortrait(who)) {
+      loadPortrait(scene, who, (key) => {
+        if (!root.active || side[k].who !== who) return;
+        const img = scene.add.image(x, 720, key).setOrigin(0.5, 1).setScale(600 / PORTRAIT_H).setFlipX(k === 'r');
+        stage.add(img);
+        side[k].obj = img;
+        img.setAlpha(0);
+        scene.tweens.add({ targets: img, alpha: 1, duration: 200 });
+        tint();
+      });
+    } else if (TANKS[who]) {
+      const big = !!TANKS[who].boss;
+      const img = unitImage(scene, x, BOX.y - 10, who, k === 'r' ? 1 : 0, (big ? 4 : 7) * PORTRAIT_SCALE).setFlipX(k === 'r');
+      stage.add(img);
+      s.obj = img;
+    }
+  };
+  let speaking: 'l' | 'r' | null = null;
+  const tint = () => {
+    for (const k of ['l', 'r'] as const) {
+      const o = side[k].obj as Phaser.GameObjects.Image | null;
+      if (!o) continue;
+      if (speaking === null || speaking === k) o.clearTint();
+      else o.setTint(0x707080);
+    }
+  };
+  let i = -1;
+  const show = () => {
+    i++;
+    if (i >= lines.length) return finish();
+    const l = lines[i];
+    if (l.who !== 'narr') {
+      const k = l.right ? 'r' : 'l';
+      place(k, l.who);
+      speaking = k;
+    } else speaking = null;
+    tint();
+    const n = speakerName(l);
+    name.setText(n);
+    plate.clear();
+    if (n) {
+      plate.fillStyle(0x1a0e06, 0.92).fillRoundedRect(BOX.x + 20, BOX.y - 22, name.width + 40, 40, 8);
+      plate.lineStyle(2, 0xd8b060, 1).strokeRoundedRect(BOX.x + 20, BOX.y - 22, name.width + 40, 40, 8);
+    }
+    body.setText(l.text).setColor(l.who === 'narr' ? '#e8dcc0' : '#ffffff').setFontStyle(l.who === 'narr' ? 'italic' : 'normal');
+  };
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    root.destroy(true);
+    onDone();
+  };
+  dim.on('pointerdown', () => {
+    audio.select();
+    show();
+  });
+  const skip = new NeonButton(scene, 1170, 40, { w: 140, h: 48, label: 'スキップ', size: 18, accent: COLORS.dim, onPress: finish }).setName('dialogue-skip');
+  root.add(skip);
+  scene.input.keyboard?.on('keydown-ENTER', () => !done && show());
+  if (!lines.length) {
+    scene.time.delayedCall(0, finish);
+    return root;
+  }
+  show();
+  return root;
+}

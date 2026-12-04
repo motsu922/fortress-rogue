@@ -8,6 +8,17 @@ import { sheetFor } from '../rendering/spriteSheets';
 import { services } from './services';
 import { COLORS, NeonButton, textJP, fadeIn } from './widgets';
 import { walletBar } from './currency';
+import { STORY_STAGES, storyStage } from '../data/story';
+import { nextStoryStage, storyStars } from '../meta/story';
+import { arenaOf, rankOf } from '../meta/arena';
+
+/** ストーリーのボタンの小見出し：次のステージ（全部クリアなら★の数） */
+function storySub(): string {
+  const n = nextStoryStage(save);
+  if (storyStars(save, n) > 0) return `★ ${STORY_STAGES.reduce((a, s) => a + storyStars(save, s.id), 0)} / ${STORY_STAGES.length * 3}`;
+  const s = storyStage(n)!;
+  return n === STORY_STAGES[0].id ? '物語のはじまり' : `次は ${s.id} ${s.name}`;
+}
 
 /** メニュー（右の列）：1段目の高さ・段の間隔・列の中心と幅。ロゴは左（DECISIONS 173） */
 const MENU_Y = 196;
@@ -80,13 +91,13 @@ export class TitleScene extends Phaser.Scene {
     });
 
     const items: [string, string, () => void][] = [
+      ['ストーリー', storySub(), () => this.scene.start('Story')],
       ['遠征', save.run ? `続きから（深度 ${save.run.depth}）` : '道を選んで進み、ボスを目指す', () => this.scene.start('Expedition')],
-      ['自由戦闘', '敵・ステージを選んで1戦', () => this.scene.start('Select', { mode: 'vsAi' })],
-      ['練習場', 'かかしで狙いを磨く', () => this.scene.start('Select', { mode: 'practice' })],
+      ['対戦', `ランク戦（${rankOf(arenaOf(save).points).name}）・自由戦闘`, () => this.scene.start('Arena')],
       ['英雄召喚', '新しい仲間を呼ぶ', () => this.scene.start('Gacha', { back: { scene: 'Title' } })],
       ['設定', '音・画質・操作', () => this.scene.start('Settings')],
     ];
-    const accents = [0xd060ff, COLORS.cyan, COLORS.yellow, 0xffd84d, COLORS.magenta];
+    const accents = [COLORS.yellow, 0xd060ff, COLORS.cyan, 0xffd84d, COLORS.magenta];
     items.forEach(([label, sub, fn], i) => {
       new NeonButton(this, MENU_X, MENU_Y + i * MENU_STEP, {
         w: MENU_W,

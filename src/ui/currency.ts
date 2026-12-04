@@ -1,5 +1,5 @@
 /**
- * 通貨の表示：ダイヤ（召喚）と金貨（強化）。アイコンはコードで描く（テクスチャ cur_gems / cur_coins があればそちら）。DECISIONS 175。
+ * 通貨の表示：ダイヤ（召喚）と金貨（強化）。アイコンは絵（cur_gems / cur_coins）。読めない時はコードで描く。DECISIONS 175。
  */
 import Phaser from 'phaser';
 import { save } from '../meta/store';
@@ -8,6 +8,11 @@ import { COLORS, textJP, textPX } from './widgets';
 export type Currency = 'gems' | 'coins';
 export const CURRENCY_NAME: Record<Currency, string> = { gems: 'ダイヤ', coins: '金貨' };
 export const CURRENCY_COLOR: Record<Currency, number> = { gems: 0x7fe8ff, coins: COLORS.yellow };
+
+/** 起動時に読み込む（public/sprites/ui/cur_gems.png・cur_coins.png） */
+export function loadCurrencyImages(scene: Phaser.Scene) {
+  for (const k of ['gems', 'coins'] as Currency[]) scene.load.image(`cur_${k}`, `sprites/ui/cur_${k}.png`);
+}
 
 /** 通貨のアイコン（中心 x, y・大きさ size） */
 export function currencyIcon(scene: Phaser.Scene, x: number, y: number, kind: Currency, size: number): Phaser.GameObjects.Container {

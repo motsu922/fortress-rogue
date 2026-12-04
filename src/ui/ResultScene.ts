@@ -6,6 +6,8 @@ import { audio } from '../audio/audio';
 import { PLAYER_TEAM } from '../core/battle';
 import type { Battle } from '../core/battle';
 import { battleGems, battleReward } from '../meta/rewards';
+import { judgeStars, recordStory } from '../meta/story';
+import { rankOf, recordArena } from '../meta/arena';
 import { CURRENCY_COLOR, currencyIcon } from './currency';
 import { persist, save } from '../meta/store';
 import type { BattleConfig } from './services';
@@ -19,6 +21,7 @@ import { gearIcon } from './gearIcon';
 import { battleMaterials } from '../meta/enhance';
 import { addMaterials } from '../meta/collection';
 import { MATERIALS } from '../data/materials';
+import { storyStage } from '../data/story';
 import type { MaterialId } from '../data/materials';
 import { materialIcon } from './materialIcon';
 
@@ -48,7 +51,7 @@ export class ResultScene extends Phaser.Scene {
     title.setScale(1.8).setAlpha(0);
     this.tweens.add({ targets: rib, scaleX: 1, duration: 260, ease: 'Cubic.out' });
     this.tweens.add({ targets: title, scale: 1, alpha: 1, delay: 120, duration: 260, ease: 'Back.out' });
-    textJP(this, 640, 140, win ? '敵を討ち果たした' : 'パーティが全滅した', 22, COLORS.text).setOrigin(0.5);
+    const subLine = textJP(this, 640, 140, win ? '敵を討ち果たした' : 'パーティが全滅した', 22, COLORS.text).setOrigin(0.5);
     // チーム全体の戦績を合算
     const team = battle.tanks.filter((t) => t.team === PLAYER_TEAM);
     const s = team.reduce(
@@ -80,12 +83,33 @@ export class ResultScene extends Phaser.Scene {
     }
     const reward = config.mode === 'vsAi' && !auto && !exp ? battleReward(win, config.difficulty, config.enemyCount, s) : 0;
     if (reward > 0) save.coins += reward;
-    // ダイヤ（召喚の通貨）：自由戦闘で勝ったときだけ少し。遠征は踏破の報酬で受け取る
-    const gems = config.mode === 'vsAi' && !auto && !exp ? battleGems(win, config.difficulty) : 0;
-    if (gems > 0) save.gems += gems;
+    // ダイヤ（召喚の通貨）：ストーリーは初めてのクリア・★3、対戦は勝利（ランクで増える）、自由戦闘は勝利で少し。遠征は踏破の報酬で受け取る
+    const live = config.mode === 'vsAi' && !auto;
+    const story = live && config.story ? judgeStars(config.story.stageId, { win, allAlive: team.every((t) => t.alive), turns: battle.turn }) : null;
+    const storyRec = story && config.story ? recordStory(save, config.story.stageId, story.stars) : null;
+    const arenaRec = live && config.arena ? recordArena(save, config.arena.tier, win) : null;
+    let gems = storyRec ? storyRec.gems : arenaRec ? arenaRec.gems : 0;
+    if (live && !exp && !storyRec && !arenaRec) {
+      gems = battleGems(win, config.difficulty);
+      if (gems > 0) save.gems += gems;
+    }
     // 勝った数（遠征の戦闘も数える。タイトルの道しるべに使う）
     if (config.mode === 'vsAi' && !auto && win) save.battlesWon++;
-    if (reward > 0 || gems > 0 || (config.mode === 'vsAi' && !auto && win)) persist();
+    if (reward > 0 || gems > 0 || storyRec || arenaRec || (config.mode === 'vsAi' && !auto && win)) persist();
+    // ストーリー：取った★と条件。対戦：ポイントの増減とランク
+    if (story && config.story) {
+      const labels = ['勝利', '誰も倒れず', 'ターン内'];
+      subLine.setText('');
+      story.checks.forEach((ok, k) => {
+        const sx = 440 + k * 150;
+        textJP(this, sx, 140, '★', 26, ok ? COLORS.yellow : 0x4a4058).setOrigin(0.5).setStroke('#1a0e06', 3);
+        textJP(this, sx + 16, 140, labels[k], 16, ok ? COLORS.text : COLORS.dim).setOrigin(0, 0.5);
+      });
+      if (storyRec?.firstClear) textJP(this, 900, 140, '初クリア！', 18, COLORS.yellow).setOrigin(0, 0.5).setName('story-first');
+    } else if (arenaRec) {
+      const rk = rankOf(arenaRec.points);
+      subLine.setText(`${arenaRec.delta >= 0 ? '+' : ''}${arenaRec.delta}pt　${rk.name} ${arenaRec.points}pt${arenaRec.rankUp ? '　ランクアップ！' : ''}`).setColor(arenaRec.rankUp ? '#ffd84d' : '#ffffff').setName('arena-delta');
+    }
     // 戦績（小さなカード 3列×2段）
     const stats: [string, string][] = [
       ['与ダメージ', `${s.damageDealt}`],
@@ -106,7 +130,7 @@ export class ResultScene extends Phaser.Scene {
     // 強化の素材（書・強化石・輝石）：練習・自動観戦は無し。勝つと多く、強敵・ボスで増える
     const mats =
       config.mode === 'vsAi' && !auto
-        ? battleMaterials(config.seed ?? 0, { win, difficulty: config.difficulty, kills: s.kills, elite: !!config.rivals?.length, boss: config.formation === 'boss' })
+        ? battleMaterials(config.seed ?? 0, { win, difficulty: config.difficulty, kills: s.kills, elite: !!config.rivals?.length || !!config.arena, boss: config.formation === 'boss' || !!(config.story && storyStage(config.story.stageId)?.boss) })
         : {};
     if (Object.keys(mats).length) {
       addMaterials(save, mats);
@@ -183,6 +207,19 @@ export class ResultScene extends Phaser.Scene {
       this.input.keyboard?.on('keydown-ENTER', back);
       audio.playTitleBgm();
       (window as unknown as { __result?: unknown }).__result = { result: battle.result, stats: s, turns: battle.turn, reward: 0, gems: 0, materials: mats, record: battle.record() };
+      return;
+    }
+    if (config.story || config.arena) {
+      // ストーリー：勝てば戦闘の後の会話へ。対戦：相手は入れ替わるので、対戦の画面へ戻る
+      const st = config.story;
+      const back = st ? () => this.scene.start('Story', { after: { stageId: st.stageId, win } }) : () => this.scene.start('Arena');
+      new NeonButton(this, 640, 570, { w: 420, h: 80, label: st ? (win ? '物語の続きへ' : 'ストーリーへ') : '対戦へ', size: 28, accent: COLORS.yellow, onPress: back }).setName('to-mode');
+      if (st && !win) new NeonButton(this, 330, 650, { w: 260, h: 60, label: 'もう一度', size: 22, onPress: () => this.scene.start('Battle', { config: { ...config, seed: undefined } }) }).setName('retry');
+      new NeonButton(this, 640, 650, { w: 260, h: 60, label: '召喚', size: 22, accent: 0xffd84d, onPress: () => this.scene.start('Gacha', { back: { scene: 'Title' } }) }).setName('to-gacha');
+      new NeonButton(this, 950, 650, { w: 260, h: 60, label: 'タイトルへ', size: 22, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
+      audio.playTitleBgm();
+      this.input.keyboard?.on('keydown-ENTER', back);
+      (window as unknown as { __result?: unknown }).__result = { result: battle.result, stats: s, turns: battle.turn, reward, gems, materials: mats, story, arena: arenaRec, record: battle.record() };
       return;
     }
     new NeonButton(this, 640, 570, { w: 380, h: 70, label: 'リトライ', sub: 'もう一度戦う', size: 28, accent: COLORS.yellow, onPress: () => this.scene.start('Battle', { config: { ...config, seed: undefined } }) }).setName('retry');

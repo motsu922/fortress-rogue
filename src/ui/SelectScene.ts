@@ -64,6 +64,14 @@ const matLabel = (u: HeroUnit) => (fusionNeedsSameName(u) ? `★5以上の${TANK
 
 const sigOf = (id: TankId) => signatureOf(TANKS[id]);
 
+/** 編成画面を「出陣先が決まっている」形で開く（ストーリー・対戦） */
+export interface SelectLaunch {
+  title: string;
+  sub: string;
+  back: { scene: string; data?: object };
+  config: Partial<BattleConfig>;
+}
+
 /**
  * 出陣準備：3人パーティを編成する。
  * スマホで読めるよう、画面には大きな枠とキャラのカードだけを置き、
@@ -88,7 +96,11 @@ export class SelectScene extends Phaser.Scene {
     super('Select');
   }
 
-  init(data: { mode?: BattleMode; config?: BattleConfig }) {
+  /** ストーリー・対戦から来たとき：戦う相手は決まっていて、ここでは編成だけ。出陣でこの設定を重ねる */
+  private launch: SelectLaunch | null = null;
+
+  init(data: { mode?: BattleMode; config?: BattleConfig; launch?: SelectLaunch }) {
+    this.launch = data.launch ?? null;
     this.mode = data.mode ?? data.config?.mode ?? 'vsAi';
     if (data.config) {
       this.difficulty = data.config.difficulty;
@@ -128,8 +140,15 @@ export class SelectScene extends Phaser.Scene {
     this.synergyBtn = new NeonButton(this, 1000, 250, { w: 300, h: 50, label: '連鎖の相性', size: 19, accent: COLORS.green, onPress: () => this.openSynergy() }).setName('synergy');
 
     // 下段：戻る・戦闘の設定・ガチャ・出陣
-    new NeonButton(this, 110, 676, { w: 180, h: 62, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
-    if (this.mode === 'vsAi') {
+    const back = () => (this.launch ? this.scene.start(this.launch.back.scene, this.launch.back.data) : this.scene.start('Title'));
+    new NeonButton(this, 110, 676, { w: 180, h: 62, label: '戻る', size: 24, accent: COLORS.magenta, onPress: back });
+    if (this.launch) {
+      // 相手は決まっている：設定ボタンの代わりに、どこへ出陣するかを出す
+      const lg = this.add.graphics();
+      drawCard(lg, 230, 646, 380, 62, 'SR');
+      textJP(this, 420, 662, this.launch.title, 20, COLORS.yellow).setOrigin(0.5, 0.5).setName('launch-title');
+      textJP(this, 420, 690, this.launch.sub, 14, COLORS.text).setOrigin(0.5, 0.5);
+    } else if (this.mode === 'vsAi') {
       this.settingsBtn = new NeonButton(this, 420, 676, { w: 380, h: 62, label: '戦闘の設定', sub: ' ', size: 22, accent: COLORS.cyan, onPress: () => this.openSettings() }).setName('battle-settings');
     }
     new NeonButton(this, 795, 676, {
@@ -139,13 +158,13 @@ export class SelectScene extends Phaser.Scene {
       sub: '新しい仲間',
       size: 22,
       accent: COLORS.yellow,
-      onPress: () => this.scene.start('Gacha', { back: { scene: 'Select', data: { mode: this.mode } } }),
+      onPress: () => this.scene.start('Gacha', { back: { scene: 'Select', data: { mode: this.mode, launch: this.launch ?? undefined } } }),
     });
     new NeonButton(this, 1130, 676, { w: 260, h: 66, label: '出陣', sub: 'いざ冒険へ', size: 28, accent: COLORS.red, onPress: () => this.start() }).setName('sortie');
 
     const kb = this.input.keyboard;
     kb?.on('keydown-ENTER', () => !this.modal && this.start());
-    kb?.on('keydown-ESC', () => (this.modal ? this.closeModal() : this.scene.start('Title')));
+    kb?.on('keydown-ESC', () => (this.modal ? this.closeModal() : back()));
     this.refresh();
   }
 
@@ -943,6 +962,7 @@ export class SelectScene extends Phaser.Scene {
       formation: this.mode === 'practice' ? '1' : this.formation,
       enemyCount: this.mode === 'practice' ? 1 : f.count,
       stageId: this.stageId,
+      ...(this.launch?.config ?? {}),
     };
     this.scene.start('Battle', { config });
   }

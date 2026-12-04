@@ -1,0 +1,56 @@
+/**
+ * ストーリーの進み具合：ステージごとの★（0〜3）。順に解放し、初めてのクリア・初めての★3でダイヤ。DECISIONS 176。
+ */
+import { STORY_REWARD, STORY_STAGES, storyStage } from '../data/story';
+import type { SaveData } from './collection';
+
+export interface StoryProgress {
+  /** ステージID → 取った★の数（1〜3。クリアしていなければ無し） */
+  stars: Record<string, number>;
+}
+
+export function sanitizeStory(raw: unknown): StoryProgress {
+  const out: StoryProgress = { stars: {} };
+  const st = raw && typeof raw === 'object' ? (raw as { stars?: unknown }).stars : null;
+  if (st && typeof st === 'object') {
+    for (const [k, v] of Object.entries(st as Record<string, unknown>)) {
+      if (storyStage(k) && typeof v === 'number' && v >= 1) out.stars[k] = Math.min(3, Math.floor(v));
+    }
+  }
+  return out;
+}
+
+export function storyStars(save: SaveData, id: string): number {
+  return save.story?.stars[id] ?? 0;
+}
+/** 遊べるか：最初のステージ、または1つ前をクリアしている */
+export function storyUnlocked(save: SaveData, id: string): boolean {
+  const i = STORY_STAGES.findIndex((s) => s.id === id);
+  if (i < 0) return false;
+  return i === 0 || storyStars(save, STORY_STAGES[i - 1].id) > 0;
+}
+/** 次に遊ぶステージ（全部クリアなら最後） */
+export function nextStoryStage(save: SaveData): string {
+  return (STORY_STAGES.find((s) => storyStars(save, s.id) === 0) ?? STORY_STAGES[STORY_STAGES.length - 1]).id;
+}
+
+/** 戦闘の結果の★：勝利で★1、仲間が誰も倒れなければ★2、決まったターン数以内なら★3 */
+export function judgeStars(id: string, r: { win: boolean; allAlive: boolean; turns: number }): { stars: number; checks: [boolean, boolean, boolean] } {
+  const s = storyStage(id);
+  const checks: [boolean, boolean, boolean] = [r.win, r.win && r.allAlive, r.win && !!s && r.turns <= s.turnGoal];
+  return { stars: checks.filter(Boolean).length, checks };
+}
+
+/** 結果を記録してダイヤを渡す（初めてのクリア・初めての★3は1回だけ） */
+export function recordStory(save: SaveData, id: string, stars: number): { gems: number; firstClear: boolean; firstThree: boolean } {
+  const s = storyStage(id);
+  if (!s || stars <= 0) return { gems: 0, firstClear: false, firstThree: false };
+  save.story ??= { stars: {} };
+  const prev = storyStars(save, id);
+  const firstClear = prev === 0;
+  const firstThree = stars >= 3 && prev < 3;
+  const gems = (firstClear ? (s.boss ? STORY_REWARD.firstClearBoss : STORY_REWARD.firstClear) : 0) + (firstThree ? STORY_REWARD.threeStars : 0);
+  save.story.stars[id] = Math.max(prev, stars);
+  save.gems += gems;
+  return { gems, firstClear, firstThree };
+}

@@ -25,10 +25,18 @@ async function lowQuality(page: Page) {
   await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, powerMode: 'numeric', battleMode: 'turn' })));
 }
 
+/** タイトル → 対戦 → 自由戦闘（vsAi）か練習場（practice）の編成画面 */
+async function toSelect(page: Page, mode: 'vsAi' | 'practice' = 'vsAi') {
+  await tapLogical(page, 880, 328); // 対戦
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Arena'));
+  await page.waitForTimeout(200);
+  await tapLogical(page, mode === 'vsAi' ? 790 : 1080, 676);
+}
+
 async function startBattle(page: Page, mode: 'vsAi' | 'practice', query = '') {
   await page.goto('/' + query);
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 880, mode === 'vsAi' ? 262 : 328);
+  await toSelect(page, mode);
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   await tapLogical(page, 1130, 682);
   await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
@@ -39,7 +47,7 @@ test('タイトル→機体選択→戦闘画面が表示され、3D背景と戦
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await page.waitForTimeout(1500);
   await page.screenshot({ path: 'e2e/screenshots/title.png' });
-  await tapLogical(page, 880, 262);
+  await toSelect(page);
   await page.waitForTimeout(800);
   await page.screenshot({ path: 'e2e/screenshots/select.png' });
   await tapLogical(page, 1130, 682);
@@ -174,7 +182,7 @@ test('編成：入手済みの職業と装備で出陣でき、補正が戦闘�
   await ownEverything(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 880, 262);
+  await toSelect(page);
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   // 2枠目を選び、盗賊＋影渡りの外套を割り当てる
   await tapLogical(page, 640, 98); // 2枠目
@@ -461,7 +469,7 @@ test('ボス戦：編成で「ボス」を選ぶと魔物の巣で大型ボス�
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 880, 262);
+  await toSelect(page);
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   await tapLogical(page, 420, 676); // 戦闘の設定
   await tapLogical(page, 866, 260); // 敵：ボス
@@ -531,7 +539,7 @@ test('リアルタイム戦闘：敵味方が同時に撃ち合い、わざは�
   await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, battleMode: 'realtime', battleModeChosen: true })));
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 880, 262);
+  await toSelect(page);
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   await tapLogical(page, 1130, 682);
   await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
@@ -578,7 +586,7 @@ test('遠征：地図のマスを選ぶと戦闘、勝つとHPを持ったまま
   await lowQuality(page);
   await page.goto('/?speed=3');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 880, 196); // 遠征
+  await tapLogical(page, 880, 262); // 遠征（メニュー2段目）
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Expedition'));
   await page.screenshot({ path: 'e2e/screenshots/expedition-map.png' });
   // 最初に行けるマス（1階の上のマス）
@@ -755,7 +763,7 @@ test('一枚絵：騎士の詳細に一枚絵が出て、押すと全画面で�
   await page.addInitScript(() => localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({ units: [{ uid: 'k1', tank: 'guardian', xp: 0, stars: 1, skills: {} }] })));
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 880, 262);
+  await toSelect(page);
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   // 騎士の詳細を開く（所持キャラの一覧のどのページにいても）
   const opened = await page.evaluate(() => {
@@ -833,7 +841,7 @@ test('赤星：赤★4 の英雄の詳細にわざ性能の倍率が出る', asy
   await page.addInitScript(() => localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({ starRule: 2, units: [{ uid: 'r1', tank: 'guardian', xp: 0, stars: 10, skills: {} }] })));
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 880, 262);
+  await toSelect(page);
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   const text = await page.evaluate(() => {
     const sc = (window as unknown as { __game: any }).__game.scene.getScene('Select');
@@ -865,7 +873,7 @@ test('強化：経験の書でレベルが上がり、強化石で装備が +1 �
   });
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 880, 262);
+  await toSelect(page);
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   const tapNamed = async (name: string) => {
     const pos = await page.evaluate((n) => {
@@ -894,4 +902,73 @@ test('強化：経験の書でレベルが上がり、強化石で装備が +1 �
   expect(s.gear[0].plus).toBe(1);
   expect(s.materials.stone).toBe(4);
   expect(s.coins).toBe(960);
+});
+
+test('ストーリー：会話→編成→戦闘→★とダイヤ→戦闘の後の会話→次のステージが解放', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await tapLogical(page, 880, 196); // ストーリー（メニュー1段目）
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Story'));
+  await page.waitForTimeout(300);
+  await tapLogical(page, 245, 260); // 1-1
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'e2e/screenshots/story-stage.png' });
+  await tapLogical(page, 820, 610); // 出陣（ステージの詳細）
+  await page.waitForTimeout(300);
+  await tapLogical(page, 640, 300); // 会話を1つ進める
+  await page.screenshot({ path: 'e2e/screenshots/story-dialogue.png' });
+  await tapLogical(page, 1170, 40); // スキップ
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
+  await tapLogical(page, 1130, 676);
+  await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
+  const enemies = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.tanks.filter((t: any) => t.team !== 0).map((t: any) => t.defId));
+  expect(enemies).toEqual(['goblin_archer', 'goblin_archer']);
+  await page.waitForTimeout(500);
+  await page.evaluate(() => {
+    const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
+    for (const t of b.tanks) if (t.team !== 0) b.destroy(t, 'hp');
+    b.checkEnd();
+  });
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Result'), null, { timeout: 20_000 });
+  const r = await page.evaluate(() => (window as unknown as { __result: any }).__result);
+  expect(r.story.stars).toBeGreaterThanOrEqual(1);
+  expect(r.gems).toBeGreaterThanOrEqual(50);
+  await page.waitForTimeout(400);
+  await tapLogical(page, 640, 570); // 物語の続きへ
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Story'));
+  await page.waitForTimeout(300);
+  await tapLogical(page, 1170, 40); // 戦闘の後の会話をスキップ
+  await page.waitForTimeout(500);
+  const s = await saveData(page);
+  expect(s.story.stars['1-1']).toBeGreaterThanOrEqual(1);
+  await page.screenshot({ path: 'e2e/screenshots/story-map.png' });
+});
+
+test('対戦：ライバル英雄3人と戦い、勝つとランクポイントとダイヤ', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await tapLogical(page, 880, 328); // 対戦
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Arena'));
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'e2e/screenshots/arena.png' });
+  await tapLogical(page, 790, 590); // 互角の相手に挑む
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
+  await tapLogical(page, 1130, 676);
+  await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
+  const foes = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.tanks.filter((t: any) => t.team !== 0).length);
+  expect(foes).toBe(3);
+  await page.waitForTimeout(500);
+  await page.evaluate(() => {
+    const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
+    for (const t of b.tanks) if (t.team !== 0) b.destroy(t, 'hp');
+    b.checkEnd();
+  });
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Result'), null, { timeout: 20_000 });
+  const s = await saveData(page);
+  expect(s.arena.points).toBe(20);
+  expect(s.arena.wins).toBe(1);
+  await tapLogical(page, 640, 570); // 対戦へ
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Arena'));
 });

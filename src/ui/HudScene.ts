@@ -112,6 +112,12 @@ export class HudScene extends Phaser.Scene {
     this.offscreen = [];
   }
 
+  /** 戦闘の場面の知らせを受け取る。この HUD が終わるときに外す（残すと次の戦闘で前の戦闘を見てしまう） */
+  private onBattle(ev: string, fn: (...args: never[]) => void) {
+    this.bs.events.on(ev, fn);
+    this.events.once('shutdown', () => this.bs.events.off(ev, fn));
+  }
+
   create() {
     const b = this.bs.battle;
     // フィールド：スワイプで視点移動（攻撃は右のスキルパッドを引っぱって離す）
@@ -278,16 +284,16 @@ export class HudScene extends Phaser.Scene {
     this.hookBtn = mkBtn(881, by, 294, 100, 'フック', () => this.bs.cmdHookMode(), { size: 20, sub: '右パッド', accent: 0xd8c8a0, icon: actionIcon('hook') });
     this.hookBtn.setName('hook');
     mkBtn(1150, by, 228, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim, icon: actionIcon(rt ? 'swap' : 'end') }).setName('end-turn');
-    this.bs.events.on('aimCancel', () => this.flash('狙いを取り消しました'));
+    this.onBattle('aimCancel', () => this.flash('狙いを取り消しました'));
     // 味方をタップ・味方の札の鎖の印を押す：その味方の連鎖を見せる
-    this.bs.events.on('linkInfo', (id: number) => this.showLinkInfo(id));
+    this.onBattle('linkInfo', (id: number) => this.showLinkInfo(id));
     // 連鎖のカットイン（全員）。一枚絵は先に読み込んでおく
     for (const t of b.tanks) {
       const d = TANKS[t.defId];
       if (d && !d.monster && hasPortrait(d.id)) loadPortrait(this, d.id, () => undefined);
     }
-    this.bs.events.on('linkCutin', (e: { unitId: number; name: string; count: number; tier: LinkTier; awaken?: boolean; desc?: string; label?: string }) => this.linkCutin(e));
-    this.bs.events.on('focus', (id: number) => {
+    this.onBattle('linkCutin', (e: { unitId: number; name: string; count: number; tier: LinkTier; awaken?: boolean; desc?: string; label?: string }) => this.linkCutin(e));
+    this.onBattle('focus', (id: number) => {
       const t = this.bs.battle.tanks[id];
       this.buildWeaponButtons(t);
       this.banner(`${this.bs.battle.defOf(t).name}を操作`, COLORS.yellow, false);
@@ -324,7 +330,7 @@ export class HudScene extends Phaser.Scene {
       this.add.rectangle(640, -50, 1280, 100, 0x000000, 1).setDepth(96),
       this.add.rectangle(640, 770, 1280, 100, 0x000000, 1).setDepth(96),
     ];
-    this.bs.events.on('cinematic', (on: boolean) => {
+    this.onBattle('cinematic', (on: boolean) => {
       this.cine = on;
       this.tweens.killTweensOf(this.letterbox);
       this.tweens.add({ targets: this.letterbox[0], y: on ? 40 : -50, duration: on ? 140 : 300, ease: 'Cubic.out' });
@@ -332,12 +338,12 @@ export class HudScene extends Phaser.Scene {
       if (!on) this.speedLines.clear();
     });
 
-    this.bs.events.on('turnStart', (e: Extract<BattleEvent, { type: 'turnStart' }>) => this.onTurnStart(e));
+    this.onBattle('turnStart', (e: Extract<BattleEvent, { type: 'turnStart' }>) => this.onTurnStart(e));
     if (rt) for (const o of this.orderIcons) {
       o.icon.setVisible(false);
       o.label.setVisible(false);
     }
-    this.bs.events.on('perfect', () => {
+    this.onBattle('perfect', () => {
       // 会心の一撃：白い閃光＋大きな見出し
       const fl = this.add.rectangle(640, 360, 1280, 720, 0xffffff, 0.45).setDepth(98).setBlendMode(blend.glow);
       this.tweens.add({ targets: fl, alpha: 0, duration: 260, onComplete: () => fl.destroy() });
@@ -346,7 +352,7 @@ export class HudScene extends Phaser.Scene {
       this.tweens.add({ targets: sub, alpha: 1, x: { from: 560, to: 640 }, duration: 180, delay: 120, ease: 'Back.out' });
       this.tweens.add({ targets: sub, alpha: 0, delay: 1250, duration: 300, onComplete: () => sub.destroy() });
     });
-    this.bs.events.on('destroyed', (e: Extract<BattleEvent, { type: 'destroyed' }>) => {
+    this.onBattle('destroyed', (e: Extract<BattleEvent, { type: 'destroyed' }>) => {
       const t = b.tanks[e.unitId];
       const n = this.bs.battle.defOf(t).name;
       this.banner(e.cause === 'fall' ? `${n} 転落` : t.team === PLAYER_TEAM ? `${n} 倒れる` : `${n} 討伐`, t.team === PLAYER_TEAM ? COLORS.red : COLORS.yellow, false);

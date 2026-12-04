@@ -7,6 +7,10 @@ import type { Rng } from '../core/rng';
 import type { Rarity } from '../data/tanks';
 import type { PilotMods } from '../data/pilots';
 import { sanitizeRun } from './expedition';
+import { sanitizeStory } from './story';
+import type { StoryProgress } from './story';
+import { sanitizeArena } from './arena';
+import type { ArenaState } from './arena';
 import type { RunState } from './expedition';
 import { GACHA } from '../data/gacha';
 import type { BannerId } from '../data/gacha';
@@ -84,6 +88,10 @@ export interface SaveData {
   expeditionsCleared?: number;
   /** はじめての案内を見終えたもの（battle：最初の戦闘の操作説明） */
   tutorial?: { battle?: boolean };
+  /** ストーリーの★（DECISIONS 176） */
+  story?: StoryProgress;
+  /** 対戦（ライバル英雄とのランク戦。DECISIONS 177） */
+  arena?: ArenaState;
   /** 強化の素材の所持数（書・強化石・輝石。DECISIONS 174） */
   materials: Partial<Record<MaterialId, number>>;
 }
@@ -247,6 +255,8 @@ export function sanitizeSave(raw: unknown): SaveData {
     tutorial: r.tutorial && typeof r.tutorial === 'object' ? { battle: !!r.tutorial.battle } : undefined,
     battlesWon: num(r.battlesWon, 0),
     materials: sanitizeMaterials(r.materials),
+    story: sanitizeStory(r.story),
+    arena: sanitizeArena(r.arena),
   };
 }
 

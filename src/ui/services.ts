@@ -27,6 +27,12 @@ export interface BattleConfig {
   expedition?: { nodeId: number; members: number[]; startHp: number[]; blessings: BlessingId[] };
   /** 敵に混じるライバルの冒険者（英雄）。敵チームの先頭から入る（遠征の強敵。DECISIONS 172） */
   rivals?: { tankId: TankId; level: number; stars: number }[];
+  /** 敵をはっきり決める（ストーリー・対戦）。あれば formation の代わりにこの並びで敵チームを作る。英雄はレベル・星つき */
+  enemies?: { tankId: TankId; level?: number; stars?: number }[];
+  /** ストーリーの戦闘（ステージID） */
+  story?: { stageId: string };
+  /** 対戦（ランク戦）：相手の強さの段と名前 */
+  arena?: { tier: number; name: string };
 }
 
 export const LOGICAL_W = 1280;

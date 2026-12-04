@@ -177,6 +177,22 @@ export class BattleScene extends Phaser.Scene {
     }));
     if (cfg.mode === 'practice') {
       units.push({ tankId: 'orc_warrior', team: 1, controller: 'dummy', name: 'TARGET' });
+    } else if (cfg.enemies?.length) {
+      // ストーリー・対戦：決められた敵。英雄（モンスターでないもの）はレベルと星つき
+      cfg.enemies.forEach((e, i) => {
+        const def = TANKS[e.tankId];
+        if (!def) return;
+        const heroStars = def.monster ? undefined : (e.stars ?? initialStars(e.tankId));
+        units.push({
+          tankId: e.tankId,
+          team: 1,
+          controller: 'ai',
+          difficulty: cfg.difficulty,
+          firepowerMult: ENEMY_DAMAGE[cfg.difficulty],
+          name: def.boss ? 'BOSS' : `E${i + 1}`,
+          ...(heroStars !== undefined ? { level: e.level ?? 1, stars: heroStars, tankLimitBreak: Math.max(0, heroStars - initialStars(e.tankId)) } : {}),
+        });
+      });
     } else {
       const teams = cfg.formation === '3x2' ? [3, 3] : cfg.formation === 'boss' ? [3] : [Number(cfg.formation)];
       let n = 0;

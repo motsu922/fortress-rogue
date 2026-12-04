@@ -3,6 +3,7 @@ import { ICON_IDS, iconKey } from '../data/icons';
 import { LINK_ICON_KINDS, LINK_LOOK_IDS, linkIconKey, linkLookKey } from '../data/links';
 import { loadGearImages } from './gearIcon';
 import { loadMaterialImages } from './materialIcon';
+import { loadCurrencyImages } from './currency';
 import { registerBlendModes } from '../rendering/blend';
 import { effectLoads, projectileLoads, registerEffect, registerProjectile, registerSheet, sheetLoads } from '../rendering/spriteSheets';
 import type { SpriteManifest } from '../rendering/spriteSheets';
@@ -32,6 +33,7 @@ export class BootScene extends Phaser.Scene {
     });
     loadGearImages(this);
     loadMaterialImages(this);
+    loadCurrencyImages(this);
     this.load.on('loaderror', () => {
       /* 素材なし：コード描画のドット絵を使う */
     });
