@@ -180,7 +180,7 @@ export const LINK_BY_MONSTER: Record<string, LinkDef> = {
  */
 export const MONSTER_LINK_SCALE = {
   easy: { homing: 0, power: 0.25, pad: 6 },
-  normal: { homing: 420, power: 0.5, pad: 16 },
+  normal: { homing: 250, power: 0.3, pad: 10 },
   hard: { homing: 700, power: 1, pad: MONSTER_LINK_PAD },
 } as const;
 const scaledCache = new Map<string, LinkDef>();

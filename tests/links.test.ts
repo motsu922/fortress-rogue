@@ -207,7 +207,7 @@ describe('魔物の連鎖は戦闘の難しさで強さが変わる（DECISIONS 
     expect(e.also?.some((p) => p.kind === 'homing')).toBe(false);
     expect(e.also?.find((p) => p.kind === 'power')?.value).toBeCloseTo(0.25);
     const n = monsterLinkScaled('goblin_archer', l, 'normal');
-    expect(n.also?.find((p) => p.kind === 'homing')?.value).toBe(420);
+    expect(n.also?.find((p) => p.kind === 'homing')?.value).toBe(250);
     // 鬼火（主効果が追尾）はやさしいでも弱い追尾が残る
     expect(monsterLinkScaled('wisp', LINK_BY_MONSTER.wisp, 'easy')).toMatchObject({ kind: 'homing', value: 250 });
   });
