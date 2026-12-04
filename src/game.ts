@@ -1,6 +1,7 @@
 import { ExpeditionScene } from './ui/ExpeditionScene';
 import { StoryScene } from './ui/StoryScene';
 import { ArenaScene } from './ui/ArenaScene';
+import { ShopScene } from './ui/ShopScene';
 import Phaser from 'phaser';
 import { PixelBackground } from './background/pixelBackground';
 import { BattleScene } from './ui/BattleScene';
@@ -48,7 +49,7 @@ export async function startGame(): Promise<void> {
     pixelArt: true,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 3 },
-    scene: [BootScene, TitleScene, SelectScene, BattleScene, HudScene, ResultScene, SettingsScene, GachaScene, SummonScene, ExpeditionScene, StoryScene, ArenaScene],
+    scene: [BootScene, TitleScene, SelectScene, BattleScene, HudScene, ResultScene, SettingsScene, GachaScene, SummonScene, ExpeditionScene, StoryScene, ArenaScene, ShopScene],
   });
   (window as unknown as { __game: Phaser.Game }).__game = game;
   installLifecycle();

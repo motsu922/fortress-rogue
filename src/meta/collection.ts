@@ -10,6 +10,8 @@ import { sanitizeRun } from './expedition';
 import { sanitizeStory } from './story';
 import type { StoryProgress } from './story';
 import { sanitizeArena } from './arena';
+import { sanitizeShop } from './shop';
+import type { ShopState } from './shop';
 import type { ArenaState } from './arena';
 import type { RunState } from './expedition';
 import { GACHA } from '../data/gacha';
@@ -92,6 +94,8 @@ export interface SaveData {
   story?: StoryProgress;
   /** 対戦（ライバル英雄とのランク戦。DECISIONS 177） */
   arena?: ArenaState;
+  /** ショップ（今日の回数・品ぞろえ。DECISIONS 182） */
+  shop?: ShopState;
   /** 強化の素材の所持数（書・強化石・輝石。DECISIONS 174） */
   materials: Partial<Record<MaterialId, number>>;
 }
@@ -257,6 +261,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     materials: sanitizeMaterials(r.materials),
     story: sanitizeStory(r.story),
     arena: sanitizeArena(r.arena),
+    shop: sanitizeShop(r.shop),
   };
 }
 

@@ -972,3 +972,52 @@ test('対戦：ライバル英雄3人と戦い、勝つとランクポイント�
   await tapLogical(page, 640, 570); // 対戦へ
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Arena'));
 });
+
+test('ショップ：タイトルから開き、広告でダイヤ・パック購入・日替わりの品を買う', async ({ page }) => {
+  await lowQuality(page);
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem(
+      'fortress-rogue.save.v1',
+      JSON.stringify({ version: 1, coins: 5000, gems: 500, starRule: 2, units: [{ uid: 'u1', tank: 'storm', xp: 0, stars: 3, skills: {} }], team: [{ tank: 'storm', unit: 'u1', pilot: 'hal' }], gear: [], materials: {}, tutorial: { battle: true } }),
+    );
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await page.waitForTimeout(500);
+  const tapNamed = async (scene: string, name: string) => {
+    const pos = await page.evaluate(([sn, n]) => {
+      const sc = (window as unknown as { __game: any }).__game.scene.getScene(sn);
+      const find = (list: any[]): any => { for (const o of list) { if (o.name === n) return o; if (o.list) { const r = find(o.list); if (r) return r; } } return null; };
+      const m = find(sc.children.list).getWorldTransformMatrix();
+      return { x: m.tx, y: m.ty };
+    }, [scene, name]);
+    await tapLogical(page, pos.x, pos.y);
+    await page.waitForTimeout(400);
+  };
+  await tapNamed('Title', 'menu-4');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Shop'));
+  await page.waitForTimeout(400);
+  // 日替わり：金貨で装備を買う
+  await tapNamed('Shop', 'shop-daily-1');
+  let s = await saveData(page);
+  expect(s.shop.bought).toEqual([1]);
+  expect(s.gear.length).toBeGreaterThan(0);
+  expect(s.coins).toBeLessThan(5000);
+  // 強化パック：ダイヤで買う
+  await tapNamed('Shop', 'shop-tab-packs');
+  await tapNamed('Shop', 'shop-pack-pack_coins');
+  s = await saveData(page);
+  expect(s.gems).toBe(380);
+  // ダイヤ：広告を最後まで見ると +30
+  await tapNamed('Shop', 'shop-tab-gems');
+  await tapNamed('Shop', 'shop-ad');
+  await page.waitForTimeout(3600);
+  await tapNamed('Shop', 'shop-ad-close');
+  await page.waitForTimeout(400);
+  s = await saveData(page);
+  expect(s.gems).toBe(410);
+  expect(s.shop.adGems).toBe(1);
+  await page.screenshot({ path: 'e2e/screenshots/shop.png' });
+});

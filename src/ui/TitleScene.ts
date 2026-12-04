@@ -95,9 +95,10 @@ export class TitleScene extends Phaser.Scene {
       ['遠征', save.run ? `続きから（深度 ${save.run.depth}）` : '道を選んで進み、ボスを目指す', () => this.scene.start('Expedition')],
       ['対戦', `ランク戦（${rankOf(arenaOf(save).points).name}）・自由戦闘`, () => this.scene.start('Arena')],
       ['英雄召喚', '新しい仲間を呼ぶ', () => this.scene.start('Gacha', { back: { scene: 'Title' } })],
+      ['ショップ', '日替わりの品・強化パック・ダイヤ', () => this.scene.start('Shop', { back: { scene: 'Title' } })],
       ['設定', '音・画質・操作', () => this.scene.start('Settings')],
     ];
-    const accents = [COLORS.yellow, 0xd060ff, COLORS.cyan, 0xffd84d, COLORS.magenta];
+    const accents = [COLORS.yellow, 0xd060ff, COLORS.cyan, 0xffd84d, 0xff9a40, COLORS.magenta];
     items.forEach(([label, sub, fn], i) => {
       new NeonButton(this, MENU_X, MENU_Y + i * MENU_STEP, {
         w: MENU_W,

@@ -1,0 +1,176 @@
+/**
+ * ショップの進み方（Phaser なし・純粋な関数）。日付は呼ぶ側が 'YYYY-MM-DD' で渡す（日が変わると回数と品ぞろえが戻る）。DECISIONS 182。
+ */
+import { AD_GEMS, DAILY, FIRST_BUY_MULT, GEM_PRODUCTS, PACKS } from '../data/shop';
+import type { ShopBag, ShopCurrency } from '../data/shop';
+import type { MaterialId } from '../data/materials';
+import { PILOTS } from '../data/pilots';
+import type { PilotId } from '../data/pilots';
+import type { Rarity } from '../data/tanks';
+import { Rng } from '../core/rng';
+import { addGear, addMaterials } from './collection';
+import type { SaveData } from './collection';
+import type { GearItem } from './gear';
+
+export interface ShopState {
+  /** この日の記録（'YYYY-MM-DD'） */
+  day: string;
+  /** 今日、広告でダイヤをもらった回数 */
+  adGems: number;
+  /** 今日の品ぞろえのランク（広告で上がる） */
+  grade: number;
+  /** 今日買った日替わりの枠 */
+  bought: number[];
+  /** 今日買った強化パックの数 */
+  packs: Record<string, number>;
+  /** 一度でも買ったダイヤの商品（はじめての2倍の判定。日が変わっても消えない） */
+  firstBuy: string[];
+}
+
+export function todayKey(d: Date = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+const fresh = (day: string, firstBuy: string[] = []): ShopState => ({ day, adGems: 0, grade: 0, bought: [], packs: {}, firstBuy });
+
+export function sanitizeShop(raw: unknown): ShopState | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  const int = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.floor(v))) : lo);
+  const day = typeof r.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.day) ? r.day : '';
+  const packs: Record<string, number> = {};
+  if (r.packs && typeof r.packs === 'object') for (const p of PACKS) packs[p.id] = int((r.packs as Record<string, unknown>)[p.id], 0, p.perDay);
+  return {
+    day,
+    adGems: int(r.adGems, 0, AD_GEMS.perDay),
+    grade: int(r.grade, 0, DAILY.maxGrade),
+    bought: Array.isArray(r.bought) ? [...new Set(r.bought.filter((n): n is number => Number.isInteger(n) && n >= 0 && n < DAILY.slots))] : [],
+    packs,
+    firstBuy: Array.isArray(r.firstBuy) ? r.firstBuy.filter((s): s is string => typeof s === 'string' && GEM_PRODUCTS.some((p) => p.id === s)) : [],
+  };
+}
+
+/** 今日のショップの記録（日が変わっていれば回数と品ぞろえを戻す。はじめての購入の記録は残す） */
+export function shopOf(save: SaveData, day: string): ShopState {
+  const s = save.shop;
+  if (!s || s.day !== day) save.shop = fresh(day, s?.firstBuy ?? []);
+  return save.shop!;
+}
+
+/** 文字列の種（日付から決まる） */
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+export type DailyItem =
+  | { slot: number; kind: 'gear'; pilot: PilotId; rarity: Rarity; price: number; currency: ShopCurrency }
+  | { slot: number; kind: 'mat'; id: MaterialId; n: number; price: number; currency: ShopCurrency };
+
+const pick = <T>(rng: Rng, a: readonly T[]): T => a[Math.floor(rng.next() * a.length) % a.length];
+function pickRarity(rng: Rng, w: Record<Rarity, number>): Rarity {
+  const tot = w.R + w.SR + w.SSR;
+  let r = rng.next() * tot;
+  for (const k of ['R', 'SR', 'SSR'] as Rarity[]) {
+    if (r < w[k]) return k;
+    r -= w[k];
+  }
+  return 'R';
+}
+
+/**
+ * 今日の品ぞろえ（日付とランクで決まる。同じ日・同じランクなら同じ）。
+ * 0・1＝装備品、2〜4＝素材のまとめ売り（金貨）、5＝英雄の書の特売（ダイヤ）
+ */
+export function dailyLineup(day: string, grade: number): DailyItem[] {
+  const g = Math.max(0, Math.min(DAILY.maxGrade, grade));
+  const off = 1 - DAILY.discount * g;
+  // 何を並べるかは日付だけで決め、ランクは数・レアリティ・値段だけを変える（ランクを上げても品物が入れ替わらない）
+  const rng = new Rng(hash(day));
+  const pilots = Object.keys(PILOTS) as PilotId[];
+  const out: DailyItem[] = [];
+  for (let slot = 0; slot < 2; slot++) {
+    const pilot = pick(rng, pilots);
+    const roll = rng.next();
+    const w = DAILY.gearWeights[g];
+    const rarity = pickRarity(new Rng(Math.floor(roll * 1e9)), w);
+    out.push({ slot, kind: 'gear', pilot, rarity, price: Math.round((DAILY.gearPrice[rarity] * off) / 10) * 10, currency: 'coins' });
+  }
+  const mats = [...DAILY.materials];
+  for (let slot = 2; slot < 5; slot++) {
+    const m = mats.splice(Math.floor(rng.next() * mats.length) % mats.length, 1)[0];
+    const n = m.n[g];
+    out.push({ slot, kind: 'mat', id: m.id, n, price: Math.round((m.unit * n * off) / 10) * 10, currency: 'coins' });
+  }
+  out.push({ slot: 5, kind: 'mat', id: DAILY.special.id, n: DAILY.special.n[g], price: DAILY.special.gems[g], currency: 'gems' });
+  return out;
+}
+
+const wallet = (save: SaveData, c: ShopCurrency) => (c === 'gems' ? save.gems : save.coins);
+function pay(save: SaveData, c: ShopCurrency, n: number): boolean {
+  if (wallet(save, c) < n) return false;
+  if (c === 'gems') save.gems -= n;
+  else save.coins -= n;
+  return true;
+}
+export function giveBag(save: SaveData, bag: ShopBag): void {
+  const { coins, gems, ...mats } = bag;
+  if (coins) save.coins += coins;
+  if (gems) save.gems += gems;
+  addMaterials(save, mats);
+}
+
+/** 広告を見終えた：ダイヤを受け取る。今日の回数を使い切っていれば 0 */
+export function claimAdGems(save: SaveData, day: string): number {
+  const s = shopOf(save, day);
+  if (s.adGems >= AD_GEMS.perDay) return 0;
+  s.adGems++;
+  save.gems += AD_GEMS.amount;
+  return AD_GEMS.amount;
+}
+
+/** 広告を見終えた：品ぞろえのランクを1つ上げる（買った枠はそのまま）。上げられなければ false */
+export function upgradeDaily(save: SaveData, day: string): boolean {
+  const s = shopOf(save, day);
+  if (s.grade >= DAILY.maxGrade) return false;
+  s.grade++;
+  return true;
+}
+
+/** ダイヤの購入が済んだ（ストアの支払いが終わってから呼ぶ）：受け取ったダイヤ */
+export function grantGemProduct(save: SaveData, day: string, productId: string): number {
+  const p = GEM_PRODUCTS.find((q) => q.id === productId);
+  if (!p) return 0;
+  const s = shopOf(save, day);
+  const first = !s.firstBuy.includes(p.id);
+  const n = p.gems * (first ? FIRST_BUY_MULT : 1) + p.bonus;
+  if (first) s.firstBuy.push(p.id);
+  save.gems += n;
+  return n;
+}
+
+export function packLeft(save: SaveData, day: string, packId: string): number {
+  const p = PACKS.find((q) => q.id === packId);
+  return p ? p.perDay - (shopOf(save, day).packs[packId] ?? 0) : 0;
+}
+export function buyPack(save: SaveData, day: string, packId: string): boolean {
+  const p = PACKS.find((q) => q.id === packId);
+  if (!p || packLeft(save, day, packId) <= 0 || !pay(save, 'gems', p.price)) return false;
+  const s = shopOf(save, day);
+  s.packs[p.id] = (s.packs[p.id] ?? 0) + 1;
+  giveBag(save, p.items);
+  return true;
+}
+
+/** 日替わりの1品を買う。装備品なら新しい装備を返す */
+export function buyDaily(save: SaveData, day: string, slot: number): { ok: boolean; gear?: GearItem } {
+  const s = shopOf(save, day);
+  const it = dailyLineup(day, s.grade).find((x) => x.slot === slot);
+  if (!it || s.bought.includes(slot) || !pay(save, it.currency, it.price)) return { ok: false };
+  s.bought.push(slot);
+  if (it.kind === 'gear') return { ok: true, gear: addGear(save, it.pilot, new Rng(hash(`${day}:${slot}:${save.nextGearUid}`)), it.rarity) };
+  addMaterials(save, { [it.id]: it.n });
+  return { ok: true };
+}
