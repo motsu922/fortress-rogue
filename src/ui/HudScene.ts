@@ -119,8 +119,16 @@ export class HudScene extends Phaser.Scene {
   }
 
   create() {
-    // シーンは使い回されるので、前の戦闘の演出中の印を消す（とどめの演出中に戦闘が終わると集中線が残った）
+    // シーンは使い回されるので、前の戦闘の状態を消す（DECISIONS 190・191）。とどめの演出中に戦闘が終わると集中線が残った
     this.cine = false;
+    // 前の戦闘で触ったまま終わった指（スティック）は、新しい戦闘では離したことにする（残ると次の指を受け付けず、歩けない・狙えない）
+    this.pad = newStick();
+    this.jog = newStick();
+    this.padAction = null;
+    this.pinch = null;
+    this.skillInfo = null;
+    this.coachBox = null;
+    this.cutin = null;
     const b = this.bs.battle;
     // フィールド：スワイプで視点移動（攻撃は右のスキルパッドを引っぱって離す）
     const field = this.add.zone(640, (TOP_H + PANEL_Y) / 2, 1280, PANEL_Y - TOP_H).setInteractive();

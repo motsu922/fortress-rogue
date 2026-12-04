@@ -141,6 +141,9 @@ export class BattleScene extends Phaser.Scene {
     this.draw = null;
     this.cinematic = null;
     this.slowSpeed = 0.3;
+    // 前の戦闘でタップして決めた狙いの相手（番号は戦闘ごとに振り直すので、残ると別の敵を狙う）
+    this.targetId = null;
+    this.lastShooterDef = 'striker';
   }
 
   create() {

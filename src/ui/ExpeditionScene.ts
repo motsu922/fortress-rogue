@@ -47,6 +47,7 @@ export class ExpeditionScene extends Phaser.Scene {
 
   init(data: { result?: ExpeditionResult }) {
     this.result = data?.result ?? null;
+    this.modal = null;
   }
 
   private get run(): RunState {

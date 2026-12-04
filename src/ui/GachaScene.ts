@@ -62,6 +62,8 @@ export class GachaScene extends Phaser.Scene {
   init(data: { back?: { scene: string; data?: object }; banner?: BannerId; summary?: PullResult[] }) {
     if (data.back) this.back = data.back;
     this.overlay = null;
+    this.modal = null;
+    this.skip = null;
     this.summary = data.summary ?? null;
   }
 
