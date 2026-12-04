@@ -18,8 +18,8 @@ export interface StoryLine {
 }
 
 /** ストーリーの一枚絵（章の扉絵・出来事の絵） */
-export type StoryArt = 'ch1' | 'ch2' | 'ch3' | 'ev_shatter' | 'ev_hydra' | 'ev_skyway' | 'ev_ending';
-export const STORY_ART: readonly StoryArt[] = ['ch1', 'ch2', 'ch3', 'ev_shatter', 'ev_hydra', 'ev_skyway', 'ev_ending'];
+export type StoryArt = 'ch1' | 'ch2' | 'ch3' | 'ev_shatter' | 'ev_hydra' | 'ev_skyway' | 'ev_ending' | 'ch4' | 'ch5' | 'ch6' | 'ev_starspring' | 'ev_shadowdragon' | 'ev_ending2';
+export const STORY_ART: readonly StoryArt[] = ['ch1', 'ch2', 'ch3', 'ev_shatter', 'ev_hydra', 'ev_skyway', 'ev_ending', 'ch4', 'ch5', 'ch6', 'ev_starspring', 'ev_shadowdragon', 'ev_ending2'];
 export interface StoryEnemy {
   id: TankId;
   /** 英雄（ライバル）のときのレベルと星 */
@@ -338,6 +338,7 @@ export const STORY: StoryChapter[] = [
   {
     id: 4,
     part: 2,
+    art: 'ch4',
     title: '第4章 消えゆく星',
     subtitle: '紋章は戻った。けれど、夜空から星が消えていく',
     stages: [
@@ -345,7 +346,7 @@ export const STORY: StoryChapter[] = [
         id: '4-1', no: 1, name: '星の消えた夜', stageId: 'meadow', difficulty: 'hard', turnGoal: 9,
         enemies: [{ id: 'wisp' }, { id: 'goblin_shaman' }, { id: 'harpy' }, { id: 'goblin_bomber' }],
         before: [
-          { who: 'narr', text: '紋章がよみがえって三月。はじまりの草原に、ふたたび夜が来た。' },
+          { who: 'narr', text: '紋章がよみがえって三月。はじまりの草原に、ふたたび夜が来た。', cg: 'ch4' },
           { who: C, text: '……おかしいです。昨日より、星がずっと少ない。' },
           { who: M, text: '星が消えてる？ そんなこと、あるはずないわ。' },
           { who: A, text: '見て、鬼火が草原をうろついてる。眠ったはずの魔物が、また！' },
@@ -422,7 +423,7 @@ export const STORY: StoryChapter[] = [
           { who: A, text: '星を返してもらうよ！' },
         ],
         after: [
-          { who: 'narr', text: '水晶が砕け、閉じこめられていた星たちが、いっせいに夜空へ駆けのぼった。' },
+          { who: 'narr', text: '水晶が砕け、閉じこめられていた星たちが、いっせいに夜空へ駆けのぼった。', cg: 'ev_starspring' },
           { who: 'star_princess', text: 'ありがとう……でも、泉の底に残っていた紋様。あれは「影の紋章」の一片です。', right: true },
           { who: M, text: 'また、かけら集めってわけね。今度は、壊すために。' },
         ],
@@ -432,6 +433,7 @@ export const STORY: StoryChapter[] = [
   {
     id: 5,
     part: 2,
+    art: 'ch5',
     title: '第5章 錬金の都',
     subtitle: '時の砂と黄金の誓い。影に手を貸すのは誰だ',
     stages: [
@@ -439,7 +441,7 @@ export const STORY: StoryChapter[] = [
         id: '5-1', no: 1, name: '時の砂の門', stageId: 'canyon', difficulty: 'hard', turnGoal: 10,
         enemies: [{ id: 'time_alchemist', level: 34, stars: 5 }, { id: 'powder_alchemist', level: 32, stars: 4 }],
         before: [
-          { who: 'narr', text: '錬金の都。影の紋章の一片を追って、一行は砂の門をくぐった。' },
+          { who: 'narr', text: '錬金の都。影の紋章の一片を追って、一行は砂の門をくぐった。', cg: 'ch5' },
           { who: 'time_alchemist', text: '止まりなさい。この都は今、影の手の者を通さない。', right: true },
           { who: 'powder_alchemist', text: 'クロノア姉さん、こいつら紋章の光を持ってる！ 怪しいって！', right: true },
           { who: C, text: '話を聞いてください……と言っても、無理みたいですね。' },
@@ -526,6 +528,7 @@ export const STORY: StoryChapter[] = [
   {
     id: 6,
     part: 2,
+    art: 'ch6',
     title: '第6章 影の紋章',
     subtitle: '光と影、ふたつの紋章が空でぶつかる',
     stages: [
@@ -533,6 +536,7 @@ export const STORY: StoryChapter[] = [
         id: '6-1', no: 1, name: '聖女の祈り', stageId: 'highland', difficulty: 'hard', turnGoal: 11,
         enemies: [{ id: 'saint', level: 40, stars: 5 }, { id: 'twilight_priest', level: 38, stars: 5 }, { id: 'skeleton_warrior' }],
         before: [
+          { who: 'narr', text: '雲の上へ続く空の道。その先の空で、光と影、ふたつの紋章がにらみ合っていた。', cg: 'ch6' },
           { who: 'saint', text: '影もまた、光が生んだもの。紋章をひとつにすれば、争いは終わるのです。', right: true },
           { who: 'twilight_priest', text: '聖女さまの祈りを、邪魔はさせない。', right: true },
           { who: C, text: '聖女エルシアさま……！ その祈りは、ルージュに言わされているのですね。' },
@@ -595,7 +599,7 @@ export const STORY: StoryChapter[] = [
         ],
         after: [
           { who: 'hood_sword', text: '……強いのね。でも、もう遅い。儀式は、完成した。', right: true },
-          { who: 'narr', text: '天の頂で、影の紋章が黒く脈打つ。その中から、紫の水晶をまとった竜が、影に染まって現れた。' },
+          { who: 'narr', text: '天の頂で、影の紋章が黒く脈打つ。その中から、紫の水晶をまとった竜が、影に染まって現れた。', cg: 'ev_shadowdragon' },
           { who: C, text: 'あれは……紫晶竜！ 影の紋章が、竜を呼び戻したのです！' },
         ],
       },
@@ -610,7 +614,7 @@ export const STORY: StoryChapter[] = [
         ],
         after: [
           { who: 'narr', text: '光の矢が竜の胸を貫き、影の紋章が音もなく砕けた。' },
-          { who: 'narr', text: '空の裏にたまっていた影は、ほどけて夜になり、消えた星たちがひとつ、またひとつと戻ってくる。' },
+          { who: 'narr', text: '空の裏にたまっていた影は、ほどけて夜になり、消えた星たちがひとつ、またひとつと戻ってくる。', cg: 'ev_ending2' },
           { who: 'hood_sword', text: '影のない紋章……そんなもの、あるはずがないと思っていた。', right: true },
           { who: C, text: '影はなくなりません。だから、私たちが見守ります。何度でも。' },
           { who: 'star_princess', text: '星の国から、心からの感謝を。紋章の英雄たちに。', right: true },
