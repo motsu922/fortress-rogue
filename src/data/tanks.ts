@@ -1010,7 +1010,7 @@ const LIMITED: TankDef[] = [
     weaponNames: { normal: '光弾', repair: '癒しの祈り', revive: '復活の祈り' } }),
   limited('medic', { id: 'harmonia', rarity: 'SSR', name: 'ハルモニア', epithet: '星詠みの歌姫', nameEn: 'HARMONIA', role: '手番・支援',
     description: '星の竪琴を奏でる歌姫。歌声で仲間をもう一度舞台に立たせ、子守歌で敵を眠らせる。',
-    maxHp: 1050, firepower: 1.05, weapons: ['normal', 'encore', 'sleep_pollen'], signature: 'encore',
+    maxHp: 1100, firepower: 1.15, weapons: ['normal', 'encore', 'sleep_pollen'], signature: 'encore',
     weaponNames: { normal: '音符の弾', sleep_pollen: '子守歌' } }),
   // ── ガチャのハズレ枠（R）：弱いが使い方で化ける。限定ではない（R の枠に混ざる） ──
   filler('guardian', { id: 'rookie_guard', rarity: 'R', name: 'トト', epithet: '見習い兵', nameEn: 'TOTO', role: '捨て身',

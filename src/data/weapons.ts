@@ -817,9 +817,9 @@ const MECHANICS: Record<MechanicId, WeaponDef> = {
 const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore', WeaponDef> = {
   puppet_turret: {
     id: 'puppet_turret', name: 'からくり砲台', short: 'TURRET',
-    description: '落ちた所にからくり砲台を置く。砲台は3ターン、自分の手番の始めに、見通せるいちばん近い敵（520以内）を撃つ。HP 300で、敵の爆風で壊れる。置けるのは2台まで。',
+    description: '落ちた所にからくり砲台を置く。砲台は3ターン、自分の手番の始めに、いちばん近い敵（520以内）へ山なりに撃つ（130）。HP 400で、敵の爆風で壊れる。置けるのは2台まで。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
-    warhead: { ...NO_WARHEAD, turret: { hp: 300, turns: 3, damage: 110, range: 520 } },
+    warhead: { ...NO_WARHEAD, turret: { hp: 400, turns: 3, damage: 130, range: 520 } },
     cooldownTurns: 2,
     fx: { color: 0xe0a060, trailColor: 0xffe0b0, explosionScale: 0, shake: 2 },
   },
@@ -832,9 +832,9 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore', WeaponDe
   },
   encore: {
     id: 'encore', name: 'アンコール', short: 'ENCORE',
-    description: '狙わずに押すだけ。直前に動いた仲間（自分以外）に、今すぐもう一度手番をあげる。リアルタイムでは、その仲間のわざの待ち時間をすべて戻す。',
+    description: '狙わずに押すだけ。直前に動いた仲間（自分以外）に、今すぐもう一度手番をあげる。歌声でその仲間の次の一撃が1.2倍。リアルタイムでは、その仲間のわざの待ち時間をすべて戻す。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
-    warhead: NO_WARHEAD, cast: 'encore', cooldownTurns: 4,
+    warhead: NO_WARHEAD, cast: 'encore', encoreBuff: 1.2, cooldownTurns: 3,
     fx: { color: 0xffe0ff, trailColor: 0xffe0ff, explosionScale: 0, shake: 0 },
   },
 };

@@ -1697,7 +1697,7 @@ export class Battle {
     for (const q of gone) this.emit({ type: 'turret', tick: this.tick, id: q.id, ownerId: q.ownerId, x: q.x, y: q.y, state: 'gone' });
   }
 
-  /** 砲台の目標：射程の中で、地形にさえぎられずに見通せる、いちばん近い敵（隠れている敵は狙わない） */
+  /** 砲台の目標：射程の中の、いちばん近い敵（山なりに撃つので地形は越える。隠れている敵は狙わない） */
   turretTarget(q: { team: number; x: number; y: number; range: number }): TankState | null {
     const mx = q.x;
     const my = q.y - 14;
@@ -1708,10 +1708,6 @@ export class Battle {
       const ty = o.y - this.defOf(o).hitbox.h / 2;
       const d = Math.hypot(o.x - mx, ty - my);
       if (d > bd) continue;
-      const n = Math.ceil(d / 4);
-      let clear = true;
-      for (let i = 2; i < n - 2 && clear; i++) if (this.terrain.isSolid(Math.round(mx + ((o.x - mx) * i) / n), Math.round(my + ((ty - my) * i) / n))) clear = false;
-      if (!clear) continue;
       best = o;
       bd = d;
     }

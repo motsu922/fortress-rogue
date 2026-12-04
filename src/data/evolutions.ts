@@ -76,7 +76,7 @@ export const EVOLUTIONS: Partial<Record<WeaponId, Evolution>> = {
   sanctuary: { kai: { text: '聖域が1ターン長く続く', apply: instantTurns }, shin: { text: '早く使える（クールダウン -1）', apply: cdDown } },
   puppet_turret: { kai: { text: '砲台が固く、1ターン長く動く', apply: (w) => (w.warhead.turret ? { ...w, warhead: { ...w.warhead, turret: { ...w.warhead.turret, hp: w.warhead.turret.hp + 150, turns: w.warhead.turret.turns + 1 } } } : w) }, shin: { text: '砲台の弾が強く、遠くまで届く', apply: (w) => (w.warhead.turret ? { ...w, warhead: { ...w.warhead, turret: { ...w.warhead.turret, damage: Math.round(w.warhead.turret.damage * 1.4), range: w.warhead.turret.range + 140 } } } : w) } },
   puppet_volley: { kai: { text: '早く使える（クールダウン -1）', apply: cdDown } },
-  encore: { kai: { text: '早く使える（クールダウン -1）', apply: cdDown }, shin: { text: '歌声で、もう一度動く仲間の次の一撃が1.3倍', apply: (w) => ({ ...w, encoreBuff: 1.3 }) } },
+  encore: { kai: { text: '早く使える（クールダウン -1）', apply: cdDown }, shin: { text: '歌声がさらに響き、もう一度動く仲間の次の一撃が1.5倍', apply: (w) => ({ ...w, encoreBuff: 1.5 }) } },
   storm_cloud: { kai: { text: '雷雲が1ターン長く続く', apply: instantTurns } },
   moon_night: { kai: { text: '月夜が1ターン長く続く', apply: instantTurns }, shin: { text: '早く使える（クールダウン -1）', apply: cdDown } },
   wind_arrow: { kai: { text: '吹き飛ばした敵が弱る', apply: wh(vuln(0.2)) } },

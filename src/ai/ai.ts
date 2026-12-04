@@ -505,7 +505,9 @@ export function castValue(battle: Battle, me: TankState, cast: 'volley' | 'encor
   // アンコール：もう一度動ける仲間の1手番の値打ち（攻撃役ほど高い）。仲間が弱っていれば少し下げる
   const a = battle.encoreTarget(me);
   if (!a) return 0;
-  return 260 * battle.defOf(a).firepower * (0.6 + 0.4 * (a.hp / a.maxHp));
+  // （もう一度動く分＋次の一撃の上乗せ。撃つわざの点と並ぶよう大きめに）
+  const w = battle.weaponFor(me, 'encore');
+  return 420 * battle.defOf(a).firepower * (w.encoreBuff ?? 1) * (0.6 + 0.4 * (a.hp / a.maxHp));
 }
 
 /** 押すだけの固有スキルの見積もり（点はダメージと同じくらいの大きさ） */
