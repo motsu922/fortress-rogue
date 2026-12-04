@@ -72,6 +72,8 @@ export interface HitboxView {
   pierceMaxAdd?: number;
   /** 連鎖：味方の弾がこの体を通り抜けると乗る効果 */
   link?: LinkDef;
+  /** 連鎖の判定をこの分だけ太く（魔物：近くを通るだけで連鎖する。DECISIONS 181） */
+  linkPad?: number;
 }
 
 export interface PhysicsEnv {
@@ -194,7 +196,7 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
       if (!armed && tank.id === p.ownerId) continue;
       // 味方（撃った本人以外の同じ陣営）の体はすり抜ける。通り抜けた味方の連鎖が弾に乗る（1発に LINK_MAX 人まで）
       if (tank.id !== p.ownerId && tank.team !== undefined && tank.team === ownerTeam) {
-        if (tank.link && !p.carryId && (p.links?.length ?? 0) < LINK_MAX && !p.links?.includes(tank.id) && pointInHitbox(tank, sx, sy, LINK_PAD)) {
+        if (tank.link && !p.carryId && (p.links?.length ?? 0) < LINK_MAX && !p.links?.includes(tank.id) && pointInHitbox(tank, sx, sy, LINK_PAD + (tank.linkPad ?? 0))) {
           p.links = [...(p.links ?? []), tank.id];
           p.linkDefs = [...(p.linkDefs ?? []), tank.link];
           applyLinkToProjectile(p, tank.link);

@@ -155,9 +155,10 @@ function makeProjectile(battle: Battle, t: TankState, weaponId: WeaponId, angle:
  * 連鎖を狙う（DECISIONS 157）：敵に当たる弾が味方を通り抜けて連鎖するなら、連鎖1人ごとに上乗せ。
  * 連鎖の効果（威力・爆発など）は物理と同じ計算でダメージに入っているが、それだけでは味方の後ろから撃つ形を選びにくいので後押しする
  */
-export const AI_TUNING = { linkBonus: 35, noBehind: false };
-export function linkBonus(links: number, ev: { expectedDamage: number }): number {
-  return links > 0 && ev.expectedDamage > 0 ? links * AI_TUNING.linkBonus : 0;
+/** monsterLinkMult：魔物が連鎖を狙う強さの倍率（3 にすると連鎖を追って狙いが甘くなり、かえって弱くなった。DECISIONS 181） */
+export const AI_TUNING = { linkBonus: 35, monsterLinkMult: 1, noBehind: false };
+export function linkBonus(links: number, ev: { expectedDamage: number }, monster = false): number {
+  return links > 0 && ev.expectedDamage > 0 ? links * AI_TUNING.linkBonus * (monster ? AI_TUNING.monsterLinkMult : 1) : 0;
 }
 
 interface Evaluation {
@@ -412,7 +413,7 @@ export function searchShots(battle: Battle, shooter: TankState, profile: AiProfi
       for (let power = 25; power <= 100; power += profile.powerStep) {
         const tr = simulateShot(env, makeProjectile(battle, me, weaponId, angle, power, fc, ws));
         const ev = evaluateImpacts(battle, me, tanks, tr.impacts, weaponId);
-        ev.score += linkBonus(new Set(tr.links.map((l) => l.tankId)).size, ev);
+        ev.score += linkBonus(new Set(tr.links.map((l) => l.tankId)).size, ev, !!battle.defOf(shooter).monster);
         all.push({ weaponId, facing: fc, angle, power, score: ev.score, expectedDamage: ev.expectedDamage, selfDamage: ev.selfDamage, fallKill: false, impacts: tr.impacts });
       }
     }
@@ -454,7 +455,7 @@ export function searchShots(battle: Battle, shooter: TankState, profile: AiProfi
       for (const [da, dp] of [[-1, 0], [1, 0], [0, -1.5], [0, 1.5]] as const) {
         const tr = simulateShot(env, makeProjectile(battle, me, c.weaponId, c.angle + da, c.power + dp, c.facing, ws));
         const e2 = evaluateImpacts(battle, me, tanks, tr.impacts, c.weaponId);
-        sum += e2.score + linkBonus(new Set(tr.links.map((l) => l.tankId)).size, e2);
+        sum += e2.score + linkBonus(new Set(tr.links.map((l) => l.tankId)).size, e2, !!battle.defOf(shooter).monster);
         n++;
       }
       c.score = c.score * 0.55 + (sum / n) * 0.45;
@@ -502,7 +503,7 @@ function refine(battle: Battle, shooter: TankState, c: ShotCandidate, step: numb
       const power = Math.max(5, Math.min(100, c.power + dp));
       const tr = simulateShot(env, makeProjectile(battle, shooter, c.weaponId, angle, power, c.facing, battle.defOf(shooter).windScale ?? 1));
       const ev = evaluateImpacts(battle, shooter, tanks, tr.impacts, c.weaponId);
-      ev.score += linkBonus(new Set(tr.links.map((l) => l.tankId)).size, ev);
+      ev.score += linkBonus(new Set(tr.links.map((l) => l.tankId)).size, ev, !!battle.defOf(shooter).monster);
       if (ev.score > bestScore) {
         bestScore = ev.score;
         best = { ...c, angle, power, expectedDamage: ev.expectedDamage, selfDamage: ev.selfDamage };
@@ -637,7 +638,7 @@ export class ShotSearch {
       const c = this.queue.pop()!;
       const tr = simulateShot(this.env, makeProjectile(this.battle, this.me, c.weaponId, c.angle, c.power, c.facing, this.ws));
       const ev = evaluateImpacts(this.battle, this.me, this.tanks, tr.impacts, c.weaponId);
-      ev.score += linkBonus(new Set(tr.links.map((l) => l.tankId)).size, ev);
+      ev.score += linkBonus(new Set(tr.links.map((l) => l.tankId)).size, ev, !!this.battle.defOf(this.me).monster);
       if (ev.score > 0) {
         this.best.push({ ...c, score: ev.score, expectedDamage: ev.expectedDamage, selfDamage: ev.selfDamage, fallKill: false, impacts: tr.impacts });
         if (this.best.length > 24) {

@@ -97,6 +97,8 @@ export const LINK_TIER_NAME: Record<LinkTier, string> = { R: '付与', SR: '変�
 export const LINK_TIER_COLOR: Record<LinkTier, number> = { R: 0x7ac8ff, SR: 0xd77bff, SSR: 0xffd84d };
 /** 通り抜けの判定を少し太く（弾が体の端をかすめても連鎖する） */
 export const LINK_PAD = 4;
+/** 魔物の連鎖の判定の太さ（上乗せ）：近くをかすめるだけで連鎖する（DECISIONS 181） */
+export const MONSTER_LINK_PAD = 26;
 
 /** 職業（もとの職業）ごとの連鎖 */
 export const LINK_BY_BASE: Record<string, LinkDef> = {
@@ -149,25 +151,26 @@ export const LINK_BY_ID: Record<string, LinkDef> = {
 
 /**
  * 魔物の連鎖（DECISIONS 180）：敵の弾が仲間の魔物を通り抜けると乗る。段階は英雄と同じくレアリティで決まる
- * （R＝効果1つ、SR＝効果2つ、SSR＝ボス：効果2つ＋覚醒）。魔物は弾の絵（look）を持たない。
+ * （R＝付与、SR＝変化、SSR＝ボス：覚醒つき）。魔物は弾の絵（look）を持たない。
  */
 export const LINK_BY_MONSTER: Record<string, LinkDef> = {
-  goblin_archer: { name: '縫いとめの矢羽', kind: 'snare', value: 70 },
-  goblin_bomber: { name: '爆薬の上乗せ', kind: 'blast', value: 16 },
-  goblin_shaman: { name: '呪いの毒', kind: 'poison', value: 55 },
-  goblin_shield: { name: '盾打ちの印', kind: 'vuln', value: 0.25 },
-  orc_warrior: { name: 'オークの雄叫び', kind: 'power', value: 0.25 },
-  skeleton_warrior: { name: '骨の渇き', kind: 'drain', value: 0.3 },
-  harpy: { name: '突風の羽ばたき', kind: 'knockback', value: 130 },
-  troll: { name: '巨体の怪力', kind: 'size', value: 6 },
-  dark_elf_sniper: { name: '闇の射抜き', kind: 'pierce', value: 1, also: [{ kind: 'vuln', value: 0.25 }] },
-  wisp: { name: '鬼火の導き', kind: 'homing', value: 140, also: [{ kind: 'snare', value: 80 }] },
-  necromancer: { name: '死霊の呪い', kind: 'drain', value: 0.35, also: [{ kind: 'poison', value: 50 }] },
-  orc_chief: { name: '族長の号令', kind: 'power', value: 0.3, also: [{ kind: 'knockback', value: 140 }] },
-  dragon: { name: '紫晶の吐息', kind: 'fire', value: 60, also: [{ kind: 'size', value: 8 }], awaken: { kind: 'dragonBreath', name: '紫晶竜の咆哮', color: 0xc060ff } },
-  hydra: { name: '三つ首の毒液', kind: 'poison', value: 70, also: [{ kind: 'scatter', value: 3 }], awaken: { kind: 'barrage', name: '毒液の雨', color: 0x80e060 } },
-  cyclops: { name: '巨人の剛腕', kind: 'power', value: 0.35, also: [{ kind: 'knockback', value: 160 }], awaken: { kind: 'crimsonSlash', name: '大地割り', color: 0xff8040 } },
-  golem: { name: '水晶の礫', kind: 'blast', value: 18, also: [{ kind: 'scatter', value: 3 }], awaken: { kind: 'starfall', name: '水晶の雨', color: 0x80e8ff } },
+  // 依頼で「プレイヤー以上に極端に強く」（DECISIONS 181）：効果の数値はおよそ英雄の2倍、どれにも大きな威力の上乗せ（R +100%・SR +130%・ボス +160%）。判定も太い（MONSTER_LINK_PAD）、弾は追尾になる（外れにくい）
+  goblin_archer: { name: '縫いとめの矢羽', kind: 'snare', value: 150, also: [{ kind: 'homing', value: 700 }, { kind: 'power', value: 1 }] },
+  goblin_bomber: { name: '爆薬の上乗せ', kind: 'blast', value: 34, also: [{ kind: 'homing', value: 700 }, { kind: 'power', value: 1 }] },
+  goblin_shaman: { name: '呪いの毒', kind: 'poison', value: 120, also: [{ kind: 'homing', value: 700 }, { kind: 'power', value: 1 }] },
+  goblin_shield: { name: '盾打ちの印', kind: 'vuln', value: 0.5, also: [{ kind: 'homing', value: 700 }, { kind: 'power', value: 1 }] },
+  orc_warrior: { name: 'オークの雄叫び', kind: 'power', value: 1, also: [{ kind: 'homing', value: 700 }, { kind: 'knockback', value: 120 }] },
+  skeleton_warrior: { name: '骨の渇き', kind: 'drain', value: 0.6, also: [{ kind: 'homing', value: 700 }, { kind: 'power', value: 1 }] },
+  harpy: { name: '突風の羽ばたき', kind: 'knockback', value: 240, also: [{ kind: 'homing', value: 700 }, { kind: 'power', value: 1 }] },
+  troll: { name: '巨体の怪力', kind: 'size', value: 12, also: [{ kind: 'homing', value: 700 }, { kind: 'power', value: 1 }] },
+  dark_elf_sniper: { name: '闇の射抜き', kind: 'pierce', value: 2, also: [{ kind: 'homing', value: 700 }, { kind: 'vuln', value: 0.5 }, { kind: 'power', value: 1.3 }] },
+  wisp: { name: '鬼火の導き', kind: 'homing', value: 700, also: [{ kind: 'snare', value: 160 }, { kind: 'power', value: 1.3 }] },
+  necromancer: { name: '死霊の呪い', kind: 'drain', value: 0.7, also: [{ kind: 'homing', value: 700 }, { kind: 'poison', value: 110 }, { kind: 'power', value: 1.3 }] },
+  orc_chief: { name: '族長の号令', kind: 'power', value: 1.3, also: [{ kind: 'homing', value: 700 }, { kind: 'knockback', value: 240 }, { kind: 'blast', value: 20 }] },
+  dragon: { name: '紫晶の吐息', kind: 'fire', value: 130, also: [{ kind: 'homing', value: 700 }, { kind: 'size', value: 14 }, { kind: 'power', value: 1.6 }], awaken: { kind: 'dragonBreath', name: '紫晶竜の咆哮', color: 0xc060ff } },
+  hydra: { name: '三つ首の毒液', kind: 'poison', value: 140, also: [{ kind: 'homing', value: 700 }, { kind: 'scatter', value: 3 }, { kind: 'power', value: 1.6 }], awaken: { kind: 'barrage', name: '毒液の雨', color: 0x80e060 } },
+  cyclops: { name: '巨人の剛腕', kind: 'power', value: 1.6, also: [{ kind: 'homing', value: 700 }, { kind: 'knockback', value: 280 }, { kind: 'blast', value: 24 }], awaken: { kind: 'crimsonSlash', name: '大地割り', color: 0xff8040 } },
+  golem: { name: '水晶の礫', kind: 'blast', value: 34, also: [{ kind: 'homing', value: 700 }, { kind: 'scatter', value: 3 }, { kind: 'power', value: 1.6 }], awaken: { kind: 'starfall', name: '水晶の雨', color: 0x80e8ff } },
 };
 
 /** そのキャラの連鎖（キャラ固有→職業の順） */

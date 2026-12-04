@@ -62,15 +62,16 @@ describe('連鎖（味方の弾が体を通り抜けると、その味方の効�
     expect(linked.g.stats.links).toBe(1);
   });
 
-  it('魔物にも連鎖がある：段階はレアリティどおり（R＝1つ・SR＝2つ・ボス＝覚醒つき。DECISIONS 180）', async () => {
+  it('魔物にも連鎖がある：ボスは覚醒つき・どれも威力の上乗せつき（DECISIONS 180・181）', async () => {
     const { hitboxOf } = await import('../src/core/battle');
     const b = lineUp('guardian');
     expect(hitboxOf(b.tanks[2], b.defOf(b.tanks[2])).link?.name).toBe(LINK_BY_MONSTER.orc_warrior.name);
     for (const d of Object.values(TANKS).filter((t) => t.monster)) {
       const l = linkFor(d.id, d.base);
       expect(l, d.id).toBeTruthy();
-      if (d.rarity === 'R') expect(l!.also ?? [], d.id).toHaveLength(0);
-      else expect(l!.also?.length ?? 0, d.id).toBeGreaterThan(0);
+      // 魔物の連鎖はどれも大きな威力の上乗せつき（DECISIONS 181）
+      const pw = [l!, ...(l!.also ?? [])].filter((x) => x.kind === 'power').reduce((a, x) => a + x.value, 0);
+      expect(pw, d.id).toBeGreaterThanOrEqual(0.6);
       expect(!!l!.awaken, d.id).toBe(d.rarity === 'SSR');
     }
   });

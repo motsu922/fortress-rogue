@@ -9,7 +9,7 @@ import { DEFAULT_DELAYS } from '../data/delays';
 import type { DelayTable } from '../data/delays';
 import { DEFAULT_HIT } from '../data/hit';
 import type { HitTable } from '../data/hit';
-import { linkFor } from '../data/links';
+import { MONSTER_LINK_PAD, linkFor } from '../data/links';
 import type { AwakenDef } from '../data/links';
 import { TURN, cooldownTurns, speedOf } from '../data/turns';
 import { getStage, scaleStage } from '../data/stages';
@@ -151,7 +151,7 @@ export function jumpScale(power?: number): number {
 }
 
 export function hitboxOf(t: TankState, def: TankDef = TANKS[t.defId]): HitboxView {
-  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team, shotPad: def.shotHitPad, homing: def.homing, pierceBonus: def.pierceBonus, pierceMaxAdd: def.pierceMaxAdd, link: linkFor(def.id, def.base) };
+  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team, shotPad: def.shotHitPad, homing: def.homing, pierceBonus: def.pierceBonus, pierceMaxAdd: def.pierceMaxAdd, link: linkFor(def.id, def.base), linkPad: def.monster ? MONSTER_LINK_PAD : 0 };
 }
 
 /**
