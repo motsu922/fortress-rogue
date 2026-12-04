@@ -516,3 +516,8 @@
 185. **ショップの演出**:
     - 日替わりで買うと、店主がぴょんと跳ねて吹き出しが変わる（「まいどあり！」など3つを順に。SSR の装備は「わぁ、極上品だ！」、品ぞろえアップは「特別に、とっておきを出しちゃうね！」）。画面を作り直したあとも、そのひとことを残す。
     - ダイヤを受け取ると（広告・購入）、ダイヤのアイコンが真ん中から広がって右上の所持数へ飛んでいく（量が多いほど数が多い。最大20）。
+
+186. **本物の広告・課金の差し込み（準備）**:
+    - プラグインを入れた：`@capacitor-community/admob`（8.5.1：報酬つき動画）・`@capgo/native-purchases`（8.11.2：StoreKit 2 の App 内課金）。どちらも Capacitor 8 用の版（最新の 9 は Capacitor 9 用）。
+    - `src/platform/nativeMonetize.ts`：アプリのときで、`src/data/monetizeConfig.ts` の `enabled` が true のときだけ、起動時に `setMonetizeProvider` で差し込む。広告は「報酬を受け取った」合図があったときだけ成功（途中で閉じたら無し）。購入は消耗型の商品として買い、取引ができたら成功（取り消し・失敗は false）。プラグインは使うときに読むので、ブラウザ版は軽いまま。
+    - 今は `enabled: false`（アカウントが無いので）。広告の ID は Google のテスト用、Info.plist の `GADApplicationIdentifier` もテスト用（AdMob の SDK は起動時にこれが無いと落ちるので先に入れた）。手順は docs/IOS.md の「5. 広告と課金」。
