@@ -1450,13 +1450,13 @@ MONSTER_SHEETS = [
             'pick': {'idle': (0, [0, 1, 2]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 6, 7]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6, 7]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
         }],
     },
-    # 新しい敵6種（DECISIONS 163・164）。原画は半透明のもやを tools/sprites/clean_alpha.py で抜いたもの
+    # 新しい敵6種（DECISIONS 163・164）。原画は半透明のもやを tools/sprites/clean_alpha.py で抜いたもの。原画が左向きなので flip で反転（DECISIONS 179）
     {
         'file': 'skeleton_warrior_v1.png',
         'layout': 'indexed',
         'no_norm': True,
         'units': [{
-            'key': 'skeleton_warrior', 'name': '骸骨戦士', 'target': {'h': 36},
+            'key': 'skeleton_warrior', 'flip': True, 'name': '骸骨戦士', 'target': {'h': 36},
             'rows': [4, 6, 7, 7, 3, 5],
             'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
         }],
@@ -1466,7 +1466,7 @@ MONSTER_SHEETS = [
         'layout': 'indexed',
         'no_norm': True,
         'units': [{
-            'key': 'harpy', 'name': 'ハーピー', 'target': {'h': 31}, 'scale': 0.6,
+            'key': 'harpy', 'flip': True, 'name': 'ハーピー', 'target': {'h': 31}, 'scale': 0.6,
             'rows': [4, 6, 7, 8, 3, 5],
             'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6, 7]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
         }],
@@ -1476,7 +1476,7 @@ MONSTER_SHEETS = [
         'layout': 'indexed',
         'no_norm': True,
         'units': [{
-            'key': 'dark_elf_sniper', 'name': '闇エルフの狙撃手', 'target': {'h': 37}, 'scale': 0.6,
+            'key': 'dark_elf_sniper', 'flip': True, 'name': '闇エルフの狙撃手', 'target': {'h': 37}, 'scale': 0.6,
             'rows': [4, 6, 7, 7, 3, 5],
             'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
         }],
@@ -1487,7 +1487,7 @@ MONSTER_SHEETS = [
         'no_norm': True,
         'bands': [(11, 160), (177, 326), (335, 528), (529, 705), (724, 857), (868, 1012)],
         'units': [{
-            'key': 'troll', 'name': 'トロル', 'target': {'h': 46}, 'scale': 0.6,
+            'key': 'troll', 'flip': True, 'name': 'トロル', 'target': {'h': 46}, 'scale': 0.6,
             'rows': [4, 6, 8, 8, 3, 5],
             'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6, 7]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6, 7]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
         }],
@@ -1497,7 +1497,7 @@ MONSTER_SHEETS = [
         'layout': 'indexed',
         'no_norm': True,
         'units': [{
-            'key': 'goblin_shield', 'name': 'ゴブリン盾兵', 'target': {'h': 29},
+            'key': 'goblin_shield', 'flip': True, 'name': 'ゴブリン盾兵', 'target': {'h': 29},
             'rows': [3, 6, 7, 7, 3, 5],
             'pick': {'idle': (0, [0, 1, 2]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
         }],
@@ -1508,7 +1508,7 @@ MONSTER_SHEETS = [
         'no_norm': True,
         'bands': [(11, 163), (188, 334), (354, 504), (505, 679), (708, 847), (875, 1010)],
         'units': [{
-            'key': 'wisp', 'name': '鬼火の精', 'target': {'h': 26}, 'scale': 0.65,
+            'key': 'wisp', 'flip': True, 'name': '鬼火の精', 'target': {'h': 26}, 'scale': 0.65,
             'rows': [4, 6, 7, 7, 3, 5],
             'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
         }],
@@ -1653,6 +1653,8 @@ def convert_monsters(write: bool) -> dict:
             rows_frames = [cut(y0, y1, 0, im.shape[1], n) for (y0, y1), n in zip(bands, u['rows'])]
             for anim, (ri, idxs) in u['pick'].items():
                 raw[0][anim] = [rows_frames[ri][i] for i in idxs]
+                if u.get('flip'):  # 原画が左向き：コマごとに左右反転して右向きにそろえる（ゲームは右向きの絵を前提に反転する）
+                    raw[0][anim] = [f[:, ::-1].copy() for f in raw[0][anim]]
             # 行ごとに描かれた大きさが違う：その行の立ち姿（scale_rows の動作の1コマ目）の身長を待機にそろえる
             for ri, ref in u.get('scale_rows', {}).items():
                 k = solid_height(raw[0]['idle'][0]) / solid_height(raw[0][ref][0])
