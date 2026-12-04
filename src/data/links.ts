@@ -1,5 +1,5 @@
 /**
- * 連鎖：味方の弾が自分の体を通り抜けると、その弾にキャラ固有の効果が乗る（1発につき仲間2人まで）。魔物には無い。
+ * 連鎖：味方の弾が自分の体を通り抜けると、その弾にキャラ固有の効果が乗る（1発につき仲間2人まで）。魔物にもある（DECISIONS 180）。
  * 味方を射線に並べるほど火力が上がるので、味方の配置に作戦が生まれる。
  * データ駆動：キャラ（ID）ごとの効果と、無ければ職業（もとの職業）ごとの効果。
  */
@@ -147,9 +147,32 @@ export const LINK_BY_ID: Record<string, LinkDef> = {
   abyss_summoner: { name: '冥竜の咆哮', kind: 'blast', value: 20, also: [{ kind: 'chain', value: 120 }] , awaken: { kind: 'dragonBreath', name: '冥竜の息吹', color: 0xb040ff } },
 };
 
+/**
+ * 魔物の連鎖（DECISIONS 180）：敵の弾が仲間の魔物を通り抜けると乗る。段階は英雄と同じくレアリティで決まる
+ * （R＝効果1つ、SR＝効果2つ、SSR＝ボス：効果2つ＋覚醒）。魔物は弾の絵（look）を持たない。
+ */
+export const LINK_BY_MONSTER: Record<string, LinkDef> = {
+  goblin_archer: { name: '縫いとめの矢羽', kind: 'snare', value: 70 },
+  goblin_bomber: { name: '爆薬の上乗せ', kind: 'blast', value: 16 },
+  goblin_shaman: { name: '呪いの毒', kind: 'poison', value: 55 },
+  goblin_shield: { name: '盾打ちの印', kind: 'vuln', value: 0.25 },
+  orc_warrior: { name: 'オークの雄叫び', kind: 'power', value: 0.25 },
+  skeleton_warrior: { name: '骨の渇き', kind: 'drain', value: 0.3 },
+  harpy: { name: '突風の羽ばたき', kind: 'knockback', value: 130 },
+  troll: { name: '巨体の怪力', kind: 'size', value: 6 },
+  dark_elf_sniper: { name: '闇の射抜き', kind: 'pierce', value: 1, also: [{ kind: 'vuln', value: 0.25 }] },
+  wisp: { name: '鬼火の導き', kind: 'homing', value: 140, also: [{ kind: 'snare', value: 80 }] },
+  necromancer: { name: '死霊の呪い', kind: 'drain', value: 0.35, also: [{ kind: 'poison', value: 50 }] },
+  orc_chief: { name: '族長の号令', kind: 'power', value: 0.3, also: [{ kind: 'knockback', value: 140 }] },
+  dragon: { name: '紫晶の吐息', kind: 'fire', value: 60, also: [{ kind: 'size', value: 8 }], awaken: { kind: 'dragonBreath', name: '紫晶竜の咆哮', color: 0xc060ff } },
+  hydra: { name: '三つ首の毒液', kind: 'poison', value: 70, also: [{ kind: 'scatter', value: 3 }], awaken: { kind: 'barrage', name: '毒液の雨', color: 0x80e060 } },
+  cyclops: { name: '巨人の剛腕', kind: 'power', value: 0.35, also: [{ kind: 'knockback', value: 160 }], awaken: { kind: 'crimsonSlash', name: '大地割り', color: 0xff8040 } },
+  golem: { name: '水晶の礫', kind: 'blast', value: 18, also: [{ kind: 'scatter', value: 3 }], awaken: { kind: 'starfall', name: '水晶の雨', color: 0x80e8ff } },
+};
+
 /** そのキャラの連鎖（キャラ固有→職業の順） */
 export function linkFor(id: string, base?: string): LinkDef | undefined {
-  return LINK_BY_ID[id] ?? LINK_BY_BASE[base ?? id];
+  return LINK_BY_ID[id] ?? LINK_BY_MONSTER[id] ?? LINK_BY_BASE[base ?? id];
 }
 
 /** 連鎖の説明（キャラ詳細などに出す） */

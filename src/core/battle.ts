@@ -151,7 +151,7 @@ export function jumpScale(power?: number): number {
 }
 
 export function hitboxOf(t: TankState, def: TankDef = TANKS[t.defId]): HitboxView {
-  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team, shotPad: def.shotHitPad, homing: def.homing, pierceBonus: def.pierceBonus, pierceMaxAdd: def.pierceMaxAdd, link: def.monster ? undefined : linkFor(def.id, def.base) };
+  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team, shotPad: def.shotHitPad, homing: def.homing, pierceBonus: def.pierceBonus, pierceMaxAdd: def.pierceMaxAdd, link: linkFor(def.id, def.base) };
 }
 
 /**

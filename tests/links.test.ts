@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Battle } from '../src/core/battle';
 import type { TankId } from '../src/data/tanks';
-import { LINK_BY_BASE, LINK_BY_ID, LINK_MAX, applyLink, linkFor } from '../src/data/links';
+import { LINK_BY_BASE, LINK_BY_ID, LINK_BY_MONSTER, LINK_MAX, applyLink, linkFor } from '../src/data/links';
 import { TANKS } from '../src/data/tanks';
 import { WEAPONS } from '../src/data/weapons';
 import { dropToGround } from '../src/physics/tankBody';
@@ -62,11 +62,23 @@ describe('連鎖（味方の弾が体を通り抜けると、その味方の効�
     expect(linked.g.stats.links).toBe(1);
   });
 
-  it('魔物には連鎖が無い（敵の弾は仲間を通り抜けても強くならない）', async () => {
+  it('魔物にも連鎖がある：段階はレアリティどおり（R＝1つ・SR＝2つ・ボス＝覚醒つき。DECISIONS 180）', async () => {
     const { hitboxOf } = await import('../src/core/battle');
     const b = lineUp('guardian');
-    expect(hitboxOf(b.tanks[2], b.defOf(b.tanks[2])).link).toBeUndefined();
-    expect(hitboxOf(b.tanks[1], b.defOf(b.tanks[1])).link?.name).toBe(LINK_BY_BASE.guardian.name);
+    expect(hitboxOf(b.tanks[2], b.defOf(b.tanks[2])).link?.name).toBe(LINK_BY_MONSTER.orc_warrior.name);
+    for (const d of Object.values(TANKS).filter((t) => t.monster)) {
+      const l = linkFor(d.id, d.base);
+      expect(l, d.id).toBeTruthy();
+      if (d.rarity === 'R') expect(l!.also ?? [], d.id).toHaveLength(0);
+      else expect(l!.also?.length ?? 0, d.id).toBeGreaterThan(0);
+      expect(!!l!.awaken, d.id).toBe(d.rarity === 'SSR');
+    }
+  });
+
+  it('魔物を通り抜けた仲間の弾にも連鎖が乗る（呪術師＝毒）', () => {
+    const b = lineUp('goblin_shaman');
+    shoot(b);
+    expect(b.tanks[2].poison).toBeTruthy();
   });
 
   it('錬金術師を通り抜けた弾は毒を与える', () => {

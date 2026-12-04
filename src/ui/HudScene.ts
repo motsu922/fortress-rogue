@@ -16,7 +16,7 @@ import { LINK_STACK_POWER, LINK_TIER_COLOR, LINK_TIER_NAME, linkFor, linkIconKey
 import type { LinkTier } from '../data/links';
 import { hasPortrait } from '../data/portraits';
 import { loadPortrait, portraitInBox } from './portrait';
-import { fitIcon, setUnitTexture, tankTextureKey, UNIT_SCALE } from '../rendering/sprites';
+import { PORTRAIT_SCALE, fitIcon, setUnitTexture, tankTextureKey, unitImage, UNIT_SCALE } from '../rendering/sprites';
 import type { BattleScene } from './BattleScene';
 import { services } from './services';
 import { persist, save } from '../meta/store';
@@ -1453,6 +1453,14 @@ export class HudScene extends Phaser.Scene {
       portraitInBox(this, pc, def.id, 80, -bandH / 2 + 3, pw, bandH - 6, { focusY: 0.02 });
       pc.x = -260;
       this.tweens.add({ targets: pc, x: 0, duration: 260, ease: 'Cubic.out' });
+    } else {
+      // 一枚絵の無い魔物：ドット絵を大きく（右向きの絵なので、帯の右へ向かせる）
+      const big = !!def.boss;
+      const img = unitImage(this, 80 + pw / 2 - 260, bandH / 2 - 6, def.id, 0, (big ? 1.6 : 3.2) * PORTRAIT_SCALE).setOrigin(0.5, 1);
+      const hh = img.displayHeight;
+      if (hh > bandH - 8) img.setScale((img.scaleX * (bandH - 8)) / hh);
+      band.add(img);
+      this.tweens.add({ targets: img, x: 80 + pw / 2, duration: 260, ease: 'Cubic.out' });
     }
     // 文字：段階・連鎖の名前・ひとこと・重ねがけ
     const tx = 80 + pw + 36;
