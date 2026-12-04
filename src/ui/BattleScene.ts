@@ -251,7 +251,8 @@ export class BattleScene extends Phaser.Scene {
     cam.setZoom(2);
     // 右端は少し先まで見られるように（狙うとき右端の敵を、右のスキルパッドと指より左へ映せるよう）
     const rightRoom = (1280 - BattleScene.AIM_SAFE.x1) / 0.8;
-    cam.setBounds(-60, -260, this.battle.terrain.width + 120 + rightRoom, this.battle.terrain.height + 300);
+    // 下は地形の下端より少し先まで（狙うときキャラを画面の下寄りに映せるよう）
+    cam.setBounds(-60, -260, this.battle.terrain.width + 120 + rightRoom, this.battle.terrain.height + 460);
     cam.setRoundPixels(true);
     const a = this.battle.active!;
     this.camPoint.set(a.x, a.y - 30);
@@ -674,8 +675,11 @@ export class BattleScene extends Phaser.Scene {
     // 入るなら2体の間を見える所の真ん中へ。入りきらない時は自分を見える所の端（敵と反対側）に置いて敵の方を広く
     const sx = fits ? (SAFE.x0 + SAFE.x1) / 2 : dir > 0 ? SAFE.x0 + 70 : SAFE.x1 - 70;
     const wx = fits ? (minX + maxX) / 2 : a.x;
-    const sy = (SAFE.y0 + SAFE.y1) / 2;
-    this.lookAt(wx + (640 - sx) / z, (minY + maxY) / 2 + (360 - sy) / z);
+    // 縦は、キャラをなるべく下寄りに（足もとを見える所の下端へ。弾の山なりを描く空を広く）。入りきらない時は真ん中
+    const fitsY = (maxY - minY) * z <= SAFE.y1 - SAFE.y0;
+    const wy = fitsY ? maxY + (360 - SAFE.y1) / z : (minY + maxY) / 2 + (360 - (SAFE.y0 + SAFE.y1) / 2) / z;
+    // centerCamera は上下の帯の差の分だけ中心をずらすので、その分を引いておく
+    this.lookAt(wx + (640 - sx) / z, wy - (HUD_BOTTOM - HUD_TOP) / 2 / z);
   }
   /** 狙っている間に敵を映す画面の範囲（右のスキルパッドと指・上の帯・下の札を避ける） */
   static readonly AIM_SAFE = { x0: 60, x1: 860, y0: 110, y1: 570 };
