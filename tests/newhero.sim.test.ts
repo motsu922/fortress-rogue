@@ -1,3 +1,4 @@
+import { appendFileSync } from 'node:fs';
 import { describe, it } from 'vitest';
 import { planAiAction } from '../src/ai/ai';
 import { Battle } from '../src/core/battle';
@@ -54,7 +55,9 @@ run('new heroes', () => {
         shots += r.shots;
         for (const [k, v] of Object.entries(r.used)) used[k] = (used[k] ?? 0) + v;
       }
-      console.log(`${x} vs ${y}: win ${w}/${N}  dealt/battle ${(dealt / N).toFixed(0)}  encore ${casts} turretShots ${shots} used ${JSON.stringify(used)}`);
+      const line = `${x} vs ${y}: win ${w}/${N}  dealt/battle ${(dealt / N).toFixed(0)}  encore ${casts} turretShots ${shots} used ${JSON.stringify(used)}`;
+      console.log(line);
+      if (process.env.SIM_OUT) appendFileSync(process.env.SIM_OUT, line + '\n');
     }
   }, 900000);
 });
