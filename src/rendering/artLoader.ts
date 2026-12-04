@@ -1,0 +1,26 @@
+/** public の画像を読み込んで使い回す（背景・地面の絵。届いていない・読めない時は null） */
+const images = new Map<string, Promise<HTMLImageElement | null>>();
+
+export function loadImage(url: string): Promise<HTMLImageElement | null> {
+  let p = images.get(url);
+  if (!p) {
+    p = new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = url;
+    });
+    images.set(url, p);
+  }
+  return p;
+}
+
+/** 画像の画素（地面の模様を1ドットずつ読む） */
+export function pixelsOf(img: HTMLImageElement): ImageData {
+  const cv = document.createElement('canvas');
+  cv.width = img.width;
+  cv.height = img.height;
+  const ctx = cv.getContext('2d')!;
+  ctx.drawImage(img, 0, 0);
+  return ctx.getImageData(0, 0, img.width, img.height);
+}

@@ -54,6 +54,24 @@ function hash2(x: number, y: number): number {
 }
 
 /**
+ * 生成した絵の地面の模様（DECISIONS 197）。1枚の画像に 土・岩・木の板・草の帯 を tile 幅ずつ横に並べたもの。
+ * 草の帯は、上の grassTop 行が葉先（透明の隙間あり。地表の上に生やす）、その下が草の層。
+ */
+export interface GroundTextures {
+  data: Uint8ClampedArray;
+  width: number;
+  height: number;
+  tile: number;
+  grassTop: number;
+}
+const T_SOIL = 0;
+const T_ROCK = 1;
+const T_WOOD = 2;
+const T_GRASS = 3;
+/** 地表の上に生やす葉先の高さの上限（キャラの足が隠れすぎないように） */
+const BLADE_MAX = 6;
+
+/**
  * 地形マスクをピクセル単位でキャンバスへ描画する。破壊時は変化領域のみ再描画。
  * 爆発で焦げた周辺は scorch 値で暗くする（見た目のみ、当たり判定はマスク準拠）。
  */
@@ -62,6 +80,7 @@ export class TerrainPainter {
   private ctx: CanvasRenderingContext2D;
   private terrain: Terrain;
   private scorch: Uint8Array;
+  private tex: GroundTextures | null = null;
 
   constructor(terrain: Terrain, canvas?: HTMLCanvasElement) {
     this.terrain = terrain;
@@ -71,6 +90,23 @@ export class TerrainPainter {
     this.ctx = this.canvas.getContext('2d', { willReadFrequently: false })!;
     this.scorch = new Uint8Array(terrain.width * terrain.height);
     this.paint({ x: 0, y: 0, w: terrain.width, h: terrain.height });
+  }
+
+  /** 生成した絵の地面に切り替えて、全体を描き直す */
+  setTextures(tex: GroundTextures | null) {
+    this.tex = tex;
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.paint({ x: 0, y: 0, w: this.terrain.width, h: this.terrain.height });
+  }
+
+  private texel(kind: number, x: number, y: number): RGB | null {
+    const t = this.tex!;
+    const T = t.tile;
+    const tx = kind * T + (((x % T) + T) % T);
+    const ty = kind === T_GRASS ? Math.max(0, Math.min(t.height - 1, y)) : ((y % T) + T) % T;
+    const o = (ty * t.width + tx) * 4;
+    if (t.data[o + 3] < 128) return null;
+    return [t.data[o], t.data[o + 1], t.data[o + 2]];
   }
 
   /** 爆発による焦げ跡（周辺セルを暗く） */
@@ -89,8 +125,10 @@ export class TerrainPainter {
 
   paint(r: Rect) {
     const t = this.terrain;
+    const tex = this.tex;
+    const blades = tex ? Math.min(BLADE_MAX, tex.grassTop) : 0;
     const x0 = Math.max(0, r.x - 2);
-    const y0 = Math.max(0, r.y - 2);
+    const y0 = Math.max(0, r.y - 2 - blades);
     const x1 = Math.min(t.width, r.x + r.w + 2);
     const y1 = Math.min(t.height, r.y + r.h + 2);
     const w = x1 - x0;
@@ -110,6 +148,20 @@ export class TerrainPainter {
         if (m === 0) {
           d[o + 3] = 0;
           depth = 0;
+          // 生成した絵の地面：草の上の空いた所に葉先を生やす（見た目だけ。当たり判定はマスクのまま）
+          if (blades > 0) {
+            let k = 1;
+            while (k <= blades && y + k < t.height && cells[(y + k) * W + x] === 0) k++;
+            if (k <= blades && y + k < t.height && cells[(y + k) * W + x] === Material.Grass) {
+              const c = this.texel(T_GRASS, x, tex!.grassTop - k);
+              if (c) {
+                d[o] = c[0];
+                d[o + 1] = c[1];
+                d[o + 2] = c[2];
+                d[o + 3] = 255;
+              }
+            }
+          }
           continue;
         }
         const up = depth;
@@ -119,7 +171,25 @@ export class TerrainPainter {
         const right = x < W - 1 ? cells[y * W + x + 1] : 0;
         const pal = PAL[m] ?? PAL[Material.Dirt];
         let c: RGB;
-        if (m === Material.Rock) {
+        const tc = tex
+          ? m === Material.Rock
+            ? this.texel(T_ROCK, x, y)
+            : m === Material.Wood
+              ? this.texel(T_WOOD, x, y)
+              : m === Material.Grass
+                ? this.texel(T_GRASS, x, tex.grassTop + up)
+                : m === Material.Dirt || m === Material.Sand
+                  ? this.texel(T_SOIL, x, y)
+                  : null
+          : null;
+        if (tc) {
+          c = tc;
+          if (m === Material.Dirt && up <= 3 && y > 0 && cells[(y - up) * W + x] === Material.Grass) {
+            // 草の真下の土は、草の帯の続き（根元）を少し見せる
+            const g = this.texel(T_GRASS, x, tex!.grassTop + up + 4);
+            if (g && hash2(x, 5) > 0.5 - up * 0.12) c = g;
+          }
+        } else if (m === Material.Rock) {
           // 積み重なった石：継ぎ目は暗く、石の上側は明るい
           const v = cellular(x, y, 11, 8);
           const tone = hash2(v.id, 3);

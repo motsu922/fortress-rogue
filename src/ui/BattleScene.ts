@@ -25,6 +25,8 @@ import { simulateLeap, slashBox } from '../combat/melee';
 import type { WeaponId } from '../data/weapons';
 import { Effects } from '../effects/effects';
 import { TerrainPainter } from '../rendering/terrainRenderer';
+import { loadImage, pixelsOf } from '../rendering/artLoader';
+import { BG_ART, GROUND_TILE, groundUrl } from '../data/backgroundArt';
 import { FX_ATLAS, UNIT_SCALE } from '../rendering/sprites';
 import { RealtimeAi } from './realtimeAi';
 import { effectSheet, projectileImage } from '../rendering/spriteSheets';
@@ -238,6 +240,7 @@ export class BattleScene extends Phaser.Scene {
     this.terrainTex = this.textures.addCanvas(key, this.painter.canvas)!;
     this.add.image(0, 0, key).setOrigin(0, 0).setDepth(10);
     this.battle.terrain.dirty = null;
+    this.applyGroundArt(stage.theme);
 
     this.battle.tanks.forEach((t) => this.views.push(new TankView(this, t, Math.min(2, t.team))));
     this.effects = new Effects(this, settings.quality === 'high' ? 1100 : 450);
@@ -890,6 +893,19 @@ export class BattleScene extends Phaser.Scene {
 
   // ---------- ループ ----------
   private lastWall = 0;
+
+  /** 生成した絵の地面が届いているテーマは、読み込めたら地形を描き直す（DECISIONS 197） */
+  private applyGroundArt(theme: import('../data/stages').BackgroundThemeId) {
+    const art = BG_ART[theme]?.ground;
+    if (!art) return;
+    const painter = this.painter;
+    void loadImage(groundUrl(theme)).then((img) => {
+      if (!img || this.painter !== painter || !this.sys.isActive()) return;
+      const px = pixelsOf(img);
+      painter.setTextures({ data: px.data, width: px.width, height: px.height, tile: GROUND_TILE, grassTop: art.grassTop });
+      this.terrainTex.refresh();
+    });
+  }
 
   update() {
     const t0 = performance.now();

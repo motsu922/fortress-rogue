@@ -1,4 +1,6 @@
 import type { BackgroundThemeId } from '../data/stages';
+import { BG_ART, bgLayerUrl } from '../data/backgroundArt';
+import { loadImage } from '../rendering/artLoader';
 import { Shape } from '../rendering/pixelArt';
 
 /**
@@ -470,6 +472,35 @@ function buildTheme(id: BackgroundThemeId): Built {
   return { sky: skyCv, layers };
 }
 
+/**
+ * 生成した絵の背景（DECISIONS 197）：遠景（空まで塗りつぶし）と中景（透明）の2枚を、下端をそろえて重ねる。
+ * いちばん手前の影の丘だけは、プログラムで描いた物（procedural の最後の層）を使う。
+ */
+function buildFromImages(procedural: Built, far: HTMLImageElement, mid: HTMLImageElement | null): Built {
+  const toCv = (img: HTMLImageElement) => {
+    const cv = document.createElement('canvas');
+    cv.width = img.width;
+    cv.height = img.height;
+    cv.getContext('2d')!.drawImage(img, 0, 0);
+    return cv;
+  };
+  const farCv = toCv(far);
+  // 空：遠景の上端の色で塗る（遠景が画面より低いときの隙間うめ）
+  const sky = document.createElement('canvas');
+  sky.width = 4;
+  sky.height = PH;
+  const sctx = sky.getContext('2d')!;
+  sctx.drawImage(farCv, 0, 0, farCv.width, 1, 0, 0, 4, PH);
+  const layers: Built['layers'] = [{ cv: farCv, par: 0.05, drift: 0, y: PH - farCv.height }];
+  if (mid) {
+    const midCv = toCv(mid);
+    layers.push({ cv: midCv, par: 0.25, drift: 0, y: PH - midCv.height });
+  }
+  const near = procedural.layers[procedural.layers.length - 1];
+  if (near) layers.push(near);
+  return { sky, layers };
+}
+
 /** 背景の共通インターフェース（シーン側から使う） */
 export interface Backdrop {
   lastRenderMs: number;
@@ -484,6 +515,7 @@ export class PixelBackground implements Backdrop {
   private ctx: CanvasRenderingContext2D;
   private cache = new Map<BackgroundThemeId, Built>();
   private built: Built | null = null;
+  private theme: BackgroundThemeId | null = null;
   private view = { nx: 0.5, ny: 0.5, zoom: 2 };
   private smooth = { nx: 0.5, ny: 0.5 };
   private flashLevel = 0;
@@ -521,10 +553,21 @@ export class PixelBackground implements Backdrop {
   }
 
   setTheme(id: BackgroundThemeId) {
+    this.theme = id;
     let b = this.cache.get(id);
     if (!b) {
       b = buildTheme(id);
       this.cache.set(id, b);
+      // 生成した絵が届いているテーマは、読み込めたら差し替える（それまではプログラムの絵）
+      if (BG_ART[id]?.layers) {
+        const proc = b;
+        void Promise.all([loadImage(bgLayerUrl(id, 'far')), loadImage(bgLayerUrl(id, 'mid'))]).then(([far, mid]) => {
+          if (!far) return;
+          const art = buildFromImages(proc, far, mid);
+          this.cache.set(id, art);
+          if (this.theme === id) this.built = art;
+        });
+      }
     }
     this.built = b;
   }
@@ -557,9 +600,10 @@ export class PixelBackground implements Backdrop {
     const travel = 1400;
     for (const l of b.layers) {
       const off = this.smooth.nx * travel * l.par + this.time * l.drift;
-      const x = -Math.round(((off % LW) + LW) % LW);
-      const y = Math.round(Math.max(0, 0.5 - this.smooth.ny) * 40 * l.par);
-      for (let px = x; px < this.pw; px += LW) ctx.drawImage(l.cv, px, y);
+      const y = l.y + Math.round(Math.max(0, 0.5 - this.smooth.ny) * 40 * l.par);
+      const lw = l.cv.width; // 生成した絵の層は LW と違う幅で繰り返す
+      const x = -Math.round(((off % lw) + lw) % lw);
+      for (let px = x; px < this.pw; px += lw) ctx.drawImage(l.cv, px, y);
     }
     if (this.flashLevel > 0.02) {
       ctx.fillStyle = `rgba(255,210,160,${Math.min(0.45, this.flashLevel * 0.18)})`;
