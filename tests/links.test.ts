@@ -197,3 +197,18 @@ describe('連鎖（味方の弾が体を通り抜けると、その味方の効�
     expect(sr.maxHp).toBe(TANKS.elf_archer.maxHp);
   });
 });
+
+describe('魔物の連鎖は戦闘の難しさで強さが変わる（DECISIONS 188）', () => {
+  it('むずかしいはそのまま、やさしいは追尾なし・威力の上乗せ1/4', async () => {
+    const { LINK_BY_MONSTER, monsterLinkScaled } = await import('../src/data/links');
+    const l = LINK_BY_MONSTER.goblin_archer;
+    expect(monsterLinkScaled('goblin_archer', l, 'hard')).toBe(l);
+    const e = monsterLinkScaled('goblin_archer', l, 'easy');
+    expect(e.also?.some((p) => p.kind === 'homing')).toBe(false);
+    expect(e.also?.find((p) => p.kind === 'power')?.value).toBeCloseTo(0.25);
+    const n = monsterLinkScaled('goblin_archer', l, 'normal');
+    expect(n.also?.find((p) => p.kind === 'homing')?.value).toBe(420);
+    // 鬼火（主効果が追尾）はやさしいでも弱い追尾が残る
+    expect(monsterLinkScaled('wisp', LINK_BY_MONSTER.wisp, 'easy')).toMatchObject({ kind: 'homing', value: 250 });
+  });
+});

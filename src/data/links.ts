@@ -173,6 +173,32 @@ export const LINK_BY_MONSTER: Record<string, LinkDef> = {
   golem: { name: '水晶の礫', kind: 'blast', value: 34, also: [{ kind: 'homing', value: 700 }, { kind: 'scatter', value: 3 }, { kind: 'power', value: 1.6 }], awaken: { kind: 'starfall', name: '水晶の雨', color: 0x80e8ff } },
 };
 
+/**
+ * 魔物の連鎖の強さは戦闘の難しさで変える（DECISIONS 188）。「むずかしい」は DECISIONS 181 のまま（極端に強い）。
+ * 「ふつう」は追尾を短く・威力の上乗せを半分・判定を細く、「やさしい」は追尾なし・上乗せ1/4・判定ほぼ英雄なみ。
+ * 序盤（ストーリー第1章・遠征の浅い所）で始めたばかりの人が詰まらないように。
+ */
+export const MONSTER_LINK_SCALE = {
+  easy: { homing: 0, power: 0.25, pad: 6 },
+  normal: { homing: 420, power: 0.5, pad: 16 },
+  hard: { homing: 700, power: 1, pad: MONSTER_LINK_PAD },
+} as const;
+const scaledCache = new Map<string, LinkDef>();
+export function monsterLinkScaled(id: string, l: LinkDef, difficulty: 'easy' | 'normal' | 'hard' = 'hard'): LinkDef {
+  if (difficulty === 'hard') return l;
+  const key = `${id}@${difficulty}`;
+  const hit = scaledCache.get(key);
+  if (hit) return hit;
+  const sc = MONSTER_LINK_SCALE[difficulty];
+  const fix = (p: { kind: LinkKind; value: number }) => (p.kind === 'power' ? { ...p, value: p.value * sc.power } : p.kind === 'homing' ? { ...p, value: sc.homing } : p);
+  const main = fix({ kind: l.kind, value: l.value });
+  // 主効果が追尾（鬼火）で「やさしい」なら、弱い追尾を残す（連鎖の意味がなくならないように）
+  if (main.kind === 'homing' && main.value <= 0) main.value = 250;
+  const out: LinkDef = { ...l, kind: main.kind, value: main.value, also: (l.also ?? []).map(fix).filter((p) => !(p.kind === 'homing' && p.value <= 0)) };
+  scaledCache.set(key, out);
+  return out;
+}
+
 /** そのキャラの連鎖（キャラ固有→職業の順） */
 export function linkFor(id: string, base?: string): LinkDef | undefined {
   return LINK_BY_ID[id] ?? LINK_BY_MONSTER[id] ?? LINK_BY_BASE[base ?? id];

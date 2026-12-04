@@ -9,7 +9,7 @@ import { DEFAULT_DELAYS } from '../data/delays';
 import type { DelayTable } from '../data/delays';
 import { DEFAULT_HIT } from '../data/hit';
 import type { HitTable } from '../data/hit';
-import { MONSTER_LINK_PAD, linkFor } from '../data/links';
+import { MONSTER_LINK_SCALE, linkFor, monsterLinkScaled } from '../data/links';
 import type { AwakenDef } from '../data/links';
 import { TURN, cooldownTurns, speedOf } from '../data/turns';
 import { getStage, scaleStage } from '../data/stages';
@@ -151,7 +151,12 @@ export function jumpScale(power?: number): number {
 }
 
 export function hitboxOf(t: TankState, def: TankDef = TANKS[t.defId]): HitboxView {
-  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team, shotPad: def.shotHitPad, homing: def.homing, pierceBonus: def.pierceBonus, pierceMaxAdd: def.pierceMaxAdd, link: linkFor(def.id, def.base), linkPad: def.monster ? MONSTER_LINK_PAD : 0 };
+  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team, shotPad: def.shotHitPad, homing: def.homing, pierceBonus: def.pierceBonus, pierceMaxAdd: def.pierceMaxAdd, link: tankLink(t, def), linkPad: def.monster ? MONSTER_LINK_SCALE[t.difficulty ?? 'hard'].pad : 0 };
+}
+/** そのユニットの連鎖（魔物は戦闘の難しさで強さが変わる） */
+export function tankLink(t: TankState, def: TankDef = TANKS[t.defId]) {
+  const l = linkFor(def.id, def.base);
+  return l && def.monster ? monsterLinkScaled(def.id, l, t.difficulty) : l;
 }
 
 /**
@@ -1687,7 +1692,7 @@ export class Battle {
   /** 連鎖：弾が味方（allyId）を通り抜けて、その味方の効果が乗った */
   private emitLink(p: Projectile, x: number, y: number, allyId: number): void {
     const def = this.defOf(this.tanks[allyId]);
-    const l = linkFor(def.id, def.base);
+    const l = tankLink(this.tanks[allyId], def);
     if (!l) return;
     this.tanks[p.ownerId].stats.links++;
     this.emit({ type: 'link', tick: this.tick, projId: p.id, unitId: allyId, sourceId: p.ownerId, x, y, name: l.name, kind: l.kind, count: p.links?.length ?? 1 });
