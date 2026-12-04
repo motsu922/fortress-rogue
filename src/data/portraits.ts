@@ -22,6 +22,9 @@ export const PORTRAITS: readonly TankId[] = [
   'medic', 'sakura_miko', 'twilight_priest', 'flower_fairy', 'saint',
 ];
 
+/** 絵（一枚絵・ドット絵）がまだ届いていないキャラ。ドット絵は似たキャラの絵を色違いで借りている（public/sprites/manifest.json の standIn。DECISIONS 195） */
+export const ART_PENDING: readonly TankId[] = ['anemone', 'harmonia'];
+
 const SET = new Set<TankId>(PORTRAITS);
 export const PORTRAIT_W = 480;
 export const PORTRAIT_H = 640;

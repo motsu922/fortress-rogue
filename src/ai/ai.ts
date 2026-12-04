@@ -254,6 +254,16 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       statusValue += pot * 1.25; // （待ち時間が無くなったので、後で起爆できる価値を少し高く見る）
       continue;
     }
+    // からくり砲台：置いた所から狙える敵がいれば、続くターンに撃つ分の価値（2台まであり、3台目は古いものが消えるので低め）
+    if (im.warhead.turret) {
+      const tu = im.warhead.turret;
+      const mine = battle.turrets.filter((q) => q.ownerId === shooter.id);
+      if (mine.some((q) => Math.abs(q.x - im.x) < 40)) continue;
+      const g = battle.terrain.firstSolidBelow(Math.max(0, Math.min(battle.terrain.width - 1, Math.floor(im.x))), Math.max(0, Math.floor(im.y) - 30));
+      const tgt = battle.turretTarget({ team: shooter.team, x: im.x, y: g >= 0 ? g : im.y, range: tu.range });
+      if (tgt) statusValue += tu.damage * Math.min(3, tu.turns) * 0.75 * (mine.length >= 2 ? 0.5 : 1);
+      continue;
+    }
     // 置いてある爆薬樽を爆風で起爆する（巻き込める敵へのダメージを加える。自分たちの被害も）
     if (im.warhead.blastRadius > 0 && im.passMult === undefined) {
       for (const k of kegs) {
@@ -401,7 +411,7 @@ export function searchShots(battle: Battle, shooter: TankState, profile: AiProfi
   const below = enemies.some((e) => e.y > me.y + 30);
   const angleFrom = below ? -40 : 8;
   for (const weaponId of def.weapons) {
-    if (isSwordMove(WEAPONS[weaponId]) || WEAPONS[weaponId].instant) continue;
+    if (isSwordMove(WEAPONS[weaponId]) || WEAPONS[weaponId].instant || WEAPONS[weaponId].cast) continue;
     // クールダウン中のわざは使えない（ターン制）
     if (!battle.realtime && battle.turnCdLeft(shooter, weaponId) > 0) continue;
     if (WEAPONS[weaponId].carry && !carryAlly(me, tanks)) continue;
@@ -473,8 +483,29 @@ export function searchShots(battle: Battle, shooter: TankState, profile: AiProfi
     const v = instantValue(battle, shooter, w.instant.kind) * (battle.realtime ? 1 : 1 - 0.06 * battle.turnCooldown(w));
     if (v > 0) top.push({ weaponId: wid, facing, angle: shooter.angle, power: shooter.power, score: v, expectedDamage: 0, selfDamage: 0, fallKill: false, impacts: [] });
   }
+  // 押すだけのわざ（一斉射撃・アンコール。DECISIONS 195）
+  for (const wid of def.weapons) {
+    const w = battle.weaponFor(shooter, wid);
+    if (!w.cast || (!battle.realtime && battle.turnCdLeft(shooter, wid) > 0)) continue;
+    const v = castValue(battle, shooter, w.cast) * (battle.realtime ? 1 : 1 - 0.06 * battle.turnCooldown(w));
+    if (v > 0) top.push({ weaponId: wid, facing, angle: shooter.angle, power: shooter.power, score: v, expectedDamage: 0, selfDamage: 0, fallKill: false, impacts: [] });
+  }
   top.sort((a, b) => b.score - a.score);
   return top.map(({ impacts: _i, ...rest }) => rest);
+}
+
+/** 一斉射撃・アンコールの見積もり（点はダメージと同じくらいの大きさ） */
+export function castValue(battle: Battle, me: TankState, cast: 'volley' | 'encore'): number {
+  if (cast === 'volley') {
+    // 狙える敵がいる砲台の数×1発のダメージ
+    let v = 0;
+    for (const q of battle.turrets) if (q.ownerId === me.id && battle.turretTarget(q)) v += q.damage * 1.1;
+    return v;
+  }
+  // アンコール：もう一度動ける仲間の1手番の値打ち（攻撃役ほど高い）。仲間が弱っていれば少し下げる
+  const a = battle.encoreTarget(me);
+  if (!a) return 0;
+  return 260 * battle.defOf(a).firepower * (0.6 + 0.4 * (a.hp / a.maxHp));
 }
 
 /** 押すだけの固有スキルの見積もり（点はダメージと同じくらいの大きさ） */
@@ -565,7 +596,7 @@ export function planAiAction(battle: Battle, unitId: number, difficulty: Difficu
   if (best.shots.length > 0) {
     const pool = best.shots.slice(0, Math.max(1, profile.pickFromTop));
     shot = pool[Math.floor(rng.next() * pool.length)];
-    if (bestX === null && !WEAPONS[shot.weaponId].instant) shot = refine(battle, me, shot, profile.angleStep / 2);
+    if (bestX === null && !WEAPONS[shot.weaponId].instant && !WEAPONS[shot.weaponId].cast) shot = refine(battle, me, shot, profile.angleStep / 2);
   }
   if (shot) {
     shot = {
@@ -620,7 +651,7 @@ export class ShotSearch {
     const pStep = this.profile.powerStep * 1.5;
     const jitter = rng.range(0, aStep);
     for (const weaponId of weapons) {
-      if (isSwordMove(WEAPONS[weaponId]) || WEAPONS[weaponId].instant) continue;
+      if (isSwordMove(WEAPONS[weaponId]) || WEAPONS[weaponId].instant || WEAPONS[weaponId].cast) continue;
       if (WEAPONS[weaponId].carry && !carryAlly(this.me, this.tanks)) continue;
       const wh = WEAPONS[weaponId].warhead;
       const facings: (1 | -1)[] = wh.heal || wh.buff || wh.shield || wh.zone?.kind === 'heal' ? [1, -1] : [facing];

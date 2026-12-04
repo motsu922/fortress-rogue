@@ -74,6 +74,8 @@ export class BattleScene extends Phaser.Scene {
   private fxSprites: { img: Phaser.GameObjects.Image; t: number; fps: number; frames: number }[] = [];
   /** 置かれた爆薬樽の絵 */
   private kegViews = new Map<number, Phaser.GameObjects.Graphics>();
+  /** からくり砲台（DECISIONS 195）：本体と、HPの帯 */
+  private turretViews = new Map<number, { body: Phaser.GameObjects.Container; bar: Phaser.GameObjects.Graphics; maxHp: number }>();
   private projViews = new Map<number, { core: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; lx: number; ly: number; look?: string }>();
   /** クリティカル／撃破時のズーム演出 */
   cinematic: { x: number; y: number; until: number; zoom: number } | null = null;
@@ -122,6 +124,7 @@ export class BattleScene extends Phaser.Scene {
     this.zoneViews.clear();
     this.fieldViews.clear();
     this.kegViews.clear();
+    this.turretViews.clear();
     this.counterShownAt.clear();
     this.linkMarks.clear();
     this.linkLabels.clear();
@@ -1399,6 +1402,16 @@ export class BattleScene extends Phaser.Scene {
     this.cameras.main.shake(ms, Math.min(0.03, amount * 0.0018));
   }
 
+  /** 砲台のHPの帯（砲台の上） */
+  private drawTurretBar(id: number, x: number, y: number, hp: number) {
+    const v = this.turretViews.get(id);
+    if (!v) return;
+    const k = Math.max(0, Math.min(1, hp / v.maxHp));
+    v.bar.clear();
+    v.bar.fillStyle(0x1a0e08, 0.9).fillRect(x - 13, y - 32, 26, 4);
+    v.bar.fillStyle(k > 0.5 ? 0xffc070 : k > 0.25 ? 0xff9040 : 0xff4040, 1).fillRect(x - 12, y - 31, Math.max(1, Math.round(24 * k)), 2);
+  }
+
   private popup(p: Popup) {
     this.popups.push(p);
   }
@@ -1551,6 +1564,64 @@ export class BattleScene extends Phaser.Scene {
           this.kegViews.get(e.id)?.destroy();
           this.kegViews.delete(e.id);
           this.popup({ x: e.x, y: e.y - 40, text: '大爆発！', color: 0xff6020, big: true });
+        }
+        break;
+      }
+      case 'turret': {
+        if (e.state === 'placed') {
+          // 木のからくり砲台（三脚の台・木の胴・真鍮の砲身・ぜんまい）。置いた人の向きで砲身を向ける
+          const owner = this.tank(e.ownerId);
+          const g = this.add.graphics();
+          g.fillStyle(0x1a0e08, 1);
+          g.fillRect(-9, -4, 18, 4);
+          g.fillStyle(0x6a4424, 1);
+          g.fillRect(-8, -3, 4, 3);
+          g.fillRect(4, -3, 4, 3);
+          g.fillStyle(0x1a0e08, 1);
+          g.fillRect(-7, -15, 14, 12);
+          g.fillStyle(0xa8743c, 1);
+          g.fillRect(-6, -14, 12, 10);
+          g.fillStyle(0x7a5028, 1);
+          g.fillRect(-6, -10, 12, 2);
+          g.fillStyle(0x1a0e08, 1);
+          g.fillRect(2, -16, 12, 6);
+          g.fillStyle(0xd8b050, 1);
+          g.fillRect(3, -15, 10, 4);
+          g.fillStyle(0xfff0a0, 1);
+          g.fillRect(12, -15, 1, 4);
+          g.fillStyle(0xd8b050, 1);
+          g.fillRect(-10, -12, 3, 3);
+          g.fillStyle(0xff9ac8, 1);
+          g.fillRect(-2, -13, 3, 3);
+          const body = this.add.container(e.x, e.y, [g]).setDepth(29).setScale(owner && owner.facing < 0 ? -1.4 : 1.4, 1.4);
+          const bar = this.add.graphics().setDepth(29);
+          this.turretViews.set(e.id, { body, bar, maxHp: e.maxHp ?? 1 });
+          this.drawTurretBar(e.id, e.x, e.y, e.hp ?? 1);
+          this.tweens.add({ targets: body, scaleY: { from: 0.4, to: 1.4 }, duration: 200, ease: 'Back.out' });
+          this.effects.dust(e.x, e.y, 1);
+          this.popup({ x: e.x, y: e.y - 34, text: 'からくり砲台', color: 0xffc070 });
+        } else if (e.state === 'shot') {
+          const v = this.turretViews.get(e.id);
+          if (v && e.tx !== undefined) {
+            v.body.setScale(e.tx < e.x ? -1.4 : 1.4, 1.4);
+            this.tweens.add({ targets: v.body, x: e.x - Math.sign(e.tx - e.x) * 3, duration: 60, yoyo: true });
+          }
+          if (e.tx !== undefined && e.ty !== undefined) {
+            this.effects.streak(e.x, e.y - 20, e.tx, e.ty, 0xffc070, 3, 0.25);
+            this.effects.splitBurst(e.tx, e.ty, 0xffc070);
+          }
+          audio.split();
+        } else if (e.state === 'hit') {
+          this.drawTurretBar(e.id, e.x, e.y, e.hp ?? 0);
+          const v = this.turretViews.get(e.id);
+          if (v) this.tweens.add({ targets: v.body, angle: { from: -8, to: 0 }, duration: 180 });
+        } else {
+          const v = this.turretViews.get(e.id);
+          v?.body.destroy();
+          v?.bar.destroy();
+          this.turretViews.delete(e.id);
+          this.effects.splitBurst(e.x, e.y - 10, 0xa8743c);
+          this.effects.dust(e.x, e.y, 1);
         }
         break;
       }
@@ -1741,7 +1812,7 @@ export class BattleScene extends Phaser.Scene {
           else this.effects.splitBurst(pt.x, pt.y, e.color);
         }
         if (e.kind === 'crimsonSlash') this.effects.streak(e.x - 280, e.y - 8, e.x + 280, e.y - 8, e.color, 8, 0.5);
-        if (e.kind === 'timeStop' || e.kind === 'curseAll' || e.kind === 'saintMiracle') this.playFx(e.kind === 'timeStop' ? 'time' : e.kind === 'curseAll' ? 'frost' : 'holy', e.x, e.y, 260);
+        if (e.kind === 'timeStop' || e.kind === 'curseAll' || e.kind === 'saintMiracle' || e.kind === 'encoreSong') this.playFx(e.kind === 'timeStop' ? 'time' : e.kind === 'curseAll' ? 'frost' : 'holy', e.x, e.y, 260);
         this.effects.perfect(e.x, e.y - 20);
         audio.perfect();
         if (!this.battle.realtime) {
@@ -1834,6 +1905,10 @@ export class BattleScene extends Phaser.Scene {
           this.popup({ x: t.x, y: t.y - 66, text: `吸命 +${e.value}`, color: 0xd080ff });
         } else if (e.kind === 'chill') {
           this.popup({ x: t.x, y: t.y - 54, text: '凍えて足が鈍る', color: 0xc0f0ff });
+        } else if (e.kind === 'encore') {
+          this.popup({ x: t.x, y: t.y - 66, text: 'アンコール！もう一度', color: 0xffc0f0, big: true });
+          this.playFx('holy', t.x, t.y, 50);
+          this.effects.splitBurst(t.x, t.y - 20, 0xffc0f0);
         } else if (e.kind === 'haste') {
           this.popup({ x: t.x, y: t.y - 62, text: `手番が早まる -${e.value}`, color: 0x80e0ff });
           this.effects.splitBurst(t.x, t.y - 8, 0x80e0ff);

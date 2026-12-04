@@ -26,7 +26,7 @@ export interface LinkDef {
   look?: LinkLook;
 }
 
-export const AWAKEN_KINDS = ['starfall', 'moonArrows', 'barrage', 'abyssRift', 'goldPlatform', 'stormBolts', 'moonBolts', 'seraphLight', 'saintMiracle', 'execute', 'crimsonSlash', 'petalSleep', 'timeStop', 'curseAll', 'dragonBreath'] as const;
+export const AWAKEN_KINDS = ['starfall', 'moonArrows', 'barrage', 'abyssRift', 'goldPlatform', 'stormBolts', 'moonBolts', 'seraphLight', 'saintMiracle', 'execute', 'crimsonSlash', 'petalSleep', 'timeStop', 'curseAll', 'dragonBreath', 'encoreSong'] as const;
 export type AwakenKind = (typeof AWAKEN_KINDS)[number];
 export interface AwakenDef {
   kind: AwakenKind;
@@ -53,6 +53,7 @@ export function awakenText(a: AwakenDef): string {
     case 'petalSleep': return 'まわりの敵を花吹雪で眠らせる（ボスは眠らない）';
     case 'timeStop': return '敵全員の手番を遅らせ、仲間全員の手番を早める';
     case 'curseAll': return '戦場の敵全員に呪いの刻印（次の一撃が1.4倍）';
+    case 'encoreSong': return '戦場の仲間全員を回復し、次の1回の攻撃を1.3倍にする';
     case 'dragonBreath': return '着弾点から横へ冥府の竜の炎が走り、火の海を残す（1ターン）';
   }
 }
@@ -146,6 +147,8 @@ export const LINK_BY_ID: Record<string, LinkDef> = {
   vulcan_titan: { name: '毒瓶の破裂', kind: 'poison', value: 60, also: [{ kind: 'scatter', value: 2 }], look: { proj: 'vulcan_titan', color: 0x7ae050, spin: true } },
   phantom_mirage: { name: '弱点の見極め', kind: 'vuln', value: 0.3, also: [{ kind: 'pierce', value: 1 }], look: { proj: 'phantom_mirage', color: 0x8ac8ff } },
   shadow_guard: { name: '影盾の加護', kind: 'power', value: 0.3, also: [{ kind: 'pierce', value: 1 }], look: { proj: 'shadow_guard', color: 0xb070ff, spin: true } },
+  anemone: { name: '糸あやつりの弾', kind: 'chain', value: 100, also: [{ kind: 'homing', value: 140 }], look: { proj: 'powder_alchemist', color: 0xffc070, spin: true } },
+  harmonia: { name: '星詠みの歌', kind: 'heal', value: 120, also: [{ kind: 'power', value: 0.2 }], awaken: { kind: 'encoreSong', name: '星のアンコール', color: 0xffc0f0 } },
   abyss_summoner: { name: '冥竜の咆哮', kind: 'blast', value: 20, also: [{ kind: 'chain', value: 120 }] , awaken: { kind: 'dragonBreath', name: '冥竜の息吹', color: 0xb040ff } },
 };
 

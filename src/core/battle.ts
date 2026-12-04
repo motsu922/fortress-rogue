@@ -184,6 +184,9 @@ export class Battle {
   projectiles: Projectile[] = [];
   /** 置かれた爆薬樽（爆風に巻き込まれると大爆発） */
   kegs: { id: number; x: number; y: number; ownerId: number; blast: WarheadDef }[] = [];
+  /** からくり砲台（DECISIONS 195）：置いた本人の手番の始めに、見通せるいちばん近い敵を撃つ */
+  turrets: { id: number; ownerId: number; team: number; x: number; y: number; hp: number; maxHp: number; turnsLeft: number; damage: number; range: number }[] = [];
+  private turretSeq = 1;
   /** 残る場（火の海・桜の結界・吹雪）。turnsLeft は置いた本人の手番で減る */
   zones: { id: number; ownerId: number; team: number; kind: 'fire' | 'heal' | 'frost'; x: number; y: number; radius: number; amount: number; turnsLeft: number }[] = [];
   /** 押すだけの固有スキルの場（DECISIONS 161）：置いた本人の手番の始めに残りを1減らす */
@@ -547,8 +550,9 @@ export class Battle {
         }
         if (this.turnCdLeft(t, w.id) > 0) return false;
         // 押すだけの固有スキル：狙わずにその場で発動して手番を終える
-        if (w.instant) {
-          this.castField(t, w);
+        if (w.instant || w.cast) {
+          if (w.cast && !this.castSkill(t, w)) return false;
+          if (w.instant) this.castField(t, w);
           const cd0 = this.turnCooldown(w);
           if (cd0 > 0) t.turnCd = { ...t.turnCd, [w.id]: cd0 + 1 };
           this.moveInput = 0;
@@ -626,6 +630,11 @@ export class Battle {
           break;
         }
         // 押すだけの固有スキル（リアルタイム）：12秒続き、雷雲・聖域は4秒ごとに効く
+        if (w.cast) {
+          if (!this.castSkill(t, w)) return false;
+          t.cooldowns = { ...t.cooldowns, [w.id]: this.weaponCooldown(t, w) };
+          break;
+        }
         if (w.instant) {
           this.castField(t, w);
           const f = this.fields[this.fields.length - 1];
@@ -1168,12 +1177,26 @@ export class Battle {
       }
       return;
     }
+    // からくり砲台：その場に置くだけ（爆発しない）
+    if (wh.turret) {
+      this.placeTurret(owner, col.x, col.kind === 'tank' ? this.tanks[col.tankId].y : col.y, wh.turret);
+      return;
+    }
     // 爆薬樽：その場に置くだけ（爆発しない）
     if (wh.keg) {
       const k = { id: this.kegSeq++, x: col.x, y: col.kind === 'tank' ? this.tanks[col.tankId].y : col.y, ownerId: owner.id, blast: wh.keg };
       this.kegs.push(k);
       this.emit({ type: 'keg', tick: this.tick, id: k.id, x: k.x, y: k.y, ownerId: k.ownerId, state: 'placed' });
       return;
+    }
+    // 敵の爆風に巻き込まれた砲台は壊れていく
+    if (wh.blastRadius > 0 && wh.damage > 0 && this.turrets.length) {
+      for (const tur of this.turrets) {
+        if (tur.team === owner.team || Math.hypot(tur.x - col.x, tur.y - 8 - col.y) > wh.blastRadius + 12) continue;
+        tur.hp = Math.max(0, tur.hp - wh.damage);
+        this.emit({ type: 'turret', tick: this.tick, id: tur.id, ownerId: tur.ownerId, x: tur.x, y: tur.y, state: 'hit', hp: tur.hp, maxHp: tur.maxHp });
+      }
+      this.removeTurrets((tur) => tur.hp <= 0);
     }
     // 爆風に巻き込まれた爆薬樽は大爆発する（置いた本人の攻撃として）
     if (wh.blastRadius > 0) {
@@ -1500,6 +1523,9 @@ export class Battle {
       case 'seraphLight':
         boom(wh({ heal: { radius: 260, amount: 260 }, cleanse: true }), 'holy', x, y);
         break;
+      case 'encoreSong':
+        boom(wh({ heal: { radius: 5000, amount: 120 }, buff: { radius: 5000, attack: 1.3, actions: 1 } }), 'holy', x, y);
+        break;
       case 'saintMiracle':
         boom(wh({ heal: { radius: 5000, amount: 220 }, cleanse: true }), 'holy', x, y);
         break;
@@ -1617,6 +1643,90 @@ export class Battle {
       const cells = this.terrain.addWall(x, Math.round(y), wh.wall.w, wh.wall.h, avoid);
       this.emit({ type: 'wall', tick: this.tick, x, y, w: wh.wall.w, h: wh.wall.h, cells });
     }
+  }
+
+  /** 狙わずに押すわざ（DECISIONS 195）。使えない時（砲台が無い・直前に動いた仲間がいない）は false */
+  private castSkill(t: TankState, w: WeaponDef): boolean {
+    if (w.cast === 'volley') {
+      const mine = this.turrets.filter((q) => q.ownerId === t.id);
+      if (!mine.length) return false;
+      for (const q of mine) this.turretShoot(q);
+      return true;
+    }
+    const ally = this.encoreTarget(t);
+    if (!ally) return false;
+    if (this.realtime) ally.cooldowns = {};
+    // 今の手番の時刻より前にする＝次は必ずこの仲間
+    else ally.nextTime = Math.min(ally.nextTime, t.nextTime - 1);
+    this.emit({ type: 'status', tick: this.tick, unitId: ally.id, sourceId: t.id, kind: 'encore', value: 1, x: ally.x, y: ally.y });
+    if (w.encoreBuff) {
+      ally.buff = { attack: Math.max(ally.buff?.attack ?? 1, w.encoreBuff), actions: Math.max(1, ally.buff?.actions ?? 0) };
+      this.emit({ type: 'buff', tick: this.tick, unitId: ally.id, sourceId: t.id, attack: ally.buff.attack, actions: ally.buff.actions });
+    }
+    return true;
+  }
+
+  /** アンコールの相手：直前に動いた仲間（自分以外・生きている）。リアルタイムは待ち時間がいちばん残っている仲間 */
+  encoreTarget(t: TankState): TankState | null {
+    const allies = this.tanks.filter((o) => o.alive && o.team === t.team && o.id !== t.id);
+    if (this.realtime) {
+      const left = (o: TankState) => Object.values(o.cooldowns ?? {}).reduce((a, b) => a + (b ?? 0), 0);
+      const best = allies.sort((a, b) => left(b) - left(a))[0];
+      return best && left(best) > 0 ? best : null;
+    }
+    const best = allies.filter((o) => o.lastActSeq > 0).sort((a, b) => b.lastActSeq - a.lastActSeq)[0];
+    return best ?? null;
+  }
+
+  /** 砲台を置く（同じ人の砲台は2台まで。3台目で古いものが消える） */
+  private placeTurret(owner: TankState, x: number, y: number, d: { hp: number; turns: number; damage: number; range: number }): void {
+    const cx = Math.max(6, Math.min(this.terrain.width - 6, x));
+    const g = this.terrain.firstSolidBelow(Math.floor(cx), Math.max(0, Math.floor(y) - 30));
+    const gy = g >= 0 ? g : y;
+    const mine = this.turrets.filter((q) => q.ownerId === owner.id);
+    if (mine.length >= 2) this.removeTurrets((q) => q === mine[0]);
+    const tur = { id: this.turretSeq++, ownerId: owner.id, team: owner.team, x: cx, y: gy, hp: d.hp, maxHp: d.hp, turnsLeft: d.turns, damage: d.damage, range: d.range };
+    this.turrets.push(tur);
+    this.emit({ type: 'turret', tick: this.tick, id: tur.id, ownerId: owner.id, x: tur.x, y: tur.y, state: 'placed', hp: tur.hp, maxHp: tur.maxHp });
+  }
+
+  private removeTurrets(pred: (q: Battle['turrets'][number]) => boolean): void {
+    const gone = this.turrets.filter(pred);
+    if (!gone.length) return;
+    this.turrets = this.turrets.filter((q) => !gone.includes(q));
+    for (const q of gone) this.emit({ type: 'turret', tick: this.tick, id: q.id, ownerId: q.ownerId, x: q.x, y: q.y, state: 'gone' });
+  }
+
+  /** 砲台の目標：射程の中で、地形にさえぎられずに見通せる、いちばん近い敵（隠れている敵は狙わない） */
+  turretTarget(q: { team: number; x: number; y: number; range: number }): TankState | null {
+    const mx = q.x;
+    const my = q.y - 14;
+    let best: TankState | null = null;
+    let bd = q.range;
+    for (const o of this.tanks) {
+      if (!o.alive || o.team === q.team || (o.hidden ?? 0) > 0) continue;
+      const ty = o.y - this.defOf(o).hitbox.h / 2;
+      const d = Math.hypot(o.x - mx, ty - my);
+      if (d > bd) continue;
+      const n = Math.ceil(d / 4);
+      let clear = true;
+      for (let i = 2; i < n - 2 && clear; i++) if (this.terrain.isSolid(Math.round(mx + ((o.x - mx) * i) / n), Math.round(my + ((ty - my) * i) / n))) clear = false;
+      if (!clear) continue;
+      best = o;
+      bd = d;
+    }
+    return best;
+  }
+
+  /** 砲台が1発撃つ（置いた本人の攻撃として当てる） */
+  private turretShoot(q: Battle['turrets'][number]): void {
+    const owner = this.tanks[q.ownerId];
+    const o = this.turretTarget(q);
+    if (!owner || !o) return;
+    const h = this.defOf(o).hitbox.h;
+    this.emit({ type: 'turret', tick: this.tick, id: q.id, ownerId: q.ownerId, x: q.x, y: q.y, state: 'shot', tx: o.x, ty: o.y - h / 2 });
+    const kp: Projectile = { id: -(300000 + q.id * 100 + (this.tick % 100)), ownerId: owner.id, weaponId: 'puppet_turret', generation: 1, x: o.x, y: o.y - h / 2, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: { ...WEAPONS.normal.warhead, damage: q.damage, blastRadius: 14, craterRadius: 4, rockPower: 0.1 }, alive: false };
+    this.resolveImpact(kp, { kind: 'tank', x: o.x, y: o.y - h / 2, tankId: o.id });
   }
 
   /** 仲間の次の手番を amount 早める（ターン制のみ。今の時刻より前にはしない） */
@@ -1793,6 +1903,7 @@ export class Battle {
       if (a && a.team !== t.team) a.stats.kills++;
     }
     this.emit({ type: 'destroyed', tick: this.tick, unitId: t.id, cause, x: t.x, y: t.y });
+    if (this.turrets.length) this.removeTurrets((q) => q.ownerId === t.id);
     // 捨て身の覚悟：HPで倒れると、その場で大爆発（倒した後の爆風で敵を巻き込む）
     const sd = this.defOf(t).selfDestruct;
     if (cause === 'hp' && sd) {
@@ -1911,6 +2022,14 @@ export class Battle {
 
   /** 手番の開始時（リアルタイムでは一定間隔）に働く効果：毒・祈り（回復）・号令 */
   private pulseEffects(t: TankState): void {
+    // からくり砲台：置いた本人の手番の始めに撃ち、残りを減らす
+    if (this.turrets.length) {
+      for (const q of this.turrets.filter((r) => r.ownerId === t.id)) {
+        this.turretShoot(q);
+        q.turnsLeft--;
+      }
+      this.removeTurrets((r) => r.turnsLeft <= 0 || !this.tanks[r.ownerId]?.alive);
+    }
     // 押すだけの固有スキルの場：置いた本人（いなければ誰か）の手番の始めに効き、残りを減らす
     if (this.fields.length) {
       for (const f of this.fields) {

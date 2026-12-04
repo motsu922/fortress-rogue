@@ -495,13 +495,17 @@ export class HudScene extends Phaser.Scene {
   private pressWeapon(i: number, wid: WeaponId) {
     const a = this.bs.battle.active;
     const w = WEAPONS[wid];
-    const noAim = !!(w.guard || w.melee || w.instant);
+    const noAim = !!(w.guard || w.melee || w.instant || w.cast);
     if (a && noAim && a.weaponId === wid) {
+      // 押すだけのわざで、今は使えないもの（砲台が無い・直前に動いた仲間がいない）
+      const b = this.bs.battle;
+      if (w.cast === 'volley' && !b.turrets.some((q) => q.ownerId === a.id)) return this.flash('砲台がまだ無い（からくり砲台を置こう）');
+      if (w.cast === 'encore' && !b.encoreTarget(a)) return this.flash(b.realtime ? '待ち時間のある仲間がいない' : 'まだ誰も動いていない');
       this.bs.cmdFire();
       return;
     }
     this.bs.cmdWeapon(i);
-    if (noAim) this.flash(w.instant ? 'もう一度押すと発動' : w.guard ? 'もう一度押すと構える' : w.melee?.backstab ? 'もう一度押すと刺す' : 'もう一度押すと斬る');
+    if (noAim) this.flash(w.instant || w.cast ? 'もう一度押すと発動' : w.guard ? 'もう一度押すと構える' : w.melee?.backstab ? 'もう一度押すと刺す' : 'もう一度押すと斬る');
   }
 
   /** 連鎖の説明の札（味方をタップしたとき。4秒で消える） */

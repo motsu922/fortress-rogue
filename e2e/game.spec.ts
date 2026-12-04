@@ -1135,3 +1135,70 @@ test('図鑑：英雄が5人そろうと節目の報酬を受け取れる', asyn
   await tapNamedIn(page, 'Collection', 'codex-back');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
 });
+
+test('新キャラ：アネモネの砲台が戦場に出て一斉射撃で撃ち、ハルモニアのアンコールで直前の仲間がもう一度動く（ボタンを2回押して発動）', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await page.evaluate(() => {
+    const g = (window as unknown as { __game: any }).__game;
+    g.scene.stop('Title');
+    g.scene.start('Battle', { config: { mode: 'vsAi', team: [{ tankId: 'anemone', pilotId: null }, { tankId: 'harmonia', pilotId: null }], allyControl: 'all', difficulty: 'normal', formation: '3', enemyCount: 1, stageId: 'meadow', seed: 11 } });
+  });
+  await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
+  await page.waitForTimeout(600);
+  // アネモネの手番にして、敵のそばに砲台を置く（着弾の処理を直接呼ぶ）
+  const placed = await page.evaluate(() => {
+    const s = (window as unknown as { __battleScene: any }).__battleScene;
+    const b = s.battle;
+    const me = b.tanks.find((t: any) => t.defId === 'anemone');
+    const foe = b.tanks.find((t: any) => t.team !== 0);
+    for (const o of b.tanks) o.nextTime = o.id === me.id ? -1000 : 10_000;
+    b.activeId = -1;
+    b.startTurn(false);
+    for (let x = foe.x - 40; x > foe.x - 400; x -= 20) {
+      const y = b.terrain.firstSolidBelow(Math.round(x), 0);
+      if (b.turretTarget({ team: 0, x, y, range: 520 })) {
+        b.resolveImpact({ id: 999, ownerId: me.id, weaponId: 'puppet_turret', generation: 0, x, y, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, turret: { hp: 300, turns: 3, damage: 110, range: 520 } }, alive: true }, { kind: 'terrain', x, y, prevX: x, prevY: y - 1 });
+        break;
+      }
+    }
+    return b.turrets.length;
+  });
+  expect(placed).toBe(1);
+  await page.waitForFunction(() => (window as unknown as { __battleScene: any }).__battleScene.turretViews.size === 1);
+  const tapNamed = async (name: string) => {
+    const pos = await page.evaluate((n) => {
+      const sc = (window as unknown as { __game: any }).__game.scene.getScene('Hud');
+      const find = (list: any[]): any => { for (const o of list) { if (o.name === n) return o; if (o.list) { const r = find(o.list); if (r) return r; } } return null; };
+      const m = find(sc.children.list).getWorldTransformMatrix();
+      return { x: m.tx, y: m.ty };
+    }, name);
+    await tapLogical(page, pos.x, pos.y);
+    await page.waitForTimeout(300);
+  };
+  // 一斉射撃（3つ目のわざ）：1回目で選び、2回目で発動
+  const foeHp0 = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.tanks.find((t: any) => t.team !== 0).hp);
+  await tapNamed('weapon-2');
+  await tapNamed('weapon-2');
+  const shot = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.some((e: any) => e.type === 'turret' && e.state === 'shot'));
+  expect(shot).toBe(true);
+  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.tanks.find((t: any) => t.team !== 0).hp)).toBeLessThan(foeHp0);
+  await page.screenshot({ path: 'e2e/screenshots/turret.png' });
+  // ハルモニアの手番：直前に動いたアネモネにアンコール
+  await page.waitForFunction(() => (window as unknown as { __battleScene: any }).__battleScene.battle.phase === 'aiming');
+  const ids = await page.evaluate(() => {
+    const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
+    const h = b.tanks.find((t: any) => t.defId === 'harmonia');
+    const a = b.tanks.find((t: any) => t.defId === 'anemone');
+    for (const o of b.tanks) o.nextTime = o.id === h.id ? -1000 : 10_000;
+    b.activeId = -1;
+    b.startTurn(false);
+    return { h: h.id, a: a.id };
+  });
+  await page.waitForTimeout(300);
+  await tapNamed('weapon-1');
+  await tapNamed('weapon-1');
+  await page.waitForFunction((a) => (window as unknown as { __battleScene: any }).__battleScene.battle.activeId === a, ids.a, { timeout: 10_000 });
+  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.some((e: any) => e.type === 'status' && e.kind === 'encore'))).toBe(true);
+});

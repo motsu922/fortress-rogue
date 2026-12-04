@@ -39,7 +39,9 @@ export type LimitedId =
   | 'iron_gunner'
   | 'twilight_priest'
   | 'abyss_summoner'
-  | 'shadow_assassin';
+  | 'shadow_assassin'
+  | 'anemone'
+  | 'harmonia';
 /** 敵専用のモンスター（ガチャ・編成には出ない） */
 export type MonsterId = 'skeleton_warrior' | 'harpy' | 'dark_elf_sniper' | 'troll' | 'goblin_shield' | 'wisp' | 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'necromancer' | 'dragon' | 'cyclops' | 'golem' | 'hydra';
 /** 役割の分類（HANGARの表示・敵編成の組み立てに使う） */
@@ -924,6 +926,10 @@ const LIMITED: TankDef[] = [
     weapons: ['normal', 'poison', 'terrain'], corrode: 0.15,
     trait: { name: '腐食の毒', text: '毒を受けている敵は、仲間から受けるダメージ +15%・薬瓶を当てた敵に弱点の印' },
     weaponNames: { normal: '薬瓶', poison: '毒煙の瓶', terrain: '大爆薬' } }),
+  limited('vulcan_titan', { id: 'anemone', rarity: 'SR', name: 'アネモネ', epithet: 'からくり人形使い', nameEn: 'ANEMONE', role: '設置・砲台',
+    description: '糸の指輪で木の人形を操る少女。からくり砲台を戦場に置き、砲台たちと一緒に戦う。',
+    maxHp: 1000, firepower: 0.95, weapons: ['normal', 'puppet_turret', 'puppet_volley'], signature: 'puppet_turret',
+    weaponNames: { normal: '糸の弾' } }),
   // ── 銃士 ──
   limited('phantom_mirage', { id: 'iron_gunner', rarity: 'SR', name: 'グレイヴ', epithet: '黒鉄の銃士', nameEn: 'GRAVE', role: '貫通・狙撃',
     description: '黒い鎧の傭兵。弾丸は並んだ敵ごと貫く（貫通弾が5体まで貫く）。',
@@ -1002,6 +1008,10 @@ const LIMITED: TankDef[] = [
     maxHp: 1050, weapons: ['normal', 'repair', 'revive'], auraGuard: { radius: 90, mult: 0.85 },
     trait: { name: '聖域', text: '近く（90以内）の仲間（自分以外）が受けるダメージ -15%・復活の祈りは1戦に1回' },
     weaponNames: { normal: '光弾', repair: '癒しの祈り', revive: '復活の祈り' } }),
+  limited('medic', { id: 'harmonia', rarity: 'SSR', name: 'ハルモニア', epithet: '星詠みの歌姫', nameEn: 'HARMONIA', role: '手番・支援',
+    description: '星の竪琴を奏でる歌姫。歌声で仲間をもう一度舞台に立たせ、子守歌で敵を眠らせる。',
+    maxHp: 1050, firepower: 1.05, weapons: ['normal', 'encore', 'sleep_pollen'], signature: 'encore',
+    weaponNames: { normal: '音符の弾', sleep_pollen: '子守歌' } }),
   // ── ガチャのハズレ枠（R）：弱いが使い方で化ける。限定ではない（R の枠に混ざる） ──
   filler('guardian', { id: 'rookie_guard', rarity: 'R', name: 'トト', epithet: '見習い兵', nameEn: 'TOTO', role: '捨て身',
     description: '村の自警団の新入り。勇気だけは人一倍。打たれ弱いが、倒れるとその場で大爆発する。',

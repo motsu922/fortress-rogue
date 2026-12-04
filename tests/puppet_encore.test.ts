@@ -1,0 +1,170 @@
+import { describe, expect, it } from 'vitest';
+import { Battle } from '../src/core/battle';
+import type { BattleSetup, TankState } from '../src/core/types';
+import type { TankId } from '../src/data/tanks';
+import { TANKS } from '../src/data/tanks';
+import { WEAPONS } from '../src/data/weapons';
+import type { WeaponId } from '../src/data/weapons';
+import { castValue } from '../src/ai/ai';
+
+/** アネモネ（からくり砲台）とハルモニア（アンコール）。DECISIONS 195 */
+function setup(mine: TankId[], theirs: TankId[], seed = 3, realtime = false): BattleSetup {
+  return {
+    seed, stageId: 'highland', mode: 'vsAi', realtime,
+    units: [
+      ...mine.map((tankId, i) => ({ tankId, team: 0, controller: 'human' as const, name: `P${i}` })),
+      ...theirs.map((tankId, i) => ({ tankId, team: 1, controller: 'ai' as const, difficulty: 'normal' as const, name: `E${i}` })),
+    ],
+  };
+}
+function place(b: Battle, id: number, x: number) {
+  const t = b.tanks[id];
+  t.x = x;
+  t.y = b.terrain.firstSolidBelow(x, 0);
+  t.grounded = true;
+}
+type Internal = { resolveImpact: (p: object, c: object) => void; startTurn: (f: boolean) => void; activeId: number };
+const I = (b: Battle) => b as unknown as Internal;
+function detonate(b: Battle, ownerId: number, weapon: WeaponId, x: number, y: number) {
+  I(b).resolveImpact({ id: 999, ownerId, weaponId: weapon, generation: 0, x, y, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: WEAPONS[weapon].warhead, alive: true }, { kind: 'terrain', x, y, prevX: x, prevY: y - 1 });
+}
+function turnOf(b: Battle, t: TankState) {
+  for (const o of b.tanks) o.nextTime = o.id === t.id ? -1000 : 10_000;
+  I(b).activeId = -1;
+  I(b).startTurn(false);
+}
+const ground = (b: Battle, x: number) => b.terrain.firstSolidBelow(x, 0);
+/** 敵を置き、砲台から見通せる（地形にさえぎられない）所を探す。戻り値は砲台を置く x */
+function openSpot(b: Battle, foeId: number, from = 400): number {
+  for (let x = from; x < 1100; x += 20) {
+    place(b, foeId, x + 60);
+    if (b.turretTarget({ team: 0, x, y: ground(b, x), range: 520 })?.id === foeId) return x;
+  }
+  throw new Error('no open spot');
+}
+
+describe('アネモネ：からくり砲台', () => {
+  it('データ：SR の錬金術師、固有スキルは砲台', () => {
+    expect(TANKS.anemone.rarity).toBe('SR');
+    expect(TANKS.anemone.base).toBe('vulcan_titan');
+    expect(TANKS.anemone.weapons).toEqual(['normal', 'puppet_turret', 'puppet_volley']);
+  });
+
+  it('着いた所に砲台を置き、置いた本人の手番の始めに近くの敵を撃つ。3ターンで消える', () => {
+    const b = new Battle(setup(['anemone'], ['orc_warrior']));
+    place(b, 0, 200);
+    const [me, foe] = b.tanks;
+    const x = openSpot(b, foe.id);
+    detonate(b, me.id, 'puppet_turret', x, ground(b, x));
+    expect(b.turrets).toHaveLength(1);
+    expect(b.eventLog.some((e) => e.type === 'turret' && e.state === 'placed')).toBe(true);
+    const hp0 = foe.hp;
+    turnOf(b, me);
+    expect(foe.hp).toBeLessThan(hp0);
+    expect(b.turrets[0].turnsLeft).toBe(2);
+    turnOf(b, me);
+    turnOf(b, me);
+    expect(b.turrets).toHaveLength(0);
+    expect(b.eventLog.some((e) => e.type === 'turret' && e.state === 'gone')).toBe(true);
+  });
+
+  it('射程の外・隠れている敵は撃たない', () => {
+    const b = new Battle(setup(['anemone'], ['orc_warrior']));
+    place(b, 0, 200);
+    place(b, 1, 1100);
+    const [me, foe] = b.tanks;
+    detonate(b, me.id, 'puppet_turret', 300, ground(b, 300));
+    const hp0 = foe.hp;
+    turnOf(b, me);
+    expect(foe.hp).toBe(hp0);
+    place(b, 1, 380);
+    foe.hidden = 1;
+    expect(b.turretTarget(b.turrets[0])).toBeNull();
+  });
+
+  it('敵の爆風で壊れる。置けるのは2台まで（3台目で古い砲台が消える）。本人が倒れると消える', () => {
+    const b = new Battle(setup(['anemone'], ['orc_warrior']));
+    place(b, 0, 300);
+    place(b, 1, 900);
+    const [me, foe] = b.tanks;
+    detonate(b, me.id, 'puppet_turret', 500, ground(b, 500));
+    const tur = b.turrets[0];
+    detonate(b, foe.id, 'normal', tur.x, tur.y - 8);
+    expect(b.turrets[0]?.hp ?? 0).toBeLessThan(tur.maxHp);
+    for (let i = 0; i < 6 && b.turrets.length; i++) detonate(b, foe.id, 'normal', tur.x, tur.y - 8);
+    expect(b.turrets).toHaveLength(0);
+    // 自分の爆風では壊れない
+    detonate(b, me.id, 'puppet_turret', 520, ground(b, 520));
+    detonate(b, me.id, 'normal', b.turrets[0].x, b.turrets[0].y - 8);
+    expect(b.turrets[0].hp).toBe(b.turrets[0].maxHp);
+    detonate(b, me.id, 'puppet_turret', 560, ground(b, 560));
+    detonate(b, me.id, 'puppet_turret', 600, ground(b, 600));
+    expect(b.turrets.map((q) => Math.round(q.x))).toEqual([560, 600]);
+    me.hp = 1;
+    detonate(b, foe.id, 'normal', me.x, me.y - 8);
+    expect(me.alive).toBe(false);
+    expect(b.turrets).toHaveLength(0);
+  });
+
+  it('一斉射撃：砲台が無いと使えない。あれば今すぐ全部が撃つ（残りは減らない）', () => {
+    const b = new Battle(setup(['anemone'], ['orc_warrior']));
+    place(b, 0, 200);
+    const [me, foe] = b.tanks;
+    turnOf(b, me);
+    b.apply({ type: 'weapon', weaponId: 'puppet_volley' });
+    expect(b.apply({ type: 'fire' })).toBe(false);
+    expect(castValue(b, me, 'volley')).toBe(0);
+    const x = openSpot(b, foe.id);
+    detonate(b, me.id, 'puppet_turret', x, ground(b, x));
+    detonate(b, me.id, 'puppet_turret', x, ground(b, x));
+    expect(castValue(b, me, 'volley')).toBeGreaterThan(0);
+    const hp0 = foe.hp;
+    expect(b.apply({ type: 'fire' })).toBe(true);
+    expect(b.eventLog.filter((e) => e.type === 'turret' && e.state === 'shot')).toHaveLength(2);
+    expect(foe.hp).toBeLessThan(hp0);
+    expect(b.turrets.every((q) => q.turnsLeft === 3)).toBe(true);
+    expect(foe.hp).toBeLessThanOrEqual(hp0 - 2 * 60);
+  });
+});
+
+describe('ハルモニア：アンコール', () => {
+  it('データ：SSR の聖職者、固有スキルはアンコール、覚醒あり', () => {
+    expect(TANKS.harmonia.rarity).toBe('SSR');
+    expect(TANKS.harmonia.base).toBe('medic');
+    expect(TANKS.harmonia.signature).toBe('encore');
+  });
+
+  it('直前に動いた仲間に、すぐもう一度手番をあげる。まだ誰も動いていなければ使えない', () => {
+    const b = new Battle(setup(['harmonia', 'storm', 'guardian'], ['orc_warrior']));
+    for (let i = 0; i < 4; i++) place(b, i, 200 + i * 120);
+    const [me, archer, knight] = b.tanks;
+    turnOf(b, me);
+    b.apply({ type: 'weapon', weaponId: 'encore' });
+    expect(b.apply({ type: 'fire' })).toBe(false);
+    // 弓使いが直前に動いた（騎士はその前）
+    knight.lastActSeq = 3;
+    archer.lastActSeq = 5;
+    turnOf(b, me);
+    for (const o of b.tanks) if (o.id !== me.id) o.nextTime = 500;
+    me.nextTime = 100;
+    b.apply({ type: 'weapon', weaponId: 'encore' });
+    expect(b.encoreTarget(me)?.id).toBe(archer.id);
+    expect(castValue(b, me, 'encore')).toBeGreaterThan(0);
+    expect(b.apply({ type: 'fire' })).toBe(true);
+    expect(archer.nextTime).toBeLessThan(100);
+    for (let i = 0; i < 400 && b.activeId === me.id; i++) b.step();
+    expect(b.activeId).toBe(archer.id);
+    // 使ったらしばらく使えない
+    expect(b.turnCdLeft(me, 'encore')).toBeGreaterThan(0);
+  });
+
+  it('リアルタイム：待ち時間のいちばん残っている仲間の、わざの待ち時間を全部戻す', () => {
+    const b = new Battle(setup(['harmonia', 'storm'], ['orc_warrior'], 3, true));
+    const [me, archer] = b.tanks;
+    expect(b.apply({ type: 'weapon', weaponId: 'encore' }, me.id)).toBe(true);
+    expect(b.apply({ type: 'fire' }, me.id)).toBe(false);
+    archer.cooldowns = { normal: 3, split: 5 };
+    expect(b.apply({ type: 'fire' }, me.id)).toBe(true);
+    expect(archer.cooldowns).toEqual({});
+  });
+});

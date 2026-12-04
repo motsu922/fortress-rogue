@@ -210,6 +210,8 @@ export type BattleEvent =
   | { type: 'projectileLost'; tick: number; projId: number; x: number; y: number }
   /** 爆薬樽：置いた（placed）／爆発した（blown） */
   | { type: 'keg'; tick: number; id: number; x: number; y: number; ownerId: number; state: 'placed' | 'blown' }
+  /** からくり砲台（DECISIONS 195）：置いた／撃った（tx,ty＝狙った所）／爆風を受けた（hp＝残り）／消えた */
+  | { type: 'turret'; tick: number; id: number; ownerId: number; x: number; y: number; state: 'placed' | 'shot' | 'hit' | 'gone'; tx?: number; ty?: number; hp?: number; maxHp?: number }
   /** 復活の祈りで倒れた仲間が起きた */
   | { type: 'revive'; tick: number; unitId: number; sourceId: number; hp: number; x: number; y: number }
   | { type: 'heal'; tick: number; unitId: number; sourceId: number; amount: number; hpAfter: number; x: number; y: number }
@@ -227,7 +229,7 @@ export type BattleEvent =
   | { type: 'bounce'; tick: number; projId: number; x: number; y: number; weaponId: WeaponId }
   | { type: 'chain'; tick: number; sourceId: number; targetId: number; x: number; y: number; tx: number; ty: number }
   | { type: 'hook'; tick: number; unitId: number; x: number; y: number; ax: number; ay: number; hit: boolean }
-  | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare' | 'mark' | 'haste' | 'dice' | 'charge' | 'thrown' | 'selfDestruct' | 'burn' | 'root' | 'vuln' | 'sleep' | 'wake' | 'ward' | 'decoy' | 'regen' | 'cleanse' | 'shield' | 'counter' | 'swap' | 'blink' | 'drain' | 'chill'; value: number; x: number; y: number }
+  | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare' | 'mark' | 'haste' | 'dice' | 'charge' | 'thrown' | 'selfDestruct' | 'burn' | 'root' | 'vuln' | 'sleep' | 'wake' | 'ward' | 'decoy' | 'regen' | 'cleanse' | 'shield' | 'counter' | 'swap' | 'blink' | 'drain' | 'chill' | 'encore'; value: number; x: number; y: number }
   /** 残る場（火の海・桜の結界・吹雪）：置いた／消えた */
   | { type: 'zone'; tick: number; id: number; ownerId: number; kind: 'fire' | 'heal' | 'frost'; x: number; y: number; radius: number; turns: number; state: 'placed' | 'gone' }
   /** 押すだけの固有スキルの場（月夜・雷雲・聖域）。pulse＝手番の始めに効いた（points＝雷が落ちた所） */

@@ -8,7 +8,9 @@ export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' |
   // 新しい仕組みのわざ（DECISIONS 134）
   | 'wind_arrow' | 'flame_wave' | 'dark_vortex' | 'swap_blade' | 'shadow_step' | 'counter_stance' | 'gold_shield' | 'fire_field' | 'sakura_field' | 'blizzard' | 'life_drain'
   // 押すだけで発動する、2ターン続く SSR の固有スキル（DECISIONS 161）
-  | 'moon_night' | 'storm_cloud' | 'sanctuary';
+  | 'moon_night' | 'storm_cloud' | 'sanctuary'
+  // アネモネ・ハルモニア（DECISIONS 195）
+  | 'puppet_turret' | 'puppet_volley' | 'encore';
 /** 破壊力形状。新しい形状は terrain/terrain.ts の carve に追加する。 */
 export type CraterShape = 'circle' | 'drill' | 'wide';
 /** 弾の振る舞い。新武器（貫通・跳弾・重力弾など）は combat/weaponBehaviors.ts に登録して追加する。 */
@@ -33,6 +35,8 @@ export interface WarheadDef {
   cleanse?: boolean;
   /** 爆薬樽：着弾点に樽を置く（爆発しない）。後で爆風に巻き込まれると、この弾頭で大爆発する */
   keg?: WarheadDef;
+  /** からくり砲台：落ちた所に砲台を置く（爆発しない）。turns 回、置いた本人の手番の始めに近くの敵を撃つ */
+  turret?: { hp: number; turns: number; damage: number; range: number };
   /** 時の砂：半径内の仲間の次の手番を haste 早め、敵を slow 遅らせる */
   timeWarp?: { radius: number; haste: number; slow: number };
   /** 修理：着弾点から radius 内の味方のHPを回復 */
@@ -128,6 +132,10 @@ export interface WeaponDef {
   guard?: { mult: number; cooldown: number; seconds: number; counter?: number };
   /** 押すだけで発動（狙わない）。戦場に2ターン続く場を作る（DECISIONS 161） */
   instant?: { kind: 'night' | 'storm' | 'sanctuary'; turns: number };
+  /** 押すだけで発動（狙わない）。volley＝置いた砲台が今すぐ撃つ、encore＝直前に動いた仲間にもう一度手番（DECISIONS 195） */
+  cast?: 'volley' | 'encore';
+  /** アンコール（真）：もう一度動く仲間の次の1回の攻撃をこの倍率に */
+  encoreBuff?: number;
   /** 近接（剣士）：目の前（reach px）の敵を斬る。スタミナ stamina を使い、cooldown 秒おきに振れる */
   melee?: { damage: number; reach: number; stamina: number; cooldown: number; backstab?: number };
   /** 一斉射：同時に撃つ弾数と、2発目以降の角度・パワーのずれ */
@@ -189,7 +197,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
 };
 
 // ---------- 機体ごとの専用武器 ----------
-const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId>, WeaponDef> = {
+const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId | 'puppet_turret' | 'puppet_volley' | 'encore'>, WeaponDef> = {
   howitzer: {
     id: 'howitzer',
     name: '火球',
@@ -805,7 +813,33 @@ const MECHANICS: Record<MechanicId, WeaponDef> = {
   },
 };
 
-export const WEAPONS: Record<WeaponId, WeaponDef> = { ...CORE, ...SIGNATURE, ...STATUS, ...SWORD, ...CLASS_KIT, ...UNIQUE, ...MECHANICS };
+/** アネモネ（からくり砲台）とハルモニア（アンコール）のわざ（DECISIONS 195） */
+const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore', WeaponDef> = {
+  puppet_turret: {
+    id: 'puppet_turret', name: 'からくり砲台', short: 'TURRET',
+    description: '落ちた所にからくり砲台を置く。砲台は3ターン、自分の手番の始めに、見通せるいちばん近い敵（520以内）を撃つ。HP 300で、敵の爆風で壊れる。置けるのは2台まで。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
+    warhead: { ...NO_WARHEAD, turret: { hp: 300, turns: 3, damage: 110, range: 520 } },
+    cooldownTurns: 2,
+    fx: { color: 0xe0a060, trailColor: 0xffe0b0, explosionScale: 0, shake: 2 },
+  },
+  puppet_volley: {
+    id: 'puppet_volley', name: '一斉射撃', short: 'VOLLEY',
+    description: '狙わずに押すだけ。置いてある砲台がすべて、今すぐ1発ずつ撃つ（砲台の残りは減らない）。砲台が無いと使えない。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
+    warhead: NO_WARHEAD, cast: 'volley', cooldownTurns: 2,
+    fx: { color: 0xffc070, trailColor: 0xffc070, explosionScale: 0, shake: 0 },
+  },
+  encore: {
+    id: 'encore', name: 'アンコール', short: 'ENCORE',
+    description: '狙わずに押すだけ。直前に動いた仲間（自分以外）に、今すぐもう一度手番をあげる。リアルタイムでは、その仲間のわざの待ち時間をすべて戻す。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
+    warhead: NO_WARHEAD, cast: 'encore', cooldownTurns: 4,
+    fx: { color: 0xffe0ff, trailColor: 0xffe0ff, explosionScale: 0, shake: 0 },
+  },
+};
+
+export const WEAPONS: Record<WeaponId, WeaponDef> = { ...CORE, ...SIGNATURE, ...STATUS, ...SWORD, ...CLASS_KIT, ...UNIQUE, ...MECHANICS, ...NEW_2026_12 };
 /** 弾を撃たないわざ（跳躍・斬撃） */
 export const isSwordMove = (w: WeaponDef) => !!(w.leap || w.melee || w.guard);
 
