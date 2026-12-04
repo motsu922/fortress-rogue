@@ -13,7 +13,13 @@ export interface StoryLine {
   right?: boolean;
   /** 名前の表示を変える（「？？？」など） */
   name?: string;
+  /** この行から後ろに一枚絵の背景を出す（'none' で消す）。public/story/<id>.webp。DECISIONS 178 */
+  cg?: StoryArt | 'none';
 }
+
+/** ストーリーの一枚絵（章の扉絵・出来事の絵） */
+export type StoryArt = 'ch1' | 'ch2' | 'ch3' | 'ev_shatter' | 'ev_hydra' | 'ev_skyway' | 'ev_ending';
+export const STORY_ART: readonly StoryArt[] = ['ch1', 'ch2', 'ch3', 'ev_shatter', 'ev_hydra', 'ev_skyway', 'ev_ending'];
 export interface StoryEnemy {
   id: TankId;
   /** 英雄（ライバル）のときのレベルと星 */
@@ -64,7 +70,8 @@ export const STORY: StoryChapter[] = [
         id: '1-1', no: 1, name: '草原のゴブリン', stageId: 'meadow', difficulty: 'easy', turnGoal: 6,
         enemies: [{ id: 'goblin_archer' }, { id: 'goblin_archer' }],
         before: [
-          { who: 'narr', text: '空の果てに浮かぶ「アーチの紋章」。千年のあいだ魔物を封じてきたその紋章が、ある夜、音もなく砕けた。' },
+          { who: 'narr', text: '空の果てに浮かぶ「アーチの紋章」。千年のあいだ魔物を封じてきたその紋章が、ある夜、音もなく砕けた。', cg: 'ev_shatter' },
+          { who: 'narr', text: '夜が明けた草原。見習いの冒険者たちは、空から降る光のかけらを見上げていた。', cg: 'ch1' },
           { who: A, text: '見て、草原にゴブリンが！ 村のほうへ向かってる！' },
           { who: M, text: 'ちょうどいいわ。修行の成果、見せてあげる。' },
           { who: C, text: '無茶はしないでくださいね。けがをしたら、すぐに癒やしますから。' },
@@ -152,6 +159,7 @@ export const STORY: StoryChapter[] = [
         id: '2-1', no: 1, name: '黄昏の出会い', stageId: 'highland', difficulty: 'normal', turnGoal: 9,
         enemies: [{ id: 'crimson_sword', level: 8, stars: 4 }, { id: 'elf_archer', level: 8, stars: 4 }],
         before: [
+          { who: 'narr', text: '黄昏の高原。崩れた砦跡を見下ろす崖の上で、二つの人影が待っていた。', cg: 'ch2' },
           { who: 'crimson_sword', text: 'そのかけら、渡してもらおうか。魔物に奪われる前に、俺たちが守る。', right: true },
           { who: 'elf_archer', text: 'カイエン、話も聞かずに……でも、腕は確かめさせてもらいます。', right: true },
           { who: A, text: 'あなたたちも、かけらを追ってるの？' },
@@ -208,7 +216,7 @@ export const STORY: StoryChapter[] = [
           { who: C, text: 'ありがとうございます。必ず、追いつきます！' },
         ],
         after: [
-          { who: 'narr', text: '沼地の奥から、いくつもの首を持つ影が立ち上がった。' },
+          { who: 'narr', text: '沼地の奥から、いくつもの首を持つ影が立ち上がった。', cg: 'ev_hydra' },
         ],
       },
       {
@@ -221,7 +229,7 @@ export const STORY: StoryChapter[] = [
           { who: C, text: '毒に気をつけて。すぐに癒やします！' },
         ],
         after: [
-          { who: 'narr', text: 'ヒュドラが沈んだ沼の底から、ひときわ大きなかけらが浮かび上がる。' },
+          { who: 'narr', text: 'ヒュドラが沈んだ沼の底から、ひときわ大きなかけらが浮かび上がる。', cg: 'ev_skyway' },
           { who: 'crimson_sword', text: 'やったな！ ……空を見ろ。島が、こっちへ降りてくる。', right: true },
           { who: A, text: 'あそこに、すべての始まりがあるんだ。' },
           { who: 'narr', text: '浮遊島への道が開かれた。第2章 完。' },
@@ -238,7 +246,7 @@ export const STORY: StoryChapter[] = [
         id: '3-1', no: 1, name: '空の門番', stageId: 'sky', difficulty: 'hard', turnGoal: 9,
         enemies: [{ id: 'harpy' }, { id: 'harpy' }, { id: 'dark_elf_sniper' }],
         before: [
-          { who: 'narr', text: '雲の上の遺跡。風が強く、矢も魔法も流される。' },
+          { who: 'narr', text: '雲の上の遺跡。風が強く、矢も魔法も流される。', cg: 'ch3' },
           { who: A, text: '風を読んで撃たないと……ハーピーが来る！' },
         ],
         after: [
@@ -308,7 +316,7 @@ export const STORY: StoryChapter[] = [
         ],
         after: [
           { who: 'narr', text: '竜の胸から最後のかけらがこぼれ落ち、集めたかけらとひとつに重なる。' },
-          { who: 'narr', text: '空に、再び「アーチの紋章」が輝いた。魔物たちは静かに眠りへと帰っていく。' },
+          { who: 'narr', text: '空に、再び「アーチの紋章」が輝いた。魔物たちは静かに眠りへと帰っていく。', cg: 'ev_ending' },
           { who: C, text: '終わった……んですね。' },
           { who: A, text: 'うん。でも、冒険はまだまだこれから！' },
           { who: 'narr', text: 'アーチクロニクル 第一部 完。' },

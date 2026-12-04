@@ -1,0 +1,55 @@
+/**
+ * ストーリーの一枚絵（章の扉絵・出来事の絵：public/story/<id>.webp、1280×720）と紋章のかけらのアイコン。
+ * 一枚絵は大きいので必要になったときに読む（起動を重くしない）。DECISIONS 178。
+ */
+import Phaser from 'phaser';
+import type { StoryArt } from '../data/story';
+
+export const storyArtKey = (id: StoryArt) => `story_${id}`;
+
+/** 読み込めたら cb（読み込み済みならすぐ）。失敗したら何もしない */
+export function loadStoryArt(scene: Phaser.Scene, id: StoryArt, cb: (key: string) => void) {
+  const key = storyArtKey(id);
+  if (scene.textures.exists(key)) return cb(key);
+  const done = (k: string) => {
+    if (k !== key) return;
+    scene.load.off(`filecomplete-image-${key}`, done);
+    if (!scene.textures.exists(key)) return;
+    scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
+    if (scene.sys.isActive()) cb(key);
+  };
+  scene.load.on(`filecomplete-image-${key}`, done);
+  scene.load.image(key, `story/${id}.webp`);
+  if (!scene.load.isLoading()) scene.load.start();
+}
+
+/** 一枚絵を画面いっぱいに（1280×720）。読み込み後にふわっと出る。戻り値の画像は読み込み前は空のコンテナに入る */
+export function storyBackdrop(scene: Phaser.Scene, id: StoryArt, opts: { alpha?: number; depth?: number; parent?: Phaser.GameObjects.Container } = {}): Phaser.GameObjects.Container {
+  const box = scene.add.container(0, 0);
+  if (opts.depth !== undefined) box.setDepth(opts.depth);
+  opts.parent?.add(box);
+  loadStoryArt(scene, id, (key) => {
+    if (!box.active) return;
+    const img = scene.add.image(640, 360, key).setDisplaySize(1280, 720).setAlpha(0);
+    box.add(img);
+    scene.tweens.add({ targets: img, alpha: opts.alpha ?? 1, duration: 260 });
+  });
+  return box;
+}
+
+export const SHARD_KEY = 'story_shard';
+export function loadShardImage(scene: Phaser.Scene) {
+  scene.load.image(SHARD_KEY, 'sprites/ui/shard.png');
+}
+
+/** 紋章のかけら（中心 x, y・大きさ size）。絵が無いときは金の菱形 */
+export function shardIcon(scene: Phaser.Scene, x: number, y: number, size: number, dim = false): Phaser.GameObjects.GameObject {
+  if (scene.textures.exists(SHARD_KEY)) {
+    const img = scene.add.image(x, y, SHARD_KEY).setDisplaySize(size, size);
+    if (dim) img.setTint(0x9088a8).setAlpha(0.45);
+    return img;
+  }
+  const g = scene.add.graphics();
+  g.fillStyle(dim ? 0x403850 : 0xf0c050, 1).fillTriangle(x, y - size / 2, x + size / 3, y, x - size / 3, y).fillTriangle(x, y + size / 2, x + size / 3, y, x - size / 3, y);
+  return g;
+}

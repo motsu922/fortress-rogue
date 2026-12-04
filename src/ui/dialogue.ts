@@ -1,6 +1,7 @@
 /**
  * 会話の場面（ストーリーの戦闘の前後）：一枚絵を左右に立たせ、下の枠に名前とせりふ。タップで次へ、「スキップ」で終わり。
  * 一枚絵の無いキャラ（モンスター）はドット絵を大きく出す。DECISIONS 176。
+ * 行に cg があると、そこから後ろは章の扉絵・出来事の絵を背景に出す（DECISIONS 178）。
  */
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
@@ -11,6 +12,7 @@ import type { TankId } from '../data/tanks';
 import { hasPortrait } from '../data/portraits';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { loadPortrait } from './portrait';
+import { storyBackdrop } from './storyArt';
 import { COLORS, NeonButton, drawCard, textJP } from './widgets';
 
 const BOX = { x: 40, y: 520, w: 1200, h: 180 };
@@ -27,6 +29,24 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
   const root = scene.add.container(0, 0).setDepth(6000).setName('dialogue');
   const dim = scene.add.rectangle(640, 360, 1280, 720, 0x08060c, 0.55).setInteractive();
   root.add(dim);
+  // 一枚絵の背景（行の cg で切り替え。'none' で消す）
+  const cgLayer = scene.add.container(0, 0);
+  root.add(cgLayer);
+  let cgNow = '';
+  const setCg = (id: StoryLine['cg']) => {
+    if (!id || id === cgNow) return;
+    cgNow = id;
+    const old = cgLayer.list.slice();
+    if (id === 'none') {
+      old.forEach((o) => o.destroy());
+      dim.setFillStyle(0x08060c, 0.55);
+      return;
+    }
+    dim.setFillStyle(0x08060c, 1);
+    storyBackdrop(scene, id, { parent: cgLayer });
+    // 前の絵は新しい絵が出てから消す（一瞬暗くならないように）
+    scene.time.delayedCall(320, () => old.forEach((o) => o.active && o.destroy()));
+  };
   const stage = scene.add.container(0, 0);
   root.add(stage);
   const g = scene.add.graphics();
@@ -79,6 +99,7 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
     i++;
     if (i >= lines.length) return finish();
     const l = lines[i];
+    setCg(l.cg);
     if (l.who !== 'narr') {
       const k = l.right ? 'r' : 'l';
       place(k, l.who);

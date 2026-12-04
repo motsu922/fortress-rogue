@@ -92,3 +92,15 @@ describe('対戦（ランク戦）', () => {
     expect(sanitizeArena({ points: -3, best: 'x' })).toEqual({ points: 0, best: 0, wins: 0, losses: 0, seed: 0 });
   });
 });
+
+describe('ストーリーの一枚絵', () => {
+  it('会話の cg はどれも決まった絵で、絵のファイルがある', async () => {
+    const { STORY_ART, STORY_STAGES } = await import('../src/data/story');
+    const { existsSync } = await import('fs');
+    const used = STORY_STAGES.flatMap((s) => [...s.before, ...s.after]).map((l) => l.cg).filter((c): c is NonNullable<typeof c> => !!c && c !== 'none');
+    expect(used.length).toBeGreaterThan(0);
+    for (const c of used) expect(STORY_ART).toContain(c);
+    for (const a of STORY_ART) expect(existsSync(`public/story/${a}.webp`)).toBe(true);
+    expect(existsSync('public/sprites/ui/shard.png')).toBe(true);
+  });
+});
