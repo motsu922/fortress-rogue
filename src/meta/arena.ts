@@ -9,6 +9,8 @@ import type { Rarity, TankId } from '../data/tanks';
 import { STAR_MAX, initialStars, unitById } from './collection';
 import type { SaveData } from './collection';
 import { awakening, unitLevel } from './progression';
+import { giveBag } from './shop';
+import type { ShopBag } from '../data/shop';
 
 export interface ArenaState {
   points: number;
@@ -17,6 +19,14 @@ export interface ArenaState {
   losses: number;
   /** 相手の顔ぶれの種（戦うたび・入れ替えるたびに +1） */
   seed: number;
+  /** シーズン（月ごと。'2026-12' の形）。DECISIONS 192 */
+  season?: string;
+  /** 今シーズンの最高ポイント（シーズン終了の報酬はこのランクで決まる） */
+  seasonBest?: number;
+  /** 今シーズン、ランク到達の報酬を受け取った一番上のランクの段 */
+  rankClaim?: number;
+  /** 前のシーズンの結果（対戦の画面で一度だけ知らせる） */
+  last?: { season: string; rank: number; reward: ShopBag } | null;
 }
 export interface ArenaHero {
   tankId: TankId;
@@ -50,6 +60,19 @@ export const ARENA = {
   gems: { base: 30, perRank: 10 },
   /** 相手のレア度：SSR は ssrBase + ランクの段 × ssrPerRank、SR は sr、残りは R */
   rarity: { ssrBase: 0.1, ssrPerRank: 0.08, sr: 0.45 },
+  /** シーズン終了の報酬（そのシーズンの最高ランク）。DECISIONS 192 */
+  seasonRewards: [
+    { gems: 100, coins: 3000 },
+    { gems: 200, stone: 10 },
+    { gems: 350, stone: 20, book_m: 5 },
+    { gems: 500, gem: 5, book_l: 2 },
+    { gems: 800, gem: 10, book_l: 4 },
+    { gems: 1200, gem: 20, book_l: 6 },
+  ] as ShopBag[],
+  /** シーズン中、そのランクに初めて上がった報酬（ブロンズは無し） */
+  rankUpRewards: [{}, { gems: 50 }, { gems: 80, stone: 10 }, { gems: 120, gem: 3 }, { gems: 200, gem: 5 }, { gems: 300, gem: 10 }] as ShopBag[],
+  /** シーズンが変わるとポイントはこの割合に（ランクを少し下げて、もう一度のぼる） */
+  seasonCarry: 0.5,
   names: ['風の旅団', '銀の矢', '紅月の剣', '星屑の魔女団', '鉄血の傭兵', '黄金の杯', '夜明けの盾', '黒猫亭の常連', '森の守り手', '流星騎士団', '灰色の狼', '月下の楽団'],
 };
 
@@ -57,7 +80,59 @@ export function sanitizeArena(raw: unknown): ArenaState {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<ArenaState>;
   const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
   const points = n(r.points);
-  return { points, best: Math.max(points, n(r.best)), wins: n(r.wins), losses: n(r.losses), seed: n(r.seed) };
+  const out: ArenaState = { points, best: Math.max(points, n(r.best)), wins: n(r.wins), losses: n(r.losses), seed: n(r.seed) };
+  if (typeof r.season === 'string' && /^\d{4}-\d{2}$/.test(r.season)) {
+    out.season = r.season;
+    out.seasonBest = Math.max(points, n(r.seasonBest));
+    out.rankClaim = Math.min(ARENA.ranks.length - 1, n(r.rankClaim));
+  }
+  const l = r.last;
+  if (l && typeof l === 'object' && typeof l.season === 'string' && l.reward && typeof l.reward === 'object') {
+    const reward: ShopBag = {};
+    for (const [k, v] of Object.entries(l.reward)) if (typeof v === 'number' && v > 0) (reward as Record<string, number>)[k] = Math.floor(v);
+    out.last = { season: l.season, rank: Math.min(ARENA.ranks.length - 1, n(l.rank)), reward };
+  }
+  return out;
+}
+
+/** 今のシーズン（端末の暦の月） */
+export function seasonKey(d: Date = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+/** シーズンの名前（「12月シーズン」） */
+export function seasonName(key: string): string {
+  return `${Number(key.slice(5))}月シーズン`;
+}
+/** シーズンの残り日数（今日を含む） */
+export function seasonDaysLeft(d: Date = new Date()): number {
+  const end = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+  const today = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.round((end.getTime() - today.getTime()) / 86400000);
+}
+
+/**
+ * シーズンの切り替え：月が変わっていたら、前のシーズンの最高ランクで報酬を渡し、ポイントを半分に。
+ * 初めて（シーズンの記録が無い）なら今のシーズンを始めるだけ。渡した報酬を返す（無ければ null）。
+ */
+export function ensureSeason(save: SaveData, key: string = seasonKey()): { season: string; rank: number; reward: ShopBag } | null {
+  const st = arenaOf(save);
+  if (st.season === key) return null;
+  if (!st.season) {
+    st.season = key;
+    st.seasonBest = st.points;
+    st.rankClaim = rankIndex(st.points);
+    return null;
+  }
+  const rank = rankIndex(Math.max(st.points, st.seasonBest ?? 0));
+  const reward = { ...ARENA.seasonRewards[rank] };
+  giveBag(save, reward);
+  const done = { season: st.season, rank, reward };
+  st.last = done;
+  st.points = Math.floor(st.points * ARENA.seasonCarry);
+  st.season = key;
+  st.seasonBest = st.points;
+  st.rankClaim = rankIndex(st.points);
+  return done;
 }
 export function arenaOf(save: SaveData): ArenaState {
   save.arena ??= sanitizeArena(null);
@@ -127,7 +202,8 @@ export function rerollArena(save: SaveData): void {
 }
 
 /** 結果を記録：ポイントの増減とダイヤ。相手は入れ替わる */
-export function recordArena(save: SaveData, tier: number, win: boolean): { delta: number; gems: number; points: number; rankUp: boolean } {
+export function recordArena(save: SaveData, tier: number, win: boolean, key: string = seasonKey()): { delta: number; gems: number; points: number; rankUp: boolean; rankReward: ShopBag | null } {
+  ensureSeason(save, key);
   const st = arenaOf(save);
   const t = ARENA.tiers[Math.max(0, Math.min(ARENA.tiers.length - 1, tier))];
   const before = rankIndex(st.points);
@@ -139,5 +215,17 @@ export function recordArena(save: SaveData, tier: number, win: boolean): { delta
   st.seed++;
   const gems = win ? ARENA.gems.base + before * ARENA.gems.perRank : 0;
   save.gems += gems;
-  return { delta, gems, points: st.points, rankUp: rankIndex(st.points) > before };
+  st.seasonBest = Math.max(st.seasonBest ?? 0, st.points);
+  // シーズン中、初めて上がったランクの報酬（2段飛びなら両方）
+  const now = rankIndex(st.points);
+  let rankReward: ShopBag | null = null;
+  for (let k = (st.rankClaim ?? 0) + 1; k <= now; k++) {
+    rankReward ??= {};
+    for (const [m, v] of Object.entries(ARENA.rankUpRewards[k]) as [string, number][]) (rankReward as Record<string, number>)[m] = ((rankReward as Record<string, number>)[m] ?? 0) + v;
+  }
+  if (rankReward) {
+    giveBag(save, rankReward);
+    st.rankClaim = now;
+  }
+  return { delta, gems, points: st.points, rankUp: now > before, rankReward };
 }

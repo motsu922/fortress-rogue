@@ -15,6 +15,10 @@ import { sanitizeDaily } from './daily';
 import type { DailyState } from './daily';
 import type { ShopState } from './shop';
 import type { ArenaState } from './arena';
+import type { EventState } from './events';
+import { sanitizeEvent } from './events';
+import type { CodexState } from './codex';
+import { sanitizeCodex } from './codex';
 import type { RunState } from './expedition';
 import { GACHA } from '../data/gacha';
 import type { BannerId } from '../data/gacha';
@@ -100,6 +104,10 @@ export interface SaveData {
   shop?: ShopState;
   /** ログインボーナスと毎日のミッション（DECISIONS 184） */
   daily?: DailyState;
+  /** 週替わりイベント（DECISIONS 193） */
+  event?: EventState;
+  /** 図鑑（DECISIONS 194） */
+  codex?: CodexState;
   /** 強化の素材の所持数（書・強化石・輝石。DECISIONS 174） */
   materials: Partial<Record<MaterialId, number>>;
 }
@@ -267,6 +275,8 @@ export function sanitizeSave(raw: unknown): SaveData {
     arena: sanitizeArena(r.arena),
     shop: sanitizeShop(r.shop),
     daily: sanitizeDaily(r.daily),
+    event: sanitizeEvent(r.event),
+    codex: sanitizeCodex(r.codex),
   };
 }
 

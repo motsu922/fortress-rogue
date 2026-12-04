@@ -33,6 +33,8 @@ export interface BattleConfig {
   story?: { stageId: string };
   /** 対戦（ランク戦）：相手の強さの段と名前 */
   arena?: { tier: number; name: string };
+  /** 週替わりイベント：週の番号と段（DECISIONS 193） */
+  event?: { week: number; tier: number };
 }
 
 export const LOGICAL_W = 1280;
