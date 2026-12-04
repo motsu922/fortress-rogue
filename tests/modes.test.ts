@@ -7,9 +7,13 @@ import { newSave, sanitizeSave } from '../src/meta/collection';
 import { judgeStars, nextStoryStage, recordStory, sanitizeStory, storyUnlocked } from '../src/meta/story';
 
 describe('ストーリーのデータ', () => {
-  it('3章・各6ステージ。敵・戦場・話し手はすべて実在する', () => {
-    expect(STORY).toHaveLength(3);
-    for (const c of STORY) expect(c.stages).toHaveLength(6);
+  it('2部×3章・各6ステージ（各章の最後はボス）。敵・戦場・話し手はすべて実在する', () => {
+    expect(STORY).toHaveLength(6);
+    for (const c of STORY) {
+      expect(c.stages).toHaveLength(6);
+      expect(c.stages[5].boss).toBe(true);
+      expect(c.part).toBe(c.id <= 3 ? 1 : 2);
+    }
     const stageIds = new Set([...STAGES.map((s) => s.id), BOSS_STAGE.id]);
     for (const s of STORY_STAGES) {
       expect(stageIds.has(s.stageId)).toBe(true);

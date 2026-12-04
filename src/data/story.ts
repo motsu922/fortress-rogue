@@ -44,8 +44,12 @@ export interface StoryStage {
 }
 export interface StoryChapter {
   id: number;
+  /** 第何部か（1 から。3章ずつ） */
+  part?: number;
   title: string;
   subtitle: string;
+  /** 章の扉絵（無ければふつうの背景） */
+  art?: StoryArt;
   stages: StoryStage[];
 }
 
@@ -63,6 +67,8 @@ const C: TankId = 'medic'; // 聖職者
 export const STORY: StoryChapter[] = [
   {
     id: 1,
+    part: 1,
+    art: 'ch1',
     title: '第1章 砕けた紋章',
     subtitle: 'はじまりの草原から、魔物があふれ出す',
     stages: [
@@ -152,6 +158,8 @@ export const STORY: StoryChapter[] = [
   },
   {
     id: 2,
+    part: 1,
+    art: 'ch2',
     title: '第2章 黄昏の誓い',
     subtitle: '高原でめぐり会う、もうひとつの冒険者たち',
     stages: [
@@ -239,6 +247,8 @@ export const STORY: StoryChapter[] = [
   },
   {
     id: 3,
+    part: 1,
+    art: 'ch3',
     title: '第3章 浮遊島の深淵',
     subtitle: '砕けた紋章の真実と、空に眠る竜',
     stages: [
@@ -324,12 +334,305 @@ export const STORY: StoryChapter[] = [
       },
     ],
   },
+  // ───────── 第二部 星喰いの影（DECISIONS 187） ─────────
+  {
+    id: 4,
+    part: 2,
+    title: '第4章 消えゆく星',
+    subtitle: '紋章は戻った。けれど、夜空から星が消えていく',
+    stages: [
+      {
+        id: '4-1', no: 1, name: '星の消えた夜', stageId: 'meadow', difficulty: 'hard', turnGoal: 9,
+        enemies: [{ id: 'wisp' }, { id: 'goblin_shaman' }, { id: 'harpy' }, { id: 'goblin_bomber' }],
+        before: [
+          { who: 'narr', text: '紋章がよみがえって三月。はじまりの草原に、ふたたび夜が来た。' },
+          { who: C, text: '……おかしいです。昨日より、星がずっと少ない。' },
+          { who: M, text: '星が消えてる？ そんなこと、あるはずないわ。' },
+          { who: A, text: '見て、鬼火が草原をうろついてる。眠ったはずの魔物が、また！' },
+        ],
+        after: [
+          { who: 'narr', text: '倒れた鬼火から、黒い靄が空へ昇っていく。その先で、星がひとつ、ふっと消えた。' },
+          { who: M, text: '魔物が星を……食べてる？' },
+          { who: C, text: '誰かが、魔物を使って星を集めているのかもしれません。' },
+        ],
+      },
+      {
+        id: '4-2', no: 2, name: '星の姫', stageId: 'sky', difficulty: 'hard', turnGoal: 10,
+        enemies: [{ id: 'star_princess', level: 30, stars: 5 }, { id: 'moon_witch', level: 28, stars: 5 }],
+        before: [
+          { who: 'star_princess', text: 'その手の紋章の光……あなたたちが「紋章の英雄」ね。', right: true },
+          { who: 'moon_witch', text: '姫さま、本当に信じていいのかしら。星を盗んだのが、この人たちかもしれないのに。', right: true },
+          { who: A, text: '盗んでなんかいない！ 私たちも、星が消える理由を探してるの。' },
+          { who: 'star_princess', text: 'ならば、その力で証して。星の国の姫アストレア、参ります！', right: true },
+        ],
+        after: [
+          { who: 'star_princess', text: '……疑ってごめんなさい。あなたたちの光は、まっすぐだった。', right: true },
+          { who: 'moon_witch', text: '月の魔女セレネよ。星は、空の上の「星の泉」から少しずつ抜き取られているの。', right: true },
+          { who: 'star_princess', text: '泉を守る月の狩人が、連絡を絶ちました。どうか、一緒に。', right: true },
+        ],
+      },
+      {
+        id: '4-3', no: 3, name: '月夜の狩人', stageId: 'hills', difficulty: 'hard', turnGoal: 10,
+        enemies: [{ id: 'moon_huntress', level: 32, stars: 5 }, { id: 'harpy' }, { id: 'harpy' }],
+        before: [
+          { who: 'moon_huntress', text: '…………', right: true, name: '月の狩人' },
+          { who: C, text: 'あの人の目……黒い靄がかかっています！' },
+          { who: M, text: '操られてる。手加減はしてあげるけど、正気に戻ってもらうわよ！' },
+        ],
+        after: [
+          { who: 'moon_huntress', text: 'う……私は、ルナリア。泉で、影の剣士に……斬られて……', right: true },
+          { who: 'moon_huntress', text: 'あの剣士は言っていた。「影の紋章を満たすには、まだ星が足りぬ」と。', right: true },
+          { who: A, text: '影の紋章……アーチの紋章の、裏側？' },
+        ],
+      },
+      {
+        id: '4-4', no: 4, name: '影の行列', stageId: 'terraces', difficulty: 'hard', turnGoal: 10,
+        enemies: [{ id: 'shadow_guard', level: 32, stars: 4 }, { id: 'skeleton_warrior' }, { id: 'skeleton_warrior' }, { id: 'wisp' }],
+        before: [
+          { who: 'narr', text: '段々の砦跡を、黒い盾を掲げた騎士と骸骨の列が、黙々と進んでいく。' },
+          { who: 'shadow_guard', text: '星を運ぶ道を、邪魔させはせぬ。', right: true },
+          { who: A, text: 'あの列の先に、星が運ばれていくんだ。止めよう！' },
+        ],
+        after: [
+          { who: 'shadow_guard', text: '我らは……影の紋章に従うのみ……', right: true },
+          { who: 'narr', text: '騎士の盾が砕け、閉じこめられていた小さな星が、空へ帰っていった。' },
+          { who: C, text: 'よかった……少しだけ、空が明るくなりました。' },
+        ],
+      },
+      {
+        id: '4-5', no: 5, name: '黒い霧', stageId: 'canyon', difficulty: 'hard', turnGoal: 11,
+        enemies: [{ id: 'smoke_alchemist', level: 34, stars: 4 }, { id: 'necromancer' }, { id: 'goblin_shaman' }],
+        before: [
+          { who: 'smoke_alchemist', text: 'ククク……星を溶かした霧の味はどうだい？ 吸えば吸うほど、心が影に染まるのさ。', right: true },
+          { who: M, text: 'あの霧、あなたの仕業ね。錬金術を悪いことに使うなんて！' },
+          { who: 'smoke_alchemist', text: '善いも悪いも、金と力しだい。影の紋章の主は、たっぷり払ってくれるんでね。', right: true },
+        ],
+        after: [
+          { who: 'smoke_alchemist', text: 'ちっ……覚えときな。星の泉の番人は、あたしなんかよりずっと強いよ。', right: true },
+          { who: A, text: '星の泉の番人……そこに、星が集められてるんだね。' },
+        ],
+      },
+      {
+        id: '4-6', no: 6, name: '星の泉の番人', stageId: 'lair', difficulty: 'hard', turnGoal: 13, boss: true,
+        enemies: [{ id: 'golem' }, { id: 'dark_elf_sniper' }, { id: 'troll' }],
+        before: [
+          { who: 'narr', text: '星の泉。かつて光があふれていた湖は干上がり、底で水晶の巨人が目を覚ました。' },
+          { who: 'golem', text: 'ゴゴゴゴ……', right: true, name: '水晶ゴーレム' },
+          { who: 'star_princess', text: 'あの胸の水晶……集められた星の光です！', right: true },
+          { who: A, text: '星を返してもらうよ！' },
+        ],
+        after: [
+          { who: 'narr', text: '水晶が砕け、閉じこめられていた星たちが、いっせいに夜空へ駆けのぼった。' },
+          { who: 'star_princess', text: 'ありがとう……でも、泉の底に残っていた紋様。あれは「影の紋章」の一片です。', right: true },
+          { who: M, text: 'また、かけら集めってわけね。今度は、壊すために。' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 5,
+    part: 2,
+    title: '第5章 錬金の都',
+    subtitle: '時の砂と黄金の誓い。影に手を貸すのは誰だ',
+    stages: [
+      {
+        id: '5-1', no: 1, name: '時の砂の門', stageId: 'canyon', difficulty: 'hard', turnGoal: 10,
+        enemies: [{ id: 'time_alchemist', level: 34, stars: 5 }, { id: 'powder_alchemist', level: 32, stars: 4 }],
+        before: [
+          { who: 'narr', text: '錬金の都。影の紋章の一片を追って、一行は砂の門をくぐった。' },
+          { who: 'time_alchemist', text: '止まりなさい。この都は今、影の手の者を通さない。', right: true },
+          { who: 'powder_alchemist', text: 'クロノア姉さん、こいつら紋章の光を持ってる！ 怪しいって！', right: true },
+          { who: C, text: '話を聞いてください……と言っても、無理みたいですね。' },
+        ],
+        after: [
+          { who: 'time_alchemist', text: '……あなたたちの時の流れは、まっすぐだった。疑ってごめんなさい。', right: true },
+          { who: 'powder_alchemist', text: 'あたしはボルカ！ 都の黄金の蔵から、影の紋章の一片が盗まれたんだ。', right: true },
+          { who: 'time_alchemist', text: '盗んだのは、黄金の錬金術師アウレリア。都いちばんの富豪よ。', right: true },
+        ],
+      },
+      {
+        id: '5-2', no: 2, name: '黄金の取引', stageId: 'bridge', difficulty: 'hard', turnGoal: 10,
+        enemies: [{ id: 'gold_alchemist', level: 36, stars: 5 }, { id: 'gambler', level: 34, stars: 5 }, { id: 'goblin_shield' }],
+        before: [
+          { who: 'gold_alchemist', text: 'あら、紋章の英雄さま。影の紋章の一片なら、とっくに売れてしまったわ。', right: true },
+          { who: 'gambler', text: 'お嬢、買ったのは黒いフードの剣士だ。代金は……星の光でな。', right: true },
+          { who: M, text: '星で取引してたのね。ぜんぶ白状してもらうわ！' },
+          { who: 'gold_alchemist', text: '黄金は裏切らないの。賭けてみる？', right: true },
+        ],
+        after: [
+          { who: 'gold_alchemist', text: '……負けは負け。フードの剣士は、狙撃手の谷を通って北へ向かったわ。', right: true },
+          { who: 'gambler', text: '谷にはザミエルってのがいる。外さない魔弾の男さ。気をつけな。', right: true },
+        ],
+      },
+      {
+        id: '5-3', no: 3, name: '魔弾の谷', stageId: 'highland', difficulty: 'hard', turnGoal: 11,
+        enemies: [{ id: 'magic_marksman', level: 36, stars: 5 }, { id: 'dark_elf_sniper' }, { id: 'dark_elf_sniper' }],
+        before: [
+          { who: 'magic_marksman', text: '七発目の魔弾は、悪魔の望む的に当たる。……さて、今日の的は誰かな。', right: true },
+          { who: A, text: '弓と魔弾、どっちが先に当てるか勝負だね。' },
+          { who: C, text: '谷の上に狙撃手が何人も……高いところに気をつけて！' },
+        ],
+        after: [
+          { who: 'magic_marksman', text: '見事。……フードの剣士は鋼の砦へ入った。砲声の姫が、まだ門を守っているはずだ。', right: true },
+          { who: M, text: '砲声の姫？ どうして影の味方なんか。' },
+          { who: 'magic_marksman', text: '味方ではない。……あの姫は、弟を人質に取られている。', right: true },
+        ],
+      },
+      {
+        id: '5-4', no: 4, name: '鋼の砲声', stageId: 'fortress', difficulty: 'hard', turnGoal: 11,
+        enemies: [{ id: 'cannon_princess', level: 38, stars: 5 }, { id: 'iron_gunner', level: 36, stars: 4 }, { id: 'goblin_shield' }],
+        before: [
+          { who: 'cannon_princess', text: 'ごめんなさい。ここは通せない……通したら、弟が！', right: true },
+          { who: 'iron_gunner', text: '姫、迷うな。撃て。', right: true },
+          { who: A, text: '弟さんは、私たちが助ける。だから、少しだけ付き合って！' },
+        ],
+        after: [
+          { who: 'cannon_princess', text: '……本当に、助けてくれるの？', right: true },
+          { who: C, text: '約束します。影の紋章を壊せば、きっと。' },
+          { who: 'iron_gunner', text: '砦の奥に、影の将が二人いる。剣士の手下だ。……頼んだ。', right: true },
+        ],
+      },
+      {
+        id: '5-5', no: 5, name: '影の将', stageId: 'terraces', difficulty: 'hard', turnGoal: 12,
+        enemies: [{ id: 'shadow_assassin', level: 40, stars: 5 }, { id: 'shadow_hunter', level: 38, stars: 5 }, { id: 'wisp' }],
+        before: [
+          { who: 'shadow_assassin', text: 'また会ったな、紋章の英雄。浮遊島の借り、返させてもらう。', right: true },
+          { who: 'shadow_hunter', text: '主はもう、最後の一片を手に入れた。お前たちは間に合わない。', right: true },
+          { who: M, text: 'まだよ。最後まであきらめないのが、私たちのやり方なんだから！' },
+        ],
+        after: [
+          { who: 'shadow_assassin', text: '……強くなったな。主の名はルージュ。紅いフードの剣士だ。', right: true },
+          { who: 'shadow_hunter', text: '人質の少年は、砦の地下だ。……行け。', right: true },
+          { who: 'narr', text: '地下牢で、カノンの弟は無事に見つかった。だがその奥で、巨大な何かが鎖を引きちぎった。' },
+        ],
+      },
+      {
+        id: '5-6', no: 6, name: '鎖を断つ巨人', stageId: 'lair', difficulty: 'hard', turnGoal: 14, boss: true,
+        enemies: [{ id: 'cyclops' }, { id: 'orc_chief' }, { id: 'troll' }],
+        before: [
+          { who: 'cyclops', text: 'オオオオ……！', right: true, name: '単眼の巨人' },
+          { who: 'cannon_princess', text: '砦の地下に、こんなものが……！ 弟は私が連れて逃げる！', right: true },
+          { who: C, text: 'カノンさんたちが逃げるまで、ここで食い止めます！' },
+          { who: A, text: '大きな目……あそこを狙えば！' },
+        ],
+        after: [
+          { who: 'narr', text: '巨人が崩れ落ち、その額から黒い紋様の一片がこぼれた。' },
+          { who: 'cannon_princess', text: 'ありがとう。この恩は、砲声で返すわ。北の空へ行くなら、竜騎士を頼って。', right: true },
+          { who: M, text: '二つ目の一片。ルージュは、もう最後の一片を持ってる……急がなきゃ。' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 6,
+    part: 2,
+    title: '第6章 影の紋章',
+    subtitle: '光と影、ふたつの紋章が空でぶつかる',
+    stages: [
+      {
+        id: '6-1', no: 1, name: '聖女の祈り', stageId: 'highland', difficulty: 'hard', turnGoal: 11,
+        enemies: [{ id: 'saint', level: 40, stars: 5 }, { id: 'twilight_priest', level: 38, stars: 5 }, { id: 'skeleton_warrior' }],
+        before: [
+          { who: 'saint', text: '影もまた、光が生んだもの。紋章をひとつにすれば、争いは終わるのです。', right: true },
+          { who: 'twilight_priest', text: '聖女さまの祈りを、邪魔はさせない。', right: true },
+          { who: C, text: '聖女エルシアさま……！ その祈りは、ルージュに言わされているのですね。' },
+        ],
+        after: [
+          { who: 'saint', text: '……私は、何を。黒い霧が晴れていきます。', right: true },
+          { who: 'twilight_priest', text: 'ルージュは天空の道で、紋章をひとつに重ねる儀式を始めるつもりだ。', right: true },
+          { who: 'saint', text: '光と影が重なれば、どちらも砕けます。止めてください。', right: true },
+        ],
+      },
+      {
+        id: '6-2', no: 2, name: '天翔ける竜騎士', stageId: 'sky', difficulty: 'hard', turnGoal: 11,
+        enemies: [{ id: 'storm_dragoon', level: 42, stars: 5 }, { id: 'seraph_knight', level: 42, stars: 5 }],
+        before: [
+          { who: 'storm_dragoon', text: '天空の道は、竜騎士の許しなく通れない。俺はジーク。', right: true },
+          { who: 'seraph_knight', text: 'セラフィナと申します。……力を見せてください。私たちの翼を預けるに足るか。', right: true },
+          { who: A, text: 'カノンさんの紹介で来たの。でも、試すって言うなら、受けて立つ！' },
+        ],
+        after: [
+          { who: 'storm_dragoon', text: '合格だ。乗れ、紋章の英雄。風が強いぞ。', right: true },
+          { who: 'seraph_knight', text: '天空の道の先、冥府の門がふたたび開いています。気をつけて。', right: true },
+        ],
+      },
+      {
+        id: '6-3', no: 3, name: '冥府ふたたび', stageId: 'fortress', difficulty: 'hard', turnGoal: 12,
+        enemies: [{ id: 'abyss_summoner', level: 42, stars: 5 }, { id: 'necromancer' }, { id: 'skeleton_warrior' }, { id: 'skeleton_warrior' }],
+        before: [
+          { who: 'abyss_summoner', text: '影の紋章が満ちれば、冥府はこの世と重なる。待ちわびたぞ、この日を。', right: true },
+          { who: M, text: 'また会ったわね。今度こそ、門ごと閉じてあげる！' },
+        ],
+        after: [
+          { who: 'abyss_summoner', text: 'ぐ……だが遅い。ルージュはもう、天の頂にいる。', right: true },
+          { who: 'abyss_knight', text: '……その先は、俺が道を開こう。', name: 'ヴァルゼス' },
+          { who: A, text: 'ヴァルゼス！ 来てくれたんだ！' },
+        ],
+      },
+      {
+        id: '6-4', no: 4, name: '竜血の門番', stageId: 'bridge', difficulty: 'hard', turnGoal: 12,
+        enemies: [{ id: 'dragonblood', level: 44, stars: 5 }, { id: 'shadow_guard', level: 42, stars: 5 }, { id: 'dark_elf_sniper' }],
+        before: [
+          { who: 'dragonblood', text: '竜の血を引く者として、主ルージュの門を守る。退け。', right: true },
+          { who: 'crimson_sword', text: 'ガルド！ お前まで影に……！', name: 'カイエン' },
+          { who: 'elf_archer', text: 'カイエン、私たちも一緒に戦います！', name: 'リーフェ' },
+          { who: C, text: 'カイエンさん、リーフェさん！ 心強いです！' },
+        ],
+        after: [
+          { who: 'dragonblood', text: '……目が覚めた。俺は、星を喰う手伝いをしていたのか。', right: true },
+          { who: 'crimson_sword', text: '償いは後だ。今は、頂へ。', name: 'カイエン' },
+        ],
+      },
+      {
+        id: '6-5', no: 5, name: '紅いフードの剣士', stageId: 'sky', difficulty: 'hard', turnGoal: 12,
+        enemies: [{ id: 'hood_sword', level: 46, stars: 5 }, { id: 'shadow_assassin', level: 42, stars: 5 }, { id: 'moon_witch', level: 42, stars: 5 }],
+        before: [
+          { who: 'hood_sword', text: 'ようこそ、天の頂へ。光の紋章の英雄。', right: true },
+          { who: 'hood_sword', text: '紋章が魔物を封じるたび、その影は空の裏で育ってきた。誰も知らずにね。', right: true },
+          { who: 'hood_sword', text: 'だから私は、影を満たして紋章ごと終わらせる。封じる世界は、もういらない。', right: true },
+          { who: A, text: '星を奪って、みんなを苦しめて……それで終わらせるなんて、間違ってる！' },
+          { who: M, text: 'セレネまで操って……許さないわよ、ルージュ！' },
+        ],
+        after: [
+          { who: 'hood_sword', text: '……強いのね。でも、もう遅い。儀式は、完成した。', right: true },
+          { who: 'narr', text: '天の頂で、影の紋章が黒く脈打つ。その中から、紫の水晶をまとった竜が、影に染まって現れた。' },
+          { who: C, text: 'あれは……紫晶竜！ 影の紋章が、竜を呼び戻したのです！' },
+        ],
+      },
+      {
+        id: '6-6', no: 6, name: '影の紫晶竜', stageId: 'lair', difficulty: 'hard', turnGoal: 15, boss: true,
+        enemies: [{ id: 'dragon' }, { id: 'necromancer' }, { id: 'dark_elf_sniper' }, { id: 'wisp' }],
+        before: [
+          { who: 'dragon', text: 'グォォォォ……！', right: true, name: '影の紫晶竜' },
+          { who: 'star_princess', text: '竜の胸に、影の紋章の核があります！ そこを射抜けば！', right: true },
+          { who: 'hood_sword', text: '……行きなさい。私の影は、もう私にも止められない。', right: true },
+          { who: A, text: 'みんな、これが最後だよ。行こう！' },
+        ],
+        after: [
+          { who: 'narr', text: '光の矢が竜の胸を貫き、影の紋章が音もなく砕けた。' },
+          { who: 'narr', text: '空の裏にたまっていた影は、ほどけて夜になり、消えた星たちがひとつ、またひとつと戻ってくる。' },
+          { who: 'hood_sword', text: '影のない紋章……そんなもの、あるはずがないと思っていた。', right: true },
+          { who: C, text: '影はなくなりません。だから、私たちが見守ります。何度でも。' },
+          { who: 'star_princess', text: '星の国から、心からの感謝を。紋章の英雄たちに。', right: true },
+          { who: A, text: '星がいっぱい……うん、冒険はまだまだ続くよ！' },
+          { who: 'narr', text: 'アーチクロニクル 第二部 完。' },
+        ],
+      },
+    ],
+  },
 ];
 
 export const STORY_STAGES: StoryStage[] = STORY.flatMap((c) => c.stages);
 export function storyStage(id: string): StoryStage | undefined {
   return STORY_STAGES.find((s) => s.id === id);
 }
+/** 第何部か */
+export const partOf = (c: StoryChapter): number => c.part ?? 1;
+export const STORY_PARTS: number[] = [...new Set(STORY.map(partOf))];
+export const PART_NAME: Record<number, { title: string; shard: string }> = {
+  1: { title: '第一部', shard: '紋章のかけら' },
+  2: { title: '第二部', shard: '影の紋章の一片' },
+};
 export function chapterOf(id: string): StoryChapter | undefined {
   return STORY.find((c) => c.stages.some((s) => s.id === id));
 }

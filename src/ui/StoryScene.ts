@@ -5,7 +5,7 @@
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { REWARDS } from '../data/gacha';
-import { STORY, STORY_REWARD, chapterOf, storyStage } from '../data/story';
+import { PART_NAME, STORY, STORY_PARTS, STORY_REWARD, chapterOf, partOf, storyStage } from '../data/story';
 import type { StoryChapter, StoryStage } from '../data/story';
 import { TANKS } from '../data/tanks';
 import { save } from '../meta/store';
@@ -42,13 +42,13 @@ export class StoryScene extends Phaser.Scene {
     services.bg?.setTheme('twilightHighland');
     const ch = STORY.find((c) => c.id === this.chapter) ?? STORY[0];
     // 章の扉絵を背景に（読み込むまでは今までの背景）
-    storyBackdrop(this, `ch${ch.id}` as 'ch1');
+    if (ch.art) storyBackdrop(this, ch.art);
     const veil = this.add.graphics();
     veil.fillStyle(0x1a0e06, 0.5);
     veil.fillRect(0, 0, 1280, 720);
     headerBar(this, 'ストーリー', ch.subtitle);
     walletBar(this, 1256, 6, { size: 16 });
-    this.drawTabs();
+    this.drawTabs(ch);
     this.drawStages(ch);
     new NeonButton(this, 110, 676, { w: 180, h: 62, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
     const total = STORY.reduce((a, c) => a + c.stages.length * 3, 0);
@@ -59,9 +59,12 @@ export class StoryScene extends Phaser.Scene {
     plate.fillStyle(0x140a1c, 0.82).fillRoundedRect(296, 650, 330, 52, 10).fillRoundedRect(1060, 650, 206, 52, 10);
     plate.lineStyle(2, 0xd8b060, 0.5).strokeRoundedRect(296, 650, 330, 52, 10).strokeRoundedRect(1060, 650, 206, 52, 10);
     this.children.bringToTop(starT);
-    const shards = STORY.filter((c) => c.stages.some((s) => s.boss && storyStars(save, s.id) > 0)).length;
-    STORY.forEach((_, k) => shardIcon(this, 330 + k * 44, 676, 40, k >= shards));
-    textJP(this, 330 + STORY.length * 44, 676, `紋章のかけら ${shards} / ${STORY.length}`, 18, COLORS.yellow).setOrigin(0, 0.5).setStroke('#1a0e06', 4);
+    // 今の部の章だけ数える（第一部は紋章のかけら、第二部は影の紋章の一片）
+    const partChapters = STORY.filter((c) => partOf(c) === partOf(ch));
+    const shards = partChapters.filter((c) => c.stages.some((s) => s.boss && storyStars(save, s.id) > 0)).length;
+    partChapters.forEach((_, k) => shardIcon(this, 330 + k * 44, 676, 40, k >= shards));
+    const shardName = PART_NAME[partOf(ch)]?.shard ?? '紋章のかけら';
+    textJP(this, 330 + partChapters.length * 44, 676, `${shardName} ${shards} / ${partChapters.length}`, shardName.length > 6 ? 16 : 18, COLORS.yellow).setOrigin(0, 0.5).setStroke('#1a0e06', 4);
     this.input.keyboard?.on('keydown-ESC', () => (this.modal ? this.closeModal() : this.scene.start('Title')));
     // 戦闘から戻った：勝ったら戦闘の後の会話
     const after = this.after;
@@ -77,11 +80,29 @@ export class StoryScene extends Phaser.Scene {
     return storyUnlocked(save, c.stages[0].id);
   }
 
-  private drawTabs() {
-    STORY.forEach((c, i) => {
+  /** 章のタブ（今の部の3章）と、部を切りかえるボタン */
+  private drawTabs(cur: StoryChapter) {
+    const part = partOf(cur);
+    const multi = STORY_PARTS.length > 1;
+    if (multi) {
+      const next = STORY_PARTS[(STORY_PARTS.indexOf(part) + 1) % STORY_PARTS.length];
+      const first = STORY.find((c) => partOf(c) === next)!;
+      const open = this.chapterOpen(first);
+      const pb = new NeonButton(this, 1176, 102, {
+        w: 150,
+        h: 56,
+        label: `${PART_NAME[next]?.title ?? `第${next}部`}へ`,
+        sub: open ? undefined : '未解放',
+        size: 18,
+        accent: 0xd060ff,
+        onPress: () => open && this.scene.restart({ chapter: first.id }),
+      }).setName(`part-${next}`);
+      pb.setEnabled(open);
+    }
+    STORY.filter((c) => partOf(c) === part).forEach((c, i) => {
       const open = this.chapterOpen(c);
-      const b = new NeonButton(this, 230 + i * 410, 102, {
-        w: 390,
+      const b = new NeonButton(this, multi ? 196 + i * 356 : 230 + i * 410, 102, {
+        w: multi ? 342 : 390,
         h: 56,
         label: open ? c.title : `${c.title.split(' ')[0]}（未解放）`,
         size: 20,
