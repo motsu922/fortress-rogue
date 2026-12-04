@@ -42,7 +42,7 @@ export class CollectionScene extends Phaser.Scene {
     services.bg?.setTheme('twilightHighland');
     const veil = this.add.graphics();
     veil.fillStyle(0x10081a, 0.62);
-    veil.fillRect(0, 0, 1280, 720);
+    veil.fillRect(-640, -360, 2560, 1440);
     headerBar(this, '図鑑', '集めた英雄・装備、倒した魔物。数の節目で報酬');
     walletBar(this, 1256, 6, { size: 16 });
     codexOf(save);

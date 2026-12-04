@@ -1,3 +1,4 @@
+import type Phaser from 'phaser';
 import type { BlessingId } from '../data/blessings';
 import type { Backdrop } from '../background/pixelBackground';
 import type { BattleMode, Difficulty } from '../core/types';
@@ -39,3 +40,24 @@ export interface BattleConfig {
 
 export const LOGICAL_W = 1280;
 export const LOGICAL_H = 720;
+
+/**
+ * 画面いっぱいに表示する（DECISIONS 201）。ゲームの大きさは端末の縦横比に合わせて 1280×720 より広がる（Phaser の EXPAND）。
+ * 戦場は広がった分まで映す。メニューや戦闘の操作盤は今までどおり 1280×720 で組み、カメラをずらして画面の真ん中に置く。
+ * uiOffset は、その 1280×720 の枠の左上が画面のどこにあるか（ゲームの座標）。
+ */
+export function uiOffset(scene: Phaser.Scene): { x: number; y: number } {
+  return { x: Math.round((scene.scale.width - LOGICAL_W) / 2), y: Math.round((scene.scale.height - LOGICAL_H) / 2) };
+}
+/** 1280×720 で組んだ画面を、広がった画面の真ん中へ（カメラをずらす） */
+export function centerUi(scene: Phaser.Scene): void {
+  const cam = scene.cameras?.main;
+  if (!cam) return;
+  const o = uiOffset(scene);
+  cam.setScroll(-o.x, -o.y);
+}
+
+/** 一枚絵を画面全体を覆う大きさに（横長の画面では 1280×720 より広く。はみ出た分は切れる） */
+export function coverScreen(scene: Phaser.Scene, img: { width: number; height: number; setScale(s: number): unknown }): void {
+  img.setScale(Math.max(Math.max(scene.scale.width, LOGICAL_W) / img.width, Math.max(scene.scale.height, LOGICAL_H) / img.height));
+}

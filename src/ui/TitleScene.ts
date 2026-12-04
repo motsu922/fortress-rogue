@@ -42,7 +42,7 @@ export class TitleScene extends Phaser.Scene {
     // 下半分に夕暮れの影（メニューを読みやすく）
     const veil = this.add.graphics();
     veil.fillGradientStyle(0x10204a, 0x10204a, 0x10204a, 0x10204a, 0.0, 0.0, 0.45, 0.45);
-    veil.fillRect(0, 420, 1280, 300);
+    veil.fillRect(-640, 420, 2560, 660);
 
     // タイトルロゴ（アーチクロニクル。public/ui/title_logo.webp）。読み込み前・失敗時は文字で代わりに出す
     const fallback = textJP(this, LOGO.x, LOGO.y, 'アーチクロニクル', 64, 0x1a2a6a).setOrigin(0.5).setStroke('#ffffff', 12);

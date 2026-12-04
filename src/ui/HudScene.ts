@@ -18,7 +18,7 @@ import { hasPortrait } from '../data/portraits';
 import { loadPortrait, portraitInBox } from './portrait';
 import { PORTRAIT_SCALE, fitIcon, setUnitTexture, tankTextureKey, unitImage, UNIT_SCALE } from '../rendering/sprites';
 import type { BattleScene } from './BattleScene';
-import { services } from './services';
+import { services, uiOffset } from './services';
 import { persist, save } from '../meta/store';
 import { settings } from './settings';
 import { COLORS, GOLD, NeonButton, css, diamond, drawBar, drawFrame, drawPill, drawRibbon, gradientRect, openModal, panel, textJP, textPX } from './widgets';
@@ -131,7 +131,7 @@ export class HudScene extends Phaser.Scene {
     this.cutin = null;
     const b = this.bs.battle;
     // フィールド：スワイプで視点移動（攻撃は右のスキルパッドを引っぱって離す）
-    const field = this.add.zone(640, (TOP_H + PANEL_Y) / 2, 1280, PANEL_Y - TOP_H).setInteractive();
+    const field = this.add.zone(640, (TOP_H + PANEL_Y) / 2, 2560, PANEL_Y - TOP_H).setInteractive();
     field.setName('field');
     let pan: { x: number; y: number } | null = null;
     // 短く触れて離した（ほぼ動かさない）＝タップ：敵ならターゲット指定
@@ -194,9 +194,9 @@ export class HudScene extends Phaser.Scene {
       plate(870, 404, 0xe05a4a);
       plate(548, 184, GOLD);
       g.lineStyle(2, GOLD, 0.95);
-      g.lineBetween(0, TOP_H + 1, 1280, TOP_H + 1);
+      g.lineBetween(-640, TOP_H + 1, 1920, TOP_H + 1);
       g.lineStyle(1, 0x5e4a6e, 1);
-      g.lineBetween(0, TOP_H + 4, 1280, TOP_H + 4);
+      g.lineBetween(-640, TOP_H + 4, 1920, TOP_H + 4);
       g.fillStyle(GOLD, 1);
       for (const dx of [6, 410, 548, 732, 870, 1274]) diamond(g, dx, TOP_H + 1, 5);
     }
@@ -247,7 +247,8 @@ export class HudScene extends Phaser.Scene {
     const mz = this.add.zone(mx + MINI_W / 2, my + MINI_H / 2, MINI_W, MINI_H).setInteractive({ useHandCursor: true }).setName('minimap');
     const look = (p: Phaser.Input.Pointer) => {
       const t = this.bs.battle.terrain;
-      this.bs.lookAt(((p.x - mx) / MINI_W) * t.width, ((p.y - my) / MINI_H) * t.height);
+      const q = this.local(p);
+      this.bs.lookAt(((q.x - mx) / MINI_W) * t.width, ((q.y - my) / MINI_H) * t.height);
     };
     mz.on('pointerdown', look);
     mz.on('pointermove', (p: Phaser.Input.Pointer) => p.isDown && look(p));
@@ -337,8 +338,8 @@ export class HudScene extends Phaser.Scene {
     this.perfText = textPX(this, 1268, 172, '', 9, COLORS.green).setOrigin(1, 0);
     this.speedLines = this.add.graphics().setDepth(94);
     this.letterbox = [
-      this.add.rectangle(640, -50, 1280, 100, 0x000000, 1).setDepth(96),
-      this.add.rectangle(640, 770, 1280, 100, 0x000000, 1).setDepth(96),
+      this.add.rectangle(640, -410, 2560, 820, 0x000000, 1).setDepth(96),
+      this.add.rectangle(640, 1130, 2560, 820, 0x000000, 1).setDepth(96),
     ];
     this.onBattle('cinematic', (on: boolean) => {
       this.cine = on;
@@ -355,7 +356,7 @@ export class HudScene extends Phaser.Scene {
     }
     this.onBattle('perfect', () => {
       // 会心の一撃：白い閃光＋大きな見出し
-      const fl = this.add.rectangle(640, 360, 1280, 720, 0xffffff, 0.45).setDepth(98).setBlendMode(blend.glow);
+      const fl = this.add.rectangle(640, 360, 2560, 1440, 0xffffff, 0.45).setDepth(98).setBlendMode(blend.glow);
       this.tweens.add({ targets: fl, alpha: 0, duration: 260, onComplete: () => fl.destroy() });
       this.banner('会心の一撃!!', COLORS.yellow, true);
       const sub = textJP(this, 640, 322, '弱点を射抜いた!', 24, COLORS.text).setOrigin(0.5).setDepth(100).setAlpha(0).setStroke('#1a0e06', 6);
@@ -851,7 +852,14 @@ export class HudScene extends Phaser.Scene {
     return this.pad.pointerId === id ? this.pad : this.jog.pointerId === id ? this.jog : null;
   }
 
-  private stickStart(st: Stick, p: Phaser.Input.Pointer) {
+  /** 指の位置を、この画面（1280×720 の枠）の中の位置へ。横長の画面では枠が真ん中に寄るので、そのずれを引く */
+  private local(p: Phaser.Input.Pointer): { id: number; x: number; y: number } {
+    const o = uiOffset(this);
+    return { id: p.id, x: p.x - o.x, y: p.y - o.y };
+  }
+
+  private stickStart(st: Stick, raw: Phaser.Input.Pointer) {
+    const p = this.local(raw);
     audio.resume();
     if (st.pointerId !== -1) return;
     Object.assign(st, newStick(), { pointerId: p.id, bx: p.x, by: p.y, ox: p.x, oy: p.y, kx: p.x, ky: p.y });
@@ -891,7 +899,8 @@ export class HudScene extends Phaser.Scene {
     return Math.abs(ux) < 0.35 ? 0 : ux > 0 ? 1 : -1;
   }
 
-  private stickMove(st: Stick, p: Phaser.Input.Pointer) {
+  private stickMove(st: Stick, raw: Phaser.Input.Pointer) {
+    const p = this.local(raw);
     let dx = p.x - st.ox;
     let dy = p.y - st.oy;
     const len = Math.hypot(dx, dy);
@@ -943,12 +952,14 @@ export class HudScene extends Phaser.Scene {
   }
 
   private jogTapAt = 0;
-  private stickEnd(st: Stick, p?: Phaser.Input.Pointer) {
+  private stickEnd(st: Stick, raw?: Phaser.Input.Pointer) {
+    const p = raw && this.local(raw);
     // 引いている指を取り消しボタンの上まで動かして離した：取り消し
     if (st === this.jog && p && this.aimingNow && this.inCancelZone(p.x, p.y)) return this.cancelAim();
     // 右のパッドを短く触って離しただけ（ほぼ動かさない）：その下に敵がいればターゲット指定
     if (st === this.jog && !this.padAction && Math.hypot(st.kx - st.bx, st.ky - st.by) < 12 && this.time.now - this.jogTapAt < 350) {
-      if (this.bs.tapTarget(st.ox, st.oy)) {
+      const o = uiOffset(this);
+      if (this.bs.tapTarget(st.ox + o.x, st.oy + o.y)) {
         this.bs.drawEnd(false, true);
         Object.assign(st, newStick());
         return;
@@ -1094,7 +1105,7 @@ export class HudScene extends Phaser.Scene {
     // 左のパッドの上に「取り消し」ボタン（引いている指が上に来たら明るく）
     const z = CANCEL_ZONE;
     const p = this.input.manager.pointers.find((q) => q.id === this.jog.pointerId);
-    const over = !!p && this.inCancelZone(p.x, p.y);
+    const over = !!p && this.inCancelZone(this.local(p).x, this.local(p).y);
     g.fillStyle(0x000000, 0.35);
     g.fillRoundedRect(z.x + 3, z.y + 5, z.w, z.h, 14);
     g.fillStyle(over ? 0xd84a3a : 0x8a2a22, over ? 0.95 : 0.85);
@@ -1340,7 +1351,8 @@ export class HudScene extends Phaser.Scene {
   private worldToScreen(wx: number, wy: number) {
     const cam = this.bs.cameras.main;
     const v = cam.worldView;
-    return { x: (wx - v.x) * cam.zoom, y: (wy - v.y) * cam.zoom };
+    const o = uiOffset(this);
+    return { x: (wx - v.x) * cam.zoom - o.x, y: (wy - v.y) * cam.zoom - o.y };
   }
 
   private updateFloats(dt: number) {
@@ -1383,22 +1395,25 @@ export class HudScene extends Phaser.Scene {
     const b = this.bs.battle;
     const g = this.dyn;
     let n = 0;
+    const ox = uiOffset(this).x;
+    const L = -ox;
+    const R = 1280 + ox;
     const show = (wx: number, wy: number, color: number, label: string) => {
       const s = this.worldToScreen(wx, wy);
-      const inX = s.x >= 0 && s.x <= 1280;
+      const inX = s.x >= L && s.x <= R;
       const inY = s.y >= TOP_H && s.y <= PANEL_Y;
       if (inX && inY) return;
       // 右上は小さな地図と拡大ボタンがあるので、その下から
-      const x = Phaser.Math.Clamp(s.x, 40, 1240);
-      const y = Phaser.Math.Clamp(s.y, s.x > 1100 ? 262 : 140, PANEL_Y - 30);
+      const x = Phaser.Math.Clamp(s.x, L + 40, R - 40);
+      const y = Phaser.Math.Clamp(s.y, s.x > R - 180 ? 262 : 140, PANEL_Y - 30);
       // 大きめの矢印と、距離を書いた丸い札（新しく始めた人にも目に入るように）
       g.fillStyle(0x120a10, 0.85);
-      g.fillCircle(s.x < 0 ? x + 6 : s.x > 1280 ? x - 6 : x, y, 19);
+      g.fillCircle(s.x < L ? x + 6 : s.x > R ? x - 6 : x, y, 19);
       g.lineStyle(2, color, 0.95);
-      g.strokeCircle(s.x < 0 ? x + 6 : s.x > 1280 ? x - 6 : x, y, 19);
+      g.strokeCircle(s.x < L ? x + 6 : s.x > R ? x - 6 : x, y, 19);
       g.fillStyle(color, 0.95);
-      if (s.x < 0) g.fillTriangle(x - 38, y, x - 14, y - 14, x - 14, y + 14);
-      else if (s.x > 1280) g.fillTriangle(x + 38, y, x + 14, y - 14, x + 14, y + 14);
+      if (s.x < L) g.fillTriangle(x - 38, y, x - 14, y - 14, x - 14, y + 14);
+      else if (s.x > R) g.fillTriangle(x + 38, y, x + 14, y - 14, x + 14, y + 14);
       else if (s.y < TOP_H) g.fillTriangle(x, y - 38, x - 14, y - 16, x + 14, y - 16);
       else g.fillTriangle(x, y + 38, x - 14, y + 16, x + 14, y + 16);
       let t = this.offscreen[n];
@@ -1406,7 +1421,7 @@ export class HudScene extends Phaser.Scene {
         t = textPX(this, 0, 0, '', 10, color).setOrigin(0.5);
         this.offscreen.push(t);
       }
-      t.setText(label).setColor('#ffffff').setStroke('#120a10', 3).setPosition(s.x < 0 ? x + 6 : s.x > 1280 ? x - 6 : x, y).setVisible(true);
+      t.setText(label).setColor('#ffffff').setStroke('#120a10', 3).setPosition(s.x < L ? x + 6 : s.x > R ? x - 6 : x, y).setVisible(true);
       n++;
     };
     const a = b.active;
@@ -1435,7 +1450,7 @@ export class HudScene extends Phaser.Scene {
     const o = this.add.container(0, 0).setDepth(900).setName('link-cutin');
     this.cutin = o;
     if (big) {
-      const dim = this.add.rectangle(640, 360, 1280, 720, 0x060308, 0.55);
+      const dim = this.add.rectangle(640, 360, 2560, 1440, 0x060308, 0.55);
       o.add(dim);
     }
     const band = this.add.container(0, cy);

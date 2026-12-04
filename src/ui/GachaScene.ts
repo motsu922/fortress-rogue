@@ -72,7 +72,7 @@ export class GachaScene extends Phaser.Scene {
     services.bg?.setTheme('twilightHighland');
     const veil = this.add.graphics();
     veil.fillStyle(0x1a0e06, 0.55);
-    veil.fillRect(0, 0, 1280, 720);
+    veil.fillRect(-640, -360, 2560, 1440);
     this.fx = new Effects(this, 600);
     this.ui = this.add.container(0, 0);
     this.drawUi();
@@ -313,7 +313,7 @@ export class GachaScene extends Phaser.Scene {
   private showSummary(results: PullResult[]) {
     const o = this.add.container(0, 0).setDepth(100);
     this.overlay = o;
-    o.add(this.add.rectangle(640, 360, 1280, 720, 0x0e0804, 0.88));
+    o.add(this.add.rectangle(640, 360, 2560, 1440, 0x0e0804, 0.88));
     const cards: Phaser.GameObjects.Container[] = [];
     this.ui.each((c: Phaser.GameObjects.GameObject) => c.input && c.disableInteractive());
     this.skip = () => cards.forEach((c) => c.getData('flip')?.());

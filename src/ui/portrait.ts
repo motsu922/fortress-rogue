@@ -80,7 +80,7 @@ export function showPortraitFull(scene: Phaser.Scene, id: TankId) {
   loadPortrait(scene, id, (key) => {
     const t = TANKS[id];
     const root = scene.add.container(0, 0).setDepth(5000);
-    const dim = scene.add.rectangle(640, 360, 1280, 720, 0x08060c, 0.97).setInteractive();
+    const dim = scene.add.rectangle(640, 360, 2560, 1440, 0x08060c, 0.97).setInteractive();
     const s = 680 / PORTRAIT_H;
     const img = scene.add.image(640, 360, key).setScale(s * 0.94).setAlpha(0);
     // 背景は透過なので、うしろに淡い光の円

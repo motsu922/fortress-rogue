@@ -28,7 +28,7 @@ export class ArenaScene extends Phaser.Scene {
     services.bg?.setTheme('sunsetCanyon');
     const veil = this.add.graphics();
     veil.fillStyle(0x1a0e06, 0.6);
-    veil.fillRect(0, 0, 1280, 720);
+    veil.fillRect(-640, -360, 2560, 1440);
     // シーズン（月ごと）の切り替え：前のシーズンの報酬を渡す（DECISIONS 192）
     ensureSeason(save);
     persist();

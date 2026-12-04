@@ -72,7 +72,7 @@ export class ExpeditionScene extends Phaser.Scene {
     }
     const veil = this.add.graphics();
     veil.fillStyle(0x0e0a16, 0.55);
-    veil.fillRect(0, 0, 1280, 720);
+    veil.fillRect(-640, -360, 2560, 1440);
     const run = this.run;
     headerBar(this, `遠征 ─ 深度 ${run.depth}`);
     textPX(this, 1256, 6, `${run.gold}`, 18, COLORS.yellow).setOrigin(1, 0);

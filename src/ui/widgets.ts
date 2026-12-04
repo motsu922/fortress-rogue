@@ -427,9 +427,9 @@ export function headerBar(scene: Phaser.Scene, title: string, sub = '') {
   const g = scene.add.graphics();
   gradientRect(g, -8, -8, 1296, 64, 0x2e2244, 0x120c1c, 0.9, 0);
   g.lineStyle(2, GOLD, 0.9);
-  g.lineBetween(0, 56, 1280, 56);
+  g.lineBetween(-640, 56, 1920, 56);
   g.lineStyle(1, GOLD_DARK, 1);
-  g.lineBetween(0, 60, 1280, 60);
+  g.lineBetween(-640, 60, 1920, 60);
   g.fillStyle(GOLD, 1);
   diamond(g, 16, 28, 6);
   g.fillStyle(0xffe8a8, 1);
@@ -461,8 +461,8 @@ export function openModal(scene: Phaser.Scene, title: string, opts: { w?: number
   const c = scene.add.container(0, 0).setDepth(100);
   const dim = scene.add.graphics();
   dim.fillStyle(0x07040c, 0.8);
-  dim.fillRect(0, 0, 1280, 720);
-  const block = scene.add.zone(640, 360, 1280, 720).setInteractive();
+  dim.fillRect(-640, -360, 2560, 1440);
+  const block = scene.add.zone(640, 360, 2560, 1440).setInteractive();
   c.add([dim, block]);
   const body = scene.add.container(640, 360);
   c.add(body);

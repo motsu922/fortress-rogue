@@ -7,7 +7,6 @@ import { EventScene } from './ui/EventScene';
 import { CollectionScene } from './ui/CollectionScene';
 import Phaser from 'phaser';
 import { PixelBackground } from './background/pixelBackground';
-import { installSideFrame } from './ui/sideFrame';
 import { BattleScene } from './ui/BattleScene';
 import { BootScene } from './ui/BootScene';
 import { GachaScene } from './ui/GachaScene';
@@ -17,7 +16,7 @@ import { ResultScene } from './ui/ResultScene';
 import { SelectScene } from './ui/SelectScene';
 import { SettingsScene } from './ui/SettingsScene';
 import { TitleScene } from './ui/TitleScene';
-import { LOGICAL_H, LOGICAL_W, services } from './ui/services';
+import { centerUi, LOGICAL_H, LOGICAL_W, services } from './ui/services';
 import { settings } from './ui/settings';
 import { installLifecycle } from './platform/lifecycle';
 
@@ -51,12 +50,23 @@ export async function startGame(): Promise<void> {
     height: LOGICAL_H,
     transparent: true,
     pixelArt: true,
-    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+    // 画面いっぱい：縦横比に合わせて 1280×720 より広げる（DECISIONS 201）
+    scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 3 },
     scene: [BootScene, TitleScene, SelectScene, BattleScene, HudScene, ResultScene, SettingsScene, GachaScene, SummonScene, ExpeditionScene, StoryScene, ArenaScene, ShopScene, DailyScene, EventScene, CollectionScene],
   });
   (window as unknown as { __game: Phaser.Game }).__game = game;
-  installSideFrame(game);
+  // 戦闘以外の画面（と戦闘の操作盤）は 1280×720 の枠を画面の真ん中へ
+  const fit = (s: Phaser.Scene) => {
+    if (s.scene.key !== 'Battle') centerUi(s);
+  };
+  game.events.once(Phaser.Core.Events.READY, () => {
+    for (const s of game.scene.scenes) {
+      s.events.on(Phaser.Scenes.Events.CREATE, () => fit(s));
+      if (s.sys.isActive()) fit(s);
+    }
+  });
+  game.scale.on(Phaser.Scale.Events.RESIZE, () => game.scene.getScenes(true).forEach(fit));
   installLifecycle();
 }
 

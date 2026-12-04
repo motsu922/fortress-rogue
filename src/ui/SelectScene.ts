@@ -117,7 +117,7 @@ export class SelectScene extends Phaser.Scene {
     services.bg?.setTheme('skyRuins');
     const veil = this.add.graphics();
     veil.fillStyle(0x1a0e06, 0.62);
-    veil.fillRect(0, 0, 1280, 720);
+    veil.fillRect(-640, -360, 2560, 1440);
     headerBar(this, this.mode === 'vsAi' ? '編成' : '編成（練習）', this.mode === 'vsAi' ? '枠を選んでキャラをタップ' : '1枠目のキャラで練習');
     this.drawWallet();
 
@@ -606,8 +606,8 @@ export class SelectScene extends Phaser.Scene {
     const layer = this.add.container(0, 0);
     const dim = this.add.graphics();
     dim.fillStyle(0x07040c, 0.7);
-    dim.fillRect(0, 0, 1280, 720);
-    const block = this.add.zone(640, 360, 1280, 720).setInteractive().setName('skill-detail-close');
+    dim.fillRect(-640, -360, 2560, 1440);
+    const block = this.add.zone(640, 360, 2560, 1440).setInteractive().setName('skill-detail-close');
     block.on('pointerdown', () => layer.destroy(true));
     const W = 820;
     const x = 640 - W / 2;

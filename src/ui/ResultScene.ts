@@ -46,7 +46,7 @@ export class ResultScene extends Phaser.Scene {
     const color = win ? COLORS.cyan : COLORS.red;
     const veil = this.add.graphics();
     veil.fillStyle(0x1a0e06, 0.6);
-    veil.fillRect(0, 0, 1280, 720);
+    veil.fillRect(-640, -360, 2560, 1440);
     panel(this, 90, 24, 1100, 676, color, 0.94);
     const rib = this.add.graphics();
     drawRibbon(rib, 640, 82, 420, 86, color);

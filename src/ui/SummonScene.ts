@@ -18,7 +18,7 @@ import type { AnimName, LoadedSheet } from '../rendering/spriteSheets';
 import { gearIcon } from './gearIcon';
 import { loadPortrait } from './portrait';
 import { RARITY_COLOR } from './SelectScene';
-import { services } from './services';
+import { services, uiOffset } from './services';
 import { COLORS, NeonButton, starRow, textJP, textPX } from './widgets';
 
 /**
@@ -200,20 +200,20 @@ export class SummonScene extends Phaser.Scene {
     // 土と草（左右に少し起伏）
     g.fillStyle(0x4a2e1c, 1);
     g.beginPath();
-    g.moveTo(0, 720);
-    for (let x = 0; x <= 1280; x += 40) g.lineTo(x, GROUND + 6 + Math.sin(x / 140) * 6);
-    g.lineTo(1280, 720);
+    g.moveTo(-640, 1440);
+    for (let x = -640; x <= 1920; x += 40) g.lineTo(x, GROUND + 6 + Math.sin(x / 140) * 6);
+    g.lineTo(1920, 1440);
     g.closePath();
     g.fillPath();
     g.fillStyle(0x5e3c24, 1);
-    for (let i = 0; i < 40; i++) g.fillRect((i * 97) % 1280, GROUND + 30 + ((i * 53) % 80), 14, 6);
+    for (let i = 0; i < 40; i++) g.fillRect(((i * 97) % 2560) - 640, GROUND + 30 + ((i * 53) % 80), 14, 6);
     g.lineStyle(8, 0x6a9a3a, 1);
     g.beginPath();
-    for (let x = 0; x <= 1280; x += 40) (x === 0 ? g.moveTo(x, GROUND + 6 + Math.sin(x / 140) * 6) : g.lineTo(x, GROUND + 6 + Math.sin(x / 140) * 6));
+    for (let x = -640; x <= 1920; x += 40) (x === -640 ? g.moveTo(x, GROUND + 6 + Math.sin(x / 140) * 6) : g.lineTo(x, GROUND + 6 + Math.sin(x / 140) * 6));
     g.strokePath();
     g.lineStyle(3, 0x9ac85a, 1);
     g.beginPath();
-    for (let x = 0; x <= 1280; x += 40) (x === 0 ? g.moveTo(x, GROUND + 3 + Math.sin(x / 140) * 6) : g.lineTo(x, GROUND + 3 + Math.sin(x / 140) * 6));
+    for (let x = -640; x <= 1920; x += 40) (x === -640 ? g.moveTo(x, GROUND + 3 + Math.sin(x / 140) * 6) : g.lineTo(x, GROUND + 3 + Math.sin(x / 140) * 6));
     g.strokePath();
   }
 
@@ -545,7 +545,7 @@ export class SummonScene extends Phaser.Scene {
     this.cameras.main.shake(700, 0.014);
     services.bg?.flash(1);
     audio.perfect();
-    const dim = this.add.rectangle(640, 360, 1280, 720, 0x0a0604, 0).setOrigin(0.5);
+    const dim = this.add.rectangle(640, 360, 2560, 1440, 0x0a0604, 0).setOrigin(0.5);
     const rays = this.rays(0xffd84d, 0.35);
     rays.setAlpha(0);
     const bigArt: Phaser.GameObjects.Image | Phaser.GameObjects.Text = this.textures.exists('summon_logo_ssr')
@@ -603,15 +603,15 @@ export class SummonScene extends Phaser.Scene {
     const o = this.add.container(0, 0).setDepth(1000);
     o.setName('summon-card');
     this.card = o;
-    o.add(this.add.rectangle(640, 360, 1280, 720, 0x0a0608, 0.88));
+    o.add(this.add.rectangle(640, 360, 2560, 1440, 0x0a0608, 0.88));
     // 下に魔法陣の背景（画像があれば）。上の端は暗く溶かす
     const bgKey = `summon_bg_${RKEY[r.rarity]}`;
     if (this.textures.exists(bgKey)) {
       const bg = this.add.image(640, 720, bgKey).setOrigin(0.5, 1);
-      bg.setScale(1280 / bg.width);
+      bg.setScale(Math.max(this.scale.width, 1280) / bg.width);
       const fade = this.add.graphics();
       fade.fillGradientStyle(0x0a0608, 0x0a0608, 0x0a0608, 0x0a0608, 1, 1, 0, 0);
-      fade.fillRect(0, 720 - bg.displayHeight - 2, 1280, 110);
+      fade.fillRect(-640, 720 - bg.displayHeight - 2, 2560, 110);
       o.add([bg, fade]);
     }
     o.add(this.rays(PILLAR_COLOR[r.rarity], ssr ? 0.22 : 0.07));
@@ -675,7 +675,7 @@ export class SummonScene extends Phaser.Scene {
       this.time.addEvent({
         delay: 90,
         repeat: 30,
-        callback: () => o.active && this.fx.emit({ tex: 'fx_shell', x: Math.random() * 1280, y: -10, vx: (Math.random() - 0.5) * 60, vy: 160 + Math.random() * 120, life: 3, scale: [0.8, 0.4], alpha: [1, 0], color: [0xfff4c0, 0xffd84d], additive: true, depth: 1100, rotV: 6 }),
+        callback: () => o.active && this.fx.emit({ tex: 'fx_shell', x: Math.random() * 2560 - 640, y: -10, vx: (Math.random() - 0.5) * 60, vy: 160 + Math.random() * 120, life: 3, scale: [0.8, 0.4], alpha: [1, 0], color: [0xfff4c0, 0xffd84d], additive: true, depth: 1100, rotV: 6 }),
       });
     }
     // すぐに閉じないように少し待つ
@@ -712,7 +712,7 @@ export class SummonScene extends Phaser.Scene {
   // ---------- SSR の戦場の特別演出 ----------
   playEvent(ev: SsrEvent) {
     const night = (a: number) => {
-      const r = this.add.rectangle(640, 360, 1280, 720, 0x060410, 0).setDepth(4);
+      const r = this.add.rectangle(640, 360, 2560, 1440, 0x060410, 0).setDepth(4);
       this.tweens.add({ targets: r, fillAlpha: a, duration: 600 });
       return r;
     };
@@ -787,7 +787,7 @@ export class SummonScene extends Phaser.Scene {
     } else if (ev === 'goldrain') {
       night(0.3);
       if (this.textures.exists('summon_particles')) this.drift('coins');
-      else this.time.addEvent({ delay: 25, repeat: 140, callback: () => this.fx.emit({ tex: 'fx_shell', x: Math.random() * 1280, y: -20, vy: 260 + Math.random() * 200, vx: (Math.random() - 0.5) * 40, life: 3, scale: [1.5, 1.1], alpha: [1, 0.4], color: [0xfff0a0, 0xffc020], additive: true, depth: 8, rotV: 8 }) });
+      else this.time.addEvent({ delay: 25, repeat: 140, callback: () => this.fx.emit({ tex: 'fx_shell', x: Math.random() * 2560 - 640, y: -20, vy: 260 + Math.random() * 200, vx: (Math.random() - 0.5) * 40, life: 3, scale: [1.5, 1.1], alpha: [1, 0.4], color: [0xfff0a0, 0xffc020], additive: true, depth: 8, rotV: 8 }) });
     }
   }
 
@@ -797,7 +797,7 @@ export class SummonScene extends Phaser.Scene {
     for (let k = 0; k < n; k++) {
       this.time.delayedCall(k * 30, () => {
         const petal = kind === 'petals';
-        const img = this.add.image(petal ? -30 : Math.random() * 1280, petal ? 60 + Math.random() * 520 : -30, 'summon_particles', petal ? k % 4 : 4).setDepth(8);
+        const img = this.add.image(petal ? -30 - uiOffset(this).x : Math.random() * 2560 - 640, petal ? 60 + Math.random() * 520 : -30, 'summon_particles', petal ? k % 4 : 4).setDepth(8);
         img.setScale(petal ? 0.32 + Math.random() * 0.2 : 0.3 + Math.random() * 0.15).setRotation(Math.random() * 6);
         const life = petal ? 2600 + Math.random() * 1400 : 1800 + Math.random() * 900;
         this.tweens.add({

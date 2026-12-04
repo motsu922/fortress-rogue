@@ -27,7 +27,7 @@ export function speakerName(l: StoryLine): string {
 /** 会話を流す。終わったら onDone（スキップでも） */
 export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], onDone: () => void): Phaser.GameObjects.Container {
   const root = scene.add.container(0, 0).setDepth(6000).setName('dialogue');
-  const dim = scene.add.rectangle(640, 360, 1280, 720, 0x08060c, 0.55).setInteractive();
+  const dim = scene.add.rectangle(640, 360, 2560, 1440, 0x08060c, 0.55).setInteractive();
   root.add(dim);
   // 一枚絵の背景（行の cg で切り替え。'none' で消す）
   const cgLayer = scene.add.container(0, 0);

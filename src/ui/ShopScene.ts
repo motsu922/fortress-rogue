@@ -17,7 +17,7 @@ import { monetizeProvider } from '../platform/monetize';
 import { currencyIcon, walletBar } from './currency';
 import { gearIcon } from './gearIcon';
 import { materialIcon } from './materialIcon';
-import { services } from './services';
+import { coverScreen, services } from './services';
 import { COLORS, NeonButton, drawCard, fadeIn, headerBar, openModal, textJP, textPX } from './widgets';
 
 type Tab = 'daily' | 'packs' | 'gems';
@@ -83,9 +83,9 @@ export class ShopScene extends Phaser.Scene {
   create() {
     fadeIn(this);
     services.bg?.setTheme('twilightHighland');
-    if (this.textures.exists(BG_KEY)) this.add.image(640, 360, BG_KEY).setDisplaySize(1280, 720);
+    if (this.textures.exists(BG_KEY)) coverScreen(this, this.add.image(640, 360, BG_KEY));
     const veil = this.add.graphics();
-    veil.fillStyle(0x140a1c, this.textures.exists(BG_KEY) ? 0.5 : 0.6).fillRect(0, 0, 1280, 720);
+    veil.fillStyle(0x140a1c, this.textures.exists(BG_KEY) ? 0.5 : 0.6).fillRect(-640, -360, 2560, 1440);
     headerBar(this, 'ショップ', '毎日0時に回数と品ぞろえが新しくなる');
     walletBar(this, 1256, 6, { size: 18 });
     TABS.forEach(([id, label], i) => {
@@ -325,7 +325,7 @@ export class ShopScene extends Phaser.Scene {
   /** テスト用の広告：数秒数えて終わる。途中で閉じると受け取れない */
   private fakeAd(done: (ok: boolean) => void) {
     const root = this.add.container(0, 0).setDepth(6500).setName('shop-fake-ad');
-    const dim = this.add.rectangle(640, 360, 1280, 720, 0x050308, 0.94).setInteractive();
+    const dim = this.add.rectangle(640, 360, 2560, 1440, 0x050308, 0.94).setInteractive();
     const box = this.add.graphics();
     box.fillStyle(0x1c1426, 1).fillRoundedRect(240, 140, 800, 440, 16).lineStyle(3, 0xff9a40, 1).strokeRoundedRect(240, 140, 800, 440, 16);
     const t = textJP(this, 640, 300, '広告（テスト）', 40, COLORS.text).setOrigin(0.5);

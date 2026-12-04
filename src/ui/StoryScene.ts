@@ -45,7 +45,7 @@ export class StoryScene extends Phaser.Scene {
     if (ch.art) storyBackdrop(this, ch.art);
     const veil = this.add.graphics();
     veil.fillStyle(0x1a0e06, 0.5);
-    veil.fillRect(0, 0, 1280, 720);
+    veil.fillRect(-640, -360, 2560, 1440);
     headerBar(this, 'ストーリー', ch.subtitle);
     walletBar(this, 1256, 6, { size: 16 });
     this.drawTabs(ch);

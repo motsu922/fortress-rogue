@@ -4,6 +4,7 @@
  */
 import Phaser from 'phaser';
 import type { StoryArt } from '../data/story';
+import { coverScreen } from './services';
 
 export const storyArtKey = (id: StoryArt) => `story_${id}`;
 
@@ -30,7 +31,8 @@ export function storyBackdrop(scene: Phaser.Scene, id: StoryArt, opts: { alpha?:
   opts.parent?.add(box);
   loadStoryArt(scene, id, (key) => {
     if (!box.active) return;
-    const img = scene.add.image(640, 360, key).setDisplaySize(1280, 720).setAlpha(0);
+    const img = scene.add.image(640, 360, key).setAlpha(0);
+    coverScreen(scene, img);
     box.add(img);
     scene.tweens.add({ targets: img, alpha: opts.alpha ?? 1, duration: 260 });
   });
