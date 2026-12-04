@@ -1090,6 +1090,29 @@ MONSTER_SHEETS = [
                      'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4])},
         }],
     },
+    # アネモネ・ハルモニア（docs/ART_PROMPTS_ANEMONE_HARMONIA.md）。背景の半透明のもやは clean_alpha.py（しきい値200）で抜く
+    {
+        'file': 'anemone_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'anemone', 'file': 'anemone.png', 'name': 'からくり人形使い アネモネ', 'target': {'h': 35},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'harmonia_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'harmonia', 'file': 'harmonia.png', 'name': '星詠みの歌姫 ハルモニア', 'target': {'h': 35},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
     # ガチャのハズレ枠（R）4体（docs/CHARACTER_PLAN.md）
     {
         'file': 'rookie_guard_v7.png',

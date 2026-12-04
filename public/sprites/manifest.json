@@ -3134,7 +3134,61 @@
       ]
     },
     "anemone": {
-      "file": "time_alchemist.png",
+      "file": "anemone.png",
+      "frameWidth": 120,
+      "frameHeight": 80,
+      "anchorY": 0.975,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 4,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 6,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 2,
+          "frames": 4,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 7,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 4,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": [
+        "aim"
+      ]
+    },
+    "harmonia": {
+      "file": "harmonia.png",
       "frameWidth": 96,
       "frameHeight": 80,
       "anchorY": 0.975,
@@ -3185,65 +3239,7 @@
       },
       "missing": [
         "aim"
-      ],
-      "tint": 16767176,
-      "standIn": "絵が届くまでクロノアの絵を色違いで借りる（DECISIONS 195）"
-    },
-    "harmonia": {
-      "file": "saint.png",
-      "frameWidth": 120,
-      "frameHeight": 88,
-      "anchorY": 0.9773,
-      "scale": 0.5,
-      "animations": {
-        "idle": {
-          "row": 0,
-          "frames": 4,
-          "fps": 6,
-          "loop": true
-        },
-        "walk": {
-          "row": 1,
-          "frames": 6,
-          "fps": 10,
-          "loop": true
-        },
-        "aim": {
-          "row": 2,
-          "frames": 4,
-          "fps": 10,
-          "loop": false
-        },
-        "attack": {
-          "row": 3,
-          "frames": 7,
-          "fps": 18,
-          "loop": false
-        },
-        "hit": {
-          "row": 4,
-          "frames": 2,
-          "fps": 12,
-          "loop": false
-        },
-        "death": {
-          "row": 5,
-          "frames": 4,
-          "fps": 8,
-          "loop": false
-        },
-        "cast": {
-          "row": 6,
-          "frames": 4,
-          "fps": 14,
-          "loop": false
-        }
-      },
-      "missing": [
-        "aim"
-      ],
-      "tint": 16763120,
-      "standIn": "絵が届くまでエルシアの絵を色違いで借りる（DECISIONS 195）"
+      ]
     }
   },
   "skins": {},

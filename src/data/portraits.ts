@@ -13,17 +13,15 @@ export const PORTRAITS: readonly TankId[] = [
   // 魔法使い
   'vulcan', 'apprentice_mage', 'dusk_mage', 'frost_witch', 'moon_witch', 'star_princess', 'abyss_summoner',
   // 錬金術師
-  'porter', 'vulcan_titan', 'smoke_alchemist', 'powder_alchemist', 'time_alchemist', 'gold_alchemist',
+  'porter', 'vulcan_titan', 'smoke_alchemist', 'powder_alchemist', 'time_alchemist', 'gold_alchemist', 'anemone',
   // 銃士
   'gambler', 'phantom_mirage', 'iron_gunner', 'quick_gunner', 'magic_marksman', 'cannon_princess',
   // 盗賊
   'phantom', 'cat_blades', 'acrobat', 'shadow_assassin', 'hood_sword',
   // 聖職者
-  'medic', 'sakura_miko', 'twilight_priest', 'flower_fairy', 'saint',
+  'medic', 'sakura_miko', 'twilight_priest', 'flower_fairy', 'saint', 'harmonia',
 ];
 
-/** 絵（一枚絵・ドット絵）がまだ届いていないキャラ。ドット絵は似たキャラの絵を色違いで借りている（public/sprites/manifest.json の standIn。DECISIONS 195） */
-export const ART_PENDING: readonly TankId[] = ['anemone', 'harmonia'];
 
 const SET = new Set<TankId>(PORTRAITS);
 export const PORTRAIT_W = 480;
