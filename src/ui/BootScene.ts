@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { ICON_IDS, iconKey } from '../data/icons';
 import { LINK_ICON_KINDS, LINK_LOOK_IDS, linkIconKey, linkLookKey } from '../data/links';
 import { loadGearImages } from './gearIcon';
+import { loadMaterialImages } from './materialIcon';
 import { registerBlendModes } from '../rendering/blend';
 import { effectLoads, projectileLoads, registerEffect, registerProjectile, registerSheet, sheetLoads } from '../rendering/spriteSheets';
 import type { SpriteManifest } from '../rendering/spriteSheets';
@@ -30,6 +31,7 @@ export class BootScene extends Phaser.Scene {
       if ((key.startsWith('chain_proj_') || key.startsWith('field_')) && this.textures.exists(key)) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
     });
     loadGearImages(this);
+    loadMaterialImages(this);
     this.load.on('loaderror', () => {
       /* 素材なし：コード描画のドット絵を使う */
     });

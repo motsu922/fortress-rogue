@@ -1,9 +1,9 @@
 /**
  * 強化の素材のアイコン（コードで描く。書は表紙の色、石は宝石の形）。中心 x, y・大きさ size。
- * 画像のテクスチャ（mat_{id}）が読み込まれていればそちらを使う（絵ができたら差し替え）。
+ * 絵（public/sprites/items/{id}.png → テクスチャ mat_{id}）を使う。読み込めない時はコードで描いた形。
  */
 import Phaser from 'phaser';
-import { MATERIALS } from '../data/materials';
+import { MATERIALS, MATERIAL_LIST } from '../data/materials';
 import type { MaterialId } from '../data/materials';
 
 export const materialTexKey = (id: string) => `mat_${id}`;
@@ -14,6 +14,11 @@ const shade = (c: number, k: number) => {
   const b = Math.min(255, Math.round((c & 255) * k));
   return (r << 16) | (g << 8) | b;
 };
+
+/** 起動時に読み込む */
+export function loadMaterialImages(scene: Phaser.Scene) {
+  for (const m of MATERIAL_LIST) scene.load.image(materialTexKey(m.id), `sprites/items/${m.id}.png`);
+}
 
 export function materialIcon(scene: Phaser.Scene, x: number, y: number, id: MaterialId, size: number): Phaser.GameObjects.Container {
   const c = scene.add.container(x, y);
