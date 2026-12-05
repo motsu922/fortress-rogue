@@ -197,7 +197,7 @@ export interface TankDef {
   retired?: boolean;
   /** ボス（巨大・その場から動かない）。倒すと、ほかの敵が残っていてもその時点で勝ち（DECISIONS 255） */
   boss?: boolean;
-  /** 戦闘の始めに、この魔物の頭の上に浮島と、そこへ跳んで登れる浮島の階段を置く（背後へ回れる。DECISIONS 255） */
+  /** 戦闘の始めに、この魔物の頭の上に浮島を1つ置く（DECISIONS 255） */
   perchIslands?: boolean;
   name: string;
   nameEn: string;

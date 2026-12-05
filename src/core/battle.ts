@@ -157,8 +157,8 @@ export function hookRange(def: TankDef): number {
 export function hookTurnCost(def: TankDef): number {
   return Math.round(HOOK.TURN_COST * (def.hookCostMult ?? 1));
 }
-/** 大きな魔物の上の浮島の階段：一段の高さの上限（ジャンプで届く約36pxより低く）・いちばん下の段から地面までこれ以下なら終わり・段の幅・段の横の間隔（DECISIONS 255） */
-export const PERCH = { maxRise: 26, reach: 32, stepW: 46, gap: 44 };
+/** 大きな魔物の頭の上の浮島：頭からの高さ・体より広い分（DECISIONS 255） */
+export const PERCH = { above: 28, extraW: 50 };
 export function jumpScale(power?: number): number {
   if (power === undefined) return 1;
   return 0.55 + 0.45 * Math.max(0, Math.min(100, power)) / 100;
@@ -2213,40 +2213,14 @@ export class Battle {
     if (this.clock >= next.nextTime) this.startTurn(false);
   }
 
-  /**
-   * 大きな魔物（ヒュドラ）の頭の上に浮島を置き、味方の側へ跳んで登れる浮島の階段を並べる（DECISIONS 255）。
-   * 一段の高さはジャンプで届く高さ（約36px）より低く、横は跳んで届く間隔。上の浮島を渡りきれば背後へ降りられる。
-   * 浮島は弾が通り抜ける足場（キャラは乗れる）：ボスへの弾・ボスの弾をさえぎらず、撃ち合いで消えてしまわない。
-   */
+  /** 大きな魔物（ヒュドラ）の頭の上に、体より少し広い浮島を1つ置く（DECISIONS 255） */
   private addPerch(boss: TankState): void {
     const def = this.defOf(boss);
-    const foes = this.tanks.filter((o) => o.team !== boss.team);
-    const side = foes.length ? (foes.reduce((a, o) => a + o.x, 0) / foes.length < boss.x ? -1 : 1) : -1;
     const avoid = this.tanks.map((t) => {
       const d = this.defOf(t);
       return { x: Math.floor(t.x - d.hitbox.w / 2) - 4, y: Math.floor(t.y - d.hitbox.h) - 6, w: d.hitbox.w + 8, h: d.hitbox.h + 8 };
     });
-    const gy = boss.y;
-    const topY = Math.round(gy - def.hitbox.h - 28);
-    const topW = def.hitbox.w + 50;
-    this.terrain.addIsland(boss.x, topY, topW, 10, avoid, true);
-    // 上の浮島から味方の側へ一段ずつ下げる。地面（または元からある浮島）まで跳べる高さになったら終わり
-    let prev = topY;
-    for (let i = 1; i <= 12; i++) {
-      const cx = Math.round(boss.x + side * (topW / 2 + PERCH.stepW / 2 + 6 + (i - 1) * PERCH.gap));
-      if (cx < 10 || cx > this.terrain.width - 10) break;
-      const y = prev + PERCH.maxRise;
-      // 段を置く高さのあたりに元からある足場（浮島など）は、そのまま段として使う
-      const below = this.terrain.firstSolidBelow(cx, prev + 6);
-      if (below < 0) break;
-      if (below - prev <= PERCH.maxRise + 8) {
-        prev = below;
-        continue;
-      }
-      if (below - prev <= PERCH.reach) break; // ここから跳び降りても、下から跳び乗っても届く
-      this.terrain.addIsland(cx, y, PERCH.stepW, 8, avoid, true);
-      prev = y;
-    }
+    this.terrain.addIsland(boss.x, Math.round(boss.y - def.hitbox.h - PERCH.above), def.hitbox.w + PERCH.extraW, 12, avoid);
   }
 
   /** 決着の判定（どちらかの陣営が全滅。大ボスを倒しても勝ち） */
