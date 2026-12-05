@@ -75,7 +75,9 @@ const CANCEL_ZONE = { x: 40, y: 236, w: 260, h: 68 };
 /** 拡大率の範囲（BattleScene.ZOOM_MIN / ZOOM_MAX と同じ） */
 const ZOOM_MIN = 0.75;
 const ZOOM_MAX = 3;
-const ZOOM_BAR = { x0: 52, x1: 292, y: 200, hitH: 48 };
+const ZOOM_BAR = { x0: 52, x1: 292, y: 200, hitH: 48, labelDy: -34 };
+/** リアルタイム：左上（味方のHPの札があった所）に置く。味方のHPは下の仲間ボタンで見る（DECISIONS 219） */
+const ZOOM_BAR_TOP = { x0: 50, x1: 366, y: 32, hitH: 58, labelDy: 32 };
 
 /** 仲間への指示：掛け声・小見出し・色（DECISIONS 216） */
 const ORDER_SHOUT: Record<AllyOrder, string> = { free: '自由に！', attack: '攻めろ！', defend: '守れ！', hide: '隠れろ！' };
@@ -249,7 +251,9 @@ export class HudScene extends Phaser.Scene {
       const cw = Math.floor(width / cols) - (cols > 1 ? 4 : 0);
       list.forEach((t, i) => this.addCard(t, x0 + Math.floor(i / rows) * (cw + 8), 4 + (i % rows) * rh, cw, rh));
     };
-    layout(allies, 14, 392);
+    // リアルタイムは左上に味方の札を出さず、拡大率のバーを置く（味方のHP・交代は下の仲間ボタン）
+    if (!this.bs.realtime) layout(allies, 14, 392);
+    this.zb = this.bs.realtime ? ZOOM_BAR_TOP : ZOOM_BAR;
     layout(enemies, 874, 392);
 
     // 中央：ターンと風
@@ -363,10 +367,11 @@ export class HudScene extends Phaser.Scene {
     // 拡大率は左のバー・ピンチ・Ctrl+ホイール・－／＝キーで（地図の下の －／＋ ボタンは、わざのボタンを大きくするため外した）（DECISIONS 218）
     // 拡大率のつまみ（左）：狙って引いている間も、もう片方の指で左右にすべらせて拡大率を変えられる
     this.zoomBarG = this.add.graphics().setDepth(19);
-    this.zoomBarText = textJP(this, 0, ZOOM_BAR.y - 34, '', 14, COLORS.yellow).setOrigin(0.5, 0.5).setDepth(19).setStroke('#1a0e06', 4).setVisible(false);
+    const ZB = this.zb;
+    this.zoomBarText = textJP(this, 0, ZB.y + ZB.labelDy, '', 14, COLORS.yellow).setOrigin(0.5, 0.5).setDepth(19).setStroke('#1a0e06', 4).setVisible(false);
     this.zoomBarId = -1;
     this.add
-      .zone((ZOOM_BAR.x0 + ZOOM_BAR.x1) / 2, ZOOM_BAR.y, ZOOM_BAR.x1 - ZOOM_BAR.x0 + 60, ZOOM_BAR.hitH)
+      .zone((ZB.x0 + ZB.x1) / 2, ZB.y, ZB.x1 - ZB.x0 + 60, ZB.hitH)
       .setInteractive()
       .setName('zoom-bar')
       .setDepth(19)
@@ -1013,13 +1018,13 @@ export class HudScene extends Phaser.Scene {
     return Math.log(z / ZOOM_MIN) / Math.log(ZOOM_MAX / ZOOM_MIN);
   }
   private zoomBarSet(p: Phaser.Input.Pointer) {
-    const u = Phaser.Math.Clamp((this.local(p).x - ZOOM_BAR.x0) / (ZOOM_BAR.x1 - ZOOM_BAR.x0), 0, 1);
+    const u = Phaser.Math.Clamp((this.local(p).x - this.zb.x0) / (this.zb.x1 - this.zb.x0), 0, 1);
     this.bs.setZoom(ZOOM_MIN * Math.pow(ZOOM_MAX / ZOOM_MIN, u), true);
   }
   private drawZoomBar() {
     const g = this.zoomBarG;
     g.clear();
-    const { x0, x1, y } = ZOOM_BAR;
+    const { x0, x1, y } = this.zb;
     const held = this.zoomBarId !== -1;
     g.fillStyle(0x120a10, held ? 0.75 : 0.5);
     g.fillRoundedRect(x0 - 26, y - 16, x1 - x0 + 52, 32, 16);
@@ -1041,6 +1046,8 @@ export class HudScene extends Phaser.Scene {
     // 動かしている間だけ、つまみの上に拡大率
     this.zoomBarText.setVisible(held).setText(`×${this.bs.zoomLevel.toFixed(2)}`).setX(kx);
   }
+  /** 拡大率のバーの位置（ターン制は左、リアルタイムは左上） */
+  private zb: typeof ZOOM_BAR = ZOOM_BAR;
   private pinch: { d0: number; z0: number; mx: number; my: number } | null = null;
 
   /** 2本指のピンチ */
