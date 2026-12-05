@@ -1,9 +1,11 @@
 import { BGM, TITLE_BGM, bgmUrl } from '../data/bgm';
 import type { BgmId } from '../data/bgm';
 import { settings } from '../ui/settings';
+import { SFX_DEFAULT_VOL, SFX_IDS, SFX_VOL, sfxUrl } from '../data/sfx';
+import type { SfxId } from '../data/sfx';
 
 /**
- * WebAudio で合成する効果音とBGM（外部音源ファイル不要）。
+ * 効果音とBGM。効果音は音源ファイル（public/audio/sfx）を鳴らし、読み込めていない音は WebAudio で合成する。
  * ユーザー操作後に resume() を呼んで AudioContext を有効化する。
  */
 class AudioEngine {
@@ -39,6 +41,7 @@ class AudioEngine {
       this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const d = this.noiseBuf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      this.loadSfx();
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
     this.applySettings();
@@ -60,6 +63,41 @@ class AudioEngine {
 
   private get ok() {
     return !!this.ctx && settings.sfx;
+  }
+
+  // ---------- 効果音の音源 ----------
+  private sfxBufs = new Map<SfxId, AudioBuffer>();
+  /** 効果音の音源をすべて読み込む（合わせて約400KB。届いたものから使う） */
+  private loadSfx() {
+    const ctx = this.ctx!;
+    for (const id of SFX_IDS) {
+      fetch(sfxUrl(id))
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then((data) => new Promise<AudioBuffer>((res, rej) => void ctx.decodeAudioData(data, res, rej)))
+        .then((b) => void this.sfxBufs.set(id, b))
+        .catch(() => undefined);
+    }
+  }
+  /** 音源を鳴らす。読み込めていなければ false（呼び出し側が合成音で鳴らす） */
+  private sample(id: SfxId, vol = 1, rate = 1, when = 0): AudioBufferSourceNode | null {
+    const buf = this.sfxBufs.get(id);
+    if (!buf || !this.ctx || !this.sfxBus) return null;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate;
+    const g = this.ctx.createGain();
+    g.gain.value = vol * (SFX_VOL[id] ?? SFX_DEFAULT_VOL);
+    src.connect(g).connect(this.sfxBus);
+    src.start(this.ctx.currentTime + when);
+    return src;
+  }
+  /** 同じ音が続けて鳴ると機械的に聞こえるので、高さを少しだけ揺らす */
+  private jitter(amount = 0.06) {
+    return 1 + (Math.random() * 2 - 1) * amount;
+  }
+  /** 読み込んだ効果音の数（テスト用） */
+  get sfxLoaded() {
+    return this.sfxBufs.size;
   }
 
   private noise(dur: number, filterFreq: number, gain: number, q = 0.7, sweepTo?: number, type: BiquadFilterType = 'lowpass', when = 0) {
@@ -100,11 +138,13 @@ class AudioEngine {
   private stepTimer: number | null = null;
   click() {
     if (!this.ok) return;
+    if (this.sample('click', 1, this.jitter(0.03))) return;
     this.tone('triangle', 720, 520, 0.06, 0.12);
     this.noise(0.03, 2400, 0.08, 1, 1200, 'bandpass');
   }
   select() {
     if (!this.ok) return;
+    if (this.sample('select')) return;
     this.tone('square', 660, 660, 0.05, 0.07);
     this.tone('square', 990, 990, 0.08, 0.07, 0.05);
   }
@@ -113,8 +153,12 @@ class AudioEngine {
     this.tone('triangle', 1100, 1100, 0.015, 0.03);
   }
   /** 弓弦の音（弦が弾ける音＋風切り）。heavy は大技（低い魔力のうなり） */
-  shot(heavy: number) {
+  shot(heavy: number, kind?: SfxId) {
     if (!this.ok) return;
+    if (kind && this.sample(kind, 1, this.jitter())) {
+      if (heavy) this.tone('sine', 140, 70, 0.5, 0.3);
+      return;
+    }
     this.tone('triangle', 380, 190, 0.18, 0.28);
     this.tone('sine', 760, 380, 0.08, 0.08);
     this.noise(0.32, 1400, 0.22, 1.2, 4200, 'bandpass', 0.02);
@@ -122,21 +166,25 @@ class AudioEngine {
   }
   split() {
     if (!this.ok) return;
+    if (this.sample('split', 1, this.jitter())) return;
     this.tone('square', 1400, 500, 0.12, 0.1);
     this.noise(0.12, 5000, 0.2, 2, 1500, 'bandpass');
   }
   explosion(size: number) {
     if (!this.ok) return;
+    if (this.sample(size >= 0.6 ? 'explode_l' : 'explode_s', 0.75 + Math.min(1, size) * 0.35, this.jitter(0.05))) return;
     this.noise(0.6 + size * 0.5, 1800, 0.7, 0.5, 60);
     this.tone('sine', 90, 28, 0.5 + size * 0.3, 0.8);
     this.noise(0.15, 6000, 0.25, 0.7, 2000, 'highpass');
   }
   hit() {
     if (!this.ok) return;
+    if (this.sample('hit', 1, this.jitter())) return;
     this.tone('square', 300, 120, 0.15, 0.15);
   }
   perfect() {
     if (!this.ok) return;
+    if (this.sample('ultimate')) return;
     const notes = [880, 1108.7, 1318.5, 1760];
     notes.forEach((f, i) => this.tone('square', f, f, 0.16, 0.1, i * 0.06));
     this.tone('triangle', 1760, 1760, 0.6, 0.12, 0.24);
@@ -145,6 +193,7 @@ class AudioEngine {
   /** 装備のドロップ：光の柱が立つ音（レアほど高く、長く鳴る。0=R 1=SR 2=SSR） */
   drop(tier: number) {
     if (!this.ok) return;
+    if (this.sample('drop', 0.8 + tier * 0.15, 1 + tier * 0.06)) return;
     const base = [660, 784, 988][tier] ?? 660;
     const notes = [base, base * 1.25, base * 1.5, ...(tier >= 1 ? [base * 2] : []), ...(tier >= 2 ? [base * 2.5, base * 3] : [])];
     notes.forEach((f, i) => this.tone('triangle', f, f, 0.22, 0.09, i * 0.07));
@@ -154,12 +203,14 @@ class AudioEngine {
   /** ガチャ演出：カプセル落下 */
   capsule() {
     if (!this.ok) return;
+    if (this.sample('chest')) return;
     this.tone('triangle', 1400, 300, 0.5, 0.12);
     this.noise(0.5, 3000, 0.15, 1, 600, 'bandpass');
   }
   /** ガチャ演出：カード公開（レア度で音を変える） */
   reveal(rarity: 'R' | 'SR' | 'SSR') {
     if (!this.ok) return;
+    if (this.sample(rarity === 'R' ? 'reveal_r' : rarity === 'SR' ? 'reveal_sr' : 'reveal_ssr')) return;
     if (rarity === 'R') this.tone('square', 660, 880, 0.08, 0.06);
     else if (rarity === 'SR') {
       [784, 988, 1175].forEach((f, i) => this.tone('square', f, f, 0.12, 0.08, i * 0.05));
@@ -171,54 +222,78 @@ class AudioEngine {
   }
   heal() {
     if (!this.ok) return;
+    if (this.sample('heal')) return;
     [660, 880, 1320].forEach((f, i) => this.tone('triangle', f, f, 0.18, 0.08, i * 0.06));
   }
   buff() {
     if (!this.ok) return;
+    if (this.sample('buff')) return;
     [523, 659, 784, 1046].forEach((f, i) => this.tone('square', f, f, 0.1, 0.06, i * 0.05));
   }
   wall() {
     if (!this.ok) return;
+    if (this.sample('wall', 1, this.jitter(0.04))) return;
     this.tone('sawtooth', 120, 400, 0.25, 0.12);
     this.noise(0.2, 3000, 0.15, 1, 800, 'bandpass');
   }
   airstrike() {
     if (!this.ok) return;
+    if (this.sample('airstrike')) return;
     this.noise(1.2, 400, 0.3, 0.8, 2400, 'bandpass');
     this.tone('sawtooth', 80, 160, 1.0, 0.08);
   }
   /** 剣を振る音（当たると重い打撃音も） */
   slash(hit: boolean) {
     if (!this.ok) return;
+    if (this.sample('slash', 1, this.jitter())) {
+      if (hit && !this.sample('slash_hit', 1, this.jitter(), 0.06)) this.tone('triangle', 220, 90, 0.18, 0.25, 0.06);
+      return;
+    }
     this.noise(0.16, 3800, 0.24, 2.5, 900, 'bandpass');
     this.tone('sine', 1500, 600, 0.08, 0.06);
     if (hit) this.tone('triangle', 220, 90, 0.18, 0.25);
   }
   jump() {
     if (!this.ok) return;
+    if (this.sample('jump', 1, this.jitter())) return;
     this.tone('square', 260, 760, 0.14, 0.08);
     this.noise(0.12, 1200, 0.15, 0.7, 300);
   }
   land(power: number) {
     if (!this.ok) return;
+    if (this.sample('land', 0.6 + power * 0.6, this.jitter())) return;
     this.tone('sine', 120, 50, 0.18, 0.3 + power * 0.3);
     this.noise(0.15, 900, 0.2 + power * 0.2, 0.7, 120);
   }
   destroyed() {
     if (!this.ok) return;
+    if (this.sample('defeat')) return;
     this.noise(1.4, 1200, 0.8, 0.4, 40);
     this.tone('sawtooth', 220, 30, 1.0, 0.25);
   }
   fall() {
     if (!this.ok) return;
+    if (this.sample('fall')) return;
     this.tone('square', 900, 80, 0.9, 0.12);
   }
   turn(mine: boolean) {
     if (!this.ok) return;
+    if (this.sample(mine ? 'turn_mine' : 'turn_enemy')) return;
     if (mine) {
       this.tone('square', 523, 523, 0.07, 0.08);
       this.tone('square', 784, 784, 0.12, 0.08, 0.07);
     } else this.tone('triangle', 330, 330, 0.12, 0.1);
+  }
+  /** 音源だけで鳴らす効果音（合成音の代わりが無いものは、無ければ近い合成音） */
+  fx(id: SfxId, vol = 1) {
+    if (!this.ok) return;
+    if (this.sample(id, vol, this.jitter(0.03))) return;
+    if (id === 'thunder' || id === 'ice' || id === 'poison' || id === 'fire') this.split();
+    else if (id === 'revive' || id === 'levelup' || id === 'reward') this.heal();
+    else if (id === 'link') this.split();
+    else if (id === 'turret' || id === 'chest') this.wall();
+    else if (id === 'cancel') this.click();
+    else if (id === 'bounce') this.hit();
   }
   /** 勝利・敗北の短い曲が鳴り終わる時刻（その間に始めるBGMは、鳴り終わる少し前から） */
   private jingleUntil = 0;
@@ -246,8 +321,8 @@ class AudioEngine {
     const seq = victory ? [523, 659, 784, 1046, 784, 1046] : [392, 349, 311, 262];
     seq.forEach((f, i) => this.tone(victory ? 'square' : 'triangle', f, f, 0.22, 0.1, i * 0.14));
   }
-  private chargeOsc: { osc: OscillatorNode; gain: GainNode } | null = null;
-  /** 溜め撃ち：パワーに応じて上昇する音 */
+  private chargeOsc: { osc: OscillatorNode | AudioBufferSourceNode; gain: GainNode } | null = null;
+  /** 溜め撃ち：パワーに応じて上昇する音（音源があれば、力をためるうなりをループして高さを上げる） */
   charge(power: number | null) {
     if (!this.ctx) return;
     if (power === null) {
@@ -261,15 +336,29 @@ class AudioEngine {
     }
     if (!settings.sfx) return;
     if (!this.chargeOsc) {
-      const osc = this.ctx.createOscillator();
-      osc.type = 'triangle';
+      const buf = this.sfxBufs.get('charge');
       const gain = this.ctx.createGain();
-      gain.gain.value = 0.05;
-      osc.connect(gain).connect(this.sfxBus!);
-      osc.start();
-      this.chargeOsc = { osc, gain };
+      if (buf) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        gain.gain.setValueAtTime(0, this.ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(SFX_VOL.charge ?? SFX_DEFAULT_VOL, this.ctx.currentTime + 0.08);
+        src.connect(gain).connect(this.sfxBus!);
+        src.start();
+        this.chargeOsc = { osc: src, gain };
+      } else {
+        const osc = this.ctx.createOscillator();
+        osc.type = 'triangle';
+        gain.gain.value = 0.05;
+        osc.connect(gain).connect(this.sfxBus!);
+        osc.start();
+        this.chargeOsc = { osc, gain };
+      }
     }
-    this.chargeOsc.osc.frequency.setTargetAtTime(110 + power * 3.2, this.ctx.currentTime, 0.03); // 弓を引き絞るきしみ
+    const c = this.chargeOsc;
+    if (c.osc instanceof AudioBufferSourceNode) c.osc.playbackRate.setTargetAtTime(0.75 + power * 0.006, this.ctx.currentTime, 0.03);
+    else c.osc.frequency.setTargetAtTime(110 + power * 3.2, this.ctx.currentTime, 0.03); // 弓を引き絞るきしみ
   }
   /** 歩いている間の足音（土を踏む軽い音を一定間隔で） */
   moveHum(on: boolean) {
@@ -278,8 +367,10 @@ class AudioEngine {
       let k = 0;
       const step = () => {
         if (!this.ok) return;
-        this.noise(0.06, 500 + (k % 2) * 120, 0.22, 0.8, 180);
-        this.tone('sine', 110, 70, 0.05, 0.08);
+        if (!this.sample('step', 1, (k % 2 ? 0.94 : 1.04) * this.jitter(0.03))) {
+          this.noise(0.06, 500 + (k % 2) * 120, 0.22, 0.8, 180);
+          this.tone('sine', 110, 70, 0.05, 0.08);
+        }
         k++;
       };
       step();

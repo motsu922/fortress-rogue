@@ -980,6 +980,7 @@ export class HudScene extends Phaser.Scene {
   /** 取り消しボタン：放たずに狙いをやめる（スキル・ジャンプ・フックの狙い） */
   cancelAim() {
     if (!this.aimingNow) return;
+    audio.fx('cancel');
     if (this.padAction) {
       this.padAction = null;
       this.bs.hookAim = null;

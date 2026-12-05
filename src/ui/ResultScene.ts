@@ -38,7 +38,9 @@ export class ResultScene extends Phaser.Scene {
   init(data: { config: BattleConfig; battle: Battle; durationMs: number; drops?: GearDrop[] }) {
     this.data0 = data;
   }
+  private lvSound = false;
   create() {
+    this.lvSound = false;
     fadeIn(this);
     const { battle, config, durationMs } = this.data0;
     const win = battle.result === 'victory';
@@ -213,6 +215,10 @@ export class ResultScene extends Phaser.Scene {
       textJP(this, x + 104, y + 46, giveExp ? `Lv${xp?.level ?? 1}　経験値 +${xp?.amount ?? 0}` : '経験値なし', 18, COLORS.dim);
       if (xp?.up) {
         const lu = textJP(this, x + 316, y + 8, 'Lv UP!', 20, COLORS.yellow).setOrigin(1, 0).setStroke('#1a0e06', 4);
+        if (!this.lvSound) {
+          this.lvSound = true;
+          this.time.delayedCall(1600, () => audio.fx('levelup'));
+        }
         this.tweens.add({ targets: lu, scale: 1.15, duration: 500, yoyo: true, repeat: -1 });
       }
     });

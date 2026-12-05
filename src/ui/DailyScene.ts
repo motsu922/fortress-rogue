@@ -67,7 +67,7 @@ export class DailyScene extends Phaser.Scene {
   }
 
   private done(text: string) {
-    audio.select();
+    audio.fx('reward');
     persist();
     this.toast(text);
     this.time.delayedCall(650, () => this.scene.restart({}));

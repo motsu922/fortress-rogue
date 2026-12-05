@@ -3,6 +3,7 @@ import { haptic } from '../platform/haptics';
 import Phaser from 'phaser';
 import { blend } from '../rendering/blend';
 import { audio } from '../audio/audio';
+import { shotSfx } from '../data/sfx';
 import { simulateShot, spawnShot } from '../combat/shot';
 import { Battle, PLAYER_TEAM, barrelGeometry, hookRange, hookTurnCost } from '../core/battle';
 import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/types';
@@ -1478,7 +1479,10 @@ export class BattleScene extends Phaser.Scene {
         this.shake(2 + e.power * 0.02, 120);
         services.bg?.flash(0.25);
         audio.moveHum(false);
-        audio.shot(w.id === 'terrain' ? 1 : 0);
+        {
+          const sd = this.battle.defOf(this.tank(e.unitId));
+          audio.shot(w.id === 'terrain' ? 1 : 0, shotSfx(sd.projectile, sd.chassis));
+        }
         break;
       }
       case 'projectileLost':
@@ -1594,6 +1598,7 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'turret': {
         if (e.state === 'placed') {
+          audio.fx('turret');
           // 木のからくり砲台（三脚の台・木の胴・真鍮の砲身・ぜんまい）。置いた人の向きで砲身を向ける
           const owner = this.tank(e.ownerId);
           const g = this.add.graphics();
@@ -1654,6 +1659,7 @@ export class BattleScene extends Phaser.Scene {
         const t = this.tank(e.unitId);
         this.playFx('revive', t.x, t.y, 56);
         this.popup({ x: t.x, y: t.y - 50, text: `復活！（HP ${e.hp}）`, color: 0xfff0a0, big: true });
+        audio.fx('revive');
         this.effects.splitBurst(t.x, t.y - 12, 0xfff0a0);
         this.effects.splitBurst(t.x, t.y - 24, 0xffffff);
         services.bg?.flash(0.8);
@@ -1729,7 +1735,7 @@ export class BattleScene extends Phaser.Scene {
             pv.glow.setScale(pv.glow.scaleX * 1.5);
           }
         }
-        audio.split();
+        audio.fx('link');
         // 発動の瞬間：一瞬止めて、通り抜けた味方へズームしてスロー（2人目はもっと強く・長く）。リアルタイム戦闘では止めない
         if (!this.battle.realtime) {
           const two = e.count > 1;
@@ -1851,7 +1857,7 @@ export class BattleScene extends Phaser.Scene {
       case 'bounce': {
         this.effects.bounce(e.x, e.y, WEAPONS[e.weaponId].fx.color);
         this.playFx('spark', e.x, e.y + 4, 30);
-        audio.hit();
+        audio.fx('bounce');
         this.shake(3, 100);
         break;
       }
@@ -1866,6 +1872,8 @@ export class BattleScene extends Phaser.Scene {
           };
           const f = fx[e.kind];
           if (f) this.playFx(f[0], t.x, t.y + f[1], f[2]);
+          const snd = ({ poison: 'poison', burn: 'fire', chill: 'ice', vuln: 'ice' } as const)[e.kind as 'poison' | 'burn' | 'chill' | 'vuln'];
+          if (snd) audio.fx(snd, 0.7);
         }
         if (e.kind === 'poison') {
           this.popup({ x: t.x, y: t.y - 54, text: `毒（${e.value}ターン）`, color: 0x8aff5a });
@@ -1945,7 +1953,10 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
       case 'zone': {
-        if (e.state === 'placed') this.addZoneView(e.id, e.kind, e.x, e.y, e.radius);
+        if (e.state === 'placed') {
+          this.addZoneView(e.id, e.kind, e.x, e.y, e.radius);
+          audio.fx(e.kind === 'fire' ? 'fire' : e.kind === 'frost' ? 'ice' : 'heal', 0.8);
+        }
         else this.removeZoneView(e.id);
         break;
       }
@@ -1953,7 +1964,7 @@ export class BattleScene extends Phaser.Scene {
         this.effects.lightning(e.x, e.y, e.tx, e.ty, 0xb0a0ff);
         this.playFx(WEAPONS[this.tank(e.sourceId)?.weaponId ?? 'thunder']?.id === 'moon_thunder' ? 'moon' : 'chain', e.tx, e.ty + 8, 46);
         services.bg?.flash(0.6);
-        audio.split();
+        audio.fx('thunder');
         break;
       }
       case 'damage': {
