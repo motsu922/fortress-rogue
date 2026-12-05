@@ -136,6 +136,8 @@ export class BattleScene extends Phaser.Scene {
     this.acc = 0;
     this.lastWall = 0;
     this.hitStop = 0;
+    this.projOwner.clear();
+    this.lastHitBy.clear();
     this.slowMo = 0;
     this.focus = null;
     this.manualPan = null;
@@ -1335,6 +1337,7 @@ export class BattleScene extends Phaser.Scene {
 
   /** クリティカル・撃破時：着弾点へズームアップしてスロー演出 */
   startCinematic(x: number, y: number, zoom: number, ms: number, slow: number) {
+    if (!this.evMine) return;
     const now = this.time.now;
     const until = now + ms;
     if (this.cinematic && this.cinematic.zoom >= zoom && this.cinematic.until > until) return;
@@ -1424,7 +1427,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private shake(amount: number, ms = 220) {
-    if (!settings.shake) return;
+    if (!settings.shake || !this.evMine) return;
     this.cameras.main.shake(ms, Math.min(0.03, amount * 0.0018));
   }
 
@@ -1451,7 +1454,49 @@ export class BattleScene extends Phaser.Scene {
     return this.battle.tanks[id];
   }
 
+  /**
+   * いま処理している出来事が、操作中のキャラに関わるか。リアルタイムでは、関わらない出来事の
+   * 画面の揺れ・ズームアップとスロー・一瞬の停止・画面の光を抑える（敵と仲間の撃ち合いで画面が暴れないように）。
+   */
+  private evMine = true;
+  /** 弾の持ち主（分裂・跳弾の出来事には持ち主が無いので、生まれたときに覚える） */
+  private projOwner = new Map<number, number>();
+  /** 最後に当てたキャラ（倒したのが誰か） */
+  private lastHitBy = new Map<number, number>();
+  private isMine(e: BattleEvent): boolean {
+    const b = this.battle;
+    if (e.type === 'projectileSpawn') {
+      const owner = b.projectiles.find((p) => p.id === e.projId)?.ownerId ?? (e.parentId !== undefined ? this.projOwner.get(e.parentId) : undefined);
+      if (owner !== undefined) this.projOwner.set(e.projId, owner);
+    }
+    if (e.type === 'damage' && e.sourceId >= 0) this.lastHitBy.set(e.unitId, e.sourceId);
+    if (!b.realtime || AUTO_PLAYER || e.type === 'battleEnd') return true;
+    const me = b.activeId;
+    // 倒れた：最後に当てたのが操作中のキャラなら、そのキャラの手柄として演出する
+    if (e.type === 'destroyed' && this.lastHitBy.get(e.unitId) === me) return true;
+    const ev = e as Partial<Record<'unitId' | 'sourceId' | 'ownerId' | 'targetId' | 'guardId' | 'directTankId' | 'projId', number>>;
+    const ids = [ev.unitId, ev.sourceId, ev.ownerId, ev.targetId, ev.guardId, ev.directTankId, ev.projId !== undefined ? this.projOwner.get(ev.projId) : undefined];
+    return ids.includes(me);
+  }
+  /** 一瞬止める（ヒットストップ）。操作中のキャラに関わる出来事だけ */
+  private stopFor(ms: number) {
+    if (this.evMine) this.hitStop = Math.max(this.hitStop, ms);
+  }
+  /** 背景を光らせる。操作中のキャラに関わる出来事だけ */
+  private bgFlash(k: number) {
+    if (this.evMine) services.bg?.flash(k);
+  }
+
   private handleEvent(e: BattleEvent) {
+    this.evMine = this.isMine(e);
+    try {
+      this.handleEventInner(e);
+    } finally {
+      this.evMine = true;
+    }
+  }
+
+  private handleEventInner(e: BattleEvent) {
     switch (e.type) {
       case 'turnStart': {
         const t = this.tank(e.unitId);
@@ -1477,7 +1522,7 @@ export class BattleScene extends Phaser.Scene {
         this.lastShooterId = e.unitId;
         this.recordShot(e.unitId, e.weaponId);
         this.shake(2 + e.power * 0.02, 120);
-        services.bg?.flash(0.25);
+        this.bgFlash(0.25);
         audio.moveHum(false);
         {
           const sd = this.battle.defOf(this.tank(e.unitId));
@@ -1529,9 +1574,9 @@ export class BattleScene extends Phaser.Scene {
         this.painter.addScorch(e.x, e.y, e.craterRadius);
         this.battle.terrain.markDirty({ x: Math.floor(e.x - e.craterRadius - 6), y: Math.floor(e.y - e.craterRadius - 6), w: Math.ceil(e.craterRadius * 2 + 12), h: Math.ceil(e.craterRadius * 3 + 12) });
         this.shake(w.fx.shake * (e.generation ? 0.6 : 1) + e.removed * 0.004, 260);
-        services.bg?.flash(e.generation ? 0.35 : 0.9);
+        this.bgFlash(e.generation ? 0.35 : 0.9);
         audio.explosion(Math.min(1, r / 45));
-        if (e.generation === 0 && r > 30) this.hitStop = Math.max(this.hitStop, 45);
+        if (e.generation === 0 && r > 30) this.stopFor(45);
         this.focus = { x: e.x, y: e.y - 20, until: this.time.now + 700 };
         break;
       }
@@ -1662,7 +1707,7 @@ export class BattleScene extends Phaser.Scene {
         audio.fx('revive');
         this.effects.splitBurst(t.x, t.y - 12, 0xfff0a0);
         this.effects.splitBurst(t.x, t.y - 24, 0xffffff);
-        services.bg?.flash(0.8);
+        this.bgFlash(0.8);
         break;
       }
       case 'wall': {
@@ -1702,7 +1747,7 @@ export class BattleScene extends Phaser.Scene {
         audio.slash(e.hits > 0);
         if (e.hits > 0) {
           this.shake(4, 110);
-          this.hitStop = Math.max(this.hitStop, 70);
+          this.stopFor(70);
         }
         break;
       }
@@ -1740,9 +1785,9 @@ export class BattleScene extends Phaser.Scene {
         if (!this.battle.realtime) {
           const two = e.count > 1;
           const big = tier === 'SSR' ? 1.5 : tier === 'SR' ? 1.2 : 1;
-          this.hitStop = Math.max(this.hitStop, (two ? 140 : 90) * big);
+          this.stopFor((two ? 140 : 90) * big);
           this.startCinematic(t.x, t.y - h / 2, two ? 3.6 : 3, (two ? 1100 : 850) * big, two ? 0.12 : 0.18);
-          services.bg?.flash(two ? 1.2 : 0.8);
+          this.bgFlash(two ? 1.2 : 0.8);
         }
         this.shake(e.count > 1 ? 6 : 3, 120);
         break;
@@ -1832,7 +1877,7 @@ export class BattleScene extends Phaser.Scene {
         this.events.emit('linkCutin', { unitId: e.unitId, name: e.name, count: 1, tier: 'SSR', awaken: true, desc: awakenText({ kind: e.kind, name: e.name, color: e.color }) });
         const cam = this.cameras.main;
         cam.flash(420, (e.color >> 16) & 255, (e.color >> 8) & 255, e.color & 255);
-        services.bg?.flash(2);
+        this.bgFlash(2);
         const veil = this.add.rectangle(0, 0, 4, 4, e.color, 0).setOrigin(0).setScrollFactor(0).setDepth(70).setBlendMode(blend.glow);
         veil.setSize(cam.width / cam.zoom + 40, cam.height / cam.zoom + 40);
         this.tweens.add({ targets: veil, fillAlpha: 0.22, duration: 160, yoyo: true, hold: 700, onComplete: () => veil.destroy() });
@@ -1847,7 +1892,7 @@ export class BattleScene extends Phaser.Scene {
         this.effects.perfect(e.x, e.y - 20);
         audio.perfect();
         if (!this.battle.realtime) {
-          this.hitStop = Math.max(this.hitStop, 160);
+          this.stopFor(160);
           this.startCinematic(e.x, e.y - 20, 2.4, 1500, 0.15);
         }
         this.shake(8, 300);
@@ -1963,7 +2008,7 @@ export class BattleScene extends Phaser.Scene {
       case 'chain': {
         this.effects.lightning(e.x, e.y, e.tx, e.ty, 0xb0a0ff);
         this.playFx(WEAPONS[this.tank(e.sourceId)?.weaponId ?? 'thunder']?.id === 'moon_thunder' ? 'moon' : 'chain', e.tx, e.ty + 8, 46);
-        services.bg?.flash(0.6);
+        this.bgFlash(0.6);
         audio.fx('thunder');
         break;
       }
@@ -1977,12 +2022,14 @@ export class BattleScene extends Phaser.Scene {
         else if (e.hpAfter === 0 && e.hitType === 'weak' && (WEAPONS[this.tank(e.sourceId)?.weaponId ?? 'normal']?.warhead.executeOnWeak || this.battle.defOf(this.tank(e.sourceId)).headshotKill)) this.popup({ x: t.x, y: t.y - 56, text: '一撃必殺!', color: 0xff5040, big: true });
         audio.hit();
         // 振動：頭への命中は強く、味方（操作側）が受けた時は中くらい
-        if (e.hitType === 'weak') haptic('heavy');
+        if (!this.evMine) {
+          // 操作中のキャラに関わらない命中は震わせない（リアルタイム）
+        } else if (e.hitType === 'weak') haptic('heavy');
         else if (t.team === PLAYER_TEAM && (e.hitType === 'direct' || e.amount >= 150)) haptic('medium');
         else if (e.hitType === 'direct') haptic('light');
         if (e.hitType === 'weak') {
           // 精密命中：ヒットストップ・スロー・専用SE・強調エフェクト・PERFECT HIT表示
-          this.hitStop = 260;
+          this.stopFor(260);
           this.effects.perfect(e.x, e.y);
           this.effects.perfect(t.x, t.y - 8);
           audio.perfect();
@@ -1998,17 +2045,17 @@ export class BattleScene extends Phaser.Scene {
           this.effects.explosion(t.x, t.y - 8, 46, 0xffa040, [0x3a3a48, 0x6c6c80, 0xffd24d], 120);
           this.effects.explosion(t.x + 8, t.y - 14, 30, 0xff6030, [0x6c6c80], 40);
           this.shake(14, 450);
-          services.bg?.flash(1.6);
-          this.hitStop = Math.max(this.hitStop, 120);
+          this.bgFlash(1.6);
+          this.stopFor(120);
           this.effects.bigImpact(t.x, t.y - 6, 50, 0xffa040, [0x3a3a48, 0x6c6c80, 0xffd24d], 1.6);
           this.startCinematic(t.x, t.y - 12, 3, 1000, 0.25);
         } else {
           audio.fall();
         }
         audio.destroyed();
-        haptic('heavy');
+        if (this.evMine) haptic('heavy');
         this.popup({ x: t.x, y: Math.min(t.y, this.battle.terrain.height) - 50, text: e.cause === 'fall' ? '転落!' : '討伐!', color: 0xff4d6a, big: true });
-        this.focus = { x: t.x, y: Math.min(t.y, this.battle.terrain.height - 40) - 30, until: this.time.now + 1200 };
+        if (this.evMine) this.focus = { x: t.x, y: Math.min(t.y, this.battle.terrain.height - 40) - 30, until: this.time.now + 1200 };
         this.events.emit('destroyed', e);
         if (t.team !== PLAYER_TEAM) this.tryDrop(t);
         break;
