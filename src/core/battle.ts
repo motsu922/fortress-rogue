@@ -255,6 +255,7 @@ export class Battle {
         controller: u.controller,
         difficulty: u.difficulty,
         x,
+        homeX: x,
         y: 0,
         vy: 0,
         grounded: false,
@@ -1177,6 +1178,10 @@ export class Battle {
       this.fields = this.fields.filter((f) => f.turnsLeft > 0);
     }
     for (const t of this.tanks) {
+      if (!t.alive && (t.respawnIn ?? 0) > 0) {
+        t.respawnIn = (t.respawnIn ?? 0) - dt;
+        if (t.respawnIn <= 0) this.respawn(t);
+      }
       if (!t.alive) continue;
       const def = this.defOf(t);
       // クールタイム・足止め・攻撃強化の期限
@@ -2024,6 +2029,14 @@ export class Battle {
     }
     t.alive = false;
     t.deathCause = cause;
+    // リアルタイム：落ちても HP はそのまま、少し後に出撃位置へ戻ってくる（撃破にはならない）
+    if (cause === 'fall' && this.realtime && !this.defOf(t).flying) {
+      t.respawnIn = REALTIME.FALL_RESPAWN_SECONDS;
+      t.hook = null;
+      t.moveDir = 0;
+      this.emit({ type: 'destroyed', tick: this.tick, unitId: t.id, cause, x: t.x, y: t.y });
+      return;
+    }
     if (cause === 'fall') {
       t.hp = 0;
       // 落下撃破は直前の攻撃者（行動中ユニット）の撃破として扱う
@@ -2039,6 +2052,30 @@ export class Battle {
       const p: Projectile = { id: -1000 - t.id, ownerId: t.id, weaponId: 'powder_keg', generation: 1, x: t.x, y: t.y - 8, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: sd, alive: false };
       this.resolveImpact(p, { kind: 'terrain', x: t.x, y: t.y - 8, prevX: t.x, prevY: t.y - 9 });
     }
+  }
+
+  /** 落ちたユニットを出撃位置へ戻す（HP は落ちた時のまま）。出撃位置の下が崩れていたら、近くの地面を探す */
+  private respawn(t: TankState): void {
+    t.respawnIn = undefined;
+    const W = this.terrain.width;
+    const home = t.homeX ?? W / 2;
+    let x = home;
+    for (let d = 0; d < W; d += 8) {
+      const c = [home - d, home + d].find((v) => v > 20 && v < W - 20 && this.terrain.firstSolidBelow(Math.floor(v), 0) >= 0);
+      if (c !== undefined) {
+        x = c;
+        break;
+      }
+    }
+    t.x = x;
+    t.alive = true;
+    t.deathCause = undefined;
+    t.fellOut = false;
+    t.hook = null;
+    t.vx = 0;
+    t.moveDir = 0;
+    dropToGround(t, this.terrain);
+    this.emit({ type: 'revive', tick: this.tick, unitId: t.id, sourceId: t.id, hp: t.hp, x: t.x, y: t.y });
   }
 
   /** 仲間投げで運べる仲間（近く 150 以内の、生きている仲間。いちばん近い1人） */
@@ -2081,8 +2118,10 @@ export class Battle {
 
   /** 決着の判定（どちらかの陣営が全滅） */
   private checkEnd(): boolean {
-    const playerAlive = this.tanks.some((u) => u.alive && u.team === PLAYER_TEAM);
-    const enemyAlive = this.tanks.some((u) => u.alive && u.team !== PLAYER_TEAM);
+    // 落ちて戻ってくる途中のユニットは、まだ戦っている
+    const inPlay = (u: TankState) => u.alive || (u.respawnIn ?? 0) > 0;
+    const playerAlive = this.tanks.some((u) => inPlay(u) && u.team === PLAYER_TEAM);
+    const enemyAlive = this.tanks.some((u) => inPlay(u) && u.team !== PLAYER_TEAM);
     if (playerAlive && enemyAlive) return false;
     this.result = playerAlive ? 'victory' : 'defeat';
     this.phase = 'over';

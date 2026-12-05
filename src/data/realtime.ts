@@ -23,6 +23,8 @@ export const REALTIME = {
   FRENZY_SECONDS: 3,
   /** 赤い頭巾の「刺すたびに勢いづく」の伸び・上限の倍率（刺す回数が多いため） */
   FRENZY_SCALE: 0.5,
+  /** 戦場の外へ落ちてから、出撃位置に戻ってくるまでの秒数（HP はそのまま。DECISIONS 226） */
+  FALL_RESPAWN_SECONDS: 8,
   /** 手番を早める・遅らせる量（ターン制の時間）を秒に直す割り算：60 → 0.6 秒 */
   HASTE_DIVISOR: 100,
   /** 闇討ちのあと身を隠している秒数 */

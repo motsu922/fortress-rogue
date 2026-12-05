@@ -79,6 +79,10 @@ export interface TankState extends TankBody {
   maxHp: number;
   alive: boolean;
   deathCause?: 'hp' | 'fall';
+  /** リアルタイム：落ちてから戻ってくるまでの残り秒数（0 より大きい間は戻ってくる途中） */
+  respawnIn?: number;
+  /** 出撃位置 x（落ちた後に戻ってくる所） */
+  homeX?: number;
   nextTime: number;
   lastActSeq: number;
   moveUsed: number;

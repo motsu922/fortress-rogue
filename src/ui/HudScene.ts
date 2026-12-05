@@ -429,7 +429,7 @@ export class HudScene extends Phaser.Scene {
     this.onBattle('destroyed', (e: Extract<BattleEvent, { type: 'destroyed' }>) => {
       const t = b.tanks[e.unitId];
       const n = this.bs.battle.defOf(t).name;
-      this.banner(e.cause === 'fall' ? `${n} 転落` : t.team === PLAYER_TEAM ? `${n} 倒れる` : `${n} 討伐`, t.team === PLAYER_TEAM ? COLORS.red : COLORS.yellow, false);
+      this.banner(e.cause === 'fall' ? (this.bs.battle.realtime && (t.respawnIn ?? 0) > 0 ? `${n} 転落（${Math.round(t.respawnIn ?? 0)}秒後に戻る）` : `${n} 転落`) : t.team === PLAYER_TEAM ? `${n} 倒れる` : `${n} 討伐`, t.team === PLAYER_TEAM ? COLORS.red : COLORS.yellow, false);
     });
     this.onTurnStart({ type: 'turnStart', tick: 0, unitId: b.activeId, wind: b.wind, turn: b.turn });
     this.setupKeyboard();
@@ -553,7 +553,7 @@ export class HudScene extends Phaser.Scene {
       s.icon.setAlpha(t.alive ? 1 : 0.35);
       s.name.setAlpha(t.alive ? 1 : 0.45);
       const o = this.bs.rtAi.orderOf(t.id);
-      s.order.setText(!t.alive ? '戦闘不能' : active ? '◆ 操作中' : `指示：${ORDER_LABEL[o]}`).setColor(Phaser.Display.Color.IntegerToColor(!t.alive ? COLORS.dim : active ? COLORS.yellow : ORDER_COLOR[o]).rgba);
+      s.order.setText(!t.alive ? ((t.respawnIn ?? 0) > 0 ? `転落 あと${Math.ceil(t.respawnIn ?? 0)}秒` : '戦闘不能') : active ? '◆ 操作中' : `指示：${ORDER_LABEL[o]}`).setColor(Phaser.Display.Color.IntegerToColor(!t.alive ? COLORS.dim : active ? COLORS.yellow : ORDER_COLOR[o]).rgba);
     }
   }
 
