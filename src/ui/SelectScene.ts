@@ -17,7 +17,7 @@ import { WEAPONS } from '../data/weapons';
 import type { WeaponId } from '../data/weapons';
 import { DEFAULT_DELAYS } from '../data/delays';
 import { skillStats } from './skillInfo';
-import { RED_STAR_SKILL, redStarSkillMult } from '../core/battle';
+import { RED_STAR_SKILL, applyLevel, redStarSkillMult } from '../core/battle';
 import { EVO_MARK, evoName, signatureOf, evolutionPlan, evolutionText, evolvedTiers, evolveWeapon, evolvedWeapons } from '../data/evolutions';
 import { STAR_MAX, TEAM_SIZE, gearById, materialCount, inTeam, sellGear, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
 import { effectText, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainShort, mainText, plusLabel, sellPrice, subValue } from '../meta/gear';
@@ -367,7 +367,7 @@ export class SelectScene extends Phaser.Scene {
     const col = RARITY_COLOR[tank.rarity];
     const { c, x, y } = this.openModal(tank.epithet ? `${tank.epithet} ${tank.name}` : tank.name);
     const s = save.team[this.slot];
-    const eff = effectiveTankDef(id, s.pilot ?? undefined, awakening(u), 0, slotGearMods(save, s));
+    const eff = applyLevel(effectiveTankDef(id, s.pilot ?? undefined, awakening(u), 0, slotGearMods(save, s)), unitLevel(u));
     // 左：絵・名前・説明
     const lx = x + 40;
     const pg = this.add.graphics();
@@ -406,7 +406,7 @@ export class SelectScene extends Phaser.Scene {
 
     // 中：性能・成長・スキル
     const mx = x + 410;
-    c.add(sectionTitle(this, mx, y + 64, '性能（装備の補正込み）', 420));
+    c.add(sectionTitle(this, mx, y + 64, '性能（レベル・装備の補正込み）', 420));
     const fmt = (v: number) => `×${v.toFixed(2)}`;
     const stats: [string, string, boolean][] = [
       ['HP', `${eff.maxHp}`, eff.maxHp > tank.maxHp],

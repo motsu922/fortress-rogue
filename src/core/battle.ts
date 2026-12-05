@@ -123,8 +123,15 @@ export function teamSpawns(terrain: Terrain, teams: number[], rng: Rng, widths: 
 }
 
 /** 英雄レベル1つごとの最大HPの上がり幅・スキルレベル1段ごとの威力の上がり幅・リアルタイムの隠れ身の秒数 */
-/** レベル1つごとの最大HP（最大レベル41で +20%。補正は小さく） */
-export const LEVEL_HP = 0.005;
+/** レベル1つごとの最大HP・攻撃力の上がり幅（Lv30 で HP +43.5%・攻撃力 +29%。DECISIONS 247） */
+export const LEVEL_HP = 0.015;
+export const LEVEL_ATK = 0.01;
+/** 英雄のレベルを性能に足す（Lv1 はそのまま）。編成の画面の性能の表示にも使う */
+export function applyLevel<T extends { maxHp: number; firepower: number }>(def: T, level: number | undefined): T {
+  const k = Math.max(0, (level ?? 1) - 1);
+  if (!k) return def;
+  return { ...def, maxHp: Math.round(def.maxHp * (1 + LEVEL_HP * k)), firepower: def.firepower * (1 + LEVEL_ATK * k) };
+}
 export const SKILL_STEP = 0.08;
 /**
  * 赤星の段階ボーナス：赤★2・赤★4・赤★6（星 8・10・12）に届くと、全てのわざの性能（威力・回復・効果）が大きく上がる。
@@ -246,7 +253,7 @@ export class Battle {
       const base = effectiveTankDef(u.tankId, u.pilotId, u.tankLimitBreak ?? 0, u.pilotLimitBreak ?? 0, u.gearMods);
       const powered = u.firepowerMult && u.firepowerMult !== 1 ? { ...base, firepower: base.firepower * u.firepowerMult } : base;
       const blessed = applyBlessings(powered, u.blessings);
-      const def = u.level && u.level > 1 ? { ...blessed, maxHp: Math.round(blessed.maxHp * (1 + LEVEL_HP * (u.level - 1))) } : blessed;
+      const def = applyLevel(blessed, u.level);
       this.skillLv.push(u.skillLevels ?? {});
       this.starMult.push(redStarSkillMult(u.stars ?? 0));
       const evo = evolvedWeapons(def, u.stars ?? 0);
