@@ -6,7 +6,7 @@ import { blend } from '../rendering/blend';
 import { audio } from '../audio/audio';
 import { PLAYER_TEAM } from '../core/battle';
 import type { BattleEvent, TankState } from '../core/types';
-import { WIND_MAX } from '../data/balance';
+import { POWER_MAX, POWER_MIN, WIND_MAX } from '../data/balance';
 import { TANKS, weaponLabel } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import type { WeaponId } from '../data/weapons';
@@ -30,6 +30,8 @@ import type { AllyOrder } from './realtimeAi';
 import { COLORS, GOLD, NeonButton, css, diamond, drawBar, drawFrame, drawPill, drawRibbon, gradientRect, openModal, panel, textJP, textPX } from './widgets';
 
 const PANEL_Y = 590;
+/** セミリアルタイムの POWER バー（下の操作盤の左。押している間溜まり、離すと放つ） */
+const POWER_BAR = { x: 34, y: 640, w: 660, h: 44 };
 const TOP_H = 64;
 const MINI_W = 220;
 const MINI_H = 80;
@@ -201,6 +203,11 @@ export class HudScene extends Phaser.Scene {
       }
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (p.id === this.powerPointer) {
+        this.powerPointer = -1;
+        this.bs.powerRelease();
+        return;
+      }
       if (p.id === this.zoomBarId) {
         this.zoomBarId = -1;
         return;
@@ -340,6 +347,21 @@ export class HudScene extends Phaser.Scene {
     this.hookBtn = mkBtn(HOOK_BTN.x, HOOK_BTN.y, HOOK_BTN.w, HOOK_BTN.h, 'フック', () => this.bs.cmdHookMode(), { size: 15, accent: 0xd8c8a0, icon: actionIcon('hook'), bare: true });
     this.hookBtn.setName('hook');
     mkBtn(881, by, 294, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim, icon: actionIcon(rt ? 'swap' : 'end') }).setName('end-turn');
+    // セミリアルタイム：POWER バー（押している間溜まり、離すと放つ）。角度は戦場をなぞる（DECISIONS 229）
+    if (this.bs.fortressAim) {
+      this.powerText = textJP(this, POWER_BAR.x + 6, POWER_BAR.y - 26, '', 17, COLORS.yellow).setDepth(6).setStroke('#1a0e06', 4);
+      this.add
+        .zone(POWER_BAR.x + POWER_BAR.w / 2, POWER_BAR.y + POWER_BAR.h / 2 - 12, POWER_BAR.w + 20, POWER_BAR.h + 60)
+        .setInteractive()
+        .setName('power-bar')
+        .setDepth(6)
+        .on('pointerdown', (p: Phaser.Input.Pointer) => {
+          audio.resume();
+          if (!this.bs.aimable) return;
+          this.powerPointer = p.id;
+          this.bs.powerHold();
+        });
+    }
     // リアルタイム：下に仲間のボタン（押すと 交代・攻めろ・守れ・隠れろ・自由 の指示）（DECISIONS 216）
     this.allySlots = [];
     this.orderMenu = null;
@@ -551,6 +573,61 @@ export class HudScene extends Phaser.Scene {
   }
 
   /** 仲間ボタンの絵（毎フレーム）：HP・いまの指示・操作中の印 */
+  /** POWER バーを押している指 */
+  private powerPointer = -1;
+  private powerText: Phaser.GameObjects.Text | null = null;
+  /** セミリアルタイムの POWER バー：今の強さ・前に放った強さの印・目盛り */
+  private drawPowerBar(g: Phaser.GameObjects.Graphics) {
+    const bs = this.bs;
+    const a = bs.battle.active;
+    const on = bs.aimable;
+    const { x, y, w, h } = POWER_BAR;
+    g.fillStyle(0x000000, 0.55);
+    g.fillRoundedRect(x - 4, y - 4, w + 8, h + 8, 10);
+    g.fillStyle(0x161022, 1);
+    g.fillRoundedRect(x, y, w, h, 8);
+    const k = a && on ? (a.power - POWER_MIN) / (POWER_MAX - POWER_MIN) : 0;
+    if (k > 0) {
+      // 低い所は緑 → 黄 → 赤
+      const segs = 24;
+      for (let i = 0; i < segs; i++) {
+        const s0 = i / segs;
+        if (s0 >= k) break;
+        const s1 = Math.min(k, (i + 1) / segs);
+        const col = Phaser.Display.Color.Interpolate.ColorWithColor(
+          Phaser.Display.Color.ValueToColor(s0 < 0.5 ? 0x5ad05a : 0xffd34a),
+          Phaser.Display.Color.ValueToColor(s0 < 0.5 ? 0xffd34a : 0xff5a3a),
+          100,
+          ((s0 % 0.5) / 0.5) * 100,
+        );
+        g.fillStyle(Phaser.Display.Color.GetColor(col.r, col.g, col.b), bs.powerCharge ? 1 : 0.55);
+        g.fillRect(x + 3 + (w - 6) * s0, y + 4, (w - 6) * (s1 - s0) + 0.5, h - 8);
+      }
+    }
+    // 目盛り（10 ごと）
+    for (let i = 1; i < 10; i++) {
+      g.lineStyle(i === 5 ? 2 : 1, 0xffffff, i === 5 ? 0.5 : 0.25);
+      g.lineBetween(x + (w * i) / 10, y + (i === 5 ? 2 : h * 0.55), x + (w * i) / 10, y + h - 2);
+    }
+    g.lineStyle(2, on ? GOLD : 0x6a5a48, on ? 0.9 : 0.6);
+    g.strokeRoundedRect(x, y, w, h, 8);
+    // 前に放った強さ：上下の三角と縦線
+    const last = a ? bs.lastAim.get(a.id) : undefined;
+    if (last && on) {
+      const lx = x + (w * (last.power - POWER_MIN)) / (POWER_MAX - POWER_MIN);
+      g.lineStyle(2, 0xffffff, 0.9);
+      g.lineBetween(lx, y + 2, lx, y + h - 2);
+      g.fillStyle(0xffffff, 1);
+      g.fillTriangle(lx, y + 6, lx - 7, y - 6, lx + 7, y - 6);
+      g.fillTriangle(lx, y + h - 6, lx - 7, y + h + 6, lx + 7, y + h + 6);
+    }
+    if (this.powerText) {
+      const txt = !a || !bs.isPlayerTurn ? '' : on ? `角度 ${Math.round(a.angle)}°　POWER ${Math.round(a.power)}${last ? `（前回 ${Math.round(last.angle)}°・${Math.round(last.power)}）` : ''}` : 'このわざは狙わない（もう一度押すと発動）';
+      this.powerText.setText(txt || 'POWER');
+      if (on && bs.isPlayerTurn && !bs.powerCharge) this.powerText.setText(`${txt}　← 戦場をなぞって角度、バーを押して溜め・離して放つ`);
+    }
+  }
+
   private drawAllySlots(g: Phaser.GameObjects.Graphics) {
     const b = this.bs.battle;
     for (const s of this.allySlots) {
@@ -824,7 +901,7 @@ export class HudScene extends Phaser.Scene {
   }
   /** 案内を始める（もう見た・リアルタイム・練習では出さない）。始めたら true */
   private startCoach(): boolean {
-    if (this.coachStep >= 0 || save.tutorial?.battle || this.bs.realtime || this.bs.config.mode !== 'vsAi') return false;
+    if (this.coachStep >= 0 || save.tutorial?.battle || this.bs.realtime || this.bs.battle.atb || this.bs.config.mode !== 'vsAi') return false;
     this.coachStep = 0;
     this.showCoach();
     return true;
@@ -1158,11 +1235,16 @@ export class HudScene extends Phaser.Scene {
     if (this.bs.jumpMode && this.bs.canJump) this.padAction = 'jump';
     else if (this.bs.hookMode && this.bs.canHook) this.padAction = 'hook';
     if (this.padAction) this.bs.frameTarget();
-    else {
+    else if (this.bs.fortressAim) {
+      // セミリアルタイム：なぞった指の方へ角度を合わせるだけ（放つのは POWER バー）
+      this.aimDrag = this.bs.aimable;
+    } else {
       this.padAction = null;
       this.bs.drawStart(st.bx, st.by);
     }
   }
+  /** セミリアルタイム：戦場をなぞって角度を合わせている */
+  private aimDrag = false;
   /** 戦場の引きで狙っているもの（スキル以外） */
   private padAction: 'jump' | 'hook' | null = null;
   /** 戦場の今の引き：放つ向き（単位ベクトル）と長さ */
@@ -1183,6 +1265,11 @@ export class HudScene extends Phaser.Scene {
     if (st === this.jog && this.jogPending) {
       if (Math.hypot(p.x - st.ox, p.y - st.oy) < 12) return;
       this.beginPull();
+    }
+    if (st === this.jog && this.aimDrag) {
+      const wp = this.bs.cameras.main.getWorldPoint(raw.x, raw.y);
+      this.bs.aimToward(wp.x, wp.y);
+      return;
     }
     let dx = p.x - st.ox;
     let dy = p.y - st.oy;
@@ -1266,6 +1353,12 @@ export class HudScene extends Phaser.Scene {
       return;
     }
     if (st === this.pad && st.dir !== 0) this.bs.cmdMove(0);
+    if (st === this.jog && this.aimDrag) {
+      this.aimDrag = false;
+      if (!this.bs.powerCharge) this.bs.aiming = false;
+      Object.assign(st, newStick());
+      return;
+    }
     // 中心近くへ戻して離すと取り消し（BattleScene.drawEnd が短い引きを取り消す）
     if (st === this.jog && this.bs.draw) this.bs.drawEnd(true);
     if (st === this.jog) this.bs.hookAim = null;
@@ -1439,6 +1532,7 @@ export class HudScene extends Phaser.Scene {
     const g = this.dyn;
     g.clear();
     if (this.allySlots.length) this.drawAllySlots(g);
+    if (this.bs.fortressAim) this.drawPowerBar(g);
     // 体力（HP）
     for (const c of this.cards) {
       const t = c.tank;

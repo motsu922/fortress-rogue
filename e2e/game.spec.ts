@@ -595,6 +595,50 @@ test('リアルタイム戦闘：敵味方が同時に撃ち合い、わざは�
   expect(hk.cy).toBeLessThan(hk.uy);
 });
 
+test('セミリアルタイム：ゲージが満ちたキャラから動き、味方の番は時間が止まる。戦場をなぞって角度、POWERバーを押して溜め・離して放つ', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, battleMode: 'atb', battleModeChosen: true })));
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await toSelect(page);
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
+  await tapLogical(page, 1130, 682);
+  await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
+  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.atb)).toBe(true);
+  // 狙いの要るわざを持つ味方の番まで進める（狙わないわざのキャラは待機）
+  for (let i = 0; i < 12; i++) {
+    await page.waitForFunction(() => (window as unknown as { __battleScene: any }).__battleScene.isPlayerTurn, null, { timeout: 60_000 });
+    if (await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.aimable)) break;
+    await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.cmdEndTurn());
+  }
+  // 自分の番：時計は止まっている
+  const c0 = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.clock);
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.clock)).toBe(c0);
+  // 戦場をなぞる：キャラの右上（画面）へ指を動かすと、右向き・上向きの角度
+  const me = await page.evaluate(() => { const s = (window as unknown as { __battleScene: any }).__battleScene; const a = s.battle.active; const c = s.cameras.main; return { x: (a.x - c.worldView.x) * c.zoom, y: (a.y - c.worldView.y) * c.zoom }; });
+  const box = (await page.locator('#game canvas').boundingBox())!;
+  const sx = box.width / 1280;
+  await page.mouse.move(box.x + Math.min(1000, me.x + 160) * sx, box.y + Math.max(150, me.y - 60) * sx);
+  await page.mouse.down();
+  await page.mouse.move(box.x + Math.min(1000, me.x + 200) * sx, box.y + Math.max(120, me.y - 200) * sx, { steps: 8 });
+  await page.mouse.up();
+  const aim = await page.evaluate(() => { const a = (window as unknown as { __battleScene: any }).__battleScene.battle.active; return { angle: a.angle, facing: a.facing }; });
+  expect(aim.facing).toBe(1);
+  expect(aim.angle).toBeGreaterThan(20);
+  // POWER バーを押している間は溜まり、離すと放つ
+  await page.mouse.move(box.x + 300 * sx, box.y + 662 * sx);
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.active.power)).toBeGreaterThan(20);
+  await page.screenshot({ path: 'e2e/screenshots/atb.png' });
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.phase)).not.toBe('aiming');
+  // 前回の角度・強さが残る（次の番で印が出る）
+  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.lastAim.size)).toBe(1);
+  // 撃った後はゲージが溜まる間に時計が進む
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.clock), { timeout: 30_000 }).toBeGreaterThan(c0);
+});
+
 test('遠征：地図のマスを選ぶと戦闘、勝つとHPを持ったまま地図へ戻り、祝福を選べる。続きは保存される', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/?speed=3');

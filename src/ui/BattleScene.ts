@@ -489,6 +489,141 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  // ---------- セミリアルタイムの照準（DECISIONS 229）：角度は弧と矢印、強さは下の POWER バーを押して溜め、離して放つ ----------
+  /** 角度の弧＋POWER バーで狙う（セミリアルタイムのとき） */
+  get fortressAim(): boolean {
+    return this.battle.atb && !AUTO_PLAYER;
+  }
+  /** いまのわざが角度と強さで狙うものか（構え・斬撃・押すだけのわざは狙わない） */
+  get aimable(): boolean {
+    const a = this.battle.active;
+    if (!a || !this.isPlayerTurn) return false;
+    const w = this.battle.weaponFor(a, a.weaponId);
+    return !(w.guard || w.melee || w.instant || w.cast);
+  }
+  /** 前に放ったときの角度と強さ（キャラごと。弧とバーに印を出す） */
+  readonly lastAim = new Map<number, { angle: number; power: number; facing: 1 | -1 }>();
+  /** POWER を溜めている間（押した時刻） */
+  powerCharge: { t0: number } | null = null;
+  /** POWER が 0 → 最大まで溜まる秒数（最大で止まらず戻ってくる） */
+  static readonly POWER_FILL_SEC = 1.6;
+  /** 戦場を指でなぞる：キャラから指の方へ向きと角度を合わせる */
+  aimToward(wx: number, wy: number) {
+    const a = this.battle.active;
+    if (!a || !this.isPlayerTurn || !this.aimable) return;
+    const geo = barrelGeometry(a);
+    const dx = wx - a.x;
+    const dy = geo.muzzleY - wy;
+    if (Math.hypot(dx, dy) < 6) return;
+    const facing: 1 | -1 = Math.abs(dx) < 3 ? a.facing : dx > 0 ? 1 : -1;
+    const angle = Math.round(Phaser.Math.Clamp((Math.atan2(dy, Math.abs(dx)) * 180) / Math.PI, ANGLE_MIN, ANGLE_MAX));
+    if (facing !== a.facing) this.battle.apply({ type: 'face', facing });
+    if (angle !== a.angle) this.battle.apply({ type: 'aim', angle });
+    this.aiming = true;
+  }
+  /** 角度を少しずつ変える（弧の横の ▲▼・キー） */
+  aimNudge(d: number) {
+    const a = this.battle.active;
+    if (!a || !this.isPlayerTurn) return;
+    this.battle.apply({ type: 'aim', angle: Math.round(Phaser.Math.Clamp(a.angle + d, ANGLE_MIN, ANGLE_MAX)) });
+  }
+  /** POWER バーを押した：溜め始める */
+  powerHold() {
+    const a = this.battle.active;
+    if (!a || !this.isPlayerTurn || !this.aimable || !a.grounded || this.powerCharge) return;
+    this.cmdMove(0);
+    this.frameTarget();
+    this.powerCharge = { t0: this.time.now };
+    this.aiming = true;
+    this.battle.apply({ type: 'power', power: POWER_MIN });
+  }
+  /** 溜めている間の POWER（最大まで行ったら戻る） */
+  private updatePowerCharge() {
+    const c = this.powerCharge;
+    const a = this.battle.active;
+    if (!c) return;
+    if (!a || !this.isPlayerTurn) {
+      this.powerCharge = null;
+      audio.charge(null);
+      return;
+    }
+    const k = (this.time.now - c.t0) / 1000 / BattleScene.POWER_FILL_SEC;
+    const tri = k % 2 < 1 ? k % 2 : 2 - (k % 2);
+    const power = Math.round(POWER_MIN + (POWER_MAX - POWER_MIN) * tri);
+    if (power !== a.power) {
+      this.battle.apply({ type: 'power', power });
+      audio.charge(power);
+    }
+  }
+  /** POWER バーを離した：放つ */
+  powerRelease(fire = true) {
+    if (!this.powerCharge) return;
+    this.powerCharge = null;
+    this.aiming = false;
+    audio.charge(null);
+    const a = this.battle.active;
+    if (!fire || !a || !this.isPlayerTurn) return;
+    this.lastAim.set(a.id, { angle: a.angle, power: a.power, facing: a.facing });
+    this.applyAimAssist();
+    this.cmdFire();
+  }
+  /** 弧と矢印：キャラのまわりに角度の範囲、今の角度に矢印、前に放った角度に印 */
+  private drawAimArc(g: Phaser.GameObjects.Graphics, a: TankState) {
+    const px = 1 / this.cameras.main.zoom;
+    const geo = barrelGeometry(a);
+    const cx = a.x;
+    const cy = geo.muzzleY;
+    const r = Math.max(34, this.battle.defOf(a).hitbox.h * 0.9);
+    const f = a.facing;
+    const pt = (deg: number, rr: number) => {
+      const t = (deg * Math.PI) / 180;
+      return { x: cx + Math.cos(t) * rr * f, y: cy - Math.sin(t) * rr };
+    };
+    // 弧（下 -45° 〜 真上 90°）：外側の太い帯
+    const steps = 27;
+    for (let i = 0; i < steps; i++) {
+      const d0 = ANGLE_MIN + ((ANGLE_MAX - ANGLE_MIN) * i) / steps;
+      const d1 = ANGLE_MIN + ((ANGLE_MAX - ANGLE_MIN) * (i + 1)) / steps;
+      const p0 = pt(d0, r);
+      const p1 = pt(d1, r);
+      g.lineStyle(7 * px, 0x10141c, 0.45);
+      g.lineBetween(p0.x, p0.y, p1.x, p1.y);
+      g.lineStyle(3.5 * px, d0 >= 0 ? 0x9ad8ff : 0x7a8ab0, 0.75);
+      g.lineBetween(p0.x, p0.y, p1.x, p1.y);
+    }
+    // 15° ごとの刻み
+    for (let d = ANGLE_MIN; d <= ANGLE_MAX; d += 15) {
+      const p0 = pt(d, r - 4 * px * 2);
+      const p1 = pt(d, r + 4 * px * 2);
+      g.lineStyle((d === 0 || d === 45 ? 2.5 : 1.5) * px, 0xffffff, 0.7);
+      g.lineBetween(p0.x, p0.y, p1.x, p1.y);
+    }
+    // 前に放った角度（同じ向きのときだけ）
+    const last = this.lastAim.get(a.id);
+    if (last && last.facing === f) {
+      const p0 = pt(last.angle, r - 6 * px * 2);
+      const p1 = pt(last.angle, r + 8 * px * 2);
+      g.lineStyle(3 * px, 0xffd34a, 0.8);
+      g.lineBetween(p0.x, p0.y, p1.x, p1.y);
+    }
+    // 今の角度：中心から弧の外まで伸びる矢印
+    const tip = pt(a.angle, r + 14 * px * 2);
+    const base = pt(a.angle, 10 * px * 2);
+    const t = (a.angle * Math.PI) / 180;
+    const ux = Math.cos(t) * f;
+    const uy = -Math.sin(t);
+    const hw = 6 * px * 2;
+    const hl = 10 * px * 2;
+    g.lineStyle(7 * px, 0x10141c, 0.6);
+    g.lineBetween(base.x, base.y, tip.x - ux * hl * 0.5, tip.y - uy * hl * 0.5);
+    g.lineStyle(4 * px, 0xffe27a, 1);
+    g.lineBetween(base.x, base.y, tip.x - ux * hl * 0.5, tip.y - uy * hl * 0.5);
+    g.fillStyle(0x10141c, 0.6);
+    g.fillTriangle(tip.x + ux * 2 * px, tip.y + uy * 2 * px, tip.x - ux * hl - uy * (hw + px), tip.y - uy * hl + ux * (hw + px), tip.x - ux * hl + uy * (hw + px), tip.y - uy * hl - ux * (hw + px));
+    g.fillStyle(0xffe27a, 1);
+    g.fillTriangle(tip.x, tip.y, tip.x - ux * hl - uy * hw, tip.y - uy * hl + ux * hw, tip.x - ux * hl + uy * hw, tip.y - uy * hl - ux * hw);
+  }
+
   /** 引っぱり始める前の狙い（取り消したら元に戻す） */
   private aimBefore: { angle: number; power: number; facing: 1 | -1 } | null = null;
 
@@ -562,11 +697,13 @@ export class BattleScene extends Phaser.Scene {
     return best.dmg > 0 ? 'hit' : bestAngle !== a.angle ? 'near' : 'none';
   }
 
-  /** 「放つ」ボタン・Spaceキー：今の狙いのまま放つ */
+  /** 「放つ」ボタン・Spaceキー：今の狙いのまま放つ（セミリアルタイムは押している間 POWER を溜め、離すと放つ） */
   firePress() {
+    if (this.fortressAim) return void this.powerHold();
     this.cmdFire();
   }
   fireRelease() {
+    if (this.powerCharge) return this.powerRelease();
     // リアルタイムの構え（Space を押している間だけ構える）
     this.guardRelease();
   }
@@ -1028,6 +1165,7 @@ export class BattleScene extends Phaser.Scene {
     this.updateFxSprites(realDt);
     this.syncProjectiles();
     this.trackShots();
+    this.updatePowerCharge();
     this.drawGuide();
     this.effects.update(realDt);
     this.updateCamera(realDt);
@@ -1295,6 +1433,7 @@ export class BattleScene extends Phaser.Scene {
       }
       return;
     }
+    if (this.fortressAim && this.aimable) this.drawAimArc(g, a);
     const geo = barrelGeometry(a);
     const sw = this.battle.weaponFor(a, a.weaponId);
     // 跳躍は自分が飛ぶ軌跡なので着地点まで全部見せる
