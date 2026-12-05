@@ -3,7 +3,7 @@
 今のBGM（public/audio/bgm_*.mp3 の8曲）を、ゲームの雰囲気に合わせて作り直すためのプロンプト。
 Suno（v4 以降）を想定。
 
-**組み込み済み（DECISIONS 204）**：adventure・kingdom・heroes・grass・desert・castle・arena・summon・win・lose。**まだ**：forest（黄昏の高原）・sky（浮遊島の遺跡）・lair（魔物の巣）。他の音楽生成AIでも、「スタイル」の英文をそのまま説明文として使える。
+**組み込み済み**：adventure・kingdom・heroes・grass・desert・castle・arena・summon・win・lose（DECISIONS 204）、forest・sky・lair（DECISIONS 222）。全曲そろった。他の音楽生成AIでも、「スタイル」の英文をそのまま説明文として使える。
 
 ## ゲームの雰囲気（曲作りの前提）
 

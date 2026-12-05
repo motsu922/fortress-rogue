@@ -11,8 +11,8 @@ describe('戦闘のBGM', () => {
       expect(existsSync(`public/${bgmUrl(id)}`), id).toBe(true);
     }
     expect(bgmForStage('meadow', true)).toBe('arena');
-    // 5曲とも使われている
-    expect(new Set([...STAGES, BOSS_STAGE].map((s) => bgmForStage(s.id))).size).toBe(5);
+    // ステージの6曲（草原・渓谷・高原・砦・浮遊島・魔物の巣）とも使われている（ボスは上の arena）
+    expect(new Set([...STAGES, BOSS_STAGE].map((s) => bgmForStage(s.id))).size).toBe(6);
   });
 
   it('ループの長さ（元の WAV のサンプル数）が WAV と一致する', () => {

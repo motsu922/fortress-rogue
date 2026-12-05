@@ -5,7 +5,7 @@
  * MP3 は先頭に少し無音が足されるので、ループの位置は「元の WAV の長さ（samples）」と
  * 「元の WAV で音が始まる位置（lead）」から合わせる（デコード後に最初に音が出る所を探す）。
  */
-export type BgmId = 'grass' | 'forest' | 'desert' | 'castle' | 'arena' | 'adventure' | 'kingdom' | 'heroes' | 'summon' | 'win' | 'lose';
+export type BgmId = 'grass' | 'forest' | 'sky' | 'lair' | 'desert' | 'castle' | 'arena' | 'adventure' | 'kingdom' | 'heroes' | 'summon' | 'win' | 'lose';
 
 export interface BgmDef {
   id: BgmId;
@@ -35,8 +35,10 @@ export const BGM: Record<BgmId, BgmDef> = {
   summon: { id: 'summon', name: '召喚', start: 1588224, samples: 3384442, rate: 44100, lead: 126, vol: 0.78 },
   win: { id: 'win', name: '勝利', samples: 308700, rate: 44100, lead: 1, vol: 1.3, once: true },
   lose: { id: 'lose', name: '敗北', samples: 286650, rate: 44100, lead: 0, vol: 1.6, once: true },
-  // 第1版のまま（黄昏の高原の新しい曲が届くまで）
-  forest: { id: 'forest', name: '森', samples: 1221231, rate: 22050, lead: 5 },
+  // 第3版（DECISIONS 222）：黄昏の高原・浮遊島の遺跡・魔物の巣
+  forest: { id: 'forest', name: '黄昏の高原', start: 3353600, samples: 2838330, rate: 44100, lead: 10, vol: 0.86 },
+  sky: { id: 'sky', name: '浮遊島の遺跡', start: 703488, samples: 6166810, rate: 44100, lead: 8785, vol: 0.81 },
+  lair: { id: 'lair', name: '魔物の巣', start: 568320, samples: 3041690, rate: 44100, lead: 5, vol: 0.86 },
 };
 
 /** タイトル・地図・結果の曲（戦闘から戻るたびに次の曲へ。鳴っている間は画面が替わっても続ける） */
@@ -50,10 +52,10 @@ const BY_STAGE: Record<string, BgmId> = {
   highland: 'forest',
   canyon: 'desert',
   bridge: 'desert',
-  sky: 'arena',
+  sky: 'sky',
   fortress: 'castle',
   terraces: 'castle',
-  lair: 'arena',
+  lair: 'lair',
 };
 
 /** その戦闘の曲（ボス戦は闘技場） */
