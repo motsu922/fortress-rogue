@@ -33,7 +33,7 @@ import { effectSheet, projectileImage } from '../rendering/spriteSheets';
 import { TankView } from '../rendering/tankView';
 import { Material } from '../terrain/terrain';
 import { AiController } from './aiController';
-import { services } from './services';
+import { services, uiOffset } from './services';
 import type { BattleConfig } from './services';
 import { settings } from './settings';
 
@@ -249,8 +249,8 @@ export class BattleScene extends Phaser.Scene {
 
     const cam = this.cameras.main;
     cam.setZoom(2);
-    // 右端は少し先まで見られるように（狙うとき右端の敵を、右のスキルパッドと指より左へ映せるよう）
-    const rightRoom = (1280 - BattleScene.AIM_SAFE.x1) / 0.8;
+    // 右端は少し先まで見られるように（右のスキルパッドの輪の分）
+    const rightRoom = 420 / 0.8;
     // 下は地形の下端より少し先まで（狙うときキャラを画面の下寄りに映せるよう）
     cam.setBounds(-60, -260, this.battle.terrain.width + 120 + rightRoom, this.battle.terrain.height + 460);
     cam.setRoundPixels(true);
@@ -662,11 +662,14 @@ export class BattleScene extends Phaser.Scene {
     if (!tg) return;
     // 指とスキルパッド（右の大きな輪）・上の帯・下のわざの札にかからない「見える所」に2体を収める。
     // 狙っている間、指は右のパッドの上にあるので、敵はその左に映す
-    const SAFE = BattleScene.AIM_SAFE;
-    const minX = Math.min(a.x, tg.x) - 40;
-    const maxX = Math.max(a.x, tg.x) + 40;
-    const minY = Math.min(a.y, tg.y) - 70;
-    const maxY = Math.max(a.y, tg.y) + 20;
+    // 画面の横いっぱい（横長の画面では広がった分も）を使う。右のスキルパッドの輪は半透明なので、その下の敵も見える
+    const ox = uiOffset(this).x;
+    const SAFE = { ...BattleScene.AIM_SAFE, x0: BattleScene.AIM_SAFE.x0 - ox, x1: BattleScene.AIM_SAFE.x1 + ox };
+    // 2体が入る最低限の範囲（左右は体の幅＋少し、上は頭の上の HP の帯まで、下は足もと）。余白を取りすぎると引きすぎる
+    const minX = Math.min(a.x, tg.x) - 28;
+    const maxX = Math.max(a.x, tg.x) + 28;
+    const minY = Math.min(a.y, tg.y) - 62;
+    const maxY = Math.max(a.y, tg.y) + 12;
     const fit = Math.min((SAFE.x1 - SAFE.x0) / (maxX - minX), (SAFE.y1 - SAFE.y0) / (maxY - minY), this.userZoom);
     // 近ければ寄りすぎず（プレイヤーの拡大率まで）、遠ければ 0.8 倍まで引く
     const z = Math.max(Math.min(0.8, this.userZoom), fit);
@@ -684,8 +687,8 @@ export class BattleScene extends Phaser.Scene {
     // centerCamera は上下の帯の差の分だけ中心をずらすので、その分を引いておく
     this.lookAt(wx + (640 - sx) / z, wy - (HUD_BOTTOM - HUD_TOP) / 2 / z);
   }
-  /** 狙っている間に敵を映す画面の範囲（右のスキルパッドと指・上の帯・下の札を避ける） */
-  static readonly AIM_SAFE = { x0: 60, x1: 860, y0: 110, y1: 570 };
+  /** 狙うときに2体を映す画面の範囲（上の帯・下の札を避ける。1280×720 の枠での位置） */
+  static readonly AIM_SAFE = { x0: 40, x1: 1240, y0: 100, y1: 575 };
 
   /** いちばん近い（見えている）敵 */
   private nearestFoe(a: TankState): TankState | null {
