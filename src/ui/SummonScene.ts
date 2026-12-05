@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import type { BackgroundThemeId } from '../data/stages';
 import { summonSky } from '../data/summon';
+import { BG_ART, GROUND_TILE, groundUrl } from '../data/backgroundArt';
 import { PILOTS } from '../data/pilots';
 import type { PilotId } from '../data/pilots';
 import { TANKS } from '../data/tanks';
@@ -198,6 +199,8 @@ export class SummonScene extends Phaser.Scene {
   // ---------- 戦場 ----------
   private drawGround() {
     const g = this.add.graphics().setDepth(5);
+    // 生成した絵の地面（戦闘と同じ土・草の絵）が届けば、上に重ねて描く（DECISIONS 241）
+    this.paintedGround(g);
     // 土と草（左右に少し起伏）
     g.fillStyle(0x4a2e1c, 1);
     g.beginPath();
@@ -216,6 +219,41 @@ export class SummonScene extends Phaser.Scene {
     g.beginPath();
     for (let x = -640; x <= 1920; x += 40) (x === -640 ? g.moveTo(x, GROUND + 3 + Math.sin(x / 140) * 6) : g.lineTo(x, GROUND + 3 + Math.sin(x / 140) * 6));
     g.strokePath();
+  }
+
+  /** 空の絵の元になったテーマの地面の絵で、草の帯と土を敷く（読み込めるまでは線で描いた地面） */
+  private paintedGround(fallback: Phaser.GameObjects.Graphics) {
+    const src = BG_ART[this.sky]?.from ?? this.sky;
+    const art = BG_ART[src]?.ground;
+    if (!art) return;
+    const key = `summon_ground_${src}`;
+    const build = () => {
+      if (!this.sys.isActive() || !this.textures.exists(key)) return;
+      const img = this.textures.get(key).getSourceImage() as HTMLImageElement;
+      const T = GROUND_TILE;
+      const sub = (name: string, sx: number, w: number, h: number) => {
+        const k = `${key}_${name}`;
+        if (!this.textures.exists(k)) {
+          const cv = this.textures.createCanvas(k, w, h)!;
+          cv.context.imageSmoothingEnabled = false;
+          cv.context.drawImage(img, sx, 0, w, h, 0, 0, w, h);
+          cv.refresh();
+        }
+        return k;
+      };
+      // 絵の並び：土・岩・木・草の帯（草の帯は上に葉先 grassTop 行ぶん高い）
+      const dirt = sub('dirt', 0, T, T);
+      const grass = sub('grass', T * 3, T, img.height);
+      const S = 2;
+      const top = GROUND + 6 - art.grassTop * S;
+      this.add.tileSprite(-640, top + img.height * S - 2, 2560, 1440, dirt).setOrigin(0, 0).setTileScale(S).setDepth(5.1);
+      this.add.tileSprite(-640, top, 2560, img.height * S, grass).setOrigin(0, 0).setTileScale(S).setDepth(5.2);
+      fallback.setVisible(false);
+    };
+    if (this.textures.exists(key)) return build();
+    this.load.image(key, groundUrl(src));
+    this.load.once(Phaser.Loader.Events.COMPLETE, build);
+    this.load.start();
   }
 
   /** 宝箱（SSR は金と宝石の豪華な箱）。画像があれば4コマ（閉じる→少し開く→全開→開いたまま） */

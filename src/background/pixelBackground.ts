@@ -1,5 +1,6 @@
 import type { BackgroundThemeId } from '../data/stages';
 import { BG_ART, bgLayerUrl } from '../data/backgroundArt';
+import type { BackgroundArt } from '../data/backgroundArt';
 import { loadImage } from '../rendering/artLoader';
 import { Shape } from '../rendering/pixelArt';
 
@@ -489,15 +490,40 @@ function buildTheme(id: BackgroundThemeId): Built {
  * 生成した絵の背景（DECISIONS 197）：遠景（空まで塗りつぶし）と中景（透明）の2枚を、下端をそろえて重ねる。
  * プログラムの近景の丘は重ねない（浮島の空に黒い丘が出て合わない。中景の絵が下端まであるので要らない）。
  */
-function buildFromImages(far: HTMLImageElement, mid: HTMLImageElement | null): Built {
+function buildFromImages(far: HTMLImageElement, mid: HTMLImageElement | null, art?: BackgroundArt): Built {
   const toCv = (img: HTMLImageElement) => {
     const cv = document.createElement('canvas');
     cv.width = img.width;
     cv.height = img.height;
-    cv.getContext('2d')!.drawImage(img, 0, 0);
+    const c = cv.getContext('2d')!;
+    c.drawImage(img, 0, 0);
+    // 借りた絵の色味（透明な所は塗らない）
+    if (art?.grade) {
+      c.globalCompositeOperation = art.grade.op;
+      c.globalAlpha = art.grade.alpha;
+      c.fillStyle = art.grade.color;
+      c.fillRect(0, 0, cv.width, cv.height);
+      c.globalCompositeOperation = 'destination-in';
+      c.globalAlpha = 1;
+      c.drawImage(img, 0, 0);
+      c.globalCompositeOperation = 'source-over';
+    }
     return cv;
   };
   const farCv = toCv(far);
+  // 満天の星：遠景の上の方に、決まった並びで星を打つ（明るさ3段）
+  if (art?.stars) {
+    const c = farCv.getContext('2d')!;
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < (farCv.width * farCv.height) / 900; i++) {
+      const x = Math.floor(rnd() * farCv.width);
+      const y = Math.floor(rnd() * rnd() * farCv.height * 0.7);
+      const b = rnd();
+      c.fillStyle = b > 0.92 ? '#fffbe0' : b > 0.6 ? 'rgba(220,230,255,0.85)' : 'rgba(180,190,255,0.5)';
+      c.fillRect(x, y, b > 0.92 ? 2 : 1, b > 0.92 ? 2 : 1);
+    }
+  }
   // 空：遠景の上端の色で塗る（遠景が画面より低いときの隙間うめ）
   const sky = document.createElement('canvas');
   sky.width = 4;
@@ -570,10 +596,12 @@ export class PixelBackground implements Backdrop {
       b = buildTheme(id);
       this.cache.set(id, b);
       // 生成した絵が届いているテーマは、読み込めたら差し替える（それまではプログラムの絵）
-      if (BG_ART[id]?.layers) {
-        void Promise.all([loadImage(bgLayerUrl(id, 'far')), loadImage(bgLayerUrl(id, 'mid'))]).then(([far, mid]) => {
+      const meta = BG_ART[id];
+      if (meta?.layers) {
+        const src = meta.from ?? id;
+        void Promise.all([loadImage(bgLayerUrl(src, 'far')), loadImage(bgLayerUrl(src, 'mid'))]).then(([far, mid]) => {
           if (!far) return;
-          const art = buildFromImages(far, mid);
+          const art = buildFromImages(far, mid, meta);
           this.cache.set(id, art);
           if (this.theme === id) this.built = art;
         });
