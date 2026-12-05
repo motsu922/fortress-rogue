@@ -35,10 +35,10 @@ const MINI_H = 80;
 /** 画面上のスティックの受け付け範囲（戦場の左下＝歩く、右下＝視点） */
 const PAD_ZONE = { x: 0, y: 310, w: 460, h: 276 };
 /** わざのボタン：右端に縦に並べる（左の親指で歩き、右の親指でわざを選んで引く）（DECISIONS 216・217）。中心x・幅・上端・下端・間 */
-const SKILL_COL = { x: 1212, w: 124, y0: 150, y1: 584, gap: 8 };
+const SKILL_COL = { x: 1204, w: 148, y0: 172, y1: 586, gap: 6 };
 /** わざのボタン i 番目（n 個中）の中心と高さ */
 function skillSlot(i: number, n: number) {
-  const h = Math.min(112, (SKILL_COL.y1 - SKILL_COL.y0 - (n - 1) * SKILL_COL.gap) / n);
+  const h = Math.min(140, (SKILL_COL.y1 - SKILL_COL.y0 - (n - 1) * SKILL_COL.gap) / n);
   const top = SKILL_COL.y1 - n * h - (n - 1) * SKILL_COL.gap;
   return { x: SKILL_COL.x, y: top + i * (h + SKILL_COL.gap) + h / 2, w: SKILL_COL.w, h };
 }
@@ -360,11 +360,7 @@ export class HudScene extends Phaser.Scene {
     // メニュー・視点・練習モード
     new NeonButton(this, 436, 34, { w: 60, h: 56, label: '≡', size: 26, accent: COLORS.dim, onPress: () => this.togglePause() }).setName('menu');
     new NeonButton(this, 506, 34, { w: 72, h: 56, label: '視点', size: 17, accent: COLORS.dim, onPress: () => this.bs.toggleZoom() }).setName('zoom');
-    // 拡大率の微調整（地図の下）。ピンチ・Ctrl+ホイール・－／＝キーでも
-    new NeonButton(this, 1180, 200, { w: 58, h: 54, label: '－', size: 28, accent: COLORS.dim, repeat: true, onPress: () => this.bs.zoomBy(-0.25) }).setName('zoom-out');
-    new NeonButton(this, 1242, 200, { w: 58, h: 54, label: '＋', size: 28, accent: COLORS.dim, repeat: true, onPress: () => this.bs.zoomBy(0.25) }).setName('zoom-in');
-    drawPill(this.g, 1112, 200, 76, 34);
-    this.zoomText = textJP(this, 1136, 200, '', 15, COLORS.text).setOrigin(1, 0.5).setStroke('#1a0e06', 4);
+    // 拡大率は左のバー・ピンチ・Ctrl+ホイール・－／＝キーで（地図の下の －／＋ ボタンは、わざのボタンを大きくするため外した）（DECISIONS 218）
     // 拡大率のつまみ（左）：狙って引いている間も、もう片方の指で左右にすべらせて拡大率を変えられる
     this.zoomBarG = this.add.graphics().setDepth(19);
     this.zoomBarText = textJP(this, 0, ZOOM_BAR.y - 34, '', 14, COLORS.yellow).setOrigin(0.5, 0.5).setDepth(19).setStroke('#1a0e06', 4).setVisible(false);
@@ -1008,7 +1004,6 @@ export class HudScene extends Phaser.Scene {
     this.pauseLayer = m.root;
   }
 
-  private zoomText!: Phaser.GameObjects.Text;
   private zoomBarG!: Phaser.GameObjects.Graphics;
   private zoomBarText!: Phaser.GameObjects.Text;
   /** つまみを動かしている指（-1＝触れていない） */
@@ -1401,7 +1396,6 @@ export class HudScene extends Phaser.Scene {
     this.updateJog(Math.min(50, deltaMs) / 1000);
     this.drawSticks();
     this.drawCancelZone(this.padG);
-    this.zoomText.setText(`×${this.bs.zoomLevel.toFixed(2)}`);
     this.drawZoomBar();
     const dt = Math.min(50, deltaMs) / 1000;
     this.updateHeads(dt);
