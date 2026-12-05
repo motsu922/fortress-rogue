@@ -2040,9 +2040,9 @@ export class BattleScene extends Phaser.Scene {
         const t = this.tank(e.unitId);
         const color = 0x7affc8;
         const tier = this.battle.defOf(t).rarity;
-        // カットイン（全員。発動したキャラの頭上に小さく。HUD が描く）
+        // カットイン（全員。レアリティが高いほど豪華。HUD が描く。DECISIONS 242）
         this.events.emit('linkCutin', { unitId: e.unitId, name: e.name, count: e.count, tier });
-        // 「連鎖！」の文字は頭上の小さなカットインが出すので、ここでは出さない（DECISIONS 212）
+        this.popup({ x: t.x, y: t.y - 60, text: e.count > 1 ? `連鎖×${e.count}！` : '連鎖！', color: LINK_TIER_COLOR[tier], big: e.count > 1 });
         const h = this.battle.defOf(t).hitbox.h;
         if (effectSheet('link')) this.playFx('link', t.x, t.y - h / 2, e.count > 1 ? 74 : 58);
         else this.effects.splitBurst(t.x, t.y - 14, color);

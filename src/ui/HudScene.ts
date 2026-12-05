@@ -212,7 +212,6 @@ export class HudScene extends Phaser.Scene {
     this.skillInfo = null;
     this.coachBox = null;
     this.cutin = null;
-    this.heads = [];
     const b = this.bs.battle;
     // フィールド：自分の番は、どこでも引っぱって離すと放つ（触れた所が引きの中心）。短く触れるとターゲット指定。
     // 視点は2本指でずらす（ピンチで拡大率）。自分が動けない間（敵の番など）は1本指のスワイプで視点
@@ -1736,7 +1735,6 @@ export class HudScene extends Phaser.Scene {
     this.drawCancelZone(this.padG);
     this.drawZoomBar();
     const dt = Math.min(50, deltaMs) / 1000;
-    this.updateHeads(dt);
     const g = this.dyn;
     g.clear();
     if (this.allySlots.length) this.drawAllySlots(g);
@@ -2071,74 +2069,11 @@ export class HudScene extends Phaser.Scene {
     for (let i = n; i < this.offscreen.length; i++) this.offscreen[i].setVisible(false);
   }
 
-  // ── 頭上の小さなカットイン（DECISIONS 212）：顔・段階・名前。キャラを追いかけ、少し見せて消える ──
-  private heads: { o: Phaser.GameObjects.Container; unitId: number; age: number; life: number; h: number }[] = [];
-  private headCutin(e: { unitId: number; name: string; count: number; tier: LinkTier; awaken?: boolean; label?: string }) {
-    const b = this.bs.battle;
-    const t = b.tanks[e.unitId];
-    const def = b.defOf(t);
-    const col = LINK_TIER_COLOR[e.tier];
-    // 同じキャラの古い札は消す
-    for (const h of this.heads.filter((q) => q.unitId === e.unitId)) h.o.destroy(true);
-    this.heads = this.heads.filter((q) => q.unitId !== e.unitId && q.o.active);
-    const o = this.add.container(0, 0).setDepth(30).setName('link-head');
-    const label = `${e.label ?? (e.awaken ? '覚醒' : '連鎖・' + LINK_TIER_NAME[e.tier])}${e.count > 1 ? `×${e.count}` : ''}`;
-    const top = textJP(this, 0, 0, label, 13, col).setStroke('#0c0812', 3);
-    const name = textJP(this, 0, 16, e.name, 18, 0xffffff).setStroke('#0c0812', 4);
-    const face = 40;
-    const tw = Math.max(top.width, name.width);
-    const W = face + 14 + tw + 12;
-    const H = 46;
-    const g = this.add.graphics();
-    g.fillStyle(0x0c0812, 0.88);
-    g.fillRoundedRect(-W / 2, -H, W, H, 8);
-    g.lineStyle(e.tier === 'SSR' ? 3 : 2, col, 1);
-    g.strokeRoundedRect(-W / 2, -H, W, H, 8);
-    // 下向きの小さな三角（キャラを指す）
-    g.fillStyle(col, 1);
-    g.fillTriangle(-6, 0, 6, 0, 0, 7);
-    o.add(g);
-    const fc = this.add.container(0, 0);
-    o.add(fc);
-    if (hasPortrait(def.id)) portraitInBox(this, fc, def.id, -W / 2 + 4, -H + 3, face, H - 6, { focusY: 0.02 });
-    else {
-      const img = unitImage(this, -W / 2 + 4 + face / 2, -4, def.id, 0, 1.2 * PORTRAIT_SCALE).setOrigin(0.5, 1);
-      fitIcon(img, face, H - 8);
-      fc.add(img);
-    }
-    top.setPosition(-W / 2 + face + 10, -H + 4);
-    name.setPosition(-W / 2 + face + 10, -H + 19);
-    o.add([top, name]);
-    o.setScale(0.4).setAlpha(0);
-    this.tweens.add({ targets: o, scale: 1, alpha: 1, duration: 160, ease: 'Back.out' });
-    const life = e.tier === 'SSR' ? 1.9 : e.tier === 'SR' ? 1.5 : 1.2;
-    this.heads.push({ o, unitId: e.unitId, age: 0, life, h: def.hitbox.h });
-    this.updateHeads(0);
-  }
-  private updateHeads(dt: number) {
-    const b = this.bs.battle;
-    for (let i = this.heads.length - 1; i >= 0; i--) {
-      const h = this.heads[i];
-      h.age += dt;
-      const t = b.tanks[h.unitId];
-      if (!h.o.active || h.age >= h.life || !t) {
-        h.o.destroy(true);
-        this.heads.splice(i, 1);
-        continue;
-      }
-      const s = this.worldToScreen(t.x, t.y - h.h - 18);
-      h.o.setPosition(Phaser.Math.Clamp(s.x, 120, 1160), Phaser.Math.Clamp(s.y - Math.min(1, h.age / 0.2) * 8, TOP_H + 56, PANEL_Y - 10));
-      if (h.age > h.life - 0.3) h.o.setAlpha((h.life - h.age) / 0.3);
-    }
-  }
-
-  // ── 連鎖のカットイン（DECISIONS 157）：全員。R＝細い帯、SR＝太い帯と流れる線、SSR＝画面を暗くして金の帯・光の筋 ──
   private cutin: Phaser.GameObjects.Container | null = null;
   linkCutin(e: { unitId: number; name: string; count: number; tier: LinkTier; awaken?: boolean; desc?: string; label?: string }) {
     const t = this.bs.battle.tanks[e.unitId];
     if (!t) return;
-    // 連鎖は発動したキャラの頭上に小さく（画面いっぱいの帯は出さない）。リアルタイムでは覚醒・固有スキルも頭上に（DECISIONS 212）
-    if (this.bs.realtime || (!e.awaken && !e.label)) return this.headCutin(e);
+    // 連鎖・覚醒・固有スキルとも画面いっぱいの帯で見せる（頭上の小さな札から元に戻した。DECISIONS 242）
     const def = this.bs.battle.defOf(t);
     this.cutin?.destroy(true);
     const tier = e.tier;
