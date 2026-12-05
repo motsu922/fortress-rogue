@@ -23,6 +23,8 @@ export interface Projectile {
   t: number;
   prevVy: number;
   warhead: WarheadDef;
+  /** 連射：撃つまでの待ち（秒）。待っている間は銃口に止まったまま、見えない */
+  hold?: number;
   /** 赤星で進化したわざ（無ければ WEAPONS[weaponId]） */
   weapon?: WeaponDef;
   alive: boolean;
@@ -198,6 +200,10 @@ function assistToward(p: Projectile, env: PhysicsEnv, team: number | undefined, 
  * 1ステップの移動線分を COLLISION_SUBSTEP 以下に分割して判定するため、高速弾でもすり抜けない。
  */
 export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv, dt: number): Collision | null {
+  if (p.hold !== undefined && p.hold > 0) {
+    p.hold -= dt;
+    return null;
+  }
   const { ax, ay } = accelerationOf(weapon, env.wind, p.windScale ?? 1);
   p.prevVy = p.vy;
   p.vx += ax * dt;

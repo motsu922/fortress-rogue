@@ -84,7 +84,7 @@ export class BattleScene extends Phaser.Scene {
   private kegViews = new Map<number, Phaser.GameObjects.Graphics>();
   /** からくり砲台（DECISIONS 195）：本体と、HPの帯 */
   private turretViews = new Map<number, { body: Phaser.GameObjects.Container; bar: Phaser.GameObjects.Graphics; maxHp: number }>();
-  private projViews = new Map<number, { core: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; lx: number; ly: number; look?: string }>();
+  private projViews = new Map<number, { core: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; lx: number; ly: number; look?: string; held?: boolean }>();
   /** クリティカル／撃破時のズーム演出 */
   cinematic: { x: number; y: number; until: number; zoom: number } | null = null;
   private slowSpeed = 0.3;
@@ -1216,6 +1216,23 @@ export class BattleScene extends Phaser.Scene {
           v.glow.setScale(1.4).setTint(0xff6a20);
         }
         this.projViews.set(p.id, v);
+      }
+      // 連射の2発目以降：撃つまでは見せない（DECISIONS 238）
+      const held = (p.hold ?? 0) > 0;
+      v.core.setVisible(!held);
+      v.glow.setVisible(!held);
+      if (held) {
+        v.lx = p.x;
+        v.ly = p.y;
+        v.held = true;
+        continue;
+      }
+      if (v.held) {
+        // 連射の次の1発を放った：音と小さな火花
+        v.held = false;
+        const sd = this.battle.defOf(this.battle.tanks[p.ownerId]);
+        audio.shot(0, shotSfx(sd.projectile, sd.chassis));
+        this.effects.muzzleFlash(p.x, p.y, Math.atan2(p.vy, p.vx), w.fx.color, 40);
       }
       v.core.setPosition(p.x, p.y);
       if (w.id === 'meteor') {

@@ -1,3 +1,4 @@
+import { styledWeapons } from '../data/basicStyles';
 import { computeHit } from '../combat/damage';
 import type { HitResult } from '../combat/damage';
 import { effectiveTankDef } from '../combat/loadout';
@@ -183,6 +184,8 @@ export class Battle {
   readonly skillLv: Partial<Record<WeaponId, number>>[] = [];
   /** 赤星で進化したわざ（個体ごと。data/evolutions.ts） */
   readonly evoW: Partial<Record<WeaponId, WeaponDef>>[] = [];
+  /** 実際に使うわざ（進化の上に、通常攻撃の型を重ねたもの。DECISIONS 238） */
+  readonly unitW: Partial<Record<WeaponId, WeaponDef>>[] = [];
   /** 赤星ボーナスの倍率（個体ごと） */
   readonly starMult: number[] = [];
   projectiles: Projectile[] = [];
@@ -243,7 +246,9 @@ export class Battle {
       const def = u.level && u.level > 1 ? { ...blessed, maxHp: Math.round(blessed.maxHp * (1 + LEVEL_HP * (u.level - 1))) } : blessed;
       this.skillLv.push(u.skillLevels ?? {});
       this.starMult.push(redStarSkillMult(u.stars ?? 0));
-      this.evoW.push(evolvedWeapons(def, u.stars ?? 0));
+      const evo = evolvedWeapons(def, u.stars ?? 0);
+      this.evoW.push(evo);
+      this.unitW.push(styledWeapons(def.id, def.weapons, evo, WEAPONS));
       this.defs.push(def);
       let x = auto ? autoXs[i] : (this.stage.spawns[i] ?? (W * (i + 1)) / (setup.units.length + 1));
       if (!auto) x += this.rng.int(-16, 16);
@@ -380,7 +385,7 @@ export class Battle {
   }
   /** 個体のわざの定義（赤星で進化していれば進化後） */
   weaponFor(t: TankState, id: WeaponId): WeaponDef {
-    return this.evoW[t.id]?.[id] ?? WEAPONS[id];
+    return this.unitW[t.id]?.[id] ?? WEAPONS[id];
   }
   /** わざの進化の段階（無ければ null） */
   evoTier(t: TankState, id: WeaponId): 'kai' | 'shin' | null {

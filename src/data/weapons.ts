@@ -139,7 +139,17 @@ export interface WeaponDef {
   /** 近接（剣士）：目の前（reach px）の敵を斬る。スタミナ stamina を使い、cooldown 秒おきに振れる */
   melee?: { damage: number; reach: number; stamina: number; cooldown: number; backstab?: number };
   /** 一斉射：同時に撃つ弾数と、2発目以降の角度・パワーのずれ */
-  volley?: { count: number; angleStep: number; powerStep: number };
+  volley?: {
+    count: number;
+    angleStep: number;
+    powerStep: number;
+    /** 連射：2発目以降を何秒ずつ遅らせて撃つか（無ければ同時） */
+    gap?: number;
+    /** 角度のずれを基準の角度の左右に振り分ける（散弾の扇） */
+    centered?: boolean;
+    /** 散弾：粒ごとに強さを ±この幅で決まった順にずらす */
+    powerJitter?: number;
+  };
   fx: WeaponFx;
 }
 

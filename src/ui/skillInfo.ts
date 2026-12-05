@@ -31,7 +31,7 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     // 戦闘側（Battle.guardingFactor）と同じ式
     out.push(`受けるダメージ ×${Math.max(0.3, w.guard.mult - 0.05 * (o.lv - 1)).toFixed(2)}`, '手番は終わらない');
   } else {
-    if (wh.damage > 0) out.push(`威力 ${Math.round(wh.damage * fp * sp)}`);
+    if (wh.damage > 0) out.push(`威力 ${Math.round(wh.damage * fp * sp)}${(w.volley?.count ?? 1) > 1 ? `×${w.volley!.count}発` : ''}`);
     if (wh.blastRadius > 0) out.push(`範囲 ${wh.blastRadius}`);
     if (wh.heal) out.push(`回復 ${Math.round(wh.heal.amount * sp)}`);
     if (wh.buff) out.push(`攻撃 ×${(1 + (wh.buff.attack - 1) * sp).toFixed(2)}（${wh.buff.actions}回）`);

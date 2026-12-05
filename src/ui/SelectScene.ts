@@ -1,3 +1,4 @@
+import { styledWeapons } from '../data/basicStyles';
 import { GEAR_KEY } from '../data/gear';
 import { rtText } from '../data/realtimeText';
 import { isRealtimeMode } from './settings';
@@ -601,7 +602,9 @@ export class SelectScene extends Phaser.Scene {
     audio.select();
     const tank = TANKS[u.tank];
     const tier = evolvedTiers(tank, u.stars)[wid];
-    const w = tier ? evolveWeapon(WEAPONS[wid], tier) : WEAPONS[wid];
+    const evo = tier ? evolveWeapon(WEAPONS[wid], tier) : WEAPONS[wid];
+    // 通常攻撃の型（連射・散弾など。DECISIONS 238）
+    const w = styledWeapons(tank.id, tank.weapons, { [wid]: evo }, WEAPONS)[wid] ?? evo;
     const lv = skillLevelOf(u, wid);
     const sig = sigOf(u.tank) === wid;
     const turnCd = cooldownTurns(w, DEFAULT_DELAYS);

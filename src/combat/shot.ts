@@ -211,11 +211,15 @@ export function spawnShot(
   windScale: number,
   allocId: () => number,
 ): Projectile[] {
-  const count = weapon.volley?.count ?? 1;
+  const vo = weapon.volley;
+  const count = vo?.count ?? 1;
   const out: Projectile[] = [];
+  // 散弾の粒ごとの強さのずれ（乱数を使わず決まった順に。予測の線と実際がそろう）
+  const JIT = [0, 1, -1, 0.5, -0.5, 0.8, -0.8];
   for (let i = 0; i < count; i++) {
-    const a = Math.max(ANGLE_MIN, Math.min(ANGLE_MAX, angle + i * (weapon.volley?.angleStep ?? 0)));
-    const pw = Math.max(5, Math.min(100, power + i * (weapon.volley?.powerStep ?? 0)));
+    const k = vo?.centered ? i - (count - 1) / 2 : i;
+    const a = Math.max(ANGLE_MIN, Math.min(ANGLE_MAX, angle + k * (vo?.angleStep ?? 0)));
+    const pw = Math.max(5, Math.min(100, power + k * (vo?.powerStep ?? 0) + (vo?.powerJitter ? JIT[i % JIT.length] * vo.powerJitter : 0)));
     const v = launchVelocity(weapon, a, pw, facing);
     out.push({
       id: allocId(),
@@ -234,6 +238,7 @@ export function spawnShot(
       windScale,
       pierceLeft: weapon.pierce,
       bouncesLeft: weapon.bounce?.count,
+      ...(vo?.gap && i > 0 ? { hold: vo.gap * i } : {}),
     });
   }
   return out;
