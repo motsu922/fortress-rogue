@@ -66,7 +66,7 @@ test('プレイヤー操作：角度・強さ・わざを変えて放つと地�
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('KeyE'); // 強さ＋
-  await tapLogical(page, 1204, 519); // 3番目のわざ（弓使いは爆裂矢）
+  await tapLogical(page, 1196, 623); // 3番目のわざ（弓使いは爆裂矢）
   const adjusted = (await snap(page))!;
   expect(adjusted.angle).toBe(before.angle + 2);
   expect(adjusted.power).toBe(before.power + 1);
@@ -255,9 +255,9 @@ test('戦場の引き：戦場のどこでも引くと向き・角度・強さ�
   const box = (await page.locator('#game canvas').boundingBox())!;
   const at = (x: number, y: number) => [box.x + (x / 1280) * box.width, box.y + (y / 720) * box.height] as const;
   // 中心近くで離す → 放たない
-  await page.mouse.move(...at(1130, 390));
+  await page.mouse.move(...at(800, 390));
   await page.mouse.down();
-  await page.mouse.move(...at(1140, 396), { steps: 3 });
+  await page.mouse.move(...at(810, 396), { steps: 3 });
   await page.mouse.up();
   expect((await scene()).phase).toBe('aiming');
   // 戦場の真ん中からでも引ける（右のパッドは無い）。触れた所の近くへ戻して離すと放たない
@@ -276,9 +276,9 @@ test('戦場の引き：戦場のどこでも引くと向き・角度・強さ�
   expect((await scene()).phase).toBe('aiming');
   // 引いたまま、指を左のパッドの上の「取り消し」ボタンまで動かして離す → 放たない・狙いは元に戻る
   const before = await scene();
-  await page.mouse.move(...at(1130, 390));
+  await page.mouse.move(...at(800, 390));
   await page.mouse.down();
-  await page.mouse.move(...at(1210, 450), { steps: 6 });
+  await page.mouse.move(...at(880, 450), { steps: 6 });
   expect(await page.evaluate(() => (window as unknown as { __hud: any }).__hud?.aimingNow ?? true)).toBe(true);
   await page.mouse.move(...at(170, 278), { steps: 12 });
   await page.screenshot({ path: 'e2e/screenshots/aim-cancel.png' });
@@ -290,9 +290,9 @@ test('戦場の引き：戦場のどこでも引くと向き・角度・強さ�
   expect(cancelled.angle).toBe(before.angle);
   expect(cancelled.power).toBe(before.power);
   // パッドを右下へ 80×60 引く → 左上へ放つ：角度≒36.9°、強さ≒100/1.95
-  await page.mouse.move(...at(1130, 390));
+  await page.mouse.move(...at(800, 390));
   await page.mouse.down();
-  await page.mouse.move(...at(1210, 450), { steps: 10 });
+  await page.mouse.move(...at(880, 450), { steps: 10 });
   const aimed = await scene();
   expect(aimed.drawing).toBe(true);
   expect(aimed.facing).toBe(-1);
@@ -333,9 +333,9 @@ test('ジャンプ：跳ぶ狙い待ちで戦場を引いて向きと強さを�
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.jumpMode)).toBe(true);
   const box = (await page.locator('#game canvas').boundingBox())!;
   const at = (x: number, y: number) => [box.x + (x / 1280) * box.width, box.y + (y / 720) * box.height] as const;
-  await page.mouse.move(...at(1130, 390));
+  await page.mouse.move(...at(800, 390));
   await page.mouse.down();
-  await page.mouse.move(...at(1010, 450), { steps: 6 });
+  await page.mouse.move(...at(680, 450), { steps: 6 });
   await page.screenshot({ path: 'e2e/screenshots/jump-aim.png' });
   await page.mouse.up();
   await expect.poll(async () => (await state()).grounded).toBe(false);
@@ -371,11 +371,11 @@ test('取り消しとパッド：引きを中心へ戻して離すと放たず�
   const at = (x: number, y: number) => [box.x + (x / 1280) * box.width, box.y + (y / 720) * box.height] as const;
   const before = await state();
   // 戦場を引いて狙いを変え、中心へ戻して離す → 放たない・狙いが元に戻る
-  await page.mouse.move(...at(1130, 390));
+  await page.mouse.move(...at(800, 390));
   await page.mouse.down();
-  await page.mouse.move(...at(1200, 472), { steps: 8 });
+  await page.mouse.move(...at(870, 472), { steps: 8 });
   expect((await state()).angle).not.toBe(before.angle);
-  await page.mouse.move(...at(1132, 392), { steps: 8 });
+  await page.mouse.move(...at(802, 392), { steps: 8 });
   await page.screenshot({ path: 'e2e/screenshots/aim-cancel.png' });
   await page.mouse.up();
   const canceled = await state();
@@ -385,9 +385,9 @@ test('取り消しとパッド：引きを中心へ戻して離すと放たず�
   expect(canceled.power).toBe(before.power);
   expect(canceled.facing).toBe(before.facing);
   // Esc でも取り消せる
-  await page.mouse.move(...at(1130, 390));
+  await page.mouse.move(...at(800, 390));
   await page.mouse.down();
-  await page.mouse.move(...at(1200, 452), { steps: 6 });
+  await page.mouse.move(...at(870, 452), { steps: 6 });
   await page.keyboard.press('Escape');
   await page.mouse.up();
   expect((await state()).phase).toBe('aiming');
@@ -436,9 +436,9 @@ test('騎士：盾を構えるボタンで守りを固め、引っぱって離�
       return { x: me.x, grounded: me.grounded, stamina: me.stamina, guarding: me.guarding, weapon: me.weaponId, foeHp: foe.hp, phase: s.battle.phase, active: s.battle.activeId };
     });
   // 1番目のわざ＝盾を構える
-  await tapLogical(page, 1204, 370);
+  await tapLogical(page, 1196, 445);
   expect((await state()).weapon).toBe('guard');
-  await tapLogical(page, 1204, 370); // もう一度押すと構える
+  await tapLogical(page, 1196, 445); // もう一度押すと構える
   await expect.poll(async () => (await state()).guarding).toBe(1);
   expect((await state()).phase).toBe('aiming');
   // 平らな足場の上で、敵を少し先に置いて特攻
@@ -456,17 +456,17 @@ test('騎士：盾を構えるボタンで守りを固め、引っぱって離�
     foe.y = me.y;
   });
   const before = await state();
-  await tapLogical(page, 1204, 516); // 2番目のわざ＝特攻
+  await tapLogical(page, 1196, 623); // 2番目のわざ＝特攻
   expect((await state()).weapon).toBe('leap');
   const box = (await page.locator('#game canvas').boundingBox())!;
   const at = (x: number, y: number) => [box.x + (x / 1280) * box.width, box.y + (y / 720) * box.height] as const;
-  await page.mouse.move(...at(1130, 390));
+  await page.mouse.move(...at(800, 390));
   await page.mouse.down();
-  await page.mouse.move(...at(1038, 413), { steps: 8 });
+  await page.mouse.move(...at(708, 413), { steps: 8 });
   await page.screenshot({ path: 'e2e/screenshots/sword-leap-aim.png' });
   await page.mouse.up();
   // 離すと狙いが決まるだけ。戦場をタップで特攻
-  await page.mouse.click(...at(1130, 390));
+  await page.mouse.click(...at(800, 390));
 
   await expect.poll(async () => (await state()).foeHp, { timeout: 10_000 }).toBeLessThan(before.foeHp);
   await expect.poll(async () => (await state()).grounded, { timeout: 10_000 }).toBe(true);
@@ -537,9 +537,9 @@ test('画像素材：manifest にスプライトシートを書くと、その�
   expect(idle.frame).toBeLessThan(8);
   const box = (await page.locator('#game canvas').boundingBox())!;
   const at = (x: number, y: number) => [box.x + (x / 1280) * box.width, box.y + (y / 720) * box.height] as const;
-  await page.mouse.move(...at(1130, 390));
+  await page.mouse.move(...at(800, 390));
   await page.mouse.down();
-  await page.mouse.move(...at(1025, 465), { steps: 8 });
+  await page.mouse.move(...at(695, 465), { steps: 8 });
   await expect.poll(async () => (await view()).anim).toBe('aim');
   expect((await view()).frame).toBeGreaterThanOrEqual(16);
   await page.screenshot({ path: 'e2e/screenshots/sprite-sheet.png' });
@@ -565,9 +565,9 @@ test('リアルタイム戦闘：敵味方が同時に撃ち合い、わざは�
   // 斜め下へ引っぱって放つ（引く向きの反対へ飛ぶ＝右上へ引くと左下へ）→ クールタイムが始まる
   const box = (await page.locator('#game canvas').boundingBox())!;
   const at = (x: number, y: number) => [box.x + (x / 1280) * box.width, box.y + (y / 720) * box.height] as const;
-  await page.mouse.move(...at(1130, 390));
+  await page.mouse.move(...at(980, 390));
   await page.mouse.down();
-  await page.mouse.move(...at(1040, 353), { steps: 8 });
+  await page.mouse.move(...at(890, 353), { steps: 8 });
   const ang = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.active.angle);
   expect(ang).toBeLessThan(0);
   expect(ang).toBeGreaterThanOrEqual(-45);
@@ -576,15 +576,15 @@ test('リアルタイム戦闘：敵味方が同時に撃ち合い、わざは�
   await page.screenshot({ path: 'e2e/screenshots/realtime.png' });
   // 交代
   const before = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.activeId);
-  await tapLogical(page, 1176, 666);
+  await tapLogical(page, 881, 666);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.activeId)).not.toBe(before);
   // フック：ボタン→押した場所へロープを撃つ
-  await tapLogical(page, 840, 666);
+  await tapLogical(page, 74, 250);
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.hookMode)).toBe(true);
   // 戦場の引きで向きを決めて撃つ（左下へ引く → 右上へ）
-  await page.mouse.move(...at(1130, 390));
+  await page.mouse.move(...at(800, 390));
   await page.mouse.down();
-  await page.mouse.move(...at(1050, 470), { steps: 6 });
+  await page.mouse.move(...at(720, 470), { steps: 6 });
   await page.mouse.up();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.some((e: any) => e.type === 'hook'))).toBe(true);
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.hookMode)).toBe(false);
@@ -660,9 +660,9 @@ test('ターゲット：狙う時に自分と敵が見える視野へ（指定�
   await page.evaluate(() => { const s = (window as unknown as { __battleScene: any }).__battleScene; s.setZoom(2, true); s.lookAt(s.battle.tanks[0].x - 300, s.battle.tanks[0].y); });
   await page.waitForTimeout(600);
   expect(await inView()).toBe(false);
-  await page.mouse.move(...at(1130, 390));
+  await page.mouse.move(...at(800, 390));
   await page.mouse.down();
-  await page.mouse.move(...at(1200, 450), { steps: 6 });
+  await page.mouse.move(...at(870, 450), { steps: 6 });
   await page.waitForTimeout(900);
   expect(await inView()).toBe(true);
   // 敵は画面の右端より内側に映る（引きは2体が入る最低限。引きの輪は半透明なので、その下でもよい）
@@ -670,7 +670,7 @@ test('ターゲット：狙う時に自分と敵が見える視野へ（指定�
   expect(foeSx).toBeLessThanOrEqual(1250);
   expect(foeSx).toBeGreaterThanOrEqual(30);
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.targetId)).toBeNull();
-  await page.mouse.move(...at(1131, 391), { steps: 4 });
+  await page.mouse.move(...at(801, 391), { steps: 4 });
   await page.mouse.up();
   // 敵が画面に入るように引いてからタップ（スクロールしてもカメラが追うので位置は直前に計算）
   await page.evaluate(() => { const s = (window as unknown as { __battleScene: any }).__battleScene; const f = s.battle.tanks[1]; s.setZoom(1, true); s.lookAt(f.x, f.y - 20); });
@@ -679,9 +679,9 @@ test('ターゲット：狙う時に自分と敵が見える視野へ（指定�
   await tapLogical(page, foe.x, foe.y);
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.targetId)).toBe(1);
   // 狙うと、自分と敵の両方が見える視野へ
-  await page.mouse.move(...at(1130, 390));
+  await page.mouse.move(...at(800, 390));
   await page.mouse.down();
-  await page.mouse.move(...at(1200, 450), { steps: 6 });
+  await page.mouse.move(...at(870, 450), { steps: 6 });
   await page.waitForTimeout(900);
   await page.screenshot({ path: 'e2e/screenshots/target.png' });
   const both = await page.evaluate(() => {
@@ -691,7 +691,7 @@ test('ターゲット：狙う時に自分と敵が見える視野へ（指定�
     return inV(s.battle.tanks[0]) && inV(s.battle.tanks[1]);
   });
   expect(both).toBe(true);
-  await page.mouse.move(...at(1131, 391), { steps: 4 });
+  await page.mouse.move(...at(801, 391), { steps: 4 });
   await page.mouse.up();
 });
 
@@ -761,13 +761,13 @@ test('「放つ」「跳ぶ」ボタンは無い。盾を構えるのような�
   expect(names).not.toContain('jump');
   const guards = () => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.filter((e: any) => e.type === 'guard' || (e.type === 'status' && e.kind === 'guard')).length + ((window as unknown as { __battleScene: any }).__battleScene.battle.tanks[0].guarding > 0 ? 100 : 0));
   // 突撃を選んでから、盾を構えるを選ぶ（選ぶだけでは発動しない）
-  await tapLogical(page, 1204, 516);
-  await tapLogical(page, 1204, 370);
+  await tapLogical(page, 1196, 623);
+  await tapLogical(page, 1196, 445);
   await page.waitForTimeout(200);
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.active.weaponId)).toBe('guard');
   expect(await guards()).toBe(0);
   // もう一度押すと構える
-  await tapLogical(page, 1204, 370);
+  await tapLogical(page, 1196, 445);
   await expect.poll(guards).toBeGreaterThan(0);
 });
 

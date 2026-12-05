@@ -35,10 +35,10 @@ const MINI_H = 80;
 /** 画面上のスティックの受け付け範囲（戦場の左下＝歩く、右下＝視点） */
 const PAD_ZONE = { x: 0, y: 310, w: 460, h: 276 };
 /** わざのボタン：右端に縦に並べる（左の親指で歩き、右の親指でわざを選んで引く）（DECISIONS 216・217）。中心x・幅・上端・下端・間 */
-const SKILL_COL = { x: 1204, w: 148, y0: 172, y1: 586, gap: 6 };
+const SKILL_COL = { x: 1196, w: 168, y0: 172, y1: 708, gap: 8 };
 /** わざのボタン i 番目（n 個中）の中心と高さ */
 function skillSlot(i: number, n: number) {
-  const h = Math.min(140, (SKILL_COL.y1 - SKILL_COL.y0 - (n - 1) * SKILL_COL.gap) / n);
+  const h = Math.min(170, (SKILL_COL.y1 - SKILL_COL.y0 - (n - 1) * SKILL_COL.gap) / n);
   const top = SKILL_COL.y1 - n * h - (n - 1) * SKILL_COL.gap;
   return { x: SKILL_COL.x, y: top + i * (h + SKILL_COL.gap) + h / 2, w: SKILL_COL.w, h };
 }
@@ -70,12 +70,14 @@ interface Stick {
 const newStick = (): Stick => ({ pointerId: -1, bx: 0, by: 0, ox: 0, oy: 0, kx: 0, ky: 0, dir: 0, jumped: false, jumpRef: 0 });
 /** 狙いの取り消し枠（画面上部の中央。引っぱったままここで離すと放たない） */
 /** 狙っている間だけ、左のパッドの上に出る「取り消し」ボタン */
-const CANCEL_ZONE = { x: 40, y: 236, w: 260, h: 68 };
+const CANCEL_ZONE = { x: 160, y: 236, w: 260, h: 68 };
+/** フックのボタン：左の歩くパッドの上（左の親指で押す）（DECISIONS 220） */
+const HOOK_BTN = { x: 74, y: 250, w: 128, h: 116 };
 /** 拡大率のつまみ（左側。狙いながらもう片方の指で左右にすべらせる）（DECISIONS 213） */
 /** 拡大率の範囲（BattleScene.ZOOM_MIN / ZOOM_MAX と同じ） */
 const ZOOM_MIN = 0.75;
 const ZOOM_MAX = 3;
-const ZOOM_BAR = { x0: 52, x1: 292, y: 200, hitH: 48, labelDy: -34 };
+const ZOOM_BAR = { x0: 170, x1: 400, y: 200, hitH: 48, labelDy: -34 };
 /** リアルタイム：左上（味方のHPの札があった所）に置く。味方のHPは下の仲間ボタンで見る（DECISIONS 219） */
 const ZOOM_BAR_TOP = { x0: 50, x1: 366, y: 32, hitH: 58, labelDy: 32 };
 
@@ -296,7 +298,8 @@ export class HudScene extends Phaser.Scene {
     mz.on('pointermove', (p: Phaser.Input.Pointer) => p.isDown && look(p));
 
     // 下部：木の操作盤
-    panel(this, 6, PANEL_Y, 1268, 126, COLORS.line, 0.94);
+    // 右端はわざの列が下まで伸びるので、操作盤はその手前まで
+    panel(this, 6, PANEL_Y, 1032, 126, COLORS.line, 0.94);
     const by = PANEL_Y + 68;
     const mkBtn = (x: number, y: number, w: number, h: number, label: string, fn: () => void, opts: Partial<ConstructorParameters<typeof NeonButton>[3]> = {}) => {
       const btn = new NeonButton(this, x, y, { w, h, label, onPress: fn, ...opts });
@@ -333,9 +336,9 @@ export class HudScene extends Phaser.Scene {
     this.buildWeaponButtons(player);
     // フック・待機（右手側）。「跳ぶ」「放つ」のボタンは無い：跳ぶ＝左下のパッドを上へはじく、放つ＝右下のスキルパッドを引いて離す
     // （構える・斬る・刺すのように狙いの要らないわざは、選んでいるわざのボタンをもう一度押す。PC は Space）
-    this.hookBtn = mkBtn(881, by, 294, 100, 'フック', () => this.bs.cmdHookMode(), { size: 20, sub: '引いて狙う', accent: 0xd8c8a0, icon: actionIcon('hook') });
+    this.hookBtn = mkBtn(HOOK_BTN.x, HOOK_BTN.y, HOOK_BTN.w, HOOK_BTN.h, 'フック', () => this.bs.cmdHookMode(), { size: 15, accent: 0xd8c8a0, icon: actionIcon('hook'), bare: true });
     this.hookBtn.setName('hook');
-    mkBtn(1150, by, 228, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim, icon: actionIcon(rt ? 'swap' : 'end') }).setName('end-turn');
+    mkBtn(881, by, 294, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim, icon: actionIcon(rt ? 'swap' : 'end') }).setName('end-turn');
     // リアルタイム：下に仲間のボタン（押すと 交代・攻めろ・守れ・隠れろ・自由 の指示）（DECISIONS 216）
     this.allySlots = [];
     this.orderMenu = null;
