@@ -55,12 +55,13 @@ export function loadPortrait(scene: Phaser.Scene, id: TankId, cb: (key: string) 
  * 枠（x, y, w, h）の中に一枚絵を置く（はみ出す所は切る）。container に足す。読み込み後に出る。
  * 戻り値：絵を押したときに全画面で見せる関数を登録するための当たり判定の矩形
  */
-export function portraitInBox(scene: Phaser.Scene, container: Phaser.GameObjects.Container, id: TankId, x: number, y: number, w: number, h: number, opts: { focusY?: number; onTap?: () => void } = {}) {
+export function portraitInBox(scene: Phaser.Scene, container: Phaser.GameObjects.Container, id: TankId, x: number, y: number, w: number, h: number, opts: { focusY?: number; zoom?: number; onTap?: () => void } = {}) {
   const hit = scene.add.rectangle(x + w / 2, y + h / 2, w, h, 0x000000, 0);
   container.add(hit);
   loadPortrait(scene, id, (key) => {
     if (!hit.active) return;
-    const s = Math.max(w / PORTRAIT_W, h / PORTRAIT_H);
+    // zoom：枠いっぱいに収めたうえでさらに拡大（上半身のアップなど）
+    const s = Math.max(w / PORTRAIT_W, h / PORTRAIT_H) * (opts.zoom ?? 1);
     const img = scene.add.image(x + w / 2, y + h / 2, key).setScale(s);
     // はみ出す分は上下で切る。絵は台紙の下にそろえてあるので、絵の上端（頭）から少し上を見せる（focusY は上端の上の余白の割合）
     const dh = PORTRAIT_H * s - h;

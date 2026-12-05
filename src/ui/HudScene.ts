@@ -458,7 +458,7 @@ export class HudScene extends Phaser.Scene {
       let icon: Phaser.GameObjects.Image | Phaser.GameObjects.Container;
       if (hasPortrait(t.defId)) {
         const pc = this.add.container(0, 0).setDepth(6);
-        portraitInBox(this, pc, t.defId, x + 3, y + 3, pw, h - 6, { focusY: 0.02 });
+        portraitInBox(this, pc, t.defId, x + 3, y + 3, pw, h - 6, { focusY: 0.01, zoom: 2.3 });
         icon = pc;
       } else {
         const im = setUnitTexture(this.add.image(x + 3 + pw / 2, y + h / 2 + 18, tankTextureKey(t.defId, 0, 0)), t.defId, 0).setDepth(6);
