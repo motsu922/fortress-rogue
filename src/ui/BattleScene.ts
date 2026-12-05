@@ -41,6 +41,7 @@ import { services, uiOffset } from './services';
 import type { BattleConfig } from './services';
 import { battleModeNow, saveSettings, settings } from './settings';
 import { ATB } from '../data/atb';
+import { ATB_GROOVE, hasUi, uiKey } from './uiArt';
 
 const DEBRIS: Record<number, number[]> = {
   [Material.Grass]: [0x56b04a, 0xa6e85c, 0x3f8f3a],
@@ -128,6 +129,7 @@ export class BattleScene extends Phaser.Scene {
     this.projViews = new Map();
     // 戦闘ごとに作り直す（シーンは使い回されるので、前の戦闘の軌道・場・樽の表示が残らないように）
     this.lastShots.clear();
+    this.atbFrames.clear();
     this.zoneViews.clear();
     this.fieldViews.clear();
     this.kegViews.clear();
@@ -1342,17 +1344,40 @@ export class BattleScene extends Phaser.Scene {
    * 照準ガイド：狙いの向きを示す短い点線。引っぱり中は弾道の出だし（約3割）を金の点で示す。
    * 練習モードで予測線ONなら着弾点まで全部を表示する。
    */
+  /** 足元の行動ゲージの絵の枠（キャラごと） */
+  private atbFrames = new Map<number, Phaser.GameObjects.Image>();
   /** セミリアルタイム：各キャラの足元の行動ゲージ（満ちたら金色。手番のキャラは光る） */
   private drawAtbGauges(g: Phaser.GameObjects.Graphics) {
     const b = this.battle;
+    const art = hasUi(this, 'atb_frame');
     for (const t of b.tanks) {
-      if (!t.alive) continue;
+      const fr = this.atbFrames.get(t.id);
+      if (!t.alive) {
+        fr?.setVisible(false);
+        continue;
+      }
       const k = b.gauge(t);
       const w = Math.max(26, Math.min(60, b.defOf(t).hitbox.w));
       const x = Math.round(t.x - w / 2);
       const y = Math.round(t.y + 4);
       const ready = k >= 1;
       const col = ready ? 0xffd34a : t.team === PLAYER_TEAM ? 0x58c8ff : 0xff6a5a;
+      if (art) {
+        // 絵の枠（金の細い枠・両端がとがっている）。溝の中に中身を描く
+        const fw = w / (ATB_GROOVE.x1 - ATB_GROOVE.x0);
+        const img = fr ?? this.add.image(0, 0, uiKey('atb_frame')).setDepth(44);
+        if (!fr) this.atbFrames.set(t.id, img);
+        const fh = (fw * img.frame.height) / img.frame.width;
+        const gh = fh * (ATB_GROOVE.y1 - ATB_GROOVE.y0);
+        img.setVisible(true).setDisplaySize(fw, fh).setPosition(t.x, y + gh / 2);
+        g.fillStyle(col, 1);
+        g.fillRect(x, y, w * k, gh);
+        if (ready) {
+          g.fillStyle(0xffffff, 0.35 + Math.sin(this.time.now / 120) * 0.25);
+          g.fillRect(x, y, w * k, gh * 0.4);
+        }
+        continue;
+      }
       g.fillStyle(0x000000, 0.6);
       g.fillRect(x - 1, y - 1, w + 2, 5);
       g.fillStyle(col, 1);

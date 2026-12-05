@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { ATB_RATE } from '../data/atb';
+import { MEDAL_HOLE, POWER_GROOVE, hasUi, loadUiArt, uiKey } from './uiArt';
 import { isHoldGuard } from '../core/battle';
 import { rtText } from '../data/realtimeText';
 import { blend } from '../rendering/blend';
@@ -30,8 +31,15 @@ import type { AllyOrder } from './realtimeAi';
 import { COLORS, GOLD, NeonButton, css, diamond, drawBar, drawFrame, drawPill, drawRibbon, gradientRect, openModal, panel, textJP, textPX } from './widgets';
 
 const PANEL_Y = 590;
-/** セミリアルタイムの POWER バー（下の操作盤の左。押すと動き出し、もう一度押して止めると放つ） */
-const POWER_BAR = { x: 34, y: 640, w: 660, h: 44 };
+/** セミリアルタイムの POWER バーの枠（下の操作盤の左。絵の枠：public/ui/power_frame.webp） */
+const POWER_FRAME = { x: 10, y: 604, w: 720, h: 112 };
+/** その中の溝（強さが溜まる所）。押すと動き出し、もう一度押して止めると放つ */
+const POWER_BAR = {
+  x: Math.round(POWER_FRAME.x + POWER_FRAME.w * POWER_GROOVE.x0),
+  y: Math.round(POWER_FRAME.y + POWER_FRAME.h * POWER_GROOVE.y0),
+  w: Math.round(POWER_FRAME.w * (POWER_GROOVE.x1 - POWER_GROOVE.x0)),
+  h: Math.round(POWER_FRAME.h * (POWER_GROOVE.y1 - POWER_GROOVE.y0)),
+};
 const TOP_H = 64;
 const MINI_W = 220;
 const MINI_H = 80;
@@ -121,7 +129,14 @@ export class HudScene extends Phaser.Scene {
   private turnText!: Phaser.GameObjects.Text;
   private statusText!: Phaser.GameObjects.Text;
   private moveText!: Phaser.GameObjects.Text;
-  private orderIcons: { icon: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text }[] = [];
+  private orderIcons: { icon: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; medal?: Phaser.GameObjects.Image }[] = [];
+  /** UI の絵（読み込めたら作る。DECISIONS 233） */
+  private art: {
+    fire?: Phaser.GameObjects.Image;
+    powerFrame?: Phaser.GameObjects.Image;
+    powerFill?: Phaser.GameObjects.Image;
+    skillGlow?: Phaser.GameObjects.Image;
+  } = {};
   private controls: NeonButton[] = [];
   private weaponBtns: NeonButton[] = [];
   private floats: FloatText[] = [];
@@ -312,7 +327,9 @@ export class HudScene extends Phaser.Scene {
 
     // 下部：木の操作盤
     // 右端はわざの列が下まで伸びるので、操作盤はその手前まで
-    panel(this, 6, PANEL_Y, 1032, 126, COLORS.line, 0.94);
+    const bottomPanel = panel(this, 6, PANEL_Y, 1032, 126, COLORS.line, 0.94);
+    // UI の絵：読み込めたら、下の操作盤・発射ボタン・パワーバー・選んだわざの光る枠を絵に（DECISIONS 233）
+    loadUiArt(this, () => this.buildArt(bottomPanel));
     const by = PANEL_Y + 68;
     const mkBtn = (x: number, y: number, w: number, h: number, label: string, fn: () => void, opts: Partial<ConstructorParameters<typeof NeonButton>[3]> = {}) => {
       const btn = new NeonButton(this, x, y, { w, h, label, onPress: fn, ...opts });
@@ -355,7 +372,8 @@ export class HudScene extends Phaser.Scene {
     mkBtn(881, by, 294, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim, icon: actionIcon(rt ? 'swap' : 'end') }).setName('end-turn');
     // セミリアルタイム：POWER バー（押すと動き出し、もう一度押して止めると放つ）。角度は戦場をなぞる（DECISIONS 229・231）
     if (this.bs.fortressAim) {
-      this.powerText = textJP(this, POWER_BAR.x + 6, POWER_BAR.y - 26, '', 17, COLORS.yellow).setDepth(6).setStroke('#1a0e06', 4);
+      this.powerText = textJP(this, POWER_BAR.x + 14, POWER_BAR.y + POWER_BAR.h / 2, '', 16, COLORS.yellow).setOrigin(0, 0.5).setDepth(6).setStroke('#1a0e06', 4);
+      this.powerHint = textJP(this, POWER_FRAME.x + 14, PANEL_Y - 4, '', 15, COLORS.text).setOrigin(0, 1).setDepth(6).setStroke('#1a0e06', 4);
       this.add
         .zone(POWER_BAR.x + POWER_BAR.w / 2, POWER_BAR.y + POWER_BAR.h / 2 - 12, POWER_BAR.w + 20, POWER_BAR.h + 60)
         .setInteractive()
@@ -594,6 +612,39 @@ export class HudScene extends Phaser.Scene {
 
   /** 仲間ボタンの絵（毎フレーム）：HP・いまの指示・操作中の印 */
   private powerText: Phaser.GameObjects.Text | null = null;
+  private powerHint: Phaser.GameObjects.Text | null = null;
+  /** UI の絵を読み込めた：下の操作盤・パワーバー・発射ボタン・選んだわざの光る枠を絵に（DECISIONS 233） */
+  private buildArt(bottomPanel: Phaser.GameObjects.Graphics) {
+    if (hasUi(this, 'panel_big')) {
+      this.add.nineslice(6 + 516, PANEL_Y + 63, uiKey('panel_big'), undefined, 1032, 126, 40, 40, 30, 30).setDepth(-1);
+      bottomPanel.setVisible(false);
+    }
+    if (this.bs.fortressAim) {
+      if (hasUi(this, 'power_frame') && hasUi(this, 'power_fill')) {
+        this.art.powerFill = this.add.image(POWER_BAR.x, POWER_BAR.y, uiKey('power_fill')).setOrigin(0, 0).setDisplaySize(POWER_BAR.w, POWER_BAR.h).setDepth(4.8);
+        this.art.powerFrame = this.add.image(POWER_FRAME.x, POWER_FRAME.y, uiKey('power_frame')).setOrigin(0, 0).setDisplaySize(POWER_FRAME.w, POWER_FRAME.h).setDepth(4.9);
+      }
+      if (hasUi(this, 'fire_btn_0')) {
+        const d = FIRE_BTN.r * 2 * 1.22;
+        this.art.fire = this.add.image(FIRE_BTN.x, FIRE_BTN.y, uiKey('fire_btn_0')).setDisplaySize(d, d).setDepth(4.9);
+      }
+    }
+    if (hasUi(this, 'skill_frame_1')) this.art.skillGlow = this.add.image(0, 0, uiKey('skill_frame_1')).setDepth(3).setVisible(false);
+  }
+  /** 選んでいるわざのボタンに、光る枠の絵を重ねる */
+  private updateSkillGlow() {
+    const glow = this.art.skillGlow;
+    if (!glow) return;
+    const a = this.bs.battle.active;
+    const t = a && a.team === PLAYER_TEAM ? a : null;
+    const list = t ? this.bs.battle.defOf(t).weapons : [];
+    const i = t ? list.indexOf(t.weaponId) : -1;
+    const btn = this.weaponBtns[i];
+    if (!t || i < 0 || !btn || !btn.visible) return void glow.setVisible(false);
+    const sl = skillSlot(i, list.length);
+    const d = Math.min(sl.w, sl.h) * 1.25;
+    glow.setVisible(true).setPosition(btn.x, btn.y).setDisplaySize(d, d).setAlpha(0.75 + Math.sin(this.time.now / 180) * 0.25);
+  }
   /** 発射ボタンを押している指と、押し始めた所 */
   private firePtr = -1;
   private fireStart: { x: number; y: number; dragged: boolean } | null = null;
@@ -633,16 +684,25 @@ export class HudScene extends Phaser.Scene {
     const mine = bs.isPlayerTurn;
     const { x, y, r } = FIRE_BTN;
     const live = !!bs.powerCharge;
-    g.fillStyle(0x000000, 0.45);
-    g.fillCircle(x + 2, y + 4, r + 4);
-    g.fillStyle(live ? 0x7a2a18 : mine ? 0x5a1e2a : 0x2a2234, mine ? 0.9 : 0.6);
-    g.fillCircle(x, y, r);
-    g.fillStyle(0xffffff, 0.08);
-    g.fillEllipse(x, y - r * 0.45, r * 1.3, r * 0.6);
-    g.lineStyle(live ? 6 : 4, live ? 0xffd34a : mine ? GOLD : 0x6a5a48, live ? 0.7 + Math.sin(this.time.now / 70) * 0.3 : 0.9);
-    g.strokeCircle(x, y, r);
-    g.lineStyle(1.5, 0xffffff, 0.25);
-    g.strokeCircle(x, y, r - 10);
+    const img = this.art.fire;
+    if (img) {
+      // 絵：ふだん・押している・パワーが動いている
+      const pressed = this.firePtr !== -1 && !this.fireStart?.dragged;
+      img.setTexture(uiKey(live ? 'fire_btn_2' : pressed ? 'fire_btn_1' : 'fire_btn_0')).setAlpha(mine ? 1 : 0.55);
+      const d = FIRE_BTN.r * 2 * 1.22 * (live ? 1 + Math.sin(this.time.now / 70) * 0.025 : 1);
+      img.setDisplaySize(d, d);
+    } else {
+      g.fillStyle(0x000000, 0.45);
+      g.fillCircle(x + 2, y + 4, r + 4);
+      g.fillStyle(live ? 0x7a2a18 : mine ? 0x5a1e2a : 0x2a2234, mine ? 0.9 : 0.6);
+      g.fillCircle(x, y, r);
+      g.fillStyle(0xffffff, 0.08);
+      g.fillEllipse(x, y - r * 0.45, r * 1.3, r * 0.6);
+      g.lineStyle(live ? 6 : 4, live ? 0xffd34a : mine ? GOLD : 0x6a5a48, live ? 0.7 + Math.sin(this.time.now / 70) * 0.3 : 0.9);
+      g.strokeCircle(x, y, r);
+      g.lineStyle(1.5, 0xffffff, 0.25);
+      g.strokeCircle(x, y, r - 10);
+    }
     if (mine && a && bs.aimable) {
       // 今の角度の矢印（ボタンの中で）
       const t = (a.angle * Math.PI) / 180;
@@ -673,12 +733,20 @@ export class HudScene extends Phaser.Scene {
     const a = bs.battle.active;
     const on = bs.aimable;
     const { x, y, w, h } = POWER_BAR;
-    g.fillStyle(0x000000, 0.55);
-    g.fillRoundedRect(x - 4, y - 4, w + 8, h + 8, 10);
-    g.fillStyle(0x161022, 1);
-    g.fillRoundedRect(x, y, w, h, 8);
     const k = a && on ? (a.power - POWER_MIN) / (POWER_MAX - POWER_MIN) : 0;
-    if (k > 0) {
+    const art = this.art.powerFrame && this.art.powerFill;
+    if (art) {
+      // 絵の枠と、光る中身（強さの分だけ左から見せる）
+      const fill = this.art.powerFill!;
+      fill.setCrop(0, 0, fill.frame.width * k, fill.frame.height).setAlpha(bs.powerCharge ? 1 : 0.7);
+      this.art.powerFrame!.setAlpha(on ? 1 : 0.6);
+    } else {
+      g.fillStyle(0x000000, 0.55);
+      g.fillRoundedRect(x - 4, y - 4, w + 8, h + 8, 10);
+      g.fillStyle(0x161022, 1);
+      g.fillRoundedRect(x, y, w, h, 8);
+    }
+    if (k > 0 && !art) {
       // 低い所は緑 → 黄 → 赤
       const segs = 24;
       for (let i = 0; i < segs; i++) {
@@ -696,12 +764,14 @@ export class HudScene extends Phaser.Scene {
       }
     }
     // 目盛り（10 ごと）
-    for (let i = 1; i < 10; i++) {
-      g.lineStyle(i === 5 ? 2 : 1, 0xffffff, i === 5 ? 0.5 : 0.25);
-      g.lineBetween(x + (w * i) / 10, y + (i === 5 ? 2 : h * 0.55), x + (w * i) / 10, y + h - 2);
+    if (!art) {
+      for (let i = 1; i < 10; i++) {
+        g.lineStyle(i === 5 ? 2 : 1, 0xffffff, i === 5 ? 0.5 : 0.25);
+        g.lineBetween(x + (w * i) / 10, y + (i === 5 ? 2 : h * 0.55), x + (w * i) / 10, y + h - 2);
+      }
+      g.lineStyle(2, on ? GOLD : 0x6a5a48, on ? 0.9 : 0.6);
+      g.strokeRoundedRect(x, y, w, h, 8);
     }
-    g.lineStyle(2, on ? GOLD : 0x6a5a48, on ? 0.9 : 0.6);
-    g.strokeRoundedRect(x, y, w, h, 8);
     // 前に放った強さ：上下の三角と縦線
     const last = a ? bs.lastAim.get(a.id) : undefined;
     if (last && on) {
@@ -713,10 +783,10 @@ export class HudScene extends Phaser.Scene {
       g.fillTriangle(lx, y + h - 6, lx - 7, y + h + 6, lx + 7, y + h + 6);
     }
     if (this.powerText) {
-      const txt = !a || !bs.isPlayerTurn ? '' : on ? `角度 ${Math.round(a.angle)}°　POWER ${Math.round(a.power)}${last ? `（前回 ${Math.round(last.angle)}°・${Math.round(last.power)}）` : ''}` : 'このわざは狙わない（もう一度押すと発動）';
+      const txt = !a || !bs.isPlayerTurn ? '' : on ? `角度 ${Math.round(a.angle)}°　POWER ${Math.round(a.power)}${last ? `（前回 ${Math.round(last.angle)}°・${Math.round(last.power)}）` : ''}` : 'このわざは狙わない';
       this.powerText.setText(txt || 'POWER');
-      if (on && bs.isPlayerTurn && bs.powerCharge) this.powerText.setText(`${txt}　← もう一度押して止める！`);
-      if (on && bs.isPlayerTurn && !bs.powerCharge) this.powerText.setText(`${txt}　← 右下の発射ボタンをなぞって角度、押すとパワーが動き出し、もう一度押して止めると放つ`);
+      const hint = !bs.isPlayerTurn ? '' : !on ? '右下のボタンを押すと発動' : bs.powerCharge ? 'もう一度押して止める！' : '右下の発射ボタンをなぞって角度、押すとパワーが動き出し、もう一度押して止めると放つ';
+      this.powerHint?.setText(hint).setColor(bs.powerCharge ? '#ffd870' : '#f2e8f6');
     }
   }
 
@@ -1060,13 +1130,24 @@ export class HudScene extends Phaser.Scene {
     const t = textJP(this, 0, 0, text, big ? 52 : 34, color).setOrigin(0.5);
     t.setStroke('#1a0e06', big ? 10 : 7);
     t.setShadow(0, 4, '#000000', 6, true, true);
-    const rg = this.add.graphics();
-    drawRibbon(rg, 0, 0, t.width + (big ? 140 : 110), big ? 92 : 66, color);
+    const rw = t.width + (big ? 140 : 110);
+    const rh = big ? 92 : 66;
+    let rg: Phaser.GameObjects.Graphics | Phaser.GameObjects.NineSlice;
+    let s = 1;
+    if (hasUi(this, 'ribbon')) {
+      // 絵の帯（両端の房と葉の飾りはそのまま、真ん中を伸ばす）。高さに合わせて全体を拡大
+      const tex = this.textures.getFrame(uiKey('ribbon'));
+      s = (rh * 1.35) / tex.height;
+      rg = this.add.nineslice(0, 4, uiKey('ribbon'), undefined, Math.max(tex.width * 0.6, (rw + 120) / s), tex.height, 90, 90, 0, 0);
+    } else {
+      rg = this.add.graphics();
+      drawRibbon(rg, 0, 0, rw, rh, color);
+    }
     c.add([rg, t]);
     // 帯が横に開いてから文字が現れる
-    rg.setScale(0.1, 1);
+    rg.setScale(0.1 * s, s);
     t.setScale(big ? 2 : 1.3).setAlpha(0);
-    this.tweens.add({ targets: rg, scaleX: 1, duration: 180, ease: 'Cubic.out' });
+    this.tweens.add({ targets: rg, scaleX: s, duration: 180, ease: 'Cubic.out' });
     this.tweens.add({ targets: t, scale: 1, alpha: 1, delay: 60, duration: big ? 160 : 200, ease: 'Back.out' });
     this.tweens.add({ targets: c, alpha: 0, y: 232, delay: big ? 1100 : 800, duration: 350, onComplete: () => c.destroy() });
     if (big) {
@@ -1630,6 +1711,7 @@ export class HudScene extends Phaser.Scene {
       this.drawPowerBar(g);
       this.drawFireBtn(g);
     }
+    this.updateSkillGlow();
     // 体力（HP）
     for (const c of this.cards) {
       const t = c.tank;
@@ -1692,33 +1774,48 @@ export class HudScene extends Phaser.Scene {
       const e = fc[i];
       if (!e) {
         o.icon.setVisible(false);
+        o.medal?.setVisible(false);
         o.label.setText('');
         return;
       }
       const t = b.tanks[e.unitId];
       const ci = Math.min(2, t.team);
       const cx = o.icon.x;
-      if (i === 0) {
+      // セミリアルタイムでゲージが溜まっている間は、先頭は「次」（まだ誰も動いていない）
+      const k = b.phase === 'charging' ? i + 1 : i;
+      // 絵のメダル（今の番は王冠、味方は銀、敵は赤）
+      const mk = k === 0 ? 'medal_now' : t.team === PLAYER_TEAM ? 'medal_ally' : 'medal_enemy';
+      if (hasUi(this, mk)) {
+        if (!o.medal) o.medal = this.add.image(cx, 96, uiKey(mk)).setDepth(5.5);
+        const m = o.medal.setVisible(true).setTexture(uiKey(mk));
+        m.setOrigin(0.5, MEDAL_HOLE[mk].cy).setScale((k === 0 ? 58 : 50) / m.frame.width).setPosition(cx, 96);
+      } else if (i === 0) {
         g.fillStyle(GOLD, 0.18 + Math.sin(this.time.now / 200) * 0.08);
         g.fillCircle(cx, 96, 30);
       }
-      g.fillStyle(0x000000, 0.5);
-      g.fillCircle(cx + 1, 99, 24);
-      g.fillStyle(0x1e1630, 0.95);
-      g.fillCircle(cx, 96, 23);
-      g.fillStyle(TEAM_HP[ci], 0.16);
-      g.fillCircle(cx, 92, 19);
-      g.fillStyle(0xffffff, 0.08);
-      g.fillEllipse(cx, 84, 30, 12);
-      g.lineStyle(i === 0 ? 3.5 : 2.5, i === 0 ? GOLD : TEAM_HP[ci], i === 0 ? 1 : 0.85);
-      g.strokeCircle(cx, 96, 23);
-      g.lineStyle(1, 0xffffff, 0.2);
-      g.strokeCircle(cx, 96, 19);
+      if (o.medal?.visible) {
+        // メダルの穴の奥（暗い地とチームの色）
+        g.fillStyle(0x1e1630, 0.95);
+        g.fillCircle(cx, 96, 13);
+        g.fillStyle(TEAM_HP[ci], 0.2);
+        g.fillCircle(cx, 93, 11);
+      } else {
+        g.fillStyle(0x000000, 0.5);
+        g.fillCircle(cx + 1, 99, 24);
+        g.fillStyle(0x1e1630, 0.95);
+        g.fillCircle(cx, 96, 23);
+        g.fillStyle(TEAM_HP[ci], 0.16);
+        g.fillCircle(cx, 92, 19);
+        g.fillStyle(0xffffff, 0.08);
+        g.fillEllipse(cx, 84, 30, 12);
+        g.lineStyle(i === 0 ? 3.5 : 2.5, i === 0 ? GOLD : TEAM_HP[ci], i === 0 ? 1 : 0.85);
+        g.strokeCircle(cx, 96, 23);
+        g.lineStyle(1, 0xffffff, 0.2);
+        g.strokeCircle(cx, 96, 19);
+      }
       setUnitTexture(o.icon.setVisible(true), t.defId, ci).setFlipX(t.team !== PLAYER_TEAM);
       fitIcon(o.icon, 40, 36);
       // 「待ち」の数字は出さない（順番だけ）：今・次・3番目…
-      // セミリアルタイムでゲージが溜まっている間は、先頭は「次」（まだ誰も動いていない）
-      const k = b.phase === 'charging' ? i + 1 : i;
       o.label.setText(k === 0 ? '今' : k === 1 ? '次' : `${k + 1}`).setColor(css(i === 0 ? COLORS.yellow : TEAM_NAME[ci]));
     });
 
