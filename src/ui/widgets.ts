@@ -252,7 +252,8 @@ export class NeonButton extends Phaser.GameObjects.Container {
     if (this.enabledFlag === on) return this;
     this.enabledFlag = on;
     if (!on) this.release();
-    this.setAlpha(on ? 1 : 0.35);
+    if (this.opts.bare) this.redraw();
+    else this.setAlpha(on ? 1 : 0.35);
     return this;
   }
 
@@ -287,6 +288,8 @@ export class NeonButton extends Phaser.GameObjects.Container {
       }
       this.label.setColor(this.selectedFlag ? css(COLORS.yellow) : css(COLORS.text));
       this.setScale(this.pressed ? 0.96 : 1);
+      // 戦場の上に重なるので半透明（後ろの敵が見える）。選んでいる・押している間だけ濃く
+      this.setAlpha(!this.enabledFlag ? 0.2 : this.pressed ? 0.9 : this.selectedFlag ? 0.68 : 0.5);
       return;
     }
     // 影・グラデーションの板・上半分の光沢・下の暗い帯・金の二重縁

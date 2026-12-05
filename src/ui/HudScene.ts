@@ -438,7 +438,7 @@ export class HudScene extends Phaser.Scene {
   private mkBtn!: (x: number, y: number, w: number, h: number, label: string, fn: () => void, opts?: Partial<ConstructorParameters<typeof NeonButton>[3]>) => NeonButton;
 
   /** 下の操作盤の仲間ボタン（リアルタイム） */
-  private allySlots: { tank: TankState; x: number; y: number; w: number; h: number; icon: Phaser.GameObjects.Image; name: Phaser.GameObjects.Text; order: Phaser.GameObjects.Text }[] = [];
+  private allySlots: { tank: TankState; x: number; y: number; w: number; h: number; pw: number; icon: Phaser.GameObjects.Image | Phaser.GameObjects.Container; name: Phaser.GameObjects.Text; order: Phaser.GameObjects.Text }[] = [];
   private orderMenu: Phaser.GameObjects.Container | null = null;
 
   private buildAllySlots() {
@@ -452,11 +452,22 @@ export class HudScene extends Phaser.Scene {
     const y = PANEL_Y + 12;
     allies.forEach((t, i) => {
       const x = x0 + i * (w + gap);
-      const icon = setUnitTexture(this.add.image(x + 34, y + h / 2 + 18, tankTextureKey(t.defId, 0, 0)), t.defId, 0).setDepth(6);
-      fitIcon(icon, 52, 60);
-      const name = textJP(this, x + 66, y + 10, TANKS[t.defId].name, 17, COLORS.text).setDepth(6).setStroke('#1a0e06', 3);
-      if (name.width > w - 74) name.setScale((w - 74) / name.width);
-      const order = textJP(this, x + 66, y + 62, '', 15, COLORS.dim).setDepth(6).setStroke('#1a0e06', 3);
+      // 立ち絵（上半身）を左に大きく。絵の無い仲間はドット絵
+      const pw = Math.min(104, Math.round(w * 0.44));
+      const tx = x + pw + 10;
+      let icon: Phaser.GameObjects.Image | Phaser.GameObjects.Container;
+      if (hasPortrait(t.defId)) {
+        const pc = this.add.container(0, 0).setDepth(6);
+        portraitInBox(this, pc, t.defId, x + 3, y + 3, pw, h - 6, { focusY: 0.02 });
+        icon = pc;
+      } else {
+        const im = setUnitTexture(this.add.image(x + 3 + pw / 2, y + h / 2 + 18, tankTextureKey(t.defId, 0, 0)), t.defId, 0).setDepth(6);
+        fitIcon(im, pw - 12, 70);
+        icon = im;
+      }
+      const name = textJP(this, tx, y + 10, TANKS[t.defId].name, 17, COLORS.text).setDepth(6).setStroke('#1a0e06', 3);
+      if (name.width > x + w - tx - 6) name.setScale((x + w - tx - 6) / name.width);
+      const order = textJP(this, tx, y + 62, '', 15, COLORS.dim).setDepth(6).setStroke('#1a0e06', 3);
       this.add
         .zone(x + w / 2, y + h / 2, w, h)
         .setInteractive({ useHandCursor: true })
@@ -467,7 +478,7 @@ export class HudScene extends Phaser.Scene {
           haptic('tap');
           this.toggleOrderMenu(t, x + w / 2);
         });
-      this.allySlots.push({ tank: t, x, y, w, h, icon, name, order });
+      this.allySlots.push({ tank: t, x, y, w, h, pw, icon, name, order });
     });
   }
 
@@ -535,7 +546,10 @@ export class HudScene extends Phaser.Scene {
       gradientRect(g, s.x, s.y, s.w, s.h, active ? 0x4a3a20 : 0x2e2446, 0x161022, 0.95, 8);
       g.lineStyle(active ? 3 : 1.5, active ? GOLD : 0x8a7a60, active ? 0.6 + Math.sin(this.time.now / 150) * 0.3 : 0.8);
       g.strokeRoundedRect(s.x, s.y, s.w, s.h, 8);
-      drawBar(g, s.x + 66, s.y + 38, s.w - 76, 14, t.hp / t.maxHp, t.alive ? TEAM_HP[0] : 0x4a3a30);
+      // 立ち絵の後ろの淡い台
+      g.fillStyle(active ? 0x6a5228 : 0x3c3058, 0.7);
+      g.fillRoundedRect(s.x + 3, s.y + 3, s.pw, s.h - 6, 6);
+      drawBar(g, s.x + s.pw + 10, s.y + 38, s.w - s.pw - 18, 14, t.hp / t.maxHp, t.alive ? TEAM_HP[0] : 0x4a3a30);
       s.icon.setAlpha(t.alive ? 1 : 0.35);
       s.name.setAlpha(t.alive ? 1 : 0.45);
       const o = this.bs.rtAi.orderOf(t.id);
@@ -1541,7 +1555,7 @@ export class HudScene extends Phaser.Scene {
           const is = Math.min(sl.w - 8, sl.h - 26);
           const bx = sl.x - is / 2;
           const byy = sl.y - 11 - is / 2;
-          g.fillStyle(0x0e0804, 0.62);
+          g.fillStyle(0x0e0804, 0.38);
           g.fillRect(bx, byy + is * (1 - k), is, is * k);
         });
       }
