@@ -46,11 +46,14 @@ const MINI_H = 80;
 /** 画面上のスティックの受け付け範囲（戦場の左下＝歩く、右下＝視点） */
 const PAD_ZONE = { x: 0, y: 310, w: 460, h: 276 };
 /** わざのボタン：右端に縦に並べる（左の親指で歩き、右の親指でわざを選んで引く）（DECISIONS 216・217）。中心x・幅・上端・下端・間 */
-const SKILL_COL = { x: 1196, w: 168, y0: 172, y1: 708, gap: 8 };
+/** わざの列の中心 x（1280×720 の枠の中）。横長の画面では画面の右端までずらす */
+const SKILL_COL_X = 1192;
+const SKILL_COL = { x: SKILL_COL_X, w: 168, y0: 172, y1: 708, gap: 8 };
 /** わざの列の下端（セミリアルタイムは発射ボタンの上） */
 let skillColBottom = SKILL_COL.y1;
 /** セミリアルタイムの丸い発射ボタン（右下）：なぞると角度、押すとパワーが動き出し、もう一度押して止めると放つ（DECISIONS 232） */
-const FIRE_BTN = { x: 1188, y: 626, r: 78 };
+const FIRE_BTN_X = 1192;
+const FIRE_BTN = { x: FIRE_BTN_X, y: 630, r: 78 };
 /** 発射ボタンから指をこれだけ動かしたら「角度を決めている」（それより短ければタップ） */
 const FIRE_DRAG_PX = 14;
 /** わざのボタン i 番目（n 個中）の中心と高さ */
@@ -173,7 +176,15 @@ export class HudScene extends Phaser.Scene {
     this.events.once('shutdown', () => this.bs.events.off(ev, fn));
   }
 
+  /** 番のはじめの操作の案内（1つだけ出す） */
+  private turnTip: Phaser.GameObjects.Container | null = null;
+
   create() {
+    this.turnTip = null;
+    // わざの列と発射ボタンは、横長の画面でも画面の右端に寄せる（1280×720 の枠の外へ。DECISIONS 234）
+    const edge = uiOffset(this).x;
+    SKILL_COL.x = SKILL_COL_X + edge;
+    FIRE_BTN.x = FIRE_BTN_X + edge;
     // シーンは使い回されるので、前の戦闘の状態を消す（DECISIONS 190・191）。とどめの演出中に戦闘が終わると集中線が残った
     this.cine = false;
     // 前の戦闘で触ったまま終わった指（スティック）は、新しい戦闘では離したことにする（残ると次の指を受け付けず、歩けない・狙えない）
@@ -1024,7 +1035,10 @@ export class HudScene extends Phaser.Scene {
         const tip = this.bs.fortressAim
           ? '右下の発射ボタンをなぞって角度／押すとパワーが動き出し、もう一度押して止めると放つ／2本指で視点'
           : 'わざを選んで戦場のどこでも引っぱり、離すと発動（やめるときは左の「取り消し」）／敵をタップでターゲット／2本指（マウスは右ボタン）で視点';
+        // 前の番の案内が消えきっていなければ消す（重なって読めなくなる）
+        this.turnTip?.destroy();
         const hint = this.add.container(640, 172).setDepth(100);
+        this.turnTip = hint;
         const ht = textJP(this, 0, 0, tip, 19, COLORS.text).setOrigin(0.5).setStroke('#1a0e06', 4);
         const hg = this.add.graphics();
         drawPill(hg, 0, 0, ht.width + 70, 40);
@@ -2006,7 +2020,8 @@ export class HudScene extends Phaser.Scene {
       const inY = s.y >= TOP_H && s.y <= PANEL_Y;
       if (inX && inY) return;
       // 右上は小さな地図と拡大ボタンがあるので、その下から
-      const x = Phaser.Math.Clamp(s.x, L + 40, R - 40);
+      // 右端はわざの列があるので、その手前まで
+      const x = Phaser.Math.Clamp(s.x, L + 40, Math.min(R - 40, SKILL_COL.x - SKILL_COL.w / 2 - 28));
       const y = Phaser.Math.Clamp(s.y, s.x > R - 180 ? 262 : 140, PANEL_Y - 30);
       // 大きめの矢印と、距離を書いた丸い札（新しく始めた人にも目に入るように）
       g.fillStyle(0x120a10, 0.85);
