@@ -17,13 +17,24 @@ describe('戦闘のBGM', () => {
 
   it('ループの長さ（元の WAV のサンプル数）が WAV と一致する', () => {
     for (const d of Object.values(BGM)) {
-      if (TITLE_BGM.includes(d.id)) continue; // タイトルの曲は元が MP3
+      // タイトルの曲・第2版の曲（前奏つき・短い曲）は元が MP3（次のテストで見る）
+      if (TITLE_BGM.includes(d.id) || d.start !== undefined || d.once) continue;
       const wav = readFileSync(`art/source/audio/bgm_${d.id}.wav`);
       // data チャンクの大きさ / 2（16bit モノラル）
       const at = wav.indexOf('data');
       const bytes = wav.readUInt32LE(at + 4);
       expect(bytes / 2, d.id).toBe(d.samples);
       expect(wav.readUInt32LE(24), d.id).toBe(d.rate);
+    }
+  });
+
+  it('第2版の曲：音源ファイルがあり、ループは40秒以上（短い曲は10秒以内）', () => {
+    for (const d of Object.values(BGM)) {
+      if (d.start === undefined && !d.once) continue;
+      expect(existsSync(`public/${bgmUrl(d.id)}`), d.id).toBe(true);
+      const sec = d.samples / d.rate;
+      if (d.once) expect(sec, d.id).toBeLessThanOrEqual(10);
+      else expect(sec, d.id).toBeGreaterThanOrEqual(40);
     }
   });
 

@@ -150,6 +150,7 @@ export class SummonScene extends Phaser.Scene {
   create() {
     (window as unknown as { __summon?: SummonScene }).__summon = this;
     this.startedAt = this.time.now;
+    audio.playBgm('summon', 'summon');
     // 演出の画像はドット絵ではないので、なめらかに縮める（ゲーム全体は pixelArt）
     for (const k of [...ART.sheets.map((x) => x.key), ...ART.images.map((x) => x[0])]) if (this.textures.exists(k)) this.textures.get(k).setFilter(Phaser.Textures.FilterMode.LINEAR);
     // 空：ふつうは明るい昼（3種からランダム）・SSR が期待できると夕焼け・SSR 確定は満天の星
@@ -706,6 +707,8 @@ export class SummonScene extends Phaser.Scene {
     this.phase = 'done';
     const back = this.back.scene === 'Gacha' ? { scene: 'Gacha', data: { ...(this.back.data ?? {}), summary: this.results } } : this.back;
     this.cameras.main.fadeOut(200, 0, 0, 0);
+    // 召喚の曲から、タイトルなどの曲へ戻す
+    audio.playTitleBgm();
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start(back.scene, back.data));
   }
 

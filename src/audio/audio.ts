@@ -15,7 +15,7 @@ class AudioEngine {
   private bgmTimer: number | null = null;
   private bgmStep = 0;
   private bgmNext = 0;
-  private bgmTrack: 'title' | 'battle' | null = null;
+  private bgmTrack: 'title' | 'battle' | 'summon' | null = null;
   /** 音源ファイルのBGM（戦闘）。再生中の曲・音源・音量 */
   private bgmFile: BgmId | null = null;
   private bgmSrc: AudioBufferSourceNode | null = null;
@@ -220,8 +220,29 @@ class AudioEngine {
       this.tone('square', 784, 784, 0.12, 0.08, 0.07);
     } else this.tone('triangle', 330, 330, 0.12, 0.1);
   }
+  /** 勝利・敗北の短い曲が鳴り終わる時刻（その間に始めるBGMは、鳴り終わる少し前から） */
+  private jingleUntil = 0;
+  private jingleSrc: AudioBufferSourceNode | null = null;
   jingle(victory: boolean) {
     if (!this.ok) return;
+    // 音源の曲が読めていれば、BGM を止めてそれを鳴らす（戦闘の初めに読み込んでおく）
+    const id: BgmId = victory ? 'win' : 'lose';
+    const buf = this.bgmReady.get(id);
+    if (buf && this.ctx && this.bgmBus) {
+      this.stopBgm();
+      const ctx = this.ctx;
+      const def = BGM[id];
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const g = ctx.createGain();
+      g.gain.value = def.vol ?? 1;
+      src.connect(g).connect(this.bgmBus);
+      const t0 = this.headOf(buf, def);
+      src.start(0, t0);
+      this.jingleSrc = src;
+      this.jingleUntil = ctx.currentTime + def.samples / def.rate;
+      return;
+    }
     const seq = victory ? [523, 659, 784, 1046, 784, 1046] : [392, 349, 311, 262];
     seq.forEach((f, i) => this.tone(victory ? 'square' : 'triangle', f, f, 0.22, 0.1, i * 0.14));
   }
@@ -271,10 +292,12 @@ class AudioEngine {
 
   // ---------- BGM（簡易チップチューン・シーケンサ） ----------
   /** BGM を鳴らす。file を渡すと音源ファイルの曲（読み込めなければ合成BGM） */
-  playBgm(track: 'title' | 'battle', file?: BgmId) {
+  playBgm(track: 'title' | 'battle' | 'summon', file?: BgmId) {
     if (!this.ctx) return;
     if (this.bgmTrack === track && this.bgmFile === (file ?? null)) return;
     this.stopBgm();
+    // 戦闘・召喚を始めるときは、勝利・敗北の曲を待たずに止める
+    if (track !== 'title') this.stopJingle();
     this.bgmTrack = track;
     this.bgmFile = file ?? null;
     if (file) {
@@ -300,6 +323,28 @@ class AudioEngine {
     this.bgmNext = this.ctx.currentTime + 0.1;
     this.bgmTimer = window.setInterval(() => this.scheduleBgm(), 50);
   }
+  private stopJingle() {
+    this.jingleUntil = 0;
+    const s = this.jingleSrc;
+    this.jingleSrc = null;
+    if (s && this.ctx) {
+      try {
+        s.stop(this.ctx.currentTime + 0.05);
+      } catch {
+        /* もう止まっている */
+      }
+    }
+  }
+  /** 曲の頭（元の WAV の 0 の位置）：デコードした音で最初に音が出る所から、元の WAV の lead 分だけ戻す（MP3 の先頭の無音を飛ばす） */
+  private headOf(buf: AudioBuffer, def: (typeof BGM)[BgmId]): number {
+    const d = buf.getChannelData(0);
+    const thr = 300 / 32768;
+    let i = 0;
+    while (i < d.length && Math.abs(d[i]) <= thr) i++;
+    return Math.max(0, i / buf.sampleRate - def.lead / def.rate);
+  }
+  /** 読み込み終わった曲（勝利・敗北の曲はすぐ鳴らしたいので、ここから同期で取る） */
+  private bgmReady = new Map<BgmId, AudioBuffer>();
   stopBgm() {
     if (this.bgmTimer !== null) window.clearInterval(this.bgmTimer);
     this.bgmTimer = null;
@@ -331,6 +376,7 @@ class AudioEngine {
         .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
         // 古い Safari は Promise を返さないので、コールバックの形で呼ぶ
         .then((data) => new Promise<AudioBuffer>((res, rej) => void ctx.decodeAudioData(data, res, rej)))
+        .then((b) => (this.bgmReady.set(id, b), b))
         .catch(() => null);
       this.bgmBuffers.set(id, p);
     }
@@ -349,12 +395,9 @@ class AudioEngine {
     }
     const ctx = this.ctx;
     const def = BGM[id];
-    // ループの頭：デコードした音で最初に音が出る所から、元の WAV の lead 分だけ戻す（MP3 の先頭の無音を飛ばす）
-    const d = buf.getChannelData(0);
-    const thr = 300 / 32768;
-    let i = 0;
-    while (i < d.length && Math.abs(d[i]) <= thr) i++;
-    const loopStart = Math.max(0, i / buf.sampleRate - def.lead / def.rate);
+    // 曲の頭から鳴らし（前奏）、ループの頭（start）〜長さ（samples）を繰り返す
+    const head = this.headOf(buf, def);
+    const loopStart = head + (def.start ?? 0) / def.rate;
     const loopEnd = Math.min(buf.duration, loopStart + def.samples / def.rate);
     const src = ctx.createBufferSource();
     src.buffer = buf;
@@ -364,10 +407,12 @@ class AudioEngine {
     const g = ctx.createGain();
     // 合成BGMと同じくらいの大きさに（音源は小さめに録られている）
     const vol = def.vol ?? 1.5;
-    g.gain.setValueAtTime(0, ctx.currentTime);
-    g.gain.linearRampToValueAtTime(vol, ctx.currentTime + 0.6);
+    // 勝利・敗北の曲が鳴っている間は、鳴り終わる少し前から始める
+    const at = Math.max(ctx.currentTime, this.jingleUntil - 0.4);
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(vol, at + 0.6);
     src.connect(g).connect(this.bgmBus);
-    src.start(0, loopStart);
+    src.start(at, head);
     this.bgmSrc = src;
     this.bgmFileGain = g;
   }

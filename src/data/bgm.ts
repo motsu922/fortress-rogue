@@ -5,13 +5,17 @@
  * MP3 は先頭に少し無音が足されるので、ループの位置は「元の WAV の長さ（samples）」と
  * 「元の WAV で音が始まる位置（lead）」から合わせる（デコード後に最初に音が出る所を探す）。
  */
-export type BgmId = 'grass' | 'forest' | 'desert' | 'castle' | 'arena' | 'adventure' | 'kingdom' | 'heroes';
+export type BgmId = 'grass' | 'forest' | 'desert' | 'castle' | 'arena' | 'adventure' | 'kingdom' | 'heroes' | 'summon' | 'win' | 'lose';
 
 export interface BgmDef {
   id: BgmId;
   name: string;
   /** 元の WAV のサンプル数・サンプリング周波数（ループの長さ） */
   samples: number;
+  /** ループの頭（元の WAV のサンプル位置。前奏のある曲は、初めだけ前奏から鳴らしてここへ戻る。既定 0） */
+  start?: number;
+  /** 1回だけ鳴らす短い曲（勝利・敗北） */
+  once?: boolean;
   rate: number;
   /** 元の WAV で、振幅が 300/32768 を超える最初のサンプル（ループの頭合わせ） */
   lead: number;
@@ -20,15 +24,19 @@ export interface BgmDef {
 }
 
 export const BGM: Record<BgmId, BgmDef> = {
-  grass: { id: 'grass', name: '草原', samples: 1094897, rate: 22050, lead: 5 },
+  // 第2版（DECISIONS 204）：生成した曲から tools/audio/loop_bgm.py でループを探して切り出したもの。音量はおよそ -17 LUFS にそろえる
+  grass: { id: 'grass', name: '昼の草原', start: 3676160, samples: 3332746, rate: 44100, lead: 3, vol: 0.88 },
+  desert: { id: 'desert', name: '夕焼けの渓谷', start: 1077248, samples: 6393290, rate: 44100, lead: 8784, vol: 0.95 },
+  castle: { id: 'castle', name: '砦の攻防', start: 3249152, samples: 4356138, rate: 44100, lead: 2, vol: 0.95 },
+  arena: { id: 'arena', name: 'ボス戦', start: 3057664, samples: 2985050, rate: 44100, lead: 1, vol: 0.9 },
+  adventure: { id: 'adventure', name: '冒険の始まり', start: 965632, samples: 5303866, rate: 44100, lead: 17807, vol: 0.91 },
+  kingdom: { id: 'kingdom', name: '失われた王国', start: 3422208, samples: 4011130, rate: 44100, lead: 15, vol: 0.84 },
+  heroes: { id: 'heroes', name: '英雄たち', start: 651264, samples: 4769946, rate: 44100, lead: 7000, vol: 0.91 },
+  summon: { id: 'summon', name: '召喚', start: 1588224, samples: 3384442, rate: 44100, lead: 126, vol: 0.78 },
+  win: { id: 'win', name: '勝利', samples: 308700, rate: 44100, lead: 1, vol: 1.3, once: true },
+  lose: { id: 'lose', name: '敗北', samples: 286650, rate: 44100, lead: 0, vol: 1.6, once: true },
+  // 第1版のまま（黄昏の高原の新しい曲が届くまで）
   forest: { id: 'forest', name: '森', samples: 1221231, rate: 22050, lead: 5 },
-  desert: { id: 'desert', name: '荒野', samples: 1058400, rate: 22050, lead: 7 },
-  castle: { id: 'castle', name: '城', samples: 1154618, rate: 22050, lead: 5 },
-  arena: { id: 'arena', name: '闘技場', samples: 992250, rate: 22050, lead: 5 },
-  // タイトル用（元は MP3。samples・lead は ffmpeg でデコードした長さ・位置。戦闘の曲より大きく録られているので音量を下げる）
-  adventure: { id: 'adventure', name: '冒険の始まり', samples: 846720, rate: 44100, lead: 26, vol: 0.8 },
-  kingdom: { id: 'kingdom', name: '失われた王国', samples: 1085538, rate: 44100, lead: 38, vol: 0.85 },
-  heroes: { id: 'heroes', name: '英雄たち', samples: 756000, rate: 44100, lead: 43, vol: 0.8 },
 };
 
 /** タイトル・地図・結果の曲（戦闘から戻るたびに次の曲へ。鳴っている間は画面が替わっても続ける） */
@@ -38,7 +46,7 @@ export const TITLE_BGM: BgmId[] = ['adventure', 'kingdom', 'heroes'];
 const BY_STAGE: Record<string, BgmId> = {
   meadow: 'grass',
   hills: 'grass',
-  riverside: 'forest',
+  riverside: 'grass',
   highland: 'forest',
   canyon: 'desert',
   bridge: 'desert',
