@@ -23,6 +23,7 @@ import type { WarheadDef, WeaponDef, WeaponId } from '../data/weapons';
 import type { Collision, HitboxView, PhysicsEnv, Projectile } from '../physics/projectile';
 import { bodyBlocked, dropToGround, hoverMove, hoverStep, moveStep, settleStep, startJump } from '../physics/tankBody';
 import { HOOK, REALTIME } from '../data/realtime';
+import { ATB, ATB_RATE } from '../data/atb';
 import { generateTerrain } from '../terrain/generate';
 import type { Terrain } from '../terrain/terrain';
 import { forecast, pickNext } from '../turn/delayQueue';
@@ -301,11 +302,36 @@ export class Battle {
       this.windTimer = REALTIME.WIND_SECONDS;
       return;
     }
+    if (this.atb) {
+      // ATB：全員のゲージが 0 から溜まり始める。いちばん早いキャラから動く
+      this.clock = 0;
+      for (const t of this.tanks) t.gaugeFrom = 0;
+      this.activeId = pickNext(this.tanks)?.id ?? 0;
+      this.phase = 'charging';
+      return;
+    }
     this.startTurn(true);
   }
 
   get realtime(): boolean {
     return !!this.setup.realtime;
+  }
+  /** セミリアルタイム（ATB） */
+  get atb(): boolean {
+    return !this.realtime && !!this.setup.atb;
+  }
+  /** ATB の戦闘の時計（ターン制の時刻と同じ単位）。ゲージが溜まっている間だけ進む */
+  clock = 0;
+  /** ATB：行動ゲージ（0〜1）。1 で動ける */
+  gauge(t: TankState): number {
+    if (!t.alive) return 0;
+    const from = t.gaugeFrom ?? 0;
+    const span = Math.max(1, t.nextTime - from);
+    return Math.max(0, Math.min(1, (this.clock - from) / span));
+  }
+  /** ATB：次に動けるまでの実時間（秒・1倍速）。もう動けるなら 0 */
+  secondsUntilReady(t: TankState): number {
+    return Math.max(0, t.nextTime - this.clock) / ATB_RATE;
   }
 
   /** リアルタイム：プレイヤーが操作するユニットを変える（戦闘の結果には影響しない） */
@@ -493,7 +519,7 @@ export class Battle {
   }
   /** HUD用：今後 n 回の行動順予測 */
   forecast(n = 5): ForecastEntry[] {
-    const cur = this.phase === 'over' ? null : this.activeId;
+    const cur = this.phase === 'over' || this.phase === 'charging' ? null : this.activeId;
     return forecast(
       this.tanks,
       n,
@@ -1077,6 +1103,10 @@ export class Battle {
       this.stepRealtime();
       return;
     }
+    if (this.phase === 'charging') {
+      this.stepCharging();
+      return;
+    }
     this.tick++;
     const a = this.active;
     // 眠り：この手番は何もせずに終わる
@@ -1153,6 +1183,29 @@ export class Battle {
       const settled = this.tanks.every((t) => !t.alive || t.grounded);
       if (settled && this.settleTicks >= MIN_SETTLE_TICKS) this.finishAction();
     }
+  }
+
+  /**
+   * ATB：誰も動いていない間の1ステップ。時計を進め、いちばん早いキャラのゲージが満ちたら手番を始める。
+   * 同時に満ちたら pickNext の順（時刻 → 前に動いたのが古い方 → id）に1人ずつ。手番の間は時計は止まる。
+   */
+  private stepCharging(): void {
+    this.tick++;
+    this.clock += ATB_RATE * FIXED_DT;
+    // 落ちて戻ってくる途中のキャラ（ゲージが溜まっている間だけ時間が進む）
+    for (const t of this.tanks) {
+      if (t.alive || (t.respawnIn ?? 0) <= 0) continue;
+      t.respawnIn = (t.respawnIn ?? 0) - FIXED_DT;
+      if (t.respawnIn <= 0) {
+        this.respawn(t);
+        t.gaugeFrom = this.clock;
+        t.nextTime = this.clock + this.delayFor(t, false);
+      }
+    }
+    const next = pickNext(this.tanks);
+    if (!next) return;
+    this.activeId = next.id;
+    if (this.clock >= next.nextTime) this.startTurn(false);
   }
 
   /** リアルタイムの1ステップ：全員の移動・タイマー・弾を同時に進める */
@@ -2029,9 +2082,9 @@ export class Battle {
     }
     t.alive = false;
     t.deathCause = cause;
-    // リアルタイム：落ちても HP はそのまま、少し後に出撃位置へ戻ってくる（撃破にはならない）
-    if (cause === 'fall' && this.realtime && !this.defOf(t).flying) {
-      t.respawnIn = REALTIME.FALL_RESPAWN_SECONDS;
+    // リアルタイム・ATB：落ちても HP はそのまま、少し後に出撃位置へ戻ってくる（撃破にはならない）
+    if (cause === 'fall' && (this.realtime || this.atb) && !this.defOf(t).flying) {
+      t.respawnIn = this.atb ? ATB.FALL_RESPAWN_SECONDS : REALTIME.FALL_RESPAWN_SECONDS;
       t.hook = null;
       t.moveDir = 0;
       this.emit({ type: 'destroyed', tick: this.tick, unitId: t.id, cause, x: t.x, y: t.y });
@@ -2113,7 +2166,21 @@ export class Battle {
       this.emit({ type: 'turnEnd', tick: this.tick, unitId: t.id, delay, nextTime: t.nextTime, fired: this.actionFired });
     }
     if (this.checkEnd()) return;
+    if (this.atb) {
+      // ATB：動いたキャラのゲージは 0 から。次に満ちるキャラまで時計を進める
+      if (t) t.gaugeFrom = this.clock;
+      this.phase = 'charging';
+      this.stepChargingNow();
+      return;
+    }
     this.startTurn(false);
+  }
+  /** ATB：もう満ちているキャラがいれば、時計を進めずにすぐ手番を始める（同時に満ちた2人目以降） */
+  private stepChargingNow(): void {
+    const next = pickNext(this.tanks);
+    if (!next) return;
+    this.activeId = next.id;
+    if (this.clock >= next.nextTime) this.startTurn(false);
   }
 
   /** 決着の判定（どちらかの陣営が全滅） */
@@ -2140,6 +2207,8 @@ export class Battle {
       else this.wind = Math.max(-WIND_MAX, Math.min(WIND_MAX, this.wind + this.rng.int(-WIND_MAX_CHANGE, WIND_MAX_CHANGE)));
     }
     const t = this.tanks[next.id];
+    // ATB：時計を手番の時刻にそろえる（速める効果で時刻が時計より前になっていても、そこから次のディレイを数える）
+    if (this.atb) t.nextTime = this.clock;
     t.moveUsed = 0;
     // クールダウンを1つ進める。選んでいたわざがまだ使えなければ、使えるわざ（基本の攻撃）へ
     if (t.turnCd) {

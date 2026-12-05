@@ -39,7 +39,8 @@ import { Material } from '../terrain/terrain';
 import { AiController } from './aiController';
 import { services, uiOffset } from './services';
 import type { BattleConfig } from './services';
-import { settings } from './settings';
+import { battleModeNow, saveSettings, settings } from './settings';
+import { ATB } from '../data/atb';
 
 const DEBRIS: Record<number, number[]> = {
   [Material.Grass]: [0x56b04a, 0xa6e85c, 0x3f8f3a],
@@ -228,10 +229,13 @@ export class BattleScene extends Phaser.Scene {
         }
       });
     }
-    const realtime = (PARAMS.get('battle') ?? settings.battleMode) !== 'turn';
+    const bmode = battleModeNow();
+    const realtime = bmode === 'realtime';
+    // セミリアルタイム（ATB）：ターン制の手番を時間で溜まる行動ゲージで回す（DECISIONS 228）
+    const atb = bmode === 'atb';
     // 戦場の広さ：ターン制は4台以上で1.25倍、リアルタイムは狭め（DECISIONS 214）
     const stageScale = battleStageScale(units.length, realtime);
-    const setup: BattleSetup = { seed, stageId, mode: cfg.mode, units, stageScale, realtime };
+    const setup: BattleSetup = { seed, stageId, mode: cfg.mode, units, stageScale, realtime, atb };
     this.battle = new Battle(setup);
     this.ai = new AiController(this.battle);
     this.rtAi = new RealtimeAi(this.battle);
@@ -295,6 +299,17 @@ export class BattleScene extends Phaser.Scene {
   }
   get realtime(): boolean {
     return this.battle.realtime;
+  }
+  /** セミリアルタイムの戦闘速度（1・2・3倍） */
+  get atbSpeed(): number {
+    const s = settings.atbSpeed ?? 1;
+    return (ATB.SPEEDS as readonly number[]).includes(s) ? s : 1;
+  }
+  cycleAtbSpeed(): number {
+    const list = ATB.SPEEDS as readonly number[];
+    settings.atbSpeed = list[(list.indexOf(this.atbSpeed) + 1) % list.length];
+    saveSettings();
+    return settings.atbSpeed;
   }
   /** リアルタイム：AI */
   rtAi!: RealtimeAi;
@@ -965,20 +980,23 @@ export class BattleScene extends Phaser.Scene {
       }
       // リアルタイムで引っぱって狙っている間は、時間がゆっくり流れる
       if (this.battle.realtime && this.draw) speed *= 0.35;
+      // セミリアルタイム：戦闘速度（1〜3倍）。狙っている間は等倍（時間は止まっている）。同じ固定ステップを多く回すだけなので結果は変わらない
+      const fast = this.battle.atb && this.battle.phase !== 'aiming' ? this.atbSpeed : 1;
+      speed *= fast;
       this.acc += realDt * speed;
       let steps = 0;
       const s0 = performance.now();
-      while (this.acc >= FIXED_DT && steps < 14 * SIM_SPEED && this.hitStop <= 0) {
+      while (this.acc >= FIXED_DT && steps < 14 * SIM_SPEED * fast && this.hitStop <= 0) {
         this.battle.step();
         this.acc -= FIXED_DT;
         steps++;
         this.handleEvents(this.battle.drainEvents());
       }
-      if (steps >= 14 * SIM_SPEED) this.acc = 0;
+      if (steps >= 14 * SIM_SPEED * fast) this.acc = 0;
       this.perf.simMs = performance.now() - s0;
     }
     if (this.battle.realtime) this.rtAi.update(realDt * (this.draw ? 0.35 : 1), AUTO_PLAYER ? -1 : this.battle.activeId);
-    else if (this.battle.phase === 'aiming') this.ai.update(realDt);
+    else if (this.battle.phase === 'aiming') this.ai.update(realDt * (this.battle.atb ? this.atbSpeed : 1));
     // 歩くパッド（キー）を倒したまま段差・壁で止まったら、その向きへ自動で跳ぶ・フックで登る（DECISIONS 221）
     {
       const a = this.battle.active;
@@ -1173,9 +1191,32 @@ export class BattleScene extends Phaser.Scene {
    * 照準ガイド：狙いの向きを示す短い点線。引っぱり中は弾道の出だし（約3割）を金の点で示す。
    * 練習モードで予測線ONなら着弾点まで全部を表示する。
    */
+  /** セミリアルタイム：各キャラの足元の行動ゲージ（満ちたら金色。手番のキャラは光る） */
+  private drawAtbGauges(g: Phaser.GameObjects.Graphics) {
+    const b = this.battle;
+    for (const t of b.tanks) {
+      if (!t.alive) continue;
+      const k = b.gauge(t);
+      const w = Math.max(26, Math.min(60, b.defOf(t).hitbox.w));
+      const x = Math.round(t.x - w / 2);
+      const y = Math.round(t.y + 4);
+      const ready = k >= 1;
+      const col = ready ? 0xffd34a : t.team === PLAYER_TEAM ? 0x58c8ff : 0xff6a5a;
+      g.fillStyle(0x000000, 0.6);
+      g.fillRect(x - 1, y - 1, w + 2, 5);
+      g.fillStyle(col, 1);
+      g.fillRect(x, y, Math.round(w * k), 3);
+      if (ready && b.activeId === t.id && b.phase !== 'charging') {
+        g.lineStyle(1, 0xffffff, 0.5 + Math.sin(this.time.now / 120) * 0.4);
+        g.strokeRect(x - 1.5, y - 1.5, w + 3, 6);
+      }
+    }
+  }
+
   private drawGuide() {
     const g = this.guide;
     g.clear();
+    if (this.battle.atb) this.drawAtbGauges(g);
     // フックのロープ
     this.ropes = this.ropes.filter((r) => {
       const t = this.battle.tanks[r.unitId];

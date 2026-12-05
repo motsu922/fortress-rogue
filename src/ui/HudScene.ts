@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { ATB_RATE } from '../data/atb';
 import { isHoldGuard } from '../core/battle';
 import { rtText } from '../data/realtimeText';
 import { blend } from '../rendering/blend';
@@ -367,6 +368,11 @@ export class HudScene extends Phaser.Scene {
     // メニュー・視点・練習モード
     new NeonButton(this, 436, 34, { w: 60, h: 56, label: '≡', size: 26, accent: COLORS.dim, onPress: () => this.togglePause() }).setName('menu');
     new NeonButton(this, 506, 34, { w: 72, h: 56, label: '視点', size: 17, accent: COLORS.dim, onPress: () => this.bs.toggleZoom() }).setName('zoom');
+    // セミリアルタイム：戦闘速度（1・2・3倍）。ゲージが溜まる間と弾が飛ぶ間だけ速くなる
+    if (this.bs.battle.atb) {
+      const sb: NeonButton = new NeonButton(this, this.bs.config.mode === 'practice' ? 900 : 790, 34, { w: 64, h: 56, label: `×${this.bs.atbSpeed}`, size: 20, accent: COLORS.yellow, onPress: () => sb.setLabel(`×${this.bs.cycleAtbSpeed()}`) });
+      sb.setName('atb-speed');
+    }
     // 拡大率は左のバー・ピンチ・Ctrl+ホイール・－／＝キーで（地図の下の －／＋ ボタンは、わざのボタンを大きくするため外した）（DECISIONS 218）
     // 拡大率のつまみ（左）：狙って引いている間も、もう片方の指で左右にすべらせて拡大率を変えられる
     this.zoomBarG = this.add.graphics().setDepth(19);
@@ -429,9 +435,16 @@ export class HudScene extends Phaser.Scene {
     this.onBattle('destroyed', (e: Extract<BattleEvent, { type: 'destroyed' }>) => {
       const t = b.tanks[e.unitId];
       const n = this.bs.battle.defOf(t).name;
-      this.banner(e.cause === 'fall' ? (this.bs.battle.realtime && (t.respawnIn ?? 0) > 0 ? `${n} 転落（${Math.round(t.respawnIn ?? 0)}秒後に戻る）` : `${n} 転落`) : t.team === PLAYER_TEAM ? `${n} 倒れる` : `${n} 討伐`, t.team === PLAYER_TEAM ? COLORS.red : COLORS.yellow, false);
+      this.banner(e.cause === 'fall' ? ((this.bs.battle.realtime || this.bs.battle.atb) && (t.respawnIn ?? 0) > 0 ? `${n} 転落（${Math.round(t.respawnIn ?? 0)}秒後に戻る）` : `${n} 転落`) : t.team === PLAYER_TEAM ? `${n} 倒れる` : `${n} 討伐`, t.team === PLAYER_TEAM ? COLORS.red : COLORS.yellow, false);
     });
-    this.onTurnStart({ type: 'turnStart', tick: 0, unitId: b.activeId, wind: b.wind, turn: b.turn });
+    if (b.atb && b.phase === 'charging') {
+      // セミリアルタイム：まだ誰の番でもない。ゲージが満ちたキャラから動く
+      const first = b.tanks.find((t) => t.team === PLAYER_TEAM && t.controller === 'human');
+      if (first) this.buildWeaponButtons(first);
+      this.banner('戦闘開始！', COLORS.yellow, false);
+      const hint = textJP(this, 640, 170, '足元のゲージが満ちたキャラから動く／味方が動く間は時間が止まる／右上の ×1 で速さを変えられる', 18, COLORS.text).setOrigin(0.5).setDepth(100).setStroke('#1a0e06', 5);
+      this.tweens.add({ targets: hint, alpha: 0, delay: 4200, duration: 600, onComplete: () => hint.destroy() });
+    } else this.onTurnStart({ type: 'turnStart', tick: 0, unitId: b.activeId, wind: b.wind, turn: b.turn });
     this.setupKeyboard();
   }
 
@@ -1459,7 +1472,11 @@ export class HudScene extends Phaser.Scene {
     const sgn = wind >= 0 ? 1 : -1;
     g.fillStyle(wind === 0 ? 0x8a7a60 : COLORS.red, 1);
     g.fillTriangle(fx + 1, fy - 4, fx + 1, fy + 6, fx + 1 + sgn * len, fy + 1 + flutter * k);
-    if (this.bs.realtime) {
+    if (b.atb) {
+      // セミリアルタイム：戦闘の時計（止まっている間は進まない）
+      const sec = Math.floor(b.clock / ATB_RATE);
+      this.turnText.setText(`戦闘 ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`);
+    } else if (this.bs.realtime) {
       const sec = Math.floor((b.tick * 1) / 120);
       this.turnText.setText(`${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`);
     } else this.turnText.setText(`ターン ${b.turn}`);
@@ -1472,6 +1489,8 @@ export class HudScene extends Phaser.Scene {
     else if (this.bs.hookMode) status = 'フック：戦場を引いて向きを決める（撃ちたい所を押してもよい）';
     else if (this.bs.jumpMode) status = 'ジャンプ：戦場を引いて向きと強さを決める';
     else if (b.realtime && a && (a.stun ?? 0) > 0) status = `${b.defOf(a).name}は足止めされている`;
+    else if (b.atb && mine) status = '⏸ 時間停止中：じっくり狙おう';
+    else if (b.atb && b.phase === 'charging') status = '';
     else if (a && a.controller !== 'human' && b.phase === 'aiming') status = this.bs.ai.thinking ? `${b.defOf(a).name}が様子をうかがっている…` : `${b.defOf(a).name}が狙いを定めている`;
     this.statusText.setText(status);
     if (status && b.phase !== 'over') drawPill(g, 640, 76 + this.statusText.height / 2, this.statusText.width + 70, this.statusText.height + 12, COLORS.yellow);
@@ -1507,7 +1526,9 @@ export class HudScene extends Phaser.Scene {
       setUnitTexture(o.icon.setVisible(true), t.defId, ci).setFlipX(t.team !== PLAYER_TEAM);
       fitIcon(o.icon, 40, 36);
       // 「待ち」の数字は出さない（順番だけ）：今・次・3番目…
-      o.label.setText(i === 0 ? '今' : i === 1 ? '次' : `${i + 1}`).setColor(css(i === 0 ? COLORS.yellow : TEAM_NAME[ci]));
+      // セミリアルタイムでゲージが溜まっている間は、先頭は「次」（まだ誰も動いていない）
+      const k = b.phase === 'charging' ? i + 1 : i;
+      o.label.setText(k === 0 ? '今' : k === 1 ? '次' : `${k + 1}`).setColor(css(i === 0 ? COLORS.yellow : TEAM_NAME[ci]));
     });
 
     // 操作盤

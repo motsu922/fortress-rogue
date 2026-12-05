@@ -47,6 +47,8 @@ export interface BattleSetup {
   stageScale?: number;
   /** リアルタイム戦闘（全員が同時に動く。わざはクールタイム制） */
   realtime?: boolean;
+  /** セミリアルタイム（ATB）：ターン制の手番を、時間で溜まる行動ゲージで回す。味方の手番中は時間が止まる（DECISIONS 228） */
+  atb?: boolean;
 }
 
 export interface UnitStats {
@@ -83,6 +85,8 @@ export interface TankState extends TankBody {
   respawnIn?: number;
   /** 出撃位置 x（落ちた後に戻ってくる所） */
   homeX?: number;
+  /** ATB：いまの行動ゲージが溜まり始めた時刻（ゲージ＝(時計−これ)/(nextTime−これ)） */
+  gaugeFrom?: number;
   nextTime: number;
   lastActSeq: number;
   moveUsed: number;
@@ -188,7 +192,8 @@ export interface RecordedCommand {
   cmd: BattleCommand;
 }
 
-export type Phase = 'aiming' | 'flight' | 'settling' | 'live' | 'over';
+/** charging：ATB で全員のゲージが溜まっている間（誰も動いていない。時計だけが進む） */
+export type Phase = 'aiming' | 'flight' | 'settling' | 'live' | 'charging' | 'over';
 export type BattleResult = 'victory' | 'defeat';
 
 export type BattleEvent =

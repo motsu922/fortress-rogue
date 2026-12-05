@@ -8,8 +8,13 @@ export interface Settings {
   showFps: boolean;
   /** パワー操作：'charge' = 発射ボタン長押しで溜めて離して撃つ / 'numeric' = 数値を指定して撃つ */
   powerMode: 'charge' | 'numeric';
-  /** 戦闘の進み方：'realtime' = 全員が同時に動く（わざはクールタイム制） / 'turn' = ターン制 */
-  battleMode: 'realtime' | 'turn';
+  /**
+   * 戦闘の進み方：'realtime' = 全員が同時に動く（わざはクールタイム制） / 'turn' = ターン制 /
+   * 'atb' = セミリアルタイム（時間で溜まる行動ゲージ。味方が動く間は時間が止まる。DECISIONS 228）
+   */
+  battleMode: 'realtime' | 'turn' | 'atb';
+  /** セミリアルタイムの戦闘速度（1・2・3倍。結果は変わらない） */
+  atbSpeed?: number;
   /** 戦闘の進み方を設定画面で自分で選んだか（選んでいなければ既定のターン制にする） */
   battleModeChosen?: boolean;
   /** 振動（iPhone アプリでは触覚フィードバック） */
@@ -47,8 +52,14 @@ export function saveSettings(): void {
   }
 }
 
-/** いまの戦闘の進み方がリアルタイムか（?battle=turn|realtime で上書き）。説明文の読み替えに使う */
-export function isRealtimeMode(): boolean {
+/** いまの戦闘の進み方（?battle=turn|realtime|atb で上書き） */
+export function battleModeNow(): 'realtime' | 'turn' | 'atb' {
   const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('battle') : null;
-  return (q ?? settings.battleMode) !== 'turn';
+  const m = q ?? settings.battleMode;
+  return m === 'turn' || m === 'atb' ? m : 'realtime';
+}
+
+/** いまの戦闘の進み方がリアルタイムか。説明文の読み替えに使う（セミリアルタイムは手番の数え方なのでターン制の文） */
+export function isRealtimeMode(): boolean {
+  return battleModeNow() === 'realtime';
 }
