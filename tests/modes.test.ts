@@ -52,6 +52,16 @@ describe('ストーリーの進行', () => {
     expect(s.gems).toBe(gems0 + STORY_REWARD.firstClear + STORY_REWARD.threeStars);
     expect(recordStory(s, '1-6', 1).gems).toBe(STORY_REWARD.firstClearBoss);
   });
+  it('はじめの一行は弓使い・騎士・聖職者。魔法使いは 1-2 を初めてクリアすると仲間に加わる（DECISIONS 244）', () => {
+    const s = newSave();
+    expect(s.team.map((t) => t.tank)).toEqual(['storm', 'guardian', 'medic']);
+    expect(s.units.some((u) => u.tank === 'vulcan')).toBe(false);
+    expect(recordStory(s, '1-1', 3).joined).toBeUndefined();
+    expect(recordStory(s, '1-2', 1).joined).toBe('vulcan');
+    expect(s.units.filter((u) => u.tank === 'vulcan').length).toBe(1);
+    expect(recordStory(s, '1-2', 3).joined).toBeUndefined();
+    expect(s.units.filter((u) => u.tank === 'vulcan').length).toBe(1);
+  });
   it('読み戻し：知らないステージ・壊れた値は捨てる', () => {
     expect(sanitizeStory({ stars: { '1-1': 5, 'x-9': 2, '1-2': 'a', '1-3': 0 } })).toEqual({ stars: { '1-1': 3 } });
     const s = sanitizeSave({ coins: 1, gems: 1, story: { stars: { '2-1': 2 } } });

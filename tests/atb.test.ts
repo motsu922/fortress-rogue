@@ -45,7 +45,7 @@ describe('セミリアルタイム（ATB）', () => {
     expect(steps).toBeCloseTo(Math.ceil(first.nextTime / (ATB_RATE * FIXED_DT)), -1);
   });
 
-  it('手番の間も時計は進み、ほかの全員のゲージが溜まり続ける。満ちたキャラは今の手番が終わるまで待つ', () => {
+  it('手番の間は時計が止まり、ほかの全員のゲージは溜まらない（ウェイト）', () => {
     const b = new Battle({ seed: 3, stageId: 'meadow', mode: 'vsAi', units: units(), atb: true });
     while (b.phase === 'charging') b.step();
     const me = b.activeId;
@@ -54,8 +54,8 @@ describe('セミリアルタイム（ATB）', () => {
     for (let i = 0; i < 600; i++) b.step();
     expect(b.phase).toBe('aiming');
     expect(b.activeId).toBe(me);
-    expect(b.clock).toBeGreaterThan(c);
-    for (const t of b.tanks) if (t.id !== me && g0[t.id] < 1) expect(b.gauge(t)).toBeGreaterThan(g0[t.id]);
+    expect(b.clock).toBe(c);
+    for (const t of b.tanks) expect(b.gauge(t)).toBe(g0[t.id]);
   });
 
   it('長く狙っても得をしない：次のゲージは動き終えてから 0 から溜まる', () => {

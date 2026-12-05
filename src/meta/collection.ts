@@ -62,7 +62,7 @@ export const initialStars = (tank: TankId): number => INITIAL_STARS[TANKS[tank].
 export const starLabel = (stars: number): string => (stars > GOLD_STAR_MAX ? `赤★${stars - GOLD_STAR_MAX}` : `★${stars}`);
 
 /** はじめの仲間 */
-export const STARTER_TEAM: TankId[] = ['storm', 'vulcan', 'medic'];
+export const STARTER_TEAM: TankId[] = ['storm', 'guardian', 'medic'];
 
 /** プレイヤーの所持状況（シリアライズ可能なプレーンオブジェクト） */
 export interface SaveData {
@@ -113,7 +113,7 @@ export interface SaveData {
 }
 
 export function newSave(): SaveData {
-  // はじめの3人は職業を分ける（弓使い・魔法使い・聖職者：どれも遠くから撃てて、役割の違いがわかる）
+  // はじめの3人は職業を分ける（弓使い・騎士・聖職者：撃つ・前で守る・癒やす。魔法使いはストーリー 1-2 で加わる。DECISIONS 244）
   const units: HeroUnit[] = STARTER_TEAM.map((tank, i) => ({ uid: `u${i + 1}`, tank, xp: 0, stars: initialStars(tank), skills: {} }));
   return {
     version: 1,

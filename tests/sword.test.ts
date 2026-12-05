@@ -78,7 +78,8 @@ describe('騎士（盾と特攻）', () => {
   });
 
   it('基本行動は「盾を構える」：斬撃は無く、構えると次の自分の手番まで受けるダメージがさらに半分。手番は終わらない', () => {
-    expect(TANKS.guardian.weapons[0]).toBe('guard');
+    expect(TANKS.guardian.weapons[0]).toBe('leap'); // 騎士系は1番目が特攻（DECISIONS 245）
+    expect(TANKS.guardian.weapons[1]).toBe('guard');
     expect(TANKS.guardian.weapons as string[]).not.toContain('slash');
     const b = new Battle(setup('guardian'));
     myTurn(b);
@@ -122,6 +123,35 @@ describe('騎士（盾と特攻）', () => {
     expect(me.charging).toBeNull();
     expect(b.phase).toBe('aiming');
     expect(me.stamina).toBe(TANKS.guardian.stamina! - WEAPONS.leap.leap!.stamina);
+  });
+
+  it('近くで特攻して斬ったあと、真上へ飛び上がらない（昇るのを止めて少し後ろへ降りる。DECISIONS 245）', () => {
+    const b = new Battle(setup('guardian'));
+    myTurn(b);
+    place(b, 0, 400);
+    const me = b.tanks[0];
+    for (let x = 300; x < 700; x++) for (let y = me.y; y < me.y + 30; y++) b.terrain.set(x, y, 2);
+    for (let x = 300; x < 700; x++) for (let y = me.y - 300; y < me.y; y++) b.terrain.set(x, y, 0);
+    nextTo(b, 1, 0, 30);
+    me.facing = 1;
+    const y0 = me.y;
+    const x0 = me.x;
+    b.apply({ type: 'weapon', weaponId: 'leap' });
+    b.apply({ type: 'aim', angle: 60 });
+    b.apply({ type: 'power', power: 90 });
+    expect(b.apply({ type: 'fire' })).toBe(true);
+    let top = y0;
+    let hitTop = Infinity;
+    for (let i = 0; i < Math.round(3 / FIXED_DT); i++) {
+      b.step();
+      top = Math.min(top, me.y);
+      if (hitTop === Infinity && b.eventLog.some((e) => e.type === 'damage' && e.unitId === 1)) hitTop = me.y;
+    }
+    expect(hitTop).toBeLessThan(Infinity);
+    // 当たった高さより上へは行かない
+    expect(top).toBeGreaterThanOrEqual(hitTop - 2);
+    expect(me.grounded).toBe(true);
+    expect(me.x).toBeLessThan(x0 + 30);
   });
 
   it('特攻で敵に触れなければダメージは無く、予測どおりの場所に着地する', () => {

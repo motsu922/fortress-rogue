@@ -436,10 +436,10 @@ test('騎士：盾を構えるボタンで守りを固め、引っぱって離�
       const foe = s.battle.tanks[1];
       return { x: me.x, grounded: me.grounded, stamina: me.stamina, guarding: me.guarding, weapon: me.weaponId, foeHp: foe.hp, phase: s.battle.phase, active: s.battle.activeId };
     });
-  // 1番目のわざ＝盾を構える
-  await tapLogical(page, 1196, 445);
+  // 2番目のわざ＝盾を構える（1番目は特攻。DECISIONS 245）
+  await tapLogical(page, 1196, 623);
   expect((await state()).weapon).toBe('guard');
-  await tapLogical(page, 1196, 445); // もう一度押すと構える
+  await tapLogical(page, 1196, 623); // もう一度押すと構える
   await expect.poll(async () => (await state()).guarding).toBe(1);
   expect((await state()).phase).toBe('aiming');
   // 平らな足場の上で、敵を少し先に置いて特攻
@@ -457,7 +457,7 @@ test('騎士：盾を構えるボタンで守りを固め、引っぱって離�
     foe.y = me.y;
   });
   const before = await state();
-  await tapLogical(page, 1196, 623); // 2番目のわざ＝特攻
+  await tapLogical(page, 1196, 445); // 1番目のわざ＝特攻（DECISIONS 245）
   expect((await state()).weapon).toBe('leap');
   const box = (await page.locator('#game canvas').boundingBox())!;
   const at = (x: number, y: number) => [box.x + (x / 1280) * box.width, box.y + (y / 720) * box.height] as const;
@@ -595,7 +595,7 @@ test('リアルタイム戦闘：敵味方が同時に撃ち合い、わざは�
   expect(hk.cy).toBeLessThan(hk.uy);
 });
 
-test('セミリアルタイム：ゲージが満ちたキャラから動き、動いている間もゲージは溜まる。戦場をなぞって角度、右下の発射ボタンをなぞって角度、押すとパワーが動き出し、もう一度押して止めると放つ', async ({ page }) => {
+test('セミリアルタイム：ゲージが満ちたキャラから動き、動いている間はゲージが止まる。戦場をなぞって角度、右下の発射ボタンをなぞって角度、押すとパワーが動き出し、もう一度押して止めると放つ', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, battleMode: 'atb', battleModeChosen: true })));
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -610,10 +610,10 @@ test('セミリアルタイム：ゲージが満ちたキャラから動き、�
     if (await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.aimable)) break;
     await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.cmdEndTurn());
   }
-  // 自分の番の間も時計は進む（みんなのゲージが溜まり続ける）
+  // 自分の番の間は時計が止まる（ほかのゲージは溜まらない。DECISIONS 243）
   const c0 = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.clock);
   await page.waitForTimeout(600);
-  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.clock)).toBeGreaterThan(c0);
+  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.clock)).toBe(c0);
   // 戦場のドラッグは視点の移動だけ（狙いは発射ボタンだけ）：角度は変わらず、視点が動く
   const box = (await page.locator('#game canvas').boundingBox())!;
   const sx = box.width / 1280;
@@ -814,14 +814,14 @@ test('「放つ」「跳ぶ」ボタンは無い。盾を構えるのような�
   expect(names).not.toContain('fire');
   expect(names).not.toContain('jump');
   const guards = () => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.filter((e: any) => e.type === 'guard' || (e.type === 'status' && e.kind === 'guard')).length + ((window as unknown as { __battleScene: any }).__battleScene.battle.tanks[0].guarding > 0 ? 100 : 0));
-  // 突撃を選んでから、盾を構えるを選ぶ（選ぶだけでは発動しない）
-  await tapLogical(page, 1196, 623);
+  // 突撃（1番目）を選んでから、盾を構える（2番目）を選ぶ（選ぶだけでは発動しない）
   await tapLogical(page, 1196, 445);
+  await tapLogical(page, 1196, 623);
   await page.waitForTimeout(200);
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.active.weaponId)).toBe('guard');
   expect(await guards()).toBe(0);
   // もう一度押すと構える
-  await tapLogical(page, 1196, 445);
+  await tapLogical(page, 1196, 623);
   await expect.poll(guards).toBeGreaterThan(0);
 });
 

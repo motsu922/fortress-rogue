@@ -41,6 +41,9 @@ const POWER_BAR = {
   h: Math.round(POWER_FRAME.h * (POWER_GROOVE.y1 - POWER_GROOVE.y0)),
 };
 const TOP_H = 64;
+/** セミリアルタイム：下の操作盤の行動ゲージの一覧（名前・HP・ゲージ。DECISIONS 243）。POWER バーはその左に縮める */
+const ATB_POWER_W = 400;
+const ATB_LIST = { x: 424, w: 448, y: PANEL_Y + 10, h: 106 };
 const MINI_W = 220;
 const MINI_H = 80;
 /** 画面上のスティックの受け付け範囲（戦場の左下＝歩く、右下＝視点） */
@@ -201,7 +204,10 @@ export class HudScene extends Phaser.Scene {
     [ZOOM_BAR.x0, ZOOM_BAR.x1] = [LEFT_BASE.zoom[0] - edge, LEFT_BASE.zoom[1] - edge];
     [ZOOM_BAR_TOP.x0, ZOOM_BAR_TOP.x1] = [LEFT_BASE.zoomTop[0] - edge, LEFT_BASE.zoomTop[1] - edge];
     POWER_FRAME.x = LEFT_BASE.power - edge;
-    POWER_BAR.x = LEFT_BASE.powerBar - edge;
+    // セミリアルタイムは POWER バーを縮め、その右に行動ゲージの一覧を置く（DECISIONS 243）
+    POWER_FRAME.w = this.bs.fortressAim ? ATB_POWER_W : 720;
+    POWER_BAR.x = Math.round(POWER_FRAME.x + POWER_FRAME.w * POWER_GROOVE.x0);
+    POWER_BAR.w = Math.round(POWER_FRAME.w * (POWER_GROOVE.x1 - POWER_GROOVE.x0));
     // シーンは使い回されるので、前の戦闘の状態を消す（DECISIONS 190・191）。とどめの演出中に戦闘が終わると集中線が残った
     this.cine = false;
     // 前の戦闘で触ったまま終わった指（スティック）は、新しい戦闘では離したことにする（残ると次の指を受け付けず、歩けない・狙えない）
@@ -396,7 +402,9 @@ export class HudScene extends Phaser.Scene {
     // （構える・斬る・刺すのように狙いの要らないわざは、選んでいるわざのボタンをもう一度押す。PC は Space）
     this.hookBtn = mkBtn(HOOK_BTN.x, HOOK_BTN.y, HOOK_BTN.w, HOOK_BTN.h, 'フック', () => this.bs.cmdHookMode(), { size: 15, accent: 0xd8c8a0, icon: actionIcon('hook'), bare: true });
     this.hookBtn.setName('hook');
-    mkBtn(881, by, 294, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim, icon: actionIcon(rt ? 'swap' : 'end') }).setName('end-turn');
+    const atbList = this.bs.fortressAim;
+    if (atbList) this.buildAtbList();
+    mkBtn(atbList ? 954 : 881, by, atbList ? 150 : 294, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: atbList ? undefined : rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim, icon: actionIcon(rt ? 'swap' : 'end') }).setName('end-turn');
     // セミリアルタイム：POWER バー（押すと動き出し、もう一度押して止めると放つ）。角度は戦場をなぞる（DECISIONS 229・231）
     if (this.bs.fortressAim) {
       this.powerText = textJP(this, POWER_BAR.x + 14, POWER_BAR.y + POWER_BAR.h / 2, '', 16, COLORS.yellow).setOrigin(0, 0.5).setDepth(6).setStroke('#1a0e06', 4);
@@ -529,7 +537,7 @@ export class HudScene extends Phaser.Scene {
       const first = b.tanks.find((t) => t.team === PLAYER_TEAM && t.controller === 'human');
       if (first) this.buildWeaponButtons(first);
       this.banner('戦闘開始！', COLORS.yellow, false);
-      const hint = textJP(this, 640, 170, '足元のゲージが満ちたキャラから動く／動いている間もみんなのゲージは溜まる／上の ×1 で速さを変えられる', 18, COLORS.text).setOrigin(0.5).setDepth(100).setStroke('#1a0e06', 5);
+      const hint = textJP(this, 640, 170, '下のゲージが満ちたキャラから動く／動いている間はゲージが止まる／上の ×1 で速さを変えられる', 18, COLORS.text).setOrigin(0.5).setDepth(100).setStroke('#1a0e06', 5);
       this.tweens.add({ targets: hint, alpha: 0, delay: 4200, duration: 600, onComplete: () => hint.destroy() });
     } else this.onTurnStart({ type: 'turnStart', tick: 0, unitId: b.activeId, wind: b.wind, turn: b.turn });
     this.setupKeyboard();
@@ -753,6 +761,73 @@ export class HudScene extends Phaser.Scene {
       }
     }
     this.fireLabel?.setText(!mine ? '発射' : live ? '止める！' : bs.aimable ? '発射' : '発動').setAlpha(mine ? 1 : 0.5);
+  }
+  /** セミリアルタイム：下の行動ゲージの一覧の行（左＝味方、右＝敵） */
+  private atbRows: { unitId: number; name: Phaser.GameObjects.Text; hp?: Phaser.GameObjects.Text; x: number; y: number; w: number; barX: number; barW: number; h: number }[] = [];
+  private buildAtbList() {
+    this.atbRows.forEach((r) => (r.name.destroy(), r.hp?.destroy()));
+    this.atbRows = [];
+    const b = this.bs.battle;
+    const allies = b.tanks.filter((t) => t.team === PLAYER_TEAM);
+    const foes = b.tanks.filter((t) => t.team !== PLAYER_TEAM);
+    const L = ATB_LIST;
+    const aw = Math.round(L.w * 0.6);
+    const col = (list: typeof allies, x: number, w: number, ally: boolean) => {
+      const n = Math.max(3, list.length);
+      const rh = L.h / n;
+      const fs = rh >= 30 ? 17 : rh >= 24 ? 15 : 13;
+      list.forEach((t, i) => {
+        const y = L.y + rh * i;
+        const def = b.defOf(t);
+        const name = textJP(this, x + 8, y + rh / 2, def.name, fs, ally ? COLORS.text : 0xffc0b0).setOrigin(0, 0.5).setDepth(6).setStroke('#1a0e06', 3);
+        const barW = ally ? 92 : 66;
+        const barX = x + w - barW - 6;
+        const hp = ally ? textJP(this, barX - 8, y + rh / 2, '', fs, COLORS.text).setOrigin(1, 0.5).setDepth(6).setStroke('#1a0e06', 3) : undefined;
+        // 名前が長いときは縮める（HP の数字・ゲージに重ねない）
+        const room = (hp ? barX - 62 : barX - 6) - (x + 8);
+        if (name.width > room) name.setScale(room / name.width, 1);
+        this.atbRows.push({ unitId: t.id, name, hp, x, y, w, barX, barW, h: rh });
+      });
+    };
+    col(allies, L.x, aw, true);
+    col(foes, L.x + aw + 4, L.w - aw - 4, false);
+  }
+  private drawAtbList(g: Phaser.GameObjects.Graphics) {
+    const b = this.bs.battle;
+    const L = ATB_LIST;
+    const aw = Math.round(L.w * 0.6);
+    g.fillStyle(0x0c0818, 0.72);
+    g.fillRoundedRect(L.x, L.y - 2, aw, L.h + 4, 8);
+    g.fillRoundedRect(L.x + aw + 4, L.y - 2, L.w - aw - 4, L.h + 4, 8);
+    g.lineStyle(1.5, 0xd8c8a0, 0.7);
+    g.strokeRoundedRect(L.x, L.y - 2, aw, L.h + 4, 8);
+    g.strokeRoundedRect(L.x + aw + 4, L.y - 2, L.w - aw - 4, L.h + 4, 8);
+    for (const r of this.atbRows) {
+      const t = b.tanks[r.unitId];
+      const out = !t.alive;
+      const active = b.activeId === t.id && b.phase !== 'charging';
+      if (active) {
+        g.fillStyle(0xffd34a, 0.2 + Math.sin(this.time.now / 150) * 0.08);
+        g.fillRoundedRect(r.x + 3, r.y + 1, r.w - 6, r.h - 2, 5);
+      }
+      r.name.setAlpha(out ? 0.4 : 1);
+      if (r.hp) r.hp.setText(out ? (t.respawnIn ?? 0) > 0 ? '復帰中' : '戦闘不能' : `${Math.max(0, Math.round(t.hp))}`).setAlpha(out ? 0.6 : 1).setColor(t.hp / t.maxHp < 0.25 ? '#ff8a6a' : '#f2e8f6');
+      // ゲージ：満ちたら金色に光る。手番のキャラは満ちたまま
+      const k = out ? 0 : b.gauge(t);
+      const bh = Math.min(12, r.h * 0.42);
+      const by = r.y + r.h / 2 - bh / 2;
+      g.fillStyle(0x000000, 0.7);
+      g.fillRoundedRect(r.barX - 2, by - 2, r.barW + 4, bh + 4, 4);
+      const ready = k >= 1;
+      g.fillStyle(ready ? 0xffd34a : t.team === PLAYER_TEAM ? 0x58c8ff : 0xff6a5a, out ? 0.3 : 1);
+      if (k > 0) g.fillRoundedRect(r.barX, by, r.barW * k, bh, 3);
+      if (ready && !out) {
+        g.fillStyle(0xffffff, 0.3 + Math.sin(this.time.now / 120) * 0.2);
+        g.fillRect(r.barX + 2, by + 1, r.barW - 4, bh * 0.4);
+      }
+      g.lineStyle(1, 0xf0e0b0, 0.8);
+      g.strokeRoundedRect(r.barX - 1, by - 1, r.barW + 2, bh + 2, 4);
+    }
   }
   /** セミリアルタイムの POWER バー：今の強さ・前に放った強さの印・目盛り */
   private drawPowerBar(g: Phaser.GameObjects.Graphics) {
@@ -1740,6 +1815,7 @@ export class HudScene extends Phaser.Scene {
     if (this.allySlots.length) this.drawAllySlots(g);
     if (this.bs.fortressAim) {
       this.drawPowerBar(g);
+      this.drawAtbList(g);
       this.drawFireBtn(g);
     }
     this.updateSkillGlow();
@@ -1793,7 +1869,7 @@ export class HudScene extends Phaser.Scene {
     else if (this.bs.hookMode) status = 'フック：戦場を引いて向きを決める（撃ちたい所を押してもよい）';
     else if (this.bs.jumpMode) status = 'ジャンプ：戦場を引いて向きと強さを決める';
     else if (b.realtime && a && (a.stun ?? 0) > 0) status = `${b.defOf(a).name}は足止めされている`;
-    else if (b.atb && mine) status = b.tanks.some((t) => t.alive && t.id !== b.activeId && b.gauge(t) >= 1) ? '急いで！ 次のキャラが待っている' : '';
+    else if (b.atb && mine) status = '';
     else if (b.atb && b.phase === 'charging') status = '';
     else if (a && a.controller !== 'human' && b.phase === 'aiming') status = this.bs.ai.thinking ? `${b.defOf(a).name}が様子をうかがっている…` : `${b.defOf(a).name}が狙いを定めている`;
     this.statusText.setText(status);

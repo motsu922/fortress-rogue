@@ -168,6 +168,9 @@ export function tankLink(t: TankState, def: TankDef = TANKS[t.defId]) {
  * 戦闘のゲーム状態とルール。描画に依存せず、固定タイムステップ step() で進行する。
  * 同じ setup と同じコマンド列（tick付き）から、同じ結果が再現される。
  */
+/** 特攻が当たったあと後ろへ下がる速さ（px/秒）。DECISIONS 245 */
+export const CHARGE_RECOIL = 70;
+
 export class Battle {
   readonly setup: BattleSetup;
   readonly stage: StageDef;
@@ -325,7 +328,7 @@ export class Battle {
   get atb(): boolean {
     return !this.realtime && !!this.setup.atb;
   }
-  /** ATB の戦闘の時計（ターン制の時刻と同じ単位）。戦闘中はずっと進む（誰かが動いている間も） */
+  /** ATB の戦闘の時計（ターン制の時刻と同じ単位）。誰も動いていない間だけ進む（DECISIONS 243） */
   clock = 0;
   /** ATB：いまの手番が始まった時刻 */
   private turnClock = 0;
@@ -939,7 +942,10 @@ export class Battle {
         this.actionHitEnemy = true;
         t.stats.hits++;
       }
-      t.vx = 0; // ぶつかって勢いが止まる
+      // ぶつかって勢いが止まる。上へ昇っている途中でも、それ以上は昇らずに少し後ろへ下がって降りる
+      // （近くで特攻すると、斬ったあと真上へ飛び上がっていた。DECISIONS 245）
+      t.vx = -t.facing * CHARGE_RECOIL;
+      if (t.vy < 0) t.vy = 0;
       this.emit({ type: 'damage', tick: this.tick, unitId: o.id, sourceId: t.id, amount: damage, hitType: 'direct', x: o.x, y: o.y - od.hitbox.h / 2, hpAfter: o.hp });
       this.emit({ type: 'slash', tick: this.tick, unitId: t.id, weaponId: w.id, x: t.x, y: t.y, facing: t.facing, hits: 1, backstabs: 0, stamina: t.stamina ?? 0 });
       // 烈火の突撃：特攻が当たった敵を炎上
@@ -1114,8 +1120,7 @@ export class Battle {
       this.stepCharging();
       return;
     }
-    // ATB：誰かが動いている間も時計は進み、全員のゲージが溜まり続ける（DECISIONS 230）
-    if (this.atb) this.advanceClock();
+    // ATB：誰かが動いている間は時計を止め、ほかの敵味方のゲージは溜まらない（ウェイト。DECISIONS 243）
     this.tick++;
     const a = this.active;
     // 眠り：この手番は何もせずに終わる

@@ -1,6 +1,6 @@
 /**
  * ストーリーモード：章とステージ、戦闘の前後の会話（データ駆動。本文はここを書き換えるだけで差し替えられる）。DECISIONS 176。
- * 主人公の一行は はじめの3人（弓使い・魔法使い・聖職者）。会話の話し手は キャラID（一枚絵があれば出す）か 'narr'（語り）。
+ * 主人公の一行は はじめの3人（弓使い・騎士・聖職者）。魔法使いは 1-2 の後で仲間に加わる（DECISIONS 244）。会話の話し手は キャラID（一枚絵があれば出す）か 'narr'（語り）。
  */
 import type { Difficulty } from '../core/types';
 import type { TankId } from './tanks';
@@ -39,6 +39,8 @@ export interface StoryStage {
   turnGoal: number;
   /** 章のボス（報酬が多い） */
   boss?: boolean;
+  /** 初めてクリアしたときに仲間に加わるキャラ（まだ持っていなければ1体もらえる。DECISIONS 244） */
+  joins?: TankId;
   before: StoryLine[];
   after: StoryLine[];
 }
@@ -61,7 +63,8 @@ export const STORY_REWARD = {
 };
 
 const A: TankId = 'storm'; // 弓使い
-const M: TankId = 'vulcan'; // 魔法使い
+const K: TankId = 'guardian'; // 騎士
+const M: TankId = 'vulcan'; // 魔法使い（1-2 の後で仲間に）
 const C: TankId = 'medic'; // 聖職者
 
 export const STORY: StoryChapter[] = [
@@ -79,7 +82,7 @@ export const STORY: StoryChapter[] = [
           { who: 'narr', text: '空の果てに浮かぶ「アーチの紋章」。千年のあいだ魔物を封じてきたその紋章が、ある夜、音もなく砕けた。', cg: 'ev_shatter' },
           { who: 'narr', text: '夜が明けた草原。見習いの冒険者たちは、空から降る光のかけらを見上げていた。', cg: 'ch1' },
           { who: A, text: '見て、草原にゴブリンが！ 村のほうへ向かってる！' },
-          { who: M, text: 'ちょうどいいわ。修行の成果、見せてあげる。' },
+          { who: K, text: '村には一歩も近づけさせない。前は俺が引き受ける！' },
           { who: C, text: '無茶はしないでくださいね。けがをしたら、すぐに癒やしますから。' },
         ],
         after: [
@@ -88,16 +91,21 @@ export const STORY: StoryChapter[] = [
         ],
       },
       {
-        id: '1-2', no: 2, name: '土手の待ち伏せ', stageId: 'riverside', difficulty: 'easy', turnGoal: 7,
+        id: '1-2', no: 2, name: '土手の待ち伏せ', stageId: 'riverside', difficulty: 'easy', turnGoal: 7, joins: M,
         enemies: [{ id: 'goblin_archer' }, { id: 'goblin_bomber' }, { id: 'goblin_shield' }],
         before: [
-          { who: M, text: '川沿いの土手……いかにも待ち伏せされそうな場所ね。' },
+          { who: K, text: '川沿いの土手……いかにも待ち伏せされそうな場所だな。' },
           { who: 'goblin_bomber', text: 'ギギッ！ ニンゲン、ドカンするー！', right: true },
           { who: A, text: '爆弾持ちがいる！ 盾の後ろから投げてくるよ、高く撃って越えよう！' },
         ],
         after: [
           { who: C, text: 'ゴブリンが落としていったこれは……紫に光る石のかけら？' },
-          { who: M, text: '紋章のかけらよ。魔物を呼び寄せる力がまだ残ってる。' },
+          { who: M, name: '？？？', text: '素手で触らないで！ それは紋章のかけら。魔物を呼び寄せる力がまだ残ってる。' },
+          { who: K, text: '誰だ！' },
+          { who: M, text: '通りすがりの魔法使いよ。砕けた紋章を追ってきたの。あなたたち、見習いにしてはやるじゃない。' },
+          { who: A, text: 'かけらのことに詳しいんだね。……ねえ、一緒に来てくれない？' },
+          { who: M, text: 'いいわ。かけらを集めるなら、私の魔法がきっと要るもの。' },
+          { who: 'narr', text: '魔法使いが仲間に加わった！ 編成で一行に入れられる。' },
         ],
       },
       {
@@ -106,6 +114,7 @@ export const STORY: StoryChapter[] = [
         before: [
           { who: 'goblin_shaman', text: 'カケラ、カエセ……カケラ、ワレラノ チカラ……', right: true },
           { who: A, text: '呪術師が仲間を強くしてる。先にあいつを狙おう！' },
+          { who: K, text: '突っ込んで道を開く。援護は頼んだ！' },
         ],
         after: [
           { who: M, text: '魔物たちは、かけらを集めようとしている……？' },

@@ -20,7 +20,7 @@ describe('gacha', () => {
   it('starts with Storm + Hal and enough diamonds for one 10-pull', () => {
     const s = newSave();
     // はじめの3人は弓使い・魔法使い・聖職者（3枠に1体ずつ）
-    expect(s.tanks).toEqual({ storm: 1, vulcan: 1, medic: 1 });
+    expect(s.tanks).toEqual({ storm: 1, guardian: 1, medic: 1 });
     expect(s.units).toHaveLength(3);
     expect(new Set(s.team.map((t) => t.unit)).size).toBe(3);
     expect(s.pilots.hal).toBe(1);
@@ -105,7 +105,7 @@ describe('gacha', () => {
     expect(Object.keys(s.tanks)).toEqual(['storm']);
     expect(s.pilots.hal).toBe(1);
     expect(s.selectedTank).toBe('storm');
-    expect(sanitizeSave('garbage').tanks).toEqual({ storm: 1, vulcan: 1, medic: 1 });
+    expect(sanitizeSave('garbage').tanks).toEqual({ storm: 1, guardian: 1, medic: 1 });
   });
 });
 

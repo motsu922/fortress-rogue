@@ -2,6 +2,8 @@
  * ストーリーの進み具合：ステージごとの★（0〜3）。順に解放し、初めてのクリア・初めての★3でダイヤ。DECISIONS 176。
  */
 import { STORY_REWARD, STORY_STAGES, storyStage } from '../data/story';
+import type { TankId } from '../data/tanks';
+import { addUnit } from './collection';
 import type { SaveData } from './collection';
 
 export interface StoryProgress {
@@ -42,7 +44,7 @@ export function judgeStars(id: string, r: { win: boolean; allAlive: boolean; tur
 }
 
 /** 結果を記録してダイヤを渡す（初めてのクリア・初めての★3は1回だけ） */
-export function recordStory(save: SaveData, id: string, stars: number): { gems: number; firstClear: boolean; firstThree: boolean } {
+export function recordStory(save: SaveData, id: string, stars: number): { gems: number; firstClear: boolean; firstThree: boolean; joined?: TankId } {
   const s = storyStage(id);
   if (!s || stars <= 0) return { gems: 0, firstClear: false, firstThree: false };
   save.story ??= { stars: {} };
@@ -52,5 +54,8 @@ export function recordStory(save: SaveData, id: string, stars: number): { gems: 
   const gems = (firstClear ? (s.boss ? STORY_REWARD.firstClearBoss : STORY_REWARD.firstClear) : 0) + (firstThree ? STORY_REWARD.threeStars : 0);
   save.story.stars[id] = Math.max(prev, stars);
   save.gems += gems;
-  return { gems, firstClear, firstThree };
+  // 初めてのクリアで仲間が加わる（まだ持っていなければ。DECISIONS 244）
+  const joined = firstClear && s.joins && !save.units.some((u) => u.tank === s.joins) ? s.joins : undefined;
+  if (joined) addUnit(save, joined);
+  return { gems, firstClear, firstThree, joined };
 }

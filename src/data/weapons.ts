@@ -307,8 +307,9 @@ const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'pois
     windFactor: 0.9,
     meteor: { dropSpeed: 560, lockRange: 220 },
     hitPad: 12,
-    warhead: { damage: 280, blastRadius: 58, craterRadius: 30, craterShape: 'drill', rockPower: 1 },
-    fx: { color: 0xff6a2a, trailColor: 0xff3000, explosionScale: 2.4, shake: 22 },
+    // 当たりの範囲を広く（複数の敵を巻き込みやすく。58→100。DECISIONS 246）。見た目の大きさは前とほぼ同じ（範囲×倍率）
+    warhead: { damage: 280, blastRadius: 100, craterRadius: 30, craterShape: 'drill', rockPower: 1 },
+    fx: { color: 0xff6a2a, trailColor: 0xff3000, explosionScale: 1.6, shake: 22 },
   },
   double: {
     id: 'double',

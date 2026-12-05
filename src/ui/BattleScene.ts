@@ -1409,7 +1409,8 @@ export class BattleScene extends Phaser.Scene {
   private drawGuide() {
     const g = this.guide;
     g.clear();
-    if (this.battle.atb) this.drawAtbGauges(g);
+    // 行動ゲージは下の操作盤の一覧に出す（DECISIONS 243）。足元のゲージは一覧の無い自動操作のときだけ
+    if (this.battle.atb && !this.fortressAim) this.drawAtbGauges(g);
     // フックのロープ
     this.ropes = this.ropes.filter((r) => {
       const t = this.battle.tanks[r.unitId];

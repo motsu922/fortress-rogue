@@ -196,7 +196,7 @@ describe('成長（個体ごとのレベル・星・スキルポイント）', (
     const s = newSave();
     const a = addUnit(s, 'vulcan');
     const b = addUnit(s, 'vulcan');
-    expect(s.tanks.vulcan).toBe(3); // はじめの魔法使い1体＋2体
+    expect(s.tanks.vulcan).toBe(2); // 魔法使いははじめの仲間ではない（ストーリーで加わる）
     giveXp(a, xpForLevel(5));
     giveXp(b, xpForLevel(5));
     raiseSkill(a, 'meteor');
