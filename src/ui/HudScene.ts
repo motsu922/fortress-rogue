@@ -280,7 +280,7 @@ export class HudScene extends Phaser.Scene {
     // 上部：暗い帯に、味方・中央・敵の3枚の札
     {
       const g = this.g;
-      gradientRect(g, -6, -6, 1292, TOP_H + 8, 0x2a2040, 0x0e0a18, 0.92, 0);
+      gradientRect(g, -6 - edge, -6, 1292 + 2 * edge, TOP_H + 8, 0x2a2040, 0x0e0a18, 0.92, 0);
       const plate = (x: number, w: number, edge: number) => {
         gradientRect(g, x, 3, w, TOP_H - 6, 0x2e2446, 0x161022, 0.95, 7);
         g.fillStyle(edge, 0.08);
@@ -288,15 +288,15 @@ export class HudScene extends Phaser.Scene {
         g.lineStyle(2, edge, 0.75);
         g.strokeRoundedRect(x + 1, 4, w - 2, TOP_H - 8, 7);
       };
-      plate(6, 404, 0x8ad860);
-      plate(870, 404, 0xe05a4a);
+      plate(6 - edge, 404, 0x8ad860);
+      plate(870 + edge, 404, 0xe05a4a);
       plate(548, 184, GOLD);
       g.lineStyle(2, GOLD, 0.95);
-      g.lineBetween(-640, TOP_H + 1, 1920, TOP_H + 1);
+      g.lineBetween(-640 - edge, TOP_H + 1, 1920 + edge, TOP_H + 1);
       g.lineStyle(1, 0x5e4a6e, 1);
-      g.lineBetween(-640, TOP_H + 4, 1920, TOP_H + 4);
+      g.lineBetween(-640 - edge, TOP_H + 4, 1920 + edge, TOP_H + 4);
       g.fillStyle(GOLD, 1);
-      for (const dx of [6, 410, 548, 732, 870, 1274]) diamond(g, dx, TOP_H + 1, 5);
+      for (const dx of [6 - edge, 410 - edge, 548, 732, 870 + edge, 1274 + edge]) diamond(g, dx, TOP_H + 1, 5);
     }
 
     const allies = b.tanks.filter((t) => t.team === PLAYER_TEAM);
@@ -310,9 +310,9 @@ export class HudScene extends Phaser.Scene {
       list.forEach((t, i) => this.addCard(t, x0 + Math.floor(i / rows) * (cw + 8), 4 + (i % rows) * rh, cw, rh));
     };
     // リアルタイムは左上に味方の札を出さず、拡大率のバーを置く（味方のHP・交代は下の仲間ボタン）
-    if (!this.bs.realtime) layout(allies, 14, 392);
+    if (!this.bs.realtime) layout(allies, 14 - edge, 392);
     this.zb = this.bs.realtime ? ZOOM_BAR_TOP : ZOOM_BAR;
-    layout(enemies, 874, 392);
+    layout(enemies, 874 + edge, 392);
 
     // 中央：ターンと風
     this.turnText = textJP(this, 640, 6, 'ターン 1', 15, COLORS.dim).setOrigin(0.5, 0);
@@ -340,7 +340,7 @@ export class HudScene extends Phaser.Scene {
     const mk = 'minimap';
     if (this.textures.exists(mk)) this.textures.remove(mk);
     this.miniTex = this.textures.createCanvas(mk, MINI_W, MINI_H)!;
-    const mx = 1280 - MINI_W - 14;
+    const mx = 1280 - MINI_W - 14 + edge;
     const my = 74;
     drawFrame(this.g, mx - 8, my - 8, MINI_W + 16, MINI_H + 16, 0.9);
     this.add.image(mx, my, mk).setOrigin(0, 0);
@@ -1963,7 +1963,7 @@ export class HudScene extends Phaser.Scene {
       ctx.putImageData(img, 0, 0);
       this.miniTex.refresh();
     }
-    const ox = 1280 - MINI_W - 14;
+    const ox = 1280 - MINI_W - 14 + leftShift;
     const oy = 74;
     const cam = this.bs.cameras.main;
     const v = cam.worldView;
