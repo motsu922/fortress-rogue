@@ -133,6 +133,8 @@ export interface ButtonOptions {
   silent?: boolean;
   /** アイコン（テクスチャキー）。幅のあるボタンは左にアイコン・右に文字、細いボタンは上にアイコン・下に小さな文字 */
   icon?: string;
+  /** 板（背景の枠）を描かない：アイコンと文字だけ（選んでいる・押している間は後ろに淡い光） */
+  bare?: boolean;
 }
 
 /** タッチしやすいボタン（木の板・金縁。選択中は金色に光る） */
@@ -157,7 +159,15 @@ export class NeonButton extends Phaser.GameObjects.Container {
     const size = opts.size ?? 20;
     const mk = opts.font === 'px' ? textPX : textJP;
     const icon = opts.icon && scene.textures.exists(opts.icon) ? opts.icon : undefined;
-    if (icon && opts.w < 150) {
+    if (icon && opts.bare) {
+      // 枠なし：大きなアイコン＋下に縁取りした名前
+      const s = Math.min(opts.w - 8, opts.h - 26);
+      this.iconImg = scene.add.image(0, -11, icon).setDisplaySize(s, s);
+      this.add(this.iconImg);
+      this.label = mk(scene, 0, opts.h / 2 - 11, opts.label, Math.min(size, 15), COLORS.text).setOrigin(0.5).setStroke('#1a0e06', 4);
+      if (this.label.width > opts.w) this.label.setScale(opts.w / this.label.width);
+      this.add(this.label);
+    } else if (icon && opts.w < 150) {
       // 細いボタン：上にアイコン、下に小さな名前
       const s = opts.h - 30;
       this.iconImg = scene.add.image(0, -12, icon).setDisplaySize(s, s);
@@ -187,6 +197,10 @@ export class NeonButton extends Phaser.GameObjects.Container {
         this.sub = textJP(scene, 0, Math.min(opts.h * 0.27, 26), opts.sub, opts.h >= 90 ? 16 : 13, COLORS.dim).setOrigin(0.5);
         this.add(this.sub);
       }
+    }
+    if (opts.bare && !this.iconImg) {
+      this.label.setStroke('#1a0e06', 5);
+      this.sub?.setStroke('#1a0e06', 4);
     }
     this.setSize(opts.w, opts.h);
     this.setInteractive({ useHandCursor: true });
@@ -262,6 +276,19 @@ export class NeonButton extends Phaser.GameObjects.Container {
     const fill = this.pressed ? 0x4a3866 : this.selectedFlag ? 0x46325e : (this.opts.fill ?? COLORS.panel2);
     const hot = this.selectedFlag || this.pressed;
     const C = Phaser.Display.Color;
+    if (this.opts.bare) {
+      // 枠なし：選んでいる・押している間だけ、アイコンの後ろに淡い金の光
+      if (hot) {
+        const r = Math.min(w, h) / 2;
+        g.fillStyle(GOLD, this.pressed ? 0.3 : 0.2);
+        g.fillCircle(0, -11, r);
+        g.lineStyle(2, GOLD, 0.8);
+        g.strokeCircle(0, -11, r - 2);
+      }
+      this.label.setColor(this.selectedFlag ? css(COLORS.yellow) : css(COLORS.text));
+      this.setScale(this.pressed ? 0.96 : 1);
+      return;
+    }
     // 影・グラデーションの板・上半分の光沢・下の暗い帯・金の二重縁
     g.fillStyle(0x000000, 0.45);
     g.fillRoundedRect(-w / 2 + 1, -h / 2 + 4, w, h, 8);

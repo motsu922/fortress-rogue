@@ -557,6 +557,7 @@ export class HudScene extends Phaser.Scene {
           : w.guard ? (this.bs.realtime ? (w.decoy ? '分身を残す' : w.revive ? '仲間を起こす' : '押している間守る') : '次の手番まで守る') : w.melee || w.leap ? `スタミナ ${w.melee?.stamina ?? w.leap?.stamina}` : cdText,
         accent: w.fx.color,
         icon: weaponIcon(b.defOf(t), wid),
+        bare: true,
       });
       btn.setName(`weapon-${i}`);
       // 長押し：スキルの効果を表示（離すと消える）
@@ -1496,7 +1497,7 @@ export class HudScene extends Phaser.Scene {
       const sdef = b.defOf(shown);
       if (sdef.stamina !== undefined) {
         const st = shown.stamina ?? 0;
-        drawBar(g, 14, PANEL_Y - 24, 260, 16, st / sdef.stamina, 0x6ab0ff);
+        drawBar(g, SKILL_COL.x + SKILL_COL.w / 2 + 10, PANEL_Y - 24, 260, 16, st / sdef.stamina, 0x6ab0ff);
         this.staminaText.setVisible(true).setText(`スタミナ ${Math.floor(st)}/${sdef.stamina}`);
         hdef.weapons.forEach((wid, i) => {
           const cost = WEAPONS[wid].melee?.stamina ?? WEAPONS[wid].leap?.stamina;
@@ -1511,10 +1512,12 @@ export class HudScene extends Phaser.Scene {
           const total = Math.max(0.01, b.weaponCooldown(a, b.weaponFor(a, w)));
           const k = Math.min(1, left / total);
           const sl = skillSlot(i, hdef.weapons.length);
-          const bx = sl.x - sl.w / 2;
-          const byy = sl.y - sl.h / 2;
+          // 枠なしのボタン：アイコンの四角の上に、残り時間ぶんの暗い影
+          const is = Math.min(sl.w - 8, sl.h - 26);
+          const bx = sl.x - is / 2;
+          const byy = sl.y - 11 - is / 2;
           g.fillStyle(0x0e0804, 0.62);
-          g.fillRect(bx + 4, byy + 4 + (sl.h - 8) * (1 - k), sl.w - 8, (sl.h - 8) * k);
+          g.fillRect(bx, byy + is * (1 - k), is, is * k);
         });
       }
       // 引っぱり照準：弦（引いた位置から押した位置へ）と、角度・強さ
