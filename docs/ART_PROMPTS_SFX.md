@@ -1,0 +1,95 @@
+# 効果音 生成プロンプト（アーチクロニクル）
+
+今の効果音はすべてプログラムで鳴らしている簡単な電子音（src/audio/audio.ts）。BGM（第2版）の生の楽器の音に合わせて、生成した効果音に差し替えるためのプロンプト。
+
+**ElevenLabs の Sound Effects**（文章から効果音を作る）を想定。他の効果音生成AIでも、英文をそのまま使える。
+
+## 作り方
+
+- 下の英文をそのまま貼る。長さ（Duration）は各項目の秒数に合わせる（自動にすると長くなりがち）。
+- 「Prompt influence」は高め（0.6〜0.8）。
+- 1つにつき2〜4回生成して、合うものを選ぶ。届けるのは WAV（なければ MP3）。ファイル名は **ID**（例：`sfx_bow.wav`）。
+- 頭の無音・後ろの余韻はこちらで切って、音量もそろえる。
+- 全部そろわなくてよい。届いたものから差し替え、届いていない音は今の電子音のまま。
+
+**共通の言葉**（どの音も末尾に足す）
+
+```
+fantasy RPG game sound effect, clean, no music, no voice
+```
+
+---
+
+## A. 撃つ・放つ（クラスごと。毎回鳴るので短く軽く）
+
+| ID | 長さ | 場面 | プロンプト |
+|---|---|---|---|
+| `sfx_bow` | 0.6秒 | 弓使い・狩人 | `bow string release and arrow whoosh, crisp wooden twang` |
+| `sfx_magic_cast` | 0.8秒 | 魔法使い・魔女 | `magic spell cast, sparkling arcane whoosh with soft crystal shimmer` |
+| `sfx_gun` | 0.5秒 | 銃士 | `fantasy flintlock musket shot, sharp crack with short smoky tail` |
+| `sfx_cannon` | 1.0秒 | 砲手・砲台 | `small fantasy cannon firing, deep boom with wooden carriage thud` |
+| `sfx_throw` | 0.6秒 | 錬金術師（瓶・爆弾） | `throwing a glass potion flask, quick whoosh with faint liquid slosh` |
+| `sfx_holy_cast` | 0.8秒 | 聖職者・巫女 | `holy light spell cast, warm bell chime and soft angelic shimmer` |
+| `sfx_spear_throw` | 0.6秒 | 槍使い | `heavy spear thrown, strong air whoosh, metal tip whistle` |
+| `sfx_slash` | 0.5秒 | 剣士の斬りつけ | `quick sword slash, sharp metal swish` |
+
+## B. 当たる・爆ぜる
+
+| ID | 長さ | 場面 | プロンプト |
+|---|---|---|---|
+| `sfx_explode_s` | 0.8秒 | 小さな爆発（ふつうの弾） | `small magical explosion, punchy pop with dirt crumble` |
+| `sfx_explode_l` | 1.8秒 | 大きな爆発（大技・砲弾） | `big fantasy explosion, deep boom, rocks and dirt raining down` |
+| `sfx_hit` | 0.4秒 | キャラに当たった | `cartoon hit impact on armor, short thump with light metal clink` |
+| `sfx_slash_hit` | 0.5秒 | 斬りつけが当たった | `sword hit on monster, sharp slice with fleshy thud, not gory` |
+| `sfx_bounce` | 0.4秒 | 弾が地面で跳ねる | `small projectile bouncing off rock, light ricochet ping` |
+| `sfx_split` | 0.5秒 | 弾が分かれる・連鎖 | `magic projectile splitting into sparks, bright crackle burst` |
+| `sfx_thunder` | 1.2秒 | 雷・雷雲 | `magic lightning strike, sharp electric crack and short rumble` |
+| `sfx_fire` | 1.0秒 | 炎・火の地帯 | `fire spell burst, whooshing flames igniting` |
+| `sfx_ice` | 0.9秒 | 氷・凍結・壁 | `ice spell, crystals forming and cracking, cold glassy chime` |
+| `sfx_poison` | 0.8秒 | 毒 | `poison bubble burst, gurgling green ooze splat` |
+| `sfx_wall` | 0.8秒 | 盾・岩の壁が立つ | `stone wall rising from the ground, short rumble and rock grind` |
+
+## C. 支援・特別なわざ
+
+| ID | 長さ | 場面 | プロンプト |
+|---|---|---|---|
+| `sfx_heal` | 1.0秒 | 回復 | `healing spell, gentle rising harp glissando with soft sparkles` |
+| `sfx_buff` | 0.8秒 | 強化 | `power up buff, bright ascending magical chime` |
+| `sfx_link` | 1.2秒 | 連鎖の発動（カットイン） | `epic magic combo activation, swelling energy whoosh ending in a bright impact chime` |
+| `sfx_ultimate` | 1.5秒 | 固有スキル・大技（時間停止・奇跡など） | `powerful ultimate spell, deep magical swell with choir-like shimmer and bright release` |
+| `sfx_airstrike` | 2.0秒 | 空から（竜・グリフィン） | `dragon swooping overhead, large wing flaps and roaring wind passing by` |
+| `sfx_revive` | 1.2秒 | 復活 | `resurrection spell, warm holy choir shimmer rising` |
+| `sfx_turret` | 0.7秒 | からくり砲台を置く | `clockwork turret deploying, gears clicking and mechanical clunk` |
+
+## D. 動き
+
+| ID | 長さ | 場面 | プロンプト |
+|---|---|---|---|
+| `sfx_step` | 0.3秒 | 足音（歩いている間くり返す） | `single footstep on grass and dirt, soft` |
+| `sfx_jump` | 0.4秒 | 跳ぶ | `light character jump, quick cloth whoosh` |
+| `sfx_land` | 0.4秒 | 着地 | `character landing on dirt, soft thud` |
+| `sfx_fall` | 1.2秒 | 穴へ落ちる | `cartoon falling whistle descending pitch` |
+| `sfx_defeat` | 1.0秒 | キャラが倒れる | `character knocked out, soft poof with fading magical sparkle` |
+| `sfx_charge` | 2.0秒 | 力をためる（ループ） | `magical energy charging up, rising hum, seamless loop` |
+
+## E. 画面・ボタン
+
+| ID | 長さ | 場面 | プロンプト |
+|---|---|---|---|
+| `sfx_click` | 0.15秒 | ボタン | `soft UI button click, wooden tap` |
+| `sfx_select` | 0.2秒 | 選ぶ・切り替え | `UI select sound, small bright crystal tick` |
+| `sfx_cancel` | 0.25秒 | 取り消す・戻る | `UI cancel sound, soft low wooden tock` |
+| `sfx_turn_mine` | 0.6秒 | 自分の番 | `your turn notification, two-note bright harp chime` |
+| `sfx_turn_enemy` | 0.6秒 | 敵の番 | `enemy turn notification, low ominous single bell` |
+| `sfx_reward` | 1.0秒 | 報酬・ミッション達成 | `reward collected, coins jingling with sparkle` |
+| `sfx_levelup` | 1.2秒 | レベルアップ・覚醒 | `level up fanfare sound, short bright magical arpeggio` |
+
+## F. 召喚・宝
+
+| ID | 長さ | 場面 | プロンプト |
+|---|---|---|---|
+| `sfx_chest` | 1.0秒 | 宝箱が開く | `treasure chest opening, wooden creak and golden sparkle` |
+| `sfx_reveal_r` | 0.8秒 | 召喚 R | `item reveal, soft magical chime` |
+| `sfx_reveal_sr` | 1.2秒 | 召喚 SR | `rare item reveal, bright shimmering chime with rising sparkle` |
+| `sfx_reveal_ssr` | 2.0秒 | 召喚 SSR | `legendary item reveal, powerful golden burst, choir shimmer and bells` |
+| `sfx_drop` | 1.0秒 | 敵から装備が落ちる（光の柱） | `loot drop with light beam, magical whoosh and sparkle ding` |

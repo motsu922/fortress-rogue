@@ -338,14 +338,15 @@ export class HudScene extends Phaser.Scene {
     this.perfText = textPX(this, 1268, 172, '', 9, COLORS.green).setOrigin(1, 0);
     this.speedLines = this.add.graphics().setDepth(94);
     this.letterbox = [
-      this.add.rectangle(640, -410, 2560, 820, 0x000000, 1).setDepth(96),
-      this.add.rectangle(640, 1130, 2560, 820, 0x000000, 1).setDepth(96),
+      // 横長・縦長の画面でも端まで覆うよう大きく取り、内側の縁（上の帯は下端・下の帯は上端）を y で動かす
+      this.add.rectangle(640, 0, 2560, 820, 0x000000, 1).setOrigin(0.5, 1).setDepth(96),
+      this.add.rectangle(640, 720, 2560, 820, 0x000000, 1).setOrigin(0.5, 0).setDepth(96),
     ];
     this.onBattle('cinematic', (on: boolean) => {
       this.cine = on;
       this.tweens.killTweensOf(this.letterbox);
-      this.tweens.add({ targets: this.letterbox[0], y: on ? 40 : -50, duration: on ? 140 : 300, ease: 'Cubic.out' });
-      this.tweens.add({ targets: this.letterbox[1], y: on ? 680 : 770, duration: on ? 140 : 300, ease: 'Cubic.out' });
+      this.tweens.add({ targets: this.letterbox[0], y: on ? 90 : 0, duration: on ? 140 : 300, ease: 'Cubic.out' });
+      this.tweens.add({ targets: this.letterbox[1], y: on ? 630 : 720, duration: on ? 140 : 300, ease: 'Cubic.out' });
       if (!on) this.speedLines.clear();
     });
 
