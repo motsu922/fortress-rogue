@@ -165,7 +165,7 @@ export const STORY: StoryChapter[] = [
     stages: [
       {
         id: '2-1', no: 1, name: '黄昏の出会い', stageId: 'highland', difficulty: 'normal', turnGoal: 9,
-        enemies: [{ id: 'crimson_sword', level: 8, stars: 4 }, { id: 'elf_archer', level: 8, stars: 4 }],
+        enemies: [{ id: 'crimson_sword', level: 8, stars: 3 }, { id: 'elf_archer', level: 8, stars: 3 }],
         before: [
           { who: 'narr', text: '黄昏の高原。崩れた砦跡を見下ろす崖の上で、二つの人影が待っていた。', cg: 'ch2' },
           { who: 'crimson_sword', text: 'そのかけら、渡してもらおうか。魔物に奪われる前に、俺たちが守る。', right: true },
@@ -205,7 +205,7 @@ export const STORY: StoryChapter[] = [
       },
       {
         id: '2-4', no: 4, name: '死霊の砦', stageId: 'fortress', difficulty: 'normal', turnGoal: 10,
-        enemies: [{ id: 'necromancer' }, { id: 'skeleton_warrior' }, { id: 'skeleton_warrior' }, { id: 'goblin_shaman' }],
+        enemies: [{ id: 'necromancer' }, { id: 'skeleton_warrior' }, { id: 'goblin_shaman' }],
         before: [
           { who: 'necromancer', text: 'くくく……かけらの力で、死者の軍勢はいくらでも増える。', right: true },
           { who: M, text: 'あなたが骸骨を操っていたのね。まとめて燃やしてあげる！' },
@@ -217,7 +217,7 @@ export const STORY: StoryChapter[] = [
       },
       {
         id: '2-5', no: 5, name: 'つり橋の共闘', stageId: 'bridge', difficulty: 'normal', turnGoal: 10,
-        enemies: [{ id: 'troll' }, { id: 'orc_warrior' }, { id: 'harpy' }, { id: 'dark_elf_sniper' }],
+        enemies: [{ id: 'troll' }, { id: 'orc_warrior' }, { id: 'dark_elf_sniper' }],
         before: [
           { who: 'crimson_sword', text: '橋の先は沼地だ。俺たちが後ろを守る。前は任せた！', right: true },
           { who: 'elf_archer', text: '数が多い……でも、あなたたちなら抜けられます！', right: true },

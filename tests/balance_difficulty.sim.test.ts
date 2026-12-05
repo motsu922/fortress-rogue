@@ -20,7 +20,7 @@ import { RealtimeAi } from '../src/ui/realtimeAi';
  *    リアルタイムとターン制。プレイヤー側も AI（普通）が動かす（人の腕の代わり）。
  * 2) ストーリー：各ステージを、はじめの3人（その章で想定するレベル）で。
  * 3) ボス戦：はじめの3人（Lv20）vs 大型ボス＋手下2体。
- * 勝率・決着までの時間・勝ったときに残った味方の HP の割合を出す。BALANCE_PART=free,story,boss で絞れる。
+ * 勝率・決着までの時間・勝ったときに残った味方の HP の割合を出す。BALANCE_PART=free,story,boss・BALANCE_STORY_CH=1,2・BALANCE_MODES=rt,turn で絞れる。
  */
 const LIMIT_SEC = 240;
 const MAX_TURNS = 120;
@@ -111,7 +111,8 @@ run('difficulty balance', () => {
       }
       if (parts.includes('story')) {
         log('-- ストーリー：はじめの3人（想定レベル） --');
-        STORY.forEach((ch) => {
+        const chOnly = process.env.BALANCE_STORY_CH?.split(',').map(Number);
+        STORY.filter((ch) => !chOnly || chOnly.includes(ch.id)).forEach((ch) => {
           for (const st of ch.stages) {
             const heroLv = st.enemies.map((e) => e.level ?? 0).filter((l) => l > 0);
             // 想定レベル：1章は 1〜5、それより後は敵の英雄のいちばん高いレベル（いなければ前のステージ）
