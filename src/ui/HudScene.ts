@@ -33,9 +33,9 @@ const TOP_H = 64;
 const MINI_W = 220;
 const MINI_H = 80;
 /** 画面上のスティックの受け付け範囲（戦場の左下＝歩く、右下＝視点） */
-const PAD_ZONE = { x: 140, y: 330, w: 340, h: 256 };
-/** わざのボタン：左端に縦に並べる（親指で押しやすいように）（DECISIONS 216）。中心x・幅・上端・下端・間 */
-const SKILL_COL = { x: 68, w: 124, y0: 150, y1: 584, gap: 8 };
+const PAD_ZONE = { x: 0, y: 310, w: 460, h: 276 };
+/** わざのボタン：右端に縦に並べる（左の親指で歩き、右の親指でわざを選んで引く）（DECISIONS 216・217）。中心x・幅・上端・下端・間 */
+const SKILL_COL = { x: 1212, w: 124, y0: 150, y1: 584, gap: 8 };
 /** わざのボタン i 番目（n 個中）の中心と高さ */
 function skillSlot(i: number, n: number) {
   const h = Math.min(112, (SKILL_COL.y1 - SKILL_COL.y0 - (n - 1) * SKILL_COL.gap) / n);
@@ -44,8 +44,11 @@ function skillSlot(i: number, n: number) {
 }
 /** つまみの倒せる半径・歩き出すしきい値・上へはじいて跳ぶしきい値 */
 const STICK_R = 70;
-const STICK_DEAD = 16;
-const STICK_JUMP = 52;
+const STICK_DEAD = 10;
+/** 指をいちばん下だった所からこれだけ上へ動かすと跳ぶ（横に倒していても跳べる）（DECISIONS 217） */
+const STICK_JUMP = 34;
+/** 跳んだあと、これだけ指を下げるともう一度跳べる */
+const STICK_REARM = 14;
 /** 戦場の引き：触れた所からこれだけ引くと強さ100 */
 const AIM_FULL_PX = 195;
 /** これより短い引きで離すと取り消し（BattleScene.DRAW_CANCEL_PX と同じ） */
@@ -61,16 +64,18 @@ interface Stick {
   ky: number;
   dir: -1 | 0 | 1;
   jumped: boolean;
+  /** 跳ぶ判定の基準の高さ（跳ぶ前は指のいちばん下、跳んだ後はいちばん上） */
+  jumpRef: number;
 }
-const newStick = (): Stick => ({ pointerId: -1, bx: 0, by: 0, ox: 0, oy: 0, kx: 0, ky: 0, dir: 0, jumped: false });
+const newStick = (): Stick => ({ pointerId: -1, bx: 0, by: 0, ox: 0, oy: 0, kx: 0, ky: 0, dir: 0, jumped: false, jumpRef: 0 });
 /** 狙いの取り消し枠（画面上部の中央。引っぱったままここで離すと放たない） */
 /** 狙っている間だけ、左のパッドの上に出る「取り消し」ボタン */
-const CANCEL_ZONE = { x: 150, y: 240, w: 260, h: 76 };
+const CANCEL_ZONE = { x: 40, y: 236, w: 260, h: 68 };
 /** 拡大率のつまみ（左側。狙いながらもう片方の指で左右にすべらせる）（DECISIONS 213） */
 /** 拡大率の範囲（BattleScene.ZOOM_MIN / ZOOM_MAX と同じ） */
 const ZOOM_MIN = 0.75;
 const ZOOM_MAX = 3;
-const ZOOM_BAR = { x0: 168, x1: 400, y: 212, hitH: 52 };
+const ZOOM_BAR = { x0: 52, x1: 292, y: 200, hitH: 48 };
 
 /** 仲間への指示：掛け声・小見出し・色（DECISIONS 216） */
 const ORDER_SHOUT: Record<AllyOrder, string> = { free: '自由に！', attack: '攻めろ！', defend: '守れ！', hide: '隠れろ！' };
@@ -251,7 +256,7 @@ export class HudScene extends Phaser.Scene {
     this.turnText = textJP(this, 640, 6, 'ターン 1', 15, COLORS.dim).setOrigin(0.5, 0);
     this.windText = textJP(this, 640, 26, '', 17, COLORS.text).setOrigin(0.5, 0);
     this.statusText = textJP(this, 640, 76, '', 22, COLORS.yellow).setOrigin(0.5, 0).setStroke('#1a0e06', 5).setDepth(6);
-    this.staminaText = textJP(this, SKILL_COL.x + SKILL_COL.w / 2 + 14, PANEL_Y - 25, '', 15, COLORS.text).setDepth(6).setStroke('#1a0e06', 3).setVisible(false);
+    this.staminaText = textJP(this, SKILL_COL.x - SKILL_COL.w / 2 - 266, PANEL_Y - 25, '', 15, COLORS.text).setDepth(6).setStroke('#1a0e06', 3).setVisible(false);
     this.cancelText = textJP(this, 640, CANCEL_ZONE.y + CANCEL_ZONE.h / 2, '', 17, COLORS.text, { align: 'center' }).setOrigin(0.5).setDepth(21).setVisible(false);
 
     // 行動順（メダル）
@@ -599,7 +604,7 @@ export class HudScene extends Phaser.Scene {
     const sig = signatureOf(def) === wid;
     const stats = skillStats(w, { firepower: fp, lv, starMult: b.starSkillMult(t), ...(this.bs.realtime ? { cooldown: b.weaponCooldown(t, w) } : { turnCd: b.turnCooldown(w) }) });
     const W = 460;
-    const c = this.add.container(SKILL_COL.x + SKILL_COL.w / 2 + 16 + W / 2, 0).setDepth(150);
+    const c = this.add.container(SKILL_COL.x - SKILL_COL.w / 2 - 16 - W / 2, 0).setDepth(150);
     const title = textJP(this, -W / 2 + 22, 0, `${sig ? '★' : ''}${evoName(weaponLabel(def, wid, WEAPONS[wid].name), b.evoTier(t, wid))}`, 24, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 4);
     const lvT = textJP(this, W / 2 - 22, 4, `${b.starSkillMult(t) > 1 ? `赤星×${b.starSkillMult(t).toFixed(2)}　` : ''}スキルLv ${lv}/${PROGRESSION.skillMax}`, 18, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
     const tier = b.evoTier(t, wid);
@@ -607,13 +612,13 @@ export class HudScene extends Phaser.Scene {
     const st = textJP(this, -W / 2 + 22, 44 + desc.height, stats.join('　'), 17, COLORS.yellow, { wordWrap: { width: W - 44, useAdvancedWrap: true } });
     const H = 74 + desc.height + st.height;
     for (const o of [title, lvT, desc, st]) o.y -= H - 14;
-    // わざの列の右に、押したボタンの高さに合わせて出す（はみ出す所は内側へ）
+    // わざの列の左に、押したボタンの高さに合わせて出す（はみ出す所は内側へ）
     c.y = Phaser.Math.Clamp(by + H / 2, TOP_H + 8 + H, PANEL_Y - 6);
     const g = this.add.graphics();
     drawFrame(g, -W / 2, -H, W, H, 0.97, 0x241c34);
     g.fillStyle(GOLD, 1);
     const ay = Phaser.Math.Clamp(by - c.y, -H + 16, -16);
-    g.fillTriangle(-W / 2 + 2, ay - 10, -W / 2 + 2, ay + 10, -W / 2 - 10, ay);
+    g.fillTriangle(W / 2 - 2, ay - 10, W / 2 - 2, ay + 10, W / 2 + 10, ay);
     c.add([g, title, lvT, desc, st]);
     c.setAlpha(0).setScale(0.95);
     this.tweens.add({ targets: c, alpha: 1, scale: 1, duration: 120 });
@@ -776,7 +781,7 @@ export class HudScene extends Phaser.Scene {
         show: () => (this.bs.manualPan = null),
       },
       {
-        text: '左の札でわざを選ぶ。強いわざは使うと「クールダウン」の間（自分の手番○回）使えない。\n手番の回ってくる速さは「素早さ」で決まる。左上の「行動順」で次に誰が動くかがわかる。',
+        text: '右の札でわざを選ぶ。強いわざは使うと「クールダウン」の間（自分の手番○回）使えない。\n手番の回ってくる速さは「素早さ」で決まる。左上の「行動順」で次に誰が動くかがわかる。',
         point: { x: SKILL_COL.x, y: skillSlot(0, 3).y, r: 64 },
       },
       {
@@ -1099,7 +1104,7 @@ export class HudScene extends Phaser.Scene {
     const p = this.local(raw);
     audio.resume();
     if (st.pointerId !== -1) return;
-    Object.assign(st, newStick(), { pointerId: p.id, bx: p.x, by: p.y, ox: p.x, oy: p.y, kx: p.x, ky: p.y });
+    Object.assign(st, newStick(), { pointerId: p.id, bx: p.x, by: p.y, ox: p.x, oy: p.y, kx: p.x, ky: p.y, jumpRef: p.y });
     if (st === this.jog) {
       // 狙っている間の大きな輪（半径 AIM_FULL_PX）が画面の端や下の操作盤からはみ出さないよう、輪の中心だけ内側へ
       const m = AIM_FULL_PX + 10;
@@ -1167,17 +1172,33 @@ export class HudScene extends Phaser.Scene {
       return;
     }
     if (st !== this.pad) return;
-    const dir: -1 | 0 | 1 = dx > STICK_DEAD ? 1 : dx < -STICK_DEAD ? -1 : 0;
+    // 指が輪の外まで横に行ったら、輪の中心もついてくる（逆へ歩くとき、少し戻すだけで向きが変わる）
+    const fx = p.x - st.ox;
+    if (Math.abs(fx) > STICK_R) {
+      st.ox += fx - Math.sign(fx) * STICK_R;
+      st.bx = st.ox;
+      st.kx = p.x;
+    }
+    const hx = p.x - st.ox;
+    const dir: -1 | 0 | 1 = hx > STICK_DEAD ? 1 : hx < -STICK_DEAD ? -1 : 0;
     if (dir !== st.dir) {
       st.dir = dir;
       this.bs.cmdMove(dir);
     }
-    // 上へはじく：跳ぶ（1回の操作で1回）
-    const up = st.by - p.y;
-    if (!st.jumped && up > STICK_JUMP && up > Math.abs(p.x - st.bx) * 0.8) {
-      st.jumped = true;
-      this.bs.cmdJump();
-    } else if (up < STICK_JUMP * 0.5) st.jumped = false;
+    // 上へはじく：跳ぶ。指のいちばん下からの上がり幅で見る（歩きながら＝横に倒したままでも跳べる）。
+    // 跳んだ後は、少し指を下げればもう一度跳べる
+    if (!st.jumped) {
+      if (p.y > st.jumpRef) st.jumpRef = p.y;
+      else if (st.jumpRef - p.y > STICK_JUMP) {
+        st.jumped = true;
+        st.jumpRef = p.y;
+        this.bs.cmdJump();
+      }
+    } else if (p.y < st.jumpRef) st.jumpRef = p.y;
+    else if (p.y - st.jumpRef > STICK_REARM) {
+      st.jumped = false;
+      st.jumpRef = p.y;
+    }
   }
 
   /** 狙っている最中か（取り消しボタンを出す） */
@@ -1497,7 +1518,7 @@ export class HudScene extends Phaser.Scene {
       const sdef = b.defOf(shown);
       if (sdef.stamina !== undefined) {
         const st = shown.stamina ?? 0;
-        drawBar(g, SKILL_COL.x + SKILL_COL.w / 2 + 10, PANEL_Y - 24, 260, 16, st / sdef.stamina, 0x6ab0ff);
+        drawBar(g, SKILL_COL.x - SKILL_COL.w / 2 - 270, PANEL_Y - 24, 260, 16, st / sdef.stamina, 0x6ab0ff);
         this.staminaText.setVisible(true).setText(`スタミナ ${Math.floor(st)}/${sdef.stamina}`);
         hdef.weapons.forEach((wid, i) => {
           const cost = WEAPONS[wid].melee?.stamina ?? WEAPONS[wid].leap?.stamina;

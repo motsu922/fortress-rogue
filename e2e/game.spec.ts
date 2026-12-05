@@ -66,7 +66,7 @@ test('プレイヤー操作：角度・強さ・わざを変えて放つと地�
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('KeyE'); // 強さ＋
-  await tapLogical(page, 68, 528); // 3番目のわざ（弓使いは爆裂矢）
+  await tapLogical(page, 1212, 528); // 3番目のわざ（弓使いは爆裂矢）
   const adjusted = (await snap(page))!;
   expect(adjusted.angle).toBe(before.angle + 2);
   expect(adjusted.power).toBe(before.power + 1);
@@ -436,9 +436,9 @@ test('騎士：盾を構えるボタンで守りを固め、引っぱって離�
       return { x: me.x, grounded: me.grounded, stamina: me.stamina, guarding: me.guarding, weapon: me.weaponId, foeHp: foe.hp, phase: s.battle.phase, active: s.battle.activeId };
     });
   // 1番目のわざ＝盾を構える
-  await tapLogical(page, 68, 408);
+  await tapLogical(page, 1212, 408);
   expect((await state()).weapon).toBe('guard');
-  await tapLogical(page, 68, 408); // もう一度押すと構える
+  await tapLogical(page, 1212, 408); // もう一度押すと構える
   await expect.poll(async () => (await state()).guarding).toBe(1);
   expect((await state()).phase).toBe('aiming');
   // 平らな足場の上で、敵を少し先に置いて特攻
@@ -456,7 +456,7 @@ test('騎士：盾を構えるボタンで守りを固め、引っぱって離�
     foe.y = me.y;
   });
   const before = await state();
-  await tapLogical(page, 68, 528); // 2番目のわざ＝特攻
+  await tapLogical(page, 1212, 528); // 2番目のわざ＝特攻
   expect((await state()).weapon).toBe('leap');
   const box = (await page.locator('#game canvas').boundingBox())!;
   const at = (x: number, y: number) => [box.x + (x / 1280) * box.width, box.y + (y / 720) * box.height] as const;
@@ -761,13 +761,13 @@ test('「放つ」「跳ぶ」ボタンは無い。盾を構えるのような�
   expect(names).not.toContain('jump');
   const guards = () => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.filter((e: any) => e.type === 'guard' || (e.type === 'status' && e.kind === 'guard')).length + ((window as unknown as { __battleScene: any }).__battleScene.battle.tanks[0].guarding > 0 ? 100 : 0));
   // 突撃を選んでから、盾を構えるを選ぶ（選ぶだけでは発動しない）
-  await tapLogical(page, 68, 528);
-  await tapLogical(page, 68, 408);
+  await tapLogical(page, 1212, 528);
+  await tapLogical(page, 1212, 408);
   await page.waitForTimeout(200);
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.active.weaponId)).toBe('guard');
   expect(await guards()).toBe(0);
   // もう一度押すと構える
-  await tapLogical(page, 68, 408);
+  await tapLogical(page, 1212, 408);
   await expect.poll(guards).toBeGreaterThan(0);
 });
 
