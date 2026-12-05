@@ -125,12 +125,13 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   if (Math.abs(near.x - me.x) > 30) {
     const canWalk = b.realtime || def.moveRange - me.moveUsed > 4;
     const walk = canWalk ? simulateMove(b.terrain, me, dirTo * 24, def) : null;
-    if (walk && walk.moved >= 6) return { kind: 'move', dir: dirTo };
+    // 崖から落ちる歩き（ok=false）は歩かない（DECISIONS 256：天空の道で騎士が毎手番落ちていた）
+    if (walk && walk.ok && walk.moved >= 6) return { kind: 'move', dir: dirTo };
     // 歩けない（壁・段差・移動力切れ）：飛び道具があれば撃つ。無ければ跳んで越える（跳ぶにも移動力を使う）
     // ただし跳躍で間合いを詰められるなら、届かない飛び道具より跳ぶ（下の 3b）
     const canCloseByLeap = leaps.length > 0 && Math.abs(near.x - me.x) > 150;
     if (ranged && !b.realtime && !canCloseByLeap) return { kind: 'shoot' };
-    if (walk && !def.flying && (b.realtime || def.moveRange - me.moveUsed >= JUMP_COST_PX)) return { kind: 'jump', dir: dirTo };
+    if (walk && walk.ok && !def.flying && (b.realtime || def.moveRange - me.moveUsed >= JUMP_COST_PX)) return { kind: 'jump', dir: dirTo };
   }
   // 3b) 歩き切っても届かない：特攻の跳躍で間合いを詰める（落ちない・足場の安全な所へ、敵に近づくほど良い）
   // 次の手番で斬り込める距離まで一気に寄る。ターン制だけ（リアルタイムは歩いて寄れる）
@@ -142,7 +143,7 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
         const r = simulateLeap(b.terrain, me, leap, angle, power, dirTo);
         if (r.fell) continue;
         const d = Math.min(...foes.map((o) => Math.hypot(o.x - r.x, o.y - r.y)));
-        if (d < 70 || d0 - d < 80) continue; // 敵の目の前に降りる（囲まれる）のは避ける・近づかないなら無意味
+        if (d < 70 || d0 - d < 40) continue; // 敵の目の前に降りる（囲まれる）のは避ける・ほとんど近づかないなら無意味（DECISIONS 256：80 だと浮島の崖から渡れなかった）
         const score = -d + positionSafety(b.terrain, r.x, r.y) * 40;
         if (!best || score > best.score) best = { angle, power, score };
       }

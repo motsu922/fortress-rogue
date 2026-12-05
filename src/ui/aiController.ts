@@ -1,4 +1,4 @@
-import { planAiAction } from '../ai/ai';
+import { planAiAction, simulateMove } from '../ai/ai';
 import { isSwordUnit, planSwordStep } from '../ai/swordAi';
 import type { ShotCandidate } from '../ai/ai';
 import type { Battle } from '../core/battle';
@@ -147,13 +147,17 @@ export class AiController {
   private swordSteps = 0;
   private swordMoveUntil = 0;
   private swordClock = 0;
+  /** 歩いている向き（跳びながら歩くときは 0：崖の手前で止めない） */
+  private swordMoveDir: -1 | 0 | 1 = 0;
   private updateSword(dt: number, me: import('../core/types').TankState, difficulty: import('../core/types').Difficulty) {
     const b = this.battle;
     this.swordClock += dt;
     // 歩いている間：時間が来たら止まって考え直す
     if (this.swordMoveUntil > 0) {
       const def = b.defOf(me);
-      if (this.swordClock < this.swordMoveUntil && me.moveUsed < def.moveRange - 0.01) return;
+      // 歩いている途中で崖の手前に来たら止まる（DECISIONS 256：歩き続けて落ちない）
+      const edge = this.swordMoveDir !== 0 && me.grounded && !simulateMove(b.terrain, me, this.swordMoveDir * 6, def).ok;
+      if (!edge && this.swordClock < this.swordMoveUntil && me.moveUsed < def.moveRange - 0.01) return;
       this.swordMoveUntil = 0;
       this.cmd({ type: 'move', dir: 0 });
       this.timer = 0.25;
@@ -184,6 +188,7 @@ export class AiController {
         return;
       case 'move':
         this.cmd({ type: 'move', dir: step.dir });
+        this.swordMoveDir = step.dir;
         this.swordMoveUntil = this.swordClock + 0.6;
         return;
       case 'shoot': {
@@ -199,6 +204,7 @@ export class AiController {
         // 跳ぶ方向へ歩きながら跳ぶ（着地後もそのまま少し歩く）
         this.cmd({ type: 'move', dir: step.dir });
         this.cmd({ type: 'jump', dir: step.dir, power: 100 });
+        this.swordMoveDir = 0;
         this.swordMoveUntil = this.swordClock + 0.9;
         return;
       case 'hook':
