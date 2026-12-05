@@ -157,8 +157,8 @@ export function hookRange(def: TankDef): number {
 export function hookTurnCost(def: TankDef): number {
   return Math.round(HOOK.TURN_COST * (def.hookCostMult ?? 1));
 }
-/** 大きな魔物の頭の上の浮島：頭からの高さ・体より広い分（DECISIONS 255） */
-export const PERCH = { above: 28, extraW: 50 };
+/** 大きな魔物の頭の上の浮島：頭からの高さ・幅・厚さ（小さくさりげなく。DECISIONS 255） */
+export const PERCH = { above: 36, w: 56, h: 8 };
 export function jumpScale(power?: number): number {
   if (power === undefined) return 1;
   return 0.55 + 0.45 * Math.max(0, Math.min(100, power)) / 100;
@@ -2213,14 +2213,14 @@ export class Battle {
     if (this.clock >= next.nextTime) this.startTurn(false);
   }
 
-  /** 大きな魔物（ヒュドラ）の頭の上に、体より少し広い浮島を1つ置く（DECISIONS 255） */
+  /** 大きな魔物（ヒュドラ）の頭の上に、小さな浮島を1つ置く（DECISIONS 255） */
   private addPerch(boss: TankState): void {
     const def = this.defOf(boss);
     const avoid = this.tanks.map((t) => {
       const d = this.defOf(t);
       return { x: Math.floor(t.x - d.hitbox.w / 2) - 4, y: Math.floor(t.y - d.hitbox.h) - 6, w: d.hitbox.w + 8, h: d.hitbox.h + 8 };
     });
-    this.terrain.addIsland(boss.x, Math.round(boss.y - def.hitbox.h - PERCH.above), def.hitbox.w + PERCH.extraW, 12, avoid);
+    this.terrain.addIsland(boss.x, Math.round(boss.y - def.hitbox.h - PERCH.above), PERCH.w, PERCH.h, avoid);
   }
 
   /** 決着の判定（どちらかの陣営が全滅。大ボスを倒しても勝ち） */
