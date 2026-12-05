@@ -42,8 +42,11 @@ const POWER_BAR = {
 };
 const TOP_H = 64;
 /** セミリアルタイム：下の操作盤の行動ゲージの一覧（名前・HP・ゲージ。DECISIONS 243）。POWER バーはその左に縮める */
-const ATB_POWER_W = 400;
-const ATB_LIST = { x: 424, w: 448, y: PANEL_Y + 10, h: 106 };
+/** 待機ボタン（発射ボタンのすぐ左）と、その左の行動ゲージの一覧（味方・敵は同じ幅）。DECISIONS 251 */
+const ATB_END_W = 130;
+const ATB_COL_W = 212;
+const ATB_LIST = { x: 524, w: ATB_COL_W * 2 + 6, y: PANEL_Y + 10, h: 106 };
+const ATB_END = { x: 1027, w: ATB_END_W };
 const MINI_W = 220;
 const MINI_H = 80;
 /** 画面上のスティックの受け付け範囲（戦場の左下＝歩く、右下＝視点） */
@@ -204,8 +207,11 @@ export class HudScene extends Phaser.Scene {
     [ZOOM_BAR.x0, ZOOM_BAR.x1] = [LEFT_BASE.zoom[0] - edge, LEFT_BASE.zoom[1] - edge];
     [ZOOM_BAR_TOP.x0, ZOOM_BAR_TOP.x1] = [LEFT_BASE.zoomTop[0] - edge, LEFT_BASE.zoomTop[1] - edge];
     POWER_FRAME.x = LEFT_BASE.power - edge;
-    // セミリアルタイムは POWER バーを縮め、その右に行動ゲージの一覧を置く（DECISIONS 243）
-    POWER_FRAME.w = this.bs.fortressAim ? ATB_POWER_W : 720;
+    // セミリアルタイム：右から 発射ボタン → 待機 → 行動ゲージの一覧 と詰め、POWER バーは左端から一覧の手前まで広げる（DECISIONS 243・251）
+    const fireLeft = FIRE_BTN.x - FIRE_BTN.r * 1.22;
+    ATB_END.x = Math.round(fireLeft - 6 - ATB_END_W / 2);
+    ATB_LIST.x = Math.round(ATB_END.x - ATB_END_W / 2 - 10 - ATB_LIST.w);
+    POWER_FRAME.w = this.bs.fortressAim ? ATB_LIST.x - 8 - POWER_FRAME.x : 720;
     POWER_BAR.x = Math.round(POWER_FRAME.x + POWER_FRAME.w * POWER_GROOVE.x0);
     POWER_BAR.w = Math.round(POWER_FRAME.w * (POWER_GROOVE.x1 - POWER_GROOVE.x0));
     // シーンは使い回されるので、前の戦闘の状態を消す（DECISIONS 190・191）。とどめの演出中に戦闘が終わると集中線が残った
@@ -363,6 +369,8 @@ export class HudScene extends Phaser.Scene {
     // 下部：木の操作盤
     // 右端はわざの列が下まで伸びるので、操作盤はその手前まで
     const bottomPanel = panel(this, 6 - edge, PANEL_Y, 1032 + 2 * edge, 126, COLORS.line, 0.94);
+    // セミリアルタイムは下の操作盤の窓を出さない（戦場が下まで見える。DECISIONS 251）
+    bottomPanel.setVisible(!this.bs.fortressAim);
     // UI の絵：読み込めたら、下の操作盤・発射ボタン・パワーバー・選んだわざの光る枠を絵に（DECISIONS 233）
     loadUiArt(this, () => this.buildArt(bottomPanel));
     const by = PANEL_Y + 68;
@@ -406,7 +414,7 @@ export class HudScene extends Phaser.Scene {
     this.hookBtn.setName('hook');
     const atbList = this.bs.fortressAim;
     if (atbList) this.buildAtbList();
-    mkBtn(atbList ? 954 : 881, by, atbList ? 150 : 294, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: atbList ? undefined : rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim, icon: actionIcon(rt ? 'swap' : 'end') }).setName('end-turn');
+    mkBtn(atbList ? ATB_END.x : 881, by, atbList ? ATB_END_W : 294, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: atbList ? undefined : rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim, icon: actionIcon(rt ? 'swap' : 'end') }).setName('end-turn');
     // セミリアルタイム：POWER バー（押すと動き出し、もう一度押して止めると放つ）。角度は戦場をなぞる（DECISIONS 229・231）
     if (this.bs.fortressAim) {
       this.powerText = textJP(this, POWER_BAR.x + 14, POWER_BAR.y + POWER_BAR.h / 2, '', 16, COLORS.yellow).setOrigin(0, 0.5).setDepth(6).setStroke('#1a0e06', 4);
@@ -652,7 +660,7 @@ export class HudScene extends Phaser.Scene {
   private powerHint: Phaser.GameObjects.Text | null = null;
   /** UI の絵を読み込めた：下の操作盤・パワーバー・発射ボタン・選んだわざの光る枠を絵に（DECISIONS 233） */
   private buildArt(bottomPanel: Phaser.GameObjects.Graphics) {
-    if (hasUi(this, 'panel_big')) {
+    if (hasUi(this, 'panel_big') && !this.bs.fortressAim) {
       this.add.nineslice(6 + 516, PANEL_Y + 63, uiKey('panel_big'), undefined, 1032 + 2 * leftShift, 126, 40, 40, 30, 30).setDepth(-1);
       bottomPanel.setVisible(false);
     }
@@ -773,7 +781,7 @@ export class HudScene extends Phaser.Scene {
     const allies = b.tanks.filter((t) => t.team === PLAYER_TEAM);
     const foes = b.tanks.filter((t) => t.team !== PLAYER_TEAM);
     const L = ATB_LIST;
-    const aw = Math.round(L.w * 0.6);
+    const aw = ATB_COL_W;
     const col = (list: typeof allies, x: number, w: number, ally: boolean) => {
       const n = Math.max(3, list.length);
       const rh = L.h / n;
@@ -782,11 +790,11 @@ export class HudScene extends Phaser.Scene {
         const y = L.y + rh * i;
         const def = b.defOf(t);
         const name = textJP(this, x + 8, y + rh / 2, def.name, fs, ally ? COLORS.text : 0xffc0b0).setOrigin(0, 0.5).setDepth(6).setStroke('#1a0e06', 3);
-        const barW = ally ? 92 : 66;
+        const barW = 92;
         const barX = x + w - barW - 6;
         const hp = ally ? textJP(this, barX - 8, y + rh / 2, '', fs, COLORS.text).setOrigin(1, 0.5).setDepth(6).setStroke('#1a0e06', 3) : undefined;
         // 名前が長いときは縮める（HP の数字・ゲージに重ねない）
-        const room = (hp ? barX - 62 : barX - 6) - (x + 8);
+        const room = (hp ? barX - 74 : barX - 6) - (x + 8);
         if (name.width > room) name.setScale(room / name.width, 1);
         this.atbRows.push({ unitId: t.id, name, hp, x, y, w, barX, barW, h: rh });
       });
@@ -797,7 +805,7 @@ export class HudScene extends Phaser.Scene {
   private drawAtbList(g: Phaser.GameObjects.Graphics) {
     const b = this.bs.battle;
     const L = ATB_LIST;
-    const aw = Math.round(L.w * 0.6);
+    const aw = ATB_COL_W;
     g.fillStyle(0x0c0818, 0.72);
     g.fillRoundedRect(L.x, L.y - 2, aw, L.h + 4, 8);
     g.fillRoundedRect(L.x + aw + 4, L.y - 2, L.w - aw - 4, L.h + 4, 8);
