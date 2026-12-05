@@ -2,7 +2,7 @@ import { styledWeapons } from '../data/basicStyles';
 import { GEAR_KEY } from '../data/gear';
 import { rtText } from '../data/realtimeText';
 import { isRealtimeMode } from './settings';
-import { awakening, canFuse, canRaise, fuse, fusionCost, fusionMaterialStars, fusionMaterials, PROGRESSION, maxLevel, maxLevelFor, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent, unitLevel, xpForLevel } from '../meta/progression';
+import { awakening, canFuse, canRaise, fuse, fusionCost, fusionMaterialStars, fusionPlan, PROGRESSION, maxLevel, maxLevelFor, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent, unitLevel, xpForLevel } from '../meta/progression';
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { AWAKEN_ATK, AWAKEN_HP, effectiveTankDef, gearKeyActive } from '../combat/loadout';
@@ -656,8 +656,9 @@ export class SelectScene extends Phaser.Scene {
     const tank = TANKS[u.tank];
     const { c, x, y } = this.openModal(`${tank.name}の覚醒`);
     const need = fusionCost(u);
-    const mats = fusionMaterials(save, u);
-    const use = mats.slice(0, need);
+    // 素材：同名がいなければ、下の星の同名から自動で作る（DECISIONS 253）
+    const plan = fusionPlan(save, u);
+    const use = plan ? plan.consumed : [];
     // 左：今 → 覚醒後
     const g = this.add.graphics();
     drawCard(g, x + 40, y + 70, 320, 300, tank.rarity, { pedestal: { x: x + 200, y: y + 330, w: 170 } });
@@ -682,7 +683,7 @@ export class SelectScene extends Phaser.Scene {
       if (skillPointsSpent(m) > 0) c.add(textJP(this, mx + 92, my + 100, 'スキル振り済み', 12, COLORS.red));
     });
     // 足りない分は空の枠
-    for (let i = use.length; i < need; i++) {
+    for (let i = use.length; i < (plan ? 0 : need); i++) {
       const mx = rx + (i % 4) * 190;
       const my = y + 120 + Math.floor(i / 4) * 150;
       const mg = this.add.graphics();
@@ -690,9 +691,14 @@ export class SelectScene extends Phaser.Scene {
       c.add(mg);
       c.add(textJP(this, mx + 88, my + 68, '？', 44, COLORS.dim).setOrigin(0.5));
     }
-    const lack = need - use.length;
-    if (lack > 0) c.add(textJP(this, rx + 10, y + 440, `${matLabel(u)}があと ${lack} 体足りない（ガチャで増やす）`, 21, COLORS.red));
-    else c.add(textJP(this, rx + 10, y + 440, '素材にしたキャラはいなくなります（レベル・スキルは引き継がない）', 19, COLORS.dim));
+    if (!plan) c.add(textJP(this, rx + 10, y + 440, `${matLabel(u)}があと ${need} 体足りない（ガチャで増やす）`, 21, COLORS.red));
+    else {
+      if (plan.crafted.length) {
+        const made = plan.crafted.map((k) => `★${k.to}`);
+        c.add(textJP(this, rx + 10, y + 400, `${made.join('・')}の素材を自動で作って使います（${use.length}体を使う）`, 19, COLORS.yellow));
+      }
+      c.add(textJP(this, rx + 10, y + 440, '素材にしたキャラはいなくなります（レベル・スキルは引き継がない）', 19, COLORS.dim));
+    }
     const go = new NeonButton(this, rx + 380, y + 560, {
       w: 340,
       h: 76,

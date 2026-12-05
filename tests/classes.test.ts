@@ -9,7 +9,7 @@ import type { PilotId } from '../src/data/pilots';
 import { WEAPONS } from '../src/data/weapons';
 import { simulateShot, spawnShot } from '../src/combat/shot';
 import { STAR_MAX, addUnit, newSave, sanitizeSave, starLabel } from '../src/meta/collection';
-import { awakening, battleXp, canFuse, canRaise, fuse, fusionCost, fusionMaterials, giveXp, maxLevelFor, raiseSkill, resetSkills, skillPointsLeft, unitLevel, xpForLevel } from '../src/meta/progression';
+import { awakening, battleXp, canFuse, canRaise, fuse, fusionCost, fusionMaterials, fusionPlan, giveXp, maxLevelFor, raiseSkill, resetSkills, skillPointsLeft, unitLevel, xpForLevel } from '../src/meta/progression';
 
 const run = (b: Battle, sec: number) => {
   for (let i = 0; i < sec / FIXED_DT; i++) b.step();
@@ -250,6 +250,41 @@ describe('成長（個体ごとのレベル・星・スキルポイント）', (
     addUnit(t, 'storm');
     expect(fusionMaterials(t, t.units[0])).toHaveLength(1);
     expect(fusionMaterials(t, t.units[3])).toHaveLength(0);
+  });
+
+  it('素材の星が足りなければ、下の星の同名から自動で素材を作って覚醒できる（DECISIONS 253）', () => {
+    const s = newSave();
+    const base = addUnit(s, 'guardian');
+    base.stars = 4;
+    // ★3が1体だけでは★4を作れない
+    addUnit(s, 'guardian');
+    expect(canFuse(s, base)).toBe(false);
+    // ★3が2体：★3＋★3→★4 を作って素材に
+    addUnit(s, 'guardian');
+    const plan = fusionPlan(s, base)!;
+    expect(plan.consumed).toHaveLength(2);
+    expect(plan.crafted.map((k) => k.to)).toEqual([4]);
+    const before = s.units.length;
+    expect(fuse(s, base.uid)).toHaveLength(2);
+    expect(base.stars).toBe(5);
+    expect(s.units.length).toBe(before - 2);
+    // ★5→★6：★5の素材＝★4×2。★4が1体と★3が2体なら、★3から★4を作って ★4＋★4→★5
+    const a = addUnit(s, 'guardian');
+    a.stars = 4;
+    addUnit(s, 'guardian');
+    expect(canFuse(s, base)).toBe(false);
+    addUnit(s, 'guardian');
+    const p2 = fusionPlan(s, base)!;
+    expect(p2.consumed).toHaveLength(3);
+    expect(p2.crafted.map((k) => k.to)).toEqual([4, 5]);
+    expect(fuse(s, base.uid)).toHaveLength(3);
+    expect(base.stars).toBe(6);
+    // あるなら高い星の個体をそのまま使う（作らない）
+    addUnit(s, 'guardian').stars = 5;
+    addUnit(s, 'guardian');
+    const p3 = fusionPlan(s, base)!;
+    expect(p3.crafted).toHaveLength(0);
+    expect(p3.consumed.map((x) => x.stars)).toEqual([5]);
   });
 
   it('覚醒ごとに HP +4%・攻撃力 +3%（上限なし）', () => {

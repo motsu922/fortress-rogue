@@ -111,19 +111,63 @@ export function fusionMaterials(save: SaveData, u: HeroUnit): HeroUnit[] {
     .filter((x) => x.uid !== u.uid && inTeam(save, x.uid) < 0 && x.tank === u.tank && x.stars >= min)
     .sort((a, b) => a.stars - b.stars || a.xp - b.xp || skillPointsSpent(a) - skillPointsSpent(b));
 }
-export function canFuse(save: SaveData, u: HeroUnit): boolean {
-  return u.stars < STAR_MAX && fusionMaterials(save, u).length >= fusionCost(u);
+/**
+ * 覚醒の段取り：使う個体と、その中で先に自動で作る素材の段階（DECISIONS 253）。
+ * 必要な星の同名がいなければ、1つ下の星の同名2体（それも無ければさらに下から）を自動で覚醒させて素材を作る。
+ * 例：★4→★5 で★4の同名がいなくても、★3の同名が2体あれば ★3＋★3→★4 を作ってそれを素材にする。
+ *     ★5の素材は★4の素材2つ分（★3からなら4体）。今ある高い星の個体を先に使い、足りない分だけ作る。
+ */
+export interface FusionPlan {
+  /** 消える個体（直接の素材と、素材を作るのに使った個体のすべて） */
+  consumed: HeroUnit[];
+  /** 自動で作る素材の覚醒（土台の個体と、なる星）。作る順 */
+  crafted: { base: HeroUnit; to: number }[];
 }
-/** 融合して覚醒する。素材の個体は消える。戻り値：使った素材 */
+export function fusionPlan(save: SaveData, u: HeroUnit): FusionPlan | null {
+  if (u.stars >= STAR_MAX) return null;
+  const pool = save.units
+    .filter((x) => x.uid !== u.uid && inTeam(save, x.uid) < 0 && x.tank === u.tank)
+    .sort((a, b) => a.stars - b.stars || a.xp - b.xp || skillPointsSpent(a) - skillPointsSpent(b));
+  const used = new Set<string>();
+  const crafted: FusionPlan['crafted'] = [];
+  const floor = Math.min(...pool.map((x) => x.stars), 99);
+  // 星 m 以上の同名を1体そろえる。そろえた個体（土台）と、使った個体を返す
+  const obtain = (m: number): { top: HeroUnit; used: HeroUnit[] } | null => {
+    const d = pool.find((x) => !used.has(x.uid) && x.stars >= m);
+    if (d) {
+      used.add(d.uid);
+      return { top: d, used: [d] };
+    }
+    if (m - 1 < floor) return null;
+    const mark = crafted.length;
+    const a = obtain(m - 1);
+    if (!a) return null;
+    const b = obtain(Math.min(5, m - 1));
+    if (!b) {
+      a.used.forEach((x) => used.delete(x.uid));
+      crafted.length = mark;
+      return null;
+    }
+    crafted.push({ base: a.top, to: m });
+    return { top: a.top, used: [...a.used, ...b.used] };
+  };
+  const got = obtain(fusionMaterialStars(u));
+  return got ? { consumed: got.used, crafted } : null;
+}
+export function canFuse(save: SaveData, u: HeroUnit): boolean {
+  return !!fusionPlan(save, u);
+}
+/** 覚醒する。素材（足りなければ自動で作った素材と、その材料）の個体は消える。戻り値：消えた個体 */
 export function fuse(save: SaveData, uid: string): HeroUnit[] | null {
   const u = save.units.find((x) => x.uid === uid);
-  if (!u || !canFuse(save, u)) return null;
-  const mats = fusionMaterials(save, u).slice(0, fusionCost(u));
-  const gone = new Set(mats.map((m) => m.uid));
+  if (!u) return null;
+  const plan = fusionPlan(save, u);
+  if (!plan) return null;
+  const gone = new Set(plan.consumed.map((m) => m.uid));
   save.units = save.units.filter((x) => !gone.has(x.uid));
   u.stars++;
   syncOwned(save);
-  return mats;
+  return plan.consumed;
 }
 
 /** 保存データの読み戻し：壊れたスキルレベルを捨てる */
