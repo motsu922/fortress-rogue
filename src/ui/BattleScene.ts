@@ -31,6 +31,7 @@ import { loadImage, pixelsOf } from '../rendering/artLoader';
 import { BG_ART, GROUND_TILE, groundUrl } from '../data/backgroundArt';
 import { FX_ATLAS, UNIT_SCALE } from '../rendering/sprites';
 import { RealtimeAi } from './realtimeAi';
+import { AutoTraverse } from '../ai/traverse';
 import type { AllyOrder } from './realtimeAi';
 import { effectSheet, projectileImage } from '../rendering/spriteSheets';
 import { TankView } from '../rendering/tankView';
@@ -297,6 +298,8 @@ export class BattleScene extends Phaser.Scene {
   }
   /** リアルタイム：AI */
   rtAi!: RealtimeAi;
+  /** 段差・壁を自動で越える手助け（操作中のキャラ） */
+  private traverse = new AutoTraverse();
   /** フックの狙い待ち（次にフィールドを押した場所へ撃つ） */
   hookMode = false;
   /** 表示中のロープ */
@@ -973,6 +976,14 @@ export class BattleScene extends Phaser.Scene {
     }
     if (this.battle.realtime) this.rtAi.update(realDt * (this.draw ? 0.35 : 1), AUTO_PLAYER ? -1 : this.battle.activeId);
     else if (this.battle.phase === 'aiming') this.ai.update(realDt);
+    // 歩くパッド（キー）を倒したまま段差・壁で止まったら、その向きへ自動で跳ぶ・フックで登る（DECISIONS 221）
+    {
+      const a = this.battle.active;
+      if (a && !AUTO_PLAYER && this.isPlayerTurn && !this.draw) {
+        const dir = (this.battle.realtime ? (a.moveDir ?? 0) : this.battle.moveInput) as -1 | 0 | 1;
+        this.traverse.update(this.battle, a.id, dir, realDt, this.canJump, this.canHook && !this.hookMode);
+      } else this.traverse.reset();
+    }
     // 地形の再描画（変化した領域のみ）
     const dirty = this.battle.terrain.dirty;
     if (dirty) {

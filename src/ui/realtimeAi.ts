@@ -1,4 +1,5 @@
 import { ShotSearch } from '../ai/ai';
+import { hookOverWall } from '../ai/traverse';
 import { isSwordUnit, planSwordStep } from '../ai/swordAi';
 import { isSwordMove, WEAPONS } from '../data/weapons';
 import type { Battle } from '../core/battle';
@@ -281,23 +282,10 @@ export class RealtimeAi {
     }
   }
 
-  /** 越えられない壁：前の上の方へフックを撃って登る（刺さる・前へ進める向きを探す） */
+  /** 越えられない壁：前の上の方へフックを撃って登る（プレイヤーの自動の段差越えと同じ） */
   private hookOver(id: number, dir: -1 | 1): boolean {
-    const b = this.battle;
-    const t = b.tanks[id];
-    let best: { x: number; y: number; gain: number } | null = null;
-    for (let deg = -35; deg <= 85; deg += 5) {
-      const r = (deg * Math.PI) / 180;
-      const x = t.x + dir * Math.cos(r) * 100;
-      const y = t.y - 12 - Math.sin(r) * 100;
-      const c = b.hookCast(t, x, y);
-      if (!c.hit) continue;
-      const gain = (c.ax - t.x) * dir + (t.y - c.ay) * 0.3;
-      if (gain > 12 && (!best || gain > best.gain)) best = { x, y, gain };
-    }
-    if (!best) return false;
-    b.apply({ type: 'move', dir: 0 }, id);
-    return b.apply({ type: 'hook', x: best.x, y: best.y }, id);
+    this.battle.apply({ type: 'move', dir: 0 }, id);
+    return hookOverWall(this.battle, id, dir);
   }
 
   /** 隠れろ：敵から遠ざかる（敵のいない側へ歩く）。十分離れていれば false（回復などは撃ってよい） */

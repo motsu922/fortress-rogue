@@ -1229,8 +1229,8 @@ test.describe('スマートフォン横画面（2本指）', () => {
     const box = (await page.locator('#game canvas').boundingBox())!;
     const cdp = await context.newCDPSession(page);
     const touch = (type: string, pts: { x: number; y: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((q, i) => ({ x: q.x, y: q.y, id: i })) } as never);
-    const a1 = { x: box.x + box.width * 0.35, y: box.y + box.height * 0.45 };
-    const a2 = { x: box.x + box.width * 0.6, y: box.y + box.height * 0.45 };
+    const a1 = { x: box.x + box.width * 0.35, y: box.y + box.height * 0.38 };
+    const a2 = { x: box.x + box.width * 0.6, y: box.y + box.height * 0.38 };
     await touch('touchStart', [a1]);
     await touch('touchStart', [a1, a2]);
     for (let k = 1; k <= 8; k++) await touch('touchMove', [{ x: a1.x - k * 15, y: a1.y }, { x: a2.x - k * 15, y: a2.y }]);
