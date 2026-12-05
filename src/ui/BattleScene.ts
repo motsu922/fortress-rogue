@@ -20,7 +20,7 @@ import { DROP_COLOR, rollDrop } from '../meta/drops';
 import type { GearDrop } from '../meta/drops';
 import { PILOTS } from '../data/pilots';
 import { gearIcon } from './gearIcon';
-import { FONT_JP, css } from './widgets';
+import { FONT_JP, css, textJP } from './widgets';
 import type { TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import { simulateLeap, slashBox } from '../combat/melee';
@@ -31,7 +31,9 @@ import { loadImage, pixelsOf } from '../rendering/artLoader';
 import { BG_ART, GROUND_TILE, groundUrl } from '../data/backgroundArt';
 import { FX_ATLAS, UNIT_SCALE } from '../rendering/sprites';
 import { RealtimeAi } from './realtimeAi';
-import { AutoTraverse } from '../ai/traverse';
+import { AutoTraverse, hookSpots } from '../ai/traverse';
+import type { HookSpot } from '../ai/traverse';
+import { actionIcon } from '../data/icons';
 import type { AllyOrder } from './realtimeAi';
 import { effectSheet, projectileImage } from '../rendering/spriteSheets';
 import { TankView } from '../rendering/tankView';
@@ -161,6 +163,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   create() {
+    this.hookMarks = [];
+    this.hookScan = 0;
     const cfg = this.config;
     const seed = cfg.seed ?? (Math.floor(Math.random() * 1e9) >>> 0);
     cfg.seed = seed;
@@ -317,6 +321,9 @@ export class BattleScene extends Phaser.Scene {
   rtAi!: RealtimeAi;
   /** 段差・壁を自動で越える手助け（操作中のキャラ） */
   private traverse = new AutoTraverse();
+  /** フックを撃てる所の印（タップで撃つ。自動では撃たない。DECISIONS 249） */
+  private hookMarks: { spot: HookSpot; ring: Phaser.GameObjects.Arc; icon: Phaser.GameObjects.Image | Phaser.GameObjects.Text }[] = [];
+  private hookScan = 0;
   /** フックの狙い待ち（次にフィールドを押した場所へ撃つ） */
   hookMode = false;
   /** 表示中のロープ */
@@ -388,6 +395,62 @@ export class BattleScene extends Phaser.Scene {
     const p = this.cameras.main.getWorldPoint(screenX, screenY);
     this.cmdMove(0);
     this.battle.apply({ type: 'hook', x: p.x, y: p.y });
+  }
+  /** フックを撃てる所に印を出す（自分の番・地上・狙っていない間。少しおきに探し直す） */
+  private updateHookMarks(dt: number) {
+    const a = this.battle.active;
+    const show = !!a && !AUTO_PLAYER && this.isPlayerTurn && !this.draw && !this.aiming && !this.hookMode && this.canHook && a.grounded;
+    this.hookScan -= dt;
+    if (!show) {
+      if (this.hookMarks.length) this.setHookMarks([]);
+      return;
+    }
+    if (this.hookScan <= 0) {
+      this.hookScan = 0.15;
+      this.setHookMarks(hookSpots(this.battle, a!.id));
+    }
+    const z = this.cameras.main.zoom;
+    const k = 1 + Math.sin(this.time.now / 180) * 0.12;
+    for (const m of this.hookMarks) {
+      m.ring.setScale(k / z).setAlpha(0.55 + Math.sin(this.time.now / 180) * 0.25);
+      m.icon.setScale((m.icon instanceof Phaser.GameObjects.Image ? 34 / m.icon.width : 1) / z);
+    }
+  }
+  private setHookMarks(spots: HookSpot[]) {
+    // 同じ所（近い点）なら作り直さない
+    const same = spots.length === this.hookMarks.length && spots.every((s, i) => Math.hypot(s.ax - this.hookMarks[i].spot.ax, s.ay - this.hookMarks[i].spot.ay) < 6);
+    if (same) {
+      spots.forEach((s, i) => (this.hookMarks[i].spot = s));
+      return;
+    }
+    for (const m of this.hookMarks) {
+      m.ring.destroy();
+      m.icon.destroy();
+    }
+    this.hookMarks = spots.map((spot) => {
+      const ring = this.add.circle(spot.ax, spot.ay, 24, 0x1a1028, 0.55).setStrokeStyle(3, 0xffd870, 1).setDepth(60);
+      const key = actionIcon('hook');
+      const icon = key && this.textures.exists(key) ? this.add.image(spot.ax, spot.ay, key).setDepth(61) : textJP(this, spot.ax, spot.ay, '⚓', 26, 0xffd870).setOrigin(0.5).setDepth(61);
+      ring.setName('hook-mark');
+      return { spot, ring, icon };
+    });
+  }
+  /** フックの印をタップした：そこへ撃つ。戻り値：印に当たったか */
+  tapHookMark(screenX: number, screenY: number): boolean {
+    if (!this.hookMarks.length || !this.canHook) return false;
+    const p = this.cameras.main.getWorldPoint(screenX, screenY);
+    const r = 34 / this.cameras.main.zoom + 6;
+    const m = this.hookMarks.find((h) => Math.hypot(p.x - h.spot.ax, p.y - h.spot.ay) <= r);
+    if (!m) return false;
+    this.cmdMove(0);
+    const ok = this.battle.apply({ type: 'hook', x: m.spot.x, y: m.spot.y });
+    this.setHookMarks([]);
+    this.hookScan = 0.5;
+    return ok;
+  }
+  /** いま出ているフックの印（テスト・確かめ用） */
+  get hookMarkSpots(): HookSpot[] {
+    return this.hookMarks.map((m) => m.spot);
   }
   get canHook(): boolean {
     const a = this.battle.active;
@@ -1156,9 +1219,11 @@ export class BattleScene extends Phaser.Scene {
         let dir = (this.battle.realtime ? (a.moveDir ?? 0) : this.battle.moveInput) as -1 | 0 | 1;
         // フックで着いた後：押したままなら歩きを続ける
         if (this.heldDir !== 0 && dir !== this.heldDir && a.grounded && !a.hook && this.battle.apply({ type: 'move', dir: this.heldDir })) dir = this.heldDir;
-        this.traverse.update(this.battle, a.id, dir, realDt, this.canJump, this.canHook && !this.hookMode);
+        // フックは自動で撃たない（印をタップで撃つ。DECISIONS 249）。跳ぶのは今までどおり自動
+        this.traverse.update(this.battle, a.id, dir, realDt, this.canJump, false);
       } else this.traverse.reset();
     }
+    this.updateHookMarks(realDt);
     // 地形の再描画（変化した領域のみ）
     const dirty = this.battle.terrain.dirty;
     if (dirty) {

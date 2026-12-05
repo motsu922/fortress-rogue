@@ -6,10 +6,23 @@ import type { Battle } from '../core/battle';
  * 物理・命令はプレイヤーと同じ（apply）で、特別な動きはしない。
  */
 
+/** フックを撃てる所：狙う点（x, y）と刺さる点（ax, ay） */
+export interface HookSpot {
+  x: number;
+  y: number;
+  ax: number;
+  ay: number;
+}
+
 /** 越えられない壁：前の上の方へフックを撃つ（刺さって前へ・上へ進める向きを探す）。撃てたら true */
 export function hookOverWall(b: Battle, id: number, dir: -1 | 1): boolean {
+  const s = findWallHook(b, id, dir);
+  return !!s && b.apply({ type: 'hook', x: s.x, y: s.y }, id);
+}
+/** 壁を越えるフックの狙い（撃たずに探すだけ） */
+export function findWallHook(b: Battle, id: number, dir: -1 | 1): HookSpot | null {
   const t = b.tanks[id];
-  let best: { x: number; y: number; gain: number } | null = null;
+  let best: { x: number; y: number; gain: number; ax: number; ay: number } | null = null;
   for (let deg = -35; deg <= 85; deg += 5) {
     const r = (deg * Math.PI) / 180;
     const x = t.x + dir * Math.cos(r) * 100;
@@ -17,10 +30,9 @@ export function hookOverWall(b: Battle, id: number, dir: -1 | 1): boolean {
     const c = b.hookCast(t, x, y);
     if (!c.hit) continue;
     const gain = (c.ax - t.x) * dir + (t.y - c.ay) * 0.3;
-    if (gain > 12 && (!best || gain > best.gain)) best = { x, y, gain };
+    if (gain > 12 && (!best || gain > best.gain)) best = { x, y, gain, ax: c.ax, ay: c.ay };
   }
-  if (!best) return false;
-  return b.apply({ type: 'hook', x: best.x, y: best.y }, id);
+  return best && { x: best.x, y: best.y, ax: best.ax, ay: best.ay };
 }
 
 /**
@@ -28,10 +40,15 @@ export function hookOverWall(b: Battle, id: number, dir: -1 | 1): boolean {
  * 跳んで届く高さ（56 ドット未満）は狙わない。刺さる点から上の足場の厚みが薄い所（縁の近く）だけを選ぶ（登り切れるように）
  */
 export function hookToIsland(b: Battle, id: number, dir: -1 | 1): boolean {
+  const s = findIslandHook(b, id, dir);
+  return !!s && b.apply({ type: 'hook', x: s.x, y: s.y }, id);
+}
+/** 浮島へのフックの狙い（撃たずに探すだけ） */
+export function findIslandHook(b: Battle, id: number, dir: -1 | 1): HookSpot | null {
   const t = b.tanks[id];
   const tr = b.terrain;
   const solid = (x: number, y: number) => tr.isSolid(x, y);
-  let best: { x: number; y: number; score: number } | null = null;
+  let best: { x: number; y: number; score: number; ax: number; ay: number } | null = null;
   for (let deg = 30; deg <= 82; deg += 4) {
     const r = (deg * Math.PI) / 180;
     const x = t.x + dir * Math.cos(r) * 100;
@@ -63,10 +80,31 @@ export function hookToIsland(b: Battle, id: number, dir: -1 | 1): boolean {
     while (y2 + gap < t.y + 40 && !solid(sx, y2 + gap)) gap++;
     if (gap < 36) continue;
     const score = ahead - (sy - top) * 2;
-    if (!best || score > best.score) best = { x, y, score };
+    if (!best || score > best.score) best = { x, y, score, ax: c.ax, ay: c.ay };
   }
-  if (!best) return false;
-  return b.apply({ type: 'hook', x: best.x, y: best.y }, id);
+  return best && { x: best.x, y: best.y, ax: best.ax, ay: best.ay };
+}
+
+/**
+ * プレイヤーにフックの印を出す所（DECISIONS 249）：左右の浮島の縁と、目の前の跳んで越えられない高い壁の上。
+ * 自動では撃たない。印をタップすると撃つ
+ */
+export function hookSpots(b: Battle, id: number): HookSpot[] {
+  const t = b.tanks[id];
+  if (!t?.alive || !t.grounded || t.hook) return [];
+  const out: HookSpot[] = [];
+  const half = b.defOf(t).hitbox.w / 2;
+  for (const dir of [-1, 1] as const) {
+    const isl = findIslandHook(b, id, dir);
+    if (isl) out.push(isl);
+    // 目の前に高い壁（跳んで越えられない 56 ドット以上）があれば、その上へ
+    const wx = Math.round(t.x + dir * (half + 10));
+    if (!isl && b.terrain.isSolid(wx, Math.round(t.y - 56)) && b.terrain.isSolid(wx, Math.round(t.y - 20))) {
+      const w = findWallHook(b, id, dir);
+      if (w && t.y - w.ay > 30) out.push(w);
+    }
+  }
+  return out;
 }
 
 /** 止まったと見なす時間（秒）。歩き出しや坂の引っかかりで跳ばないよう少し待つ */

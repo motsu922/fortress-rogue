@@ -235,6 +235,8 @@ export class HudScene extends Phaser.Scene {
         return;
       }
       if (this.stickOf(p.id)) return;
+      // フックの印をタップ：そこへフックを撃つ（DECISIONS 249）
+      if (this.jog.pointerId === -1 && this.bs.tapHookMark(p.x, p.y)) return;
       // 2本目の指：引き始めたばかり（ほとんど引いていない）なら狙いをやめて、2本指の視点移動・拡大へ
       if (this.jog.pointerId !== -1) {
         if (Math.hypot(this.jog.kx - this.jog.bx, this.jog.ky - this.jog.by) < 24) this.releaseAim();

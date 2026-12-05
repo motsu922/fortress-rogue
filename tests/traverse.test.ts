@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AutoTraverse } from '../src/ai/traverse';
+import { AutoTraverse, hookSpots } from '../src/ai/traverse';
 import { Battle } from '../src/core/battle';
 import { FIXED_DT } from '../src/data/balance';
 
@@ -82,5 +82,42 @@ describe('段差の自動越え（DECISIONS 221）', () => {
   it('跳んで届く低い段差や、地続きの高い壁には浮島のフックは使わない', () => {
     const b = setup(28);
     expect(walk(b, 3, true)).not.toContain('hook');
+  });
+});
+
+describe('フックの印（自動では撃たない。印をタップで撃つ。DECISIONS 249）', () => {
+  /** 右へ歩きながら、フックの印が出たらその点を返す */
+  function walkUntilSpot(b: Battle, sec: number) {
+    b.apply({ type: 'move', dir: 1 }, 0);
+    for (let i = 0; i < Math.round(sec / FIXED_DT); i++) {
+      b.step();
+      b.drainEvents();
+      const s = hookSpots(b, 0);
+      if (s.length) return s;
+    }
+    return [];
+  }
+  it('平らな地面では印は出ない', () => {
+    const b = setup(0);
+    expect(hookSpots(b, 0)).toEqual([]);
+    expect(walkUntilSpot(b, 0.5)).toEqual([]);
+  });
+  it('浮島の縁に印が出て、その点へ撃つと浮島に乗れる', () => {
+    const isl = { x0: 340, x1: 520, top: 130, bottom: 100 };
+    const b = setup(0, isl);
+    const spots = walkUntilSpot(b, 1.6);
+    expect(spots.length).toBeGreaterThan(0);
+    const s = spots[0];
+    expect(s.ax).toBeGreaterThanOrEqual(isl.x0 - 2);
+    expect(b.apply({ type: 'move', dir: 0 }, 0)).toBe(true);
+    expect(b.apply({ type: 'hook', x: s.x, y: s.y }, 0)).toBe(true);
+    for (let i = 0; i < Math.round(2 / FIXED_DT); i++) b.step();
+    expect(Math.abs(b.tanks[0].y - (420 - isl.top))).toBeLessThan(6);
+  });
+  it('跳んで越えられない高い壁の前に立つと、壁の上に印が出る（低い段差では出ない）', () => {
+    const hi = setup(90);
+    expect(walkUntilSpot(hi, 3).length).toBeGreaterThan(0);
+    const lo = setup(28);
+    expect(walkUntilSpot(lo, 3)).toEqual([]);
   });
 });
