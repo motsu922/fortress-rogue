@@ -22,3 +22,13 @@ export const JUMP_VY = 175; // ジャンプの初速（上向き） px/s
 export const JUMP_VX = 62; // ジャンプの水平速度 px/s
 export const JUMP_COST_PX = 30; // ジャンプ1回で消費する移動力(px)
 export const STEP_UP_PX = 2; // 傾斜に関係なく乗り越えられる小さな段差（ドットのギザギザ対策）
+
+/**
+ * 距離ボーナス（DECISIONS 215）：撃った位置から当たった所までの距離が NEAR 以下なら ×1、
+ * FAR 以上で ×MAX（1.5）。間はまっすぐ上がる。遠くから当てるほど強い。
+ */
+export const RANGE_BONUS = { NEAR: 180, FAR: 780, MAX: 1.5 };
+export function rangeBonusFor(dist: number): number {
+  const k = Math.max(0, Math.min(1, (dist - RANGE_BONUS.NEAR) / (RANGE_BONUS.FAR - RANGE_BONUS.NEAR)));
+  return Math.round((1 + (RANGE_BONUS.MAX - 1) * k) * 100) / 100;
+}

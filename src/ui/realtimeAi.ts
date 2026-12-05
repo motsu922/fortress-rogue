@@ -20,6 +20,23 @@ const SWORD_THINK = 0.75;
 const BUDGET_MS = 5;
 /** これより遠い敵しかいなければ、撃つ前に歩いて詰める（px） */
 const FAR = 480;
+/** 「攻めろ」のときは、ここまで詰めてから撃つ（px） */
+const FAR_ATTACK = 260;
+/** 「守れ」：操作中のキャラからこれより離れたら戻る（px） */
+const GUARD_DIST = 150;
+/** 「隠れろ」：いちばん近い敵からこれだけ離れる（px） */
+const HIDE_DIST = 520;
+
+/** 敵を撃たないわざ（回復・守り・強化）：隠れている間も使ってよい */
+function supportOnly(w: WeaponId): boolean {
+  const d = WEAPONS[w];
+  const wh = d.warhead;
+  return !!(wh.heal || wh.buff || wh.shield || wh.zone?.kind === 'heal' || (d.guard && !d.decoy));
+}
+
+/** プレイヤーが仲間に出す指示（DECISIONS 216）。free＝いつもどおり */
+export type AllyOrder = 'free' | 'attack' | 'defend' | 'hide';
+export const ORDER_LABEL: Record<AllyOrder, string> = { free: '自由', attack: '攻めろ', defend: '守れ', hide: '隠れろ' };
 
 interface UnitBrain {
   next: number;
@@ -45,6 +62,26 @@ export class RealtimeAi {
   /** 陣営ごとの、最後にAIが撃った時刻 */
   private teamFired = new Map<number, number>();
   lastThinkMs = 0;
+  /** 仲間への指示（ユニットid → 指示）。無ければ free */
+  orders = new Map<number, AllyOrder>();
+  /** 守る相手（操作中のキャラ）。update の playerId */
+  private leaderId = -1;
+
+  orderOf(id: number): AllyOrder {
+    return this.orders.get(id) ?? 'free';
+  }
+  /** 指示を出す：考え中・歩き中のことをやめ、すぐ新しい指示で考え直す */
+  setOrder(id: number, order: AllyOrder) {
+    this.orders.set(id, order);
+    if (this.search?.unitId === id) this.search = null;
+    const br = this.brains.get(id);
+    if (br) {
+      br.aim = null;
+      br.moveUntil = 0;
+      br.next = Math.min(br.next, this.time + 0.25);
+    }
+    this.battle.apply({ type: 'move', dir: 0 }, id);
+  }
 
   constructor(private battle: Battle) {}
 
@@ -57,6 +94,7 @@ export class RealtimeAi {
     const b = this.battle;
     if (b.phase !== 'live') return;
     this.time += dt;
+    this.leaderId = playerId;
     for (const t of b.tanks) {
       if (!t.alive || t.id === playerId || t.controller === 'dummy') continue;
       let br = this.brains.get(t.id);
@@ -91,18 +129,26 @@ export class RealtimeAi {
         const br = this.brains.get(due.id)!;
         const diff: Difficulty = due.difficulty ?? 'normal';
         br.next = this.time + THINK[diff] * (0.8 + b.aiRng.next() * 0.4);
+        const order = this.orderOf(due.id);
+        // 隠れろ：敵から離れて物陰へ。撃たない（回復・守りのわざだけ使う）
+        if (order === 'hide' && this.hideStep(due.id, br)) return;
+        // 守れ：操作中のキャラのそばへ戻る（離れすぎていたら撃つ前に歩く）
+        if (order === 'defend' && this.followLeader(due.id, br)) return;
         if (isSwordUnit(b, due)) {
           this.sword(due.id, diff, br);
+          if (order === 'attack') br.next -= SWORD_THINK * 0.3;
           return;
         }
         const ready = b.defOf(due).weapons.filter((w: WeaponId) => b.cooldownLeft(due, w) <= 0 && !isSwordMove(WEAPONS[w]));
         // 敵が遠すぎる：人なら歩いて間合いを詰めてから撃つ（遠撃ちはほぼ外れる）
-        if (this.tooFar(due.id) && b.aiRng.next() < 0.7) {
+        if (order === 'attack') br.next = this.time + THINK[diff] * 0.7 * (0.8 + b.aiRng.next() * 0.4);
+        if (order !== 'defend' && this.tooFar(due.id, order === 'attack' ? FAR_ATTACK : FAR) && (order === 'attack' || b.aiRng.next() < 0.7)) {
           this.wander(due.id, 1.1);
           br.next = this.time + 1.3;
           return;
         }
-        if (ready.length > 0) this.search = new ShotSearch(b, due.id, diff, b.aiRng, ready);
+        const usable = order === 'hide' ? ready.filter((w) => supportOnly(w)) : ready;
+        if (usable.length > 0) this.search = new ShotSearch(b, due.id, diff, b.aiRng, usable);
         else this.wander(due.id);
       }
     }
@@ -254,19 +300,65 @@ export class RealtimeAi {
     return b.apply({ type: 'hook', x: best.x, y: best.y }, id);
   }
 
-  /** いちばん近い敵が、狙って当てにくいほど遠い */
-  private tooFar(id: number): boolean {
+  /** 隠れろ：敵から遠ざかる（敵のいない側へ歩く）。十分離れていれば false（回復などは撃ってよい） */
+  private hideStep(id: number, br: UnitBrain): boolean {
     const b = this.battle;
     const t = b.tanks[id];
     const foes = b.tanks.filter((o) => o.alive && o.team !== t.team);
     if (foes.length === 0) return false;
-    return Math.min(...foes.map((o) => Math.abs(o.x - t.x))) > FAR;
+    const near = foes.reduce((a, c) => (Math.abs(a.x - t.x) < Math.abs(c.x - t.x) ? a : c));
+    if (Math.abs(near.x - t.x) >= HIDE_DIST) {
+      b.apply({ type: 'move', dir: 0 }, id);
+      return false;
+    }
+    // 敵の反対側へ。端に着いたら止まる
+    const dir: -1 | 1 = near.x > t.x ? -1 : 1;
+    if ((dir < 0 && t.x < 40) || (dir > 0 && t.x > b.terrain.width - 40)) return false;
+    b.apply({ type: 'move', dir }, id);
+    br.moveUntil = this.time + 0.9;
+    br.lastX = t.x;
+    br.stuck = 0;
+    br.next = this.time + 0.8;
+    return true;
+  }
+
+  /** 守れ：操作中のキャラから離れすぎていたらそばへ歩く（歩いたら true） */
+  private followLeader(id: number, br: UnitBrain): boolean {
+    const b = this.battle;
+    const t = b.tanks[id];
+    const lead = b.tanks[this.leaderId];
+    if (!lead || !lead.alive || lead.id === id) return false;
+    const d = lead.x - t.x;
+    if (Math.abs(d) <= GUARD_DIST) return false;
+    const dir: -1 | 1 = d > 0 ? 1 : -1;
+    b.apply({ type: 'move', dir }, id);
+    br.moveUntil = this.time + Math.min(1.2, Math.abs(d) / 90);
+    br.lastX = t.x;
+    br.stuck = 0;
+    br.next = this.time + 0.6;
+    return true;
+  }
+
+  /** いちばん近い敵が、狙って当てにくいほど遠い */
+  private tooFar(id: number, far = FAR): boolean {
+    const b = this.battle;
+    const t = b.tanks[id];
+    const foes = b.tanks.filter((o) => o.alive && o.team !== t.team);
+    if (foes.length === 0) return false;
+    return Math.min(...foes.map((o) => Math.abs(o.x - t.x))) > far;
   }
 
   /** 撃てる狙いが無い：近い敵の方へ少し歩く */
   private wander(id: number, extra = 0) {
     const b = this.battle;
     const t = b.tanks[id];
+    // 隠れている・守っている仲間は、敵の方へふらふら出ていかない
+    const order = this.orderOf(id);
+    if (order === 'hide') return;
+    if (order === 'defend') {
+      this.followLeader(id, this.brains.get(id)!);
+      return;
+    }
     const foes = b.tanks.filter((o) => o.alive && o.team !== t.team);
     if (foes.length === 0) return;
     const near = foes.reduce((a, c) => (Math.abs(a.x - t.x) < Math.abs(c.x - t.x) ? a : c));

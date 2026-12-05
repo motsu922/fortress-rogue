@@ -31,6 +31,7 @@ import { loadImage, pixelsOf } from '../rendering/artLoader';
 import { BG_ART, GROUND_TILE, groundUrl } from '../data/backgroundArt';
 import { FX_ATLAS, UNIT_SCALE } from '../rendering/sprites';
 import { RealtimeAi } from './realtimeAi';
+import type { AllyOrder } from './realtimeAi';
 import { effectSheet, projectileImage } from '../rendering/spriteSheets';
 import { TankView } from '../rendering/tankView';
 import { Material } from '../terrain/terrain';
@@ -300,6 +301,15 @@ export class BattleScene extends Phaser.Scene {
   hookMode = false;
   /** 表示中のロープ */
   private ropes: { unitId: number; ax: number; ay: number; hit: boolean; until: number }[] = [];
+
+  /** リアルタイム：仲間に指示を出す（攻めろ・守れ・隠れろ・自由）（DECISIONS 216） */
+  cmdOrder(id: number, order: AllyOrder) {
+    const b = this.battle;
+    const t = b.tanks[id];
+    if (!b.realtime || b.phase !== 'live' || !t?.alive || t.team !== PLAYER_TEAM) return;
+    this.rtAi.setOrder(id, order);
+    this.events.emit('order', id, order);
+  }
 
   /** リアルタイム：操作するキャラクターを替える（id 省略で次の仲間） */
   cmdFocus(id?: number) {
@@ -2035,7 +2045,7 @@ export class BattleScene extends Phaser.Scene {
         const labels = { blast: '余波', near: 'かすった', direct: '命中!', weak: '会心!', chain: '雷撃', poison: '毒', counter: '反撃!', zone: '場' } as const;
         const colors = { blast: 0xd8c8a8, near: 0xffd24d, direct: 0xff8a3d, weak: 0xffe060, chain: 0xb0a0ff, poison: 0x8aff5a, counter: 0xff6040, zone: 0xffa060 } as const;
         this.popup({ x: t.x, y: t.y - 26, text: `-${e.amount}`, color: colors[e.hitType], big: e.hitType === 'weak' || e.hitType === 'direct' });
-        if (e.hitType !== 'weak') this.popup({ x: t.x, y: t.y - 40, text: labels[e.hitType], color: colors[e.hitType] });
+        if (e.hitType !== 'weak') this.popup({ x: t.x, y: t.y - 40, text: e.range ? `${labels[e.hitType]} 遠射×${e.range.toFixed(1)}` : labels[e.hitType], color: e.range && e.range >= 1.3 ? 0xffe060 : colors[e.hitType] });
         else if (e.hpAfter === 0 && e.hitType === 'weak' && (WEAPONS[this.tank(e.sourceId)?.weaponId ?? 'normal']?.warhead.executeOnWeak || this.battle.defOf(this.tank(e.sourceId)).headshotKill)) this.popup({ x: t.x, y: t.y - 56, text: '一撃必殺!', color: 0xff5040, big: true });
         audio.hit();
         // 振動：頭への命中は強く、味方（操作側）が受けた時は中くらい

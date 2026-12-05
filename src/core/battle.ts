@@ -3,7 +3,7 @@ import type { HitResult } from '../combat/damage';
 import { effectiveTankDef } from '../combat/loadout';
 import { advanceProjectiles, spawnShot } from '../combat/shot';
 import { inSlash, slashBox, STAMINA, startLeap } from '../combat/melee';
-import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, JUMP_VX, JUMP_VY, POWER_MAX, POWER_MIN, WIND_MAX, WIND_MAX_CHANGE } from '../data/balance';
+import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, rangeBonusFor, JUMP_COST_PX, JUMP_VX, JUMP_VY, POWER_MAX, POWER_MIN, WIND_MAX, WIND_MAX_CHANGE } from '../data/balance';
 import { applyBlessings } from '../data/blessings';
 import { DEFAULT_DELAYS } from '../data/delays';
 import type { DelayTable } from '../data/delays';
@@ -926,6 +926,10 @@ export class Battle {
     const weapon = this.weaponOf(t);
     const g = barrelGeometry(t, this.defOf(t));
     const shots = spawnShot(weapon, g.muzzleX, g.muzzleY, t.angle, t.power, t.facing, t.id, this.defOf(t).windScale ?? 1, () => this.projSeq++);
+    for (const s of shots) {
+      s.ox = g.muzzleX;
+      s.oy = g.muzzleY;
+    }
     this.projectiles.push(...shots);
     t.stats.shots++;
     t.lastShot = { angle: t.angle, power: t.power };
@@ -1031,6 +1035,10 @@ export class Battle {
     const weapon = this.weaponOf(t);
     const g = barrelGeometry(t);
     const shots = spawnShot(weapon, g.muzzleX, g.muzzleY, t.angle, t.power, t.facing, t.id, this.defOf(t).windScale ?? 1, () => this.projSeq++);
+    for (const s of shots) {
+      s.ox = g.muzzleX;
+      s.oy = g.muzzleY;
+    }
     this.projectiles.push(...shots);
     const p = shots[0];
     t.stats.shots++;
@@ -1246,6 +1254,12 @@ export class Battle {
     this.checkEnd();
   }
 
+  /** 撃った位置から当たった所までの距離に応じた倍率（近いと1、遠いほど上がり最大 ×1.5）（DECISIONS 215） */
+  rangeBonusOf(p: Projectile, x: number, y: number): number {
+    if (p.ox === undefined || p.oy === undefined) return 1;
+    return rangeBonusFor(Math.hypot(x - p.ox, y - p.oy));
+  }
+
   /** 敵を貫く弾が敵の体を通り抜けた：その敵にだけ直撃ダメージ（爆発・地形の穴なし） */
   private resolvePass(p: Projectile, x: number, y: number, tankId: number): void {
     const owner = this.tanks[p.ownerId];
@@ -1256,7 +1270,8 @@ export class Battle {
     if (!r) return;
     if (this.dodgeByDecoy(owner, t)) return;
     // 連鎖で貫通になった弾は 0.85 倍
-    const damage = Math.max(1, Math.round(r.damage * (((p.weapon ?? WEAPONS[p.weaponId]).pierceUnits?.damageMult ?? 0.85) + (this.defOf(owner).pierceBonus ?? 0))));
+    const rb = r.damage < t.hp ? this.rangeBonusOf(p, x, y) : 1;
+    const damage = Math.max(1, Math.round(r.damage * rb * (((p.weapon ?? WEAPONS[p.weaponId]).pierceUnits?.damageMult ?? 0.85) + (this.defOf(owner).pierceBonus ?? 0))));
     this.consumeOnHit(owner, t);
     t.hp = Math.max(0, t.hp - damage);
     t.stats.damageTaken += damage;
@@ -1266,7 +1281,7 @@ export class Battle {
       this.actionHitEnemy = true;
       owner.stats.hits++;
     }
-    this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount: damage, hitType: r.hitType, x, y, hpAfter: t.hp });
+    this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount: damage, hitType: r.hitType, x, y, hpAfter: t.hp, range: rb > 1.001 ? rb : undefined });
     if (t.hp <= 0) {
       this.onKill(owner);
       this.destroy(t, 'hp');
@@ -1359,12 +1374,16 @@ export class Battle {
       removedByMaterial: [...carve.removedByMaterial],
       directTankId,
     });
-    const hits: { t: TankState; damage: number; hitType: HitResult['hitType']; healBack?: number }[] = [];
+    const hits: { t: TankState; damage: number; hitType: HitResult['hitType']; healBack?: number; range?: number }[] = [];
     let dealtToFoes = 0;
+    const rangeBonus = this.rangeBonusOf(p, col.x, col.y);
     for (const t of this.tanks) {
       if (!t.alive) continue;
       const r = this.hitFor(owner, t, col.x, col.y, directTankId, wh, p.weaponId);
-      if (r) hits.push({ t, damage: r.damage, hitType: r.hitType });
+      if (!r) continue;
+      // 遠くから当てるほど強い（敵にだけ。最大 ×1.5。一撃必殺はそのまま）（DECISIONS 215）
+      const rb = t.team !== owner.team && r.damage < t.hp ? rangeBonus : 1;
+      hits.push({ t, damage: Math.round(r.damage * rb), hitType: r.hitType, range: rb > 1.001 ? rb : undefined });
     }
     // 雷撃：最も近い敵へ連鎖
     // 雷撃：敵から敵へ連鎖（count 回まで。同じ敵には1回）
@@ -1416,7 +1435,7 @@ export class Battle {
           owner.stats.hits++;
         }
       }
-      this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount: r.damage, hitType: r.hitType, x: col.x, y: col.y, hpAfter: t.hp });
+      this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount: r.damage, hitType: r.hitType, x: col.x, y: col.y, hpAfter: t.hp, range: r.range });
       if (r.healBack && t.hp > 0) this.healUnit(t, t, r.healBack);
       // 反撃の構え：攻撃してきた敵へ、受けたダメージの一部を返す
       if (t.team !== owner.team && (t.guarding ?? 0) > 0 && t.counter && owner.alive && r.hitType !== 'chain') this.counterHit(t, owner, Math.round(r.damage * t.counter));

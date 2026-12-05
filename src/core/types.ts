@@ -248,7 +248,7 @@ export type BattleEvent =
   | { type: 'link'; tick: number; projId: number; unitId: number; sourceId: number; x: number; y: number; name: string; kind: LinkKind; count: number }
   /** 覚醒（SSR の連鎖）：着弾の瞬間に戦場が変わった。unitId＝覚醒した SSR、sourceId＝撃った人、points＝効果が起きた場所 */
   | { type: 'awaken'; tick: number; unitId: number; sourceId: number; kind: AwakenKind; name: string; color: number; x: number; y: number; points: { x: number; y: number }[] }
-  | { type: 'damage'; tick: number; unitId: number; sourceId: number; amount: number; hitType: HitType; x: number; y: number; hpAfter: number }
+  | { type: 'damage'; tick: number; unitId: number; sourceId: number; amount: number; hitType: HitType; x: number; y: number; hpAfter: number; range?: number }
   | { type: 'destroyed'; tick: number; unitId: number; cause: 'hp' | 'fall'; x: number; y: number }
   | { type: 'turnEnd'; tick: number; unitId: number; delay: number; nextTime: number; fired: boolean }
   | { type: 'battleEnd'; tick: number; result: BattleResult };

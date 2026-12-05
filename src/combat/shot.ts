@@ -49,6 +49,10 @@ export function advanceProjectiles(
     // 散弾の連鎖：その場で弾が扇形に分かれる（元の弾も1つとして飛び続ける）
     if (p.scatterPending && !col) {
       const kids = scatter(p, p.scatterPending, allocId);
+      for (const k of kids) {
+        k.ox ??= p.ox;
+        k.oy ??= p.oy;
+      }
       p.scatterPending = 0;
       result.spawned.push({ parent: p, children: kids });
       next.push(...kids);
@@ -91,6 +95,11 @@ export function advanceProjectiles(
 
 /** 分裂した子弾にも、親の弾に乗った連鎖を引き継ぐ（散弾はもう一度は分かれない） */
 function inheritLinks(parent: Projectile, children: Projectile[]): void {
+  // 撃った位置（距離ボーナス）も受け継ぐ
+  for (const c of children) {
+    c.ox ??= parent.ox;
+    c.oy ??= parent.oy;
+  }
   if (!parent.linkDefs?.length) return;
   for (const c of children) {
     if (c.linkDefs === parent.linkDefs) continue;

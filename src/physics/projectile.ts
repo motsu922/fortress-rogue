@@ -26,6 +26,9 @@ export interface Projectile {
   /** 赤星で進化したわざ（無ければ WEAPONS[weaponId]） */
   weapon?: WeaponDef;
   alive: boolean;
+  /** 撃った位置（距離ボーナス用。分裂した弾は親から受け継ぐ）（DECISIONS 215） */
+  ox?: number;
+  oy?: number;
   /** 発射者（パイロット）による風の影響倍率。既定1 */
   windScale?: number;
   /** 貫通弾：残りの地形貫通距離(px) */

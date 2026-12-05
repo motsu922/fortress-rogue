@@ -23,6 +23,9 @@ import type { BattleScene } from './BattleScene';
 import { services, uiOffset } from './services';
 import { persist, save } from '../meta/store';
 import { settings } from './settings';
+import { haptic } from '../platform/haptics';
+import { ORDER_LABEL } from './realtimeAi';
+import type { AllyOrder } from './realtimeAi';
 import { COLORS, GOLD, NeonButton, css, diamond, drawBar, drawFrame, drawPill, drawRibbon, gradientRect, openModal, panel, textJP, textPX } from './widgets';
 
 const PANEL_Y = 590;
@@ -30,9 +33,15 @@ const TOP_H = 64;
 const MINI_W = 220;
 const MINI_H = 80;
 /** 画面上のスティックの受け付け範囲（戦場の左下＝歩く、右下＝視点） */
-const PAD_ZONE = { x: 0, y: 330, w: 340, h: 256 };
-/** わざのボタン：1つめの中心・間隔・幅（「跳ぶ」「放つ」を外したぶん広く） */
-const WBTN = { x0: 130, step: 240, w: 232 };
+const PAD_ZONE = { x: 140, y: 330, w: 340, h: 256 };
+/** わざのボタン：左端に縦に並べる（親指で押しやすいように）（DECISIONS 216）。中心x・幅・上端・下端・間 */
+const SKILL_COL = { x: 68, w: 124, y0: 150, y1: 584, gap: 8 };
+/** わざのボタン i 番目（n 個中）の中心と高さ */
+function skillSlot(i: number, n: number) {
+  const h = Math.min(112, (SKILL_COL.y1 - SKILL_COL.y0 - (n - 1) * SKILL_COL.gap) / n);
+  const top = SKILL_COL.y1 - n * h - (n - 1) * SKILL_COL.gap;
+  return { x: SKILL_COL.x, y: top + i * (h + SKILL_COL.gap) + h / 2, w: SKILL_COL.w, h };
+}
 /** つまみの倒せる半径・歩き出すしきい値・上へはじいて跳ぶしきい値 */
 const STICK_R = 70;
 const STICK_DEAD = 16;
@@ -56,12 +65,17 @@ interface Stick {
 const newStick = (): Stick => ({ pointerId: -1, bx: 0, by: 0, ox: 0, oy: 0, kx: 0, ky: 0, dir: 0, jumped: false });
 /** 狙いの取り消し枠（画面上部の中央。引っぱったままここで離すと放たない） */
 /** 狙っている間だけ、左のパッドの上に出る「取り消し」ボタン */
-const CANCEL_ZONE = { x: 40, y: 240, w: 260, h: 76 };
+const CANCEL_ZONE = { x: 150, y: 240, w: 260, h: 76 };
 /** 拡大率のつまみ（左側。狙いながらもう片方の指で左右にすべらせる）（DECISIONS 213） */
 /** 拡大率の範囲（BattleScene.ZOOM_MIN / ZOOM_MAX と同じ） */
 const ZOOM_MIN = 0.75;
 const ZOOM_MAX = 3;
-const ZOOM_BAR = { x0: 52, x1: 292, y: 212, hitH: 52 };
+const ZOOM_BAR = { x0: 168, x1: 400, y: 212, hitH: 52 };
+
+/** 仲間への指示：掛け声・小見出し・色（DECISIONS 216） */
+const ORDER_SHOUT: Record<AllyOrder, string> = { free: '自由に！', attack: '攻めろ！', defend: '守れ！', hide: '隠れろ！' };
+const ORDER_SUB: Record<AllyOrder, string> = { free: 'いつもどおり', attack: '詰めて撃つ', defend: 'そばで守る', hide: '敵から離れる' };
+const ORDER_COLOR: Record<AllyOrder, number> = { free: 0xd8c8a0, attack: 0xff8a5a, defend: 0x7ac8ff, hide: 0xa8e07a };
 
 /** 陣営ごとのHPバーの色（味方＝若草、敵＝紅、第三勢力＝紫） */
 const TEAM_HP = [0x8ad860, 0xe05a4a, 0xb070e0];
@@ -237,7 +251,7 @@ export class HudScene extends Phaser.Scene {
     this.turnText = textJP(this, 640, 6, 'ターン 1', 15, COLORS.dim).setOrigin(0.5, 0);
     this.windText = textJP(this, 640, 26, '', 17, COLORS.text).setOrigin(0.5, 0);
     this.statusText = textJP(this, 640, 76, '', 22, COLORS.yellow).setOrigin(0.5, 0).setStroke('#1a0e06', 5).setDepth(6);
-    this.staminaText = textJP(this, 20, PANEL_Y - 25, '', 15, COLORS.text).setDepth(6).setStroke('#1a0e06', 3).setVisible(false);
+    this.staminaText = textJP(this, SKILL_COL.x + SKILL_COL.w / 2 + 14, PANEL_Y - 25, '', 15, COLORS.text).setDepth(6).setStroke('#1a0e06', 3).setVisible(false);
     this.cancelText = textJP(this, 640, CANCEL_ZONE.y + CANCEL_ZONE.h / 2, '', 17, COLORS.text, { align: 'center' }).setOrigin(0.5).setDepth(21).setVisible(false);
 
     // 行動順（メダル）
@@ -313,6 +327,14 @@ export class HudScene extends Phaser.Scene {
     this.hookBtn = mkBtn(881, by, 294, 100, 'フック', () => this.bs.cmdHookMode(), { size: 20, sub: '引いて狙う', accent: 0xd8c8a0, icon: actionIcon('hook') });
     this.hookBtn.setName('hook');
     mkBtn(1150, by, 228, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim, icon: actionIcon(rt ? 'swap' : 'end') }).setName('end-turn');
+    // リアルタイム：下に仲間のボタン（押すと 交代・攻めろ・守れ・隠れろ・自由 の指示）（DECISIONS 216）
+    this.allySlots = [];
+    this.orderMenu = null;
+    if (rt) this.buildAllySlots();
+    this.onBattle('order', (id: number, order: AllyOrder) => {
+      const t = this.bs.battle.tanks[id];
+      this.bs.popups.push({ x: t.x, y: t.y - 62, text: ORDER_SHOUT[order], color: ORDER_COLOR[order], big: false });
+    });
     this.onBattle('aimCancel', () => this.flash('狙いを取り消しました'));
     // 味方をタップ・味方の札の鎖の印を押す：その味方の連鎖を見せる
     this.onBattle('linkInfo', (id: number) => this.showLinkInfo(id));
@@ -406,6 +428,112 @@ export class HudScene extends Phaser.Scene {
 
   private mkBtn!: (x: number, y: number, w: number, h: number, label: string, fn: () => void, opts?: Partial<ConstructorParameters<typeof NeonButton>[3]>) => NeonButton;
 
+  /** 下の操作盤の仲間ボタン（リアルタイム） */
+  private allySlots: { tank: TankState; x: number; y: number; w: number; h: number; icon: Phaser.GameObjects.Image; name: Phaser.GameObjects.Text; order: Phaser.GameObjects.Text }[] = [];
+  private orderMenu: Phaser.GameObjects.Container | null = null;
+
+  private buildAllySlots() {
+    const b = this.bs.battle;
+    const allies = b.tanks.filter((t) => t.team === PLAYER_TEAM && t.controller !== 'dummy');
+    const x0 = 16;
+    const x1 = 726;
+    const gap = 10;
+    const w = Math.min(236, (x1 - x0 - (allies.length - 1) * gap) / Math.max(1, allies.length));
+    const h = 104;
+    const y = PANEL_Y + 12;
+    allies.forEach((t, i) => {
+      const x = x0 + i * (w + gap);
+      const icon = setUnitTexture(this.add.image(x + 34, y + h / 2 + 18, tankTextureKey(t.defId, 0, 0)), t.defId, 0).setDepth(6);
+      fitIcon(icon, 52, 60);
+      const name = textJP(this, x + 66, y + 10, TANKS[t.defId].name, 17, COLORS.text).setDepth(6).setStroke('#1a0e06', 3);
+      if (name.width > w - 74) name.setScale((w - 74) / name.width);
+      const order = textJP(this, x + 66, y + 62, '', 15, COLORS.dim).setDepth(6).setStroke('#1a0e06', 3);
+      this.add
+        .zone(x + w / 2, y + h / 2, w, h)
+        .setInteractive({ useHandCursor: true })
+        .setName(`ally-slot-${i}`)
+        .setDepth(6)
+        .on('pointerdown', () => {
+          audio.click();
+          haptic('tap');
+          this.toggleOrderMenu(t, x + w / 2);
+        });
+      this.allySlots.push({ tank: t, x, y, w, h, icon, name, order });
+    });
+  }
+
+  /** 仲間ボタンを押した：その上に指示の札（交代・攻めろ・守れ・隠れろ・自由）を出す。もう一度押すと閉じる */
+  private toggleOrderMenu(t: TankState, cx: number) {
+    const prev = this.orderMenu;
+    this.closeOrderMenu();
+    if (prev && prev.getData('unit') === t.id) return;
+    if (!t.alive || this.bs.battle.phase !== 'live') return;
+    const ai = this.bs.rtAi;
+    const cur = ai.orderOf(t.id);
+    const items: { label: string; sub: string; color: number; on: () => void; name: string; sel?: boolean; off?: boolean }[] = [
+      { label: '交代！', sub: '操作する', color: COLORS.yellow, name: 'order-swap', off: t.id === this.bs.battle.activeId, on: () => this.bs.cmdFocus(t.id) },
+      ...(['attack', 'defend', 'hide', 'free'] as AllyOrder[]).map((o) => ({ label: ORDER_SHOUT[o], sub: ORDER_SUB[o], color: ORDER_COLOR[o], name: `order-${o}`, sel: cur === o, on: () => this.bs.cmdOrder(t.id, o) })),
+    ];
+    const bw = 112;
+    const bh = 78;
+    const gap = 8;
+    const W = items.length * bw + (items.length - 1) * gap + 20;
+    const x = Phaser.Math.Clamp(cx, W / 2 + 8, 1272 - W / 2);
+    const y = PANEL_Y - bh / 2 - 22;
+    const c = this.add.container(x, y).setDepth(60).setData('unit', t.id);
+    const g = this.add.graphics();
+    drawFrame(g, -W / 2, -bh / 2 - 34, W, bh + 44, 0.96, 0x241c34);
+    g.fillStyle(GOLD, 1);
+    const ax = Phaser.Math.Clamp(cx - x, -W / 2 + 20, W / 2 - 20);
+    g.fillTriangle(ax - 10, bh / 2 + 10, ax + 10, bh / 2 + 10, ax, bh / 2 + 22);
+    c.add(g);
+    c.add(textJP(this, -W / 2 + 14, -bh / 2 - 30, `${TANKS[t.defId].name}への指示`, 15, COLORS.yellow).setStroke('#1a0e06', 3));
+    items.forEach((it, i) => {
+      const btn = new NeonButton(this, -W / 2 + 10 + bw / 2 + i * (bw + gap), 2, {
+        w: bw,
+        h: bh,
+        label: it.label,
+        sub: it.sub,
+        size: 19,
+        accent: it.color,
+        onPress: () => {
+          it.on();
+          this.closeOrderMenu();
+        },
+      });
+      btn.setName(it.name);
+      if (it.off) btn.setEnabled(false);
+      if (it.sel) btn.setSelected(true);
+      c.add(btn);
+    });
+    c.setAlpha(0);
+    this.tweens.add({ targets: c, alpha: 1, duration: 110 });
+    this.orderMenu = c;
+    this.time.delayedCall(5000, () => this.orderMenu === c && this.closeOrderMenu());
+  }
+
+  private closeOrderMenu() {
+    this.orderMenu?.destroy(true);
+    this.orderMenu = null;
+  }
+
+  /** 仲間ボタンの絵（毎フレーム）：HP・いまの指示・操作中の印 */
+  private drawAllySlots(g: Phaser.GameObjects.Graphics) {
+    const b = this.bs.battle;
+    for (const s of this.allySlots) {
+      const t = s.tank;
+      const active = b.activeId === t.id;
+      gradientRect(g, s.x, s.y, s.w, s.h, active ? 0x4a3a20 : 0x2e2446, 0x161022, 0.95, 8);
+      g.lineStyle(active ? 3 : 1.5, active ? GOLD : 0x8a7a60, active ? 0.6 + Math.sin(this.time.now / 150) * 0.3 : 0.8);
+      g.strokeRoundedRect(s.x, s.y, s.w, s.h, 8);
+      drawBar(g, s.x + 66, s.y + 38, s.w - 76, 14, t.hp / t.maxHp, t.alive ? TEAM_HP[0] : 0x4a3a30);
+      s.icon.setAlpha(t.alive ? 1 : 0.35);
+      s.name.setAlpha(t.alive ? 1 : 0.45);
+      const o = this.bs.rtAi.orderOf(t.id);
+      s.order.setText(!t.alive ? '戦闘不能' : active ? '◆ 操作中' : `指示：${ORDER_LABEL[o]}`).setColor(Phaser.Display.Color.IntegerToColor(!t.alive ? COLORS.dim : active ? COLORS.yellow : ORDER_COLOR[o]).rgba);
+    }
+  }
+
   /** 行動中の自機に合わせて武器ボタンを作り直す（3台それぞれ武器が違う） */
   private buildWeaponButtons(t: TankState) {
     const b = this.bs.battle;
@@ -414,14 +542,15 @@ export class HudScene extends Phaser.Scene {
       old.destroy();
     }
     this.weaponBtns = [];
-    const by = PANEL_Y + 68;
-    b.defOf(t).weapons.forEach((wid, i) => {
+    const list = b.defOf(t).weapons;
+    list.forEach((wid, i) => {
+      const sl = skillSlot(i, list.length);
       const w = b.weaponFor(t, wid);
       // ターン制：クールダウン（0＝毎回使える）。リアルタイム：秒のクールタイム
       const cd = b.turnCooldown(w);
       const cdText = this.bs.realtime ? `${b.weaponCooldown(t, w).toFixed(1)}秒` : cd === 0 ? '毎回使える' : `あと${cd}ターン`;
-      const btn = this.mkBtn(WBTN.x0 + i * WBTN.step, by, WBTN.w, 100, evoName(weaponLabel(b.defOf(t), wid, WEAPONS[wid].name), b.evoTier(t, wid), ''), () => this.pressWeapon(i, wid), {
-        size: 21,
+      const btn = this.mkBtn(sl.x, sl.y, sl.w, sl.h, evoName(weaponLabel(b.defOf(t), wid, WEAPONS[wid].name), b.evoTier(t, wid), ''), () => this.pressWeapon(i, wid), {
+        size: 18,
         // アイコン付きは文字の場所が狭いので短く
         sub: weaponIcon(b.defOf(t), wid)
           ? w.guard ? (this.bs.realtime && isHoldGuard(w) ? '押している間守る' : '守る') : w.melee || w.leap ? `スタミナ${w.melee?.stamina ?? w.leap?.stamina}` : cdText
@@ -447,7 +576,7 @@ export class HudScene extends Phaser.Scene {
       }
       btn.on('pointerdown', () => {
         hide();
-        timer = this.time.delayedCall(380, () => this.showSkillInfo(t, wid, btn.x));
+        timer = this.time.delayedCall(380, () => this.showSkillInfo(t, wid, btn.y));
       });
       btn.on('pointerup', hide);
       btn.on('pointerout', hide);
@@ -459,7 +588,7 @@ export class HudScene extends Phaser.Scene {
   private skillInfo: Phaser.GameObjects.Container | null = null;
 
   /** わざの効果（長押しで表示）：名前・スキルLv・説明・威力などの数値 */
-  private showSkillInfo(t: TankState, wid: WeaponId, bx: number) {
+  private showSkillInfo(t: TankState, wid: WeaponId, by: number) {
     this.hideSkillInfo();
     const b = this.bs.battle;
     const def = b.defOf(t);
@@ -469,7 +598,7 @@ export class HudScene extends Phaser.Scene {
     const sig = signatureOf(def) === wid;
     const stats = skillStats(w, { firepower: fp, lv, starMult: b.starSkillMult(t), ...(this.bs.realtime ? { cooldown: b.weaponCooldown(t, w) } : { turnCd: b.turnCooldown(w) }) });
     const W = 460;
-    const c = this.add.container(Phaser.Math.Clamp(bx, W / 2 + 10, 1270 - W / 2), PANEL_Y - 12).setDepth(150);
+    const c = this.add.container(SKILL_COL.x + SKILL_COL.w / 2 + 16 + W / 2, 0).setDepth(150);
     const title = textJP(this, -W / 2 + 22, 0, `${sig ? '★' : ''}${evoName(weaponLabel(def, wid, WEAPONS[wid].name), b.evoTier(t, wid))}`, 24, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 4);
     const lvT = textJP(this, W / 2 - 22, 4, `${b.starSkillMult(t) > 1 ? `赤星×${b.starSkillMult(t).toFixed(2)}　` : ''}スキルLv ${lv}/${PROGRESSION.skillMax}`, 18, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
     const tier = b.evoTier(t, wid);
@@ -477,10 +606,13 @@ export class HudScene extends Phaser.Scene {
     const st = textJP(this, -W / 2 + 22, 44 + desc.height, stats.join('　'), 17, COLORS.yellow, { wordWrap: { width: W - 44, useAdvancedWrap: true } });
     const H = 74 + desc.height + st.height;
     for (const o of [title, lvT, desc, st]) o.y -= H - 14;
+    // わざの列の右に、押したボタンの高さに合わせて出す（はみ出す所は内側へ）
+    c.y = Phaser.Math.Clamp(by + H / 2, TOP_H + 8 + H, PANEL_Y - 6);
     const g = this.add.graphics();
     drawFrame(g, -W / 2, -H, W, H, 0.97, 0x241c34);
     g.fillStyle(GOLD, 1);
-    g.fillTriangle(Phaser.Math.Clamp(bx - c.x, -W / 2 + 20, W / 2 - 20) - 10, -2, Phaser.Math.Clamp(bx - c.x, -W / 2 + 20, W / 2 - 20) + 10, -2, Phaser.Math.Clamp(bx - c.x, -W / 2 + 20, W / 2 - 20), 10);
+    const ay = Phaser.Math.Clamp(by - c.y, -H + 16, -16);
+    g.fillTriangle(-W / 2 + 2, ay - 10, -W / 2 + 2, ay + 10, -W / 2 - 10, ay);
     c.add([g, title, lvT, desc, st]);
     c.setAlpha(0).setScale(0.95);
     this.tweens.add({ targets: c, alpha: 1, scale: 1, duration: 120 });
@@ -643,8 +775,8 @@ export class HudScene extends Phaser.Scene {
         show: () => (this.bs.manualPan = null),
       },
       {
-        text: '下の札でわざを選ぶ。強いわざは使うと「クールダウン」の間（自分の手番○回）使えない。\n手番の回ってくる速さは「素早さ」で決まる。左上の「行動順」で次に誰が動くかがわかる。',
-        point: { x: 100, y: 652, r: 64 },
+        text: '左の札でわざを選ぶ。強いわざは使うと「クールダウン」の間（自分の手番○回）使えない。\n手番の回ってくる速さは「素早さ」で決まる。左上の「行動順」で次に誰が動くかがわかる。',
+        point: { x: SKILL_COL.x, y: skillSlot(0, 3).y, r: 64 },
       },
       {
         text: '上の旗は風。矢や魔法は風に流される。外れたら、角度と強さを少し変えてもう一度。\n左下のパッドで歩ける。さあ、敵を狙って放とう！',
@@ -1253,6 +1385,7 @@ export class HudScene extends Phaser.Scene {
     this.updateHeads(dt);
     const g = this.dyn;
     g.clear();
+    if (this.allySlots.length) this.drawAllySlots(g);
     // 体力（HP）
     for (const c of this.cards) {
       const t = c.tank;
@@ -1377,10 +1510,11 @@ export class HudScene extends Phaser.Scene {
           if (left <= 0) return;
           const total = Math.max(0.01, b.weaponCooldown(a, b.weaponFor(a, w)));
           const k = Math.min(1, left / total);
-          const bx = WBTN.x0 + i * WBTN.step - WBTN.w / 2;
-          const byy = PANEL_Y + 68 - 50;
+          const sl = skillSlot(i, hdef.weapons.length);
+          const bx = sl.x - sl.w / 2;
+          const byy = sl.y - sl.h / 2;
           g.fillStyle(0x0e0804, 0.62);
-          g.fillRect(bx + 4, byy + 4 + (100 - 8) * (1 - k), WBTN.w - 8, (100 - 8) * k);
+          g.fillRect(bx + 4, byy + 4 + (sl.h - 8) * (1 - k), sl.w - 8, (sl.h - 8) * k);
         });
       }
       // 引っぱり照準：弦（引いた位置から押した位置へ）と、角度・強さ
