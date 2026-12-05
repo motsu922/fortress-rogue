@@ -23,6 +23,52 @@ export function hookOverWall(b: Battle, id: number, dir: -1 | 1): boolean {
   return b.apply({ type: 'hook', x: best.x, y: best.y }, id);
 }
 
+/**
+ * 進む先の上に浮島（下に隙間のある足場）があれば、その縁へフックを撃つ（DECISIONS 224）。撃てたら true。
+ * 跳んで届く高さ（56 ドット未満）は狙わない。刺さる点から上の足場の厚みが薄い所（縁の近く）だけを選ぶ（登り切れるように）
+ */
+export function hookToIsland(b: Battle, id: number, dir: -1 | 1): boolean {
+  const t = b.tanks[id];
+  const tr = b.terrain;
+  const solid = (x: number, y: number) => tr.isSolid(x, y);
+  let best: { x: number; y: number; score: number } | null = null;
+  for (let deg = 30; deg <= 82; deg += 4) {
+    const r = (deg * Math.PI) / 180;
+    const x = t.x + dir * Math.cos(r) * 100;
+    const y = t.y - 12 - Math.sin(r) * 100;
+    const c = b.hookCast(t, x, y);
+    if (!c.hit) continue;
+    const sx = Math.floor(c.ax + c.dx * 4);
+    const sy = Math.floor(c.ay + c.dy * 4);
+    const ahead = (sx - t.x) * dir;
+    if (ahead < 16 || t.y - sy < 56) continue;
+    // 上の面までの厚み（薄いほど縁に近い）と、その上に体が入る空き
+    let top = sy;
+    while (top > 0 && solid(sx, top - 1) && sy - top < 80) top--;
+    if (sy - top > 44) continue;
+    let room = 0;
+    while (room < 30 && top - 1 - room > 0 && !solid(sx, top - 1 - room)) room++;
+    if (room < 30) continue;
+    // 上の面に立てる広さがある（縁からその先へ 40 ドットのうち 30 以上が足場）
+    let wide = 0;
+    for (let k = 0; k < 40; k++) {
+      const xx = sx + dir * k;
+      if (solid(xx, top) || solid(xx, top + 3) || solid(xx, top + 6)) wide++;
+    }
+    if (wide < 30) continue;
+    // 下に隙間がある（地続きの坂・崖ではない）
+    let y2 = sy;
+    while (y2 < t.y && solid(sx, y2)) y2++;
+    let gap = 0;
+    while (y2 + gap < t.y + 40 && !solid(sx, y2 + gap)) gap++;
+    if (gap < 36) continue;
+    const score = ahead - (sy - top) * 2;
+    if (!best || score > best.score) best = { x, y, score };
+  }
+  if (!best) return false;
+  return b.apply({ type: 'hook', x: best.x, y: best.y }, id);
+}
+
 /** 止まったと見なす時間（秒）。歩き出しや坂の引っかかりで跳ばないよう少し待つ */
 const STUCK_SEC = 0.18;
 
@@ -33,6 +79,8 @@ export class AutoTraverse {
   private jumpX: number | null = null;
   private fails = 0;
   private wait = 0;
+  /** 浮島を探す間隔 */
+  private scan = 0;
 
   reset() {
     this.lastX = NaN;
@@ -60,6 +108,17 @@ export class AutoTraverse {
       this.stuck = 0;
       return null;
     }
+    // 進む先の上に浮島があれば、自動でフックを撃って乗る
+    this.scan -= dt;
+    if (canHook && this.wait <= 0 && this.scan <= 0) {
+      this.scan = 0.12;
+      if (hookToIsland(b, id, dir)) {
+        this.wait = 0.6;
+        this.stuck = 0;
+        this.jumpX = null;
+        return 'hook';
+      }
+    }
     // 着地した：跳んだのに進めていなければ失敗を数える
     if (this.jumpX !== null) {
       if ((t.x - this.jumpX) * dir < 8) this.fails++;
@@ -72,6 +131,8 @@ export class AutoTraverse {
     } else this.stuck += dt;
     this.lastX = t.x;
     if (this.stuck < STUCK_SEC || this.wait > 0) return null;
+    // 跳んでもフックでも越えられない所（洞窟の天井の下など）では、何度も跳び続けない
+    if (this.fails >= 3) return null;
     this.stuck = 0;
     // 1回跳んで越えられなかった高い壁は、フックで登る
     if (this.fails >= 1 && canHook && hookOverWall(b, id, dir)) {

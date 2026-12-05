@@ -4,7 +4,7 @@ import { Battle } from '../src/core/battle';
 import { FIXED_DT } from '../src/data/balance';
 
 /** 平らな地面に、操作キャラの右に壁を立てる */
-function setup(wallH: number) {
+function setup(wallH: number, island?: { x0: number; x1: number; top: number; bottom: number }) {
   const b = new Battle({
     seed: 2,
     stageId: 'meadow',
@@ -19,6 +19,7 @@ function setup(wallH: number) {
   const g = 420;
   for (let x = 0; x < tr.width; x++) for (let y = 0; y < tr.height; y++) tr.set(x, y, y >= g ? 1 : 0);
   for (let x = 300; x < 330; x++) for (let y = g - wallH; y < g; y++) tr.set(x, y, 1);
+  if (island) for (let x = island.x0; x < island.x1; x++) for (let y = g - island.top; y < g - island.bottom; y++) tr.set(x, y, 1);
   const t = b.tanks[0];
   t.x = 240;
   t.y = g;
@@ -37,6 +38,9 @@ function walk(b: Battle, sec: number, assist: boolean) {
   for (let i = 0; i < Math.round(sec / FIXED_DT); i++) {
     b.step();
     b.drainEvents();
+    // 画面と同じ：押したままなら、フックで着いた後にまた歩く
+    const t = b.tanks[0];
+    if (t.grounded && !t.hook && t.moveDir !== 1) b.apply({ type: 'move', dir: 1 }, 0);
     if (assist) {
       const r = at.update(b, 0, 1, FIXED_DT, true, (b.tanks[0].hookCd ?? 0) <= 0);
       if (r) acts.push(r);
@@ -61,5 +65,22 @@ describe('段差の自動越え（DECISIONS 221）', () => {
     const acts = walk(b, 5, true);
     expect(acts).toContain('hook');
     expect(b.tanks[0].x).toBeGreaterThan(300);
+  });
+
+  it('進む先の上に浮島：自動でフックを撃って乗る（DECISIONS 224）', () => {
+    const isl = { x0: 340, x1: 520, top: 130, bottom: 100 };
+    const b = setup(0, isl);
+    const acts = walk(b, 1.6, true);
+    expect(acts).toContain('hook');
+    // 浮島の上に乗っている（足が浮島の上面の高さ）
+    const t = b.tanks[0];
+    expect(Math.abs(t.y - (420 - isl.top))).toBeLessThan(6);
+    expect(t.x).toBeGreaterThan(isl.x0);
+    expect(t.x).toBeLessThan(isl.x1);
+  });
+
+  it('跳んで届く低い段差や、地続きの高い壁には浮島のフックは使わない', () => {
+    const b = setup(28);
+    expect(walk(b, 3, true)).not.toContain('hook');
   });
 });

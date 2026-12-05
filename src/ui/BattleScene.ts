@@ -394,7 +394,10 @@ export class BattleScene extends Phaser.Scene {
     if (!this.isPlayerTurn) return;
     this.battle.apply({ type: 'power', power: p });
   }
+  /** パッド・キーで押している向き（フックで歩きが止まっても、押したままなら着いた後にまた歩く） */
+  private heldDir: -1 | 0 | 1 = 0;
   cmdMove(dir: -1 | 0 | 1) {
+    this.heldDir = dir;
     if (!this.isPlayerTurn && dir !== 0) return;
     if (this.battle.realtime ? (this.battle.active?.moveDir ?? 0) === dir : this.battle.moveInput === dir) return;
     if (this.battle.apply({ type: 'move', dir })) {
@@ -980,7 +983,9 @@ export class BattleScene extends Phaser.Scene {
     {
       const a = this.battle.active;
       if (a && !AUTO_PLAYER && this.isPlayerTurn && !this.draw) {
-        const dir = (this.battle.realtime ? (a.moveDir ?? 0) : this.battle.moveInput) as -1 | 0 | 1;
+        let dir = (this.battle.realtime ? (a.moveDir ?? 0) : this.battle.moveInput) as -1 | 0 | 1;
+        // フックで着いた後：押したままなら歩きを続ける
+        if (this.heldDir !== 0 && dir !== this.heldDir && a.grounded && !a.hook && this.battle.apply({ type: 'move', dir: this.heldDir })) dir = this.heldDir;
         this.traverse.update(this.battle, a.id, dir, realDt, this.canJump, this.canHook && !this.hookMode);
       } else this.traverse.reset();
     }
