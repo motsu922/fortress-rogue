@@ -20,6 +20,7 @@ import { RealtimeAi } from '../src/ui/realtimeAi';
  *    リアルタイムとターン制。プレイヤー側も AI（普通）が動かす（人の腕の代わり）。
  * 2) ストーリー：各ステージを、はじめの3人（その章で想定するレベル）で。
  * 3) ボス戦：はじめの3人（Lv20）vs 大型ボス＋手下2体。
+ * BALANCE_MODES=atb でセミリアルタイム（DECISIONS 256）。
  * 勝率・決着までの時間・勝ったときに残った味方の HP の割合を出す。BALANCE_PART=free,story,boss・BALANCE_STORY_CH=1,2・BALANCE_MODES=rt,turn で絞れる。
  */
 const LIMIT_SEC = 240;
@@ -31,8 +32,8 @@ interface Res {
   hpLeft: number;
 }
 
-function play(units: UnitSetup[], seed: number, stageId: string, realtime: boolean): Res {
-  const b = new Battle({ seed, stageId, mode: 'vsAi', units, realtime, stageScale: battleStageScale(units.length, realtime) });
+function playOne(units: UnitSetup[], seed: number, stageId: string, realtime: boolean, atb = false): Res {
+  const b = new Battle({ seed, stageId, mode: 'vsAi', units, realtime, atb, stageScale: battleStageScale(units.length, realtime) });
   if (realtime) {
     const ai = new RealtimeAi(b);
     let steps = 0;
@@ -96,7 +97,10 @@ run('difficulty balance', () => {
     };
     for (const mode of modes) {
       const realtime = mode === 'rt';
-      log(`\n==== ${realtime ? 'リアルタイム' : 'ターン制'} ====`);
+      // BALANCE_MODES=atb：セミリアルタイム（ターン制の AI で、手番を行動ゲージで回す）
+      const atb = mode === 'atb';
+      const play = (u: UnitSetup[], sd: number, st: string, rt: boolean) => playOne(u, sd, st, rt, atb);
+      log(`\n==== ${realtime ? 'リアルタイム' : atb ? 'セミリアルタイム' : 'ターン制'} ====`);
       if (parts.includes('free')) {
         log('-- 自由戦闘：はじめの3人 Lv1 vs 魔物3体 --');
         for (const d of ['easy', 'normal', 'hard'] as Difficulty[]) {
@@ -117,7 +121,6 @@ run('difficulty balance', () => {
             const heroLv = st.enemies.map((e) => e.level ?? 0).filter((l) => l > 0);
             // 想定レベル：1章は 1〜5、それより後は敵の英雄のいちばん高いレベル（いなければ前のステージ）
             const lv = ch.id === 1 ? st.no : heroLv.length ? Math.max(...heroLv) : 10 * (ch.id - 1);
-            const bossStage = st.boss && TANKS[st.enemies[0].id]?.boss;
             const rs: Res[] = [];
             for (let s = 0; s < Math.max(2, Math.round(N / 3)); s++) {
               const units = [
@@ -128,7 +131,7 @@ run('difficulty balance', () => {
                   return foe(e.id, i, st.difficulty, hs !== undefined ? { level: e.level ?? 1, stars: hs, tankLimitBreak: Math.max(0, hs - initialStars(e.id)) } : {});
                 }),
               ];
-              rs.push(play(units, 5300 + s, bossStage ? BOSS_STAGE.id : st.stageId, realtime));
+              rs.push(play(units, 5300 + s, st.stageId, realtime));
             }
             log(summary(`${st.id} ${st.name}（Lv${lv}・${st.difficulty}）`, rs, realtime));
           }

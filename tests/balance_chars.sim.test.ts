@@ -11,13 +11,14 @@ import { AiController } from '../src/ui/aiController';
  * キャラ（二つ名つき＝限定・ハズレ枠）ごとの検証。BALANCE=1 のときのみ実行。
  *   BALANCE=1 BALANCE_N=6 BALANCE_OUT=out.txt npx vitest run tests/balance_chars.sim.test.ts
  * 各キャラ＋同じ2人の仲間（騎士・魔法使い）vs 魔物3体。勝率・与ダメと、わざごとの使用回数を出す。
- * BALANCE_ONLY=id1,id2 で対象を絞れる。
+ * BALANCE_ONLY=id1,id2 で対象を絞れる。BALANCE_ATB=1 でセミリアルタイム。
  */
 const STAGES = ['canyon', 'sky', 'highland', 'fortress'];
 const PARTNERS: TankId[] = ['guardian', 'vulcan'];
 
 function play(units: UnitSetup[], seed: number, stageId: string, watch: number) {
-  const b = new Battle({ seed, stageId, mode: 'vsAi', units });
+  // BALANCE_ATB=1：セミリアルタイム（DECISIONS 256）
+  const b = new Battle({ seed, stageId, mode: 'vsAi', units, atb: process.env.BALANCE_ATB === '1' });
   const ai = new AiController(b);
   const used: Record<string, number> = {};
   const orig = b.apply.bind(b);
