@@ -255,7 +255,7 @@ export class GachaScene extends Phaser.Scene {
       '・10連は SR 以上が1枠確定',
       `・SSR が出たら ${Math.round(GACHA.featuredShare * 100)}% で目玉の3体（${FEATURED.map((f) => TANKS[f].name).join('・')}）のどれか`,
       `・${GACHA.pity} 回引くと SSR 確定（天井）。今の召喚はあと ${GACHA.pity - save.pity[this.banner]} 回`,
-      this.banner === 'tank' ? '・英雄は R=★3・SR=★4・SSR=★5 で仲間に。同じキャラを融合すると覚醒（★6・赤★まで）' : '・同じ装備が出ると限界突破（最大 +4）。それ以降は金貨に変わる',
+      this.banner === 'tank' ? '・英雄は R=★3・SR=★4・SSR=★5 で仲間に。同じキャラを1体素材にすると覚醒（星+1・HPと攻撃力アップ。赤★6まで）' : '・同じ装備が出ると限界突破（最大 +4）。それ以降は金貨に変わる',
     ];
     lines.forEach((l, i) => c.add(textJP(this, x + 60, y + 280 + i * 44, l, 22, COLORS.text)));
   }
@@ -401,7 +401,7 @@ export class GachaScene extends Phaser.Scene {
       tag = `${r.owned}個目`;
       tagCol = COLORS.green;
     } else if (r.owned !== undefined) {
-      tag = `${r.owned}体目（融合で覚醒）`;
+      tag = `${r.owned}体目（覚醒の素材に）`;
       tagCol = COLORS.green;
     } else if (r.limitBreak !== null) {
       tag = `限界突破 +${r.limitBreak}`;

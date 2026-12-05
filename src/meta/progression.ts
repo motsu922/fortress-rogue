@@ -1,7 +1,7 @@
 /**
  * 英雄の成長：所持キャラ（個体）ごとに、レベル（戦闘の経験値）と覚醒（星）でスキルポイントを得て、
  * わざ（基本・2つ目・固有スキル）のスキルレベルを好きに上げる。スキルレベルは威力・効果を高める（戦闘側は Battle.skillPower）。
- * 覚醒：今の星の数だけ同じキャラを融合すると星が1つ増える（最大5）。覚醒1回ごとにスキルポイント +1。
+ * 覚醒＝星が1つ増えること：同じキャラ（同名）を1体素材にする。覚醒1回ごとにスキルポイント +1・HP と攻撃力が上がる（DECISIONS 248）。
  */
 import { TANKS } from '../data/tanks';
 import type { WeaponId } from '../data/weapons';
@@ -42,7 +42,7 @@ export function levelFromXp(xp: number, cap: number = maxLevelFor(STAR_MAX)): nu
 export function unitLevel(u: HeroUnit): number {
   return levelFromXp(u.xp, maxLevel(u));
 }
-/** 覚醒の回数（入手したときの星から増えた数）。スキルポイント +1 ずつ。能力の補正は最大4段（loadout の LIMIT_BREAK_MAX） */
+/** 覚醒の回数（入手したときの星から増えた数）。1回ごとにスキルポイント +1・HP +4%・攻撃力 +3%（loadout の AWAKEN_HP・AWAKEN_ATK） */
 export function awakening(u: HeroUnit): number {
   return Math.max(0, u.stars - initialStars(u.tank));
 }
@@ -86,38 +86,31 @@ export function giveXp(u: HeroUnit, amount: number): { from: number; to: number 
   return to > from ? { from, to } : null;
 }
 
-// ---------- 覚醒（融合） ----------
-//  ★3（R）・★4（SR）・★5（SSR）で入手。
-//  ★5まで：今の星の数だけ、同じ星のキャラ（どのキャラでもよい）を融合すると星+1。
-//  ★5→★6、★6→赤★1 …… 赤★4→赤★5：同じキャラの ★5以上 を1体。
-//  赤★5→赤★6：同じキャラの ★5以上 を2体。
+// ---------- 覚醒（星が増えること。DECISIONS 248） ----------
+//  ★3（R）・★4（SR）・★5（SSR）で入手。素材はいつも同じキャラ（同名）を1体。
+//  ★3→★4：★3以上の同名1体。★4→★5：★4以上の同名1体。★5→★6 から先（赤★6 まで）：★5以上の同名1体。
 
-/** 次の段階に必要な素材の数 */
+/** 次の段階に必要な素材の数（いつも1体） */
 export function fusionCost(u: HeroUnit): number {
-  if (u.stars < 5) return u.stars;
-  return u.stars + 1 === STAR_MAX ? 2 : 1;
+  void u;
+  return 1;
 }
-/** 素材に必要な星（★5からは ★5以上） */
+/** 素材に必要な星（★5までは今の星と同じ、★5からは ★5） */
 export function fusionMaterialStars(u: HeroUnit): number {
-  return u.stars >= 5 ? 5 : u.stars;
+  return Math.min(5, u.stars);
 }
-/** 素材は同じキャラでなければならないか（★5から） */
+/** 素材は同じキャラでなければならないか（いつも同名） */
 export function fusionNeedsSameName(u: HeroUnit): boolean {
-  return u.stars >= 5;
+  void u;
+  return true;
 }
-/**
- * 素材にできる個体（自分と編成中は除く）。
- * ★5まで：同じ星のキャラなら何でも（同じキャラを優先して残さないよう、ほかのキャラ→経験値の低い順）。
- * ★5から：同じキャラの★5以上（星・経験値の低い順）。
- */
+/** 素材にできる個体：自分と編成中を除く、同じキャラで必要な星以上（星・経験値の低い順） */
 export function fusionMaterials(save: SaveData, u: HeroUnit): HeroUnit[] {
-  const same = fusionNeedsSameName(u);
   const min = fusionMaterialStars(u);
   return save.units
-    .filter((x) => x.uid !== u.uid && inTeam(save, x.uid) < 0 && (same ? x.tank === u.tank && x.stars >= min : x.stars === u.stars))
-    .sort((a, b) => a.stars - b.stars || RARITY_RANK[TANKS[a.tank].rarity] - RARITY_RANK[TANKS[b.tank].rarity] || a.xp - b.xp || skillPointsSpent(a) - skillPointsSpent(b));
+    .filter((x) => x.uid !== u.uid && inTeam(save, x.uid) < 0 && x.tank === u.tank && x.stars >= min)
+    .sort((a, b) => a.stars - b.stars || a.xp - b.xp || skillPointsSpent(a) - skillPointsSpent(b));
 }
-const RARITY_RANK = { R: 0, SR: 1, SSR: 2 } as const;
 export function canFuse(save: SaveData, u: HeroUnit): boolean {
   return u.stars < STAR_MAX && fusionMaterials(save, u).length >= fusionCost(u);
 }

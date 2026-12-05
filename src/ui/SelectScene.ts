@@ -2,10 +2,10 @@ import { styledWeapons } from '../data/basicStyles';
 import { GEAR_KEY } from '../data/gear';
 import { rtText } from '../data/realtimeText';
 import { isRealtimeMode } from './settings';
-import { awakening, canFuse, canRaise, fuse, fusionCost, fusionMaterialStars, fusionMaterials, fusionNeedsSameName, PROGRESSION, maxLevel, maxLevelFor, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent, unitLevel, xpForLevel } from '../meta/progression';
+import { awakening, canFuse, canRaise, fuse, fusionCost, fusionMaterialStars, fusionMaterials, PROGRESSION, maxLevel, maxLevelFor, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent, unitLevel, xpForLevel } from '../meta/progression';
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
-import { LIMIT_BREAK_MAX, effectiveTankDef, gearKeyActive } from '../combat/loadout';
+import { AWAKEN_ATK, AWAKEN_HP, effectiveTankDef, gearKeyActive } from '../combat/loadout';
 import type { BattleMode, Difficulty } from '../core/types';
 import { PILOTS, PILOT_LIST } from '../data/pilots';
 import { EASY_STAGES, NORMAL_STAGES, STAGES } from '../data/stages';
@@ -62,8 +62,8 @@ const SLOT = { x: 24, y: 58, w: 400, h: 150, gap: 16 };
 /** キャラ一覧のカード */
 const CARD = { x: 24, y: 286, w: 236, h: 146, gapX: 12, gapY: 12 };
 
-/** 融合の素材の説明：★5までは同じ星のキャラなら何でも、★5からは同じキャラの★5以上 */
-const matLabel = (u: HeroUnit) => (fusionNeedsSameName(u) ? `★5以上の${TANKS[u.tank].name}` : `${starLabel(fusionMaterialStars(u))}のキャラ`);
+/** 覚醒の素材の説明：同じキャラ（同名）で、★5までは今の星以上、★5からは★5以上（DECISIONS 248） */
+const matLabel = (u: HeroUnit) => `${starLabel(fusionMaterialStars(u))}以上の${TANKS[u.tank].name}`;
 
 const sigOf = (id: TankId) => signatureOf(TANKS[id]);
 
@@ -500,11 +500,11 @@ export class SelectScene extends Phaser.Scene {
       c.add(textJP(this, rx + (this.textures.exists(ik) ? 30 : 0), y + 392, `連鎖【${lk.name}】`, 17, 0x7affc8));
       c.add(textJP(this, rx, y + 416, rtText(linkText(lk), isRealtimeMode()), 14, COLORS.dim, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 2 }));
     }
-    // 覚醒（融合）
+    // 覚醒（星が増える）
     const fz = new NeonButton(this, rx + 150, y + 506, {
       w: 300,
       h: 70,
-      label: u.stars >= STAR_MAX ? '覚醒は最大（赤★6）' : '覚醒（融合）',
+      label: u.stars >= STAR_MAX ? '覚醒は最大（赤★6）' : '覚醒',
       sub: u.stars >= STAR_MAX ? ' ' : `${matLabel(u)} ${fusionCost(u)}体で ${starLabel(u.stars + 1)}`,
       size: 22,
       accent: COLORS.yellow,
@@ -649,7 +649,7 @@ export class SelectScene extends Phaser.Scene {
     m.c.add(layer);
   }
 
-  /** 覚醒（融合）：今の星の数だけ同じキャラを素材にして星を1つ増やす */
+  /** 覚醒：同じキャラを1体素材にして星を1つ増やす（DECISIONS 248） */
   private openFusion(uid: string) {
     const u = unitById(save, uid);
     if (!u) return;
@@ -665,7 +665,7 @@ export class SelectScene extends Phaser.Scene {
     c.add(unitImage(this, x + 200, y + 330, u.tank, 0, 5 * PORTRAIT_SCALE));
     c.add(starRow(this, x + 56, y + 86, u.stars, 22));
     c.add(textJP(this, x + 200, y + 390, `${starLabel(u.stars)} → ${starLabel(u.stars + 1)}`, 30, COLORS.yellow).setOrigin(0.5, 0).setStroke('#1a0e06', 5));
-    c.add(textJP(this, x + 200, y + 440, ['スキルポイント +1', ...evolutionPlan(tank).filter((p) => p.red === u.stars + 1 - 6).map((p) => `★${evoName(weaponLabel(tank, p.weapon, WEAPONS[p.weapon].name), p.tier)}に進化`), ...(redStarSkillMult(u.stars + 1) > redStarSkillMult(u.stars) ? [`★わざ性能が大幅アップ`, `×${redStarSkillMult(u.stars).toFixed(2)} → ×${redStarSkillMult(u.stars + 1).toFixed(2)}`] : []), ...(awakening(u) < LIMIT_BREAK_MAX ? ['能力が少し上がる'] : []), ...(maxLevelFor(u.stars + 1) > maxLevel(u) ? [`最大レベル ${maxLevel(u)} → ${maxLevelFor(u.stars + 1)}`] : [])].join('\n'), 20, COLORS.green, { align: 'center' }).setOrigin(0.5, 0));
+    c.add(textJP(this, x + 200, y + 440, ['スキルポイント +1', ...evolutionPlan(tank).filter((p) => p.red === u.stars + 1 - 6).map((p) => `★${evoName(weaponLabel(tank, p.weapon, WEAPONS[p.weapon].name), p.tier)}に進化`), ...(redStarSkillMult(u.stars + 1) > redStarSkillMult(u.stars) ? [`★わざ性能が大幅アップ`, `×${redStarSkillMult(u.stars).toFixed(2)} → ×${redStarSkillMult(u.stars + 1).toFixed(2)}`] : []), `HP +${Math.round(AWAKEN_HP * 100)}%・攻撃力 +${Math.round(AWAKEN_ATK * 100)}%`, ...(maxLevelFor(u.stars + 1) > maxLevel(u) ? [`最大レベル ${maxLevel(u)} → ${maxLevelFor(u.stars + 1)}`] : [])].join('\n'), 20, COLORS.green, { align: 'center' }).setOrigin(0.5, 0));
     // 右：素材
     const rx = x + 400;
     c.add(sectionTitle(this, rx, y + 70, `素材：${matLabel(u)} ${need}体（編成中は使わない）`, 760));
@@ -691,12 +691,12 @@ export class SelectScene extends Phaser.Scene {
       c.add(textJP(this, mx + 88, my + 68, '？', 44, COLORS.dim).setOrigin(0.5));
     }
     const lack = need - use.length;
-    if (lack > 0) c.add(textJP(this, rx + 10, y + 440, `${matLabel(u)}があと ${lack} 体足りない（ガチャ・融合で増やす）`, 21, COLORS.red));
+    if (lack > 0) c.add(textJP(this, rx + 10, y + 440, `${matLabel(u)}があと ${lack} 体足りない（ガチャで増やす）`, 21, COLORS.red));
     else c.add(textJP(this, rx + 10, y + 440, '素材にしたキャラはいなくなります（レベル・スキルは引き継がない）', 19, COLORS.dim));
     const go = new NeonButton(this, rx + 380, y + 560, {
       w: 340,
       h: 76,
-      label: '融合して覚醒',
+      label: '覚醒する',
       size: 26,
       accent: COLORS.yellow,
       fill: 0x5a4018,

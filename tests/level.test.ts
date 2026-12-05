@@ -8,8 +8,8 @@ const setup = (level: number): BattleSetup => ({
   stageId: 'meadow',
   mode: 'vsAi',
   units: [
-    { tankId: 'storm', team: 0, controller: 'ai', difficulty: 'normal', level },
-    { tankId: 'orc_warrior', team: 1, controller: 'ai', difficulty: 'normal' },
+    { tankId: 'storm', team: 0, controller: 'ai', difficulty: 'normal', name: 'P', level },
+    { tankId: 'orc_warrior', team: 1, controller: 'ai', difficulty: 'normal', name: 'E' },
   ],
 });
 

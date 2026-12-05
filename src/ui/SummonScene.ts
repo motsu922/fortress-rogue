@@ -685,7 +685,7 @@ export class SummonScene extends Phaser.Scene {
       o.add(textJP(this, rx, 338, t.role, 22, COLORS.yellow).setStroke('#1a0e06', 4));
       o.add(textJP(this, rx, 376, t.description, 19, COLORS.text, { wordWrap: { width: 470, useAdvancedWrap: true }, lineSpacing: 4 }).setStroke('#1a0e06', 3));
     }
-    const tag = r.isNew ? 'NEW!' : r.owned !== undefined ? `${r.owned}体目（融合で覚醒）` : r.refund ? `+${r.refund} 金貨` : '';
+    const tag = r.isNew ? 'NEW!' : r.owned !== undefined ? `${r.owned}体目（覚醒の素材に）` : r.refund ? `+${r.refund} 金貨` : '';
     if (r.isNew && this.textures.exists('summon_badge_new')) {
       const badge = this.add.image(rx + rar.displayWidth + 20, 120, 'summon_badge_new').setOrigin(0, 0.5).setScale(0.55).setName('summon-new');
       o.add(badge);

@@ -4,9 +4,12 @@ import type { PilotId, PilotMods } from '../data/pilots';
 import { TANKS } from '../data/tanks';
 import type { TankDef, TankId } from '../data/tanks';
 
-/** 限界突破1段階ごとのHP・火力上昇（最大4段階）。性能差が勝敗を支配しないよう小さく設定 */
+/** 装備の限界突破1段階ごとの上昇（最大4段階）・旧データの引き継ぎの上限 */
 export const LIMIT_BREAK_STEP = 0.01;
 export const LIMIT_BREAK_MAX = 4;
+/** 英雄の覚醒（星が1つ増える）1回ごとの HP・攻撃力の上がり幅。上限なし（R は赤★6 まで9回で HP +36%・攻撃力 +27%）。DECISIONS 248 */
+export const AWAKEN_HP = 0.04;
+export const AWAKEN_ATK = 0.03;
 
 /**
  * 機体＋パイロット＋限界突破から、戦闘で使う実効性能を作る（純粋関数）。
@@ -22,14 +25,15 @@ export const RARITY_BONUS: Record<string, { hp: number; power: number }> = {
 export function effectiveTankDef(tankId: TankId, pilotId?: PilotId, tankLimitBreak = 0, pilotLimitBreak = 0, gearMods?: PilotMods): TankDef {
   const base = TANKS[tankId];
   const m = gearMods ?? (pilotId ? PILOTS[pilotId].mods : {});
-  const lb = 1 + Math.min(LIMIT_BREAK_MAX, Math.max(0, tankLimitBreak)) * LIMIT_BREAK_STEP;
+  // 覚醒の回数（tankLimitBreak）ぶん HP・攻撃力が上がる
+  const aw = Math.max(0, tankLimitBreak);
   const plb = 1 + Math.min(LIMIT_BREAK_MAX, Math.max(0, pilotLimitBreak)) * LIMIT_BREAK_STEP * (pilotId ? 1 : 0);
   // レアリティの上乗せ：SSR ははっきり強く（HP・攻撃力）
   const rb = RARITY_BONUS[base.rarity ?? 'R'] ?? { hp: 1, power: 1 };
   return {
     ...base,
-    maxHp: Math.round(base.maxHp * (m.hpMult ?? 1) * lb * plb * rb.hp),
-    firepower: base.firepower * (m.firepowerMult ?? 1) * lb * rb.power,
+    maxHp: Math.round(base.maxHp * (m.hpMult ?? 1) * (1 + AWAKEN_HP * aw) * plb * rb.hp),
+    firepower: base.firepower * (m.firepowerMult ?? 1) * (1 + AWAKEN_ATK * aw) * rb.power,
     // 銃士は職業シナジーで素早さがさらに上がる（手番の間が短くなる）
     delayMult: base.delayMult * (m.delayMult ?? 1) * (isGunner(base) ? 1 - (m.gunDelayCut ?? 0) : 1),
     moveRange: Math.round(base.moveRange * (m.moveRangeMult ?? 1) * MOVE_RANGE_SCALE),
