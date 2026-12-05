@@ -10,7 +10,7 @@ export interface Settings {
   powerMode: 'charge' | 'numeric';
   /**
    * 戦闘の進み方：'realtime' = 全員が同時に動く（わざはクールタイム制） / 'turn' = ターン制 /
-   * 'atb' = セミリアルタイム（時間で溜まる行動ゲージ。味方が動く間は時間が止まる。DECISIONS 228）
+   * 'atb' = セミリアルタイム（時間で溜まる行動ゲージ。誰かが動いている間も溜まり続ける。DECISIONS 228・230）
    */
   battleMode: 'realtime' | 'turn' | 'atb';
   /** セミリアルタイムの戦闘速度（1・2・3倍。結果は変わらない） */

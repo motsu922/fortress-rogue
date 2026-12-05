@@ -464,7 +464,7 @@ export class HudScene extends Phaser.Scene {
       const first = b.tanks.find((t) => t.team === PLAYER_TEAM && t.controller === 'human');
       if (first) this.buildWeaponButtons(first);
       this.banner('戦闘開始！', COLORS.yellow, false);
-      const hint = textJP(this, 640, 170, '足元のゲージが満ちたキャラから動く／味方が動く間は時間が止まる／右上の ×1 で速さを変えられる', 18, COLORS.text).setOrigin(0.5).setDepth(100).setStroke('#1a0e06', 5);
+      const hint = textJP(this, 640, 170, '足元のゲージが満ちたキャラから動く／動いている間もみんなのゲージは溜まる／上の ×1 で速さを変えられる', 18, COLORS.text).setOrigin(0.5).setDepth(100).setStroke('#1a0e06', 5);
       this.tweens.add({ targets: hint, alpha: 0, delay: 4200, duration: 600, onComplete: () => hint.destroy() });
     } else this.onTurnStart({ type: 'turnStart', tick: 0, unitId: b.activeId, wind: b.wind, turn: b.turn });
     this.setupKeyboard();
@@ -1583,7 +1583,7 @@ export class HudScene extends Phaser.Scene {
     else if (this.bs.hookMode) status = 'フック：戦場を引いて向きを決める（撃ちたい所を押してもよい）';
     else if (this.bs.jumpMode) status = 'ジャンプ：戦場を引いて向きと強さを決める';
     else if (b.realtime && a && (a.stun ?? 0) > 0) status = `${b.defOf(a).name}は足止めされている`;
-    else if (b.atb && mine) status = '⏸ 時間停止中：じっくり狙おう';
+    else if (b.atb && mine) status = b.tanks.some((t) => t.alive && t.id !== b.activeId && b.gauge(t) >= 1) ? '急いで！ 次のキャラが待っている' : '';
     else if (b.atb && b.phase === 'charging') status = '';
     else if (a && a.controller !== 'human' && b.phase === 'aiming') status = this.bs.ai.thinking ? `${b.defOf(a).name}が様子をうかがっている…` : `${b.defOf(a).name}が狙いを定めている`;
     this.statusText.setText(status);

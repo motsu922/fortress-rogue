@@ -45,13 +45,28 @@ describe('セミリアルタイム（ATB）', () => {
     expect(steps).toBeCloseTo(Math.ceil(first.nextTime / (ATB_RATE * FIXED_DT)), -1);
   });
 
-  it('手番の間は時計が止まる（狙っている間、時間は進まない）', () => {
+  it('手番の間も時計は進み、ほかの全員のゲージが溜まり続ける。満ちたキャラは今の手番が終わるまで待つ', () => {
     const b = new Battle({ seed: 3, stageId: 'meadow', mode: 'vsAi', units: units(), atb: true });
     while (b.phase === 'charging') b.step();
+    const me = b.activeId;
     const c = b.clock;
-    for (let i = 0; i < 300; i++) b.step();
+    const g0 = b.tanks.map((t) => b.gauge(t));
+    for (let i = 0; i < 600; i++) b.step();
     expect(b.phase).toBe('aiming');
-    expect(b.clock).toBe(c);
+    expect(b.activeId).toBe(me);
+    expect(b.clock).toBeGreaterThan(c);
+    for (const t of b.tanks) if (t.id !== me && g0[t.id] < 1) expect(b.gauge(t)).toBeGreaterThan(g0[t.id]);
+  });
+
+  it('長く狙っても得をしない：次のゲージは動き終えてから 0 から溜まる', () => {
+    const b = new Battle({ seed: 3, stageId: 'meadow', mode: 'vsAi', units: units(), atb: true });
+    while (b.phase === 'charging') b.step();
+    const me = b.active!;
+    for (let i = 0; i < 1200; i++) b.step();
+    b.apply({ type: 'endTurn' });
+    b.step();
+    expect(b.gauge(me)).toBeLessThan(0.05);
+    expect(me.nextTime).toBeGreaterThan(b.clock);
   });
 
   it('最後まで戦える。同じキャラが続けて2回動くのは素早さの差があるときだけで、時計は戻らない', () => {
@@ -68,10 +83,4 @@ describe('セミリアルタイム（ATB）', () => {
     expect(r1.order).toEqual(r2.order);
   }, 60_000);
 
-  it('行動順はターン制と同じ（ATB は手番の間を時間で見せるだけ）', () => {
-    const turn = run(new Battle({ seed: 5, stageId: 'meadow', mode: 'vsAi', units: units() }), 30_000);
-    const atb = run(new Battle({ seed: 5, stageId: 'meadow', mode: 'vsAi', units: units(), atb: true }), 30_000);
-    const n = Math.min(4, turn.order.length, atb.order.length);
-    expect(atb.order.slice(0, n)).toEqual(turn.order.slice(0, n));
-  }, 60_000);
 });

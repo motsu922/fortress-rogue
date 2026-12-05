@@ -595,7 +595,7 @@ test('リアルタイム戦闘：敵味方が同時に撃ち合い、わざは�
   expect(hk.cy).toBeLessThan(hk.uy);
 });
 
-test('セミリアルタイム：ゲージが満ちたキャラから動き、味方の番は時間が止まる。戦場をなぞって角度、POWERバーを押して溜め・離して放つ', async ({ page }) => {
+test('セミリアルタイム：ゲージが満ちたキャラから動き、動いている間もゲージは溜まる。戦場をなぞって角度、POWERバーを押して溜め・離して放つ', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, battleMode: 'atb', battleModeChosen: true })));
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -610,10 +610,10 @@ test('セミリアルタイム：ゲージが満ちたキャラから動き、�
     if (await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.aimable)) break;
     await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.cmdEndTurn());
   }
-  // 自分の番：時計は止まっている
+  // 自分の番の間も時計は進む（みんなのゲージが溜まり続ける）
   const c0 = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.clock);
   await page.waitForTimeout(600);
-  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.clock)).toBe(c0);
+  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.clock)).toBeGreaterThan(c0);
   // 戦場をなぞる：キャラの右上（画面）へ指を動かすと、右向き・上向きの角度
   const me = await page.evaluate(() => { const s = (window as unknown as { __battleScene: any }).__battleScene; const a = s.battle.active; const c = s.cameras.main; return { x: (a.x - c.worldView.x) * c.zoom, y: (a.y - c.worldView.y) * c.zoom }; });
   const box = (await page.locator('#game canvas').boundingBox())!;

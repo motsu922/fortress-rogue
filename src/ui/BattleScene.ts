@@ -1117,7 +1117,7 @@ export class BattleScene extends Phaser.Scene {
       }
       // リアルタイムで引っぱって狙っている間は、時間がゆっくり流れる
       if (this.battle.realtime && this.draw) speed *= 0.35;
-      // セミリアルタイム：戦闘速度（1〜3倍）。狙っている間は等倍（時間は止まっている）。同じ固定ステップを多く回すだけなので結果は変わらない
+      // セミリアルタイム：戦闘速度（1〜3倍）。人が狙っている間は等倍。同じ固定ステップを多く回すだけ
       const fast = this.battle.atb && this.battle.phase !== 'aiming' ? this.atbSpeed : 1;
       speed *= fast;
       this.acc += realDt * speed;

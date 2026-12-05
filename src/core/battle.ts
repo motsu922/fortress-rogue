@@ -320,8 +320,10 @@ export class Battle {
   get atb(): boolean {
     return !this.realtime && !!this.setup.atb;
   }
-  /** ATB の戦闘の時計（ターン制の時刻と同じ単位）。ゲージが溜まっている間だけ進む */
+  /** ATB の戦闘の時計（ターン制の時刻と同じ単位）。戦闘中はずっと進む（誰かが動いている間も） */
   clock = 0;
+  /** ATB：いまの手番が始まった時刻 */
+  private turnClock = 0;
   /** ATB：行動ゲージ（0〜1）。1 で動ける */
   gauge(t: TankState): number {
     if (!t.alive) return 0;
@@ -1107,6 +1109,8 @@ export class Battle {
       this.stepCharging();
       return;
     }
+    // ATB：誰かが動いている間も時計は進み、全員のゲージが溜まり続ける（DECISIONS 230）
+    if (this.atb) this.advanceClock();
     this.tick++;
     const a = this.active;
     // 眠り：この手番は何もせずに終わる
@@ -1191,8 +1195,16 @@ export class Battle {
    */
   private stepCharging(): void {
     this.tick++;
+    this.advanceClock();
+    const next = pickNext(this.tanks);
+    if (!next) return;
+    this.activeId = next.id;
+    if (this.clock >= next.nextTime) this.startTurn(false);
+  }
+  /** ATB：時計を1ステップ進める（落ちて戻ってくる途中のキャラの秒読みも） */
+  private advanceClock(): void {
     this.clock += ATB_RATE * FIXED_DT;
-    // 落ちて戻ってくる途中のキャラ（ゲージが溜まっている間だけ時間が進む）
+    // 落ちて戻ってくる途中のキャラ
     for (const t of this.tanks) {
       if (t.alive || (t.respawnIn ?? 0) <= 0) continue;
       t.respawnIn = (t.respawnIn ?? 0) - FIXED_DT;
@@ -1202,10 +1214,6 @@ export class Battle {
         t.nextTime = this.clock + this.delayFor(t, false);
       }
     }
-    const next = pickNext(this.tanks);
-    if (!next) return;
-    this.activeId = next.id;
-    if (this.clock >= next.nextTime) this.startTurn(false);
   }
 
   /** リアルタイムの1ステップ：全員の移動・タイマー・弾を同時に進める */
@@ -2150,6 +2158,8 @@ export class Battle {
     const t = this.active;
     if (t) {
       const delay = this.delayFor(t, this.actionFired);
+      // ATB：動いていた間に時計が進んだ分も足す（次のゲージは動き終えてから溜まり始める。長く狙っても得をしない）
+      if (this.atb) t.nextTime += Math.max(0, this.clock - this.turnClock);
       t.nextTime += delay;
       // 溜め魔法：撃てば元に戻り、撃たずに終えると溜まる
       const cm = this.defOf(t).chargeMagic;
@@ -2208,7 +2218,10 @@ export class Battle {
     }
     const t = this.tanks[next.id];
     // ATB：時計を手番の時刻にそろえる（速める効果で時刻が時計より前になっていても、そこから次のディレイを数える）
-    if (this.atb) t.nextTime = this.clock;
+    if (this.atb) {
+      t.nextTime = this.clock;
+      this.turnClock = this.clock;
+    }
     t.moveUsed = 0;
     // クールダウンを1つ進める。選んでいたわざがまだ使えなければ、使えるわざ（基本の攻撃）へ
     if (t.turnCd) {
