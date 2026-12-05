@@ -526,6 +526,15 @@ export class BattleScene extends Phaser.Scene {
     if (angle !== a.angle) this.battle.apply({ type: 'aim', angle });
     this.aiming = true;
   }
+  /** 発射ボタンを倒した向き（画面の向き。dy は下が正）へ、向きと角度を合わせる */
+  aimDir(dx: number, dy: number) {
+    const a = this.battle.active;
+    if (!a || !this.isPlayerTurn || !this.aimable || Math.hypot(dx, dy) < 4) return;
+    const facing: 1 | -1 = Math.abs(dx) < 4 ? a.facing : dx > 0 ? 1 : -1;
+    const angle = Math.round(Phaser.Math.Clamp((Math.atan2(-dy, Math.abs(dx)) * 180) / Math.PI, ANGLE_MIN, ANGLE_MAX));
+    if (facing !== a.facing) this.battle.apply({ type: 'face', facing });
+    if (angle !== a.angle) this.battle.apply({ type: 'aim', angle });
+  }
   /** 角度を少しずつ変える（弧の横の ▲▼・キー） */
   aimNudge(d: number) {
     const a = this.battle.active;

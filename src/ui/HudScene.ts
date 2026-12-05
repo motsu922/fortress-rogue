@@ -39,10 +39,18 @@ const MINI_H = 80;
 const PAD_ZONE = { x: 0, y: 310, w: 460, h: 276 };
 /** わざのボタン：右端に縦に並べる（左の親指で歩き、右の親指でわざを選んで引く）（DECISIONS 216・217）。中心x・幅・上端・下端・間 */
 const SKILL_COL = { x: 1196, w: 168, y0: 172, y1: 708, gap: 8 };
+/** わざの列の下端（セミリアルタイムは発射ボタンの上） */
+let skillColBottom = SKILL_COL.y1;
+/** セミリアルタイムの丸い発射ボタン（右下）：なぞると角度、押すとパワーが動き出し、もう一度押して止めると放つ（DECISIONS 232） */
+const FIRE_BTN = { x: 1188, y: 626, r: 78 };
+/** 発射ボタンから指をこれだけ動かしたら「角度を決めている」（それより短ければタップ） */
+const FIRE_DRAG_PX = 14;
 /** わざのボタン i 番目（n 個中）の中心と高さ */
 function skillSlot(i: number, n: number) {
-  const h = Math.min(170, (SKILL_COL.y1 - SKILL_COL.y0 - (n - 1) * SKILL_COL.gap) / n);
-  const top = SKILL_COL.y1 - n * h - (n - 1) * SKILL_COL.gap;
+  // セミリアルタイムは右下に丸い発射ボタンがあるので、わざの列はその上まで
+  const y1 = skillColBottom;
+  const h = Math.min(170, (y1 - SKILL_COL.y0 - (n - 1) * SKILL_COL.gap) / n);
+  const top = y1 - n * h - (n - 1) * SKILL_COL.gap;
   return { x: SKILL_COL.x, y: top + i * (h + SKILL_COL.gap) + h / 2, w: SKILL_COL.w, h };
 }
 /** つまみの倒せる半径・歩き出すしきい値・上へはじいて跳ぶしきい値 */
@@ -194,6 +202,7 @@ export class HudScene extends Phaser.Scene {
     this.input.mouse?.disableContextMenu();
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (!p.isDown) return;
+      if (p.id === this.firePtr) return this.fireMove(p);
       if (p.id === this.zoomBarId) return this.zoomBarSet(p);
       const st = this.stickOf(p.id);
       if (st) return this.stickMove(st, p);
@@ -203,6 +212,7 @@ export class HudScene extends Phaser.Scene {
       }
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (p.id === this.firePtr) return this.fireUp();
       if (p.id === this.zoomBarId) {
         this.zoomBarId = -1;
         return;
@@ -335,6 +345,7 @@ export class HudScene extends Phaser.Scene {
     this.moveText = textJP(this, 0, 0, '', 12, COLORS.dim).setVisible(false);
     // わざ（行動中のキャラクターの3つの技）
     this.mkBtn = mkBtn;
+    skillColBottom = this.bs.fortressAim ? FIRE_BTN.y - FIRE_BTN.r - 12 : SKILL_COL.y1;
     const player = b.tanks.find((t) => t.team === PLAYER_TEAM)!;
     this.buildWeaponButtons(player);
     // フック・待機（右手側）。「跳ぶ」「放つ」のボタンは無い：跳ぶ＝左下のパッドを上へはじく、放つ＝右下のスキルパッドを引いて離す
@@ -355,6 +366,20 @@ export class HudScene extends Phaser.Scene {
           if (!this.bs.aimable) return;
           void p;
           this.bs.powerTap();
+        });
+      // 右下の丸い発射ボタン：なぞると角度・向き、押すとパワーが動き出し、もう一度押して止めると放つ
+      this.fireLabel = textJP(this, FIRE_BTN.x, FIRE_BTN.y + 26, '発射', 22, COLORS.text).setOrigin(0.5).setDepth(8).setStroke('#1a0e06', 5);
+      this.add
+        .zone(FIRE_BTN.x, FIRE_BTN.y, FIRE_BTN.r * 2, FIRE_BTN.r * 2)
+        .setInteractive(new Phaser.Geom.Circle(FIRE_BTN.r, FIRE_BTN.r, FIRE_BTN.r + 8), Phaser.Geom.Circle.Contains)
+        .setName('fire-btn')
+        .setDepth(8)
+        .on('pointerdown', (p: Phaser.Input.Pointer) => {
+          audio.resume();
+          if (!this.bs.isPlayerTurn) return;
+          const q = this.local(p);
+          this.firePtr = p.id;
+          this.fireStart = { x: q.x, y: q.y, dragged: false };
         });
     }
     // リアルタイム：下に仲間のボタン（押すと 交代・攻めろ・守れ・隠れろ・自由 の指示）（DECISIONS 216）
@@ -569,6 +594,79 @@ export class HudScene extends Phaser.Scene {
 
   /** 仲間ボタンの絵（毎フレーム）：HP・いまの指示・操作中の印 */
   private powerText: Phaser.GameObjects.Text | null = null;
+  /** 発射ボタンを押している指と、押し始めた所 */
+  private firePtr = -1;
+  private fireStart: { x: number; y: number; dragged: boolean } | null = null;
+  private fireLabel: Phaser.GameObjects.Text | null = null;
+  private fireMove(raw: Phaser.Input.Pointer) {
+    const s = this.fireStart;
+    if (!s) return;
+    const p = this.local(raw);
+    if (!s.dragged && Math.hypot(p.x - s.x, p.y - s.y) < FIRE_DRAG_PX) return;
+    s.dragged = true;
+    // ボタンの中心から指の向き＝狙う向き（右上へ倒せば右上へ）
+    this.bs.aimDir(p.x - FIRE_BTN.x, p.y - FIRE_BTN.y);
+    this.bs.aiming = true;
+  }
+  private fireUp() {
+    const s = this.fireStart;
+    this.firePtr = -1;
+    this.fireStart = null;
+    if (!s) return;
+    if (s.dragged) {
+      if (!this.bs.powerCharge) this.bs.aiming = false;
+      return;
+    }
+    // タップ：狙わないわざはそのまま発動、狙うわざはパワーが動き出す／止めて放つ
+    const a = this.bs.battle.active;
+    if (!a || !this.bs.isPlayerTurn) return;
+    if (this.bs.aimable) this.bs.powerTap();
+    else {
+      const i = this.bs.battle.defOf(a).weapons.indexOf(a.weaponId);
+      if (i >= 0) this.pressWeapon(i, a.weaponId);
+    }
+  }
+  /** 発射ボタン：外の輪に今の角度の印、パワーが動いている間は輪が光る */
+  private drawFireBtn(g: Phaser.GameObjects.Graphics) {
+    const bs = this.bs;
+    const a = bs.battle.active;
+    const mine = bs.isPlayerTurn;
+    const { x, y, r } = FIRE_BTN;
+    const live = !!bs.powerCharge;
+    g.fillStyle(0x000000, 0.45);
+    g.fillCircle(x + 2, y + 4, r + 4);
+    g.fillStyle(live ? 0x7a2a18 : mine ? 0x5a1e2a : 0x2a2234, mine ? 0.9 : 0.6);
+    g.fillCircle(x, y, r);
+    g.fillStyle(0xffffff, 0.08);
+    g.fillEllipse(x, y - r * 0.45, r * 1.3, r * 0.6);
+    g.lineStyle(live ? 6 : 4, live ? 0xffd34a : mine ? GOLD : 0x6a5a48, live ? 0.7 + Math.sin(this.time.now / 70) * 0.3 : 0.9);
+    g.strokeCircle(x, y, r);
+    g.lineStyle(1.5, 0xffffff, 0.25);
+    g.strokeCircle(x, y, r - 10);
+    if (mine && a && bs.aimable) {
+      // 今の角度の矢印（ボタンの中で）
+      const t = (a.angle * Math.PI) / 180;
+      const ux = Math.cos(t) * a.facing;
+      const uy = -Math.sin(t);
+      const r0 = 12;
+      const r1 = r - 16;
+      g.lineStyle(5, 0x10141c, 0.6);
+      g.lineBetween(x + ux * r0, y - 8 + uy * r0, x + ux * r1, y - 8 + uy * r1);
+      g.lineStyle(3, 0xffe27a, 1);
+      g.lineBetween(x + ux * r0, y - 8 + uy * r0, x + ux * r1, y - 8 + uy * r1);
+      g.fillStyle(0xffe27a, 1);
+      g.fillTriangle(x + ux * (r1 + 6), y - 8 + uy * (r1 + 6), x + ux * (r1 - 8) - uy * 7, y - 8 + uy * (r1 - 8) + ux * 7, x + ux * (r1 - 8) + uy * 7, y - 8 + uy * (r1 - 8) - ux * 7);
+      // パワー（外の輪を下から時計回りに）
+      const k = (a.power - POWER_MIN) / (POWER_MAX - POWER_MIN);
+      if (live || k > 0) {
+        g.lineStyle(7, live ? 0xffd34a : 0x9ad8ff, live ? 1 : 0.5);
+        g.beginPath();
+        g.arc(x, y, r + 8, Math.PI / 2, Math.PI / 2 + Math.PI * 2 * k, false);
+        g.strokePath();
+      }
+    }
+    this.fireLabel?.setText(!mine ? '発射' : live ? '止める！' : bs.aimable ? '発射' : '発動').setAlpha(mine ? 1 : 0.5);
+  }
   /** セミリアルタイムの POWER バー：今の強さ・前に放った強さの印・目盛り */
   private drawPowerBar(g: Phaser.GameObjects.Graphics) {
     const bs = this.bs;
@@ -618,7 +716,7 @@ export class HudScene extends Phaser.Scene {
       const txt = !a || !bs.isPlayerTurn ? '' : on ? `角度 ${Math.round(a.angle)}°　POWER ${Math.round(a.power)}${last ? `（前回 ${Math.round(last.angle)}°・${Math.round(last.power)}）` : ''}` : 'このわざは狙わない（もう一度押すと発動）';
       this.powerText.setText(txt || 'POWER');
       if (on && bs.isPlayerTurn && bs.powerCharge) this.powerText.setText(`${txt}　← もう一度押して止める！`);
-      if (on && bs.isPlayerTurn && !bs.powerCharge) this.powerText.setText(`${txt}　← 戦場をなぞって角度、バーを押すと動き出し、もう一度押して止めると放つ`);
+      if (on && bs.isPlayerTurn && !bs.powerCharge) this.powerText.setText(`${txt}　← 右下の発射ボタンをなぞって角度、押すとパワーが動き出し、もう一度押して止めると放つ`);
     }
   }
 
@@ -853,7 +951,9 @@ export class HudScene extends Phaser.Scene {
       this.banner(allies > 1 ? `${n}（${t.name}）の番` : `${n}の番`, COLORS.yellow, false);
       if (t.controller === 'human' && this.startCoach()) return;
       if (e.turn <= 3 && t.controller === 'human') {
-        const tip = 'わざを選んで戦場のどこでも引っぱり、離すと発動（やめるときは左の「取り消し」）／敵をタップでターゲット／2本指（マウスは右ボタン）で視点';
+        const tip = this.bs.fortressAim
+          ? '右下の発射ボタンをなぞって角度／押すとパワーが動き出し、もう一度押して止めると放つ／2本指で視点'
+          : 'わざを選んで戦場のどこでも引っぱり、離すと発動（やめるときは左の「取り消し」）／敵をタップでターゲット／2本指（マウスは右ボタン）で視点';
         const hint = this.add.container(640, 172).setDepth(100);
         const ht = textJP(this, 0, 0, tip, 19, COLORS.text).setOrigin(0.5).setStroke('#1a0e06', 4);
         const hg = this.add.graphics();
@@ -1526,7 +1626,10 @@ export class HudScene extends Phaser.Scene {
     const g = this.dyn;
     g.clear();
     if (this.allySlots.length) this.drawAllySlots(g);
-    if (this.bs.fortressAim) this.drawPowerBar(g);
+    if (this.bs.fortressAim) {
+      this.drawPowerBar(g);
+      this.drawFireBtn(g);
+    }
     // 体力（HP）
     for (const c of this.cards) {
       const t = c.tank;
