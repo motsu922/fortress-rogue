@@ -357,7 +357,8 @@ test('取り消しとパッド：引きを中心へ戻して離すと放たず�
   await page.evaluate(() => {
     const g = (window as unknown as { __game: any }).__game;
     g.scene.stop('Title');
-    g.scene.start('Battle', { config: { mode: 'practice', team: [{ tankId: 'storm', pilotId: null }], allyControl: 'all', difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'fortress', seed: 11 } });
+    // 要塞は出撃位置の上に浮島があり、右へ歩くと自動でフックを撃って乗る（DECISIONS 224）。歩いて跳ぶのを確かめるので平らな草原で
+    g.scene.start('Battle', { config: { mode: 'practice', team: [{ tankId: 'storm', pilotId: null }], allyControl: 'all', difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'meadow', seed: 11 } });
   });
   await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
   await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 60_000 }).toBe(true);
