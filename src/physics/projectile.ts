@@ -119,9 +119,16 @@ export function accelerationOf(weapon: WeaponDef, wind: number, windScale = 1): 
   };
 }
 
+/**
+ * 銃弾（重力がほとんど効かない真っ直ぐな弾：銃撃・貫通弾・呪いの魔弾など）。
+ * 追尾・エイムアシスト・連鎖の追尾で曲げず、強さに関係なくいつも全速で飛ぶ（弱く撃って垂れることもない）。DECISIONS 254
+ */
+export function isStraightShot(weapon: WeaponDef): boolean {
+  return weapon.gravityScale <= 0.1 && !weapon.meteor;
+}
 /** 発射初速。角度は水平からの仰角(度)、facingで左右。 */
 export function launchVelocity(weapon: WeaponDef, angleDeg: number, power: number, facing: 1 | -1) {
-  const speed = (weapon.muzzleSpeed * power) / 100;
+  const speed = (weapon.muzzleSpeed * (isStraightShot(weapon) ? 100 : power)) / 100;
   const a = (angleDeg * Math.PI) / 180;
   return { vx: Math.cos(a) * speed * facing, vy: -Math.sin(a) * speed };
 }
@@ -212,7 +219,10 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
   const ownerTeam = ownerView?.team;
   // 追尾：撃ち手の追尾、または連鎖で追尾になった弾
   const homing = p.linkHoming ?? ownerView?.homing;
-  if (homing && !weapon.meteor && !p.dived) steerToward(p, env, homing, ownerTeam, dt);
+  const straight = isStraightShot(weapon);
+  if (straight) {
+    // 銃弾は曲げない
+  } else if (homing && !weapon.meteor && !p.dived) steerToward(p, env, homing, ownerTeam, dt);
   else if (ownerView?.assist && !weapon.meteor && !p.dived && p.carryId === undefined) assistToward(p, env, ownerTeam, dt);
   const x0 = p.x;
   const y0 = p.y;

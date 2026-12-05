@@ -144,12 +144,35 @@ describe('連鎖（味方の弾が体を通り抜けると、その味方の効�
       expect(tr.impacts.some((im) => im.passMult === undefined && im.tankId !== 2)).toBe(true);
     });
 
-    it('追尾：敵の上を通り過ぎるはずの弾が、敵へ曲がって当たる', async () => {
+    it('追尾：銃弾は連鎖で追尾が乗っても曲がらない（真っ直ぐ。DECISIONS 254）', async () => {
       const miss = await trace(null, 6);
       const homing = await trace('moon_huntress', 6);
       expect(miss.tr.impacts.some((im) => im.tankId === 2)).toBe(false);
       expect(homing.tr.links.length).toBe(1);
-      expect(homing.tr.impacts.some((im) => im.tankId === 2)).toBe(true);
+      expect(homing.tr.impacts.some((im) => im.tankId === 2)).toBe(false);
+    });
+    it('追尾：放物線の弾は、敵の上を通り過ぎるはずでも敵へ曲がって当たる', async () => {
+      const { simulateShot, spawnShot } = await import('../src/combat/shot');
+      const { barrelGeometry } = await import('../src/core/battle');
+      const run = (ally: TankId | null, angle: number) => {
+        const b = lineUp(ally);
+        const g = b.tanks[0];
+        const geo = barrelGeometry({ ...g, angle, facing: 1 });
+        let id = 1;
+        const shots = spawnShot(WEAPONS.normal, geo.muzzleX, geo.muzzleY, angle, 100, 1, g.id, 1, () => id++);
+        const env = b.env();
+        return simulateShot({ ...env, wind: 0, tanks: env.tanks.map((t) => ({ ...t, assist: false })) }, shots, true);
+      };
+      // 追尾なしでは敵の上を越える角度を探し、その角度で追尾が乗った弾は当たる
+      let found = false;
+      for (let a = 4; a <= 30 && !found; a += 1) {
+        const miss = run(null, a);
+        if (miss.impacts.some((im) => im.tankId === 2)) continue;
+        const h = run('moon_huntress', a);
+        if (!h.links.length) continue;
+        if (h.impacts.some((im) => im.tankId === 2)) found = true;
+      }
+      expect(found).toBe(true);
     });
 
     it('大きくなる：当たり判定が太く、爆発と威力も上がる', async () => {
