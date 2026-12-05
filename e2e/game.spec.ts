@@ -239,7 +239,7 @@ test('編成：入手済みの職業と装備で出陣でき、補正が戦闘�
   expect(info.pilot).toBe('crow');
   expect(info.delayMult).toBeCloseTo(0.8); // 装備は待ち時間を変えない（操作に効く効果へ）
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.defOf((window as unknown as { __battleScene: any }).__battleScene.battle.tanks.filter((t: any) => t.team === 0)[1]).hookRangeMult)).toBeCloseTo(1.6);
-  expect(info.width).toBeGreaterThan(1200); // チーム戦は広いフィールド
+  expect(info.width).toBe(1200); // チーム戦は標準の幅（3体以下はさらに狭い。DECISIONS 240）
 });
 
 test('戦場の引き：戦場のどこでも引くと向き・角度・強さが決まり、離すと放つ。狙っている間は左のパッドの上に取り消しボタン', async ({ page }) => {
