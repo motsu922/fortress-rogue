@@ -436,11 +436,18 @@ export class BattleScene extends Phaser.Scene {
     });
   }
   /** フックの印をタップした：そこへ撃つ。戻り値：印に当たったか */
-  tapHookMark(screenX: number, screenY: number): boolean {
-    if (!this.hookMarks.length || !this.canHook) return false;
+  private hookMarkHit(screenX: number, screenY: number) {
+    if (!this.hookMarks.length || !this.canHook) return undefined;
     const p = this.cameras.main.getWorldPoint(screenX, screenY);
     const r = 34 / this.cameras.main.zoom + 6;
-    const m = this.hookMarks.find((h) => Math.hypot(p.x - h.spot.ax, p.y - h.spot.ay) <= r);
+    return this.hookMarks.find((h) => Math.hypot(p.x - h.spot.ax, p.y - h.spot.ay) <= r);
+  }
+  /** 画面のこの点にフックの印があるか（撃たない） */
+  hookMarkAt(screenX: number, screenY: number): boolean {
+    return !!this.hookMarkHit(screenX, screenY);
+  }
+  tapHookMark(screenX: number, screenY: number): boolean {
+    const m = this.hookMarkHit(screenX, screenY);
     if (!m) return false;
     this.cmdMove(0);
     const ok = this.battle.apply({ type: 'hook', x: m.spot.x, y: m.spot.y });

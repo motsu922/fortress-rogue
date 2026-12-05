@@ -232,6 +232,7 @@ export class HudScene extends Phaser.Scene {
     let pan: { x: number; y: number } | null = null;
     // 短く触れて離した（ほぼ動かさない）＝タップ：敵ならターゲット指定
     let tap: { x: number; y: number; at: number } | null = null;
+    let hookTap: { id: number; x: number; y: number; at: number } | null = null;
     field.on('pointerdown', (p: Phaser.Input.Pointer) => {
       audio.resume();
       // 右クリック：狙いの取り消し。右ボタンで引きずると視点（マウスには2本指が無いので）
@@ -241,8 +242,8 @@ export class HudScene extends Phaser.Scene {
         return;
       }
       if (this.stickOf(p.id)) return;
-      // フックの印をタップ：そこへフックを撃つ（DECISIONS 249）
-      if (this.jog.pointerId === -1 && this.bs.tapHookMark(p.x, p.y)) return;
+      // フックの印の上で押した：動かさずに離したら（タップ）そこへフックを撃つ。引きずったら今までどおり（DECISIONS 249）
+      hookTap = this.jog.pointerId === -1 && this.bs.hookMarkAt(p.x, p.y) ? { id: p.id, x: p.x, y: p.y, at: this.time.now } : null;
       // 2本目の指：引き始めたばかり（ほとんど引いていない）なら狙いをやめて、2本指の視点移動・拡大へ
       if (this.jog.pointerId !== -1) {
         if (Math.hypot(this.jog.kx - this.jog.bx, this.jog.ky - this.jog.by) < 24) this.releaseAim();
@@ -269,6 +270,17 @@ export class HudScene extends Phaser.Scene {
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
       if (p.id === this.firePtr) return this.fireUp();
+      if (hookTap && hookTap.id === p.id) {
+        const h = hookTap;
+        hookTap = null;
+        if (Math.hypot(p.x - h.x, p.y - h.y) < 14 && this.time.now - h.at < 500 && this.bs.tapHookMark(h.x, h.y)) {
+          const st0 = this.stickOf(p.id);
+          if (st0) this.releaseAim();
+          pan = null;
+          tap = null;
+          return;
+        }
+      }
       if (p.id === this.zoomBarId) {
         this.zoomBarId = -1;
         return;
@@ -414,7 +426,7 @@ export class HudScene extends Phaser.Scene {
     this.hookBtn.setName('hook');
     const atbList = this.bs.fortressAim;
     if (atbList) this.buildAtbList();
-    mkBtn(atbList ? ATB_END.x : 881, by, atbList ? ATB_END_W : 294, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: atbList ? undefined : rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim, icon: actionIcon(rt ? 'swap' : 'end') }).setName('end-turn');
+    mkBtn(atbList ? ATB_END.x : 881, by, atbList ? ATB_END_W : 294, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: atbList ? undefined : rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim, icon: actionIcon(rt ? 'swap' : 'end'), ...(atbList ? { bare: true, bareAlpha: 1 } : {}) }).setName('end-turn');
     // セミリアルタイム：POWER バー（押すと動き出し、もう一度押して止めると放つ）。角度は戦場をなぞる（DECISIONS 229・231）
     if (this.bs.fortressAim) {
       this.powerText = textJP(this, POWER_BAR.x + 14, POWER_BAR.y + POWER_BAR.h / 2, '', 16, COLORS.yellow).setOrigin(0, 0.5).setDepth(6).setStroke('#1a0e06', 4);

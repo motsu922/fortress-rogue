@@ -135,6 +135,8 @@ export interface ButtonOptions {
   icon?: string;
   /** 板（背景の枠）を描かない：アイコンと文字だけ（選んでいる・押している間は後ろに淡い光） */
   bare?: boolean;
+  /** 枠なしのとき、触っていない間の濃さ（既定 0.5。戦場に重ならない所に置くボタンは 1） */
+  bareAlpha?: number;
 }
 
 /** タッチしやすいボタン（木の板・金縁。選択中は金色に光る） */
@@ -289,7 +291,7 @@ export class NeonButton extends Phaser.GameObjects.Container {
       this.label.setColor(this.selectedFlag ? css(COLORS.yellow) : css(COLORS.text));
       this.setScale(this.pressed ? 0.96 : 1);
       // 戦場の上に重なるので半透明（後ろの敵が見える）。選んでいる・押している間だけ濃く
-      this.setAlpha(!this.enabledFlag ? 0.2 : this.pressed ? 0.9 : this.selectedFlag ? 0.68 : 0.5);
+      this.setAlpha(!this.enabledFlag ? 0.2 : this.pressed ? 0.9 : this.selectedFlag ? 0.68 : (this.opts.bareAlpha ?? 0.5));
       return;
     }
     // 影・グラデーションの板・上半分の光沢・下の暗い帯・金の二重縁

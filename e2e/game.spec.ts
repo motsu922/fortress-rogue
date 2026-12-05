@@ -618,10 +618,15 @@ test('セミリアルタイム：ゲージが満ちたキャラから動き、�
   const box = (await page.locator('#game canvas').boundingBox())!;
   const sx = box.width / 1280;
   const before = await page.evaluate(() => { const s = (window as unknown as { __battleScene: any }).__battleScene; const a = s.battle.active; return { angle: a.angle, facing: a.facing, sx: s.cameras.main.scrollX }; });
-  await page.mouse.move(box.x + 700 * sx, box.y + 300 * sx);
-  await page.mouse.down();
-  await page.mouse.move(box.x + 450 * sx, box.y + 300 * sx, { steps: 8 });
-  await page.mouse.up();
+  // 視点が端に当たっていると片方へは動かないので、左へなぞって動かなければ右へもなぞる
+  for (const [x0, x1] of [[700, 450], [450, 950]]) {
+    await page.mouse.move(box.x + x0 * sx, box.y + 300 * sx);
+    await page.mouse.down();
+    await page.mouse.move(box.x + x1 * sx, box.y + 300 * sx, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    if ((await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.cameras.main.scrollX)) !== before.sx) break;
+  }
   const after = await page.evaluate(() => { const s = (window as unknown as { __battleScene: any }).__battleScene; const a = s.battle.active; return { angle: a.angle, facing: a.facing, sx: s.cameras.main.scrollX }; });
   expect(after.angle).toBe(before.angle);
   expect(after.facing).toBe(before.facing);
