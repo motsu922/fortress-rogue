@@ -102,6 +102,14 @@ const ZOOM_MAX = 3;
 const ZOOM_BAR = { x0: 170, x1: 400, y: 200, hitH: 48, labelDy: -34 };
 /** リアルタイム：左上（味方のHPの札があった所）に置く。味方のHPは下の仲間ボタンで見る（DECISIONS 219） */
 const ZOOM_BAR_TOP = { x0: 50, x1: 366, y: 32, hitH: 58, labelDy: 32 };
+/** 左側の操作の元の位置（1280×720 の枠の中）。横長の画面では画面の左端までずらす（DECISIONS 235） */
+const LEFT_BASE = {
+  pad: PAD_ZONE.x, cancel: CANCEL_ZONE.x, hook: HOOK_BTN.x,
+  zoom: [ZOOM_BAR.x0, ZOOM_BAR.x1], zoomTop: [ZOOM_BAR_TOP.x0, ZOOM_BAR_TOP.x1],
+  power: POWER_FRAME.x, powerBar: POWER_BAR.x,
+};
+/** 横長の画面で、左側の操作を左へずらした量（行動順の札など create の外で使う） */
+let leftShift = 0;
 
 /** 仲間への指示：掛け声・小見出し・色（DECISIONS 216） */
 const ORDER_SHOUT: Record<AllyOrder, string> = { free: '自由に！', attack: '攻めろ！', defend: '守れ！', hide: '隠れろ！' };
@@ -185,6 +193,15 @@ export class HudScene extends Phaser.Scene {
     const edge = uiOffset(this).x;
     SKILL_COL.x = SKILL_COL_X + edge;
     FIRE_BTN.x = FIRE_BTN_X + edge;
+    // 左側（歩くスティック・フック・拡大率のつまみ・取り消し・パワーバー・行動順）も同じく画面の左端へ（DECISIONS 235）
+    leftShift = edge;
+    PAD_ZONE.x = LEFT_BASE.pad - edge;
+    CANCEL_ZONE.x = LEFT_BASE.cancel - edge;
+    HOOK_BTN.x = LEFT_BASE.hook - edge;
+    [ZOOM_BAR.x0, ZOOM_BAR.x1] = [LEFT_BASE.zoom[0] - edge, LEFT_BASE.zoom[1] - edge];
+    [ZOOM_BAR_TOP.x0, ZOOM_BAR_TOP.x1] = [LEFT_BASE.zoomTop[0] - edge, LEFT_BASE.zoomTop[1] - edge];
+    POWER_FRAME.x = LEFT_BASE.power - edge;
+    POWER_BAR.x = LEFT_BASE.powerBar - edge;
     // シーンは使い回されるので、前の戦闘の状態を消す（DECISIONS 190・191）。とどめの演出中に戦闘が終わると集中線が残った
     this.cine = false;
     // 前の戦闘で触ったまま終わった指（スティック）は、新しい戦闘では離したことにする（残ると次の指を受け付けず、歩けない・狙えない）
@@ -308,14 +325,14 @@ export class HudScene extends Phaser.Scene {
     const rt = this.bs.realtime;
     if (!rt) {
       const g = this.g;
-      gradientRect(g, 8, 72, 340, 70, 0x2a2040, 0x120c1c, 0.82, 10);
+      gradientRect(g, 8 - edge, 72, 340, 70, 0x2a2040, 0x120c1c, 0.82, 10);
       g.lineStyle(1.5, GOLD, 0.6);
-      g.strokeRoundedRect(8, 72, 340, 70, 10);
+      g.strokeRoundedRect(8 - edge, 72, 340, 70, 10);
     }
-    textJP(this, 16, 74, '行動順', 14, COLORS.yellow).setVisible(!rt);
+    textJP(this, 16 - edge, 74, '行動順', 14, COLORS.yellow).setVisible(!rt);
     for (let i = 0; i < 5; i++) {
-      const icon = this.add.image(84 + i * 54, 112, tankTextureKey('storm', 0, 0)).setOrigin(0.5, 1).setScale(UNIT_SCALE).setDepth(6);
-      const label = textJP(this, 84 + i * 54, 116, '', 14, COLORS.dim).setOrigin(0.5, 0).setStroke('#1a0e06', 3).setDepth(7);
+      const icon = this.add.image(84 - edge + i * 54, 112, tankTextureKey('storm', 0, 0)).setOrigin(0.5, 1).setScale(UNIT_SCALE).setDepth(6);
+      const label = textJP(this, 84 - edge + i * 54, 116, '', 14, COLORS.dim).setOrigin(0.5, 0).setStroke('#1a0e06', 3).setDepth(7);
       this.orderIcons.push({ icon, label });
     }
 
@@ -338,7 +355,7 @@ export class HudScene extends Phaser.Scene {
 
     // 下部：木の操作盤
     // 右端はわざの列が下まで伸びるので、操作盤はその手前まで
-    const bottomPanel = panel(this, 6, PANEL_Y, 1032, 126, COLORS.line, 0.94);
+    const bottomPanel = panel(this, 6 - edge, PANEL_Y, 1032 + 2 * edge, 126, COLORS.line, 0.94);
     // UI の絵：読み込めたら、下の操作盤・発射ボタン・パワーバー・選んだわざの光る枠を絵に（DECISIONS 233）
     loadUiArt(this, () => this.buildArt(bottomPanel));
     const by = PANEL_Y + 68;
@@ -627,7 +644,7 @@ export class HudScene extends Phaser.Scene {
   /** UI の絵を読み込めた：下の操作盤・パワーバー・発射ボタン・選んだわざの光る枠を絵に（DECISIONS 233） */
   private buildArt(bottomPanel: Phaser.GameObjects.Graphics) {
     if (hasUi(this, 'panel_big')) {
-      this.add.nineslice(6 + 516, PANEL_Y + 63, uiKey('panel_big'), undefined, 1032, 126, 40, 40, 30, 30).setDepth(-1);
+      this.add.nineslice(6 + 516, PANEL_Y + 63, uiKey('panel_big'), undefined, 1032 + 2 * leftShift, 126, 40, 40, 30, 30).setDepth(-1);
       bottomPanel.setVisible(false);
     }
     if (this.bs.fortressAim) {
