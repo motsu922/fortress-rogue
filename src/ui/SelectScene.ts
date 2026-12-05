@@ -1,4 +1,6 @@
 import { GEAR_KEY } from '../data/gear';
+import { rtText } from '../data/realtimeText';
+import { isRealtimeMode } from './settings';
 import { awakening, canFuse, canRaise, fuse, fusionCost, fusionMaterialStars, fusionMaterials, fusionNeedsSameName, PROGRESSION, maxLevel, maxLevelFor, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent, unitLevel, xpForLevel } from '../meta/progression';
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
@@ -387,7 +389,7 @@ export class SelectScene extends Phaser.Scene {
     const smText = [sm > 1 ? `わざ性能 ×${sm.toFixed(2)}` : '', nextRed ? `赤★${nextRed.red}で ×${nextRed.mult.toFixed(2)}` : ''].filter(Boolean).join('／');
     if (smText) c.add(textJP(this, lx + 4, y + 136, smText, 15, sm > 1 ? 0xff8a7a : COLORS.text).setStroke('#1a0e06', 4).setName('hero-redstar'));
     if (!art) c.add(unitImage(this, lx + 150, y + 300, id, 0, 5.6 * PORTRAIT_SCALE));
-    const descT = textJP(this, lx, y + 336, tank.description, 17, COLORS.text, { wordWrap: { width: 330, useAdvancedWrap: true }, lineSpacing: 4 });
+    const descT = textJP(this, lx, y + 336, rtText(tank.description, isRealtimeMode()), 17, COLORS.text, { wordWrap: { width: 330, useAdvancedWrap: true }, lineSpacing: 4 });
     c.add(descT);
     // 赤星の進化：赤★2・4・6 でわざそのものが変わる（届いた段は赤く）
     const tiers = evolvedTiers(tank, u.stars);
@@ -485,17 +487,17 @@ export class SelectScene extends Phaser.Scene {
     // 右：特性・編成ボタン
     const rx = x + 870;
     c.add(sectionTitle(this, rx, y + 64, `特性【${tank.trait.name}】`, 300));
-    c.add(textJP(this, rx, y + 104, tank.trait.text, 17, COLORS.text, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 4 }));
+    c.add(textJP(this, rx, y + 104, rtText(tank.trait.text, isRealtimeMode()), 17, COLORS.text, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 4 }));
     const sw = WEAPONS[sig];
     c.add(sectionTitle(this, rx, y + 242, `固有スキル【${evoName(weaponLabel(tank, sig, sw.name), tiers[sig])}】`, 300));
-    c.add(textJP(this, rx, y + 280, sw.description, 16, COLORS.text, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 3 }));
+    c.add(textJP(this, rx, y + 280, rtText(sw.description, isRealtimeMode()), 16, COLORS.text, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 3 }));
     // 連鎖：味方の弾がこのキャラを通り抜けると乗る効果
     const lk = linkFor(tank.id, tank.base);
     if (lk) {
       const ik = linkIconKey(lk.kind);
       if (this.textures.exists(ik)) c.add(this.add.image(rx + 12, y + 403, ik).setDisplaySize(26, 26));
       c.add(textJP(this, rx + (this.textures.exists(ik) ? 30 : 0), y + 392, `連鎖【${lk.name}】`, 17, 0x7affc8));
-      c.add(textJP(this, rx, y + 416, linkText(lk), 14, COLORS.dim, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 2 }));
+      c.add(textJP(this, rx, y + 416, rtText(linkText(lk), isRealtimeMode()), 14, COLORS.dim, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 2 }));
     }
     // 覚醒（融合）
     const fz = new NeonButton(this, rx + 150, y + 506, {
@@ -613,7 +615,7 @@ export class SelectScene extends Phaser.Scene {
     const x = 640 - W / 2;
     const title = textJP(this, x + 34, 0, `${sig ? '★' : ''}${evoName(weaponLabel(tank, wid, WEAPONS[wid].name), tier)}`, 30, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 5);
     const lvT = textJP(this, x + W - 34, 6, `${redStarSkillMult(u.stars) > 1 ? `赤星×${redStarSkillMult(u.stars).toFixed(2)}　` : ''}スキルLv ${lv}/${PROGRESSION.skillMax}`, 22, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
-    const desc = textJP(this, x + 34, 52, tier ? `${w.description}\n【${EVO_MARK[tier]}】${evolutionText(wid, tier)}` : w.description, 21, COLORS.text, { wordWrap: { width: W - 68, useAdvancedWrap: true }, lineSpacing: 5 });
+    const desc = textJP(this, x + 34, 52, rtText(tier ? `${w.description}\n【${EVO_MARK[tier]}】${evolutionText(wid, tier)}` : w.description, isRealtimeMode()), 21, COLORS.text, { wordWrap: { width: W - 68, useAdvancedWrap: true }, lineSpacing: 5 });
     const starMult = redStarSkillMult(u.stars);
     const now = skillStats(w, { firepower, lv, turnCd, starMult });
     let yy = 66 + desc.height;

@@ -59,6 +59,9 @@ export function barrelGeometry(t: TankState, def: TankDef = TANKS[t.defId]) {
 }
 
 /** 出撃に適した列か：地面があり、周囲が平坦で、近くに奈落（地面の無い列）が無い */
+/** リアルタイムで「押している間だけ続く」構え（盾・反撃の構え。分身・復活の祈りは押した瞬間に効く） */
+export const isHoldGuard = (w: WeaponDef): boolean => !!w.guard && !w.decoy && !w.revive;
+
 function goodSpawn(terrain: Terrain, x: number): boolean {
   if (x < 30 || x > terrain.width - 30) return false;
   const g = terrain.firstSolidBelow(x, 0);
@@ -137,7 +140,7 @@ export function redStarSkillMult(stars: number): number {
   for (const s of RED_STAR_SKILL) if (red >= s.red) m = s.mult;
   return m;
 }
-const REALTIME_HIDE_SECONDS = 2.5;
+const REALTIME_HIDE_SECONDS = REALTIME.HIDE_SECONDS;
 /** ジャンプの強さ（0〜100）→ 初速の倍率。指定なしは全力。弱くても低すぎない（0.55〜1） */
 export function hookRange(def: TankDef): number {
   return HOOK.RANGE * (def.hookRangeMult ?? 1);
@@ -338,7 +341,7 @@ export class Battle {
     const def = this.defOf(attacker);
     const bonus = def.weakPointBonus ?? 0;
     // 狩人の集中：その手番に歩いていなければ頭の判定がさらに広がる（ターン制）
-    const pad = (def.shotHitPad ?? 0) + (def.focusHeadPad && !this.realtime && attacker.moveUsed < 1 ? def.focusHeadPad : 0);
+    const pad = (def.shotHitPad ?? 0) + (def.focusHeadPad && (this.realtime ? attacker.focusShot : attacker.moveUsed < 1) ? def.focusHeadPad : 0);
     if (!bonus && !pad) return this.hit;
     // 弾が太い分、頭の判定も上と左右に広げる（下＝胴の側は広げない）
     return { ...this.hit, weakPoint: this.hit.weakPoint + bonus, weakPointPadding: this.hit.weakPointPadding + pad, weakPadBelow: this.hit.weakPointPadding };
@@ -573,6 +576,8 @@ export class Battle {
         if (def.moonCycle?.reset.includes(w.id)) t.moonReset = true;
         break;
       }
+      case 'release':
+        return false;
       case 'hook':
         // フック：歩ける距離を少し使う（刺さったときだけ）
         if (def.flying || t.hook || t.rootedTurn || def.moveRange - t.moveUsed < hookTurnCost(def)) return false;
@@ -593,7 +598,9 @@ export class Battle {
     const t = this.tanks[id];
     if (!t || !t.alive || this.phase !== 'live') return false;
     const def = this.defOf(t);
-    const stunned = (t.stun ?? 0) > 0;
+    // 眠り（攻撃されるまで）は動けない。移動封じは歩く・跳ぶ・フックができない（DECISIONS 211）
+    const stunned = (t.stun ?? 0) > 0 || !!t.asleep;
+    const rooted = !!t.rooted;
     switch (cmd.type) {
       case 'aim':
         t.angle = Math.round(Math.max(ANGLE_MIN, Math.min(ANGLE_MAX, cmd.angle)) * 10) / 10;
@@ -613,7 +620,7 @@ export class Battle {
         if (cmd.dir !== 0) t.facing = cmd.dir;
         break;
       case 'jump': {
-        if (def.flying || !t.grounded || t.hook || stunned) return false;
+        if (def.flying || !t.grounded || t.hook || stunned || rooted) return false;
         if (def.landShock) t.shockArmed = true;
         const k = (def.jumpMult ?? 1) * jumpScale(cmd.power);
         const dir = cmd.dir ?? t.moveDir ?? 0;
@@ -624,9 +631,16 @@ export class Battle {
       case 'fire': {
         const w = this.weaponOf(t);
         if (stunned || this.cooldownLeft(t, t.weaponId) > 0) return false;
+        // 構えたまま別のわざを使うと、構えは解ける
+        if (t.guardHold) {
+          if (t.guardHold.weaponId === w.id) return false;
+          this.endGuardHold(t);
+        }
         if (w.melee || w.leap || w.guard) {
           if (!this.swordMove(t, w)) return false;
-          t.cooldowns = { ...t.cooldowns, [w.id]: this.weaponCooldown(t, w) };
+          // 構え（盾・反撃）：押している間だけ続く。クールタイムは離したときから（DECISIONS 211）
+          if (isHoldGuard(w)) t.guardHold = { weaponId: w.id, since: this.tick };
+          else t.cooldowns = { ...t.cooldowns, [w.id]: this.weaponCooldown(t, w) };
           break;
         }
         // 押すだけの固有スキル（リアルタイム）：12秒続き、雷雲・聖域は4秒ごとに効く
@@ -643,11 +657,16 @@ export class Battle {
           break;
         }
         if (!t.grounded) return false;
+        if (w.carry && !this.carryTarget(t)) return false;
         this.fireRealtime(t);
         break;
       }
+      case 'release':
+        if (!t.guardHold) return false;
+        this.endGuardHold(t);
+        break;
       case 'hook':
-        if (def.flying || t.hook || stunned || (t.hookCd ?? 0) > 0) return false;
+        if (def.flying || t.hook || stunned || rooted || (t.hookCd ?? 0) > 0) return false;
         this.startHook(t, cmd.x, cmd.y);
         t.hookCd = HOOK.COOLDOWN * (this.defOf(t).hookCostMult ?? 1);
         break;
@@ -656,6 +675,79 @@ export class Battle {
     }
     this.commandLog.push({ tick: this.tick, unitId: t.id, cmd });
     return true;
+  }
+
+  /** リアルタイム：押している間の構えを終える（離した・時間切れ）。構えていた長さに応じたクールタイム */
+  private endGuardHold(t: TankState): void {
+    const h = t.guardHold;
+    if (!h) return;
+    t.guardHold = null;
+    t.guarding = 0;
+    t.counter = 0;
+    const w = this.weaponFor(t, h.weaponId);
+    const held = (this.tick - h.since) * FIXED_DT;
+    t.cooldowns = { ...t.cooldowns, [w.id]: Math.max(this.weaponCooldown(t, w), held * REALTIME.GUARD_CD_PER_SEC) };
+    this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'guardEnd', value: Math.round(held * 10) / 10, x: t.x, y: t.y });
+  }
+
+  /** リアルタイム：手番で数える状態を秒で消す（付いた瞬間から数える。当たって消えたら数え直し）（DECISIONS 211） */
+  private tickStatusTimers(t: TankState, dt: number): void {
+    const L = (t.rtLeft ??= {});
+    const R = REALTIME;
+    const watch = (key: keyof NonNullable<TankState['rtLeft']>, on: boolean, sec: number, clear: () => void) => {
+      if (!on) {
+        delete L[key];
+        return;
+      }
+      if (L[key] === undefined) {
+        L[key] = sec;
+        return;
+      }
+      L[key]! -= dt;
+      if (L[key]! <= 0) {
+        delete L[key];
+        clear();
+      }
+    };
+    watch('root', !!t.rooted, R.DISABLE_SECONDS, () => (t.rooted = false));
+    watch('sleep', !!t.asleep, R.DISABLE_SECONDS, () => {
+      t.asleep = false;
+      this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'wake', value: 0, x: t.x, y: t.y });
+    });
+    watch('vuln', !!t.vuln, R.ONE_HIT_SECONDS, () => (t.vuln = undefined));
+    watch('ward', !!t.ward, R.ONE_HIT_SECONDS, () => (t.ward = undefined));
+    watch('decoy', !!t.decoy, R.ONE_HIT_SECONDS, () => (t.decoy = false));
+    watch('shield', !!t.shield, R.SHIELD_SECONDS, () => {
+      t.shield = undefined;
+      t.shieldTurns = undefined;
+    });
+    watch('frenzy', (t.frenzy ?? 0) > 0, R.FRENZY_SECONDS, () => (t.frenzy = 0));
+    // 弱点の印は、付けられた敵の側で数える
+    watch('mark', !!t.mark, R.ONE_HIT_SECONDS, () => (t.mark = undefined));
+  }
+
+  /** リアルタイム：手番を早める（ターン制の時間 amount）＝わざのクールタイムを amount ÷ 100 秒縮める */
+  private hasteRealtime(t: TankState, owner: TankState, amount: number): void {
+    const sec = amount / REALTIME.HASTE_DIVISOR;
+    if (sec <= 0 || !t.cooldowns) return;
+    const cds = { ...t.cooldowns };
+    let any = false;
+    for (const k of Object.keys(cds) as WeaponId[]) {
+      if ((cds[k] ?? 0) > 0) any = true;
+      cds[k] = Math.max(0, (cds[k] ?? 0) - sec);
+    }
+    t.cooldowns = cds;
+    if (any) this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'haste', value: Math.round(amount), x: t.x, y: t.y });
+  }
+
+  /** リアルタイム：手番を遅らせる（amount）＝その秒数だけ動けず、わざのクールタイムも延びる（足止めと同じ） */
+  private slowRealtime(t: TankState, amount: number): void {
+    const sec = amount / REALTIME.SNARE_DIVISOR;
+    t.stun = Math.max(t.stun ?? 0, sec);
+    t.moveDir = 0;
+    const cds = { ...t.cooldowns };
+    for (const w of this.defOf(t).weapons) cds[w] = (cds[w] ?? 0) + sec;
+    t.cooldowns = cds;
   }
 
   /** 剣士のわざ：跳躍（自分を飛ばす）・斬撃（目の前の敵を斬る）。スタミナを使い、手番は終わらない */
@@ -751,7 +843,11 @@ export class Battle {
       // 刺して離れる（盗賊）：当たると移動力が戻る（ターン制）
       if (hits > 0 && def.hitRefundMove && !this.realtime) t.moveUsed = Math.max(0, t.moveUsed - def.hitRefundMove);
       // 赤い頭巾：刺すたびに勢いづく（この手番の攻撃が上がる）
-      if (hits > 0 && def.stabFrenzy) t.frenzy = Math.min(def.stabFrenzy.max, (t.frenzy ?? 0) + def.stabFrenzy.step);
+      if (hits > 0 && def.stabFrenzy) {
+        // リアルタイムは刺す回数がずっと多いので、勢いの伸びと上限を抑える（DECISIONS 214）
+        const k = this.realtime ? REALTIME.FRENZY_SCALE : 1;
+        t.frenzy = Math.min(def.stabFrenzy.max * k, (t.frenzy ?? 0) + def.stabFrenzy.step * k);
+      }
       this.emit({ type: 'slash', tick: this.tick, unitId: t.id, weaponId: w.id, x: t.x, y: t.y, facing: t.facing, hits, backstabs, stamina: t.stamina ?? 0 });
     }
     if (!this.realtime) {
@@ -836,8 +932,26 @@ export class Battle {
     t.cooldowns = { ...t.cooldowns, [weapon.id]: this.weaponCooldown(t, weapon) };
     // 攻撃強化は撃つたびに1回分。使い切っても、放った弾が届くまでの少しの間は残す
     if (t.buff && t.buff.actions > 0 && --t.buff.actions <= 0) t.buffUntil = this.tick + Math.round(2.5 / FIXED_DT);
+    t.lastFireTick = this.tick;
+    const def = this.defOf(t);
+    // 狩人の集中：しばらく歩かずに放った一撃は頭の判定が広い（着弾まで覚えておく）
+    t.focusShot = this.tick - (t.lastMoveTick ?? -1e9) >= Math.round(REALTIME.FOCUS_STILL_SECONDS / FIXED_DT);
     const p = shots[0];
     this.emit({ type: 'fire', tick: this.tick, unitId: t.id, weaponId: weapon.id, x: p.x, y: p.y, angle: t.angle, power: t.power, facing: t.facing });
+    // 運命のサイコロ（6ならわざの待ち時間が縮む）・仲間投げ・大砲の反動・月の満ち欠け（ターン制と同じ）
+    if (weapon.dice) {
+      const face = this.rng.int(1, 6);
+      const mult = [0, 0, 0.5, 1, 1.5, 2.5, 3.5][face];
+      for (const s of shots) s.warhead = { ...s.warhead, damage: Math.round(s.warhead.damage * mult) };
+      this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'dice', value: face, x: t.x, y: t.y });
+      if (face === 6) this.hasteRealtime(t, t, 150);
+    }
+    if (weapon.carry) {
+      const ally = this.carryTarget(t);
+      if (ally) shots[0].carryId = ally.id;
+    }
+    if (weapon.recoil && t.grounded) startJump(t, (-t.facing) as 1 | -1, 70, weapon.recoil);
+    if (def.moonCycle?.reset.includes(weapon.id)) t.moonReset = true;
     for (const s of shots) this.emit({ type: 'projectileSpawn', tick: this.tick, projId: s.id, x: s.x, y: s.y, weaponId: weapon.id, generation: 0 });
   }
 
@@ -1061,7 +1175,10 @@ export class Battle {
       if (t.cooldowns) for (const k of Object.keys(t.cooldowns) as WeaponId[]) t.cooldowns[k] = Math.max(0, (t.cooldowns[k] ?? 0) - dt);
       t.hookCd = Math.max(0, (t.hookCd ?? 0) - dt);
       if (t.guarding) t.guarding = Math.max(0, t.guarding - dt);
+      // 構えは押している間だけ。いちばん長く構えられる秒数を過ぎたら自然に解く
+      if (t.guardHold && !t.guarding) this.endGuardHold(t);
       if (t.hidden) t.hidden = Math.max(0, t.hidden - dt);
+      this.tickStatusTimers(t, dt);
       if (def.stamina !== undefined) t.stamina = Math.min(def.stamina, (t.stamina ?? 0) + STAMINA.REGEN_PER_SEC * dt);
       t.stun = Math.max(0, (t.stun ?? 0) - dt);
       if (t.buff && t.buff.actions <= 0 && t.buffUntil !== undefined && this.tick >= t.buffUntil) {
@@ -1076,7 +1193,8 @@ export class Battle {
       }
       // 移動
       const dir = t.moveDir ?? 0;
-      if (dir !== 0 && !t.hook && (t.stun ?? 0) <= 0) {
+      if (dir !== 0 && !t.hook && (t.stun ?? 0) <= 0 && !t.rooted && !t.asleep) {
+        t.lastMoveTick = this.tick;
         if (def.flying) hoverMove(t, this.terrain, dir, def.moveSpeed, dt);
         else if (t.grounded) moveStep(t, this.terrain, dir, { speed: def.moveSpeed, climbMaxDeg: def.climbMaxDeg }, dt);
         else if (t.vx === 0 || t.vx === undefined) t.facing = dir;
@@ -1331,15 +1449,9 @@ export class Battle {
           this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'poison', value: wh.poison.turns, x: t.x, y: t.y });
         }
         if (wh.snare) {
-          if (this.realtime) {
-            // 足止め：少しの間動けず、わざのクールタイムも延びる
-            const sec = wh.snare.delay / REALTIME.SNARE_DIVISOR;
-            t.stun = Math.max(t.stun ?? 0, sec);
-            t.moveDir = 0;
-            const cds = { ...t.cooldowns };
-            for (const w of this.defOf(t).weapons) cds[w] = (cds[w] ?? 0) + sec;
-            t.cooldowns = cds;
-          } else t.nextTime += wh.snare.delay;
+          // 足止め：少しの間動けず、わざのクールタイムも延びる（リアルタイム）
+          if (this.realtime) this.slowRealtime(t, wh.snare.delay);
+          else t.nextTime += wh.snare.delay;
           this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'snare', value: wh.snare.delay, x: t.x, y: t.y });
         }
         // 吹き飛ばし：着弾点から外へ跳ね飛ばす（飛行・ボスは動かない）
@@ -1513,8 +1625,9 @@ export class Battle {
         for (const t of ts) {
           if (!t.alive) continue;
           boom(wh({ damage: 160, blastRadius: 10 }), 'moon_thunder', hit(t).x, hit(t).y, t.id);
-          if (t.alive && !this.realtime) {
-            t.nextTime += 80;
+          if (t.alive) {
+            if (this.realtime) this.slowRealtime(t, 80);
+            else t.nextTime += 80;
             status(t, 'snare', 80);
           }
         }
@@ -1556,13 +1669,12 @@ export class Battle {
         }
         break;
       case 'timeStop':
-        if (!this.realtime) {
-          for (const t of foes()) {
-            t.nextTime += 110;
-            status(t, 'snare', 110);
-          }
-          for (const t of this.tanks) if (t.alive && t.team === owner.team && t.id !== owner.id) this.hasteAlly(t, owner, 60);
+        for (const t of foes()) {
+          if (this.realtime) this.slowRealtime(t, 110);
+          else t.nextTime += 110;
+          status(t, 'snare', 110);
         }
+        for (const t of this.tanks) if (t.alive && t.team === owner.team && t.id !== owner.id) this.hasteAlly(t, owner, 60);
         break;
       case 'curseAll':
         for (const t of foes()) {
@@ -1727,7 +1839,7 @@ export class Battle {
 
   /** 仲間の次の手番を amount 早める（ターン制のみ。今の時刻より前にはしない） */
   private hasteAlly(t: TankState, owner: TankState, amount: number): void {
-    if (this.realtime) return;
+    if (this.realtime) return this.hasteRealtime(t, owner, amount);
     const now = owner.nextTime; // 今の手番の時刻（撃った本人はまだディレイが足されていない）
     const cut = Math.min(Math.round(amount), Math.max(0, t.nextTime - now));
     if (cut <= 0) return;
@@ -1830,7 +1942,8 @@ export class Battle {
     owner.stats.kills++;
     const d = this.defOf(owner);
     if (d.killHeal && owner.alive) this.healUnit(owner, owner, owner.maxHp * d.killHeal);
-    if (d.killHaste && !this.realtime) {
+    if (d.killHaste && this.realtime) this.hasteRealtime(owner, owner, d.killHaste);
+    else if (d.killHaste) {
       owner.nextTime -= d.killHaste;
       this.emit({ type: 'status', tick: this.tick, unitId: owner.id, sourceId: owner.id, kind: 'haste', value: d.killHaste, x: owner.x, y: owner.y });
     }
@@ -2018,6 +2131,23 @@ export class Battle {
 
   /** 手番の開始時（リアルタイムでは一定間隔）に働く効果：毒・祈り（回復）・号令 */
   private pulseEffects(t: TankState): void {
+    // リアルタイム：「手番ごと」に変わる特性は一定の間隔で（月が満ちる・撃たずにいると魔力が溜まる）
+    if (this.realtime) {
+      const d = this.defOf(t);
+      if (d.moonCycle) {
+        t.moon = t.moonReset ? 0 : Math.min(d.moonCycle.max, (t.moon ?? -1) + 1);
+        t.moonReset = false;
+      }
+      const cm = d.chargeMagic;
+      if (cm) {
+        const fired = t.lastFireTick !== undefined && this.tick - t.lastFireTick < Math.round(REALTIME.PULSE_SECONDS / FIXED_DT);
+        if (fired) t.charge = 0;
+        else if ((t.charge ?? 0) < cm.max) {
+          t.charge = (t.charge ?? 0) + 1;
+          this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'charge', value: t.charge, x: t.x, y: t.y });
+        }
+      }
+    }
     // からくり砲台：置いた本人の手番の始めに撃ち、残りを減らす
     if (this.turrets.length) {
       for (const q of this.turrets.filter((r) => r.ownerId === t.id)) {

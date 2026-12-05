@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { isHoldGuard } from '../core/battle';
+import { rtText } from '../data/realtimeText';
 import { blend } from '../rendering/blend';
 import { audio } from '../audio/audio';
 import { PLAYER_TEAM } from '../core/battle';
@@ -55,6 +57,11 @@ const newStick = (): Stick => ({ pointerId: -1, bx: 0, by: 0, ox: 0, oy: 0, kx: 
 /** 狙いの取り消し枠（画面上部の中央。引っぱったままここで離すと放たない） */
 /** 狙っている間だけ、左のパッドの上に出る「取り消し」ボタン */
 const CANCEL_ZONE = { x: 40, y: 240, w: 260, h: 76 };
+/** 拡大率のつまみ（左側。狙いながらもう片方の指で左右にすべらせる）（DECISIONS 213） */
+/** 拡大率の範囲（BattleScene.ZOOM_MIN / ZOOM_MAX と同じ） */
+const ZOOM_MIN = 0.75;
+const ZOOM_MAX = 3;
+const ZOOM_BAR = { x0: 52, x1: 292, y: 212, hitH: 52 };
 
 /** 陣営ごとのHPバーの色（味方＝若草、敵＝紅、第三勢力＝紫） */
 const TEAM_HP = [0x8ad860, 0xe05a4a, 0xb070e0];
@@ -128,6 +135,7 @@ export class HudScene extends Phaser.Scene {
     this.skillInfo = null;
     this.coachBox = null;
     this.cutin = null;
+    this.heads = [];
     const b = this.bs.battle;
     // フィールド：自分の番は、どこでも引っぱって離すと放つ（触れた所が引きの中心）。短く触れるとターゲット指定。
     // 視点は2本指でずらす（ピンチで拡大率）。自分が動けない間（敵の番など）は1本指のスワイプで視点
@@ -160,6 +168,7 @@ export class HudScene extends Phaser.Scene {
     this.input.mouse?.disableContextMenu();
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (!p.isDown) return;
+      if (p.id === this.zoomBarId) return this.zoomBarSet(p);
       const st = this.stickOf(p.id);
       if (st) return this.stickMove(st, p);
       if (pan) {
@@ -168,6 +177,10 @@ export class HudScene extends Phaser.Scene {
       }
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (p.id === this.zoomBarId) {
+        this.zoomBarId = -1;
+        return;
+      }
       const st = this.stickOf(p.id);
       if (st) return this.stickEnd(st, p);
       pan = null;
@@ -325,6 +338,19 @@ export class HudScene extends Phaser.Scene {
     new NeonButton(this, 1242, 200, { w: 58, h: 54, label: '＋', size: 28, accent: COLORS.dim, repeat: true, onPress: () => this.bs.zoomBy(0.25) }).setName('zoom-in');
     drawPill(this.g, 1112, 200, 76, 34);
     this.zoomText = textJP(this, 1136, 200, '', 15, COLORS.text).setOrigin(1, 0.5).setStroke('#1a0e06', 4);
+    // 拡大率のつまみ（左）：狙って引いている間も、もう片方の指で左右にすべらせて拡大率を変えられる
+    this.zoomBarG = this.add.graphics().setDepth(19);
+    this.zoomBarText = textJP(this, 0, ZOOM_BAR.y - 34, '', 14, COLORS.yellow).setOrigin(0.5, 0.5).setDepth(19).setStroke('#1a0e06', 4).setVisible(false);
+    this.zoomBarId = -1;
+    this.add
+      .zone((ZOOM_BAR.x0 + ZOOM_BAR.x1) / 2, ZOOM_BAR.y, ZOOM_BAR.x1 - ZOOM_BAR.x0 + 60, ZOOM_BAR.hitH)
+      .setInteractive()
+      .setName('zoom-bar')
+      .setDepth(19)
+      .on('pointerdown', (p: Phaser.Input.Pointer) => {
+        this.zoomBarId = p.id;
+        this.zoomBarSet(p);
+      });
     if (this.bs.config.mode === 'practice') {
       const pb = new NeonButton(this, 790, 32, {
         w: 132,
@@ -398,8 +424,8 @@ export class HudScene extends Phaser.Scene {
         size: 21,
         // アイコン付きは文字の場所が狭いので短く
         sub: weaponIcon(b.defOf(t), wid)
-          ? w.guard ? '守る' : w.melee || w.leap ? `スタミナ${w.melee?.stamina ?? w.leap?.stamina}` : cdText
-          : w.guard ? '次の手番まで守る' : w.melee || w.leap ? `スタミナ ${w.melee?.stamina ?? w.leap?.stamina}` : cdText,
+          ? w.guard ? (this.bs.realtime && isHoldGuard(w) ? '押している間守る' : '守る') : w.melee || w.leap ? `スタミナ${w.melee?.stamina ?? w.leap?.stamina}` : cdText
+          : w.guard ? (this.bs.realtime ? (w.decoy ? '分身を残す' : w.revive ? '仲間を起こす' : '押している間守る') : '次の手番まで守る') : w.melee || w.leap ? `スタミナ ${w.melee?.stamina ?? w.leap?.stamina}` : cdText,
         accent: w.fx.color,
         icon: weaponIcon(b.defOf(t), wid),
       });
@@ -411,6 +437,14 @@ export class HudScene extends Phaser.Scene {
         timer = null;
         this.hideSkillInfo();
       };
+      // リアルタイムの構え（盾・反撃）：押している間だけ構える（DECISIONS 211）。長押しの説明は出さない
+      if (this.bs.realtime && isHoldGuard(w)) {
+        btn.on('pointerdown', () => this.bs.guardPress(i));
+        btn.on('pointerup', () => this.bs.guardRelease());
+        btn.on('pointerout', () => this.bs.guardRelease());
+        this.weaponBtns.push(btn);
+        return;
+      }
       btn.on('pointerdown', () => {
         hide();
         timer = this.time.delayedCall(380, () => this.showSkillInfo(t, wid, btn.x));
@@ -439,7 +473,7 @@ export class HudScene extends Phaser.Scene {
     const title = textJP(this, -W / 2 + 22, 0, `${sig ? '★' : ''}${evoName(weaponLabel(def, wid, WEAPONS[wid].name), b.evoTier(t, wid))}`, 24, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 4);
     const lvT = textJP(this, W / 2 - 22, 4, `${b.starSkillMult(t) > 1 ? `赤星×${b.starSkillMult(t).toFixed(2)}　` : ''}スキルLv ${lv}/${PROGRESSION.skillMax}`, 18, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
     const tier = b.evoTier(t, wid);
-    const desc = textJP(this, -W / 2 + 22, 36, tier ? `${w.description}\n【${EVO_MARK[tier]}】${evolutionText(wid, tier)}` : w.description, 17, COLORS.text, { wordWrap: { width: W - 44, useAdvancedWrap: true }, lineSpacing: 3 });
+    const desc = textJP(this, -W / 2 + 22, 36, rtText(tier ? `${w.description}\n【${EVO_MARK[tier]}】${evolutionText(wid, tier)}` : w.description, this.bs.realtime), 17, COLORS.text, { wordWrap: { width: W - 44, useAdvancedWrap: true }, lineSpacing: 3 });
     const st = textJP(this, -W / 2 + 22, 44 + desc.height, stats.join('　'), 17, COLORS.yellow, { wordWrap: { width: W - 44, useAdvancedWrap: true } });
     const H = 74 + desc.height + st.height;
     for (const o of [title, lvT, desc, st]) o.y -= H - 14;
@@ -502,6 +536,8 @@ export class HudScene extends Phaser.Scene {
   private pressWeapon(i: number, wid: WeaponId) {
     const a = this.bs.battle.active;
     const w = WEAPONS[wid];
+    // 押している間の構えは、押した瞬間・離した瞬間に扱う
+    if (this.bs.realtime && isHoldGuard(w)) return;
     const noAim = !!(w.guard || w.melee || w.instant || w.cast);
     if (a && noAim && a.weaponId === wid) {
       // 押すだけのわざで、今は使えないもの（砲台が無い・直前に動いた仲間がいない）
@@ -539,7 +575,7 @@ export class HudScene extends Phaser.Scene {
     if (icon) c.add(this.add.image(x + 46, y + h / 2, icon).setDisplaySize(60, 60));
     const tx = x + (icon ? 86 : 20);
     c.add(textJP(this, tx, y + 10, `${TANKS[t.defId].name}の連鎖【${lk.name}】`, 19, 0x7affc8).setStroke('#0c1612', 3));
-    c.add(textJP(this, tx, y + 38, linkText(lk), 15, COLORS.text, { wordWrap: { width: w - (tx - x) - 16, useAdvancedWrap: true }, lineSpacing: 2 }));
+    c.add(textJP(this, tx, y + 38, rtText(linkText(lk), this.bs.realtime), 15, COLORS.text, { wordWrap: { width: w - (tx - x) - 16, useAdvancedWrap: true }, lineSpacing: 2 }));
     c.add(textJP(this, x + w - 12, y + h - 22, `このキャラを通り抜けた味方の弾に乗る　${linkShort(lk)}`, 12, COLORS.dim).setOrigin(1, 0));
     const zone = this.add.zone(640, y + h / 2, w, h).setInteractive().setName('link-info');
     zone.on('pointerdown', () => close());
@@ -783,6 +819,7 @@ export class HudScene extends Phaser.Scene {
       }
     });
     kb.on('keyup', (ev: KeyboardEvent) => {
+      if (ev.code === 'Space') bs.fireRelease();
       if (ev.code === 'ArrowLeft' || ev.code === 'KeyA') held.delete('L');
       if (ev.code === 'ArrowRight' || ev.code === 'KeyD') held.delete('R');
       if (ev.code.startsWith('Arrow') || ev.code === 'KeyA' || ev.code === 'KeyD') {
@@ -834,13 +871,50 @@ export class HudScene extends Phaser.Scene {
   }
 
   private zoomText!: Phaser.GameObjects.Text;
+  private zoomBarG!: Phaser.GameObjects.Graphics;
+  private zoomBarText!: Phaser.GameObjects.Text;
+  /** つまみを動かしている指（-1＝触れていない） */
+  private zoomBarId = -1;
+  /** 拡大率 ⇔ つまみの位置（0〜1）。拡大率の比で均等（×0.75→×1.5 と ×1.5→×3 が同じ幅） */
+  private static zoomToU(z: number) {
+    return Math.log(z / ZOOM_MIN) / Math.log(ZOOM_MAX / ZOOM_MIN);
+  }
+  private zoomBarSet(p: Phaser.Input.Pointer) {
+    const u = Phaser.Math.Clamp((this.local(p).x - ZOOM_BAR.x0) / (ZOOM_BAR.x1 - ZOOM_BAR.x0), 0, 1);
+    this.bs.setZoom(ZOOM_MIN * Math.pow(ZOOM_MAX / ZOOM_MIN, u), true);
+  }
+  private drawZoomBar() {
+    const g = this.zoomBarG;
+    g.clear();
+    const { x0, x1, y } = ZOOM_BAR;
+    const held = this.zoomBarId !== -1;
+    g.fillStyle(0x120a10, held ? 0.75 : 0.5);
+    g.fillRoundedRect(x0 - 26, y - 16, x1 - x0 + 52, 32, 16);
+    g.lineStyle(4, 0x6e5a7e, 0.9);
+    g.lineBetween(x0, y, x1, y);
+    const u = HudScene.zoomToU(this.bs.zoomLevel);
+    const kx = x0 + (x1 - x0) * u;
+    g.lineStyle(4, GOLD, 0.95);
+    g.lineBetween(x0, y, kx, y);
+    // 「－」「＋」の印
+    g.lineStyle(2, COLORS.text, 0.8);
+    g.lineBetween(x0 - 18, y, x0 - 8, y);
+    g.lineBetween(x1 + 8, y, x1 + 18, y);
+    g.lineBetween(x1 + 13, y - 5, x1 + 13, y + 5);
+    g.fillStyle(held ? 0xffffff : GOLD, 1);
+    g.fillCircle(kx, y, held ? 13 : 11);
+    g.lineStyle(2, 0x1a0e06, 1);
+    g.strokeCircle(kx, y, held ? 13 : 11);
+    // 動かしている間だけ、つまみの上に拡大率
+    this.zoomBarText.setVisible(held).setText(`×${this.bs.zoomLevel.toFixed(2)}`).setX(kx);
+  }
   private pinch: { d0: number; z0: number; mx: number; my: number } | null = null;
 
   /** 2本指のピンチ */
   private updatePinch() {
     const p1 = this.input.pointer1;
     const p2 = this.input.pointer2;
-    if (p1?.isDown && p2?.isDown && !this.stickOf(p1.id) && !this.stickOf(p2.id)) {
+    if (p1?.isDown && p2?.isDown && !this.stickOf(p1.id) && !this.stickOf(p2.id) && p1.id !== this.zoomBarId && p2.id !== this.zoomBarId) {
       const d = Math.hypot(p1.x - p2.x, p1.y - p2.y);
       const mx = (p1.x + p2.x) / 2;
       const my = (p1.y + p2.y) / 2;
@@ -1174,7 +1248,9 @@ export class HudScene extends Phaser.Scene {
     this.drawSticks();
     this.drawCancelZone(this.padG);
     this.zoomText.setText(`×${this.bs.zoomLevel.toFixed(2)}`);
+    this.drawZoomBar();
     const dt = Math.min(50, deltaMs) / 1000;
+    this.updateHeads(dt);
     const g = this.dyn;
     g.clear();
     // 体力（HP）
@@ -1476,11 +1552,74 @@ export class HudScene extends Phaser.Scene {
     for (let i = n; i < this.offscreen.length; i++) this.offscreen[i].setVisible(false);
   }
 
+  // ── 頭上の小さなカットイン（DECISIONS 212）：顔・段階・名前。キャラを追いかけ、少し見せて消える ──
+  private heads: { o: Phaser.GameObjects.Container; unitId: number; age: number; life: number; h: number }[] = [];
+  private headCutin(e: { unitId: number; name: string; count: number; tier: LinkTier; awaken?: boolean; label?: string }) {
+    const b = this.bs.battle;
+    const t = b.tanks[e.unitId];
+    const def = b.defOf(t);
+    const col = LINK_TIER_COLOR[e.tier];
+    // 同じキャラの古い札は消す
+    for (const h of this.heads.filter((q) => q.unitId === e.unitId)) h.o.destroy(true);
+    this.heads = this.heads.filter((q) => q.unitId !== e.unitId && q.o.active);
+    const o = this.add.container(0, 0).setDepth(30).setName('link-head');
+    const label = `${e.label ?? (e.awaken ? '覚醒' : '連鎖・' + LINK_TIER_NAME[e.tier])}${e.count > 1 ? `×${e.count}` : ''}`;
+    const top = textJP(this, 0, 0, label, 13, col).setStroke('#0c0812', 3);
+    const name = textJP(this, 0, 16, e.name, 18, 0xffffff).setStroke('#0c0812', 4);
+    const face = 40;
+    const tw = Math.max(top.width, name.width);
+    const W = face + 14 + tw + 12;
+    const H = 46;
+    const g = this.add.graphics();
+    g.fillStyle(0x0c0812, 0.88);
+    g.fillRoundedRect(-W / 2, -H, W, H, 8);
+    g.lineStyle(e.tier === 'SSR' ? 3 : 2, col, 1);
+    g.strokeRoundedRect(-W / 2, -H, W, H, 8);
+    // 下向きの小さな三角（キャラを指す）
+    g.fillStyle(col, 1);
+    g.fillTriangle(-6, 0, 6, 0, 0, 7);
+    o.add(g);
+    const fc = this.add.container(0, 0);
+    o.add(fc);
+    if (hasPortrait(def.id)) portraitInBox(this, fc, def.id, -W / 2 + 4, -H + 3, face, H - 6, { focusY: 0.02 });
+    else {
+      const img = unitImage(this, -W / 2 + 4 + face / 2, -4, def.id, 0, 1.2 * PORTRAIT_SCALE).setOrigin(0.5, 1);
+      fitIcon(img, face, H - 8);
+      fc.add(img);
+    }
+    top.setPosition(-W / 2 + face + 10, -H + 4);
+    name.setPosition(-W / 2 + face + 10, -H + 19);
+    o.add([top, name]);
+    o.setScale(0.4).setAlpha(0);
+    this.tweens.add({ targets: o, scale: 1, alpha: 1, duration: 160, ease: 'Back.out' });
+    const life = e.tier === 'SSR' ? 1.9 : e.tier === 'SR' ? 1.5 : 1.2;
+    this.heads.push({ o, unitId: e.unitId, age: 0, life, h: def.hitbox.h });
+    this.updateHeads(0);
+  }
+  private updateHeads(dt: number) {
+    const b = this.bs.battle;
+    for (let i = this.heads.length - 1; i >= 0; i--) {
+      const h = this.heads[i];
+      h.age += dt;
+      const t = b.tanks[h.unitId];
+      if (!h.o.active || h.age >= h.life || !t) {
+        h.o.destroy(true);
+        this.heads.splice(i, 1);
+        continue;
+      }
+      const s = this.worldToScreen(t.x, t.y - h.h - 18);
+      h.o.setPosition(Phaser.Math.Clamp(s.x, 120, 1160), Phaser.Math.Clamp(s.y - Math.min(1, h.age / 0.2) * 8, TOP_H + 56, PANEL_Y - 10));
+      if (h.age > h.life - 0.3) h.o.setAlpha((h.life - h.age) / 0.3);
+    }
+  }
+
   // ── 連鎖のカットイン（DECISIONS 157）：全員。R＝細い帯、SR＝太い帯と流れる線、SSR＝画面を暗くして金の帯・光の筋 ──
   private cutin: Phaser.GameObjects.Container | null = null;
   linkCutin(e: { unitId: number; name: string; count: number; tier: LinkTier; awaken?: boolean; desc?: string; label?: string }) {
     const t = this.bs.battle.tanks[e.unitId];
     if (!t) return;
+    // 連鎖は発動したキャラの頭上に小さく（画面いっぱいの帯は出さない）。リアルタイムでは覚醒・固有スキルも頭上に（DECISIONS 212）
+    if (this.bs.realtime || (!e.awaken && !e.label)) return this.headCutin(e);
     const def = this.bs.battle.defOf(t);
     this.cutin?.destroy(true);
     const tier = e.tier;
@@ -1538,7 +1677,7 @@ export class HudScene extends Phaser.Scene {
     const lab = textJP(this, tx, -bandH / 2 + 14, `${e.label ?? (e.awaken ? '覚醒！' : '連鎖・' + LINK_TIER_NAME[tier])}　${def.epithet ? def.epithet + ' ' : ''}${def.name}`, big ? 22 : 18, col).setStroke('#0c0812', 4);
     const name = textJP(this, tx, -bandH / 2 + (big ? 46 : 40), e.name, big ? 54 : tier === 'SR' ? 44 : 36, 0xffffff).setStroke('#0c0812', 7);
     band.add([lab, name]);
-    if (e.desc || lk) band.add(textJP(this, tx, name.y + name.height + 4, e.desc ?? linkShort(lk!), big ? 22 : 18, COLORS.text).setStroke('#0c0812', 4));
+    if (e.desc || lk) band.add(textJP(this, tx, name.y + name.height + 4, rtText(e.desc ?? linkShort(lk!), this.bs.realtime), big ? 22 : 18, COLORS.text).setStroke('#0c0812', 4));
     if (e.count > 1) {
       const st = textJP(this, 1230, 0, `連鎖×${e.count}\n威力+${Math.round(LINK_STACK_POWER * 100)}%`, big ? 40 : 34, COLORS.yellow, { align: 'right' }).setOrigin(1, 0.5).setStroke('#2a1400', 7);
       band.add(st);

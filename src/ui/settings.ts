@@ -46,3 +46,9 @@ export function saveSettings(): void {
     /* noop */
   }
 }
+
+/** いまの戦闘の進み方がリアルタイムか（?battle=turn|realtime で上書き）。説明文の読み替えに使う */
+export function isRealtimeMode(): boolean {
+  const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('battle') : null;
+  return (q ?? settings.battleMode) !== 'turn';
+}

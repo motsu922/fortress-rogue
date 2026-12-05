@@ -153,6 +153,14 @@ export interface TankState extends TankBody {
   hiddenUsed?: boolean;
   /** 使い切った攻撃強化を消すティック（リアルタイム） */
   buffUntil?: number;
+  /** リアルタイム：手番で数える状態の残り秒（DECISIONS 211） */
+  rtLeft?: Partial<Record<'root' | 'sleep' | 'vuln' | 'ward' | 'mark' | 'decoy' | 'shield' | 'frenzy', number>>;
+  /** リアルタイム：押している間だけ続く構え（わざと構え始めた tick） */
+  guardHold?: { weaponId: WeaponId; since: number } | null;
+  /** リアルタイム：最後に撃った tick（溜め魔法）・最後に歩いた tick と、集中して放ったか（狩人） */
+  lastFireTick?: number;
+  lastMoveTick?: number;
+  focusShot?: boolean;
 }
 
 export type BattleCommand =
@@ -164,6 +172,8 @@ export type BattleCommand =
   /** ジャンプ。dir・power を付けると向き（-1/0/1）と強さ（0〜100）を指定（右のパッドで狙う）。無ければ移動入力の向き・全力 */
   | { type: 'jump'; dir?: -1 | 0 | 1; power?: number }
   | { type: 'fire' }
+  /** リアルタイム：押している間だけ続くわざ（構え）を離した */
+  | { type: 'release' }
   | { type: 'endTurn' }
   /** フック付きロープ：(x, y) の方向へ撃つ */
   | { type: 'hook'; x: number; y: number };
@@ -229,7 +239,7 @@ export type BattleEvent =
   | { type: 'bounce'; tick: number; projId: number; x: number; y: number; weaponId: WeaponId }
   | { type: 'chain'; tick: number; sourceId: number; targetId: number; x: number; y: number; tx: number; ty: number }
   | { type: 'hook'; tick: number; unitId: number; x: number; y: number; ax: number; ay: number; hit: boolean }
-  | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare' | 'mark' | 'haste' | 'dice' | 'charge' | 'thrown' | 'selfDestruct' | 'burn' | 'root' | 'vuln' | 'sleep' | 'wake' | 'ward' | 'decoy' | 'regen' | 'cleanse' | 'shield' | 'counter' | 'swap' | 'blink' | 'drain' | 'chill' | 'encore'; value: number; x: number; y: number }
+  | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare' | 'mark' | 'haste' | 'dice' | 'charge' | 'thrown' | 'selfDestruct' | 'burn' | 'root' | 'vuln' | 'sleep' | 'wake' | 'ward' | 'decoy' | 'regen' | 'cleanse' | 'shield' | 'counter' | 'swap' | 'blink' | 'drain' | 'chill' | 'encore' | 'guardEnd'; value: number; x: number; y: number }
   /** 残る場（火の海・桜の結界・吹雪）：置いた／消えた */
   | { type: 'zone'; tick: number; id: number; ownerId: number; kind: 'fire' | 'heal' | 'frost'; x: number; y: number; radius: number; turns: number; state: 'placed' | 'gone' }
   /** 押すだけの固有スキルの場（月夜・雷雲・聖域）。pulse＝手番の始めに効いた（points＝雷が落ちた所） */

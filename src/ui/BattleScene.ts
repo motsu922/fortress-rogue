@@ -1,3 +1,4 @@
+import { REALTIME } from '../data/realtime';
 import { awakening, unitLevel } from '../meta/progression';
 import { haptic } from '../platform/haptics';
 import Phaser from 'phaser';
@@ -8,7 +9,7 @@ import { simulateShot, spawnShot } from '../combat/shot';
 import { Battle, PLAYER_TEAM, barrelGeometry, hookRange, hookTurnCost } from '../core/battle';
 import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/types';
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
-import { BOSS_STAGE, STAGES, getStage } from '../data/stages';
+import { BOSS_STAGE, STAGES, battleStageScale, getStage } from '../data/stages';
 import { bgmForStage } from '../data/bgm';
 import { LINK_STACK_POWER, LINK_TIER_COLOR, LINK_TIER_NAME, awakenText, linkFor, linkLookKey, linkShort, lookOf } from '../data/links';
 import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS, TANKS, weaponLabel } from '../data/tanks';
@@ -225,9 +226,9 @@ export class BattleScene extends Phaser.Scene {
         }
       });
     }
-    // 4台以上の戦闘はフィールドを1.25倍に広げる（標準弾の射程内に最寄りの敵が入る広さ）
-    const stageScale = units.length > 3 ? 1.25 : 1;
     const realtime = (PARAMS.get('battle') ?? settings.battleMode) !== 'turn';
+    // 戦場の広さ：ターン制は4台以上で1.25倍、リアルタイムは狭め（DECISIONS 214）
+    const stageScale = battleStageScale(units.length, realtime);
     const setup: BattleSetup = { seed, stageId, mode: cfg.mode, units, stageScale, realtime };
     this.battle = new Battle(setup);
     this.ai = new AiController(this.battle);
@@ -535,7 +536,19 @@ export class BattleScene extends Phaser.Scene {
     this.cmdFire();
   }
   fireRelease() {
-    /* 溜め撃ちは廃止（引っぱり照準に統一） */
+    // リアルタイムの構え（Space を押している間だけ構える）
+    this.guardRelease();
+  }
+  /** リアルタイム：構えのボタンを押した（選んで、すぐ構える） */
+  guardPress(i: number) {
+    if (!this.isPlayerTurn) return;
+    this.cmdWeapon(i);
+    this.cmdFire();
+  }
+  /** リアルタイム：構えのボタン・Space を離した */
+  guardRelease() {
+    const a = this.battle.active;
+    if (this.battle.realtime && a?.guardHold) this.battle.apply({ type: 'release' });
   }
 
   cmdFire() {
@@ -1764,9 +1777,9 @@ export class BattleScene extends Phaser.Scene {
         const t = this.tank(e.unitId);
         const color = 0x7affc8;
         const tier = this.battle.defOf(t).rarity;
-        // カットイン（全員。レアリティが高いほど豪華。HUD が描く）
+        // カットイン（全員。発動したキャラの頭上に小さく。HUD が描く）
         this.events.emit('linkCutin', { unitId: e.unitId, name: e.name, count: e.count, tier });
-        this.popup({ x: t.x, y: t.y - 60, text: e.count > 1 ? `連鎖×${e.count}！` : '連鎖！', color: LINK_TIER_COLOR[tier], big: e.count > 1 });
+        // 「連鎖！」の文字は頭上の小さなカットインが出すので、ここでは出さない（DECISIONS 212）
         const h = this.battle.defOf(t).hitbox.h;
         if (effectSheet('link')) this.playFx('link', t.x, t.y - h / 2, e.count > 1 ? 74 : 58);
         else this.effects.splitBurst(t.x, t.y - 14, color);
@@ -1920,8 +1933,10 @@ export class BattleScene extends Phaser.Scene {
           const snd = ({ poison: 'poison', burn: 'fire', chill: 'ice', vuln: 'ice' } as const)[e.kind as 'poison' | 'burn' | 'chill' | 'vuln'];
           if (snd) audio.fx(snd, 0.7);
         }
+        // リアルタイムでは手番の数を秒で見せる（DECISIONS 211）
+        const turns = (n: number) => (this.battle.realtime ? `${n * REALTIME.TURN_SECONDS}秒` : `${n}ターン`);
         if (e.kind === 'poison') {
-          this.popup({ x: t.x, y: t.y - 54, text: `毒（${e.value}ターン）`, color: 0x8aff5a });
+          this.popup({ x: t.x, y: t.y - 54, text: `毒（${turns(e.value)}）`, color: 0x8aff5a });
           this.effects.splitBurst(t.x, t.y - 10, 0x8aff5a);
         } else if (e.kind === 'mark') {
           this.popup({ x: t.x, y: t.y - 54, text: `弱点の印（仲間の一撃 +${e.value}%）`, color: 0xff60c0 });
@@ -1939,17 +1954,19 @@ export class BattleScene extends Phaser.Scene {
         } else if (e.kind === 'selfDestruct') {
           this.popup({ x: t.x, y: t.y - 60, text: '捨て身の大爆発！', color: 0xff6030, big: true });
         } else if (e.kind === 'burn') {
-          this.popup({ x: t.x, y: t.y - 54, text: `炎上（${e.value}ターン）`, color: 0xff7040 });
+          this.popup({ x: t.x, y: t.y - 54, text: `炎上（${turns(e.value)}）`, color: 0xff7040 });
           this.effects.splitBurst(t.x, t.y - 10, 0xff7040);
         } else if (e.kind === 'root') {
-          this.popup({ x: t.x, y: t.y - 54, text: '影縫い（次の手番は動けない）', color: 0xa080e0 });
+          this.popup({ x: t.x, y: t.y - 54, text: this.battle.realtime ? `影縫い（${REALTIME.DISABLE_SECONDS}秒 動けない）` : '影縫い（次の手番は動けない）', color: 0xa080e0 });
           this.effects.splitBurst(t.x, t.y - 2, 0xa080e0);
         } else if (e.kind === 'vuln') {
           this.popup({ x: t.x, y: t.y - 54, text: `凍結（次の一撃 +${e.value}%）`, color: 0x9ae0ff });
           this.effects.splitBurst(t.x, t.y - 10, 0x9ae0ff);
         } else if (e.kind === 'sleep') {
-          this.popup({ x: t.x, y: t.y - 54, text: e.value ? '眠った' : '眠っている…（手番を飛ばす）', color: 0xf0b0ff });
+          this.popup({ x: t.x, y: t.y - 54, text: e.value ? (this.battle.realtime ? `眠った（${REALTIME.DISABLE_SECONDS}秒）` : '眠った') : '眠っている…（手番を飛ばす）', color: 0xf0b0ff });
           this.effects.splitBurst(t.x, t.y - 14, 0xf0b0ff);
+        } else if (e.kind === 'guardEnd') {
+          this.popup({ x: t.x, y: t.y - 54, text: '構えを解いた', color: 0x8ab8ff });
         } else if (e.kind === 'wake') {
           this.popup({ x: t.x, y: t.y - 54, text: '目を覚ました', color: 0xffffff });
         } else if (e.kind === 'ward') {
@@ -1959,7 +1976,7 @@ export class BattleScene extends Phaser.Scene {
           this.popup({ x: t.x, y: t.y - 54, text: e.value ? '影分身' : '分身が身代わりに！', color: 0xc090ff, big: !e.value });
           this.effects.splitBurst(t.x, t.y - 10, 0xa060e0);
         } else if (e.kind === 'regen') {
-          this.popup({ x: t.x, y: t.y - 62, text: `花の再生（${e.value}ターン）`, color: 0x8aff9a });
+          this.popup({ x: t.x, y: t.y - 62, text: `花の再生（${turns(e.value)}）`, color: 0x8aff9a });
         } else if (e.kind === 'cleanse') {
           this.popup({ x: t.x, y: t.y - 62, text: '浄化', color: 0xffc0e0 });
           this.effects.splitBurst(t.x, t.y - 10, 0xffc0e0);
@@ -1988,7 +2005,7 @@ export class BattleScene extends Phaser.Scene {
           this.playFx('holy', t.x, t.y, 50);
           this.effects.splitBurst(t.x, t.y - 20, 0xffc0f0);
         } else if (e.kind === 'haste') {
-          this.popup({ x: t.x, y: t.y - 62, text: `手番が早まる -${e.value}`, color: 0x80e0ff });
+          this.popup({ x: t.x, y: t.y - 62, text: this.battle.realtime ? `待ち時間 -${(e.value / REALTIME.HASTE_DIVISOR).toFixed(1)}秒` : `手番が早まる -${e.value}`, color: 0x80e0ff });
           this.effects.splitBurst(t.x, t.y - 8, 0x80e0ff);
         } else {
           this.popup({ x: t.x, y: t.y - 54, text: `足止め +${e.value}`, color: 0xc080ff });

@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { rtText } from '../data/realtimeText';
+import { isRealtimeMode } from './settings';
 import { CURRENCY_COLOR, currencyIcon } from './currency';
 import { audio } from '../audio/audio';
 import { BLESSINGS } from '../data/blessings';
@@ -157,7 +159,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const p = m.pilotId ? PILOTS[m.pilotId] : null;
     c.add(textJP(this, rx + 10, y + 276, p ? `${p.name}：${(m.gearMods ? modsSummary(m.gearMods) : [p.skillText]).join('・')}` : 'なし', 19, p ? COLORS.green : COLORS.dim, { wordWrap: { width: 450, useAdvancedWrap: true } }));
     c.add(sectionTitle(this, rx, y + 340, `特性【${def.trait.name}】`, 460));
-    c.add(textJP(this, rx + 10, y + 384, def.trait.text, 18, COLORS.text, { wordWrap: { width: 450, useAdvancedWrap: true } }));
+    c.add(textJP(this, rx + 10, y + 384, rtText(def.trait.text, isRealtimeMode()), 18, COLORS.text, { wordWrap: { width: 450, useAdvancedWrap: true } }));
   }
 
   private openBlessings() {

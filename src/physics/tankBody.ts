@@ -96,7 +96,8 @@ export function settleStep(body: TankBody, terrain: Terrain, dt: number): boolea
   body.grounded = false;
   const h = body.bodyH ?? 14;
   body.vy = Math.min(TANK_FALL_MAX_SPEED, body.vy + TANK_FALL_GRAVITY * dt);
-  // 水平移動（ジャンプ中）：壁に当たったら水平速度を失う
+  // 水平移動（ジャンプ中）：壁に当たったら水平速度を失う。
+  // ただし上昇中は勢いを残す（低い壁・岩の柱に体が触れたまま跳んでも、壁の上まで上がれば越えられる）（DECISIONS 214）
   if (vx !== 0) {
     let rem = Math.abs(vx * dt);
     const dir = Math.sign(vx);
@@ -104,7 +105,7 @@ export function settleStep(body: TankBody, terrain: Terrain, dt: number): boolea
       const stepPx = Math.min(1, rem);
       const nx = Math.max(body.halfSpan + 1, Math.min(terrain.width - body.halfSpan - 2, body.x + dir * stepPx));
       if (nx === body.x || bodyBlocked(terrain, nx, body.y, body.halfSpan, h)) {
-        body.vx = 0;
+        if (body.vy >= 0 || nx === body.x) body.vx = 0;
         break;
       }
       body.x = nx;

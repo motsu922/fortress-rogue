@@ -18,6 +18,8 @@ const TEAM_GAP = 1.1;
 const SWORD_THINK = 0.75;
 /** 1フレームに使う計算時間（ミリ秒） */
 const BUDGET_MS = 5;
+/** これより遠い敵しかいなければ、撃つ前に歩いて詰める（px） */
+const FAR = 480;
 
 interface UnitBrain {
   next: number;
@@ -26,6 +28,9 @@ interface UnitBrain {
   stuck: number;
   /** 狙っている最中：放つ時刻と、合わせていく角度・強さ */
   aim: { until: number; total: number; weaponId: WeaponId; facing: 1 | -1; angle: number; power: number; angle0: number } | null;
+  /** 跳んでも越えられなかった回数と、跳んだ位置（越えられない壁はフックで登る） */
+  jumpFails?: number;
+  jumpX?: number;
 }
 
 /**
@@ -80,7 +85,7 @@ export class RealtimeAi {
     if (!this.search) {
       const due = b.tanks.find((t) => {
         const br = this.brains.get(t.id);
-        return t.alive && t.id !== playerId && t.controller !== 'dummy' && !!br && !br.aim && br.next <= this.time && t.grounded && (t.stun ?? 0) <= 0;
+        return t.alive && t.id !== playerId && t.controller !== 'dummy' && !!br && !br.aim && br.next <= this.time && t.grounded && (t.stun ?? 0) <= 0 && !t.asleep && !t.guardHold;
       });
       if (due) {
         const br = this.brains.get(due.id)!;
@@ -91,6 +96,12 @@ export class RealtimeAi {
           return;
         }
         const ready = b.defOf(due).weapons.filter((w: WeaponId) => b.cooldownLeft(due, w) <= 0 && !isSwordMove(WEAPONS[w]));
+        // 敵が遠すぎる：人なら歩いて間合いを詰めてから撃つ（遠撃ちはほぼ外れる）
+        if (this.tooFar(due.id) && b.aiRng.next() < 0.7) {
+          this.wander(due.id, 1.1);
+          br.next = this.time + 1.3;
+          return;
+        }
         if (ready.length > 0) this.search = new ShotSearch(b, due.id, diff, b.aiRng, ready);
         else this.wander(due.id);
       }
@@ -125,7 +136,7 @@ export class RealtimeAi {
     const b = this.battle;
     const t = b.tanks[id];
     const a = br.aim!;
-    if (!t.alive || !t.grounded || (t.stun ?? 0) > 0) {
+    if (!t.alive || !t.grounded || (t.stun ?? 0) > 0 || t.asleep) {
       br.aim = null;
       br.next = this.time + 0.8;
       return;
@@ -188,11 +199,72 @@ export class RealtimeAi {
       br.moveUntil = this.time + 0.5;
       br.lastX = t.x;
       br.stuck = 0;
+    } else if (step.kind === 'jump') {
+      // 段差・壁で歩けない：その向きへ跳んで越える（着地後も少し歩く）。跳んでも進めない壁はフックで登る
+      if (br.jumpX !== undefined && Math.abs(t.x - br.jumpX) < 10) br.jumpFails = (br.jumpFails ?? 0) + 1;
+      else br.jumpFails = 0;
+      br.jumpX = t.x;
+      if ((br.jumpFails ?? 0) >= 2) {
+        br.jumpFails = 0;
+        br.next = this.time + 1.2;
+        // フックで登る → 特攻の跳躍で越える → だめなら少し下がって助走
+        if ((t.hookCd ?? 0) <= 0 && this.hookOver(id, step.dir)) return;
+        const lw = b.defOf(t).weapons.find((w) => WEAPONS[w].leap && !WEAPONS[w].leap!.hide && b.cooldownLeft(t, w) <= 0 && (t.stamina ?? 0) >= (WEAPONS[w].leap!.stamina ?? 0));
+        if (lw) {
+          b.apply({ type: 'move', dir: 0 }, id);
+          b.apply({ type: 'weapon', weaponId: lw }, id);
+          b.apply({ type: 'face', facing: step.dir }, id);
+          b.apply({ type: 'aim', angle: 55 }, id);
+          b.apply({ type: 'power', power: 60 }, id);
+          if (b.apply({ type: 'fire' }, id)) return;
+        }
+        b.apply({ type: 'move', dir: -step.dir as -1 | 1 }, id);
+        br.moveUntil = this.time + 0.5;
+        br.next = this.time + 0.6;
+        return;
+      }
+      b.apply({ type: 'move', dir: step.dir }, id);
+      b.apply({ type: 'jump', dir: step.dir }, id);
+      br.moveUntil = this.time + 0.7;
+      br.lastX = t.x;
+      br.stuck = 0;
+      br.next = this.time + 0.9;
+    } else if (step.kind === 'shoot') {
+      const ready = b.defOf(t).weapons.filter((w: WeaponId) => b.cooldownLeft(t, w) <= 0 && !isSwordMove(WEAPONS[w]));
+      if (ready.length > 0 && !this.search) this.search = new ShotSearch(b, id, diff, b.aiRng, ready);
     }
   }
 
+  /** 越えられない壁：前の上の方へフックを撃って登る（刺さる・前へ進める向きを探す） */
+  private hookOver(id: number, dir: -1 | 1): boolean {
+    const b = this.battle;
+    const t = b.tanks[id];
+    let best: { x: number; y: number; gain: number } | null = null;
+    for (let deg = -35; deg <= 85; deg += 5) {
+      const r = (deg * Math.PI) / 180;
+      const x = t.x + dir * Math.cos(r) * 100;
+      const y = t.y - 12 - Math.sin(r) * 100;
+      const c = b.hookCast(t, x, y);
+      if (!c.hit) continue;
+      const gain = (c.ax - t.x) * dir + (t.y - c.ay) * 0.3;
+      if (gain > 12 && (!best || gain > best.gain)) best = { x, y, gain };
+    }
+    if (!best) return false;
+    b.apply({ type: 'move', dir: 0 }, id);
+    return b.apply({ type: 'hook', x: best.x, y: best.y }, id);
+  }
+
+  /** いちばん近い敵が、狙って当てにくいほど遠い */
+  private tooFar(id: number): boolean {
+    const b = this.battle;
+    const t = b.tanks[id];
+    const foes = b.tanks.filter((o) => o.alive && o.team !== t.team);
+    if (foes.length === 0) return false;
+    return Math.min(...foes.map((o) => Math.abs(o.x - t.x))) > FAR;
+  }
+
   /** 撃てる狙いが無い：近い敵の方へ少し歩く */
-  private wander(id: number) {
+  private wander(id: number, extra = 0) {
     const b = this.battle;
     const t = b.tanks[id];
     const foes = b.tanks.filter((o) => o.alive && o.team !== t.team);
@@ -203,7 +275,7 @@ export class RealtimeAi {
     const dir: -1 | 1 = dist < 120 ? (near.x > t.x ? -1 : 1) : near.x > t.x ? 1 : -1;
     b.apply({ type: 'move', dir }, id);
     const br = this.brains.get(id)!;
-    br.moveUntil = this.time + 0.6 + b.aiRng.next() * 0.8;
+    br.moveUntil = this.time + 0.6 + extra + b.aiRng.next() * 0.8;
     br.lastX = t.x;
     br.stuck = 0;
   }

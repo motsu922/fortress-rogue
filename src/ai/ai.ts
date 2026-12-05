@@ -658,7 +658,7 @@ export class ShotSearch {
       const wh = WEAPONS[weaponId].warhead;
       const facings: (1 | -1)[] = wh.heal || wh.buff || wh.shield || wh.zone?.kind === 'heal' ? [1, -1] : [facing];
       for (const fc of facings)
-        for (let angle = (below ? -40 : 8) + jitter; angle <= 88; angle += aStep)
+        for (let angle = (below ? -40 : (WEAPONS[weaponId].gravityScale ?? 1) < 0.5 ? -10 : 8) + jitter; angle <= 88; angle += aStep)
           for (let power = 25; power <= 100; power += pStep) this.queue.push({ weaponId, facing: fc, angle, power });
     }
   }
@@ -684,7 +684,20 @@ export class ShotSearch {
     this.done = true;
     if (this.best.length === 0) return;
     this.best.sort((a, b) => b.score - a.score);
-    const pool = this.best.slice(0, Math.max(1, this.profile.pickFromTop));
+    // 上位の候補は、狙いが少しずれても当たるかで評価し直す（ぎりぎりの一発より、外れにくい一発を選ぶ）
+    const e = this.profile;
+    const offs: [number, number][] = [[0, 0], [e.aimErrorAngle, 0], [-e.aimErrorAngle, 0], [0, e.aimErrorPower], [0, -e.aimErrorPower]];
+    for (const c of this.best.slice(0, 8)) {
+      let sum = 0;
+      for (const [da, dp] of offs) {
+        const tr = simulateShot(this.env, makeProjectile(this.battle, this.me, c.weaponId, c.angle + da, Math.max(5, Math.min(100, c.power + dp)), c.facing, this.ws));
+        sum += Math.max(0, evaluateImpacts(this.battle, this.me, this.tanks, tr.impacts, c.weaponId).score);
+      }
+      c.score = sum / offs.length;
+    }
+    this.best.sort((a, b) => b.score - a.score);
+    if (this.best[0].score <= 0) return;
+    const pool = this.best.slice(0, Math.max(1, this.profile.pickFromTop)).filter((c) => c.score > 0);
     const pick = pool[Math.floor(this.rng.next() * pool.length)];
     const { impacts: _i, ...shot } = pick;
     this.result = {
