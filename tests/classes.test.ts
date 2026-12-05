@@ -393,7 +393,9 @@ describe('魔法使いのホーミングと隕石', () => {
       { tankId: 'orc_warrior', team: 1, controller: 'dummy', name: 'E' },
     ] });
   const flyBy = (b: Battle) => {
-    const env = b.env();
+    // 人の弾のエイムアシスト（DECISIONS 237）は外して、キャラの追尾だけを見る
+    const env0 = b.env();
+    const env = { ...env0, tanks: env0.tanks.map((t) => ({ ...t, assist: false })) };
     const fv = env.tanks.find((t) => t.team === 1)!;
     // 敵の体の少し上（判定の外）を、水平に通り過ぎる弾
     const p = { id: 1, ownerId: 0, weaponId: 'normal' as const, generation: 0, x: fv.x - 90, y: fv.y - fv.h - 26, vx: 420, vy: 0, t: 1, prevVy: 0, warhead: WEAPONS.normal.warhead, alive: true };

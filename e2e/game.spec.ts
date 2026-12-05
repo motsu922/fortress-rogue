@@ -614,17 +614,18 @@ test('セミリアルタイム：ゲージが満ちたキャラから動き、�
   const c0 = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.clock);
   await page.waitForTimeout(600);
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.clock)).toBeGreaterThan(c0);
-  // 戦場をなぞる：キャラの右上（画面）へ指を動かすと、右向き・上向きの角度
-  const me = await page.evaluate(() => { const s = (window as unknown as { __battleScene: any }).__battleScene; const a = s.battle.active; const c = s.cameras.main; return { x: (a.x - c.worldView.x) * c.zoom, y: (a.y - c.worldView.y) * c.zoom }; });
+  // 戦場のドラッグは視点の移動だけ（狙いは発射ボタンだけ）：角度は変わらず、視点が動く
   const box = (await page.locator('#game canvas').boundingBox())!;
   const sx = box.width / 1280;
-  await page.mouse.move(box.x + Math.min(1000, me.x + 160) * sx, box.y + Math.max(150, me.y - 60) * sx);
+  const before = await page.evaluate(() => { const s = (window as unknown as { __battleScene: any }).__battleScene; const a = s.battle.active; return { angle: a.angle, facing: a.facing, sx: s.cameras.main.scrollX }; });
+  await page.mouse.move(box.x + 700 * sx, box.y + 300 * sx);
   await page.mouse.down();
-  await page.mouse.move(box.x + Math.min(1000, me.x + 200) * sx, box.y + Math.max(120, me.y - 200) * sx, { steps: 8 });
+  await page.mouse.move(box.x + 450 * sx, box.y + 300 * sx, { steps: 8 });
   await page.mouse.up();
-  const aim = await page.evaluate(() => { const a = (window as unknown as { __battleScene: any }).__battleScene.battle.active; return { angle: a.angle, facing: a.facing }; });
-  expect(aim.facing).toBe(1);
-  expect(aim.angle).toBeGreaterThan(20);
+  const after = await page.evaluate(() => { const s = (window as unknown as { __battleScene: any }).__battleScene; const a = s.battle.active; return { angle: a.angle, facing: a.facing, sx: s.cameras.main.scrollX }; });
+  expect(after.angle).toBe(before.angle);
+  expect(after.facing).toBe(before.facing);
+  expect(after.sx).not.toBe(before.sx);
   // 右下の丸い発射ボタンをなぞると角度（左上へ倒す → 左向き・上向き）
   await page.mouse.move(box.x + 1188 * sx, box.y + 626 * sx);
   await page.mouse.down();

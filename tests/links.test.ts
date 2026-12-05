@@ -121,7 +121,9 @@ describe('連鎖（味方の弾が体を通り抜けると、その味方の効�
       const geo = barrelGeometry({ ...g, angle, facing: 1 });
       let id = 1;
       const shots = spawnShot(WEAPONS.bullet, geo.muzzleX, geo.muzzleY, angle, 100, 1, g.id, 1, () => id++);
-      return { b, tr: simulateShot(b.env(), shots, true) };
+      // 人の弾のエイムアシスト（DECISIONS 237）は外して、連鎖の効果だけを見る
+      const env = b.env();
+      return { b, tr: simulateShot({ ...env, tanks: env.tanks.map((t) => ({ ...t, assist: false })) }, shots, true) };
     }
 
     it('散弾：弾が3つに分かれる（1つの威力は6割）', async () => {

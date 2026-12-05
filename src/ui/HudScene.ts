@@ -1050,7 +1050,7 @@ export class HudScene extends Phaser.Scene {
       if (t.controller === 'human' && this.startCoach()) return;
       if (e.turn <= 3 && t.controller === 'human') {
         const tip = this.bs.fortressAim
-          ? '右下の発射ボタンをなぞって角度／押すとパワーが動き出し、もう一度押して止めると放つ／2本指で視点'
+          ? '右下の発射ボタンをなぞって角度／押すとパワーが動き出し、もう一度押して止めると放つ／戦場のドラッグで視点・ピンチで拡大'
           : 'わざを選んで戦場のどこでも引っぱり、離すと発動（やめるときは左の「取り消し」）／敵をタップでターゲット／2本指（マウスは右ボタン）で視点';
         // 前の番の案内が消えきっていなければ消す（重なって読めなくなる）
         this.turnTip?.destroy();
@@ -1404,6 +1404,8 @@ export class HudScene extends Phaser.Scene {
     if (!bs.isPlayerTurn) return false;
     if (bs.jumpMode && bs.canJump) return true;
     if (bs.hookMode && bs.canHook) return true;
+    // セミリアルタイム：狙いは発射ボタンだけ。戦場のドラッグは視点、ピンチは拡大率（DECISIONS 237）
+    if (bs.fortressAim) return false;
     return !!bs.battle.active?.grounded;
   }
   /** 引いていた指を離したことにする（放たない。2本指の操作へ移るとき） */

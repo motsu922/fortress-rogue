@@ -71,6 +71,8 @@ export interface HitboxView {
   homing?: { range: number; turnDeg: number; head?: boolean };
   /** この機体の貫通弾が貫いた敵へのダメージ倍率に足す */
   pierceBonus?: number;
+  /** 人が操作している（その弾に、ゆるいエイムアシストがかかる。DECISIONS 237） */
+  assist?: boolean;
   /** この機体の貫通弾が貫ける敵の数に足す */
   pierceMaxAdd?: number;
   /** 連鎖：味方の弾がこの体を通り抜けると乗る効果 */
@@ -165,6 +167,33 @@ function steerToward(p: Projectile, env: PhysicsEnv, h: { range: number; turnDeg
 }
 
 /**
+ * エイムアシスト：人が撃った弾は、敵の近くを通ると少しだけ敵へ曲がる（FPS のエイムアシストのように「うまく狙えた」感じに）。
+ * 近いほど強く曲がり、遠くでは曲がらない。真横や後ろの敵へは曲がらない。範囲（px）と、いちばん近いときの曲がる速さ（度/秒）
+ */
+export const AIM_ASSIST = { range: 220, turnDeg: 110 };
+function assistToward(p: Projectile, env: PhysicsEnv, team: number | undefined, dt: number) {
+  const f = nearestFoe(env, team, (_t, cx, cy) => Math.hypot(cx - p.x, cy - p.y));
+  if (!f) return;
+  const dx = f.cx - p.x;
+  const dy = f.cy - p.y;
+  const d = Math.hypot(dx, dy);
+  if (d > AIM_ASSIST.range) return;
+  const speed = Math.hypot(p.vx, p.vy);
+  if (speed < 1) return;
+  const cur = Math.atan2(p.vy, p.vx);
+  let diff = Math.atan2(dy, dx) - cur;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  // 進む向きから 70 度より外の敵（もう通り過ぎた・真横）には曲げない
+  if (Math.abs(diff) > (70 * Math.PI) / 180) return;
+  const k = 1 - d / AIM_ASSIST.range;
+  const maxTurn = ((AIM_ASSIST.turnDeg * Math.PI) / 180) * k * dt;
+  const a = cur + Math.max(-maxTurn, Math.min(maxTurn, diff));
+  p.vx = Math.cos(a) * speed;
+  p.vy = Math.sin(a) * speed;
+}
+
+/**
  * 弾を固定タイムステップ dt だけ進める（半陰的オイラー法）。
  * 1ステップの移動線分を COLLISION_SUBSTEP 以下に分割して判定するため、高速弾でもすり抜けない。
  */
@@ -178,6 +207,7 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
   // 追尾：撃ち手の追尾、または連鎖で追尾になった弾
   const homing = p.linkHoming ?? ownerView?.homing;
   if (homing && !weapon.meteor && !p.dived) steerToward(p, env, homing, ownerTeam, dt);
+  else if (ownerView?.assist && !weapon.meteor && !p.dived && p.carryId === undefined) assistToward(p, env, ownerTeam, dt);
   const x0 = p.x;
   const y0 = p.y;
   const dx = p.vx * dt;

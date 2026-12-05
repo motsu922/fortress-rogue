@@ -1498,7 +1498,9 @@ export class BattleScene extends Phaser.Scene {
       } else {
         let pid = 1;
         const p = spawnShot(sw, geo.muzzleX, geo.muzzleY, a.angle, a.power, a.facing, a.id, this.battle.defOf(a).windScale ?? 1, () => pid++);
-        const tr = simulateShot(this.battle.env(), p, true, 4);
+        // 狙いの線にはエイムアシストを入れない（曲がるのは放ってから。うまく狙えた感じを残す。DECISIONS 237）
+        const env = this.battle.env();
+        const tr = simulateShot({ ...env, tanks: env.tanks.map((t) => ({ ...t, assist: false })) }, p, true, 4);
         this.predictionPaths = tr.paths;
         this.predictionLinks = [...new Set(tr.links.map((l) => l.tankId))];
       }

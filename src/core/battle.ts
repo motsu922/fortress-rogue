@@ -155,7 +155,7 @@ export function jumpScale(power?: number): number {
 }
 
 export function hitboxOf(t: TankState, def: TankDef = TANKS[t.defId]): HitboxView {
-  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team, shotPad: def.shotHitPad, homing: def.homing, pierceBonus: def.pierceBonus, pierceMaxAdd: def.pierceMaxAdd, link: tankLink(t, def), linkPad: def.monster ? MONSTER_LINK_SCALE[t.difficulty ?? 'hard'].pad : 0 };
+  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team, shotPad: def.shotHitPad, homing: def.homing, pierceBonus: def.pierceBonus, pierceMaxAdd: def.pierceMaxAdd, assist: t.controller === 'human', link: tankLink(t, def), linkPad: def.monster ? MONSTER_LINK_SCALE[t.difficulty ?? 'hard'].pad : 0 };
 }
 /** そのユニットの連鎖（魔物は戦闘の難しさで強さが変わる） */
 export function tankLink(t: TankState, def: TankDef = TANKS[t.defId]) {
