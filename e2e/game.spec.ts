@@ -595,7 +595,7 @@ test('リアルタイム戦闘：敵味方が同時に撃ち合い、わざは�
   expect(hk.cy).toBeLessThan(hk.uy);
 });
 
-test('セミリアルタイム：ゲージが満ちたキャラから動き、動いている間もゲージは溜まる。戦場をなぞって角度、POWERバーを押して溜め・離して放つ', async ({ page }) => {
+test('セミリアルタイム：ゲージが満ちたキャラから動き、動いている間もゲージは溜まる。戦場をなぞって角度、POWERバーを押すと動き出し、もう一度押して止めると放つ', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, battleMode: 'atb', battleModeChosen: true })));
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -625,13 +625,13 @@ test('セミリアルタイム：ゲージが満ちたキャラから動き、�
   const aim = await page.evaluate(() => { const a = (window as unknown as { __battleScene: any }).__battleScene.battle.active; return { angle: a.angle, facing: a.facing }; });
   expect(aim.facing).toBe(1);
   expect(aim.angle).toBeGreaterThan(20);
-  // POWER バーを押している間は溜まり、離すと放つ
-  await page.mouse.move(box.x + 300 * sx, box.y + 662 * sx);
-  await page.mouse.down();
-  await page.waitForTimeout(700);
+  // POWER バーを押すと動き出し（離しても動き続ける）、もう一度押して止めると放つ
+  await page.mouse.click(box.x + 300 * sx, box.y + 662 * sx);
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.phase)).toBe('aiming');
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.active.power)).toBeGreaterThan(20);
   await page.screenshot({ path: 'e2e/screenshots/atb.png' });
-  await page.mouse.up();
+  await page.mouse.click(box.x + 300 * sx, box.y + 662 * sx);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.phase)).not.toBe('aiming');
   // 前回の角度・強さが残る（次の番で印が出る）
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.lastAim.size)).toBe(1);

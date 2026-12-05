@@ -30,7 +30,7 @@ import type { AllyOrder } from './realtimeAi';
 import { COLORS, GOLD, NeonButton, css, diamond, drawBar, drawFrame, drawPill, drawRibbon, gradientRect, openModal, panel, textJP, textPX } from './widgets';
 
 const PANEL_Y = 590;
-/** セミリアルタイムの POWER バー（下の操作盤の左。押している間溜まり、離すと放つ） */
+/** セミリアルタイムの POWER バー（下の操作盤の左。押すと動き出し、もう一度押して止めると放つ） */
 const POWER_BAR = { x: 34, y: 640, w: 660, h: 44 };
 const TOP_H = 64;
 const MINI_W = 220;
@@ -203,11 +203,6 @@ export class HudScene extends Phaser.Scene {
       }
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
-      if (p.id === this.powerPointer) {
-        this.powerPointer = -1;
-        this.bs.powerRelease();
-        return;
-      }
       if (p.id === this.zoomBarId) {
         this.zoomBarId = -1;
         return;
@@ -347,7 +342,7 @@ export class HudScene extends Phaser.Scene {
     this.hookBtn = mkBtn(HOOK_BTN.x, HOOK_BTN.y, HOOK_BTN.w, HOOK_BTN.h, 'フック', () => this.bs.cmdHookMode(), { size: 15, accent: 0xd8c8a0, icon: actionIcon('hook'), bare: true });
     this.hookBtn.setName('hook');
     mkBtn(881, by, 294, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim, icon: actionIcon(rt ? 'swap' : 'end') }).setName('end-turn');
-    // セミリアルタイム：POWER バー（押している間溜まり、離すと放つ）。角度は戦場をなぞる（DECISIONS 229）
+    // セミリアルタイム：POWER バー（押すと動き出し、もう一度押して止めると放つ）。角度は戦場をなぞる（DECISIONS 229・231）
     if (this.bs.fortressAim) {
       this.powerText = textJP(this, POWER_BAR.x + 6, POWER_BAR.y - 26, '', 17, COLORS.yellow).setDepth(6).setStroke('#1a0e06', 4);
       this.add
@@ -358,8 +353,8 @@ export class HudScene extends Phaser.Scene {
         .on('pointerdown', (p: Phaser.Input.Pointer) => {
           audio.resume();
           if (!this.bs.aimable) return;
-          this.powerPointer = p.id;
-          this.bs.powerHold();
+          void p;
+          this.bs.powerTap();
         });
     }
     // リアルタイム：下に仲間のボタン（押すと 交代・攻めろ・守れ・隠れろ・自由 の指示）（DECISIONS 216）
@@ -573,8 +568,6 @@ export class HudScene extends Phaser.Scene {
   }
 
   /** 仲間ボタンの絵（毎フレーム）：HP・いまの指示・操作中の印 */
-  /** POWER バーを押している指 */
-  private powerPointer = -1;
   private powerText: Phaser.GameObjects.Text | null = null;
   /** セミリアルタイムの POWER バー：今の強さ・前に放った強さの印・目盛り */
   private drawPowerBar(g: Phaser.GameObjects.Graphics) {
@@ -624,7 +617,8 @@ export class HudScene extends Phaser.Scene {
     if (this.powerText) {
       const txt = !a || !bs.isPlayerTurn ? '' : on ? `角度 ${Math.round(a.angle)}°　POWER ${Math.round(a.power)}${last ? `（前回 ${Math.round(last.angle)}°・${Math.round(last.power)}）` : ''}` : 'このわざは狙わない（もう一度押すと発動）';
       this.powerText.setText(txt || 'POWER');
-      if (on && bs.isPlayerTurn && !bs.powerCharge) this.powerText.setText(`${txt}　← 戦場をなぞって角度、バーを押して溜め・離して放つ`);
+      if (on && bs.isPlayerTurn && bs.powerCharge) this.powerText.setText(`${txt}　← もう一度押して止める！`);
+      if (on && bs.isPlayerTurn && !bs.powerCharge) this.powerText.setText(`${txt}　← 戦場をなぞって角度、バーを押すと動き出し、もう一度押して止めると放つ`);
     }
   }
 

@@ -505,8 +505,13 @@ export class BattleScene extends Phaser.Scene {
   readonly lastAim = new Map<number, { angle: number; power: number; facing: 1 | -1 }>();
   /** POWER を溜めている間（押した時刻） */
   powerCharge: { t0: number } | null = null;
-  /** POWER が 0 → 最大まで溜まる秒数（最大で止まらず戻ってくる） */
-  static readonly POWER_FILL_SEC = 1.6;
+  /** POWER が 0 → 最大まで動く秒数（最大で止まらず戻ってくる） */
+  static readonly POWER_FILL_SEC = 1.3;
+  /** POWER バーを押した：1回目で動き出し、2回目でその強さに止めて放つ（タイミングで止める） */
+  powerTap() {
+    if (this.powerCharge) this.powerRelease();
+    else this.powerHold();
+  }
   /** 戦場を指でなぞる：キャラから指の方へ向きと角度を合わせる */
   aimToward(wx: number, wy: number) {
     const a = this.battle.active;
@@ -699,11 +704,10 @@ export class BattleScene extends Phaser.Scene {
 
   /** 「放つ」ボタン・Spaceキー：今の狙いのまま放つ（セミリアルタイムは押している間 POWER を溜め、離すと放つ） */
   firePress() {
-    if (this.fortressAim) return void this.powerHold();
+    if (this.fortressAim) return void this.powerTap();
     this.cmdFire();
   }
   fireRelease() {
-    if (this.powerCharge) return this.powerRelease();
     // リアルタイムの構え（Space を押している間だけ構える）
     this.guardRelease();
   }
