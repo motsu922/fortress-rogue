@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { simulateShot, spawnShot } from '../src/combat/shot';
 import { Battle } from '../src/core/battle';
-import { BASIC_STYLE_OF, styleWeapon } from '../src/data/basicStyles';
+import { BASIC_STYLE_OF, styleWeapon, styledWeapons, totalDamage } from '../src/data/basicStyles';
+import { signatureOf } from '../src/data/evolutions';
 import { UNIT_LIST } from '../src/data/tanks';
 import { WEAPONS } from '../src/data/weapons';
 import { FIXED_DT } from '../src/data/balance';
@@ -51,8 +52,13 @@ describe('通常攻撃の型', () => {
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(60);
   });
 
-  it('重弾は爆発が大きく、投げ槍は敵を貫き、跳弾は跳ねる', () => {
-    expect(styleWeapon(WEAPONS.normal, 'heavy').warhead.blastRadius).toBeGreaterThan(WEAPONS.normal.warhead.blastRadius);
+  it('重弾は広い爆発が2回（同じ所に2発）、投げ槍は敵を貫き、跳弾は跳ねる', () => {
+    const h = styleWeapon(WEAPONS.normal, 'heavy');
+    expect(h.warhead.blastRadius).toBeGreaterThan(WEAPONS.normal.warhead.blastRadius * 1.5);
+    expect(h.volley?.count).toBe(2);
+    const r = simulateShot({ terrain: flat(), tanks: [], wind: 0 }, spawnShot(h, 100, 280, 45, 70, 1, 0, 1, alloc), true);
+    expect(r.impacts).toHaveLength(2);
+    expect(Math.abs(r.impacts[0].x - r.impacts[1].x)).toBeLessThan(30);
     expect(styleWeapon(WEAPONS.normal, 'spear').pierceUnits?.max).toBe(1);
     expect(styleWeapon(WEAPONS.normal, 'bounce').bounce?.count).toBe(1);
   });
@@ -70,5 +76,16 @@ describe('通常攻撃の型', () => {
     expect(b.weaponFor(b.tanks[2], 'normal').muzzleSpeed).toBeGreaterThan(WEAPONS.normal.muzzleSpeed);
     // 型は進化の段階とは別（進化していないわざは「改」と出さない）
     expect(b.evoTier(b.tanks[0], 'normal')).toBe(null);
+  });
+
+  it('固有スキルは、そのキャラの他のわざより威力の目安が低くない（威力のある固有スキルだけ）', () => {
+    for (const d of UNIT_LIST) {
+      if (d.monster) continue;
+      const w = styledWeapons(d, {}, WEAPONS);
+      const sig = signatureOf(d);
+      const mine = totalDamage(w[sig] ?? WEAPONS[sig]);
+      if (mine <= 0) continue;
+      for (const o of d.weapons) if (o !== sig) expect(mine, `${d.name} ${sig} vs ${o}`).toBeGreaterThanOrEqual(totalDamage(w[o] ?? WEAPONS[o]) - 1e-6);
+    }
   });
 });

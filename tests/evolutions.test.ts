@@ -53,8 +53,8 @@ describe('赤星のわざ進化（DECISIONS 170）', () => {
       b.apply({ type: 'fire' });
       return b.drainEvents().filter((e) => e.type === 'projectileSpawn').length;
     };
-    expect(shots(6)).toBe(1);
-    expect(shots(8)).toBe(2);
+    // 魔法使いの通常攻撃は重弾（もともと2発。DECISIONS 239）。進化で1発増える
+    expect(shots(8)).toBe(shots(6) + 1);
   });
 
   it('全英雄を赤★6 にして、全てのわざを撃っても・AIが戦っても壊れない', () => {

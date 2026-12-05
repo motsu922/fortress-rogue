@@ -1,10 +1,12 @@
+import { signatureOf } from './evolutions';
+import type { TankDef } from './tanks';
 import type { WeaponDef, WeaponId } from './weapons';
 
 /**
  * 通常攻撃の型（キャラの特徴に合わせて、同じ「通常攻撃」でも飛び方・当たり方を変える。DECISIONS 238）
  * - rapid：連射。少し間をあけて3発（1発は軽い）。全部当たれば通常より強い
  * - scatter：散弾。扇に5粒。近いほど多く当たる
- * - heavy：重弾。遅く重い大きな爆発。地形も深く削る
+ * - heavy：重弾。遅く重い弾が2発続けて同じ所に落ち、広い範囲に2回当たる（多段ヒット×2）
  * - spear：投げ槍。速くまっすぐ、風に強く、敵を1体貫く
  * - arrow：狙撃の矢。速く平らに飛び、爆発は小さいが直撃が重い
  * - flask：薬瓶。高く山なりに投げ、広く浅く飛び散る
@@ -15,7 +17,7 @@ export type BasicStyle = 'rapid' | 'scatter' | 'heavy' | 'spear' | 'arrow' | 'fl
 export const BASIC_STYLE_INFO: Record<BasicStyle, { label: string; text: string }> = {
   rapid: { label: '連射', text: '少し間をあけて3発続けて撃つ（1発は軽い）。全部当たれば通常より強い。' },
   scatter: { label: '散弾', text: '扇に5粒ばらまく。近い敵ほど多く当たる。' },
-  heavy: { label: '重弾', text: '遅く重い弾。爆発が大きく、地面を深く削る。' },
+  heavy: { label: '重弾', text: '遅く重い弾が2発続けて同じ所に落ち、広い範囲に2回当たる。地面を深く削る。' },
   spear: { label: '投げ槍', text: '速くまっすぐ飛び、風に強い。敵を1体貫いて、後ろの敵にも当たる。' },
   arrow: { label: '狙撃', text: '速く平らに飛ぶ。爆発は小さいが、直撃は重い。' },
   flask: { label: '薬瓶', text: '高く山なりに投げる。広く飛び散るが、地面はあまり削らない。' },
@@ -31,13 +33,16 @@ const r = Math.round;
 export function styleWeapon(w: WeaponDef, s: BasicStyle): WeaponDef {
   const h = w.warhead;
   const desc = `${w.description}\n【${BASIC_STYLE_INFO[s].label}】${BASIC_STYLE_INFO[s].text}`;
+  // 赤星の進化で増えた発の数は、型の発の数に足す（例：連射＋改＝4発）
+  const extra = (w.volley?.count ?? 1) - 1;
   switch (s) {
     case 'rapid':
-      return { ...w, description: desc, volley: { count: 3, angleStep: 0.8, powerStep: -1.5, gap: 0.12, centered: true }, warhead: { ...h, damage: r(h.damage * 0.42), blastRadius: r(h.blastRadius * 0.7), craterRadius: r(h.craterRadius * 0.6) }, fx: { ...w.fx, explosionScale: w.fx.explosionScale * 0.6, shake: Math.max(2, w.fx.shake - 3) } };
+      return { ...w, description: desc, volley: { count: 3 + extra, angleStep: 0.8, powerStep: -1.5, gap: 0.12, centered: true }, warhead: { ...h, damage: r(h.damage * 0.42), blastRadius: r(h.blastRadius * 0.7), craterRadius: r(h.craterRadius * 0.6) }, fx: { ...w.fx, explosionScale: w.fx.explosionScale * 0.6, shake: Math.max(2, w.fx.shake - 3) } };
     case 'scatter':
-      return { ...w, description: desc, muzzleSpeed: w.muzzleSpeed * 1.04, volley: { count: 5, angleStep: 3.2, powerStep: 0, centered: true, powerJitter: 4 }, warhead: { ...h, damage: r(h.damage * 0.3), blastRadius: r(h.blastRadius * 0.6), craterRadius: r(h.craterRadius * 0.5) }, fx: { ...w.fx, explosionScale: w.fx.explosionScale * 0.5, shake: Math.max(2, w.fx.shake - 2) } };
+      return { ...w, description: desc, muzzleSpeed: w.muzzleSpeed * 1.04, volley: { count: 5 + extra, angleStep: 3.2, powerStep: 0, centered: true, powerJitter: 4 }, warhead: { ...h, damage: r(h.damage * 0.3), blastRadius: r(h.blastRadius * 0.6), craterRadius: r(h.craterRadius * 0.5) }, fx: { ...w.fx, explosionScale: w.fx.explosionScale * 0.5, shake: Math.max(2, w.fx.shake - 2) } };
     case 'heavy':
-      return { ...w, description: desc, muzzleSpeed: w.muzzleSpeed * 0.93, mass: w.mass * 1.4, gravityScale: w.gravityScale * 1.08, warhead: { ...h, damage: r(h.damage * 1.18), blastRadius: r(h.blastRadius * 1.35), craterRadius: r(h.craterRadius * 1.5), rockPower: Math.min(1, h.rockPower * 1.3) }, fx: { ...w.fx, explosionScale: w.fx.explosionScale * 1.35, shake: w.fx.shake + 3 } };
+      // 同じ角度・強さで 0.2 秒あけて2発（同じ所に落ちて、広い爆発が2回）
+      return { ...w, description: desc, muzzleSpeed: w.muzzleSpeed * 0.93, mass: w.mass * 1.4, gravityScale: w.gravityScale * 1.08, volley: { count: 2 + extra, angleStep: 0, powerStep: 0, gap: 0.2 }, warhead: { ...h, damage: r(h.damage * 0.62), blastRadius: r(h.blastRadius * 1.6), craterRadius: r(h.craterRadius * 1.05), rockPower: Math.min(1, h.rockPower * 1.2) }, fx: { ...w.fx, explosionScale: w.fx.explosionScale * 1.5, shake: w.fx.shake + 2 } };
     case 'spear':
       return { ...w, description: desc, muzzleSpeed: w.muzzleSpeed * 1.15, gravityScale: w.gravityScale * 0.8, windFactor: w.windFactor * 0.45, pierceUnits: { max: 1, damageMult: 0.8 }, warhead: { ...h, damage: r(h.damage * 0.95), blastRadius: r(h.blastRadius * 0.7), craterRadius: r(h.craterRadius * 0.7) } };
     case 'arrow':
@@ -97,11 +102,45 @@ export function basicStyleOf(id: string): BasicStyle | undefined {
   return BASIC_STYLE_OF[id];
 }
 
-/** キャラの、型を付けたわざの一覧（進化後のわざ evo の上に重ねる） */
-export function styledWeapons(id: string, weapons: readonly WeaponId[], evo: Partial<Record<WeaponId, WeaponDef>>, base: Record<WeaponId, WeaponDef>): Partial<Record<WeaponId, WeaponDef>> {
-  const s = basicStyleOf(id);
-  if (!s) return evo;
+/**
+ * わざを1回使ったときの、ふつうに当たる威力の目安。固有スキルと他のわざを比べるのに使う。
+ * 散弾の粒は半分、連射・一斉射の2発目からは 85%、分裂の子弾・空爆の爆弾は 40% だけ当たるとみる。近接・跳躍はその威力
+ */
+export function totalDamage(w: WeaponDef): number {
+  const n = w.volley?.count ?? 1;
+  const k = w.volley?.centered ? 0.5 : 0.85;
+  let d = w.warhead.damage * (1 + (n - 1) * k);
+  if (w.split) d += w.split.child.damage * w.split.count * 0.4 * (1 + (n - 1) * k);
+  if (w.airstrike) d += w.airstrike.bomb.damage * w.airstrike.bombs * 0.4;
+  if (w.melee) d += w.melee.damage;
+  if (w.leap?.damage) d += w.leap.damage;
+  return d;
+}
+
+/** 威力を f 倍にしたわざ（直撃・子弾・空爆・近接・跳躍） */
+function scaleDamage(w: WeaponDef, f: number): WeaponDef {
+  const out: WeaponDef = { ...w, warhead: { ...w.warhead, damage: Math.ceil(w.warhead.damage * f) } };
+  if (w.split) out.split = { ...w.split, child: { ...w.split.child, damage: Math.ceil(w.split.child.damage * f) } };
+  if (w.airstrike) out.airstrike = { ...w.airstrike, bomb: { ...w.airstrike.bomb, damage: Math.ceil(w.airstrike.bomb.damage * f) } };
+  if (w.melee) out.melee = { ...w.melee, damage: Math.ceil(w.melee.damage * f) };
+  if (w.leap?.damage) out.leap = { ...w.leap, damage: Math.ceil(w.leap.damage * f) };
+  return out;
+}
+
+/**
+ * キャラの実際のわざ（進化後のわざ evo の上に、通常攻撃の型を重ね、固有スキルの底上げをしたもの）。
+ * 固有スキルは、そのキャラの他の攻撃わざ（型の付いた通常攻撃を含む）より合計の威力が低くならないよう引き上げる（DECISIONS 239）。
+ * 威力の無い固有スキル（回復・構え・場・召喚など）はそのまま
+ */
+export function styledWeapons(def: Pick<TankDef, 'id' | 'weapons' | 'signature'>, evo: Partial<Record<WeaponId, WeaponDef>>, base: Record<WeaponId, WeaponDef>): Partial<Record<WeaponId, WeaponDef>> {
+  const s = basicStyleOf(def.id);
   const out = { ...evo };
-  for (const wid of BASIC_WEAPON_IDS) if (weapons.includes(wid)) out[wid] = styleWeapon(evo[wid] ?? base[wid], s);
+  if (s) for (const wid of BASIC_WEAPON_IDS) if (def.weapons.includes(wid)) out[wid] = styleWeapon(evo[wid] ?? base[wid], s);
+  const sig = signatureOf(def);
+  const sw = out[sig] ?? base[sig];
+  const mine = totalDamage(sw);
+  if (mine <= 0) return out;
+  const best = Math.max(0, ...def.weapons.filter((w) => w !== sig).map((w) => totalDamage(out[w] ?? base[w])));
+  if (best > mine) out[sig] = scaleDamage(sw, best / mine);
   return out;
 }

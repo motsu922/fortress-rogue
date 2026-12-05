@@ -248,7 +248,7 @@ export class Battle {
       this.starMult.push(redStarSkillMult(u.stars ?? 0));
       const evo = evolvedWeapons(def, u.stars ?? 0);
       this.evoW.push(evo);
-      this.unitW.push(styledWeapons(def.id, def.weapons, evo, WEAPONS));
+      this.unitW.push(styledWeapons(def, evo, WEAPONS));
       this.defs.push(def);
       let x = auto ? autoXs[i] : (this.stage.spawns[i] ?? (W * (i + 1)) / (setup.units.length + 1));
       if (!auto) x += this.rng.int(-16, 16);

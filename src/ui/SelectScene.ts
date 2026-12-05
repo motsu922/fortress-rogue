@@ -18,7 +18,7 @@ import type { WeaponId } from '../data/weapons';
 import { DEFAULT_DELAYS } from '../data/delays';
 import { skillStats } from './skillInfo';
 import { RED_STAR_SKILL, redStarSkillMult } from '../core/battle';
-import { EVO_MARK, evoName, signatureOf, evolutionPlan, evolutionText, evolvedTiers, evolveWeapon } from '../data/evolutions';
+import { EVO_MARK, evoName, signatureOf, evolutionPlan, evolutionText, evolvedTiers, evolveWeapon, evolvedWeapons } from '../data/evolutions';
 import { STAR_MAX, TEAM_SIZE, gearById, materialCount, inTeam, sellGear, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
 import { effectText, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainShort, mainText, plusLabel, sellPrice, subValue } from '../meta/gear';
 import { GEAR_ENHANCE, BOOKS, MATERIALS } from '../data/materials';
@@ -604,7 +604,7 @@ export class SelectScene extends Phaser.Scene {
     const tier = evolvedTiers(tank, u.stars)[wid];
     const evo = tier ? evolveWeapon(WEAPONS[wid], tier) : WEAPONS[wid];
     // 通常攻撃の型（連射・散弾など。DECISIONS 238）
-    const w = styledWeapons(tank.id, tank.weapons, { [wid]: evo }, WEAPONS)[wid] ?? evo;
+    const w = styledWeapons(tank, evolvedWeapons(tank, u.stars), WEAPONS)[wid] ?? evo;
     const lv = skillLevelOf(u, wid);
     const sig = sigOf(u.tank) === wid;
     const turnCd = cooldownTurns(w, DEFAULT_DELAYS);
