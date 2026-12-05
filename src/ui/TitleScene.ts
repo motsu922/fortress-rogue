@@ -145,7 +145,7 @@ export class TitleScene extends Phaser.Scene {
     textJP(this, 1270, 712, 'Phase 1 試作版 v0.3', 13, COLORS.dim).setOrigin(1, 1);
     walletBar(this, 1262, 18, { size: 18, stroke: '#10204a' });
     textJP(this, 1262, 48, 'ダイヤ：召喚　金貨：強化', 14, 0xffffff).setOrigin(1, 0).setStroke('#10204a', 4);
-    textJP(this, 10, 712, '右下のスキルパッドを引いて離すと放つ・画面スワイプで視点 ／ PC: ←→歩く ↑↓角度 Q/E強さ 1-3わざ Space放つ', 15, COLORS.dim).setOrigin(0, 1);
+    textJP(this, 10, 712, '戦場のどこでも引っぱって離すと放つ・2本指で視点 ／ PC: ←→歩く ↑↓角度 Q/E強さ 1-3わざ Space放つ', 15, COLORS.dim).setOrigin(0, 1);
 
     this.input.once('pointerdown', () => {
       audio.resume();

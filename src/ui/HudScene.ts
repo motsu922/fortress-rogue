@@ -29,14 +29,13 @@ const MINI_W = 220;
 const MINI_H = 80;
 /** 画面上のスティックの受け付け範囲（戦場の左下＝歩く、右下＝視点） */
 const PAD_ZONE = { x: 0, y: 330, w: 340, h: 256 };
-const JOG_ZONE = { x: 1280 - 300, y: 240, w: 300, h: 300 };
 /** わざのボタン：1つめの中心・間隔・幅（「跳ぶ」「放つ」を外したぶん広く） */
 const WBTN = { x0: 130, step: 240, w: 232 };
 /** つまみの倒せる半径・歩き出すしきい値・上へはじいて跳ぶしきい値 */
 const STICK_R = 70;
 const STICK_DEAD = 16;
 const STICK_JUMP = 52;
-/** スキルパッド：中心からこれだけ引くと強さ100 */
+/** 戦場の引き：触れた所からこれだけ引くと強さ100 */
 const AIM_FULL_PX = 195;
 /** これより短い引きで離すと取り消し（BattleScene.DRAW_CANCEL_PX と同じ） */
 const BattleScene_DRAW_CANCEL = 26;
@@ -130,7 +129,8 @@ export class HudScene extends Phaser.Scene {
     this.coachBox = null;
     this.cutin = null;
     const b = this.bs.battle;
-    // フィールド：スワイプで視点移動（攻撃は右のスキルパッドを引っぱって離す）
+    // フィールド：自分の番は、どこでも引っぱって離すと放つ（触れた所が引きの中心）。短く触れるとターゲット指定。
+    // 視点は2本指でずらす（ピンチで拡大率）。自分が動けない間（敵の番など）は1本指のスワイプで視点
     const field = this.add.zone(640, (TOP_H + PANEL_Y) / 2, 2560, PANEL_Y - TOP_H).setInteractive();
     field.setName('field');
     let pan: { x: number; y: number } | null = null;
@@ -138,14 +138,20 @@ export class HudScene extends Phaser.Scene {
     let tap: { x: number; y: number; at: number } | null = null;
     field.on('pointerdown', (p: Phaser.Input.Pointer) => {
       audio.resume();
-      // 右クリック：狙いの取り消し
+      // 右クリック：狙いの取り消し。右ボタンで引きずると視点（マウスには2本指が無いので）
       if (p.rightButtonDown()) {
         this.bs.drawEnd(false);
+        pan = { x: p.x, y: p.y };
         return;
       }
       if (this.stickOf(p.id)) return;
-      if (this.bs.hookMode) {
-        this.bs.cmdHookAt(p.x, p.y);
+      // 2本目の指：引き始めたばかり（ほとんど引いていない）なら狙いをやめて、2本指の視点移動・拡大へ
+      if (this.jog.pointerId !== -1) {
+        if (Math.hypot(this.jog.kx - this.jog.bx, this.jog.ky - this.jog.by) < 24) this.releaseAim();
+        return;
+      }
+      if (this.canPull()) {
+        this.stickStart(this.jog, p);
         return;
       }
       pan = { x: p.x, y: p.y };
@@ -263,7 +269,7 @@ export class HudScene extends Phaser.Scene {
     };
     // 戦場の上に透けたスティック：左下＝歩く（触れた所が中心・左右で歩く・上へはじくと跳ぶ）、右下＝視点を動かすジョグ
     this.padG = this.add.graphics().setDepth(20);
-    this.padLabels = ['歩く', 'スキル'].map((s) => textJP(this, 0, 0, s, 16, COLORS.text).setOrigin(0.5, 0).setDepth(20).setStroke('#1a0e06', 4));
+    this.padLabels = ['歩く', ''].map((s) => textJP(this, 0, 0, s, 16, COLORS.text).setOrigin(0.5, 0).setDepth(20).setStroke('#1a0e06', 4));
     const stickZone = (z: typeof PAD_ZONE, name: string, st: () => Stick) =>
       this.add
         .zone(z.x + z.w / 2, z.y + z.h / 2, z.w, z.h)
@@ -275,7 +281,6 @@ export class HudScene extends Phaser.Scene {
           this.stickStart(st(), p);
         });
     stickZone(PAD_ZONE, 'pad', () => this.pad);
-    stickZone(JOG_ZONE, 'jog', () => this.jog);
     // 狙いの取り消しボタン（狙っている間だけ。右手で引いたまま左手で押す。引いている指をここまで動かして離しても取り消し）
     this.cancelBtnText = textJP(this, CANCEL_ZONE.x + CANCEL_ZONE.w / 2, CANCEL_ZONE.y + CANCEL_ZONE.h / 2, '✕ 取り消し', 24, 0xffe8e0).setOrigin(0.5).setDepth(31).setStroke('#2a0806', 5).setVisible(false);
     this.cancelBtn = this.add
@@ -292,7 +297,7 @@ export class HudScene extends Phaser.Scene {
     this.buildWeaponButtons(player);
     // フック・待機（右手側）。「跳ぶ」「放つ」のボタンは無い：跳ぶ＝左下のパッドを上へはじく、放つ＝右下のスキルパッドを引いて離す
     // （構える・斬る・刺すのように狙いの要らないわざは、選んでいるわざのボタンをもう一度押す。PC は Space）
-    this.hookBtn = mkBtn(881, by, 294, 100, 'フック', () => this.bs.cmdHookMode(), { size: 20, sub: '右パッド', accent: 0xd8c8a0, icon: actionIcon('hook') });
+    this.hookBtn = mkBtn(881, by, 294, 100, 'フック', () => this.bs.cmdHookMode(), { size: 20, sub: '引いて狙う', accent: 0xd8c8a0, icon: actionIcon('hook') });
     this.hookBtn.setName('hook');
     mkBtn(1150, by, 228, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim, icon: actionIcon(rt ? 'swap' : 'end') }).setName('end-turn');
     this.onBattle('aimCancel', () => this.flash('狙いを取り消しました'));
@@ -492,7 +497,7 @@ export class HudScene extends Phaser.Scene {
 
   /**
    * わざのボタン：押すとそのわざを選ぶ。狙いの要らないわざ（構える・斬る・刺す）は、選んでいるときにもう一度押すと発動
-   * （「放つ」ボタンは無いので。狙うわざは右下のスキルパッドを引いて離す）
+   * （「放つ」ボタンは無いので。狙うわざは戦場を引っぱって離す）
    */
   private pressWeapon(i: number, wid: WeaponId) {
     const a = this.bs.battle.active;
@@ -560,7 +565,7 @@ export class HudScene extends Phaser.Scene {
       // リアルタイム：開始の合図と操作の説明だけ
       if (t.team === PLAYER_TEAM && this.weaponsFor !== t.id) this.buildWeaponButtons(t);
       this.banner('戦闘開始！', COLORS.yellow, false);
-      const tip = '左下のパッドで歩く・上へはじいて跳ぶ／右下のスキルパッドを引いて離すと放つ（左上の取り消しでやめる）／画面スワイプで視点';
+      const tip = '左下のパッドで歩く・上へはじいて跳ぶ／戦場のどこでも引っぱって離すと放つ（左上の取り消しでやめる）／2本指（マウスは右ボタン）で視点';
       const hint = textJP(this, 640, 170, tip, 18, COLORS.text).setOrigin(0.5).setDepth(100).setStroke('#1a0e06', 5);
       this.tweens.add({ targets: hint, alpha: 0, delay: 4200, duration: 600, onComplete: () => hint.destroy() });
       return;
@@ -572,7 +577,7 @@ export class HudScene extends Phaser.Scene {
       this.banner(allies > 1 ? `${n}（${t.name}）の番` : `${n}の番`, COLORS.yellow, false);
       if (t.controller === 'human' && this.startCoach()) return;
       if (e.turn <= 3 && t.controller === 'human') {
-        const tip = 'わざを選んで右のパッドを引っぱり、離すと発動（やめるときは左の「取り消し」）／敵をタップでターゲット／スワイプで視点';
+        const tip = 'わざを選んで戦場のどこでも引っぱり、離すと発動（やめるときは左の「取り消し」）／敵をタップでターゲット／2本指（マウスは右ボタン）で視点';
         const hint = this.add.container(640, 172).setDepth(100);
         const ht = textJP(this, 0, 0, tip, 19, COLORS.text).setOrigin(0.5).setStroke('#1a0e06', 4);
         const hg = this.add.graphics();
@@ -598,8 +603,7 @@ export class HudScene extends Phaser.Scene {
         show: () => near && this.bs.lookAt(near.x, near.y - 40),
       },
       {
-        text: '右下の「スキル」パッドを引っぱると、点線で弾の飛ぶ向きが出る。\n引く向きが角度、引く長さが強さ。離すと狙いが決まり、パッドをタップすると放つ（引き直せば狙い直し）。',
-        point: { x: 1130, y: 388, r: 88 },
+        text: '戦場のどこでも、指で引っぱると点線で弾の飛ぶ向きが出る。\n引いた向きの反対へ飛び、引く長さが強さ。離すと放つ（やめるときは左上の「取り消し」）。視点は2本指でずらす。',
         show: () => (this.bs.manualPan = null),
       },
       {
@@ -830,7 +834,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   private zoomText!: Phaser.GameObjects.Text;
-  private pinch: { d0: number; z0: number } | null = null;
+  private pinch: { d0: number; z0: number; mx: number; my: number } | null = null;
 
   /** 2本指のピンチ */
   private updatePinch() {
@@ -838,10 +842,18 @@ export class HudScene extends Phaser.Scene {
     const p2 = this.input.pointer2;
     if (p1?.isDown && p2?.isDown && !this.stickOf(p1.id) && !this.stickOf(p2.id)) {
       const d = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+      const mx = (p1.x + p2.x) / 2;
+      const my = (p1.y + p2.y) / 2;
       if (!this.pinch) {
-        this.pinch = { d0: Math.max(10, d), z0: this.bs.zoomLevel };
+        this.pinch = { d0: Math.max(10, d), z0: this.bs.zoomLevel, mx, my };
         this.bs.drawEnd(false);
-      } else this.bs.setZoom(this.pinch.z0 * (d / this.pinch.d0), true);
+      } else {
+        this.bs.setZoom(this.pinch.z0 * (d / this.pinch.d0), true);
+        // 2本指をそろえて動かす：視点をずらす
+        this.bs.pan(mx - this.pinch.mx, my - this.pinch.my);
+        this.pinch.mx = mx;
+        this.pinch.my = my;
+      }
     } else this.pinch = null;
   }
 
@@ -859,13 +871,29 @@ export class HudScene extends Phaser.Scene {
     return { id: p.id, x: p.x - o.x, y: p.y - o.y };
   }
 
+  /** 戦場を引っぱって狙えるか（自分の番で、わざ・ジャンプ・フックのどれかを狙える） */
+  private canPull(): boolean {
+    const bs = this.bs;
+    if (!bs.isPlayerTurn) return false;
+    if (bs.jumpMode && bs.canJump) return true;
+    if (bs.hookMode && bs.canHook) return true;
+    return !!bs.battle.active?.grounded;
+  }
+  /** 引いていた指を離したことにする（放たない。2本指の操作へ移るとき） */
+  private releaseAim() {
+    this.jogPending = false;
+    if (this.padAction) this.bs.hookAim = null;
+    this.padAction = null;
+    if (this.bs.draw) this.bs.drawEnd(false);
+    Object.assign(this.jog, newStick());
+  }
+
   private stickStart(st: Stick, raw: Phaser.Input.Pointer) {
     const p = this.local(raw);
     audio.resume();
     if (st.pointerId !== -1) return;
     Object.assign(st, newStick(), { pointerId: p.id, bx: p.x, by: p.y, ox: p.x, oy: p.y, kx: p.x, ky: p.y });
     if (st === this.jog) {
-      this.jogTapAt = this.time.now;
       // 狙っている間の大きな輪（半径 AIM_FULL_PX）が画面の端や下の操作盤からはみ出さないよう、輪の中心だけ内側へ
       const m = AIM_FULL_PX + 10;
       st.bx = Phaser.Math.Clamp(p.x, m, 1280 - m);
@@ -873,21 +901,27 @@ export class HudScene extends Phaser.Scene {
       st.kx = st.bx;
       st.ky = st.by;
     }
-    // 右のスキルパッド：触れた所を中心に、引っぱった向きの反対へ狙う（自分の番で地上にいるとき）
-    if (st === this.jog) {
-      // ジャンプ・フックの狙い待ちなら、その向き（と強さ）を決める。そうでなければスキルの狙い
-      if (this.bs.jumpMode && this.bs.canJump) this.padAction = 'jump';
-      else if (this.bs.hookMode && this.bs.canHook) this.padAction = 'hook';
-      if (this.padAction) this.bs.frameTarget();
-      else {
-        this.padAction = null;
-        this.bs.drawStart(st.bx, st.by);
-      }
+    // 戦場の引き：指が少し動いてから狙い始める（動かさずに離せばタップ＝ターゲット指定。触れただけで視点が動かないように）
+    if (st === this.jog) this.jogPending = true;
+  }
+  /** 戦場に触れたが、まだ引き始めていない（タップかもしれない） */
+  private jogPending = false;
+  /** 引き始め：触れた所を中心に、引っぱった向きの反対へ狙う */
+  private beginPull() {
+    const st = this.jog;
+    this.jogPending = false;
+    // ジャンプ・フックの狙い待ちなら、その向き（と強さ）を決める。そうでなければスキルの狙い
+    if (this.bs.jumpMode && this.bs.canJump) this.padAction = 'jump';
+    else if (this.bs.hookMode && this.bs.canHook) this.padAction = 'hook';
+    if (this.padAction) this.bs.frameTarget();
+    else {
+      this.padAction = null;
+      this.bs.drawStart(st.bx, st.by);
     }
   }
-  /** 右のパッドで狙っているもの（スキル以外） */
+  /** 戦場の引きで狙っているもの（スキル以外） */
   private padAction: 'jump' | 'hook' | null = null;
-  /** 右のパッドの今の引き：放つ向き（単位ベクトル）と長さ */
+  /** 戦場の今の引き：放つ向き（単位ベクトル）と長さ */
   private padPull() {
     const j = this.jog;
     const vx = j.bx - j.kx;
@@ -902,6 +936,10 @@ export class HudScene extends Phaser.Scene {
 
   private stickMove(st: Stick, raw: Phaser.Input.Pointer) {
     const p = this.local(raw);
+    if (st === this.jog && this.jogPending) {
+      if (Math.hypot(p.x - st.ox, p.y - st.oy) < 12) return;
+      this.beginPull();
+    }
     let dx = p.x - st.ox;
     let dy = p.y - st.oy;
     const len = Math.hypot(dx, dy);
@@ -952,19 +990,19 @@ export class HudScene extends Phaser.Scene {
     Object.assign(this.jog, newStick());
   }
 
-  private jogTapAt = 0;
   private stickEnd(st: Stick, raw?: Phaser.Input.Pointer) {
     const p = raw && this.local(raw);
     // 引いている指を取り消しボタンの上まで動かして離した：取り消し
-    if (st === this.jog && p && this.aimingNow && this.inCancelZone(p.x, p.y)) return this.cancelAim();
-    // 右のパッドを短く触って離しただけ（ほぼ動かさない）：その下に敵がいればターゲット指定
-    if (st === this.jog && !this.padAction && Math.hypot(st.kx - st.bx, st.ky - st.by) < 12 && this.time.now - this.jogTapAt < 350) {
+    if (st === this.jog && p && this.aimingNow && this.inCancelZone(p.x, p.y) && !this.inCancelZone(st.ox, st.oy)) return this.cancelAim();
+    // 動かさずに離した＝タップ：フックの狙い待ちならその場所へ撃つ。そうでなければ、その下の敵をターゲットに
+    if (st === this.jog && this.jogPending) {
+      this.jogPending = false;
       const o = uiOffset(this);
-      if (this.bs.tapTarget(st.ox + o.x, st.oy + o.y)) {
-        this.bs.drawEnd(false, true);
-        Object.assign(st, newStick());
-        return;
-      }
+      const [x, y] = [st.ox + o.x, st.oy + o.y];
+      Object.assign(st, newStick());
+      if (this.bs.hookMode && this.bs.canHook) this.bs.cmdHookAt(x, y);
+      else this.bs.tapTarget(x, y);
+      return;
     }
     if (st === this.pad && st.dir !== 0) this.bs.cmdMove(0);
     // 中心近くへ戻して離すと取り消し（BattleScene.drawEnd が短い引きを取り消す）
@@ -997,7 +1035,8 @@ export class HudScene extends Phaser.Scene {
     const g = this.padG;
     g.clear();
     this.drawStick(g, this.pad, PAD_ZONE, true);
-    this.drawStick(g, this.jog, JOG_ZONE, false);
+    // 狙いの輪は、引いている間だけ（触れた所に出る）
+    if (this.jog.pointerId !== -1 && !this.jogPending) this.drawStick(g, this.jog, { x: this.jog.bx, y: this.jog.by, w: 0, h: 0 }, false);
   }
 
   private drawStick(g: Phaser.GameObjects.Graphics, st: Stick, zone: { x: number; y: number; w: number; h: number }, walk: boolean) {
@@ -1096,7 +1135,7 @@ export class HudScene extends Phaser.Scene {
     return x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h;
   }
 
-  /** 狙っている間：スキルパッドの上に強さと取り消し方を出す */
+  /** 狙っている間：引きの輪の上に強さと取り消し方を出す */
   private drawCancelZone(g: Phaser.GameObjects.Graphics) {
     const show = this.aimingNow;
     this.cancelText.setVisible(show);
@@ -1180,8 +1219,8 @@ export class HudScene extends Phaser.Scene {
     const mine = this.bs.isPlayerTurn;
     let status = '';
     if (b.phase === 'over') status = b.result === 'victory' ? '勝利!' : '敗北…';
-    else if (this.bs.hookMode) status = 'フック：右のパッドを引いて向きを決める（画面を押してもよい）';
-    else if (this.bs.jumpMode) status = 'ジャンプ：右のパッドを引いて向きと強さを決める';
+    else if (this.bs.hookMode) status = 'フック：戦場を引いて向きを決める（撃ちたい所を押してもよい）';
+    else if (this.bs.jumpMode) status = 'ジャンプ：戦場を引いて向きと強さを決める';
     else if (b.realtime && a && (a.stun ?? 0) > 0) status = `${b.defOf(a).name}は足止めされている`;
     else if (a && a.controller !== 'human' && b.phase === 'aiming') status = this.bs.ai.thinking ? `${b.defOf(a).name}が様子をうかがっている…` : `${b.defOf(a).name}が狙いを定めている`;
     this.statusText.setText(status);

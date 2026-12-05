@@ -249,7 +249,7 @@ export class BattleScene extends Phaser.Scene {
 
     const cam = this.cameras.main;
     cam.setZoom(2);
-    // 右端は少し先まで見られるように（右のスキルパッドの輪の分）
+    // 右端は少し先まで見られるように
     const rightRoom = 420 / 0.8;
     // 下は地形の下端より少し先まで（狙うときキャラを画面の下寄りに映せるよう）
     cam.setBounds(-60, -260, this.battle.terrain.width + 120 + rightRoom, this.battle.terrain.height + 460);
@@ -319,7 +319,7 @@ export class BattleScene extends Phaser.Scene {
     this.events.emit('focus', next.id);
   }
 
-  /** ジャンプの狙い待ち（右のパッドで向きと強さを決めて跳ぶ） */
+  /** ジャンプの狙い待ち（戦場の引きで向きと強さを決めて跳ぶ） */
   jumpMode = false;
   /** フック：ボタンで狙い待ちにし、右のパッドの向き（または画面で押した場所）へ撃つ */
   cmdHookMode() {
@@ -332,7 +332,7 @@ export class BattleScene extends Phaser.Scene {
     this.jumpMode = !this.jumpMode;
     if (this.jumpMode) this.hookMode = false;
   }
-  /** 右のパッドで決めた向き（画面上の単位ベクトル）へフックを撃つ */
+  /** 戦場の引きで決めた向き（画面上の単位ベクトル）へフックを撃つ */
   cmdHookDir(ux: number, uy: number) {
     this.hookMode = false;
     const a = this.battle.active;
@@ -342,7 +342,7 @@ export class BattleScene extends Phaser.Scene {
     const range = hookRange(this.battle.defOf(a));
     this.battle.apply({ type: 'hook', x: a.x + ux * range, y: oy + uy * range });
   }
-  /** 右のパッドで決めた向き（-1/0/1）と強さ（0〜100）で跳ぶ */
+  /** 戦場の引きで決めた向き（-1/0/1）と強さ（0〜100）で跳ぶ */
   cmdJumpAim(dir: -1 | 0 | 1, power: number) {
     this.jumpMode = false;
     if (!this.canJump) return;
@@ -618,7 +618,7 @@ export class BattleScene extends Phaser.Scene {
     return 'fire';
   }
 
-  /** 右のパッドでフックを狙っている向き（画面上の単位ベクトル。狙っていなければ null） */
+  /** 戦場の引きでフックを狙っている向き（画面上の単位ベクトル。狙っていなければ null） */
   hookAim: { ux: number; uy: number } | null = null;
   /** 敵をタップして指定したターゲット（無ければ null） */
   targetId: number | null = null;
@@ -650,7 +650,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /**
-   * 右のパッドで狙い始めたとき：操作キャラとターゲットが両方見える
+   * 戦場の引きで狙い始めたとき：操作キャラとターゲットが両方見える
    * いちばん大きな拡大率（最大2倍）にして、その間を映す。ターゲットを指定していなければ、いちばん近い敵を映す。
    */
   frameTarget() {
@@ -660,9 +660,8 @@ export class BattleScene extends Phaser.Scene {
     if (this.targetId !== null && !b.tanks[this.targetId]?.alive) this.targetId = null;
     const tg = this.targetId !== null ? b.tanks[this.targetId] : this.nearestFoe(a);
     if (!tg) return;
-    // 指とスキルパッド（右の大きな輪）・上の帯・下のわざの札にかからない「見える所」に2体を収める。
-    // 狙っている間、指は右のパッドの上にあるので、敵はその左に映す
-    // 画面の横いっぱい（横長の画面では広がった分も）を使う。右のスキルパッドの輪は半透明なので、その下の敵も見える
+    // 上の帯・下のわざの札にかからない「見える所」に2体を収める。
+    // 画面の横いっぱい（横長の画面では広がった分も）を使う。引きの輪は半透明なので、その下の敵も見える
     const ox = uiOffset(this).x;
     const SAFE = { ...BattleScene.AIM_SAFE, x0: BattleScene.AIM_SAFE.x0 - ox, x1: BattleScene.AIM_SAFE.x1 + ox };
     // 2体が入る最低限の範囲（左右は体の幅＋少し、上は頭の上の HP の帯まで、下は足もと）。余白を取りすぎると引きすぎる
@@ -1182,7 +1181,7 @@ export class BattleScene extends Phaser.Scene {
     // 前回の軌道と着弾点（飛び道具で狙っている間・構えている間）
     const cur = this.battle.weaponFor(a, a.weaponId);
     if (!this.hookAim && !cur.melee && !cur.guard && !cur.leap) this.drawLastShot(g, a);
-    // フックを右のパッドで狙っている間：ロープの行き先（届く距離・刺さる所）を見せる
+    // フックを戦場の引きで狙っている間：ロープの行き先（届く距離・刺さる所）を見せる
     if (this.hookAim) {
       const px = 1 / this.cameras.main.zoom;
       const c = this.battle.hookCast(a, a.x + this.hookAim.ux * 100, a.y - this.battle.defOf(a).hitbox.h * 0.6 + this.hookAim.uy * 100);
