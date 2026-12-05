@@ -195,8 +195,10 @@ export interface TankDef {
   monster?: boolean;
   /** 旧職業（保存データ互換のため残すが、ガチャ・編成には出さない） */
   retired?: boolean;
-  /** ボス（巨大・その場から動かない） */
+  /** ボス（巨大・その場から動かない）。倒すと、ほかの敵が残っていてもその時点で勝ち（DECISIONS 255） */
   boss?: boolean;
+  /** 戦闘の始めに、この魔物の頭の上に浮島と、そこへ跳んで登れる浮島の階段を置く（背後へ回れる。DECISIONS 255） */
+  perchIslands?: boolean;
   name: string;
   nameEn: string;
   role: string;
@@ -1153,6 +1155,7 @@ const MONSTERS: TankDef[] = [
     chassis: 'vulcan',
     monster: true,
     boss: true,
+    perchIslands: true,
     rarity: 'SSR',
     roleClass: 'tank',
     name: 'ヒュドラ',

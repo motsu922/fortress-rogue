@@ -53,6 +53,8 @@ export class Terrain {
   /** 描画側が再描画すべき領域（ロジック側は使用しない） */
   dirty: Rect | null = null;
   destroyedTotal = 0;
+  /** 弾が通り抜ける足場（キャラは乗れる）。大きな魔物の上の浮島（DECISIONS 255）。無ければ null */
+  ledge: Uint8Array | null = null;
 
   constructor(width: number, height: number, cells?: Uint8Array) {
     this.width = width;
@@ -69,6 +71,12 @@ export class Terrain {
 
   isSolid(x: number, y: number): boolean {
     return this.get(x, y) !== Material.Empty;
+  }
+
+  /** 弾が当たる地形か（弾が通り抜ける足場は当たらない） */
+  blocksShot(x: number, y: number): boolean {
+    if (!this.isSolid(x, y)) return false;
+    return !this.ledge || this.ledge[Math.floor(y) * this.width + Math.floor(x)] === 0;
   }
 
   set(x: number, y: number, m: number): void {
@@ -134,6 +142,7 @@ export class Terrain {
         const idx = y * this.width + x;
         const m = this.cells[idx];
         if (m === Material.Empty) continue;
+        if (this.ledge && this.ledge[idx]) continue; // 弾が通り抜ける足場は爆発でも崩れない
         if (m === Material.Rock && d > rockPower) continue;
         this.cells[idx] = Material.Empty;
         result.removed++;
@@ -193,6 +202,7 @@ export class Terrain {
             const idx = (y + k) * W + x;
             const m = this.cells[idx];
             if (m === Material.Rock || m === Material.Wood || m === Material.Shield) continue;
+            if (this.ledge && this.ledge[idx]) continue;
             this.cells[idx] = Material.Empty;
             result.removed++;
             result.removedByMaterial[m]++;
@@ -218,6 +228,7 @@ export class Terrain {
               const idx = y * W + x;
               const m = this.cells[idx];
               if (m === Material.Rock || m === Material.Shield) break;
+              if (this.ledge && this.ledge[idx]) break;
               if (m === Material.Empty) continue;
               // 下に3段以上の空洞がある張り出し（屋根・橋）は崩さない（1〜2段の隙間は縁のギザギザとみなす）
               if (
@@ -264,7 +275,8 @@ export class Terrain {
   }
 
   /** 空中に浮島（上が草・下が土の、下に向かって細くなる足場）を作る。ユニットの矩形は避ける */
-  addIsland(cx: number, cy: number, w: number, h: number, avoid: Rect[]): number {
+  addIsland(cx: number, cy: number, w: number, h: number, avoid: Rect[], ledge = false): number {
+    if (ledge && !this.ledge) this.ledge = new Uint8Array(this.width * this.height);
     let added = 0;
     const x0 = Math.round(cx - w / 2);
     const y0 = Math.round(cy);
@@ -276,6 +288,7 @@ export class Terrain {
         if (y < 0 || this.cells[y * this.width + x] !== Material.Empty) continue;
         if (avoid.some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)) continue;
         this.cells[y * this.width + x] = y === y0 ? Material.Grass : Material.Dirt;
+        if (ledge) this.ledge![y * this.width + x] = 1;
         added++;
       }
     }
@@ -304,6 +317,7 @@ export class Terrain {
   clone(): Terrain {
     const t = new Terrain(this.width, this.height, this.cells.slice());
     t.destroyedTotal = this.destroyedTotal;
+    t.ledge = this.ledge ? this.ledge.slice() : null;
     return t;
   }
 

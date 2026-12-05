@@ -563,7 +563,7 @@ export class HudScene extends Phaser.Scene {
       const first = b.tanks.find((t) => t.team === PLAYER_TEAM && t.controller === 'human');
       if (first) this.buildWeaponButtons(first);
       this.banner('戦闘開始！', COLORS.yellow, false);
-      const hint = textJP(this, 640, 170, '下のゲージが満ちたキャラから動く／動いている間はゲージが止まる／上の ×1 で速さを変えられる', 18, COLORS.text).setOrigin(0.5).setDepth(100).setStroke('#1a0e06', 5);
+      const hint = textJP(this, 640, 170, '下のゲージが満ちたキャラから動く／動いている間はゲージが止まる／速さはメニュー（≡）で変えられる', 18, COLORS.text).setOrigin(0.5).setDepth(100).setStroke('#1a0e06', 5);
       this.tweens.add({ targets: hint, alpha: 0, delay: 4200, duration: 600, onComplete: () => hint.destroy() });
     } else this.onTurnStart({ type: 'turnStart', tick: 0, unitId: b.activeId, wind: b.wind, turn: b.turn });
     this.setupKeyboard();

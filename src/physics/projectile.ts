@@ -269,7 +269,7 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
         return { kind: 'tank', x: sx, y: sy, tankId: tank.id };
       }
     }
-    if (terrain.isSolid(sx, sy)) {
+    if (terrain.blocksShot(sx, sy)) {
       // 貫通弾は残り距離がある間は地形を通り抜ける
       if ((p.pierceLeft ?? 0) > 0) {
         p.pierceLeft = (p.pierceLeft ?? 0) - subLen;
