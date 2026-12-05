@@ -2308,12 +2308,12 @@ export class BattleScene extends Phaser.Scene {
         else if (t.team === PLAYER_TEAM && (e.hitType === 'direct' || e.amount >= 150)) haptic('medium');
         else if (e.hitType === 'direct') haptic('light');
         if (e.hitType === 'weak') {
-          // 精密命中：ヒットストップ・スロー・専用SE・強調エフェクト・PERFECT HIT表示
-          this.stopFor(260);
+          // 精密命中：短いヒットストップ・専用SE・強調エフェクト・PERFECT HIT表示。
+          // スローとズームはくどいのでやめた（DECISIONS 240。前は 0.26 秒止めて、4倍に寄って 1.3 秒スロー）
+          this.stopFor(70);
           this.effects.perfect(e.x, e.y);
           this.effects.perfect(t.x, t.y - 8);
           audio.perfect();
-          this.startCinematic(t.x, t.y - 10, 4, 1300, 0.12);
           this.events.emit('perfect', e);
         }
         break;

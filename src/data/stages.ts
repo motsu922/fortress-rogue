@@ -506,12 +506,12 @@ export function getStage(id: string): StageDef {
 }
 
 /**
- * 戦場の横幅の倍率。ターン制：4体以上は 1.25 倍（標準弾の射程内に最寄りの敵が入る広さ）。
- * リアルタイム：全員が同時に動くので狭く、すぐ撃ち合える広さ（3体以下 0.85 倍・4体以上 1 倍）（DECISIONS 214）
+ * 戦場の横幅の倍率。敵が遠いと狙うのがつらいので、どのモードも狭め（DECISIONS 240。前はターン制 1〜1.25 倍・リアルタイム 0.85〜1 倍）。
+ * ターン制・セミリアルタイム：3体以下 0.85 倍・4体以上 1 倍。リアルタイム：全員が同時に動くのでさらに狭く 0.75 倍・0.85 倍（DECISIONS 214）
  */
 export function battleStageScale(units: number, realtime: boolean): number {
-  if (realtime) return units > 3 ? 1 : 0.85;
-  return units > 3 ? 1.25 : 1;
+  if (realtime) return units > 3 ? 0.85 : 0.75;
+  return units > 3 ? 1 : 0.85;
 }
 
 /**
