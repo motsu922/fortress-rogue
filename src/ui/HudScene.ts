@@ -302,8 +302,10 @@ export class HudScene extends Phaser.Scene {
 
     this.g = this.add.graphics();
     this.dyn = this.add.graphics().setDepth(5);
+    // セミリアルタイムの上部は、帯・札の背景なし（HP バー・風・メニューだけ。行動順・視点・速さのボタンは出さない。DECISIONS 252）
+    const slimTop = this.bs.fortressAim;
     // 上部：暗い帯に、味方・中央・敵の3枚の札
-    {
+    if (!slimTop) {
       const g = this.g;
       gradientRect(g, -6 - edge, -6, 1292 + 2 * edge, TOP_H + 8, 0x2a2040, 0x0e0a18, 0.92, 0);
       const plate = (x: number, w: number, edge: number) => {
@@ -340,22 +342,24 @@ export class HudScene extends Phaser.Scene {
     layout(enemies, 874 + edge, 392);
 
     // 中央：ターンと風
-    this.turnText = textJP(this, 640, 6, 'ターン 1', 15, COLORS.dim).setOrigin(0.5, 0);
-    this.windText = textJP(this, 640, 26, '', 17, COLORS.text).setOrigin(0.5, 0);
+    this.turnText = textJP(this, 640, 6, 'ターン 1', 15, COLORS.dim).setOrigin(0.5, 0).setVisible(!slimTop);
+    this.windText = textJP(this, 640, slimTop ? 14 : 26, '', slimTop ? 22 : 17, COLORS.text).setOrigin(0.5, 0);
+    if (slimTop) this.windText.setStroke('#1a0e06', 5);
     this.statusText = textJP(this, 640, 76, '', 22, COLORS.yellow).setOrigin(0.5, 0).setStroke('#1a0e06', 5).setDepth(6);
     this.staminaText = textJP(this, SKILL_COL.x - SKILL_COL.w / 2 - 266, PANEL_Y - 25, '', 15, COLORS.text).setDepth(6).setStroke('#1a0e06', 3).setVisible(false);
     this.cancelText = textJP(this, 640, CANCEL_ZONE.y + CANCEL_ZONE.h / 2, '', 17, COLORS.text, { align: 'center' }).setOrigin(0.5).setDepth(21).setVisible(false);
 
     // 行動順（メダル）
     const rt = this.bs.realtime;
-    if (!rt) {
+    const noOrder = rt || slimTop;
+    if (!noOrder) {
       const g = this.g;
       gradientRect(g, 8 - edge, 72, 340, 70, 0x2a2040, 0x120c1c, 0.82, 10);
       g.lineStyle(1.5, GOLD, 0.6);
       g.strokeRoundedRect(8 - edge, 72, 340, 70, 10);
     }
-    textJP(this, 16 - edge, 74, '行動順', 14, COLORS.yellow).setVisible(!rt);
-    for (let i = 0; i < 5; i++) {
+    textJP(this, 16 - edge, 74, '行動順', 14, COLORS.yellow).setVisible(!noOrder);
+    for (let i = 0; i < (slimTop ? 0 : 5); i++) {
       const icon = this.add.image(84 - edge + i * 54, 112, tankTextureKey('storm', 0, 0)).setOrigin(0.5, 1).setScale(UNIT_SCALE).setDepth(6);
       const label = textJP(this, 84 - edge + i * 54, 116, '', 14, COLORS.dim).setOrigin(0.5, 0).setStroke('#1a0e06', 3).setDepth(7);
       this.orderIcons.push({ icon, label });
@@ -483,10 +487,10 @@ export class HudScene extends Phaser.Scene {
     this.aimText = textJP(this, 0, 0, '', 18, COLORS.yellow).setOrigin(0.5, 1).setDepth(8).setStroke('#1a0e06', 5);
 
     // メニュー・視点・練習モード
-    new NeonButton(this, 436, 34, { w: 60, h: 56, label: '≡', size: 26, accent: COLORS.dim, onPress: () => this.togglePause() }).setName('menu');
-    new NeonButton(this, 506, 34, { w: 72, h: 56, label: '視点', size: 17, accent: COLORS.dim, onPress: () => this.bs.toggleZoom() }).setName('zoom');
-    // セミリアルタイム：戦闘速度（1・2・3倍）。ゲージが溜まる間と弾が飛ぶ間だけ速くなる
-    if (this.bs.battle.atb) {
+    new NeonButton(this, slimTop ? 520 : 436, 34, { w: 60, h: 56, label: '≡', size: 26, accent: COLORS.dim, onPress: () => this.togglePause() }).setName('menu');
+    if (!slimTop) new NeonButton(this, 506, 34, { w: 72, h: 56, label: '視点', size: 17, accent: COLORS.dim, onPress: () => this.bs.toggleZoom() }).setName('zoom');
+    // セミリアルタイム：戦闘速度（1・2・3倍）。ゲージが溜まる間と弾が飛ぶ間だけ速くなる（上部を細くしたときはメニューの中）
+    if (this.bs.battle.atb && !slimTop) {
       const sb: NeonButton = new NeonButton(this, this.bs.config.mode === 'practice' ? 900 : 790, 34, { w: 64, h: 56, label: `×${this.bs.atbSpeed}`, size: 20, accent: COLORS.yellow, onPress: () => sb.setLabel(`×${this.bs.cycleAtbSpeed()}`) });
       sb.setName('atb-speed');
     }
@@ -1384,9 +1388,16 @@ export class HudScene extends Phaser.Scene {
       return;
     }
     this.scene.pause('Battle');
-    const m = openModal(this, 'ひと休み', { w: 520, h: 420, closable: false });
+    const speedIn = this.bs.fortressAim && this.bs.battle.atb;
+    const m = openModal(this, 'ひと休み', { w: 520, h: speedIn ? 500 : 420, closable: false });
     m.root.setDepth(200);
     const c = m.c;
+    if (speedIn) {
+      // 戦闘速度（1・2・3倍）。上部のボタンを外したのでここで変える（DECISIONS 252）
+      const sb: NeonButton = new NeonButton(this, 640, 550, { w: 320, h: 64, label: `戦闘の速さ ×${this.bs.atbSpeed}`, size: 22, accent: COLORS.yellow, onPress: () => sb.setLabel(`戦闘の速さ ×${this.bs.cycleAtbSpeed()}`) });
+      sb.setName('atb-speed');
+      c.add(sb);
+    }
     c.add(new NeonButton(this, 640, 280, { w: 320, h: 64, label: '再開', size: 24, onPress: () => this.togglePause() }));
     c.add(
       new NeonButton(this, 640, 370, {
