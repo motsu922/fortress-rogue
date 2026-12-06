@@ -3,6 +3,7 @@
  * `public/sprites/manifest.json` に書かれた PNG を起動時に読み込み、あればコード描画のドット絵の代わりに使う。
  * 書式は docs/SPRITE_SPEC.md を参照。素材が無い職業・モンスターは従来どおりコードで描いた絵で動く。
  */
+import { UNIT_CONTENT_HEIGHT } from './unitHeights';
 
 /** アニメーションの種類（参考シートの並び：待機・移動・照準/構え・射撃/発動・被弾・撃破） */
 export type AnimName = 'idle' | 'walk' | 'aim' | 'attack' | 'hit' | 'death' | 'cast';
@@ -141,7 +142,17 @@ export function projectileLoads(m: SpriteManifest | null | undefined): { key: st
     .map(([style, p]) => ({ key: `ext_proj_${style}`, file: p.file, style, scale: p.scale ?? 0.5 }));
 }
 
-export function registerSheet(lookup: string, key: string, def: SheetDef, textureWidth: number) {
+/** 英雄の身長をそろえる基準（元絵のピクセル。英雄の中央値）。DECISIONS 277 */
+export const HERO_TARGET_HEIGHT = 70;
+/** 英雄ごとの表示倍率の補正（身長を HERO_TARGET_HEIGHT にそろえる）。表に無い者は 1 */
+export function heightNorm(lookup: string): number {
+  const h = UNIT_CONTENT_HEIGHT[lookup.split('@')[0]];
+  return h && h > 0 ? HERO_TARGET_HEIGHT / h : 1;
+}
+
+export function registerSheet(lookup: string, key: string, rawDef: SheetDef, textureWidth: number) {
+  const k = heightNorm(lookup);
+  const def = k === 1 ? rawDef : { ...rawDef, scale: (rawDef.scale ?? 0.5) * k };
   const anims = { ...DEFAULT_ANIMS };
   for (const n of ANIM_NAMES) if (def.animations?.[n]) anims[n] = { ...DEFAULT_ANIMS[n], ...def.animations[n] };
   sheets.set(lookup, { key, def, anims, cols: Math.max(1, Math.floor(textureWidth / def.frameWidth)) });
