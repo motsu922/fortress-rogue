@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Battle } from '../src/core/battle';
+import { Battle, NIGHT } from '../src/core/battle';
 import type { TankId } from '../src/data/tanks';
 import { TANKS } from '../src/data/tanks';
 import { WEAPONS } from '../src/data/weapons';
@@ -68,11 +68,12 @@ describe('押すだけの固有スキル（2ターン続く場。DECISIONS 161�
     expect(b.incomingMult(enemy, b.tanks[1])).toBeCloseTo(before * 0.75);
   });
 
-  it('月夜：仲間の陣営に月夜がかかる（連鎖の乗った弾の威力 +30%）', () => {
+  it('月夜：仲間の陣営に月夜がかかる（仲間の弾 +15%・連鎖の乗った弾 +40%）', () => {
     const b = setup('moon_witch');
     expect(b.nightFor(0)).toBe(false);
     cast(b, 'moon_night');
     expect(b.nightFor(0)).toBe(true);
     expect(b.nightFor(1)).toBe(false);
+    expect(NIGHT).toEqual({ all: 1.15, linked: 1.4 });
   });
 });

@@ -119,11 +119,29 @@ describe('アネモネ：からくり砲台', () => {
     detonate(b, me.id, 'puppet_turret', x, ground(b, x));
     expect(castValue(b, me, 'volley')).toBeGreaterThan(0);
     const hp0 = foe.hp;
+    // 置いたその場で1発ずつ撃っている（DECISIONS 266）。一斉射撃でさらに1発ずつ
+    const shots0 = b.eventLog.filter((e) => e.type === 'turret' && e.state === 'shot').length;
+    expect(shots0).toBe(2);
     expect(b.apply({ type: 'fire' })).toBe(true);
-    expect(b.eventLog.filter((e) => e.type === 'turret' && e.state === 'shot')).toHaveLength(2);
+    expect(b.eventLog.filter((e) => e.type === 'turret' && e.state === 'shot')).toHaveLength(shots0 + 2);
     expect(foe.hp).toBeLessThan(hp0);
     expect(b.turrets.every((q) => q.turnsLeft === 3)).toBe(true);
     expect(foe.hp).toBeLessThanOrEqual(hp0 - 2 * 60);
+  });
+});
+
+describe('使い魔は置いたその場で1発撃つ（DECISIONS 266）', () => {
+  it('砲台・ぜんまい兵・騎士とも、置いた瞬間に近くの敵へ1発', () => {
+    for (const [who, w] of [['anemone', 'puppet_turret'], ['clock_tinker', 'tin_soldier'], ['marionetta', 'puppet_knight']] as const) {
+      const b = new Battle(setup([who], ['orc_warrior']));
+      place(b, 0, 200);
+      const foe = b.tanks[1];
+      const x = openSpot(b, foe.id);
+      const hp0 = foe.hp;
+      detonate(b, 0, w, x, ground(b, x));
+      expect(b.eventLog.filter((e) => e.type === 'turret' && e.state === 'shot')).toHaveLength(1);
+      expect(foe.hp).toBeLessThan(hp0);
+    }
   });
 });
 
@@ -162,16 +180,16 @@ describe('アネモネ：使い魔の強化（DECISIONS 263）', () => {
 });
 
 describe('からくり系：ネジ（R）とマリオネッタ（SSR）。DECISIONS 264', () => {
-  it('データ：R のネジ（使い魔の攻撃 +25%）・SSR のマリオネッタ（大一斉射撃）', () => {
+  it('データ：R のネジ（使い魔の攻撃 +35%）・SSR のマリオネッタ（大一斉射撃）', () => {
     expect(TANKS.clock_tinker.rarity).toBe('R');
-    expect(TANKS.clock_tinker.turretAura).toBeCloseTo(0.25);
+    expect(TANKS.clock_tinker.turretAura).toBeCloseTo(0.35);
     expect(TANKS.marionetta.rarity).toBe('SSR');
     expect(TANKS.marionetta.signature).toBe('grand_finale');
     expect(WEAPONS.tin_soldier.warhead.turret?.kind).toBe('soldier');
     expect(WEAPONS.puppet_knight.warhead.turret?.kind).toBe('knight');
   });
 
-  it('ネジがいると、味方の誰の使い魔も攻撃 +25%（ネジが倒れると元に戻る）', () => {
+  it('ネジがいると、味方の誰の使い魔も攻撃 +35%（ネジが倒れると元に戻る）', () => {
     const hit = (withNeji: boolean) => {
       const b = new Battle(setup(withNeji ? ['anemone', 'clock_tinker'] : ['anemone', 'storm'], ['orc_warrior']));
       place(b, 0, 200);
@@ -185,8 +203,8 @@ describe('からくり系：ネジ（R）とマリオネッタ（SSR）。DECISI
     };
     const base = hit(false).dmg;
     const { dmg, b } = hit(true);
-    expect(dmg).toBeGreaterThan(base * 1.15);
-    expect(b.turretAura(0)).toBeCloseTo(0.25);
+    expect(dmg).toBeGreaterThan(base * 1.25);
+    expect(b.turretAura(0)).toBeCloseTo(0.35);
     b.tanks[1].alive = false;
     expect(b.turretAura(0)).toBe(0);
   });

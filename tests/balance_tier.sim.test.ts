@@ -61,8 +61,9 @@ function play(units: UnitSetup[], seed: number, stageId: string) {
   let buf = { dmg: 0, status: 0, heal: 0 };
   while (b.phase !== 'over' && guard++ < 400_000 && turns < 200) {
     for (const e of b.drainEvents()) {
+      // 使い魔の弾：'shot' のあと、次の行動（手番の始め・終わり・撃つ・跳ぶ・斬る・場）までの与ダメは使い魔のもの
       if (e.type === 'turret') turretShot = e.state === 'shot' && e.ownerId === 0;
-      else if (e.type !== 'damage') turretShot = false;
+      else if (['turnStart', 'turnEnd', 'fire', 'projectileSpawn', 'leap', 'slash', 'field', 'zone', 'keg'].includes(e.type)) turretShot = false;
       if (e.type === 'turnEnd' && e.unitId === 0) {
         const k = e.fired ? b.tanks[0].weaponId : '(待機・移動)';
         const sk = bucket(k);

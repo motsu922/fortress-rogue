@@ -135,6 +135,8 @@ export function applyLevel<T extends { maxHp: number; firepower: number }>(def: 
 export const SKILL_STEP = 0.08;
 /** アネモネの使い魔（からくり砲台）：スキルLv 1段ごとの伸び（攻撃・HP）と、置ける数（覚醒すると2体） */
 export const TURRET = { lvDamage: 0.15, lvHp: 0.2, max: 1, maxAwakened: 2 };
+/** 月夜の威力の倍率（仲間の弾すべて・連鎖が乗った弾） */
+export const NIGHT = { all: 1.15, linked: 1.4 };
 /**
  * 赤星の段階ボーナス：赤★2・赤★4・赤★6（星 8・10・12）に届くと、全てのわざの性能（威力・回復・効果）が大きく上がる。
  * mult は到達した段階の倍率（重ねがけではなく置き換え）。スキルレベルの倍率に掛け合わせる。
@@ -1409,8 +1411,9 @@ export class Battle {
     }
     const owner = this.tanks[p.ownerId];
     const ownerDef = this.defOf(owner);
-    // 月夜：連鎖の乗った弾は威力 +30%
-    const wh = p.links?.length && this.fields.length && this.nightFor(owner.team) ? { ...p.warhead, damage: Math.round(p.warhead.damage * 1.3) } : p.warhead;
+    // 月夜：仲間の弾は威力 +15%、連鎖の乗った弾は +40%（DECISIONS 266）
+    const night = this.fields.length && this.nightFor(owner.team) ? (p.links?.length ? NIGHT.linked : NIGHT.all) : 1;
+    const wh = night !== 1 && p.warhead.damage > 0 ? { ...p.warhead, damage: Math.round(p.warhead.damage * night) } : p.warhead;
     // 仲間投げ：運んだ仲間を着いた所へ移す
     if (p.carryId !== undefined) {
       const a = this.tanks[p.carryId];
@@ -1963,6 +1966,8 @@ export class Battle {
     const tur = { id: this.turretSeq++, ownerId: owner.id, team: owner.team, x: cx, y: gy, hp: st.hp, maxHp: st.hp, turnsLeft: d.turns, damage: st.damage, range: d.range, kind: d.kind ?? 'cannon' };
     this.turrets.push(tur);
     this.emit({ type: 'turret', tick: this.tick, id: tur.id, ownerId: owner.id, x: tur.x, y: tur.y, state: 'placed', hp: tur.hp, maxHp: tur.maxHp, kind: tur.kind });
+    // 置いたその場で1発撃つ（置く手番がむだにならないように。DECISIONS 266）
+    this.turretShoot(tur);
   }
 
   private removeTurrets(pred: (q: Battle['turrets'][number]) => boolean): void {
@@ -2391,6 +2396,18 @@ export class Battle {
         else if ((t.charge ?? 0) < cm.max) {
           t.charge = (t.charge ?? 0) + 1;
           this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'charge', value: t.charge, x: t.x, y: t.y });
+        }
+      }
+    }
+    // 爆薬樽：置いた本人の次の手番の始めに、まだ残っている樽は自分で爆発する（DECISIONS 266）
+    if (this.kegs.length) {
+      const mine = this.kegs.filter((k) => k.ownerId === t.id);
+      if (mine.length) {
+        this.kegs = this.kegs.filter((k) => k.ownerId !== t.id);
+        for (const k of mine) {
+          this.emit({ type: 'keg', tick: this.tick, id: k.id, x: k.x, y: k.y, ownerId: k.ownerId, state: 'blown' });
+          const kp: Projectile = { id: -k.id, ownerId: k.ownerId, weaponId: 'powder_keg', generation: 1, x: k.x, y: k.y - 4, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: k.blast, alive: false };
+          this.resolveImpact(kp, { kind: 'terrain', x: k.x, y: k.y - 4, prevX: k.x, prevY: k.y - 5 });
         }
       }
     }

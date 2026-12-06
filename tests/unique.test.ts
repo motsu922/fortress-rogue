@@ -118,13 +118,13 @@ describe('キャラ固有スキル', () => {
     void c; void d;
   });
 
-  it('フリージア：凍った敵は次に受ける一撃が1.2倍（1回で消える）', () => {
+  it('フリージア：凍った敵は次に受ける一撃が1.3倍（1回で消える）', () => {
     const b = new Battle(setup(['frost_witch', 'storm'], ['orc_warrior']));
     const [me, ally, foe] = b.tanks;
     const base = b.hitFor(ally, foe, foe.x, foe.y - 10, foe.id, WEAPONS.normal.warhead)!.damage;
     detonate(b, me.id, 'frost_bolt', foe.x, foe.y - 10, foe.id);
-    expect(foe.vuln).toBeCloseTo(0.2);
-    expect(Math.abs(b.hitFor(ally, foe, foe.x, foe.y - 10, foe.id, WEAPONS.normal.warhead)!.damage - base * 1.2)).toBeLessThanOrEqual(1);
+    expect(foe.vuln).toBeCloseTo(0.3);
+    expect(Math.abs(b.hitFor(ally, foe, foe.x, foe.y - 10, foe.id, WEAPONS.normal.warhead)!.damage - base * 1.3)).toBeLessThanOrEqual(1);
     detonate(b, ally.id, 'normal', foe.x, foe.y - 10, foe.id);
     expect(foe.vuln).toBeUndefined();
   });
@@ -280,6 +280,16 @@ describe('キャラ固有スキル', () => {
     expect(foe.hp).toBeLessThan(foe.maxHp - 150);
   });
 
+  it('ボルカ：起爆されなかった樽は、置いた本人の次の手番の始めに自分で爆発する（DECISIONS 266）', () => {
+    const b = new Battle(setup(['powder_alchemist', 'storm'], ['orc_warrior']));
+    const [me, , foe] = b.tanks;
+    detonate(b, me.id, 'powder_keg', foe.x + 10, foe.y);
+    expect(b.kegs).toHaveLength(1);
+    turnOf(b, me);
+    expect(b.kegs).toHaveLength(0);
+    expect(foe.hp).toBeLessThan(foe.maxHp - 150);
+  });
+
   it('クロノア：時の砂で仲間の手番が早まり、敵は遅れる。強化薬は3回', () => {
     const b = new Battle(setup(['time_alchemist', 'storm'], ['orc_warrior']));
     const [me, ally, foe] = b.tanks;
@@ -399,7 +409,7 @@ describe('キャラ固有スキル', () => {
     b.apply({ type: 'endTurn' });
     for (let i = 0; i < 200 && me.charge === undefined; i++) b.step();
     expect(me.charge).toBe(1);
-    expect(b.firepowerOf(me)).toBeCloseTo(f0 * 1.8);
+    expect(b.firepowerOf(me)).toBeCloseTo(f0 * 2);
   });
 
   it('ゴンザ：そばの仲間を投げて、着いた所へ運ぶ（そばにいなければ使えない）', () => {
@@ -607,7 +617,7 @@ describe('キャラ固有スキル', () => {
       expect(foe.moveUsed).toBeGreaterThanOrEqual(b.defOf(foe).moveRange * 0.5 - 0.01);
     });
 
-    it('吸命の光：与えたダメージの半分だけ回復する', () => {
+    it('吸命の光：与えたダメージの4割だけ回復する', () => {
       const b = new Battle(setup(['twilight_priest'], ['orc_warrior']));
       const [me, foe] = b.tanks;
       place(b, 0, 200); place(b, 1, 600);
@@ -617,7 +627,7 @@ describe('キャラ固有スキル', () => {
       detonate(b, me.id, 'life_drain', foe.x, foe.y - 10, foe.id);
       const dealt = f0 - foe.hp;
       expect(dealt).toBeGreaterThan(0);
-      expect(me.hp - 400).toBe(Math.round(dealt * 0.5));
+      expect(me.hp - 400).toBe(Math.round(dealt * 0.4));
     });
 
     it('1人のキャラの中で、同じわざが重ならない・全員3つ以内', () => {
