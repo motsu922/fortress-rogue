@@ -1261,12 +1261,9 @@ test('新キャラ：アネモネの使い魔が戦場に出て撃ち（カメ�
   });
   expect(placed).toBe(1);
   await page.waitForFunction(() => (window as unknown as { __battleScene: any }).__battleScene.turretViews.size === 1);
-  // 置いた瞬間に1発撃つ（DECISIONS 266）。使い魔の見せ場：撃つ間は戦闘が止まり、カメラが寄って弾が飛ぶのを見せる（DECISIONS 263）
-  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.some((e: any) => e.type === 'turret' && e.state === 'shot'))).toBe(true);
-  expect(await page.evaluate(() => !!(window as unknown as { __battleScene: any }).__battleScene.turretShow)).toBe(true);
-  await page.waitForTimeout(700);
-  await page.screenshot({ path: 'e2e/screenshots/turret.png' });
-  await page.waitForFunction(() => !(window as unknown as { __battleScene: any }).__battleScene.turretShow, null, { timeout: 15_000 });
+  // 置いた瞬間は撃たない（ターン制は手番の終わりから撃つ。DECISIONS 288）
+  const shotCount = () => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.filter((e: any) => e.type === 'turret' && e.state === 'shot').length);
+  expect(await shotCount()).toBe(0);
   await page.waitForTimeout(300);
   const tapNamed = async (name: string) => {
     const pos = await page.evaluate((n) => {
@@ -1278,11 +1275,15 @@ test('新キャラ：アネモネの使い魔が戦場に出て撃ち（カメ�
     await tapLogical(page, pos.x, pos.y);
     await page.waitForTimeout(300);
   };
-  // 糸の守り（2つ目のわざ。DECISIONS 286）：1回目で選び、2回目で発動 → アネモネに盾
+  // 糸の守り（2つ目のわざ。DECISIONS 286）：1回目で選び、2回目で発動 → アネモネに盾。手番が終わる
   await tapNamed('weapon-1');
   await tapNamed('weapon-1');
   await page.waitForFunction(() => ((window as unknown as { __battleScene: any }).__battleScene.battle.tanks.find((t: any) => t.defId === 'anemone').shield ?? 0) > 0, null, { timeout: 10_000 });
-  // 次の手番の始めにも使い魔が撃つ（誰の手番でも。DECISIONS 284）。見せ場が終わるまで待つ
+  // 手番の終わりに使い魔が撃つ。見せ場：撃つ間は戦闘が止まり、カメラが寄って弾が飛ぶのを見せる（DECISIONS 263・288）
+  await page.waitForFunction(() => !!(window as unknown as { __battleScene: any }).__battleScene.turretShow, null, { timeout: 10_000 });
+  expect(await shotCount()).toBeGreaterThan(0);
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: 'e2e/screenshots/turret.png' });
   await page.waitForFunction(() => !(window as unknown as { __battleScene: any }).__battleScene.turretShow, null, { timeout: 15_000 });
   // ハルモニアの手番：直前に動いたアネモネにアンコール
   await page.waitForFunction(() => (window as unknown as { __battleScene: any }).__battleScene.battle.phase === 'aiming');
