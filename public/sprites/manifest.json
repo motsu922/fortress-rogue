@@ -1947,7 +1947,7 @@
     },
     "twilight_priest": {
       "file": "twilight_priest.png",
-      "frameWidth": 112,
+      "frameWidth": 136,
       "frameHeight": 80,
       "anchorY": 0.975,
       "scale": 0.5,

@@ -86,12 +86,14 @@ def components(mask: np.ndarray) -> np.ndarray:
     return lab
 
 
-def build_palette(images: list[np.ndarray]) -> Image.Image:
+def build_palette(images: list[np.ndarray], method: str = 'median') -> Image.Image:
+    """method='octree' は面積の小さい色（例：エルドの紫）も残しやすい。既定はメディアンカット"""
     px = np.concatenate([im[im[..., 3] >= ALPHA_CUT][:, :3] for im in images])
     if len(px) > 400_000:
         px = px[:: len(px) // 400_000]
     strip = Image.fromarray(px.reshape(1, -1, 3).astype(np.uint8), 'RGB')
-    return strip.quantize(colors=COLORS, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    m = Image.Quantize.FASTOCTREE if method == 'octree' else Image.Quantize.MEDIANCUT
+    return strip.quantize(colors=COLORS, method=m, dither=Image.Dither.NONE)
 
 
 def reduce(im: np.ndarray, pal: Image.Image) -> np.ndarray:
@@ -980,14 +982,15 @@ MONSTER_SHEETS = [
         }],
     },
     {
-        'file': 'storm_dragoon_v6.png',
+        'file': 'storm_dragoon_v7.png',  # 作り直し（docs/ART_PROMPTS_REMAKE.md）。もやは clean_alpha.py（200）で抜く
         'layout': 'indexed',
+        'bands': [(0, 166), (167, 334), (334, 502), (502, 672), (672, 837), (837, 1012)],  # 1・2行目のすき間が狭いので行の範囲を指定
         'no_norm': True,
         'units': [{
-            'key': 'storm_dragoon', 'file': 'storm_dragoon.png', 'name': '蒼雷の竜騎士', 'target': {'h': 36},
-            'rows': [3, 6, 4, 7, 4, 6],
+            'key': 'storm_dragoon', 'file': 'storm_dragoon.png', 'name': '蒼雷の竜騎士', 'target': {'h': 35},
+            'rows': [3, 6, 4, 8, 4, 6],
             'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
-                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+                     'attack': (3, [1, 2, 3, 4, 5, 6, 7]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
         }],
     },
     # 第7版：新キャラ9体（docs/ART_PROMPTS_NEW_CHARS.md。6行＝待機3｜移動6｜構え4｜発動7｜被弾3〜4｜撃破5〜6）。背景のもやは remove_checker.py で抜く
@@ -1228,14 +1231,14 @@ MONSTER_SHEETS = [
         }],
     },
     {
-        'file': 'twilight_priest_v8.png',
+        'file': 'twilight_priest_v7.png',  # 作り直し（docs/ART_PROMPTS_REMAKE.md）。もやは clean_alpha.py（200）で抜く
         'layout': 'indexed',
         'no_norm': True,
         'units': [{
-            'key': 'twilight_priest', 'file': 'twilight_priest.png', 'name': '黄昏の司祭 エルド', 'target': {'h': 35},
-            'rows': [3, 6, 4, 7, 4, 6],
+            'key': 'twilight_priest', 'file': 'twilight_priest.png', 'name': '黄昏の司祭 エルド', 'target': {'h': 35}, 'palette': 'octree',  # 紫の衣が金と茶にのまれないように
+            'rows': [3, 6, 4, 8, 4, 6],
             'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
-                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+                     'attack': (3, [1, 2, 3, 4, 5, 6, 7]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
         }],
     },
     {
@@ -1754,7 +1757,7 @@ def convert_monsters(write: bool) -> dict:
                 frames = {a: [clean(pixelize(fr, f, pal, cols)) for fr in fs] for a, fs in raw[ui].items()}
             else:
                 scaled = {a: [upscale(fr, f) for fr in fs] for a, fs in raw[ui].items()}
-                pal = build_palette([fr for fs in scaled.values() for fr in fs])
+                pal = build_palette([fr for fs in scaled.values() for fr in fs], u.get('palette', 'median'))
                 frames = {a: [clean(posterize(fr, pal)) for fr in fs] for a, fs in scaled.items()}
             # コマの大きさ（この体の全コマが入る大きさ）と、足元合わせ
             l = r = tp = 0

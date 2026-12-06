@@ -16,7 +16,7 @@ export const UNIT_CONTENT_HEIGHT: Record<string, number> = {
   seraph_knight: 74,
   elf_archer: 68,
   shadow_hunter: 70,
-  storm_dragoon: 72,
+  storm_dragoon: 70,
   dusk_mage: 70,
   frost_witch: 70,
   moon_witch: 74,
