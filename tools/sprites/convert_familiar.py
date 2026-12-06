@@ -4,7 +4,7 @@
 
   python3 tools/sprites/convert_familiar.py
 
-原画（art/source/familiar_*_v1_raw.png）は、マゼンタ一色の背景に、6行（出る・待機・構える・撃つ・やられ・壊れる）でコマが並んだ絵。
+原画（art/source/familiar_*_v2.png）は、背景が透明（またはマゼンタ一色）で、、6行（出る・待機・構える・撃つ・やられ・壊れる）でコマが並んだ絵。
   1. マゼンタ（とそのにじみ）を透明にする
   2. 行は「絵の無い横の帯」で分け、コマは「絵の無い縦のすき間」で分ける（決まったコマ数になるまで、狭いすき間からつなげる）
   3. 同じ倍率で縮め（なめらかに縮めてから、半透明を透明か不透明に分ける）、足元（いちばん下の行の絵の中心）をコマの下端中央にそろえる
@@ -29,19 +29,21 @@ FPS = {'appear': 10, 'idle': 6, 'aim': 10, 'shoot': 14, 'hit': 12, 'break': 10}
 
 # 種類 → 原画・各行のコマ数・待機のコマの高さ（ゲームの絵のドット。表示倍率 0.5 で戦闘の座標はこの半分）
 SHEETS = {
-    'cannon': {'file': 'familiar_cannon_v1_raw.png', 'rows': [4, 3, 4, 5, 3, 5], 'idle_h': 66},
-    'soldier': {'file': 'familiar_soldier_v1_raw.png', 'rows': [4, 3, 4, 5, 3, 5], 'idle_h': 52},
+    'cannon': {'file': 'familiar_cannon_v2.png', 'rows': [4, 3, 4, 5, 3, 5], 'idle_h': 66},
+    'soldier': {'file': 'familiar_soldier_v2.png', 'rows': [4, 3, 4, 5, 3, 5], 'idle_h': 52},
 }
-SHOT = {'file': 'familiar_shot_v1_raw.png', 'frames': 4, 'h': 20}
+SHOT = {'file': 'familiar_shot_v2.png', 'frames': 4, 'h': 20}
 
 
 def key_out(path: Path) -> np.ndarray:
     """マゼンタの背景を透明にした RGBA（0〜255）"""
-    a = np.array(Image.open(path).convert('RGB')).astype(np.int32)
+    src = np.array(Image.open(path).convert('RGBA'))
+    a = src[..., :3].astype(np.int32)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     # マゼンタ：赤と青が強く、緑が弱い。にじみ（キャラの色と混ざった縁）も消す
     mag = (r > 150) & (b > 150) & (g < 110) & (np.abs(r - b) < 90)
-    alpha = np.where(mag, 0, 255).astype(np.uint8)
+    # 透明の原画（背景を抜いてある）はそのアルファも使う（半透明の縁は不透明か透明に分ける）
+    alpha = np.where(mag | (src[..., 3] < 128), 0, 255).astype(np.uint8)
     out = np.dstack([a.astype(np.uint8), alpha])
     return out
 

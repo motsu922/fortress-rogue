@@ -3297,7 +3297,7 @@
     },
     "marionetta": {
       "file": "marionetta.png",
-      "frameWidth": 136,
+      "frameWidth": 144,
       "frameHeight": 80,
       "anchorY": 0.975,
       "scale": 0.5,

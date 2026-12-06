@@ -1115,7 +1115,7 @@ MONSTER_SHEETS = [
     },
     # からくり系（DECISIONS 264）。背景の白は remove_checker.py で抜く（元は *_v1_raw.png）
     {
-        'file': 'marionetta_v1.png',
+        'file': 'marionetta_v2.png',
         'layout': 'indexed',
         'no_norm': True,
         'units': [{
@@ -1126,7 +1126,7 @@ MONSTER_SHEETS = [
         }],
     },
     {
-        'file': 'clock_tinker_v1.png',
+        'file': 'clock_tinker_v2.png',
         'layout': 'indexed',
         'no_norm': True,
         'units': [{
