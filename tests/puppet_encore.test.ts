@@ -161,6 +161,74 @@ describe('アネモネ：使い魔の強化（DECISIONS 263）', () => {
   });
 });
 
+describe('からくり系：ネジ（R）とマリオネッタ（SSR）。DECISIONS 264', () => {
+  it('データ：R のネジ（使い魔の攻撃 +25%）・SSR のマリオネッタ（大一斉射撃）', () => {
+    expect(TANKS.clock_tinker.rarity).toBe('R');
+    expect(TANKS.clock_tinker.turretAura).toBeCloseTo(0.25);
+    expect(TANKS.marionetta.rarity).toBe('SSR');
+    expect(TANKS.marionetta.signature).toBe('grand_finale');
+    expect(WEAPONS.tin_soldier.warhead.turret?.kind).toBe('soldier');
+    expect(WEAPONS.puppet_knight.warhead.turret?.kind).toBe('knight');
+  });
+
+  it('ネジがいると、味方の誰の使い魔も攻撃 +25%（ネジが倒れると元に戻る）', () => {
+    const hit = (withNeji: boolean) => {
+      const b = new Battle(setup(withNeji ? ['anemone', 'clock_tinker'] : ['anemone', 'storm'], ['orc_warrior']));
+      place(b, 0, 200);
+      place(b, 1, 150);
+      const foe = b.tanks[2];
+      const x = openSpot(b, foe.id);
+      detonate(b, 0, 'puppet_turret', x, ground(b, x));
+      const hp0 = foe.hp;
+      turnOf(b, b.tanks[0]);
+      return { dmg: hp0 - foe.hp, b };
+    };
+    const base = hit(false).dmg;
+    const { dmg, b } = hit(true);
+    expect(dmg).toBeGreaterThan(base * 1.15);
+    expect(b.turretAura(0)).toBeCloseTo(0.25);
+    b.tanks[1].alive = false;
+    expect(b.turretAura(0)).toBe(0);
+  });
+
+  it('大一斉射撃：味方全員の使い魔（砲台・ぜんまい兵）が1.3倍で撃つ。使い魔がいないと使えない', () => {
+    const b = new Battle(setup(['marionetta', 'anemone', 'clock_tinker'], ['orc_warrior']));
+    place(b, 0, 100);
+    place(b, 1, 160);
+    place(b, 2, 220);
+    const [me, ane, neji, foe] = b.tanks;
+    turnOf(b, me);
+    b.apply({ type: 'weapon', weaponId: 'grand_finale' });
+    expect(b.apply({ type: 'fire' })).toBe(false);
+    expect(castValue(b, me, 'grandVolley')).toBe(0);
+    const x = openSpot(b, foe.id);
+    detonate(b, ane.id, 'puppet_turret', x, ground(b, x));
+    detonate(b, neji.id, 'tin_soldier', x + 30, ground(b, x + 30));
+    expect(b.turrets.map((q) => q.kind).sort()).toEqual(['cannon', 'soldier']);
+    expect(castValue(b, me, 'grandVolley')).toBeGreaterThan(0);
+    turnOf(b, me);
+    b.apply({ type: 'weapon', weaponId: 'grand_finale' });
+    const n0 = b.eventLog.filter((e) => e.type === 'turret' && e.state === 'shot').length;
+    expect(b.apply({ type: 'fire' })).toBe(true);
+    expect(b.eventLog.filter((e) => e.type === 'turret' && e.state === 'shot').length - n0).toBe(2);
+  });
+
+  it('からくり整備：味方全員の使い魔を全回復し、1ターン延ばす', () => {
+    const b = new Battle(setup(['clock_tinker', 'anemone'], ['orc_warrior']));
+    place(b, 0, 100);
+    place(b, 1, 160);
+    place(b, 2, 1000);
+    detonate(b, 1, 'puppet_turret', 400, ground(b, 400));
+    const q = b.turrets[0];
+    q.hp = 50;
+    turnOf(b, b.tanks[0]);
+    b.apply({ type: 'weapon', weaponId: 'tune_up' });
+    expect(b.apply({ type: 'fire' })).toBe(true);
+    expect(q.hp).toBe(q.maxHp);
+    expect(q.turnsLeft).toBe(4);
+  });
+});
+
 describe('ハルモニア：アンコール', () => {
   it('データ：SSR の聖職者、固有スキルはアンコール、覚醒あり', () => {
     expect(TANKS.harmonia.rarity).toBe('SSR');

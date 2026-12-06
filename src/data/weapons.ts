@@ -10,7 +10,13 @@ export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' |
   // 押すだけで発動する、2ターン続く SSR の固有スキル（DECISIONS 161）
   | 'moon_night' | 'storm_cloud' | 'sanctuary'
   // アネモネ・ハルモニア（DECISIONS 195）
-  | 'puppet_turret' | 'puppet_volley' | 'encore';
+  | 'puppet_turret' | 'puppet_volley' | 'encore'
+  // からくり系（R ネジ・SSR マリオネッタ。DECISIONS 264）
+  | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale';
+/** 使い魔の種類（見た目と既定の強さ）：アネモネの砲台・ネジのぜんまい兵・マリオネッタのからくり騎士 */
+export type TurretKind = 'cannon' | 'soldier' | 'knight';
+/** 押すだけのわざ：volley＝自分の使い魔が撃つ、grandVolley＝味方全員の使い魔が撃つ、tune＝味方全員の使い魔を整備、encore＝アンコール */
+export type CastKind = 'volley' | 'grandVolley' | 'tune' | 'encore';
 /** 破壊力形状。新しい形状は terrain/terrain.ts の carve に追加する。 */
 export type CraterShape = 'circle' | 'drill' | 'wide';
 /** 弾の振る舞い。新武器（貫通・跳弾・重力弾など）は combat/weaponBehaviors.ts に登録して追加する。 */
@@ -36,7 +42,7 @@ export interface WarheadDef {
   /** 爆薬樽：着弾点に樽を置く（爆発しない）。後で爆風に巻き込まれると、この弾頭で大爆発する */
   keg?: WarheadDef;
   /** からくりの使い魔（砲台）：落ちた所に使い魔を置く（爆発しない）。turns 回、置いた本人の手番の始めに近くの敵を撃つ */
-  turret?: { hp: number; turns: number; damage: number; range: number };
+  turret?: { hp: number; turns: number; damage: number; range: number; kind?: TurretKind };
   /** 時の砂：半径内の仲間の次の手番を haste 早め、敵を slow 遅らせる */
   timeWarp?: { radius: number; haste: number; slow: number };
   /** 修理：着弾点から radius 内の味方のHPを回復 */
@@ -133,7 +139,9 @@ export interface WeaponDef {
   /** 押すだけで発動（狙わない）。戦場に2ターン続く場を作る（DECISIONS 161） */
   instant?: { kind: 'night' | 'storm' | 'sanctuary'; turns: number };
   /** 押すだけで発動（狙わない）。volley＝置いた砲台が今すぐ撃つ、encore＝直前に動いた仲間にもう一度手番（DECISIONS 195） */
-  cast?: 'volley' | 'encore';
+  cast?: CastKind;
+  /** 大一斉射撃：使い魔の弾の倍率 */
+  volleyMult?: number;
   /** アンコール（真）：もう一度動く仲間の次の1回の攻撃をこの倍率に */
   encoreBuff?: number;
   /** 近接（剣士）：目の前（reach px）の敵を斬る。スタミナ stamina を使い、cooldown 秒おきに振れる */
@@ -207,7 +215,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
 };
 
 // ---------- 機体ごとの専用武器 ----------
-const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId | 'puppet_turret' | 'puppet_volley' | 'encore'>, WeaponDef> = {
+const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId | 'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale'>, WeaponDef> = {
   howitzer: {
     id: 'howitzer',
     name: '火球',
@@ -825,7 +833,38 @@ const MECHANICS: Record<MechanicId, WeaponDef> = {
 };
 
 /** アネモネ（からくり砲台）とハルモニア（アンコール）のわざ（DECISIONS 195） */
-const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore', WeaponDef> = {
+const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale', WeaponDef> = {
+  // ── からくり系（DECISIONS 264）：使い魔は「からくり」。誰の使い魔でも、ネジの整備・マリオネッタの大一斉射撃が効く ──
+  tin_soldier: {
+    id: 'tin_soldier', name: 'ぜんまい兵', short: 'SOLDIER',
+    description: '落ちた所に小さなぜんまい兵を置く。毎ターン置ける。3ターン、自分の手番の始めに近くの敵（360以内）へ撃つ（90）。HP 300。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
+    warhead: { ...NO_WARHEAD, turret: { hp: 300, turns: 3, damage: 90, range: 360, kind: 'soldier' } },
+    cooldownTurns: 0,
+    fx: { color: 0x8ab0d8, trailColor: 0xd0e0ff, explosionScale: 0, shake: 2 },
+  },
+  tune_up: {
+    id: 'tune_up', name: 'からくり整備', short: 'TUNE',
+    description: '狙わずに押すだけ。味方全員の使い魔（誰が置いたものでも）のHPを全回復し、残りを1ターン延ばす。使い魔がいないと使えない。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
+    warhead: NO_WARHEAD, cast: 'tune', cooldownTurns: 2,
+    fx: { color: 0xd8b050, trailColor: 0xd8b050, explosionScale: 0, shake: 0 },
+  },
+  puppet_knight: {
+    id: 'puppet_knight', name: 'からくり騎士', short: 'KNIGHT',
+    description: '落ちた所に大きなからくり騎士を置く。3ターン、自分の手番の始めに近くの敵（600以内）へ撃つ（170）。HP 600。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
+    warhead: { ...NO_WARHEAD, turret: { hp: 600, turns: 3, damage: 170, range: 600, kind: 'knight' } },
+    cooldownTurns: 1,
+    fx: { color: 0xc0a0ff, trailColor: 0xe0d0ff, explosionScale: 0, shake: 2 },
+  },
+  grand_finale: {
+    id: 'grand_finale', name: '大一斉射撃', short: 'FINALE',
+    description: '狙わずに押すだけ。味方全員の使い魔（砲台・ぜんまい兵・騎士、誰が置いたものでも）が、今すぐ1.3倍の弾を1発ずつ撃つ（残りは減らない）。使い魔がいないと使えない。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
+    warhead: NO_WARHEAD, cast: 'grandVolley', volleyMult: 1.3, cooldownTurns: 3,
+    fx: { color: 0xffc0ff, trailColor: 0xffc0ff, explosionScale: 0, shake: 0 },
+  },
   puppet_turret: {
     id: 'puppet_turret', name: 'からくりの使い魔', short: 'TURRET',
     description: '落ちた所にからくりの使い魔を置く。毎ターン置ける。使い魔は3ターン、自分の手番の始めに、いちばん近い敵（520以内）へ山なりに撃つ（130）。HP 400で、敵の爆風で壊れる。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',

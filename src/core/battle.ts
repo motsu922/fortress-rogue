@@ -20,7 +20,7 @@ import { TANKS } from '../data/tanks';
 import type { TankDef } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import { evolvedWeapons } from '../data/evolutions';
-import type { WarheadDef, WeaponDef, WeaponId } from '../data/weapons';
+import type { TurretKind, WarheadDef, WeaponDef, WeaponId } from '../data/weapons';
 import type { Collision, HitboxView, PhysicsEnv, Projectile } from '../physics/projectile';
 import { bodyBlocked, dropToGround, hoverMove, hoverStep, moveStep, settleStep, startJump } from '../physics/tankBody';
 import { HOOK, REALTIME } from '../data/realtime';
@@ -208,7 +208,7 @@ export class Battle {
   /** 置かれた爆薬樽（爆風に巻き込まれると大爆発） */
   kegs: { id: number; x: number; y: number; ownerId: number; blast: WarheadDef }[] = [];
   /** からくり砲台（DECISIONS 195）：置いた本人の手番の始めに、見通せるいちばん近い敵を撃つ */
-  turrets: { id: number; ownerId: number; team: number; x: number; y: number; hp: number; maxHp: number; turnsLeft: number; damage: number; range: number }[] = [];
+  turrets: { id: number; ownerId: number; team: number; x: number; y: number; hp: number; maxHp: number; turnsLeft: number; damage: number; range: number; kind: TurretKind }[] = [];
   private turretSeq = 1;
   /** 残る場（火の海・桜の結界・吹雪）。turnsLeft は置いた本人の手番で減る */
   zones: { id: number; ownerId: number; team: number; kind: 'fire' | 'heal' | 'frost'; x: number; y: number; radius: number; amount: number; turnsLeft: number }[] = [];
@@ -1426,7 +1426,7 @@ export class Battle {
     }
     // からくり砲台：その場に置くだけ（爆発しない）
     if (wh.turret) {
-      this.placeTurret(owner, col.x, col.kind === 'tank' ? this.tanks[col.tankId].y : col.y, wh.turret);
+      this.placeTurret(owner, col.x, col.kind === 'tank' ? this.tanks[col.tankId].y : col.y, wh.turret, p.weaponId);
       return;
     }
     // 爆薬樽：その場に置くだけ（爆発しない）
@@ -1892,6 +1892,24 @@ export class Battle {
       for (const q of mine) this.turretShoot(q);
       return true;
     }
+    // 大一斉射撃（マリオネッタ）：味方全員の使い魔が撃つ（DECISIONS 264）
+    if (w.cast === 'grandVolley') {
+      const ours = this.turrets.filter((q) => q.team === t.team);
+      if (!ours.length) return false;
+      for (const q of ours) this.turretShoot(q, w.volleyMult ?? 1);
+      return true;
+    }
+    // からくり整備（ネジ）：味方全員の使い魔を全回復・1ターン延ばす
+    if (w.cast === 'tune') {
+      const ours = this.turrets.filter((q) => q.team === t.team);
+      if (!ours.length) return false;
+      for (const q of ours) {
+        q.hp = q.maxHp;
+        q.turnsLeft += 1;
+        this.emit({ type: 'turret', tick: this.tick, id: q.id, ownerId: q.ownerId, x: q.x, y: q.y, state: 'tuned', hp: q.hp, maxHp: q.maxHp, kind: q.kind });
+      }
+      return true;
+    }
     const ally = this.encoreTarget(t);
     if (!ally) return false;
     if (this.realtime) ally.cooldowns = {};
@@ -1923,15 +1941,15 @@ export class Battle {
   }
 
   /** 置いたときの使い魔の HP・攻撃（スキルLvで伸びる）。攻撃は当たるときに skillPower（+8%/Lv）も掛かるので、その分を割っておく */
-  turretStats(owner: TankState, d: { hp: number; damage: number }): { hp: number; damage: number } {
-    const lv = this.skillLevel(owner, 'puppet_turret') - 1;
+  turretStats(owner: TankState, d: { hp: number; damage: number }, weaponId: WeaponId = 'puppet_turret'): { hp: number; damage: number } {
+    const lv = this.skillLevel(owner, weaponId) - 1;
     const hp = Math.round(d.hp * (1 + TURRET.lvHp * lv));
     const damage = Math.round((d.damage * (1 + TURRET.lvDamage * lv)) / (1 + SKILL_STEP * lv));
     return { hp, damage };
   }
 
   /** 使い魔を置く（置ける数を超えたら古いものが消える） */
-  private placeTurret(owner: TankState, x: number, y: number, d: { hp: number; turns: number; damage: number; range: number }): void {
+  private placeTurret(owner: TankState, x: number, y: number, d: { hp: number; turns: number; damage: number; range: number; kind?: TurretKind }, weaponId: WeaponId = 'puppet_turret'): void {
     const cx = Math.max(6, Math.min(this.terrain.width - 6, x));
     const g = this.terrain.firstSolidBelow(Math.floor(cx), Math.max(0, Math.floor(y) - 30));
     const gy = g >= 0 ? g : y;
@@ -1941,10 +1959,10 @@ export class Battle {
       const old = mine.slice(0, mine.length - max + 1);
       this.removeTurrets((q) => old.includes(q));
     }
-    const st = this.turretStats(owner, d);
-    const tur = { id: this.turretSeq++, ownerId: owner.id, team: owner.team, x: cx, y: gy, hp: st.hp, maxHp: st.hp, turnsLeft: d.turns, damage: st.damage, range: d.range };
+    const st = this.turretStats(owner, d, weaponId);
+    const tur = { id: this.turretSeq++, ownerId: owner.id, team: owner.team, x: cx, y: gy, hp: st.hp, maxHp: st.hp, turnsLeft: d.turns, damage: st.damage, range: d.range, kind: d.kind ?? 'cannon' };
     this.turrets.push(tur);
-    this.emit({ type: 'turret', tick: this.tick, id: tur.id, ownerId: owner.id, x: tur.x, y: tur.y, state: 'placed', hp: tur.hp, maxHp: tur.maxHp });
+    this.emit({ type: 'turret', tick: this.tick, id: tur.id, ownerId: owner.id, x: tur.x, y: tur.y, state: 'placed', hp: tur.hp, maxHp: tur.maxHp, kind: tur.kind });
   }
 
   private removeTurrets(pred: (q: Battle['turrets'][number]) => boolean): void {
@@ -1971,14 +1989,22 @@ export class Battle {
     return best;
   }
 
-  /** 砲台が1発撃つ（置いた本人の攻撃として当てる） */
-  private turretShoot(q: Battle['turrets'][number]): void {
+  /** からくり整備（ネジ）：その陣営で生きている仲間の、使い魔の攻撃の上乗せ（いちばん高い値。重ならない） */
+  turretAura(team: number): number {
+    let a = 0;
+    for (const t of this.tanks) if (t.alive && t.team === team) a = Math.max(a, this.defOf(t).turretAura ?? 0);
+    return a;
+  }
+
+  /** 使い魔が1発撃つ（置いた本人の攻撃として当てる）。mult は大一斉射撃の倍率 */
+  private turretShoot(q: Battle['turrets'][number], mult = 1): void {
     const owner = this.tanks[q.ownerId];
     const o = this.turretTarget(q);
     if (!owner || !o) return;
     const h = this.defOf(o).hitbox.h;
-    this.emit({ type: 'turret', tick: this.tick, id: q.id, ownerId: q.ownerId, x: q.x, y: q.y, state: 'shot', tx: o.x, ty: o.y - h / 2 });
-    const kp: Projectile = { id: -(300000 + q.id * 100 + (this.tick % 100)), ownerId: owner.id, weaponId: 'puppet_turret', generation: 1, x: o.x, y: o.y - h / 2, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: { ...WEAPONS.normal.warhead, damage: q.damage, blastRadius: 14, craterRadius: 4, rockPower: 0.1 }, alive: false };
+    this.emit({ type: 'turret', tick: this.tick, id: q.id, ownerId: q.ownerId, x: q.x, y: q.y, state: 'shot', tx: o.x, ty: o.y - h / 2, kind: q.kind });
+    const damage = Math.round(q.damage * (1 + this.turretAura(q.team)) * mult);
+    const kp: Projectile = { id: -(300000 + q.id * 100 + (this.tick % 100)), ownerId: owner.id, weaponId: q.kind === 'soldier' ? 'tin_soldier' : q.kind === 'knight' ? 'puppet_knight' : 'puppet_turret', generation: 1, x: o.x, y: o.y - h / 2, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: { ...WEAPONS.normal.warhead, damage, blastRadius: 14, craterRadius: 4, rockPower: 0.1 }, alive: false };
     this.resolveImpact(kp, { kind: 'tank', x: o.x, y: o.y - h / 2, tankId: o.id });
   }
 

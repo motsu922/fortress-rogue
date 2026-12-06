@@ -41,7 +41,9 @@ export type LimitedId =
   | 'abyss_summoner'
   | 'shadow_assassin'
   | 'anemone'
-  | 'harmonia';
+  | 'harmonia'
+  | 'clock_tinker'
+  | 'marionetta';
 /** 敵専用のモンスター（ガチャ・編成には出ない） */
 export type MonsterId = 'skeleton_warrior' | 'harpy' | 'dark_elf_sniper' | 'troll' | 'goblin_shield' | 'wisp' | 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'necromancer' | 'dragon' | 'cyclops' | 'golem' | 'hydra';
 /** 役割の分類（HANGARの表示・敵編成の組み立てに使う） */
@@ -150,6 +152,8 @@ export interface TankDef {
   supportMult?: number;
   /** 機体固有の特性（性能の個性） */
   trait: { name: string; text: string };
+  /** からくり整備（ネジ。DECISIONS 264）：生きている間、味方全員の使い魔の攻撃をこの割合だけ上げる（重ならない。いちばん高い値） */
+  turretAura?: number;
   /** 余波・かすりで受けるダメージ倍率 */
   blastTakenMult?: number;
   /** 直撃・弱点で受けるダメージ倍率 */
@@ -1014,6 +1018,11 @@ const LIMITED: TankDef[] = [
     description: '星の竪琴を奏でる歌姫。歌声で仲間をもう一度舞台に立たせ、子守歌で敵を眠らせる。',
     maxHp: 1100, firepower: 1.15, weapons: ['normal', 'encore', 'sleep_pollen'], signature: 'encore',
     weaponNames: { normal: '音符の弾', sleep_pollen: '子守歌' } }),
+  limited('vulcan_titan', { id: 'marionetta', rarity: 'SSR', name: 'マリオネッタ', epithet: '人形劇の女王', nameEn: 'MARIONETTA', role: '使い魔・大一斉射撃',
+    description: '千の糸を操る人形劇団の座長。からくり騎士を舞台に立たせ、幕が上がれば味方の使い魔すべてが一斉に火を噴く。',
+    maxHp: 1150, firepower: 1.12, weapons: ['normal', 'puppet_knight', 'grand_finale'], signature: 'grand_finale',
+    trait: { name: '千の糸', text: '大一斉射撃：味方全員の使い魔（砲台・ぜんまい兵・騎士）が、今すぐ1.3倍の弾を撃つ' },
+    weaponNames: { normal: '糸車の弾' } }),
   // ── ガチャのハズレ枠（R）：弱いが使い方で化ける。限定ではない（R の枠に混ざる） ──
   filler('guardian', { id: 'rookie_guard', rarity: 'R', name: 'トト', epithet: '見習い兵', nameEn: 'TOTO', role: '捨て身',
     description: '村の自警団の新入り。勇気だけは人一倍。打たれ弱いが、倒れるとその場で大爆発する。',
@@ -1033,8 +1042,14 @@ const LIMITED: TankDef[] = [
   filler('vulcan_titan', { id: 'porter', rarity: 'R', name: 'ゴンザ', epithet: '荷物持ち', nameEn: 'GONZA', role: '運搬',
     description: 'パーティの荷物を全部背負う力持ち。戦いは苦手だが、仲間を担いで好きな所へ投げ込める。',
     maxHp: 1500, firepower: 0.5, moveRange: 70, weapons: ['normal', 'rally', 'ally_throw'],
-    trait: { name: '力持ち', text: '仲間投げ：すぐそばの仲間を狙った所へ運ぶ・攻撃は苦手（×0.4）' },
+    trait: { name: '力持ち', text: '仲間投げ：すぐそばの仲間を狙った所へ運ぶ・攻撃は苦手（×0.5）' },
     weaponNames: { normal: '石ころ', rally: '弁当', ally_throw: '仲間投げ' } }),
+  // ── からくり系（DECISIONS 264）：R のネジは味方全員の使い魔を強くし、SSR のマリオネッタは味方全員の使い魔に一斉に撃たせる ──
+  filler('vulcan_titan', { id: 'clock_tinker', rarity: 'R', name: 'ネジ', epithet: '見習いからくり技師', nameEn: 'NEJI', role: '使い魔強化',
+    description: '工具箱を背負った見習いのからくり技師。自分のぜんまい兵だけでなく、仲間の使い魔もねじを巻いて強くする。',
+    maxHp: 1000, firepower: 0.9, weapons: ['normal', 'tin_soldier', 'tune_up'], signature: 'tin_soldier', turretAura: 0.25,
+    trait: { name: 'からくり整備', text: 'いるだけで、味方全員の使い魔（誰が置いたものでも）の攻撃 +25%' },
+    weaponNames: { normal: 'ネジ弾' } }),
   // ── 計画の枠の外（残しているキャラ） ──
   limited('guardian', { id: 'shadow_guard', rarity: 'SR', name: '影盾の騎士', nameEn: 'SHADOW GUARD', role: '防御・壁役',
     description: '影の大盾を構える騎士。守りの壁を築き、そばの仲間への攻撃を和らげる。',

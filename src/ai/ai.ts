@@ -7,7 +7,7 @@ import type { Difficulty, TankState } from '../core/types';
 import { FIXED_DT } from '../data/balance';
 import { TANKS } from '../data/tanks';
 import { isSwordMove, WEAPONS } from '../data/weapons';
-import type { WeaponId } from '../data/weapons';
+import type { CastKind, WeaponId } from '../data/weapons';
 import type { TankDef } from '../data/tanks';
 import type { PhysicsEnv, Projectile } from '../physics/projectile';
 import { hoverMove, hoverStep, moveStep, settleStep } from '../physics/tankBody';
@@ -266,7 +266,7 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       const g = battle.terrain.firstSolidBelow(Math.max(0, Math.min(battle.terrain.width - 1, Math.floor(im.x))), Math.max(0, Math.floor(im.y) - 30));
       const tgt = battle.turretTarget({ team: shooter.team, x: im.x, y: g >= 0 ? g : im.y, range: tu.range });
       if (!tgt) continue;
-      const dmg = battle.turretStats(shooter, tu).damage;
+      const dmg = battle.turretStats(shooter, tu, weaponId).damage * (1 + battle.turretAura(shooter.team));
       const full = mine.length >= battle.turretMax(shooter);
       const lost = full ? mine[0].turnsLeft * (battle.turretTarget(mine[0]) ? 1 : 0.3) : 0;
       // 1体目は一斉射撃（puppet_volley）の土台にもなるので高め（DECISIONS 259）
@@ -532,11 +532,25 @@ export function searchShots(battle: Battle, shooter: TankState, profile: AiProfi
 }
 
 /** 一斉射撃・アンコールの見積もり（点はダメージと同じくらいの大きさ） */
-export function castValue(battle: Battle, me: TankState, cast: 'volley' | 'encore'): number {
-  if (cast === 'volley') {
-    // 狙える敵がいる砲台の数×1発のダメージ
+export function castValue(battle: Battle, me: TankState, cast: CastKind): number {
+  if (cast === 'volley' || cast === 'grandVolley') {
+    // 狙える敵がいる使い魔の数×1発のダメージ（大一斉射撃は味方全員の使い魔・1.3倍。DECISIONS 264）
+    const k = cast === 'grandVolley' ? (WEAPONS.grand_finale.volleyMult ?? 1) : 1;
+    const aura = 1 + battle.turretAura(me.team);
     let v = 0;
-    for (const q of battle.turrets) if (q.ownerId === me.id && battle.turretTarget(q)) v += q.damage * 1.1;
+    for (const q of battle.turrets) {
+      if ((cast === 'volley' ? q.ownerId !== me.id : q.team !== me.team) || !battle.turretTarget(q)) continue;
+      v += q.damage * aura * k * 1.1;
+    }
+    return v;
+  }
+  if (cast === 'tune') {
+    // からくり整備：減ったHPと、もう1ターン撃てる分（狙える敵がいる使い魔だけ高め）
+    let v = 0;
+    for (const q of battle.turrets) {
+      if (q.team !== me.team) continue;
+      v += (q.maxHp - q.hp) * 0.4 + q.damage * (battle.turretTarget(q) ? 0.7 : 0.25);
+    }
     return v;
   }
   // アンコール：もう一度動ける仲間の1手番の値打ち（攻撃役ほど高い）。仲間が弱っていれば少し下げる

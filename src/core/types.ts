@@ -234,7 +234,7 @@ export type BattleEvent =
   /** 爆薬樽：置いた（placed）／爆発した（blown） */
   | { type: 'keg'; tick: number; id: number; x: number; y: number; ownerId: number; state: 'placed' | 'blown' }
   /** からくり砲台（DECISIONS 195）：置いた／撃った（tx,ty＝狙った所）／爆風を受けた（hp＝残り）／消えた */
-  | { type: 'turret'; tick: number; id: number; ownerId: number; x: number; y: number; state: 'placed' | 'shot' | 'hit' | 'gone'; tx?: number; ty?: number; hp?: number; maxHp?: number }
+  | { type: 'turret'; tick: number; id: number; ownerId: number; x: number; y: number; state: 'placed' | 'shot' | 'hit' | 'gone' | 'tuned'; tx?: number; ty?: number; hp?: number; maxHp?: number; kind?: 'cannon' | 'soldier' | 'knight' }
   /** 復活の祈りで倒れた仲間が起きた */
   | { type: 'revive'; tick: number; unitId: number; sourceId: number; hp: number; x: number; y: number }
   | { type: 'heal'; tick: number; unitId: number; sourceId: number; amount: number; hpAfter: number; x: number; y: number }

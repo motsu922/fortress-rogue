@@ -2094,37 +2094,17 @@ export class BattleScene extends Phaser.Scene {
       case 'turret': {
         if (e.state === 'placed') {
           audio.fx('turret');
-          // 木のからくり砲台（三脚の台・木の胴・真鍮の砲身・ぜんまい）。置いた人の向きで砲身を向ける
+          // 使い魔の絵（コード描画。DECISIONS 263・264）：砲台・ぜんまい兵・からくり騎士。置いた人の向きで砲身を向ける
           const owner = this.tank(e.ownerId);
           const g = this.add.graphics();
-          g.fillStyle(0x1a0e08, 1);
-          g.fillRect(-9, -4, 18, 4);
-          g.fillStyle(0x6a4424, 1);
-          g.fillRect(-8, -3, 4, 3);
-          g.fillRect(4, -3, 4, 3);
-          g.fillStyle(0x1a0e08, 1);
-          g.fillRect(-7, -15, 14, 12);
-          g.fillStyle(0xa8743c, 1);
-          g.fillRect(-6, -14, 12, 10);
-          g.fillStyle(0x7a5028, 1);
-          g.fillRect(-6, -10, 12, 2);
-          g.fillStyle(0x1a0e08, 1);
-          g.fillRect(2, -16, 12, 6);
-          g.fillStyle(0xd8b050, 1);
-          g.fillRect(3, -15, 10, 4);
-          g.fillStyle(0xfff0a0, 1);
-          g.fillRect(12, -15, 1, 4);
-          g.fillStyle(0xd8b050, 1);
-          g.fillRect(-10, -12, 3, 3);
-          g.fillStyle(0xff9ac8, 1);
-          g.fillRect(-2, -13, 3, 3);
+          drawFamiliar(g, e.kind ?? 'cannon');
           const body = this.add.container(e.x, e.y, [g]).setDepth(29).setScale(owner && owner.facing < 0 ? -1.4 : 1.4, 1.4);
           const bar = this.add.graphics().setDepth(29);
           this.turretViews.set(e.id, { body, bar, maxHp: e.maxHp ?? 1 });
           this.drawTurretBar(e.id, e.x, e.y, e.hp ?? 1);
           this.tweens.add({ targets: body, scaleY: { from: 0.4, to: 1.4 }, duration: 200, ease: 'Back.out' });
           this.effects.dust(e.x, e.y, 1);
-          this.popup({ x: e.x, y: e.y - 34, text: 'からくりの使い魔', color: 0xffc070 });
+          this.popup({ x: e.x, y: e.y - 34, text: FAMILIAR_NAME[e.kind ?? 'cannon'], color: 0xffc070 });
         } else if (e.state === 'shot') {
           const v = this.turretViews.get(e.id);
           if (v && e.tx !== undefined) {
@@ -2136,6 +2116,13 @@ export class BattleScene extends Phaser.Scene {
             this.effects.splitBurst(e.tx, e.ty, 0xffc070);
           }
           audio.split();
+        } else if (e.state === 'tuned') {
+          // からくり整備：ねじを巻き直して全回復（DECISIONS 264）
+          this.drawTurretBar(e.id, e.x, e.y, e.hp ?? 0);
+          const v = this.turretViews.get(e.id);
+          if (v) this.tweens.add({ targets: v.body, angle: { from: -12, to: 12 }, duration: 90, yoyo: true, repeat: 2, onComplete: () => v.body.setAngle(0) });
+          this.effects.splitBurst(e.x, e.y - 14, 0xd8b050);
+          this.popup({ x: e.x, y: e.y - 40, text: '整備！', color: 0xd8b050 });
         } else if (e.state === 'hit') {
           this.drawTurretBar(e.id, e.x, e.y, e.hp ?? 0);
           const v = this.turretViews.get(e.id);
@@ -2541,4 +2528,60 @@ export class BattleScene extends Phaser.Scene {
         break;
     }
   }
+}
+
+/** 使い魔の名前（置いたときの吹き出し） */
+const FAMILIAR_NAME: Record<'cannon' | 'soldier' | 'knight', string> = { cannon: 'からくりの使い魔', soldier: 'ぜんまい兵', knight: 'からくり騎士' };
+
+/** 使い魔のコード描画（足元が原点・右向き）。絵が届いたら差し替える（docs/ART_PROMPTS_FAMILIAR.md） */
+function drawFamiliar(g: Phaser.GameObjects.Graphics, kind: 'cannon' | 'soldier' | 'knight') {
+  const r = (c: number, x: number, y: number, w: number, h: number) => g.fillStyle(c, 1).fillRect(x, y, w, h);
+  if (kind === 'soldier') {
+    // ぜんまい兵：ブリキの小さな兵隊（青い胴・帽子・背中の鍵・小銃）
+    r(0x1a0e08, -5, -2, 10, 2);
+    r(0x1a0e08, -5, -17, 10, 15);
+    r(0x5a7ab0, -4, -11, 8, 9);
+    r(0xe8d0b0, -3, -15, 6, 4);
+    r(0x1a0e08, -2, -14, 1, 1);
+    r(0x1a0e08, 1, -14, 1, 1);
+    r(0xc03030, -4, -19, 8, 4);
+    r(0xd8b050, -1, -21, 2, 2);
+    r(0xd8b050, -8, -10, 3, 2);
+    r(0xd8b050, -9, -12, 1, 6);
+    r(0x1a0e08, 3, -10, 10, 3);
+    r(0xb0b8c8, 4, -9, 8, 1);
+    return;
+  }
+  if (kind === 'knight') {
+    // からくり騎士：大きな銀の人形（紫の羽飾り・盾・槍の砲身）
+    r(0x1a0e08, -9, -3, 18, 3);
+    r(0x6a6a80, -7, -6, 5, 3);
+    r(0x6a6a80, 2, -6, 5, 3);
+    r(0x1a0e08, -8, -24, 16, 18);
+    r(0xb8bccc, -7, -23, 14, 16);
+    r(0x8a8ea0, -7, -16, 14, 2);
+    r(0xe8b8ff, -2, -20, 4, 3);
+    r(0x1a0e08, -6, -31, 12, 8);
+    r(0xd0d4e0, -5, -30, 10, 6);
+    r(0x1a0e08, -3, -28, 6, 1);
+    r(0xb060ff, -1, -35, 3, 5);
+    r(0x1a0e08, -12, -20, 5, 10);
+    r(0x8040c0, -11, -19, 3, 8);
+    r(0x1a0e08, 4, -22, 15, 5);
+    r(0xd8b050, 5, -21, 13, 3);
+    r(0xfff0a0, 17, -21, 1, 3);
+    return;
+  }
+  // からくり砲台（アネモネ）：三脚の台・木の胴・真鍮の砲身・ぜんまい
+  r(0x1a0e08, -9, -4, 18, 4);
+  r(0x6a4424, -8, -3, 4, 3);
+  r(0x6a4424, 4, -3, 4, 3);
+  r(0x1a0e08, -7, -15, 14, 12);
+  r(0xa8743c, -6, -14, 12, 10);
+  r(0x7a5028, -6, -10, 12, 2);
+  r(0x1a0e08, 2, -16, 12, 6);
+  r(0xd8b050, 3, -15, 10, 4);
+  r(0xfff0a0, 12, -15, 1, 4);
+  r(0xd8b050, -10, -12, 3, 3);
+  r(0xff9ac8, -2, -13, 3, 3);
 }

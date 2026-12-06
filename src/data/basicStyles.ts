@@ -60,6 +60,7 @@ export const BASIC_STYLE_OF: Record<string, BasicStyle> = {
   storm: 'rapid',
   storm_blaze: 'rapid',
   anemone: 'rapid',
+  marionetta: 'rapid',
   phantom_nocturne: 'rapid',
   quick_gunner: 'rapid',
   elf_archer: 'arrow',

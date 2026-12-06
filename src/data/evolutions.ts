@@ -37,6 +37,9 @@ const shield = (radius: number, amount: number): WhPatch => () => ({ shield: { r
 const heal = (radius: number, amount: number): WhPatch => (h) => ({ heal: { radius: Math.max(radius, h.heal?.radius ?? 0), amount: (h.heal?.amount ?? 0) + amount } });
 const blast = (k: number): WhPatch => (h) => ({ blastRadius: Math.round(h.blastRadius * k) });
 const volley = (count: number) => (w: WeaponDef): WeaponDef => ({ ...w, volley: { count: (w.volley?.count ?? 1) + count, angleStep: w.volley?.angleStep ?? 1.5, powerStep: w.volley?.powerStep ?? -1.5 } });
+/** 使い魔（からくり）の強さを書き換える */
+const turretPatch = (f: (t: NonNullable<WarheadDef['turret']>) => Partial<NonNullable<WarheadDef['turret']>>) => (w: WeaponDef): WeaponDef =>
+  w.warhead.turret ? { ...w, warhead: { ...w.warhead, turret: { ...w.warhead.turret, ...f(w.warhead.turret) } } } : w;
 const cdDown = (w: WeaponDef): WeaponDef => ({ ...w, cooldownTurns: Math.max(1, (w.cooldownTurns ?? 3) - 1) });
 const bounceAdd = (n: number) => (w: WeaponDef): WeaponDef => ({ ...w, bounce: { count: (w.bounce?.count ?? 0) + n, restitution: w.bounce?.restitution ?? 0.8 } });
 const pierceUnits = (max: number, damageMult = 0.85) => (w: WeaponDef): WeaponDef => ({ ...w, pierceUnits: { max: (w.pierceUnits?.max ?? 0) + max, damageMult: w.pierceUnits?.damageMult ?? damageMult } });
@@ -75,6 +78,11 @@ export const EVOLUTIONS: Partial<Record<WeaponId, Evolution>> = {
   seraph_leap: { kai: { text: '守りの羽がより厚く', apply: (w) => (w.leap ? { ...w, leap: { ...w.leap, ward: Math.min(w.leap.ward ?? 1, 0.35) } } : w) } },
   sanctuary: { kai: { text: '聖域が1ターン長く続く', apply: instantTurns }, shin: { text: '早く使える（クールダウン -1）', apply: cdDown } },
   puppet_turret: { kai: { text: '使い魔が固く、1ターン長く動く', apply: (w) => (w.warhead.turret ? { ...w, warhead: { ...w.warhead, turret: { ...w.warhead.turret, hp: w.warhead.turret.hp + 150, turns: w.warhead.turret.turns + 1 } } } : w) }, shin: { text: '使い魔の弾が強く、遠くまで届く', apply: (w) => (w.warhead.turret ? { ...w, warhead: { ...w.warhead, turret: { ...w.warhead.turret, damage: Math.round(w.warhead.turret.damage * 1.4), range: w.warhead.turret.range + 140 } } } : w) } },
+  // からくり系（DECISIONS 264）
+  tin_soldier: { kai: { text: 'ぜんまい兵が固く、1ターン長く動く', apply: turretPatch((t) => ({ hp: t.hp + 120, turns: t.turns + 1 })) }, shin: { text: 'ぜんまい兵の弾が強く、遠くまで届く', apply: turretPatch((t) => ({ damage: Math.round(t.damage * 1.4), range: t.range + 140 })) } },
+  tune_up: { kai: { text: '早く使える（クールダウン -1）', apply: cdDown } },
+  puppet_knight: { kai: { text: 'からくり騎士が固く、1ターン長く動く', apply: turretPatch((t) => ({ hp: t.hp + 200, turns: t.turns + 1 })) } },
+  grand_finale: { kai: { text: '早く使える（クールダウン -1）', apply: cdDown }, shin: { text: '大一斉射撃の弾が1.6倍に', apply: (w) => ({ ...w, volleyMult: 1.6 }) } },
   puppet_volley: { kai: { text: '早く使える（クールダウン -1）', apply: cdDown } },
   encore: { kai: { text: '早く使える（クールダウン -1）', apply: cdDown }, shin: { text: '歌声がさらに響き、もう一度動く仲間の次の一撃が1.5倍', apply: (w) => ({ ...w, encoreBuff: 1.5 }) } },
   storm_cloud: { kai: { text: '雷雲が1ターン長く続く', apply: instantTurns } },
