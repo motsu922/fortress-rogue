@@ -232,57 +232,88 @@ describe('騎士（盾と特攻）', () => {
 });
 
 describe('盗賊（近接）', () => {
-  it('短剣で刺せる。盗賊は背後から刺すと2倍（DECISIONS 285）', () => {
+  /** 跳び掛かり（DECISIONS 287）：目の前の敵へ低く跳ぶ */
+  const pounce = (b: Battle) => {
+    b.apply({ type: 'weapon', weaponId: 'stab' });
+    b.apply({ type: 'aim', angle: 20 });
+    b.apply({ type: 'power', power: 60 });
+    const ok = b.apply({ type: 'fire' });
+    settle(b, 3);
+    return ok;
+  };
+  it('跳び掛かりで敵に当たる。盗賊は背中から当てると2倍（DECISIONS 287）', () => {
     const front = new Battle(setup('phantom'));
     myTurn(front);
-    place(front, 0, 600);
-    nextTo(front, 1, 0, 22);
+    nextTo(front, 1, 0, 70);
     front.tanks[0].facing = 1;
     front.tanks[1].facing = -1; // こちらを向いている
-    front.apply({ type: 'weapon', weaponId: 'stab' });
     const hp0 = front.tanks[1].hp;
-    expect(front.apply({ type: 'fire' })).toBe(true);
+    expect(pounce(front)).toBe(true);
     const dFront = hp0 - front.tanks[1].hp;
     expect(dFront).toBeGreaterThan(0);
 
     const back = new Battle(setup('phantom'));
     myTurn(back);
-    place(back, 0, 600);
-    nextTo(back, 1, 0, 22);
+    nextTo(back, 1, 0, 70);
     back.tanks[0].facing = 1;
     back.tanks[1].facing = 1; // 背を向けている
-    back.apply({ type: 'weapon', weaponId: 'stab' });
     const hb = back.tanks[1].hp;
-    back.apply({ type: 'fire' });
+    pounce(back);
     expect(TANKS.phantom.stabEffect).toEqual({ kind: 'backstab', mult: 2 });
     expect(Math.abs(hb - back.tanks[1].hp - dFront * 2)).toBeLessThanOrEqual(1);
     expect(back.eventLog.some((e) => e.type === 'slash' && e.backstabs === 1)).toBe(true);
   });
 
-  it('刺突は1手番に1回の一撃（連打できない）。手番は終わらず、次の手番でまた刺せる（DECISIONS 285）', () => {
+  it('跳び掛かりは1手番に1回。そのあとは攻撃できず、移動・隠れ身だけ。手番は終わらない（DECISIONS 287）', () => {
     const b = new Battle(setup('phantom'));
     myTurn(b);
-    place(b, 0, 600);
-    nextTo(b, 1, 0, 22);
-    b.apply({ type: 'weapon', weaponId: 'stab' });
-    let n = 0;
-    for (let k = 0; k < 12; k++) {
-      if (b.apply({ type: 'fire' })) n++;
-      settle(b, 0.3);
-    }
-    expect(n).toBe(1);
-    expect(b.activeId).toBe(0);
+    nextTo(b, 1, 0, 70);
+    b.tanks[0].facing = 1;
+    expect(pounce(b)).toBe(true);
     expect(b.tanks[0].stabUsed).toBe(true);
+    expect(pounce(b)).toBe(false);
+    // 飛び道具（スロウの罠）も使えない
+    b.apply({ type: 'weapon', weaponId: 'snare' });
+    expect(b.apply({ type: 'fire' })).toBe(false);
+    expect(b.activeId).toBe(0);
+    // 隠れ身は使える（押すだけ・手番は終わらない）
+    b.apply({ type: 'weapon', weaponId: 'ambush' });
+    expect(b.apply({ type: 'fire' })).toBe(true);
+    expect(b.tanks[0].hidden).toBeGreaterThan(0);
+    expect(b.activeId).toBe(0);
   });
 
-  it('AI：目の前の敵を刺す', () => {
+  it('隠れ身は押すだけで身を隠し、2手番に1回（DECISIONS 287）', () => {
     const b = new Battle(setup('phantom'));
     myTurn(b);
-    place(b, 0, 600);
-    nextTo(b, 1, 0, 22);
+    b.apply({ type: 'weapon', weaponId: 'ambush' });
+    expect(b.apply({ type: 'fire' })).toBe(true);
+    expect(b.tanks[0].hidden).toBeGreaterThan(0);
+    expect(b.eventLog.some((e) => e.type === 'hide' && e.unitId === 0 && !e.reveal)).toBe(true);
+    b.apply({ type: 'endTurn' });
+    settle(b, 1);
+    myTurn(b);
+    expect(b.turnCdLeft(b.tanks[0], 'ambush')).toBeGreaterThan(0);
+    b.apply({ type: 'endTurn' });
+    settle(b, 1);
+    myTurn(b);
+    b.apply({ type: 'endTurn' });
+    settle(b, 1);
+    myTurn(b);
+    expect(b.turnCdLeft(b.tanks[0], 'ambush')).toBe(0);
+  });
+
+  it('AI：届く敵には跳び掛かる。跳び掛かったあとは隠れ身', () => {
+    const b = new Battle(setup('phantom'));
+    myTurn(b);
+    nextTo(b, 1, 0, 70);
     const step = planSwordStep(b, 0, 'normal', new Rng(1));
-    expect(step.kind).toBe('slash');
-    if (step.kind === 'slash') expect(step.weaponId).toBe('stab');
+    expect(step.kind).toBe('leap');
+    if (step.kind === 'leap') expect(step.weaponId).toBe('stab');
+    b.tanks[0].stabUsed = true;
+    b.tanks[0].moveUsed = 99999; // もう歩けない（歩けるなら先に離れる）
+    const after = planSwordStep(b, 0, 'normal', new Rng(1));
+    expect(after).toEqual({ kind: 'guard', weaponId: 'ambush' });
   });
 
   it('古い保存データの忍者は盗賊として引き継ぐ', async () => {
@@ -293,30 +324,28 @@ describe('盗賊（近接）', () => {
   });
 });
 
-describe('hook strike AI (ピコ)', () => {
-  it('hooks next to a foe it cannot reach on foot, then strikes harder on arrival', async () => {
-    const { Battle } = await import('../src/core/battle');
-    const { planSwordStep } = await import('../src/ai/swordAi');
-    const { Rng } = await import('../src/core/rng');
-    let found = false;
-    for (let seed = 1; seed <= 12 && !found; seed++) {
-      const b = new Battle({ seed, stageId: 'canyon', mode: 'vsAi', units: [
-        { tankId: 'acrobat', team: 0, controller: 'ai', name: 'P' },
-        { tankId: 'goblin_archer', team: 1, controller: 'ai', name: 'E' },
+describe('フック強襲（ピコ）', () => {
+  it('フックで着いた直後の跳び掛かりは強い', () => {
+    const run = (ready: boolean) => {
+      const b = new Battle({ seed: 7, stageId: 'fortress', mode: 'practice', units: [
+        { tankId: 'acrobat', team: 0, controller: 'human', name: 'P' },
+        { tankId: 'orc_warrior', team: 1, controller: 'dummy', name: 'E' },
       ] });
-      while (b.phase !== 'aiming') b.step();
-      const me = b.tanks[0];
-      const foe = b.tanks[1];
-      // 敵を 120 先に置き直して、足元のまわりへフックが届く状況を作る
-      foe.x = me.x + 120 * me.facing;
-      foe.y = b.terrain.firstSolidBelow(Math.round(foe.x), 0);
-      if (b.activeId !== 0) continue;
-      const step = planSwordStep(b, 0, 'hard', new Rng(1));
-      if (step.kind !== 'hook') continue;
-      found = true;
-      expect(b.apply({ type: 'hook', x: step.x, y: step.y })).toBe(true);
-      expect(me.hookStrikeReady).toBe(true);
-    }
-    expect(found).toBe(true);
+      myTurn(b);
+      nextTo(b, 1, 0, 70);
+      b.tanks[0].facing = 1;
+      b.tanks[1].facing = -1;
+      b.tanks[0].hookStrikeReady = ready;
+      const hp0 = b.tanks[1].hp;
+      b.apply({ type: 'weapon', weaponId: 'stab' });
+      b.apply({ type: 'aim', angle: 20 });
+      b.apply({ type: 'power', power: 60 });
+      b.apply({ type: 'fire' });
+      settle(b, 3);
+      return hp0 - b.tanks[1].hp;
+    };
+    const plain = run(false);
+    expect(plain).toBeGreaterThan(0);
+    expect(run(true) / plain).toBeCloseTo(TANKS.acrobat.hookStrike!, 1);
   });
 });

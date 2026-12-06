@@ -966,8 +966,8 @@ export class HudScene extends Phaser.Scene {
         size: 18,
         // アイコン付きは文字の場所が狭いので短く
         sub: weaponIcon(b.defOf(t), wid)
-          ? w.guard ? (this.bs.realtime && isHoldGuard(w) ? '押している間守る' : '守る') : w.melee || w.leap ? `スタミナ${w.melee?.stamina ?? w.leap?.stamina}` : cdText
-          : w.guard ? (this.bs.realtime ? (w.decoy ? '分身を残す' : w.revive ? '仲間を起こす' : '押している間守る') : '次の手番まで守る') : w.melee || w.leap ? `スタミナ ${w.melee?.stamina ?? w.leap?.stamina}` : cdText,
+          ? w.hideSelf ? '身を隠す' : w.decoy && !this.bs.realtime ? '分身を残す' : w.guard ? (this.bs.realtime && isHoldGuard(w) ? '押している間守る' : '守る') : w.melee || w.leap ? `スタミナ${w.melee?.stamina ?? w.leap?.stamina}` : cdText
+          : w.hideSelf ? '身を隠す' : w.guard ? (this.bs.realtime ? (w.decoy ? '分身を残す' : w.revive ? '仲間を起こす' : '押している間守る') : '次の手番まで守る') : w.melee || w.leap ? `スタミナ ${w.melee?.stamina ?? w.leap?.stamina}` : cdText,
         accent: w.fx.color,
         icon: weaponIcon(b.defOf(t), wid),
         bare: true,
@@ -1084,6 +1084,8 @@ export class HudScene extends Phaser.Scene {
     const w = WEAPONS[wid];
     // 押している間の構えは、押した瞬間・離した瞬間に扱う
     if (this.bs.realtime && isHoldGuard(w)) return;
+    // 跳び掛かったあとは攻撃できない（DECISIONS 287）
+    if (a && !this.bs.realtime && a.stabUsed && !(w.hideSelf || w.decoy)) return this.flash('跳び掛かったあとは、移動・隠れ身・影分身だけ');
     const noAim = !!(w.guard || w.melee || w.instant || w.cast);
     if (a && noAim && a.weaponId === wid) {
       // 押すだけのわざで、今は使えないもの（砲台が無い・直前に動いた仲間がいない）

@@ -41,7 +41,7 @@ export interface WarheadDef {
   cleanse?: boolean;
   /** 爆薬樽：着弾点に樽を置く（爆発しない）。後で爆風に巻き込まれると、この弾頭で大爆発する */
   keg?: WarheadDef;
-  /** からくりの使い魔（砲台）：落ちた所に使い魔を置く（爆発しない）。turns 回、置いた本人の手番の始めに近くの敵を撃つ */
+  /** からくりの使い魔（砲台）：落ちた所に使い魔を置く（爆発しない）。turns 回、誰の手番でも手番の終わりに近くの敵を撃つ（残りは置いた本人の手番で減る） */
   turret?: { hp: number; turns: number; damage: number; range: number; kind?: TurretKind };
   /** 時の砂：半径内の仲間の次の手番を haste 早め、敵を slow 遅らせる */
   timeWarp?: { radius: number; haste: number; slow: number };
@@ -119,7 +119,11 @@ export interface WeaponDef {
   /** 空爆：着弾点（信号弾）の上空から爆弾を投下する */
   airstrike?: { bombs: number; spacing: number; bomb: WarheadDef };
   /** 跳躍（剣士）：弾の代わりに自分が飛ぶ。強さ100で初速 speed px/s、スタミナ stamina を使う */
-  leap?: { speed: number; stamina: number; cooldown: number; damage?: number; hide?: boolean; landCrater?: number; ward?: number };
+  leap?: { speed: number; stamina: number; cooldown: number; damage?: number; hide?: boolean; landCrater?: number; ward?: number; once?: boolean; backstab?: number };
+  /** 隠れ身（押すだけ）：次の自分の手番まで攻撃を受けない（攻撃すると姿を現す）。手番は終わらない */
+  hideSelf?: boolean;
+  /** 隠れ身の進化：隠れると歩ける距離が全部戻る */
+  hideRefund?: boolean;
   /** 影分身：構えと同じく弾を撃たず、次に受ける攻撃を1回だけ分身が引き受ける */
   decoy?: boolean;
   /** 大砲の反動：撃つと自分が後ろへ跳ねる（横の速さ） */
@@ -479,17 +483,17 @@ const SWORD: Record<'leap' | 'slash' | 'stab' | 'guard', WeaponDef> = {
   },
   stab: {
     id: 'stab',
-    name: '刺突',
-    short: 'STAB',
-    description: '短剣で目の前の敵を刺す。1手番に1回の重い一撃（DECISIONS 285）。背後から刺すと1.5倍のダメージ。キャラごとに追加の効果がある。',
-    delayKey: 'normalShot',
+    name: '跳び掛かり',
+    short: 'POUNCE',
+    description: '自分を飛ばして敵に跳び掛かる（1手番に1回の一撃。DECISIONS 287）。飛ぶ途中で触れた敵にダメージ。背中から当てると1.5倍。キャラごとに追加の効果がある。跳び掛かったあとは、その手番は移動・隠れ身・影分身だけ。',
+    delayKey: 'bounceShot',
     behavior: 'standard',
     muzzleSpeed: 0,
     mass: 1,
     gravityScale: 1,
     windFactor: 0,
     warhead: NO_WARHEAD,
-    melee: { damage: 200, reach: 32, stamina: 25, cooldown: 1.4, backstab: 1.5, once: true },
+    leap: { speed: 440, stamina: 30, cooldown: 1.4, damage: 200, once: true, backstab: 1.5 },
     fx: { color: 0xff8080, trailColor: 0xffffff, explosionScale: 0, shake: 3 },
   },
 };
@@ -542,17 +546,19 @@ const CLASS_KIT: Record<'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy
   },
   ambush: {
     id: 'ambush',
-    name: '闇討ち',
-    short: 'AMBUSH',
-    description: '特攻と同じく自分を飛ばして体当たりする。着地すると身を隠し、次の自分の手番まで攻撃を受けない（攻撃すると姿を現す）。1手番に1回。',
-    delayKey: 'bounceShot',
+    name: '隠れ身',
+    short: 'HIDE',
+    description: '狙わずに押すだけ。その場で身を隠し、次の自分の手番まで攻撃を受けない（攻撃すると姿を現す）。手番は終わらない。2手番に1回（DECISIONS 287）。',
+    delayKey: 'moveOnly',
     behavior: 'standard',
     muzzleSpeed: 0,
     mass: 1,
     gravityScale: 1,
     windFactor: 0,
     warhead: NO_WARHEAD,
-    leap: { speed: 460, stamina: 60, cooldown: 7, damage: 200, hide: true },
+    guard: { mult: 1, cooldown: 8, seconds: 6 },
+    hideSelf: true,
+    cooldownTurns: 2,
     fx: { color: 0x9a70d0, trailColor: 0x4a2a70, explosionScale: 0, shake: 2 },
   },
   holy: {
@@ -633,10 +639,11 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   },
   decoy: {
     id: 'decoy', name: '影分身', short: 'DECOY',
-    description: '今いる場所に影の分身を残す。次に受ける攻撃を1回だけ分身が引き受けて消える。手番は終わらない。',
+    description: '狙わずに押すだけ。今いる場所に影の分身を残す。次に受ける攻撃を1回だけ分身が引き受けて消える。手番は終わらない。2手番に1回（DECISIONS 287）。',
     delayKey: 'moveOnly', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
     warhead: NO_WARHEAD,
-    guard: { mult: 1, cooldown: 0.5, seconds: 6 },
+    cooldownTurns: 2,
+    guard: { mult: 1, cooldown: 8, seconds: 6 },
     decoy: true,
     fx: { color: 0xa060e0, trailColor: 0x6030a0, explosionScale: 0, shake: 0 },
   },
@@ -847,7 +854,7 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
   // ── からくり系（DECISIONS 264）：使い魔は「からくり」。誰の使い魔でも、ネジの整備・マリオネッタの大一斉射撃が効く ──
   tin_soldier: {
     id: 'tin_soldier', name: 'ぜんまい兵', short: 'SOLDIER',
-    description: '落ちた所に小さなぜんまい兵を置く。毎ターン置ける。置いたその場で1発、そのあと自分の手番3回のあいだ、誰の手番でも手番の始めに近くの敵（360以内）へ撃つ（55）。HP 420。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
+    description: '落ちた所に小さなぜんまい兵を置く。毎ターン置ける。置いたその手番の終わりから、自分の手番3回が終わるまで、誰の手番でも手番の終わりに近くの敵（360以内）へ撃つ（55）。HP 420。敵は使い魔を優先して狙う。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
     warhead: { ...NO_WARHEAD, turret: { hp: 420, turns: 3, damage: 55, range: 360, kind: 'soldier' } },
     cooldownTurns: 0,
@@ -862,10 +869,10 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
   },
   puppet_knight: {
     id: 'puppet_knight', name: 'からくり騎士', short: 'KNIGHT',
-    description: '落ちた所に大きなからくり騎士を置く。置いたその場で1発、そのあと自分の手番3回のあいだ、誰の手番でも手番の始めに近くの敵（600以内）へ撃つ（100）。HP 600。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
+    description: '落ちた所に大きなからくり騎士を置く。置いたその手番の終わりから、自分の手番3回が終わるまで、誰の手番でも手番の終わりに近くの敵（600以内）へ撃つ（100）。HP 600。毎ターン置ける。敵は使い魔を優先して狙う。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
     warhead: { ...NO_WARHEAD, turret: { hp: 600, turns: 3, damage: 100, range: 600, kind: 'knight' } },
-    cooldownTurns: 1,
+    cooldownTurns: 0,
     fx: { color: 0xc0a0ff, trailColor: 0xe0d0ff, explosionScale: 0, shake: 2 },
   },
   grand_finale: {
@@ -877,7 +884,7 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
   },
   puppet_turret: {
     id: 'puppet_turret', name: 'からくりの使い魔', short: 'TURRET',
-    description: '落ちた所にからくりの使い魔を置く。毎ターン置ける。使い魔は置いたその場で1発、そのあと自分の手番3回のあいだ、誰の手番でも手番の始めに、いちばん近い敵（520以内）へ山なりに撃つ（75）。HP 480で、敵の爆風で壊れる。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
+    description: '落ちた所にからくりの使い魔を置く。毎ターン置ける。使い魔は置いたその手番の終わりから、自分の手番3回が終わるまで、誰の手番でも手番の終わりに、いちばん近い敵（520以内）へ山なりに撃つ（75）。HP 480で、敵の爆風で壊れる。敵は使い魔を優先して狙う。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
     warhead: { ...NO_WARHEAD, turret: { hp: 480, turns: 3, damage: 75, range: 520 } },
     cooldownTurns: 0,

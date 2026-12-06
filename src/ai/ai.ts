@@ -1,6 +1,6 @@
 import { simulateShot, spawnShot } from '../combat/shot';
 import type { TracedImpact } from '../combat/shot';
-import { barrelGeometry, hitboxOf } from '../core/battle';
+import { barrelGeometry, hitboxOf, TURRET } from '../core/battle';
 import type { Battle } from '../core/battle';
 import type { Rng } from '../core/rng';
 import type { Difficulty, TankState } from '../core/types';
@@ -351,6 +351,22 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
     }
     for (const ct of battle.chainTargets(shooter, im.x, im.y, im.warhead, tanks)) dmgByTank.set(ct.id, (dmgByTank.get(ct.id) ?? 0) + battle.chainDamage(shooter, ct, im.warhead));
   }
+  // 使い魔の挑発（DECISIONS 288）：敵の使い魔は爆風で壊れる。敵のAIは使い魔を優先して狙う（味方を守る盾役）
+  let tauntValue = 0;
+  if (battle.turrets.length) {
+    for (const q of battle.turrets) {
+      if (q.team === shooter.team) continue;
+      let hp = q.hp;
+      for (const im of impacts) {
+        if (im.kind === 'out' || !(im.warhead.blastRadius > 0 && im.warhead.damage > 0)) continue;
+        if (Math.hypot(q.x - im.x, q.y - 8 - im.y) > im.warhead.blastRadius + 12) continue;
+        const d = Math.min(hp, im.warhead.damage);
+        hp -= d;
+        tauntValue += d * TURRET.taunt;
+      }
+      if (hp <= 0) tauntValue += TURRET.tauntKill;
+    }
+  }
   // 運命のサイコロ：目の倍率の期待値は 1.5 倍
   const diceMult = weapon?.dice ? 1.5 : 1;
   for (const [id, d0] of dmgByTank) {
@@ -393,7 +409,7 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       }
     }
   }
-  return { score: enemyDmg + killBonus + support + statusValue + blinkValue - selfDmg * 1.6, expectedDamage: enemyDmg, selfDamage: selfDmg, impacts };
+  return { score: enemyDmg + killBonus + support + statusValue + blinkValue + tauntValue - selfDmg * 1.6, expectedDamage: enemyDmg + tauntValue * 0.5, selfDamage: selfDmg, impacts };
 }
 
 /** 着弾後に敵が奈落へ落ちるか（地形を複製して実際に削り、落下をシミュレーション） */

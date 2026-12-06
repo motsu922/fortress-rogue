@@ -63,7 +63,7 @@ export function barrelGeometry(t: TankState, def: TankDef = TANKS[t.defId]) {
 
 /** 出撃に適した列か：地面があり、周囲が平坦で、近くに奈落（地面の無い列）が無い */
 /** リアルタイムで「押している間だけ続く」構え（盾・反撃の構え。分身・復活の祈りは押した瞬間に効く） */
-export const isHoldGuard = (w: WeaponDef): boolean => !!w.guard && !w.decoy && !w.revive;
+export const isHoldGuard = (w: WeaponDef): boolean => !!w.guard && !w.decoy && !w.revive && !w.hideSelf;
 
 function goodSpawn(terrain: Terrain, x: number): boolean {
   if (x < 30 || x > terrain.width - 30) return false;
@@ -135,7 +135,8 @@ export function applyLevel<T extends { maxHp: number; firepower: number }>(def: 
 }
 export const SKILL_STEP = 0.08;
 /** アネモネの使い魔（からくり砲台）：スキルLv 1段ごとの伸び（攻撃・HP）と、置ける数（覚醒すると2体） */
-export const TURRET = { lvDamage: 0.15, lvHp: 0.2, max: 1, maxAwakened: 2 };
+/** taunt：敵のAIが使い魔を狙う重み（使い魔に与えるダメージ×taunt＋壊せば tauntKill。DECISIONS 288） */
+export const TURRET = { lvDamage: 0.15, lvHp: 0.2, max: 1, maxAwakened: 2, taunt: 1.6, tauntKill: 350 };
 /** 月夜の威力の倍率（仲間の弾すべて・連鎖が乗った弾） */
 export const NIGHT = { all: 1.15, linked: 1.4 };
 /**
@@ -607,6 +608,8 @@ export class Battle {
           break;
         }
         if (this.turnCdLeft(t, w.id) > 0) return false;
+        // 跳び掛かったあとは攻撃できない（DECISIONS 287）
+        if (t.stabUsed) return false;
         // 押すだけの固有スキル：狙わずにその場で発動して手番を終える
         if (w.instant || w.cast) {
           if (w.cast && !this.castSkill(t, w)) return false;
@@ -622,6 +625,11 @@ export class Battle {
           break;
         }
         if (!t.grounded) return false;
+        // 隠れている間に攻撃すると姿を現す
+        if ((t.hidden ?? 0) > 0) {
+          t.hidden = 0;
+          this.emit({ type: 'hide', tick: this.tick, unitId: t.id, x: t.x, y: t.y, reveal: true });
+        }
         // 仲間投げ：すぐそばに仲間がいなければ使えない
         if (w.carry && !this.carryTarget(t)) return false;
         this.fire(t);
@@ -830,8 +838,10 @@ export class Battle {
     if (!this.realtime && this.cooldownLeft(t, w.id) > 0) return false;
     // 隠れ身は1手番に1回（ターン制）
     if (!this.realtime && w.leap?.hide && t.hiddenUsed) return false;
-    // 刺突は1手番に1回の一撃（ターン制。DECISIONS 285）
-    if (!this.realtime && w.melee?.once && t.stabUsed) return false;
+    // 跳び掛かり（盗賊）は1手番に1回の一撃。跳び掛かったあとは攻撃できない（移動・隠れ身・影分身だけ。DECISIONS 287）
+    if (!this.realtime && t.stabUsed && !(w.guard && (w.decoy || w.hideSelf))) return false;
+    // 隠れ身・影分身などクールダウンのあるわざ（ターン制。DECISIONS 287）
+    if (!this.realtime && this.turnCdLeft(t, w.id) > 0) return false;
     if (w.leap && (!t.grounded || t.hook)) return false;
     // 隠れている間に攻撃すると姿を現す（構えは攻撃ではない）
     if (!w.guard && (t.hidden ?? 0) > 0) {
@@ -839,7 +849,9 @@ export class Battle {
       this.emit({ type: 'hide', tick: this.tick, unitId: t.id, x: t.x, y: t.y, reveal: true });
     }
     if (w.leap?.hide) t.hiddenUsed = true;
+    if (!this.realtime && w.cooldownTurns) t.turnCd = { ...t.turnCd, [w.id]: w.cooldownTurns + 1 };
     if (w.leap) {
+      if (w.leap.once) t.stabUsed = true;
       t.stamina = (t.stamina ?? 0) - cost;
       if (this.realtime) t.moveDir = 0;
       else this.moveInput = 0;
@@ -862,6 +874,12 @@ export class Battle {
       fallen.nextTime = Math.max(fallen.nextTime, t.nextTime) + 40;
       dropToGround(fallen, this.terrain);
       this.emit({ type: 'revive', tick: this.tick, unitId: fallen.id, sourceId: t.id, hp: fallen.hp, x: fallen.x, y: fallen.y });
+    } else if (w.hideSelf) {
+      // 隠れ身：その場で身を隠す（次の自分の手番まで攻撃を受けない。攻撃すると姿を現す）
+      t.hidden = this.realtime ? REALTIME_HIDE_SECONDS : 1;
+      if (this.realtime) t.moveDir = 0;
+      else if (w.hideRefund) t.moveUsed = 0;
+      this.emit({ type: 'hide', tick: this.tick, unitId: t.id, x: t.x, y: t.y });
     } else if (w.decoy) {
       // 影分身：次の一撃を分身が引き受ける
       t.decoy = true;
@@ -983,7 +1001,20 @@ export class Battle {
       if (!overlapX || !overlapY) continue;
       t.charging.push(o.id);
       if (this.dodgeByDecoy(t, o)) continue;
-      const damage = Math.max(1, Math.round((w.leap!.damage ?? 0) * this.firepowerOf(t) * od.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id) * this.markMult(t, o) * this.incomingMult(t, o)));
+      // 跳び掛かり（盗賊。DECISIONS 287）：背中から当てると倍率・フック強襲の上乗せ・キャラごとの追加効果
+      const pounce = !!w.leap!.once;
+      const behind = pounce && o.facing === t.facing && (o.x - t.x) * t.facing >= 0;
+      const fx = pounce ? def.stabEffect : undefined;
+      const backMult = behind ? (fx?.kind === 'backstab' ? fx.mult : w.leap!.backstab ?? 1) : 1;
+      const strike = pounce && t.hookStrikeReady ? def.hookStrike ?? 1 : 1;
+      let damage = Math.max(1, Math.round((w.leap!.damage ?? 0) * backMult * strike * this.firepowerOf(t) * od.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id) * this.markMult(t, o) * this.incomingMult(t, o)));
+      // 暗殺：弱った敵を背後から一撃
+      if (behind && def.assassinate && !od.boss && o.hp <= o.maxHp * def.assassinate) damage = o.hp;
+      if (pounce) {
+        t.hookStrikeReady = false;
+        // 刺して離れる：当たると移動力が戻る（ターン制）
+        if (def.hitRefundMove && !this.realtime && !this.actionHitEnemy) t.moveUsed = Math.max(0, t.moveUsed - def.hitRefundMove);
+      }
       this.consumeOnHit(t, o);
       o.hp = Math.max(0, o.hp - damage);
       o.stats.damageTaken += damage;
@@ -997,7 +1028,8 @@ export class Battle {
       t.vx = -t.facing * CHARGE_RECOIL;
       if (t.vy < 0) t.vy = 0;
       this.emit({ type: 'damage', tick: this.tick, unitId: o.id, sourceId: t.id, amount: damage, hitType: 'direct', x: o.x, y: o.y - od.hitbox.h / 2, hpAfter: o.hp });
-      this.emit({ type: 'slash', tick: this.tick, unitId: t.id, weaponId: w.id, x: t.x, y: t.y, facing: t.facing, hits: 1, backstabs: 0, stamina: t.stamina ?? 0 });
+      this.emit({ type: 'slash', tick: this.tick, unitId: t.id, weaponId: w.id, x: t.x, y: t.y, facing: t.facing, hits: 1, backstabs: behind ? 1 : 0, stamina: t.stamina ?? 0 });
+      if (fx && o.hp > 0) this.stabEffect(t, o, fx);
       // 烈火の突撃：特攻が当たった敵を炎上
       const burn = def.burnOnLeap;
       if (burn && o.hp > 0) {
@@ -2000,7 +2032,8 @@ export class Battle {
     this.turrets.push(tur);
     this.emit({ type: 'turret', tick: this.tick, id: tur.id, ownerId: owner.id, x: tur.x, y: tur.y, state: 'placed', hp: tur.hp, maxHp: tur.maxHp, kind: tur.kind });
     // 置いたその場で1発撃つ（置く手番がむだにならないように。DECISIONS 266）
-    this.turretShoot(tur, this.realtime ? REALTIME.PULSE_SHARE : 1);
+    // リアルタイムは置いた瞬間に1発。ターン制は手番の終わりから撃つ（DECISIONS 288）
+    if (this.realtime) this.turretShoot(tur, REALTIME.PULSE_SHARE);
   }
 
   private removeTurrets(pred: (q: Battle['turrets'][number]) => boolean): void {
@@ -2319,6 +2352,7 @@ export class Battle {
       if (this.actionFired && t.buff && --t.buff.actions <= 0) t.buff = undefined;
       t.lastActSeq = ++this.actSeq;
       this.emit({ type: 'turnEnd', tick: this.tick, unitId: t.id, delay, nextTime: t.nextTime, fired: this.actionFired });
+      this.turretsAtTurnEnd(t);
     }
     if (this.checkEnd()) return;
     if (this.atb) {
@@ -2430,6 +2464,20 @@ export class Battle {
   }
 
   /** 手番の開始時（リアルタイムでは一定間隔）に働く効果：毒・祈り（回復）・号令 */
+  /**
+   * からくりの使い魔（ターン制）：誰の手番でも、手番の終わりに撃つ。置いたその手番の終わりから撃ち始める（DECISIONS 288）。
+   * 残りは置いた本人の手番の終わりで減らす。
+   */
+  private turretsAtTurnEnd(t: TankState): void {
+    if (this.realtime || !this.turrets.length) return;
+    for (const q of [...this.turrets]) {
+      if (!this.turrets.includes(q)) continue;
+      if (this.tanks[q.ownerId]?.alive) this.turretShoot(q);
+      if (q.ownerId === t.id) q.turnsLeft--;
+    }
+    this.removeTurrets((r) => r.turnsLeft <= 0 || !this.tanks[r.ownerId]?.alive);
+  }
+
   private pulseEffects(t: TankState): void {
     // リアルタイム：「手番ごと」に変わる特性は一定の間隔で（月が満ちる・撃たずにいると魔力が溜まる）
     if (this.realtime) {
@@ -2466,14 +2514,12 @@ export class Battle {
       for (const b of this.turretBoosts) if (b.ownerId === t.id) b.turnsLeft--;
       this.turretBoosts = this.turretBoosts.filter((b) => b.turnsLeft > 0);
     }
-    // からくりの使い魔：誰の手番でも、手番の始めに撃つ（DECISIONS 284）。残りは置いた本人の手番で減らす
-    if (this.turrets.length) {
+    // からくりの使い魔（リアルタイム）：手番が無いので、置いた本人の脈でだけ（そのぶん強く）撃つ。ターン制は手番の終わりに（turretsAtTurnEnd）
+    if (this.realtime && this.turrets.length) {
       for (const q of [...this.turrets]) {
-        if (!this.turrets.includes(q)) continue;
-        // リアルタイムは手番が無く、全員が一定の間隔で脈打つので、置いた本人の脈でだけ（そのぶん強く）撃つ
-        if (this.realtime && q.ownerId !== t.id) continue;
-        this.turretShoot(q, this.realtime ? REALTIME.PULSE_SHARE : 1);
-        if (q.ownerId === t.id) q.turnsLeft--;
+        if (!this.turrets.includes(q) || q.ownerId !== t.id) continue;
+        this.turretShoot(q, REALTIME.PULSE_SHARE);
+        q.turnsLeft--;
       }
       this.removeTurrets((r) => r.turnsLeft <= 0 || !this.tanks[r.ownerId]?.alive);
     }

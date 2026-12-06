@@ -53,6 +53,18 @@ function turnOf(b: Battle, t: TankState) {
   I(b).startTurn(false);
 }
 
+/** 跳び掛かり（DECISIONS 287）：敵を目の前（70）に置いて低く跳び掛かる */
+function pounceAt(b: Battle, me: TankState, foe: TankState) {
+  foe.x = me.x + 70 * me.facing;
+  foe.y = me.y;
+  foe.grounded = true;
+  b.apply({ type: 'weapon', weaponId: 'stab' });
+  b.apply({ type: 'aim', angle: 20 });
+  b.apply({ type: 'power', power: 60 });
+  b.apply({ type: 'fire' });
+  for (let i = 0; i < 180; i++) b.step();
+}
+
 describe('キャラ固有スキル', () => {
   it('名前は個人名、二つ名は epithet。移籍した3体の職業', () => {
     expect(TANKS.abyss_knight.name).toBe('ヴァルゼス');
@@ -158,41 +170,35 @@ describe('キャラ固有スキル', () => {
     expect(b.env().tanks[0].pierceMaxAdd).toBe(2);
   });
 
-  it('ミャオ：刺突（一撃）が当たった敵にスロウ（DECISIONS 285）', () => {
+  it('ミャオ：跳び掛かり（一撃）が当たった敵にスロウ（DECISIONS 287）', () => {
     const b = new Battle(setup(['cat_blades'], ['orc_warrior']));
     const [me, foe] = b.tanks;
-    place(b, 0, 400); place(b, 1, 412);
     me.facing = 1; foe.facing = -1;
     turnOf(b, me);
-    b.apply({ type: 'weapon', weaponId: 'stab' });
-    b.apply({ type: 'fire' });
+    pounceAt(b, me, foe);
     expect(b.eventLog.filter((e) => e.type === 'damage' && e.unitId === foe.id)).toHaveLength(1);
     expect(foe.slow?.rate ?? 0).toBeGreaterThan(0);
   });
 
-  it('シェイド：刺突が当たった敵に毒（DECISIONS 285）', () => {
+  it('シェイド：跳び掛かりが当たった敵に毒（DECISIONS 287）', () => {
     const b = new Battle(setup(['shadow_assassin'], ['orc_warrior']));
     const [me, foe] = b.tanks;
-    place(b, 0, 400); place(b, 1, 412);
     me.facing = 1; foe.facing = -1;
     turnOf(b, me);
-    b.apply({ type: 'weapon', weaponId: 'stab' });
-    b.apply({ type: 'fire' });
+    pounceAt(b, me, foe);
     expect(foe.poison?.turns).toBe(3);
   });
 
-  it('ピコ：刺突が当たった敵に弱点の印（DECISIONS 285）', () => {
+  it('ピコ：跳び掛かりが当たった敵に弱点の印（DECISIONS 287）', () => {
     const b = new Battle(setup(['acrobat'], ['orc_warrior']));
     const [me, foe] = b.tanks;
-    place(b, 0, 400); place(b, 1, 412);
     me.facing = 1; foe.facing = -1;
     turnOf(b, me);
-    b.apply({ type: 'weapon', weaponId: 'stab' });
-    b.apply({ type: 'fire' });
+    pounceAt(b, me, foe);
     expect(foe.mark?.sourceId).toBe(me.id);
   });
 
-  it('シェイド：影分身は敵の一撃を1回だけ無効に／弱った敵を背後から刺すと一撃', () => {
+  it('シェイド：影分身は敵の一撃を1回だけ無効に／弱った敵に背中から跳び掛かると一撃', () => {
     const b = new Battle(setup(['shadow_assassin'], ['orc_warrior']));
     const [me, foe] = b.tanks;
     me.decoy = true;
@@ -201,26 +207,23 @@ describe('キャラ固有スキル', () => {
     expect(me.hp).toBe(hp);
     expect(me.decoy).toBe(false);
     // 暗殺
-    place(b, 0, 400); place(b, 1, 412);
     me.facing = 1; foe.facing = 1; // 敵は背を向けている
     foe.hp = Math.floor(foe.maxHp * 0.25);
     turnOf(b, me);
-    b.apply({ type: 'weapon', weaponId: 'stab' });
-    b.apply({ type: 'fire' });
+    pounceAt(b, me, foe);
     expect(foe.alive).toBe(false);
   });
 
-  it('ルージュ：刺突（一撃）が当たった敵を吹き飛ばす（DECISIONS 285）', () => {
+  it('ルージュ：跳び掛かり（一撃）が当たった敵を吹き飛ばす（DECISIONS 287）', () => {
     const b = new Battle(setup(['hood_sword'], ['orc_warrior']));
     const [me, foe] = b.tanks;
-    place(b, 0, 400); place(b, 1, 412);
     me.facing = 1; foe.facing = -1;
     turnOf(b, me);
-    b.apply({ type: 'weapon', weaponId: 'stab' });
-    b.apply({ type: 'fire' });
+    const fx0 = me.x + 70;
+    pounceAt(b, me, foe);
     expect(b.eventLog.some((e) => e.type === 'damage' && e.unitId === foe.id)).toBe(true);
     for (let i = 0; i < 240; i++) b.step();
-    expect(foe.x).toBeGreaterThan(430);
+    expect(foe.x).toBeGreaterThan(fx0 + 15);
   });
 
   it('サクヤ：桜吹雪の祝福で毒・移動封じ・眠りを祓う', () => {

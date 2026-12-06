@@ -23,7 +23,7 @@ function place(b: Battle, id: number, x: number) {
   t.y = b.terrain.firstSolidBelow(x, 0);
   t.grounded = true;
 }
-type Internal = { resolveImpact: (p: object, c: object) => void; startTurn: (f: boolean) => void; activeId: number };
+type Internal = { resolveImpact: (p: object, c: object) => void; startTurn: (f: boolean) => void; finishAction: () => void; activeId: number };
 const I = (b: Battle) => b as unknown as Internal;
 function detonate(b: Battle, ownerId: number, weapon: WeaponId, x: number, y: number) {
   I(b).resolveImpact({ id: 999, ownerId, weaponId: weapon, generation: 0, x, y, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: WEAPONS[weapon].warhead, alive: true }, { kind: 'terrain', x, y, prevX: x, prevY: y - 1 });
@@ -32,6 +32,11 @@ function turnOf(b: Battle, t: TankState) {
   for (const o of b.tanks) o.nextTime = o.id === t.id ? -1000 : 10_000;
   I(b).activeId = -1;
   I(b).startTurn(false);
+}
+/** t の手番を終える（使い魔は手番の終わりに撃つ。DECISIONS 288） */
+function endOf(b: Battle, t: TankState) {
+  I(b).activeId = t.id;
+  I(b).finishAction();
 }
 const ground = (b: Battle, x: number) => b.terrain.firstSolidBelow(x, 0);
 /** 敵を置き、砲台から見通せる（地形にさえぎられない）所を探す。戻り値は砲台を置く x */
@@ -51,7 +56,7 @@ describe('アネモネ：からくり砲台', () => {
     expect(TANKS.anemone.weapons).toEqual(['puppet_turret', 'puppet_guard']);
   });
 
-  it('使い魔は誰の手番でも、手番の始めに撃つ。残りは置いた本人の手番でだけ減る（DECISIONS 284）', () => {
+  it('使い魔は誰の手番でも、手番の終わりに撃つ。残りは置いた本人の手番でだけ減る（DECISIONS 284・288）', () => {
     const b = new Battle(setup(['anemone', 'storm'], ['orc_warrior']));
     place(b, 0, 200);
     place(b, 1, 150);
@@ -60,17 +65,17 @@ describe('アネモネ：からくり砲台', () => {
     detonate(b, me.id, 'puppet_turret', x, ground(b, x));
     const shots = () => b.eventLog.filter((e) => e.type === 'turret' && e.state === 'shot').length;
     const n0 = shots();
-    turnOf(b, mate);
+    endOf(b, mate);
     expect(shots()).toBe(n0 + 1);
-    turnOf(b, foe);
+    endOf(b, foe);
     expect(shots()).toBe(n0 + 2);
     expect(b.turrets[0].turnsLeft).toBe(3);
-    turnOf(b, me);
+    endOf(b, me);
     expect(shots()).toBe(n0 + 3);
     expect(b.turrets[0].turnsLeft).toBe(2);
   });
 
-  it('着いた所に砲台を置き、置いた本人の手番の始めに近くの敵を撃つ。3ターンで消える', () => {
+  it('着いた所に砲台を置き、置いたその手番の終わりから近くの敵を撃つ。本人の手番3回で消える', () => {
     const b = new Battle(setup(['anemone'], ['orc_warrior']));
     place(b, 0, 200);
     const [me, foe] = b.tanks;
@@ -79,11 +84,11 @@ describe('アネモネ：からくり砲台', () => {
     expect(b.turrets).toHaveLength(1);
     expect(b.eventLog.some((e) => e.type === 'turret' && e.state === 'placed')).toBe(true);
     const hp0 = foe.hp;
-    turnOf(b, me);
+    endOf(b, me);
     expect(foe.hp).toBeLessThan(hp0);
     expect(b.turrets[0].turnsLeft).toBe(2);
-    turnOf(b, me);
-    turnOf(b, me);
+    endOf(b, me);
+    endOf(b, me);
     expect(b.turrets).toHaveLength(0);
     expect(b.eventLog.some((e) => e.type === 'turret' && e.state === 'gone')).toBe(true);
   });
@@ -95,7 +100,7 @@ describe('アネモネ：からくり砲台', () => {
     const [me, foe] = b.tanks;
     detonate(b, me.id, 'puppet_turret', 300, ground(b, 300));
     const hp0 = foe.hp;
-    turnOf(b, me);
+    endOf(b, me);
     expect(foe.hp).toBe(hp0);
     place(b, 1, 380);
     foe.hidden = 1;
@@ -144,8 +149,8 @@ describe('アネモネ：からくり砲台', () => {
   });
 });
 
-describe('使い魔は置いたその場で1発撃つ（DECISIONS 266）', () => {
-  it('砲台・ぜんまい兵・騎士とも、置いた瞬間に近くの敵へ1発', () => {
+describe('使い魔は置いたその手番の終わりから撃つ（DECISIONS 288）', () => {
+  it('砲台・ぜんまい兵・騎士とも、置いた瞬間は撃たず、その手番の終わりに近くの敵へ1発', () => {
     for (const [who, w] of [['anemone', 'puppet_turret'], ['clock_tinker', 'tin_soldier'], ['marionetta', 'puppet_knight']] as const) {
       const b = new Battle(setup([who], ['orc_warrior']));
       place(b, 0, 200);
@@ -153,6 +158,8 @@ describe('使い魔は置いたその場で1発撃つ（DECISIONS 266）', () =>
       const x = openSpot(b, foe.id);
       const hp0 = foe.hp;
       detonate(b, 0, w, x, ground(b, x));
+      expect(b.eventLog.filter((e) => e.type === 'turret' && e.state === 'shot')).toHaveLength(0);
+      endOf(b, b.tanks[0]);
       expect(b.eventLog.filter((e) => e.type === 'turret' && e.state === 'shot')).toHaveLength(1);
       expect(foe.hp).toBeLessThan(hp0);
     }
@@ -214,7 +221,7 @@ describe('からくり系：ネジ（R）とマリオネッタ（SSR）。DECISI
       const x = openSpot(b, foe.id);
       detonate(b, 0, 'puppet_turret', x, ground(b, x));
       const hp0 = foe.hp;
-      turnOf(b, b.tanks[0]);
+      endOf(b, b.tanks[0]);
       return { dmg: hp0 - foe.hp, b };
     };
     const base = hit(false).dmg;
@@ -309,5 +316,40 @@ describe('ハルモニア：アンコール', () => {
     archer.cooldowns = { normal: 3, split: 5 };
     expect(b.apply({ type: 'fire' }, me.id)).toBe(true);
     expect(archer.cooldowns).toEqual({});
+  });
+});
+
+describe('使い魔の挑発・からくり騎士（DECISIONS 288）', () => {
+  it('からくり騎士は毎ターン置ける（クールダウン 0）', () => {
+    expect(WEAPONS.puppet_knight.cooldownTurns).toBe(0);
+  });
+
+  it('敵のAIは使い魔を優先して狙う（使い魔のそばに撃つ）', async () => {
+    const { planAiAction } = await import('../src/ai/ai');
+    const { Rng } = await import('../src/core/rng');
+    let near = 0;
+    let tried = 0;
+    for (const seed of [3, 5, 7, 11]) {
+      const b = new Battle(setup(['anemone'], ['goblin_archer'], seed));
+      const [me, foe] = b.tanks;
+      place(b, 0, 250);
+      place(b, 1, 800);
+      detonate(b, me.id, 'puppet_turret', 600, ground(b, 600));
+      if (!b.turrets.length) continue;
+      const q = b.turrets[0];
+      turnOf(b, foe);
+      const plan = planAiAction(b, foe.id, 'hard', new Rng(seed), false);
+      if (!plan.shot) continue;
+      tried++;
+      b.apply({ type: 'weapon', weaponId: plan.shot.weaponId });
+      b.apply({ type: 'face', facing: plan.shot.facing });
+      b.apply({ type: 'aim', angle: plan.shot.angle });
+      b.apply({ type: 'power', power: plan.shot.power });
+      b.apply({ type: 'fire' });
+      for (let i = 0; i < 400; i++) b.step();
+      if (!b.turrets.includes(q) || q.hp < q.maxHp) near++;
+    }
+    expect(tried).toBeGreaterThan(0);
+    expect(near).toBeGreaterThanOrEqual(Math.ceil(tried / 2));
   });
 });

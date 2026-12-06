@@ -264,21 +264,26 @@ describe('盗賊の機動力（DECISIONS 119）', () => {
     expect(b.apply({ type: 'jump' })).toBe(true);
     expect(me.moveUsed).toBe(0);
   });
-  it('刺突が当たると移動力が戻る', () => {
+  it('跳び掛かりが当たると移動力が戻る（DECISIONS 287）', () => {
     const b = new Battle(setup(['phantom'], ['guardian']));
     const [me, foe] = b.tanks;
-    place(b, 0, 400);
-    place(b, 1, 412);
+    foe.x = me.x + 70;
+    foe.y = me.y;
+    foe.grounded = true;
     me.facing = 1;
     (b as unknown as { activeId: number }).activeId = me.id;
     (b as unknown as { phase: string }).phase = 'aiming';
     me.moveUsed = 100;
     me.stamina = 100;
     b.apply({ type: 'weapon', weaponId: 'stab' });
+    b.apply({ type: 'aim', angle: 20 });
+    b.apply({ type: 'power', power: 60 });
     b.apply({ type: 'fire' });
+    for (let i = 0; i < 180; i++) b.step();
     expect(foe.hp).toBeLessThan(foe.maxHp);
     expect(me.moveUsed).toBe(60);
   });
+
 });
 
 describe('装備の職業シナジー：戦闘（DECISIONS 121）', () => {

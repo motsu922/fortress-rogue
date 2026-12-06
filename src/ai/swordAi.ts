@@ -44,12 +44,17 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   const def = b.defOf(me);
   const melee = meleeWeapon(b, me);
   // 構え（盾・反撃の構え）。影分身・復活の祈りは構えの仕組みを借りているだけなので除く
-  const guard = def.weapons.map((w) => WEAPONS[w]).find((w) => w.guard && !w.decoy && !w.revive) ?? null;
+  const guard = def.weapons.map((w) => WEAPONS[w]).find((w) => w.guard && !w.decoy && !w.revive && !w.hideSelf) ?? null;
   const st = me.stamina ?? 0;
   const foes = b.tanks.filter((o) => o.alive && o.team !== me.team);
   if (foes.length === 0) return { kind: 'end' };
   // 刺突は1手番に1回（DECISIONS 285）。刺した後は「もう刺せない」として扱う
   const stabOk = !!melee && st >= (melee.melee?.stamina ?? 0) && !(melee.melee?.once && me.stabUsed && !b.realtime);
+  // 跳び掛かり（盗賊）を使った手番は、もう攻撃できない（DECISIONS 287）
+  const pounced = !b.realtime && !!me.stabUsed;
+  // 隠れ身・影分身：押すだけ（2手番に1回）
+  const hideW = def.weapons.find((w) => WEAPONS[w].hideSelf && (b.realtime ? b.cooldownLeft(me, w) <= 0 : b.turnCdLeft(me, w) <= 0));
+  const decoyReady = def.weapons.includes('decoy') && !me.decoy && (b.realtime ? b.cooldownLeft(me, 'decoy') <= 0 : b.turnCdLeft(me, 'decoy') <= 0);
   // 0) 押すだけの固有スキル（聖域など）：効きそうなら先に使う（使うと手番が終わる）
   for (const wid of def.weapons) {
     const w = WEAPONS[wid];
@@ -66,7 +71,7 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   }
   if (!me.grounded) return { kind: 'end' };
   // 1a) 影分身：弱ってきて敵が近いなら、分身を残して次の一撃をかわす（DECISIONS 259：以前は届かない時しか使わなかった）
-  if (def.weapons.includes('decoy') && !me.decoy && !b.realtime && b.turnCdLeft(me, 'decoy') <= 0 && me.hp < me.maxHp * 0.6 && foes.some((o) => Math.hypot(o.x - me.x, o.y - me.y) < 220)) {
+  if (decoyReady && !b.realtime && me.hp < me.maxHp * 0.6 && foes.some((o) => Math.hypot(o.x - me.x, o.y - me.y) < 220)) {
     return { kind: 'guard', weaponId: 'decoy' };
   }
   // 1b) フック強襲（ピコ）：刺せる所へフックで飛び込む。着いた次の一撃が強くなる
@@ -75,8 +80,8 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
     if (h) return h;
   }
   // 1c) 刺して離れる（ピコ）：もう刺せない（スタミナ切れ）か、弱って囲まれているなら、フックで敵から離れる
-  if (melee && def.hookStrike) {
-    const spentNow = !stabOk;
+  if (def.hookStrike) {
+    const spentNow = melee ? !stabOk : pounced;
     const crowded = foes.filter((o) => Math.hypot(o.x - me.x, o.y - me.y) < 80).length;
     if (spentNow || (crowded >= 2 && me.hp < me.maxHp * 0.5)) {
       const r = planHookRetreat(b, me, foes);
@@ -87,7 +92,7 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   const dirTo: 1 | -1 = near.x >= me.x ? 1 : -1;
   // 2) 特攻：軌跡が敵の体を通る跳び方を探す（当たる敵が多いほど、着地が安全なほど良い）
   // 闇討ちは1手番に1回・クールタイム中は使えない
-  const ready = (w: WeaponDef) => st >= (w.leap?.stamina ?? 0) && !(w.leap?.hide && me.hiddenUsed && !b.realtime) && b.cooldownLeft(me, w.id) <= 0;
+  const ready = (w: WeaponDef) => st >= (w.leap?.stamina ?? 0) && !(w.leap?.hide && me.hiddenUsed && !b.realtime) && !(w.leap?.once && pounced) && b.cooldownLeft(me, w.id) <= 0;
   const leaps = def.weapons.map((w) => WEAPONS[w]).filter((w) => w.leap && ready(w));
   // 固有の跳躍（竜爪・天翔・紅の連斬など）は効果が上乗せされるので、当たるなら優先する
   for (const lw of [...leaps].sort((x, y) => Number(x.id === 'leap') - Number(y.id === 'leap'))) {
@@ -118,12 +123,18 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   // 飛び道具（障壁を建てるだけのわざは攻撃にならないので数えない）
   const ranged = def.weapons.some((w) => !(WEAPONS[w].melee || WEAPONS[w].leap || WEAPONS[w].guard || WEAPONS[w].warhead.wall));
   // 刺して離れる（盗賊）：もう刺せない（スタミナ切れ）なら近づかない。近くにいれば離れ、遠ければ飛び道具
-  const spent = !!melee && !stabOk;
+  const spent = (!!melee && !stabOk) || pounced;
   if (def.hitRefundMove && spent && !b.realtime) {
     const canWalk = def.moveRange - me.moveUsed > 4;
     if (Math.abs(near.x - me.x) < 110 && canWalk) {
       const away = simulateMove(b.terrain, me, -dirTo * 24, def);
       if (away.ok && away.moved >= 6) return { kind: 'move', dir: -dirTo as 1 | -1 };
+    }
+    // 跳び掛かったあと：隠れ身・影分身で身を守って終える
+    if (pounced) {
+      if (hideW && !((me.hidden ?? 0) > 0)) return { kind: 'guard', weaponId: hideW };
+      if (decoyReady) return { kind: 'guard', weaponId: 'decoy' };
+      return { kind: 'end' };
     }
     if (ranged && !me.hidden) return { kind: 'shoot' };
     return { kind: 'end' };
@@ -160,7 +171,9 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   const wallW = def.weapons.find((w) => WEAPONS[w].warhead.wall);
   if (wallW && !b.realtime && b.turnCdLeft(me, wallW) <= 0 && foes.some((o) => !isSwordUnit(b, o))) return { kind: 'shoot' };
   // 4) 届かないなら盾を構えて待つ。影分身を持っていれば分身を残す
-  if (def.weapons.includes('decoy') && !me.decoy && !b.realtime) return { kind: 'guard', weaponId: 'decoy' };
+  if (decoyReady && !b.realtime) return { kind: 'guard', weaponId: 'decoy' };
+  // 隠れ身：届かない・攻撃し終えたら身を隠して待つ
+  if (hideW && !b.realtime && !((me.hidden ?? 0) > 0) && (pounced || me.hp < me.maxHp * 0.7)) return { kind: 'guard', weaponId: hideW };
   if (guard && !((me.guarding ?? 0) > 0)) return { kind: 'guard', weaponId: guard.id };
   return { kind: 'end' };
 }

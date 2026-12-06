@@ -106,7 +106,7 @@ describe('職業の個性', () => {
     expect(b.eventLog.some((e) => e.type === 'intercept')).toBe(true);
   });
 
-  it('盗賊：闇討ちは特攻と同じく体当たりし、着地すると次の自分の手番まで攻撃を受けない', () => {
+  it('盗賊：跳び掛かりで体当たりし、隠れ身（押すだけ）で次の自分の手番まで攻撃を受けない。隠れている間に攻撃すると姿を現す（DECISIONS 287）', () => {
     const b = new Battle(setup([{ tankId: 'phantom', team: 0, controller: 'human', name: 'P' }, { tankId: 'orc_warrior', team: 1, controller: 'dummy', name: 'E' }]));
     for (let i = 0; i < 2000 && b.activeId !== 0; i++) {
       if (b.phase === 'aiming') b.apply({ type: 'endTurn' });
@@ -117,20 +117,23 @@ describe('職業の個性', () => {
     stand(b, 1, 370, 300);
     const [me, foe] = b.tanks;
     me.facing = 1;
-    const hp0 = foe.hp;
+    // 隠れ身：押すだけ。手番は終わらない
     b.apply({ type: 'weapon', weaponId: 'ambush' });
+    expect(b.apply({ type: 'fire' })).toBe(true);
+    expect(me.hidden).toBe(1);
+    expect(b.hitFor(foe, me, me.x, me.y - 10, me.id, WEAPONS.normal.warhead)).toBeNull();
+    expect(b.activeId).toBe(0);
+    // 2手番に1回
+    b.apply({ type: 'weapon', weaponId: 'ambush' });
+    expect(b.apply({ type: 'fire' })).toBe(false);
+    // 隠れている間に跳び掛かると姿を現す
+    const hp0 = foe.hp;
+    b.apply({ type: 'weapon', weaponId: 'stab' });
     b.apply({ type: 'aim', angle: 20 });
     b.apply({ type: 'power', power: 60 });
     expect(b.apply({ type: 'fire' })).toBe(true);
     run(b, 3);
     expect(foe.hp).toBeLessThan(hp0);
-    expect(me.hidden).toBe(1);
-    expect(b.hitFor(foe, me, me.x, me.y - 10, me.id, WEAPONS.normal.warhead)).toBeNull();
-    // 闇討ちは1手番に1回。隠れている間に刺すと姿を現す
-    b.apply({ type: 'weapon', weaponId: 'ambush' });
-    expect(b.apply({ type: 'fire' })).toBe(false);
-    b.apply({ type: 'weapon', weaponId: 'stab' });
-    expect(b.apply({ type: 'fire' })).toBe(true);
     expect(me.hidden).toBe(0);
     expect(b.eventLog.some((e) => e.type === 'hide' && e.reveal)).toBe(true);
   });
