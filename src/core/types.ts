@@ -133,6 +133,8 @@ export interface TankState extends TankBody {
   cooldowns?: Partial<Record<WeaponId, number>>;
   /** ターン制：わざのクールダウン（あと何回の自分の手番で使えるようになるか） */
   turnCd?: Partial<Record<WeaponId, number>>;
+  /** 最後に撃ったわざ（AI が同じわざばかり使わないため。DECISIONS 258） */
+  lastWeaponId?: WeaponId;
   /** フックの残りクールタイム（秒、リアルタイム） */
   hookCd?: number;
   /** フックで引き寄せられている先 */

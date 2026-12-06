@@ -603,6 +603,7 @@ export class Battle {
         if (w.instant || w.cast) {
           if (w.cast && !this.castSkill(t, w)) return false;
           if (w.instant) this.castField(t, w);
+          t.lastWeaponId = w.id;
           const cd0 = this.turnCooldown(w);
           if (cd0 > 0) t.turnCd = { ...t.turnCd, [w.id]: cd0 + 1 };
           this.moveInput = 0;
@@ -616,6 +617,7 @@ export class Battle {
         // 仲間投げ：すぐそばに仲間がいなければ使えない
         if (w.carry && !this.carryTarget(t)) return false;
         this.fire(t);
+        t.lastWeaponId = w.id;
         // クールダウン：自分の次の手番から N 回のあいだ使えない（手番の始めに1つ減るので +1）
         const cd = this.turnCooldown(w);
         if (cd > 0) t.turnCd = { ...t.turnCd, [w.id]: cd + 1 };
@@ -706,6 +708,7 @@ export class Battle {
         if (!t.grounded) return false;
         if (w.carry && !this.carryTarget(t)) return false;
         this.fireRealtime(t);
+        t.lastWeaponId = w.id;
         break;
       }
       case 'release':

@@ -2,6 +2,7 @@ import { planAiAction, simulateMove } from '../ai/ai';
 import { isSwordUnit, planSwordStep } from '../ai/swordAi';
 import type { ShotCandidate } from '../ai/ai';
 import type { Battle } from '../core/battle';
+import { WEAPONS } from '../data/weapons';
 import type { BattleCommand } from '../core/types';
 
 type Stage = 'wait' | 'move' | 'aim' | 'fire' | 'sword' | 'done';
@@ -193,7 +194,8 @@ export class AiController {
         return;
       case 'shoot': {
         const plan = planAiAction(b, this.unitId, difficulty, b.aiRng, false);
-        if (plan.shot && plan.shot.expectedDamage > 0) {
+        // 壁を建てるわざは当たらなくても意味がある（射手との間に建てる。DECISIONS 259）
+        if (plan.shot && (plan.shot.expectedDamage > 0 || (WEAPONS[plan.shot.weaponId].warhead.wall && plan.shot.score > 0))) {
           this.target = plan.shot;
           this.beginAim();
           return;

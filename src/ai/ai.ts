@@ -28,6 +28,9 @@ export interface AiProfile {
   pickFromTop: number;
 }
 
+/** わざの散らし：直前と同じわざの倍率・基本のわざ以外の倍率（DECISIONS 259） */
+export const AI_VARIETY = { repeat: 0.88, special: 1.12 };
+
 /** 難易度ごとのAI設定（データ駆動で調整可能） */
 export const AI_PROFILES: Record<Difficulty, AiProfile> = {
   easy: {
@@ -261,7 +264,8 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       if (mine.some((q) => Math.abs(q.x - im.x) < 40)) continue;
       const g = battle.terrain.firstSolidBelow(Math.max(0, Math.min(battle.terrain.width - 1, Math.floor(im.x))), Math.max(0, Math.floor(im.y) - 30));
       const tgt = battle.turretTarget({ team: shooter.team, x: im.x, y: g >= 0 ? g : im.y, range: tu.range });
-      if (tgt) statusValue += tu.damage * Math.min(3, tu.turns) * 0.75 * (mine.length >= 2 ? 0.5 : 1);
+      // 1台目は一斉射撃（puppet_volley）の土台にもなるので高め（DECISIONS 259）
+      if (tgt) statusValue += tu.damage * Math.min(3, tu.turns) * (mine.length === 0 ? 1.1 : mine.length >= 2 ? 0.375 : 0.75);
       continue;
     }
     // 置いてある爆薬樽を爆風で起爆する（巻き込める敵へのダメージを加える。自分たちの被害も）
@@ -273,6 +277,18 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
           if (!t.alive) continue;
           const r = battle.hitFor(kOwner, t, k.x, k.y - 4, undefined, k.blast);
           if (r) dmgByTank.set(t.id, (dmgByTank.get(t.id) ?? 0) + r.damage);
+        }
+      }
+    }
+    // 壁（竜鱗の壁など）：自分と射手の間、自分のすぐ前に建つなら守りの価値（DECISIONS 259）
+    if (im.warhead.wall) {
+      const shooters = tanks.filter((t) => t.alive && t.team !== shooter.team && !isMeleeDef(battle.defOf(t)));
+      const tgt = shooters.length ? shooters.reduce((a, c) => (Math.abs(a.x - shooter.x) < Math.abs(c.x - shooter.x) ? a : c)) : null;
+      if (tgt) {
+        const dir = Math.sign(tgt.x - shooter.x);
+        const ahead = (im.x - shooter.x) * dir;
+        if (ahead >= 25 && ahead <= 120 && Math.abs(im.y - shooter.y) < 60 && !battle.terrain.isSolid(Math.round(im.x), Math.round(im.y) - 40)) {
+          statusValue += 180 + (shooter.hp < shooter.maxHp * 0.5 ? 80 : 0);
         }
       }
     }
@@ -359,8 +375,14 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       if (wh.heal && dist <= wh.heal.radius) {
         const amount = Math.min(t.maxHp - t.hp, wh.heal.amount);
         support += amount * (t.hp < t.maxHp * 0.4 ? 1.6 : 1.1);
+        // 状態異常を消す（桜吹雪の祝福など）：毒・移動封じ・眠りのどれかがあれば（戦闘本体の cleanse と同じ）
+        if (wh.cleanse && (t.poison || t.rooted || t.rootedTurn || t.asleep)) support += 120;
       }
-      if (wh.buff && dist <= wh.buff.radius && !(t.buff && t.buff.attack >= wh.buff.attack)) support += 70;
+      // 号令などの強化：次の数回の攻撃の上乗せ分＋手番が早まる分（DECISIONS 259：以前は一律70で、ほとんど使われなかった）
+      if (wh.buff && dist <= wh.buff.radius && !(t.buff && t.buff.attack >= wh.buff.attack)) {
+        const acts = wh.buff.actions + (battle.defOf(shooter).buffActionsAdd ?? 0);
+        support += 180 * battle.defOf(t).firepower * (wh.buff.attack - 1) * acts + (wh.buff.haste ?? 0);
+      }
     }
   }
   return { score: enemyDmg + killBonus + support + statusValue + blinkValue - selfDmg * 1.6, expectedDamage: enemyDmg, selfDamage: selfDmg, impacts };
@@ -490,6 +512,15 @@ export function searchShots(battle: Battle, shooter: TankState, profile: AiProfi
     const v = castValue(battle, shooter, w.cast) * (battle.realtime ? 1 : 1 - 0.06 * battle.turnCooldown(w));
     if (v > 0) top.push({ weaponId: wid, facing, angle: shooter.angle, power: shooter.power, score: v, expectedDamage: 0, selfDamage: 0, fallKill: false, impacts: [] });
   }
+  // わざの散らし（DECISIONS 259）：直前に使ったわざは少し下げ、基本のわざ以外は少し上げる。
+  // 点が近ければ（8割くらいまで）固有のわざも使う。大きく劣るわざは選ばない
+  if (def.weapons.length > 1) {
+    for (const c of top) {
+      if (c.score <= 0) continue;
+      if (c.weaponId === shooter.lastWeaponId) c.score *= AI_VARIETY.repeat;
+      else if (c.weaponId !== def.weapons[0]) c.score *= AI_VARIETY.special;
+    }
+  }
   top.sort((a, b) => b.score - a.score);
   return top.map(({ impacts: _i, ...rest }) => rest);
 }
@@ -517,7 +548,7 @@ export function instantValue(battle: Battle, me: TankState, kind: 'night' | 'sto
   const mates = battle.tanks.filter((t) => t.alive && t.team === me.team && t.id !== me.id);
   // 撃つわざの点（倒せる見込み・地形なども足される）と並べられるよう、続くターンの分も見込んで大きめに
   if (kind === 'storm') return Math.min(2, foes) * 120 * 3.4;
-  if (kind === 'night') return mates.length * 230;
+  if (kind === 'night') return mates.length * 320;
   // 聖域：まわり130の仲間の減ったHPと、守り
   let v = 0;
   for (const a of [me, ...mates]) if (Math.abs(a.x - me.x) <= 130 && Math.abs(a.y - me.y) <= 130) v += Math.min(330, a.maxHp - a.hp) * 1.2 + 140;
@@ -580,6 +611,15 @@ export function planAiAction(battle: Battle, unitId: number, difficulty: Difficu
           const dx = al.x - dir * back - me.x;
           if (Math.abs(dx) >= 8 && Math.abs(dx) <= def.moveRange) dxs.push(dx);
         }
+      }
+    }
+    // 仲間投げを持つなら、近接の仲間のそばへ寄る候補も（そこから投げられる。DECISIONS 259）
+    const carryW = def.weapons.find((w) => WEAPONS[w].carry && (battle.realtime || battle.turnCdLeft(me, w) <= 0));
+    if (carryW) {
+      for (const al of battle.tanks) {
+        if (!al.alive || al.team !== me.team || al.id === me.id || !isMeleeDef(battle.defOf(al))) continue;
+        const dx = Math.max(-def.moveRange, Math.min(def.moveRange, al.x - me.x - Math.sign(al.x - me.x) * 40));
+        if (Math.abs(dx) >= 8) dxs.push(dx);
       }
     }
     for (const dx of dxs) {

@@ -4,7 +4,7 @@ import type { BattleSetup, TankState } from '../src/core/types';
 import { TANKS } from '../src/data/tanks';
 import type { TankId } from '../src/data/tanks';
 import { WEAPONS } from '../src/data/weapons';
-import { planAiAction, ShotSearch } from '../src/ai/ai';
+import { AI_PROFILES, planAiAction, searchShots, ShotSearch } from '../src/ai/ai';
 import { planSwordStep } from '../src/ai/swordAi';
 import { Rng } from '../src/core/rng';
 import { AiController } from '../src/ui/aiController';
@@ -457,7 +457,10 @@ describe('キャラ固有スキル', () => {
       turnOf(b, me);
       const plan = planAiAction(b, me.id, 'hard', new Rng(1), false);
       expect(plan.shot).not.toBeNull();
-      expect(['time_sand', 'normal']).toContain(plan.shot!.weaponId);
+      // 号令も正しく見積もるようになり、固まった魔法使い2人を強化する手も選ばれうる（DECISIONS 259）
+      expect(['time_sand', 'normal', 'rally']).toContain(plan.shot!.weaponId);
+      const ts = searchShots(b, me, AI_PROFILES.hard, new Rng(1)).find((c) => c.weaponId === 'time_sand');
+      expect(ts?.score ?? 0).toBeGreaterThan(0);
     });
 
     it('聖女エルシア（AI）：倒れた仲間がいれば手番の初めに復活の祈りを使う', () => {

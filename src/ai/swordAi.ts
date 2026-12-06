@@ -63,6 +63,10 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
     }
   }
   if (!me.grounded) return { kind: 'end' };
+  // 1a) 影分身：弱ってきて敵が近いなら、分身を残して次の一撃をかわす（DECISIONS 259：以前は届かない時しか使わなかった）
+  if (def.weapons.includes('decoy') && !me.decoy && !b.realtime && b.turnCdLeft(me, 'decoy') <= 0 && me.hp < me.maxHp * 0.6 && foes.some((o) => Math.hypot(o.x - me.x, o.y - me.y) < 220)) {
+    return { kind: 'guard', weaponId: 'decoy' };
+  }
   // 1b) フック強襲（ピコ）：刺せる所へフックで飛び込む。着いた次の一撃が強くなる
   if (melee && def.hookStrike && st >= (melee.melee?.stamina ?? 0)) {
     const h = planHookStrike(b, me, melee, foes);
@@ -150,6 +154,9 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
     }
     if (best) return { kind: 'leap', weaponId: leap.id, facing: dirTo, angle: best.angle, power: best.power };
   }
+  // 4') 届かないなら、壁を建てられるキャラ（竜鱗の壁など）は射手との間に壁を建てる（狙いは射撃のAI。DECISIONS 259）
+  const wallW = def.weapons.find((w) => WEAPONS[w].warhead.wall);
+  if (wallW && !b.realtime && b.turnCdLeft(me, wallW) <= 0 && foes.some((o) => !isSwordUnit(b, o))) return { kind: 'shoot' };
   // 4) 届かないなら盾を構えて待つ。影分身を持っていれば分身を残す
   if (def.weapons.includes('decoy') && !me.decoy && !b.realtime) return { kind: 'guard', weaponId: 'decoy' };
   if (guard && !((me.guarding ?? 0) > 0)) return { kind: 'guard', weaponId: guard.id };
