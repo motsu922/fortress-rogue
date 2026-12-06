@@ -13,7 +13,7 @@ export const PORTRAITS: readonly TankId[] = [
   // 魔法使い
   'vulcan', 'apprentice_mage', 'dusk_mage', 'frost_witch', 'moon_witch', 'star_princess', 'abyss_summoner',
   // 錬金術師
-  'porter', 'vulcan_titan', 'smoke_alchemist', 'powder_alchemist', 'time_alchemist', 'gold_alchemist', 'anemone',
+  'porter', 'vulcan_titan', 'smoke_alchemist', 'powder_alchemist', 'time_alchemist', 'gold_alchemist', 'anemone', 'clock_tinker', 'marionetta',
   // 銃士
   'gambler', 'phantom_mirage', 'iron_gunner', 'quick_gunner', 'magic_marksman', 'cannon_princess',
   // 盗賊
