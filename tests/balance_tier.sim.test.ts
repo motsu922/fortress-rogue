@@ -17,14 +17,19 @@ import { AiController } from '../src/ui/aiController';
  * 各キャラを 赤★6（★12）・最大レベル・わざ全部 Lv5（装備なし）にし、同じく育て切った騎士・魔法使いと組む。セミリアルタイム。
  *   ・終盤のストーリー（5章・6章の 12 ステージ。敵は決められた Lv・星）
  *   ・育て切ったライバル3人（2組）との対戦 各2戦
- * 勝率・本人の与ダメ・勝ったときの残りHP を出す。
+ * 勝率・本人の与ダメ・勝ったときの残りHP に加えて、チーム全体の与ダメ・被ダメ・回復、
+ * 本人がかけた状態異常の数、本人の連鎖を味方が使った数、勝つまでの手数を出す（デバフ・連鎖・強化の効き目を含めて比べるため）。
+ * 列: id rarity name base 物語勝 物語数 対戦勝 対戦数 本人与ダメ 勝時残HP チーム与ダメ 被ダメ 回復 状態異常 連鎖 勝ちまでの手数
  */
 const PARTNERS: TankId[] = ['guardian', 'vulcan'];
 const STORY_IDS = ['5-1', '5-2', '5-3', '5-4', '5-5', '5-6', '6-1', '6-2', '6-3', '6-4', '6-5', '6-6'];
 const RIVALS: TankId[][] = [
   ['dragonblood', 'frost_witch', 'twilight_priest'],
   ['seraph_knight', 'moon_witch', 'storm_dragoon'],
+  ['shadow_assassin', 'saint', 'gold_alchemist'],
 ];
+/** 1組あたりの対戦数 */
+const PVP_GAMES = 3;
 const PVP_STAGES = ['canyon', 'highland', 'bridge', 'sky'];
 /** 敵専用（手に入らない） */
 const NOT_PLAYABLE = new Set(['shadow_guard', 'abyss_summoner']);
@@ -39,6 +44,13 @@ function play(units: UnitSetup[], seed: number, stageId: string) {
   const b = new Battle({ seed, stageId, mode: 'vsAi', units, atb: true });
   const ai = new AiController(b);
   let mine = 0;
+  /** チーム全体の与ダメ・被ダメ・回復（デバフ・連鎖・強化の効き目はここに出る） */
+  let team = 0;
+  let taken = 0;
+  let healed = 0;
+  /** 本人がかけた敵への状態異常・味方への連鎖（本人の効果を味方の弾が得た回数） */
+  let debuffs = 0;
+  let links = 0;
   let turns = 0;
   let guard = 0;
   while (b.phase !== 'over' && guard++ < 400_000 && turns < 200) {
@@ -47,19 +59,27 @@ function play(units: UnitSetup[], seed: number, stageId: string) {
         turns++;
         ai.begin(e.unitId);
       }
-      if (e.type === 'damage' && e.sourceId === 0) {
+      if (e.type === 'damage') {
         const dst = b.tanks[e.unitId];
-        if (dst && dst.team !== 0) mine += e.amount;
+        const src = b.tanks[e.sourceId];
+        if (dst && dst.team !== 0 && src?.team === 0) {
+          team += e.amount;
+          if (e.sourceId === 0) mine += e.amount;
+        }
+        if (dst && dst.team === 0) taken += e.amount;
       }
+      if (e.type === 'heal' && b.tanks[e.unitId]?.team === 0) healed += e.amount;
+      if (e.type === 'status' && e.sourceId === 0 && b.tanks[e.unitId]?.team !== 0) debuffs++;
+      if (e.type === 'link' && e.unitId === 0) links++;
     }
     if (b.phase === 'aiming') ai.update(FIXED_DT);
     b.step();
   }
   const alive = new Set(b.tanks.filter((t) => t.alive).map((t) => t.team));
   const win = b.phase === 'over' && alive.size === 1 && alive.has(0);
-  const team = b.tanks.filter((t) => t.team === 0);
-  const hp = team.reduce((a, t) => a + Math.max(0, t.alive ? t.hp : 0), 0) / team.reduce((a, t) => a + t.maxHp, 0);
-  return { win, mine, hp };
+  const mates = b.tanks.filter((t) => t.team === 0);
+  const hp = mates.reduce((a, t) => a + Math.max(0, t.alive ? t.hp : 0), 0) / mates.reduce((a, t) => a + t.maxHp, 0);
+  return { win, mine, hp, team, taken, healed, debuffs, links, turns };
 }
 
 const run = process.env.BALANCE === '1' ? describe : describe.skip;
@@ -73,6 +93,11 @@ run('tier (fully raised)', () => {
     const lines: string[] = [];
     for (const c of chars) {
       let sw = 0, sn2 = 0, pw = 0, pn = 0, dmg = 0, hpw = 0, wins = 0;
+      let team = 0, taken = 0, healed = 0, debuffs = 0, links = 0, winTurns = 0;
+      const add = (r: ReturnType<typeof play>) => {
+        dmg += r.mine; team += r.team; taken += r.taken; healed += r.healed; debuffs += r.debuffs; links += r.links;
+        if (r.win) { wins++; hpw += r.hp; winTurns += r.turns; }
+      };
       // 終盤のストーリー
       STORY_IDS.forEach((sid, k) => {
         const st = storyStage(sid)!;
@@ -83,20 +108,21 @@ run('tier (fully raised)', () => {
           units.push({ tankId: e.id, team: 1, controller: 'ai', difficulty: st.difficulty, firepowerMult: ENEMY_DAMAGE[st.difficulty], name: `E${i}`, ...(stars !== undefined ? { level: e.level ?? 1, stars, tankLimitBreak: Math.max(0, stars - initialStars(e.id)) } : {}) });
         });
         const r = play(units, 7000 + k, st.stageId);
-        sn2++; dmg += r.mine;
-        if (r.win) { sw++; wins++; hpw += r.hp; }
+        sn2++; add(r);
+        if (r.win) sw++;
       });
       // 育て切ったライバルとの対戦
       RIVALS.forEach((rv, ri) => {
-        for (let k = 0; k < 2; k++) {
+        for (let k = 0; k < PVP_GAMES; k++) {
           const units: UnitSetup[] = [maxed(c.id, 0, 'P0'), ...PARTNERS.map((p, i) => maxed(p, 0, `P${i + 1}`)), ...rv.map((id, i) => maxed(id, 1, `R${i}`))];
-          const r = play(units, 9000 + ri * 10 + k, PVP_STAGES[(ri * 2 + k) % PVP_STAGES.length]);
-          pn++; dmg += r.mine;
-          if (r.win) { pw++; wins++; hpw += r.hp; }
+          const r = play(units, 9000 + ri * 10 + k, PVP_STAGES[(ri * PVP_GAMES + k) % PVP_STAGES.length]);
+          pn++; add(r);
+          if (r.win) pw++;
         }
       });
       const n = sn2 + pn;
-      const line = [c.id, c.rarity, c.name, c.base ?? c.id, sw, sn2, pw, pn, Math.round(dmg / n), wins ? (hpw / wins).toFixed(3) : '0'].join('\t');
+      const line = [c.id, c.rarity, c.name, c.base ?? c.id, sw, sn2, pw, pn, Math.round(dmg / n), wins ? (hpw / wins).toFixed(3) : '0',
+        Math.round(team / n), Math.round(taken / n), Math.round(healed / n), (debuffs / n).toFixed(1), (links / n).toFixed(1), wins ? (winTurns / wins).toFixed(1) : '0'].join('\t');
       lines.push(line);
       console.log(line);
     }
