@@ -3,7 +3,7 @@
  * 会話 → 編成 → 戦闘。勝つと戦闘の後の会話が流れて、ここへ戻る。DECISIONS 176。
  */
 import Phaser from 'phaser';
-import { menuDock } from './menuDock';
+import { menuDock, menuIconKey } from './menuDock';
 import { audio } from '../audio/audio';
 import { REWARDS } from '../data/gacha';
 import { PART_NAME, STORY, STORY_PARTS, STORY_REWARD, chapterOf, partOf, storyStage } from '../data/story';
@@ -254,6 +254,7 @@ export class StoryScene extends Phaser.Scene {
         w: 360,
         h: 70,
         label: '出陣',
+        icon: menuIconKey('gate'),
         sub: stars > 0 ? 'もう一度挑む' : '会話のあと、編成へ',
         size: 28,
         accent: COLORS.red,

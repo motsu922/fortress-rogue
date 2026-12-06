@@ -27,7 +27,7 @@ async function lowQuality(page: Page) {
 
 /** タイトル → 対戦 → 自由戦闘（vsAi）か練習場（practice）の編成画面 */
 async function toSelect(page: Page, mode: 'vsAi' | 'practice' = 'vsAi') {
-  await tapLogical(page, 880, 274); // 対戦
+  await tapLogical(page, 940, 360); // 対戦（メニュー3段目）
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Arena'));
   await page.waitForTimeout(200);
   await tapLogical(page, mode === 'vsAi' ? 790 : 1080, 676);
@@ -159,7 +159,7 @@ test('ガチャ：英雄召喚の10連で仲間が増え、ダイヤが減り、
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 880, 376); // ガチャ（英雄召喚：メニュー4段目）
+  await tapLogical(page, 716, 25); // 召喚（上の帯のアイコン）
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Gacha'));
   await page.screenshot({ path: 'e2e/screenshots/gacha.png' });
   await tapLogical(page, 810, 652); // 10連
@@ -658,7 +658,7 @@ test('遠征：地図のマスを選ぶと戦闘、勝つとHPを持ったまま
   await lowQuality(page);
   await page.goto('/?speed=3');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 880, 223); // 遠征（メニュー2段目）
+  await tapLogical(page, 940, 264); // 遠征（メニュー2段目）
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Expedition'));
   await page.screenshot({ path: 'e2e/screenshots/expedition-map.png' });
   // 最初に行けるマス（1階の上のマス）
@@ -982,7 +982,7 @@ test('ストーリー：会話→編成→戦闘→★とダイヤ→戦闘の�
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 880, 172); // ストーリー（メニュー1段目）
+  await tapLogical(page, 940, 168); // ストーリー（メニュー1段目）
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Story'));
   await page.waitForTimeout(300);
   await tapLogical(page, 245, 260); // 1-1
@@ -1023,7 +1023,7 @@ test('対戦：ライバル英雄3人と戦い、勝つとランクポイント�
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 880, 274); // 対戦
+  await tapLogical(page, 940, 360); // 対戦（メニュー3段目）
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Arena'));
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'e2e/screenshots/arena.png' });
@@ -1340,7 +1340,7 @@ test('はじめての案内：1-2 の前にキャラ強化（書をもらって�
   }, ch1Save({ '1-1': 1 }, false));
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 880, 172); // ストーリー
+  await tapLogical(page, 940, 168); // ストーリー
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Story'));
   await page.waitForTimeout(300);
   await tapNamedIn(page, 'Story', 'stage-1-2');
@@ -1372,7 +1372,7 @@ test('はじめての案内：1-5 の後にストーリー画面で召喚の案�
   }, ch1Save({ '1-1': 1, '1-2': 1, '1-3': 1, '1-4': 1, '1-5': 1 }, true));
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 880, 172);
+  await tapLogical(page, 940, 168);
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Story'));
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'e2e/screenshots/tutorial-gacha-card.png' });
@@ -1395,7 +1395,7 @@ test('はじめての案内：1-1 の戦闘（セミリアルタイム）で操�
   }, ch1Save({}, false));
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 880, 172);
+  await tapLogical(page, 940, 168);
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Story'));
   await page.waitForTimeout(300);
   await tapNamedIn(page, 'Story', 'stage-1-1');
@@ -1420,7 +1420,7 @@ async function storyToSelect(page: Page, sv: object, stageId: string) {
   }, sv);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 880, 172);
+  await tapLogical(page, 940, 168);
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Story'));
   await page.waitForTimeout(300);
   await tapNamedIn(page, 'Story', `stage-${stageId}`);

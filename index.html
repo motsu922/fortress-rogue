@@ -14,8 +14,8 @@
     <style>
       html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #141020; touch-action: none; -webkit-user-select: none; user-select: none; }
       #bg { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 0; }
-      /* iPhone のノッチ・ホームバーを避けて、安全な範囲にゲーム画面を収める（背景は全面） */
-      #game { position: fixed; top: env(safe-area-inset-top, 0px); right: env(safe-area-inset-right, 0px); bottom: env(safe-area-inset-bottom, 0px); left: env(safe-area-inset-left, 0px); z-index: 1; }
+      /* 画面いっぱいに出す（DECISIONS 268）。メニューや操作盤は真ん中の 1280×720 の枠にあり、横長の iPhone では左右に広がった戦場だけがノッチの下に入る */
+      #game { position: fixed; inset: 0; z-index: 1; }
       #game canvas { image-rendering: pixelated; }
       #rotate { display: none; position: fixed; inset: 0; z-index: 10; background: #141020ee; color: #d8b060; font-family: "DotGothic16", sans-serif; font-size: 22px; align-items: center; justify-content: center; text-align: center; }
       @media (orientation: portrait) and (max-width: 900px) { #rotate { display: flex; } }

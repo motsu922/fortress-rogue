@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ICON_IDS, iconKey } from '../data/icons';
-import { MENU_ART_IDS, MENU_ICON_IDS, menuIconKey } from './menuDock';
+import { MENU_ART_IDS, MENU_ICON_IDS, UI_ICON_IDS, menuIconKey, uiIconKey } from './menuDock';
 import { LINK_ICON_KINDS, LINK_LOOK_IDS, linkIconKey, linkLookKey } from '../data/links';
 import { loadGearImages } from './gearIcon';
 import { loadMaterialImages } from './materialIcon';
@@ -21,9 +21,12 @@ export class BootScene extends Phaser.Scene {
   preload() {
     // 画像素材の一覧（無くても動く。読み込み失敗は無視）
     this.load.json(MANIFEST_KEY, 'sprites/manifest.json');
+    // タイトルのロゴは先に読む（タイトル画面で読み始めると、遅い回線で文字の代わりのまま残ることがあった）
+    this.load.image('title_logo', 'ui/title_logo.webp');
     for (const id of ICON_IDS) this.load.image(iconKey(id), `sprites/icons/icon_${id}.png`);
     // メニューのアイコン（上の帯。DECISIONS 267）
     for (const id of [...MENU_ICON_IDS, ...MENU_ART_IDS]) this.load.image(menuIconKey(id), `sprites/icons/icon_menu_${id}.png`);
+    for (const id of UI_ICON_IDS) this.load.image(uiIconKey(id), `sprites/icons/icon_ui_${id}.png`);
     // 連鎖：頭の上の印と、効果ごとのアイコン
     this.load.image('link_mark', 'sprites/icons/link_mark.png');
     for (const k of LINK_ICON_KINDS) this.load.image(linkIconKey(k), `sprites/icons/icon_link_${k}.png`);

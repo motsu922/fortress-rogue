@@ -4,7 +4,27 @@ import { installNativeMonetize } from './platform/nativeMonetize';
 /**
  * 起動。iPhone アプリでは端末に写した保存を先に戻してから、ゲーム本体（保存を読む）を読み込む。
  */
+/**
+ * iPhone の横向きで左右に余白が出ないよう、画面いっぱい（ノッチの下まで）に描く（DECISIONS 268）。
+ * 埋め込み先（Artifact など）の HTML に viewport-fit=cover が無いときも、ここで足す。
+ */
+function fillScreen(): void {
+  try {
+    let m = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    if (!m) {
+      m = document.createElement('meta');
+      m.name = 'viewport';
+      m.content = 'width=device-width, initial-scale=1';
+      document.head.appendChild(m);
+    }
+    if (!/viewport-fit\s*=\s*cover/.test(m.content)) m.content = `${m.content}, viewport-fit=cover`;
+  } catch {
+    /* 無くても動く */
+  }
+}
+
 async function boot() {
+  fillScreen();
   try {
     await restoreNativeStorage();
   } catch {

@@ -4,7 +4,7 @@ import { rtText } from '../data/realtimeText';
 import { isRealtimeMode } from './settings';
 import { awakening, canFuse, canRaise, fuse, fusionCost, fusionMaterialStars, fusionPlan, PROGRESSION, maxLevel, maxLevelFor, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent, unitLevel, xpForLevel } from '../meta/progression';
 import Phaser from 'phaser';
-import { menuDock } from './menuDock';
+import { menuDock, menuIconKey } from './menuDock';
 import { audio } from '../audio/audio';
 import { AWAKEN_ATK, AWAKEN_HP, effectiveTankDef, gearKeyActive } from '../combat/loadout';
 import type { BattleMode, Difficulty } from '../core/types';
@@ -168,7 +168,7 @@ export class SelectScene extends Phaser.Scene {
       accent: COLORS.yellow,
       onPress: () => this.scene.start('Gacha', { back: { scene: 'Select', data: { mode: this.mode, launch: this.launch ?? undefined } } }),
     });
-    new NeonButton(this, 1130, 676, { w: 260, h: 66, label: '出陣', sub: 'いざ冒険へ', size: 28, accent: COLORS.red, onPress: () => this.start() }).setName('sortie');
+    new NeonButton(this, 1130, 676, { w: 260, h: 66, label: '出陣', sub: 'いざ冒険へ', size: 28, accent: COLORS.red, icon: menuIconKey('gate'), onPress: () => this.start() }).setName('sortie');
 
     const kb = this.input.keyboard;
     kb?.on('keydown-ENTER', () => !this.modal && this.start());
@@ -598,6 +598,7 @@ export class SelectScene extends Phaser.Scene {
       w: 250,
       h: 56,
       label: '強化（経験の書）',
+      icon: menuIconKey('forge'),
       sub: xpToCap(u) > 0 ? `書 ${bookN}冊` : '最大レベル',
       size: 19,
       accent: COLORS.green,
@@ -991,9 +992,10 @@ export class SelectScene extends Phaser.Scene {
       c.add(textJP(this, rx + 36 + need.length * 92 - 10, y + 504, `金${cost.coins}`, 15, save.coins >= cost.coins ? COLORS.yellow : COLORS.red).setOrigin(0, 0.5));
     } else c.add(textJP(this, rx + 26, y + 486, '最大まで強化した', 16, COLORS.yellow));
     const enh = new NeonButton(this, rx + 318, y + 490, {
-      w: 136,
+      w: 150,
       h: 44,
       label: cost ? '強化' : '最大',
+      icon: menuIconKey('forge'),
       size: 22,
       accent: COLORS.green,
       onPress: () => {

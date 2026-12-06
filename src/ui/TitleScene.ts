@@ -13,7 +13,7 @@ import { nextStoryStage, storyStars } from '../meta/story';
 import { arenaOf, rankOf } from '../meta/arena';
 import { eventDaysLeft, eventLeft, eventOf } from '../meta/events';
 import { codexReadyCount } from '../meta/codex';
-import { menuDock, menuIconKey } from './menuDock';
+import { menuDock, menuIconKey, uiIconKey } from './menuDock';
 
 /** ストーリーのボタンの小見出し：次のステージ（全部クリアなら★の数） */
 function storySub(): string {
@@ -61,9 +61,19 @@ export class TitleScene extends Phaser.Scene {
     };
     if (this.textures.exists('title_logo')) showLogo();
     else {
-      this.load.image('title_logo', 'ui/title_logo.webp');
-      this.load.once('complete', showLogo);
-      this.load.start();
+      // 起動時に読めなかったとき：読み直す（失敗したら少し待ってもう一度。最大3回）
+      let tries = 0;
+      const fetchLogo = () => {
+        if (!this.sys.isActive() || this.textures.exists('title_logo')) return showLogo();
+        tries++;
+        this.load.image('title_logo', 'ui/title_logo.webp');
+        this.load.once('complete', () => {
+          if (this.textures.exists('title_logo')) showLogo();
+          else if (tries < 3) this.time.delayedCall(1500, fetchLogo);
+        });
+        this.load.start();
+      };
+      fetchLogo();
     }
     textJP(this, LOGO.x, LOGO.y + 214, '〜 弓と魔法で魔物を討つ、ターン制の冒険譚 〜', 19, 0xffffff).setOrigin(0.5).setStroke('#10204a', 6);
 
@@ -95,12 +105,12 @@ export class TitleScene extends Phaser.Scene {
     });
 
     // 冒険の行き先だけを大きく並べる。召喚・ショップ・ミッション・メール・お知らせ・設定は上のアイコンから（DECISIONS 267）
-    const items: [string, string, () => void, Parameters<typeof menuIconKey>[0]][] = [
-      ['ストーリー', storySub(), () => this.scene.start('Story'), 'story'],
-      ['遠征', save.run ? `続きから（深度 ${save.run.depth}）` : '道を選んで進み、ボスを目指す', () => this.scene.start('Expedition'), 'expedition'],
-      ['対戦', `ランク戦（${rankOf(arenaOf(save).points).name}）・自由戦闘`, () => this.scene.start('Arena'), 'battle'],
-      ['イベント', `今週：${eventOf().name}（あと${eventDaysLeft()}日）`, () => this.scene.start('Event'), 'event'],
-      ['図鑑', '集めた英雄・装備・倒した魔物', () => this.scene.start('Collection'), 'trophy'],
+    const items: [string, string, () => void, string][] = [
+      ['ストーリー', storySub(), () => this.scene.start('Story'), uiIconKey('castle')],
+      ['遠征', save.run ? `続きから（深度 ${save.run.depth}）` : '道を選んで進み、ボスを目指す', () => this.scene.start('Expedition'), menuIconKey('expedition')],
+      ['対戦', `ランク戦（${rankOf(arenaOf(save).points).name}）・自由戦闘`, () => this.scene.start('Arena'), menuIconKey('battle')],
+      ['イベント', `今週：${eventOf().name}（あと${eventDaysLeft()}日）`, () => this.scene.start('Event'), menuIconKey('event')],
+      ['図鑑', '集めた英雄・装備・倒した魔物', () => this.scene.start('Collection'), menuIconKey('story')],
     ];
     const accents = [COLORS.yellow, 0xd060ff, COLORS.cyan, 0xff7a5a, 0x9ae07a];
     items.forEach(([label, sub, fn, icon], i) => {
@@ -109,7 +119,7 @@ export class TitleScene extends Phaser.Scene {
         h: MENU_H,
         label,
         sub,
-        icon: menuIconKey(icon),
+        icon,
         size: 34,
         subSize: 17,
         accent: accents[i],

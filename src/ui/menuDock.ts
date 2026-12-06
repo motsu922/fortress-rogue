@@ -35,6 +35,10 @@ export const MENU: MenuDef[] = [
 export const MENU_ICON_IDS: MenuId[] = ['summon', 'shop', 'mission', 'mail', 'news', 'settings'];
 /** メニューのほかの絵（タイトルのボタンなど。art/source/icons/menu_icons2.png） */
 export const MENU_ART_IDS = ['battle', 'shield', 'party', 'bag', 'story', 'potion', 'forge', 'gift', 'event', 'trophy', 'gate', 'expedition'] as const;
+/** 画面のアイコン集（art/source/icons/ui_icons3.png。tools/sprites/convert_ui_icons.py。DECISIONS 269） */
+export const UI_ICON_IDS = ['swords', 'shield', 'wizard_hat', 'mace', 'bow', 'axe', 'helmet', 'armor', 'gauntlet', 'boots', 'ring', 'crystal', 'potion_red', 'potion_blue', 'herb', 'meat', 'bread', 'treasure', 'party', 'person', 'handshake', 'map', 'compass', 'flag', 'hourglass', 'fast_forward', 'refresh', 'gear', 'scales', 'castle'] as const;
+export type UiIconId = (typeof UI_ICON_IDS)[number];
+export const uiIconKey = (id: UiIconId) => `icon_ui_${id}`;
 export const menuIconKey = (id: MenuId | (typeof MENU_ART_IDS)[number]) => `icon_menu_${id}`;
 
 /** 並びの右端のアイコンの中心・間隔・アイコンの大きさ */
