@@ -485,7 +485,7 @@ const SWORD: Record<'leap' | 'slash' | 'stab' | 'guard', WeaponDef> = {
     gravityScale: 1,
     windFactor: 0,
     warhead: NO_WARHEAD,
-    melee: { damage: 110, reach: 32, stamina: 25, cooldown: 0.22, backstab: 1.6 },
+    melee: { damage: 100, reach: 32, stamina: 25, cooldown: 0.22, backstab: 1.6 },
     fx: { color: 0xff8080, trailColor: 0xffffff, explosionScale: 0, shake: 3 },
   },
 };
@@ -624,7 +624,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
     id: 'moon_thunder', name: '月雷', short: 'MOON BOLT',
     description: '月の雷。着弾点から敵から敵へ、3回まで連鎖する。',
     delayKey: 'thunderShot', behavior: 'standard', muzzleSpeed: 540, mass: 1, gravityScale: 1, windFactor: 1,
-    warhead: { damage: 170, blastRadius: 28, craterRadius: 14, craterShape: 'circle', rockPower: 0.5, chain: { range: 120, damage: 110, count: 3 } },
+    warhead: { damage: 170, blastRadius: 28, craterRadius: 14, craterShape: 'circle', rockPower: 0.5, chain: { range: 120, damage: 140, count: 3 } },
     fx: { color: 0xc0a0ff, trailColor: 0x8060ff, explosionScale: 1, shake: 7 },
   },
   decoy: {
@@ -693,7 +693,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
     description: '壁や地面で2回跳ね返る魔弾。物陰の敵も狙える。風の影響を受けない。',
     delayKey: 'bounceShot', behavior: 'bounce', muzzleSpeed: 950, mass: 1, gravityScale: 0.06, windFactor: 0,
     bounce: { count: 2, restitution: 0.92 },
-    warhead: { damage: 290, blastRadius: 24, craterRadius: 12, craterShape: 'circle', rockPower: 0.4, executeOnWeak: true },
+    warhead: { damage: 330, blastRadius: 24, craterRadius: 12, craterShape: 'circle', rockPower: 0.4, executeOnWeak: true },
     fx: { color: 0xff5050, trailColor: 0xffffff, explosionScale: 0.7, shake: 5 },
   },
   cannon: {
@@ -820,7 +820,7 @@ const MECHANICS: Record<MechanicId, WeaponDef> = {
     id: 'blizzard', name: '吹雪', short: 'BLIZZARD',
     description: '吹雪を呼ぶ。2手番のあいだ吹き荒れ、その中で手番を始めた敵は凍えてダメージを受け、歩ける距離が半分になる。',
     delayKey: 'bounceShot', behavior: 'standard', muzzleSpeed: 500, mass: 1, gravityScale: 1, windFactor: 1,
-    warhead: { damage: 130, blastRadius: 40, craterRadius: 6, craterShape: 'circle', rockPower: 0.1, zone: { kind: 'frost', radius: 76, turns: 2, amount: 70 } },
+    warhead: { damage: 130, blastRadius: 40, craterRadius: 6, craterShape: 'circle', rockPower: 0.1, zone: { kind: 'frost', radius: 76, turns: 2, amount: 100 } },
     fx: { color: 0xc0f0ff, trailColor: 0x80d0ff, explosionScale: 1, shake: 3 },
   },
   life_drain: {
@@ -837,9 +837,9 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
   // ── からくり系（DECISIONS 264）：使い魔は「からくり」。誰の使い魔でも、ネジの整備・マリオネッタの大一斉射撃が効く ──
   tin_soldier: {
     id: 'tin_soldier', name: 'ぜんまい兵', short: 'SOLDIER',
-    description: '落ちた所に小さなぜんまい兵を置く。毎ターン置ける。置いたその場で1発、そのあと3ターン、自分の手番の始めに近くの敵（360以内）へ撃つ（140）。HP 360。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
+    description: '落ちた所に小さなぜんまい兵を置く。毎ターン置ける。置いたその場で1発、そのあと3ターン、自分の手番の始めに近くの敵（360以内）へ撃つ（140）。HP 420。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
-    warhead: { ...NO_WARHEAD, turret: { hp: 360, turns: 3, damage: 140, range: 360, kind: 'soldier' } },
+    warhead: { ...NO_WARHEAD, turret: { hp: 420, turns: 3, damage: 140, range: 360, kind: 'soldier' } },
     cooldownTurns: 0,
     fx: { color: 0x8ab0d8, trailColor: 0xd0e0ff, explosionScale: 0, shake: 2 },
   },
@@ -852,9 +852,9 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
   },
   puppet_knight: {
     id: 'puppet_knight', name: 'からくり騎士', short: 'KNIGHT',
-    description: '落ちた所に大きなからくり騎士を置く。置いたその場で1発、そのあと3ターン、自分の手番の始めに近くの敵（600以内）へ撃つ（170）。HP 600。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
+    description: '落ちた所に大きなからくり騎士を置く。置いたその場で1発、そのあと3ターン、自分の手番の始めに近くの敵（600以内）へ撃つ（200）。HP 600。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
-    warhead: { ...NO_WARHEAD, turret: { hp: 600, turns: 3, damage: 170, range: 600, kind: 'knight' } },
+    warhead: { ...NO_WARHEAD, turret: { hp: 600, turns: 3, damage: 200, range: 600, kind: 'knight' } },
     cooldownTurns: 1,
     fx: { color: 0xc0a0ff, trailColor: 0xe0d0ff, explosionScale: 0, shake: 2 },
   },
@@ -867,9 +867,9 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
   },
   puppet_turret: {
     id: 'puppet_turret', name: 'からくりの使い魔', short: 'TURRET',
-    description: '落ちた所にからくりの使い魔を置く。毎ターン置ける。使い魔は置いたその場で1発、そのあと3ターン、自分の手番の始めに、いちばん近い敵（520以内）へ山なりに撃つ（160）。HP 400で、敵の爆風で壊れる。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
+    description: '落ちた所にからくりの使い魔を置く。毎ターン置ける。使い魔は置いたその場で1発、そのあと3ターン、自分の手番の始めに、いちばん近い敵（520以内）へ山なりに撃つ（190）。HP 480で、敵の爆風で壊れる。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
-    warhead: { ...NO_WARHEAD, turret: { hp: 400, turns: 3, damage: 160, range: 520 } },
+    warhead: { ...NO_WARHEAD, turret: { hp: 480, turns: 3, damage: 190, range: 520 } },
     cooldownTurns: 0,
     fx: { color: 0xe0a060, trailColor: 0xffe0b0, explosionScale: 0, shake: 2 },
   },
