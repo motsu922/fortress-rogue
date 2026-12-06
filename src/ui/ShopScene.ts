@@ -3,6 +3,7 @@
  * 広告と購入は platform/monetize の差し込み口を通す。差し込まれていなければテスト用の仮の画面（本物のお金は動かない）。
  */
 import Phaser from 'phaser';
+import { menuDock } from './menuDock';
 import { audio } from '../audio/audio';
 import { MATERIALS } from '../data/materials';
 import type { MaterialId } from '../data/materials';
@@ -87,6 +88,7 @@ export class ShopScene extends Phaser.Scene {
     const veil = this.add.graphics();
     veil.fillStyle(0x140a1c, this.textures.exists(BG_KEY) ? 0.5 : 0.6).fillRect(-640, -360, 2560, 1440);
     headerBar(this, 'ショップ', '毎日0時に回数と品ぞろえが新しくなる');
+    menuDock(this);
     walletBar(this, 1256, 6, { size: 18 });
     TABS.forEach(([id, label], i) => {
       const b = new NeonButton(this, 230 + i * 410, 102, { w: 390, h: 56, label, size: 22, accent: COLORS.yellow, onPress: () => id !== this.tab && this.go(id) }).setName(`shop-tab-${id}`);

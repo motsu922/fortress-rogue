@@ -3,7 +3,9 @@ import { audio } from '../audio/audio';
 import { resetSave } from '../meta/store';
 import { services } from './services';
 import { saveSettings, settings } from './settings';
-import { COLORS, NeonButton, panel, textJP, fadeIn } from './widgets';
+import { COLORS, NeonButton, headerBar, panel, textJP, fadeIn } from './widgets';
+import { walletBar } from './currency';
+import { menuDock } from './menuDock';
 
 import { haptic } from '../platform/haptics';
 
@@ -11,11 +13,19 @@ export class SettingsScene extends Phaser.Scene {
   constructor() {
     super('Settings');
   }
+  private back: { scene: string; data?: object } = { scene: 'Title' };
+
+  init(data: { back?: { scene: string; data?: object } }) {
+    this.back = data?.back ?? { scene: 'Title' };
+  }
+
   create() {
     fadeIn(this);
-    panel(this, 290, 40, 700, 666, COLORS.magenta, 0.92);
-    textJP(this, 640, 84, '設定', 40, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 8);
-    textJP(this, 640, 120, 'OPTIONS', 16, COLORS.dim).setOrigin(0.5);
+    // どの画面からでも開ける（DECISIONS 267）：上の帯・所持・メニューのアイコン
+    headerBar(this, '設定', '音・画質・操作');
+    walletBar(this, 1256, 6, { size: 18 });
+    menuDock(this);
+    panel(this, 290, 76, 700, 630, COLORS.magenta, 0.92);
     const rows: [string, () => string, () => void][] = [
       ['戦闘の進み方', () => (settings.battleMode === 'realtime' ? 'リアルタイム' : settings.battleMode === 'atb' ? 'セミリアルタイム' : 'ターン制'), () => {
         // ターン制 → セミリアルタイム（行動ゲージ・動いている間は止まる） → リアルタイム
@@ -36,7 +46,7 @@ export class SettingsScene extends Phaser.Scene {
       ['性能表示（FPS）', () => (settings.showFps ? 'ON' : 'OFF'), () => (settings.showFps = !settings.showFps)],
     ];
     rows.forEach(([label, value, toggle], i) => {
-      const y = 166 + i * 58;
+      const y = 124 + i * 62;
       textJP(this, 360, y, label, 24, COLORS.text).setOrigin(0, 0.5);
       const b = new NeonButton(this, 800, y, {
         w: 300,
@@ -71,7 +81,8 @@ export class SettingsScene extends Phaser.Scene {
       },
     });
     textJP(this, 360, 584, '所持データ', 24, COLORS.text).setOrigin(0, 0.5);
-    new NeonButton(this, 640, 660, { w: 260, h: 56, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
-    this.input.keyboard?.on('keydown-ESC', () => this.scene.start('Title'));
+    const leave = () => this.scene.start(this.back.scene, this.back.data);
+    new NeonButton(this, 640, 660, { w: 260, h: 56, label: '戻る', size: 24, accent: COLORS.magenta, onPress: leave }).setName('settings-back');
+    this.input.keyboard?.on('keydown-ESC', leave);
   }
 }

@@ -21,6 +21,8 @@ import type { EventState } from './events';
 import { sanitizeEvent } from './events';
 import type { CodexState } from './codex';
 import { sanitizeCodex } from './codex';
+import type { InboxState } from './inbox';
+import { sanitizeInbox } from './inbox';
 import type { RunState } from './expedition';
 import { GACHA } from '../data/gacha';
 import type { BannerId } from '../data/gacha';
@@ -110,6 +112,8 @@ export interface SaveData {
   event?: EventState;
   /** 図鑑（DECISIONS 194） */
   codex?: CodexState;
+  /** お知らせの既読・メールの受け取り（DECISIONS 267） */
+  inbox?: InboxState;
   /** 強化の素材の所持数（書・強化石・輝石。DECISIONS 174） */
   materials: Partial<Record<MaterialId, number>>;
 }
@@ -281,6 +285,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     daily: sanitizeDaily(r.daily),
     event: sanitizeEvent(r.event),
     codex: sanitizeCodex(r.codex),
+    inbox: sanitizeInbox(r.inbox),
   };
 }
 

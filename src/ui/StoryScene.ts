@@ -3,6 +3,7 @@
  * 会話 → 編成 → 戦闘。勝つと戦闘の後の会話が流れて、ここへ戻る。DECISIONS 176。
  */
 import Phaser from 'phaser';
+import { menuDock } from './menuDock';
 import { audio } from '../audio/audio';
 import { REWARDS } from '../data/gacha';
 import { PART_NAME, STORY, STORY_PARTS, STORY_REWARD, chapterOf, partOf, storyStage } from '../data/story';
@@ -50,6 +51,7 @@ export class StoryScene extends Phaser.Scene {
     veil.fillStyle(0x1a0e06, 0.5);
     veil.fillRect(-640, -360, 2560, 1440);
     headerBar(this, 'ストーリー', ch.subtitle);
+    menuDock(this);
     walletBar(this, 1256, 6, { size: 16 });
     this.drawTabs(ch);
     this.drawStages(ch);

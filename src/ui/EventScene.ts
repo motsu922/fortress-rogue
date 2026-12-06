@@ -3,6 +3,7 @@
  * それぞれ、その週の初めてのクリアで報酬。3段とも勝つとボーナス。DECISIONS 193。
  */
 import Phaser from 'phaser';
+import { menuDock } from './menuDock';
 import { audio } from '../audio/audio';
 import { EVENT_ALL_BONUS, EVENT_TIERS } from '../data/events';
 import { TANKS } from '../data/tanks';
@@ -36,6 +37,7 @@ export class EventScene extends Phaser.Scene {
     veil.fillStyle(0x10081a, 0.55);
     veil.fillRect(-640, -360, 2560, 1440);
     headerBar(this, 'イベント', `今週のイベント・あと${eventDaysLeft()}日で入れ替わり`);
+    menuDock(this);
     walletBar(this, 1256, 6, { size: 16 });
 
     // 上：イベントの名前・ひとこと・3段クリアのボーナス

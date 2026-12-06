@@ -123,6 +123,8 @@ export interface ButtonOptions {
   label: string;
   sub?: string;
   size?: number;
+  /** 小見出しの文字の大きさ（既定は高さで 13 か 16） */
+  subSize?: number;
   accent?: number;
   fill?: number;
   font?: 'jp' | 'px';
@@ -196,7 +198,7 @@ export class NeonButton extends Phaser.GameObjects.Container {
       this.label = mk(scene, 0, opts.sub ? -Math.min(16, opts.h * 0.16) : 0, opts.label, size, COLORS.text).setOrigin(0.5);
       this.add(this.label);
       if (opts.sub) {
-        this.sub = textJP(scene, 0, Math.min(opts.h * 0.27, 26), opts.sub, opts.h >= 90 ? 16 : 13, COLORS.dim).setOrigin(0.5);
+        this.sub = textJP(scene, 0, Math.min(opts.h * 0.27, 26), opts.sub, opts.subSize ?? (opts.h >= 90 ? 16 : 13), COLORS.dim).setOrigin(0.5);
         this.add(this.sub);
       }
     }

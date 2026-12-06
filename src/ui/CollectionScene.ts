@@ -3,6 +3,7 @@
  * 集めた数の節目で報酬を受け取れる。DECISIONS 194。
  */
 import Phaser from 'phaser';
+import { menuDock } from './menuDock';
 import { audio } from '../audio/audio';
 import { CODEX_KINDS, CODEX_MILESTONES } from '../data/codex';
 import type { CodexKind } from '../data/codex';
@@ -44,6 +45,7 @@ export class CollectionScene extends Phaser.Scene {
     veil.fillStyle(0x10081a, 0.62);
     veil.fillRect(-640, -360, 2560, 1440);
     headerBar(this, '図鑑', '集めた英雄・装備、倒した魔物。数の節目で報酬');
+    menuDock(this);
     walletBar(this, 1256, 6, { size: 16 });
     codexOf(save);
     // 種類のタブ

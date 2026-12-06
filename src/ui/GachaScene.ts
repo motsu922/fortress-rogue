@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { menuDock } from './menuDock';
 import { Guide, guideCard } from './guide';
 import { tutFinish, tutState } from '../meta/tutorial';
 import { hasPortrait } from '../data/portraits';
@@ -130,6 +131,7 @@ export class GachaScene extends Phaser.Scene {
     u.removeAll(true);
     u.add(headerBar(this, '英雄召喚', '新しい仲間を呼ぶ'));
     u.add(walletBar(this, 1256, 6, { kinds: ['gems'] }));
+    u.add(menuDock(this));
     u.add(textJP(this, 1256, 34, '所持ダイヤ', 14, COLORS.dim).setOrigin(1, 0));
 
     // 召喚は英雄だけ（装備は敵を倒すと落とす。DECISIONS 130）

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { menuDock } from './menuDock';
 import { rtText } from '../data/realtimeText';
 import { isRealtimeMode } from './settings';
 import { CURRENCY_COLOR, currencyIcon } from './currency';
@@ -77,6 +78,7 @@ export class ExpeditionScene extends Phaser.Scene {
     veil.fillRect(-640, -360, 2560, 1440);
     const run = this.run;
     headerBar(this, `遠征 ─ 深度 ${run.depth}`);
+    menuDock(this);
     textPX(this, 1256, 6, `${run.gold}`, 18, COLORS.yellow).setOrigin(1, 0);
     textJP(this, 1256, 34, '遠征の金貨', 14, COLORS.dim).setOrigin(1, 0);
     // 直前の知らせ（地図の上の巻物）

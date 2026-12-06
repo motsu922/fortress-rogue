@@ -2,6 +2,7 @@
  * ミッション（DECISIONS 184）：左にログインボーナス（7日でひと回り）、右に今日のミッション。
  */
 import Phaser from 'phaser';
+import { menuDock } from './menuDock';
 import { audio } from '../audio/audio';
 import { LOGIN_REWARDS, MISSIONS, MISSION_ALL_BONUS } from '../data/daily';
 import type { MaterialId } from '../data/materials';
@@ -32,6 +33,7 @@ export class DailyScene extends Phaser.Scene {
     services.bg?.setTheme('twilightHighland');
     this.add.graphics().fillStyle(0x140a1c, 0.62).fillRect(-640, -360, 2560, 1440);
     headerBar(this, 'ミッション', '毎日0時に新しくなる');
+    menuDock(this);
     walletBar(this, 1256, 6, { size: 18 });
     dailyOf(save, this.day);
     this.drawLogin();

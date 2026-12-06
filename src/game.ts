@@ -16,6 +16,7 @@ import { ResultScene } from './ui/ResultScene';
 import { SelectScene } from './ui/SelectScene';
 import { SettingsScene } from './ui/SettingsScene';
 import { TitleScene } from './ui/TitleScene';
+import { MailScene, NewsScene } from './ui/InboxScene';
 import { centerUi, LOGICAL_H, LOGICAL_W, services } from './ui/services';
 import { settings } from './ui/settings';
 import { installLifecycle } from './platform/lifecycle';
@@ -53,7 +54,7 @@ export async function startGame(): Promise<void> {
     // 画面いっぱい：縦横比に合わせて 1280×720 より広げる（DECISIONS 201）
     scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 3 },
-    scene: [BootScene, TitleScene, SelectScene, BattleScene, HudScene, ResultScene, SettingsScene, GachaScene, SummonScene, ExpeditionScene, StoryScene, ArenaScene, ShopScene, DailyScene, EventScene, CollectionScene],
+    scene: [BootScene, TitleScene, SelectScene, BattleScene, HudScene, ResultScene, SettingsScene, GachaScene, SummonScene, ExpeditionScene, StoryScene, ArenaScene, ShopScene, DailyScene, EventScene, CollectionScene, NewsScene, MailScene],
   });
   (window as unknown as { __game: Phaser.Game }).__game = game;
   // 戦闘以外の画面（と戦闘の操作盤）は 1280×720 の枠を画面の真ん中へ

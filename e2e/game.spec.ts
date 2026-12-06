@@ -1070,7 +1070,7 @@ test('ショップ：タイトルから開き、広告でダイヤ・パック�
     await tapLogical(page, pos.x, pos.y);
     await page.waitForTimeout(400);
   };
-  await tapNamed('Title', 'menu-5');
+  await tapNamed('Title', 'dock-shop');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Shop'));
   await page.waitForTimeout(400);
   // 日替わり：金貨で装備を買う
@@ -1119,7 +1119,7 @@ test('ミッション：タイトルから開き、ログインボーナスと�
     await tapLogical(page, pos.x, pos.y);
     await page.waitForTimeout(400);
   };
-  await tapNamed('Title', 'menu-6');
+  await tapNamed('Title', 'dock-mission');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Daily'));
   await page.waitForTimeout(400);
   await tapNamed('Daily', 'daily-login');
@@ -1194,7 +1194,7 @@ test('図鑑：英雄が5人そろうと節目の報酬を受け取れる', asyn
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await page.waitForTimeout(400);
-  await tapNamedIn(page, 'Title', 'menu-7');
+  await tapNamedIn(page, 'Title', 'menu-4');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Collection'));
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'e2e/screenshots/codex.png' });
@@ -1461,4 +1461,56 @@ test('はじめての案内：1-5 の前に装備強化', async ({ page }) => {
   const s = await saveData(page);
   expect(s.gear[0].plus).toBe(1);
   expect(s.tutorial.enhance).toBe(2);
+});
+
+test('メニューのアイコン：どの画面でも上の帯から開ける。メールでプレゼントを受け取り、お知らせを読み、戻ると元の画面へ（DECISIONS 267）', async ({ page }) => {
+  await lowQuality(page);
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem(
+      'fortress-rogue.save.v1',
+      JSON.stringify({ version: 1, coins: 0, gems: 0, starRule: 2, units: [{ uid: 'u0', tank: 'storm', xp: 0, stars: 3, skills: {} }], team: [{ tank: 'storm', unit: 'u0', pilot: 'hal' }], gear: [], materials: {}, tutorial: { battle: true }, battlesWon: 1 }),
+    );
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'e2e/screenshots/title.png' });
+  // タイトル → メール：まとめて受け取る
+  await tapNamedIn(page, 'Title', 'dock-mail');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Mail'));
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'e2e/screenshots/mail.png' });
+  await tapNamedIn(page, 'Mail', 'mail-all');
+  await page.waitForTimeout(1000);
+  let s = await saveData(page);
+  expect(s.gems).toBeGreaterThanOrEqual(500);
+  expect(s.coins).toBe(3000);
+  expect(s.inbox.claimed).toContain('m-welcome');
+  // メール → お知らせ（開くと既読）→ 戻るとメール
+  await tapNamedIn(page, 'Mail', 'dock-news');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('News'));
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'e2e/screenshots/news.png' });
+  s = await saveData(page);
+  expect(s.inbox.read.length).toBe(1);
+  await tapNamedIn(page, 'News', 'inbox-row-1');
+  await page.waitForTimeout(500);
+  s = await saveData(page);
+  expect(s.inbox.read.length).toBe(2);
+  await tapNamedIn(page, 'News', 'inbox-back');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Mail'));
+  await tapNamedIn(page, 'Mail', 'inbox-back');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  // 図鑑 → 設定 → 戻ると図鑑
+  await tapNamedIn(page, 'Title', 'menu-4');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Collection'));
+  await page.waitForTimeout(400);
+  await tapNamedIn(page, 'Collection', 'dock-settings');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Settings'));
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'e2e/screenshots/settings.png' });
+  await tapNamedIn(page, 'Settings', 'settings-back');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Collection'));
 });

@@ -3,6 +3,7 @@
  * 勝つとランクポイントとダイヤ、負けるとポイントが減る。自由戦闘（条件を選んで1戦）と練習場もここから。DECISIONS 177。
  */
 import Phaser from 'phaser';
+import { menuDock } from './menuDock';
 import { audio } from '../audio/audio';
 import { TANKS } from '../data/tanks';
 import { ARENA, arenaOf, arenaOpponents, ensureSeason, nextRank, rankIndex, rankOf, rerollArena, seasonDaysLeft, seasonName, teamStrength } from '../meta/arena';
@@ -33,6 +34,7 @@ export class ArenaScene extends Phaser.Scene {
     ensureSeason(save);
     persist();
     headerBar(this, '対戦', 'ライバルの冒険者パーティとランク戦');
+    menuDock(this);
     walletBar(this, 1256, 6, { size: 16 });
     this.drawRank();
     arenaOpponents(save).forEach((o, i) => this.drawOpponent(o, 490 + i * 300));

@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { dailyReadyCount } from '../meta/daily';
 import { audio } from '../audio/audio';
 import { TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
@@ -14,6 +13,7 @@ import { nextStoryStage, storyStars } from '../meta/story';
 import { arenaOf, rankOf } from '../meta/arena';
 import { eventDaysLeft, eventLeft, eventOf } from '../meta/events';
 import { codexReadyCount } from '../meta/codex';
+import { menuDock } from './menuDock';
 
 /** ストーリーのボタンの小見出し：次のステージ（全部クリアなら★の数） */
 function storySub(): string {
@@ -23,11 +23,12 @@ function storySub(): string {
   return n === STORY_STAGES[0].id ? '物語のはじまり' : `次は ${s.id} ${s.name}`;
 }
 
-/** メニュー（右の列）：1段目の高さ・段の間隔・列の中心と幅。ロゴは左（DECISIONS 173） */
-const MENU_Y = 172;
-const MENU_STEP = 51;
-const MENU_X = 880;
-const MENU_W = 380;
+/** メニュー（右の列）：1段目の高さ・段の間隔・列の中心と幅・ボタンの高さ。ロゴは左（DECISIONS 173・267） */
+const MENU_Y = 168;
+const MENU_STEP = 96;
+const MENU_X = 940;
+const MENU_W = 470;
+const MENU_H = 82;
 /** ロゴ（左）：中心と幅 */
 const LOGO = { x: 352, y: 246, w: 640 };
 
@@ -93,25 +94,23 @@ export class TitleScene extends Phaser.Scene {
       this.tweens.add({ targets: [body, bar], y: '-=3', duration: 600 + i * 90, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     });
 
+    // 冒険の行き先だけを大きく並べる。召喚・ショップ・ミッション・メール・お知らせ・設定は上のアイコンから（DECISIONS 267）
     const items: [string, string, () => void][] = [
       ['ストーリー', storySub(), () => this.scene.start('Story')],
       ['遠征', save.run ? `続きから（深度 ${save.run.depth}）` : '道を選んで進み、ボスを目指す', () => this.scene.start('Expedition')],
       ['対戦', `ランク戦（${rankOf(arenaOf(save).points).name}）・自由戦闘`, () => this.scene.start('Arena')],
       ['イベント', `今週：${eventOf().name}（あと${eventDaysLeft()}日）`, () => this.scene.start('Event')],
-      ['英雄召喚', '新しい仲間を呼ぶ', () => this.scene.start('Gacha', { back: { scene: 'Title' } })],
-      ['ショップ', '日替わりの品・強化パック・ダイヤ', () => this.scene.start('Shop', { back: { scene: 'Title' } })],
-      ['ミッション', 'ログインボーナス・今日のミッション', () => this.scene.start('Daily', { back: { scene: 'Title' } })],
       ['図鑑', '集めた英雄・装備・倒した魔物', () => this.scene.start('Collection')],
-      ['設定', '音・画質・操作', () => this.scene.start('Settings')],
     ];
-    const accents = [COLORS.yellow, 0xd060ff, COLORS.cyan, 0xff7a5a, 0xffd84d, 0xff9a40, 0x7fe8ff, 0x9ae07a, COLORS.magenta];
+    const accents = [COLORS.yellow, 0xd060ff, COLORS.cyan, 0xff7a5a, 0x9ae07a];
     items.forEach(([label, sub, fn], i) => {
       new NeonButton(this, MENU_X, MENU_Y + i * MENU_STEP, {
         w: MENU_W,
-        h: 47,
+        h: MENU_H,
         label,
         sub,
-        size: 24,
+        size: 34,
+        subSize: 17,
         accent: accents[i],
         onPress: () => {
           audio.resume();
@@ -122,29 +121,27 @@ export class TitleScene extends Phaser.Scene {
         .setName(`menu-${i}`)
         .setDepth(20);
     });
-    // はじめての人への道しるべ：最初は遠征、まだ召喚していなければ召喚
+    // はじめての人への道しるべ・受け取れる物の札（ボタンの右上に貼る）
     const badge = (i: number, text: string) => {
-      const y = MENU_Y + i * MENU_STEP;
-      const t0 = textJP(this, 0, 0, text, 17, 0x2a1606);
-      const off = MENU_W / 2 + t0.width / 2 + 34;
-      t0.destroy();
-      const b = this.add.container(MENU_X + off, y).setDepth(21);
-      const t = textJP(this, 0, 0, text, 17, 0x2a1606).setOrigin(0.5);
+      const y = MENU_Y + i * MENU_STEP - MENU_H / 2;
+      const t = textJP(this, 0, 0, text, 18, 0x2a1606).setOrigin(0.5);
+      const x = MENU_X + MENU_W / 2 - t.width / 2 - 24;
+      const b = this.add.container(x, y).setDepth(21);
       const g = this.add.graphics();
       g.fillStyle(0xffd84d, 1);
-      g.fillRoundedRect(-t.width / 2 - 14, -17, t.width + 28, 34, 10);
-      g.fillTriangle(-t.width / 2 - 14, -8, -t.width / 2 - 28, 0, -t.width / 2 - 14, 8);
+      g.lineStyle(2, 0x2a1606, 1);
+      g.fillRoundedRect(-t.width / 2 - 14, -16, t.width + 28, 32, 10);
+      g.strokeRoundedRect(-t.width / 2 - 14, -16, t.width + 28, 32, 10);
       b.add([g, t]);
-      this.tweens.add({ targets: b, x: MENU_X + off - 8, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      this.tweens.add({ targets: b, y: y - 5, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     };
     if (save.battlesWon === 0 && !save.run) badge(0, 'はじめはここから！');
-    if (save.totalPulls === 0 && save.battlesWon > 0) badge(4, '仲間を呼ぼう');
-    else if (dailyReadyCount(save) > 0) badge(6, `受け取れます ×${dailyReadyCount(save)}`);
     if (save.battlesWon > 0 && eventLeft(save) > 0) badge(3, `今週 あと${eventLeft(save)}段`);
-    if (codexReadyCount(save) > 0) badge(7, `報酬 ×${codexReadyCount(save)}`);
+    if (codexReadyCount(save) > 0) badge(4, `報酬 ×${codexReadyCount(save)}`);
+    menuDock(this, { backing: true });
     textJP(this, 1270, 712, 'Phase 1 試作版 v0.3', 13, COLORS.dim).setOrigin(1, 1);
-    walletBar(this, 1262, 18, { size: 18, stroke: '#10204a' });
-    textJP(this, 1262, 48, 'ダイヤ：召喚　金貨：強化', 14, 0xffffff).setOrigin(1, 0).setStroke('#10204a', 4);
+    walletBar(this, 1262, 8, { size: 18, stroke: '#10204a' });
+    textJP(this, 1262, 38, 'ダイヤ：召喚　金貨：強化', 13, 0xffffff).setOrigin(1, 0).setStroke('#10204a', 4);
     textJP(this, 10, 712, '戦場のどこでも引っぱって離すと放つ・2本指で視点 ／ PC: ←→歩く ↑↓角度 Q/E強さ 1-3わざ Space放つ', 15, COLORS.dim).setOrigin(0, 1);
 
     this.input.once('pointerdown', () => {

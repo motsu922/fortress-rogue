@@ -4,6 +4,7 @@ import { rtText } from '../data/realtimeText';
 import { isRealtimeMode } from './settings';
 import { awakening, canFuse, canRaise, fuse, fusionCost, fusionMaterialStars, fusionPlan, PROGRESSION, maxLevel, maxLevelFor, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent, unitLevel, xpForLevel } from '../meta/progression';
 import Phaser from 'phaser';
+import { menuDock } from './menuDock';
 import { audio } from '../audio/audio';
 import { AWAKEN_ATK, AWAKEN_HP, effectiveTankDef, gearKeyActive } from '../combat/loadout';
 import type { BattleMode, Difficulty } from '../core/types';
@@ -125,6 +126,7 @@ export class SelectScene extends Phaser.Scene {
     veil.fillStyle(0x1a0e06, 0.62);
     veil.fillRect(-640, -360, 2560, 1440);
     headerBar(this, this.mode === 'vsAi' ? '編成' : '編成（練習）', this.mode === 'vsAi' ? '枠を選んでキャラをタップ' : '1枠目のキャラで練習');
+    menuDock(this);
     this.drawWallet();
 
     this.buildPages();
