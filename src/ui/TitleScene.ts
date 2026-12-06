@@ -13,7 +13,7 @@ import { eventDaysLeft, eventLeft, eventOf } from '../meta/events';
 import { codexReadyCount } from '../meta/codex';
 import { menuDock, menuIconKey, uiIconKey } from './menuDock';
 import { PORTRAITS } from '../data/portraits';
-import { loadPortrait } from './portrait';
+import { contentTop, loadPortrait } from './portrait';
 
 /** ストーリーのボタンの小見出し：次のステージ（全部クリアなら★の数） */
 function storySub(): string {
@@ -30,9 +30,9 @@ const MENU_X = 940;
 const MENU_W = 470;
 const MENU_H = 82;
 /** ロゴ（左）：中心と幅 */
-const LOGO = { x: 205, y: 118, w: 380 };
-/** 大きく出すキャラの一枚絵（左。下端を画面の下に合わせる。DECISIONS 272） */
-const HERO_ART = { x: 480, bottom: 742, h: 740 };
+const LOGO = { x: 350, y: 500, w: 680 };
+/** 背景に大きく出すキャラの一枚絵（左。絵の描かれている上端を top に合わせる。DECISIONS 272・273） */
+const HERO_ART = { x: 380, top: 24, h: 980 };
 /** 敵だけのキャラ（手に入らない）は出さない */
 const TITLE_ART_SKIP = new Set<TankId>(['shadow_guard', 'abyss_summoner']);
 
@@ -50,10 +50,12 @@ export class TitleScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => (gone = true));
     loadPortrait(this, id, (key) => {
       if (gone) return;
-      const img = this.add.image(HERO_ART.x, HERO_ART.bottom + 24, key).setOrigin(0.5, 1).setDepth(2).setAlpha(0).setName('title-hero');
-      img.setScale(HERO_ART.h / img.height);
-      this.tweens.add({ targets: img, alpha: 1, y: HERO_ART.bottom, duration: 600, ease: 'Quad.out', onComplete: () => {
-        this.tweens.add({ targets: img, y: HERO_ART.bottom - 6, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      const k = HERO_ART.h / this.textures.get(key).getSourceImage().height;
+      // 台紙の上の透明な所を除いて、絵の上端をそろえる（しゃがんだ絵でも顔が上に来る）
+      const y = HERO_ART.top - contentTop(this, key) * k;
+      const img = this.add.image(HERO_ART.x, y + 24, key).setOrigin(0.5, 0).setScale(k).setDepth(2).setAlpha(0).setName('title-hero');
+      this.tweens.add({ targets: img, alpha: 1, y, duration: 600, ease: 'Quad.out', onComplete: () => {
+        this.tweens.add({ targets: img, y: y - 6, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       } });
     });
   }
@@ -67,6 +69,12 @@ export class TitleScene extends Phaser.Scene {
     veil.fillRect(-640, 420, 2560, 660);
 
     // タイトルロゴ（アーチクロニクル。public/ui/title_logo.webp）。読み込み前・失敗時は文字で代わりに出す
+    // ロゴの後ろの淡い光（背景のキャラ絵の上でも文字が読めるように）
+    const halo = this.add.graphics().setDepth(4);
+    for (let r = 10; r >= 1; r--) {
+      halo.fillStyle(0xffffff, 0.045);
+      halo.fillEllipse(LOGO.x, LOGO.y + 20, LOGO.w * (0.5 + r * 0.06), LOGO.w * (0.28 + r * 0.035));
+    }
     const fallback = textJP(this, LOGO.x, LOGO.y, 'アーチクロニクル', 56, 0x1a2a6a).setOrigin(0.5).setStroke('#ffffff', 12).setDepth(5);
     // 画面を作っている最中は sys.isActive() が false なので、画面を離れたかは shutdown で見る
     let gone = false;
