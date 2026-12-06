@@ -3892,8 +3892,8 @@
     },
     "knight": {
       "file": "familiar_knight.png",
-      "frameWidth": 144,
-      "frameHeight": 84,
+      "frameWidth": 170,
+      "frameHeight": 81,
       "scale": 0.5,
       "animations": {
         "appear": {
@@ -3913,17 +3913,17 @@
         },
         "shoot": {
           "row": 3,
-          "frames": 5,
+          "frames": 7,
           "fps": 14
         },
         "hit": {
           "row": 4,
-          "frames": 3,
+          "frames": 4,
           "fps": 12
         },
         "break": {
           "row": 5,
-          "frames": 5,
+          "frames": 7,
           "fps": 10
         }
       }

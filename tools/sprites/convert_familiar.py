@@ -31,7 +31,7 @@ FPS = {'appear': 10, 'idle': 6, 'aim': 10, 'shoot': 14, 'hit': 12, 'break': 10}
 SHEETS = {
     'cannon': {'file': 'familiar_cannon_v2.png', 'rows': [4, 3, 4, 5, 3, 5], 'idle_h': 66},
     'soldier': {'file': 'familiar_soldier_v2.png', 'rows': [4, 3, 4, 5, 3, 5], 'idle_h': 52},
-    'knight': {'file': 'familiar_knight_v1_raw.png', 'rows': [4, 3, 4, 5, 3, 5], 'idle_h': 80},
+    'knight': {'file': 'familiar_knight_v2.png', 'rows': [4, 3, 4, 7, 4, 7], 'idle_h': 80, 'even': [3, 5]},
 }
 SHOT = {'file': 'familiar_shot_v2.png', 'frames': 4, 'h': 20}
 
@@ -74,7 +74,22 @@ def merge_to(spans: list[tuple[int, int]], n: int) -> list[tuple[int, int]]:
     return spans
 
 
-def cut_frames(img: np.ndarray, rows: list[int]) -> list[list[np.ndarray]]:
+def split_even(dens: np.ndarray, n: int) -> list[tuple[int, int]]:
+    """絵の量 dens（線ごと）を n 個に、等間隔の付近のいちばん少ない所で分ける"""
+    xs = np.nonzero(dens)[0]
+    lo_, hi_ = int(xs.min()), int(xs.max()) + 1
+    step = (hi_ - lo_) / n
+    cuts = [lo_]
+    for i in range(1, n):
+        c = lo_ + step * i
+        lo, hi = int(c - step * 0.3), int(c + step * 0.3)
+        cuts.append(lo + int(np.argmin(dens[lo:hi])))
+    cuts.append(hi_)
+    return list(zip(cuts[:-1], cuts[1:]))
+
+
+def cut_frames(img: np.ndarray, rows: list[int], even: tuple[int, ...] = ()) -> list[list[np.ndarray]]:
+    """even：破片や光の尾がコマどうしをつなぐ行（等間隔の付近で切る）"""
     solid = img[..., 3] > 0
     row_spans = merge_to(runs(solid.any(axis=1), 6), len(rows))
     if len(row_spans) != len(rows):
@@ -91,11 +106,12 @@ def cut_frames(img: np.ndarray, rows: list[int]) -> list[list[np.ndarray]]:
         cuts.append(bot)
         row_spans = list(zip(cuts[:-1], cuts[1:]))
     out = []
-    for (y0, y1), n in zip(row_spans, rows):
+    for r, ((y0, y1), n) in enumerate(zip(row_spans, rows)):
         band = img[y0:y1]
         col_spans = merge_to(runs((band[..., 3] > 0).any(axis=0), 3), n)
-        if len(col_spans) != n:
-            raise SystemExit(f'コマが {len(col_spans)} 個（{n} 個のはず）')
+        if len(col_spans) != n or r in even:
+            # コマどうしが（飛び散る破片などで）つながっている行：だいたい等間隔として、その付近でいちばん絵の少ない縦の線で切る
+            col_spans = split_even((band[..., 3] > 0).sum(axis=0), n)
         out.append([band[:, x0:x1] for x0, x1 in col_spans])
     return out
 
@@ -129,7 +145,7 @@ def feet_x(a: np.ndarray) -> float:
 
 def build(kind: str, d: dict, manifest: dict) -> None:
     img = key_out(SRC / d['file'])
-    frames = [[trim(f) for f in row] for row in cut_frames(img, d['rows'])]
+    frames = [[trim(f) for f in row] for row in cut_frames(img, d['rows'], tuple(d.get('even', ())))]
     k = d['idle_h'] / max(f.shape[0] for f in frames[1])
     small = [[trim(shrink(f, k)) for f in row] for row in frames]
     # コマの大きさ：足元の中心から左右どちらにも入る幅
