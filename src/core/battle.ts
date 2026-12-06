@@ -1678,14 +1678,14 @@ export class Battle {
       const foes = this.tanks.filter((o) => o.alive && o.team !== owner.team);
       const picks: TankState[] = [];
       while (picks.length < 2 && foes.length) picks.push(foes.splice(this.rng.int(0, foes.length - 1), 1)[0]);
-      const points: { x: number; y: number }[] = [];
-      for (const o of picks) {
-        const h = this.defOf(o).hitbox.h;
-        points.push({ x: o.x, y: o.y - h / 2 });
-        const kp: Projectile = { id: -(200000 + this.fieldSeq * 10 + points.length), ownerId: owner.id, weaponId: 'thunder', generation: 1, x: o.x, y: o.y - h / 2, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: { ...WEAPONS.normal.warhead, damage: 120, blastRadius: 12, craterRadius: 0 }, alive: false };
-        this.resolveImpact(kp, { kind: 'tank', x: o.x, y: o.y - h / 2, tankId: o.id });
-      }
+      const points = picks.map((o) => ({ x: o.x, y: o.y - this.defOf(o).hitbox.h / 2 }));
+      // 雷の出来事を先に出す（画面では雷が落ちてからダメージが出るように。DECISIONS 280）
       this.emit({ type: 'field', tick: this.tick, id: f.id, ownerId: owner.id, kind: f.kind, x: f.x, y: f.y, radius: f.radius, turns: f.turnsLeft, state: 'pulse', points });
+      picks.forEach((o, i) => {
+        const pt = points[i];
+        const kp: Projectile = { id: -(200000 + this.fieldSeq * 10 + i + 1), ownerId: owner.id, weaponId: 'thunder', generation: 1, x: pt.x, y: pt.y, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: { ...WEAPONS.normal.warhead, damage: 120, blastRadius: 12, craterRadius: 0 }, alive: false };
+        this.resolveImpact(kp, { kind: 'tank', x: pt.x, y: pt.y, tankId: o.id });
+      });
     } else if (f.kind === 'sanctuary') {
       for (const a of this.tanks) if (a.alive && a.team === owner.team && this.inSanctuary(a)) this.healUnit(a, owner, 110);
       this.emit({ type: 'field', tick: this.tick, id: f.id, ownerId: owner.id, kind: f.kind, x: f.x, y: f.y, radius: f.radius, turns: f.turnsLeft, state: 'pulse' });

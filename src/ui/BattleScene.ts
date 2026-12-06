@@ -1041,6 +1041,10 @@ export class BattleScene extends Phaser.Scene {
   private zoneViews = new Map<number, { g: Phaser.GameObjects.Graphics; timer: Phaser.Time.TimerEvent; label: Phaser.GameObjects.Text }>();
   /** 押すだけの固有スキルの場の見た目（月夜の暗幕・雷雲・聖域のドーム） */
   private fieldViews = new Map<number, Phaser.GameObjects.GameObject[]>();
+  /** 雷雲の浮かぶ高さ（雷はここから落ちる） */
+  private stormCloudY = 30;
+  /** 雷雲を呼んだ時刻（呼んだ直後の雷は、固有スキルの帯が消えてから見せる） */
+  private stormPlacedAt = -1e9;
   private stageTheme: import('../data/stages').BackgroundThemeId = 'skyRuins';
   private addZoneView(id: number, kind: 'fire' | 'heal' | 'frost', x: number, y: number, r: number) {
     const color = kind === 'fire' ? 0xff6020 : kind === 'heal' ? 0xffa0d0 : 0xa0e8ff;
@@ -1824,7 +1828,7 @@ export class BattleScene extends Phaser.Scene {
 
   /** 戦闘の出来事を受け取る。使い魔の射撃があれば、そこから先は見せ場として1発ずつ順に出す（ターン制のみ） */
   private feedEvents(events: BattleEvent[]) {
-    const isShot = (e: BattleEvent) => e.type === 'turret' && e.state === 'shot' && e.tx !== undefined && e.ty !== undefined;
+    const isShot = (e: BattleEvent) => (e.type === 'turret' && e.state === 'shot' && e.tx !== undefined && e.ty !== undefined) || this.isStormPulse(e);
     const k = this.battle.realtime ? -1 : events.findIndex(isShot);
     if (k < 0) return this.handleEvents(events);
     this.handleEvents(events.slice(0, k));
@@ -1846,6 +1850,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     const shot = seg[0];
+    if (this.isStormPulse(shot)) return this.playStormShow(seg);
     if (shot.type !== 'turret' || shot.tx === undefined || shot.ty === undefined) {
       this.handleEvents(seg);
       return this.playTurretShot();
@@ -1925,6 +1930,59 @@ export class BattleScene extends Phaser.Scene {
           },
         });
       });
+    });
+  }
+
+  /** 雷雲の雷（毎ターンの始めに敵2体へ落ちる）の出来事か */
+  private isStormPulse(e: BattleEvent): boolean {
+    return e.type === 'field' && e.kind === 'storm' && e.state === 'pulse' && !!e.points?.length;
+  }
+
+  /** 雷1本：雷雲から太い雷が落ち、光の柱が少し残って、揺れる（DECISIONS 280） */
+  private stormStrike(x: number, y: number) {
+    const top = Math.min(this.stormCloudY, y - 60);
+    this.effects.lightning(x + 14, top, x, y, 0x9ad8ff);
+    this.effects.lightning(x - 10, top + 10, x, y, 0xd8f0ff);
+    this.time.delayedCall(120, () => this.effects.lightning(x + 4, top + 4, x, y, 0x9ad8ff));
+    const pillar = this.add.rectangle(x, (top + y) / 2, 16, y - top, 0xbfe6ff, 0.55).setDepth(70).setBlendMode(blend.glow);
+    this.tweens.add({ targets: pillar, scaleX: 0.15, alpha: 0, duration: 650, ease: 'Quad.easeIn', onComplete: () => pillar.destroy() });
+    this.effects.splitBurst(x, y, 0x9ad8ff);
+    const flash = this.add.circle(x, y, 34, 0xe8f6ff, 0.9).setDepth(71).setBlendMode(blend.glow);
+    this.tweens.add({ targets: flash, scale: 2.2, alpha: 0, duration: 320, onComplete: () => flash.destroy() });
+    this.bgFlash(0.5);
+    this.shake(4, 140);
+    audio.split();
+  }
+
+  /**
+   * 雷雲の見せ場（ターン制）：使い魔の射撃と同じく戦闘を止め、雷雲と雷の落ちる敵が入るようにカメラを寄せ、
+   * 「〜の雷！」の文字 → 1体ずつ雷 → その雷のダメージ、の順に見せる。呼んだ直後は固有スキルの帯が消えるのを待つ（DECISIONS 280）
+   */
+  private playStormShow(seg: BattleEvent[]) {
+    const e = seg[0];
+    if (e.type !== 'field' || !e.points?.length) {
+      this.handleEvents(seg);
+      return this.playTurretShot();
+    }
+    const k = 1 / Math.max(1, this.battle.atb ? this.atbSpeed * 0.75 : 1);
+    const pts = e.points;
+    const mx = pts.reduce((a, p) => a + p.x, 0) / pts.length;
+    const my = pts.reduce((a, p) => a + p.y, 0) / pts.length;
+    const wait = Math.max(0, this.stormPlacedAt + 1300 - this.time.now);
+    this.time.delayedCall(wait, () => {
+      this.focus = { x: mx, y: (my + Math.min(this.stormCloudY, my - 60)) / 2, until: this.time.now + 60_000 };
+      const def = this.battle.defOf(this.tank(e.ownerId));
+      this.popup({ x: mx, y: Math.min(...pts.map((p) => p.y)) - 46, text: `${weaponLabel(def, 'storm_cloud', WEAPONS.storm_cloud.name)}の雷！`, color: 0x9ad8ff });
+      pts.forEach((p, i) =>
+        this.time.delayedCall((520 + i * 320) * k, () => {
+          this.stormStrike(p.x, p.y);
+          if (i === pts.length - 1) {
+            // 雷のダメージ（倒れた なども）は落ちたあとに出す
+            this.handleEvents(seg.slice(1));
+            this.time.delayedCall(700 * k, () => this.playTurretShot());
+          }
+        }),
+      );
     });
   }
 
@@ -2307,6 +2365,8 @@ export class BattleScene extends Phaser.Scene {
               if (g >= 0) top = Math.min(top, g);
             }
             const cy = Math.max(30, top - 150);
+            this.stormCloudY = cy + 20;
+            this.stormPlacedAt = this.time.now;
             for (let x = 0; x < T.width + 300; x += 520) {
               const im = this.add.image(x, cy, 'field_storm_cloud').setDepth(5).setScale(0.55).setAlpha(0);
               imgs.push(im);
@@ -2350,7 +2410,7 @@ export class BattleScene extends Phaser.Scene {
           this.shake(5, 200);
           if (!this.battle.realtime) this.startCinematic(owner.x, owner.y - 20, 2.4, 1100, 0.2);
         } else if (e.state === 'pulse') {
-          if (e.kind === 'storm') for (const pt of e.points ?? []) this.effects.lightning(pt.x + 20, Math.max(24, pt.y - 200), pt.x, pt.y, 0x9ad8ff);
+          if (e.kind === 'storm') for (const pt of e.points ?? []) this.stormStrike(pt.x, pt.y);
           if (e.kind === 'sanctuary') this.effects.heal(e.x, e.y);
         } else {
           for (const o of this.fieldViews.get(e.id) ?? []) {
