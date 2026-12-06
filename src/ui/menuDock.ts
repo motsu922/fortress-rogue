@@ -1,7 +1,7 @@
 /**
  * どの画面からでも開けるメニュー（DECISIONS 267）：召喚・ショップ・ミッション・メール・お知らせ・設定。
  * 戦闘以外の画面の上の帯（所持ダイヤ・金貨のすぐ左）に、アイコンを横一列に並べる。
- * 絵（public/sprites/icons/icon_menu_{ID}.png）が届くまでは、図形で描いた仮のアイコンを出す。
+ * 絵は public/sprites/icons/icon_menu_{ID}.png（tools/sprites/convert_menu_icons.py で切り出す）。読めなかったときは図形で描いた仮のアイコン。
  */
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
@@ -32,7 +32,7 @@ export const MENU: MenuDef[] = [
 ];
 
 /** 届いた絵の ID（届いたらここに足す） */
-export const MENU_ICON_IDS: MenuId[] = [];
+export const MENU_ICON_IDS: MenuId[] = ['summon', 'shop', 'mission', 'mail', 'news', 'settings'];
 export const menuIconKey = (id: MenuId) => `icon_menu_${id}`;
 
 /** 並びの右端のアイコンの中心・間隔・アイコンの大きさ */
@@ -160,7 +160,7 @@ export function menuDock(scene: Phaser.Scene, opts: { backing?: boolean; depth?:
       item.add(glow);
     }
     const key = menuIconKey(d.id);
-    const icon = scene.textures.exists(key) ? scene.add.image(0, 0, key).setDisplaySize(DOCK.size + 6, DOCK.size + 6) : placeholderIcon(scene, d, DOCK.size);
+    const icon = scene.textures.exists(key) ? scene.add.image(0, -1, key).setDisplaySize(DOCK.size + 8, DOCK.size + 8) : placeholderIcon(scene, d, DOCK.size);
     item.add(icon);
     const label = textJP(scene, 0, DOCK.size / 2 + 5, d.label, 12, current ? COLORS.yellow : COLORS.text).setOrigin(0.5).setStroke('#140a1c', 4);
     if (label.width > DOCK.step - 2) label.setScale((DOCK.step - 2) / label.width);

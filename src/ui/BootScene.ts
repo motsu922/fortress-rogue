@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { ICON_IDS, iconKey } from '../data/icons';
+import { MENU_ICON_IDS, menuIconKey } from './menuDock';
 import { LINK_ICON_KINDS, LINK_LOOK_IDS, linkIconKey, linkLookKey } from '../data/links';
 import { loadGearImages } from './gearIcon';
 import { loadMaterialImages } from './materialIcon';
@@ -21,6 +22,8 @@ export class BootScene extends Phaser.Scene {
     // 画像素材の一覧（無くても動く。読み込み失敗は無視）
     this.load.json(MANIFEST_KEY, 'sprites/manifest.json');
     for (const id of ICON_IDS) this.load.image(iconKey(id), `sprites/icons/icon_${id}.png`);
+    // メニューのアイコン（上の帯。DECISIONS 267）
+    for (const id of MENU_ICON_IDS) this.load.image(menuIconKey(id), `sprites/icons/icon_menu_${id}.png`);
     // 連鎖：頭の上の印と、効果ごとのアイコン
     this.load.image('link_mark', 'sprites/icons/link_mark.png');
     for (const k of LINK_ICON_KINDS) this.load.image(linkIconKey(k), `sprites/icons/icon_link_${k}.png`);
