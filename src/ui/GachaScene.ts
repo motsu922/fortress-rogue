@@ -23,6 +23,7 @@ import { RARITY_COLOR } from './SelectScene';
 import { gearIcon } from './gearIcon';
 import { effectText, mainShort } from '../meta/gear';
 import { GEAR_KEY, GEAR_MAIN } from '../data/gear';
+import { menuBg } from './menuBg';
 import { services } from './services';
 import { COLORS, NeonButton, drawCard, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn } from './widgets';
 import { walletBar } from './currency';
@@ -77,8 +78,9 @@ export class GachaScene extends Phaser.Scene {
   create() {
     fadeIn(this);
     services.bg?.setTheme('twilightHighland');
+    menuBg(this, 'guild');
     const veil = this.add.graphics();
-    veil.fillStyle(0x1a0e06, 0.55);
+    veil.fillStyle(0x1a0e06, 0.4);
     veil.fillRect(-640, -360, 2560, 1440);
     this.fx = new Effects(this, 600);
     this.ui = this.add.container(0, 0);

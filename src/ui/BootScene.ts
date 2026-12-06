@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { MENU_BG_IDS, menuBgKey, menuBgUrl } from './menuBg';
 import { ICON_IDS, iconKey } from '../data/icons';
 import { MENU_ART_IDS, MENU_ICON_IDS, UI_ICON_IDS, menuIconKey, uiIconKey } from './menuDock';
 import { LINK_ICON_KINDS, LINK_LOOK_IDS, linkIconKey, linkLookKey } from '../data/links';
@@ -23,6 +24,8 @@ export class BootScene extends Phaser.Scene {
     this.load.json(MANIFEST_KEY, 'sprites/manifest.json');
     // タイトルのロゴは先に読む（タイトル画面で読み始めると、遅い回線で文字の代わりのまま残ることがあった）
     this.load.image('title_logo', 'ui/title_logo.webp');
+    // メニュー画面の背景（DECISIONS 276）
+    for (const id of MENU_BG_IDS) this.load.image(menuBgKey(id), menuBgUrl(id));
     for (const id of ICON_IDS) this.load.image(iconKey(id), `sprites/icons/icon_${id}.png`);
     // メニューのアイコン（上の帯。DECISIONS 267）
     for (const id of [...MENU_ICON_IDS, ...MENU_ART_IDS]) this.load.image(menuIconKey(id), `sprites/icons/icon_menu_${id}.png`);

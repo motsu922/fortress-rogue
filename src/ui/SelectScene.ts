@@ -28,6 +28,7 @@ import { materialIcon } from './materialIcon';
 import type { HeroUnit } from '../meta/collection';
 import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
+import { menuBg } from './menuBg';
 import { services } from './services';
 import type { AllyControl, BattleConfig, EnemyFormation } from './services';
 import { gearIcon } from './gearIcon';
@@ -122,8 +123,9 @@ export class SelectScene extends Phaser.Scene {
   create() {
     fadeIn(this);
     services.bg?.setTheme('skyRuins');
+    menuBg(this, 'guild');
     const veil = this.add.graphics();
-    veil.fillStyle(0x1a0e06, 0.62);
+    veil.fillStyle(0x1a0e06, 0.45);
     veil.fillRect(-640, -360, 2560, 1440);
     headerBar(this, this.mode === 'vsAi' ? '編成' : '編成（練習）', this.mode === 'vsAi' ? '枠を選んでキャラをタップ' : '1枠目のキャラで練習');
     menuDock(this);

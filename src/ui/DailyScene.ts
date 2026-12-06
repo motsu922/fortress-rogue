@@ -12,6 +12,7 @@ import { todayKey } from '../meta/shop';
 import { persist, save } from '../meta/store';
 import { currencyIcon, walletBar } from './currency';
 import { materialIcon } from './materialIcon';
+import { menuBg } from './menuBg';
 import { services } from './services';
 import { COLORS, NeonButton, drawCard, fadeIn, headerBar, textJP } from './widgets';
 
@@ -31,7 +32,8 @@ export class DailyScene extends Phaser.Scene {
   create() {
     fadeIn(this);
     services.bg?.setTheme('twilightHighland');
-    this.add.graphics().fillStyle(0x140a1c, 0.62).fillRect(-640, -360, 2560, 1440);
+    menuBg(this, 'guild');
+    this.add.graphics().fillStyle(0x140a1c, 0.45).fillRect(-640, -360, 2560, 1440);
     headerBar(this, 'ミッション', '毎日0時に新しくなる');
     menuDock(this);
     walletBar(this, 1256, 6, { size: 18 });

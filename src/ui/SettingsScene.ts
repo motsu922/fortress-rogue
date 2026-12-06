@@ -1,3 +1,4 @@
+import { menuBg } from './menuBg';
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { resetSave } from '../meta/store';
@@ -21,6 +22,7 @@ export class SettingsScene extends Phaser.Scene {
 
   create() {
     fadeIn(this);
+    menuBg(this, 'guild');
     // どの画面からでも開ける（DECISIONS 267）：上の帯・所持・メニューのアイコン
     headerBar(this, '設定', '音・画質・操作');
     walletBar(this, 1256, 6, { size: 18 });

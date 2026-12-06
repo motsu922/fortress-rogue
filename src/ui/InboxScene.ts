@@ -10,6 +10,7 @@ import { persist, save } from '../meta/store';
 import { walletBar } from './currency';
 import { menuDock } from './menuDock';
 import { rewardRow, rewardText } from './rewardRow';
+import { menuBg } from './menuBg';
 import { services } from './services';
 import { COLORS, NeonButton, drawCard, fadeIn, headerBar, textJP } from './widgets';
 
@@ -38,7 +39,8 @@ abstract class InboxBase<T extends { id: string; date: string; title: string; bo
   create() {
     fadeIn(this);
     services.bg?.setTheme('twilightHighland');
-    this.add.graphics().fillStyle(0x140a1c, 0.62).fillRect(-640, -360, 2560, 1440);
+    menuBg(this, 'guild');
+    this.add.graphics().fillStyle(0x140a1c, 0.45).fillRect(-640, -360, 2560, 1440);
     const [t, sub] = this.title();
     headerBar(this, t, sub);
     walletBar(this, 1256, 6, { size: 18 });

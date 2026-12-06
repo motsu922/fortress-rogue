@@ -11,6 +11,7 @@ import { aliveMembers, applyBattle, applyRest, applyTreasure, bankedGems, banked
 import type { MapNode, NodeKind, RunState } from '../meta/expedition';
 import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
+import { menuBg } from './menuBg';
 import { services } from './services';
 import type { BattleConfig } from './services';
 import { COLORS, GOLD, NeonButton, diamond, drawBar, drawCard, headerBar, openModal, panel, sectionTitle, textJP, textPX, fadeIn } from './widgets';
@@ -64,6 +65,7 @@ export class ExpeditionScene extends Phaser.Scene {
   create() {
     fadeIn(this);
     services.bg?.setTheme('twilightHighland');
+    menuBg(this, 'camp');
     if (!save.run) {
       const seed = Math.floor(Math.random() * 1e9) >>> 0;
       this.run = newRun(seed, save.team.map((t) => ({ tankId: t.tank, pilotId: t.pilot, unitUid: t.unit, gearMods: slotGearMods(save, t) })), 1 + (save.expeditionsCleared ?? 0));
@@ -74,7 +76,7 @@ export class ExpeditionScene extends Phaser.Scene {
       if (!this.run.visited.includes(r.nodeId)) this.run = applyBattle(this.run, r.nodeId, r.win, r.hp);
     }
     const veil = this.add.graphics();
-    veil.fillStyle(0x0e0a16, 0.55);
+    veil.fillStyle(0x0e0a16, 0.35);
     veil.fillRect(-640, -360, 2560, 1440);
     const run = this.run;
     headerBar(this, `遠征 ─ 深度 ${run.depth}`);

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { save } from '../meta/store';
+import { menuBg } from './menuBg';
 import { services } from './services';
 import { COLORS, NeonButton, textJP, fadeIn } from './widgets';
 import { walletBar } from './currency';
@@ -36,6 +37,7 @@ export class TitleScene extends Phaser.Scene {
   create() {
     fadeIn(this);
     services.bg?.setTheme('dayMeadow');
+    menuBg(this, 'day');
     // 下半分に夕暮れの影（メニューを読みやすく）
     const veil = this.add.graphics();
     veil.fillGradientStyle(0x10204a, 0x10204a, 0x10204a, 0x10204a, 0.0, 0.0, 0.45, 0.45);

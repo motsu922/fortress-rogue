@@ -13,6 +13,7 @@ import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { currencyIcon, walletBar } from './currency';
 import type { SelectLaunch } from './SelectScene';
+import { menuBg } from './menuBg';
 import { services } from './services';
 import { COLORS, NeonButton, drawCard, fadeIn, headerBar, openModal, sectionTitle, sparkles, textJP, textPX } from './widgets';
 import { rewardRow } from './rewardRow';
@@ -27,8 +28,9 @@ export class ArenaScene extends Phaser.Scene {
   create() {
     fadeIn(this);
     services.bg?.setTheme('sunsetCanyon');
+    menuBg(this, 'dusk');
     const veil = this.add.graphics();
-    veil.fillStyle(0x1a0e06, 0.6);
+    veil.fillStyle(0x1a0e06, 0.45);
     veil.fillRect(-640, -360, 2560, 1440);
     // シーズン（月ごと）の切り替え：前のシーズンの報酬を渡す（DECISIONS 192）
     ensureSeason(save);

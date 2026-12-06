@@ -15,6 +15,7 @@ import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { walletBar } from './currency';
 import { gearIcon } from './gearIcon';
 import { rewardRow, rewardText } from './rewardRow';
+import { menuBg } from './menuBg';
 import { services } from './services';
 import { COLORS, NeonButton, drawCard, fadeIn, headerBar, textJP, textPX } from './widgets';
 
@@ -41,8 +42,9 @@ export class CollectionScene extends Phaser.Scene {
   create() {
     fadeIn(this);
     services.bg?.setTheme('twilightHighland');
+    menuBg(this, 'guild');
     const veil = this.add.graphics();
-    veil.fillStyle(0x10081a, 0.62);
+    veil.fillStyle(0x10081a, 0.45);
     veil.fillRect(-640, -360, 2560, 1440);
     headerBar(this, '図鑑', '集めた英雄・装備、倒した魔物。数の節目で報酬');
     menuDock(this);
