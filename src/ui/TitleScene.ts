@@ -13,7 +13,7 @@ import { nextStoryStage, storyStars } from '../meta/story';
 import { arenaOf, rankOf } from '../meta/arena';
 import { eventDaysLeft, eventLeft, eventOf } from '../meta/events';
 import { codexReadyCount } from '../meta/codex';
-import { menuDock } from './menuDock';
+import { menuDock, menuIconKey } from './menuDock';
 
 /** ストーリーのボタンの小見出し：次のステージ（全部クリアなら★の数） */
 function storySub(): string {
@@ -95,20 +95,21 @@ export class TitleScene extends Phaser.Scene {
     });
 
     // 冒険の行き先だけを大きく並べる。召喚・ショップ・ミッション・メール・お知らせ・設定は上のアイコンから（DECISIONS 267）
-    const items: [string, string, () => void][] = [
-      ['ストーリー', storySub(), () => this.scene.start('Story')],
-      ['遠征', save.run ? `続きから（深度 ${save.run.depth}）` : '道を選んで進み、ボスを目指す', () => this.scene.start('Expedition')],
-      ['対戦', `ランク戦（${rankOf(arenaOf(save).points).name}）・自由戦闘`, () => this.scene.start('Arena')],
-      ['イベント', `今週：${eventOf().name}（あと${eventDaysLeft()}日）`, () => this.scene.start('Event')],
-      ['図鑑', '集めた英雄・装備・倒した魔物', () => this.scene.start('Collection')],
+    const items: [string, string, () => void, Parameters<typeof menuIconKey>[0]][] = [
+      ['ストーリー', storySub(), () => this.scene.start('Story'), 'story'],
+      ['遠征', save.run ? `続きから（深度 ${save.run.depth}）` : '道を選んで進み、ボスを目指す', () => this.scene.start('Expedition'), 'expedition'],
+      ['対戦', `ランク戦（${rankOf(arenaOf(save).points).name}）・自由戦闘`, () => this.scene.start('Arena'), 'battle'],
+      ['イベント', `今週：${eventOf().name}（あと${eventDaysLeft()}日）`, () => this.scene.start('Event'), 'event'],
+      ['図鑑', '集めた英雄・装備・倒した魔物', () => this.scene.start('Collection'), 'trophy'],
     ];
     const accents = [COLORS.yellow, 0xd060ff, COLORS.cyan, 0xff7a5a, 0x9ae07a];
-    items.forEach(([label, sub, fn], i) => {
+    items.forEach(([label, sub, fn, icon], i) => {
       new NeonButton(this, MENU_X, MENU_Y + i * MENU_STEP, {
         w: MENU_W,
         h: MENU_H,
         label,
         sub,
+        icon: menuIconKey(icon),
         size: 34,
         subSize: 17,
         accent: accents[i],

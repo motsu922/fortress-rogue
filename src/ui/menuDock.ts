@@ -33,7 +33,9 @@ export const MENU: MenuDef[] = [
 
 /** 届いた絵の ID（届いたらここに足す） */
 export const MENU_ICON_IDS: MenuId[] = ['summon', 'shop', 'mission', 'mail', 'news', 'settings'];
-export const menuIconKey = (id: MenuId) => `icon_menu_${id}`;
+/** メニューのほかの絵（タイトルのボタンなど。art/source/icons/menu_icons2.png） */
+export const MENU_ART_IDS = ['battle', 'shield', 'party', 'bag', 'story', 'potion', 'forge', 'gift', 'event', 'trophy', 'gate', 'expedition'] as const;
+export const menuIconKey = (id: MenuId | (typeof MENU_ART_IDS)[number]) => `icon_menu_${id}`;
 
 /** 並びの右端のアイコンの中心・間隔・アイコンの大きさ */
 export const DOCK = { right: 1036, y: 25, step: 64, size: 42 };

@@ -4,7 +4,9 @@
 
   python3 tools/sprites/convert_menu_icons.py
 
-原画 art/source/icons/menu_icons.png：暗い背景に金のアイコンが 3列×2段（召喚・設定・ショップ／ミッション・お知らせ・メール）。
+原画（暗い背景に金のアイコンが格子状に並ぶ）：
+  art/source/icons/menu_icons.png  3列×2段：召喚・設定・ショップ／ミッション・お知らせ・メール
+  art/source/icons/menu_icons2.png 4列×3段：対戦・守り・仲間・荷物／物語・薬・強化・贈り物／イベント・優勝杯・門・道しるべ
   1. 金の部分（明るく黄色い）を見つけ、縁取り（暗い線）の太さだけ広げ、内側の穴を埋めて形にする
   2. 形の外を透明にし、縁はなめらかに
   3. 1つずつ 192×192 の真ん中に置いて public/sprites/icons/icon_menu_{ID}.png に書く
@@ -16,18 +18,26 @@ from PIL import Image
 from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parents[2]
-SRC = ROOT / 'art' / 'source' / 'icons' / 'menu_icons.png'
 OUT = ROOT / 'public' / 'sprites' / 'icons'
-IDS = [['summon', 'settings', 'shop'], ['mission', 'news', 'mail']]
+SHEETS = [
+    (ROOT / 'art' / 'source' / 'icons' / 'menu_icons.png', [['summon', 'settings', 'shop'], ['mission', 'news', 'mail']]),
+    (ROOT / 'art' / 'source' / 'icons' / 'menu_icons2.png', [['battle', 'shield', 'party', 'bag'], ['story', 'potion', 'forge', 'gift'], ['event', 'trophy', 'gate', 'expedition']]),
+]
 SIZE = 192
 PAD = 6
 
 
 def main() -> None:
-    img = np.array(Image.open(SRC).convert('RGB')).astype(np.int32)
+    for src, ids in SHEETS:
+        if src.exists():
+            cut(src, ids)
+
+
+def cut(src: Path, ids: list[list[str]]) -> None:
+    img = np.array(Image.open(src).convert('RGB')).astype(np.int32)
     h, w = img.shape[:2]
-    ch, cw = h // 2, w // 3
-    for r, row in enumerate(IDS):
+    ch, cw = h // len(ids), w // len(ids[0])
+    for r, row in enumerate(ids):
         for c, kind in enumerate(row):
             cell = img[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw]
             R, G, B = cell[..., 0], cell[..., 1], cell[..., 2]
@@ -38,6 +48,12 @@ def main() -> None:
             keep = np.isin(lab, [i + 1 for i, s in enumerate(sizes) if s >= 150])
             shape = ndimage.binary_dilation(keep, iterations=9)
             shape = ndimage.binary_fill_holes(shape)
+            # 隣のアイコンがはみ出した切れ端（マスの縁に触れているまとまり）は捨てる
+            lab2, n2 = ndimage.label(shape)
+            sz = ndimage.sum(shape, lab2, range(1, n2 + 1))
+            edge_ids = set(np.unique(np.concatenate([lab2[0], lab2[-1], lab2[:, 0], lab2[:, -1]]))) - {0}
+            shape &= ~np.isin(lab2, [i for i in edge_ids if sz[i - 1] < 0.15 * sz.max()])
+            keep &= shape
             # 縁取りの外側（背景の光）を削る：暗い縁取りの色か金だけを残す
             lum = (R * 3 + G * 6 + B) / 10
             edge = shape & ~ndimage.binary_erosion(shape, iterations=3)

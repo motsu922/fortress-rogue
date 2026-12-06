@@ -190,7 +190,7 @@ export class NeonButton extends Phaser.GameObjects.Container {
       if (this.label.width > room) this.label.setScale(room / this.label.width);
       this.add(this.label);
       if (opts.sub) {
-        this.sub = textJP(scene, tx, Math.min(opts.h * 0.27, 26), opts.sub, 13, COLORS.dim).setOrigin(0.5);
+        this.sub = textJP(scene, tx, Math.min(opts.h * 0.27, 26), opts.sub, opts.subSize ?? 13, COLORS.dim).setOrigin(0.5);
         if (this.sub.width > room) this.sub.setScale(room / this.sub.width);
         this.add(this.sub);
       }
