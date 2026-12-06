@@ -53,9 +53,25 @@ function play(units: UnitSetup[], seed: number, stageId: string) {
   let links = 0;
   let turns = 0;
   let guard = 0;
+  /** わざごとの成績（本人の手番に出た与ダメ・状態異常・回復を、その手番に使ったわざに付ける。使い魔の弾は「使い魔」） */
+  const skills: Record<string, { uses: number; dmg: number; status: number; heal: number }> = {};
+  const bucket = (k: string) => (skills[k] ??= { uses: 0, dmg: 0, status: 0, heal: 0 });
+  let cur = -1;
+  let turretShot = false;
+  let buf = { dmg: 0, status: 0, heal: 0 };
   while (b.phase !== 'over' && guard++ < 400_000 && turns < 200) {
     for (const e of b.drainEvents()) {
+      if (e.type === 'turret') turretShot = e.state === 'shot' && e.ownerId === 0;
+      else if (e.type !== 'damage') turretShot = false;
+      if (e.type === 'turnEnd' && e.unitId === 0) {
+        const k = e.fired ? b.tanks[0].weaponId : '(待機・移動)';
+        const sk = bucket(k);
+        if (e.fired) sk.uses++;
+        sk.dmg += buf.dmg; sk.status += buf.status; sk.heal += buf.heal;
+        buf = { dmg: 0, status: 0, heal: 0 };
+      }
       if (e.type === 'turnStart') {
+        cur = e.unitId;
         turns++;
         ai.begin(e.unitId);
       }
@@ -64,12 +80,23 @@ function play(units: UnitSetup[], seed: number, stageId: string) {
         const src = b.tanks[e.sourceId];
         if (dst && dst.team !== 0 && src?.team === 0) {
           team += e.amount;
-          if (e.sourceId === 0) mine += e.amount;
+          if (e.sourceId === 0) {
+            mine += e.amount;
+            if (turretShot) bucket('(使い魔)').dmg += e.amount;
+            else if (cur === 0) buf.dmg += e.amount;
+            else bucket('(手番外：継続・反撃など)').dmg += e.amount;
+          }
         }
         if (dst && dst.team === 0) taken += e.amount;
       }
-      if (e.type === 'heal' && b.tanks[e.unitId]?.team === 0) healed += e.amount;
-      if (e.type === 'status' && e.sourceId === 0 && b.tanks[e.unitId]?.team !== 0) debuffs++;
+      if (e.type === 'heal' && b.tanks[e.unitId]?.team === 0) {
+        healed += e.amount;
+        if (e.sourceId === 0) (cur === 0 ? buf : bucket('(手番外：継続・反撃など)')).heal += e.amount;
+      }
+      if (e.type === 'status' && e.sourceId === 0 && b.tanks[e.unitId]?.team !== 0) {
+        debuffs++;
+        (cur === 0 ? buf : bucket('(手番外：継続・反撃など)')).status++;
+      }
       if (e.type === 'link' && e.unitId === 0) links++;
     }
     if (b.phase === 'aiming') ai.update(FIXED_DT);
@@ -79,7 +106,7 @@ function play(units: UnitSetup[], seed: number, stageId: string) {
   const win = b.phase === 'over' && alive.size === 1 && alive.has(0);
   const mates = b.tanks.filter((t) => t.team === 0);
   const hp = mates.reduce((a, t) => a + Math.max(0, t.alive ? t.hp : 0), 0) / mates.reduce((a, t) => a + t.maxHp, 0);
-  return { win, mine, hp, team, taken, healed, debuffs, links, turns };
+  return { win, mine, hp, team, taken, healed, debuffs, links, turns, skills };
 }
 
 const run = process.env.BALANCE === '1' ? describe : describe.skip;
@@ -91,10 +118,16 @@ run('tier (fully raised)', () => {
       .filter((t) => !t.monster && !t.retired && !t.boss && !NOT_PLAYABLE.has(t.id) && (!only || only.includes(t.id)))
       .filter((_, i) => i % sn === si);
     const lines: string[] = [];
+    const skillLines: string[] = [];
     for (const c of chars) {
+      const sk: Record<string, { uses: number; dmg: number; status: number; heal: number }> = {};
       let sw = 0, sn2 = 0, pw = 0, pn = 0, dmg = 0, hpw = 0, wins = 0;
       let team = 0, taken = 0, healed = 0, debuffs = 0, links = 0, winTurns = 0;
       const add = (r: ReturnType<typeof play>) => {
+        for (const [k, v] of Object.entries(r.skills)) {
+          const t = (sk[k] ??= { uses: 0, dmg: 0, status: 0, heal: 0 });
+          t.uses += v.uses; t.dmg += v.dmg; t.status += v.status; t.heal += v.heal;
+        }
         dmg += r.mine; team += r.team; taken += r.taken; healed += r.healed; debuffs += r.debuffs; links += r.links;
         if (r.win) { wins++; hpw += r.hp; winTurns += r.turns; }
       };
@@ -125,7 +158,13 @@ run('tier (fully raised)', () => {
         Math.round(team / n), Math.round(taken / n), Math.round(healed / n), (debuffs / n).toFixed(1), (links / n).toFixed(1), wins ? (winTurns / wins).toFixed(1) : '0'].join('\t');
       lines.push(line);
       console.log(line);
+      // わざごと：id わざ 使った回数(1戦あたり) 1回の与ダメ 1回の状態異常 1回の回復 本人の与ダメに占める割合
+      for (const [k, v] of Object.entries(sk)) {
+        const u = Math.max(1, v.uses);
+        skillLines.push([c.id, k, (v.uses / n).toFixed(2), Math.round(v.dmg / u), (v.status / u).toFixed(2), Math.round(v.heal / u), dmg ? (v.dmg / dmg).toFixed(2) : '0'].join('\t'));
+      }
     }
     if (process.env.BALANCE_OUT) writeFileSync(process.env.BALANCE_OUT, lines.join('\n') + '\n');
+    if (process.env.BALANCE_SKILL_OUT) writeFileSync(process.env.BALANCE_SKILL_OUT, skillLines.join('\n') + '\n');
   }, 14_400_000);
 });
