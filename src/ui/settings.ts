@@ -15,22 +15,22 @@ export interface Settings {
   battleMode: 'realtime' | 'turn' | 'atb';
   /** セミリアルタイムの戦闘速度（1・2・3倍。結果は変わらない） */
   atbSpeed?: number;
-  /** 戦闘の進み方を設定画面で自分で選んだか（選んでいなければ既定のターン制にする） */
+  /** 戦闘の進み方を設定画面で自分で選んだか（選んでいなければ既定のセミリアルタイムにする） */
   battleModeChosen?: boolean;
   /** 振動（iPhone アプリでは触覚フィードバック） */
   haptics: boolean;
 }
 
 const KEY = 'fortress-rogue.settings.v1';
-const DEFAULTS: Settings = { quality: 'high', sfx: true, bgm: true, shake: true, showFps: false, powerMode: 'charge', battleMode: 'turn', haptics: true };
+const DEFAULTS: Settings = { quality: 'high', sfx: true, bgm: true, shake: true, showFps: false, powerMode: 'charge', battleMode: 'atb', haptics: true };
 
 function load(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s: Settings = { ...DEFAULTS, ...JSON.parse(raw) };
-      // 一時期リアルタイムが既定だったため、自分で選んでいない場合はターン制に戻す
-      if (!s.battleModeChosen) s.battleMode = 'turn';
+      // 自分で選んでいない場合は既定のセミリアルタイム（DECISIONS 270）
+      if (!s.battleModeChosen) s.battleMode = 'atb';
       return s;
     }
   } catch {

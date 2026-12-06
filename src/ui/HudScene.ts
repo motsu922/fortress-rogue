@@ -65,6 +65,8 @@ const FIRE_BTN = { x: FIRE_BTN_X, y: 630, r: 78 };
 /** 発射ボタンから指をこれだけ動かしたら「角度を決めている」（それより短ければタップ） */
 const FIRE_DRAG_PX = 14;
 /** わざのボタン i 番目（n 個中）の中心と高さ */
+/** 選んでいるわざの光る枠の大きさ（アイコンの絵に対する倍率） */
+const SKILL_GLOW_K = 1.3;
 function skillSlot(i: number, n: number) {
   // セミリアルタイムは右下に丸い発射ボタンがあるので、わざの列はその上まで
   const y1 = skillColBottom;
@@ -704,9 +706,13 @@ export class HudScene extends Phaser.Scene {
     const i = t ? list.indexOf(t.weaponId) : -1;
     const btn = this.weaponBtns[i];
     if (!t || i < 0 || !btn || !btn.visible) return void glow.setVisible(false);
+    // 枠はアイコンの絵に合わせる（ボタンの中心は名前の分だけ下にあるので、そこに置くとずれる）
+    const ic = btn.iconImg;
     const sl = skillSlot(i, list.length);
-    const d = Math.min(sl.w, sl.h) * 1.25;
-    glow.setVisible(true).setPosition(btn.x, btn.y).setDisplaySize(d, d).setAlpha(0.75 + Math.sin(this.time.now / 180) * 0.25);
+    const cx = btn.x + (ic ? ic.x * btn.scaleX : 0);
+    const cy = btn.y + (ic ? ic.y * btn.scaleY : 0);
+    const d = ic ? ic.displayWidth * btn.scaleX * SKILL_GLOW_K : Math.min(sl.w, sl.h) * 1.25;
+    glow.setVisible(true).setPosition(cx, cy).setDisplaySize(d, d).setAlpha(0.75 + Math.sin(this.time.now / 180) * 0.25);
   }
   /** 発射ボタンを押している指と、押し始めた所 */
   private firePtr = -1;

@@ -22,7 +22,7 @@ async function snap(page: Page): Promise<Snap | null> {
 }
 
 async function lowQuality(page: Page) {
-  await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, powerMode: 'numeric', battleMode: 'turn' })));
+  await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, powerMode: 'numeric', battleMode: 'turn', battleModeChosen: true })));
 }
 
 /** タイトル → 対戦 → 自由戦闘（vsAi）か練習場（practice）の編成画面 */

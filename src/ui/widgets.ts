@@ -146,7 +146,7 @@ export class NeonButton extends Phaser.GameObjects.Container {
   private g: Phaser.GameObjects.Graphics;
   readonly label: Phaser.GameObjects.Text;
   readonly sub?: Phaser.GameObjects.Text;
-  private iconImg?: Phaser.GameObjects.Image;
+  iconImg?: Phaser.GameObjects.Image;
   private pressScale = 1;
   private opts: ButtonOptions;
   private enabledFlag = true;
