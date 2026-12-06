@@ -38,7 +38,6 @@ const RULES: [RegExp, string | ((...m: string[]) => string)][] = [
   [/次の手番で歩けない/g, `${REALTIME.DISABLE_SECONDS}秒歩けない`],
   [/次の手番を飛ばす/g, `${REALTIME.DISABLE_SECONDS}秒動けない`],
   // 早める・遅らせる
-  [/敵の手番 \+(\d+)/g, (_m, n) => `敵が${Number(n) / REALTIME.SNARE_DIVISOR}秒止まる`],
   [/の次の手番を大きく遅らせる/g, 'の動きをしばらく止め、わざの待ち時間を大きく延ばす'],
   [/次の手番を遅らせる/g, '動きを少し止め、わざの待ち時間を延ばす'],
   [/手番を大きく遅らせ/g, '動きを止め'],

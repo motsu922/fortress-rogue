@@ -20,7 +20,7 @@ export type SwordStep =
   | { kind: 'jump'; dir: -1 | 1 }
   /** フックを (x, y) へ撃って敵のそばへ飛び込む（フック強襲を持つキャラ：着いて最初の一撃が強くなる） */
   | { kind: 'hook'; x: number; y: number }
-  /** 近づけない：飛び道具（盗賊の足止めの罠など）を撃つ。狙いは射撃のAI（planAiAction）に任せる */
+  /** 近づけない：飛び道具（盗賊のスロウの罠など）を撃つ。狙いは射撃のAI（planAiAction）に任せる */
   | { kind: 'shoot' }
   | { kind: 'end' };
 

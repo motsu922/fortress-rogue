@@ -37,3 +37,13 @@ export function cooldownTurns(w: WeaponDef, delays: DelayTable): number {
   const d = delays[w.delayKey];
   return d <= 210 ? 0 : d <= 280 ? 1 : d <= 340 ? 2 : 3;
 }
+
+/**
+ * スロウ（DECISIONS 261）：足止め（次の手番を一度だけ遅らせる）に代えて、しばらく行動ゲージの溜まりを遅くする。
+ * 続くのは「今溜めているゲージの残り＋次の1回」。強さ（わざの snare.delay）は、足止めのときと合わせて遅れる量がほぼ同じになる割合に直す：
+ * 残り（平均およそ半手番）＋1手番 ≒ 375 の待ちが 1/(1-r) 倍になる → r = delay / (375 + delay)。10〜40%。
+ */
+export const SLOW = { base: 375, min: 0.1, max: 0.4, turns: 1 };
+export function slowRate(delay: number): number {
+  return Math.min(SLOW.max, Math.max(SLOW.min, delay / (SLOW.base + delay)));
+}

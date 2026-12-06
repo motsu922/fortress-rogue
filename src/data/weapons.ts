@@ -31,7 +31,7 @@ export interface WarheadDef {
   vuln?: number;
   /** 眠り：当たった敵は次の手番を飛ばす（攻撃を受けると起きる） */
   sleep?: boolean;
-  /** 浄化：回復した仲間の毒・足止め・移動封じ・眠りを消す */
+  /** 浄化：回復した仲間の毒・スロウ・移動封じ・眠りを消す */
   cleanse?: boolean;
   /** 爆薬樽：着弾点に樽を置く（爆発しない）。後で爆風に巻き込まれると、この弾頭で大爆発する */
   keg?: WarheadDef;
@@ -52,7 +52,7 @@ export interface WarheadDef {
   island?: { w: number; h: number };
   /** 銃弾（狙撃・銃撃など）：頭（弱点）に当たると一撃で倒す（ボスには効かない） */
   executeOnWeak?: boolean;
-  /** 足止め：当たった敵の次の手番を delay 遅らせる */
+  /** スロウ：当たった敵の行動ゲージの溜まりを遅くする。delay が強さ（slowOf で割合と長さに直す。DECISIONS 261） */
   snare?: { delay: number };
   /** 吹き飛ばし：当たった敵を着弾点から外へ、横の速さ knockback で跳ね飛ばす（崖から落ちることも） */
   knockback?: number;
@@ -385,7 +385,7 @@ const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'pois
   },
 };
 
-/** 状態異常のわざ（錬金術師の毒・盗賊の足止め） */
+/** 状態異常のわざ（錬金術師の毒・盗賊のスロウ） */
 const STATUS: Record<'poison' | 'snare', WeaponDef> = {
   poison: {
     id: 'poison',
@@ -403,9 +403,9 @@ const STATUS: Record<'poison' | 'snare', WeaponDef> = {
   },
   snare: {
     id: 'snare',
-    name: '足止めの罠',
+    name: 'スロウの罠',
     short: 'SNARE',
-    description: '鎖つきの短剣。当たった敵の次の手番を大きく遅らせる。',
+    description: '鎖つきの短剣。当たった敵をスロウにする（しばらく動きが遅くなる）。',
     delayKey: 'pierceShot',
     behavior: 'standard',
     muzzleSpeed: 560,
@@ -563,7 +563,7 @@ const CLASS_KIT: Record<'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy
 const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw', WeaponDef> = {
   flash_bomb: {
     id: 'flash_bomb', name: '閃光弾', short: 'FLASH',
-    description: '山なりに投げる閃光弾。弾けた光で範囲の敵の目をくらませ、次の手番を遅らせる。威力は低い。',
+    description: '山なりに投げる閃光弾。弾けた光で範囲の敵の目をくらませ、スロウにする。威力は低い。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 500, mass: 1, gravityScale: 1, windFactor: 0.8,
     warhead: { damage: 110, blastRadius: 46, craterRadius: 8, craterShape: 'circle', rockPower: 0.2, snare: { delay: 70 } },
     fx: { color: 0xfff6c0, trailColor: 0xffffff, explosionScale: 1.1, shake: 3 },
@@ -593,7 +593,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   },
   root_arrow: {
     id: 'root_arrow', name: '影縫いの矢', short: 'SHADOW STITCH',
-    description: '影を縫い止める矢。当たった敵は次の手番に歩けず、跳ぶこともフックもできない。手番も少し遅れる。',
+    description: '影を縫い止める矢。当たった敵は次の手番に歩けず、跳ぶこともフックもできない。少しスロウにもなる。',
     delayKey: 'splitShot', behavior: 'standard', muzzleSpeed: 540, mass: 1, gravityScale: 1, windFactor: 1,
     warhead: { damage: 180, blastRadius: 24, craterRadius: 12, craterShape: 'circle', rockPower: 0.4, root: true, snare: { delay: 40 } },
     fx: { color: 0x8a60d0, trailColor: 0x50308a, explosionScale: 0.8, shake: 4 },
@@ -607,7 +607,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   },
   frost_bolt: {
     id: 'frost_bolt', name: '氷結の魔弾', short: 'FROST BOLT',
-    description: '凍てつく魔弾。当たった敵を凍らせ、手番を遅らせ、次に受ける一撃を1.2倍にする。',
+    description: '凍てつく魔弾。当たった敵を凍らせてスロウにし、次に受ける一撃を1.2倍にする。',
     delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.9,
     warhead: { damage: 150, blastRadius: 30, craterRadius: 12, craterShape: 'circle', rockPower: 0.4, snare: { delay: 80 }, vuln: 0.2 },
     fx: { color: 0x9ae0ff, trailColor: 0x5ab0ff, explosionScale: 0.9, shake: 4 },
@@ -638,7 +638,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   },
   sakura_bless: {
     id: 'sakura_bless', name: '桜吹雪の祝福', short: 'SAKURA BLESS',
-    description: '桜吹雪で周りの仲間を癒し、毒・足止め・移動封じ・眠りを祓う。',
+    description: '桜吹雪で周りの仲間を癒し、毒・スロウ・移動封じ・眠りを祓う。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.6,
     warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, heal: { radius: 70, amount: 170 }, cleanse: true },
     fx: { color: 0xffb0d0, trailColor: 0xff80b0, explosionScale: 0.8, shake: 0 },
@@ -660,7 +660,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   },
   time_sand: {
     id: 'time_sand', name: '時の砂薬', short: 'TIME SAND',
-    description: '時の砂を撒く。範囲の仲間の次の手番を大きく早め、範囲の敵の手番を遅らせる。',
+    description: '時の砂を撒く。範囲の仲間の次の手番を大きく早め、範囲の敵をスロウにする。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.8,
     warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, timeWarp: { radius: 120, haste: 120, slow: 80 } },
     fx: { color: 0xffe080, trailColor: 0xd0b040, explosionScale: 0.8, shake: 0 },

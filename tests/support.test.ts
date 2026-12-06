@@ -8,6 +8,7 @@ import type { BattleSetup, UnitSetup } from '../src/core/types';
 import { FIXED_DT } from '../src/data/balance';
 import type { TankId } from '../src/data/tanks';
 import { WEAPONS } from '../src/data/weapons';
+import { slowRate } from '../src/data/turns';
 import { hoverMove, hoverStep } from '../src/physics/tankBody';
 import { Material, Terrain } from '../src/terrain/terrain';
 
@@ -184,13 +185,32 @@ describe('status effects', () => {
     expect(enemy.alive).toBe(true);
   });
 
-  it("the thief's snare pushes the enemy's next turn back", () => {
+  it("the thief's snare slows the enemy (スロウ：今のゲージの残りと次の1回が遅く溜まる。DECISIONS 261)", () => {
     const b = new Battle(setup(['phantom'], ['storm']));
     const enemy = b.tanks[1];
     place(b, 1, 400);
+    const now = b.tanks[0].nextTime;
     const before = enemy.nextTime;
     detonate(b, 0, 'snare', 400, enemy.y - 6);
-    expect(enemy.nextTime).toBe(before + WEAPONS.snare.warhead.snare!.delay);
+    const r = slowRate(WEAPONS.snare.warhead.snare!.delay);
+    expect(enemy.slow?.rate).toBeCloseTo(r);
+    expect(enemy.slow?.turns).toBe(1);
+    expect(enemy.nextTime).toBe(now + Math.round(Math.max(0, before - now) / (1 - r)));
+    // 浄化で解ける
+    detonate(b, 1, 'sakura_bless', enemy.x, enemy.y - 6);
+    expect(enemy.slow).toBeUndefined();
+  });
+
+  it('スロウは次の待ち時間も遅くし、そのゲージを使い切ると解ける', () => {
+    const b = new Battle(setup(['phantom'], ['storm']));
+    const me = b.active!;
+    me.slow = { rate: 0.2, turns: 1, sec: 0 };
+    const base = b.delayFor(me, false);
+    const t0 = me.nextTime;
+    expect(b.apply({ type: 'endTurn' })).toBe(true);
+    for (let i = 0; i < 400 && me.slow?.turns !== 0; i++) b.step();
+    expect(me.nextTime - t0).toBeGreaterThanOrEqual(Math.round(base / 0.8));
+    expect(me.slow?.turns).toBe(0);
   });
 
   it('the AI alchemist values poisoning an enemy', () => {

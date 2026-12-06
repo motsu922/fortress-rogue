@@ -1,3 +1,4 @@
+import { slowRate } from '../src/data/turns';
 import { describe, expect, it } from 'vitest';
 import { Battle } from '../src/core/battle';
 import type { BattleSetup, TankState } from '../src/core/types';
@@ -288,7 +289,9 @@ describe('キャラ固有スキル', () => {
     const f0 = foe.nextTime;
     detonate(b, me.id, 'time_sand', 510, ally.y - 10);
     expect(ally.nextTime).toBe(a0 - 120);
-    expect(foe.nextTime).toBe(f0 + 80);
+    // 敵はスロウ（今のゲージの残りが遅く溜まる。DECISIONS 261）
+    expect(foe.slow?.rate).toBeCloseTo(slowRate(80));
+    expect(foe.nextTime).toBeGreaterThanOrEqual(f0);
     place(b, 1, me.x + 20);
     detonate(b, me.id, 'rally', ally.x, ally.y - 4);
     expect(ally.buff?.actions).toBe(3);

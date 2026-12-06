@@ -195,7 +195,7 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
   let selfDmg = 0;
   let killBonus = 0;
   const dmgByTank = new Map<number, number>();
-  // 状態異常の価値：毒は今後のダメージの6割、足止めは遅らせた分（まだ毒でない敵・倒しきれない敵だけ）
+  // 状態異常の価値：毒は今後のダメージの6割、スロウは遅らせた分（まだ毒でない敵・倒しきれない敵だけ）
   let statusValue = 0;
   let blinkValue = 0;
   const weapon = weaponId ? battle.weaponFor(shooter, weaponId) : null;

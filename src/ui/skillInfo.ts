@@ -1,6 +1,7 @@
 /** わざの効果の数値（戦闘中の長押し・編成画面のスキル詳細で共通） */
 import { SKILL_STEP } from '../core/battle';
 import type { WeaponDef } from '../data/weapons';
+import { slowRate } from '../data/turns';
 
 export interface SkillStatOpts {
   /** 攻撃力（実効の倍率） */
@@ -39,7 +40,7 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     if (wh.poison) out.push(`毒 ${wh.poison.damage}×${wh.poison.turns}`);
     if (wh.chain) out.push(`連鎖 ${Math.round(wh.chain.damage * fp)}`);
     if (wh.island) out.push(`浮島の幅 ${Math.round(wh.island.w * sp)}`);
-    if (wh.snare) out.push(`足止め（敵の手番が遅れる +${wh.snare.delay}）`);
+    if (wh.snare) out.push(`スロウ ${Math.round(slowRate(wh.snare.delay) * 100)}%（しばらく動きが遅くなる）`);
   }
   if (o.cooldown !== undefined) out.push(`クールタイム ${o.cooldown.toFixed(1)}秒`);
   else if (o.turnCd !== undefined && !w.melee && !w.leap && !w.guard) out.push(o.turnCd === 0 ? 'クールダウン無し（毎回使える）' : `クールダウン ${o.turnCd}（使ったあと自分の手番${o.turnCd}回は使えない）`);

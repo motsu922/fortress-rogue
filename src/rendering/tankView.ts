@@ -258,6 +258,8 @@ export class TankView {
     if (s.decoy) icon(0xc090ff, (cx, cy) => { g.fillCircle(cx, cy - 1, 2); g.fillRect(cx - 2, cy + 1, 4, 2); });
     if (s.asleep) icon(0xf0b0ff, (cx, cy) => { g.fillRect(cx - 3, cy - 3, 6, 1); g.fillRect(cx - 1, cy - 2, 2, 3); g.fillRect(cx - 3, cy + 2, 6, 1); });
     if (s.rooted || s.rootedTurn) icon(0xa080e0, (cx, cy) => { g.fillRect(cx - 3, cy - 1, 6, 2); g.fillRect(cx - 1, cy - 3, 2, 6); });
+    // スロウ：水色の砂時計（DECISIONS 261）
+    if (s.slow) icon(0x80c8ff, (cx, cy) => { g.fillTriangle(cx - 3, cy - 3, cx + 3, cy - 3, cx, cy); g.fillTriangle(cx - 3, cy + 3, cx + 3, cy + 3, cx, cy); });
     if (s.vuln) icon(0x9ae0ff, (cx, cy) => { g.fillRect(cx - 3, cy - 0.5, 6, 1); g.fillRect(cx - 0.5, cy - 3, 1, 6); });
     if (s.regenBuff) icon(0x8aff9a, (cx, cy) => { g.fillRect(cx - 3, cy - 1, 6, 2); g.fillRect(cx - 1, cy - 3, 2, 6); });
     if (s.mark) {

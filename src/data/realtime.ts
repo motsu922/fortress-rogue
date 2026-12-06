@@ -9,8 +9,8 @@ export const REALTIME = {
   PULSE_SECONDS: 3,
   /** 風が変わる間隔（秒） */
   WIND_SECONDS: 8,
-  /** 足止め：待ち時間の値 ÷ これ 秒だけ動けず、わざのクールタイムも同じだけ延びる */
-  SNARE_DIVISOR: 100,
+  /** スロウ：強さ（delay）÷ これ 秒のあいだ遅くなる */
+  SLOW_SEC_DIVISOR: 20,
   /** ターン制の「1手番」をリアルタイムでは何秒とみなすか（説明文の読み替え・手番で数える効果の長さ）（DECISIONS 211） */
   TURN_SECONDS: 3,
   /** 「次の手番まで」続く状態の長さ（秒）：移動封じ・眠り */

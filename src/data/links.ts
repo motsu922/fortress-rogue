@@ -4,6 +4,7 @@
  * データ駆動：キャラ（ID）ごとの効果と、無ければ職業（もとの職業）ごとの効果。
  */
 import type { WarheadDef } from './weapons';
+import { slowRate } from './turns';
 
 export const LINK_KINDS = ['power', 'blast', 'poison', 'snare', 'vuln', 'knockback', 'drain', 'fire', 'frost', 'chain', 'heal', 'pull', 'size', 'homing', 'scatter', 'pierce'] as const;
 export type LinkKind = (typeof LINK_KINDS)[number];
@@ -45,13 +46,13 @@ export function awakenText(a: AwakenDef): string {
     case 'abyssRift': return '地面に大きな裂け目を開き、まわりの敵を引きずり込む';
     case 'goldPlatform': return '着弾点に黄金の足場ができ、まわりの敵に弱点の印';
     case 'stormBolts': return '戦場の敵4体へ雷が落ちる';
-    case 'moonBolts': return '月の雷が敵から敵へ3回走り、当たった敵の手番を遅らせる';
-    case 'seraphLight': return '広い範囲の仲間を大きく回復し、毒・足止め・眠りを祓う';
-    case 'saintMiracle': return '戦場の仲間全員を回復し、毒・足止め・眠りを祓う';
+    case 'moonBolts': return '月の雷が敵から敵へ3回走り、当たった敵をスロウにする';
+    case 'seraphLight': return '広い範囲の仲間を大きく回復し、毒・スロウ・眠りを祓う';
+    case 'saintMiracle': return '戦場の仲間全員を回復し、毒・スロウ・眠りを祓う';
     case 'execute': return '着弾点のまわりの、HPが3割以下の敵を一撃で倒す';
     case 'crimsonSlash': return '着弾点の左右に赤い斬撃が走り、並んだ敵を斬る';
     case 'petalSleep': return 'まわりの敵を花吹雪で眠らせる（ボスは眠らない）';
-    case 'timeStop': return '敵全員の手番を遅らせ、仲間全員の手番を早める';
+    case 'timeStop': return '敵全員をスロウにし、仲間全員の手番を早める';
     case 'curseAll': return '戦場の敵全員に呪いの刻印（次の一撃が1.4倍）';
     case 'encoreSong': return '戦場の仲間全員を回復し、次の1回の攻撃を1.3倍にする';
     case 'dragonBreath': return '着弾点から横へ冥府の竜の炎が走り、火の海を残す（1ターン）';
@@ -104,7 +105,7 @@ export const MONSTER_LINK_PAD = 26;
 /** 職業（もとの職業）ごとの連鎖 */
 export const LINK_BY_BASE: Record<string, LinkDef> = {
   guardian: { name: '騎士の加護', kind: 'power', value: 0.3 },
-  storm: { name: '足止めの矢羽', kind: 'snare', value: 70 },
+  storm: { name: 'スロウの矢羽', kind: 'snare', value: 70 },
   vulcan: { name: '魔力の増幅', kind: 'blast', value: 18 },
   vulcan_titan: { name: '毒の調合', kind: 'poison', value: 60 },
   phantom_mirage: { name: '弱点の見極め', kind: 'vuln', value: 0.3 },
@@ -215,7 +216,7 @@ export function linkShort(l: LinkDef): string {
       case 'power': return `威力+${Math.round(p.value * 100)}%`;
       case 'blast': return '爆発↑';
       case 'poison': return '毒';
-      case 'snare': return '足止め';
+      case 'snare': return 'スロウ';
       case 'vuln': return '弱点の印';
       case 'knockback': return '吹き飛ばし';
       case 'drain': return '吸命';
@@ -245,7 +246,7 @@ function partText(l: { kind: LinkKind; value: number }): string {
     case 'power': return `通り抜けた味方の弾の威力 +${Math.round(l.value * 100)}%`;
     case 'blast': return `通り抜けた味方の弾の爆発が大きくなる（半径 +${l.value}）`;
     case 'poison': return `通り抜けた味方の弾に毒（3ターン・毎ターン ${l.value}）`;
-    case 'snare': return `通り抜けた味方の弾に足止め（当たった敵の手番 +${l.value}）`;
+    case 'snare': return `通り抜けた味方の弾にスロウ（当たった敵の動きが${Math.round(slowRate(l.value) * 100)}%遅くなる）`;
     case 'vuln': return `通り抜けた味方の弾が当たった敵は、次の一撃 ${Math.round((1 + l.value) * 100) / 100}倍`;
     case 'knockback': return '通り抜けた味方の弾が、当たった敵を吹き飛ばす';
     case 'drain': return `通り抜けた味方の弾は、与えたダメージの ${Math.round(l.value * 100)}% だけ撃った味方を回復`;

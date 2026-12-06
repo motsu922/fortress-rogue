@@ -1938,7 +1938,7 @@ export class HudScene extends Phaser.Scene {
     if (b.phase === 'over') status = b.result === 'victory' ? '勝利!' : '敗北…';
     else if (this.bs.hookMode) status = 'フック：戦場を引いて向きを決める（撃ちたい所を押してもよい）';
     else if (this.bs.jumpMode) status = 'ジャンプ：戦場を引いて向きと強さを決める';
-    else if (b.realtime && a && (a.stun ?? 0) > 0) status = `${b.defOf(a).name}は足止めされている`;
+    else if (b.realtime && a && (a.slow?.sec ?? 0) > 0) status = `${b.defOf(a).name}はスロウ（動きが遅い）`;
     else if (b.atb && mine) status = '';
     else if (b.atb && b.phase === 'charging') status = '';
     else if (a && a.controller !== 'human' && b.phase === 'aiming') status = this.bs.ai.thinking ? `${b.defOf(a).name}が様子をうかがっている…` : `${b.defOf(a).name}が狙いを定めている`;

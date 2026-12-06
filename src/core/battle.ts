@@ -12,7 +12,7 @@ import { DEFAULT_HIT } from '../data/hit';
 import type { HitTable } from '../data/hit';
 import { MONSTER_LINK_SCALE, linkFor, monsterLinkScaled } from '../data/links';
 import type { AwakenDef } from '../data/links';
-import { TURN, cooldownTurns, speedOf } from '../data/turns';
+import { SLOW, TURN, cooldownTurns, slowRate, speedOf } from '../data/turns';
 import { getStage, scaleStage } from '../data/stages';
 import { varyStage } from '../terrain/vary';
 import type { StageDef } from '../data/stages';
@@ -790,14 +790,29 @@ export class Battle {
     if (any) this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'haste', value: Math.round(amount), x: t.x, y: t.y });
   }
 
-  /** リアルタイム：手番を遅らせる（amount）＝その秒数だけ動けず、わざのクールタイムも延びる（足止めと同じ） */
-  private slowRealtime(t: TankState, amount: number): void {
-    const sec = amount / REALTIME.SNARE_DIVISOR;
-    t.stun = Math.max(t.stun ?? 0, sec);
-    t.moveDir = 0;
-    const cds = { ...t.cooldowns };
-    for (const w of this.defOf(t).weapons) cds[w] = (cds[w] ?? 0) + sec;
-    t.cooldowns = cds;
+  /**
+   * スロウ（DECISIONS 261）：行動ゲージの溜まりを遅くする（強さ amount から割合 15〜40%）。
+   * ターン制・ATB：今溜めているゲージの残りと、次の1回の待ち時間が遅くなる。リアルタイム：その秒数のあいだ、クールタイムの戻りと歩く速さが遅くなる。
+   * 返り値は遅くなる割合（%、知らせに出す）
+   */
+  private applySlow(t: TankState, amount: number, owner: TankState): number {
+    const rate = slowRate(amount);
+    const prev = t.slow;
+    if (this.realtime) {
+      t.slow = { rate: Math.max(rate, prev?.rate ?? 0), turns: 0, sec: Math.max(amount / REALTIME.SLOW_SEC_DIVISOR, prev?.sec ?? 0) };
+    } else {
+      // 今溜めているゲージ：残りを遅くする（もうスロウなら、強くなった分だけ）
+      const before = prev?.rate ?? 0;
+      if (t !== this.active && rate > before) {
+        const now = this.atb ? this.clock : (this.active?.nextTime ?? t.nextTime);
+        const rem = Math.max(0, t.nextTime - now);
+        t.nextTime = now + Math.round((rem * (1 - before)) / (1 - rate));
+      }
+      t.slow = { rate: Math.max(rate, before), turns: Math.max(SLOW.turns, prev?.turns ?? 0), sec: 0 };
+    }
+    const pct = Math.round(t.slow.rate * 100);
+    this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'snare', value: pct, x: t.x, y: t.y });
+    return pct;
   }
 
   /** 剣士のわざ：跳躍（自分を飛ばす）・斬撃（目の前の敵を斬る）。スタミナを使い、手番は終わらない */
@@ -1268,8 +1283,11 @@ export class Battle {
       }
       if (!t.alive) continue;
       const def = this.defOf(t);
-      // クールタイム・足止め・攻撃強化の期限
-      if (t.cooldowns) for (const k of Object.keys(t.cooldowns) as WeaponId[]) t.cooldowns[k] = Math.max(0, (t.cooldowns[k] ?? 0) - dt);
+      // クールタイム・スロウ・攻撃強化の期限
+      // スロウ：クールタイムの戻りが遅い
+      const slowK = t.slow && t.slow.sec > 0 ? 1 - t.slow.rate : 1;
+      if (t.slow && t.slow.sec > 0 && (t.slow.sec -= dt) <= 0) t.slow = undefined;
+      if (t.cooldowns) for (const k of Object.keys(t.cooldowns) as WeaponId[]) t.cooldowns[k] = Math.max(0, (t.cooldowns[k] ?? 0) - dt * slowK);
       t.hookCd = Math.max(0, (t.hookCd ?? 0) - dt);
       if (t.guarding) t.guarding = Math.max(0, t.guarding - dt);
       // 構えは押している間だけ。いちばん長く構えられる秒数を過ぎたら自然に解く
@@ -1292,8 +1310,10 @@ export class Battle {
       const dir = t.moveDir ?? 0;
       if (dir !== 0 && !t.hook && (t.stun ?? 0) <= 0 && !t.rooted && !t.asleep) {
         t.lastMoveTick = this.tick;
-        if (def.flying) hoverMove(t, this.terrain, dir, def.moveSpeed, dt);
-        else if (t.grounded) moveStep(t, this.terrain, dir, { speed: def.moveSpeed, climbMaxDeg: def.climbMaxDeg }, dt);
+        // スロウ：歩く速さも遅い
+        const sp = def.moveSpeed * (t.slow && t.slow.sec > 0 ? 1 - t.slow.rate : 1);
+        if (def.flying) hoverMove(t, this.terrain, dir, sp, dt);
+        else if (t.grounded) moveStep(t, this.terrain, dir, { speed: sp, climbMaxDeg: def.climbMaxDeg }, dt);
         else if (t.vx === 0 || t.vx === undefined) t.facing = dir;
       }
     }
@@ -1439,8 +1459,7 @@ export class Battle {
         if (t.team === owner.team) {
           if (t.id !== owner.id) this.hasteAlly(t, owner, wh.timeWarp.haste);
         } else {
-          t.nextTime += wh.timeWarp.slow;
-          this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'snare', value: wh.timeWarp.slow, x: t.x, y: t.y });
+          this.applySlow(t, wh.timeWarp.slow, owner);
         }
       }
     }
@@ -1557,10 +1576,8 @@ export class Battle {
           this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'poison', value: wh.poison.turns, x: t.x, y: t.y });
         }
         if (wh.snare) {
-          // 足止め：少しの間動けず、わざのクールタイムも延びる（リアルタイム）
-          if (this.realtime) this.slowRealtime(t, wh.snare.delay);
-          else t.nextTime += wh.snare.delay;
-          this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'snare', value: wh.snare.delay, x: t.x, y: t.y });
+          // スロウ：しばらく行動ゲージの溜まりが遅くなる
+          this.applySlow(t, wh.snare.delay, owner);
         }
         // 吹き飛ばし：着弾点から外へ跳ね飛ばす（飛行・ボスは動かない）
         if (wh.knockback && this.canShove(t)) {
@@ -1690,7 +1707,7 @@ export class Battle {
       const kp: Projectile = { id: -(100000 + this.awakenSeq++), ownerId: owner.id, weaponId, generation: 1, x: px, y: py, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: w, alive: false };
       this.resolveImpact(kp, tankId !== undefined ? { kind: 'tank', x: px, y: py, tankId } : { kind: 'terrain', x: px, y: py, prevX: px, prevY: py - 1 });
     };
-    const status = (t: TankState, kind: 'vuln' | 'sleep' | 'snare', value: number) => this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind, value, x: t.x, y: t.y });
+    const status = (t: TankState, kind: 'vuln' | 'sleep', value: number) => this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind, value, x: t.x, y: t.y });
     const hit = (t: TankState) => ({ x: t.x, y: t.y - (this.defOf(t).hitbox.h ?? 14) / 2 });
     switch (aw.kind) {
       case 'starfall': {
@@ -1734,9 +1751,7 @@ export class Battle {
           if (!t.alive) continue;
           boom(wh({ damage: 160, blastRadius: 10 }), 'moon_thunder', hit(t).x, hit(t).y, t.id);
           if (t.alive) {
-            if (this.realtime) this.slowRealtime(t, 80);
-            else t.nextTime += 80;
-            status(t, 'snare', 80);
+            this.applySlow(t, 80, owner);
           }
         }
         break;
@@ -1778,9 +1793,7 @@ export class Battle {
         break;
       case 'timeStop':
         for (const t of foes()) {
-          if (this.realtime) this.slowRealtime(t, 110);
-          else t.nextTime += 110;
-          status(t, 'snare', 110);
+          this.applySlow(t, 110, owner);
         }
         for (const t of this.tanks) if (t.alive && t.team === owner.team && t.id !== owner.id) this.hasteAlly(t, owner, 60);
         break;
@@ -1818,8 +1831,9 @@ export class Battle {
         // 黄昏の祈り：HPが半分以下の仲間への回復は多い
         const low = od.lowHpHealMult && t.hp <= t.maxHp / 2 ? od.lowHpHealMult : 1;
         // 桜吹雪の祝福：毒・移動封じ・眠りを祓う（HPが満タンでも）
-        if (wh.cleanse && (t.poison || t.rooted || t.rootedTurn || t.asleep)) {
+        if (wh.cleanse && (t.poison || t.rooted || t.rootedTurn || t.asleep || t.slow)) {
           t.poison = undefined;
+          t.slow = undefined;
           t.rooted = false;
           t.rootedTurn = false;
           t.asleep = false;
@@ -2180,7 +2194,12 @@ export class Battle {
   private finishAction(): void {
     const t = this.active;
     if (t) {
-      const delay = this.delayFor(t, this.actionFired);
+      let delay = this.delayFor(t, this.actionFired);
+      // スロウ：次のゲージも遅く溜まる
+      if (!this.realtime && t.slow && t.slow.turns > 0) {
+        delay = Math.round(delay / (1 - t.slow.rate));
+        t.slow.turns--;
+      }
       // ATB：動いていた間に時計が進んだ分も足す（次のゲージは動き終えてから溜まり始める。長く狙っても得をしない）
       if (this.atb) t.nextTime += Math.max(0, this.clock - this.turnClock);
       t.nextTime += delay;
@@ -2253,6 +2272,8 @@ export class Battle {
       else this.wind = Math.max(-WIND_MAX, Math.min(WIND_MAX, this.wind + this.rng.int(-WIND_MAX_CHANGE, WIND_MAX_CHANGE)));
     }
     const t = this.tanks[next.id];
+    // スロウ：遅く溜まったゲージを使い切ったら解ける
+    if (t.slow && t.slow.turns <= 0) t.slow = undefined;
     // ATB：時計を手番の時刻にそろえる（速める効果で時刻が時計より前になっていても、そこから次のディレイを数える）
     if (this.atb) {
       t.nextTime = this.clock;

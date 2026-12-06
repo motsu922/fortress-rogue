@@ -139,8 +139,10 @@ export interface TankState extends TankBody {
   hookCd?: number;
   /** フックで引き寄せられている先 */
   hook?: { ax: number; ay: number } | null;
-  /** 足止めで動けない残り時間（秒、リアルタイム） */
+  /** 動けない残り時間（秒、リアルタイム） */
   stun?: number;
+  /** スロウ：行動ゲージの溜まり（リアルタイムはクールタイムの戻りと歩く速さ）が rate だけ遅い。ターン制は残り turns 回の待ち時間、リアルタイムは残り sec 秒（DECISIONS 261） */
+  slow?: { rate: number; turns: number; sec: number };
   /** 毒・祈り・号令の間隔タイマー（秒、リアルタイム） */
   pulse?: number;
   /** スタミナ（剣士） */

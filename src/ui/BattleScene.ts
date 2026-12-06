@@ -2344,7 +2344,7 @@ export class BattleScene extends Phaser.Scene {
           this.popup({ x: t.x, y: t.y - 62, text: this.battle.realtime ? `待ち時間 -${(e.value / REALTIME.HASTE_DIVISOR).toFixed(1)}秒` : `手番が早まる -${e.value}`, color: 0x80e0ff });
           this.effects.splitBurst(t.x, t.y - 8, 0x80e0ff);
         } else {
-          this.popup({ x: t.x, y: t.y - 54, text: `足止め +${e.value}`, color: 0xc080ff });
+          this.popup({ x: t.x, y: t.y - 54, text: `スロウ ${e.value}%`, color: 0xc080ff });
           this.effects.splitBurst(t.x, t.y - 4, 0xc080ff);
         }
         audio.split();
