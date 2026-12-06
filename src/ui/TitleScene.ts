@@ -1,7 +1,5 @@
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
-import { TANKS } from '../data/tanks';
-import type { TankId } from '../data/tanks';
 import { save } from '../meta/store';
 import { services } from './services';
 import { COLORS, NeonButton, textJP, fadeIn } from './widgets';
@@ -12,8 +10,7 @@ import { arenaOf, rankOf } from '../meta/arena';
 import { eventDaysLeft, eventLeft, eventOf } from '../meta/events';
 import { codexReadyCount } from '../meta/codex';
 import { menuDock, menuIconKey, uiIconKey } from './menuDock';
-import { PORTRAITS } from '../data/portraits';
-import { contentTop, loadPortrait } from './portrait';
+import { titleSkirmish } from './titleSkirmish';
 
 /** ストーリーのボタンの小見出し：次のステージ（全部クリアなら★の数） */
 function storySub(): string {
@@ -30,34 +27,11 @@ const MENU_X = 940;
 const MENU_W = 470;
 const MENU_H = 82;
 /** ロゴ（左）：中心と幅 */
-const LOGO = { x: 350, y: 500, w: 680 };
-/** 背景に大きく出すキャラの一枚絵（左。絵の描かれている上端を top に合わせる。DECISIONS 272・273） */
-const HERO_ART = { x: 380, top: 24, h: 980 };
-/** 敵だけのキャラ（手に入らない）は出さない */
-const TITLE_ART_SKIP = new Set<TankId>(['shadow_guard', 'abyss_summoner']);
+const LOGO = { x: 352, y: 246, w: 640 };
 
 export class TitleScene extends Phaser.Scene {
   constructor() {
     super('Title');
-  }
-
-  /** 左に一枚絵を大きく出す。読み込めたらふわっと出して、ゆっくり上下させる */
-  private showHeroArt() {
-    const pool = PORTRAITS.filter((id) => !TITLE_ART_SKIP.has(id) && TANKS[id] && !TANKS[id].retired && !TANKS[id].monster);
-    const id = pool[Math.floor(Math.random() * pool.length)];
-    if (!id) return;
-    let gone = false;
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => (gone = true));
-    loadPortrait(this, id, (key) => {
-      if (gone) return;
-      const k = HERO_ART.h / this.textures.get(key).getSourceImage().height;
-      // 台紙の上の透明な所を除いて、絵の上端をそろえる（しゃがんだ絵でも顔が上に来る）
-      const y = HERO_ART.top - contentTop(this, key) * k;
-      const img = this.add.image(HERO_ART.x, y + 24, key).setOrigin(0.5, 0).setScale(k).setDepth(2).setAlpha(0).setName('title-hero');
-      this.tweens.add({ targets: img, alpha: 1, y, duration: 600, ease: 'Quad.out', onComplete: () => {
-        this.tweens.add({ targets: img, y: y - 6, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-      } });
-    });
   }
 
   create() {
@@ -69,13 +43,7 @@ export class TitleScene extends Phaser.Scene {
     veil.fillRect(-640, 420, 2560, 660);
 
     // タイトルロゴ（アーチクロニクル。public/ui/title_logo.webp）。読み込み前・失敗時は文字で代わりに出す
-    // ロゴの後ろの淡い光（背景のキャラ絵の上でも文字が読めるように）
-    const halo = this.add.graphics().setDepth(4);
-    for (let r = 10; r >= 1; r--) {
-      halo.fillStyle(0xffffff, 0.045);
-      halo.fillEllipse(LOGO.x, LOGO.y + 20, LOGO.w * (0.5 + r * 0.06), LOGO.w * (0.28 + r * 0.035));
-    }
-    const fallback = textJP(this, LOGO.x, LOGO.y, 'アーチクロニクル', 56, 0x1a2a6a).setOrigin(0.5).setStroke('#ffffff', 12).setDepth(5);
+    const fallback = textJP(this, LOGO.x, LOGO.y, 'アーチクロニクル', 64, 0x1a2a6a).setOrigin(0.5).setStroke('#ffffff', 12);
     // 画面を作っている最中は sys.isActive() が false なので、画面を離れたかは shutdown で見る
     let gone = false;
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => (gone = true));
@@ -86,11 +54,11 @@ export class TitleScene extends Phaser.Scene {
       fallback.destroy();
       const tex = this.textures.get('title_logo');
       tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
-      const logo = this.add.image(LOGO.x, LOGO.y, 'title_logo').setDepth(5);
+      const logo = this.add.image(LOGO.x, LOGO.y, 'title_logo');
       logo.setScale(LOGO.w / logo.width).setAlpha(0);
       this.tweens.add({ targets: logo, alpha: 1, duration: 500, ease: 'Quad.out' });
       // ゆっくり光る
-      const shine = this.add.image(LOGO.x, LOGO.y, 'title_logo').setDepth(5).setScale(logo.scale).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+      const shine = this.add.image(LOGO.x, LOGO.y, 'title_logo').setScale(logo.scale).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
       this.tweens.add({ targets: shine, alpha: { from: 0, to: 0.12 }, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 600 });
     };
     if (this.textures.exists('title_logo')) showLogo();
@@ -109,8 +77,8 @@ export class TitleScene extends Phaser.Scene {
       };
       fetchLogo();
     }
-    // キャラの一枚絵を1枚、大きく（開くたびにランダム。DECISIONS 272）
-    this.showHeroArt();
+    // ロゴの下で、ランダムなキャラ同士が撃ち合う（DECISIONS 274）
+    titleSkirmish(this);
 
     // 冒険の行き先だけを大きく並べる。召喚・ショップ・ミッション・メール・お知らせ・設定は上のアイコンから（DECISIONS 267）
     const items: [string, string, () => void, string][] = [

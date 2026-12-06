@@ -6,7 +6,7 @@ import { COLORS, textJP } from './widgets';
 
 const TOP = new Map<string, number>();
 /** 透明な台紙の中で、絵が始まる高さ（テクスチャのドット）。一度だけ調べる */
-export function contentTop(scene: Phaser.Scene, key: string): number {
+function contentTop(scene: Phaser.Scene, key: string): number {
   const hit = TOP.get(key);
   if (hit !== undefined) return hit;
   let top = 0;
