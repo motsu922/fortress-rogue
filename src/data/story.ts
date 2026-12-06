@@ -173,7 +173,7 @@ export const STORY: StoryChapter[] = [
     subtitle: '高原でめぐり会う、もうひとつの冒険者たち',
     stages: [
       {
-        id: '2-1', no: 1, name: '黄昏の出会い', stageId: 'highland', difficulty: 'normal', turnGoal: 9,
+        id: '2-1', no: 1, name: '黄昏の出会い', stageId: 'highland', difficulty: 'easy', turnGoal: 9,
         enemies: [{ id: 'crimson_sword', level: 8, stars: 3 }, { id: 'elf_archer', level: 8, stars: 3 }],
         before: [
           { who: 'narr', text: '黄昏の高原。崩れた砦跡を見下ろす崖の上で、二つの人影が待っていた。', cg: 'ch2' },
