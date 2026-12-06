@@ -21,7 +21,6 @@ import { AiController } from '../src/ui/aiController';
  * 本人がかけた状態異常の数、本人の連鎖を味方が使った数、勝つまでの手数を出す（デバフ・連鎖・強化の効き目を含めて比べるため）。
  * 列: id rarity name base 物語勝 物語数 対戦勝 対戦数 本人与ダメ 勝時残HP チーム与ダメ 被ダメ 回復 状態異常 連鎖 勝ちまでの手数
  */
-const PARTNERS: TankId[] = ['guardian', 'vulcan'];
 const STORY_IDS = ['5-1', '5-2', '5-3', '5-4', '5-5', '5-6', '6-1', '6-2', '6-3', '6-4', '6-5', '6-6'];
 const RIVALS: TankId[][] = [
   ['dragonblood', 'frost_witch', 'twilight_priest'],
@@ -31,8 +30,6 @@ const RIVALS: TankId[][] = [
 /** 1組あたりの対戦数 */
 const PVP_GAMES = 3;
 const PVP_STAGES = ['canyon', 'highland', 'bridge', 'sky'];
-/** 敵専用（手に入らない） */
-const NOT_PLAYABLE = new Set(['shadow_guard', 'abyss_summoner']);
 
 function maxed(id: TankId, team: number, name: string, extra: Partial<UnitSetup> = {}): UnitSetup {
   const def = TANKS[id];

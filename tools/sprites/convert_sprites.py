@@ -957,14 +957,15 @@ MONSTER_SHEETS = [
     },
     # 第6版：限定キャラ（1体1枚・6行＝待機3｜移動6｜構え4｜発動7｜被弾3〜4｜撃破6〜7）。背景のもやは remove_checker.py で抜く（*_v6_raw.png → *_v6.png）
     {
-        'file': 'abyss_knight_v6.png',
+        # 作り直し（docs/ART_PROMPTS_REMAKE.md）。背景のもやは clean_alpha.py（しきい値200）で抜く（*_v7_raw.png → *_v7.png）
+        'file': 'abyss_knight_v7.png',
         'layout': 'indexed',
         'no_norm': True,
         'units': [{
-            'key': 'abyss_knight', 'file': 'abyss_knight.png', 'name': '深淵の黒騎士', 'target': {'h': 38},
-            'rows': [3, 6, 4, 7, 3, 7],
+            'key': 'abyss_knight', 'file': 'abyss_knight.png', 'name': '深淵の黒騎士', 'target': {'h': 35},
+            'rows': [3, 6, 4, 8, 4, 6],
             'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
-                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5, 6])},
+                     'attack': (3, [1, 2, 3, 4, 5, 6, 7]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
         }],
     },
     {
@@ -1069,14 +1070,14 @@ MONSTER_SHEETS = [
         }],
     },
     {
-        'file': 'acrobat_v7.png',
+        'file': 'acrobat_v8.png',  # 作り直し（docs/ART_PROMPTS_REMAKE.md）
         'layout': 'indexed',
         'no_norm': True,
         'units': [{
-            'key': 'acrobat', 'file': 'acrobat.png', 'name': '軽業師 ピコ', 'target': {'h': 33},
-            'rows': [3, 6, 4, 7, 4, 5],
+            'key': 'acrobat', 'file': 'acrobat.png', 'name': '軽業師 ピコ', 'target': {'h': 35},
+            'rows': [3, 6, 4, 7, 4, 6],
             'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
-                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4])},
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
         }],
     },
     {
@@ -1305,7 +1306,7 @@ MONSTER_SHEETS = [
         }],
     },
     {
-        'file': 'dusk_mage_v8.png',
+        'file': 'dusk_mage_v9.png',  # 作り直し（docs/ART_PROMPTS_REMAKE.md）
         'layout': 'indexed',
         'no_norm': True,
         'units': [{

@@ -1191,7 +1191,7 @@
     },
     "abyss_knight": {
       "file": "abyss_knight.png",
-      "frameWidth": 104,
+      "frameWidth": 136,
       "frameHeight": 80,
       "anchorY": 0.975,
       "scale": 0.5,
@@ -1228,7 +1228,7 @@
         },
         "death": {
           "row": 5,
-          "frames": 6,
+          "frames": 5,
           "fps": 8,
           "loop": false
         },
@@ -1785,7 +1785,7 @@
     },
     "dusk_mage": {
       "file": "dusk_mage.png",
-      "frameWidth": 104,
+      "frameWidth": 120,
       "frameHeight": 80,
       "anchorY": 0.975,
       "scale": 0.5,
@@ -2487,9 +2487,9 @@
     },
     "acrobat": {
       "file": "acrobat.png",
-      "frameWidth": 112,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
+      "frameWidth": 136,
+      "frameHeight": 80,
+      "anchorY": 0.975,
       "scale": 0.5,
       "animations": {
         "idle": {
@@ -2524,7 +2524,7 @@
         },
         "death": {
           "row": 5,
-          "frames": 4,
+          "frames": 5,
           "fps": 8,
           "loop": false
         },

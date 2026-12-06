@@ -1134,3 +1134,9 @@
 - 身長を英雄の中央値 70px にそろえる倍率（70 / 身長）を、シートの登録時（registerSheet）に scale へ掛ける。表に無い者（魔物・ボス）は今のまま。
 - 身長の表は `tools/sprites/measure_heights.py` が測って `src/rendering/unitHeights.ts` に書き出す（対象は `tools/sprites/hero_ids.txt`）。manifest.json の scale は変換ツールが書き直すので、手で直さずコード側の表で補正する。絵を差し替えたらこの道具をもう一度実行する。
 - 横幅は補正しない（ゴンザのような体格の差はそのまま）。
+
+## 278. ヴェスパー・ピコ・ヴァルゼスのドット絵を作り直した
+- docs/ART_PROMPTS_REMAKE.md で作った新しいシートに差し替え（art/source/dusk_mage_v9.png・acrobat_v8.png・abyss_knight_v7.png。元は *_raw.png。背景の半透明のもやは clean_alpha.py のしきい値200で抜いた）。
+- ヴァルゼスの攻撃は8コマで届いたので、行のコマ数を [3,6,4,8,4,6] にし、攻撃は2〜8コマ目を使う。
+- `convert_sprites.py --only monsters` はほかのキャラの画像と manifest の値も書き直してしまう（後から別の道具で直したものが元に戻る）ので、3人の画像と manifest の3人の項目だけを取り込み、ほかは元のままにした。
+- 身長の表を測り直した（ヴァルゼス 76→70、ピコ 66→70）。一枚絵は今のまま。
