@@ -49,8 +49,8 @@ describe('imported sprite sheets', () => {
     for (const d of [...TANK_LIST, ...MONSTER_LIST]) expect(manifest.units?.[d.id], d.id).toBeDefined();
   });
 
-  it('familiar sheets (cannon, soldier) and the familiar shot match their manifest sizes (DECISIONS 265)', () => {
-    for (const kind of ['cannon', 'soldier']) {
+  it('familiar sheets (cannon, soldier, knight) and the familiar shot match their manifest sizes (DECISIONS 265)', () => {
+    for (const kind of ['cannon', 'soldier', 'knight']) {
       const d = manifest.familiars?.[kind];
       expect(d, kind).toBeDefined();
       const { w, h } = pngSize(`public/sprites/${d.file}`);

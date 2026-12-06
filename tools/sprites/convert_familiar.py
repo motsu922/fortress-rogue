@@ -31,6 +31,7 @@ FPS = {'appear': 10, 'idle': 6, 'aim': 10, 'shoot': 14, 'hit': 12, 'break': 10}
 SHEETS = {
     'cannon': {'file': 'familiar_cannon_v2.png', 'rows': [4, 3, 4, 5, 3, 5], 'idle_h': 66},
     'soldier': {'file': 'familiar_soldier_v2.png', 'rows': [4, 3, 4, 5, 3, 5], 'idle_h': 52},
+    'knight': {'file': 'familiar_knight_v1_raw.png', 'rows': [4, 3, 4, 5, 3, 5], 'idle_h': 80},
 }
 SHOT = {'file': 'familiar_shot_v2.png', 'frames': 4, 'h': 20}
 
