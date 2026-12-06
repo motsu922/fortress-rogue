@@ -48,4 +48,19 @@ describe('imported sprite sheets', () => {
   it('every class and monster that can appear in battle has artwork (units without art were removed)', () => {
     for (const d of [...TANK_LIST, ...MONSTER_LIST]) expect(manifest.units?.[d.id], d.id).toBeDefined();
   });
+
+  it('familiar sheets (cannon, soldier) and the familiar shot match their manifest sizes (DECISIONS 265)', () => {
+    for (const kind of ['cannon', 'soldier']) {
+      const d = manifest.familiars?.[kind];
+      expect(d, kind).toBeDefined();
+      const { w, h } = pngSize(`public/sprites/${d.file}`);
+      const rows = Object.values<{ row: number; frames: number }>(d.animations);
+      expect(rows.length).toBe(6);
+      expect(h).toBe(d.frameHeight * rows.length);
+      expect(w).toBe(d.frameWidth * Math.max(...rows.map((r) => r.frames)));
+    }
+    const s = manifest.familiarShot;
+    const { w, h } = pngSize(`public/sprites/${s.file}`);
+    expect([w, h]).toEqual([s.frameWidth * s.frames, s.frameHeight]);
+  });
 });

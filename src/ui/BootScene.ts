@@ -6,8 +6,8 @@ import { loadMaterialImages } from './materialIcon';
 import { loadCurrencyImages } from './currency';
 import { loadShardImage } from './storyArt';
 import { registerBlendModes } from '../rendering/blend';
-import { effectLoads, projectileLoads, registerEffect, registerProjectile, registerSheet, sheetLoads } from '../rendering/spriteSheets';
-import type { SpriteManifest } from '../rendering/spriteSheets';
+import { effectLoads, familiarAnimKey, projectileLoads, registerEffect, registerFamiliar, registerProjectile, registerSheet, sheetLoads } from '../rendering/spriteSheets';
+import type { FamiliarAnim, SpriteManifest } from '../rendering/spriteSheets';
 
 const MANIFEST_KEY = 'sprite-manifest';
 import { FX_ATLAS, generateFxTextures, generateMiscTextures, generatePilotTextures, generateProjectileTextures, generateTankTextures } from '../rendering/sprites';
@@ -72,7 +72,11 @@ export class BootScene extends Phaser.Scene {
     const loads = sheetLoads(m);
     const projs = projectileLoads(m);
     const fx = effectLoads(m);
-    if (loads.length === 0 && projs.length === 0 && fx.length === 0) {
+    const fams = Object.entries(m?.familiars ?? {}).filter(([, d]) => d && typeof d.file === 'string' && d.frameWidth > 0);
+    const shot = m?.familiarShot;
+    for (const [kind, d] of fams) this.load.spritesheet(`fam_sheet_${kind}`, `sprites/${d.file}`, { frameWidth: d.frameWidth, frameHeight: d.frameHeight });
+    if (shot) this.load.spritesheet('fam_shot', `sprites/${shot.file}`, { frameWidth: shot.frameWidth, frameHeight: shot.frameHeight });
+    if (loads.length === 0 && projs.length === 0 && fx.length === 0 && !fams.length) {
       this.scene.start('Title');
       return;
     }
@@ -88,6 +92,24 @@ export class BootScene extends Phaser.Scene {
       }
       for (const p of projs) if (this.textures.exists(p.key)) registerProjectile(p.style, p.key, p.scale);
       for (const f of fx) if (this.textures.exists(f.key)) registerEffect(f.name, f.key, f.def);
+      // 使い魔（DECISIONS 265）：行ごとの動きをアニメーションとして作る
+      for (const [kind, d] of fams) {
+        const key = `fam_sheet_${kind}`;
+        if (!this.textures.exists(key)) continue;
+        const width = (this.textures.get(key).getSourceImage() as { width: number }).width;
+        this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        registerFamiliar(kind, key, d, width);
+        const cols = Math.max(1, Math.floor(width / d.frameWidth));
+        for (const [a, an] of Object.entries(d.animations) as [FamiliarAnim, { row: number; frames: number; fps: number }][]) {
+          const k = familiarAnimKey(kind, a);
+          if (this.anims.exists(k)) continue;
+          this.anims.create({ key: k, frames: this.anims.generateFrameNumbers(key, { start: an.row * cols, end: an.row * cols + an.frames - 1 }), frameRate: an.fps, repeat: a === 'idle' ? -1 : 0 });
+        }
+      }
+      if (shot && this.textures.exists('fam_shot') && !this.anims.exists('fam_shot_spin')) {
+        this.textures.get('fam_shot').setFilter(Phaser.Textures.FilterMode.NEAREST);
+        this.anims.create({ key: 'fam_shot_spin', frames: this.anims.generateFrameNumbers('fam_shot', { start: 0, end: shot.frames - 1 }), frameRate: shot.fps, repeat: -1 });
+      }
       this.scene.start('Title');
     });
     this.load.start();

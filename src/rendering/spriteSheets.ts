@@ -57,7 +57,32 @@ export interface SpriteManifest {
   effects?: Record<string, EffectDef>;
   /** 弾の画像：弾の種類（arrow, bullet, potion, orb …）→ 画像 */
   projectiles?: Record<string, { file: string; scale?: number }>;
+  /** 使い魔（からくり）のシート：種類（cannon・soldier・knight）→ 6行（出る・待機・構える・撃つ・やられ・壊れる。DECISIONS 265） */
+  familiars?: Record<string, FamiliarDef>;
+  /** 使い魔の弾（横一列、回るコマ） */
+  familiarShot?: { file: string; frameWidth: number; frameHeight: number; frames: number; fps: number; scale: number };
 }
+
+export type FamiliarAnim = 'appear' | 'idle' | 'aim' | 'shoot' | 'hit' | 'break';
+export interface FamiliarDef {
+  file: string;
+  frameWidth: number;
+  frameHeight: number;
+  scale: number;
+  animations: Record<FamiliarAnim, { row: number; frames: number; fps: number }>;
+}
+
+/** 読み込んだ使い魔のシート（テクスチャキーと、1行のコマ数） */
+const familiars = new Map<string, { key: string; def: FamiliarDef; cols: number }>();
+export function registerFamiliar(kind: string, key: string, def: FamiliarDef, textureWidth: number) {
+  familiars.set(kind, { key, def, cols: Math.max(1, Math.floor(textureWidth / def.frameWidth)) });
+}
+/** 使い魔の絵。無ければ null（コード描画） */
+export function familiarSheet(kind: string) {
+  return familiars.get(kind) ?? null;
+}
+/** 使い魔の動きのアニメーションキー */
+export const familiarAnimKey = (kind: string, a: FamiliarAnim) => `fam_${kind}_${a}`;
 
 export interface EffectDef {
   file: string;

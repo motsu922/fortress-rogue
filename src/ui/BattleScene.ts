@@ -35,7 +35,8 @@ import { AutoTraverse, hookSpots } from '../ai/traverse';
 import type { HookSpot } from '../ai/traverse';
 import { actionIcon } from '../data/icons';
 import type { AllyOrder } from './realtimeAi';
-import { effectSheet, projectileImage } from '../rendering/spriteSheets';
+import { effectSheet, familiarAnimKey, familiarSheet, projectileImage } from '../rendering/spriteSheets';
+import type { FamiliarAnim } from '../rendering/spriteSheets';
 import { TankView } from '../rendering/tankView';
 import { Material } from '../terrain/terrain';
 import { AiController } from './aiController';
@@ -85,7 +86,8 @@ export class BattleScene extends Phaser.Scene {
   /** 置かれた爆薬樽の絵 */
   private kegViews = new Map<number, Phaser.GameObjects.Graphics>();
   /** からくり砲台（DECISIONS 195）：本体と、HPの帯 */
-  private turretViews = new Map<number, { body: Phaser.GameObjects.Container; bar: Phaser.GameObjects.Graphics; maxHp: number }>();
+  /** 使い魔の見た目：本体（コンテナ）・HPの帯・絵（シートがあれば。DECISIONS 265）・左右の倍率・HPの帯の高さ */
+  private turretViews = new Map<number, { body: Phaser.GameObjects.Container; bar: Phaser.GameObjects.Graphics; maxHp: number; sprite?: Phaser.GameObjects.Sprite; kind: 'cannon' | 'soldier' | 'knight'; base: number; top: number }>();
   private projViews = new Map<number, { core: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; lx: number; ly: number; look?: string; held?: boolean }>();
   /** クリティカル／撃破時のズーム演出 */
   cinematic: { x: number; y: number; until: number; zoom: number } | null = null;
@@ -1794,8 +1796,21 @@ export class BattleScene extends Phaser.Scene {
     if (!v) return;
     const k = Math.max(0, Math.min(1, hp / v.maxHp));
     v.bar.clear();
-    v.bar.fillStyle(0x1a0e08, 0.9).fillRect(x - 13, y - 32, 26, 4);
-    v.bar.fillStyle(k > 0.5 ? 0xffc070 : k > 0.25 ? 0xff9040 : 0xff4040, 1).fillRect(x - 12, y - 31, Math.max(1, Math.round(24 * k)), 2);
+    v.bar.fillStyle(0x1a0e08, 0.9).fillRect(x - 13, y - v.top, 26, 4);
+    v.bar.fillStyle(k > 0.5 ? 0xffc070 : k > 0.25 ? 0xff9040 : 0xff4040, 1).fillRect(x - 12, y - v.top + 1, Math.max(1, Math.round(24 * k)), 2);
+  }
+
+  /** 使い魔の動きを1回流してから待機に戻る（絵が無ければ何もしない） */
+  private familiarPlay(v: { sprite?: Phaser.GameObjects.Sprite; kind: string }, a: FamiliarAnim, then: FamiliarAnim | null = 'idle') {
+    const sp = v.sprite;
+    if (!sp?.active) return;
+    sp.play(familiarAnimKey(v.kind, a));
+    sp.off('animationcomplete');
+    if (then) sp.once('animationcomplete', () => sp.active && sp.play(familiarAnimKey(v.kind, then)));
+  }
+  /** 使い魔を向かせる（左なら -1） */
+  private familiarFace(v: { body: Phaser.GameObjects.Container; base: number }, dir: number) {
+    v.body.setScale((dir < 0 ? -1 : 1) * v.base, v.base);
   }
 
   private popup(p: Popup) {
@@ -1844,19 +1859,26 @@ export class BattleScene extends Phaser.Scene {
     this.time.delayedCall(480 * k, () => {
       // 2) 構える（震えて、筒先が光る）
       if (v?.body.active) {
-        v.body.setScale(tx < shot.x ? -1.4 : 1.4, 1.4);
-        this.tweens.add({ targets: v.body, scaleY: { from: 1.4, to: 1.15 }, duration: 160 * k, yoyo: true, ease: 'Sine.easeInOut' });
+        this.familiarFace(v, tx < shot.x ? -1 : 1);
+        if (v.sprite) this.familiarPlay(v, 'aim', null);
+        else this.tweens.add({ targets: v.body, scaleY: { from: 1.4, to: 1.15 }, duration: 160 * k, yoyo: true, ease: 'Sine.easeInOut' });
       }
       this.time.delayedCall(260 * k, () => {
         audio.split();
         const dir = Math.sign(tx - x) || 1;
-        if (v?.body.active) this.tweens.add({ targets: v.body, x: shot.x - dir * 4, duration: 70, yoyo: true });
+        if (v?.body.active) {
+          this.familiarPlay(v, 'shoot');
+          this.tweens.add({ targets: v.body, x: shot.x - dir * 4, duration: 70, yoyo: true });
+        }
         this.effects.splitBurst(x + dir * 12, y + 4, 0xfff0a0);
         // 3) 弾が山なりに飛ぶ（カメラが追う）
         const ball = this.add.container(x, y).setDepth(40);
         const glow = this.add.circle(0, 0, 9, 0xffc070, 0.35);
-        const core = this.add.circle(0, 0, 4.5, 0xfff0c0, 1).setStrokeStyle(1.5, 0x8a4a18);
-        ball.add([glow, core]);
+        ball.add(glow);
+        // 弾の絵（回る真鍮の玉。DECISIONS 265）があれば、それを飛ばす。無ければ光る玉
+        const shotImg = this.textures.exists('fam_shot') && this.anims.exists('fam_shot_spin') ? this.add.sprite(0, 0, 'fam_shot').setScale(0.5).play('fam_shot_spin') : null;
+        if (shotImg) ball.add(shotImg);
+        else ball.add(this.add.circle(0, 0, 4.5, 0xfff0c0, 1).setStrokeStyle(1.5, 0x8a4a18));
         const dist = Math.hypot(tx - x, ty - y);
         const apex = Math.min(y, ty) - Math.max(60, dist * 0.35);
         const dur = Math.max(520, Math.min(900, dist * 1.6)) * k;
@@ -1872,6 +1894,12 @@ export class BattleScene extends Phaser.Scene {
             const py = u * u * y + 2 * u * t * apex + t * t * ty;
             ball.setPosition(px, py);
             glow.setScale(1 + Math.sin(t * 20) * 0.15);
+            // 弾の絵は進む向きへ（尾が後ろに来る）
+            if (shotImg) {
+              const ddx = 2 * u * (cx - x) + 2 * t * (tx - cx);
+              const ddy = 2 * u * (apex - y) + 2 * t * (ty - apex);
+              shotImg.setRotation(Math.atan2(ddy, ddx));
+            }
             if (this.focus) {
               this.focus.x = px;
               this.focus.y = py;
@@ -2096,19 +2124,33 @@ export class BattleScene extends Phaser.Scene {
           audio.fx('turret');
           // 使い魔の絵（コード描画。DECISIONS 263・264）：砲台・ぜんまい兵・からくり騎士。置いた人の向きで砲身を向ける
           const owner = this.tank(e.ownerId);
-          const g = this.add.graphics();
-          drawFamiliar(g, e.kind ?? 'cannon');
-          const body = this.add.container(e.x, e.y, [g]).setDepth(29).setScale(owner && owner.facing < 0 ? -1.4 : 1.4, 1.4);
-          const bar = this.add.graphics().setDepth(29);
-          this.turretViews.set(e.id, { body, bar, maxHp: e.maxHp ?? 1 });
+          const kind = e.kind ?? 'cannon';
+          const sh = familiarSheet(kind);
+          const view = { body: this.add.container(e.x, e.y).setDepth(29), bar: this.add.graphics().setDepth(29), maxHp: e.maxHp ?? 1, kind, base: 1.4, top: 32 } as { body: Phaser.GameObjects.Container; bar: Phaser.GameObjects.Graphics; maxHp: number; sprite?: Phaser.GameObjects.Sprite; kind: typeof kind; base: number; top: number };
+          if (sh) {
+            // 絵のシート（DECISIONS 265）：足元を原点に。出る動き → 待機
+            const sp = this.add.sprite(0, 0, sh.key, 0).setOrigin(0.5, 1).setScale(sh.def.scale);
+            view.body.add(sp);
+            view.sprite = sp;
+            view.base = 1;
+            view.top = Math.round(sh.def.frameHeight * sh.def.scale) + 3;
+            this.familiarPlay(view, 'appear');
+          } else {
+            const g = this.add.graphics();
+            drawFamiliar(g, kind);
+            view.body.add(g);
+            this.tweens.add({ targets: view.body, scaleY: { from: 0.4, to: 1.4 }, duration: 200, ease: 'Back.out' });
+          }
+          this.familiarFace(view, owner && owner.facing < 0 ? -1 : 1);
+          this.turretViews.set(e.id, view);
           this.drawTurretBar(e.id, e.x, e.y, e.hp ?? 1);
-          this.tweens.add({ targets: body, scaleY: { from: 0.4, to: 1.4 }, duration: 200, ease: 'Back.out' });
           this.effects.dust(e.x, e.y, 1);
           this.popup({ x: e.x, y: e.y - 34, text: FAMILIAR_NAME[e.kind ?? 'cannon'], color: 0xffc070 });
         } else if (e.state === 'shot') {
           const v = this.turretViews.get(e.id);
           if (v && e.tx !== undefined) {
-            v.body.setScale(e.tx < e.x ? -1.4 : 1.4, 1.4);
+            this.familiarFace(v, e.tx < e.x ? -1 : 1);
+            this.familiarPlay(v, 'shoot');
             this.tweens.add({ targets: v.body, x: e.x - Math.sign(e.tx - e.x) * 3, duration: 60, yoyo: true });
           }
           if (e.tx !== undefined && e.ty !== undefined) {
@@ -2120,18 +2162,30 @@ export class BattleScene extends Phaser.Scene {
           // からくり整備：ねじを巻き直して全回復（DECISIONS 264）
           this.drawTurretBar(e.id, e.x, e.y, e.hp ?? 0);
           const v = this.turretViews.get(e.id);
-          if (v) this.tweens.add({ targets: v.body, angle: { from: -12, to: 12 }, duration: 90, yoyo: true, repeat: 2, onComplete: () => v.body.setAngle(0) });
+          if (v) {
+            this.familiarPlay(v, 'appear');
+            this.tweens.add({ targets: v.body, angle: { from: -12, to: 12 }, duration: 90, yoyo: true, repeat: 2, onComplete: () => v.body.setAngle(0) });
+          }
           this.effects.splitBurst(e.x, e.y - 14, 0xd8b050);
           this.popup({ x: e.x, y: e.y - 40, text: '整備！', color: 0xd8b050 });
         } else if (e.state === 'hit') {
           this.drawTurretBar(e.id, e.x, e.y, e.hp ?? 0);
           const v = this.turretViews.get(e.id);
-          if (v) this.tweens.add({ targets: v.body, angle: { from: -8, to: 0 }, duration: 180 });
+          if (v) {
+            this.familiarPlay(v, 'hit');
+            this.tweens.add({ targets: v.body, angle: { from: -8, to: 0 }, duration: 180 });
+          }
         } else {
           const v = this.turretViews.get(e.id);
-          v?.body.destroy();
           v?.bar.destroy();
           this.turretViews.delete(e.id);
+          // 壊れる動きを見せてから消す（絵が無ければすぐ消す）
+          if (v?.sprite?.active) {
+            const body = v.body;
+            this.familiarPlay(v, 'break', null);
+            v.sprite.once('animationcomplete', () => body.destroy());
+            this.time.delayedCall(1500, () => body.active && body.destroy());
+          } else v?.body.destroy();
           this.effects.splitBurst(e.x, e.y - 10, 0xa8743c);
           this.effects.dust(e.x, e.y, 1);
         }
