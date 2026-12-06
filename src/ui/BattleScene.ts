@@ -1857,7 +1857,8 @@ export class BattleScene extends Phaser.Scene {
       this.handleEvents(seg);
       return this.playTurretShot();
     }
-    const k = 1 / Math.max(1, this.battle.atb ? this.atbSpeed * 0.75 : 1);
+    // 使い魔・雷は誰の手番でも働く（DECISIONS 284）。回数が増えたので見せ場は短め（0.7倍）
+    const k = 0.7 / Math.max(1, this.battle.atb ? this.atbSpeed * 0.75 : 1);
     const { x, y, tx, ty } = { x: shot.x, y: shot.y - 20, tx: shot.tx, ty: shot.ty };
     const v = this.turretViews.get(shot.id);
     // 1) 使い魔へカメラを寄せる
@@ -2022,7 +2023,7 @@ export class BattleScene extends Phaser.Scene {
       this.handleEvents(seg);
       return this.playTurretShot();
     }
-    const k = 1 / Math.max(1, this.battle.atb ? this.atbSpeed * 0.75 : 1);
+    const k = 0.7 / Math.max(1, this.battle.atb ? this.atbSpeed * 0.75 : 1);
     const pts = e.points;
     const mx = pts.reduce((a, p) => a + p.x, 0) / pts.length;
     const my = pts.reduce((a, p) => a + p.y, 0) / pts.length;

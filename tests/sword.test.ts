@@ -232,7 +232,7 @@ describe('騎士（盾と特攻）', () => {
 });
 
 describe('盗賊（近接）', () => {
-  it('短剣で刺せる。背後から刺すと1.6倍', () => {
+  it('短剣で刺せる。盗賊は背後から刺すと2倍（DECISIONS 285）', () => {
     const front = new Battle(setup('phantom'));
     myTurn(front);
     place(front, 0, 600);
@@ -254,11 +254,12 @@ describe('盗賊（近接）', () => {
     back.apply({ type: 'weapon', weaponId: 'stab' });
     const hb = back.tanks[1].hp;
     back.apply({ type: 'fire' });
-    expect(Math.abs(hb - back.tanks[1].hp - dFront * WEAPONS.stab.melee!.backstab!)).toBeLessThanOrEqual(1);
+    expect(TANKS.phantom.stabEffect).toEqual({ kind: 'backstab', mult: 2 });
+    expect(Math.abs(hb - back.tanks[1].hp - dFront * 2)).toBeLessThanOrEqual(1);
     expect(back.eventLog.some((e) => e.type === 'slash' && e.backstabs === 1)).toBe(true);
   });
 
-  it('スタミナの範囲で何度でも刺せ、手番は終わらない', () => {
+  it('刺突は1手番に1回の一撃（連打できない）。手番は終わらず、次の手番でまた刺せる（DECISIONS 285）', () => {
     const b = new Battle(setup('phantom'));
     myTurn(b);
     place(b, 0, 600);
@@ -269,8 +270,9 @@ describe('盗賊（近接）', () => {
       if (b.apply({ type: 'fire' })) n++;
       settle(b, 0.3);
     }
-    expect(n).toBe(Math.floor(TANKS.phantom.stamina! / WEAPONS.stab.melee!.stamina));
+    expect(n).toBe(1);
     expect(b.activeId).toBe(0);
+    expect(b.tanks[0].stabUsed).toBe(true);
   });
 
   it('AI：目の前の敵を刺す', () => {

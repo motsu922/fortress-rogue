@@ -59,8 +59,6 @@ export const BASIC_STYLE_OF: Record<string, BasicStyle> = {
   // 弓：多段ヒットの弓使い・火矢・糸は連射、精密な射手は狙撃の矢
   storm: 'rapid',
   storm_blaze: 'rapid',
-  anemone: 'rapid',
-  marionetta: 'rapid',
   phantom_nocturne: 'rapid',
   quick_gunner: 'rapid',
   elf_archer: 'arrow',

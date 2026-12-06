@@ -18,7 +18,7 @@ import { varyStage } from '../terrain/vary';
 import type { StageDef } from '../data/stages';
 import { TANKS } from '../data/tanks';
 import type { TankDef } from '../data/tanks';
-import { WEAPONS } from '../data/weapons';
+import { FIELD_PULSE, WEAPONS } from '../data/weapons';
 import { evolvedWeapons } from '../data/evolutions';
 import type { TurretKind, WarheadDef, WeaponDef, WeaponId } from '../data/weapons';
 import type { Collision, HitboxView, PhysicsEnv, Projectile } from '../physics/projectile';
@@ -444,7 +444,7 @@ export class Battle {
     const d = this.defOf(owner);
     const moon = d.moonCycle ? 1 + (owner.moon ?? 0) * d.moonCycle.step : 1;
     const charge = d.chargeMagic ? 1 + (owner.charge ?? 0) * d.chargeMagic.step : 1;
-    return d.firepower * (d.berserk && owner.hp <= owner.maxHp / 2 ? d.berserk : 1) * (owner.buff?.attack ?? 1) * moon * charge * (1 + (owner.frenzy ?? 0));
+    return d.firepower * (d.berserk && owner.hp <= owner.maxHp / 2 ? d.berserk : 1) * (owner.buff?.attack ?? 1) * moon * charge;
   }
 
   /** スキルレベルによる威力・効果の倍率（Lv1 = 1、1段ごとに +SKILL_STEP） */
@@ -779,7 +779,6 @@ export class Battle {
       t.shield = undefined;
       t.shieldTurns = undefined;
     });
-    watch('frenzy', (t.frenzy ?? 0) > 0, R.FRENZY_SECONDS, () => (t.frenzy = 0));
     // 弱点の印は、付けられた敵の側で数える
     watch('mark', !!t.mark, R.ONE_HIT_SECONDS, () => (t.mark = undefined));
   }
@@ -831,6 +830,8 @@ export class Battle {
     if (!this.realtime && this.cooldownLeft(t, w.id) > 0) return false;
     // 隠れ身は1手番に1回（ターン制）
     if (!this.realtime && w.leap?.hide && t.hiddenUsed) return false;
+    // 刺突は1手番に1回の一撃（ターン制。DECISIONS 285）
+    if (!this.realtime && w.melee?.once && t.stabUsed) return false;
     if (w.leap && (!t.grounded || t.hook)) return false;
     // 隠れている間に攻撃すると姿を現す（構えは攻撃ではない）
     if (!w.guard && (t.hidden ?? 0) > 0) {
@@ -876,6 +877,7 @@ export class Battle {
       this.emit({ type: 'guard', tick: this.tick, unitId: t.id, x: t.x, y: t.y });
     } else if (w.melee) {
       t.stamina = (t.stamina ?? 0) - cost;
+      if (w.melee.once) t.stabUsed = true;
       const def = this.defOf(t);
       const box = slashBox(t.x, t.y, t.facing, def, w);
       let hits = 0;
@@ -884,15 +886,18 @@ export class Battle {
         if (!o.alive || o.team === t.team || (o.hidden ?? 0) > 0) continue;
         const odef = this.defOf(o);
         if (!inSlash(box, o.x, o.y, odef)) continue;
-        // 背後から（相手がこちらに背を向けている）：倍率
+        // 背後から（相手がこちらに背を向けている）：倍率（盗賊は追加効果でさらに上がる）
         const behind = !!w.melee.backstab && o.facing === t.facing && (o.x - t.x) * t.facing >= 0;
         if (behind) backstabs++;
-        // 二刀：2回当たる（1回あたり ×twinStab）
-        const times = def.twinStab ? 2 : 1;
-        for (let k = 0; k < times && o.alive; k++) {
-          if (this.dodgeByDecoy(t, o)) break;
+        const fx = def.stabEffect;
+        const backMult = fx?.kind === 'backstab' ? fx.mult : w.melee.backstab ?? 1;
+        {
+          if (this.dodgeByDecoy(t, o)) {
+            hits++;
+            continue;
+          }
           const strike = t.hookStrikeReady ? def.hookStrike ?? 1 : 1;
-          let damage = Math.max(1, Math.round(w.melee.damage * (behind ? w.melee.backstab! : 1) * (def.twinStab ?? 1) * strike * this.firepowerOf(t) * odef.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id) * this.markMult(t, o) * this.incomingMult(t, o)));
+          let damage = Math.max(1, Math.round(w.melee.damage * (behind ? backMult : 1) * strike * this.firepowerOf(t) * odef.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id) * this.markMult(t, o) * this.incomingMult(t, o)));
           // 暗殺：弱った敵を背後から刺すと一撃
           if (behind && def.assassinate && !odef.boss && o.hp <= o.maxHp * def.assassinate) damage = o.hp;
           this.consumeOnHit(t, o);
@@ -907,7 +912,7 @@ export class Battle {
           if (o.hp <= 0) {
             this.onKill(t);
             this.destroy(o, 'hp');
-          }
+          } else if (fx) this.stabEffect(t, o, fx);
         }
         hits++;
       }
@@ -915,12 +920,6 @@ export class Battle {
       t.hookStrikeReady = false;
       // 刺して離れる（盗賊）：当たると移動力が戻る（ターン制）
       if (hits > 0 && def.hitRefundMove && !this.realtime) t.moveUsed = Math.max(0, t.moveUsed - def.hitRefundMove);
-      // 赤い頭巾：刺すたびに勢いづく（この手番の攻撃が上がる）
-      if (hits > 0 && def.stabFrenzy) {
-        // リアルタイムは刺す回数がずっと多いので、勢いの伸びと上限を抑える（DECISIONS 214）
-        const k = this.realtime ? REALTIME.FRENZY_SCALE : 1;
-        t.frenzy = Math.min(def.stabFrenzy.max * k, (t.frenzy ?? 0) + def.stabFrenzy.step * k);
-      }
       this.emit({ type: 'slash', tick: this.tick, unitId: t.id, weaponId: w.id, x: t.x, y: t.y, facing: t.facing, hits, backstabs, stamina: t.stamina ?? 0 });
     }
     if (!this.realtime) {
@@ -930,6 +929,21 @@ export class Battle {
       if (this.checkEnd()) return true;
     }
     return true;
+  }
+
+  /** 刺突の追加効果（DECISIONS 285）：毒・スロウ・吹き飛ばし・弱点の印（背後の倍率は刺すときに掛ける） */
+  private stabEffect(t: TankState, o: TankState, fx: NonNullable<TankDef['stabEffect']>): void {
+    if (fx.kind === 'poison') {
+      o.poison = { turns: fx.turns, damage: Math.round(fx.damage * this.skillPower(t, 'stab')), sourceId: t.id };
+      this.emit({ type: 'status', tick: this.tick, unitId: o.id, sourceId: t.id, kind: 'poison', value: fx.turns, x: o.x, y: o.y });
+    } else if (fx.kind === 'slow') {
+      this.applySlow(o, fx.amount, t);
+    } else if (fx.kind === 'knockback') {
+      if (this.canShove(o)) this.shove(o, t.facing, 120, fx.power);
+    } else if (fx.kind === 'mark') {
+      o.mark = { bonus: fx.bonus, sourceId: t.id, team: t.team, uses: this.defOf(t).markUses ?? 1 };
+      this.emit({ type: 'status', tick: this.tick, unitId: o.id, sourceId: t.id, kind: 'mark', value: Math.round(fx.bonus * 100), x: o.x, y: o.y });
+    }
   }
 
   /** 特攻：飛んでいる間、体が敵に触れたらダメージ。当たると勢いを失う。着地で特攻は終わる */
@@ -1274,7 +1288,7 @@ export class Battle {
         if (!c) continue;
         const owner = this.tanks[f.ownerId];
         if (this.tick >= c.next && owner?.alive) {
-          this.fieldPulse(owner, f);
+          this.fieldPulse(owner, f, REALTIME.PULSE_SHARE);
           c.next += Math.round(4 / FIXED_DT);
         }
         if (this.tick >= c.end || !owner?.alive) {
@@ -1670,26 +1684,26 @@ export class Battle {
     const f = { id: this.fieldSeq++, ownerId: t.id, team: t.team, kind, x: t.x, y: t.y - 10, radius: kind === 'sanctuary' ? 130 : 9999, turnsLeft: w.instant!.turns };
     this.fields.push(f);
     this.emit({ type: 'field', tick: this.tick, id: f.id, ownerId: t.id, kind, x: f.x, y: f.y, radius: f.radius, turns: f.turnsLeft, state: 'placed' });
-    this.fieldPulse(t, f);
+    this.fieldPulse(t, f, this.realtime ? REALTIME.PULSE_SHARE : 1);
   }
 
   /** 場が効く：雷雲＝敵2体へ雷、聖域＝中の仲間を回復（月夜は着弾のときに効くので何もしない） */
-  private fieldPulse(owner: TankState, f: { id: number; kind: 'night' | 'storm' | 'sanctuary'; x: number; y: number; radius: number; turnsLeft: number }): void {
+  private fieldPulse(owner: TankState, f: { id: number; kind: 'night' | 'storm' | 'sanctuary'; x: number; y: number; radius: number; turnsLeft: number }, mult = 1): void {
     if (f.kind === 'storm') {
       const foes = this.tanks.filter((o) => o.alive && o.team !== owner.team);
       const picks: TankState[] = [];
-      while (picks.length < 2 && foes.length) picks.push(foes.splice(this.rng.int(0, foes.length - 1), 1)[0]);
+      while (picks.length < FIELD_PULSE.stormTargets && foes.length) picks.push(foes.splice(this.rng.int(0, foes.length - 1), 1)[0]);
       const points = picks.map((o) => ({ x: o.x, y: o.y - this.defOf(o).hitbox.h / 2 }));
       // 雷の出来事を先に出す（画面では雷が落ちてからダメージが出るように。DECISIONS 280）
       this.emit({ type: 'field', tick: this.tick, id: f.id, ownerId: owner.id, kind: f.kind, x: f.x, y: f.y, radius: f.radius, turns: f.turnsLeft, state: 'pulse', points });
       picks.forEach((o, i) => {
         const pt = points[i];
-        const kp: Projectile = { id: -(200000 + this.fieldSeq * 10 + i + 1), ownerId: owner.id, weaponId: 'thunder', generation: 1, x: pt.x, y: pt.y, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: { ...WEAPONS.normal.warhead, damage: 120, blastRadius: 12, craterRadius: 0 }, alive: false };
+        const kp: Projectile = { id: -(200000 + this.fieldSeq * 10 + i + 1), ownerId: owner.id, weaponId: 'thunder', generation: 1, x: pt.x, y: pt.y, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: { ...WEAPONS.normal.warhead, damage: Math.round(FIELD_PULSE.stormDamage * mult), blastRadius: 12, craterRadius: 0 }, alive: false };
         this.resolveImpact(kp, { kind: 'tank', x: pt.x, y: pt.y, tankId: o.id });
       });
     } else if (f.kind === 'sanctuary') {
       this.turnEffect('sanctuary', owner, owner.id, f.x, f.y - 20);
-      for (const a of this.tanks) if (a.alive && a.team === owner.team && this.inSanctuary(a)) this.healUnit(a, owner, 110);
+      for (const a of this.tanks) if (a.alive && a.team === owner.team && this.inSanctuary(a)) this.healUnit(a, owner, Math.round(FIELD_PULSE.sanctuaryHeal * mult));
       this.emit({ type: 'field', tick: this.tick, id: f.id, ownerId: owner.id, kind: f.kind, x: f.x, y: f.y, radius: f.radius, turns: f.turnsLeft, state: 'pulse' });
     }
   }
@@ -1904,6 +1918,23 @@ export class Battle {
       for (const q of ours) this.turretShoot(q, w.volleyMult ?? 1);
       return true;
     }
+    // 糸の守り（アネモネ）：自分に盾（自分の手番2回で消える。DECISIONS 286）
+    if (w.cast === 'selfShield') {
+      const k = this.skillPower(t, w.id);
+      t.shield = Math.max(t.shield ?? 0, Math.round((w.selfShield ?? 0) * k));
+      t.shieldTurns = 2;
+      this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'shield', value: t.shield, x: t.x, y: t.y });
+      return true;
+    }
+    // 千の糸の号令（マリオネッタ）：味方全員の使い魔の攻撃を上げる（自分の手番 turns 回のあいだ。DECISIONS 286）
+    if (w.cast === 'familiarBoost' && w.familiarBoost) {
+      const ours = this.turrets.filter((q) => q.team === t.team);
+      if (!ours.length) return false;
+      this.turretBoosts = this.turretBoosts.filter((b) => b.ownerId !== t.id);
+      this.turretBoosts.push({ ownerId: t.id, team: t.team, mult: w.familiarBoost.mult, turnsLeft: w.familiarBoost.turns });
+      for (const q of ours) this.emit({ type: 'turret', tick: this.tick, id: q.id, ownerId: q.ownerId, x: q.x, y: q.y, state: 'tuned', hp: q.hp, maxHp: q.maxHp, kind: q.kind });
+      return true;
+    }
     // からくり整備（ネジ）：味方全員の使い魔を全回復・1ターン延ばす
     if (w.cast === 'tune') {
       const ours = this.turrets.filter((q) => q.team === t.team);
@@ -1969,7 +2000,7 @@ export class Battle {
     this.turrets.push(tur);
     this.emit({ type: 'turret', tick: this.tick, id: tur.id, ownerId: owner.id, x: tur.x, y: tur.y, state: 'placed', hp: tur.hp, maxHp: tur.maxHp, kind: tur.kind });
     // 置いたその場で1発撃つ（置く手番がむだにならないように。DECISIONS 266）
-    this.turretShoot(tur);
+    this.turretShoot(tur, this.realtime ? REALTIME.PULSE_SHARE : 1);
   }
 
   private removeTurrets(pred: (q: Battle['turrets'][number]) => boolean): void {
@@ -1996,6 +2027,22 @@ export class Battle {
     return best;
   }
 
+  /** 千の糸の号令（マリオネッタ）：使い魔の攻撃の倍率（陣営ごと・いちばん高いもの） */
+  turretBoosts: { ownerId: number; team: number; mult: number; turnsLeft: number }[] = [];
+  turretBoost(team: number): number {
+    let m = 1;
+    for (const b of this.turretBoosts) if (b.team === team && this.tanks[b.ownerId]?.alive) m = Math.max(m, b.mult);
+    return m;
+  }
+
+  /**
+   * 使い魔・場が、置いた本人の1手番のあいだに働く回数の目安（AI の見積もり用。DECISIONS 284）。
+   * ターン制は誰の手番でも働くので生きている人数、リアルタイムは本人の脈だけ（そのぶん1回が強い）
+   */
+  pulseRate(): number {
+    return this.realtime ? REALTIME.PULSE_SHARE : this.tanks.filter((t) => t.alive).length;
+  }
+
   /** からくり整備（ネジ）：その陣営で生きている仲間の、使い魔の攻撃の上乗せ（いちばん高い値。重ならない） */
   turretAura(team: number): number {
     let a = 0;
@@ -2010,7 +2057,7 @@ export class Battle {
     if (!owner || !o) return;
     const h = this.defOf(o).hitbox.h;
     this.emit({ type: 'turret', tick: this.tick, id: q.id, ownerId: q.ownerId, x: q.x, y: q.y, state: 'shot', tx: o.x, ty: o.y - h / 2, kind: q.kind });
-    const damage = Math.round(q.damage * (1 + this.turretAura(q.team)) * mult);
+    const damage = Math.round(q.damage * (1 + this.turretAura(q.team)) * this.turretBoost(q.team) * mult);
     const kp: Projectile = { id: -(300000 + q.id * 100 + (this.tick % 100)), ownerId: owner.id, weaponId: q.kind === 'soldier' ? 'tin_soldier' : q.kind === 'knight' ? 'puppet_knight' : 'puppet_turret', generation: 1, x: o.x, y: o.y - h / 2, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: { ...WEAPONS.normal.warhead, damage, blastRadius: 14, craterRadius: 4, rockPower: 0.1 }, alive: false };
     this.resolveImpact(kp, { kind: 'tank', x: o.x, y: o.y - h / 2, tankId: o.id });
   }
@@ -2358,9 +2405,9 @@ export class Battle {
     }
     t.hidden = 0;
     t.hiddenUsed = false;
-    // 固有スキルの状態：分身は自分の手番で消える。赤い頭巾の勢いもリセット。月は満ちる（大技の後は新月へ）
+    t.stabUsed = false;
+    // 固有スキルの状態：分身は自分の手番で消える。月は満ちる（大技の後は新月へ）
     t.decoy = false;
-    t.frenzy = 0;
     const mc = this.defOf(t).moonCycle;
     if (mc) {
       t.moon = t.moonReset ? 0 : Math.min(mc.max, (t.moon ?? -1) + 1);
@@ -2414,19 +2461,27 @@ export class Battle {
         }
       }
     }
-    // からくり砲台：置いた本人の手番の始めに撃ち、残りを減らす
+    // 千の糸の号令：かけた本人の手番で残りを減らす
+    if (this.turretBoosts.length) {
+      for (const b of this.turretBoosts) if (b.ownerId === t.id) b.turnsLeft--;
+      this.turretBoosts = this.turretBoosts.filter((b) => b.turnsLeft > 0);
+    }
+    // からくりの使い魔：誰の手番でも、手番の始めに撃つ（DECISIONS 284）。残りは置いた本人の手番で減らす
     if (this.turrets.length) {
-      for (const q of this.turrets.filter((r) => r.ownerId === t.id)) {
-        this.turretShoot(q);
-        q.turnsLeft--;
+      for (const q of [...this.turrets]) {
+        if (!this.turrets.includes(q)) continue;
+        // リアルタイムは手番が無く、全員が一定の間隔で脈打つので、置いた本人の脈でだけ（そのぶん強く）撃つ
+        if (this.realtime && q.ownerId !== t.id) continue;
+        this.turretShoot(q, this.realtime ? REALTIME.PULSE_SHARE : 1);
+        if (q.ownerId === t.id) q.turnsLeft--;
       }
       this.removeTurrets((r) => r.turnsLeft <= 0 || !this.tanks[r.ownerId]?.alive);
     }
-    // 押すだけの固有スキルの場：置いた本人（いなければ誰か）の手番の始めに効き、残りを減らす
+    // 押すだけの固有スキルの場：誰の手番でも、手番の始めに効く（DECISIONS 284）。残りは置いた本人（いなければ誰か）の手番で減らす
     if (this.fields.length) {
       for (const f of this.fields) {
+        if (this.tanks[f.ownerId]?.alive && (!this.realtime || f.ownerId === t.id)) this.fieldPulse(this.tanks[f.ownerId], f, this.realtime ? REALTIME.PULSE_SHARE : 1);
         if (f.ownerId !== t.id && this.tanks[f.ownerId]?.alive) continue;
-        if (this.tanks[f.ownerId]?.alive) this.fieldPulse(this.tanks[f.ownerId], f);
         f.turnsLeft--;
         if (f.turnsLeft <= 0) this.emit({ type: 'field', tick: this.tick, id: f.id, ownerId: f.ownerId, kind: f.kind, x: f.x, y: f.y, radius: f.radius, turns: 0, state: 'gone' });
       }

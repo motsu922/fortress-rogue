@@ -6,7 +6,8 @@ import type { Rng } from '../core/rng';
 import type { Difficulty, TankState } from '../core/types';
 import { FIXED_DT } from '../data/balance';
 import { TANKS } from '../data/tanks';
-import { isSwordMove, WEAPONS } from '../data/weapons';
+import { FIELD_PULSE, isSwordMove, WEAPONS } from '../data/weapons';
+import { REALTIME } from '../data/realtime';
 import type { CastKind, WeaponId } from '../data/weapons';
 import type { TankDef } from '../data/tanks';
 import type { PhysicsEnv, Projectile } from '../physics/projectile';
@@ -270,8 +271,9 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       const full = mine.length >= battle.turretMax(shooter);
       const lost = full ? mine[0].turnsLeft * (battle.turretTarget(mine[0]) ? 1 : 0.3) : 0;
       // 1体目は一斉射撃（puppet_volley）の土台にもなるので高め（DECISIONS 259）
+      // 使い魔は誰の手番でも撃つ（DECISIONS 284）：本人の1手番に pulseRate 回ほど。先のことなので少し割り引く
       const gain = Math.min(3, tu.turns) - lost;
-      if (gain > 0) statusValue += dmg * gain * (mine.length === 0 ? 1.1 : 0.75);
+      if (gain > 0) statusValue += dmg * battle.turretBoost(shooter.team) * (1 + gain * battle.pulseRate() * 0.45) * (mine.length === 0 ? 1.1 : 0.75);
       continue;
     }
     // 置いてある爆薬樽を爆風で起爆する（巻き込める敵へのダメージを加える。自分たちの被害も）
@@ -545,13 +547,33 @@ export function castValue(battle: Battle, me: TankState, cast: CastKind): number
     return v;
   }
   if (cast === 'tune') {
-    // からくり整備：減ったHPと、もう1ターン撃てる分（狙える敵がいる使い魔だけ高め）
+    // からくり整備：減ったHPと、もう1ターン撃てる分（狙える敵がいる使い魔だけ高め）。1ターンに pulseRate 回撃つ
     let v = 0;
     for (const q of battle.turrets) {
       if (q.team !== me.team) continue;
-      v += (q.maxHp - q.hp) * 0.4 + q.damage * (battle.turretTarget(q) ? 0.7 : 0.25);
+      v += (q.maxHp - q.hp) * 0.4 + q.damage * battle.pulseRate() * (battle.turretTarget(q) ? 0.45 : 0.15);
     }
     return v;
+  }
+  if (cast === 'familiarBoost') {
+    // 千の糸の号令：使い魔の攻撃の上乗せ × 号令が続くあいだに撃つ回数（もう号令中なら低い）
+    const fb = WEAPONS.grand_finale.familiarBoost!;
+    const already = battle.turretBoosts.some((b) => b.ownerId === me.id);
+    if (already) return 0;
+    const aura = 1 + battle.turretAura(me.team);
+    let v = 0;
+    for (const q of battle.turrets) {
+      if (q.team !== me.team || !battle.turretTarget(q)) continue;
+      v += q.damage * aura * (fb.mult - battle.turretBoost(me.team)) * Math.min(fb.turns, q.turnsLeft) * battle.pulseRate() * 0.5;
+    }
+    return v;
+  }
+  if (cast === 'selfShield') {
+    // 糸の守り：もう盾があれば使わない。HPが減っているほど・近くに敵がいるほど高い
+    if ((me.shield ?? 0) > 0) return 0;
+    const near = battle.tanks.filter((t) => t.alive && t.team !== me.team && Math.abs(t.x - me.x) < 420).length;
+    const hurt = 1 - me.hp / me.maxHp;
+    return (WEAPONS.puppet_guard.selfShield ?? 0) * (0.25 + hurt * 0.9 + near * 0.12);
   }
   // アンコール：もう一度動ける仲間の1手番の値打ち（攻撃役ほど高い）。仲間が弱っていれば少し下げる
   const a = battle.encoreTarget(me);
@@ -567,7 +589,8 @@ export function instantValue(battle: Battle, me: TankState, kind: 'night' | 'sto
   const foes = battle.tanks.filter((t) => t.alive && t.team !== me.team).length;
   const mates = battle.tanks.filter((t) => t.alive && t.team === me.team && t.id !== me.id);
   // 撃つわざの点（倒せる見込み・地形なども足される）と並べられるよう、続くターンの分も見込んで大きめに
-  if (kind === 'storm') return Math.min(2, foes) * 120 * 3.4;
+  // 雷雲：すぐの1回＋本人の手番2回のあいだ誰の手番でも落ちる（DECISIONS 284。先の分は割り引く）
+  if (kind === 'storm') return Math.min(FIELD_PULSE.stormTargets, foes) * FIELD_PULSE.stormDamage * (battle.realtime ? REALTIME.PULSE_SHARE : 1) * (1 + 2 * (battle.realtime ? 1 : battle.pulseRate()) * 0.45);
   if (kind === 'night') return mates.length * 320;
   // 聖域：まわり130の仲間の減ったHPと、守り
   let v = 0;

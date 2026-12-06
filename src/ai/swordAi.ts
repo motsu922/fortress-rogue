@@ -48,6 +48,8 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   const st = me.stamina ?? 0;
   const foes = b.tanks.filter((o) => o.alive && o.team !== me.team);
   if (foes.length === 0) return { kind: 'end' };
+  // 刺突は1手番に1回（DECISIONS 285）。刺した後は「もう刺せない」として扱う
+  const stabOk = !!melee && st >= (melee.melee?.stamina ?? 0) && !(melee.melee?.once && me.stabUsed && !b.realtime);
   // 0) 押すだけの固有スキル（聖域など）：効きそうなら先に使う（使うと手番が終わる）
   for (const wid of def.weapons) {
     const w = WEAPONS[wid];
@@ -56,7 +58,7 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
     if (instantValue(b, me, w.instant.kind) >= 300) return { kind: 'guard', weaponId: wid };
   }
   // 1) 目の前の敵を刺す（刺突を持つとき）
-  if (melee && st >= (melee.melee?.stamina ?? 0)) {
+  if (melee && stabOk) {
     for (const f of [me.facing, -me.facing as 1 | -1]) {
       const box = slashBox(me.x, me.y, f, def, melee);
       if (foes.some((o) => inSlash(box, o.x, o.y, b.defOf(o)))) return { kind: 'slash', weaponId: melee.id, facing: f };
@@ -68,13 +70,13 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
     return { kind: 'guard', weaponId: 'decoy' };
   }
   // 1b) フック強襲（ピコ）：刺せる所へフックで飛び込む。着いた次の一撃が強くなる
-  if (melee && def.hookStrike && st >= (melee.melee?.stamina ?? 0)) {
+  if (melee && def.hookStrike && stabOk) {
     const h = planHookStrike(b, me, melee, foes);
     if (h) return h;
   }
   // 1c) 刺して離れる（ピコ）：もう刺せない（スタミナ切れ）か、弱って囲まれているなら、フックで敵から離れる
   if (melee && def.hookStrike) {
-    const spentNow = st < (melee.melee?.stamina ?? 0);
+    const spentNow = !stabOk;
     const crowded = foes.filter((o) => Math.hypot(o.x - me.x, o.y - me.y) < 80).length;
     if (spentNow || (crowded >= 2 && me.hp < me.maxHp * 0.5)) {
       const r = planHookRetreat(b, me, foes);
@@ -116,7 +118,7 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   // 飛び道具（障壁を建てるだけのわざは攻撃にならないので数えない）
   const ranged = def.weapons.some((w) => !(WEAPONS[w].melee || WEAPONS[w].leap || WEAPONS[w].guard || WEAPONS[w].warhead.wall));
   // 刺して離れる（盗賊）：もう刺せない（スタミナ切れ）なら近づかない。近くにいれば離れ、遠ければ飛び道具
-  const spent = !!melee && st < (melee.melee?.stamina ?? 0);
+  const spent = !!melee && !stabOk;
   if (def.hitRefundMove && spent && !b.realtime) {
     const canWalk = def.moveRange - me.moveUsed > 4;
     if (Math.abs(near.x - me.x) < 110 && canWalk) {

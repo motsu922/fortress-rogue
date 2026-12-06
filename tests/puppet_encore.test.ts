@@ -47,7 +47,27 @@ describe('アネモネ：からくり砲台', () => {
   it('データ：SR の錬金術師、固有スキルは砲台', () => {
     expect(TANKS.anemone.rarity).toBe('SR');
     expect(TANKS.anemone.base).toBe('vulcan_titan');
-    expect(TANKS.anemone.weapons).toEqual(['normal', 'puppet_turret', 'puppet_volley']);
+    // 攻撃は使い魔だけ。2つ目のわざは身を守る（DECISIONS 286）
+    expect(TANKS.anemone.weapons).toEqual(['puppet_turret', 'puppet_guard']);
+  });
+
+  it('使い魔は誰の手番でも、手番の始めに撃つ。残りは置いた本人の手番でだけ減る（DECISIONS 284）', () => {
+    const b = new Battle(setup(['anemone', 'storm'], ['orc_warrior']));
+    place(b, 0, 200);
+    place(b, 1, 150);
+    const [me, mate, foe] = b.tanks;
+    const x = openSpot(b, foe.id);
+    detonate(b, me.id, 'puppet_turret', x, ground(b, x));
+    const shots = () => b.eventLog.filter((e) => e.type === 'turret' && e.state === 'shot').length;
+    const n0 = shots();
+    turnOf(b, mate);
+    expect(shots()).toBe(n0 + 1);
+    turnOf(b, foe);
+    expect(shots()).toBe(n0 + 2);
+    expect(b.turrets[0].turnsLeft).toBe(3);
+    turnOf(b, me);
+    expect(shots()).toBe(n0 + 3);
+    expect(b.turrets[0].turnsLeft).toBe(2);
   });
 
   it('着いた所に砲台を置き、置いた本人の手番の始めに近くの敵を撃つ。3ターンで消える', () => {
@@ -106,27 +126,21 @@ describe('アネモネ：からくり砲台', () => {
     expect(b.turrets).toHaveLength(0);
   });
 
-  it('一斉射撃：使い魔がいないと使えない。いれば今すぐ全部が撃つ（残りは減らない）', () => {
-    const b = new Battle(setup(['anemone'], ['orc_warrior'], 3, false, { tankLimitBreak: 1 }));
+  it('糸の守り：自分に盾（ダメージを肩代わり）。盾があるうちは AI は使わない（DECISIONS 286）', () => {
+    const b = new Battle(setup(['anemone'], ['orc_warrior']));
     place(b, 0, 200);
+    place(b, 1, 500);
     const [me, foe] = b.tanks;
     turnOf(b, me);
-    b.apply({ type: 'weapon', weaponId: 'puppet_volley' });
-    expect(b.apply({ type: 'fire' })).toBe(false);
-    expect(castValue(b, me, 'volley')).toBe(0);
-    const x = openSpot(b, foe.id);
-    detonate(b, me.id, 'puppet_turret', x, ground(b, x));
-    detonate(b, me.id, 'puppet_turret', x, ground(b, x));
-    expect(castValue(b, me, 'volley')).toBeGreaterThan(0);
-    const hp0 = foe.hp;
-    // 置いたその場で1発ずつ撃っている（DECISIONS 266）。一斉射撃でさらに1発ずつ
-    const shots0 = b.eventLog.filter((e) => e.type === 'turret' && e.state === 'shot').length;
-    expect(shots0).toBe(2);
+    expect(castValue(b, me, 'selfShield')).toBeGreaterThan(0);
+    b.apply({ type: 'weapon', weaponId: 'puppet_guard' });
     expect(b.apply({ type: 'fire' })).toBe(true);
-    expect(b.eventLog.filter((e) => e.type === 'turret' && e.state === 'shot')).toHaveLength(shots0 + 2);
-    expect(foe.hp).toBeLessThan(hp0);
-    expect(b.turrets.every((q) => q.turnsLeft === 3)).toBe(true);
-    expect(foe.hp).toBeLessThanOrEqual(hp0 - 2 * 60);
+    expect(me.shield).toBeGreaterThanOrEqual(400);
+    expect(castValue(b, me, 'selfShield')).toBe(0);
+    const hp0 = me.hp;
+    detonate(b, foe.id, 'normal', me.x, me.y - 8);
+    expect(me.hp).toBe(hp0);
+    expect(me.shield ?? 0).toBeLessThan(400);
   });
 });
 
@@ -180,7 +194,9 @@ describe('アネモネ：使い魔の強化（DECISIONS 263）', () => {
 });
 
 describe('からくり系：ネジ（R）とマリオネッタ（SSR）。DECISIONS 264', () => {
-  it('データ：R のネジ（使い魔の攻撃 +35%）・SSR のマリオネッタ（大一斉射撃）', () => {
+  it('データ：R のネジ（使い魔の攻撃 +35%）・SSR のマリオネッタ（千の糸の号令）。攻撃は使い魔だけ', () => {
+    expect(TANKS.clock_tinker.weapons).toEqual(['tin_soldier', 'tune_up']);
+    expect(TANKS.marionetta.weapons).toEqual(['puppet_knight', 'grand_finale']);
     expect(TANKS.clock_tinker.rarity).toBe('R');
     expect(TANKS.clock_tinker.turretAura).toBeCloseTo(0.35);
     expect(TANKS.marionetta.rarity).toBe('SSR');
@@ -209,7 +225,7 @@ describe('からくり系：ネジ（R）とマリオネッタ（SSR）。DECISI
     expect(b.turretAura(0)).toBe(0);
   });
 
-  it('大一斉射撃：味方全員の使い魔（砲台・ぜんまい兵）が1.3倍で撃つ。使い魔がいないと使えない', () => {
+  it('千の糸の号令：味方全員の使い魔の攻撃が1.5倍（本人の手番2回）。使い魔がいないと使えない（DECISIONS 286）', () => {
     const b = new Battle(setup(['marionetta', 'anemone', 'clock_tinker'], ['orc_warrior']));
     place(b, 0, 100);
     place(b, 1, 160);
@@ -218,17 +234,24 @@ describe('からくり系：ネジ（R）とマリオネッタ（SSR）。DECISI
     turnOf(b, me);
     b.apply({ type: 'weapon', weaponId: 'grand_finale' });
     expect(b.apply({ type: 'fire' })).toBe(false);
-    expect(castValue(b, me, 'grandVolley')).toBe(0);
+    expect(castValue(b, me, 'familiarBoost')).toBe(0);
     const x = openSpot(b, foe.id);
     detonate(b, ane.id, 'puppet_turret', x, ground(b, x));
     detonate(b, neji.id, 'tin_soldier', x + 30, ground(b, x + 30));
     expect(b.turrets.map((q) => q.kind).sort()).toEqual(['cannon', 'soldier']);
-    expect(castValue(b, me, 'grandVolley')).toBeGreaterThan(0);
+    expect(castValue(b, me, 'familiarBoost')).toBeGreaterThan(0);
     turnOf(b, me);
     b.apply({ type: 'weapon', weaponId: 'grand_finale' });
-    const n0 = b.eventLog.filter((e) => e.type === 'turret' && e.state === 'shot').length;
     expect(b.apply({ type: 'fire' })).toBe(true);
-    expect(b.eventLog.filter((e) => e.type === 'turret' && e.state === 'shot').length - n0).toBe(2);
+    expect(b.turretBoost(0)).toBeCloseTo(1.5);
+    expect(castValue(b, me, 'familiarBoost')).toBe(0);
+    // 号令は本人の手番2回で切れる（使った手番の次の手番の始めで残り1、その次で0）
+    turnOf(b, ane);
+    expect(b.turretBoost(0)).toBeCloseTo(1.5);
+    turnOf(b, me);
+    expect(b.turretBoost(0)).toBeCloseTo(1.5);
+    turnOf(b, me);
+    expect(b.turretBoost(0)).toBe(1);
   });
 
   it('からくり整備：味方全員の使い魔を全回復し、1ターン延ばす', () => {

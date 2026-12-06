@@ -97,12 +97,18 @@ export interface TankDef {
   corrode?: number;
   /** 貫通弾が貫ける敵の数に足す */
   pierceMaxAdd?: number;
-  /** 刺突が2回当たる（1回あたり ×twinStab） */
-  twinStab?: number;
+  /**
+   * 刺突の追加効果（DECISIONS 285）：刺突は1手番に1回の一撃。当たった敵に、キャラごとの効果を足す。
+   * backstab＝背後から刺したときの倍率を上げる・poison＝毒・slow＝スロウ・knockback＝吹き飛ばし・mark＝弱点の印
+   */
+  stabEffect?:
+    | { kind: 'backstab'; mult: number }
+    | { kind: 'poison'; turns: number; damage: number }
+    | { kind: 'slow'; amount: number }
+    | { kind: 'knockback'; power: number }
+    | { kind: 'mark'; bonus: number };
   /** HPがこの割合以下の敵を背後から刺すと一撃で倒す（ボス以外） */
   assassinate?: number;
-  /** 刺突が当たるたびに、その手番の攻撃 +step（最大 max） */
-  stabFrenzy?: { step: number; max: number };
   /** HPが半分以下の仲間を回復すると、回復量がこの倍率 */
   lowHpHealMult?: number;
   /** 回復した仲間に再生を付ける（turns 回の手番の始めに最大HPの pct） */
@@ -769,7 +775,7 @@ const HEROES: TankDef[] = [
     name: '盗賊',
     nameEn: 'THIEF',
     role: '闇討ち',
-    description: '影に紛れる盗賊。打たれ弱いが身軽で、跳ぶのに移動力を使わず、刺突が当たると移動力が戻るので「刺して離れる」が得意。スロウの罠で敵の動きを遅くし、闇討ちの後は身を隠す。背後から刺すと1.6倍。',
+    description: '影に紛れる盗賊。打たれ弱いが身軽で、跳ぶのに移動力を使わず、刺突が当たると移動力が戻るので「刺して離れる」が得意。スロウの罠で敵の動きを遅くし、闇討ちの後は身を隠す。背後から刺すと2倍。',
     maxHp: 720,
     firepower: 1,
     armor: 1,
@@ -780,7 +786,8 @@ const HEROES: TankDef[] = [
     delayMult: 0.9,
     initiative: 0,
     weapons: ['stab', 'snare', 'ambush'],
-    trait: { name: '影走り', text: '跳ぶのに移動力を使わない・フックの消費が半分・刺突が当たると移動力が40戻る（刺して離れる）・闇討ちの後は次の手番まで攻撃を受けない・背後から刺すと1.6倍' },
+    trait: { name: '影走り', text: '刺突（1手番に1回の一撃）は背後から刺すと2倍・跳ぶのに移動力を使わない・フックの消費が半分・刺突が当たると移動力が40戻る（刺して離れる）・闇討ちの後は次の手番まで攻撃を受けない' },
+    stabEffect: { kind: 'backstab', mult: 2 },
     freeJump: true,
     hookCostMult: 0.5,
     hitRefundMove: 40,
@@ -933,9 +940,9 @@ const LIMITED: TankDef[] = [
     trait: { name: '腐食の毒', text: '毒を受けている敵は、仲間から受けるダメージ +15%・薬瓶を当てた敵に弱点の印' },
     weaponNames: { normal: '薬瓶', poison: '毒煙の瓶', terrain: '大爆薬' } }),
   limited('vulcan_titan', { id: 'anemone', rarity: 'SR', name: 'アネモネ', epithet: 'からくり人形使い', nameEn: 'ANEMONE', role: '設置・使い魔',
-    description: '糸の指輪で木の人形を操る少女。からくりの使い魔を戦場に置き、使い魔たちと一緒に戦う。',
-    maxHp: 1350, firepower: 1.12, weapons: ['normal', 'puppet_turret', 'puppet_volley'], signature: 'puppet_turret',
-    weaponNames: { normal: '糸の弾' } }),
+    description: '糸の指輪で木の人形を操る少女。自分では戦わず、からくりの使い魔を戦場に置いて戦わせる。危なくなったら糸の盾で身を守る。',
+    maxHp: 1350, firepower: 1.12, weapons: ['puppet_turret', 'puppet_guard'], signature: 'puppet_turret',
+    trait: { name: '人形使い', text: '攻撃は使い魔だけ（使い魔は誰の手番でも、手番の始めに撃つ）' } }),
   // ── 銃士 ──
   limited('phantom_mirage', { id: 'iron_gunner', rarity: 'SR', name: 'グレイヴ', epithet: '黒鉄の銃士', nameEn: 'GRAVE', role: '貫通・狙撃',
     description: '黒い鎧の傭兵。弾丸は並んだ敵ごと貫く（貫通弾が5体まで貫く）。',
@@ -944,19 +951,19 @@ const LIMITED: TankDef[] = [
     weaponNames: { bullet_pierce: '徹甲弾', bouncer: '手榴弾', rail: '狙撃弾' } }),
   // ── 盗賊 ──
   limited('phantom', { id: 'cat_blades', rarity: 'SR', name: 'ミャオ', epithet: '猫耳の双剣士', nameEn: 'MYAO', role: '近接・奇襲',
-    description: '気まぐれな猫族の双剣使い。二本の刃でじゃれつく（刺突が2回当たる）。',
-    maxHp: 850, weapons: ['stab', 'leap', 'swap_blade'], twinStab: 0.5,
-    trait: { name: '二刀', text: '刺突が2回当たる（1回 ×0.5。背後なら両方に倍率）・刺して離れる（跳ぶのに移動力不要、当てると移動力が戻る）' },
+    description: '気まぐれな猫族の双剣使い。猫の爪で引っかかれた敵は、しばらく動きが鈍る（刺突でスロウ）。',
+    maxHp: 850, weapons: ['stab', 'leap', 'swap_blade'], stabEffect: { kind: 'slow', amount: 90 },
+    trait: { name: '猫の爪', text: '刺突（1手番に1回の一撃）が当たった敵にスロウ・刺して離れる（跳ぶのに移動力不要、当てると移動力が戻る）' },
     weaponNames: { stab: '双剣', leap: '猫跳び', swap_blade: '猫だまし' } }),
   limited('phantom', { id: 'shadow_assassin', rarity: 'SSR', name: 'シェイド', epithet: '影走りの暗殺者', nameEn: 'SHADE', role: '近接・暗殺',
-    description: '名も顔も捨てた暗殺者。影に分身を残して攻撃をかわし、弱った敵を背後から一撃で仕留める。',
-    maxHp: 1100, firepower: 1.1, weapons: ['stab', 'leap', 'decoy'], assassinate: 0.3,
-    trait: { name: '暗殺', text: 'HPが3割以下の敵を背後から刺すと一撃で倒す（ボス以外）・刺して離れる' },
+    description: '名も顔も捨てた暗殺者。毒を塗った刃で刺し、影に分身を残して攻撃をかわし、弱った敵を背後から一撃で仕留める。',
+    maxHp: 1100, firepower: 1.1, weapons: ['stab', 'leap', 'decoy'], assassinate: 0.3, stabEffect: { kind: 'poison', turns: 3, damage: 70 },
+    trait: { name: '暗殺', text: '刺突（1手番に1回の一撃）が当たった敵に毒・HPが3割以下の敵を背後から刺すと一撃で倒す（ボス以外）・刺して離れる' },
     weaponNames: { stab: '影刺し', leap: '影走り', decoy: '影分身' } }),
   limited('phantom', { id: 'hood_sword', rarity: 'SSR', name: 'ルージュ', epithet: '紅頭巾の剣士', nameEn: 'ROUGE', role: '近接・連斬',
-    description: '赤い頭巾の少女剣士。斬るたびに勢いづく。通り道の敵をまとめて斬り抜ける。',
-    maxHp: 900, firepower: 1.07, weapons: ['stab', 'crimson_dash', 'snare'], stabFrenzy: { step: 0.1, max: 0.4 },
-    trait: { name: '赤い頭巾', text: '刺突が当たるたびにその手番の攻撃 +10%（最大 +40%）・刺して離れる' },
+    description: '赤い頭巾の少女剣士。重い一太刀で敵を吹き飛ばす。通り道の敵をまとめて斬り抜ける。',
+    maxHp: 900, firepower: 1.07, weapons: ['stab', 'crimson_dash', 'snare'], stabEffect: { kind: 'knockback', power: 200 },
+    trait: { name: '赤い頭巾', text: '刺突（1手番に1回の一撃）が当たった敵を吹き飛ばす（崖の近くなら落ちることも）・刺して離れる' },
     weaponNames: { stab: '紅の剣', crimson_dash: '紅の連斬', snare: '紅い鎖' } }),
   // ── 聖職者 ──
   limited('medic', { id: 'sakura_miko', rarity: 'SR', name: 'サクヤ', epithet: '桜花の巫女', nameEn: 'SAKUYA', role: '回復・浄化',
@@ -1007,7 +1014,8 @@ const LIMITED: TankDef[] = [
   limited('phantom', { id: 'acrobat', rarity: 'SR', name: 'ピコ', epithet: '軽業師', nameEn: 'PICO', role: 'フック・奇襲',
     description: 'サーカス出身の綱渡り名人。フックで宙を舞い、着いた勢いのまま刺す。',
     maxHp: 1050, firepower: 1.2, weapons: ['stab', 'snare', 'ambush'], hookCostMult: 0.25, hookStrike: 1.3,
-    trait: { name: '軽業', text: 'フックの消費がさらに半分（何度も使える）・フックで着いた直後の刺突は1.3倍・刺して離れる' },
+    stabEffect: { kind: 'mark', bonus: 0.3 },
+    trait: { name: '軽業', text: '刺突（1手番に1回の一撃）が当たった敵に弱点の印（仲間の次の攻撃 ×1.3）・フックの消費がさらに半分・フックで着いた直後の刺突は1.3倍・刺して離れる' },
     weaponNames: { stab: '短剣', snare: '投げ鈴', ambush: '宙返り奇襲' } }),
   limited('medic', { id: 'saint', rarity: 'SSR', name: 'エルシア', epithet: '聖女', nameEn: 'ELSIA', role: '復活・守護',
     description: '奇跡を一度だけ起こせると伝わる聖女。静かに祈る。倒れた仲間を起こし、そばの仲間を守る。',
@@ -1018,11 +1026,10 @@ const LIMITED: TankDef[] = [
     description: '星の竪琴を奏でる歌姫。歌声で仲間をもう一度舞台に立たせ、子守歌で敵を眠らせる。',
     maxHp: 1100, firepower: 1.15, weapons: ['normal', 'encore', 'sleep_pollen'], signature: 'encore',
     weaponNames: { normal: '音符の弾', sleep_pollen: '子守歌' } }),
-  limited('vulcan_titan', { id: 'marionetta', rarity: 'SSR', name: 'マリオネッタ', epithet: '人形劇の女王', nameEn: 'MARIONETTA', role: '使い魔・大一斉射撃',
-    description: '千の糸を操る人形劇団の座長。からくり騎士を舞台に立たせ、幕が上がれば味方の使い魔すべてが一斉に火を噴く。',
-    maxHp: 1250, firepower: 1.12, weapons: ['normal', 'puppet_knight', 'grand_finale'], signature: 'grand_finale',
-    trait: { name: '千の糸', text: '大一斉射撃：味方全員の使い魔（砲台・ぜんまい兵・騎士）が、今すぐ1.5倍の弾を撃つ' },
-    weaponNames: { normal: '糸車の弾' } }),
+  limited('vulcan_titan', { id: 'marionetta', rarity: 'SSR', name: 'マリオネッタ', epithet: '人形劇の女王', nameEn: 'MARIONETTA', role: '使い魔・号令',
+    description: '千の糸を操る人形劇団の座長。自分では戦わず、からくり騎士を舞台に立たせる。号令ひとつで、味方の使い魔すべてが勢いづく。',
+    maxHp: 1250, firepower: 1.12, weapons: ['puppet_knight', 'grand_finale'], signature: 'grand_finale',
+    trait: { name: '千の糸', text: '攻撃は使い魔だけ・千の糸の号令で、味方全員の使い魔（誰が置いたものでも）の攻撃が1.5倍（自分の手番2回）' } }),
   // ── ガチャのハズレ枠（R）：弱いが使い方で化ける。限定ではない（R の枠に混ざる） ──
   filler('guardian', { id: 'rookie_guard', rarity: 'R', name: 'トト', epithet: '見習い兵', nameEn: 'TOTO', role: '捨て身',
     description: '村の自警団の新入り。勇気だけは人一倍。打たれ弱いが、倒れるとその場で大爆発する。',
@@ -1047,9 +1054,8 @@ const LIMITED: TankDef[] = [
   // ── からくり系（DECISIONS 264）：R のネジは味方全員の使い魔を強くし、SSR のマリオネッタは味方全員の使い魔に一斉に撃たせる ──
   filler('vulcan_titan', { id: 'clock_tinker', rarity: 'R', name: 'ネジ', epithet: '見習いからくり技師', nameEn: 'NEJI', role: '使い魔強化',
     description: '工具箱を背負った見習いのからくり技師。自分のぜんまい兵だけでなく、仲間の使い魔もねじを巻いて強くする。',
-    maxHp: 1250, firepower: 1.0, weapons: ['normal', 'tin_soldier', 'tune_up'], signature: 'tin_soldier', turretAura: 0.35,
-    trait: { name: 'からくり整備', text: 'いるだけで、味方全員の使い魔（誰が置いたものでも）の攻撃 +35%' },
-    weaponNames: { normal: 'ネジ弾' } }),
+    maxHp: 1250, firepower: 1.0, weapons: ['tin_soldier', 'tune_up'], signature: 'tin_soldier', turretAura: 0.35,
+    trait: { name: 'からくり整備', text: '攻撃は使い魔だけ・いるだけで、味方全員の使い魔（誰が置いたものでも）の攻撃 +35%' } }),
   // ── 計画の枠の外（残しているキャラ） ──
   limited('guardian', { id: 'shadow_guard', rarity: 'SR', name: '影盾の騎士', nameEn: 'SHADOW GUARD', role: '防御・壁役',
     description: '影の大盾を構える騎士。守りの壁を築き、そばの仲間への攻撃を和らげる。',

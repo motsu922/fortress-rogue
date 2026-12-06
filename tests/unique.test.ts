@@ -158,7 +158,7 @@ describe('キャラ固有スキル', () => {
     expect(b.env().tanks[0].pierceMaxAdd).toBe(2);
   });
 
-  it('ミャオ：刺突が2回当たる', () => {
+  it('ミャオ：刺突（一撃）が当たった敵にスロウ（DECISIONS 285）', () => {
     const b = new Battle(setup(['cat_blades'], ['orc_warrior']));
     const [me, foe] = b.tanks;
     place(b, 0, 400); place(b, 1, 412);
@@ -166,7 +166,30 @@ describe('キャラ固有スキル', () => {
     turnOf(b, me);
     b.apply({ type: 'weapon', weaponId: 'stab' });
     b.apply({ type: 'fire' });
-    expect(b.eventLog.filter((e) => e.type === 'damage' && e.unitId === foe.id)).toHaveLength(2);
+    expect(b.eventLog.filter((e) => e.type === 'damage' && e.unitId === foe.id)).toHaveLength(1);
+    expect(foe.slow?.rate ?? 0).toBeGreaterThan(0);
+  });
+
+  it('シェイド：刺突が当たった敵に毒（DECISIONS 285）', () => {
+    const b = new Battle(setup(['shadow_assassin'], ['orc_warrior']));
+    const [me, foe] = b.tanks;
+    place(b, 0, 400); place(b, 1, 412);
+    me.facing = 1; foe.facing = -1;
+    turnOf(b, me);
+    b.apply({ type: 'weapon', weaponId: 'stab' });
+    b.apply({ type: 'fire' });
+    expect(foe.poison?.turns).toBe(3);
+  });
+
+  it('ピコ：刺突が当たった敵に弱点の印（DECISIONS 285）', () => {
+    const b = new Battle(setup(['acrobat'], ['orc_warrior']));
+    const [me, foe] = b.tanks;
+    place(b, 0, 400); place(b, 1, 412);
+    me.facing = 1; foe.facing = -1;
+    turnOf(b, me);
+    b.apply({ type: 'weapon', weaponId: 'stab' });
+    b.apply({ type: 'fire' });
+    expect(foe.mark?.sourceId).toBe(me.id);
   });
 
   it('シェイド：影分身は敵の一撃を1回だけ無効に／弱った敵を背後から刺すと一撃', () => {
@@ -187,18 +210,17 @@ describe('キャラ固有スキル', () => {
     expect(foe.alive).toBe(false);
   });
 
-  it('ルージュ：刺すたびに攻撃が上がる（手番の始めに戻る）', () => {
-    const b = new Battle(setup(['hood_sword'], ['guardian']));
-    const [me] = b.tanks;
+  it('ルージュ：刺突（一撃）が当たった敵を吹き飛ばす（DECISIONS 285）', () => {
+    const b = new Battle(setup(['hood_sword'], ['orc_warrior']));
+    const [me, foe] = b.tanks;
     place(b, 0, 400); place(b, 1, 412);
-    me.facing = 1;
+    me.facing = 1; foe.facing = -1;
     turnOf(b, me);
-    const f0 = b.firepowerOf(me);
     b.apply({ type: 'weapon', weaponId: 'stab' });
     b.apply({ type: 'fire' });
-    expect(b.firepowerOf(me)).toBeCloseTo(f0 * 1.1);
-    turnOf(b, me);
-    expect(b.firepowerOf(me)).toBeCloseTo(f0);
+    expect(b.eventLog.some((e) => e.type === 'damage' && e.unitId === foe.id)).toBe(true);
+    for (let i = 0; i < 240; i++) b.step();
+    expect(foe.x).toBeGreaterThan(430);
   });
 
   it('サクヤ：桜吹雪の祝福で毒・移動封じ・眠りを祓う', () => {

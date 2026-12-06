@@ -113,8 +113,6 @@ export interface TankState extends TankBody {
   /** 月の満ち欠けの段（0〜max）と、大技を撃ったので次の手番で戻す印 */
   moon?: number;
   moonReset?: boolean;
-  /** 赤い頭巾：この手番の攻撃の上乗せ */
-  frenzy?: number;
   /** 竜騎の跳躍：跳んだので、着地で衝撃を出す */
   shockArmed?: boolean;
   /** 弱点の印（錬金術師）：印を付けた本人以外の味方の次の一撃が (1+bonus) 倍。付けた本人の次の手番で消える */
@@ -163,10 +161,12 @@ export interface TankState extends TankBody {
   hidden?: number;
   /** ターン制：この手番で闇討ちを使った */
   hiddenUsed?: boolean;
+  /** この手番にもう刺突を使った（刺突は1手番に1回。DECISIONS 285） */
+  stabUsed?: boolean;
   /** 使い切った攻撃強化を消すティック（リアルタイム） */
   buffUntil?: number;
   /** リアルタイム：手番で数える状態の残り秒（DECISIONS 211） */
-  rtLeft?: Partial<Record<'root' | 'sleep' | 'vuln' | 'ward' | 'mark' | 'decoy' | 'shield' | 'frenzy', number>>;
+  rtLeft?: Partial<Record<'root' | 'sleep' | 'vuln' | 'ward' | 'mark' | 'decoy' | 'shield', number>>;
   /** リアルタイム：押している間だけ続く構え（わざと構え始めた tick） */
   guardHold?: { weaponId: WeaponId; since: number } | null;
   /** リアルタイム：最後に撃った tick（溜め魔法）・最後に歩いた tick と、集中して放ったか（狩人） */

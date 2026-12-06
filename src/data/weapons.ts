@@ -12,11 +12,11 @@ export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' |
   // アネモネ・ハルモニア（DECISIONS 195）
   | 'puppet_turret' | 'puppet_volley' | 'encore'
   // からくり系（R ネジ・SSR マリオネッタ。DECISIONS 264）
-  | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale';
+  | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard';
 /** 使い魔の種類（見た目と既定の強さ）：アネモネの砲台・ネジのぜんまい兵・マリオネッタのからくり騎士 */
 export type TurretKind = 'cannon' | 'soldier' | 'knight';
 /** 押すだけのわざ：volley＝自分の使い魔が撃つ、grandVolley＝味方全員の使い魔が撃つ、tune＝味方全員の使い魔を整備、encore＝アンコール */
-export type CastKind = 'volley' | 'grandVolley' | 'tune' | 'encore';
+export type CastKind = 'volley' | 'grandVolley' | 'tune' | 'encore' | 'selfShield' | 'familiarBoost';
 /** 破壊力形状。新しい形状は terrain/terrain.ts の carve に追加する。 */
 export type CraterShape = 'circle' | 'drill' | 'wide';
 /** 弾の振る舞い。新武器（貫通・跳弾・重力弾など）は combat/weaponBehaviors.ts に登録して追加する。 */
@@ -142,10 +142,14 @@ export interface WeaponDef {
   cast?: CastKind;
   /** 大一斉射撃：使い魔の弾の倍率 */
   volleyMult?: number;
+  /** 糸の守り（selfShield）：自分に張る盾の量（自分の手番2回で消える。DECISIONS 286） */
+  selfShield?: number;
+  /** 千の糸の号令（familiarBoost）：味方全員の使い魔の攻撃 mult 倍が、自分の手番 turns 回のあいだ続く（DECISIONS 286） */
+  familiarBoost?: { mult: number; turns: number };
   /** アンコール（真）：もう一度動く仲間の次の1回の攻撃をこの倍率に */
   encoreBuff?: number;
   /** 近接（剣士）：目の前（reach px）の敵を斬る。スタミナ stamina を使い、cooldown 秒おきに振れる */
-  melee?: { damage: number; reach: number; stamina: number; cooldown: number; backstab?: number };
+  melee?: { damage: number; reach: number; stamina: number; cooldown: number; backstab?: number; once?: boolean };
   /** 一斉射：同時に撃つ弾数と、2発目以降の角度・パワーのずれ */
   volley?: {
     count: number;
@@ -215,7 +219,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
 };
 
 // ---------- 機体ごとの専用武器 ----------
-const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId | 'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale'>, WeaponDef> = {
+const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId | 'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard'>, WeaponDef> = {
   howitzer: {
     id: 'howitzer',
     name: '火球',
@@ -477,7 +481,7 @@ const SWORD: Record<'leap' | 'slash' | 'stab' | 'guard', WeaponDef> = {
     id: 'stab',
     name: '刺突',
     short: 'STAB',
-    description: '短剣で目の前の敵をすばやく刺す。一撃は軽いが、背後から刺すと1.6倍のダメージ。',
+    description: '短剣で目の前の敵を刺す。1手番に1回の重い一撃（DECISIONS 285）。背後から刺すと1.5倍のダメージ。キャラごとに追加の効果がある。',
     delayKey: 'normalShot',
     behavior: 'standard',
     muzzleSpeed: 0,
@@ -485,7 +489,7 @@ const SWORD: Record<'leap' | 'slash' | 'stab' | 'guard', WeaponDef> = {
     gravityScale: 1,
     windFactor: 0,
     warhead: NO_WARHEAD,
-    melee: { damage: 100, reach: 32, stamina: 25, cooldown: 0.22, backstab: 1.6 },
+    melee: { damage: 230, reach: 32, stamina: 25, cooldown: 1.4, backstab: 1.5, once: true },
     fx: { color: 0xff8080, trailColor: 0xffffff, explosionScale: 0, shake: 3 },
   },
 };
@@ -740,6 +744,12 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
 
 /** 新しい仕組みのわざ（吹き飛ばし・引き寄せ・入れ替わり・影渡り・反撃・盾・残る場・吸命。DECISIONS 134） */
 type MechanicId = 'wind_arrow' | 'flame_wave' | 'dark_vortex' | 'swap_blade' | 'shadow_step' | 'counter_stance' | 'gold_shield' | 'fire_field' | 'sakura_field' | 'blizzard' | 'life_drain' | 'moon_night' | 'storm_cloud' | 'sanctuary';
+/**
+ * 場のわざの1回ぶんの強さ（DECISIONS 284）。場は誰の手番でも手番の始めに働く（3対3なら置いた本人の1手番のあいだに約6回）ので、
+ * 1回ぶんは小さめ。
+ */
+export const FIELD_PULSE = { stormDamage: 50, stormTargets: 2, sanctuaryHeal: 40 };
+
 const INSTANT = (id: 'moon_night' | 'storm_cloud' | 'sanctuary', name: string, short: string, description: string, kind: 'night' | 'storm' | 'sanctuary', color: number): WeaponDef => ({
   id, name, short, description, delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
   warhead: NO_WARHEAD, instant: { kind, turns: 2 }, cooldownTurns: 3,
@@ -748,8 +758,8 @@ const INSTANT = (id: 'moon_night' | 'storm_cloud' | 'sanctuary', name: string, s
 
 const MECHANICS: Record<MechanicId, WeaponDef> = {
   moon_night: INSTANT('moon_night', '月夜', 'NIGHT', '狙わずに押すだけ。2ターン、戦場を月夜にする。その間、仲間の弾の威力 +15%（連鎖が乗った弾は +40%）。', 'night', 0xc0a0ff),
-  storm_cloud: INSTANT('storm_cloud', '雷雲', 'STORM', '狙わずに押すだけ。戦場に雷雲を呼ぶ。すぐに敵2体へ雷が落ち、そのあと2ターン、自分の手番の始めに敵2体へ雷が落ちる。', 'storm', 0x6ac8ff),
-  sanctuary: INSTANT('sanctuary', '聖域', 'SANCTUARY', '狙わずに押すだけ。自分のまわりに2ターン続く聖域を作る。中の仲間は受けるダメージが25%減り、自分の手番の始めに回復する。', 'sanctuary', 0xfff0b0),
+  storm_cloud: INSTANT('storm_cloud', '雷雲', 'STORM', '狙わずに押すだけ。戦場に雷雲を呼ぶ。すぐに敵2体へ雷が落ち、そのあと自分の手番2回のあいだ、誰の手番でも手番の始めに敵2体へ雷が落ちる（1本 50）。', 'storm', 0x6ac8ff),
+  sanctuary: INSTANT('sanctuary', '聖域', 'SANCTUARY', '狙わずに押すだけ。自分のまわりに、自分の手番2回のあいだ続く聖域を作る。中の仲間は受けるダメージが25%減り、誰の手番でも手番の始めに回復する（40）。', 'sanctuary', 0xfff0b0),
   wind_arrow: {
     id: 'wind_arrow', name: '疾風の矢', short: 'GALE',
     description: '風をまとった矢。当たった敵を大きく吹き飛ばす。崖の近くの敵は落ちることも。',
@@ -833,13 +843,13 @@ const MECHANICS: Record<MechanicId, WeaponDef> = {
 };
 
 /** アネモネ（からくり砲台）とハルモニア（アンコール）のわざ（DECISIONS 195） */
-const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale', WeaponDef> = {
+const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard', WeaponDef> = {
   // ── からくり系（DECISIONS 264）：使い魔は「からくり」。誰の使い魔でも、ネジの整備・マリオネッタの大一斉射撃が効く ──
   tin_soldier: {
     id: 'tin_soldier', name: 'ぜんまい兵', short: 'SOLDIER',
-    description: '落ちた所に小さなぜんまい兵を置く。毎ターン置ける。置いたその場で1発、そのあと3ターン、自分の手番の始めに近くの敵（360以内）へ撃つ（140）。HP 420。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
+    description: '落ちた所に小さなぜんまい兵を置く。毎ターン置ける。置いたその場で1発、そのあと自分の手番3回のあいだ、誰の手番でも手番の始めに近くの敵（360以内）へ撃つ（55）。HP 420。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
-    warhead: { ...NO_WARHEAD, turret: { hp: 420, turns: 3, damage: 140, range: 360, kind: 'soldier' } },
+    warhead: { ...NO_WARHEAD, turret: { hp: 420, turns: 3, damage: 55, range: 360, kind: 'soldier' } },
     cooldownTurns: 0,
     fx: { color: 0x8ab0d8, trailColor: 0xd0e0ff, explosionScale: 0, shake: 2 },
   },
@@ -852,26 +862,33 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
   },
   puppet_knight: {
     id: 'puppet_knight', name: 'からくり騎士', short: 'KNIGHT',
-    description: '落ちた所に大きなからくり騎士を置く。置いたその場で1発、そのあと3ターン、自分の手番の始めに近くの敵（600以内）へ撃つ（200）。HP 600。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
+    description: '落ちた所に大きなからくり騎士を置く。置いたその場で1発、そのあと自分の手番3回のあいだ、誰の手番でも手番の始めに近くの敵（600以内）へ撃つ（80）。HP 600。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
-    warhead: { ...NO_WARHEAD, turret: { hp: 600, turns: 3, damage: 200, range: 600, kind: 'knight' } },
+    warhead: { ...NO_WARHEAD, turret: { hp: 600, turns: 3, damage: 80, range: 600, kind: 'knight' } },
     cooldownTurns: 1,
     fx: { color: 0xc0a0ff, trailColor: 0xe0d0ff, explosionScale: 0, shake: 2 },
   },
   grand_finale: {
-    id: 'grand_finale', name: '大一斉射撃', short: 'FINALE',
-    description: '狙わずに押すだけ。味方全員の使い魔（砲台・ぜんまい兵・騎士、誰が置いたものでも）が、今すぐ1.5倍の弾を1発ずつ撃つ（残りは減らない）。使い魔がいないと使えない。',
+    id: 'grand_finale', name: '千の糸の号令', short: 'FINALE',
+    description: '狙わずに押すだけ。千の糸で味方全員の使い魔（砲台・ぜんまい兵・騎士、誰が置いたものでも）を操り、自分の手番2回のあいだ、使い魔の攻撃を1.5倍にする。使い魔がいないと使えない。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
-    warhead: NO_WARHEAD, cast: 'grandVolley', volleyMult: 1.5, cooldownTurns: 2,
+    warhead: NO_WARHEAD, cast: 'familiarBoost', familiarBoost: { mult: 1.5, turns: 2 }, volleyMult: 1.5, cooldownTurns: 2,
     fx: { color: 0xffc0ff, trailColor: 0xffc0ff, explosionScale: 0, shake: 0 },
   },
   puppet_turret: {
     id: 'puppet_turret', name: 'からくりの使い魔', short: 'TURRET',
-    description: '落ちた所にからくりの使い魔を置く。毎ターン置ける。使い魔は置いたその場で1発、そのあと3ターン、自分の手番の始めに、いちばん近い敵（520以内）へ山なりに撃つ（190）。HP 480で、敵の爆風で壊れる。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
+    description: '落ちた所にからくりの使い魔を置く。毎ターン置ける。使い魔は置いたその場で1発、そのあと自分の手番3回のあいだ、誰の手番でも手番の始めに、いちばん近い敵（520以内）へ山なりに撃つ（75）。HP 480で、敵の爆風で壊れる。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
-    warhead: { ...NO_WARHEAD, turret: { hp: 480, turns: 3, damage: 190, range: 520 } },
+    warhead: { ...NO_WARHEAD, turret: { hp: 480, turns: 3, damage: 75, range: 520 } },
     cooldownTurns: 0,
     fx: { color: 0xe0a060, trailColor: 0xffe0b0, explosionScale: 0, shake: 2 },
+  },
+  puppet_guard: {
+    id: 'puppet_guard', name: '糸の守り', short: 'GUARD',
+    description: '狙わずに押すだけ。糸を編んだ盾で自分を守る。ダメージを400まで肩代わりする（自分の手番2回で消える）。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
+    warhead: NO_WARHEAD, cast: 'selfShield', selfShield: 400, cooldownTurns: 2,
+    fx: { color: 0xffe0c0, trailColor: 0xffe0c0, explosionScale: 0, shake: 0 },
   },
   puppet_volley: {
     id: 'puppet_volley', name: '一斉射撃', short: 'VOLLEY',
