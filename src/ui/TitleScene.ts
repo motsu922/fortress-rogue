@@ -10,7 +10,6 @@ import { arenaOf, rankOf } from '../meta/arena';
 import { eventDaysLeft, eventLeft, eventOf } from '../meta/events';
 import { codexReadyCount } from '../meta/codex';
 import { menuDock, menuIconKey, uiIconKey } from './menuDock';
-import { titleSkirmish } from './titleSkirmish';
 
 /** ストーリーのボタンの小見出し：次のステージ（全部クリアなら★の数） */
 function storySub(): string {
@@ -77,9 +76,6 @@ export class TitleScene extends Phaser.Scene {
       };
       fetchLogo();
     }
-    // ロゴの下で、ランダムなキャラ同士が撃ち合う（DECISIONS 274）
-    titleSkirmish(this);
-
     // 冒険の行き先だけを大きく並べる。召喚・ショップ・ミッション・メール・お知らせ・設定は上のアイコンから（DECISIONS 267）
     const items: [string, string, () => void, string][] = [
       ['ストーリー', storySub(), () => this.scene.start('Story'), uiIconKey('castle')],
