@@ -18,7 +18,7 @@ export const AWAKEN_ATK = 0.03;
 /** レアリティごとの能力の上乗せ（データ駆動。SSR をはっきり強く。DECISIONS 142） */
 export const RARITY_BONUS: Record<string, { hp: number; power: number }> = {
   R: { hp: 1, power: 1 },
-  SR: { hp: 1, power: 1 },
+  SR: { hp: 1.06, power: 1.05 },
   SSR: { hp: 1.22, power: 1.18 },
 };
 
