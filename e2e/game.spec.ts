@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { TANKS } from '../src/data/tanks';
 
 /** ゲーム内の論理座標(1280x720)を画面座標に変換してクリック */
 async function tapLogical(page: Page, x: number, y: number) {
@@ -60,7 +61,8 @@ test('タイトル→機体選択→戦闘画面が表示され、3D背景と戦
 
 test('プレイヤー操作：角度・強さ・わざを変えて放つと地形が壊れターンが進む', async ({ page }) => {
   await lowQuality(page);
-  await startBattle(page, 'vsAi', '?speed=3');
+  // 敵は地上の魔物だけにする。空を飛ぶ敵（ハーピー）に空中で当たると地面が削れず、地形の確かめができないため
+  await startBattle(page, 'vsAi', '?speed=3&enemies=orc_warrior,orc_warrior,orc_warrior');
   await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 90_000 }).toBe(true);
   const before = (await snap(page))!;
   await page.keyboard.press('ArrowUp');
@@ -71,6 +73,10 @@ test('プレイヤー操作：角度・強さ・わざを変えて放つと地�
   expect(adjusted.angle).toBe(before.angle + 2);
   expect(adjusted.power).toBe(before.power + 1);
   expect(adjusted.weapon).not.toBe(before.weapon);
+  // 弱い力にして自分の近くの地面を撃つ（遠くの敵に直撃すると、爆発が地面に届かず地形が削れないことがあるため）。
+  // 味方の体は自分の弾を通す（連鎖）ので、近くの味方には当たらない
+  for (let i = 0; i < 35; i++) await page.keyboard.press('KeyQ');
+  expect((await snap(page))!.power).toBe(before.power + 1 - 35);
   const logStart = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.length);
   await page.keyboard.press('Space'); // 放つ（PC は Space。「放つ」ボタンは無い）
   await expect.poll(async () => (await snap(page))?.phase).not.toBe('aiming');
@@ -237,8 +243,9 @@ test('編成：入手済みの職業と装備で出陣でき、補正が戦闘�
   expect(info.enemies).toBe(3);
   expect(info.tank).toBe('phantom');
   expect(info.pilot).toBe('crow');
-  // 装備の基礎ステータス（素早さ）がつけば待ち時間が短くなる。遅くはならない（DECISIONS 258）
-  expect(info.delayMult).toBeLessThanOrEqual(0.8 + 1e-9);
+  // 装備の基礎ステータス（素早さ）がつけば待ち時間が短くなる。遅くはならない（DECISIONS 258）。
+  // 基準は盗賊のデータの値（バランス調整で変わるので、数字を書き写さない）
+  expect(info.delayMult).toBeLessThanOrEqual(TANKS.phantom.delayMult + 1e-9);
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.defOf((window as unknown as { __battleScene: any }).__battleScene.battle.tanks.filter((t: any) => t.team === 0)[1]).hookRangeMult)).toBeCloseTo(1.6);
   expect(info.width).toBe(1200); // チーム戦は標準の幅（3体以下はさらに狭い。DECISIONS 240）
 });
@@ -613,11 +620,15 @@ test('セミリアルタイム：ゲージが満ちたキャラから動き、�
   }
   // 自分の番の間は時計が止まる（ほかのゲージは溜まらない。DECISIONS 243）
   const c0 = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.clock);
+  await page.evaluate((c) => ((window as unknown as { __c0: number }).__c0 = c), c0);
   await page.waitForTimeout(600);
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.clock)).toBe(c0);
   // 戦場のドラッグは視点の移動だけ（狙いは発射ボタンだけ）：角度は変わらず、視点が動く
   const box = (await page.locator('#game canvas').boundingBox())!;
   const sx = box.width / 1280;
+  // 番の始めにカメラが手番のキャラへ寄る間（focus）は、なぞっても視点が動かないので、それが終わるのを待つ
+  await page.waitForFunction(() => { const s = (window as unknown as { __battleScene: any }).__battleScene; return !s.focus || s.time.now >= s.focus.until; });
+  await page.waitForTimeout(400); // カメラが寄り切るまで
   const before = await page.evaluate(() => { const s = (window as unknown as { __battleScene: any }).__battleScene; const a = s.battle.active; return { angle: a.angle, facing: a.facing, sx: s.cameras.main.scrollX }; });
   // 視点が端に当たっていると片方へは動かないので、左へなぞって動かなければ右へもなぞる
   for (const [x0, x1] of [[700, 450], [450, 950]]) {
@@ -650,8 +661,18 @@ test('セミリアルタイム：ゲージが満ちたキャラから動き、�
   await expect.poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.phase)).not.toBe('aiming');
   // 前回の角度・強さが残る（次の番で印が出る）
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.lastAim.size)).toBe(1);
-  // 撃った後はゲージが溜まる間に時計が進む
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.clock), { timeout: 30_000 }).toBeGreaterThan(c0);
+  // 撃った後はゲージが溜まる間に時計が進む。ゲージが同時に満ちていた味方の番がすぐ来たら（時計は止まったまま）、その番は待機して先へ
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const s = (window as unknown as { __battleScene: any }).__battleScene;
+          if (s.isPlayerTurn && s.battle.clock <= (window as unknown as { __c0: number }).__c0) s.cmdEndTurn();
+          return s.battle.clock;
+        }),
+      { timeout: 30_000 },
+    )
+    .toBeGreaterThan(c0);
 });
 
 test('遠征：地図のマスを選ぶと戦闘、勝つとHPを持ったまま地図へ戻り、祝福を選べる。続きは保存される', async ({ page }) => {
