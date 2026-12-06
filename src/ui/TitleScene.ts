@@ -3,8 +3,6 @@ import { audio } from '../audio/audio';
 import { TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
 import { save } from '../meta/store';
-import { barrelTextureKey, UNIT_SCALE, unitImage, weaponOrigin } from '../rendering/sprites';
-import { sheetFor } from '../rendering/spriteSheets';
 import { services } from './services';
 import { COLORS, NeonButton, textJP, fadeIn } from './widgets';
 import { walletBar } from './currency';
@@ -14,6 +12,8 @@ import { arenaOf, rankOf } from '../meta/arena';
 import { eventDaysLeft, eventLeft, eventOf } from '../meta/events';
 import { codexReadyCount } from '../meta/codex';
 import { menuDock, menuIconKey, uiIconKey } from './menuDock';
+import { PORTRAITS } from '../data/portraits';
+import { loadPortrait } from './portrait';
 
 /** ストーリーのボタンの小見出し：次のステージ（全部クリアなら★の数） */
 function storySub(): string {
@@ -30,11 +30,32 @@ const MENU_X = 940;
 const MENU_W = 470;
 const MENU_H = 82;
 /** ロゴ（左）：中心と幅 */
-const LOGO = { x: 352, y: 246, w: 640 };
+const LOGO = { x: 205, y: 118, w: 380 };
+/** 大きく出すキャラの一枚絵（左。下端を画面の下に合わせる。DECISIONS 272） */
+const HERO_ART = { x: 480, bottom: 742, h: 740 };
+/** 敵だけのキャラ（手に入らない）は出さない */
+const TITLE_ART_SKIP = new Set<TankId>(['shadow_guard', 'abyss_summoner']);
 
 export class TitleScene extends Phaser.Scene {
   constructor() {
     super('Title');
+  }
+
+  /** 左に一枚絵を大きく出す。読み込めたらふわっと出して、ゆっくり上下させる */
+  private showHeroArt() {
+    const pool = PORTRAITS.filter((id) => !TITLE_ART_SKIP.has(id) && TANKS[id] && !TANKS[id].retired && !TANKS[id].monster);
+    const id = pool[Math.floor(Math.random() * pool.length)];
+    if (!id) return;
+    let gone = false;
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => (gone = true));
+    loadPortrait(this, id, (key) => {
+      if (gone) return;
+      const img = this.add.image(HERO_ART.x, HERO_ART.bottom + 24, key).setOrigin(0.5, 1).setDepth(2).setAlpha(0).setName('title-hero');
+      img.setScale(HERO_ART.h / img.height);
+      this.tweens.add({ targets: img, alpha: 1, y: HERO_ART.bottom, duration: 600, ease: 'Quad.out', onComplete: () => {
+        this.tweens.add({ targets: img, y: HERO_ART.bottom - 6, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      } });
+    });
   }
 
   create() {
@@ -46,7 +67,7 @@ export class TitleScene extends Phaser.Scene {
     veil.fillRect(-640, 420, 2560, 660);
 
     // タイトルロゴ（アーチクロニクル。public/ui/title_logo.webp）。読み込み前・失敗時は文字で代わりに出す
-    const fallback = textJP(this, LOGO.x, LOGO.y, 'アーチクロニクル', 64, 0x1a2a6a).setOrigin(0.5).setStroke('#ffffff', 12);
+    const fallback = textJP(this, LOGO.x, LOGO.y, 'アーチクロニクル', 56, 0x1a2a6a).setOrigin(0.5).setStroke('#ffffff', 12).setDepth(5);
     // 画面を作っている最中は sys.isActive() が false なので、画面を離れたかは shutdown で見る
     let gone = false;
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => (gone = true));
@@ -57,11 +78,11 @@ export class TitleScene extends Phaser.Scene {
       fallback.destroy();
       const tex = this.textures.get('title_logo');
       tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
-      const logo = this.add.image(LOGO.x, LOGO.y, 'title_logo');
+      const logo = this.add.image(LOGO.x, LOGO.y, 'title_logo').setDepth(5);
       logo.setScale(LOGO.w / logo.width).setAlpha(0);
       this.tweens.add({ targets: logo, alpha: 1, duration: 500, ease: 'Quad.out' });
       // ゆっくり光る
-      const shine = this.add.image(LOGO.x, LOGO.y, 'title_logo').setScale(logo.scale).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+      const shine = this.add.image(LOGO.x, LOGO.y, 'title_logo').setDepth(5).setScale(logo.scale).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
       this.tweens.add({ targets: shine, alpha: { from: 0, to: 0.12 }, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 600 });
     };
     if (this.textures.exists('title_logo')) showLogo();
@@ -80,34 +101,8 @@ export class TitleScene extends Phaser.Scene {
       };
       fetchLogo();
     }
-    textJP(this, LOGO.x, LOGO.y + 214, '〜 弓と魔法で魔物を討つ、ターン制の冒険譚 〜', 19, 0xffffff).setOrigin(0.5).setStroke('#10204a', 6);
-
-    // 冒険者（左）とモンスター（右）がにらみ合う
-    const lineup: [TankId, number, number, boolean][] = [
-      ['storm', 150, 0, false],
-      ['vulcan', 290, 0, false],
-      ['phantom', 420, 0, false],
-      ['goblin_archer', 860, 1, true],
-      ['orc_warrior', 1000, 1, true],
-      ['orc_chief', 1150, 1, true],
-    ];
-    lineup.forEach(([id, x, team, flip], i) => {
-      const def = TANKS[id];
-      const y = 660;
-      const k = 3 * UNIT_SCALE;
-      const body = unitImage(this, x, y, id, team, k).setFlipX(flip);
-      const sheetHidesWeapon = !!sheetFor(id) && !sheetFor(id)!.def.weaponLayer;
-      const dir = flip ? -1 : 1;
-      const bar = this.add
-        .image(x + def.barrel.pivotX * 3 * dir, y + def.barrel.pivotY * 3, barrelTextureKey(id, team))
-        .setOrigin(weaponOrigin(def), 0.5)
-        .setScale(k)
-        .setFlipY(flip)
-        .setRotation(flip ? Math.PI + 0.5 : -0.5);
-      bar.setDepth(0).setVisible(!sheetHidesWeapon);
-      body.setDepth(1);
-      this.tweens.add({ targets: [body, bar], y: '-=3', duration: 600 + i * 90, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    });
+    // キャラの一枚絵を1枚、大きく（開くたびにランダム。DECISIONS 272）
+    this.showHeroArt();
 
     // 冒険の行き先だけを大きく並べる。召喚・ショップ・ミッション・メール・お知らせ・設定は上のアイコンから（DECISIONS 267）
     const items: [string, string, () => void, string][] = [
