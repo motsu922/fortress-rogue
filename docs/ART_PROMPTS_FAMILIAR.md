@@ -9,6 +9,8 @@
 | 1 | 使い魔のドット絵シート（6行） | 1枚 | 戦場に置いた使い魔（出る・待つ・構える・撃つ・やられ・壊れる） |
 | 2 | 使い魔の弾 | 1枚（4コマ） | 使い魔が撃つ山なりの弾 |
 | 3 | 一枚絵（アネモネと使い魔） | 1枚 | キャラ詳細・召喚の演出（任意） |
+| 8 | 一枚絵（ネジ） | 1枚 | キャラ詳細・召喚の演出 |
+| 9 | 一枚絵（マリオネッタ） | 1枚 | キャラ詳細・召喚の演出 |
 
 おすすめの順番：1 → 2 → 3。
 
@@ -145,4 +147,35 @@ Row 4 (5 frames): shoot — big muzzle flash, heavy recoil step back, smoke, bac
 Row 5 (3 frames): hit — staggers, sparks from the armor.
 Row 6 (5 frames): break — armor pieces fall apart, threads snap and fade into lilac sparkles.
 Plain flat magenta #ff00ff background, no text, no labels, no grid lines.
+```
+
+---
+
+# からくり系の一枚絵（立ち絵）
+
+- 縦長（3:4 か 2:3）。背景つき。届いたら 480×640 に縮めて `public/portraits/` に入れます。
+- 参照画像：届いたドット絵シート（`art/source/clock_tinker_v1_raw.png`・`art/source/marionetta_v1_raw.png`）を添付してください。服・色がそろいます。
+
+## 8. ネジの一枚絵 → `clock_tinker`（R・男の子）
+
+```
+High-quality anime fantasy character illustration, full body, vertical 3:4 composition. Smooth painted anime style with clean lineart, soft cel shading and rim light. Not pixel art.
+Use the attached pixel-art sprite sheet only as the design reference: keep the same hairstyle, hair color, outfit, colors and props.
+Character: a cheerful young apprentice clockwork engineer boy with messy spiky copper-orange hair, big amber eyes, brass goggles with teal lenses pushed up on his forehead, a soot smudge on his cheek, a cream shirt with rolled-up sleeves, brown work overalls with a tool belt full of screwdrivers and gears, fingerless gloves, brown boots, a big leather-and-wood toolbox backpack with a large brass wind-up key sticking out of it, holding a long brass wrench.
+Pose: grinning and winding the key on the back of a small wind-up tin toy soldier familiar (royal blue tin body, gold buttons, tall red shako hat, tiny brass musket) that stands at attention beside him, two more tin soldiers marching in the background.
+Background: a cozy cluttered clockmaker's workshop with brass gears on the walls, springs and blueprints on a workbench, warm afternoon light through a round window.
+Spectacular gacha splash art: dynamic composition, warm lighting, sparkles of brass and small floating gears, highly detailed background.
+No text, no logo, no watermark, no frame.
+```
+
+## 9. マリオネッタの一枚絵 → `marionetta`（SSR・女性）
+
+```
+High-quality anime fantasy character illustration, full body, vertical 3:4 composition. Smooth painted anime style with clean lineart, soft cel shading and rim light. Not pixel art.
+Use the attached pixel-art sprite sheet only as the design reference: keep the same hairstyle, hair color, outfit, colors and props.
+Character: an elegant, confident puppet-theater queen with very long wavy silver-white hair in a high side ponytail, magenta eyes, a small black top hat tilted on her head with a gold crown and a purple rose on it, a black and gold ringmaster-style tailcoat over a short black ruffled dress, white gloves, black boots, a dark crimson velvet stage-curtain cape lined with gold, holding a cross-shaped wooden marionette control bar with many fine glowing silver-lilac threads.
+Pose: standing at center stage with a sly smile, raising the control bar high like a conductor; the threads control a large clockwork marionette knight in silver armor with a violet plume and a lance-cannon behind her, plus a small wooden cannon doll and a tin toy soldier at her feet, all firing a volley forward together with bright muzzle flashes.
+Background: a grand theater stage with heavy crimson curtains, golden footlights and a dark audience hall, spotlight beams and floating confetti.
+Spectacular gacha splash art: dramatic composition, intense theatrical lighting, magical lilac particles and a highly detailed background.
+No text, no logo, no watermark, no frame.
 ```
