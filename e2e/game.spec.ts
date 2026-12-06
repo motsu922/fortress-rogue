@@ -1300,3 +1300,161 @@ test.describe('スマートフォン横画面（2本指）', () => {
     expect((await snap(page))!.phase).toBe('aiming');
   });
 });
+
+/** ストーリー1章の途中のセーブ（はじめての案内の確かめ用） */
+const ch1Save = (stars: Record<string, number>, mage: boolean) => ({
+  version: 1,
+  coins: 500,
+  gems: 1500,
+  starRule: 2,
+  units: [
+    { uid: 'u1', tank: 'storm', xp: 0, stars: 3, skills: {} },
+    { uid: 'u2', tank: 'guardian', xp: 0, stars: 3, skills: {} },
+    { uid: 'u3', tank: 'medic', xp: 0, stars: 3, skills: {} },
+    ...(mage ? [{ uid: 'u4', tank: 'vulcan', xp: 0, stars: 3, skills: {} }] : []),
+  ],
+  nextUid: 5,
+  team: [
+    { tank: 'storm', unit: 'u1', gear: 'g1', pilot: 'hal' },
+    { tank: 'guardian', unit: 'u2', gear: null, pilot: null },
+    { tank: 'medic', unit: 'u3', gear: null, pilot: null },
+  ],
+  gear: [{ uid: 'g1', id: 'hal', q: 0.5, subs: [] }],
+  nextGearUid: 2,
+  materials: {},
+  story: { stars },
+  tutorial: { battle: 2 },
+});
+
+test('はじめての案内：1-2 の前にキャラ強化（書をもらって使う）', async ({ page }) => {
+  await page.addInitScript((sv) => {
+    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, battleMode: 'atb', battleModeChosen: true }));
+    if (!sessionStorage.getItem('seeded')) {
+      localStorage.setItem('fortress-rogue.save.v1', JSON.stringify(sv));
+      sessionStorage.setItem('seeded', '1');
+    }
+  }, ch1Save({ '1-1': 1 }, false));
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await tapLogical(page, 880, 172); // ストーリー
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Story'));
+  await page.waitForTimeout(300);
+  await tapNamedIn(page, 'Story', 'stage-1-2');
+  await tapNamedIn(page, 'Story', 'story-go');
+  await tapLogical(page, 1170, 40); // 会話をスキップ
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'e2e/screenshots/tutorial-levelup-card.png' });
+  expect((await saveData(page)).materials.book_s).toBe(3);
+  await tapNamedIn(page, 'Select', 'guide-ok');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'e2e/screenshots/tutorial-levelup-1.png' });
+  await tapNamedIn(page, 'Select', 'slot-0');
+  await tapNamedIn(page, 'Select', 'hero-train');
+  await page.screenshot({ path: 'e2e/screenshots/tutorial-levelup-3.png' });
+  await tapNamedIn(page, 'Select', 'book-use-book_s');
+  await page.waitForTimeout(300);
+  const s = await saveData(page);
+  expect(s.tutorial.levelup).toBe(2);
+  expect(s.units[0].xp).toBeGreaterThan(0);
+  await page.screenshot({ path: 'e2e/screenshots/tutorial-levelup-done.png' });
+
+});
+
+test('はじめての案内：1-5 の後にストーリー画面で召喚の案内 → 1回引く', async ({ page }) => {
+  await page.addInitScript((sv) => {
+    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, battleMode: 'atb', battleModeChosen: true }));
+    localStorage.setItem('fortress-rogue.save.v1', JSON.stringify(sv));
+  }, ch1Save({ '1-1': 1, '1-2': 1, '1-3': 1, '1-4': 1, '1-5': 1 }, true));
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await tapLogical(page, 880, 172);
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Story'));
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'e2e/screenshots/tutorial-gacha-card.png' });
+  await tapNamedIn(page, 'Story', 'guide-ok');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Gacha'));
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'e2e/screenshots/tutorial-gacha.png' });
+  expect((await saveData(page)).gems).toBe(1600);
+  await tapNamedIn(page, 'Gacha', 'pull-1');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Summon'));
+  const g = await saveData(page);
+  expect(g.tutorial.gacha).toBe(2);
+  expect(g.gems).toBe(1500);
+});
+
+test('はじめての案内：1-1 の戦闘（セミリアルタイム）で操作の説明が出て、ゲージ・わざ・発射ボタンを指す', async ({ page }) => {
+  await page.addInitScript((sv) => {
+    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, battleMode: 'atb', battleModeChosen: true }));
+    localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({ ...sv, tutorial: {} }));
+  }, ch1Save({}, false));
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await tapLogical(page, 880, 172);
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Story'));
+  await page.waitForTimeout(300);
+  await tapNamedIn(page, 'Story', 'stage-1-1');
+  await tapNamedIn(page, 'Story', 'story-go');
+  await tapLogical(page, 1170, 40);
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
+  await tapLogical(page, 1130, 676);
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.getScene('Hud')?.coachStep >= 0, null, { timeout: 30_000 });
+  await page.waitForTimeout(400);
+  for (let i = 0; i < 6; i++) {
+    await page.screenshot({ path: `e2e/screenshots/tutorial-battle-${i}.png` });
+    await tapNamedIn(page, 'Hud', 'coach-next');
+  }
+  expect((await saveData(page)).tutorial.battle).toBe(2);
+});
+
+/** ストーリーのステージから編成画面へ（初めて挑む：会話はスキップ） */
+async function storyToSelect(page: Page, sv: object, stageId: string) {
+  await page.addInitScript((v) => {
+    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, battleMode: 'atb', battleModeChosen: true }));
+    localStorage.setItem('fortress-rogue.save.v1', JSON.stringify(v));
+  }, sv);
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await tapLogical(page, 880, 172);
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Story'));
+  await page.waitForTimeout(300);
+  await tapNamedIn(page, 'Story', `stage-${stageId}`);
+  await tapNamedIn(page, 'Story', 'story-go');
+  await tapLogical(page, 1170, 40);
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
+  await page.waitForTimeout(500);
+  await tapNamedIn(page, 'Select', 'guide-ok');
+}
+
+test('はじめての案内：1-3 の前に編成（魔法使いを仲間2へ）', async ({ page }) => {
+  await storyToSelect(page, ch1Save({ '1-1': 1, '1-2': 1 }, true), '1-3');
+  await tapNamedIn(page, 'Select', 'slot-2');
+  await page.screenshot({ path: 'e2e/screenshots/tutorial-team.png' });
+  await tapNamedIn(page, 'Select', 'tank-vulcan');
+  await tapNamedIn(page, 'Select', 'hero-pick');
+  const s = await saveData(page);
+  expect(s.team[2].tank).toBe('vulcan');
+  expect(s.tutorial.team).toBe(2);
+});
+
+test('はじめての案内：1-4 の前に装備（もらった指輪を騎士に）', async ({ page }) => {
+  await storyToSelect(page, ch1Save({ '1-1': 1, '1-2': 1, '1-3': 1 }, true), '1-4');
+  await tapNamedIn(page, 'Select', 'equip-1');
+  await page.screenshot({ path: 'e2e/screenshots/tutorial-equip.png' });
+  // もらった指輪（いちばん強い）が選ばれている：そのまま装備する
+  await tapNamedIn(page, 'Select', 'gear-equip');
+  const s = await saveData(page);
+  expect(s.gear.find((g: any) => g.uid === s.team[1].gear)?.id).toBe('mina');
+  expect(s.tutorial.equip).toBe(2);
+});
+
+test('はじめての案内：1-5 の前に装備強化', async ({ page }) => {
+  await storyToSelect(page, { ...ch1Save({ '1-1': 1, '1-2': 1, '1-3': 1, '1-4': 1 }, true), tutorial: { battle: 2, equip: 2 } }, '1-5');
+  await tapNamedIn(page, 'Select', 'equip-0');
+  await page.screenshot({ path: 'e2e/screenshots/tutorial-enhance.png' });
+  await tapNamedIn(page, 'Select', 'gear-enhance');
+  const s = await saveData(page);
+  expect(s.gear[0].plus).toBe(1);
+  expect(s.tutorial.enhance).toBe(2);
+});

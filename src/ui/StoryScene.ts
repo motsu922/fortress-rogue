@@ -8,7 +8,10 @@ import { REWARDS } from '../data/gacha';
 import { PART_NAME, STORY, STORY_PARTS, STORY_REWARD, chapterOf, partOf, storyStage } from '../data/story';
 import type { StoryChapter, StoryStage } from '../data/story';
 import { TANKS } from '../data/tanks';
-import { save } from '../meta/store';
+import { persist, save } from '../meta/store';
+import { tutBegin, tutDue, tutFinish, tutGiftText, tutState } from '../meta/tutorial';
+import { guideCard } from './guide';
+import { Rng } from '../core/rng';
 import { nextStoryStage, storyStars, storyUnlocked } from '../meta/story';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { currencyIcon, walletBar } from './currency';
@@ -72,8 +75,29 @@ export class StoryScene extends Phaser.Scene {
     if (after?.win) {
       const st = storyStage(after.stageId);
       if (st) playDialogue(this, st.after, () => this.scene.restart({ chapter: this.chapter }));
-    }
+    } else this.gachaTutorial();
     (window as unknown as { __story?: StoryScene }).__story = this;
+  }
+
+  /** はじめての案内の最後：召喚（1-5 をクリアした後、1-6 の前。DECISIONS 260） */
+  private gachaTutorial() {
+    if (!tutDue(save, 'gacha')) return;
+    const first = tutState(save, 'gacha') === 0;
+    guideCard(this, {
+      title: 'はじめての案内：召喚',
+      text: 'ボスの前に、新しい仲間を呼んでみよう。\n「召喚」はダイヤで英雄を呼ぶところ。SR・SSR の英雄はとても強い！',
+      gift: first ? tutGiftText('gacha') : undefined,
+      ok: '召喚へ',
+      skip: () => {
+        tutFinish(save, 'gacha');
+        persist();
+      },
+      onOk: () => {
+        tutBegin(save, 'gacha', new Rng(Date.now()));
+        persist();
+        this.scene.start('Gacha', { back: { scene: 'Story', data: { chapter: this.chapter } } });
+      },
+    });
   }
 
   private chapterOpen(c: StoryChapter): boolean {

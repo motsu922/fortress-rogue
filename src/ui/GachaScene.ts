@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { Guide, guideCard } from './guide';
+import { tutFinish, tutState } from '../meta/tutorial';
 import { hasPortrait } from '../data/portraits';
 import { portraitInBox, showPortraitFull } from './portrait';
 import { audio } from '../audio/audio';
@@ -59,8 +61,12 @@ export class GachaScene extends Phaser.Scene {
   /** 召喚の演出（SummonScene）から戻ったとき：結果の一覧を出す */
   private summary: PullResult[] | null = null;
 
-  init(data: { back?: { scene: string; data?: object }; banner?: BannerId; summary?: PullResult[] }) {
+  /** はじめての案内の召喚を終えて戻ってきた（DECISIONS 260） */
+  private tutDone = false;
+
+  init(data: { back?: { scene: string; data?: object }; banner?: BannerId; summary?: PullResult[]; tutDone?: boolean }) {
     if (data.back) this.back = data.back;
+    this.tutDone = !!data.tutDone;
     this.overlay = null;
     this.modal = null;
     this.skip = null;
@@ -77,8 +83,33 @@ export class GachaScene extends Phaser.Scene {
     this.ui = this.add.container(0, 0);
     this.drawUi();
     if (this.summary) this.showSummary(this.summary);
+    this.startTutorial();
     this.input.keyboard?.on('keydown-ESC', () => this.leave());
     (window as unknown as { __gacha?: GachaScene }).__gacha = this;
+  }
+
+  /** はじめての案内：1回引いてみる（ストーリー 1-5 の後。DECISIONS 260） */
+  private startTutorial() {
+    if (this.tutDone) {
+      this.tutDone = false;
+      guideCard(this, {
+        title: 'はじめての案内：おわり',
+        text: '召喚で呼んだ仲間は「編成」で戦いに出せます。\nダイヤは、ストーリーの初クリア・★3・遠征・毎日のミッションで集まります。\nこれで案内はおしまい。1章のボスに挑もう！',
+        onOk: () => undefined,
+      });
+      return;
+    }
+    if (this.summary || tutState(save, 'gacha') !== 1) return;
+    new Guide(this, {
+      title: 'はじめての案内：召喚',
+      steps: [{ text: '「1回 引く」を押して、新しい仲間を呼ぼう', target: 'pull-1' }],
+      done: () => tutState(save, 'gacha') >= 2,
+      onDone: () => undefined,
+      onSkip: () => {
+        tutFinish(save, 'gacha');
+        persist();
+      },
+    });
   }
 
   update(_t: number, dms: number) {
@@ -304,9 +335,11 @@ export class GachaScene extends Phaser.Scene {
     audio.resume();
     const res = pull(save, this.banner, count, this.rng);
     if (!res) return;
+    const tut = tutState(save, 'gacha') === 1;
+    if (tut) tutFinish(save, 'gacha');
     persist();
     // 専用の戦場での召喚演出へ（終わると一覧を持ってここへ戻る）
-    this.scene.start('Summon', { results: res, back: { scene: 'Gacha', data: { back: this.back } } });
+    this.scene.start('Summon', { results: res, back: { scene: 'Gacha', data: { back: this.back, ...(tut ? { tutDone: true } : {}) } } });
   }
 
   /** 結果の一覧（召喚の演出のあと）。カードは押すと一枚絵 */

@@ -35,6 +35,9 @@ import { hasPortrait } from '../data/portraits';
 import { portraitInBox, showPortraitFull } from './portrait';
 import { COLORS, NeonButton, drawBar, drawCard, drawFrame, drawRibbon, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn } from './widgets';
 import { walletBar } from './currency';
+import { Guide, guideCard } from './guide';
+import { TUT_MAGE, tutBegin, tutDue, tutFinish, tutGiftText } from '../meta/tutorial';
+import { Rng } from '../core/rng';
 import type { Modal } from './widgets';
 
 export const RARITY_COLOR: Record<Rarity, number> = { R: 0x6ab0ff, SR: 0xd77bff, SSR: 0xffd84d };
@@ -169,6 +172,137 @@ export class SelectScene extends Phaser.Scene {
     kb?.on('keydown-ENTER', () => !this.modal && this.start());
     kb?.on('keydown-ESC', () => (this.modal ? this.closeModal() : back()));
     this.refresh();
+    this.startTutorial();
+  }
+
+  // ---------- はじめての案内（ストーリー1章。DECISIONS 260） ----------
+
+  /** ストーリー1章の出陣前：強化 → 編成 → 装備 → 装備強化 を1つずつ案内する */
+  private startTutorial() {
+    const stageId = this.launch?.config.story?.stageId;
+    if (!stageId || this.mode !== 'vsAi') return;
+    const rng = new Rng(Date.now());
+    const title = (n: string) => `はじめての案内：${n}`;
+    const finish = (step: 'levelup' | 'team' | 'equip' | 'enhance', outro?: string) => () => {
+      tutFinish(save, step);
+      persist();
+      this.closeModal();
+      this.refresh();
+      if (outro) guideCard(this, { title: '案内おわり', text: outro, onOk: () => undefined });
+    };
+    const skip = (step: 'levelup' | 'team' | 'equip' | 'enhance') => () => {
+      tutFinish(save, step);
+      persist();
+    };
+    if (tutDue(save, 'levelup', stageId)) {
+      const r = tutBegin(save, 'levelup', rng);
+      persist();
+      const books = materialCount(save, 'book_s');
+      const run = () =>
+        new Guide(this, {
+          title: title('キャラ強化'),
+          steps: [
+            { text: 'リーダーの枠をタップして、詳しい画面を開こう（選んでいる枠をもう一度タップで開く）', target: 'slot-0' },
+            { text: '「強化（経験の書）」を押そう', target: 'hero-train' },
+            { text: '「1冊」を押して、見習いの書で経験値を入れよう', target: 'book-use-book_s' },
+          ],
+          done: () => materialCount(save, 'book_s') < books,
+          onDone: finish('levelup', 'レベルが上がると、HP・攻撃力が伸びます。\n経験の書は戦闘で手に入ります。残りの書も使ってみよう。'),
+          onSkip: skip('levelup'),
+        });
+      guideCard(this, {
+        title: title('キャラ強化'),
+        text: '仲間は「経験の書」でレベルを上げられます。\n戦う前に、リーダーを強くしてみよう。',
+        gift: r.given ? tutGiftText('levelup') : undefined,
+        ok: 'やってみる',
+        skip: skip('levelup'),
+        onOk: run,
+      });
+      return;
+    }
+    if (tutDue(save, 'team', stageId)) {
+      tutBegin(save, 'team', rng);
+      if (save.team.some((t) => t.tank === TUT_MAGE)) return void finish('team')();
+      persist();
+      const mage = TANKS[TUT_MAGE].name;
+      const run = () =>
+        new Guide(this, {
+          title: title('キャラ編成'),
+          steps: [
+            { text: `出す枠を選ぼう。「仲間2」の枠をタップ`, target: 'slot-2', when: () => this.slot !== 2 },
+            { text: `${mage}をタップしよう`, target: `tank-${TUT_MAGE}`, when: () => this.slot === 2 },
+            { text: '「仲間2に編成」を押そう', target: 'hero-pick' },
+          ],
+          done: () => save.team.some((t) => t.tank === TUT_MAGE),
+          onDone: finish('team', `${mage}が編成に入りました！\n戦闘に出るのは編成の3人。敵に合わせて入れ替えよう。\n（下の「連鎖の相性」で、並びの相性も見られます）`),
+          onSkip: skip('team'),
+        });
+      guideCard(this, {
+        title: title('キャラ編成'),
+        text: `${mage}が仲間になった！\n戦闘に出る3人（編成）に入れてみよう。`,
+        ok: 'やってみる',
+        skip: skip('team'),
+        onOk: run,
+      });
+      return;
+    }
+    if (tutDue(save, 'equip', stageId)) {
+      const r = tutBegin(save, 'equip', rng);
+      persist();
+      const uid = r.gearUid ?? [...save.gear].reverse().find((g) => g.id === 'mina')?.uid ?? save.gear[save.gear.length - 1]?.uid;
+      if (!uid) return void skip('equip')();
+      const gname = PILOTS[gearById(save, uid)!.id].name;
+      const run = () =>
+        new Guide(this, {
+          title: title('装備'),
+          steps: [
+            { text: '「仲間1」の下の装備ボタンを押そう', target: 'equip-1' },
+            { text: `もらった「${gname}」を選ぼう`, target: [`gear-${uid}`, `pilot-${gearById(save, uid)!.id}`], when: () => this.gearFocus !== uid },
+            { text: '「装備する」を押そう', target: 'gear-equip', when: () => this.gearFocus === uid },
+          ],
+          done: () => save.team.some((t) => t.gear === uid),
+          onDone: finish('equip', '装備品をつけると、基礎ステータス（HP・攻撃力・防御力・素早さ）と効果が上がります。\n装備品は敵が落とします。光の柱が目印！'),
+          onSkip: skip('equip'),
+        });
+      guideCard(this, {
+        title: title('装備'),
+        text: '装備品をつけると、仲間がもっと強くなります。\nもらった装備品を、騎士（仲間1）につけてみよう。',
+        gift: r.given ? tutGiftText('equip') : undefined,
+        ok: 'やってみる',
+        skip: skip('equip'),
+        onOk: run,
+      });
+      return;
+    }
+    if (tutDue(save, 'enhance', stageId)) {
+      const r = tutBegin(save, 'enhance', rng);
+      persist();
+      // 案内で渡した装備品（守りの指輪）をつけている枠。無ければ装備のある最初の枠
+      const withGear = (pred: (id: string) => boolean) => save.team.findIndex((t) => !!t.gear && !!gearById(save, t.gear) && pred(gearById(save, t.gear)!.id));
+      const slot = Math.max(0, withGear((id) => id === 'mina') >= 0 ? withGear((id) => id === 'mina') : withGear(() => true));
+      const plusSum = () => save.gear.reduce((a, g) => a + gearPlus(g), 0);
+      const before = plusSum();
+      const who = slot === 0 ? 'リーダー' : `仲間${slot}`;
+      const run = () =>
+        new Guide(this, {
+          title: title('装備強化'),
+          steps: [
+            { text: `「${who}」の装備ボタンを押そう`, target: `equip-${slot}` },
+            { text: '「強化」を押そう。強化石と金貨で、装備品の効果が上がる', target: 'gear-enhance' },
+          ],
+          done: () => plusSum() > before,
+          onDone: finish('enhance', '強化すると、主効果も基礎ステータスも伸びます。\n+6 からは「輝石」も要ります。強化石は戦闘で手に入ります。'),
+          onSkip: skip('enhance'),
+        });
+      guideCard(this, {
+        title: title('装備強化'),
+        text: '装備品は「強化石」と金貨で強くできます。\nさっきの装備品を強化してみよう。',
+        gift: r.given ? tutGiftText('enhance') : undefined,
+        ok: 'やってみる',
+        skip: skip('enhance'),
+        onOk: run,
+      });
+    }
   }
 
   /** 所持キャラ（個体）を並べる：レアの高い順（SSR → SR → R）、同じキャラは星・レベルの高い順。召喚した強い仲間が1ページ目に来る */

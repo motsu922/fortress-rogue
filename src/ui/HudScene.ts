@@ -27,6 +27,8 @@ import { persist, save } from '../meta/store';
 import { settings } from './settings';
 import { haptic } from '../platform/haptics';
 import { ORDER_LABEL } from './realtimeAi';
+import { boundsOf, findNamed } from './guide';
+import { tutFinish, tutState } from '../meta/tutorial';
 import type { AllyOrder } from './realtimeAi';
 import { COLORS, GOLD, NeonButton, css, diamond, drawBar, drawFrame, drawPill, drawRibbon, gradientRect, openModal, panel, textJP, textPX } from './widgets';
 
@@ -817,6 +819,8 @@ export class HudScene extends Phaser.Scene {
     };
     col(allies, L.x, aw, true);
     col(foes, L.x + aw + 4, L.w - aw - 4, false);
+    // 案内で指すための目印（押せない）
+    if (!findNamed(this, 'atb-list')) this.add.zone(L.x + L.w / 2, L.y + L.h / 2, L.w, L.h).setName('atb-list');
   }
   private drawAtbList(g: Phaser.GameObjects.Graphics) {
     const b = this.bs.battle;
@@ -1169,11 +1173,40 @@ export class HudScene extends Phaser.Scene {
   // ---------- はじめての案内（最初のAI戦の、最初の自分の番に1回だけ） ----------
   private coachStep = -1;
   private coachBox: Phaser.GameObjects.Container | null = null;
-  private coachSteps(): { text: string; point?: { x: number; y: number; r?: number }; y?: number; show?: () => void }[] {
+  private coachSteps(): { text: string; point?: { x: number; y: number; r?: number }; target?: string; y?: number; show?: () => void }[] {
     const b = this.bs.battle;
     const a = b.active;
     const foes = b.tanks.filter((t) => t.alive && t.team !== PLAYER_TEAM);
     const near = a && foes.length ? foes.reduce((p, c) => (Math.abs(c.x - a.x) < Math.abs(p.x - a.x) ? c : p)) : null;
+    // セミリアルタイム（ふだんの戦い方）：ゲージ・わざ・発射ボタン・パワー・待機（DECISIONS 260）
+    if (this.bs.fortressAim)
+      return [
+        {
+          text: 'あれが敵（魔物）。敵を全員倒せば勝ち。\n画面の外の敵は、端の赤い印と右上の小さな地図でわかる。',
+          show: () => near && this.bs.lookAt(near.x, near.y - 40),
+        },
+        {
+          text: '下の表は行動のゲージ。ゲージがたまった者から動く。\n素早い仲間ほど早くたまる。自分の番の間は、時間が止まって待ってくれる。',
+          target: 'atb-list',
+          show: () => (this.bs.manualPan = null),
+        },
+        {
+          text: '右の札で「わざ」を選ぶ。強いわざは、使うとしばらく使えない（クールダウン）。\n長押しで、わざの説明が見られる。',
+          target: 'weapon-0',
+        },
+        {
+          text: '右下の発射ボタンをなぞると、撃つ向きと角度が変わる（戦場をなぞってもよい）。\n点線が弾の飛ぶ道。',
+          target: 'fire-btn',
+        },
+        {
+          text: '発射ボタンを押すと、パワーのゲージが動き出す。\nもう一度押して止めると放つ。点線の先が敵に届く強さで止めよう！',
+          target: 'power-bar',
+        },
+        {
+          text: '左下のパッドで歩ける（上へはじくと跳ぶ）。上の旗は風。\n何もしないときは「待機」。さあ、敵を狙って放とう！',
+          target: 'end-turn',
+        },
+      ];
     return [
       {
         text: 'あれが敵（魔物）。交代で1回ずつ攻撃し合い、敵を全員倒せば勝ち。\n画面の外の敵は、端の赤い印と右上の小さな地図でわかる。',
@@ -1196,7 +1229,9 @@ export class HudScene extends Phaser.Scene {
   }
   /** 案内を始める（もう見た・リアルタイム・練習では出さない）。始めたら true */
   private startCoach(): boolean {
-    if (this.coachStep >= 0 || save.tutorial?.battle || this.bs.realtime || this.bs.battle.atb || this.bs.config.mode !== 'vsAi') return false;
+    if (this.coachStep >= 0 || tutState(save, 'battle') >= 2 || this.bs.realtime || this.bs.config.mode !== 'vsAi') return false;
+    // セミリアルタイムはストーリー1章の戦い（1-1 から）で案内する
+    if (this.bs.battle.atb && !(this.bs.config.story?.stageId ?? '').startsWith('1-')) return false;
     this.coachStep = 0;
     this.showCoach();
     return true;
@@ -1206,7 +1241,7 @@ export class HudScene extends Phaser.Scene {
     this.coachBox = null;
     this.coachStep = 99;
     this.bs.manualPan = null;
-    save.tutorial = { ...save.tutorial, battle: true };
+    tutFinish(save, 'battle');
     persist();
   }
   private showCoach() {
@@ -1224,17 +1259,19 @@ export class HudScene extends Phaser.Scene {
     const body = textJP(this, 640, y0 + 46, st.text, 19, COLORS.text, { align: 'center', lineSpacing: 8, wordWrap: { width: W - 60, useAdvancedWrap: true } }).setOrigin(0.5, 0);
     const H = body.height + 120;
     const g = panel(this, x0, y0, W, H, COLORS.line, 0.95);
-    const head = textJP(this, 640, y0 + 16, `はじめての戦闘（${this.coachStep + 1}/${steps.length}）`, 17, COLORS.yellow).setOrigin(0.5, 0);
+    const head = textJP(this, 640, y0 + 16, `はじめての案内：戦闘の基本（${this.coachStep + 1}/${steps.length}）`, 17, COLORS.yellow).setOrigin(0.5, 0);
     const last = this.coachStep === steps.length - 1;
     const next = new NeonButton(this, 640 + 130, y0 + H - 36, { w: 200, h: 48, label: last ? 'はじめる' : '次へ', size: 20, accent: GOLD, onPress: () => {
       this.coachStep++;
       this.showCoach();
-    } });
-    const skip = new NeonButton(this, 640 - 150, y0 + H - 36, { w: 150, h: 44, label: 'とばす', size: 16, accent: COLORS.dim, onPress: () => this.endCoach() });
+    } }).setName('coach-next');
+    const skip = new NeonButton(this, 640 - 150, y0 + H - 36, { w: 150, h: 44, label: 'とばす', size: 16, accent: COLORS.dim, onPress: () => this.endCoach() }).setName('coach-skip');
     c.add([g, head, body, next, skip]);
-    if (st.point) {
+    const tb = st.target ? boundsOf(findNamed(this, st.target)) : null;
+    const point = tb ? { x: tb.centerX, y: tb.centerY, r: Math.min(90, Math.max(tb.width, tb.height) / 2 + 6) } : st.point;
+    if (point) {
       // 指し示す所：はねる金の矢印と、広がる輪
-      const p = st.point;
+      const p = point;
       const below = p.y > y0 + H;
       const ring = this.add.circle(p.x, p.y, p.r ?? 34).setStrokeStyle(4, GOLD, 1);
       const ag = this.add.graphics();

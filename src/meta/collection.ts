@@ -8,6 +8,8 @@ import type { Rarity } from '../data/tanks';
 import type { PilotMods } from '../data/pilots';
 import { sanitizeRun } from './expedition';
 import { sanitizeStory } from './story';
+import { sanitizeTutorial } from './tutorial';
+import type { TutorialSave } from './tutorial';
 import type { StoryProgress } from './story';
 import { sanitizeArena } from './arena';
 import { sanitizeShop } from './shop';
@@ -94,8 +96,8 @@ export interface SaveData {
   run?: RunState | null;
   /** 遠征の踏破数（深度の解放） */
   expeditionsCleared?: number;
-  /** はじめての案内を見終えたもの（battle：最初の戦闘の操作説明） */
-  tutorial?: { battle?: boolean };
+  /** はじめての案内（ストーリー1章のチュートリアル。段ごとに 0/1/2。DECISIONS 260） */
+  tutorial?: TutorialSave;
   /** ストーリーの★（DECISIONS 176） */
   story?: StoryProgress;
   /** 対戦（ライバル英雄とのランク戦。DECISIONS 177） */
@@ -270,7 +272,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     totalPulls: num(r.totalPulls, 0),
     run: sanitizeRun(r.run),
     expeditionsCleared: num(r.expeditionsCleared, 0),
-    tutorial: r.tutorial && typeof r.tutorial === 'object' ? { battle: !!r.tutorial.battle } : undefined,
+    tutorial: sanitizeTutorial(r.tutorial),
     battlesWon: num(r.battlesWon, 0),
     materials: sanitizeMaterials(r.materials),
     story: sanitizeStory(r.story),
