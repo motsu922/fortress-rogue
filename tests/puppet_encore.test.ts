@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Battle } from '../src/core/battle';
-import type { BattleSetup, TankState } from '../src/core/types';
+import { Battle, SKILL_STEP, TURRET } from '../src/core/battle';
+import type { BattleSetup, TankState, UnitSetup } from '../src/core/types';
 import type { TankId } from '../src/data/tanks';
 import { TANKS } from '../src/data/tanks';
 import { WEAPONS } from '../src/data/weapons';
@@ -8,11 +8,11 @@ import type { WeaponId } from '../src/data/weapons';
 import { castValue } from '../src/ai/ai';
 
 /** アネモネ（からくり砲台）とハルモニア（アンコール）。DECISIONS 195 */
-function setup(mine: TankId[], theirs: TankId[], seed = 3, realtime = false): BattleSetup {
+function setup(mine: TankId[], theirs: TankId[], seed = 3, realtime = false, extra: Partial<UnitSetup> = {}): BattleSetup {
   return {
     seed, stageId: 'highland', mode: 'vsAi', realtime,
     units: [
-      ...mine.map((tankId, i) => ({ tankId, team: 0, controller: 'human' as const, name: `P${i}` })),
+      ...mine.map((tankId, i) => ({ tankId, team: 0, controller: 'human' as const, name: `P${i}`, ...extra })),
       ...theirs.map((tankId, i) => ({ tankId, team: 1, controller: 'ai' as const, difficulty: 'normal' as const, name: `E${i}` })),
     ],
   };
@@ -82,8 +82,8 @@ describe('アネモネ：からくり砲台', () => {
     expect(b.turretTarget(b.turrets[0])).toBeNull();
   });
 
-  it('敵の爆風で壊れる。置けるのは2台まで（3台目で古い砲台が消える）。本人が倒れると消える', () => {
-    const b = new Battle(setup(['anemone'], ['orc_warrior']));
+  it('敵の爆風で壊れる。覚醒すると2体まで（3体目で古いものが消える）。本人が倒れると消える', () => {
+    const b = new Battle(setup(['anemone'], ['orc_warrior'], 3, false, { tankLimitBreak: 1 }));
     place(b, 0, 300);
     place(b, 1, 900);
     const [me, foe] = b.tanks;
@@ -106,8 +106,8 @@ describe('アネモネ：からくり砲台', () => {
     expect(b.turrets).toHaveLength(0);
   });
 
-  it('一斉射撃：砲台が無いと使えない。あれば今すぐ全部が撃つ（残りは減らない）', () => {
-    const b = new Battle(setup(['anemone'], ['orc_warrior']));
+  it('一斉射撃：使い魔がいないと使えない。いれば今すぐ全部が撃つ（残りは減らない）', () => {
+    const b = new Battle(setup(['anemone'], ['orc_warrior'], 3, false, { tankLimitBreak: 1 }));
     place(b, 0, 200);
     const [me, foe] = b.tanks;
     turnOf(b, me);
@@ -124,6 +124,40 @@ describe('アネモネ：からくり砲台', () => {
     expect(foe.hp).toBeLessThan(hp0);
     expect(b.turrets.every((q) => q.turnsLeft === 3)).toBe(true);
     expect(foe.hp).toBeLessThanOrEqual(hp0 - 2 * 60);
+  });
+});
+
+describe('アネモネ：使い魔の強化（DECISIONS 263）', () => {
+  it('毎ターン置ける（クールダウン 0）', () => {
+    expect(WEAPONS.puppet_turret.cooldownTurns).toBe(0);
+  });
+
+  it('覚醒していなければ1体まで（置き直すと古いものが消える）', () => {
+    const b = new Battle(setup(['anemone'], ['orc_warrior']));
+    place(b, 0, 300);
+    place(b, 1, 900);
+    const me = b.tanks[0];
+    expect(b.turretMax(me)).toBe(TURRET.max);
+    detonate(b, me.id, 'puppet_turret', 500, ground(b, 500));
+    detonate(b, me.id, 'puppet_turret', 560, ground(b, 560));
+    expect(b.turrets.map((q) => Math.round(q.x))).toEqual([560]);
+    const b2 = new Battle(setup(['anemone'], ['orc_warrior'], 3, false, { tankLimitBreak: 1 }));
+    expect(b2.turretMax(b2.tanks[0])).toBe(TURRET.maxAwakened);
+  });
+
+  it('スキルLvで使い魔の HP・攻撃が上がる（Lv5：HP ×1.8・攻撃 ×1.6）', () => {
+    const lo = new Battle(setup(['anemone'], ['orc_warrior']));
+    const hi = new Battle(setup(['anemone'], ['orc_warrior'], 3, false, { skillLevels: { puppet_turret: 5 } }));
+    for (const b of [lo, hi]) {
+      place(b, 0, 300);
+      place(b, 1, 900);
+      detonate(b, 0, 'puppet_turret', 500, ground(b, 500));
+    }
+    const d = WEAPONS.puppet_turret.warhead.turret!;
+    expect(lo.turrets[0].maxHp).toBe(d.hp);
+    expect(hi.turrets[0].maxHp).toBe(Math.round(d.hp * (1 + 4 * TURRET.lvHp)));
+    // 当たるときの skillPower（+8%/Lv）と合わせて、攻撃は 1 + 0.15×4 倍
+    expect(hi.turrets[0].damage * (1 + 4 * SKILL_STEP)).toBeCloseTo(d.damage * (1 + 4 * TURRET.lvDamage), -1);
   });
 });
 

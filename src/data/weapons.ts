@@ -35,7 +35,7 @@ export interface WarheadDef {
   cleanse?: boolean;
   /** 爆薬樽：着弾点に樽を置く（爆発しない）。後で爆風に巻き込まれると、この弾頭で大爆発する */
   keg?: WarheadDef;
-  /** からくり砲台：落ちた所に砲台を置く（爆発しない）。turns 回、置いた本人の手番の始めに近くの敵を撃つ */
+  /** からくりの使い魔（砲台）：落ちた所に使い魔を置く（爆発しない）。turns 回、置いた本人の手番の始めに近くの敵を撃つ */
   turret?: { hp: number; turns: number; damage: number; range: number };
   /** 時の砂：半径内の仲間の次の手番を haste 早め、敵を slow 遅らせる */
   timeWarp?: { radius: number; haste: number; slow: number };
@@ -827,16 +827,16 @@ const MECHANICS: Record<MechanicId, WeaponDef> = {
 /** アネモネ（からくり砲台）とハルモニア（アンコール）のわざ（DECISIONS 195） */
 const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore', WeaponDef> = {
   puppet_turret: {
-    id: 'puppet_turret', name: 'からくり砲台', short: 'TURRET',
-    description: '落ちた所にからくり砲台を置く。砲台は3ターン、自分の手番の始めに、いちばん近い敵（520以内）へ山なりに撃つ（130）。HP 400で、敵の爆風で壊れる。置けるのは2台まで。',
+    id: 'puppet_turret', name: 'からくりの使い魔', short: 'TURRET',
+    description: '落ちた所にからくりの使い魔を置く。毎ターン置ける。使い魔は3ターン、自分の手番の始めに、いちばん近い敵（520以内）へ山なりに撃つ（130）。HP 400で、敵の爆風で壊れる。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
     warhead: { ...NO_WARHEAD, turret: { hp: 400, turns: 3, damage: 130, range: 520 } },
-    cooldownTurns: 2,
+    cooldownTurns: 0,
     fx: { color: 0xe0a060, trailColor: 0xffe0b0, explosionScale: 0, shake: 2 },
   },
   puppet_volley: {
     id: 'puppet_volley', name: '一斉射撃', short: 'VOLLEY',
-    description: '狙わずに押すだけ。置いてある砲台がすべて、今すぐ1発ずつ撃つ（砲台の残りは減らない）。砲台が無いと使えない。',
+    description: '狙わずに押すだけ。置いてある使い魔がすべて、今すぐ1発ずつ撃つ（使い魔の残りは減らない）。使い魔がいないと使えない。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
     warhead: NO_WARHEAD, cast: 'volley', cooldownTurns: 2,
     fx: { color: 0xffc070, trailColor: 0xffc070, explosionScale: 0, shake: 0 },

@@ -1209,7 +1209,7 @@ test('図鑑：英雄が5人そろうと節目の報酬を受け取れる', asyn
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
 });
 
-test('新キャラ：アネモネの砲台が戦場に出て一斉射撃で撃ち、ハルモニアのアンコールで直前の仲間がもう一度動く（ボタンを2回押して発動）', async ({ page }) => {
+test('新キャラ：アネモネの使い魔が戦場に出て一斉射撃で撃ち（カメラが寄る見せ場つき）、ハルモニアのアンコールで直前の仲間がもう一度動く（ボタンを2回押して発動）', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -1257,7 +1257,11 @@ test('新キャラ：アネモネの砲台が戦場に出て一斉射撃で撃�
   const shot = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.some((e: any) => e.type === 'turret' && e.state === 'shot'));
   expect(shot).toBe(true);
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.tanks.find((t: any) => t.team !== 0).hp)).toBeLessThan(foeHp0);
+  // 使い魔の見せ場：撃つ間は戦闘が止まり、カメラが寄って弾が飛ぶのを見せる（DECISIONS 263）
+  expect(await page.evaluate(() => !!(window as unknown as { __battleScene: any }).__battleScene.turretShow)).toBe(true);
+  await page.waitForTimeout(900);
   await page.screenshot({ path: 'e2e/screenshots/turret.png' });
+  await page.waitForFunction(() => !(window as unknown as { __battleScene: any }).__battleScene.turretShow, null, { timeout: 15_000 });
   // ハルモニアの手番：直前に動いたアネモネにアンコール
   await page.waitForFunction(() => (window as unknown as { __battleScene: any }).__battleScene.battle.phase === 'aiming');
   const ids = await page.evaluate(() => {

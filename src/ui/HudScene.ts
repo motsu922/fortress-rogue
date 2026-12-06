@@ -1082,7 +1082,7 @@ export class HudScene extends Phaser.Scene {
     if (a && noAim && a.weaponId === wid) {
       // 押すだけのわざで、今は使えないもの（砲台が無い・直前に動いた仲間がいない）
       const b = this.bs.battle;
-      if (w.cast === 'volley' && !b.turrets.some((q) => q.ownerId === a.id)) return this.flash('砲台がまだ無い（からくり砲台を置こう）');
+      if (w.cast === 'volley' && !b.turrets.some((q) => q.ownerId === a.id)) return this.flash('使い魔がまだいない（からくりの使い魔を置こう）');
       if (w.cast === 'encore' && !b.encoreTarget(a)) return this.flash(b.realtime ? '待ち時間のある仲間がいない' : 'まだ誰も動いていない');
       this.bs.cmdFire();
       return;

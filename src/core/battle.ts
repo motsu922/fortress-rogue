@@ -133,6 +133,8 @@ export function applyLevel<T extends { maxHp: number; firepower: number }>(def: 
   return { ...def, maxHp: Math.round(def.maxHp * (1 + LEVEL_HP * k)), firepower: def.firepower * (1 + LEVEL_ATK * k) };
 }
 export const SKILL_STEP = 0.08;
+/** アネモネの使い魔（からくり砲台）：スキルLv 1段ごとの伸び（攻撃・HP）と、置ける数（覚醒すると2体） */
+export const TURRET = { lvDamage: 0.15, lvHp: 0.2, max: 1, maxAwakened: 2 };
 /**
  * 赤星の段階ボーナス：赤★2・赤★4・赤★6（星 8・10・12）に届くと、全てのわざの性能（威力・回復・効果）が大きく上がる。
  * mult は到達した段階の倍率（重ねがけではなく置き換え）。スキルレベルの倍率に掛け合わせる。
@@ -200,6 +202,8 @@ export class Battle {
   readonly unitW: Partial<Record<WeaponId, WeaponDef>>[] = [];
   /** 赤星ボーナスの倍率（個体ごと） */
   readonly starMult: number[] = [];
+  /** 覚醒の回数（使い魔の数などに使う） */
+  readonly awakenCount: number[] = [];
   projectiles: Projectile[] = [];
   /** 置かれた爆薬樽（爆風に巻き込まれると大爆発） */
   kegs: { id: number; x: number; y: number; ownerId: number; blast: WarheadDef }[] = [];
@@ -258,6 +262,7 @@ export class Battle {
       const def = applyLevel(blessed, u.level);
       this.skillLv.push(u.skillLevels ?? {});
       this.starMult.push(redStarSkillMult(u.stars ?? 0));
+      this.awakenCount.push(Math.max(0, u.tankLimitBreak ?? 0));
       const evo = evolvedWeapons(def, u.stars ?? 0);
       this.evoW.push(evo);
       this.unitW.push(styledWeapons(def, evo, WEAPONS));
@@ -1912,14 +1917,32 @@ export class Battle {
     return best ?? null;
   }
 
-  /** 砲台を置く（同じ人の砲台は2台まで。3台目で古いものが消える） */
+  /** 置ける使い魔の数（覚醒していれば2体） */
+  turretMax(owner: TankState): number {
+    return (this.awakenCount[owner.id] ?? 0) > 0 ? TURRET.maxAwakened : TURRET.max;
+  }
+
+  /** 置いたときの使い魔の HP・攻撃（スキルLvで伸びる）。攻撃は当たるときに skillPower（+8%/Lv）も掛かるので、その分を割っておく */
+  turretStats(owner: TankState, d: { hp: number; damage: number }): { hp: number; damage: number } {
+    const lv = this.skillLevel(owner, 'puppet_turret') - 1;
+    const hp = Math.round(d.hp * (1 + TURRET.lvHp * lv));
+    const damage = Math.round((d.damage * (1 + TURRET.lvDamage * lv)) / (1 + SKILL_STEP * lv));
+    return { hp, damage };
+  }
+
+  /** 使い魔を置く（置ける数を超えたら古いものが消える） */
   private placeTurret(owner: TankState, x: number, y: number, d: { hp: number; turns: number; damage: number; range: number }): void {
     const cx = Math.max(6, Math.min(this.terrain.width - 6, x));
     const g = this.terrain.firstSolidBelow(Math.floor(cx), Math.max(0, Math.floor(y) - 30));
     const gy = g >= 0 ? g : y;
     const mine = this.turrets.filter((q) => q.ownerId === owner.id);
-    if (mine.length >= 2) this.removeTurrets((q) => q === mine[0]);
-    const tur = { id: this.turretSeq++, ownerId: owner.id, team: owner.team, x: cx, y: gy, hp: d.hp, maxHp: d.hp, turnsLeft: d.turns, damage: d.damage, range: d.range };
+    const max = this.turretMax(owner);
+    if (mine.length >= max) {
+      const old = mine.slice(0, mine.length - max + 1);
+      this.removeTurrets((q) => old.includes(q));
+    }
+    const st = this.turretStats(owner, d);
+    const tur = { id: this.turretSeq++, ownerId: owner.id, team: owner.team, x: cx, y: gy, hp: st.hp, maxHp: st.hp, turnsLeft: d.turns, damage: st.damage, range: d.range };
     this.turrets.push(tur);
     this.emit({ type: 'turret', tick: this.tick, id: tur.id, ownerId: owner.id, x: tur.x, y: tur.y, state: 'placed', hp: tur.hp, maxHp: tur.maxHp });
   }

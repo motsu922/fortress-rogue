@@ -257,15 +257,21 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       statusValue += pot * 1.25; // （待ち時間が無くなったので、後で起爆できる価値を少し高く見る）
       continue;
     }
-    // からくり砲台：置いた所から狙える敵がいれば、続くターンに撃つ分の価値（2台まであり、3台目は古いものが消えるので低め）
+    // 使い魔（からくり砲台）：置いた所から狙える敵がいれば、続くターンに撃つ分の価値。
+    // 置ける数（覚醒で2体）がいっぱいなら古いものが消えるので、その残りぶんを引く（毎ターン置けるので、置き直しは得な時だけ。DECISIONS 263）
     if (im.warhead.turret) {
       const tu = im.warhead.turret;
       const mine = battle.turrets.filter((q) => q.ownerId === shooter.id);
       if (mine.some((q) => Math.abs(q.x - im.x) < 40)) continue;
       const g = battle.terrain.firstSolidBelow(Math.max(0, Math.min(battle.terrain.width - 1, Math.floor(im.x))), Math.max(0, Math.floor(im.y) - 30));
       const tgt = battle.turretTarget({ team: shooter.team, x: im.x, y: g >= 0 ? g : im.y, range: tu.range });
-      // 1台目は一斉射撃（puppet_volley）の土台にもなるので高め（DECISIONS 259）
-      if (tgt) statusValue += tu.damage * Math.min(3, tu.turns) * (mine.length === 0 ? 1.1 : mine.length >= 2 ? 0.375 : 0.75);
+      if (!tgt) continue;
+      const dmg = battle.turretStats(shooter, tu).damage;
+      const full = mine.length >= battle.turretMax(shooter);
+      const lost = full ? mine[0].turnsLeft * (battle.turretTarget(mine[0]) ? 1 : 0.3) : 0;
+      // 1体目は一斉射撃（puppet_volley）の土台にもなるので高め（DECISIONS 259）
+      const gain = Math.min(3, tu.turns) - lost;
+      if (gain > 0) statusValue += dmg * gain * (mine.length === 0 ? 1.1 : 0.75);
       continue;
     }
     // 置いてある爆薬樽を爆風で起爆する（巻き込める敵へのダメージを加える。自分たちの被害も）

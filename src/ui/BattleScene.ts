@@ -93,6 +93,12 @@ export class BattleScene extends Phaser.Scene {
   private guide!: Phaser.GameObjects.Graphics;
   private acc = 0;
   private hitStop = 0;
+  /**
+   * 使い魔（からくり砲台）の射撃の見せ場（DECISIONS 263）。撃つ出来事が来たら戦闘を止め、
+   * 使い魔へカメラを寄せる → 構える → 弾が山なりに飛ぶのを追う → 当たり（その後の出来事）を出す、を1発ずつ順に見せる。
+   * 中身は「撃つ出来事から始まる、その1発ぶんの出来事」の列。null なら見せ場ではない
+   */
+  private turretShow: BattleEvent[][] | null = null;
   private slowMo = 0;
   private camPoint = new Phaser.Math.Vector2();
   private focus: { x: number; y: number; until: number } | null = null;
@@ -144,6 +150,7 @@ export class BattleScene extends Phaser.Scene {
     this.acc = 0;
     this.lastWall = 0;
     this.hitStop = 0;
+    this.turretShow = null;
     this.projOwner.clear();
     this.lastHitBy.clear();
     this.slowMo = 0;
@@ -301,7 +308,7 @@ export class BattleScene extends Phaser.Scene {
   get isPlayerTurn(): boolean {
     const a = this.battle.active;
     if (this.battle.realtime) return !AUTO_PLAYER && !!a && a.alive && a.team === PLAYER_TEAM && this.battle.phase === 'live';
-    return !!a && a.controller === 'human' && this.battle.phase === 'aiming';
+    return !!a && a.controller === 'human' && this.battle.phase === 'aiming' && !this.turretShow;
   }
   get realtime(): boolean {
     return this.battle.realtime;
@@ -1208,17 +1215,18 @@ export class BattleScene extends Phaser.Scene {
       this.acc += realDt * speed;
       let steps = 0;
       const s0 = performance.now();
-      while (this.acc >= FIXED_DT && steps < 14 * SIM_SPEED * fast && this.hitStop <= 0) {
+      while (this.acc >= FIXED_DT && steps < 14 * SIM_SPEED * fast && this.hitStop <= 0 && !this.turretShow) {
         this.battle.step();
         this.acc -= FIXED_DT;
         steps++;
-        this.handleEvents(this.battle.drainEvents());
+        this.feedEvents(this.battle.drainEvents());
       }
+      if (this.turretShow) this.acc = 0;
       if (steps >= 14 * SIM_SPEED * fast) this.acc = 0;
       this.perf.simMs = performance.now() - s0;
     }
     if (this.battle.realtime) this.rtAi.update(realDt * (this.draw ? 0.35 : 1), AUTO_PLAYER ? -1 : this.battle.activeId);
-    else if (this.battle.phase === 'aiming') this.ai.update(realDt * (this.battle.atb ? this.atbSpeed : 1));
+    else if (this.battle.phase === 'aiming' && !this.turretShow) this.ai.update(realDt * (this.battle.atb ? this.atbSpeed : 1));
     // 歩くパッド（キー）を倒したまま段差・壁で止まったら、その向きへ自動で跳ぶ・フックで登る（DECISIONS 221）
     {
       const a = this.battle.active;
@@ -1799,6 +1807,99 @@ export class BattleScene extends Phaser.Scene {
     for (const e of events) this.handleEvent(e);
   }
 
+  /** 戦闘の出来事を受け取る。使い魔の射撃があれば、そこから先は見せ場として1発ずつ順に出す（ターン制のみ） */
+  private feedEvents(events: BattleEvent[]) {
+    const isShot = (e: BattleEvent) => e.type === 'turret' && e.state === 'shot' && e.tx !== undefined && e.ty !== undefined;
+    const k = this.battle.realtime ? -1 : events.findIndex(isShot);
+    if (k < 0) return this.handleEvents(events);
+    this.handleEvents(events.slice(0, k));
+    const segs: BattleEvent[][] = [];
+    for (const e of events.slice(k)) {
+      if (isShot(e) || !segs.length) segs.push([e]);
+      else segs[segs.length - 1].push(e);
+    }
+    this.turretShow = segs;
+    this.playTurretShot();
+  }
+
+  /** 見せ場の1発：寄る → 構える → 飛ぶ → 当たる → 少し待って次へ（速さ 2・3倍では短く） */
+  private playTurretShot(): void {
+    const seg = this.turretShow?.shift();
+    if (!seg) {
+      this.turretShow = null;
+      if (this.focus) this.focus.until = this.time.now + 350;
+      return;
+    }
+    const shot = seg[0];
+    if (shot.type !== 'turret' || shot.tx === undefined || shot.ty === undefined) {
+      this.handleEvents(seg);
+      return this.playTurretShot();
+    }
+    const k = 1 / Math.max(1, this.battle.atb ? this.atbSpeed * 0.75 : 1);
+    const { x, y, tx, ty } = { x: shot.x, y: shot.y - 20, tx: shot.tx, ty: shot.ty };
+    const v = this.turretViews.get(shot.id);
+    // 1) 使い魔へカメラを寄せる
+    this.focus = { x: (x + tx) / 2 * 0.25 + x * 0.75, y: y - 10, until: this.time.now + 60_000 };
+    this.popup({ x, y: shot.y - 40, text: '使い魔の攻撃！', color: 0xffc070 });
+    this.time.delayedCall(480 * k, () => {
+      // 2) 構える（震えて、筒先が光る）
+      if (v?.body.active) {
+        v.body.setScale(tx < shot.x ? -1.4 : 1.4, 1.4);
+        this.tweens.add({ targets: v.body, scaleY: { from: 1.4, to: 1.15 }, duration: 160 * k, yoyo: true, ease: 'Sine.easeInOut' });
+      }
+      this.time.delayedCall(260 * k, () => {
+        audio.split();
+        const dir = Math.sign(tx - x) || 1;
+        if (v?.body.active) this.tweens.add({ targets: v.body, x: shot.x - dir * 4, duration: 70, yoyo: true });
+        this.effects.splitBurst(x + dir * 12, y + 4, 0xfff0a0);
+        // 3) 弾が山なりに飛ぶ（カメラが追う）
+        const ball = this.add.container(x, y).setDepth(40);
+        const glow = this.add.circle(0, 0, 9, 0xffc070, 0.35);
+        const core = this.add.circle(0, 0, 4.5, 0xfff0c0, 1).setStrokeStyle(1.5, 0x8a4a18);
+        ball.add([glow, core]);
+        const dist = Math.hypot(tx - x, ty - y);
+        const apex = Math.min(y, ty) - Math.max(60, dist * 0.35);
+        const dur = Math.max(520, Math.min(900, dist * 1.6)) * k;
+        let lastTrail = 0;
+        this.tweens.addCounter({
+          from: 0, to: 1, duration: dur, ease: 'Linear',
+          onUpdate: (tw) => {
+            const t = tw.getValue() ?? 0;
+            const u = 1 - t;
+            // 2次ベジェ（始点・頂点・終点）
+            const cx = (x + tx) / 2;
+            const px = u * u * x + 2 * u * t * cx + t * t * tx;
+            const py = u * u * y + 2 * u * t * apex + t * t * ty;
+            ball.setPosition(px, py);
+            glow.setScale(1 + Math.sin(t * 20) * 0.15);
+            if (this.focus) {
+              this.focus.x = px;
+              this.focus.y = py;
+            }
+            if (t - lastTrail > 0.05) {
+              lastTrail = t;
+              const dot = this.add.circle(px, py, 3, 0xffe0b0, 0.8).setDepth(39);
+              this.tweens.add({ targets: dot, alpha: 0, scale: 0.3, duration: 260, onComplete: () => dot.destroy() });
+            }
+          },
+          onComplete: () => {
+            ball.destroy();
+            // 4) 当たり：その1発ぶんの出来事（ダメージ・倒れた・壊れた など）をここで出す
+            this.effects.splitBurst(tx, ty, 0xffc070);
+            this.shake(3, 110);
+            if (this.focus) {
+              this.focus.x = tx;
+              this.focus.y = ty - 10;
+            }
+            this.handleEvents(seg.slice(1));
+            // 5) 少し待って次の1発（最後なら戦闘に戻る）
+            this.time.delayedCall(520 * k, () => this.playTurretShot());
+          },
+        });
+      });
+    });
+  }
+
   private tank(id: number): TankState {
     return this.battle.tanks[id];
   }
@@ -2023,7 +2124,7 @@ export class BattleScene extends Phaser.Scene {
           this.drawTurretBar(e.id, e.x, e.y, e.hp ?? 1);
           this.tweens.add({ targets: body, scaleY: { from: 0.4, to: 1.4 }, duration: 200, ease: 'Back.out' });
           this.effects.dust(e.x, e.y, 1);
-          this.popup({ x: e.x, y: e.y - 34, text: 'からくり砲台', color: 0xffc070 });
+          this.popup({ x: e.x, y: e.y - 34, text: 'からくりの使い魔', color: 0xffc070 });
         } else if (e.state === 'shot') {
           const v = this.turretViews.get(e.id);
           if (v && e.tx !== undefined) {

@@ -928,8 +928,8 @@ const LIMITED: TankDef[] = [
     weapons: ['normal', 'poison', 'terrain'], corrode: 0.15,
     trait: { name: '腐食の毒', text: '毒を受けている敵は、仲間から受けるダメージ +15%・薬瓶を当てた敵に弱点の印' },
     weaponNames: { normal: '薬瓶', poison: '毒煙の瓶', terrain: '大爆薬' } }),
-  limited('vulcan_titan', { id: 'anemone', rarity: 'SR', name: 'アネモネ', epithet: 'からくり人形使い', nameEn: 'ANEMONE', role: '設置・砲台',
-    description: '糸の指輪で木の人形を操る少女。からくり砲台を戦場に置き、砲台たちと一緒に戦う。',
+  limited('vulcan_titan', { id: 'anemone', rarity: 'SR', name: 'アネモネ', epithet: 'からくり人形使い', nameEn: 'ANEMONE', role: '設置・使い魔',
+    description: '糸の指輪で木の人形を操る少女。からくりの使い魔を戦場に置き、使い魔たちと一緒に戦う。',
     maxHp: 1100, firepower: 1.05, weapons: ['normal', 'puppet_turret', 'puppet_volley'], signature: 'puppet_turret',
     weaponNames: { normal: '糸の弾' } }),
   // ── 銃士 ──
