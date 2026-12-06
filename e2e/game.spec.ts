@@ -1240,6 +1240,9 @@ test('新キャラ：アネモネの使い魔が戦場に出て一斉射撃で�
   });
   expect(placed).toBe(1);
   await page.waitForFunction(() => (window as unknown as { __battleScene: any }).__battleScene.turretViews.size === 1);
+  // 置いた瞬間にも撃つ（DECISIONS 266）ので、その見せ場が終わるまで待つ（見せ場の間は操作を受け付けない）
+  await page.waitForFunction(() => !(window as unknown as { __battleScene: any }).__battleScene.turretShow, null, { timeout: 10_000 });
+  await page.waitForTimeout(300);
   const tapNamed = async (name: string) => {
     const pos = await page.evaluate((n) => {
       const sc = (window as unknown as { __game: any }).__game.scene.getScene('Hud');
