@@ -216,7 +216,7 @@ test('編成：入手済みの職業と装備で出陣でき、補正が戦闘�
   });
   await tapLogical(page, gearPos.x, gearPos.y);
   await page.waitForTimeout(300);
-  await tapLogical(page, 40 + 770 + 200, 30 + 494); // 仲間1に装備
+  await tapLogical(page, 40 + 770 + 200, 30 + 546); // 仲間1に装備
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'e2e/screenshots/gear.png' });
   await tapLogical(page, 1160, 70); // 閉じる
@@ -237,7 +237,8 @@ test('編成：入手済みの職業と装備で出陣でき、補正が戦闘�
   expect(info.enemies).toBe(3);
   expect(info.tank).toBe('phantom');
   expect(info.pilot).toBe('crow');
-  expect(info.delayMult).toBeCloseTo(0.8); // 装備は待ち時間を変えない（操作に効く効果へ）
+  // 装備の基礎ステータス（素早さ）がつけば待ち時間が短くなる。遅くはならない（DECISIONS 258）
+  expect(info.delayMult).toBeLessThanOrEqual(0.8 + 1e-9);
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.defOf((window as unknown as { __battleScene: any }).__battleScene.battle.tanks.filter((t: any) => t.team === 0)[1]).hookRangeMult)).toBeCloseTo(1.6);
   expect(info.width).toBe(1200); // チーム戦は標準の幅（3体以下はさらに狭い。DECISIONS 240）
 });

@@ -76,3 +76,19 @@ export const GEAR_SUB_COUNT: Record<Rarity, [number, number]> = { R: [0, 1], SR:
 
 /** 売った時の金貨 */
 export const GEAR_SELL: Record<Rarity, number> = { R: 10, SR: 30, SSR: 80 };
+
+/**
+ * 基礎ステータスの上昇（DECISIONS 258）：どの装備品にも1種類以上つく。レアリティが高いほど種類が多く、量も大きい。
+ * hp・atk・def・spd はそれぞれ 最大HP・攻撃力・防御力（受けるダメージを減らす）・素早さ（手番の間を短くする）。
+ */
+export type GearStatKey = 'hp' | 'atk' | 'def' | 'spd';
+export const GEAR_STAT_KEYS: GearStatKey[] = ['hp', 'atk', 'def', 'spd'];
+export const GEAR_STAT_LABEL: Record<GearStatKey, string> = { hp: '最大HP', atk: '攻撃力', def: '防御力', spd: '素早さ' };
+/** レアリティごとの種類の数 */
+export const GEAR_STAT_COUNT: Record<Rarity, number> = { R: 1, SR: 2, SSR: 3 };
+/** レアリティごとの量の幅（割合）。幅の中の位置は個体ごと（q） */
+export const GEAR_STAT_RANGE: Record<Rarity, Record<GearStatKey, [number, number]>> = {
+  R: { hp: [0.03, 0.05], atk: [0.02, 0.04], def: [0.02, 0.04], spd: [0.02, 0.04] },
+  SR: { hp: [0.05, 0.08], atk: [0.04, 0.06], def: [0.04, 0.06], spd: [0.04, 0.06] },
+  SSR: { hp: [0.08, 0.12], atk: [0.06, 0.09], def: [0.06, 0.09], spd: [0.06, 0.09] },
+};

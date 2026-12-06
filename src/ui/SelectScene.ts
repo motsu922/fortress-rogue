@@ -20,7 +20,7 @@ import { skillStats } from './skillInfo';
 import { RED_STAR_SKILL, applyLevel, redStarSkillMult } from '../core/battle';
 import { EVO_MARK, evoName, signatureOf, evolutionPlan, evolutionText, evolvedTiers, evolveWeapon, evolvedWeapons } from '../data/evolutions';
 import { STAR_MAX, TEAM_SIZE, gearById, materialCount, inTeam, sellGear, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
-import { effectText, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainShort, mainText, plusLabel, sellPrice, subValue } from '../meta/gear';
+import { effectText, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainShort, mainText, plusLabel, sellPrice, statText, subValue } from '../meta/gear';
 import { GEAR_ENHANCE, BOOKS, MATERIALS } from '../data/materials';
 import { booksToCap, canEnhanceGear, canUseBook, enhanceGear, useBooks, xpToCap } from '../meta/enhance';
 import { materialIcon } from './materialIcon';
@@ -811,46 +811,52 @@ export class SelectScene extends Phaser.Scene {
     }
     const pl = PILOTS[f.id];
     const rar = gearRarity(f);
-    c.add(gearIcon(this, rx + 70, y + 140, f.id, 112, rar));
+    c.add(gearIcon(this, rx + 70, y + 134, f.id, 100, rar));
     c.add(textPX(this, rx + 380, y + 88, rar, 30, RARITY_COLOR[rar]).setOrigin(1, 0).setStroke('#1a0e06', 6));
     c.add(textJP(this, rx + 380, y + 150, `強さ ${Math.round(gearScore(f) * 100)}`, 14, COLORS.dim).setOrigin(1, 0));
     c.add(textJP(this, rx + 130, y + 90, `${pl.name}${plusLabel(f)}`, 22, RARITY_COLOR[rar]).setName('gear-name'));
     c.add(textJP(this, rx + 130, y + 122, pl.title, 16, COLORS.dim));
-    c.add(sectionTitle(this, rx + 16, y + 200, '主効果', 368));
-    c.add(textJP(this, rx + 26, y + 240, mainText(f), 20, COLORS.green, { wordWrap: { width: 360, useAdvancedWrap: true } }));
+    // 基礎ステータス（どの装備にも1種類以上。レアリティが高いほど多く・大きい。DECISIONS 258）
+    const stats = f.stats ?? [];
+    c.add(sectionTitle(this, rx + 16, y + 190, `基礎ステータス（${stats.length}）`, 368));
+    stats.forEach((st, k) => {
+      c.add(textJP(this, rx + 26 + (k % 2) * 184, y + 226 + Math.floor(k / 2) * 24, statText(f, st), 17, COLORS.cyan).setName(`gear-stat-${st.k}`));
+    });
+    c.add(sectionTitle(this, rx + 16, y + 278, '主効果', 368));
+    c.add(textJP(this, rx + 26, y + 312, mainText(f), 18, COLORS.green, { wordWrap: { width: 360, useAdvancedWrap: true } }));
     // 幅の中のどこか（ゲージ）
     const bar = this.add.graphics();
-    drawBar(bar, rx + 26, y + 274, 348, 12, f.q, RARITY_COLOR[rar]);
+    drawBar(bar, rx + 26, y + 338, 348, 10, f.q, RARITY_COLOR[rar]);
     c.add(bar);
-    c.add(sectionTitle(this, rx + 16, y + 300, `追加効果（${f.subs.length}）`, 368));
-    if (f.subs.length === 0) c.add(textJP(this, rx + 26, y + 340, 'なし', 18, COLORS.dim));
+    c.add(sectionTitle(this, rx + 16, y + 360, `追加効果（${f.subs.length}）`, 368));
+    if (f.subs.length === 0) c.add(textJP(this, rx + 26, y + 394, 'なし', 17, COLORS.dim));
     f.subs.forEach((sb, k) => {
       // 職業のシナジーは、その職業（仕組みを持つキャラ）にだけ効く。効かないキャラでは暗く「（無効）」
       const on = gearKeyActive(sb.k, slot.tank);
-      const t = textJP(this, rx + 26, y + 340 + k * 30, effectText(sb.k, subValue(sb, gearPlus(f))) + (on ? '' : '（無効）'), 18, on ? (GEAR_KEY[sb.k].cls ? COLORS.yellow : COLORS.text) : COLORS.dim);
+      const t = textJP(this, rx + 26, y + 394 + k * 24, effectText(sb.k, subValue(sb, gearPlus(f))) + (on ? '' : '（無効）'), 17, on ? (GEAR_KEY[sb.k].cls ? COLORS.yellow : COLORS.text) : COLORS.dim);
       if (t.width > 360) t.setScale(360 / t.width);
       c.add(t);
     });
     // 強化：強化石・輝石・金貨で +1（最大 +10）。主効果・追加効果が伸びる
     const plus = gearPlus(f);
     const cost = enhanceCost(f);
-    c.add(sectionTitle(this, rx + 16, y + 404, `強化 +${plus}/${GEAR_ENHANCE.max}`, 220, plus > 0 ? COLORS.yellow : COLORS.text));
+    c.add(sectionTitle(this, rx + 16, y + 448, `強化 +${plus}/${GEAR_ENHANCE.max}`, 220, plus > 0 ? COLORS.yellow : COLORS.text));
     if (cost) {
-      c.add(textJP(this, rx + 26, y + 440, `次：${mainText(f, plus + 1)}`, 14, COLORS.green));
+      c.add(textJP(this, rx + 26, y + 482, `次：${mainText(f, plus + 1)}`, 14, COLORS.green));
       const need: [string, number, number][] = [
         ['stone', cost.stone, materialCount(save, 'stone')],
         ...(cost.gem > 0 ? [['gem', cost.gem, materialCount(save, 'gem')] as [string, number, number]] : []),
       ];
       need.forEach(([mid, n, have], k) => {
         const ix = rx + 36 + k * 92;
-        c.add(materialIcon(this, ix, y + 468, mid as 'stone' | 'gem', 24));
-        c.add(textJP(this, ix + 16, y + 468, `${have}/${n}`, 15, have >= n ? COLORS.text : COLORS.red).setOrigin(0, 0.5));
+        c.add(materialIcon(this, ix, y + 504, mid as 'stone' | 'gem', 24));
+        c.add(textJP(this, ix + 16, y + 504, `${have}/${n}`, 15, have >= n ? COLORS.text : COLORS.red).setOrigin(0, 0.5));
       });
-      c.add(textJP(this, rx + 36 + need.length * 92 - 10, y + 468, `金${cost.coins}`, 15, save.coins >= cost.coins ? COLORS.yellow : COLORS.red).setOrigin(0, 0.5));
-    } else c.add(textJP(this, rx + 26, y + 446, '最大まで強化した', 16, COLORS.yellow));
-    const enh = new NeonButton(this, rx + 318, y + 446, {
+      c.add(textJP(this, rx + 36 + need.length * 92 - 10, y + 504, `金${cost.coins}`, 15, save.coins >= cost.coins ? COLORS.yellow : COLORS.red).setOrigin(0, 0.5));
+    } else c.add(textJP(this, rx + 26, y + 486, '最大まで強化した', 16, COLORS.yellow));
+    const enh = new NeonButton(this, rx + 318, y + 490, {
       w: 136,
-      h: 56,
+      h: 44,
       label: cost ? '強化' : '最大',
       size: 22,
       accent: COLORS.green,
@@ -869,9 +875,9 @@ export class SelectScene extends Phaser.Scene {
     c.add(enh);
     const usedBy = save.team.findIndex((t) => t.gear === f.uid);
     const here = slot.gear === f.uid;
-    const eqBtn = new NeonButton(this, rx + 200, y + 512, {
+    const eqBtn = new NeonButton(this, rx + 200, y + 546, {
       w: 360,
-      h: 58,
+      h: 44,
       label: here ? 'はずす' : usedBy >= 0 ? `${slotName}に付け替える` : `${slotName}に装備`,
       size: 22,
       accent: here ? COLORS.dim : COLORS.cyan,
@@ -890,9 +896,9 @@ export class SelectScene extends Phaser.Scene {
       },
     }).setName('gear-equip');
     c.add(eqBtn);
-    const sell = new NeonButton(this, rx + 110, y + 576, {
+    const sell = new NeonButton(this, rx + 110, y + 596, {
       w: 180,
-      h: 50,
+      h: 42,
       label: `売る +${sellPrice(f)}金`,
       sub: enhanceRefund(f).stone > 0 ? `強化石${enhanceRefund(f).stone}個も戻る` : undefined,
       size: 18,
@@ -909,9 +915,9 @@ export class SelectScene extends Phaser.Scene {
     sell.setEnabled(!f.lock && usedBy < 0);
     c.add(sell);
     c.add(
-      new NeonButton(this, rx + 296, y + 576, {
+      new NeonButton(this, rx + 296, y + 596, {
         w: 168,
-        h: 50,
+        h: 42,
         label: f.lock ? 'ロック解除' : 'ロック',
         size: 18,
         accent: COLORS.yellow,

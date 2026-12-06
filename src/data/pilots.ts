@@ -26,6 +26,8 @@ export interface PilotMods {
   gunDelayCut?: number;
   refundMoveAdd?: number;
   healHaste?: number;
+  /** 受けるダメージの倍率（装備品の防御力。DECISIONS 258） */
+  armorMult?: number;
 }
 
 /** 装備品アイコン（ドット絵）の生成パラメータ */
@@ -36,14 +38,14 @@ export interface ItemIconDef {
 }
 
 /**
- * 装備品（アクセサリー）。キャラクター1人に1つ装備でき、能力を少しだけ補正する。
+ * 装備品。キャラクター1人に1つ装備でき、基礎ステータス（HP・攻撃力・防御力・素早さ）を1種類以上上げ、性能を補正する。
  * ※ 旧「パイロット」から置き換え。保存データ互換のため内部IDと型名（PilotId 等）は据え置き。
  */
 export interface PilotDef {
   id: PilotId;
   /** 装備品の名前 */
   name: string;
-  /** 種類（例：アクセサリー・靴） */
+  /** 種類（例：靴・指輪） */
   title: string;
   rarity: Rarity;
   skillName: string;

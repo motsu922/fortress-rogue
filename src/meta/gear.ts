@@ -2,9 +2,9 @@
  * 装備品の個体（1つずつ数値が違う）。主効果は幅の中のどこか（q：0〜1）、追加効果はランダムで0〜2個。
  * 乱数は注入（ガチャと同じ Rng）。戦闘には効果を PilotMods にして渡す（UnitSetup.gearMods）。
  */
-import type { Rng } from '../core/rng';
-import { GEAR_KEY, GEAR_MAIN, GEAR_SELL, GEAR_SUB, GEAR_SUB_COUNT, GEAR_SUB_WEIGHT } from '../data/gear';
-import type { GearKey } from '../data/gear';
+import { GEAR_KEY, GEAR_MAIN, GEAR_SELL, GEAR_STAT_COUNT, GEAR_STAT_KEYS, GEAR_STAT_LABEL, GEAR_STAT_RANGE, GEAR_SUB, GEAR_SUB_COUNT, GEAR_SUB_WEIGHT } from '../data/gear';
+import type { GearKey, GearStatKey } from '../data/gear';
+import { Rng, hashSeed } from '../core/rng';
 import { GEAR_ENHANCE } from '../data/materials';
 import { PILOTS } from '../data/pilots';
 import type { PilotId, PilotMods } from '../data/pilots';
@@ -25,6 +25,13 @@ export interface GearItem {
   lock?: boolean;
   /** 強化値（+0〜+10。強化石・輝石で上げる。DECISIONS 174） */
   plus?: number;
+  /** 基礎ステータスの上昇（1種類以上。量はレアリティと q で決まる。DECISIONS 258） */
+  stats?: GearStat[];
+}
+export interface GearStat {
+  k: GearStatKey;
+  /** 幅の中の位置 0〜1 */
+  q: number;
 }
 
 const round = (v: number, d: number) => Math.round(v * 10 ** d) / 10 ** d;
@@ -49,6 +56,31 @@ export function mainValue(g: GearItem, plus: number = gearPlus(g)): number {
 export function subValue(s: GearSub, plus = 0): number {
   const r = GEAR_SUB[s.k as keyof typeof GEAR_SUB];
   return r ? (r.min + (r.max - r.min) * s.q) * plusSubMult(plus) : 0;
+}
+
+/** 基礎ステータスの量（その装備のレアリティの幅の中の q の位置。強化値で主効果と同じだけ伸びる） */
+export function statValue(g: GearItem, st: GearStat, plus: number = gearPlus(g)): number {
+  const [lo, hi] = GEAR_STAT_RANGE[gearRarity(g)][st.k];
+  return (lo + (hi - lo) * st.q) * plusMainMult(plus);
+}
+/** 基礎ステータスの表記（例：防御力 +6%） */
+export function statText(g: GearItem, st: GearStat, plus: number = gearPlus(g)): string {
+  return `${GEAR_STAT_LABEL[st.k]} +${Math.round(statValue(g, st, plus) * 100)}%`;
+}
+/** 基礎ステータスのくじ：レアリティの数だけ、違う種類を選ぶ */
+export function rollStats(rarity: Rarity, rng: Rng): GearStat[] {
+  const pool = [...GEAR_STAT_KEYS];
+  const out: GearStat[] = [];
+  for (let i = 0; i < GEAR_STAT_COUNT[rarity] && pool.length; i++) {
+    const k = pool.splice(Math.floor(rng.next() * pool.length), 1)[0];
+    out.push({ k, q: round(rng.next(), 3) });
+  }
+  return out;
+}
+/** 基礎ステータスの無い（古い）個体に、uid から決まるものを付ける */
+export function withStats(g: GearItem): GearItem {
+  if (g.stats && g.stats.length) return g;
+  return { ...g, stats: rollStats(gearRarity(g), new Rng(hashSeed(`stats:${g.uid}:${g.id}`))) };
 }
 
 /** 次の強化（+p → +p+1）の費用。最大なら null */
@@ -126,10 +158,10 @@ export function rollGear(id: PilotId, rng: Rng, uid: string, rarity?: Rarity): G
   const target = want === 'SSR' ? 0.9 : want === 'SR' ? 0.6 : 0.2;
   for (let tries = 0; tries < 200; tries++) {
     const g = rollOnce(id, rng, uid, lo + (hi > lo && rng.next() < 0.5 ? 1 : 0));
-    if (!rarity || gearRarity(g) === want) return g;
+    if (!rarity || gearRarity(g) === want) return { ...g, stats: rollStats(gearRarity(g), rng) };
     if (!best || Math.abs(gearScore(g) - target) < Math.abs(gearScore(best) - target)) best = g;
   }
-  return best!;
+  return { ...best!, stats: rollStats(gearRarity(best!), rng) };
 }
 
 function rollOnce(id: PilotId, rng: Rng, uid: string, n: number): GearItem {
@@ -179,6 +211,15 @@ export function gearMods(g: GearItem): PilotMods {
   if (b.c_gun) m.gunDelayCut = b.c_gun;
   if (b.c_thief) m.refundMoveAdd = b.c_thief;
   if (b.c_cleric) m.healHaste = b.c_cleric;
+  // 基礎ステータス（DECISIONS 258）
+  const plus = gearPlus(g);
+  for (const st of g.stats ?? []) {
+    const v = statValue(g, st, plus);
+    if (st.k === 'hp') m.hpMult = (m.hpMult ?? 1) * (1 + v);
+    else if (st.k === 'atk') m.firepowerMult = (m.firepowerMult ?? 1) * (1 + v);
+    else if (st.k === 'def') m.armorMult = (m.armorMult ?? 1) * (1 - v);
+    else m.delayMult = (m.delayMult ?? 1) / (1 + v);
+  }
   return m;
 }
 
@@ -194,7 +235,13 @@ export function sanitizeGear(raw: unknown): GearItem | null {
   const q01 = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.5);
   const subs = Array.isArray(r.subs) ? r.subs.filter((s): s is GearSub => !!s && typeof s === 'object' && typeof s.k === 'string' && s.k in GEAR_KEY && s.k !== GEAR_MAIN[r.id!].key).slice(0, 2).map((s) => ({ k: s.k, q: q01(s.q) })) : [];
   const plus = typeof r.plus === 'number' && Number.isFinite(r.plus) ? Math.max(0, Math.min(GEAR_ENHANCE.max, Math.floor(r.plus))) : 0;
-  return { uid: r.uid, id: r.id, q: q01(r.q), subs, ...(r.lock ? { lock: true } : {}), ...(plus > 0 ? { plus } : {}) };
+  const seen = new Set<string>();
+  const stats = Array.isArray(r.stats)
+    ? r.stats.filter((s): s is GearStat => !!s && typeof s === 'object' && (GEAR_STAT_KEYS as string[]).includes(s.k) && !seen.has(s.k) && !!seen.add(s.k)).slice(0, 3).map((s) => ({ k: s.k, q: q01(s.q) }))
+    : [];
+  const g: GearItem = { uid: r.uid, id: r.id, q: q01(r.q), subs, ...(r.lock ? { lock: true } : {}), ...(plus > 0 ? { plus } : {}), ...(stats.length ? { stats } : {}) };
+  // 基礎ステータスの無い古い個体には、uid から決まるものを付ける
+  return withStats(g);
 }
 
 /** 補正（PilotMods）を読める文に（遠征の詳細など） */
@@ -203,6 +250,8 @@ export function modsSummary(m: PilotMods): string[] {
   if (m.moveRangeMult) out.push(effectText('move', m.moveRangeMult - 1));
   if (m.hpMult) out.push(effectText('hp', m.hpMult - 1));
   if (m.firepowerMult) out.push(effectText('atk', m.firepowerMult - 1));
+  if (m.armorMult) out.push(`防御力 +${Math.round((1 - m.armorMult) * 100)}%`);
+  if (m.delayMult) out.push(`素早さ +${Math.round((1 / m.delayMult - 1) * 100)}%`);
   if (m.guideMult) out.push(effectText('guide', m.guideMult - 1));
   if (m.windScale) out.push(effectText('wind', 1 - m.windScale));
   if (m.weakPointBonus) out.push(effectText('weak', m.weakPointBonus));

@@ -1,5 +1,5 @@
 import { sanitizeSkills, skillPointsLeft } from './progression';
-import { enhanceRefund, gearMods, rollGear, sanitizeGear, sellPrice } from './gear';
+import { enhanceRefund, gearMods, rollGear, sanitizeGear, sellPrice, withStats } from './gear';
 import { MATERIALS } from '../data/materials';
 import type { MaterialId } from '../data/materials';
 import type { GearItem } from './gear';
@@ -200,6 +200,8 @@ export function sanitizeSave(raw: unknown): SaveData {
       g = { ...g, uid: `g${nextGearUid++}` };
     }
     gearSeen.add(g.uid);
+    // 基礎ステータスの無い古い個体には付ける（DECISIONS 258）
+    g = withStats(g);
     gear.push(g);
     return g;
   };
