@@ -143,7 +143,7 @@ describe('Battle', () => {
         { tankId: 'vulcan', team: 1, controller: 'ai', name: 'V' },
       ],
     });
-    const order = b.forecast(12).map((e) => e.unitId);
+    const order = b.forecast(24).map((e) => e.unitId);
     expect(order.filter((i) => i === 0).length).toBeGreaterThan(order.filter((i) => i === 1).length);
   });
 

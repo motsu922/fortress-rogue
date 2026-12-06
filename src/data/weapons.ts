@@ -837,9 +837,9 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
   // ── からくり系（DECISIONS 264）：使い魔は「からくり」。誰の使い魔でも、ネジの整備・マリオネッタの大一斉射撃が効く ──
   tin_soldier: {
     id: 'tin_soldier', name: 'ぜんまい兵', short: 'SOLDIER',
-    description: '落ちた所に小さなぜんまい兵を置く。毎ターン置ける。3ターン、自分の手番の始めに近くの敵（360以内）へ撃つ（90）。HP 300。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
+    description: '落ちた所に小さなぜんまい兵を置く。毎ターン置ける。3ターン、自分の手番の始めに近くの敵（360以内）へ撃つ（120）。HP 360。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
-    warhead: { ...NO_WARHEAD, turret: { hp: 300, turns: 3, damage: 90, range: 360, kind: 'soldier' } },
+    warhead: { ...NO_WARHEAD, turret: { hp: 360, turns: 3, damage: 120, range: 360, kind: 'soldier' } },
     cooldownTurns: 0,
     fx: { color: 0x8ab0d8, trailColor: 0xd0e0ff, explosionScale: 0, shake: 2 },
   },
@@ -867,9 +867,9 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
   },
   puppet_turret: {
     id: 'puppet_turret', name: 'からくりの使い魔', short: 'TURRET',
-    description: '落ちた所にからくりの使い魔を置く。毎ターン置ける。使い魔は3ターン、自分の手番の始めに、いちばん近い敵（520以内）へ山なりに撃つ（130）。HP 400で、敵の爆風で壊れる。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
+    description: '落ちた所にからくりの使い魔を置く。毎ターン置ける。使い魔は3ターン、自分の手番の始めに、いちばん近い敵（520以内）へ山なりに撃つ（160）。HP 400で、敵の爆風で壊れる。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
-    warhead: { ...NO_WARHEAD, turret: { hp: 400, turns: 3, damage: 130, range: 520 } },
+    warhead: { ...NO_WARHEAD, turret: { hp: 400, turns: 3, damage: 160, range: 520 } },
     cooldownTurns: 0,
     fx: { color: 0xe0a060, trailColor: 0xffe0b0, explosionScale: 0, shake: 2 },
   },
