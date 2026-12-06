@@ -1476,6 +1476,8 @@ test('メニューのアイコン：どの画面でも上の帯から開ける�
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await page.waitForTimeout(500);
+  // タイトルのロゴが絵で出ている（文字のまま残らない。DECISIONS 271）
+  expect(await page.evaluate(() => (window as unknown as { __game: any }).__game.scene.getScene('Title').children.list.some((o: any) => o.texture?.key === 'title_logo'))).toBe(true);
   await page.screenshot({ path: 'e2e/screenshots/title.png' });
   // タイトル → メール：まとめて受け取る
   await tapNamedIn(page, 'Title', 'dock-mail');

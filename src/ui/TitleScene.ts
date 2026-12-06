@@ -47,8 +47,13 @@ export class TitleScene extends Phaser.Scene {
 
     // タイトルロゴ（アーチクロニクル。public/ui/title_logo.webp）。読み込み前・失敗時は文字で代わりに出す
     const fallback = textJP(this, LOGO.x, LOGO.y, 'アーチクロニクル', 64, 0x1a2a6a).setOrigin(0.5).setStroke('#ffffff', 12);
+    // 画面を作っている最中は sys.isActive() が false なので、画面を離れたかは shutdown で見る
+    let gone = false;
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => (gone = true));
+    let shown = false;
     const showLogo = () => {
-      if (!this.sys.isActive() || !this.textures.exists('title_logo')) return;
+      if (gone || shown || !this.textures.exists('title_logo')) return;
+      shown = true;
       fallback.destroy();
       const tex = this.textures.get('title_logo');
       tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
@@ -64,7 +69,7 @@ export class TitleScene extends Phaser.Scene {
       // 起動時に読めなかったとき：読み直す（失敗したら少し待ってもう一度。最大3回）
       let tries = 0;
       const fetchLogo = () => {
-        if (!this.sys.isActive() || this.textures.exists('title_logo')) return showLogo();
+        if (gone || this.textures.exists('title_logo')) return showLogo();
         tries++;
         this.load.image('title_logo', 'ui/title_logo.webp');
         this.load.once('complete', () => {
