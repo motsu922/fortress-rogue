@@ -1,6 +1,6 @@
-# ヴェスパー・ピコ・ヴァルゼスの絵の作り直しプロンプト（そのまま貼り付け用）
+# 絵の作り直しプロンプト（そのまま貼り付け用）
 
-3人のドット絵のシートと一枚絵（立ち絵）を作り直すためのプロンプトです。
+ヴェスパー・ピコ・ヴァルゼス・ジーク・エルドの5人のドット絵のシートと一枚絵（立ち絵）を作り直すためのプロンプトです。
 各枠の中の文を**丸ごとコピーして貼るだけ**で使えます。
 
 ## 今の絵の気になる所と、プロンプトで直すこと
@@ -9,6 +9,8 @@
 | --- | --- | --- |
 | 宵闇の魔導士 ヴェスパー（SR）`dusk_mage` | 帽子とマントのまわりに白いふちが残っている。紫一色で輪郭がぼやけ、杖の玉以外に目立つ色が無い。 | ふちの無いきれいな輪郭。差し色の金と橙をはっきり入れる。顔をしっかり見せる。 |
 | 軽業師 ピコ（SR）`acrobat` | ほかのキャラより背が低く、道化の服の柄が細かくて小さい画面でつぶれる。武器（フック）が見えにくい。 | ほかのキャラと同じ頭身・身長。柄を大きな菱形にする。フックとロープをはっきり持たせる。 |
+| 蒼雷の竜騎士 ジーク（SSR）`storm_dragoon` | 槍が短く、剣か短刀に見える。青い鎧の模様が細かく、雷の竜騎士らしさ（雷・竜）が伝わりにくい。 | 背丈より長い槍をはっきり持たせる。黄色い雷の差し色と竜の兜で、ひと目で竜騎士と分かるように。 |
+| 黄昏の司祭 エルド（SR）`twilight_priest` | 頭とひげが大きく、体が茶色の衣に埋もれて重く見える。 | 頭身をほかのキャラとそろえ、衣は橙と深い紫の黄昏色に。鈴の杖を大きく見せる。 |
 | 深淵の黒騎士 ヴァルゼス（SSR）`abyss_knight` | 全身が黒で暗い背景に溶ける。顔が見えず、剣も鎧に埋もれる。SSR らしい華が無い。 | 黒の鎧に紫の光る筋と金の縁取りを入れる。紫の目の光と、紫に光る魔剣を大きく見せる。マントの裏を濃い赤紫に。 |
 
 デザイン（髪・服・武器）は今のまま、見やすさだけを上げています。デザインごと変えたいときは、「Character:」の行を書き換えてください。
@@ -31,7 +33,7 @@
 
 どちらも、いちばん新しいシートです。絵柄・線・塗り・6行の並びの基準になります。
 
-### シートの並び（3人共通・プロンプトに書いてあります）
+### シートの並び（全員共通・プロンプトに書いてあります）
 
 | 行 | 動き | コマ |
 | --- | --- | --- |
@@ -76,6 +78,40 @@ Facing right. Fully transparent background, clean edges with no white fringe. No
 6) 6 frames defeat (tumbling, sitting down dizzy, falling, lying on the ground with the hook and rope beside him)
 ```
 
+### 弓使い SSR　蒼雷の竜騎士 ジーク　→ `storm_dragoon`
+
+```
+16-bit pixel art sprite sheet for a 2D fantasy game, exactly the same art style, proportions, outline and shading as the attached reference images.
+Chibi character, 2.5 heads tall, about 145 pixels tall, big expressive eyes, face clearly visible, dark purple-black 1-pixel outline, light from the upper left, 2-3 shading tones, medium saturation.
+Character: a spirited young dragon knight with spiky silver-white hair and a determined look, a blue and silver helmet shaped like a dragon head with two swept-back gold horns (the face is fully visible below it), blue and silver light armor with simple bold plates, a short blue cape with a yellow lightning-bolt pattern, a very long silver lance with a blue dragon-wing guard and a yellow lightning-shaped tip, longer than his height, held clearly beside him.
+Bold readable shapes: the long lance, the horned helmet and the yellow lightning accents must stand out at small size.
+Facing right. Fully transparent background, clean edges with no white fringe. No text, no glow, no electricity effects, no magic effects, no motion trails. Frames evenly spaced with empty space between them, feet on the same baseline in every frame.
+6 rows:
+1) 3 frames idle (breathing, lance held upright, cape moving slightly)
+2) 6 frames walk cycle (energetic stride, lance on the shoulder)
+3) 4 frames ready pose: pulling the lance back over his shoulder to throw it
+4) 7 frames attack: a powerful javelin throw forward (the lance leaves his hand), then a new lance appears in his hand and he returns to the ready pose
+5) 4 frames hurt (flinching backward)
+6) 6 frames defeat (staggering, kneeling, falling, lying on the ground with the lance beside him)
+```
+
+### 聖職者 SR　黄昏の司祭 エルド　→ `twilight_priest`
+
+```
+16-bit pixel art sprite sheet for a 2D fantasy game, exactly the same art style, proportions, outline and shading as the attached reference images.
+Chibi character, 2.5 heads tall, about 145 pixels tall (the head is not bigger than the reference characters' heads), gentle eyes, face clearly visible, dark purple-black 1-pixel outline, light from the upper left, 2-3 shading tones, medium saturation.
+Character: a kind old priest with long white hair, a neat medium-length white beard, a warm smile, a flowing twilight-colored robe in warm orange and deep violet with gold embroidery and a white stole, a tall golden staff topped with a ring and a large golden bell, clearly visible.
+Slim readable silhouette: the robe is not bulky, the bell staff stands out.
+Facing right. Fully transparent background, clean edges with no white fringe. No text, no glow, no light rays, no magic effects, no motion trails. Frames evenly spaced with empty space between them, feet on the same baseline in every frame.
+6 rows:
+1) 3 frames idle (calm breathing, both hands on the staff)
+2) 6 frames walk cycle (slow, steady steps, leaning slightly on the staff)
+3) 4 frames ready pose: raising the bell staff in front of him, the other hand in prayer
+4) 7 frames attack: swinging the bell staff forward to ring it, then back to the ready pose
+5) 4 frames hurt (flinching backward)
+6) 6 frames defeat (kneeling, leaning on the staff, falling, lying on the ground with the staff beside him)
+```
+
 ### 騎士 SSR　深淵の黒騎士 ヴァルゼス　→ `abyss_knight`
 
 ```
@@ -102,6 +138,8 @@ Facing right. Fully transparent background, clean edges with no white fringe. No
 | 行のコマ数がずれる | `Exactly 3, 6, 4, 7, 4, 6 frames in rows 1 to 6.` |
 | キャラの大きさがばらつく | `The character is exactly the same size in every frame.` |
 | ピコが小さい | `He is as tall as the reference characters, 2.5 heads tall, not a small child.` |
+| ジークの槍が短い | `The lance is longer than his whole body.` |
+| エルドの頭が大きい | `Same head size and body proportions as the reference characters.` |
 | ヴァルゼスが暗すぎる | `Make the armor highlights brighter and the violet lines more visible.` |
 | 文字が入る | `Absolutely no text, letters or numbers anywhere.` |
 
@@ -136,6 +174,34 @@ If a pixel-art sprite is attached, use it only as the design reference: keep the
 Character: a playful circus acrobat boy with messy light-green hair and a mischievous grin, a two-pointed red and yellow jester cap with golden bells, a harlequin bodysuit with large red and yellow diamond patterns, a white ruffled collar, a short dark cape, soft pointed shoes, a silver grappling hook on a rope and a short dagger.
 Pose: swinging through the air on the grappling rope in a mid-flip, dagger ready, big grin.
 Background: a night circus tent with string lights above a town skyline.
+Dynamic composition with rich lighting and a detailed background.
+No text, no logo, no watermark, no frame.
+```
+
+### 弓使い SSR　蒼雷の竜騎士 ジーク　→ `storm_dragoon`（男性）
+
+雷竜と心を通わせた若き竜騎士。真っ直ぐで負けず嫌い。雷をまとった槍を投げ、高く跳んで着地の衝撃で敵を打つ。
+
+```
+High-quality anime fantasy character illustration, full body, vertical 2:3 composition. Smooth painted anime style with clean lineart, soft cel shading and rim light. Not pixel art.
+If a pixel-art sprite is attached, use it only as the design reference: keep the same hairstyle, hair color, outfit, colors and weapon.
+Character: a spirited young dragon knight with spiky silver-white hair and a determined grin, a blue and silver dragon-head helmet with swept-back gold horns, blue and silver light armor, a short blue cape with yellow lightning patterns, a very long silver lance with a blue dragon-wing guard crackling with yellow lightning.
+Pose: leaping high into the sky and drawing back the lightning lance to throw it downward, a huge blue thunder dragon roaring behind him.
+Background: a stormy sky above mountain peaks with bright lightning.
+Spectacular gacha splash art: dramatic composition, intense lighting, magical particles and a highly detailed background.
+No text, no logo, no watermark, no frame.
+```
+
+### 聖職者 SR　黄昏の司祭 エルド　→ `twilight_priest`（男性）
+
+老いた司祭。傷の深い者ほど手厚く癒やす（HPが半分以下の仲間への回復が1.5倍）。
+
+```
+High-quality anime fantasy character illustration, full body, vertical 2:3 composition. Smooth painted anime style with clean lineart, soft cel shading and rim light. Not pixel art.
+If a pixel-art sprite is attached, use it only as the design reference: keep the same hairstyle, hair color, outfit, colors and weapon.
+Character: a kind old priest with long white hair and a neat white beard, gentle eyes and a warm smile, a flowing twilight-colored robe in warm orange and deep violet with gold embroidery and a white stole, a tall golden staff topped with a ring and a large golden bell.
+Pose: ringing the bell staff high, warm orange light and floating golden feathers falling on wounded allies around him.
+Background: an old stone chapel on a hill at twilight, the sky orange fading to violet.
 Dynamic composition with rich lighting and a detailed background.
 No text, no logo, no watermark, no frame.
 ```
