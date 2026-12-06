@@ -1,48 +1,127 @@
-"""英雄の身長（待機1コマ目の、足から頭までの絵の高さ）を測って、
-src/rendering/unitHeights.ts に書き出す。ゲームはこの表で、英雄ごとの表示倍率を補正して
-全員の身長をそろえる（DECISIONS 277）。
+"""英雄の表示倍率をそろえる表を src/rendering/unitHeights.ts に書き出す。
 
-絵を差し替えたら、もう一度実行する:
-    python3 tools/sprites/measure_heights.py
+DECISIONS 281：身長ではなく「顔の大きさ」でそろえる。顔の大きさの物差しは
+「両目の真ん中どうしの間隔」（待機1コマ目・元絵のピクセル）。
+斜め向きの顔は目が寄って見えるので、補正後の顔を並べた絵（--faces）を見て、
+顔の幅がそろうように値を直してある（目の間隔「相当」の値）。小さな点描きの絵では
+肌色の自動判定が帽子・髪・兜に引っ張られて当てにならないので、目の間隔は
+拡大図を見て手で測り、EYE に書く。
+兜で目が見えない英雄（EYE に無い）は、身長でそろえる（DECISIONS 277 のやり方）。
+
+倍率 = 目の間隔を全員の中央値に合わせる値。ただし体の大きさが極端に変わらないよう、
+身長でそろえた倍率の 0.8〜1.25 倍に収める。
+
+絵を差し替えたら、目を測り直して EYE を直し、もう一度実行する:
+    python3 tools/sprites/measure_heights.py [--faces faces.png] [--sheet lineup.png]
 対象の英雄は tools/sprites/hero_ids.txt（空白区切り）。
 """
 import json
+import statistics
+import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / 'public/sprites/manifest.json'
 OUT = ROOT / 'src/rendering/unitHeights.ts'
 IDS = (Path(__file__).parent / 'hero_ids.txt').read_text().split()
+TARGET_HEIGHT = 70
+CLAMP = (0.8, 1.25)
+
+# 両目の間隔（元絵のピクセル）。拡大図を見て手で測った値。
+EYE = {
+    'guardian': 12.5, 'storm': 13.5, 'vulcan': 12.5, 'vulcan_titan': 12, 'phantom_mirage': 12.5,
+    'phantom': 12, 'medic': 13, 'crimson_sword': 13, 'dragonblood': 12.5, 'seraph_knight': 13.5,
+    'elf_archer': 13, 'shadow_hunter': 11.5, 'storm_dragoon': 11, 'dusk_mage': 11.5, 'frost_witch': 12,
+    'moon_witch': 12, 'star_princess': 13, 'anemone': 11.5, 'iron_gunner': 11.5, 'cat_blades': 13.2,
+    'shadow_assassin': 10, 'hood_sword': 12.2, 'sakura_miko': 13.5, 'twilight_priest': 12,
+    'flower_fairy': 13, 'moon_huntress': 11.5, 'powder_alchemist': 12.5, 'time_alchemist': 11.7,
+    'gold_alchemist': 12.3, 'quick_gunner': 11, 'magic_marksman': 10.5, 'cannon_princess': 12,
+    'acrobat': 11, 'saint': 13, 'harmonia': 12, 'marionetta': 11.5, 'rookie_guard': 11.5,
+    'gambler': 12, 'apprentice_mage': 11.5, 'porter': 22, 'clock_tinker': 11.5,
+    # abyss_knight・smoke_alchemist は兜・仮面で目が見えないので身長でそろえる
+}
 
 
-def content_height(path: Path, fw: int, fh: int, row: int) -> int:
-    im = np.asarray(Image.open(path).convert('RGBA'))
-    fr = im[row * fh:(row + 1) * fh, 0:fw, 3]
-    ys = np.nonzero(fr.max(axis=1) > 0)[0]
-    return int(ys[-1] - ys[0] + 1) if len(ys) else fh
+def idle_frame(d) -> np.ndarray:
+    im = Image.open(ROOT / 'public/sprites' / d['file']).convert('RGBA')
+    fw, fh = d['frameWidth'], d['frameHeight']
+    row = d.get('animations', {}).get('idle', {}).get('row', 0)
+    return np.asarray(im.crop((0, row * fh, fw, (row + 1) * fh)))
+
+
+def content_height(fr: np.ndarray) -> int:
+    ys = np.nonzero(fr[..., 3].max(axis=1) > 0)[0]
+    return int(ys[-1] - ys[0] + 1) if len(ys) else fr.shape[0]
 
 
 def main():
-    m = json.loads(MANIFEST.read_text())
-    out = {}
-    for uid in IDS:
-        d = m['units'].get(uid)
-        if not d:
-            continue
-        row = d.get('animations', {}).get('idle', {}).get('row', 0)
-        out[uid] = content_height(ROOT / 'public/sprites' / d['file'], d['frameWidth'], d['frameHeight'], row)
-    lines = [f"  {k}: {v}," for k, v in out.items()]
+    m = json.loads(MANIFEST.read_text())['units']
+    frames = {u: idle_frame(m[u]) for u in IDS if u in m}
+    height = {u: content_height(f) for u, f in frames.items()}
+    hk = {u: TARGET_HEIGHT / h for u, h in height.items()}
+    eye_after = [EYE[u] * hk[u] for u in frames if u in EYE]
+    target = statistics.median(eye_after)
+    norm = {}
+    for u in frames:
+        k = target / EYE[u] if u in EYE else hk[u]
+        norm[u] = round(min(max(k, hk[u] * CLAMP[0]), hk[u] * CLAMP[1]), 3)
+    lines = [f"  {k}: {v}," for k, v in norm.items()]
     OUT.write_text(
         "/**\n"
-        " * 英雄の身長（シートの待機1コマ目の、足から頭までの絵の高さ・元絵のピクセル）。\n"
-        " * tools/sprites/measure_heights.py が書き出す。手で直さない。DECISIONS 277。\n"
+        " * 英雄ごとの表示倍率の補正（顔の大きさ＝両目の間隔をそろえる）。\n"
+        " * tools/sprites/measure_heights.py が書き出す。手で直さない。DECISIONS 277・281。\n"
         " */\n"
-        "export const UNIT_CONTENT_HEIGHT: Record<string, number> = {\n" + "\n".join(lines) + "\n};\n"
+        "export const UNIT_SCALE_NORM: Record<string, number> = {\n" + "\n".join(lines) + "\n};\n"
     )
-    print(f'{len(out)} heroes ->', OUT.relative_to(ROOT))
+    print(f'{len(norm)} heroes ->', OUT.relative_to(ROOT), f'(目の間隔の目標 {target:.1f}px)')
+    if '--sheet' in sys.argv:
+        sheet(frames, norm, Path(sys.argv[sys.argv.index('--sheet') + 1]))
+    if '--faces' in sys.argv:
+        faces(frames, norm, Path(sys.argv[sys.argv.index('--faces') + 1]))
+
+
+def faces(frames, norm, path: Path):
+    """確かめ用：補正後の倍率で、全員の顔のあたりだけを同じ大きさの枠で並べた絵。"""
+    S, cw, ch = 4, 200, 144
+    ids = list(frames)
+    out = Image.new('RGBA', (9 * cw, -(-len(ids) // 9) * (ch + 14)), (40, 34, 52, 255))
+    dr = ImageDraw.Draw(out)
+    for i, u in enumerate(ids):
+        im = Image.fromarray(frames[u])
+        im = im.crop(im.getbbox())
+        k = norm[u] * S
+        im = im.resize((round(im.width * k), round(im.height * k)), Image.NEAREST)
+        y0 = int(im.height * 0.10)
+        c = im.crop((im.width // 2 - cw // 2, y0, im.width // 2 + cw // 2, y0 + ch))
+        x, y = (i % 9) * cw, (i // 9) * (ch + 14)
+        out.alpha_composite(c, (x, y))
+        dr.text((x + 2, y + ch + 1), f"{u[:16]} {EYE.get(u, '-')}", fill=(255, 255, 255, 255))
+    out.save(path)
+
+
+def sheet(frames, norm, path: Path):
+    """確かめ用：全員を補正後の倍率で並べた絵（顔の大きさがそろっているか見る）。"""
+    S = 3
+    cells = []
+    for u, f in frames.items():
+        im = Image.fromarray(f)
+        bb = im.getbbox()
+        im = im.crop(bb)
+        k = norm[u] * S
+        cells.append((u, im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.NEAREST)))
+    cw = max(c.width for _, c in cells) + 8
+    ch = max(c.height for _, c in cells) + 18
+    cols = 11
+    out = Image.new('RGBA', (cols * cw, -(-len(cells) // cols) * ch), (40, 34, 52, 255))
+    dr = ImageDraw.Draw(out)
+    for i, (u, c) in enumerate(cells):
+        x, y = (i % cols) * cw, (i // cols) * ch
+        out.alpha_composite(c, (x + (cw - c.width) // 2, y + ch - 16 - c.height))
+        dr.text((x + 2, y + ch - 14), u[:14], fill=(255, 255, 255, 255))
+    out.save(path)
 
 
 if __name__ == '__main__':

@@ -1828,13 +1828,14 @@ export class BattleScene extends Phaser.Scene {
 
   /** 戦闘の出来事を受け取る。使い魔の射撃があれば、そこから先は見せ場として1発ずつ順に出す（ターン制のみ） */
   private feedEvents(events: BattleEvent[]) {
-    const isShot = (e: BattleEvent) => (e.type === 'turret' && e.state === 'shot' && e.tx !== undefined && e.ty !== undefined) || this.isStormPulse(e);
+    const isShot = (e: BattleEvent) => (e.type === 'turret' && e.state === 'shot' && e.tx !== undefined && e.ty !== undefined) || this.isStormPulse(e) || e.type === 'turnEffect';
     const k = this.battle.realtime ? -1 : events.findIndex(isShot);
     if (k < 0) return this.handleEvents(events);
     this.handleEvents(events.slice(0, k));
     const segs: BattleEvent[][] = [];
     for (const e of events.slice(k)) {
-      if (isShot(e) || !segs.length) segs.push([e]);
+      // 「〜の番」の知らせは、ターン始めの効果を全部見せ終えてから
+      if (isShot(e) || e.type === 'turnStart' || !segs.length) segs.push([e]);
       else segs[segs.length - 1].push(e);
     }
     this.turretShow = segs;
@@ -1851,6 +1852,7 @@ export class BattleScene extends Phaser.Scene {
     }
     const shot = seg[0];
     if (this.isStormPulse(shot)) return this.playStormShow(seg);
+    if (shot.type === 'turnEffect') return this.playTurnEffect(shot, seg.slice(1));
     if (shot.type !== 'turret' || shot.tx === undefined || shot.ty === undefined) {
       this.handleEvents(seg);
       return this.playTurretShot();
@@ -1931,6 +1933,62 @@ export class BattleScene extends Phaser.Scene {
         });
       });
     });
+  }
+
+  /**
+   * ターンの始めに働く効果の見せ場（ターン制のみ。DECISIONS 282）。どの効果も同じ決まりで見せる：
+   * 1) 効果が起きる場所へカメラが寄る 2) 効果の名前を出す 3) 効果の色の光 4) 数字（ダメージ・回復）や状態 → 少し待って次へ。
+   * 使い魔の射撃・雷雲の雷も、同じ順番（寄る → 名前 → 演出 → 数字）の特別版。
+   */
+  private playTurnEffect(e: Extract<BattleEvent, { type: 'turnEffect' }>, rest: BattleEvent[]) {
+    const k = 1 / Math.max(1, this.battle.atb ? this.atbSpeed * 0.75 : 1);
+    const { text, color } = this.turnEffectLabel(e);
+    this.focus = { x: e.x, y: e.y, until: this.time.now + 60_000 };
+    // カメラが着いてから名前を出す（大きめの文字）
+    this.time.delayedCall(220 * k, () => this.popup({ x: e.x, y: e.y - 30, text, color, big: true }));
+    this.time.delayedCall(600 * k, () => {
+      // 効果の色の光：足もとから広がる輪と、立ちのぼる光
+      const ring = this.add.circle(e.x, e.y + 14, 14, color, 0).setStrokeStyle(3, color, 0.9).setDepth(60).setBlendMode(blend.glow);
+      this.tweens.add({ targets: ring, scale: 2.6, alpha: 0, duration: 520, ease: 'Quad.easeOut', onComplete: () => ring.destroy() });
+      const glow = this.add.rectangle(e.x, e.y, 30, 50, color, 0.4).setDepth(60).setBlendMode(blend.glow);
+      this.tweens.add({ targets: glow, y: e.y - 24, scaleX: 0.3, alpha: 0, duration: 560, ease: 'Quad.easeIn', onComplete: () => glow.destroy() });
+      const hurt = e.kind === 'poison' || e.kind === 'fireZone' || e.kind === 'frostZone';
+      if (hurt) this.shake(2, 90);
+      if (e.kind === 'rally') audio.buff();
+      else if (!hurt && e.kind !== 'keg') audio.heal();
+      // 4) その効果の出来事（数字・状態・爆発など）
+      this.handleEvents(rest);
+      this.time.delayedCall((e.kind === 'keg' ? 700 : 520) * k, () => this.playTurretShot());
+    });
+  }
+
+  /** ターンの始めの効果の名前と色 */
+  private turnEffectLabel(e: Extract<BattleEvent, { type: 'turnEffect' }>): { text: string; color: number } {
+    const src = this.battle.tanks[e.sourceId];
+    const def = src ? this.battle.defOf(src) : undefined;
+    switch (e.kind) {
+      case 'keg':
+        return { text: `${def ? weaponLabel(def, 'powder_keg', WEAPONS.powder_keg.name) : WEAPONS.powder_keg.name}が爆発！`, color: 0xff9050 };
+      case 'sanctuary':
+        return { text: `${def ? weaponLabel(def, 'sanctuary', WEAPONS.sanctuary.name) : WEAPONS.sanctuary.name}の癒し`, color: 0xfff0b0 };
+      case 'healZone':
+        return { text: '癒しの場', color: 0xffb0d8 };
+      case 'fireZone':
+        return { text: '火の海', color: 0xff7040 };
+      case 'frostZone':
+        return { text: '吹雪', color: 0xa8e0ff };
+      case 'poison':
+        return { text: '毒', color: 0xb070ff };
+      case 'bloom':
+        return { text: '花の再生', color: 0xff9fd0 };
+      case 'regen': {
+        // 生まれ持った特性なら特性の名前（祈り・契約の加護 など）、祝福で付いたものなら祝福の名前
+        const base = src ? TANKS[src.defId] : undefined;
+        return { text: base?.regen ? base.trait.name : '癒しの祝福', color: 0x9af0a0 };
+      }
+      case 'rally':
+        return { text: `${src ? (TANKS[src.defId]?.trait.name ?? '号令') : '号令'}！`, color: 0xffd060 };
+    }
   }
 
   /** 雷雲の雷（毎ターンの始めに敵2体へ落ちる）の出来事か */

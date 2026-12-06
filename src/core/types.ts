@@ -200,6 +200,9 @@ export interface RecordedCommand {
 export type Phase = 'aiming' | 'flight' | 'settling' | 'live' | 'charging' | 'over';
 export type BattleResult = 'victory' | 'defeat';
 
+/** ターンの始めに働く効果の種類（DECISIONS 282） */
+export type TurnEffectKind = 'keg' | 'sanctuary' | 'healZone' | 'fireZone' | 'frostZone' | 'poison' | 'bloom' | 'regen' | 'rally';
+
 export type BattleEvent =
   | { type: 'turnStart'; tick: number; unitId: number; wind: number; turn: number }
   | {
@@ -232,6 +235,12 @@ export type BattleEvent =
     }
   | { type: 'projectileLost'; tick: number; projId: number; x: number; y: number }
   /** 爆薬樽：置いた（placed）／爆発した（blown） */
+  /**
+   * ターンの始めに働く効果の合図（DECISIONS 282）。この後に続く出来事（ダメージ・回復など）が、その効果の結果。
+   * 画面ではこれを区切りに、1つずつ「寄る → 名前 → 演出 → 数字」の順に見せる（ターン制のみ）。
+   * unitId は効果を受ける者（樽・聖域・号令は使った本人）、sourceId は効果を出した者。
+   */
+  | { type: 'turnEffect'; tick: number; kind: TurnEffectKind; unitId: number; sourceId: number; x: number; y: number }
   | { type: 'keg'; tick: number; id: number; x: number; y: number; ownerId: number; state: 'placed' | 'blown' }
   /** からくり砲台（DECISIONS 195）：置いた／撃った（tx,ty＝狙った所）／爆風を受けた（hp＝残り）／消えた */
   | { type: 'turret'; tick: number; id: number; ownerId: number; x: number; y: number; state: 'placed' | 'shot' | 'hit' | 'gone' | 'tuned'; tx?: number; ty?: number; hp?: number; maxHp?: number; kind?: 'cannon' | 'soldier' | 'knight' }

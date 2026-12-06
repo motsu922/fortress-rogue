@@ -38,6 +38,7 @@ import type {
   Phase,
   RecordedCommand,
   TankState,
+  TurnEffectKind,
 } from './types';
 
 const MIN_SETTLE_TICKS = Math.round(0.45 / FIXED_DT);
@@ -1687,6 +1688,7 @@ export class Battle {
         this.resolveImpact(kp, { kind: 'tank', x: pt.x, y: pt.y, tankId: o.id });
       });
     } else if (f.kind === 'sanctuary') {
+      this.turnEffect('sanctuary', owner, owner.id, f.x, f.y - 20);
       for (const a of this.tanks) if (a.alive && a.team === owner.team && this.inSanctuary(a)) this.healUnit(a, owner, 110);
       this.emit({ type: 'field', tick: this.tick, id: f.id, ownerId: owner.id, kind: f.kind, x: f.x, y: f.y, radius: f.radius, turns: f.turnsLeft, state: 'pulse' });
     }
@@ -2405,6 +2407,7 @@ export class Battle {
       if (mine.length) {
         this.kegs = this.kegs.filter((k) => k.ownerId !== t.id);
         for (const k of mine) {
+          this.turnEffect('keg', t, t.id, k.x, k.y - 8);
           this.emit({ type: 'keg', tick: this.tick, id: k.id, x: k.x, y: k.y, ownerId: k.ownerId, state: 'blown' });
           const kp: Projectile = { id: -k.id, ownerId: k.ownerId, weaponId: 'powder_keg', generation: 1, x: k.x, y: k.y - 4, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: k.blast, alive: false };
           this.resolveImpact(kp, { kind: 'terrain', x: k.x, y: k.y - 4, prevX: k.x, prevY: k.y - 5 });
@@ -2438,6 +2441,7 @@ export class Battle {
         if (Math.hypot(t.x - z.x, t.y - 8 - z.y) > z.radius) continue;
         if (z.kind === 'heal') {
           if (t.team === z.team) {
+            this.turnEffect('healZone', t, z.ownerId);
             this.healUnit(t, this.tanks[z.ownerId] ?? t, z.amount);
             // 守りの羽（次に受けるダメージ -30%）
             if (!t.ward || t.ward > 0.7) {
@@ -2448,6 +2452,7 @@ export class Battle {
           continue;
         }
         if (t.team === z.team) continue;
+        this.turnEffect(z.kind === 'frost' ? 'frostZone' : 'fireZone', t, z.ownerId);
         // 火・吹雪：ダメージ（場ではHP1未満にならない）。吹雪は歩ける距離が半分
         const amount = Math.min(Math.round(z.amount * Math.min(1, this.defOf(t).armor)), t.hp - 1);
         if (amount > 0) {
@@ -2467,6 +2472,7 @@ export class Battle {
     if (t.poison) {
       const amount = Math.min(Math.round(t.poison.damage * Math.min(1, this.defOf(t).armor)), t.hp - 1);
       if (amount > 0) {
+        this.turnEffect('poison', t, t.poison.sourceId);
         t.hp -= amount;
         t.stats.damageTaken += amount;
         const src = this.tanks[t.poison.sourceId];
@@ -2479,6 +2485,7 @@ export class Battle {
     if (t.regenBuff) {
       const amount = Math.min(t.maxHp - t.hp, Math.round(t.maxHp * t.regenBuff.pct));
       if (amount > 0) {
+        this.turnEffect('bloom', t, t.id);
         t.hp += amount;
         this.emit({ type: 'heal', tick: this.tick, unitId: t.id, sourceId: t.id, amount, hpAfter: t.hp, x: t.x, y: t.y });
       }
@@ -2488,15 +2495,21 @@ export class Battle {
     const def = this.defOf(t);
     if (def.regen && t.hp < t.maxHp) {
       const amount = Math.min(t.maxHp - t.hp, Math.round(t.maxHp * def.regen));
+      this.turnEffect('regen', t, t.id);
       t.hp += amount;
       this.emit({ type: 'heal', tick: this.tick, unitId: t.id, sourceId: t.id, amount, hpAfter: t.hp, x: t.x, y: t.y });
     }
     if (def.rallyAura) {
-      for (const o of this.tanks) {
-        if (!o.alive || o.team !== t.team || o.id === t.id) continue;
-        if (Math.abs(o.x - t.x) <= def.rallyAura.radius && Math.abs(o.y - t.y) <= def.rallyAura.radius) this.giveBuff(o, t, def.rallyAura.attack, 1);
-      }
+      const r = def.rallyAura.radius;
+      const near = this.tanks.filter((o) => o.alive && o.team === t.team && o.id !== t.id && Math.abs(o.x - t.x) <= r && Math.abs(o.y - t.y) <= r);
+      if (near.length) this.turnEffect('rally', t, t.id);
+      for (const o of near) this.giveBuff(o, t, def.rallyAura.attack, 1);
     }
+  }
+
+  /** ターンの始めに働く効果の合図を出す（この後に、その効果の出来事が続く）。DECISIONS 282 */
+  private turnEffect(kind: TurnEffectKind, unit: TankState, sourceId: number, x = unit.x, y = unit.y - 20): void {
+    this.emit({ type: 'turnEffect', tick: this.tick, kind, unitId: unit.id, sourceId, x, y });
   }
 
   private emit(e: BattleEvent): void {
