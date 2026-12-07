@@ -82,8 +82,9 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
     if (h) return h;
   }
   // 1c) 刺して離れる（ピコ）：もう刺せない（スタミナ切れ）か、弱って囲まれているなら、フックで敵から離れる
+  // 跳び掛かったあとはフックで逃げず、下の「隠れ身で身を守る」に任せる（フックで離れると対戦で負け越していた。DECISIONS 298）
   if (def.hookStrike) {
-    const spentNow = melee ? !stabOk : pounced;
+    const spentNow = melee ? !stabOk : false;
     const crowded = foes.filter((o) => Math.hypot(o.x - me.x, o.y - me.y) < 80).length;
     if (spentNow || (crowded >= 2 && me.hp < me.maxHp * 0.5)) {
       const r = planHookRetreat(b, me, foes);

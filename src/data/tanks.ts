@@ -109,6 +109,8 @@ export interface TankDef {
     | { kind: 'mark'; bonus: number };
   /** HPがこの割合以下の敵を背後から刺すと一撃で倒す（ボス以外） */
   assassinate?: number;
+  /** 跳び掛かりを背中から当てたときの倍率（stabEffect が backstab 以外でも効く。DECISIONS 298） */
+  backstab?: number;
   /** HPが半分以下の仲間を回復すると、回復量がこの倍率 */
   lowHpHealMult?: number;
   /** 回復した仲間に再生を付ける（turns 回の手番の始めに最大HPの pct） */
@@ -961,8 +963,8 @@ const LIMITED: TankDef[] = [
     weaponNames: { stab: '猫跳び', swap_blade: '猫だまし', ambush: '猫隠れ' } }),
   limited('phantom', { id: 'shadow_assassin', rarity: 'SSR', name: 'シェイド', epithet: '影走りの暗殺者', nameEn: 'SHADE', role: '近接・暗殺',
     description: '名も顔も捨てた暗殺者。毒を塗った刃で刺し、影に分身を残して攻撃をかわし、弱った敵を背後から一撃で仕留める。',
-    maxHp: 1300, firepower: 1.5, weapons: ['stab', 'snare', 'decoy'], assassinate: 0.5, stabEffect: { kind: 'poison', turns: 3, damage: 100 },
-    trait: { name: '暗殺', text: '跳び掛かり（1手番に1回の一撃）が当たった敵に毒・HPが5割以下の敵に背中から跳び掛かると一撃で倒す（ボス以外）・跳び掛かって離れる' },
+    maxHp: 1300, firepower: 1.5, weapons: ['stab', 'snare', 'decoy'], assassinate: 0.5, backstab: 2, stabEffect: { kind: 'poison', turns: 3, damage: 100 },
+    trait: { name: '暗殺', text: '跳び掛かり（1手番に1回の一撃）が当たった敵に毒・背中から当てると2倍・HPが5割以下の敵に背中から跳び掛かると一撃で倒す（ボス以外）・跳び掛かって離れる' },
     weaponNames: { stab: '影刺し', snare: '影縫い', decoy: '影分身' } }),
   limited('phantom', { id: 'hood_sword', rarity: 'SSR', name: 'ルージュ', epithet: '紅頭巾の剣士', nameEn: 'ROUGE', role: '近接・連斬',
     description: '赤い頭巾の少女剣士。重い一太刀で敵を吹き飛ばす。通り道の敵をまとめて斬り抜ける。',

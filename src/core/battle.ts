@@ -914,7 +914,7 @@ export class Battle {
         const behind = !!w.melee.backstab && o.facing === t.facing && (o.x - t.x) * t.facing >= 0;
         if (behind) backstabs++;
         const fx = def.stabEffect;
-        const backMult = fx?.kind === 'backstab' ? fx.mult : w.melee.backstab ?? 1;
+        const backMult = fx?.kind === 'backstab' ? fx.mult : def.backstab ?? w.melee.backstab ?? 1;
         {
           if (this.dodgeByDecoy(t, o)) {
             hits++;
@@ -1011,7 +1011,7 @@ export class Battle {
       const pounce = !!w.leap!.once;
       const behind = pounce && o.facing === t.facing && (o.x - t.x) * t.facing >= 0;
       const fx = pounce ? def.stabEffect : undefined;
-      const backMult = behind ? (fx?.kind === 'backstab' ? fx.mult : w.leap!.backstab ?? 1) : 1;
+      const backMult = behind ? (fx?.kind === 'backstab' ? fx.mult : def.backstab ?? w.leap!.backstab ?? 1) : 1;
       const strike = pounce && t.hookStrikeReady ? def.hookStrike ?? 1 : 1;
       let damage = Math.max(1, Math.round((w.leap!.damage ?? 0) * backMult * strike * this.firepowerOf(t) * od.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id) * this.markMult(t, o) * this.incomingMult(t, o)));
       // 暗殺：弱った敵を背後から一撃
