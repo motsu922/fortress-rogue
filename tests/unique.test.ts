@@ -246,6 +246,12 @@ describe('キャラ固有スキル', () => {
     expect(ally.hp).toBe(300 + Math.round(WEAPONS.repair.warhead.heal!.amount * 1.15));
   });
 
+  it('エルド：祈りの鐘はエルドだけ攻撃 1.2倍・早める量 20（ほかのキャラの鼓舞の歌は 1.3倍のまま。DECISIONS 293）', () => {
+    const b = new Battle(setup(['twilight_priest', 'time_alchemist'], ['orc_warrior']));
+    expect(b.unitW[0].rally?.warhead.buff).toMatchObject({ attack: 1.2, haste: 20 });
+    expect(b.unitW[1].rally?.warhead.buff?.attack ?? WEAPONS.rally.warhead.buff!.attack).toBe(1.3);
+  });
+
   it('フローラ：眠りの花粉で敵は次の手番を飛ばす（攻撃で起きる）／回復した仲間に花の再生', () => {
     const b = new Battle(setup(['flower_fairy', 'storm'], ['orc_warrior', 'orc_warrior']));
     const [me, ally, foe, foe2] = b.tanks;

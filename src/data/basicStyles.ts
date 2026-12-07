@@ -131,10 +131,17 @@ function scaleDamage(w: WeaponDef, f: number): WeaponDef {
  * 固有スキルは、そのキャラの他の攻撃わざ（型の付いた通常攻撃を含む）より合計の威力が低くならないよう引き上げる（DECISIONS 239）。
  * 威力の無い固有スキル（回復・構え・場・召喚など）はそのまま
  */
-export function styledWeapons(def: Pick<TankDef, 'id' | 'weapons' | 'signature'>, evo: Partial<Record<WeaponId, WeaponDef>>, base: Record<WeaponId, WeaponDef>): Partial<Record<WeaponId, WeaponDef>> {
+export function styledWeapons(def: Pick<TankDef, 'id' | 'weapons' | 'signature' | 'buffTweak'>, evo: Partial<Record<WeaponId, WeaponDef>>, base: Record<WeaponId, WeaponDef>): Partial<Record<WeaponId, WeaponDef>> {
   const s = basicStyleOf(def.id);
   const out = { ...evo };
   if (s) for (const wid of BASIC_WEAPON_IDS) if (def.weapons.includes(wid)) out[wid] = styleWeapon(evo[wid] ?? base[wid], s);
+  // 強化わざのキャラごとの調整（例：エルドの祈りの鐘は攻撃 1.2倍・早める量 20。DECISIONS 293）
+  const bt = def.buffTweak;
+  if (bt) for (const wid of def.weapons) {
+    const w = out[wid] ?? base[wid];
+    const b = w.warhead.buff;
+    if (b) out[wid] = { ...w, warhead: { ...w.warhead, buff: { ...b, attack: bt.attack ?? b.attack, haste: bt.haste ?? b.haste } } };
+  }
   const sig = signatureOf(def);
   const sw = out[sig] ?? base[sig];
   const mine = totalDamage(sw);

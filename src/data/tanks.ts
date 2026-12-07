@@ -189,6 +189,8 @@ export interface TankDef {
   intercept?: number;
   /** 固有スキル（わざID。既定は最後のわざ） */
   signature?: WeaponId;
+  /** 強化わざ（鼓舞の歌など warhead.buff を持つわざ）の倍率・早める量を、このキャラだけ変える（DECISIONS 293） */
+  buffTweak?: { attack?: number; haste?: number };
   /** 開幕の使い魔：戦闘の始めに、このわざの使い魔を自分の前に置いた状態で始まる（DECISIONS 289） */
   openingFamiliar?: WeaponId;
   /** 守護：radius 内の味方（自分以外）が受けるダメージを mult 倍 */
@@ -905,7 +907,7 @@ const LIMITED: TankDef[] = [
   // ── 弓使い ──
   limited('storm', { id: 'elf_archer', rarity: 'SR', name: 'リーフェ', epithet: '森の射手', nameEn: 'LIEFE', role: '精密射撃',
     description: '風の声を聴く森の少女。のんびり屋だが矢は外さない。矢は風に流されない。',
-    windScale: 0, firepower: 0.95, weapons: ['normal', 'wind_arrow', 'split'], trait: { name: '風読み', text: '矢が風の影響を受けない・頭に当てると一撃必殺（ボス以外）' },
+    windScale: 0.4, firepower: 1.0, weapons: ['normal', 'wind_arrow', 'split'], trait: { name: '風読み', text: '矢が風の影響をあまり受けない（4割）・頭に当てると一撃必殺（ボス以外）' },
     weaponNames: { normal: '矢', wind_arrow: '疾風の矢', split: '木の葉の矢雨' } }),
   limited('storm', { id: 'shadow_hunter', rarity: 'SR', name: 'ノクト', epithet: '影弓の狩人', nameEn: 'NOCT', role: '精密射撃・スロウ',
     description: '夜にだけ狩りをする寡黙な狩人。影縫いの矢で獲物の足を縫い止める。',
@@ -973,8 +975,8 @@ const LIMITED: TankDef[] = [
     maxHp: 1050, firepower: 1.05, weapons: ['normal', 'sakura_bless', 'sakura_field'], weaponNames: { normal: '桜弾', sakura_bless: '桜吹雪の祝福', sakura_field: '桜の結界' } }),
   limited('medic', { id: 'twilight_priest', rarity: 'SR', name: 'エルド', epithet: '黄昏の司祭', nameEn: 'ELD', role: '回復・鼓舞',
     description: '老いた司祭。傷の深い者ほど手厚く癒やす（HPが半分以下の仲間への回復が1.5倍）。',
-    weapons: ['life_drain', 'repair', 'rally'], lowHpHealMult: 1.15, delayMult: 1.2,
-    trait: { name: '黄昏の祈り', text: 'HPが半分以下の仲間を回復すると、回復量が1.15倍' },
+    weapons: ['life_drain', 'repair', 'rally'], lowHpHealMult: 1.15, delayMult: 1.0, buffTweak: { attack: 1.2, haste: 20 },
+    trait: { name: '黄昏の祈り', text: 'HPが半分以下の仲間を回復すると、回復量が1.15倍・祈りの鐘は攻撃 1.2倍（手番を早める量も控えめ）' },
     weaponNames: { life_drain: '黄昏の吸命', repair: '黄昏の癒し', rally: '祈りの鐘' } }),
   limited('medic', { id: 'flower_fairy', rarity: 'SSR', name: 'フローラ', epithet: '花舞の妖精姫', nameEn: 'FLORA', role: '回復・眠り',
     description: '花畑の妖精の姫。眠りの花粉でいたずらもする。癒した仲間には花の再生が続く。',
