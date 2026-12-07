@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { TANKS } from '../src/data/tanks';
+import { GACHA } from '../src/data/gacha';
 
 /** ゲーム内の論理座標(1280x720)を画面座標に変換してクリック */
 async function tapLogical(page: Page, x: number, y: number) {
@@ -178,7 +179,7 @@ test('ガチャ：英雄召喚の10連で仲間が増え、ダイヤが減り、
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'e2e/screenshots/gacha-result.png' });
   const s = await saveData(page);
-  expect(s.gems).toBe(600);
+  expect(s.gems).toBe(GACHA.freePulls ? 1500 : 600); // テスト用の無料召喚ならダイヤは減らない（DECISIONS 304）
   expect(s.totalPulls).toBe(10);
   expect(s.units).toHaveLength(13); // はじめの3人 + 10連（召喚は英雄だけ。装備は敵のドロップ）
   // OK（表示直後のフレームでは反応しないことがあるため、閉じるまで再タップ）
@@ -1410,7 +1411,7 @@ test('はじめての案内：1-5 の後にストーリー画面で召喚の案�
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Summon'));
   const g = await saveData(page);
   expect(g.tutorial.gacha).toBe(2);
-  expect(g.gems).toBe(1500);
+  expect(g.gems).toBe(GACHA.freePulls ? 1600 : 1500);
 });
 
 test('はじめての案内：1-1 の戦闘（セミリアルタイム）で操作の説明が出て、ゲージ・わざ・発射ボタンを指す', async ({ page }) => {
