@@ -18,6 +18,8 @@ export const GACHA = {
   startCoins: 500,
   /** お試し：すべてのキャラクター（ガチャ限定も）を初めから使える（調整中の確認用。false でガチャで集める遊び方に戻る） */
   unlockAllHeroes: false,
+  /** テスト用：召喚をダイヤなしで何回でも引ける（ダイヤは減らない。公開前に false。npm run release:check で分かる）。DECISIONS 304 */
+  freePulls: true,
   /** 目玉（ピックアップ）：SSR が出たとき、この割合で目玉の3体のどれかになる（DECISIONS 168） */
   featuredShare: 0.5,
 };

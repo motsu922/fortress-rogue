@@ -9,6 +9,8 @@
 npm run release:check
 ```
 
+テスト用の設定（公開前に戻す）：`src/data/gacha.ts` の `freePulls`（召喚が無料。今は true）と `unlockAllHeroes`（全キャラ解放）を false にする。どちらも上のチェックで分かる。
+
 ---
 
 ## 0. 済んでいること（リポジトリの中）

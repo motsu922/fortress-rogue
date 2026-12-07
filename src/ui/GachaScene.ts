@@ -15,7 +15,7 @@ import type { PilotId } from '../data/pilots';
 import { TANKS, weaponLabel } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
 import { Effects } from '../effects/effects';
-import { pull } from '../meta/gacha';
+import { pull, pullCost } from '../meta/gacha';
 import type { PullResult } from '../meta/gacha';
 import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
@@ -155,7 +155,7 @@ export class GachaScene extends Phaser.Scene {
       w: 300,
       h: 80,
       label: '1回 引く',
-      sub: `ダイヤ ${GACHA.costSingle}`,
+      sub: GACHA.freePulls ? '無料（テスト）' : `ダイヤ ${GACHA.costSingle}`,
       size: 26,
       accent,
       onPress: () => this.doPull(1),
@@ -164,16 +164,16 @@ export class GachaScene extends Phaser.Scene {
       w: 300,
       h: 80,
       label: '10連 引く',
-      sub: `ダイヤ ${GACHA.costTen}・SR以上1枠確定`,
+      sub: GACHA.freePulls ? '無料（テスト）・SR以上1枠確定' : `ダイヤ ${GACHA.costTen}・SR以上1枠確定`,
       size: 26,
       accent: COLORS.yellow,
       fill: 0x5a4018,
       onPress: () => this.doPull(10),
     });
-    one.setEnabled(save.gems >= GACHA.costSingle).setName('pull-1');
-    ten.setEnabled(save.gems >= GACHA.costTen).setName('pull-10');
+    one.setEnabled(save.gems >= pullCost(1)).setName('pull-1');
+    ten.setEnabled(save.gems >= pullCost(10)).setName('pull-10');
     u.add([one, ten]);
-    if (save.gems >= GACHA.costTen) {
+    if (save.gems >= pullCost(10)) {
       // 10連ボタンをゆっくり光らせる
       const halo = this.add.graphics();
       halo.lineStyle(6, COLORS.yellow, 0.5);
@@ -181,7 +181,7 @@ export class GachaScene extends Phaser.Scene {
       u.addAt(halo, u.getIndex(ten));
       this.tweens.add({ targets: halo, alpha: 0.1, duration: 900, yoyo: true, repeat: -1 });
     }
-    if (save.gems < GACHA.costSingle) u.add(textJP(this, 640, 700, 'ダイヤが足りません。遠征を踏破すると多く手に入ります。', 16, COLORS.red).setOrigin(0.5, 0));
+    if (save.gems < pullCost(1)) u.add(textJP(this, 640, 700, 'ダイヤが足りません。遠征を踏破すると多く手に入ります。', 16, COLORS.red).setOrigin(0.5, 0));
     u.add(new NeonButton(this, 120, 652, { w: 190, h: 62, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.leave() }));
     u.add(
       new NeonButton(this, 1160, 652, {

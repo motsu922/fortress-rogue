@@ -42,8 +42,14 @@ function rollRarity(rng: Rng, minSR: boolean): Rarity {
  * ガチャを引く（所持データを更新する）。乱数は注入するため決定論的にテスト可能。
  * @returns 結果。ダイヤ不足なら null
  */
+/** 召喚1回・10連のダイヤ（テスト用の無料召喚なら 0。DECISIONS 304） */
+export function pullCost(count: 1 | 10): number {
+  if (GACHA.freePulls) return 0;
+  return count === 10 ? GACHA.costTen : GACHA.costSingle * count;
+}
+
 export function pull(save: SaveData, banner: BannerId, count: 1 | 10, rng: Rng): PullResult[] | null {
-  const cost = count === 10 ? GACHA.costTen : GACHA.costSingle * count;
+  const cost = pullCost(count);
   if (save.gems < cost) return null;
   save.gems -= cost;
   settlePaidGems(save);

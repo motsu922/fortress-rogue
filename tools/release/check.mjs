@@ -29,6 +29,7 @@ check(!mon.includes('ca-app-pub-3940256099942544'), '広告ユニットIDが本�
 check(!plist.includes('ca-app-pub-3940256099942544'), 'AdMob アプリIDが本物', 'Info.plist の GADApplicationIdentifier が Google のテスト用のまま');
 check(plist.includes('NSUserTrackingUsageDescription'), 'トラッキングの説明文あり', 'Info.plist に NSUserTrackingUsageDescription が無い');
 check(/unlockAllHeroes:\s*false/.test(gacha), '全キャラ解放のお試しは OFF', 'data/gacha.ts の unlockAllHeroes が true');
+check(/freePulls:\s*false/.test(gacha), 'テスト用の無料召喚は OFF', 'data/gacha.ts の freePulls が true（召喚が無料のまま）');
 const opBlock = legal.slice(legal.indexOf('export const OPERATOR'), legal.indexOf('} as const;'));
 const left = [...new Set(opBlock.match(/'[^']*【[^】]*】[^']*'/g)?.flatMap((q) => q.match(/【[^】]*】/g) ?? []) ?? [])];
 check(left.length === 0, '運営者の情報は記入済み', `src/data/legal.ts の OPERATOR に未記入：${left.join(' / ')}`);

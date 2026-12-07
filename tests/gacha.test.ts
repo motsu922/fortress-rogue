@@ -29,6 +29,8 @@ describe('gacha', () => {
   });
 
   it('charges diamonds (not gold) and refuses when short', () => {
+    const free = GACHA.freePulls;
+    GACHA.freePulls = false;
     const s = newSave();
     s.gems = 150;
     s.coins = 99999;
@@ -38,6 +40,18 @@ describe('gacha', () => {
     expect(r).toHaveLength(1);
     expect(s.gems).toBe(150 - GACHA.costSingle + r[0].refund);
     expect(s.coins).toBe(99999);
+    GACHA.freePulls = free;
+  });
+
+  it('テスト用の無料召喚（freePulls）：ダイヤが0でも何回でも引け、ダイヤは減らない（DECISIONS 304）', () => {
+    const free = GACHA.freePulls;
+    GACHA.freePulls = true;
+    const s = newSave();
+    s.gems = 0;
+    for (let i = 0; i < 5; i++) expect(pull(s, 'tank', 10, new Rng(i))).toHaveLength(10);
+    expect(s.gems).toBe(0);
+    expect(s.totalPulls).toBe(50);
+    GACHA.freePulls = free;
   });
 
   it('通貨を分ける前のデータ：持っていた金貨はダイヤへ、金貨は初期の分', () => {
