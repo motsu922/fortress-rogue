@@ -28,6 +28,8 @@ export const CODEX_MILESTONES: Record<CodexKind, readonly CodexMilestone[]> = {
   gear: [
     { need: 4, reward: { gems: 50, stone: 10 } },
     { need: 8, reward: { gems: 100, stone: 20 } },
+    { need: 12, reward: { gems: 150, stone: 30 } },
+    { need: 16, reward: { gems: 200, gem: 3 } },
     { need: 'all', reward: { gems: 300, gem: 5 } },
   ],
   /** 魔物は「1体でも倒した」種類の数 */

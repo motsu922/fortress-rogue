@@ -2,12 +2,12 @@
  * 装備品の個体（1つずつ数値が違う）。主効果は幅の中のどこか（q：0〜1）、追加効果はランダムで0〜2個。
  * 乱数は注入（ガチャと同じ Rng）。戦闘には効果を PilotMods にして渡す（UnitSetup.gearMods）。
  */
-import { GEAR_KEY, GEAR_MAIN, GEAR_SELL, GEAR_STAT_COUNT, GEAR_STAT_KEYS, GEAR_STAT_LABEL, GEAR_STAT_RANGE, GEAR_SUB, GEAR_SUB_COUNT, GEAR_SUB_WEIGHT } from '../data/gear';
+import { GEAR_KEY, GEAR_MAIN, GEAR_SELL, GEAR_SLOT_STAT, GEAR_STAT_COUNT, GEAR_STAT_KEYS, GEAR_STAT_LABEL, GEAR_STAT_RANGE, GEAR_SUB, GEAR_SUB_COUNT, GEAR_SUB_WEIGHT } from '../data/gear';
 import type { GearKey, GearStatKey } from '../data/gear';
 import { Rng, hashSeed } from '../core/rng';
 import { GEAR_ENHANCE } from '../data/materials';
 import { PILOTS } from '../data/pilots';
-import type { PilotId, PilotMods } from '../data/pilots';
+import type { GearSlot, PilotId, PilotMods } from '../data/pilots';
 import type { Rarity } from '../data/tanks';
 
 export interface GearSub {
@@ -35,6 +35,11 @@ export interface GearStat {
 }
 
 const round = (v: number, d: number) => Math.round(v * 10 ** d) / 10 ** d;
+
+/** 装備の部位（武器・防具・装飾品。DECISIONS 306） */
+export function gearSlot(g: { id: PilotId }): GearSlot {
+  return PILOTS[g.id].slot;
+}
 
 /** 強化値（+0〜+10） */
 export function gearPlus(g: GearItem): number {
@@ -67,11 +72,16 @@ export function statValue(g: GearItem, st: GearStat, plus: number = gearPlus(g))
 export function statText(g: GearItem, st: GearStat, plus: number = gearPlus(g)): string {
   return `${GEAR_STAT_LABEL[st.k]} +${Math.round(statValue(g, st, plus) * 100)}%`;
 }
-/** 基礎ステータスのくじ：レアリティの数だけ、違う種類を選ぶ */
-export function rollStats(rarity: Rarity, rng: Rng): GearStat[] {
+/** 基礎ステータスのくじ：レアリティの数だけ、違う種類を選ぶ。武器は1つ目が必ず攻撃力、防具は防御力 */
+export function rollStats(rarity: Rarity, rng: Rng, slot: GearSlot = 'accessory'): GearStat[] {
   const pool = [...GEAR_STAT_KEYS];
   const out: GearStat[] = [];
-  for (let i = 0; i < GEAR_STAT_COUNT[rarity] && pool.length; i++) {
+  const fixed = GEAR_SLOT_STAT[slot];
+  if (fixed) {
+    pool.splice(pool.indexOf(fixed), 1);
+    out.push({ k: fixed, q: round(rng.next(), 3) });
+  }
+  while (out.length < GEAR_STAT_COUNT[rarity] && pool.length) {
     const k = pool.splice(Math.floor(rng.next() * pool.length), 1)[0];
     out.push({ k, q: round(rng.next(), 3) });
   }
@@ -80,7 +90,7 @@ export function rollStats(rarity: Rarity, rng: Rng): GearStat[] {
 /** 基礎ステータスの無い（古い）個体に、uid から決まるものを付ける */
 export function withStats(g: GearItem): GearItem {
   if (g.stats && g.stats.length) return g;
-  return { ...g, stats: rollStats(gearRarity(g), new Rng(hashSeed(`stats:${g.uid}:${g.id}`))) };
+  return { ...g, stats: rollStats(gearRarity(g), new Rng(hashSeed(`stats:${g.uid}:${g.id}`)), gearSlot(g)) };
 }
 
 /** 次の強化（+p → +p+1）の費用。最大なら null */
@@ -158,10 +168,10 @@ export function rollGear(id: PilotId, rng: Rng, uid: string, rarity?: Rarity): G
   const target = want === 'SSR' ? 0.9 : want === 'SR' ? 0.6 : 0.2;
   for (let tries = 0; tries < 200; tries++) {
     const g = rollOnce(id, rng, uid, lo + (hi > lo && rng.next() < 0.5 ? 1 : 0));
-    if (!rarity || gearRarity(g) === want) return { ...g, stats: rollStats(gearRarity(g), rng) };
+    if (!rarity || gearRarity(g) === want) return { ...g, stats: rollStats(gearRarity(g), rng, gearSlot(g)) };
     if (!best || Math.abs(gearScore(g) - target) < Math.abs(gearScore(best) - target)) best = g;
   }
-  return { ...best!, stats: rollStats(gearRarity(best!), rng) };
+  return { ...best!, stats: rollStats(gearRarity(best!), rng, gearSlot(best!)) };
 }
 
 function rollOnce(id: PilotId, rng: Rng, uid: string, n: number): GearItem {
@@ -195,6 +205,8 @@ export function gearMods(g: GearItem): PilotMods {
   const m: PilotMods = {};
   if (b.hp) m.hpMult = 1 + b.hp;
   if (b.atk) m.firepowerMult = 1 + b.atk;
+  if (b.def) m.armorMult = Math.max(0.3, 1 - b.def);
+  if (b.spd) m.delayMult = 1 / (1 + b.spd);
   if (b.move) m.moveRangeMult = 1 + b.move;
   if (b.guide) m.guideMult = 1 + b.guide;
   if (b.wind) m.windScale = Math.max(0.3, 1 - b.wind);
@@ -223,6 +235,25 @@ export function gearMods(g: GearItem): PilotMods {
   return m;
 }
 
+/** 何もかけない補正の初期値（掛け算する物は 1、足し算する物は 0） */
+const MULT_KEYS = ['hpMult', 'firepowerMult', 'delayMult', 'moveRangeMult', 'craterMult', 'windScale', 'hookRangeMult', 'hookCostMult', 'guideMult', 'supportMult', 'interceptMult', 'homingRangeMult', 'armorMult'] as const;
+const ADD_KEYS = ['weakPointBonus', 'aimAssistDeg', 'shotPadAdd', 'markBonusAdd', 'pierceBonusAdd', 'gunDelayCut', 'refundMoveAdd', 'healHaste'] as const;
+/**
+ * いくつかの装備（武器・防具・装飾品）の補正を1つにまとめる：倍率は掛け、加算は足す。
+ * 下限のある物（受ける風・フックの消費・受けるダメージ）は1つの装備のときと同じく 0.3 まで。
+ */
+export function mergeMods(list: readonly PilotMods[]): PilotMods | undefined {
+  if (list.length === 0) return undefined;
+  if (list.length === 1) return list[0];
+  const out: PilotMods = {};
+  for (const m of list) {
+    for (const k of MULT_KEYS) if (m[k] !== undefined) out[k] = (out[k] ?? 1) * m[k]!;
+    for (const k of ADD_KEYS) if (m[k] !== undefined) out[k] = (out[k] ?? 0) + m[k]!;
+  }
+  for (const k of ['windScale', 'hookCostMult', 'armorMult'] as const) if (out[k] !== undefined) out[k] = Math.max(0.3, out[k]!);
+  return out;
+}
+
 export function sellPrice(g: GearItem): number {
   return GEAR_SELL[gearRarity(g)];
 }
@@ -233,7 +264,7 @@ export function sanitizeGear(raw: unknown): GearItem | null {
   const r = raw as Partial<GearItem>;
   if (typeof r.uid !== 'string' || !r.id || !(r.id in PILOTS)) return null;
   const q01 = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.5);
-  const subs = Array.isArray(r.subs) ? r.subs.filter((s): s is GearSub => !!s && typeof s === 'object' && typeof s.k === 'string' && s.k in GEAR_KEY && s.k !== GEAR_MAIN[r.id!].key).slice(0, 2).map((s) => ({ k: s.k, q: q01(s.q) })) : [];
+  const subs = Array.isArray(r.subs) ? r.subs.filter((s): s is GearSub => !!s && typeof s === 'object' && typeof s.k === 'string' && s.k in GEAR_SUB && s.k !== GEAR_MAIN[r.id!].key).slice(0, 2).map((s) => ({ k: s.k, q: q01(s.q) })) : [];
   const plus = typeof r.plus === 'number' && Number.isFinite(r.plus) ? Math.max(0, Math.min(GEAR_ENHANCE.max, Math.floor(r.plus))) : 0;
   const seen = new Set<string>();
   const stats = Array.isArray(r.stats)

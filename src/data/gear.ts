@@ -2,11 +2,11 @@
  * 装備品の個体差：主効果の数値の幅と、ランダムで付く追加効果（サブ効果）の表。
  * 同じ装備でも1つずつ数値と追加効果が違う（厳選できる）。数値はすべてデータで調整できる。
  */
-import type { PilotId } from './pilots';
+import type { GearSlot, PilotId } from './pilots';
 import type { Rarity } from './tanks';
 
 /** 効果の種類（ボーナスの量で持つ。PilotMods への変換は meta/gear.ts） */
-export type GearKey = 'hp' | 'atk' | 'move' | 'guide' | 'wind' | 'weak' | 'crater' | 'hookCost' | 'aim' | 'hookRange' | 'support'
+export type GearKey = 'hp' | 'atk' | 'def' | 'spd' | 'move' | 'guide' | 'wind' | 'weak' | 'crater' | 'hookCost' | 'aim' | 'hookRange' | 'support'
   // 職業のシナジー（その職業の仕組みを持つキャラにだけ効く）
   | 'c_guard' | 'c_archer' | 'c_mage' | 'c_alch' | 'c_gun' | 'c_thief' | 'c_cleric';
 
@@ -14,6 +14,8 @@ export type GearKey = 'hp' | 'atk' | 'move' | 'guide' | 'wind' | 'weak' | 'crate
 export const GEAR_KEY: Record<GearKey, { label: string; unit: '%' | 'deg' | 'abs' | 'int'; sign: '+' | '-'; cls?: string }> = {
   hp: { label: '最大HP', unit: '%', sign: '+' },
   atk: { label: '攻撃力', unit: '%', sign: '+' },
+  def: { label: '防御力', unit: '%', sign: '+' },
+  spd: { label: '素早さ', unit: '%', sign: '+' },
   move: { label: '移動エネルギー', unit: '%', sign: '+' },
   guide: { label: '予測の矢印の長さ', unit: '%', sign: '+' },
   wind: { label: '受ける風の影響', unit: '%', sign: '-' },
@@ -45,10 +47,20 @@ export const GEAR_MAIN: Record<PilotId, { key: GearKey; min: number; max: number
   artemis: { key: 'aim', min: 2.5, max: 5.5 },
   crow: { key: 'hookRange', min: 0.4, max: 0.8 },
   elena: { key: 'support', min: 0.2, max: 0.4 },
+  // 武器・防具（DECISIONS 306）
+  w_sword: { key: 'atk', min: 0.06, max: 0.12 },
+  w_dagger: { key: 'spd', min: 0.05, max: 0.11 },
+  w_axe: { key: 'crater', min: 0.25, max: 0.55 },
+  w_bow: { key: 'weak', min: 0.3, max: 0.6 },
+  w_staff: { key: 'support', min: 0.2, max: 0.4 },
+  a_leather: { key: 'move', min: 0.12, max: 0.3 },
+  a_plate: { key: 'def', min: 0.05, max: 0.11 },
+  a_robe: { key: 'wind', min: 0.25, max: 0.5 },
+  a_dragon: { key: 'hp', min: 0.08, max: 0.16 },
 };
 
 /** 追加効果（サブ効果）の表：主効果より小さめ */
-export const GEAR_SUB: Record<Exclude<GearKey, 'aim' | 'hookCost'>, { min: number; max: number }> = {
+export const GEAR_SUB: Record<Exclude<GearKey, 'aim' | 'hookCost' | 'def' | 'spd'>, { min: number; max: number }> = {
   hp: { min: 0.02, max: 0.05 },
   atk: { min: 0.02, max: 0.04 },
   move: { min: 0.04, max: 0.1 },
@@ -84,6 +96,8 @@ export const GEAR_SELL: Record<Rarity, number> = { R: 10, SR: 30, SSR: 80 };
 export type GearStatKey = 'hp' | 'atk' | 'def' | 'spd';
 export const GEAR_STAT_KEYS: GearStatKey[] = ['hp', 'atk', 'def', 'spd'];
 export const GEAR_STAT_LABEL: Record<GearStatKey, string> = { hp: '最大HP', atk: '攻撃力', def: '防御力', spd: '素早さ' };
+/** 部位ごとに必ず付く基礎ステータス（1つ目）：武器は攻撃力、防具は防御力。装飾品はくじ（DECISIONS 306） */
+export const GEAR_SLOT_STAT: Record<GearSlot, GearStatKey | null> = { weapon: 'atk', armor: 'def', accessory: null };
 /** レアリティごとの種類の数 */
 export const GEAR_STAT_COUNT: Record<Rarity, number> = { R: 1, SR: 2, SSR: 3 };
 /** レアリティごとの量の幅（割合）。幅の中の位置は個体ごと（q） */

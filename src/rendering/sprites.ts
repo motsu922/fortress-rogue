@@ -207,6 +207,73 @@ function drawItem(d: ItemIconDef): PixelCanvas {
       p.round(11, 11, 10, 12, mH);
       p.round(13, 13, 6, 8, d.gem);
       break;
+    // ---------- 武器・防具（DECISIONS 306） ----------
+    case 'sword':
+    case 'dagger': {
+      const len = d.kind === 'sword' ? 15 : 10;
+      const x0 = 25;
+      const y0 = d.kind === 'sword' ? 4 : 9;
+      for (let i = 0; i < len; i++) {
+        p.set(x0 - 1 - i, y0 + i, mH);
+        p.set(x0 - i, y0 + i, m);
+        p.set(x0 - i, y0 + 1 + i, mD);
+      }
+      const gx = x0 - len;
+      const gy = y0 + len;
+      for (let i = -4; i <= 4; i++) p.rect(gx + i, gy + i, 2, 2, '#d0a040');
+      for (let i = 1; i < 5; i++) p.rect(gx - i, gy + i, 2, 2, '#6a4020');
+      p.rect(gx - 6, gy + 5, 3, 3, d.gem);
+      break;
+    }
+    case 'axe':
+      for (let i = 0; i < 20; i++) p.rect(Math.round(7 + i * 0.75), 27 - i, 2, 2, '#7a4a24');
+      p.round(16, 3, 13, 14, m);
+      p.round(18, 5, 8, 10, mH);
+      for (let y = 4; y < 16; y++) p.set(Math.round(28 - Math.abs(y - 10) * 0.3), y, d.gem);
+      break;
+    case 'bow':
+      for (let i = 0; i <= 22; i++) {
+        const x = 9 + Math.round(9 * Math.sin((Math.PI * i) / 22));
+        p.rect(x, 5 + i, 2, 1, i % 6 < 3 ? m : mH);
+      }
+      for (let y = 5; y <= 27; y++) p.set(9, y, '#e8e8e8');
+      p.hline(6, 26, 16, '#c8b090');
+      p.rect(26, 15, 3, 3, d.gem);
+      p.rect(5, 14, 2, 5, '#e0e0e0');
+      break;
+    case 'staff':
+      for (let i = 0; i < 18; i++) p.rect(Math.round(7 + i * 0.6), 28 - i, 2, 2, m);
+      p.round(15, 3, 12, 12, d.gem);
+      p.round(17, 5, 5, 5, '#ffffff');
+      p.hline(14, 26, 14, mH);
+      break;
+    case 'leather':
+    case 'plate':
+    case 'scale':
+      p.rect(7, 6, 18, 6, m);
+      p.rect(9, 10, 14, 17, m);
+      for (let y = 6; y < 9; y++) for (let x = 13; x <= 18; x++) p.set(x, y, null);
+      if (d.kind === 'plate') {
+        p.round(4, 5, 8, 7, mH);
+        p.round(20, 5, 8, 7, mH);
+        p.rect(15, 10, 2, 15, mH);
+        p.round(13, 13, 6, 6, d.gem);
+      } else if (d.kind === 'scale') {
+        for (let y = 11; y < 26; y += 3) for (let x = 10 + (Math.floor(y / 3) % 2); x < 22; x += 3) p.set(x, y, mD);
+        p.round(4, 5, 8, 7, mH);
+        p.round(20, 5, 8, 7, mH);
+        p.round(13, 12, 6, 6, d.gem);
+      } else {
+        p.hline(9, 22, 20, mD);
+        p.rect(14, 19, 4, 3, d.gem);
+        for (let y = 10; y < 18; y += 2) p.set(16, y, mD);
+      }
+      break;
+    case 'robe':
+      p.rect(12, 4, 8, 4, mD);
+      for (let i = 0; i < 23; i++) p.hline(12 - Math.floor(i / 3), 19 + Math.floor(i / 3), 6 + i, i % 5 ? m : mH);
+      p.rect(15, 6, 2, 22, d.gem);
+      break;
   }
   p.outline();
   return p;

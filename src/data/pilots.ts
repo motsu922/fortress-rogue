@@ -1,6 +1,16 @@
 import type { Rarity } from './tanks';
 
-export type PilotId = 'hal' | 'mina' | 'gou' | 'sora' | 'kaze' | 'rei' | 'kagura' | 'jin' | 'artemis' | 'crow' | 'elena';
+export type PilotId =
+  // 装飾品（もとからの11種）
+  | 'hal' | 'mina' | 'gou' | 'sora' | 'kaze' | 'rei' | 'kagura' | 'jin' | 'artemis' | 'crow' | 'elena'
+  // 武器・防具（DECISIONS 306）
+  | 'w_sword' | 'w_dagger' | 'w_axe' | 'w_bow' | 'w_staff'
+  | 'a_leather' | 'a_plate' | 'a_robe' | 'a_dragon';
+
+/** 装備の部位：1人に武器・防具・装飾品を1つずつ（DECISIONS 306） */
+export type GearSlot = 'weapon' | 'armor' | 'accessory';
+export const GEAR_SLOTS: GearSlot[] = ['weapon', 'armor', 'accessory'];
+export const GEAR_SLOT_LABEL: Record<GearSlot, string> = { weapon: '武器', armor: '防具', accessory: '装飾品' };
 
 /** 装備品の効果：能力の補正は控えめに、主に操作や性能（フック・予測線・照準補正・回復量など）に効く */
 export interface PilotMods {
@@ -32,13 +42,14 @@ export interface PilotMods {
 
 /** 装備品アイコン（ドット絵）の生成パラメータ */
 export interface ItemIconDef {
-  kind: 'boots' | 'ring' | 'bracelet' | 'feather' | 'circlet' | 'orb' | 'cloak' | 'necklace' | 'amulet';
+  kind: 'boots' | 'ring' | 'bracelet' | 'feather' | 'circlet' | 'orb' | 'cloak' | 'necklace' | 'amulet'
+    | 'sword' | 'dagger' | 'axe' | 'bow' | 'staff' | 'leather' | 'plate' | 'robe' | 'scale';
   main: string; // 本体の色
   gem: string; // 宝石・差し色
 }
 
 /**
- * 装備品。キャラクター1人に1つ装備でき、基礎ステータス（HP・攻撃力・防御力・素早さ）を1種類以上上げ、性能を補正する。
+ * 装備品。キャラクター1人に部位（武器・防具・装飾品）ごとに1つずつ装備でき、基礎ステータス（HP・攻撃力・防御力・素早さ）を1種類以上上げ、性能を補正する。
  * ※ 旧「パイロット」から置き換え。保存データ互換のため内部IDと型名（PilotId 等）は据え置き。
  */
 export interface PilotDef {
@@ -47,6 +58,8 @@ export interface PilotDef {
   name: string;
   /** 種類（例：靴・指輪） */
   title: string;
+  /** 部位（武器・防具・装飾品） */
+  slot: GearSlot;
   rarity: Rarity;
   skillName: string;
   skillText: string;
@@ -63,6 +76,7 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     id: 'hal',
     name: '旅人のブーツ',
     title: '靴',
+    slot: 'accessory',
     rarity: 'R',
     skillName: '健脚',
     skillText: '移動エネルギー +25%（歩ける距離が伸びる）',
@@ -74,6 +88,7 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     id: 'mina',
     name: '守りの指輪',
     title: '指輪',
+    slot: 'accessory',
     rarity: 'R',
     skillName: '小さな守護',
     skillText: '最大HP +10%',
@@ -85,6 +100,7 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     id: 'gou',
     name: '力の腕輪',
     title: '腕輪',
+    slot: 'accessory',
     rarity: 'R',
     skillName: '剛力',
     skillText: '攻撃力 +8%',
@@ -96,6 +112,7 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     id: 'sora',
     name: '遠見の羽根',
     title: '髪飾り',
+    slot: 'accessory',
     rarity: 'R',
     skillName: '遠見',
     skillText: '狙う時の予測の矢印が2倍の長さで見える',
@@ -107,6 +124,7 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     id: 'kaze',
     name: '風読みの羽根',
     title: '髪飾り',
+    slot: 'accessory',
     rarity: 'R',
     skillName: '風読み',
     skillText: '自分の攻撃が受ける風の影響 -40%',
@@ -118,6 +136,7 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     id: 'rei',
     name: '鷹眼のサークレット',
     title: '額冠',
+    slot: 'accessory',
     rarity: 'SR',
     skillName: '弱点特効',
     skillText: '弱点（頭）に当てた時の倍率 +0.4',
@@ -129,6 +148,7 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     id: 'kagura',
     name: '爆炎の宝珠',
     title: '宝珠',
+    slot: 'accessory',
     rarity: 'SR',
     skillName: '大地砕き',
     skillText: '地形を壊す力 +35%',
@@ -140,6 +160,7 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     id: 'jin',
     name: '軽業の手袋',
     title: '手袋',
+    slot: 'accessory',
     rarity: 'SR',
     skillName: '軽業',
     skillText: 'フックの消費が半分（ターン制は2倍の回数、リアルタイムは早く撃てる）',
@@ -151,6 +172,7 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     id: 'artemis',
     name: '月女神の首飾り',
     title: '首飾り',
+    slot: 'accessory',
     rarity: 'SSR',
     skillName: '必中の加護',
     skillText: '照準の自動補正：放つ時、±4°の範囲で敵に当たる向きへ寄せる',
@@ -162,6 +184,7 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     id: 'crow',
     name: '影渡りの外套',
     title: '外套',
+    slot: 'accessory',
     rarity: 'SSR',
     skillName: '影渡り',
     skillText: 'フックの届く距離 +60%',
@@ -173,6 +196,7 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     id: 'elena',
     name: '賢者の護符',
     title: '護符',
+    slot: 'accessory',
     rarity: 'SSR',
     skillName: '癒しの智慧',
     skillText: '回復・強化（バフ）の量 +30%',
@@ -180,6 +204,119 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     mods: { supportMult: 1.3 },
     icon: { kind: 'amulet', main: '#7a40d0', gem: '#40f0a0' },
   },
+
+  // ---------- 武器（基礎ステータスに必ず攻撃力が付く） ----------
+  w_sword: {
+    id: 'w_sword',
+    name: '鋼の剣',
+    title: '剣',
+    slot: 'weapon',
+    rarity: 'R',
+    skillName: '鋭刃',
+    skillText: '攻撃力 +8%',
+    quote: '城下の鍛冶屋が鍛えた、まっすぐな鋼の剣。',
+    mods: { firepowerMult: 1.08 },
+    icon: { kind: 'sword', main: '#c8d0e0', gem: '#4d8aff' },
+  },
+  w_dagger: {
+    id: 'w_dagger',
+    name: '疾風の短剣',
+    title: '短剣',
+    slot: 'weapon',
+    rarity: 'R',
+    skillName: '早業',
+    skillText: '素早さ +6%（手番が早く回る）',
+    quote: '風の加護を受けた細身の短剣。抜くより早く、次の構えに移れる。',
+    mods: { delayMult: 0.94 },
+    icon: { kind: 'dagger', main: '#b8f0e0', gem: '#3ad8a0' },
+  },
+  w_axe: {
+    id: 'w_axe',
+    name: '破砕の斧',
+    title: '斧',
+    slot: 'weapon',
+    rarity: 'SR',
+    skillName: '岩砕き',
+    skillText: '地形を壊す力 +40%',
+    quote: 'ドワーフの坑道で岩盤を割ってきた大斧。',
+    mods: { craterMult: 1.4 },
+    icon: { kind: 'axe', main: '#9aa0b0', gem: '#ff7a3a' },
+  },
+  w_bow: {
+    id: 'w_bow',
+    name: '鷹撃ちの弓',
+    title: '弓',
+    slot: 'weapon',
+    rarity: 'SR',
+    skillName: '急所狙い',
+    skillText: '弱点（頭）に当てた時の倍率 +0.45',
+    quote: '空の鷹を射落とすための強弓。狙いは自然と急所へ向かう。',
+    mods: { weakPointBonus: 0.45 },
+    icon: { kind: 'bow', main: '#a06a3a', gem: '#ffd84d' },
+  },
+  w_staff: {
+    id: 'w_staff',
+    name: '星詠みの杖',
+    title: '杖',
+    slot: 'weapon',
+    rarity: 'SSR',
+    skillName: '星の導き',
+    skillText: '回復・強化（バフ）の量 +30%',
+    quote: '星の巡りを読む賢者の杖。祈りに星の光が重なる。',
+    mods: { supportMult: 1.3 },
+    icon: { kind: 'staff', main: '#6a4a8a', gem: '#8ae0ff' },
+  },
+  // ---------- 防具（基礎ステータスに必ず防御力が付く） ----------
+  a_leather: {
+    id: 'a_leather',
+    name: '旅人の革鎧',
+    title: '軽鎧',
+    slot: 'armor',
+    rarity: 'R',
+    skillName: '身軽',
+    skillText: '移動エネルギー +20%',
+    quote: '動きやすさを第一に作られた革の鎧。長旅の友。',
+    mods: { moveRangeMult: 1.2 },
+    icon: { kind: 'leather', main: '#9a6a3a', gem: '#e0c080' },
+  },
+  a_plate: {
+    id: 'a_plate',
+    name: '鋼の鎧',
+    title: '重鎧',
+    slot: 'armor',
+    rarity: 'R',
+    skillName: '鉄壁',
+    skillText: '防御力 +8%（受けるダメージが減る）',
+    quote: '王国の騎士団に支給される鋼の鎧。重いが頼もしい。',
+    mods: { armorMult: 0.92 },
+    icon: { kind: 'plate', main: '#b0b8c8', gem: '#ff4d4d' },
+  },
+  a_robe: {
+    id: 'a_robe',
+    name: '風織りの法衣',
+    title: '法衣',
+    slot: 'armor',
+    rarity: 'SR',
+    skillName: '風除け',
+    skillText: '自分の攻撃が受ける風の影響 -40%',
+    quote: '風の精の糸で織った法衣。まとう者の周りだけ風が凪ぐ。',
+    mods: { windScale: 0.6 },
+    icon: { kind: 'robe', main: '#4a8ac0', gem: '#e0f4ff' },
+  },
+  a_dragon: {
+    id: 'a_dragon',
+    name: '竜鱗の鎧',
+    title: '重鎧',
+    slot: 'armor',
+    rarity: 'SSR',
+    skillName: '竜の守り',
+    skillText: '最大HP +10%',
+    quote: '古竜の鱗を一枚ずつ編み上げた鎧。炎も刃も通さない。',
+    mods: { hpMult: 1.1 },
+    icon: { kind: 'scale', main: '#3a9a7a', gem: '#ffd84d' },
+  },
 };
 
 export const PILOT_LIST: PilotDef[] = Object.values(PILOTS);
+/** その部位の装備の種類 */
+export const gearKindsOf = (slot: GearSlot): PilotDef[] => PILOT_LIST.filter((p) => p.slot === slot);

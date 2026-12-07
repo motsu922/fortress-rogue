@@ -7,12 +7,15 @@ import { PILOT_LIST } from '../data/pilots';
 import type { Rarity } from '../data/tanks';
 import { pilotTextureKey } from '../rendering/sprites';
 
+/** public/sprites/gear に絵がある装備 */
+export const GEAR_ART = new Set(['hal', 'mina', 'gou', 'sora', 'kaze', 'rei', 'kagura', 'jin', 'artemis', 'crow', 'elena']);
 export const gearTexKey = (id: string) => `gear_${id}`;
 export const frameTexKey = (r: Rarity) => `frame_${r.toLowerCase()}`;
 
 /** 起動時に読み込む */
 export function loadGearImages(scene: Phaser.Scene) {
-  for (const p of PILOT_LIST) scene.load.image(gearTexKey(p.id), `sprites/gear/gear_${p.id}.png`);
+  // 描いた絵があるのはもとからの装飾品だけ。武器・防具はコードのドット絵（絵が届いたら GEAR_ART に足す。DECISIONS 306）
+  for (const p of PILOT_LIST) if (GEAR_ART.has(p.id)) scene.load.image(gearTexKey(p.id), `sprites/gear/gear_${p.id}.png`);
   for (const r of ['r', 'sr', 'ssr']) scene.load.image(`frame_${r}`, `sprites/gear/frame_${r}.png`);
 }
 

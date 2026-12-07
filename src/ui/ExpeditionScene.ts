@@ -159,9 +159,10 @@ export class ExpeditionScene extends Phaser.Scene {
     drawBar(bar, rx, y + 130, 460, 30, m.hp, m.hp > 0.5 ? COLORS.green : m.hp > 0.2 ? COLORS.yellow : COLORS.red);
     c.add(bar);
     c.add(textJP(this, rx, y + 170, m.hp > 0 ? `HP ${Math.round(m.hp * 100)}%（最大 ${def.maxHp}）` : '戦闘不能（休息か復活の薬で立ち上がる）', 22, m.hp > 0 ? COLORS.text : COLORS.red));
-    c.add(sectionTitle(this, rx, y + 230, '装備', 460));
+    c.add(sectionTitle(this, rx, y + 230, '装備（武器・防具・装飾品の合計）', 460));
     const p = m.pilotId ? PILOTS[m.pilotId] : null;
-    c.add(textJP(this, rx + 10, y + 276, p ? `${p.name}：${(m.gearMods ? modsSummary(m.gearMods) : [p.skillText]).join('・')}` : 'なし', 19, p ? COLORS.green : COLORS.dim, { wordWrap: { width: 450, useAdvancedWrap: true } }));
+    const eff = m.gearMods ? modsSummary(m.gearMods) : p ? [p.skillText] : [];
+    c.add(textJP(this, rx + 10, y + 276, eff.length ? eff.join('・') : 'なし', 17, eff.length ? COLORS.green : COLORS.dim, { wordWrap: { width: 450, useAdvancedWrap: true } }));
     c.add(sectionTitle(this, rx, y + 340, `特性【${def.trait.name}】`, 460));
     c.add(textJP(this, rx + 10, y + 384, rtText(def.trait.text, isRealtimeMode()), 18, COLORS.text, { wordWrap: { width: 450, useAdvancedWrap: true } }));
   }

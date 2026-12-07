@@ -1,5 +1,5 @@
 import { sanitizeSkills, skillPointsLeft } from './progression';
-import { enhanceRefund, gearMods, rollGear, sanitizeGear, sellPrice, withStats } from './gear';
+import { enhanceRefund, gearMods, gearSlot, mergeMods, rollGear, sanitizeGear, sellPrice, withStats } from './gear';
 import { MATERIALS } from '../data/materials';
 import type { MaterialId } from '../data/materials';
 import type { GearItem } from './gear';
@@ -27,7 +27,7 @@ import type { RunState } from './expedition';
 import { GACHA } from '../data/gacha';
 import type { BannerId } from '../data/gacha';
 import { PILOTS } from '../data/pilots';
-import type { PilotId } from '../data/pilots';
+import type { GearSlot, PilotId } from '../data/pilots';
 import { RETIRED_TO, TANK_LIST, TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
 import { LIMIT_BREAK_MAX } from '../combat/loadout';
@@ -38,10 +38,39 @@ export const TEAM_SIZE = 3;
 /** 編成の1枠：所持キャラ1体（unit＝個体ID）と装備。tank はその個体の職業（表示・互換用） */
 export interface TeamSlot {
   tank: TankId;
-  /** 装備の種類（表示・互換用）。実体は gear（個体ID） */
+  /** 装飾品の種類（表示・互換用）。実体は gear（個体ID） */
   pilot: PilotId | null;
   unit?: string;
+  /** 装飾品（個体ID）。武器・防具が入る前からの名前のまま（保存データの互換。DECISIONS 306） */
   gear?: string | null;
+  /** 武器（個体ID） */
+  weapon?: string | null;
+  /** 防具（個体ID） */
+  armor?: string | null;
+}
+
+/** 編成の枠の、その部位の装備（個体ID） */
+export function slotEquip(slot: TeamSlot, part: GearSlot): string | null {
+  return (part === 'accessory' ? slot.gear : slot[part]) ?? null;
+}
+/** その装備を付けている編成の枠（いなければ -1） */
+export function equippedBy(save: SaveData, uid: string): number {
+  return save.team.findIndex((t) => t.gear === uid || t.weapon === uid || t.armor === uid);
+}
+/**
+ * 編成の枠 i のその部位に装備を付ける（uid が null ならはずす）。
+ * 他の枠が付けていた物なら、そちらからはずして付け替える。
+ */
+export function equipGear(save: SaveData, i: number, part: GearSlot, uid: string | null): void {
+  const g = uid ? gearById(save, uid) : undefined;
+  if (uid && (!g || gearSlot(g) !== part)) return;
+  const set = (t: TeamSlot, v: string | null): TeamSlot =>
+    part === 'accessory' ? { ...t, gear: v, pilot: v ? gearById(save, v)!.id : null } : { ...t, [part]: v };
+  if (uid) {
+    const j = equippedBy(save, uid);
+    if (j >= 0 && j !== i) save.team[j] = set(save.team[j], null);
+  }
+  save.team[i] = set(save.team[i], uid);
 }
 
 /**
@@ -246,14 +275,21 @@ export function sanitizeSave(raw: unknown): SaveData {
       }
     }
     usedUnits.add(u.uid);
-    // 装備：個体ID。古いデータは種類から、まだ使っていないその種類の個体を当てる
-    let g = s.gear ? gear.find((x) => x.uid === s.gear && !usedGear.has(x.uid)) : undefined;
-    if (!g && !Array.isArray(r.gear) && s.pilot && !usedPilots.has(s.pilot)) g = gear.find((x) => x.id === s.pilot && !usedGear.has(x.uid));
+    // 装備：個体ID。古いデータは種類から、まだ使っていないその種類の個体を当てる。部位の違う物は付けない
+    let g = s.gear ? gear.find((x) => x.uid === s.gear && !usedGear.has(x.uid) && gearSlot(x) === 'accessory') : undefined;
+    if (!g && !Array.isArray(r.gear) && s.pilot && !usedPilots.has(s.pilot)) g = gear.find((x) => x.id === s.pilot && !usedGear.has(x.uid) && gearSlot(x) === 'accessory');
     if (g) {
       usedGear.add(g.uid);
       usedPilots.add(g.id);
     }
-    team.push({ tank: u.tank, pilot: g ? g.id : null, unit: u.uid, gear: g ? g.uid : null });
+    // 武器・防具（DECISIONS 306）
+    const part = (uid: unknown, p: GearSlot): string | null => {
+      const x = typeof uid === 'string' ? gear.find((y) => y.uid === uid && !usedGear.has(y.uid) && gearSlot(y) === p) : undefined;
+      if (!x) return null;
+      usedGear.add(x.uid);
+      return x.uid;
+    };
+    team.push({ tank: u.tank, pilot: g ? g.id : null, unit: u.uid, gear: g ? g.uid : null, weapon: part(s.weapon, 'weapon'), armor: part(s.armor, 'armor') });
   }
   // 決まりの変更でスキルポイントが足りなくなった個体は、振り直し（ポイントを全部戻す）
   for (const u of units) if (skillPointsLeft(u) < 0) u.skills = {};
@@ -344,15 +380,15 @@ export function addGear(save: SaveData, id: PilotId, rng: Rng, rarity?: Rarity):
 export function gearById(save: SaveData, uid: string | null | undefined): GearItem | undefined {
   return uid ? save.gear.find((g) => g.uid === uid) : undefined;
 }
-/** 編成の枠の装備の補正（無ければ undefined） */
+/** 編成の枠の装備（武器・防具・装飾品）の補正をまとめた物（何も付けていなければ undefined） */
 export function slotGearMods(save: SaveData, slot: TeamSlot): PilotMods | undefined {
-  const g = gearById(save, slot.gear);
-  return g ? gearMods(g) : undefined;
+  const list = [slot.weapon, slot.armor, slot.gear].map((uid) => gearById(save, uid)).filter((g): g is GearItem => !!g);
+  return mergeMods(list.map(gearMods));
 }
 /** 装備品を売る（装備中・ロック中は売れない） */
 export function sellGear(save: SaveData, uid: string): number {
   const g = gearById(save, uid);
-  if (!g || g.lock || save.team.some((t) => t.gear === uid)) return 0;
+  if (!g || g.lock || equippedBy(save, uid) >= 0) return 0;
   const price = sellPrice(g);
   save.gear = save.gear.filter((x) => x.uid !== uid);
   save.pilots = gearCounts(save.gear);

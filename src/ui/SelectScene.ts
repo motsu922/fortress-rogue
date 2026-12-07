@@ -8,7 +8,8 @@ import { menuDock, menuIconKey } from './menuDock';
 import { audio } from '../audio/audio';
 import { AWAKEN_ATK, AWAKEN_HP, effectiveTankDef, gearKeyActive } from '../combat/loadout';
 import type { BattleMode, Difficulty } from '../core/types';
-import { PILOTS, PILOT_LIST } from '../data/pilots';
+import { GEAR_SLOTS, GEAR_SLOT_LABEL, PILOTS, PILOT_LIST } from '../data/pilots';
+import type { GearSlot } from '../data/pilots';
 import { EASY_STAGES, NORMAL_STAGES, STAGES } from '../data/stages';
 import { linkFor, linkIconKey, linkText } from '../data/links';
 import { cooldownTurns, speedOf } from '../data/turns';
@@ -20,8 +21,8 @@ import { DEFAULT_DELAYS } from '../data/delays';
 import { skillStats } from './skillInfo';
 import { RED_STAR_SKILL, applyLevel, redStarSkillMult } from '../core/battle';
 import { EVO_MARK, evoName, signatureOf, evolutionPlan, evolutionText, evolvedTiers, evolveWeapon, evolvedWeapons } from '../data/evolutions';
-import { STAR_MAX, TEAM_SIZE, gearById, materialCount, inTeam, sellGear, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
-import { effectText, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainShort, mainText, plusLabel, sellPrice, statText, subValue } from '../meta/gear';
+import { STAR_MAX, TEAM_SIZE, equipGear, equippedBy, gearById, slotEquip, materialCount, inTeam, sellGear, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
+import { effectText, gearSlot, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainShort, mainText, plusLabel, sellPrice, statText, subValue } from '../meta/gear';
 import { GEAR_ENHANCE, BOOKS, MATERIALS } from '../data/materials';
 import { booksToCap, canEnhanceGear, canUseBook, enhanceGear, useBooks, xpToCap } from '../meta/enhance';
 import { materialIcon } from './materialIcon';
@@ -434,21 +435,37 @@ export class SelectScene extends Phaser.Scene {
       c.add(textJP(this, x + 140, y + 52, `Lv${unitLevel(unit)}`, 18, COLORS.text));
       c.add(starRow(this, x + 196, y + 52, unit.stars, 22));
       if (!active) c.add(textJP(this, x + w - 12, y + 10, '練習では出ない', 15, COLORS.dim).setOrigin(1, 0));
-      // 装備ボタン（装備の名前を表示）
-      const eq = new NeonButton(this, x + 140 + (w - 152) / 2, y + h - 34, {
-        w: w - 152,
-        h: 48,
-        label: gearById(save, s.gear) ? `${PILOTS[gearById(save, s.gear)!.id].name} ${gearRarity(gearById(save, s.gear)!)}` : '装備なし',
-        size: 17,
-        accent: s.pilot ? COLORS.green : COLORS.dim,
-        onPress: () => {
+      // 装備ボタン：武器・防具・装飾品の3つ（付けている物の絵とレアリティ。DECISIONS 306）
+      GEAR_SLOTS.forEach((part, k) => {
+        const bw = 80;
+        const bh = 56;
+        const bx = x + 140 + k * (bw + 4);
+        const by = y + h - bh - 8;
+        const gi = gearById(save, slotEquip(s, part));
+        const rar = gi ? gearRarity(gi) : null;
+        const bg = this.add.graphics();
+        drawCard(bg, bx, by, bw, bh, rar ?? 'plain', { dim: !gi });
+        c.add(bg);
+        if (gi) {
+          c.add(gearIcon(this, bx + 28, by + bh / 2, gi.id, 44));
+          c.add(textPX(this, bx + bw - 5, by + 4, rar!, 12, RARITY_COLOR[rar!]).setOrigin(1, 0).setStroke('#1a0e06', 3));
+          if (gearPlus(gi) > 0) c.add(textPX(this, bx + bw - 5, by + bh - 4, `+${gearPlus(gi)}`, 12, COLORS.yellow).setOrigin(1, 1).setStroke('#1a0e06', 3));
+        } else {
+          c.add(textJP(this, bx + bw / 2, by + bh / 2 - 8, GEAR_SLOT_LABEL[part], 15, COLORS.dim).setOrigin(0.5));
+          c.add(textJP(this, bx + bw / 2, by + bh / 2 + 12, 'なし', 12, COLORS.dim).setOrigin(0.5));
+        }
+        const z = this.add.zone(bx + bw / 2, by + bh / 2, bw, bh).setInteractive({ useHandCursor: true });
+        z.on('pointerdown', () => {
+          audio.resume();
+          audio.select();
           this.slot = i;
           this.refresh();
-          this.openEquip();
-        },
-      }).setName(`equip-${i}`);
-      eq.label.setColor(s.pilot ? '#a8f0a0' : '#a090b0');
-      c.add(eq);
+          this.openEquip(part);
+        });
+        // 装飾品は前からの名前（equip-0 など）でも辿れる（案内・テスト）
+        z.setName(part === 'accessory' ? `equip-${i}` : `equip-${i}-${part}`);
+        c.add(z);
+      });
     }
   }
 
@@ -883,25 +900,47 @@ export class SelectScene extends Phaser.Scene {
   private gearSort: 'grade' | 'kind' = 'grade';
   private gearPage = 0;
   private gearFocus: string | null = null;
+  /** 装備の画面で見ている部位（武器・防具・装飾品） */
+  private gearPart: GearSlot = 'accessory';
 
-  /** 装備の選択：持っている装備（1つずつ数値・追加効果が違う）を並べ、選ぶと右に詳しく。装備・はずす・売る・ロック */
-  private openEquip() {
+  /** 装備の選択：部位（武器・防具・装飾品）ごとに持っている装備を並べ、選ぶと右に詳しく。装備・はずす・売る・ロック */
+  private openEquip(part: GearSlot = this.gearPart) {
+    if (part !== this.gearPart) {
+      this.gearPart = part;
+      this.gearPage = 0;
+      this.gearFocus = null;
+    }
     const slotName = this.slot === 0 ? 'リーダー' : `仲間${this.slot}`;
     const { c, x, y } = this.openModal(`${slotName}の装備`);
     const slot = save.team[this.slot];
     const order = new Map(PILOT_LIST.map((p, i) => [p.id, i]));
-    const list = [...save.gear].sort((a, b) =>
+    const list = save.gear.filter((g) => gearSlot(g) === part).sort((a, b) =>
       this.gearSort === 'grade' ? gearScore(b) - gearScore(a) || order.get(a.id)! - order.get(b.id)! : order.get(a.id)! - order.get(b.id)! || gearScore(b) - gearScore(a),
     );
     const PER = 12;
     const pages = Math.max(1, Math.ceil(list.length / PER));
     this.gearPage = Math.min(this.gearPage, pages - 1);
-    if (!this.gearFocus || !gearById(save, this.gearFocus)) this.gearFocus = slot.gear ?? list[0]?.uid ?? null;
+    const fg = gearById(save, this.gearFocus);
+    if (!fg || gearSlot(fg) !== part) this.gearFocus = slotEquip(slot, part) ?? list[0]?.uid ?? null;
+    // 部位のタブ（武器・防具・装飾品。それぞれの所持数）
+    GEAR_SLOTS.forEach((p, k) => {
+      const n = save.gear.filter((g) => gearSlot(g) === p).length;
+      const tab = new NeonButton(this, x + 86 + k * 128, y + 92, {
+        w: 120,
+        h: 46,
+        label: `${GEAR_SLOT_LABEL[p]} ${n}`,
+        size: 18,
+        accent: p === part ? COLORS.yellow : COLORS.dim,
+        onPress: () => p !== part && this.openEquip(p),
+      }).setName(`gear-tab-${p}`);
+      if (p !== part) tab.label.setColor('#a090b0');
+      c.add(tab);
+    });
     // 並び順・ページ
-    const sortBtn = new NeonButton(this, x + 130, y + 92, {
-      w: 200,
+    const sortBtn = new NeonButton(this, x + 476, y + 92, {
+      w: 136,
       h: 46,
-      label: this.gearSort === 'grade' ? '並び：強い順' : '並び：種類順',
+      label: this.gearSort === 'grade' ? '強い順' : '種類順',
       size: 18,
       accent: COLORS.dim,
       onPress: () => {
@@ -911,14 +950,13 @@ export class SelectScene extends Phaser.Scene {
       },
     }).setName('gear-sort');
     c.add(sortBtn);
-    c.add(textJP(this, x + 250, y + 80, `所持 ${save.gear.length}個`, 18, COLORS.dim));
     const turn = (d: number) => {
       this.gearPage = (this.gearPage + d + pages) % pages;
       this.openEquip();
     };
-    c.add(new NeonButton(this, x + 560, y + 92, { w: 64, h: 46, label: '◀', size: 20, accent: COLORS.dim, onPress: () => turn(-1) }).setName('gear-prev'));
-    c.add(textJP(this, x + 640, y + 92, `${this.gearPage + 1}/${pages}`, 18, COLORS.text).setOrigin(0.5));
-    c.add(new NeonButton(this, x + 720, y + 92, { w: 64, h: 46, label: '▶', size: 20, accent: COLORS.dim, onPress: () => turn(1) }).setName('gear-next'));
+    c.add(new NeonButton(this, x + 590, y + 92, { w: 56, h: 46, label: '◀', size: 20, accent: COLORS.dim, onPress: () => turn(-1) }).setName('gear-prev'));
+    c.add(textJP(this, x + 652, y + 92, `${this.gearPage + 1}/${pages}`, 18, COLORS.text).setOrigin(0.5));
+    c.add(new NeonButton(this, x + 714, y + 92, { w: 56, h: 46, label: '▶', size: 20, accent: COLORS.dim, onPress: () => turn(1) }).setName('gear-next'));
     // 一覧（4列×3段）
     const cw = 172;
     const ch = 140;
@@ -928,7 +966,7 @@ export class SelectScene extends Phaser.Scene {
       const cy = y + 128 + Math.floor(i / 4) * (ch + 10);
       // レアリティはこの個体の強さで決まる
       const rar = gearRarity(gi);
-      const usedBy = save.team.findIndex((t) => t.gear === gi.uid);
+      const usedBy = equippedBy(save, gi.uid);
       const g = this.add.graphics();
       drawCard(g, cx, cy, cw, ch, rar, { selected: gi.uid === this.gearFocus });
       c.add(g);
@@ -958,7 +996,7 @@ export class SelectScene extends Phaser.Scene {
     c.add(pg);
     const f = gearById(save, this.gearFocus);
     if (!f) {
-      c.add(textJP(this, rx + 200, y + 300, '装備を持っていない\n（敵を倒すと落とすことがある）', 20, COLORS.dim, { align: 'center' }).setOrigin(0.5));
+      c.add(textJP(this, rx + 200, y + 300, `${GEAR_SLOT_LABEL[part]}を持っていない\n（敵を倒すと落とすことがある）`, 20, COLORS.dim, { align: 'center' }).setOrigin(0.5));
       return;
     }
     const pl = PILOTS[f.id];
@@ -967,7 +1005,7 @@ export class SelectScene extends Phaser.Scene {
     c.add(textPX(this, rx + 380, y + 88, rar, 30, RARITY_COLOR[rar]).setOrigin(1, 0).setStroke('#1a0e06', 6));
     c.add(textJP(this, rx + 380, y + 150, `強さ ${Math.round(gearScore(f) * 100)}`, 14, COLORS.dim).setOrigin(1, 0));
     c.add(textJP(this, rx + 130, y + 90, `${pl.name}${plusLabel(f)}`, 22, RARITY_COLOR[rar]).setName('gear-name'));
-    c.add(textJP(this, rx + 130, y + 122, pl.title, 16, COLORS.dim));
+    c.add(textJP(this, rx + 130, y + 122, `${GEAR_SLOT_LABEL[part]}・${pl.title}`, 16, COLORS.dim));
     // 基礎ステータス（どの装備にも1種類以上。レアリティが高いほど多く・大きい。DECISIONS 258）
     const stats = f.stats ?? [];
     c.add(sectionTitle(this, rx + 16, y + 190, `基礎ステータス（${stats.length}）`, 368));
@@ -1026,8 +1064,8 @@ export class SelectScene extends Phaser.Scene {
     }).setName('gear-enhance');
     enh.setEnabled(canEnhanceGear(save, f.uid));
     c.add(enh);
-    const usedBy = save.team.findIndex((t) => t.gear === f.uid);
-    const here = slot.gear === f.uid;
+    const usedBy = equippedBy(save, f.uid);
+    const here = slotEquip(slot, part) === f.uid;
     const eqBtn = new NeonButton(this, rx + 200, y + 546, {
       w: 360,
       h: 44,
@@ -1035,14 +1073,7 @@ export class SelectScene extends Phaser.Scene {
       size: 22,
       accent: here ? COLORS.dim : COLORS.cyan,
       onPress: () => {
-        if (here) {
-          slot.gear = null;
-          slot.pilot = null;
-        } else {
-          if (usedBy >= 0) save.team[usedBy] = { ...save.team[usedBy], gear: null, pilot: null };
-          slot.gear = f.uid;
-          slot.pilot = f.id;
-        }
+        equipGear(save, this.slot, part, here ? null : f.uid);
         persist();
         this.refresh();
         this.openEquip();

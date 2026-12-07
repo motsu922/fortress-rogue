@@ -211,7 +211,7 @@ test('編成：入手済みの職業と装備で出陣でき、補正が戦闘�
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'e2e/screenshots/hero-modal.png' });
   await tapLogical(page, 1060, 620); // 仲間1に編成
-  await tapLogical(page, 704, 174); // 2枠目の装備ボタン → 装備の画面
+  await tapNamedIn(page, 'Select', 'equip-1'); // 2枠目の装飾品ボタン → 装備の画面
   await page.waitForTimeout(300);
   // 影渡りの外套のカード（並びは等級順なので名前で探す）→ 右の詳細で「装備」
   const gearPos = await page.evaluate(() => {
@@ -1559,4 +1559,37 @@ test('メインメニューの「編成」：戦わずに編成だけでき、�
   await page.screenshot({ path: 'e2e/screenshots/team-edit.png' });
   await tapNamedIn(page, 'Select', 'edit-done');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+});
+
+test('装備の3部位：編成の枠の「武器」から武器のタブが開き、装備すると武器の欄に入る（DECISIONS 306）', async ({ page }) => {
+  await lowQuality(page);
+  await page.addInitScript(() => {
+    const ids = ['storm', 'guardian', 'medic'];
+    localStorage.setItem(
+      'fortress-rogue.save.v1',
+      JSON.stringify({
+        version: 1, coins: 0, gems: 0, starRule: 2,
+        units: ids.map((t, i) => ({ uid: `u${i}`, tank: t, xp: 0, stars: 3, skills: {} })),
+        team: ids.map((t, i) => ({ tank: t, unit: `u${i}`, pilot: null })),
+        gear: [{ uid: 'g1', id: 'hal', q: 0.5, subs: [] }, { uid: 'g2', id: 'w_sword', q: 0.8, subs: [] }, { uid: 'g3', id: 'a_plate', q: 0.5, subs: [] }],
+        materials: {}, tutorial: { battle: true },
+      }),
+    );
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await page.waitForTimeout(400);
+  await tapNamedIn(page, 'Title', 'menu-5');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
+  await page.waitForTimeout(500);
+  await tapNamedIn(page, 'Select', 'equip-0-weapon');
+  await page.waitForTimeout(400);
+  await tapNamedIn(page, 'Select', 'pilot-w_sword'); // 種類の最初の1つは種類名で辿れる
+  await page.waitForTimeout(300);
+  await tapNamedIn(page, 'Select', 'gear-equip');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'e2e/screenshots/gear-weapon.png' });
+  const s = await saveData(page);
+  expect(s.team[0].weapon).toBe('g2');
+  expect(s.team[0].armor ?? null).toBeNull();
 });

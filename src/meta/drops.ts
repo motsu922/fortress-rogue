@@ -4,7 +4,7 @@
  */
 import { Rng } from '../core/rng';
 import type { Difficulty } from '../core/types';
-import { PILOT_LIST } from '../data/pilots';
+import { GEAR_SLOTS, gearKindsOf } from '../data/pilots';
 import type { PilotId } from '../data/pilots';
 import type { Rarity } from '../data/tanks';
 import { addGear } from './collection';
@@ -45,7 +45,9 @@ export function rollDrop(battleSeed: number, unitId: number, difficulty: Difficu
     const rt = GEAR_DROP.rates[difficulty];
     rarity = r < rt.SSR ? 'SSR' : r < rt.SSR + rt.SR ? 'SR' : 'R';
   }
-  const id = PILOT_LIST[rng.int(0, PILOT_LIST.length - 1)].id;
+  // 部位（武器・防具・装飾品）を同じ割合で選んでから、その部位の種類を選ぶ（DECISIONS 306）
+  const kinds = gearKindsOf(GEAR_SLOTS[rng.int(0, GEAR_SLOTS.length - 1)]);
+  const id = kinds[rng.int(0, kinds.length - 1)].id;
   return { id, rarity, unitId, x, y };
 }
 
