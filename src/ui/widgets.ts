@@ -139,6 +139,8 @@ export interface ButtonOptions {
   bare?: boolean;
   /** 枠なしのとき、触っていない間の濃さ（既定 0.5。戦場に重ならない所に置くボタンは 1） */
   bareAlpha?: number;
+  /** 板を絵にする（テクスチャキー。読み込めていなければ今までの板） */
+  plate?: string;
 }
 
 /** タッチしやすいボタン（木の板・金縁。選択中は金色に光る） */
@@ -147,6 +149,7 @@ export class NeonButton extends Phaser.GameObjects.Container {
   readonly label: Phaser.GameObjects.Text;
   readonly sub?: Phaser.GameObjects.Text;
   iconImg?: Phaser.GameObjects.Image;
+  private plateImg?: Phaser.GameObjects.Image;
   private pressScale = 1;
   private opts: ButtonOptions;
   private enabledFlag = true;
@@ -160,6 +163,13 @@ export class NeonButton extends Phaser.GameObjects.Container {
     this.opts = opts;
     this.g = scene.add.graphics();
     this.add(this.g);
+    if (opts.plate && scene.textures.exists(opts.plate)) {
+      const img = scene.add.image(0, 0, opts.plate);
+      const pw = opts.w * 1.08;
+      img.setDisplaySize(pw, (pw * img.height) / img.width);
+      this.plateImg = img;
+      this.add(img);
+    }
     const size = opts.size ?? 20;
     const mk = opts.font === 'px' ? textPX : textJP;
     const icon = opts.icon && scene.textures.exists(opts.icon) ? opts.icon : undefined;
@@ -294,6 +304,18 @@ export class NeonButton extends Phaser.GameObjects.Container {
       this.setScale(this.pressed ? 0.96 : 1);
       // 戦場の上に重なるので半透明（後ろの敵が見える）。選んでいる・押している間だけ濃く
       this.setAlpha(!this.enabledFlag ? 0.2 : this.pressed ? 0.9 : this.selectedFlag ? 0.68 : (this.opts.bareAlpha ?? 0.5));
+      return;
+    }
+    if (this.plateImg) {
+      // 絵の板：選んでいる・押している間は明るく、後ろに金の光
+      if (hot) {
+        g.fillStyle(GOLD, 0.18);
+        g.fillRoundedRect(-w / 2 - 6, -h / 2 - 6, w + 12, h + 12, 14);
+      }
+      this.plateImg.setTint(hot ? 0xffffff : 0xb8aac8);
+      this.label.setColor(this.selectedFlag ? css(COLORS.yellow) : css(COLORS.text));
+      this.label.setShadow(0, 2, '#1a0e06', 0, true, true).setStroke('#1a0e06', 4);
+      this.setScale(this.pressed ? 0.96 : 1);
       return;
     }
     // 影・グラデーションの板・上半分の光沢・下の暗い帯・金の二重縁

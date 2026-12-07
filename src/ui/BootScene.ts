@@ -14,6 +14,8 @@ import type { FamiliarAnim, SpriteManifest } from '../rendering/spriteSheets';
 const MANIFEST_KEY = 'sprite-manifest';
 import { FX_ATLAS, generateFxTextures, generateMiscTextures, generatePilotTextures, generateProjectileTextures, generateTankTextures } from '../rendering/sprites';
 
+const STORY_UI_IDS = ['stage_frame', 'stage_frame_boss', 'stage_medallion', 'stamp_clear', 'padlock', 'next_marker', 'difficulty_0', 'difficulty_1', 'difficulty_2', 'reward_tile', 'chapter_tab', 'scene_window'];
+
 /** 起動：ドット絵・エフェクト用テクスチャを生成 */
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -24,6 +26,8 @@ export class BootScene extends Phaser.Scene {
     this.load.json(MANIFEST_KEY, 'sprites/manifest.json');
     // タイトルのロゴは先に読む（タイトル画面で読み始めると、遅い回線で文字の代わりのまま残ることがあった）
     this.load.image('title_logo', 'ui/title_logo.webp');
+    // ストーリー画面の飾り絵（DECISIONS 296）
+    for (const id of STORY_UI_IDS) this.load.image(`ui_${id}`, `ui/${id}.webp`);
     // メニュー画面の背景（DECISIONS 276）
     for (const id of MENU_BG_IDS) this.load.image(menuBgKey(id), menuBgUrl(id));
     for (const id of ICON_IDS) this.load.image(iconKey(id), `sprites/icons/icon_${id}.png`);
