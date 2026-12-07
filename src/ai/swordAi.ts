@@ -55,6 +55,7 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   // 隠れ身・影分身：押すだけ（2手番に1回）
   const hideW = def.weapons.find((w) => WEAPONS[w].hideSelf && (b.realtime ? b.cooldownLeft(me, w) <= 0 : b.turnCdLeft(me, w) <= 0));
   const decoyReady = def.weapons.includes('decoy') && !me.decoy && (b.realtime ? b.cooldownLeft(me, 'decoy') <= 0 : b.turnCdLeft(me, 'decoy') <= 0);
+  const leapW = def.weapons.some((w) => WEAPONS[w].leap?.once);
   // 0) 押すだけの固有スキル（聖域など）：効きそうなら先に使う（使うと手番が終わる）
   for (const wid of def.weapons) {
     const w = WEAPONS[wid];
@@ -71,7 +72,8 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   }
   if (!me.grounded) return { kind: 'end' };
   // 1a) 影分身：弱ってきて敵が近いなら、分身を残して次の一撃をかわす（DECISIONS 259：以前は届かない時しか使わなかった）
-  if (decoyReady && !b.realtime && me.hp < me.maxHp * 0.6 && foes.some((o) => Math.hypot(o.x - me.x, o.y - me.y) < 220)) {
+  // 跳び掛かりが残っているうちは使わない（跳び掛かったあとでも使えるので、先に使うと一撃を捨てることになる。DECISIONS 298）
+  if (decoyReady && !b.realtime && (pounced || !leapW) && me.hp < me.maxHp * 0.6 && foes.some((o) => Math.hypot(o.x - me.x, o.y - me.y) < 220)) {
     return { kind: 'guard', weaponId: 'decoy' };
   }
   // 1b) フック強襲（ピコ）：刺せる所へフックで飛び込む。着いた次の一撃が強くなる
