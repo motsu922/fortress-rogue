@@ -68,6 +68,21 @@ describe('押すだけの固有スキル（2ターン続く場。DECISIONS 161�
     expect(b.incomingMult(enemy, b.tanks[1])).toBeCloseTo(before * 0.75);
   });
 
+  it('聖域：中にいる敵は聖なる光に焼かれる（外の敵は焼かれない。DECISIONS 294）', () => {
+    const b = setup('seraph_knight');
+    const [me, , near, far] = b.tanks;
+    near.x = me.x + 60;
+    near.y = 0;
+    dropToGround(near, b.terrain);
+    cast(b, 'sanctuary');
+    const f = b.fields.find((q) => q.kind === 'sanctuary')!;
+    const hp0 = near.hp;
+    const hpFar = far.hp;
+    (b as unknown as { fieldPulse: (o: unknown, f: unknown) => void }).fieldPulse(me, f);
+    expect(near.hp).toBeLessThan(hp0);
+    expect(far.hp).toBe(hpFar);
+  });
+
   it('月夜：仲間の陣営に月夜がかかる（仲間の弾 +15%・連鎖の乗った弾 +40%）', () => {
     const b = setup('moon_witch');
     expect(b.nightFor(0)).toBe(false);

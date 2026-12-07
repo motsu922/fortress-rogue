@@ -755,7 +755,7 @@ type MechanicId = 'wind_arrow' | 'flame_wave' | 'dark_vortex' | 'swap_blade' | '
  * 場のわざの1回ぶんの強さ（DECISIONS 284）。場は誰の手番でも手番の始めに働く（3対3なら置いた本人の1手番のあいだに約6回）ので、
  * 1回ぶんは小さめ。
  */
-export const FIELD_PULSE = { stormDamage: 50, stormTargets: 2, sanctuaryHeal: 40 };
+export const FIELD_PULSE = { stormDamage: 50, stormTargets: 2, sanctuaryHeal: 40, sanctuarySmite: 60 };
 
 const INSTANT = (id: 'moon_night' | 'storm_cloud' | 'sanctuary', name: string, short: string, description: string, kind: 'night' | 'storm' | 'sanctuary', color: number): WeaponDef => ({
   id, name, short, description, delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
@@ -766,7 +766,7 @@ const INSTANT = (id: 'moon_night' | 'storm_cloud' | 'sanctuary', name: string, s
 const MECHANICS: Record<MechanicId, WeaponDef> = {
   moon_night: INSTANT('moon_night', '月夜', 'NIGHT', '狙わずに押すだけ。2ターン、戦場を月夜にする。その間、仲間の弾の威力 +15%（連鎖が乗った弾は +40%）。', 'night', 0xc0a0ff),
   storm_cloud: INSTANT('storm_cloud', '雷雲', 'STORM', '狙わずに押すだけ。戦場に雷雲を呼ぶ。すぐに敵2体へ雷が落ち、そのあと自分の手番2回のあいだ、誰の手番でも手番の始めに敵2体へ雷が落ちる（1本 50）。', 'storm', 0x6ac8ff),
-  sanctuary: INSTANT('sanctuary', '聖域', 'SANCTUARY', '狙わずに押すだけ。自分のまわりに、自分の手番2回のあいだ続く聖域を作る。中の仲間は受けるダメージが25%減り、誰の手番でも手番の始めに回復する（40）。', 'sanctuary', 0xfff0b0),
+  sanctuary: INSTANT('sanctuary', '聖域', 'SANCTUARY', '狙わずに押すだけ。自分のまわりに、自分の手番2回のあいだ続く聖域を作る。中の仲間は受けるダメージが25%減り、誰の手番でも手番の始めに回復する（40）。中にいる敵は聖なる光に焼かれる（60）。', 'sanctuary', 0xfff0b0),
   wind_arrow: {
     id: 'wind_arrow', name: '疾風の矢', short: 'GALE',
     description: '風をまとった矢。当たった敵を大きく吹き飛ばす。崖の近くの敵は落ちることも。',

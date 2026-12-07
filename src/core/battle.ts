@@ -1742,7 +1742,15 @@ export class Battle {
     } else if (f.kind === 'sanctuary') {
       this.turnEffect('sanctuary', owner, owner.id, f.x, f.y - 20);
       for (const a of this.tanks) if (a.alive && a.team === owner.team && this.inSanctuary(a)) this.healUnit(a, owner, Math.round(FIELD_PULSE.sanctuaryHeal * mult));
-      this.emit({ type: 'field', tick: this.tick, id: f.id, ownerId: owner.id, kind: f.kind, x: f.x, y: f.y, radius: f.radius, turns: f.turnsLeft, state: 'pulse' });
+      // 中にいる敵は聖なる光に焼かれる（DECISIONS 294）
+      const foes = this.tanks.filter((o) => o.alive && o.team !== owner.team && Math.abs(o.x - f.x) <= f.radius && Math.abs(o.y - f.y) <= f.radius);
+      const points = foes.map((o) => ({ x: o.x, y: o.y - this.defOf(o).hitbox.h / 2 }));
+      this.emit({ type: 'field', tick: this.tick, id: f.id, ownerId: owner.id, kind: f.kind, x: f.x, y: f.y, radius: f.radius, turns: f.turnsLeft, state: 'pulse', points });
+      foes.forEach((o, i) => {
+        const pt = points[i];
+        const kp: Projectile = { id: -(250000 + this.fieldSeq * 10 + i + 1), ownerId: owner.id, weaponId: 'sanctuary', generation: 1, x: pt.x, y: pt.y, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: { ...WEAPONS.normal.warhead, damage: Math.round(FIELD_PULSE.sanctuarySmite * mult), blastRadius: 12, craterRadius: 0 }, alive: false };
+        this.resolveImpact(kp, { kind: 'tank', x: pt.x, y: pt.y, tankId: o.id });
+      });
     }
   }
 

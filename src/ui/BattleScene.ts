@@ -2470,7 +2470,10 @@ export class BattleScene extends Phaser.Scene {
           if (!this.battle.realtime) this.startCinematic(owner.x, owner.y - 20, 2.4, 1100, 0.2);
         } else if (e.state === 'pulse') {
           if (e.kind === 'storm') for (const pt of e.points ?? []) this.stormStrike(pt.x, pt.y);
-          if (e.kind === 'sanctuary') this.effects.heal(e.x, e.y);
+          if (e.kind === 'sanctuary') {
+            this.effects.heal(e.x, e.y);
+            for (const pt of e.points ?? []) this.effects.splitBurst(pt.x, pt.y, 0xfff0b0);
+          }
         } else {
           for (const o of this.fieldViews.get(e.id) ?? []) {
             if (o instanceof Phaser.Time.TimerEvent) (o as Phaser.Time.TimerEvent).remove();

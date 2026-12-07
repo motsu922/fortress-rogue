@@ -611,6 +611,9 @@ export function instantValue(battle: Battle, me: TankState, kind: 'night' | 'sto
   // 聖域：まわり130の仲間の減ったHPと、守り
   let v = 0;
   for (const a of [me, ...mates]) if (Math.abs(a.x - me.x) <= 130 && Math.abs(a.y - me.y) <= 130) v += Math.min(330, a.maxHp - a.hp) * 1.2 + 140;
+  // 中の敵を焼く分（誰の手番でも。DECISIONS 294）
+  const near = battle.tanks.filter((t) => t.alive && t.team !== me.team && Math.abs(t.x - me.x) <= 130 && Math.abs(t.y - me.y) <= 130).length;
+  v += near * FIELD_PULSE.sanctuarySmite * (battle.realtime ? 1 : battle.pulseRate()) * 1.5;
   return v;
 }
 
