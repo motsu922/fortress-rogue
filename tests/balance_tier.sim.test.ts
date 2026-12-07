@@ -10,6 +10,7 @@ import type { TankId } from '../src/data/tanks';
 import { STAR_MAX, initialStars } from '../src/meta/collection';
 import { PROGRESSION, maxLevelFor } from '../src/meta/progression';
 import { AiController } from '../src/ui/aiController';
+import { tierScore } from './tierScore';
 
 /**
  * 育て切った前提のキャラ評価（tier 表の元）。BALANCE=1 のときのみ実行。
@@ -19,7 +20,8 @@ import { AiController } from '../src/ui/aiController';
  *   ・育て切ったライバル3人（2組）との対戦 各2戦
  * 勝率・本人の与ダメ・勝ったときの残りHP に加えて、チーム全体の与ダメ・被ダメ・回復、
  * 本人がかけた状態異常の数、本人の連鎖を味方が使った数、勝つまでの手数を出す（デバフ・連鎖・強化の効き目を含めて比べるため）。
- * 列: id rarity name base 物語勝 物語数 対戦勝 対戦数 本人与ダメ 勝時残HP チーム与ダメ 被ダメ 回復 状態異常 連鎖 勝ちまでの手数
+ * 列: id rarity name base 物語勝 物語数 対戦勝 対戦数 本人与ダメ 勝時残HP チーム与ダメ 被ダメ 回復 状態異常 連鎖 勝ちまでの手数 総合
+ * 総合（tierScore。DECISIONS 291）が tier の点：勝率・勝ったときの残りHP・決着の速さ。チーム与ダメは早く勝つほど低く出るので参考
  */
 const PARTNERS: TankId[] = ['guardian', 'vulcan'];
 const STORY_IDS = ['5-1', '5-2', '5-3', '5-4', '5-5', '5-6', '6-1', '6-2', '6-3', '6-4', '6-5', '6-6'];
@@ -156,7 +158,8 @@ run('tier (fully raised)', () => {
       });
       const n = sn2 + pn;
       const line = [c.id, c.rarity, c.name, c.base ?? c.id, sw, sn2, pw, pn, Math.round(dmg / n), wins ? (hpw / wins).toFixed(3) : '0',
-        Math.round(team / n), Math.round(taken / n), Math.round(healed / n), (debuffs / n).toFixed(1), (links / n).toFixed(1), wins ? (winTurns / wins).toFixed(1) : '0'].join('\t');
+        Math.round(team / n), Math.round(taken / n), Math.round(healed / n), (debuffs / n).toFixed(1), (links / n).toFixed(1), wins ? (winTurns / wins).toFixed(1) : '0',
+        tierScore(wins / n, wins ? hpw / wins : 0, wins ? winTurns / wins : 0).toFixed(1)].join('\t');
       lines.push(line);
       console.log(line);
       // わざごと：id わざ 使った回数(1戦あたり) 1回の与ダメ 1回の状態異常 1回の回復 本人の与ダメに占める割合

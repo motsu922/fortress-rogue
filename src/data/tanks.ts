@@ -1002,7 +1002,7 @@ const LIMITED: TankDef[] = [
     weaponNames: { normal: '金の薬瓶', gold_shield: '黄金の盾', gold_flask: '黄金錬成' } }),
   limited('phantom_mirage', { id: 'quick_gunner', rarity: 'SR', name: 'リリィ', epithet: '早撃ちの少女', nameEn: 'LILY', role: '連射',
     description: '酒場で育った早撃ち娘。抜くのも撃つのも誰より速い。3発の連射で押し切る。',
-    maxHp: 1120, firepower: 0.92, weapons: ['bullet', 'triple_shot', 'flash_bomb'], weaponNames: { bullet: '早撃ち', triple_shot: '連射', flash_bomb: '目くらまし' } }),
+    maxHp: 1000, firepower: 0.92, weapons: ['bullet', 'triple_shot', 'flash_bomb'], weaponNames: { bullet: '早撃ち', triple_shot: '連射', flash_bomb: '目くらまし' } }),
   limited('phantom_mirage', { id: 'magic_marksman', rarity: 'SSR', name: 'ザミエル', epithet: '魔弾の射手', nameEn: 'SAMIEL', role: '跳弾・狙撃',
     description: '跳ね返る魔弾を操る謎の射手。物陰に逃げ場はない。狙いは自然と敵へ吸い寄せられる。',
     maxHp: 1250, firepower: 1.4, weapons: ['hex_bullet', 'ricochet', 'rail'], aimAssistDeg: 3,
