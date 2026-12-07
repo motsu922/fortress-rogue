@@ -11,6 +11,7 @@ import { REALTIME } from '../data/realtime';
 import type { CastKind, WeaponId } from '../data/weapons';
 import type { TankDef } from '../data/tanks';
 import type { PhysicsEnv, Projectile } from '../physics/projectile';
+import { BOUNCE_HOP_RANGE } from '../physics/projectile';
 import { hoverMove, hoverStep, moveStep, settleStep } from '../physics/tankBody';
 import type { Terrain } from '../terrain/terrain';
 
@@ -643,6 +644,29 @@ function refine(battle: Battle, shooter: TankState, c: ShotCandidate, step: numb
  * AIの行動決定。複数の角度・パワー・武器（・移動位置）を同じ物理でシミュレーションし、
  * 期待ダメージ・命中可能性・地形破壊・落下撃破・自爆リスク・次回行動順・移動後の安全性で評価する。
  */
+/** 跳ねる弾を持つ敵の数（DECISIONS 301） */
+function bounceFoes(battle: Battle, me: TankState): number {
+  let n = 0;
+  for (const t of battle.tanks) if (t.alive && t.team !== me.team && battle.defOf(t).weapons.some((w) => WEAPONS[w].behavior === 'bounce')) n++;
+  return n;
+}
+
+/**
+ * 固まる危なさ：敵が跳ねる弾を持つとき、味方と跳ね移りの届く距離にいると、まとめて当てられる（DECISIONS 301）。
+ * 近くの味方1人・跳ねる弾を持つ敵1人（2人まで）ごとに CLUSTER_RISK 点引く（連鎖の後押し 35 点より少し小さい）。
+ */
+export const CLUSTER_RISK = 20;
+export function clusterRisk(battle: Battle, me: TankState, x: number, y: number): number {
+  const foes = Math.min(2, bounceFoes(battle, me));
+  if (!foes) return 0;
+  let near = 0;
+  for (const al of battle.tanks) {
+    if (!al.alive || al.team !== me.team || al.id === me.id) continue;
+    if (Math.hypot(al.x - x, al.y - y) <= BOUNCE_HOP_RANGE) near++;
+  }
+  return near * foes * CLUSTER_RISK;
+}
+
 export function planAiAction(battle: Battle, unitId: number, difficulty: Difficulty, rng: Rng, allowMove = true): AiPlan {
   const start = typeof performance !== 'undefined' ? performance.now() : 0;
   const profile = AI_PROFILES[difficulty];
@@ -652,7 +676,7 @@ export function planAiAction(battle: Battle, unitId: number, difficulty: Difficu
     clone.x = x;
     clone.y = y;
     const shots = searchShots(battle, clone, profile, rng);
-    const safety = positionSafety(battle.terrain, x, y) * 40 * profile.safetyWeight;
+    const safety = positionSafety(battle.terrain, x, y) * 40 * profile.safetyWeight - clusterRisk(battle, me, x, y) * profile.safetyWeight;
     return { shots, safety, bestScore: (shots[0]?.score ?? -100) + safety };
   };
   const here = evalAt(me.x, me.y);
@@ -669,7 +693,8 @@ export function planAiAction(battle: Battle, unitId: number, difficulty: Difficu
       for (const al of battle.tanks) {
         if (!al.alive || al.team !== me.team || al.id === me.id) continue;
         const dir = fx >= al.x ? 1 : -1;
-        for (const back of [55]) {
+        // 敵が跳ねる弾を持つなら、跳ね移られない少し離れた後ろも（DECISIONS 301）
+        for (const back of bounceFoes(battle, me) > 0 ? [55, BOUNCE_HOP_RANGE + 12] : [55]) {
           const dx = al.x - dir * back - me.x;
           if (Math.abs(dx) >= 8 && Math.abs(dx) <= def.moveRange) dxs.push(dx);
         }

@@ -257,7 +257,7 @@ const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'pois
     id: 'bouncer',
     name: '跳弾',
     short: 'BOUNCER',
-    description: '壁・地面・敵の体で3回まで跳ね返り、最後に炸裂。敵に当たると跳ね返りながらダメージ（壁際では何度も当たる）。',
+    description: '壁・地面・敵の体で3回まで跳ね返り、最後に炸裂。敵に当たると跳ね返りながらダメージ。固まった敵へは跳ね移り、穴や壁際の敵には何度も当たる。',
     delayKey: 'bounceShot',
     behavior: 'bounce',
     muzzleSpeed: 520,
@@ -700,7 +700,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   },
   ricochet: {
     id: 'ricochet', name: '跳弾', short: 'RICOCHET',
-    description: '壁・地面・敵の体で4回まで跳ね返る魔弾。敵に当たると跳ね返りながらダメージ（壁際では何度も当たる）。物陰の敵も狙える。風の影響を受けない。',
+    description: '壁・地面・敵の体で4回まで跳ね返る魔弾。敵に当たると跳ね返りながらダメージ。固まった敵へは跳ね移り、穴や壁際の敵には何度も当たる。物陰の敵も狙える。風の影響を受けない。',
     delayKey: 'bounceShot', behavior: 'bounce', muzzleSpeed: 950, mass: 1, gravityScale: 0.06, windFactor: 0,
     bounce: { count: 4, restitution: 0.92 },
     warhead: { damage: 330, blastRadius: 24, craterRadius: 12, craterShape: 'circle', rockPower: 0.4, executeOnWeak: true },

@@ -1,5 +1,5 @@
 import type { BehaviorId, WeaponDef } from '../data/weapons';
-import { nearestFoe } from '../physics/projectile';
+import { hopToward, nearestFoe, pitTarget } from '../physics/projectile';
 import type { Collision, PhysicsEnv, Projectile } from '../physics/projectile';
 
 /**
@@ -67,7 +67,11 @@ const bounce: WeaponBehavior = {
     p.vy = (p.vy - 2 * dot * ny) * e;
     p.x = col.prevX + nx;
     p.y = col.prevY + ny;
-    p.bouncesLeft = (p.bouncesLeft ?? 0) - 1;
+    // 穴（クレーター）・壁際の敵がすぐそばにいれば、そちらへ跳ね戻る（DECISIONS 302）。
+    // 敵に当たった直後の穴の壁での跳ね返りは数えない（穴の中では、跳ね返りの数だけ敵に当たる）
+    const pit = pitTarget(env, p, p.x, p.y);
+    if (pit) hopToward(p, p.x, p.y, pit.cx, pit.cy, Math.hypot(p.vx, p.vy), weapon.gravityScale);
+    if (!(pit && p.bounceFrom !== undefined)) p.bouncesLeft = (p.bouncesLeft ?? 0) - 1;
     // 壁で跳ねたら、さっき跳ね返った敵にもまた当たる（狭い所で何度も当たる。DECISIONS 300）
     p.bounceFrom = undefined;
     return true;

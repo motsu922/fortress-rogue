@@ -11,6 +11,55 @@ import type { LinkDef } from '../data/links';
 import type { WarheadDef, WeaponDef } from '../data/weapons';
 import type { Terrain } from '../terrain/terrain';
 
+/** 跳弾が敵に当たったあと、跳ね移れる別の敵までの距離（当たった敵の体の中心から。DECISIONS 301） */
+export const BOUNCE_HOP_RANGE = 80;
+/** 跳ね移るときの最低の速さ */
+const BOUNCE_HOP_MIN_SPEED = 320;
+
+/** 跳弾を (sx,sy) から敵の体の中心 (cx,cy) へ向ける（落ちる分を見込んで少し上へ）。DECISIONS 301・302 */
+export function hopToward(p: Projectile, sx: number, sy: number, cx: number, cy: number, speed: number, gravityScale: number): void {
+  const dist = Math.max(1, Math.hypot(cx - sx, cy - sy));
+  const v = Math.max(speed, BOUNCE_HOP_MIN_SPEED);
+  const ft = dist / v;
+  p.vx = ((cx - sx) / dist) * v;
+  p.vy = ((cy - sy) / dist) * v - 0.5 * GRAVITY * gravityScale * ft;
+}
+
+/**
+ * 穴・壁際の判定：足もとから PIT_H の高さで左右 PIT_SIDE 以内の両側に地形がある（穴の中）か、
+ * WALL_H の高さで片側 WALL_SIDE 以内に地形がある（高い壁のすぐ横）。ゆるい坂では穴にならない
+ */
+const PIT_SIDE = 70;
+/** 穴の中の敵に当たって跳ねるときの速さの上限（横・上） */
+const PIT_POP_VX = 30;
+const PIT_POP_VY = 200;
+const PIT_H = 14;
+const WALL_SIDE = 36;
+const WALL_H = 24;
+function sideWall(terrain: PhysicsEnv['terrain'], t: HitboxView, dir: 1 | -1, reach: number, height: number): boolean {
+  const y = Math.round(t.y - height);
+  for (let d = t.w / 2 + 2; d <= reach; d += 2) if (terrain.isSolid(Math.round(t.x + dir * d), y)) return true;
+  return false;
+}
+export function enclosed(terrain: PhysicsEnv['terrain'], t: HitboxView): boolean {
+  if (sideWall(terrain, t, -1, PIT_SIDE, PIT_H) && sideWall(terrain, t, 1, PIT_SIDE, PIT_H)) return true;
+  return sideWall(terrain, t, -1, WALL_SIDE, WALL_H) || sideWall(terrain, t, 1, WALL_SIDE, WALL_H);
+}
+
+/**
+ * 地形で跳ねたとき、近くの穴（クレーター）・壁際にいる敵へ跳ね戻る先（DECISIONS 302）。
+ * 地形を壊して穴を作り、そこへ跳弾を撃つと、穴の壁と敵の間を跳ねて何度も当たる。
+ */
+export function pitTarget(env: PhysicsEnv, p: Projectile, x: number, y: number): { cx: number; cy: number } | null {
+  const ownerTeam = env.tanks.find((t) => t.id === p.ownerId)?.team;
+  const f = nearestFoe(env, ownerTeam, (t, cx, cy) => {
+    if (t.id === p.ownerId) return Infinity;
+    const d = Math.hypot(cx - x, cy - y);
+    return d <= BOUNCE_HOP_RANGE && enclosed(env.terrain, t) ? d : Infinity;
+  });
+  return f ? { cx: f.cx, cy: f.cy } : null;
+}
+
 export interface Projectile {
   id: number;
   ownerId: number;
@@ -39,6 +88,8 @@ export interface Projectile {
   bouncesLeft?: number;
   /** 跳弾：いま跳ね返ったばかりの敵（壁で跳ねるまで同じ敵には当たらない。DECISIONS 300） */
   bounceFrom?: number;
+  /** 跳弾：跳ね返りで当てた敵（近くの敵へ跳ね移るときは、まだ当てていない敵を選ぶ。DECISIONS 301） */
+  bounceHit?: number[];
   /** メテオ弾：急降下済み */
   dived?: boolean;
   /** 敵を貫く弾：もう貫いた敵（同じ敵には1回だけ） */
@@ -278,9 +329,20 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
           }
           const dot = p.vx * nx + p.vy * ny;
           const e = weapon.bounce?.restitution ?? 0.7;
-          if (dot < 0) {
+          p.bounceHit = [...(p.bounceHit ?? []), tank.id];
+          // 近くにまだ当たっていない敵がいれば、そちらへ跳ね移る（固まっていると次々に当たる。DECISIONS 301）
+          const hop = nearestFoe(env, ownerTeam, (t, hx, hy) =>
+            t.id === tank.id || t.id === p.ownerId || p.bounceHit!.includes(t.id) ? Infinity : Math.hypot(hx - cx, hy - cy) <= BOUNCE_HOP_RANGE ? Math.hypot(hx - sx, hy - sy) : Infinity,
+          );
+          if (hop) hopToward(p, sx, sy, hop.cx, hop.cy, Math.hypot(p.vx, p.vy) * e, weapon.gravityScale);
+          else if (dot < 0) {
             p.vx = (p.vx - 2 * dot * nx) * e;
             p.vy = (p.vy - 2 * dot * ny) * e;
+          }
+          // 穴の中の敵からは、穴の外へ飛び出さないよう小さく上へ跳ねる（落ちて穴の壁・床で跳ね、また敵へ。DECISIONS 302）
+          if (!hop && weapon.gravityScale >= 0.5 && enclosed(env.terrain, tank)) {
+            p.vx = Math.max(-PIT_POP_VX, Math.min(PIT_POP_VX, p.vx));
+            p.vy = -Math.min(Math.max(Math.abs(p.vy), 150), PIT_POP_VY);
           }
           p.bouncesLeft = (p.bouncesLeft ?? 0) - 1;
           p.bounceFrom = tank.id;
