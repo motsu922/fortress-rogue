@@ -899,7 +899,7 @@ const LIMITED: TankDef[] = [
     trait: { name: '魔剣の渇き', text: '受けるダメージが常に半分・攻撃 ×1.25・敵を倒すとHPが20%戻り、次の手番が早まる' }, killHeal: 0.2, killHaste: 60 }),
   limited('guardian', { id: 'seraph_knight', rarity: 'SSR', name: 'セラフィナ', epithet: '天翼の聖騎士', nameEn: 'SERAPHINA', role: '近接・守護',
     description: '天から降りた守り手。仲間の盾になることを誇りにする。跳び込んだ道の仲間に守りの羽を授け、遠くの仲間まで肩代わりする。',
-    maxHp: 1320, firepower: 1.05, weapons: ['seraph_leap', 'guard', 'sanctuary'], jumpMult: 1.2, intercept: 200, interceptHeal: 0.15,
+    maxHp: 1320, firepower: 1.3, weapons: ['seraph_leap', 'guard', 'sanctuary'], jumpMult: 1.2, intercept: 200, interceptHeal: 0.15,
     trait: { name: '守護天使', text: '受けるダメージが常に半分・盾の肩代わり範囲が2倍・肩代わりで受けたダメージの15%を回復' },
     weaponNames: { guard: '聖盾', seraph_leap: '天翔の加護', sanctuary: '天翼の聖域' } }),
   // ── 弓使い ──
@@ -1021,7 +1021,7 @@ const LIMITED: TankDef[] = [
     weaponNames: { stab: '宙返り斬り', snare: '投げ鈴', ambush: '煙玉' } }),
   limited('medic', { id: 'saint', rarity: 'SSR', name: 'エルシア', epithet: '聖女', nameEn: 'ELSIA', role: '復活・守護',
     description: '奇跡を一度だけ起こせると伝わる聖女。静かに祈る。倒れた仲間を起こし、そばの仲間を守る。',
-    maxHp: 1200, weapons: ['normal', 'repair', 'revive'], auraGuard: { radius: 90, mult: 0.75 },
+    maxHp: 1300, firepower: 1.1, weapons: ['normal', 'repair', 'revive'], auraGuard: { radius: 90, mult: 0.75 },
     trait: { name: '聖域', text: '近く（90以内）の仲間（自分以外）が受けるダメージ -25%・復活の祈りは1戦に1回' },
     weaponNames: { normal: '光弾', repair: '癒しの祈り', revive: '復活の祈り' } }),
   limited('medic', { id: 'harmonia', rarity: 'SSR', name: 'ハルモニア', epithet: '星詠みの歌姫', nameEn: 'HARMONIA', role: '手番・支援',

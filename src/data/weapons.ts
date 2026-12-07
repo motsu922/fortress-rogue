@@ -606,7 +606,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
     description: '光の翼で跳び込んで体当たりする。飛んだ道の上にいる仲間に「守りの羽」（次に受けるダメージ半分）を授ける。',
     delayKey: 'bounceShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
     warhead: NO_WARHEAD,
-    leap: { speed: 480, stamina: 45, cooldown: 0.8, damage: 240, ward: 0.5 },
+    leap: { speed: 480, stamina: 45, cooldown: 0.8, damage: 300, ward: 0.5 },
     fx: { color: 0xfff0b0, trailColor: 0xffe080, explosionScale: 0, shake: 3 },
   },
   root_arrow: {
