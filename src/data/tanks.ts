@@ -907,7 +907,7 @@ const LIMITED: TankDef[] = [
   // ── 弓使い ──
   limited('storm', { id: 'elf_archer', rarity: 'SR', name: 'リーフェ', epithet: '森の射手', nameEn: 'LIEFE', role: '精密射撃',
     description: '風の声を聴く森の少女。のんびり屋だが矢は外さない。矢は風に流されない。',
-    windScale: 0.7, firepower: 0.92, weapons: ['normal', 'wind_arrow', 'split'], trait: { name: '風読み', text: '矢が風の影響を受けにくい（7割）・頭に当てると一撃必殺（ボス以外）' },
+    windScale: 0.7, firepower: 0.82, weapons: ['normal', 'wind_arrow', 'split'], trait: { name: '風読み', text: '矢が風の影響を受けにくい（7割）・頭に当てると一撃必殺（ボス以外）' },
     weaponNames: { normal: '矢', wind_arrow: '疾風の矢', split: '木の葉の矢雨' } }),
   limited('storm', { id: 'shadow_hunter', rarity: 'SR', name: 'ノクト', epithet: '影弓の狩人', nameEn: 'NOCT', role: '精密射撃・スロウ',
     description: '夜にだけ狩りをする寡黙な狩人。影縫いの矢で獲物の足を縫い止める。',

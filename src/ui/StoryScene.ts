@@ -26,6 +26,17 @@ import { getStage } from '../data/stages';
 import type { Modal } from './widgets';
 
 const DIFF_LABEL = { easy: 'やさしい', normal: 'ふつう', hard: 'むずかしい' } as const;
+/** 飾り絵の枠の窓（絵の幅・高さに対する割合：左・右・上・下）。戦場の絵はこの中だけに描く */
+const FRAME_WINDOW: Record<string, [number, number, number, number]> = {
+  ui_stage_frame: [0.03, 0.969, 0.089, 0.929],
+  ui_stage_frame_boss: [0.073, 0.926, 0.101, 0.848],
+  ui_scene_window: [0.06, 0.939, 0.136, 0.755],
+};
+/** 枠の窓の四角（少しだけ枠の下にもぐらせる） */
+function windowRect(x: number, y: number, w: number, h: number, f: [number, number, number, number]) {
+  const m = 2;
+  return { x: x + w * f[0] - m, y: y + h * f[2] - m, w: w * (f[1] - f[0]) + m * 2, h: h * (f[3] - f[2]) + m * 2 };
+}
 const DIFF_INDEX = { easy: 0, normal: 1, hard: 2 } as const;
 const DIFF_COLOR = { easy: 0x8ad860, normal: 0xffd870, hard: 0xff6a5a } as const;
 
@@ -213,25 +224,27 @@ export class StoryScene extends Phaser.Scene {
       const isNext = s.id === next && open;
       const tier = s.boss ? 'SSR' : stars ? 'SR' : 'plain';
       const edge = s.boss ? 0xffd84d : stars ? 0xd77bff : 0x7a6496;
-      const cg = this.add.graphics();
-      drawCard(cg, p.x, p.y, W, H, tier, { selected: isNext, dim: !open });
+      const frameKey = s.boss ? 'ui_stage_frame_boss' : 'ui_stage_frame';
+      const framed = this.textures.exists(frameKey);
+      // 絵の枠があれば、戦場の絵は枠の窓の中だけ（はみ出さない）
+      const I = framed ? windowRect(p.x - 7, p.y - 7, W + 14, H + 14, FRAME_WINDOW[frameKey]) : { x: p.x + 5, y: p.y + 5, w: W - 10, h: H - 10 };
+      if (!framed) drawCard(this.add.graphics(), p.x, p.y, W, H, tier, { selected: isNext, dim: !open });
       // 戦場の絵（遠景＋中景）
-      stageThumb(this, s.stageId, p.x + 5, p.y + 5, W - 10, H - 10, { alpha: open ? 0.95 : 0.3, focusY: 0.7 });
+      stageThumb(this, s.stageId, I.x, I.y, I.w, I.h, { alpha: open ? 0.95 : 0.3, focusY: 0.7 });
       const ov = this.add.graphics();
       // 上と下を暗く（字と敵を読みやすく）
       for (let k = 0; k < 8; k++) {
         ov.fillStyle(0x0c0614, 0.11 * (8 - k) * 0.9);
-        ov.fillRect(p.x + 5, p.y + 5 + k * 9, W - 10, 9);
+        ov.fillRect(I.x, I.y + k * 9, I.w, 9);
         ov.fillStyle(0x0c0614, 0.07 * (8 - k) * 0.9);
-        ov.fillRect(p.x + 5, p.y + H - 5 - (k + 1) * 8, W - 10, 8);
+        ov.fillRect(I.x, I.y + I.h - (k + 1) * 8, I.w, 8);
       }
       if (s.boss) {
         ov.fillStyle(0x801020, open ? 0.16 : 0.08);
-        ov.fillRect(p.x + 5, p.y + 5, W - 10, H - 10);
+        ov.fillRect(I.x, I.y, I.w, I.h);
       }
       // 縁（飾り絵があれば絵の枠。DECISIONS 296）
-      const frameKey = s.boss ? 'ui_stage_frame_boss' : 'ui_stage_frame';
-      if (this.textures.exists(frameKey)) {
+      if (framed) {
         this.add.image(p.x + W / 2, p.y + H / 2, frameKey).setDisplaySize(W + 14, H + 14).setTint(open ? 0xffffff : 0x8a7ca0);
       } else {
         ov.lineStyle(isNext ? 4 : 3, isNext ? GOLD : edge, open ? 1 : 0.5);
@@ -242,7 +255,11 @@ export class StoryScene extends Phaser.Scene {
         for (const [cx, cy] of [[p.x + 6, p.y + 6], [p.x + W - 6, p.y + 6], [p.x + 6, p.y + H - 6], [p.x + W - 6, p.y + H - 6]]) diamond(ov, cx, cy, 5);
       }
       // 次に挑むステージ：脈打つ金の光
-      if (isNext) {
+      if (isNext && framed) {
+        // 枠の形のまま明るく光らせる（四角い光が枠からはみ出さないように）
+        const glow = this.add.image(p.x + W / 2, p.y + H / 2, frameKey).setDisplaySize(W + 14, H + 14).setBlendMode(Phaser.BlendModes.ADD);
+        this.tweens.add({ targets: glow, alpha: { from: 0, to: 0.7 }, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      } else if (isNext) {
         const glow = this.add.graphics();
         glow.lineStyle(8, GOLD, 0.6);
         glow.strokeRoundedRect(p.x - 4, p.y - 4, W + 8, H + 8, 13);
@@ -277,8 +294,9 @@ export class StoryScene extends Phaser.Scene {
       s.enemies.slice(0, 4).forEach((e, k) => {
         const big = !!TANKS[e.id]?.boss;
         const ex = p.x + 50 + k * 70;
-        sg.fillStyle(0x000000, 0.45).fillEllipse(ex, p.y + 178, big ? 70 : 44, 9);
-        unitImage(this, ex, p.y + 178, e.id, 1, (big ? 1.2 : 2.2) * PORTRAIT_SCALE).setFlipX(true).setAlpha(open ? 1 : 0.3);
+        const fy = Math.min(p.y + 178, I.y + I.h - 6);
+        sg.fillStyle(0x000000, 0.45).fillEllipse(ex, fy, big ? 70 : 44, 9);
+        unitImage(this, ex, fy, e.id, 1, (big ? 1.2 : 2.2) * PORTRAIT_SCALE).setFlipX(true).setAlpha(open ? 1 : 0.3);
       });
       if (s.enemies.length > 4) textPX(this, p.x + 52 + 4 * 66 - 20, p.y + 170, `+${s.enemies.length - 4}`, 14, COLORS.text).setStroke('#1a0e06', 4);
       // ★の台（右下）
@@ -288,7 +306,8 @@ export class StoryScene extends Phaser.Scene {
       for (let k = 0; k < 3; k++) drawStar(pg, p.x + W - 89 + k * 30, p.y + H - 29, 11, k < stars ? COLORS.yellow : 0x3e3450, k < stars);
       if (!open) {
         const lg = this.add.graphics();
-        lg.fillStyle(0x0a0610, 0.55).fillRoundedRect(p.x, p.y, W, H, 9);
+        if (framed) lg.fillStyle(0x0a0610, 0.55).fillRect(I.x, I.y, I.w, I.h);
+        else lg.fillStyle(0x0a0610, 0.55).fillRoundedRect(p.x, p.y, W, H, 9);
         if (this.textures.exists('ui_padlock')) this.add.image(p.x + W / 2, p.y + 88, 'ui_padlock').setDisplaySize(50, 66);
         else drawLock(lg, p.x + W / 2, p.y + 92);
         textJP(this, p.x + W / 2, p.y + 138, '前のステージをクリアで解放', 16, COLORS.dim).setOrigin(0.5).setStroke('#0a0610', 4);
@@ -371,17 +390,21 @@ export class StoryScene extends Phaser.Scene {
     const PY = y + 118;
     const PW = 440;
     const PH = 236;
-    const eg = this.add.graphics();
-    drawCard(eg, PX, PY, PW, PH, s.boss ? 'SSR' : 'plain');
-    c.add(eg);
-    c.add(stageThumb(this, s.stageId, PX + 5, PY + 5, PW - 10, PH - 10, { focusY: 0.8 }));
+    const framed = this.textures.exists('ui_scene_window');
+    const FR = { x: PX - 10, y: PY - 10, w: PW + 20, h: PH + 20 };
+    const I = framed ? windowRect(FR.x, FR.y, FR.w, FR.h, FRAME_WINDOW.ui_scene_window) : { x: PX + 5, y: PY + 5, w: PW - 10, h: PH - 10 };
+    if (!framed) {
+      const eg = this.add.graphics();
+      drawCard(eg, PX, PY, PW, PH, s.boss ? 'SSR' : 'plain');
+      c.add(eg);
+    }
+    c.add(stageThumb(this, s.stageId, I.x, I.y, I.w, I.h, { focusY: 0.8 }));
     const ov = this.add.graphics();
-    for (let k = 0; k < 8; k++) {
-      ov.fillStyle(0x0c0614, 0.06 * (8 - k));
-      ov.fillRect(PX + 5, PY + PH - 5 - (k + 1) * 9, PW - 10, 9);
+    for (let k = 0; k < 6; k++) {
+      ov.fillStyle(0x0c0614, 0.05 * (6 - k));
+      ov.fillRect(I.x, I.y + I.h - (k + 1) * 8, I.w, 8);
     }
     c.add(ov);
-    const framed = this.textures.exists('ui_scene_window');
     if (framed) c.add(this.add.image(PX + PW / 2, PY + PH / 2, 'ui_scene_window').setDisplaySize(PW + 20, PH + 20));
     else {
       ov.lineStyle(3, s.boss ? 0xffd84d : 0x7a6496, 1).strokeRoundedRect(PX + 1, PY + 1, PW - 2, PH - 2, 9);
@@ -390,7 +413,8 @@ export class StoryScene extends Phaser.Scene {
     const gap = Math.min(104, (PW - 60) / Math.max(1, s.enemies.length - 1));
     const x0 = PX + PW / 2 - (gap * (s.enemies.length - 1)) / 2;
     // 額縁の絵には石の台があるので、敵はその上に立つ
-    const foot = framed ? PY + PH * 0.79 : PY + PH - 44;
+    const foot = framed ? FR.y + FR.h * 0.775 : PY + PH - 44;
+    const nameY = framed ? FR.y + FR.h * 0.815 : foot + 20;
     s.enemies.forEach((e, k) => {
       const d = TANKS[e.id];
       const ex = x0 + k * gap;
@@ -399,20 +423,20 @@ export class StoryScene extends Phaser.Scene {
       c.add(sh);
       c.add(unitImage(this, ex, foot, e.id, 1, (d.boss ? 1.8 : 3.4) * PORTRAIT_SCALE).setFlipX(true));
       // 名前の札
-      const t = textJP(this, ex, foot + 20, d.name, 14, d.monster ? COLORS.text : COLORS.yellow).setOrigin(0.5).setStroke('#0a0610', 3);
+      const t = textJP(this, ex, nameY, d.name, 14, d.monster ? COLORS.text : COLORS.yellow).setOrigin(0.5).setStroke('#0a0610', 3);
       if (t.width > gap - 14) t.setScale((gap - 14) / t.width);
       const pill = this.add.graphics();
       const pw = Math.min(gap - 6, t.displayWidth + 20);
-      pill.fillStyle(0x0c0614, 0.82).fillRoundedRect(ex - pw / 2, foot + 8, pw, 24, 12);
-      pill.lineStyle(1, d.boss ? 0xff6a7a : d.monster ? 0x7a6496 : GOLD, 0.9).strokeRoundedRect(ex - pw / 2, foot + 8, pw, 24, 12);
+      pill.fillStyle(0x0c0614, 0.82).fillRoundedRect(ex - pw / 2, nameY - 11, pw, 22, 11);
+      pill.lineStyle(1, d.boss ? 0xff6a7a : d.monster ? 0x7a6496 : GOLD, 0.9).strokeRoundedRect(ex - pw / 2, nameY - 11, pw, 22, 11);
       c.add([pill, t]);
       if (!d.monster) {
         const lv = this.add.graphics();
-        lv.fillStyle(0x3a2a10, 0.92).fillRoundedRect(ex - 24, PY + 14, 48, 22, 6);
-        lv.lineStyle(1.5, GOLD, 1).strokeRoundedRect(ex - 24, PY + 14, 48, 22, 6);
-        c.add([lv, textPX(this, ex, PY + 25, `Lv${e.level ?? 1}`, 13, COLORS.yellow).setOrigin(0.5)]);
+        lv.fillStyle(0x3a2a10, 0.92).fillRoundedRect(ex - 24, I.y + 8, 48, 22, 6);
+        lv.lineStyle(1.5, GOLD, 1).strokeRoundedRect(ex - 24, I.y + 8, 48, 22, 6);
+        c.add([lv, textPX(this, ex, I.y + 19, `Lv${e.level ?? 1}`, 13, COLORS.yellow).setOrigin(0.5)]);
       }
-      if (d.boss) c.add(textPX(this, ex, PY + 26, 'BOSS', 16, 0xff6a7a).setOrigin(0.5).setStroke('#3a0610', 4));
+      if (d.boss) c.add(textPX(this, ex, I.y + 20, 'BOSS', 16, 0xff6a7a).setOrigin(0.5).setStroke('#3a0610', 4));
     });
     // 戦場の名前と目標
     const info = this.add.graphics();
