@@ -639,10 +639,9 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   },
   decoy: {
     id: 'decoy', name: '影分身', short: 'DECOY',
-    description: '狙わずに押すだけ。今いる場所に影の分身を残す。次に受ける攻撃を1回だけ分身が引き受けて消える。手番は終わらない。2手番に1回（DECISIONS 287）。',
+    description: '狙わずに押すだけ。今いる場所に影の分身を残す。次に受ける攻撃を1回だけ分身が引き受けて消える。手番は終わらない。毎手番使える（DECISIONS 298）。',
     delayKey: 'moveOnly', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
     warhead: NO_WARHEAD,
-    cooldownTurns: 2,
     guard: { mult: 1, cooldown: 8, seconds: 6 },
     decoy: true,
     fx: { color: 0xa060e0, trailColor: 0x6030a0, explosionScale: 0, shake: 0 },
