@@ -40,7 +40,7 @@ function windowRect(x: number, y: number, w: number, h: number, f: [number, numb
 }
 /** 地図の紙の上の見出し：濃い墨色の太字 */
 function inkTitle(parts: Phaser.GameObjects.GameObject[]) {
-  for (const o of parts) if (o instanceof Phaser.GameObjects.Text) o.setFontStyle('bold').setFontSize(22);
+  for (const o of parts) if (o instanceof Phaser.GameObjects.Text) o.setFontStyle('bold').setFontSize(22).setStroke('#f3e2b8', 5);
   return parts;
 }
 const DIFF_INDEX = { easy: 0, normal: 1, hard: 2 } as const;

@@ -14,7 +14,7 @@ import type { FamiliarAnim, SpriteManifest } from '../rendering/spriteSheets';
 const MANIFEST_KEY = 'sprite-manifest';
 import { FX_ATLAS, generateFxTextures, generateMiscTextures, generatePilotTextures, generateProjectileTextures, generateTankTextures } from '../rendering/sprites';
 
-const STORY_UI_IDS = ['stage_frame', 'stage_frame_boss', 'stage_medallion', 'stamp_clear', 'padlock', 'next_marker', 'difficulty_0', 'difficulty_1', 'difficulty_2', 'reward_tile', 'chapter_tab', 'scene_window'];
+const STORY_UI_IDS = ['stage_frame', 'stage_frame_boss', 'stage_medallion', 'stamp_clear', 'padlock', 'next_marker', 'difficulty_0', 'difficulty_1', 'difficulty_2', 'reward_tile', 'chapter_tab', 'scene_window', 'parchment_map'];
 
 /** 起動：ドット絵・エフェクト用テクスチャを生成 */
 export class BootScene extends Phaser.Scene {
