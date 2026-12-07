@@ -869,9 +869,9 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
   },
   puppet_knight: {
     id: 'puppet_knight', name: 'からくり騎士', short: 'KNIGHT',
-    description: '落ちた所に大きなからくり騎士を置く。置いたその手番の終わりから、自分の手番3回が終わるまで、誰の手番でも手番の終わりに近くの敵（600以内）へ撃つ（100）。HP 600。毎ターン置ける。敵は使い魔を優先して狙う。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
+    description: '落ちた所に大きなからくり騎士を置く。置いたその手番の終わりから、自分の手番3回が終わるまで、誰の手番でも手番の終わりに近くの敵（800以内）へ撃つ（200）。HP 1000。毎ターン置ける。敵は使い魔を優先して狙う。スキルLvごとに攻撃 +15%・HP +20%。置けるのは1体（覚醒すると2体）まで。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
-    warhead: { ...NO_WARHEAD, turret: { hp: 600, turns: 3, damage: 100, range: 600, kind: 'knight' } },
+    warhead: { ...NO_WARHEAD, turret: { hp: 1000, turns: 3, damage: 200, range: 800, kind: 'knight' } },
     cooldownTurns: 0,
     fx: { color: 0xc0a0ff, trailColor: 0xe0d0ff, explosionScale: 0, shake: 2 },
   },

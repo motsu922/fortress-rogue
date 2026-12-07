@@ -1030,7 +1030,7 @@ const LIMITED: TankDef[] = [
     weaponNames: { normal: '音符の弾', sleep_pollen: '子守歌' } }),
   limited('vulcan_titan', { id: 'marionetta', rarity: 'SSR', name: 'マリオネッタ', epithet: '人形劇の女王', nameEn: 'MARIONETTA', role: '使い魔・号令',
     description: '千の糸を操る人形劇団の座長。自分では戦わず、幕が上がるときにはもう、からくり騎士が舞台に立っている。号令ひとつで、味方の使い魔すべてが勢いづく。',
-    maxHp: 1250, firepower: 1.12, weapons: ['puppet_knight', 'grand_finale'], signature: 'grand_finale', openingFamiliar: 'puppet_knight',
+    maxHp: 1450, firepower: 1.12, weapons: ['puppet_knight', 'grand_finale'], signature: 'grand_finale', openingFamiliar: 'puppet_knight',
     trait: { name: '千の糸', text: '攻撃は使い魔だけ・戦いの始めから、からくり騎士が1体前に立つ・千の糸の号令で、味方全員の使い魔（誰が置いたものでも）の攻撃が1.5倍（自分の手番2回）' } }),
   // ── ガチャのハズレ枠（R）：弱いが使い方で化ける。限定ではない（R の枠に混ざる） ──
   filler('guardian', { id: 'rookie_guard', rarity: 'R', name: 'トト', epithet: '見習い兵', nameEn: 'TOTO', role: '捨て身',
