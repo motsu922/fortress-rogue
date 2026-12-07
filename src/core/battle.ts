@@ -312,6 +312,12 @@ export class Battle {
       this.tanks.push(t);
     });
     for (const t of this.tanks) if (this.defOf(t).perchIslands) this.addPerch(t);
+    // 開幕の使い魔（マリオネッタ）：始めから前に1体立っている（DECISIONS 289）
+    for (const t of this.tanks) {
+      const wid = this.defOf(t).openingFamiliar;
+      const tur = wid ? WEAPONS[wid]?.warhead?.turret : undefined;
+      if (wid && tur) this.placeTurret(t, t.x + t.facing * 60, t.y, tur, wid);
+    }
     this.wind = this.rng.int(-5, 5);
     if (setup.realtime) {
       // リアルタイム：全員が同時に動く。activeId は「プレイヤーが操作中のユニット」（見た目・操作の対象）

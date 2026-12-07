@@ -238,6 +238,7 @@ describe('からくり系：ネジ（R）とマリオネッタ（SSR）。DECISI
     place(b, 1, 160);
     place(b, 2, 220);
     const [me, ane, neji, foe] = b.tanks;
+    b.turrets.length = 0; // 開幕の騎士（DECISIONS 289）は除いて調べる
     turnOf(b, me);
     b.apply({ type: 'weapon', weaponId: 'grand_finale' });
     expect(b.apply({ type: 'fire' })).toBe(false);
@@ -351,5 +352,22 @@ describe('使い魔の挑発・からくり騎士（DECISIONS 288）', () => {
     }
     expect(tried).toBeGreaterThan(0);
     expect(near).toBeGreaterThanOrEqual(Math.ceil(tried / 2));
+  });
+});
+
+describe('マリオネッタ：開幕の騎士（DECISIONS 289）', () => {
+  it('戦闘の始めから、自分の前にからくり騎士が1体立っている（ほかのキャラには無い）', () => {
+    const b = new Battle(setup(['marionetta', 'anemone'], ['orc_warrior']));
+    const me = b.tanks[0];
+    const mine = b.turrets.filter((q) => q.ownerId === me.id);
+    expect(mine.length).toBe(1);
+    expect(mine[0].kind).toBe('knight');
+    expect(Math.sign(mine[0].x - me.x)).toBe(me.facing);
+    expect(b.turrets.filter((q) => q.ownerId !== me.id).length).toBe(0);
+    expect(TANKS.marionetta.openingFamiliar).toBe('puppet_knight');
+  });
+  it('リアルタイムでも開幕から立っている', () => {
+    const b = new Battle(setup(['marionetta'], ['orc_warrior'], 3, true));
+    expect(b.turrets.filter((q) => q.kind === 'knight').length).toBe(1);
   });
 });

@@ -189,6 +189,8 @@ export interface TankDef {
   intercept?: number;
   /** 固有スキル（わざID。既定は最後のわざ） */
   signature?: WeaponId;
+  /** 開幕の使い魔：戦闘の始めに、このわざの使い魔を自分の前に置いた状態で始まる（DECISIONS 289） */
+  openingFamiliar?: WeaponId;
   /** 守護：radius 内の味方（自分以外）が受けるダメージを mult 倍 */
   auraGuard?: { radius: number; mult: number };
   /** 自分の手番開始時にHPを最大HPの割合で回復 */
@@ -1027,9 +1029,9 @@ const LIMITED: TankDef[] = [
     maxHp: 1100, firepower: 1.15, weapons: ['normal', 'encore', 'sleep_pollen'], signature: 'encore',
     weaponNames: { normal: '音符の弾', sleep_pollen: '子守歌' } }),
   limited('vulcan_titan', { id: 'marionetta', rarity: 'SSR', name: 'マリオネッタ', epithet: '人形劇の女王', nameEn: 'MARIONETTA', role: '使い魔・号令',
-    description: '千の糸を操る人形劇団の座長。自分では戦わず、からくり騎士を舞台に立たせる。号令ひとつで、味方の使い魔すべてが勢いづく。',
-    maxHp: 1250, firepower: 1.12, weapons: ['puppet_knight', 'grand_finale'], signature: 'grand_finale',
-    trait: { name: '千の糸', text: '攻撃は使い魔だけ・千の糸の号令で、味方全員の使い魔（誰が置いたものでも）の攻撃が1.5倍（自分の手番2回）' } }),
+    description: '千の糸を操る人形劇団の座長。自分では戦わず、幕が上がるときにはもう、からくり騎士が舞台に立っている。号令ひとつで、味方の使い魔すべてが勢いづく。',
+    maxHp: 1250, firepower: 1.12, weapons: ['puppet_knight', 'grand_finale'], signature: 'grand_finale', openingFamiliar: 'puppet_knight',
+    trait: { name: '千の糸', text: '攻撃は使い魔だけ・戦いの始めから、からくり騎士が1体前に立つ・千の糸の号令で、味方全員の使い魔（誰が置いたものでも）の攻撃が1.5倍（自分の手番2回）' } }),
   // ── ガチャのハズレ枠（R）：弱いが使い方で化ける。限定ではない（R の枠に混ざる） ──
   filler('guardian', { id: 'rookie_guard', rarity: 'R', name: 'トト', epithet: '見習い兵', nameEn: 'TOTO', role: '捨て身',
     description: '村の自警団の新入り。勇気だけは人一倍。打たれ弱いが、倒れるとその場で大爆発する。',
