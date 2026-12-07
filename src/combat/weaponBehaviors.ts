@@ -68,6 +68,8 @@ const bounce: WeaponBehavior = {
     p.x = col.prevX + nx;
     p.y = col.prevY + ny;
     p.bouncesLeft = (p.bouncesLeft ?? 0) - 1;
+    // 壁で跳ねたら、さっき跳ね返った敵にもまた当たる（狭い所で何度も当たる。DECISIONS 300）
+    p.bounceFrom = undefined;
     return true;
   },
 };

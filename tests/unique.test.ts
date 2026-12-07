@@ -351,9 +351,9 @@ describe('キャラ固有スキル', () => {
     expect(foe.mark).toBeUndefined();
   });
 
-  it('リリィ・ザミエル・カノン：連射3発／跳弾2回／大砲の反動・爆風に強い', () => {
+  it('リリィ・ザミエル・カノン：連射3発／跳弾4回／大砲の反動・爆風に強い', () => {
     expect(WEAPONS.triple_shot.volley?.count).toBe(3);
-    expect(WEAPONS.ricochet.bounce?.count).toBe(2);
+    expect(WEAPONS.ricochet.bounce?.count).toBe(4);
     expect(TANKS.cannon_princess.blastTakenMult).toBeCloseTo(0.7);
     expect(TANKS.magic_marksman.aimAssistDeg).toBe(3);
     const b = new Battle(setup(['cannon_princess'], ['orc_warrior']));

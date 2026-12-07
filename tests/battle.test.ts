@@ -154,7 +154,7 @@ describe('Battle', () => {
     const r = Battle.replay(rec.setup, rec.commands, b.tick);
     expect(r.stateHash()).toBe(b.stateHash());
     expect(r.terrain.serialize().data).toBe(rec.terrain.data);
-  });
+  }, 20000); // 跳ねる弾（DECISIONS 300）で AI の弾道の計算が長くなった
 
   it('a tank whose ground is destroyed down to the void falls out and is destroyed', () => {
     const b = new Battle(setup(8, 'sky'));

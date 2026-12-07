@@ -37,6 +37,8 @@ export interface Projectile {
   pierceLeft?: number;
   /** 跳弾：残りの跳ね返り回数 */
   bouncesLeft?: number;
+  /** 跳弾：いま跳ね返ったばかりの敵（壁で跳ねるまで同じ敵には当たらない。DECISIONS 300） */
+  bounceFrom?: number;
   /** メテオ弾：急降下済み */
   dived?: boolean;
   /** 敵を貫く弾：もう貫いた敵（同じ敵には1回だけ） */
@@ -256,7 +258,36 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
         continue;
       }
       if (p.passed?.includes(tank.id)) continue;
+      if (p.bounceFrom === tank.id) continue;
       if (pointInHitbox(tank, sx, sy, shotPad)) {
+        // 跳ねる弾（DECISIONS 300）：跳ね返りが残っていれば、敵に当てて（直撃ダメージ）跳ね返り、飛び続ける。
+        // 壁際など狭い所では、壁と敵の間を跳ねて何度も当たる
+        if (weapon.behavior === 'bounce' && tank.id !== p.ownerId && (p.bouncesLeft ?? 0) > 0) {
+          (p.passHits ??= []).push({ x: sx, y: sy, tankId: tank.id });
+          const cx = tank.x;
+          const cy = tank.y - tank.h / 2;
+          let nx = sx - cx;
+          let ny = sy - cy;
+          // 体の横から当たったら横へ、上下から当たったら上下へ（箱の形に合わせて法線を決める）
+          if (Math.abs(nx) / (tank.w / 2 + 1) >= Math.abs(ny) / (tank.h / 2 + 1)) {
+            nx = Math.sign(nx || -p.vx || 1);
+            ny = 0;
+          } else {
+            ny = Math.sign(ny || -p.vy || 1);
+            nx = 0;
+          }
+          const dot = p.vx * nx + p.vy * ny;
+          const e = weapon.bounce?.restitution ?? 0.7;
+          if (dot < 0) {
+            p.vx = (p.vx - 2 * dot * nx) * e;
+            p.vy = (p.vy - 2 * dot * ny) * e;
+          }
+          p.bouncesLeft = (p.bouncesLeft ?? 0) - 1;
+          p.bounceFrom = tank.id;
+          p.x = freeX;
+          p.y = freeY;
+          return null;
+        }
         // 敵を貫く弾：まだ貫ける数が残っていれば、当たりを記録して飛び続ける
         const pierceMax = (weapon.pierceUnits ? weapon.pierceUnits.max + (ownerView?.pierceMaxAdd ?? 0) : 0) + (p.linkPierce ?? 0);
         if (pierceMax > 0 && tank.id !== p.ownerId && (p.passed?.length ?? 0) < pierceMax) {
