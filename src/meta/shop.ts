@@ -25,6 +25,10 @@ export interface ShopState {
   packs: Record<string, number>;
   /** 一度でも買ったダイヤの商品（はじめての2倍の判定。日が変わっても消えない） */
   firstBuy: string[];
+  /** 有償ダイヤ（お金で買った分。おまけ・はじめての2倍は無償）。ダイヤは無償から先に使う（資金決済法の記録。DECISIONS 299） */
+  paid?: number;
+  /** 受け取り済みのストアの取引 ID（同じ購入を二重に受け取らない。新しい順に最大100） */
+  tx?: string[];
 }
 
 export function todayKey(d: Date = new Date()): string {
@@ -32,7 +36,7 @@ export function todayKey(d: Date = new Date()): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-const fresh = (day: string, firstBuy: string[] = []): ShopState => ({ day, adGems: 0, grade: 0, bought: [], packs: {}, firstBuy });
+const fresh = (day: string, keep?: ShopState): ShopState => ({ day, adGems: 0, grade: 0, bought: [], packs: {}, firstBuy: keep?.firstBuy ?? [], paid: keep?.paid ?? 0, tx: keep?.tx ?? [] });
 
 export function sanitizeShop(raw: unknown): ShopState | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
@@ -48,14 +52,25 @@ export function sanitizeShop(raw: unknown): ShopState | undefined {
     bought: Array.isArray(r.bought) ? [...new Set(r.bought.filter((n): n is number => Number.isInteger(n) && n >= 0 && n < DAILY.slots))] : [],
     packs,
     firstBuy: Array.isArray(r.firstBuy) ? r.firstBuy.filter((s): s is string => typeof s === 'string' && GEM_PRODUCTS.some((p) => p.id === s)) : [],
+    paid: int(r.paid, 0, 1e9),
+    tx: Array.isArray(r.tx) ? r.tx.filter((s): s is string => typeof s === 'string' && s.length > 0 && s.length < 200).slice(0, 100) : [],
   };
 }
 
 /** 今日のショップの記録（日が変わっていれば回数と品ぞろえを戻す。はじめての購入の記録は残す） */
 export function shopOf(save: SaveData, day: string): ShopState {
   const s = save.shop;
-  if (!s || s.day !== day) save.shop = fresh(day, s?.firstBuy ?? []);
+  if (!s || s.day !== day) save.shop = fresh(day, s);
   return save.shop!;
+}
+
+/** 有償ダイヤの残り（持っているダイヤより多くはならない） */
+export function paidGems(save: SaveData): number {
+  return Math.min(save.shop?.paid ?? 0, Math.max(0, save.gems));
+}
+/** ダイヤを使った後に呼ぶ：無償から先に使うので、有償の残りは「持っているダイヤ」を超えない分だけ減る */
+export function settlePaidGems(save: SaveData): void {
+  if (save.shop && (save.shop.paid ?? 0) > save.gems) save.shop.paid = Math.max(0, save.gems);
 }
 
 /** 文字列の種（日付から決まる） */
@@ -111,8 +126,10 @@ export function dailyLineup(day: string, grade: number): DailyItem[] {
 const wallet = (save: SaveData, c: ShopCurrency) => (c === 'gems' ? save.gems : save.coins);
 function pay(save: SaveData, c: ShopCurrency, n: number): boolean {
   if (wallet(save, c) < n) return false;
-  if (c === 'gems') save.gems -= n;
-  else save.coins -= n;
+  if (c === 'gems') {
+    save.gems -= n;
+    settlePaidGems(save);
+  } else save.coins -= n;
   return true;
 }
 export function giveBag(save: SaveData, bag: ShopBag): void {
@@ -139,15 +156,26 @@ export function upgradeDaily(save: SaveData, day: string): boolean {
   return true;
 }
 
-/** ダイヤの購入が済んだ（ストアの支払いが終わってから呼ぶ）：受け取ったダイヤ */
-export function grantGemProduct(save: SaveData, day: string, productId: string): number {
+/**
+ * ダイヤの購入が済んだ（ストアの支払いが終わってから呼ぶ）：受け取ったダイヤ。
+ * txId（ストアの取引 ID）を渡すと、同じ取引は二度受け取らない（0 を返す）。
+ * 値段の分（gems）は有償、おまけ・はじめての2倍の分は無償として数える。
+ */
+export function grantGemProduct(save: SaveData, day: string, productId: string, txId?: string): number {
   const p = GEM_PRODUCTS.find((q) => q.id === productId);
   if (!p) return 0;
   const s = shopOf(save, day);
+  s.tx ??= [];
+  if (txId) {
+    if (s.tx.includes(txId)) return 0;
+    s.tx.unshift(txId);
+    s.tx.length = Math.min(s.tx.length, 100);
+  }
   const first = !s.firstBuy.includes(p.id);
   const n = p.gems * (first ? FIRST_BUY_MULT : 1) + p.bonus;
   if (first) s.firstBuy.push(p.id);
   save.gems += n;
+  s.paid = (s.paid ?? 0) + p.gems;
   return n;
 }
 

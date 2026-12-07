@@ -8,9 +8,23 @@ export interface MonetizeProvider {
   name: string;
   /** 報酬つき広告を最後まで見たら true（途中で閉じた・出せなかったら false） */
   rewardedAd(placement: string): Promise<boolean>;
-  /** 商品（productId）の購入が済んだら true（取り消し・失敗は false）。受け取りはこの後でゲームが行う */
-  purchase(productId: string): Promise<boolean>;
+  /**
+   * 商品（productId）を買う。支払いが済んだら grant（受け取り）を呼んでからストアの取引を終える（DECISIONS 299）。
+   * grant を呼ぶ前にアプリが落ちても、次の起動の recover で受け取れる。済んだら true（取り消し・失敗は false）
+   */
+  purchase(productId: string, grant: GrantHandler): Promise<boolean>;
+  /** 終わっていない取引（支払い済みで受け取っていない）を受け取る。起動時に呼ぶ。受け取った数 */
+  recover?(grant: GrantHandler): Promise<number>;
+  /** ストアの値段（その国の通貨の表示。ゲームの商品 ID → '¥160' など）。取れなければ空 */
+  prices?(): Promise<Record<string, string>>;
+  /** 広告の同意（プライバシーの選択）をやり直せる地域なら true（設定に「広告のプライバシー設定」を出す） */
+  hasPrivacyOptions?(): boolean;
+  /** 広告の同意の画面を出す */
+  showPrivacyOptions?(): Promise<void>;
 }
+
+/** 支払い済みの購入を受け取る（ゲームの商品 ID・ストアの取引 ID）。同じ取引 ID は二度受け取らない */
+export type GrantHandler = (productId: string, txId: string) => void;
 
 let provider: MonetizeProvider | null = null;
 export function setMonetizeProvider(p: MonetizeProvider | null): void {

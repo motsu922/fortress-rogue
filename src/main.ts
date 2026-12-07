@@ -31,7 +31,8 @@ async function boot() {
     /* 戻せなくても起動は続ける */
   }
   // 本物の広告・課金（設定で有効にしたアプリのときだけ。失敗してもテスト用の仮の画面で続ける）
-  void installNativeMonetize().catch(() => undefined);
+  // 受け取りは保存を戻した後で読む（購入の受け取り直しが、戻す前の保存に書かないように）
+  void import('./ui/purchases').then(({ grantPurchase }) => installNativeMonetize(grantPurchase)).catch(() => undefined);
   const { startGame } = await import('./game');
   await startGame();
 }

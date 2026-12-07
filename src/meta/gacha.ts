@@ -1,4 +1,5 @@
 import type { Rng } from '../core/rng';
+import { settlePaidGems } from './shop';
 import { FEATURED, GACHA } from '../data/gacha';
 import type { BannerId } from '../data/gacha';
 import { PILOT_LIST } from '../data/pilots';
@@ -45,6 +46,7 @@ export function pull(save: SaveData, banner: BannerId, count: 1 | 10, rng: Rng):
   const cost = count === 10 ? GACHA.costTen : GACHA.costSingle * count;
   if (save.gems < cost) return null;
   save.gems -= cost;
+  settlePaidGems(save);
   noteDaily(save, 'pull', count);
   const pool = poolOf(banner);
   const results: PullResult[] = [];

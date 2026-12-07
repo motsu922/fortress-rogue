@@ -9,6 +9,9 @@ import { walletBar } from './currency';
 import { menuDock } from './menuDock';
 
 import { haptic } from '../platform/haptics';
+import { monetizeProvider } from '../platform/monetize';
+import { openLegal } from './legal';
+import { APP_VERSION } from '../data/version';
 
 export class SettingsScene extends Phaser.Scene {
   constructor() {
@@ -83,6 +86,19 @@ export class SettingsScene extends Phaser.Scene {
       },
     });
     textJP(this, 360, 584, '所持データ', 24, COLORS.text).setOrigin(0, 0.5);
+    // 規約・ポリシー・法律の表示（審査と法律で必要。DECISIONS 299）
+    const links: [string, () => void, string][] = [
+      ['利用規約', () => openLegal(this, 'terms'), 'terms'],
+      ['プライバシーポリシー', () => openLegal(this, 'privacy'), 'privacy'],
+      ['特定商取引法に基づく表記', () => openLegal(this, 'tokushoho'), 'tokushoho'],
+      ['資金決済法に基づく表示', () => openLegal(this, 'shikin'), 'shikin'],
+    ];
+    const prov = monetizeProvider();
+    if (prov?.hasPrivacyOptions?.() && prov.showPrivacyOptions) links.push(['広告のプライバシー設定', () => void prov.showPrivacyOptions!(), 'adprivacy']);
+    links.forEach(([label, fn, id], i) => {
+      new NeonButton(this, 1135, 130 + i * 62, { w: 250, h: 50, label, size: 15, accent: COLORS.dim, onPress: fn }).setName(`settings-legal-${id}`);
+    });
+    textJP(this, 1135, 130 + links.length * 62, `バージョン ${APP_VERSION}`, 16, COLORS.dim).setOrigin(0.5, 0.5).setName('settings-version');
     const leave = () => this.scene.start(this.back.scene, this.back.data);
     new NeonButton(this, 640, 660, { w: 260, h: 56, label: '戻る', size: 24, accent: COLORS.magenta, onPress: leave }).setName('settings-back');
     this.input.keyboard?.on('keydown-ESC', leave);

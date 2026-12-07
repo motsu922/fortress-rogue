@@ -11,7 +11,9 @@
     "test:watch": "vitest",
     "e2e": "playwright test --trace off",
     "ios:sync": "npm run build && cap sync ios",
-    "ios:open": "cap open ios"
+    "ios:open": "cap open ios",
+    "release:check": "node tools/release/check.mjs",
+    "release:legal": "node --experimental-strip-types tools/release/gen_legal_html.ts"
   },
   "dependencies": {
     "@capacitor-community/admob": "^8.5.1",

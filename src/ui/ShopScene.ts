@@ -11,10 +11,12 @@ import { PILOTS } from '../data/pilots';
 import { AD_GEMS, DAILY, FIRST_BUY_MULT, GEM_PRODUCTS, PACKS } from '../data/shop';
 import type { ShopBag } from '../data/shop';
 import { gearRarity, mainRangeText, mainText, statText } from '../meta/gear';
-import { buyDaily, buyPack, claimAdGems, dailyLineup, grantGemProduct, packLeft, shopOf, todayKey, upgradeDaily } from '../meta/shop';
+import { buyDaily, buyPack, claimAdGems, dailyLineup, grantGemProduct, packLeft, paidGems, shopOf, todayKey, upgradeDaily } from '../meta/shop';
 import { persist, save } from '../meta/store';
 import { noteDaily } from '../meta/daily';
 import { monetizeProvider } from '../platform/monetize';
+import { grantPurchase, onGemsGranted } from './purchases';
+import { openLegal } from './legal';
 import { currencyIcon, walletBar } from './currency';
 import { gearIcon } from './gearIcon';
 import { materialIcon } from './materialIcon';
@@ -28,6 +30,8 @@ const TABS: [Tab, string][] = [
   ['gems', 'ダイヤ'],
 ];
 const RARITY_TIER = { R: 'plain', SR: 'SR', SSR: 'SSR' } as const;
+/** ストアの値段（その国の通貨）。一度取れたら使い回す。取れなければ data/shop の円で出す */
+let storePrices: Record<string, string> | null = null;
 
 /** ショップの絵（docs/ART_PROMPTS_SHOP.md、tools/shop/convert_shop.py）。無くても動く */
 const ICON_KEYS = ['gems_1', 'gems_2', 'gems_3', 'gems_4', 'ad', 'pack', 'coins'] as const;
@@ -99,6 +103,22 @@ export class ShopScene extends Phaser.Scene {
     if (this.tab === 'daily') this.drawDaily();
     else if (this.tab === 'packs') this.drawPacks();
     else this.drawGems();
+    // 本物の購入：受け取ったら演出（受け取りと保存は purchases.ts が先に済ませている）
+    const off = onGemsGranted((_id, n) => {
+      if (!this.sys.isActive()) return;
+      this.toast(`ダイヤ +${n}`, 0x7fe8ff);
+      this.gemBurst(n);
+      this.time.delayedCall(1300, () => this.refresh());
+    });
+    this.events.once('shutdown', off);
+    const prov = monetizeProvider();
+    if (prov?.prices && !storePrices) {
+      void prov.prices().then((p) => {
+        if (!Object.keys(p).length) return;
+        storePrices = p;
+        if (this.sys.isActive() && this.tab === 'gems' && !this.busy) this.refresh();
+      });
+    }
     (window as unknown as { __shop?: ShopScene }).__shop = this;
   }
 
@@ -298,9 +318,14 @@ export class ShopScene extends Phaser.Scene {
       const note = [first ? `はじめては${FIRST_BUY_MULT}倍！` : '', p.bonus ? `おまけ+${p.bonus}` : ''].filter(Boolean).join('　');
       if (note) textJP(this, x + 130, y + 104, note, 16, first ? COLORS.yellow : COLORS.text);
       if (first) textJP(this, x + 364, y + 14, `${FIRST_BUY_MULT}倍`, 16, 0x2a1606).setOrigin(1, 0).setBackgroundColor('#ffd84d').setPadding(6, 2, 6, 2);
-      new NeonButton(this, x + 190, y + 174, { w: 320, h: 54, label: `¥${p.yen.toLocaleString('ja-JP')}`, size: 24, accent: COLORS.yellow, onPress: () => this.purchase(p.id) }).setName(`shop-buy-${p.id}`);
+      new NeonButton(this, x + 190, y + 174, { w: 320, h: 54, label: storePrices?.[p.id] ?? `¥${p.yen.toLocaleString('ja-JP')}`, size: 24, accent: COLORS.yellow, onPress: () => this.purchase(p.id) }).setName(`shop-buy-${p.id}`);
     });
     if (!monetizeProvider()) textJP(this, 1250, 636, 'テスト版：購入しても実際の支払いは発生しません', 15, COLORS.dim).setOrigin(1, 0.5);
+    // 有償・無償の内訳と、法律で決まった表示（資金決済法・特定商取引法。DECISIONS 299）
+    const paid = paidGems(save);
+    textJP(this, 245, 620, `有償 ${paid.toLocaleString('ja-JP')} ／ 無償 ${(save.gems - paid).toLocaleString('ja-JP')}`, 17, COLORS.dim).setOrigin(0.5).setName('shop-paid');
+    new NeonButton(this, 680, 676, { w: 300, h: 46, label: '特定商取引法に基づく表記', size: 16, accent: COLORS.dim, onPress: () => openLegal(this, 'tokushoho') }).setName('shop-legal-tokushoho');
+    new NeonButton(this, 1000, 676, { w: 300, h: 46, label: '資金決済法に基づく表示', size: 16, accent: COLORS.dim, onPress: () => openLegal(this, 'shikin') }).setName('shop-legal-shikin');
   }
 
   // ── 広告・購入（差し込み口があればそちら、無ければテストの仮の画面） ──
@@ -359,6 +384,15 @@ export class ShopScene extends Phaser.Scene {
     if (!p) return;
     this.busy = true;
     audio.select();
+    const prov = monetizeProvider();
+    if (prov) {
+      // 受け取りは grantPurchase（保存してからストアの取引を終える）。演出は onGemsGranted で
+      void prov.purchase(productId, grantPurchase).then(
+        () => (this.busy = false),
+        () => (this.busy = false),
+      );
+      return;
+    }
     const done = (ok: boolean) => {
       this.busy = false;
       if (!ok || !this.sys.isActive()) return;
@@ -368,11 +402,6 @@ export class ShopScene extends Phaser.Scene {
       this.gemBurst(n);
       this.time.delayedCall(1300, () => this.refresh());
     };
-    const prov = monetizeProvider();
-    if (prov) {
-      void prov.purchase(productId).then(done, () => done(false));
-      return;
-    }
     // テスト購入：確認だけ（本物のお金は動かない）
     const m = openModal(this, '購入の確認（テスト）', { w: 640, h: 380, onClose: () => (this.busy = false) });
     const { c, x, y } = m;
