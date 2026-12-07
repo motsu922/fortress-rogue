@@ -22,6 +22,7 @@ import type { SelectLaunch } from './SelectScene';
 import { services } from './services';
 import { COLORS, GOLD, NeonButton, diamond, drawCard, drawRibbon, fadeIn, headerBar, openModal, sectionTitle, sparkles, textJP, textPX } from './widgets';
 import { stageThumb } from './stageThumb';
+import { parchmentKey } from './parchment';
 import { getStage } from '../data/stages';
 import type { Modal } from './widgets';
 
@@ -36,6 +37,11 @@ const FRAME_WINDOW: Record<string, [number, number, number, number]> = {
 function windowRect(x: number, y: number, w: number, h: number, f: [number, number, number, number]) {
   const m = 2;
   return { x: x + w * f[0] - m, y: y + h * f[2] - m, w: w * (f[1] - f[0]) + m * 2, h: h * (f[3] - f[2]) + m * 2 };
+}
+/** 地図の紙の上の見出し：濃い墨色の太字 */
+function inkTitle(parts: Phaser.GameObjects.GameObject[]) {
+  for (const o of parts) if (o instanceof Phaser.GameObjects.Text) o.setFontStyle('bold').setFontSize(22);
+  return parts;
 }
 const DIFF_INDEX = { easy: 0, normal: 1, hard: 2 } as const;
 const DIFF_COLOR = { easy: 0x8ad860, normal: 0xffd870, hard: 0xff6a5a } as const;
@@ -373,9 +379,13 @@ export class StoryScene extends Phaser.Scene {
     const m = openModal(this, `${s.id} ${s.name}`, { w: 1000, h: 600, onClose: () => (this.modal = null) });
     this.modal = m;
     const { c, x, y } = m;
+    // 下地：古びた地図の紙（DECISIONS 297）。題名の札・閉じるボタンより下に敷く
+    const paper = this.add.image(x + m.w / 2, y + m.h / 2, parchmentKey(this, m.w - 24, m.h - 24)).setDisplaySize(m.w - 24, m.h - 24);
+    c.addAt(paper, 1);
+    const INK = 0x4a2a10;
     const stars = storyStars(save, s.id);
     // 敵：戦場の絵の上に立たせる
-    c.add(sectionTitle(this, x + 40, y + 76, '敵', 440));
+    c.add(inkTitle(sectionTitle(this, x + 40, y + 76, '敵', 440, INK)));
     const dc = DIFF_COLOR[s.difficulty];
     const badgeKey = `ui_difficulty_${DIFF_INDEX[s.difficulty]}`;
     if (this.textures.exists(badgeKey)) {
@@ -440,27 +450,27 @@ export class StoryScene extends Phaser.Scene {
     });
     // 戦場の名前と目標
     const info = this.add.graphics();
-    info.fillStyle(0x0c0614, 0.6).fillRoundedRect(PX, PY + PH + 12, PW, 40, 10);
-    info.lineStyle(1, GOLD, 0.4).strokeRoundedRect(PX, PY + PH + 12, PW, 40, 10);
+    info.fillStyle(0x3a2412, 0.85).fillRoundedRect(PX, PY + PH + 12, PW, 40, 10);
+    info.lineStyle(1.5, 0x8a6a3a, 0.9).strokeRoundedRect(PX, PY + PH + 12, PW, 40, 10);
     c.add(info);
     c.add(textJP(this, PX + 16, PY + PH + 32, `戦場：${getStage(s.stageId).name}`, 16, COLORS.text).setOrigin(0, 0.5));
-    c.add(textJP(this, PX + PW - 16, PY + PH + 32, `敵 ${s.enemies.length}体・目標 ${s.turnGoal}ターン`, 16, COLORS.dim).setOrigin(1, 0.5));
+    c.add(textJP(this, PX + PW - 16, PY + PH + 32, `敵 ${s.enemies.length}体・目標 ${s.turnGoal}ターン`, 16, 0xd8c098).setOrigin(1, 0.5));
     // ★の条件：一つずつ台に載せる（取った★は金色）
-    c.add(sectionTitle(this, x + 520, y + 76, `★の条件（${stars} / 3）`, 440));
+    c.add(inkTitle(sectionTitle(this, x + 520, y + 76, `★の条件（${stars} / 3）`, 440, INK)));
     const conds = ['勝利する', '仲間が誰も倒れずに勝つ', `${s.turnGoal}ターン以内に勝つ`];
     conds.forEach((t, k) => {
       const got = k < stars;
       const ry = y + 118 + k * 46;
       const rg = this.add.graphics();
-      rg.fillStyle(got ? 0x4a3410 : 0x1a1426, got ? 0.85 : 0.75).fillRoundedRect(x + 520, ry, 440, 38, 10);
-      rg.lineStyle(1.5, got ? GOLD : 0x4a3e5a, got ? 0.95 : 0.8).strokeRoundedRect(x + 520, ry, 440, 38, 10);
+      rg.fillStyle(got ? 0x4a3410 : 0x2e1c0e, got ? 0.85 : 0.8).fillRoundedRect(x + 520, ry, 440, 38, 10);
+      rg.lineStyle(1.5, got ? GOLD : 0x7a5a32, got ? 0.95 : 0.9).strokeRoundedRect(x + 520, ry, 440, 38, 10);
       drawStar(rg, x + 546, ry + 19, 13, got ? COLORS.yellow : 0x3e3450, got);
       c.add(rg);
       c.add(textJP(this, x + 572, ry + 19, t, 19, got ? COLORS.yellow : COLORS.text).setOrigin(0, 0.5));
       if (got) c.add(textJP(this, x + 944, ry + 19, '達成', 15, COLORS.green).setOrigin(1, 0.5));
     });
     // 報酬：大きなアイコンの札を3枚
-    c.add(sectionTitle(this, x + 520, y + 262, '報酬', 440));
+    c.add(inkTitle(sectionTitle(this, x + 520, y + 262, '報酬', 440, INK)));
     const first = s.boss ? STORY_REWARD.firstClearBoss : STORY_REWARD.firstClear;
     const tiles: { label: string; icon: 'gems' | 'coins'; value: string; done: boolean }[] = [
       { label: '初めてのクリア', icon: 'gems', value: `${first}`, done: stars > 0 },

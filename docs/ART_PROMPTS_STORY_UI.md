@@ -70,3 +70,11 @@ Long horizontal chapter tab plate, carved dark wood inlaid with gold trim, a sma
 ```
 Wide ornate picture frame for a battlefield preview, gold frame with purple velvet inner edge and a stone base where characters stand, empty center
 ```
+
+## 11. 古びた地図の紙（parchment_map.webp・1952×1152・任意）
+
+ステージの中身の窓の下地。今はプログラムで描いている（DECISIONS 297）。届けば差し替える。真ん中は文字や部品を載せるので、模様は薄く・端に寄せる。
+
+```
+Antique fantasy treasure map parchment, aged yellowed paper with burnt and torn edges, faint ink coastlines, tiny mountains and forests drawn near the edges, dotted travel route, small compass rose in the bottom right corner, faded latitude grid, coffee stains, the center area is mostly plain and light so text can be placed on it, flat top-down view, fills the whole image, no text, no letters, 2D game UI background
+```
