@@ -380,7 +380,9 @@ export class StoryScene extends Phaser.Scene {
     this.modal = m;
     const { c, x, y } = m;
     // 下地：古びた地図の紙（DECISIONS 297）。題名の札・閉じるボタンより下に敷く
-    const paper = this.add.image(x + m.w / 2, y + m.h / 2, parchmentKey(this, m.w - 24, m.h - 24)).setDisplaySize(m.w - 24, m.h - 24);
+    // 四角い窓の枠は描かず、ちぎれた紙だけを見せる（紙の縁の外は後ろの暗い幕が透ける）
+    (c.list[0] as Phaser.GameObjects.Graphics).setVisible(false);
+    const paper = this.add.image(x + m.w / 2, y + m.h / 2, parchmentKey(this, m.w + 20, m.h + 16)).setDisplaySize(m.w + 20, m.h + 16);
     c.addAt(paper, 1);
     const INK = 0x4a2a10;
     const stars = storyStars(save, s.id);
