@@ -493,7 +493,7 @@ const SWORD: Record<'leap' | 'slash' | 'stab' | 'guard', WeaponDef> = {
     gravityScale: 1,
     windFactor: 0,
     warhead: NO_WARHEAD,
-    leap: { speed: 440, stamina: 30, cooldown: 1.4, damage: 200, once: true, backstab: 1.5 },
+    leap: { speed: 440, stamina: 30, cooldown: 1.4, damage: 240, once: true, backstab: 1.5 },
     fx: { color: 0xff8080, trailColor: 0xffffff, explosionScale: 0, shake: 3 },
   },
 };
