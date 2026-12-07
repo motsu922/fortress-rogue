@@ -237,13 +237,13 @@ describe('キャラ固有スキル', () => {
     expect(ally.rooted).toBe(false);
   });
 
-  it('エルド：HPが半分以下の仲間への回復は1.5倍', () => {
+  it('エルド：HPが半分以下の仲間への回復は1.3倍', () => {
     const b = new Battle(setup(['twilight_priest', 'storm'], ['orc_warrior']));
     const [me, ally] = b.tanks;
     place(b, 1, me.x + 20);
     ally.hp = 300;
     detonate(b, me.id, 'repair', ally.x, ally.y - 4);
-    expect(ally.hp).toBe(300 + Math.round(WEAPONS.repair.warhead.heal!.amount * 1.5));
+    expect(ally.hp).toBe(300 + Math.round(WEAPONS.repair.warhead.heal!.amount * 1.3));
   });
 
   it('フローラ：眠りの花粉で敵は次の手番を飛ばす（攻撃で起きる）／回復した仲間に花の再生', () => {
