@@ -964,7 +964,7 @@ const LIMITED: TankDef[] = [
     weaponNames: { stab: '影刺し', snare: '影縫い', decoy: '影分身' } }),
   limited('phantom', { id: 'hood_sword', rarity: 'SSR', name: 'ルージュ', epithet: '紅頭巾の剣士', nameEn: 'ROUGE', role: '近接・連斬',
     description: '赤い頭巾の少女剣士。重い一太刀で敵を吹き飛ばす。通り道の敵をまとめて斬り抜ける。',
-    maxHp: 900, firepower: 1.07, weapons: ['stab', 'crimson_dash', 'snare'], stabEffect: { kind: 'knockback', power: 130 },
+    maxHp: 900, firepower: 1.0, weapons: ['stab', 'crimson_dash', 'snare'], stabEffect: { kind: 'knockback', power: 90 },
     trait: { name: '赤い頭巾', text: '跳び掛かり（1手番に1回の一撃）が当たった敵を吹き飛ばす（崖の近くなら落ちることも）・跳び掛かって離れる' },
     weaponNames: { stab: '紅の跳び斬り', crimson_dash: '紅の連斬', snare: '紅い鎖' } }),
   // ── 聖職者 ──
