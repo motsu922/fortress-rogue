@@ -1038,7 +1038,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   // ---------- 残る場（火の海・桜の結界・吹雪） ----------
-  private zoneViews = new Map<number, { g: Phaser.GameObjects.Graphics; timer: Phaser.Time.TimerEvent; label: Phaser.GameObjects.Text }>();
+  private zoneViews = new Map<number, { g: Phaser.GameObjects.Graphics; timer: Phaser.Time.TimerEvent; label: Phaser.GameObjects.Text; art: Phaser.GameObjects.Image[] }>();
   /** 押すだけの固有スキルの場の見た目（月夜の暗幕・雷雲・聖域のドーム） */
   private fieldViews = new Map<number, Phaser.GameObjects.GameObject[]>();
   /** 雷雲の浮かぶ高さ（雷はここから落ちる） */
@@ -1058,6 +1058,32 @@ export class BattleScene extends Phaser.Scene {
       g.strokeEllipse(x, y + 2, r * 2, r * 0.7);
     };
     draw(0);
+    // 場の絵（DECISIONS 303）：吹雪の渦・燃える地面・桜のドーム。明るさを透けにした絵を重ね、2枚（片方は左右反転）を交互に明滅させて動かす
+    const art: Phaser.GameObjects.Image[] = [];
+    const key = `zone_${kind === 'heal' ? 'sakura' : kind}`;
+    if (this.textures.exists(key)) {
+      g.setAlpha(0.45);
+      const w = r * 2.5;
+      for (let i = 0; i < 2; i++) {
+        const im = this.add.image(x, y + r * 0.12, key).setOrigin(0.5, 0.9).setDepth(26).setAlpha(0).setFlipX(i === 1);
+        const sc = w / im.width;
+        im.setScale(sc * 0.6);
+        art.push(im);
+        // 出るとき：広がりながら現れる
+        this.tweens.add({ targets: im, scale: sc, alpha: i === 0 ? 0.9 : 0.5, duration: 420, ease: 'Back.out' });
+        if (kind === 'frost') {
+          // 渦が回って見えるよう、左右反転した2枚を入れ替えながら横に揺らす
+          this.tweens.add({ targets: im, alpha: { from: i === 0 ? 0.9 : 0.35, to: i === 0 ? 0.35 : 0.9 }, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 420 });
+          this.tweens.add({ targets: im, scaleX: { from: sc, to: sc * 0.92 }, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 420 });
+        } else if (kind === 'fire') {
+          // 炎がゆらめく：縦に伸び縮みしながら速く明滅
+          this.tweens.add({ targets: im, scaleY: { from: sc, to: sc * (i === 0 ? 1.12 : 0.9) }, alpha: { from: i === 0 ? 0.9 : 0.5, to: i === 0 ? 0.6 : 0.85 }, duration: 260 + i * 90, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 420 });
+        } else {
+          // 結界：ゆっくり脈打つ
+          this.tweens.add({ targets: im, alpha: { from: i === 0 ? 0.85 : 0.3, to: i === 0 ? 0.55 : 0.6 }, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 420 });
+        }
+      }
+    }
     let ph = 0;
     // 火の粉・花びら・雪が舞い続ける
     const timer = this.time.addEvent({
@@ -1074,14 +1100,19 @@ export class BattleScene extends Phaser.Scene {
     });
     const name = kind === 'fire' ? '火の海' : kind === 'heal' ? '結界' : '吹雪';
     const label = this.add.text(x, y + r * 0.35 + 3, name, { fontFamily: FONT_JP, fontSize: '10px', color: css(color) }).setOrigin(0.5, 0).setResolution(4).setStroke('#120a10', 3).setDepth(35).setAlpha(0.85);
-    this.zoneViews.get(id)?.timer.remove();
-    this.zoneViews.set(id, { g, timer, label });
+    const prev = this.zoneViews.get(id);
+    if (prev) {
+      prev.timer.remove();
+      for (const o of [prev.g, prev.label, ...prev.art]) o.destroy();
+    }
+    this.zoneViews.set(id, { g, timer, label, art });
   }
   private removeZoneView(id: number) {
     const v = this.zoneViews.get(id);
     if (!v) return;
     v.timer.remove();
-    this.tweens.add({ targets: [v.g, v.label], alpha: 0, duration: 500, onComplete: () => (v.g.destroy(), v.label.destroy()) });
+    for (const o of [v.g, v.label, ...v.art]) this.tweens.killTweensOf(o);
+    this.tweens.add({ targets: [v.g, v.label, ...v.art], alpha: 0, duration: 500, onComplete: () => [v.g, v.label, ...v.art].forEach((o) => o.destroy()) });
     this.zoneViews.delete(id);
   }
 

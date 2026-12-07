@@ -1355,3 +1355,16 @@
 - ゆるい坂（1/4 の傾き）は穴と見なさない。
 - 試し（真上から落とす）：平らな所では2回以上当たることはほぼ無い。半径60の穴では、跳ね玉で4割、跳弾で8割近くが3回当たる。
 - AI は弾道の見積もりで当たりの数をそのまま数えるので、穴にいる敵へ跳ねる弾を撃つ形を自然に選ぶ（2手番にまたがる「掘ってから跳弾」をわざと狙う作戦はまだ無い）。
+
+## 303. 残る場（吹雪・火の海・桜の結界）の見た目を描いた絵に
+
+- 「吹雪のような範囲系スキルのエフェクトがチープなので強化したい。画像生成しよう」との声。今までは地面に光の楕円を描き、粒を少し飛ばすだけだった。
+- 画像生成（ElevenLabs、gpt-image-2.5-sunburst、黒地で各4枚）で、吹雪の渦・燃える地面・桜のドームを作り、1枚ずつ選んだ（生成のプロンプトは下）。
+  - 黒地のつもりが、灰色・赤みのもやが乗っていた。大きな最小値フィルタ＋ぼかしでもやを見積もって引き、色合いは元のまま、明るさを透けに変えた（明るい所ほど不透明）。吹雪は明るい空の上でも見えるよう、少し青く濃く。
+  - public/fields/zone_frost.webp・zone_fire.webp・zone_sakura.webp（640幅）。
+- 表示：場の半径の2.5倍の幅で、足もとに合わせて置く。出るときは広がりながら現れる。同じ絵を2枚（片方は左右反転）重ねて動かす：吹雪は入れ替わりながら横に揺れて渦が回って見える、火は縦に伸び縮みして速く明滅、結界はゆっくり脈打つ。今までの光の楕円と粒は薄くして残す。消えるときはまとめて薄れる。
+  - 加算合成は使わない（WebGL が無い所の代わりの描き方では、透明な所が黒い四角になった）。
+- プロンプト（共通の後半：Anime fantasy mobile game effect art, crisp. The effect fills the frame width and is isolated on a PURE BLACK background, no character, no text, no border.）
+  - 吹雪：A violent swirling BLIZZARD standing on the ground: a wide oval ring of frost and ice crystals on the ground with a faint glowing pale-cyan magic rune circle, and above it a turbulent whirlwind of icy wind streaks, snowflakes and snow flurries spiraling upward, sharp ice shards jutting from the frozen ground.
+  - 火の海：A SEA OF FIRE on the ground: a wide oval area of cracked glowing molten ground with a faint orange magic rune circle, roaring tongues of flame rising from it, swirling embers and sparks floating upward.
+  - 桜の結界：A CHERRY BLOSSOM BARRIER: a translucent glowing pink hemisphere dome of light standing on a wide oval sakura magic circle on the ground, soft pink light rays inside, many sakura petals swirling around and inside the dome.
