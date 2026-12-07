@@ -98,7 +98,7 @@ export class SelectScene extends Phaser.Scene {
   private page = 0;
   private pages: HeroUnit[][] = [];
   private pageText!: Phaser.GameObjects.Text;
-  private settingsBtn!: NeonButton;
+  private settingsBtn?: NeonButton;
 
   constructor() {
     super('Select');
@@ -106,9 +106,13 @@ export class SelectScene extends Phaser.Scene {
 
   /** ストーリー・対戦から来たとき：戦う相手は決まっていて、ここでは編成だけ。出陣でこの設定を重ねる */
   private launch: SelectLaunch | null = null;
+  /** メインメニューの「編成」から来たとき：戦いには出ず、英雄の強化・装備・編成だけをする（DECISIONS 305） */
+  private editOnly = false;
 
-  init(data: { mode?: BattleMode; config?: BattleConfig; launch?: SelectLaunch }) {
+  init(data: { mode?: BattleMode; config?: BattleConfig; launch?: SelectLaunch; edit?: boolean }) {
     this.launch = data.launch ?? null;
+    this.editOnly = !!data.edit && !this.launch;
+    this.settingsBtn = undefined;
     this.mode = data.mode ?? data.config?.mode ?? 'vsAi';
     if (data.config) {
       this.difficulty = data.config.difficulty;
@@ -127,7 +131,11 @@ export class SelectScene extends Phaser.Scene {
     const veil = this.add.graphics();
     veil.fillStyle(0x1a0e06, 0.45);
     veil.fillRect(-640, -360, 2560, 1440);
-    headerBar(this, this.mode === 'vsAi' ? '編成' : '編成（練習）', this.mode === 'vsAi' ? '枠を選んでキャラをタップ' : '1枠目のキャラで練習');
+    headerBar(
+      this,
+      this.mode === 'vsAi' ? '編成' : '編成（練習）',
+      this.editOnly ? '枠を選んでキャラをタップ・強化や装備もここで' : this.mode === 'vsAi' ? '枠を選んでキャラをタップ' : '1枠目のキャラで練習',
+    );
     menuDock(this);
     this.drawWallet();
 
@@ -158,7 +166,7 @@ export class SelectScene extends Phaser.Scene {
       drawCard(lg, 230, 646, 380, 62, 'SR');
       textJP(this, 420, 662, this.launch.title, 20, COLORS.yellow).setOrigin(0.5, 0.5).setName('launch-title');
       textJP(this, 420, 690, this.launch.sub, 14, COLORS.text).setOrigin(0.5, 0.5);
-    } else if (this.mode === 'vsAi') {
+    } else if (this.mode === 'vsAi' && !this.editOnly) {
       this.settingsBtn = new NeonButton(this, 420, 676, { w: 380, h: 62, label: '戦闘の設定', sub: ' ', size: 22, accent: COLORS.cyan, onPress: () => this.openSettings() }).setName('battle-settings');
     }
     new NeonButton(this, 795, 676, {
@@ -168,12 +176,17 @@ export class SelectScene extends Phaser.Scene {
       sub: '新しい仲間',
       size: 22,
       accent: COLORS.yellow,
-      onPress: () => this.scene.start('Gacha', { back: { scene: 'Select', data: { mode: this.mode, launch: this.launch ?? undefined } } }),
+      onPress: () => this.scene.start('Gacha', { back: { scene: 'Select', data: { mode: this.mode, launch: this.launch ?? undefined, edit: this.editOnly || undefined } } }),
     });
-    new NeonButton(this, 1130, 676, { w: 260, h: 66, label: '出陣', sub: 'いざ冒険へ', size: 28, accent: COLORS.red, icon: menuIconKey('gate'), onPress: () => this.start() }).setName('sortie');
+    if (this.editOnly) {
+      // 戦いには出ない：出陣の代わりに「決定」でメインメニューへ戻る（編成はその場で保存済み）
+      new NeonButton(this, 1130, 676, { w: 260, h: 66, label: '決定', sub: 'メインメニューへ', size: 28, accent: COLORS.green, onPress: back }).setName('edit-done');
+    } else {
+      new NeonButton(this, 1130, 676, { w: 260, h: 66, label: '出陣', sub: 'いざ冒険へ', size: 28, accent: COLORS.red, icon: menuIconKey('gate'), onPress: () => this.start() }).setName('sortie');
+    }
 
     const kb = this.input.keyboard;
-    kb?.on('keydown-ENTER', () => !this.modal && this.start());
+    kb?.on('keydown-ENTER', () => !this.modal && (this.editOnly ? back() : this.start()));
     kb?.on('keydown-ESC', () => (this.modal ? this.closeModal() : back()));
     this.refresh();
     this.startTutorial();

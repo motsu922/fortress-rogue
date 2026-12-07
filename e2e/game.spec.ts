@@ -1542,3 +1542,21 @@ test('メニューのアイコン：どの画面でも上の帯から開ける�
   await tapNamedIn(page, 'Settings', 'settings-back');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Collection'));
 });
+
+test('メインメニューの「編成」：戦わずに編成だけでき、決定でメインメニューへ戻る', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await page.waitForTimeout(400);
+  await tapNamedIn(page, 'Title', 'menu-5');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
+  await page.waitForTimeout(500);
+  const names = await page.evaluate(() => {
+    const s = (window as unknown as { __game: any }).__game.scene.getScene('Select');
+    return ['edit-done', 'sortie', 'battle-settings'].map((n) => !!s.children.getByName(n));
+  });
+  expect(names).toEqual([true, false, false]);
+  await page.screenshot({ path: 'e2e/screenshots/team-edit.png' });
+  await tapNamedIn(page, 'Select', 'edit-done');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+});

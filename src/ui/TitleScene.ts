@@ -21,8 +21,8 @@ function storySub(): string {
 }
 
 /** メニュー（右の列）：1段目の高さ・段の間隔・列の中心と幅・ボタンの高さ。ロゴは左（DECISIONS 173・267） */
-const MENU_Y = 168;
-const MENU_STEP = 96;
+const MENU_Y = 160;
+const MENU_STEP = 92;
 const MENU_X = 940;
 const MENU_W = 470;
 const MENU_H = 82;
@@ -85,8 +85,9 @@ export class TitleScene extends Phaser.Scene {
       ['対戦', `ランク戦（${rankOf(arenaOf(save).points).name}）・自由戦闘`, () => this.scene.start('Arena'), menuIconKey('battle')],
       ['イベント', `今週：${eventOf().name}（あと${eventDaysLeft()}日）`, () => this.scene.start('Event'), menuIconKey('event')],
       ['図鑑', '集めた英雄・装備・倒した魔物', () => this.scene.start('Collection'), menuIconKey('story')],
+      ['編成', '英雄の強化・装備・3人の並び', () => this.scene.start('Select', { mode: 'vsAi', edit: true }), menuIconKey('party')],
     ];
-    const accents = [COLORS.yellow, 0xd060ff, COLORS.cyan, 0xff7a5a, 0x9ae07a];
+    const accents = [COLORS.yellow, 0xd060ff, COLORS.cyan, 0xff7a5a, 0x9ae07a, 0x7ab8ff];
     items.forEach(([label, sub, fn, icon], i) => {
       new NeonButton(this, MENU_X, MENU_Y + i * MENU_STEP, {
         w: MENU_W,
