@@ -42,6 +42,7 @@ export class BootScene extends Phaser.Scene {
     this.load.image('field_sanctuary', 'fields/sanctuary.webp');
     // 残る場の絵（DECISIONS 303）
     for (const k of ['frost', 'fire', 'sakura']) this.load.image(`zone_${k}`, `fields/zone_${k}.webp`);
+    for (const k of ['vortex', 'gold_shield', 'moon']) this.load.image(`fx_${k}`, `fields/fx_${k}.webp`);
     // 連鎖・変化（SR）の弾の絵。ドット絵ではないのでなめらかに縮める
     for (const id of LINK_LOOK_IDS) this.load.image(linkLookKey(id), `chain/proj_${id}.png`);
     this.load.on(Phaser.Loader.Events.FILE_COMPLETE, (key: string) => {

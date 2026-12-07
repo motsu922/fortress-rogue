@@ -1065,7 +1065,7 @@ export class BattleScene extends Phaser.Scene {
       g.setAlpha(0.45);
       const w = r * 2.5;
       for (let i = 0; i < 2; i++) {
-        const im = this.add.image(x, y + r * 0.12, key).setOrigin(0.5, 0.9).setDepth(26).setAlpha(0).setFlipX(i === 1);
+        const im = this.add.image(x, y + r * 0.12, key).setOrigin(0.5, kind === 'fire' ? 0.85 : kind === 'heal' ? 0.88 : 0.9).setDepth(26).setAlpha(0).setFlipX(i === 1);
         const sc = w / im.width;
         im.setScale(sc * 0.6);
         art.push(im);
@@ -1106,6 +1106,22 @@ export class BattleScene extends Phaser.Scene {
       for (const o of [prev.g, prev.label, ...prev.art]) o.destroy();
     }
     this.zoneViews.set(id, { g, timer, label, art });
+  }
+  /** 一瞬だけ出る技の絵（闇の渦：回りながら縮む・黄金の盾：広がって消える）。DECISIONS 303 */
+  private flashArt(key: string, x: number, y: number, w: number, kind: 'vortex' | 'shield') {
+    if (!this.textures.exists(key)) return;
+    const im = this.add.image(x, y, key).setDepth(29).setAlpha(0);
+    const sc = w / im.width;
+    if (kind === 'vortex') {
+      im.setScale(sc * 1.3);
+      this.tweens.add({ targets: im, alpha: 1, duration: 150 });
+      this.tweens.add({ targets: im, angle: -540, scale: sc * 0.35, duration: 1100, ease: 'Cubic.in' });
+      this.tweens.add({ targets: im, alpha: 0, delay: 850, duration: 250, onComplete: () => im.destroy() });
+    } else {
+      im.setOrigin(0.5, 0.92).setScale(sc * 0.5);
+      this.tweens.add({ targets: im, alpha: 1, scale: sc, duration: 380, ease: 'Back.out' });
+      this.tweens.add({ targets: im, alpha: 0, delay: 1000, duration: 500, onComplete: () => im.destroy() });
+    }
   }
   private removeZoneView(id: number) {
     const v = this.zoneViews.get(id);
@@ -2183,6 +2199,9 @@ export class BattleScene extends Phaser.Scene {
         const fxName = this.fxFor(e.weaponId, this.lastShooterId);
         const sprite = !!effectSheet(fxName);
         this.effects.explosion(e.x, e.y, r, w.fx.color, colors, e.removed, sprite);
+        // 闇の渦・黄金の盾は描いた絵を一瞬出す（DECISIONS 303）
+        if (w.warhead.pull && w.warhead.pull.radius <= 160) this.flashArt('fx_vortex', e.x, e.y, w.warhead.pull.radius * 1.5, 'vortex');
+        else if (w.warhead.shield) this.flashArt('fx_gold_shield', e.x, e.y + 10, w.warhead.shield.radius * 2.2, 'shield');
         const power = (e.generation ? 0.3 : 1) * w.fx.explosionScale;
         if (power >= 0.5 && !sprite) this.effects.bigImpact(e.x, e.y, r, w.fx.color, colors, power);
         // 大きな爆発はカメラを一瞬押し込む
@@ -2443,7 +2462,14 @@ export class BattleScene extends Phaser.Scene {
             services.bg?.setTheme('starryNight');
             const veil = this.add.rectangle(T.width / 2, T.height / 2, T.width + 800, T.height + 800, 0x0a1040, 0).setDepth(4);
             this.tweens.add({ targets: veil, fillAlpha: 0.28, duration: 600 });
-            const moon = this.add.circle(T.width * 0.7, 40, 26, 0xfff8e0, 0.95).setDepth(4).setBlendMode(blend.glow);
+            // 月の絵（無ければ光る丸）。DECISIONS 303
+            const moon = this.textures.exists('fx_moon')
+              ? this.add.image(T.width * 0.7, 60, 'fx_moon').setDepth(4).setScale(0.42).setAlpha(0)
+              : this.add.circle(T.width * 0.7, 40, 26, 0xfff8e0, 0.95).setDepth(4).setBlendMode(blend.glow);
+            if (moon instanceof Phaser.GameObjects.Image) {
+              this.tweens.add({ targets: moon, alpha: 1, y: 50, duration: 900, ease: 'Sine.out' });
+              this.tweens.add({ targets: moon, scale: 0.44, duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 900 });
+            }
             objs.push(veil, moon);
           } else if (e.kind === 'storm' && this.textures.exists('field_storm_cloud')) {
             // 雷雲の絵を上空に横へ並べる（端は透けてつながる）

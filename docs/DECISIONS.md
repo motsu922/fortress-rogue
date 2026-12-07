@@ -1368,3 +1368,8 @@
   - 吹雪：A violent swirling BLIZZARD standing on the ground: a wide oval ring of frost and ice crystals on the ground with a faint glowing pale-cyan magic rune circle, and above it a turbulent whirlwind of icy wind streaks, snowflakes and snow flurries spiraling upward, sharp ice shards jutting from the frozen ground.
   - 火の海：A SEA OF FIRE on the ground: a wide oval area of cracked glowing molten ground with a faint orange magic rune circle, roaring tongues of flame rising from it, swirling embers and sparks floating upward.
   - 桜の結界：A CHERRY BLOSSOM BARRIER: a translucent glowing pink hemisphere dome of light standing on a wide oval sakura magic circle on the ground, soft pink light rays inside, many sakura petals swirling around and inside the dome.
+- （追記）ユーザーが生成した絵が届いた（docs/ART_PROMPTS_AREA_FX.md の 1〜6：吹雪・火の海・桜の結界・黄金の盾・闇の渦・月）。どれも透過がきれいで、そのまま使えた（余白を切って縮めただけ）。
+  - 吹雪・火の海・桜の結界：試しの絵と差し替え。足もとの輪の位置に合わせて、置く高さを技ごとに変えた（火 0.85・結界 0.88・吹雪 0.9）。
+  - 闇の渦（fx_vortex）：弾けた所に出て、回りながら縮んで消える（引き寄せる半径の1.5倍の大きさから）。
+  - 黄金の盾（fx_gold_shield）：着いた所に、盾の範囲の2.2倍の幅で広がって出て、1秒ほどで消える。
+  - 月夜の月（fx_moon）：今までの光る丸の代わりに、空に浮かべてゆっくり脈打つ。
