@@ -131,7 +131,7 @@ describe('loadout', () => {
     expect(effectiveTankDef('phantom', 'crow').hookRangeMult).toBeCloseTo(1.6);
     expect(effectiveTankDef('phantom', 'jin').hookCostMult).toBeCloseTo((TANKS.phantom.hookCostMult ?? 1) * 0.5);
     expect(effectiveTankDef('storm', 'sora').guideMult).toBeCloseTo((TANKS.storm.guideMult ?? 1) * 2);
-    expect(effectiveTankDef('storm', 'artemis').aimAssistDeg).toBe(4);
+    expect(effectiveTankDef('storm', 'artemis').weakPointBonus).toBeCloseTo((TANKS.storm.weakPointBonus ?? 0) + 0.45);
     expect(effectiveTankDef('medic', 'elena').supportMult).toBeCloseTo(1.3);
     expect(effectiveTankDef('storm', 'hal').moveRange).toBe(Math.round(TANKS.storm.moveRange * 1.25 * MOVE_RANGE_SCALE));
     for (const p of Object.values(PILOTS)) {
@@ -175,9 +175,9 @@ describe('rewards', () => {
 });
 
 describe('装備の個体差（厳選）', () => {
-  it('レアリティは個体の強さで決まる：指定したレアリティの幅に入る個体を作り、追加効果は R 0〜1・SR 1〜2・SSR 2。主効果は幅の中', async () => {
-    const { rollGear, mainValue, gearRarity, gearScore } = await import('../src/meta/gear');
-    const { GEAR_MAIN } = await import('../src/data/gear');
+  it('レアリティは強さの点数（値×係数の合計）で決まる：指定したレアリティに入る個体を作り、オプションは1〜3個。主効果は幅の中', async () => {
+    const { rollGear, mainValue, gearRarity, gearPower } = await import('../src/meta/gear');
+    const { GEAR_MAIN, GEAR_RARITY_MIN } = await import('../src/data/gear');
     const rng = new Rng(7);
     for (let i = 0; i < 300; i++) {
       const id = (['hal', 'rei', 'artemis', 'jin'] as const)[i % 4];
@@ -187,11 +187,10 @@ describe('装備の個体差（厳選）', () => {
       const m = GEAR_MAIN[id];
       expect(mainValue(g)).toBeGreaterThanOrEqual(m.min - 1e-9);
       expect(mainValue(g)).toBeLessThanOrEqual(m.max + 1e-9);
-      const [lo, hi] = want === 'R' ? [0, 1] : want === 'SR' ? [1, 2] : [2, 2];
-      expect(g.subs.length).toBeGreaterThanOrEqual(lo);
-      expect(g.subs.length).toBeLessThanOrEqual(hi);
-      expect(g.subs.some((sb) => sb.k === m.key)).toBe(false);
-      if (want === 'SSR') expect(gearScore(g)).toBeGreaterThanOrEqual(0.75);
+      expect(g.opts.length).toBeGreaterThanOrEqual(1);
+      expect(g.opts.length).toBeLessThanOrEqual(3);
+      expect(g.opts.some((o) => o.k === m.key)).toBe(false);
+      if (want === 'SSR') expect(gearPower(g)).toBeGreaterThanOrEqual(GEAR_RARITY_MIN.SSR);
     }
   });
 
@@ -205,21 +204,22 @@ describe('装備の個体差（厳選）', () => {
 
   it('同じ数値の装備なら戦闘の効果は同じ・良い個体ほど強い（決定論）', async () => {
     const { gearMods } = await import('../src/meta/gear');
-    const lo = effectiveTankDef('storm', 'hal', 0, 0, gearMods({ uid: 'a', id: 'hal', q: 0, subs: [] }));
-    const hi = effectiveTankDef('storm', 'hal', 0, 0, gearMods({ uid: 'b', id: 'hal', q: 1, subs: [] }));
+    const lo = effectiveTankDef('storm', 'hal', 0, 0, gearMods({ uid: 'a', id: 'hal', lv: 1, q: 0, opts: [] }));
+    const hi = effectiveTankDef('storm', 'hal', 0, 0, gearMods({ uid: 'b', id: 'hal', lv: 1, q: 1, opts: [] }));
     expect(lo.moveRange).toBe(Math.round(TANKS.storm.moveRange * 1.15 * MOVE_RANGE_SCALE));
     expect(hi.moveRange).toBe(Math.round(TANKS.storm.moveRange * 1.35 * MOVE_RANGE_SCALE));
   });
 
-  it('旧データ（種類ごとの所持数）は1つずつの個体に、編成の装備も引き継ぐ。売ると金貨', async () => {
-    const { sellGear } = await import('../src/meta/collection');
+  it('旧データの装備はリセットされ、リーダーにはじめの装備3つが付く。装備中は売れず、外した物は売ると金貨', async () => {
+    const { sellGear, equipGear } = await import('../src/meta/collection');
     const s = sanitizeSave({ coins: 0, gems: 0, pilots: { hal: 1, rei: 3 }, team: [{ tank: 'storm', pilot: 'rei' }] });
-    expect(s.gear.filter((g) => g.id === 'rei')).toHaveLength(1);
-    expect(s.gear.find((g) => g.id === 'rei')!.q).toBeCloseTo(0.7); // 限界突破2段 → 少し良い個体
-    expect(s.team[0].gear).toBe(s.gear.find((g) => g.id === 'rei')!.uid);
+    expect(s.gear.some((g) => g.id === 'rei')).toBe(false);
+    expect(s.gear.map((g) => g.id).sort()).toEqual(['a_leather', 'hal', 'w_sword']);
+    expect(s.team[0].gear).toBe(s.gear.find((g) => g.id === 'hal')!.uid);
     // 装備中は売れない
     expect(sellGear(s, s.team[0].gear!)).toBe(0);
     const hal = s.gear.find((g) => g.id === 'hal')!;
+    equipGear(s, 0, 'accessory', null);
     expect(sellGear(s, hal.uid)).toBeGreaterThan(0);
     expect(s.coins).toBeGreaterThan(0);
     expect(s.gear.some((g) => g.uid === hal.uid)).toBe(false);
@@ -230,7 +230,7 @@ describe('装備の職業シナジー（DECISIONS 121）', () => {
   it('職業のシナジーは、その仕組みを持つキャラにだけ効く', async () => {
     const { gearMods } = await import('../src/meta/gear');
     const { gearKeyActive } = await import('../src/combat/loadout');
-    const g = { uid: 'x', id: 'hal' as const, q: 0.5, subs: [{ k: 'c_thief' as const, q: 1 }, { k: 'c_mage' as const, q: 1 }] };
+    const g = { uid: 'x', id: 'hal' as const, lv: 1, q: 0.5, opts: [{ k: 'c_thief' as const, q: 1 }, { k: 'c_mage' as const, q: 1 }] };
     const m = gearMods(g);
     // 盗賊：刺突で戻る移動力 +40。魔法使いの追尾の範囲は盗賊には関係ない
     expect(effectiveTankDef('phantom', undefined, 0, 0, m).hitRefundMove).toBe((TANKS.phantom.hitRefundMove ?? 0) + 40);
@@ -249,7 +249,7 @@ describe('装備の職業シナジー（DECISIONS 121）', () => {
     let cls = 0;
     let all = 0;
     for (let i = 0; i < 400; i++) {
-      for (const s of rollGear('hal', rng, `g${i}`, 'SSR').subs) {
+      for (const s of rollGear('hal', rng, `g${i}`, 'SSR').opts) {
         all++;
         if (s.k.startsWith('c_')) cls++;
       }

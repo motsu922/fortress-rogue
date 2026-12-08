@@ -25,11 +25,11 @@ export interface BattleConfig {
   stageId: string; // 'random' 可
   seed?: number;
   /** 遠征の戦闘：どのマスか・出撃した仲間（パーティ内の番号）・開始HP・祝福 */
-  expedition?: { nodeId: number; members: number[]; startHp: number[]; blessings: BlessingId[] };
+  expedition?: { nodeId: number; members: number[]; startHp: number[]; blessings: BlessingId[]; depth?: number };
   /** 敵に混じるライバルの冒険者（英雄）。敵チームの先頭から入る（遠征の強敵。DECISIONS 172） */
   rivals?: { tankId: TankId; level: number; stars: number }[];
   /** 敵をはっきり決める（ストーリー・対戦）。あれば formation の代わりにこの並びで敵チームを作る。英雄はレベル・星つき */
-  enemies?: { tankId: TankId; level?: number; stars?: number }[];
+  enemies?: { tankId: TankId; level?: number; stars?: number; gearMods?: PilotMods }[];
   /** ストーリーの戦闘（ステージID） */
   story?: { stageId: string };
   /** 対戦（ランク戦）：相手の強さの段と名前 */

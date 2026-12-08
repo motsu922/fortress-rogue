@@ -76,7 +76,7 @@ export class CollectionScene extends Phaser.Scene {
   /** 左：一覧（8列）。まだのものは影と「？？？」 */
   private drawGrid() {
     const c = codexOf(save);
-    type Cell = { id: string; name: string; rarity: 'R' | 'SR' | 'SSR'; known: boolean; note?: string; draw: (x: number, y: number, known: boolean) => Phaser.GameObjects.GameObject };
+    type Cell = { id: string; name: string; rarity: 'R' | 'SR' | 'SSR' | 'plain'; known: boolean; note?: string; draw: (x: number, y: number, known: boolean) => Phaser.GameObjects.GameObject };
     let cells: Cell[];
     if (this.kind === 'hero') {
       const seen = new Set(c.heroes);
@@ -85,9 +85,8 @@ export class CollectionScene extends Phaser.Scene {
         .map((t) => ({ id: t.id, name: t.name, rarity: t.rarity, known: seen.has(t.id), draw: (x, y) => unitImage(this, x, y, t.id, 0, 1.4 * PORTRAIT_SCALE) }));
     } else if (this.kind === 'gear') {
       const seen = new Set(c.gear);
-      cells = [...PILOT_LIST]
-        .sort((a, b) => RARITY_ORDER[a.rarity] - RARITY_ORDER[b.rarity])
-        .map((p) => ({ id: p.id, name: p.name, rarity: p.rarity, known: seen.has(p.id), draw: (x, y, known) => gearIcon(this, x, y - 22, p.id, 52, known ? p.rarity : undefined) }));
+      // 装備は1つずつレアリティが違う（強さの点数で決まる）ので、図鑑は種類だけ：枠の色なし（DECISIONS 308）
+      cells = [...PILOT_LIST].map((p) => ({ id: p.id, name: p.name, rarity: 'plain' as const, known: seen.has(p.id), draw: (x, y) => gearIcon(this, x, y - 22, p.id, 52) }));
     } else {
       cells = MONSTER_LIST.map((m) => ({
         id: m.id,

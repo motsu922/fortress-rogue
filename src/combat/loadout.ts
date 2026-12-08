@@ -40,7 +40,7 @@ export function effectiveTankDef(tankId: TankId, pilotId?: PilotId, tankLimitBre
     armor: base.armor * (m.armorMult ?? 1),
     craterMult: base.craterMult * (m.craterMult ?? 1),
     windScale: (base.windScale ?? 1) * (m.windScale ?? 1),
-    weakPointBonus: (base.weakPointBonus ?? 0) + (m.weakPointBonus ?? 0),
+    weakPointBonus: (base.weakPointBonus ?? 0) + (m.weakPointBonus ?? 0) + (base.headshotKill ? (m.archerHeadAdd ?? 0) : 0),
     hookRangeMult: (base.hookRangeMult ?? 1) * (m.hookRangeMult ?? 1),
     hookCostMult: (base.hookCostMult ?? 1) * (m.hookCostMult ?? 1),
     guideMult: (base.guideMult ?? 1) * (m.guideMult ?? 1),
@@ -54,6 +54,7 @@ export function effectiveTankDef(tankId: TankId, pilotId?: PilotId, tankLimitBre
     pierceBonus: base.weapons.includes('bullet_pierce') ? (base.pierceBonus ?? 0) + (m.pierceBonusAdd ?? 0) : base.pierceBonus,
     hitRefundMove: base.hitRefundMove ? base.hitRefundMove + Math.round(m.refundMoveAdd ?? 0) : base.hitRefundMove,
     healHaste: base.weapons.includes('repair') ? (base.healHaste ?? 0) + Math.round(m.healHaste ?? 0) : base.healHaste,
+    gearFx: m.fx,
   };
 }
 

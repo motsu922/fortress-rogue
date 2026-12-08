@@ -6,7 +6,7 @@ import Phaser from 'phaser';
 import { menuDock } from './menuDock';
 import { audio } from '../audio/audio';
 import { TANKS } from '../data/tanks';
-import { ARENA, arenaOf, arenaOpponents, ensureSeason, nextRank, rankIndex, rankOf, rerollArena, seasonDaysLeft, seasonName, teamStrength } from '../meta/arena';
+import { ARENA, arenaHeroMods, arenaOf, arenaOpponents, ensureSeason, nextRank, rankIndex, rankOf, rerollArena, seasonDaysLeft, seasonName, teamStrength } from '../meta/arena';
 import type { ArenaOpponent } from '../meta/arena';
 import { starLabel } from '../meta/collection';
 import { persist, save } from '../meta/store';
@@ -186,7 +186,7 @@ export class ArenaScene extends Phaser.Scene {
             formation: '3',
             enemyCount: 3,
             stageId: 'random',
-            enemies: o.heroes.map((h) => ({ tankId: h.tankId, level: h.level, stars: h.stars })),
+            enemies: o.heroes.map((h) => ({ tankId: h.tankId, level: h.level, stars: h.stars, gearMods: arenaHeroMods(h) })),
             arena: { tier: o.tier, name: o.name },
             rivals: undefined,
           },

@@ -48,7 +48,7 @@ describe('装備品の強化', () => {
   it('強化値で主効果・追加効果が伸び、素材と金貨を使う', () => {
     const s = newSave();
     const g = s.gear[0];
-    g.subs = [{ k: 'hp', q: 0.5 }];
+    g.opts = [{ k: 'hp', q: 0.5 }];
     const base = mainValue(g);
     const baseMods = gearMods(g);
     expect(canEnhanceGear(s, g.uid)).toBe(false);
@@ -78,9 +78,9 @@ describe('装備品の強化', () => {
   });
   it('売ると強化石の半分が戻り、強化値は読み戻しで保たれる', () => {
     const s = newSave();
-    s.gear.push({ uid: 'gx', id: 'hal', q: 0.4, subs: [], plus: 8 });
-    expect(sanitizeGear({ uid: 'gx', id: 'hal', q: 0.4, subs: [], plus: 99 })!.plus).toBe(10);
-    expect(sanitizeGear({ uid: 'gx', id: 'hal', q: 0.4, subs: [] })!.plus).toBeUndefined();
+    s.gear.push({ uid: 'gx', id: 'hal', lv: 1, q: 0.4, opts: [], plus: 8 });
+    expect(sanitizeGear({ uid: 'gx', id: 'hal', lv: 1, q: 0.4, opts: [], plus: 99 })!.plus).toBe(10);
+    expect(sanitizeGear({ uid: 'gx', id: 'hal', lv: 1, q: 0.4, opts: [] })!.plus).toBeUndefined();
     sellGear(s, 'gx');
     expect(materialCount(s, 'stone')).toBe(Math.floor(enhanceSpent(8).stone / 2));
   });

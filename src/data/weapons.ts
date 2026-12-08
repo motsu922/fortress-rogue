@@ -917,3 +917,24 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = { ...CORE, ...SIGNATURE, ...
 export const isSwordMove = (w: WeaponDef) => !!(w.leap || w.melee || w.guard);
 
 export const WEAPON_LIST: WeaponDef[] = Object.values(WEAPONS);
+
+/**
+ * 装備の爆発範囲・スキル範囲（DECISIONS 308）：わざの爆発の半径（blast）と、場・引き寄せの半径（area）を広げた物。
+ * 分裂・空爆・樽の子の弾頭にも同じだけ掛ける。1 なら元のまま。
+ */
+export function scaleWeaponArea(w: WeaponDef, blast: number, area: number): WeaponDef {
+  if (blast === 1 && area === 1) return w;
+  const wh = (h: WarheadDef): WarheadDef => ({
+    ...h,
+    blastRadius: Math.round(h.blastRadius * blast),
+    ...(h.zone ? { zone: { ...h.zone, radius: Math.round(h.zone.radius * area) } } : {}),
+    ...(h.pull ? { pull: { ...h.pull, radius: Math.round(h.pull.radius * area) } } : {}),
+    ...(h.keg ? { keg: wh(h.keg) } : {}),
+  });
+  return {
+    ...w,
+    warhead: wh(w.warhead),
+    ...(w.split ? { split: { ...w.split, child: wh(w.split.child) } } : {}),
+    ...(w.airstrike ? { airstrike: { ...w.airstrike, bomb: wh(w.airstrike.bomb) } } : {}),
+  };
+}

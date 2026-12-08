@@ -21,7 +21,7 @@ import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { RARITY_COLOR } from './SelectScene';
 import { gearIcon } from './gearIcon';
-import { effectText, mainShort } from '../meta/gear';
+import { effectText, mainShort, gearLv } from '../meta/gear';
 import { GEAR_KEY, GEAR_MAIN } from '../data/gear';
 import { menuBg } from './menuBg';
 import { services } from './services';
@@ -451,7 +451,7 @@ export class GachaScene extends Phaser.Scene {
     c.add((isPx ? textPX : textJP)(this, 0, h / 2 - (big ? 40 : 30), tag, isPx ? (big ? 16 : 12) : big ? 18 : 14, tagCol).setOrigin(0.5, 0));
     // 装備：この個体の数値（名前の下に主効果・追加効果の数。レアリティは個体の強さ）
     if (r.gear) {
-      c.add(textJP(this, 0, h * 0.14 + (big ? 62 : 44), `${mainShort(r.gear)}${r.gear.subs.length ? `  追加${r.gear.subs.length}` : ''}`, big ? 20 : 15, COLORS.green).setOrigin(0.5, 0));
+      c.add(textJP(this, 0, h * 0.14 + (big ? 62 : 44), `Lv${gearLv(r.gear)}  ${mainShort(r.gear)}  ＋${r.gear.opts.length}`, big ? 20 : 15, COLORS.green).setOrigin(0.5, 0));
     }
     if (r.pity) c.add(textPX(this, w / 2 - 10, -h / 2 + 12, 'PITY', 9, COLORS.yellow).setOrigin(1, 0));
     return c;

@@ -17,8 +17,8 @@ import type { BattleConfig } from './services';
 import { COLORS, GOLD, NeonButton, diamond, drawBar, drawCard, headerBar, openModal, panel, sectionTitle, textJP, textPX, fadeIn } from './widgets';
 import type { Modal } from './widgets';
 import { PILOTS } from '../data/pilots';
-import { slotGearMods } from '../meta/collection';
-import { modsSummary } from '../meta/gear';
+import { slotGearBonuses, slotGearMods, unitGearMods } from '../meta/collection';
+import { bonusSummary } from '../meta/gear';
 
 export interface ExpeditionResult {
   nodeId: number;
@@ -160,11 +160,18 @@ export class ExpeditionScene extends Phaser.Scene {
     c.add(bar);
     c.add(textJP(this, rx, y + 170, m.hp > 0 ? `HP ${Math.round(m.hp * 100)}%（最大 ${def.maxHp}）` : '戦闘不能（休息か復活の薬で立ち上がる）', 22, m.hp > 0 ? COLORS.text : COLORS.red));
     c.add(sectionTitle(this, rx, y + 230, '装備（武器・防具・装飾品の合計）', 460));
+    // 今の装備（編成の枠で付け替えた物がそのまま次の戦闘に出る。DECISIONS 308）
+    const slot = m.unitUid ? save.team.find((t) => t.unit === m.unitUid) : undefined;
     const p = m.pilotId ? PILOTS[m.pilotId] : null;
-    const eff = m.gearMods ? modsSummary(m.gearMods) : p ? [p.skillText] : [];
+    const eff = slot ? bonusSummary(slotGearBonuses(save, slot)) : p ? [p.skillText] : [];
     c.add(textJP(this, rx + 10, y + 276, eff.length ? eff.join('・') : 'なし', 17, eff.length ? COLORS.green : COLORS.dim, { wordWrap: { width: 450, useAdvancedWrap: true } }));
     c.add(sectionTitle(this, rx, y + 340, `特性【${def.trait.name}】`, 460));
     c.add(textJP(this, rx + 10, y + 384, rtText(def.trait.text, isRealtimeMode()), 18, COLORS.text, { wordWrap: { width: 450, useAdvancedWrap: true } }));
+  }
+
+  /** 戦闘に出す装備の補正：今の編成の装備（編成を外れていれば出発した時の物） */
+  private currentGear(m: RunState['party'][number]) {
+    return unitGearMods(save, m.unitUid) ?? m.gearMods;
   }
 
   private openBlessings() {
@@ -324,14 +331,14 @@ export class ExpeditionScene extends Phaser.Scene {
     const b = battleFor(run, n.id);
     const config: BattleConfig = {
       mode: 'vsAi',
-      team: members.map((i) => ({ tankId: run.party[i].tankId, pilotId: run.party[i].pilotId, unitUid: run.party[i].unitUid, gearMods: run.party[i].gearMods })),
+      team: members.map((i) => ({ tankId: run.party[i].tankId, pilotId: run.party[i].pilotId, unitUid: run.party[i].unitUid, gearMods: this.currentGear(run.party[i]) })),
       allyControl: 'all',
       difficulty: b.difficulty,
       formation: b.formation,
       enemyCount: b.enemyCount,
       stageId: b.stageId,
       seed: b.seed,
-      expedition: { nodeId: n.id, members, startHp: members.map((i) => run.party[i].hp), blessings: run.blessings },
+      expedition: { nodeId: n.id, members, startHp: members.map((i) => run.party[i].hp), blessings: run.blessings, depth: run.depth },
       rivals: b.rivals,
     };
     this.scene.start('Battle', { config });

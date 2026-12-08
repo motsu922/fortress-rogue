@@ -964,7 +964,7 @@ test('強化：経験の書でレベルが上がり、強化石で装備が +1 �
     sessionStorage.setItem('seeded', '1');
     localStorage.setItem(
       'fortress-rogue.save.v1',
-      JSON.stringify({ version: 1, coins: 1000, gems: 0, starRule: 2, units: [{ uid: 'u1', tank: 'storm', xp: 0, stars: 3, skills: {} }], team: [{ tank: 'storm', unit: 'u1', gear: 'g1', pilot: 'hal' }], gear: [{ uid: 'g1', id: 'hal', q: 0.5, subs: [] }], materials: { book_m: 2, stone: 5 }, tutorial: { battle: true } }),
+      JSON.stringify({ version: 1, coins: 1000, gems: 0, starRule: 2, gearRule: 2, units: [{ uid: 'u1', tank: 'storm', xp: 0, stars: 3, skills: {} }], team: [{ tank: 'storm', unit: 'u1', gear: 'g1', pilot: 'hal' }], gear: [{ uid: 'g1', id: 'hal', lv: 1, q: 0.5, opts: [] }], materials: { book_m: 2, stone: 5 }, tutorial: { battle: true } }),
     );
   });
   await page.goto('/');
@@ -1349,7 +1349,8 @@ const ch1Save = (stars: Record<string, number>, mage: boolean) => ({
     { tank: 'guardian', unit: 'u2', gear: null, pilot: null },
     { tank: 'medic', unit: 'u3', gear: null, pilot: null },
   ],
-  gear: [{ uid: 'g1', id: 'hal', q: 0.5, subs: [] }],
+  gear: [{ uid: 'g1', id: 'hal', lv: 1, q: 0.5, opts: [] }],
+  gearRule: 2,
   nextGearUid: 2,
   materials: {},
   story: { stars },
@@ -1568,10 +1569,10 @@ test('装備の3部位：編成の枠の「武器」から武器のタブが開�
     localStorage.setItem(
       'fortress-rogue.save.v1',
       JSON.stringify({
-        version: 1, coins: 0, gems: 0, starRule: 2,
+        version: 1, coins: 0, gems: 0, starRule: 2, gearRule: 2,
         units: ids.map((t, i) => ({ uid: `u${i}`, tank: t, xp: 0, stars: 3, skills: {} })),
         team: ids.map((t, i) => ({ tank: t, unit: `u${i}`, pilot: null })),
-        gear: [{ uid: 'g1', id: 'hal', q: 0.5, subs: [] }, { uid: 'g2', id: 'w_sword', q: 0.8, subs: [] }, { uid: 'g3', id: 'a_plate', q: 0.5, subs: [] }],
+        gear: [{ uid: 'g1', id: 'hal', lv: 1, q: 0.5, opts: [] }, { uid: 'g2', id: 'w_sword', lv: 1, q: 0.8, opts: [] }, { uid: 'g3', id: 'a_plate', lv: 1, q: 0.5, opts: [] }],
         materials: {}, tutorial: { battle: true },
       }),
     );

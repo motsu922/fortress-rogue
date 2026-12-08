@@ -22,7 +22,10 @@ import { skillStats } from './skillInfo';
 import { RED_STAR_SKILL, applyLevel, redStarSkillMult } from '../core/battle';
 import { EVO_MARK, evoName, signatureOf, evolutionPlan, evolutionText, evolvedTiers, evolveWeapon, evolvedWeapons } from '../data/evolutions';
 import { STAR_MAX, TEAM_SIZE, equipGear, equippedBy, gearById, slotEquip, materialCount, inTeam, sellGear, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
-import { effectText, gearSlot, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainShort, mainText, plusLabel, sellPrice, statText, subValue } from '../meta/gear';
+import { baseBonus, effectLabel, effectText, gearBonuses, gearLv, gearPower, gearSlot, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainShort, mainText, mainValue, optValue, plusLabel, sellPrice } from '../meta/gear';
+import type { GearItem } from '../meta/gear';
+import { GEAR_MAIN } from '../data/gear';
+import type { GearKey } from '../data/gear';
 import { GEAR_ENHANCE, BOOKS, MATERIALS } from '../data/materials';
 import { booksToCap, canEnhanceGear, canUseBook, enhanceGear, useBooks, xpToCap } from '../meta/enhance';
 import { materialIcon } from './materialIcon';
@@ -902,6 +905,8 @@ export class SelectScene extends Phaser.Scene {
   private gearFocus: string | null = null;
   /** 装備の画面で見ている部位（武器・防具・装飾品） */
   private gearPart: GearSlot = 'accessory';
+  /** 装備の一覧の絞り込み（このオプション・主効果を持つ物だけ。null＝すべて） */
+  private gearFilter: GearKey | null = null;
 
   /** 装備の選択：部位（武器・防具・装飾品）ごとに持っている装備を並べ、選ぶと右に詳しく。装備・はずす・売る・ロック */
   private openEquip(part: GearSlot = this.gearPart) {
@@ -909,27 +914,35 @@ export class SelectScene extends Phaser.Scene {
       this.gearPart = part;
       this.gearPage = 0;
       this.gearFocus = null;
+      this.gearFilter = null;
     }
     const slotName = this.slot === 0 ? 'リーダー' : `仲間${this.slot}`;
     const { c, x, y } = this.openModal(`${slotName}の装備`);
     const slot = save.team[this.slot];
     const order = new Map(PILOT_LIST.map((p, i) => [p.id, i]));
-    const list = save.gear.filter((g) => gearSlot(g) === part).sort((a, b) =>
+    const has = (g: GearItem, k: GearKey) => GEAR_MAIN[g.id].key === k || g.opts.some((o) => o.k === k) || baseBonus(g)?.k === k;
+    const partAll = save.gear.filter((g) => gearSlot(g) === part);
+    // 絞り込みの候補：この部位の持ち物に付いている効果（主効果・オプション）
+    const keys = (Object.keys(GEAR_KEY) as GearKey[]).filter((k) => partAll.some((g) => has(g, k)));
+    if (this.gearFilter && !keys.includes(this.gearFilter)) this.gearFilter = null;
+    const list = partAll.filter((g) => !this.gearFilter || has(g, this.gearFilter)).sort((a, b) =>
       this.gearSort === 'grade' ? gearScore(b) - gearScore(a) || order.get(a.id)! - order.get(b.id)! : order.get(a.id)! - order.get(b.id)! || gearScore(b) - gearScore(a),
     );
     const PER = 12;
     const pages = Math.max(1, Math.ceil(list.length / PER));
     this.gearPage = Math.min(this.gearPage, pages - 1);
+    // 比べる相手：今この枠のこの部位に付けている装備
+    const worn = gearById(save, slotEquip(slot, part));
     const fg = gearById(save, this.gearFocus);
     if (!fg || gearSlot(fg) !== part) this.gearFocus = slotEquip(slot, part) ?? list[0]?.uid ?? null;
     // 部位のタブ（武器・防具・装飾品。それぞれの所持数）
     GEAR_SLOTS.forEach((p, k) => {
       const n = save.gear.filter((g) => gearSlot(g) === p).length;
-      const tab = new NeonButton(this, x + 86 + k * 128, y + 92, {
-        w: 120,
+      const tab = new NeonButton(this, x + 82 + k * 116, y + 92, {
+        w: 110,
         h: 46,
         label: `${GEAR_SLOT_LABEL[p]} ${n}`,
-        size: 18,
+        size: 17,
         accent: p === part ? COLORS.yellow : COLORS.dim,
         onPress: () => p !== part && this.openEquip(p),
       }).setName(`gear-tab-${p}`);
@@ -937,11 +950,27 @@ export class SelectScene extends Phaser.Scene {
       c.add(tab);
     });
     // 並び順・ページ
-    const sortBtn = new NeonButton(this, x + 476, y + 92, {
-      w: 136,
+    const fl = new NeonButton(this, x + 430, y + 92, {
+      w: 92,
+      h: 46,
+      label: this.gearFilter ? '絞込中' : '絞込',
+      size: 17,
+      accent: this.gearFilter ? COLORS.yellow : COLORS.dim,
+      onPress: () => {
+        // すべて → 持っている効果を順に → すべて
+        const i = this.gearFilter ? keys.indexOf(this.gearFilter) : -1;
+        this.gearFilter = i + 1 < keys.length ? keys[i + 1] : null;
+        this.gearPage = 0;
+        this.openEquip();
+      },
+    }).setName('gear-filter');
+    c.add(fl);
+    if (this.gearFilter) c.add(textJP(this, x + 30, y + 620, `絞り込み：${effectLabel(this.gearFilter)}（ボタンで次の効果・最後で解除）`, 15, COLORS.yellow).setName('gear-filter-label'));
+    const sortBtn = new NeonButton(this, x + 520, y + 92, {
+      w: 92,
       h: 46,
       label: this.gearSort === 'grade' ? '強い順' : '種類順',
-      size: 18,
+      size: 17,
       accent: COLORS.dim,
       onPress: () => {
         this.gearSort = this.gearSort === 'grade' ? 'kind' : 'grade';
@@ -974,8 +1003,14 @@ export class SelectScene extends Phaser.Scene {
       c.add(gearIcon(this, cx + 50, cy + 58, gi.id, 86, rar));
       c.add(textPX(this, cx + cw - 10, cy + 6, rar, 16, RARITY_COLOR[rar]).setOrigin(1, 0).setStroke('#1a0e06', 4));
       c.add(textJP(this, cx + 8, cy + ch - 50, pl.name, 15, COLORS.text));
-      if (gearPlus(gi) > 0) c.add(textPX(this, cx + 10, cy + 8, `+${gearPlus(gi)}`, 16, COLORS.yellow).setStroke('#1a0e06', 4));
-      c.add(textJP(this, cx + 8, cy + ch - 28, `${mainShort(gi)}${gi.subs.length ? `  ＋${gi.subs.length}` : ''}`, 18, COLORS.green));
+      c.add(textPX(this, cx + 10, cy + 8, `Lv${gearLv(gi)}`, 14, COLORS.cyan).setStroke('#1a0e06', 4));
+      if (gearPlus(gi) > 0) c.add(textPX(this, cx + 58, cy + 8, `+${gearPlus(gi)}`, 14, COLORS.yellow).setStroke('#1a0e06', 4));
+      c.add(textJP(this, cx + 8, cy + ch - 28, `${mainShort(gi)}  ＋${gi.opts.length}`, 18, COLORS.green));
+      // 今付けている物と比べた強さ（▲上・▼下）
+      if (worn && worn.uid !== gi.uid) {
+        const d = Math.round(gearScore(gi) - gearScore(worn));
+        if (d !== 0) c.add(textJP(this, cx + cw - 8, cy + ch - 28, d > 0 ? `▲${d}` : `▼${-d}`, 15, d > 0 ? COLORS.green : COLORS.red).setOrigin(1, 0));
+      }
       if (usedBy >= 0) c.add(textJP(this, cx + cw - 10, cy + 48, usedBy === 0 ? 'リーダー' : `仲間${usedBy}`, 13, COLORS.cyan).setOrigin(1, 0));
       if (gi.lock) c.add(textJP(this, cx + cw - 10, cy + 68, 'ロック', 12, COLORS.yellow).setOrigin(1, 0));
       const zone = this.add.zone(cx + cw / 2, cy + ch / 2, cw, ch).setInteractive({ useHandCursor: true });
@@ -1003,29 +1038,45 @@ export class SelectScene extends Phaser.Scene {
     const rar = gearRarity(f);
     c.add(gearIcon(this, rx + 70, y + 134, f.id, 100, rar));
     c.add(textPX(this, rx + 380, y + 88, rar, 30, RARITY_COLOR[rar]).setOrigin(1, 0).setStroke('#1a0e06', 6));
-    c.add(textJP(this, rx + 380, y + 150, `強さ ${Math.round(gearScore(f) * 100)}`, 14, COLORS.dim).setOrigin(1, 0));
+    c.add(textJP(this, rx + 380, y + 128, `強さ ${Math.round(gearPower(f))}`, 14, COLORS.dim).setOrigin(1, 0).setName('gear-power'));
     c.add(textJP(this, rx + 130, y + 90, `${pl.name}${plusLabel(f)}`, 22, RARITY_COLOR[rar]).setName('gear-name'));
-    c.add(textJP(this, rx + 130, y + 122, `${GEAR_SLOT_LABEL[part]}・${pl.title}`, 16, COLORS.dim));
-    // 基礎ステータス（どの装備にも1種類以上。レアリティが高いほど多く・大きい。DECISIONS 258）
-    const stats = f.stats ?? [];
-    c.add(sectionTitle(this, rx + 16, y + 190, `基礎ステータス（${stats.length}）`, 368));
-    stats.forEach((st, k) => {
-      c.add(textJP(this, rx + 26 + (k % 2) * 184, y + 226 + Math.floor(k / 2) * 24, statText(f, st), 17, COLORS.cyan).setName(`gear-stat-${st.k}`));
-    });
-    c.add(sectionTitle(this, rx + 16, y + 278, '主効果', 368));
-    c.add(textJP(this, rx + 26, y + 312, mainText(f), 18, COLORS.green, { wordWrap: { width: 360, useAdvancedWrap: true } }));
+    c.add(textJP(this, rx + 130, y + 122, `Lv${gearLv(f)}・${GEAR_SLOT_LABEL[part]}・${pl.title}`, 16, COLORS.cyan).setName('gear-lv'));
+    // 今付けている物と比べて（▲上・▼下）
+    if (worn && worn.uid !== f.uid) {
+      const d = Math.round(gearScore(f) - gearScore(worn));
+      c.add(textJP(this, rx + 130, y + 148, `装備中と比べて ${d >= 0 ? `▲${d}` : `▼${-d}`}`, 15, d >= 0 ? COLORS.green : COLORS.red).setName('gear-compare'));
+    } else if (worn?.uid === f.uid) c.add(textJP(this, rx + 130, y + 148, '装備中', 15, COLORS.cyan));
+    // 効果ごとに、今の装備と比べた差（同じ効果の合計で）
+    const wb = worn && worn.uid !== f.uid ? gearBonuses(worn) : null;
+    const diff = (k: GearKey, v: number) => {
+      if (!wb) return '';
+      const dv = v - (wb[k] ?? 0);
+      return Math.abs(dv) < 1e-6 ? '' : dv > 0 ? ' ▲' : ' ▼';
+    };
+    // 基礎性能（部位と装備レベルで決まる。装飾品はなし）
+    c.add(sectionTitle(this, rx + 16, y + 180, '基礎性能', 368));
+    const bb = baseBonus(f);
+    c.add(textJP(this, rx + 26, y + 212, bb ? effectText(bb.k, bb.v) + diff(bb.k, bb.v) : 'なし（装飾品は主効果が役目）', 17, bb ? COLORS.cyan : COLORS.dim).setName('gear-base'));
+    c.add(sectionTitle(this, rx + 16, y + 246, '主効果', 368));
+    const mk = GEAR_MAIN[f.id].key;
+    const mt = textJP(this, rx + 26, y + 278, mainText(f) + diff(mk, mainValue(f)), 18, COLORS.green);
+    if (mt.width > 250) mt.setScale(250 / mt.width);
+    c.add(mt);
     // 幅の中のどこか（ゲージ）
     const bar = this.add.graphics();
-    drawBar(bar, rx + 26, y + 338, 348, 10, f.q, RARITY_COLOR[rar]);
+    drawBar(bar, rx + 286, y + 284, 88, 10, f.q, RARITY_COLOR[rar]);
     c.add(bar);
-    c.add(sectionTitle(this, rx + 16, y + 360, `追加効果（${f.subs.length}）`, 368));
-    if (f.subs.length === 0) c.add(textJP(this, rx + 26, y + 394, 'なし', 17, COLORS.dim));
-    f.subs.forEach((sb, k) => {
+    c.add(sectionTitle(this, rx + 16, y + 314, `オプション（${f.opts.length}）`, 368));
+    f.opts.forEach((o, k) => {
       // 職業のシナジーは、その職業（仕組みを持つキャラ）にだけ効く。効かないキャラでは暗く「（無効）」
-      const on = gearKeyActive(sb.k, slot.tank);
-      const t = textJP(this, rx + 26, y + 394 + k * 24, effectText(sb.k, subValue(sb, gearPlus(f))) + (on ? '' : '（無効）'), 17, on ? (GEAR_KEY[sb.k].cls ? COLORS.yellow : COLORS.text) : COLORS.dim);
-      if (t.width > 360) t.setScale(360 / t.width);
+      const on = gearKeyActive(o.k, slot.tank);
+      const v = optValue(o, gearLv(f), gearPlus(f));
+      const t = textJP(this, rx + 26, y + 346 + k * 30, effectText(o.k, v) + diff(o.k, v) + (on ? '' : '（無効）'), 17, on ? (GEAR_KEY[o.k].cls ? COLORS.yellow : COLORS.text) : COLORS.dim).setName(`gear-opt-${o.k}`);
+      if (t.width > 250) t.setScale(250 / t.width);
       c.add(t);
+      const ob = this.add.graphics();
+      drawBar(ob, rx + 286, y + 352 + k * 30, 88, 8, o.q, on ? COLORS.cyan : COLORS.dim);
+      c.add(ob);
     });
     // 強化：強化石・輝石・金貨で +1（最大 +10）。主効果・追加効果が伸びる
     const plus = gearPlus(f);

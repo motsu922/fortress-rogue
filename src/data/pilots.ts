@@ -38,6 +38,28 @@ export interface PilotMods {
   healHaste?: number;
   /** 受けるダメージの倍率（装備品の防御力。DECISIONS 258） */
   armorMult?: number;
+  /** 【弓使い】ヘッドショット時の威力（頭の倍率に足す。headshotKill のキャラだけ。DECISIONS 308） */
+  archerHeadAdd?: number;
+  /** 条件付き・追加の仕組みの効果（DECISIONS 308。戦闘本体が読む） */
+  fx?: GearFx;
+}
+
+/** 装備の条件付き・追加の効果（合計済み・上限済みの量） */
+export interface GearFx {
+  boss?: number;
+  status?: number;
+  lowAtk?: number;
+  /** 瀕死時の被ダメージ軽減（防御力と合わせた上限の残り分まで） */
+  lowDef?: number;
+  chainDmg?: number;
+  chainPow?: number;
+  blast?: number;
+  area?: number;
+  dot?: number;
+  healRecv?: number;
+  killHeal?: number;
+  far?: number;
+  near?: number;
 }
 
 /** 装備品アイコン（ドット絵）の生成パラメータ */
@@ -174,10 +196,10 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     title: '首飾り',
     slot: 'accessory',
     rarity: 'SSR',
-    skillName: '必中の加護',
-    skillText: '照準の自動補正：放つ時、±4°の範囲で敵に当たる向きへ寄せる',
+    skillName: '急所の加護',
+    skillText: 'ヘッドショット威力が上がる（頭に当てたときの倍率に足す）',
     quote: '月の女神が狩人に授けたと伝わる首飾り。矢は自ら獲物を探す。',
-    mods: { aimAssistDeg: 4 },
+    mods: { weakPointBonus: 0.45 },
     icon: { kind: 'necklace', main: '#f0d060', gem: '#c8e8ff' },
   },
   crow: {

@@ -10,6 +10,8 @@ import type { Rarity } from '../data/tanks';
 import { addGear } from './collection';
 import type { SaveData } from './collection';
 import type { GearItem } from './gear';
+import { GEAR_MAX_LV } from '../data/gear';
+import { STORY } from '../data/story';
 
 /** 落とす確率とレアリティの割合（データ駆動。値を変えるだけで調整できる） */
 export const GEAR_DROP = {
@@ -25,9 +27,42 @@ export const GEAR_DROP = {
   boss: { ssr: 0.35 },
 };
 
+/**
+ * 落ちる装備のレベル（DECISIONS 308）：遊ぶ所で決まる。ボスは +1（最大 5）。
+ * ストーリー第1部 Lv1・第2部 Lv2／遠征 深度1〜3 Lv2・4〜6 Lv3・7〜 Lv4／イベント 初級 Lv2・中級 Lv3・上級 Lv4／
+ * それ以外（対戦・自由な戦闘）は難しさ：やさしい Lv1・ふつう Lv2・難しい Lv3
+ */
+export const DROP_LV = {
+  difficulty: { easy: 1, normal: 2, hard: 3 } as Record<Difficulty, number>,
+  storyPart: [1, 2] as number[],
+  expedition: [{ depth: 7, lv: 4 }, { depth: 4, lv: 3 }, { depth: 1, lv: 2 }],
+  eventTier: [2, 3, 4] as number[],
+  bossAdd: 1,
+};
+export interface DropContext {
+  difficulty: Difficulty;
+  story?: { stageId: string };
+  expeditionDepth?: number;
+  event?: { tier: number };
+}
+export function dropLevel(c: DropContext, boss = false): number {
+  let lv = DROP_LV.difficulty[c.difficulty] ?? 1;
+  if (c.story) {
+    const part = STORY.find((ch) => ch.stages.some((s) => s.id === c.story!.stageId))?.part ?? 1;
+    lv = DROP_LV.storyPart[Math.min(DROP_LV.storyPart.length, Math.max(1, part)) - 1];
+  } else if (c.expeditionDepth !== undefined) {
+    lv = DROP_LV.expedition.find((e) => c.expeditionDepth! >= e.depth)?.lv ?? 2;
+  } else if (c.event) {
+    lv = DROP_LV.eventTier[Math.max(0, Math.min(DROP_LV.eventTier.length - 1, c.event.tier))];
+  }
+  return Math.min(GEAR_MAX_LV, lv + (boss ? DROP_LV.bossAdd : 0));
+}
+
 export interface GearDrop {
   id: PilotId;
   rarity: Rarity;
+  /** 装備レベル（1〜5） */
+  lv: number;
   /** 落とした敵（戦闘の中の番号）と、落ちた場所 */
   unitId: number;
   x: number;
@@ -35,7 +70,7 @@ export interface GearDrop {
 }
 
 /** 倒した敵が装備を落とすか（落とさなければ null） */
-export function rollDrop(battleSeed: number, unitId: number, difficulty: Difficulty, boss: boolean, x: number, y: number): GearDrop | null {
+export function rollDrop(battleSeed: number, unitId: number, difficulty: Difficulty, boss: boolean, x: number, y: number, lv: number = DROP_LV.difficulty[difficulty]): GearDrop | null {
   const rng = new Rng(((battleSeed >>> 0) ^ Math.imul(unitId + 1, 0x9e3779b1) ^ 0xd209) >>> 0);
   if (!boss && rng.next() >= GEAR_DROP.chance[difficulty]) return null;
   const r = rng.next();
@@ -48,12 +83,12 @@ export function rollDrop(battleSeed: number, unitId: number, difficulty: Difficu
   // 部位（武器・防具・装飾品）を同じ割合で選んでから、その部位の種類を選ぶ（DECISIONS 306）
   const kinds = gearKindsOf(GEAR_SLOTS[rng.int(0, GEAR_SLOTS.length - 1)]);
   const id = kinds[rng.int(0, kinds.length - 1)].id;
-  return { id, rarity, unitId, x, y };
+  return { id, rarity, lv, unitId, x, y };
 }
 
-/** 拾った装備を所持品に加える（数値・追加効果はレアリティの幅で決まる） */
+/** 拾った装備を所持品に加える（レアリティに入るまでくじを引き直す。装備レベルは落ちた所の物） */
 export function claimDrops(save: SaveData, battleSeed: number, drops: readonly GearDrop[]): GearItem[] {
-  return drops.map((d) => addGear(save, d.id, new Rng(((battleSeed >>> 0) ^ Math.imul(d.unitId + 7, 0x85ebca6b)) >>> 0), d.rarity));
+  return drops.map((d) => addGear(save, d.id, new Rng(((battleSeed >>> 0) ^ Math.imul(d.unitId + 7, 0x85ebca6b)) >>> 0), d.rarity, d.lv ?? 1));
 }
 
 /** ドロップの光の柱の色（ディアブロ風：R 青・SR 紫・SSR 金） */

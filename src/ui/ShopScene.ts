@@ -10,7 +10,7 @@ import type { MaterialId } from '../data/materials';
 import { PILOTS } from '../data/pilots';
 import { AD_GEMS, DAILY, FIRST_BUY_MULT, GEM_PRODUCTS, PACKS } from '../data/shop';
 import type { ShopBag } from '../data/shop';
-import { gearRarity, mainRangeText, mainText, statText } from '../meta/gear';
+import { baseText, gearLv, gearRarity, mainRangeText, mainText, optText } from '../meta/gear';
 import { buyDaily, buyPack, claimAdGems, dailyLineup, grantGemProduct, packLeft, paidGems, shopOf, todayKey, upgradeDaily } from '../meta/shop';
 import { persist, save } from '../meta/store';
 import { noteDaily } from '../meta/daily';
@@ -258,7 +258,7 @@ export class ShopScene extends Phaser.Scene {
     const r = buyDaily(save, this.day, slot);
     if (!r.ok) return;
     audio.select();
-    this.toast(r.gear ? `${PILOTS[r.gear.id].name}を手に入れた！\n${(r.gear.stats ?? []).map((st) => statText(r.gear!, st)).join('・')}\n${mainText(r.gear)}` : '購入しました');
+    this.toast(r.gear ? `${PILOTS[r.gear.id].name}（Lv${gearLv(r.gear)}）を手に入れた！\n${[baseText(r.gear), mainText(r.gear)].filter(Boolean).join('・')}\n${r.gear.opts.map((o) => optText(r.gear!, o)).join('・')}` : '購入しました');
     const line = r.gear && gearRarity(r.gear) === 'SSR' ? 'わぁ、極上品だ！\nいい買い物したね！' : BUY_LINES[(save.shop?.bought.length ?? 0) % BUY_LINES.length];
     this.keeperSay(line);
     this.time.delayedCall(900, () => this.refresh(line));

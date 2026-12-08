@@ -28,10 +28,18 @@ export interface ArenaState {
   /** 前のシーズンの結果（対戦の画面で一度だけ知らせる） */
   last?: { season: string; rank: number; reward: ShopBag } | null;
 }
+import { GEAR_MAX_LV } from '../data/gear';
+import { GEAR_SLOTS, gearKindsOf } from '../data/pilots';
+import type { PilotMods } from '../data/pilots';
+import { gearSetMods, rollGear } from './gear';
+import type { GearItem } from './gear';
+
 export interface ArenaHero {
   tankId: TankId;
   level: number;
   stars: number;
+  /** 相手の装備（武器・防具・装飾品。ランクに合った装備レベル・レアリティ。DECISIONS 308） */
+  gear?: GearItem[];
 }
 export interface ArenaOpponent {
   name: string;
@@ -51,6 +59,8 @@ export const ARENA = {
     { name: 'レジェンド', min: 1000, color: 0xff7fd0 },
   ],
   /** 相手の3つの強さ：レベル・覚醒の差、勝ち負けのポイント、AIの強さ */
+  /** 相手の装備：装備レベル（ランクの番号 → Lv。挑戦しやすい −1・格上 +1）と、SSR・SR の割合 */
+  gear: { lvByRank: [1, 1, 2, 3, 4, 5], tierLv: [-1, 0, 1], ssrBase: 0.05, ssrPerRank: 0.07, sr: 0.3 },
   tiers: [
     { label: '挑戦しやすい', levelOff: -3, awakeOff: -1, win: 12, lose: -8, difficulty: 'normal' as Difficulty },
     { label: '互角', levelOff: 0, awakeOff: 0, win: 20, lose: -10, difficulty: 'normal' as Difficulty },
@@ -191,9 +201,30 @@ export function arenaOpponents(save: SaveData): ArenaOpponent[] {
       const stars = Math.max(initialStars(def.id), Math.min(STAR_MAX, initialStars(def.id) + Math.max(0, Math.round(me.awake + t.awakeOff))));
       heroes.push({ tankId: def.id, level, stars });
     }
+    // 装備は別の乱数で（英雄の顔ぶれを変えないように）
+    const grng = new Rng((0x6ea2 ^ Math.imul(st.seed + 1, 0x85ebca6b) ^ Math.imul(tier + 1, 0x27d4eb2f)) >>> 0);
+    for (const h of heroes) h.gear = arenaGear(grng, rank, tier);
     const name = names.splice(rng.int(0, names.length - 1), 1)[0];
     return { name, tier, heroes, power: heroes.reduce((a, h) => a + heroPower(h), 0) };
   });
+}
+
+/** 相手1人分の装備（部位ごとに1つ） */
+export function arenaGear(rng: Rng, rank: number, tier: number): GearItem[] {
+  const G = ARENA.gear;
+  const lv = Math.max(1, Math.min(GEAR_MAX_LV, G.lvByRank[Math.max(0, Math.min(G.lvByRank.length - 1, rank))] + (G.tierLv[tier] ?? 0)));
+  return GEAR_SLOTS.map((slot, i) => {
+    const kinds = gearKindsOf(slot);
+    const id = kinds[rng.int(0, kinds.length - 1)].id;
+    const r = rng.next();
+    const ssr = G.ssrBase + G.ssrPerRank * rank + (tier === 2 ? 0.1 : 0);
+    const rarity: Rarity = r < ssr ? 'SSR' : r < ssr + G.sr ? 'SR' : 'R';
+    return rollGear(id, rng, `arena${i}`, rarity, lv);
+  });
+}
+/** 相手の英雄の装備の補正（戦闘に渡す形） */
+export function arenaHeroMods(h: ArenaHero): PilotMods | undefined {
+  return h.gear?.length ? gearSetMods(h.gear) : undefined;
 }
 
 /** 相手を入れ替える */

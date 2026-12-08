@@ -4,7 +4,7 @@ import type { HitResult } from '../combat/damage';
 import { effectiveTankDef } from '../combat/loadout';
 import { advanceProjectiles, spawnShot } from '../combat/shot';
 import { inSlash, slashBox, STAMINA, startLeap } from '../combat/melee';
-import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, rangeBonusFor, JUMP_COST_PX, JUMP_VX, JUMP_VY, POWER_MAX, POWER_MIN, WIND_MAX, WIND_MAX_CHANGE } from '../data/balance';
+import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, rangeBonusFor, RANGE_BONUS, JUMP_COST_PX, JUMP_VX, JUMP_VY, POWER_MAX, POWER_MIN, WIND_MAX, WIND_MAX_CHANGE } from '../data/balance';
 import { applyBlessings } from '../data/blessings';
 import { DEFAULT_DELAYS } from '../data/delays';
 import type { DelayTable } from '../data/delays';
@@ -18,7 +18,8 @@ import { varyStage } from '../terrain/vary';
 import type { StageDef } from '../data/stages';
 import { TANKS } from '../data/tanks';
 import type { TankDef } from '../data/tanks';
-import { FIELD_PULSE, WEAPONS } from '../data/weapons';
+import { FIELD_PULSE, WEAPONS, scaleWeaponArea } from '../data/weapons';
+import { GEAR_CAP, GEAR_LOW_HP } from '../data/gear';
 import { evolvedWeapons } from '../data/evolutions';
 import type { TurretKind, WarheadDef, WeaponDef, WeaponId } from '../data/weapons';
 import type { Collision, HitboxView, PhysicsEnv, Projectile } from '../physics/projectile';
@@ -176,7 +177,22 @@ export function hitboxOf(t: TankState, def: TankDef = TANKS[t.defId]): HitboxVie
 /** そのユニットの連鎖（魔物は戦闘の難しさで強さが変わる） */
 export function tankLink(t: TankState, def: TankDef = TANKS[t.defId]) {
   const l = linkFor(def.id, def.base);
-  return l && def.monster ? monsterLinkScaled(def.id, l, t.difficulty) : l;
+  const s = l && def.monster ? monsterLinkScaled(def.id, l, t.difficulty) : l;
+  const amp = def.gearFx?.chainPow ?? 0;
+  return s && amp > 0 ? amplifiedLink(s, amp) : s;
+}
+/** 装備の「連鎖効果の増幅」：量のある効果（威力・半径・毒の量など）だけを 1+amp 倍（数・回数の効果はそのまま。DECISIONS 308） */
+const LINK_AMP_KINDS = new Set(['power', 'blast', 'poison', 'snare', 'vuln', 'knockback', 'drain', 'fire', 'frost', 'heal', 'pull', 'size']);
+const ampCache = new WeakMap<object, Map<number, ReturnType<typeof linkFor>>>();
+function amplifiedLink(l: NonNullable<ReturnType<typeof linkFor>>, amp: number) {
+  let m = ampCache.get(l);
+  if (!m) ampCache.set(l, (m = new Map()));
+  const hit = m.get(amp);
+  if (hit) return hit;
+  const f = (p: { kind: string; value: number }) => (LINK_AMP_KINDS.has(p.kind) ? p.value * (1 + amp) : p.value);
+  const out = { ...l, value: f(l), also: l.also?.map((p) => ({ ...p, value: f(p) })) };
+  m.set(amp, out);
+  return out;
 }
 
 /**
@@ -245,6 +261,8 @@ export class Battle {
   private windTimer = 0;
   private actionFired = false;
   private actionHitEnemy = false;
+  /** 装備の撃破時の回復をこの行動で使ったか */
+  private actionKillHealed = false;
 
   constructor(setup: BattleSetup) {
     this.setup = setup;
@@ -269,7 +287,12 @@ export class Battle {
       this.awakenCount.push(Math.max(0, u.tankLimitBreak ?? 0));
       const evo = evolvedWeapons(def, u.stars ?? 0);
       this.evoW.push(evo);
-      this.unitW.push(styledWeapons(def, evo, WEAPONS));
+      const styled = styledWeapons(def, evo, WEAPONS);
+      // 装備の爆発範囲・スキル範囲（DECISIONS 308）：個体のわざの半径を広げておく（AIの評価と戦闘本体が同じ物を使う）
+      const gb = 1 + (def.gearFx?.blast ?? 0);
+      const ga = 1 + (def.gearFx?.area ?? 0);
+      if (gb !== 1 || ga !== 1) for (const wid of def.weapons) styled[wid] = scaleWeaponArea(styled[wid] ?? WEAPONS[wid], gb, ga);
+      this.unitW.push(styled);
       this.defs.push(def);
       let x = auto ? autoXs[i] : (this.stage.spawns[i] ?? (W * (i + 1)) / (setup.units.length + 1));
       if (!auto) x += this.rng.int(-16, 16);
@@ -498,7 +521,7 @@ export class Battle {
    * 1つの着弾が1両に与えるダメージ（副作用なし）。戦闘本体とAIの評価が共通で使う。
    * 命中区分 → 攻撃者の火力・弱点補正 → 被弾側の特性（重装甲など）の順に適用。
    */
-  hitFor(owner: TankState, target: TankState, x: number, y: number, directTankId: number | undefined, wh: WarheadDef, weaponId?: WeaponId): HitResult | null {
+  hitFor(owner: TankState, target: TankState, x: number, y: number, directTankId: number | undefined, wh: WarheadDef, weaponId?: WeaponId, shot?: { dist?: number; linked?: boolean }): HitResult | null {
     // 身を隠している（闇討ちの後）：攻撃を受けない
     if ((target.hidden ?? 0) > 0) return null;
     // 味方の攻撃は当たらない（撃った本人の自爆は従来どおり）
@@ -512,8 +535,32 @@ export class Battle {
     if (target.decoy && target.team !== owner.team) return { ...r, damage: 0 };
     const execute = this.defOf(owner).headshotKill || wh.executeOnWeak;
     if (execute && r.hitType === 'weak' && !tdef.boss && target.hp > 0) return { ...r, damage: target.hp };
-    const damage = Math.round(r.damage * taken * this.skillPower(owner, weaponId) * this.markMult(owner, target) * this.incomingMult(owner, target));
+    const damage = Math.round(r.damage * taken * this.skillPower(owner, weaponId) * this.markMult(owner, target) * this.incomingMult(owner, target) * this.gearHitMult(owner, target, shot));
     return damage > 0 ? { ...r, damage } : null;
+  }
+
+  /** 相手に状態異常が付いているか（毒・燃焼・鈍足・印・眠り・根・弱体・気絶） */
+  hasStatus(t: TankState): boolean {
+    return !!(t.poison || t.mark || t.slow || t.rooted || t.asleep || (t.vuln ?? 0) > 0 || (t.stun ?? 0) > 0);
+  }
+  /**
+   * 装備の条件付きの倍率（DECISIONS 308）：撃った側の「ボス特攻・状態異常特攻・瀕死時の攻撃力・連鎖時ダメージ・近距離ダメージ」を
+   * 合計して +40% まで、受けた側の「瀕死時の被ダメージ軽減」を掛ける。状態異常はその弾で付ける前に判定する。
+   */
+  gearHitMult(owner: TankState, target: TankState, shot?: { dist?: number; linked?: boolean }): number {
+    const of = this.defOf(owner).gearFx;
+    const tdef = this.defOf(target);
+    const tf = tdef.gearFx;
+    let cond = 0;
+    if (of && target.team !== owner.team) {
+      if (of.boss && tdef.boss) cond += of.boss;
+      if (of.status && this.hasStatus(target)) cond += of.status;
+      if (of.lowAtk && owner.hp <= owner.maxHp * GEAR_LOW_HP) cond += of.lowAtk;
+      if (of.chainDmg && shot?.linked) cond += of.chainDmg;
+      if (of.near && shot?.dist !== undefined && shot.dist <= RANGE_BONUS.NEAR) cond += of.near;
+    }
+    const low = tf?.lowDef && target.hp <= target.maxHp * GEAR_LOW_HP ? 1 - tf.lowDef : 1;
+    return (1 + Math.min(GEAR_CAP.cond, cond)) * low;
   }
 
   /** 雷撃の連鎖先：着弾点から range 内で最も近い敵 */
@@ -958,7 +1005,7 @@ export class Battle {
   /** 刺突の追加効果（DECISIONS 285）：毒・スロウ・吹き飛ばし・弱点の印（背後の倍率は刺すときに掛ける） */
   private stabEffect(t: TankState, o: TankState, fx: NonNullable<TankDef['stabEffect']>): void {
     if (fx.kind === 'poison') {
-      o.poison = { turns: fx.turns, damage: Math.round(fx.damage * this.skillPower(t, 'stab')), sourceId: t.id };
+      o.poison = { turns: fx.turns, damage: Math.round(fx.damage * this.skillPower(t, 'stab') * this.dotMult(t)), sourceId: t.id };
       this.emit({ type: 'status', tick: this.tick, unitId: o.id, sourceId: t.id, kind: 'poison', value: fx.turns, x: o.x, y: o.y });
     } else if (fx.kind === 'slow') {
       this.applySlow(o, fx.amount, t);
@@ -1039,7 +1086,7 @@ export class Battle {
       // 烈火の突撃：特攻が当たった敵を炎上
       const burn = def.burnOnLeap;
       if (burn && o.hp > 0) {
-        o.poison = { turns: burn.turns, damage: burn.damage, sourceId: t.id, burn: true };
+        o.poison = { turns: burn.turns, damage: Math.round(burn.damage * this.dotMult(t)), sourceId: t.id, burn: true };
         this.emit({ type: 'status', tick: this.tick, unitId: o.id, sourceId: t.id, kind: 'burn', value: burn.turns, x: o.x, y: o.y });
       }
       if (o.hp <= 0) {
@@ -1174,6 +1221,7 @@ export class Battle {
     this.moveInput = 0;
     this.actionFired = true;
     this.actionHitEnemy = false;
+    this.actionKillHealed = false;
     this.phase = 'flight';
     this.emit({ type: 'fire', tick: this.tick, unitId: t.id, weaponId: weapon.id, x: p.x, y: p.y, angle: t.angle, power: t.power, facing: t.facing });
     // 運命のサイコロ：ダメージの倍率を目で決める（6なら次の手番が早まる）
@@ -1426,7 +1474,14 @@ export class Battle {
   /** 撃った位置から当たった所までの距離に応じた倍率（近いと1、遠いほど上がり最大 ×1.5）（DECISIONS 215） */
   rangeBonusOf(p: Projectile, x: number, y: number): number {
     if (p.ox === undefined || p.oy === undefined) return 1;
-    return rangeBonusFor(Math.hypot(x - p.ox, y - p.oy));
+    const rb = rangeBonusFor(Math.hypot(x - p.ox, y - p.oy));
+    // 装備の「遠距離ダメージ」：距離ボーナスの伸びを大きくする（DECISIONS 308）
+    const far = this.tanks[p.ownerId] ? (this.defOf(this.tanks[p.ownerId]).gearFx?.far ?? 0) : 0;
+    return far > 0 && rb > 1 ? 1 + (rb - 1) * (1 + far) : rb;
+  }
+  /** 弾の情報（装備の近距離・連鎖時の判定用） */
+  private shotInfo(p: Projectile, x: number, y: number): { dist?: number; linked?: boolean } {
+    return { dist: p.ox === undefined || p.oy === undefined ? undefined : Math.hypot(x - p.ox, y - p.oy), linked: !!p.links?.length };
   }
 
   /** 敵を貫く弾が敵の体を通り抜けた：その敵にだけ直撃ダメージ（爆発・地形の穴なし） */
@@ -1434,7 +1489,7 @@ export class Battle {
     const owner = this.tanks[p.ownerId];
     const t = this.tanks[tankId];
     if (!owner || !t || !t.alive) return;
-    const r = this.hitFor(owner, t, x, y, tankId, p.warhead, p.weaponId);
+    const r = this.hitFor(owner, t, x, y, tankId, p.warhead, p.weaponId, this.shotInfo(p, x, y));
     this.emit({ type: 'bounce', tick: this.tick, projId: p.id, x, y, weaponId: p.weaponId });
     if (!r) return;
     if (this.dodgeByDecoy(owner, t)) return;
@@ -1546,9 +1601,10 @@ export class Battle {
     const hits: { t: TankState; damage: number; hitType: HitResult['hitType']; healBack?: number; range?: number }[] = [];
     let dealtToFoes = 0;
     const rangeBonus = this.rangeBonusOf(p, col.x, col.y);
+    const shot = this.shotInfo(p, col.x, col.y);
     for (const t of this.tanks) {
       if (!t.alive) continue;
-      const r = this.hitFor(owner, t, col.x, col.y, directTankId, wh, p.weaponId);
+      const r = this.hitFor(owner, t, col.x, col.y, directTankId, wh, p.weaponId, shot);
       if (!r) continue;
       // 遠くから当てるほど強い（敵にだけ。最大 ×1.5。一撃必殺はそのまま）（DECISIONS 215）
       const rb = t.team !== owner.team && r.damage < t.hp ? rangeBonus : 1;
@@ -1633,7 +1689,7 @@ export class Battle {
           this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'sleep', value: 1, x: t.x, y: t.y });
         }
         if (wh.poison) {
-          t.poison = { turns: wh.poison.turns, damage: wh.poison.damage, sourceId: owner.id };
+          t.poison = { turns: wh.poison.turns, damage: Math.round(wh.poison.damage * this.dotMult(owner)), sourceId: owner.id };
           this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'poison', value: wh.poison.turns, x: t.x, y: t.y });
         }
         if (wh.snare) {
@@ -2202,8 +2258,13 @@ export class Battle {
     }
   }
 
+  /** 装備の「継続ダメージ」：毒・燃焼の1回のダメージの倍率 */
+  dotMult(t: TankState): number {
+    return 1 + (this.defOf(t).gearFx?.dot ?? 0);
+  }
   private healUnit(t: TankState, source: TankState, amount: number): void {
-    const a = Math.min(t.maxHp - t.hp, Math.round(amount));
+    // 装備の「受ける回復量」（DECISIONS 308）
+    const a = Math.min(t.maxHp - t.hp, Math.round(amount * (1 + (this.defOf(t).gearFx?.healRecv ?? 0))));
     if (a <= 0 || !t.alive) return;
     t.hp += a;
     this.emit({ type: 'heal', tick: this.tick, unitId: t.id, sourceId: source.id, amount: a, hpAfter: t.hp, x: t.x, y: t.y });
@@ -2214,6 +2275,11 @@ export class Battle {
     owner.stats.kills++;
     const d = this.defOf(owner);
     if (d.killHeal && owner.alive) this.healUnit(owner, owner, owner.maxHp * d.killHeal);
+    // 装備の「撃破時の回復」：1回の行動で1回まで（DECISIONS 308）
+    if (d.gearFx?.killHeal && owner.alive && !this.actionKillHealed) {
+      this.actionKillHealed = true;
+      this.healUnit(owner, owner, owner.maxHp * d.gearFx.killHeal);
+    }
     if (d.killHaste && this.realtime) this.hasteRealtime(owner, owner, d.killHaste);
     else if (d.killHaste) {
       owner.nextTime -= d.killHaste;

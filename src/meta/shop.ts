@@ -198,7 +198,7 @@ export function buyDaily(save: SaveData, day: string, slot: number): { ok: boole
   const it = dailyLineup(day, s.grade).find((x) => x.slot === slot);
   if (!it || s.bought.includes(slot) || !pay(save, it.currency, it.price)) return { ok: false };
   s.bought.push(slot);
-  if (it.kind === 'gear') return { ok: true, gear: addGear(save, it.pilot, new Rng(hash(`${day}:${slot}:${save.nextGearUid}`)), it.rarity) };
+  if (it.kind === 'gear') return { ok: true, gear: addGear(save, it.pilot, new Rng(hash(`${day}:${slot}:${save.nextGearUid}`)), it.rarity, DAILY.gearLv) };
   addMaterials(save, { [it.id]: it.n });
   return { ok: true };
 }

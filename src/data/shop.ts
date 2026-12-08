@@ -62,6 +62,8 @@ export const DAILY = {
     { R: 0, SR: 55, SSR: 45 },
   ] as Record<Rarity, number>[],
   gearPrice: { R: 300, SR: 900, SSR: 2400 } as Record<Rarity, number>,
+  /** ショップの装備の装備レベル（DECISIONS 308） */
+  gearLv: 2,
   /** 素材のまとめ売り：ランクごとの数と、1つの値段（金貨） */
   materials: [
     { id: 'book_s', n: [6, 10, 15], unit: 30 },

@@ -156,6 +156,8 @@ export interface TankDef {
   guideMult?: number;
   /** 照準の自動補正：放つ時、この角度（度）の範囲で敵に当たる向きへ寄せる */
   aimAssistDeg?: number;
+  /** 装備の条件付き・追加の効果（DECISIONS 308） */
+  gearFx?: import('./pilots').GearFx;
   /** 回復・強化（バフ）の量の倍率 */
   supportMult?: number;
   /** 機体固有の特性（性能の個性） */
