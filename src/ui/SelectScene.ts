@@ -22,7 +22,7 @@ import { skillStats } from './skillInfo';
 import { RED_STAR_SKILL, applyLevel, redStarSkillMult } from '../core/battle';
 import { EVO_MARK, evoName, signatureOf, evolutionPlan, evolutionText, evolvedTiers, evolveWeapon, evolvedWeapons } from '../data/evolutions';
 import { STAR_MAX, TEAM_SIZE, equipGear, equippedBy, gearById, slotEquip, materialCount, inTeam, sellGear, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
-import { baseBonus, baseText, uniqueInactive, effectLabel, effectText, gearBonuses, gearLv, gearPower, gearSlot, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainShort, mainText, mainValue, optValue, plusLabel, sellPrice } from '../meta/gear';
+import { baseBonus, baseText, uniqueInactive, effectAmount, effectLabel, effectText, gearBonuses, gearLv, gearPower, gearSlot, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainShort, mainText, mainValue, optValue, plusLabel, sellPrice } from '../meta/gear';
 import type { GearItem } from '../meta/gear';
 import { GEAR_MAIN } from '../data/gear';
 import type { GearKey } from '../data/gear';
@@ -312,7 +312,7 @@ export class SelectScene extends Phaser.Scene {
             { text: '「強化」を押そう。強化石と金貨で、装備品の効果が上がる', target: 'gear-enhance' },
           ],
           done: () => plusSum() > before,
-          onDone: finish('enhance', '強化すると、主効果も基礎ステータスも伸びます。\n+6 からは「輝石」も要ります。強化石は戦闘で手に入ります。'),
+          onDone: finish('enhance', '強化すると、主効果も基礎ステータスもオプションも伸びます。\n+6 からは「輝石」も要ります。強化石は戦闘で手に入ります。'),
           onSkip: skip('enhance'),
         });
       guideCard(this, {
@@ -1100,7 +1100,9 @@ export class SelectScene extends Phaser.Scene {
       const on = gearKeyActive(o.k, slot.tank);
       const v = optValue(o, gearLv(f), gearPlus(f));
       const ox0 = icon(o.k, y + 357 + k * 30, !on);
-      const t = textJP(this, rx + 26 + ox0, y + 346 + k * 30, effectText(o.k, v) + diff(o.k, v) + (on ? '' : '（無効）'), 17, on ? (GEAR_KEY[o.k].cls ? COLORS.yellow : COLORS.text) : COLORS.dim).setName(`gear-opt-${o.k}`);
+      // 強化できるなら、次の強化値でのオプションの量も出す（オプションも強化で伸びる。DECISIONS 325）
+      const vNext = gearPlus(f) < GEAR_ENHANCE.max ? optValue(o, gearLv(f), gearPlus(f) + 1) : undefined;
+      const t = textJP(this, rx + 26 + ox0, y + 346 + k * 30, effectText(o.k, v) + (vNext !== undefined ? ` → ${effectAmount(o.k, vNext)}` : '') + diff(o.k, v) + (on ? '' : '（無効）'), 17, on ? (GEAR_KEY[o.k].cls ? COLORS.yellow : COLORS.text) : COLORS.dim).setName(`gear-opt-${o.k}`);
       if (t.width > 250 - ox0) t.setScale((250 - ox0) / t.width);
       c.add(t);
       const ob = this.add.graphics();

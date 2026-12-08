@@ -54,7 +54,8 @@ export const MATERIAL_DROP = {
 export const GEAR_ENHANCE = {
   max: 10,
   mainPerPlus: 0.06,
-  subPerPlus: 0.04,
+  /** オプションも主効果と同じだけ伸びる（DECISIONS 325） */
+  subPerPlus: 0.06,
   stoneBase: 1,
   gemFrom: 5,
   coinPerPlus: 40,

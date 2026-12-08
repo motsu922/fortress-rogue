@@ -108,7 +108,11 @@ export function effectLabel(k: GearKey): string {
 /** 効果の量だけ（例：+28%・+0.40・+20） */
 export function effectAmount(k: GearKey, v: number): string {
   const d = GEAR_KEY[k];
-  if (d.unit === '%') return `${d.sign}${Math.round(v * 100)}%`;
+  // 10% 未満は小数1けたまで（強化で少し伸びたのが見えるように。DECISIONS 325）
+  if (d.unit === '%') {
+    const pct = v * 100;
+    return `${d.sign}${Math.abs(pct) < 10 ? String(Math.round(pct * 10) / 10) : Math.round(pct)}%`;
+  }
   if (d.unit === 'int') return `${d.sign}${Math.round(v)}`;
   if (d.unit === 'turn') return `${d.sign === '-' ? '−' : '+'}${Math.round(v)}手番`;
   return `${d.sign}${v.toFixed(2)}`;
