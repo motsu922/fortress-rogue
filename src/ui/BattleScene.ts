@@ -19,7 +19,7 @@ import { save } from '../meta/store';
 import { DROP_COLOR, LEGEND_COLOR, dropLevel, legendChance, rollDrop } from '../meta/drops';
 import type { GearDrop } from '../meta/drops';
 import { PILOTS } from '../data/pilots';
-import { gearIcon } from './gearIcon';
+import { DROP_LEGEND_KEY, gearIcon } from './gearIcon';
 import { FONT_JP, css, textJP } from './widgets';
 import type { TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
@@ -1198,6 +1198,19 @@ export class BattleScene extends Phaser.Scene {
     }
     this.tweens.add({ targets: [outer, halo], alpha: { from: 0.85, to: 0.4 }, duration: 900 - tier * 150, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     this.tweens.add({ targets: pool, scaleX: pool.scaleX * 1.15, alpha: 0.7, duration: 700, yoyo: true, repeat: -1 });
+    // 伝説の装備：絵の光の柱（立ちのぼってから脈打つ。DECISIONS 316）
+    if (d.legend && this.textures.exists(DROP_LEGEND_KEY)) {
+      if (!this.anims.exists('drop_legend_rise')) {
+        this.anims.create({ key: 'drop_legend_rise', frames: this.anims.generateFrameNumbers(DROP_LEGEND_KEY, { start: 0, end: 3 }), frameRate: 10 });
+        this.anims.create({ key: 'drop_legend_loop', frames: this.anims.generateFrameNumbers(DROP_LEGEND_KEY, { start: 3, end: 5 }), frameRate: 7, yoyo: true, repeat: -1 });
+      }
+      const ph = h * 0.45;
+      const beam = this.add.sprite(d.x, d.y + 6, DROP_LEGEND_KEY, 0).setOrigin(0.5, 1).setDisplaySize(ph / 2, ph).setBlendMode(blend.glow).setDepth(29);
+      beam.play('drop_legend_rise');
+      beam.once('animationcomplete', () => beam.play('drop_legend_loop'));
+      halo.setVisible(false);
+      outer.setAlpha(0.35);
+    }
     // 装備の絵が跳ねて落ち、その上に名前（レアリティの色）
     const icon = gearIcon(this, d.x, d.y - 60, d.id, 30, d.rarity).setDepth(34);
     this.tweens.add({ targets: icon, y: d.y - 14, duration: 520, ease: 'Bounce.out' });
@@ -1217,7 +1230,7 @@ export class BattleScene extends Phaser.Scene {
     if (tier >= 2) services.bg?.flash(0.8);
     audio.drop(tier);
     haptic(tier >= 2 ? 'heavy' : 'light');
-    this.popup({ x: d.x, y: d.y - 70, text: d.rarity === 'SSR' ? 'SSR 装備！' : d.rarity === 'SR' ? 'SR 装備！' : '装備を拾った', color, big: tier >= 2 });
+    this.popup({ x: d.x, y: d.y - 70, text: d.legend ? '伝説の装備！' : d.rarity === 'SSR' ? 'SSR 装備！' : d.rarity === 'SR' ? 'SR 装備！' : '装備を拾った', color, big: tier >= 2 });
   }
 
   /** 地図で指定した場所を見る */

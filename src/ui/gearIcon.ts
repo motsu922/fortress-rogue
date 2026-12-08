@@ -36,9 +36,12 @@ export function uiGearIcon(scene: Phaser.Scene, x: number, y: number, k: keyof t
   return scene.add.image(x, y, UI_GEAR_SHEET_KEY, UI_GEAR[k]).setDisplaySize(size, size);
 }
 export const gearTexKey = (id: string) => `gear_${id}`;
-/** 伝説の装備の絵：1枚の絵 public/sprites/gear/legend_sheet.png に 128×128 で横に、この順（DECISIONS 316） */
+/** 伝説の装備の絵：1枚の絵 public/sprites/gear/legend_sheet.png に 256×256 で横に、この順（DECISIONS 316）。枠は frame_legend */
 export const LEGEND_SHEET: readonly string[] = ['l_scythe', 'l_musket', 'l_holy', 'l_monocle', 'l_mask'];
 const LEGEND_SHEET_KEY = 'legend_sheet';
+const LEGEND_FRAME_KEY = 'frame_legend';
+/** 伝説の装備が落ちたときの光の柱（128×256 の6コマ） */
+export const DROP_LEGEND_KEY = 'drop_legend';
 export const frameTexKey = (r: Rarity) => `frame_${r.toLowerCase()}`;
 
 /** 起動時に読み込む */
@@ -46,7 +49,9 @@ export function loadGearImages(scene: Phaser.Scene) {
   // 絵の無い装備はコードのドット絵（絵が届いたら GEAR_ART に足す。DECISIONS 306・309）
   for (const p of PILOT_LIST) if (GEAR_ART.has(p.id)) scene.load.image(gearTexKey(p.id), `sprites/gear/gear_${p.id}.png`);
   scene.load.spritesheet(UI_GEAR_SHEET_KEY, 'sprites/icons/ui_gear_sheet.png', { frameWidth: 64, frameHeight: 64 });
-  scene.load.spritesheet(LEGEND_SHEET_KEY, 'sprites/gear/legend_sheet.png', { frameWidth: 128, frameHeight: 128 });
+  scene.load.spritesheet(LEGEND_SHEET_KEY, 'sprites/gear/legend_sheet.png', { frameWidth: 256, frameHeight: 256 });
+  scene.load.image(LEGEND_FRAME_KEY, 'sprites/gear/frame_legend.png');
+  scene.load.spritesheet(DROP_LEGEND_KEY, 'sprites/fx/drop_legend.png', { frameWidth: 128, frameHeight: 256 });
   scene.load.spritesheet(OPT_SHEET_KEY, 'sprites/icons/opt_sheet.png', { frameWidth: 64, frameHeight: 64 });
   for (const r of ['r', 'sr', 'ssr']) scene.load.image(`frame_${r}`, `sprites/gear/frame_${r}.png`);
 }
@@ -57,13 +62,15 @@ export function loadGearImages(scene: Phaser.Scene) {
  */
 export function gearIcon(scene: Phaser.Scene, x: number, y: number, id: string, size: number, rarity?: Rarity): Phaser.GameObjects.Container {
   const c = scene.add.container(x, y);
-  if (rarity && scene.textures.exists(frameTexKey(rarity))) {
-    const f = scene.add.image(0, 0, frameTexKey(rarity)).setDisplaySize(size, size);
+  const lf = LEGEND_SHEET.indexOf(id);
+  // 伝説の装備は専用の赤橙の枠（DECISIONS 316）
+  const fk = rarity && (lf >= 0 && scene.textures.exists(LEGEND_FRAME_KEY) ? LEGEND_FRAME_KEY : frameTexKey(rarity));
+  if (fk && scene.textures.exists(fk)) {
+    const f = scene.add.image(0, 0, fk).setDisplaySize(size, size);
     c.add(f);
     if (rarity === 'SSR') scene.tweens.add({ targets: f, alpha: 0.75, duration: 700, yoyo: true, repeat: -1 });
   }
   const inner = rarity ? size * 0.72 : size;
-  const lf = LEGEND_SHEET.indexOf(id);
   if (lf >= 0 && scene.textures.exists(LEGEND_SHEET_KEY)) {
     c.add(scene.add.image(0, 0, LEGEND_SHEET_KEY, lf).setDisplaySize(inner, inner));
     return c;
