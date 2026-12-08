@@ -6,7 +6,7 @@ import { blend } from '../rendering/blend';
 import { audio } from '../audio/audio';
 import { shotSfx } from '../data/sfx';
 import { simulateShot, spawnShot } from '../combat/shot';
-import { Battle, PLAYER_TEAM, barrelGeometry, hookRange, hookTurnCost } from '../core/battle';
+import { Battle, PLAYER_TEAM, barrelGeometry, hookRange, hookTurnCost, tankLink } from '../core/battle';
 import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/types';
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
 import { BOSS_STAGE, STAGES, battleStageScale, getStage } from '../data/stages';
@@ -99,6 +99,8 @@ export class BattleScene extends Phaser.Scene {
   private hitStop = 0;
   /** 直前の連鎖の時刻（続けて起きた連鎖は画面を止めない） */
   private lastLinkAt = -1e9;
+  /** 覚醒する連鎖（SSR）：連鎖のときは控えめにして、着弾の覚醒でまとめて1回見せる（ユニット → 連鎖の名前・数。DECISIONS 323） */
+  private awakenLinks = new Map<number, { name: string; count: number }>();
   /**
    * 使い魔（からくり砲台）の射撃の見せ場（DECISIONS 263）。撃つ出来事が来たら戦闘を止め、
    * 使い魔へカメラを寄せる → 構える → 弾が山なりに飛ぶのを追う → 当たり（その後の出来事）を出す、を1発ずつ順に見せる。
@@ -157,6 +159,7 @@ export class BattleScene extends Phaser.Scene {
     this.lastWall = 0;
     this.hitStop = 0;
     this.lastLinkAt = -1e9;
+    this.awakenLinks.clear();
     this.turretShow = null;
     this.projOwner.clear();
     this.lastHitBy.clear();
@@ -2447,8 +2450,21 @@ export class BattleScene extends Phaser.Scene {
         const t = this.tank(e.unitId);
         const color = 0x7affc8;
         const tier = this.battle.defOf(t).rarity;
+        // 覚醒する連鎖は、着弾したときの覚醒の演出（カットイン・止める・ズーム）に1回でまとめる（DECISIONS 323）
+        // （覚醒は親の弾が着弾したときだけ起きる。もう着いた弾は親の弾として扱う。万一起きなければ少し後に連鎖のカットインを出す）
+        const proj = this.battle.projectiles.find((p) => p.id === e.projId);
+        const merged = (!proj || proj.generation === 0) && !!tankLink(t, this.battle.defOf(t))?.awaken;
+        if (merged) {
+          const pending = { name: e.name, count: e.count };
+          this.awakenLinks.set(e.unitId, pending);
+          this.time.delayedCall(6000, () => {
+            if (this.awakenLinks.get(e.unitId) !== pending) return;
+            this.awakenLinks.delete(e.unitId);
+            this.events.emit('linkCutin', { unitId: e.unitId, name: e.name, count: e.count, tier });
+          });
+        }
         // カットイン（全員。レアリティが高いほど豪華。HUD が描く。DECISIONS 242）
-        this.events.emit('linkCutin', { unitId: e.unitId, name: e.name, count: e.count, tier });
+        else this.events.emit('linkCutin', { unitId: e.unitId, name: e.name, count: e.count, tier });
         this.popup({ x: t.x, y: t.y - 60, text: e.count > 1 ? `連鎖×${e.count}！` : '連鎖！', color: LINK_TIER_COLOR[tier], big: e.count > 1 });
         const h = this.battle.defOf(t).hitbox.h;
         if (effectSheet('link')) this.playFx('link', t.x, t.y - h / 2, e.count > 1 ? 74 : 58);
@@ -2469,7 +2485,7 @@ export class BattleScene extends Phaser.Scene {
         const chained = this.time.now - this.lastLinkAt < LINK_CHAIN_MS;
         this.lastLinkAt = this.time.now;
         if (chained) this.slowMo = 0;
-        else if (!this.battle.realtime) {
+        else if (!this.battle.realtime && !merged) {
           const two = e.count > 1;
           const big = tier === 'SSR' ? 1.5 : tier === 'SR' ? 1.2 : 1;
           this.stopFor((two ? 140 : 90) * big);
@@ -2573,7 +2589,10 @@ export class BattleScene extends Phaser.Scene {
       case 'awaken': {
         // 覚醒（SSR）：戦場の色が一瞬変わり、カットイン。降ってくる・走る効果は、起きた場所への光の筋
         const t = this.tank(e.unitId);
-        this.events.emit('linkCutin', { unitId: e.unitId, name: e.name, count: 1, tier: 'SSR', awaken: true, desc: awakenText({ kind: e.kind, name: e.name, color: e.color }) });
+        // 連鎖のときに見せなかった分（連鎖の名前・数）も、ここで一緒に出す（DECISIONS 323）
+        const lk = this.awakenLinks.get(e.unitId);
+        this.awakenLinks.delete(e.unitId);
+        this.events.emit('linkCutin', { unitId: e.unitId, name: e.name, count: lk?.count ?? 1, tier: 'SSR', awaken: true, desc: awakenText({ kind: e.kind, name: e.name, color: e.color }), ...(lk ? { label: `連鎖「${lk.name}」＋覚醒！` } : {}) });
         const cam = this.cameras.main;
         cam.flash(420, (e.color >> 16) & 255, (e.color >> 8) & 255, e.color & 255);
         this.bgFlash(2);
