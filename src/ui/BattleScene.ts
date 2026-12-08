@@ -259,7 +259,7 @@ export class BattleScene extends Phaser.Scene {
     const atb = bmode === 'atb';
     // 戦場の広さ：ターン制は4台以上で1.25倍、リアルタイムは狭め（DECISIONS 214）
     const stageScale = battleStageScale(units.length, realtime);
-    const setup: BattleSetup = { seed, stageId, mode: cfg.mode, units, stageScale, realtime, atb };
+    const setup: BattleSetup = { seed, stageId, mode: cfg.mode, units, stageScale, realtime, atb, playerFirst: !!cfg.story }; // ストーリーは必ず味方から（DECISIONS 324）
     this.battle = new Battle(setup);
     this.ai = new AiController(this.battle);
     this.ai.thinkBudgetMs = 8; // 考えるのを数フレームに分けて、画面を止めない（DECISIONS 322。毎フレーム update で合わせる）

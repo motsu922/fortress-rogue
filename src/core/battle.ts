@@ -338,6 +338,16 @@ export class Battle {
       }
       this.tanks.push(t);
     });
+    if (setup.playerFirst) {
+      // 最初の手番は必ず味方（DECISIONS 324）：敵全員の最初の手番を同じだけ遅らせる（敵どうしの順番は変えない）
+      const mine = this.tanks.filter((t) => t.team === PLAYER_TEAM);
+      const foes = this.tanks.filter((t) => t.team !== PLAYER_TEAM);
+      if (mine.length && foes.length) {
+        const lead = Math.min(...mine.map((t) => t.nextTime));
+        const gap = lead + 1 - Math.min(...foes.map((t) => t.nextTime));
+        if (gap > 0) for (const t of foes) t.nextTime += gap;
+      }
+    }
     for (const t of this.tanks) if (this.defOf(t).perchIslands) this.addPerch(t);
     // 開幕の使い魔（マリオネッタ）：始めから前に1体立っている（DECISIONS 289）
     for (const t of this.tanks) {

@@ -49,6 +49,8 @@ export interface BattleSetup {
   realtime?: boolean;
   /** セミリアルタイム（ATB）：ターン制の手番を、時間で溜まる行動ゲージで回す。味方の手番中は時間が止まる（DECISIONS 228） */
   atb?: boolean;
+  /** 最初の手番は必ず味方（ストーリー。DECISIONS 324）：敵の最初の手番を、いちばん早い味方より後ろへずらす */
+  playerFirst?: boolean;
 }
 
 export interface UnitStats {
