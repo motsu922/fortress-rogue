@@ -8,7 +8,7 @@ import { audio } from '../audio/audio';
 import { CODEX_KINDS, CODEX_MILESTONES } from '../data/codex';
 import type { CodexKind } from '../data/codex';
 import { PILOT_LIST } from '../data/pilots';
-import { MONSTER_LIST, TANK_LIST } from '../data/tanks';
+import { HERO_LIST, MONSTER_LIST } from '../data/tanks';
 import { claimMilestone, codexCount, codexOf, codexTotal, milestoneNeed, milestoneStatus } from '../meta/codex';
 import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
@@ -80,7 +80,7 @@ export class CollectionScene extends Phaser.Scene {
     let cells: Cell[];
     if (this.kind === 'hero') {
       const seen = new Set(c.heroes);
-      cells = [...TANK_LIST]
+      cells = [...HERO_LIST]
         .sort((a, b) => RARITY_ORDER[a.rarity] - RARITY_ORDER[b.rarity])
         .map((t) => ({ id: t.id, name: t.name, rarity: t.rarity, known: seen.has(t.id), draw: (x, y) => unitImage(this, x, y, t.id, 0, 1.4 * PORTRAIT_SCALE) }));
     } else if (this.kind === 'gear') {

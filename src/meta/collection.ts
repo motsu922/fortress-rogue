@@ -27,7 +27,7 @@ import type { RunState } from './expedition';
 import { GACHA } from '../data/gacha';
 import type { BannerId } from '../data/gacha';
 import type { GearSlot, PilotId } from '../data/pilots';
-import { RETIRED_TO, TANK_LIST, TANKS } from '../data/tanks';
+import { HERO_LIST, RETIRED_TO, TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
 import { LIMIT_BREAK_MAX } from '../combat/loadout';
 import type { WeaponId } from '../data/weapons';
@@ -460,7 +460,7 @@ export function inTeam(save: SaveData, uid: string): number {
 /** すべてのキャラクターを所持状態にする（持っていない職業だけ1体加える） */
 export function unlockAllHeroes(save: SaveData): number {
   let added = 0;
-  for (const t of TANK_LIST) {
+  for (const t of HERO_LIST) {
     if (!save.units.some((u) => u.tank === t.id)) {
       addUnit(save, t.id);
       added++;

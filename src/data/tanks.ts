@@ -215,6 +215,8 @@ export interface TankDef {
   monster?: boolean;
   /** 旧職業（保存データ互換のため残すが、ガチャ・編成には出さない） */
   retired?: boolean;
+  /** 敵専用（召喚・遠征の仲間・図鑑の収集に出ない。ストーリーや対戦の相手としては出る。DECISIONS 328） */
+  enemyOnly?: boolean;
   /** ボス（巨大・その場から動かない）。倒すと、ほかの敵が残っていてもその時点で勝ち（DECISIONS 255） */
   boss?: boolean;
   /** 戦闘の始めに、この魔物の頭の上に浮島を1つ置く（DECISIONS 255） */
@@ -1067,13 +1069,13 @@ const LIMITED: TankDef[] = [
     maxHp: 1250, firepower: 1.0, weapons: ['tin_soldier', 'tune_up'], signature: 'tin_soldier', turretAura: 0.35,
     trait: { name: 'からくり整備', text: '攻撃は使い魔だけ・いるだけで、味方全員の使い魔（誰が置いたものでも）の攻撃 +35%' } }),
   // ── 計画の枠の外（残しているキャラ） ──
-  limited('guardian', { id: 'shadow_guard', rarity: 'SR', name: '影盾の騎士', nameEn: 'SHADOW GUARD', role: '防御・壁役',
+  limited('guardian', { id: 'shadow_guard', enemyOnly: true, rarity: 'SR', name: '影盾の騎士', nameEn: 'SHADOW GUARD', role: '防御・壁役',
     description: '影の大盾を構える騎士。守りの壁を築き、そばの仲間への攻撃を和らげる。',
     maxHp: 1700, firepower: 0.85, armor: 0.85, moveRange: 80, stamina: undefined, weapons: ['normal', 'bulwark', 'terrain'],
     trait: { name: '守護', text: '近く（90以内）の仲間（自分以外）が受けるダメージ -25%' }, auraGuard: { radius: 90, mult: 0.75 }, barrelStyle: 'lance', projectile: 'arrow',
     weaponNames: { normal: '投げ槍', bulwark: '影の壁', terrain: '大地割り' } }),
   // 召喚士の職業は廃止したので、描き直し（2026-12-02）に合わせて魔法使いとして復活
-  limited('vulcan', { id: 'abyss_summoner', rarity: 'SSR', name: '冥府の召喚士', nameEn: 'ABYSS SUMMONER', role: '魔法・天体',
+  limited('vulcan', { id: 'abyss_summoner', enemyOnly: true, rarity: 'SSR', name: '冥府の召喚士', nameEn: 'ABYSS SUMMONER', role: '魔法・天体',
     description: '冥府の竜を呼ぶ召喚士。竜の群れで空から襲い、星を落とす。',
     firepower: 1.15, weapons: ['normal', 'airstrike', 'meteor'], weaponNames: { normal: '冥弾', airstrike: '冥竜の群れ', meteor: '冥星落とし' } }),
 ];
@@ -1416,6 +1418,8 @@ for (const id of Object.keys(TANKS) as TankId[]) TANKS[id] = sized(TANKS[id]);
 
 /** 仲間にできる冒険者（ガチャ・編成） */
 export const TANK_LIST: TankDef[] = Object.values(TANKS).filter((t) => !t.monster && !t.retired);
+/** 手に入る英雄（敵専用を除く。召喚・遠征の仲間・図鑑・お試しの全解放。DECISIONS 328） */
+export const HERO_LIST: TankDef[] = TANK_LIST.filter((t) => !t.enemyOnly);
 /** 敵専用のモンスター */
 export const MONSTER_LIST: TankDef[] = MONSTERS.map((m) => TANKS[m.id]);
 /** すべてのユニット（テクスチャ生成用） */

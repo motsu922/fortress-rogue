@@ -4,7 +4,7 @@ import { FEATURED, GACHA } from '../data/gacha';
 import type { BannerId } from '../data/gacha';
 import { PILOT_LIST } from '../data/pilots';
 import type { PilotId } from '../data/pilots';
-import { TANK_LIST } from '../data/tanks';
+import { HERO_LIST } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
 import { addGear, addUnit } from './collection';
 import { noteDaily } from './daily';
@@ -27,7 +27,7 @@ export interface PullResult {
 }
 
 export function poolOf(banner: BannerId): { id: TankId | PilotId; rarity: Rarity }[] {
-  return banner === 'pilot' ? PILOT_LIST.map((p) => ({ id: p.id, rarity: p.rarity })) : TANK_LIST.map((t) => ({ id: t.id, rarity: t.rarity }));
+  return banner === 'pilot' ? PILOT_LIST.map((p) => ({ id: p.id, rarity: p.rarity })) : HERO_LIST.map((t) => ({ id: t.id, rarity: t.rarity }));
 }
 
 function rollRarity(rng: Rng, minSR: boolean): Rarity {

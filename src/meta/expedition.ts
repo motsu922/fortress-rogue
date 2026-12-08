@@ -7,7 +7,7 @@ import { Rng } from '../core/rng';
 import type { Difficulty } from '../core/types';
 import { BLESSINGS, BLESSING_LIST } from '../data/blessings';
 import { GEMS } from '../data/gacha';
-import { TANKS, TANK_LIST } from '../data/tanks';
+import { HERO_LIST, TANKS } from '../data/tanks';
 import type { Rarity } from '../data/tanks';
 import { initialStars } from './collection';
 import type { BlessingId } from '../data/blessings';
@@ -87,7 +87,7 @@ export function rivalsFor(run: Pick<RunState, 'seed' | 'depth' | 'nodes' | 'part
   const R = EXPEDITION.rivals;
   const allowed = R.rarities[Math.min(2, run.depth)] ?? R.rarities[2];
   const mine = new Set(run.party.map((m) => m.tankId));
-  const pool = TANK_LIST.filter((t) => !t.monster && allowed.includes(t.rarity) && !mine.has(t.id));
+  const pool = HERO_LIST.filter((t) => !t.monster && allowed.includes(t.rarity) && !mine.has(t.id));
   const rng = new Rng((run.seed ^ Math.imul(nodeId + 1, 0x2c1b3c6d) ^ 0x71fa1) >>> 0);
   const out: Rival[] = [];
   const level = Math.min(41, R.level.base + n.floor * R.level.perFloor + (run.depth - 1) * R.level.perDepth);

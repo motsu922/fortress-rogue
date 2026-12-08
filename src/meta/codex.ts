@@ -6,7 +6,7 @@ import { CODEX_MILESTONES } from '../data/codex';
 import type { CodexKind, CodexMilestone } from '../data/codex';
 import { PILOT_LIST } from '../data/pilots';
 import type { ShopBag } from '../data/shop';
-import { MONSTER_LIST, TANK_LIST } from '../data/tanks';
+import { HERO_LIST, MONSTER_LIST } from '../data/tanks';
 import type { TankId } from '../data/tanks';
 import type { SaveData } from './collection';
 import { giveBag } from './shop';
@@ -22,7 +22,7 @@ export interface CodexState {
 }
 
 const str = (v: unknown, ok: Set<string>) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && ok.has(x)))] : []);
-const HERO_IDS = new Set(TANK_LIST.map((t) => t.id as string));
+const HERO_IDS = new Set(HERO_LIST.map((t) => t.id as string));
 const GEAR_IDS = new Set(PILOT_LIST.map((p) => p.id as string));
 const MONSTER_IDS = new Set(MONSTER_LIST.map((t) => t.id as string));
 
