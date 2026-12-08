@@ -19,7 +19,7 @@ import type { StageDef } from '../data/stages';
 import { TANKS } from '../data/tanks';
 import type { TankDef } from '../data/tanks';
 import { FIELD_PULSE, WEAPONS, scaleWeaponArea } from '../data/weapons';
-import { GEAR_CAP, GEAR_LOW_HP } from '../data/gear';
+import { GEAR_CAP, GEAR_LOW_HP, HEAD_STREAK_MAX } from '../data/gear';
 import { evolvedWeapons } from '../data/evolutions';
 import type { TurretKind, WarheadDef, WeaponDef, WeaponId } from '../data/weapons';
 import type { Collision, HitboxView, PhysicsEnv, Projectile } from '../physics/projectile';
@@ -263,6 +263,10 @@ export class Battle {
   private actionHitEnemy = false;
   /** 装備の撃破時の回復をこの行動で使ったか */
   private actionKillHealed = false;
+  /** 伝説の装備：1回の行動で1回まで（撃破・ヘッドショットの待ち短縮、連続ヘッドショットの数え） */
+  private actionKillCut = false;
+  private actionHeadCut = false;
+  private actionStreakCounted = false;
 
   constructor(setup: BattleSetup) {
     this.setup = setup;
@@ -560,7 +564,9 @@ export class Battle {
       if (of.near && shot?.dist !== undefined && shot.dist <= RANGE_BONUS.NEAR) cond += of.near;
     }
     const low = tf?.lowDef && target.hp <= target.maxHp * GEAR_LOW_HP ? 1 - tf.lowDef : 1;
-    return (1 + Math.min(GEAR_CAP.cond, cond)) * low;
+    // 連続ヘッドショット（伝説の装備。DECISIONS 316）：それまで続けて頭に当てた数 × 上乗せ（最大 +30%）
+    const streak = of?.uHeadStreak && target.team !== owner.team ? 1 + Math.min(HEAD_STREAK_MAX, of.uHeadStreak * (owner.headStreak ?? 0)) : 1;
+    return (1 + Math.min(GEAR_CAP.cond, cond)) * low * streak;
   }
 
   /** 雷撃の連鎖先：着弾点から range 内で最も近い敵 */
@@ -876,7 +882,7 @@ export class Battle {
         const rem = Math.max(0, t.nextTime - now);
         t.nextTime = now + Math.round((rem * (1 - before)) / (1 - rate));
       }
-      t.slow = { rate: Math.max(rate, before), turns: Math.max(SLOW.turns, prev?.turns ?? 0), sec: 0 };
+      t.slow = { rate: Math.max(rate, before), turns: Math.max(this.gearTurns(owner, t, SLOW.turns, true), prev?.turns ?? 0), sec: 0 };
     }
     const pct = Math.round(t.slow.rate * 100);
     this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'snare', value: pct, x: t.x, y: t.y });
@@ -1005,7 +1011,7 @@ export class Battle {
   /** 刺突の追加効果（DECISIONS 285）：毒・スロウ・吹き飛ばし・弱点の印（背後の倍率は刺すときに掛ける） */
   private stabEffect(t: TankState, o: TankState, fx: NonNullable<TankDef['stabEffect']>): void {
     if (fx.kind === 'poison') {
-      o.poison = { turns: fx.turns, damage: Math.round(fx.damage * this.skillPower(t, 'stab') * this.dotMult(t)), sourceId: t.id };
+      o.poison = { turns: this.gearTurns(t, o, fx.turns, true), damage: Math.round(fx.damage * this.skillPower(t, 'stab') * this.dotMult(t)), sourceId: t.id };
       this.emit({ type: 'status', tick: this.tick, unitId: o.id, sourceId: t.id, kind: 'poison', value: fx.turns, x: o.x, y: o.y });
     } else if (fx.kind === 'slow') {
       this.applySlow(o, fx.amount, t);
@@ -1086,7 +1092,7 @@ export class Battle {
       // 烈火の突撃：特攻が当たった敵を炎上
       const burn = def.burnOnLeap;
       if (burn && o.hp > 0) {
-        o.poison = { turns: burn.turns, damage: Math.round(burn.damage * this.dotMult(t)), sourceId: t.id, burn: true };
+        o.poison = { turns: this.gearTurns(t, o, burn.turns, true), damage: Math.round(burn.damage * this.dotMult(t)), sourceId: t.id, burn: true };
         this.emit({ type: 'status', tick: this.tick, unitId: o.id, sourceId: t.id, kind: 'burn', value: burn.turns, x: o.x, y: o.y });
       }
       if (o.hp <= 0) {
@@ -1221,7 +1227,13 @@ export class Battle {
     this.moveInput = 0;
     this.actionFired = true;
     this.actionHitEnemy = false;
+    // 連続ヘッドショット：前の一撃がどの敵にも当たらなかったら途切れる
+    if (t.streakPending && t.headStreak) t.headStreak = 0;
+    t.streakPending = !!this.defOf(t).gearFx?.uHeadStreak;
     this.actionKillHealed = false;
+    this.actionKillCut = false;
+    this.actionHeadCut = false;
+    this.actionStreakCounted = false;
     this.phase = 'flight';
     this.emit({ type: 'fire', tick: this.tick, unitId: t.id, weaponId: weapon.id, x: p.x, y: p.y, angle: t.angle, power: t.power, facing: t.facing });
     // 運命のサイコロ：ダメージの倍率を目で決める（6なら次の手番が早まる）
@@ -1505,6 +1517,7 @@ export class Battle {
       this.actionHitEnemy = true;
       owner.stats.hits++;
     }
+    this.gearOnHit(owner, r.hitType === 'weak');
     this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount: damage, hitType: r.hitType, x, y, hpAfter: t.hp, range: rb > 1.001 ? rb : undefined });
     if (t.hp <= 0) {
       this.onKill(owner);
@@ -1655,6 +1668,7 @@ export class Battle {
         owner.stats.damageDealt += r.damage;
         dealtToFoes += r.damage;
         if (r.hitType === 'weak') owner.stats.perfectHits++;
+        if (r.hitType !== 'chain' && r.hitType !== 'poison') this.gearOnHit(owner, r.hitType === 'weak');
         if (!this.actionHitEnemy) {
           this.actionHitEnemy = true;
           owner.stats.hits++;
@@ -1689,7 +1703,7 @@ export class Battle {
           this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'sleep', value: 1, x: t.x, y: t.y });
         }
         if (wh.poison) {
-          t.poison = { turns: wh.poison.turns, damage: Math.round(wh.poison.damage * this.dotMult(owner)), sourceId: owner.id };
+          t.poison = { turns: this.gearTurns(owner, t, wh.poison.turns, true), damage: Math.round(wh.poison.damage * this.dotMult(owner)), sourceId: owner.id };
           this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'poison', value: wh.poison.turns, x: t.x, y: t.y });
         }
         if (wh.snare) {
@@ -1747,7 +1761,7 @@ export class Battle {
     // 残る場：着弾点に置く
     if (wh.zone) {
       const k = this.skillPower(owner, p.weaponId) * (wh.zone.kind === 'heal' ? this.defOf(owner).supportMult ?? 1 : 1);
-      const z = { id: this.zoneSeq++, ownerId: owner.id, team: owner.team, kind: wh.zone.kind, x: col.x, y: col.y, radius: wh.zone.radius, amount: Math.round(wh.zone.amount * k), turnsLeft: wh.zone.turns };
+      const z = { id: this.zoneSeq++, ownerId: owner.id, team: owner.team, kind: wh.zone.kind, x: col.x, y: col.y, radius: wh.zone.radius, amount: Math.round(wh.zone.amount * k), turnsLeft: this.gearTurns(owner, owner, wh.zone.turns, false) };
       this.zones.push(z);
       this.emit({ type: 'zone', tick: this.tick, id: z.id, ownerId: owner.id, kind: z.kind, x: z.x, y: z.y, radius: z.radius, turns: z.turnsLeft, state: 'placed' });
     }
@@ -1775,7 +1789,7 @@ export class Battle {
     const kind = w.instant!.kind;
     for (const old of this.fields.filter((f) => f.ownerId === t.id && f.kind === kind)) this.emit({ type: 'field', tick: this.tick, id: old.id, ownerId: old.ownerId, kind: old.kind, x: old.x, y: old.y, radius: old.radius, turns: 0, state: 'gone' });
     this.fields = this.fields.filter((f) => !(f.ownerId === t.id && f.kind === kind));
-    const f = { id: this.fieldSeq++, ownerId: t.id, team: t.team, kind, x: t.x, y: t.y - 10, radius: kind === 'sanctuary' ? 130 : 9999, turnsLeft: w.instant!.turns };
+    const f = { id: this.fieldSeq++, ownerId: t.id, team: t.team, kind, x: t.x, y: t.y - 10, radius: kind === 'sanctuary' ? 130 : 9999, turnsLeft: this.gearTurns(t, t, w.instant!.turns, false) };
     this.fields.push(f);
     this.emit({ type: 'field', tick: this.tick, id: f.id, ownerId: t.id, kind, x: f.x, y: f.y, radius: f.radius, turns: f.turnsLeft, state: 'placed' });
     this.fieldPulse(t, f, this.realtime ? REALTIME.PULSE_SHARE : 1);
@@ -1971,7 +1985,7 @@ export class Battle {
         this.emit({ type: 'heal', tick: this.tick, unitId: t.id, sourceId: owner.id, amount, hpAfter: t.hp, x: t.x, y: t.y });
         // 花の加護：回復した仲間に花の再生
         if (od.healRegen && t.id !== owner.id) {
-          t.regenBuff = { ...od.healRegen };
+          t.regenBuff = { ...od.healRegen, turns: this.gearTurns(owner, t, od.healRegen.turns, false) };
           this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'regen', value: od.healRegen.turns, x: t.x, y: t.y });
         }
         // 回復した仲間の手番を早める（聖職者の装備シナジー）
@@ -1991,7 +2005,7 @@ export class Battle {
       for (const t of this.tanks) {
         if (!t.alive || t.team !== owner.team || !near(t, wh.shield.radius)) continue;
         t.shield = Math.max(t.shield ?? 0, Math.round(wh.shield.amount * k));
-        t.shieldTurns = 2;
+        t.shieldTurns = this.gearTurns(owner, t, 2, false);
         this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'shield', value: t.shield, x: t.x, y: t.y });
       }
     }
@@ -2024,7 +2038,7 @@ export class Battle {
     if (w.cast === 'selfShield') {
       const k = this.skillPower(t, w.id);
       t.shield = Math.max(t.shield ?? 0, Math.round((w.selfShield ?? 0) * k));
-      t.shieldTurns = 2;
+      t.shieldTurns = this.gearTurns(t, t, 2, false);
       this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'shield', value: t.shield, x: t.x, y: t.y });
       return true;
     }
@@ -2280,6 +2294,10 @@ export class Battle {
       this.actionKillHealed = true;
       this.healUnit(owner, owner, owner.maxHp * d.gearFx.killHeal);
     }
+    if (d.gearFx?.uKillCd && owner.alive && !this.actionKillCut) {
+      this.actionKillCut = true;
+      this.gearCdCut(owner, d.gearFx.uKillCd);
+    }
     if (d.killHaste && this.realtime) this.hasteRealtime(owner, owner, d.killHaste);
     else if (d.killHaste) {
       owner.nextTime -= d.killHaste;
@@ -2323,10 +2341,60 @@ export class Battle {
     });
   }
 
+  /**
+   * 伝説の装備（DECISIONS 316）：かけた側の「効果の持続 +N」と、かかった側の「状態異常の短縮 −N（最低1）」。
+   * 状態異常（harmful）は敵からかけられた物だけ短くなる。ターン制・ATB だけ（リアルタイムは秒なので変えない）。
+   */
+  private gearTurns(src: TankState | undefined, tgt: TankState, turns: number, harmful: boolean): number {
+    if (this.realtime || turns <= 0) return turns;
+    const add = src ? (this.defOf(src).gearFx?.uDuration ?? 0) : 0;
+    const cut = harmful && src && src.team !== tgt.team ? (this.defOf(tgt).gearFx?.uCleanse ?? 0) : 0;
+    return add || cut ? Math.max(1, turns + add - cut) : turns;
+  }
+  /**
+   * 伝説の装備：待ち中のわざ全部の待ちを n 手番縮める（撃破・ヘッドショット。1回の行動でそれぞれ1回まで）。
+   * リアルタイムは、そのわざのクールタイムの 1/3 を1手番として縮める。
+   */
+  private gearCdCut(t: TankState, n: number): void {
+    let any = false;
+    if (this.realtime) {
+      const cds = { ...t.cooldowns };
+      for (const k of Object.keys(cds) as WeaponId[]) {
+        if ((cds[k] ?? 0) <= 0) continue;
+        any = true;
+        cds[k] = Math.max(0, (cds[k] ?? 0) - (this.weaponCooldown(t, WEAPONS[k]) * n) / 3);
+      }
+      t.cooldowns = cds;
+    } else if (t.turnCd) {
+      for (const k of Object.keys(t.turnCd) as WeaponId[]) {
+        if ((t.turnCd[k] ?? 0) <= 0) continue;
+        any = true;
+        t.turnCd[k] = Math.max(0, (t.turnCd[k] ?? 0) - n);
+      }
+    }
+    if (any) this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'cdCut', value: n, x: t.x, y: t.y });
+  }
+  /** 伝説の装備：ヘッドショットの記録（待ち短縮と、連続ヘッドショット） */
+  private gearOnHit(owner: TankState, weak: boolean): void {
+    const fx = this.defOf(owner).gearFx;
+    if (!fx) return;
+    if (weak && fx.uHeadCd && !this.actionHeadCut) {
+      this.actionHeadCut = true;
+      this.gearCdCut(owner, fx.uHeadCd);
+    }
+    if (fx.uHeadStreak && !this.actionStreakCounted) {
+      this.actionStreakCounted = true;
+      owner.streakPending = false;
+      const before = owner.headStreak ?? 0;
+      owner.headStreak = weak ? before + 1 : 0;
+      if (weak && before > 0) this.emit({ type: 'status', tick: this.tick, unitId: owner.id, sourceId: owner.id, kind: 'streak', value: Math.round(Math.min(HEAD_STREAK_MAX, fx.uHeadStreak * before) * 100), x: owner.x, y: owner.y });
+    }
+  }
+
   private giveBuff(t: TankState, source: TankState, attack: number, actions: number): void {
     // 強い方を残し、回数は長い方
     const cur = t.buff;
-    t.buff = { attack: Math.max(attack, cur?.attack ?? 1), actions: Math.max(actions, cur?.actions ?? 0) };
+    t.buff = { attack: Math.max(attack, cur?.attack ?? 1), actions: Math.max(this.gearTurns(source, t, actions, false), cur?.actions ?? 0) };
     this.emit({ type: 'buff', tick: this.tick, unitId: t.id, sourceId: source.id, attack: t.buff.attack, actions: t.buff.actions });
   }
 

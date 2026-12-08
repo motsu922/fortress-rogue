@@ -1,5 +1,5 @@
 import { sanitizeSkills, skillPointsLeft } from './progression';
-import { enhanceRefund, enhanceSpent, gearBonuses, gearSetMods, sumBonuses, gearSlot, rollGear, sanitizeGear, sellPrice } from './gear';
+import { activeBonuses, enhanceRefund, enhanceSpent, gearSetMods, sumBonuses, gearSlot, rollGear, sanitizeGear, sellPrice } from './gear';
 import { Rng, hashSeed } from '../core/rng';
 import { MATERIALS } from '../data/materials';
 import type { MaterialId } from '../data/materials';
@@ -412,7 +412,7 @@ export function slotGearMods(save: SaveData, slot: TeamSlot): PilotMods | undefi
 }
 /** 編成の枠の装備の効果の合計（表示用） */
 export function slotGearBonuses(save: SaveData, slot: TeamSlot): GearBonuses {
-  return sumBonuses([slot.weapon, slot.armor, slot.gear].map((uid) => gearById(save, uid)).filter((g): g is GearItem => !!g).map(gearBonuses));
+  return sumBonuses(activeBonuses([slot.weapon, slot.armor, slot.gear].map((uid) => gearById(save, uid)).filter((g): g is GearItem => !!g)));
 }
 /** その個体が今付けている装備の補正（編成に入っていなければ undefined） */
 export function unitGearMods(save: SaveData, unitUid: string | undefined): PilotMods | undefined {

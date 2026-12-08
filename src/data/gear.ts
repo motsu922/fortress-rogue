@@ -12,10 +12,12 @@ export type GearKey =
   // 条件付き・追加の仕組み（DECISIONS 308）
   | 'boss' | 'status' | 'lowAtk' | 'lowDef' | 'chainDmg' | 'chainPow' | 'blast' | 'area' | 'dot' | 'healRecv' | 'killHeal' | 'far' | 'near'
   // 職業のシナジー（その職業の仕組みを持つキャラにだけ効く）
-  | 'c_guard' | 'c_archer' | 'c_mage' | 'c_alch' | 'c_gun' | 'c_thief' | 'c_cleric';
+  | 'c_guard' | 'c_archer' | 'c_mage' | 'c_alch' | 'c_gun' | 'c_thief' | 'c_cleric'
+  // 伝説の装備の固有効果（その種類だけが持つ。数値は固定。DECISIONS 316）
+  | 'u_duration' | 'u_cleanse' | 'u_killCd' | 'u_headCd' | 'u_headStreak';
 
 /** 効果の表示（量の書き方） */
-export const GEAR_KEY: Record<GearKey, { label: string; unit: '%' | 'abs' | 'int'; sign: '+' | '-'; cls?: string; note?: string }> = {
+export const GEAR_KEY: Record<GearKey, { label: string; unit: '%' | 'abs' | 'int' | 'turn'; sign: '+' | '-'; cls?: string; note?: string }> = {
   hp: { label: '最大HP', unit: '%', sign: '+' },
   atk: { label: '攻撃力', unit: '%', sign: '+' },
   def: { label: '防御力', unit: '%', sign: '+', note: '受けるダメージを減らす' },
@@ -48,7 +50,19 @@ export const GEAR_KEY: Record<GearKey, { label: string; unit: '%' | 'abs' | 'int
   c_gun: { label: '素早さ', unit: '%', sign: '+', cls: '銃士' },
   c_thief: { label: '刺突で戻る移動力', unit: 'int', sign: '+', cls: '盗賊' },
   c_cleric: { label: '回復で仲間の手番を早める', unit: 'int', sign: '+', cls: '聖職者' },
+  u_duration: { label: '効果の持続', unit: 'turn', sign: '+', note: '自分がかける強化・場・状態異常' },
+  u_cleanse: { label: '状態異常の短縮', unit: 'turn', sign: '-', note: '自分にかかる状態異常（最低1手番）' },
+  u_killCd: { label: '撃破でわざの待ち短縮', unit: 'turn', sign: '-', note: '敵を倒すと待ち中のわざ全部。1回の行動で1回まで' },
+  u_headCd: { label: 'ヘッドショットでわざの待ち短縮', unit: 'turn', sign: '-', note: '頭に当てると待ち中のわざ全部。1回の行動で1回まで' },
+  u_headStreak: { label: '連続ヘッドショット', unit: '%', sign: '+', note: '続けて頭に当てるたびに上乗せ（最大 +30%）。頭以外・外れで 0 に' },
 };
+
+/** 伝説の装備の固有効果（主効果の代わり。数値は固定で、レベル・強化で伸びない） */
+export const UNIQUE_KEYS = ['u_duration', 'u_cleanse', 'u_killCd', 'u_headCd', 'u_headStreak'] as const;
+export type UniqueKey = (typeof UNIQUE_KEYS)[number];
+export const isUniqueKey = (k: GearKey): k is UniqueKey => (UNIQUE_KEYS as readonly string[]).includes(k);
+/** 連続ヘッドショットの上乗せの上限 */
+export const HEAD_STREAK_MAX = 0.3;
 
 /**
  * 装備ごとの主効果と、その幅（Lv1・強化前の最低〜最高）。20種すべて別の効果（DECISIONS 312）。
@@ -76,10 +90,16 @@ export const GEAR_MAIN: Record<PilotId, { key: GearKey; min: number; max: number
   a_plate: { key: 'def', min: 0.04, max: 0.09 },
   a_robe: { key: 'area', min: 0.06, max: 0.12 },
   a_dragon: { key: 'hp', min: 0.06, max: 0.12 },
+  // 伝説の装備（固有効果。数値は固定。DECISIONS 316）
+  l_scythe: { key: 'u_killCd', min: 1, max: 1 },
+  l_musket: { key: 'u_headCd', min: 1, max: 1 },
+  l_holy: { key: 'u_cleanse', min: 1, max: 1 },
+  l_monocle: { key: 'u_duration', min: 1, max: 1 },
+  l_mask: { key: 'u_headStreak', min: 0.1, max: 0.1 },
 };
 
 /** ランダムオプションの種類（主効果だけの物：予測の矢印・フックの消費は入らない） */
-export type GearOptKey = Exclude<GearKey, 'guide' | 'hookCost'>;
+export type GearOptKey = Exclude<GearKey, 'guide' | 'hookCost' | UniqueKey>;
 
 /**
  * ランダムオプションの表：Lv1・強化前の幅と、部位ごとの出やすさ（武器・防具・装飾品。1＝出やすい、0.5＝出る、0＝出ない）。

@@ -4,7 +4,7 @@
  * 数値はすべて「Lv1 の幅 × 装備レベルの倍率 × 強化の倍率」。レアリティは保存せず、強さの点数（値×係数の合計）から決める。
  * 戦闘には3部位の効果を足し算でまとめ、上限をかけてから PilotMods にして渡す（UnitSetup.gearMods）。
  */
-import { GEAR_BASE, GEAR_CAP, GEAR_KEY, GEAR_LV_MULT, GEAR_MAIN, GEAR_MAX_LV, GEAR_OPT, GEAR_OPT_COUNT, GEAR_RARITY_MIN, GEAR_SELL, GEAR_SLOT_INDEX, mainCoef, optCoef } from '../data/gear';
+import { GEAR_BASE, GEAR_CAP, GEAR_KEY, GEAR_LV_MULT, GEAR_MAIN, isUniqueKey, GEAR_MAX_LV, GEAR_OPT, GEAR_OPT_COUNT, GEAR_RARITY_MIN, GEAR_SELL, GEAR_SLOT_INDEX, mainCoef, optCoef } from '../data/gear';
 import type { GearKey, GearOptKey } from '../data/gear';
 import { Rng } from '../core/rng';
 import { GEAR_ENHANCE } from '../data/materials';
@@ -63,6 +63,8 @@ export function plusSubMult(plus: number): number {
 /** 主効果の量（強化値 plus を指定すると、その強化値のときの量） */
 export function mainValue(g: GearItem, plus: number = gearPlus(g)): number {
   const m = GEAR_MAIN[g.id];
+  // 伝説の装備の固有効果は数値が固定（レベル・強化で伸びない。DECISIONS 316）
+  if (isUniqueKey(m.key)) return m.max;
   return (m.min + (m.max - m.min) * g.q) * lvMult(gearLv(g)) * plusMainMult(plus);
 }
 /** オプションの量 */
@@ -108,6 +110,7 @@ export function effectAmount(k: GearKey, v: number): string {
   const d = GEAR_KEY[k];
   if (d.unit === '%') return `${d.sign}${Math.round(v * 100)}%`;
   if (d.unit === 'int') return `${d.sign}${Math.round(v)}`;
+  if (d.unit === 'turn') return `${d.sign === '-' ? '−' : '+'}${Math.round(v)}手番`;
   return `${d.sign}${v.toFixed(2)}`;
 }
 /** 効果の量の表記（例：移動エネルギー +28%、ヘッドショット威力 +0.40） */
@@ -145,6 +148,7 @@ export function gearPower(g: Pick<GearItem, 'id' | 'q' | 'opts'>): number {
   return s;
 }
 export function gearRarity(g: Pick<GearItem, 'id' | 'q' | 'opts'>): Rarity {
+  if (PILOTS[g.id].legend) return 'SSR';
   const s = gearPower(g);
   return s >= GEAR_RARITY_MIN.SSR ? 'SSR' : s >= GEAR_RARITY_MIN.SR ? 'SR' : 'R';
 }
@@ -256,6 +260,12 @@ export function bonusesToMods(b: GearBonuses): PilotMods {
   set('killHeal', Math.min(C.killHeal, b.killHeal ?? 0));
   set('far', Math.min(C.far, b.far ?? 0));
   set('near', b.near);
+  // 固有効果（伝説の装備。1人1つまでは activeBonuses で済み）
+  set('uDuration', b.u_duration);
+  set('uCleanse', b.u_cleanse);
+  set('uKillCd', b.u_killCd);
+  set('uHeadCd', b.u_headCd);
+  set('uHeadStreak', b.u_headStreak);
   if (Object.keys(fx).length) m.fx = fx;
   return m;
 }
@@ -267,7 +277,30 @@ export function gearMods(g: GearItem): PilotMods {
 /** 3部位の装備をまとめた補正（無ければ undefined） */
 export function gearSetMods(items: readonly GearItem[]): PilotMods | undefined {
   if (items.length === 0) return undefined;
-  return bonusesToMods(sumBonuses(items.map(gearBonuses)));
+  return bonusesToMods(sumBonuses(activeBonuses(items)));
+}
+/**
+ * 部位ごとの効果。固有効果（伝説の装備）は1人1つまで：武器 → 防具 → 装飾品の順で最初の1つだけ効く（DECISIONS 316）。
+ * 効かない方も、基礎性能とオプションは効く。
+ */
+export function activeBonuses(items: readonly GearItem[]): GearBonuses[] {
+  const sorted = [...items].sort((a, b) => GEAR_SLOT_INDEX[gearSlot(a)] - GEAR_SLOT_INDEX[gearSlot(b)]);
+  let used = false;
+  return sorted.map((g) => {
+    const b = gearBonuses(g);
+    const k = GEAR_MAIN[g.id].key;
+    if (isUniqueKey(k)) {
+      if (used) delete b[k];
+      used = true;
+    }
+    return b;
+  });
+}
+/** その装備の固有効果が、一緒に付けている物のせいで効いていないか */
+export function uniqueInactive(g: GearItem, items: readonly GearItem[]): boolean {
+  if (!isUniqueKey(GEAR_MAIN[g.id].key)) return false;
+  const first = [...items].filter((x) => isUniqueKey(GEAR_MAIN[x.id].key)).sort((a, b) => GEAR_SLOT_INDEX[gearSlot(a)] - GEAR_SLOT_INDEX[gearSlot(b)])[0];
+  return !!first && first.uid !== g.uid;
 }
 
 export function sellPrice(g: GearItem): number {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Battle, tankLink } from '../src/core/battle';
 import { Rng } from '../src/core/rng';
 import type { BattleSetup, UnitSetup } from '../src/core/types';
-import { GEAR_CAP, GEAR_MAIN, GEAR_OPT, mainCoef, optCoef } from '../src/data/gear';
+import { GEAR_CAP, GEAR_MAIN, GEAR_OPT, isUniqueKey, mainCoef, optCoef } from '../src/data/gear';
 import type { TankDef, TankId } from '../src/data/tanks';
 import { WEAPONS } from '../src/data/weapons';
 import { arenaGear, arenaOpponents } from '../src/meta/arena';
@@ -88,6 +88,7 @@ describe('装備の個体（レベル・オプション・強さの点数）', (
     const cap = GEAR_CAP as Record<string, number>;
     const full = 1.6 * 1.6; // Lv5・+10
     for (const m of Object.values(GEAR_MAIN)) {
+      if (isUniqueKey(m.key)) continue; // 伝説の装備の固有効果は数値が固定（DECISIONS 316）
       const c = m.key === 'lowDef' ? cap.def : ['boss', 'near', 'status', 'lowAtk', 'chainDmg'].includes(m.key) ? cap.cond : cap[m.key];
       expect(c, m.key).toBeDefined();
       // 攻撃力・防御力は部位の基礎性能（3%）も同じ効果なので込みで数える（DECISIONS 313）

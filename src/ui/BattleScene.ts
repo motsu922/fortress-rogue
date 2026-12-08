@@ -2665,6 +2665,12 @@ export class BattleScene extends Phaser.Scene {
           this.popup({ x: t.x, y: t.y - 66, text: 'アンコール！もう一度', color: 0xffc0f0, big: true });
           this.playFx('holy', t.x, t.y, 50);
           this.effects.splitBurst(t.x, t.y - 20, 0xffc0f0);
+        } else if (e.kind === 'cdCut') {
+          // 伝説の装備：撃破・ヘッドショットでわざの待ちが縮む（DECISIONS 316）
+          this.popup({ x: t.x, y: t.y - 62, text: `わざの待ち −${e.value}`, color: 0xffd84d });
+          this.effects.splitBurst(t.x, t.y - 8, 0xffd84d);
+        } else if (e.kind === 'streak') {
+          this.popup({ x: t.x, y: t.y - 62, text: `鷹の目 +${e.value}%`, color: 0xffb020 });
         } else if (e.kind === 'haste') {
           this.popup({ x: t.x, y: t.y - 62, text: this.battle.realtime ? `待ち時間 -${(e.value / REALTIME.HASTE_DIVISOR).toFixed(1)}秒` : `手番が早まる -${e.value}`, color: 0x80e0ff });
           this.effects.splitBurst(t.x, t.y - 8, 0x80e0ff);

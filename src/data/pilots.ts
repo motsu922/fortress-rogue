@@ -5,7 +5,9 @@ export type PilotId =
   | 'hal' | 'mina' | 'gou' | 'sora' | 'kaze' | 'rei' | 'kagura' | 'jin' | 'artemis' | 'crow' | 'elena'
   // 武器・防具（DECISIONS 306）
   | 'w_sword' | 'w_dagger' | 'w_axe' | 'w_bow' | 'w_staff'
-  | 'a_leather' | 'a_plate' | 'a_robe' | 'a_dragon';
+  | 'a_leather' | 'a_plate' | 'a_robe' | 'a_dragon'
+  // 伝説の装備（固有効果。普通のくじには出ない。DECISIONS 316）
+  | 'l_scythe' | 'l_musket' | 'l_holy' | 'l_monocle' | 'l_mask';
 
 /** 装備の部位：1人に武器・防具・装飾品を1つずつ（DECISIONS 306） */
 export type GearSlot = 'weapon' | 'armor' | 'accessory';
@@ -60,6 +62,16 @@ export interface GearFx {
   killHeal?: number;
   far?: number;
   near?: number;
+  /** 固有効果（伝説の装備。DECISIONS 316）：自分がかける効果の持続 +N手番 */
+  uDuration?: number;
+  /** 自分にかかる状態異常の持続 −N手番（最低1） */
+  uCleanse?: number;
+  /** 撃破で待ち中のわざ −N手番（1回の行動で1回） */
+  uKillCd?: number;
+  /** ヘッドショットで待ち中のわざ −N手番（1回の行動で1回） */
+  uHeadCd?: number;
+  /** 連続ヘッドショット：続けて頭に当てるたびの上乗せ */
+  uHeadStreak?: number;
 }
 
 /** 装備品アイコン（ドット絵）の生成パラメータ */
@@ -89,6 +101,8 @@ export interface PilotDef {
   quote: string;
   mods: PilotMods;
   icon: ItemIconDef;
+  /** 伝説の装備（固有効果を持つ。強い所のボスだけが落とす。いつも SSR） */
+  legend?: boolean;
 }
 
 export type EquipDef = PilotDef;
@@ -337,8 +351,76 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     mods: { hpMult: 1.09 },
     icon: { kind: 'scale', main: '#3a9a7a', gem: '#ffd84d' },
   },
+  // ── 伝説の装備（DECISIONS 316） ──
+  l_scythe: {
+    id: 'l_scythe',
+    name: '死神の大鎌',
+    title: '大鎌',
+    slot: 'weapon',
+    rarity: 'SSR',
+    skillName: '魂刈り',
+    skillText: '敵を倒すと、待ち中のわざ全部の待ちが −1手番（1回の行動で1回まで）',
+    quote: '刈った魂の数だけ刃が軽くなるという、黒い大鎌。',
+    mods: {},
+    icon: { kind: 'axe', main: '#3a3048', gem: '#c070ff' },
+    legend: true,
+  },
+  l_musket: {
+    id: 'l_musket',
+    name: '狩人の長銃',
+    title: '長銃',
+    slot: 'weapon',
+    rarity: 'SSR',
+    skillName: '狩人の呼吸',
+    skillText: '頭に当てると、待ち中のわざ全部の待ちが −1手番（1回の行動で1回まで）',
+    quote: '百歩先の獲物の目を射抜いたという、伝説の狩人の銃。',
+    mods: {},
+    icon: { kind: 'bow', main: '#6a4a2a', gem: '#ffd84d' },
+    legend: true,
+  },
+  l_holy: {
+    id: 'l_holy',
+    name: '清めの聖衣',
+    title: '聖衣',
+    slot: 'armor',
+    rarity: 'SSR',
+    skillName: '清め',
+    skillText: '自分にかかる状態異常（毒・燃焼・鈍足・眠り など）の持続が −1手番（最低1）',
+    quote: '聖堂の泉で清められた白い衣。穢れを寄せつけない。',
+    mods: {},
+    icon: { kind: 'robe', main: '#f0f0ff', gem: '#ffd84d' },
+    legend: true,
+  },
+  l_monocle: {
+    id: 'l_monocle',
+    name: '永劫の片眼鏡',
+    title: '片眼鏡',
+    slot: 'accessory',
+    rarity: 'SSR',
+    skillName: '永劫',
+    skillText: '自分がかける強化・場・状態異常の持続が +1手番',
+    quote: '時の外を覗くという片眼鏡。映った物は少しだけ長く留まる。',
+    mods: {},
+    icon: { kind: 'circlet', main: '#c8a040', gem: '#80e0ff' },
+    legend: true,
+  },
+  l_mask: {
+    id: 'l_mask',
+    name: '鷹の目の仮面',
+    title: '仮面',
+    slot: 'accessory',
+    rarity: 'SSR',
+    skillName: '鷹の目',
+    skillText: '続けて頭に当てるたびに与ダメ +10%（最大 +30%）。頭以外に当てる・外すと 0 に戻る',
+    quote: '一度狙った獲物は決して逃さない、鷹の名手の仮面。',
+    mods: {},
+    icon: { kind: 'circlet', main: '#8a6a4a', gem: '#ff4d4d' },
+    legend: true,
+  },
 };
 
 export const PILOT_LIST: PilotDef[] = Object.values(PILOTS);
 /** その部位の装備の種類 */
-export const gearKindsOf = (slot: GearSlot): PilotDef[] => PILOT_LIST.filter((p) => p.slot === slot);
+export const gearKindsOf = (slot: GearSlot): PilotDef[] => PILOT_LIST.filter((p) => p.slot === slot && !p.legend);
+/** 伝説の装備の種類（固有効果。DECISIONS 316） */
+export const LEGEND_LIST: PilotDef[] = PILOT_LIST.filter((p) => p.legend);
