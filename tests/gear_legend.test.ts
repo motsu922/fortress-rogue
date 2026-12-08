@@ -3,6 +3,7 @@ import { Battle } from '../src/core/battle';
 import type { BattleSetup, TankState } from '../src/core/types';
 import { GEAR_MAIN } from '../src/data/gear';
 import { GEAR_SLOTS, LEGEND_LIST, gearKindsOf } from '../src/data/pilots';
+import { PILOTS } from '../src/data/pilots';
 import type { PilotId } from '../src/data/pilots';
 import type { TankId } from '../src/data/tanks';
 import { WEAPONS } from '../src/data/weapons';
@@ -120,5 +121,49 @@ describe('伝説の装備（DECISIONS 316）', () => {
     expect(b2.gearHitMult(m2, f2) / base).toBeCloseTo(1.3);
     I(b2).gearOnHit(m2, false);
     expect(m2.headStreak).toBe(0);
+  });
+});
+
+describe('伝説の装備の入手（DECISIONS 316）', () => {
+  it('強い場所のボスだけが落とす', async () => {
+    const { legendChance, GEAR_DROP } = await import('../src/meta/drops');
+    expect(legendChance({ difficulty: 'hard', expeditionDepth: 7 }, false)).toBe(0);
+    expect(legendChance({ difficulty: 'hard', expeditionDepth: 6 }, true)).toBe(0);
+    expect(legendChance({ difficulty: 'hard', expeditionDepth: 7 }, true)).toBe(GEAR_DROP.legend);
+    expect(legendChance({ difficulty: 'normal', event: { tier: 1 } }, true)).toBe(0);
+    expect(legendChance({ difficulty: 'normal', event: { tier: 2 } }, true)).toBe(GEAR_DROP.legend);
+    expect(legendChance({ difficulty: 'normal' }, true)).toBe(0);
+  });
+  it('伝説のくじは普通の落とし物を変えない・当たりは SSR の伝説', async () => {
+    const { rollDrop } = await import('../src/meta/drops');
+    let legends = 0;
+    for (let s = 1; s <= 400; s++) {
+      const a = rollDrop(s, 3, 'hard', true, 0, 0, 4, 0)!;
+      const b = rollDrop(s, 3, 'hard', true, 0, 0, 4, 0.12)!;
+      if (b.legend) {
+        legends++;
+        expect(PILOTS[b.id as keyof typeof PILOTS].legend).toBe(true);
+        expect(b.rarity).toBe('SSR');
+      } else expect(b).toEqual(a);
+    }
+    expect(legends).toBeGreaterThan(20);
+    expect(legends).toBeLessThan(80);
+  });
+  it('闘技場：ダイヤモンド未満は伝説を持たず、以上はときどき1つだけ持つ', async () => {
+    const { arenaGear } = await import('../src/meta/arena');
+    const { Rng } = await import('../src/core/rng');
+    const count = (rank: number) => {
+      let n = 0;
+      for (let s = 1; s <= 300; s++) {
+        const k = arenaGear(new Rng(s), rank, 1).filter((g) => PILOTS[g.id].legend).length;
+        expect(k).toBeLessThanOrEqual(1);
+        n += k;
+      }
+      return n;
+    };
+    expect(count(3)).toBe(0);
+    const n = count(4);
+    expect(n).toBeGreaterThan(30);
+    expect(n).toBeLessThan(100);
   });
 });
