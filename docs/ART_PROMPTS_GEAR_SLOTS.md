@@ -57,3 +57,33 @@ Fully transparent background. No frame, no circle, no badge, no text, no letters
 うまくいかないときの追加：
 - 背景に円や枠が付く → `Absolutely no background shapes, no circles, no frames.`
 - 小さくすると潰れる → `Simplify details, thick shapes, high contrast.`
+
+### 3枚目（任意）：オプションの効果アイコン（13個・5個ずつ3段）
+
+装備の詳細画面で、オプションの文字の左に小さく出す（DECISIONS 308）。1つ **64×64ドット**（中の 56×56 に収める）、間は 16 ドット。共通プロンプトの `128x128` を `64x64`、`112x112` を `56x56`、`44 pixels` を `24 pixels` に読み替えて使う。
+
+```
+1) a gold crown with a red sword crossing it (boss damage)
+2) a skull wrapped in a green poison swirl (damage to enemies with status effects)
+3) a cracked red heart with a flaming sword behind it (attack up at low HP)
+4) a cracked red heart behind a small steel shield (damage reduction at low HP)
+5) two glowing arrows linked by a golden chain (chain damage)
+6) a golden chain link radiating sparkles (chain effect power)
+7) an orange explosion burst with an outward arrow ring (explosion area)
+8) a purple magic circle with four outward arrows (skill area)
+9) a green poison droplet next to a small flame (damage over time)
+10) a heart with a plus sign and a downward incoming arrow (healing received)
+11) a red skull with a small green heart (heal on kill)
+12) a long arrow flying right with motion lines and a small target far away (long range damage)
+13) a short dagger thrust with a burst right in front of it (close range damage)
+```
+
+| 番号 | 効果 | 番号 | 効果 |
+| --- | --- | --- | --- |
+| 1 | ボス特攻 | 8 | スキル範囲 |
+| 2 | 状態異常特攻 | 9 | 継続ダメージ |
+| 3 | 瀕死時の攻撃力 | 10 | 受ける回復量 |
+| 4 | 瀕死時の被ダメージ軽減 | 11 | 撃破時の回復 |
+| 5 | 連鎖時ダメージ | 12 | 遠距離ダメージ |
+| 6 | 連鎖効果の増幅 | 13 | 近距離ダメージ |
+| 7 | 爆発範囲 | | |
