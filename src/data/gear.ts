@@ -75,7 +75,7 @@ export const GEAR_MAIN: Record<PilotId, { key: GearKey; min: number; max: number
   a_leather: { key: 'healRecv', min: 0.08, max: 0.16 },
   a_plate: { key: 'def', min: 0.04, max: 0.09 },
   a_robe: { key: 'area', min: 0.06, max: 0.12 },
-  a_dragon: { key: 'hp', min: 0.07, max: 0.14 },
+  a_dragon: { key: 'hp', min: 0.06, max: 0.12 },
 };
 
 /** ランダムオプションの種類（主効果だけの物：予測の矢印・フックの消費は入らない） */
@@ -166,7 +166,7 @@ export const GEAR_CAP = {
   def: 0.4,
   /** 条件の上乗せ（ボス・状態異常・瀕死時の攻撃力・連鎖時・近距離）の合計 */
   cond: 0.4,
-  hp: 0.45,
+  hp: 0.4,
   spd: 0.3,
   move: 0.8,
   guide: 1.5,

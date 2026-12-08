@@ -332,9 +332,9 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     slot: 'armor',
     rarity: 'SSR',
     skillName: '竜の守り',
-    skillText: '最大HP +10%',
+    skillText: '最大HP +9%',
     quote: '古竜の鱗を一枚ずつ編み上げた鎧。炎も刃も通さない。',
-    mods: { hpMult: 1.1 },
+    mods: { hpMult: 1.09 },
     icon: { kind: 'scale', main: '#3a9a7a', gem: '#ffd84d' },
   },
 };
