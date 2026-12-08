@@ -22,7 +22,7 @@ import { skillStats } from './skillInfo';
 import { RED_STAR_SKILL, applyLevel, redStarSkillMult } from '../core/battle';
 import { EVO_MARK, evoName, signatureOf, evolutionPlan, evolutionText, evolvedTiers, evolveWeapon, evolvedWeapons } from '../data/evolutions';
 import { STAR_MAX, TEAM_SIZE, equipGear, equippedBy, gearById, slotEquip, materialCount, inTeam, sellGear, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
-import { baseBonus, baseText, uniqueInactive, effectAmount, effectLabel, effectText, gearBonuses, gearLv, gearPower, gearSlot, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainShort, mainText, mainValue, optValue, plusLabel, sellPrice } from '../meta/gear';
+import { baseBonus, baseText, uniqueInactive, effectAmount, effectLabel, gearBonuses, gearLv, gearPower, gearSlot, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainShort, mainText, mainValue, optValue, plusLabel, sellPrice } from '../meta/gear';
 import type { GearItem } from '../meta/gear';
 import { GEAR_MAIN } from '../data/gear';
 import type { GearKey } from '../data/gear';
@@ -1005,7 +1005,17 @@ export class SelectScene extends Phaser.Scene {
       c.add(textJP(this, cx + 8, cy + ch - 50, pl.name, 15, COLORS.text));
       c.add(textPX(this, cx + 10, cy + 8, `Lv${gearLv(gi)}`, 14, COLORS.cyan).setStroke('#1a0e06', 4));
       if (gearPlus(gi) > 0) c.add(textPX(this, cx + 58, cy + 8, `+${gearPlus(gi)}`, 14, COLORS.yellow).setStroke('#1a0e06', 4));
-      c.add(textJP(this, cx + 8, cy + ch - 28, `${mainShort(gi)}  ＋${gi.opts.length}`, 18, COLORS.green));
+      // 主効果を名前つきで（例：移動エネルギー +22%）（DECISIONS 327）
+      const mkey = GEAR_MAIN[gi.id].key;
+      const mainLine = textJP(this, cx + 8, cy + ch - 30, `${effectLabel(mkey)} ${mainShort(gi)}`, 15, PILOTS[gi.id].legend ? COLORS.yellow : COLORS.green);
+      if (mainLine.width > cw - 16) mainLine.setScale((cw - 16) / mainLine.width);
+      c.add(mainLine);
+      // オプションのアイコン：名前の行の右に、右から並べる
+      gi.opts.forEach((o, k) => {
+        const ox = cx + cw - 16 - k * 22;
+        const oi = optIcon(this, ox, cy + ch - 41, o.k, 20);
+        c.add(oi ?? textJP(this, ox, cy + ch - 41, '◆', 14, COLORS.cyan).setOrigin(0.5));
+      });
       // 今付けている物と比べた強さ（▲上・▼下）
       if (worn && worn.uid !== gi.uid) {
         const d = Math.round(gearScore(gi) - gearScore(worn));
@@ -1071,8 +1081,34 @@ export class SelectScene extends Phaser.Scene {
       if (im) c.add(im);
       return im ? 28 : 0;
     };
-    const bx0 = bb ? icon(bb.k, y + 223) : 0;
-    c.add(textJP(this, rx + 26 + bx0, y + 212, bb ? effectText(bb.k, bb.v) + diff(bb.k, bb.v) : 'なし（装飾品は主効果が役目）', 17, bb ? COLORS.cyan : COLORS.dim).setName('gear-base'));
+    // 効果の1行（DECISIONS 327）：左にアイコンと名前、右にそろえた大きな数値。数値の下の細いゲージは幅の中の位置。
+    // まだ強化できるなら、数値の右に次の強化値での量（緑の小さな字）
+    const VX = rx + 296;
+    const row = (k: GearKey, v: number, ty: number, color: number, o: { q?: number; next?: number; dim?: boolean; note?: string; name?: string } = {}) => {
+      const cy0 = ty + 11;
+      const ox = icon(k, cy0, o.dim);
+      const lx = rx + 26 + ox;
+      const val = textJP(this, VX, cy0, effectAmount(k, v), 21, o.dim ? COLORS.dim : color).setOrigin(1, 0.5).setStroke('#0e0814', 4);
+      if (o.name) val.setName(o.name);
+      c.add(val);
+      const lab = textJP(this, lx, cy0, effectLabel(k) + (o.note ?? ''), 16, o.dim ? COLORS.dim : GEAR_KEY[k].cls ? COLORS.yellow : COLORS.text).setOrigin(0, 0.5);
+      const room = VX - val.width - 8 - lx;
+      if (lab.width > room) lab.setScale(Math.max(0.55, room / lab.width));
+      c.add(lab);
+      if (o.q !== undefined) {
+        const qb = this.add.graphics();
+        drawBar(qb, lx, ty + 24, VX - lx, 4, o.q, o.dim ? 0x6a6078 : color);
+        c.add(qb);
+      }
+      // 付けている物との差（同じ効果の合計）：▲緑・▼赤
+      const d = diff(k, v).trim();
+      if (d) c.add(textJP(this, VX + 4, cy0, d, 13, d === '▲' ? COLORS.green : COLORS.red).setOrigin(0, 0.5));
+      if (o.next !== undefined) c.add(textJP(this, VX + 20, cy0, `→${effectAmount(k, o.next)}`, 13, COLORS.green).setOrigin(0, 0.5));
+    };
+    const canUp = gearPlus(f) < GEAR_ENHANCE.max;
+    const plusNow = gearPlus(f);
+    if (bb) row(bb.k, bb.v, y + 210, COLORS.cyan, { next: canUp ? baseBonus(f, plusNow + 1)!.v : undefined, name: 'gear-base' });
+    else c.add(textJP(this, rx + 26, y + 212, 'なし（装飾品は主効果が役目）', 16, COLORS.dim).setName('gear-base'));
     const mk = GEAR_MAIN[f.id].key;
     if (pl.legend) {
       // 伝説の装備：固有効果（数値は固定・1人1つまで。DECISIONS 316）
@@ -1085,29 +1121,16 @@ export class SelectScene extends Phaser.Scene {
       c.add(mt);
     } else {
       c.add(sectionTitle(this, rx + 16, y + 246, '主効果', 368));
-      const mx0 = icon(mk, y + 290);
-      const mt = textJP(this, rx + 26 + mx0, y + 278, mainText(f) + diff(mk, mainValue(f)), 18, COLORS.green);
-      if (mt.width > 250 - mx0) mt.setScale((250 - mx0) / mt.width);
-      c.add(mt);
-      // 幅の中のどこか（ゲージ）
-      const bar = this.add.graphics();
-      drawBar(bar, rx + 286, y + 284, 88, 10, f.q, RARITY_COLOR[rar]);
-      c.add(bar);
+      row(mk, mainValue(f), y + 276, COLORS.green, { q: f.q, next: canUp ? mainValue(f, plusNow + 1) : undefined, name: 'gear-main' });
     }
     c.add(sectionTitle(this, rx + 16, y + 314, `オプション（${f.opts.length}）`, 368));
+    if (!f.opts.length) c.add(textJP(this, rx + 26, y + 346, 'なし', 16, COLORS.dim));
     f.opts.forEach((o, k) => {
       // 職業のシナジーは、その職業（仕組みを持つキャラ）にだけ効く。効かないキャラでは暗く「（無効）」
       const on = gearKeyActive(o.k, slot.tank);
-      const v = optValue(o, gearLv(f), gearPlus(f));
-      const ox0 = icon(o.k, y + 357 + k * 30, !on);
-      // 強化できるなら、次の強化値でのオプションの量も出す（オプションも強化で伸びる。DECISIONS 325）
-      const vNext = gearPlus(f) < GEAR_ENHANCE.max ? optValue(o, gearLv(f), gearPlus(f) + 1) : undefined;
-      const t = textJP(this, rx + 26 + ox0, y + 346 + k * 30, effectText(o.k, v) + (vNext !== undefined ? ` → ${effectAmount(o.k, vNext)}` : '') + diff(o.k, v) + (on ? '' : '（無効）'), 17, on ? (GEAR_KEY[o.k].cls ? COLORS.yellow : COLORS.text) : COLORS.dim).setName(`gear-opt-${o.k}`);
-      if (t.width > 250 - ox0) t.setScale((250 - ox0) / t.width);
-      c.add(t);
-      const ob = this.add.graphics();
-      drawBar(ob, rx + 286, y + 352 + k * 30, 88, 8, o.q, on ? COLORS.cyan : COLORS.dim);
-      c.add(ob);
+      const v = optValue(o, gearLv(f), plusNow);
+      // オプションも強化で伸びる（DECISIONS 325）
+      row(o.k, v, y + 344 + k * 32, COLORS.text, { q: o.q, next: canUp ? optValue(o, gearLv(f), plusNow + 1) : undefined, dim: !on, note: on ? '' : '（無効）', name: `gear-opt-${o.k}` });
     });
     // 強化：強化石・輝石・金貨で +1（最大 +10）。主効果・追加効果が伸びる
     const plus = gearPlus(f);
