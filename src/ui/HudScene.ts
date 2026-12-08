@@ -2236,14 +2236,11 @@ export class HudScene extends Phaser.Scene {
     const tier = e.tier;
     const col = LINK_TIER_COLOR[tier];
     const big = tier === 'SSR';
-    const bandH = tier === 'SSR' ? 190 : tier === 'SR' ? 150 : 118;
-    const cy = 250;
+    // 帯は画面の上の方に細めに出す（真ん中の演出・ズームした先を隠さない。DECISIONS 318）
+    const bandH = tier === 'SSR' ? 150 : tier === 'SR' ? 124 : 104;
+    const cy = 92 + bandH / 2;
     const o = this.add.container(0, 0).setDepth(900).setName('link-cutin');
     this.cutin = o;
-    if (big) {
-      const dim = this.add.rectangle(640, 360, 2560, 1440, 0x060308, 0.55);
-      o.add(dim);
-    }
     const band = this.add.container(0, cy);
     o.add(band);
     const g = this.add.graphics();
@@ -2266,7 +2263,7 @@ export class HudScene extends Phaser.Scene {
       }
     }
     // 一枚絵（顔から胸まで）を帯の左に
-    const pw = big ? 360 : tier === 'SR' ? 300 : 250;
+    const pw = big ? 300 : tier === 'SR' ? 250 : 210;
     if (hasPortrait(def.id)) {
       const pc = this.add.container(0, 0);
       band.add(pc);
@@ -2286,11 +2283,15 @@ export class HudScene extends Phaser.Scene {
     const tx = 80 + pw + 36;
     const lk = linkFor(def.id, def.base);
     const lab = textJP(this, tx, -bandH / 2 + 14, `${e.label ?? (e.awaken ? '覚醒！' : '連鎖・' + LINK_TIER_NAME[tier])}　${def.epithet ? def.epithet + ' ' : ''}${def.name}`, big ? 22 : 18, col).setStroke('#0c0812', 4);
-    const name = textJP(this, tx, -bandH / 2 + (big ? 46 : 40), e.name, big ? 54 : tier === 'SR' ? 44 : 36, 0xffffff).setStroke('#0c0812', 7);
+    const name = textJP(this, tx, -bandH / 2 + (big ? 42 : 36), e.name, big ? 44 : tier === 'SR' ? 36 : 30, 0xffffff).setStroke('#0c0812', 7);
     band.add([lab, name]);
-    if (e.desc || lk) band.add(textJP(this, tx, name.y + name.height + 4, rtText(e.desc ?? linkShort(lk!), this.bs.realtime), big ? 22 : 18, COLORS.text).setStroke('#0c0812', 4));
+    if (e.desc || lk) {
+      const dt = textJP(this, tx, name.y + name.height + 2, rtText(e.desc ?? linkShort(lk!), this.bs.realtime), big ? 20 : 17, COLORS.text).setStroke('#0c0812', 4);
+      if (dt.width > 1220 - tx) dt.setScale((1220 - tx) / dt.width);
+      band.add(dt);
+    }
     if (e.count > 1) {
-      const st = textJP(this, 1230, 0, `連鎖×${e.count}\n威力+${Math.round(LINK_STACK_POWER * 100)}%`, big ? 40 : 34, COLORS.yellow, { align: 'right' }).setOrigin(1, 0.5).setStroke('#2a1400', 7);
+      const st = textJP(this, 1230, 0, `連鎖×${e.count}\n威力+${Math.round(LINK_STACK_POWER * 100)}%`, big ? 34 : 30, COLORS.yellow, { align: 'right' }).setOrigin(1, 0.5).setStroke('#2a1400', 7);
       band.add(st);
       st.setScale(2.2).setAlpha(0);
       this.tweens.add({ targets: st, scale: 1, alpha: 1, delay: 160, duration: 220, ease: 'Back.out' });
@@ -2298,10 +2299,10 @@ export class HudScene extends Phaser.Scene {
     // SSR：光の筋が回る・きらめき
     if (big) {
       const rays = this.add.graphics({ x: 80 + pw / 2, y: cy }).setBlendMode(blend.glow);
-      rays.fillStyle(col, 0.22);
+      rays.fillStyle(col, 0.1);
       for (let k = 0; k < 14; k++) {
         const a0 = (k / 14) * Math.PI * 2;
-        rays.fillTriangle(0, 0, Math.cos(a0) * 700, Math.sin(a0) * 700, Math.cos(a0 + 0.12) * 700, Math.sin(a0 + 0.12) * 700);
+        rays.fillTriangle(0, 0, Math.cos(a0) * 260, Math.sin(a0) * 260, Math.cos(a0 + 0.12) * 260, Math.sin(a0 + 0.12) * 260);
       }
       o.addAt(rays, 1);
       this.tweens.add({ targets: rays, angle: 90, duration: 1600 });
