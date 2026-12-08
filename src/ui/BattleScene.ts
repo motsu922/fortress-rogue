@@ -61,6 +61,8 @@ const PARAMS = typeof location !== 'undefined' ? new URLSearchParams(location.se
 const AUTO_PLAYER = PARAMS.get('auto') === '1';
 /** 確認用：?enemies=troll,harpy,wisp で敵の顔ぶれを固定（英雄も可） */
 const FORCED_ENEMIES = (PARAMS.get('enemies') ?? '').split(',').filter((id) => !!TANKS[id as TankId]) as TankId[];
+/** この時間（ms）以内に次の連鎖が起きたら「続けて」とみなす */
+const LINK_CHAIN_MS = 2500;
 const SIM_SPEED = Math.max(1, Math.min(16, Number(PARAMS.get('speed')) || 1));
 const HUD_BOTTOM = 160;
 
@@ -95,6 +97,8 @@ export class BattleScene extends Phaser.Scene {
   private guide!: Phaser.GameObjects.Graphics;
   private acc = 0;
   private hitStop = 0;
+  /** 直前の連鎖の時刻（続けて起きた連鎖は画面を止めない） */
+  private lastLinkAt = -1e9;
   /**
    * 使い魔（からくり砲台）の射撃の見せ場（DECISIONS 263）。撃つ出来事が来たら戦闘を止め、
    * 使い魔へカメラを寄せる → 構える → 弾が山なりに飛ぶのを追う → 当たり（その後の出来事）を出す、を1発ずつ順に見せる。
@@ -152,6 +156,7 @@ export class BattleScene extends Phaser.Scene {
     this.acc = 0;
     this.lastWall = 0;
     this.hitStop = 0;
+    this.lastLinkAt = -1e9;
     this.turretShow = null;
     this.projOwner.clear();
     this.lastHitBy.clear();
@@ -2457,8 +2462,12 @@ export class BattleScene extends Phaser.Scene {
           }
         }
         audio.fx('link');
-        // 発動の瞬間：一瞬止めて、通り抜けた味方へズームしてスロー（2人目はもっと強く・長く）。リアルタイム戦闘では止めない
-        if (!this.battle.realtime) {
+        // 発動の瞬間：一瞬止めて、通り抜けた味方へズームしてスロー（2人目はもっと強く・長く）。リアルタイム戦闘では止めない。
+        // 連鎖が続けて起きたとき（前の連鎖から LINK_CHAIN_MS 以内）は、テンポを崩さないよう止めず、残っているスローも解く（DECISIONS 317）
+        const chained = this.time.now - this.lastLinkAt < LINK_CHAIN_MS;
+        this.lastLinkAt = this.time.now;
+        if (chained) this.slowMo = 0;
+        else if (!this.battle.realtime) {
           const two = e.count > 1;
           const big = tier === 'SSR' ? 1.5 : tier === 'SR' ? 1.2 : 1;
           this.stopFor((two ? 140 : 90) * big);

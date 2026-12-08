@@ -2230,6 +2230,8 @@ export class HudScene extends Phaser.Scene {
     if (!t) return;
     // 連鎖・覚醒・固有スキルとも画面いっぱいの帯で見せる（頭上の小さな札から元に戻した。DECISIONS 242）
     const def = this.bs.battle.defOf(t);
+    // 前のカットインがまだ出ている＝続けて起きた：すぐ差し替え、見せる時間も短く（テンポを崩さない。DECISIONS 317）
+    const quick = !!this.cutin;
     this.cutin?.destroy(true);
     const tier = e.tier;
     const col = LINK_TIER_COLOR[tier];
@@ -2307,7 +2309,7 @@ export class HudScene extends Phaser.Scene {
     // 帯が横から飛び込み、少し見せて抜ける
     band.x = 1400;
     band.setAlpha(1);
-    const hold = big ? 1150 : tier === 'SR' ? 800 : 560;
+    const hold = (big ? 1150 : tier === 'SR' ? 800 : 560) * (quick ? 0.6 : 1);
     this.tweens.add({ targets: band, x: 0, duration: 180, ease: 'Cubic.out' });
     this.tweens.add({ targets: band, x: -1400, delay: 180 + hold, duration: 200, ease: 'Cubic.in' });
     this.tweens.add({
