@@ -35,7 +35,7 @@ import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { menuBg } from './menuBg';
 import { services } from './services';
 import type { AllyControl, BattleConfig, EnemyFormation } from './services';
-import { gearIcon } from './gearIcon';
+import { gearIcon, optIcon } from './gearIcon';
 import { teamSynergy } from '../meta/synergy';
 import { hasPortrait } from '../data/portraits';
 import { portraitInBox, showPortraitFull } from './portrait';
@@ -1056,11 +1056,19 @@ export class SelectScene extends Phaser.Scene {
     // 基礎性能（部位と装備レベルで決まる。装飾品はなし）
     c.add(sectionTitle(this, rx + 16, y + 180, '基礎性能', 368));
     const bb = baseBonus(f);
-    c.add(textJP(this, rx + 26, y + 212, bb ? effectText(bb.k, bb.v) + diff(bb.k, bb.v) : 'なし（装飾品は主効果が役目）', 17, bb ? COLORS.cyan : COLORS.dim).setName('gear-base'));
+    // 効果のアイコン（左に 24 ドット。絵が無いキーは文字だけ。DECISIONS 309）
+    const icon = (k: GearKey, ty: number, dim = false) => {
+      const im = optIcon(this, rx + 38, ty, k, 24, dim);
+      if (im) c.add(im);
+      return im ? 28 : 0;
+    };
+    const bx0 = bb ? icon(bb.k, y + 223) : 0;
+    c.add(textJP(this, rx + 26 + bx0, y + 212, bb ? effectText(bb.k, bb.v) + diff(bb.k, bb.v) : 'なし（装飾品は主効果が役目）', 17, bb ? COLORS.cyan : COLORS.dim).setName('gear-base'));
     c.add(sectionTitle(this, rx + 16, y + 246, '主効果', 368));
     const mk = GEAR_MAIN[f.id].key;
-    const mt = textJP(this, rx + 26, y + 278, mainText(f) + diff(mk, mainValue(f)), 18, COLORS.green);
-    if (mt.width > 250) mt.setScale(250 / mt.width);
+    const mx0 = icon(mk, y + 290);
+    const mt = textJP(this, rx + 26 + mx0, y + 278, mainText(f) + diff(mk, mainValue(f)), 18, COLORS.green);
+    if (mt.width > 250 - mx0) mt.setScale((250 - mx0) / mt.width);
     c.add(mt);
     // 幅の中のどこか（ゲージ）
     const bar = this.add.graphics();
@@ -1071,8 +1079,9 @@ export class SelectScene extends Phaser.Scene {
       // 職業のシナジーは、その職業（仕組みを持つキャラ）にだけ効く。効かないキャラでは暗く「（無効）」
       const on = gearKeyActive(o.k, slot.tank);
       const v = optValue(o, gearLv(f), gearPlus(f));
-      const t = textJP(this, rx + 26, y + 346 + k * 30, effectText(o.k, v) + diff(o.k, v) + (on ? '' : '（無効）'), 17, on ? (GEAR_KEY[o.k].cls ? COLORS.yellow : COLORS.text) : COLORS.dim).setName(`gear-opt-${o.k}`);
-      if (t.width > 250) t.setScale(250 / t.width);
+      const ox0 = icon(o.k, y + 357 + k * 30, !on);
+      const t = textJP(this, rx + 26 + ox0, y + 346 + k * 30, effectText(o.k, v) + diff(o.k, v) + (on ? '' : '（無効）'), 17, on ? (GEAR_KEY[o.k].cls ? COLORS.yellow : COLORS.text) : COLORS.dim).setName(`gear-opt-${o.k}`);
+      if (t.width > 250 - ox0) t.setScale((250 - ox0) / t.width);
       c.add(t);
       const ob = this.add.graphics();
       drawBar(ob, rx + 286, y + 352 + k * 30, 88, 8, o.q, on ? COLORS.cyan : COLORS.dim);

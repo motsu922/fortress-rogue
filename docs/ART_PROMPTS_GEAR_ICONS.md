@@ -270,3 +270,5 @@ Fully transparent background. No frame, no circle, no badge, no text, no letters
 4. シート C・D・E・I（予備。種類や効果を増やすときに使う）
 
 届いた絵はこちらで切り分け、使える物から順にゲームに入れる。まだ使わない予備は `art/source/` に保管しておく。
+
+**状況（2026-12-08）**：A・B・C・D・E・F・G・H は届いて取り込み済み（A・B・F・G・H はゲームで使用、C・D・E は `art/source/gear_icons/spare/`。DECISIONS 309）。残りは I・J。
