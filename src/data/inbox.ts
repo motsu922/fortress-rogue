@@ -29,6 +29,13 @@ export interface MailDef {
 
 export const NEWS: NewsDef[] = [
   {
+    id: 'n-marionetta-knight',
+    date: '2026-12-08',
+    tag: '調整',
+    title: 'マリオネッタの調整と、連鎖の演出のテンポ改善',
+    body: 'マリオネッタのからくり騎士が強すぎたため、騎士の弾のダメージを 200 から 100 に下げました。また、連鎖が続けて起きたときは画面を止めず、テンポよく進むようにしました。',
+  },
+  {
     id: 'n-gear-legend',
     date: '2026-12-08',
     tag: 'お知らせ',
