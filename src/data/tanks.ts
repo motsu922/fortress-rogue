@@ -978,7 +978,7 @@ const LIMITED: TankDef[] = [
   // ── 聖職者 ──
   limited('medic', { id: 'sakura_miko', rarity: 'SR', name: 'サクヤ', epithet: '桜花の巫女', nameEn: 'SAKUYA', role: '回復・浄化',
     description: '桜の社の巫女。花びらとともに仲間の穢れ（毒・スロウ・眠り）を祓う。',
-    maxHp: 1050, firepower: 1.05, weapons: ['normal', 'sakura_bless', 'sakura_field'], weaponNames: { normal: '桜弾', sakura_bless: '桜吹雪の祝福', sakura_field: '桜の結界' } }),
+    maxHp: 1200, firepower: 1.5, weapons: ['normal', 'sakura_bless', 'sakura_field'], weaponNames: { normal: '桜弾', sakura_bless: '桜吹雪の祝福', sakura_field: '桜の結界' } }),
   limited('medic', { id: 'twilight_priest', rarity: 'SR', name: 'エルド', epithet: '黄昏の司祭', nameEn: 'ELD', role: '回復・鼓舞',
     description: '老いた司祭。傷の深い者ほど手厚く癒やす（HPが半分以下の仲間への回復が1.5倍）。',
     weapons: ['life_drain', 'repair', 'rally'], lowHpHealMult: 1.15, delayMult: 1.0, buffTweak: { attack: 1.2, haste: 20 },
@@ -1043,8 +1043,8 @@ const LIMITED: TankDef[] = [
   // ── ガチャのハズレ枠（R）：弱いが使い方で化ける。限定ではない（R の枠に混ざる） ──
   filler('guardian', { id: 'rookie_guard', rarity: 'R', name: 'トト', epithet: '見習い兵', nameEn: 'TOTO', role: '捨て身',
     description: '村の自警団の新入り。勇気だけは人一倍。打たれ弱いが、倒れるとその場で大爆発する。',
-    maxHp: 700, armor: 1, firepower: 0.8, weapons: ['leap', 'guard'], selfDestruct: { damage: 350, blastRadius: 70, craterRadius: 32, craterShape: 'circle', rockPower: 0.8 },
-    trait: { name: '捨て身の覚悟', text: '倒れると、その場で大爆発（ダメージ350・半径70）・被ダメ半分は無し' },
+    maxHp: 1000, armor: 1, firepower: 1.1, weapons: ['leap', 'guard'], selfDestruct: { damage: 900, blastRadius: 70, craterRadius: 32, craterShape: 'circle', rockPower: 0.8 },
+    trait: { name: '捨て身の覚悟', text: '倒れると、その場で全キャラ最大の大爆発（ダメージ900・半径70）・被ダメ半分は無し' },
     weaponNames: { guard: '木の盾', leap: '捨て身の突撃' } }),
   filler('phantom_mirage', { id: 'gambler', rarity: 'R', name: 'ラッキ', epithet: '賭博師', nameEn: 'LUCKY', role: '博打',
     description: '全財産を賭けるのが生きがい。たいてい負ける。運命のサイコロは、6の目なら大物も落とす。',
