@@ -383,3 +383,4 @@
 - テスト用：召喚をダイヤなしで何回でも引ける（GACHA.freePulls。公開前に false。DECISIONS 304）。
 - メインメニューに「編成」：戦わずに強化・装備・並びだけを変えられる（DECISIONS 305）。
 - 装備を3部位（武器・防具・装飾品）に。武器5種・防具4種を追加、編成の枠に3つのボタン、装備の画面に部位のタブ（DECISIONS 306）。
+- 装備・ランダムオプションの設計案（Phase 1。承認待ち。docs/EQUIPMENT_DESIGN_PHASE1.md、DECISIONS 307）。
