@@ -4,7 +4,7 @@
  */
 import Phaser from 'phaser';
 import { PILOT_LIST } from '../data/pilots';
-import { GEAR_KEY, type GearKey } from '../data/gear';
+import type { GearKey } from '../data/gear';
 import type { Rarity } from '../data/tanks';
 import { pilotTextureKey } from '../rendering/sprites';
 
@@ -13,8 +13,16 @@ export const GEAR_ART = new Set([
   'hal', 'mina', 'gou', 'sora', 'kaze', 'rei', 'kagura', 'jin', 'artemis', 'crow', 'elena',
   'w_sword', 'w_dagger', 'w_axe', 'w_bow', 'w_staff', 'a_leather', 'a_plate', 'a_robe', 'a_dragon',
 ]);
-/** 効果（主効果・オプション・基礎性能）のアイコン public/sprites/icons/opt_{キー}.png（DECISIONS 309） */
-export const optTexKey = (k: GearKey) => `opt_${k}`;
+/**
+ * 効果（主効果・オプション・基礎性能）のアイコン。1枚の絵 public/sprites/icons/opt_sheet.png に
+ * 64×64 で横8つずつ、この順に並ぶ（公開先のファイル数の上限があるので1枚にまとめた。DECISIONS 309）
+ */
+export const OPT_SHEET: readonly GearKey[] = [
+  'hp', 'atk', 'def', 'spd', 'move', 'guide', 'wind', 'weak', 'crater', 'hookCost', 'hookRange', 'support',
+  'boss', 'status', 'lowAtk', 'lowDef', 'chainDmg', 'chainPow', 'blast', 'area', 'dot', 'healRecv', 'killHeal', 'far', 'near',
+  'c_guard', 'c_archer', 'c_mage', 'c_alch', 'c_gun', 'c_thief', 'c_cleric',
+];
+const OPT_SHEET_KEY = 'opt_sheet';
 export const gearTexKey = (id: string) => `gear_${id}`;
 export const frameTexKey = (r: Rarity) => `frame_${r.toLowerCase()}`;
 
@@ -22,7 +30,7 @@ export const frameTexKey = (r: Rarity) => `frame_${r.toLowerCase()}`;
 export function loadGearImages(scene: Phaser.Scene) {
   // 絵の無い装備はコードのドット絵（絵が届いたら GEAR_ART に足す。DECISIONS 306・309）
   for (const p of PILOT_LIST) if (GEAR_ART.has(p.id)) scene.load.image(gearTexKey(p.id), `sprites/gear/gear_${p.id}.png`);
-  for (const k of Object.keys(GEAR_KEY) as GearKey[]) scene.load.image(optTexKey(k), `sprites/icons/opt_${k}.png`);
+  scene.load.spritesheet(OPT_SHEET_KEY, 'sprites/icons/opt_sheet.png', { frameWidth: 64, frameHeight: 64 });
   for (const r of ['r', 'sr', 'ssr']) scene.load.image(`frame_${r}`, `sprites/gear/frame_${r}.png`);
 }
 
@@ -45,8 +53,9 @@ export function gearIcon(scene: Phaser.Scene, x: number, y: number, id: string, 
 
 /** 効果のアイコンを size×size で置く（中心 x, y）。絵が無ければ null */
 export function optIcon(scene: Phaser.Scene, x: number, y: number, k: GearKey, size: number, dim = false): Phaser.GameObjects.Image | null {
-  if (!scene.textures.exists(optTexKey(k))) return null;
-  const im = scene.add.image(x, y, optTexKey(k)).setDisplaySize(size, size);
+  const f = OPT_SHEET.indexOf(k);
+  if (f < 0 || !scene.textures.exists(OPT_SHEET_KEY)) return null;
+  const im = scene.add.image(x, y, OPT_SHEET_KEY, f).setDisplaySize(size, size);
   if (dim) im.setAlpha(0.4);
   return im;
 }

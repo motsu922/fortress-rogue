@@ -121,7 +121,7 @@ Fully transparent background. No frame, no circle, no badge, no text, no letters
 
 ## 2. 効果アイコン（64×64）
 
-置き場所の予定：`public/sprites/icons/opt_<キー>.png`（キーは表の右端。ゲームの `GearKey` と同じ）。
+置き場所：1枚の `public/sprites/icons/opt_sheet.png` にまとめる（並び順は `src/ui/gearIcon.ts` の `OPT_SHEET`。キーは表の右端で、ゲームの `GearKey` と同じ）。
 
 ### シート F【あると良い】今あるオプション 12種 — `6 icons per row, 2 rows`
 
