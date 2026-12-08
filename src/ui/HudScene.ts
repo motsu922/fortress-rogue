@@ -227,7 +227,7 @@ export class HudScene extends Phaser.Scene {
     this.pinch = null;
     this.skillInfo = null;
     this.coachBox = null;
-    this.cutin = null;
+    this.cutins = [null, null];
     const b = this.bs.battle;
     // フィールド：自分の番は、どこでも引っぱって離すと放つ（触れた所が引きの中心）。短く触れるとターゲット指定。
     // 視点は2本指でずらす（ピンチで拡大率）。自分が動けない間（敵の番など）は1本指のスワイプで視点
@@ -2224,23 +2224,27 @@ export class HudScene extends Phaser.Scene {
     for (let i = n; i < this.offscreen.length; i++) this.offscreen[i].setVisible(false);
   }
 
-  private cutin: Phaser.GameObjects.Container | null = null;
+  /** 出ているカットイン：0 = 上の帯、1 = 下の帯（2人の連鎖が重ならないように。DECISIONS 320） */
+  private cutins: (Phaser.GameObjects.Container | null)[] = [null, null];
   linkCutin(e: { unitId: number; name: string; count: number; tier: LinkTier; awaken?: boolean; desc?: string; label?: string }) {
     const t = this.bs.battle.tanks[e.unitId];
     if (!t) return;
     // 連鎖・覚醒・固有スキルとも画面いっぱいの帯で見せる（頭上の小さな札から元に戻した。DECISIONS 242）
     const def = this.bs.battle.defOf(t);
-    // 前のカットインがまだ出ている＝続けて起きた：すぐ差し替え、見せる時間も短く（テンポを崩さない。DECISIONS 317）
-    const quick = !!this.cutin;
-    this.cutin?.destroy(true);
+    // 前のカットインがまだ出ている＝続けて起きた：上の帯が出ていれば下の帯に出し、重ねない（DECISIONS 320）。
+    // 見せる時間は短く（テンポを崩さない。DECISIONS 317）。上下とも出ていれば下を差し替える
+    const quick = !!this.cutins[0] || !!this.cutins[1];
+    const slot = !this.cutins[0] ? 0 : 1;
+    this.cutins[slot]?.destroy(true);
     const tier = e.tier;
     const col = LINK_TIER_COLOR[tier];
     const big = tier === 'SSR';
     // 帯は画面の上の方に細めに出す（真ん中の演出・ズームした先を隠さない。DECISIONS 318）
     const bandH = tier === 'SSR' ? 150 : tier === 'SR' ? 124 : 104;
-    const cy = 92 + bandH / 2;
+    // 上の帯は上の黒帯のすぐ下、下の帯は下の操作欄のすぐ上。真ん中（ズームした先）は空ける
+    const cy = slot === 0 ? 92 + bandH / 2 : 586 - bandH / 2;
     const o = this.add.container(0, 0).setDepth(900).setName('link-cutin');
-    this.cutin = o;
+    this.cutins[slot] = o;
     const band = this.add.container(0, cy);
     o.add(band);
     const g = this.add.graphics();
@@ -2310,7 +2314,7 @@ export class HudScene extends Phaser.Scene {
     // 帯が横から飛び込み、少し見せて抜ける
     band.x = 1400;
     band.setAlpha(1);
-    const hold = (big ? 1150 : tier === 'SR' ? 800 : 560) * (quick ? 0.6 : 1);
+    const hold = (big ? 1150 : tier === 'SR' ? 800 : 560) * (quick ? 0.8 : 1);
     this.tweens.add({ targets: band, x: 0, duration: 180, ease: 'Cubic.out' });
     this.tweens.add({ targets: band, x: -1400, delay: 180 + hold, duration: 200, ease: 'Cubic.in' });
     this.tweens.add({
@@ -2319,7 +2323,7 @@ export class HudScene extends Phaser.Scene {
       delay: 180 + hold + 120,
       duration: 160,
       onComplete: () => {
-        if (this.cutin === o) this.cutin = null;
+        if (this.cutins[slot] === o) this.cutins[slot] = null;
         o.destroy(true);
       },
     });
