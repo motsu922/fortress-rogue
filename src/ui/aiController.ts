@@ -1,4 +1,5 @@
-import { planAiAction, simulateMove } from '../ai/ai';
+import { planAiActionGen, simulateMove } from '../ai/ai';
+import type { AiPlan } from '../ai/ai';
 import { isSwordUnit, planSwordStep } from '../ai/swordAi';
 import type { ShotCandidate } from '../ai/ai';
 import type { Battle } from '../core/battle';
@@ -22,6 +23,14 @@ export class AiController {
   private lastX = 0;
   lastThinkMs = 0;
   thinking = false;
+  /** 考えている途中の計画（数フレームに分けて進める。DECISIONS 322） */
+  private planGen: Generator<void, AiPlan> | null = null;
+  private planFor: 'start' | 'move' | 'sword' | null = null;
+  /**
+   * 1回の update で考える時間の上限（ミリ秒）。残りは次のフレームへ（DECISIONS 322）。
+   * 画面（BattleScene）では数ミリ秒にする。シミュレーション・テストは上限なし（一度に考え終わり、結果が時間に左右されない）
+   */
+  thinkBudgetMs = Infinity;
 
   constructor(battle: Battle) {
     this.battle = battle;
@@ -34,6 +43,60 @@ export class AiController {
     this.target = null;
     this.moveTarget = null;
     this.thinking = true;
+    this.planGen = null;
+    this.planFor = null;
+  }
+
+  /**
+   * 考えるのを1フレームに THINK_BUDGET_MS だけ進める（画面を止めない。DECISIONS 322）。
+   * 考え終わったら計画を返し、まだなら null。
+   */
+  private stepPlan(): AiPlan | null {
+    const g = this.planGen;
+    if (!g) return null;
+    const t0 = performance.now();
+    for (let i = 0; ; i++) {
+      const r = g.next();
+      if (r.done) {
+        this.lastThinkMs += performance.now() - t0;
+        this.planGen = null;
+        this.planFor = null;
+        return r.value;
+      }
+      if ((i & 3) === 3 && performance.now() - t0 > this.thinkBudgetMs) break;
+    }
+    this.lastThinkMs += performance.now() - t0;
+    return null;
+  }
+
+  private afterStartPlan(plan: AiPlan, x: number) {
+    if (plan.moveTargetX !== null) {
+      this.moveTarget = plan.moveTargetX;
+      this.stage = 'move';
+      this.lastX = x;
+      this.moveStuck = 0;
+      this.cmd({ type: 'move', dir: plan.moveTargetX > x ? 1 : -1 });
+    } else {
+      this.target = plan.shot;
+      this.beginAim();
+    }
+  }
+
+  private afterSwordPlan(plan: AiPlan) {
+    // 壁を建てるわざは当たらなくても意味がある（射手との間に建てる。DECISIONS 259）
+    if (plan.shot && (plan.shot.expectedDamage > 0 || (WEAPONS[plan.shot.weaponId].warhead.wall && plan.shot.score > 0))) {
+      this.target = plan.shot;
+      this.beginAim();
+      return;
+    }
+    this.swordEnd();
+  }
+
+  private startPlan(kind: 'start' | 'move' | 'sword', allowMove: boolean) {
+    const me = this.battle.tanks[this.unitId];
+    this.planGen = planAiActionGen(this.battle, this.unitId, me.difficulty ?? 'normal', this.battle.aiRng, allowMove);
+    this.planFor = kind;
+    if (kind !== 'move') this.lastThinkMs = 0;
   }
 
   private cmd(c: BattleCommand) {
@@ -59,6 +122,11 @@ export class AiController {
       case 'wait': {
         this.timer -= dt;
         if (this.timer > 0) return;
+        if (this.planFor === 'start') {
+          const plan = this.stepPlan();
+          if (plan) this.afterStartPlan(plan, me.x);
+          return;
+        }
         if (isSwordUnit(b, me)) {
           this.stage = 'sword';
           this.swordSteps = 0;
@@ -81,18 +149,9 @@ export class AiController {
           this.cmd({ type: 'weapon', weaponId: 'revive' });
           this.cmd({ type: 'fire' });
         }
-        const plan = planAiAction(b, this.unitId, difficulty, b.aiRng, true);
-        this.lastThinkMs = plan.thinkMs;
-        if (plan.moveTargetX !== null) {
-          this.moveTarget = plan.moveTargetX;
-          this.stage = 'move';
-          this.lastX = me.x;
-          this.moveStuck = 0;
-          this.cmd({ type: 'move', dir: plan.moveTargetX > me.x ? 1 : -1 });
-        } else {
-          this.target = plan.shot;
-          this.beginAim();
-        }
+        this.startPlan('start', true);
+        const plan = this.stepPlan();
+        if (plan) this.afterStartPlan(plan, me.x);
         return;
       }
       case 'move': {
@@ -104,8 +163,9 @@ export class AiController {
         if (Math.abs(dx) < 1.2 || me.moveUsed >= def.moveRange - 0.01 || this.moveStuck > 0.3 || Math.sign(dx) !== b.moveInput) {
           this.cmd({ type: 'move', dir: 0 });
           if (!me.grounded) return;
-          const plan = planAiAction(b, this.unitId, difficulty, b.aiRng, false);
-          this.lastThinkMs += plan.thinkMs;
+          if (this.planFor !== 'move') this.startPlan('move', false);
+          const plan = this.stepPlan();
+          if (!plan) return;
           this.target = plan.shot;
           this.beginAim();
         }
@@ -165,6 +225,12 @@ export class AiController {
     }
     this.timer -= dt;
     if (this.timer > 0 || !me.grounded) return;
+    // 撃つと決めて考えている途中（数フレームに分けて考える。DECISIONS 322）
+    if (this.planFor === 'sword') {
+      const plan = this.stepPlan();
+      if (plan) this.afterSwordPlan(plan);
+      return;
+    }
     if (++this.swordSteps > 14) return this.swordEnd();
     const step = planSwordStep(b, this.unitId, difficulty, b.aiRng);
     switch (step.kind) {
@@ -193,14 +259,10 @@ export class AiController {
         this.swordMoveUntil = this.swordClock + 0.6;
         return;
       case 'shoot': {
-        const plan = planAiAction(b, this.unitId, difficulty, b.aiRng, false);
-        // 壁を建てるわざは当たらなくても意味がある（射手との間に建てる。DECISIONS 259）
-        if (plan.shot && (plan.shot.expectedDamage > 0 || (WEAPONS[plan.shot.weaponId].warhead.wall && plan.shot.score > 0))) {
-          this.target = plan.shot;
-          this.beginAim();
-          return;
-        }
-        return this.swordEnd();
+        this.startPlan('sword', false);
+        const plan = this.stepPlan();
+        if (plan) this.afterSwordPlan(plan);
+        return;
       }
       case 'jump':
         // 跳ぶ方向へ歩きながら跳ぶ（着地後もそのまま少し歩く）

@@ -259,6 +259,7 @@ export class BattleScene extends Phaser.Scene {
     const setup: BattleSetup = { seed, stageId, mode: cfg.mode, units, stageScale, realtime, atb };
     this.battle = new Battle(setup);
     this.ai = new AiController(this.battle);
+    this.ai.thinkBudgetMs = 6; // 考えるのを数フレームに分けて、画面を止めない（DECISIONS 322）
     this.rtAi = new RealtimeAi(this.battle);
     const stage = getStage(stageId);
     services.bg?.setTheme(stage.theme);
