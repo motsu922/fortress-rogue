@@ -29,7 +29,7 @@ export interface ArenaState {
   last?: { season: string; rank: number; reward: ShopBag } | null;
 }
 import { GEAR_MAX_LV } from '../data/gear';
-import { GEAR_SLOTS, gearKindsOf } from '../data/pilots';
+import { GEAR_SLOTS, LEGEND_LIST, gearKindsOf } from '../data/pilots';
 import type { PilotMods } from '../data/pilots';
 import { gearSetMods, rollGear } from './gear';
 import type { GearItem } from './gear';
@@ -60,7 +60,7 @@ export const ARENA = {
   ],
   /** 相手の3つの強さ：レベル・覚醒の差、勝ち負けのポイント、AIの強さ */
   /** 相手の装備：装備レベル（ランクの番号 → Lv。挑戦しやすい −1・格上 +1）と、SSR・SR の割合 */
-  gear: { lvByRank: [1, 1, 2, 3, 4, 5], tierLv: [-1, 0, 1], ssrBase: 0.05, ssrPerRank: 0.07, sr: 0.3 },
+  gear: { lvByRank: [1, 1, 2, 3, 4, 5], tierLv: [-1, 0, 1], ssrBase: 0.05, ssrPerRank: 0.07, sr: 0.3, legendFromRank: 4, legend: 0.2 },
   tiers: [
     { label: '挑戦しやすい', levelOff: -3, awakeOff: -1, win: 12, lose: -8, difficulty: 'normal' as Difficulty },
     { label: '互角', levelOff: 0, awakeOff: 0, win: 20, lose: -10, difficulty: 'normal' as Difficulty },
@@ -213,7 +213,7 @@ export function arenaOpponents(save: SaveData): ArenaOpponent[] {
 export function arenaGear(rng: Rng, rank: number, tier: number): GearItem[] {
   const G = ARENA.gear;
   const lv = Math.max(1, Math.min(GEAR_MAX_LV, G.lvByRank[Math.max(0, Math.min(G.lvByRank.length - 1, rank))] + (G.tierLv[tier] ?? 0)));
-  return GEAR_SLOTS.map((slot, i) => {
+  const items = GEAR_SLOTS.map((slot, i) => {
     const kinds = gearKindsOf(slot);
     const id = kinds[rng.int(0, kinds.length - 1)].id;
     const r = rng.next();
@@ -221,6 +221,13 @@ export function arenaGear(rng: Rng, rank: number, tier: number): GearItem[] {
     const rarity: Rarity = r < ssr ? 'SSR' : r < ssr + G.sr ? 'SR' : 'R';
     return rollGear(id, rng, `arena${i}`, rarity, lv);
   });
+  // ダイヤモンド以上は、ときどき伝説の装備を1つ（その部位の物と入れ替え。DECISIONS 316）。下のランクのくじは変わらない
+  if (rank >= G.legendFromRank && rng.next() < G.legend) {
+    const p = LEGEND_LIST[rng.int(0, LEGEND_LIST.length - 1)];
+    const i = GEAR_SLOTS.indexOf(p.slot);
+    items[i] = rollGear(p.id, rng, `arena${i}`, 'SSR', lv);
+  }
+  return items;
 }
 /** 相手の英雄の装備の補正（戦闘に渡す形） */
 export function arenaHeroMods(h: ArenaHero): PilotMods | undefined {

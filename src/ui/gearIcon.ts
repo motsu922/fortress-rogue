@@ -21,6 +21,8 @@ export const OPT_SHEET: readonly GearKey[] = [
   'hp', 'atk', 'def', 'spd', 'move', 'guide', 'wind', 'weak', 'crater', 'hookCost', 'hookRange', 'support',
   'boss', 'status', 'lowAtk', 'lowDef', 'chainDmg', 'chainPow', 'blast', 'area', 'dot', 'healRecv', 'killHeal', 'far', 'near',
   'c_guard', 'c_archer', 'c_mage', 'c_alch', 'c_gun', 'c_thief', 'c_cleric',
+  // 伝説の装備の固有効果（5段目。DECISIONS 316）
+  'u_duration', 'u_cleanse', 'u_killCd', 'u_headCd', 'u_headStreak',
 ];
 const OPT_SHEET_KEY = 'opt_sheet';
 /**
@@ -34,6 +36,9 @@ export function uiGearIcon(scene: Phaser.Scene, x: number, y: number, k: keyof t
   return scene.add.image(x, y, UI_GEAR_SHEET_KEY, UI_GEAR[k]).setDisplaySize(size, size);
 }
 export const gearTexKey = (id: string) => `gear_${id}`;
+/** 伝説の装備の絵：1枚の絵 public/sprites/gear/legend_sheet.png に 128×128 で横に、この順（DECISIONS 316） */
+export const LEGEND_SHEET: readonly string[] = ['l_scythe', 'l_musket', 'l_holy', 'l_monocle', 'l_mask'];
+const LEGEND_SHEET_KEY = 'legend_sheet';
 export const frameTexKey = (r: Rarity) => `frame_${r.toLowerCase()}`;
 
 /** 起動時に読み込む */
@@ -41,6 +46,7 @@ export function loadGearImages(scene: Phaser.Scene) {
   // 絵の無い装備はコードのドット絵（絵が届いたら GEAR_ART に足す。DECISIONS 306・309）
   for (const p of PILOT_LIST) if (GEAR_ART.has(p.id)) scene.load.image(gearTexKey(p.id), `sprites/gear/gear_${p.id}.png`);
   scene.load.spritesheet(UI_GEAR_SHEET_KEY, 'sprites/icons/ui_gear_sheet.png', { frameWidth: 64, frameHeight: 64 });
+  scene.load.spritesheet(LEGEND_SHEET_KEY, 'sprites/gear/legend_sheet.png', { frameWidth: 128, frameHeight: 128 });
   scene.load.spritesheet(OPT_SHEET_KEY, 'sprites/icons/opt_sheet.png', { frameWidth: 64, frameHeight: 64 });
   for (const r of ['r', 'sr', 'ssr']) scene.load.image(`frame_${r}`, `sprites/gear/frame_${r}.png`);
 }
@@ -56,8 +62,13 @@ export function gearIcon(scene: Phaser.Scene, x: number, y: number, id: string, 
     c.add(f);
     if (rarity === 'SSR') scene.tweens.add({ targets: f, alpha: 0.75, duration: 700, yoyo: true, repeat: -1 });
   }
-  const key = scene.textures.exists(gearTexKey(id)) ? gearTexKey(id) : pilotTextureKey(id);
   const inner = rarity ? size * 0.72 : size;
+  const lf = LEGEND_SHEET.indexOf(id);
+  if (lf >= 0 && scene.textures.exists(LEGEND_SHEET_KEY)) {
+    c.add(scene.add.image(0, 0, LEGEND_SHEET_KEY, lf).setDisplaySize(inner, inner));
+    return c;
+  }
+  const key = scene.textures.exists(gearTexKey(id)) ? gearTexKey(id) : pilotTextureKey(id);
   c.add(scene.add.image(0, 0, key).setDisplaySize(inner, inner));
   return c;
 }

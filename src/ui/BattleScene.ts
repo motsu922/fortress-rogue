@@ -16,7 +16,7 @@ import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS, TANKS, weaponLabel } from '../
 import { ENEMY_DAMAGE } from '../data/difficulty';
 import { initialStars, unitById } from '../meta/collection';
 import { save } from '../meta/store';
-import { DROP_COLOR, dropLevel, rollDrop } from '../meta/drops';
+import { DROP_COLOR, LEGEND_COLOR, dropLevel, legendChance, rollDrop } from '../meta/drops';
 import type { GearDrop } from '../meta/drops';
 import { PILOTS } from '../data/pilots';
 import { gearIcon } from './gearIcon';
@@ -1149,8 +1149,9 @@ export class BattleScene extends Phaser.Scene {
     }
     const boss = !!this.battle.defOf(t).boss;
     const c = this.config;
-    const lv = dropLevel({ difficulty: c.difficulty, story: c.story, expeditionDepth: c.expedition?.depth, event: c.event }, boss);
-    const d = rollDrop(c.seed ?? 0, t.id, c.difficulty, boss, x, y, lv);
+    const ctx = { difficulty: c.difficulty, story: c.story, expeditionDepth: c.expedition?.depth, event: c.event };
+    const lv = dropLevel(ctx, boss);
+    const d = rollDrop(c.seed ?? 0, t.id, c.difficulty, boss, x, y, lv, legendChance(ctx, boss));
     if (!d) return;
     this.drops.push(d);
     this.time.delayedCall(650, () => this.spawnPillar(d));
@@ -1179,7 +1180,7 @@ export class BattleScene extends Phaser.Scene {
     return key;
   }
   private spawnPillar(d: GearDrop) {
-    const color = DROP_COLOR[d.rarity];
+    const color = d.legend ? LEGEND_COLOR : DROP_COLOR[d.rarity];
     const tier = d.rarity === 'SSR' ? 2 : d.rarity === 'SR' ? 1 : 0;
     const key = this.beamTexture();
     const h = 420 + tier * 140;

@@ -4,7 +4,7 @@
  */
 import { Rng } from '../core/rng';
 import type { Difficulty } from '../core/types';
-import { GEAR_SLOTS, gearKindsOf } from '../data/pilots';
+import { GEAR_SLOTS, LEGEND_LIST, gearKindsOf } from '../data/pilots';
 import type { PilotId } from '../data/pilots';
 import type { Rarity } from '../data/tanks';
 import { addGear } from './collection';
@@ -25,7 +25,20 @@ export const GEAR_DROP = {
   } as Record<Difficulty, { SSR: number; SR: number }>,
   /** ボスは必ず落とし、SR 以上。SSR の割合 */
   boss: { ssr: 0.35 },
+  /** 伝説の装備（DECISIONS 316）：強い所のボスが落とす装備のうち、伝説の装備になる割合 */
+  legend: 0.12,
 };
+
+/**
+ * 伝説の装備が落ちる所か（DECISIONS 316）：ボスだけ。遠征の深度7以上・イベントの上級・ストーリー第2部。
+ * 返り値は伝説の装備になる割合（落ちない所は 0）
+ */
+export function legendChance(c: DropContext, boss: boolean): number {
+  if (!boss) return 0;
+  const part = c.story ? (STORY.find((ch) => ch.stages.some((s) => s.id === c.story!.stageId))?.part ?? 1) : 0;
+  const strong = (c.expeditionDepth ?? 0) >= 7 || (c.event?.tier ?? 0) >= 2 || part >= 2;
+  return strong ? GEAR_DROP.legend : 0;
+}
 
 /**
  * 落ちる装備のレベル（DECISIONS 308）：遊ぶ所で決まる。ボスは +1（最大 5）。
@@ -63,6 +76,8 @@ export interface GearDrop {
   rarity: Rarity;
   /** 装備レベル（1〜5） */
   lv: number;
+  /** 伝説の装備（光の柱の色を変える） */
+  legend?: boolean;
   /** 落とした敵（戦闘の中の番号）と、落ちた場所 */
   unitId: number;
   x: number;
@@ -70,7 +85,7 @@ export interface GearDrop {
 }
 
 /** 倒した敵が装備を落とすか（落とさなければ null） */
-export function rollDrop(battleSeed: number, unitId: number, difficulty: Difficulty, boss: boolean, x: number, y: number, lv: number = DROP_LV.difficulty[difficulty]): GearDrop | null {
+export function rollDrop(battleSeed: number, unitId: number, difficulty: Difficulty, boss: boolean, x: number, y: number, lv: number = DROP_LV.difficulty[difficulty], legend = 0): GearDrop | null {
   const rng = new Rng(((battleSeed >>> 0) ^ Math.imul(unitId + 1, 0x9e3779b1) ^ 0xd209) >>> 0);
   if (!boss && rng.next() >= GEAR_DROP.chance[difficulty]) return null;
   const r = rng.next();
@@ -83,6 +98,8 @@ export function rollDrop(battleSeed: number, unitId: number, difficulty: Difficu
   // 部位（武器・防具・装飾品）を同じ割合で選んでから、その部位の種類を選ぶ（DECISIONS 306）
   const kinds = gearKindsOf(GEAR_SLOTS[rng.int(0, GEAR_SLOTS.length - 1)]);
   const id = kinds[rng.int(0, kinds.length - 1)].id;
+  // 伝説の装備（強い所のボスだけ。いつも SSR。DECISIONS 316）。くじは後ろに足すので、今までの落ち方は変わらない
+  if (legend > 0 && rng.next() < legend) return { id: LEGEND_LIST[rng.int(0, LEGEND_LIST.length - 1)].id, rarity: 'SSR', lv, unitId, x, y, legend: true };
   return { id, rarity, lv, unitId, x, y };
 }
 
@@ -93,3 +110,5 @@ export function claimDrops(save: SaveData, battleSeed: number, drops: readonly G
 
 /** ドロップの光の柱の色（ディアブロ風：R 青・SR 紫・SSR 金） */
 export const DROP_COLOR: Record<Rarity, number> = { R: 0x4aa8ff, SR: 0xc070ff, SSR: 0xffb020 };
+/** 伝説の装備の光の柱（赤い金） */
+export const LEGEND_COLOR = 0xff5a30;

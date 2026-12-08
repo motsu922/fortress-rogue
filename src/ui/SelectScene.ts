@@ -22,7 +22,7 @@ import { skillStats } from './skillInfo';
 import { RED_STAR_SKILL, applyLevel, redStarSkillMult } from '../core/battle';
 import { EVO_MARK, evoName, signatureOf, evolutionPlan, evolutionText, evolvedTiers, evolveWeapon, evolvedWeapons } from '../data/evolutions';
 import { STAR_MAX, TEAM_SIZE, equipGear, equippedBy, gearById, slotEquip, materialCount, inTeam, sellGear, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
-import { baseBonus, effectLabel, effectText, gearBonuses, gearLv, gearPower, gearSlot, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainShort, mainText, mainValue, optValue, plusLabel, sellPrice } from '../meta/gear';
+import { baseBonus, baseText, uniqueInactive, effectLabel, effectText, gearBonuses, gearLv, gearPower, gearSlot, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainShort, mainText, mainValue, optValue, plusLabel, sellPrice } from '../meta/gear';
 import type { GearItem } from '../meta/gear';
 import { GEAR_MAIN } from '../data/gear';
 import type { GearKey } from '../data/gear';
@@ -1073,16 +1073,27 @@ export class SelectScene extends Phaser.Scene {
     };
     const bx0 = bb ? icon(bb.k, y + 223) : 0;
     c.add(textJP(this, rx + 26 + bx0, y + 212, bb ? effectText(bb.k, bb.v) + diff(bb.k, bb.v) : 'なし（装飾品は主効果が役目）', 17, bb ? COLORS.cyan : COLORS.dim).setName('gear-base'));
-    c.add(sectionTitle(this, rx + 16, y + 246, '主効果', 368));
     const mk = GEAR_MAIN[f.id].key;
-    const mx0 = icon(mk, y + 290);
-    const mt = textJP(this, rx + 26 + mx0, y + 278, mainText(f) + diff(mk, mainValue(f)), 18, COLORS.green);
-    if (mt.width > 250 - mx0) mt.setScale((250 - mx0) / mt.width);
-    c.add(mt);
-    // 幅の中のどこか（ゲージ）
-    const bar = this.add.graphics();
-    drawBar(bar, rx + 286, y + 284, 88, 10, f.q, RARITY_COLOR[rar]);
-    c.add(bar);
+    if (pl.legend) {
+      // 伝説の装備：固有効果（数値は固定・1人1つまで。DECISIONS 316）
+      const others = [slot.weapon, slot.armor, slot.gear].map((u) => gearById(save, u)).filter((g): g is GearItem => !!g && gearSlot(g) !== part);
+      const off = uniqueInactive(f, [...others, f]);
+      c.add(sectionTitle(this, rx + 16, y + 246, '固有効果（伝説）', 368, COLORS.yellow));
+      const mx0 = icon(mk, y + 290, off);
+      const mt = textJP(this, rx + 26 + mx0, y + 278, mainText(f) + (off ? '（無効：1人1つまで）' : ''), 18, off ? COLORS.dim : COLORS.yellow).setName('gear-unique');
+      if (mt.width > 350 - mx0) mt.setScale((350 - mx0) / mt.width);
+      c.add(mt);
+    } else {
+      c.add(sectionTitle(this, rx + 16, y + 246, '主効果', 368));
+      const mx0 = icon(mk, y + 290);
+      const mt = textJP(this, rx + 26 + mx0, y + 278, mainText(f) + diff(mk, mainValue(f)), 18, COLORS.green);
+      if (mt.width > 250 - mx0) mt.setScale((250 - mx0) / mt.width);
+      c.add(mt);
+      // 幅の中のどこか（ゲージ）
+      const bar = this.add.graphics();
+      drawBar(bar, rx + 286, y + 284, 88, 10, f.q, RARITY_COLOR[rar]);
+      c.add(bar);
+    }
     c.add(sectionTitle(this, rx + 16, y + 314, `オプション（${f.opts.length}）`, 368));
     f.opts.forEach((o, k) => {
       // 職業のシナジーは、その職業（仕組みを持つキャラ）にだけ効く。効かないキャラでは暗く「（無効）」
@@ -1101,7 +1112,7 @@ export class SelectScene extends Phaser.Scene {
     const cost = enhanceCost(f);
     c.add(sectionTitle(this, rx + 16, y + 448, `強化 +${plus}/${GEAR_ENHANCE.max}`, 220, plus > 0 ? COLORS.yellow : COLORS.text));
     if (cost) {
-      c.add(textJP(this, rx + 26, y + 482, `次：${mainText(f, plus + 1)}`, 14, COLORS.green));
+      c.add(textJP(this, rx + 26, y + 482, `次：${pl.legend ? (baseText(f, plus + 1) ?? 'オプションが伸びる') : mainText(f, plus + 1)}`, 14, COLORS.green));
       const need: [string, number, number][] = [
         ['stone', cost.stone, materialCount(save, 'stone')],
         ...(cost.gem > 0 ? [['gem', cost.gem, materialCount(save, 'gem')] as [string, number, number]] : []),

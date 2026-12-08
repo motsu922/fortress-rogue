@@ -39,11 +39,11 @@ function pounceAt(b: Battle, me: TankState, foe: TankState) {
   foe.x = me.x + 70 * me.facing;
   foe.y = me.y;
   foe.grounded = true;
-  b.apply({ type: 'selectWeapon', weaponId: 'stab' });
-  b.apply({ type: 'setAngle', angle: 25 });
-  b.apply({ type: 'setPower', power: 40 });
+  b.apply({ type: 'weapon', weaponId: 'stab' });
+  b.apply({ type: 'aim', angle: 20 });
+  b.apply({ type: 'power', power: 60 });
   b.apply({ type: 'fire' });
-  for (let i = 0; i < 400 && b.phase !== 'turnEnd' && b.phase !== 'over'; i++) b.step();
+  for (let i = 0; i < 180; i++) b.step();
 }
 function detonate(b: Battle, ownerId: number, weapon: WeaponId, x: number, y: number, tankId?: number) {
   I(b).resolveImpact({ id: 999, ownerId, weaponId: weapon, generation: 0, x, y, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: WEAPONS[weapon].warhead, alive: true },
