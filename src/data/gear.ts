@@ -50,30 +50,32 @@ export const GEAR_KEY: Record<GearKey, { label: string; unit: '%' | 'abs' | 'int
   c_cleric: { label: '回復で仲間の手番を早める', unit: 'int', sign: '+', cls: '聖職者' },
 };
 
-/** 装備ごとの主効果と、その幅（Lv1・強化前の最低〜最高） */
+/**
+ * 装備ごとの主効果と、その幅（Lv1・強化前の最低〜最高）。20種すべて別の効果（DECISIONS 312）。
+ * 幅の最高値は「Lv5・+10 まで育てきると 3部位の合計の上限（GEAR_CAP）の約8割」にそろえてある。
+ */
 export const GEAR_MAIN: Record<PilotId, { key: GearKey; min: number; max: number }> = {
-  hal: { key: 'move', min: 0.15, max: 0.35 },
-  mina: { key: 'hp', min: 0.06, max: 0.14 },
-  gou: { key: 'atk', min: 0.05, max: 0.11 },
-  sora: { key: 'guide', min: 0.6, max: 1.4 },
-  kaze: { key: 'wind', min: 0.25, max: 0.5 },
-  rei: { key: 'weak', min: 0.25, max: 0.55 },
-  kagura: { key: 'crater', min: 0.2, max: 0.5 },
-  jin: { key: 'hookCost', min: 0.35, max: 0.6 },
-  // 照準の自動補正をやめ、ヘッドショット威力に（DECISIONS 308）
-  artemis: { key: 'weak', min: 0.3, max: 0.6 },
-  crow: { key: 'hookRange', min: 0.4, max: 0.8 },
-  elena: { key: 'support', min: 0.2, max: 0.4 },
+  hal: { key: 'move', min: 0.12, max: 0.25 },
+  mina: { key: 'lowDef', min: 0.06, max: 0.12 },
+  gou: { key: 'near', min: 0.06, max: 0.12 },
+  sora: { key: 'guide', min: 0.25, max: 0.47 },
+  kaze: { key: 'wind', min: 0.11, max: 0.22 },
+  rei: { key: 'weak', min: 0.2, max: 0.38 },
+  kagura: { key: 'blast', min: 0.06, max: 0.12 },
+  jin: { key: 'hookCost', min: 0.11, max: 0.22 },
+  artemis: { key: 'boss', min: 0.06, max: 0.12 },
+  crow: { key: 'hookRange', min: 0.16, max: 0.31 },
+  elena: { key: 'support', min: 0.13, max: 0.25 },
   // 武器・防具（DECISIONS 306）
   w_sword: { key: 'atk', min: 0.06, max: 0.12 },
-  w_dagger: { key: 'spd', min: 0.05, max: 0.11 },
-  w_axe: { key: 'crater', min: 0.25, max: 0.55 },
-  w_bow: { key: 'weak', min: 0.3, max: 0.6 },
-  w_staff: { key: 'support', min: 0.2, max: 0.4 },
-  a_leather: { key: 'move', min: 0.12, max: 0.3 },
-  a_plate: { key: 'def', min: 0.05, max: 0.11 },
-  a_robe: { key: 'wind', min: 0.25, max: 0.5 },
-  a_dragon: { key: 'hp', min: 0.08, max: 0.16 },
+  w_dagger: { key: 'spd', min: 0.05, max: 0.09 },
+  w_axe: { key: 'crater', min: 0.2, max: 0.38 },
+  w_bow: { key: 'far', min: 0.12, max: 0.25 },
+  w_staff: { key: 'chainPow', min: 0.08, max: 0.16 },
+  a_leather: { key: 'healRecv', min: 0.08, max: 0.16 },
+  a_plate: { key: 'def', min: 0.06, max: 0.12 },
+  a_robe: { key: 'area', min: 0.06, max: 0.12 },
+  a_dragon: { key: 'hp', min: 0.09, max: 0.19 },
 };
 
 /** ランダムオプションの種類（主効果だけの物：予測の矢印・フックの消費は入らない） */
@@ -93,7 +95,7 @@ export const GEAR_OPT: Record<GearOptKey, { min: number; max: number; w: [number
   near: { min: 0.05, max: 0.12, w: [1, 0, 0] },
   boss: { min: 0.04, max: 0.1, w: [1, 0, 0.5] },
   status: { min: 0.05, max: 0.12, w: [1, 0, 0.5] },
-  lowAtk: { min: 0.08, max: 0.2, w: [0, 0.5, 1] },
+  lowAtk: { min: 0.06, max: 0.15, w: [0, 0.5, 1] },
   lowDef: { min: 0.05, max: 0.12, w: [0, 1, 0] },
   chainDmg: { min: 0.05, max: 0.15, w: [1, 0, 0.5] },
   chainPow: { min: 0.05, max: 0.15, w: [0, 0, 1] },
@@ -102,7 +104,7 @@ export const GEAR_OPT: Record<GearOptKey, { min: number; max: number; w: [number
   dot: { min: 0.1, max: 0.25, w: [1, 0, 0.5] },
   support: { min: 0.05, max: 0.12, w: [0, 0, 1] },
   healRecv: { min: 0.05, max: 0.15, w: [0, 1, 0] },
-  killHeal: { min: 0.03, max: 0.06, w: [0.5, 0.5, 1] },
+  killHeal: { min: 0.015, max: 0.03, w: [0.5, 0.5, 1] },
   move: { min: 0.04, max: 0.1, w: [0, 1, 0.5] },
   wind: { min: 0.05, max: 0.15, w: [0, 0.5, 1] },
   crater: { min: 0.05, max: 0.15, w: [1, 0, 0.5] },
@@ -153,7 +155,10 @@ export const GEAR_BASE: Record<GearSlot, { key: GearKey; value: number } | null>
   accessory: null,
 };
 
-/** 3部位の合計の上限（DECISIONS 308） */
+/**
+ * 3部位の合計の上限（DECISIONS 308・312）。上限のある効果は、主効果を1つ育てきって（Lv5・+10）上限の約8割、
+ * 2つ重ねると上限に届く。オプションは1つ育てきって上限の半分くらいまで。
+ */
 export const GEAR_CAP = {
   /** 攻撃力の合計 */
   atk: 0.4,
@@ -161,10 +166,20 @@ export const GEAR_CAP = {
   def: 0.4,
   /** 条件の上乗せ（ボス・状態異常・瀕死時の攻撃力・連鎖時・近距離）の合計 */
   cond: 0.4,
-  healRecv: 0.3,
-  killHeal: 0.06,
-  blast: 0.25,
-  area: 0.25,
+  hp: 0.6,
+  spd: 0.3,
+  move: 0.8,
+  guide: 1.5,
+  weak: 1.2,
+  crater: 1.2,
+  hookRange: 1.0,
+  support: 0.8,
+  far: 0.8,
+  chainPow: 0.5,
+  healRecv: 0.5,
+  killHeal: 0.08,
+  blast: 0.4,
+  area: 0.4,
   /** 受ける風の影響の軽減（0.3 倍まで） */
   wind: 0.7,
   hookCost: 0.7,

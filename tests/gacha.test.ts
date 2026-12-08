@@ -125,13 +125,13 @@ describe('gacha', () => {
 
 describe('loadout', () => {
   it('pilot modifiers stay modest and apply to the effective tank', () => {
-    const d = effectiveTankDef('storm', 'gou');
-    expect(d.firepower).toBeCloseTo(TANKS.storm.firepower * 1.08);
+    // 力の腕輪は近距離ダメージ（DECISIONS 312）
+    expect(effectiveTankDef('storm', 'gou').gearFx?.near).toBeCloseTo(0.09);
     // 操作・性能に効く効果
     expect(effectiveTankDef('phantom', 'crow').hookRangeMult).toBeCloseTo(1.6);
     expect(effectiveTankDef('phantom', 'jin').hookCostMult).toBeCloseTo((TANKS.phantom.hookCostMult ?? 1) * 0.5);
     expect(effectiveTankDef('storm', 'sora').guideMult).toBeCloseTo((TANKS.storm.guideMult ?? 1) * 2);
-    expect(effectiveTankDef('storm', 'artemis').weakPointBonus).toBeCloseTo((TANKS.storm.weakPointBonus ?? 0) + 0.45);
+    expect(effectiveTankDef('storm', 'artemis').gearFx?.boss).toBeCloseTo(0.09);
     expect(effectiveTankDef('medic', 'elena').supportMult).toBeCloseTo(1.3);
     expect(effectiveTankDef('storm', 'hal').moveRange).toBe(Math.round(TANKS.storm.moveRange * 1.25 * MOVE_RANGE_SCALE));
     for (const p of Object.values(PILOTS)) {
@@ -206,8 +206,8 @@ describe('装備の個体差（厳選）', () => {
     const { gearMods } = await import('../src/meta/gear');
     const lo = effectiveTankDef('storm', 'hal', 0, 0, gearMods({ uid: 'a', id: 'hal', lv: 1, q: 0, opts: [] }));
     const hi = effectiveTankDef('storm', 'hal', 0, 0, gearMods({ uid: 'b', id: 'hal', lv: 1, q: 1, opts: [] }));
-    expect(lo.moveRange).toBe(Math.round(TANKS.storm.moveRange * 1.15 * MOVE_RANGE_SCALE));
-    expect(hi.moveRange).toBe(Math.round(TANKS.storm.moveRange * 1.35 * MOVE_RANGE_SCALE));
+    expect(lo.moveRange).toBe(Math.round(TANKS.storm.moveRange * 1.12 * MOVE_RANGE_SCALE));
+    expect(hi.moveRange).toBe(Math.round(TANKS.storm.moveRange * 1.25 * MOVE_RANGE_SCALE));
   });
 
   it('旧データの装備はリセットされ、リーダーにはじめの装備3つが付く。装備中は売れず、外した物は売ると金貨', async () => {
