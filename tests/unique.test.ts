@@ -214,6 +214,16 @@ describe('キャラ固有スキル', () => {
     expect(foe.alive).toBe(false);
   });
 
+  it('シェイド：影走り＝向き合っていても背中から当たる扱い（DECISIONS 314）', () => {
+    const b = new Battle(setup(['shadow_assassin'], ['orc_warrior']));
+    const [me, foe] = b.tanks;
+    me.facing = 1; foe.facing = -1; // 向き合っている
+    foe.hp = Math.floor(foe.maxHp * 0.3);
+    turnOf(b, me);
+    pounceAt(b, me, foe);
+    expect(foe.alive).toBe(false);
+  });
+
   it('ルージュ：跳び掛かり（一撃）が当たった敵を吹き飛ばす（DECISIONS 287）', () => {
     const b = new Battle(setup(['hood_sword'], ['orc_warrior']));
     const [me, foe] = b.tanks;

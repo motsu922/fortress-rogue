@@ -1056,7 +1056,7 @@ export class Battle {
       if (this.dodgeByDecoy(t, o)) continue;
       // 跳び掛かり（盗賊。DECISIONS 287）：背中から当てると倍率・フック強襲の上乗せ・キャラごとの追加効果
       const pounce = !!w.leap!.once;
-      const behind = pounce && o.facing === t.facing && (o.x - t.x) * t.facing >= 0;
+      const behind = pounce && (!!def.alwaysBehind || (o.facing === t.facing && (o.x - t.x) * t.facing >= 0));
       const fx = pounce ? def.stabEffect : undefined;
       const backMult = behind ? (fx?.kind === 'backstab' ? fx.mult : def.backstab ?? w.leap!.backstab ?? 1) : 1;
       const strike = pounce && t.hookStrikeReady ? def.hookStrike ?? 1 : 1;
