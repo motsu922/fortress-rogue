@@ -29,6 +29,13 @@ export interface MailDef {
 
 export const NEWS: NewsDef[] = [
   {
+    id: 'n-shade-shadow',
+    date: '2026-12-08',
+    tag: '調整',
+    title: 'シェイドに「影走り」を追加しました',
+    body: 'シェイドの跳び掛かりは、敵がどちらを向いていても影を渡って背中から当たるようになりました（1.25倍）。そのぶん、一撃で倒せるのは HP 30% 以下の敵まで（これまでは 50% 以下で、背を向けた敵だけ）に変えています。',
+  },
+  {
     id: 'n-gear-main',
     date: '2026-12-08',
     tag: '調整',
