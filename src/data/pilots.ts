@@ -235,9 +235,9 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     slot: 'weapon',
     rarity: 'R',
     skillName: '鋭刃',
-    skillText: '攻撃力 +8%',
+    skillText: '攻撃力 +6%',
     quote: '城下の鍛冶屋が鍛えた、まっすぐな鋼の剣。',
-    mods: { firepowerMult: 1.08 },
+    mods: { firepowerMult: 1.06 },
     icon: { kind: 'sword', main: '#c8d0e0', gem: '#4d8aff' },
   },
   w_dagger: {
@@ -308,9 +308,9 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     slot: 'armor',
     rarity: 'R',
     skillName: '鉄壁',
-    skillText: '防御力 +8%（受けるダメージが減る）',
+    skillText: '防御力 +6%（受けるダメージが減る）',
     quote: '王国の騎士団に支給される鋼の鎧。重いが頼もしい。',
-    mods: { armorMult: 0.92 },
+    mods: { armorMult: 0.94 },
     icon: { kind: 'plate', main: '#b0b8c8', gem: '#ff4d4d' },
   },
   a_robe: {

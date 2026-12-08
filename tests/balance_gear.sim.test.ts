@@ -23,6 +23,7 @@ import { AiController } from '../src/ui/aiController';
  *   ・段階：R（Lv1 +0）／SR（Lv3 +5）／SSR（Lv5 +10）を3部位とも。くじで作る
  *   ・主効果20種：その1つ（Lv5 +10・幅の真ん中・オプション無し）を3人全員に
  * BALANCE_PART=tier|main で片方だけ。BALANCE_SHARD=0/4 で分けて並列に回せる。
+ * BALANCE_ONLY=none,SSR,w_sword のように、段階（none/R/SR/SSR）や装備の id で絞れる。
  */
 const TEAMS: TankId[][] = [
   ['guardian', 'vulcan', 'elf_archer'],
@@ -41,8 +42,8 @@ function maxed(id: TankId, team: number, name: string, gear?: GearItem[]): UnitS
   };
 }
 
-/** 勝ったチーム（0/1、引き分けは -1） */
-function play(units: UnitSetup[], seed: number, stageId: string): number {
+/** 勝ったチーム（0/1、引き分けは -1）と、終わったときの各チームの残りHPの割合（3人の平均） */
+function play(units: UnitSetup[], seed: number, stageId: string): { win: number; hp: [number, number] } {
   const b = new Battle({ seed, stageId, mode: 'vsAi', units, atb: true });
   const ai = new AiController(b);
   let turns = 0;
@@ -58,12 +59,17 @@ function play(units: UnitSetup[], seed: number, stageId: string): number {
     b.step();
   }
   const alive = new Set(b.tanks.filter((t) => t.alive).map((t) => t.team));
-  return b.phase === 'over' && alive.size === 1 ? [...alive][0] : -1;
+  const hp = [0, 1].map((tm) => b.tanks.filter((t) => t.team === tm).reduce((a, t) => a + (t.alive ? Math.max(0, t.hp) / t.maxHp : 0), 0) / 3) as [number, number];
+  return { win: b.phase === 'over' && alive.size === 1 ? [...alive][0] : -1, hp };
 }
 
-/** gearOf(unitIndex, game) が返す装備を、各試合で片方のチームに付けたときの装備側の勝率 */
-function measure(N: number, gearOf: (i: number, game: number) => GearItem[]): number {
+/**
+ * gearOf(unitIndex, game) が返す装備を、各試合で片方のチームに付けたときの装備側の勝率と、
+ * 残りHPの差（装備側 − 相手。−100〜+100。勝ち負けより細かく差が出る）
+ */
+function measure(N: number, gearOf: (i: number, game: number) => GearItem[]): { rate: number; margin: number } {
   let pts = 0;
+  let margin = 0;
   let games = 0;
   for (const [ti, trio] of TEAMS.entries()) {
     for (let s = 0; s < N; s++) {
@@ -73,12 +79,13 @@ function measure(N: number, gearOf: (i: number, game: number) => GearItem[]): nu
       for (const team of [0, 1]) {
         trio.forEach((id, i) => units.push(maxed(id, team, `T${team}${i}`, team === geared ? gearOf(i, game) : undefined)));
       }
-      const w = play(units, 9100 + game, STAGES[(ti + s) % STAGES.length]);
-      pts += w === geared ? 1 : w === -1 ? 0.5 : 0;
+      const r = play(units, 9100 + game, STAGES[(ti + s) % STAGES.length]);
+      pts += r.win === geared ? 1 : r.win === -1 ? 0.5 : 0;
+      margin += r.hp[geared] - r.hp[1 - geared];
       games++;
     }
   }
-  return pts / games;
+  return { rate: pts / games, margin: margin / games };
 }
 
 function tierSet(rarity: Rarity, lv: number, plus: number) {
@@ -104,23 +111,23 @@ run('gear balance', () => {
     };
     const only = process.env.BALANCE_ONLY?.split(',');
     const [shard, shards] = (process.env.BALANCE_SHARD ?? '0/1').split('/').map(Number);
-    const jobs: [string, (i: number, game: number) => GearItem[]][] = [];
+    const jobs: [string, string, (i: number, game: number) => GearItem[]][] = [];
     if (part !== 'main') {
-      jobs.push(['装備なし同士      ', () => []]);
-      jobs.push(['R   Lv1 +0  3部位 ', tierSet('R', 1, 0)]);
-      jobs.push(['SR  Lv3 +5  3部位 ', tierSet('SR', 3, 5)]);
-      jobs.push(['SSR Lv5 +10 3部位 ', tierSet('SSR', GEAR_MAX_LV, 10)]);
+      jobs.push(['none', '装備なし同士      ', () => []]);
+      jobs.push(['R', 'R   Lv1 +0  3部位 ', tierSet('R', 1, 0)]);
+      jobs.push(['SR', 'SR  Lv3 +5  3部位 ', tierSet('SR', 3, 5)]);
+      jobs.push(['SSR', 'SSR Lv5 +10 3部位 ', tierSet('SSR', GEAR_MAX_LV, 10)]);
     }
     if (part !== 'tier') {
       for (const p of PILOT_LIST) {
-        if (only && !only.includes(p.id)) continue;
         const item: GearItem = { uid: 'm', id: p.id as PilotId, lv: GEAR_MAX_LV, q: 0.5, opts: [], plus: 10 };
-        jobs.push([`主効果 ${p.id.padEnd(10)} ${GEAR_MAIN[p.id as PilotId].key.padEnd(10)}`, () => [item]]);
+        jobs.push([p.id, `主効果 ${p.id.padEnd(10)} ${GEAR_MAIN[p.id as PilotId].key.padEnd(10)}`, () => [item]]);
       }
     }
-    jobs.forEach(([label, fn], j) => {
+    jobs.filter(([key]) => !only || only.includes(key)).forEach(([, label, fn], j) => {
       if (j % shards !== shard) return;
-      log(`${label} ${(measure(N, fn) * 100).toFixed(0).padStart(3)}%`);
+      const r = measure(N, fn);
+      log(`${label} 勝率 ${(r.rate * 100).toFixed(0).padStart(3)}%  残りHP差 ${(r.margin * 100).toFixed(0).padStart(4)}`);
     });
     if (process.env.BALANCE_OUT) writeFileSync(process.env.BALANCE_OUT, '\n' + lines.join('\n'));
   }, 7_200_000);

@@ -75,8 +75,8 @@ describe('装備の個体（レベル・オプション・強さの点数）', (
     expect(m.fx!.blast).toBeCloseTo(GEAR_CAP.blast);
     const a: GearItem = { uid: '1', id: 'w_sword', lv: 1, q: 1, opts: [] };
     const b: GearItem = { uid: '2', id: 'hal', lv: 1, q: 1, opts: [{ k: 'atk', q: 1 }] };
-    // 剣（基礎 3% ＋ 主効果 12%）＋ ブーツのオプションの攻撃力（5%）＝ 20%（掛け算ではない）
-    expect(gearSetMods([a, b])!.firepowerMult).toBeCloseTo(1.2);
+    // 剣（基礎 3% ＋ 主効果 9%）＋ ブーツのオプションの攻撃力（5%）＝ 17%（掛け算ではない）
+    expect(gearSetMods([a, b])!.firepowerMult).toBeCloseTo(1.17);
   });
 
   it('主効果は20種すべて別の効果（DECISIONS 312）', () => {
@@ -84,14 +84,16 @@ describe('装備の個体（レベル・オプション・強さの点数）', (
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it('上限のある効果は、主効果1つを育てきっても上限を超えない（約8割）・オプションは半分くらいまで（DECISIONS 312）', () => {
+  it('上限のある効果は、主効果1つを育てきっても上限を超えない（約8割）・オプションは半分くらいまで（DECISIONS 312・313）', () => {
     const cap = GEAR_CAP as Record<string, number>;
     const full = 1.6 * 1.6; // Lv5・+10
     for (const m of Object.values(GEAR_MAIN)) {
       const c = m.key === 'lowDef' ? cap.def : ['boss', 'near', 'status', 'lowAtk', 'chainDmg'].includes(m.key) ? cap.cond : cap[m.key];
       expect(c, m.key).toBeDefined();
-      expect(m.max * full, m.key).toBeLessThanOrEqual(c * 0.85);
-      expect(m.max * full, m.key).toBeGreaterThanOrEqual(c * 0.7);
+      // 攻撃力・防御力は部位の基礎性能（3%）も同じ効果なので込みで数える（DECISIONS 313）
+      const v = m.max * full + (m.key === 'atk' || m.key === 'def' ? 0.03 * full : 0);
+      expect(v, m.key).toBeLessThanOrEqual(c * 0.85);
+      expect(v, m.key).toBeGreaterThanOrEqual(c * 0.7);
     }
     for (const [k, o] of Object.entries(GEAR_OPT)) {
       const c = k === 'lowDef' ? cap.def : ['boss', 'near', 'status', 'lowAtk', 'chainDmg'].includes(k) ? cap.cond : cap[k];
