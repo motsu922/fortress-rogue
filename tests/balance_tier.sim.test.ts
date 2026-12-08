@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { appendFileSync, writeFileSync } from 'node:fs';
 import { describe, it } from 'vitest';
 import { Battle } from '../src/core/battle';
 import type { UnitSetup } from '../src/core/types';
@@ -162,6 +162,8 @@ run('tier (fully raised)', () => {
         tierScore(wins / n, wins ? hpw / wins : 0, wins ? winTurns / wins : 0).toFixed(1)].join('\t');
       lines.push(line);
       console.log(line);
+      // 1人ずつ書き足す（長い測定が途中で止まっても、そこまでの結果が残る）
+      if (process.env.BALANCE_OUT) appendFileSync(process.env.BALANCE_OUT + '.partial', line + '\n');
       // わざごと：id わざ 使った回数(1戦あたり) 1回の与ダメ 1回の状態異常 1回の回復 本人の与ダメに占める割合
       for (const [k, v] of Object.entries(sk)) {
         const u = Math.max(1, v.uses);
