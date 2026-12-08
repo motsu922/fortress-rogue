@@ -262,7 +262,7 @@ export class BattleScene extends Phaser.Scene {
     const setup: BattleSetup = { seed, stageId, mode: cfg.mode, units, stageScale, realtime, atb };
     this.battle = new Battle(setup);
     this.ai = new AiController(this.battle);
-    this.ai.thinkBudgetMs = 6; // 考えるのを数フレームに分けて、画面を止めない（DECISIONS 322）
+    this.ai.thinkBudgetMs = 8; // 考えるのを数フレームに分けて、画面を止めない（DECISIONS 322。毎フレーム update で合わせる）
     this.rtAi = new RealtimeAi(this.battle);
     const stage = getStage(stageId);
     services.bg?.setTheme(stage.theme);
@@ -1280,6 +1280,8 @@ export class BattleScene extends Phaser.Scene {
     this.lastWall = t0;
     const realDt = (deltaMs / 1000) * SIM_SPEED;
     this.perf.fps = this.perf.fps * 0.9 + (1000 / Math.max(1, deltaMs)) * 0.1;
+    // AI が1フレームに考える時間：コマの間隔の半分（8〜40ms）。遅い端末でも考え終わるまでが長くなりすぎない（DECISIONS 322）
+    this.ai.thinkBudgetMs = Math.max(8, Math.min(40, deltaMs * 0.5));
     if (this.hitStop > 0) {
       this.hitStop -= deltaMs;
     } else {
