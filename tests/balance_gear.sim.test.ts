@@ -22,7 +22,7 @@ import { AiController } from '../src/ui/aiController';
  * 育て切った同じ3人どうしの鏡合わせの対戦で、片方（交互）だけに装備を付ける。装備側の勝率が 50% からどれだけ動くかを見る。
  *   ・段階：R（Lv1 +0）／SR（Lv3 +5）／SSR（Lv5 +10）を3部位とも。くじで作る
  *   ・主効果20種：その1つ（Lv5 +10・幅の真ん中・オプション無し）を3人全員に
- * BALANCE_PART=tier|main で片方だけ。
+ * BALANCE_PART=tier|main で片方だけ。BALANCE_SHARD=0/4 で分けて並列に回せる。
  */
 const TEAMS: TankId[][] = [
   ['guardian', 'vulcan', 'elf_archer'],
@@ -102,21 +102,26 @@ run('gear balance', () => {
       lines.push(s);
       console.log(s);
     };
+    const only = process.env.BALANCE_ONLY?.split(',');
+    const [shard, shards] = (process.env.BALANCE_SHARD ?? '0/1').split('/').map(Number);
+    const jobs: [string, (i: number, game: number) => GearItem[]][] = [];
     if (part !== 'main') {
-      log(`装備なし同士       ${(measure(N, () => []) * 100).toFixed(0).padStart(3)}%`);
-      log(`R   Lv1 +0  3部位  ${(measure(N, tierSet('R', 1, 0)) * 100).toFixed(0).padStart(3)}%`);
-      log(`SR  Lv3 +5  3部位  ${(measure(N, tierSet('SR', 3, 5)) * 100).toFixed(0).padStart(3)}%`);
-      log(`SSR Lv5 +10 3部位  ${(measure(N, tierSet('SSR', GEAR_MAX_LV, 10)) * 100).toFixed(0).padStart(3)}%`);
+      jobs.push(['装備なし同士      ', () => []]);
+      jobs.push(['R   Lv1 +0  3部位 ', tierSet('R', 1, 0)]);
+      jobs.push(['SR  Lv3 +5  3部位 ', tierSet('SR', 3, 5)]);
+      jobs.push(['SSR Lv5 +10 3部位 ', tierSet('SSR', GEAR_MAX_LV, 10)]);
     }
     if (part !== 'tier') {
-      const only = process.env.BALANCE_ONLY?.split(',');
       for (const p of PILOT_LIST) {
         if (only && !only.includes(p.id)) continue;
         const item: GearItem = { uid: 'm', id: p.id as PilotId, lv: GEAR_MAX_LV, q: 0.5, opts: [], plus: 10 };
-        const r = measure(N, () => [item]);
-        log(`主効果 ${p.id.padEnd(10)} ${GEAR_MAIN[p.id as PilotId].key.padEnd(10)} ${(r * 100).toFixed(0).padStart(3)}%`);
+        jobs.push([`主効果 ${p.id.padEnd(10)} ${GEAR_MAIN[p.id as PilotId].key.padEnd(10)}`, () => [item]]);
       }
     }
+    jobs.forEach(([label, fn], j) => {
+      if (j % shards !== shard) return;
+      log(`${label} ${(measure(N, fn) * 100).toFixed(0).padStart(3)}%`);
+    });
     if (process.env.BALANCE_OUT) writeFileSync(process.env.BALANCE_OUT, '\n' + lines.join('\n'));
   }, 7_200_000);
 });
