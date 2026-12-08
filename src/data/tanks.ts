@@ -1013,7 +1013,7 @@ const LIMITED: TankDef[] = [
     maxHp: 1000, firepower: 0.92, weapons: ['bullet', 'triple_shot', 'flash_bomb'], weaponNames: { bullet: '早撃ち', triple_shot: '連射', flash_bomb: '目くらまし' } }),
   limited('phantom_mirage', { id: 'magic_marksman', rarity: 'SSR', name: 'ザミエル', epithet: '魔弾の射手', nameEn: 'SAMIEL', role: '跳弾・狙撃',
     description: '跳ね返る魔弾を操る謎の射手。物陰に逃げ場はない。狙いは自然と敵へ吸い寄せられる。',
-    maxHp: 1250, firepower: 1.6, weapons: ['hex_bullet', 'ricochet', 'rail'], aimAssistDeg: 3,
+    maxHp: 1250, firepower: 1.75, delayMult: 0.8, weapons: ['hex_bullet', 'ricochet', 'rail'], aimAssistDeg: 3,
     trait: { name: '鷹の目', text: '照準の自動補正 ±3°・銃弾は真っ直ぐ飛び、風を受けない・素早さが高い' },
     weaponNames: { hex_bullet: '呪いの魔弾', ricochet: '跳弾', rail: '魔弾の狙撃' } }),
   limited('phantom_mirage', { id: 'cannon_princess', rarity: 'SSR', name: 'カノン', epithet: '砲術姫', nameEn: 'CANON', role: '大砲・重装',
