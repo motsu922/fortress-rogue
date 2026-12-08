@@ -35,7 +35,7 @@ import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { menuBg } from './menuBg';
 import { services } from './services';
 import type { AllyControl, BattleConfig, EnemyFormation } from './services';
-import { gearIcon, optIcon } from './gearIcon';
+import { gearIcon, optIcon, uiGearIcon, UI_GEAR, UI_GEAR_SHEET_KEY } from './gearIcon';
 import { teamSynergy } from '../meta/synergy';
 import { hasPortrait } from '../data/portraits';
 import { portraitInBox, showPortraitFull } from './portrait';
@@ -1009,10 +1009,19 @@ export class SelectScene extends Phaser.Scene {
       // 今付けている物と比べた強さ（▲上・▼下）
       if (worn && worn.uid !== gi.uid) {
         const d = Math.round(gearScore(gi) - gearScore(worn));
-        if (d !== 0) c.add(textJP(this, cx + cw - 8, cy + ch - 28, d > 0 ? `▲${d}` : `▼${-d}`, 15, d > 0 ? COLORS.green : COLORS.red).setOrigin(1, 0));
+        if (d !== 0) {
+          // 記号の絵（▲▼）があれば数の左に置く。無ければ文字の ▲▼（DECISIONS 310）
+          const ic = uiGearIcon(this, 0, cy + ch - 18, d > 0 ? 'up' : 'down', 16);
+          const t = textJP(this, cx + cw - 8, cy + ch - 28, ic ? `${Math.abs(d)}` : d > 0 ? `▲${d}` : `▼${-d}`, 15, d > 0 ? COLORS.green : COLORS.red).setOrigin(1, 0);
+          if (ic) c.add(ic.setX(cx + cw - 8 - t.width - 10));
+          c.add(t);
+        }
       }
       if (usedBy >= 0) c.add(textJP(this, cx + cw - 10, cy + 48, usedBy === 0 ? 'リーダー' : `仲間${usedBy}`, 13, COLORS.cyan).setOrigin(1, 0));
-      if (gi.lock) c.add(textJP(this, cx + cw - 10, cy + 68, 'ロック', 12, COLORS.yellow).setOrigin(1, 0));
+      if (gi.lock) {
+        const li = uiGearIcon(this, cx + cw - 20, cy + 80, 'lock', 22);
+        c.add(li ? li.setName('gear-card-lock') : textJP(this, cx + cw - 10, cy + 68, 'ロック', 12, COLORS.yellow).setOrigin(1, 0));
+      }
       const zone = this.add.zone(cx + cw / 2, cy + ch / 2, cw, ch).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => {
         audio.select();
@@ -1144,6 +1153,8 @@ export class SelectScene extends Phaser.Scene {
       w: 180,
       h: 42,
       label: `売る +${sellPrice(f)}金`,
+      icon: UI_GEAR_SHEET_KEY,
+      iconFrame: UI_GEAR.sell,
       sub: enhanceRefund(f).stone > 0 ? `強化石${enhanceRefund(f).stone}個も戻る` : undefined,
       size: 18,
       accent: COLORS.magenta,
@@ -1163,6 +1174,8 @@ export class SelectScene extends Phaser.Scene {
         w: 168,
         h: 42,
         label: f.lock ? 'ロック解除' : 'ロック',
+        icon: UI_GEAR_SHEET_KEY,
+        iconFrame: f.lock ? UI_GEAR.unlock : UI_GEAR.lock,
         size: 18,
         accent: COLORS.yellow,
         onPress: () => {

@@ -23,6 +23,16 @@ export const OPT_SHEET: readonly GearKey[] = [
   'c_guard', 'c_archer', 'c_mage', 'c_alch', 'c_gun', 'c_thief', 'c_cleric',
 ];
 const OPT_SHEET_KEY = 'opt_sheet';
+/**
+ * 装備の画面の記号。1枚の絵 public/sprites/icons/ui_gear_sheet.png に 64×64 で横5つずつ、この順（DECISIONS 310）
+ */
+export const UI_GEAR_SHEET_KEY = 'ui_gear_sheet';
+export const UI_GEAR = { lock: 0, unlock: 1, filter: 2, sort: 3, up: 4, down: 5, enhance: 6, sell: 7, look: 8, level: 9 } as const;
+/** 記号を size×size で置く。絵が無ければ null */
+export function uiGearIcon(scene: Phaser.Scene, x: number, y: number, k: keyof typeof UI_GEAR, size: number): Phaser.GameObjects.Image | null {
+  if (!scene.textures.exists(UI_GEAR_SHEET_KEY)) return null;
+  return scene.add.image(x, y, UI_GEAR_SHEET_KEY, UI_GEAR[k]).setDisplaySize(size, size);
+}
 export const gearTexKey = (id: string) => `gear_${id}`;
 export const frameTexKey = (r: Rarity) => `frame_${r.toLowerCase()}`;
 
@@ -30,6 +40,7 @@ export const frameTexKey = (r: Rarity) => `frame_${r.toLowerCase()}`;
 export function loadGearImages(scene: Phaser.Scene) {
   // 絵の無い装備はコードのドット絵（絵が届いたら GEAR_ART に足す。DECISIONS 306・309）
   for (const p of PILOT_LIST) if (GEAR_ART.has(p.id)) scene.load.image(gearTexKey(p.id), `sprites/gear/gear_${p.id}.png`);
+  scene.load.spritesheet(UI_GEAR_SHEET_KEY, 'sprites/icons/ui_gear_sheet.png', { frameWidth: 64, frameHeight: 64 });
   scene.load.spritesheet(OPT_SHEET_KEY, 'sprites/icons/opt_sheet.png', { frameWidth: 64, frameHeight: 64 });
   for (const r of ['r', 'sr', 'ssr']) scene.load.image(`frame_${r}`, `sprites/gear/frame_${r}.png`);
 }

@@ -271,4 +271,4 @@ Fully transparent background. No frame, no circle, no badge, no text, no letters
 
 届いた絵はこちらで切り分け、使える物から順にゲームに入れる。まだ使わない予備は `art/source/` に保管しておく。
 
-**状況（2026-12-08）**：A・B・C・D・E・F・G・H は届いて取り込み済み（A・B・F・G・H はゲームで使用、C・D・E は `art/source/gear_icons/spare/`。DECISIONS 309）。残りは I・J。
+**状況（2026-12-08）**：全シート（A〜J）が届いて取り込み済み。ゲームで使用：A・B・F・G・H・J（J は一部）。保管：C・D・E・I（`art/source/gear_icons/spare/`）。DECISIONS 309・310。

@@ -135,6 +135,8 @@ export interface ButtonOptions {
   silent?: boolean;
   /** アイコン（テクスチャキー）。幅のあるボタンは左にアイコン・右に文字、細いボタンは上にアイコン・下に小さな文字 */
   icon?: string;
+  /** icon が絵を並べた1枚（spritesheet）のとき、使うコマの番号 */
+  iconFrame?: number;
   /** 板（背景の枠）を描かない：アイコンと文字だけ（選んでいる・押している間は後ろに淡い光） */
   bare?: boolean;
   /** 枠なしのとき、触っていない間の濃さ（既定 0.5。戦場に重ならない所に置くボタンは 1） */
@@ -176,7 +178,7 @@ export class NeonButton extends Phaser.GameObjects.Container {
     if (icon && opts.bare) {
       // 枠なし：大きなアイコン＋下に縁取りした名前
       const s = Math.min(opts.w - 8, opts.h - 26);
-      this.iconImg = scene.add.image(0, -11, icon).setDisplaySize(s, s);
+      this.iconImg = scene.add.image(0, -11, icon, opts.iconFrame).setDisplaySize(s, s);
       this.add(this.iconImg);
       this.label = mk(scene, 0, opts.h / 2 - 11, opts.label, Math.min(size, 15), COLORS.text).setOrigin(0.5).setStroke('#1a0e06', 4);
       if (this.label.width > opts.w) this.label.setScale(opts.w / this.label.width);
@@ -184,7 +186,7 @@ export class NeonButton extends Phaser.GameObjects.Container {
     } else if (icon && opts.w < 150) {
       // 細いボタン：上にアイコン、下に小さな名前
       const s = opts.h - 30;
-      this.iconImg = scene.add.image(0, -12, icon).setDisplaySize(s, s);
+      this.iconImg = scene.add.image(0, -12, icon, opts.iconFrame).setDisplaySize(s, s);
       this.add(this.iconImg);
       this.label = mk(scene, 0, opts.h / 2 - 15, opts.label, Math.min(size, 15), COLORS.text).setOrigin(0.5);
       this.add(this.label);
@@ -192,7 +194,7 @@ export class NeonButton extends Phaser.GameObjects.Container {
       // 幅のあるボタン：左にアイコン、右に名前と小見出し
       const s = opts.h - 14;
       const ix = -opts.w / 2 + 8 + s / 2;
-      this.iconImg = scene.add.image(ix, 0, icon).setDisplaySize(s, s);
+      this.iconImg = scene.add.image(ix, 0, icon, opts.iconFrame).setDisplaySize(s, s);
       this.add(this.iconImg);
       const tx = (ix + s / 2 + opts.w / 2) / 2;
       const room = opts.w / 2 - (ix + s / 2) - 6;
