@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { TANKS } from '../src/data/tanks';
 import { GACHA } from '../src/data/gacha';
+import { mainValue } from '../src/meta/gear';
 
 /** ゲーム内の論理座標(1280x720)を画面座標に変換してクリック */
 async function tapLogical(page: Page, x: number, y: number) {
@@ -249,7 +250,9 @@ test('編成：入手済みの職業と装備で出陣でき、補正が戦闘�
   // 装備の基礎ステータス（素早さ）がつけば待ち時間が短くなる。遅くはならない（DECISIONS 258）。
   // 基準は盗賊のデータの値（バランス調整で変わるので、数字を書き写さない）
   expect(info.delayMult).toBeLessThanOrEqual(TANKS.phantom.delayMult + 1e-9);
-  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.defOf((window as unknown as { __battleScene: any }).__battleScene.battle.tanks.filter((t: any) => t.team === 0)[1]).hookRangeMult)).toBeCloseTo(1.6);
+  // 影渡りの外套の主効果（フックの距離）がそのまま乗る。数値は装備の表から計算する（DECISIONS 312）
+  const crowGear = s.gear.find((g: any) => g.uid === s.team[1].gear);
+  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.defOf((window as unknown as { __battleScene: any }).__battleScene.battle.tanks.filter((t: any) => t.team === 0)[1]).hookRangeMult)).toBeCloseTo(1 + mainValue(crowGear));
   expect(info.width).toBe(1200); // チーム戦は標準の幅（3体以下はさらに狭い。DECISIONS 240）
 });
 
