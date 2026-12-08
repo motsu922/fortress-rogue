@@ -156,7 +156,9 @@ async function ownEverything(page: Page, coins = 1500) {
   await page.addInitScript((coins) => {
     const tanks = Object.fromEntries(['guardian', 'storm', 'vulcan', 'vulcan_titan', 'phantom_mirage', 'phantom', 'medic', 'commander'].map((k) => [k, 1]));
     const pilots = Object.fromEntries(['hal', 'mina', 'gou', 'sora', 'rei', 'kagura', 'jin', 'artemis', 'crow', 'elena'].map((k) => [k, 1]));
-    localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({ version: 1, coins, tanks, pilots, pity: { pilot: 0, tank: 0 }, selectedTank: 'storm', selectedPilot: 'hal', totalPulls: 0, battlesWon: 0 }));
+    // 装備は新しい形（DECISIONS 308。gearRule 2 が無いとリセットされる）
+    const gear = Object.keys(pilots).map((id, i) => ({ uid: `g${i + 1}`, id, lv: 1, q: 0.5, opts: [] }));
+    localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({ version: 1, coins, tanks, pilots, gear, gearRule: 2, team: [{ tank: 'storm', pilot: 'hal', gear: 'g1' }], pity: { pilot: 0, tank: 0 }, selectedTank: 'storm', selectedPilot: 'hal', totalPulls: 0, battlesWon: 0 }));
   }, coins);
 }
 
