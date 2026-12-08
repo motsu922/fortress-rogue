@@ -58,7 +58,7 @@ describe('装備品の強化', () => {
     expect(enhanceGear(s, g.uid)).toBeNull();
     expect(enhanceCost(g)).toBeNull();
     expect(mainValue(g)).toBeCloseTo(base * 1.6, 6);
-    expect(gearMods(g).hpMult! - 1).toBeCloseTo((baseMods.hpMult! - 1) * 1.4, 6);
+    expect(gearMods(g).hpMult! - 1).toBeCloseTo((baseMods.hpMult! - 1) * 1.6, 6); // オプションも +10 で 1.6 倍（DECISIONS 325）
     const spent = enhanceSpent(10);
     expect(materialCount(s, 'stone')).toBe(100 - spent.stone);
     expect(materialCount(s, 'gem')).toBe(100 - spent.gem);
