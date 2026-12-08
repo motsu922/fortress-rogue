@@ -42,7 +42,7 @@ import { Material } from '../terrain/terrain';
 import { AiController } from './aiController';
 import { services, uiOffset } from './services';
 import type { BattleConfig } from './services';
-import { battleModeNow, saveSettings, settings } from './settings';
+import { battleModeNow, powerSaveOn, saveSettings, settings } from './settings';
 import { ATB } from '../data/atb';
 import { ATB_GROOVE, hasUi, uiKey } from './uiArt';
 
@@ -288,7 +288,8 @@ export class BattleScene extends Phaser.Scene {
     const a = this.battle.active!;
     this.camPoint.set(a.x, a.y - 30);
     this.centerCamera();
-    if (settings.quality === 'high') {
+    // 画面全体の発光（ブルーム）は重いので、省電力では切る（DECISIONS 321）
+    if (settings.quality === 'high' && !powerSaveOn()) {
       try {
         Phaser.Actions.AddEffectBloom(cam, { threshold: 0.72, blurRadius: 2, blurSteps: 3, blurQuality: 1, blendAmount: 0.55 });
       } catch {

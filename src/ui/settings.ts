@@ -19,6 +19,8 @@ export interface Settings {
   battleModeChosen?: boolean;
   /** 振動（iPhone アプリでは触覚フィードバック） */
   haptics: boolean;
+  /** 省電力：スマホの発熱を抑える（メニューは30コマ・背景の描き直しを間引く・画面全体の発光を切る。DECISIONS 321） */
+  powerSave?: boolean;
 }
 
 const KEY = 'fortress-rogue.settings.v1';
@@ -62,4 +64,15 @@ export function battleModeNow(): 'realtime' | 'turn' | 'atb' {
 /** いまの戦闘の進み方がリアルタイムか。説明文の読み替えに使う（セミリアルタイムは手番の数え方なのでターン制の文） */
 export function isRealtimeMode(): boolean {
   return battleModeNow() === 'realtime';
+}
+
+/** スマホ・タブレット（指で触る端末）か */
+export function isMobileDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || ((navigator.maxTouchPoints ?? 0) > 1 && /Macintosh/.test(navigator.userAgent));
+}
+
+/** 省電力が効いているか（自分で選んでいなければ、スマホでは ON） */
+export function powerSaveOn(): boolean {
+  return settings.powerSave ?? isMobileDevice();
 }

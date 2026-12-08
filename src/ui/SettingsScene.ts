@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { resetSave } from '../meta/store';
 import { services } from './services';
-import { saveSettings, settings } from './settings';
+import { powerSaveOn, saveSettings, settings } from './settings';
 import { COLORS, NeonButton, headerBar, panel, textJP, fadeIn } from './widgets';
 import { walletBar } from './currency';
 import { menuDock } from './menuDock';
@@ -41,6 +41,7 @@ export class SettingsScene extends Phaser.Scene {
         settings.quality = settings.quality === 'high' ? 'low' : 'high';
         services.bg?.setQuality(settings.quality);
       }],
+      ['省電力（スマホ向け）', () => (powerSaveOn() ? 'ON（発熱をおさえる）' : 'OFF'), () => (settings.powerSave = !powerSaveOn())],
       ['効果音', () => (settings.sfx ? 'ON' : 'OFF'), () => (settings.sfx = !settings.sfx)],
       ['BGM', () => (settings.bgm ? 'ON' : 'OFF'), () => (settings.bgm = !settings.bgm)],
       ['画面振動', () => (settings.shake ? 'ON' : 'OFF'), () => (settings.shake = !settings.shake)],
@@ -51,7 +52,7 @@ export class SettingsScene extends Phaser.Scene {
       ['性能表示（FPS）', () => (settings.showFps ? 'ON' : 'OFF'), () => (settings.showFps = !settings.showFps)],
     ];
     rows.forEach(([label, value, toggle], i) => {
-      const y = 124 + i * 62;
+      const y = 120 + i * 56;
       textJP(this, 360, y, label, 24, COLORS.text).setOrigin(0, 0.5);
       const b = new NeonButton(this, 800, y, {
         w: 300,

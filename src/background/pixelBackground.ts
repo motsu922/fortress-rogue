@@ -546,6 +546,8 @@ export interface Backdrop {
   flash(strength: number): void;
   setTheme(id: BackgroundThemeId): void;
   start(): void;
+  /** 1秒に描く回数の上限（0 = 画面の速さのまま。省電力。DECISIONS 321） */
+  setMaxFps?(fps: number): void;
 }
 
 export class PixelBackground implements Backdrop {
@@ -561,6 +563,8 @@ export class PixelBackground implements Backdrop {
   private running = false;
   private pw = 640;
   lastRenderMs = 0;
+  private minInterval = 0;
+  private lastDraw = 0;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!;
@@ -579,6 +583,10 @@ export class PixelBackground implements Backdrop {
 
   setQuality(_q: 'high' | 'low') {
     /* ドット絵背景は常に同じ品質 */
+  }
+
+  setMaxFps(fps: number) {
+    this.minInterval = fps > 0 ? 1000 / fps : 0;
   }
 
   setView(nx: number, ny: number, zoom: number) {
@@ -616,6 +624,10 @@ export class PixelBackground implements Backdrop {
     const loop = () => {
       if (!this.running) return;
       requestAnimationFrame(loop);
+      const now = performance.now();
+      // 省電力：上限より早ければ描かない（少しの揺れで飛ばしすぎないよう 3ms の余裕）
+      if (this.minInterval && now - this.lastDraw < this.minInterval - 3) return;
+      this.lastDraw = now;
       this.frame();
     };
     requestAnimationFrame(loop);

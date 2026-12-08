@@ -1,4 +1,5 @@
 import { ExpeditionScene } from './ui/ExpeditionScene';
+import { installPowerSave } from './ui/power';
 import { StoryScene } from './ui/StoryScene';
 import { ArenaScene } from './ui/ArenaScene';
 import { ShopScene } from './ui/ShopScene';
@@ -69,5 +70,6 @@ export async function startGame(): Promise<void> {
   });
   game.scale.on(Phaser.Scale.Events.RESIZE, () => game.scene.getScenes(true).forEach(fit));
   installLifecycle();
+  installPowerSave(game);
 }
 
