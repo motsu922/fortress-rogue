@@ -1,0 +1,44 @@
+# 群れの雑魚：画像生成プロンプト（そのまま貼り付け用）
+
+ストーリーの群れに、ステージごとに違う雑魚を出すようにしました（DECISIONS 341）。新しい雑魚のうち**絵が要るのは狼だけ**です（ハーピーは今の絵をそのまま使います）。下の枠の中の文を**丸ごとコピーして貼るだけ**で使えます。
+
+| 雑魚 | ID | 大きさ（仲間＝150） | 特徴 | 今の仮の絵 |
+| --- | --- | --- | --- | --- |
+| 灰色狼 | `wolf` | 横 120・高さ 80 くらい（四つ足） | とても速く走って、小刻みに噛みつく | ゴブリン盾兵を灰色にしたもの |
+
+## 毎回添付する参照画像（2枚）
+
+`art/source/goblin_archer_v4.png`（ゴブリン弓兵）と `art/source/orc_warrior_v4.png`（オーク戦士）。今の敵と同じ絵柄・線・塗り・6行の並びの基準です。
+
+## シートの並び
+
+| 行 | 動き | コマ |
+| --- | --- | --- |
+| 1 | 待機（呼吸・うなる） | 4 |
+| 2 | 走る | 6 |
+| 3 | 噛みつき | 7 |
+| 4 | 遠吠え | 7 |
+| 5 | 被弾 | 3 |
+| 6 | 倒れる | 5 |
+
+うまくいかないときに足す1行は `docs/ART_PROMPTS_ENEMIES.md` の表と同じです。
+
+---
+
+## 灰色狼 → `wolf`
+
+```
+16-bit pixel art sprite sheet for a 2D fantasy game, exactly the same art style, outline and shading as the attached reference images (enemy monsters).
+Enemy monster, a four-legged animal about 80 pixels tall at the head and about 120 pixels long, slightly more realistic than the chibi heroes, dark purple-black 1-pixel outline, light from the upper left, 2-3 shading tones.
+Monster: a lean, hungry grey wolf with shaggy dark grey and ash-white fur, a darker stripe along the back, glowing yellow eyes, bared white fangs, a torn ear, a scar across the muzzle, a bushy tail, and a frayed red rag tied around its neck as a pack mark.
+Side view, facing LEFT. Fully transparent background. No text, no glow effects, no motion trails, no dust clouds. Frames evenly spaced with empty space between them, paws on the same baseline in every frame, the wolf exactly the same size in every frame.
+6 rows:
+1) 4 frames idle (low crouch, breathing, lips curling in a snarl)
+2) 6 frames run cycle (fast gallop, body stretched long, legs fully extended then gathered)
+3) 7 frames attack: crouching, lunging forward with jaws wide open, snapping shut, then landing back
+4) 7 frames special: lifting the head and howling at the sky, then lowering back into a crouch
+5) 3 frames hurt (recoiling backward, ears flat, eyes squinting)
+6) 5 frames defeat (stumbling, collapsing onto its side, lying still)
+```
+
+届いたら `art/source/wolf.png` に置いて、ほかの魔物と同じ手順で切り出します（`public/sprites/manifest.json` の `wolf` の仮の行を差し替え）。

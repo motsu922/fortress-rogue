@@ -167,6 +167,7 @@ export const LINK_BY_MONSTER: Record<string, LinkDef> = {
   goblin_shield: { name: '盾打ちの印', kind: 'vuln', value: 0.5, also: [{ kind: 'homing', value: 700 }, { kind: 'power', value: 1 }] },
   orc_warrior: { name: 'オークの雄叫び', kind: 'power', value: 1, also: [{ kind: 'homing', value: 700 }, { kind: 'knockback', value: 120 }] },
   skeleton_warrior: { name: '骨の渇き', kind: 'drain', value: 0.6, also: [{ kind: 'homing', value: 700 }, { kind: 'power', value: 1 }] },
+  wolf: { name: '群れの牙', kind: 'power', value: 1, also: [{ kind: 'homing', value: 700 }] },
   harpy: { name: '突風の羽ばたき', kind: 'knockback', value: 240, also: [{ kind: 'homing', value: 700 }, { kind: 'power', value: 1 }] },
   troll: { name: '巨体の怪力', kind: 'size', value: 12, also: [{ kind: 'homing', value: 700 }, { kind: 'power', value: 1 }] },
   dark_elf_sniper: { name: '闇の射抜き', kind: 'pierce', value: 2, also: [{ kind: 'homing', value: 700 }, { kind: 'vuln', value: 0.5 }, { kind: 'power', value: 1.3 }] },

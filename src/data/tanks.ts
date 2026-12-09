@@ -45,7 +45,7 @@ export type LimitedId =
   | 'clock_tinker'
   | 'marionetta';
 /** 敵専用のモンスター（ガチャ・編成には出ない） */
-export type MonsterId = 'skeleton_warrior' | 'harpy' | 'dark_elf_sniper' | 'troll' | 'goblin_shield' | 'wisp' | 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'necromancer' | 'dragon' | 'cyclops' | 'golem' | 'hydra';
+export type MonsterId = 'skeleton_warrior' | 'harpy' | 'dark_elf_sniper' | 'troll' | 'goblin_shield' | 'wisp' | 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'necromancer' | 'dragon' | 'cyclops' | 'golem' | 'hydra' | 'wolf';
 /** 役割の分類（HANGARの表示・敵編成の組み立てに使う） */
 export type RoleClass = 'attacker' | 'tank' | 'support' | 'air'
 export type Rarity = 'R' | 'SR' | 'SSR';
@@ -215,6 +215,8 @@ export interface TankDef {
   monster?: boolean;
   /** 旧職業（保存データ互換のため残すが、ガチャ・編成には出さない） */
   retired?: boolean;
+  /** 群れの雑魚だけに出る（魔物の一覧・図鑑・敵の編成には出ない。DECISIONS 341） */
+  swarmOnly?: boolean;
   /** 敵専用（召喚・遠征の仲間・図鑑の収集に出ない。ストーリーや対戦の相手としては出る。DECISIONS 328） */
   enemyOnly?: boolean;
   /** ボス（巨大・その場から動かない）。倒すと、ほかの敵が残っていてもその時点で勝ち（DECISIONS 255） */
@@ -1379,6 +1381,15 @@ const MONSTERS: TankDef[] = [
     barrelStyle: 'axe', hitbox: { w: 13, h: 19 }, weakPoints: head(-3, -19), barrel: { pivotX: 4, pivotY: -9, length: 10 }, projectile: 'rock',
     weaponNames: { normal: '石つぶて', guard: '木の大盾', split: '石の雨' },
   }),
+  // 群れの雑魚（DECISIONS 341）：速く走って噛みつく狼。専用の絵が届くまではゴブリンの絵を灰色にして使う
+  variant('vulcan', {
+    id: 'wolf', monster: true, swarmOnly: true, name: '灰色狼', nameEn: 'GREY WOLF', rarity: 'R', role: '俊足',
+    description: '群れで狩りをする灰色の狼。足が速く、すきを見て噛みついてくる。',
+    maxHp: 600, moveRange: 200, weapons: ['normal'],
+    trait: { name: '俊足', text: '走るのがとても速い' },
+    barrelStyle: 'talon', hitbox: { w: 18, h: 14 }, weakPoints: head(-6, -14), barrel: { pivotX: 6, pivotY: -8, length: 8 }, projectile: 'blade',
+    weaponNames: { normal: '噛みつき' },
+  }),
   variant('medic', {
     id: 'wisp', monster: true, name: '鬼火の精', nameEn: 'WILL-O-WISP', rarity: 'SR', role: '呪い・支援', roleClass: 'support',
     description: '青白い炎の精。ふわふわ飛びながら呪いの火を放ち、そばの魔物を奮い立たせる。',
@@ -1428,7 +1439,7 @@ export const TANK_LIST: TankDef[] = Object.values(TANKS).filter((t) => !t.monste
 /** 手に入る英雄（敵専用を除く。召喚・遠征の仲間・図鑑・お試しの全解放。DECISIONS 328） */
 export const HERO_LIST: TankDef[] = TANK_LIST.filter((t) => !t.enemyOnly);
 /** 敵専用のモンスター */
-export const MONSTER_LIST: TankDef[] = MONSTERS.map((m) => TANKS[m.id]);
+export const MONSTER_LIST: TankDef[] = MONSTERS.filter((m) => !m.swarmOnly).map((m) => TANKS[m.id]);
 /** すべてのユニット（テクスチャ生成用） */
 export const UNIT_LIST: TankDef[] = Object.values(TANKS);
 /** 敵の主力（攻撃役）・支援役・飛行 */

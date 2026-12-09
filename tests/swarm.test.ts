@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Battle } from '../src/core/battle';
 import type { UnitSetup } from '../src/core/types';
-import { MOBS } from '../src/data/swarm';
+import { MOBS, type MobKind, stageMobs, storySwarmEnemies } from '../src/data/swarm';
 
 const hero = (name: string): UnitSetup => ({ tankId: 'guardian', team: 0, controller: 'human', name });
-const mob = (kind: 'goblin' | 'bomber' | 'orc' | 'skeleton', wave = 0): UnitSetup => ({ tankId: 'goblin_shield', team: 1, controller: 'ai', name: 'm', mob: kind, wave });
+const mob = (kind: MobKind, wave = 0): UnitSetup => ({ tankId: 'goblin_shield', team: 1, controller: 'ai', name: 'm', mob: kind, wave });
 
 /** 味方の手番が来たら何もせずに終える（雑魚だけが動く） */
 function idle(b: Battle, steps: number): void {
@@ -111,5 +111,44 @@ describe('群れの雑魚（DECISIONS 337）', () => {
     const b = new Battle({ seed: 5, stageId: 'meadow', mode: 'vsAi', units, atb: true });
     expect(b.hasMobs).toBe(false);
     expect(b.turnUnits().length).toBe(2);
+  });
+
+  /** 雑魚が最初に殴るまでの戦闘の時計（tick）と、そのときの位置 */
+  function firstHit(kind: MobKind, seed = 2) {
+    const b = new Battle({ seed, stageId: 'canyon', mode: 'vsAi', units: [hero('A'), mob(kind)], atb: true });
+    const m = b.tanks[1];
+    let ys: number[] = [];
+    for (let i = 0; i < 60_000 && b.phase !== 'over'; i++) {
+      for (const e of b.drainEvents()) if (e.type === 'mobHit') return { tick: b.tick, b, m, ys };
+      if (b.phase === 'aiming') b.apply({ type: 'endTurn' });
+      b.step();
+      ys.push(m.y);
+    }
+    ys = [];
+    return { tick: Infinity, b, m, ys };
+  }
+
+  it('狼は速い：ゴブリンより先に届いて噛みつく（DECISIONS 341）', () => {
+    const wolf = firstHit('wolf');
+    const goblin = firstHit('goblin');
+    expect(wolf.tick).toBeLessThan(goblin.tick);
+    expect(wolf.b.defOf(wolf.m).flying).toBeFalsy();
+  });
+
+  it('ハーピーは空を飛んで来て、届くと舞い降りてつつく（DECISIONS 341）', () => {
+    const { tick, b, m, ys } = firstHit('harpy');
+    expect(tick).toBeLessThan(Infinity);
+    expect(b.defOf(m).flying).toBe(true);
+    // 飛んでいる間は地面より上にいる（一番高い所は、殴るときより上）
+    expect(Math.min(...ys)).toBeLessThan(m.y - 15);
+  });
+
+  it('ステージごとに雑魚の顔ぶれが違う（月夜は狼・空はハーピー）', () => {
+    expect(stageMobs('4-3')).toContain('wolf');
+    expect(stageMobs('3-1')).toContain('harpy');
+    expect(stageMobs('2-2').every((k) => k === 'skeleton' || k === 'orc')).toBe(true);
+    const kinds = new Set(storySwarmEnemies('3-1', [{ id: 'harpy' }]).map((e) => e.mob).filter(Boolean));
+    expect(kinds.has('harpy')).toBe(true);
+    for (const e of storySwarmEnemies('4-3', [{ id: 'orc_warrior' }])) if (e.mob) expect(e.tankId).toBe(MOBS[e.mob].look);
   });
 });

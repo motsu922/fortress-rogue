@@ -510,15 +510,15 @@ export class Battle {
       if (!m.mob || !m.alive) continue;
       const md = MOBS[m.mob.kind];
       const def = this.defOf(m);
+      if (md.fly !== undefined) {
+        this.stepFlyingMob(m, md.fly, dt);
+        continue;
+      }
       if (!m.grounded) {
         if (settleStep(m, this.terrain, dt)) this.destroy(m, 'fall');
         continue;
       }
-      let target: TankState | null = null;
-      for (const o of this.tanks) {
-        if (!o.alive || o.team === m.team || o.mob || (o.hidden ?? 0) > 0) continue;
-        if (!target || Math.abs(o.x - m.x) < Math.abs(target.x - m.x)) target = o;
-      }
+      const target = this.mobTarget(m);
       if (!target) continue;
       const dx = target.x - m.x;
       const reach = def.hitbox.w / 2 + this.defOf(target).hitbox.w / 2 + SWARM.REACH;
@@ -549,6 +549,43 @@ export class Battle {
       this.mobStrike(m, target, md.attack);
     }
     this.spawnWaveIfClear();
+  }
+  /** 雑魚の狙う相手：いちばん近い（横の距離）敵の英雄。隠れている者は狙わない */
+  private mobTarget(m: TankState): TankState | null {
+    let target: TankState | null = null;
+    for (const o of this.tanks) {
+      if (!o.alive || o.team === m.team || o.mob || (o.hidden ?? 0) > 0) continue;
+      if (!target || Math.abs(o.x - m.x) < Math.abs(target.x - m.x)) target = o;
+    }
+    return target;
+  }
+  /**
+   * 空を飛ぶ雑魚（ハーピー。DECISIONS 341）：地形の上を決まった高さで飛んで近づき、
+   * 届く所では低く舞い降りてつつく（殴りの間は高さを下げる）。段差・穴には止められない。
+   */
+  private stepFlyingMob(m: TankState, hover: number, dt: number): void {
+    const md = MOBS[m.mob!.kind];
+    const def = this.defOf(m);
+    const target = this.mobTarget(m);
+    if (!target) {
+      hoverStep(m, this.terrain, hover, dt);
+      return;
+    }
+    const dx = target.x - m.x;
+    const reach = def.hitbox.w / 2 + this.defOf(target).hitbox.w / 2 + SWARM.REACH;
+    m.facing = dx >= 0 ? 1 : -1;
+    if (Math.abs(dx) > reach) {
+      hoverStep(m, this.terrain, hover, dt);
+      // 崖にぶつかったら上へ逃げる
+      if (hoverMove(m, this.terrain, m.facing, md.speed, dt) === 0) m.y = Math.max(20, m.y - md.speed * 0.5 * dt);
+      return;
+    }
+    // 届いた：相手の頭の高さまで舞い降りる
+    hoverStep(m, this.terrain, SWARM.SWOOP_HOVER, dt);
+    m.mob!.cd -= dt;
+    if (m.mob!.cd > 0) return;
+    m.mob!.cd = md.every;
+    this.mobStrike(m, target, md.attack);
   }
   /** 雑魚の殴り：守り・盾・影分身は英雄の攻撃と同じように効く */
   private mobStrike(m: TankState, target: TankState, base: number): void {
@@ -605,6 +642,11 @@ export class Battle {
       t.vy = 0;
       t.grounded = false;
       dropToGround(t, this.terrain);
+      const fd = this.defOf(t);
+      if (fd.flying) {
+        t.y = Math.max(30, t.y - (fd.hoverHeight ?? 60));
+        t.grounded = true;
+      }
     }
     this.emit({ type: 'wave', tick: this.tick, wave: next + 1, waves: this.waves });
   }
@@ -1459,7 +1501,7 @@ export class Battle {
         continue;
       }
       if (def.flying) {
-        hoverStep(t, this.terrain, def.hoverHeight ?? 60, FIXED_DT);
+        if (!t.mob) hoverStep(t, this.terrain, def.hoverHeight ?? 60, FIXED_DT);
         continue;
       }
       if (t.hook) {
@@ -1605,7 +1647,7 @@ export class Battle {
         continue;
       }
       if (def.flying) {
-        hoverStep(t, this.terrain, def.hoverHeight ?? 60, dt);
+        if (!t.mob) hoverStep(t, this.terrain, def.hoverHeight ?? 60, dt);
         continue;
       }
       if (t.hook) {

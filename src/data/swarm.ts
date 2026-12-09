@@ -6,7 +6,7 @@ import type { TankDef, TankId } from './tanks';
  * 近い味方へ歩いて行き、届いたら一定の間隔で殴る。わざの爆風・直撃・連鎖などは英雄と同じ仕組みで当たる。
  * 釣り合いの数値はここだけで変える。
  */
-export type MobKind = 'goblin' | 'skeleton' | 'bomber' | 'orc';
+export type MobKind = 'goblin' | 'skeleton' | 'bomber' | 'orc' | 'wolf' | 'harpy';
 
 export interface MobDef {
   kind: MobKind;
@@ -25,6 +25,8 @@ export interface MobDef {
   reviveTurns?: number;
   /** 爆弾：届いたら自爆する（ダメージ・爆風の半径） */
   bomb?: { damage: number; radius: number };
+  /** 空を飛ぶ：地形の上をこの高さで飛び、段差に関係なく近づく。届いたら舞い降りてつつく（DECISIONS 341） */
+  fly?: number;
 }
 
 export const MOBS: Record<MobKind, MobDef> = {
@@ -32,6 +34,9 @@ export const MOBS: Record<MobKind, MobDef> = {
   skeleton: { kind: 'skeleton', look: 'skeleton_warrior', name: '骸骨兵', maxHp: 120, attack: 34, every: 1.4, speed: 75, reviveOnce: 0.5, reviveTurns: 3 },
   bomber: { kind: 'bomber', look: 'goblin_bomber', name: '爆弾ゴブリン', maxHp: 90, attack: 0, every: 1, speed: 120, bomb: { damage: 110, radius: 44 } },
   orc: { kind: 'orc', look: 'orc_warrior', name: 'オーク', maxHp: 420, attack: 70, every: 1.6, speed: 60 },
+  // DECISIONS 341：速い狼（体力は低いが、すぐ届いて小刻みに噛む）・空を飛ぶハーピー（段差も穴も越えてくる）
+  wolf: { kind: 'wolf', look: 'wolf', name: '灰色狼', maxHp: 90, attack: 18, every: 0.7, speed: 210 },
+  harpy: { kind: 'harpy', look: 'harpy', name: 'ハーピー', maxHp: 110, attack: 26, every: 1.2, speed: 130, fly: 34 },
 };
 
 export const SWARM = {
@@ -44,6 +49,8 @@ export const SWARM = {
   /** 段差で止まったら跳ぶ（上向きの速さ px/秒）。歩けない時間がこれだけ続いたら */
   HOP_VY: 230,
   STUCK_SECONDS: 0.6,
+  /** 空を飛ぶ雑魚が殴るときの高さ（地面からの px。DECISIONS 341） */
+  SWOOP_HOVER: 8,
 };
 
 /**
@@ -81,6 +88,8 @@ export function mobTankDef(look: TankDef, m: MobDef, scale = 1): TankDef {
     ratings: look.ratings,
     delayTrait: look.delayTrait,
     reviveOnce: m.reviveOnce,
+    flying: m.fly !== undefined ? true : undefined,
+    hoverHeight: m.fly,
     selfDestruct: m.bomb ? { damage: m.bomb.damage, blastRadius: m.bomb.radius, craterRadius: 10, craterShape: 'circle', rockPower: 0.3 } : undefined,
   };
 }
@@ -96,7 +105,55 @@ export interface SwarmEnemy {
   mobScale?: number;
 }
 
-/** 章ごとに出てくる雑魚の顔ぶれ（並びの順にくり返す） */
+/**
+ * ステージごとの雑魚の顔ぶれ（並びの順にくり返す。DECISIONS 341）。
+ * 場所と話に合わせる：草原・川辺はゴブリン、月夜・丘は狼、空はハーピー、墓・砦は骸骨。ここに無いステージは章の顔ぶれ
+ */
+const STAGE_MOBS: Record<string, MobKind[]> = {
+  '1-2': ['goblin', 'goblin', 'wolf', 'goblin'],
+  '1-3': ['wolf', 'goblin', 'wolf', 'bomber'],
+  '1-4': ['wolf', 'wolf', 'goblin', 'wolf', 'orc'],
+  '1-5': ['goblin', 'harpy', 'bomber', 'goblin', 'harpy'],
+  '1-6': ['goblin', 'bomber', 'goblin', 'orc', 'wolf'],
+  '2-1': ['wolf', 'wolf', 'goblin', 'wolf'],
+  '2-2': ['skeleton', 'skeleton', 'skeleton', 'orc'],
+  '2-3': ['skeleton', 'harpy', 'skeleton', 'bomber'],
+  '2-4': ['skeleton', 'skeleton', 'bomber', 'orc', 'skeleton'],
+  '2-5': ['harpy', 'goblin', 'harpy', 'bomber', 'skeleton'],
+  '2-6': ['skeleton', 'wolf', 'skeleton', 'orc', 'wolf'],
+  '3-1': ['harpy', 'harpy', 'harpy', 'bomber'],
+  '3-2': ['harpy', 'wolf', 'harpy', 'wolf'],
+  '3-3': ['skeleton', 'goblin', 'bomber', 'skeleton', 'orc'],
+  '3-4': ['skeleton', 'skeleton', 'orc', 'skeleton', 'bomber'],
+  '3-5': ['wolf', 'harpy', 'orc', 'wolf', 'skeleton'],
+  '3-6': ['harpy', 'skeleton', 'orc', 'harpy', 'bomber'],
+  '4-1': ['wolf', 'goblin', 'wolf', 'bomber'],
+  '4-2': ['harpy', 'harpy', 'wolf', 'harpy'],
+  '4-3': ['wolf', 'wolf', 'wolf', 'orc'],
+  '4-4': ['skeleton', 'wolf', 'skeleton', 'bomber', 'skeleton'],
+  '4-5': ['wolf', 'skeleton', 'harpy', 'orc', 'bomber'],
+  '4-6': ['harpy', 'wolf', 'orc', 'harpy', 'skeleton'],
+  '5-1': ['goblin', 'bomber', 'wolf', 'goblin', 'bomber'],
+  '5-2': ['goblin', 'harpy', 'goblin', 'bomber', 'orc'],
+  '5-3': ['wolf', 'harpy', 'wolf', 'orc'],
+  '5-4': ['orc', 'bomber', 'goblin', 'orc', 'bomber'],
+  '5-5': ['skeleton', 'wolf', 'harpy', 'skeleton', 'orc'],
+  '5-6': ['orc', 'wolf', 'bomber', 'orc', 'harpy'],
+  '6-1': ['wolf', 'skeleton', 'harpy', 'orc'],
+  '6-2': ['harpy', 'harpy', 'harpy', 'wolf', 'harpy'],
+  '6-3': ['skeleton', 'skeleton', 'orc', 'bomber', 'skeleton'],
+  '6-4': ['orc', 'wolf', 'harpy', 'bomber', 'orc'],
+  '6-5': ['harpy', 'wolf', 'harpy', 'skeleton', 'wolf'],
+  '6-6': ['harpy', 'skeleton', 'orc', 'wolf', 'bomber', 'orc'],
+};
+
+/** ステージに出る雑魚の顔ぶれ */
+export function stageMobs(id: string): MobKind[] {
+  const { ch } = chapterOf(id);
+  return STAGE_MOBS[id] ?? CHAPTER_MOBS[Math.min(CHAPTER_MOBS.length, ch) - 1];
+}
+
+/** 章ごとに出てくる雑魚の顔ぶれ（並びの順にくり返す。STAGE_MOBS に無いステージ用） */
 const CHAPTER_MOBS: MobKind[][] = [
   ['goblin', 'goblin', 'bomber', 'goblin', 'orc'],
   ['skeleton', 'skeleton', 'goblin', 'bomber', 'skeleton', 'orc'],
@@ -140,7 +197,7 @@ export function storySwarmEnemies(id: string, enemies: { id: TankId; level?: num
   const base = enemies.map((e) => ({ tankId: e.id, level: e.level, stars: e.stars }));
   if (!isSwarmStage(id)) return base;
   const { ch, no } = chapterOf(id);
-  const pool = CHAPTER_MOBS[Math.min(CHAPTER_MOBS.length, ch) - 1];
+  const pool = stageMobs(id);
   const waves = ch <= 1 ? STORY_SWARM.wavesCh1 : STORY_SWARM.waves;
   const per = Math.min(STORY_SWARM.perWaveMax, STORY_SWARM.perWaveBase + Math.floor(no / 2) + ch);
   const scale = Math.round((1 + STORY_SWARM.scalePerChapter * (ch - 1)) * 100) / 100;
@@ -164,4 +221,4 @@ export function storyTurnGoal(id: string, turnGoal: number, enemies: { id: TankI
 }
 
 /** 雑魚の見た目（UnitSetup.tankId に入れておく。戦闘では MOBS の look が使われる） */
-const MOBS_LOOK: Record<MobKind, TankId> = { goblin: 'goblin_shield', skeleton: 'skeleton_warrior', bomber: 'goblin_bomber', orc: 'orc_warrior' };
+const MOBS_LOOK = Object.fromEntries(Object.values(MOBS).map((m) => [m.kind, m.look])) as Record<MobKind, TankId>;

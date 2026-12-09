@@ -3348,6 +3348,62 @@
       "missing": [
         "aim"
       ]
+    },
+    "wolf": {
+      "file": "goblin_shield.png",
+      "frameWidth": 120,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 3,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 6,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 7,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 3,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": [
+        "aim"
+      ],
+      "tint": 10132136,
+      "placeholder": "狼の絵が届くまでの仮（DECISIONS 341）"
     }
   },
   "skins": {},
