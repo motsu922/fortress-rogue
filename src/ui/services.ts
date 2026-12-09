@@ -4,6 +4,7 @@ import type { Backdrop } from '../background/pixelBackground';
 import type { BattleMode, Difficulty } from '../core/types';
 import type { PilotId, PilotMods } from '../data/pilots';
 import type { TankId } from '../data/tanks';
+import type { MobKind } from '../data/swarm';
 
 /** シーン間で共有するサービス */
 export const services: { bg: Backdrop | null } = { bg: null };
@@ -29,7 +30,9 @@ export interface BattleConfig {
   /** 敵に混じるライバルの冒険者（英雄）。敵チームの先頭から入る（遠征の強敵。DECISIONS 172） */
   rivals?: { tankId: TankId; level: number; stars: number }[];
   /** 敵をはっきり決める（ストーリー・対戦）。あれば formation の代わりにこの並びで敵チームを作る。英雄はレベル・星つき */
-  enemies?: { tankId: TankId; level?: number; stars?: number; gearMods?: PilotMods }[];
+  enemies?: { tankId: TankId; level?: number; stars?: number; gearMods?: PilotMods; mob?: MobKind; wave?: number }[];
+  /** 群れの戦闘（ストーリー。DECISIONS 338）：★の条件などで使う */
+  swarm?: boolean;
   /** ストーリーの戦闘（ステージID） */
   story?: { stageId: string };
   /** 対戦（ランク戦）：相手の強さの段と名前 */

@@ -141,6 +141,8 @@ export class BattleScene extends Phaser.Scene {
 
   init(data: { config: BattleConfig }) {
     this.config = data.config;
+    this.killBurst = { n: 0, at: 0, x: 0, y: 0 };
+    this.swarmKills = 0;
     this.views = [];
     this.fxSprites = [];
     this.projViews = new Map();
@@ -233,6 +235,8 @@ export class BattleScene extends Phaser.Scene {
           firepowerMult: ENEMY_DAMAGE[cfg.difficulty],
           name: def.boss ? 'BOSS' : `E${i + 1}`,
           ...(e.gearMods ? { gearMods: e.gearMods } : {}),
+          ...(e.mob ? { mob: e.mob } : {}),
+          ...(e.wave ? { wave: e.wave } : {}),
           ...(heroStars !== undefined ? { level: e.level ?? 1, stars: heroStars, tankLimitBreak: Math.max(0, heroStars - initialStars(e.tankId)) } : {}),
         });
       });
@@ -262,7 +266,7 @@ export class BattleScene extends Phaser.Scene {
     // セミリアルタイム（ATB）：ターン制の手番を時間で溜まる行動ゲージで回す（DECISIONS 228）
     const atb = bmode === 'atb';
     // 戦場の広さ：ターン制は4台以上で1.25倍、リアルタイムは狭め（DECISIONS 214）
-    const stageScale = battleStageScale(units.length, realtime);
+    const stageScale = battleStageScale(units.filter((u) => !u.mob).length, realtime); // 群れの雑魚は数えない（DECISIONS 338）
     const setup: BattleSetup = { seed, stageId, mode: cfg.mode, units, stageScale, realtime, atb, playerFirst: !!cfg.story }; // ストーリーは必ず味方から（DECISIONS 324）
     this.battle = new Battle(setup);
     this.ai = new AiController(this.battle);
@@ -287,7 +291,12 @@ export class BattleScene extends Phaser.Scene {
     this.guide = this.add.graphics().setDepth(45);
 
     const cam = this.cameras.main;
-    cam.setZoom(2);
+    // 群れ：大群が見えるように少し引いて始める（DECISIONS 338）
+    if (this.battle.swarm) {
+      this.zoomLevel = 1.5;
+      this.userZoom = 1.5;
+    }
+    cam.setZoom(this.zoomLevel);
     // 右端は少し先まで見られるように
     const rightRoom = 420 / 0.8;
     // 下は地形の下端より少し先まで（狙うときキャラを画面の下寄りに映せるよう）
@@ -1378,9 +1387,10 @@ export class BattleScene extends Phaser.Scene {
       v.sync(realDt, isActive, isActive && t.team === PLAYER_TEAM && t.controller === 'human' && !AUTO_PLAYER);
       if (t.alive && this.battle.defOf(t).flying) this.effects.thruster(t.x - t.facing * 12, t.y - 4);
       else if (v.moving && t.grounded) this.effects.dust(t.x, t.y, t.facing);
-      if (!t.alive && !t.fellOut) this.effects.wreckSmoke(t.x, t.y);
+      if (!t.alive && !t.fellOut && !t.mob && !t.dormant) this.effects.wreckSmoke(t.x, t.y);
     });
     this.updateFxSprites(realDt);
+    this.flushKillBurst();
     this.syncProjectiles();
     this.trackShots();
     this.updatePowerCharge();
@@ -1938,6 +1948,39 @@ export class BattleScene extends Phaser.Scene {
     this.popups.push(p);
   }
 
+  /** 群れ（DECISIONS 338）：続けて倒した雑魚の数（少し間が空くと区切る）と、この戦闘で倒した数 */
+  private killBurst = { n: 0, at: 0, x: 0, y: 0 };
+  swarmKills = 0;
+  private mobKilled(t: TankState, cause: 'hp' | 'fall'): void {
+    this.swarmKills++;
+    const kb = this.killBurst;
+    kb.n++;
+    kb.at = this.time.now;
+    kb.x = kb.n === 1 ? t.x : kb.x + (t.x - kb.x) / kb.n;
+    kb.y = kb.n === 1 ? t.y : kb.y + (t.y - kb.y) / kb.n;
+    if (cause === 'hp') this.effects.mobPop(t.x, t.y - 10, -t.facing, kb.n >= 3);
+    this.shake(Math.min(12, 3 + kb.n * 1.5), 160);
+    if (kb.n <= 6 || kb.n % 3 === 0) audio.destroyed();
+    if (this.evMine) haptic(kb.n >= 3 ? 'heavy' : 'light');
+    this.events.emit('mobKill', this.swarmKills, kb.n);
+  }
+  /** まとめて倒した：少し間が空いたら「◯体撃破！」。多いほど派手に（毎フレーム） */
+  private flushKillBurst(): void {
+    const kb = this.killBurst;
+    if (kb.n === 0 || this.time.now - kb.at < 260) return;
+    const n = kb.n;
+    kb.n = 0;
+    if (n < 2) return;
+    const y = Math.min(kb.y, this.battle.terrain.height) - 60;
+    this.popup({ x: kb.x, y, text: n >= 8 ? `${n}体撃破！！ 殲滅！` : n >= 5 ? `${n}体撃破！！` : `${n}体撃破！`, color: n >= 5 ? 0xffe060 : 0xffb050, big: true });
+    this.events.emit('multiKill', n);
+    if (n >= 4) {
+      this.bgFlash(Math.min(2, 0.6 + n * 0.15));
+      this.stopFor(Math.min(200, 40 + n * 15));
+      this.startCinematic(kb.x, kb.y - 12, Math.min(3, 2.2 + n * 0.08), 700 + Math.min(600, n * 60), 0.3);
+    }
+  }
+
   // ---------- イベント → 演出 ----------
   private handleEvents(events: BattleEvent[]) {
     for (const e of events) this.handleEvent(e);
@@ -2432,6 +2475,12 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'revive': {
         const t = this.tank(e.unitId);
+        if (t.mob) {
+          // 骸骨兵が起き上がった：小さく
+          this.popup({ x: t.x, y: t.y - 34, text: '起き上がった', color: 0xd8d0e8 });
+          this.effects.splitBurst(t.x, t.y - 12, 0xd8d0e8);
+          break;
+        }
         this.playFx('revive', t.x, t.y, 56);
         this.popup({ x: t.x, y: t.y - 50, text: `復活！（HP ${e.hp}）`, color: 0xfff0a0, big: true });
         audio.fx('revive');
@@ -2701,7 +2750,7 @@ export class BattleScene extends Phaser.Scene {
           this.popup({ x: t.x, y: t.y - 50, text: '投げ込んだ！', color: 0xffd8a0 });
           this.effects.dust(t.x, t.y, 1);
         } else if (e.kind === 'selfDestruct') {
-          this.popup({ x: t.x, y: t.y - 60, text: '捨て身の大爆発！', color: 0xff6030, big: true });
+          this.popup({ x: t.x, y: t.y - 60, text: t.mob ? 'ドカン！' : '捨て身の大爆発！', color: 0xff6030, big: !t.mob });
         } else if (e.kind === 'burn') {
           this.popup({ x: t.x, y: t.y - 54, text: `炎上（${turns(e.value)}）`, color: 0xff7040 });
           this.effects.splitBurst(t.x, t.y - 10, 0xff7040);
@@ -2787,6 +2836,11 @@ export class BattleScene extends Phaser.Scene {
       case 'damage': {
         const t = this.tank(e.unitId);
         this.views[e.unitId].hit();
+        if (t.mob) {
+          // 雑魚への命中は数字だけ（大群で画面が文字で埋まらないように）
+          this.popup({ x: t.x, y: t.y - 22, text: `${e.amount}`, color: e.hitType === 'weak' ? 0xffe060 : 0xffb070 });
+          break;
+        }
         const labels = { blast: '余波', near: 'かすった', direct: '命中!', weak: '会心!', chain: '雷撃', poison: '毒', counter: '反撃!', zone: '場' } as const;
         const colors = { blast: 0xd8c8a8, near: 0xffd24d, direct: 0xff8a3d, weak: 0xffe060, chain: 0xb0a0ff, poison: 0x8aff5a, counter: 0xff6040, zone: 0xffa060 } as const;
         this.popup({ x: t.x, y: t.y - 26, text: `-${e.amount}`, color: colors[e.hitType], big: e.hitType === 'weak' || e.hitType === 'direct' });
@@ -2813,6 +2867,12 @@ export class BattleScene extends Phaser.Scene {
       case 'destroyed': {
         if (this.battle.realtime && e.unitId === this.battle.activeId && this.battle.phase === 'live') this.time.delayedCall(400, () => this.cmdFocus());
         const t = this.tank(e.unitId);
+        if (t.mob) {
+          // 群れの雑魚：軽い演出を重ね、まとめて倒した数を数える（DECISIONS 338）
+          this.mobKilled(t, e.cause);
+          this.events.emit('destroyed', e);
+          break;
+        }
         if (e.cause === 'hp') {
           this.effects.explosion(t.x, t.y - 8, 46, 0xffa040, [0x3a3a48, 0x6c6c80, 0xffd24d], 120);
           this.effects.explosion(t.x + 8, t.y - 14, 30, 0xff6030, [0x6c6c80], 40);
@@ -2842,6 +2902,20 @@ export class BattleScene extends Phaser.Scene {
         this.ropes.push({ unitId: e.unitId, ax: e.ax, ay: e.ay, hit: e.hit, until: this.time.now + (e.hit ? 4000 : 250) });
         audio.jump();
         if (e.hit) this.effects.bounce(e.ax, e.ay, 0xd8c8a0);
+        break;
+      }
+      case 'wave': {
+        audio.turn(false);
+        audio.airstrike();
+        this.shake(10, 400);
+        this.events.emit('wave', e.wave, e.waves);
+        break;
+      }
+      case 'mobHit': {
+        const m = this.tank(e.unitId);
+        const t = this.tank(e.targetId);
+        this.views[e.unitId].fire(false);
+        this.effects.slash((m.x + t.x) / 2, t.y - 10, m.facing, 10, true);
         break;
       }
       case 'battleEnd': {

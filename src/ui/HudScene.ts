@@ -180,6 +180,8 @@ export class HudScene extends Phaser.Scene {
     this.cards = [];
     this.orderIcons = [];
     this.autoTags = [];
+    this.swarmCount = undefined;
+    this.swarmWave = undefined;
     this.controls = [];
     this.weaponBtns = [];
     this.floats = [];
@@ -332,7 +334,8 @@ export class HudScene extends Phaser.Scene {
     }
 
     const allies = b.tanks.filter((t) => t.team === PLAYER_TEAM);
-    const enemies = b.tanks.filter((t) => t.team !== PLAYER_TEAM);
+    // 群れの雑魚は札にしない（数が多い。右上には残りの数と波を出す。DECISIONS 338）
+    const enemies = b.tanks.filter((t) => t.team !== PLAYER_TEAM && !t.mob);
     const layout = (list: TankState[], x0: number, width: number) => {
       if (list.length === 1) return this.addCard(list[0], x0, 6, width, 52);
       const cols = list.length > 3 ? 2 : 1;
@@ -344,7 +347,13 @@ export class HudScene extends Phaser.Scene {
     // リアルタイムは左上に味方の札を出さず、拡大率のバーを置く（味方のHP・交代は下の仲間ボタン）
     if (!this.bs.realtime) layout(allies, 14 - edge, 392);
     this.zb = this.bs.realtime ? ZOOM_BAR_TOP : ZOOM_BAR;
-    layout(enemies, 874 + edge, 392);
+    if (b.swarm) {
+      const cw = enemies.length ? 170 : 392;
+      const cx = 874 + edge + (enemies.length ? 392 - cw : 0);
+      this.swarmCount = textJP(this, cx + cw / 2, 8, '', 24, 0xffc0b0).setOrigin(0.5, 0).setStroke('#1a0e06', 5).setDepth(6);
+      this.swarmWave = textJP(this, cx + cw / 2, 38, '', 15, COLORS.yellow).setOrigin(0.5, 0).setStroke('#1a0e06', 4).setDepth(6);
+      if (enemies.length) layout(enemies, 874 + edge, 392 - cw - 8);
+    } else layout(enemies, 874 + edge, 392);
 
     // 中央：ターンと風
     this.turnText = textJP(this, 640, 6, 'ターン 1', 15, COLORS.dim).setOrigin(0.5, 0).setVisible(!slimTop);
@@ -546,6 +555,11 @@ export class HudScene extends Phaser.Scene {
 
     this.onBattle('turnStart', (e: Extract<BattleEvent, { type: 'turnStart' }>) => this.onTurnStart(e));
     // キャラごとの手動／オートを切り替えたとき（DECISIONS 335）
+    // 群れ：次の波（DECISIONS 338）
+    this.onBattle('wave', (wave: number, waves: number) => {
+      const boss = this.bs.battle.tanks.some((t) => t.alive && t.team !== PLAYER_TEAM && !t.mob && t.wave === wave - 1);
+      this.banner(wave >= waves ? (boss ? `最後の波 ${wave}/${waves}　強敵が来る！` : `最後の波 ${wave}/${waves}`) : `第${wave}波 ${wave}/${waves}`, wave >= waves ? 0xff7060 : COLORS.yellow, false);
+    });
     this.onBattle('autoChanged', (id: number, on: boolean, later: boolean) => {
       const n = this.bs.battle.defOf(this.bs.battle.tanks[id]).name;
       audio.select();
@@ -566,6 +580,7 @@ export class HudScene extends Phaser.Scene {
     });
     this.onBattle('destroyed', (e: Extract<BattleEvent, { type: 'destroyed' }>) => {
       const t = b.tanks[e.unitId];
+      if (t.mob) return; // 群れの雑魚は帯を出さない（数が多い。DECISIONS 338）
       const n = this.bs.battle.defOf(t).name;
       this.banner(e.cause === 'fall' ? ((this.bs.battle.realtime || this.bs.battle.atb) && (t.respawnIn ?? 0) > 0 ? `${n} 転落（${Math.round(t.respawnIn ?? 0)}秒後に戻る）` : `${n} 転落`) : t.team === PLAYER_TEAM ? `${n} 倒れる` : `${n} 討伐`, t.team === PLAYER_TEAM ? COLORS.red : COLORS.yellow, false);
     });
@@ -804,13 +819,23 @@ export class HudScene extends Phaser.Scene {
     this.fireLabel?.setText(!mine ? '発射' : live ? '止める！' : bs.aimable ? '発射' : '発動').setAlpha(mine ? 1 : 0.5);
   }
   /** セミリアルタイム：下の行動ゲージの一覧の行（左＝味方、右＝敵） */
+  /** 群れ：右上の「残り N体」と「波 1/3」（DECISIONS 338） */
+  private swarmCount?: Phaser.GameObjects.Text;
+  private swarmWave?: Phaser.GameObjects.Text;
+  private drawSwarmCount(): void {
+    const b = this.bs.battle;
+    if (!this.swarmCount || !b.swarm) return;
+    const left = b.tanks.filter((t) => t.team !== PLAYER_TEAM && (t.alive || t.dormant)).length;
+    this.swarmCount.setText(`残り ${left}体`);
+    this.swarmWave?.setText(b.waves > 1 ? `波 ${b.waveNow + 1} / ${b.waves}` : '');
+  }
   private atbRows: { unitId: number; name: Phaser.GameObjects.Text; hp?: Phaser.GameObjects.Text; auto?: Phaser.GameObjects.Text; zone?: Phaser.GameObjects.Zone; x: number; y: number; w: number; barX: number; barW: number; h: number }[] = [];
   private buildAtbList() {
     this.atbRows.forEach((r) => (r.name.destroy(), r.hp?.destroy(), r.auto?.destroy(), r.zone?.destroy()));
     this.atbRows = [];
     const b = this.bs.battle;
     const allies = b.tanks.filter((t) => t.team === PLAYER_TEAM);
-    const foes = b.tanks.filter((t) => t.team !== PLAYER_TEAM);
+    const foes = b.tanks.filter((t) => t.team !== PLAYER_TEAM && !t.mob);
     const L = ATB_LIST;
     const aw = ATB_COL_W;
     const col = (list: typeof allies, x: number, w: number, ally: boolean) => {
@@ -858,6 +883,8 @@ export class HudScene extends Phaser.Scene {
     g.strokeRoundedRect(L.x + aw + 4, L.y - 2, L.w - aw - 4, L.h + 4, 8);
     for (const r of this.atbRows) {
       const t = b.tanks[r.unitId];
+      r.name.setVisible(!t.dormant);
+      if (t.dormant) continue;
       const out = !t.alive;
       const active = b.activeId === t.id && b.phase !== 'charging';
       if (active) {
@@ -1914,6 +1941,7 @@ export class HudScene extends Phaser.Scene {
 
   update(_t: number, deltaMs: number) {
     for (const a of this.autoTags) a.tag.setVisible(this.bs.isAuto(a.id));
+    this.drawSwarmCount();
     const b = this.bs.battle;
     this.updatePinch();
     this.updateJog(Math.min(50, deltaMs) / 1000);
@@ -1933,6 +1961,11 @@ export class HudScene extends Phaser.Scene {
     // 体力（HP）
     for (const c of this.cards) {
       const t = c.tank;
+      // 後の波でまだ出ていない敵は札を見せない（DECISIONS 338）
+      c.icon.setVisible(!t.dormant);
+      c.name.setVisible(!t.dormant);
+      c.hp.setVisible(!t.dormant);
+      if (t.dormant) continue;
       const ci = Math.min(2, t.team);
       const big = c.h > 30;
       const col = t.alive ? TEAM_HP[ci] : 0x4a3a30;

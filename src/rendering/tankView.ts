@@ -194,8 +194,10 @@ export class TankView {
     this.body.setRotation(rot);
     this.body.setScale(sx, sy);
     this.body.setFlipX(s.facing < 0);
-    // 身を隠している（闇討ちの後）：半透明
-    this.body.setAlpha((s.hidden ?? 0) > 0 ? 0.35 : 1);
+    // 身を隠している（闇討ちの後）：半透明。群れの雑魚は倒れたら消えていく・まだ出ていない波は見せない（DECISIONS 338）
+    const gone = s.dormant ? 0 : s.mob && !s.alive ? Math.max(0, 1 - Math.max(0, this.deathT - 0.15) / 0.35) : 1;
+    this.body.setAlpha(((s.hidden ?? 0) > 0 ? 0.35 : 1) * gone);
+    this.body.setVisible(this.body.visible && gone > 0);
     if (this.flash > 0) {
       this.flash -= dt;
       this.body.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);

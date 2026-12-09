@@ -360,6 +360,21 @@ export class Effects {
     }
   }
 
+  /** 群れの雑魚が倒れた：はじけて、宝石と経験値の粒が散らばる（DECISIONS 338）。big＝まとめて倒した時 */
+  mobPop(x: number, y: number, dir: number, big = false) {
+    this.emit({ tex: 'fx_ring', x, y, life: 0.32, scale: [0.05, big ? 0.9 : 0.6], alpha: [1, 0], color: 0xffe9a0, additive: true });
+    const n = Math.round((big ? 16 : 10) * this.intensity);
+    const gems = [0x6dff8a, 0x4dfcff, 0xffd24d, 0xff7ad8];
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + rand(-1.1, 1.1) + dir * 0.35;
+      const sp = rand(140, big ? 330 : 260);
+      this.emit({ tex: 'fx_spark', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.5, 0.9), gravity: 620, drag: 0.6, scale: [0.9, 0.5], alpha: [1, 0], color: [0xffffff, gems[i % gems.length]], additive: true, stretch: true });
+    }
+    for (let i = 0; i < 5 * this.intensity; i++) {
+      this.emit({ tex: 'fx_smoke', x: x + rand(-6, 6), y: y + rand(-6, 2), vx: rand(-30, 30), vy: rand(-50, -20), life: rand(0.4, 0.7), scale: [0.4, 0.9], alpha: [0.7, 0], color: 0x9a8aa8 });
+    }
+  }
+
   heal(x: number, y: number) {
     this.emit({ tex: 'fx_ring', x, y, life: 0.5, scale: [0.05, 0.5], alpha: [0.9, 0], color: 0x6dff8a, additive: true });
     for (let i = 0; i < 16 * this.intensity; i++) {
