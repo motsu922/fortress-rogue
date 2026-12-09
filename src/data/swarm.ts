@@ -76,7 +76,7 @@ export const SWARM = {
   /** 宝箱（ミミック）を置くステージ：(章 + ステージ番号) をこの数で割った余りが 0 の所に1体（DECISIONS 349） */
   MIMIC_EVERY: 3,
   /** 群れのステージで始めから出る元の敵が、最初に動くまでに待つ手番の数（DECISIONS 351） */
-  ELITE_START_DELAY: 1,
+  ELITE_START_DELAY: 2,
   /** 次の波が来たとき、生きている味方の体力が最大のこの割合だけ戻る（DECISIONS 342） */
   WAVE_HEAL: 0.3,
 };
