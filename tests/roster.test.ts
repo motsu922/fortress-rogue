@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TANK_LIST, TANKS } from '../src/data/tanks';
+import { HERO_LIST, TANK_LIST, TANKS } from '../src/data/tanks';
 import { poolOf } from '../src/meta/gacha';
 import { sanitizeSave } from '../src/meta/collection';
 
@@ -9,7 +9,8 @@ describe('7-class roster', () => {
     expect(TANKS.commander.retired).toBe(true);
     expect(TANKS.abyss_summoner.retired).toBeFalsy(); // 描き直して魔法使いとして復活
     expect(TANKS.abyss_summoner.base).toBe('vulcan');
-    expect(poolOf('tank').map((e) => e.id).sort()).toEqual(TANK_LIST.map((t) => t.id).sort());
+    // 敵専用（影盾の騎士・冥府の召喚士）は召喚に出ない（DECISIONS 328）
+    expect(poolOf('tank').map((e) => e.id).sort()).toEqual(HERO_LIST.map((t) => t.id).sort());
   });
 
   it('migrates retired classes in old saves to their successors and drops monsters', () => {
@@ -32,7 +33,7 @@ describe('ガチャ限定キャラ', () => {
     expect(lim.filter((t) => t.rarity === 'SSR').length).toBeGreaterThanOrEqual(6);
     expect(lim.filter((t) => t.rarity === 'SR').length).toBeGreaterThanOrEqual(3);
     const pool = poolOf('tank').map((e) => e.id);
-    for (const t of lim) expect(pool).toContain(t.id);
+    for (const t of lim) expect(pool.includes(t.id), t.id).toBe(!t.enemyOnly);
   });
 });
 
@@ -41,7 +42,7 @@ describe('お試し：全キャラ解放', () => {
     const { newSave, unlockAllHeroes } = await import('../src/meta/collection');
     const s = newSave();
     unlockAllHeroes(s);
-    for (const t of TANK_LIST) expect(s.tanks[t.id]).toBeGreaterThanOrEqual(1);
+    for (const t of HERO_LIST) expect(s.tanks[t.id]).toBeGreaterThanOrEqual(1);
     expect(s.tanks.storm).toBe(1);
     expect(s.tanks.medic).toBe(1);
   });
@@ -63,7 +64,7 @@ describe('描き直して復活したキャラ', () => {
     const pool = poolOf('tank').map((e) => e.id);
     for (const id of ['crimson_sword', 'cat_blades', 'frost_witch', 'shadow_assassin', 'twilight_priest', 'abyss_summoner', 'elf_archer', 'sakura_miko', 'dragonblood', 'shadow_guard', 'shadow_hunter', 'dusk_mage', 'smoke_alchemist', 'iron_gunner'] as const) {
       expect(TANK_LIST.some((t) => t.id === id), id).toBe(true);
-      expect(pool, id).toContain(id);
+      expect(pool.includes(id), id).toBe(!TANKS[id].enemyOnly); // 敵専用は召喚に出ない（DECISIONS 328）
     }
   });
 });
