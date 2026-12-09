@@ -6,6 +6,7 @@
 | --- | --- | --- | --- | --- |
 | 灰色狼 | `wolf` | 横 120・高さ 80 くらい（四つ足） | とても速く走って、小刻みに噛みつく | **2026-12-09 に届いて組み込み済み**（DECISIONS 343） |
 | スライム | `slime` | 横 70・高さ 55 くらい | 序盤の群れ。ぴょんぴょん跳ねて進み、体当たり | **2026-12-09 に届いて組み込み済み**（DECISIONS 348） |
+| ミミック | `mimic` | 横 75・高さ 65 くらい | 宝箱に化けた魔物。動かず攻撃もしないが、倒すと必ず良い装備を落とす（DECISIONS 349） | スライムを金色にしたもの |
 
 ## 毎回添付する参照画像（2枚）
 
@@ -65,3 +66,25 @@ Side view, facing LEFT. Fully transparent background. No text, no glow effects, 
 ```
 
 届いたら `art/source/slime_v1_raw.png` に置いて、狼と同じ手順で切り出します（`public/sprites/manifest.json` の `slime` の仮の行を差し替え）。
+
+---
+
+## ミミック → `mimic`
+
+ミミックのシートの並び：1 待機（宝箱のふり・ときどきふたが少し開く）4コマ／2 移動 6コマ（今は使わないが、並びをそろえるため）／3 かみつき 7コマ／4 舌をべろっと出して笑う 7コマ／5 被弾 3コマ／6 倒れる（ふたが外れて崩れる）5コマ。キングスライム・盾ゴブリン・ゴブリン弓兵は今ある絵を使うので、絵は要りません。
+
+```
+16-bit pixel art sprite sheet for a 2D fantasy game, exactly the same art style, outline and shading as the attached reference images (enemy monsters).
+Enemy monster, a treasure chest mimic about 65 pixels tall and about 75 pixels wide, dark purple-black 1-pixel outline, light from the upper left, 2-3 shading tones plus one bright highlight.
+Monster: a wooden treasure chest with dark brown planks, shiny gold metal corners, gold bands and a gold keyhole lock on the front. It is secretly a monster: when the lid opens it reveals rows of sharp white teeth, a dark red mouth, a long purple tongue and one or two glowing yellow eyes inside. A few gold coins peek out of the mouth.
+Side view (three-quarter), facing LEFT. Fully transparent background. No text, no glow effects, no motion trails, no loose coins flying outside the body. Frames evenly spaced with empty space between them, the bottom of the chest on the same baseline in every frame, the chest the same size in every frame.
+6 rows:
+1) 4 frames idle: a closed treasure chest pretending to be harmless, the lid lifting a tiny crack to show glowing eyes, then shutting again
+2) 6 frames shuffle: the chest hopping forward a little on its bottom edge, lid slightly open
+3) 7 frames attack: the lid flying wide open, lunging forward and biting with the teeth, snapping shut
+4) 7 frames special: lid open, tongue sticking out and waggling, laughing, gold coins jingling inside
+5) 3 frames hurt (lid rattling, eyes squeezed shut)
+6) 5 frames defeat (the lid popping off, planks cracking, the chest collapsing into a pile of wood and gold coins)
+```
+
+届いたら `art/source/mimic_v1_raw.png` に置いて、狼・スライムと同じ手順で切り出します（`public/sprites/manifest.json` の `mimic` の仮の行を差し替え）。
