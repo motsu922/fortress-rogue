@@ -313,7 +313,8 @@ export class Battle {
       if (!auto && !mobDef) x += this.rng.int(-16, 16);
       const t: TankState = {
         id: i,
-        defId: u.tankId,
+        // 雑魚の見た目は群れの表の魔物（DECISIONS 341）
+        defId: mobDef ? mobDef.look : u.tankId,
         pilotId: u.pilotId,
         team: u.team,
         name: u.name,
@@ -567,21 +568,46 @@ export class Battle {
     const md = MOBS[m.mob!.kind];
     const def = this.defOf(m);
     const target = this.mobTarget(m);
+    // 高さは「自分の真下の地面」から測る（浮き島の上の空を飛び越えて高く上がらない）
+    const ground = (): number => {
+      let top = Infinity;
+      for (let c = Math.floor(m.x) - m.halfSpan; c <= Math.floor(m.x) + m.halfSpan; c += 2) {
+        const g = this.terrain.firstSolidBelow(c, Math.max(0, Math.floor(m.y)));
+        if (g >= 0) top = Math.min(top, g);
+      }
+      return top;
+    };
+    const glide = (want: number, speed: number): void => {
+      const step = Math.max(-speed * dt, Math.min(speed * dt, want - m.y));
+      if (step !== 0 && !bodyBlocked(this.terrain, m.x, m.y + step, m.halfSpan, m.bodyH ?? 12)) m.y += step;
+      m.vy = 0;
+      m.grounded = true;
+    };
+    const g = ground();
+    const cruise = g === Infinity ? m.y : Math.max(30, g - hover);
     if (!target) {
-      hoverStep(m, this.terrain, hover, dt);
+      glide(cruise, 70);
       return;
     }
     const dx = target.x - m.x;
     const reach = def.hitbox.w / 2 + this.defOf(target).hitbox.w / 2 + SWARM.REACH;
     m.facing = dx >= 0 ? 1 : -1;
     if (Math.abs(dx) > reach) {
-      hoverStep(m, this.terrain, hover, dt);
-      // 崖にぶつかったら上へ逃げる
-      if (hoverMove(m, this.terrain, m.facing, md.speed, dt) === 0) m.y = Math.max(20, m.y - md.speed * 0.5 * dt);
+      // 壁・崖にぶつかったら、しばらく上へ飛んで越える（その間は高さを下げない）
+      if (m.mob!.stuck > 0) {
+        m.mob!.stuck -= dt;
+        const y0 = m.y;
+        glide(m.y - md.speed, md.speed * 0.8);
+        // 上もふさがっている（橋の下など）：いったん下がって、出てから上がる
+        if (m.y === y0) hoverMove(m, this.terrain, m.facing === 1 ? -1 : 1, md.speed * 0.8, dt);
+        return;
+      }
+      glide(cruise, 70);
+      if (hoverMove(m, this.terrain, m.facing, md.speed, dt) === 0) m.mob!.stuck = SWARM.STUCK_SECONDS;
       return;
     }
     // 届いた：相手の頭の高さまで舞い降りる
-    hoverStep(m, this.terrain, SWARM.SWOOP_HOVER, dt);
+    glide(target.y - SWARM.SWOOP_HOVER, 140);
     m.mob!.cd -= dt;
     if (m.mob!.cd > 0) return;
     m.mob!.cd = md.every;
