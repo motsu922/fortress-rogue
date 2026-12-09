@@ -64,8 +64,10 @@ export function pull(save: SaveData, banner: BannerId, count: 1 | 10, rng: Rng):
     const candidates = banner === 'pilot' ? pool : pool.filter((p) => p.rarity === rarity);
     if (candidates.length === 0) rarity = 'R';
     // 目玉：SSR のときは半分の確率で目玉の3体から
+    // 自分で選んだピックアップ：同じレアリティなら半分の確率でそのキャラ（DECISIONS 329）。外れたら今までどおり（SSR は目玉の抽選へ）
+    const pick = banner === 'tank' ? candidates.find((p) => p.id === save.pickup) : undefined;
     const featured = banner === 'tank' && rarity === 'SSR' ? candidates.filter((p) => FEATURED.includes(p.id as TankId)) : [];
-    const item = featured.length && rng.next() < GACHA.featuredShare ? rng.pick(featured) : rng.pick(candidates.length ? candidates : pool.filter((p) => p.rarity === 'R'));
+    const item = pick && rng.next() < GACHA.pickupShare ? pick : featured.length && rng.next() < GACHA.featuredShare ? rng.pick(featured) : rng.pick(candidates.length ? candidates : pool.filter((p) => p.rarity === 'R'));
     save.pity[banner] = rarity === 'SSR' ? 0 : save.pity[banner] + 1;
     save.totalPulls++;
     // 英雄：同じキャラも別の個体として増える（星1・Lv1）。覚醒は融合で
@@ -81,4 +83,15 @@ export function pull(save: SaveData, banner: BannerId, count: 1 | 10, rng: Rng):
     results.push({ banner, id: item.id, rarity, isNew: prev === 0, limitBreak: null, refund: 0, pity: pityHit, owned: prev + 1, gear });
   }
   return results;
+}
+
+/** ピックアップを選ぶ（null で外す）。手に入る英雄だけ（DECISIONS 329） */
+export function setPickup(save: SaveData, id: TankId | null): boolean {
+  if (id === null) {
+    save.pickup = undefined;
+    return true;
+  }
+  if (!HERO_LIST.some((t) => t.id === id)) return false;
+  save.pickup = id;
+  return true;
 }

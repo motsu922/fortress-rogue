@@ -12,10 +12,10 @@ import { speedOf } from '../data/turns';
 import type { BannerId } from '../data/gacha';
 import { PILOTS } from '../data/pilots';
 import type { PilotId } from '../data/pilots';
-import { TANKS, weaponLabel } from '../data/tanks';
+import { HERO_LIST, TANKS, weaponLabel } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
 import { Effects } from '../effects/effects';
-import { pull, pullCost } from '../meta/gacha';
+import { pull, pullCost, setPickup } from '../meta/gacha';
 import type { PullResult } from '../meta/gacha';
 import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
@@ -146,7 +146,20 @@ export class GachaScene extends Phaser.Scene {
     // 天井まで（見出しの行に）
     const left = GACHA.pity - save.pity[b];
     u.add(textJP(this, 40, 100, `SSR確定まで あと ${left} 回`, 24, COLORS.yellow).setOrigin(0, 0.5).setStroke('#1a0e06', 5));
-    u.add(textJP(this, 330, 102, '目玉の3体は SSR の半分を占める・装備品は敵が落とす', 16, COLORS.dim).setOrigin(0, 0.5));
+    u.add(textJP(this, 330, 102, '目玉の3体は SSR の半分', 16, COLORS.dim).setOrigin(0, 0.5));
+    // 自分で選ぶピックアップ（DECISIONS 329）：選んだキャラと同じレアリティが出たら半分の確率でそのキャラ
+    const pk = save.pickup ? TANKS[save.pickup] : null;
+    u.add(
+      new NeonButton(this, 680, 98, {
+        w: 300,
+        h: 56,
+        label: pk ? `ピックアップ：${pk.name}` : 'ピックアップを選ぶ',
+        sub: pk ? `${pk.rarity} が出たら ${Math.round(GACHA.pickupShare * 100)}% でこのキャラ` : '好きなキャラを出やすく',
+        size: pk && pk.name.length > 6 ? 17 : 20,
+        accent: pk ? RARITY_COLOR[pk.rarity] : COLORS.green,
+        onPress: () => this.openPickup(),
+      }).setName('gacha-pickup'),
+    );
 
     // 目玉キャラ3体：立ち絵と性能を大きく（タップで詳細）
     FEATURED.forEach((id, i) => this.drawFeatured(u, id, 228 + i * 412, i));
@@ -265,6 +278,43 @@ export class GachaScene extends Phaser.Scene {
 
   private modal: Modal | null = null;
 
+  /** ピックアップのキャラを選ぶ（手に入る英雄から1人。もう一度押すと外す。DECISIONS 329） */
+  private openPickup() {
+    if (this.overlay || this.modal) return;
+    audio.select();
+    const m = openModal(this, 'ピックアップを選ぶ', { w: 1180, h: 660, onClose: () => (this.modal = null) });
+    this.modal = m;
+    const { c, x, y } = m;
+    c.add(textJP(this, x + 40, y + 76, `選んだキャラと同じレアリティが出たら、${Math.round(GACHA.pickupShare * 100)}% の確率でそのキャラになります（SSR の目玉の抽選より先）。`, 17, COLORS.text));
+    const order: Rarity[] = ['SSR', 'SR', 'R'];
+    const list = [...HERO_LIST].sort((a, b) => order.indexOf(a.rarity) - order.indexOf(b.rarity));
+    const COLS = 6;
+    const bw = 180;
+    const bh = 44;
+    list.forEach((t, i) => {
+      const bx = x + 40 + (i % COLS) * (bw + 4) + bw / 2;
+      const by = y + 130 + Math.floor(i / COLS) * (bh + 4) + bh / 2;
+      const on = save.pickup === t.id;
+      const btn = new NeonButton(this, bx, by, {
+        w: bw,
+        h: bh,
+        label: `${t.rarity} ${t.name}`,
+        size: t.name.length > 6 ? 15 : 17,
+        accent: RARITY_COLOR[t.rarity],
+        fill: on ? 0x5a4018 : undefined,
+        onPress: () => {
+          setPickup(save, on ? null : t.id);
+          persist();
+          m.close();
+          this.drawUi();
+        },
+      }).setName(`pickup-${t.id}`);
+      c.add(btn);
+      if (on) c.add(textJP(this, bx + bw / 2 - 6, by - bh / 2 + 2, '選択中', 12, COLORS.yellow).setOrigin(1, 0));
+    });
+    if (save.pickup) c.add(textJP(this, x + 40, y + 620, '選択中のキャラをもう一度押すと、ピックアップを外します。', 15, COLORS.dim));
+  }
+
   /** 提供割合・天井・重複の説明（大きな文字で） */
   private openRates() {
     if (this.overlay) return;
@@ -289,6 +339,7 @@ export class GachaScene extends Phaser.Scene {
     const lines = [
       '・10連は SR 以上が1枠確定',
       `・SSR が出たら ${Math.round(GACHA.featuredShare * 100)}% で目玉の3体（${FEATURED.map((f) => TANKS[f].name).join('・')}）のどれか`,
+      save.pickup ? `・ピックアップ：${TANKS[save.pickup].name}（${TANKS[save.pickup].rarity} が出たら ${Math.round(GACHA.pickupShare * 100)}% でこのキャラ）` : '・ピックアップ：画面上の「ピックアップを選ぶ」で好きなキャラを1人選ぶと、同じレアリティの半分がそのキャラに',
       `・${GACHA.pity} 回引くと SSR 確定（天井）。今の召喚はあと ${GACHA.pity - save.pity[this.banner]} 回`,
       this.banner === 'tank' ? '・英雄は R=★3・SR=★4・SSR=★5 で仲間に。同じキャラを1体素材にすると覚醒（星+1・HPと攻撃力アップ。赤★6まで）' : '・同じ装備が出ると限界突破（最大 +4）。それ以降は金貨に変わる',
     ];

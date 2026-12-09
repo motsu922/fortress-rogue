@@ -22,6 +22,8 @@ export const GACHA = {
   freePulls: true,
   /** 目玉（ピックアップ）：SSR が出たとき、この割合で目玉の3体のどれかになる（DECISIONS 168） */
   featuredShare: 0.5,
+  /** 自分で選んだピックアップ：そのキャラと同じレアリティが出たとき、この割合でそのキャラになる（DECISIONS 329） */
+  pickupShare: 0.5,
 };
 
 /** 今の召喚の目玉キャラ（召喚画面に立ち絵と性能を大きく出す） */

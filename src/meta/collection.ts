@@ -118,6 +118,8 @@ export interface SaveData {
   nextGearUid: number;
   pilots: Partial<Record<PilotId, number>>;
   pity: Record<BannerId, number>;
+  /** 自分で選んだピックアップ（英雄召喚。同じレアリティが出たら半分の確率でこのキャラ。DECISIONS 329） */
+  pickup?: TankId;
   selectedTank: TankId;
   selectedPilot: PilotId;
   totalPulls: number;
@@ -325,6 +327,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     nextUid: Math.max(nextUid, ...units.map((u) => (/^u(\d+)$/.test(u.uid) ? Number(u.uid.slice(1)) + 1 : 1))),
     pilots,
     pity: { pilot: num(r.pity?.pilot, 0), tank: num(r.pity?.tank, 0) },
+    pickup: typeof r.pickup === 'string' && HERO_LIST.some((t) => t.id === r.pickup) ? (r.pickup as TankId) : undefined,
     selectedTank,
     selectedPilot,
     totalPulls: num(r.totalPulls, 0),
