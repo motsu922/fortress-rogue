@@ -50,15 +50,15 @@ export const MATERIAL_DROP = {
 /**
  * 装備品の強化：+1 ごとに決まった量を足す（絶対値。DECISIONS 331）。
  * 足す量は「Lv1 の幅の最高値 × 比率」をきりのいい数に丸めたもの（% は 0.5% 刻み、整数はそのまま、倍率は 0.01 刻み）。
- * 主効果 mainStep・オプション subStep・基礎性能 baseStep。装備レベルや個体差によらず同じ量。
+ * 主効果 mainStep・基礎性能 baseStep。オプションは主効果の量 × subStep（半分）。装備レベルや個体差によらず同じ量。
  * +p → +p+1 の費用：強化石 stoneBase + p、輝石（+6から）p - 4、金貨 coinPerPlus ×(p+1)。
  */
 export const GEAR_ENHANCE = {
   max: 10,
   /** 主効果：+1 ごとに Lv1 最高値の 20%（例：攻撃力 +2%・移動 +5%） */
   mainStep: 0.2,
-  /** オプション：+1 ごとに Lv1 最高値の 15%（例：攻撃力 +1%） */
-  subStep: 0.15,
+  /** オプション：主効果の強化の量の何倍か（半分。例：攻撃力 +1%。DECISIONS 332） */
+  subStep: 0.5,
   /** 基礎性能（武器の攻撃力・防具の防御力）：+1 ごとに Lv1 の値の 1/3（+1%） */
   baseStep: 1 / 3,
   stoneBase: 1,

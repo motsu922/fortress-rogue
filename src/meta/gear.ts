@@ -65,9 +65,16 @@ export function mainStep(id: PilotId): number {
   const m = GEAR_MAIN[id];
   return isUniqueKey(m.key) ? 0 : plusStep(m.key, m.max, GEAR_ENHANCE.mainStep);
 }
+/** その種類を主効果に持つ装備（無ければ undefined） */
+const MAIN_OF_KEY = new Map<GearKey, PilotId>((Object.keys(GEAR_MAIN) as PilotId[]).map((id) => [GEAR_MAIN[id].key, id]));
+/** オプションの +1 ごとの量：主効果の強化の量のちょうど半分（DECISIONS 332）。主効果に無い種類は、主効果だった場合の半分 */
 export function optStep(k: GearOptKey): number {
   const r = GEAR_OPT[k];
-  return r ? plusStep(k, r.max, GEAR_ENHANCE.subStep) : 0;
+  if (!r) return 0;
+  const id = MAIN_OF_KEY.get(k);
+  if (id) return mainStep(id) * GEAR_ENHANCE.subStep;
+  const v = plusStep(k, r.max, GEAR_ENHANCE.mainStep) * GEAR_ENHANCE.subStep;
+  return GEAR_KEY[k].unit === 'int' ? Math.max(1, Math.round(v)) : v;
 }
 
 /** 主効果の量（強化値 plus を指定すると、その強化値のときの量） */
