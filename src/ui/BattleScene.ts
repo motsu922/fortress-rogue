@@ -59,6 +59,8 @@ const DEBRIS: Record<number, number[]> = {
 };
 
 const HUD_TOP = 64;
+/** 場（火の海・結界・吹雪）の絵の濃さ。中のキャラが透けて見えるように（DECISIONS 353） */
+const ZONE_ART_ALPHA = 0.45;
 /** 対戦の釣り合いの表を1人分の設定に（DECISIONS 352） */
 function pvpSetup(id: TankId): { hpMult: number; firepowerMult: number; noExecute?: boolean } {
   const t = pvpTune(id);
@@ -1128,7 +1130,9 @@ export class BattleScene extends Phaser.Scene {
   private stageTheme: import('../data/stages').BackgroundThemeId = 'skyRuins';
   private addZoneView(id: number, kind: 'fire' | 'heal' | 'frost', x: number, y: number, r: number) {
     const color = kind === 'fire' ? 0xff6020 : kind === 'heal' ? 0xffa0d0 : 0xa0e8ff;
-    const g = this.add.graphics().setDepth(27).setBlendMode(blend.glow);
+    // 地面の光はキャラ（深さ20）の下に。絵は上に重ねるが半分以上透かして、中のキャラが見えるように（DECISIONS 353）
+    const g = this.add.graphics().setDepth(17).setBlendMode(blend.glow);
+    const A = (v: number) => v * ZONE_ART_ALPHA;
     // 地面に広がる光の楕円（脈打つ）
     const draw = (k: number) => {
       g.clear();
@@ -1150,17 +1154,17 @@ export class BattleScene extends Phaser.Scene {
         im.setScale(sc * 0.6);
         art.push(im);
         // 出るとき：広がりながら現れる
-        this.tweens.add({ targets: im, scale: sc, alpha: i === 0 ? 0.9 : 0.5, duration: 420, ease: 'Back.out' });
+        this.tweens.add({ targets: im, scale: sc, alpha: A(i === 0 ? 0.9 : 0.5), duration: 420, ease: 'Back.out' });
         if (kind === 'frost') {
           // 渦が回って見えるよう、左右反転した2枚を入れ替えながら横に揺らす
-          this.tweens.add({ targets: im, alpha: { from: i === 0 ? 0.9 : 0.35, to: i === 0 ? 0.35 : 0.9 }, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 420 });
+          this.tweens.add({ targets: im, alpha: { from: A(i === 0 ? 0.9 : 0.35), to: A(i === 0 ? 0.35 : 0.9) }, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 420 });
           this.tweens.add({ targets: im, scaleX: { from: sc, to: sc * 0.92 }, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 420 });
         } else if (kind === 'fire') {
           // 炎がゆらめく：縦に伸び縮みしながら速く明滅
-          this.tweens.add({ targets: im, scaleY: { from: sc, to: sc * (i === 0 ? 1.12 : 0.9) }, alpha: { from: i === 0 ? 0.9 : 0.5, to: i === 0 ? 0.6 : 0.85 }, duration: 260 + i * 90, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 420 });
+          this.tweens.add({ targets: im, scaleY: { from: sc, to: sc * (i === 0 ? 1.12 : 0.9) }, alpha: { from: A(i === 0 ? 0.9 : 0.5), to: A(i === 0 ? 0.6 : 0.85) }, duration: 260 + i * 90, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 420 });
         } else {
           // 結界：ゆっくり脈打つ
-          this.tweens.add({ targets: im, alpha: { from: i === 0 ? 0.85 : 0.3, to: i === 0 ? 0.55 : 0.6 }, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 420 });
+          this.tweens.add({ targets: im, alpha: { from: A(i === 0 ? 0.85 : 0.3), to: A(i === 0 ? 0.55 : 0.6) }, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 420 });
         }
       }
     }
@@ -1173,9 +1177,9 @@ export class BattleScene extends Phaser.Scene {
         ph += 0.15;
         draw((Math.sin(ph) + 1) / 2);
         const rx = x + (Math.random() - 0.5) * r * 1.8;
-        if (kind === 'fire') this.effects.emit({ tex: 'fx_shell', x: rx, y: y - 2, vx: (Math.random() - 0.5) * 10, vy: -40 - Math.random() * 40, life: 0.8, scale: [0.7, 0.1], alpha: [1, 0], color: [0xffe080, 0xff4010], additive: true, depth: 31 });
-        else if (kind === 'heal') this.effects.emit({ tex: 'fx_shell', x: rx, y: y - 4, vx: (Math.random() - 0.5) * 16, vy: -22 - Math.random() * 20, life: 1.3, scale: [0.6, 0.2], alpha: [1, 0], color: [0xffffff, 0xff80b0], additive: true, depth: 31 });
-        else this.effects.emit({ tex: 'fx_shell', x: rx, y: y - 60 - Math.random() * 30, vx: 30 + Math.random() * 20, vy: 50 + Math.random() * 30, life: 1.1, scale: [0.5, 0.3], alpha: [0.9, 0], color: [0xffffff, 0xa0e0ff], additive: true, depth: 31 });
+        if (kind === 'fire') this.effects.emit({ tex: 'fx_shell', x: rx, y: y - 2, vx: (Math.random() - 0.5) * 10, vy: -40 - Math.random() * 40, life: 0.8, scale: [0.7, 0.1], alpha: [0.6, 0], color: [0xffe080, 0xff4010], additive: true, depth: 31 });
+        else if (kind === 'heal') this.effects.emit({ tex: 'fx_shell', x: rx, y: y - 4, vx: (Math.random() - 0.5) * 16, vy: -22 - Math.random() * 20, life: 1.3, scale: [0.6, 0.2], alpha: [0.6, 0], color: [0xffffff, 0xff80b0], additive: true, depth: 31 });
+        else this.effects.emit({ tex: 'fx_shell', x: rx, y: y - 60 - Math.random() * 30, vx: 30 + Math.random() * 20, vy: 50 + Math.random() * 30, life: 1.1, scale: [0.5, 0.3], alpha: [0.6, 0], color: [0xffffff, 0xa0e0ff], additive: true, depth: 31 });
       },
     });
     const name = kind === 'fire' ? '火の海' : kind === 'heal' ? '結界' : '吹雪';
@@ -2655,8 +2659,8 @@ export class BattleScene extends Phaser.Scene {
             // 聖域のドームの絵（底を足もとに）
             const dome = this.add.image(e.x, e.y + 14, 'field_sanctuary').setOrigin(0.5, 0.92).setDepth(6).setAlpha(0);
             dome.setScale((e.radius * 2.1) / dome.width);
-            this.tweens.add({ targets: dome, alpha: 0.75, duration: 500 });
-            this.tweens.add({ targets: dome, alpha: 0.5, duration: 1100, yoyo: true, repeat: -1, delay: 500 });
+            this.tweens.add({ targets: dome, alpha: 0.45, duration: 500 });
+            this.tweens.add({ targets: dome, alpha: 0.3, duration: 1100, yoyo: true, repeat: -1, delay: 500 });
             objs.push(dome);
           } else if (e.kind === 'storm') {
             const g = this.add.graphics().setDepth(5);
