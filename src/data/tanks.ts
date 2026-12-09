@@ -1381,7 +1381,7 @@ const MONSTERS: TankDef[] = [
     barrelStyle: 'axe', hitbox: { w: 13, h: 19 }, weakPoints: head(-3, -19), barrel: { pivotX: 4, pivotY: -9, length: 10 }, projectile: 'rock',
     weaponNames: { normal: '石つぶて', guard: '木の大盾', split: '石の雨' },
   }),
-  // 群れの雑魚（DECISIONS 341）：速く走って噛みつく狼。専用の絵が届くまではゴブリンの絵を灰色にして使う
+  // 群れの雑魚（DECISIONS 341）：速く走って噛みつく狼。絵は 2026-12-09 に届いた（DECISIONS 343）
   variant('vulcan', {
     id: 'wolf', monster: true, swarmOnly: true, name: '灰色狼', nameEn: 'GREY WOLF', rarity: 'R', role: '俊足',
     description: '群れで狩りをする灰色の狼。足が速く、すきを見て噛みついてくる。',
