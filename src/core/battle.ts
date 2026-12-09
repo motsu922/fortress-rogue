@@ -663,8 +663,9 @@ export class Battle {
       t.alive = true;
       if (t.mob) t.x = this.mobSpawnX();
       else {
+        // 出てきた敵は1手番ぶん待ってから動く（味方が先に構えられる。DECISIONS 344）
         t.gaugeFrom = this.clock;
-        t.nextTime = this.clock + this.defOf(t).initiative;
+        t.nextTime = this.clock + this.defOf(t).initiative + this.delayFor(t, true);
       }
       t.y = 0;
       t.vy = 0;

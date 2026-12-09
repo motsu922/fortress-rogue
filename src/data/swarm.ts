@@ -175,7 +175,7 @@ export const STORY_SWARM = {
   perWaveBase: 5,
   perWaveMax: 10,
   /** 最後の波（元の敵）に混ぜる雑魚の割合 */
-  lastWaveMix: 0.3,
+  lastWaveMix: 0,
   /** 章が1つ進むごとの雑魚の強さ */
   scalePerChapter: 0.3,
   /** ★3 のターン数：元の目標に足す（雑魚の波1つごと・雑魚何体ごとに1） */
