@@ -785,7 +785,7 @@ export class Battle {
     // 弓使い（headshotKill）は矢の全部が、銃弾（executeOnWeak：狙撃・銃撃など）は、頭に当てれば一撃必殺（ボスは除く）
     // 影分身：次の一撃を分身が引き受ける（ダメージ0）
     if (target.decoy && target.team !== owner.team) return { ...r, damage: 0 };
-    const execute = this.defOf(owner).headshotKill || wh.executeOnWeak;
+    const execute = (this.defOf(owner).headshotKill || wh.executeOnWeak) && !this.setup.units[owner.id]?.noExecute;
     if (execute && r.hitType === 'weak' && !tdef.boss && target.hp > 0) return { ...r, damage: target.hp };
     const damage = Math.round(r.damage * taken * this.skillPower(owner, weaponId) * this.markMult(owner, target) * this.incomingMult(owner, target) * this.gearHitMult(owner, target, shot));
     return damage > 0 ? { ...r, damage } : null;

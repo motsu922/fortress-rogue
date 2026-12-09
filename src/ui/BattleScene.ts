@@ -235,6 +235,8 @@ export class BattleScene extends Phaser.Scene {
           difficulty: cfg.difficulty,
           // 群れのステージの元の敵（雑魚でない敵）は少し弱く：味方は先に群れとも戦うので（DECISIONS 344）
           firepowerMult: ENEMY_DAMAGE[cfg.difficulty] * (cfg.swarm && !e.mob ? STORY_SWARM.eliteDamage : 1),
+          // ストーリーの敵は頭に当てても一撃必殺にしない（DECISIONS 346）
+          ...(cfg.story ? { noExecute: true } : {}),
           name: def.boss ? 'BOSS' : `E${i + 1}`,
           ...(e.gearMods ? { gearMods: e.gearMods } : {}),
           ...(e.mob ? { mob: e.mob } : {}),
