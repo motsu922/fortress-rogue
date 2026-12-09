@@ -177,6 +177,8 @@ export function hitboxOf(t: TankState, def: TankDef = TANKS[t.defId]): HitboxVie
 }
 /** そのユニットの連鎖（魔物は戦闘の難しさで強さが変わる） */
 export function tankLink(t: TankState, def: TankDef = TANKS[t.defId]) {
+  // 群れの雑魚は連鎖を持たない（群れを抜けた敵の弾がみな魔物の連鎖で強くなり、英雄が一撃で倒れていた。DECISIONS 342）
+  if (t.mob) return undefined;
   const l = linkFor(def.id, def.base);
   const s = l && def.monster ? monsterLinkScaled(def.id, l, t.difficulty) : l;
   const amp = def.gearFx?.chainPow ?? 0;
@@ -675,6 +677,14 @@ export class Battle {
       }
     }
     this.emit({ type: 'wave', tick: this.tick, wave: next + 1, waves: this.waves });
+    // 波を越えた：生きている味方の体力が少し戻る（最後の波の強い敵に、削られきった体で挑まないように。DECISIONS 342）
+    for (const t of this.tanks) {
+      if (!t.alive || t.team !== PLAYER_TEAM || t.mob) continue;
+      const amount = Math.min(t.maxHp - t.hp, Math.round(t.maxHp * SWARM.WAVE_HEAL));
+      if (amount <= 0) continue;
+      t.hp += amount;
+      this.emit({ type: 'heal', tick: this.tick, unitId: t.id, sourceId: t.id, amount, hpAfter: t.hp, x: t.x, y: t.y });
+    }
   }
   enemiesOf(t: TankState): TankState[] {
     return this.tanks.filter((o) => o.alive && o.team !== t.team);

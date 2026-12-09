@@ -51,6 +51,8 @@ export const SWARM = {
   STUCK_SECONDS: 0.6,
   /** 空を飛ぶ雑魚が殴るときの高さ（地面からの px。DECISIONS 341） */
   SWOOP_HOVER: 8,
+  /** 次の波が来たとき、生きている味方の体力が最大のこの割合だけ戻る（DECISIONS 342） */
+  WAVE_HEAL: 0.3,
 };
 
 /**
@@ -177,8 +179,8 @@ export const STORY_SWARM = {
   /** 章が1つ進むごとの雑魚の強さ */
   scalePerChapter: 0.3,
   /** ★3 のターン数：元の目標に足す（雑魚の波1つごと・雑魚何体ごとに1） */
-  goalPerWave: 2,
-  goalMobsPerTurn: 4,
+  goalPerWave: 4,
+  goalMobsPerTurn: 2.5,
 };
 
 /** ステージID（'3-4'）から章とステージ番号 */

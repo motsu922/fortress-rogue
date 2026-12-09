@@ -151,4 +151,11 @@ describe('群れの雑魚（DECISIONS 337）', () => {
     expect(kinds.has('harpy')).toBe(true);
     for (const e of storySwarmEnemies('4-3', [{ id: 'orc_warrior' }])) if (e.mob) expect(e.tankId).toBe(MOBS[e.mob].look);
   });
+
+  it('雑魚は連鎖を持たない（群れを抜けた敵の弾が強くならない。DECISIONS 342）', async () => {
+    const { tankLink } = await import('../src/core/battle');
+    const b = new Battle({ seed: 1, stageId: 'meadow', mode: 'vsAi', units: [hero('A'), mob('harpy'), { tankId: 'harpy', team: 1, controller: 'ai', name: 'E' }], atb: true });
+    expect(tankLink(b.tanks[1], b.defOf(b.tanks[1]))).toBeUndefined();
+    expect(tankLink(b.tanks[2], b.defOf(b.tanks[2]))).toBeTruthy();
+  });
 });
