@@ -103,7 +103,7 @@ describe('新しい雑魚（DECISIONS 349）', () => {
     expect(storySwarmEnemies('1-3', [{ id: 'orc_warrior' }]).some((e) => e.mob === 'mimic')).toBe(false);
     // ミミックの有無で目標ターンは変わらない（雑魚の数に入れない）
     const n = storySwarmEnemies('2-1', [{ id: 'orc_warrior' }]).filter((e) => e.mob && e.mob !== 'mimic').length;
-    expect(storyTurnGoal('2-1', 10, [{ id: 'orc_warrior' }])).toBe(10 + 2 * 4 + Math.ceil(n / 2.5));
+    expect(storyTurnGoal('2-1', 10, [{ id: 'orc_warrior' }])).toBe(10 + Math.ceil(n / 2.5));
   });
 
   it('盾ゴブリン・弓兵はゴブリンの多い所に出る', () => {

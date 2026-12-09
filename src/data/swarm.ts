@@ -194,9 +194,9 @@ const CHAPTER_MOBS: MobKind[][] = [
 export const STORY_SWARM = {
   /** 群れにしないステージ（はじめての戦闘の案内があるので、今までどおり） */
   skip: ['1-1'] as string[],
-  /** 雑魚だけの波の数：第1章は2、その後は3 */
-  wavesCh1: 2,
-  waves: 2,
+  /** 波の数（雑魚は各波に入り、元の敵は最後の波に入る）。1つの波で全部が始めから出る（DECISIONS 351） */
+  wavesCh1: 1,
+  waves: 1,
   /** 1つの波の雑魚の数：基本 + ステージ番号の半分 + 章。上限 */
   perWaveBase: 5,
   perWaveMax: 10,
@@ -243,9 +243,10 @@ export function storySwarmEnemies(id: string, enemies: { id: TankId; level?: num
   for (let w = 0; w < waves; w++) for (let i = 0; i < per; i++) mob(w);
   // 宝箱（ミミック）：いくつかのステージに1体、始めから置いておく（DECISIONS 349）
   if ((ch + no) % SWARM.MIMIC_EVERY === 0) push('mimic', 0);
-  // 最後の波：元の敵と、雑魚を少し
-  for (const e of base) out.push({ ...e, wave: waves });
-  for (let i = 0; i < Math.round(per * STORY_SWARM.lastWaveMix); i++) mob(waves);
+  // 元の敵は最後の波に入る（波が1つなら、始めから雑魚と一緒に出る。DECISIONS 351）
+  const last = Math.max(0, waves - 1);
+  for (const e of base) out.push({ ...e, ...(last > 0 ? { wave: last } : {}) });
+  for (let i = 0; i < Math.round(per * STORY_SWARM.lastWaveMix); i++) mob(last);
   return out;
 }
 
