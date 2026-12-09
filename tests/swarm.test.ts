@@ -171,7 +171,7 @@ describe('群れの雑魚（DECISIONS 337）', () => {
   it('序盤（第1章）の群れはスライム中心', () => {
     for (const id of ['1-2', '1-3', '1-4', '1-5', '1-6']) {
       const kinds = stageMobs(id);
-      expect(kinds.filter((k) => k === 'slime').length * 2, id).toBeGreaterThanOrEqual(kinds.length);
+      expect(kinds.filter((k) => k === 'slime' || k === 'king_slime').length * 2, id).toBeGreaterThanOrEqual(kinds.length);
     }
   });
 });

@@ -825,7 +825,7 @@ export class HudScene extends Phaser.Scene {
   private drawSwarmCount(): void {
     const b = this.bs.battle;
     if (!this.swarmCount || !b.swarm) return;
-    const left = b.tanks.filter((t) => t.team !== PLAYER_TEAM && (t.alive || t.dormant)).length;
+    const left = b.tanks.filter((t) => t.team !== PLAYER_TEAM && (t.alive || t.dormant) && !b.isTreasure(t)).length;
     this.swarmCount.setText(`残り ${left}体`);
     this.swarmWave?.setText(b.waves > 1 ? `波 ${b.waveNow + 1} / ${b.waves}` : '');
   }

@@ -13,7 +13,7 @@ import { BOSS_STAGE, STAGES, battleStageScale, getStage } from '../data/stages';
 import { bgmForStage } from '../data/bgm';
 import { LINK_STACK_POWER, LINK_TIER_COLOR, LINK_TIER_NAME, awakenText, linkFor, linkLookKey, linkShort, lookOf } from '../data/links';
 import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS, TANKS, weaponLabel } from '../data/tanks';
-import { STORY_SWARM } from '../data/swarm';
+import { STORY_SWARM, SWARM } from '../data/swarm';
 import { ENEMY_DAMAGE } from '../data/difficulty';
 import { initialStars, isAutoUnit, setAutoUnit, unitById } from '../meta/collection';
 import { tutState } from '../meta/tutorial';
@@ -242,6 +242,7 @@ export class BattleScene extends Phaser.Scene {
           ...(e.mob ? { mob: e.mob } : {}),
           ...(e.wave ? { wave: e.wave } : {}),
           ...(e.mobScale ? { mobScale: e.mobScale } : {}),
+          ...(e.splitFrom ? { splitFrom: e.splitFrom } : {}),
           ...(heroStars !== undefined ? { level: e.level ?? 1, stars: heroStars, tankLimitBreak: Math.max(0, heroStars - initialStars(e.tankId)) } : {}),
         });
       });
@@ -1212,10 +1213,12 @@ export class BattleScene extends Phaser.Scene {
       y = g >= 0 ? g : terrain.height - 40;
     }
     const boss = !!this.battle.defOf(t).boss;
+    // 宝箱（ミミック）：必ず落とし、SR 以上（ボスと同じ割合。レベルと伝説の装備はふつうの敵と同じ。DECISIONS 349）
+    const treasure = this.battle.isTreasure(t);
     const c = this.config;
     const ctx = { difficulty: c.difficulty, story: c.story, expeditionDepth: c.expedition?.depth, event: c.event };
     const lv = dropLevel(ctx, boss);
-    const d = rollDrop(c.seed ?? 0, t.id, c.difficulty, boss, x, y, lv, legendChance(ctx, boss));
+    const d = rollDrop(c.seed ?? 0, t.id, c.difficulty, boss || treasure, x, y, lv, legendChance(ctx, boss));
     if (!d) return;
     this.drops.push(d);
     this.time.delayedCall(650, () => this.spawnPillar(d));
@@ -2807,6 +2810,14 @@ export class BattleScene extends Phaser.Scene {
           this.popup({ x: t.x, y: t.y - 66, text: 'アンコール！もう一度', color: 0xffc0f0, big: true });
           this.playFx('holy', t.x, t.y, 50);
           this.effects.splitBurst(t.x, t.y - 20, 0xffc0f0);
+        } else if (e.kind === 'shieldBlock') {
+          // 盾ゴブリンが正面の弾を盾で受けた（DECISIONS 349）
+          this.popup({ x: t.x, y: t.y - 46, text: '盾で防いだ！', color: 0xc8c8d8 });
+          this.effects.bounce(t.x + t.facing * 8, t.y - 8, 0xe0e0f0);
+        } else if (e.kind === 'split') {
+          // キングスライムが分かれた（DECISIONS 349）
+          if (e.value > 0 && t.id % e.value === 0) this.popup({ x: t.x, y: t.y - 40, text: '分裂！', color: 0x9aff6a });
+          this.effects.splitBurst(t.x, t.y - 6, 0x9aff6a);
         } else if (e.kind === 'cdCut') {
           // 伝説の装備：撃破・ヘッドショットでわざの待ちが縮む（DECISIONS 316）
           this.popup({ x: t.x, y: t.y - 62, text: `わざの待ち −${e.value}`, color: 0xffd84d });
@@ -2914,6 +2925,17 @@ export class BattleScene extends Phaser.Scene {
         audio.airstrike();
         this.shake(10, 400);
         this.events.emit('wave', e.wave, e.waves);
+        break;
+      }
+      case 'mobShot': {
+        // 弓兵の矢（DECISIONS 349）：射た所から相手へ飛ぶ短い線
+        this.views[e.unitId].fire(false);
+        const ang = Math.atan2(e.ty - e.y, e.tx - e.x);
+        const arrow = this.add.rectangle(e.x, e.y, 12, 2, 0xe8d8a8).setRotation(ang).setDepth(30);
+        this.tweens.add({ targets: arrow, x: e.tx, y: e.ty, duration: (SWARM.ARROW_SECONDS * 1000) / SIM_SPEED, onComplete: () => {
+          arrow.destroy();
+          this.effects.bounce(e.tx, e.ty, 0xe8d8a8);
+        } });
         break;
       }
       case 'mobHit': {

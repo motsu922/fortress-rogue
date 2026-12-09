@@ -17,6 +17,8 @@ export interface HitResult {
   multiplier: number;
   damage: number;
   distance: number;
+  /** 盾ゴブリンの盾で防がれた（DECISIONS 349） */
+  shielded?: boolean;
 }
 
 /** 点と戦車矩形の距離（内部なら0） */

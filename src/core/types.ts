@@ -43,6 +43,8 @@ export interface UnitSetup {
   mobScale?: number;
   /** 何番目の波で出てくるか（0＝始めから。前の波の敵が全滅したら次の波が出る） */
   wave?: number;
+  /** 分かれて出てくる雑魚（キングスライムの子。DECISIONS 349）：親はこの並びの i + splitFrom 番目。親が倒れるまで出てこない */
+  splitFrom?: number;
 }
 
 export interface BattleSetup {
@@ -82,6 +84,8 @@ export interface TankState extends TankBody {
   /** まだ出てきていない波の敵（alive=false のまま待つ） */
   wave?: number;
   dormant?: boolean;
+  /** 分かれて出てくる雑魚の親（tanks の番号。DECISIONS 349）。親が倒れるまで dormant のまま */
+  splitParent?: number;
   /** 不死（reviveOnce）を使った */
   revivedOnce?: boolean;
   id: number;
@@ -282,7 +286,7 @@ export type BattleEvent =
   | { type: 'bounce'; tick: number; projId: number; x: number; y: number; weaponId: WeaponId }
   | { type: 'chain'; tick: number; sourceId: number; targetId: number; x: number; y: number; tx: number; ty: number }
   | { type: 'hook'; tick: number; unitId: number; x: number; y: number; ax: number; ay: number; hit: boolean }
-  | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare' | 'mark' | 'haste' | 'dice' | 'charge' | 'thrown' | 'selfDestruct' | 'burn' | 'root' | 'vuln' | 'sleep' | 'wake' | 'ward' | 'decoy' | 'regen' | 'cleanse' | 'shield' | 'counter' | 'swap' | 'blink' | 'drain' | 'chill' | 'encore' | 'guardEnd' | 'cdCut' | 'streak'; value: number; x: number; y: number }
+  | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare' | 'mark' | 'haste' | 'dice' | 'charge' | 'thrown' | 'selfDestruct' | 'burn' | 'root' | 'vuln' | 'sleep' | 'wake' | 'ward' | 'decoy' | 'regen' | 'cleanse' | 'shield' | 'counter' | 'swap' | 'blink' | 'drain' | 'chill' | 'encore' | 'guardEnd' | 'cdCut' | 'streak' | 'split' | 'shieldBlock'; value: number; x: number; y: number }
   /** 残る場（火の海・桜の結界・吹雪）：置いた／消えた */
   | { type: 'zone'; tick: number; id: number; ownerId: number; kind: 'fire' | 'heal' | 'frost'; x: number; y: number; radius: number; turns: number; state: 'placed' | 'gone' }
   /** 押すだけの固有スキルの場（月夜・雷雲・聖域）。pulse＝手番の始めに効いた（points＝雷が落ちた所） */
@@ -298,4 +302,6 @@ export type BattleEvent =
   | { type: 'wave'; tick: number; wave: number; waves: number }
   /** 群れの雑魚が殴った */
   | { type: 'mobHit'; tick: number; unitId: number; targetId: number; amount: number; x: number; y: number }
+  /** 弓兵の矢（見た目だけ。ダメージは別の damage で入る。DECISIONS 349） */
+  | { type: 'mobShot'; tick: number; unitId: number; targetId: number; x: number; y: number; tx: number; ty: number }
   | { type: 'battleEnd'; tick: number; result: BattleResult };

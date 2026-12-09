@@ -6,7 +6,7 @@ import type { TankDef, TankId } from './tanks';
  * 近い味方へ歩いて行き、届いたら一定の間隔で殴る。わざの爆風・直撃・連鎖などは英雄と同じ仕組みで当たる。
  * 釣り合いの数値はここだけで変える。
  */
-export type MobKind = 'goblin' | 'skeleton' | 'bomber' | 'orc' | 'wolf' | 'harpy' | 'slime';
+export type MobKind = 'goblin' | 'skeleton' | 'bomber' | 'orc' | 'wolf' | 'harpy' | 'slime' | 'shield' | 'archer' | 'king_slime' | 'mimic';
 
 export interface MobDef {
   kind: MobKind;
@@ -29,10 +29,19 @@ export interface MobDef {
   fly?: number;
   /** 跳ねて進む：この間隔（秒）で前へ跳ぶ。跳んでいない間は止まっている（DECISIONS 345） */
   hop?: number;
+  /** 盾：正面（向いている側）の、頭より下への直撃をこの倍率に減らす。上からの弾・爆風は防げない（DECISIONS 349） */
+  shield?: number;
+  /** 弓：相手からこの横の距離まで近づいたら止まり、矢を射る（DECISIONS 349） */
+  ranged?: number;
+  /** 分かれる：HPで倒れると、この雑魚が count 体その場に出てくる（落ちたときは出ない。DECISIONS 349） */
+  split?: { kind: MobKind; count: number };
+  /** 宝箱（ミミック）：動かず攻撃もしない。倒すと必ず SR 以上の装備を落とす。波の全滅・勝ち負けには数えない（DECISIONS 349） */
+  treasure?: boolean;
 }
 
 export const MOBS: Record<MobKind, MobDef> = {
-  goblin: { kind: 'goblin', look: 'goblin_shield', name: 'ゴブリン', maxHp: 140, attack: 30, every: 1.2, speed: 90 },
+  // DECISIONS 349：盾の絵は盾ゴブリンに回し、ふつうのゴブリンは呪術師の絵にした
+  goblin: { kind: 'goblin', look: 'goblin_shaman', name: 'ゴブリン', maxHp: 140, attack: 30, every: 1.2, speed: 90 },
   skeleton: { kind: 'skeleton', look: 'skeleton_warrior', name: '骸骨兵', maxHp: 120, attack: 34, every: 1.4, speed: 75, reviveOnce: 0.5, reviveTurns: 3 },
   bomber: { kind: 'bomber', look: 'goblin_bomber', name: '爆弾ゴブリン', maxHp: 90, attack: 0, every: 1, speed: 120, bomb: { damage: 110, radius: 44 } },
   orc: { kind: 'orc', look: 'orc_warrior', name: 'オーク', maxHp: 420, attack: 70, every: 1.6, speed: 60 },
@@ -41,6 +50,11 @@ export const MOBS: Record<MobKind, MobDef> = {
   // DECISIONS 345：序盤のスライム。いちばん弱い。跳ねて進む（平均するとゴブリンより遅い）
   slime: { kind: 'slime', look: 'slime', name: 'スライム', maxHp: 70, attack: 14, every: 1.1, speed: 120, hop: 0.9 },
   harpy: { kind: 'harpy', look: 'harpy', name: 'ハーピー', maxHp: 110, attack: 26, every: 1.2, speed: 130, fly: 34 },
+  // DECISIONS 349：倒し方を変えないといけない雑魚
+  shield: { kind: 'shield', look: 'goblin_shield', name: '盾ゴブリン', maxHp: 150, attack: 26, every: 1.3, speed: 70, shield: 0.2 },
+  archer: { kind: 'archer', look: 'goblin_archer', name: 'ゴブリン弓兵', maxHp: 80, attack: 18, every: 2, speed: 85, ranged: 190 },
+  king_slime: { kind: 'king_slime', look: 'king_slime', name: 'キングスライム', maxHp: 300, attack: 30, every: 1.3, speed: 110, hop: 1.3, split: { kind: 'slime', count: 2 } },
+  mimic: { kind: 'mimic', look: 'mimic', name: 'ミミック', maxHp: 220, attack: 0, every: 1, speed: 0, treasure: true },
 };
 
 export const SWARM = {
@@ -57,6 +71,10 @@ export const SWARM = {
   SWOOP_HOVER: 8,
   /** スライムが跳ぶときの上向きの速さ（px/秒。DECISIONS 345） */
   SLIME_HOP_VY: 150,
+  /** 弓兵の矢が届くまでの秒（矢が飛ぶ見た目の時間。ダメージは射た時に入る） */
+  ARROW_SECONDS: 0.45,
+  /** 宝箱（ミミック）を置くステージ：(章 + ステージ番号) をこの数で割った余りが 0 の所に1体（DECISIONS 349） */
+  MIMIC_EVERY: 3,
   /** 次の波が来たとき、生きている味方の体力が最大のこの割合だけ戻る（DECISIONS 342） */
   WAVE_HEAL: 0.3,
 };
@@ -111,46 +129,48 @@ export interface SwarmEnemy {
   wave?: number;
   /** 雑魚の強さ（HP・攻撃の倍率） */
   mobScale?: number;
+  /** 分かれて出てくる子（親はこの並びの i + splitFrom 番目。DECISIONS 349） */
+  splitFrom?: number;
 }
 
 /**
  * ステージごとの雑魚の顔ぶれ（並びの順にくり返す。DECISIONS 341）。
- * 場所と話に合わせる：序盤（第1章）はスライム中心、月夜・丘は狼、空はハーピー、墓・砦は骸骨。ここに無いステージは章の顔ぶれ
+ * 場所と話に合わせる：序盤（第1章）はスライム中心（山場にキングスライム）、ゴブリンの多い所に盾ゴブリン・弓兵（DECISIONS 349）、月夜・丘は狼、空はハーピー、墓・砦は骸骨。ここに無いステージは章の顔ぶれ
  */
 const STAGE_MOBS: Record<string, MobKind[]> = {
   '1-2': ['slime', 'slime', 'slime', 'slime'],
   '1-3': ['slime', 'slime', 'goblin', 'slime'],
-  '1-4': ['slime', 'wolf', 'slime', 'slime', 'goblin'],
+  '1-4': ['slime', 'wolf', 'slime', 'king_slime', 'goblin'],
   '1-5': ['slime', 'goblin', 'slime', 'harpy', 'slime'],
-  '1-6': ['slime', 'goblin', 'slime', 'bomber', 'slime', 'orc'],
-  '2-1': ['wolf', 'wolf', 'goblin', 'wolf'],
+  '1-6': ['slime', 'goblin', 'slime', 'bomber', 'slime', 'king_slime'],
+  '2-1': ['wolf', 'wolf', 'shield', 'wolf'],
   '2-2': ['skeleton', 'skeleton', 'skeleton', 'orc'],
   '2-3': ['skeleton', 'harpy', 'skeleton', 'bomber'],
   '2-4': ['skeleton', 'skeleton', 'bomber', 'orc', 'skeleton'],
-  '2-5': ['harpy', 'goblin', 'harpy', 'bomber', 'skeleton'],
+  '2-5': ['harpy', 'shield', 'archer', 'bomber', 'skeleton'],
   '2-6': ['skeleton', 'wolf', 'skeleton', 'orc', 'wolf'],
   '3-1': ['harpy', 'harpy', 'harpy', 'bomber'],
   '3-2': ['harpy', 'wolf', 'harpy', 'wolf'],
-  '3-3': ['skeleton', 'goblin', 'bomber', 'skeleton', 'orc'],
+  '3-3': ['skeleton', 'shield', 'bomber', 'skeleton', 'archer'],
   '3-4': ['skeleton', 'skeleton', 'orc', 'skeleton', 'bomber'],
   '3-5': ['wolf', 'harpy', 'orc', 'wolf', 'skeleton'],
   '3-6': ['harpy', 'skeleton', 'orc', 'harpy', 'bomber'],
-  '4-1': ['wolf', 'goblin', 'wolf', 'bomber'],
+  '4-1': ['wolf', 'shield', 'wolf', 'archer'],
   '4-2': ['harpy', 'harpy', 'wolf', 'harpy'],
   '4-3': ['wolf', 'wolf', 'wolf', 'orc'],
   '4-4': ['skeleton', 'wolf', 'skeleton', 'bomber', 'skeleton'],
   '4-5': ['wolf', 'skeleton', 'harpy', 'orc', 'bomber'],
   '4-6': ['harpy', 'wolf', 'orc', 'harpy', 'skeleton'],
-  '5-1': ['goblin', 'bomber', 'wolf', 'goblin', 'bomber'],
-  '5-2': ['goblin', 'harpy', 'goblin', 'bomber', 'orc'],
+  '5-1': ['shield', 'bomber', 'archer', 'goblin', 'shield'],
+  '5-2': ['goblin', 'harpy', 'archer', 'bomber', 'orc'],
   '5-3': ['wolf', 'harpy', 'wolf', 'orc'],
-  '5-4': ['orc', 'bomber', 'goblin', 'orc', 'bomber'],
+  '5-4': ['orc', 'archer', 'shield', 'orc', 'bomber'],
   '5-5': ['skeleton', 'wolf', 'harpy', 'skeleton', 'orc'],
   '5-6': ['orc', 'wolf', 'bomber', 'orc', 'harpy'],
   '6-1': ['wolf', 'skeleton', 'harpy', 'orc'],
   '6-2': ['harpy', 'harpy', 'harpy', 'wolf', 'harpy'],
   '6-3': ['skeleton', 'skeleton', 'orc', 'bomber', 'skeleton'],
-  '6-4': ['orc', 'wolf', 'harpy', 'bomber', 'orc'],
+  '6-4': ['orc', 'archer', 'harpy', 'shield', 'orc'],
   '6-5': ['harpy', 'wolf', 'harpy', 'skeleton', 'wolf'],
   '6-6': ['harpy', 'skeleton', 'orc', 'wolf', 'bomber', 'orc'],
 };
@@ -165,9 +185,9 @@ export function stageMobs(id: string): MobKind[] {
 const CHAPTER_MOBS: MobKind[][] = [
   ['slime', 'slime', 'goblin', 'slime', 'bomber'],
   ['skeleton', 'skeleton', 'goblin', 'bomber', 'skeleton', 'orc'],
-  ['goblin', 'skeleton', 'bomber', 'orc', 'goblin', 'skeleton'],
+  ['shield', 'skeleton', 'bomber', 'orc', 'archer', 'skeleton'],
   ['skeleton', 'bomber', 'orc', 'skeleton', 'goblin', 'orc'],
-  ['orc', 'goblin', 'bomber', 'skeleton', 'orc', 'bomber'],
+  ['orc', 'shield', 'bomber', 'archer', 'orc', 'skeleton'],
   ['orc', 'skeleton', 'bomber', 'orc', 'skeleton', 'bomber'],
 ];
 
@@ -213,11 +233,19 @@ export function storySwarmEnemies(id: string, enemies: { id: TankId; level?: num
   const scale = Math.round((1 + STORY_SWARM.scalePerChapter * (ch - 1)) * 100) / 100;
   const out: SwarmEnemy[] = [];
   let k = no;
-  const mob = (wave: number): SwarmEnemy => ({ tankId: MOBS_LOOK[pool[k++ % pool.length]], mob: pool[(k - 1) % pool.length], wave, mobScale: scale });
-  for (let w = 0; w < waves; w++) for (let i = 0; i < per; i++) out.push(mob(w));
+  const push = (kind: MobKind, wave: number): void => {
+    out.push({ tankId: MOBS_LOOK[kind], mob: kind, wave, mobScale: scale });
+    // 分かれる雑魚（キングスライム）：子を親のすぐ後ろに並べておく（親が倒れるまで出てこない）
+    const sp = MOBS[kind].split;
+    if (sp) for (let j = 1; j <= sp.count; j++) out.push({ tankId: MOBS_LOOK[sp.kind], mob: sp.kind, wave, mobScale: scale, splitFrom: -j });
+  };
+  const mob = (wave: number): void => push(pool[k++ % pool.length], wave);
+  for (let w = 0; w < waves; w++) for (let i = 0; i < per; i++) mob(w);
+  // 宝箱（ミミック）：いくつかのステージに1体、始めから置いておく（DECISIONS 349）
+  if ((ch + no) % SWARM.MIMIC_EVERY === 0) push('mimic', 0);
   // 最後の波：元の敵と、雑魚を少し
   for (const e of base) out.push({ ...e, wave: waves });
-  for (let i = 0; i < Math.round(per * STORY_SWARM.lastWaveMix); i++) out.push(mob(waves));
+  for (let i = 0; i < Math.round(per * STORY_SWARM.lastWaveMix); i++) mob(waves);
   return out;
 }
 
@@ -225,7 +253,7 @@ export function storySwarmEnemies(id: string, enemies: { id: TankId; level?: num
 export function storyTurnGoal(id: string, turnGoal: number, enemies: { id: TankId }[]): number {
   if (!isSwarmStage(id)) return turnGoal;
   const list = storySwarmEnemies(id, enemies);
-  const mobs = list.filter((e) => e.mob).length;
+  const mobs = list.filter((e) => e.mob && !MOBS[e.mob].treasure).length;
   const waves = Math.max(...list.map((e) => e.wave ?? 0));
   return turnGoal + waves * STORY_SWARM.goalPerWave + Math.ceil(mobs / STORY_SWARM.goalMobsPerTurn);
 }

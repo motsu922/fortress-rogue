@@ -169,6 +169,8 @@ export const LINK_BY_MONSTER: Record<string, LinkDef> = {
   skeleton_warrior: { name: '骨の渇き', kind: 'drain', value: 0.6, also: [{ kind: 'homing', value: 700 }, { kind: 'power', value: 1 }] },
   slime: { name: 'ぷるぷるの弾み', kind: 'power', value: 1, also: [{ kind: 'homing', value: 700 }] },
   // 狼は群れ専用で連鎖は使われない（DECISIONS 342）。魔物はみな連鎖を持つ決まりなので表には置く
+  king_slime: { name: 'ぷるぷるの王冠', kind: 'power', value: 1, also: [{ kind: 'homing', value: 700 }] },
+  mimic: { name: 'お宝の口', kind: 'power', value: 1, also: [{ kind: 'homing', value: 700 }] },
   wolf: { name: '群れの牙', kind: 'power', value: 1, also: [{ kind: 'homing', value: 700 }] },
   harpy: { name: '突風の羽ばたき', kind: 'knockback', value: 240, also: [{ kind: 'homing', value: 700 }, { kind: 'power', value: 1 }] },
   troll: { name: '巨体の怪力', kind: 'size', value: 12, also: [{ kind: 'homing', value: 700 }, { kind: 'power', value: 1 }] },

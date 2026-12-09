@@ -45,7 +45,7 @@ export type LimitedId =
   | 'clock_tinker'
   | 'marionetta';
 /** 敵専用のモンスター（ガチャ・編成には出ない） */
-export type MonsterId = 'skeleton_warrior' | 'harpy' | 'dark_elf_sniper' | 'troll' | 'goblin_shield' | 'wisp' | 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'necromancer' | 'dragon' | 'cyclops' | 'golem' | 'hydra' | 'wolf' | 'slime';
+export type MonsterId = 'skeleton_warrior' | 'harpy' | 'dark_elf_sniper' | 'troll' | 'goblin_shield' | 'wisp' | 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'necromancer' | 'dragon' | 'cyclops' | 'golem' | 'hydra' | 'wolf' | 'slime' | 'king_slime' | 'mimic';
 /** 役割の分類（HANGARの表示・敵編成の組み立てに使う） */
 export type RoleClass = 'attacker' | 'tank' | 'support' | 'air'
 export type Rarity = 'R' | 'SR' | 'SSR';
@@ -1398,6 +1398,24 @@ const MONSTERS: TankDef[] = [
     trait: { name: 'ぷるぷる', text: '跳ねて進む' },
     barrelStyle: 'club', hitbox: { w: 14, h: 12 }, weakPoints: head(-3, -12), barrel: { pivotX: 4, pivotY: -6, length: 6 }, projectile: 'orb',
     weaponNames: { normal: '体当たり' },
+  }),
+  // 群れの雑魚（DECISIONS 349）：大きなスライム。倒すと小さなスライム2匹に分かれる。絵はスライムを大きくして使う
+  variant('vulcan', {
+    id: 'king_slime', monster: true, swarmOnly: true, name: 'キングスライム', nameEn: 'KING SLIME', rarity: 'R', role: '分裂',
+    description: 'スライムがたくさん集まった大きなかたまり。倒すと小さなスライムに分かれる。',
+    maxHp: 900, moveRange: 80, weapons: ['normal'],
+    trait: { name: '分裂', text: '倒すと小さなスライム2匹に分かれる' },
+    barrelStyle: 'club', hitbox: { w: 24, h: 20 }, weakPoints: head(-5, -20), barrel: { pivotX: 6, pivotY: -10, length: 8 }, projectile: 'orb',
+    weaponNames: { normal: 'のしかかり' },
+  }),
+  // 群れの雑魚（DECISIONS 349）：宝箱に化けた魔物。動かず攻撃もしないが、倒すと必ず良い装備を落とす。絵が届くまではスライムを金色にして使う
+  variant('vulcan', {
+    id: 'mimic', monster: true, swarmOnly: true, name: 'ミミック', nameEn: 'MIMIC', rarity: 'R', role: '宝箱',
+    description: '宝箱に化けた魔物。じっとしているが、倒すと中から装備がこぼれ出る。',
+    maxHp: 900, moveRange: 0, weapons: ['normal'],
+    trait: { name: 'お宝', text: '倒すと必ず SR 以上の装備を落とす' },
+    barrelStyle: 'club', hitbox: { w: 18, h: 16 }, weakPoints: head(-4, -16), barrel: { pivotX: 4, pivotY: -8, length: 6 }, projectile: 'orb',
+    weaponNames: { normal: 'かみつき' },
   }),
   variant('medic', {
     id: 'wisp', monster: true, name: '鬼火の精', nameEn: 'WILL-O-WISP', rarity: 'SR', role: '呪い・支援', roleClass: 'support',

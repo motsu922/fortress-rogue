@@ -355,6 +355,17 @@ export class Battle {
         t.dormant = true;
         t.alive = false;
       }
+      // 分かれて出てくる子（キングスライム。DECISIONS 349）：親が倒れるまで出てこない
+      if (u.splitFrom) {
+        t.splitParent = i + u.splitFrom;
+        t.dormant = true;
+        t.alive = false;
+      }
+      // 宝箱（ミミック）：群れの出てくる所ではなく、戦場の真ん中あたりに置く
+      if (mobDef?.treasure) {
+        t.x = W * (0.5 + this.mobSide * (0.06 + 0.1 * this.rng.next()));
+        t.homeX = t.x;
+      }
       dropToGround(t, this.terrain);
       // 飛行ユニットは地表から浮いた高度で出撃
       if (def.flying) {
@@ -521,12 +532,13 @@ export class Battle {
         if (settleStep(m, this.terrain, dt)) this.destroy(m, 'fall');
         continue;
       }
+      if (md.treasure) continue;
       const target = this.mobTarget(m);
       if (!target) continue;
       const dx = target.x - m.x;
-      const reach = def.hitbox.w / 2 + this.defOf(target).hitbox.w / 2 + SWARM.REACH;
+      const reach = md.ranged ?? def.hitbox.w / 2 + this.defOf(target).hitbox.w / 2 + SWARM.REACH;
       m.facing = dx >= 0 ? 1 : -1;
-      if (Math.abs(dx) > reach || Math.abs(target.y - m.y) > 40) {
+      if (Math.abs(dx) > reach || (!md.ranged && Math.abs(target.y - m.y) > 40)) {
         if (md.hop) {
           // スライム：その場で少し待ってから、前へぴょんと跳ぶ（DECISIONS 345）
           m.mob.hop = (m.mob.hop ?? md.hop * this.rng.next()) - dt;
@@ -558,6 +570,12 @@ export class Battle {
         // 届いたら自爆（destroy の selfDestruct で爆発する）
         m.hp = 0;
         this.destroy(m, 'hp');
+        continue;
+      }
+      if (md.ranged) {
+        // 弓兵：その場から矢を射る（見た目の矢は mobShot。ダメージは射た時に入る）
+        this.emit({ type: 'mobShot', tick: this.tick, unitId: m.id, targetId: target.id, x: m.x, y: m.y - def.hitbox.h * 0.6, tx: target.x, ty: target.y - this.defOf(target).hitbox.h * 0.5 });
+        this.mobStrike(m, target, md.attack, true);
         continue;
       }
       this.mobStrike(m, target, md.attack);
@@ -627,7 +645,7 @@ export class Battle {
     this.mobStrike(m, target, md.attack);
   }
   /** 雑魚の殴り：守り・盾・影分身は英雄の攻撃と同じように効く */
-  private mobStrike(m: TankState, target: TankState, base: number): void {
+  private mobStrike(m: TankState, target: TankState, base: number, ranged = false): void {
     if (this.dodgeByDecoy(m, target)) return;
     let amount = Math.round(base * this.firepowerOf(m) * this.incomingMult(m, target) * this.guardFactor(target) * this.guardingFactor(target));
     if (amount <= 0) return;
@@ -640,7 +658,7 @@ export class Battle {
     target.hp = Math.max(0, target.hp - amount);
     target.stats.damageTaken += amount;
     m.stats.damageDealt += amount;
-    this.emit({ type: 'mobHit', tick: this.tick, unitId: m.id, targetId: target.id, amount, x: m.x, y: m.y });
+    if (!ranged) this.emit({ type: 'mobHit', tick: this.tick, unitId: m.id, targetId: target.id, amount, x: m.x, y: m.y });
     this.emit({ type: 'damage', tick: this.tick, unitId: target.id, sourceId: m.id, amount, hitType: 'direct', x: target.x, y: target.y - 10, hpAfter: target.hp });
     if (target.hp <= 0) {
       this.onKill(m);
@@ -663,8 +681,8 @@ export class Battle {
   /** 群れ：今いる敵が全滅して、まだ出ていない波があれば次の波を出す */
   private spawnWaveIfClear(): void {
     if (this.phase === 'over') return;
-    if (this.tanks.some((t) => t.alive && t.team !== PLAYER_TEAM)) return;
-    const pending = this.tanks.filter((t) => t.dormant);
+    if (this.tanks.some((t) => t.alive && t.team !== PLAYER_TEAM && !this.isTreasure(t))) return;
+    const pending = this.tanks.filter((t) => t.dormant && t.splitParent === undefined);
     if (!pending.length) return;
     const next = Math.min(...pending.map((t) => t.wave ?? 0));
     this.waveNow = next;
@@ -697,6 +715,28 @@ export class Battle {
       t.hp += amount;
       this.emit({ type: 'heal', tick: this.tick, unitId: t.id, sourceId: t.id, amount, hpAfter: t.hp, x: t.x, y: t.y });
     }
+  }
+  /** 宝箱（ミミック）：波の全滅・勝ち負けに数えない（DECISIONS 349） */
+  isTreasure(t: TankState): boolean {
+    return !!t.mob && !!MOBS[t.mob.kind].treasure;
+  }
+  /** 分かれる雑魚が倒れた：HPで倒れたら子がその場に出てくる。落ちたら子も出ない（DECISIONS 349） */
+  private splitOnDeath(t: TankState, cause: 'hp' | 'fall'): void {
+    const kids = this.tanks.filter((k) => k.splitParent === t.id && k.dormant);
+    kids.forEach((k, j) => {
+      k.dormant = false;
+      if (cause !== 'hp' || t.fellOut) return;
+      k.alive = true;
+      k.x = Math.max(6, Math.min(this.terrain.width - 6, t.x + (j - (kids.length - 1) / 2) * 14));
+      k.y = t.y;
+      k.facing = t.facing;
+      // 左右へぴょんと分かれる
+      k.vx = (j % 2 === 0 ? -1 : 1) * 50;
+      k.vy = -SWARM.SLIME_HOP_VY;
+      k.grounded = false;
+      if (k.mob) k.mob.cd = MOBS[k.mob.kind].every;
+      this.emit({ type: 'status', tick: this.tick, unitId: k.id, sourceId: t.id, kind: 'split', value: kids.length, x: k.x, y: k.y });
+    });
   }
   enemiesOf(t: TankState): TankState[] {
     return this.tanks.filter((o) => o.alive && o.team !== t.team);
@@ -787,8 +827,11 @@ export class Battle {
     if (target.decoy && target.team !== owner.team) return { ...r, damage: 0 };
     const execute = (this.defOf(owner).headshotKill || wh.executeOnWeak) && !this.setup.units[owner.id]?.noExecute;
     if (execute && r.hitType === 'weak' && !tdef.boss && target.hp > 0) return { ...r, damage: target.hp };
-    const damage = Math.round(r.damage * taken * this.skillPower(owner, weaponId) * this.markMult(owner, target) * this.incomingMult(owner, target) * this.gearHitMult(owner, target, shot));
-    return damage > 0 ? { ...r, damage } : null;
+    // 盾ゴブリン（DECISIONS 349）：向いている側から、頭より下に当たった直撃は盾で防ぐ（上からの弾・頭・爆風は通る）
+    const sh = target.mob ? MOBS[target.mob.kind].shield : undefined;
+    const shielded = sh !== undefined && (r.hitType === 'direct' || r.hitType === 'weak') && (x - target.x) * target.facing > 0 && y > target.y - tdef.hitbox.h * 0.65;
+    const damage = Math.round(r.damage * taken * (shielded ? sh : 1) * this.skillPower(owner, weaponId) * this.markMult(owner, target) * this.incomingMult(owner, target) * this.gearHitMult(owner, target, shot));
+    return damage > 0 ? { ...r, damage, ...(shielded ? { shielded: true } : {}) } : null;
   }
 
   /** 相手に状態異常が付いているか（毒・燃焼・鈍足・印・眠り・根・弱体・気絶） */
@@ -1756,6 +1799,7 @@ export class Battle {
     this.emit({ type: 'bounce', tick: this.tick, projId: p.id, x, y, weaponId: p.weaponId });
     if (!r) return;
     if (this.dodgeByDecoy(owner, t)) return;
+    if (r.shielded) this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'shieldBlock', value: 1, x: t.x, y: t.y });
     // 連鎖で貫通になった弾は 0.85 倍
     const rb = r.damage < t.hp ? this.rangeBonusOf(p, x, y) : 1;
     const damage = Math.max(1, Math.round(r.damage * rb * (((p.weapon ?? WEAPONS[p.weaponId]).pierceUnits?.damageMult ?? 0.85) + (this.defOf(owner).pierceBonus ?? 0))));
@@ -1872,6 +1916,7 @@ export class Battle {
       if (!r) continue;
       // 遠くから当てるほど強い（敵にだけ。最大 ×1.5。一撃必殺はそのまま）（DECISIONS 215）
       const rb = t.team !== owner.team && r.damage < t.hp ? rangeBonus : 1;
+      if (r.shielded) this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'shieldBlock', value: 1, x: t.x, y: t.y });
       hits.push({ t, damage: Math.round(r.damage * rb), hitType: r.hitType, range: rb > 1.001 ? rb : undefined });
     }
     // 雷撃：最も近い敵へ連鎖
@@ -2687,6 +2732,7 @@ export class Battle {
       if (a && a.team !== t.team) a.stats.kills++;
     }
     this.emit({ type: 'destroyed', tick: this.tick, unitId: t.id, cause, x: t.x, y: t.y });
+    if (t.mob && MOBS[t.mob.kind].split) this.splitOnDeath(t, cause);
     if (this.turrets.length) this.removeTurrets((q) => q.ownerId === t.id);
     // 捨て身の覚悟：HPで倒れると、その場で大爆発（倒した後の爆風で敵を巻き込む）
     const sd = this.defOf(t).selfDestruct;
@@ -2801,7 +2847,7 @@ export class Battle {
     // 落ちて戻ってくる途中のユニットは、まだ戦っている
     const inPlay = (u: TankState) => u.alive || (u.respawnIn ?? 0) > 0 || !!u.dormant;
     const playerAlive = this.tanks.some((u) => inPlay(u) && u.team === PLAYER_TEAM);
-    const enemyAlive = this.tanks.some((u) => inPlay(u) && u.team !== PLAYER_TEAM);
+    const enemyAlive = this.tanks.some((u) => inPlay(u) && u.team !== PLAYER_TEAM && !this.isTreasure(u));
     // 大ボスを倒したら、ほかの敵が残っていてもその時点で勝ち（DECISIONS 255）
     const bosses = this.tanks.filter((u) => u.team !== PLAYER_TEAM && this.defOf(u).boss);
     const bossDown = bosses.length > 0 && !bosses.some(inPlay);
