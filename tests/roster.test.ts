@@ -5,7 +5,10 @@ import { sanitizeSave } from '../src/meta/collection';
 
 describe('7-class roster', () => {
   it('offers the eight reference classes in order, (the swordsman was merged into the knight)', () => {
-    expect(TANK_LIST.filter((t) => !t.limited && !t.epithet).map((t) => t.name)).toEqual(['騎士', '弓使い', '魔法使い', '錬金術師', '銃士', '盗賊', '聖職者']);
+    expect(TANK_LIST.filter((t) => !t.limited && !t.base).map((t) => t.id)).toEqual(['guardian', 'storm', 'vulcan', 'vulcan_titan', 'phantom_mirage', 'phantom', 'medic']);
+    // 職業の7人にも個人名と二つ名がある
+    expect(TANKS.guardian.name).toBe('アルト');
+    expect(TANKS.vulcan.epithet).toBe('紫紺の魔法使い');
     expect(TANKS.commander.retired).toBe(true);
     expect(TANKS.abyss_summoner.retired).toBeFalsy(); // 描き直して魔法使いとして復活
     expect(TANKS.abyss_summoner.base).toBe('vulcan');

@@ -287,7 +287,7 @@ export class SelectScene extends Phaser.Scene {
         });
       guideCard(this, {
         title: title('装備'),
-        text: '装備品をつけると、仲間がもっと強くなります。\nもらった装備品を、騎士（仲間1）につけてみよう。',
+        text: '装備品をつけると、仲間がもっと強くなります。\nもらった装備品を、騎士のアルト（仲間1）につけてみよう。',
         gift: r.given ? tutGiftText('equip') : undefined,
         ok: 'やってみる',
         skip: skip('equip'),

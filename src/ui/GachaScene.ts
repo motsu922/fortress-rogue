@@ -288,31 +288,54 @@ export class GachaScene extends Phaser.Scene {
     c.add(textJP(this, x + 40, y + 76, `選んだキャラと同じレアリティが出たら、${Math.round(GACHA.pickupShare * 100)}% の確率でそのキャラになります（SSR の目玉の抽選より先）。`, 17, COLORS.text));
     const order: Rarity[] = ['SSR', 'SR', 'R'];
     const list = [...HERO_LIST].sort((a, b) => order.indexOf(a.rarity) - order.indexOf(b.rarity));
-    const COLS = 6;
-    const bw = 180;
-    const bh = 44;
+    // 立ち絵つきの札を並べる（11列×4段）。絵の無いキャラはドット絵
+    const COLS = 11;
+    const tw = 96;
+    const th = 118;
+    const ah = 84;
     list.forEach((t, i) => {
-      const bx = x + 40 + (i % COLS) * (bw + 4) + bw / 2;
-      const by = y + 130 + Math.floor(i / COLS) * (bh + 4) + bh / 2;
+      const tx = x + 40 + (i % COLS) * (tw + 4);
+      const ty = y + 108 + Math.floor(i / COLS) * (th + 6);
       const on = save.pickup === t.id;
-      const btn = new NeonButton(this, bx, by, {
-        w: bw,
-        h: bh,
-        label: `${t.rarity} ${t.name}`,
-        size: t.name.length > 6 ? 15 : 17,
-        accent: RARITY_COLOR[t.rarity],
-        fill: on ? 0x5a4018 : undefined,
-        onPress: () => {
+      const col = RARITY_COLOR[t.rarity];
+      const g = this.add.graphics();
+      g.fillStyle(on ? 0x5a4018 : 0x1a1426, 1).fillRoundedRect(tx, ty, tw, th, 8);
+      c.add(g);
+      if (hasPortrait(t.id)) portraitInBox(this, c, t.id, tx + 3, ty + 3, tw - 6, ah, { focusY: 0.03, zoom: 1.15 });
+      else c.add(unitImage(this, tx + tw / 2, ty + ah - 2, t.id, 0, 1.7 * PORTRAIT_SCALE));
+      const shade = this.add.graphics();
+      shade.fillGradientStyle(0x0c0814, 0x0c0814, 0x0c0814, 0x0c0814, 0, 0, 0.9, 0.9);
+      shade.fillRect(tx + 3, ty + ah - 22, tw - 6, 22);
+      c.add(shade);
+      const nm = textJP(this, tx + tw / 2, ty + ah + 4, t.name, 15, col).setOrigin(0.5, 0).setStroke('#0a0610', 4);
+      if (nm.width > tw - 6) nm.setScale((tw - 6) / nm.width);
+      c.add(nm);
+      if (t.epithet) {
+        const ep = textJP(this, tx + tw / 2, ty + ah - 3, t.epithet, 11, COLORS.text).setOrigin(0.5, 1).setStroke('#0a0610', 3);
+        if (ep.width > tw - 8) ep.setScale((tw - 8) / ep.width);
+        c.add(ep);
+      }
+      c.add(textPX(this, tx + 6, ty + 5, t.rarity, 13, col).setStroke('#0a0610', 4));
+      const frame = this.add.graphics();
+      frame.lineStyle(on ? 4 : 2, on ? COLORS.yellow : col, on ? 1 : 0.8).strokeRoundedRect(tx, ty, tw, th, 8);
+      c.add(frame);
+      if (on) c.add(textJP(this, tx + tw - 5, ty + 5, '選択中', 12, COLORS.yellow).setOrigin(1, 0).setStroke('#0a0610', 4));
+      const hit = this.add
+        .rectangle(tx + tw / 2, ty + th / 2, tw, th, 0x000000, 0)
+        .setInteractive({ useHandCursor: true })
+        .setName(`pickup-${t.id}`)
+        .on('pointerover', () => frame.setAlpha(0.6))
+        .on('pointerout', () => frame.setAlpha(1))
+        .on('pointerdown', () => {
+          audio.select();
           setPickup(save, on ? null : t.id);
           persist();
           m.close();
           this.drawUi();
-        },
-      }).setName(`pickup-${t.id}`);
-      c.add(btn);
-      if (on) c.add(textJP(this, bx + bw / 2 - 6, by - bh / 2 + 2, '選択中', 12, COLORS.yellow).setOrigin(1, 0));
+        });
+      c.add(hit);
     });
-    if (save.pickup) c.add(textJP(this, x + 40, y + 620, '選択中のキャラをもう一度押すと、ピックアップを外します。', 15, COLORS.dim));
+    if (save.pickup) c.add(textJP(this, x + 40, y + 618, '選択中のキャラをもう一度押すと、ピックアップを外します。', 15, COLORS.dim));
   }
 
   /** 提供割合・天井・重複の説明（大きな文字で） */
