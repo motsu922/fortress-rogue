@@ -36,7 +36,7 @@ describe('ガチャ限定キャラ', () => {
     expect(lim.filter((t) => t.rarity === 'SSR').length).toBeGreaterThanOrEqual(6);
     expect(lim.filter((t) => t.rarity === 'SR').length).toBeGreaterThanOrEqual(3);
     const pool = poolOf('tank').map((e) => e.id);
-    for (const t of lim) expect(pool.includes(t.id), t.id).toBe(!t.enemyOnly);
+    for (const t of lim) expect(pool.includes(t.id), t.id).toBe(!t.enemyOnly && !t.shelved);
   });
 });
 
@@ -57,8 +57,9 @@ describe('抹消したキャラ（イラストが古いもの）', () => {
     const { sanitizeSave } = await import('../src/meta/collection');
     expect(RETIRED_OLD_ART.length).toBe(0);
     const s = sanitizeSave({ units: [{ uid: 'u1', tank: 'dragonblood', xp: 50, stars: 4, skills: {} }, { uid: 'u2', tank: 'shadow_hunter', xp: 0, stars: 5, skills: {} }] });
-    expect(s.units.find((u) => u.uid === 'u1')?.tank).toBe('dragonblood');
-    expect(s.units.find((u) => u.uid === 'u2')?.tank).toBe('shadow_hunter');
+    // 練り直し中（DECISIONS 359）は手持ちから外して保管し、戻せば手持ちに戻る
+    expect(s.shelvedUnits?.map((u) => u.tank)).toEqual(['dragonblood', 'shadow_hunter']);
+    expect(s.shelvedUnits?.[0].xp).toBe(50);
   });
 });
 
@@ -67,7 +68,7 @@ describe('描き直して復活したキャラ', () => {
     const pool = poolOf('tank').map((e) => e.id);
     for (const id of ['crimson_sword', 'cat_blades', 'frost_witch', 'shadow_assassin', 'twilight_priest', 'abyss_summoner', 'elf_archer', 'sakura_miko', 'dragonblood', 'shadow_guard', 'shadow_hunter', 'dusk_mage', 'smoke_alchemist', 'iron_gunner'] as const) {
       expect(TANK_LIST.some((t) => t.id === id), id).toBe(true);
-      expect(pool.includes(id), id).toBe(!TANKS[id].enemyOnly); // 敵専用は召喚に出ない（DECISIONS 328）
+      expect(pool.includes(id), id).toBe(!TANKS[id].enemyOnly && !TANKS[id].shelved); // 敵専用は召喚に出ない（DECISIONS 328）
     }
   });
 });

@@ -27,7 +27,8 @@ export const GACHA = {
 };
 
 /** 今の召喚の目玉キャラ（召喚画面に立ち絵と性能を大きく出す） */
-export const FEATURED: TankId[] = ['seraph_knight', 'storm_dragoon', 'moon_witch'];
+// 練り直し中のキャラは外した（DECISIONS 359）
+export const FEATURED: TankId[] = ['storm_dragoon', 'marionetta', 'harmonia'];
 
 /**
  * ダイヤ（召喚の通貨）の入手。主な入り口は遠征の踏破（1周でおよそ10連1回）。自由戦闘は勝ったときに少し。DECISIONS 175。

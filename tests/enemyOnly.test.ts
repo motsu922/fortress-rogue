@@ -11,8 +11,8 @@ describe('敵専用の2人は召喚に出ない（DECISIONS 328）', () => {
       expect(HERO_LIST.some((t) => t.id === id)).toBe(false);
     }
   });
-  it('召喚の人数：R 10・SR 17・SSR 16', () => {
+  it('召喚の人数：R 10・SR 3・SSR 3（練り直し中の27体は外す：DECISIONS 359）', () => {
     const n = (r: string) => poolOf('tank').filter((p) => p.rarity === r).length;
-    expect([n('R'), n('SR'), n('SSR')]).toEqual([10, 17, 16]);
+    expect([n('R'), n('SR'), n('SSR')]).toEqual([10, 3, 3]);
   });
 });

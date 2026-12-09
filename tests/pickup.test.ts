@@ -4,7 +4,7 @@ import { newSave, sanitizeSave } from '../src/meta/collection';
 import { pull, setPickup } from '../src/meta/gacha';
 
 /** 選んだキャラが、同じレアリティの結果のうちどれだけを占めるか */
-function share(id: 'sakura_miko' | 'magic_marksman' | 'rookie_guard', rarity: string): number {
+function share(id: 'anemone' | 'marionetta' | 'rookie_guard', rarity: string): number {
   const s = newSave();
   s.gems = 1e9;
   setPickup(s, id);
@@ -22,17 +22,19 @@ describe('自分で選ぶピックアップ（DECISIONS 329）', () => {
   it('選んだキャラは、同じレアリティの約半分（R・SR・SSR）', () => {
     expect(share('rookie_guard', 'R')).toBeGreaterThan(0.45);
     expect(share('rookie_guard', 'R')).toBeLessThan(0.6);
-    expect(share('sakura_miko', 'SR')).toBeGreaterThan(0.45);
-    expect(share('sakura_miko', 'SR')).toBeLessThan(0.6);
-    expect(share('magic_marksman', 'SSR')).toBeGreaterThan(0.4);
-    expect(share('magic_marksman', 'SSR')).toBeLessThan(0.62);
+    // SR・SSR は3体ずつしかいないので、選んだ分＋通常枠の1/3（DECISIONS 359）
+    expect(share('anemone', 'SR')).toBeGreaterThan(0.55);
+    expect(share('anemone', 'SR')).toBeLessThan(0.8);
+    expect(share('marionetta', 'SSR')).toBeGreaterThan(0.5);
+    expect(share('marionetta', 'SSR')).toBeLessThan(0.85);
   });
   it('敵専用は選べない・外せる・セーブに残る', () => {
     const s = newSave();
     expect(setPickup(s, 'abyss_summoner')).toBe(false);
     expect(s.pickup).toBeUndefined();
-    expect(setPickup(s, 'sakura_miko')).toBe(true);
-    expect(sanitizeSave(JSON.parse(JSON.stringify(s))).pickup).toBe('sakura_miko');
+    expect(setPickup(s, 'sakura_miko')).toBe(false); // 練り直し中も選べない（DECISIONS 359）
+    expect(setPickup(s, 'anemone')).toBe(true);
+    expect(sanitizeSave(JSON.parse(JSON.stringify(s))).pickup).toBe('anemone');
     expect(sanitizeSave({ ...JSON.parse(JSON.stringify(s)), pickup: 'abyss_summoner' }).pickup).toBeUndefined();
     setPickup(s, null);
     expect(s.pickup).toBeUndefined();

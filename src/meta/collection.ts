@@ -111,6 +111,8 @@ export interface SaveData {
   tanks: Partial<Record<TankId, number>>;
   /** 所持キャラ（個体）の一覧 */
   units: HeroUnit[];
+  /** 練り直し中のキャラの個体（DECISIONS 359）。手持ちには出さずに取っておき、戻したら units へ戻す */
+  shelvedUnits?: HeroUnit[];
   /** 次に振る個体ID */
   nextUid: number;
   /** 星の決まりの版（2＝レアリティで初期星・赤星あり） */
@@ -218,12 +220,20 @@ export function sanitizeSave(raw: unknown): SaveData {
     units.push(u);
     return u;
   };
+  const shelvedUnits: HeroUnit[] = [];
   if (Array.isArray(r.units)) {
-    for (const v of r.units as unknown[]) {
+    // 練り直し中のキャラは手持ちから外して取っておく。取っておいた分のうち、戻ったキャラは手持ちへ（DECISIONS 359）
+    for (const v of [...(r.units as unknown[]), ...(Array.isArray(r.shelvedUnits) ? (r.shelvedUnits as unknown[]) : [])]) {
       if (!v || typeof v !== 'object') continue;
       const u = v as Partial<HeroUnit>;
       const tank = typeof u.tank === 'string' ? mapId(u.tank) : null;
       if (!tank) continue;
+      if (TANKS[tank].shelved) {
+        const id = typeof u.uid === 'string' && u.uid && !seen.has(u.uid) ? u.uid : `s${shelvedUnits.length + 1}`;
+        seen.add(id);
+        shelvedUnits.push({ uid: id, tank, xp: num(u.xp, 0), stars: num(u.stars, initialStars(tank)), skills: sanitizeSkills(u.skills) });
+        continue;
+      }
       // 星の決まりが古い（★1始まり）データは、覚醒の回数を保ったままレアリティの初期星へ
       const st = r.starRule === 2 ? num(u.stars, 1) : initialStars(tank) + Math.max(0, num(u.stars, 1) - 1);
       mk(tank, num(u.xp, 0), st, sanitizeSkills(u.skills), u.uid);
@@ -294,6 +304,8 @@ export function sanitizeSave(raw: unknown): SaveData {
       const mapped = s.tank ? mapId(s.tank) : null;
       const tank = mapped && units.some((x) => x.tank === mapped) ? mapped : 'storm';
       u = units.find((x) => x.tank === tank && !usedUnits.has(x.uid));
+      // 外したキャラがいた枠などは、空いている別の個体で埋める（DECISIONS 359）
+      if (!u && s.unit) u = units.find((x) => !usedUnits.has(x.uid));
       if (!u) {
         const src = units.find((x) => x.tank === tank)!;
         u = mk(tank, src.xp, initialStars(tank), { ...src.skills });
@@ -327,10 +339,11 @@ export function sanitizeSave(raw: unknown): SaveData {
     gems: 'gems' in r ? num(r.gems, 0) : num(r.coins, base.gems),
     tanks: ownedCounts(units),
     units,
+    ...(shelvedUnits.length ? { shelvedUnits } : {}),
     starRule: 2,
     gear,
     nextGearUid: Math.max(nextGearUid, ...gear.map((g) => (/^g(\d+)$/.test(g.uid) ? Number(g.uid.slice(1)) + 1 : 1))),
-    nextUid: Math.max(nextUid, ...units.map((u) => (/^u(\d+)$/.test(u.uid) ? Number(u.uid.slice(1)) + 1 : 1))),
+    nextUid: Math.max(nextUid, ...[...units, ...shelvedUnits].map((u) => (/^u(\d+)$/.test(u.uid) ? Number(u.uid.slice(1)) + 1 : 1))),
     pilots,
     pity: { pilot: num(r.pity?.pilot, 0), tank: num(r.pity?.tank, 0) },
     pickup: typeof r.pickup === 'string' && HERO_LIST.some((t) => t.id === r.pickup) ? (r.pickup as TankId) : undefined,

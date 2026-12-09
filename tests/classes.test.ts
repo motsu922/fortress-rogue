@@ -318,7 +318,7 @@ describe('成長（個体ごとのレベル・星・スキルポイント）', (
     const over = sanitizeSave({ starRule: 2, units: [{ uid: 'u1', tank: 'vulcan', xp: 0, stars: 3, skills: { meteor: 5 } }] });
     expect(over.units.find((u) => u.uid === 'u1')!.skills).toEqual({});
     // 前の版（★1始まり）の個体データは、覚醒の回数を保って初期星へ
-    const old = sanitizeSave({ units: [{ uid: 'u1', tank: 'star_princess', xp: 0, stars: 2, skills: {} }] });
+    const old = sanitizeSave({ units: [{ uid: 'u1', tank: 'storm_dragoon', xp: 0, stars: 2, skills: {} }] });
     expect(old.units.find((u) => u.uid === 'u1')!.stars).toBe(6);
   });
 });

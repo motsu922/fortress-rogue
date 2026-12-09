@@ -219,6 +219,8 @@ export interface TankDef {
   swarmOnly?: boolean;
   /** 敵専用（召喚・遠征の仲間・図鑑の収集に出ない。ストーリーや対戦の相手としては出る。DECISIONS 328） */
   enemyOnly?: boolean;
+  /** 練り直し中（DECISIONS 359）：手持ち・召喚・図鑑から外す。ストーリーや対戦の相手としては出る。持っていた分はセーブに残し、戻したら手持ちに戻る */
+  shelved?: boolean;
   /** ボス（巨大・その場から動かない）。倒すと、ほかの敵が残っていてもその時点で勝ち（DECISIONS 255） */
   boss?: boolean;
   /** 戦闘の始めに、この魔物の頭の上に浮島を1つ置く（DECISIONS 255） */
@@ -1459,12 +1461,21 @@ for (const id of ['commander'] as TankId[]) TANKS[id] = { ...TANKS[id], retired:
 // （描き直しが届いたキャラはここから外して復活。2026-12-02 に14体すべて描き直しが届き、全員復活したので今は空）
 export const RETIRED_OLD_ART: TankId[] = [];
 for (const id of RETIRED_OLD_ART) TANKS[id] = { ...TANKS[id], retired: true };
+// 練り直し中のキャラ（2026-12-09・DECISIONS 359）：個性が薄いので一度外す。R と合格の6人（ジーク・マリオネッタ・ハルモニア・アネモネ・ボルカ・エルド）は残す。
+// 練り直しが済んだキャラはここから外せば、召喚・図鑑・手持ちに戻る
+export const SHELVED: TankId[] = [
+  'vulcan_titan', 'phantom_mirage', 'crimson_sword', 'dragonblood', 'abyss_knight', 'seraph_knight', 'elf_archer', 'shadow_hunter',
+  'dusk_mage', 'frost_witch', 'moon_witch', 'star_princess', 'smoke_alchemist', 'iron_gunner', 'cat_blades', 'shadow_assassin',
+  'hood_sword', 'sakura_miko', 'flower_fairy', 'moon_huntress', 'time_alchemist', 'gold_alchemist', 'quick_gunner', 'magic_marksman',
+  'cannon_princess', 'acrobat', 'saint',
+];
+for (const id of SHELVED) TANKS[id] = { ...TANKS[id], shelved: true };
 for (const id of Object.keys(TANKS) as TankId[]) TANKS[id] = sized(TANKS[id]);
 
 /** 仲間にできる冒険者（ガチャ・編成） */
 export const TANK_LIST: TankDef[] = Object.values(TANKS).filter((t) => !t.monster && !t.retired);
-/** 手に入る英雄（敵専用を除く。召喚・遠征の仲間・図鑑・お試しの全解放。DECISIONS 328） */
-export const HERO_LIST: TankDef[] = TANK_LIST.filter((t) => !t.enemyOnly);
+/** 手に入る英雄（敵専用・練り直し中を除く。召喚・遠征の仲間・図鑑・お試しの全解放。DECISIONS 328・359） */
+export const HERO_LIST: TankDef[] = TANK_LIST.filter((t) => !t.enemyOnly && !t.shelved);
 /** 敵専用のモンスター */
 export const MONSTER_LIST: TankDef[] = MONSTERS.filter((m) => !m.swarmOnly).map((m) => TANKS[m.id]);
 /** すべてのユニット（テクスチャ生成用） */

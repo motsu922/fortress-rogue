@@ -11,7 +11,7 @@ describe('図鑑', () => {
     expect(codexCount(s, 'hero')).toBe(2);
     s.units = [];
     expect(codexCount(s, 'hero')).toBe(2);
-    expect(codexTotal('hero')).toBeGreaterThanOrEqual(41);
+    expect(codexTotal('hero')).toBe(16); // 練り直し中の27体は図鑑から外す（DECISIONS 359）
   });
   it('倒した魔物だけを数え、討伐数を足していく', () => {
     const s = fresh(['storm']);

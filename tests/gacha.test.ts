@@ -272,6 +272,9 @@ describe('featured (目玉) SSR share', () => {
     let feat = 0;
     for (let i = 0; i < 600; i++) for (const r of pull(s, 'tank', 10, rng)!) if (r.rarity === 'SSR') { ssr++; if (FEATURED.includes(r.id as never)) feat++; }
     // 目玉3体は「目玉枠 50%」＋「通常枠でも当たる分」なので 50% より少し多い
+    const { poolOf } = await import('../src/meta/gacha');
+    const allSsr = poolOf('tank').filter((p) => p.rarity === 'SSR').length;
+    if (allSsr <= FEATURED.length) { expect(feat / ssr).toBe(1); return; } // SSR が目玉だけの間（DECISIONS 359）
     expect(feat / ssr).toBeGreaterThan(GACHA.featuredShare);
     expect(feat / ssr).toBeLessThan(GACHA.featuredShare + 0.25);
   });
