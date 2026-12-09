@@ -18,7 +18,7 @@ import type { Rarity, TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import type { WeaponId } from '../data/weapons';
 import { DEFAULT_DELAYS } from '../data/delays';
-import { skillStats } from './skillInfo';
+import { atkValue, skillStats } from './skillInfo';
 import { RED_STAR_SKILL, applyLevel, redStarSkillMult } from '../core/battle';
 import { EVO_MARK, evoName, signatureOf, evolutionPlan, evolutionText, evolvedTiers, evolveWeapon, evolvedWeapons } from '../data/evolutions';
 import { STAR_MAX, TEAM_SIZE, equipGear, equippedBy, gearById, slotEquip, materialCount, inTeam, isAutoUnit, sellGear, setAutoUnit, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
@@ -39,7 +39,7 @@ import { gearIcon, optIcon, uiGearIcon, UI_GEAR, UI_GEAR_SHEET_KEY } from './gea
 import { teamSynergy } from '../meta/synergy';
 import { hasPortrait } from '../data/portraits';
 import { portraitInBox, showPortraitFull } from './portrait';
-import { COLORS, NeonButton, drawBar, drawCard, drawFrame, drawRibbon, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn } from './widgets';
+import { COLORS, NeonButton, drawBar, drawCard, drawFrame, drawRibbon, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn, zoomArea } from './widgets';
 import { walletBar } from './currency';
 import { Guide, guideCard } from './guide';
 import { TUT_MAGE, tutBegin, tutDue, tutFinish, tutGiftText } from '../meta/tutorial';
@@ -593,14 +593,19 @@ export class SelectScene extends Phaser.Scene {
       c.add(t);
       ey += t.height + 6;
     }
+    // 説明と赤星の進化はタップで大きく読める（DECISIONS 356）
+    zoomArea(this, c, lx - 6, y + 330, 342, ey - (y + 330), () => ({
+      title: `${tank.name}`,
+      body: [rtText(tank.description, isRealtimeMode()), '', '赤星でわざが進化', ...evolutionPlan(tank).map((p) => `赤★${p.red} ${evoName(weaponLabel(tank, p.weapon, WEAPONS[p.weapon].name), p.tier)}：${evolutionText(p.weapon, p.tier, evolutionPlan(tank).some((q) => q.weapon === p.weapon && q.red < p.red))}`)].join('\n'),
+    }), 'zoom-hero-desc');
 
     // 中：性能・成長・スキル
     const mx = x + 410;
-    c.add(sectionTitle(this, mx, y + 64, '性能（レベル・装備の補正込み）', 420));
+    c.add(sectionTitle(this, mx, y + 64, '性能・レベルと装備の補正込み', 420));
     const fmt = (v: number) => `×${v.toFixed(2)}`;
     const stats: [string, string, boolean][] = [
       ['HP', `${eff.maxHp}`, eff.maxHp > tank.maxHp],
-      ['攻撃力', fmt(eff.firepower), eff.firepower > tank.firepower + 1e-9],
+      ['攻撃力', `${atkValue(eff.firepower)}`, eff.firepower > tank.firepower + 1e-9],
       ['移動力', `${eff.moveRange}`, eff.moveRange > tank.moveRange],
       ['素早さ', `${speedOf(eff)}`, speedOf(eff) > speedOf(tank)],
       ['破壊力', fmt(eff.craterMult), eff.craterMult > tank.craterMult + 1e-9],
@@ -691,6 +696,10 @@ export class SelectScene extends Phaser.Scene {
       c.add(textJP(this, rx + (this.textures.exists(ik) ? 30 : 0), y + 392, `連鎖【${lk.name}】`, 17, 0x7affc8));
       c.add(textJP(this, rx, y + 416, rtText(linkText(lk), isRealtimeMode()), 14, COLORS.dim, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 2 }));
     }
+    zoomArea(this, c, rx - 6, y + 96, 312, 370, () => ({
+      title: `${tank.name}の特性とわざ`,
+      body: [`特性【${tank.trait.name}】`, rtText(tank.trait.text, isRealtimeMode()), '', `固有スキル【${evoName(weaponLabel(tank, sig, sw.name), tiers[sig])}】`, rtText(sw.description, isRealtimeMode()), ...(lk ? ['', `連鎖【${lk.name}】`, rtText(linkText(lk), isRealtimeMode())] : [])].join('\n'),
+    }), 'zoom-hero-trait');
     // 覚醒（星が増える）
     const fz = new NeonButton(this, rx + 150, y + 506, {
       w: 300,
@@ -805,21 +814,21 @@ export class SelectScene extends Phaser.Scene {
     dim.fillRect(-640, -360, 2560, 1440);
     const block = this.add.zone(640, 360, 2560, 1440).setInteractive().setName('skill-detail-close');
     block.on('pointerdown', () => layer.destroy(true));
-    const W = 820;
+    const W = 940;
     const x = 640 - W / 2;
     const title = textJP(this, x + 34, 0, `${sig ? '★' : ''}${evoName(weaponLabel(tank, wid, WEAPONS[wid].name), tier)}`, 30, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 5);
     const lvT = textJP(this, x + W - 34, 6, `${redStarSkillMult(u.stars) > 1 ? `赤星×${redStarSkillMult(u.stars).toFixed(2)}　` : ''}スキルLv ${lv}/${PROGRESSION.skillMax}`, 22, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
-    const desc = textJP(this, x + 34, 52, rtText(tier ? `${w.description}\n【${EVO_MARK[tier]}】${evolutionText(wid, tier)}` : w.description, isRealtimeMode()), 21, COLORS.text, { wordWrap: { width: W - 68, useAdvancedWrap: true }, lineSpacing: 5 });
+    const desc = textJP(this, x + 34, 52, rtText(tier ? `${w.description}\n【${EVO_MARK[tier]}】${evolutionText(wid, tier)}` : w.description, isRealtimeMode()), 24, COLORS.text, { wordWrap: { width: W - 68, useAdvancedWrap: true }, lineSpacing: 6 });
     const starMult = redStarSkillMult(u.stars);
     const now = skillStats(w, { firepower, lv, turnCd, starMult });
     let yy = 66 + desc.height;
     const parts: Phaser.GameObjects.GameObject[] = [title, lvT, desc];
     const head = (s: string, col: number) => {
-      parts.push(textJP(this, x + 34, yy, s, 19, col));
-      yy += 30;
+      parts.push(textJP(this, x + 34, yy, s, 21, col));
+      yy += 32;
     };
     const line = (s: string, col: number) => {
-      const t = textJP(this, x + 52, yy, s, 21, col, { wordWrap: { width: W - 90, useAdvancedWrap: true } });
+      const t = textJP(this, x + 52, yy, s, 24, col, { wordWrap: { width: W - 90, useAdvancedWrap: true } });
       parts.push(t);
       yy += t.height + 10;
     };
@@ -1127,7 +1136,7 @@ export class SelectScene extends Phaser.Scene {
     const canUp = gearPlus(f) < GEAR_ENHANCE.max;
     const plusNow = gearPlus(f);
     if (bb) row(bb.k, bb.v, y + 210, COLORS.cyan, { next: canUp ? baseBonus(f, plusNow + 1)!.v : undefined, name: 'gear-base' });
-    else c.add(textJP(this, rx + 26, y + 212, 'なし（装飾品は主効果が役目）', 16, COLORS.dim).setName('gear-base'));
+    else c.add(textJP(this, rx + 26, y + 212, 'なし・装飾品は主効果が役目', 16, COLORS.dim).setName('gear-base'));
     const mk = GEAR_MAIN[f.id].key;
     if (pl.legend) {
       // 伝説の装備：固有効果（数値は固定・1人1つまで。DECISIONS 316）
@@ -1135,22 +1144,38 @@ export class SelectScene extends Phaser.Scene {
       const off = uniqueInactive(f, [...others, f]);
       c.add(sectionTitle(this, rx + 16, y + 246, '固有効果（伝説）', 368, COLORS.yellow));
       const mx0 = icon(mk, y + 290, off);
-      const mt = textJP(this, rx + 26 + mx0, y + 278, mainText(f) + (off ? '（無効：1人1つまで）' : ''), 18, off ? COLORS.dim : COLORS.yellow).setName('gear-unique');
+      const mt = textJP(this, rx + 26 + mx0, y + 278, mainText(f) + (off ? ' 無効・1人1つまで' : ''), 18, off ? COLORS.dim : COLORS.yellow).setName('gear-unique');
       if (mt.width > 350 - mx0) mt.setScale((350 - mx0) / mt.width);
       c.add(mt);
     } else {
       c.add(sectionTitle(this, rx + 16, y + 246, '主効果', 368));
       row(mk, mainValue(f), y + 276, COLORS.green, { q: f.q, next: canUp ? mainValue(f, plusNow + 1) : undefined, name: 'gear-main' });
     }
-    c.add(sectionTitle(this, rx + 16, y + 314, `オプション（${f.opts.length}）`, 368));
+    c.add(sectionTitle(this, rx + 16, y + 314, `オプション ${f.opts.length}`, 368));
     if (!f.opts.length) c.add(textJP(this, rx + 26, y + 346, 'なし', 16, COLORS.dim));
     f.opts.forEach((o, k) => {
       // 職業のシナジーは、その職業（仕組みを持つキャラ）にだけ効く。効かないキャラでは暗く「（無効）」
       const on = gearKeyActive(o.k, slot.tank);
       const v = optValue(o, gearLv(f), plusNow);
       // オプションも強化で伸びる（DECISIONS 325）
-      row(o.k, v, y + 344 + k * 32, COLORS.text, { q: o.q, next: canUp ? optValue(o, gearLv(f), plusNow + 1) : undefined, dim: !on, note: on ? '' : '（無効）', name: `gear-opt-${o.k}` });
+      row(o.k, v, y + 344 + k * 32, COLORS.text, { q: o.q, next: canUp ? optValue(o, gearLv(f), plusNow + 1) : undefined, dim: !on, note: on ? '' : ' 無効', name: `gear-opt-${o.k}` });
     });
+    // 装備の中身はタップで大きく読める（DECISIONS 356）
+    zoomArea(this, c, rx + 6, y + 172, 388, 270, () => {
+      const ln = (k: GearKey, v: number, extra = '') => `${effectLabel(k)} ${effectAmount(k, v)}${extra}${GEAR_KEY[k].note ? `\n　${GEAR_KEY[k].note}` : ''}`;
+      const body = [
+        `Lv${gearLv(f)}・${GEAR_SLOT_LABEL[part]}・${pl.title}・強さ ${Math.round(gearPower(f))}`,
+        '',
+        '基礎性能',
+        bb ? `　${ln(bb.k, bb.v)}` : '　なし・装飾品は主効果が役目',
+        pl.legend ? '固有効果・伝説' : '主効果',
+        pl.legend ? `　${mainText(f)}` : `　${ln(mk, mainValue(f))}`,
+        `オプション ${f.opts.length}`,
+        ...(f.opts.length ? f.opts.map((o) => `　${ln(o.k, optValue(o, gearLv(f), plusNow), gearKeyActive(o.k, slot.tank) ? '' : '　このキャラには無効')}`) : ['　なし']),
+        ...(canUp ? ['', `次の強化 +${plusNow + 1}`, `　${pl.legend ? (baseText(f, plusNow + 1) ?? 'オプションが伸びる') : mainText(f, plusNow + 1)}`] : ['', '最大まで強化した']),
+      ];
+      return { title: `${pl.name}${plusLabel(f)}`, body: body.join('\n') };
+    }, 'zoom-gear');
     // 強化：強化石・輝石・金貨で +1（最大 +10）。主効果・追加効果が伸びる
     const plus = gearPlus(f);
     const cost = enhanceCost(f);

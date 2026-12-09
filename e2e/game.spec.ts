@@ -937,6 +937,35 @@ test('召喚の演出：宝箱へ投げる→光の柱→1体ずつ（一枚絵�
   await page.waitForFunction(() => (window as unknown as { __gacha?: any }).__gacha?.overlay?.getByName('gacha-ok'), null, { timeout: 20_000 });
 });
 
+test('細かい文字はタップで大きく読める・攻撃力は数値（DECISIONS 356）', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await toSelect(page);
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
+  const pos = await page.evaluate(() => {
+    const sc = (window as unknown as { __game: any }).__game.scene.getScene('Select');
+    sc.openHero(sc.pages.flat()[0].uid);
+    const f = (l: any[]): any => { for (const o of l) { if (o.name === 'zoom-hero-trait') return o; if (o.list) { const r = f(o.list); if (r) return r; } } return null; };
+    const m = f(sc.children.list).getWorldTransformMatrix();
+    return { x: m.tx, y: m.ty };
+  });
+  await page.waitForTimeout(400);
+  await tapLogical(page, pos.x, pos.y);
+  await expect
+    .poll(() => page.evaluate(() => { const z = (window as unknown as { __game: any }).__game.scene.getScene('Select').children.getByName('zoom-text'); return z ? z.list.filter((o: any) => o.type === 'Text').map((o: any) => o.text).join('|') : ''; }))
+    .toContain('特性【');
+  const stat = await page.evaluate(() => {
+    const sc = (window as unknown as { __game: any }).__game.scene.getScene('Select');
+    const all: string[] = [];
+    const f = (l: any[]) => { for (const o of l) { if (o.type === 'Text') all.push(o.text); if (o.list) f(o.list); } };
+    f(sc.children.list);
+    const i = all.indexOf('攻撃力');
+    return all[i + 1];
+  });
+  expect(stat).toMatch(/^\d+$/);
+});
+
 test('赤星：赤★4 の英雄の詳細にわざ性能の倍率が出る', async ({ page }) => {
   await lowQuality(page);
   await page.addInitScript(() => localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({ starRule: 2, units: [{ uid: 'r1', tank: 'guardian', xp: 0, stars: 10, skills: {} }] })));

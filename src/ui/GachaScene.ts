@@ -26,6 +26,7 @@ import { GEAR_KEY, GEAR_MAIN } from '../data/gear';
 import { menuBg } from './menuBg';
 import { services } from './services';
 import { COLORS, NeonButton, drawCard, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn } from './widgets';
+import { atkValue } from './skillInfo';
 import { walletBar } from './currency';
 import { initialStars } from '../meta/collection';
 import type { Modal } from './widgets';
@@ -243,7 +244,7 @@ export class GachaScene extends Phaser.Scene {
     const sy = top + ph + 12;
     const stats: [string, string][] = [
       ['HP', `${t.maxHp}`],
-      ['攻撃', `×${t.firepower.toFixed(2)}`],
+      ['攻撃', `${atkValue(t.firepower)}`],
       ['移動', `${t.moveRange}`],
       ['素早さ', `${speedOf(t)}`],
     ];

@@ -595,3 +595,65 @@ export function starRow(scene: Phaser.Scene, x: number, y: number, stars: number
 export function fadeIn(scene: Phaser.Scene, ms = 220) {
   scene.cameras.main.fadeIn(ms, 20, 16, 32);
 }
+
+/**
+ * 細かい文字を大きく読む（DECISIONS 356）：画面いっぱいの板に大きな字で出す。どこをタップしても閉じる。
+ * 板は場面の一番上（深さ 2000）に出すので、modal の中からでも使える。
+ */
+export function openZoomText(scene: Phaser.Scene, title: string, body: string) {
+  audio.select();
+  const layer = scene.add.container(0, 0).setDepth(2000).setScrollFactor(0).setName('zoom-text');
+  const dim = scene.add.graphics();
+  dim.fillStyle(0x07040c, 0.78);
+  dim.fillRect(-640, -360, 2560, 1440);
+  const block = scene.add.zone(640, 360, 2560, 1440).setInteractive().setName('zoom-close');
+  // 開いた指を離したときに閉じないよう、一拍おいてから閉じられるように
+  const opened = scene.time.now;
+  block.on('pointerup', () => {
+    if (scene.time.now - opened > 150) layer.destroy(true);
+  });
+  const W = 1040;
+  const x = 640 - W / 2;
+  const t = textJP(scene, x + 44, 0, title, 34, COLORS.yellow).setStroke('#1a0e06', 5);
+  let size = 28;
+  let b = textJP(scene, x + 44, 0, body, size, COLORS.text, { wordWrap: { width: W - 88, useAdvancedWrap: true }, lineSpacing: 8 });
+  // 長いときは画面に収まるまで少しずつ小さく（それでも 22 より小さくしない）
+  while (b.height > 560 && size > 22) {
+    b.destroy();
+    size -= 2;
+    b = textJP(scene, x + 44, 0, body, size, COLORS.text, { wordWrap: { width: W - 88, useAdvancedWrap: true }, lineSpacing: 6 });
+  }
+  const H = 70 + b.height + 56;
+  const y0 = Math.max(10, 360 - H / 2);
+  t.y = y0 + 24;
+  b.y = y0 + 78;
+  const g = scene.add.graphics();
+  drawFrame(g, x, y0, W, H, 0.98, 0x241c34);
+  const hint = textJP(scene, 640, y0 + H - 12, 'タップで閉じる', 18, COLORS.dim).setOrigin(0.5, 1);
+  layer.add([dim, block, g, t, b, hint]);
+  return layer;
+}
+
+/**
+ * タップで拡大できる場所（右下に虫めがねの印）。中身は押した時に作る（数値が変わっても最新を出す）。
+ * 押した場所の下にあるボタンをふさがないよう、文字だけの範囲に置くこと。
+ */
+export function zoomArea(scene: Phaser.Scene, parent: Phaser.GameObjects.Container | null, x: number, y: number, w: number, h: number, content: () => { title: string; body: string }, name = 'zoom-area') {
+  const z = scene.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true }).setName(name);
+  z.on('pointerup', (p: Phaser.Input.Pointer) => {
+    if (p.getDistance() > 12) return;
+    const c = content();
+    openZoomText(scene, c.title, c.body);
+  });
+  const g = scene.add.graphics();
+  // 印は右下（上の見出しやボタンと重ねない）
+  const ix = x + w - 12;
+  const iy = y + h - 10;
+  g.fillStyle(0x140c1c, 0.75);
+  g.fillCircle(ix, iy, 12);
+  g.lineStyle(2.5, GOLD, 0.95);
+  g.strokeCircle(ix - 2, iy - 2, 5.5);
+  g.lineBetween(ix + 2, iy + 2, ix + 7, iy + 7);
+  if (parent) parent.add([z, g]);
+  return z;
+}

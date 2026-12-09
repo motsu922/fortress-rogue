@@ -1057,14 +1057,15 @@ export class HudScene extends Phaser.Scene {
     const fp = b.firepowerOf(t);
     const sig = signatureOf(def) === wid;
     const stats = skillStats(w, { firepower: fp, lv, starMult: b.starSkillMult(t), ...(this.bs.realtime ? { cooldown: b.weaponCooldown(t, w) } : { turnCd: b.turnCooldown(w) }) });
-    const W = 460;
+    // 字は大きめ（DECISIONS 356）
+    const W = 580;
     const c = this.add.container(SKILL_COL.x - SKILL_COL.w / 2 - 16 - W / 2, 0).setDepth(150);
-    const title = textJP(this, -W / 2 + 22, 0, `${sig ? '★' : ''}${evoName(weaponLabel(def, wid, WEAPONS[wid].name), b.evoTier(t, wid))}`, 24, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 4);
-    const lvT = textJP(this, W / 2 - 22, 4, `${b.starSkillMult(t) > 1 ? `赤星×${b.starSkillMult(t).toFixed(2)}　` : ''}スキルLv ${lv}/${PROGRESSION.skillMax}`, 18, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
+    const title = textJP(this, -W / 2 + 22, 0, `${sig ? '★' : ''}${evoName(weaponLabel(def, wid, WEAPONS[wid].name), b.evoTier(t, wid))}`, 27, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 4);
+    const lvT = textJP(this, W / 2 - 22, 4, `${b.starSkillMult(t) > 1 ? `赤星×${b.starSkillMult(t).toFixed(2)}　` : ''}スキルLv ${lv}/${PROGRESSION.skillMax}`, 20, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
     const tier = b.evoTier(t, wid);
-    const desc = textJP(this, -W / 2 + 22, 36, rtText(tier ? `${w.description}\n【${EVO_MARK[tier]}】${evolutionText(wid, tier)}` : w.description, this.bs.realtime), 17, COLORS.text, { wordWrap: { width: W - 44, useAdvancedWrap: true }, lineSpacing: 3 });
-    const st = textJP(this, -W / 2 + 22, 44 + desc.height, stats.join('　'), 17, COLORS.yellow, { wordWrap: { width: W - 44, useAdvancedWrap: true } });
-    const H = 74 + desc.height + st.height;
+    const desc = textJP(this, -W / 2 + 22, 40, rtText(tier ? `${w.description}\n【${EVO_MARK[tier]}】${evolutionText(wid, tier)}` : w.description, this.bs.realtime), 21, COLORS.text, { wordWrap: { width: W - 44, useAdvancedWrap: true }, lineSpacing: 4 });
+    const st = textJP(this, -W / 2 + 22, 50 + desc.height, stats.join('　'), 21, COLORS.yellow, { wordWrap: { width: W - 44, useAdvancedWrap: true } });
+    const H = 82 + desc.height + st.height;
     for (const o of [title, lvT, desc, st]) o.y -= H - 14;
     // わざの列の左に、押したボタンの高さに合わせて出す（はみ出す所は内側へ）
     c.y = Phaser.Math.Clamp(by + H / 2, TOP_H + 8 + H, PANEL_Y - 6);

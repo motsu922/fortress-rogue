@@ -4,6 +4,11 @@ import { FIELD_PULSE } from '../data/weapons';
 import type { WeaponDef } from '../data/weapons';
 import { slowRate } from '../data/turns';
 
+/** 攻撃力の表示値（DECISIONS 356）：内部の倍率 ×100。100 で基本の強さ、わざの威力＝基本の威力×攻撃力÷100 */
+export function atkValue(firepower: number): number {
+  return Math.round(firepower * 100);
+}
+
 export interface SkillStatOpts {
   /** 攻撃力（実効の倍率） */
   firepower: number;
