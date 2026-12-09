@@ -141,6 +141,16 @@ export const SKILL_STEP = 0.08;
 export const TURRET = { lvDamage: 0.15, lvHp: 0.2, max: 1, maxAwakened: 2, taunt: 1.6, tauntKill: 350 };
 /** 月夜の威力の倍率（仲間の弾すべて・連鎖が乗った弾） */
 export const NIGHT = { all: 1.15, linked: 1.4 };
+/** 上乗せの割合（月夜の +15% など）がスキルLv 1段ごとに伸びる割合（DECISIONS 355） */
+export const BONUS_STEP = 0.15;
+/** スキルLvで伸びる上乗せ：1 + (base - 1) × (1 + BONUS_STEP × (Lv - 1)) × 赤星の倍率 */
+export function lvBonus(base: number, lv: number, starMult = 1): number {
+  return 1 + (base - 1) * (1 + BONUS_STEP * (lv - 1)) * starMult;
+}
+/** 仲間投げ：投げた仲間の次の1回の攻撃（スキルLvで伸びる） */
+export const THROW_BUFF = 1.1;
+/** からくり整備：使い魔の攻撃の上乗せ（自分の手番1回。スキルLvで伸びる） */
+export const TUNE_BOOST = 1.1;
 /**
  * 赤星の段階ボーナス：赤★2・赤★4・赤★6（星 8・10・12）に届くと、全てのわざの性能（威力・回復・効果）が大きく上がる。
  * mult は到達した段階の倍率（重ねがけではなく置き換え）。スキルレベルの倍率に掛け合わせる。
@@ -241,6 +251,16 @@ export class Battle {
   /** その陣営に月夜がかかっているか（連鎖の乗った弾の威力 +30%） */
   nightFor(team: number): boolean {
     return this.fields.some((f) => f.kind === 'night' && f.team === team);
+  }
+  /** 月夜の威力の倍率（かけた人の月夜のスキルLvで伸びる。DECISIONS 355） */
+  nightMult(team: number, linked: boolean): number {
+    let m = 1;
+    for (const f of this.fields) {
+      if (f.kind !== 'night' || f.team !== team) continue;
+      const o = this.tanks[f.ownerId];
+      if (o) m = Math.max(m, lvBonus(linked ? NIGHT.linked : NIGHT.all, this.skillLevel(o, 'moon_night'), this.starSkillMult(o)));
+    }
+    return m;
   }
   /** 聖域の中か（受けるダメージ -25%） */
   inSanctuary(t: TankState): boolean {
@@ -1854,7 +1874,7 @@ export class Battle {
     const owner = this.tanks[p.ownerId];
     const ownerDef = this.defOf(owner);
     // 月夜：仲間の弾は威力 +15%、連鎖の乗った弾は +40%（DECISIONS 266）
-    const night = this.fields.length && this.nightFor(owner.team) ? (p.links?.length ? NIGHT.linked : NIGHT.all) : 1;
+    const night = this.fields.length ? this.nightMult(owner.team, !!p.links?.length) : 1;
     const wh = night !== 1 && p.warhead.damage > 0 ? { ...p.warhead, damage: Math.round(p.warhead.damage * night) } : p.warhead;
     // 仲間投げ：運んだ仲間を着いた所へ移す
     if (p.carryId !== undefined) {
@@ -1866,6 +1886,10 @@ export class Battle {
         a.vy = 0;
         dropToGround(a, this.terrain);
         this.emit({ type: 'status', tick: this.tick, unitId: a.id, sourceId: owner.id, kind: 'thrown', value: 1, x: a.x, y: a.y });
+        // 投げた仲間は次の1回の攻撃が強い（スキルLvで伸びる。DECISIONS 355）
+        const atk = lvBonus(THROW_BUFF, this.skillLevel(owner, 'ally_throw'), this.starSkillMult(owner));
+        a.buff = { attack: Math.max(a.buff?.attack ?? 1, atk), actions: Math.max(1, a.buff?.actions ?? 0) };
+        this.emit({ type: 'buff', tick: this.tick, unitId: a.id, sourceId: owner.id, attack: a.buff.attack, actions: a.buff.actions });
       }
       return;
     }
@@ -1907,7 +1931,7 @@ export class Battle {
       for (const t of this.tanks) {
         if (!t.alive || Math.hypot(t.x - col.x, t.y - 10 - col.y) > wh.timeWarp.radius) continue;
         if (t.team === owner.team) {
-          if (t.id !== owner.id) this.hasteAlly(t, owner, wh.timeWarp.haste);
+          if (t.id !== owner.id) this.hasteAlly(t, owner, wh.timeWarp.haste * this.skillPower(owner, p.weaponId));
         } else {
           this.applySlow(t, wh.timeWarp.slow, owner);
         }
@@ -2128,12 +2152,12 @@ export class Battle {
       this.emit({ type: 'field', tick: this.tick, id: f.id, ownerId: owner.id, kind: f.kind, x: f.x, y: f.y, radius: f.radius, turns: f.turnsLeft, state: 'pulse', points });
       picks.forEach((o, i) => {
         const pt = points[i];
-        const kp: Projectile = { id: -(200000 + this.fieldSeq * 10 + i + 1), ownerId: owner.id, weaponId: 'thunder', generation: 1, x: pt.x, y: pt.y, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: { ...WEAPONS.normal.warhead, damage: Math.round(FIELD_PULSE.stormDamage * mult), blastRadius: 12, craterRadius: 0 }, alive: false };
+        const kp: Projectile = { id: -(200000 + this.fieldSeq * 10 + i + 1), ownerId: owner.id, weaponId: 'storm_cloud', generation: 1, x: pt.x, y: pt.y, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: { ...WEAPONS.normal.warhead, damage: Math.round(FIELD_PULSE.stormDamage * mult), blastRadius: 12, craterRadius: 0 }, alive: false };
         this.resolveImpact(kp, { kind: 'tank', x: pt.x, y: pt.y, tankId: o.id });
       });
     } else if (f.kind === 'sanctuary') {
       this.turnEffect('sanctuary', owner, owner.id, f.x, f.y - 20);
-      for (const a of this.tanks) if (a.alive && a.team === owner.team && this.inSanctuary(a)) this.healUnit(a, owner, Math.round(FIELD_PULSE.sanctuaryHeal * mult));
+      for (const a of this.tanks) if (a.alive && a.team === owner.team && this.inSanctuary(a)) this.healUnit(a, owner, Math.round(FIELD_PULSE.sanctuaryHeal * mult * this.skillPower(owner, 'sanctuary')));
       // 中にいる敵は聖なる光に焼かれる（DECISIONS 294）
       const foes = this.tanks.filter((o) => o.alive && o.team !== owner.team && Math.abs(o.x - f.x) <= f.radius && Math.abs(o.y - f.y) <= f.radius);
       const points = foes.map((o) => ({ x: o.x, y: o.y - this.defOf(o).hitbox.h / 2 }));
@@ -2369,7 +2393,7 @@ export class Battle {
       const ours = this.turrets.filter((q) => q.team === t.team);
       if (!ours.length) return false;
       this.turretBoosts = this.turretBoosts.filter((b) => b.ownerId !== t.id);
-      this.turretBoosts.push({ ownerId: t.id, team: t.team, mult: w.familiarBoost.mult, turnsLeft: w.familiarBoost.turns });
+      this.turretBoosts.push({ ownerId: t.id, team: t.team, mult: lvBonus(w.familiarBoost.mult, this.skillLevel(t, w.id), this.starSkillMult(t)), turnsLeft: w.familiarBoost.turns });
       for (const q of ours) this.emit({ type: 'turret', tick: this.tick, id: q.id, ownerId: q.ownerId, x: q.x, y: q.y, state: 'tuned', hp: q.hp, maxHp: q.maxHp, kind: q.kind });
       return true;
     }
@@ -2382,6 +2406,8 @@ export class Battle {
         q.turnsLeft += 1;
         this.emit({ type: 'turret', tick: this.tick, id: q.id, ownerId: q.ownerId, x: q.x, y: q.y, state: 'tuned', hp: q.hp, maxHp: q.maxHp, kind: q.kind });
       }
+      // 整備した使い魔は、自分の手番1回のあいだ攻撃が上がる（スキルLvで伸びる。DECISIONS 355）
+      this.turretBoosts.push({ ownerId: t.id, team: t.team, mult: lvBonus(TUNE_BOOST, this.skillLevel(t, w.id), this.starSkillMult(t)), turnsLeft: 1 });
       return true;
     }
     const ally = this.encoreTarget(t);
@@ -2391,7 +2417,7 @@ export class Battle {
     else ally.nextTime = Math.min(ally.nextTime, t.nextTime - 1);
     this.emit({ type: 'status', tick: this.tick, unitId: ally.id, sourceId: t.id, kind: 'encore', value: 1, x: ally.x, y: ally.y });
     if (w.encoreBuff) {
-      ally.buff = { attack: Math.max(ally.buff?.attack ?? 1, w.encoreBuff), actions: Math.max(1, ally.buff?.actions ?? 0) };
+      ally.buff = { attack: Math.max(ally.buff?.attack ?? 1, lvBonus(w.encoreBuff, this.skillLevel(t, w.id), this.starSkillMult(t))), actions: Math.max(1, ally.buff?.actions ?? 0) };
       this.emit({ type: 'buff', tick: this.tick, unitId: ally.id, sourceId: t.id, attack: ally.buff.attack, actions: ally.buff.actions });
     }
     return true;

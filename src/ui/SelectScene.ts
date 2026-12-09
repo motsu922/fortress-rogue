@@ -823,10 +823,10 @@ export class SelectScene extends Phaser.Scene {
       parts.push(t);
       yy += t.height + 10;
     };
-    head(`今（Lv ${lv}/${PROGRESSION.skillMax}）`, COLORS.dim);
+    head(`今 Lv ${lv}/${PROGRESSION.skillMax}`, COLORS.dim);
     line(now.join('　'), COLORS.yellow);
     if (lv < PROGRESSION.skillMax) {
-      head(`次（Lv ${lv + 1}/${PROGRESSION.skillMax}）`, COLORS.dim);
+      head(`次 Lv ${lv + 1}/${PROGRESSION.skillMax}`, COLORS.dim);
       line(skillStats(w, { firepower, lv: lv + 1, turnCd, starMult }).join('　'), COLORS.green);
     }
     head('', COLORS.dim);

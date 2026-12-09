@@ -1,5 +1,6 @@
 /** わざの効果の数値（戦闘中の長押し・編成画面のスキル詳細で共通） */
-import { SKILL_STEP } from '../core/battle';
+import { NIGHT, SKILL_STEP, THROW_BUFF, TUNE_BOOST, TURRET, lvBonus } from '../core/battle';
+import { FIELD_PULSE } from '../data/weapons';
 import type { WeaponDef } from '../data/weapons';
 import { slowRate } from '../data/turns';
 
@@ -19,6 +20,9 @@ export interface SkillStatOpts {
 export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
   const sp = (1 + SKILL_STEP * (o.lv - 1)) * (o.starMult ?? 1);
   const fp = o.firepower;
+  /** 上乗せ（攻撃 ×1.2 など）のスキルLvでの伸び */
+  const bonus = (base: number) => lvBonus(base, o.lv, o.starMult ?? 1);
+  const pct = (base: number) => Math.round((bonus(base) - 1) * 100);
   const out: string[] = [];
   const wh = w.warhead;
   if (w.melee) {
@@ -31,18 +35,43 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
   } else if (w.guard) {
     // 戦闘側（Battle.guardingFactor）と同じ式
     out.push(`受けるダメージ ×${Math.max(0.3, w.guard.mult - 0.05 * (o.lv - 1)).toFixed(2)}`, '手番は終わらない');
+  } else if (w.instant) {
+    // 場のわざ（月夜・雷雲・聖域）。スキルLvで効き目が伸びる（DECISIONS 355）
+    if (w.instant.kind === 'night') out.push(`仲間の弾 +${pct(NIGHT.all)}%`, `連鎖の弾 +${pct(NIGHT.linked)}%`);
+    else if (w.instant.kind === 'storm') out.push(`雷 ${Math.round(FIELD_PULSE.stormDamage * fp * sp)} ×${FIELD_PULSE.stormTargets}体`);
+    else out.push(`回復 ${Math.round(FIELD_PULSE.sanctuaryHeal * sp)}`, `光 ${Math.round(FIELD_PULSE.sanctuarySmite * fp * sp)}`);
+    out.push(`${w.instant.turns}ターン`);
+  } else if (w.cast === 'selfShield') {
+    out.push(`盾 ${Math.round((w.selfShield ?? 0) * sp)}`);
+  } else if (w.cast === 'encore') {
+    if (w.encoreBuff) out.push(`攻撃 ×${bonus(w.encoreBuff).toFixed(2)}`);
+  } else if (w.cast === 'familiarBoost' && w.familiarBoost) {
+    out.push(`使い魔の攻撃 ×${bonus(w.familiarBoost.mult).toFixed(2)} ${w.familiarBoost.turns}回`);
+  } else if (w.cast === 'tune') {
+    out.push('使い魔のHP全快・1手番のびる', `使い魔の攻撃 ×${bonus(TUNE_BOOST).toFixed(2)}`);
+  } else if (w.carry) {
+    out.push(`投げた仲間の攻撃 ×${bonus(THROW_BUFF).toFixed(2)} 1回`);
+  } else if (wh.turret) {
+    const k = o.lv - 1;
+    out.push(`使い魔 HP ${Math.round(wh.turret.hp * (1 + TURRET.lvHp * k))}`, `攻撃 ${Math.round(wh.turret.damage * (1 + TURRET.lvDamage * k) * fp * (o.starMult ?? 1))}`);
+  } else if (w.airstrike) {
+    out.push(`威力 ${Array(w.airstrike.bombs).fill(Math.round(w.airstrike.bomb.damage * fp * sp)).join(' ')}`);
   } else {
     // 何発も撃つわざ（連射・散弾）は、1発ずつの威力を発の数だけ並べる（例：威力 109 109 109）
     if (wh.damage > 0) out.push(`威力 ${Array(w.volley?.count ?? 1).fill(Math.round(wh.damage * fp * sp)).join(' ')}`);
     if (wh.blastRadius > 0) out.push(`範囲 ${wh.blastRadius}`);
     if (wh.heal) out.push(`回復 ${Math.round(wh.heal.amount * sp)}`);
-    if (wh.buff) out.push(`攻撃 ×${(1 + (wh.buff.attack - 1) * sp).toFixed(2)}（${wh.buff.actions}回）`);
+    if (wh.buff) out.push(`攻撃 ×${(1 + (wh.buff.attack - 1) * sp).toFixed(2)} ${wh.buff.actions}回`);
     if (wh.poison) out.push(`毒 ${wh.poison.damage}×${wh.poison.turns}`);
     if (wh.chain) out.push(`連鎖 ${Math.round(wh.chain.damage * fp)}`);
     if (wh.island) out.push(`浮島の幅 ${Math.round(wh.island.w * sp)}`);
-    if (wh.snare) out.push(`スロウ ${Math.round(slowRate(wh.snare.delay) * 100)}%（しばらく動きが遅くなる）`);
+    if (wh.keg) out.push(`樽の爆発 ${Math.round(wh.keg.damage * fp * sp)}`);
+    if (wh.zone) out.push(`${wh.zone.kind === 'heal' ? '場の回復' : '場のダメージ'} ${Math.round(wh.zone.amount * sp)} ${wh.zone.turns}ターン`);
+    if (wh.shield) out.push(`盾 ${Math.round(wh.shield.amount * sp)}`);
+    if (wh.timeWarp) out.push(`仲間を早める ${Math.round(wh.timeWarp.haste * sp)}`);
+    if (wh.snare) out.push(`スロウ ${Math.round(slowRate(wh.snare.delay) * 100)}%`);
   }
   if (o.cooldown !== undefined) out.push(`クールタイム ${o.cooldown.toFixed(1)}秒`);
-  else if (o.turnCd !== undefined && !w.melee && !w.leap && !w.guard) out.push(o.turnCd === 0 ? 'クールダウン無し（毎回使える）' : `クールダウン ${o.turnCd}（使ったあと自分の手番${o.turnCd}回は使えない）`);
+  else if (o.turnCd !== undefined && !w.melee && !w.leap && !w.guard) out.push(o.turnCd === 0 ? 'クールダウン 0' : `クールダウン ${o.turnCd}`);
   return out;
 }
