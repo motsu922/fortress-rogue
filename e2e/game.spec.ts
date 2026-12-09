@@ -1599,3 +1599,42 @@ test('装備の3部位：編成の枠の「武器」から武器のタブが開�
   expect(s.team[0].weapon).toBe('g2');
   expect(s.team[0].armor ?? null).toBeNull();
 });
+
+test('対戦（プレイヤーどうし）：守りを置き、他の人の守りに挑むと相手の記録に残る（?pvp=memory）', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/?pvp=memory');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await tapLogical(page, 940, 360); // 対戦
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Arena'));
+  const arena = () => (window as unknown as { __game: any }).__game.scene.getScene('Arena');
+  await page.waitForFunction((f) => (new Function(`return (${f})()`)() as any).children.getByName('arena-net')?.text.startsWith('オンライン'), arena.toString());
+  // 自分の守りが置かれた
+  expect(await page.evaluate(() => (window as unknown as { __pvp: any }).__pvp.defenses.has('me'))).toBe(true);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'e2e/screenshots/arena-online.png' });
+  // 守りの編成の画面
+  await tapLogical(page, 610, 676);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'e2e/screenshots/arena-defense.png' });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  await page.goto('/?pvp=memory');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await tapLogical(page, 940, 360);
+  await page.waitForFunction((f) => (new Function(`return (${f})()`)() as any).children.getByName('arena-net')?.text.startsWith('オンライン'), arena.toString());
+  const isPlayer = await page.evaluate((f) => !!(new Function(`return (${f})()`)() as any).children.getByName('arena-player-1'), arena.toString());
+  await tapLogical(page, 790, 590); // 互角の相手に挑む
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
+  await tapLogical(page, 1130, 676);
+  await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
+  await page.waitForTimeout(500);
+  await page.evaluate(() => {
+    const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
+    for (const t of b.tanks) if (t.team !== 0) b.destroy(t, 'hp');
+    b.checkEnd();
+  });
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Result'), null, { timeout: 20_000 });
+  await page.waitForTimeout(300);
+  const logs = await page.evaluate(() => [...(window as unknown as { __pvp: any }).__pvp.logs.values()].flat().length);
+  expect(logs).toBe(isPlayer ? 1 : 0);
+});

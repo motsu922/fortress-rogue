@@ -5,3 +5,7 @@ playwright-report
 e2e/screenshots/*.png
 !e2e/screenshots/battle.png
 __pycache__/
+
+# 対戦のサーバーの設定（DECISIONS 352）
+.env.local
+.env.*.local

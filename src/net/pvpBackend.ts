@@ -4,6 +4,9 @@
  * 設定（VITE_FIREBASE_API_KEY・VITE_FIREBASE_PROJECT_ID）が無いときは null になり、対戦は今までどおりAIの相手だけになる。
  * 届いたデータは meta/pvp.ts の sanitize を必ず通す（他人のデータは信用しない）。
  */
+import { PVP } from '../data/pvp';
+import { TANK_LIST } from '../data/tanks';
+import { initialStars } from '../meta/collection';
 import { sanitizeDefense, sanitizeLog } from '../meta/pvp';
 import type { Defense, DefenseLog, RemoteDefense } from '../meta/pvp';
 
@@ -238,9 +241,30 @@ export class MemoryBackend implements PvpBackend {
   }
 }
 
+/** 試し用の他のプレイヤー（?pvp=memory のときだけ。サーバー無しで画面と流れを確かめる） */
+export function demoDefenses(n = 6): Defense[] {
+  const ids = TANK_LIST.filter((t) => !t.monster && !t.boss && !t.retired).map((t) => t.id);
+  const out: Defense[] = [];
+  for (let i = 0; i < n; i++) {
+    const heroes = [0, 1, 2].map((k) => {
+      const id = ids[(i * 7 + k * 3) % ids.length];
+      return { tankId: id, level: 1 + ((i * 9) % 30), stars: initialStars(id), skills: {}, gear: [] };
+    });
+    const d = sanitizeDefense({ v: 1, name: PVP.nameA[i % PVP.nameA.length] + PVP.nameB[(i * 5) % PVP.nameB.length], points: (i * 37) % 200, power: 0, heroes });
+    if (d) out.push(d);
+  }
+  return out;
+}
+
 let backend: PvpBackend | null | undefined;
 /** 使う通信先（設定が無ければ null）。試験では setPvpBackend で差し替える */
 export function pvpBackend(): PvpBackend | null {
+  if (backend === undefined && typeof location !== 'undefined' && new URLSearchParams(location.search).get('pvp') === 'memory') {
+    const m = new MemoryBackend('me');
+    demoDefenses().forEach((d, i) => m.defenses.set(`demo${i}`, d));
+    backend = m;
+    (globalThis as unknown as { __pvp?: MemoryBackend }).__pvp = m;
+  }
   if (backend === undefined) {
     const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
     const apiKey = env.VITE_FIREBASE_API_KEY;
