@@ -46,11 +46,11 @@ export class ArenaScene extends Phaser.Scene {
     // シーズン（月ごと）の切り替え：前のシーズンの報酬を渡す（DECISIONS 192）
     ensureSeason(save);
     persist();
-    headerBar(this, '対戦', 'ライバルの冒険者パーティとランク戦');
+    headerBar(this, '対戦', '他のプレイヤーの守り・ライバルとランク戦');
     menuDock(this);
     walletBar(this, 1256, 6, { size: 16 });
     this.drawRank();
-    this.netText = textJP(this, 1256, 50, '', 14, COLORS.dim).setOrigin(1, 0).setName('arena-net');
+    this.netText = textJP(this, 1252, 59, '', 13, COLORS.dim).setOrigin(1, 0).setName('arena-net');
     this.drawOpponents();
     new NeonButton(this, 110, 676, { w: 180, h: 62, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
     new NeonButton(this, 370, 676, {

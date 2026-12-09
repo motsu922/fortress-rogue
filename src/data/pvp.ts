@@ -21,7 +21,15 @@ export const PVP = {
   /** 守りのAIの強さ */
   defenseAi: 'hard' as const,
   /** キャラごとの手直し（対戦のシミュで強すぎ・弱すぎたもの） */
-  tune: {} as Partial<Record<TankId, PvpTune>>,
+  tune: {
+    // 対戦のシミュ（育て切り・ランダムな3対3・91戦）で勝率 2割以下／8割以上だったものだけ、控えめに（DECISIONS 352）
+    apprentice_mage: { dmg: 1.1, hp: 1.1 },
+    gold_alchemist: { dmg: 1.1, hp: 1.1 },
+    magic_marksman: { dmg: 1.1, hp: 1.1 },
+    vulcan_titan: { dmg: 1.1, hp: 1.1 },
+    marionetta: { dmg: 0.92 },
+    crimson_sword: { dmg: 0.92 },
+  } as Partial<Record<TankId, PvpTune>>,
   /** 守りの結果：守り切ったら +、破られたら −（そのぶんだけ、相手が攻めたときに反映） */
   defendWin: 5,
   defendLose: -3,
