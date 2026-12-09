@@ -120,6 +120,8 @@ export interface SaveData {
   pity: Record<BannerId, number>;
   /** 自分で選んだピックアップ（英雄召喚。同じレアリティが出たら半分の確率でこのキャラ。DECISIONS 329） */
   pickup?: TankId;
+  /** 戦闘でオート（AI まかせ）にするキャラの個体 uid（キャラごとの手動／オート。DECISIONS 335） */
+  autoUnits?: string[];
   selectedTank: TankId;
   selectedPilot: PilotId;
   totalPulls: number;
@@ -328,6 +330,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     pilots,
     pity: { pilot: num(r.pity?.pilot, 0), tank: num(r.pity?.tank, 0) },
     pickup: typeof r.pickup === 'string' && HERO_LIST.some((t) => t.id === r.pickup) ? (r.pickup as TankId) : undefined,
+    autoUnits: Array.isArray(r.autoUnits) ? [...new Set((r.autoUnits as unknown[]).filter((u): u is string => typeof u === 'string' && units.some((h) => h.uid === u)))] : undefined,
     selectedTank,
     selectedPilot,
     totalPulls: num(r.totalPulls, 0),
@@ -444,6 +447,17 @@ export function addUnit(save: SaveData, tank: TankId): HeroUnit {
   save.units.push(u);
   save.tanks[tank] = (save.tanks[tank] ?? 0) + 1;
   return u;
+}
+
+/** そのキャラ（個体）を戦闘でオートにするか（DECISIONS 335） */
+export function isAutoUnit(save: SaveData, uid: string | undefined): boolean {
+  return !!uid && !!save.autoUnits?.includes(uid);
+}
+/** キャラ（個体）ごとの手動／オートを決める */
+export function setAutoUnit(save: SaveData, uid: string, on: boolean): void {
+  const list = (save.autoUnits ?? []).filter((u) => u !== uid);
+  if (on && save.units.some((u) => u.uid === uid)) list.push(uid);
+  save.autoUnits = list.length ? list : undefined;
 }
 
 export function unitById(save: SaveData, uid: string | undefined): HeroUnit | undefined {

@@ -14,8 +14,9 @@ import { bgmForStage } from '../data/bgm';
 import { LINK_STACK_POWER, LINK_TIER_COLOR, LINK_TIER_NAME, awakenText, linkFor, linkLookKey, linkShort, lookOf } from '../data/links';
 import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS, TANKS, weaponLabel } from '../data/tanks';
 import { ENEMY_DAMAGE } from '../data/difficulty';
-import { initialStars, unitById } from '../meta/collection';
-import { save } from '../meta/store';
+import { initialStars, isAutoUnit, setAutoUnit, unitById } from '../meta/collection';
+import { tutState } from '../meta/tutorial';
+import { persist, save } from '../meta/store';
 import { DROP_COLOR, LEGEND_COLOR, dropLevel, legendChance, rollDrop } from '../meta/drops';
 import type { GearDrop } from '../meta/drops';
 import { PILOTS } from '../data/pilots';
@@ -197,10 +198,13 @@ export class BattleScene extends Phaser.Scene {
     const members = cfg.mode === 'practice' ? cfg.team.slice(0, 1) : cfg.team;
     // 個体（レベル・スキル・星）。古い設定は同じ職業の最初の個体
     const hero = (m: (typeof members)[number]) => unitById(save, m.unitUid) ?? save.units.find((u) => u.tank === m.tankId);
+    // キャラごとの手動／オート（DECISIONS 335）。リアルタイムは操作キャラを切り替える仕組みなので使わない。はじめての戦闘の案内中も使わない
+    const autoOk = battleModeNow() !== 'realtime' && tutState(save, 'battle') >= 2;
+    this.unitUids = members.map((m) => hero(m)?.uid);
     const units: UnitSetup[] = members.map((m, i) => ({
       tankId: m.tankId,
       team: PLAYER_TEAM,
-      controller: AUTO_PLAYER || (cfg.allyControl === 'leader' && i > 0) ? 'ai' : 'human',
+      controller: AUTO_PLAYER || (cfg.allyControl === 'leader' && i > 0) || (autoOk && isAutoUnit(save, hero(m)?.uid)) ? 'ai' : 'human',
       difficulty: AUTO_PLAYER ? 'hard' : 'normal',
       name: members.length > 1 ? `P${i + 1}` : 'YOU',
       pilotId: m.pilotId ?? undefined,
@@ -348,6 +352,42 @@ export class BattleScene extends Phaser.Scene {
   hookMode = false;
   /** 表示中のロープ */
   private ropes: { unitId: number; ax: number; ay: number; hit: boolean; until: number }[] = [];
+
+  /** 味方の各キャラの個体 uid（編成の枠順。キャラごとの手動／オートを保存するため） */
+  unitUids: (string | undefined)[] = [];
+  /** 手番の途中でオート→手動にしたキャラ（その手番は AI が終えて、次の手番から手動） */
+  private pendingManual = new Set<number>();
+  /** そのキャラがオートか（次の手番から手動にする予定のキャラは手動として見せる） */
+  isAuto(id: number): boolean {
+    const t = this.battle.tanks[id];
+    return !!t && t.controller === 'ai' && !this.pendingManual.has(id);
+  }
+  /** キャラごとの手動／オートを切り替える（DECISIONS 335）。保存もする */
+  cmdToggleAuto(id: number) {
+    const b = this.battle;
+    const t = b.tanks[id];
+    if (!t || t.team !== PLAYER_TEAM || b.realtime || AUTO_PLAYER || t.controller === 'dummy') return;
+    const on = !this.isAuto(id);
+    const acting = b.activeId === id && b.phase === 'aiming';
+    if (on) {
+      this.pendingManual.delete(id);
+      if (t.controller !== 'ai') {
+        t.controller = 'ai';
+        // 自分の手番の途中なら、そこから AI が引き継ぐ
+        if (acting) this.ai.begin(id);
+      }
+    } else if (acting && t.controller === 'ai') {
+      this.pendingManual.add(id);
+    } else {
+      t.controller = 'human';
+    }
+    const uid = this.unitUids[b.tanks.filter((u) => u.team === PLAYER_TEAM).indexOf(t)];
+    if (uid) {
+      setAutoUnit(save, uid, on);
+      persist();
+    }
+    this.events.emit('autoChanged', id, on, acting && !on);
+  }
 
   /** リアルタイム：仲間に指示を出す（攻めろ・守れ・隠れろ・自由）（DECISIONS 216） */
   cmdOrder(id: number, order: AllyOrder) {
@@ -2172,6 +2212,8 @@ export class BattleScene extends Phaser.Scene {
     switch (e.type) {
       case 'turnStart': {
         const t = this.tank(e.unitId);
+        // 手番の途中で手動にしたキャラは、この手番から手動（DECISIONS 335）
+        if (this.pendingManual.delete(t.id)) t.controller = 'human';
         // 次に行動するキャラへ視点を移す（ターゲットに合わせて変えた拡大率は元へ）
         this.manualPan = null;
         this.focus = { x: t.x, y: t.y - 30, until: this.time.now + 900 };

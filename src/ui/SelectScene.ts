@@ -21,7 +21,7 @@ import { DEFAULT_DELAYS } from '../data/delays';
 import { skillStats } from './skillInfo';
 import { RED_STAR_SKILL, applyLevel, redStarSkillMult } from '../core/battle';
 import { EVO_MARK, evoName, signatureOf, evolutionPlan, evolutionText, evolvedTiers, evolveWeapon, evolvedWeapons } from '../data/evolutions';
-import { STAR_MAX, TEAM_SIZE, equipGear, equippedBy, gearById, slotEquip, materialCount, inTeam, sellGear, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
+import { STAR_MAX, TEAM_SIZE, equipGear, equippedBy, gearById, slotEquip, materialCount, inTeam, isAutoUnit, sellGear, setAutoUnit, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
 import { baseBonus, baseText, uniqueInactive, effectAmount, effectLabel, gearBonuses, gearLv, gearPower, gearSlot, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainShort, mainText, mainValue, optValue, plusLabel, sellPrice } from '../meta/gear';
 import type { GearItem } from '../meta/gear';
 import { GEAR_MAIN } from '../data/gear';
@@ -438,6 +438,25 @@ export class SelectScene extends Phaser.Scene {
       c.add(textJP(this, x + 140, y + 52, `Lv${unitLevel(unit)}`, 18, COLORS.text));
       c.add(starRow(this, x + 196, y + 52, unit.stars, 22));
       if (!active) c.add(textJP(this, x + w - 12, y + 10, '練習では出ない', 15, COLORS.dim).setOrigin(1, 0));
+      // 手動／オート（キャラごと。周回はオート、ボスは手動など。戦闘中も下の一覧を押すと切り替えられる。DECISIONS 335）
+      else {
+        const auto = isAutoUnit(save, unit.uid);
+        c.add(
+          new NeonButton(this, x + w - 52, y + 24, {
+            w: 92,
+            h: 34,
+            label: auto ? 'オート' : '手動',
+            size: 16,
+            accent: auto ? COLORS.cyan : COLORS.dim,
+            fill: auto ? 0x14404a : undefined,
+            onPress: () => {
+              setAutoUnit(save, unit.uid, !auto);
+              persist();
+              this.drawSlots();
+            },
+          }).setName(`auto-slot-${i}`),
+        );
+      }
       // 装備ボタン：武器・防具・装飾品の3つ（付けている物の絵とレアリティ。DECISIONS 306）
       GEAR_SLOTS.forEach((part, k) => {
         const bw = 80;

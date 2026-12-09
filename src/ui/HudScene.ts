@@ -179,6 +179,7 @@ export class HudScene extends Phaser.Scene {
     this.bs = data.battle;
     this.cards = [];
     this.orderIcons = [];
+    this.autoTags = [];
     this.controls = [];
     this.weaponBtns = [];
     this.floats = [];
@@ -544,6 +545,12 @@ export class HudScene extends Phaser.Scene {
     });
 
     this.onBattle('turnStart', (e: Extract<BattleEvent, { type: 'turnStart' }>) => this.onTurnStart(e));
+    // キャラごとの手動／オートを切り替えたとき（DECISIONS 335）
+    this.onBattle('autoChanged', (id: number, on: boolean, later: boolean) => {
+      const n = this.bs.battle.defOf(this.bs.battle.tanks[id]).name;
+      audio.select();
+      this.banner(on ? `${n}：オート` : later ? `${n}：次の手番から手動` : `${n}：手動`, on ? COLORS.cyan : COLORS.yellow, false);
+    });
     if (rt) for (const o of this.orderIcons) {
       o.icon.setVisible(false);
       o.label.setVisible(false);
@@ -797,9 +804,9 @@ export class HudScene extends Phaser.Scene {
     this.fireLabel?.setText(!mine ? '発射' : live ? '止める！' : bs.aimable ? '発射' : '発動').setAlpha(mine ? 1 : 0.5);
   }
   /** セミリアルタイム：下の行動ゲージの一覧の行（左＝味方、右＝敵） */
-  private atbRows: { unitId: number; name: Phaser.GameObjects.Text; hp?: Phaser.GameObjects.Text; x: number; y: number; w: number; barX: number; barW: number; h: number }[] = [];
+  private atbRows: { unitId: number; name: Phaser.GameObjects.Text; hp?: Phaser.GameObjects.Text; auto?: Phaser.GameObjects.Text; zone?: Phaser.GameObjects.Zone; x: number; y: number; w: number; barX: number; barW: number; h: number }[] = [];
   private buildAtbList() {
-    this.atbRows.forEach((r) => (r.name.destroy(), r.hp?.destroy()));
+    this.atbRows.forEach((r) => (r.name.destroy(), r.hp?.destroy(), r.auto?.destroy(), r.zone?.destroy()));
     this.atbRows = [];
     const b = this.bs.battle;
     const allies = b.tanks.filter((t) => t.team === PLAYER_TEAM);
@@ -820,7 +827,18 @@ export class HudScene extends Phaser.Scene {
         // 名前が長いときは縮める（HP の数字・ゲージに重ねない）
         const room = (hp ? barX - 74 : barX - 6) - (x + 8);
         if (name.width > room) name.setScale(room / name.width, 1);
-        this.atbRows.push({ unitId: t.id, name, hp, x, y, w, barX, barW, h: rh });
+        // 味方の行：押すと手動／オートを切り替え。オートのときはゲージの上に「AUTO」（DECISIONS 335）
+        let auto: Phaser.GameObjects.Text | undefined;
+        let zone: Phaser.GameObjects.Zone | undefined;
+        if (ally && !this.bs.realtime && t.controller !== 'dummy') {
+          auto = textPX(this, barX + barW / 2, y + rh / 2, 'AUTO', 12, COLORS.cyan).setOrigin(0.5).setDepth(7).setStroke('#0a0610', 4).setVisible(false);
+          zone = this.add
+            .zone(x + w / 2, y + rh / 2, w, rh)
+            .setInteractive({ useHandCursor: true })
+            .setName(`auto-${t.id}`)
+            .on('pointerdown', () => this.bs.cmdToggleAuto(t.id));
+        }
+        this.atbRows.push({ unitId: t.id, name, hp, auto, zone, x, y, w, barX, barW, h: rh });
       });
     };
     col(allies, L.x, aw, true);
@@ -847,6 +865,7 @@ export class HudScene extends Phaser.Scene {
         g.fillRoundedRect(r.x + 3, r.y + 1, r.w - 6, r.h - 2, 5);
       }
       r.name.setAlpha(out ? 0.4 : 1);
+      r.auto?.setVisible(this.bs.isAuto(t.id)).setAlpha(out ? 0.4 : 0.85 + Math.sin(this.time.now / 260) * 0.15);
       if (r.hp) r.hp.setText(out ? (t.respawnIn ?? 0) > 0 ? '復帰中' : '戦闘不能' : `${Math.max(0, Math.round(t.hp))}`).setAlpha(out ? 0.6 : 1).setColor(t.hp / t.maxHp < 0.25 ? '#ff8a6a' : '#f2e8f6');
       // ゲージ：満ちたら金色に光る。手番のキャラは満ちたまま
       const k = out ? 0 : b.gauge(t);
@@ -1037,6 +1056,8 @@ export class HudScene extends Phaser.Scene {
     this.skillInfo = null;
   }
 
+  /** ターン制の味方の札の「AUTO」の印 */
+  private autoTags: { tag: Phaser.GameObjects.Text; id: number }[] = [];
   private addCard(t: TankState, x: number, y: number, w: number, h = 52) {
     const def = TANKS[t.defId];
     const pilot = t.pilotId ? PILOTS[t.pilotId] : null;
@@ -1064,6 +1085,16 @@ export class HudScene extends Phaser.Scene {
           ev.stopPropagation();
           this.showLinkInfo(t.id);
         });
+    }
+    // ターン制：味方の札を押すと手動／オートを切り替え（DECISIONS 335）。オートのときは札に「AUTO」
+    if (!this.bs.realtime && t.team === PLAYER_TEAM && t.controller !== 'dummy' && !this.bs.fortressAim) {
+      const tag = textPX(this, x + (big ? 22 : 12), y + h - 2, 'AUTO', big ? 11 : 9, COLORS.cyan).setOrigin(0.5, 1).setDepth(7).setStroke('#0a0610', 3);
+      this.autoTags.push({ tag, id: t.id });
+      this.add
+        .zone(x + w / 2, y + h / 2, w, h)
+        .setInteractive({ useHandCursor: true })
+        .setName(`auto-${t.id}`)
+        .on('pointerdown', () => this.bs.cmdToggleAuto(t.id));
     }
     // リアルタイム：味方のカードを押すとそのキャラクターに切り替え
     if (this.bs.realtime && t.team === PLAYER_TEAM) {
@@ -1882,6 +1913,7 @@ export class HudScene extends Phaser.Scene {
   private staminaText!: Phaser.GameObjects.Text;
 
   update(_t: number, deltaMs: number) {
+    for (const a of this.autoTags) a.tag.setVisible(this.bs.isAuto(a.id));
     const b = this.bs.battle;
     this.updatePinch();
     this.updateJog(Math.min(50, deltaMs) / 1000);
