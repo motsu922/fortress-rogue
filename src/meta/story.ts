@@ -3,6 +3,7 @@
  */
 import { STORY_REWARD, STORY_STAGES, storyStage } from '../data/story';
 import type { TankId } from '../data/tanks';
+import { storyTurnGoal } from '../data/swarm';
 import { addUnit } from './collection';
 import type { SaveData } from './collection';
 
@@ -39,7 +40,7 @@ export function nextStoryStage(save: SaveData): string {
 /** 戦闘の結果の★：勝利で★1、仲間が誰も倒れなければ★2、決まったターン数以内なら★3 */
 export function judgeStars(id: string, r: { win: boolean; allAlive: boolean; turns: number }): { stars: number; checks: [boolean, boolean, boolean] } {
   const s = storyStage(id);
-  const checks: [boolean, boolean, boolean] = [r.win, r.win && r.allAlive, r.win && !!s && r.turns <= s.turnGoal];
+  const checks: [boolean, boolean, boolean] = [r.win, r.win && r.allAlive, r.win && !!s && r.turns <= storyTurnGoal(s.id, s.turnGoal, s.enemies)];
   return { stars: checks.filter(Boolean).length, checks };
 }
 

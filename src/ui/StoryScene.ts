@@ -24,6 +24,7 @@ import { COLORS, GOLD, NeonButton, diamond, drawCard, drawRibbon, fadeIn, header
 import { stageThumb } from './stageThumb';
 import { parchmentKey } from './parchment';
 import { getStage } from '../data/stages';
+import { isSwarmStage, storySwarmEnemies, storyTurnGoal } from '../data/swarm';
 import type { Modal } from './widgets';
 
 const DIFF_LABEL = { easy: 'やさしい', normal: 'ふつう', hard: 'むずかしい' } as const;
@@ -456,10 +457,13 @@ export class StoryScene extends Phaser.Scene {
     info.lineStyle(1.5, 0x8a6a3a, 0.9).strokeRoundedRect(PX, PY + PH + 12, PW, 40, 10);
     c.add(info);
     c.add(textJP(this, PX + 16, PY + PH + 32, `戦場：${getStage(s.stageId).name}`, 16, COLORS.text).setOrigin(0, 0.5));
-    c.add(textJP(this, PX + PW - 16, PY + PH + 32, `敵 ${s.enemies.length}体・目標 ${s.turnGoal}ターン`, 16, 0xd8c098).setOrigin(1, 0.5));
+    const goal = storyTurnGoal(s.id, s.turnGoal, s.enemies);
+    const swarmList = storySwarmEnemies(s.id, s.enemies);
+    const waves = 1 + Math.max(0, ...swarmList.map((e) => e.wave ?? 0));
+    c.add(textJP(this, PX + PW - 16, PY + PH + 32, isSwarmStage(s.id) ? `敵 ${swarmList.length}体（${waves}波）・目標 ${goal}ターン` : `敵 ${s.enemies.length}体・目標 ${goal}ターン`, 16, 0xd8c098).setOrigin(1, 0.5));
     // ★の条件：一つずつ台に載せる（取った★は金色）
     c.add(inkTitle(sectionTitle(this, x + 520, y + 76, `★の条件（${stars} / 3）`, 440, INK)));
-    const conds = ['勝利する', '仲間が誰も倒れずに勝つ', `${s.turnGoal}ターン以内に勝つ`];
+    const conds = ['勝利する', '仲間が誰も倒れずに勝つ', `${goal}ターン以内に勝つ`];
     conds.forEach((t, k) => {
       const got = k < stars;
       const ry = y + 118 + k * 46;
@@ -547,7 +551,9 @@ export class StoryScene extends Phaser.Scene {
           formation: s.boss && TANKS[s.enemies[0].id]?.boss ? 'boss' : '3',
           enemyCount: s.enemies.length,
           stageId: s.stageId,
-          enemies: s.enemies.map((e) => ({ tankId: e.id, level: e.level, stars: e.stars })),
+          // 群れ（DECISIONS 339）：雑魚の波のあと、最後の波に元の敵
+          enemies: storySwarmEnemies(s.id, s.enemies),
+          swarm: isSwarmStage(s.id),
           story: { stageId: s.id },
           rivals: undefined,
         },

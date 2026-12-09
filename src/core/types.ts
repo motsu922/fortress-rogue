@@ -37,6 +37,8 @@ export interface UnitSetup {
   gearMods?: PilotMods;
   /** 群れの雑魚（手番を持たない。DECISIONS 337） */
   mob?: MobKind;
+  /** 雑魚の強さ（HP・攻撃の倍率。ストーリーの章で上がる） */
+  mobScale?: number;
   /** 何番目の波で出てくるか（0＝始めから。前の波の敵が全滅したら次の波が出る） */
   wave?: number;
 }

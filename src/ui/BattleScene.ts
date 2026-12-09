@@ -237,6 +237,7 @@ export class BattleScene extends Phaser.Scene {
           ...(e.gearMods ? { gearMods: e.gearMods } : {}),
           ...(e.mob ? { mob: e.mob } : {}),
           ...(e.wave ? { wave: e.wave } : {}),
+          ...(e.mobScale ? { mobScale: e.mobScale } : {}),
           ...(heroStars !== undefined ? { level: e.level ?? 1, stars: heroStars, tankLimitBreak: Math.max(0, heroStars - initialStars(e.tankId)) } : {}),
         });
       });

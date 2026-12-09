@@ -293,7 +293,7 @@ export class Battle {
     this.mobSide = mineXs.length && mineXs.reduce((a, b) => a + b, 0) / mineXs.length > W / 2 ? -1 : 1;
     setup.units.forEach((u, i) => {
       const mobDef = u.mob ? MOBS[u.mob] : undefined;
-      const base = mobDef ? mobTankDef(TANKS[mobDef.look], mobDef) : effectiveTankDef(u.tankId, u.pilotId, u.tankLimitBreak ?? 0, u.pilotLimitBreak ?? 0, u.gearMods);
+      const base = mobDef ? mobTankDef(TANKS[mobDef.look], mobDef, u.mobScale) : effectiveTankDef(u.tankId, u.pilotId, u.tankLimitBreak ?? 0, u.pilotLimitBreak ?? 0, u.gearMods);
       const powered = u.firepowerMult && u.firepowerMult !== 1 ? { ...base, firepower: base.firepower * u.firepowerMult } : base;
       const blessed = applyBlessings(powered, u.blessings);
       const def = applyLevel(blessed, u.level);
