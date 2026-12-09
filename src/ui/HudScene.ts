@@ -1982,7 +1982,7 @@ export class HudScene extends Phaser.Scene {
     else if (b.realtime && a && (a.slow?.sec ?? 0) > 0) status = `${b.defOf(a).name}はスロウ（動きが遅い）`;
     else if (b.atb && mine) status = '';
     else if (b.atb && b.phase === 'charging') status = '';
-    else if (a && a.controller !== 'human' && b.phase === 'aiming') status = this.bs.ai.thinking ? `${b.defOf(a).name}が様子をうかがっている…` : `${b.defOf(a).name}が狙いを定めている`;
+    // AI の手番の「様子をうかがっている／狙いを定めている」は出さない（DECISIONS 336）
     this.statusText.setText(status);
     if (status && b.phase !== 'over') drawPill(g, 640, 76 + this.statusText.height / 2, this.statusText.width + 70, this.statusText.height + 12, COLORS.yellow);
 
