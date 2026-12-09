@@ -572,6 +572,18 @@ export class Battle {
       this.checkEnd();
     }
   }
+  /** 骸骨兵：倒れてから決まったターンがたったら、その場で起き上がる */
+  private reviveMobs(): void {
+    for (const t of this.tanks) {
+      if (t.reviveTurn === undefined || t.alive || this.turn < t.reviveTurn) continue;
+      t.reviveTurn = undefined;
+      if (t.fellOut) continue;
+      t.alive = true;
+      t.hp = Math.max(1, Math.round(t.maxHp * (this.defOf(t).reviveOnce ?? 0.5)));
+      t.poison = undefined;
+      this.emit({ type: 'revive', tick: this.tick, unitId: t.id, sourceId: t.id, hp: t.hp, x: t.x, y: t.y });
+    }
+  }
   /** 群れ：今いる敵が全滅して、まだ出ていない波があれば次の波を出す */
   private spawnWaveIfClear(): void {
     if (this.phase === 'over') return;
@@ -2551,6 +2563,16 @@ export class Battle {
     if (!t.alive) return;
     // 不死（骸骨戦士）：1回だけ、HPで倒れても起き上がる（落下では起きない）
     const ro = this.defOf(t).reviveOnce;
+    // 骸骨兵（群れ）：すぐには起きず、倒れたまま数ターンたってから起き上がる（DECISIONS 340）
+    const rt = t.mob ? MOBS[t.mob.kind].reviveTurns : undefined;
+    if (ro && rt && cause === 'hp' && !t.revivedOnce) {
+      t.revivedOnce = true;
+      t.alive = false;
+      t.deathCause = 'hp';
+      t.reviveTurn = this.turn + rt;
+      this.emit({ type: 'destroyed', tick: this.tick, unitId: t.id, cause, x: t.x, y: t.y });
+      return;
+    }
     if (ro && cause === 'hp' && !t.revivedOnce) {
       t.revivedOnce = true;
       t.hp = Math.max(1, Math.round(t.maxHp * ro));
@@ -2705,6 +2727,7 @@ export class Battle {
     if (!next) return;
     this.activeId = next.id;
     this.turn++;
+    if (this.hasMobs) this.reviveMobs();
     if (!first) {
       // 行動開始時に風を更新（射撃中は変化しない）
       if (this.rng.next() < 0.15) this.wind = this.rng.int(-WIND_MAX, WIND_MAX);

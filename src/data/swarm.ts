@@ -20,15 +20,16 @@ export interface MobDef {
   every: number;
   /** 歩く速さ（px/秒） */
   speed: number;
-  /** 不死：1回だけ起き上がる（最大HPに対する割合） */
+  /** 不死：1回だけ起き上がる（最大HPに対する割合）。倒れてから reviveTurns ターンたってから（DECISIONS 340） */
   reviveOnce?: number;
+  reviveTurns?: number;
   /** 爆弾：届いたら自爆する（ダメージ・爆風の半径） */
   bomb?: { damage: number; radius: number };
 }
 
 export const MOBS: Record<MobKind, MobDef> = {
   goblin: { kind: 'goblin', look: 'goblin_shield', name: 'ゴブリン', maxHp: 140, attack: 30, every: 1.2, speed: 90 },
-  skeleton: { kind: 'skeleton', look: 'skeleton_warrior', name: '骸骨兵', maxHp: 120, attack: 34, every: 1.4, speed: 75, reviveOnce: 0.5 },
+  skeleton: { kind: 'skeleton', look: 'skeleton_warrior', name: '骸骨兵', maxHp: 120, attack: 34, every: 1.4, speed: 75, reviveOnce: 0.5, reviveTurns: 3 },
   bomber: { kind: 'bomber', look: 'goblin_bomber', name: '爆弾ゴブリン', maxHp: 90, attack: 0, every: 1, speed: 120, bomb: { damage: 110, radius: 44 } },
   orc: { kind: 'orc', look: 'orc_warrior', name: 'オーク', maxHp: 420, attack: 70, every: 1.6, speed: 60 },
 };

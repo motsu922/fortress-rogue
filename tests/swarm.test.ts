@@ -65,6 +65,28 @@ describe('群れの雑魚（DECISIONS 337）', () => {
     expect(b.phase).not.toBe('over');
   });
 
+  it('骸骨兵は倒れてもすぐには起きず、3ターンたってから起き上がる（DECISIONS 340）', () => {
+    const b = new Battle({ seed: 6, stageId: 'meadow', mode: 'vsAi', units: [hero('A'), hero('B'), mob('skeleton'), mob('goblin')], atb: true });
+    const sk = b.tanks[2];
+    // 倒す
+    (b as unknown as { destroy(t: unknown, c: string): void }).destroy(sk, 'hp');
+    expect(sk.alive).toBe(false);
+    expect(sk.reviveTurn).toBe(b.turn + 3);
+    const due = sk.reviveTurn!;
+    let revivedAt = -1;
+    for (let i = 0; i < 200_000 && b.phase !== 'over' && revivedAt < 0; i++) {
+      for (const e of b.drainEvents()) if (e.type === 'revive' && e.unitId === 2) revivedAt = b.turn;
+      if (b.phase === 'aiming') b.apply({ type: 'endTurn' });
+      b.step();
+    }
+    expect(revivedAt).toBe(due);
+    expect(sk.alive).toBe(true);
+    expect(sk.hp).toBe(Math.round(sk.maxHp * 0.5));
+    // 2回目は起きない
+    (b as unknown as { destroy(t: unknown, c: string): void }).destroy(sk, 'hp');
+    expect(sk.reviveTurn).toBeUndefined();
+  });
+
   it('落ちた雑魚は戻ってこない', () => {
     const b = new Battle({ seed: 4, stageId: 'meadow', mode: 'vsAi', units: [hero('A'), mob('goblin'), mob('goblin')], atb: true });
     const m = b.tanks[1];

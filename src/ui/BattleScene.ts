@@ -2478,7 +2478,7 @@ export class BattleScene extends Phaser.Scene {
         const t = this.tank(e.unitId);
         if (t.mob) {
           // 骸骨兵が起き上がった：小さく
-          this.popup({ x: t.x, y: t.y - 34, text: '起き上がった', color: 0xd8d0e8 });
+          this.popup({ x: t.x, y: t.y - 34, text: '骸骨兵が起き上がった！', color: 0xd8d0e8, big: true });
           this.effects.splitBurst(t.x, t.y - 12, 0xd8d0e8);
           break;
         }
