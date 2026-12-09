@@ -7,7 +7,10 @@ import { menuDock } from './menuDock';
 import { audio } from '../audio/audio';
 import { TANKS } from '../data/tanks';
 import { ARENA, arenaHeroMods, arenaOf, arenaOpponents, ensureSeason, nextRank, rankIndex, rankOf, rerollArena, seasonDaysLeft, seasonName, teamStrength } from '../meta/arena';
-import type { ArenaOpponent } from '../meta/arena';
+import { PVP } from '../data/pvp';
+import { applyDefenseLogs, buildDefense, cycleName, pickOpponents, playerName, pvpOf } from '../meta/pvp';
+import type { PvpOpponent, RemoteDefense } from '../meta/pvp';
+import { pvpBackend } from '../net/pvpBackend';
 import { starLabel } from '../meta/collection';
 import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
@@ -20,12 +23,20 @@ import { rewardRow } from './rewardRow';
 
 const TIER_COLOR = [COLORS.green, COLORS.cyan, COLORS.red];
 
+/** 届いたプレイヤーの守り（対戦の画面に入るたびに取り直す。入れ替えでは取り直さない）。DECISIONS 352 */
+let remote: { list: RemoteDefense[]; uid: string | null } | null = null;
+type NetState = 'off' | 'loading' | 'online' | 'error';
+
 export class ArenaScene extends Phaser.Scene {
   constructor() {
     super('Arena');
   }
 
-  create() {
+  private net: NetState = 'off';
+  private cards: Phaser.GameObjects.GameObject[] = [];
+  private netText?: Phaser.GameObjects.Text;
+
+  create(data?: { keep?: boolean }) {
     fadeIn(this);
     services.bg?.setTheme('sunsetCanyon');
     menuBg(this, 'dusk');
@@ -39,23 +50,26 @@ export class ArenaScene extends Phaser.Scene {
     menuDock(this);
     walletBar(this, 1256, 6, { size: 16 });
     this.drawRank();
-    arenaOpponents(save).forEach((o, i) => this.drawOpponent(o, 490 + i * 300));
+    this.netText = textJP(this, 1256, 50, '', 14, COLORS.dim).setOrigin(1, 0).setName('arena-net');
+    this.drawOpponents();
     new NeonButton(this, 110, 676, { w: 180, h: 62, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
-    new NeonButton(this, 430, 676, {
-      w: 260,
+    new NeonButton(this, 370, 676, {
+      w: 220,
       h: 62,
       label: '相手を入れ替える',
-      size: 20,
+      size: 18,
       accent: COLORS.dim,
       onPress: () => {
         rerollArena(save);
         persist();
         audio.select();
-        this.scene.restart();
+        this.scene.restart({ keep: true });
       },
     }).setName('arena-reroll');
-    new NeonButton(this, 790, 676, { w: 230, h: 62, label: '自由戦闘', sub: '敵・ステージを選ぶ', size: 20, accent: COLORS.cyan, onPress: () => this.scene.start('Select', { mode: 'vsAi' }) }).setName('arena-free');
-    new NeonButton(this, 1080, 676, { w: 230, h: 62, label: '練習場', sub: 'かかしで狙いを磨く', size: 20, accent: COLORS.yellow, onPress: () => this.scene.start('Select', { mode: 'practice' }) }).setName('arena-practice');
+    new NeonButton(this, 610, 676, { w: 220, h: 62, label: '守りの編成', sub: '名前・守りの記録', size: 18, accent: COLORS.green, onPress: () => this.showDefense() }).setName('arena-defense');
+    new NeonButton(this, 860, 676, { w: 220, h: 62, label: '自由戦闘', sub: '敵・ステージを選ぶ', size: 18, accent: COLORS.cyan, onPress: () => this.scene.start('Select', { mode: 'vsAi' }) }).setName('arena-free');
+    new NeonButton(this, 1110, 676, { w: 220, h: 62, label: '練習場', sub: 'かかしで狙いを磨く', size: 18, accent: COLORS.yellow, onPress: () => this.scene.start('Select', { mode: 'practice' }) }).setName('arena-practice');
+    this.connect(!!data?.keep);
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start('Title'));
     // 前のシーズンの結果を一度だけ知らせる
     const last = arenaOf(save).last;
@@ -64,6 +78,126 @@ export class ArenaScene extends Phaser.Scene {
       persist();
       this.showSeasonEnd(last);
     }
+  }
+
+  /** 相手の札3つ（プレイヤーの守りが届いていれば、それを段ごとに。足りない段はAIのライバル） */
+  private opponents(): PvpOpponent[] {
+    const ai = arenaOpponents(save);
+    return remote ? pickOpponents(remote.list, remote.uid, teamStrength(save).power, arenaOf(save).seed, ai) : ai;
+  }
+  private drawOpponents() {
+    for (const o of this.cards) o.destroy();
+    const before = new Set(this.children.list);
+    this.opponents().forEach((o, i) => this.drawOpponent(o, 490 + i * 300));
+    this.cards = this.children.list.filter((o) => !before.has(o));
+    this.showNet();
+  }
+  private showNet() {
+    const t = { off: 'オフライン：AIのライバルと対戦', loading: '通信中…', online: 'オンライン：他のプレイヤーの守りと対戦', error: 'つながりません：AIのライバルと対戦' }[this.net];
+    this.netText?.setText(t).setColor(this.net === 'online' ? '#7fe8a0' : '#a89cb8');
+  }
+
+  /** 通信：自分の守りを置く → 守りの記録を反映 → 相手の守りを集める（DECISIONS 352） */
+  private connect(keep: boolean) {
+    const be = pvpBackend();
+    if (!be) {
+      this.net = 'off';
+      this.showNet();
+      return;
+    }
+    if (keep && remote) {
+      this.net = 'online';
+      this.showNet();
+      return;
+    }
+    this.net = 'loading';
+    this.showNet();
+    const st = arenaOf(save);
+    void (async () => {
+      const uid = await be.uid();
+      const logs = await be.myLogs(pvpOf(save).logSeen ?? 0, PVP.logKeep);
+      const got = applyDefenseLogs(save, logs);
+      const d = buildDefense(save);
+      if (d) {
+        await be.putDefense(d);
+        pvpOf(save).sentAt = Date.now();
+      }
+      persist();
+      const list = await be.findDefenses(Math.max(0, st.points - PVP.searchBelow), st.points + PVP.searchAbove, 40);
+      return { uid, list, got };
+    })().then(
+      ({ uid, list, got }) => {
+        if (!this.scene.isActive()) return;
+        remote = { uid, list };
+        this.net = 'online';
+        this.drawOpponents();
+        if (got.fresh.length) this.showDefenseNews(got.fresh.length, got.delta, got.fresh.filter((l) => !l.attackerWon).length);
+      },
+      () => {
+        if (!this.scene.isActive()) return;
+        this.net = 'error';
+        this.showNet();
+      },
+    );
+  }
+
+  /** 留守のあいだの守りの結果 */
+  private showDefenseNews(n: number, delta: number, held: number) {
+    const m = openModal(this, '守りの結果', { w: 640, h: 320 });
+    const cx = m.x + m.w / 2;
+    m.c.add(textJP(this, cx, m.y + 110, `${n}回 挑まれて、${held}回 守り切りました`, 22, COLORS.text).setOrigin(0.5).setName('defense-news'));
+    m.c.add(textJP(this, cx, m.y + 170, `${delta >= 0 ? '+' : ''}${delta}pt`, 36, delta >= 0 ? COLORS.yellow : COLORS.red).setOrigin(0.5).setStroke('#1a0e06', 6));
+    m.c.add(textJP(this, cx, m.y + 230, `守り切ると +${PVP.defendWin}pt、破られると ${PVP.defendLose}pt`, 16, COLORS.dim).setOrigin(0.5));
+  }
+
+  /** 守りの編成：今の編成がそのまま守りになる。名前（組み合わせから選ぶ）と、守りの記録 */
+  private showDefense() {
+    const m = openModal(this, '守りの編成', { w: 1000, h: 600 });
+    const x0 = m.x + 40;
+    m.c.add(textJP(this, x0, m.y + 84, '今の編成（3人・装備・スキル）が、そのまま守りになります。他のプレイヤーが挑むと、AIが動かします。', 15, COLORS.dim));
+    const name = textJP(this, x0 + 120, m.y + 136, playerName(save), 26, COLORS.yellow).setOrigin(0, 0.5).setName('defense-name');
+    m.c.add(textJP(this, x0, m.y + 136, '名前', 18, COLORS.dim).setOrigin(0, 0.5));
+    m.c.add(name);
+    const cyc = (part: 'a' | 'b', x: number, label: string) =>
+      m.c.add(
+        new NeonButton(this, x, m.y + 136, {
+          w: 130,
+          h: 40,
+          label,
+          size: 15,
+          accent: COLORS.cyan,
+          onPress: () => {
+            name.setText(cycleName(save, part));
+            persist();
+            audio.select();
+          },
+        }),
+      );
+    cyc('a', m.x + m.w - 250, '前を変える');
+    cyc('b', m.x + m.w - 110, '後ろを変える');
+    const d = buildDefense(save);
+    if (!d) m.c.add(textJP(this, x0, m.y + 200, '3人の編成を組むと、守りに登録されます', 18, COLORS.red));
+    d?.heroes.forEach((h, k) => {
+      const hx = x0 + k * 300;
+      const hy = m.y + 170;
+      const hg = this.add.graphics();
+      drawCard(hg, hx, hy, 280, 96, TANKS[h.tankId].rarity);
+      m.c.add(hg);
+      m.c.add(unitImage(this, hx + 46, hy + 90, h.tankId, 1, 2 * PORTRAIT_SCALE));
+      m.c.add(textJP(this, hx + 96, hy + 14, TANKS[h.tankId].name, 18, COLORS.text));
+      m.c.add(textJP(this, hx + 96, hy + 44, `Lv${h.level}　${starLabel(h.stars)}`, 16, COLORS.yellow));
+      m.c.add(textJP(this, hx + 96, hy + 68, `装備 ${h.gear.length}つ`, 14, COLORS.dim));
+    });
+    m.c.add(textJP(this, x0, m.y + 300, '守りの記録', 18, COLORS.dim));
+    const logs = pvpOf(save).logs ?? [];
+    if (!logs.length) m.c.add(textJP(this, x0, m.y + 336, pvpBackend() ? 'まだ誰にも挑まれていません' : 'オフラインのため、守りの記録はありません', 16, COLORS.dim).setName('defense-log-empty'));
+    logs.slice(0, 7).forEach((l, i) => {
+      const y = m.y + 336 + i * 30;
+      const dt = new Date(l.at);
+      m.c.add(textJP(this, x0, y, `${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`, 15, COLORS.dim));
+      m.c.add(textJP(this, x0 + 130, y, l.attackerName, 16, COLORS.text));
+      m.c.add(textJP(this, x0 + 420, y, l.attackerWon ? `破られた ${PVP.defendLose}pt` : `守り切った +${PVP.defendWin}pt`, 16, l.attackerWon ? COLORS.red : COLORS.green));
+    });
   }
 
   private showSeasonEnd(last: { season: string; rank: number; reward: Record<string, number> }) {
@@ -145,13 +279,13 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   /** 相手の札：強さの段・名前・英雄3人（Lv・星）・戦力・勝ち負けのポイント・挑む */
-  private drawOpponent(o: ArenaOpponent, cx: number) {
+  private drawOpponent(o: PvpOpponent, cx: number) {
     const t = ARENA.tiers[o.tier];
     const x = cx - 140;
     const g = this.add.graphics();
     drawCard(g, x, 76, 280, 560, o.tier === 2 ? 'SSR' : o.tier === 1 ? 'SR' : 'R');
     const mid = x + 140;
-    textJP(this, mid, 92, t.label, 20, TIER_COLOR[o.tier]).setOrigin(0.5, 0).setStroke('#1a0e06', 4);
+    textJP(this, mid, 92, o.uid ? `${t.label}・プレイヤー` : t.label, 20, TIER_COLOR[o.tier]).setOrigin(0.5, 0).setStroke('#1a0e06', 4).setName(o.uid ? `arena-player-${o.tier}` : '');
     textJP(this, mid, 124, o.name, 24, COLORS.text).setOrigin(0.5, 0);
     const me = teamStrength(save).power;
     textJP(this, mid, 160, `戦力 ${o.power}（自分 ${me}）`, 15, o.power > me ? COLORS.red : COLORS.dim).setOrigin(0.5, 0);
@@ -182,12 +316,12 @@ export class ArenaScene extends Phaser.Scene {
           back: { scene: 'Arena' },
           config: {
             mode: 'vsAi',
-            difficulty: t.difficulty,
+            difficulty: o.uid ? PVP.defenseAi : t.difficulty,
             formation: '3',
             enemyCount: 3,
             stageId: 'random',
-            enemies: o.heroes.map((h) => ({ tankId: h.tankId, level: h.level, stars: h.stars, gearMods: arenaHeroMods(h) })),
-            arena: { tier: o.tier, name: o.name },
+            enemies: o.heroes.map((h) => ({ tankId: h.tankId, level: h.level, stars: h.stars, gearMods: arenaHeroMods(h), ...(h.skills ? { skillLevels: h.skills } : {}) })),
+            arena: { tier: o.tier, name: o.name, ...(o.uid ? { uid: o.uid } : {}) },
             rivals: undefined,
           },
         };

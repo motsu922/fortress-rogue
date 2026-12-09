@@ -19,6 +19,8 @@ export interface UnitSetup {
   controller: Controller;
   /** 与えるダメージの倍率（難易度による敵の手加減。既定1） */
   firepowerMult?: number;
+  /** 最大HPの倍率（対戦の釣り合いの表。既定1。DECISIONS 352） */
+  hpMult?: number;
   /** 頭に当てても一撃必殺にしない（ストーリーの敵の英雄。頭のダメージ倍率はそのまま。DECISIONS 346） */
   noExecute?: boolean;
   /** 遠征：開始時のHP（最大HPに対する割合。省略時は満タン） */

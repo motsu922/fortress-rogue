@@ -9,6 +9,8 @@ import { battleGems, battleReward } from '../meta/rewards';
 import { judgeStars, recordStory } from '../meta/story';
 import { noteDaily } from '../meta/daily';
 import { rankOf, recordArena } from '../meta/arena';
+import { playerName } from '../meta/pvp';
+import { pvpBackend } from '../net/pvpBackend';
 import { rewardText } from './rewardRow';
 import { recordEvent } from '../meta/events';
 import { noteKills } from '../meta/codex';
@@ -95,6 +97,9 @@ export class ResultScene extends Phaser.Scene {
     const story = live && config.story ? judgeStars(config.story.stageId, { win, allAlive: team.every((t) => t.alive), turns: battle.turn }) : null;
     const storyRec = story && config.story ? recordStory(save, config.story.stageId, story.stars) : null;
     const arenaRec = live && config.arena ? recordArena(save, config.arena.tier, win) : null;
+    // プレイヤーの守りに挑んだ結果を、相手の守りの記録に残す（DECISIONS 352）
+    const defUid = config.arena?.uid;
+    if (live && defUid) void pvpBackend()?.reportAttack(defUid, playerName(save), win).catch(() => undefined);
     // 図鑑：倒した魔物を記録（DECISIONS 194）
     if (live) noteKills(save, battle.tanks.filter((t) => t.team !== PLAYER_TEAM && !t.alive).map((t) => t.defId));
     const eventRec = live && config.event ? recordEvent(save, config.event.week, config.event.tier, win) : null;

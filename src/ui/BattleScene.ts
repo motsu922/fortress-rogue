@@ -46,6 +46,7 @@ import { services, uiOffset } from './services';
 import type { BattleConfig } from './services';
 import { battleModeNow, powerSaveOn, saveSettings, settings } from './settings';
 import { ATB } from '../data/atb';
+import { PVP, pvpTune } from '../data/pvp';
 import { ATB_GROOVE, hasUi, uiKey } from './uiArt';
 
 const DEBRIS: Record<number, number[]> = {
@@ -58,6 +59,11 @@ const DEBRIS: Record<number, number[]> = {
 };
 
 const HUD_TOP = 64;
+/** 対戦の釣り合いの表を1人分の設定に（DECISIONS 352） */
+function pvpSetup(id: TankId): { hpMult: number; firepowerMult: number; noExecute?: boolean } {
+  const t = pvpTune(id);
+  return { hpMult: t.hp, firepowerMult: t.dmg, ...(PVP.noExecute ? { noExecute: true } : {}) };
+}
 /** デバッグ/自動テスト用：?auto=1 でプレイヤーもAI操作, ?speed=N で実行速度N倍 */
 const PARAMS = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
 const AUTO_PLAYER = PARAMS.get('auto') === '1';
@@ -219,6 +225,7 @@ export class BattleScene extends Phaser.Scene {
       skillLevels: hero(m)?.skills ?? {},
       stars: hero(m)?.stars,
       blessings: cfg.expedition?.blessings,
+      ...(cfg.arena ? pvpSetup(m.tankId) : {}),
     }));
     if (cfg.mode === 'practice') {
       units.push({ tankId: 'orc_warrior', team: 1, controller: 'dummy', name: 'TARGET' });
@@ -234,7 +241,7 @@ export class BattleScene extends Phaser.Scene {
           controller: 'ai',
           difficulty: cfg.difficulty,
           // 群れのステージの元の敵（雑魚でない敵）は少し弱く：味方は先に群れとも戦うので（DECISIONS 344）
-          firepowerMult: ENEMY_DAMAGE[cfg.difficulty] * (cfg.swarm && !e.mob ? STORY_SWARM.eliteDamage : 1),
+          firepowerMult: (cfg.arena?.uid ? 1 : ENEMY_DAMAGE[cfg.difficulty]) * (cfg.swarm && !e.mob ? STORY_SWARM.eliteDamage : 1),
           // ストーリーの敵は頭に当てても一撃必殺にしない（DECISIONS 346）
           ...(cfg.story ? { noExecute: true } : {}),
           name: def.boss ? 'BOSS' : `E${i + 1}`,
@@ -244,7 +251,14 @@ export class BattleScene extends Phaser.Scene {
           ...(e.mobScale ? { mobScale: e.mobScale } : {}),
           ...(e.splitFrom ? { splitFrom: e.splitFrom } : {}),
           ...(heroStars !== undefined ? { level: e.level ?? 1, stars: heroStars, tankLimitBreak: Math.max(0, heroStars - initialStars(e.tankId)) } : {}),
+          ...(e.skillLevels ? { skillLevels: e.skillLevels } : {}),
         });
+        // 対戦：釣り合いの表（DECISIONS 352）
+        if (cfg.arena) {
+          const u = units[units.length - 1];
+          const t = pvpSetup(e.tankId);
+          Object.assign(u, { ...t, firepowerMult: (u.firepowerMult ?? 1) * t.firepowerMult });
+        }
       });
     } else {
       const teams = cfg.formation === '3x2' ? [3, 3] : cfg.formation === 'boss' ? [3] : [Number(cfg.formation)];

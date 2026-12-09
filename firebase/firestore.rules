@@ -1,0 +1,31 @@
+rules_version = '2';
+// アーチクロニクルの対戦（プレイヤーどうしの3対3・非同期）。DECISIONS 352。
+// defenses/{uid}：その人の守りの編成。持ち主だけが書け、ログインした人なら誰でも読める。
+// defenses/{uid}/logs/{id}：だれかが挑んだ結果。挑んだ本人だけが作れ、守りの持ち主だけが読める・消せる。
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /defenses/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['data', 'points', 'power', 'name', 'updatedAt'])
+        && request.resource.data.data is string && request.resource.data.data.size() < 16000
+        && request.resource.data.points is int && request.resource.data.points >= 0 && request.resource.data.points <= 100000
+        && request.resource.data.power is int && request.resource.data.power >= 0 && request.resource.data.power <= 10000
+        && request.resource.data.name is string && request.resource.data.name.size() <= 24
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+
+      match /logs/{id} {
+        allow read, delete: if request.auth != null && request.auth.uid == uid;
+        allow create: if request.auth != null && request.auth.uid != uid
+          && request.resource.data.keys().hasOnly(['attacker', 'attackerName', 'attackerWon', 'at'])
+          && request.resource.data.attacker == request.auth.uid
+          && request.resource.data.attackerName is string && request.resource.data.attackerName.size() <= 24
+          && request.resource.data.attackerWon is bool
+          && request.resource.data.at is timestamp
+          && request.resource.data.at > request.time - duration.value(5, 'm')
+          && request.resource.data.at < request.time + duration.value(5, 'm');
+      }
+    }
+  }
+}
