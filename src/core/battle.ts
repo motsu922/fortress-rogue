@@ -17,6 +17,7 @@ import { getStage, scaleStage } from '../data/stages';
 import { varyStage } from '../terrain/vary';
 import type { StageDef } from '../data/stages';
 import { TANKS } from '../data/tanks';
+import { MOBS, SWARM, mobTankDef } from '../data/swarm';
 import type { TankDef } from '../data/tanks';
 import { FIELD_PULSE, WEAPONS, scaleWeaponArea } from '../data/weapons';
 import { GEAR_CAP, GEAR_LOW_HP, HEAD_STREAK_MAX } from '../data/gear';
@@ -270,6 +271,8 @@ export class Battle {
 
   constructor(setup: BattleSetup) {
     this.setup = setup;
+    this.hasMobs = setup.units.some((u) => u.mob);
+    this.swarm = setup.units.some((u) => u.mob || (u.wave ?? 0) > 0);
     // 配置は戦闘ごとに少し変わる（同じ種なら同じ。src/terrain/vary.ts）
     this.stage = scaleStage(varyStage(getStage(setup.stageId), setup.seed), setup.stageScale ?? 1);
     this.delays = { ...DEFAULT_DELAYS, ...setup.delays };
@@ -279,10 +282,18 @@ export class Battle {
     this.terrain = generateTerrain(this.stage, (this.stage.terrainSeed * 31 + (setup.seed % 9973)) >>> 0);
     const W = this.stage.width;
     // 出撃位置：ステージ定義の位置で足りなければ（チーム戦・混戦）チームごとに自動配置
-    const auto = (setup.stageScale ?? 1) !== 1 || setup.units.length > this.stage.spawns.length;
-    const autoXs = auto ? teamSpawns(this.terrain, setup.units.map((u) => u.team), this.rng, setup.units.map((u) => TANKS[u.tankId].hitbox.w)) : [];
+    // 群れの雑魚（DECISIONS 337）は出撃位置の割り当てに入れない（敵側の端に散らばって出てくる）
+    const coreIdx = setup.units.map((u, i) => (u.mob ? -1 : i)).filter((i) => i >= 0);
+    const slotOf = new Map(coreIdx.map((i, k) => [i, k]));
+    const auto = (setup.stageScale ?? 1) !== 1 || coreIdx.length > this.stage.spawns.length;
+    const autoXs = auto ? teamSpawns(this.terrain, coreIdx.map((i) => setup.units[i].team), this.rng, coreIdx.map((i) => TANKS[setup.units[i].tankId].hitbox.w)) : [];
+    const coreX = (k: number) => (auto ? autoXs[k] : (this.stage.spawns[k] ?? (W * (k + 1)) / (coreIdx.length + 1)));
+    // 味方が左にいれば、敵の群れは右の端から
+    const mineXs = coreIdx.map((i, k) => (setup.units[i].team === PLAYER_TEAM ? coreX(k) : -1)).filter((x) => x >= 0);
+    this.mobSide = mineXs.length && mineXs.reduce((a, b) => a + b, 0) / mineXs.length > W / 2 ? -1 : 1;
     setup.units.forEach((u, i) => {
-      const base = effectiveTankDef(u.tankId, u.pilotId, u.tankLimitBreak ?? 0, u.pilotLimitBreak ?? 0, u.gearMods);
+      const mobDef = u.mob ? MOBS[u.mob] : undefined;
+      const base = mobDef ? mobTankDef(TANKS[mobDef.look], mobDef) : effectiveTankDef(u.tankId, u.pilotId, u.tankLimitBreak ?? 0, u.pilotLimitBreak ?? 0, u.gearMods);
       const powered = u.firepowerMult && u.firepowerMult !== 1 ? { ...base, firepower: base.firepower * u.firepowerMult } : base;
       const blessed = applyBlessings(powered, u.blessings);
       const def = applyLevel(blessed, u.level);
@@ -298,15 +309,15 @@ export class Battle {
       if (gb !== 1 || ga !== 1) for (const wid of def.weapons) styled[wid] = scaleWeaponArea(styled[wid] ?? WEAPONS[wid], gb, ga);
       this.unitW.push(styled);
       this.defs.push(def);
-      let x = auto ? autoXs[i] : (this.stage.spawns[i] ?? (W * (i + 1)) / (setup.units.length + 1));
-      if (!auto) x += this.rng.int(-16, 16);
+      let x = mobDef ? this.mobSpawnX() : coreX(slotOf.get(i) ?? 0);
+      if (!auto && !mobDef) x += this.rng.int(-16, 16);
       const t: TankState = {
         id: i,
         defId: u.tankId,
         pilotId: u.pilotId,
         team: u.team,
         name: u.name,
-        controller: u.controller,
+        controller: mobDef ? 'dummy' : u.controller,
         difficulty: u.difficulty,
         x,
         homeX: x,
@@ -330,6 +341,17 @@ export class Battle {
         stamina: def.stamina,
         stats: { damageDealt: 0, damageTaken: 0, shots: 0, hits: 0, perfectHits: 0, terrainDestroyed: 0, kills: 0, links: 0 },
       };
+      if (mobDef) {
+        // 雑魚は手番を持たない（ゲージも溜まらない）
+        t.mob = { kind: mobDef.kind, cd: mobDef.every * (0.5 + this.rng.next() * 0.5), stuck: 0 };
+        t.nextTime = Infinity;
+        t.facing = this.mobSide === 1 ? -1 : 1;
+      }
+      if ((u.wave ?? 0) > 0) {
+        t.wave = u.wave;
+        t.dormant = true;
+        t.alive = false;
+      }
       dropToGround(t, this.terrain);
       // 飛行ユニットは地表から浮いた高度で出撃
       if (def.flying) {
@@ -376,7 +398,7 @@ export class Battle {
       // ATB：全員のゲージが 0 から溜まり始める。いちばん早いキャラから動く
       this.clock = 0;
       for (const t of this.tanks) t.gaugeFrom = 0;
-      this.activeId = pickNext(this.tanks)?.id ?? 0;
+      this.activeId = pickNext(this.turnUnits())?.id ?? 0;
       this.phase = 'charging';
       return;
     }
@@ -459,6 +481,120 @@ export class Battle {
   }
   env(): PhysicsEnv {
     return { terrain: this.terrain, tanks: this.tanks.map((t) => hitboxOf(t, this.defOf(t))), wind: this.wind };
+  }
+  /** 手番を持つユニット（群れの雑魚を除く。DECISIONS 337） */
+  turnUnits(): TankState[] {
+    return this.hasMobs ? this.tanks.filter((t) => !t.mob) : this.tanks;
+  }
+  /** 群れの雑魚がいる・波がある（DECISIONS 337） */
+  readonly hasMobs: boolean;
+  readonly swarm: boolean;
+  /** 群れの出てくる側（1＝右の端から、-1＝左の端から） */
+  mobSide: 1 | -1 = 1;
+  /** 群れ：波の数と、いま何番目の波か（0 から） */
+  get waves(): number {
+    return 1 + Math.max(0, ...this.setup.units.map((u) => u.wave ?? 0));
+  }
+  waveNow = 0;
+  private mobSpawnX(): number {
+    const W = this.stage.width;
+    const d = W * SWARM.SPAWN_SPREAD * this.rng.next();
+    return this.mobSide === 1 ? W - 20 - d : 20 + d;
+  }
+  /**
+   * 群れの雑魚の1ステップ（DECISIONS 337）。時計が進んでいる間だけ動く：近い味方へ歩き、届いたら殴る。
+   * 爆弾ゴブリンは届いたら自爆する。歩けない段差では跳ぶ。
+   */
+  private stepMobs(dt: number): void {
+    for (const m of this.tanks) {
+      if (!m.mob || !m.alive) continue;
+      const md = MOBS[m.mob.kind];
+      const def = this.defOf(m);
+      if (!m.grounded) {
+        if (settleStep(m, this.terrain, dt)) this.destroy(m, 'fall');
+        continue;
+      }
+      let target: TankState | null = null;
+      for (const o of this.tanks) {
+        if (!o.alive || o.team === m.team || o.mob || (o.hidden ?? 0) > 0) continue;
+        if (!target || Math.abs(o.x - m.x) < Math.abs(target.x - m.x)) target = o;
+      }
+      if (!target) continue;
+      const dx = target.x - m.x;
+      const reach = def.hitbox.w / 2 + this.defOf(target).hitbox.w / 2 + SWARM.REACH;
+      m.facing = dx >= 0 ? 1 : -1;
+      if (Math.abs(dx) > reach || Math.abs(target.y - m.y) > 40) {
+        const x0 = m.x;
+        moveStep(m, this.terrain, m.facing, { speed: md.speed, climbMaxDeg: def.climbMaxDeg }, dt);
+        if (Math.abs(m.x - x0) < md.speed * dt * 0.2) m.mob.stuck += dt;
+        else m.mob.stuck = 0;
+        if (m.mob.stuck >= SWARM.STUCK_SECONDS) {
+          m.mob.stuck = 0;
+          m.vy = -SWARM.HOP_VY;
+          m.x += m.facing * 2;
+          m.grounded = false;
+        }
+        if (!m.grounded && settleStep(m, this.terrain, dt)) this.destroy(m, 'fall');
+        continue;
+      }
+      m.mob.cd -= dt;
+      if (m.mob.cd > 0) continue;
+      m.mob.cd = md.every;
+      if (md.bomb) {
+        // 届いたら自爆（destroy の selfDestruct で爆発する）
+        m.hp = 0;
+        this.destroy(m, 'hp');
+        continue;
+      }
+      this.mobStrike(m, target, md.attack);
+    }
+    this.spawnWaveIfClear();
+  }
+  /** 雑魚の殴り：守り・盾・影分身は英雄の攻撃と同じように効く */
+  private mobStrike(m: TankState, target: TankState, base: number): void {
+    if (this.dodgeByDecoy(m, target)) return;
+    let amount = Math.round(base * this.firepowerOf(m) * this.incomingMult(m, target) * this.guardFactor(target) * this.guardingFactor(target));
+    if (amount <= 0) return;
+    if ((target.shield ?? 0) > 0) {
+      const absorb = Math.min(target.shield ?? 0, amount);
+      target.shield = (target.shield ?? 0) - absorb;
+      amount -= absorb;
+      if (amount <= 0) return;
+    }
+    target.hp = Math.max(0, target.hp - amount);
+    target.stats.damageTaken += amount;
+    m.stats.damageDealt += amount;
+    this.emit({ type: 'mobHit', tick: this.tick, unitId: m.id, targetId: target.id, amount, x: m.x, y: m.y });
+    this.emit({ type: 'damage', tick: this.tick, unitId: target.id, sourceId: m.id, amount, hitType: 'direct', x: target.x, y: target.y - 10, hpAfter: target.hp });
+    if (target.hp <= 0) {
+      this.onKill(m);
+      this.destroy(target, 'hp');
+      this.checkEnd();
+    }
+  }
+  /** 群れ：今いる敵が全滅して、まだ出ていない波があれば次の波を出す */
+  private spawnWaveIfClear(): void {
+    if (this.phase === 'over') return;
+    if (this.tanks.some((t) => t.alive && t.team !== PLAYER_TEAM)) return;
+    const pending = this.tanks.filter((t) => t.dormant);
+    if (!pending.length) return;
+    const next = Math.min(...pending.map((t) => t.wave ?? 0));
+    this.waveNow = next;
+    for (const t of pending) {
+      if (t.wave !== next) continue;
+      t.dormant = false;
+      t.alive = true;
+      if (t.mob) t.x = this.mobSpawnX();
+      else {
+        t.gaugeFrom = this.clock;
+        t.nextTime = this.clock + this.defOf(t).initiative;
+      }
+      t.y = 0;
+      t.vy = 0;
+      t.grounded = false;
+      dropToGround(t, this.terrain);
+    }
+    this.emit({ type: 'wave', tick: this.tick, wave: next + 1, waves: this.waves });
   }
   enemiesOf(t: TankState): TankState[] {
     return this.tanks.filter((o) => o.alive && o.team !== t.team);
@@ -619,7 +755,7 @@ export class Battle {
   forecast(n = 5): ForecastEntry[] {
     const cur = this.phase === 'over' || this.phase === 'charging' ? null : this.activeId;
     return forecast(
-      this.tanks,
+      this.turnUnits(),
       n,
       (id, isCurrent) => {
         const t = this.tanks[id];
@@ -1364,7 +1500,8 @@ export class Battle {
   private stepCharging(): void {
     this.tick++;
     this.advanceClock();
-    const next = pickNext(this.tanks);
+    if ((this.phase as string) === 'over') return;
+    const next = pickNext(this.turnUnits());
     if (!next) return;
     this.activeId = next.id;
     if (this.clock >= next.nextTime) this.startTurn(false);
@@ -1372,6 +1509,7 @@ export class Battle {
   /** ATB：時計を1ステップ進める（落ちて戻ってくる途中のキャラの秒読みも） */
   private advanceClock(): void {
     this.clock += ATB_RATE * FIXED_DT;
+    if (this.swarm) this.stepMobs(FIXED_DT);
     // 落ちて戻ってくる途中のキャラ
     for (const t of this.tanks) {
       if (t.alive || (t.respawnIn ?? 0) <= 0) continue;
@@ -1390,6 +1528,7 @@ export class Battle {
   private stepRealtime(): void {
     this.tick++;
     const dt = FIXED_DT;
+    if (this.swarm) this.stepMobs(dt);
     if (this.fields.length) {
       for (const f of this.fields) {
         const c = this.fieldClock.get(f.id);
@@ -2422,7 +2561,7 @@ export class Battle {
     t.alive = false;
     t.deathCause = cause;
     // リアルタイム・ATB：落ちても HP はそのまま、少し後に出撃位置へ戻ってくる（撃破にはならない）
-    if (cause === 'fall' && (this.realtime || this.atb) && !this.defOf(t).flying) {
+    if (cause === 'fall' && (this.realtime || this.atb) && !this.defOf(t).flying && !t.mob) {
       t.respawnIn = this.atb ? ATB.FALL_RESPAWN_SECONDS : REALTIME.FALL_RESPAWN_SECONDS;
       t.hook = null;
       t.moveDir = 0;
@@ -2513,6 +2652,11 @@ export class Battle {
       this.turretsAtTurnEnd(t);
     }
     if (this.checkEnd()) return;
+    // 手番制：行動のあとに群れが少し進む（ATB は時計が進む間に動く）
+    if (this.swarm && !this.atb) {
+      for (let k = 0; k < Math.round(SWARM.TURN_MARCH_SECONDS / FIXED_DT) && this.phase !== 'over'; k++) this.stepMobs(FIXED_DT);
+      if ((this.phase as string) === 'over') return;
+    }
     if (this.atb) {
       // ATB：動いたキャラのゲージは 0 から。次に満ちるキャラまで時計を進める
       if (t) t.gaugeFrom = this.clock;
@@ -2524,7 +2668,7 @@ export class Battle {
   }
   /** ATB：もう満ちているキャラがいれば、時計を進めずにすぐ手番を始める（同時に満ちた2人目以降） */
   private stepChargingNow(): void {
-    const next = pickNext(this.tanks);
+    const next = pickNext(this.turnUnits());
     if (!next) return;
     this.activeId = next.id;
     if (this.clock >= next.nextTime) this.startTurn(false);
@@ -2543,7 +2687,7 @@ export class Battle {
   /** 決着の判定（どちらかの陣営が全滅。大ボスを倒しても勝ち） */
   private checkEnd(): boolean {
     // 落ちて戻ってくる途中のユニットは、まだ戦っている
-    const inPlay = (u: TankState) => u.alive || (u.respawnIn ?? 0) > 0;
+    const inPlay = (u: TankState) => u.alive || (u.respawnIn ?? 0) > 0 || !!u.dormant;
     const playerAlive = this.tanks.some((u) => inPlay(u) && u.team === PLAYER_TEAM);
     const enemyAlive = this.tanks.some((u) => inPlay(u) && u.team !== PLAYER_TEAM);
     // 大ボスを倒したら、ほかの敵が残っていてもその時点で勝ち（DECISIONS 255）
@@ -2557,7 +2701,7 @@ export class Battle {
   }
 
   private startTurn(first: boolean): void {
-    const next = pickNext(this.tanks);
+    const next = pickNext(this.turnUnits());
     if (!next) return;
     this.activeId = next.id;
     this.turn++;

@@ -6,6 +6,7 @@ import type { HitTable } from '../data/hit';
 import type { PilotId, PilotMods } from '../data/pilots';
 import type { TankId } from '../data/tanks';
 import type { WeaponId } from '../data/weapons';
+import type { MobKind } from '../data/swarm';
 import type { TankBody } from '../physics/tankBody';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -34,6 +35,10 @@ export interface UnitSetup {
   pilotLimitBreak?: number;
   /** 装備の個体の効果（数値・追加効果込み） */
   gearMods?: PilotMods;
+  /** 群れの雑魚（手番を持たない。DECISIONS 337） */
+  mob?: MobKind;
+  /** 何番目の波で出てくるか（0＝始めから。前の波の敵が全滅したら次の波が出る） */
+  wave?: number;
 }
 
 export interface BattleSetup {
@@ -66,6 +71,11 @@ export interface UnitStats {
 }
 
 export interface TankState extends TankBody {
+  /** 群れの雑魚（DECISIONS 337）：殴りの残り秒・歩けていない秒 */
+  mob?: { kind: MobKind; cd: number; stuck: number };
+  /** まだ出てきていない波の敵（alive=false のまま待つ） */
+  wave?: number;
+  dormant?: boolean;
   /** 不死（reviveOnce）を使った */
   revivedOnce?: boolean;
   id: number;
@@ -278,4 +288,8 @@ export type BattleEvent =
   | { type: 'damage'; tick: number; unitId: number; sourceId: number; amount: number; hitType: HitType; x: number; y: number; hpAfter: number; range?: number }
   | { type: 'destroyed'; tick: number; unitId: number; cause: 'hp' | 'fall'; x: number; y: number }
   | { type: 'turnEnd'; tick: number; unitId: number; delay: number; nextTime: number; fired: boolean }
+  /** 群れ：次の波が出てきた（wave は 1 から。waves は全部の波の数） */
+  | { type: 'wave'; tick: number; wave: number; waves: number }
+  /** 群れの雑魚が殴った */
+  | { type: 'mobHit'; tick: number; unitId: number; targetId: number; amount: number; x: number; y: number }
   | { type: 'battleEnd'; tick: number; result: BattleResult };
