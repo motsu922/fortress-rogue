@@ -13,6 +13,7 @@ import { BOSS_STAGE, STAGES, battleStageScale, getStage } from '../data/stages';
 import { bgmForStage } from '../data/bgm';
 import { LINK_STACK_POWER, LINK_TIER_COLOR, LINK_TIER_NAME, awakenText, linkFor, linkLookKey, linkShort, lookOf } from '../data/links';
 import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS, TANKS, weaponLabel } from '../data/tanks';
+import { STORY_SWARM } from '../data/swarm';
 import { ENEMY_DAMAGE } from '../data/difficulty';
 import { initialStars, isAutoUnit, setAutoUnit, unitById } from '../meta/collection';
 import { tutState } from '../meta/tutorial';
@@ -232,7 +233,8 @@ export class BattleScene extends Phaser.Scene {
           team: 1,
           controller: 'ai',
           difficulty: cfg.difficulty,
-          firepowerMult: ENEMY_DAMAGE[cfg.difficulty],
+          // 群れのステージの元の敵（雑魚でない敵）は少し弱く：味方は先に群れとも戦うので（DECISIONS 344）
+          firepowerMult: ENEMY_DAMAGE[cfg.difficulty] * (cfg.swarm && !e.mob ? STORY_SWARM.eliteDamage : 1),
           name: def.boss ? 'BOSS' : `E${i + 1}`,
           ...(e.gearMods ? { gearMods: e.gearMods } : {}),
           ...(e.mob ? { mob: e.mob } : {}),

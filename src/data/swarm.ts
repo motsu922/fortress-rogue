@@ -181,6 +181,8 @@ export const STORY_SWARM = {
   /** ★3 のターン数：元の目標に足す（雑魚の波1つごと・雑魚何体ごとに1） */
   goalPerWave: 4,
   goalMobsPerTurn: 2.5,
+  /** 群れのステージの元の敵（最後の波）のダメージの倍率（DECISIONS 344） */
+  eliteDamage: 0.65,
 };
 
 /** ステージID（'3-4'）から章とステージ番号 */
