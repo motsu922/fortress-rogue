@@ -1408,7 +1408,7 @@ const MONSTERS: TankDef[] = [
     barrelStyle: 'club', hitbox: { w: 24, h: 20 }, weakPoints: head(-5, -20), barrel: { pivotX: 6, pivotY: -10, length: 8 }, projectile: 'orb',
     weaponNames: { normal: 'のしかかり' },
   }),
-  // 群れの雑魚（DECISIONS 349）：宝箱に化けた魔物。動かず攻撃もしないが、倒すと必ず良い装備を落とす。絵が届くまではスライムを金色にして使う
+  // 群れの雑魚（DECISIONS 349）：宝箱に化けた魔物。動かず攻撃もしないが、倒すと必ず良い装備を落とす。絵は DECISIONS 350
   variant('vulcan', {
     id: 'mimic', monster: true, swarmOnly: true, name: 'ミミック', nameEn: 'MIMIC', rarity: 'R', role: '宝箱',
     description: '宝箱に化けた魔物。じっとしているが、倒すと中から装備がこぼれ出る。',

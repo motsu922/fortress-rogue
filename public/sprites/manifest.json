@@ -3512,8 +3512,8 @@
       ]
     },
     "mimic": {
-      "file": "slime.png",
-      "frameWidth": 72,
+      "file": "mimic.png",
+      "frameWidth": 80,
       "frameHeight": 56,
       "anchorY": 0.9643,
       "scale": 0.5,
@@ -3563,8 +3563,7 @@
       },
       "missing": [
         "aim"
-      ],
-      "tint": 16762944
+      ]
     }
   },
   "skins": {},
