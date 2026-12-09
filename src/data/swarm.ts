@@ -170,19 +170,19 @@ export const STORY_SWARM = {
   skip: ['1-1'] as string[],
   /** 雑魚だけの波の数：第1章は2、その後は3 */
   wavesCh1: 2,
-  waves: 3,
+  waves: 2,
   /** 1つの波の雑魚の数：基本 + ステージ番号の半分 + 章。上限 */
   perWaveBase: 5,
-  perWaveMax: 15,
+  perWaveMax: 10,
   /** 最後の波（元の敵）に混ぜる雑魚の割合 */
-  lastWaveMix: 0.5,
+  lastWaveMix: 0.3,
   /** 章が1つ進むごとの雑魚の強さ */
   scalePerChapter: 0.3,
   /** ★3 のターン数：元の目標に足す（雑魚の波1つごと・雑魚何体ごとに1） */
   goalPerWave: 4,
   goalMobsPerTurn: 2.5,
   /** 群れのステージの元の敵（最後の波）のダメージの倍率（DECISIONS 344） */
-  eliteDamage: 0.65,
+  eliteDamage: 0.5,
 };
 
 /** ステージID（'3-4'）から章とステージ番号 */
