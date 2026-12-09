@@ -344,6 +344,8 @@ export class Battle {
         stamina: def.stamina,
         stats: { damageDealt: 0, damageTaken: 0, shots: 0, hits: 0, perfectHits: 0, terrainDestroyed: 0, kills: 0, links: 0 },
       };
+      // 群れのステージの元の敵（始めから出る）：1手番ぶん待ってから動く（その間に味方が雑魚を減らせる。DECISIONS 351）
+      if (this.swarm && !mobDef && u.team !== PLAYER_TEAM && !(u.wave ?? 0)) t.nextTime += Math.round(((TURN.actionCost * 100) / speedOf(def)) * SWARM.ELITE_START_DELAY);
       if (mobDef) {
         // 雑魚は手番を持たない（ゲージも溜まらない）
         t.mob = { kind: mobDef.kind, cd: mobDef.every * (0.5 + this.rng.next() * 0.5), stuck: 0 };
