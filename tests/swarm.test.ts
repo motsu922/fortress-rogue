@@ -175,3 +175,28 @@ describe('群れの雑魚（DECISIONS 337）', () => {
     }
   });
 });
+
+describe('ハーピーが浮き島の下に潜ったまま出てこない（DECISIONS 354）', () => {
+  it('島の下から出て上がり、上の相手をつつく。島ごしには殴らない', () => {
+    const b = new Battle({ seed: 3, stageId: 'sky', mode: 'vsAi', units: [hero('A'), mob('harpy')], atb: true });
+    const h = b.tanks[0];
+    const m = b.tanks[1];
+    idle(b, 30);
+    // 英雄の立つ島の、底のすぐ下に置く
+    const T = b.terrain;
+    let y = Math.floor(h.y) + 2;
+    while (y < T.height - 1 && T.isSolid(Math.floor(h.x), y)) y++;
+    m.x = h.x;
+    m.y = y + 40;
+    let hitAt = -1;
+    let hitY = 0;
+    for (let i = 0; i < 60_000 && b.phase !== 'over' && hitAt < 0; i++) {
+      for (const e of b.drainEvents()) if (e.type === 'mobHit' && hitAt < 0) { hitAt = b.tick; hitY = m.y; }
+      if (b.phase === 'aiming') b.apply({ type: 'endTurn' });
+      b.step();
+    }
+    expect(hitAt).toBeGreaterThan(0);
+    // つついた時は、相手の頭の高さ（島の上）にいる
+    expect(hitY).toBeLessThan(h.y);
+  });
+});

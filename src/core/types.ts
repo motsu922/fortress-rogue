@@ -80,7 +80,7 @@ export interface UnitStats {
 
 export interface TankState extends TankBody {
   /** 群れの雑魚（DECISIONS 337）：殴りの残り秒・歩けていない秒 */
-  mob?: { kind: MobKind; cd: number; stuck: number; hop?: number };
+  mob?: { kind: MobKind; cd: number; stuck: number; hop?: number; /** 飛ぶ雑魚：ふさがれて抜け出す向き（DECISIONS 354） */ esc?: -1 | 1 };
   /** 骸骨兵：このターン（battle.turn）になったら起き上がる（倒れている間） */
   reviveTurn?: number;
   /** まだ出てきていない波の敵（alive=false のまま待つ） */

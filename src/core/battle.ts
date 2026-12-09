@@ -619,7 +619,8 @@ export class Battle {
       m.grounded = true;
     };
     const g = ground();
-    const cruise = g === Infinity ? m.y : Math.max(30, g - hover);
+    // 真下に地面が無い（浮き島の間の空）：相手の高さまで上がる。下にとどまって島の下に潜らないように（DECISIONS 354）
+    const cruise = g === Infinity ? (target ? Math.min(m.y, target.y - hover) : m.y) : Math.max(30, g - hover);
     if (!target) {
       glide(cruise, 70);
       return;
@@ -627,22 +628,43 @@ export class Battle {
     const dx = target.x - m.x;
     const reach = def.hitbox.w / 2 + this.defOf(target).hitbox.w / 2 + SWARM.REACH;
     m.facing = dx >= 0 ? 1 : -1;
-    if (Math.abs(dx) > reach) {
-      // 壁・崖にぶつかったら、しばらく上へ飛んで越える（その間は高さを下げない）
-      if (m.mob!.stuck > 0) {
-        m.mob!.stuck -= dt;
-        const y0 = m.y;
-        glide(m.y - md.speed, md.speed * 0.8);
-        // 上もふさがっている（橋の下など）：いったん下がって、出てから上がる
-        if (m.y === y0) hoverMove(m, this.terrain, m.facing === 1 ? -1 : 1, md.speed * 0.8, dt);
-        return;
+    // 上がりたいのに上がふさがっている（島の下など）：しばらく相手から離れる向きへ出てから上がる
+    const stuckNow = (): void => {
+      m.mob!.stuck = SWARM.STUCK_SECONDS;
+      m.mob!.esc = m.facing === 1 ? -1 : 1;
+    };
+    const rise = (want: number, speed: number): void => {
+      const y0 = m.y;
+      glide(want, speed);
+      if (m.y === y0 && want < m.y - 6) stuckNow();
+    };
+    // 壁・崖・島の下：しばらく上へ飛んで越える（その間は高さを下げない）
+    if (m.mob!.stuck > 0) {
+      m.mob!.stuck -= dt;
+      const y0 = m.y;
+      glide(m.y - md.speed, md.speed * 0.8);
+      if (m.y === y0) {
+        // 上もふさがっている（橋・島の下）：決めた向きへ離れて、出てから上がる。横もふさがっていたら少し下がる（島の底のでこぼこに当たっている）
+        const esc = m.mob!.esc ?? (m.facing === 1 ? -1 : 1);
+        if (hoverMove(m, this.terrain, esc, md.speed * 0.8, dt) === 0) {
+          // その向きがふさがっていたら反対へ。両方ふさがっていたら少し下がる
+          const back = esc === 1 ? -1 : 1;
+          if (hoverMove(m, this.terrain, back, md.speed * 0.8, dt) > 0) m.mob!.esc = back;
+          else glide(m.y + md.speed, md.speed * 0.5);
+        }
       }
-      glide(cruise, 70);
-      if (hoverMove(m, this.terrain, m.facing, md.speed, dt) === 0) m.mob!.stuck = SWARM.STUCK_SECONDS;
       return;
     }
-    // 届いた：相手の頭の高さまで舞い降りる
-    glide(target.y - SWARM.SWOOP_HOVER, 140);
+    if (Math.abs(dx) > reach) {
+      rise(cruise, 70);
+      if (m.mob!.stuck > 0) return;
+      if (hoverMove(m, this.terrain, m.facing, md.speed, dt) === 0) stuckNow();
+      return;
+    }
+    // 届いた：相手の頭の高さまで舞い降りる（地面ごしには殴らない）
+    const want = target.y - SWARM.SWOOP_HOVER;
+    rise(want, 140);
+    if (Math.abs(m.y - want) > 24) return;
     m.mob!.cd -= dt;
     if (m.mob!.cd > 0) return;
     m.mob!.cd = md.every;
