@@ -97,7 +97,8 @@ describe('装備の個体（レベル・オプション・強さの点数）', (
       const v = mainValue(g, 10) + (b && b.k === m.key ? b.v : 0);
       // 受ける風・フックの消費の軽減は上限（0.85）で止まる
       expect(v, m.key).toBeLessThanOrEqual(c * (m.key === 'wind' || m.key === 'hookCost' ? 1 : 0.86));
-      expect(v, m.key).toBeGreaterThanOrEqual(c * 0.7);
+      // 条件の上乗せはいくつもの種類で分け合う上限なので、1つで8割には届かなくてよい（DECISIONS 333）
+      if (c !== cap.cond) expect(v, m.key).toBeGreaterThanOrEqual(c * 0.7);
     }
     for (const k of Object.keys(GEAR_OPT)) {
       const c = k === 'lowDef' ? cap.def : ['boss', 'near', 'status', 'lowAtk', 'chainDmg'].includes(k) ? cap.cond : cap[k];
@@ -107,7 +108,7 @@ describe('装備の個体（レベル・オプション・強さの点数）', (
 });
 
 describe('戦闘の新しい効果', () => {
-  it('ボス特攻・状態異常特攻・瀕死時の攻撃力：合計して上限（+60%）まで', () => {
+  it('ボス特攻・状態異常特攻・瀕死時の攻撃力：合計して上限（+100%）まで', () => {
     const b = new Battle(setup(['storm'], ['guardian']));
     const [me, foe] = b.tanks;
     const wh = WEAPONS.normal.warhead;
@@ -117,7 +118,7 @@ describe('戦闘の新しい効果', () => {
     expect(hit()).toBe(base); // 状態異常が無ければ上乗せしない
     foe.poison = { turns: 2, damage: 5, sourceId: me.id };
     expect(hit()).toBeCloseTo(base * 1.2, -1);
-    defs(b)[0] = { ...b.defOf(me), gearFx: { status: 0.3, boss: 0.3, lowAtk: 0.3 } };
+    defs(b)[0] = { ...b.defOf(me), gearFx: { status: 0.4, boss: 0.4, lowAtk: 0.4 } };
     defs(b)[1] = { ...b.defOf(foe), boss: true };
     me.hp = Math.floor(me.maxHp * 0.2);
     expect(hit()).toBeCloseTo(base * (1 + GEAR_CAP.cond), -1);
