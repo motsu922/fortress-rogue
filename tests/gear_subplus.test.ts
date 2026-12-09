@@ -1,14 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { GEAR_ENHANCE } from '../src/data/materials';
-import { effectAmount, gearBonuses, optValue } from '../src/meta/gear';
+import { effectAmount, gearBonuses, mainStep, mainValue, optStep, optValue, baseBonus } from '../src/meta/gear';
 
-describe('装備の強化でオプションも伸びる（DECISIONS 325）', () => {
-  it('オプションは主効果と同じく +1 ごとに 6% 伸び、+10 で 1.6 倍', () => {
-    expect(GEAR_ENHANCE.subPerPlus).toBe(GEAR_ENHANCE.mainPerPlus);
+describe('装備の強化は +1 ごとに決まった量を足す（絶対値。DECISIONS 331）', () => {
+  it('主効果・オプション・基礎性能は強化値に比例して足され、個体差・装備レベルによらない', () => {
+    expect(mainStep('w_sword')).toBeCloseTo(0.02, 9); // 攻撃力 +2%／強化
+    expect(mainStep('hal')).toBeCloseTo(0.05, 9); // 移動 +5%／強化
+    expect(optStep('atk')).toBeCloseTo(0.01, 9); // オプションの攻撃力 +1%／強化
+    expect(optStep('c_thief')).toBe(6);
+    for (const lv of [1, 5]) {
+      for (const q of [0, 1]) {
+        const g = { uid: 'g', id: 'w_sword' as const, lv, q, opts: [{ k: 'hp' as const, q }] };
+        expect(mainValue(g, 10) - mainValue(g, 0)).toBeCloseTo(0.2, 9);
+        expect(optValue(g.opts[0], lv, 10) - optValue(g.opts[0], lv, 0)).toBeCloseTo(0.1, 9);
+        expect(baseBonus(g, 10)!.v - baseBonus(g, 0)!.v).toBeCloseTo(0.1, 9);
+      }
+    }
     const o = { k: 'atk' as const, q: 0.5 };
-    expect(optValue(o, 1, 10) / optValue(o, 1, 0)).toBeCloseTo(1.6, 6);
     const g = { uid: 'g', id: 'hal' as const, lv: 1, q: 0.5, opts: [o] };
-    expect(gearBonuses({ ...g, plus: 5 }).atk! / gearBonuses(g).atk!).toBeCloseTo(1.3, 6);
+    expect(gearBonuses({ ...g, plus: 5 }).atk! - gearBonuses(g).atk!).toBeCloseTo(0.05, 9);
+  });
+  it('伝説の固有効果は強化で伸びない', () => {
+    expect(mainStep('l_scythe')).toBe(0);
   });
   it('10% 未満は小数1けたまで出す（少しの伸びも見える）', () => {
     expect(effectAmount('atk', 0.041)).toBe('+4.1%');

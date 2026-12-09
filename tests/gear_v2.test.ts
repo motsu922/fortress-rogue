@@ -3,12 +3,13 @@ import { Battle, tankLink } from '../src/core/battle';
 import { Rng } from '../src/core/rng';
 import type { BattleSetup, UnitSetup } from '../src/core/types';
 import { GEAR_CAP, GEAR_MAIN, GEAR_OPT, isUniqueKey, mainCoef, optCoef } from '../src/data/gear';
+import type { GearOptKey } from '../src/data/gear';
 import type { TankDef, TankId } from '../src/data/tanks';
 import { WEAPONS } from '../src/data/weapons';
 import { arenaGear, arenaOpponents } from '../src/meta/arena';
 import { GEAR_RULE, materialCount, newSave, sanitizeSave } from '../src/meta/collection';
 import { dropLevel } from '../src/meta/drops';
-import { bonusesToMods, enhanceSpent, gearBonuses, gearPower, gearRarity, gearSetMods, mainValue, optPool, optValue, rollGear } from '../src/meta/gear';
+import { baseBonus, bonusesToMods, enhanceSpent, gearBonuses, gearPower, gearRarity, gearSetMods, mainValue, optPool, optValue, rollGear } from '../src/meta/gear';
 import type { GearItem } from '../src/meta/gear';
 
 /** 装備の作り直し（DECISIONS 308） */
@@ -66,11 +67,11 @@ describe('装備の個体（レベル・オプション・強さの点数）', (
     expect(acc.def).toBeUndefined();
   });
 
-  it('3部位は足し算でまとめ、上限をかける（攻撃力 +40%・防御力と瀕死時の軽減で −40%）', () => {
-    const m = bonusesToMods({ atk: 0.6, def: 0.3, lowDef: 0.25, healRecv: 0.5, blast: 0.4 });
+  it('3部位は足し算でまとめ、上限をかける（攻撃力 +60%・防御力と瀕死時の軽減で −60%）', () => {
+    const m = bonusesToMods({ atk: 0.8, def: 0.3, lowDef: 0.4, healRecv: 0.9, blast: 0.7 });
     expect(m.firepowerMult).toBeCloseTo(1 + GEAR_CAP.atk);
     expect(m.armorMult).toBeCloseTo(0.7);
-    expect(m.fx!.lowDef).toBeCloseTo(0.1); // 合わせて 0.4 まで
+    expect(m.fx!.lowDef).toBeCloseTo(0.3); // 合わせて 0.6 まで
     expect(m.fx!.healRecv).toBeCloseTo(GEAR_CAP.healRecv);
     expect(m.fx!.blast).toBeCloseTo(GEAR_CAP.blast);
     const a: GearItem = { uid: '1', id: 'w_sword', lv: 1, q: 1, opts: [] };
@@ -84,27 +85,29 @@ describe('装備の個体（レベル・オプション・強さの点数）', (
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it('上限のある効果は、主効果1つを育てきっても上限を超えない（約8割）・オプションは半分くらいまで（DECISIONS 312・313）', () => {
+  it('上限のある効果は、主効果1つを育てきっても上限を超えない（約8割）・オプションは9割まで（DECISIONS 312・313・331）', () => {
     const cap = GEAR_CAP as Record<string, number>;
-    const full = 1.6 * 1.6; // Lv5・+10
-    for (const m of Object.values(GEAR_MAIN)) {
+    for (const [id, m] of Object.entries(GEAR_MAIN)) {
       if (isUniqueKey(m.key)) continue; // 伝説の装備の固有効果は数値が固定（DECISIONS 316）
       const c = m.key === 'lowDef' ? cap.def : ['boss', 'near', 'status', 'lowAtk', 'chainDmg'].includes(m.key) ? cap.cond : cap[m.key];
       expect(c, m.key).toBeDefined();
-      // 攻撃力・防御力は部位の基礎性能（3%）も同じ効果なので込みで数える（DECISIONS 313）
-      const v = m.max * full + (m.key === 'atk' || m.key === 'def' ? 0.03 * full : 0);
-      expect(v, m.key).toBeLessThanOrEqual(c * 0.85);
+      // Lv5・+10。攻撃力・防御力は部位の基礎性能も同じ効果なので込みで数える（DECISIONS 313）
+      const g = { uid: 'x', id: id as GearItem['id'], lv: 5, q: 1, opts: [] };
+      const b = baseBonus(g, 10);
+      const v = mainValue(g, 10) + (b && b.k === m.key ? b.v : 0);
+      // 受ける風・フックの消費の軽減は上限（0.85）で止まる
+      expect(v, m.key).toBeLessThanOrEqual(c * (m.key === 'wind' || m.key === 'hookCost' ? 1 : 0.86));
       expect(v, m.key).toBeGreaterThanOrEqual(c * 0.7);
     }
-    for (const [k, o] of Object.entries(GEAR_OPT)) {
+    for (const k of Object.keys(GEAR_OPT)) {
       const c = k === 'lowDef' ? cap.def : ['boss', 'near', 'status', 'lowAtk', 'chainDmg'].includes(k) ? cap.cond : cap[k];
-      if (c !== undefined) expect(o.max * 1.6 * 1.4, k).toBeLessThanOrEqual(c * 0.9);
+      if (c !== undefined) expect(optValue({ k: k as GearOptKey, q: 1 }, 5, 10), k).toBeLessThanOrEqual(c * 0.9);
     }
   });
 });
 
 describe('戦闘の新しい効果', () => {
-  it('ボス特攻・状態異常特攻・瀕死時の攻撃力：合計して +40% まで', () => {
+  it('ボス特攻・状態異常特攻・瀕死時の攻撃力：合計して上限（+60%）まで', () => {
     const b = new Battle(setup(['storm'], ['guardian']));
     const [me, foe] = b.tanks;
     const wh = WEAPONS.normal.warhead;
@@ -117,7 +120,7 @@ describe('戦闘の新しい効果', () => {
     defs(b)[0] = { ...b.defOf(me), gearFx: { status: 0.3, boss: 0.3, lowAtk: 0.3 } };
     defs(b)[1] = { ...b.defOf(foe), boss: true };
     me.hp = Math.floor(me.maxHp * 0.2);
-    expect(hit()).toBeCloseTo(base * 1.4, -1);
+    expect(hit()).toBeCloseTo(base * (1 + GEAR_CAP.cond), -1);
   });
 
   it('瀕死時の被ダメージ軽減は HP 30% 以下のときだけ', () => {

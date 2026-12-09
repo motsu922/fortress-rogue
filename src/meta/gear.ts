@@ -52,12 +52,22 @@ export function lvMult(lv: number): number {
 export function gearPlus(g: GearItem): number {
   return Math.max(0, Math.min(GEAR_ENHANCE.max, Math.floor(g.plus ?? 0)));
 }
-/** 強化値による倍率（基礎性能・主効果／オプション） */
-export function plusMainMult(plus: number): number {
-  return 1 + GEAR_ENHANCE.mainPerPlus * plus;
+/** +1 ごとに足す量（絶対値。DECISIONS 331）：Lv1 の最高値 × 比率を、単位に合わせてきりのいい数に丸める（3% 以上は 1% 刻み） */
+export function plusStep(k: GearKey, lv1Max: number, ratio: number): number {
+  const v = lv1Max * ratio;
+  const unit = GEAR_KEY[k].unit;
+  if (unit === 'int') return Math.max(1, Math.round(v));
+  if (unit === 'abs') return Math.max(0.01, Math.round(v * 100) / 100);
+  // 3% 以上は 1% 刻み、それより小さいものは 0.5% 刻み
+  return v >= 0.03 ? Math.round(v * 100 + 1e-9) / 100 : Math.max(0.005, Math.round(v / 0.005 + 1e-9) * 0.005);
 }
-export function plusSubMult(plus: number): number {
-  return 1 + GEAR_ENHANCE.subPerPlus * plus;
+export function mainStep(id: PilotId): number {
+  const m = GEAR_MAIN[id];
+  return isUniqueKey(m.key) ? 0 : plusStep(m.key, m.max, GEAR_ENHANCE.mainStep);
+}
+export function optStep(k: GearOptKey): number {
+  const r = GEAR_OPT[k];
+  return r ? plusStep(k, r.max, GEAR_ENHANCE.subStep) : 0;
 }
 
 /** 主効果の量（強化値 plus を指定すると、その強化値のときの量） */
@@ -65,17 +75,17 @@ export function mainValue(g: GearItem, plus: number = gearPlus(g)): number {
   const m = GEAR_MAIN[g.id];
   // 伝説の装備の固有効果は数値が固定（レベル・強化で伸びない。DECISIONS 316）
   if (isUniqueKey(m.key)) return m.max;
-  return (m.min + (m.max - m.min) * g.q) * lvMult(gearLv(g)) * plusMainMult(plus);
+  return (m.min + (m.max - m.min) * g.q) * lvMult(gearLv(g)) + mainStep(g.id) * plus;
 }
 /** オプションの量 */
 export function optValue(o: GearOpt, lv = 1, plus = 0): number {
   const r = GEAR_OPT[o.k];
-  return r ? (r.min + (r.max - r.min) * o.q) * lvMult(lv) * plusSubMult(plus) : 0;
+  return r ? (r.min + (r.max - r.min) * o.q) * lvMult(lv) + optStep(o.k) * plus : 0;
 }
 /** 基礎性能（武器＝攻撃力・防具＝防御力。装飾品は null） */
 export function baseBonus(g: GearItem, plus: number = gearPlus(g)): { k: GearKey; v: number } | null {
   const b = GEAR_BASE[gearSlot(g)];
-  return b ? { k: b.key, v: b.value * lvMult(gearLv(g)) * plusMainMult(plus) } : null;
+  return b ? { k: b.key, v: b.value * lvMult(gearLv(g)) + plusStep(b.key, b.value, GEAR_ENHANCE.baseStep) * plus } : null;
 }
 
 /** 次の強化（+p → +p+1）の費用。最大なら null */
@@ -156,9 +166,12 @@ export function gearRarity(g: Pick<GearItem, 'id' | 'q' | 'opts'>): Rarity {
   const s = gearPower(g);
   return s >= GEAR_RARITY_MIN.SSR ? 'SSR' : s >= GEAR_RARITY_MIN.SR ? 'SR' : 'R';
 }
-/** 並べ替え用の強さ：強さの点数 × 装備レベルの倍率 × 強化の倍率 */
+/** 並べ替え用の強さ：強さの点数 × 装備レベルの倍率 ＋ 強化で足した量の点数 */
 export function gearScore(g: GearItem): number {
-  return gearPower(g) * lvMult(gearLv(g)) * plusMainMult(gearPlus(g));
+  const p = gearPlus(g);
+  let add = mainStep(g.id) * mainCoef(g.id);
+  for (const o of g.opts) add += optStep(o.k) * optCoef(o.k);
+  return gearPower(g) * lvMult(gearLv(g)) + add * p;
 }
 
 /** その部位のオプションのくじの表（主効果と同じ種類は出ない） */

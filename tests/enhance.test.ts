@@ -1,3 +1,4 @@
+import { mainStep, optStep } from '../src/meta/gear';
 import { describe, expect, it } from 'vitest';
 import { MATERIAL_DROP, MATERIALS } from '../src/data/materials';
 import { addMaterials, materialCount, newSave, sanitizeSave, sellGear } from '../src/meta/collection';
@@ -57,8 +58,9 @@ describe('装備品の強化', () => {
     for (let i = 1; i <= 10; i++) expect(enhanceGear(s, g.uid)).toBe(i);
     expect(enhanceGear(s, g.uid)).toBeNull();
     expect(enhanceCost(g)).toBeNull();
-    expect(mainValue(g)).toBeCloseTo(base * 1.6, 6);
-    expect(gearMods(g).hpMult! - 1).toBeCloseTo((baseMods.hpMult! - 1) * 1.6, 6); // オプションも +10 で 1.6 倍（DECISIONS 325）
+    // +1 ごとに決まった量を足す（絶対値。DECISIONS 331）
+    expect(mainValue(g)).toBeCloseTo(base + mainStep(g.id) * 10, 6);
+    expect(gearMods(g).hpMult! - 1).toBeCloseTo(baseMods.hpMult! - 1 + optStep('hp') * 10, 6);
     const spent = enhanceSpent(10);
     expect(materialCount(s, 'stone')).toBe(100 - spent.stone);
     expect(materialCount(s, 'gem')).toBe(100 - spent.gem);

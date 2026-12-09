@@ -177,32 +177,33 @@ export const GEAR_BASE: Record<GearSlot, { key: GearKey; value: number } | null>
 
 /**
  * 3部位の合計の上限（DECISIONS 308・312）。上限のある効果は、主効果を1つ育てきって（Lv5・+10）上限の約8割、
- * 2つ重ねると上限に届く。オプションは1つ育てきって上限の半分くらいまで。
+ * 2つ重ねると上限に届く。強化を絶対値で足すようにしたので、上限もおおむね 1.4 倍に上げた（DECISIONS 331）。
+ * 受ける風・フックの消費の軽減は 0.85 まで（ゼロにはしない）。
  */
 export const GEAR_CAP = {
   /** 攻撃力の合計 */
-  atk: 0.4,
-  /** 防御力＋瀕死時の軽減（受けるダメージ −40% まで） */
-  def: 0.4,
+  atk: 0.6,
+  /** 防御力＋瀕死時の軽減（受けるダメージ −60% まで） */
+  def: 0.6,
   /** 条件の上乗せ（ボス・状態異常・瀕死時の攻撃力・連鎖時・近距離）の合計 */
-  cond: 0.4,
-  hp: 0.4,
-  spd: 0.3,
-  move: 0.8,
-  guide: 1.5,
-  weak: 1.2,
-  crater: 1.2,
-  hookRange: 1.0,
-  support: 0.8,
-  far: 0.8,
-  chainPow: 0.5,
-  healRecv: 0.5,
-  killHeal: 0.08,
-  blast: 0.4,
-  area: 0.4,
-  /** 受ける風の影響の軽減（0.3 倍まで） */
-  wind: 0.7,
-  hookCost: 0.7,
+  cond: 0.6,
+  hp: 0.6,
+  spd: 0.45,
+  move: 1.1,
+  guide: 2.0,
+  weak: 1.7,
+  crater: 1.7,
+  hookRange: 1.3,
+  support: 1.1,
+  far: 1.1,
+  chainPow: 0.7,
+  healRecv: 0.7,
+  killHeal: 0.11,
+  blast: 0.55,
+  area: 0.55,
+  /** 受ける風の影響の軽減（0.15 倍まで） */
+  wind: 0.85,
+  hookCost: 0.85,
 } as const;
 
 /** 「瀕死」の境目（HP がこの割合以下） */
