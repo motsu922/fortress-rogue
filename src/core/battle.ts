@@ -527,6 +527,17 @@ export class Battle {
       const reach = def.hitbox.w / 2 + this.defOf(target).hitbox.w / 2 + SWARM.REACH;
       m.facing = dx >= 0 ? 1 : -1;
       if (Math.abs(dx) > reach || Math.abs(target.y - m.y) > 40) {
+        if (md.hop) {
+          // スライム：その場で少し待ってから、前へぴょんと跳ぶ（DECISIONS 345）
+          m.mob.hop = (m.mob.hop ?? md.hop * this.rng.next()) - dt;
+          if (m.mob.hop <= 0) {
+            m.mob.hop = md.hop;
+            m.vy = -SWARM.SLIME_HOP_VY;
+            m.vx = m.facing * md.speed;
+            m.grounded = false;
+          }
+          continue;
+        }
         const x0 = m.x;
         moveStep(m, this.terrain, m.facing, { speed: md.speed, climbMaxDeg: def.climbMaxDeg }, dt);
         if (Math.abs(m.x - x0) < md.speed * dt * 0.2) m.mob.stuck += dt;

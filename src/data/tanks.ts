@@ -45,7 +45,7 @@ export type LimitedId =
   | 'clock_tinker'
   | 'marionetta';
 /** 敵専用のモンスター（ガチャ・編成には出ない） */
-export type MonsterId = 'skeleton_warrior' | 'harpy' | 'dark_elf_sniper' | 'troll' | 'goblin_shield' | 'wisp' | 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'necromancer' | 'dragon' | 'cyclops' | 'golem' | 'hydra' | 'wolf';
+export type MonsterId = 'skeleton_warrior' | 'harpy' | 'dark_elf_sniper' | 'troll' | 'goblin_shield' | 'wisp' | 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'necromancer' | 'dragon' | 'cyclops' | 'golem' | 'hydra' | 'wolf' | 'slime';
 /** 役割の分類（HANGARの表示・敵編成の組み立てに使う） */
 export type RoleClass = 'attacker' | 'tank' | 'support' | 'air'
 export type Rarity = 'R' | 'SR' | 'SSR';
@@ -1389,6 +1389,15 @@ const MONSTERS: TankDef[] = [
     trait: { name: '俊足', text: '走るのがとても速い' },
     barrelStyle: 'talon', hitbox: { w: 18, h: 14 }, weakPoints: head(-6, -14), barrel: { pivotX: 6, pivotY: -8, length: 8 }, projectile: 'blade',
     weaponNames: { normal: '噛みつき' },
+  }),
+  // 群れの雑魚（DECISIONS 345）：序盤のスライム。跳ねて進む。絵が届くまでは鬼火の精の絵を緑にして使う
+  variant('vulcan', {
+    id: 'slime', monster: true, swarmOnly: true, name: 'スライム', nameEn: 'SLIME', rarity: 'R', role: '雑魚',
+    description: 'ぷるぷるした緑のかたまり。ぴょんぴょん跳ねて近づき、体当たりしてくる。',
+    maxHp: 400, moveRange: 80, weapons: ['normal'],
+    trait: { name: 'ぷるぷる', text: '跳ねて進む' },
+    barrelStyle: 'club', hitbox: { w: 14, h: 12 }, weakPoints: head(-3, -12), barrel: { pivotX: 4, pivotY: -6, length: 6 }, projectile: 'orb',
+    weaponNames: { normal: '体当たり' },
   }),
   variant('medic', {
     id: 'wisp', monster: true, name: '鬼火の精', nameEn: 'WILL-O-WISP', rarity: 'SR', role: '呪い・支援', roleClass: 'support',

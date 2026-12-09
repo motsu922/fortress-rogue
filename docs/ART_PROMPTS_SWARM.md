@@ -1,10 +1,11 @@
 # 群れの雑魚：画像生成プロンプト（そのまま貼り付け用）
 
-ストーリーの群れに、ステージごとに違う雑魚を出すようにしました（DECISIONS 341）。新しい雑魚のうち**絵が要るのは狼だけ**です（ハーピーは今の絵をそのまま使います）。下の枠の中の文を**丸ごとコピーして貼るだけ**で使えます。
+ストーリーの群れに、ステージごとに違う雑魚を出すようにしました（DECISIONS 341）。新しい雑魚のうち絵が要るのは狼とスライムです（ハーピーは今の絵をそのまま使います）。下の枠の中の文を**丸ごとコピーして貼るだけ**で使えます。
 
 | 雑魚 | ID | 大きさ（仲間＝150） | 特徴 | 今の仮の絵 |
 | --- | --- | --- | --- | --- |
 | 灰色狼 | `wolf` | 横 120・高さ 80 くらい（四つ足） | とても速く走って、小刻みに噛みつく | **2026-12-09 に届いて組み込み済み**（DECISIONS 343） |
+| スライム | `slime` | 横 70・高さ 55 くらい | 序盤の群れ。ぴょんぴょん跳ねて進み、体当たり | 鬼火の精を緑にしたもの（DECISIONS 345） |
 
 ## 毎回添付する参照画像（2枚）
 
@@ -42,3 +43,25 @@ Side view, facing LEFT. Fully transparent background. No text, no glow effects, 
 ```
 
 届いたら `art/source/wolf.png` に置いて、ほかの魔物と同じ手順で切り出します（`public/sprites/manifest.json` の `wolf` の仮の行を差し替え）。
+
+---
+
+## スライム → `slime`
+
+スライムのシートの並び：1 待機（ぷるぷる）4コマ／2 跳ねて進む 6コマ／3 体当たり 7コマ／4 分かれる・ふくらむ 7コマ／5 被弾 3コマ／6 倒れる（とけて消える）5コマ。
+
+```
+16-bit pixel art sprite sheet for a 2D fantasy game, exactly the same art style, outline and shading as the attached reference images (enemy monsters).
+Enemy monster, a small round slime about 55 pixels tall and about 70 pixels wide, dark purple-black 1-pixel outline, light from the upper left, 2-3 shading tones plus one bright highlight.
+Monster: a cute but mischievous translucent bright green slime, a gooey teardrop-shaped blob with a wobbly base, two small black oval eyes and a tiny open mouth, a glossy white highlight on the upper left, a few darker green bubbles floating inside its body.
+Side view, facing LEFT. Fully transparent background. No text, no glow effects, no motion trails, no splashes or puddles outside the body. Frames evenly spaced with empty space between them, the bottom of the slime on the same baseline in every frame (except while airborne in row 2), the slime the same size in every frame.
+6 rows:
+1) 4 frames idle (squishing down and stretching up gently, jiggling)
+2) 6 frames hop forward: squash down, spring up stretched tall into the air, airborne, coming down, landing squashed flat, recovering
+3) 7 frames attack: leaning back, then lunging forward in a body slam stretched horizontally, then bouncing back to normal
+4) 7 frames special: puffing up bigger and bigger with a happy face, then shrinking back
+5) 3 frames hurt (squashed sideways, eyes shut tight)
+6) 5 frames defeat (deflating, melting into a flat green puddle, the puddle shrinking away to nothing)
+```
+
+届いたら `art/source/slime_v1_raw.png` に置いて、狼と同じ手順で切り出します（`public/sprites/manifest.json` の `slime` の仮の行を差し替え）。

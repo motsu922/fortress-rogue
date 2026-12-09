@@ -167,6 +167,7 @@ export const LINK_BY_MONSTER: Record<string, LinkDef> = {
   goblin_shield: { name: '盾打ちの印', kind: 'vuln', value: 0.5, also: [{ kind: 'homing', value: 700 }, { kind: 'power', value: 1 }] },
   orc_warrior: { name: 'オークの雄叫び', kind: 'power', value: 1, also: [{ kind: 'homing', value: 700 }, { kind: 'knockback', value: 120 }] },
   skeleton_warrior: { name: '骨の渇き', kind: 'drain', value: 0.6, also: [{ kind: 'homing', value: 700 }, { kind: 'power', value: 1 }] },
+  slime: { name: 'ぷるぷるの弾み', kind: 'power', value: 1, also: [{ kind: 'homing', value: 700 }] },
   // 狼は群れ専用で連鎖は使われない（DECISIONS 342）。魔物はみな連鎖を持つ決まりなので表には置く
   wolf: { name: '群れの牙', kind: 'power', value: 1, also: [{ kind: 'homing', value: 700 }] },
   harpy: { name: '突風の羽ばたき', kind: 'knockback', value: 240, also: [{ kind: 'homing', value: 700 }, { kind: 'power', value: 1 }] },

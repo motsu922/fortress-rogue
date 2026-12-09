@@ -6,7 +6,7 @@ import type { TankDef, TankId } from './tanks';
  * 近い味方へ歩いて行き、届いたら一定の間隔で殴る。わざの爆風・直撃・連鎖などは英雄と同じ仕組みで当たる。
  * 釣り合いの数値はここだけで変える。
  */
-export type MobKind = 'goblin' | 'skeleton' | 'bomber' | 'orc' | 'wolf' | 'harpy';
+export type MobKind = 'goblin' | 'skeleton' | 'bomber' | 'orc' | 'wolf' | 'harpy' | 'slime';
 
 export interface MobDef {
   kind: MobKind;
@@ -27,6 +27,8 @@ export interface MobDef {
   bomb?: { damage: number; radius: number };
   /** 空を飛ぶ：地形の上をこの高さで飛び、段差に関係なく近づく。届いたら舞い降りてつつく（DECISIONS 341） */
   fly?: number;
+  /** 跳ねて進む：この間隔（秒）で前へ跳ぶ。跳んでいない間は止まっている（DECISIONS 345） */
+  hop?: number;
 }
 
 export const MOBS: Record<MobKind, MobDef> = {
@@ -36,6 +38,8 @@ export const MOBS: Record<MobKind, MobDef> = {
   orc: { kind: 'orc', look: 'orc_warrior', name: 'オーク', maxHp: 420, attack: 70, every: 1.6, speed: 60 },
   // DECISIONS 341：速い狼（体力は低いが、すぐ届いて小刻みに噛む）・空を飛ぶハーピー（段差も穴も越えてくる）
   wolf: { kind: 'wolf', look: 'wolf', name: '灰色狼', maxHp: 90, attack: 18, every: 0.7, speed: 210 },
+  // DECISIONS 345：序盤のスライム。いちばん弱い。跳ねて進む（平均するとゴブリンより遅い）
+  slime: { kind: 'slime', look: 'slime', name: 'スライム', maxHp: 70, attack: 14, every: 1.1, speed: 120, hop: 0.9 },
   harpy: { kind: 'harpy', look: 'harpy', name: 'ハーピー', maxHp: 110, attack: 26, every: 1.2, speed: 130, fly: 34 },
 };
 
@@ -51,6 +55,8 @@ export const SWARM = {
   STUCK_SECONDS: 0.6,
   /** 空を飛ぶ雑魚が殴るときの高さ（地面からの px。DECISIONS 341） */
   SWOOP_HOVER: 8,
+  /** スライムが跳ぶときの上向きの速さ（px/秒。DECISIONS 345） */
+  SLIME_HOP_VY: 150,
   /** 次の波が来たとき、生きている味方の体力が最大のこの割合だけ戻る（DECISIONS 342） */
   WAVE_HEAL: 0.3,
 };
@@ -109,14 +115,14 @@ export interface SwarmEnemy {
 
 /**
  * ステージごとの雑魚の顔ぶれ（並びの順にくり返す。DECISIONS 341）。
- * 場所と話に合わせる：草原・川辺はゴブリン、月夜・丘は狼、空はハーピー、墓・砦は骸骨。ここに無いステージは章の顔ぶれ
+ * 場所と話に合わせる：序盤（第1章）はスライム中心、月夜・丘は狼、空はハーピー、墓・砦は骸骨。ここに無いステージは章の顔ぶれ
  */
 const STAGE_MOBS: Record<string, MobKind[]> = {
-  '1-2': ['goblin', 'goblin', 'wolf', 'goblin'],
-  '1-3': ['wolf', 'goblin', 'wolf', 'bomber'],
-  '1-4': ['wolf', 'wolf', 'goblin', 'wolf', 'orc'],
-  '1-5': ['goblin', 'harpy', 'bomber', 'goblin', 'harpy'],
-  '1-6': ['goblin', 'bomber', 'goblin', 'orc', 'wolf'],
+  '1-2': ['slime', 'slime', 'slime', 'slime'],
+  '1-3': ['slime', 'slime', 'goblin', 'slime'],
+  '1-4': ['slime', 'wolf', 'slime', 'slime', 'goblin'],
+  '1-5': ['slime', 'goblin', 'slime', 'harpy', 'slime'],
+  '1-6': ['slime', 'goblin', 'slime', 'bomber', 'slime', 'orc'],
   '2-1': ['wolf', 'wolf', 'goblin', 'wolf'],
   '2-2': ['skeleton', 'skeleton', 'skeleton', 'orc'],
   '2-3': ['skeleton', 'harpy', 'skeleton', 'bomber'],
@@ -157,7 +163,7 @@ export function stageMobs(id: string): MobKind[] {
 
 /** 章ごとに出てくる雑魚の顔ぶれ（並びの順にくり返す。STAGE_MOBS に無いステージ用） */
 const CHAPTER_MOBS: MobKind[][] = [
-  ['goblin', 'goblin', 'bomber', 'goblin', 'orc'],
+  ['slime', 'slime', 'goblin', 'slime', 'bomber'],
   ['skeleton', 'skeleton', 'goblin', 'bomber', 'skeleton', 'orc'],
   ['goblin', 'skeleton', 'bomber', 'orc', 'goblin', 'skeleton'],
   ['skeleton', 'bomber', 'orc', 'skeleton', 'goblin', 'orc'],

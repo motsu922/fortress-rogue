@@ -158,4 +158,20 @@ describe('群れの雑魚（DECISIONS 337）', () => {
     expect(tankLink(b.tanks[1], b.defOf(b.tanks[1]))).toBeUndefined();
     expect(tankLink(b.tanks[2], b.defOf(b.tanks[2]))).toBeTruthy();
   });
+
+  it('スライムは跳ねて進み、届くと体当たりする。ゴブリンより遅い（DECISIONS 345）', () => {
+    const slime = firstHit('slime');
+    const goblin = firstHit('goblin');
+    expect(slime.tick).toBeLessThan(Infinity);
+    expect(slime.tick).toBeGreaterThan(goblin.tick);
+    // 跳ねている：地面より上にいた時がある
+    expect(Math.min(...slime.ys)).toBeLessThan(Math.max(...slime.ys) - 5);
+  });
+
+  it('序盤（第1章）の群れはスライム中心', () => {
+    for (const id of ['1-2', '1-3', '1-4', '1-5', '1-6']) {
+      const kinds = stageMobs(id);
+      expect(kinds.filter((k) => k === 'slime').length * 2, id).toBeGreaterThanOrEqual(kinds.length);
+    }
+  });
 });
