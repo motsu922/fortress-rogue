@@ -3404,11 +3404,11 @@
       ]
     },
     "slime": {
-      "file": "wisp.png",
-      "frameWidth": 96,
-      "frameHeight": 64,
-      "anchorY": 0.9688,
-      "scale": 0.65,
+      "file": "slime.png",
+      "frameWidth": 72,
+      "frameHeight": 56,
+      "anchorY": 0.9643,
+      "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
@@ -3455,9 +3455,7 @@
       },
       "missing": [
         "aim"
-      ],
-      "tint": 7397488,
-      "placeholder": "スライムの絵が届くまでの仮（DECISIONS 345）"
+      ]
     }
   },
   "skins": {},
