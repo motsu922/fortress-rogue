@@ -558,10 +558,10 @@ export const STORY: StoryChapter[] = [
       },
       {
         id: '6-2', no: 2, name: '天翔ける竜騎士', stageId: 'sky', difficulty: 'hard', turnGoal: 11,
-        enemies: [{ id: 'storm_dragoon', level: 42, stars: 5 }, { id: 'seraph_knight', level: 42, stars: 5 }],
+        enemies: [{ id: 'storm_dragoon', level: 42, stars: 5 }, { id: 'skeleton_warrior' }],
         before: [
           { who: 'storm_dragoon', text: '天空の道は、竜騎士の許しなく通れない。俺はジーク。', right: true },
-          { who: 'seraph_knight', text: 'セラフィナと申します。……力を見せてください。私たちの翼を預けるに足るか。', right: true },
+          { who: 'seraph_knight', text: 'セラフィナと申します。私は見届け役です。……ジークに力を見せてください。私たちの翼を預けるに足るか。', right: true },
           { who: A, text: 'カノンさんの紹介で来たの。でも、試すって言うなら、受けて立つ！' },
         ],
         after: [
