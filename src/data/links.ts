@@ -10,7 +10,7 @@ export const LINK_KINDS = ['power', 'blast', 'poison', 'snare', 'vuln', 'knockba
 export type LinkKind = (typeof LINK_KINDS)[number];
 /** アイコンの絵が届いている効果（届いたらここに足す。無い効果はキャラ詳細で文字だけ） */
 export const LINK_ICON_KINDS: readonly LinkKind[] = ['power', 'blast', 'poison', 'snare', 'vuln', 'knockback', 'drain', 'fire', 'frost', 'chain', 'heal', 'pull'];
-/** 効果ごとのアイコンのテクスチャキー（public/sprites/icons/icon_link_{kind}.png） */
+/** 効果ごとのアイコンのテクスチャキー（art/icons_cut/icon_link_{kind}.png。skill_icons.png にまとめてある） */
 export const linkIconKey = (k: LinkKind) => `icon_link_${k}`;
 
 export interface LinkDef {

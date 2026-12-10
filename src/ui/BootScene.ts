@@ -1,8 +1,7 @@
 import Phaser from 'phaser';
 import { MENU_BG_IDS, menuBgKey, menuBgUrl } from './menuBg';
-import { ICON_IDS, iconKey } from '../data/icons';
 import { MENU_ART_IDS, MENU_ICON_IDS, UI_ICON_IDS, menuIconKey, uiIconKey } from './menuDock';
-import { LINK_ICON_KINDS, LINK_LOOK_IDS, linkIconKey, linkLookKey } from '../data/links';
+import { LINK_LOOK_IDS, linkLookKey } from '../data/links';
 import { loadGearImages } from './gearIcon';
 import { loadMaterialImages } from './materialIcon';
 import { loadCurrencyImages } from './currency';
@@ -17,6 +16,8 @@ import { FX_ATLAS, generateFxTextures, generateMiscTextures, generatePilotTextur
 const STORY_UI_IDS = ['stage_frame', 'stage_frame_boss', 'stage_medallion', 'stamp_clear', 'padlock', 'next_marker', 'difficulty_0', 'difficulty_1', 'difficulty_2', 'reward_tile', 'chapter_tab', 'scene_window', 'parchment_map'];
 
 /** 起動：ドット絵・エフェクト用テクスチャを生成 */
+const SKILL_ICONS_KEY = 'skill_icons';
+
 export class BootScene extends Phaser.Scene {
   constructor() {
     super('Boot');
@@ -30,13 +31,14 @@ export class BootScene extends Phaser.Scene {
     for (const id of STORY_UI_IDS) this.load.image(`ui_${id}`, `ui/${id}.webp`);
     // メニュー画面の背景（DECISIONS 276）
     for (const id of MENU_BG_IDS) this.load.image(menuBgKey(id), menuBgUrl(id));
-    for (const id of ICON_IDS) this.load.image(iconKey(id), `sprites/icons/icon_${id}.png`);
+    // わざ・連鎖のアイコンは1枚の絵にまとめてある（公開先のファイル数の上限のため。DECISIONS 374）。create で1つずつに切り分ける
+    this.load.image(SKILL_ICONS_KEY, 'sprites/icons/skill_icons.png');
+    this.load.json(SKILL_ICONS_KEY, 'sprites/icons/skill_icons.json');
     // メニューのアイコン（上の帯。DECISIONS 267）
     for (const id of [...MENU_ICON_IDS, ...MENU_ART_IDS]) this.load.image(menuIconKey(id), `sprites/icons/icon_menu_${id}.png`);
     for (const id of UI_ICON_IDS) this.load.image(uiIconKey(id), `sprites/icons/icon_ui_${id}.png`);
     // 連鎖：頭の上の印と、効果ごとのアイコン
     this.load.image('link_mark', 'sprites/icons/link_mark.png');
-    for (const k of LINK_ICON_KINDS) this.load.image(linkIconKey(k), `sprites/icons/icon_link_${k}.png`);
     // 押すだけの固有スキルの場の絵（雷雲・聖域のドーム）
     this.load.image('field_storm_cloud', 'fields/storm_cloud.webp');
     this.load.image('field_sanctuary', 'fields/sanctuary.webp');
@@ -57,8 +59,25 @@ export class BootScene extends Phaser.Scene {
     });
   }
 
+  /** まとめたアイコンの絵を、icon_{ID} のテクスチャに1つずつ切り分ける（呼ぶ側は今までどおりのキーで使える） */
+  private sliceSkillIcons() {
+    const map = this.cache.json.get(SKILL_ICONS_KEY) as { size: number; cols: number; ids: string[] } | undefined;
+    if (!map || !this.textures.exists(SKILL_ICONS_KEY)) return;
+    const src = this.textures.get(SKILL_ICONS_KEY).getSourceImage() as CanvasImageSource;
+    const { size, cols, ids } = map;
+    ids.forEach((id, i) => {
+      const key = `icon_${id}`;
+      if (this.textures.exists(key)) return;
+      const c = this.textures.createCanvas(key, size, size);
+      if (!c) return;
+      c.context.drawImage(src, (i % cols) * size, Math.floor(i / cols) * size, size, size, 0, 0, size, size);
+      c.refresh();
+    });
+  }
+
   create() {
     registerBlendModes(this.game);
+    this.sliceSkillIcons();
     for (const t of [...generateTankTextures(), ...generatePilotTextures(), ...generateMiscTextures(), ...generateProjectileTextures()]) this.textures.addCanvas(t.key, t.canvas);
     // エフェクト用テクスチャは1枚のアトラスにまとめる（1テクスチャで描画でき、バッチ効率が良い）
     const parts = generateFxTextures();

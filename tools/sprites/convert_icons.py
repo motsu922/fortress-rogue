@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / 'public' / 'sprites' / 'icons'
+OUT = ROOT / 'art' / 'icons_cut'  # このあと pack_skill_icons.py で1枚にまとめる
 SIZE = 192
 
 # 左上から右へ、段ごとに
