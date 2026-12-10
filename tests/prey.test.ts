@@ -47,6 +47,19 @@ describe('ノクトの獲物の印', () => {
     expect(after.impacts[0].kind).toBe('tank');
     expect(after.impacts[0].tankId).toBe(foe.id);
   });
+  it('連鎖で散弾に分かれた矢も、全部が獲物へ向かう', () => {
+    const b = new Battle(setup());
+    const [me, foe] = b.tanks;
+    me.preyId = foe.id;
+    const facing: 1 | -1 = foe.x > me.x ? -1 : 1;
+    const g = barrelGeometry({ ...me, angle: 30, facing });
+    let id = 1;
+    const shots = spawnShot(b.weaponFor(me, 'normal'), g.muzzleX, g.muzzleY, 30, 40, facing, me.id, 1, () => id++);
+    shots[0].scatterPending = 3;
+    const r = simulateShot(env(b), shots);
+    expect(r.impacts.length).toBe(3);
+    expect(r.impacts.every((i) => i.kind === 'tank' && i.tankId === foe.id)).toBe(true);
+  });
   it('影縫いの矢など、ほかのわざは曲がらない', () => {
     const b = new Battle(setup());
     const [me, foe] = b.tanks;
