@@ -1120,7 +1120,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   // ---------- 残る場（火の海・桜の結界・吹雪） ----------
-  private zoneViews = new Map<number, { g: Phaser.GameObjects.Graphics; timer: Phaser.Time.TimerEvent; label: Phaser.GameObjects.Text; art: Phaser.GameObjects.Image[] }>();
+  private zoneViews = new Map<number, { g: Phaser.GameObjects.Graphics; timer: Phaser.Time.TimerEvent; label: Phaser.GameObjects.Text; art: Phaser.GameObjects.Image[]; at: { x: number }; x0: number }>();
   /** 押すだけの固有スキルの場の見た目（月夜の暗幕・雷雲・聖域のドーム） */
   private fieldViews = new Map<number, Phaser.GameObjects.GameObject[]>();
   /** 雷雲の浮かぶ高さ（雷はここから落ちる） */
@@ -1128,8 +1128,9 @@ export class BattleScene extends Phaser.Scene {
   /** 雷雲を呼んだ時刻（呼んだ直後の雷は、固有スキルの帯が消えてから見せる） */
   private stormPlacedAt = -1e9;
   private stageTheme: import('../data/stages').BackgroundThemeId = 'skyRuins';
-  private addZoneView(id: number, kind: 'fire' | 'heal' | 'frost' | 'ice', x: number, y: number, r: number) {
-    const color = kind === 'fire' ? 0xff6020 : kind === 'heal' ? 0xffa0d0 : kind === 'ice' ? 0xd8f6ff : 0xa0e8ff;
+  private addZoneView(id: number, kind: 'fire' | 'heal' | 'frost' | 'ice' | 'miasma', x: number, y: number, r: number) {
+    const color = kind === 'fire' ? 0xff6020 : kind === 'heal' ? 0xffa0d0 : kind === 'ice' ? 0xd8f6ff : kind === 'miasma' ? 0x90d050 : 0xa0e8ff;
+    const at = { x };
     // 地面の光はキャラ（深さ20）の下に。絵は上に重ねるが半分以上透かして、中のキャラが見えるように（DECISIONS 353）
     const g = this.add.graphics().setDepth(17).setBlendMode(blend.glow);
     const A = (v: number) => v * ZONE_ART_ALPHA;
@@ -1176,21 +1177,31 @@ export class BattleScene extends Phaser.Scene {
       callback: () => {
         ph += 0.15;
         draw((Math.sin(ph) + 1) / 2);
-        const rx = x + (Math.random() - 0.5) * r * 1.8;
+        const rx = at.x + (Math.random() - 0.5) * r * 1.8;
         if (kind === 'fire') this.effects.emit({ tex: 'fx_shell', x: rx, y: y - 2, vx: (Math.random() - 0.5) * 10, vy: -40 - Math.random() * 40, life: 0.8, scale: [0.7, 0.1], alpha: [0.6, 0], color: [0xffe080, 0xff4010], additive: true, depth: 31 });
         else if (kind === 'heal') this.effects.emit({ tex: 'fx_shell', x: rx, y: y - 4, vx: (Math.random() - 0.5) * 16, vy: -22 - Math.random() * 20, life: 1.3, scale: [0.6, 0.2], alpha: [0.6, 0], color: [0xffffff, 0xff80b0], additive: true, depth: 31 });
+        else if (kind === 'miasma') this.effects.emit({ tex: 'fx_shell', x: rx, y: y - 10 - Math.random() * r * 0.6, vx: (Math.random() - 0.5) * 12, vy: -8 - Math.random() * 8, life: 1.4, scale: [0.9, 1.6], alpha: [0.45, 0], color: [0xb0f070, 0x507020], additive: false, depth: 31 });
         else if (kind === 'ice') this.effects.emit({ tex: 'fx_shell', x: rx, y: y - 2, vx: 0, vy: -10 - Math.random() * 10, life: 0.7, scale: [0.5, 0.1], alpha: [0.8, 0], color: [0xffffff, 0xb0ecff], additive: true, depth: 31 });
         else this.effects.emit({ tex: 'fx_shell', x: rx, y: y - 60 - Math.random() * 30, vx: 30 + Math.random() * 20, vy: 50 + Math.random() * 30, life: 1.1, scale: [0.5, 0.3], alpha: [0.6, 0], color: [0xffffff, 0xa0e0ff], additive: true, depth: 31 });
       },
     });
-    const name = kind === 'fire' ? '火の海' : kind === 'heal' ? '結界' : kind === 'ice' ? '凍る大地' : '吹雪';
+    const name = kind === 'fire' ? '火の海' : kind === 'heal' ? '結界' : kind === 'ice' ? '凍る大地' : kind === 'miasma' ? '瘴気の雲' : '吹雪';
     const label = this.add.text(x, y + r * 0.35 + 3, name, { fontFamily: FONT_JP, fontSize: '10px', color: css(color) }).setOrigin(0.5, 0).setResolution(4).setStroke('#120a10', 3).setDepth(35).setAlpha(0.85);
     const prev = this.zoneViews.get(id);
     if (prev) {
       prev.timer.remove();
       for (const o of [prev.g, prev.label, ...prev.art]) o.destroy();
     }
-    this.zoneViews.set(id, { g, timer, label, art });
+    this.zoneViews.set(id, { g, timer, label, art, at, x0: x });
+  }
+  /** 風に流れる場（瘴気の雲。DECISIONS 372）：見た目ごと横へずらす */
+  private moveZoneView(id: number, x: number) {
+    const v = this.zoneViews.get(id);
+    if (!v) return;
+    const dx = x - v.at.x;
+    v.at.x = x;
+    this.tweens.add({ targets: v.g, x: x - v.x0, duration: 400, ease: 'Sine.inOut' });
+    this.tweens.add({ targets: [v.label, ...v.art], x: `+=${dx}`, duration: 400, ease: 'Sine.inOut' });
   }
   /** 一瞬だけ出る技の絵（闇の渦：回りながら縮む・黄金の盾：広がって消える）。DECISIONS 303 */
   private flashArt(key: string, x: number, y: number, w: number, kind: 'vortex' | 'shield') {
@@ -2888,8 +2899,9 @@ export class BattleScene extends Phaser.Scene {
       case 'zone': {
         if (e.state === 'placed') {
           this.addZoneView(e.id, e.kind, e.x, e.y, e.radius);
-          audio.fx(e.kind === 'fire' ? 'fire' : e.kind === 'frost' || e.kind === 'ice' ? 'ice' : 'heal', 0.8);
+          audio.fx(e.kind === 'fire' ? 'fire' : e.kind === 'frost' || e.kind === 'ice' ? 'ice' : e.kind === 'miasma' ? 'poison' : 'heal', 0.8);
         }
+        else if (e.state === 'move') this.moveZoneView(e.id, e.x);
         else this.removeZoneView(e.id);
         break;
       }

@@ -1,6 +1,6 @@
 import { simulateShot, spawnShot } from '../combat/shot';
 import type { TracedImpact } from '../combat/shot';
-import { BLOOM, barrelGeometry, hitboxOf, TURRET } from '../core/battle';
+import { BLOOM, MIASMA, barrelGeometry, hitboxOf, TURRET } from '../core/battle';
 import type { Battle } from '../core/battle';
 import type { Rng } from '../core/rng';
 import type { Difficulty, TankState } from '../core/types';
@@ -311,8 +311,10 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
     // 残る場：火・吹雪は中の敵、結界は中の仲間（場は次の手番から効く）（同じ場がすでにある所には重ねない）
     if (im.warhead.zone && !battle.zones.some((q) => q.team === shooter.team && q.kind === im.warhead.zone!.kind && Math.hypot(q.x - im.x, q.y - im.y) < q.radius)) {
       const z = im.warhead.zone;
+      // 瘴気の雲は風に流される：だいたい一巡りぶん流れた先の真ん中で見る（DECISIONS 372）
+      const zx = z.kind === 'miasma' && !battle.realtime ? im.x + (battle.wind * MIASMA.driftPerTurn * Math.min(6, tanks.filter((q) => q.alive).length)) / 2 : im.x;
       for (const t of tanks) {
-        if (!t.alive || Math.hypot(t.x - im.x, t.y - 8 - im.y) > z.radius) continue;
+        if (!t.alive || Math.hypot(t.x - zx, t.y - 8 - im.y) > z.radius) continue;
         if (z.kind === 'heal') {
           // 結界：数手番の回復（減ったHPの分まで）＋守りの羽
           if (t.team === shooter.team) statusValue += Math.min(t.maxHp - t.hp, z.amount * z.turns) * 0.9 + 90;

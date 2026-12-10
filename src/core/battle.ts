@@ -48,6 +48,8 @@ import type {
 /** 開花（DECISIONS 362）：悪夢は毒何回分か・磔の次の一撃の上乗せ（1＝×2） */
 /** 凍る大地で凍えたときのスロウの強さ（氷結の魔弾と同じ） */
 export const ICE_FREEZE_SLOW = 90;
+/** 瘴気の雲（DECISIONS 372）：毒の手番数・風1あたりの流れ（ターン制は誰かの手番の始めごと px、リアルタイムは毎秒 px） */
+export const MIASMA = { turns: 2, driftPerTurn: 4, driftPerSec: 3 };
 export const BLOOM = { nightmareTicks: 3, crucifyVuln: 1 } as const;
 
 const MIN_SETTLE_TICKS = Math.round(0.45 / FIXED_DT);
@@ -251,7 +253,7 @@ export class Battle {
   turrets: { id: number; ownerId: number; team: number; x: number; y: number; hp: number; maxHp: number; turnsLeft: number; damage: number; range: number; kind: TurretKind }[] = [];
   private turretSeq = 1;
   /** 残る場（火の海・桜の結界・吹雪）。turnsLeft は置いた本人の手番で減る */
-  zones: { id: number; ownerId: number; team: number; kind: 'fire' | 'heal' | 'frost' | 'ice'; x: number; y: number; radius: number; amount: number; turnsLeft: number }[] = [];
+  zones: { id: number; ownerId: number; team: number; kind: 'fire' | 'heal' | 'frost' | 'ice' | 'miasma'; x: number; y: number; radius: number; amount: number; turnsLeft: number }[] = [];
   /** 押すだけの固有スキルの場（DECISIONS 161）：置いた本人の手番の始めに残りを1減らす */
   fields: { id: number; ownerId: number; team: number; kind: 'night' | 'storm' | 'sanctuary'; x: number; y: number; radius: number; turnsLeft: number }[] = [];
   private fieldSeq = 1;
@@ -1395,6 +1397,22 @@ export class Battle {
     this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'prey', value: 1, x: t.x, y: t.y });
   }
 
+  /** 瘴気の雲を風で流す（風1あたり perWind px）。ステージの外へは出ない */
+  private driftMiasma(perWind: number): void {
+    for (const z of this.zones) {
+      if (z.kind !== 'miasma' || this.wind === 0) continue;
+      const nx = Math.max(0, Math.min(this.terrain.width, z.x + this.wind * perWind));
+      if (nx === z.x) continue;
+      z.x = nx;
+      const last = this.miasmaSent.get(z.id) ?? -Infinity;
+      if (!this.realtime || Math.abs(z.x - last) >= 6) {
+        this.miasmaSent.set(z.id, z.x);
+        this.emit({ type: 'zone', tick: this.tick, id: z.id, ownerId: z.ownerId, kind: z.kind, x: z.x, y: z.y, radius: z.radius, turns: z.turnsLeft, state: 'move' });
+      }
+    }
+  }
+  private miasmaSent = new Map<number, number>();
+
   /** 凍る大地の上にいるか（DECISIONS 367）。ボス・飛ぶもの・ぶら下がり中は滑らない */
   onIce(t: TankState): boolean {
     if (!t.grounded || t.hook || this.defOf(t).boss || this.defOf(t).flying) return false;
@@ -1871,6 +1889,7 @@ export class Battle {
       for (const im of res.impacts) this.resolveImpact(im.projectile, im.collision);
     }
     // 風
+    if (this.zones.length) this.driftMiasma(MIASMA.driftPerSec * dt);
     this.windTimer -= dt;
     if (this.windTimer <= 0) {
       this.windTimer = REALTIME.WIND_SECONDS;
@@ -3302,8 +3321,19 @@ export class Battle {
       for (const z of this.zones) if (z.ownerId === t.id || !this.tanks[z.ownerId]?.alive) z.turnsLeft--;
       for (const z of this.zones.filter((q) => q.turnsLeft <= 0)) this.emit({ type: 'zone', tick: this.tick, id: z.id, ownerId: z.ownerId, kind: z.kind, x: z.x, y: z.y, radius: z.radius, turns: 0, state: 'gone' });
       this.zones = this.zones.filter((q) => q.turnsLeft > 0);
+      if (!this.realtime) this.driftMiasma(MIASMA.driftPerTurn);
       for (const z of this.zones) {
         if (Math.hypot(t.x - z.x, t.y - 8 - z.y) > z.radius) continue;
+        if (z.kind === 'miasma') {
+          // 瘴気の雲（DECISIONS 372）：雲の中で手番を始めた敵は毒（ミアズマの毒＝腐食で仲間からのダメージ +15%）
+          const src = this.tanks[z.ownerId];
+          if (t.team !== z.team && src && !(t.poison && t.poison.damage * t.poison.turns >= z.amount * MIASMA.turns)) {
+            this.turnEffect('poison', t, z.ownerId);
+            t.poison = { turns: this.gearTurns(src, t, MIASMA.turns, true), damage: Math.round(z.amount * this.dotMult(src)), sourceId: src.id };
+            this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: src.id, kind: 'poison', value: MIASMA.turns, x: t.x, y: t.y });
+          }
+          continue;
+        }
         if (z.kind === 'ice') {
           // 凍る大地（DECISIONS 369）：凍った地面で手番を始めた敵は凍える（スロウ＋凍結）。ボス・飛ぶものは除く
           const src = this.tanks[z.ownerId];
