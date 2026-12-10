@@ -32,6 +32,8 @@ import type { Terrain } from '../terrain/terrain';
 import { forecast, pickNext } from '../turn/delayQueue';
 import type { ForecastEntry } from '../turn/delayQueue';
 import { Rng } from './rng';
+import { ContribLedger } from './contrib';
+import type { HitFactor } from './contrib';
 import type {
   BattleCommand,
   BattleEvent,
@@ -278,6 +280,8 @@ export class Battle {
   readonly commandLog: RecordedCommand[] = [];
   readonly eventLog: BattleEvent[] = [];
   private pending: BattleEvent[] = [];
+  /** 貢献度の記録（読むだけ。DECISIONS 361） */
+  readonly contrib = new ContribLedger();
   private projSeq = 1;
   private actSeq = 0;
   private settleTicks = 0;
@@ -695,9 +699,11 @@ export class Battle {
     if (this.dodgeByDecoy(m, target)) return;
     let amount = Math.round(base * this.firepowerOf(m) * this.incomingMult(m, target) * this.guardFactor(target) * this.guardingFactor(target));
     if (amount <= 0) return;
+    this.noteFactors(m, target);
     if ((target.shield ?? 0) > 0) {
       const absorb = Math.min(target.shield ?? 0, amount);
       target.shield = (target.shield ?? 0) - absorb;
+      this.emit({ type: 'status', tick: this.tick, unitId: target.id, sourceId: m.id, kind: 'shield', value: -absorb, x: target.x, y: target.y });
       amount -= absorb;
       if (amount <= 0) return;
     }
@@ -847,12 +853,17 @@ export class Battle {
 
   /** 守護：近くに味方の騎士がいれば被ダメージを軽減（自分自身は対象外） */
   guardFactor(target: TankState): number {
+    const g = this.guardAuraOf(target);
+    return g ? this.defOf(g).auraGuard!.mult : 1;
+  }
+  /** 守護の騎士（近くにいる、自分以外の味方） */
+  guardAuraOf(target: TankState): TankState | null {
     for (const g of this.tanks) {
       const gd = this.defOf(g).auraGuard;
       if (!gd || !g.alive || g.id === target.id || g.team !== target.team) continue;
-      if (Math.abs(g.x - target.x) <= gd.radius && Math.abs(g.y - target.y) <= gd.radius) return gd.mult;
+      if (Math.abs(g.x - target.x) <= gd.radius && Math.abs(g.y - target.y) <= gd.radius) return g;
     }
-    return 1;
+    return null;
   }
 
   /**
@@ -1984,9 +1995,12 @@ export class Battle {
       const g = this.interceptorFor(r.t);
       if (!g) continue;
       const ratio = (this.defOf(g).armor / Math.max(0.01, this.defOf(r.t).armor)) * this.guardingFactor(g);
-      this.emit({ type: 'intercept', tick: this.tick, unitId: r.t.id, guardId: g.id, x: g.x, y: g.y });
+      const moved = Math.max(1, Math.round(r.damage * ratio));
+      // 貢献度：仲間が受けるはずだった分（その HP まで）− 騎士が受けた分を、騎士が防いだ
+      const saved = Math.max(0, Math.min(r.damage, r.t.hp) - moved);
+      this.emit({ type: 'intercept', tick: this.tick, unitId: r.t.id, guardId: g.id, x: g.x, y: g.y, saved });
       r.t = g;
-      r.damage = Math.max(1, Math.round(r.damage * ratio));
+      r.damage = moved;
       // 守護天使：肩代わりで受けたダメージの一部を回復
       const ih = this.defOf(g).interceptHeal ?? 0;
       if (ih > 0) r.healBack = Math.round(r.damage * ih);
@@ -2562,8 +2576,32 @@ export class Battle {
     return m;
   }
 
+  /** 貢献度：この一撃に掛かった、ほかの人の倍率を掛かった順に記録する（DECISIONS 361） */
+  private noteFactors(owner: TankState, target: TankState): void {
+    if (target.team === owner.team) return;
+    const c = this.contrib;
+    const f: HitFactor[] = [];
+    const ba = owner.buff?.attack ?? 1;
+    if (ba > 1) f.push({ id: c.sourceOf(owner.id, 'buff'), m: ba });
+    const mk = this.markMult(owner, target);
+    if (mk > 1 && target.mark) f.push({ id: target.mark.sourceId, m: mk });
+    if (target.vuln) f.push({ id: c.sourceOf(target.id, 'vuln'), m: 1 + target.vuln });
+    const ps = target.poison ? this.tanks[target.poison.sourceId] : undefined;
+    const corrode = ps ? this.defOf(ps).corrode ?? 0 : 0;
+    if (corrode > 0 && ps!.team === owner.team) f.push({ id: ps!.id, m: 1 + corrode });
+    if (target.ward) f.push({ id: c.sourceOf(target.id, 'ward'), m: target.ward });
+    const sanc = this.fields.find((x) => x.kind === 'sanctuary' && x.team === target.team && Math.abs(target.x - x.x) <= x.radius && Math.abs(target.y - x.y) <= x.radius);
+    if (sanc) f.push({ id: sanc.ownerId, m: 0.75 });
+    const aura = this.guardAuraOf(target);
+    if (aura) f.push({ id: aura.id, m: this.defOf(aura).auraGuard!.mult });
+    const gf = this.guardingFactor(target);
+    if (gf < 1) f.push({ id: target.id, m: gf });
+    c.noteFactors(target.id, f);
+  }
+
   /** 一撃が当たった後：弱点の印・脆弱・守りの羽は消え、眠っていれば起きる */
   private consumeOnHit(owner: TankState, target: TankState): void {
+    this.noteFactors(owner, target);
     this.consumeMark(owner, target);
     if (target.team === owner.team) return;
     target.vuln = undefined;
@@ -2840,7 +2878,9 @@ export class Battle {
       let delay = this.delayFor(t, this.actionFired);
       // スロウ：次のゲージも遅く溜まる
       if (!this.realtime && t.slow && t.slow.turns > 0) {
-        delay = Math.round(delay / (1 - t.slow.rate));
+        const slowed = Math.round(delay / (1 - t.slow.rate));
+        this.contrib.slowed(t.id, (slowed - delay) / Math.max(1, delay));
+        delay = slowed;
         t.slow.turns--;
       }
       // ATB：動いていた間に時計が進んだ分も足す（次のゲージは動き終えてから溜まり始める。長く狙っても得をしない）
@@ -2963,7 +3003,10 @@ export class Battle {
     // 移動封じ：この手番は歩けない
     t.rootedTurn = !!t.rooted;
     t.rooted = false;
-    if (t.rootedTurn) t.moveUsed = this.defOf(t).moveRange;
+    if (t.rootedTurn) {
+      t.moveUsed = this.defOf(t).moveRange;
+      this.contrib.rooted(t.id);
+    }
     // 眠り：この手番を飛ばす（step で手番を終える）
     t.sleepSkip = !!t.asleep;
     t.asleep = false;
@@ -3129,6 +3172,7 @@ export class Battle {
   private emit(e: BattleEvent): void {
     this.eventLog.push(e);
     this.pending.push(e);
+    this.contrib.onEvent(e, this.tanks);
   }
 
   /** 前回呼び出し以降の新しいイベント（描画・演出用） */
