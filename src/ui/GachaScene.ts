@@ -245,10 +245,11 @@ export class GachaScene extends Phaser.Scene {
     const stats: [string, string][] = [
       ['HP', `${t.maxHp}`],
       ['攻撃', `${atkValue(t.firepower)}`],
+      ['防御', `${t.defense ?? 0}`],
       ['移動', `${t.moveRange}`],
       ['素早さ', `${speedOf(t)}`],
     ];
-    const sw = (cw - 24) / 4;
+    const sw = (cw - 24) / stats.length;
     stats.forEach(([k, v], n) => {
       const bx = x0 + 12 + n * sw;
       const bg = this.add.graphics();

@@ -4,7 +4,7 @@
  * 数値はすべて「Lv1 の幅 × 装備レベルの倍率 × 強化の倍率」。レアリティは保存せず、強さの点数（値×係数の合計）から決める。
  * 戦闘には3部位の効果を足し算でまとめ、上限をかけてから PilotMods にして渡す（UnitSetup.gearMods）。
  */
-import { GEAR_BASE, GEAR_CAP, GEAR_KEY, GEAR_LV_MULT, GEAR_MAIN, isUniqueKey, GEAR_MAX_LV, GEAR_OPT, GEAR_OPT_COUNT, GEAR_RARITY_MIN, GEAR_SELL, GEAR_SLOT_INDEX, mainCoef, optCoef } from '../data/gear';
+import { GEAR_BASE, GEAR_CAP, GEAR_DEF_POINTS, GEAR_KEY, GEAR_LV_MULT, GEAR_MAIN, isUniqueKey, GEAR_MAX_LV, GEAR_OPT, GEAR_OPT_COUNT, GEAR_RARITY_MIN, GEAR_SELL, GEAR_SLOT_INDEX, mainCoef, optCoef } from '../data/gear';
 import type { GearKey, GearOptKey } from '../data/gear';
 import { Rng } from '../core/rng';
 import { GEAR_ENHANCE } from '../data/materials';
@@ -131,6 +131,7 @@ export function effectAmount(k: GearKey, v: number): string {
     return `${d.sign}${Math.abs(pct) < 10 ? String(Math.round(pct * 10) / 10) : Math.round(pct)}%`;
   }
   if (d.unit === 'int') return `${d.sign}${Math.round(v)}`;
+  if (d.unit === 'def') return `${d.sign}${Math.round(v * GEAR_DEF_POINTS)}`;
   if (d.unit === 'turn') return `${d.sign === '-' ? '−' : '+'}${Math.round(v)}手番`;
   return `${d.sign}${v.toFixed(2)}`;
 }
@@ -250,7 +251,8 @@ export function bonusesToMods(b: GearBonuses): PilotMods {
   if (b.hp) m.hpMult = 1 + Math.min(C.hp, b.hp);
   if (b.atk) m.firepowerMult = 1 + Math.min(C.atk, b.atk);
   const def = Math.min(C.def, b.def ?? 0);
-  if (def) m.armorMult = 1 - def;
+  // 防御力は数値で足す（DECISIONS 386）
+  if (def) m.defenseAdd = Math.round(def * GEAR_DEF_POINTS);
   if (b.spd) m.delayMult = 1 / (1 + Math.min(C.spd, b.spd));
   if (b.move) m.moveRangeMult = 1 + Math.min(C.move, b.move);
   if (b.guide) m.guideMult = 1 + Math.min(C.guide, b.guide);

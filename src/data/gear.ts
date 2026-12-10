@@ -17,10 +17,10 @@ export type GearKey =
   | 'u_duration' | 'u_cleanse' | 'u_killCd' | 'u_headCd' | 'u_headStreak';
 
 /** 効果の表示（量の書き方） */
-export const GEAR_KEY: Record<GearKey, { label: string; unit: '%' | 'abs' | 'int' | 'turn'; sign: '+' | '-'; cls?: string; note?: string }> = {
+export const GEAR_KEY: Record<GearKey, { label: string; unit: '%' | 'abs' | 'int' | 'turn' | 'def'; sign: '+' | '-'; cls?: string; note?: string }> = {
   hp: { label: '最大HP', unit: '%', sign: '+' },
   atk: { label: '攻撃力', unit: '%', sign: '+' },
-  def: { label: '防御力', unit: '%', sign: '+', note: '受けるダメージを減らす' },
+  def: { label: '防御力', unit: 'def', sign: '+', note: '受けるダメージを減らす（防御力 500 で半分）' },
   spd: { label: '素早さ', unit: '%', sign: '+' },
   move: { label: '移動エネルギー', unit: '%', sign: '+' },
   guide: { label: '予測の矢印の長さ', unit: '%', sign: '+' },
@@ -168,6 +168,9 @@ export const GEAR_RARITY_MIN = { SR: 32, SSR: 38 } as const;
 /** 装備レベル（1〜5）ごとの数値の倍率：基礎性能・主効果・オプションのすべてに掛ける */
 export const GEAR_LV_MULT = [1, 1.15, 1.3, 1.45, 1.6] as const;
 export const GEAR_MAX_LV = GEAR_LV_MULT.length;
+
+/** 装備の防御力：内部の値（0.03 など）× これ ＝ 防御力の数値（+15 など）。DECISIONS 386 */
+export const GEAR_DEF_POINTS = 500;
 
 /** 部位の基礎性能（Lv1。Lv の倍率と強化の倍率を掛ける）：武器は攻撃力、防具は防御力、装飾品はなし */
 export const GEAR_BASE: Record<GearSlot, { key: GearKey; value: number } | null> = {

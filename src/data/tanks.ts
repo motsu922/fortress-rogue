@@ -1,4 +1,5 @@
 import type { WeaponId } from './weapons';
+import { defenseFromMult, defenseMult } from './balance';
 
 export type ChassisId = 'storm' | 'vulcan' | 'phantom' | 'guardian' | 'medic' | 'commander' | 'striker';
 export type TankId =
@@ -242,7 +243,10 @@ export interface TankDef {
   description: string;
   maxHp: number;
   firepower: number; // 与ダメージ倍率
-  armor: number; // 被ダメージ倍率（1未満で軽減）
+  /** 被ダメージ倍率（1未満で軽減）。英雄は防御力から計算する（defenseMult。DECISIONS 386） */
+  armor: number;
+  /** 防御力（DECISIONS 386）：受けるダメージ ×500÷(500+防御力)。500 で半分 */
+  defense?: number;
   craterMult: number; // 破壊力半径倍率
   moveRange: number; // 1行動あたりの移動可能距離(px)
   moveSpeed: number; // px/s
@@ -642,10 +646,11 @@ const HEROES: TankDef[] = [
     epithet: '銀鎧の騎士',
     nameEn: 'ALT',
     role: '突撃・崩し',
-    description: '鎧と盾の騎士。味方の前に立ち、近くの仲間への攻撃を肩代わりする。特攻で敵陣に切り込み、盾ごとの体当たりで敵を突き飛ばす。受けるダメージは常に半分。',
-    maxHp: 1300,
+    description: '鎧と盾の騎士。味方の前に立ち、近くの仲間への攻撃を肩代わりする。特攻で敵陣に切り込み、盾ごとの体当たりで敵を突き飛ばす。鎧が厚く、防御力が高い。',
+    maxHp: 1860,
     firepower: 1,
-    armor: 0.5,
+    defense: 200,
+    armor: 1, // 防御力から計算し直す（TANKS の最後）
     craterMult: 1,
     moveRange: 130,
     moveSpeed: 52,
@@ -653,7 +658,7 @@ const HEROES: TankDef[] = [
     delayMult: 1,
     initiative: 25,
     weapons: ['leap', 'knock_strike'],
-    trait: { name: '守護騎士', text: '受けるダメージが常に半分・近くの仲間への攻撃を肩代わり' },
+    trait: { name: '守護騎士', text: '防御力が高い・近くの仲間への攻撃を肩代わり' },
     stamina: 100,
     barrelStyle: 'sword',
     palette: { dark: '#4a1218', mid: '#8a2028', light: '#c43a3a', hi: '#ffb0a0', accent: '#f0c040', neon: 0xe05a4a },
@@ -678,7 +683,8 @@ const HEROES: TankDef[] = [
     description: '森の射手。放物線を描く矢で障害物の向こうを狙う。頭を射抜けば一撃で倒す。拡散矢は何本も当たり、大きなボスに特に効く。身軽。',
     maxHp: 1100,
     firepower: 0.98,
-    armor: 1,
+    defense: 40,
+    armor: 1, // 防御力から計算し直す（TANKS の最後）
     craterMult: 1,
     moveRange: 150,
     moveSpeed: 56,
@@ -714,7 +720,8 @@ const HEROES: TankDef[] = [
     description: '炎と星の魔法使い。魔法の弾は敵を追いかけて曲がるので当てやすい。敵の頭上へ放った隕石は、その敵めがけて一直線に落ちる。足は遅い。',
     maxHp: 1100,
     firepower: 1.15,
-    armor: 1,
+    defense: 25,
+    armor: 1, // 防御力から計算し直す（TANKS の最後）
     craterMult: 1.45,
     moveRange: 60,
     moveSpeed: 34,
@@ -747,7 +754,8 @@ const HEROES: TankDef[] = [
     description: '仲間を活かす錬金術師。薬瓶を当てた敵には「弱点の印」が付き、仲間の次の一撃が1.3倍に。強化薬は仲間の攻撃を高め、次の手番も早める。浮島で足場や壁を作る。',
     maxHp: 1150,
     firepower: 1.08,
-    armor: 1,
+    defense: 75,
+    armor: 1, // 防御力から計算し直す（TANKS の最後）
     craterMult: 1.25,
     moveRange: 100,
     moveSpeed: 40,
@@ -779,7 +787,8 @@ const HEROES: TankDef[] = [
     description: '長銃の名手。銃弾は相手に向かってほぼ真っ直ぐ飛び、風の影響を受けない。頭を撃ち抜けば一撃で倒す。見晴らしの良い場所で強い。',
     maxHp: 1000,
     firepower: 1.15,
-    armor: 1,
+    defense: 50,
+    armor: 1, // 防御力から計算し直す（TANKS の最後）
     craterMult: 0.9,
     moveRange: 120,
     moveSpeed: 46,
@@ -811,7 +820,8 @@ const HEROES: TankDef[] = [
     description: '影に紛れる盗賊。打たれ弱いが身軽で、跳ぶのに移動力を使わず、跳び掛かりが当たると移動力が戻るので「跳び掛かって離れる」が得意。スロウの罠で敵の動きを遅くし、隠れ身で身を隠す。背中から跳び掛かると2倍。',
     maxHp: 820,
     firepower: 1.1,
-    armor: 1,
+    defense: 25,
+    armor: 1, // 防御力から計算し直す（TANKS の最後）
     craterMult: 0.9,
     moveRange: 230,
     moveSpeed: 84,
@@ -850,7 +860,8 @@ const HEROES: TankDef[] = [
     description: '祈りを捧げる聖職者。仲間を癒し、聖なる光で広い範囲を焼く。',
     maxHp: 950,
     firepower: 1,
-    armor: 1,
+    defense: 40,
+    armor: 1, // 防御力から計算し直す（TANKS の最後）
     craterMult: 0.9,
     moveRange: 150,
     moveSpeed: 56,
@@ -881,7 +892,8 @@ const HEROES: TankDef[] = [
     description: '角飾りの召喚士。契約した幻竜の群れを呼び出して空から焼き払う。契約の加護で少しずつ傷が癒える。',
     maxHp: 980,
     firepower: 1.05,
-    armor: 1,
+    defense: 40,
+    armor: 1, // 防御力から計算し直す（TANKS の最後）
     craterMult: 1,
     moveRange: 110,
     moveSpeed: 44,
@@ -919,23 +931,23 @@ const LIMITED: TankDef[] = [
   // 限定キャラ：職業ごとに SR 2体・SSR 2体（docs/CHARACTER_PLAN.md）。name は個人名、epithet は二つ名
   // ── 騎士 ──
   limited('guardian', { id: 'crimson_sword', rarity: 'SR', name: 'カイエン', epithet: '紅蓮の剣士', nameEn: 'KAIEN', role: '近接・突撃',
-    description: '熱血の突撃隊長。考えるより先に剣が出る。炎の剣で跳び込み、斬った敵を炎上させ、駆け抜けた地面を燃やす。受けるダメージは常に半分。',
-    maxHp: 1250, firepower: 1.1, moveRange: 130, weapons: ['leap', 'crimson_slash', 'flame_wave'], weaponNames: { crimson_slash: '紅蓮の剣閃', leap: '紅蓮突撃', flame_wave: '紅蓮の薙ぎ払い' },
-    trait: { name: '烈火の突撃', text: '受けるダメージが常に半分・特攻が当たった敵を2ターン炎上させ、手番の始めにダメージ' }, burnOnLeap: { turns: 2, damage: 60 } }),
+    description: '熱血の突撃隊長。考えるより先に剣が出る。炎の剣で跳び込み、斬った敵を炎上させ、駆け抜けた地面を燃やす。',
+    maxHp: 1790, firepower: 1.1, moveRange: 130, weapons: ['leap', 'crimson_slash', 'flame_wave'], weaponNames: { crimson_slash: '紅蓮の剣閃', leap: '紅蓮突撃', flame_wave: '紅蓮の薙ぎ払い' },
+    trait: { name: '烈火の突撃', text: '特攻が当たった敵を2ターン炎上させ、手番の始めにダメージ' }, burnOnLeap: { turns: 2, damage: 60 } }),
   limited('guardian', { id: 'dragonblood', rarity: 'SR', name: 'ガルド', epithet: '竜血の戦士', nameEn: 'GARD', role: '近接・破壊',
     description: '竜の血を浴びた無口な大男。殴られるほど竜の血が騒ぎ、溜めた怒りを次の一撃に乗せて叩きつける。',
     trait: { name: '逆鱗', text: '受けたダメージの50%を溜め（最大HPの50%まで）、次に当てた攻撃に上乗せ・逆鱗解放で、溜めたぶんを周りへの衝撃波にして放てる' },
     wrath: { rate: 0.5, cap: 0.5 },
-    maxHp: 1450, firepower: 1.08, weapons: ['dragon_leap', 'wrath_burst', 'bulwark'], weaponNames: { wrath_burst: '逆鱗解放', dragon_leap: '竜爪の大地割り', bulwark: '竜鱗の壁' } }),
+    maxHp: 2070, firepower: 1.08, weapons: ['dragon_leap', 'wrath_burst', 'bulwark'], weaponNames: { wrath_burst: '逆鱗解放', dragon_leap: '竜爪の大地割り', bulwark: '竜鱗の壁' } }),
   limited('guardian', { id: 'abyss_knight', rarity: 'SSR', name: 'ヴァルゼス', epithet: '深淵の黒騎士', nameEn: 'VALZES', role: '近接・召喚',
     description: '魔剣に魂を喰われかけた堕ちた騎士。勝利だけを渇望する。斬った敵の魂に刻印を刻み、倒れた敵を影の兵として従える。',
-    maxHp: 1400, firepower: 1.12, weapons: ['leap', 'soul_chain', 'abyss_call'], signature: 'abyss_call', weaponNames: { soul_chain: '魂の鎖', leap: '魔剣突撃' },
-    trait: { name: '魂喰らい', text: '受けるダメージが常に半分・特攻・魂の鎖が当たった敵に「魂の刻印」（自分の手番2回）・刻印のある敵が倒れると、その場に影の兵が立ち上がる（元の最大HPの30%・元の敵の通常攻撃を自分の手番2回撃つ・2体まで。ボスと、落ちて倒れた敵はならない）' },
+    maxHp: 2000, firepower: 1.12, weapons: ['leap', 'soul_chain', 'abyss_call'], signature: 'abyss_call', weaponNames: { soul_chain: '魂の鎖', leap: '魔剣突撃' },
+    trait: { name: '魂喰らい', text: '特攻・魂の鎖が当たった敵に「魂の刻印」（自分の手番2回）・刻印のある敵が倒れると、その場に影の兵が立ち上がる（元の最大HPの30%・元の敵の通常攻撃を自分の手番2回撃つ・2体まで。ボスと、落ちて倒れた敵はならない）' },
     soulReap: { turns: 2, hpRate: 0.3, life: 2, max: 2 } }),
   limited('guardian', { id: 'seraph_knight', rarity: 'SSR', name: 'セラフィナ', epithet: '天翼の聖騎士', nameEn: 'SERAPHINA', role: '近接・守護',
     description: '天から降りた守り手。仲間の盾になることを誇りにする。跳び込んだ道の仲間に守りの羽を授け、危ない仲間のそばへ舞い降り、遠くの仲間まで肩代わりする。',
-    maxHp: 1320, firepower: 1.6, delayMult: 1.0, weapons: ['seraph_leap', 'wing_rescue', 'sanctuary'], jumpMult: 1.2, intercept: 200, interceptHeal: 0.15,
-    trait: { name: '守護天使', text: '受けるダメージが常に半分・肩代わりの範囲が2倍・肩代わりで受けたダメージの15%を回復' },
+    maxHp: 1890, firepower: 1.6, delayMult: 1.0, weapons: ['seraph_leap', 'wing_rescue', 'sanctuary'], jumpMult: 1.2, intercept: 200, interceptHeal: 0.15,
+    trait: { name: '守護天使', text: '肩代わりの範囲が2倍・肩代わりで受けたダメージの15%を回復' },
     weaponNames: { wing_rescue: '天翼の救援', seraph_leap: '天翔の加護', sanctuary: '天翼の聖域' } }),
   // ── 弓使い ──
   limited('storm', { id: 'elf_archer', rarity: 'SR', name: 'リーフェ', epithet: '森の射手', nameEn: 'LIEFE', role: '精密射撃',
@@ -1074,8 +1086,8 @@ const LIMITED: TankDef[] = [
   // ── ガチャのハズレ枠（R）：弱いが使い方で化ける。限定ではない（R の枠に混ざる） ──
   filler('guardian', { id: 'rookie_guard', rarity: 'R', name: 'トト', epithet: '見習い兵', nameEn: 'TOTO', role: '捨て身',
     description: '村の自警団の新入り。勇気だけは人一倍。打たれ弱いが、倒れるとその場で大爆発する。',
-    maxHp: 1000, armor: 1, firepower: 1.1, weapons: ['leap'], selfDestruct: { damage: 900, blastRadius: 70, craterRadius: 32, craterShape: 'circle', rockPower: 0.8 },
-    trait: { name: '捨て身の覚悟', text: '倒れると、その場で全キャラ最大の大爆発・ダメージ900、半径70・被ダメ半分は無し' },
+    maxHp: 1000, defense: 0, firepower: 1.1, weapons: ['leap'], selfDestruct: { damage: 900, blastRadius: 70, craterRadius: 32, craterShape: 'circle', rockPower: 0.8 },
+    trait: { name: '捨て身の覚悟', text: '倒れると、その場で全キャラ最大の大爆発・ダメージ900、半径70・騎士だが防御力は0' },
     weaponNames: { leap: '捨て身の突撃' } }),
   filler('phantom_mirage', { id: 'gambler', rarity: 'R', name: 'ラッキ', epithet: '賭博師', nameEn: 'LUCKY', role: '博打',
     description: '全財産を賭けるのが生きがい。たいてい負ける。運命のサイコロは、6の目なら大物も落とす。',
@@ -1473,6 +1485,11 @@ export const TANKS: Record<TankId, TankDef> = {
   ),
   ...Object.fromEntries(MONSTERS.map((m) => [m.id, m])),
 } as Record<TankId, TankDef>;
+// 防御力（DECISIONS 386）：防御力のあるものは被ダメージ倍率をそこから計算し、倍率で決めてあるもの（魔物・旧職業）は同じ硬さの防御力を持たせる
+for (const id of Object.keys(TANKS) as TankId[]) {
+  const d = TANKS[id];
+  TANKS[id] = d.defense !== undefined ? { ...d, armor: defenseMult(d.defense) } : { ...d, defense: defenseFromMult(d.armor) };
+}
 // 廃止した職業（2026-11-29：召喚士。冥府の召喚士も同じ職業なので一緒に外す）。戦闘データ・絵は残す
 for (const id of ['commander'] as TankId[]) TANKS[id] = { ...TANKS[id], retired: true };
 // 抹消したキャラ（2026-12-02：イラストが古いタッチのもの）。召喚・編成には出ない。持っていた分は同じ職業の基本キャラへ。戦闘データ・絵は残す

@@ -32,3 +32,13 @@ export function rangeBonusFor(dist: number): number {
   const k = Math.max(0, Math.min(1, (dist - RANGE_BONUS.NEAR) / (RANGE_BONUS.FAR - RANGE_BONUS.NEAR)));
   return Math.round((1 + (RANGE_BONUS.MAX - 1) * k) * 100) / 100;
 }
+
+/** 防御力（DECISIONS 386）：受けるダメージ ×DEF_K÷(DEF_K+防御力)。防御力 500 で半分 */
+export const DEF_K = 500;
+export function defenseMult(defense: number): number {
+  return DEF_K / (DEF_K + Math.max(-DEF_K / 2, defense));
+}
+/** 被ダメージ倍率 → 同じ硬さの防御力（魔物など、倍率で決めてあるものを防御力で表す） */
+export function defenseFromMult(mult: number): number {
+  return Math.round(DEF_K / Math.max(0.05, mult) - DEF_K);
+}

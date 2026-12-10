@@ -18,8 +18,11 @@ describe('gear slots', () => {
   it('defense and speed main effects reach the battle stats', () => {
     const plate: GearItem = { uid: 'p', id: 'a_plate', lv: 1, q: 1, opts: [] };
     const dagger: GearItem = { uid: 'd', id: 'w_dagger', lv: 1, q: 1, opts: [] };
-    // 防具は基礎性能の防御力 3% ＋ 主効果の防御力 9%（足し算）
-    expect(gearMods(plate).armorMult).toBeCloseTo(1 - 0.12);
+    // 防具は基礎性能の防御力 ＋ 主効果の防御力（足し算）。数値で足す：0.12 → +60（DECISIONS 386）
+    expect(gearMods(plate).defenseAdd).toBe(60);
+    const pd = effectiveTankDef('storm', undefined, 0, 0, gearMods(plate));
+    expect(pd.defense).toBe(TANKS.storm.defense! + 60);
+    expect(pd.armor).toBeCloseTo(500 / (500 + TANKS.storm.defense! + 60));
     // 武器は基礎性能の攻撃力 3%
     expect(gearMods(dagger).firepowerMult).toBeCloseTo(1.03);
     expect(gearMods(dagger).delayMult).toBeCloseTo(1 / 1.09);

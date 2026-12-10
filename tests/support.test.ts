@@ -175,7 +175,8 @@ describe('status effects', () => {
       enemy.nextTime = i;
       startTurn(b);
     }
-    expect(enemy.hp).toBe(hp0 - 210);
+    // 毒も防御力で減る（DECISIONS 386）
+    expect(enemy.hp).toBe(hp0 - 3 * Math.round(70 * Math.min(1, b.defOf(enemy).armor)));
     expect(enemy.poison).toBeUndefined();
     enemy.hp = 30;
     enemy.poison = { turns: 2, damage: 70, sourceId: 0 };

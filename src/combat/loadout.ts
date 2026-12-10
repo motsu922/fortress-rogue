@@ -1,5 +1,6 @@
 import { PILOTS } from '../data/pilots';
 import { MOVE_RANGE_SCALE } from '../data/turns';
+import { defenseMult } from '../data/balance';
 import type { PilotId, PilotMods } from '../data/pilots';
 import { TANKS } from '../data/tanks';
 import type { TankDef, TankId } from '../data/tanks';
@@ -38,7 +39,9 @@ export function effectiveTankDef(tankId: TankId, pilotId?: PilotId, tankLimitBre
     // 銃士は職業シナジーで素早さがさらに上がる（手番の間が短くなる）
     delayMult: base.delayMult * (m.delayMult ?? 1) * (isGunner(base) ? 1 - (m.gunDelayCut ?? 0) : 1),
     moveRange: Math.round(base.moveRange * (m.moveRangeMult ?? 1) * MOVE_RANGE_SCALE),
-    armor: base.armor * (m.armorMult ?? 1),
+    // 防御力（DECISIONS 386）：素の防御力＋装備の防御力から被ダメージ倍率を出す
+    defense: (base.defense ?? 0) + Math.round(m.defenseAdd ?? 0),
+    armor: (base.defense !== undefined ? defenseMult(base.defense + (m.defenseAdd ?? 0)) : base.armor) * (m.armorMult ?? 1),
     craterMult: base.craterMult * (m.craterMult ?? 1),
     windScale: (base.windScale ?? 1) * (m.windScale ?? 1),
     weakPointBonus: (base.weakPointBonus ?? 0) + (m.weakPointBonus ?? 0) + (base.headshotKill ? (m.archerHeadAdd ?? 0) : 0),

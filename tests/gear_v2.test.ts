@@ -70,7 +70,7 @@ describe('装備の個体（レベル・オプション・強さの点数）', (
   it('3部位は足し算でまとめ、上限をかける（攻撃力 +60%・防御力と瀕死時の軽減で −60%）', () => {
     const m = bonusesToMods({ atk: 0.8, def: 0.3, lowDef: 0.4, healRecv: 0.9, blast: 0.7 });
     expect(m.firepowerMult).toBeCloseTo(1 + GEAR_CAP.atk);
-    expect(m.armorMult).toBeCloseTo(0.7);
+    expect(m.defenseAdd).toBe(150); // 防御力 0.3 → +150（DECISIONS 386）
     expect(m.fx!.lowDef).toBeCloseTo(0.3); // 合わせて 0.6 まで
     expect(m.fx!.healRecv).toBeCloseTo(GEAR_CAP.healRecv);
     expect(m.fx!.blast).toBeCloseTo(GEAR_CAP.blast);

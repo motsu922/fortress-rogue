@@ -88,7 +88,8 @@ describe('traits', () => {
     const wh = WEAPONS.normal.warhead;
     const blastV = v.hitFor(ownV, tV, tV.x + v.defOf(tV).hitbox.w / 2 + 14, tV.y - 2, undefined, wh)!;
     const blastS = s.hitFor(ownS, tS, tS.x + s.defOf(tS).hitbox.w / 2 + 14, tS.y - 2, undefined, wh)!;
-    expect(blastV.damage).toBeLessThanOrEqual(Math.round(blastS.damage * (TANKS.vulcan.blastTakenMult ?? 1)) + 1);
+    // 防御力の差（DECISIONS 386）を除いて比べる
+    expect(blastV.damage).toBeLessThanOrEqual(Math.round(blastS.damage * (TANKS.vulcan.blastTakenMult ?? 1) * (v.defOf(tV).armor / s.defOf(tS).armor)) + 1);
     const directV = v.hitFor(ownV, tV, tV.x + 2, tV.y - 3, tV.id, wh)!;
     expect(directV.damage).toBe(Math.round(wh.damage * v.firepowerOf(ownV) * v.defOf(tV).armor));
   });

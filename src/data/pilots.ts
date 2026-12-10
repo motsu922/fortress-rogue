@@ -40,6 +40,8 @@ export interface PilotMods {
   healHaste?: number;
   /** 受けるダメージの倍率（装備品の防御力。DECISIONS 258） */
   armorMult?: number;
+  /** 防御力に足す量（装備品の防御力。DECISIONS 386） */
+  defenseAdd?: number;
   /** 【弓使い】ヘッドショット時の威力（頭の倍率に足す。headshotKill のキャラだけ。DECISIONS 308） */
   archerHeadAdd?: number;
   /** 条件付き・追加の仕組みの効果（DECISIONS 308。戦闘本体が読む） */

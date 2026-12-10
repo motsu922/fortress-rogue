@@ -4,7 +4,8 @@ import { DEFAULT_HIT } from '../src/data/hit';
 import { TANKS } from '../src/data/tanks';
 import { WEAPONS } from '../src/data/weapons';
 
-const target = { id: 1, x: 100, y: 200, facing: 1 as const, def: TANKS.storm };
+// 命中の分類だけを見るので、防御力（DECISIONS 386）は 0 にしておく
+const target = { id: 1, x: 100, y: 200, facing: 1 as const, def: { ...TANKS.storm, defense: 0, armor: 1 } };
 const wh = WEAPONS.normal.warhead;
 const HW = TANKS.storm.hitbox.w / 2; // ヒットボックスの半幅
 

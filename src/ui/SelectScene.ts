@@ -606,6 +606,7 @@ export class SelectScene extends Phaser.Scene {
     const stats: [string, string, boolean][] = [
       ['HP', `${eff.maxHp}`, eff.maxHp > tank.maxHp],
       ['攻撃力', `${atkValue(eff.firepower)}`, eff.firepower > tank.firepower + 1e-9],
+      ['防御力', `${eff.defense ?? 0}`, (eff.defense ?? 0) > (tank.defense ?? 0)],
       ['移動力', `${eff.moveRange}`, eff.moveRange > tank.moveRange],
       ['素早さ', `${speedOf(eff)}`, speedOf(eff) > speedOf(tank)],
       ['破壊力', fmt(eff.craterMult), eff.craterMult > tank.craterMult + 1e-9],

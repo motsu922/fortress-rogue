@@ -63,18 +63,20 @@ describe('騎士（特攻と突き飛ばし）', () => {
     expect(ids as string[]).not.toContain('ninja');
   });
 
-  it('受けるダメージは常に半分（armor 0.5、毒も半分）', () => {
-    expect(TANKS.guardian.armor).toBe(0.5);
+  it('半減は廃止。騎士は防御力 200 で受けるダメージ ×500/700・HP は多め（DECISIONS 386）', () => {
+    expect(TANKS.guardian.defense).toBe(200);
+    expect(TANKS.guardian.armor).toBeCloseTo(500 / 700);
+    expect(TANKS.guardian.maxHp).toBe(1860);
     const b = new Battle(setup('guardian'));
     const sw = b.tanks[0];
     const orc = b.tanks[1];
     const wh = WEAPONS.normal.warhead;
     const toSword = b.hitFor(orc, sw, sw.x, sw.y - 10, sw.id, wh)!;
-    // 同じ条件で騎士以外の普通の体（armor 1）なら倍
-    const plain = { ...b.defOf(sw), armor: 1 };
+    // 同じ条件で防御力 0 の体と比べる
+    const plain = { ...b.defOf(sw), defense: 0, armor: 1 };
     (b as unknown as { defs: unknown[] }).defs[0] = plain;
     const toPlain = b.hitFor(orc, sw, sw.x, sw.y - 10, sw.id, wh)!;
-    expect(toSword.damage).toBe(Math.round(toPlain.damage * 0.5));
+    expect(toSword.damage).toBe(Math.round(toPlain.damage * (500 / 700)));
   });
 
   it('盾を構えるわざは無い。2つ目は突き飛ばし：近くの敵を斬って後ろへ突き飛ばす（DECISIONS 378）', () => {
