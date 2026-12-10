@@ -4,7 +4,7 @@ import { newSave, sanitizeSave } from '../src/meta/collection';
 import { pull, setPickup } from '../src/meta/gacha';
 
 /** 選んだキャラが、同じレアリティの結果のうちどれだけを占めるか */
-function share(id: 'anemone' | 'marionetta' | 'rookie_guard', rarity: string): number {
+function share(id: 'anemone' | 'marionetta' | 'gambler', rarity: string): number {
   const s = newSave();
   s.gems = 1e9;
   setPickup(s, id);
@@ -20,8 +20,8 @@ function share(id: 'anemone' | 'marionetta' | 'rookie_guard', rarity: string): n
 
 describe('自分で選ぶピックアップ（DECISIONS 329）', () => {
   it('選んだキャラは、同じレアリティの約半分（R・SR・SSR）', () => {
-    expect(share('rookie_guard', 'R')).toBeGreaterThan(0.45);
-    expect(share('rookie_guard', 'R')).toBeLessThan(0.6);
+    expect(share('gambler', 'R')).toBeGreaterThan(0.45);
+    expect(share('gambler', 'R')).toBeLessThan(0.6);
     // SR・SSR は3体ずつしかいないので、選んだ分＋通常枠の1/3（DECISIONS 359）
     expect(share('anemone', 'SR')).toBeGreaterThan(0.55);
     expect(share('anemone', 'SR')).toBeLessThan(0.8);

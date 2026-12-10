@@ -213,14 +213,14 @@ describe('連鎖（味方の弾が体を通り抜けると、その味方の効�
     expect(p.warhead.vuln).toBeCloseTo(0.3);
   });
 
-  it('SSR は能力が上乗せされる（HP ×1.22・攻撃力 ×1.18）・SR は少し（×1.06・×1.05）・R はなし', async () => {
+  it('SSR は能力が上乗せされる（HP ×1.18・攻撃力 ×1.16）・SR は少し（×1.09・×1.09。DECISIONS 360）・R はなし', async () => {
     const { effectiveTankDef } = await import('../src/combat/loadout');
     const ssr = effectiveTankDef('moon_huntress');
-    expect(ssr.maxHp).toBe(Math.round(TANKS.moon_huntress.maxHp * 1.22));
-    expect(ssr.firepower).toBeCloseTo(TANKS.moon_huntress.firepower * 1.18);
+    expect(ssr.maxHp).toBe(Math.round(TANKS.moon_huntress.maxHp * 1.18));
+    expect(ssr.firepower).toBeCloseTo(TANKS.moon_huntress.firepower * 1.16);
     const sr = effectiveTankDef('elf_archer');
-    expect(sr.maxHp).toBe(Math.round(TANKS.elf_archer.maxHp * 1.06));
-    expect(sr.firepower).toBeCloseTo(TANKS.elf_archer.firepower * 1.05);
+    expect(sr.maxHp).toBe(Math.round(TANKS.elf_archer.maxHp * 1.09));
+    expect(sr.firepower).toBeCloseTo(TANKS.elf_archer.firepower * 1.09);
     expect(effectiveTankDef('storm').maxHp).toBe(TANKS.storm.maxHp);
   });
 });

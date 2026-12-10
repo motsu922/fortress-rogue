@@ -933,7 +933,7 @@ const LIMITED: TankDef[] = [
     firepower: 1.1, weapons: ['normal', 'shadow_step', 'root_arrow'], weaponNames: { normal: '影矢', shadow_step: '影渡りの矢', root_arrow: '影縫いの矢' } }),
   limited('storm', { id: 'storm_dragoon', rarity: 'SSR', name: 'ジーク', epithet: '蒼雷の竜騎士', nameEn: 'SIEG', role: '投げ槍・雷',
     description: '雷竜と心を通わせた若き竜騎士。真っ直ぐで負けず嫌い。雷をまとった槍を投げ、高く跳んで着地の衝撃で敵を打つ。',
-    maxHp: 1150, firepower: 1.1, weapons: ['normal', 'storm_cloud', 'thunder_spear'], jumpMult: 1.5, landShock: { radius: 44, damage: 80 },
+    maxHp: 1100, firepower: 0.98, weapons: ['normal', 'storm_cloud', 'thunder_spear'], jumpMult: 1.5, landShock: { radius: 44, damage: 80 },
     trait: { name: '竜騎の跳躍', text: 'ボス以外は頭に当てると一撃必殺・跳ぶ高さ1.5倍・跳んで着地すると周りの敵に衝撃ダメージ' },
     weaponNames: { normal: '投げ槍', storm_cloud: '蒼雷の雲', thunder_spear: '雷槍' } }),
   // ── 魔法使い ──
@@ -964,7 +964,7 @@ const LIMITED: TankDef[] = [
     weaponNames: { normal: '薬瓶', poison: '毒煙の瓶', terrain: '大爆薬' } }),
   limited('vulcan_titan', { id: 'anemone', rarity: 'SR', name: 'アネモネ', epithet: 'からくり人形使い', nameEn: 'ANEMONE', role: '設置・使い魔',
     description: '糸の指輪で木の人形を操る少女。自分では戦わず、からくりの使い魔を戦場に置いて戦わせる。危なくなったら糸の盾で身を守る。',
-    maxHp: 1350, firepower: 1.12, weapons: ['puppet_turret', 'puppet_guard'], signature: 'puppet_turret',
+    maxHp: 1150, firepower: 1.08, weapons: ['puppet_turret', 'puppet_guard'], signature: 'puppet_turret',
     trait: { name: '人形使い', text: '攻撃は使い魔だけ・使い魔は置いた手番から誰の手番でも手番の終わりに撃ち、敵の攻撃を引きつける' } }),
   // ── 銃士 ──
   limited('phantom_mirage', { id: 'iron_gunner', rarity: 'SR', name: 'グレイヴ', epithet: '黒鉄の銃士', nameEn: 'GRAVE', role: '貫通・狙撃',
@@ -994,7 +994,7 @@ const LIMITED: TankDef[] = [
     maxHp: 1200, firepower: 1.5, weapons: ['normal', 'sakura_bless', 'sakura_field'], weaponNames: { normal: '桜弾', sakura_bless: '桜吹雪の祝福', sakura_field: '桜の結界' } }),
   limited('medic', { id: 'twilight_priest', rarity: 'SR', name: 'エルド', epithet: '黄昏の司祭', nameEn: 'ELD', role: '回復・鼓舞',
     description: '老いた司祭。傷の深い者ほど手厚く癒やす。',
-    weapons: ['life_drain', 'repair', 'rally'], lowHpHealMult: 1.15, delayMult: 1.0, buffTweak: { attack: 1.2, haste: 20 },
+    maxHp: 1045, weapons: ['life_drain', 'repair', 'rally'], lowHpHealMult: 1.15, delayMult: 1.0, buffTweak: { attack: 1.2, haste: 20 },
     trait: { name: '黄昏の祈り', text: 'HPが半分以下の仲間を回復すると、回復量が1.15倍・祈りの鐘は攻撃 1.2倍・手番を早める量は控えめ' },
     weaponNames: { life_drain: '黄昏の吸命', repair: '黄昏の癒し', rally: '祈りの鐘' } }),
   limited('medic', { id: 'flower_fairy', rarity: 'SSR', name: 'フローラ', epithet: '花舞の妖精姫', nameEn: 'FLORA', role: '回復・眠り',
@@ -1010,7 +1010,7 @@ const LIMITED: TankDef[] = [
     weaponNames: { normal: '月の矢', moon_triple: '月光の三連矢', rail: '月影の狙撃' } }),
   limited('vulcan_titan', { id: 'powder_alchemist', rarity: 'SR', name: 'ボルカ', epithet: '火薬師', nameEn: 'VOLKA', role: '罠・破壊',
     description: '爆発こそ芸術と言い張る陽気な火薬職人。爆薬樽を仕掛け、爆風で起爆して大爆発させる。',
-    maxHp: 1300, firepower: 1.3, weapons: ['normal', 'fire_field', 'powder_keg'], weaponNames: { normal: '火薬瓶', fire_field: '火の海', powder_keg: '爆薬樽' } }),
+    maxHp: 1150, firepower: 1.08, weapons: ['normal', 'fire_field', 'powder_keg'], weaponNames: { normal: '火薬瓶', fire_field: '火の海', powder_keg: '爆薬樽' } }),
   limited('vulcan_titan', { id: 'time_alchemist', rarity: 'SSR', name: 'クロノア', epithet: '時の錬金術師', nameEn: 'CHRONOA', role: '時間操作・支援',
     description: '時の砂を調合する少女。いつも少しだけ未来を見ている。仲間の手番を早め、敵の動きを遅くする。',
     maxHp: 1150, firepower: 1.15, weapons: ['normal', 'rally', 'time_sand'], buffActionsAdd: 1,
@@ -1047,11 +1047,11 @@ const LIMITED: TankDef[] = [
     weaponNames: { normal: '光弾', repair: '癒しの祈り', revive: '復活の祈り' } }),
   limited('medic', { id: 'harmonia', rarity: 'SSR', name: 'ハルモニア', epithet: '星詠みの歌姫', nameEn: 'HARMONIA', role: '手番・支援',
     description: '星の竪琴を奏でる歌姫。歌声で仲間をもう一度舞台に立たせ、子守歌で敵を眠らせる。',
-    maxHp: 1250, firepower: 1.45, weapons: ['normal', 'encore', 'sleep_pollen'], signature: 'encore',
+    maxHp: 950, firepower: 1, weapons: ['normal', 'encore', 'sleep_pollen'], signature: 'encore',
     weaponNames: { normal: '音符の弾', sleep_pollen: '子守歌' } }),
   limited('vulcan_titan', { id: 'marionetta', rarity: 'SSR', name: 'マリオネッタ', epithet: '人形劇の女王', nameEn: 'MARIONETTA', role: '使い魔・号令',
     description: '千の糸を操る人形劇団の座長。自分では戦わず、幕が上がるときにはもう、からくり騎士が舞台に立っている。号令ひとつで、味方の使い魔すべてが勢いづく。',
-    maxHp: 1450, firepower: 1.12, weapons: ['puppet_knight', 'grand_finale'], signature: 'grand_finale', openingFamiliar: 'puppet_knight',
+    maxHp: 1150, firepower: 1.08, weapons: ['puppet_knight', 'grand_finale'], signature: 'grand_finale', openingFamiliar: 'puppet_knight',
     trait: { name: '千の糸', text: '攻撃は使い魔だけ・戦いの始めから、からくり騎士が1体前に立つ・千の糸の号令で、誰が置いたものでも味方全員の使い魔の攻撃が上がる・自分の手番2回' } }),
   // ── ガチャのハズレ枠（R）：弱いが使い方で化ける。限定ではない（R の枠に混ざる） ──
   filler('guardian', { id: 'rookie_guard', rarity: 'R', name: 'トト', epithet: '見習い兵', nameEn: 'TOTO', role: '捨て身',
@@ -1468,6 +1468,8 @@ export const SHELVED: TankId[] = [
   'dusk_mage', 'frost_witch', 'moon_witch', 'star_princess', 'smoke_alchemist', 'iron_gunner', 'cat_blades', 'shadow_assassin',
   'hood_sword', 'sakura_miko', 'flower_fairy', 'moon_huntress', 'time_alchemist', 'gold_alchemist', 'quick_gunner', 'magic_marksman',
   'cannon_princess', 'acrobat', 'saint',
+  // 初期26体の R は8体（DECISIONS 360）
+  'rookie_guard', 'apprentice_mage',
 ];
 for (const id of SHELVED) TANKS[id] = { ...TANKS[id], shelved: true };
 for (const id of Object.keys(TANKS) as TankId[]) TANKS[id] = sized(TANKS[id]);

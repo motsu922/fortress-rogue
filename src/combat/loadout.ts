@@ -18,8 +18,9 @@ export const AWAKEN_ATK = 0.03;
 /** レアリティごとの能力の上乗せ（データ駆動。SSR をはっきり強く。DECISIONS 142） */
 export const RARITY_BONUS: Record<string, { hp: number; power: number }> = {
   R: { hp: 1, power: 1 },
-  SR: { hp: 1.06, power: 1.05 },
-  SSR: { hp: 1.22, power: 1.18 },
+  // 素の値は職業の基本値にそろえ、差はこの上乗せだけ（DECISIONS 360）。入手時 SR 109・SSR 116〜118、育て切りで SR 106・SSR 110〜111（R＝100）
+  SR: { hp: 1.09, power: 1.09 },
+  SSR: { hp: 1.18, power: 1.16 },
 };
 
 export function effectiveTankDef(tankId: TankId, pilotId?: PilotId, tankLimitBreak = 0, pilotLimitBreak = 0, gearMods?: PilotMods): TankDef {
