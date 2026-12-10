@@ -936,9 +936,9 @@ const LIMITED: TankDef[] = [
   // ── 騎士 ──
   limited('guardian', { id: 'crimson_sword', rarity: 'SR', name: 'カイエン', epithet: '紅蓮の剣士', nameEn: 'KAIEN', role: '近接・突撃',
     description: '熱血の突撃隊長。考えるより先に剣が出る。傷つくほど燃え上がり、倒れそうになっても一度は踏みとどまる。',
-    maxHp: 1790, firepower: 1.05, moveRange: 130, weapons: ['leap', 'crimson_slash', 'flame_wave'], weaponNames: { crimson_slash: '紅蓮の剣閃', leap: '紅蓮突撃', flame_wave: '紅蓮の薙ぎ払い' },
-    trait: { name: '背水', text: '減ったHPが多いほど攻撃と素早さが上がる（HPが0に近いほど攻撃 最大×1.6・素早さ 最大×1.5）・1戦に1回、倒れる一撃をHP1で耐える' },
-    lastStand: { attack: 0.6, speed: 0.5 } }),
+    maxHp: 1790, firepower: 0.95, moveRange: 130, weapons: ['leap', 'crimson_slash', 'flame_wave'], weaponNames: { crimson_slash: '紅蓮の剣閃', leap: '紅蓮突撃', flame_wave: '紅蓮の薙ぎ払い' },
+    trait: { name: '背水', text: '減ったHPが多いほど攻撃と素早さが上がる（HPが0に近いほど攻撃 最大×1.3・素早さ 最大×1.3）・1戦に1回、倒れる一撃をHP1で耐える' },
+    lastStand: { attack: 0.3, speed: 0.3 } }),
   limited('guardian', { id: 'dragonblood', rarity: 'SR', name: 'ガルド', epithet: '竜血の戦士', nameEn: 'GARD', role: '近接・破壊',
     description: '竜の血を浴びた無口な大男。殴られるほど竜の血が騒ぎ、溜めた怒りを次の一撃に乗せて叩きつける。',
     trait: { name: '逆鱗', text: '受けたダメージの50%を溜め（最大HPの50%まで）、次に当てた攻撃に上乗せ・逆鱗解放で、溜めたぶんを周りへの衝撃波にして放てる' },

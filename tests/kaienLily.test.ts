@@ -31,11 +31,11 @@ describe('カイエン：背水', () => {
     const k = b.tanks[0];
     const fp = b.firepowerOf(k), sp = b.speedOf(k);
     k.hp = Math.round(k.maxHp / 2);
-    expect(b.firepowerOf(k) / fp).toBeCloseTo(1.3, 2);
+    expect(b.firepowerOf(k) / fp).toBeCloseTo(1.15, 2);
     expect(b.speedOf(k)).toBeGreaterThan(sp);
     k.hp = 1;
-    expect(b.firepowerOf(k) / fp).toBeGreaterThan(1.59);
-    expect(b.speedOf(k) / sp).toBeGreaterThan(1.45);
+    expect(b.firepowerOf(k) / fp).toBeGreaterThan(1.29);
+    expect(b.speedOf(k) / sp).toBeGreaterThan(1.25);
   });
   it('1戦に1回、倒れる一撃をHP1で耐える（2回目は倒れる・落下は耐えない）', () => {
     const b = new Battle(setup(['crimson_sword'], ['orc_warrior']));
