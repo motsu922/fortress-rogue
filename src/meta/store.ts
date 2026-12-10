@@ -26,13 +26,19 @@ if (GACHA.unlockAllHeroes && unlockAllHeroes(save) > 0) persist();
  * 保存はしない（persist で練り直し中のキャラを手持ちから外して書く）ので、付けずに開けば元どおり。
  */
 const TRIAL = typeof location !== 'undefined' ? (new URLSearchParams(location.search).get('trial') ?? '').split(',').filter((id) => TANKS[id as TankId]?.shelved) : [];
-for (const id of TRIAL) if (!save.units.some((u) => u.tank === id)) addUnit(save, id as TankId);
+/** 試遊の前の編成（保存はこちらを書く） */
+const TEAM_BEFORE_TRIAL = TRIAL.length ? save.team.map((s) => ({ ...s })) : null;
+// 試遊のキャラは編成の先頭から入れる（すぐ戦って確かめられるように）
+TRIAL.forEach((id, i) => {
+  const u = save.units.find((x) => x.tank === id) ?? addUnit(save, id as TankId);
+  if (save.team[i]) save.team[i] = { ...save.team[i], tank: u.tank, unit: u.uid };
+});
 
 export function persist(): void {
   try {
     // 試遊で加えた練り直し中のキャラは保存しない（編成に入れていたら外す）
     const units = save.units.filter((u) => !TANKS[u.tank]?.shelved);
-    const json = JSON.stringify(units.length === save.units.length ? save : { ...save, units, team: save.team.map((s) => (s.unit && !units.some((u) => u.uid === s.unit) ? { ...s, unit: undefined } : s)) });
+    const json = JSON.stringify(units.length === save.units.length ? save : { ...save, units, team: TEAM_BEFORE_TRIAL ?? save.team });
     localStorage.setItem(KEY, json);
     notifyStored(KEY, json);
   } catch {
