@@ -150,6 +150,10 @@ export interface TankState extends TankBody {
   mark?: { bonus: number; sourceId: number; team: number; uses?: number };
   /** 魂の刻印（ヴァルゼス。DECISIONS 377）：刻んだ本人の手番 turnsLeft 回のあいだ。倒れると影の兵になる */
   soulMark?: { sourceId: number; turnsLeft: number };
+  /** 星門（DECISIONS 380）：1つ目の門を開いて、2つ目を待っている門の番号 */
+  gatePending?: number;
+  /** 星門：いま出てきた門（"番号:a|b"）。その門から離れるまで入り直さない */
+  gateLock?: string;
   /** 溜め魔法の段 */
   charge?: number;
   /** 復活の祈りを使った（1戦に1回） */
@@ -307,6 +311,7 @@ export type BattleEvent =
   | { type: 'hook'; tick: number; unitId: number; x: number; y: number; ax: number; ay: number; hit: boolean }
   | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare' | 'mark' | 'haste' | 'dice' | 'charge' | 'thrown' | 'selfDestruct' | 'burn' | 'root' | 'vuln' | 'sleep' | 'wake' | 'ward' | 'decoy' | 'regen' | 'cleanse' | 'shield' | 'counter' | 'swap' | 'blink' | 'drain' | 'chill' | 'encore' | 'guardEnd' | 'cdCut' | 'streak' | 'split' | 'shieldBlock' | 'freeze' | 'nightmare' | 'statue' | 'crucify' | 'bloomUp' | 'purge' | 'purgeHit' | 'catDrop' | 'wrath' | 'prey' | 'soulMark' | 'shadowRise' | 'wrathBurst' | 'rescue'; value: number; x: number; y: number }
   /** 残る場（火の海・桜の結界・吹雪）：置いた／消えた */
+  | { type: 'gate'; tick: number; id: number; ownerId: number; state: 'opened' | 'linked' | 'gone' | 'pass'; ax: number; ay: number; bx?: number; by?: number; turns: number; unitId?: number }
   | { type: 'zone'; tick: number; id: number; ownerId: number; kind: 'fire' | 'heal' | 'frost' | 'ice' | 'miasma'; x: number; y: number; radius: number; turns: number; state: 'placed' | 'gone' | 'move' }
   /** 押すだけの固有スキルの場（月夜・雷雲・聖域）。pulse＝手番の始めに効いた（points＝雷が落ちた所） */
   | { type: 'field'; tick: number; id: number; ownerId: number; kind: 'night' | 'storm' | 'sanctuary'; x: number; y: number; radius: number; turns: number; state: 'placed' | 'pulse' | 'gone'; points?: { x: number; y: number }[] }

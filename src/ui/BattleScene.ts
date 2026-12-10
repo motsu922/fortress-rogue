@@ -6,7 +6,7 @@ import { blend } from '../rendering/blend';
 import { audio } from '../audio/audio';
 import { shotSfx } from '../data/sfx';
 import { simulateShot, spawnShot } from '../combat/shot';
-import { Battle, PLAYER_TEAM, barrelGeometry, hookRange, hookTurnCost, tankLink } from '../core/battle';
+import { Battle, GATE, PLAYER_TEAM, barrelGeometry, hookRange, hookTurnCost, tankLink } from '../core/battle';
 import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/types';
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
 import { BOSS_STAGE, STAGES, battleStageScale, getStage } from '../data/stages';
@@ -159,6 +159,7 @@ export class BattleScene extends Phaser.Scene {
     this.lastShots.clear();
     this.atbFrames.clear();
     this.zoneViews.clear();
+    this.gateViews.clear();
     this.fieldViews.clear();
     this.kegViews.clear();
     this.turretViews.clear();
@@ -1219,6 +1220,73 @@ export class BattleScene extends Phaser.Scene {
       this.tweens.add({ targets: im, alpha: 0, delay: 1000, duration: 500, onComplete: () => im.destroy() });
     }
   }
+  // ---------- 星門（アストレア。DECISIONS 380） ----------
+  private gateViews = new Map<number, { g: Phaser.GameObjects.Graphics; timer: Phaser.Time.TimerEvent; labels: Phaser.GameObjects.Text[]; ends: { x: number; y: number }[] }>();
+  /** 門を描く：回る星の輪（1つ目だけのときは薄く）。組になったら2つの門を点線で結ぶ */
+  private drawGate(id: number, ax: number, ay: number, bx?: number, by?: number) {
+    this.removeGateView(id, true);
+    const R = GATE.radius;
+    const g = this.add.graphics().setDepth(27).setBlendMode(blend.glow);
+    const ends = [{ x: ax, y: ay }, ...(bx !== undefined && by !== undefined ? [{ x: bx, y: by }] : [])];
+    const linked = ends.length === 2;
+    let ph = 0;
+    const draw = () => {
+      g.clear();
+      if (linked) {
+        // 2つの門を結ぶ星の点線（どこへつながるか分かるように）
+        const [a, b] = ends;
+        const n = Math.max(4, Math.floor(Math.hypot(b.x - a.x, b.y - a.y) / 22));
+        for (let i = 1; i < n; i++) {
+          const k = (i + (ph * 2) % 1) / n;
+          g.fillStyle(0xd8c8ff, 0.18);
+          g.fillCircle(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, 1.6);
+        }
+      }
+      for (const [i, e] of ends.entries()) {
+        const al = linked ? 1 : 0.55;
+        g.fillStyle(0x5a3cc8, 0.28 * al);
+        g.fillEllipse(e.x, e.y, R * 1.6, R * 2.2);
+        g.lineStyle(3, i === 0 ? 0xb8a0ff : 0xffe7a0, 0.85 * al);
+        g.strokeEllipse(e.x, e.y, R * 1.6 + Math.sin(ph * 3 + i) * 2, R * 2.2 + Math.cos(ph * 3 + i) * 2);
+        // 輪を回る星
+        for (let k = 0; k < 5; k++) {
+          const a = ph * (i === 0 ? 2 : -2) + (k * Math.PI * 2) / 5;
+          g.fillStyle(0xffffff, 0.85 * al);
+          g.fillCircle(e.x + Math.cos(a) * R * 0.8, e.y + Math.sin(a) * R * 1.1, 1.8);
+        }
+      }
+    };
+    draw();
+    const timer = this.time.addEvent({
+      delay: 60, loop: true, callback: () => {
+        ph += 0.06;
+        draw();
+        const e = ends[Math.floor(Math.random() * ends.length)];
+        this.effects.emit({ tex: 'fx_shell', x: e.x + (Math.random() - 0.5) * R, y: e.y + (Math.random() - 0.5) * R * 1.6, vx: 0, vy: -12, life: 0.6, scale: [0.45, 0.1], alpha: [0.7, 0], color: [0xffffff, 0xb8a0ff], additive: true, depth: 31 });
+      },
+    });
+    const labels = ends.map((e, i) => this.add.text(e.x, e.y + R * 1.15 + 2, linked ? (i === 0 ? '星門・入口' : '星門・出口') : '星門（もう1つ待ち）', { fontFamily: FONT_JP, fontSize: '10px', color: css(i === 0 ? 0xb8a0ff : 0xffe7a0) }).setOrigin(0.5, 0).setResolution(4).setStroke('#120a10', 3).setDepth(35).setAlpha(0.85));
+    // 両方とも通れるので、ラベルは「星門」だけにそろえる（入口・出口は向きの目安ではない）
+    if (linked) for (const l of labels) l.setText('星門');
+    this.gateViews.set(id, { g, timer, labels, ends });
+  }
+  private removeGateView(id: number, instant = false) {
+    const v = this.gateViews.get(id);
+    if (!v) return;
+    v.timer.remove();
+    this.gateViews.delete(id);
+    const objs = [v.g, ...v.labels];
+    if (instant) objs.forEach((o) => o.destroy());
+    else this.tweens.add({ targets: objs, alpha: 0, duration: 450, onComplete: () => objs.forEach((o) => o.destroy()) });
+  }
+  /** 門をくぐった光（入った所と出た所） */
+  private gateFlash(x: number, y: number) {
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      this.effects.emit({ tex: 'fx_shell', x, y, vx: Math.cos(a) * 70, vy: Math.sin(a) * 70, life: 0.45, scale: [0.6, 0.1], alpha: [0.9, 0], color: [0xffffff, 0xb8a0ff], additive: true, depth: 31 });
+    }
+  }
+
   private removeZoneView(id: number) {
     const v = this.zoneViews.get(id);
     if (!v) return;
@@ -2922,6 +2990,20 @@ export class BattleScene extends Phaser.Scene {
           this.effects.splitBurst(t.x, t.y - 4, 0xc080ff);
         }
         audio.split();
+        break;
+      }
+      case 'gate': {
+        if (e.state === 'opened' || e.state === 'linked') {
+          this.drawGate(e.id, e.ax, e.ay, e.bx, e.by);
+          this.gateFlash(e.state === 'linked' ? e.bx! : e.ax, e.state === 'linked' ? e.by! : e.ay);
+          audio.fx('buff', 0.7);
+          if (e.state === 'linked') this.popup({ x: e.bx!, y: e.by! - GATE.radius - 10, text: '星門がつながった', color: 0xd8c8ff });
+        } else if (e.state === 'gone') this.removeGateView(e.id);
+        else if (e.state === 'pass' && e.unitId !== undefined) {
+          const t = this.tank(e.unitId);
+          this.gateFlash(t.x, t.y - 20);
+          this.popup({ x: t.x, y: t.y - 50, text: '星門を通った', color: 0xd8c8ff });
+        }
         break;
       }
       case 'zone': {

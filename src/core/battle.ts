@@ -23,7 +23,8 @@ import { FIELD_PULSE, WEAPONS, scaleWeaponArea } from '../data/weapons';
 import { GEAR_CAP, GEAR_LOW_HP, HEAD_STREAK_MAX } from '../data/gear';
 import { evolvedWeapons } from '../data/evolutions';
 import type { TurretKind, WarheadDef, WeaponDef, WeaponId } from '../data/weapons';
-import type { Collision, HitboxView, PhysicsEnv, Projectile } from '../physics/projectile';
+import type { Collision, GateView, HitboxView, PhysicsEnv, Projectile } from '../physics/projectile';
+import { GATE_METEOR } from '../physics/projectile';
 import { bodyBlocked, dropToGround, hoverMove, hoverStep, iceSlideStep, moveStep, settleStep, startJump } from '../physics/tankBody';
 import { HOOK, REALTIME } from '../data/realtime';
 import { ATB, ATB_RATE } from '../data/atb';
@@ -152,6 +153,8 @@ export const TURRET = { lvDamage: 0.15, lvHp: 0.2, max: 1, maxAwakened: 2, taunt
 /** 構えの代わり（DECISIONS 378）：突き飛ばしの上向きの勢い・逆鱗解放の倍率・天翼の救援で仲間の隣に降りる距離 */
 export const KNOCK_UP = 170;
 export const WRATH_BURST_MULT = 1.5;
+/** 星門（DECISIONS 380）：門の半径・着いた所から浮かせる高さ・続く手番（開いた本人の手番） */
+export const GATE = { radius: 26, lift: 34, turns: 3 };
 export const RESCUE_OFFSET = 22;
 export const SHADOW = { minDamage: 70, maxDamage: 240, fallbackDamage: 110, range: 700 };
 /** 月夜の威力の倍率（仲間の弾すべて・連鎖が乗った弾） */
@@ -259,6 +262,9 @@ export class Battle {
   turrets: { id: number; ownerId: number; team: number; x: number; y: number; hp: number; maxHp: number; turnsLeft: number; damage: number; range: number; kind: TurretKind; src?: string }[] = [];
   private turretSeq = 1;
   /** 残る場（火の海・桜の結界・吹雪）。turnsLeft は置いた本人の手番で減る */
+  /** 星門（アストレア。DECISIONS 380）：b が無いのは2つ目を待っている門 */
+  gates: { id: number; ownerId: number; team: number; ax: number; ay: number; bx?: number; by?: number; turnsLeft: number }[] = [];
+  private gateSeq = 1;
   zones: { id: number; ownerId: number; team: number; kind: 'fire' | 'heal' | 'frost' | 'ice' | 'miasma'; x: number; y: number; radius: number; amount: number; turnsLeft: number }[] = [];
   /** 押すだけの固有スキルの場（DECISIONS 161）：置いた本人の手番の始めに残りを1減らす */
   fields: { id: number; ownerId: number; team: number; kind: 'night' | 'storm' | 'sanctuary'; x: number; y: number; radius: number; turnsLeft: number }[] = [];
@@ -535,7 +541,13 @@ export class Battle {
     return w ? (w.name.endsWith('真') ? 'shin' : 'kai') : null;
   }
   env(): PhysicsEnv {
-    return { terrain: this.terrain, tanks: this.tanks.map((t) => hitboxOf(t, this.defOf(t))), wind: this.wind };
+    return { terrain: this.terrain, tanks: this.tanks.map((t) => hitboxOf(t, this.defOf(t))), wind: this.wind, gates: this.gateViews() };
+  }
+  /** 組になった星門（弾の物理・AI の見積もり用） */
+  gateViews(): GateView[] {
+    const out: GateView[] = [];
+    for (const g of this.gates) if (g.bx !== undefined && g.by !== undefined) out.push({ id: g.id, ownerId: g.ownerId, ax: g.ax, ay: g.ay, bx: g.bx, by: g.by, r: GATE.radius, meteor: this.gateMeteor(this.tanks[g.ownerId]) });
+    return out;
   }
   /** 手番を持つユニット（群れの雑魚を除く。DECISIONS 337） */
   turnUnits(): TankState[] {
@@ -1701,6 +1713,7 @@ export class Battle {
   // ---------- 進行 ----------
   step(): void {
     if (this.phase === 'over') return;
+    if (this.gates.length) this.unitGates();
     if (this.realtime) {
       this.stepRealtime();
       return;
@@ -2005,6 +2018,12 @@ export class Battle {
       }
       return;
     }
+    // 星門（DECISIONS 380）：1つ目の門を開く（爆発しない）。2つ目は次に撃った弾の着いた所
+    if (wh.gate) {
+      this.openGate(owner, col.x, col.kind === 'tank' ? this.tanks[col.tankId].y - this.defOf(this.tanks[col.tankId]).hitbox.h / 2 : col.y);
+      return;
+    }
+    if (owner.gatePending !== undefined && p.id > 0 && p.generation === 0) this.linkGate(owner, col.x, col.kind === 'tank' ? this.tanks[col.tankId].y - this.defOf(this.tanks[col.tankId]).hitbox.h / 2 : col.y);
     // からくり砲台：その場に置くだけ（爆発しない）
     if (wh.turret) {
       this.placeTurret(owner, col.x, col.kind === 'tank' ? this.tanks[col.tankId].y : col.y, wh.turret, p.weaponId);
@@ -2830,6 +2849,76 @@ export class Battle {
   }
 
   /** 魂の鎖が届く敵（周り blastRadius の、ボス以外。隠れている敵も含む） */
+  /** 門を通った本人の弾の威力の倍率（スキルLv・真化で伸びる） */
+  gateMeteor(t: TankState): number {
+    return lvBonus(GATE_METEOR.damage, this.skillLevel(t, 'star_gate'), this.starSkillMult(t)) + (this.weaponFor(t, 'star_gate').gateBoost ?? 0);
+  }
+  /** 門の位置：着いた所から少し浮かせる（ユニットが出てきても地面に埋まらない高さ） */
+  private gatePoint(x: number, y: number): { x: number; y: number } {
+    const gx = Math.max(GATE.radius, Math.min(this.terrain.width - GATE.radius, x));
+    return { x: gx, y: Math.max(GATE.radius, y - GATE.lift) };
+  }
+  /** 星門の1つ目を開く。前の組は閉じる（門は1組だけ） */
+  private openGate(t: TankState, x: number, y: number): void {
+    for (const g of this.gates.filter((q) => q.ownerId === t.id)) this.closeGate(g);
+    const pt = this.gatePoint(x, y);
+    const g = { id: this.gateSeq++, ownerId: t.id, team: t.team, ax: pt.x, ay: pt.y, turnsLeft: this.gearTurns(t, t, GATE.turns, false) };
+    this.gates.push(g);
+    t.gatePending = g.id;
+    this.emit({ type: 'gate', tick: this.tick, id: g.id, ownerId: t.id, state: 'opened', ax: g.ax, ay: g.ay, turns: g.turnsLeft });
+  }
+  /** 星門の2つ目を開いて組にする（近すぎる所には開かない） */
+  private linkGate(t: TankState, x: number, y: number): void {
+    const g = this.gates.find((q) => q.id === t.gatePending);
+    t.gatePending = undefined;
+    if (!g) return;
+    const pt = this.gatePoint(x, y);
+    if (Math.hypot(pt.x - g.ax, pt.y - g.ay) < GATE.radius * 3) {
+      this.closeGate(g);
+      return;
+    }
+    g.bx = pt.x;
+    g.by = pt.y;
+    this.emit({ type: 'gate', tick: this.tick, id: g.id, ownerId: t.id, state: 'linked', ax: g.ax, ay: g.ay, bx: g.bx, by: g.by, turns: g.turnsLeft });
+  }
+  private closeGate(g: Battle['gates'][number]): void {
+    this.gates = this.gates.filter((q) => q !== g);
+    const o = this.tanks[g.ownerId];
+    if (o?.gatePending === g.id) o.gatePending = undefined;
+    this.emit({ type: 'gate', tick: this.tick, id: g.id, ownerId: g.ownerId, state: 'gone', ax: g.ax, ay: g.ay, bx: g.bx, by: g.by, turns: 0 });
+  }
+  /** 門に入ったユニットを、もう一方の門から同じ向き・速さで出す（敵味方とも。ボスと群れの雑魚は通れない） */
+  private unitGates(): void {
+    const views = this.gateViews();
+    if (!views.length) return;
+    for (const t of this.tanks) {
+      if (!t.alive || t.dormant || t.mob) continue;
+      const d = this.defOf(t);
+      if (d.boss) continue;
+      const cx = t.x;
+      const cy = t.y - d.hitbox.h / 2;
+      if (t.gateLock) {
+        const [gid, end] = t.gateLock.split(':');
+        const g = views.find((q) => String(q.id) === gid);
+        if (g && Math.hypot(cx - (end === 'a' ? g.ax : g.bx), cy - (end === 'a' ? g.ay : g.by)) <= g.r + d.hitbox.h / 2) continue;
+        t.gateLock = undefined;
+      }
+      for (const g of views) {
+        const end = Math.hypot(cx - g.ax, cy - g.ay) <= g.r ? 'a' : Math.hypot(cx - g.bx, cy - g.by) <= g.r ? 'b' : null;
+        if (!end) continue;
+        const [ex, ey, ox, oy] = end === 'a' ? [g.ax, g.ay, g.bx, g.by] : [g.bx, g.by, g.ax, g.ay];
+        t.x = Math.max(4, Math.min(this.terrain.width - 4, ox + (cx - ex)));
+        t.y = oy + (cy - ey) + d.hitbox.h / 2;
+        // 出た所が地面の中なら、上へ押し出す
+        for (let k = 0; k < 80 && this.terrain.isSolid(Math.floor(t.x), Math.floor(t.y) - 2); k++) t.y -= 1;
+        t.grounded = false;
+        t.gateLock = `${g.id}:${end === 'a' ? 'b' : 'a'}`;
+        this.emit({ type: 'gate', tick: this.tick, id: g.id, ownerId: g.ownerId, state: 'pass', ax: g.ax, ay: g.ay, bx: g.bx, by: g.by, turns: 0, unitId: t.id });
+        break;
+      }
+    }
+  }
+
   soulChainTargets(t: TankState, w: WeaponDef = WEAPONS.soul_chain): TankState[] {
     const r = w.warhead.blastRadius;
     return this.tanks.filter((o) => o.alive && o.team !== t.team && !this.defOf(o).boss && Math.hypot(o.x - t.x, o.y - t.y) <= r);
@@ -3194,6 +3283,7 @@ export class Battle {
     this.emit({ type: 'destroyed', tick: this.tick, unitId: t.id, cause, x: t.x, y: t.y });
     if (t.mob && MOBS[t.mob.kind].split) this.splitOnDeath(t, cause);
     if (this.turrets.length) this.removeTurrets((q) => q.ownerId === t.id);
+    for (const g of this.gates.filter((q) => q.ownerId === t.id)) this.closeGate(g);
     const sm = t.soulMark;
     t.soulMark = undefined;
     if (sm && cause === 'hp') this.raiseShadow(t, sm.sourceId);
@@ -3481,6 +3571,11 @@ export class Battle {
         if (f.turnsLeft <= 0) this.emit({ type: 'field', tick: this.tick, id: f.id, ownerId: f.ownerId, kind: f.kind, x: f.x, y: f.y, radius: f.radius, turns: 0, state: 'gone' });
       }
       this.fields = this.fields.filter((f) => f.turnsLeft > 0);
+    }
+    // 星門：開いた本人の手番で残りを減らす（2つ目を待っている門は減らない）
+    if (this.gates.length) {
+      for (const g of this.gates) if (g.ownerId === t.id && g.bx !== undefined) g.turnsLeft--;
+      for (const g of this.gates.filter((q) => q.turnsLeft <= 0)) this.closeGate(g);
     }
     // 残る場：置いた本人（いなければ誰か）の手番で残りを減らし、中で手番を始めたユニットに効く
     if (this.zones.length) {

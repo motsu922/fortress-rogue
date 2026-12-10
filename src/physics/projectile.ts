@@ -110,6 +110,57 @@ export interface Projectile {
   scatterPending?: number;
   /** 獲物の印（ノクト）：この敵へ地形を抜けて曲がって届く矢（DECISIONS 371） */
   prey?: number;
+  /** 星門（アストレア。DECISIONS 380）：いま出てきた門（"組の番号:a|b"）。その門から離れるまで入り直さない */
+  gateLock?: string;
+  /** 撃った本人の門を通って流星になった */
+  meteorized?: boolean;
+}
+
+/** 星門の1組（アストレア。DECISIONS 380）。a と b のどちらに入っても、もう一方から同じ向き・速さで出る */
+export interface GateView {
+  id: number;
+  ownerId: number;
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+  r: number;
+  /** 門を通った本人の弾の威力の倍率（スキルLvで伸びる）。無ければ GATE_METEOR.damage */
+  meteor?: number;
+}
+/** 門を通った本人の弾（流星）の威力・爆発の広さの倍率 */
+export const GATE_METEOR = { damage: 1.5, blast: 1.3 };
+
+/**
+ * 星門：(x,y) が門の中なら、もう一方の門へ移す。移したら true。
+ * 出た門から離れるまで（半径の外へ出るまで）は入り直さない。
+ */
+export function passGate(p: Projectile, gates: readonly GateView[] | undefined, x: number, y: number): boolean {
+  if (!gates?.length) return false;
+  if (p.gateLock) {
+    const [gid, end] = p.gateLock.split(':');
+    const g = gates.find((q) => String(q.id) === gid);
+    if (g && Math.hypot(x - (end === 'a' ? g.ax : g.bx), y - (end === 'a' ? g.ay : g.by)) <= g.r) return false;
+    p.gateLock = undefined;
+  }
+  for (const g of gates) {
+    for (const end of ['a', 'b'] as const) {
+      const ex = end === 'a' ? g.ax : g.bx;
+      const ey = end === 'a' ? g.ay : g.by;
+      if (Math.hypot(x - ex, y - ey) > g.r) continue;
+      const ox = end === 'a' ? g.bx : g.ax;
+      const oy = end === 'a' ? g.by : g.ay;
+      p.x = ox + (x - ex);
+      p.y = oy + (y - ey);
+      p.gateLock = `${g.id}:${end === 'a' ? 'b' : 'a'}`;
+      if (g.ownerId === p.ownerId && !p.meteorized) {
+        p.meteorized = true;
+        p.warhead = { ...p.warhead, damage: Math.round(p.warhead.damage * (g.meteor ?? GATE_METEOR.damage)), blastRadius: Math.round(p.warhead.blastRadius * GATE_METEOR.blast) };
+      }
+      return true;
+    }
+  }
+  return false;
 }
 
 /** 衝突判定に必要な戦車の矩形情報（読み取り専用ビュー） */
@@ -144,6 +195,8 @@ export interface PhysicsEnv {
   terrain: Terrain;
   tanks: readonly HitboxView[];
   wind: number;
+  /** 星門（DECISIONS 380） */
+  gates?: readonly GateView[];
 }
 
 export type Collision =
@@ -324,6 +377,8 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
   for (let i = 1; i <= n; i++) {
     const sx = x0 + (dx * i) / n;
     const sy = y0 + (dy * i) / n;
+    // 星門：門に入ったら、もう一方の門から同じ向き・速さで出る（このステップの残りは次へ）
+    if (env.gates && passGate(p, env.gates, sx, sy)) return null;
     for (const tank of env.tanks) {
       if (!tank.alive) continue;
       if (!armed && tank.id === p.ownerId) continue;

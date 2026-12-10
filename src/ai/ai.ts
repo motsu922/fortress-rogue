@@ -259,6 +259,18 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       statusValue += pot * 1.25; // （待ち時間が無くなったので、後で起爆できる価値を少し高く見る）
       continue;
     }
+    // 星門（DECISIONS 380）：1つ目は自分のそば（敵から遠い所）に開く。次に敵へ撃った弾で2つ目が敵のそばに開き、
+    // それからは自分のそばの門へ撃てば、敵のそばの門から流星（威力 +50%）が出る。組になっている間・待っている間は開かない
+    if (im.warhead.gate) {
+      if (battle.gates.some((g) => g.ownerId === shooter.id)) continue;
+      const foes = tanks.filter((t) => t.alive && t.team !== shooter.team);
+      if (!foes.length) continue;
+      const dSelf = Math.hypot(im.x - shooter.x, im.y - shooter.y);
+      const dFoe = Math.min(...foes.map((f) => Math.hypot(f.x - im.x, f.y - im.y)));
+      const far = Math.min(...foes.map((f) => Math.abs(f.x - shooter.x)));
+      if (dSelf >= 30 && dSelf <= 160 && dFoe > 260 && far > 320) statusValue += GATE_AI_VALUE * WEAPONS.normal.warhead.damage * (battle.defOf(shooter).firepower ?? 1);
+      continue;
+    }
     // 使い魔（からくり砲台）：置いた所から狙える敵がいれば、続くターンに撃つ分の価値。
     // 置ける数（覚醒で2体）がいっぱいなら古いものが消えるので、その残りぶんを引く（毎ターン置けるので、置き直しは得な時だけ。DECISIONS 263）
     if (im.warhead.turret) {
@@ -486,7 +498,7 @@ function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile,
   me.x = shooter.x;
   me.y = shooter.y;
   me.slope = shooter.slope;
-  const env: PhysicsEnv = { terrain: battle.terrain, tanks: tanks.map((t) => hitboxOf(t, battle.defOf(t))), wind: battle.wind };
+  const env: PhysicsEnv = { terrain: battle.terrain, tanks: tanks.map((t) => hitboxOf(t, battle.defOf(t))), wind: battle.wind, gates: battle.gateViews() };
   const enemies = tanks.filter((t) => t.alive && t.team !== shooter.team);
   if (enemies.length === 0) return [];
   const nearest = enemies.reduce((a, b) => (Math.abs(a.x - me.x) < Math.abs(b.x - me.x) ? a : b));
@@ -710,7 +722,7 @@ export function instantValue(battle: Battle, me: TankState, kind: 'night' | 'sto
 /** 細かい角度・パワーで最良候補の周辺を再探索 */
 function* refineGen(battle: Battle, shooter: TankState, c: ShotCandidate, step: number): Generator<void, ShotCandidate> {
   const tanks = battle.tanks.map(cloneTank);
-  const env: PhysicsEnv = { terrain: battle.terrain, tanks: tanks.map((t) => hitboxOf(t, battle.defOf(t))), wind: battle.wind };
+  const env: PhysicsEnv = { terrain: battle.terrain, tanks: tanks.map((t) => hitboxOf(t, battle.defOf(t))), wind: battle.wind, gates: battle.gateViews() };
   let best = c;
   let bestScore = -Infinity;
   const straight = isStraightShot(battle.weaponFor(shooter, c.weaponId)); // 強さで弾道が変わらない（DECISIONS 322）
@@ -757,6 +769,9 @@ export function clusterRisk(battle: Battle, me: TankState, x: number, y: number)
   }
   return near * foes * CLUSTER_RISK;
 }
+
+/** 星門を自分のそばに開く価値（基本の弾1発の何倍か。次の手番から流星を撃てる見込み。DECISIONS 380） */
+const GATE_AI_VALUE = 1.2;
 
 export function planAiAction(battle: Battle, unitId: number, difficulty: Difficulty, rng: Rng, allowMove = true): AiPlan {
   return drain(planAiActionGen(battle, unitId, difficulty, rng, allowMove));
@@ -865,7 +880,7 @@ export class ShotSearch {
     this.tanks = battle.tanks.map(cloneTank);
     this.me = this.tanks[unitId];
     this.ws = battle.defOf(shooter).windScale ?? 1;
-    this.env = { terrain: battle.terrain, tanks: this.tanks.map((t) => hitboxOf(t, battle.defOf(t))), wind: battle.wind };
+    this.env = { terrain: battle.terrain, tanks: this.tanks.map((t) => hitboxOf(t, battle.defOf(t))), wind: battle.wind, gates: battle.gateViews() };
     const enemies = this.tanks.filter((t) => t.alive && t.team !== shooter.team);
     if (enemies.length === 0 || weapons.length === 0) {
       this.done = true;

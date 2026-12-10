@@ -1,6 +1,7 @@
 /** わざの効果の数値（戦闘中の長押し・編成画面のスキル詳細で共通） */
-import { NIGHT, SKILL_STEP, THROW_BUFF, TUNE_BOOST, TURRET, WRATH_BURST_MULT, lvBonus } from '../core/battle';
+import { GATE, NIGHT, SKILL_STEP, THROW_BUFF, TUNE_BOOST, TURRET, WRATH_BURST_MULT, lvBonus } from '../core/battle';
 import { FIELD_PULSE } from '../data/weapons';
+import { GATE_METEOR } from '../physics/projectile';
 import type { WeaponDef } from '../data/weapons';
 import { slowRate } from '../data/turns';
 
@@ -62,6 +63,8 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     out.push(`着地 ${Math.round(wh.damage * fp * sp)}`, `範囲 ${wh.blastRadius}`, '押し返す');
   } else if (w.cast === 'abyss') {
     out.push(`影の爆発 ${Math.round(wh.damage * fp * sp)}`, `範囲 ${wh.blastRadius}`);
+  } else if (wh.gate) {
+    out.push(`門を通った流星 ×${(bonus(GATE_METEOR.damage) + (w.gateBoost ?? 0)).toFixed(2)}`, `${GATE.turns}手番`);
   } else if (w.cast === 'tune') {
     out.push('使い魔のHP全快・1手番のびる', `使い魔の攻撃 ×${bonus(TUNE_BOOST).toFixed(2)}`);
   } else if (w.carry) {
