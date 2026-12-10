@@ -63,6 +63,8 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     out.push(`着地 ${Math.round(wh.damage * fp * sp)}`, `範囲 ${wh.blastRadius}`, '押し返す');
   } else if (w.cast === 'abyss') {
     out.push(`影の爆発 ${Math.round(wh.damage * fp * sp)}`, `範囲 ${wh.blastRadius}`);
+  } else if (wh.puppetChase) {
+    out.push(`威力 ${Math.round(wh.damage * fp * sp)}`, `騎士の追撃 ×${wh.puppetChase.toFixed(1)}`);
   } else if (wh.gate) {
     out.push(`門を通った流星 ×${(bonus(GATE_METEOR.damage) + (w.gateBoost ?? 0)).toFixed(2)}`, `${GATE.turns}手番`);
   } else if (w.cast === 'tune') {

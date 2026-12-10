@@ -7,6 +7,8 @@ export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' |
   | 'knock_strike' | 'wrath_burst' | 'soul_chain' | 'wing_rescue' | 'crimson_slash'
   // アストレア（DECISIONS 380）
   | 'star_gate'
+  // マリオネッタの攻撃（DECISIONS 385）
+  | 'puppet_thread'
   | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive'
   | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet'
   // 新しい仕組みのわざ（DECISIONS 134）
@@ -28,6 +30,8 @@ export type BehaviorId = 'standard' | 'split' | 'bounce' | 'pierce' | 'meteor' |
 
 export interface WarheadDef {
   damage: number;
+  /** 操り糸（DECISIONS 385）：当たった敵へ、撃った本人のからくり騎士がすぐ追撃する（騎士の攻撃の倍率） */
+  puppetChase?: number;
   blastRadius: number; // ダメージ半径
   craterRadius: number; // 破壊力半径
   craterShape: CraterShape;
@@ -241,7 +245,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
 };
 
 // ---------- 機体ごとの専用武器 ----------
-const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'miasma_cloud' | 'drill_shot' | 'abyss_call' | 'knock_strike' | 'wrath_burst' | 'soul_chain' | 'wing_rescue' | 'crimson_slash' | 'star_gate' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId | 'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard'>, WeaponDef> = {
+const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'miasma_cloud' | 'drill_shot' | 'abyss_call' | 'knock_strike' | 'wrath_burst' | 'soul_chain' | 'wing_rescue' | 'crimson_slash' | 'star_gate' | 'puppet_thread' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId | 'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard'>, WeaponDef> = {
   howitzer: {
     id: 'howitzer',
     name: '火球',
@@ -596,7 +600,7 @@ const CLASS_KIT: Record<'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy
 };
 
 /** キャラ固有のわざ（docs/CHARACTER_PLAN.md。限定キャラだけが持つ） */
-const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'miasma_cloud' | 'drill_shot' | 'abyss_call' | 'knock_strike' | 'wrath_burst' | 'soul_chain' | 'wing_rescue' | 'crimson_slash' | 'star_gate' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw', WeaponDef> = {
+const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'miasma_cloud' | 'drill_shot' | 'abyss_call' | 'knock_strike' | 'wrath_burst' | 'soul_chain' | 'wing_rescue' | 'crimson_slash' | 'star_gate' | 'puppet_thread' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw', WeaponDef> = {
   flash_bomb: {
     id: 'flash_bomb', name: '閃光弾', short: 'FLASH',
     description: '山なりに投げる閃光弾。弾けた光で範囲の敵の目をくらませ、スロウにする。威力は低い。',
@@ -846,6 +850,15 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
     leap: { speed: 500, stamina: 40, cooldown: 1, damage: 220, fireTrail: { radius: 34, amount: 50, turns: 2, step: 56 } },
     cooldownTurns: 2,
     fx: { color: 0xff6030, trailColor: 0xffa040, explosionScale: 0, shake: 4 },
+  },
+  // マリオネッタ（DECISIONS 385）：当たった敵へ、自分のからくり騎士が追撃する
+  puppet_thread: {
+    id: 'puppet_thread', name: '操り糸', short: 'THREAD',
+    description: '真っ直ぐ伸びる糸の一撃。当たった敵へ、自分のからくり騎士がすぐに追撃する（騎士の攻撃 ×2。騎士が2体なら2回）。騎士がいなければ糸の一撃だけ。風の影響を受けない。',
+    delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 640, mass: 0.6, gravityScale: 0.35, windFactor: 0,
+    warhead: { damage: 150, blastRadius: 18, craterRadius: 6, craterShape: 'circle', rockPower: 0.1, puppetChase: 2 },
+    cooldownTurns: 0,
+    fx: { color: 0xe0c8ff, trailColor: 0xf4e8ff, explosionScale: 0.5, shake: 2 },
   },
   // アストレア（DECISIONS 380）：着いた所に1つ目の門、次に撃った弾の着いた所に2つ目の門
   star_gate: {

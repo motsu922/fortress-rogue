@@ -2230,6 +2230,12 @@ export class Battle {
         }
       }
     }
+    // 操り糸（DECISIONS 385）：当たった敵へ、本人のからくり騎士がすぐ追撃する（騎士が2体なら2回）
+    if (wh.puppetChase && p.generation === 0 && owner.alive) {
+      const direct = directTankId !== undefined ? this.tanks[directTankId] : undefined;
+      const tg = direct?.alive && direct.team !== owner.team ? direct : hits.find((h) => h.t.alive && h.t.team !== owner.team && h.damage > 0)?.t;
+      if (tg) for (const q of this.turrets.filter((u) => u.ownerId === owner.id && u.kind === 'knight')) if (tg.alive) this.turretShoot(q, wh.puppetChase, tg);
+    }
     // 吸命：敵に与えたダメージの一部で回復
     if (wh.drain && owner.alive && dealtToFoes > 0) {
       this.healUnit(owner, owner, dealtToFoes * wh.drain);
@@ -3028,9 +3034,9 @@ export class Battle {
   }
 
   /** 使い魔が1発撃つ（置いた本人の攻撃として当てる）。mult は大一斉射撃の倍率 */
-  private turretShoot(q: Battle['turrets'][number], mult = 1): void {
+  private turretShoot(q: Battle['turrets'][number], mult = 1, target?: TankState): void {
     const owner = this.tanks[q.ownerId];
-    const o = this.turretTarget(q);
+    const o = target ?? this.turretTarget(q);
     if (!owner || !o) return;
     const h = this.defOf(o).hitbox.h;
     this.emit({ type: 'turret', tick: this.tick, id: q.id, ownerId: q.ownerId, x: q.x, y: q.y, state: 'shot', tx: o.x, ty: o.y - h / 2, kind: q.kind });

@@ -259,6 +259,16 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       statusValue += pot * 1.25; // （待ち時間が無くなったので、後で起爆できる価値を少し高く見る）
       continue;
     }
+    // 操り糸（DECISIONS 385）：当たる敵がいれば、自分のからくり騎士の追撃ぶんを足す
+    if (im.warhead.puppetChase) {
+      const tg = tanks.find((t) => t.alive && t.team !== shooter.team && battle.hitFor(shooter, t, im.x, im.y, undefined, im.warhead));
+      if (tg) {
+        for (const q of battle.turrets) {
+          if (q.ownerId !== shooter.id || q.kind !== 'knight') continue;
+          statusValue += Math.min(tg.hp, q.damage * im.warhead.puppetChase * (1 + battle.turretAura(q.team)) * battle.turretBoost(q.team));
+        }
+      }
+    }
     // 星門（DECISIONS 380）：1つ目は自分のそば（敵から遠い所）に開く。次に敵へ撃った弾で2つ目が敵のそばに開き、
     // それからは自分のそばの門へ撃てば、敵のそばの門から流星（威力 +50%）が出る。組になっている間・待っている間は開かない
     if (im.warhead.gate) {

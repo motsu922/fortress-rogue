@@ -203,7 +203,8 @@ describe('アネモネ：使い魔の強化（DECISIONS 263）', () => {
 describe('からくり系：ネジ（R）とマリオネッタ（SSR）。DECISIONS 264', () => {
   it('データ：R のネジ（使い魔の攻撃 +35%）・SSR のマリオネッタ（千の糸の号令）。攻撃は使い魔だけ', () => {
     expect(TANKS.clock_tinker.weapons).toEqual(['tin_soldier', 'tune_up']);
-    expect(TANKS.marionetta.weapons).toEqual(['puppet_knight', 'grand_finale']);
+    // マリオネッタは操り糸（当たった敵へ騎士が追撃）が増えて3つ（DECISIONS 385）
+    expect(TANKS.marionetta.weapons).toEqual(['puppet_knight', 'puppet_thread', 'grand_finale']);
     expect(TANKS.clock_tinker.rarity).toBe('R');
     expect(TANKS.clock_tinker.turretAura).toBeCloseTo(0.35);
     expect(TANKS.marionetta.rarity).toBe('SSR');
