@@ -32,6 +32,7 @@ SHEETS: dict[str, list[str]] = {
     'art/source/icons/icons_sheet10.png': ['counter_stance', 'gold_shield', 'fire_field', 'sakura_field', 'blizzard', 'life_drain'],
     # 作り直したキャラのわざ（docs/ART_PROMPTS_REMAKE_ICONS.md）
     'art/source/icons/icons_sheet11.png': ['bloom', 'purge_return', 'frozen_ground', 'miasma_cloud', 'drill_shot'],
+    'art/source/icons/icons_sheet12.png': ['abyss_call', 'knock_strike', 'wrath_burst', 'soul_chain', 'wing_rescue', 'crimson_slash'],
     # 連鎖の効果（docs/ART_PROMPTS_LINK.md の3）
     'art/source/icons/link_icons_sheet.png': ['link_power', 'link_blast', 'link_poison', 'link_snare', 'link_vuln', 'link_knockback', 'link_drain', 'link_fire', 'link_frost', 'link_chain', 'link_heal', 'link_pull'],
 }
