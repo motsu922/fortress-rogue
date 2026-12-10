@@ -1,5 +1,7 @@
 import { GACHA } from '../data/gacha';
-import { newSave, sanitizeSave, unlockAllHeroes } from './collection';
+import { TANKS } from '../data/tanks';
+import type { TankId } from '../data/tanks';
+import { addUnit, newSave, sanitizeSave, unlockAllHeroes } from './collection';
 import type { SaveData } from './collection';
 import { notifyStored } from '../platform/storageHook';
 
@@ -19,10 +21,18 @@ function load(): SaveData {
 export const save: SaveData = load();
 // お試し：すべてのキャラクターを使えるようにする（data/gacha.ts の unlockAllHeroes）
 if (GACHA.unlockAllHeroes && unlockAllHeroes(save) > 0) persist();
+/**
+ * 試遊（DECISIONS 363）：URL に ?trial=flower_fairy（カンマ区切りで複数）を付けると、練り直し中のキャラを1体ずつ手持ちに加える。
+ * 保存はしない（persist で練り直し中のキャラを手持ちから外して書く）ので、付けずに開けば元どおり。
+ */
+const TRIAL = typeof location !== 'undefined' ? (new URLSearchParams(location.search).get('trial') ?? '').split(',').filter((id) => TANKS[id as TankId]?.shelved) : [];
+for (const id of TRIAL) if (!save.units.some((u) => u.tank === id)) addUnit(save, id as TankId);
 
 export function persist(): void {
   try {
-    const json = JSON.stringify(save);
+    // 試遊で加えた練り直し中のキャラは保存しない（編成に入れていたら外す）
+    const units = save.units.filter((u) => !TANKS[u.tank]?.shelved);
+    const json = JSON.stringify(units.length === save.units.length ? save : { ...save, units, team: save.team.map((s) => (s.unit && !units.some((u) => u.uid === s.unit) ? { ...s, unit: undefined } : s)) });
     localStorage.setItem(KEY, json);
     notifyStored(KEY, json);
   } catch {
