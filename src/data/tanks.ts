@@ -188,6 +188,10 @@ export interface TankDef {
   weaponDelayMult?: number;
   /** HPが半分以下のときの火力倍率 */
   berserk?: number;
+  /** 背水（カイエン。DECISIONS 388）：失ったHPの割合に比例して攻撃・素早さが上がる（0HPで attack/speed 倍ぶん上乗せ）。1戦に1回、倒れる一撃を HP1 で耐える */
+  lastStand?: { attack: number; speed: number };
+  /** 二度撃ち（リリィ。DECISIONS 388）：弾を撃つと、同じ手番のうちにもう1発撃つ */
+  doubleShot?: boolean;
   /** すべての弾で岩も削れる */
   rockBreaker?: boolean;
   /** 手に持つ武器の見た目（弓・杖・短剣など。照準に合わせて回転する） */
@@ -931,9 +935,10 @@ const LIMITED: TankDef[] = [
   // 限定キャラ：職業ごとに SR 2体・SSR 2体（docs/CHARACTER_PLAN.md）。name は個人名、epithet は二つ名
   // ── 騎士 ──
   limited('guardian', { id: 'crimson_sword', rarity: 'SR', name: 'カイエン', epithet: '紅蓮の剣士', nameEn: 'KAIEN', role: '近接・突撃',
-    description: '熱血の突撃隊長。考えるより先に剣が出る。炎の剣で跳び込み、斬った敵を炎上させ、駆け抜けた地面を燃やす。',
-    maxHp: 1790, firepower: 1.1, moveRange: 130, weapons: ['leap', 'crimson_slash', 'flame_wave'], weaponNames: { crimson_slash: '紅蓮の剣閃', leap: '紅蓮突撃', flame_wave: '紅蓮の薙ぎ払い' },
-    trait: { name: '烈火の突撃', text: '特攻が当たった敵を2ターン炎上させ、手番の始めにダメージ' }, burnOnLeap: { turns: 2, damage: 60 } }),
+    description: '熱血の突撃隊長。考えるより先に剣が出る。傷つくほど燃え上がり、倒れそうになっても一度は踏みとどまる。',
+    maxHp: 1790, firepower: 1.05, moveRange: 130, weapons: ['leap', 'crimson_slash', 'flame_wave'], weaponNames: { crimson_slash: '紅蓮の剣閃', leap: '紅蓮突撃', flame_wave: '紅蓮の薙ぎ払い' },
+    trait: { name: '背水', text: '減ったHPが多いほど攻撃と素早さが上がる（HPが0に近いほど攻撃 最大×1.6・素早さ 最大×1.5）・1戦に1回、倒れる一撃をHP1で耐える' },
+    lastStand: { attack: 0.6, speed: 0.5 } }),
   limited('guardian', { id: 'dragonblood', rarity: 'SR', name: 'ガルド', epithet: '竜血の戦士', nameEn: 'GARD', role: '近接・破壊',
     description: '竜の血を浴びた無口な大男。殴られるほど竜の血が騒ぎ、溜めた怒りを次の一撃に乗せて叩きつける。',
     trait: { name: '逆鱗', text: '受けたダメージの50%を溜め（最大HPの50%まで）、次に当てた攻撃に上乗せ・逆鱗解放で、溜めたぶんを周りへの衝撃波にして放てる' },
@@ -1052,8 +1057,10 @@ const LIMITED: TankDef[] = [
     trait: { name: '錬成の印', text: '弱点の印が仲間の2回の攻撃まで効く・×1.3・強化薬で仲間の手番が早まる' },
     weaponNames: { normal: '金の薬瓶', gold_shield: '黄金の盾', gold_flask: '黄金錬成' } }),
   limited('phantom_mirage', { id: 'quick_gunner', rarity: 'SR', name: 'リリィ', epithet: '早撃ちの少女', nameEn: 'LILY', role: '連射',
-    description: '酒場で育った早撃ち娘。抜くのも撃つのも誰より速い。3発の連射で押し切る。',
-    maxHp: 1000, firepower: 0.92, weapons: ['bullet', 'triple_shot', 'flash_bomb'], weaponNames: { bullet: '早撃ち', triple_shot: '連射', flash_bomb: '目くらまし' } }),
+    description: '酒場で育った早撃ち娘。抜くのも撃つのも誰より速い。1回の手番に2回撃ち、手数で押し切る。',
+    maxHp: 1000, firepower: 0.62, weapons: ['bullet', 'triple_shot', 'flash_bomb'], doubleShot: true,
+    trait: { name: '二度撃ち', text: '弾を撃つと、同じ手番のうちにもう1発撃つ（2発目は必ず撃つ・あいだに歩ける）・1発ずつは軽い' },
+    weaponNames: { bullet: '早撃ち', triple_shot: '連射', flash_bomb: '目くらまし' } }),
   limited('phantom_mirage', { id: 'magic_marksman', rarity: 'SSR', name: 'ザミエル', epithet: '魔弾の射手', nameEn: 'SAMIEL', role: '跳弾・狙撃',
     description: '跳ね返る魔弾を操る謎の射手。物陰に逃げ場はない。狙いは自然と敵へ吸い寄せられる。',
     maxHp: 1250, firepower: 1.75, delayMult: 0.8, weapons: ['hex_bullet', 'ricochet', 'rail'], aimAssistDeg: 3,
@@ -1498,11 +1505,12 @@ export const RETIRED_OLD_ART: TankId[] = [];
 for (const id of RETIRED_OLD_ART) TANKS[id] = { ...TANKS[id], retired: true };
 // 練り直し中のキャラ（2026-12-09・DECISIONS 359）：個性が薄いので一度外す。R と合格の6人（ジーク・マリオネッタ・ハルモニア・アネモネ・ボルカ・エルド）は残す。
 // 練り直しが済んだキャラはここから外せば、召喚・図鑑・手持ちに戻る
+// 2026-12-10（DECISIONS 388）：カイエン（背水）・リリィ（二度撃ち）を作り直して戻した
 // 2026-12-10（DECISIONS 387）：作り直しが済んだ10体（フローラ・サクヤ・ミャオ・ガルド・フリージア・ノクト・ミアズマ・グレイヴ・ヴァルゼス・アストレア）を戻した
 export const SHELVED: TankId[] = [
-  'vulcan_titan', 'phantom_mirage', 'crimson_sword', 'seraph_knight', 'elf_archer',
+  'vulcan_titan', 'phantom_mirage', 'seraph_knight', 'elf_archer',
   'dusk_mage', 'moon_witch', 'shadow_assassin',
-  'hood_sword', 'moon_huntress', 'time_alchemist', 'gold_alchemist', 'quick_gunner', 'magic_marksman',
+  'hood_sword', 'moon_huntress', 'time_alchemist', 'gold_alchemist', 'magic_marksman',
   'cannon_princess', 'acrobat', 'saint',
   // 初期26体の R は8体（DECISIONS 360）
   'rookie_guard', 'apprentice_mage',

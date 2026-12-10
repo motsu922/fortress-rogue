@@ -90,6 +90,8 @@ export interface TankState extends TankBody {
   splitParent?: number;
   /** 不死（reviveOnce）を使った */
   revivedOnce?: boolean;
+  /** 背水（lastStand）で HP1 で耐えた */
+  enduredOnce?: boolean;
   id: number;
   defId: TankId;
   pilotId?: PilotId;
@@ -311,7 +313,7 @@ export type BattleEvent =
   | { type: 'bounce'; tick: number; projId: number; x: number; y: number; weaponId: WeaponId }
   | { type: 'chain'; tick: number; sourceId: number; targetId: number; x: number; y: number; tx: number; ty: number }
   | { type: 'hook'; tick: number; unitId: number; x: number; y: number; ax: number; ay: number; hit: boolean }
-  | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare' | 'mark' | 'haste' | 'dice' | 'charge' | 'thrown' | 'selfDestruct' | 'burn' | 'root' | 'vuln' | 'sleep' | 'wake' | 'ward' | 'decoy' | 'regen' | 'cleanse' | 'shield' | 'counter' | 'swap' | 'blink' | 'drain' | 'chill' | 'encore' | 'guardEnd' | 'cdCut' | 'streak' | 'split' | 'shieldBlock' | 'freeze' | 'nightmare' | 'statue' | 'crucify' | 'bloomUp' | 'purge' | 'purgeHit' | 'catDrop' | 'wrath' | 'prey' | 'soulMark' | 'shadowRise' | 'wrathBurst' | 'rescue'; value: number; x: number; y: number }
+  | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare' | 'mark' | 'haste' | 'dice' | 'charge' | 'thrown' | 'selfDestruct' | 'burn' | 'root' | 'vuln' | 'sleep' | 'wake' | 'ward' | 'decoy' | 'regen' | 'cleanse' | 'shield' | 'counter' | 'swap' | 'blink' | 'drain' | 'chill' | 'encore' | 'guardEnd' | 'cdCut' | 'streak' | 'split' | 'shieldBlock' | 'freeze' | 'nightmare' | 'statue' | 'crucify' | 'bloomUp' | 'purge' | 'purgeHit' | 'catDrop' | 'wrath' | 'prey' | 'soulMark' | 'shadowRise' | 'wrathBurst' | 'rescue' | 'endure'; value: number; x: number; y: number }
   /** 残る場（火の海・桜の結界・吹雪）：置いた／消えた */
   | { type: 'gate'; tick: number; id: number; ownerId: number; state: 'opened' | 'linked' | 'gone' | 'pass'; ax: number; ay: number; bx?: number; by?: number; turns: number; unitId?: number }
   | { type: 'zone'; tick: number; id: number; ownerId: number; kind: 'fire' | 'heal' | 'frost' | 'ice' | 'miasma'; x: number; y: number; radius: number; turns: number; state: 'placed' | 'gone' | 'move' }

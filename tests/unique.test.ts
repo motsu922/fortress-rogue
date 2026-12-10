@@ -74,7 +74,7 @@ describe('キャラ固有スキル', () => {
     expect(TANKS.hood_sword.base).toBe('phantom');
   });
 
-  it('カイエン：特攻が当たった敵を炎上させる', () => {
+  it('カイエン：特攻の炎上は背水に置き換えた（DECISIONS 388）', () => {
     const b = new Battle(setup(['crimson_sword'], ['orc_warrior']));
     const [me, foe] = b.tanks;
     place(b, 1, 600);
@@ -82,7 +82,7 @@ describe('キャラ固有スキル', () => {
     me.charging = []; me.chargeWeapon = 'leap';
     I(b).chargeContact(me);
     expect(foe.hp).toBeLessThan(foe.maxHp);
-    expect(foe.poison?.burn).toBe(true);
+    expect(foe.poison?.burn).toBeFalsy();
   });
 
   it('ガルド：竜爪の大地割りは着地で前の地面を割る', () => {

@@ -11,7 +11,7 @@ describe('図鑑', () => {
     expect(codexCount(s, 'hero')).toBe(2);
     s.units = [];
     expect(codexCount(s, 'hero')).toBe(2);
-    expect(codexTotal('hero')).toBe(24); // 練り直し中のキャラは図鑑から外す（DECISIONS 359・360。387 で10体を戻した）
+    expect(codexTotal('hero')).toBe(26); // 練り直し中のキャラは図鑑から外す（DECISIONS 359・360。387 で10体、388 で2体を戻した）
   });
   it('倒した魔物だけを数え、討伐数を足していく', () => {
     const s = fresh(['storm']);

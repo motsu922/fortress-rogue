@@ -312,6 +312,8 @@ export class Battle {
   resumeSeq = 0;
   /** 星門の2発目待ち：手番を終えられず、弾を撃つわざしか使えない（DECISIONS 383） */
   mustShoot = false;
+  /** 二度撃ちを使った手番（DECISIONS 388） */
+  private doubleTurn = -1;
   private actionHitEnemy = false;
   /** 装備の撃破時の回復をこの行動で使ったか */
   private actionKillHealed = false;
@@ -833,7 +835,13 @@ export class Battle {
   }
   /** 素早さ */
   speedOf(t: TankState): number {
-    return speedOf(this.defOf(t));
+    const ls = this.defOf(t).lastStand;
+    const base = speedOf(this.defOf(t));
+    return ls ? Math.round(base * (1 + ls.speed * this.lostHpRate(t))) : base;
+  }
+  /** 失ったHPの割合（0〜1） */
+  private lostHpRate(t: TankState): number {
+    return t.maxHp > 0 ? Math.max(0, Math.min(1, 1 - t.hp / t.maxHp)) : 0;
   }
   /** わざのクールダウン（ターン制。自分の手番の回数） */
   turnCooldown(w: WeaponDef): number {
@@ -849,7 +857,8 @@ export class Battle {
     const d = this.defOf(owner);
     const moon = d.moonCycle ? 1 + (owner.moon ?? 0) * d.moonCycle.step : 1;
     const charge = d.chargeMagic ? 1 + (owner.charge ?? 0) * d.chargeMagic.step : 1;
-    return d.firepower * (d.berserk && owner.hp <= owner.maxHp / 2 ? d.berserk : 1) * (owner.buff?.attack ?? 1) * moon * charge;
+    const stand = d.lastStand ? 1 + d.lastStand.attack * this.lostHpRate(owner) : 1;
+    return d.firepower * (d.berserk && owner.hp <= owner.maxHp / 2 ? d.berserk : 1) * (owner.buff?.attack ?? 1) * moon * charge * stand;
   }
 
   /** スキルレベルによる威力・効果の倍率（Lv1 = 1、1段ごとに +SKILL_STEP） */
@@ -1076,6 +1085,11 @@ export class Battle {
         if (w.carry && !this.carryTarget(t)) return false;
         this.fire(t);
         this.mustShoot = false;
+        // 二度撃ち（リリィ）：この手番の1発目なら、弾が落ち着いたあとにもう1発（DECISIONS 388）
+        if (def.doubleShot && !this.realtime && this.doubleTurn !== this.turn) {
+          this.doubleTurn = this.turn;
+          this.gateResume = true;
+        }
         t.lastWeaponId = w.id;
         // クールダウン：自分の次の手番から N 回のあいだ使えない（手番の始めに1つ減るので +1）
         const cd = this.turnCooldown(w);
@@ -3300,6 +3314,13 @@ export class Battle {
       t.deathCause = 'hp';
       t.reviveTurn = this.turn + rt;
       this.emit({ type: 'destroyed', tick: this.tick, unitId: t.id, cause, x: t.x, y: t.y });
+      return;
+    }
+    // 背水（カイエン）：1戦に1回、倒れる一撃を HP1 で耐える（落下では耐えない。DECISIONS 388）
+    if (this.defOf(t).lastStand && cause === 'hp' && !t.enduredOnce) {
+      t.enduredOnce = true;
+      t.hp = 1;
+      this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'endure', value: 1, x: t.x, y: t.y });
       return;
     }
     if (ro && cause === 'hp' && !t.revivedOnce) {
