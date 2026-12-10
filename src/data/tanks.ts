@@ -978,10 +978,10 @@ const LIMITED: TankDef[] = [
     trait: { name: '人形使い', text: '攻撃は使い魔だけ・使い魔は置いた手番から誰の手番でも手番の終わりに撃ち、敵の攻撃を引きつける' } }),
   // ── 銃士 ──
   limited('phantom_mirage', { id: 'iron_gunner', rarity: 'SR', name: 'グレイヴ', epithet: '黒鉄の銃士', nameEn: 'GRAVE', role: '貫通・狙撃',
-    description: '黒い鎧の傭兵。弾丸は並んだ敵を5体まで貫く。',
-    weapons: ['bullet_pierce', 'bouncer', 'rail'], pierceMaxAdd: 2,
-    trait: { name: '徹甲', text: '貫通弾が貫ける敵 3→5・銃弾は真っ直ぐ飛び、風を受けない・素早さが高い' },
-    weaponNames: { bullet_pierce: '徹甲弾', bouncer: '手榴弾', rail: '狙撃弾' } }),
+    description: '黒い鎧の傭兵。丘も壁も関係ない。地面ごと掘り抜いて、隠れた敵を撃つ。',
+    weapons: ['bullet_pierce', 'drill_shot', 'rail'], signature: 'drill_shot', pierceMaxAdd: 2,
+    trait: { name: '徹甲', text: '貫通弾が貫ける敵 3→5・掘削弾は地形を150まで掘り抜いてトンネルを残す・銃弾は真っ直ぐ飛び、風を受けない・素早さが高い' },
+    weaponNames: { bullet_pierce: '徹甲弾', drill_shot: '掘削弾', rail: '狙撃弾' } }),
   // ── 盗賊 ──
   limited('phantom', { id: 'cat_blades', rarity: 'SR', name: 'ミャオ', epithet: '猫耳の双剣士', nameEn: 'MYAO', role: '近接・奇襲',
     description: '気まぐれな猫族の双剣使い。猫の爪で引っかかれた敵は、しばらく動きが鈍る。',

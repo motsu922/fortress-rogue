@@ -1413,6 +1413,24 @@ export class Battle {
   }
   private miasmaSent = new Map<number, number>();
 
+  /** 掘削弾（DECISIONS 373）：地形の中を進んでいる弾の所を掘り、トンネルを残す */
+  private drillTunnels(): void {
+    for (const p of this.projectiles) {
+      if (!p.alive) continue;
+      const d = (p.weapon ?? WEAPONS[p.weaponId]).drill;
+      if (!d) continue;
+      const owner = this.tanks[p.ownerId];
+      // 1ステップで進んだ線の上を、すき間なく掘る（弾の後ろだけ。前を掘ると掘れる距離が延びてしまう）
+      for (const k of [1, 0.5]) {
+        const x = p.x - p.vx * FIXED_DT * k;
+        const y = p.y - p.vy * FIXED_DT * k;
+        if (!this.terrain.isSolid(x, y)) continue;
+        const carve = this.terrain.carve(x, y, d.radius, 'circle', 1);
+        if (owner) owner.stats.terrainDestroyed += carve.removed;
+      }
+    }
+  }
+
   /** 凍る大地の上にいるか（DECISIONS 367）。ボス・飛ぶもの・ぶら下がり中は滑らない */
   onIce(t: TankState): boolean {
     if (!t.grounded || t.hook || this.defOf(t).boss || this.defOf(t).flying) return false;
@@ -1729,6 +1747,7 @@ export class Battle {
     if (this.phase === 'flight') {
       const env = this.env();
       const res = advanceProjectiles(this.projectiles, env, () => this.projSeq++);
+      this.drillTunnels();
       for (const s of res.spawned) {
         this.emit({ type: 'split', tick: this.tick, projId: s.parent.id, x: s.parent.x, y: s.parent.y, weaponId: s.parent.weaponId });
         for (const c of s.children) {
@@ -1879,6 +1898,7 @@ export class Battle {
     if (this.projectiles.length > 0) {
       const env = this.env();
       const res = advanceProjectiles(this.projectiles, env, () => this.projSeq++);
+      this.drillTunnels();
       for (const s of res.spawned) {
         this.emit({ type: 'split', tick: this.tick, projId: s.parent.id, x: s.parent.x, y: s.parent.y, weaponId: s.parent.weaponId });
         for (const c of s.children) this.emit({ type: 'projectileSpawn', tick: this.tick, projId: c.id, parentId: s.parent.id, x: c.x, y: c.y, weaponId: c.weaponId, generation: c.generation });

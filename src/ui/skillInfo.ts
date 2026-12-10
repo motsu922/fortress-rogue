@@ -74,6 +74,7 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     if (wh.zone?.kind === 'ice') out.push(`凍る範囲 ${Math.round(wh.zone.radius * sp)} ${wh.zone.turns}ターン`);
     else if (wh.zone?.kind === 'miasma') out.push(`雲の毒 ${Math.round(wh.zone.amount * sp)}×2 ${wh.zone.turns}ターン`);
     else if (wh.zone) out.push(`${wh.zone.kind === 'heal' ? '場の回復' : '場のダメージ'} ${Math.round(wh.zone.amount * sp)} ${wh.zone.turns}ターン`);
+    if (w.drill) out.push(`掘る深さ ${w.pierce ?? 0}`);
     if (wh.shield) out.push(`盾 ${Math.round(wh.shield.amount * sp)}`);
     if (wh.timeWarp) out.push(`仲間を早める ${Math.round(wh.timeWarp.haste * sp)}`);
     if (wh.snare) out.push(`スロウ ${Math.round(slowRate(wh.snare.delay) * 100)}%`);
