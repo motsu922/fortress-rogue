@@ -52,7 +52,8 @@ describe('落下からの復帰（DECISIONS 226）', () => {
     expect(Math.abs(t.x - home)).toBeLessThan(60);
   });
 
-  it('最後の1体が落ちても、戻ってくるまで戦闘は終わらない', () => {
+  // DECISIONS 379：立っている者がいなければ、戻ってくるのを待たずに決着（以前は終わらなかった）
+  it('最後の1体が落ちたら、戻ってくるのを待たずに決着する', () => {
     const b = mk(true);
     b.tanks[1].alive = false;
     b.tanks[1].hp = 0;
@@ -62,6 +63,6 @@ describe('落下からの復帰（DECISIONS 226）', () => {
       b.drainEvents();
     }
     expect(b.tanks[0].alive).toBe(false);
-    expect(b.phase).not.toBe('over');
+    expect(b.phase).toBe('over');
   });
 });

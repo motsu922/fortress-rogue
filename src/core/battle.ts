@@ -3309,8 +3309,11 @@ export class Battle {
 
   /** 決着の判定（どちらかの陣営が全滅。大ボスを倒しても勝ち） */
   private checkEnd(): boolean {
-    // 落ちて戻ってくる途中のユニットは、まだ戦っている
-    const inPlay = (u: TankState) => u.alive || (u.respawnIn ?? 0) > 0 || !!u.dormant;
+    // 落ちて戻ってくる途中のユニットは、同じ陣営に立っている仲間がいる間だけ戦っている扱い。
+    // 立っている者がいなくなれば、戻ってくるのを待たずに全滅とする（DECISIONS 379）
+    const standing = (u: TankState) => u.alive || !!u.dormant;
+    const teamStanding = (team: number) => this.tanks.some((u) => standing(u) && u.team === team && !this.isTreasure(u));
+    const inPlay = (u: TankState) => standing(u) || ((u.respawnIn ?? 0) > 0 && teamStanding(u.team));
     const playerAlive = this.tanks.some((u) => inPlay(u) && u.team === PLAYER_TEAM);
     const enemyAlive = this.tanks.some((u) => inPlay(u) && u.team !== PLAYER_TEAM && !this.isTreasure(u));
     // 大ボスを倒したら、ほかの敵が残っていてもその時点で勝ち（DECISIONS 255）
