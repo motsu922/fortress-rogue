@@ -108,7 +108,8 @@ run('contribution index', () => {
     const [si, sn] = (process.env.CONTRIB_SHARD ?? '0/1').split('/').map(Number);
     const only = process.env.CONTRIB_ONLY?.split(',');
     const growths = (process.env.CONTRIB_GROWTH ?? 'A,B,C').split(',') as Growth[];
-    const chars = HERO_LIST.filter((t) => !only || only.includes(t.id));
+    // CONTRIB_ONLY なら練り直し中のキャラも測れる（戻す前の測定）
+    const chars = only ? only.map((id) => TANKS[id as TankId]) : HERO_LIST;
     const jobs: { c: (typeof chars)[number]; g: Growth }[] = [];
     for (const c of chars) for (const g of growths) jobs.push({ c, g });
     const out = process.env.CONTRIB_OUT;

@@ -2,7 +2,7 @@ import type { DelayKey } from './delays';
 
 export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double' | 'bulwark' | 'repair' | 'rally' | 'airstrike' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy'
   // キャラ固有のわざ（docs/CHARACTER_PLAN.md）
-  | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen'
+  | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom'
   | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive'
   | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet'
   // 新しい仕組みのわざ（DECISIONS 134）
@@ -37,6 +37,10 @@ export interface WarheadDef {
   vuln?: number;
   /** 眠り：当たった敵は次の手番を飛ばす（攻撃を受けると起きる） */
   sleep?: boolean;
+  /** 凍結：当たった敵に凍結を付ける（スロウと一緒。DECISIONS 362） */
+  freeze?: boolean;
+  /** 開花（フローラ。DECISIONS 362）：着弾点から radius 内の敵の状態異常を組み合わせで咲かせる */
+  bloom?: { radius: number };
   /** 浄化：回復した仲間の毒・スロウ・移動封じ・眠りを消す */
   cleanse?: boolean;
   /** 爆薬樽：着弾点に樽を置く（爆発しない）。後で爆風に巻き込まれると、この弾頭で大爆発する */
@@ -223,7 +227,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
 };
 
 // ---------- 機体ごとの専用武器 ----------
-const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId | 'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard'>, WeaponDef> = {
+const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId | 'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard'>, WeaponDef> = {
   howitzer: {
     id: 'howitzer',
     name: '火球',
@@ -578,7 +582,7 @@ const CLASS_KIT: Record<'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy
 };
 
 /** キャラ固有のわざ（docs/CHARACTER_PLAN.md。限定キャラだけが持つ） */
-const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw', WeaponDef> = {
+const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw', WeaponDef> = {
   flash_bomb: {
     id: 'flash_bomb', name: '閃光弾', short: 'FLASH',
     description: '山なりに投げる閃光弾。弾けた光で範囲の敵の目をくらませ、スロウにする。威力は低い。',
@@ -627,7 +631,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
     id: 'frost_bolt', name: '氷結の魔弾', short: 'FROST BOLT',
     description: '凍てつく魔弾。当たった敵を凍らせてスロウにし、次に受ける一撃を1.3倍にする。',
     delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.9,
-    warhead: { damage: 210, blastRadius: 30, craterRadius: 12, craterShape: 'circle', rockPower: 0.4, snare: { delay: 90 }, vuln: 0.3 },
+    warhead: { damage: 210, blastRadius: 30, craterRadius: 12, craterShape: 'circle', rockPower: 0.4, snare: { delay: 90 }, vuln: 0.3, freeze: true },
     fx: { color: 0x9ae0ff, trailColor: 0x5ab0ff, explosionScale: 0.9, shake: 4 },
   },
   moon_thunder: {
@@ -745,6 +749,14 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
     delayKey: 'splitShot', behavior: 'standard', muzzleSpeed: 500, mass: 0.8, gravityScale: 1, windFactor: 1.1,
     warhead: { damage: 40, blastRadius: 46, craterRadius: 6, craterShape: 'circle', rockPower: 0.1, sleep: true },
     fx: { color: 0xf0b0ff, trailColor: 0xd080ff, explosionScale: 1, shake: 2 },
+  },
+  bloom: {
+    id: 'bloom', name: '開花', short: 'BLOOM',
+    description: '花の種を投げる。着弾点から80以内の敵の状態異常を、組み合わせで咲かせる。眠り＋毒＝悪夢（毒3回分を今すぐ・眠りは続く）、スロウ＋凍結＝氷像（次の手番を飛ばす）、移動封じ＋弱点の印＝磔（次の一撃 ×2）。組み合わせが無ければ、ついている状態異常が倍の長さになる。ダメージは無い。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 500, mass: 0.8, gravityScale: 1, windFactor: 1,
+    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, bloom: { radius: 80 } },
+    cooldownTurns: 2,
+    fx: { color: 0xff9fd0, trailColor: 0xff70b8, explosionScale: 0.8, shake: 0 },
   },
 };
 

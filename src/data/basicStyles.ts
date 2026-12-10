@@ -78,7 +78,6 @@ export const BASIC_STYLE_OF: Record<string, BasicStyle> = {
   medic: 'scatter',
   saint: 'scatter',
   sakura_miko: 'scatter',
-  flower_fairy: 'scatter',
   harmonia: 'scatter',
   striker: 'scatter',
   cannon_princess: 'scatter',

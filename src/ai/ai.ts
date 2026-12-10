@@ -1,6 +1,6 @@
 import { simulateShot, spawnShot } from '../combat/shot';
 import type { TracedImpact } from '../combat/shot';
-import { barrelGeometry, hitboxOf, TURRET } from '../core/battle';
+import { BLOOM, barrelGeometry, hitboxOf, TURRET } from '../core/battle';
 import type { Battle } from '../core/battle';
 import type { Rng } from '../core/rng';
 import type { Difficulty, TankState } from '../core/types';
@@ -391,6 +391,17 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       for (const t of tanks) {
         if (!t.alive || t.team !== shooter.team || (t.shield ?? 0) > 0) continue;
         if (Math.hypot(t.x - im.x, t.y - 8 - im.y) <= wh.shield.radius) support += wh.shield.amount * (t.hp < t.maxHp * 0.4 ? 1.2 : t.hp < t.maxHp * 0.7 ? 0.9 : 0.5);
+      }
+    }
+    // 開花（DECISIONS 362）：咲く組み合わせの価値
+    if (wh.bloom) {
+      for (const t of tanks) {
+        if (!t.alive || t.team === shooter.team || Math.hypot(t.x - im.x, t.y - 8 - im.y) > wh.bloom.radius) continue;
+        const p = battle.bloomPlan(t);
+        if (p.nightmare && t.poison) support += Math.min(t.hp, t.poison.damage * BLOOM.nightmareTicks) * 1.1;
+        if (p.statue) support += 240;
+        if (p.crucify) support += 160;
+        for (const g of p.grow) support += g === 'sleep' ? 200 : g === 'poison' && t.poison ? t.poison.turns * t.poison.damage * 0.6 : g === 'slow' ? 70 : g === 'root' ? 50 : 30;
       }
     }
     if (!wh.heal && !wh.buff) continue;

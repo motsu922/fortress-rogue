@@ -179,6 +179,10 @@ export class ContribLedger {
       case 'encore':
         this.grantNext.set(s.unitId, s.sourceId);
         break;
+      case 'statue':
+        // 氷像（開花）：飛ばした手番は、氷像にした人のもの（DECISIONS 362）
+        this.setSrc(s.unitId, 'sleep', s.sourceId);
+        break;
       case 'snare':
       case 'root':
       case 'vuln':

@@ -45,6 +45,9 @@ import type {
   TurnEffectKind,
 } from './types';
 
+/** 開花（DECISIONS 362）：悪夢は毒何回分か・磔の次の一撃の上乗せ（1＝×2） */
+export const BLOOM = { nightmareTicks: 3, crucifyVuln: 1 } as const;
+
 const MIN_SETTLE_TICKS = Math.round(0.45 / FIXED_DT);
 export const PLAYER_TEAM = 0;
 
@@ -1757,7 +1760,10 @@ export class Battle {
       // クールタイム・スロウ・攻撃強化の期限
       // スロウ：クールタイムの戻りが遅い
       const slowK = t.slow && t.slow.sec > 0 ? 1 - t.slow.rate : 1;
-      if (t.slow && t.slow.sec > 0 && (t.slow.sec -= dt) <= 0) t.slow = undefined;
+      if (t.slow && t.slow.sec > 0 && (t.slow.sec -= dt) <= 0) {
+        t.slow = undefined;
+        t.frozen = undefined;
+      }
       if (t.cooldowns) for (const k of Object.keys(t.cooldowns) as WeaponId[]) t.cooldowns[k] = Math.max(0, (t.cooldowns[k] ?? 0) - dt * slowK);
       t.hookCd = Math.max(0, (t.hookCd ?? 0) - dt);
       if (t.guarding) t.guarding = Math.max(0, t.guarding - dt);
@@ -2070,6 +2076,11 @@ export class Battle {
           // スロウ：しばらく行動ゲージの溜まりが遅くなる
           this.applySlow(t, wh.snare.delay, owner);
         }
+        // 凍結（DECISIONS 362）：スロウと一緒に付く（スロウが消えると消える）
+        if (wh.freeze && t.slow) {
+          t.frozen = true;
+          this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'freeze', value: 1, x: t.x, y: t.y });
+        }
         // 吹き飛ばし：着弾点から外へ跳ね飛ばす（飛行・ボスは動かない）
         if (wh.knockback && this.canShove(t)) {
           const dir: 1 | -1 = t.x === col.x ? owner.facing : t.x > col.x ? 1 : -1;
@@ -2319,11 +2330,85 @@ export class Battle {
     }
   }
 
+  /**
+   * 開花で何が咲くか（副作用なし。AI の見積もりと共通。DECISIONS 362）。
+   * 組み合わせ（悪夢・氷像・磔）が1つでもあればそれだけ咲く。無ければ、ついている状態異常が倍の長さになる（grow）。
+   */
+  bloomPlan(t: TankState): { nightmare: boolean; statue: boolean; crucify: boolean; grow: ('poison' | 'slow' | 'sleep' | 'root' | 'mark')[] } {
+    const boss = !!this.defOf(t).boss;
+    const nightmare = !!t.asleep && !!t.poison;
+    const statue = !!t.frozen && !!t.slow && !t.statue && !boss;
+    const crucify = !!(t.rooted || t.rootedTurn) && !!t.mark;
+    if (nightmare || statue || crucify) return { nightmare, statue, crucify, grow: [] };
+    const grow: ('poison' | 'slow' | 'sleep' | 'root' | 'mark')[] = [];
+    if (t.poison) grow.push('poison');
+    if (t.slow) grow.push('slow');
+    if (t.asleep) grow.push('sleep');
+    if (t.rooted) grow.push('root');
+    if (t.mark) grow.push('mark');
+    return { nightmare, statue, crucify, grow };
+  }
+
+  /** 開花：着弾点から radius 内の敵の状態異常を咲かせる */
+  private applyBloom(owner: TankState, x: number, y: number, radius: number): void {
+    const st = (t: TankState, kind: 'nightmare' | 'statue' | 'crucify' | 'bloomUp', value: number) =>
+      this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind, value, x: t.x, y: t.y });
+    for (const t of this.tanks) {
+      if (!t.alive || t.team === owner.team || Math.hypot(t.x - x, t.y - 8 - y) > radius) continue;
+      const plan = this.bloomPlan(t);
+      if (plan.crucify) {
+        // 磔：次に受ける一撃が ×2（脆弱として付く。誰の一撃でも）
+        t.vuln = Math.max(t.vuln ?? 0, BLOOM.crucifyVuln);
+        st(t, 'crucify', Math.round(BLOOM.crucifyVuln * 100));
+      }
+      if (plan.statue) {
+        t.statue = true;
+        if (this.realtime) t.stun = Math.max(t.stun ?? 0, REALTIME.DISABLE_SECONDS);
+        st(t, 'statue', 1);
+      }
+      if (plan.nightmare && t.poison) {
+        // 悪夢：毒3回分を今すぐ。眠りは続く（このダメージでは起きない）
+        const dmg = Math.min(t.hp, t.poison.damage * BLOOM.nightmareTicks);
+        st(t, 'nightmare', dmg);
+        t.hp = Math.max(0, t.hp - dmg);
+        t.stats.damageTaken += dmg;
+        owner.stats.damageDealt += dmg;
+        this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount: dmg, hitType: 'poison', x: t.x, y: t.y - 10, hpAfter: t.hp });
+        if (t.hp <= 0) {
+          this.onKill(owner);
+          this.destroy(t, 'hp');
+          continue;
+        }
+      }
+      if (!plan.grow.length) continue;
+      const L = t.rtLeft;
+      for (const g of plan.grow) {
+        if (g === 'poison' && t.poison) t.poison.turns *= 2;
+        if (g === 'slow' && t.slow) {
+          t.slow.turns *= 2;
+          t.slow.sec *= 2;
+        }
+        if (g === 'sleep') {
+          if (this.realtime && L?.sleep) L.sleep *= 2;
+          else t.sleepMore = Math.max(t.sleepMore ?? 0, 1);
+        }
+        if (g === 'root') {
+          if (this.realtime && L?.root) L.root *= 2;
+          else t.rootMore = Math.max(t.rootMore ?? 0, 1);
+        }
+        if (g === 'mark' && t.mark) t.mark.uses = (t.mark.uses ?? 1) + 1;
+      }
+      st(t, 'bloomUp', plan.grow.length);
+    }
+  }
+
   /** 修理・鼓舞・防壁の効果（味方＝発射者と同じチーム） */
   private applySupport(owner: TankState, wh: WarheadDef, x: number, y: number, weaponId?: WeaponId): void {
     // スキルレベルと装備（回復・強化の量）
     const k = this.skillPower(owner, weaponId) * (this.defOf(owner).supportMult ?? 1);
     const near = (t: TankState, r: number) => Math.hypot(t.x - x, t.y - 8 - y) <= r;
+    // 開花の範囲はスキルLvで広がる
+    if (wh.bloom) this.applyBloom(owner, x, y, wh.bloom.radius * this.skillPower(owner, weaponId));
     if (wh.heal) {
       for (const t of this.tanks) {
         if (!t.alive || t.team !== owner.team || !near(t, wh.heal.radius)) continue;
@@ -2334,6 +2419,7 @@ export class Battle {
         if (wh.cleanse && (t.poison || t.rooted || t.rootedTurn || t.asleep || t.slow)) {
           t.poison = undefined;
           t.slow = undefined;
+          t.frozen = undefined;
           t.rooted = false;
           t.rootedTurn = false;
           t.asleep = false;
@@ -2963,7 +3049,10 @@ export class Battle {
     }
     const t = this.tanks[next.id];
     // スロウ：遅く溜まったゲージを使い切ったら解ける
-    if (t.slow && t.slow.turns <= 0) t.slow = undefined;
+    if (t.slow && t.slow.turns <= 0) {
+      t.slow = undefined;
+      t.frozen = undefined;
+    }
     // ATB：時計を手番の時刻にそろえる（速める効果で時刻が時計より前になっていても、そこから次のディレイを数える）
     if (this.atb) {
       t.nextTime = this.clock;
@@ -3002,14 +3091,23 @@ export class Battle {
     }
     // 移動封じ：この手番は歩けない
     t.rootedTurn = !!t.rooted;
-    t.rooted = false;
+    // 開花で延びた移動封じ：次の手番も歩けない
+    if ((t.rootMore ?? 0) > 0 && t.rooted) t.rootMore = (t.rootMore ?? 0) - 1;
+    else t.rooted = false;
     if (t.rootedTurn) {
       t.moveUsed = this.defOf(t).moveRange;
       this.contrib.rooted(t.id);
     }
     // 眠り：この手番を飛ばす（step で手番を終える）
-    t.sleepSkip = !!t.asleep;
-    t.asleep = false;
+    // 氷像（開花）：攻撃では解けず、この手番を飛ばす
+    t.sleepSkip = !!t.asleep || !!t.statue;
+    t.statue = false;
+    // 開花で延びた眠り：次の手番も眠ったまま（攻撃を受ければ起きる）
+    if ((t.sleepMore ?? 0) > 0 && t.asleep) t.sleepMore = (t.sleepMore ?? 0) - 1;
+    else {
+      t.asleep = false;
+      t.sleepMore = 0;
+    }
     // 自分が付けた弱点の印は、自分の次の手番で消える
     for (const o of this.tanks) if (o.mark?.sourceId === t.id) o.mark = undefined;
     this.moveInput = 0;

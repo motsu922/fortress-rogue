@@ -75,6 +75,7 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     if (wh.shield) out.push(`盾 ${Math.round(wh.shield.amount * sp)}`);
     if (wh.timeWarp) out.push(`仲間を早める ${Math.round(wh.timeWarp.haste * sp)}`);
     if (wh.snare) out.push(`スロウ ${Math.round(slowRate(wh.snare.delay) * 100)}%`);
+    if (wh.bloom) out.push(`開花の範囲 ${Math.round(wh.bloom.radius * sp)}`);
   }
   if (o.cooldown !== undefined) out.push(`クールタイム ${o.cooldown.toFixed(1)}秒`);
   else if (o.turnCd !== undefined && !w.melee && !w.leap && !w.guard) out.push(o.turnCd === 0 ? 'クールダウン 0' : `クールダウン ${o.turnCd}`);

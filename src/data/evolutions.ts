@@ -104,6 +104,7 @@ export const EVOLUTIONS: Partial<Record<WeaponId, Evolution>> = {
   sakura_bless: { kai: { text: '癒した味方に盾', apply: wh(shield(70, 150)) } },
   sakura_field: { kai: { text: '張ると周りの味方に盾', apply: wh(shield(100, 120)) }, shin: { text: '結界が長く続き、状態異常も治す', apply: wh((h) => ({ ...(h.zone ? { zone: { ...h.zone, turns: h.zone.turns + 1 } } : {}), cleanse: true, ...heal(100, 60)(h) })) } },
   life_drain: { kai: { text: '吸命が隣の敵へ跳ぶ（2体）', apply: wh(chainAdd(110, 90, 2)) } },
+  bloom: { kai: { text: '広く咲く', apply: (w) => ({ ...w, warhead: { ...w.warhead, bloom: { radius: Math.round(w.warhead.bloom!.radius * 1.25) } } }) }, shin: { text: 'さらに広く咲き、すぐ次が使える', apply: (w) => ({ ...w, cooldownTurns: 1, warhead: { ...w.warhead, bloom: { radius: Math.round(w.warhead.bloom!.radius * 1.5) } } }) } },
   sleep_pollen: { kai: { text: '毒の花粉', apply: wh(poison(2, 60)) }, shin: { text: '広く舞い、守りを下げる', apply: wh((h) => ({ ...blast(1.4)(h), ...vuln(0.3)(h) })) } },
   moon_triple: { kai: { text: '5本同時に放つ', apply: volley(2) } },
   fire_field: { kai: { text: '炎でスロウ', apply: wh(snare(60)) } },

@@ -2824,6 +2824,24 @@ export class BattleScene extends Phaser.Scene {
           this.popup({ x: t.x, y: t.y - 66, text: `吸命 +${e.value}`, color: 0xd080ff });
         } else if (e.kind === 'chill') {
           this.popup({ x: t.x, y: t.y - 54, text: '凍えて足が鈍る', color: 0xc0f0ff });
+        } else if (e.kind === 'freeze') {
+          this.popup({ x: t.x, y: t.y - 66, text: '凍結', color: 0x9ae0ff });
+          this.effects.splitBurst(t.x, t.y - 10, 0x9ae0ff);
+        } else if (e.kind === 'nightmare') {
+          this.popup({ x: t.x, y: t.y - 66, text: '開花・悪夢！', color: 0xc070ff, big: true });
+          this.playFx('sleep', t.x, t.y - 16, 50);
+          this.effects.splitBurst(t.x, t.y - 14, 0xc070ff);
+        } else if (e.kind === 'statue') {
+          this.popup({ x: t.x, y: t.y - 66, text: this.battle.realtime ? `開花・氷像！（${REALTIME.DISABLE_SECONDS}秒 動けない）` : '開花・氷像！（次の手番を飛ばす）', color: 0xb0f0ff, big: true });
+          this.playFx('frost', t.x, t.y, 50);
+          this.effects.splitBurst(t.x, t.y - 14, 0xb0f0ff);
+        } else if (e.kind === 'crucify') {
+          this.popup({ x: t.x, y: t.y - 66, text: '開花・磔！（次の一撃 ×2）', color: 0xff80c0, big: true });
+          this.playFx('shadow_bind', t.x, t.y, 50);
+          this.effects.splitBurst(t.x, t.y - 14, 0xff80c0);
+        } else if (e.kind === 'bloomUp') {
+          this.popup({ x: t.x, y: t.y - 66, text: '開花（状態異常が倍の長さに）', color: 0xff9fd0 });
+          this.effects.splitBurst(t.x, t.y - 14, 0xff9fd0);
         } else if (e.kind === 'encore') {
           this.popup({ x: t.x, y: t.y - 66, text: 'アンコール！もう一度', color: 0xffc0f0, big: true });
           this.playFx('holy', t.x, t.y, 50);
