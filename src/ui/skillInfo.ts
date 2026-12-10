@@ -1,5 +1,5 @@
 /** わざの効果の数値（戦闘中の長押し・編成画面のスキル詳細で共通） */
-import { NIGHT, REWIND_LV_HEAL, SKILL_STEP, THROW_BUFF, TUNE_BOOST, TURRET, lvBonus } from '../core/battle';
+import { NIGHT, SKILL_STEP, THROW_BUFF, TUNE_BOOST, TURRET, lvBonus } from '../core/battle';
 import { FIELD_PULSE } from '../data/weapons';
 import type { WeaponDef } from '../data/weapons';
 import { slowRate } from '../data/turns';
@@ -48,10 +48,6 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     out.push(`${w.instant.turns}ターン`);
   } else if (w.cast === 'selfShield') {
     out.push(`盾 ${Math.round((w.selfShield ?? 0) * sp)}`);
-  } else if (w.cast === 'rewind') {
-    out.push('仲間1人を前の手番の始めへ', '倒れていても戻せる');
-    const rh = (w.rewindHeal ?? 0) + REWIND_LV_HEAL * (o.lv - 1) * (o.starMult ?? 1);
-    if (rh > 0) out.push(`戻したあと回復 ${Math.round(rh * 100)}%`);
   } else if (w.cast === 'encore') {
     if (w.encoreBuff) out.push(`攻撃 ×${bonus(w.encoreBuff).toFixed(2)}`);
   } else if (w.cast === 'familiarBoost' && w.familiarBoost) {
@@ -78,7 +74,6 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     if (wh.zone?.kind === 'ice') out.push(`凍る範囲 ${Math.round(wh.zone.radius * sp)} ${wh.zone.turns}ターン`);
     else if (wh.zone?.kind === 'miasma') out.push(`雲の毒 ${Math.round(wh.zone.amount * sp)}×2 ${wh.zone.turns}ターン`);
     else if (wh.zone) out.push(`${wh.zone.kind === 'heal' ? '場の回復' : '場のダメージ'} ${Math.round(wh.zone.amount * sp)} ${wh.zone.turns}ターン`);
-    if (wh.gaugeBack) out.push(`手番を戻す ${Math.round(wh.gaugeBack * sp)}`);
     if (w.drill) out.push(`掘る深さ ${w.pierce ?? 0}`);
     if (wh.shield) out.push(`盾 ${Math.round(wh.shield.amount * sp)}`);
     if (wh.timeWarp) out.push(`仲間を早める ${Math.round(wh.timeWarp.haste * sp)}`);

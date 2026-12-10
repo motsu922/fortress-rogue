@@ -966,7 +966,7 @@ export class BattleScene extends Phaser.Scene {
       sleep_pollen: 'sleep', dragon_leap: 'crack', quake: 'crack', time_sand: 'time', sakura_bless: 'sakura',
       // 新しい仕組みのわざ（DECISIONS 134）
       wind_arrow: 'spark', flame_wave: 'burn', dark_vortex: 'shadow_bind', swap_blade: 'slash', shadow_step: 'shadow_bind',
-      gold_shield: 'gold', fire_field: 'burn', sakura_field: 'sakura', blizzard: 'frost', frozen_ground: 'frost', drill_shot: 'crack', rewind_sand: 'time', time_mire: 'time', life_drain: 'regen',
+      gold_shield: 'gold', fire_field: 'burn', sakura_field: 'sakura', blizzard: 'frost', frozen_ground: 'frost', drill_shot: 'crack', life_drain: 'regen',
     };
     const u = unique[weaponId];
     if (u && effectSheet(u)) return u;
@@ -2868,17 +2868,6 @@ export class BattleScene extends Phaser.Scene {
         } else if (e.kind === 'bloomUp') {
           this.popup({ x: t.x, y: t.y - 66, text: '開花（効果が倍の長さ）', color: 0xff9fd0 });
           this.effects.splitBurst(t.x, t.y - 14, 0xff9fd0);
-        } else if (e.kind === 'gaugeBack') {
-          // 手番ゲージを戻した（時の澱み・時の薬瓶。DECISIONS 375）
-          this.popup({ x: t.x, y: t.y - 62, text: '時が澱む（手番が遅れる）', color: 0xc0a0ff });
-          this.playFx('time', t.x, t.y, 36);
-        } else if (e.kind === 'rewind') {
-          // 巻き戻しの砂：元いた所に砂の渦、戻った先に光
-          this.playFx('time', e.x, e.y, 46);
-          this.effects.splitBurst(e.x, e.y - 14, 0xffe080);
-          this.playFx('time', t.x, t.y, 56);
-          this.popup({ x: t.x, y: t.y - 70, text: e.value > 0 ? `巻き戻し！（HP +${e.value}）` : '巻き戻し！', color: 0xffe080, big: true });
-          this.bgFlash(0.6);
         } else if (e.kind === 'encore') {
           this.popup({ x: t.x, y: t.y - 66, text: 'アンコール！もう一度', color: 0xffc0f0, big: true });
           this.playFx('holy', t.x, t.y, 50);

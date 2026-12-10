@@ -91,10 +91,6 @@ export class ContribLedger {
     const by = this.sourceOf(unitId, 'snare');
     if (by >= 0 && frac > 0) this.denials.push({ by, enemy: unitId, turns: frac });
   }
-  /** 手番ゲージを戻した（by が直接。frac＝ふだんの1手番に対して遅れた割合。DECISIONS 375） */
-  delayed(by: number, enemy: number, frac: number): void {
-    if (frac > 0) this.denials.push({ by, enemy, turns: frac });
-  }
   /** 移動封じでこの手番は歩けない */
   rooted(unitId: number): void {
     const by = this.sourceOf(unitId, 'root');
