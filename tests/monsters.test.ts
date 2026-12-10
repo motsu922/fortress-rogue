@@ -20,7 +20,8 @@ describe('monsters (enemy-only units)', () => {
     // 飛ぶ魔物はハーピーと鬼火の精だけ（DECISIONS 163）
     expect(MONSTER_LIST.filter((m) => m.flying).map((m) => m.id).sort()).toEqual(['harpy', 'wisp']);
     for (const m of MONSTER_LIST) {
-      expect(m.weapons).toHaveLength(3);
+      // ゴブリン盾兵は構えを外して2つ（DECISIONS 378）
+      expect(m.weapons, m.id).toHaveLength(m.id === 'goblin_shield' ? 2 : 3);
       expect(m.weakPoints.length).toBeGreaterThan(0);
       for (const w of m.weapons) expect(m.weaponNames?.[w]).toBeTruthy();
     }

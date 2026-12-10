@@ -1149,6 +1149,9 @@ export class HudScene extends Phaser.Scene {
     if (a && noAim && a.weaponId === wid) {
       // 押すだけのわざで、今は使えないもの（砲台が無い・直前に動いた仲間がいない）
       const b = this.bs.battle;
+      if (w.cast === 'wrathBurst' && !((a.wrath ?? 0) > 0)) return this.flash('逆鱗がまだ溜まっていない・攻撃を受けると溜まる');
+      if (w.cast === 'soulChain' && !b.soulChainTargets(a, w).length) return this.flash('鎖の届く所に敵がいない・近づこう');
+      if (w.cast === 'rescue' && !b.rescueTarget(a)) return this.flash('救援できる仲間がいない');
       if (w.cast === 'abyss' && !b.turrets.some((q) => q.ownerId === a.id && q.kind === 'shadow')) return this.flash('影の兵がまだいない・刻印のある敵を倒そう');
       if (w.cast === 'volley' && !b.turrets.some((q) => q.ownerId === a.id)) return this.flash('使い魔がまだいない・先にからくりの使い魔を置こう');
       if ((w.cast === 'grandVolley' || w.cast === 'tune' || w.cast === 'familiarBoost') && !b.turrets.some((q) => q.team === a.team)) return this.flash('味方の使い魔がまだいない・先に使い魔を置こう');

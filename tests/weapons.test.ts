@@ -20,8 +20,10 @@ describe('signature weapons', () => {
   it('every tank has 3 weapons including a unique signature weapon (except Storm)', () => {
     // 騎士（剣士の性能）は盾・特攻の2つ（弾を撃たない）。カイエンは紅蓮の薙ぎ払いが増えて3つ（DECISIONS 134）。
     // からくり系は攻撃が使い魔だけなので、使い魔を置くわざと守り・強化の2つ（DECISIONS 286）
-    const two = ['guardian', 'rookie_guard', 'anemone', 'clock_tinker', 'marionetta'];
-    for (const t of TANK_LIST) expect(t.weapons, t.id).toHaveLength(two.includes(t.id) ? 2 : 3);
+    // 盾を構えるわざは廃止（DECISIONS 378）：トトは特攻だけ
+    const two = ['guardian', 'anemone', 'clock_tinker', 'marionetta'];
+    const one = ['rookie_guard'];
+    for (const t of TANK_LIST) expect(t.weapons, t.id).toHaveLength(one.includes(t.id) ? 1 : two.includes(t.id) ? 2 : 3);
     const sigs = TANK_LIST.filter((t) => t.id !== 'storm' && !t.limited).map((t) => t.weapons[1]);
     expect(new Set(sigs).size).toBeGreaterThanOrEqual(6); // 騎士と盗賊はどちらも跳躍
   });

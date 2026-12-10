@@ -55,7 +55,7 @@ const settle = (b: Battle, sec = 0.5) => {
   for (let i = 0; i < sec / FIXED_DT; i++) b.step();
 };
 
-describe('騎士（盾と特攻）', () => {
+describe('騎士（特攻と突き飛ばし）', () => {
   it('ガチャ・編成に出る。忍者は廃止', () => {
     const ids = TANK_LIST.map((t) => t.id);
     expect(ids).toContain('guardian');
@@ -77,27 +77,23 @@ describe('騎士（盾と特攻）', () => {
     expect(toSword.damage).toBe(Math.round(toPlain.damage * 0.5));
   });
 
-  it('基本行動は「盾を構える」：斬撃は無く、構えると次の自分の手番まで受けるダメージがさらに半分。手番は終わらない', () => {
-    expect(TANKS.guardian.weapons[0]).toBe('leap'); // 騎士系は1番目が特攻（DECISIONS 245）
-    expect(TANKS.guardian.weapons[1]).toBe('guard');
-    expect(TANKS.guardian.weapons as string[]).not.toContain('slash');
+  it('盾を構えるわざは無い。2つ目は突き飛ばし：近くの敵を斬って後ろへ突き飛ばす（DECISIONS 378）', () => {
+    expect(TANKS.guardian.weapons).toEqual(['leap', 'knock_strike']); // 騎士系は1番目が特攻（DECISIONS 245）
+    for (const t of TANK_LIST) for (const w of t.weapons) expect(w === 'guard' || w === 'counter_stance', `${t.id} ${w}`).toBe(false);
     const b = new Battle(setup('guardian'));
     myTurn(b);
+    place(b, 0, 500);
+    nextTo(b, 1, 0, 30);
     const me = b.tanks[0];
     const orc = b.tanks[1];
-    const wh = WEAPONS.normal.warhead;
-    const before = b.hitFor(orc, me, me.x, me.y - 10, me.id, wh)!.damage;
-    b.apply({ type: 'weapon', weaponId: 'guard' });
+    me.facing = 1;
+    const hp0 = orc.hp;
+    const x0 = orc.x;
+    b.apply({ type: 'weapon', weaponId: 'knock_strike' });
     expect(b.apply({ type: 'fire' })).toBe(true);
-    expect(me.guarding).toBe(1);
-    expect(b.hitFor(orc, me, me.x, me.y - 10, me.id, wh)!.damage).toBe(Math.round(before * 0.5) || 1);
-    expect(b.phase).toBe('aiming');
-    expect(b.eventLog.some((e) => e.type === 'guard')).toBe(true);
-    // 次の自分の手番で解ける
-    b.apply({ type: 'endTurn' });
-    settle(b, 0.5);
-    myTurn(b);
-    expect(me.guarding).toBe(0);
+    settle(b, 1.5);
+    expect(orc.hp).toBeLessThan(hp0);
+    expect(orc.x - x0).toBeGreaterThan(20);
   });
 
   it('特攻：飛んでいる途中で敵の体に触れるとダメージ。当たると勢いが止まり、同じ敵には1回だけ', () => {
@@ -204,7 +200,7 @@ describe('騎士（盾と特攻）', () => {
     expect(r.stateHash()).toBe(b.stateHash());
   });
 
-  it('AI：特攻で敵に当てられる跳び方を選ぶ。届かなければ歩くか盾を構える', () => {
+  it('AI：特攻で敵に当てられる跳び方を選ぶ。届かなければ歩くか手番を終える', () => {
     const b = new Battle(setup('guardian'));
     myTurn(b);
     place(b, 0, 400);
@@ -217,18 +213,9 @@ describe('騎士（盾と特攻）', () => {
     place(b, 1, 1150);
     b.tanks[0].moveUsed = 9999;
     b.tanks[0].stamina = 0;
-    expect(planSwordStep(b, 0, 'normal', new Rng(1)).kind).toBe('guard');
+    expect(planSwordStep(b, 0, 'normal', new Rng(1)).kind).toBe('end');
   });
 
-  it('リアルタイム：盾は数秒で解け、スタミナは時間で回復する', () => {
-    const b = new Battle(setup('guardian', true));
-    const me = b.tanks[0];
-    b.apply({ type: 'weapon', weaponId: 'guard' }, 0);
-    expect(b.apply({ type: 'fire' }, 0)).toBe(true);
-    expect(me.guarding).toBeGreaterThan(0);
-    settle(b, WEAPONS.guard.guard!.seconds + 0.2);
-    expect(me.guarding).toBe(0);
-  });
 });
 
 describe('盗賊（近接）', () => {

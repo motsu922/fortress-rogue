@@ -966,7 +966,7 @@ export class BattleScene extends Phaser.Scene {
       sleep_pollen: 'sleep', dragon_leap: 'crack', quake: 'crack', time_sand: 'time', sakura_bless: 'sakura',
       // 新しい仕組みのわざ（DECISIONS 134）
       wind_arrow: 'spark', flame_wave: 'burn', dark_vortex: 'shadow_bind', swap_blade: 'slash', shadow_step: 'shadow_bind',
-      gold_shield: 'gold', fire_field: 'burn', sakura_field: 'sakura', blizzard: 'frost', frozen_ground: 'frost', drill_shot: 'crack', abyss_call: 'shadow_bind', life_drain: 'regen',
+      gold_shield: 'gold', fire_field: 'burn', sakura_field: 'sakura', blizzard: 'frost', frozen_ground: 'frost', drill_shot: 'crack', abyss_call: 'shadow_bind', soul_chain: 'shadow_bind', wrath_burst: 'burn', crimson_slash: 'burn', life_drain: 'regen',
     };
     const u = unique[weaponId];
     if (u && effectSheet(u)) return u;
@@ -2872,6 +2872,16 @@ export class BattleScene extends Phaser.Scene {
         } else if (e.kind === 'purgeHit') {
           this.popup({ x: t.x, y: t.y - 70, text: '祓い返し！', color: 0xff80b0, big: true });
           this.effects.splitBurst(t.x, t.y - 14, 0xff80b0);
+        } else if (e.kind === 'wrathBurst') {
+          this.popup({ x: t.x, y: t.y - 74, text: `逆鱗解放！ ${e.value}`, color: 0xff5a3a, big: true });
+          this.effects.splitBurst(t.x, t.y - 14, 0xff5a3a);
+          this.shake(6, 220);
+        } else if (e.kind === 'rescue') {
+          // 天翼の救援：元の位置に羽、降りた先に光（e.x/e.y は元の位置）
+          this.effects.splitBurst(e.x, e.y - 14, 0xfff0b0);
+          this.effects.splitBurst(t.x, t.y - 20, 0xffffff);
+          this.playFx('revive', t.x, t.y, 48);
+          this.popup({ x: t.x, y: t.y - 70, text: '天翼の救援！', color: 0xfff0b0, big: true });
         } else if (e.kind === 'soulMark') {
           this.popup({ x: t.x, y: t.y - 70, text: '魂の刻印', color: 0xc080ff });
           this.playFx('shadow_bind', t.x, t.y, 40);

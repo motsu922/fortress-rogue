@@ -149,6 +149,10 @@ export const SKILL_STEP = 0.08;
 /** taunt：敵のAIが使い魔を狙う重み（使い魔に与えるダメージ×taunt＋壊せば tauntKill。DECISIONS 288） */
 export const TURRET = { lvDamage: 0.15, lvHp: 0.2, max: 1, maxAwakened: 2, taunt: 1.6, tauntKill: 350 };
 /** 影の兵（ヴァルゼス。DECISIONS 377）：元の敵の通常攻撃の威力（下限・上限）と射程 */
+/** 構えの代わり（DECISIONS 378）：突き飛ばしの上向きの勢い・逆鱗解放の倍率・天翼の救援で仲間の隣に降りる距離 */
+export const KNOCK_UP = 170;
+export const WRATH_BURST_MULT = 1.5;
+export const RESCUE_OFFSET = 22;
 export const SHADOW = { minDamage: 70, maxDamage: 240, fallbackDamage: 110, range: 700 };
 /** 月夜の威力の倍率（仲間の弾すべて・連鎖が乗った弾） */
 export const NIGHT = { all: 1.15, linked: 1.4 };
@@ -850,12 +854,11 @@ export class Battle {
     return Math.max(0.3, WEAPONS.guard.guard!.mult - 0.05 * (this.skillLevel(t, 'guard') - 1));
   }
 
-  /** 肩代わりしてくれる騎士（盾を構えていて、近くにいる、自分以外の味方） */
+  /** 肩代わりしてくれる騎士（近くにいる、自分以外の味方。構えの廃止で常に働く。DECISIONS 378） */
   interceptorFor(target: TankState): TankState | null {
     for (const g of this.tanks) {
-      const gd = this.defOf(g);
-      const r = (gd.intercept ?? 0) * (gd.wrath ? gd.wrath.guardIntercept : 1);
-      if (!r || !g.alive || g.id === target.id || g.team !== target.team || !((g.guarding ?? 0) > 0)) continue;
+      const r = this.defOf(g).intercept ?? 0;
+      if (!r || !g.alive || g.id === target.id || g.team !== target.team) continue;
       if (Math.abs(g.x - target.x) <= r && Math.abs(g.y - target.y) <= r) return g;
     }
     return null;
@@ -1278,6 +1281,7 @@ export class Battle {
       if (w.leap.damage) {
         t.charging = [];
         t.leapFromY = t.y;
+        t.leapFromX = t.x;
         t.chargeWeapon = w.id;
         t.chargeHide = !!w.leap.hide;
       }
@@ -1351,7 +1355,11 @@ export class Battle {
           if (o.hp <= 0) {
             this.onKill(t);
             this.destroy(o, 'hp');
-          } else if (fx) this.stabEffect(t, o, fx);
+          } else {
+            if (fx) this.stabEffect(t, o, fx);
+            // 突き飛ばし（DECISIONS 378）：大きく後ろへ吹き飛ばす
+            if (w.melee.knock && this.canShove(o)) this.shove(o, t.facing, KNOCK_UP, w.melee.knock);
+          }
         }
         hits++;
       }
@@ -1454,6 +1462,7 @@ export class Battle {
       // 竜爪の大地割り：着地の衝撃で前の地面を大きく割る
       const lw = this.weaponFor(t, t.chargeWeapon ?? 'leap').leap;
       if (lw?.landCrater && t.grounded) this.landCrater(t, lw.landCrater);
+      if (lw?.fireTrail && t.leapFromX !== undefined) this.fireTrail(t, t.leapFromX, lw.fireTrail);
       t.charging = null;
       // 闇討ち：着地したら身を隠す
       if (t.chargeHide && t.grounded) {
@@ -2629,6 +2638,56 @@ export class Battle {
       for (const q of mine) this.turretShoot(q);
       return true;
     }
+    // 逆鱗解放（ガルド。DECISIONS 378）：溜めた逆鱗 ×1.5 を周りへの衝撃波に
+    if (w.cast === 'wrathBurst') {
+      const stored = Math.round(t.wrath ?? 0);
+      if (stored <= 0) return false;
+      t.wrath = 0;
+      // スキルLvで倍率が伸びる（resolveImpact が skillPower を掛ける）
+      const dmg = (stored * WRATH_BURST_MULT) / this.firepowerOf(t);
+      this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'wrathBurst', value: Math.round(stored * WRATH_BURST_MULT * this.skillPower(t, w.id)), x: t.x, y: t.y });
+      const p: Projectile = { id: -(500000 + t.id), ownerId: t.id, weaponId: w.id, generation: 1, x: t.x, y: t.y - 10, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: { ...w.warhead, damage: Math.round(dmg) }, alive: false };
+      this.resolveImpact(p, { kind: 'terrain', x: t.x, y: t.y - 10, prevX: t.x, prevY: t.y - 11 });
+      return true;
+    }
+    // 魂の鎖（ヴァルゼス。DECISIONS 378）：周りの敵すべてに魂の刻印
+    if (w.cast === 'soulChain') {
+      const r = this.defOf(t).soulReap;
+      const foes = this.soulChainTargets(t, w);
+      if (!r || !foes.length) return false;
+      for (const o of foes) {
+        o.soulMark = { sourceId: t.id, turnsLeft: r.turns };
+        this.emit({ type: 'status', tick: this.tick, unitId: o.id, sourceId: t.id, kind: 'soulMark', value: r.turns, x: o.x, y: o.y });
+      }
+      // 鎖の傷：刻印を付けてから小さく傷つける（倒せば影の兵が立つ）
+      if (w.warhead.damage > 0) {
+        foes.forEach((o, i) => {
+          if (!o.alive) return;
+          const kp: Projectile = { id: -(510000 + t.id * 10 + i), ownerId: t.id, weaponId: w.id, generation: 1, x: o.x, y: o.y - 10, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: { ...w.warhead, blastRadius: 12, craterRadius: 0 }, alive: false };
+          this.resolveImpact(kp, { kind: 'terrain', x: o.x, y: o.y - 10, prevX: o.x, prevY: o.y - 11 });
+        });
+      }
+      return true;
+    }
+    // 天翼の救援（セラフィナ。DECISIONS 378）：いちばん危ない仲間のそばへ降り、周りの敵を押し返す
+    if (w.cast === 'rescue') {
+      const a = this.rescueTarget(t);
+      if (!a) return false;
+      const from = { x: t.x, y: t.y };
+      const near = this.tanks.filter((o) => o.alive && o.team !== t.team);
+      const foeSide = near.length ? Math.sign(near.reduce((s2, o) => s2 + (o.x - a.x), 0)) || 1 : 1;
+      t.x = Math.max(6, Math.min(this.terrain.width - 6, a.x + foeSide * RESCUE_OFFSET));
+      t.y = Math.min(t.y, a.y) - 40;
+      t.vx = 0;
+      t.vy = 0;
+      t.charging = null;
+      dropToGround(t, this.terrain);
+      t.facing = foeSide < 0 ? -1 : 1;
+      this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'rescue', value: a.id, x: from.x, y: from.y });
+      const p: Projectile = { id: -(510000 + t.id), ownerId: t.id, weaponId: w.id, generation: 1, x: t.x, y: t.y - 8, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: w.warhead, alive: false };
+      this.resolveImpact(p, { kind: 'terrain', x: t.x, y: t.y - 8, prevX: t.x, prevY: t.y - 9 });
+      return true;
+    }
     // 深淵の号令（ヴァルゼス）：自分の影の兵が一斉に撃ち、撃ち終えた影は爆ぜる（DECISIONS 377）
     if (w.cast === 'abyss') {
       const mine = this.turrets.filter((q) => q.ownerId === t.id && q.kind === 'shadow');
@@ -2768,6 +2827,36 @@ export class Battle {
     this.turrets.push(q);
     this.emit({ type: 'turret', tick: this.tick, id: q.id, ownerId: owner.id, x: q.x, y: q.y, state: 'placed', hp, maxHp: hp, kind: 'shadow', src: q.src, srcUnit: fallen.id });
     this.emit({ type: 'status', tick: this.tick, unitId: fallen.id, sourceId: owner.id, kind: 'shadowRise', value: hp, x: q.x, y: q.y });
+  }
+
+  /** 魂の鎖が届く敵（周り blastRadius の、ボス以外。隠れている敵も含む） */
+  soulChainTargets(t: TankState, w: WeaponDef = WEAPONS.soul_chain): TankState[] {
+    const r = w.warhead.blastRadius;
+    return this.tanks.filter((o) => o.alive && o.team !== t.team && !this.defOf(o).boss && Math.hypot(o.x - t.x, o.y - t.y) <= r);
+  }
+
+  /** 天翼の救援で降りる先：HPの割合がいちばん低い仲間（自分以外・群れの雑魚以外） */
+  rescueTarget(t: TankState): TankState | null {
+    let best: TankState | null = null;
+    for (const o of this.tanks) {
+      if (!o.alive || o.team !== t.team || o.id === t.id || o.mob) continue;
+      if (!best || o.hp / o.maxHp < best.hp / best.maxHp) best = o;
+    }
+    return best;
+  }
+
+  /** 紅蓮の剣閃（カイエン。DECISIONS 378）：駆け抜けた地面に火の場を並べる */
+  private fireTrail(t: TankState, fromX: number, f: { radius: number; amount: number; turns: number; step: number }): void {
+    const n = Math.max(1, Math.floor(Math.abs(t.x - fromX) / f.step) + 1);
+    const k = this.skillPower(t, 'crimson_slash');
+    for (let i = 0; i < n; i++) {
+      const x = n === 1 ? t.x : fromX + ((t.x - fromX) * i) / (n - 1);
+      const gy = this.terrain.firstSolidBelow(Math.floor(x), Math.max(0, Math.floor(t.y) - 60));
+      if (gy < 0) continue;
+      const z = { id: this.zoneSeq++, ownerId: t.id, team: t.team, kind: 'fire' as const, x, y: gy, radius: f.radius, amount: Math.round(f.amount * k), turnsLeft: this.gearTurns(t, t, f.turns, false) };
+      this.zones.push(z);
+      this.emit({ type: 'zone', tick: this.tick, id: z.id, ownerId: t.id, kind: z.kind, x: z.x, y: z.y, radius: z.radius, turns: z.turnsLeft, state: 'placed' });
+    }
   }
 
   /** 砲台の目標：射程の中の、いちばん近い敵（山なりに撃つので地形は越える。隠れている敵は狙わない） */
@@ -3513,7 +3602,7 @@ export class Battle {
     const u = this.tanks.find((o) => o.id === unitId);
     const w = u && this.defOf(u).wrath;
     if (!u || !w) return;
-    const gain = amount * w.rate * ((u.guarding ?? 0) > 0 ? w.guardMult : 1);
+    const gain = amount * w.rate;
     u.wrath = Math.min(u.maxHp * w.cap, (u.wrath ?? 0) + gain);
   }
 

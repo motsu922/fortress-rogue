@@ -582,20 +582,6 @@ describe('キャラ固有スキル', () => {
       expect(me.x).toBeCloseTo(500, 0);
     });
 
-    it('反撃の構え：構えている間に攻撃してきた敵へダメージを返す', () => {
-      const b = new Battle(setup(['crimson_sword'], ['orc_warrior']));
-      const [me, foe] = b.tanks;
-      place(b, 0, 300); place(b, 1, 600);
-      turnOf(b, me);
-      b.apply({ type: 'weapon', weaponId: 'counter_stance' });
-      expect(b.apply({ type: 'fire' })).toBe(true);
-      expect(me.counter).toBeCloseTo(0.4);
-      const hp0 = foe.hp;
-      detonate(b, foe.id, 'normal', me.x, me.y - 10, me.id);
-      expect(foe.hp).toBeLessThan(hp0);
-      expect(b.eventLog.some((e) => e.type === 'damage' && e.hitType === 'counter' && e.unitId === foe.id)).toBe(true);
-    });
-
     it('黄金の盾：範囲の仲間に盾。敵の一撃を先に肩代わりする', () => {
       const b = new Battle(setup(['gold_alchemist', 'vulcan'], ['orc_warrior']));
       const [me, ally, foe] = b.tanks;

@@ -36,8 +36,8 @@ describe('赤星のわざ進化（DECISIONS 170）', () => {
     expect(evolvedTiers(t, 12)).toEqual({ normal: 'kai', thunder: 'kai', meteor: 'shin' });
     // わざが2つ（騎士）：赤★4 で固有スキルが改、赤★6 で真
     const g = HEROES.find((h) => h.id === 'guardian')!;
-    expect(evolvedTiers(g, 10)).toEqual({ leap: 'kai', guard: 'kai' });
-    expect(evolvedTiers(g, 12)).toEqual({ leap: 'kai', guard: 'shin' });
+    expect(evolvedTiers(g, 10)).toEqual({ leap: 'kai', knock_strike: 'kai' });
+    expect(evolvedTiers(g, 12)).toEqual({ leap: 'kai', knock_strike: 'shin' });
   });
 
   it('戦闘：赤★2 の魔法使いの通常攻撃は2発同時に飛ぶ', () => {

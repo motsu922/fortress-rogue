@@ -1,5 +1,5 @@
 /** わざの効果の数値（戦闘中の長押し・編成画面のスキル詳細で共通） */
-import { NIGHT, SKILL_STEP, THROW_BUFF, TUNE_BOOST, TURRET, lvBonus } from '../core/battle';
+import { NIGHT, SKILL_STEP, THROW_BUFF, TUNE_BOOST, TURRET, WRATH_BURST_MULT, lvBonus } from '../core/battle';
 import { FIELD_PULSE } from '../data/weapons';
 import type { WeaponDef } from '../data/weapons';
 import { slowRate } from '../data/turns';
@@ -33,9 +33,11 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
   if (w.melee) {
     out.push(`威力 ${Math.round(w.melee.damage * fp * sp)}`, `届く距離 ${w.melee.reach}`, `スタミナ ${w.melee.stamina}`);
     if (w.melee.backstab) out.push(`背後 ×${w.melee.backstab}`);
+    if (w.melee.knock) out.push('突き飛ばす');
   } else if (w.leap) {
     if (w.leap.damage) out.push(`体当たり ${Math.round(w.leap.damage * fp * sp)}`);
     out.push(`スタミナ ${w.leap.stamina}`);
+    if (w.leap.fireTrail) out.push(`通った地面が燃える ${Math.round(w.leap.fireTrail.amount * sp)}×${w.leap.fireTrail.turns}手番`);
     if (w.leap.hide) out.push('着地で隠れる');
   } else if (w.guard) {
     // 戦闘側（Battle.guardingFactor）と同じ式
@@ -52,6 +54,12 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     if (w.encoreBuff) out.push(`攻撃 ×${bonus(w.encoreBuff).toFixed(2)}`);
   } else if (w.cast === 'familiarBoost' && w.familiarBoost) {
     out.push(`使い魔の攻撃 ×${bonus(w.familiarBoost.mult).toFixed(2)} ${w.familiarBoost.turns}回`);
+  } else if (w.cast === 'wrathBurst') {
+    out.push(`溜めた逆鱗 ×${(WRATH_BURST_MULT * sp).toFixed(2)}`, `範囲 ${wh.blastRadius}`);
+  } else if (w.cast === 'soulChain') {
+    out.push(`魂の刻印・鎖の傷 ${Math.round(wh.damage * fp * sp)}`, `範囲 ${wh.blastRadius}`);
+  } else if (w.cast === 'rescue') {
+    out.push(`着地 ${Math.round(wh.damage * fp * sp)}`, `範囲 ${wh.blastRadius}`, '押し返す');
   } else if (w.cast === 'abyss') {
     out.push(`影の爆発 ${Math.round(wh.damage * fp * sp)}`, `範囲 ${wh.blastRadius}`);
   } else if (w.cast === 'tune') {

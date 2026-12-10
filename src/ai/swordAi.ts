@@ -105,7 +105,7 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   const dirTo: 1 | -1 = near.x >= me.x ? 1 : -1;
   // 2) 特攻：軌跡が敵の体を通る跳び方を探す（当たる敵が多いほど、着地が安全なほど良い）
   // 闇討ちは1手番に1回・クールタイム中は使えない
-  const ready = (w: WeaponDef) => st >= (w.leap?.stamina ?? 0) && !(w.leap?.hide && me.hiddenUsed && !b.realtime) && !(w.leap?.once && pounced) && b.cooldownLeft(me, w.id) <= 0;
+  const ready = (w: WeaponDef) => st >= (w.leap?.stamina ?? 0) && !(w.leap?.hide && me.hiddenUsed && !b.realtime) && !(w.leap?.once && pounced) && b.cooldownLeft(me, w.id) <= 0 && (b.realtime || b.turnCdLeft(me, w.id) <= 0);
   const leaps = def.weapons.map((w) => WEAPONS[w]).filter((w) => w.leap && ready(w));
   // 固有の跳躍（竜爪・天翔・紅の連斬など）は効果が上乗せされるので、当たるなら優先する
   for (const lw of [...leaps].sort((x, y) => Number(x.id === 'leap') - Number(y.id === 'leap'))) {

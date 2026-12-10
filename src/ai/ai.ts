@@ -1,6 +1,6 @@
 import { simulateShot, spawnShot } from '../combat/shot';
 import type { TracedImpact } from '../combat/shot';
-import { BLOOM, MIASMA, barrelGeometry, hitboxOf, TURRET } from '../core/battle';
+import { BLOOM, MIASMA, barrelGeometry, hitboxOf, TURRET, WRATH_BURST_MULT } from '../core/battle';
 import type { Battle } from '../core/battle';
 import type { Rng } from '../core/rng';
 import type { Difficulty, TankState } from '../core/types';
@@ -605,6 +605,37 @@ export function castValue(battle: Battle, me: TankState, cast: CastKind): number
       v += q.damage * aura * k * 1.1;
     }
     return v;
+  }
+  if (cast === 'wrathBurst') {
+    // 逆鱗解放（DECISIONS 378）：周りの敵に溜めた量 ×1.5。使わなければ次の一撃1体に乗るので、その分を引く
+    const stored = me.wrath ?? 0;
+    if (stored <= 0) return 0;
+    const r = WEAPONS.wrath_burst.warhead.blastRadius;
+    let v = 0;
+    for (const o of battle.tanks) {
+      if (!o.alive || o.team === me.team || Math.hypot(o.x - me.x, o.y - me.y) > r) continue;
+      v += Math.min(o.hp, stored * WRATH_BURST_MULT) * (o.hp <= stored * WRATH_BURST_MULT ? 1.4 : 1);
+    }
+    return Math.max(0, v - stored * 0.5);
+  }
+  if (cast === 'soulChain') {
+    // 魂の鎖（DECISIONS 378）：まだ刻印の無い敵の数。弱った敵（倒れて影になりやすい）ほど高い
+    let v = 0;
+    for (const o of battle.soulChainTargets(me)) {
+      if (o.soulMark?.sourceId === me.id) continue;
+      v += 90 + (o.hp < o.maxHp * 0.4 ? 140 : 0);
+    }
+    return v;
+  }
+  if (cast === 'rescue') {
+    // 天翼の救援（DECISIONS 378）：危ない仲間ほど、その近くに敵が多いほど高い。遠くの仲間なら肩代わりも効くようになる
+    const a = battle.rescueTarget(me);
+    if (!a) return 0;
+    const lost = 1 - a.hp / a.maxHp;
+    if (lost < 0.35) return 0;
+    const foes = battle.tanks.filter((o) => o.alive && o.team !== me.team && Math.hypot(o.x - a.x, o.y - a.y) < 160).length;
+    const far = Math.abs(a.x - me.x) > (battle.defOf(me).intercept ?? 0) ? 1 : 0.5;
+    return lost * 500 * far + foes * WEAPONS.wing_rescue.warhead.damage;
   }
   if (cast === 'abyss') {
     // 深淵の号令（ヴァルゼス。DECISIONS 377）：影が今撃つ1発＋爆発で巻き込む敵。そのかわり残りの手番で撃てた分を失う

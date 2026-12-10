@@ -135,7 +135,7 @@ export interface TankDef {
   /** 獲物の印（ノクト）：当てた敵を獲物にし、基本の矢は獲物へ地形を抜けて曲がって届く（威力 ×mult・頭の一撃必殺なし） */
   preyHunt?: { mult: number };
   /** 逆鱗（ガルド）：受けたダメージの rate を溜め（最大 HP の cap まで）、次に当てた攻撃に上乗せ。構え中は溜まりが guardMult 倍・肩代わりの範囲が guardIntercept 倍 */
-  wrath?: { rate: number; cap: number; guardMult: number; guardIntercept: number };
+  wrath?: { rate: number; cap: number };
   /** 捨て身の覚悟：HPで倒れると、その場でこの弾頭の大爆発 */
   selfDestruct?: { damage: number; blastRadius: number; craterRadius: number; craterShape: 'circle'; rockPower: number };
   /** 溜め魔法：攻撃せずに手番を終えるたび、次の攻撃 +step（最大 max 回） */
@@ -641,8 +641,8 @@ const HEROES: TankDef[] = [
     name: 'アルト',
     epithet: '銀鎧の騎士',
     nameEn: 'ALT',
-    role: '盾・突撃',
-    description: '鎧と盾の騎士。盾を構えて味方の前に立ち、近くの仲間への攻撃を肩代わりする。特攻で敵陣に切り込む機動力もある。受けるダメージは常に半分。',
+    role: '突撃・崩し',
+    description: '鎧と盾の騎士。味方の前に立ち、近くの仲間への攻撃を肩代わりする。特攻で敵陣に切り込み、盾ごとの体当たりで敵を突き飛ばす。受けるダメージは常に半分。',
     maxHp: 1300,
     firepower: 1,
     armor: 0.5,
@@ -652,20 +652,20 @@ const HEROES: TankDef[] = [
     climbMaxDeg: 50,
     delayMult: 1,
     initiative: 25,
-    weapons: ['leap', 'guard'],
-    trait: { name: '守護騎士', text: '受けるダメージが常に半分・盾を構えている間は近くの仲間への攻撃を肩代わり' },
+    weapons: ['leap', 'knock_strike'],
+    trait: { name: '守護騎士', text: '受けるダメージが常に半分・近くの仲間への攻撃を肩代わり' },
     stamina: 100,
     barrelStyle: 'sword',
     palette: { dark: '#4a1218', mid: '#8a2028', light: '#c43a3a', hi: '#ffb0a0', accent: '#f0c040', neon: 0xe05a4a },
     intercept: 100,
-    signature: 'guard',
+    signature: 'knock_strike',
     hitbox: { w: 16, h: 24 },
     weakPoints: HEAD,
     barrel: { pivotX: 5, pivotY: -12, length: 14 },
     ratings: { hp: 4, power: 4, mobility: 4, delay: 3 },
     delayTrait: '標準 ×1.00',
     projectile: 'blade',
-    weaponNames: { guard: '盾を構える', leap: '特攻' },
+    weaponNames: { knock_strike: '突き飛ばし', leap: '特攻' },
   },
   {
     id: 'storm',
@@ -919,24 +919,24 @@ const LIMITED: TankDef[] = [
   // 限定キャラ：職業ごとに SR 2体・SSR 2体（docs/CHARACTER_PLAN.md）。name は個人名、epithet は二つ名
   // ── 騎士 ──
   limited('guardian', { id: 'crimson_sword', rarity: 'SR', name: 'カイエン', epithet: '紅蓮の剣士', nameEn: 'KAIEN', role: '近接・突撃',
-    description: '熱血の突撃隊長。考えるより先に剣が出る。炎の剣で跳び込み、斬った敵を炎上させる。受けるダメージは常に半分。',
-    maxHp: 1250, firepower: 1.1, moveRange: 130, weapons: ['leap', 'counter_stance', 'flame_wave'], weaponNames: { counter_stance: '紅蓮の構え', leap: '紅蓮突撃', flame_wave: '紅蓮の薙ぎ払い' },
+    description: '熱血の突撃隊長。考えるより先に剣が出る。炎の剣で跳び込み、斬った敵を炎上させ、駆け抜けた地面を燃やす。受けるダメージは常に半分。',
+    maxHp: 1250, firepower: 1.1, moveRange: 130, weapons: ['leap', 'crimson_slash', 'flame_wave'], weaponNames: { crimson_slash: '紅蓮の剣閃', leap: '紅蓮突撃', flame_wave: '紅蓮の薙ぎ払い' },
     trait: { name: '烈火の突撃', text: '受けるダメージが常に半分・特攻が当たった敵を2ターン炎上させ、手番の始めにダメージ' }, burnOnLeap: { turns: 2, damage: 60 } }),
   limited('guardian', { id: 'dragonblood', rarity: 'SR', name: 'ガルド', epithet: '竜血の戦士', nameEn: 'GARD', role: '近接・破壊',
     description: '竜の血を浴びた無口な大男。殴られるほど竜の血が騒ぎ、溜めた怒りを次の一撃に乗せて叩きつける。',
-    trait: { name: '逆鱗', text: '受けたダメージの30%を溜め（最大HPの50%まで）、次に当てた攻撃に上乗せ・構えている間は2倍溜まり、肩代わりの範囲が1.5倍' },
-    wrath: { rate: 0.3, cap: 0.5, guardMult: 2, guardIntercept: 1.5 },
-    maxHp: 1450, firepower: 1.08, weapons: ['dragon_leap', 'guard', 'bulwark'], weaponNames: { guard: '竜鱗の構え', dragon_leap: '竜爪の大地割り', bulwark: '竜鱗の壁' } }),
+    trait: { name: '逆鱗', text: '受けたダメージの50%を溜め（最大HPの50%まで）、次に当てた攻撃に上乗せ・逆鱗解放で、溜めたぶんを周りへの衝撃波にして放てる' },
+    wrath: { rate: 0.5, cap: 0.5 },
+    maxHp: 1450, firepower: 1.08, weapons: ['dragon_leap', 'wrath_burst', 'bulwark'], weaponNames: { wrath_burst: '逆鱗解放', dragon_leap: '竜爪の大地割り', bulwark: '竜鱗の壁' } }),
   limited('guardian', { id: 'abyss_knight', rarity: 'SSR', name: 'ヴァルゼス', epithet: '深淵の黒騎士', nameEn: 'VALZES', role: '近接・召喚',
     description: '魔剣に魂を喰われかけた堕ちた騎士。勝利だけを渇望する。斬った敵の魂に刻印を刻み、倒れた敵を影の兵として従える。',
-    maxHp: 1400, firepower: 1.12, weapons: ['leap', 'guard', 'abyss_call'], signature: 'abyss_call', weaponNames: { guard: '魔剣の構え', leap: '魔剣突撃' },
-    trait: { name: '魂喰らい', text: '受けるダメージが常に半分・特攻が当たった敵に「魂の刻印」（自分の手番2回）・刻印のある敵が倒れると、その場に影の兵が立ち上がる（元の最大HPの30%・元の敵の通常攻撃を自分の手番2回撃つ・2体まで。ボスと、落ちて倒れた敵はならない）' },
+    maxHp: 1400, firepower: 1.12, weapons: ['leap', 'soul_chain', 'abyss_call'], signature: 'abyss_call', weaponNames: { soul_chain: '魂の鎖', leap: '魔剣突撃' },
+    trait: { name: '魂喰らい', text: '受けるダメージが常に半分・特攻・魂の鎖が当たった敵に「魂の刻印」（自分の手番2回）・刻印のある敵が倒れると、その場に影の兵が立ち上がる（元の最大HPの30%・元の敵の通常攻撃を自分の手番2回撃つ・2体まで。ボスと、落ちて倒れた敵はならない）' },
     soulReap: { turns: 2, hpRate: 0.3, life: 2, max: 2 } }),
   limited('guardian', { id: 'seraph_knight', rarity: 'SSR', name: 'セラフィナ', epithet: '天翼の聖騎士', nameEn: 'SERAPHINA', role: '近接・守護',
-    description: '天から降りた守り手。仲間の盾になることを誇りにする。跳び込んだ道の仲間に守りの羽を授け、遠くの仲間まで肩代わりする。',
-    maxHp: 1320, firepower: 1.6, delayMult: 1.0, weapons: ['seraph_leap', 'guard', 'sanctuary'], jumpMult: 1.2, intercept: 200, interceptHeal: 0.15,
-    trait: { name: '守護天使', text: '受けるダメージが常に半分・盾の肩代わり範囲が2倍・肩代わりで受けたダメージの15%を回復' },
-    weaponNames: { guard: '聖盾', seraph_leap: '天翔の加護', sanctuary: '天翼の聖域' } }),
+    description: '天から降りた守り手。仲間の盾になることを誇りにする。跳び込んだ道の仲間に守りの羽を授け、危ない仲間のそばへ舞い降り、遠くの仲間まで肩代わりする。',
+    maxHp: 1320, firepower: 1.6, delayMult: 1.0, weapons: ['seraph_leap', 'wing_rescue', 'sanctuary'], jumpMult: 1.2, intercept: 200, interceptHeal: 0.15,
+    trait: { name: '守護天使', text: '受けるダメージが常に半分・肩代わりの範囲が2倍・肩代わりで受けたダメージの15%を回復' },
+    weaponNames: { wing_rescue: '天翼の救援', seraph_leap: '天翔の加護', sanctuary: '天翼の聖域' } }),
   // ── 弓使い ──
   limited('storm', { id: 'elf_archer', rarity: 'SR', name: 'リーフェ', epithet: '森の射手', nameEn: 'LIEFE', role: '精密射撃',
     description: '風の声を聴く森の少女。のんびり屋だが矢は外さない。矢は風に流されない。',
@@ -1074,9 +1074,9 @@ const LIMITED: TankDef[] = [
   // ── ガチャのハズレ枠（R）：弱いが使い方で化ける。限定ではない（R の枠に混ざる） ──
   filler('guardian', { id: 'rookie_guard', rarity: 'R', name: 'トト', epithet: '見習い兵', nameEn: 'TOTO', role: '捨て身',
     description: '村の自警団の新入り。勇気だけは人一倍。打たれ弱いが、倒れるとその場で大爆発する。',
-    maxHp: 1000, armor: 1, firepower: 1.1, weapons: ['leap', 'guard'], selfDestruct: { damage: 900, blastRadius: 70, craterRadius: 32, craterShape: 'circle', rockPower: 0.8 },
+    maxHp: 1000, armor: 1, firepower: 1.1, weapons: ['leap'], selfDestruct: { damage: 900, blastRadius: 70, craterRadius: 32, craterShape: 'circle', rockPower: 0.8 },
     trait: { name: '捨て身の覚悟', text: '倒れると、その場で全キャラ最大の大爆発・ダメージ900、半径70・被ダメ半分は無し' },
-    weaponNames: { guard: '木の盾', leap: '捨て身の突撃' } }),
+    weaponNames: { leap: '捨て身の突撃' } }),
   filler('phantom_mirage', { id: 'gambler', rarity: 'R', name: 'ラッキ', epithet: '賭博師', nameEn: 'LUCKY', role: '博打',
     description: '全財産を賭けるのが生きがい。たいてい負ける。運命のサイコロは、6の目なら大物も落とす。',
     maxHp: 900, firepower: 1, weapons: ['dice_shot', 'bouncer', 'rail'],
@@ -1395,11 +1395,11 @@ const MONSTERS: TankDef[] = [
   }),
   variant('guardian', {
     id: 'goblin_shield', monster: true, name: 'ゴブリン盾兵', nameEn: 'GOBLIN SHIELDBEARER', rarity: 'R', role: '盾', roleClass: 'tank',
-    description: '大きな木の盾を構えたゴブリン。そばの仲間をかばい、盾の陰から石を投げる。',
-    maxHp: 1150, moveRange: 90, intercept: 120, auraGuard: { radius: 110, mult: 0.85 }, weapons: ['normal', 'guard', 'split'],
-    trait: { name: 'かばう', text: '盾を構えると、そばの仲間への攻撃を代わりに受ける・そばの仲間のダメージ -15%' },
+    description: '大きな木の盾を背負ったゴブリン。そばの仲間をかばい、盾の陰から石を投げる。',
+    maxHp: 1150, moveRange: 90, intercept: 120, auraGuard: { radius: 110, mult: 0.85 }, weapons: ['normal', 'split'],
+    trait: { name: 'かばう', text: 'そばの仲間への攻撃を代わりに受ける・そばの仲間のダメージ -15%' },
     barrelStyle: 'axe', hitbox: { w: 13, h: 19 }, weakPoints: head(-3, -19), barrel: { pivotX: 4, pivotY: -9, length: 10 }, projectile: 'rock',
-    weaponNames: { normal: '石つぶて', guard: '木の大盾', split: '石の雨' },
+    weaponNames: { normal: '石つぶて', split: '石の雨' },
   }),
   // 群れの雑魚（DECISIONS 341）：速く走って噛みつく狼。絵は 2026-12-09 に届いた（DECISIONS 343）
   variant('vulcan', {

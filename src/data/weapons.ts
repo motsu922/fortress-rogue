@@ -3,6 +3,8 @@ import type { DelayKey } from './delays';
 export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double' | 'bulwark' | 'repair' | 'rally' | 'airstrike' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy'
   // キャラ固有のわざ（docs/CHARACTER_PLAN.md）
   | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'miasma_cloud' | 'drill_shot' | 'abyss_call'
+  // 構えの代わり（DECISIONS 378）
+  | 'knock_strike' | 'wrath_burst' | 'soul_chain' | 'wing_rescue' | 'crimson_slash'
   | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive'
   | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet'
   // 新しい仕組みのわざ（DECISIONS 134）
@@ -16,7 +18,7 @@ export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' |
 /** 使い魔の種類（見た目と既定の強さ）：アネモネの砲台・ネジのぜんまい兵・マリオネッタのからくり騎士 */
 export type TurretKind = 'cannon' | 'soldier' | 'knight' | 'shadow';
 /** 押すだけのわざ：volley＝自分の使い魔が撃つ、grandVolley＝味方全員の使い魔が撃つ、tune＝味方全員の使い魔を整備、encore＝アンコール */
-export type CastKind = 'volley' | 'grandVolley' | 'tune' | 'encore' | 'selfShield' | 'familiarBoost' | 'abyss';
+export type CastKind = 'volley' | 'grandVolley' | 'tune' | 'encore' | 'selfShield' | 'familiarBoost' | 'abyss' | 'wrathBurst' | 'soulChain' | 'rescue';
 /** 破壊力形状。新しい形状は terrain/terrain.ts の carve に追加する。 */
 export type CraterShape = 'circle' | 'drill' | 'wide';
 /** 弾の振る舞い。新武器（貫通・跳弾・重力弾など）は combat/weaponBehaviors.ts に登録して追加する。 */
@@ -127,7 +129,8 @@ export interface WeaponDef {
   /** 空爆：着弾点（信号弾）の上空から爆弾を投下する */
   airstrike?: { bombs: number; spacing: number; bomb: WarheadDef };
   /** 跳躍（剣士）：弾の代わりに自分が飛ぶ。強さ100で初速 speed px/s、スタミナ stamina を使う */
-  leap?: { speed: number; stamina: number; cooldown: number; damage?: number; hide?: boolean; landCrater?: number; ward?: number; once?: boolean; backstab?: number };
+  /** fireTrail：駆け抜けた地面を燃やす（step ごとに火の場。紅蓮の剣閃。DECISIONS 378） */
+  leap?: { speed: number; stamina: number; cooldown: number; damage?: number; hide?: boolean; landCrater?: number; ward?: number; once?: boolean; backstab?: number; fireTrail?: { radius: number; amount: number; turns: number; step: number } };
   /** 隠れ身（押すだけ）：次の自分の手番まで攻撃を受けない（攻撃すると姿を現す）。手番は終わらない */
   hideSelf?: boolean;
   /** 隠れ身の進化：隠れると歩ける距離が全部戻る */
@@ -161,7 +164,8 @@ export interface WeaponDef {
   /** アンコール（真）：もう一度動く仲間の次の1回の攻撃をこの倍率に */
   encoreBuff?: number;
   /** 近接（剣士）：目の前（reach px）の敵を斬る。スタミナ stamina を使い、cooldown 秒おきに振れる */
-  melee?: { damage: number; reach: number; stamina: number; cooldown: number; backstab?: number; once?: boolean };
+  /** knock：当てた敵を横へ吹き飛ばす強さ（突き飛ばし。DECISIONS 378） */
+  melee?: { damage: number; reach: number; stamina: number; cooldown: number; backstab?: number; once?: boolean; knock?: number };
   /** 一斉射：同時に撃つ弾数と、2発目以降の角度・パワーのずれ */
   volley?: {
     count: number;
@@ -231,7 +235,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
 };
 
 // ---------- 機体ごとの専用武器 ----------
-const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'miasma_cloud' | 'drill_shot' | 'abyss_call' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId | 'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard'>, WeaponDef> = {
+const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'miasma_cloud' | 'drill_shot' | 'abyss_call' | 'knock_strike' | 'wrath_burst' | 'soul_chain' | 'wing_rescue' | 'crimson_slash' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId | 'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard'>, WeaponDef> = {
   howitzer: {
     id: 'howitzer',
     name: '火球',
@@ -586,7 +590,7 @@ const CLASS_KIT: Record<'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy
 };
 
 /** キャラ固有のわざ（docs/CHARACTER_PLAN.md。限定キャラだけが持つ） */
-const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'miasma_cloud' | 'drill_shot' | 'abyss_call' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw', WeaponDef> = {
+const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'miasma_cloud' | 'drill_shot' | 'abyss_call' | 'knock_strike' | 'wrath_burst' | 'soul_chain' | 'wing_rescue' | 'crimson_slash' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw', WeaponDef> = {
   flash_bomb: {
     id: 'flash_bomb', name: '閃光弾', short: 'FLASH',
     description: '山なりに投げる閃光弾。弾けた光で範囲の敵の目をくらませ、スロウにする。威力は低い。',
@@ -794,6 +798,48 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
     warhead: { damage: 300, blastRadius: 52, craterRadius: 34, craterShape: 'circle', rockPower: 1 },
     cooldownTurns: 2,
     fx: { color: 0xffa040, trailColor: 0xc08040, explosionScale: 1.2, shake: 7 },
+  },
+  // ── 構えの代わり（DECISIONS 378） ──
+  knock_strike: {
+    id: 'knock_strike', name: '突き飛ばし', short: 'BASH',
+    description: '目の前の敵を盾ごと体当たりで突き飛ばす。当たった敵は大きく後ろへ吹き飛ぶ。崖の近くなら落とせる。スタミナがある限り振れる。手番は終わらない。',
+    delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
+    warhead: NO_WARHEAD,
+    melee: { damage: 180, reach: 42, stamina: 40, cooldown: 0.6, knock: 240 },
+    fx: { color: 0xb0d0ff, trailColor: 0xffffff, explosionScale: 0, shake: 6 },
+  },
+  wrath_burst: {
+    id: 'wrath_burst', name: '逆鱗解放', short: 'WRATH',
+    description: '狙わずに押すだけ。溜めた逆鱗をすべて使い、自分の周りに衝撃波を放つ。威力は溜めた量の1.5倍。逆鱗が溜まっていないと使えない。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
+    warhead: { damage: 0, blastRadius: 110, craterRadius: 10, craterShape: 'circle', rockPower: 0.4 },
+    cast: 'wrathBurst', cooldownTurns: 2,
+    fx: { color: 0xff5a3a, trailColor: 0xff8040, explosionScale: 1.3, shake: 7 },
+  },
+  soul_chain: {
+    id: 'soul_chain', name: '魂の鎖', short: 'CHAIN',
+    description: '狙わずに押すだけ。魔剣から鎖を放ち、周り220の敵すべてに魂の刻印を付け、少し傷つける（刻印はボスを除く）。近くに敵がいないと使えない。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
+    warhead: { ...NO_WARHEAD, damage: 60, blastRadius: 220 },
+    cast: 'soulChain', cooldownTurns: 2,
+    fx: { color: 0xb060ff, trailColor: 0x601090, explosionScale: 0, shake: 2 },
+  },
+  wing_rescue: {
+    id: 'wing_rescue', name: '天翼の救援', short: 'RESCUE',
+    description: '狙わずに押すだけ。HPの割合がいちばん低い仲間のそばへ飛んで降り、着地で周りの敵にダメージを与えて押し返す。仲間がいないと使えない。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
+    warhead: { damage: 120, blastRadius: 90, craterRadius: 0, craterShape: 'circle', rockPower: 0, knockback: 160 },
+    cast: 'rescue', cooldownTurns: 2,
+    fx: { color: 0xfff0b0, trailColor: 0xffffff, explosionScale: 0.8, shake: 3 },
+  },
+  crimson_slash: {
+    id: 'crimson_slash', name: '紅蓮の剣閃', short: 'BLAZE',
+    description: '炎の剣を構えて低く駆け抜ける特攻。通った敵を斬り、駆け抜けた地面を2手番燃やす（上に立った敵は手番の始めに焼ける）。',
+    delayKey: 'bounceShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
+    warhead: NO_WARHEAD,
+    leap: { speed: 500, stamina: 40, cooldown: 1, damage: 220, fireTrail: { radius: 34, amount: 50, turns: 2, step: 56 } },
+    cooldownTurns: 2,
+    fx: { color: 0xff6030, trailColor: 0xffa040, explosionScale: 0, shake: 4 },
   },
   // ヴァルゼス（DECISIONS 377）：影の兵が今すぐ一斉に撃ち、撃ち終えた影は爆ぜる。warhead は影1体の爆発
   abyss_call: {

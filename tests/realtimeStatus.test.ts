@@ -23,35 +23,6 @@ const run = (b: Battle, sec: number) => {
 };
 
 describe('リアルタイム：手番で数える効果を秒に（DECISIONS 211）', () => {
-  it('構えは押している間だけ。離すと解け、構えていた長さに応じたクールタイム', () => {
-    const b = new Battle(setup());
-    run(b, 0.3);
-    const k = b.tanks[0];
-    b.apply({ type: 'weapon', weaponId: 'guard' }, 0);
-    expect(b.apply({ type: 'fire' }, 0)).toBe(true);
-    expect(k.guardHold).toBeTruthy();
-    expect(k.guarding).toBeGreaterThan(0);
-    run(b, 2);
-    expect(k.guarding).toBeGreaterThan(0); // まだ押している
-    expect(b.cooldownLeft(k, 'guard')).toBe(0);
-    expect(b.apply({ type: 'release' }, 0)).toBe(true);
-    expect(k.guarding).toBe(0);
-    expect(k.guardHold).toBeNull();
-    expect(b.cooldownLeft(k, 'guard')).toBeCloseTo(2 * REALTIME.GUARD_CD_PER_SEC, 1);
-  });
-
-  it('構えは押しっぱなしでも、いちばん長い秒数で自然に解ける', () => {
-    const b = new Battle(setup());
-    run(b, 0.3);
-    const k = b.tanks[0];
-    b.apply({ type: 'weapon', weaponId: 'guard' }, 0);
-    b.apply({ type: 'fire' }, 0);
-    run(b, WEAPONS.guard.guard!.seconds + 0.2);
-    expect(k.guardHold).toBeNull();
-    expect(k.guarding).toBe(0);
-    expect(b.cooldownLeft(k, 'guard')).toBeGreaterThan(0);
-  });
-
   it('移動封じ・眠りは決まった秒数で解け、その間は歩けない', () => {
     const b = new Battle(setup());
     run(b, 0.3);
