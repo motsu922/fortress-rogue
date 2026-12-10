@@ -56,9 +56,9 @@ describe('抹消したキャラ（イラストが古いもの）', () => {
     const { RETIRED_OLD_ART } = await import('../src/data/tanks');
     const { sanitizeSave } = await import('../src/meta/collection');
     expect(RETIRED_OLD_ART.length).toBe(0);
-    const s = sanitizeSave({ units: [{ uid: 'u1', tank: 'dragonblood', xp: 50, stars: 4, skills: {} }, { uid: 'u2', tank: 'shadow_hunter', xp: 0, stars: 5, skills: {} }] });
+    const s = sanitizeSave({ units: [{ uid: 'u1', tank: 'crimson_sword', xp: 50, stars: 4, skills: {} }, { uid: 'u2', tank: 'elf_archer', xp: 0, stars: 5, skills: {} }] });
     // 練り直し中（DECISIONS 359）は手持ちから外して保管し、戻せば手持ちに戻る
-    expect(s.shelvedUnits?.map((u) => u.tank)).toEqual(['dragonblood', 'shadow_hunter']);
+    expect(s.shelvedUnits?.map((u) => u.tank)).toEqual(['crimson_sword', 'elf_archer']);
     expect(s.shelvedUnits?.[0].xp).toBe(50);
   });
 });

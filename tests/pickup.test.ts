@@ -32,7 +32,7 @@ describe('自分で選ぶピックアップ（DECISIONS 329）', () => {
     const s = newSave();
     expect(setPickup(s, 'abyss_summoner')).toBe(false);
     expect(s.pickup).toBeUndefined();
-    expect(setPickup(s, 'sakura_miko')).toBe(false); // 練り直し中も選べない（DECISIONS 359）
+    expect(setPickup(s, 'saint')).toBe(false); // 練り直し中も選べない（DECISIONS 359）
     expect(setPickup(s, 'anemone')).toBe(true);
     expect(sanitizeSave(JSON.parse(JSON.stringify(s))).pickup).toBe('anemone');
     expect(sanitizeSave({ ...JSON.parse(JSON.stringify(s)), pickup: 'abyss_summoner' }).pickup).toBeUndefined();

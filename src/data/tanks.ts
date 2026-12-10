@@ -1498,10 +1498,11 @@ export const RETIRED_OLD_ART: TankId[] = [];
 for (const id of RETIRED_OLD_ART) TANKS[id] = { ...TANKS[id], retired: true };
 // 練り直し中のキャラ（2026-12-09・DECISIONS 359）：個性が薄いので一度外す。R と合格の6人（ジーク・マリオネッタ・ハルモニア・アネモネ・ボルカ・エルド）は残す。
 // 練り直しが済んだキャラはここから外せば、召喚・図鑑・手持ちに戻る
+// 2026-12-10（DECISIONS 387）：作り直しが済んだ10体（フローラ・サクヤ・ミャオ・ガルド・フリージア・ノクト・ミアズマ・グレイヴ・ヴァルゼス・アストレア）を戻した
 export const SHELVED: TankId[] = [
-  'vulcan_titan', 'phantom_mirage', 'crimson_sword', 'dragonblood', 'abyss_knight', 'seraph_knight', 'elf_archer', 'shadow_hunter',
-  'dusk_mage', 'frost_witch', 'moon_witch', 'star_princess', 'smoke_alchemist', 'iron_gunner', 'cat_blades', 'shadow_assassin',
-  'hood_sword', 'sakura_miko', 'flower_fairy', 'moon_huntress', 'time_alchemist', 'gold_alchemist', 'quick_gunner', 'magic_marksman',
+  'vulcan_titan', 'phantom_mirage', 'crimson_sword', 'seraph_knight', 'elf_archer',
+  'dusk_mage', 'moon_witch', 'shadow_assassin',
+  'hood_sword', 'moon_huntress', 'time_alchemist', 'gold_alchemist', 'quick_gunner', 'magic_marksman',
   'cannon_princess', 'acrobat', 'saint',
   // 初期26体の R は8体（DECISIONS 360）
   'rookie_guard', 'apprentice_mage',
