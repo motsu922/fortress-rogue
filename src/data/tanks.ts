@@ -127,6 +127,8 @@ export interface TankDef {
   hookStrike?: number;
   /** 猫の着地（ミャオ）：跳んだ所より低い敵に跳び掛かると、落ちた高さで威力が上がる。fullDrop の高さで max 倍 */
   catLanding?: { fullDrop: number; max: number };
+  /** 逆鱗（ガルド）：受けたダメージの rate を溜め（最大 HP の cap まで）、次に当てた攻撃に上乗せ。構え中は溜まりが guardMult 倍・肩代わりの範囲が guardIntercept 倍 */
+  wrath?: { rate: number; cap: number; guardMult: number; guardIntercept: number };
   /** 捨て身の覚悟：HPで倒れると、その場でこの弾頭の大爆発 */
   selfDestruct?: { damage: number; blastRadius: number; craterRadius: number; craterShape: 'circle'; rockPower: number };
   /** 溜め魔法：攻撃せずに手番を終えるたび、次の攻撃 +step（最大 max 回） */
@@ -914,7 +916,9 @@ const LIMITED: TankDef[] = [
     maxHp: 1250, firepower: 1.1, moveRange: 130, weapons: ['leap', 'counter_stance', 'flame_wave'], weaponNames: { counter_stance: '紅蓮の構え', leap: '紅蓮突撃', flame_wave: '紅蓮の薙ぎ払い' },
     trait: { name: '烈火の突撃', text: '受けるダメージが常に半分・特攻が当たった敵を2ターン炎上させ、手番の始めにダメージ' }, burnOnLeap: { turns: 2, damage: 60 } }),
   limited('guardian', { id: 'dragonblood', rarity: 'SR', name: 'ガルド', epithet: '竜血の戦士', nameEn: 'GARD', role: '近接・破壊',
-    description: '竜の血を浴びた無口な大男。跳び込んだ着地の衝撃で、大地ごと叩き割る。受けるダメージは常に半分。',
+    description: '竜の血を浴びた無口な大男。殴られるほど竜の血が騒ぎ、溜めた怒りを次の一撃に乗せて叩きつける。',
+    trait: { name: '逆鱗', text: '受けたダメージの30%を溜め（最大HPの50%まで）、次に当てた攻撃に上乗せ・構えている間は2倍溜まり、肩代わりの範囲が1.5倍' },
+    wrath: { rate: 0.3, cap: 0.5, guardMult: 2, guardIntercept: 1.5 },
     maxHp: 1450, firepower: 1.08, weapons: ['dragon_leap', 'guard', 'bulwark'], weaponNames: { guard: '竜鱗の構え', dragon_leap: '竜爪の大地割り', bulwark: '竜鱗の壁' } }),
   limited('guardian', { id: 'abyss_knight', rarity: 'SSR', name: 'ヴァルゼス', epithet: '深淵の黒騎士', nameEn: 'VALZES', role: '近接・重撃',
     description: '魔剣に魂を喰われかけた堕ちた騎士。勝利だけを渇望する。大地を割って足場ごと崩し、倒すたびに力を取り戻す。',

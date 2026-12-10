@@ -199,6 +199,8 @@ export interface TankState extends TankBody {
   stabUsed?: boolean;
   /** 跳び掛かりを始めた高さ（猫の着地） */
   leapFromY?: number;
+  /** 逆鱗で溜めたダメージ（次に当てた攻撃に上乗せ） */
+  wrath?: number;
   /** 使い切った攻撃強化を消すティック（リアルタイム） */
   buffUntil?: number;
   /** リアルタイム：手番で数える状態の残り秒（DECISIONS 211） */
@@ -297,7 +299,7 @@ export type BattleEvent =
   | { type: 'bounce'; tick: number; projId: number; x: number; y: number; weaponId: WeaponId }
   | { type: 'chain'; tick: number; sourceId: number; targetId: number; x: number; y: number; tx: number; ty: number }
   | { type: 'hook'; tick: number; unitId: number; x: number; y: number; ax: number; ay: number; hit: boolean }
-  | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare' | 'mark' | 'haste' | 'dice' | 'charge' | 'thrown' | 'selfDestruct' | 'burn' | 'root' | 'vuln' | 'sleep' | 'wake' | 'ward' | 'decoy' | 'regen' | 'cleanse' | 'shield' | 'counter' | 'swap' | 'blink' | 'drain' | 'chill' | 'encore' | 'guardEnd' | 'cdCut' | 'streak' | 'split' | 'shieldBlock' | 'freeze' | 'nightmare' | 'statue' | 'crucify' | 'bloomUp' | 'purge' | 'purgeHit' | 'catDrop'; value: number; x: number; y: number }
+  | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare' | 'mark' | 'haste' | 'dice' | 'charge' | 'thrown' | 'selfDestruct' | 'burn' | 'root' | 'vuln' | 'sleep' | 'wake' | 'ward' | 'decoy' | 'regen' | 'cleanse' | 'shield' | 'counter' | 'swap' | 'blink' | 'drain' | 'chill' | 'encore' | 'guardEnd' | 'cdCut' | 'streak' | 'split' | 'shieldBlock' | 'freeze' | 'nightmare' | 'statue' | 'crucify' | 'bloomUp' | 'purge' | 'purgeHit' | 'catDrop' | 'wrath'; value: number; x: number; y: number }
   /** 残る場（火の海・桜の結界・吹雪）：置いた／消えた */
   | { type: 'zone'; tick: number; id: number; ownerId: number; kind: 'fire' | 'heal' | 'frost'; x: number; y: number; radius: number; turns: number; state: 'placed' | 'gone' }
   /** 押すだけの固有スキルの場（月夜・雷雲・聖域）。pulse＝手番の始めに効いた（points＝雷が落ちた所） */

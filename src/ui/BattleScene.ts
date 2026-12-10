@@ -2845,6 +2845,9 @@ export class BattleScene extends Phaser.Scene {
         } else if (e.kind === 'purgeHit') {
           this.popup({ x: t.x, y: t.y - 70, text: '祓い返し！', color: 0xff80b0, big: true });
           this.effects.splitBurst(t.x, t.y - 14, 0xff80b0);
+        } else if (e.kind === 'wrath') {
+          this.popup({ x: t.x, y: t.y - 74, text: `逆鱗 +${e.value}`, color: 0xff5a3a, big: true });
+          this.effects.splitBurst(t.x, t.y - 14, 0xff5a3a);
         } else if (e.kind === 'catDrop') {
           this.popup({ x: t.x, y: t.y - 66, text: `猫の着地 ×${(e.value / 100).toFixed(1)}`, color: 0xffd080, big: e.value >= 150 });
         } else if (e.kind === 'bloomUp') {

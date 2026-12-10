@@ -847,7 +847,8 @@ export class Battle {
   /** 肩代わりしてくれる騎士（盾を構えていて、近くにいる、自分以外の味方） */
   interceptorFor(target: TankState): TankState | null {
     for (const g of this.tanks) {
-      const r = this.defOf(g).intercept;
+      const gd = this.defOf(g);
+      const r = (gd.intercept ?? 0) * (gd.wrath ? gd.wrath.guardIntercept : 1);
       if (!r || !g.alive || g.id === target.id || g.team !== target.team || !((g.guarding ?? 0) > 0)) continue;
       if (Math.abs(g.x - target.x) <= r && Math.abs(g.y - target.y) <= r) return g;
     }
@@ -1327,6 +1328,7 @@ export class Battle {
           }
           const strike = t.hookStrikeReady ? def.hookStrike ?? 1 : 1;
           let damage = Math.max(1, Math.round(w.melee.damage * (behind ? backMult : 1) * strike * this.firepowerOf(t) * odef.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id) * this.markMult(t, o) * this.incomingMult(t, o)));
+          damage += this.takeWrath(t, o);
           // 暗殺：弱った敵を背後から刺すと一撃
           if (behind && def.assassinate && !odef.boss && o.hp <= o.maxHp * def.assassinate) damage = o.hp;
           this.consumeOnHit(t, o);
@@ -1431,6 +1433,7 @@ export class Battle {
       let damage = Math.max(1, Math.round((w.leap!.damage ?? 0) * backMult * strike * drop * this.firepowerOf(t) * od.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id) * this.markMult(t, o) * this.incomingMult(t, o)));
       // 暗殺：弱った敵を背後から一撃
       if (behind && def.assassinate && !od.boss && o.hp <= o.maxHp * def.assassinate) damage = o.hp;
+      damage += this.takeWrath(t, o);
       if (pounce) {
         t.hookStrikeReady = false;
         // 刺して離れる：当たると移動力が戻る（ターン制）
@@ -2026,6 +2029,7 @@ export class Battle {
       const t = r.t;
       if (!t.alive) continue;
       if (this.dodgeByDecoy(owner, t)) continue;
+      if (r.hitType !== 'chain' && r.hitType !== 'poison' && r.damage > 0) r.damage += this.takeWrath(owner, t);
       // 黄金の盾：先に盾が肩代わりする
       if (t.shield && t.team !== owner.team && r.damage > 0) {
         const ab = Math.min(t.shield, r.damage);
@@ -3353,6 +3357,25 @@ export class Battle {
     this.eventLog.push(e);
     this.pending.push(e);
     this.contrib.onEvent(e, this.tanks);
+    if (e.type === 'damage' && e.amount > 0) this.storeWrath(e.unitId, e.amount);
+  }
+
+  /** 逆鱗：受けたダメージを溜める（DECISIONS 366） */
+  private storeWrath(unitId: number, amount: number): void {
+    const u = this.tanks.find((o) => o.id === unitId);
+    const w = u && this.defOf(u).wrath;
+    if (!u || !w) return;
+    const gain = amount * w.rate * ((u.guarding ?? 0) > 0 ? w.guardMult : 1);
+    u.wrath = Math.min(u.maxHp * w.cap, (u.wrath ?? 0) + gain);
+  }
+
+  /** 逆鱗：溜めたぶんを、敵に当てた攻撃に上乗せして使い切る */
+  private takeWrath(owner: TankState, target: TankState): number {
+    const amt = Math.round(owner.wrath ?? 0);
+    if (amt <= 0 || target.team === owner.team) return 0;
+    owner.wrath = 0;
+    this.emit({ type: 'status', tick: this.tick, unitId: target.id, sourceId: owner.id, kind: 'wrath', value: amt, x: target.x, y: target.y });
+    return amt;
   }
 
   /** 前回呼び出し以降の新しいイベント（描画・演出用） */
