@@ -53,6 +53,30 @@ export const MIASMA = { turns: 2, driftPerTurn: 4, driftPerSec: 3 };
 export const BLOOM = { nightmareTicks: 3, crucifyVuln: 1 } as const;
 
 const MIN_SETTLE_TICKS = Math.round(0.45 / FIXED_DT);
+/** 巻き戻しの砂（DECISIONS 375）：リアルタイムで戻す秒数・覚えておく秒数・使う意味がある得の最小（HP換算） */
+const REWIND_REALTIME_SECONDS = 3;
+const REWIND_REALTIME_KEEP = 4;
+const REWIND_MIN_GAIN = 60;
+/** 巻き戻しの砂：スキルLv 1つごとに、戻したあと最大HPのこの割合を回復（DECISIONS 375） */
+export const REWIND_LV_HEAL = 0.04;
+const REWIND_SAMPLE_TICKS = Math.max(1, Math.round(0.25 / FIXED_DT));
+/** 巻き戻しで戻す様子 */
+export interface RewindSnap {
+  x: number;
+  y: number;
+  facing: 1 | -1;
+  hp: number;
+  poison?: TankState['poison'];
+  slow?: TankState['slow'];
+  rooted?: boolean;
+  rootMore?: number;
+  frozen?: boolean;
+  asleep?: boolean;
+  sleepMore?: number;
+  statue?: boolean;
+  stun?: number;
+  vuln?: number;
+}
 export const PLAYER_TEAM = 0;
 
 /** 砲身の支点と砲口のワールド座標（ロジック・描画で共通） */
@@ -1809,6 +1833,8 @@ export class Battle {
   private stepRealtime(): void {
     this.tick++;
     const dt = FIXED_DT;
+    // 巻き戻しの砂の戻り先：0.25秒ごとに全員の様子を覚える（DECISIONS 375）
+    if (this.rewindOn && this.tick % REWIND_SAMPLE_TICKS === 0) for (const t of this.tanks) this.recordRewind(t);
     if (this.swarm) this.stepMobs(dt);
     if (this.fields.length) {
       for (const f of this.fields) {
@@ -2132,6 +2158,9 @@ export class Battle {
       }
       // 状態異常（敵にだけ）
       if (t.team !== owner.team && r.hitType !== 'chain') {
+        // 手番ゲージを戻す（時の澱み・時の薬瓶。DECISIONS 375）
+        const gb = (wh.gaugeBack ?? 0) + (p.weaponId === 'normal' && r.hitType !== 'poison' ? (this.defOf(owner).normalGaugeBack ?? 0) : 0);
+        if (gb > 0) this.pushGauge(t, gb * this.skillPower(owner, p.weaponId), owner);
         const mk = this.defOf(owner).markOnHit;
         if (mk) {
           t.mark = { bonus: mk.bonus, sourceId: owner.id, team: owner.team, uses: this.defOf(owner).markUses ?? 1 };
@@ -2659,6 +2688,7 @@ export class Battle {
       this.turretBoosts.push({ ownerId: t.id, team: t.team, mult: lvBonus(TUNE_BOOST, this.skillLevel(t, w.id), this.starSkillMult(t)), turnsLeft: 1 });
       return true;
     }
+    if (w.cast === 'rewind') return this.rewindAlly(t, w);
     const ally = this.encoreTarget(t);
     if (!ally) return false;
     if (this.realtime) ally.cooldowns = {};
@@ -2682,6 +2712,136 @@ export class Battle {
     }
     const best = allies.filter((o) => o.lastActSeq > 0).sort((a, b) => b.lastActSeq - a.lastActSeq)[0];
     return best ?? null;
+  }
+
+  /**
+   * 手番ゲージを戻す（DECISIONS 375）。ターン制・ATB：次の手番の時刻を amount 遅らせる（ボスは半分。動いている本人には効かない）。
+   * リアルタイム：わざの待ち時間を amount ÷ 100 秒のばす
+   */
+  private pushGauge(t: TankState, amount: number, owner: TankState): void {
+    if (!t.alive || t.mob) return;
+    const a = Math.round(amount * (this.defOf(t).boss ? 0.5 : 1));
+    if (a <= 0) return;
+    if (this.realtime) {
+      const sec = a / REALTIME.HASTE_DIVISOR;
+      const cds = { ...t.cooldowns };
+      for (const k of this.defOf(t).weapons) cds[k] = (cds[k] ?? 0) + sec;
+      t.cooldowns = cds;
+    } else {
+      if (t === this.active) return;
+      t.nextTime += a;
+    }
+    this.contrib.delayed(owner.id, t.id, a / TURN.actionCost);
+    this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'gaugeBack', value: a, x: t.x, y: t.y });
+  }
+
+  /** 巻き戻しの砂を使う者がいる戦闘だけ、手番の始めの様子を覚えておく */
+  private get rewindOn(): boolean {
+    if (this.rewindOnCache === undefined) this.rewindOnCache = this.tanks.some((t) => this.defOf(t).weapons.some((w) => WEAPONS[w].cast === 'rewind'));
+    return this.rewindOnCache;
+  }
+  private rewindOnCache?: boolean;
+  /** ターン制・ATB：各ユニットの、いちばん近い自分の手番の始めの様子 */
+  private rewindSnaps = new Map<number, RewindSnap>();
+  /** リアルタイム：0.25秒ごとの様子（4秒ぶん） */
+  private rewindHist = new Map<number, { tick: number; s: RewindSnap }[]>();
+
+  private snapOf(t: TankState): RewindSnap {
+    return {
+      x: t.x, y: t.y, facing: t.facing, hp: t.hp,
+      poison: t.poison ? { ...t.poison } : undefined, slow: t.slow ? { ...t.slow } : undefined,
+      rooted: t.rooted, rootMore: t.rootMore, frozen: t.frozen, asleep: t.asleep, sleepMore: t.sleepMore, statue: t.statue,
+      stun: t.stun, vuln: t.vuln,
+    };
+  }
+  private recordRewind(t: TankState): void {
+    if (!this.rewindOn || t.mob || !t.alive) return;
+    if (!this.realtime) {
+      this.rewindSnaps.set(t.id, this.snapOf(t));
+      return;
+    }
+    let h = this.rewindHist.get(t.id);
+    if (!h) this.rewindHist.set(t.id, (h = []));
+    h.push({ tick: this.tick, s: this.snapOf(t) });
+    const keep = this.tick - Math.round(REWIND_REALTIME_KEEP / FIXED_DT);
+    while (h.length && h[0].tick < keep) h.shift();
+  }
+  /** 戻す先の様子（ターン制：前の手番の始め。リアルタイム：3秒前） */
+  rewindSnap(t: TankState): RewindSnap | undefined {
+    if (!this.realtime) return this.rewindSnaps.get(t.id);
+    const h = this.rewindHist.get(t.id);
+    if (!h?.length) return undefined;
+    const at = this.tick - Math.round(REWIND_REALTIME_SECONDS / FIXED_DT);
+    let best = h[0];
+    for (const e of h) if (e.tick <= at) best = e;
+    return best.s;
+  }
+  /** 巻き戻すと得をする度合い（戻るHP・起き上がり・悪い状態が消える分。HPの量に換算） */
+  rewindGain(o: TankState): number {
+    const s = this.rewindSnap(o);
+    if (!s) return 0;
+    const now = o.alive ? o.hp : 0;
+    let v = Math.max(0, s.hp - now);
+    if (!o.alive || o.respawnIn !== undefined) v += 300;
+    const bad = (x: TankState | RewindSnap) => (x.poison ? 1 : 0) + (x.slow ? 1 : 0) + (x.rooted ? 1 : 0) + (x.frozen ? 1 : 0) + (x.asleep ? 1 : 0) + (x.statue ? 1 : 0) + ((x.vuln ?? 0) > 0 ? 1 : 0);
+    if (o.alive) v += Math.max(0, bad(o) - bad(s)) * 60;
+    return v;
+  }
+  /** 巻き戻しの砂で戻す仲間（自分以外・いちばん得をする仲間）。戻す意味のある仲間がいなければ null */
+  rewindTarget(t: TankState): TankState | null {
+    let best: TankState | null = null;
+    let bv = REWIND_MIN_GAIN;
+    for (const o of this.tanks) {
+      if (o.team !== t.team || o.id === t.id || o.mob) continue;
+      const v = this.rewindGain(o);
+      if (v >= bv) {
+        bv = v;
+        best = o;
+      }
+    }
+    return best;
+  }
+  /** 巻き戻しの砂（クロノア。DECISIONS 375）：仲間を、前の手番の始め（リアルタイムは3秒前）の位置・HP・悪い状態に戻す */
+  private rewindAlly(t: TankState, w: WeaponDef): boolean {
+    const o = this.rewindTarget(t);
+    const s = o && this.rewindSnap(o);
+    if (!o || !s) return false;
+    const wasDead = !o.alive;
+    const hpBefore = o.alive ? o.hp : 0;
+    const fromX = o.x;
+    const fromY = o.y;
+    o.x = s.x;
+    o.y = s.y;
+    o.vy = 0;
+    o.vx = 0;
+    o.fellOut = false;
+    o.facing = s.facing;
+    o.hook = null;
+    o.moveDir = 0;
+    o.charging = null;
+    o.alive = true;
+    o.deathCause = undefined;
+    o.respawnIn = undefined;
+    o.hp = Math.max(1, Math.min(o.maxHp, s.hp + Math.round(o.maxHp * ((w.rewindHeal ?? 0) + REWIND_LV_HEAL * (this.skillLevel(t, w.id) - 1) * this.starSkillMult(t)))));
+    o.poison = s.poison ? { ...s.poison } : undefined;
+    o.slow = s.slow ? { ...s.slow } : undefined;
+    o.rooted = s.rooted;
+    o.rootMore = s.rootMore;
+    o.frozen = s.frozen;
+    o.asleep = s.asleep;
+    o.sleepMore = s.sleepMore;
+    o.statue = s.statue;
+    o.stun = s.stun;
+    o.vuln = s.vuln;
+    dropToGround(o, this.terrain);
+    if (wasDead && !this.realtime) {
+      o.nextTime = Math.max(o.nextTime, t.nextTime) + 40;
+      if (this.atb) o.gaugeFrom = this.clock;
+    }
+    this.emit({ type: 'status', tick: this.tick, unitId: o.id, sourceId: t.id, kind: 'rewind', value: o.hp - hpBefore, x: fromX, y: fromY });
+    if (wasDead) this.emit({ type: 'revive', tick: this.tick, unitId: o.id, sourceId: t.id, hp: o.hp, x: o.x, y: o.y });
+    else if (o.hp > hpBefore) this.emit({ type: 'heal', tick: this.tick, unitId: o.id, sourceId: t.id, amount: o.hp - hpBefore, hpAfter: o.hp, x: o.x, y: o.y });
+    return true;
   }
 
   /** 置ける使い魔の数（覚醒していれば2体） */
@@ -3197,6 +3357,8 @@ export class Battle {
       else this.wind = Math.max(-WIND_MAX, Math.min(WIND_MAX, this.wind + this.rng.int(-WIND_MAX_CHANGE, WIND_MAX_CHANGE)));
     }
     const t = this.tanks[next.id];
+    // 巻き戻しの砂の戻り先（手番の始めの様子。DECISIONS 375）
+    this.recordRewind(t);
     // スロウ：遅く溜まったゲージを使い切ったら解ける
     if (t.slow && t.slow.turns <= 0) {
       t.slow = undefined;

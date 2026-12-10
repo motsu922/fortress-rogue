@@ -1,11 +1,10 @@
-import { slowRate } from '../src/data/turns';
 import { describe, expect, it } from 'vitest';
 import { Battle } from '../src/core/battle';
 import type { BattleSetup, TankState } from '../src/core/types';
 import { TANKS } from '../src/data/tanks';
 import type { TankId } from '../src/data/tanks';
 import { WEAPONS } from '../src/data/weapons';
-import { AI_PROFILES, planAiAction, searchShots, ShotSearch } from '../src/ai/ai';
+import { planAiAction, ShotSearch } from '../src/ai/ai';
 import { planSwordStep } from '../src/ai/swordAi';
 import { Rng } from '../src/core/rng';
 import { AiController } from '../src/ui/aiController';
@@ -331,21 +330,15 @@ describe('キャラ固有スキル', () => {
     expect(foe.hp).toBeLessThan(foe.maxHp - 150);
   });
 
-  it('クロノア：時の砂で仲間の手番が早まり、敵は遅れる。強化薬は3回', () => {
+  it('クロノア：時の澱みで範囲の敵の手番が遅れ、仲間は遅れない（DECISIONS 375）', () => {
     const b = new Battle(setup(['time_alchemist', 'storm'], ['orc_warrior']));
     const [me, ally, foe] = b.tanks;
     place(b, 1, 500); place(b, 2, 520);
-    ally.nextTime = me.nextTime + 300;
     const a0 = ally.nextTime;
     const f0 = foe.nextTime;
-    detonate(b, me.id, 'time_sand', 510, ally.y - 10);
-    expect(ally.nextTime).toBe(a0 - 120);
-    // 敵はスロウ（今のゲージの残りが遅く溜まる。DECISIONS 261）
-    expect(foe.slow?.rate).toBeCloseTo(slowRate(80));
-    expect(foe.nextTime).toBeGreaterThanOrEqual(f0);
-    place(b, 1, me.x + 20);
-    detonate(b, me.id, 'rally', ally.x, ally.y - 4);
-    expect(ally.buff?.actions).toBe(3);
+    detonate(b, me.id, 'time_mire', 510, ally.y - 10);
+    expect(ally.nextTime).toBe(a0);
+    expect(foe.nextTime).toBe(f0 + 120);
   });
 
   it('アウレリア：黄金錬成で動けず次の一撃1.5倍／弱点の印が2回効く', () => {
@@ -504,17 +497,15 @@ describe('キャラ固有スキル', () => {
       expect(plan.shot?.weaponId).toBe('ally_throw');
     });
 
-    it('時の砂：仲間を巻き込める所へ撒く価値がある', () => {
-      const b = new Battle(setup(['time_alchemist', 'vulcan', 'vulcan'], ['orc_warrior'], 5));
-      const [me] = b.tanks;
-      place(b, 0, 300); place(b, 1, 420); place(b, 2, 450); place(b, 3, 900);
+    it('クロノア（AI）：落ちて倒れた仲間がいれば巻き戻しの砂を選ぶ（DECISIONS 375）', () => {
+      const b = new Battle(setup(['time_alchemist', 'vulcan'], ['orc_warrior'], 5));
+      const [me, ally] = b.tanks;
+      place(b, 0, 300); place(b, 1, 420); place(b, 2, 900);
+      turnOf(b, ally);
+      ally.alive = false; ally.deathCause = 'fall'; ally.hp = 0;
       turnOf(b, me);
       const plan = planAiAction(b, me.id, 'hard', new Rng(1), false);
-      expect(plan.shot).not.toBeNull();
-      // 号令も正しく見積もるようになり、固まった魔法使い2人を強化する手も選ばれうる（DECISIONS 259）
-      expect(['time_sand', 'normal', 'rally']).toContain(plan.shot!.weaponId);
-      const ts = searchShots(b, me, AI_PROFILES.hard, new Rng(1)).find((c) => c.weaponId === 'time_sand');
-      expect(ts?.score ?? 0).toBeGreaterThan(0);
+      expect(plan.shot?.weaponId).toBe('rewind_sand');
     });
 
     it('聖女エルシア（AI）：倒れた仲間がいれば手番の初めに復活の祈りを使う', () => {

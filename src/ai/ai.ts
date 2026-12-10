@@ -349,6 +349,9 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       if (t.team !== shooter.team && r.damage < t.hp) {
         if (im.warhead.poison && !t.poison) statusValue += im.warhead.poison.turns * Math.min(im.warhead.poison.damage, t.hp - r.damage) * 0.6;
         if (im.warhead.snare) statusValue += im.warhead.snare.delay * 1.2;
+        // 手番ゲージを戻す（時の澱み・時の薬瓶。DECISIONS 375。ボスは半分）
+        const gb = (im.warhead.gaugeBack ?? 0) + (weaponId === 'normal' ? (battle.defOf(shooter).normalGaugeBack ?? 0) : 0);
+        if (gb > 0) statusValue += gb * 1.2 * (battle.defOf(t).boss ? 0.5 : 1);
         // 固有スキルの状態：眠り（手番を1回飛ばす）・移動封じ・脆弱
         if (im.warhead.sleep && !t.asleep && !battle.defOf(t).boss) statusValue += 220;
         if (im.warhead.root && !t.rooted) statusValue += 60;
@@ -595,6 +598,14 @@ function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile,
 
 /** 一斉射撃・アンコールの見積もり（点はダメージと同じくらいの大きさ） */
 export function castValue(battle: Battle, me: TankState, cast: CastKind): number {
+  // 巻き戻しの砂（DECISIONS 375）：戻るHP・起き上がり・悪い状態が消える分（HP換算）
+  if (cast === 'rewind') {
+    const o = battle.rewindTarget(me);
+    if (!o) return 0;
+    // 回復の見積もり（減ったHP×1.1、危ないとき×1.6）に、元の位置へ逃げられる分を少し上乗せ
+    const danger = !o.alive || o.respawnIn !== undefined || o.hp < o.maxHp * 0.4;
+    return battle.rewindGain(o) * (danger ? 1.8 : 1.4);
+  }
   if (cast === 'volley' || cast === 'grandVolley') {
     // 狙える敵がいる使い魔の数×1発のダメージ（大一斉射撃は味方全員の使い魔・1.3倍。DECISIONS 264）
     const k = cast === 'grandVolley' ? (WEAPONS.grand_finale.volleyMult ?? 1) : 1;
@@ -778,6 +789,8 @@ export function* planAiActionGen(battle: Battle, unitId: number, difficulty: Dif
   if (best.shots.length > 0) {
     const pool = best.shots.slice(0, Math.max(1, profile.pickFromTop));
     shot = pool[Math.floor(rng.next() * pool.length)];
+    // 巻き戻しの砂がいちばん良ければ必ず使う（候補が1つしかなく、狙いの違う撃つわざの候補に紛れて選ばれにくいため。DECISIONS 375）
+    if (WEAPONS[best.shots[0].weaponId].cast === 'rewind') shot = best.shots[0];
     if (bestX === null && !WEAPONS[shot.weaponId].instant && !WEAPONS[shot.weaponId].cast) shot = yield* refineGen(battle, me, shot, profile.angleStep / 2);
   }
   if (shot) {

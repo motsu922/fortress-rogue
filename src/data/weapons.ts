@@ -2,7 +2,7 @@ import type { DelayKey } from './delays';
 
 export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double' | 'bulwark' | 'repair' | 'rally' | 'airstrike' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy'
   // キャラ固有のわざ（docs/CHARACTER_PLAN.md）
-  | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'miasma_cloud' | 'drill_shot'
+  | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'miasma_cloud' | 'drill_shot' | 'rewind_sand' | 'time_mire'
   | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive'
   | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet'
   // 新しい仕組みのわざ（DECISIONS 134）
@@ -16,7 +16,7 @@ export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' |
 /** 使い魔の種類（見た目と既定の強さ）：アネモネの砲台・ネジのぜんまい兵・マリオネッタのからくり騎士 */
 export type TurretKind = 'cannon' | 'soldier' | 'knight';
 /** 押すだけのわざ：volley＝自分の使い魔が撃つ、grandVolley＝味方全員の使い魔が撃つ、tune＝味方全員の使い魔を整備、encore＝アンコール */
-export type CastKind = 'volley' | 'grandVolley' | 'tune' | 'encore' | 'selfShield' | 'familiarBoost';
+export type CastKind = 'volley' | 'grandVolley' | 'tune' | 'encore' | 'selfShield' | 'familiarBoost' | 'rewind';
 /** 破壊力形状。新しい形状は terrain/terrain.ts の carve に追加する。 */
 export type CraterShape = 'circle' | 'drill' | 'wide';
 /** 弾の振る舞い。新武器（貫通・跳弾・重力弾など）は combat/weaponBehaviors.ts に登録して追加する。 */
@@ -74,6 +74,8 @@ export interface WarheadDef {
   shield?: { radius: number; amount: number };
   /** 残る場：着弾点に半径 radius の場を turns 回（置いた本人の手番で数える）残す。
    *  fire：敵が中で手番を始めると amount のダメージ／heal：仲間が中で手番を始めると amount 回復／frost：敵が中で手番を始めると amount のダメージと、歩ける距離が半分 */
+  /** 当てた敵の手番ゲージを戻す（ターン制の時間。リアルタイムは わざの待ち時間が ÷100 秒のびる。DECISIONS 375） */
+  gaugeBack?: number;
   zone?: { kind: 'fire' | 'heal' | 'frost' | 'ice' | 'miasma'; radius: number; turns: number; amount: number };
   /** 吸命：敵に与えたダメージの drain 倍だけ、撃った本人が回復する */
   drain?: number;
@@ -152,6 +154,8 @@ export interface WeaponDef {
   instant?: { kind: 'night' | 'storm' | 'sanctuary'; turns: number };
   /** 押すだけで発動（狙わない）。volley＝置いた砲台が今すぐ撃つ、encore＝直前に動いた仲間にもう一度手番（DECISIONS 195） */
   cast?: CastKind;
+  /** 巻き戻しの砂：戻したあと、最大HPのこの割合を回復（真の進化。DECISIONS 375） */
+  rewindHeal?: number;
   /** 大一斉射撃：使い魔の弾の倍率 */
   volleyMult?: number;
   /** 糸の守り（selfShield）：自分に張る盾の量（自分の手番2回で消える。DECISIONS 286） */
@@ -231,7 +235,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
 };
 
 // ---------- 機体ごとの専用武器 ----------
-const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'miasma_cloud' | 'drill_shot' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId | 'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard'>, WeaponDef> = {
+const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'miasma_cloud' | 'drill_shot' | 'rewind_sand' | 'time_mire' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId | 'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard'>, WeaponDef> = {
   howitzer: {
     id: 'howitzer',
     name: '火球',
@@ -586,7 +590,7 @@ const CLASS_KIT: Record<'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy
 };
 
 /** キャラ固有のわざ（docs/CHARACTER_PLAN.md。限定キャラだけが持つ） */
-const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'miasma_cloud' | 'drill_shot' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw', WeaponDef> = {
+const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'miasma_cloud' | 'drill_shot' | 'rewind_sand' | 'time_mire' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw', WeaponDef> = {
   flash_bomb: {
     id: 'flash_bomb', name: '閃光弾', short: 'FLASH',
     description: '山なりに投げる閃光弾。弾けた光で範囲の敵の目をくらませ、スロウにする。威力は低い。',
@@ -785,6 +789,21 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
     warhead: { damage: 70, blastRadius: 36, craterRadius: 4, craterShape: 'circle', rockPower: 0.1, zone: { kind: 'miasma', radius: 90, turns: 3, amount: 70 } },
     cooldownTurns: 2,
     fx: { color: 0xa0e060, trailColor: 0x70b040, explosionScale: 1, shake: 2 },
+  },
+  rewind_sand: {
+    id: 'rewind_sand', name: '巻き戻しの砂', short: 'REWIND',
+    description: '狙わずに押すだけ。仲間1人を、その仲間の前の手番が始まった時の位置・HP・状態に戻す。倒れていても、落ちていても戻せる。その間に与えたダメージは残る。リアルタイムでは3秒前に戻す。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
+    warhead: NO_WARHEAD, cast: 'rewind', cooldownTurns: 3,
+    fx: { color: 0xffe080, trailColor: 0xd0b040, explosionScale: 0, shake: 0 },
+  },
+  time_mire: {
+    id: 'time_mire', name: '時の澱み', short: 'TIME MIRE',
+    description: '時の澱んだ薬を割る。範囲の敵の手番ゲージを大きく戻す（ボスは半分）。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.8,
+    warhead: { damage: 80, blastRadius: 100, craterRadius: 6, craterShape: 'circle', rockPower: 0.1, gaugeBack: 120 },
+    cooldownTurns: 2,
+    fx: { color: 0xc0a0ff, trailColor: 0x9070e0, explosionScale: 1.1, shake: 2 },
   },
   drill_shot: {
     id: 'drill_shot', name: '掘削弾', short: 'DRILL',

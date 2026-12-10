@@ -121,6 +121,8 @@ export interface TankDef {
   focusHeadPad?: number;
   /** 強化薬の効く攻撃の回数に足す */
   buffActionsAdd?: number;
+  /** 基本攻撃を当てた敵の手番ゲージを戻す量（クロノア。DECISIONS 375） */
+  normalGaugeBack?: number;
   /** 弱点の印が消えるまでの回数（既定1） */
   markUses?: number;
   /** フックで着いた直後の刺突の倍率 */
@@ -1023,11 +1025,11 @@ const LIMITED: TankDef[] = [
   limited('vulcan_titan', { id: 'powder_alchemist', rarity: 'SR', name: 'ボルカ', epithet: '火薬師', nameEn: 'VOLKA', role: '罠・破壊',
     description: '爆発こそ芸術と言い張る陽気な火薬職人。爆薬樽を仕掛け、爆風で起爆して大爆発させる。',
     maxHp: 1150, firepower: 1.08, weapons: ['normal', 'fire_field', 'powder_keg'], weaponNames: { normal: '火薬瓶', fire_field: '火の海', powder_keg: '爆薬樽' } }),
-  limited('vulcan_titan', { id: 'time_alchemist', rarity: 'SSR', name: 'クロノア', epithet: '時の錬金術師', nameEn: 'CHRONOA', role: '時間操作・支援',
-    description: '時の砂を調合する少女。いつも少しだけ未来を見ている。仲間の手番を早め、敵の動きを遅くする。',
-    maxHp: 1150, firepower: 1.15, weapons: ['normal', 'rally', 'time_sand'], buffActionsAdd: 1,
-    trait: { name: '加速触媒', text: '強化薬が3回の攻撃まで続く・薬瓶を当てた敵に弱点の印・強化薬で仲間の手番が早まる' },
-    weaponNames: { normal: '時の薬瓶', rally: '加速薬', time_sand: '時の砂薬' } }),
+  limited('vulcan_titan', { id: 'time_alchemist', rarity: 'SSR', name: 'クロノア', epithet: '時の錬金術師', nameEn: 'CHRONOA', role: '巻き戻し・妨害',
+    description: '時の砂を調合する少女。いつも少しだけ未来を見ている。起きたことを巻き戻し、敵の時間を澱ませる。',
+    maxHp: 1150, firepower: 1.15, weapons: ['normal', 'rewind_sand', 'time_mire'], signature: 'rewind_sand', normalGaugeBack: 40,
+    trait: { name: '時の薬瓶', text: '薬瓶を当てた敵の手番ゲージを少し戻す・薬瓶を当てた敵に弱点の印' },
+    weaponNames: { normal: '時の薬瓶', rewind_sand: '巻き戻しの砂', time_mire: '時の澱み' } }),
   limited('vulcan_titan', { id: 'gold_alchemist', rarity: 'SSR', name: 'アウレリア', epithet: '黄金の錬成師', nameEn: 'AURELIA', role: '黄金化・弱体',
     description: '万物を黄金に変える貴婦人。高飛車だが面倒見がいい。黄金にした敵は動けず、印は2回まで効く。',
     maxHp: 1150, firepower: 1.25, weapons: ['normal', 'gold_shield', 'gold_flask'], markUses: 2,
