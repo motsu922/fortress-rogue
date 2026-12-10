@@ -319,7 +319,7 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
         } else if (z.kind === 'ice') {
           // 凍る大地：坂・崖の縁で滑り落ちる敵ほど価値が高い。味方が落ちる所には置かない
           const r = iceOutcome(battle, t);
-          const v = r.fell ? 700 : Math.min(160, r.moved * 1.2) + 30;
+          const v = r.fell ? 700 : Math.min(160, r.moved * 1.2) + 30 + (battle.defOf(t).boss ? 0 : 60); // 凍結のぶん +60
           statusValue += t.team === shooter.team ? -(r.fell ? 900 : r.moved * 1.5) : v;
         } else if (t.team !== shooter.team) statusValue += z.amount * Math.min(2, z.turns) * 0.6 + (z.kind === 'frost' ? 90 : 0);
       }

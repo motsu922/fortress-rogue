@@ -80,3 +80,27 @@ describe('凍る大地（戦闘）', () => {
     expect(b.zones.some((q) => q.kind === 'ice')).toBe(false);
   });
 });
+
+describe('凍る大地の凍結（DECISIONS 369）', () => {
+  it('当たった敵は凍結し、凍った地面で手番を始めた敵も凍結する', () => {
+    const b = new Battle(setup());
+    const [me, foe] = b.tanks;
+    I(b).resolveImpact({ id: 999, ownerId: me.id, weaponId: 'frozen_ground', generation: 0, x: foe.x, y: foe.y - 10, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: WEAPONS.frozen_ground.warhead, alive: true },
+      { kind: 'tank', x: foe.x, y: foe.y - 10, tankId: foe.id });
+    expect(foe.slow).toBeDefined();
+    expect(foe.frozen).toBe(true);
+    // 凍結を解いて、敵の手番を場の中で始める
+    foe.slow = undefined; foe.frozen = undefined;
+    for (const o of b.tanks) o.nextTime = o.id === foe.id ? -1000 : 10_000;
+    I(b).activeId = -1;
+    I(b).startTurn(false);
+    expect(foe.frozen).toBe(true);
+    expect(foe.slow).toBeDefined();
+    // 味方（フリージア自身）は凍えない
+    for (const o of b.tanks) o.nextTime = o.id === me.id ? -1000 : 10_000;
+    me.x = foe.x; me.y = foe.y;
+    I(b).activeId = -1;
+    I(b).startTurn(false);
+    expect(me.frozen).toBeUndefined();
+  });
+});

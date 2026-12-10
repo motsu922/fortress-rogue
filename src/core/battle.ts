@@ -46,6 +46,8 @@ import type {
 } from './types';
 
 /** 開花（DECISIONS 362）：悪夢は毒何回分か・磔の次の一撃の上乗せ（1＝×2） */
+/** 凍る大地で凍えたときのスロウの強さ（氷結の魔弾と同じ） */
+export const ICE_FREEZE_SLOW = 90;
 export const BLOOM = { nightmareTicks: 3, crucifyVuln: 1 } as const;
 
 const MIN_SETTLE_TICKS = Math.round(0.45 / FIXED_DT);
@@ -3287,7 +3289,21 @@ export class Battle {
       for (const z of this.zones.filter((q) => q.turnsLeft <= 0)) this.emit({ type: 'zone', tick: this.tick, id: z.id, ownerId: z.ownerId, kind: z.kind, x: z.x, y: z.y, radius: z.radius, turns: 0, state: 'gone' });
       this.zones = this.zones.filter((q) => q.turnsLeft > 0);
       for (const z of this.zones) {
-        if (z.kind === 'ice' || Math.hypot(t.x - z.x, t.y - 8 - z.y) > z.radius) continue;
+        if (Math.hypot(t.x - z.x, t.y - 8 - z.y) > z.radius) continue;
+        if (z.kind === 'ice') {
+          // 凍る大地（DECISIONS 369）：凍った地面で手番を始めた敵は凍える（スロウ＋凍結）。ボス・飛ぶものは除く
+          const src = this.tanks[z.ownerId];
+          const td = this.defOf(t);
+          if (t.team !== z.team && src && !td.boss && !td.flying && !t.frozen) {
+            this.turnEffect('frostZone', t, z.ownerId);
+            this.applySlow(t, ICE_FREEZE_SLOW, src);
+            if (t.slow) {
+              t.frozen = true;
+              this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: z.ownerId, kind: 'freeze', value: 1, x: t.x, y: t.y });
+            }
+          }
+          continue;
+        }
         if (z.kind === 'heal') {
           if (t.team === z.team) {
             this.turnEffect('healZone', t, z.ownerId);

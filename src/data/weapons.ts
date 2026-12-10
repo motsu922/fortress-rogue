@@ -770,9 +770,9 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   },
   frozen_ground: {
     id: 'frozen_ground', name: '凍る大地', short: 'ICE FIELD',
-    description: '冷気の塊を放つ。着いた所から110以内の地面が3手番のあいだ凍る。凍った坂の上では敵も味方も下へ滑り、崖の縁から落ちることもある（ボスは滑らない）。',
+    description: '冷気の塊を放つ。当たった敵は凍結（スロウ＋次の一撃 ×1.3）。着いた所から110以内の地面が3手番のあいだ凍り、そこで手番を始めた敵も凍結する。凍った坂の上では敵も味方も下へ滑り、崖の縁から落ちることもある（ボスは滑らず、凍結もしない）。',
     delayKey: 'bounceShot', behavior: 'standard', muzzleSpeed: 500, mass: 1, gravityScale: 1, windFactor: 0.8,
-    warhead: { damage: 90, blastRadius: 36, craterRadius: 4, craterShape: 'circle', rockPower: 0.1, zone: { kind: 'ice', radius: 110, turns: 3, amount: 0 } },
+    warhead: { damage: 90, blastRadius: 36, craterRadius: 4, craterShape: 'circle', rockPower: 0.1, snare: { delay: 90 }, freeze: true, zone: { kind: 'ice', radius: 110, turns: 3, amount: 0 } },
     cooldownTurns: 2,
     fx: { color: 0xd0f4ff, trailColor: 0x90d8ff, explosionScale: 1, shake: 3 },
   },
