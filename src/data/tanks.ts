@@ -125,6 +125,8 @@ export interface TankDef {
   markUses?: number;
   /** フックで着いた直後の刺突の倍率 */
   hookStrike?: number;
+  /** 猫の着地（ミャオ）：跳んだ所より低い敵に跳び掛かると、落ちた高さで威力が上がる。fullDrop の高さで max 倍 */
+  catLanding?: { fullDrop: number; max: number };
   /** 捨て身の覚悟：HPで倒れると、その場でこの弾頭の大爆発 */
   selfDestruct?: { damage: number; blastRadius: number; craterRadius: number; craterShape: 'circle'; rockPower: number };
   /** 溜め魔法：攻撃せずに手番を終えるたび、次の攻撃 +step（最大 max 回） */
@@ -975,8 +977,8 @@ const LIMITED: TankDef[] = [
   // ── 盗賊 ──
   limited('phantom', { id: 'cat_blades', rarity: 'SR', name: 'ミャオ', epithet: '猫耳の双剣士', nameEn: 'MYAO', role: '近接・奇襲',
     description: '気まぐれな猫族の双剣使い。猫の爪で引っかかれた敵は、しばらく動きが鈍る。',
-    maxHp: 950, weapons: ['stab', 'swap_blade', 'ambush'], stabEffect: { kind: 'slow', amount: 90 }, signature: 'swap_blade',
-    trait: { name: '猫の爪', text: '跳び掛かりが当たった敵にスロウ・跳ぶのに移動力不要・当てると移動力が戻る' },
+    maxHp: 950, weapons: ['stab', 'swap_blade', 'ambush'], stabEffect: { kind: 'slow', amount: 90 }, signature: 'swap_blade', catLanding: { fullDrop: 200, max: 2 },
+    trait: { name: '猫の着地', text: '高い所から跳び掛かるほど強い（跳んだ所から200下で最大×2）・当たった敵にスロウ・跳ぶのに移動力不要・当てると移動力が戻る' },
     weaponNames: { stab: '猫跳び', swap_blade: '猫だまし', ambush: '猫隠れ' } }),
   limited('phantom', { id: 'shadow_assassin', rarity: 'SSR', name: 'シェイド', epithet: '影走りの暗殺者', nameEn: 'SHADE', role: '近接・暗殺',
     description: '名も顔も捨てた暗殺者。毒を塗った刃で刺し、影に分身を残して攻撃をかわし、弱った敵を背後から一撃で仕留める。',

@@ -105,9 +105,13 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
         for (let power = 15; power <= 100; power += 5) {
           const r = simulateLeap(b.terrain, me, lw, angle, power, facing);
           if (r.fell) continue;
-          const hits = foes.filter((o) => chargeHits(b, me, r.path, o)).length;
+          const hitFoes = foes.filter((o) => chargeHits(b, me, r.path, o));
+          const hits = hitFoes.length;
           if (hits === 0) continue;
-          const score = hits * 100 - power * 0.2;
+          // 猫の着地（ミャオ）：跳んだ所より低い敵ほど強く当たる
+          const cl = lw.leap?.once ? def.catLanding : undefined;
+          const dropGain = (o: TankState) => (cl ? (cl.max - 1) * Math.min(1, Math.max(0, o.y - me.y) / cl.fullDrop) : 0);
+          const score = hitFoes.reduce((a, o) => a + 100 * (1 + dropGain(o)), 0) - power * 0.2;
           if (!best || score > best.score) best = { angle, power, score, facing };
         }
       }

@@ -1268,6 +1268,7 @@ export class Battle {
       startLeap(t, w, t.angle, t.power, t.facing);
       if (w.leap.damage) {
         t.charging = [];
+        t.leapFromY = t.y;
         t.chargeWeapon = w.id;
         t.chargeHide = !!w.leap.hide;
       }
@@ -1374,6 +1375,14 @@ export class Battle {
     }
   }
 
+  /** 猫の着地：跳び掛かりを始めた高さから、今どれだけ下にいるか（下にいるほど強い） */
+  catDropMult(t: TankState): number {
+    const cl = this.defOf(t).catLanding;
+    if (!cl || t.leapFromY === undefined) return 1;
+    const fell = Math.max(0, t.y - t.leapFromY);
+    return 1 + (cl.max - 1) * Math.min(1, fell / cl.fullDrop);
+  }
+
   /** 特攻：飛んでいる間、体が敵に触れたらダメージ。当たると勢いを失う。着地で特攻は終わる */
   private chargeContact(t: TankState): void {
     if (!t.charging || !t.alive) return;
@@ -1417,7 +1426,9 @@ export class Battle {
       const fx = pounce ? def.stabEffect : undefined;
       const backMult = behind ? (fx?.kind === 'backstab' ? fx.mult : def.backstab ?? w.leap!.backstab ?? 1) : 1;
       const strike = pounce && t.hookStrikeReady ? def.hookStrike ?? 1 : 1;
-      let damage = Math.max(1, Math.round((w.leap!.damage ?? 0) * backMult * strike * this.firepowerOf(t) * od.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id) * this.markMult(t, o) * this.incomingMult(t, o)));
+      const drop = pounce ? this.catDropMult(t) : 1;
+      if (drop > 1.05) this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'catDrop', value: Math.round(drop * 100), x: t.x, y: t.y });
+      let damage = Math.max(1, Math.round((w.leap!.damage ?? 0) * backMult * strike * drop * this.firepowerOf(t) * od.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id) * this.markMult(t, o) * this.incomingMult(t, o)));
       // 暗殺：弱った敵を背後から一撃
       if (behind && def.assassinate && !od.boss && o.hp <= o.maxHp * def.assassinate) damage = o.hp;
       if (pounce) {
