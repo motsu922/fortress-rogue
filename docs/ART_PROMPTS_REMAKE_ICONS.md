@@ -17,7 +17,7 @@ A sheet of 5 separate icons in one row, each about 400x400 pixels, with 40 pixel
 5) a spiraling steel drill bullet boring through a cross-section of brown rock, leaving a round tunnel behind it, with an orange blast glowing at the tip, dark orange background
 ```
 
-| 番号 | ID | わざ（キャラ） | 今借りているアイコン |
+| 番号 | ID | わざ（キャラ） | 差し替え前のアイコン |
 | --- | --- | --- | --- |
 | 1 | bloom | 開花（フローラ） | sakura_bless |
 | 2 | purge_return | 祓い返し（サクヤ） | sakura_bless |
