@@ -104,3 +104,31 @@ describe('凍る大地の凍結（DECISIONS 369）', () => {
     expect(me.frozen).toBeUndefined();
   });
 });
+
+describe('凍結は動けなくする（DECISIONS 370）', () => {
+  it('氷結の魔弾で凍った敵は、次の手番に歩けない', () => {
+    const b = new Battle(setup());
+    const [me, foe] = b.tanks;
+    I(b).resolveImpact({ id: 999, ownerId: me.id, weaponId: 'frost_bolt', generation: 0, x: foe.x, y: foe.y - 10, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: WEAPONS.frost_bolt.warhead, alive: true },
+      { kind: 'tank', x: foe.x, y: foe.y - 10, tankId: foe.id });
+    expect(foe.frozen).toBe(true);
+    for (const o of b.tanks) o.nextTime = o.id === foe.id ? -1000 : 10_000;
+    I(b).activeId = -1;
+    I(b).startTurn(false);
+    expect(foe.rootedTurn).toBe(true);
+    expect(foe.moveUsed).toBe(b.defOf(foe).moveRange);
+  });
+  it('凍った地面で手番を始めて凍った敵は、その手番から歩けない', () => {
+    const b = new Battle(setup());
+    const [me, foe] = b.tanks;
+    I(b).resolveImpact({ id: 999, ownerId: me.id, weaponId: 'frozen_ground', generation: 0, x: foe.x, y: foe.y - 4, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: { ...WEAPONS.frozen_ground.warhead, snare: undefined, freeze: undefined }, alive: true },
+      { kind: 'terrain', x: foe.x, y: foe.y - 4, prevX: foe.x, prevY: foe.y - 5 });
+    expect(foe.frozen).toBeUndefined();
+    for (const o of b.tanks) o.nextTime = o.id === foe.id ? -1000 : 10_000;
+    I(b).activeId = -1;
+    I(b).startTurn(false);
+    expect(foe.frozen).toBe(true);
+    expect(foe.rootedTurn).toBe(true);
+    expect(foe.rooted).toBe(false);
+  });
+});

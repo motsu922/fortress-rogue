@@ -350,6 +350,8 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
         // 固有スキルの状態：眠り（手番を1回飛ばす）・移動封じ・脆弱
         if (im.warhead.sleep && !t.asleep && !battle.defOf(t).boss) statusValue += 220;
         if (im.warhead.root && !t.rooted) statusValue += 60;
+        // 凍結：動けなくなり、次の一撃 ×1.3（DECISIONS 370）
+        if (im.warhead.freeze && im.warhead.snare && !t.frozen) statusValue += 60 + 40;
         if (im.warhead.vuln && !t.vuln) statusValue += 50;
         // 吹き飛ばし：足場の危ない所にいる敵ほど（落ちれば撃破）
         if (im.warhead.knockback && !battle.defOf(t).flying && !battle.defOf(t).boss) statusValue += positionSafety(battle.terrain, t.x, t.y) < -0.8 ? 160 : 40;

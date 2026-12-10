@@ -631,7 +631,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   },
   frost_bolt: {
     id: 'frost_bolt', name: '氷結の魔弾', short: 'FROST BOLT',
-    description: '凍てつく魔弾。当たった敵を凍らせてスロウにし、次に受ける一撃を1.3倍にする。',
+    description: '凍てつく魔弾。当たった敵を凍らせる。凍った敵はスロウになり、次の手番は動けず（攻撃はできる）、次に受ける一撃が1.3倍。',
     delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.9,
     warhead: { damage: 210, blastRadius: 30, craterRadius: 12, craterShape: 'circle', rockPower: 0.4, snare: { delay: 90 }, vuln: 0.3, freeze: true },
     fx: { color: 0x9ae0ff, trailColor: 0x5ab0ff, explosionScale: 0.9, shake: 4 },
@@ -770,7 +770,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   },
   frozen_ground: {
     id: 'frozen_ground', name: '凍る大地', short: 'ICE FIELD',
-    description: '冷気の塊を放つ。当たった敵は凍結（スロウ＋次の一撃 ×1.3）。着いた所から110以内の地面が3手番のあいだ凍り、そこで手番を始めた敵も凍結する。凍った坂の上では敵も味方も下へ滑り、崖の縁から落ちることもある（ボスは滑らず、凍結もしない）。',
+    description: '冷気の塊を放つ。当たった敵は凍結（スロウ・次の手番は動けない・次の一撃 ×1.3）。着いた所から110以内の地面が3手番のあいだ凍り、そこで手番を始めた敵も凍結する。凍った坂の上では敵も味方も下へ滑り、崖の縁から落ちることもある（ボスは滑らず、凍結もしない）。',
     delayKey: 'bounceShot', behavior: 'standard', muzzleSpeed: 500, mass: 1, gravityScale: 1, windFactor: 0.8,
     warhead: { damage: 90, blastRadius: 36, craterRadius: 4, craterShape: 'circle', rockPower: 0.1, snare: { delay: 90 }, freeze: true, zone: { kind: 'ice', radius: 110, turns: 3, amount: 0 } },
     cooldownTurns: 2,

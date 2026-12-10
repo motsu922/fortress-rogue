@@ -2826,7 +2826,7 @@ export class BattleScene extends Phaser.Scene {
         } else if (e.kind === 'chill') {
           this.popup({ x: t.x, y: t.y - 54, text: '凍えて足が鈍る', color: 0xc0f0ff });
         } else if (e.kind === 'freeze') {
-          this.popup({ x: t.x, y: t.y - 66, text: '凍結', color: 0x9ae0ff });
+          this.popup({ x: t.x, y: t.y - 66, text: '凍結（動けない）', color: 0x9ae0ff });
           this.effects.splitBurst(t.x, t.y - 10, 0x9ae0ff);
         } else if (e.kind === 'nightmare') {
           this.popup({ x: t.x, y: t.y - 66, text: '悪夢', color: 0xc070ff, big: true });

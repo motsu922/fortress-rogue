@@ -188,6 +188,10 @@ export class ContribLedger {
         // 氷像（開花）：飛ばした手番は、氷像にした人のもの（DECISIONS 362）
         this.setSrc(s.unitId, 'sleep', s.sourceId);
         break;
+      case 'freeze':
+        // 凍結は移動封じも付く（DECISIONS 370）
+        this.setSrc(s.unitId, 'root', s.sourceId);
+        break;
       case 'snare':
       case 'root':
       case 'vuln':

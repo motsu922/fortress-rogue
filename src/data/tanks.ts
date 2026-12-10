@@ -950,7 +950,7 @@ const LIMITED: TankDef[] = [
     weaponNames: { normal: '闇弾', thunder: '黒雷', dark_vortex: '宵闇の渦' } }),
   limited('vulcan', { id: 'frost_witch', rarity: 'SR', name: 'フリージア', epithet: '氷雪の魔女', nameEn: 'FREESIA', role: '氷・スロウ',
     description: '雪山に住む人見知りの魔女。怒ると何もかも凍らせる。凍った敵はスロウになり、次の一撃に弱くなる。',
-    weapons: ['normal', 'frost_bolt', 'frozen_ground'], signature: 'frozen_ground', trait: { name: '氷結', text: '氷結の魔弾で凍った敵はスロウになり、次に受ける一撃が1.3倍・魔弾は敵へ曲がる・凍る大地は敵を凍結させ、凍った坂では敵が滑り落ちる' },
+    weapons: ['normal', 'frost_bolt', 'frozen_ground'], signature: 'frozen_ground', trait: { name: '氷結', text: '凍った敵はスロウになり、次の手番は動けず、次に受ける一撃が1.3倍・魔弾は敵へ曲がる・凍る大地は敵を凍結させ、凍った坂では敵が滑り落ちる' },
     weaponNames: { normal: '氷弾', frost_bolt: '氷結の魔弾', frozen_ground: '凍る大地' } }),
   limited('vulcan', { id: 'moon_witch', rarity: 'SSR', name: 'セレネ', epithet: '月影の魔女', nameEn: 'SELENE', role: '連鎖雷・隕石',
     description: '月の満ち欠けとともに力を増す気まぐれな魔女。手番ごとに魔力が満ち、大技を放つと新月に戻る。',

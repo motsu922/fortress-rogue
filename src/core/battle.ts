@@ -1379,6 +1379,13 @@ export class Battle {
     }
   }
 
+  /** 凍結（DECISIONS 362・370）：スロウと一緒に付く。凍っている間は動けない（次の手番は歩けない＝移動封じ）・次の一撃 ×1.3 */
+  private freezeUnit(t: TankState, sourceId: number): void {
+    t.frozen = true;
+    t.rooted = true;
+    this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId, kind: 'freeze', value: 1, x: t.x, y: t.y });
+  }
+
   /** 凍る大地の上にいるか（DECISIONS 367）。ボス・飛ぶもの・ぶら下がり中は滑らない */
   onIce(t: TankState): boolean {
     if (!t.grounded || t.hook || this.defOf(t).boss || this.defOf(t).flying) return false;
@@ -2102,10 +2109,7 @@ export class Battle {
           this.applySlow(t, wh.snare.delay, owner);
         }
         // 凍結（DECISIONS 362）：スロウと一緒に付く（スロウが消えると消える）
-        if (wh.freeze && t.slow) {
-          t.frozen = true;
-          this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'freeze', value: 1, x: t.x, y: t.y });
-        }
+        if (wh.freeze && t.slow) this.freezeUnit(t, owner.id);
         // 吹き飛ばし：着弾点から外へ跳ね飛ばす（飛行・ボスは動かない）
         if (wh.knockback && this.canShove(t)) {
           const dir: 1 | -1 = t.x === col.x ? owner.facing : t.x > col.x ? 1 : -1;
@@ -3298,8 +3302,14 @@ export class Battle {
             this.turnEffect('frostZone', t, z.ownerId);
             this.applySlow(t, ICE_FREEZE_SLOW, src);
             if (t.slow) {
-              t.frozen = true;
-              this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: z.ownerId, kind: 'freeze', value: 1, x: t.x, y: t.y });
+              this.freezeUnit(t, z.ownerId);
+              // 手番の始めに凍ったので、この手番から歩けない（次の手番までは持ち越さない）
+              if (!this.realtime) {
+                t.rooted = false;
+                t.rootedTurn = true;
+                t.moveUsed = td.moveRange;
+                this.contrib.rooted(t.id);
+              }
             }
           }
           continue;
