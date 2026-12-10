@@ -108,6 +108,8 @@ export interface Projectile {
   linkHoming?: { range: number; turnDeg: number };
   linkPierce?: number;
   scatterPending?: number;
+  /** 獲物の印（ノクト）：この敵へ地形を抜けて曲がって届く矢（DECISIONS 371） */
+  prey?: number;
 }
 
 /** 衝突判定に必要な戦車の矩形情報（読み取り専用ビュー） */
@@ -124,6 +126,8 @@ export interface HitboxView {
   shotPad?: number;
   /** この機体が撃った弾が敵へ曲がる（ホーミング） */
   homing?: { range: number; turnDeg: number; head?: boolean };
+  /** 獲物の印（ノクト）：基本の矢が向かう敵 */
+  preyId?: number;
   /** この機体の貫通弾が貫いた敵へのダメージ倍率に足す */
   pierceBonus?: number;
   /** 人が操作している（その弾に、ゆるいエイムアシストがかかる。DECISIONS 237） */
@@ -228,6 +232,22 @@ function steerToward(p: Projectile, env: PhysicsEnv, h: { range: number; turnDeg
   p.vy = Math.sin(a) * speed;
 }
 
+/** 獲物の印：獲物の体の真ん中へ強く曲がる（どの向きからでも）。遅すぎる矢は速める（DECISIONS 371） */
+export const PREY_SEEK = { turnDeg: 320, minSpeed: 320 };
+function steerPrey(p: Projectile, t: HitboxView, dt: number) {
+  const dx = t.x - p.x;
+  const dy = t.y - t.h / 2 - p.y;
+  const speed = Math.max(PREY_SEEK.minSpeed, Math.hypot(p.vx, p.vy));
+  const cur = Math.atan2(p.vy, p.vx);
+  let diff = Math.atan2(dy, dx) - cur;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  const maxTurn = ((PREY_SEEK.turnDeg * Math.PI) / 180) * dt;
+  const a = cur + Math.max(-maxTurn, Math.min(maxTurn, diff));
+  p.vx = Math.cos(a) * speed;
+  p.vy = Math.sin(a) * speed;
+}
+
 /**
  * エイムアシスト：人が撃った弾は、敵の近くを通ると少しだけ敵へ曲がる（FPS のエイムアシストのように「うまく狙えた」感じに）。
  * 近いほど強く曲がり、遠くでは曲がらない。真横や後ろの敵へは曲がらない。範囲（px）と、いちばん近いときの曲がる速さ（度/秒）
@@ -273,7 +293,18 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
   // 追尾：撃ち手の追尾、または連鎖で追尾になった弾
   const homing = p.linkHoming ?? ownerView?.homing;
   const straight = isStraightShot(weapon);
-  if (straight) {
+  // 獲物の印（DECISIONS 371）：印の敵がいれば、基本の矢はその敵へ地形を抜けて曲がって届く
+  if (p.t === 0 && p.generation === 0 && p.prey === undefined && weapon.id === 'normal' && ownerView?.preyId !== undefined) {
+    if (env.tanks.some((t) => t.id === ownerView.preyId && t.alive)) p.prey = ownerView.preyId;
+  }
+  if (p.prey !== undefined) {
+    const tgt = env.tanks.find((t) => t.id === p.prey);
+    if (tgt?.alive) steerPrey(p, tgt, dt);
+    else p.prey = undefined;
+  }
+  if (p.prey !== undefined) {
+    // 獲物へ向かう矢は、ほかに曲げない
+  } else if (straight) {
     // 銃弾は曲げない
   } else if (homing && !weapon.meteor && !p.dived) steerToward(p, env, homing, ownerTeam, dt);
   else if (ownerView?.assist && !weapon.meteor && !p.dived && p.carryId === undefined) assistToward(p, env, ownerTeam, dt);
@@ -310,6 +341,8 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
       }
       if (p.passed?.includes(tank.id)) continue;
       if (p.bounceFrom === tank.id) continue;
+      // 獲物へ向かう矢は、獲物にしか当たらない
+      if (p.prey !== undefined && tank.id !== p.prey) continue;
       if (pointInHitbox(tank, sx, sy, shotPad)) {
         // 跳ねる弾（DECISIONS 300）：跳ね返りが残っていれば、敵に当てて（直撃ダメージ）跳ね返り、飛び続ける。
         // 壁際など狭い所では、壁と敵の間を跳ねて何度も当たる
@@ -362,7 +395,7 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
         return { kind: 'tank', x: sx, y: sy, tankId: tank.id };
       }
     }
-    if (terrain.isSolid(sx, sy)) {
+    if (p.prey === undefined && terrain.isSolid(sx, sy)) {
       // 貫通弾は残り距離がある間は地形を通り抜ける
       if ((p.pierceLeft ?? 0) > 0) {
         p.pierceLeft = (p.pierceLeft ?? 0) - subLen;

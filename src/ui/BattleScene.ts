@@ -2846,6 +2846,9 @@ export class BattleScene extends Phaser.Scene {
         } else if (e.kind === 'purgeHit') {
           this.popup({ x: t.x, y: t.y - 70, text: '祓い返し！', color: 0xff80b0, big: true });
           this.effects.splitBurst(t.x, t.y - 14, 0xff80b0);
+        } else if (e.kind === 'prey') {
+          this.popup({ x: t.x, y: t.y - 70, text: '獲物の印', color: 0xb070ff });
+          this.playFx('shadow_bind', t.x, t.y, 40);
         } else if (e.kind === 'wrath') {
           this.popup({ x: t.x, y: t.y - 74, text: `逆鱗 +${e.value}`, color: 0xff5a3a, big: true });
           this.effects.splitBurst(t.x, t.y - 14, 0xff5a3a);

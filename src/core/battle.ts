@@ -190,7 +190,7 @@ export function jumpScale(power?: number): number {
 }
 
 export function hitboxOf(t: TankState, def: TankDef = TANKS[t.defId]): HitboxView {
-  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team, shotPad: def.shotHitPad, homing: def.homing, pierceBonus: def.pierceBonus, pierceMaxAdd: def.pierceMaxAdd, assist: t.controller === 'human', link: tankLink(t, def), linkPad: def.monster ? MONSTER_LINK_SCALE[t.difficulty ?? 'hard'].pad : 0 };
+  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team, shotPad: def.shotHitPad, homing: def.homing, preyId: def.preyHunt && t.preyId !== undefined ? t.preyId : undefined, pierceBonus: def.pierceBonus, pierceMaxAdd: def.pierceMaxAdd, assist: t.controller === 'human', link: tankLink(t, def), linkPad: def.monster ? MONSTER_LINK_SCALE[t.difficulty ?? 'hard'].pad : 0 };
 }
 /** そのユニットの連鎖（魔物は戦闘の難しさで強さが変わる） */
 export function tankLink(t: TankState, def: TankDef = TANKS[t.defId]) {
@@ -876,7 +876,7 @@ export class Battle {
    * 1つの着弾が1両に与えるダメージ（副作用なし）。戦闘本体とAIの評価が共通で使う。
    * 命中区分 → 攻撃者の火力・弱点補正 → 被弾側の特性（重装甲など）の順に適用。
    */
-  hitFor(owner: TankState, target: TankState, x: number, y: number, directTankId: number | undefined, wh: WarheadDef, weaponId?: WeaponId, shot?: { dist?: number; linked?: boolean }): HitResult | null {
+  hitFor(owner: TankState, target: TankState, x: number, y: number, directTankId: number | undefined, wh: WarheadDef, weaponId?: WeaponId, shot?: { dist?: number; linked?: boolean; prey?: boolean }): HitResult | null {
     // 身を隠している（闇討ちの後）：攻撃を受けない
     if ((target.hidden ?? 0) > 0) return null;
     // 味方の攻撃は当たらない（撃った本人の自爆は従来どおり）
@@ -888,12 +888,14 @@ export class Battle {
     // 弓使い（headshotKill）は矢の全部が、銃弾（executeOnWeak：狙撃・銃撃など）は、頭に当てれば一撃必殺（ボスは除く）
     // 影分身：次の一撃を分身が引き受ける（ダメージ0）
     if (target.decoy && target.team !== owner.team) return { ...r, damage: 0 };
-    const execute = (this.defOf(owner).headshotKill || wh.executeOnWeak) && !this.setup.units[owner.id]?.noExecute;
+    // 獲物の印の矢（DECISIONS 371）：頭に当てても一撃必殺にならない・威力 ×0.8
+    const preyMult = shot?.prey ? this.defOf(owner).preyHunt?.mult ?? 1 : 1;
+    const execute = (this.defOf(owner).headshotKill || wh.executeOnWeak) && !this.setup.units[owner.id]?.noExecute && !shot?.prey;
     if (execute && r.hitType === 'weak' && !tdef.boss && target.hp > 0) return { ...r, damage: target.hp };
     // 盾ゴブリン（DECISIONS 349）：向いている側から、頭より下に当たった直撃は盾で防ぐ（上からの弾・頭・爆風は通る）
     const sh = target.mob ? MOBS[target.mob.kind].shield : undefined;
     const shielded = sh !== undefined && (r.hitType === 'direct' || r.hitType === 'weak') && (x - target.x) * target.facing > 0 && y > target.y - tdef.hitbox.h * 0.65;
-    const damage = Math.round(r.damage * taken * (shielded ? sh : 1) * this.skillPower(owner, weaponId) * this.markMult(owner, target) * this.incomingMult(owner, target) * this.gearHitMult(owner, target, shot));
+    const damage = Math.round(r.damage * preyMult * taken * (shielded ? sh : 1) * this.skillPower(owner, weaponId) * this.markMult(owner, target) * this.incomingMult(owner, target) * this.gearHitMult(owner, target, shot));
     return damage > 0 ? { ...r, damage, ...(shielded ? { shielded: true } : {}) } : null;
   }
 
@@ -1384,6 +1386,13 @@ export class Battle {
     t.frozen = true;
     t.rooted = true;
     this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId, kind: 'freeze', value: 1, x: t.x, y: t.y });
+  }
+
+  /** 獲物の印（ノクト・DECISIONS 371）：当てた敵を獲物にする（1体だけ。新しく当てた敵に移る） */
+  private markPrey(owner: TankState, t: TankState): void {
+    if (!this.defOf(owner).preyHunt || owner.preyId === t.id) return;
+    owner.preyId = t.id;
+    this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'prey', value: 1, x: t.x, y: t.y });
   }
 
   /** 凍る大地の上にいるか（DECISIONS 367）。ボス・飛ぶもの・ぶら下がり中は滑らない */
@@ -1880,8 +1889,8 @@ export class Battle {
     return far > 0 && rb > 1 ? 1 + (rb - 1) * (1 + far) : rb;
   }
   /** 弾の情報（装備の近距離・連鎖時の判定用） */
-  private shotInfo(p: Projectile, x: number, y: number): { dist?: number; linked?: boolean } {
-    return { dist: p.ox === undefined || p.oy === undefined ? undefined : Math.hypot(x - p.ox, y - p.oy), linked: !!p.links?.length };
+  private shotInfo(p: Projectile, x: number, y: number): { dist?: number; linked?: boolean; prey?: boolean } {
+    return { dist: p.ox === undefined || p.oy === undefined ? undefined : Math.hypot(x - p.ox, y - p.oy), linked: !!p.links?.length, prey: p.prey !== undefined };
   }
 
   /** 敵を貫く弾が敵の体を通り抜けた：その敵にだけ直撃ダメージ（爆発・地形の穴なし） */
@@ -2074,6 +2083,7 @@ export class Battle {
       }
       this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount: r.damage, hitType: r.hitType, x: col.x, y: col.y, hpAfter: t.hp, range: r.range });
       if (r.healBack && t.hp > 0) this.healUnit(t, t, r.healBack);
+      if (t.hp > 0 && t.team !== owner.team && r.hitType !== 'chain' && r.hitType !== 'poison') this.markPrey(owner, t);
       // 反撃の構え：攻撃してきた敵へ、受けたダメージの一部を返す
       if (t.team !== owner.team && (t.guarding ?? 0) > 0 && t.counter && owner.alive && r.hitType !== 'chain') this.counterHit(t, owner, Math.round(r.damage * t.counter));
       if (t.hp <= 0) {
