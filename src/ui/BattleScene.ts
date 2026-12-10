@@ -2964,7 +2964,7 @@ export class BattleScene extends Phaser.Scene {
           this.popup({ x: t.x, y: t.y - 70, text: '獲物の印', color: 0xb070ff });
           this.playFx('shadow_bind', t.x, t.y, 40);
         } else if (e.kind === 'endure') {
-          this.popup({ x: t.x, y: t.y - 74, text: '背水の踏みとどまり！', color: 0xff7a3a, big: true });
+          this.popup({ x: t.x, y: t.y - 74, text: '背水', color: 0xff7a3a, big: true });
           this.effects.splitBurst(t.x, t.y - 14, 0xff7a3a);
         } else if (e.kind === 'wrath') {
           this.popup({ x: t.x, y: t.y - 74, text: `逆鱗 +${e.value}`, color: 0xff5a3a, big: true });
