@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Battle } from '../src/core/battle';
 import type { TankState } from '../src/core/types';
-import { ATB } from '../src/data/atb';
+import { ATB, ATB_RATE } from '../src/data/atb';
 
 /** 転落して戻ってくる途中の敵だけが残ったら、その時点で決着（DECISIONS 379） */
 function make() {
@@ -44,7 +44,17 @@ describe('転落した敵が残っても決着する（DECISIONS 379）', () => 
     const b = make();
     kill(b, b.tanks[1], 'fall');
     expect(check(b)).toBe(false);
-    run(b, Math.ceil((ATB.FALL_RESPAWN_SECONDS + 2) * 60) * 4);
+    run(b, 4000);
     expect(b.tanks[1].alive).toBe(true);
+  });
+
+  it('ATB：落ちたキャラは、自分の手番2回ぶんの時間で戻る（DECISIONS 381）', () => {
+    const b = make();
+    const t = b.tanks[1];
+    kill(b, t, 'fall');
+    const per = b.delayFor(t, true) / ATB_RATE;
+    expect(t.respawnTurnSec).toBeCloseTo(per);
+    expect(t.respawnIn).toBeCloseTo(per * ATB.FALL_RESPAWN_TURNS);
+    expect(ATB.FALL_RESPAWN_TURNS).toBe(2);
   });
 });

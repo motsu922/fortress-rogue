@@ -107,6 +107,8 @@ export interface TankState extends TankBody {
   deathCause?: 'hp' | 'fall';
   /** リアルタイム：落ちてから戻ってくるまでの残り秒数（0 より大きい間は戻ってくる途中） */
   respawnIn?: number;
+  /** ATB：落ちたキャラの手番1回ぶんの時間（戻るまでの残りを「あと何ターン」で見せる。DECISIONS 381） */
+  respawnTurnSec?: number;
   /** 出撃位置 x（落ちた後に戻ってくる所） */
   homeX?: number;
   /** ATB：いまの行動ゲージが溜まり始めた時刻（ゲージ＝(時計−これ)/(nextTime−これ)） */

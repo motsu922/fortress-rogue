@@ -582,7 +582,7 @@ export class HudScene extends Phaser.Scene {
       const t = b.tanks[e.unitId];
       if (t.mob) return; // 群れの雑魚は帯を出さない（数が多い。DECISIONS 338）
       const n = this.bs.battle.defOf(t).name;
-      this.banner(e.cause === 'fall' ? ((this.bs.battle.realtime || this.bs.battle.atb) && (t.respawnIn ?? 0) > 0 ? `${n} 転落（${Math.round(t.respawnIn ?? 0)}秒後に戻る）` : `${n} 転落`) : t.team === PLAYER_TEAM ? `${n} 倒れる` : `${n} 討伐`, t.team === PLAYER_TEAM ? COLORS.red : COLORS.yellow, false);
+      this.banner(e.cause === 'fall' ? ((this.bs.battle.realtime || this.bs.battle.atb) && (t.respawnIn ?? 0) > 0 ? (t.respawnTurnSec ? `${n} 転落（${Math.ceil((t.respawnIn ?? 0) / t.respawnTurnSec - 1e-6)}ターン後に戻る）` : `${n} 転落（${Math.round(t.respawnIn ?? 0)}秒後に戻る）`) : `${n} 転落`) : t.team === PLAYER_TEAM ? `${n} 倒れる` : `${n} 討伐`, t.team === PLAYER_TEAM ? COLORS.red : COLORS.yellow, false);
     });
     if (b.atb && b.phase === 'charging') {
       // セミリアルタイム：まだ誰の番でもない。ゲージが満ちたキャラから動く
@@ -989,7 +989,7 @@ export class HudScene extends Phaser.Scene {
       s.icon.setAlpha(t.alive ? 1 : 0.35);
       s.name.setAlpha(t.alive ? 1 : 0.45);
       const o = this.bs.rtAi.orderOf(t.id);
-      s.order.setText(!t.alive ? ((t.respawnIn ?? 0) > 0 ? `転落 あと${Math.ceil(t.respawnIn ?? 0)}秒` : '戦闘不能') : active ? '◆ 操作中' : `指示：${ORDER_LABEL[o]}`).setColor(Phaser.Display.Color.IntegerToColor(!t.alive ? COLORS.dim : active ? COLORS.yellow : ORDER_COLOR[o]).rgba);
+      s.order.setText(!t.alive ? ((t.respawnIn ?? 0) > 0 ? (t.respawnTurnSec ? `転落 あと${Math.ceil((t.respawnIn ?? 0) / t.respawnTurnSec - 1e-6)}ターン` : `転落 あと${Math.ceil(t.respawnIn ?? 0)}秒`) : '戦闘不能') : active ? '◆ 操作中' : `指示：${ORDER_LABEL[o]}`).setColor(Phaser.Display.Color.IntegerToColor(!t.alive ? COLORS.dim : active ? COLORS.yellow : ORDER_COLOR[o]).rgba);
     }
   }
 

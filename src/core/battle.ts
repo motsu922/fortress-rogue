@@ -3268,7 +3268,12 @@ export class Battle {
     t.deathCause = cause;
     // リアルタイム・ATB：落ちても HP はそのまま、少し後に出撃位置へ戻ってくる（撃破にはならない）
     if (cause === 'fall' && (this.realtime || this.atb) && !this.defOf(t).flying && !t.mob) {
-      t.respawnIn = this.atb ? ATB.FALL_RESPAWN_SECONDS : REALTIME.FALL_RESPAWN_SECONDS;
+      // ATB：落ちたキャラ自身の手番2回ぶん（素早いキャラほど早く戻る。DECISIONS 381）。リアルタイムは秒数のまま
+      if (this.atb) {
+        const per = this.delayFor(t, true) / ATB_RATE;
+        t.respawnTurnSec = per;
+        t.respawnIn = per * ATB.FALL_RESPAWN_TURNS;
+      } else t.respawnIn = REALTIME.FALL_RESPAWN_SECONDS;
       t.hook = null;
       t.moveDir = 0;
       this.emit({ type: 'destroyed', tick: this.tick, unitId: t.id, cause, x: t.x, y: t.y });
