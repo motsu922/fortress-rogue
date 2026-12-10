@@ -25,7 +25,9 @@ if (GACHA.unlockAllHeroes && unlockAllHeroes(save) > 0) persist();
  * 試遊（DECISIONS 363）：URL に ?trial=flower_fairy（カンマ区切りで複数）を付けると、練り直し中のキャラを1体ずつ手持ちに加える。
  * 保存はしない（persist で練り直し中のキャラを手持ちから外して書く）ので、付けずに開けば元どおり。
  */
-const TRIAL = typeof location !== 'undefined' ? (new URLSearchParams(location.search).get('trial') ?? '').split(',').filter((id) => TANKS[id as TankId]?.shelved) : [];
+// 公開ページでは URL の ? が中のゲームまで届かないことがあるので、ビルド時の VITE_TRIAL でも指定できる（DECISIONS 368）
+const TRIAL_SRC = (typeof location !== 'undefined' ? new URLSearchParams(location.search).get('trial') : null) ?? (import.meta.env?.VITE_TRIAL as string | undefined) ?? '';
+const TRIAL = TRIAL_SRC.split(',').filter((id) => TANKS[id as TankId]?.shelved);
 /** 試遊の前の編成（保存はこちらを書く） */
 const TEAM_BEFORE_TRIAL = TRIAL.length ? save.team.map((s) => ({ ...s })) : null;
 // 試遊のキャラは編成の先頭から入れる（すぐ戦って確かめられるように）
