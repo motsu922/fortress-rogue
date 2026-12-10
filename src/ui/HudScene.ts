@@ -444,7 +444,7 @@ export class HudScene extends Phaser.Scene {
     this.hookBtn.setName('hook');
     const atbList = this.bs.fortressAim;
     if (atbList) this.buildAtbList();
-    mkBtn(atbList ? ATB_END.x : 881, by, atbList ? ATB_END_W : 294, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: atbList ? undefined : rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim, icon: actionIcon(rt ? 'swap' : 'end'), ...(atbList ? { bare: true, bareAlpha: 1 } : {}) }).setName('end-turn');
+    this.endBtn = mkBtn(atbList ? ATB_END.x : 881, by, atbList ? ATB_END_W : 294, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: atbList ? undefined : rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim, icon: actionIcon(rt ? 'swap' : 'end'), ...(atbList ? { bare: true, bareAlpha: 1 } : {}) }).setName('end-turn');
     // セミリアルタイム：POWER バー（押すと動き出し、もう一度押して止めると放つ）。角度は戦場をなぞる（DECISIONS 229・231）
     if (this.bs.fortressAim) {
       this.powerText = textJP(this, POWER_BAR.x + 14, POWER_BAR.y + POWER_BAR.h / 2, '', 16, COLORS.yellow).setOrigin(0, 0.5).setDepth(6).setStroke('#1a0e06', 4);
@@ -1944,10 +1944,23 @@ export class HudScene extends Phaser.Scene {
   private cancelBtn!: Phaser.GameObjects.Zone;
   private staminaText!: Phaser.GameObjects.Text;
 
+  private endBtn?: NeonButton;
   update(_t: number, deltaMs: number) {
     for (const a of this.autoTags) a.tag.setVisible(this.bs.isAuto(a.id));
     this.drawSwarmCount();
     const b = this.bs.battle;
+    // 星門の2発目待ち：「待機」は今の狙いで撃つので「撃つ」と出す（DECISIONS 384）
+    if (this.endBtn && !b.realtime) {
+      const want = b.mustShoot ? '撃つ' : '待機';
+      if (this.endBtn.label.text !== want) {
+        this.endBtn.setLabel(want);
+        const ic = actionIcon(b.mustShoot ? 'fire' : 'end');
+        if (ic && this.endBtn.iconImg && this.textures.exists(ic)) {
+          const { displayWidth: w, displayHeight: h } = this.endBtn.iconImg;
+          this.endBtn.iconImg.setTexture(ic).setDisplaySize(w, h);
+        }
+      }
+    }
     this.updatePinch();
     this.updateJog(Math.min(50, deltaMs) / 1000);
     this.drawSticks();
