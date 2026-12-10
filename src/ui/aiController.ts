@@ -36,8 +36,11 @@ export class AiController {
     this.battle = battle;
   }
 
+  /** 手番が終わらずに狙いへ戻った回数の、最後に見た値（星門。DECISIONS 382） */
+  private seenResume = 0;
   begin(unitId: number) {
     this.unitId = unitId;
+    this.seenResume = this.battle.resumeSeq;
     this.stage = 'wait';
     this.timer = 0.7;
     this.target = null;
@@ -106,6 +109,11 @@ export class AiController {
   /** 実時間 dt（秒）で進める */
   update(dt: number) {
     const b = this.battle;
+    // 星門の1つ目を開いたあと、同じ手番で狙いへ戻った：考え直してもう1発撃つ
+    if (b.resumeSeq !== this.seenResume) {
+      this.seenResume = b.resumeSeq;
+      if (b.phase === 'aiming' && b.activeId === this.unitId) this.begin(this.unitId);
+    }
     if (this.stage === 'done' || b.phase !== 'aiming' || b.activeId !== this.unitId) return;
     const me = b.tanks[this.unitId];
     if (me.controller === 'dummy') {

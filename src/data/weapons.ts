@@ -850,7 +850,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   // アストレア（DECISIONS 380）：着いた所に1つ目の門、次に撃った弾の着いた所に2つ目の門
   star_gate: {
     id: 'star_gate', name: '星門', short: 'GATE',
-    description: '星の門を開く。この弾が着いた所に1つ目、次に撃った弾が着いた所に2つ目の門が開く。門に入った弾とユニット（敵も）は、もう一方の門から同じ向き・速さで出る。自分の手番3回のあいだ続く。門は1組だけ。ボスは通れない。',
+    description: '星の門を開く。この弾が着いた所に1つ目の門が開き、手番は終わらずもう1回撃てる。その弾が着いた所に2つ目の門が開き、1ターンでつながる。門に入った弾とユニット（敵も）は、もう一方の門から同じ向き・速さで出る。自分の手番3回のあいだ続く。門は1組だけ。ボスは通れない。',
     delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 1,
     warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, gate: true },
     cooldownTurns: 2,

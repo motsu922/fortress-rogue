@@ -268,7 +268,8 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       const dSelf = Math.hypot(im.x - shooter.x, im.y - shooter.y);
       const dFoe = Math.min(...foes.map((f) => Math.hypot(f.x - im.x, f.y - im.y)));
       const far = Math.min(...foes.map((f) => Math.abs(f.x - shooter.x)));
-      if (dSelf >= 30 && dSelf <= 160 && dFoe > 260 && far > 320) statusValue += GATE_AI_VALUE * WEAPONS.normal.warhead.damage * (battle.defOf(shooter).firepower ?? 1);
+      // 1ターンでつながる（DECISIONS 382）：門の弾は手番を使わないので、敵から離れていれば遠近を問わず開く
+      if (dSelf >= 30 && dSelf <= 160 && dFoe > 160 && far > 160) statusValue += GATE_AI_VALUE * WEAPONS.normal.warhead.damage * (battle.defOf(shooter).firepower ?? 1);
       continue;
     }
     // 使い魔（からくり砲台）：置いた所から狙える敵がいれば、続くターンに撃つ分の価値。
@@ -770,8 +771,9 @@ export function clusterRisk(battle: Battle, me: TankState, x: number, y: number)
   return near * foes * CLUSTER_RISK;
 }
 
-/** 星門を自分のそばに開く価値（基本の弾1発の何倍か。次の手番から流星を撃てる見込み。DECISIONS 380） */
-const GATE_AI_VALUE = 1.2;
+/** 星門を自分のそばに開く価値（基本の弾1発の何倍か。次の手番から流星を撃てる見込み。DECISIONS 380）。
+ * 門の弾は手番を終えず同じ手番でもう1発撃てる（DECISIONS 382）ので、ほかの弾より先に選ぶよう高め */
+const GATE_AI_VALUE = 3;
 
 export function planAiAction(battle: Battle, unitId: number, difficulty: Difficulty, rng: Rng, allowMove = true): AiPlan {
   return drain(planAiActionGen(battle, unitId, difficulty, rng, allowMove));

@@ -127,6 +127,36 @@ describe('アストレア：星門（DECISIONS 380）', () => {
     expect(b.gates[0].bx).toBeUndefined();
   });
 
+  it('1ターンでつながる：星門の弾が着いたら手番は終わらず、同じ手番の次の弾で2つ目が開く（DECISIONS 382）', () => {
+    const b = new Battle(setup(['star_princess'], ['orc_warrior']));
+    const me = b.tanks[0];
+    place(b, 0, 300); place(b, 1, 1100);
+    for (const o of b.tanks) o.nextTime = o.id === me.id ? -1000 : 10_000;
+    (b as unknown as { activeId: number; startTurn: (f: boolean) => void }).activeId = -1;
+    (b as unknown as { startTurn: (f: boolean) => void }).startTurn(false);
+    expect(b.activeId).toBe(me.id);
+    const shoot = (w: WeaponId, angle: number, power: number) => {
+      b.apply({ type: 'weapon', weaponId: w });
+      b.apply({ type: 'face', facing: 1 });
+      b.apply({ type: 'aim', angle });
+      b.apply({ type: 'power', power });
+      expect(b.apply({ type: 'fire' })).toBe(true);
+      for (let i = 0; i < 1200 && b.phase === 'flight'; i++) b.step();
+    };
+    const turn0 = b.turn;
+    const seq0 = b.resumeSeq;
+    shoot('star_gate', 45, 35);
+    expect(b.gates).toHaveLength(1);
+    expect(b.phase).toBe('aiming');
+    expect(b.activeId).toBe(me.id);
+    expect(b.turn).toBe(turn0);
+    expect(b.resumeSeq).toBe(seq0 + 1);
+    shoot('normal', 45, 75);
+    expect(b.gateViews()).toHaveLength(1);
+    // 2発目のあとは手番が終わる
+    expect(b.phase).not.toBe('aiming');
+  });
+
   it('本人が倒れると門は閉じる', () => {
     const b = new Battle(setup(['star_princess'], ['orc_warrior']));
     const me = b.tanks[0];

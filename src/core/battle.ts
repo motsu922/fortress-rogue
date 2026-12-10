@@ -306,6 +306,10 @@ export class Battle {
   private settleTicks = 0;
   private windTimer = 0;
   private actionFired = false;
+  /** 星門（DECISIONS 382）：1つ目の門を開いた弾が着いたら、手番を終えずに狙いへ戻る */
+  private gateResume = false;
+  /** 手番が終わらずに狙いへ戻った回数（AI が考え直す合図） */
+  resumeSeq = 0;
   private actionHitEnemy = false;
   /** 装備の撃破時の回復をこの行動で使ったか */
   private actionKillHealed = false;
@@ -1787,7 +1791,13 @@ export class Battle {
       for (const lk of res.links) this.emitLink(lk.projectile, lk.x, lk.y, lk.tankId);
       for (const ps of res.passes) this.resolvePass(ps.projectile, ps.x, ps.y, ps.tankId);
       for (const im of res.impacts) this.resolveImpact(im.projectile, im.collision);
-      if (this.projectiles.length === 0) {
+      if (this.projectiles.length === 0 && this.gateResume && this.active?.alive && (this.phase as string) !== 'over') {
+        // 星門の1つ目が開いた：同じ手番のうちに次の弾を撃てる（その弾の着いた所に2つ目が開く）
+        this.gateResume = false;
+        this.phase = 'aiming';
+        this.resumeSeq++;
+      } else if (this.projectiles.length === 0) {
+        this.gateResume = false;
         this.phase = 'settling';
         this.settleTicks = 0;
       }
@@ -2018,12 +2028,12 @@ export class Battle {
       }
       return;
     }
-    // 星門（DECISIONS 380）：1つ目の門を開く（爆発しない）。2つ目は次に撃った弾の着いた所
+    // 星門（DECISIONS 380/382）：1つ目の門を開く（爆発しない）。手番は続き、同じ手番で次に撃った弾の着いた所に2つ目
     if (wh.gate) {
       this.openGate(owner, col.x, col.kind === 'tank' ? this.tanks[col.tankId].y - this.defOf(this.tanks[col.tankId]).hitbox.h / 2 : col.y);
       return;
     }
-    if (owner.gatePending !== undefined && p.id > 0 && p.generation === 0) this.linkGate(owner, col.x, col.kind === 'tank' ? this.tanks[col.tankId].y - this.defOf(this.tanks[col.tankId]).hitbox.h / 2 : col.y);
+    if (owner.gatePending !== undefined && p.id > 0) this.linkGate(owner, col.x, col.kind === 'tank' ? this.tanks[col.tankId].y - this.defOf(this.tanks[col.tankId]).hitbox.h / 2 : col.y);
     // からくり砲台：その場に置くだけ（爆発しない）
     if (wh.turret) {
       this.placeTurret(owner, col.x, col.kind === 'tank' ? this.tanks[col.tankId].y : col.y, wh.turret, p.weaponId);
@@ -2865,6 +2875,7 @@ export class Battle {
     const g = { id: this.gateSeq++, ownerId: t.id, team: t.team, ax: pt.x, ay: pt.y, turnsLeft: this.gearTurns(t, t, GATE.turns, false) };
     this.gates.push(g);
     t.gatePending = g.id;
+    if (!this.realtime && t.id === this.activeId && this.phase === 'flight') this.gateResume = true;
     this.emit({ type: 'gate', tick: this.tick, id: g.id, ownerId: t.id, state: 'opened', ax: g.ax, ay: g.ay, turns: g.turnsLeft });
   }
   /** 星門の2つ目を開いて組にする（近すぎる所には開かない） */
