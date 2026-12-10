@@ -54,6 +54,12 @@ const RIVALS: TankId[][] = [
 const PVP_STAGES = ['canyon', 'highland', 'bridge', 'sky'];
 const PVP_SEEDS = 2;
 
+/**
+ * AI の思考の強さ。'hard' は1戦30秒ほどかかり、全員分が数十時間になるので、敵味方とも 'normal' にそろえる（DECISIONS 361）。
+ * 指数は同じ条件の R の平均との比なので、比べ方は変わらない。敵の与ダメージの倍率はステージの難しさのまま。
+ */
+const AI_LEVEL = 'normal' as const;
+
 type Growth = 'A' | 'B' | 'C';
 function grown(id: TankId, team: number, name: string, g: Growth): UnitSetup {
   const def = TANKS[id];
@@ -62,7 +68,7 @@ function grown(id: TankId, team: number, name: string, g: Growth): UnitSetup {
   const lv = g === 'A' ? 30 : maxLevelFor(stars);
   const sl = g === 'A' ? 1 : g === 'B' ? 3 : 5;
   const skillLevels = Object.fromEntries(def.weapons.map((w) => [w, sl]));
-  return { tankId: id, team, controller: 'ai', difficulty: 'hard', name, level: lv, stars, tankLimitBreak: stars - s0, skillLevels };
+  return { tankId: id, team, controller: 'ai', difficulty: AI_LEVEL, name, level: lv, stars, tankLimitBreak: stars - s0, skillLevels };
 }
 
 function play(units: UnitSetup[], seed: number, stageId: string) {
@@ -94,7 +100,7 @@ function storyUnits(sid: string, swarm: boolean, hpMult: number): { units: UnitS
     if (m.mob) return { tankId: e.tankId, team: 1, controller: 'ai', name: `M${i}`, mob: m.mob, wave: m.wave, mobScale: m.mobScale, splitFrom: m.splitFrom, ...(hpMult !== 1 ? { hpMult } : {}) };
     const stars = def.monster ? undefined : (e.stars ?? initialStars(e.tankId));
     return {
-      tankId: e.tankId, team: 1, controller: 'ai', difficulty: st.difficulty, firepowerMult: ENEMY_DAMAGE[st.difficulty], name: `E${i}`, noExecute: true,
+      tankId: e.tankId, team: 1, controller: 'ai', difficulty: AI_LEVEL, firepowerMult: ENEMY_DAMAGE[st.difficulty], name: `E${i}`, noExecute: true,
       ...(hpMult !== 1 ? { hpMult } : {}),
       ...(stars !== undefined ? { level: e.level ?? 1, stars, tankLimitBreak: Math.max(0, stars - initialStars(e.tankId)) } : {}),
     };
