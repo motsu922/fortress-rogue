@@ -84,6 +84,11 @@ export interface TankDef {
   // ── キャラ固有のパッシブ（docs/CHARACTER_PLAN.md） ──
   /** 特攻が当たった敵を炎上（毒と同じ：turns 回の手番の始めに damage） */
   burnOnLeap?: { turns: number; damage: number };
+  /**
+   * 魂喰らい（ヴァルゼス。DECISIONS 377）：特攻が当たった敵に「魂の刻印」（自分の手番 turns 回）。
+   * 刻印のある敵が HP で倒れると、その場に影の兵が立つ（元の最大HPの hpRate・自分の手番 life 回・同時に max 体まで）
+   */
+  soulReap?: { turns: number; hpRate: number; life: number; max: number };
   /** 敵を倒すとHPが最大の killHeal 割戻り、次の手番が killHaste 早まる */
   killHeal?: number;
   killHaste?: number;
@@ -922,10 +927,11 @@ const LIMITED: TankDef[] = [
     trait: { name: '逆鱗', text: '受けたダメージの30%を溜め（最大HPの50%まで）、次に当てた攻撃に上乗せ・構えている間は2倍溜まり、肩代わりの範囲が1.5倍' },
     wrath: { rate: 0.3, cap: 0.5, guardMult: 2, guardIntercept: 1.5 },
     maxHp: 1450, firepower: 1.08, weapons: ['dragon_leap', 'guard', 'bulwark'], weaponNames: { guard: '竜鱗の構え', dragon_leap: '竜爪の大地割り', bulwark: '竜鱗の壁' } }),
-  limited('guardian', { id: 'abyss_knight', rarity: 'SSR', name: 'ヴァルゼス', epithet: '深淵の黒騎士', nameEn: 'VALZES', role: '近接・重撃',
-    description: '魔剣に魂を喰われかけた堕ちた騎士。勝利だけを渇望する。大地を割って足場ごと崩し、倒すたびに力を取り戻す。',
-    maxHp: 1400, firepower: 1.12, weapons: ['leap', 'guard', 'quake'], weaponNames: { guard: '魔剣の構え', leap: '魔剣突撃', quake: '深淵割り' },
-    trait: { name: '魔剣の渇き', text: '受けるダメージが常に半分・攻撃 ×1.25・敵を倒すとHPが20%戻り、次の手番が早まる' }, killHeal: 0.2, killHaste: 60 }),
+  limited('guardian', { id: 'abyss_knight', rarity: 'SSR', name: 'ヴァルゼス', epithet: '深淵の黒騎士', nameEn: 'VALZES', role: '近接・召喚',
+    description: '魔剣に魂を喰われかけた堕ちた騎士。勝利だけを渇望する。斬った敵の魂に刻印を刻み、倒れた敵を影の兵として従える。',
+    maxHp: 1400, firepower: 1.12, weapons: ['leap', 'guard', 'abyss_call'], signature: 'abyss_call', weaponNames: { guard: '魔剣の構え', leap: '魔剣突撃' },
+    trait: { name: '魂喰らい', text: '受けるダメージが常に半分・特攻が当たった敵に「魂の刻印」（自分の手番2回）・刻印のある敵が倒れると、その場に影の兵が立ち上がる（元の最大HPの30%・元の敵の通常攻撃を自分の手番2回撃つ・2体まで。ボスと、落ちて倒れた敵はならない）' },
+    soulReap: { turns: 2, hpRate: 0.3, life: 2, max: 2 } }),
   limited('guardian', { id: 'seraph_knight', rarity: 'SSR', name: 'セラフィナ', epithet: '天翼の聖騎士', nameEn: 'SERAPHINA', role: '近接・守護',
     description: '天から降りた守り手。仲間の盾になることを誇りにする。跳び込んだ道の仲間に守りの羽を授け、遠くの仲間まで肩代わりする。',
     maxHp: 1320, firepower: 1.6, delayMult: 1.0, weapons: ['seraph_leap', 'guard', 'sanctuary'], jumpMult: 1.2, intercept: 200, interceptHeal: 0.15,

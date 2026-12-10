@@ -52,6 +52,8 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     if (w.encoreBuff) out.push(`攻撃 ×${bonus(w.encoreBuff).toFixed(2)}`);
   } else if (w.cast === 'familiarBoost' && w.familiarBoost) {
     out.push(`使い魔の攻撃 ×${bonus(w.familiarBoost.mult).toFixed(2)} ${w.familiarBoost.turns}回`);
+  } else if (w.cast === 'abyss') {
+    out.push(`影の爆発 ${Math.round(wh.damage * fp * sp)}`, `範囲 ${wh.blastRadius}`);
   } else if (w.cast === 'tune') {
     out.push('使い魔のHP全快・1手番のびる', `使い魔の攻撃 ×${bonus(TUNE_BOOST).toFixed(2)}`);
   } else if (w.carry) {

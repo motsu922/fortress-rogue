@@ -606,6 +606,21 @@ export function castValue(battle: Battle, me: TankState, cast: CastKind): number
     }
     return v;
   }
+  if (cast === 'abyss') {
+    // 深淵の号令（ヴァルゼス。DECISIONS 377）：影が今撃つ1発＋爆発で巻き込む敵。そのかわり残りの手番で撃てた分を失う
+    const wh = WEAPONS.abyss_call.warhead;
+    let v = 0;
+    for (const q of battle.turrets) {
+      if (q.ownerId !== me.id || q.kind !== 'shadow') continue;
+      if (battle.turretTarget(q)) v += q.damage * 1.1;
+      for (const o of battle.tanks) {
+        if (!o.alive || o.team === me.team || Math.hypot(o.x - q.x, o.y - 8 - (q.y - 12)) > wh.blastRadius) continue;
+        v += Math.min(o.hp, wh.damage) * 1.2;
+      }
+      v -= q.damage * Math.max(0, q.turnsLeft - 1) * 0.6;
+    }
+    return Math.max(0, v);
+  }
   if (cast === 'tune') {
     // からくり整備：減ったHPと、もう1ターン撃てる分（狙える敵がいる使い魔だけ高め）。1ターンに pulseRate 回撃つ
     let v = 0;

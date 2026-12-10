@@ -148,6 +148,8 @@ export const SKILL_STEP = 0.08;
 /** アネモネの使い魔（からくり砲台）：スキルLv 1段ごとの伸び（攻撃・HP）と、置ける数（覚醒すると2体） */
 /** taunt：敵のAIが使い魔を狙う重み（使い魔に与えるダメージ×taunt＋壊せば tauntKill。DECISIONS 288） */
 export const TURRET = { lvDamage: 0.15, lvHp: 0.2, max: 1, maxAwakened: 2, taunt: 1.6, tauntKill: 350 };
+/** 影の兵（ヴァルゼス。DECISIONS 377）：元の敵の通常攻撃の威力（下限・上限）と射程 */
+export const SHADOW = { minDamage: 70, maxDamage: 240, fallbackDamage: 110, range: 700 };
 /** 月夜の威力の倍率（仲間の弾すべて・連鎖が乗った弾） */
 export const NIGHT = { all: 1.15, linked: 1.4 };
 /** 上乗せの割合（月夜の +15% など）がスキルLv 1段ごとに伸びる割合（DECISIONS 355） */
@@ -250,7 +252,7 @@ export class Battle {
   /** 置かれた爆薬樽（爆風に巻き込まれると大爆発） */
   kegs: { id: number; x: number; y: number; ownerId: number; blast: WarheadDef }[] = [];
   /** からくり砲台（DECISIONS 195）：置いた本人の手番の始めに、見通せるいちばん近い敵を撃つ */
-  turrets: { id: number; ownerId: number; team: number; x: number; y: number; hp: number; maxHp: number; turnsLeft: number; damage: number; range: number; kind: TurretKind }[] = [];
+  turrets: { id: number; ownerId: number; team: number; x: number; y: number; hp: number; maxHp: number; turnsLeft: number; damage: number; range: number; kind: TurretKind; src?: string }[] = [];
   private turretSeq = 1;
   /** 残る場（火の海・桜の結界・吹雪）。turnsLeft は置いた本人の手番で減る */
   zones: { id: number; ownerId: number; team: number; kind: 'fire' | 'heal' | 'frost' | 'ice' | 'miasma'; x: number; y: number; radius: number; amount: number; turnsLeft: number }[] = [];
@@ -1520,6 +1522,11 @@ export class Battle {
         o.poison = { turns: this.gearTurns(t, o, burn.turns, true), damage: Math.round(burn.damage * this.dotMult(t)), sourceId: t.id, burn: true };
         this.emit({ type: 'status', tick: this.tick, unitId: o.id, sourceId: t.id, kind: 'burn', value: burn.turns, x: o.x, y: o.y });
       }
+      // 魂喰らい（ヴァルゼス）：特攻が当たった敵に魂の刻印。この一撃で倒れても影になる（DECISIONS 377）
+      if (def.soulReap && !od.boss) {
+        o.soulMark = { sourceId: t.id, turnsLeft: def.soulReap.turns };
+        this.emit({ type: 'status', tick: this.tick, unitId: o.id, sourceId: t.id, kind: 'soulMark', value: def.soulReap.turns, x: o.x, y: o.y });
+      }
       if (o.hp <= 0) {
         this.onKill(t);
         this.destroy(o, 'hp');
@@ -2622,6 +2629,18 @@ export class Battle {
       for (const q of mine) this.turretShoot(q);
       return true;
     }
+    // 深淵の号令（ヴァルゼス）：自分の影の兵が一斉に撃ち、撃ち終えた影は爆ぜる（DECISIONS 377）
+    if (w.cast === 'abyss') {
+      const mine = this.turrets.filter((q) => q.ownerId === t.id && q.kind === 'shadow');
+      if (!mine.length) return false;
+      for (const q of mine) this.turretShoot(q);
+      this.removeTurrets((q) => mine.includes(q));
+      for (const q of mine) {
+        const p: Projectile = { id: -(400000 + q.id), ownerId: t.id, weaponId: w.id, generation: 1, x: q.x, y: q.y - 12, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: w.warhead, alive: false };
+        this.resolveImpact(p, { kind: 'terrain', x: q.x, y: q.y - 12, prevX: q.x, prevY: q.y - 13 });
+      }
+      return true;
+    }
     // 大一斉射撃（マリオネッタ）：味方全員の使い魔が撃つ（DECISIONS 264）
     if (w.cast === 'grandVolley') {
       const ours = this.turrets.filter((q) => q.team === t.team);
@@ -2724,6 +2743,33 @@ export class Battle {
     for (const q of gone) this.emit({ type: 'turret', tick: this.tick, id: q.id, ownerId: q.ownerId, x: q.x, y: q.y, state: 'gone' });
   }
 
+  /** 影の兵の攻撃：元の敵の通常攻撃（最初のわざ）の威力。撃つときに刻んだ本人の攻撃力が掛かるので、その分を割っておく */
+  shadowDamage(fallen: TankState, owner: TankState): number {
+    const d = this.defOf(fallen);
+    const w = WEAPONS[d.weapons[0]];
+    const base = w ? Math.max(w.warhead.damage, w.leap?.damage ?? 0) : 0;
+    const raw = (base > 0 ? base : SHADOW.fallbackDamage) * (d.firepower ?? 1);
+    return Math.round(Math.min(SHADOW.maxDamage, Math.max(SHADOW.minDamage, raw)) / this.firepowerOf(owner));
+  }
+
+  /** 魂喰らい（ヴァルゼス）：刻印のある敵が HP で倒れた所に影の兵が立つ（ボス・刻んだ本人が倒れている時は立たない。DECISIONS 377） */
+  private raiseShadow(fallen: TankState, sourceId: number): void {
+    const owner = this.tanks[sourceId];
+    const r = owner ? this.defOf(owner).soulReap : undefined;
+    if (!owner?.alive || !r || this.defOf(fallen).boss || fallen.team === owner.team) return;
+    const mine = this.turrets.filter((q) => q.ownerId === owner.id && q.kind === 'shadow');
+    if (mine.length >= r.max) {
+      const old = mine.slice(0, mine.length - r.max + 1);
+      this.removeTurrets((q) => old.includes(q));
+    }
+    const g = this.terrain.firstSolidBelow(Math.floor(fallen.x), Math.max(0, Math.floor(fallen.y) - 30));
+    const hp = Math.max(1, Math.round(fallen.maxHp * r.hpRate));
+    const q = { id: this.turretSeq++, ownerId: owner.id, team: owner.team, x: fallen.x, y: g >= 0 ? g : fallen.y, hp, maxHp: hp, turnsLeft: r.life, damage: this.shadowDamage(fallen, owner), range: SHADOW.range, kind: 'shadow' as TurretKind, src: fallen.defId };
+    this.turrets.push(q);
+    this.emit({ type: 'turret', tick: this.tick, id: q.id, ownerId: owner.id, x: q.x, y: q.y, state: 'placed', hp, maxHp: hp, kind: 'shadow', src: q.src, srcUnit: fallen.id });
+    this.emit({ type: 'status', tick: this.tick, unitId: fallen.id, sourceId: owner.id, kind: 'shadowRise', value: hp, x: q.x, y: q.y });
+  }
+
   /** 砲台の目標：射程の中の、いちばん近い敵（山なりに撃つので地形は越える。隠れている敵は狙わない） */
   turretTarget(q: { team: number; x: number; y: number; range: number }): TankState | null {
     const mx = q.x;
@@ -2772,7 +2818,7 @@ export class Battle {
     const h = this.defOf(o).hitbox.h;
     this.emit({ type: 'turret', tick: this.tick, id: q.id, ownerId: q.ownerId, x: q.x, y: q.y, state: 'shot', tx: o.x, ty: o.y - h / 2, kind: q.kind });
     const damage = Math.round(q.damage * (1 + this.turretAura(q.team)) * this.turretBoost(q.team) * mult);
-    const kp: Projectile = { id: -(300000 + q.id * 100 + (this.tick % 100)), ownerId: owner.id, weaponId: q.kind === 'soldier' ? 'tin_soldier' : q.kind === 'knight' ? 'puppet_knight' : 'puppet_turret', generation: 1, x: o.x, y: o.y - h / 2, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: { ...WEAPONS.normal.warhead, damage, blastRadius: 14, craterRadius: 4, rockPower: 0.1 }, alive: false };
+    const kp: Projectile = { id: -(300000 + q.id * 100 + (this.tick % 100)), ownerId: owner.id, weaponId: q.kind === 'soldier' ? 'tin_soldier' : q.kind === 'knight' ? 'puppet_knight' : q.kind === 'shadow' ? 'abyss_call' : 'puppet_turret', generation: 1, x: o.x, y: o.y - h / 2, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: { ...WEAPONS.normal.warhead, damage, blastRadius: 14, craterRadius: 4, rockPower: 0.1 }, alive: false };
     this.resolveImpact(kp, { kind: 'tank', x: o.x, y: o.y - h / 2, tankId: o.id });
   }
 
@@ -3059,6 +3105,9 @@ export class Battle {
     this.emit({ type: 'destroyed', tick: this.tick, unitId: t.id, cause, x: t.x, y: t.y });
     if (t.mob && MOBS[t.mob.kind].split) this.splitOnDeath(t, cause);
     if (this.turrets.length) this.removeTurrets((q) => q.ownerId === t.id);
+    const sm = t.soulMark;
+    t.soulMark = undefined;
+    if (sm && cause === 'hp') this.raiseShadow(t, sm.sourceId);
     // 捨て身の覚悟：HPで倒れると、その場で大爆発（倒した後の爆風で敵を巻き込む）
     const sd = this.defOf(t).selfDestruct;
     if (cause === 'hp' && sd) {
@@ -3275,7 +3324,8 @@ export class Battle {
     if (this.realtime || !this.turrets.length) return;
     for (const q of [...this.turrets]) {
       if (!this.turrets.includes(q)) continue;
-      if (this.tanks[q.ownerId]?.alive) this.turretShoot(q);
+      // 影の兵（ヴァルゼス）は自分の手番の終わりにだけ撃つ（DECISIONS 377）
+      if (this.tanks[q.ownerId]?.alive && (q.kind !== 'shadow' || q.ownerId === t.id)) this.turretShoot(q);
       if (q.ownerId === t.id) q.turnsLeft--;
     }
     this.removeTurrets((r) => r.turnsLeft <= 0 || !this.tanks[r.ownerId]?.alive);
@@ -3311,6 +3361,10 @@ export class Battle {
           this.resolveImpact(kp, { kind: 'terrain', x: k.x, y: k.y - 4, prevX: k.x, prevY: k.y - 5 });
         }
       }
+    }
+    // 魂の刻印：刻んだ本人の手番で残りを減らす
+    for (const o of this.tanks) {
+      if (o.soulMark?.sourceId === t.id && --o.soulMark.turnsLeft <= 0) o.soulMark = undefined;
     }
     // 千の糸の号令：かけた本人の手番で残りを減らす
     if (this.turretBoosts.length) {

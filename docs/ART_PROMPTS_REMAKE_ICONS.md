@@ -24,3 +24,15 @@ A sheet of 5 separate icons in one row, each about 400x400 pixels, with 40 pixel
 | 3 | frozen_ground | 凍る大地（フリージア） | blizzard |
 | 4 | miasma_cloud | 瘴気の雲（ミアズマ） | poison |
 | 5 | drill_shot | 掘削弾（グレイヴ） | piercer |
+
+## 2枚目（ヴァルゼス以降の作り直し分）
+
+アストレアのわざがそろってから、まとめて1枚にします。今はヴァルゼスの分だけ先に書いておきます。
+
+```
+6) a black knight's cursed sword raised high, with two dark purple ghostly soldier silhouettes rising from the ground beside it and bursting with violet light, deep purple background
+```
+
+| 番号 | ID | わざ（キャラ） | 差し替え前のアイコン |
+| --- | --- | --- | --- |
+| 6 | abyss_call | 深淵の号令（ヴァルゼス） | dark_vortex |

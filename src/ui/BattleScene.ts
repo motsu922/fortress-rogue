@@ -99,7 +99,7 @@ export class BattleScene extends Phaser.Scene {
   private kegViews = new Map<number, Phaser.GameObjects.Graphics>();
   /** からくり砲台（DECISIONS 195）：本体と、HPの帯 */
   /** 使い魔の見た目：本体（コンテナ）・HPの帯・絵（シートがあれば。DECISIONS 265）・左右の倍率・HPの帯の高さ */
-  private turretViews = new Map<number, { body: Phaser.GameObjects.Container; bar: Phaser.GameObjects.Graphics; maxHp: number; sprite?: Phaser.GameObjects.Sprite; kind: 'cannon' | 'soldier' | 'knight'; base: number; top: number }>();
+  private turretViews = new Map<number, { body: Phaser.GameObjects.Container; bar: Phaser.GameObjects.Graphics; maxHp: number; sprite?: Phaser.GameObjects.Sprite; kind: 'cannon' | 'soldier' | 'knight' | 'shadow'; base: number; top: number }>();
   private projViews = new Map<number, { core: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; lx: number; ly: number; look?: string; held?: boolean }>();
   /** クリティカル／撃破時のズーム演出 */
   cinematic: { x: number; y: number; until: number; zoom: number } | null = null;
@@ -966,7 +966,7 @@ export class BattleScene extends Phaser.Scene {
       sleep_pollen: 'sleep', dragon_leap: 'crack', quake: 'crack', time_sand: 'time', sakura_bless: 'sakura',
       // 新しい仕組みのわざ（DECISIONS 134）
       wind_arrow: 'spark', flame_wave: 'burn', dark_vortex: 'shadow_bind', swap_blade: 'slash', shadow_step: 'shadow_bind',
-      gold_shield: 'gold', fire_field: 'burn', sakura_field: 'sakura', blizzard: 'frost', frozen_ground: 'frost', drill_shot: 'crack', life_drain: 'regen',
+      gold_shield: 'gold', fire_field: 'burn', sakura_field: 'sakura', blizzard: 'frost', frozen_ground: 'frost', drill_shot: 'crack', abyss_call: 'shadow_bind', life_drain: 'regen',
     };
     const u = unique[weaponId];
     if (u && effectSheet(u)) return u;
@@ -2061,7 +2061,7 @@ export class BattleScene extends Phaser.Scene {
     const v = this.turretViews.get(shot.id);
     // 1) 使い魔へカメラを寄せる
     this.focus = { x: (x + tx) / 2 * 0.25 + x * 0.75, y: y - 10, until: this.time.now + 60_000 };
-    this.popup({ x, y: shot.y - 40, text: '使い魔の攻撃！', color: 0xffc070 });
+    this.popup({ x, y: shot.y - 40, text: shot.kind === 'shadow' ? '影の兵の攻撃！' : '使い魔の攻撃！', color: shot.kind === 'shadow' ? 0xc080ff : 0xffc070 });
     this.time.delayedCall(480 * k, () => {
       // 2) 構える（震えて、筒先が光る）
       if (v?.body.active) {
@@ -2447,7 +2447,21 @@ export class BattleScene extends Phaser.Scene {
           const kind = e.kind ?? 'cannon';
           const sh = familiarSheet(kind);
           const view = { body: this.add.container(e.x, e.y).setDepth(29), bar: this.add.graphics().setDepth(29), maxHp: e.maxHp ?? 1, kind, base: 1.4, top: 32 } as { body: Phaser.GameObjects.Container; bar: Phaser.GameObjects.Graphics; maxHp: number; sprite?: Phaser.GameObjects.Sprite; kind: typeof kind; base: number; top: number };
-          if (sh) {
+          const sv = kind === 'shadow' && e.srcUnit !== undefined ? this.views[e.srcUnit] : undefined;
+          if (sv) {
+            // 影の兵（ヴァルゼス。DECISIONS 377）：倒れた敵の絵を黒く染めて立たせる
+            const src = sv.body;
+            const frame = src.texture.getFrameNames()[0];
+            const aura = this.add.ellipse(0, -2, 46, 12, 0x6020a0, 0.45);
+            const img = this.add.image(0, 0, src.texture.key, frame).setOrigin(src.originX, src.originY).setScale(Math.abs(src.scaleX), Math.abs(src.scaleY)).setTint(0x2a0a40).setAlpha(0.92);
+            view.body.add([aura, img]);
+            view.base = 1;
+            view.top = Math.round(img.displayHeight * (src.originY || 1)) + 4;
+            this.tweens.add({ targets: img, alpha: { from: 0.7, to: 0.95 }, duration: 600, yoyo: true, repeat: -1 });
+            this.tweens.add({ targets: view.body, y: { from: e.y + 20, to: e.y }, duration: 320, ease: 'Back.out' });
+            this.effects.splitBurst(e.x, e.y - 14, 0x9040d0);
+            this.effects.splitBurst(e.x, e.y - 28, 0x401060);
+          } else if (sh) {
             // 絵のシート（DECISIONS 265）：足元を原点に。出る動き → 待機
             const sp = this.add.sprite(0, 0, sh.key, 0).setOrigin(0.5, 1).setScale(sh.def.scale);
             view.body.add(sp);
@@ -2465,7 +2479,7 @@ export class BattleScene extends Phaser.Scene {
           this.turretViews.set(e.id, view);
           this.drawTurretBar(e.id, e.x, e.y, e.hp ?? 1);
           this.effects.dust(e.x, e.y, 1);
-          this.popup({ x: e.x, y: e.y - 34, text: FAMILIAR_NAME[e.kind ?? 'cannon'], color: 0xffc070 });
+          this.popup({ x: e.x, y: e.y - 34, text: FAMILIAR_NAME[e.kind ?? 'cannon'], color: kind === 'shadow' ? 0xc080ff : 0xffc070, big: kind === 'shadow' });
         } else if (e.state === 'shot') {
           const v = this.turretViews.get(e.id);
           if (v && e.tx !== undefined) {
@@ -2474,8 +2488,9 @@ export class BattleScene extends Phaser.Scene {
             this.tweens.add({ targets: v.body, x: e.x - Math.sign(e.tx - e.x) * 3, duration: 60, yoyo: true });
           }
           if (e.tx !== undefined && e.ty !== undefined) {
-            this.effects.streak(e.x, e.y - 20, e.tx, e.ty, 0xffc070, 3, 0.25);
-            this.effects.splitBurst(e.tx, e.ty, 0xffc070);
+            const c = e.kind === 'shadow' ? 0xa050e0 : 0xffc070;
+            this.effects.streak(e.x, e.y - 20, e.tx, e.ty, c, 3, 0.25);
+            this.effects.splitBurst(e.tx, e.ty, c);
           }
           audio.split();
         } else if (e.state === 'tuned') {
@@ -2857,6 +2872,9 @@ export class BattleScene extends Phaser.Scene {
         } else if (e.kind === 'purgeHit') {
           this.popup({ x: t.x, y: t.y - 70, text: '祓い返し！', color: 0xff80b0, big: true });
           this.effects.splitBurst(t.x, t.y - 14, 0xff80b0);
+        } else if (e.kind === 'soulMark') {
+          this.popup({ x: t.x, y: t.y - 70, text: '魂の刻印', color: 0xc080ff });
+          this.playFx('shadow_bind', t.x, t.y, 40);
         } else if (e.kind === 'prey') {
           this.popup({ x: t.x, y: t.y - 70, text: '獲物の印', color: 0xb070ff });
           this.playFx('shadow_bind', t.x, t.y, 40);
@@ -3026,11 +3044,19 @@ export class BattleScene extends Phaser.Scene {
 }
 
 /** 使い魔の名前（置いたときの吹き出し） */
-const FAMILIAR_NAME: Record<'cannon' | 'soldier' | 'knight', string> = { cannon: 'からくりの使い魔', soldier: 'ぜんまい兵', knight: 'からくり騎士' };
+const FAMILIAR_NAME: Record<'cannon' | 'soldier' | 'knight' | 'shadow', string> = { cannon: 'からくりの使い魔', soldier: 'ぜんまい兵', knight: 'からくり騎士', shadow: '影の兵が立ち上がった！' };
 
 /** 使い魔のコード描画（足元が原点・右向き）。絵が届いたら差し替える（docs/ART_PROMPTS_FAMILIAR.md） */
-function drawFamiliar(g: Phaser.GameObjects.Graphics, kind: 'cannon' | 'soldier' | 'knight') {
+function drawFamiliar(g: Phaser.GameObjects.Graphics, kind: 'cannon' | 'soldier' | 'knight' | 'shadow') {
   const r = (c: number, x: number, y: number, w: number, h: number) => g.fillStyle(c, 1).fillRect(x, y, w, h);
+  if (kind === 'shadow') {
+    // 影の兵（元の絵が無い時）：紫の影の人型
+    r(0x2a0a40, -6, -26, 12, 24);
+    r(0x2a0a40, -4, -34, 8, 8);
+    r(0xc080ff, -2, -31, 1, 1);
+    r(0xc080ff, 1, -31, 1, 1);
+    return;
+  }
   if (kind === 'soldier') {
     // ぜんまい兵：ブリキの小さな兵隊（青い胴・帽子・背中の鍵・小銃）
     r(0x1a0e08, -5, -2, 10, 2);

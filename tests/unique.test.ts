@@ -98,18 +98,6 @@ describe('キャラ固有スキル', () => {
     expect(b.terrain.isSolid(x, me.y + 4)).toBe(false);
   });
 
-  it('ヴァルゼス：敵を倒すとHPが戻り、次の手番が早まる', () => {
-    const b = new Battle(setup(['abyss_knight'], ['orc_warrior']));
-    const [me, foe] = b.tanks;
-    me.hp = 500;
-    const next = me.nextTime;
-    foe.hp = 10;
-    detonate(b, me.id, 'normal', foe.x, foe.y - 10, foe.id);
-    expect(foe.alive).toBe(false);
-    expect(me.hp).toBe(500 + Math.round(me.maxHp * 0.2));
-    expect(me.nextTime).toBe(next - 60);
-  });
-
   it('ノクト：影縫いの矢で次の手番に歩けず、跳べない', () => {
     const b = new Battle(setup(['shadow_hunter'], ['orc_warrior']));
     const [me, foe] = b.tanks;

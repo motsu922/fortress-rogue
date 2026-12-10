@@ -8,7 +8,7 @@ import type { Difficulty, TankState } from '../core/types';
 import { inSlash, simulateLeap, slashBox } from '../combat/melee';
 import { WEAPONS } from '../data/weapons';
 import type { WeaponDef, WeaponId } from '../data/weapons';
-import { AI_PROFILES, instantValue, positionSafety, simulateMove } from './ai';
+import { AI_PROFILES, castValue, instantValue, positionSafety, simulateMove } from './ai';
 import { JUMP_COST_PX } from '../data/balance';
 import { hookTurnCost } from '../core/battle';
 
@@ -39,6 +39,9 @@ function chargeHits(b: Battle, me: TankState, path: { x: number; y: number }[], 
   return path.some((p) => Math.abs(foe.x - p.x) <= (od.hitbox.w + md.hitbox.w) / 2 && p.y >= foe.y - od.hitbox.h && p.y - md.hitbox.h <= foe.y);
 }
 
+/** 剣士が押すだけのわざを使う見積もりの下限（ダメージ相当） */
+const SWORD_CAST_MIN = 200;
+
 export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty, rng: Rng): SwordStep {
   const me = b.tanks[unitId];
   const def = b.defOf(me);
@@ -62,6 +65,13 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
     if (!w.instant) continue;
     if (b.realtime ? b.cooldownLeft(me, wid) > 0 : b.turnCdLeft(me, wid) > 0) continue;
     if (instantValue(b, me, w.instant.kind) >= 300) return { kind: 'guard', weaponId: wid };
+  }
+  // 0b) 押すだけのわざ（深淵の号令など。DECISIONS 377）：見積もりが十分なら使う
+  for (const wid of def.weapons) {
+    const w = WEAPONS[wid];
+    if (!w.cast) continue;
+    if (b.realtime ? b.cooldownLeft(me, wid) > 0 : b.turnCdLeft(me, wid) > 0) continue;
+    if (castValue(b, me, w.cast) >= SWORD_CAST_MIN) return { kind: 'guard', weaponId: wid };
   }
   // 1) 目の前の敵を刺す（刺突を持つとき）
   if (melee && stabOk) {
