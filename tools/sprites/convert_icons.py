@@ -33,6 +33,8 @@ SHEETS: dict[str, list[str]] = {
     # 作り直したキャラのわざ（docs/ART_PROMPTS_REMAKE_ICONS.md）
     'art/source/icons/icons_sheet11.png': ['bloom', 'purge_return', 'frozen_ground', 'miasma_cloud', 'drill_shot'],
     'art/source/icons/icons_sheet12.png': ['abyss_call', 'knock_strike', 'wrath_burst', 'soul_chain', 'wing_rescue', 'crimson_slash'],
+    # 操り糸（マリオネッタ・DECISIONS 385）・星門（アストレア・DECISIONS 380）
+    'art/source/icons/icons_sheet13.png': ['puppet_thread', 'star_gate'],
     # 連鎖の効果（docs/ART_PROMPTS_LINK.md の3）
     'art/source/icons/link_icons_sheet.png': ['link_power', 'link_blast', 'link_poison', 'link_snare', 'link_vuln', 'link_knockback', 'link_drain', 'link_fire', 'link_frost', 'link_chain', 'link_heal', 'link_pull'],
 }
