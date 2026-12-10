@@ -966,7 +966,7 @@ export class BattleScene extends Phaser.Scene {
       sleep_pollen: 'sleep', dragon_leap: 'crack', quake: 'crack', time_sand: 'time', sakura_bless: 'sakura',
       // 新しい仕組みのわざ（DECISIONS 134）
       wind_arrow: 'spark', flame_wave: 'burn', dark_vortex: 'shadow_bind', swap_blade: 'slash', shadow_step: 'shadow_bind',
-      gold_shield: 'gold', fire_field: 'burn', sakura_field: 'sakura', blizzard: 'frost', life_drain: 'regen',
+      gold_shield: 'gold', fire_field: 'burn', sakura_field: 'sakura', blizzard: 'frost', frozen_ground: 'frost', life_drain: 'regen',
     };
     const u = unique[weaponId];
     if (u && effectSheet(u)) return u;
@@ -1128,8 +1128,8 @@ export class BattleScene extends Phaser.Scene {
   /** 雷雲を呼んだ時刻（呼んだ直後の雷は、固有スキルの帯が消えてから見せる） */
   private stormPlacedAt = -1e9;
   private stageTheme: import('../data/stages').BackgroundThemeId = 'skyRuins';
-  private addZoneView(id: number, kind: 'fire' | 'heal' | 'frost', x: number, y: number, r: number) {
-    const color = kind === 'fire' ? 0xff6020 : kind === 'heal' ? 0xffa0d0 : 0xa0e8ff;
+  private addZoneView(id: number, kind: 'fire' | 'heal' | 'frost' | 'ice', x: number, y: number, r: number) {
+    const color = kind === 'fire' ? 0xff6020 : kind === 'heal' ? 0xffa0d0 : kind === 'ice' ? 0xd8f6ff : 0xa0e8ff;
     // 地面の光はキャラ（深さ20）の下に。絵は上に重ねるが半分以上透かして、中のキャラが見えるように（DECISIONS 353）
     const g = this.add.graphics().setDepth(17).setBlendMode(blend.glow);
     const A = (v: number) => v * ZONE_ART_ALPHA;
@@ -1179,10 +1179,11 @@ export class BattleScene extends Phaser.Scene {
         const rx = x + (Math.random() - 0.5) * r * 1.8;
         if (kind === 'fire') this.effects.emit({ tex: 'fx_shell', x: rx, y: y - 2, vx: (Math.random() - 0.5) * 10, vy: -40 - Math.random() * 40, life: 0.8, scale: [0.7, 0.1], alpha: [0.6, 0], color: [0xffe080, 0xff4010], additive: true, depth: 31 });
         else if (kind === 'heal') this.effects.emit({ tex: 'fx_shell', x: rx, y: y - 4, vx: (Math.random() - 0.5) * 16, vy: -22 - Math.random() * 20, life: 1.3, scale: [0.6, 0.2], alpha: [0.6, 0], color: [0xffffff, 0xff80b0], additive: true, depth: 31 });
+        else if (kind === 'ice') this.effects.emit({ tex: 'fx_shell', x: rx, y: y - 2, vx: 0, vy: -10 - Math.random() * 10, life: 0.7, scale: [0.5, 0.1], alpha: [0.8, 0], color: [0xffffff, 0xb0ecff], additive: true, depth: 31 });
         else this.effects.emit({ tex: 'fx_shell', x: rx, y: y - 60 - Math.random() * 30, vx: 30 + Math.random() * 20, vy: 50 + Math.random() * 30, life: 1.1, scale: [0.5, 0.3], alpha: [0.6, 0], color: [0xffffff, 0xa0e0ff], additive: true, depth: 31 });
       },
     });
-    const name = kind === 'fire' ? '火の海' : kind === 'heal' ? '結界' : '吹雪';
+    const name = kind === 'fire' ? '火の海' : kind === 'heal' ? '結界' : kind === 'ice' ? '凍る大地' : '吹雪';
     const label = this.add.text(x, y + r * 0.35 + 3, name, { fontFamily: FONT_JP, fontSize: '10px', color: css(color) }).setOrigin(0.5, 0).setResolution(4).setStroke('#120a10', 3).setDepth(35).setAlpha(0.85);
     const prev = this.zoneViews.get(id);
     if (prev) {
@@ -2884,7 +2885,7 @@ export class BattleScene extends Phaser.Scene {
       case 'zone': {
         if (e.state === 'placed') {
           this.addZoneView(e.id, e.kind, e.x, e.y, e.radius);
-          audio.fx(e.kind === 'fire' ? 'fire' : e.kind === 'frost' ? 'ice' : 'heal', 0.8);
+          audio.fx(e.kind === 'fire' ? 'fire' : e.kind === 'frost' || e.kind === 'ice' ? 'ice' : 'heal', 0.8);
         }
         else this.removeZoneView(e.id);
         break;

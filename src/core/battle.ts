@@ -24,7 +24,7 @@ import { GEAR_CAP, GEAR_LOW_HP, HEAD_STREAK_MAX } from '../data/gear';
 import { evolvedWeapons } from '../data/evolutions';
 import type { TurretKind, WarheadDef, WeaponDef, WeaponId } from '../data/weapons';
 import type { Collision, HitboxView, PhysicsEnv, Projectile } from '../physics/projectile';
-import { bodyBlocked, dropToGround, hoverMove, hoverStep, moveStep, settleStep, startJump } from '../physics/tankBody';
+import { bodyBlocked, dropToGround, hoverMove, hoverStep, iceSlideStep, moveStep, settleStep, startJump } from '../physics/tankBody';
 import { HOOK, REALTIME } from '../data/realtime';
 import { ATB, ATB_RATE } from '../data/atb';
 import { generateTerrain } from '../terrain/generate';
@@ -249,7 +249,7 @@ export class Battle {
   turrets: { id: number; ownerId: number; team: number; x: number; y: number; hp: number; maxHp: number; turnsLeft: number; damage: number; range: number; kind: TurretKind }[] = [];
   private turretSeq = 1;
   /** 残る場（火の海・桜の結界・吹雪）。turnsLeft は置いた本人の手番で減る */
-  zones: { id: number; ownerId: number; team: number; kind: 'fire' | 'heal' | 'frost'; x: number; y: number; radius: number; amount: number; turnsLeft: number }[] = [];
+  zones: { id: number; ownerId: number; team: number; kind: 'fire' | 'heal' | 'frost' | 'ice'; x: number; y: number; radius: number; amount: number; turnsLeft: number }[] = [];
   /** 押すだけの固有スキルの場（DECISIONS 161）：置いた本人の手番の始めに残りを1減らす */
   fields: { id: number; ownerId: number; team: number; kind: 'night' | 'storm' | 'sanctuary'; x: number; y: number; radius: number; turnsLeft: number }[] = [];
   private fieldSeq = 1;
@@ -1377,6 +1377,12 @@ export class Battle {
     }
   }
 
+  /** 凍る大地の上にいるか（DECISIONS 367）。ボス・飛ぶもの・ぶら下がり中は滑らない */
+  onIce(t: TankState): boolean {
+    if (!t.grounded || t.hook || this.defOf(t).boss || this.defOf(t).flying) return false;
+    return this.zones.some((z) => z.kind === 'ice' && Math.abs(t.x - z.x) <= z.radius && Math.abs(t.y - z.y) <= z.radius);
+  }
+
   /** 猫の着地：跳び掛かりを始めた高さから、今どれだけ下にいるか（下にいるほど強い） */
   catDropMult(t: TankState): number {
     const cl = this.defOf(t).catLanding;
@@ -1673,6 +1679,7 @@ export class Battle {
         this.stepHook(t);
         continue;
       }
+      if (this.zones.length && this.onIce(t)) iceSlideStep(t, this.terrain, FIXED_DT);
       const wasGrounded = t.grounded;
       const vy = t.vy;
       if (settleStep(t, this.terrain, FIXED_DT)) this.destroy(t, 'fall');
@@ -1822,6 +1829,7 @@ export class Battle {
         this.stepHook(t);
         continue;
       }
+      if (this.zones.length && this.onIce(t)) iceSlideStep(t, this.terrain, dt);
       const wasGrounded = t.grounded;
       const vy = t.vy;
       if (settleStep(t, this.terrain, dt)) this.destroy(t, 'fall');
@@ -2147,7 +2155,7 @@ export class Battle {
     // 残る場：着弾点に置く
     if (wh.zone) {
       const k = this.skillPower(owner, p.weaponId) * (wh.zone.kind === 'heal' ? this.defOf(owner).supportMult ?? 1 : 1);
-      const z = { id: this.zoneSeq++, ownerId: owner.id, team: owner.team, kind: wh.zone.kind, x: col.x, y: col.y, radius: wh.zone.radius, amount: Math.round(wh.zone.amount * k), turnsLeft: this.gearTurns(owner, owner, wh.zone.turns, false) };
+      const z = { id: this.zoneSeq++, ownerId: owner.id, team: owner.team, kind: wh.zone.kind, x: col.x, y: col.y, radius: wh.zone.kind === 'ice' ? Math.round(wh.zone.radius * k) : wh.zone.radius, amount: Math.round(wh.zone.amount * k), turnsLeft: this.gearTurns(owner, owner, wh.zone.turns, false) };
       this.zones.push(z);
       this.emit({ type: 'zone', tick: this.tick, id: z.id, ownerId: owner.id, kind: z.kind, x: z.x, y: z.y, radius: z.radius, turns: z.turnsLeft, state: 'placed' });
     }
@@ -3279,7 +3287,7 @@ export class Battle {
       for (const z of this.zones.filter((q) => q.turnsLeft <= 0)) this.emit({ type: 'zone', tick: this.tick, id: z.id, ownerId: z.ownerId, kind: z.kind, x: z.x, y: z.y, radius: z.radius, turns: 0, state: 'gone' });
       this.zones = this.zones.filter((q) => q.turnsLeft > 0);
       for (const z of this.zones) {
-        if (Math.hypot(t.x - z.x, t.y - 8 - z.y) > z.radius) continue;
+        if (z.kind === 'ice' || Math.hypot(t.x - z.x, t.y - 8 - z.y) > z.radius) continue;
         if (z.kind === 'heal') {
           if (t.team === z.team) {
             this.turnEffect('healZone', t, z.ownerId);

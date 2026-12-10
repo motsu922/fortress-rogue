@@ -2,7 +2,7 @@ import type { DelayKey } from './delays';
 
 export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double' | 'bulwark' | 'repair' | 'rally' | 'airstrike' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy'
   // キャラ固有のわざ（docs/CHARACTER_PLAN.md）
-  | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return'
+  | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground'
   | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive'
   | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet'
   // 新しい仕組みのわざ（DECISIONS 134）
@@ -74,7 +74,7 @@ export interface WarheadDef {
   shield?: { radius: number; amount: number };
   /** 残る場：着弾点に半径 radius の場を turns 回（置いた本人の手番で数える）残す。
    *  fire：敵が中で手番を始めると amount のダメージ／heal：仲間が中で手番を始めると amount 回復／frost：敵が中で手番を始めると amount のダメージと、歩ける距離が半分 */
-  zone?: { kind: 'fire' | 'heal' | 'frost'; radius: number; turns: number; amount: number };
+  zone?: { kind: 'fire' | 'heal' | 'frost' | 'ice'; radius: number; turns: number; amount: number };
   /** 吸命：敵に与えたダメージの drain 倍だけ、撃った本人が回復する */
   drain?: number;
 }
@@ -229,7 +229,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
 };
 
 // ---------- 機体ごとの専用武器 ----------
-const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId | 'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard'>, WeaponDef> = {
+const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId | 'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard'>, WeaponDef> = {
   howitzer: {
     id: 'howitzer',
     name: '火球',
@@ -584,7 +584,7 @@ const CLASS_KIT: Record<'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy
 };
 
 /** キャラ固有のわざ（docs/CHARACTER_PLAN.md。限定キャラだけが持つ） */
-const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw', WeaponDef> = {
+const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw', WeaponDef> = {
   flash_bomb: {
     id: 'flash_bomb', name: '閃光弾', short: 'FLASH',
     description: '山なりに投げる閃光弾。弾けた光で範囲の敵の目をくらませ、スロウにする。威力は低い。',
@@ -767,6 +767,14 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
     warhead: { damage: 110, blastRadius: 30, craterRadius: 8, craterShape: 'circle', rockPower: 0.2, purgeReturn: { radius: 160 } },
     cooldownTurns: 2,
     fx: { color: 0xffc0e0, trailColor: 0xff80b0, explosionScale: 0.9, shake: 2 },
+  },
+  frozen_ground: {
+    id: 'frozen_ground', name: '凍る大地', short: 'ICE FIELD',
+    description: '冷気の塊を放つ。着いた所から110以内の地面が3手番のあいだ凍る。凍った坂の上では敵も味方も下へ滑り、崖の縁から落ちることもある（ボスは滑らない）。',
+    delayKey: 'bounceShot', behavior: 'standard', muzzleSpeed: 500, mass: 1, gravityScale: 1, windFactor: 0.8,
+    warhead: { damage: 90, blastRadius: 36, craterRadius: 4, craterShape: 'circle', rockPower: 0.1, zone: { kind: 'ice', radius: 110, turns: 3, amount: 0 } },
+    cooldownTurns: 2,
+    fx: { color: 0xd0f4ff, trailColor: 0x90d8ff, explosionScale: 1, shake: 3 },
   },
 };
 

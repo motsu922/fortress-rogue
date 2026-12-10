@@ -77,6 +77,46 @@ export function updateSlope(body: TankBody, terrain: Terrain): void {
   body.slope = Math.max(-0.6, Math.min(0.6, s));
 }
 
+/** 凍った地面で滑り始める傾き（これより緩い坂では滑らない）と、滑る速さ（px/秒。傾き 0.35 で最大） */
+export const ICE_SLIDE = { minSlope: 0.15, fullSlope: 0.35, speed: 120 };
+
+/**
+ * 凍る大地（DECISIONS 367）：凍った坂の上で、低い方へ1ステップ滑る。
+ * 地面に沿って下り、足元が無くなったら（崖の縁）勢いのまま落ちる。滑ったら true
+ */
+export function iceSlideStep(body: TankBody, terrain: Terrain, dt: number): boolean {
+  if (!body.grounded || body.fellOut) return false;
+  const reach = body.halfSpan + 3;
+  const l = surfaceAt(terrain, body.x - reach, body.y);
+  const r = surfaceAt(terrain, body.x + reach, body.y);
+  const slope = (r - l) / (reach * 2);
+  if (Math.abs(slope) < ICE_SLIDE.minSlope) return false;
+  const dir = Math.sign(slope);
+  const speed = ICE_SLIDE.speed * Math.min(1, Math.abs(slope) / ICE_SLIDE.fullSlope);
+  const h = body.bodyH ?? 14;
+  let rem = speed * dt;
+  let moved = false;
+  while (rem > 0) {
+    const stepPx = Math.min(1, rem);
+    rem -= stepPx;
+    const nx = Math.max(body.halfSpan + 1, Math.min(terrain.width - body.halfSpan - 2, body.x + dir * stepPx));
+    if (nx === body.x || bodyBlocked(terrain, nx, body.y, body.halfSpan, h)) break;
+    body.x = nx;
+    moved = true;
+    const g = groundAt(terrain, body.x, body.y, body.halfSpan);
+    if (g !== Infinity && g >= body.y - 2 && g - body.y <= 4) {
+      body.y = g;
+      continue;
+    }
+    // 足元が無くなった：滑った勢いのまま落ちる
+    body.grounded = false;
+    body.vy = 0;
+    body.vx = dir * speed;
+    break;
+  }
+  return moved;
+}
+
 /**
  * 落下処理を1ステップ進める。足場が無ければ重力で落下し、1pxずつ接地判定（すり抜け防止）。
  * @returns 落下でステージ外へ出た場合 true

@@ -71,7 +71,8 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     if (wh.chain) out.push(`連鎖 ${Math.round(wh.chain.damage * fp)}`);
     if (wh.island) out.push(`浮島の幅 ${Math.round(wh.island.w * sp)}`);
     if (wh.keg) out.push(`樽の爆発 ${Math.round(wh.keg.damage * fp * sp)}`);
-    if (wh.zone) out.push(`${wh.zone.kind === 'heal' ? '場の回復' : '場のダメージ'} ${Math.round(wh.zone.amount * sp)} ${wh.zone.turns}ターン`);
+    if (wh.zone?.kind === 'ice') out.push(`凍る範囲 ${Math.round(wh.zone.radius * sp)} ${wh.zone.turns}ターン`);
+    else if (wh.zone) out.push(`${wh.zone.kind === 'heal' ? '場の回復' : '場のダメージ'} ${Math.round(wh.zone.amount * sp)} ${wh.zone.turns}ターン`);
     if (wh.shield) out.push(`盾 ${Math.round(wh.shield.amount * sp)}`);
     if (wh.timeWarp) out.push(`仲間を早める ${Math.round(wh.timeWarp.haste * sp)}`);
     if (wh.snare) out.push(`スロウ ${Math.round(slowRate(wh.snare.delay) * 100)}%`);

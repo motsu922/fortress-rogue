@@ -12,7 +12,7 @@ import type { CastKind, WeaponId } from '../data/weapons';
 import type { TankDef } from '../data/tanks';
 import type { PhysicsEnv, Projectile } from '../physics/projectile';
 import { BOUNCE_HOP_RANGE, isStraightShot } from '../physics/projectile';
-import { hoverMove, hoverStep, moveStep, settleStep } from '../physics/tankBody';
+import { hoverMove, hoverStep, iceSlideStep, moveStep, settleStep } from '../physics/tankBody';
 import type { Terrain } from '../terrain/terrain';
 
 export interface AiProfile {
@@ -316,6 +316,11 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
         if (z.kind === 'heal') {
           // 結界：数手番の回復（減ったHPの分まで）＋守りの羽
           if (t.team === shooter.team) statusValue += Math.min(t.maxHp - t.hp, z.amount * z.turns) * 0.9 + 90;
+        } else if (z.kind === 'ice') {
+          // 凍る大地：坂・崖の縁で滑り落ちる敵ほど価値が高い。味方が落ちる所には置かない
+          const r = iceOutcome(battle, t);
+          const v = r.fell ? 700 : Math.min(160, r.moved * 1.2) + 30;
+          statusValue += t.team === shooter.team ? -(r.fell ? 900 : r.moved * 1.5) : v;
         } else if (t.team !== shooter.team) statusValue += z.amount * Math.min(2, z.turns) * 0.6 + (z.kind === 'frost' ? 90 : 0);
       }
     }
@@ -878,4 +883,28 @@ export class ShotSearch {
       power: Math.round(Math.max(5, Math.min(100, shot.power + this.rng.gaussian() * this.profile.aimErrorPower)) * 10) / 10,
     };
   }
+}
+
+/** 凍る大地に乗ったら、どこまで滑るか・場外へ落ちるか（AI の見積もり。地形は変えない）（DECISIONS 367） */
+const iceCache = new Map<string, { fell: boolean; moved: number }>();
+export function iceOutcome(battle: Battle, t: TankState): { fell: boolean; moved: number } {
+  const def = battle.defOf(t);
+  if (def.boss || def.flying || !t.grounded) return { fell: false, moved: 0 };
+  const key = `${battle.tick}:${t.id}:${t.x}:${t.y}`;
+  const hit = iceCache.get(key);
+  if (hit) return hit;
+  if (iceCache.size > 400) iceCache.clear();
+  const body = { x: t.x, y: t.y, vy: 0, vx: 0, grounded: true, slope: 0, halfSpan: t.halfSpan, fellOut: false, bodyH: t.bodyH };
+  const dt = 1 / 30;
+  let out = { fell: false, moved: 0 };
+  for (let i = 0; i < 120; i++) {
+    iceSlideStep(body, battle.terrain, dt);
+    if (settleStep(body, battle.terrain, dt)) {
+      out = { fell: true, moved: Math.abs(body.x - t.x) };
+      break;
+    }
+  }
+  if (!out.fell) out = { fell: false, moved: Math.abs(body.x - t.x) + Math.max(0, body.y - t.y) };
+  iceCache.set(key, out);
+  return out;
 }
