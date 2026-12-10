@@ -2839,6 +2839,12 @@ export class BattleScene extends Phaser.Scene {
           this.popup({ x: t.x, y: t.y - 66, text: '磔（次の一撃×2）', color: 0xff80c0, big: true });
           this.playFx('shadow_bind', t.x, t.y, 50);
           this.effects.splitBurst(t.x, t.y - 14, 0xff80c0);
+        } else if (e.kind === 'purge') {
+          this.popup({ x: t.x, y: t.y - 62, text: '祓い', color: 0xffc0e0 });
+          this.playFx('sakura', t.x, t.y, 44);
+        } else if (e.kind === 'purgeHit') {
+          this.popup({ x: t.x, y: t.y - 70, text: '祓い返し！', color: 0xff80b0, big: true });
+          this.effects.splitBurst(t.x, t.y - 14, 0xff80b0);
         } else if (e.kind === 'bloomUp') {
           this.popup({ x: t.x, y: t.y - 66, text: '開花（効果が倍の長さ）', color: 0xff9fd0 });
           this.effects.splitBurst(t.x, t.y - 14, 0xff9fd0);

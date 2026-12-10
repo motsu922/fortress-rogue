@@ -2402,6 +2402,76 @@ export class Battle {
     }
   }
 
+  /** 祓い返しで祓える状態を持つ仲間（撃った人から radius 内。DECISIONS 364） */
+  purgeable(owner: TankState, radius: number): TankState[] {
+    return this.tanks.filter((a) => a.alive && a.team === owner.team && Math.hypot(a.x - owner.x, a.y - owner.y) <= radius && !!(a.poison || a.slow || a.frozen || a.rooted || a.asleep));
+  }
+
+  /** 祓い返し：仲間の状態異常を祓い、着弾点にいちばん近い敵へ移す（DECISIONS 364） */
+  private applyPurgeReturn(owner: TankState, x: number, y: number, radius: number, heal: number): void {
+    const allies = this.purgeable(owner, radius);
+    if (!allies.length) return;
+    let poison: TankState['poison'];
+    let slow: TankState['slow'];
+    let frozen = false;
+    let rooted = false;
+    let asleep = false;
+    for (const a of allies) {
+      // 祓った毒の残り（その仲間の HP まで）は、受けずに済んだダメージ
+      const saved = a.poison ? Math.min(a.hp - 1, a.poison.damage * a.poison.turns) : 0;
+      if (a.poison && (!poison || a.poison.damage * a.poison.turns > poison.damage * poison.turns)) poison = { ...a.poison };
+      if (a.slow && (!slow || a.slow.rate > slow.rate)) slow = { ...a.slow };
+      frozen ||= !!a.frozen;
+      rooted ||= !!a.rooted;
+      asleep ||= !!a.asleep;
+      a.poison = undefined;
+      a.slow = undefined;
+      a.frozen = undefined;
+      a.rooted = false;
+      a.asleep = false;
+      a.sleepMore = 0;
+      a.rootMore = 0;
+      this.emit({ type: 'status', tick: this.tick, unitId: a.id, sourceId: owner.id, kind: 'purge', value: Math.max(0, saved), x: a.x, y: a.y });
+      if (heal > 0) this.healUnit(a, owner, heal * this.skillPower(owner, 'purge_return'));
+    }
+    // 着弾点にいちばん近い敵（隠れている敵は除く）
+    let foe: TankState | null = null;
+    let best = Infinity;
+    for (const t of this.tanks) {
+      if (!t.alive || t.team === owner.team || (t.hidden ?? 0) > 0) continue;
+      const d = Math.hypot(t.x - x, t.y - 8 - y);
+      if (d < best) {
+        best = d;
+        foe = t;
+      }
+    }
+    if (!foe) return;
+    const boss = !!this.defOf(foe).boss;
+    const st = (kind: 'poison' | 'snare' | 'freeze' | 'root' | 'sleep' | 'purgeHit', value: number) =>
+      this.emit({ type: 'status', tick: this.tick, unitId: foe!.id, sourceId: owner.id, kind, value, x: foe!.x, y: foe!.y });
+    st('purgeHit', allies.length);
+    if (poison) {
+      foe.poison = { ...poison, sourceId: owner.id };
+      st('poison', poison.turns);
+    }
+    if (slow) {
+      foe.slow = { ...slow };
+      st('snare', Math.round(slow.rate * 100));
+      if (frozen) {
+        foe.frozen = true;
+        st('freeze', 1);
+      }
+    }
+    if (rooted) {
+      foe.rooted = true;
+      st('root', 1);
+    }
+    if (asleep && !boss) {
+      foe.asleep = true;
+      st('sleep', 1);
+    }
+  }
+
   /** 修理・鼓舞・防壁の効果（味方＝発射者と同じチーム） */
   private applySupport(owner: TankState, wh: WarheadDef, x: number, y: number, weaponId?: WeaponId): void {
     // スキルレベルと装備（回復・強化の量）
@@ -2409,6 +2479,7 @@ export class Battle {
     const near = (t: TankState, r: number) => Math.hypot(t.x - x, t.y - 8 - y) <= r;
     // 開花の範囲はスキルLvで広がる
     if (wh.bloom) this.applyBloom(owner, x, y, wh.bloom.radius * this.skillPower(owner, weaponId));
+    if (wh.purgeReturn) this.applyPurgeReturn(owner, x, y, wh.purgeReturn.radius * this.skillPower(owner, weaponId), wh.purgeReturn.heal ?? 0);
     if (wh.heal) {
       for (const t of this.tanks) {
         if (!t.alive || t.team !== owner.team || !near(t, wh.heal.radius)) continue;

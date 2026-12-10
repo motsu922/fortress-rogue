@@ -2,7 +2,7 @@ import type { DelayKey } from './delays';
 
 export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double' | 'bulwark' | 'repair' | 'rally' | 'airstrike' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy'
   // キャラ固有のわざ（docs/CHARACTER_PLAN.md）
-  | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom'
+  | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return'
   | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive'
   | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet'
   // 新しい仕組みのわざ（DECISIONS 134）
@@ -41,6 +41,8 @@ export interface WarheadDef {
   freeze?: boolean;
   /** 開花（フローラ。DECISIONS 362）：着弾点から radius 内の敵の状態異常を組み合わせで咲かせる */
   bloom?: { radius: number };
+  /** 祓い返し（サクヤ。DECISIONS 364）：撃った人から radius 内の仲間の毒・スロウ・凍結・移動封じ・眠りを祓い、着弾点にいちばん近い敵へ移す */
+  purgeReturn?: { radius: number; heal?: number };
   /** 浄化：回復した仲間の毒・スロウ・移動封じ・眠りを消す */
   cleanse?: boolean;
   /** 爆薬樽：着弾点に樽を置く（爆発しない）。後で爆風に巻き込まれると、この弾頭で大爆発する */
@@ -227,7 +229,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
 };
 
 // ---------- 機体ごとの専用武器 ----------
-const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId | 'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard'>, WeaponDef> = {
+const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId | 'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard'>, WeaponDef> = {
   howitzer: {
     id: 'howitzer',
     name: '火球',
@@ -582,7 +584,7 @@ const CLASS_KIT: Record<'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy
 };
 
 /** キャラ固有のわざ（docs/CHARACTER_PLAN.md。限定キャラだけが持つ） */
-const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw', WeaponDef> = {
+const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw', WeaponDef> = {
   flash_bomb: {
     id: 'flash_bomb', name: '閃光弾', short: 'FLASH',
     description: '山なりに投げる閃光弾。弾けた光で範囲の敵の目をくらませ、スロウにする。威力は低い。',
@@ -757,6 +759,14 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
     warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, bloom: { radius: 80 } },
     cooldownTurns: 2,
     fx: { color: 0xff9fd0, trailColor: 0xff70b8, explosionScale: 0.8, shake: 0 },
+  },
+  purge_return: {
+    id: 'purge_return', name: '祓い返し', short: 'PURGE',
+    description: '祓いの札を放つ。自分から160以内の仲間の毒・スロウ・凍結・移動封じ・眠りを祓い、着弾点にいちばん近い敵へそのまま移す。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.6,
+    warhead: { damage: 110, blastRadius: 30, craterRadius: 8, craterShape: 'circle', rockPower: 0.2, purgeReturn: { radius: 160 } },
+    cooldownTurns: 2,
+    fx: { color: 0xffc0e0, trailColor: 0xff80b0, explosionScale: 0.9, shake: 2 },
   },
 };
 

@@ -28,7 +28,7 @@ const NORMAL_BY_BASE: Record<string, string> = {
 
 
 /** 専用の絵がまだ無いわざは、近い絵を借りる（新しいわざを足したらここに書く。絵が届いたら消す。docs/ART_PROMPTS_ANEMONE_HARMONIA.md） */
-const ICON_ALIAS: Partial<Record<string, string>> = { tin_soldier: 'puppet_turret', puppet_knight: 'puppet_turret', grand_finale: 'puppet_volley', tune_up: 'repair', bloom: 'sakura_bless' };
+const ICON_ALIAS: Partial<Record<string, string>> = { tin_soldier: 'puppet_turret', puppet_knight: 'puppet_turret', grand_finale: 'puppet_volley', tune_up: 'repair', bloom: 'sakura_bless', purge_return: 'sakura_bless' };
 
 /** わざのアイコンのテクスチャキー（無ければ undefined） */
 export function weaponIcon(def: TankDef, wid: WeaponId): string | undefined {

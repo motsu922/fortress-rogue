@@ -179,6 +179,11 @@ export class ContribLedger {
       case 'encore':
         this.grantNext.set(s.unitId, s.sourceId);
         break;
+      case 'purge': {
+        // 祓い返し：祓った毒の残り（その仲間の HP まで）は、祓った人が防いだダメージ（DECISIONS 364）
+        if (s.value > 0) this.add(s.sourceId, 'prevented', s.value);
+        break;
+      }
       case 'statue':
         // 氷像（開花）：飛ばした手番は、氷像にした人のもの（DECISIONS 362）
         this.setSrc(s.unitId, 'sleep', s.sourceId);

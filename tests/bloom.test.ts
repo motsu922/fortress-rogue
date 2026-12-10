@@ -118,3 +118,36 @@ describe('フローラの開花・凍結', () => {
     expect(b.contrib.sourceOf(foe.id, 'sleep')).toBe(me.id);
   });
 });
+
+/** 祓い返し（DECISIONS 364） */
+describe('サクヤの祓い返し', () => {
+  it('近くの仲間の毒・スロウ・凍結・眠りを祓い、着弾点に近い敵へ移す', () => {
+    const b = new Battle(setup(['sakura_miko', 'storm'], ['orc_warrior']));
+    const [me, ally, foe] = b.tanks;
+    ally.x = me.x + 40;
+    ally.poison = { turns: 3, damage: 50, sourceId: foe.id };
+    ally.slow = { rate: 0.3, turns: 2, sec: 0 };
+    ally.frozen = true;
+    ally.asleep = true;
+    detonate(b, me.id, 'purge_return', foe.x, foe.y - 10, foe.id);
+    expect(ally.poison).toBeUndefined();
+    expect(ally.slow).toBeUndefined();
+    expect(ally.asleep).toBe(false);
+    expect(foe.poison?.sourceId).toBe(me.id);
+    expect(foe.slow?.rate).toBe(0.3);
+    expect(foe.frozen).toBe(true);
+    expect(foe.asleep).toBe(true);
+    // 祓った毒の残りは防いだダメージ
+    expect(b.contrib.totals().get(me.id)!.prevented).toBe(150);
+  });
+
+  it('遠くの仲間は祓わない・祓うものが無ければ移さない', () => {
+    const b = new Battle(setup(['sakura_miko', 'storm'], ['orc_warrior']));
+    const [me, ally, foe] = b.tanks;
+    ally.x = me.x + 400;
+    ally.poison = { turns: 3, damage: 50, sourceId: foe.id };
+    detonate(b, me.id, 'purge_return', foe.x, foe.y - 10, foe.id);
+    expect(ally.poison).toBeDefined();
+    expect(foe.poison).toBeUndefined();
+  });
+});

@@ -404,6 +404,13 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
         for (const g of p.grow) support += g === 'sleep' ? 200 : g === 'poison' && t.poison ? t.poison.turns * t.poison.damage * 0.6 : g === 'slow' ? 70 : g === 'root' ? 50 : 30;
       }
     }
+    // 祓い返し（DECISIONS 364）：祓える仲間の状態の重さ（移した先の敵にも同じだけ効く）
+    if (wh.purgeReturn) {
+      for (const a of battle.purgeable(shooter, wh.purgeReturn.radius)) {
+        const v = (a.poison ? Math.min(a.hp, a.poison.damage * a.poison.turns) : 0) + (a.asleep ? 200 : 0) + (a.slow ? 70 : 0) + (a.frozen ? 40 : 0) + (a.rooted ? 50 : 0);
+        support += v * 1.6;
+      }
+    }
     if (!wh.heal && !wh.buff) continue;
     for (const t of tanks) {
       if (!t.alive || t.team !== shooter.team) continue;
