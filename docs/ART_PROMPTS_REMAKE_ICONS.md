@@ -24,3 +24,17 @@ A sheet of 5 separate icons in one row, each about 400x400 pixels, with 40 pixel
 | 3 | frozen_ground | 凍る大地（フリージア） | blizzard |
 | 4 | miasma_cloud | 瘴気の雲（ミアズマ） | poison |
 | 5 | drill_shot | 掘削弾（グレイヴ） | piercer |
+
+## 2枚目（クロノア以降の作り直し分）
+
+ルナリア・ヴァルゼス・アストレアのわざがそろってから、まとめて1枚にします。今はクロノアの2つだけ先に書いておきます。
+
+```
+6) a small golden hourglass with glowing sand flowing UPWARD, a faint ghost silhouette of a person being pulled back by a curved rewind arrow of light, deep teal background
+7) a swirling purple vortex of slow thick liquid time, with a clock face half sunk into it and its hands bent and dripping, dark violet background
+```
+
+| 番号 | ID | わざ（キャラ） | 差し替え前のアイコン |
+| --- | --- | --- | --- |
+| 6 | rewind_sand | 巻き戻しの砂（クロノア） | time_sand |
+| 7 | time_mire | 時の澱み（クロノア） | snare |
