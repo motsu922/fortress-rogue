@@ -25,11 +25,17 @@ import { AiController } from '../src/ui/aiController';
  * 場面：単体ボス・群れ・長期戦（敵 HP ×2）・短期戦（序盤）は各4ステージ × 6シード（章は育成の段階に合わせる）、対戦 3v3 は3組 × 4ステージ × 2シード。
  * 列: id rarity growth scenario stage combo seed win turns total dealt healed prevented denied buff granted
  */
-const COMBOS: [TankId, TankId][] = [
-  ['guardian', 'medic'],
-  ['vulcan', 'guardian'],
-  ['storm', 'medic'],
-];
+/**
+ * 仲間の組み合わせ。CONTRIB_COMBOS=frost_witch+smoke_alchemist,shadow_hunter+frost_witch で差し替えられる
+ * （組み合わせで活きるキャラの補足の測定。比べる R も同じ仲間で測る）
+ */
+const COMBOS: [TankId, TankId][] = process.env.CONTRIB_COMBOS
+  ? (process.env.CONTRIB_COMBOS.split(',').map((c) => c.split('+')) as [TankId, TankId][])
+  : [
+      ['guardian', 'medic'],
+      ['vulcan', 'guardian'],
+      ['storm', 'medic'],
+    ];
 /**
  * 場面ごとのステージ。育成の段階に見合う章を使う（A＝1〜2章、B＝3〜4章、C＝5〜6章。短期戦はどれも序盤）。
  * ボスは章のボス2つを2回ずつ（シードは別）。
