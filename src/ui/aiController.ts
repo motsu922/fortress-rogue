@@ -207,6 +207,8 @@ export class AiController {
         if (this.timer <= 0) {
           this.stage = 'done';
           this.cmd({ type: 'fire' });
+          // 星門の2発目で撃てなかった：手番を終える命令で、いまの狙いのまま撃たせる（DECISIONS 383）
+          if (this.battle.mustShoot && this.battle.phase === 'aiming') this.cmd({ type: 'endTurn' });
         }
         return;
     }

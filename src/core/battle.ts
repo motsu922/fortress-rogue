@@ -310,6 +310,8 @@ export class Battle {
   private gateResume = false;
   /** 手番が終わらずに狙いへ戻った回数（AI が考え直す合図） */
   resumeSeq = 0;
+  /** 星門の2発目待ち：手番を終えられず、弾を撃つわざしか使えない（DECISIONS 383） */
+  mustShoot = false;
   private actionHitEnemy = false;
   /** 装備の撃破時の回復をこの行動で使ったか */
   private actionKillHealed = false;
@@ -1017,6 +1019,7 @@ export class Battle {
         if (!def.weapons.includes(cmd.weaponId)) return false;
         // クールダウン中のわざは選べない
         if (this.turnCdLeft(t, cmd.weaponId) > 0) return false;
+        if (this.mustShoot && !this.canForceShot(t, cmd.weaponId)) return false;
         t.weaponId = cmd.weaponId;
         break;
       case 'face':
@@ -1041,6 +1044,7 @@ export class Battle {
       }
       case 'fire': {
         const w = this.weaponOf(t);
+        if (this.mustShoot && !this.canForceShot(t, w.id)) return false;
         if (w.melee || w.leap || w.guard) {
           if (!this.swordMove(t, w)) return false;
           break;
@@ -1071,6 +1075,7 @@ export class Battle {
         // 仲間投げ：すぐそばに仲間がいなければ使えない
         if (w.carry && !this.carryTarget(t)) return false;
         this.fire(t);
+        this.mustShoot = false;
         t.lastWeaponId = w.id;
         // クールダウン：自分の次の手番から N 回のあいだ使えない（手番の始めに1つ減るので +1）
         const cd = this.turnCooldown(w);
@@ -1087,6 +1092,12 @@ export class Battle {
         if (this.startHook(t, cmd.x, cmd.y)) t.moveUsed += hookTurnCost(def);
         break;
       case 'endTurn':
+        // 星門の2発目待ち：手番は終えられない。いまの狙いのまま撃つ（撃てない時だけ手番を終える）
+        if (this.mustShoot) {
+          this.moveInput = 0;
+          if (t.grounded && this.canForceShot(t, t.weaponId)) return this.apply({ type: 'fire' });
+          this.mustShoot = false;
+        }
         this.moveInput = 0;
         this.actionFired = false;
         this.phase = 'settling';
@@ -1796,6 +1807,14 @@ export class Battle {
         this.gateResume = false;
         this.phase = 'aiming';
         this.resumeSeq++;
+        // 2発目は必ず撃つ（DECISIONS 383）。選んでいるわざが撃てなければ撃てる弾に持ち替える
+        this.mustShoot = true;
+        const a = this.active;
+        if (!this.canForceShot(a, a.weaponId)) {
+          const alt = this.defOf(a).weapons.find((w) => this.canForceShot(a, w));
+          if (alt) a.weaponId = alt;
+          else this.mustShoot = false;
+        }
       } else if (this.projectiles.length === 0) {
         this.gateResume = false;
         this.phase = 'settling';
@@ -2892,6 +2911,15 @@ export class Battle {
     g.by = pt.y;
     this.emit({ type: 'gate', tick: this.tick, id: g.id, ownerId: t.id, state: 'linked', ax: g.ax, ay: g.ay, bx: g.bx, by: g.by, turns: g.turnsLeft });
   }
+  /** 星門の2発目に使えるわざ：弾を撃つもので、クールダウン中でない（DECISIONS 383） */
+  canForceShot(t: TankState, weaponId: WeaponId): boolean {
+    const w = this.weaponFor(t, weaponId);
+    if (w.melee || w.leap || w.guard || w.instant || w.cast) return false;
+    if (w.warhead.gate) return false;
+    if (w.carry && !this.carryTarget(t)) return false;
+    return this.turnCdLeft(t, weaponId) <= 0;
+  }
+
   private closeGate(g: Battle['gates'][number]): void {
     this.gates = this.gates.filter((q) => q !== g);
     const o = this.tanks[g.ownerId];
@@ -3433,6 +3461,7 @@ export class Battle {
   }
 
   private startTurn(first: boolean): void {
+    this.mustShoot = false;
     const next = pickNext(this.turnUnits());
     if (!next) return;
     this.activeId = next.id;

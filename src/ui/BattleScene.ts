@@ -1428,12 +1428,19 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
+  private seenResume = 0;
   update() {
     const t0 = performance.now();
     // Phaser の delta は平滑化されるため、実時間（壁時計）で進める（低FPS時も実時間どおりに進行）
     const deltaMs = this.lastWall ? Math.min(100, t0 - this.lastWall) : 16.7;
     this.lastWall = t0;
     const realDt = (deltaMs / 1000) * SIM_SPEED;
+    // 星門の1つ目が開いた：同じ手番でもう1発（必ず撃つ。DECISIONS 383）
+    if (this.battle.resumeSeq !== this.seenResume) {
+      this.seenResume = this.battle.resumeSeq;
+      const a = this.battle.active;
+      if (a && this.battle.mustShoot) this.popup({ x: a.x, y: a.y - 46, text: 'もう1発！', color: 0xd8c8ff, big: true });
+    }
     this.perf.fps = this.perf.fps * 0.9 + (1000 / Math.max(1, deltaMs)) * 0.1;
     // AI が1フレームに考える時間：コマの間隔の半分（8〜40ms）。遅い端末でも考え終わるまでが長くなりすぎない（DECISIONS 322）
     this.ai.thinkBudgetMs = Math.max(8, Math.min(40, deltaMs * 0.5));

@@ -157,6 +157,33 @@ describe('アストレア：星門（DECISIONS 380）', () => {
     expect(b.phase).not.toBe('aiming');
   });
 
+  it('2発目は必ず撃つ：手番を終える命令はいまの狙いで撃つ（DECISIONS 383）', () => {
+    const b = new Battle(setup(['star_princess'], ['orc_warrior']));
+    const me = b.tanks[0];
+    place(b, 0, 300); place(b, 1, 1100);
+    for (const o of b.tanks) o.nextTime = o.id === me.id ? -1000 : 10_000;
+    (b as unknown as { activeId: number }).activeId = -1;
+    (b as unknown as { startTurn: (f: boolean) => void }).startTurn(false);
+    b.apply({ type: 'weapon', weaponId: 'star_gate' });
+    b.apply({ type: 'face', facing: 1 });
+    b.apply({ type: 'aim', angle: 45 });
+    b.apply({ type: 'power', power: 35 });
+    b.apply({ type: 'fire' });
+    for (let i = 0; i < 1200 && b.phase === 'flight'; i++) b.step();
+    expect(b.phase).toBe('aiming');
+    expect(b.mustShoot).toBe(true);
+    // 門の弾は選べない（クールダウン中）。撃てる弾に持ち替わっている
+    expect(me.weaponId).not.toBe('star_gate');
+    expect(b.apply({ type: 'weapon', weaponId: 'star_gate' })).toBe(false);
+    b.apply({ type: 'aim', angle: 45 });
+    b.apply({ type: 'power', power: 75 });
+    expect(b.apply({ type: 'endTurn' })).toBe(true);
+    expect(b.phase).toBe('flight');
+    expect(b.mustShoot).toBe(false);
+    for (let i = 0; i < 1200 && b.phase === 'flight'; i++) b.step();
+    expect(b.gateViews()).toHaveLength(1);
+  });
+
   it('本人が倒れると門は閉じる', () => {
     const b = new Battle(setup(['star_princess'], ['orc_warrior']));
     const me = b.tanks[0];

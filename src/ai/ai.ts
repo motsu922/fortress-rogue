@@ -514,6 +514,8 @@ function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile,
     // クールダウン中のわざは使えない（ターン制）
     if (!battle.realtime && battle.turnCdLeft(shooter, weaponId) > 0) continue;
     if (WEAPONS[weaponId].carry && !carryAlly(me, tanks)) continue;
+    // 星門の2発目：門の弾はもう撃てない（DECISIONS 383）
+    if (battle.mustShoot && WEAPONS[weaponId].warhead.gate) continue;
     // 回復・強化弾は後ろの味方にも撃てるよう、両方向を探索する
     const wh = WEAPONS[weaponId].warhead;
     const facings: (1 | -1)[] = wh.heal || wh.buff || wh.shield || wh.zone?.kind === 'heal' ? [1, -1] : [facing];
