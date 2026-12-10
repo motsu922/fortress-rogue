@@ -1439,7 +1439,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.battle.resumeSeq !== this.seenResume) {
       this.seenResume = this.battle.resumeSeq;
       const a = this.battle.active;
-      if (a && this.battle.mustShoot) this.popup({ x: a.x, y: a.y - 46, text: 'もう1発！', color: 0xd8c8ff, big: true });
+      if (a && this.battle.mustShoot) this.popup({ x: a.x, y: a.y - 46, text: this.battle.defOf(a).doubleShot ? '二度撃ち' : 'もう1発！', color: 0xd8c8ff, big: true });
     }
     this.perf.fps = this.perf.fps * 0.9 + (1000 / Math.max(1, deltaMs)) * 0.1;
     // AI が1フレームに考える時間：コマの間隔の半分（8〜40ms）。遅い端末でも考え終わるまでが長くなりすぎない（DECISIONS 322）
