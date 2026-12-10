@@ -2083,7 +2083,7 @@
 ## 368. 試遊をビルドで指定できるように（VITE_TRIAL）（2026-12-10）
 
 - 公開ページ（claude.ai の Artifact）では、URL の `?trial=` が中のゲームまで届かないことがある。開発者がすぐ試せるよう、ビルド時の環境変数 `VITE_TRIAL`（カンマ区切り）でも試遊のキャラを指定できるようにした。URL の指定があればそちらが優先。
-- 公開版 v278 は `VITE_TRIAL=flower_fairy,sakura_miko,cat_blades,dragonblood,frost_witch` でビルドした。開くと5人が手持ちに入り、先頭3人が編成に入る。保存はしない（DECISIONS 363 と同じ）。
+- 公開版 v278 は `VITE_TRIAL=flower_fairy,sakura_miko,cat_blades,dragonblood,frost_witch` でビルドした（v281 からノクト・ミアズマも加えた）。開くと5人が手持ちに入り、先頭3人が編成に入る。保存はしない（DECISIONS 363 と同じ）。
 - 製品版のビルドでは VITE_TRIAL を付けない。
 
 ## 369. フリージア：凍る大地に凍結を足す（2026-12-10）
