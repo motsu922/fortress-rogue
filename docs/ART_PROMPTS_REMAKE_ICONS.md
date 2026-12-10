@@ -25,14 +25,29 @@ A sheet of 5 separate icons in one row, each about 400x400 pixels, with 40 pixel
 | 4 | miasma_cloud | 瘴気の雲（ミアズマ） | poison |
 | 5 | drill_shot | 掘削弾（グレイヴ） | piercer |
 
-## 2枚目（ヴァルゼス以降の作り直し分）
+## 2枚目（ヴァルゼス・構えの廃止の分。DECISIONS 377・378）
 
-アストレアのわざがそろってから、まとめて1枚にします。今はヴァルゼスの分だけ先に書いておきます。
+- 1枚に6個（3列×2段）。1枚目と同じく、**これまでのアイコンのシートを1枚添付**してください：`art/source/icons/icons_sheet1.png`
+- 保存先：`art/source/icons/icons_sheet12.png`（左上から右へ、番号どおりに切り分けます）
 
 ```
-6) a black knight's cursed sword raised high, with two dark purple ghostly soldier silhouettes rising from the ground beside it and bursting with violet light, deep purple background
+Game UI skill icon sheet, exactly the same style as the attached reference icon sheet: each icon inside an identical ornate gold octagonal frame with small diamond studs, a glowing colored background inside the frame, rich painterly fantasy rendering with bold shapes and strong highlights.
+Each icon is readable at 60 pixels: one clear central subject, high contrast, no tiny details.
+Pure black background outside the frames. No text, no letters, no numbers.
+A sheet of 6 separate icons in 3 columns and 2 rows, each about 400x400 pixels, with 40 pixels of empty black space between them:
+1) a black knight's cursed sword raised high, with two dark purple ghostly soldier silhouettes rising from the ground beside it and bursting with violet light, deep purple background
+2) a steel armored shoulder and gauntlet slamming forward, sending a small goblin flying backward off a cliff edge with white impact lines, steel blue background
+3) a roaring red dragon head made of glowing scales erupting outward as a circular red-orange shockwave ring, dark crimson background
+4) glowing purple spectral chains bursting outward in a circle and wrapping around several small shadowy figures, each marked with a purple diamond rune, dark violet background
+5) a pair of large white angel wings diving downward toward a small wounded figure, with a golden ring of light pushing outward where they land, pale gold background
+6) a flaming red sword slash sweeping horizontally across the icon, leaving a trail of burning fire on the ground beneath it, fiery orange-red background
 ```
 
 | 番号 | ID | わざ（キャラ） | 差し替え前のアイコン |
 | --- | --- | --- | --- |
-| 6 | abyss_call | 深淵の号令（ヴァルゼス） | dark_vortex |
+| 1 | abyss_call | 深淵の号令（ヴァルゼス） | dark_vortex |
+| 2 | knock_strike | 突き飛ばし（アルト） | guard |
+| 3 | wrath_burst | 逆鱗解放（ガルド） | guard |
+| 4 | soul_chain | 魂の鎖（ヴァルゼス） | guard |
+| 5 | wing_rescue | 天翼の救援（セラフィナ） | guard |
+| 6 | crimson_slash | 紅蓮の剣閃（カイエン） | guard |
