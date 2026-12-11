@@ -16,7 +16,10 @@ Mac が無いので、GitHub のクラウドの Mac（`macos-26`。Xcode 26 入�
 ### 1. バンドルIDを登録する
 1. https://developer.apple.com/account →「Certificates, IDs & Profiles」→「Identifiers」→「＋」
 2. 「App IDs」→「App」→ Description に「Arch Chronicle」、Bundle ID は「Explicit」で **`jp.motsu.archchronicle`** を入れる
-3. Capabilities は「In-App Purchase」が入っていることを確かめて「Register」
+3. Capabilities（機能）は**何もチェックを足さずに**「Continue」→「Register」
+   - 必要なのは「In-App Purchase」（ダイヤの課金）だけで、これは最初から有効になっている
+   - Push Notifications・Game Center・Sign in with Apple・iCloud などは使っていないので入れない（アプリに entitlements が無く、プラグインも課金・広告・保存・振動・起動画面だけ）
+   - 広告（AdMob）に要る機能は無い（トラッキングの許可は Info.plist の説明文で足りる）
 
 ### 2. App Store Connect でアプリを作る
 1. https://appstoreconnect.apple.com →「アプリ」→「＋」→「新規 App」
