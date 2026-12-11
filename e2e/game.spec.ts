@@ -1061,7 +1061,8 @@ test('ストーリー：会話→編成→戦闘→★とダイヤ→戦闘の�
   await page.waitForTimeout(500);
   await page.evaluate(() => {
     const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
-    for (const t of b.tanks) if (t.team !== 0) b.destroy(t, 'hp');
+    // 復活する英雄（不死など）もいるので、全員が倒れるまで繰り返す
+    for (let i = 0; i < 5 && b.tanks.some((t: any) => t.team !== 0 && t.alive); i++) for (const t of b.tanks) if (t.team !== 0 && t.alive) b.destroy(t, 'hp');
     b.checkEnd();
   });
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Result'), null, { timeout: 20_000 });
@@ -1664,7 +1665,8 @@ test('対戦（プレイヤーどうし）：守りを置き、他の人の守�
   await page.waitForTimeout(500);
   await page.evaluate(() => {
     const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
-    for (const t of b.tanks) if (t.team !== 0) b.destroy(t, 'hp');
+    // 復活する英雄（不死など）もいるので、全員が倒れるまで繰り返す
+    for (let i = 0; i < 5 && b.tanks.some((t: any) => t.team !== 0 && t.alive); i++) for (const t of b.tanks) if (t.team !== 0 && t.alive) b.destroy(t, 'hp');
     b.checkEnd();
   });
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Result'), null, { timeout: 20_000 });
