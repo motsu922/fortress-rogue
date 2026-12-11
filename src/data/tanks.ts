@@ -1528,6 +1528,7 @@ export const SHELVED: TankId[] = [
  */
 TANKS.vulcan_titan = {
   ...TANKS.vulcan_titan,
+  firepower: 1.25,
   role: '支援・弾の改造',
   description: '発明好きの錬金術師。改造薬を仲間に浴びせると、その仲間の次の一発が作り変わる。分裂の改造薬なら弾が3つに分かれ、追尾の改造薬なら敵へ曲がって飛ぶ。仲間の攻撃の「性質」を変える支援役。',
   weapons: ['normal', 'mod_scatter', 'mod_homing'],
@@ -1538,6 +1539,7 @@ TANKS.vulcan_titan = {
 };
 TANKS.phantom_mirage = {
   ...TANKS.phantom_mirage,
+  firepower: 1.45,
   role: '決闘',
   description: '長銃の名手。決闘の一弾を当てた敵を決闘の相手に指名する。相手への銃撃は1.5倍。相手は、ロッテ以外へのダメージが半分になる。強い敵を1体引き受けて仲間を守る。',
   weapons: ['bullet', 'duel_shot', 'rail'],
