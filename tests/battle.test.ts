@@ -105,8 +105,8 @@ describe('Battle', () => {
     const b = heavy.active!;
     heavy.apply({ type: 'weapon', weaponId: 'split' });
     expect(heavy.delayFor(b, true)).toBe(light.delayFor(a, true));
-    // 撃たずに終えると少し早く回ってくる
-    expect(heavy.delayFor(b, false)).toBeLessThan(heavy.delayFor(b, true));
+    // 撃たずに手番を終えても、撃ったときと同じ間（DECISIONS 399）
+    expect(heavy.delayFor(b, false)).toBe(heavy.delayFor(b, true));
     // 拡散矢（重いわざ）はクールダウン2、通常の矢は0
     expect(heavy.turnCooldown(WEAPONS.split)).toBe(2);
     expect(heavy.turnCooldown(WEAPONS.normal)).toBe(0);

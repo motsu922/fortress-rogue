@@ -830,7 +830,7 @@ export class Battle {
     return this.tanks.filter((o) => o.alive && o.team !== t.team);
   }
   /**
-   * 行動のあと次の手番までの間：素早さだけで決まる（どのわざでも同じ・歩いても増えない）。撃たずに終えたときは少し短い。
+   * 行動のあと次の手番までの間：素早さだけで決まる（どのわざでも同じ・歩いても増えない）。撃たずに終えても同じ（DECISIONS 399）。
    * （weapon・moved は使わない。呼び出し側の互換のため残す）
    */
   delayFor(t: TankState, fired: boolean, _weapon?: WeaponDef, _moved?: number): number {
