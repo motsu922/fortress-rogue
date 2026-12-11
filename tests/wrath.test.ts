@@ -30,14 +30,14 @@ function leapInto(b: Battle, me: TankState, foe: TankState) {
 }
 
 describe('ガルドの逆鱗', () => {
-  it('受けたダメージの50%を溜め、次に当てた一撃に上乗せして使い切る', () => {
+  it('受けたダメージの80%を溜め、次に当てた一撃に上乗せして使い切る（DECISIONS 397）', () => {
     const b = new Battle(setup(['dragonblood']));
     const [me, foe] = b.tanks;
     const hp0 = me.hp;
     shoot(b, foe, me);
     const taken = hp0 - me.hp;
     expect(taken).toBeGreaterThan(0);
-    expect(me.wrath).toBeCloseTo(taken * 0.5, 0);
+    expect(me.wrath).toBeCloseTo(taken * 0.8, 0);
     const stored = Math.round(me.wrath!);
     const withWrath = leapInto(b, me, foe);
     expect(me.wrath).toBe(0);
@@ -46,11 +46,11 @@ describe('ガルドの逆鱗', () => {
     expect(withWrath - plain).toBe(stored);
     expect(b.eventLog.some((e) => e.type === 'status' && e.kind === 'wrath' && e.value === stored)).toBe(true);
   });
-  it('溜まりは最大HPの50%まで', () => {
+  it('溜まりは最大HPの80%まで', () => {
     const b = new Battle(setup(['dragonblood']));
     const [me, foe] = b.tanks;
     for (let i = 0; i < 30; i++) { me.hp = me.maxHp; shoot(b, foe, me); }
-    expect(me.wrath).toBeCloseTo(me.maxHp * 0.5, 5);
+    expect(me.wrath).toBeCloseTo(me.maxHp * 0.8, 5);
   });
   it('ほかのキャラは溜めない', () => {
     const b = new Battle(setup(['guardian']));
