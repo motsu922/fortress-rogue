@@ -27,19 +27,26 @@ if (GACHA.unlockAllHeroes && unlockAllHeroes(save) > 0) persist();
  */
 // 公開ページでは URL の ? が中のゲームまで届かないことがあるので、ビルド時の VITE_TRIAL でも指定できる（DECISIONS 368）
 const TRIAL_SRC = (typeof location !== 'undefined' ? new URLSearchParams(location.search).get('trial') : null) ?? (import.meta.env?.VITE_TRIAL as string | undefined) ?? '';
-const TRIAL = TRIAL_SRC.split(',').filter((id) => TANKS[id as TankId]?.shelved);
+// 召喚に戻ったキャラも試遊できる（DECISIONS 398）。持っていなければ仮に加え、保存はしない
+const TRIAL = TRIAL_SRC.split(',').filter((id) => { const d = TANKS[id as TankId]; return !!d && !d.monster && !d.retired; });
 /** 試遊の前の編成（保存はこちらを書く） */
 const TEAM_BEFORE_TRIAL = TRIAL.length ? save.team.map((s) => ({ ...s })) : null;
+/** 試遊のために仮に加えたキャラ（保存しない） */
+const TRIAL_ADDED = new Set<string>();
 // 試遊のキャラは編成の先頭から入れる（すぐ戦って確かめられるように）
 TRIAL.forEach((id, i) => {
-  const u = save.units.find((x) => x.tank === id) ?? addUnit(save, id as TankId);
+  let u = save.units.find((x) => x.tank === id);
+  if (!u) {
+    u = addUnit(save, id as TankId);
+    TRIAL_ADDED.add(u.uid);
+  }
   if (save.team[i]) save.team[i] = { ...save.team[i], tank: u.tank, unit: u.uid };
 });
 
 export function persist(): void {
   try {
     // 試遊で加えた練り直し中のキャラは保存しない（編成に入れていたら外す）
-    const units = save.units.filter((u) => !TANKS[u.tank]?.shelved);
+    const units = save.units.filter((u) => !TANKS[u.tank]?.shelved && !TRIAL_ADDED.has(u.uid));
     const json = JSON.stringify(units.length === save.units.length ? save : { ...save, units, team: TEAM_BEFORE_TRIAL ?? save.team });
     localStorage.setItem(KEY, json);
     notifyStored(KEY, json);
