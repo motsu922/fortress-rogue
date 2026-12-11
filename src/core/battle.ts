@@ -11,7 +11,7 @@ import type { DelayTable } from '../data/delays';
 import { DEFAULT_HIT } from '../data/hit';
 import type { HitTable } from '../data/hit';
 import { MONSTER_LINK_SCALE, linkFor, monsterLinkScaled } from '../data/links';
-import type { AwakenDef } from '../data/links';
+import type { AwakenDef, LinkDef } from '../data/links';
 import { SLOW, TURN, cooldownTurns, slowRate, speedOf } from '../data/turns';
 import { getStage, scaleStage } from '../data/stages';
 import { varyStage } from '../terrain/vary';
@@ -24,7 +24,7 @@ import { GEAR_CAP, GEAR_LOW_HP, HEAD_STREAK_MAX } from '../data/gear';
 import { evolvedWeapons } from '../data/evolutions';
 import type { TurretKind, WarheadDef, WeaponDef, WeaponId } from '../data/weapons';
 import type { Collision, GateView, HitboxView, PhysicsEnv, Projectile } from '../physics/projectile';
-import { GATE_METEOR } from '../physics/projectile';
+import { GATE_METEOR, applyLinkToProjectile } from '../physics/projectile';
 import { bodyBlocked, dropToGround, hoverMove, hoverStep, iceSlideStep, moveStep, settleStep, startJump } from '../physics/tankBody';
 import { HOOK, REALTIME } from '../data/realtime';
 import { ATB, ATB_RATE } from '../data/atb';
@@ -1637,6 +1637,7 @@ export class Battle {
       s.ox = g.muzzleX;
       s.oy = g.muzzleY;
     }
+    this.useAmmoMod(t, shots);
     this.projectiles.push(...shots);
     t.stats.shots++;
     t.lastShot = { angle: t.angle, power: t.power };
@@ -1746,6 +1747,7 @@ export class Battle {
       s.ox = g.muzzleX;
       s.oy = g.muzzleY;
     }
+    this.useAmmoMod(t, shots);
     this.projectiles.push(...shots);
     const p = shots[0];
     t.stats.shots++;
@@ -2264,6 +2266,7 @@ export class Battle {
           t.mark = { bonus: mk.bonus, sourceId: owner.id, team: owner.team, uses: this.defOf(owner).markUses ?? 1 };
           this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'mark', value: Math.round(mk.bonus * 100), x: t.x, y: t.y });
         }
+        if (wh.duel && owner.alive) this.startDuel(owner, t, wh.duel);
         if (wh.root) {
           t.rooted = true;
           this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'root', value: 1, x: t.x, y: t.y });
@@ -2749,6 +2752,14 @@ export class Battle {
         if (wh.buff.haste && t.id !== owner.id) this.hasteAlly(t, owner, wh.buff.haste * k);
       }
     }
+    // 弾の改造（テオ。DECISIONS 396）：近くの仲間（本人以外）の次の一発に効果を乗せる
+    if (wh.ammoMod) {
+      for (const t of this.tanks) {
+        if (!t.alive || t.team !== owner.team || t.id === owner.id || t.mob || !near(t, wh.ammoMod.radius * this.skillPower(owner, weaponId))) continue;
+        t.ammoMod = { parts: wh.ammoMod.parts.map((q) => ({ ...q })), sourceId: owner.id };
+        this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'ammoMod', value: wh.ammoMod.parts.length, x: t.x, y: t.y });
+      }
+    }
     if (wh.shield) {
       for (const t of this.tanks) {
         if (!t.alive || t.team !== owner.team || !near(t, wh.shield.radius)) continue;
@@ -3151,12 +3162,41 @@ export class Battle {
   }
 
   /** 受け手の状態による一撃の倍率：脆弱（氷結）・守りの羽・腐食の毒（毒を付けた側の陣営の攻撃だけ） */
+  /** 弾の改造（DECISIONS 396）：撃った弾に、もらった効果を乗せて使い切る */
+  private useAmmoMod(t: TankState, shots: Projectile[]): void {
+    const am = t.ammoMod;
+    if (!am || shots.length === 0) return;
+    t.ammoMod = undefined;
+    const [first, ...rest] = am.parts;
+    const link: LinkDef = { name: '弾の改造', kind: first.kind, value: first.value, ...(rest.length ? { also: rest } : {}) };
+    for (const s of shots) applyLinkToProjectile(s, link);
+    this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: am.sourceId, kind: 'ammoUsed', value: 0, x: t.x, y: t.y });
+  }
+  /** 決闘（DECISIONS 396）：撃った本人と当てた敵を組にする（前の相手との決闘は終わる） */
+  private startDuel(owner: TankState, foe: TankState, d: { mult: number; others: number; turns: number }): void {
+    this.endDuel(owner);
+    this.endDuel(foe);
+    owner.duel = { withId: foe.id, lead: true, turns: d.turns, mult: d.mult, others: d.others };
+    foe.duel = { withId: owner.id, lead: false, turns: d.turns, mult: d.mult, others: d.others };
+    this.emit({ type: 'status', tick: this.tick, unitId: foe.id, sourceId: owner.id, kind: 'duel', value: d.turns, x: foe.x, y: foe.y });
+  }
+  private endDuel(t: TankState): void {
+    const d = t.duel;
+    if (!d) return;
+    t.duel = undefined;
+    const o = this.tanks[d.withId];
+    if (o?.duel?.withId === t.id) o.duel = undefined;
+    this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'duelEnd', value: 0, x: t.x, y: t.y });
+  }
   incomingMult(owner: TankState, target: TankState): number {
     if (target.team === owner.team) return 1;
     let m = 1;
     if (target.vuln) m *= 1 + target.vuln;
     if (target.ward) m *= target.ward;
     if (this.fields.length && this.inSanctuary(target)) m *= 0.75;
+    // 決闘（DECISIONS 396）：本人から相手へ ×mult、決闘中の2人からそれ以外へは ×others
+    const d = owner.duel;
+    if (d && this.tanks[d.withId]?.alive) m *= d.withId === target.id ? (d.lead ? d.mult : 1) : d.others;
     const src = target.poison ? this.tanks[target.poison.sourceId] : undefined;
     const corrode = src ? this.defOf(src).corrode ?? 0 : 0;
     if (corrode > 0 && src!.team === owner.team) m *= 1 + corrode;
@@ -3373,6 +3413,7 @@ export class Battle {
 
   private destroy(t: TankState, cause: 'hp' | 'fall'): void {
     if (!t.alive) return;
+    if (t.duel) this.endDuel(t);
     // 不死（骸骨戦士）：1回だけ、HPで倒れても起き上がる（落下では起きない）
     const ro = this.defOf(t).reviveOnce;
     // 骸骨兵（群れ）：すぐには起きず、倒れたまま数ターンたってから起き上がる（DECISIONS 340）
@@ -3631,6 +3672,8 @@ export class Battle {
     }
     // 自分が付けた弱点の印は、自分の次の手番で消える
     for (const o of this.tanks) if (o.mark?.sourceId === t.id) o.mark = undefined;
+    // 決闘（DECISIONS 396）：仕掛けた本人の手番で数える
+    if (t.duel?.lead && --t.duel.turns <= 0) this.endDuel(t);
     this.moveInput = 0;
     this.actionFired = false;
     this.phase = 'aiming';

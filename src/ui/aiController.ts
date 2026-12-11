@@ -1,6 +1,7 @@
 import { planAiActionGen, simulateMove } from '../ai/ai';
 import type { AiPlan } from '../ai/ai';
 import { isSwordUnit, planSwordStep } from '../ai/swordAi';
+import { wantsFlap } from '../ai/traverse';
 import type { ShotCandidate } from '../ai/ai';
 import type { Battle } from '../core/battle';
 import { WEAPONS } from '../data/weapons';
@@ -234,6 +235,8 @@ export class AiController {
       this.timer = 0.25;
     }
     this.timer -= dt;
+    // 飛翔（DECISIONS 395）：跳んで越えきれない壁・奈落の上では空中でもう一度羽ばたく
+    if (!me.grounded && wantsFlap(b, me, me.moveDir ?? 0)) this.cmd({ type: 'jump', dir: me.moveDir, power: 100 });
     if (this.timer > 0 || !me.grounded) return;
     // 撃つと決めて考えている途中（数フレームに分けて考える。DECISIONS 322）
     if (this.planFor === 'sword') {

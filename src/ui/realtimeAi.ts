@@ -1,6 +1,7 @@
 import { ShotSearch } from '../ai/ai';
 import { hookOverWall } from '../ai/traverse';
 import { isSwordUnit, planSwordStep } from '../ai/swordAi';
+import { wantsFlap } from '../ai/traverse';
 import { isSwordMove, WEAPONS } from '../data/weapons';
 import type { Battle } from '../core/battle';
 import type { Difficulty } from '../core/types';
@@ -32,7 +33,7 @@ const HIDE_DIST = 520;
 function supportOnly(w: WeaponId): boolean {
   const d = WEAPONS[w];
   const wh = d.warhead;
-  return !!(wh.heal || wh.buff || wh.shield || wh.zone?.kind === 'heal' || (d.guard && !d.decoy));
+  return !!(wh.heal || wh.buff || wh.ammoMod || wh.shield || wh.zone?.kind === 'heal' || (d.guard && !d.decoy));
 }
 
 /** プレイヤーが仲間に出す指示（DECISIONS 216）。free＝いつもどおり */
@@ -118,6 +119,8 @@ export class RealtimeAi {
           b.apply({ type: 'move', dir: 0 }, t.id);
         }
       }
+      // 飛翔（DECISIONS 395）：跳んで越えきれない壁・奈落の上では空中でもう一度羽ばたく
+      if (!t.grounded && wantsFlap(b, t, t.moveDir ?? 0)) b.apply({ type: 'jump', dir: t.moveDir }, t.id);
       if (br.aim) this.aimStep(t.id, br);
     }
     // 射撃の探索（同時に1体ずつ、少しずつ）

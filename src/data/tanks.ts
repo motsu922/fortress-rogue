@@ -1516,13 +1516,35 @@ for (const id of RETIRED_OLD_ART) TANKS[id] = { ...TANKS[id], retired: true };
 // 2026-12-11（DECISIONS 391）：セラフィナ（飛翔）・リーフェ（蔓の矢）を作り直して戻した
 // 2026-12-10（DECISIONS 387）：作り直しが済んだ10体（フローラ・サクヤ・ミャオ・ガルド・フリージア・ノクト・ミアズマ・グレイヴ・ヴァルゼス・アストレア）を戻した
 export const SHELVED: TankId[] = [
-  'vulcan_titan', 'phantom_mirage',
   'dusk_mage', 'moon_witch', 'shadow_assassin',
   'hood_sword', 'moon_huntress', 'time_alchemist', 'gold_alchemist', 'magic_marksman',
   'cannon_princess', 'acrobat', 'saint',
   // 初期26体の R は8体（DECISIONS 360）
   'rookie_guard', 'apprentice_mage',
 ];
+/**
+ * テオ・ロッテの作り直し（DECISIONS 396）。ほかの錬金術師・銃士は2人の定義を土台にしている（limited / filler）ので、
+ * 土台は元のまま残し、本人だけをここで上書きする。
+ */
+TANKS.vulcan_titan = {
+  ...TANKS.vulcan_titan,
+  role: '支援・弾の改造',
+  description: '発明好きの錬金術師。改造薬を仲間に浴びせると、その仲間の次の一発が作り変わる。分裂の改造薬なら弾が3つに分かれ、追尾の改造薬なら敵へ曲がって飛ぶ。仲間の攻撃の「性質」を変える支援役。',
+  weapons: ['normal', 'mod_scatter', 'mod_homing'],
+  trait: { name: '弾の改造', text: '改造薬を浴びた仲間（自分以外）は、次に撃つ弾が作り変わる・分裂の改造薬は弾が3つに分かれる・追尾の改造薬は弾が敵へ曲がる' },
+  markOnHit: undefined,
+  signature: 'mod_scatter',
+  weaponNames: { normal: '薬瓶', mod_scatter: '分裂の改造薬', mod_homing: '追尾の改造薬' },
+};
+TANKS.phantom_mirage = {
+  ...TANKS.phantom_mirage,
+  role: '決闘',
+  description: '長銃の名手。決闘の一弾を当てた敵を決闘の相手に指名する。相手への銃撃は1.5倍。そのかわり、ロッテも相手も、それ以外へのダメージは半分になる。強い敵を1体引き受けて仲間を守る。',
+  weapons: ['bullet', 'duel_shot', 'rail'],
+  trait: { name: '決闘', text: '決闘の一弾を当てた敵と、自分の手番3回のあいだ決闘・相手への一撃 ×1.5・自分も相手もそれ以外へは ×0.5・銃弾は真っ直ぐ飛ぶ' },
+  signature: 'duel_shot',
+  weaponNames: { bullet: '銃撃', duel_shot: '決闘の一弾', rail: '狙撃' },
+};
 for (const id of SHELVED) TANKS[id] = { ...TANKS[id], shelved: true };
 for (const id of Object.keys(TANKS) as TankId[]) TANKS[id] = sized(TANKS[id]);
 

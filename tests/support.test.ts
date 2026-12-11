@@ -223,7 +223,8 @@ describe('status effects', () => {
 
 describe('錬金術師の連携（DECISIONS 119）', () => {
   it('薬瓶を当てた敵に弱点の印：仲間の次の一撃だけ 1.3 倍（錬金術師本人の攻撃には乗らない）', () => {
-    const b = new Battle(setup(['vulcan_titan', 'storm'], ['guardian']));
+    // テオは弾の改造に作り直した（DECISIONS 396）。印は土台を受け継ぐゴンザで確かめる
+    const b = new Battle(setup(['porter', 'storm'], ['guardian']));
     const [alc, archer, foe] = b.tanks;
     place(b, 2, 600);
     detonate(b, alc.id, 'normal', foe.x, foe.y - 10);

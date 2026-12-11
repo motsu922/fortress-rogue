@@ -52,7 +52,7 @@ describe('職業の個性', () => {
     // 400px 進んでも落ちるのはわずか
     const at = calm.find((p) => p.x >= 500)!;
     expect(Math.abs(at.y - 100)).toBeLessThan(12);
-    expect(TANKS.phantom_mirage.weapons).toEqual(['bullet', 'rail', 'flash_bomb']); // 真っ直ぐの銃撃・狙撃と、山なりの閃光弾（DECISIONS 133）
+    expect(TANKS.phantom_mirage.weapons).toEqual(['bullet', 'duel_shot', 'rail']); // 真っ直ぐの銃撃・決闘の一弾・狙撃（DECISIONS 396）
   });
 
   it('弓使い：拡散矢は大きな的に何本も当たる（多段ヒット）。歩ける距離が長い', () => {
@@ -62,7 +62,15 @@ describe('職業の個性', () => {
   });
 
   it('錬金術師：浮島生成の瓶は放物線の頂点で弾け、空中に足場ができる', () => {
-    const b = new Battle(setup([{ tankId: 'vulcan_titan', team: 0, controller: 'human', name: 'P' }, { tankId: 'orc_warrior', team: 1, controller: 'dummy', name: 'E' }]));
+    // 浮島生成を持つ人は今いない（テオは弾の改造に作り直し。DECISIONS 396）。仕組みだけ、一時的に持たせて確かめる
+    const keep = TANKS.vulcan_titan.weapons;
+    TANKS.vulcan_titan.weapons = ['normal', 'rally', 'island'];
+    let b: Battle;
+    try {
+      b = new Battle(setup([{ tankId: 'vulcan_titan', team: 0, controller: 'human', name: 'P' }, { tankId: 'orc_warrior', team: 1, controller: 'dummy', name: 'E' }]));
+    } finally {
+      TANKS.vulcan_titan.weapons = keep;
+    }
     for (let i = 0; i < 2000 && b.activeId !== 0; i++) {
       if (b.phase === 'aiming') b.apply({ type: 'endTurn' });
       b.step();

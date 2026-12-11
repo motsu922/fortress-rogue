@@ -312,8 +312,8 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
         }
       }
     }
-    // 壁（竜鱗の壁など）：自分と射手の間、自分のすぐ前に建つなら守りの価値（DECISIONS 259）
-    if (im.warhead.wall) {
+    // 壁（竜鱗の壁・蔓の壁など）：自分と射手の間、自分のすぐ前に建つなら守りの価値（DECISIONS 259・395）
+    if (im.warhead.wall || im.warhead.vineWall) {
       const shooters = tanks.filter((t) => t.alive && t.team !== shooter.team && !isMeleeDef(battle.defOf(t)));
       const tgt = shooters.length ? shooters.reduce((a, c) => (Math.abs(a.x - shooter.x) < Math.abs(c.x - shooter.x) ? a : c)) : null;
       if (tgt) {
@@ -443,6 +443,18 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
         support += v * 1.6;
       }
     }
+    // 弾の改造（テオ。DECISIONS 396）：近くの撃つ仲間（本人以外）の次の一発が強くなる
+    if (wh.ammoMod) {
+      for (const t of tanks) {
+        if (!t.alive || t.team !== shooter.team || t.id === shooter.id || t.mob || t.ammoMod || isMeleeDef(battle.defOf(t))) continue;
+        if (Math.hypot(t.x - im.x, t.y - 8 - im.y) <= wh.ammoMod.radius) support += 170 * battle.defOf(t).firepower;
+      }
+    }
+    // 決闘（ロッテ。DECISIONS 396）：直撃した敵（決闘していない）を相手にする。相手の他への攻撃が半分になる
+    if (wh.duel && im.kind === 'tank' && im.tankId !== undefined) {
+      const f = tanks[im.tankId];
+      if (f?.alive && f.team !== shooter.team && !f.duel && !f.mob) support += 90 + 110 * battle.defOf(f).firepower;
+    }
     if (!wh.heal && !wh.buff) continue;
     for (const t of tanks) {
       if (!t.alive || t.team !== shooter.team) continue;
@@ -528,7 +540,7 @@ function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile,
     if (battle.mustShoot && WEAPONS[weaponId].warhead.gate) continue;
     // 回復・強化弾は後ろの味方にも撃てるよう、両方向を探索する
     const wh = WEAPONS[weaponId].warhead;
-    const facings: (1 | -1)[] = wh.heal || wh.buff || wh.shield || wh.zone?.kind === 'heal' ? [1, -1] : [facing];
+    const facings: (1 | -1)[] = wh.heal || wh.buff || wh.ammoMod || wh.shield || wh.zone?.kind === 'heal' ? [1, -1] : [facing];
     // 真っ直ぐな弾は強さに関係なく全速で飛ぶ（DECISIONS 254）。強さを変えても同じ弾道なので 1つだけ調べる（DECISIONS 322）
     const pFrom = isStraightShot(battle.weaponFor(me, weaponId)) ? 100 : 25;
     for (const fc of facings)
@@ -911,7 +923,7 @@ export class ShotSearch {
       if (isSwordMove(WEAPONS[weaponId]) || WEAPONS[weaponId].instant || WEAPONS[weaponId].cast) continue;
       if (WEAPONS[weaponId].carry && !carryAlly(this.me, this.tanks)) continue;
       const wh = WEAPONS[weaponId].warhead;
-      const facings: (1 | -1)[] = wh.heal || wh.buff || wh.shield || wh.zone?.kind === 'heal' ? [1, -1] : [facing];
+      const facings: (1 | -1)[] = wh.heal || wh.buff || wh.ammoMod || wh.shield || wh.zone?.kind === 'heal' ? [1, -1] : [facing];
       const pFrom = isStraightShot(battle.weaponFor(shooter, weaponId)) ? 100 : 25; // 真っ直ぐな弾は強さで弾道が変わらない（DECISIONS 322）
       for (const fc of facings)
         for (let angle = (below ? -40 : (WEAPONS[weaponId].gravityScale ?? 1) < 0.5 ? -10 : 8) + jitter; angle <= 88; angle += aStep)

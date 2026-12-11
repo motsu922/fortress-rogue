@@ -1,4 +1,5 @@
 import type { DelayKey } from './delays';
+import type { LinkKind } from './links';
 
 export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double' | 'bulwark' | 'repair' | 'rally' | 'airstrike' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy'
   // キャラ固有のわざ（docs/CHARACTER_PLAN.md）
@@ -12,7 +13,7 @@ export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' |
   | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive'
   | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet'
   // 新しい仕組みのわざ（DECISIONS 134）
-  | 'wind_arrow' | 'vine_wall' | 'vine_bridge' | 'flame_wave' | 'dark_vortex' | 'swap_blade' | 'shadow_step' | 'counter_stance' | 'gold_shield' | 'fire_field' | 'sakura_field' | 'blizzard' | 'life_drain'
+  | 'wind_arrow' | 'vine_wall' | 'vine_bridge' | 'mod_scatter' | 'mod_homing' | 'duel_shot' | 'flame_wave' | 'dark_vortex' | 'swap_blade' | 'shadow_step' | 'counter_stance' | 'gold_shield' | 'fire_field' | 'sakura_field' | 'blizzard' | 'life_drain'
   // 押すだけで発動する、2ターン続く SSR の固有スキル（DECISIONS 161）
   | 'moon_night' | 'storm_cloud' | 'sanctuary'
   // アネモネ・ハルモニア（DECISIONS 195）
@@ -76,6 +77,10 @@ export interface WarheadDef {
   vineWall?: { w: number; h: number };
   /** 蔓の橋（リーフェ。DECISIONS 391）：矢が通った道の、着弾前 len px が厚さ thick の足場になる */
   vineBridge?: { len: number; thick: number };
+  /** 弾の改造（テオ。DECISIONS 396）：着弾点から radius 以内の仲間（本人以外）の、次に撃つ弾に連鎖の効果 parts を乗せる */
+  ammoMod?: { radius: number; parts: { kind: LinkKind; value: number }[] };
+  /** 決闘（ロッテ。DECISIONS 396）：当てた敵を決闘の相手にする。本人から相手へ ×mult、互いにそれ以外へは ×others。本人の手番 turns 回ぶん */
+  duel?: { mult: number; others: number; turns: number };
   /** 銃弾（狙撃・銃撃など）：頭（弱点）に当たると一撃で倒す（ボスには効かない） */
   executeOnWeak?: boolean;
   /** スロウ：当たった敵の行動ゲージの溜まりを遅くする。delay が強さ（slowOf で割合と長さに直す。DECISIONS 261） */
@@ -885,7 +890,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
 };
 
 /** 新しい仕組みのわざ（吹き飛ばし・引き寄せ・入れ替わり・影渡り・反撃・盾・残る場・吸命。DECISIONS 134） */
-type MechanicId = 'wind_arrow' | 'vine_wall' | 'vine_bridge' | 'flame_wave' | 'dark_vortex' | 'swap_blade' | 'shadow_step' | 'counter_stance' | 'gold_shield' | 'fire_field' | 'sakura_field' | 'blizzard' | 'life_drain' | 'moon_night' | 'storm_cloud' | 'sanctuary';
+type MechanicId = 'wind_arrow' | 'vine_wall' | 'vine_bridge' | 'mod_scatter' | 'mod_homing' | 'duel_shot' | 'flame_wave' | 'dark_vortex' | 'swap_blade' | 'shadow_step' | 'counter_stance' | 'gold_shield' | 'fire_field' | 'sakura_field' | 'blizzard' | 'life_drain' | 'moon_night' | 'storm_cloud' | 'sanctuary';
 /**
  * 場のわざの1回ぶんの強さ（DECISIONS 284）。場は誰の手番でも手番の始めに働く（3対3なら置いた本人の1手番のあいだに約6回）ので、
  * 1回ぶんは小さめ。
@@ -924,6 +929,31 @@ const MECHANICS: Record<MechanicId, WeaponDef> = {
     warhead: { damage: 110, blastRadius: 20, craterRadius: 0, craterShape: 'circle', rockPower: 0, vineBridge: { len: 170, thick: 6 } },
     cooldownTurns: 1,
     fx: { color: 0x9aec6a, trailColor: 0x5ab84a, explosionScale: 0.6, shake: 2 },
+  },
+  // 弾の改造（テオ。DECISIONS 396）：仲間の次の一発を作り変える薬瓶。敵には当たらない
+  mod_scatter: {
+    id: 'mod_scatter', name: '分裂の改造薬', short: 'SCATTER MOD',
+    description: '着弾点の近くの仲間の、次に撃つ弾を作り変える。弾が3つに分かれて飛ぶ。自分には効かない。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 500, mass: 1, gravityScale: 1, windFactor: 0.9,
+    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, ammoMod: { radius: 90, parts: [{ kind: 'scatter', value: 3 }] } },
+    fx: { color: 0xc080ff, trailColor: 0x9050e0, explosionScale: 0.5, shake: 0 },
+  },
+  mod_homing: {
+    id: 'mod_homing', name: '追尾の改造薬', short: 'HOMING MOD',
+    description: '着弾点の近くの仲間の、次に撃つ弾を作り変える。弾が近くの敵へ曲がって飛ぶ。自分には効かない。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 500, mass: 1, gravityScale: 1, windFactor: 0.9,
+    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, ammoMod: { radius: 90, parts: [{ kind: 'homing', value: 700 }] } },
+    cooldownTurns: 1,
+    fx: { color: 0x60e0ff, trailColor: 0x30a0e0, explosionScale: 0.5, shake: 0 },
+  },
+  // 決闘（ロッテ。DECISIONS 396）
+  duel_shot: {
+    id: 'duel_shot', name: '決闘の一弾', short: 'DUEL',
+    description: '当てた敵を決闘の相手にする（自分の手番3回のあいだ）。相手への銃撃は1.5倍。そのかわり、自分も相手も、それ以外へのダメージは半分になる。',
+    delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 1150, mass: 1, gravityScale: 0.06, windFactor: 0,
+    warhead: { damage: 200, blastRadius: 20, craterRadius: 10, craterShape: 'circle', rockPower: 0.3, duel: { mult: 1.5, others: 0.5, turns: 3 } },
+    cooldownTurns: 2,
+    fx: { color: 0xff6070, trailColor: 0xffffff, explosionScale: 0.6, shake: 4 },
   },
   flame_wave: {
     id: 'flame_wave', name: '紅蓮の薙ぎ払い', short: 'FLAME WAVE',

@@ -1,4 +1,5 @@
 import type { Battle } from '../core/battle';
+import type { TankState } from '../core/types';
 
 /**
  * 段差・壁を越える手助け（DECISIONS 221）。プレイヤーが歩くパッドを倒したまま、または AI が歩いているときに、
@@ -107,6 +108,19 @@ export function hookSpots(b: Battle, id: number): HookSpot[] {
   return out;
 }
 
+/**
+ * 飛翔（DECISIONS 391・395）：空中で羽ばたくべきか。跳んで落ち始めたとき、進む先が壁（越えきれていない）
+ * または真下に地面が無い（奈落を渡っている途中）なら羽ばたく。羽ばたける回数が残っているときだけ
+ */
+export function wantsFlap(b: Battle, t: TankState, dir: -1 | 0 | 1): boolean {
+  const fl = b.defOf(t).flight;
+  if (!fl || dir === 0 || t.grounded || t.hook || t.charging || t.vy <= 0 || (t.flaps ?? 0) >= fl.flaps) return false;
+  const fx = Math.round(t.x + dir * 12);
+  const y = Math.round(t.y);
+  if (b.terrain.isSolid(fx, y - 6) || b.terrain.isSolid(fx, y - 18)) return true;
+  return b.terrain.firstSolidBelow(Math.round(t.x), Math.max(0, y)) < 0;
+}
+
 /** 止まったと見なす時間（秒）。歩き出しや坂の引っかかりで跳ばないよう少し待つ */
 const STUCK_SEC = 0.18;
 
@@ -142,6 +156,11 @@ export class AutoTraverse {
     // 戦場の端へ向かって押しているだけなら何もしない
     if ((dir < 0 && t.x < 14) || (dir > 0 && t.x > b.terrain.width - 14)) return null;
     if (!t.grounded || t.hook) {
+      // 飛翔（DECISIONS 391・395）：跳んで落ち始めても前が壁・下が奈落なら、空中でもう一度羽ばたく
+      if (canJump && this.jumpX !== null && this.wait <= 0 && wantsFlap(b, t, dir) && b.apply({ type: 'jump', dir }, id)) {
+        this.wait = 0.2;
+        return 'jump';
+      }
       this.lastX = t.x;
       this.stuck = 0;
       return null;

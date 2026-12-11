@@ -81,6 +81,7 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     if (wh.damage > 0) out.push(`威力 ${Array(w.volley?.count ?? 1).fill(Math.round(wh.damage * fp * sp)).join(' ')}`);
     if (wh.blastRadius > 0) out.push(`範囲 ${wh.blastRadius}`);
     if (wh.heal) out.push(`回復 ${Math.round(wh.heal.amount * sp)}`);
+    if (wh.ammoMod) out.push(`次の一発を改造 範囲 ${Math.round(wh.ammoMod.radius * sp)}`);
     if (wh.buff) out.push(`攻撃 ×${(1 + (wh.buff.attack - 1) * sp).toFixed(2)} ${wh.buff.actions}回`);
     if (wh.poison) out.push(`毒 ${wh.poison.damage}×${wh.poison.turns}`);
     if (wh.chain) out.push(`連鎖 ${Math.round(wh.chain.damage * fp)}`);
