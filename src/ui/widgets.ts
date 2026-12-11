@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { wrapJP } from './wrapJP';
 import { haptic } from '../platform/haptics';
 import { audio } from '../audio/audio';
-import { linkIconKey, linkPartTag, linkParts } from '../data/links';
+import { awakenIconKey, awakenTag, linkIconKey, linkPartTag, linkParts } from '../data/links';
 import type { LinkDef } from '../data/links';
 
 export const FONT_JP = '"DotGothic16", "Hiragino Kaku Gothic ProN", "Meiryo", monospace';
@@ -662,7 +662,7 @@ export function zoomArea(scene: Phaser.Scene, parent: Phaser.GameObjects.Contain
 
 /**
  * 連鎖の効果アイコンを横に並べる（複合効果もすべて）。アイコンの下に短い数値（「+30%」など）。
- * 覚醒（SSR）がある連鎖は最後に「覚醒」の札。左上が (x, y)。DECISIONS 389
+ * 着弾の大技（SSR）も最後に同じ形で並べる。左上が (x, y)。DECISIONS 389・390
  */
 export function linkIconRow(scene: Phaser.Scene, x: number, y: number, lk: LinkDef, size = 40, opts: { tags?: boolean; gap?: number } = {}): Phaser.GameObjects.Container {
   const c = scene.add.container(x, y);
@@ -677,10 +677,12 @@ export function linkIconRow(scene: Phaser.Scene, x: number, y: number, lk: LinkD
     }
     cx += size + gap;
   }
+  // 着弾の大技（SSR）も、ほかの効果と同じく1つのアイコン＋札（DECISIONS 390）
   if (lk.awaken) {
-    const t = textJP(scene, cx + 2, size / 2, '覚醒', Math.max(11, Math.round(size * 0.34)), 0xffd36a).setOrigin(0, 0.5).setStroke('#2a1400', 4);
-    c.add(t);
-    cx += t.width + 4;
+    const key = awakenIconKey(lk.awaken.kind);
+    if (scene.textures.exists(key)) c.add(scene.add.image(cx + size / 2, size / 2, key).setDisplaySize(size, size));
+    if (opts.tags !== false) c.add(textJP(scene, cx + size / 2, size - 2, awakenTag(lk.awaken.kind), Math.max(10, Math.round(size * 0.32)), 0xffffff).setOrigin(0.5, 0.5).setStroke('#0c1612', Math.max(3, Math.round(size * 0.1))));
+    cx += size + gap;
   }
   c.setSize(Math.max(0, cx - gap), size);
   return c;

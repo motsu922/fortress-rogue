@@ -37,7 +37,39 @@ export interface AwakenDef {
   color: number;
 }
 
-/** 覚醒の説明 */
+/**
+ * 着弾の大技（もとの「覚醒」）も、ほかの効果と同じくアイコン＋短い札で見せる（別の名前・「覚醒」の言葉は出さない。DECISIONS 390）。
+ * アイコンは固有スキルの絵を借りる（skill_icons.png の icon_<id>）
+ */
+export const AWAKEN_ICON: Record<AwakenKind, string> = {
+  starfall: 'meteor', moonArrows: 'moon_triple', barrage: 'airstrike', abyssRift: 'abyss_call', goldPlatform: 'island',
+  stormBolts: 'storm_cloud', moonBolts: 'moon_thunder', seraphLight: 'holy', saintMiracle: 'sanctuary', execute: 'shadow_step',
+  crimsonSlash: 'crimson_slash', petalSleep: 'sleep_pollen', timeStop: 'time_sand', curseAll: 'hex_bullet', dragonBreath: 'flame_wave', encoreSong: 'encore',
+};
+export const awakenIconKey = (k: AwakenKind) => `icon_${AWAKEN_ICON[k]}`;
+/** 大技のアイコンに重ねる短い札 */
+export function awakenTag(k: AwakenKind): string {
+  switch (k) {
+    case 'starfall': return '星×5';
+    case 'moonArrows': return '矢×3';
+    case 'barrage': return '砲×3';
+    case 'abyssRift': return '裂け目';
+    case 'goldPlatform': return '足場';
+    case 'stormBolts': return '雷×4';
+    case 'moonBolts': return '月雷';
+    case 'seraphLight': return '大回復';
+    case 'saintMiracle': return '全回復';
+    case 'execute': return '処刑';
+    case 'crimsonSlash': return '斬撃';
+    case 'petalSleep': return '眠り';
+    case 'timeStop': return '停滞';
+    case 'curseAll': return '全呪い';
+    case 'dragonBreath': return '竜炎';
+    case 'encoreSong': return '歌';
+  }
+}
+
+/** 着弾の大技の説明 */
 export function awakenText(a: AwakenDef): string {
   switch (a.kind) {
     case 'starfall': return '着弾点のまわりの敵へ星が5つ降る';
@@ -91,11 +123,11 @@ export const LINK_STACK_POWER = 0.25;
 
 /**
  * 連鎖の段階（レアリティで決まる。DECISIONS 157）
- * R＝付与（効果が乗る）・SR＝変化（弾の見た目と動きも変わる）・SSR＝覚醒（その1発の間に戦場の環境も変わる）。
+ * R＝付与（効果が乗る）・SR＝変化（弾の見た目と動きも変わる）・SSR＝極（着弾の大技も乗る。もとは「覚醒」。星の覚醒と紛れるので改名。DECISIONS 390）。
  * 2ターン以上続く効果は連鎖にしない（狙わずに押すだけの固有スキルにする）。
  */
 export type LinkTier = 'R' | 'SR' | 'SSR';
-export const LINK_TIER_NAME: Record<LinkTier, string> = { R: '付与', SR: '変化', SSR: '覚醒' };
+export const LINK_TIER_NAME: Record<LinkTier, string> = { R: '付与', SR: '変化', SSR: '極' };
 export const LINK_TIER_COLOR: Record<LinkTier, number> = { R: 0x7ac8ff, SR: 0xd77bff, SSR: 0xffd84d };
 /** 通り抜けの判定を少し太く（弾が体の端をかすめても連鎖する） */
 export const LINK_PAD = 4;
@@ -260,9 +292,8 @@ function partNote(p: { kind: LinkKind; value: number }): string {
 /** 連鎖の説明のうち、アイコンで分からない部分だけ（補足と覚醒）。空なら説明なし。DECISIONS 389 */
 export function linkNoteText(l: LinkDef): string {
   const notes = linkParts(l).map(partNote).filter((s) => s);
-  const lines = notes.length ? [notes.join('・')] : [];
-  if (l.awaken) lines.push(`覚醒【${l.awaken.name}】着弾すると、${awakenText(l.awaken)}`);
-  return lines.join('\n');
+  if (l.awaken) notes.push(awakenText(l.awaken));
+  return notes.join('・');
 }
 
 export function linkShort(l: LinkDef): string {
@@ -286,14 +317,16 @@ export function linkShort(l: LinkDef): string {
       case 'pierce': return `貫通×${p.value}`;
     }
   };
-  return linkParts(l).map(one).join('＋');
+  const parts = linkParts(l).map(one);
+  if (l.awaken) parts.push(awakenTag(l.awaken.kind));
+  return parts.join('＋');
 }
 
 /** 連鎖の説明（複合効果は「＋」でつなぐ） */
 export function linkText(l: LinkDef): string {
   const t = linkParts(l).map((p) => partText(p)).join('＋');
-  // 覚醒（SSR）：着弾の瞬間に戦場が変わる
-  return l.awaken ? `${t}\n覚醒【${l.awaken.name}】着弾すると、${awakenText(l.awaken)}` : t;
+  // 着弾の大技（SSR）も、ほかの効果と同じく「＋」でつなぐ（DECISIONS 390）
+  return l.awaken ? `${t}＋${awakenText(l.awaken)}` : t;
 }
 
 function partText(l: { kind: LinkKind; value: number }): string {

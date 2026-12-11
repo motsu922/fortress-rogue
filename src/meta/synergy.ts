@@ -45,7 +45,7 @@ export function teamSynergy(team: TankId[]): { stars: number; score: number; pai
       const tier = (db.rarity ?? 'R') as LinkTier;
       const score = shooterFactor(da) * CHAIN_VALUE[tier];
       if (score <= 0) continue;
-      pairs.push({ shooter: a, ally: b, link: l, tier, score, text: `${LINK_TIER_NAME[tier]}「${l.name}」${linkShort(l)}${l.awaken ? `＋覚醒「${l.awaken.name}」` : ''}` });
+      pairs.push({ shooter: a, ally: b, link: l, tier, score, text: `${LINK_TIER_NAME[tier]}「${l.name}」${linkShort(l)}` });
     }
   pairs.sort((x, y) => y.score - x.score);
   // 1人の弾に乗るのは2人まで：撃つ人ごとに上位2つだけ数える

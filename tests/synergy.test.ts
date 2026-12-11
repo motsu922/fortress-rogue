@@ -15,6 +15,6 @@ describe('連鎖の相性（編成の表示）', () => {
     expect(strong.stars).toBeLessThanOrEqual(5);
     expect(weak.stars).toBeGreaterThanOrEqual(1);
     expect(strong.pairs[0].tier).toBe('SSR');
-    expect(strong.pairs[0].text).toContain('覚醒');
+    expect(strong.pairs[0].text).toContain('極');
   });
 });

@@ -7,7 +7,7 @@ import { portraitInBox, showPortraitFull } from './portrait';
 import { audio } from '../audio/audio';
 import { Rng } from '../core/rng';
 import { FEATURED, GACHA } from '../data/gacha';
-import { LINK_BY_ID, LINK_TIER_NAME, awakenText } from '../data/links';
+import { LINK_BY_ID, LINK_TIER_NAME, linkNoteText } from '../data/links';
 import { speedOf } from '../data/turns';
 import type { BannerId } from '../data/gacha';
 import { PILOTS } from '../data/pilots';
@@ -25,7 +25,7 @@ import { effectText, mainShort, gearLv } from '../meta/gear';
 import { GEAR_KEY, GEAR_MAIN } from '../data/gear';
 import { menuBg } from './menuBg';
 import { services } from './services';
-import { COLORS, NeonButton, drawCard, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn } from './widgets';
+import { COLORS, NeonButton, drawCard, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn, linkIconRow } from './widgets';
 import { atkValue } from './skillInfo';
 import { walletBar } from './currency';
 import { initialStars } from '../meta/collection';
@@ -264,12 +264,15 @@ export class GachaScene extends Phaser.Scene {
     const w = WEAPONS[sig];
     u.add(textJP(this, x0 + 14, sy + 60, `★ ${weaponLabel(t, sig, w.name)}`, 19, COLORS.yellow));
     u.add(textJP(this, x0 + 14, sy + 86, w.description, 14, COLORS.text, { wordWrap: { width: cw - 28, useAdvancedWrap: true } }).setMaxLines(2));
-    // 連鎖（SSR は覚醒）
+    // 連鎖
     const l = LINK_BY_ID[id];
     if (l) {
       const tier = l.awaken ? 'SSR' : l.look ? 'SR' : 'R';
-      u.add(textJP(this, x0 + 14, sy + 124, `連鎖・${LINK_TIER_NAME[tier]}【${l.awaken?.name ?? l.name}】`, 16, 0xc0a0ff));
-      u.add(textJP(this, x0 + 14, sy + 146, l.awaken ? `着弾すると、${awakenText(l.awaken)}` : l.name, 13, COLORS.dim, { wordWrap: { width: cw - 28, useAdvancedWrap: true } }).setMaxLines(2));
+      u.add(textJP(this, x0 + 14, sy + 124, `連鎖・${LINK_TIER_NAME[tier]}【${l.name}】`, 16, 0xc0a0ff));
+      // 効果はアイコンで並べ、アイコンで分からない所だけ文で（DECISIONS 389・390）
+      const row = linkIconRow(this, x0 + 14, sy + 146, l, 30);
+      u.add(row);
+      u.add(textJP(this, x0 + 14 + row.width + 8, sy + 146, linkNoteText(l), 12, COLORS.dim, { wordWrap: { width: Math.max(60, cw - 36 - row.width), useAdvancedWrap: true } }).setMaxLines(3));
     }
     u.add(textJP(this, x0 + cw - 14, sy + 64, '詳しく ▶', 14, COLORS.dim).setOrigin(1, 0));
     // 札の下半分を押すと詳細（立ち絵は全画面）

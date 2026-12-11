@@ -28,8 +28,8 @@ function lineUp(allies: TankId[]) {
 }
 
 describe('連鎖の段階と重ねがけ（DECISIONS 157）', () => {
-  it('段階の名前は R＝付与・SR＝変化・SSR＝覚醒', () => {
-    expect(LINK_TIER_NAME).toEqual({ R: '付与', SR: '変化', SSR: '覚醒' });
+  it('段階の名前は R＝付与・SR＝変化・SSR＝極（星の覚醒と紛れないよう改名。DECISIONS 390）', () => {
+    expect(LINK_TIER_NAME).toEqual({ R: '付与', SR: '変化', SSR: '極' });
   });
 
   it('1発で2人の連鎖が乗ると、さらに威力 +25%（重ねがけ）', async () => {

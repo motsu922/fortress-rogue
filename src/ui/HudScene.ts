@@ -2373,7 +2373,7 @@ export class HudScene extends Phaser.Scene {
     // 文字：段階・連鎖の名前・ひとこと・重ねがけ
     const tx = 80 + pw + 36;
     const lk = linkFor(def.id, def.base);
-    const lab = textJP(this, tx, -bandH / 2 + 14, `${e.label ?? (e.awaken ? '覚醒！' : '連鎖・' + LINK_TIER_NAME[tier])}　${def.epithet ? def.epithet + ' ' : ''}${def.name}`, big ? 22 : 18, col).setStroke('#0c0812', 4);
+    const lab = textJP(this, tx, -bandH / 2 + 14, `${e.label ?? '連鎖・' + LINK_TIER_NAME[tier]}　${def.epithet ? def.epithet + ' ' : ''}${def.name}`, big ? 22 : 18, col).setStroke('#0c0812', 4);
     const name = textJP(this, tx, -bandH / 2 + (big ? 42 : 36), e.name, big ? 44 : tier === 'SR' ? 36 : 30, 0xffffff).setStroke('#0c0812', 7);
     band.add([lab, name]);
     if (e.desc || lk) {

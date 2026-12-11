@@ -371,7 +371,7 @@ export class SelectScene extends Phaser.Scene {
       c.add(textJP(this, x + 540, yy + 15, p.text, 16, COLORS.text, { wordWrap: { width: 570, useAdvancedWrap: true } }));
     });
     if (!pairs.length) c.add(textJP(this, x + 40, y + 140, 'この編成では連鎖がほとんど起きません（撃つわざを持つ仲間を入れましょう）', 20, COLORS.dim));
-    else c.add(textJP(this, x + 40, y + 520, 'コツ：撃つ人を後ろに、SR・SSR の仲間をその前に並べると、変化（弾が変わる）や覚醒（着弾で戦場が変わる）が起きやすくなります。', 17, COLORS.green, { wordWrap: { width: 1080, useAdvancedWrap: true } }));
+    else c.add(textJP(this, x + 40, y + 520, 'コツ：撃つ人を後ろに、SR・SSR の仲間をその前に並べると、弾の見た目や動きが変わったり、着弾で大技が起きたりします。', 17, COLORS.green, { wordWrap: { width: 1080, useAdvancedWrap: true } }));
   }
 
   private wallet?: Phaser.GameObjects.Container;
