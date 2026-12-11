@@ -37,6 +37,8 @@ SHEETS: dict[str, list[str]] = {
     'art/source/icons/icons_sheet13.png': ['puppet_thread', 'star_gate'],
     # 連鎖の効果（docs/ART_PROMPTS_LINK.md の3）
     'art/source/icons/link_icons_sheet.png': ['link_power', 'link_blast', 'link_poison', 'link_snare', 'link_vuln', 'link_knockback', 'link_drain', 'link_fire', 'link_frost', 'link_chain', 'link_heal', 'link_pull'],
+    # 弾を変える連鎖の効果（docs/ART_PROMPTS_LINK.md の4。DECISIONS 389 の仮の絵を差し替え）
+    'art/source/icons/link_icons_sheet2.png': ['link_size', 'link_homing', 'link_scatter', 'link_pierce'],
 }
 
 

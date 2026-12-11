@@ -90,7 +90,7 @@ A sheet of 12 separate icons in a grid of 4 columns and 3 rows, each about 400x4
 ## 4. 追加の連鎖の効果アイコン（4個・4列×1段）→ `link_icons_sheet2.png`
 
 弾そのものを変える連鎖（DECISIONS 141）のアイコンです。3と同じ見た目にそろえます。
-**2026-12-11 時点では、ほかのアイコンを組み合わせた仮の絵で出しています（DECISIONS 389）。届いたら差し替えます。****3で作った `link_icons_sheet.png` を添付**してください。
+**2026-12-11 に届いて差し替え済み（`art/source/icons/link_icons_sheet2.png`。DECISIONS 392）。****3で作った `link_icons_sheet.png` を添付**してください。
 
 ```
 Game UI icon sheet, exactly the same style as the attached reference icon sheet: each icon inside an identical ornate gold octagonal frame with small diamond studs, the same glowing emerald green background inside the frame with a faint pair of interlocking chain links watermark behind the subject, rich painterly fantasy rendering with bold shapes and strong highlights.
