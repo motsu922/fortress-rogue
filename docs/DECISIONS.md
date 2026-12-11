@@ -2374,3 +2374,9 @@
 - ユーザー「アイコンを生成して下さい」。DECISIONS 391 で近い絵（影縫いの矢・疾風の矢）を借りていた2つを、ElevenLabs（gpt-image-2.5-sunburst）で生成した。
 - 4案のうち、蔓の壁は「地面に刺さった矢から蔓が柱になって伸びる」、蔓の橋は「崖の間に蔓の橋がかかり、矢が飛んでいく」がいちばん読み取りやすかったので、2案から1つずつ取って `art/source/icons/icons_sheet14.png` にまとめた。
 - `convert_icons.py` で切り出し、`pack_skill_icons.py` でまとめ直した（106個）。`ICON_IDS` に足し、借りていた絵の対応（ICON_ALIAS）を外した。
+
+## 394. 蔓の壁・蔓の橋のアイコンを描き直した絵に差し替える
+
+- ユーザー「アイコン浮いてるので変えたいです」。DECISIONS 393 の絵は中が細かい風景で、枠も細く、ほかのアイコンから浮いていた。
+- `docs/ART_PROMPTS_REMAKE_ICONS.md` の「3枚目」のプロンプト（光る単色の背景に大きな題材1つ、ほかと同じ太い金の八角枠）で、ユーザーが描き直した絵を `art/source/icons/icons_sheet14.png` に上書きした。
+- `convert_icons.py icons_sheet14` で切り出し、`pack_skill_icons.py` でまとめ直した（106個）。60px で聖光・氷弾・掘削弾と並べて、枠と明るさが揃っていることを確かめた。
