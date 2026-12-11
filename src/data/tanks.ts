@@ -1531,7 +1531,7 @@ TANKS.vulcan_titan = {
   role: '支援・弾の改造',
   description: '発明好きの錬金術師。改造薬を仲間に浴びせると、その仲間の次の一発が作り変わる。分裂の改造薬なら弾が3つに分かれ、追尾の改造薬なら敵へ曲がって飛ぶ。仲間の攻撃の「性質」を変える支援役。',
   weapons: ['normal', 'mod_scatter', 'mod_homing'],
-  trait: { name: '弾の改造', text: '改造薬を浴びた仲間（自分以外）は、次に撃つ弾が作り変わる・分裂の改造薬は弾が3つに分かれる・追尾の改造薬は弾が敵へ曲がる' },
+  trait: { name: '弾の改造', text: '改造薬を浴びた仲間（自分以外）は、次に撃つ弾が作り変わる・分裂の改造薬は弾が3つに分かれる・追尾の改造薬は弾が敵へ曲がる・どちらも威力 ×1.25' },
   markOnHit: undefined,
   signature: 'mod_scatter',
   weaponNames: { normal: '薬瓶', mod_scatter: '分裂の改造薬', mod_homing: '追尾の改造薬' },
@@ -1539,9 +1539,9 @@ TANKS.vulcan_titan = {
 TANKS.phantom_mirage = {
   ...TANKS.phantom_mirage,
   role: '決闘',
-  description: '長銃の名手。決闘の一弾を当てた敵を決闘の相手に指名する。相手への銃撃は1.5倍。そのかわり、ロッテも相手も、それ以外へのダメージは半分になる。強い敵を1体引き受けて仲間を守る。',
+  description: '長銃の名手。決闘の一弾を当てた敵を決闘の相手に指名する。相手への銃撃は1.5倍。相手は、ロッテ以外へのダメージが半分になる。強い敵を1体引き受けて仲間を守る。',
   weapons: ['bullet', 'duel_shot', 'rail'],
-  trait: { name: '決闘', text: '決闘の一弾を当てた敵と、自分の手番3回のあいだ決闘・相手への一撃 ×1.5・自分も相手もそれ以外へは ×0.5・銃弾は真っ直ぐ飛ぶ' },
+  trait: { name: '決闘', text: '決闘の一弾を当てた敵と、自分の手番3回のあいだ決闘・相手への一撃 ×1.5・相手からロッテ以外へは ×0.5・銃弾は真っ直ぐ飛ぶ' },
   signature: 'duel_shot',
   weaponNames: { bullet: '銃撃', duel_shot: '決闘の一弾', rail: '狙撃' },
 };

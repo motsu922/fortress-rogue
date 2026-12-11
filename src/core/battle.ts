@@ -3214,9 +3214,9 @@ export class Battle {
     if (target.vuln) m *= 1 + target.vuln;
     if (target.ward) m *= target.ward;
     if (this.fields.length && this.inSanctuary(target)) m *= 0.75;
-    // 決闘（DECISIONS 396）：本人から相手へ ×mult、決闘中の2人からそれ以外へは ×others
+    // 決闘（DECISIONS 396）：本人から相手へ ×mult、相手からそれ以外へは ×others（本人の他への攻撃は等倍）
     const d = owner.duel;
-    if (d && this.tanks[d.withId]?.alive) m *= d.withId === target.id ? (d.lead ? d.mult : 1) : d.others;
+    if (d && this.tanks[d.withId]?.alive) m *= d.withId === target.id ? (d.lead ? d.mult : 1) : d.lead ? 1 : d.others;
     const src = target.poison ? this.tanks[target.poison.sourceId] : undefined;
     const corrode = src ? this.defOf(src).corrode ?? 0 : 0;
     if (corrode > 0 && src!.team === owner.team) m *= 1 + corrode;
