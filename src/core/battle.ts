@@ -233,6 +233,9 @@ function amplifiedLink(l: NonNullable<ReturnType<typeof linkFor>>, amp: number) 
 /** 特攻が当たったあと後ろへ下がる速さ（px/秒）。DECISIONS 245 */
 export const CHARGE_RECOIL = 70;
 
+/** 弾の改造の貢献度の取り分（改造した弾の一撃を ×1.5 と見る。DECISIONS 396） */
+const MOD_CREDIT = 1.5;
+
 export class Battle {
   readonly setup: BattleSetup;
   readonly stage: StageDef;
@@ -1865,8 +1868,15 @@ export class Battle {
       }
       for (const b of res.bounces) this.emit({ type: 'bounce', tick: this.tick, projId: b.projectile.id, x: b.x, y: b.y, weaponId: b.projectile.weaponId });
       for (const lk of res.links) this.emitLink(lk.projectile, lk.x, lk.y, lk.tankId);
-      for (const ps of res.passes) this.resolvePass(ps.projectile, ps.x, ps.y, ps.tankId);
-      for (const im of res.impacts) this.resolveImpact(im.projectile, im.collision);
+      for (const ps of res.passes) {
+        this.curModBy = ps.projectile.modBy;
+        this.resolvePass(ps.projectile, ps.x, ps.y, ps.tankId);
+      }
+      for (const im of res.impacts) {
+        this.curModBy = im.projectile.modBy;
+        this.resolveImpact(im.projectile, im.collision);
+      }
+      this.curModBy = undefined;
       if (this.projectiles.length === 0 && this.gateResume && this.active?.alive && (this.phase as string) !== 'over') {
         // 星門の1つ目が開いた：同じ手番のうちに次の弾を撃てる（その弾の着いた所に2つ目が開く）
         this.gateResume = false;
@@ -2028,8 +2038,15 @@ export class Battle {
       }
       for (const b of res.bounces) this.emit({ type: 'bounce', tick: this.tick, projId: b.projectile.id, x: b.x, y: b.y, weaponId: b.projectile.weaponId });
       for (const lk of res.links) this.emitLink(lk.projectile, lk.x, lk.y, lk.tankId);
-      for (const ps of res.passes) this.resolvePass(ps.projectile, ps.x, ps.y, ps.tankId);
-      for (const im of res.impacts) this.resolveImpact(im.projectile, im.collision);
+      for (const ps of res.passes) {
+        this.curModBy = ps.projectile.modBy;
+        this.resolvePass(ps.projectile, ps.x, ps.y, ps.tankId);
+      }
+      for (const im of res.impacts) {
+        this.curModBy = im.projectile.modBy;
+        this.resolveImpact(im.projectile, im.collision);
+      }
+      this.curModBy = undefined;
     }
     // 風
     if (this.zones.length) this.driftMiasma(MIASMA.driftPerSec * dt);
@@ -3169,7 +3186,10 @@ export class Battle {
     t.ammoMod = undefined;
     const [first, ...rest] = am.parts;
     const link: LinkDef = { name: '弾の改造', kind: first.kind, value: first.value, ...(rest.length ? { also: rest } : {}) };
-    for (const s of shots) applyLinkToProjectile(s, link);
+    for (const s of shots) {
+      applyLinkToProjectile(s, link);
+      s.modBy = am.sourceId;
+    }
     this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: am.sourceId, kind: 'ammoUsed', value: 0, x: t.x, y: t.y });
   }
   /** 決闘（DECISIONS 396）：撃った本人と当てた敵を組にする（前の相手との決闘は終わる） */
@@ -3204,6 +3224,8 @@ export class Battle {
   }
 
   /** 貢献度：この一撃に掛かった、ほかの人の倍率を掛かった順に記録する（DECISIONS 361） */
+  /** いま解決している弾を改造した人（貢献度の取り分用。DECISIONS 396） */
+  private curModBy: number | undefined;
   private noteFactors(owner: TankState, target: TankState): void {
     if (target.team === owner.team) return;
     const c = this.contrib;
@@ -3221,6 +3243,11 @@ export class Battle {
     if (sanc) f.push({ id: sanc.ownerId, m: 0.75 });
     const aura = this.guardAuraOf(target);
     if (aura) f.push({ id: aura.id, m: this.defOf(aura).auraGuard!.mult });
+    // 弾の改造（DECISIONS 396）：改造した弾の一撃は、改造した人に 1/3 の取り分（×1.5 と見る）
+    if (this.curModBy !== undefined && this.tanks[this.curModBy]?.team === owner.team && this.curModBy !== owner.id) f.push({ id: this.curModBy, m: MOD_CREDIT });
+    // 決闘（DECISIONS 396）：決闘の相手がほかの人へ撃った一撃が半分になった分は、仕掛けた本人が防いだ
+    const du = owner.duel;
+    if (du && !du.lead && du.withId !== target.id && this.tanks[du.withId]?.alive) f.push({ id: du.withId, m: du.others });
     const gf = this.guardingFactor(target);
     if (gf < 1) f.push({ id: target.id, m: gf });
     c.noteFactors(target.id, f);

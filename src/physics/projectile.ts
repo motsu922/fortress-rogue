@@ -108,6 +108,8 @@ export interface Projectile {
   linkHoming?: { range: number; turnDeg: number };
   linkPierce?: number;
   scatterPending?: number;
+  /** 弾の改造（DECISIONS 396）：改造した人（貢献度の取り分用） */
+  modBy?: number;
   /** 獲物の印（ノクト）：この敵へ地形を抜けて曲がって届く矢（DECISIONS 371） */
   prey?: number;
   /** 星門（アストレア。DECISIONS 380）：いま出てきた門（"組の番号:a|b"）。その門から離れるまで入り直さない */
