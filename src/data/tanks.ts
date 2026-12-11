@@ -1539,12 +1539,12 @@ TANKS.vulcan_titan = {
 };
 TANKS.phantom_mirage = {
   ...TANKS.phantom_mirage,
-  firepower: 1.7,
+  firepower: 2.0,
   maxHp: 1250,
   role: '決闘',
-  description: '長銃の名手。決闘の一弾を当てた敵を決闘の相手に指名する。相手への銃撃は2倍。相手は、ロッテ以外へのダメージが半分になる。強い敵を1体引き受けて仲間を守る。',
+  description: '長銃の名手。決闘の一弾を当てた敵を決闘の相手に指名する。相手への銃撃は2倍。相手は、ロッテ以外へのダメージが 0.35倍になる。強い敵を1体引き受けて仲間を守る。',
   weapons: ['bullet', 'duel_shot', 'rail'],
-  trait: { name: '決闘', text: '決闘の一弾を当てた敵と、自分の手番3回のあいだ決闘・相手への一撃 ×2・相手からロッテ以外へは ×0.5・銃弾は真っ直ぐ飛ぶ' },
+  trait: { name: '決闘', text: '決闘の一弾を当てた敵と、自分の手番3回のあいだ決闘・相手への一撃 ×2・相手からロッテ以外へは ×0.35・銃弾は真っ直ぐ飛ぶ' },
   signature: 'duel_shot',
   weaponNames: { bullet: '銃撃', duel_shot: '決闘の一弾', rail: '狙撃' },
 };

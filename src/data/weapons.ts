@@ -949,9 +949,9 @@ const MECHANICS: Record<MechanicId, WeaponDef> = {
   // 決闘（ロッテ。DECISIONS 396）
   duel_shot: {
     id: 'duel_shot', name: '決闘の一弾', short: 'DUEL',
-    description: '当てた敵を決闘の相手にする（自分の手番3回のあいだ）。相手への銃撃は2倍。相手は、ロッテ以外へのダメージが半分になる。',
+    description: '当てた敵を決闘の相手にする（自分の手番3回のあいだ）。相手への銃撃は2倍。相手は、ロッテ以外へのダメージが 0.35倍になる。',
     delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 1150, mass: 1, gravityScale: 0.06, windFactor: 0,
-    warhead: { damage: 200, blastRadius: 20, craterRadius: 10, craterShape: 'circle', rockPower: 0.3, duel: { mult: 2, others: 0.5, turns: 3 } },
+    warhead: { damage: 200, blastRadius: 20, craterRadius: 10, craterShape: 'circle', rockPower: 0.3, duel: { mult: 2, others: 0.35, turns: 3 } },
     cooldownTurns: 1,
     fx: { color: 0xff6070, trailColor: 0xffffff, explosionScale: 0.6, shake: 4 },
   },
