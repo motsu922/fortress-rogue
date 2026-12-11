@@ -11,7 +11,7 @@ import type { BattleMode, Difficulty } from '../core/types';
 import { GEAR_SLOTS, GEAR_SLOT_LABEL, PILOTS, PILOT_LIST } from '../data/pilots';
 import type { GearSlot } from '../data/pilots';
 import { EASY_STAGES, NORMAL_STAGES, STAGES } from '../data/stages';
-import { linkFor, linkIconKey, linkText } from '../data/links';
+import { linkFor, linkText } from '../data/links';
 import { cooldownTurns, speedOf } from '../data/turns';
 import { TANKS, TANK_LIST, weaponLabel } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
@@ -39,7 +39,7 @@ import { gearIcon, optIcon, uiGearIcon, UI_GEAR, UI_GEAR_SHEET_KEY } from './gea
 import { teamSynergy } from '../meta/synergy';
 import { hasPortrait } from '../data/portraits';
 import { portraitInBox, showPortraitFull } from './portrait';
-import { COLORS, NeonButton, drawBar, drawCard, drawFrame, drawRibbon, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn, zoomArea } from './widgets';
+import { COLORS, NeonButton, drawBar, drawCard, drawFrame, drawRibbon, headerBar, linkIconRow, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn, zoomArea } from './widgets';
 import { walletBar } from './currency';
 import { Guide, guideCard } from './guide';
 import { TUT_MAGE, tutBegin, tutDue, tutFinish, tutGiftText } from '../meta/tutorial';
@@ -692,10 +692,11 @@ export class SelectScene extends Phaser.Scene {
     // 連鎖：味方の弾がこのキャラを通り抜けると乗る効果
     const lk = linkFor(tank.id, tank.base);
     if (lk) {
-      const ik = linkIconKey(lk.kind);
-      if (this.textures.exists(ik)) c.add(this.add.image(rx + 12, y + 403, ik).setDisplaySize(26, 26));
-      c.add(textJP(this, rx + (this.textures.exists(ik) ? 30 : 0), y + 392, `連鎖【${lk.name}】`, 17, 0x7affc8));
-      c.add(textJP(this, rx, y + 416, rtText(linkText(lk), isRealtimeMode()), 14, COLORS.dim, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 2 }));
+      // 効果ごとのアイコンと数値（複合効果もすべて。DECISIONS 389）
+      const row = linkIconRow(this, rx, y + 380, lk, 34);
+      c.add(row);
+      c.add(textJP(this, rx + row.width + 8, y + 388, `連鎖【${lk.name}】`, 17, 0x7affc8));
+      c.add(textJP(this, rx, y + 418, rtText(linkText(lk), isRealtimeMode()), 14, COLORS.dim, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 2 }));
     }
     zoomArea(this, c, rx - 6, y + 96, 312, 370, () => ({
       title: `${tank.name}の特性とわざ`,

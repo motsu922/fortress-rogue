@@ -30,7 +30,7 @@ import { ORDER_LABEL } from './realtimeAi';
 import { boundsOf, findNamed } from './guide';
 import { tutFinish, tutState } from '../meta/tutorial';
 import type { AllyOrder } from './realtimeAi';
-import { COLORS, GOLD, NeonButton, css, diamond, drawBar, drawFrame, drawPill, drawRibbon, gradientRect, openModal, panel, textJP, textPX } from './widgets';
+import { COLORS, GOLD, NeonButton, css, diamond, drawBar, drawFrame, drawPill, drawRibbon, gradientRect, linkIconRow, openModal, panel, textJP, textPX } from './widgets';
 
 const PANEL_Y = 590;
 /** セミリアルタイムの POWER バーの枠（下の操作盤の左。絵の枠：public/ui/power_frame.webp） */
@@ -1099,12 +1099,14 @@ export class HudScene extends Phaser.Scene {
     const hp = textJP(this, x + w, y + (big ? 4 : Math.max(0, h / 2 - 9)), '', big ? 14 : 13, COLORS.text).setOrigin(1, 0).setStroke('#1a0e06', 3);
     this.cards.push({ name, hp, icon, x, y, w, h, tank: t });
     // 味方の札：名前の後ろに鎖の印（押すとその味方の連鎖の説明）
-    if (t.team === PLAYER_TEAM && linkFor(def.id, def.base) && this.textures.exists('link_mark')) {
-      const sz = big ? 20 : 15;
+    const clk = linkFor(def.id, def.base);
+    const markKey = clk && this.textures.exists(linkIconKey(clk.kind)) ? linkIconKey(clk.kind) : 'link_mark';
+    if (t.team === PLAYER_TEAM && clk && this.textures.exists(markKey)) {
+      const sz = big ? 22 : 16;
       const lx = name.x + name.width + 4 + sz / 2;
       const ly = name.y + name.height / 2;
       this.add
-        .image(lx, ly, 'link_mark')
+        .image(lx, ly, markKey)
         .setDisplaySize(sz, sz)
         .setDepth(6)
         .setInteractive({ useHandCursor: true })
@@ -1182,10 +1184,10 @@ export class HudScene extends Phaser.Scene {
     g.lineStyle(2, 0x7affc8, 0.9);
     g.strokeRoundedRect(x, y, w, h, 12);
     c.add(g);
-    const ik = linkIconKey(lk.kind);
-    const icon = this.textures.exists(ik) ? ik : this.textures.exists('link_mark') ? 'link_mark' : null;
-    if (icon) c.add(this.add.image(x + 46, y + h / 2, icon).setDisplaySize(60, 60));
-    const tx = x + (icon ? 86 : 20);
+    // 効果ごとのアイコンと数値（DECISIONS 389）
+    const row = linkIconRow(this, x + 14, y + 16, lk, 56, { gap: 6 });
+    c.add(row);
+    const tx = x + 14 + row.width + 14;
     c.add(textJP(this, tx, y + 10, `${TANKS[t.defId].name}の連鎖【${lk.name}】`, 19, 0x7affc8).setStroke('#0c1612', 3));
     c.add(textJP(this, tx, y + 38, rtText(linkText(lk), this.bs.realtime), 15, COLORS.text, { wordWrap: { width: w - (tx - x) - 16, useAdvancedWrap: true }, lineSpacing: 2 }));
     c.add(textJP(this, x + w - 12, y + h - 22, `このキャラを通り抜けた味方の弾に乗る　${linkShort(lk)}`, 12, COLORS.dim).setOrigin(1, 0));
@@ -2373,7 +2375,15 @@ export class HudScene extends Phaser.Scene {
     const name = textJP(this, tx, -bandH / 2 + (big ? 42 : 36), e.name, big ? 44 : tier === 'SR' ? 36 : 30, 0xffffff).setStroke('#0c0812', 7);
     band.add([lab, name]);
     if (e.desc || lk) {
-      const dt = textJP(this, tx, name.y + name.height + 2, rtText(e.desc ?? linkShort(lk!), this.bs.realtime), big ? 20 : 17, COLORS.text).setStroke('#0c0812', 4);
+      // 連鎖の帯：効果のアイコンと数値をひとことの前に（DECISIONS 389）
+      let dx = tx;
+      if (lk && !e.desc) {
+        const isz = big ? 34 : 28;
+        const row = linkIconRow(this, tx, name.y + name.height + 2, lk, isz, { tags: false });
+        band.add(row);
+        dx = tx + row.width + 8;
+      }
+      const dt = textJP(this, dx, name.y + name.height + 2, rtText(e.desc ?? linkShort(lk!), this.bs.realtime), big ? 20 : 17, COLORS.text).setStroke('#0c0812', 4);
       if (dt.width > 1220 - tx) dt.setScale((1220 - tx) / dt.width);
       band.add(dt);
     }

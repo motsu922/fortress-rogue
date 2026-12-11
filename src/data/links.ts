@@ -8,8 +8,8 @@ import { slowRate } from './turns';
 
 export const LINK_KINDS = ['power', 'blast', 'poison', 'snare', 'vuln', 'knockback', 'drain', 'fire', 'frost', 'chain', 'heal', 'pull', 'size', 'homing', 'scatter', 'pierce'] as const;
 export type LinkKind = (typeof LINK_KINDS)[number];
-/** アイコンの絵が届いている効果（届いたらここに足す。無い効果はキャラ詳細で文字だけ） */
-export const LINK_ICON_KINDS: readonly LinkKind[] = ['power', 'blast', 'poison', 'snare', 'vuln', 'knockback', 'drain', 'fire', 'frost', 'chain', 'heal', 'pull'];
+/** アイコンのある効果（2026-12-11：全種類。size・homing・scatter・pierce は仮の絵。DECISIONS 389） */
+export const LINK_ICON_KINDS: readonly LinkKind[] = LINK_KINDS;
 /** 効果ごとのアイコンのテクスチャキー（art/icons_cut/icon_link_{kind}.png。skill_icons.png にまとめてある） */
 export const linkIconKey = (k: LinkKind) => `icon_link_${k}`;
 
@@ -217,6 +217,28 @@ export function linkFor(id: string, base?: string): LinkDef | undefined {
 
 /** 連鎖の説明（キャラ詳細などに出す） */
 /** 連鎖のひとこと（戦闘中に頭の上へ出す短い説明。複合効果は「＋」でつなぐ） */
+/** アイコンに重ねる短い数値（例「+30%」「毒60」「×3」）。DECISIONS 389 */
+export function linkPartTag(p: { kind: LinkKind; value: number }): string {
+  switch (p.kind) {
+    case 'power': return `+${Math.round(p.value * 100)}%`;
+    case 'blast': return `爆+${p.value}`;
+    case 'poison': return `毒${p.value}`;
+    case 'snare': return `遅${Math.round(slowRate(p.value) * 100)}%`;
+    case 'vuln': return `×${Math.round((1 + p.value) * 100) / 100}`;
+    case 'knockback': return '吹飛';
+    case 'drain': return `吸${Math.round(p.value * 100)}%`;
+    case 'fire': return `火${p.value}`;
+    case 'frost': return '吹雪';
+    case 'chain': return `雷${p.value}`;
+    case 'heal': return `癒${p.value}`;
+    case 'pull': return '引寄';
+    case 'size': return `大+${p.value}`;
+    case 'homing': return '追尾';
+    case 'scatter': return `×${p.value}`;
+    case 'pierce': return `貫${p.value}`;
+  }
+}
+
 export function linkShort(l: LinkDef): string {
   const one = (p: { kind: LinkKind; value: number }): string => {
     switch (p.kind) {

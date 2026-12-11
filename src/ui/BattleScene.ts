@@ -11,7 +11,7 @@ import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/typ
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
 import { BOSS_STAGE, STAGES, battleStageScale, getStage } from '../data/stages';
 import { bgmForStage } from '../data/bgm';
-import { LINK_STACK_POWER, LINK_TIER_COLOR, LINK_TIER_NAME, awakenText, linkFor, linkLookKey, linkShort, lookOf } from '../data/links';
+import { LINK_STACK_POWER, LINK_TIER_COLOR, LINK_TIER_NAME, awakenText, linkFor, linkIconKey, linkLookKey, linkShort, lookOf } from '../data/links';
 import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS, TANKS, weaponLabel } from '../data/tanks';
 import { STORY_SWARM, SWARM } from '../data/swarm';
 import { ENEMY_DAMAGE } from '../data/difficulty';
@@ -1858,10 +1858,14 @@ export class BattleScene extends Phaser.Scene {
       g.lineStyle(2.5 * px, 0x7affc8, 0.9 * pulse);
       g.strokeEllipse(t.x, t.y - h / 2, 30, h + 14);
       const cy = t.y - h - 16;
-      if (this.textures.exists('link_mark')) {
+      const mlk = linkFor(this.battle.defOf(t).id, this.battle.defOf(t).base);
+      const mkey = mlk && this.textures.exists(linkIconKey(mlk.kind)) ? linkIconKey(mlk.kind) : 'link_mark';
+      if (this.textures.exists(mkey)) {
         let m = this.linkMarks.get(id);
-        if (!m) this.linkMarks.set(id, (m = this.add.image(0, 0, 'link_mark').setDepth(58)));
-        m.setPosition(t.x, cy - 2 + Math.sin(this.time.now / 220) * 1.5).setDisplaySize(26, 26).setAlpha(pulse).setVisible(true);
+        if (!m) this.linkMarks.set(id, (m = this.add.image(0, 0, mkey).setDepth(58)));
+        // 頭の上の印：その味方の連鎖の効果アイコン（DECISIONS 389）
+        if (m.texture.key !== mkey) m.setTexture(mkey);
+        m.setPosition(t.x, cy - 2 + Math.sin(this.time.now / 220) * 1.5).setDisplaySize(30, 30).setAlpha(pulse).setVisible(true);
         // 名前とひとこと（例「騎士の加護　威力+30%」）
         const def = this.battle.defOf(t);
         const lk = linkFor(def.id, def.base);
