@@ -2436,3 +2436,11 @@
 - これまで：撃つ（わざを使う）と次の手番まで 250、撃たずに終える（歩く・跳ぶだけ、何もしない）と 150（どちらも素早さ100のとき。実際は ×100÷素早さ）。
 - これから：`TURN.restCost` を 250 にして、どちらも同じにした。手番の順番は素早さだけで決まる。
 - テスト：`tests/battle.test.ts` の「撃たずに終えると少し早く回ってくる」を「同じ間」に直した。
+
+## 400. iPhone アプリは GitHub のクラウドの Mac でビルドする・バンドルIDは jp.motsu.archchronicle（2026-12-11）
+
+- ユーザー「Macはありません」「バンドルidはarch chronicleで」（候補から jp.motsu.archchronicle を選んだ）。
+- バンドルIDを `capacitor.config.ts`・Xcode の PRODUCT_BUNDLE_IDENTIFIER・課金の商品IDの先頭（`monetizeConfig.ts` の productPrefix）で `jp.motsu.archchronicle` にそろえた。後から変えられない。
+- Mac が無いので、`.github/workflows/ios-testflight.yml` で GitHub の macos-26（Xcode 26）でビルドする。署名の設定（App Store Connect API キーと証明書の秘密鍵）が無いときは署名なしでビルドが通るかだけ確かめ、あれば Codemagic CLI tools で証明書とプロファイルを作り、署名して TestFlight に上げる。手順は docs/IOS_CI.md。
+- クラウドでは Xcode の画面を開かないので、共有スキーム（App.xcscheme）を足した。
+

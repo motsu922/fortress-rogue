@@ -15,12 +15,12 @@ Mac が無いので、GitHub のクラウドの Mac（`macos-26`。Xcode 26 入�
 
 ### 1. バンドルIDを登録する
 1. https://developer.apple.com/account →「Certificates, IDs & Profiles」→「Identifiers」→「＋」
-2. 「App IDs」→「App」→ Description に「Arch Chronicle」、Bundle ID は「Explicit」で決めた ID を入れる
+2. 「App IDs」→「App」→ Description に「Arch Chronicle」、Bundle ID は「Explicit」で **`jp.motsu.archchronicle`** を入れる
 3. Capabilities は「In-App Purchase」が入っていることを確かめて「Register」
 
 ### 2. App Store Connect でアプリを作る
 1. https://appstoreconnect.apple.com →「アプリ」→「＋」→「新規 App」
-2. プラットフォーム：iOS、名前：アーチクロニクル、主言語：日本語、バンドルID：1 で登録したもの、SKU：好きな英数字（例 archchronicle）
+2. プラットフォーム：iOS、名前：アーチクロニクル、主言語：日本語、バンドルID：`jp.motsu.archchronicle`（1 で登録したもの）、SKU：好きな英数字（例 archchronicle）
 3. 名前がすでに使われていると作れない。そのときは別の名前を考える
 
 ### 3. App Store Connect API キーを作る
@@ -70,5 +70,5 @@ https://github.com/motsu922/fortress-rogue →「Settings」→「Secrets and va
 
 ## 仕組みのメモ
 - ビルド番号（CURRENT_PROJECT_VERSION）は GitHub の実行番号を使う（毎回1つずつ増える）。バージョン（1.0.0）は `src/data/version.ts` と Xcode の MARKETING_VERSION。
-- バンドルIDは `capacitor.config.ts` の `appId` を読む。Xcode の PRODUCT_BUNDLE_IDENTIFIER と `src/data/monetizeConfig.ts` の `productPrefix` もそろえる（`npm run release:check`）。
+- バンドルIDは **`jp.motsu.archchronicle`**（2026-12-11 決定。後から変えられない）。ワークフローは `capacitor.config.ts` の `appId` を読む。Xcode の PRODUCT_BUNDLE_IDENTIFIER と `src/data/monetizeConfig.ts` の `productPrefix` もそろえる（`npm run release:check`）。
 - 共有スキーム `ios/App/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme` を足した（クラウドでは Xcode の画面を開かないため）。
