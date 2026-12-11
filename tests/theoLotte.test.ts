@@ -60,12 +60,12 @@ describe('ロッテ：決闘', () => {
     expect(TANKS.phantom_mirage.weapons).toContain('duel_shot');
     expect(WEAPONS.duel_shot.warhead.duel).toBeTruthy();
   });
-  it('相手へ ×1.5、相手からそれ以外へは ×0.5、ロッテから他・相手からロッテへは等倍', () => {
+  it('相手へ ×2、相手からそれ以外へは ×0.5、ロッテから他・相手からロッテへは等倍', () => {
     const b = new Battle(setup(['phantom_mirage', 'storm'], ['orc_warrior', 'storm']));
     const [lotte, ally, foe, other] = b.tanks;
     const base = { foe: b.incomingMult(lotte, foe), other: b.incomingMult(lotte, other), foeAlly: b.incomingMult(foe, ally), foeLotte: b.incomingMult(foe, lotte) };
     (b as unknown as Priv).startDuel(lotte, foe, WEAPONS.duel_shot.warhead.duel);
-    expect(b.incomingMult(lotte, foe)).toBeCloseTo(base.foe * 1.5);
+    expect(b.incomingMult(lotte, foe)).toBeCloseTo(base.foe * 2);
     expect(b.incomingMult(lotte, other)).toBeCloseTo(base.other);
     expect(b.incomingMult(foe, ally)).toBeCloseTo(base.foeAlly * 0.5);
     expect(b.incomingMult(foe, lotte)).toBeCloseTo(base.foeLotte);
