@@ -283,6 +283,51 @@ export class Terrain {
     return added;
   }
 
+  /**
+   * 蔓の壁（リーフェ。DECISIONS 391）：(cx, bottomY) から上へ、幅 w・高さ h の柱を伸ばす。空いたセルだけ埋める（味方・敵の体は避ける）。
+   * 上の端は草（立てる足場）
+   */
+  addPillar(cx: number, bottomY: number, w: number, h: number, avoid: Rect[]): number {
+    let added = 0;
+    const x0 = Math.round(cx - w / 2);
+    const yb = Math.round(bottomY);
+    for (let x = x0; x < x0 + w; x++) {
+      if (x < 0 || x >= this.width) continue;
+      for (let y = yb; y > yb - h && y >= 0; y--) {
+        if (y >= this.height || this.cells[y * this.width + x] !== Material.Empty) continue;
+        if (avoid.some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)) continue;
+        this.cells[y * this.width + x] = y <= yb - h + 3 ? Material.Grass : Material.Wood;
+        added++;
+      }
+    }
+    if (added > 0) this.markDirty({ x: x0 - 1, y: yb - h - 2, w: w + 2, h: h + 4 });
+    return added;
+  }
+
+  /** 蔓の橋（リーフェ。DECISIONS 391）：点の列（x,y,x,y…）に沿って、厚さ thick の足場を敷く。空いたセルだけ埋める */
+  addPath(points: number[], thick: number, avoid: Rect[]): number {
+    let added = 0;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (let i = 0; i + 3 < points.length; i += 2) {
+      const ax = points[i], ay = points[i + 1], bx = points[i + 2], by = points[i + 3];
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay)));
+      for (let k = 0; k <= n; k++) {
+        const x = Math.round(ax + ((bx - ax) * k) / n);
+        const y0 = Math.round(ay + ((by - ay) * k) / n);
+        if (x < 0 || x >= this.width) continue;
+        for (let y = y0; y < y0 + thick; y++) {
+          if (y < 0 || y >= this.height || this.cells[y * this.width + x] !== Material.Empty) continue;
+          if (avoid.some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)) continue;
+          this.cells[y * this.width + x] = y === y0 ? Material.Grass : Material.Wood;
+          added++;
+          minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+        }
+      }
+    }
+    if (added > 0) this.markDirty({ x: minX - 1, y: minY - 2, w: maxX - minX + 3, h: maxY - minY + 4 });
+    return added;
+  }
+
   markDirty(r: Rect): void {
     if (!this.dirty) {
       this.dirty = { ...r };

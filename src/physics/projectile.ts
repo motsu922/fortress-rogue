@@ -114,6 +114,8 @@ export interface Projectile {
   gateLock?: string;
   /** 撃った本人の門を通って流星になった */
   meteorized?: boolean;
+  /** 蔓の橋（リーフェ。DECISIONS 391）：飛んだ道（x,y,x,y…。着弾前の分だけ残す） */
+  vinePath?: number[];
 }
 
 /** 星門の1組（アストレア。DECISIONS 380）。a と b のどちらに入っても、もう一方から同じ向き・速さで出る */

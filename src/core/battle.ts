@@ -1041,7 +1041,10 @@ export class Battle {
       case 'jump': {
         // 地上にいて、移動力が残っているときだけ跳べる（移動力を消費＝ディレイ加算）
         const jumpCost = def.freeJump ? 0 : JUMP_COST_PX;
-        if (def.flying || !t.grounded || t.rootedTurn || def.moveRange - t.moveUsed < jumpCost) return false;
+        // 飛翔（DECISIONS 391）：空中でも羽ばたいて跳べる（1回の空中で flaps 回まで）
+        const flap = !t.grounded && !!def.flight && (t.flaps ?? 0) < def.flight.flaps && !t.hook && !t.charging;
+        if (def.flying || (!t.grounded && !flap) || t.rootedTurn || def.moveRange - t.moveUsed < jumpCost) return false;
+        if (flap) t.flaps = (t.flaps ?? 0) + 1;
         if (def.landShock) t.shockArmed = true;
         // 移動入力中ならその方向へ、入力が無ければ真上へ跳ぶ。移動入力は保持し、着地後も移動を続ける
         const k = (def.jumpMult ?? 1) * jumpScale(cmd.power);
@@ -1148,7 +1151,9 @@ export class Battle {
         if (cmd.dir !== 0) t.facing = cmd.dir;
         break;
       case 'jump': {
-        if (def.flying || !t.grounded || t.hook || stunned || rooted) return false;
+        const flapRt = !t.grounded && !!def.flight && (t.flaps ?? 0) < def.flight.flaps && !t.charging;
+        if (def.flying || (!t.grounded && !flapRt) || t.hook || stunned || rooted) return false;
+        if (flapRt) t.flaps = (t.flaps ?? 0) + 1;
         if (def.landShock) t.shockArmed = true;
         const k = (def.jumpMult ?? 1) * jumpScale(cmd.power);
         const dir = cmd.dir ?? t.moveDir ?? 0;
@@ -1464,10 +1469,49 @@ export class Battle {
   }
   private miasmaSent = new Map<number, number>();
 
+  /**
+   * 落下を1ステップ進める（settleStep）。飛翔（セラフィナ。DECISIONS 391）なら、空中はゆっくり降り、
+   * 場外へ落ちたら最後に立っていた所へ舞い戻る。@returns 場外へ落ちて倒れるとき true
+   */
+  private settleUnit(t: TankState, dt: number): boolean {
+    const fl = this.defOf(t).flight;
+    if (!fl) return settleStep(t, this.terrain, dt);
+    const out = settleStep(t, this.terrain, dt);
+    if (t.grounded) {
+      t.flaps = 0;
+      t.lastGroundX = t.x;
+    } else if (!t.charging && t.vy > fl.glide) t.vy = fl.glide;
+    if (!out) return false;
+    t.fellOut = false;
+    t.x = t.lastGroundX ?? t.x;
+    t.vx = 0;
+    dropToGround(t, this.terrain);
+    if (!t.grounded) return true; // 戻る所も無い（地面ごと消えた）
+    t.flaps = 0;
+    this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'flight', value: 0, x: t.x, y: t.y });
+    return false;
+  }
+
   /** 掘削弾（DECISIONS 373）：地形の中を進んでいる弾の所を掘り、トンネルを残す */
   private drillTunnels(): void {
     for (const p of this.projectiles) {
       if (!p.alive) continue;
+      // 蔓の橋（DECISIONS 391）：飛んだ道を覚えておく（着弾したとき、その前の一続きが橋になる）
+      const vb = p.warhead.vineBridge;
+      if (vb) {
+        const path = (p.vinePath ??= []);
+        const n = path.length;
+        if (n < 2 || Math.hypot(p.x - path[n - 2], p.y - path[n - 1]) >= 4) path.push(p.x, p.y);
+        // 長さが len を超えた分は前から捨てる
+        let total = 0;
+        for (let i = path.length - 2; i >= 2; i -= 2) {
+          total += Math.hypot(path[i] - path[i - 2], path[i + 1] - path[i - 1]);
+          if (total > vb.len) {
+            path.splice(0, i - 2);
+            break;
+          }
+        }
+      }
       const d = (p.weapon ?? WEAPONS[p.weaponId]).drill;
       if (!d) continue;
       const owner = this.tanks[p.ownerId];
@@ -1771,6 +1815,11 @@ export class Battle {
       const remaining = def.moveRange - a.moveUsed;
       if (remaining > 0) {
         const speed = Math.min(def.moveSpeed, remaining / FIXED_DT);
+        // 飛翔（DECISIONS 391）：空中では入力の向きへ進む（落下の処理が動かす。進んだ分だけ移動力を使う）
+        if (def.flight && !a.grounded && !a.charging && !a.hook) {
+          a.vx = this.moveInput * speed;
+          a.moveUsed += speed * FIXED_DT;
+        } else
         a.moveUsed += def.flying
           ? hoverMove(a, this.terrain, this.moveInput, speed, FIXED_DT)
           : moveStep(a, this.terrain, this.moveInput, { speed, climbMaxDeg: def.climbMaxDeg }, FIXED_DT);
@@ -1794,7 +1843,7 @@ export class Battle {
       if (this.zones.length && this.onIce(t)) iceSlideStep(t, this.terrain, FIXED_DT);
       const wasGrounded = t.grounded;
       const vy = t.vy;
-      if (settleStep(t, this.terrain, FIXED_DT)) this.destroy(t, 'fall');
+      if (this.settleUnit(t, FIXED_DT)) this.destroy(t, 'fall');
       else if (!wasGrounded && t.grounded) {
         this.emit({ type: 'land', tick: this.tick, unitId: t.id, x: t.x, y: t.y, impact: vy });
         if (t.shockArmed) this.landShock(t);
@@ -1959,7 +2008,7 @@ export class Battle {
       if (this.zones.length && this.onIce(t)) iceSlideStep(t, this.terrain, dt);
       const wasGrounded = t.grounded;
       const vy = t.vy;
-      if (settleStep(t, this.terrain, dt)) this.destroy(t, 'fall');
+      if (this.settleUnit(t, dt)) this.destroy(t, 'fall');
       else if (!wasGrounded && t.grounded) {
         this.emit({ type: 'land', tick: this.tick, unitId: t.id, x: t.x, y: t.y, impact: vy });
         if (t.shockArmed) this.landShock(t);
@@ -2308,6 +2357,26 @@ export class Battle {
       });
       const cells = this.terrain.addIsland(col.x, col.y, w, wh.island.h, avoid);
       this.emit({ type: 'island', tick: this.tick, x: col.x, y: col.y, w, cells });
+    }
+    // 蔓の矢（リーフェ。DECISIONS 391）：着弾点から上へ蔓の壁・飛んだ道に蔓の橋。体のある所には伸びない
+    if (wh.vineWall || (wh.vineBridge && p.vinePath && p.vinePath.length >= 4)) {
+      const avoid = this.tanks.filter((t) => t.alive).map((t) => {
+        const d = this.defOf(t);
+        return { x: Math.floor(t.x - d.hitbox.w / 2) - 2, y: Math.floor(t.y - d.hitbox.h) - 2, w: d.hitbox.w + 4, h: d.hitbox.h + 3 };
+      });
+      if (wh.vineWall) {
+        const k = this.skillPower(owner, p.weaponId);
+        const h = Math.round(wh.vineWall.h * Math.min(1.4, k));
+        // 地面に刺さったら、刺さった所の少し下（埋まった根元）から伸ばす
+        const cells = this.terrain.addPillar(col.x, col.y + 4, wh.vineWall.w, h, avoid);
+        if (cells > 0) this.emit({ type: 'island', tick: this.tick, x: col.x, y: col.y - h / 2, w: wh.vineWall.w, cells });
+      }
+      if (wh.vineBridge && p.vinePath) {
+        // 着弾点のすぐ手前（刺さった所）は空けない。最後の点を着弾点にそろえる
+        const pts = [...p.vinePath, col.x, col.y];
+        const cells = this.terrain.addPath(pts, wh.vineBridge.thick, avoid);
+        if (cells > 0) this.emit({ type: 'island', tick: this.tick, x: col.x, y: col.y, w: 40, cells });
+      }
     }
     // 覚醒（SSR の連鎖）：その弾が着弾した瞬間に戦場が変わる（その1発の間だけ。分裂した子弾・覚醒で起きた爆発では起きない）
     if (p.generation === 0 && p.id >= 0 && p.linkDefs?.length) {

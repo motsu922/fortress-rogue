@@ -190,6 +190,11 @@ export interface TankDef {
   berserk?: number;
   /** 背水（カイエン。DECISIONS 388）：失ったHPの割合に比例して攻撃・素早さが上がる（0HPで attack/speed 倍ぶん上乗せ）。1戦に1回、倒れる一撃を HP1 で耐える */
   lastStand?: { attack: number; speed: number };
+  /**
+   * 飛翔（セラフィナ。DECISIONS 391）：空中でも跳べる（羽ばたき。1回の空中で flaps 回まで・移動力を使う）。
+   * 空中では落ちる速さが glide(px/秒) まで・移動の入力で空中を進める。場外へ落ちても、最後に立っていた所へ舞い戻る（傷は負わない）
+   */
+  flight?: { glide: number; flaps: number };
   /** 二度撃ち（リリィ。DECISIONS 388）：弾を撃つと、同じ手番のうちにもう1発撃つ */
   doubleShot?: boolean;
   /** すべての弾で岩も削れる */
@@ -950,15 +955,17 @@ const LIMITED: TankDef[] = [
     trait: { name: '魂喰らい', text: '特攻・魂の鎖が当たった敵に「魂の刻印」（自分の手番2回）・刻印のある敵が倒れると、その場に影の兵が立ち上がる（元の最大HPの30%・元の敵の通常攻撃を自分の手番2回撃つ・2体まで。ボスと、落ちて倒れた敵はならない）' },
     soulReap: { turns: 2, hpRate: 0.3, life: 2, max: 2 } }),
   limited('guardian', { id: 'seraph_knight', rarity: 'SSR', name: 'セラフィナ', epithet: '天翼の聖騎士', nameEn: 'SERAPHINA', role: '近接・守護',
-    description: '天から降りた守り手。仲間の盾になることを誇りにする。跳び込んだ道の仲間に守りの羽を授け、危ない仲間のそばへ舞い降り、遠くの仲間まで肩代わりする。',
+    description: '天から降りた守り手。ただ一人、空を飛べる。羽ばたいて高所へ舞い上がり、そこから仲間の盾になる。崖から落ちても翼で舞い戻る。',
     maxHp: 1890, firepower: 1.6, delayMult: 1.0, weapons: ['seraph_leap', 'wing_rescue', 'sanctuary'], jumpMult: 1.2, intercept: 200, interceptHeal: 0.15,
-    trait: { name: '守護天使', text: '肩代わりの範囲が2倍・肩代わりで受けたダメージの15%を回復' },
+    flight: { glide: 70, flaps: 2 },
+    trait: { name: '飛翔', text: '空中でもあと2回跳べる（羽ばたき）・空中はゆっくり降り、歩く入力で空を進める・場外へ落ちても最後に立っていた所へ舞い戻る・肩代わりの範囲が2倍' },
     weaponNames: { wing_rescue: '天翼の救援', seraph_leap: '天翔の加護', sanctuary: '天翼の聖域' } }),
   // ── 弓使い ──
   limited('storm', { id: 'elf_archer', rarity: 'SR', name: 'リーフェ', epithet: '森の射手', nameEn: 'LIEFE', role: '精密射撃',
-    description: '風の声を聴く森の少女。のんびり屋だが矢は外さない。矢は風に流されない。',
-    windScale: 0.7, firepower: 0.82, weapons: ['normal', 'wind_arrow', 'split'], trait: { name: '風読み', text: '矢が風の影響を受けにくい・ボス以外は頭に当てると一撃必殺' },
-    weaponNames: { normal: '矢', wind_arrow: '疾風の矢', split: '木の葉の矢雨' } }),
+    description: '森の声を聴く少女。刺さった矢から蔓を伸ばし、壁や橋を編む。戦場の形そのものを変える射手。',
+    windScale: 0.7, firepower: 0.82, weapons: ['normal', 'vine_wall', 'vine_bridge'], signature: 'vine_wall',
+    trait: { name: '蔓の矢', text: '蔓の壁・蔓の橋で地形を足せる（蔓は爆発で壊せる）・矢が風の影響を受けにくい' },
+    weaponNames: { normal: '矢' } }),
   limited('storm', { id: 'shadow_hunter', rarity: 'SR', name: 'ノクト', epithet: '影弓の狩人', nameEn: 'NOCT', role: '精密射撃・スロウ',
     description: '夜にだけ狩りをする寡黙な狩人。一度狙った獲物は、壁の向こうへ隠れても逃がさない。',
     trait: { name: '獲物の印', text: '矢を当てた敵が獲物になる（1体だけ）・獲物がいる間、影矢は地形を抜けて曲がり必ず獲物へ届く（威力×0.8・頭の一撃必殺なし）' },
@@ -1506,9 +1513,10 @@ for (const id of RETIRED_OLD_ART) TANKS[id] = { ...TANKS[id], retired: true };
 // 練り直し中のキャラ（2026-12-09・DECISIONS 359）：個性が薄いので一度外す。R と合格の6人（ジーク・マリオネッタ・ハルモニア・アネモネ・ボルカ・エルド）は残す。
 // 練り直しが済んだキャラはここから外せば、召喚・図鑑・手持ちに戻る
 // 2026-12-10（DECISIONS 388）：カイエン（背水）・リリィ（二度撃ち）を作り直して戻した
+// 2026-12-11（DECISIONS 391）：セラフィナ（飛翔）・リーフェ（蔓の矢）を作り直して戻した
 // 2026-12-10（DECISIONS 387）：作り直しが済んだ10体（フローラ・サクヤ・ミャオ・ガルド・フリージア・ノクト・ミアズマ・グレイヴ・ヴァルゼス・アストレア）を戻した
 export const SHELVED: TankId[] = [
-  'vulcan_titan', 'phantom_mirage', 'seraph_knight', 'elf_archer',
+  'vulcan_titan', 'phantom_mirage',
   'dusk_mage', 'moon_witch', 'shadow_assassin',
   'hood_sword', 'moon_huntress', 'time_alchemist', 'gold_alchemist', 'magic_marksman',
   'cannon_princess', 'acrobat', 'saint',

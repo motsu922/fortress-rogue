@@ -88,6 +88,8 @@ export const EVOLUTIONS: Partial<Record<WeaponId, Evolution>> = {
   encore: { kai: { text: '早く使える（クールダウン -1）', apply: cdDown }, shin: { text: '歌声がさらに響き、もう一度動く仲間の次の一撃が1.5倍', apply: (w) => ({ ...w, encoreBuff: 1.5 }) } },
   storm_cloud: { kai: { text: '雷雲が1ターン長く続く', apply: instantTurns } },
   moon_night: { kai: { text: '月夜が1ターン長く続く', apply: instantTurns }, shin: { text: '早く使える（クールダウン -1）', apply: cdDown } },
+  vine_wall: { kai: { text: '蔓の壁がもっと高く伸びる', apply: (w) => (w.warhead.vineWall ? { ...w, warhead: { ...w.warhead, vineWall: { ...w.warhead.vineWall, h: Math.round(w.warhead.vineWall.h * 1.35) } } } : w) }, shin: { text: '当たった敵を蔓が絡める（次の手番に歩けない）', apply: wh(() => ({ root: true })) } },
+  vine_bridge: { kai: { text: '蔓の橋がもっと長くなる', apply: (w) => (w.warhead.vineBridge ? { ...w, warhead: { ...w.warhead, vineBridge: { ...w.warhead.vineBridge, len: Math.round(w.warhead.vineBridge.len * 1.4) } } } : w) } },
   wind_arrow: { kai: { text: '吹き飛ばした敵が弱る', apply: wh(vuln(0.2)) } },
   shadow_step: { kai: { text: '当たった敵をスロウに', apply: wh(snare(80)) } },
   root_arrow: { kai: { text: '影に毒が乗る', apply: wh(poison(3, 60)) }, shin: { text: '影が隣の敵へ伸びる（2体）', apply: wh(chainAdd(120, 100, 2)) } },

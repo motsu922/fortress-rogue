@@ -963,7 +963,7 @@ export class BattleScene extends Phaser.Scene {
       thunder: 'lightning', thunder_spear: 'lightning', moon_thunder: 'moon', frost_bolt: 'frost', gold_flask: 'gold', root_arrow: 'shadow_bind',
       sleep_pollen: 'sleep', dragon_leap: 'crack', quake: 'crack', time_sand: 'time', sakura_bless: 'sakura',
       // 新しい仕組みのわざ（DECISIONS 134）
-      wind_arrow: 'spark', flame_wave: 'burn', dark_vortex: 'shadow_bind', swap_blade: 'slash', shadow_step: 'shadow_bind',
+      wind_arrow: 'spark', vine_wall: 'spark', vine_bridge: 'spark', flame_wave: 'burn', dark_vortex: 'shadow_bind', swap_blade: 'slash', shadow_step: 'shadow_bind',
       gold_shield: 'gold', fire_field: 'burn', sakura_field: 'sakura', blizzard: 'frost', frozen_ground: 'frost', drill_shot: 'crack', abyss_call: 'shadow_bind', soul_chain: 'shadow_bind', wrath_burst: 'burn', crimson_slash: 'burn', life_drain: 'regen',
     };
     const u = unique[weaponId];
@@ -2949,6 +2949,9 @@ export class BattleScene extends Phaser.Scene {
         } else if (e.kind === 'prey') {
           this.popup({ x: t.x, y: t.y - 70, text: '獲物の印', color: 0xb070ff });
           this.playFx('shadow_bind', t.x, t.y, 40);
+        } else if (e.kind === 'flight') {
+          this.popup({ x: t.x, y: t.y - 74, text: '舞い戻り', color: 0xfff0b0, big: true });
+          this.effects.splitBurst(t.x, t.y - 14, 0xfff0b0);
         } else if (e.kind === 'endure') {
           this.popup({ x: t.x, y: t.y - 74, text: '背水', color: 0xff7a3a, big: true });
           this.effects.splitBurst(t.x, t.y - 14, 0xff7a3a);

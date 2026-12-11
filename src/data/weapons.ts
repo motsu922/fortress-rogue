@@ -12,7 +12,7 @@ export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' |
   | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive'
   | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet'
   // 新しい仕組みのわざ（DECISIONS 134）
-  | 'wind_arrow' | 'flame_wave' | 'dark_vortex' | 'swap_blade' | 'shadow_step' | 'counter_stance' | 'gold_shield' | 'fire_field' | 'sakura_field' | 'blizzard' | 'life_drain'
+  | 'wind_arrow' | 'vine_wall' | 'vine_bridge' | 'flame_wave' | 'dark_vortex' | 'swap_blade' | 'shadow_step' | 'counter_stance' | 'gold_shield' | 'fire_field' | 'sakura_field' | 'blizzard' | 'life_drain'
   // 押すだけで発動する、2ターン続く SSR の固有スキル（DECISIONS 161）
   | 'moon_night' | 'storm_cloud' | 'sanctuary'
   // アネモネ・ハルモニア（DECISIONS 195）
@@ -72,6 +72,10 @@ export interface WarheadDef {
   poison?: { turns: number; damage: number };
   /** 浮島：その場（空中）に幅 w・厚み h の足場を作る */
   island?: { w: number; h: number };
+  /** 蔓の壁（リーフェ。DECISIONS 391）：着弾点から上へ蔓の柱が伸びる（幅・高さ px） */
+  vineWall?: { w: number; h: number };
+  /** 蔓の橋（リーフェ。DECISIONS 391）：矢が通った道の、着弾前 len px が厚さ thick の足場になる */
+  vineBridge?: { len: number; thick: number };
   /** 銃弾（狙撃・銃撃など）：頭（弱点）に当たると一撃で倒す（ボスには効かない） */
   executeOnWeak?: boolean;
   /** スロウ：当たった敵の行動ゲージの溜まりを遅くする。delay が強さ（slowOf で割合と長さに直す。DECISIONS 261） */
@@ -881,7 +885,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
 };
 
 /** 新しい仕組みのわざ（吹き飛ばし・引き寄せ・入れ替わり・影渡り・反撃・盾・残る場・吸命。DECISIONS 134） */
-type MechanicId = 'wind_arrow' | 'flame_wave' | 'dark_vortex' | 'swap_blade' | 'shadow_step' | 'counter_stance' | 'gold_shield' | 'fire_field' | 'sakura_field' | 'blizzard' | 'life_drain' | 'moon_night' | 'storm_cloud' | 'sanctuary';
+type MechanicId = 'wind_arrow' | 'vine_wall' | 'vine_bridge' | 'flame_wave' | 'dark_vortex' | 'swap_blade' | 'shadow_step' | 'counter_stance' | 'gold_shield' | 'fire_field' | 'sakura_field' | 'blizzard' | 'life_drain' | 'moon_night' | 'storm_cloud' | 'sanctuary';
 /**
  * 場のわざの1回ぶんの強さ（DECISIONS 284）。場は誰の手番でも手番の始めに働く（3対3なら置いた本人の1手番のあいだに約6回）ので、
  * 1回ぶんは小さめ。
@@ -904,6 +908,22 @@ const MECHANICS: Record<MechanicId, WeaponDef> = {
     delayKey: 'pierceShot', behavior: 'standard', muzzleSpeed: 540, mass: 1, gravityScale: 1, windFactor: 0.6,
     warhead: { damage: 190, blastRadius: 26, craterRadius: 10, craterShape: 'circle', rockPower: 0.3, knockback: 150 },
     fx: { color: 0xb0ffd8, trailColor: 0x60e0a0, explosionScale: 0.9, shake: 5 },
+  },
+  // 蔓の矢（リーフェ。DECISIONS 391）：地形を「足す」射手
+  vine_wall: {
+    id: 'vine_wall', name: '蔓の壁', short: 'VINE WALL',
+    description: '刺さった所から蔓が上へ伸び、背の高い壁になる。壁は弾を止め、上に立てる。爆発で壊せる。',
+    delayKey: 'pierceShot', behavior: 'standard', muzzleSpeed: 540, mass: 1, gravityScale: 1, windFactor: 0.6,
+    warhead: { damage: 170, blastRadius: 24, craterRadius: 6, craterShape: 'circle', rockPower: 0.2, vineWall: { w: 16, h: 78 } },
+    fx: { color: 0x7adc5a, trailColor: 0x3a9a3a, explosionScale: 0.8, shake: 4 },
+  },
+  vine_bridge: {
+    id: 'vine_bridge', name: '蔓の橋', short: 'VINE BRIDGE',
+    description: '飛んだ道に蔓が残り、刺さる前の一続きが橋になる。谷を渡る足場や、空中の足場に。',
+    delayKey: 'pierceShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.6,
+    warhead: { damage: 110, blastRadius: 20, craterRadius: 0, craterShape: 'circle', rockPower: 0, vineBridge: { len: 170, thick: 6 } },
+    cooldownTurns: 1,
+    fx: { color: 0x9aec6a, trailColor: 0x5ab84a, explosionScale: 0.6, shake: 2 },
   },
   flame_wave: {
     id: 'flame_wave', name: '紅蓮の薙ぎ払い', short: 'FLAME WAVE',
