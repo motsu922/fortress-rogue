@@ -239,6 +239,32 @@ export function linkPartTag(p: { kind: LinkKind; value: number }): string {
   }
 }
 
+/** アイコンと数値だけでは分からない補足（無ければ空）。DECISIONS 389 */
+function partNote(p: { kind: LinkKind; value: number }): string {
+  switch (p.kind) {
+    case 'poison': return '毒は3ターン続く';
+    case 'vuln': return '弱点の印：当たった敵の次の一撃が強くなる';
+    case 'drain': return '吸命：与えたダメージの一部で撃った味方を回復';
+    case 'fire': return '着弾点に火の海（1ターン）';
+    case 'frost': return '着弾点に吹雪（1ターン・敵の歩ける距離が半分）';
+    case 'chain': return '着弾点から近くの敵へ雷が走る';
+    case 'heal': return '着弾点のそばの仲間を回復';
+    case 'pull': return '着弾点へまわりの敵を引き寄せる';
+    case 'size': return '大きくなった弾は威力も+15%';
+    case 'scatter': return '分かれた弾1つの威力は6割';
+    case 'pierce': return '敵を貫いて飛び続ける';
+    default: return '';
+  }
+}
+
+/** 連鎖の説明のうち、アイコンで分からない部分だけ（補足と覚醒）。空なら説明なし。DECISIONS 389 */
+export function linkNoteText(l: LinkDef): string {
+  const notes = linkParts(l).map(partNote).filter((s) => s);
+  const lines = notes.length ? [notes.join('・')] : [];
+  if (l.awaken) lines.push(`覚醒【${l.awaken.name}】着弾すると、${awakenText(l.awaken)}`);
+  return lines.join('\n');
+}
+
 export function linkShort(l: LinkDef): string {
   const one = (p: { kind: LinkKind; value: number }): string => {
     switch (p.kind) {

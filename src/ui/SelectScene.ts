@@ -11,7 +11,7 @@ import type { BattleMode, Difficulty } from '../core/types';
 import { GEAR_SLOTS, GEAR_SLOT_LABEL, PILOTS, PILOT_LIST } from '../data/pilots';
 import type { GearSlot } from '../data/pilots';
 import { EASY_STAGES, NORMAL_STAGES, STAGES } from '../data/stages';
-import { linkFor, linkText } from '../data/links';
+import { linkFor, linkNoteText, linkText } from '../data/links';
 import { cooldownTurns, speedOf } from '../data/turns';
 import { TANKS, TANK_LIST, weaponLabel } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
@@ -696,7 +696,7 @@ export class SelectScene extends Phaser.Scene {
       const row = linkIconRow(this, rx, y + 372, lk, 42);
       c.add(row);
       c.add(textJP(this, rx + row.width + 8, y + 383, `連鎖【${lk.name}】`, 17, 0x7affc8));
-      c.add(textJP(this, rx, y + 420, rtText(linkText(lk), isRealtimeMode()), 14, COLORS.dim, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 2 }));
+      c.add(textJP(this, rx, y + 420, rtText(linkNoteText(lk), isRealtimeMode()), 14, COLORS.dim, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 2 }));
     }
     zoomArea(this, c, rx - 6, y + 96, 312, 370, () => ({
       title: `${tank.name}の特性とわざ`,

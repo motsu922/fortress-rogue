@@ -1877,7 +1877,8 @@ export class BattleScene extends Phaser.Scene {
           }
           // 段階（付与・変化・覚醒）と名前・ひとこと。2人目は重ねがけ（威力+25%）
           const second = this.predictionLinks.indexOf(id) === 1;
-          const txt = `【${LINK_TIER_NAME[def.rarity]}】${lk.name}　${linkShort(lk)}${second ? `\n連鎖×2！ 威力+${Math.round(LINK_STACK_POWER * 100)}%` : ''}`;
+          const rest = lk.also?.length ? `　＋${linkShort({ ...lk, kind: lk.also[0].kind, value: lk.also[0].value, also: lk.also.slice(1) })}` : '';
+          const txt = `【${LINK_TIER_NAME[def.rarity]}】${lk.name}${rest}${second ? `\n連鎖×2！ 威力+${Math.round(LINK_STACK_POWER * 100)}%` : ''}`;
           if (lb.text !== txt) lb.setText(txt).setColor('#' + LINK_TIER_COLOR[def.rarity].toString(16).padStart(6, '0'));
           lb.setPosition(t.x, cy - 16).setVisible(true);
         }
