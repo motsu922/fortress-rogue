@@ -1175,21 +1175,23 @@ export class HudScene extends Phaser.Scene {
     if (!lk) return;
     this.linkInfo?.destroy();
     const w = 640;
-    const h = 92;
     const x = 640 - w / 2;
     const y = 150;
     const c = this.add.container(0, 0).setDepth(40);
     const g = this.add.graphics();
-    gradientRect(g, x, y, w, h, 0x163028, 0x0c1612, 0.94, 12);
-    g.lineStyle(2, 0x7affc8, 0.9);
-    g.strokeRoundedRect(x, y, w, h, 12);
     c.add(g);
     // 効果ごとのアイコンと数値（DECISIONS 389）
     const row = linkIconRow(this, x + 14, y + 16, lk, 56, { gap: 6 });
     c.add(row);
     const tx = x + 14 + row.width + 14;
     c.add(textJP(this, tx, y + 10, `${TANKS[t.defId].name}の連鎖【${lk.name}】`, 19, 0x7affc8).setStroke('#0c1612', 3));
-    c.add(textJP(this, tx, y + 38, rtText(linkText(lk), this.bs.realtime), 15, COLORS.text, { wordWrap: { width: w - (tx - x) - 16, useAdvancedWrap: true }, lineSpacing: 2 }));
+    const body = textJP(this, tx, y + 38, rtText(linkText(lk), this.bs.realtime), 15, COLORS.text, { wordWrap: { width: w - (tx - x) - 16, useAdvancedWrap: true }, lineSpacing: 2 });
+    c.add(body);
+    // 説明の長さに合わせて枠を伸ばす
+    const h = Math.max(92, Math.ceil(body.y + body.height - y) + 30);
+    gradientRect(g, x, y, w, h, 0x163028, 0x0c1612, 0.94, 12);
+    g.lineStyle(2, 0x7affc8, 0.9);
+    g.strokeRoundedRect(x, y, w, h, 12);
     c.add(textJP(this, x + w - 12, y + h - 22, `このキャラを通り抜けた味方の弾に乗る　${linkShort(lk)}`, 12, COLORS.dim).setOrigin(1, 0));
     const zone = this.add.zone(640, y + h / 2, w, h).setInteractive().setName('link-info');
     zone.on('pointerdown', () => close());

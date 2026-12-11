@@ -693,10 +693,10 @@ export class SelectScene extends Phaser.Scene {
     const lk = linkFor(tank.id, tank.base);
     if (lk) {
       // 効果ごとのアイコンと数値（複合効果もすべて。DECISIONS 389）
-      const row = linkIconRow(this, rx, y + 380, lk, 34);
+      const row = linkIconRow(this, rx, y + 372, lk, 42);
       c.add(row);
-      c.add(textJP(this, rx + row.width + 8, y + 388, `連鎖【${lk.name}】`, 17, 0x7affc8));
-      c.add(textJP(this, rx, y + 418, rtText(linkText(lk), isRealtimeMode()), 14, COLORS.dim, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 2 }));
+      c.add(textJP(this, rx + row.width + 8, y + 383, `連鎖【${lk.name}】`, 17, 0x7affc8));
+      c.add(textJP(this, rx, y + 420, rtText(linkText(lk), isRealtimeMode()), 14, COLORS.dim, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 2 }));
     }
     zoomArea(this, c, rx - 6, y + 96, 312, 370, () => ({
       title: `${tank.name}の特性とわざ`,
