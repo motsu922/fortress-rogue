@@ -51,3 +51,23 @@ A sheet of 6 separate icons in 3 columns and 2 rows, each about 400x400 pixels, 
 | 4 | soul_chain | 魂の鎖（ヴァルゼス） | guard |
 | 5 | wing_rescue | 天翼の救援（セラフィナ） | guard |
 | 6 | crimson_slash | 紅蓮の剣閃（カイエン） | guard |
+
+## 3枚目（リーフェの蔓の矢。DECISIONS 391・393）
+
+- 1枚に2個（2列×1段）。**これまでのアイコンのシートを1枚添付**してください：`art/source/icons/icons_sheet9.png`（疾風の矢が入っている枠）
+- 保存先：`art/source/icons/icons_sheet14.png`（左から番号どおりに切り分けます）
+- 生成で作った仮の絵（DECISIONS 393）は、風景が細かく枠が細いため、ほかのアイコンから浮いていた。背景は風景にせず、ほかと同じ「光る単色の背景に、大きな題材が1つ」にする。
+
+```
+Game UI skill icon sheet, exactly the same style as the attached reference icon sheet: each icon inside an identical thick ornate gold octagonal frame with small diamond studs, exactly the same frame thickness, size and gold color as the reference, a simple glowing colored background inside the frame (a smooth radial glow, no scenery, no landscape, no trees, no sky), rich painterly fantasy rendering with bold shapes and strong highlights.
+Each icon is readable at 60 pixels: one large clear central subject filling most of the frame, high contrast, no tiny details, no small leaves scattered around.
+Pure black background outside the frames. No text, no letters, no numbers.
+A sheet of 2 separate icons in one row, each about 400x400 pixels, with 40 pixels of empty black space between them:
+1) a wooden arrow stuck diagonally in a small mound of earth at the bottom, with one thick bright green vine bursting upward from it into a tall solid vine pillar, like a wall, emerald green background
+2) a wooden arrow flying to the right along a curved arc, the arc behind it made of one thick braided green vine that forms a sturdy bridge shape, lime green background
+```
+
+| 番号 | ID | わざ（キャラ） |
+| --- | --- | --- |
+| 1 | vine_wall | 蔓の壁（リーフェ） |
+| 2 | vine_bridge | 蔓の橋（リーフェ） |
