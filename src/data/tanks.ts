@@ -963,7 +963,7 @@ const LIMITED: TankDef[] = [
   // ── 弓使い ──
   limited('storm', { id: 'elf_archer', rarity: 'SR', name: 'リーフェ', epithet: '森の射手', nameEn: 'LIEFE', role: '精密射撃',
     description: '森の声を聴く少女。刺さった矢から蔓を伸ばし、壁や橋を編む。戦場の形そのものを変える射手。',
-    windScale: 0.7, firepower: 0.82, weapons: ['normal', 'vine_wall', 'vine_bridge'], signature: 'vine_wall',
+    windScale: 0.7, firepower: 1.0, weapons: ['normal', 'vine_wall', 'vine_bridge'], signature: 'vine_wall',
     trait: { name: '蔓の矢', text: '蔓の壁・蔓の橋で地形を足せる（蔓は爆発で壊せる）・矢が風の影響を受けにくい' },
     weaponNames: { normal: '矢' } }),
   limited('storm', { id: 'shadow_hunter', rarity: 'SR', name: 'ノクト', epithet: '影弓の狩人', nameEn: 'NOCT', role: '精密射撃・スロウ',
