@@ -48,12 +48,11 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   const melee = meleeWeapon(b, me);
   // 構え（盾・反撃の構え）。影分身・復活の祈りは構えの仕組みを借りているだけなので除く
   const guard = def.weapons.map((w) => WEAPONS[w]).find((w) => w.guard && !w.decoy && !w.revive && !w.hideSelf) ?? null;
-  const st = me.stamina ?? 0;
   const foes = b.tanks.filter((o) => o.alive && o.team !== me.team);
   if (foes.length === 0) return { kind: 'end' };
-  // 刺突は1手番に1回（DECISIONS 285）。刺した後は「もう刺せない」として扱う
-  const stabOk = !!melee && st >= (melee.melee?.stamina ?? 0) && !(melee.melee?.once && me.stabUsed && !b.realtime);
-  // 跳び掛かり（盗賊）を使った手番は、もう攻撃できない（DECISIONS 287）
+  // 近接の攻撃（斬る・刺す・特攻）は1手番に1回（DECISIONS 285・400）。攻撃した後は「もう攻撃できない」として扱う
+  const stabOk = !!melee && !(me.stabUsed && !b.realtime);
+  // 攻撃した手番は、もう攻撃できない（DECISIONS 287・400）
   const pounced = !b.realtime && !!me.stabUsed;
   // 隠れ身・影分身：押すだけ（2手番に1回）
   const hideW = def.weapons.find((w) => WEAPONS[w].hideSelf && (b.realtime ? b.cooldownLeft(me, w) <= 0 : b.turnCdLeft(me, w) <= 0));
@@ -91,7 +90,7 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
     const h = planHookStrike(b, me, melee, foes);
     if (h) return h;
   }
-  // 1c) 刺して離れる（ピコ）：もう刺せない（スタミナ切れ）か、弱って囲まれているなら、フックで敵から離れる
+  // 1c) 刺して離れる（ピコ）：もう刺せない（この手番で攻撃済み）か、弱って囲まれているなら、フックで敵から離れる
   // 跳び掛かったあとはフックで逃げず、下の「隠れ身で身を守る」に任せる（フックで離れると対戦で負け越していた。DECISIONS 298）
   if (def.hookStrike) {
     const spentNow = melee ? !stabOk : false;
@@ -105,7 +104,7 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   const dirTo: 1 | -1 = near.x >= me.x ? 1 : -1;
   // 2) 特攻：軌跡が敵の体を通る跳び方を探す（当たる敵が多いほど、着地が安全なほど良い）
   // 闇討ちは1手番に1回・クールタイム中は使えない
-  const ready = (w: WeaponDef) => st >= (w.leap?.stamina ?? 0) && !(w.leap?.hide && me.hiddenUsed && !b.realtime) && !(w.leap?.once && pounced) && b.cooldownLeft(me, w.id) <= 0 && (b.realtime || b.turnCdLeft(me, w.id) <= 0);
+  const ready = (w: WeaponDef) => !(w.leap?.hide && me.hiddenUsed && !b.realtime) && !pounced && b.cooldownLeft(me, w.id) <= 0 && (b.realtime || b.turnCdLeft(me, w.id) <= 0);
   const leaps = def.weapons.map((w) => WEAPONS[w]).filter((w) => w.leap && ready(w));
   // 固有の跳躍（竜爪・天翔・紅の連斬など）は効果が上乗せされるので、当たるなら優先する
   for (const lw of [...leaps].sort((x, y) => Number(x.id === 'leap') - Number(y.id === 'leap'))) {
@@ -133,13 +132,13 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
       return { kind: 'leap', weaponId: lw.id, facing: best.facing, angle, power };
     }
   }
-  // 間合いを詰める跳躍：いちばん軽い（スタミナの少ない）跳躍を使い、次の一撃のぶんを残す
-  const leap = leaps.length ? leaps.reduce((x, y) => ((x.leap?.stamina ?? 0) <= (y.leap?.stamina ?? 0) ? x : y)) : null;
+  // 間合いを詰める跳躍：クールタイムのいちばん短い跳躍を使う（跳ぶとこの手番の攻撃を使う。DECISIONS 400）
+  const leap = leaps.length ? leaps.reduce((x, y) => ((x.leap?.cooldown ?? 0) <= (y.leap?.cooldown ?? 0) ? x : y)) : null;
   const leapReady = !!leap;
   // 3) 歩いて近づく（ターン制は歩ける距離が残っているときだけ）
   // 飛び道具（障壁を建てるだけのわざは攻撃にならないので数えない）
   const ranged = def.weapons.some((w) => !(WEAPONS[w].melee || WEAPONS[w].leap || WEAPONS[w].guard || WEAPONS[w].warhead.wall));
-  // 刺して離れる（盗賊）：もう刺せない（スタミナ切れ）なら近づかない。近くにいれば離れ、遠ければ飛び道具
+  // 刺して離れる（盗賊）：もう刺せない（この手番で攻撃済み）なら近づかない。近くにいれば離れ、遠ければ飛び道具
   const spent = (!!melee && !stabOk) || pounced;
   if (def.hitRefundMove && spent && !b.realtime) {
     const canWalk = def.moveRange - me.moveUsed > 4;

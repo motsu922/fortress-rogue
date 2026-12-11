@@ -276,7 +276,6 @@ describe('盗賊の機動力（DECISIONS 119）', () => {
     (b as unknown as { activeId: number }).activeId = me.id;
     (b as unknown as { phase: string }).phase = 'aiming';
     me.moveUsed = 100;
-    me.stamina = 100;
     b.apply({ type: 'weapon', weaponId: 'stab' });
     b.apply({ type: 'aim', angle: 20 });
     b.apply({ type: 'power', power: 60 });

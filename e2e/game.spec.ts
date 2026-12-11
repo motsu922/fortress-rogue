@@ -436,7 +436,7 @@ test('取り消しとパッド：引きを中心へ戻して離すと放たず�
   expect((await state()).phase).toBe('aiming');
 });
 
-test('騎士：2番目のわざは突き飛ばし、引っぱって離すと特攻で敵に体当たりする（スタミナ制）', async ({ page }) => {
+test('騎士：2番目のわざは突き飛ばし、引っぱって離すと特攻で敵に体当たりする（近接の攻撃は1手番に1回）', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/?speed=2');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -452,7 +452,7 @@ test('騎士：2番目のわざは突き飛ばし、引っぱって離すと特�
       const s = (window as unknown as { __battleScene: any }).__battleScene;
       const me = s.battle.tanks[0];
       const foe = s.battle.tanks[1];
-      return { x: me.x, grounded: me.grounded, stamina: me.stamina, guarding: me.guarding, weapon: me.weaponId, foeHp: foe.hp, phase: s.battle.phase, active: s.battle.activeId };
+      return { x: me.x, grounded: me.grounded, stabUsed: me.stabUsed, guarding: me.guarding, weapon: me.weaponId, foeHp: foe.hp, phase: s.battle.phase, active: s.battle.activeId };
     });
   // 2番目のわざ＝突き飛ばし（盾を構えるは廃止。DECISIONS 378）。選ぶだけでは振らない
   await tapLogical(page, 1196, 623);
@@ -488,7 +488,7 @@ test('騎士：2番目のわざは突き飛ばし、引っぱって離すと特�
   await expect.poll(async () => (await state()).foeHp, { timeout: 10_000 }).toBeLessThan(before.foeHp);
   await expect.poll(async () => (await state()).grounded, { timeout: 10_000 }).toBe(true);
   const after = await state();
-  expect(after.stamina).toBe(65);
+  expect(after.stabUsed).toBe(true); // 近接の攻撃は1手番に1回（DECISIONS 400）
   expect(after.phase).toBe('aiming'); // 特攻しても手番は続く
   expect(after.active).toBe(0);
 });
@@ -848,18 +848,18 @@ test('「放つ」「跳ぶ」ボタンは無い。突き飛ばしのような�
   const names = await page.evaluate(() => (window as unknown as { __game: any }).__game.scene.getScene('Hud').children.list.map((c: any) => c.name));
   expect(names).not.toContain('fire');
   expect(names).not.toContain('jump');
-  const stamina = () => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.tanks[0].stamina as number);
+  const slashes = () => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.filter((e: any) => e.type === 'slash').length as number);
   // 特攻（1番目）を選んでから、突き飛ばし（2番目）を選ぶ（選ぶだけでは振らない。盾を構えるは廃止。DECISIONS 378）
   await tapLogical(page, 1196, 445);
   await tapLogical(page, 1196, 623);
   await page.waitForTimeout(200);
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.active.weaponId)).toBe('knock_strike');
-  const st0 = await stamina();
+  const st0 = await slashes();
   await page.waitForTimeout(300);
-  expect(await stamina()).toBe(st0);
-  // もう一度押すと振る（スタミナを使う）
+  expect(await slashes()).toBe(st0);
+  // もう一度押すと振る
   await tapLogical(page, 1196, 623);
-  await expect.poll(stamina).toBeLessThan(st0);
+  await expect.poll(slashes).toBeGreaterThan(st0);
 });
 
 test('一枚絵：騎士の詳細に一枚絵が出て、押すと全画面で見られる', async ({ page }) => {

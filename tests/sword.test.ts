@@ -120,7 +120,12 @@ describe('騎士（特攻と突き飛ばし）', () => {
     expect(hits).toBe(1);
     expect(me.charging).toBeNull();
     expect(b.phase).toBe('aiming');
-    expect(me.stamina).toBe(TANKS.guardian.stamina! - WEAPONS.leap.leap!.stamina);
+    // 近接の攻撃は1手番に1回（スタミナは廃止。DECISIONS 400）：もう一度は跳べない・斬れない・撃てない
+    expect(me.stabUsed).toBe(true);
+    b.apply({ type: 'weapon', weaponId: 'leap' });
+    expect(b.apply({ type: 'fire' })).toBe(false);
+    b.apply({ type: 'weapon', weaponId: 'knock_strike' });
+    expect(b.apply({ type: 'fire' })).toBe(false);
   });
 
   it('近くで特攻して斬ったあと、真上へ飛び上がらない（昇るのを止めて少し後ろへ降りる。DECISIONS 245）', () => {
@@ -171,18 +176,18 @@ describe('騎士（特攻と突き飛ばし）', () => {
     expect(b.tanks[1].hp).toBe(hp0);
   });
 
-  it('スタミナは次の自分の手番で満タンに戻る', () => {
+  it('近接の攻撃は次の自分の手番でまた使える（DECISIONS 400）', () => {
     const b = new Battle(setup('guardian'));
     myTurn(b);
     place(b, 0, 400);
     b.apply({ type: 'weapon', weaponId: 'leap' });
     b.apply({ type: 'fire' });
-    expect(b.tanks[0].stamina).toBeLessThan(TANKS.guardian.stamina!);
+    expect(b.tanks[0].stabUsed).toBe(true);
     settle(b, 3);
     b.apply({ type: 'endTurn' });
     settle(b, 0.5);
     myTurn(b);
-    expect(b.tanks[0].stamina).toBe(TANKS.guardian.stamina);
+    expect(b.tanks[0].stabUsed).toBe(false);
   });
 
   it('リプレイで同じ結果になる（盾・特攻込み）', () => {
@@ -214,7 +219,7 @@ describe('騎士（特攻と突き飛ばし）', () => {
     expect(step.kind).toBe('leap');
     place(b, 1, 1150);
     b.tanks[0].moveUsed = 9999;
-    b.tanks[0].stamina = 0;
+    b.tanks[0].stabUsed = true;
     expect(planSwordStep(b, 0, 'normal', new Rng(1)).kind).toBe('end');
   });
 

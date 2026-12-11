@@ -360,7 +360,6 @@ export class HudScene extends Phaser.Scene {
     this.windText = textJP(this, 640, slimTop ? 14 : 26, '', slimTop ? 22 : 17, COLORS.text).setOrigin(0.5, 0);
     if (slimTop) this.windText.setStroke('#1a0e06', 5);
     this.statusText = textJP(this, 640, 76, '', 22, COLORS.yellow).setOrigin(0.5, 0).setStroke('#1a0e06', 5).setDepth(6);
-    this.staminaText = textJP(this, SKILL_COL.x - SKILL_COL.w / 2 - 266, PANEL_Y - 25, '', 15, COLORS.text).setDepth(6).setStroke('#1a0e06', 3).setVisible(false);
     this.cancelText = textJP(this, 640, CANCEL_ZONE.y + CANCEL_ZONE.h / 2, '', 17, COLORS.text, { align: 'center' }).setOrigin(0.5).setDepth(21).setVisible(false);
 
     // 行動順（メダル）
@@ -1012,8 +1011,8 @@ export class HudScene extends Phaser.Scene {
         size: 18,
         // アイコン付きは文字の場所が狭いので短く
         sub: weaponIcon(b.defOf(t), wid)
-          ? w.hideSelf ? '身を隠す' : w.decoy && !this.bs.realtime ? '分身を残す' : w.guard ? (this.bs.realtime && isHoldGuard(w) ? '押している間守る' : '守る') : w.melee || w.leap ? `スタミナ${w.melee?.stamina ?? w.leap?.stamina}` : cdText
-          : w.hideSelf ? '身を隠す' : w.guard ? (this.bs.realtime ? (w.decoy ? '分身を残す' : w.revive ? '仲間を起こす' : '押している間守る') : '次の手番まで守る') : w.melee || w.leap ? `スタミナ ${w.melee?.stamina ?? w.leap?.stamina}` : cdText,
+          ? w.hideSelf ? '身を隠す' : w.decoy && !this.bs.realtime ? '分身を残す' : w.guard ? (this.bs.realtime && isHoldGuard(w) ? '押している間守る' : '守る') : w.melee || w.leap ? (this.bs.realtime ? cdText : '1手番に1回') : cdText
+          : w.hideSelf ? '身を隠す' : w.guard ? (this.bs.realtime ? (w.decoy ? '分身を残す' : w.revive ? '仲間を起こす' : '押している間守る') : '次の手番まで守る') : w.melee || w.leap ? (this.bs.realtime ? cdText : '1手番に1回') : cdText,
         accent: w.fx.color,
         icon: weaponIcon(b.defOf(t), wid),
         bare: true,
@@ -1145,8 +1144,8 @@ export class HudScene extends Phaser.Scene {
     const w = WEAPONS[wid];
     // 押している間の構えは、押した瞬間・離した瞬間に扱う
     if (this.bs.realtime && isHoldGuard(w)) return;
-    // 跳び掛かったあとは攻撃できない（DECISIONS 287）
-    if (a && !this.bs.realtime && a.stabUsed && !(w.hideSelf || w.decoy)) return this.flash('跳び掛かったあとは、移動・隠れ身・影分身だけ');
+    // 近接で攻撃したあとは攻撃できない（DECISIONS 287・400）
+    if (a && !this.bs.realtime && a.stabUsed && !(w.hideSelf || w.decoy)) return this.flash('攻撃したあとは、移動・隠れ身・影分身だけ');
     const noAim = !!(w.guard || w.melee || w.instant || w.cast);
     if (a && noAim && a.weaponId === wid) {
       // 押すだけのわざで、今は使えないもの（砲台が無い・直前に動いた仲間がいない）
@@ -1946,7 +1945,6 @@ export class HudScene extends Phaser.Scene {
   private cancelText!: Phaser.GameObjects.Text;
   private cancelBtnText!: Phaser.GameObjects.Text;
   private cancelBtn!: Phaser.GameObjects.Zone;
-  private staminaText!: Phaser.GameObjects.Text;
 
   private endBtn?: NeonButton;
   update(_t: number, deltaMs: number) {
@@ -2114,17 +2112,13 @@ export class HudScene extends Phaser.Scene {
           if (left > 0) btn.setEnabled(false);
         });
       }
-      // 剣士・忍者：スタミナのゲージ（操作盤の上）。足りないわざは押せない
-      const sdef = b.defOf(shown);
-      if (sdef.stamina !== undefined) {
-        const st = shown.stamina ?? 0;
-        drawBar(g, SKILL_COL.x - SKILL_COL.w / 2 - 270, PANEL_Y - 24, 260, 16, st / sdef.stamina, 0x6ab0ff);
-        this.staminaText.setVisible(true).setText(`スタミナ ${Math.floor(st)}/${sdef.stamina}`);
+      // ターン制：近接の攻撃（斬る・特攻）をした手番は、もう攻撃できない（隠れ身・影分身だけ。DECISIONS 400）
+      if (!this.bs.realtime && mine && shown.stabUsed) {
         hdef.weapons.forEach((wid, i) => {
-          const cost = WEAPONS[wid].melee?.stamina ?? WEAPONS[wid].leap?.stamina;
-          if (cost !== undefined && mine) this.weaponBtns[i]?.setEnabled(st >= cost);
+          const w = WEAPONS[wid];
+          if (!(w.hideSelf || w.decoy)) this.weaponBtns[i]?.setEnabled(false);
         });
-      } else this.staminaText.setVisible(false);
+      }
       // リアルタイム：わざの札にクールタイムの影
       if (this.bs.realtime && mine) {
         hdef.weapons.forEach((w, i) => {

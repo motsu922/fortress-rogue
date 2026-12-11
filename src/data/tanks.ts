@@ -228,8 +228,6 @@ export interface TankDef {
   reviveOnce?: number;
   /** 号令：自分の手番開始時、radius 内の味方に攻撃 attack 倍（1回の攻撃） */
   rallyAura?: { radius: number; attack: number };
-  /** スタミナの最大値（剣士：特攻・刺突で使い、自分の手番の始めに満タンに戻る） */
-  stamina?: number;
   /** ガチャ限定キャラ */
   limited?: boolean;
   /** 敵専用のモンスター */
@@ -668,7 +666,6 @@ const HEROES: TankDef[] = [
     initiative: 25,
     weapons: ['leap', 'knock_strike'],
     trait: { name: '守護騎士', text: '防御力が高い・近くの仲間への攻撃を肩代わり' },
-    stamina: 100,
     barrelStyle: 'sword',
     palette: { dark: '#4a1218', mid: '#8a2028', light: '#c43a3a', hi: '#ffb0a0', accent: '#f0c040', neon: 0xe05a4a },
     intercept: 100,
@@ -843,7 +840,6 @@ const HEROES: TankDef[] = [
     freeJump: true,
     hookCostMult: 0.5,
     hitRefundMove: 40,
-    stamina: 100,
     moveDelayMult: 0.5,
     jumpMult: 1.35,
     barrelStyle: 'dagger',
@@ -1126,7 +1122,7 @@ const LIMITED: TankDef[] = [
   // ── 計画の枠の外（残しているキャラ） ──
   limited('guardian', { id: 'shadow_guard', enemyOnly: true, rarity: 'SR', name: '影盾の騎士', nameEn: 'SHADOW GUARD', role: '防御・壁役',
     description: '影の大盾を構える騎士。守りの壁を築き、そばの仲間への攻撃を和らげる。',
-    maxHp: 1700, firepower: 0.85, armor: 0.85, moveRange: 80, stamina: undefined, weapons: ['normal', 'bulwark', 'terrain'],
+    maxHp: 1700, firepower: 0.85, armor: 0.85, moveRange: 80, weapons: ['normal', 'bulwark', 'terrain'],
     trait: { name: '守護', text: '近くにいるほかの仲間が受けるダメージ -25%' }, auraGuard: { radius: 90, mult: 0.75 }, barrelStyle: 'lance', projectile: 'arrow',
     weaponNames: { normal: '投げ槍', bulwark: '影の壁', terrain: '大地割り' } }),
   // 召喚士の職業は廃止したので、描き直し（2026-12-02）に合わせて魔法使いとして復活

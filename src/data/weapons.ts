@@ -145,9 +145,9 @@ export interface WeaponDef {
   hitPad?: number;
   /** 空爆：着弾点（信号弾）の上空から爆弾を投下する */
   airstrike?: { bombs: number; spacing: number; bomb: WarheadDef };
-  /** 跳躍（剣士）：弾の代わりに自分が飛ぶ。強さ100で初速 speed px/s、スタミナ stamina を使う */
+  /** 跳躍（剣士）：弾の代わりに自分が飛ぶ。強さ100で初速 speed px/s。ターン制では攻撃なので1手番に1回（DECISIONS 400） */
   /** fireTrail：駆け抜けた地面を燃やす（step ごとに火の場。紅蓮の剣閃。DECISIONS 378） */
-  leap?: { speed: number; stamina: number; cooldown: number; damage?: number; hide?: boolean; landCrater?: number; ward?: number; once?: boolean; backstab?: number; fireTrail?: { radius: number; amount: number; turns: number; step: number } };
+  leap?: { speed: number; cooldown: number; damage?: number; hide?: boolean; landCrater?: number; ward?: number; once?: boolean; backstab?: number; fireTrail?: { radius: number; amount: number; turns: number; step: number } };
   /** 隠れ身（押すだけ）：次の自分の手番まで攻撃を受けない（攻撃すると姿を現す）。手番は終わらない */
   hideSelf?: boolean;
   /** 隠れ身の進化：隠れると歩ける距離が全部戻る */
@@ -180,9 +180,9 @@ export interface WeaponDef {
   familiarBoost?: { mult: number; turns: number };
   /** アンコール（真）：もう一度動く仲間の次の1回の攻撃をこの倍率に */
   encoreBuff?: number;
-  /** 近接（剣士）：目の前（reach px）の敵を斬る。スタミナ stamina を使い、cooldown 秒おきに振れる */
+  /** 近接（剣士）：目の前（reach px）の敵を斬る。ターン制では1手番に1回、リアルタイムでは cooldown 秒おきに振れる（DECISIONS 400） */
   /** knock：当てた敵を横へ吹き飛ばす強さ（突き飛ばし。DECISIONS 378） */
-  melee?: { damage: number; reach: number; stamina: number; cooldown: number; backstab?: number; once?: boolean; knock?: number };
+  melee?: { damage: number; reach: number; cooldown: number; backstab?: number; once?: boolean; knock?: number };
   /** 一斉射：同時に撃つ弾数と、2発目以降の角度・パワーのずれ */
   volley?: {
     count: number;
@@ -479,14 +479,14 @@ const SWORD: Record<'leap' | 'slash' | 'stab' | 'guard', WeaponDef> = {
     gravityScale: 1,
     windFactor: 0,
     warhead: NO_WARHEAD,
-    leap: { speed: 440, stamina: 35, cooldown: 0.8, damage: 300 },
+    leap: { speed: 440, cooldown: 1.6, damage: 300 },
     fx: { color: 0xd8e8ff, trailColor: 0xa0c0ff, explosionScale: 0, shake: 2 },
   },
   slash: {
     id: 'slash',
     name: '斬撃',
     short: 'SLASH',
-    description: '剣を振って目の前の敵を斬る。スタミナがある限り何度でも振れる。',
+    description: '剣を振って目の前の敵を斬る。',
     delayKey: 'normalShot',
     behavior: 'standard',
     muzzleSpeed: 0,
@@ -494,7 +494,7 @@ const SWORD: Record<'leap' | 'slash' | 'stab' | 'guard', WeaponDef> = {
     gravityScale: 1,
     windFactor: 0,
     warhead: NO_WARHEAD,
-    melee: { damage: 260, reach: 40, stamina: 20, cooldown: 0.35 },
+    melee: { damage: 260, reach: 40, cooldown: 0.9 },
     fx: { color: 0xe8f0ff, trailColor: 0xffffff, explosionScale: 0, shake: 5 },
   },
   guard: {
@@ -524,7 +524,7 @@ const SWORD: Record<'leap' | 'slash' | 'stab' | 'guard', WeaponDef> = {
     gravityScale: 1,
     windFactor: 0,
     warhead: NO_WARHEAD,
-    leap: { speed: 440, stamina: 30, cooldown: 1.4, damage: 240, once: true, backstab: 1.5 },
+    leap: { speed: 440, cooldown: 1.4, damage: 240, once: true, backstab: 1.5 },
     fx: { color: 0xff8080, trailColor: 0xffffff, explosionScale: 0, shake: 3 },
   },
 };
@@ -629,7 +629,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
     description: '特攻と同じく体当たりし、着地の衝撃で足元の地面を大きく割る。乗っていた敵は落ちる。',
     delayKey: 'quakeShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
     warhead: NO_WARHEAD,
-    leap: { speed: 440, stamina: 45, cooldown: 1, damage: 200, landCrater: 34 },
+    leap: { speed: 440, cooldown: 2, damage: 200, landCrater: 34 },
     fx: { color: 0xff6a3a, trailColor: 0xc03020, explosionScale: 1.2, shake: 12 },
   },
   seraph_leap: {
@@ -637,7 +637,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
     description: '光の翼で跳び込んで体当たりする。飛んだ道の上にいる仲間に「守りの羽」を授け、次に受けるダメージを半分にする。',
     delayKey: 'bounceShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
     warhead: NO_WARHEAD,
-    leap: { speed: 480, stamina: 45, cooldown: 0.8, damage: 300, ward: 0.5 },
+    leap: { speed: 480, cooldown: 2, damage: 300, ward: 0.5 },
     fx: { color: 0xfff0b0, trailColor: 0xffe080, explosionScale: 0, shake: 3 },
   },
   root_arrow: {
@@ -682,7 +682,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
     description: '低く速く駆け抜けて、通り道の敵すべてを1回ずつ斬る。',
     delayKey: 'bounceShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
     warhead: NO_WARHEAD,
-    leap: { speed: 560, stamina: 50, cooldown: 1, damage: 170 },
+    leap: { speed: 560, cooldown: 2.3, damage: 170 },
     fx: { color: 0xff4040, trailColor: 0xc01010, explosionScale: 0, shake: 3 },
   },
   sakura_bless: {
@@ -821,10 +821,10 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   // ── 構えの代わり（DECISIONS 378） ──
   knock_strike: {
     id: 'knock_strike', name: '突き飛ばし', short: 'BASH',
-    description: '目の前の敵を盾ごと体当たりで突き飛ばす。当たった敵は大きく後ろへ吹き飛ぶ。崖の近くなら落とせる。スタミナがある限り振れる。手番は終わらない。',
+    description: '目の前の敵を盾ごと体当たりで突き飛ばす。当たった敵は大きく後ろへ吹き飛ぶ。崖の近くなら落とせる。',
     delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
     warhead: NO_WARHEAD,
-    melee: { damage: 180, reach: 42, stamina: 40, cooldown: 0.6, knock: 240 },
+    melee: { damage: 180, reach: 42, cooldown: 1.8, knock: 240 },
     fx: { color: 0xb0d0ff, trailColor: 0xffffff, explosionScale: 0, shake: 6 },
   },
   wrath_burst: {
@@ -856,7 +856,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
     description: '炎の剣を構えて低く駆け抜ける特攻。通った敵を斬り、駆け抜けた地面を2手番燃やす（上に立った敵は手番の始めに焼ける）。',
     delayKey: 'bounceShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
     warhead: NO_WARHEAD,
-    leap: { speed: 500, stamina: 40, cooldown: 1, damage: 220, fireTrail: { radius: 34, amount: 50, turns: 2, step: 56 } },
+    leap: { speed: 500, cooldown: 1.8, damage: 220, fireTrail: { radius: 34, amount: 50, turns: 2, step: 56 } },
     cooldownTurns: 2,
     fx: { color: 0xff6030, trailColor: 0xffa040, explosionScale: 0, shake: 4 },
   },

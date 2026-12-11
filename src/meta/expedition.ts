@@ -201,7 +201,7 @@ export function stageFor(run: Pick<RunState, 'depth'>, floor: number, seed: numb
 
 function choicesFor(run: RunState, nodeId: number): BlessingId[] {
   const rng = new Rng((run.seed ^ (nodeId * 7919) ^ 0xb1e55) >>> 0);
-  // パーティの誰にも効かない祝福（近接職がいないのにスタミナ等）は出さない
+  // パーティの誰にも効かない祝福（パーティの誰の値も変えないもの）は出さない
   const pool = BLESSING_LIST.filter((b) => run.party.some((m) => TANKS[m.tankId] && b.apply(TANKS[m.tankId]) !== TANKS[m.tankId])).map((b) => b.id);
   const out: BlessingId[] = [];
   while (out.length < 3 && pool.length) out.push(pool.splice(rng.int(0, pool.length - 1), 1)[0]);
@@ -284,7 +284,7 @@ export function shopItemLabel(it: ShopItem): { name: string; text: string } {
 export function openShop(run: RunState, nodeId: number): RunState {
   const r = enter(run, nodeId);
   const rng = new Rng((run.seed ^ (nodeId * 104729) ^ 0x5409) >>> 0);
-  // パーティの誰にも効かない祝福（近接職がいないのにスタミナ等）は出さない
+  // パーティの誰にも効かない祝福（パーティの誰の値も変えないもの）は出さない
   const pool = BLESSING_LIST.filter((b) => run.party.some((m) => TANKS[m.tankId] && b.apply(TANKS[m.tankId]) !== TANKS[m.tankId])).map((b) => b.id);
   const bl: BlessingId[] = [];
   while (bl.length < 3) bl.push(pool.splice(rng.int(0, pool.length - 1), 1)[0]);
