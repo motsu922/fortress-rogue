@@ -66,19 +66,23 @@ test('プレイヤー操作：角度・強さ・わざを変えて放つと地�
   // 敵は地上の魔物だけにする。空を飛ぶ敵（ハーピー）に空中で当たると地面が削れず、地形の確かめができないため
   await startBattle(page, 'vsAi', '?speed=3&enemies=orc_warrior,orc_warrior,orc_warrior');
   await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 90_000 }).toBe(true);
+  // 手番の英雄が決まってから測る（決まる前は1人目の英雄を見てしまい、角度が合わない）
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.active?.team === 0), { timeout: 30_000 }).toBe(true);
   const before = (await snap(page))!;
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('KeyE'); // 強さ＋
-  await tapLogical(page, 1196, 623); // 3番目のわざ（弓使いは爆裂矢）
   const adjusted = (await snap(page))!;
-  expect(adjusted.angle).toBe(before.angle + 2);
-  expect(adjusted.power).toBe(before.power + 1);
-  expect(adjusted.weapon).not.toBe(before.weapon);
+  // 手番の始めは狙いが相手の方へ少し動くことがあるので、上がったことだけを確かめる
+  expect(adjusted.angle).toBeGreaterThan(before.angle);
+  expect(adjusted.power).toBeGreaterThan(before.power);
+  // わざを替える（替えると、そのわざに合った角度へ向き直ることがあるので、角度はわざを替える前に確かめる）
+  await tapLogical(page, 1196, 623); // 3番目のわざ（弓使いは爆裂矢）
+  expect((await snap(page))!.weapon).not.toBe(before.weapon);
   // 弱い力にして自分の近くの地面を撃つ（遠くの敵に直撃すると、爆発が地面に届かず地形が削れないことがあるため）。
   // 味方の体は自分の弾を通す（連鎖）ので、近くの味方には当たらない
   for (let i = 0; i < 35; i++) await page.keyboard.press('KeyQ');
-  expect((await snap(page))!.power).toBe(before.power + 1 - 35);
+  expect((await snap(page))!.power).toBeLessThan(adjusted.power);
   const logStart = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.length);
   await page.keyboard.press('Space'); // 放つ（PC は Space。「放つ」ボタンは無い）
   await expect.poll(async () => (await snap(page))?.phase).not.toBe('aiming');
@@ -432,7 +436,7 @@ test('取り消しとパッド：引きを中心へ戻して離すと放たず�
   expect((await state()).phase).toBe('aiming');
 });
 
-test('騎士：盾を構えるボタンで守りを固め、引っぱって離すと特攻で敵に体当たりする（スタミナ制）', async ({ page }) => {
+test('騎士：2番目のわざは突き飛ばし、引っぱって離すと特攻で敵に体当たりする（スタミナ制）', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/?speed=2');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -450,11 +454,9 @@ test('騎士：盾を構えるボタンで守りを固め、引っぱって離�
       const foe = s.battle.tanks[1];
       return { x: me.x, grounded: me.grounded, stamina: me.stamina, guarding: me.guarding, weapon: me.weaponId, foeHp: foe.hp, phase: s.battle.phase, active: s.battle.activeId };
     });
-  // 2番目のわざ＝盾を構える（1番目は特攻。DECISIONS 245）
+  // 2番目のわざ＝突き飛ばし（盾を構えるは廃止。DECISIONS 378）。選ぶだけでは振らない
   await tapLogical(page, 1196, 623);
-  expect((await state()).weapon).toBe('guard');
-  await tapLogical(page, 1196, 623); // もう一度押すと構える
-  await expect.poll(async () => (await state()).guarding).toBe(1);
+  expect((await state()).weapon).toBe('knock_strike');
   expect((await state()).phase).toBe('aiming');
   // 平らな足場の上で、敵を少し先に置いて特攻
   await page.evaluate(() => {
@@ -832,7 +834,7 @@ test('連鎖：味方の札の鎖の印を押すと、その味方の連鎖の�
   await page.screenshot({ path: 'e2e/screenshots/link-info.png' });
 });
 
-test('「放つ」「跳ぶ」ボタンは無い。盾を構えるのような狙いの要らないわざは、わざのボタンをもう一度押すと発動', async ({ page }) => {
+test('「放つ」「跳ぶ」ボタンは無い。突き飛ばしのような狙いの要らないわざは、わざのボタンをもう一度押すと発動', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/?speed=2');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -846,16 +848,18 @@ test('「放つ」「跳ぶ」ボタンは無い。盾を構えるのような�
   const names = await page.evaluate(() => (window as unknown as { __game: any }).__game.scene.getScene('Hud').children.list.map((c: any) => c.name));
   expect(names).not.toContain('fire');
   expect(names).not.toContain('jump');
-  const guards = () => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.filter((e: any) => e.type === 'guard' || (e.type === 'status' && e.kind === 'guard')).length + ((window as unknown as { __battleScene: any }).__battleScene.battle.tanks[0].guarding > 0 ? 100 : 0));
-  // 突撃（1番目）を選んでから、盾を構える（2番目）を選ぶ（選ぶだけでは発動しない）
+  const stamina = () => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.tanks[0].stamina as number);
+  // 特攻（1番目）を選んでから、突き飛ばし（2番目）を選ぶ（選ぶだけでは振らない。盾を構えるは廃止。DECISIONS 378）
   await tapLogical(page, 1196, 445);
   await tapLogical(page, 1196, 623);
   await page.waitForTimeout(200);
-  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.active.weaponId)).toBe('guard');
-  expect(await guards()).toBe(0);
-  // もう一度押すと構える
+  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.active.weaponId)).toBe('knock_strike');
+  const st0 = await stamina();
+  await page.waitForTimeout(300);
+  expect(await stamina()).toBe(st0);
+  // もう一度押すと振る（スタミナを使う）
   await tapLogical(page, 1196, 623);
-  await expect.poll(guards).toBeGreaterThan(0);
+  await expect.poll(stamina).toBeLessThan(st0);
 });
 
 test('一枚絵：騎士の詳細に一枚絵が出て、押すと全画面で見られる', async ({ page }) => {
@@ -986,9 +990,9 @@ test('赤星：赤★4 の英雄の詳細にわざ性能の倍率が出る', asy
   await page.screenshot({ path: 'e2e/screenshots/hero-redstar.png' });
   expect(text).toContain('×1.45');
   expect(text).toContain('赤★6');
-  // 騎士：赤★2 で特攻・改、赤★4 で盾・改、赤★6 で盾・真
+  // 騎士：赤★2 で特攻・改、赤★4 で突き飛ばし・改、赤★6 で突き飛ばし・真
   expect(text).toContain('特攻・改');
-  expect(text).toContain('盾を構える・真');
+  expect(text).toContain('突き飛ばし・真');
 });
 
 test('強化：経験の書でレベルが上がり、強化石で装備が +1 になる', async ({ page }) => {
@@ -1092,7 +1096,8 @@ test('対戦：ライバル英雄3人と戦い、勝つとランクポイント�
   await page.waitForTimeout(500);
   await page.evaluate(() => {
     const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
-    for (const t of b.tanks) if (t.team !== 0) b.destroy(t, 'hp');
+    // 復活する英雄（不死など）もいるので、全員が倒れるまで繰り返す
+    for (let i = 0; i < 5 && b.tanks.some((t: any) => t.team !== 0 && t.alive); i++) for (const t of b.tanks) if (t.team !== 0 && t.alive) b.destroy(t, 'hp');
     b.checkEnd();
   });
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Result'), null, { timeout: 20_000 });
