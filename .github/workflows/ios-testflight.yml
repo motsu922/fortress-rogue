@@ -7,6 +7,8 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/ios-testflight]
+    # サイトや手順書、状態を見る道具だけを変えたときは、アプリを上げ直さない
+    paths-ignore: ['site/**', 'docs/**', 'tools/site/**', 'tools/ci/**', '.github/workflows/asc-status.yml', '.github/workflows/make-signing-key.yml']
 
 concurrency:
   group: ios-testflight
