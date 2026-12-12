@@ -519,9 +519,9 @@ test('ボス戦：編成で「ボス」を選ぶと魔物の巣で大型ボス�
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await toSelect(page);
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
-  await tapLogical(page, 420, 676); // 戦闘の設定
-  await tapLogical(page, 866, 260); // 敵：ボス
-  await tapLogical(page, 640, 640); // 決定
+  await tapNamedIn(page, 'Select', 'battle-settings'); // 戦闘の設定
+  await tapNamedIn(page, 'Select', 'enemy-boss'); // 敵：ボス
+  await tapNamedIn(page, 'Select', 'settings-ok'); // 決定
   await tapLogical(page, 1130, 682);
   await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
   const info = await page.evaluate(() => {
