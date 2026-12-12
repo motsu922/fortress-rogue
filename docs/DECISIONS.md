@@ -2494,7 +2494,13 @@
 - これまでわざの札は、手動のキャラの番にだけ作り直していた。そのため、オートの味方の番には、前に操作した別キャラのわざが出ていた。
 - 今は味方の番ならオートでもそのキャラのわざに作り直す（押せないだけ）。札の残りターンの表示も、札の持ち主で見る。
 
-## 406. iPhone アプリは GitHub のクラウドの Mac でビルドする・バンドルIDは jp.motsu.archchronicle（2026-12-11）
+## 406. 無料召喚をやめ、全キャラを初めから使えるようにする
+
+- 本人の判断で、`freePulls` を false にした。召喚にはダイヤが要る。
+- その代わり `unlockAllHeroes` を true にした。召喚に出る全キャラを、初めから1体ずつ持っている。練り直し中で外しているキャラ（クロノア・ルナリア）は含まない。
+- 公開前の確認（`npm run release:check`）は、全キャラ解放がオンのままだと止まる。ストアに出すときは、全キャラ解放をオフにするか決め直す。
+
+## 407. iPhone アプリは GitHub のクラウドの Mac でビルドする・バンドルIDは jp.motsu.archchronicle（2026-12-11）
 
 - ユーザー「Macはありません」「バンドルidはarch chronicleで」（候補から jp.motsu.archchronicle を選んだ）。
 - バンドルIDを `capacitor.config.ts`・Xcode の PRODUCT_BUNDLE_IDENTIFIER・課金の商品IDの先頭（`monetizeConfig.ts` の productPrefix）で `jp.motsu.archchronicle` にそろえた。後から変えられない。
@@ -2502,12 +2508,19 @@
 - クラウドでは Xcode の画面を開かないので、共有スキーム（App.xcscheme）を足した。
 
 
-## 407. 開発者サイト「YSGAMING」を src/data/legal.ts から作る（2026-12-12）
+## 408. 開発者サイト「YSGAMING」を src/data/legal.ts から作る（2026-12-12）
 
 - App Store Connect のサポートURL・プライバシーポリシーURLのために、開発者名「YSGAMING」のサイトを `tools/site/gen_site.ts`（`npm run site`）で `site/` に作る。
 - 法律のページはゲーム内と同じ `LEGAL` から作るので、文がずれない。置き場所は GitHub Pages のユーザーサイトを推す（docs/SITE.md）。
 
-## 408. iPhone アプリで音源が読めず合成音になっていたのを直す（2026-12-12）
+## 409. iPhone アプリで音源が読めず合成音になっていたのを直す（2026-12-12）
 
 - Capacitor の iOS は mp3 などのメディアを HTTP ではない応答で返すため、fetch の status が 0・ok が false になり、BGM と効果音が全部「読めなかった」扱いで合成音（昔のチップチューン）に落ちていた。
 - `src/audio/fetchAudio.ts` で status 0 も中身があれば成功として扱う（404 などは今まで通り合成音へ）。テスト：tests/fetchAudio.test.ts。
+
+## 410. 仲間4人の物語を、章の合間の会話として足す（2026-12-12）
+
+- ユーザー「ストーリーが薄っぺらい気がする」。原因を4つ（仲間の動機がない・敵が出るのが遅い・出会いが同じ型・山場がない）挙げ、強化案3つから「1で進めて」（仲間4人の物語）。
+- 4人の設定（アルトの父・ミントの夢・ノエルの生い立ち・ルミナの師匠）は案を見せて「この設定で書いて」をもらってから書いた。設定は `src/data/storyInterludes.ts` の頭に書いてある。
+- 各章2本、全12本。そのステージに初めて挑むときの戦闘の前の会話（before）の頭に流す。after は勝つたびに流れるので入れない。今あるセリフは変えていない。
+- 「アルトの父」と「ルミナの師匠」は、あとで敵の話（強化案2）につなげる伏線として、まだ答えを出していない。テスト：tests/storyInterludes.test.ts。

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { TANKS } from '../src/data/tanks';
+import { HERO_LIST, TANKS } from '../src/data/tanks';
 import { GACHA } from '../src/data/gacha';
 import { mainValue } from '../src/meta/gear';
 
@@ -192,7 +192,8 @@ test('ガチャ：英雄召喚の10連で仲間が増え、ダイヤが減り、
   const s = await saveData(page);
   expect(s.gems).toBe(GACHA.freePulls ? 1500 : 600); // テスト用の無料召喚ならダイヤは減らない（DECISIONS 304）
   expect(s.totalPulls).toBe(10);
-  expect(s.units).toHaveLength(13); // はじめの3人 + 10連（召喚は英雄だけ。装備は敵のドロップ）
+  // はじめの手持ち（全キャラ解放なら召喚に出る全員、DECISIONS 406。そうでなければ3人）+ 10連（召喚は英雄だけ。装備は敵のドロップ）
+  expect(s.units).toHaveLength((GACHA.unlockAllHeroes ? HERO_LIST.length : 3) + 10);
   // OK（表示直後のフレームでは反応しないことがあるため、閉じるまで再タップ）
   await expect
     .poll(async () => {
