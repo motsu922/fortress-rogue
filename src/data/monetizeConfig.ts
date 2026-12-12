@@ -7,8 +7,8 @@ export const MONETIZE = {
   /** 本物に切り替える（アカウントの準備ができたら true） */
   enabled: false,
   admob: {
-    /** 報酬つき動画広告のユニット ID（iOS）。今は Google のテスト用 */
-    rewardedIos: 'ca-app-pub-3940256099942544/1712485313',
+    /** 報酬つき動画広告のユニット ID（iOS）。AdMob で作った本物（testing が true のあいだはテスト広告が出る） */
+    rewardedIos: 'ca-app-pub-5193181805352704/8936089532',
     /** true のあいだは AdMob にテスト広告を出させる（本番の公開前に false） */
     testing: true,
   },
