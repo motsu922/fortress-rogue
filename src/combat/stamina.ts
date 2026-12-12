@@ -5,23 +5,46 @@
 import type { TankState } from '../core/types';
 import type { TankDef } from '../data/tanks';
 import type { WeaponDef } from '../data/weapons';
+import { WEAPONS } from '../data/weapons';
 import { STAMINA } from '../data/turns';
 
 type Unit = Pick<TankState, 'moveUsed' | 'actSpent' | 'rootedTurn'>;
+type Def = Pick<TankDef, 'moveRange'> & { weapons?: readonly string[] };
+
+const meleeCache = new WeakMap<object, boolean>();
+/** 近接職（斬る・跳び掛かりのわざを持つ）か。歩きのスタミナが軽くなる（DECISIONS 417） */
+export function isMeleeDef(def: Def): boolean {
+  const ws = def.weapons;
+  if (!ws) return false;
+  let v = meleeCache.get(ws);
+  if (v === undefined) {
+    v = ws.some((id) => {
+      const w = (WEAPONS as Record<string, WeaponDef | undefined>)[id];
+      return !!(w && (w.melee || w.leap));
+    });
+    meleeCache.set(ws, v);
+  }
+  return v;
+}
+
+/** 歩ける距離（moveRange）を歩き切ったときに減るスタミナ。近接職は軽い */
+export function walkFullOf(def: Def): number {
+  return isMeleeDef(def) ? STAMINA.walkFullMelee : STAMINA.walkFull;
+}
 
 /** 残りのスタミナ（0〜max） */
-export function staminaLeft(t: Unit, def: Pick<TankDef, 'moveRange'>): number {
-  const walked = def.moveRange > 0 ? (t.moveUsed * STAMINA.walkFull) / def.moveRange : 0;
+export function staminaLeft(t: Unit, def: Def): number {
+  const walked = def.moveRange > 0 ? (t.moveUsed * walkFullOf(def)) / def.moveRange : 0;
   return Math.max(0, STAMINA.max - walked - (t.actSpent ?? 0));
 }
 
 /** 歩いた距離（px）に直したスタミナの量 */
-export function staminaToPx(stamina: number, def: Pick<TankDef, 'moveRange'>): number {
-  return (stamina * def.moveRange) / STAMINA.walkFull;
+export function staminaToPx(stamina: number, def: Def): number {
+  return (stamina * def.moveRange) / walkFullOf(def);
 }
 
 /** あと歩ける距離（px）。移動封じの手番は 0 */
-export function moveLeftPx(t: Unit, def: Pick<TankDef, 'moveRange'>): number {
+export function moveLeftPx(t: Unit, def: Def): number {
   if (t.rootedTurn) return 0;
   return staminaToPx(staminaLeft(t, def), def);
 }

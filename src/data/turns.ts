@@ -62,6 +62,8 @@ export function slowRate(delay: number): number {
 export const STAMINA = {
   max: 100,
   walkFull: 60,
+  /** 近接職（斬る・跳び掛かりのわざを持つ）の歩き切り。近づく手番でも2回斬れるように（DECISIONS 417） */
+  walkFullMelee: 30,
   attack: 50,
   melee: 30,
   skill: 40,
