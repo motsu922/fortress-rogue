@@ -405,7 +405,7 @@ const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'pois
     id: 'rally',
     name: '鼓舞の歌',
     short: 'RALLY',
-    description: '着弾点から80以内の味方の攻撃力を、次の2回の攻撃まで1.3倍にする。ターン制では、その味方の次の手番も早まる。',
+    description: '着弾点から80以内の味方の攻撃力を、次の2回の攻撃まで1.3倍にする。その味方の次の手番も早まる。',
     delayKey: 'supportShot',
     behavior: 'standard',
     muzzleSpeed: 500,

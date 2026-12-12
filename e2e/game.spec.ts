@@ -25,7 +25,11 @@ async function snap(page: Page): Promise<Snap | null> {
 }
 
 async function lowQuality(page: Page) {
-  await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, powerMode: 'numeric', battleMode: 'turn', battleModeChosen: true })));
+  await page.addInitScript(() => {
+    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, powerMode: 'numeric' }));
+    // ゲームはセミリアルタイムだけ。手番の流れを決まった形で確かめるため、テストだけターン制の進み方にする（DECISIONS 402）
+    (window as unknown as { __E2E_TURN_MODE?: boolean }).__E2E_TURN_MODE = true;
+  });
 }
 
 /** タイトル → 対戦 → 自由戦闘（vsAi）か練習場（practice）の編成画面 */
@@ -565,7 +569,7 @@ test('画像素材：manifest にスプライトシートを書くと、その�
 });
 
 test('セミリアルタイム：ゲージが満ちたキャラから動き、動いている間はゲージが止まる。戦場をなぞって角度、右下の発射ボタンをなぞって角度、押すとパワーが動き出し、もう一度押して止めると放つ', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, battleMode: 'atb', battleModeChosen: true })));
+  await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false })));
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await toSelect(page);
@@ -1352,7 +1356,7 @@ const ch1Save = (stars: Record<string, number>, mage: boolean) => ({
 
 test('はじめての案内：1-2 の前にキャラ強化（書をもらって使う）', async ({ page }) => {
   await page.addInitScript((sv) => {
-    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, battleMode: 'atb', battleModeChosen: true }));
+    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false }));
     if (!sessionStorage.getItem('seeded')) {
       localStorage.setItem('fortress-rogue.save.v1', JSON.stringify(sv));
       sessionStorage.setItem('seeded', '1');
@@ -1387,7 +1391,7 @@ test('はじめての案内：1-2 の前にキャラ強化（書をもらって�
 
 test('はじめての案内：1-5 の後にストーリー画面で召喚の案内 → 1回引く', async ({ page }) => {
   await page.addInitScript((sv) => {
-    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, battleMode: 'atb', battleModeChosen: true }));
+    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false }));
     localStorage.setItem('fortress-rogue.save.v1', JSON.stringify(sv));
   }, ch1Save({ '1-1': 1, '1-2': 1, '1-3': 1, '1-4': 1, '1-5': 1 }, true));
   await page.goto('/');
@@ -1410,7 +1414,7 @@ test('はじめての案内：1-5 の後にストーリー画面で召喚の案�
 
 test('はじめての案内：1-1 の戦闘（セミリアルタイム）で操作の説明が出て、ゲージ・わざ・発射ボタンを指す', async ({ page }) => {
   await page.addInitScript((sv) => {
-    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, battleMode: 'atb', battleModeChosen: true }));
+    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false }));
     localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({ ...sv, tutorial: {} }));
   }, ch1Save({}, false));
   await page.goto('/');
@@ -1435,7 +1439,7 @@ test('はじめての案内：1-1 の戦闘（セミリアルタイム）で操�
 /** ストーリーのステージから編成画面へ（初めて挑む：会話はスキップ） */
 async function storyToSelect(page: Page, sv: object, stageId: string) {
   await page.addInitScript((v) => {
-    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, battleMode: 'atb', battleModeChosen: true }));
+    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false }));
     localStorage.setItem('fortress-rogue.save.v1', JSON.stringify(v));
   }, sv);
   await page.goto('/');
