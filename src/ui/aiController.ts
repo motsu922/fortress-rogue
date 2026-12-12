@@ -43,7 +43,8 @@ export class AiController {
     this.unitId = unitId;
     this.seenResume = this.battle.resumeSeq;
     this.stage = 'wait';
-    this.timer = 0.7;
+    // 攻撃のあとの続き（スタミナ制。DECISIONS 407）は短く間を置く
+    this.timer = (this.battle.tanks[unitId]?.actSpent ?? 0) > 0 ? 0.3 : 0.7;
     this.target = null;
     this.moveTarget = null;
     this.thinking = true;
