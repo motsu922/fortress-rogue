@@ -22,7 +22,7 @@ import { hasPortrait } from '../data/portraits';
 import { loadPortrait, portraitInBox } from './portrait';
 import { PORTRAIT_SCALE, fitIcon, setUnitTexture, tankTextureKey, unitImage, UNIT_SCALE } from '../rendering/sprites';
 import type { BattleScene } from './BattleScene';
-import { services, uiOffset } from './services';
+import { safeInsetX, services, uiOffset } from './services';
 import { persist, save } from '../meta/store';
 import { settings } from './settings';
 import { haptic } from '../platform/haptics';
@@ -203,7 +203,9 @@ export class HudScene extends Phaser.Scene {
   create() {
     this.turnTip = null;
     // わざの列と発射ボタンは、横長の画面でも画面の右端に寄せる（1280×720 の枠の外へ。DECISIONS 234）
-    const edge = uiOffset(this).x;
+    // 画面の角の丸み・ノッチにかからないよう、端に寄せる物は安全な範囲の内側まで（DECISIONS 404）。背景の帯は画面の端まで
+    const full = uiOffset(this).x;
+    const edge = full - safeInsetX(this);
     SKILL_COL.x = SKILL_COL_X + edge;
     FIRE_BTN.x = FIRE_BTN_X + edge;
     // 左側（歩くスティック・フック・拡大率のつまみ・取り消し・パワーバー・行動順）も同じく画面の左端へ（DECISIONS 235）
@@ -314,7 +316,7 @@ export class HudScene extends Phaser.Scene {
     // 上部：暗い帯に、味方・中央・敵の3枚の札
     if (!slimTop) {
       const g = this.g;
-      gradientRect(g, -6 - edge, -6, 1292 + 2 * edge, TOP_H + 8, 0x2a2040, 0x0e0a18, 0.92, 0);
+      gradientRect(g, -6 - full, -6, 1292 + 2 * full, TOP_H + 8, 0x2a2040, 0x0e0a18, 0.92, 0);
       const plate = (x: number, w: number, edge: number) => {
         gradientRect(g, x, 3, w, TOP_H - 6, 0x2e2446, 0x161022, 0.95, 7);
         g.fillStyle(edge, 0.08);
@@ -326,9 +328,9 @@ export class HudScene extends Phaser.Scene {
       plate(870 + edge, 404, 0xe05a4a);
       plate(548, 184, GOLD);
       g.lineStyle(2, GOLD, 0.95);
-      g.lineBetween(-640 - edge, TOP_H + 1, 1920 + edge, TOP_H + 1);
+      g.lineBetween(-640 - full, TOP_H + 1, 1920 + full, TOP_H + 1);
       g.lineStyle(1, 0x5e4a6e, 1);
-      g.lineBetween(-640 - edge, TOP_H + 4, 1920 + edge, TOP_H + 4);
+      g.lineBetween(-640 - full, TOP_H + 4, 1920 + full, TOP_H + 4);
       g.fillStyle(GOLD, 1);
       for (const dx of [6 - edge, 410 - edge, 548, 732, 870 + edge, 1274 + edge]) diamond(g, dx, TOP_H + 1, 5);
     }
@@ -397,7 +399,7 @@ export class HudScene extends Phaser.Scene {
 
     // 下部：木の操作盤
     // 右端はわざの列が下まで伸びるので、操作盤はその手前まで
-    const bottomPanel = panel(this, 6 - edge, PANEL_Y, 1032 + 2 * edge, 126, COLORS.line, 0.94);
+    const bottomPanel = panel(this, 6 - full, PANEL_Y, 1032 + 2 * full, 126, COLORS.line, 0.94);
     // セミリアルタイムは下の操作盤の窓を出さない（戦場が下まで見える。DECISIONS 251）
     bottomPanel.setVisible(!this.bs.fortressAim);
     // UI の絵：読み込めたら、下の操作盤・発射ボタン・パワーバー・選んだわざの光る枠を絵に（DECISIONS 233）
