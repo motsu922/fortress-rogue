@@ -3,6 +3,7 @@ import type { BgmId } from '../data/bgm';
 import { settings } from '../ui/settings';
 import { SFX_DEFAULT_VOL, SFX_IDS, SFX_VOL, sfxUrl } from '../data/sfx';
 import type { SfxId } from '../data/sfx';
+import { fetchAudioData } from './fetchAudio';
 
 /**
  * 効果音とBGM。効果音は音源ファイル（public/audio/sfx）を鳴らし、読み込めていない音は WebAudio で合成する。
@@ -71,8 +72,7 @@ class AudioEngine {
   private loadSfx() {
     const ctx = this.ctx!;
     for (const id of SFX_IDS) {
-      fetch(sfxUrl(id))
-        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      fetchAudioData(sfxUrl(id))
         .then((data) => new Promise<AudioBuffer>((res, rej) => void ctx.decodeAudioData(data, res, rej)))
         .then((b) => void this.sfxBufs.set(id, b))
         .catch(() => undefined);
@@ -463,8 +463,7 @@ class AudioEngine {
     let p = this.bgmBuffers.get(id);
     if (!p) {
       const ctx = this.ctx!;
-      p = fetch(bgmUrl(id))
-        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      p = fetchAudioData(bgmUrl(id))
         // 古い Safari は Promise を返さないので、コールバックの形で呼ぶ
         .then((data) => new Promise<AudioBuffer>((res, rej) => void ctx.decodeAudioData(data, res, rej)))
         .then((b) => (this.bgmReady.set(id, b), b))

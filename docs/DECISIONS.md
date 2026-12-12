@@ -2449,3 +2449,8 @@
 
 - App Store Connect のサポートURL・プライバシーポリシーURLのために、開発者名「YSGAMING」のサイトを `tools/site/gen_site.ts`（`npm run site`）で `site/` に作る。
 - 法律のページはゲーム内と同じ `LEGAL` から作るので、文がずれない。置き場所は GitHub Pages のユーザーサイトを推す（docs/SITE.md）。
+
+## 403. iPhone アプリで音源が読めず合成音になっていたのを直す（2026-12-12）
+
+- Capacitor の iOS は mp3 などのメディアを HTTP ではない応答で返すため、fetch の status が 0・ok が false になり、BGM と効果音が全部「読めなかった」扱いで合成音（昔のチップチューン）に落ちていた。
+- `src/audio/fetchAudio.ts` で status 0 も中身があれば成功として扱う（404 などは今まで通り合成音へ）。テスト：tests/fetchAudio.test.ts。
