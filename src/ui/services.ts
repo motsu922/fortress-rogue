@@ -57,7 +57,7 @@ export function uiOffset(scene: Phaser.Scene): { x: number; y: number } {
 /**
  * 画面の左右の端から、角の丸み・ノッチを避けて内側へ寄せる幅（ゲームの座標。DECISIONS 404）。
  * 端末が教えてくれる安全な範囲（CSS の env(safe-area-inset-*)）を使う。埋め込み（iframe）の中などで 0 になるときも、
- * 横長（縦横比 1.9 以上）のタッチ画面は角が丸い端末がほとんどなので、最低 34 CSS ピクセル空ける。
+ * 横長（縦横比 1.9 以上）のタッチ画面は角が丸い端末がほとんどなので、最低 59 CSS ピクセル空ける（iPhone の横向きの安全な範囲と同じ。左右どちらかにダイナミックアイランドが来る。DECISIONS 405）。
  * 1280×720 の枠より外の余り（uiOffset.x）より大きくはしない（枠の中の配置は崩さない）
  */
 export function safeInsetX(scene: Phaser.Scene): number {
@@ -75,7 +75,7 @@ export function safeInsetX(scene: Phaser.Scene): number {
   }
   const w = window.innerWidth || 1;
   const h = window.innerHeight || 1;
-  if ((navigator.maxTouchPoints ?? 0) > 0 && w / h >= 1.9) css = Math.max(css, 34);
+  if ((navigator.maxTouchPoints ?? 0) > 0 && w / h >= 1.9) css = Math.max(css, 59);
   const k = scene.scale.height / h;
   return Math.max(0, Math.min(uiOffset(scene).x, Math.round(css * k)));
 }

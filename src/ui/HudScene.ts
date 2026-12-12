@@ -1224,7 +1224,8 @@ export class HudScene extends Phaser.Scene {
       return;
     }
     if (t.team === PLAYER_TEAM) {
-      if (t.controller === 'human' && this.weaponsFor !== t.id) this.buildWeaponButtons(t);
+      // オートの味方の番も、そのキャラのわざを出す（押せないだけ）。前の手動キャラのわざが残らないように（DECISIONS 405）
+      if (this.weaponsFor !== t.id) this.buildWeaponButtons(t);
       const allies = this.bs.battle.tanks.filter((u) => u.team === PLAYER_TEAM).length;
       const n = this.bs.battle.defOf(t).name;
       this.banner(allies > 1 ? `${n}（${t.name}）の番` : `${n}の番`, COLORS.yellow, false);
@@ -2105,7 +2106,8 @@ export class HudScene extends Phaser.Scene {
     this.hookBtn.setEnabled(mine && this.bs.canHook).setSelected(this.bs.hookMode);
     if (a) {
       const human = b.tanks.find((t) => t.team === PLAYER_TEAM)!;
-      const shown = mine ? a : human;
+      // 札に出しているわざの持ち主（自分の番ならそのキャラ）。クールダウンの表示もこのキャラで見る（DECISIONS 405）
+      const shown = mine ? a : (b.tanks[this.weaponsFor] ?? human);
       this.moveText.setText('');
       const hdef = TANKS[shown.defId];
       this.weaponBtns.forEach((btn, i) => btn.setSelected(hdef.weapons[i] === shown.weaponId));
