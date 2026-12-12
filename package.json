@@ -13,7 +13,8 @@
     "ios:sync": "npm run build && cap sync ios",
     "ios:open": "cap open ios",
     "release:check": "node tools/release/check.mjs",
-    "release:legal": "node --experimental-strip-types tools/release/gen_legal_html.ts"
+    "release:legal": "node --experimental-strip-types tools/release/gen_legal_html.ts",
+    "site": "node --experimental-strip-types tools/site/gen_site.ts"
   },
   "dependencies": {
     "@capacitor-community/admob": "^8.5.1",

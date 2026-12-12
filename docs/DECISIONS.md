@@ -2444,3 +2444,8 @@
 - Mac が無いので、`.github/workflows/ios-testflight.yml` で GitHub の macos-26（Xcode 26）でビルドする。署名の設定（App Store Connect API キーと証明書の秘密鍵）が無いときは署名なしでビルドが通るかだけ確かめ、あれば Codemagic CLI tools で証明書とプロファイルを作り、署名して TestFlight に上げる。手順は docs/IOS_CI.md。
 - クラウドでは Xcode の画面を開かないので、共有スキーム（App.xcscheme）を足した。
 
+
+## 401. 開発者サイト「YSGAMING」を src/data/legal.ts から作る（2026-12-12）
+
+- App Store Connect のサポートURL・プライバシーポリシーURLのために、開発者名「YSGAMING」のサイトを `tools/site/gen_site.ts`（`npm run site`）で `site/` に作る。
+- 法律のページはゲーム内と同じ `LEGAL` から作るので、文がずれない。置き場所は GitHub Pages のユーザーサイトを推す（docs/SITE.md）。

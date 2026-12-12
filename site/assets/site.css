@@ -1,0 +1,44 @@
+:root{--bg:#120d1a;--panel:#1d1528;--line:#3a2c4d;--text:#f2e8f6;--sub:#b9a9cc;--gold:#e2bd66;--link:#9cc8ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.8 "Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;-webkit-text-size-adjust:100%}
+a{color:var(--link)}
+header.top{border-bottom:1px solid var(--line);background:rgba(18,13,26,.92);position:sticky;top:0;z-index:5;backdrop-filter:blur(6px)}
+header.top .in{max-width:960px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.logo{font-family:Cinzel,serif;font-weight:800;letter-spacing:.12em;color:var(--gold);text-decoration:none;font-size:18px}
+nav.menu a{color:var(--sub);text-decoration:none;font-size:14px;margin-left:14px}
+nav.menu a:hover{color:var(--text)}
+main{max-width:960px;margin:0 auto;padding:28px 20px 64px}
+.narrow{max-width:760px}
+h1{color:var(--gold);font-size:28px;line-height:1.35;margin:8px 0 12px}
+h2{color:var(--gold);font-size:19px;margin:32px 0 8px}
+h3{font-size:16px;margin:20px 0 4px}
+p{margin:6px 0}
+.lead{color:var(--sub);font-size:17px}
+.hero{border-radius:14px;overflow:hidden;position:relative;margin:4px 0 24px;border:1px solid var(--line)}
+.hero img{display:block;width:100%;height:auto}
+.hero .cap{position:absolute;left:0;right:0;bottom:0;padding:48px 20px 18px;background:linear-gradient(transparent,rgba(10,6,16,.92))}
+.hero .cap h1{margin:0;font-size:30px}
+.hero .cap h1.brand{font-family:Cinzel,serif;font-size:clamp(32px,7vw,52px);letter-spacing:.1em;line-height:1.05}
+.hero .cap p{margin:2px 0 0;color:#e9dcf2}
+.card{display:flex;gap:16px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;text-decoration:none;color:var(--text)}
+.card img{width:84px;height:84px;border-radius:18px;flex:none}
+.card .t{font-weight:700;font-size:18px}
+.card .s{color:var(--sub);font-size:14px}
+.badge{display:inline-block;border:1px solid var(--gold);color:var(--gold);border-radius:999px;padding:1px 10px;font-size:12px;margin-left:6px;vertical-align:middle}
+.heroes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
+@media(min-width:720px){.heroes{grid-template-columns:repeat(6,1fr)}}
+.heroes figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.heroes img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover}
+.heroes figcaption{font-size:12px;padding:4px 6px;color:var(--sub);text-align:center;line-height:1.4}
+.heroes figcaption b{display:block;color:var(--text);font-size:13px}
+ul.feat{padding-left:1.2em;margin:6px 0}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.links a{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;text-decoration:none;font-size:14px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
+dl.legal dt{color:var(--gold);font-weight:700;margin-top:18px}
+dl.legal dd{margin:2px 0 0}
+footer{border-top:1px solid var(--line);color:var(--sub);font-size:13px}
+footer .in{max-width:960px;margin:0 auto;padding:20px;display:flex;flex-wrap:wrap;gap:6px 16px}
+footer a{color:var(--sub)}
+.crumb{font-size:13px;color:var(--sub)}
+.crumb a{color:var(--sub)}
