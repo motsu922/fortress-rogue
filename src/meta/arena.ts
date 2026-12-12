@@ -72,15 +72,15 @@ export const ARENA = {
   rarity: { ssrBase: 0.1, ssrPerRank: 0.08, sr: 0.45 },
   /** シーズン終了の報酬（そのシーズンの最高ランク）。DECISIONS 192 */
   seasonRewards: [
-    { gems: 100, coins: 3000 },
-    { gems: 200, stone: 10 },
-    { gems: 350, stone: 20, book_m: 5 },
-    { gems: 500, gem: 5, book_l: 2 },
-    { gems: 800, gem: 10, book_l: 4 },
-    { gems: 1200, gem: 20, book_l: 6 },
+    { gems: 300, coins: 3000 },
+    { gems: 600, stone: 10 },
+    { gems: 1050, stone: 20, book_m: 5 },
+    { gems: 1500, gem: 5, book_l: 2 },
+    { gems: 2400, gem: 10, book_l: 4 },
+    { gems: 3600, gem: 20, book_l: 6 },
   ] as ShopBag[],
   /** シーズン中、そのランクに初めて上がった報酬（ブロンズは無し） */
-  rankUpRewards: [{}, { gems: 50 }, { gems: 80, stone: 10 }, { gems: 120, gem: 3 }, { gems: 200, gem: 5 }, { gems: 300, gem: 10 }] as ShopBag[],
+  rankUpRewards: [{}, { gems: 150 }, { gems: 240, stone: 10 }, { gems: 360, gem: 3 }, { gems: 600, gem: 5 }, { gems: 900, gem: 10 }] as ShopBag[],
   /** シーズンが変わるとポイントはこの割合に（ランクを少し下げて、もう一度のぼる） */
   seasonCarry: 0.5,
   names: ['風の旅団', '銀の矢', '紅月の剣', '星屑の魔女団', '鉄血の傭兵', '黄金の杯', '夜明けの盾', '黒猫亭の常連', '森の守り手', '流星騎士団', '灰色の狼', '月下の楽団'],

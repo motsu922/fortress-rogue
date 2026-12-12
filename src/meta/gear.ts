@@ -365,3 +365,20 @@ export function mainRangeText(id: PilotId): string {
   const m = GEAR_MAIN[id];
   return `${effectText(m.key, m.min)}〜${effectAmount(m.key, m.max)}`;
 }
+
+/**
+ * 錬成石で装備を再抽選する（DECISIONS 419）。uid・装備レベル・強化値・鍵はそのまま。
+ * values：主効果とオプションの数値だけ引き直す（オプションの種類と数は同じ）。
+ * options：オプションの数・種類と、主効果も含めたすべての数値を引き直す。
+ * 強さの点数が変わるので、レアリティも変わることがある（伝説の装備はいつも SSR）。
+ */
+export function rerollGearContent(g: GearItem, rng: Rng, mode: 'values' | 'options'): void {
+  if (mode === 'values') {
+    g.q = round(rng.next(), 3);
+    for (const o of g.opts) o.q = round(rng.next(), 3);
+    return;
+  }
+  const fresh = rollOnce(g.id, rng, g.uid, gearLv(g));
+  g.q = fresh.q;
+  g.opts = fresh.opts;
+}

@@ -31,10 +31,10 @@ describe('有償ダイヤと購入の受け取り（DECISIONS 299）', () => {
   it('使うのは無償から。足りない分だけ有償が減る', () => {
     const s = newSave();
     s.gems = 0;
-    grantGemProduct(s, D1, GEM_PRODUCTS[0].id, 'a'); // 120×2 = 240（有償 120・無償 120）
-    expect(s.gems).toBe(240);
+    grantGemProduct(s, D1, GEM_PRODUCTS[0].id, 'a'); // 1000×2 = 2000（有償 1000・無償 1000。DECISIONS 419）
+    expect(s.gems).toBe(2000);
     expect(pull(s, 'tank', 1, new Rng(1))).not.toBeNull(); // 単発（無償の分で足りる）
-    expect(paidGems(s)).toBe(Math.min(120, s.gems));
+    expect(paidGems(s)).toBe(Math.min(1000, s.gems));
     s.gems = 100; // 無償を使い切って有償にくい込む
     pull(s, 'tank', 1, new Rng(2));
     expect(paidGems(s)).toBeLessThanOrEqual(s.gems);

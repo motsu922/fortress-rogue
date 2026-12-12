@@ -137,6 +137,6 @@ export const MAIL: MailDef[] = [
     from: '運営',
     title: '冒険の支度金',
     body: 'ようこそ、冒険者さん。旅の支度に役立ててください。',
-    gift: { gems: 500, coins: 3000 },
+    gift: { gems: 1000, coins: 3000 },
   },
 ];

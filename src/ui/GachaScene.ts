@@ -513,6 +513,9 @@ export class GachaScene extends Phaser.Scene {
     if (r.isNew) {
       tag = 'NEW!';
       tagCol = COLORS.yellow;
+    } else if (r.orbShards) {
+      tag = `育成済み→オーブの欠片+${r.orbShards}`;
+      tagCol = COLORS.cyan;
     } else if (r.gear) {
       tag = `${r.owned}個目`;
       tagCol = COLORS.green;

@@ -26,7 +26,8 @@ import { GEAR_MAIN } from '../data/gear';
 import type { GearKey } from '../data/gear';
 import { GEAR_ENHANCE, BOOKS, MATERIALS } from '../data/materials';
 import { booksToCap, canEnhanceGear, canUseBook, enhanceGear, useBooks, xpToCap } from '../meta/enhance';
-import { materialIcon } from './materialIcon';
+import { materialIcon, orbIcon } from './materialIcon';
+import { awakenWithStone, canAwakenWithStone, rerollCost, rerollGear } from '../meta/orb';
 import type { HeroUnit } from '../meta/collection';
 import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
@@ -891,7 +892,12 @@ export class SelectScene extends Phaser.Scene {
       c.add(mg);
       c.add(textJP(this, mx + 88, my + 68, '？', 44, COLORS.dim).setOrigin(0.5));
     }
-    if (!plan) c.add(textJP(this, rx + 10, y + 440, `${matLabel(u)}があと ${need} 体足りない（ガチャで増やす）`, 21, COLORS.red));
+    // 同名が足りないとき、SSR は覚醒石を同名1体の代わりに使える（DECISIONS 419）
+    const byStone = !plan && canAwakenWithStone(save, u);
+    if (byStone) {
+      c.add(orbIcon(this, rx + 40, y + 446, 'awaken_stone', 48));
+      c.add(textJP(this, rx + 76, y + 430, `覚醒石を1つ使って覚醒できます（持っている数 ${save.orb?.awaken ?? 0}）`, 21, COLORS.yellow));
+    } else if (!plan) c.add(textJP(this, rx + 10, y + 440, `${matLabel(u)}があと ${need} 体足りない（ガチャで増やす）`, 21, COLORS.red));
     else {
       if (plan.crafted.length) {
         const made = plan.crafted.map((k) => `★${k.to}`);
@@ -902,12 +908,12 @@ export class SelectScene extends Phaser.Scene {
     const go = new NeonButton(this, rx + 380, y + 560, {
       w: 340,
       h: 76,
-      label: '覚醒する',
+      label: byStone ? '覚醒石で覚醒する' : '覚醒する',
       size: 26,
       accent: COLORS.yellow,
       fill: 0x5a4018,
       onPress: () => {
-        if (!fuse(save, uid)) return;
+        if (!(byStone ? awakenWithStone(save, uid) : fuse(save, uid))) return;
         persist();
         audio.select();
         this.buildPages();
@@ -923,7 +929,7 @@ export class SelectScene extends Phaser.Scene {
         this.tweens.add({ targets: ok, alpha: 0, delay: 1200, duration: 400, onComplete: () => ok.destroy() });
       },
     }).setName('fuse-go');
-    go.setEnabled(canFuse(save, u));
+    go.setEnabled(byStone || canFuse(save, u));
     c.add(go);
   }
 
@@ -1151,7 +1157,11 @@ export class SelectScene extends Phaser.Scene {
       c.add(sectionTitle(this, rx + 16, y + 246, '主効果', 368));
       row(mk, mainValue(f), y + 276, COLORS.green, { q: f.q, next: canUp ? mainValue(f, plusNow + 1) : undefined, name: 'gear-main' });
     }
-    c.add(sectionTitle(this, rx + 16, y + 314, `オプション ${f.opts.length}`, 368));
+    c.add(sectionTitle(this, rx + 16, y + 314, `オプション ${f.opts.length}`, 250));
+    // 錬成石で引き直す（DECISIONS 419）
+    c.add(
+      new NeonButton(this, rx + 330, y + 318, { w: 120, h: 34, label: '錬成', size: 17, accent: 0x7fe0a0, onPress: () => this.openReforge(f.uid) }).setName('gear-reforge'),
+    );
     if (!f.opts.length) c.add(textJP(this, rx + 26, y + 346, 'なし', 16, COLORS.dim));
     f.opts.forEach((o, k) => {
       // 職業のシナジーは、その職業（仕組みを持つキャラ）にだけ効く。効かないキャラでは暗く「（無効）」
@@ -1265,6 +1275,51 @@ export class SelectScene extends Phaser.Scene {
         },
       }).setName('gear-lock'),
     );
+  }
+
+  /** 錬成：錬成石で装備の数値・オプションを引き直す（DECISIONS 419）。装備の詳細の上に小さく重ねる */
+  private openReforge(gearUid: string) {
+    const f = save.gear.find((g) => g.uid === gearUid);
+    if (!f) return;
+    const root = this.add.container(0, 0).setDepth(500).setName('reforge-panel');
+    const dim = this.add.graphics();
+    dim.fillStyle(0x07040c, 0.7).fillRect(-640, -360, 2560, 1440);
+    root.add([dim, this.add.zone(640, 360, 2560, 1440).setInteractive()]);
+    const px = 340;
+    const py = 170;
+    const g = this.add.graphics();
+    drawFrame(g, px, py, 600, 380, 0.98, 0x241c34);
+    root.add(g);
+    const have = save.orb?.reforge ?? 0;
+    root.add(textJP(this, 640, py + 30, `${PILOTS[f.id].name}${plusLabel(f)}を錬成`, 26, COLORS.yellow).setOrigin(0.5, 0));
+    root.add(orbIcon(this, 560, py + 98, 'reforge_stone', 44));
+    root.add(textJP(this, 590, py + 98, `錬成石 ${have}`, 22, COLORS.text).setOrigin(0, 0.5));
+    root.add(textJP(this, 640, py + 132, `いまのレアリティ ${gearRarity(f)}。引き直すとレアリティも変わることがある\n強化値・装備レベル・ロックはそのまま`, 15, COLORS.dim, { align: 'center', lineSpacing: 4 }).setOrigin(0.5, 0));
+    const close = () => root.destroy(true);
+    const doIt = (mode: 'values' | 'options') => {
+      const before = gearRarity(f);
+      if (!rerollGear(save, gearUid, mode, new Rng(Date.now() ^ (Math.random() * 1e9)))) return;
+      persist();
+      audio.select();
+      close();
+      this.refresh();
+      this.openEquip();
+      const after = gearRarity(f);
+      const pop = textJP(this, 640, 300, before === after ? '錬成した！' : `錬成した！ ${before} → ${after}`, 34, after === 'SSR' ? COLORS.yellow : COLORS.green).setOrigin(0.5).setStroke('#1a0e06', 8).setDepth(500);
+      this.tweens.add({ targets: pop, y: 250, alpha: 0, delay: 600, duration: 700, ease: 'Cubic.out', onComplete: () => pop.destroy() });
+    };
+    const modes: ['values' | 'options', string][] = [
+      ['values', '数値だけ引き直す'],
+      ['options', 'オプションごと引き直す'],
+    ];
+    modes.forEach(([mode, label], i) => {
+      const cost = rerollCost(mode);
+      const b = new NeonButton(this, 490 + i * 300, py + 236, { w: 280, h: 60, label, sub: `錬成石 ${cost}つ`, size: 20, accent: 0x7fe0a0, onPress: () => doIt(mode) }).setName(`reforge-${mode}`);
+      b.setEnabled(have >= cost);
+      root.add(b);
+    });
+    if (have < rerollCost('values')) root.add(textJP(this, 640, py + 286, '錬成石はショップの「オーブ」で作れます', 15, COLORS.red).setOrigin(0.5, 0));
+    root.add(new NeonButton(this, 640, py + 336, { w: 200, h: 46, label: '閉じる', size: 20, accent: COLORS.magenta, onPress: close }).setName('reforge-close'));
   }
 
   /** 戦闘の設定：難易度・敵・味方の操作・ステージ */

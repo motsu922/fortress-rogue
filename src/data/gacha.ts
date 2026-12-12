@@ -6,7 +6,7 @@ export type BannerId = 'pilot' | 'tank';
 export const GACHA = {
   costSingle: 100,
   costTen: 900,
-  rates: { SSR: 0.03, SR: 0.17, R: 0.8 } as Record<Rarity, number>,
+  rates: { SSR: 0.05, SR: 0.2, R: 0.75 } as Record<Rarity, number>,
   /** 10連の最後の1枠は SR 以上確定 */
   tenGuaranteeSR: true,
   /** この回数 SSR が出なければ次は SSR 確定（天井） */
@@ -14,7 +14,7 @@ export const GACHA = {
   /** 限界突破の上限を超えた重複のコア変換量 */
   duplicateRefund: { R: 20, SR: 60, SSR: 200 } as Record<Rarity, number>,
   /** 初期所持：ダイヤ（召喚に使う）と金貨（強化に使う）。DECISIONS 175 */
-  startGems: 1500,
+  startGems: 3000,
   startCoins: 500,
   /** お試し：すべてのキャラクター（ガチャ限定も）を初めから使える（調整中の確認用。false でガチャで集める遊び方に戻る） */
   unlockAllHeroes: true,

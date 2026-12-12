@@ -33,7 +33,7 @@ describe('対戦のシーズン（DECISIONS 192）', () => {
     st.points = 240;
     const a = recordArena(s, 2, true, '2026-12'); // 240+32=272 → ゴールド
     expect(a.rankUp).toBe(true);
-    expect(a.rankReward).toEqual({ gems: 50 + 80, stone: 10 });
+    expect(a.rankReward).toEqual({ gems: 150 + 240, stone: 10 }); // ダイヤは3倍（DECISIONS 419）
     st.points = 240;
     expect(recordArena(s, 2, true, '2026-12').rankReward).toBeNull();
   });

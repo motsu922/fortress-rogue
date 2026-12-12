@@ -31,12 +31,12 @@ export interface EventDef {
 
 /** 3段の名前・難しさ・目安のレベル・その週の初クリアの報酬 */
 export const EVENT_TIERS: readonly { label: string; difficulty: Difficulty; level: number; reward: ShopBag }[] = [
-  { label: '初級', difficulty: 'easy', level: 1, reward: { gems: 60, coins: 3000 } },
-  { label: '中級', difficulty: 'normal', level: 15, reward: { gems: 120, stone: 15, book_m: 3 } },
-  { label: '上級', difficulty: 'hard', level: 30, reward: { gems: 250, gem: 5, book_l: 1 } },
+  { label: '初級', difficulty: 'easy', level: 1, reward: { gems: 180, coins: 3000 } },
+  { label: '中級', difficulty: 'normal', level: 15, reward: { gems: 360, stone: 15, book_m: 3 } },
+  { label: '上級', difficulty: 'hard', level: 30, reward: { gems: 750, gem: 5, book_l: 1 } },
 ];
 /** 3段とも勝った週のボーナス */
-export const EVENT_ALL_BONUS: ShopBag = { gems: 100, book_l: 1 };
+export const EVENT_ALL_BONUS: ShopBag = { gems: 300, book_l: 1 };
 
 export const EVENTS: readonly EventDef[] = [
   {

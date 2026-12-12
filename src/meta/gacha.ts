@@ -8,6 +8,7 @@ import { HERO_LIST } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
 import { addGear, addUnit } from './collection';
 import { noteDaily } from './daily';
+import { addShards, overflowShards } from './orb';
 import type { GearItem } from './gear';
 import type { SaveData } from './collection';
 
@@ -24,6 +25,8 @@ export interface PullResult {
   owned?: number;
   /** 装備品：引いた個体 */
   gear?: GearItem;
+  /** 育て切ったキャラが出て、手持ちに増やさずにオーブの欠片に変えた数（DECISIONS 419） */
+  orbShards?: number;
 }
 
 export function poolOf(banner: BannerId): { id: TankId | PilotId; rarity: Rarity }[] {
@@ -73,6 +76,13 @@ export function pull(save: SaveData, banner: BannerId, count: 1 | 10, rng: Rng):
     // 英雄：同じキャラも別の個体として増える（星1・Lv1）。覚醒は融合で
     if (banner === 'tank') {
       const prev = save.tanks[item.id as TankId] ?? 0;
+      // 赤★6まで育て切ったキャラは、手持ちに増やさずにオーブの欠片へ（DECISIONS 419）
+      const shards = overflowShards(save, item.id as TankId);
+      if (shards > 0) {
+        addShards(save, shards);
+        results.push({ banner, id: item.id, rarity: item.rarity, isNew: false, limitBreak: null, refund: 0, pity: pityHit, owned: prev, orbShards: shards });
+        continue;
+      }
       addUnit(save, item.id as TankId);
       results.push({ banner, id: item.id, rarity: item.rarity, isNew: prev === 0, limitBreak: null, refund: 0, pity: pityHit, owned: prev + 1 });
       continue;
