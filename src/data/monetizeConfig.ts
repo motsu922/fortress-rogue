@@ -13,7 +13,7 @@ export const MONETIZE = {
     testing: true,
   },
   /** App Store Connect に登録する商品 ID の先頭（例：'jp.example.arch.' + 'gems_120'） */
-  productPrefix: 'com.example.arklegend.',
+  productPrefix: 'jp.motsu.archchronicle.',
 } as const;
 
 /** ゲームの中の商品 ID（src/data/shop.ts の GEM_PRODUCTS）→ ストアの商品 ID */

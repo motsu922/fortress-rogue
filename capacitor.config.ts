@@ -5,7 +5,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
  * appId は App Store Connect に登録するバンドルIDに合わせて変更すること（docs/IOS.md）。
  */
 const config: CapacitorConfig = {
-  appId: 'com.example.arklegend',
+  appId: 'jp.motsu.archchronicle',
   appName: 'アーチクロニクル',
   webDir: 'dist',
   backgroundColor: '#141020',

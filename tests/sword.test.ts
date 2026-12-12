@@ -120,7 +120,7 @@ describe('騎士（特攻と突き飛ばし）', () => {
     expect(hits).toBe(1);
     expect(me.charging).toBeNull();
     expect(b.phase).toBe('aiming');
-    // スタミナ制（DECISIONS 407・409）：近接は1回 30。続けて攻撃でき、足りなくなったら使えない
+    // スタミナ制（DECISIONS 407・414）：近接は1回 30。続けて攻撃でき、足りなくなったら使えない
     expect(b.staminaLeft(me)).toBe(70);
     for (const left of [40, 10]) {
       b.apply({ type: 'weapon', weaponId: 'knock_strike' });

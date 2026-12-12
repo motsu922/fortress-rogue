@@ -6,13 +6,13 @@
 /** 運営者の情報（ここだけ書き換えれば全部の表示に入る） */
 export const OPERATOR = {
   /** 販売業者・発行者（個人なら氏名。屋号だけは不可） */
-  name: '【運営者の氏名または法人名】',
+  name: 'YUKI SUGIMOTO',
   /** 運営責任者（法人のとき。個人なら name と同じ） */
-  manager: '【運営責任者の氏名】',
+  manager: 'YUKI SUGIMOTO',
   /** 問い合わせ用のメール */
-  email: '【問い合わせ用のメールアドレス】',
+  email: 'motsu922a@gmail.com',
   /** プライバシーポリシー・利用規約を置く URL（App Store Connect にも登録する） */
-  siteUrl: '【公開ページの URL（例：https://example.github.io/arch-chronicle/）】',
+  siteUrl: 'https://motsu922.github.io/arch-chronicle/',
   /** 制定日 */
   date: '2026年12月7日',
 } as const;

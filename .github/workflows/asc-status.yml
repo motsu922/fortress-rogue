@@ -1,0 +1,38 @@
+name: App Store Connect の状態を見る（読むだけ）
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/asc-status.yml', 'tools/ci/asc_status.py']
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    env:
+      APP_STORE_CONNECT_ISSUER_ID: ${{ vars.APP_STORE_CONNECT_ISSUER_ID }}
+      APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ vars.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+      APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+      BUNDLE_ID: jp.motsu.archchronicle
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install pyjwt cryptography
+      - name: APIキーの形を整える
+        run: |
+          python3 - <<'PY'
+          import base64, os, re
+          s = os.environ.get('APP_STORE_CONNECT_PRIVATE_KEY', '').strip().strip('"').strip("'").replace('\\n', '\n').replace('\r', '')
+          body_of = lambda t: re.sub(r'\s+', '', re.sub(r'-----(BEGIN|END)[^-]*-----', '', t))
+          body = body_of(s)
+          if 'BEGIN' not in s:
+              try:
+                  dec = base64.b64decode(body, validate=True).decode()
+                  if 'BEGIN' in dec: body = body_of(dec)
+              except Exception: pass
+          path = os.path.join(os.environ['RUNNER_TEMP'], 'asc_key.p8')
+          os.umask(0o077)
+          with open(path, 'w') as f:
+              f.write('-----BEGIN PRIVATE KEY-----\n' + '\n'.join(body[i:i+64] for i in range(0, len(body), 64)) + '\n-----END PRIVATE KEY-----\n')
+          open(os.environ['GITHUB_ENV'], 'a').write(f'ASC_KEY_FILE={path}\n')
+          PY
+      - name: 状態を表示
+        run: python3 tools/ci/asc_status.py

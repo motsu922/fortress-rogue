@@ -1,9 +1,10 @@
 /**
  * ストーリーモード：章とステージ、戦闘の前後の会話（データ駆動。本文はここを書き換えるだけで差し替えられる）。DECISIONS 176。
- * 主人公の一行は はじめの3人（弓使い・騎士・聖職者）。魔法使いは 1-2 の後で仲間に加わる（DECISIONS 244）。会話の話し手は キャラID（一枚絵があれば出す）か 'narr'（語り）。
+ * 第一部（1〜3章）・第二部（4〜6章）・第三部（7〜9章）。主人公の一行は はじめの3人（弓使い・騎士・聖職者）。魔法使いは 1-2 の後で仲間に加わる（DECISIONS 244）。会話の話し手は キャラID（一枚絵があれば出す）か 'narr'（語り）。
  */
 import type { Difficulty } from '../core/types';
 import type { TankId } from './tanks';
+import { STORY_INTERLUDES } from './storyInterludes';
 
 export type Speaker = TankId | 'narr';
 export interface StoryLine {
@@ -633,7 +634,314 @@ export const STORY: StoryChapter[] = [
       },
     ],
   },
+  // 第三部「冥府の門」（DECISIONS 413）。下書き：arch-chronicle/story_part3_draft.md。バルド・オルガ・リナは一枚絵がまだ無いので名前だけ（語りの枠）、9-5 のバルドは仮に影盾の騎士の姿
+  {
+    id: 7,
+    part: 3,
+    title: '第7章 迷い出る死者',
+    subtitle: '閉じきらなかった門から、死者が帰ってくる',
+    stages: [
+      {
+        id: '7-1', no: 1, name: '帰ってきた人たち', stageId: 'meadow', difficulty: 'hard', turnGoal: 11,
+        enemies: [{ id: 'wisp' }, { id: 'skeleton_warrior' }, { id: 'skeleton_warrior' }],
+        before: [
+          { who: 'narr', text: '影の紋章が砕けて半年。夜空には星が戻り、村には静かな日々が続いていた。' },
+          { who: 'narr', text: 'けれどある晩から、亡くなったはずの人が村の外れに立っている、という噂が流れはじめた。' },
+          { who: A, text: '見て、草原に青い火が……それに、骸骨まで！' },
+          { who: K, text: '村には近づけさせない。前は俺だ。' },
+          { who: C, text: '待ってください。あの火の中から、声が聞こえるんです。' },
+        ],
+        after: [
+          { who: M, text: '声？ 私には、風の音しか聞こえなかったけど。' },
+          { who: C, text: '「さむい」「かえりたい」って……。死者の声、だと思います。' },
+          { who: A, text: 'ノエルにだけ聞こえるの？' },
+        ],
+      },
+      {
+        id: '7-2', no: 2, name: '教会の鐘', stageId: 'hills', difficulty: 'hard', turnGoal: 11,
+        enemies: [{ id: 'necromancer' }, { id: 'wisp' }, { id: 'goblin_shaman' }],
+        before: [
+          { who: 'narr', text: '真夜中、誰もいない教会の鐘が鳴った。' },
+          { who: 'necromancer', text: '門のすき間から、死者はいくらでも湧いてくる。主の帰りを待つまでもないわ。', right: true },
+          { who: M, text: 'また死者を操る気？ 今度は村の中で好きにはさせない！' },
+        ],
+        after: [
+          { who: 'narr', name: '？？？', text: '……おねえちゃん、わたしの声、聞こえる？' },
+          { who: C, text: '聞こえます。あなたは、誰？' },
+          { who: 'narr', name: '？？？', text: 'リナ。お父さんをさがしてるの。お父さん、ずっと泣いてるから。' },
+          { who: 'narr', text: '小さな声は、それきり消えた。' },
+        ],
+      },
+      {
+        id: '7-3', no: 3, name: '紅いフード', stageId: 'highland', difficulty: 'hard', turnGoal: 12,
+        enemies: [{ id: 'hood_sword', level: 47, stars: 5 }, { id: 'shadow_assassin', level: 46, stars: 5 }],
+        before: [
+          { who: 'hood_sword', text: '久しぶりね、光の紋章の英雄。腕がなまっていないか、確かめさせて。', right: true },
+          { who: K, text: '……ルージュ。' },
+          { who: A, text: 'また何かたくらんでるの？' },
+          { who: 'hood_sword', text: 'たくらんでいたら、こんなに正直に名乗らないわ。', right: true },
+        ],
+        after: [
+          { who: 'hood_sword', text: '合格。……冥府の門が、まだ閉じきっていないの。死者はそこから迷い出ている。', right: true },
+          { who: 'hood_sword', text: '影を見守ると決めたのは、私も同じ。しばらく手を貸すわ。それが私の償い。', right: true },
+          { who: M, text: '信じていいのかしら。' },
+          { who: C, text: '……信じてみましょう。影を知っている人の力が、きっと要ります。' },
+        ],
+      },
+      {
+        id: '7-4', no: 4, name: '死者の行列', stageId: 'terraces', difficulty: 'hard', turnGoal: 12,
+        enemies: [{ id: 'shadow_guard', level: 46, stars: 5 }, { id: 'skeleton_warrior' }, { id: 'skeleton_warrior' }, { id: 'wisp' }],
+        before: [
+          { who: 'narr', text: '段々の砦跡を、死者の列が北へ進んでいく。先頭には、古い鎧の騎士がいた。' },
+          { who: 'shadow_guard', name: '亡霊の騎士', text: '生者は、ここで引き返せ。', right: true },
+          { who: K, text: 'その鎧の紋……父の隊の紋だ。' },
+        ],
+        after: [
+          { who: 'shadow_guard', name: '亡霊の騎士', text: 'その剣筋……バルド隊長の息子か。', right: true },
+          { who: 'shadow_guard', name: '亡霊の騎士', text: '隊長は生きている。十年前から、門の向こうで、ひとり門を押さえておられる。', right: true },
+          { who: K, text: '父が……生きている？' },
+          { who: A, text: 'アルト！ 行こう、門まで！' },
+        ],
+      },
+      {
+        id: '7-5', no: 5, name: '門へ続く橋', stageId: 'bridge', difficulty: 'hard', turnGoal: 12,
+        enemies: [{ id: 'dark_elf_sniper' }, { id: 'shadow_hunter', level: 46, stars: 5 }, { id: 'skeleton_warrior' }, { id: 'troll' }],
+        before: [
+          { who: 'hood_sword', text: 'この橋の先が、冥府の門。死者も魔物も、門に引き寄せられているわ。', right: true },
+          { who: C, text: '声がたくさん……みんな、門の向こうへ帰りたがっています。' },
+          { who: K, text: '……前は俺が引き受ける。誰も欠けさせない。' },
+        ],
+        after: [
+          { who: M, text: 'アルト、さっきから一人で前に出すぎよ。' },
+          { who: C, text: '約束しましたよね。一人で突っ込みそうになったら、私が止めるって。' },
+          { who: K, text: '……すまない。父のことを聞いて、焦っていた。' },
+        ],
+      },
+      {
+        id: '7-6', no: 6, name: '冥府の門番', stageId: 'fortress', difficulty: 'hard', turnGoal: 14, boss: true,
+        enemies: [{ id: 'hydra' }, { id: 'necromancer' }, { id: 'wisp' }],
+        before: [
+          { who: 'narr', text: '崖の上に、黒い門が口を開けていた。その前で、いくつもの首を持つ番犬が吠える。' },
+          { who: 'hood_sword', text: '冥府の番犬よ。門に近づく者は、生者も死者もかみ砕く。', right: true },
+          { who: A, text: '門の向こうにアルトのお父さんがいるなら、ここで止まれない！' },
+        ],
+        after: [
+          { who: 'narr', text: '番犬が倒れると、門の奥から、低い声が響いた。' },
+          { who: 'narr', name: 'バルド（声）', text: '……来るな、アルト。ここは、生きた者の来る場所ではない。' },
+          { who: K, text: '父さん！' },
+          { who: 'narr', text: '声はそれきり途切れた。一行は、冥府へ降りると決めた。第7章 完。' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 8,
+    part: 3,
+    title: '第8章 冥府の都',
+    subtitle: '死者の国で、囚われた師匠と召喚士の過去にめぐり会う',
+    stages: [
+      {
+        id: '8-1', no: 1, name: '死者の国', stageId: 'canyon', difficulty: 'hard', turnGoal: 12,
+        enemies: [{ id: 'skeleton_warrior' }, { id: 'skeleton_warrior' }, { id: 'wisp' }, { id: 'necromancer' }],
+        before: [
+          { who: 'narr', text: '門をくぐると、色のない谷が広がっていた。空には、紫の月がひとつ浮かんでいる。' },
+          { who: 'abyss_knight', text: 'ここが冥府だ。竜の眠りの、さらに底にある国。案内しよう。', right: true },
+          { who: A, text: 'ヴァルゼス！ 来てくれたんだ。' },
+          { who: 'abyss_knight', text: '十年前、我はあの騎士を門の奥へ通した。今度は、その息子を通す番だ。', right: true },
+        ],
+        after: [
+          { who: M, text: '魔力が重い……長くいたら、生きた者は影に染まりそうね。' },
+          { who: 'abyss_knight', text: 'だから急げ。冥府の都は、谷の先だ。', right: true },
+        ],
+      },
+      {
+        id: '8-2', no: 2, name: '宵闇の番人', stageId: 'terraces', difficulty: 'hard', turnGoal: 12,
+        enemies: [{ id: 'dusk_mage', level: 47, stars: 5 }, { id: 'skeleton_warrior' }, { id: 'goblin_shield' }],
+        before: [
+          { who: 'dusk_mage', text: 'また会ったわね。今の雇い主は、冥府の召喚士。都の牢の鍵は、私が預かっているの。', right: true },
+          { who: M, text: '牢……？ そこに誰がいるの？' },
+          { who: 'dusk_mage', text: '知りたければ、宵闇の魔法に勝ってからね。', right: true },
+        ],
+        after: [
+          { who: 'dusk_mage', text: '……負けよ。牢の塔には、外から連れてこられた魔導士がひとり。召喚士は「オルガ」と呼んでいたわ。', right: true },
+          { who: M, text: 'オルガ……師匠！' },
+        ],
+      },
+      {
+        id: '8-3', no: 3, name: '嘆きの川', stageId: 'riverside', difficulty: 'hard', turnGoal: 12,
+        enemies: [{ id: 'wisp' }, { id: 'wisp' }, { id: 'harpy' }, { id: 'dark_elf_sniper' }],
+        before: [
+          { who: 'narr', text: '灰色の川が、ゆっくりと流れている。川の上を、たくさんの魂が漂っていた。' },
+          { who: C, text: '声が多すぎて……頭が割れそうです。' },
+          { who: A, text: 'ノエル、私の手につかまって。大丈夫、そばにいるよ。' },
+        ],
+        after: [
+          { who: 'narr', name: 'リナ（声）', text: 'おねえちゃん、また会えた。' },
+          { who: 'narr', name: 'リナ（声）', text: 'わたしのお父さん、ザカールっていうの。むかしは紋章を守る人だった。' },
+          { who: C, text: 'ザカール……。リナちゃん、お父さんは今、どこに？' },
+          { who: 'narr', name: 'リナ（声）', text: 'いちばん奥の門。わたしに会うために、門をこわそうとしてるの。' },
+        ],
+      },
+      {
+        id: '8-4', no: 4, name: '牢獄の塔', stageId: 'fortress', difficulty: 'hard', turnGoal: 13,
+        enemies: [{ id: 'necromancer' }, { id: 'skeleton_warrior' }, { id: 'shadow_guard', level: 47, stars: 5 }, { id: 'goblin_shield' }],
+        before: [
+          { who: 'narr', text: '都の外れに、黒い塔がそびえていた。' },
+          { who: M, text: '師匠は、あの塔の上にいる。……もう、待たせない。' },
+          { who: K, text: '道は俺が開く。ルミナは前だけ見ていろ。' },
+        ],
+        after: [
+          { who: 'narr', name: 'オルガ', text: '……来てしまったのね、ルミナ。帰りなさい。ここは、あなたの来る場所じゃない。' },
+          { who: M, text: 'いやよ！ 何年探したと思ってるの！' },
+          { who: 'narr', name: 'オルガ', text: '私は、門を広げる研究をさせられているの。逃げれば、門ごと地上があふれる。' },
+          { who: 'hood_sword', text: '鎖に、召喚士の魔力が結びつけてあるわ。番人を倒さない限り、外れない。', right: true },
+        ],
+      },
+      {
+        id: '8-5', no: 5, name: 'オルガの話', stageId: 'highland', difficulty: 'hard', turnGoal: 13,
+        enemies: [{ id: 'shadow_assassin', level: 48, stars: 5 }, { id: 'shadow_hunter', level: 48, stars: 5 }, { id: 'wisp' }],
+        before: [
+          { who: 'narr', text: '塔を囲む影の追手を食い止めながら、オルガは召喚士の過去を語った。' },
+          { who: 'narr', name: 'オルガ', text: 'ザカールは、昔、紋章を守る一族の長だった。' },
+          { who: 'narr', name: 'オルガ', text: '紋章の封印を強める儀式の夜、門のそばにいた娘のリナが、向こうへ引き込まれたの。' },
+          { who: C, text: 'だから、門を開いて……リナちゃんを取り戻そうと。' },
+          { who: 'narr', name: 'オルガ', text: '十年前、彼は最初に門をこじ開けようとした。それを命がけで止めたのが、バルドよ。' },
+        ],
+        after: [
+          { who: K, text: '父は……止めたあと、どうなった。' },
+          { who: 'narr', name: 'オルガ', text: '門の内側に残って、今も押さえているわ。でも十年の影で、半分のまれかけている。' },
+          { who: A, text: '急がなきゃ。アルトのお父さんも、リナちゃんも。' },
+        ],
+      },
+      {
+        id: '8-6', no: 6, name: '冥府の召喚士', stageId: 'lair', difficulty: 'hard', turnGoal: 15, boss: true,
+        enemies: [{ id: 'abyss_summoner', level: 48, stars: 5 }, { id: 'necromancer' }, { id: 'skeleton_warrior' }, { id: 'skeleton_warrior' }],
+        before: [
+          { who: 'abyss_summoner', text: 'オルガを連れ出すつもりか。紋章の英雄。', right: true },
+          { who: M, text: '師匠は返してもらうわ、ザカール！' },
+          { who: 'abyss_summoner', text: '……その名を、どこで聞いた。', right: true },
+          { who: C, text: 'リナちゃんからです。あなたが泣いているって、ずっと心配しています。' },
+          { who: 'abyss_summoner', text: '黙れ！ 娘の名を、軽々しく口にするな！', right: true },
+        ],
+        after: [
+          { who: 'narr', text: '鎖が砕け、オルガは自由になった。' },
+          { who: 'abyss_summoner', text: '娘に会うためなら、私は何度でも門を開く。……最奥の門で待っている。', right: true },
+          { who: 'narr', text: '召喚士は影に溶け、消えた。第8章 完。' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 9,
+    part: 3,
+    title: '第9章 十年の門',
+    subtitle: '門の最奥で、十年待ち続けた者たちがいる',
+    stages: [
+      {
+        id: '9-1', no: 1, name: '門の回廊', stageId: 'canyon', difficulty: 'hard', turnGoal: 13,
+        enemies: [{ id: 'shadow_guard', level: 48, stars: 5 }, { id: 'shadow_guard', level: 48, stars: 5 }, { id: 'wisp' }],
+        before: [
+          { who: 'narr', text: '冥府の最奥へ続く回廊。両側の壁に、黒い鎧の騎士たちが並んでいた。' },
+          { who: 'shadow_guard', name: '亡霊の騎士', text: 'ここから先は、隊長が十年守ってきた場所。生半可な覚悟では通せぬ。', right: true },
+          { who: K, text: '父さんに会いに来た。覚悟なら、ある。' },
+        ],
+        after: [
+          { who: 'shadow_guard', name: '亡霊の騎士', text: '……隊長と同じ目だ。行け。そして、隊長を連れて帰ってくれ。', right: true },
+        ],
+      },
+      {
+        id: '9-2', no: 2, name: 'リナの花畑', stageId: 'hills', difficulty: 'hard', turnGoal: 13,
+        enemies: [{ id: 'skeleton_warrior' }, { id: 'necromancer' }, { id: 'shadow_hunter', level: 49, stars: 5 }],
+        before: [
+          { who: 'narr', text: '冥府の中に、ひとつだけ色のある場所があった。白い花が、一面に咲いている。' },
+          { who: 'narr', name: 'リナ（声）', text: 'ここ、お父さんがむかし植えてくれた花なの。' },
+          { who: C, text: 'リナちゃん。お父さんに、伝えたいことはありますか。' },
+        ],
+        after: [
+          { who: 'narr', name: 'リナ（声）', text: '「もう泣かないで。わたしはずっと、そばにいるよ」って。' },
+          { who: C, text: '……必ず届けます。約束です。' },
+          { who: A, text: 'ノエル、かっこいい顔してる。' },
+        ],
+      },
+      {
+        id: '9-3', no: 3, name: '師弟の魔法', stageId: 'sky', difficulty: 'hard', turnGoal: 13,
+        enemies: [{ id: 'harpy' }, { id: 'harpy' }, { id: 'dark_elf_sniper' }, { id: 'wisp' }],
+        before: [
+          { who: 'narr', name: 'オルガ', text: 'ルミナ。あの夜、何も言わずにいなくなって、ごめんなさい。' },
+          { who: M, text: '謝るのは、帰ってからにして。……今は、一緒に戦ってくれるんでしょ。' },
+          { who: 'narr', name: 'オルガ', text: 'ええ。あなたの魔法がどこまで育ったか、見せてちょうだい。' },
+        ],
+        after: [
+          { who: 'narr', name: 'オルガ', text: '……強くなったわね。もう、私の弟子じゃなくて、立派な魔法使い。' },
+          { who: M, text: 'それは……仲間がいたからよ。' },
+        ],
+      },
+      {
+        id: '9-4', no: 4, name: '冥府の大軍', stageId: 'bridge', difficulty: 'hard', turnGoal: 13,
+        enemies: [{ id: 'troll' }, { id: 'orc_chief' }, { id: 'skeleton_warrior' }, { id: 'skeleton_warrior' }],
+        before: [
+          { who: 'narr', text: '最奥の門の手前。冥府の軍勢が、地鳴りのように押し寄せてくる。' },
+          { who: 'crimson_sword', text: '間に合ったな！ 後ろは俺たちが守る。前は任せた！', right: true },
+          { who: 'elf_archer', text: 'あのときの橋と同じです。今度も、きっと抜けられます！', right: true },
+          { who: 'hood_sword', text: '私も残るわ。影の扱いなら、慣れているもの。', right: true },
+        ],
+        after: [
+          { who: C, text: 'カイエンさん、リーフェさん、ルージュさん……必ず、追いつきます！' },
+          { who: 'narr', text: '一行は、最奥の門へ駆けこんだ。' },
+        ],
+      },
+      {
+        id: '9-5', no: 5, name: '十年の門', stageId: 'fortress', difficulty: 'hard', turnGoal: 14,
+        enemies: [{ id: 'shadow_guard', level: 50, stars: 5 }, { id: 'skeleton_warrior' }, { id: 'skeleton_warrior' }],
+        before: [
+          { who: 'narr', text: '門の前に、黒い影をまとった騎士が立っていた。盾には、アルトと同じ紋。' },
+          { who: 'shadow_guard', name: 'バルド', text: '……誰であろうと、この門は通さぬ。', right: true },
+          { who: K, text: '父さん、俺だ。アルトだ！' },
+          { who: 'shadow_guard', name: 'バルド', text: '……門を、守らねば……。', right: true },
+          { who: C, text: '影に心をのまれています。アルトさん、呼び続けてください。私が光で支えます！' },
+        ],
+        after: [
+          { who: 'narr', name: 'バルド', text: '……アルト、か。大きくなったな。' },
+          { who: K, text: '……十年、ずっと、ここに。' },
+          { who: 'narr', name: 'バルド', text: '門を押さえるのは、騎士の務めだ。だがもう、ひとりでは限界だった。' },
+          { who: A, text: 'アルト、泣いてもいいんだよ。' },
+          { who: K, text: '……今は、少しだけ。' },
+        ],
+      },
+      {
+        id: '9-6', no: 6, name: '冥府の召喚士ザカール', stageId: 'lair', difficulty: 'hard', turnGoal: 16, boss: true,
+        enemies: [{ id: 'abyss_summoner', level: 50, stars: 5 }, { id: 'dragon' }],
+        before: [
+          { who: 'abyss_summoner', text: 'バルドが倒れた今、門を止める者はいない。リナ、もうすぐ会えるぞ。', right: true },
+          { who: 'narr', text: '召喚士の背後で門が開き、影に染まった紫晶竜が姿を現した。' },
+          { who: M, text: '門を開けば、冥府も地上もあふれる。リナちゃんがそれを望んでると思うの！？' },
+          { who: K, text: 'みんな、行くぞ。誰も欠けずに、帰る！' },
+        ],
+        after: [
+          { who: 'abyss_summoner', text: '……まだだ。娘に、もう一度……。', right: true },
+          { who: C, text: 'ザカールさん。リナちゃんからの言葉です。「もう泣かないで。わたしはずっと、そばにいるよ」。' },
+          { who: 'abyss_summoner', text: '……リナ……。', right: true },
+          { who: 'narr', name: 'リナ（声）', text: 'お父さん。お花、ずっと咲いてるよ。' },
+          { who: 'abyss_summoner', text: '……私は、娘を泣かせていたのか。', right: true },
+          { who: 'abyss_summoner', text: '門は、私が内側から閉じる。バルドの十年は、今日から私が引き受けよう。リナと、ここで。', right: true },
+          { who: 'narr', text: '門が静かに閉じていく。最後のすき間から、白い花びらがひとつ、地上の風に舞った。' },
+          { who: 'narr', text: '数日後。村の教会の鐘が、今度は朝に鳴った。' },
+          { who: 'narr', name: 'バルド', text: 'ただいま、アルト。' },
+          { who: K, text: '……おかえり、父さん。' },
+          { who: 'narr', name: 'オルガ', text: 'さて、ルミナ。研究の続きは、あなたたちの旅を見ながらにしようかしら。' },
+          { who: A, text: 'うん、冒険はまだまだ続くよ！' },
+          { who: 'narr', text: 'アーチクロニクル 第三部 完。' },
+        ],
+      },
+    ],
+  },
 ];
+
+// 章の合間の会話（仲間4人の物語、storyInterludes.ts）を、初めて挑むときの会話の頭に入れる。DECISIONS 412
+for (const c of STORY) for (const s of c.stages) {
+  const pre = STORY_INTERLUDES[s.id];
+  if (pre) s.before = [...pre, ...s.before];
+}
 
 export const STORY_STAGES: StoryStage[] = STORY.flatMap((c) => c.stages);
 export function storyStage(id: string): StoryStage | undefined {
@@ -645,6 +953,7 @@ export const STORY_PARTS: number[] = [...new Set(STORY.map(partOf))];
 export const PART_NAME: Record<number, { title: string; shard: string }> = {
   1: { title: '第一部', shard: '紋章のかけら' },
   2: { title: '第二部', shard: '影の紋章の一片' },
+  3: { title: '第三部', shard: '門の封印' },
 };
 export function chapterOf(id: string): StoryChapter | undefined {
   return STORY.find((c) => c.stages.some((s) => s.id === id));
