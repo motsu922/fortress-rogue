@@ -92,7 +92,15 @@ test('プレイヤー操作：角度・強さ・わざを変えて放つと地�
   await expect.poll(async () => (await snap(page))?.phase).not.toBe('aiming');
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'e2e/screenshots/battle-shot.png' });
-  await expect.poll(async () => (await snap(page))!.turn, { timeout: 60_000 }).toBeGreaterThan(before.turn);
+  // スタミナ制（DECISIONS 407）：撃ったあともスタミナが残っていれば同じ手番に戻る。待機で手番を終える
+  await expect
+    .poll(async () => {
+      const s = (await snap(page))!;
+      if (s.turn > before.turn) return true;
+      if (s.phase === 'aiming') await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.cmdEndTurn());
+      return false;
+    }, { timeout: 60_000 })
+    .toBe(true);
   // 自分の一撃で地形が削れた（敵のトロールが岩壁を建てることがあるので、地形の総量ではなく爆発の記録で確かめる）
   const removed = await page.evaluate((from) =>
     (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog
