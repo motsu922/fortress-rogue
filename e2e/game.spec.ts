@@ -441,7 +441,7 @@ test('取り消しとパッド：引きを中心へ戻して離すと放たず�
   expect((await state()).phase).toBe('aiming');
 });
 
-test('騎士：2番目のわざは突き飛ばし、引っぱって離すと特攻で敵に体当たりする（近接の攻撃は1手番に1回）', async ({ page }) => {
+test('騎士：2番目のわざは突き飛ばし、引っぱって離すと特攻で敵に体当たりする（スタミナが続く限り何度でも）', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/?speed=2');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -457,7 +457,7 @@ test('騎士：2番目のわざは突き飛ばし、引っぱって離すと特�
       const s = (window as unknown as { __battleScene: any }).__battleScene;
       const me = s.battle.tanks[0];
       const foe = s.battle.tanks[1];
-      return { x: me.x, grounded: me.grounded, stabUsed: me.stabUsed, guarding: me.guarding, weapon: me.weaponId, foeHp: foe.hp, phase: s.battle.phase, active: s.battle.activeId };
+      return { x: me.x, grounded: me.grounded, stamina: s.battle.staminaLeft(me), guarding: me.guarding, weapon: me.weaponId, foeHp: foe.hp, phase: s.battle.phase, active: s.battle.activeId };
     });
   // 2番目のわざ＝突き飛ばし（盾を構えるは廃止。DECISIONS 378）。選ぶだけでは振らない
   await tapLogical(page, 1196, 623);
@@ -493,7 +493,7 @@ test('騎士：2番目のわざは突き飛ばし、引っぱって離すと特�
   await expect.poll(async () => (await state()).foeHp, { timeout: 10_000 }).toBeLessThan(before.foeHp);
   await expect.poll(async () => (await state()).grounded, { timeout: 10_000 }).toBe(true);
   const after = await state();
-  expect(after.stabUsed).toBe(true); // 近接の攻撃は1手番に1回（DECISIONS 400）
+  expect(after.stamina).toBe(60); // 特攻でスタミナ 40 を使う（DECISIONS 407）
   expect(after.phase).toBe('aiming'); // 特攻しても手番は続く
   expect(after.active).toBe(0);
 });

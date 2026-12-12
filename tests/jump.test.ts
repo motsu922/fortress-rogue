@@ -1,3 +1,5 @@
+import { staminaToPx } from '../src/combat/stamina';
+import { STAMINA } from '../src/data/turns';
 import { describe, expect, it } from 'vitest';
 import { Battle } from '../src/core/battle';
 import { FIXED_DT, JUMP_COST_PX, JUMP_VX, JUMP_VY } from '../src/data/balance';
@@ -67,13 +69,14 @@ describe('jump', () => {
     const b = new Battle(setup);
     const me = b.active!;
     const def = b.defOf(me);
-    const jumps = Math.floor(def.moveRange / JUMP_COST_PX);
+    // スタミナ制（DECISIONS 407）：跳ぶのもスタミナを使う。満タンで跳べる回数
+    const jumps = Math.floor(staminaToPx(STAMINA.max, def) / JUMP_COST_PX);
     let ok = 0;
     for (let k = 0; k < jumps + 2; k++) {
       if (b.apply({ type: 'jump' })) ok++;
       for (let i = 0; i < 240; i++) b.step();
     }
-    expect(ok).toBe(jumps); // 移動力が尽きたら跳べない
+    expect(ok).toBe(jumps); // スタミナが尽きたら跳べない
     expect(me.moveUsed).toBe(jumps * JUMP_COST_PX);
     expect(b.eventLog.filter((e) => e.type === 'jump')).toHaveLength(jumps);
     expect(b.eventLog.some((e) => e.type === 'land')).toBe(true);

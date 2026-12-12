@@ -1,3 +1,4 @@
+import { attackStamina } from '../combat/stamina';
 /** わざの効果の数値（戦闘中の長押し・編成画面のスキル詳細で共通） */
 import { GATE, NIGHT, SKILL_STEP, THROW_BUFF, TUNE_BOOST, TURRET, WRATH_BURST_MULT, lvBonus } from '../core/battle';
 import { FIELD_PULSE } from '../data/weapons';
@@ -32,12 +33,11 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
   const out: string[] = [];
   const wh = w.warhead;
   if (w.melee) {
-    out.push(`威力 ${Math.round(w.melee.damage * fp * sp)}`, `届く距離 ${w.melee.reach}`, '1手番に1回');
+    out.push(`威力 ${Math.round(w.melee.damage * fp * sp)}`, `届く距離 ${w.melee.reach}`);
     if (w.melee.backstab) out.push(`背後 ×${w.melee.backstab}`);
     if (w.melee.knock) out.push('突き飛ばす');
   } else if (w.leap) {
     if (w.leap.damage) out.push(`体当たり ${Math.round(w.leap.damage * fp * sp)}`);
-    out.push('1手番に1回');
     if (w.leap.fireTrail) out.push(`通った地面が燃える ${Math.round(w.leap.fireTrail.amount * sp)}×${w.leap.fireTrail.turns}手番`);
     if (w.leap.hide) out.push('着地で隠れる');
   } else if (w.guard) {
@@ -98,6 +98,10 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     if (wh.purgeReturn) out.push(`祓う範囲 ${Math.round(wh.purgeReturn.radius * sp)}`);
   }
   if (o.cooldown !== undefined) out.push(`クールタイム ${o.cooldown.toFixed(1)}秒`);
-  else if (o.turnCd !== undefined && !w.melee && !w.leap && !w.guard) out.push(o.turnCd === 0 ? 'クールダウン 0' : `クールダウン ${o.turnCd}`);
+  else if (o.turnCd !== undefined) {
+    // スタミナ制（DECISIONS 407）：使うスタミナと、クールダウン（0 ならスタミナの続く限り何度でも）
+    out.push(`スタミナ ${attackStamina(w, o.turnCd)}`);
+    if (o.turnCd > 0) out.push(`クールダウン ${o.turnCd}`);
+  }
   return out;
 }

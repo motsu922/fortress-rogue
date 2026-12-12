@@ -304,6 +304,9 @@ describe('ハルモニア：アンコール', () => {
     expect(castValue(b, me, 'encore')).toBeGreaterThan(0);
     expect(b.apply({ type: 'fire' })).toBe(true);
     expect(archer.nextTime).toBeLessThan(100);
+    // スタミナ制（DECISIONS 407）：押すだけのわざのあとも手番は続く。終えると仲間の番
+    for (let i = 0; i < 400 && b.phase !== 'aiming'; i++) b.step();
+    b.apply({ type: 'endTurn' });
     for (let i = 0; i < 400 && b.activeId === me.id; i++) b.step();
     expect(b.activeId).toBe(archer.id);
     // 使ったらしばらく使えない

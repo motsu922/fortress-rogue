@@ -39,6 +39,8 @@ export class TankView {
   aiming = false;
   /** 味方のオート中か（頭上に小さく「AUTO」）。BattleScene が設定する（DECISIONS 403） */
   auto = false;
+  /** 行動中のスタミナ（0〜1）。負なら出さない（DECISIONS 407） */
+  stamina = -1;
   private autoTag: Phaser.GameObjects.Text;
 
   constructor(scene: Phaser.Scene, state: TankState, colorIndex: number) {
@@ -244,6 +246,13 @@ export class TankView {
     g.fillRect(x, y, Math.round((w * this.shownHp) / s.maxHp), 2);
     g.fillStyle(hpCol, 1);
     g.fillRect(x, y, Math.round((w * s.hp) / s.maxHp), 2);
+    if (this.stamina >= 0 && active) {
+      // スタミナ：HPの下に黄色の細い帯（DECISIONS 407）
+      g.fillStyle(0x1a0e08, 0.9);
+      g.fillRect(x - 1, y + 3, w + 2, 4);
+      g.fillStyle(this.stamina >= 0.4 ? 0xffd040 : 0xff8a30, 1);
+      g.fillRect(x, y + 4, Math.round(w * Math.min(1, this.stamina)), 2);
+    }
     if (s.poison) {
       // 毒：緑のしずく（炎上は橙）
       g.fillStyle(s.poison.burn ? 0xff7040 : 0x8aff5a, 1);

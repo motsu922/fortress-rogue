@@ -1,3 +1,4 @@
+import { STAMINA } from '../data/turns';
 import Phaser from 'phaser';
 import { ATB_RATE } from '../data/atb';
 import { MEDAL_HOLE, POWER_GROOVE, hasUi, loadUiArt, uiKey } from './uiArt';
@@ -1008,13 +1009,13 @@ export class HudScene extends Phaser.Scene {
       const w = b.weaponFor(t, wid);
       // ターン制：クールダウン（0＝毎回使える）。リアルタイム：秒のクールタイム
       const cd = b.turnCooldown(w);
-      const cdText = this.bs.realtime ? `${b.weaponCooldown(t, w).toFixed(1)}秒` : cd === 0 ? '毎回使える' : `あと${cd}ターン`;
+      const cdText = this.bs.realtime ? `${b.weaponCooldown(t, w).toFixed(1)}秒` : cd === 0 ? `スタミナ${b.attackCost(t, wid)}` : `スタミナ${b.attackCost(t, wid)}・${cd}ターン毎`;
       const btn = this.mkBtn(sl.x, sl.y, sl.w, sl.h, evoName(weaponLabel(b.defOf(t), wid, WEAPONS[wid].name), b.evoTier(t, wid), ''), () => this.pressWeapon(i, wid), {
         size: 18,
         // アイコン付きは文字の場所が狭いので短く
         sub: weaponIcon(b.defOf(t), wid)
-          ? w.hideSelf ? '身を隠す' : w.decoy && !this.bs.realtime ? '分身を残す' : w.guard ? (this.bs.realtime && isHoldGuard(w) ? '押している間守る' : '守る') : w.melee || w.leap ? (this.bs.realtime ? cdText : '1手番に1回') : cdText
-          : w.hideSelf ? '身を隠す' : w.guard ? (this.bs.realtime ? (w.decoy ? '分身を残す' : w.revive ? '仲間を起こす' : '押している間守る') : '次の手番まで守る') : w.melee || w.leap ? (this.bs.realtime ? cdText : '1手番に1回') : cdText,
+          ? w.hideSelf ? '身を隠す' : w.decoy && !this.bs.realtime ? '分身を残す' : w.guard ? (this.bs.realtime && isHoldGuard(w) ? '押している間守る' : '守る') : cdText
+          : w.hideSelf ? '身を隠す' : w.guard ? (this.bs.realtime ? (w.decoy ? '分身を残す' : w.revive ? '仲間を起こす' : '押している間守る') : '次の手番まで守る') : cdText,
         accent: w.fx.color,
         icon: weaponIcon(b.defOf(t), wid),
         bare: true,
@@ -1146,8 +1147,8 @@ export class HudScene extends Phaser.Scene {
     const w = WEAPONS[wid];
     // 押している間の構えは、押した瞬間・離した瞬間に扱う
     if (this.bs.realtime && isHoldGuard(w)) return;
-    // 近接で攻撃したあとは攻撃できない（DECISIONS 287・400）
-    if (a && !this.bs.realtime && a.stabUsed && !(w.hideSelf || w.decoy)) return this.flash('攻撃したあとは、移動・隠れ身・影分身だけ');
+    // スタミナが足りないわざは使えない（DECISIONS 407）
+    if (a && !this.bs.realtime && this.bs.battle.turnCdLeft(a, wid) === 0 && !this.bs.battle.canAfford(a, wid)) return this.flash(`スタミナが足りない（${this.bs.battle.attackCost(a, wid)}いる）`);
     const noAim = !!(w.guard || w.melee || w.instant || w.cast);
     if (a && noAim && a.weaponId === wid) {
       // 押すだけのわざで、今は使えないもの（砲台が無い・直前に動いた仲間がいない）
@@ -1366,7 +1367,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   /** 短い知らせ（画面上部に一瞬） */
-  private flash(text: string) {
+  flash(text: string) {
     const t = textJP(this, 640, 160, text, 18, COLORS.dim).setOrigin(0.5).setDepth(100).setStroke('#1a0e06', 5);
     this.tweens.add({ targets: t, alpha: 0, y: 150, delay: 700, duration: 400, onComplete: () => t.destroy() });
   }
@@ -1910,8 +1911,10 @@ export class HudScene extends Phaser.Scene {
       const b = this.bs.battle;
       const t = b.active;
       if (t && this.bs.isPlayerTurn && !b.realtime) {
-        const def = b.defOf(t);
-        const k = Math.max(0, def.moveRange - t.moveUsed) / Math.max(1, def.moveRange);
+        // スタミナの残り（DECISIONS 407）
+        const k = b.staminaLeft(t) / STAMINA.max;
+        const lab = `歩く・スタミナ${Math.floor(b.staminaLeft(t))}`;
+        if (this.padLabels[0].text !== lab) this.padLabels[0].setText(lab);
         g.lineStyle(5, COLORS.green, 0.8 * a + 0.2);
         g.beginPath();
         g.arc(cx, cy, R + 6, Math.PI * 0.75, Math.PI * (0.75 + 1.5 * k));
@@ -2119,16 +2122,10 @@ export class HudScene extends Phaser.Scene {
           const left = b.turnCdLeft(shown, wid);
           const base = (btn.getData('sub0') as string | undefined) ?? btn.sub.text;
           if (btn.getData('sub0') === undefined) btn.setData('sub0', base);
-          const want = left > 0 ? `あと${left}ターン` : base;
+          const poor = left === 0 && !b.canAfford(shown, wid);
+          const want = left > 0 ? `あと${left}ターン` : poor ? 'スタミナ不足' : base;
           if (btn.sub.text !== want) btn.sub.setText(want);
-          if (left > 0) btn.setEnabled(false);
-        });
-      }
-      // ターン制：近接の攻撃（斬る・特攻）をした手番は、もう攻撃できない（隠れ身・影分身だけ。DECISIONS 400）
-      if (!this.bs.realtime && mine && shown.stabUsed) {
-        hdef.weapons.forEach((wid, i) => {
-          const w = WEAPONS[wid];
-          if (!(w.hideSelf || w.decoy)) this.weaponBtns[i]?.setEnabled(false);
+          if (left > 0 || poor) btn.setEnabled(false);
         });
       }
       // リアルタイム：わざの札にクールタイムの影

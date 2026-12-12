@@ -529,7 +529,7 @@ describe('キャラ固有スキル', () => {
       const b2 = new Battle(setup(['guardian'], ['orc_warrior'], 5));
       place(b2, 0, 200); place(b2, 1, 900);
       turnOf(b2, b2.tanks[0]);
-      b2.tanks[0].moveUsed = 9999; // 歩き切った
+      b2.tanks[0].moveUsed = b2.defOf(b2.tanks[0]).moveRange; // 歩き切った（スタミナ 40 残り）
       const s2 = planSwordStep(b2, 0, 'hard', new Rng(1));
       expect(s2.kind).toBe('leap');
     });

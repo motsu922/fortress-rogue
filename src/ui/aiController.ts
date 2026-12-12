@@ -74,6 +74,18 @@ export class AiController {
   }
 
   private afterStartPlan(plan: AiPlan, x: number) {
+    // スタミナ制（DECISIONS 407）：攻撃したあとの続き。当たる見込みのある一手が無ければ手番を終える
+    const me = this.battle.tanks[this.unitId];
+    if (!this.battle.realtime && !this.battle.mustShoot && (me.actSpent ?? 0) > 0) {
+      const s = plan.shot;
+      const worth = !!s && (s.expectedDamage > 0 || s.score >= 60);
+      if (!worth) {
+        this.stage = 'done';
+        this.thinking = false;
+        this.cmd({ type: 'endTurn' });
+        return;
+      }
+    }
     if (plan.moveTargetX !== null) {
       this.moveTarget = plan.moveTargetX;
       this.stage = 'move';
@@ -164,12 +176,11 @@ export class AiController {
         return;
       }
       case 'move': {
-        const def = b.defOf(me);
         const dx = (this.moveTarget ?? me.x) - me.x;
         if (Math.abs(me.x - this.lastX) < 0.01) this.moveStuck += dt;
         else this.moveStuck = 0;
         this.lastX = me.x;
-        if (Math.abs(dx) < 1.2 || me.moveUsed >= def.moveRange - 0.01 || this.moveStuck > 0.3 || Math.sign(dx) !== b.moveInput) {
+        if (Math.abs(dx) < 1.2 || b.moveLeft(me) <= 0.01 || this.moveStuck > 0.3 || Math.sign(dx) !== b.moveInput) {
           this.cmd({ type: 'move', dir: 0 });
           if (!me.grounded) return;
           if (this.planFor !== 'move') this.startPlan('move', false);
@@ -229,7 +240,7 @@ export class AiController {
       const def = b.defOf(me);
       // 歩いている途中で崖の手前に来たら止まる（DECISIONS 256：歩き続けて落ちない）
       const edge = this.swordMoveDir !== 0 && me.grounded && !simulateMove(b.terrain, me, this.swordMoveDir * 6, def).ok;
-      if (!edge && this.swordClock < this.swordMoveUntil && me.moveUsed < def.moveRange - 0.01) return;
+      if (!edge && this.swordClock < this.swordMoveUntil && b.moveLeft(me) > 0.01) return;
       this.swordMoveUntil = 0;
       this.cmd({ type: 'move', dir: 0 });
       this.timer = 0.25;
