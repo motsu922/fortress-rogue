@@ -47,3 +47,23 @@ export const SLOW = { base: 375, min: 0.1, max: 0.4, turns: 1 };
 export function slowRate(delay: number): number {
   return Math.min(SLOW.max, Math.max(SLOW.min, delay / (SLOW.base + delay)));
 }
+
+/**
+ * スタミナ（DECISIONS 407）：全キャラ共通。手番の始めに満タン（max）になり、歩く・跳ぶ・フック・攻撃・スキルで減る。
+ *  - 歩く：歩ける距離（moveRange）を歩き切ると walkFull 減る。歩くだけなら moveRange × max / walkFull まで歩ける。
+ *  - 跳ぶ・フック：これまでの移動力の消費（px）を、歩く量と同じ割合でスタミナに直す。
+ *  - 通常攻撃（クールダウン0のわざ）：attack 減る。スタミナが足りる間は同じ手番に何度でも使える。
+ *  - スキル（クールダウンのあるわざ・押すだけのわざ）：skill 減る。クールダウンがあるので1手番に1回。
+ *  - 攻撃したあとも、スタミナが残っていれば手番は続く（歩く・もう一度攻撃する・待機で終える）。minLeft 未満になったら手番を終える。
+ *  - 構え・隠れ身・影分身（guard のわざ）：guard 減る（攻撃のあとに身を守れるよう軽め）。
+ *  わざごとに WeaponDef.stamina で上書きできる。
+ *  walkFull 60・攻撃 40 にすると「歩き切って1回攻撃」がこれまでと同じで、歩かなければ2回攻撃できる。
+ */
+export const STAMINA = {
+  max: 100,
+  walkFull: 60,
+  attack: 40,
+  skill: 40,
+  guard: 20,
+  minLeft: 10,
+};

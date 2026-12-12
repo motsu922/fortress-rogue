@@ -92,7 +92,15 @@ test('プレイヤー操作：角度・強さ・わざを変えて放つと地�
   await expect.poll(async () => (await snap(page))?.phase).not.toBe('aiming');
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'e2e/screenshots/battle-shot.png' });
-  await expect.poll(async () => (await snap(page))!.turn, { timeout: 60_000 }).toBeGreaterThan(before.turn);
+  // スタミナ制（DECISIONS 407）：撃ったあともスタミナが残っていれば同じ手番に戻る。待機で手番を終える
+  await expect
+    .poll(async () => {
+      const s = (await snap(page))!;
+      if (s.turn > before.turn) return true;
+      if (s.phase === 'aiming') await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.cmdEndTurn());
+      return false;
+    }, { timeout: 60_000 })
+    .toBe(true);
   // 自分の一撃で地形が削れた（敵のトロールが岩壁を建てることがあるので、地形の総量ではなく爆発の記録で確かめる）
   const removed = await page.evaluate((from) =>
     (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog
@@ -214,8 +222,14 @@ test('編成：入手済みの職業と装備で出陣でき、補正が戦闘�
   // 2枠目を選び、盗賊＋影渡りの外套を割り当てる
   await tapLogical(page, 640, 98); // 2枠目
   // 盗賊のカード（所持キャラの一覧から名前で位置を調べる）→ 詳細が開く
+  // 全キャラ解放（DECISIONS 406）で一覧が複数ページになるので、盗賊のあるページまでめくる
   const card = await page.evaluate(() => {
     const sc = (window as unknown as { __game: any }).__game.scene.getScene('Select');
+    for (let i = 0; i < sc.pages.length; i++) {
+      if (sc.pages[sc.page].some((u: any) => u.tank === 'phantom')) break;
+      sc.page = (sc.page + 1) % sc.pages.length;
+      sc.drawGrid();
+    }
     const z = sc.grid.list.find((o: any) => o.name === 'tank-phantom');
     return { x: z.x, y: z.y };
   });
@@ -441,7 +455,7 @@ test('取り消しとパッド：引きを中心へ戻して離すと放たず�
   expect((await state()).phase).toBe('aiming');
 });
 
-test('騎士：2番目のわざは突き飛ばし、引っぱって離すと特攻で敵に体当たりする（近接の攻撃は1手番に1回）', async ({ page }) => {
+test('騎士：2番目のわざは突き飛ばし、引っぱって離すと特攻で敵に体当たりする（スタミナが続く限り何度でも）', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/?speed=2');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -457,7 +471,7 @@ test('騎士：2番目のわざは突き飛ばし、引っぱって離すと特�
       const s = (window as unknown as { __battleScene: any }).__battleScene;
       const me = s.battle.tanks[0];
       const foe = s.battle.tanks[1];
-      return { x: me.x, grounded: me.grounded, stabUsed: me.stabUsed, guarding: me.guarding, weapon: me.weaponId, foeHp: foe.hp, phase: s.battle.phase, active: s.battle.activeId };
+      return { x: me.x, grounded: me.grounded, stamina: s.battle.staminaLeft(me), guarding: me.guarding, weapon: me.weaponId, foeHp: foe.hp, phase: s.battle.phase, active: s.battle.activeId };
     });
   // 2番目のわざ＝突き飛ばし（盾を構えるは廃止。DECISIONS 378）。選ぶだけでは振らない
   await tapLogical(page, 1196, 623);
@@ -493,7 +507,7 @@ test('騎士：2番目のわざは突き飛ばし、引っぱって離すと特�
   await expect.poll(async () => (await state()).foeHp, { timeout: 10_000 }).toBeLessThan(before.foeHp);
   await expect.poll(async () => (await state()).grounded, { timeout: 10_000 }).toBe(true);
   const after = await state();
-  expect(after.stabUsed).toBe(true); // 近接の攻撃は1手番に1回（DECISIONS 400）
+  expect(after.stamina).toBe(60); // 特攻でスタミナ 40 を使う（DECISIONS 407）
   expect(after.phase).toBe('aiming'); // 特攻しても手番は続く
   expect(after.active).toBe(0);
 });
@@ -505,9 +519,9 @@ test('ボス戦：編成で「ボス」を選ぶと魔物の巣で大型ボス�
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await toSelect(page);
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
-  await tapLogical(page, 420, 676); // 戦闘の設定
-  await tapLogical(page, 866, 260); // 敵：ボス
-  await tapLogical(page, 640, 640); // 決定
+  await tapNamedIn(page, 'Select', 'battle-settings'); // 戦闘の設定
+  await tapNamedIn(page, 'Select', 'enemy-boss'); // 敵：ボス
+  await tapNamedIn(page, 'Select', 'settings-ok'); // 決定
   await tapLogical(page, 1130, 682);
   await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
   const info = await page.evaluate(() => {
@@ -1274,10 +1288,12 @@ test('新キャラ：アネモネの使い魔が戦場に出て撃ち（カメ�
     await tapLogical(page, pos.x, pos.y);
     await page.waitForTimeout(300);
   };
-  // 糸の守り（2つ目のわざ。DECISIONS 286）：1回目で選び、2回目で発動 → アネモネに盾。手番が終わる
+  // 糸の守り（2つ目のわざ。DECISIONS 286）：1回目で選び、2回目で発動 → アネモネに盾
   await tapNamed('weapon-1');
   await tapNamed('weapon-1');
   await page.waitForFunction(() => ((window as unknown as { __battleScene: any }).__battleScene.battle.tanks.find((t: any) => t.defId === 'anemone').shield ?? 0) > 0, null, { timeout: 10_000 });
+  // スタミナ制（DECISIONS 407）：守りのあとも手番は続くので、待機で終える
+  await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.cmdEndTurn());
   // 手番の終わりに使い魔が撃つ。見せ場：撃つ間は戦闘が止まり、カメラが寄って弾が飛ぶのを見せる（DECISIONS 263・288）
   await page.waitForFunction(() => !!(window as unknown as { __battleScene: any }).__battleScene.turretShow, null, { timeout: 10_000 });
   expect(await shotCount()).toBeGreaterThan(0);

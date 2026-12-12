@@ -5,6 +5,7 @@ import type { Battle } from '../core/battle';
 import type { Rng } from '../core/rng';
 import type { Difficulty, TankState } from '../core/types';
 import { FIXED_DT } from '../data/balance';
+import { moveLeftPx, staminaToPx } from '../combat/stamina';
 import { TANKS } from '../data/tanks';
 import { FIELD_PULSE, isSwordMove, WEAPONS } from '../data/weapons';
 import { REALTIME } from '../data/realtime';
@@ -102,7 +103,7 @@ function cloneTank(t: TankState): TankState {
 export function simulateMove(terrain: Terrain, tank: TankState, targetDx: number, def: TankDef = TANKS[tank.defId]): { x: number; y: number; ok: boolean; moved: number } {
   const b = cloneTank(tank);
   const dir: 1 | -1 = targetDx >= 0 ? 1 : -1;
-  const limit = Math.min(Math.abs(targetDx), def.moveRange - tank.moveUsed);
+  const limit = Math.min(Math.abs(targetDx), moveLeftPx(tank, def));
   let moved = 0;
   let stuck = 0;
   if (def.flying) {
@@ -535,6 +536,8 @@ function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile,
     if (isSwordMove(WEAPONS[weaponId]) || WEAPONS[weaponId].instant || WEAPONS[weaponId].cast) continue;
     // クールダウン中のわざは使えない（ターン制）
     if (!battle.realtime && battle.turnCdLeft(shooter, weaponId) > 0) continue;
+    // スタミナが足りないわざは使えない（DECISIONS 407。二度撃ち・星門の2発目は使わない）
+    if (!battle.mustShoot && !battle.canAfford(shooter, weaponId)) continue;
     if (WEAPONS[weaponId].carry && !carryAlly(me, tanks)) continue;
     // 星門の2発目：門の弾はもう撃てない（DECISIONS 383）
     if (battle.mustShoot && WEAPONS[weaponId].warhead.gate) continue;
@@ -606,14 +609,14 @@ function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile,
   // 押すだけの固有スキル（月夜・雷雲・聖域）：狙わないので、効きそうな量を見積もって候補に入れる
   for (const wid of def.weapons) {
     const w = battle.weaponFor(shooter, wid);
-    if (!w.instant || (!battle.realtime && battle.turnCdLeft(shooter, wid) > 0)) continue;
+    if (!w.instant || (!battle.realtime && !battle.usable(shooter, wid))) continue;
     const v = instantValue(battle, shooter, w.instant.kind) * (battle.realtime ? 1 : 1 - 0.06 * battle.turnCooldown(w));
     if (v > 0) top.push({ weaponId: wid, facing, angle: shooter.angle, power: shooter.power, score: v, expectedDamage: 0, selfDamage: 0, fallKill: false, impacts: [] });
   }
   // 押すだけのわざ（一斉射撃・アンコール。DECISIONS 195）
   for (const wid of def.weapons) {
     const w = battle.weaponFor(shooter, wid);
-    if (!w.cast || (!battle.realtime && battle.turnCdLeft(shooter, wid) > 0)) continue;
+    if (!w.cast || (!battle.realtime && !battle.usable(shooter, wid))) continue;
     const v = castValue(battle, shooter, w.cast) * (battle.realtime ? 1 : 1 - 0.06 * battle.turnCooldown(w));
     if (v > 0) top.push({ weaponId: wid, facing, angle: shooter.angle, power: shooter.power, score: v, expectedDamage: 0, selfDamage: 0, fallKill: false, impacts: [] });
   }
@@ -826,7 +829,10 @@ export function* planAiActionGen(battle: Battle, unitId: number, difficulty: Dif
   const blocked = (here.shots[0]?.expectedDamage ?? 0) < 1;
   if (allowMove && profile.moveOptions.length > 0 && (!profile.moveOnlyIfBlocked || blocked)) {
     // 移動先の候補：決まった割合の距離に加えて、味方のすぐ後ろ（敵から見て味方の陰。そこから撃つと味方を通って連鎖しやすい）
-    const dxs = profile.moveOptions.map((f) => f * def.moveRange);
+    // スタミナ制（DECISIONS 407）：歩いたあとに1回攻撃できる分は残す
+    const cheapest = Math.min(...def.weapons.filter((w) => !battle.realtime && battle.turnCdLeft(me, w) === 0).map((w) => battle.attackCost(me, w)), 1e9);
+    const budget = battle.realtime ? def.moveRange : Math.max(0, battle.moveLeft(me) - staminaToPx(cheapest < 1e9 ? cheapest : 0, def));
+    const dxs = profile.moveOptions.map((f) => f * def.moveRange).map((dx) => Math.sign(dx) * Math.min(Math.abs(dx), budget));
     const foes = battle.tanks.filter((t) => t.alive && t.team !== me.team);
     if (foes.length && !AI_TUNING.noBehind) {
       const fx = foes.reduce((n, t) => n + t.x, 0) / foes.length;
@@ -836,16 +842,16 @@ export function* planAiActionGen(battle: Battle, unitId: number, difficulty: Dif
         // 敵が跳ねる弾を持つなら、跳ね移られない少し離れた後ろも（DECISIONS 301）
         for (const back of bounceFoes(battle, me) > 0 ? [55, BOUNCE_HOP_RANGE + 12] : [55]) {
           const dx = al.x - dir * back - me.x;
-          if (Math.abs(dx) >= 8 && Math.abs(dx) <= def.moveRange) dxs.push(dx);
+          if (Math.abs(dx) >= 8 && Math.abs(dx) <= budget) dxs.push(dx);
         }
       }
     }
     // 仲間投げを持つなら、近接の仲間のそばへ寄る候補も（そこから投げられる。DECISIONS 259）
-    const carryW = def.weapons.find((w) => WEAPONS[w].carry && (battle.realtime || battle.turnCdLeft(me, w) <= 0));
+    const carryW = def.weapons.find((w) => WEAPONS[w].carry && (battle.realtime || battle.usable(me, w)));
     if (carryW) {
       for (const al of battle.tanks) {
         if (!al.alive || al.team !== me.team || al.id === me.id || !isMeleeDef(battle.defOf(al))) continue;
-        const dx = Math.max(-def.moveRange, Math.min(def.moveRange, al.x - me.x - Math.sign(al.x - me.x) * 40));
+        const dx = Math.max(-budget, Math.min(budget, al.x - me.x - Math.sign(al.x - me.x) * 40));
         if (Math.abs(dx) >= 8) dxs.push(dx);
       }
     }

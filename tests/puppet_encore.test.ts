@@ -304,6 +304,7 @@ describe('ハルモニア：アンコール', () => {
     expect(castValue(b, me, 'encore')).toBeGreaterThan(0);
     expect(b.apply({ type: 'fire' })).toBe(true);
     expect(archer.nextTime).toBeLessThan(100);
+    // アンコールは使うと手番が終わる（スタミナ制でも。DECISIONS 407）
     for (let i = 0; i < 400 && b.activeId === me.id; i++) b.step();
     expect(b.activeId).toBe(archer.id);
     // 使ったらしばらく使えない

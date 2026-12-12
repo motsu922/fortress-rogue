@@ -634,7 +634,7 @@ export const STORY: StoryChapter[] = [
       },
     ],
   },
-  // 第三部「冥府の門」（DECISIONS 411）。下書き：arch-chronicle/story_part3_draft.md。バルド・オルガ・リナは一枚絵がまだ無いので名前だけ（語りの枠）、9-5 のバルドは仮に影盾の騎士の姿
+  // 第三部「冥府の門」（DECISIONS 413）。下書き：arch-chronicle/story_part3_draft.md。バルド・オルガ・リナは一枚絵がまだ無いので名前だけ（語りの枠）、9-5 のバルドは仮に影盾の騎士の姿
   {
     id: 7,
     part: 3,
@@ -937,7 +937,7 @@ export const STORY: StoryChapter[] = [
   },
 ];
 
-// 章の合間の会話（仲間4人の物語、storyInterludes.ts）を、初めて挑むときの会話の頭に入れる。DECISIONS 410
+// 章の合間の会話（仲間4人の物語、storyInterludes.ts）を、初めて挑むときの会話の頭に入れる。DECISIONS 412
 for (const c of STORY) for (const s of c.stages) {
   const pre = STORY_INTERLUDES[s.id];
   if (pre) s.before = [...pre, ...s.before];

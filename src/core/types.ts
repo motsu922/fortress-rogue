@@ -125,6 +125,8 @@ export interface TankState extends TankBody {
   nextTime: number;
   lastActSeq: number;
   moveUsed: number;
+  /** この手番に攻撃・スキルで使ったスタミナ（DECISIONS 407。歩いた分は moveUsed から計算） */
+  actSpent?: number;
   stats: UnitStats;
   /** 攻撃力の一時強化（鼓舞・号令）：残り actions 回の射撃まで attack 倍 */
   buff?: { attack: number; actions: number };

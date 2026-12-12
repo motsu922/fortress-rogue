@@ -39,7 +39,10 @@ export class TankView {
   aiming = false;
   /** 味方のオート中か（頭上に小さく「AUTO」）。BattleScene が設定する（DECISIONS 403） */
   auto = false;
+  /** 行動中のスタミナ（0〜1）。負なら出さない（DECISIONS 407） */
+  stamina = -1;
   private autoTag: Phaser.GameObjects.Text;
+  private stText: Phaser.GameObjects.Text;
 
   constructor(scene: Phaser.Scene, state: TankState, colorIndex: number) {
     this.state = state;
@@ -75,6 +78,13 @@ export class TankView {
       .setDepth(41)
       .setResolution(4)
       .setStroke('#0a0610', 3)
+      .setVisible(false);
+    this.stText = scene.add
+      .text(0, 0, '', { fontFamily: '"DotGothic16", monospace', fontSize: '8px', color: '#ffe070' })
+      .setOrigin(0, 0.5)
+      .setDepth(41)
+      .setResolution(4)
+      .setStroke('#1a0e06', 3)
       .setVisible(false);
     this.sync(0, false);
   }
@@ -232,6 +242,7 @@ export class TankView {
     this.under.clear();
     this.label.setVisible(false);
     this.autoTag.setVisible(false);
+    this.stText.setVisible(false);
     if (!s.alive) return;
     // 陣営の色：味方＝若草、敵＝紅、第三勢力＝紫（HUDと同じ）
     const hpCol = [0x8ad860, 0xe05a4a, 0xb070e0][this.colorIndex] ?? 0xe05a4a;
@@ -244,6 +255,30 @@ export class TankView {
     g.fillRect(x, y, Math.round((w * this.shownHp) / s.maxHp), 2);
     g.fillStyle(hpCol, 1);
     g.fillRect(x, y, Math.round((w * s.hp) / s.maxHp), 2);
+    // スタミナ：行動中のキャラの真上（HP の帯の上）に、区切りのある大きめのゲージ（DECISIONS 407・408）
+    const showSt = this.stamina >= 0 && active;
+    const stLift = showSt ? 9 : 0;
+    if (showSt) {
+      const sw = def.boss ? 60 : 34;
+      const sx = Math.round(s.x - sw / 2);
+      const sy = y - 8;
+      const k = Math.max(0, Math.min(1, this.stamina));
+      g.fillStyle(0x1a0e08, 0.95);
+      g.fillRect(sx - 2, sy - 2, sw + 4, 8);
+      g.fillStyle(0x3a2a14, 1);
+      g.fillRect(sx, sy, sw, 4);
+      // 攻撃1回分（40）未満は橙、それ以上は黄色
+      g.fillStyle(k >= 0.4 ? 0xffd040 : 0xff8a30, 1);
+      g.fillRect(sx, sy, Math.round(sw * k), 4);
+      g.fillStyle(0xffffff, 0.45);
+      g.fillRect(sx, sy, Math.round(sw * k), 1);
+      // 10 ごとの区切り
+      g.fillStyle(0x1a0e08, 0.9);
+      for (let i = 1; i < 10; i++) g.fillRect(sx + Math.round((sw * i) / 10), sy, 1, 4);
+      const n = String(Math.floor(k * 100));
+      if (this.stText.text !== n) this.stText.setText(n);
+      this.stText.setColor(k >= 0.4 ? '#ffe070' : '#ffa050').setPosition(sx + sw + 4, sy + 2).setVisible(true);
+    }
     if (s.poison) {
       // 毒：緑のしずく（炎上は橙）
       g.fillStyle(s.poison.burn ? 0xff7040 : 0x8aff5a, 1);
@@ -313,7 +348,7 @@ export class TankView {
       const k = t;
       u.lineStyle(1.5, 0xffd870, 0.8 * (1 - k));
       u.strokeEllipse(s.x, s.y, rw * 2 * (1 + k * 0.8), rw * 0.55 * (1 + k * 0.8));
-      const yy = y - 9 - Math.round(Math.abs(Math.sin(t * Math.PI * 2)) * 4);
+      const yy = y - 9 - stLift - Math.round(Math.abs(Math.sin(t * Math.PI * 2)) * 4);
       g.fillStyle(0x3a1e08, 1);
       g.fillTriangle(s.x - 8, yy - 8, s.x + 8, yy - 8, s.x, yy + 3);
       g.fillStyle(0xffd870, 1);
@@ -323,7 +358,7 @@ export class TankView {
       this.label.setPosition(s.x, yy - 9).setVisible(true);
     } else if (active) {
       const t = (Date.now() % 800) / 800;
-      const yy = y - 6 - Math.round(Math.sin(t * Math.PI * 2) * 2);
+      const yy = y - 6 - stLift - Math.round(Math.sin(t * Math.PI * 2) * 2);
       g.fillStyle(0x3a1e08, 1);
       g.fillTriangle(s.x - 4, yy - 4, s.x + 4, yy - 4, s.x, yy + 2);
       g.fillStyle(s.team === 0 ? 0xf0c860 : 0xff7060, 1);
@@ -338,5 +373,6 @@ export class TankView {
     this.under.destroy();
     this.label.destroy();
     this.autoTag.destroy();
+    this.stText.destroy();
   }
 }

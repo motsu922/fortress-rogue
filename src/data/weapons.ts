@@ -138,6 +138,8 @@ export interface WeaponDef {
   pierceUnits?: { max: number; damageMult: number };
   /** ターン制のクールダウン（自分の手番の回数）。無ければわざの重さから決める（data/turns.ts） */
   cooldownTurns?: number;
+  /** 1回に使うスタミナ（DECISIONS 407）。無ければ通常攻撃 STAMINA.attack・スキル STAMINA.skill */
+  stamina?: number;
   /** メテオ：最高点で真下へ急降下 */
   /** 隕石：最高点で、近くの敵（lockRange 以内）へ向けて一直線に落ちる。いなければ真下 */
   meteor?: { dropSpeed: number; lockRange: number };

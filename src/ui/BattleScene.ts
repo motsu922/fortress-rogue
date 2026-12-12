@@ -1,3 +1,4 @@
+import { STAMINA } from '../data/turns';
 import { REALTIME } from '../data/realtime';
 import { awakening, unitLevel } from '../meta/progression';
 import { haptic } from '../platform/haptics';
@@ -552,7 +553,7 @@ export class BattleScene extends Phaser.Scene {
     const a = this.battle.active;
     if (!a || !this.isPlayerTurn || a.hook || this.battle.defOf(a).flying) return false;
     if (this.battle.realtime) return (a.hookCd ?? 0) <= 0;
-    return this.battle.defOf(a).moveRange - a.moveUsed >= hookTurnCost(this.battle.defOf(a));
+    return this.battle.moveLeft(a) >= hookTurnCost(this.battle.defOf(a));
   }
 
   // ---------- 入力（HUD/キーボードから） ----------
@@ -585,7 +586,7 @@ export class BattleScene extends Phaser.Scene {
   get canJump(): boolean {
     const a = this.battle.active;
     if (this.battle.realtime) return !!a && this.isPlayerTurn && a.grounded && !a.hook && !this.battle.defOf(a).flying;
-    return !!a && this.isPlayerTurn && a.grounded && this.battle.defOf(a).moveRange - a.moveUsed >= JUMP_COST_PX;
+    return !!a && this.isPlayerTurn && a.grounded && this.battle.moveLeft(a) >= JUMP_COST_PX;
   }
   /** ジャンプ（移動ボタンを押したままなら、その方向へ跳ぶ） */
   cmdJump() {
@@ -897,6 +898,12 @@ export class BattleScene extends Phaser.Scene {
     if (!this.isPlayerTurn) return;
     audio.moveHum(false);
     this.battle.apply({ type: 'move', dir: 0 });
+    const a = this.battle.active;
+    // スタミナが足りずに撃てない（DECISIONS 407）
+    if (a && !this.battle.realtime && this.battle.turnCdLeft(a, a.weaponId) === 0 && !this.battle.canAfford(a, a.weaponId)) {
+      (this.scene.get('Hud') as unknown as { flash?: (t: string) => void }).flash?.(`スタミナが足りない（${this.battle.attackCost(a, a.weaponId)}いる）・待機で手番を終える`);
+      return;
+    }
     this.battle.apply({ type: 'fire' });
   }
   cmdEndTurn() {
@@ -1498,6 +1505,7 @@ export class BattleScene extends Phaser.Scene {
       const t = this.battle.tanks[i];
       v.aiming = this.aiming;
       v.auto = t.team === PLAYER_TEAM && !AUTO_PLAYER && this.isAuto(t.id);
+      v.stamina = this.battle.realtime || !t.alive ? -1 : this.battle.staminaLeft(t) / STAMINA.max;
       const isActive = (this.battle.phase === 'aiming' || (this.battle.phase === 'live' && !AUTO_PLAYER)) && active?.id === t.id;
       v.sync(realDt, isActive, isActive && t.team === PLAYER_TEAM && t.controller === 'human' && !AUTO_PLAYER);
       if (t.alive && this.battle.defOf(t).flying) this.effects.thruster(t.x - t.facing * 12, t.y - 4);

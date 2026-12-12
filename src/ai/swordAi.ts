@@ -10,6 +10,7 @@ import { WEAPONS } from '../data/weapons';
 import type { WeaponDef, WeaponId } from '../data/weapons';
 import { AI_PROFILES, castValue, instantValue, positionSafety, simulateMove } from './ai';
 import { JUMP_COST_PX } from '../data/balance';
+import { staminaToPx } from '../combat/stamina';
 import { hookTurnCost } from '../core/battle';
 
 export type SwordStep =
@@ -50,13 +51,16 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   const guard = def.weapons.map((w) => WEAPONS[w]).find((w) => w.guard && !w.decoy && !w.revive && !w.hideSelf) ?? null;
   const foes = b.tanks.filter((o) => o.alive && o.team !== me.team);
   if (foes.length === 0) return { kind: 'end' };
-  // 近接の攻撃（斬る・刺す・特攻）は1手番に1回（DECISIONS 285・400）。攻撃した後は「もう攻撃できない」として扱う
-  const stabOk = !!melee && !(me.stabUsed && !b.realtime);
-  // 攻撃した手番は、もう攻撃できない（DECISIONS 287・400）
-  const pounced = !b.realtime && !!me.stabUsed;
+  // スタミナ制（DECISIONS 407）：近接の攻撃はスタミナが足りる間は何度でも振れる
+  const stabOk = !!melee && b.canAfford(me, melee.id);
+  // 攻撃したあと、もうどの攻撃にもスタミナが足りない
+  const pounced = !b.realtime && (me.actSpent ?? 0) > 0 && !def.weapons.some((w) => !WEAPONS[w].guard && b.usable(me, w));
+  // 歩いたあとに1回攻撃できる分は残して歩く（攻撃できるなら）
+  const reservePx = b.realtime || !melee || !stabOk ? 0 : staminaToPx(b.attackCost(me, melee.id), def);
+  const walkLeft = b.realtime ? Infinity : b.moveLeft(me) - reservePx;
   // 隠れ身・影分身：押すだけ（2手番に1回）
-  const hideW = def.weapons.find((w) => WEAPONS[w].hideSelf && (b.realtime ? b.cooldownLeft(me, w) <= 0 : b.turnCdLeft(me, w) <= 0));
-  const decoyReady = def.weapons.includes('decoy') && !me.decoy && (b.realtime ? b.cooldownLeft(me, 'decoy') <= 0 : b.turnCdLeft(me, 'decoy') <= 0);
+  const hideW = def.weapons.find((w) => WEAPONS[w].hideSelf && (b.realtime ? b.cooldownLeft(me, w) <= 0 : b.usable(me, w)));
+  const decoyReady = def.weapons.includes('decoy') && !me.decoy && (b.realtime ? b.cooldownLeft(me, 'decoy') <= 0 : b.usable(me, 'decoy'));
   const leapW = def.weapons.some((w) => WEAPONS[w].leap?.once);
   // 0) 押すだけの固有スキル（聖域など）：効きそうなら先に使う（使うと手番が終わる）
   for (const wid of def.weapons) {
@@ -104,7 +108,7 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   const dirTo: 1 | -1 = near.x >= me.x ? 1 : -1;
   // 2) 特攻：軌跡が敵の体を通る跳び方を探す（当たる敵が多いほど、着地が安全なほど良い）
   // 闇討ちは1手番に1回・クールタイム中は使えない
-  const ready = (w: WeaponDef) => !(w.leap?.hide && me.hiddenUsed && !b.realtime) && !pounced && b.cooldownLeft(me, w.id) <= 0 && (b.realtime || b.turnCdLeft(me, w.id) <= 0);
+  const ready = (w: WeaponDef) => !(w.leap?.hide && me.hiddenUsed && !b.realtime) && !pounced && b.cooldownLeft(me, w.id) <= 0 && (b.realtime || b.usable(me, w.id));
   const leaps = def.weapons.map((w) => WEAPONS[w]).filter((w) => w.leap && ready(w));
   // 固有の跳躍（竜爪・天翔・紅の連斬など）は効果が上乗せされるので、当たるなら優先する
   for (const lw of [...leaps].sort((x, y) => Number(x.id === 'leap') - Number(y.id === 'leap'))) {
@@ -141,7 +145,7 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   // 刺して離れる（盗賊）：もう刺せない（この手番で攻撃済み）なら近づかない。近くにいれば離れ、遠ければ飛び道具
   const spent = (!!melee && !stabOk) || pounced;
   if (def.hitRefundMove && spent && !b.realtime) {
-    const canWalk = def.moveRange - me.moveUsed > 4;
+    const canWalk = b.moveLeft(me) > 4;
     if (Math.abs(near.x - me.x) < 110 && canWalk) {
       const away = simulateMove(b.terrain, me, -dirTo * 24, def);
       if (away.ok && away.moved >= 6) return { kind: 'move', dir: -dirTo as 1 | -1 };
@@ -152,11 +156,11 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
       if (decoyReady) return { kind: 'guard', weaponId: 'decoy' };
       return { kind: 'end' };
     }
-    if (ranged && !me.hidden && !me.stabUsed) return { kind: 'shoot' };
+    if (ranged && !me.hidden && !pounced) return { kind: 'shoot' };
     return { kind: 'end' };
   }
   if (Math.abs(near.x - me.x) > 30) {
-    const canWalk = b.realtime || def.moveRange - me.moveUsed > 4;
+    const canWalk = b.realtime || walkLeft > 4;
     const walk = canWalk ? simulateMove(b.terrain, me, dirTo * 24, def) : null;
     // 崖から落ちる歩き（ok=false）は歩かない（DECISIONS 256：天空の道で騎士が毎手番落ちていた）
     if (walk && walk.ok && walk.moved >= 6) return { kind: 'move', dir: dirTo };
@@ -165,7 +169,7 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
     const canCloseByLeap = leaps.length > 0 && Math.abs(near.x - me.x) > 150;
     // 近接で攻撃した手番はもう撃てない（DECISIONS 400）
     if (ranged && !b.realtime && !canCloseByLeap && !pounced) return { kind: 'shoot' };
-    if (walk && walk.ok && !def.flying && (b.realtime || def.moveRange - me.moveUsed >= JUMP_COST_PX)) return { kind: 'jump', dir: dirTo };
+    if (walk && walk.ok && !def.flying && (b.realtime || b.moveLeft(me) >= JUMP_COST_PX)) return { kind: 'jump', dir: dirTo };
   }
   // 3b) 歩き切っても届かない：特攻の跳躍で間合いを詰める（落ちない・足場の安全な所へ、敵に近づくほど良い）
   // 次の手番で斬り込める距離まで一気に寄る。ターン制だけ（リアルタイムは歩いて寄れる）
@@ -202,7 +206,7 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
 function planHookStrike(b: Battle, me: TankState, melee: WeaponDef, foes: TankState[]): SwordStep | null {
   const def = b.defOf(me);
   if (def.flying || me.hook || me.rootedTurn) return null;
-  if (b.realtime ? (me.hookCd ?? 0) > 0 : def.moveRange - me.moveUsed < hookTurnCost(def)) return null;
+  if (b.realtime ? (me.hookCd ?? 0) > 0 : b.moveLeft(me) < hookTurnCost(def)) return null;
   let best: { x: number; y: number; score: number } | null = null;
   for (const o of foes) {
     const dist = Math.hypot(o.x - me.x, o.y - me.y);
@@ -232,7 +236,7 @@ function planHookStrike(b: Battle, me: TankState, melee: WeaponDef, foes: TankSt
 function planHookRetreat(b: Battle, me: TankState, foes: TankState[]): SwordStep | null {
   const def = b.defOf(me);
   if (def.flying || me.hook || me.rootedTurn) return null;
-  if (b.realtime ? (me.hookCd ?? 0) > 0 : def.moveRange - me.moveUsed < hookTurnCost(def)) return null;
+  if (b.realtime ? (me.hookCd ?? 0) > 0 : b.moveLeft(me) < hookTurnCost(def)) return null;
   const minDist = (x: number, y: number) => Math.min(...foes.map((o) => Math.hypot(o.x - x, o.y - y)));
   const now = minDist(me.x, me.y);
   if (now > 110) return null; // もう十分に離れている（何度も逃げ続けない）

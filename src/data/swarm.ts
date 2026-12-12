@@ -191,7 +191,7 @@ const CHAPTER_MOBS: MobKind[][] = [
   ['skeleton', 'bomber', 'orc', 'skeleton', 'goblin', 'orc'],
   ['orc', 'shield', 'bomber', 'archer', 'orc', 'skeleton'],
   ['orc', 'skeleton', 'bomber', 'orc', 'skeleton', 'bomber'],
-  // 第三部：冥府（骸骨が中心。DECISIONS 411）
+  // 第三部：冥府（骸骨が中心。DECISIONS 413）
   ['skeleton', 'skeleton', 'wolf', 'skeleton', 'bomber', 'orc'],
   ['skeleton', 'harpy', 'skeleton', 'shield', 'skeleton', 'bomber'],
   ['skeleton', 'orc', 'skeleton', 'shield', 'bomber', 'skeleton'],

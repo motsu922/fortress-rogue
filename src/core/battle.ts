@@ -12,7 +12,8 @@ import { DEFAULT_HIT } from '../data/hit';
 import type { HitTable } from '../data/hit';
 import { MONSTER_LINK_SCALE, linkFor, monsterLinkScaled } from '../data/links';
 import type { AwakenDef, LinkDef } from '../data/links';
-import { SLOW, TURN, cooldownTurns, slowRate, speedOf } from '../data/turns';
+import { SLOW, STAMINA, TURN, cooldownTurns, slowRate, speedOf } from '../data/turns';
+import { attackStamina, moveLeftPx, staminaLeft as staminaOf } from '../combat/stamina';
 import { getStage, scaleStage } from '../data/stages';
 import { varyStage } from '../terrain/vary';
 import type { StageDef } from '../data/stages';
@@ -311,6 +312,10 @@ export class Battle {
   private actionFired = false;
   /** 星門（DECISIONS 382）：1つ目の門を開いた弾が着いたら、手番を終えずに狙いへ戻る */
   private gateResume = false;
+  /** スタミナ制（DECISIONS 407）：この手番を終える指示が出た（続けて動かない） */
+  private endRequested = false;
+  /** この手番のうちに攻撃した（あとで手番を終えても「撃った」扱い） */
+  private attackedThisTurn = false;
   /** 手番が終わらずに狙いへ戻った回数（AI が考え直す合図） */
   resumeSeq = 0;
   /** 星門の2発目待ち：手番を終えられず、弾を撃つわざしか使えない（DECISIONS 383） */
@@ -853,6 +858,34 @@ export class Battle {
   turnCdLeft(t: TankState, id: WeaponId): number {
     return Math.max(0, t.turnCd?.[id] ?? 0);
   }
+  /** 残りのスタミナ（DECISIONS 407）。歩く・跳ぶ・フック・攻撃・スキルで減る */
+  staminaLeft(t: TankState): number {
+    return staminaOf(t, this.defOf(t));
+  }
+  /** あと歩ける距離（px）。ターン制はスタミナから、リアルタイムは従来の移動力から */
+  moveLeft(t: TankState): number {
+    const def = this.defOf(t);
+    if (this.realtime) return t.rootedTurn ? 0 : def.moveRange - t.moveUsed;
+    return moveLeftPx(t, def);
+  }
+  /** わざ1回に使うスタミナ（リアルタイムは 0） */
+  attackCost(t: TankState, id: WeaponId): number {
+    if (this.realtime) return 0;
+    const w = this.weaponFor(t, id);
+    return attackStamina(w, this.turnCooldown(w));
+  }
+  /** スタミナが足りるか */
+  canAfford(t: TankState, id: WeaponId): boolean {
+    return this.realtime || this.staminaLeft(t) >= this.attackCost(t, id) - 1e-6;
+  }
+  /** いま使えるか（クールダウンが明けていて、スタミナが足りる） */
+  usable(t: TankState, id: WeaponId): boolean {
+    return this.turnCdLeft(t, id) === 0 && this.canAfford(t, id);
+  }
+  /** スタミナを使う */
+  private spend(t: TankState, id: WeaponId): void {
+    if (!this.realtime) t.actSpent = (t.actSpent ?? 0) + this.attackCost(t, id);
+  }
 
   /** 攻撃者の実効火力（闘志：HP半分以下で上昇） */
   firepowerOf(owner: TankState): number {
@@ -1045,7 +1078,7 @@ export class Battle {
         const jumpCost = def.freeJump ? 0 : JUMP_COST_PX;
         // 飛翔（DECISIONS 391）：空中でも羽ばたいて跳べる（1回の空中で flaps 回まで）
         const flap = !t.grounded && !!def.flight && (t.flaps ?? 0) < def.flight.flaps && !t.hook && !t.charging;
-        if (def.flying || (!t.grounded && !flap) || t.rootedTurn || def.moveRange - t.moveUsed < jumpCost) return false;
+        if (def.flying || (!t.grounded && !flap) || t.rootedTurn || this.moveLeft(t) < jumpCost) return false;
         if (flap) t.flaps = (t.flaps ?? 0) + 1;
         if (def.landShock) t.shockArmed = true;
         // 移動入力中ならその方向へ、入力が無ければ真上へ跳ぶ。移動入力は保持し、着地後も移動を続ける
@@ -1064,12 +1097,16 @@ export class Battle {
           break;
         }
         if (this.turnCdLeft(t, w.id) > 0) return false;
-        // 跳び掛かったあとは攻撃できない（DECISIONS 287）
-        if (t.stabUsed) return false;
+        // スタミナが足りなければ撃てない（DECISIONS 407）。二度撃ち・星門の2発目はスタミナを使わない
+        const followUp = this.mustShoot;
+        if (!followUp && !this.canAfford(t, w.id)) return false;
         // 押すだけの固有スキル：狙わずにその場で発動して手番を終える
         if (w.instant || w.cast) {
           if (w.cast && !this.castSkill(t, w)) return false;
           if (w.instant) this.castField(t, w);
+          this.spend(t, w.id);
+          // アンコールは仲間に手番を渡すわざなので、使ったら自分の手番を終える（DECISIONS 407）
+          if (w.cast === 'encore') this.endRequested = true;
           t.lastWeaponId = w.id;
           const cd0 = this.turnCooldown(w);
           if (cd0 > 0) t.turnCd = { ...t.turnCd, [w.id]: cd0 + 1 };
@@ -1088,6 +1125,7 @@ export class Battle {
         }
         // 仲間投げ：すぐそばに仲間がいなければ使えない
         if (w.carry && !this.carryTarget(t)) return false;
+        if (!followUp) this.spend(t, w.id);
         this.fire(t);
         this.mustShoot = false;
         // 二度撃ち（リリィ）：この手番の1発目なら、弾が落ち着いたあとにもう1発（DECISIONS 388）
@@ -1107,7 +1145,7 @@ export class Battle {
         return false;
       case 'hook':
         // フック：歩ける距離を少し使う（刺さったときだけ）
-        if (def.flying || t.hook || t.rootedTurn || def.moveRange - t.moveUsed < hookTurnCost(def)) return false;
+        if (def.flying || t.hook || t.rootedTurn || this.moveLeft(t) < hookTurnCost(def)) return false;
         if (this.startHook(t, cmd.x, cmd.y)) t.moveUsed += hookTurnCost(def);
         break;
       case 'endTurn':
@@ -1118,7 +1156,9 @@ export class Battle {
           this.mustShoot = false;
         }
         this.moveInput = 0;
-        this.actionFired = false;
+        this.endRequested = true;
+        // 攻撃してから手番を終えたときは「撃った」扱いのまま（スタミナ制。DECISIONS 407）
+        this.actionFired = this.attackedThisTurn;
         this.phase = 'settling';
         this.settleTicks = MIN_SETTLE_TICKS;
         break;
@@ -1309,11 +1349,13 @@ export class Battle {
     if (!this.realtime && this.cooldownLeft(t, w.id) > 0) return false;
     // 隠れ身は1手番に1回（ターン制）
     if (!this.realtime && w.leap?.hide && t.hiddenUsed) return false;
-    // 近接の攻撃は1手番に1回。攻撃したあとは移動・隠れ身・影分身だけ（DECISIONS 287・400）
-    if (!this.realtime && t.stabUsed && !(w.guard && (w.decoy || w.hideSelf))) return false;
     // 隠れ身・影分身などクールダウンのあるわざ（ターン制。DECISIONS 287）
     if (!this.realtime && this.turnCdLeft(t, w.id) > 0) return false;
     if (w.leap && (!t.grounded || t.hook)) return false;
+    // スタミナが足りれば何度でも振れる（DECISIONS 407）
+    if (!this.canAfford(t, w.id)) return false;
+    this.spend(t, w.id);
+    if (!this.realtime && !w.guard) this.attackedThisTurn = true;
     // 隠れている間に攻撃すると姿を現す（構えは攻撃ではない）
     if (!w.guard && (t.hidden ?? 0) > 0) {
       t.hidden = 0;
@@ -1322,7 +1364,6 @@ export class Battle {
     if (w.leap?.hide) t.hiddenUsed = true;
     if (!this.realtime && w.cooldownTurns) t.turnCd = { ...t.turnCd, [w.id]: w.cooldownTurns + 1 };
     if (w.leap) {
-      if (!this.realtime) t.stabUsed = true;
       if (this.realtime) t.moveDir = 0;
       else this.moveInput = 0;
       startLeap(t, w, t.angle, t.power, t.facing);
@@ -1366,7 +1407,6 @@ export class Battle {
       else this.moveInput = 0;
       this.emit({ type: 'guard', tick: this.tick, unitId: t.id, x: t.x, y: t.y });
     } else if (w.melee) {
-      if (!this.realtime) t.stabUsed = true;
       const def = this.defOf(t);
       const box = slashBox(t.x, t.y, t.facing, def, w);
       let hits = 0;
@@ -1806,6 +1846,7 @@ export class Battle {
       a.sleepSkip = false;
       this.emit({ type: 'status', tick: this.tick, unitId: a.id, sourceId: a.id, kind: 'sleep', value: 0, x: a.x, y: a.y });
       this.moveInput = 0;
+      this.endRequested = true;
       this.actionFired = false;
       this.phase = 'settling';
       this.settleTicks = MIN_SETTLE_TICKS;
@@ -1813,9 +1854,18 @@ export class Battle {
     }
     // 剣士の連続攻撃の間合い（ターン制でも振りの間を空ける）
     if (a?.cooldowns) for (const k of Object.keys(a.cooldowns) as WeaponId[]) a.cooldowns[k] = Math.max(0, (a.cooldowns[k] ?? 0) - FIXED_DT);
+    // スタミナ制（DECISIONS 407）：攻撃したあとにスタミナがほぼ尽き、着地して振りも終わったら手番を終える
+    if (this.phase === 'aiming' && a && a.alive && this.attackedThisTurn && !this.mustShoot && !this.gateResume && a.grounded && !a.hook && !a.charging?.length
+      && this.staminaLeft(a) < STAMINA.minLeft && !Object.values(a.cooldowns ?? {}).some((v) => (v ?? 0) > 0)) {
+      this.moveInput = 0;
+      this.endRequested = true;
+      this.actionFired = true;
+      this.phase = 'settling';
+      this.settleTicks = MIN_SETTLE_TICKS;
+    }
     if (this.phase === 'aiming' && a && a.alive && this.moveInput !== 0) {
       const def = this.defOf(a);
-      const remaining = def.moveRange - a.moveUsed;
+      const remaining = this.moveLeft(a);
       if (remaining > 0) {
         const speed = Math.min(def.moveSpeed, remaining / FIXED_DT);
         // 飛翔（DECISIONS 391）：空中では入力の向きへ進む（落下の処理が動かす。進んだ分だけ移動力を使う）
@@ -1901,7 +1951,16 @@ export class Battle {
     if (this.phase === 'settling') {
       this.settleTicks++;
       const settled = this.tanks.every((t) => !t.alive || t.grounded);
-      if (settled && this.settleTicks >= MIN_SETTLE_TICKS) this.finishAction();
+      if (settled && this.settleTicks >= MIN_SETTLE_TICKS) {
+        // スタミナ制（DECISIONS 407）：攻撃のあともスタミナが残っていれば、同じ手番のうちに続けて動ける
+        const c = this.active;
+        if (this.actionFired && !this.endRequested && c?.alive && this.staminaLeft(c) >= STAMINA.minLeft && !this.checkEnd()) {
+          this.attackedThisTurn = true;
+          this.phase = 'aiming';
+          this.resumeSeq++;
+          this.moveInput = 0;
+        } else if ((this.phase as string) !== 'over') this.finishAction();
+      }
     }
   }
 
@@ -3665,6 +3724,9 @@ export class Battle {
     t.hidden = 0;
     t.hiddenUsed = false;
     t.stabUsed = false;
+    t.actSpent = 0;
+    this.endRequested = false;
+    this.attackedThisTurn = false;
     // 固有スキルの状態：分身は自分の手番で消える。月は満ちる（大技の後は新月へ）
     t.decoy = false;
     const mc = this.defOf(t).moonCycle;

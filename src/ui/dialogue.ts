@@ -113,7 +113,7 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
       plate.fillStyle(0x1a0e06, 0.92).fillRoundedRect(BOX.x + 20, BOX.y - 22, name.width + 40, 40, 8);
       plate.lineStyle(2, 0xd8b060, 1).strokeRoundedRect(BOX.x + 20, BOX.y - 22, name.width + 40, 40, 8);
     }
-    // 名前つきの語り（一枚絵がまだ無い人。DECISIONS 411）は、ふつうのセリフと同じ字にする
+    // 名前つきの語り（一枚絵がまだ無い人。DECISIONS 413）は、ふつうのセリフと同じ字にする
     const narration = l.who === 'narr' && !l.name;
     body.setText(l.text).setColor(narration ? '#e8dcc0' : '#ffffff').setFontStyle(narration ? 'italic' : 'normal');
   };

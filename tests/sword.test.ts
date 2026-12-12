@@ -120,11 +120,13 @@ describe('騎士（特攻と突き飛ばし）', () => {
     expect(hits).toBe(1);
     expect(me.charging).toBeNull();
     expect(b.phase).toBe('aiming');
-    // 近接の攻撃は1手番に1回（スタミナは廃止。DECISIONS 400）：もう一度は跳べない・斬れない・撃てない
-    expect(me.stabUsed).toBe(true);
-    b.apply({ type: 'weapon', weaponId: 'leap' });
-    expect(b.apply({ type: 'fire' })).toBe(false);
+    // スタミナ制（DECISIONS 407）：跳躍で 40 使う。残り 60 のうちは続けて攻撃でき、足りなくなったら使えない
+    expect(b.staminaLeft(me)).toBe(60);
     b.apply({ type: 'weapon', weaponId: 'knock_strike' });
+    expect(b.apply({ type: 'fire' })).toBe(true);
+    settle(b, 1);
+    expect(b.staminaLeft(me)).toBe(20);
+    b.apply({ type: 'weapon', weaponId: 'leap' });
     expect(b.apply({ type: 'fire' })).toBe(false);
   });
 
@@ -176,18 +178,19 @@ describe('騎士（特攻と突き飛ばし）', () => {
     expect(b.tanks[1].hp).toBe(hp0);
   });
 
-  it('近接の攻撃は次の自分の手番でまた使える（DECISIONS 400）', () => {
+  it('スタミナは次の自分の手番で満タンに戻る（DECISIONS 407）', () => {
     const b = new Battle(setup('guardian'));
     myTurn(b);
     place(b, 0, 400);
     b.apply({ type: 'weapon', weaponId: 'leap' });
     b.apply({ type: 'fire' });
-    expect(b.tanks[0].stabUsed).toBe(true);
+    expect(b.tanks[0].actSpent).toBe(40);
     settle(b, 3);
     b.apply({ type: 'endTurn' });
     settle(b, 0.5);
     myTurn(b);
-    expect(b.tanks[0].stabUsed).toBe(false);
+    expect(b.tanks[0].actSpent).toBe(0);
+    expect(b.staminaLeft(b.tanks[0])).toBe(100);
   });
 
   it('リプレイで同じ結果になる（盾・特攻込み）', () => {
@@ -258,23 +261,27 @@ describe('盗賊（近接）', () => {
     expect(back.eventLog.some((e) => e.type === 'slash' && e.backstabs === 1)).toBe(true);
   });
 
-  it('跳び掛かりは1手番に1回。そのあとは攻撃できず、移動・隠れ身だけ。手番は終わらない（DECISIONS 287）', () => {
+  it('跳び掛かりはスタミナが続く限り何度でも。足りなくなったら攻撃できず、隠れ身（軽い）は使える。手番は終わらない（DECISIONS 407）', () => {
     const b = new Battle(setup('phantom'));
     myTurn(b);
     nextTo(b, 1, 0, 70);
     b.tanks[0].facing = 1;
     expect(pounce(b)).toBe(true);
-    expect(b.tanks[0].stabUsed).toBe(true);
+    expect(b.staminaLeft(b.tanks[0])).toBe(60);
+    nextTo(b, 1, 0, 70);
+    b.tanks[0].facing = 1;
+    expect(pounce(b)).toBe(true);
+    expect(b.staminaLeft(b.tanks[0])).toBe(20);
     expect(pounce(b)).toBe(false);
-    // 飛び道具（スロウの罠）も使えない
+    // 飛び道具（スロウの罠）もスタミナが足りない
     b.apply({ type: 'weapon', weaponId: 'snare' });
     expect(b.apply({ type: 'fire' })).toBe(false);
     expect(b.activeId).toBe(0);
-    // 隠れ身は使える（押すだけ・手番は終わらない）
+    // 隠れ身は使える（押すだけ・スタミナ 20・手番は終わらない）
     b.apply({ type: 'weapon', weaponId: 'ambush' });
     expect(b.apply({ type: 'fire' })).toBe(true);
     expect(b.tanks[0].hidden).toBeGreaterThan(0);
-    expect(b.activeId).toBe(0);
+    expect(b.staminaLeft(b.tanks[0])).toBe(0);
   });
 
   it('隠れ身は押すだけで身を隠し、2手番に1回（DECISIONS 287）', () => {
@@ -304,8 +311,8 @@ describe('盗賊（近接）', () => {
     const step = planSwordStep(b, 0, 'normal', new Rng(1));
     expect(step.kind).toBe('leap');
     if (step.kind === 'leap') expect(step.weaponId).toBe('stab');
-    b.tanks[0].stabUsed = true;
-    b.tanks[0].moveUsed = 99999; // もう歩けない（歩けるなら先に離れる）
+    b.tanks[0].actSpent = 80; // 攻撃を2回してスタミナ 20（もう攻撃できない）
+    b.tanks[0].rootedTurn = true; // もう歩けない（歩けるなら先に離れる）
     const after = planSwordStep(b, 0, 'normal', new Rng(1));
     expect(after).toEqual({ kind: 'guard', weaponId: 'ambush' });
   });
