@@ -5,7 +5,7 @@
 	<key>NSUserTrackingUsageDescription</key>
 	<string>許可すると、あなたに合った広告が表示されやすくなります。許可しなくてもゲームはすべて遊べます。</string>
 	<key>GADApplicationIdentifier</key>
-	<string>ca-app-pub-3940256099942544~1458002511</string>
+	<string>ca-app-pub-5193181805352704~5789915978</string>
 	<key>SKAdNetworkItems</key>
 	<array>
 		<dict>
