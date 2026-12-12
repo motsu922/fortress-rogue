@@ -1042,6 +1042,17 @@ test('ストーリー：会話→編成→戦闘→★とダイヤ→戦闘の�
   expect(r.story.stars).toBeGreaterThanOrEqual(1);
   expect(r.gems).toBeGreaterThanOrEqual(50);
   await page.waitForTimeout(400);
+  // 勝ったあとの広告で報酬2倍（DECISIONS 416）：テストの仮の広告を最後まで見ると、金貨と素材をもう一度
+  const before = await saveData(page);
+  await page.screenshot({ path: 'e2e/screenshots/result-ad-double.png' });
+  await tapLogical(page, 1000, 570); // 広告を見て報酬2倍
+  await page.waitForTimeout(3400);
+  await tapLogical(page, 990, 180); // 広告を閉じる
+  await page.waitForTimeout(300);
+  const after = await saveData(page);
+  expect(after.coins).toBe(before.coins + r.reward);
+  expect(after.shop.adDouble).toBe(1);
+  await page.screenshot({ path: 'e2e/screenshots/result-ad-doubled.png' });
   await tapLogical(page, 640, 570); // 物語の続きへ
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Story'));
   await page.waitForTimeout(300);

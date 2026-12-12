@@ -13,6 +13,9 @@ export type ShopBag = Partial<Record<MaterialId, number>> & { coins?: number; ge
 /** 広告でダイヤ */
 export const AD_GEMS = { amount: 30, perDay: 5 } as const;
 
+/** 勝ったあとに広告を見ると、その戦闘の金貨と素材をもう一度もらえる（報酬2倍）。1日の回数。DECISIONS 416 */
+export const AD_DOUBLE = { perDay: 5 } as const;
+
 /** ダイヤの購入（課金の商品。productId はストアの商品 ID にそのまま使う） */
 export interface GemProduct {
   id: string;

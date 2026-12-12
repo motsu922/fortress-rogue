@@ -31,6 +31,8 @@ import { MATERIALS } from '../data/materials';
 import { storyStage } from '../data/story';
 import type { MaterialId } from '../data/materials';
 import { materialIcon } from './materialIcon';
+import { monetizeProvider } from '../platform/monetize';
+import { adDoubleLeft, claimAdDouble, todayKey } from '../meta/shop';
 
 export class ResultScene extends Phaser.Scene {
   private data0!: { config: BattleConfig; battle: Battle; durationMs: number; drops?: GearDrop[] };
@@ -251,6 +253,7 @@ export class ResultScene extends Phaser.Scene {
       audio.playTitleBgm();
       this.input.keyboard?.on('keydown-ENTER', back);
       (window as unknown as { __result?: unknown }).__result = { result: battle.result, stats: s, turns: battle.turn, reward, gems, materials: mats, story, arena: arenaRec, event: eventRec, record: battle.record() };
+      if (live && win) this.adDoubleButton(reward, mats);
       return;
     }
     new NeonButton(this, 640, 570, { w: 380, h: 70, label: 'リトライ', sub: 'もう一度戦う', size: 28, accent: COLORS.yellow, onPress: () => this.scene.start('Battle', { config: { ...config, seed: undefined } }) }).setName('retry');
@@ -260,5 +263,79 @@ export class ResultScene extends Phaser.Scene {
     audio.playTitleBgm();
     this.input.keyboard?.on('keydown-ENTER', () => this.scene.start('Battle', { config: { ...config, seed: undefined } }));
     (window as unknown as { __result?: unknown }).__result = { result: battle.result, stats: s, turns: battle.turn, reward, gems, materials: mats, record: battle.record() };
+    if (live && win) this.adDoubleButton(reward, mats);
+  }
+
+  /** 勝ったあと：広告を最後まで見ると、この戦闘の金貨と素材をもう一度もらえる（1日 AD_DOUBLE.perDay 回まで。DECISIONS 416） */
+  private adDoubleButton(coins: number, mats: Partial<Record<MaterialId, number>>) {
+    if (coins <= 0 && !Object.keys(mats).length) return;
+    const day = todayKey();
+    const left = adDoubleLeft(save, day);
+    if (left <= 0) return;
+    let busy = false;
+    const btn = new NeonButton(this, 1000, 570, {
+      w: 280,
+      h: 70,
+      label: '広告を見て報酬2倍',
+      sub: `今日あと${left}回`,
+      size: 22,
+      accent: 0xff9a40,
+      onPress: () => {
+        if (busy) return;
+        busy = true;
+        audio.select();
+        const done = (ok: boolean) => {
+          busy = false;
+          if (!this.sys.isActive()) return;
+          if (!ok) return this.note('最後まで見ると受け取れます', COLORS.dim);
+          if (!claimAdDouble(save, todayKey(), coins, mats)) return this.note('今日の報酬2倍は使い切りました', COLORS.dim);
+          noteDaily(save, 'ad');
+          persist();
+          btn.destroy();
+          const t = this.children.getByName('reward-coins') as Phaser.GameObjects.Text | null;
+          if (t && coins > 0) t.setText(`+${coins * 2}`);
+          this.note(coins > 0 ? `報酬2倍！ 金貨 +${coins}・素材も同じだけ追加` : '報酬2倍！ 素材を同じだけ追加', COLORS.yellow);
+        };
+        const p = monetizeProvider();
+        if (p) void p.rewardedAd('double').then(done, () => done(false));
+        else this.fakeAd(done);
+      },
+    }).setName('result-ad-double');
+  }
+
+  private note(text: string, color: number) {
+    const t = textJP(this, 0, 0, text, 22, color).setOrigin(0.5).setStroke('#1a0e06', 5);
+    const bg = this.add.rectangle(0, 0, t.width + 48, 52, 0x140c1c, 0.92).setStrokeStyle(2, color, 0.8);
+    const c = this.add.container(640, 375, [bg, t]).setDepth(6000).setName('result-ad-note');
+    this.tweens.add({ targets: c, alpha: 0, delay: 1800, duration: 500, onComplete: () => c.destroy() });
+  }
+
+  /** テスト用の広告（ブラウザ版・本物の広告が無いとき）：数秒数えて終わる。途中で閉じると受け取れない */
+  private fakeAd(done: (ok: boolean) => void) {
+    const root = this.add.container(0, 0).setDepth(6500).setName('result-fake-ad');
+    const dim = this.add.rectangle(640, 360, 2560, 1440, 0x050308, 0.94).setInteractive();
+    const box = this.add.graphics();
+    box.fillStyle(0x1c1426, 1).fillRoundedRect(240, 140, 800, 440, 16).lineStyle(3, 0xff9a40, 1).strokeRoundedRect(240, 140, 800, 440, 16);
+    const t = textJP(this, 640, 300, '広告（テスト）', 40, COLORS.text).setOrigin(0.5);
+    const sub = textJP(this, 640, 360, '本物の広告に差し替えるまでの仮の画面です', 20, COLORS.dim).setOrigin(0.5);
+    let n = 3;
+    const cd = textJP(this, 640, 440, `${n}`, 48, 0xff9a40).setOrigin(0.5);
+    root.add([dim, box, t, sub, cd]);
+    const finish = (ok: boolean) => {
+      timer.remove();
+      root.destroy(true);
+      done(ok);
+    };
+    const close = new NeonButton(this, 990, 180, { w: 72, h: 52, label: '×', size: 26, accent: COLORS.dim, onPress: () => finish(n <= 0) }).setName('result-ad-close');
+    root.add(close);
+    const timer = this.time.addEvent({
+      delay: 1000,
+      repeat: 2,
+      callback: () => {
+        n--;
+        cd.setText(n > 0 ? `${n}` : '報酬を受け取れます');
+        if (n <= 0) cd.setFontSize(28);
+      },
+    });
   }
 }

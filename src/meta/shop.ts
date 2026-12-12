@@ -1,7 +1,7 @@
 /**
  * ショップの進み方（Phaser なし・純粋な関数）。日付は呼ぶ側が 'YYYY-MM-DD' で渡す（日が変わると回数と品ぞろえが戻る）。DECISIONS 182。
  */
-import { AD_GEMS, DAILY, FIRST_BUY_MULT, GEM_PRODUCTS, PACKS } from '../data/shop';
+import { AD_DOUBLE, AD_GEMS, DAILY, FIRST_BUY_MULT, GEM_PRODUCTS, PACKS } from '../data/shop';
 import type { ShopBag, ShopCurrency } from '../data/shop';
 import type { MaterialId } from '../data/materials';
 import { PILOTS } from '../data/pilots';
@@ -17,6 +17,8 @@ export interface ShopState {
   day: string;
   /** 今日、広告でダイヤをもらった回数 */
   adGems: number;
+  /** 今日、勝ったあとの広告で報酬を2倍にした回数（DECISIONS 416） */
+  adDouble?: number;
   /** 今日の品ぞろえのランク（広告で上がる） */
   grade: number;
   /** 今日買った日替わりの枠 */
@@ -36,7 +38,7 @@ export function todayKey(d: Date = new Date()): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-const fresh = (day: string, keep?: ShopState): ShopState => ({ day, adGems: 0, grade: 0, bought: [], packs: {}, firstBuy: keep?.firstBuy ?? [], paid: keep?.paid ?? 0, tx: keep?.tx ?? [] });
+const fresh = (day: string, keep?: ShopState): ShopState => ({ day, adGems: 0, adDouble: 0, grade: 0, bought: [], packs: {}, firstBuy: keep?.firstBuy ?? [], paid: keep?.paid ?? 0, tx: keep?.tx ?? [] });
 
 export function sanitizeShop(raw: unknown): ShopState | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
@@ -48,6 +50,7 @@ export function sanitizeShop(raw: unknown): ShopState | undefined {
   return {
     day,
     adGems: int(r.adGems, 0, AD_GEMS.perDay),
+    adDouble: int(r.adDouble, 0, AD_DOUBLE.perDay),
     grade: int(r.grade, 0, DAILY.maxGrade),
     bought: Array.isArray(r.bought) ? [...new Set(r.bought.filter((n): n is number => Number.isInteger(n) && n >= 0 && n < DAILY.slots))] : [],
     packs,
@@ -146,6 +149,21 @@ export function claimAdGems(save: SaveData, day: string): number {
   s.adGems++;
   save.gems += AD_GEMS.amount;
   return AD_GEMS.amount;
+}
+
+/** 勝ったあとの報酬2倍：今日あと何回できるか */
+export function adDoubleLeft(save: SaveData, day: string): number {
+  return Math.max(0, AD_DOUBLE.perDay - (shopOf(save, day).adDouble ?? 0));
+}
+
+/** 広告を見終えた：その戦闘の金貨と素材をもう一度受け取る（報酬2倍）。今日の回数を使い切っていれば false */
+export function claimAdDouble(save: SaveData, day: string, coins: number, mats: Partial<Record<MaterialId, number>>): boolean {
+  const s = shopOf(save, day);
+  if ((s.adDouble ?? 0) >= AD_DOUBLE.perDay) return false;
+  s.adDouble = (s.adDouble ?? 0) + 1;
+  if (coins > 0) save.coins += coins;
+  addMaterials(save, mats);
+  return true;
 }
 
 /** 広告を見終えた：品ぞろえのランクを1つ上げる（買った枠はそのまま）。上げられなければ false */

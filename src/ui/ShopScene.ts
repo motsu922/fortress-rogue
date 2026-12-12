@@ -320,7 +320,7 @@ export class ShopScene extends Phaser.Scene {
       if (first) textJP(this, x + 364, y + 14, `${FIRST_BUY_MULT}倍`, 16, 0x2a1606).setOrigin(1, 0).setBackgroundColor('#ffd84d').setPadding(6, 2, 6, 2);
       new NeonButton(this, x + 190, y + 174, { w: 320, h: 54, label: storePrices?.[p.id] ?? `¥${p.yen.toLocaleString('ja-JP')}`, size: 24, accent: COLORS.yellow, onPress: () => this.purchase(p.id) }).setName(`shop-buy-${p.id}`);
     });
-    if (!monetizeProvider()) textJP(this, 1250, 636, 'テスト版：購入しても実際の支払いは発生しません', 15, COLORS.dim).setOrigin(1, 0.5);
+    if (!monetizeProvider()?.purchase) textJP(this, 1250, 636, 'テスト版：購入しても実際の支払いは発生しません', 15, COLORS.dim).setOrigin(1, 0.5);
     // 有償・無償の内訳と、法律で決まった表示（資金決済法・特定商取引法。DECISIONS 299）
     const paid = paidGems(save);
     textJP(this, 245, 620, `有償 ${paid.toLocaleString('ja-JP')} ／ 無償 ${(save.gems - paid).toLocaleString('ja-JP')}`, 17, COLORS.dim).setOrigin(0.5).setName('shop-paid');
@@ -385,7 +385,7 @@ export class ShopScene extends Phaser.Scene {
     this.busy = true;
     audio.select();
     const prov = monetizeProvider();
-    if (prov) {
+    if (prov?.purchase) {
       // 受け取りは grantPurchase（保存してからストアの取引を終える）。演出は onGemsGranted で
       void prov.purchase(productId, grantPurchase).then(
         () => (this.busy = false),
