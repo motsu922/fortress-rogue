@@ -32,9 +32,9 @@ export class SettingsScene extends Phaser.Scene {
     menuDock(this);
     panel(this, 290, 76, 700, 630, COLORS.magenta, 0.92);
     const rows: [string, () => string, () => void][] = [
-      ['戦闘の進み方', () => (settings.battleMode === 'realtime' ? 'リアルタイム' : settings.battleMode === 'atb' ? 'セミリアルタイム' : 'ターン制'), () => {
-        // ターン制 → セミリアルタイム（行動ゲージ・動いている間は止まる） → リアルタイム
-        settings.battleMode = settings.battleMode === 'turn' ? 'atb' : settings.battleMode === 'atb' ? 'realtime' : 'turn';
+      ['戦闘の進み方', () => (settings.battleMode === 'atb' ? 'セミリアルタイム' : 'ターン制'), () => {
+        // ターン制 ⇔ セミリアルタイム（リアルタイムは廃止。DECISIONS 401）
+        settings.battleMode = settings.battleMode === 'turn' ? 'atb' : 'turn';
         settings.battleModeChosen = true;
       }],
       ['画質', () => (settings.quality === 'high' ? '高（エフェクト多め）' : '低（軽量）'), () => {

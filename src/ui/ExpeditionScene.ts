@@ -1,7 +1,5 @@
 import Phaser from 'phaser';
 import { menuDock } from './menuDock';
-import { rtText } from '../data/realtimeText';
-import { isRealtimeMode } from './settings';
 import { CURRENCY_COLOR, currencyIcon } from './currency';
 import { audio } from '../audio/audio';
 import { BLESSINGS } from '../data/blessings';
@@ -166,7 +164,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const eff = slot ? bonusSummary(slotGearBonuses(save, slot)) : p ? [p.skillText] : [];
     c.add(textJP(this, rx + 10, y + 276, eff.length ? eff.join('・') : 'なし', 17, eff.length ? COLORS.green : COLORS.dim, { wordWrap: { width: 450, useAdvancedWrap: true } }));
     c.add(sectionTitle(this, rx, y + 340, `特性【${def.trait.name}】`, 460));
-    c.add(textJP(this, rx + 10, y + 384, rtText(def.trait.text, isRealtimeMode()), 18, COLORS.text, { wordWrap: { width: 450, useAdvancedWrap: true } }));
+    c.add(textJP(this, rx + 10, y + 384, def.trait.text, 18, COLORS.text, { wordWrap: { width: 450, useAdvancedWrap: true } }));
   }
 
   /** 戦闘に出す装備の補正：今の編成の装備（編成を外れていれば出発した時の物） */

@@ -208,7 +208,7 @@ export class BattleScene extends Phaser.Scene {
     // 個体（レベル・スキル・星）。古い設定は同じ職業の最初の個体
     const hero = (m: (typeof members)[number]) => unitById(save, m.unitUid) ?? save.units.find((u) => u.tank === m.tankId);
     // キャラごとの手動／オート（DECISIONS 335）。リアルタイムは操作キャラを切り替える仕組みなので使わない。はじめての戦闘の案内中も使わない
-    const autoOk = battleModeNow() !== 'realtime' && tutState(save, 'battle') >= 2;
+    const autoOk = tutState(save, 'battle') >= 2;
     this.unitUids = members.map((m) => hero(m)?.uid);
     const units: UnitSetup[] = members.map((m, i) => ({
       tankId: m.tankId,
@@ -282,7 +282,7 @@ export class BattleScene extends Phaser.Scene {
       });
     }
     const bmode = battleModeNow();
-    const realtime = bmode === 'realtime';
+    const realtime = false; // リアルタイムは廃止（DECISIONS 401）
     // セミリアルタイム（ATB）：ターン制の手番を時間で溜まる行動ゲージで回す（DECISIONS 228）
     const atb = bmode === 'atb';
     // 戦場の広さ：ターン制は4台以上で1.25倍、リアルタイムは狭め（DECISIONS 214）

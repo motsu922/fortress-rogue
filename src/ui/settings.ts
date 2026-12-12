@@ -9,10 +9,11 @@ export interface Settings {
   /** パワー操作：'charge' = 発射ボタン長押しで溜めて離して撃つ / 'numeric' = 数値を指定して撃つ */
   powerMode: 'charge' | 'numeric';
   /**
-   * 戦闘の進み方：'realtime' = 全員が同時に動く（わざはクールタイム制） / 'turn' = ターン制 /
+   * 戦闘の進み方：'turn' = ターン制 /
    * 'atb' = セミリアルタイム（時間で溜まる行動ゲージ。誰かが動いている間も溜まり続ける。DECISIONS 228・230）
+   * リアルタイム（全員が同時に動く）は廃止（DECISIONS 401）
    */
-  battleMode: 'realtime' | 'turn' | 'atb';
+  battleMode: 'turn' | 'atb';
   /** セミリアルタイムの戦闘速度（1・2・3倍。結果は変わらない） */
   atbSpeed?: number;
   /** 戦闘の進み方を設定画面で自分で選んだか（選んでいなければ既定のセミリアルタイムにする） */
@@ -31,8 +32,8 @@ function load(): Settings {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s: Settings = { ...DEFAULTS, ...JSON.parse(raw) };
-      // 自分で選んでいない場合は既定のセミリアルタイム（DECISIONS 270）
-      if (!s.battleModeChosen) s.battleMode = 'atb';
+      // 自分で選んでいない場合は既定のセミリアルタイム（DECISIONS 270）。廃止したリアルタイムを選んでいた人もセミリアルタイムへ（DECISIONS 401）
+      if (!s.battleModeChosen || (s.battleMode as string) === 'realtime') s.battleMode = 'atb';
       return s;
     }
   } catch {
@@ -54,16 +55,11 @@ export function saveSettings(): void {
   }
 }
 
-/** いまの戦闘の進み方（?battle=turn|realtime|atb で上書き） */
-export function battleModeNow(): 'realtime' | 'turn' | 'atb' {
+/** いまの戦闘の進み方（?battle=turn|atb で上書き。リアルタイムは廃止。DECISIONS 401） */
+export function battleModeNow(): 'turn' | 'atb' {
   const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('battle') : null;
   const m = q ?? settings.battleMode;
-  return m === 'turn' || m === 'atb' ? m : 'realtime';
-}
-
-/** いまの戦闘の進み方がリアルタイムか。説明文の読み替えに使う（セミリアルタイムは手番の数え方なのでターン制の文） */
-export function isRealtimeMode(): boolean {
-  return battleModeNow() === 'realtime';
+  return m === 'turn' ? 'turn' : 'atb';
 }
 
 /** スマホ・タブレット（指で触る端末）か */

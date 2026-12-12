@@ -1,7 +1,5 @@
 import { styledWeapons } from '../data/basicStyles';
 import { GEAR_KEY } from '../data/gear';
-import { rtText } from '../data/realtimeText';
-import { isRealtimeMode } from './settings';
 import { awakening, canFuse, canRaise, fuse, fusionCost, fusionMaterialStars, fusionPlan, PROGRESSION, maxLevel, maxLevelFor, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent, unitLevel, xpForLevel } from '../meta/progression';
 import Phaser from 'phaser';
 import { menuDock, menuIconKey } from './menuDock';
@@ -580,7 +578,7 @@ export class SelectScene extends Phaser.Scene {
     const smText = [sm > 1 ? `わざ性能 ×${sm.toFixed(2)}` : '', nextRed ? `赤★${nextRed.red}で ×${nextRed.mult.toFixed(2)}` : ''].filter(Boolean).join('／');
     if (smText) c.add(textJP(this, lx + 4, y + 136, smText, 15, sm > 1 ? 0xff8a7a : COLORS.text).setStroke('#1a0e06', 4).setName('hero-redstar'));
     if (!art) c.add(unitImage(this, lx + 150, y + 300, id, 0, 5.6 * PORTRAIT_SCALE));
-    const descT = textJP(this, lx, y + 336, rtText(tank.description, isRealtimeMode()), 17, COLORS.text, { wordWrap: { width: 330, useAdvancedWrap: true }, lineSpacing: 4 });
+    const descT = textJP(this, lx, y + 336, tank.description, 17, COLORS.text, { wordWrap: { width: 330, useAdvancedWrap: true }, lineSpacing: 4 });
     c.add(descT);
     // 赤星の進化：赤★2・4・6 でわざそのものが変わる（届いた段は赤く）
     const tiers = evolvedTiers(tank, u.stars);
@@ -596,7 +594,7 @@ export class SelectScene extends Phaser.Scene {
     // 説明と赤星の進化はタップで大きく読める（DECISIONS 356）
     zoomArea(this, c, lx - 6, y + 330, 342, ey - (y + 330), () => ({
       title: `${tank.name}`,
-      body: [rtText(tank.description, isRealtimeMode()), '', '赤星でわざが進化', ...evolutionPlan(tank).map((p) => `赤★${p.red} ${evoName(weaponLabel(tank, p.weapon, WEAPONS[p.weapon].name), p.tier)}：${evolutionText(p.weapon, p.tier, evolutionPlan(tank).some((q) => q.weapon === p.weapon && q.red < p.red))}`)].join('\n'),
+      body: [tank.description, '', '赤星でわざが進化', ...evolutionPlan(tank).map((p) => `赤★${p.red} ${evoName(weaponLabel(tank, p.weapon, WEAPONS[p.weapon].name), p.tier)}：${evolutionText(p.weapon, p.tier, evolutionPlan(tank).some((q) => q.weapon === p.weapon && q.red < p.red))}`)].join('\n'),
     }), 'zoom-hero-desc');
 
     // 中：性能・成長・スキル
@@ -685,10 +683,10 @@ export class SelectScene extends Phaser.Scene {
     // 右：特性・編成ボタン
     const rx = x + 870;
     c.add(sectionTitle(this, rx, y + 64, `特性【${tank.trait.name}】`, 300));
-    c.add(textJP(this, rx, y + 104, rtText(tank.trait.text, isRealtimeMode()), 17, COLORS.text, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 4 }));
+    c.add(textJP(this, rx, y + 104, tank.trait.text, 17, COLORS.text, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 4 }));
     const sw = WEAPONS[sig];
     c.add(sectionTitle(this, rx, y + 242, `固有スキル【${evoName(weaponLabel(tank, sig, sw.name), tiers[sig])}】`, 300));
-    c.add(textJP(this, rx, y + 280, rtText(sw.description, isRealtimeMode()), 16, COLORS.text, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 3 }));
+    c.add(textJP(this, rx, y + 280, sw.description, 16, COLORS.text, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 3 }));
     // 連鎖：味方の弾がこのキャラを通り抜けると乗る効果
     const lk = linkFor(tank.id, tank.base);
     if (lk) {
@@ -696,11 +694,11 @@ export class SelectScene extends Phaser.Scene {
       const row = linkIconRow(this, rx, y + 372, lk, 42);
       c.add(row);
       c.add(textJP(this, rx + row.width + 8, y + 383, `連鎖【${lk.name}】`, 17, 0x7affc8));
-      c.add(textJP(this, rx, y + 420, rtText(linkNoteText(lk), isRealtimeMode()), 14, COLORS.dim, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 2 }));
+      c.add(textJP(this, rx, y + 420, linkNoteText(lk), 14, COLORS.dim, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 2 }));
     }
     zoomArea(this, c, rx - 6, y + 96, 312, 370, () => ({
       title: `${tank.name}の特性とわざ`,
-      body: [`特性【${tank.trait.name}】`, rtText(tank.trait.text, isRealtimeMode()), '', `固有スキル【${evoName(weaponLabel(tank, sig, sw.name), tiers[sig])}】`, rtText(sw.description, isRealtimeMode()), ...(lk ? ['', `連鎖【${lk.name}】`, rtText(linkText(lk), isRealtimeMode())] : [])].join('\n'),
+      body: [`特性【${tank.trait.name}】`, tank.trait.text, '', `固有スキル【${evoName(weaponLabel(tank, sig, sw.name), tiers[sig])}】`, sw.description, ...(lk ? ['', `連鎖【${lk.name}】`, linkText(lk)] : [])].join('\n'),
     }), 'zoom-hero-trait');
     // 覚醒（星が増える）
     const fz = new NeonButton(this, rx + 150, y + 506, {
@@ -820,7 +818,7 @@ export class SelectScene extends Phaser.Scene {
     const x = 640 - W / 2;
     const title = textJP(this, x + 34, 0, `${sig ? '★' : ''}${evoName(weaponLabel(tank, wid, WEAPONS[wid].name), tier)}`, 30, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 5);
     const lvT = textJP(this, x + W - 34, 6, `${redStarSkillMult(u.stars) > 1 ? `赤星×${redStarSkillMult(u.stars).toFixed(2)}　` : ''}スキルLv ${lv}/${PROGRESSION.skillMax}`, 22, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
-    const desc = textJP(this, x + 34, 52, rtText(tier ? `${w.description}\n【${EVO_MARK[tier]}】${evolutionText(wid, tier)}` : w.description, isRealtimeMode()), 24, COLORS.text, { wordWrap: { width: W - 68, useAdvancedWrap: true }, lineSpacing: 6 });
+    const desc = textJP(this, x + 34, 52, tier ? `${w.description}\n【${EVO_MARK[tier]}】${evolutionText(wid, tier)}` : w.description, 24, COLORS.text, { wordWrap: { width: W - 68, useAdvancedWrap: true }, lineSpacing: 6 });
     const starMult = redStarSkillMult(u.stars);
     const now = skillStats(w, { firepower, lv, turnCd, starMult });
     let yy = 66 + desc.height;
