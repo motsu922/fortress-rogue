@@ -60,7 +60,7 @@ describe('Battle', () => {
     runUntilAiming(b);
     // スタミナ制（DECISIONS 407）：撃ったあともスタミナが残っていれば同じ手番が続く。手番を終える
     expect(b.activeId).toBe(first.id);
-    expect(b.staminaLeft(first)).toBe(60);
+    expect(b.staminaLeft(first)).toBe(50);
     b.apply({ type: 'endTurn' });
     runUntilAiming(b);
     expect(b.terrain.countSolid()).toBeLessThan(before);

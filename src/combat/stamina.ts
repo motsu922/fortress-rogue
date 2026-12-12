@@ -30,5 +30,6 @@ export function moveLeftPx(t: Unit, def: Pick<TankDef, 'moveRange'>): number {
 export function attackStamina(w: WeaponDef, cdTurns: number): number {
   if (w.stamina !== undefined) return w.stamina;
   if (w.guard) return STAMINA.guard;
-  return cdTurns === 0 && !w.instant && !w.cast ? STAMINA.attack : STAMINA.skill;
+  if (cdTurns === 0 && !w.instant && !w.cast) return w.melee || w.leap ? STAMINA.melee : STAMINA.attack;
+  return STAMINA.skill;
 }

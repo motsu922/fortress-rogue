@@ -507,7 +507,7 @@ test('騎士：2番目のわざは突き飛ばし、引っぱって離すと特�
   await expect.poll(async () => (await state()).foeHp, { timeout: 10_000 }).toBeLessThan(before.foeHp);
   await expect.poll(async () => (await state()).grounded, { timeout: 10_000 }).toBe(true);
   const after = await state();
-  expect(after.stamina).toBe(60); // 特攻でスタミナ 40 を使う（DECISIONS 407）
+  expect(after.stamina).toBe(70); // 特攻でスタミナ 30 を使う（DECISIONS 407・409）
   expect(after.phase).toBe('aiming'); // 特攻しても手番は続く
   expect(after.active).toBe(0);
 });
