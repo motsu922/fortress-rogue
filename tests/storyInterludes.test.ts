@@ -6,7 +6,8 @@ import { TANKS } from '../src/data/tanks';
 describe('章の合間の会話（仲間4人の物語）', () => {
   it('各章に2本ずつ、全部で12本', () => {
     expect(Object.keys(STORY_INTERLUDES)).toHaveLength(12);
-    for (const c of STORY) expect(c.stages.filter((s) => STORY_INTERLUDES[s.id]).length).toBe(2);
+    // 第一部・第二部（1〜6章）に2本ずつ。第三部は本編の会話に入っている
+    for (const c of STORY.filter((c) => c.id <= 6)) expect(c.stages.filter((s) => STORY_INTERLUDES[s.id]).length).toBe(2);
   });
   it('どれも実在のステージで、初めて挑むときの会話の頭に入っている', () => {
     for (const [id, lines] of Object.entries(STORY_INTERLUDES)) {
