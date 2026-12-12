@@ -152,7 +152,7 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
       if (decoyReady) return { kind: 'guard', weaponId: 'decoy' };
       return { kind: 'end' };
     }
-    if (ranged && !me.hidden) return { kind: 'shoot' };
+    if (ranged && !me.hidden && !me.stabUsed) return { kind: 'shoot' };
     return { kind: 'end' };
   }
   if (Math.abs(near.x - me.x) > 30) {
@@ -163,7 +163,8 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
     // 歩けない（壁・段差・移動力切れ）：飛び道具があれば撃つ。無ければ跳んで越える（跳ぶにも移動力を使う）
     // ただし跳躍で間合いを詰められるなら、届かない飛び道具より跳ぶ（下の 3b）
     const canCloseByLeap = leaps.length > 0 && Math.abs(near.x - me.x) > 150;
-    if (ranged && !b.realtime && !canCloseByLeap) return { kind: 'shoot' };
+    // 近接で攻撃した手番はもう撃てない（DECISIONS 400）
+    if (ranged && !b.realtime && !canCloseByLeap && !pounced) return { kind: 'shoot' };
     if (walk && walk.ok && !def.flying && (b.realtime || def.moveRange - me.moveUsed >= JUMP_COST_PX)) return { kind: 'jump', dir: dirTo };
   }
   // 3b) 歩き切っても届かない：特攻の跳躍で間合いを詰める（落ちない・足場の安全な所へ、敵に近づくほど良い）
@@ -185,7 +186,7 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   }
   // 4') 届かないなら、壁を建てられるキャラ（竜鱗の壁など）は射手との間に壁を建てる（狙いは射撃のAI。DECISIONS 259）
   const wallW = def.weapons.find((w) => WEAPONS[w].warhead.wall);
-  if (wallW && !b.realtime && b.turnCdLeft(me, wallW) <= 0 && foes.some((o) => !isSwordUnit(b, o))) return { kind: 'shoot' };
+  if (wallW && !b.realtime && !pounced && b.turnCdLeft(me, wallW) <= 0 && foes.some((o) => !isSwordUnit(b, o))) return { kind: 'shoot' };
   // 4) 届かないなら盾を構えて待つ。影分身を持っていれば分身を残す
   if (decoyReady && !b.realtime) return { kind: 'guard', weaponId: 'decoy' };
   // 隠れ身：届かない・攻撃し終えたら身を隠して待つ
