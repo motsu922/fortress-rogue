@@ -1,0 +1,35 @@
+# 署名の証明書に使う鍵（CERTIFICATE_PRIVATE_KEY）を、クラウドで作って Secrets に直接入れる。
+# パソコンが無くても鍵を作れるように。鍵の中身はログにも画面にも出さない。
+# 使い方は docs/IOS_CI.md の「4. 証明書の秘密鍵を作る（パソコンが無いとき）」。
+name: 署名の鍵を作る（1回だけ）
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/ios-testflight]
+    paths: [.github/workflows/make-signing-key.yml]
+
+jobs:
+  make-key:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.SECRET_WRITER_TOKEN }}
+      EXISTING_KEY: ${{ secrets.CERTIFICATE_PRIVATE_KEY }}
+    steps:
+      - name: 鍵を作って Secrets に入れる
+        run: |
+          if [ -n "$EXISTING_KEY" ]; then
+            echo "::notice::CERTIFICATE_PRIVATE_KEY はもう入っているので、作り直さない（証明書がこの鍵に結びついているため）"
+            exit 0
+          fi
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::SECRET_WRITER_TOKEN がまだ無いので何もしない（docs/IOS_CI.md）"
+            exit 0
+          fi
+          umask 077
+          KEY_DIR=$(mktemp -d)
+          ssh-keygen -t rsa -b 2048 -m PEM -f "$KEY_DIR/cert_key" -N "" -q
+          head -1 "$KEY_DIR/cert_key" | grep -q "BEGIN RSA PRIVATE KEY"
+          gh secret set CERTIFICATE_PRIVATE_KEY --repo "$GITHUB_REPOSITORY" < "$KEY_DIR/cert_key"
+          rm -rf "$KEY_DIR"
+          echo "::notice::CERTIFICATE_PRIVATE_KEY を入れた。SECRET_WRITER_TOKEN とトークン本体は消してよい"

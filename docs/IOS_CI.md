@@ -44,6 +44,14 @@ ssh-keygen -t rsa -b 2048 -m PEM -f cert_key
 できた `cert_key` というファイルの中身を、次の 5 で使う。`cert_key.pub` は使わない。
 この鍵とキーファイルは、チャットに貼らないこと。
 
+#### パソコンが無いとき（スマホだけで）
+鍵はクラウドで作り、GitHub の Secrets に直接入れる（ワークフロー `.github/workflows/make-signing-key.yml`）。鍵の中身はどこにも表示されない。
+1. github.com →右上のアイコン →「Settings」→「Developer settings」→「Personal access tokens」→「Fine-grained tokens」→「Generate new token」
+2. Token name：signing-key、Expiration：7 days、Repository access：「Only select repositories」で fortress-rogue、Permissions の「Repository permissions」で **Secrets を Read and write** →「Generate token」→ 出た文字列をコピー
+3. fortress-rogue の「Settings」→「Secrets and variables」→「Actions」→「Secrets」→「New repository secret」：名前 `SECRET_WRITER_TOKEN`、値に 2 の文字列
+4. ワークフロー「署名の鍵を作る（1回だけ）」を動かす（知らせてもらえればこちらで動かす）。`CERTIFICATE_PRIVATE_KEY` が入る
+5. 済んだら、2 のトークン（Fine-grained tokens の一覧から Delete）と `SECRET_WRITER_TOKEN` を消す
+
 ### 5. GitHub に登録する
 https://github.com/motsu922/fortress-rogue →「Settings」→「Secrets and variables」→「Actions」
 
