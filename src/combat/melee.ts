@@ -8,12 +8,6 @@ import type { TankBody } from '../physics/tankBody';
 import { settleStep, startJump } from '../physics/tankBody';
 import type { Terrain } from '../terrain/terrain';
 
-/** スタミナの既定（剣士） */
-export const STAMINA = {
-  /** リアルタイム：1秒あたりの回復量 */
-  REGEN_PER_SEC: 22,
-};
-
 /** 跳躍の初速（上向き正の vy、向きを掛ける前の vx） */
 export function leapVelocity(w: WeaponDef, angleDeg: number, power: number): { vx: number; vy: number } {
   const sp = (w.leap?.speed ?? 0) * Math.max(0.05, Math.min(1, power / 100));

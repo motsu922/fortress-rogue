@@ -22,7 +22,7 @@ import { hasPortrait } from '../data/portraits';
 import { loadPortrait, portraitInBox } from './portrait';
 import { PORTRAIT_SCALE, fitIcon, setUnitTexture, tankTextureKey, unitImage, UNIT_SCALE } from '../rendering/sprites';
 import type { BattleScene } from './BattleScene';
-import { services, uiOffset } from './services';
+import { safeInsetX, services, uiOffset } from './services';
 import { persist, save } from '../meta/store';
 import { settings } from './settings';
 import { haptic } from '../platform/haptics';
@@ -203,7 +203,9 @@ export class HudScene extends Phaser.Scene {
   create() {
     this.turnTip = null;
     // わざの列と発射ボタンは、横長の画面でも画面の右端に寄せる（1280×720 の枠の外へ。DECISIONS 234）
-    const edge = uiOffset(this).x;
+    // 画面の角の丸み・ノッチにかからないよう、端に寄せる物は安全な範囲の内側まで（DECISIONS 404）。背景の帯は画面の端まで
+    const full = uiOffset(this).x;
+    const edge = full - safeInsetX(this);
     SKILL_COL.x = SKILL_COL_X + edge;
     FIRE_BTN.x = FIRE_BTN_X + edge;
     // 左側（歩くスティック・フック・拡大率のつまみ・取り消し・パワーバー・行動順）も同じく画面の左端へ（DECISIONS 235）
@@ -314,7 +316,7 @@ export class HudScene extends Phaser.Scene {
     // 上部：暗い帯に、味方・中央・敵の3枚の札
     if (!slimTop) {
       const g = this.g;
-      gradientRect(g, -6 - edge, -6, 1292 + 2 * edge, TOP_H + 8, 0x2a2040, 0x0e0a18, 0.92, 0);
+      gradientRect(g, -6 - full, -6, 1292 + 2 * full, TOP_H + 8, 0x2a2040, 0x0e0a18, 0.92, 0);
       const plate = (x: number, w: number, edge: number) => {
         gradientRect(g, x, 3, w, TOP_H - 6, 0x2e2446, 0x161022, 0.95, 7);
         g.fillStyle(edge, 0.08);
@@ -326,9 +328,9 @@ export class HudScene extends Phaser.Scene {
       plate(870 + edge, 404, 0xe05a4a);
       plate(548, 184, GOLD);
       g.lineStyle(2, GOLD, 0.95);
-      g.lineBetween(-640 - edge, TOP_H + 1, 1920 + edge, TOP_H + 1);
+      g.lineBetween(-640 - full, TOP_H + 1, 1920 + full, TOP_H + 1);
       g.lineStyle(1, 0x5e4a6e, 1);
-      g.lineBetween(-640 - edge, TOP_H + 4, 1920 + edge, TOP_H + 4);
+      g.lineBetween(-640 - full, TOP_H + 4, 1920 + full, TOP_H + 4);
       g.fillStyle(GOLD, 1);
       for (const dx of [6 - edge, 410 - edge, 548, 732, 870 + edge, 1274 + edge]) diamond(g, dx, TOP_H + 1, 5);
     }
@@ -360,7 +362,6 @@ export class HudScene extends Phaser.Scene {
     this.windText = textJP(this, 640, slimTop ? 14 : 26, '', slimTop ? 22 : 17, COLORS.text).setOrigin(0.5, 0);
     if (slimTop) this.windText.setStroke('#1a0e06', 5);
     this.statusText = textJP(this, 640, 76, '', 22, COLORS.yellow).setOrigin(0.5, 0).setStroke('#1a0e06', 5).setDepth(6);
-    this.staminaText = textJP(this, SKILL_COL.x - SKILL_COL.w / 2 - 266, PANEL_Y - 25, '', 15, COLORS.text).setDepth(6).setStroke('#1a0e06', 3).setVisible(false);
     this.cancelText = textJP(this, 640, CANCEL_ZONE.y + CANCEL_ZONE.h / 2, '', 17, COLORS.text, { align: 'center' }).setOrigin(0.5).setDepth(21).setVisible(false);
 
     // 行動順（メダル）
@@ -398,7 +399,7 @@ export class HudScene extends Phaser.Scene {
 
     // 下部：木の操作盤
     // 右端はわざの列が下まで伸びるので、操作盤はその手前まで
-    const bottomPanel = panel(this, 6 - edge, PANEL_Y, 1032 + 2 * edge, 126, COLORS.line, 0.94);
+    const bottomPanel = panel(this, 6 - full, PANEL_Y, 1032 + 2 * full, 126, COLORS.line, 0.94);
     // セミリアルタイムは下の操作盤の窓を出さない（戦場が下まで見える。DECISIONS 251）
     bottomPanel.setVisible(!this.bs.fortressAim);
     // UI の絵：読み込めたら、下の操作盤・発射ボタン・パワーバー・選んだわざの光る枠を絵に（DECISIONS 233）
@@ -1012,8 +1013,8 @@ export class HudScene extends Phaser.Scene {
         size: 18,
         // アイコン付きは文字の場所が狭いので短く
         sub: weaponIcon(b.defOf(t), wid)
-          ? w.hideSelf ? '身を隠す' : w.decoy && !this.bs.realtime ? '分身を残す' : w.guard ? (this.bs.realtime && isHoldGuard(w) ? '押している間守る' : '守る') : w.melee || w.leap ? `スタミナ${w.melee?.stamina ?? w.leap?.stamina}` : cdText
-          : w.hideSelf ? '身を隠す' : w.guard ? (this.bs.realtime ? (w.decoy ? '分身を残す' : w.revive ? '仲間を起こす' : '押している間守る') : '次の手番まで守る') : w.melee || w.leap ? `スタミナ ${w.melee?.stamina ?? w.leap?.stamina}` : cdText,
+          ? w.hideSelf ? '身を隠す' : w.decoy && !this.bs.realtime ? '分身を残す' : w.guard ? (this.bs.realtime && isHoldGuard(w) ? '押している間守る' : '守る') : w.melee || w.leap ? (this.bs.realtime ? cdText : '1手番に1回') : cdText
+          : w.hideSelf ? '身を隠す' : w.guard ? (this.bs.realtime ? (w.decoy ? '分身を残す' : w.revive ? '仲間を起こす' : '押している間守る') : '次の手番まで守る') : w.melee || w.leap ? (this.bs.realtime ? cdText : '1手番に1回') : cdText,
         accent: w.fx.color,
         icon: weaponIcon(b.defOf(t), wid),
         bare: true,
@@ -1145,8 +1146,8 @@ export class HudScene extends Phaser.Scene {
     const w = WEAPONS[wid];
     // 押している間の構えは、押した瞬間・離した瞬間に扱う
     if (this.bs.realtime && isHoldGuard(w)) return;
-    // 跳び掛かったあとは攻撃できない（DECISIONS 287）
-    if (a && !this.bs.realtime && a.stabUsed && !(w.hideSelf || w.decoy)) return this.flash('跳び掛かったあとは、移動・隠れ身・影分身だけ');
+    // 近接で攻撃したあとは攻撃できない（DECISIONS 287・400）
+    if (a && !this.bs.realtime && a.stabUsed && !(w.hideSelf || w.decoy)) return this.flash('攻撃したあとは、移動・隠れ身・影分身だけ');
     const noAim = !!(w.guard || w.melee || w.instant || w.cast);
     if (a && noAim && a.weaponId === wid) {
       // 押すだけのわざで、今は使えないもの（砲台が無い・直前に動いた仲間がいない）
@@ -1223,7 +1224,8 @@ export class HudScene extends Phaser.Scene {
       return;
     }
     if (t.team === PLAYER_TEAM) {
-      if (t.controller === 'human' && this.weaponsFor !== t.id) this.buildWeaponButtons(t);
+      // オートの味方の番も、そのキャラのわざを出す（押せないだけ）。前の手動キャラのわざが残らないように（DECISIONS 405）
+      if (this.weaponsFor !== t.id) this.buildWeaponButtons(t);
       const allies = this.bs.battle.tanks.filter((u) => u.team === PLAYER_TEAM).length;
       const n = this.bs.battle.defOf(t).name;
       this.banner(allies > 1 ? `${n}（${t.name}）の番` : `${n}の番`, COLORS.yellow, false);
@@ -1652,7 +1654,10 @@ export class HudScene extends Phaser.Scene {
     }
     // 戦場の引き：指が少し動いてから狙い始める（動かさずに離せばタップ＝ターゲット指定。触れただけで視点が動かないように）
     if (st === this.jog) this.jogPending = true;
+    if (st === this.pad) this.padDownAt = this.time.now;
   }
+  /** 歩くパッドに触れた時刻（動かさずに短く離したら、その下のキャラをタップしたことにする。DECISIONS 403） */
+  private padDownAt = 0;
   /** 戦場に触れたが、まだ引き始めていない（タップかもしれない） */
   private jogPending = false;
   /** 引き始め：触れた所を中心に、引っぱった向きの反対へ狙う */
@@ -1781,6 +1786,11 @@ export class HudScene extends Phaser.Scene {
       return;
     }
     if (st === this.pad && st.dir !== 0) this.bs.cmdMove(0);
+    // 歩くパッドの上でも、動かさずに短く離した＝タップ：その下の味方のオート切り替え・敵のターゲット指定（DECISIONS 403）
+    if (st === this.pad && p && Math.hypot(p.x - st.ox, p.y - st.oy) < 12 && this.time.now - this.padDownAt < 350) {
+      const o = uiOffset(this);
+      this.bs.tapTarget(st.ox + o.x, st.oy + o.y);
+    }
     if (st === this.jog && this.aimDrag) {
       this.aimDrag = false;
       if (!this.bs.powerCharge) this.bs.aiming = false;
@@ -1946,7 +1956,6 @@ export class HudScene extends Phaser.Scene {
   private cancelText!: Phaser.GameObjects.Text;
   private cancelBtnText!: Phaser.GameObjects.Text;
   private cancelBtn!: Phaser.GameObjects.Zone;
-  private staminaText!: Phaser.GameObjects.Text;
 
   private endBtn?: NeonButton;
   update(_t: number, deltaMs: number) {
@@ -2097,7 +2106,8 @@ export class HudScene extends Phaser.Scene {
     this.hookBtn.setEnabled(mine && this.bs.canHook).setSelected(this.bs.hookMode);
     if (a) {
       const human = b.tanks.find((t) => t.team === PLAYER_TEAM)!;
-      const shown = mine ? a : human;
+      // 札に出しているわざの持ち主（自分の番ならそのキャラ）。クールダウンの表示もこのキャラで見る（DECISIONS 405）
+      const shown = mine ? a : (b.tanks[this.weaponsFor] ?? human);
       this.moveText.setText('');
       const hdef = TANKS[shown.defId];
       this.weaponBtns.forEach((btn, i) => btn.setSelected(hdef.weapons[i] === shown.weaponId));
@@ -2114,17 +2124,13 @@ export class HudScene extends Phaser.Scene {
           if (left > 0) btn.setEnabled(false);
         });
       }
-      // 剣士・忍者：スタミナのゲージ（操作盤の上）。足りないわざは押せない
-      const sdef = b.defOf(shown);
-      if (sdef.stamina !== undefined) {
-        const st = shown.stamina ?? 0;
-        drawBar(g, SKILL_COL.x - SKILL_COL.w / 2 - 270, PANEL_Y - 24, 260, 16, st / sdef.stamina, 0x6ab0ff);
-        this.staminaText.setVisible(true).setText(`スタミナ ${Math.floor(st)}/${sdef.stamina}`);
+      // ターン制：近接の攻撃（斬る・特攻）をした手番は、もう攻撃できない（隠れ身・影分身だけ。DECISIONS 400）
+      if (!this.bs.realtime && mine && shown.stabUsed) {
         hdef.weapons.forEach((wid, i) => {
-          const cost = WEAPONS[wid].melee?.stamina ?? WEAPONS[wid].leap?.stamina;
-          if (cost !== undefined && mine) this.weaponBtns[i]?.setEnabled(st >= cost);
+          const w = WEAPONS[wid];
+          if (!(w.hideSelf || w.decoy)) this.weaponBtns[i]?.setEnabled(false);
         });
-      } else this.staminaText.setVisible(false);
+      }
       // リアルタイム：わざの札にクールタイムの影
       if (this.bs.realtime && mine) {
         hdef.weapons.forEach((w, i) => {

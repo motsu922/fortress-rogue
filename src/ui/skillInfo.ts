@@ -32,12 +32,12 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
   const out: string[] = [];
   const wh = w.warhead;
   if (w.melee) {
-    out.push(`威力 ${Math.round(w.melee.damage * fp * sp)}`, `届く距離 ${w.melee.reach}`, `スタミナ ${w.melee.stamina}`);
+    out.push(`威力 ${Math.round(w.melee.damage * fp * sp)}`, `届く距離 ${w.melee.reach}`, '1手番に1回');
     if (w.melee.backstab) out.push(`背後 ×${w.melee.backstab}`);
     if (w.melee.knock) out.push('突き飛ばす');
   } else if (w.leap) {
     if (w.leap.damage) out.push(`体当たり ${Math.round(w.leap.damage * fp * sp)}`);
-    out.push(`スタミナ ${w.leap.stamina}`);
+    out.push('1手番に1回');
     if (w.leap.fireTrail) out.push(`通った地面が燃える ${Math.round(w.leap.fireTrail.amount * sp)}×${w.leap.fireTrail.turns}手番`);
     if (w.leap.hide) out.push('着地で隠れる');
   } else if (w.guard) {

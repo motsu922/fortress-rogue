@@ -208,7 +208,7 @@ export class BattleScene extends Phaser.Scene {
     // 個体（レベル・スキル・星）。古い設定は同じ職業の最初の個体
     const hero = (m: (typeof members)[number]) => unitById(save, m.unitUid) ?? save.units.find((u) => u.tank === m.tankId);
     // キャラごとの手動／オート（DECISIONS 335）。リアルタイムは操作キャラを切り替える仕組みなので使わない。はじめての戦闘の案内中も使わない
-    const autoOk = battleModeNow() !== 'realtime' && tutState(save, 'battle') >= 2;
+    const autoOk = tutState(save, 'battle') >= 2;
     this.unitUids = members.map((m) => hero(m)?.uid);
     const units: UnitSetup[] = members.map((m, i) => ({
       tankId: m.tankId,
@@ -282,7 +282,7 @@ export class BattleScene extends Phaser.Scene {
       });
     }
     const bmode = battleModeNow();
-    const realtime = bmode === 'realtime';
+    const realtime = false; // リアルタイムは廃止（DECISIONS 401）
     // セミリアルタイム（ATB）：ターン制の手番を時間で溜まる行動ゲージで回す（DECISIONS 228）
     const atb = bmode === 'atb';
     // 戦場の広さ：ターン制は4台以上で1.25倍、リアルタイムは狭め（DECISIONS 214）
@@ -984,22 +984,26 @@ export class BattleScene extends Phaser.Scene {
   /** 画面をタップした場所に敵がいればターゲットにする（同じ敵をもう一度タップで解除）。戻り値：敵に当たったか */
   tapTarget(screenX: number, screenY: number): boolean {
     const b = this.battle;
-    const me = b.active ?? b.tanks.find((t) => t.team === PLAYER_TEAM);
+    // 半リアルタイムでは敵の手番中もタップできるので、陣営は常にプレイヤー側で見る
+    const myTeam = PLAYER_TEAM;
     const p = this.cameras.main.getWorldPoint(screenX, screenY);
     const pad = 14 / this.cameras.main.zoom + 6;
     const hit = b.tanks.find((t) => {
-      if (!t.alive || t.team === (me?.team ?? PLAYER_TEAM)) return false;
+      if (!t.alive || t.team === myTeam) return false;
       const h = b.defOf(t).hitbox;
       return Math.abs(p.x - t.x) <= h.w / 2 + pad && p.y <= t.y + pad && p.y >= t.y - h.h - pad;
     });
     if (!hit) {
-      // 味方をタップ：その味方の連鎖を見せる
+      // 味方をタップ：そのキャラの手動／オートを切り替える（DECISIONS 403）。連鎖の説明は札の鎖の印から
       const ally = b.tanks.find((t) => {
-        if (!t.alive || t.team !== (me?.team ?? PLAYER_TEAM)) return false;
+        if (!t.alive || t.team !== myTeam) return false;
         const h = b.defOf(t).hitbox;
         return Math.abs(p.x - t.x) <= h.w / 2 + pad && p.y <= t.y + pad && p.y >= t.y - h.h - pad;
       });
-      if (ally) this.events.emit('linkInfo', ally.id);
+      if (ally && ally.controller !== 'dummy') {
+        this.cmdToggleAuto(ally.id);
+        audio.select();
+      }
       return false;
     }
     this.targetId = this.targetId === hit.id ? null : hit.id;
@@ -1493,6 +1497,7 @@ export class BattleScene extends Phaser.Scene {
     this.views.forEach((v, i) => {
       const t = this.battle.tanks[i];
       v.aiming = this.aiming;
+      v.auto = t.team === PLAYER_TEAM && !AUTO_PLAYER && this.isAuto(t.id);
       const isActive = (this.battle.phase === 'aiming' || (this.battle.phase === 'live' && !AUTO_PLAYER)) && active?.id === t.id;
       v.sync(realDt, isActive, isActive && t.team === PLAYER_TEAM && t.controller === 'human' && !AUTO_PLAYER);
       if (t.alive && this.battle.defOf(t).flying) this.effects.thruster(t.x - t.facing * 12, t.y - 4);

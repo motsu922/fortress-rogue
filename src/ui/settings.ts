@@ -8,15 +8,9 @@ export interface Settings {
   showFps: boolean;
   /** パワー操作：'charge' = 発射ボタン長押しで溜めて離して撃つ / 'numeric' = 数値を指定して撃つ */
   powerMode: 'charge' | 'numeric';
-  /**
-   * 戦闘の進み方：'realtime' = 全員が同時に動く（わざはクールタイム制） / 'turn' = ターン制 /
-   * 'atb' = セミリアルタイム（時間で溜まる行動ゲージ。誰かが動いている間も溜まり続ける。DECISIONS 228・230）
-   */
-  battleMode: 'realtime' | 'turn' | 'atb';
+  // 戦闘の進み方はセミリアルタイムだけ（リアルタイムは DECISIONS 401、ターン制は DECISIONS 402 で廃止）
   /** セミリアルタイムの戦闘速度（1・2・3倍。結果は変わらない） */
   atbSpeed?: number;
-  /** 戦闘の進み方を設定画面で自分で選んだか（選んでいなければ既定のセミリアルタイムにする） */
-  battleModeChosen?: boolean;
   /** 振動（iPhone アプリでは触覚フィードバック） */
   haptics: boolean;
   /** 省電力：スマホの発熱を抑える（メニューは30コマ・背景の描き直しを間引く・画面全体の発光を切る。DECISIONS 321） */
@@ -24,15 +18,16 @@ export interface Settings {
 }
 
 const KEY = 'fortress-rogue.settings.v1';
-const DEFAULTS: Settings = { quality: 'high', sfx: true, bgm: true, shake: true, showFps: false, powerMode: 'charge', battleMode: 'atb', haptics: true };
+const DEFAULTS: Settings = { quality: 'high', sfx: true, bgm: true, shake: true, showFps: false, powerMode: 'charge', haptics: true };
 
 function load(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const s: Settings = { ...DEFAULTS, ...JSON.parse(raw) };
-      // 自分で選んでいない場合は既定のセミリアルタイム（DECISIONS 270）
-      if (!s.battleModeChosen) s.battleMode = 'atb';
+      const s = { ...DEFAULTS, ...JSON.parse(raw) } as Settings & { battleMode?: unknown; battleModeChosen?: unknown };
+      // 古い設定の「戦闘の進み方」は捨てる（DECISIONS 402）
+      delete s.battleMode;
+      delete s.battleModeChosen;
       return s;
     }
   } catch {
@@ -54,16 +49,12 @@ export function saveSettings(): void {
   }
 }
 
-/** いまの戦闘の進み方（?battle=turn|realtime|atb で上書き） */
-export function battleModeNow(): 'realtime' | 'turn' | 'atb' {
-  const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('battle') : null;
-  const m = q ?? settings.battleMode;
-  return m === 'turn' || m === 'atb' ? m : 'realtime';
-}
-
-/** いまの戦闘の進み方がリアルタイムか。説明文の読み替えに使う（セミリアルタイムは手番の数え方なのでターン制の文） */
-export function isRealtimeMode(): boolean {
-  return battleModeNow() === 'realtime';
+/**
+ * いまの戦闘の進み方：いつもセミリアルタイム（DECISIONS 402）。
+ * 自動テスト（e2e）だけは、手番の流れを決まった形で確かめるため window.__E2E_TURN_MODE でターン制の進み方を使える
+ */
+export function battleModeNow(): 'turn' | 'atb' {
+  return typeof window !== 'undefined' && (window as unknown as { __E2E_TURN_MODE?: boolean }).__E2E_TURN_MODE ? 'turn' : 'atb';
 }
 
 /** スマホ・タブレット（指で触る端末）か */

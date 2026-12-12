@@ -3,7 +3,7 @@ import { computeHit } from '../combat/damage';
 import type { HitResult } from '../combat/damage';
 import { effectiveTankDef } from '../combat/loadout';
 import { advanceProjectiles, spawnShot } from '../combat/shot';
-import { inSlash, slashBox, STAMINA, startLeap } from '../combat/melee';
+import { inSlash, slashBox, startLeap } from '../combat/melee';
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, rangeBonusFor, RANGE_BONUS, JUMP_COST_PX, JUMP_VX, JUMP_VY, POWER_MAX, POWER_MIN, WIND_MAX, WIND_MAX_CHANGE } from '../data/balance';
 import { applyBlessings } from '../data/blessings';
 import { DEFAULT_DELAYS } from '../data/delays';
@@ -397,7 +397,6 @@ export class Battle {
         nextTime: def.initiative + this.rng.int(0, 9),
         lastActSeq: 0,
         moveUsed: 0,
-        stamina: def.stamina,
         stats: { damageDealt: 0, damageTaken: 0, shots: 0, hits: 0, perfectHits: 0, terrainDestroyed: 0, kills: 0, links: 0 },
       };
       // 群れのステージの元の敵（始めから出る）：1手番ぶん待ってから動く（その間に味方が雑魚を減らせる。DECISIONS 351）
@@ -1301,15 +1300,16 @@ export class Battle {
     return pct;
   }
 
-  /** 剣士のわざ：跳躍（自分を飛ばす）・斬撃（目の前の敵を斬る）。スタミナを使い、手番は終わらない */
+  /**
+   * 剣士のわざ：跳躍（自分を飛ばす）・斬撃（目の前の敵を斬る）。手番は終わらない（そのあと歩ける）。
+   * ターン制では近接の攻撃（斬る・特攻）は1手番に1回で、そのあとは撃てない（スタミナは廃止。DECISIONS 400）
+   */
   private swordMove(t: TankState, w: WeaponDef): boolean {
-    const cost = w.melee?.stamina ?? w.leap?.stamina ?? 0;
-    if ((t.stamina ?? 0) < cost) return false;
     // ターン制：振り終わる前に続けて振れないよう、短い間を空ける
     if (!this.realtime && this.cooldownLeft(t, w.id) > 0) return false;
     // 隠れ身は1手番に1回（ターン制）
     if (!this.realtime && w.leap?.hide && t.hiddenUsed) return false;
-    // 跳び掛かり（盗賊）は1手番に1回の一撃。跳び掛かったあとは攻撃できない（移動・隠れ身・影分身だけ。DECISIONS 287）
+    // 近接の攻撃は1手番に1回。攻撃したあとは移動・隠れ身・影分身だけ（DECISIONS 287・400）
     if (!this.realtime && t.stabUsed && !(w.guard && (w.decoy || w.hideSelf))) return false;
     // 隠れ身・影分身などクールダウンのあるわざ（ターン制。DECISIONS 287）
     if (!this.realtime && this.turnCdLeft(t, w.id) > 0) return false;
@@ -1322,8 +1322,7 @@ export class Battle {
     if (w.leap?.hide) t.hiddenUsed = true;
     if (!this.realtime && w.cooldownTurns) t.turnCd = { ...t.turnCd, [w.id]: w.cooldownTurns + 1 };
     if (w.leap) {
-      if (w.leap.once) t.stabUsed = true;
-      t.stamina = (t.stamina ?? 0) - cost;
+      if (!this.realtime) t.stabUsed = true;
       if (this.realtime) t.moveDir = 0;
       else this.moveInput = 0;
       startLeap(t, w, t.angle, t.power, t.facing);
@@ -1367,8 +1366,7 @@ export class Battle {
       else this.moveInput = 0;
       this.emit({ type: 'guard', tick: this.tick, unitId: t.id, x: t.x, y: t.y });
     } else if (w.melee) {
-      t.stamina = (t.stamina ?? 0) - cost;
-      if (w.melee.once) t.stabUsed = true;
+      if (!this.realtime) t.stabUsed = true;
       const def = this.defOf(t);
       const box = slashBox(t.x, t.y, t.facing, def, w);
       let hits = 0;
@@ -1416,7 +1414,7 @@ export class Battle {
       t.hookStrikeReady = false;
       // 刺して離れる（盗賊）：当たると移動力が戻る（ターン制）
       if (hits > 0 && def.hitRefundMove && !this.realtime) t.moveUsed = Math.max(0, t.moveUsed - def.hitRefundMove);
-      this.emit({ type: 'slash', tick: this.tick, unitId: t.id, weaponId: w.id, x: t.x, y: t.y, facing: t.facing, hits, backstabs, stamina: t.stamina ?? 0 });
+      this.emit({ type: 'slash', tick: this.tick, unitId: t.id, weaponId: w.id, x: t.x, y: t.y, facing: t.facing, hits, backstabs });
     }
     if (!this.realtime) {
       this.actionFired = true;
@@ -1611,7 +1609,7 @@ export class Battle {
       t.vx = -t.facing * CHARGE_RECOIL;
       if (t.vy < 0) t.vy = 0;
       this.emit({ type: 'damage', tick: this.tick, unitId: o.id, sourceId: t.id, amount: damage, hitType: 'direct', x: o.x, y: o.y - od.hitbox.h / 2, hpAfter: o.hp });
-      this.emit({ type: 'slash', tick: this.tick, unitId: t.id, weaponId: w.id, x: t.x, y: t.y, facing: t.facing, hits: 1, backstabs: behind ? 1 : 0, stamina: t.stamina ?? 0 });
+      this.emit({ type: 'slash', tick: this.tick, unitId: t.id, weaponId: w.id, x: t.x, y: t.y, facing: t.facing, hits: 1, backstabs: behind ? 1 : 0 });
       if (fx && o.hp > 0) this.stabEffect(t, o, fx);
       // 烈火の突撃：特攻が当たった敵を炎上
       const burn = def.burnOnLeap;
@@ -1980,7 +1978,6 @@ export class Battle {
       if (t.guardHold && !t.guarding) this.endGuardHold(t);
       if (t.hidden) t.hidden = Math.max(0, t.hidden - dt);
       this.tickStatusTimers(t, dt);
-      if (def.stamina !== undefined) t.stamina = Math.min(def.stamina, (t.stamina ?? 0) + STAMINA.REGEN_PER_SEC * dt);
       t.stun = Math.max(0, (t.stun ?? 0) - dt);
       if (t.buff && t.buff.actions <= 0 && t.buffUntil !== undefined && this.tick >= t.buffUntil) {
         t.buff = undefined;
@@ -3653,9 +3650,6 @@ export class Battle {
       for (const k of Object.keys(t.turnCd) as WeaponId[]) t.turnCd[k] = Math.max(0, (t.turnCd[k] ?? 0) - 1);
       if (this.turnCdLeft(t, t.weaponId) > 0) t.weaponId = this.defOf(t).weapons.find((w) => this.turnCdLeft(t, w) === 0) ?? t.weaponId;
     }
-    // スタミナは自分の手番の始めに満タン
-    const sd = this.defOf(t).stamina;
-    if (sd !== undefined) t.stamina = sd;
     t.cooldowns = {};
     // 盾の構え・隠れ身は自分の次の手番で解ける
     t.guarding = 0;
@@ -3935,7 +3929,7 @@ export class Battle {
   stateHash(): string {
     const parts: (string | number)[] = [this.tick, this.turn, this.wind, this.phase, this.terrain.hash()];
     for (const t of this.tanks) {
-      parts.push(t.x.toFixed(3), t.y.toFixed(3), t.hp, t.alive ? 1 : 0, t.nextTime, t.poison ? `${t.poison.turns}` : '-', t.stamina ?? '-');
+      parts.push(t.x.toFixed(3), t.y.toFixed(3), t.hp, t.alive ? 1 : 0, t.nextTime, t.poison ? `${t.poison.turns}` : '-');
     }
     return parts.join('|');
   }

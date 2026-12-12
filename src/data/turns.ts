@@ -29,7 +29,7 @@ export function speedOf(def: Pick<TankDef, 'delayMult' | 'weaponDelayMult'>): nu
 /**
  * わざのクールダウン（自分の手番の回数）。weapon.cooldownTurns があればそれ。
  * 無ければ、わざの重さ（delays.json の値）から：200以下＝0、280以下＝1、340以下＝2、それより重い＝3。
- * 剣のわざ（斬る・跳び込む・構える）はスタミナで回数が決まるので 0。
+ * 剣のわざ（斬る・跳び込む・構える）は1手番に1回なので 0（DECISIONS 400）。
  */
 export function cooldownTurns(w: WeaponDef, delays: DelayTable): number {
   if (w.cooldownTurns !== undefined) return w.cooldownTurns;

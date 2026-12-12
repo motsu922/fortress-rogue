@@ -25,7 +25,11 @@ async function snap(page: Page): Promise<Snap | null> {
 }
 
 async function lowQuality(page: Page) {
-  await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, powerMode: 'numeric', battleMode: 'turn', battleModeChosen: true })));
+  await page.addInitScript(() => {
+    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, powerMode: 'numeric' }));
+    // ゲームはセミリアルタイムだけ。手番の流れを決まった形で確かめるため、テストだけターン制の進み方にする（DECISIONS 402）
+    (window as unknown as { __E2E_TURN_MODE?: boolean }).__E2E_TURN_MODE = true;
+  });
 }
 
 /** タイトル → 対戦 → 自由戦闘（vsAi）か練習場（practice）の編成画面 */
@@ -436,7 +440,7 @@ test('取り消しとパッド：引きを中心へ戻して離すと放たず�
   expect((await state()).phase).toBe('aiming');
 });
 
-test('騎士：2番目のわざは突き飛ばし、引っぱって離すと特攻で敵に体当たりする（スタミナ制）', async ({ page }) => {
+test('騎士：2番目のわざは突き飛ばし、引っぱって離すと特攻で敵に体当たりする（近接の攻撃は1手番に1回）', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/?speed=2');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -452,7 +456,7 @@ test('騎士：2番目のわざは突き飛ばし、引っぱって離すと特�
       const s = (window as unknown as { __battleScene: any }).__battleScene;
       const me = s.battle.tanks[0];
       const foe = s.battle.tanks[1];
-      return { x: me.x, grounded: me.grounded, stamina: me.stamina, guarding: me.guarding, weapon: me.weaponId, foeHp: foe.hp, phase: s.battle.phase, active: s.battle.activeId };
+      return { x: me.x, grounded: me.grounded, stabUsed: me.stabUsed, guarding: me.guarding, weapon: me.weaponId, foeHp: foe.hp, phase: s.battle.phase, active: s.battle.activeId };
     });
   // 2番目のわざ＝突き飛ばし（盾を構えるは廃止。DECISIONS 378）。選ぶだけでは振らない
   await tapLogical(page, 1196, 623);
@@ -488,7 +492,7 @@ test('騎士：2番目のわざは突き飛ばし、引っぱって離すと特�
   await expect.poll(async () => (await state()).foeHp, { timeout: 10_000 }).toBeLessThan(before.foeHp);
   await expect.poll(async () => (await state()).grounded, { timeout: 10_000 }).toBe(true);
   const after = await state();
-  expect(after.stamina).toBe(65);
+  expect(after.stabUsed).toBe(true); // 近接の攻撃は1手番に1回（DECISIONS 400）
   expect(after.phase).toBe('aiming'); // 特攻しても手番は続く
   expect(after.active).toBe(0);
 });
@@ -564,55 +568,8 @@ test('画像素材：manifest にスプライトシートを書くと、その�
   await expect.poll(async () => (await view()).anim, { timeout: 5_000 }).toBe('attack');
 });
 
-test('リアルタイム戦闘：敵味方が同時に撃ち合い、わざはクールタイム制。斜め下にも撃て、交代とフックが使える', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, battleMode: 'realtime', battleModeChosen: true })));
-  await page.goto('/');
-  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await toSelect(page);
-  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
-  await tapLogical(page, 1130, 682);
-  await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
-  const bs = () => (window as unknown as { __battleScene: any }).__battleScene;
-  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.phase)).toBe('live');
-  // 敵が自分の判断で撃ってくる（プレイヤーが何もしなくても）
-  await expect
-    .poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.tanks.filter((t: any) => t.team !== 0).reduce((n: number, t: any) => n + t.stats.shots, 0)), { timeout: 30_000 })
-    .toBeGreaterThan(0);
-  void bs;
-  // 斜め下へ引っぱって放つ（引く向きの反対へ飛ぶ＝右上へ引くと左下へ）→ クールタイムが始まる
-  const box = (await page.locator('#game canvas').boundingBox())!;
-  const at = (x: number, y: number) => [box.x + (x / 1280) * box.width, box.y + (y / 720) * box.height] as const;
-  await page.mouse.move(...at(980, 390));
-  await page.mouse.down();
-  await page.mouse.move(...at(890, 353), { steps: 8 });
-  const ang = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.active.angle);
-  expect(ang).toBeLessThan(0);
-  expect(ang).toBeGreaterThanOrEqual(-45);
-  await page.mouse.up();
-  await expect.poll(() => page.evaluate(() => { const b = (window as unknown as { __battleScene: any }).__battleScene.battle; return b.cooldownLeft(b.active, b.active.weaponId); })).toBeGreaterThan(0);
-  await page.screenshot({ path: 'e2e/screenshots/realtime.png' });
-  // 交代
-  const before = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.activeId);
-  await tapLogical(page, 881, 666);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.activeId)).not.toBe(before);
-  // フック：ボタン→押した場所へロープを撃つ
-  await tapLogical(page, 74, 250);
-  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.hookMode)).toBe(true);
-  // 戦場の引きで向きを決めて撃つ（左下へ引く → 右上へ）
-  await page.mouse.move(...at(800, 390));
-  await page.mouse.down();
-  await page.mouse.move(...at(720, 470), { steps: 6 });
-  await page.mouse.up();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.some((e: any) => e.type === 'hook'))).toBe(true);
-  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.hookMode)).toBe(false);
-  // 引いた向きの反対（右上）へ撃っている（押した場所へ撃ったのではない）
-  const hk = await page.evaluate(() => { const b = (window as unknown as { __battleScene: any }).__battleScene.battle; const c = b.commandLog.filter((x: any) => x.cmd.type === 'hook').pop(); const u = b.tanks[c.unitId ?? b.activeId]; return { cx: c.cmd.x, cy: c.cmd.y, ux: u.x, uy: u.y }; });
-  expect(hk.cx).toBeGreaterThan(hk.ux);
-  expect(hk.cy).toBeLessThan(hk.uy);
-});
-
 test('セミリアルタイム：ゲージが満ちたキャラから動き、動いている間はゲージが止まる。戦場をなぞって角度、右下の発射ボタンをなぞって角度、押すとパワーが動き出し、もう一度押して止めると放つ', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, battleMode: 'atb', battleModeChosen: true })));
+  await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false })));
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await toSelect(page);
@@ -848,18 +805,18 @@ test('「放つ」「跳ぶ」ボタンは無い。突き飛ばしのような�
   const names = await page.evaluate(() => (window as unknown as { __game: any }).__game.scene.getScene('Hud').children.list.map((c: any) => c.name));
   expect(names).not.toContain('fire');
   expect(names).not.toContain('jump');
-  const stamina = () => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.tanks[0].stamina as number);
+  const slashes = () => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.eventLog.filter((e: any) => e.type === 'slash').length as number);
   // 特攻（1番目）を選んでから、突き飛ばし（2番目）を選ぶ（選ぶだけでは振らない。盾を構えるは廃止。DECISIONS 378）
   await tapLogical(page, 1196, 445);
   await tapLogical(page, 1196, 623);
   await page.waitForTimeout(200);
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.active.weaponId)).toBe('knock_strike');
-  const st0 = await stamina();
+  const st0 = await slashes();
   await page.waitForTimeout(300);
-  expect(await stamina()).toBe(st0);
-  // もう一度押すと振る（スタミナを使う）
+  expect(await slashes()).toBe(st0);
+  // もう一度押すと振る
   await tapLogical(page, 1196, 623);
-  await expect.poll(stamina).toBeLessThan(st0);
+  await expect.poll(slashes).toBeGreaterThan(st0);
 });
 
 test('一枚絵：騎士の詳細に一枚絵が出て、押すと全画面で見られる', async ({ page }) => {
@@ -1399,7 +1356,7 @@ const ch1Save = (stars: Record<string, number>, mage: boolean) => ({
 
 test('はじめての案内：1-2 の前にキャラ強化（書をもらって使う）', async ({ page }) => {
   await page.addInitScript((sv) => {
-    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, battleMode: 'atb', battleModeChosen: true }));
+    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false }));
     if (!sessionStorage.getItem('seeded')) {
       localStorage.setItem('fortress-rogue.save.v1', JSON.stringify(sv));
       sessionStorage.setItem('seeded', '1');
@@ -1434,7 +1391,7 @@ test('はじめての案内：1-2 の前にキャラ強化（書をもらって�
 
 test('はじめての案内：1-5 の後にストーリー画面で召喚の案内 → 1回引く', async ({ page }) => {
   await page.addInitScript((sv) => {
-    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, battleMode: 'atb', battleModeChosen: true }));
+    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false }));
     localStorage.setItem('fortress-rogue.save.v1', JSON.stringify(sv));
   }, ch1Save({ '1-1': 1, '1-2': 1, '1-3': 1, '1-4': 1, '1-5': 1 }, true));
   await page.goto('/');
@@ -1457,7 +1414,7 @@ test('はじめての案内：1-5 の後にストーリー画面で召喚の案�
 
 test('はじめての案内：1-1 の戦闘（セミリアルタイム）で操作の説明が出て、ゲージ・わざ・発射ボタンを指す', async ({ page }) => {
   await page.addInitScript((sv) => {
-    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, battleMode: 'atb', battleModeChosen: true }));
+    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false }));
     localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({ ...sv, tutorial: {} }));
   }, ch1Save({}, false));
   await page.goto('/');
@@ -1482,7 +1439,7 @@ test('はじめての案内：1-1 の戦闘（セミリアルタイム）で操�
 /** ストーリーのステージから編成画面へ（初めて挑む：会話はスキップ） */
 async function storyToSelect(page: Page, sv: object, stageId: string) {
   await page.addInitScript((v) => {
-    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, battleMode: 'atb', battleModeChosen: true }));
+    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false }));
     localStorage.setItem('fortress-rogue.save.v1', JSON.stringify(v));
   }, sv);
   await page.goto('/');
@@ -1673,4 +1630,56 @@ test('対戦（プレイヤーどうし）：守りを置き、他の人の守�
   await page.waitForTimeout(300);
   const logs = await page.evaluate(() => [...(window as unknown as { __pvp: any }).__pvp.logs.values()].flat().length);
   expect(logs).toBe(isPlayer ? 1 : 0);
+});
+
+test('戦場の味方をタップすると、そのキャラの手動／オートが切り替わる', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/?speed=2');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await page.evaluate(() => {
+    const g = (window as unknown as { __game: any }).__game;
+    g.scene.stop('Title');
+    g.scene.start('Battle', { config: { mode: 'vsAi', team: [{ tankId: 'storm', pilotId: null }, { tankId: 'guardian', pilotId: null }, { tankId: 'vulcan', pilotId: null }], allyControl: 'all', difficulty: 'normal', formation: '3', enemyCount: 3, stageId: 'meadow', seed: 4 } });
+  });
+  await page.waitForFunction(() => (window as unknown as { __game: any }).__game.scene.getScene('Hud')?.children?.list?.some((c: any) => c.name === 'link-1'));
+  // 画面に映っている味方を1人選ぶ（カメラが敵を映しているときは、映るまで待つ）
+  const onScreen = () =>
+    page.evaluate(() => {
+      const bs = (window as unknown as { __game: any }).__game.scene.getScene('Battle');
+      const cam = bs.cameras.main;
+      for (const t of bs.battle.tanks) {
+        if (t.team !== 0 || !t.alive) continue;
+        const h = bs.battle.defOf(t).hitbox.h;
+        const x = (t.x - cam.worldView.x) * cam.zoom + cam.x;
+        const y = (t.y - h / 2 - cam.worldView.y) * cam.zoom + cam.y;
+        if (x > 200 && x < 1080 && y > 120 && y < 560) return { id: t.id as number, x, y };
+      }
+      return null;
+    });
+  await expect.poll(async () => (await onScreen()) !== null, { timeout: 60000 }).toBe(true);
+  const id = (await onScreen())!.id;
+  const tapAlly = async () => {
+    const pt = await page.evaluate((uid) => {
+      const bs = (window as unknown as { __game: any }).__game.scene.getScene('Battle');
+      const t = bs.battle.tanks[uid];
+      const h = bs.battle.defOf(t).hitbox.h;
+      const cam = bs.cameras.main;
+      return { x: (t.x - cam.worldView.x) * cam.zoom + cam.x, y: (t.y - h / 2 - cam.worldView.y) * cam.zoom + cam.y };
+    }, id);
+    const box = (await page.locator('#game canvas').boundingBox())!;
+    await page.mouse.click(box.x + (pt.x / 1280) * box.width, box.y + (pt.y / 720) * box.height);
+  };
+  const isAuto = () => page.evaluate((uid) => (window as unknown as { __game: any }).__game.scene.getScene('Battle').isAuto(uid), id);
+  // キャラもカメラも動いているので、外れたら切り替わるまでタップし直す
+  const toggleTo = async (want: boolean) => {
+    for (let i = 0; i < 8 && (await isAuto()) !== want; i++) {
+      await tapAlly();
+      await page.waitForTimeout(300);
+    }
+    expect(await isAuto()).toBe(want);
+  };
+  const before = await isAuto();
+  await toggleTo(!before);
+  await page.screenshot({ path: 'e2e/screenshots/tap-auto.png' });
+  await toggleTo(before);
 });

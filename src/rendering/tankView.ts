@@ -37,6 +37,9 @@ export class TankView {
   moving = false;
   /** 構え中（プレイヤーが引っぱっている）か。BattleScene が設定する */
   aiming = false;
+  /** 味方のオート中か（頭上に小さく「AUTO」）。BattleScene が設定する（DECISIONS 403） */
+  auto = false;
+  private autoTag: Phaser.GameObjects.Text;
 
   constructor(scene: Phaser.Scene, state: TankState, colorIndex: number) {
     this.state = state;
@@ -65,6 +68,13 @@ export class TankView {
       .setDepth(41)
       .setResolution(4)
       .setStroke('#1a0e06', 3)
+      .setVisible(false);
+    this.autoTag = scene.add
+      .text(0, 0, 'AUTO', { fontFamily: '"DotGothic16", monospace', fontSize: '8px', color: '#7fe8ff' })
+      .setOrigin(0.5, 1)
+      .setDepth(41)
+      .setResolution(4)
+      .setStroke('#0a0610', 3)
       .setVisible(false);
     this.sync(0, false);
   }
@@ -221,6 +231,7 @@ export class TankView {
     g.clear();
     this.under.clear();
     this.label.setVisible(false);
+    this.autoTag.setVisible(false);
     if (!s.alive) return;
     // 陣営の色：味方＝若草、敵＝紅、第三勢力＝紫（HUDと同じ）
     const hpCol = [0x8ad860, 0xe05a4a, 0xb070e0][this.colorIndex] ?? 0xe05a4a;
@@ -285,6 +296,7 @@ export class TankView {
       g.fillStyle(0xffb030, 1);
       g.fillTriangle(x + w + 2, y + 2, x + w + 8, y + 2, x + w + 5, y - 3);
     }
+    if (this.auto && !(active && mine)) this.autoTag.setPosition(s.x, y - 2).setVisible(true);
     if (active && mine) {
       // 操作中：足元に広がる金の輪・光の柱、頭上に大きくはねる矢印と「操作中」
       const now = Date.now();
@@ -325,5 +337,6 @@ export class TankView {
     this.hud.destroy();
     this.under.destroy();
     this.label.destroy();
+    this.autoTag.destroy();
   }
 }

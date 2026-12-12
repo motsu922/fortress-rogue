@@ -259,7 +259,7 @@ export class RealtimeAi {
         br.next = this.time + 1.2;
         // フックで登る → 特攻の跳躍で越える → だめなら少し下がって助走
         if ((t.hookCd ?? 0) <= 0 && this.hookOver(id, step.dir)) return;
-        const lw = b.defOf(t).weapons.find((w) => WEAPONS[w].leap && !WEAPONS[w].leap!.hide && b.cooldownLeft(t, w) <= 0 && (t.stamina ?? 0) >= (WEAPONS[w].leap!.stamina ?? 0));
+        const lw = b.defOf(t).weapons.find((w) => WEAPONS[w].leap && !WEAPONS[w].leap!.hide && b.cooldownLeft(t, w) <= 0);
         if (lw) {
           b.apply({ type: 'move', dir: 0 }, id);
           b.apply({ type: 'weapon', weaponId: lw }, id);
