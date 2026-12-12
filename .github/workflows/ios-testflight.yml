@@ -87,11 +87,56 @@ jobs:
         if: steps.signing.outputs.enabled == 'true'
         run: pip install codemagic-cli-tools
 
+      # スマホで貼ると改行が消えたり、BEGIN/END の行が抜けたりするので、ここで .p8 の形に直す（中身は表示しない）
+      - name: APIキーの形を整える
+        if: steps.signing.outputs.enabled == 'true'
+        run: |
+          python3 - <<'PY'
+          import base64, os, re, subprocess
+          raw = os.environ.get('APP_STORE_CONNECT_PRIVATE_KEY', '')
+          s = raw.strip().strip('"').strip("'").replace('\\n', '\n').replace('\r', '')
+          def body_of(t):
+              return re.sub(r'\s+', '', re.sub(r'-----(BEGIN|END)[^-]*-----', '', t))
+          had_begin, had_end = 'BEGIN' in s, 'END PRIVATE' in s
+          body = body_of(s)
+          if not had_begin:
+              # .p8 のファイル全体を base64 にしたものかもしれない
+              try:
+                  dec = base64.b64decode(body, validate=True).decode('utf-8', 'strict')
+                  if 'BEGIN' in dec:
+                      body = body_of(dec)
+              except Exception:
+                  pass
+          try:
+              der = base64.b64decode(body, validate=True)
+              decoded = f'読めた（{len(der)}バイト。.p8 はふつう138バイト）'
+          except Exception:
+              der = b''
+              decoded = '読めない（英数字と + / = 以外の文字が入っている）'
+          path = os.path.join(os.environ['RUNNER_TEMP'], 'asc_key.p8')
+          old = os.umask(0o077)
+          with open(path, 'w') as f:
+              f.write('-----BEGIN PRIVATE KEY-----\n')
+              for i in range(0, len(body), 64):
+                  f.write(body[i:i + 64] + '\n')
+              f.write('-----END PRIVATE KEY-----\n')
+          os.umask(old)
+          ok = subprocess.run(['openssl', 'pkey', '-in', path, '-noout'], capture_output=True).returncode == 0
+          print(f'APIキーの診断：BEGINの行 {"あり" if had_begin else "なし"}・ENDの行 {"あり" if had_end else "なし"}・'
+                f'本文 {len(body)}文字（.p8 はふつう184文字）・本文 {decoded}・鍵として {"使える" if ok else "使えない"}')
+          if not ok:
+              print('::error::APP_STORE_CONNECT_PRIVATE_KEY が .p8 の鍵として読めない。App Store Connect でキーを作り直し、ダウンロードした .p8 の中身を BEGIN から END まで全部貼り直す（docs/IOS_CI.md）')
+              raise SystemExit(1)
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              f.write(f'ASC_KEY_FILE={path}\n')
+          PY
+
       - name: 証明書とプロファイルを用意する
         if: steps.signing.outputs.enabled == 'true'
         run: |
           keychain initialize
           app-store-connect fetch-signing-files "${{ steps.app.outputs.bundle_id }}" \
+            --private-key=@file:"$ASC_KEY_FILE" \
             --type IOS_APP_STORE \
             --certificate-key=@env:CERTIFICATE_PRIVATE_KEY \
             --create
@@ -115,7 +160,7 @@ jobs:
         run: |
           IPA=$(find build/ios/ipa -name "*.ipa" | head -1)
           echo "上げる ipa：$IPA"
-          app-store-connect publish --path "$IPA"
+          app-store-connect publish --path "$IPA" --private-key=@file:"$ASC_KEY_FILE"
 
       - name: 失敗したときのログを残す
         if: failure()
