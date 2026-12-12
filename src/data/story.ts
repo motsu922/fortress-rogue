@@ -4,6 +4,7 @@
  */
 import type { Difficulty } from '../core/types';
 import type { TankId } from './tanks';
+import { STORY_INTERLUDES } from './storyInterludes';
 
 export type Speaker = TankId | 'narr';
 export interface StoryLine {
@@ -634,6 +635,12 @@ export const STORY: StoryChapter[] = [
     ],
   },
 ];
+
+// 章の合間の会話（仲間4人の物語、storyInterludes.ts）を、初めて挑むときの会話の頭に入れる。DECISIONS 410
+for (const c of STORY) for (const s of c.stages) {
+  const pre = STORY_INTERLUDES[s.id];
+  if (pre) s.before = [...pre, ...s.before];
+}
 
 export const STORY_STAGES: StoryStage[] = STORY.flatMap((c) => c.stages);
 export function storyStage(id: string): StoryStage | undefined {
