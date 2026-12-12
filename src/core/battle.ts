@@ -13,7 +13,7 @@ import type { HitTable } from '../data/hit';
 import { MONSTER_LINK_SCALE, linkFor, monsterLinkScaled } from '../data/links';
 import type { AwakenDef, LinkDef } from '../data/links';
 import { SLOW, STAMINA, TURN, cooldownTurns, slowRate, speedOf } from '../data/turns';
-import { attackStamina, moveLeftPx, staminaLeft as staminaOf } from '../combat/stamina';
+import { attackStamina, isMeleeDef, moveLeftPx, staminaLeft as staminaOf } from '../combat/stamina';
 import { getStage, scaleStage } from '../data/stages';
 import { varyStage } from '../terrain/vary';
 import type { StageDef } from '../data/stages';
@@ -77,6 +77,9 @@ export function barrelGeometry(t: TankState, def: TankDef = TANKS[t.defId]) {
 /** 出撃に適した列か：地面があり、周囲が平坦で、近くに奈落（地面の無い列）が無い */
 /** リアルタイムで「押している間だけ続く」構え（盾・反撃の構え。分身・復活の祈りは押した瞬間に効く） */
 export const isHoldGuard = (w: WeaponDef): boolean => !!w.guard && !w.decoy && !w.revive && !w.hideSelf;
+
+/** 近接職の英雄が前へ出て立つ距離（px、DECISIONS 418） */
+const MELEE_FORWARD = 120;
 
 function goodSpawn(terrain: Terrain, x: number): boolean {
   if (x < 30 || x > terrain.width - 30) return false;
@@ -374,6 +377,8 @@ export class Battle {
       this.defs.push(def);
       let x = mobDef ? this.mobSpawnX() : coreX(slotOf.get(i) ?? 0);
       if (!auto && !mobDef) x += this.rng.int(-16, 16);
+      // 近接職の英雄は前寄りに立つ（DECISIONS 418）：初めの手番から斬り合いに届くように
+      if (!mobDef && !def.monster && isMeleeDef(def)) x = this.meleeForwardX(x, W);
       const t: TankState = {
         id: i,
         // 雑魚の見た目は群れの表の魔物（DECISIONS 341）
@@ -771,6 +776,17 @@ export class Battle {
     }
   }
   /** 群れ：今いる敵が全滅して、まだ出ていない波があれば次の波を出す */
+  /** 近接職の出撃位置を中央へ寄せる（DECISIONS 418）。地面が悪ければ少し戻す。中央は越えない */
+  private meleeForwardX(x: number, W: number): number {
+    const dir = x < W / 2 ? 1 : -1;
+    for (let d = MELEE_FORWARD; d > 0; d -= 10) {
+      const nx = Math.round(x + dir * d);
+      if (dir * (W / 2 - nx) < 60) continue;
+      if (goodSpawn(this.terrain, nx)) return nx;
+    }
+    return x;
+  }
+
   private spawnWaveIfClear(): void {
     if (this.phase === 'over') return;
     if (this.tanks.some((t) => t.alive && t.team !== PLAYER_TEAM && !this.isTreasure(t))) return;

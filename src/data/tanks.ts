@@ -688,7 +688,7 @@ const HEROES: TankDef[] = [
     role: '放物線・多段ヒット',
     description: '森の射手。放物線を描く矢で障害物の向こうを狙う。頭を射抜けば一撃で倒す。拡散矢は何本も当たり、大きなボスに特に効く。身軽。',
     maxHp: 1100,
-    firepower: 0.98,
+    firepower: 0.88, // 0.98 → 0.88（DECISIONS 418）
     defense: 40,
     armor: 1, // 防御力から計算し直す（TANKS の最後）
     craterMult: 1,
@@ -864,7 +864,7 @@ const HEROES: TankDef[] = [
     role: '回復・範囲攻撃',
     description: '祈りを捧げる聖職者。仲間を癒し、聖なる光で広い範囲を焼く。',
     maxHp: 950,
-    firepower: 1,
+    firepower: 0.9, // 1 → 0.9（DECISIONS 418）
     defense: 40,
     armor: 1, // 防御力から計算し直す（TANKS の最後）
     craterMult: 0.9,
@@ -952,7 +952,7 @@ const LIMITED: TankDef[] = [
     soulReap: { turns: 2, hpRate: 0.3, life: 2, max: 2 } }),
   limited('guardian', { id: 'seraph_knight', rarity: 'SSR', name: 'セラフィナ', epithet: '天翼の聖騎士', nameEn: 'SERAPHINA', role: '近接・守護',
     description: '天から降りた守り手。ただ一人、空を飛べる。羽ばたいて高所へ舞い上がり、そこから仲間の盾になる。崖から落ちても翼で舞い戻る。',
-    maxHp: 1890, firepower: 1.6, delayMult: 1.0, weapons: ['seraph_leap', 'wing_rescue', 'sanctuary'], jumpMult: 1.2, intercept: 200, interceptHeal: 0.15,
+    maxHp: 1890, firepower: 1.45, delayMult: 1.0, weapons: ['seraph_leap', 'wing_rescue', 'sanctuary'], jumpMult: 1.2, intercept: 200, interceptHeal: 0.15,
     flight: { glide: 70, flaps: 2 },
     trait: { name: '飛翔', text: '空中でもあと2回跳べる（羽ばたき）・空中はゆっくり降り、歩く入力で空を進める・場外へ落ちても最後に立っていた所へ舞い戻る・肩代わりの範囲が2倍' },
     weaponNames: { wing_rescue: '天翼の救援', seraph_leap: '天翔の加護', sanctuary: '天翼の聖域' } }),

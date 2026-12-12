@@ -12,3 +12,18 @@ describe('スタミナ：歩き（DECISIONS 417）', () => {
     expect(walk('storm')).toBe(40);
   });
 });
+
+describe('近接職は前寄りに立つ（DECISIONS 418）', () => {
+  it('同じステージ・同じ種なら、騎士は弓使いより敵側に立つ', async () => {
+    const { Battle } = await import('../src/core/battle');
+    const at = (id: 'guardian' | 'storm') => {
+      const b = new Battle({ seed: 7, stageId: 'canyon', mode: 'vsAi', units: [
+        { tankId: id, team: 0, controller: 'ai', name: 'A' },
+        { tankId: 'storm', team: 1, controller: 'ai', name: 'B' },
+      ] });
+      const [me, foe] = b.tanks;
+      return Math.abs(foe.x - me.x);
+    };
+    expect(at('guardian')).toBeLessThan(at('storm') - 60);
+  });
+});

@@ -178,7 +178,8 @@ describe('群れの雑魚（DECISIONS 337）', () => {
 
 describe('ハーピーが浮き島の下に潜ったまま出てこない（DECISIONS 354）', () => {
   it('島の下から出て上がり、上の相手をつつく。島ごしには殴らない', () => {
-    const b = new Battle({ seed: 3, stageId: 'sky', mode: 'vsAi', units: [hero('A'), mob('harpy')], atb: true });
+    // 近接職は前寄りに立つ（DECISIONS 418）ので、元の島に立つ遠距離の英雄で測る
+    const b = new Battle({ seed: 3, stageId: 'sky', mode: 'vsAi', units: [{ ...hero('A'), tankId: 'storm' }, mob('harpy')], atb: true });
     const h = b.tanks[0];
     const m = b.tanks[1];
     idle(b, 30);
