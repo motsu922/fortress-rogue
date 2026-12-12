@@ -1105,6 +1105,8 @@ export class Battle {
           if (w.cast && !this.castSkill(t, w)) return false;
           if (w.instant) this.castField(t, w);
           this.spend(t, w.id);
+          // アンコールは仲間に手番を渡すわざなので、使ったら自分の手番を終える（DECISIONS 407）
+          if (w.cast === 'encore') this.endRequested = true;
           t.lastWeaponId = w.id;
           const cd0 = this.turnCooldown(w);
           if (cd0 > 0) t.turnCd = { ...t.turnCd, [w.id]: cd0 + 1 };

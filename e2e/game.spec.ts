@@ -1288,10 +1288,12 @@ test('新キャラ：アネモネの使い魔が戦場に出て撃ち（カメ�
     await tapLogical(page, pos.x, pos.y);
     await page.waitForTimeout(300);
   };
-  // 糸の守り（2つ目のわざ。DECISIONS 286）：1回目で選び、2回目で発動 → アネモネに盾。手番が終わる
+  // 糸の守り（2つ目のわざ。DECISIONS 286）：1回目で選び、2回目で発動 → アネモネに盾
   await tapNamed('weapon-1');
   await tapNamed('weapon-1');
   await page.waitForFunction(() => ((window as unknown as { __battleScene: any }).__battleScene.battle.tanks.find((t: any) => t.defId === 'anemone').shield ?? 0) > 0, null, { timeout: 10_000 });
+  // スタミナ制（DECISIONS 407）：守りのあとも手番は続くので、待機で終える
+  await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.cmdEndTurn());
   // 手番の終わりに使い魔が撃つ。見せ場：撃つ間は戦闘が止まり、カメラが寄って弾が飛ぶのを見せる（DECISIONS 263・288）
   await page.waitForFunction(() => !!(window as unknown as { __battleScene: any }).__battleScene.turretShow, null, { timeout: 10_000 });
   expect(await shotCount()).toBeGreaterThan(0);
