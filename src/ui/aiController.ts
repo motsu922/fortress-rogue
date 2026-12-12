@@ -1,6 +1,6 @@
 import { planAiActionGen, simulateMove } from '../ai/ai';
 import type { AiPlan } from '../ai/ai';
-import { isSwordUnit, planSwordStep } from '../ai/swordAi';
+import { isSwordUnit, planSwordStep, swordWalkLeft } from '../ai/swordAi';
 import { wantsFlap } from '../ai/traverse';
 import type { ShotCandidate } from '../ai/ai';
 import type { Battle } from '../core/battle';
@@ -241,7 +241,7 @@ export class AiController {
       const def = b.defOf(me);
       // 歩いている途中で崖の手前に来たら止まる（DECISIONS 256：歩き続けて落ちない）
       const edge = this.swordMoveDir !== 0 && me.grounded && !simulateMove(b.terrain, me, this.swordMoveDir * 6, def).ok;
-      if (!edge && this.swordClock < this.swordMoveUntil && b.moveLeft(me) > 0.01) return;
+      if (!edge && this.swordClock < this.swordMoveUntil && swordWalkLeft(b, me) > 0.01) return;
       this.swordMoveUntil = 0;
       this.cmd({ type: 'move', dir: 0 });
       this.timer = 0.25;

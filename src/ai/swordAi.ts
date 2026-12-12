@@ -43,6 +43,17 @@ function chargeHits(b: Battle, me: TankState, path: { x: number; y: number }[], 
 /** 剣士が押すだけのわざを使う見積もりの下限（ダメージ相当） */
 const SWORD_CAST_MIN = 200;
 
+/**
+ * 剣士があと歩いてよい距離（px）。攻撃できるなら、歩いたあとに1回攻撃できるスタミナは残す（DECISIONS 414）。
+ * リアルタイムは制限なし。
+ */
+export function swordWalkLeft(b: Battle, me: TankState): number {
+  if (b.realtime) return Infinity;
+  const melee = meleeWeapon(b, me);
+  const reserve = melee && b.canAfford(me, melee.id) ? staminaToPx(b.attackCost(me, melee.id), b.defOf(me)) : 0;
+  return b.moveLeft(me) - reserve;
+}
+
 export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty, rng: Rng): SwordStep {
   const me = b.tanks[unitId];
   const def = b.defOf(me);
@@ -56,8 +67,7 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   // 攻撃したあと、もうどの攻撃にもスタミナが足りない
   const pounced = !b.realtime && (me.actSpent ?? 0) > 0 && !def.weapons.some((w) => !WEAPONS[w].guard && b.usable(me, w));
   // 歩いたあとに1回攻撃できる分は残して歩く（攻撃できるなら）
-  const reservePx = b.realtime || !melee || !stabOk ? 0 : staminaToPx(b.attackCost(me, melee.id), def);
-  const walkLeft = b.realtime ? Infinity : b.moveLeft(me) - reservePx;
+  const walkLeft = swordWalkLeft(b, me);
   // 隠れ身・影分身：押すだけ（2手番に1回）
   const hideW = def.weapons.find((w) => WEAPONS[w].hideSelf && (b.realtime ? b.cooldownLeft(me, w) <= 0 : b.usable(me, w)));
   const decoyReady = def.weapons.includes('decoy') && !me.decoy && (b.realtime ? b.cooldownLeft(me, 'decoy') <= 0 : b.usable(me, 'decoy'));
