@@ -1631,3 +1631,55 @@ test('対戦（プレイヤーどうし）：守りを置き、他の人の守�
   const logs = await page.evaluate(() => [...(window as unknown as { __pvp: any }).__pvp.logs.values()].flat().length);
   expect(logs).toBe(isPlayer ? 1 : 0);
 });
+
+test('戦場の味方をタップすると、そのキャラの手動／オートが切り替わる', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/?speed=2');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await page.evaluate(() => {
+    const g = (window as unknown as { __game: any }).__game;
+    g.scene.stop('Title');
+    g.scene.start('Battle', { config: { mode: 'vsAi', team: [{ tankId: 'storm', pilotId: null }, { tankId: 'guardian', pilotId: null }, { tankId: 'vulcan', pilotId: null }], allyControl: 'all', difficulty: 'normal', formation: '3', enemyCount: 3, stageId: 'meadow', seed: 4 } });
+  });
+  await page.waitForFunction(() => (window as unknown as { __game: any }).__game.scene.getScene('Hud')?.children?.list?.some((c: any) => c.name === 'link-1'));
+  // 画面に映っている味方を1人選ぶ（カメラが敵を映しているときは、映るまで待つ）
+  const onScreen = () =>
+    page.evaluate(() => {
+      const bs = (window as unknown as { __game: any }).__game.scene.getScene('Battle');
+      const cam = bs.cameras.main;
+      for (const t of bs.battle.tanks) {
+        if (t.team !== 0 || !t.alive) continue;
+        const h = bs.battle.defOf(t).hitbox.h;
+        const x = (t.x - cam.worldView.x) * cam.zoom + cam.x;
+        const y = (t.y - h / 2 - cam.worldView.y) * cam.zoom + cam.y;
+        if (x > 200 && x < 1080 && y > 120 && y < 560) return { id: t.id as number, x, y };
+      }
+      return null;
+    });
+  await expect.poll(async () => (await onScreen()) !== null, { timeout: 60000 }).toBe(true);
+  const id = (await onScreen())!.id;
+  const tapAlly = async () => {
+    const pt = await page.evaluate((uid) => {
+      const bs = (window as unknown as { __game: any }).__game.scene.getScene('Battle');
+      const t = bs.battle.tanks[uid];
+      const h = bs.battle.defOf(t).hitbox.h;
+      const cam = bs.cameras.main;
+      return { x: (t.x - cam.worldView.x) * cam.zoom + cam.x, y: (t.y - h / 2 - cam.worldView.y) * cam.zoom + cam.y };
+    }, id);
+    const box = (await page.locator('#game canvas').boundingBox())!;
+    await page.mouse.click(box.x + (pt.x / 1280) * box.width, box.y + (pt.y / 720) * box.height);
+  };
+  const isAuto = () => page.evaluate((uid) => (window as unknown as { __game: any }).__game.scene.getScene('Battle').isAuto(uid), id);
+  // キャラもカメラも動いているので、外れたら切り替わるまでタップし直す
+  const toggleTo = async (want: boolean) => {
+    for (let i = 0; i < 8 && (await isAuto()) !== want; i++) {
+      await tapAlly();
+      await page.waitForTimeout(300);
+    }
+    expect(await isAuto()).toBe(want);
+  };
+  const before = await isAuto();
+  await toggleTo(!before);
+  await page.screenshot({ path: 'e2e/screenshots/tap-auto.png' });
+  await toggleTo(before);
+});

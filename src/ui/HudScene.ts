@@ -1651,7 +1651,10 @@ export class HudScene extends Phaser.Scene {
     }
     // 戦場の引き：指が少し動いてから狙い始める（動かさずに離せばタップ＝ターゲット指定。触れただけで視点が動かないように）
     if (st === this.jog) this.jogPending = true;
+    if (st === this.pad) this.padDownAt = this.time.now;
   }
+  /** 歩くパッドに触れた時刻（動かさずに短く離したら、その下のキャラをタップしたことにする。DECISIONS 403） */
+  private padDownAt = 0;
   /** 戦場に触れたが、まだ引き始めていない（タップかもしれない） */
   private jogPending = false;
   /** 引き始め：触れた所を中心に、引っぱった向きの反対へ狙う */
@@ -1780,6 +1783,11 @@ export class HudScene extends Phaser.Scene {
       return;
     }
     if (st === this.pad && st.dir !== 0) this.bs.cmdMove(0);
+    // 歩くパッドの上でも、動かさずに短く離した＝タップ：その下の味方のオート切り替え・敵のターゲット指定（DECISIONS 403）
+    if (st === this.pad && p && Math.hypot(p.x - st.ox, p.y - st.oy) < 12 && this.time.now - this.padDownAt < 350) {
+      const o = uiOffset(this);
+      this.bs.tapTarget(st.ox + o.x, st.oy + o.y);
+    }
     if (st === this.jog && this.aimDrag) {
       this.aimDrag = false;
       if (!this.bs.powerCharge) this.bs.aiming = false;
