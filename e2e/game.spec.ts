@@ -222,8 +222,14 @@ test('編成：入手済みの職業と装備で出陣でき、補正が戦闘�
   // 2枠目を選び、盗賊＋影渡りの外套を割り当てる
   await tapLogical(page, 640, 98); // 2枠目
   // 盗賊のカード（所持キャラの一覧から名前で位置を調べる）→ 詳細が開く
+  // 全キャラ解放（DECISIONS 406）で一覧が複数ページになるので、盗賊のあるページまでめくる
   const card = await page.evaluate(() => {
     const sc = (window as unknown as { __game: any }).__game.scene.getScene('Select');
+    for (let i = 0; i < sc.pages.length; i++) {
+      if (sc.pages[sc.page].some((u: any) => u.tank === 'phantom')) break;
+      sc.page = (sc.page + 1) % sc.pages.length;
+      sc.drawGrid();
+    }
     const z = sc.grid.list.find((o: any) => o.name === 'tank-phantom');
     return { x: z.x, y: z.y };
   });
