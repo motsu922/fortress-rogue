@@ -15,7 +15,7 @@ import type { PilotId } from '../data/pilots';
 import { HERO_LIST, TANKS, weaponLabel } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
 import { Effects } from '../effects/effects';
-import { pull, pullCost, setPickup } from '../meta/gacha';
+import { pull, pullCost, pullWithTicket, setPickup } from '../meta/gacha';
 import type { PullResult } from '../meta/gacha';
 import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
@@ -171,8 +171,14 @@ export class GachaScene extends Phaser.Scene {
     // 目玉キャラ3体：立ち絵と性能を大きく（タップで詳細）
     FEATURED.forEach((id, i) => this.drawFeatured(u, id, 228 + i * 412, i));
 
-    const one = new NeonButton(this, 640 - 170, 652, {
-      w: 300,
+    // SSR確定召喚券があるときは、ボタンを詰めて券のボタンを出す（DECISIONS 421）
+    const tickets = save.ssrTickets ?? 0;
+    const bw = tickets ? 260 : 300;
+    const oneX = tickets ? 425 : 640 - 170;
+    const tenX = tickets ? 705 : 640 + 170;
+
+    const one = new NeonButton(this, oneX, 652, {
+      w: bw,
       h: 80,
       label: '1回 引く',
       sub: GACHA.freePulls ? '無料（テスト）' : `ダイヤ ${GACHA.costSingle}`,
@@ -180,11 +186,11 @@ export class GachaScene extends Phaser.Scene {
       accent,
       onPress: () => this.doPull(1),
     });
-    const ten = new NeonButton(this, 640 + 170, 652, {
-      w: 300,
+    const ten = new NeonButton(this, tenX, 652, {
+      w: bw,
       h: 80,
       label: '10連 引く',
-      sub: GACHA.freePulls ? '無料（テスト）・SR以上1枠確定' : `ダイヤ ${GACHA.costTen}・SR以上1枠確定`,
+      sub: GACHA.freePulls ? '無料（テスト）・SR以上1枠確定' : tickets ? `ダイヤ ${GACHA.costTen}・SR以上確定` : `ダイヤ ${GACHA.costTen}・SR以上1枠確定`,
       size: 26,
       accent: COLORS.yellow,
       fill: 0x5a4018,
@@ -197,15 +203,28 @@ export class GachaScene extends Phaser.Scene {
       // 10連ボタンをゆっくり光らせる
       const halo = this.add.graphics();
       halo.lineStyle(6, COLORS.yellow, 0.5);
-      halo.strokeRoundedRect(640 + 170 - 156, 652 - 46, 312, 92, 12);
+      halo.strokeRoundedRect(tenX - bw / 2 - 6, 652 - 46, bw + 12, 92, 12);
       u.addAt(halo, u.getIndex(ten));
       this.tweens.add({ targets: halo, alpha: 0.1, duration: 900, yoyo: true, repeat: -1 });
     }
     if (save.gems < pullCost(1)) u.add(textJP(this, 640, 700, 'ダイヤが足りません。遠征を踏破すると多く手に入ります。', 16, COLORS.red).setOrigin(0.5, 0));
     u.add(new NeonButton(this, 120, 652, { w: 190, h: 62, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.leave() }));
+    if (tickets) {
+      const tk = new NeonButton(this, 975, 652, {
+        w: 230,
+        h: 80,
+        label: 'SSR確定召喚',
+        sub: `確定券 ${tickets}枚`,
+        size: 22,
+        accent: RARITY_COLOR.SSR,
+        fill: 0x5a1830,
+        onPress: () => this.doTicketPull(),
+      }).setName('pull-ticket');
+      u.add(tk);
+    }
     u.add(
-      new NeonButton(this, 1160, 652, {
-        w: 190,
+      new NeonButton(this, tickets ? 1180 : 1160, 652, {
+        w: tickets ? 150 : 190,
         h: 62,
         label: '編成へ',
         size: 22,
@@ -524,6 +543,16 @@ export class GachaScene extends Phaser.Scene {
         body: RED_STAR_SKILL.map((r) => [`赤★${r.red}：★わざの性能 ×${r.mult.toFixed(2)}`, ...plan.filter((p) => p.red === r.red).map((p) => `　${evoName(weaponLabel(t, p.weapon, WEAPONS[p.weapon].name), p.tier)}に進化：${evolutionText(p.weapon, p.tier, plan.some((q) => q.weapon === p.weapon && q.red < p.red))}`)].join('\n')).join('\n\n'),
       }), 'zoom-hero-info-awaken');
     }
+  }
+
+  /** SSR確定召喚券で1回（DECISIONS 421） */
+  private doTicketPull() {
+    if (this.overlay) return;
+    audio.resume();
+    const r = pullWithTicket(save, this.rng);
+    if (!r) return;
+    persist();
+    this.scene.start('Summon', { results: [r], back: { scene: 'Gacha', data: { back: this.back } } });
   }
 
   private doPull(count: 1 | 10) {

@@ -156,6 +156,8 @@ export interface SaveData {
   inbox?: InboxState;
   /** オーブの欠片・オーブ・覚醒石・錬成石（DECISIONS 419） */
   orb?: OrbState;
+  /** SSR確定召喚券（スターターパック。DECISIONS 421） */
+  ssrTickets?: number;
   /** 強化の素材の所持数（書・強化石・輝石。DECISIONS 174） */
   materials: Partial<Record<MaterialId, number>>;
   /** 装備の決まりの版（2＝装備レベル・ランダムオプションの作り直し後。DECISIONS 308） */
@@ -370,6 +372,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     codex: sanitizeCodex(r.codex),
     inbox: sanitizeInbox(r.inbox),
     orb: sanitizeOrb(r.orb),
+    ...(num(r.ssrTickets, 0) > 0 ? { ssrTickets: Math.floor(num(r.ssrTickets, 0)) } : {}),
   };
 }
 

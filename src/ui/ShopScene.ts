@@ -8,10 +8,12 @@ import { audio } from '../audio/audio';
 import { MATERIALS } from '../data/materials';
 import type { MaterialId } from '../data/materials';
 import { PILOTS } from '../data/pilots';
-import { AD_GEMS, DAILY, FIRST_BUY_MULT, GEM_PRODUCTS, PACKS } from '../data/shop';
+import { AD_GEMS, DAILY, FIRST_BUY_MULT, GEM_PRODUCTS, PACKS, STARTER_PACK, storeItem } from '../data/shop';
+
+const RARITY_COLOR_SSR = 0xffd84d;
 import type { ShopBag } from '../data/shop';
 import { baseText, gearLv, gearRarity, mainRangeText, mainText, optText } from '../meta/gear';
-import { buyDaily, buyPack, claimAdGems, dailyLineup, grantGemProduct, packLeft, paidGems, shopOf, todayKey, upgradeDaily } from '../meta/shop';
+import { buyDaily, buyPack, claimAdGems, dailyLineup, grantGemProduct, packLeft, paidGems, shopOf, starterAvailable, todayKey, upgradeDaily } from '../meta/shop';
 import { persist, save } from '../meta/store';
 import { noteDaily } from '../meta/daily';
 import { monetizeProvider } from '../platform/monetize';
@@ -109,9 +111,9 @@ export class ShopScene extends Phaser.Scene {
     else if (this.tab === 'orb') this.drawOrb();
     else this.drawGems();
     // 本物の購入：受け取ったら演出（受け取りと保存は purchases.ts が先に済ませている）
-    const off = onGemsGranted((_id, n) => {
+    const off = onGemsGranted((id, n) => {
       if (!this.sys.isActive()) return;
-      this.toast(`ダイヤ +${n}`, 0x7fe8ff);
+      this.toast(id === STARTER_PACK.id ? `スターターパックを受け取りました\nダイヤ +${n}・SSR確定召喚券 +${STARTER_PACK.ssrTickets}` : `ダイヤ +${n}`, 0x7fe8ff);
       this.gemBurst(n);
       this.time.delayedCall(1300, () => this.refresh());
     });
@@ -369,15 +371,28 @@ export class ShopScene extends Phaser.Scene {
   private drawGems() {
     const s = shopOf(save, this.day);
     const left = AD_GEMS.perDay - s.adGems;
+    // 広告でダイヤ（上）とスターターパック（下。買ったら「購入済み」。DECISIONS 421）
     const g = this.add.graphics();
-    drawCard(g, 70, 150, 350, 450, 'SR', { dim: left <= 0 });
-    textJP(this, 245, 178, '広告を見てダイヤ', 26, COLORS.text).setOrigin(0.5, 0);
-    this.icon('ad', 245, 300, 150);
-    const plus = textPX(this, 260, 380, `+${AD_GEMS.amount}`, 40, 0x7fe8ff).setOrigin(0.5, 0);
-    this.add.existing(currencyIcon(this, 260 - plus.width / 2 - 24, 404, 'gems', 34));
-    textJP(this, 245, 440, `今日あと ${left} / ${AD_GEMS.perDay} 回`, 20, left ? COLORS.text : COLORS.dim).setOrigin(0.5, 0);
-    const ad = new NeonButton(this, 245, 540, { w: 300, h: 64, label: left ? '広告を見る' : '今日はおしまい', size: 24, accent: 0xff9a40, onPress: () => this.watchAd('gems', () => { const n = claimAdGems(save, this.day); if (n) { this.toast(`ダイヤ +${n}`, 0x7fe8ff); this.gemBurst(n); } }) }).setName('shop-ad');
+    drawCard(g, 70, 150, 350, 214, 'SR', { dim: left <= 0 });
+    textJP(this, 245, 166, '広告を見てダイヤ', 22, COLORS.text).setOrigin(0.5, 0);
+    this.icon('ad', 136, 246, 92);
+    const plus = textPX(this, 300, 214, `+${AD_GEMS.amount}`, 32, 0x7fe8ff).setOrigin(0.5, 0);
+    this.add.existing(currencyIcon(this, 300 - plus.width / 2 - 20, 232, 'gems', 28));
+    textJP(this, 290, 262, `今日あと ${left} / ${AD_GEMS.perDay} 回`, 17, left ? COLORS.text : COLORS.dim).setOrigin(0.5, 0);
+    const ad = new NeonButton(this, 245, 324, { w: 300, h: 54, label: left ? '広告を見る' : '今日はおしまい', size: 22, accent: 0xff9a40, onPress: () => this.watchAd('gems', () => { const n = claimAdGems(save, this.day); if (n) { this.toast(`ダイヤ +${n}`, 0x7fe8ff); this.gemBurst(n); } }) }).setName('shop-ad');
     ad.setEnabled(left > 0);
+    const sp = STARTER_PACK;
+    const can = starterAvailable(save);
+    const sg = this.add.graphics();
+    drawCard(sg, 70, 386, 350, 214, 'SSR', { dim: !can });
+    textJP(this, 90, 400, sp.name, 22, COLORS.text);
+    textJP(this, 404, 402, '1回だけ', 15, 0x2a1606).setOrigin(1, 0).setBackgroundColor('#ffd84d').setPadding(6, 2, 6, 2);
+    this.add.existing(currencyIcon(this, 104, 450, 'gems', 30));
+    textPX(this, 124, 450, `${sp.gems}`, 26, 0x7fe8ff).setOrigin(0, 0.5);
+    textJP(this, 230, 450, `＋SSR確定召喚券 ${sp.ssrTickets}`, 16, RARITY_COLOR_SSR).setOrigin(0, 0.5);
+    textJP(this, 90, 476, '英雄の書3・経験の書（中）6\n強化石20・金貨5000', 15, COLORS.text, { lineSpacing: 2 });
+    const sb = new NeonButton(this, 245, 560, { w: 300, h: 54, label: can ? storePrices?.[sp.id] ?? `¥${sp.yen}` : '購入済み', size: 24, accent: COLORS.yellow, onPress: () => this.purchase(sp.id) }).setName('shop-buy-starter');
+    sb.setEnabled(can);
     GEM_PRODUCTS.forEach((p, i) => {
       const x = 450 + (i % 2) * 400;
       const y = 150 + Math.floor(i / 2) * 236;
@@ -453,7 +468,7 @@ export class ShopScene extends Phaser.Scene {
 
   private purchase(productId: string) {
     if (this.busy) return;
-    const p = GEM_PRODUCTS.find((q) => q.id === productId);
+    const p = storeItem(productId);
     if (!p) return;
     this.busy = true;
     audio.select();
@@ -471,7 +486,7 @@ export class ShopScene extends Phaser.Scene {
       if (!ok || !this.sys.isActive()) return;
       const n = grantGemProduct(save, this.day, productId);
       persist();
-      this.toast(`ダイヤ +${n}`, 0x7fe8ff);
+      this.toast(productId === STARTER_PACK.id ? `スターターパックを受け取りました\nダイヤ +${n}・SSR確定召喚券 +${STARTER_PACK.ssrTickets}` : `ダイヤ +${n}`, 0x7fe8ff);
       this.gemBurst(n);
       this.time.delayedCall(1300, () => this.refresh());
     };

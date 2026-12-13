@@ -10,14 +10,14 @@
  * 3. AdMob の初期化
  * 課金は取引を自分で終える：支払い → ゲームが受け取る → 取引を終える。途中で落ちても次の起動で受け取れる。
  */
-import { GEM_PRODUCTS } from '../data/shop';
+import { STORE_PRODUCT_IDS } from '../data/shop';
 import { MONETIZE, storeProductId } from '../data/monetizeConfig';
 import { setMonetizeProvider } from './monetize';
 import type { GrantHandler } from './monetize';
 import { isNativeApp } from './native';
 
 /** ストアの商品 ID → ゲームの商品 ID */
-const gameIdOf = (storeId: string): string | null => GEM_PRODUCTS.find((p) => storeProductId(p.id) === storeId)?.id ?? null;
+const gameIdOf = (storeId: string): string | null => STORE_PRODUCT_IDS.find((id) => storeProductId(id) === storeId) ?? null;
 
 export async function installNativeMonetize(onGrant: GrantHandler): Promise<void> {
   if ((!MONETIZE.enabled && !MONETIZE.ads) || !isNativeApp()) return;
@@ -121,7 +121,7 @@ export async function installNativeMonetize(onGrant: GrantHandler): Promise<void
     },
     async prices() {
       try {
-        const { products } = await NativePurchases.getProducts({ productIdentifiers: GEM_PRODUCTS.map((p) => storeProductId(p.id)), productType: PURCHASE_TYPE.INAPP });
+        const { products } = await NativePurchases.getProducts({ productIdentifiers: STORE_PRODUCT_IDS.map((id) => storeProductId(id)), productType: PURCHASE_TYPE.INAPP });
         const out: Record<string, string> = {};
         for (const p of products) {
           const id = gameIdOf(p.identifier);

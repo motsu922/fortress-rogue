@@ -1,7 +1,7 @@
 /**
  * ショップの進み方（Phaser なし・純粋な関数）。日付は呼ぶ側が 'YYYY-MM-DD' で渡す（日が変わると回数と品ぞろえが戻る）。DECISIONS 182。
  */
-import { AD_DOUBLE, AD_GEMS, DAILY, FIRST_BUY_MULT, GEM_PRODUCTS, PACKS } from '../data/shop';
+import { AD_DOUBLE, AD_GEMS, DAILY, FIRST_BUY_MULT, GEM_PRODUCTS, PACKS, STARTER_PACK } from '../data/shop';
 import type { ShopBag, ShopCurrency } from '../data/shop';
 import type { MaterialId } from '../data/materials';
 import { PILOTS } from '../data/pilots';
@@ -31,6 +31,8 @@ export interface ShopState {
   paid?: number;
   /** 受け取り済みのストアの取引 ID（同じ購入を二重に受け取らない。新しい順に最大100） */
   tx?: string[];
+  /** スターターパックを買った（DECISIONS 421。日が変わっても消えない） */
+  starter?: boolean;
 }
 
 export function todayKey(d: Date = new Date()): string {
@@ -38,7 +40,7 @@ export function todayKey(d: Date = new Date()): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-const fresh = (day: string, keep?: ShopState): ShopState => ({ day, adGems: 0, adDouble: 0, grade: 0, bought: [], packs: {}, firstBuy: keep?.firstBuy ?? [], paid: keep?.paid ?? 0, tx: keep?.tx ?? [] });
+const fresh = (day: string, keep?: ShopState): ShopState => ({ day, adGems: 0, adDouble: 0, grade: 0, bought: [], packs: {}, firstBuy: keep?.firstBuy ?? [], paid: keep?.paid ?? 0, tx: keep?.tx ?? [], ...(keep?.starter ? { starter: true } : {}) });
 
 export function sanitizeShop(raw: unknown): ShopState | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
@@ -57,6 +59,7 @@ export function sanitizeShop(raw: unknown): ShopState | undefined {
     firstBuy: Array.isArray(r.firstBuy) ? r.firstBuy.filter((s): s is string => typeof s === 'string' && GEM_PRODUCTS.some((p) => p.id === s)) : [],
     paid: int(r.paid, 0, 1e9),
     tx: Array.isArray(r.tx) ? r.tx.filter((s): s is string => typeof s === 'string' && s.length > 0 && s.length < 200).slice(0, 100) : [],
+    ...(r.starter === true ? { starter: true } : {}),
   };
 }
 
@@ -181,13 +184,22 @@ export function upgradeDaily(save: SaveData, day: string): boolean {
  */
 export function grantGemProduct(save: SaveData, day: string, productId: string, txId?: string): number {
   const p = GEM_PRODUCTS.find((q) => q.id === productId);
-  if (!p) return 0;
+  if (!p && productId !== STARTER_PACK.id) return 0;
   const s = shopOf(save, day);
   s.tx ??= [];
   if (txId) {
     if (s.tx.includes(txId)) return 0;
     s.tx.unshift(txId);
     s.tx.length = Math.min(s.tx.length, 100);
+  }
+  // スターターパック：ダイヤ・SSR確定召喚券・素材と金貨（支払い済みなら、買ったことがあっても受け取る。DECISIONS 421）
+  if (!p) {
+    s.starter = true;
+    save.gems += STARTER_PACK.gems;
+    s.paid = (s.paid ?? 0) + STARTER_PACK.gems;
+    save.ssrTickets = (save.ssrTickets ?? 0) + STARTER_PACK.ssrTickets;
+    giveBag(save, STARTER_PACK.items);
+    return STARTER_PACK.gems;
   }
   const first = !s.firstBuy.includes(p.id);
   const n = p.gems * (first ? FIRST_BUY_MULT : 1) + p.bonus;
@@ -196,6 +208,9 @@ export function grantGemProduct(save: SaveData, day: string, productId: string, 
   s.paid = (s.paid ?? 0) + p.gems;
   return n;
 }
+
+/** スターターパックをまだ買えるか（1つのセーブで1回だけ） */
+export const starterAvailable = (save: SaveData): boolean => !save.shop?.starter;
 
 export function packLeft(save: SaveData, day: string, packId: string): number {
   const p = PACKS.find((q) => q.id === packId);
