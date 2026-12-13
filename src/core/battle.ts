@@ -206,14 +206,14 @@ export function jumpScale(power?: number): number {
 }
 
 export function hitboxOf(t: TankState, def: TankDef = TANKS[t.defId]): HitboxView {
-  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team, shotPad: def.shotHitPad, homing: def.homing, preyId: def.preyHunt && t.preyId !== undefined ? t.preyId : undefined, pierceBonus: def.pierceBonus, pierceMaxAdd: def.pierceMaxAdd, assist: t.controller === 'human', link: tankLink(t, def), linkPad: def.monster ? MONSTER_LINK_SCALE[t.difficulty ?? 'hard'].pad : 0 };
+  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team, shotPad: def.shotHitPad, homing: def.homing, preyId: def.preyHunt && t.preyId !== undefined ? t.preyId : undefined, pierceBonus: def.pierceBonus, pierceMaxAdd: def.pierceMaxAdd, assist: t.controller === 'human', link: tankLink(t, def), linkPad: def.monster ? MONSTER_LINK_SCALE[t.mobLink && t.mobLink !== 'none' ? t.mobLink : t.difficulty ?? 'hard'].pad : 0 };
 }
 /** そのユニットの連鎖（魔物は戦闘の難しさで強さが変わる） */
 export function tankLink(t: TankState, def: TankDef = TANKS[t.defId]) {
   // 群れの雑魚は連鎖を持たない（群れを抜けた敵の弾がみな魔物の連鎖で強くなり、英雄が一撃で倒れていた。DECISIONS 342）
-  if (t.mob || t.noLink) return undefined;
+  if (t.mob || t.mobLink === 'none') return undefined;
   const l = linkFor(def.id, def.base);
-  const s = l && def.monster ? monsterLinkScaled(def.id, l, t.difficulty) : l;
+  const s = l && def.monster ? monsterLinkScaled(def.id, l, t.mobLink ?? t.difficulty) : l;
   const amp = def.gearFx?.chainPow ?? 0;
   return s && amp > 0 ? amplifiedLink(s, amp) : s;
 }
@@ -395,7 +395,7 @@ export class Battle {
         name: u.name,
         controller: mobDef ? 'dummy' : u.controller,
         difficulty: u.difficulty,
-        ...(u.noLink ? { noLink: true } : {}),
+        ...(u.mobLink ? { mobLink: u.mobLink } : {}),
         x,
         homeX: x,
         y: 0,

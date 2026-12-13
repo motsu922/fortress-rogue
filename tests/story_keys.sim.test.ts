@@ -2,7 +2,8 @@ import { appendFileSync, writeFileSync } from 'node:fs';
 import { describe, it } from 'vitest';
 import { AiController } from '../src/ui/aiController';
 import { Battle } from '../src/core/battle';
-import type { UnitSetup } from '../src/core/types';
+import type { MobLinkLevel, UnitSetup } from '../src/core/types';
+import { STORY_MOB_LINK } from '../src/data/links';
 import { FIXED_DT } from '../src/data/balance';
 import { ENEMY_DAMAGE } from '../src/data/difficulty';
 import { STORY } from '../src/data/story';
@@ -13,7 +14,7 @@ import { initialStars } from '../src/meta/collection';
 
 /**
  * ストーリーの攻略のかぎ（DECISIONS 426）の検証。STORY_SIM=1 のときのみ実行。
- *   STORY_LINK=1 でストーリーの雑魚の魔物にも連鎖を持たせる（DECISIONS 434 の前と比べる）
+ *   STORY_LINK=1 でストーリーの雑魚の魔物の連鎖を弱めない（DECISIONS 434 の前と比べる）。STORY_MOBLINK=none|easy|normal で弱め方を選ぶ（DECISIONS 436）
  *   STORY_SIM=1 STORY_N=4 STORY_CH=1,2 STORY_OUT=out.txt npx vitest run tests/story_keys.sim.test.ts
  * ★3 の目標は Battle.turn（敵も含めた全員の手番の数）で比べる。「全体」がそれ。
  * 各ステージを、かぎを持つ仲間の入った3人と、かぎを持たない3人で戦わせ、勝率・手数・残りHPを比べる（どちらもストーリーで仲間になる英雄から）。
@@ -63,7 +64,7 @@ run('story keys', () => {
         const bossStage = st.boss && TANKS[st.enemies[0].id]?.boss;
         const stageId = bossStage ? 'lair' : st.stageId;
         const sb = storyBattle(st.id, stageId, st.enemies)!;
-        const foes: UnitSetup[] = sb.foes.map((e, i) => ({ ...e, team: 1, controller: 'ai', difficulty: st.difficulty, firepowerMult: ENEMY_DAMAGE[st.difficulty] * Number(process.env.STORY_DMG ?? STORY_ENEMY_DAMAGE), noExecute: true, ...(process.env.STORY_LINK !== '1' && TANKS[e.tankId].monster && !TANKS[e.tankId].boss ? { noLink: true } : {}), name: `E${i}`, ...(e.stars ? { tankLimitBreak: Math.max(0, e.stars - initialStars(e.tankId)) } : {}) }));
+        const foes: UnitSetup[] = sb.foes.map((e, i) => ({ ...e, team: 1, controller: 'ai', difficulty: st.difficulty, firepowerMult: ENEMY_DAMAGE[st.difficulty] * Number(process.env.STORY_DMG ?? STORY_ENEMY_DAMAGE), noExecute: true, ...(process.env.STORY_LINK !== '1' && TANKS[e.tankId].monster && !TANKS[e.tankId].boss ? { mobLink: (process.env.STORY_MOBLINK ?? STORY_MOB_LINK.level) as MobLinkLevel } : {}), name: `E${i}`, ...(e.stars ? { tankLimitBreak: Math.max(0, e.stars - initialStars(e.tankId)) } : {}) }));
         const mk = (ids: TankId[]): UnitSetup[] => ids.map((id, i) => ({ tankId: id, team: 0, controller: 'ai', difficulty: 'normal', name: `P${i}`, level: lv, stars: initialStars(id) }));
         const res = (ids: TankId[]) => {
           const rs = Array.from({ length: N }, (_, s) => play([...mk(ids), ...foes], 8100 + s * 13, stageId, sb));

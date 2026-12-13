@@ -13,6 +13,9 @@ export type Difficulty = 'easy' | 'normal' | 'hard';
 export type Controller = 'human' | 'ai' | 'dummy';
 export type BattleMode = 'vsAi' | 'practice';
 
+/** 弱めた魔物の連鎖（DECISIONS 436） */
+export type MobLinkLevel = 'none' | 'easy' | 'normal';
+
 export interface UnitSetup {
   tankId: TankId;
   team: number;
@@ -23,8 +26,8 @@ export interface UnitSetup {
   hpMult?: number;
   /** 頭に当てても一撃必殺にしない（ストーリーの敵の英雄。頭のダメージ倍率はそのまま。DECISIONS 346） */
   noExecute?: boolean;
-  /** 連鎖を持たない（ストーリーの雑魚の魔物。英雄とボスは持つ。DECISIONS 434） */
-  noLink?: boolean;
+  /** 連鎖を弱める（ストーリーの雑魚の魔物。英雄とボスはそのまま。DECISIONS 434・436）：none＝連鎖なし、easy・normal＝その難しさの魔物の連鎖 */
+  mobLink?: MobLinkLevel;
   /** 遠征：開始時のHP（最大HPに対する割合。省略時は満タン） */
   startHp?: number;
   /** 遠征：祝福（全員に効く強化） */
@@ -98,8 +101,8 @@ export interface TankState extends TankBody {
   mob?: { kind: MobKind; cd: number; stuck: number; hop?: number; /** 飛ぶ雑魚：ふさがれて抜け出す向き（DECISIONS 354） */ esc?: -1 | 1 };
   /** 骸骨兵：このターン（battle.turn）になったら起き上がる（倒れている間） */
   reviveTurn?: number;
-  /** 連鎖を持たない（DECISIONS 434） */
-  noLink?: boolean;
+  /** 連鎖を弱める（DECISIONS 434・436） */
+  mobLink?: MobLinkLevel;
   /** まだ出てきていない波の敵（alive=false のまま待つ） */
   wave?: number;
   dormant?: boolean;

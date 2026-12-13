@@ -226,6 +226,11 @@ export const MONSTER_LINK_SCALE = {
   normal: { homing: 250, power: 0.3, pad: 10 },
   hard: { homing: 700, power: 1, pad: MONSTER_LINK_PAD },
 } as const;
+/**
+ * ストーリーの雑魚の魔物の連鎖（DECISIONS 434・436）：英雄の敵とボスは除く。ステージの難しさによらず、この難しさの魔物の連鎖に弱める。
+ * none にすると連鎖なし（434 で一度そうしたが、楽すぎたので 436 で弱めて戻した）
+ */
+export const STORY_MOB_LINK: { level: 'none' | 'easy' | 'normal' } = { level: 'normal' };
 const scaledCache = new Map<string, LinkDef>();
 export function monsterLinkScaled(id: string, l: LinkDef, difficulty: 'easy' | 'normal' | 'hard' = 'hard'): LinkDef {
   if (difficulty === 'hard') return l;
