@@ -498,3 +498,4 @@
 - 召喚の演出を動画にするための生成プロンプト（DECISIONS 422、docs/ART_PROMPTS_SUMMON_VIDEO.md）。
 - 召喚の演出：揺れの途中で昇格（SR は紫・SSR は金の箱に化ける）・10連は札をまとめてめくる（DECISIONS 423）。
 - 召喚の SSR の特別演出（虹・竜など）をなくす（DECISIONS 424）。
+- 召喚の札の一枚絵の切り出しを、キャラごとの顔の位置に合わせる（DECISIONS 425）。
