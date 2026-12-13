@@ -2,8 +2,26 @@
 import { GATE, NIGHT, SKILL_STEP, THROW_BUFF, TUNE_BOOST, TURRET, WRATH_BURST_MULT, lvBonus } from '../core/battle';
 import { FIELD_PULSE } from '../data/weapons';
 import { GATE_METEOR } from '../physics/projectile';
-import type { WeaponDef } from '../data/weapons';
+import type { WeaponDef, WeaponId } from '../data/weapons';
+import type { StatSkill } from '../data/tanks';
 import { slowRate } from '../data/turns';
+
+/** ステータスで効くわざ（DECISIONS 439）の説明。そのわざがキャラの statSkill でなければ空 */
+export function statSkillText(s: StatSkill | undefined, wid: WeaponId): string {
+  if (!s || s.weapon !== wid) return '';
+  const p = (m: number) => `${Math.round(m * 100)}%`;
+  switch (s.kind) {
+    case 'missingHp': return `◆減ったHPの${p(s.mult)}を威力に足す`;
+    case 'maxHp': return `◆影の爆発に、最大HPの${p(s.mult)}を足す`;
+    case 'defense': return `◆防御力×${s.mult}を突撃の威力に足す`;
+    case 'targetHp': return `◆敵の今のHPの${p(s.mult)}を威力に足す`;
+    case 'speed': return `◆相手より素早いと威力×${s.mult}`;
+    case 'moveSpeed': return `◆移動の速さ×${s.mult}を威力に足す`;
+    case 'targetMaxHp': return `◆回復する仲間の最大HPの${p(s.mult)}を回復に足す`;
+    case 'allyShield': return `◆${s.weapon === 'ally_throw' ? '投げた' : '鼓舞した'}仲間に、最大HPの${p(s.mult)}の盾`;
+    case 'summonHp': return `◆使い魔のHPに、最大HPの${p(s.mult)}を足す`;
+  }
+}
 
 /** 攻撃力の表示値（DECISIONS 356）：内部の倍率 ×100。100 で基本の強さ、わざの威力＝基本の威力×攻撃力÷100 */
 export function atkValue(firepower: number): number {

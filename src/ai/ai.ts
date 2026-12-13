@@ -661,10 +661,13 @@ export function castValue(battle: Battle, me: TankState, cast: CastKind): number
     const stored = me.wrath ?? 0;
     if (stored <= 0) return 0;
     const r = WEAPONS.wrath_burst.warhead.blastRadius;
+    // 減ったHPの上乗せ（ガルド。DECISIONS 439）
+    const ws = battle.statSkillFor(me, 'wrath_burst', 'missingHp');
+    const burst = stored * WRATH_BURST_MULT + (ws ? battle.statSkillFlat(me, ws) : 0);
     let v = 0;
     for (const o of battle.tanks) {
       if (!o.alive || o.team === me.team || Math.hypot(o.x - me.x, o.y - me.y) > r) continue;
-      v += Math.min(o.hp, stored * WRATH_BURST_MULT) * (o.hp <= stored * WRATH_BURST_MULT ? 1.4 : 1);
+      v += Math.min(o.hp, burst) * (o.hp <= burst ? 1.4 : 1);
     }
     return Math.max(0, v - stored * 0.5);
   }
@@ -690,13 +693,16 @@ export function castValue(battle: Battle, me: TankState, cast: CastKind): number
   if (cast === 'abyss') {
     // 深淵の号令（ヴァルゼス。DECISIONS 377）：影が今撃つ1発＋爆発で巻き込む敵。そのかわり残りの手番で撃てた分を失う
     const wh = WEAPONS.abyss_call.warhead;
+    // 最大HPの上乗せ（ヴァルゼス。DECISIONS 439）
+    const as = battle.statSkillFor(me, 'abyss_call', 'maxHp');
+    const boom = wh.damage * battle.firepowerOf(me) + (as ? battle.statSkillFlat(me, as) : 0);
     let v = 0;
     for (const q of battle.turrets) {
       if (q.ownerId !== me.id || q.kind !== 'shadow') continue;
       if (battle.turretTarget(q)) v += q.damage * 1.1;
       for (const o of battle.tanks) {
         if (!o.alive || o.team === me.team || Math.hypot(o.x - q.x, o.y - 8 - (q.y - 12)) > wh.blastRadius) continue;
-        v += Math.min(o.hp, wh.damage) * 1.2;
+        v += Math.min(o.hp, boom) * 1.2;
       }
       v -= q.damage * Math.max(0, q.turnsLeft - 1) * 0.6;
     }

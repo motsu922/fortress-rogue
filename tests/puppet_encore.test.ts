@@ -193,8 +193,10 @@ describe('アネモネ：使い魔の強化（DECISIONS 263）', () => {
       detonate(b, 0, 'puppet_turret', 500, ground(b, 500));
     }
     const d = WEAPONS.puppet_turret.warhead.turret!;
-    expect(lo.turrets[0].maxHp).toBe(d.hp);
-    expect(hi.turrets[0].maxHp).toBe(Math.round(d.hp * (1 + 4 * TURRET.lvHp)));
+    // アネモネは使い魔の HP に最大HPの一部が足される（DECISIONS 439）
+    const hp = d.hp + lo.tanks[0].maxHp * TANKS.anemone.statSkill!.mult;
+    expect(lo.turrets[0].maxHp).toBe(Math.round(hp));
+    expect(hi.turrets[0].maxHp).toBe(Math.round(hp * (1 + 4 * TURRET.lvHp)));
     // 当たるときの skillPower（+8%/Lv）と合わせて、攻撃は 1 + 0.15×4 倍
     expect(hi.turrets[0].damage * (1 + 4 * SKILL_STEP)).toBeCloseTo(d.damage * (1 + 4 * TURRET.lvDamage), -1);
   });

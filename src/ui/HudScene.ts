@@ -13,7 +13,7 @@ import { TANKS, weaponLabel } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import type { WeaponId } from '../data/weapons';
 import { EVO_MARK, evoName, evolutionText, signatureOf } from '../data/evolutions';
-import { skillStats } from './skillInfo';
+import { skillStats, statSkillText } from './skillInfo';
 import { actionIcon, weaponIcon } from '../data/icons';
 import { PROGRESSION } from '../meta/progression';
 import { PILOTS } from '../data/pilots';
@@ -1065,7 +1065,7 @@ export class HudScene extends Phaser.Scene {
     const title = textJP(this, -W / 2 + 22, 0, `${sig ? '★' : ''}${evoName(weaponLabel(def, wid, WEAPONS[wid].name), b.evoTier(t, wid))}`, 27, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 4);
     const lvT = textJP(this, W / 2 - 22, 4, `${b.starSkillMult(t) > 1 ? `赤星×${b.starSkillMult(t).toFixed(2)}　` : ''}スキルLv ${lv}/${PROGRESSION.skillMax}`, 20, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
     const tier = b.evoTier(t, wid);
-    const desc = textJP(this, -W / 2 + 22, 40, rtText(tier ? `${w.description}\n【${EVO_MARK[tier]}】${evolutionText(wid, tier)}` : w.description, this.bs.realtime), 21, COLORS.text, { wordWrap: { width: W - 44, useAdvancedWrap: true }, lineSpacing: 4 });
+    const desc = textJP(this, -W / 2 + 22, 40, rtText((statSkillText(def.statSkill, wid) ? `${statSkillText(def.statSkill, wid)}\n` : '') + (tier ? `${w.description}\n【${EVO_MARK[tier]}】${evolutionText(wid, tier)}` : w.description), this.bs.realtime), 21, COLORS.text, { wordWrap: { width: W - 44, useAdvancedWrap: true }, lineSpacing: 4 });
     const st = textJP(this, -W / 2 + 22, 50 + desc.height, stats.join('　'), 21, COLORS.yellow, { wordWrap: { width: W - 44, useAdvancedWrap: true } });
     const H = 82 + desc.height + st.height;
     for (const o of [title, lvT, desc, st]) o.y -= H - 14;

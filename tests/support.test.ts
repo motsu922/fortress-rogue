@@ -1,3 +1,4 @@
+import { TANKS } from '../src/data/tanks';
 import type { TankDef } from '../src/data/tanks';
 import { describe, expect, it } from 'vitest';
 import { planAiAction } from '../src/ai/ai';
@@ -49,7 +50,8 @@ describe('support roles', () => {
     ally.hp = 300;
     enemy.hp = 300;
     detonate(b, 0, 'repair', 310, ally.y - 4);
-    expect(ally.hp).toBe(500);
+    // ノエルの回復は、回復する仲間の最大HPの一部が足される（DECISIONS 439）
+    expect(ally.hp).toBe(300 + Math.round(200 + ally.maxHp * TANKS.medic.statSkill!.mult));
     expect(enemy.hp).toBe(300);
     ally.hp = ally.maxHp - 50;
     detonate(b, 0, 'repair', 300, ally.y - 4);

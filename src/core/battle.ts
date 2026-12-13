@@ -20,7 +20,7 @@ import { varyStage } from '../terrain/vary';
 import type { StageDef } from '../data/stages';
 import { TANKS } from '../data/tanks';
 import { MOBS, SWARM, mobTankDef } from '../data/swarm';
-import type { TankDef } from '../data/tanks';
+import type { StatSkill, StatSkillKind, TankDef } from '../data/tanks';
 import { FIELD_PULSE, WEAPONS, scaleWeaponArea } from '../data/weapons';
 import { GEAR_CAP, GEAR_LOW_HP, HEAD_STREAK_MAX } from '../data/gear';
 import { evolvedWeapons } from '../data/evolutions';
@@ -1030,8 +1030,35 @@ export class Battle {
     // 盾ゴブリン（DECISIONS 349）：向いている側から、頭より下に当たった直撃は盾で防ぐ（上からの弾・頭・爆風は通る）
     const sh = target.mob ? MOBS[target.mob.kind].shield : undefined;
     const shielded = sh !== undefined && (r.hitType === 'direct' || r.hitType === 'weak') && (x - target.x) * target.facing > 0 && y > target.y - tdef.hitbox.h * 0.65;
-    const damage = Math.round(r.damage * preyMult * taken * (shielded ? sh : 1) * this.skillPower(owner, weaponId) * this.markMult(owner, target) * this.incomingMult(owner, target) * this.gearHitMult(owner, target, shot));
+    const damage = Math.round(r.damage * preyMult * taken * (shielded ? sh : 1) * this.skillPower(owner, weaponId) * this.markMult(owner, target) * this.incomingMult(owner, target) * this.gearHitMult(owner, target, shot) * this.statHitMult(owner, target, wh, weaponId));
     return damage > 0 ? { ...r, damage, ...(shielded ? { shielded: true } : {}) } : null;
+  }
+
+  /** ステータスで効くわざ（DECISIONS 439）：そのわざがキャラの statSkill なら、その設定（種類が kinds のどれかのとき） */
+  statSkillFor(t: TankState, weaponId: WeaponId | undefined, ...kinds: StatSkillKind[]): StatSkill | undefined {
+    const s = this.defOf(t).statSkill;
+    return s && weaponId && s.weapon === weaponId && kinds.includes(s.kind) ? s : undefined;
+  }
+  /** ステータスで効くわざの足し分（ダメージ・回復・盾・HP の量。スキルLvの倍率は掛かる前） */
+  statSkillFlat(t: TankState, s: StatSkill, target?: TankState): number {
+    switch (s.kind) {
+      case 'missingHp': return Math.max(0, t.maxHp - t.hp) * s.mult;
+      case 'defense': return (this.defOf(t).defense ?? 0) * s.mult;
+      case 'moveSpeed': return this.defOf(t).moveSpeed * s.mult;
+      case 'targetHp': return (target?.hp ?? 0) * s.mult;
+      case 'targetMaxHp': return (target?.maxHp ?? 0) * s.mult;
+      case 'maxHp': case 'allyShield': case 'summonHp': return t.maxHp * s.mult;
+      default: return 0;
+    }
+  }
+  /** 当てたときに効くステータスのわざの倍率（相手の今のHP は足し分を倍率に直す。素早さは相手より速いと倍率） */
+  statHitMult(owner: TankState, target: TankState, wh: WarheadDef, weaponId: WeaponId | undefined): number {
+    if (target.team === owner.team) return 1;
+    const s = this.statSkillFor(owner, weaponId, 'targetHp', 'speed');
+    if (!s) return 1;
+    if (s.kind === 'speed') return this.defOf(owner).delayMult < this.defOf(target).delayMult - 1e-6 ? s.mult : 1;
+    const base = wh.damage * this.firepowerOf(owner);
+    return base > 0 ? 1 + this.statSkillFlat(owner, s, target) / base : 1;
   }
 
   /** 相手に状態異常が付いているか（毒・燃焼・鈍足・印・眠り・根・弱体・気絶） */
@@ -1734,7 +1761,10 @@ export class Battle {
       if (air > 1) o.wingCut = 2;
       // 後衛狩り（ミャオ。DECISIONS 437）：近接でない敵への跳び掛かりは倍率
       const hunt = pounce && def.rangedHunt && !isMeleeDef(od) ? def.rangedHunt : 1;
-      let damage = Math.max(1, Math.round((w.leap!.damage ?? 0) * backMult * strike * drop * air * hunt * this.firepowerOf(t) * od.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id) * this.markMult(t, o) * this.incomingMult(t, o)));
+      // 移動の速さで効く跳び掛かり（レン）・防御力で効く突撃（カイエン）（DECISIONS 439）
+      const quick = this.statSkillFor(t, w.id, 'moveSpeed', 'defense');
+      const leapBase = (w.leap!.damage ?? 0) + (quick ? this.statSkillFlat(t, quick) / this.firepowerOf(t) : 0);
+      let damage = Math.max(1, Math.round(leapBase * backMult * strike * drop * air * hunt * this.firepowerOf(t) * od.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id) * this.markMult(t, o) * this.incomingMult(t, o)));
       // 暗殺：弱った敵を背後から一撃
       if (behind && def.assassinate && !od.boss && o.hp <= o.maxHp * def.assassinate) damage = o.hp;
       damage += this.takeWrath(t, o);
@@ -2306,6 +2336,13 @@ export class Battle {
         const atk = lvBonus(THROW_BUFF, this.skillLevel(owner, 'ally_throw'), this.starSkillMult(owner));
         a.buff = { attack: Math.max(a.buff?.attack ?? 1, atk), actions: Math.max(1, a.buff?.actions ?? 0) };
         this.emit({ type: 'buff', tick: this.tick, unitId: a.id, sourceId: owner.id, attack: a.buff.attack, actions: a.buff.actions });
+        // 投げた仲間に、自分の最大HPで盾（DECISIONS 439。今は鼓舞に付けている）
+        const ts = this.statSkillFor(owner, 'ally_throw', 'allyShield');
+        if (ts) {
+          a.shield = Math.max(a.shield ?? 0, Math.round(this.statSkillFlat(owner, ts) * this.skillPower(owner, 'ally_throw')));
+          a.shieldTurns = this.gearTurns(owner, a, 2, false);
+          this.emit({ type: 'status', tick: this.tick, unitId: a.id, sourceId: owner.id, kind: 'shield', value: a.shield, x: a.x, y: a.y });
+        }
       }
       return;
     }
@@ -2936,8 +2973,11 @@ export class Battle {
         }
         if ((t.healBlock ?? 0) > 0) continue;
         const hcut = this.tanks.some((u) => u.alive && u.team !== t.team && this.defOf(u).healCutAura) ? 0.5 : 1;
-        if ((t.healBlock ?? 0) <= 0 && t.hp < t.maxHp) this.healInvert(t, Math.min(t.maxHp - t.hp, wh.heal.amount * k * low));
-        const amount = Math.min(t.maxHp - t.hp, Math.round(wh.heal.amount * k * low * hcut));
+        // 仲間の最大HPで回復が増える（ノエル。DECISIONS 439）
+        const hs = this.statSkillFor(owner, weaponId, 'targetMaxHp');
+        const healBase = wh.heal.amount + (hs ? this.statSkillFlat(owner, hs, t) : 0);
+        if ((t.healBlock ?? 0) <= 0 && t.hp < t.maxHp) this.healInvert(t, Math.min(t.maxHp - t.hp, healBase * k * low));
+        const amount = Math.min(t.maxHp - t.hp, Math.round(healBase * k * low * hcut));
         if (amount <= 0) continue;
         t.hp += amount;
         this.emit({ type: 'heal', tick: this.tick, unitId: t.id, sourceId: owner.id, amount, hpAfter: t.hp, x: t.x, y: t.y });
@@ -2955,6 +2995,13 @@ export class Battle {
       for (const t of this.tanks) {
         if (!t.alive || t.team !== owner.team || !near(t, wh.buff.radius)) continue;
         this.giveBuff(t, owner, 1 + (wh.buff.attack - 1) * k, wh.buff.actions + (this.defOf(owner).buffActionsAdd ?? 0));
+        // 鼓舞した仲間に、自分の最大HPで盾（ゴンザ。DECISIONS 439）
+        const bs = this.statSkillFor(owner, weaponId, 'allyShield');
+        if (bs && !t.mob) {
+          t.shield = Math.max(t.shield ?? 0, Math.round(this.statSkillFlat(owner, bs) * this.skillPower(owner, weaponId)));
+          t.shieldTurns = this.gearTurns(owner, t, 2, false);
+          this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'shield', value: t.shield, x: t.x, y: t.y });
+        }
         // 次の手番を早める（自分以外の、手番を待っている味方）
         if (wh.buff.haste && t.id !== owner.id) this.hasteAlly(t, owner, wh.buff.haste * k);
       }
@@ -3003,9 +3050,12 @@ export class Battle {
       const stored = Math.round(t.wrath ?? 0);
       if (stored <= 0) return false;
       t.wrath = 0;
+      // 減ったHPで威力が上がる（ガルド。DECISIONS 439）
+      const ws = this.statSkillFor(t, w.id, 'missingHp');
+      const raw = stored * WRATH_BURST_MULT + (ws ? this.statSkillFlat(t, ws) : 0);
       // スキルLvで倍率が伸びる（resolveImpact が skillPower を掛ける）
-      const dmg = (stored * WRATH_BURST_MULT) / this.firepowerOf(t);
-      this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'wrathBurst', value: Math.round(stored * WRATH_BURST_MULT * this.skillPower(t, w.id)), x: t.x, y: t.y });
+      const dmg = raw / this.firepowerOf(t);
+      this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'wrathBurst', value: Math.round(raw * this.skillPower(t, w.id)), x: t.x, y: t.y });
       const p: Projectile = { id: -(500000 + t.id), ownerId: t.id, weaponId: w.id, generation: 1, x: t.x, y: t.y - 10, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: { ...w.warhead, damage: Math.round(dmg) }, alive: false };
       this.resolveImpact(p, { kind: 'terrain', x: t.x, y: t.y - 10, prevX: t.x, prevY: t.y - 11 });
       return true;
@@ -3054,8 +3104,11 @@ export class Battle {
       if (!mine.length) return false;
       for (const q of mine) this.turretShoot(q);
       this.removeTurrets((q) => mine.includes(q));
+      // 最大HPで影の爆発が強い（ヴァルゼス。DECISIONS 439）
+      const as = this.statSkillFor(t, w.id, 'maxHp');
+      const boomWh = as ? { ...w.warhead, damage: Math.round(w.warhead.damage + this.statSkillFlat(t, as) / this.firepowerOf(t)) } : w.warhead;
       for (const q of mine) {
-        const p: Projectile = { id: -(400000 + q.id), ownerId: t.id, weaponId: w.id, generation: 1, x: q.x, y: q.y - 12, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: w.warhead, alive: false };
+        const p: Projectile = { id: -(400000 + q.id), ownerId: t.id, weaponId: w.id, generation: 1, x: q.x, y: q.y - 12, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: boomWh, alive: false };
         this.resolveImpact(p, { kind: 'terrain', x: q.x, y: q.y - 12, prevX: q.x, prevY: q.y - 13 });
       }
       return true;
@@ -3142,7 +3195,9 @@ export class Battle {
   /** 置いたときの使い魔の HP・攻撃（スキルLvで伸びる）。攻撃は当たるときに skillPower（+8%/Lv）も掛かるので、その分を割っておく */
   turretStats(owner: TankState, d: { hp: number; damage: number }, weaponId: WeaponId = 'puppet_turret'): { hp: number; damage: number } {
     const lv = this.skillLevel(owner, weaponId) - 1;
-    const hp = Math.round(d.hp * (1 + TURRET.lvHp * lv));
+    // 自分の最大HPで使い魔が硬い（アネモネ。DECISIONS 439）
+    const ss = this.statSkillFor(owner, weaponId, 'summonHp');
+    const hp = Math.round((d.hp + (ss ? this.statSkillFlat(owner, ss) : 0)) * (1 + TURRET.lvHp * lv));
     const damage = Math.round((d.damage * (1 + TURRET.lvDamage * lv)) / (1 + SKILL_STEP * lv));
     return { hp, damage };
   }

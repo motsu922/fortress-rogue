@@ -1,4 +1,19 @@
 import type { WeaponId } from './weapons';
+
+/**
+ * ステータスで効くわざの種類（DECISIONS 439）。どこで効くかも種類で決まる。
+ *  missingHp：狙わずに押すわざの威力に、減ったHP × mult を足す（逆鱗解放）
+ *  maxHp：影の爆発に、最大HP × mult を足す（深淵の号令）
+ *  defense：突撃の威力に、防御力 × mult を足す
+ *  targetHp：当てたときの威力に、相手の今のHP × mult を足す
+ *  speed：相手より素早いと、当てたときの威力 × mult
+ *  moveSpeed：跳び掛かり・突撃の威力に、移動の速さ × mult を足す
+ *  targetMaxHp：回復に、回復する仲間の最大HP × mult を足す
+ *  allyShield：投げた・鼓舞した仲間に、自分の最大HP × mult の盾
+ *  summonHp：使い魔のHPに、自分の最大HP × mult を足す
+ */
+export type StatSkillKind = 'missingHp' | 'maxHp' | 'defense' | 'targetHp' | 'speed' | 'moveSpeed' | 'targetMaxHp' | 'allyShield' | 'summonHp';
+export interface StatSkill { weapon: WeaponId; kind: StatSkillKind; mult: number }
 import { defenseFromMult, defenseMult } from './balance';
 
 export type ChassisId = 'storm' | 'vulcan' | 'phantom' | 'guardian' | 'medic' | 'commander' | 'striker';
@@ -151,6 +166,8 @@ export interface TankDef {
   airAmbush?: number;
   /** 後衛狩り（ミャオ。DECISIONS 437）：近接でない敵への跳び掛かりの倍率 */
   rangedHunt?: number;
+  /** ステータスで効くわざ（DECISIONS 439）：weapon のわざに、kind のステータス × mult が効く */
+  statSkill?: StatSkill;
   /** DECISIONS 431：いるだけで、敵の回復量のこの割合がダメージになる */
   healInvertAura?: number;
   /** 猫の着地（ミャオ）：跳んだ所より低い敵に跳び掛かると、落ちた高さで威力が上がる。fullDrop の高さで max 倍 */
@@ -839,6 +856,7 @@ const HEROES: TankDef[] = [
   },
   {
     id: 'phantom',
+    statSkill: { weapon: 'stab', kind: 'moveSpeed', mult: 2 },
     chassis: 'phantom',
     rarity: 'R',
     name: 'レン',
@@ -879,6 +897,7 @@ const HEROES: TankDef[] = [
   },
   {
     id: 'medic',
+    statSkill: { weapon: 'repair', kind: 'targetMaxHp', mult: 0.12 },
     chassis: 'medic',
     rarity: 'R',
     roleClass: 'support',
@@ -950,7 +969,7 @@ const HEROES: TankDef[] = [
  * ガチャ限定キャラ（召喚でだけ手に入る）。性能は下敷きの職業を少しだけ強めたもの（腕前で覆せる範囲）。
  * chassis は下敷きの職業（コード描画の絵・手持ち武器の形に使う）。絵は public/sprites の一覧シート（gacha_sheet.png）から。
  */
-const COUNTER_KEYS = ['antiAir', 'summonBreaker', 'headWard', 'healCurse', 'antiSummonAura', 'groundAura', 'headWardAura', 'healCutAura', 'airAmbush', 'healInvertAura', 'rangedHunt'] as const;
+const COUNTER_KEYS = ['antiAir', 'summonBreaker', 'headWard', 'healCurse', 'antiSummonAura', 'groundAura', 'headWardAura', 'healCutAura', 'airAmbush', 'healInvertAura', 'rangedHunt', 'statSkill'] as const;
 function limited(baseId: TankId, d: Partial<TankDef> & Pick<TankDef, 'id' | 'name' | 'nameEn' | 'rarity' | 'description' | 'weapons'>): TankDef {
   const b = { ...HEROES.find((h) => h.id === baseId)! };
   // 強キャラ対策の力（DECISIONS 431）はそのキャラだけのもの：元にしたキャラから引き継がない
@@ -964,17 +983,17 @@ function filler(baseId: TankId, d: Partial<TankDef> & Pick<TankDef, 'id' | 'name
 const LIMITED: TankDef[] = [
   // 限定キャラ：職業ごとに SR 2体・SSR 2体（docs/CHARACTER_PLAN.md）。name は個人名、epithet は二つ名
   // ── 騎士 ──
-  limited('guardian', { id: 'crimson_sword', rarity: 'SR', name: 'カイエン', epithet: '紅蓮の剣士', nameEn: 'KAIEN', role: '近接・突撃',
+  limited('guardian', { id: 'crimson_sword', statSkill: { weapon: 'leap', kind: 'defense', mult: 0.5 }, rarity: 'SR', name: 'カイエン', epithet: '紅蓮の剣士', nameEn: 'KAIEN', role: '近接・突撃',
     description: '熱血の突撃隊長。考えるより先に剣が出る。傷つくほど燃え上がり、倒れそうになっても一度は踏みとどまる。',
     maxHp: 1790, firepower: 0.95, moveRange: 130, weapons: ['leap', 'crimson_slash', 'flame_wave'], weaponNames: { crimson_slash: '紅蓮の剣閃', leap: '紅蓮突撃', flame_wave: '紅蓮の薙ぎ払い' },
     trait: { name: '背水', text: '減ったHPが多いほど攻撃と素早さが上がる（HPが0に近いほど攻撃 最大×1.3・素早さ 最大×1.3）・1戦に1回、倒れる一撃をHP1で耐える' },
     lastStand: { attack: 0.3, speed: 0.3 } }),
-  limited('guardian', { id: 'dragonblood', rarity: 'SR', name: 'ガルド', epithet: '竜血の戦士', nameEn: 'GARD', role: '近接・破壊',
+  limited('guardian', { id: 'dragonblood', statSkill: { weapon: 'wrath_burst', kind: 'missingHp', mult: 0.1 }, rarity: 'SR', name: 'ガルド', epithet: '竜血の戦士', nameEn: 'GARD', role: '近接・破壊',
     description: '竜の血を浴びた無口な大男。殴られるほど竜の血が騒ぎ、溜めた怒りを次の一撃に乗せて叩きつける。',
     trait: { name: '逆鱗', text: '受けたダメージの80%を溜め（最大HPの80%まで）、次に当てた攻撃に上乗せ・逆鱗解放で、溜めたぶんを周りへの衝撃波にして放てる' },
     wrath: { rate: 0.8, cap: 0.8 },
     maxHp: 2070, firepower: 1.08, weapons: ['dragon_leap', 'wrath_burst', 'bulwark'], weaponNames: { wrath_burst: '逆鱗解放', dragon_leap: '竜爪の大地割り', bulwark: '竜鱗の壁' } }),
-  limited('guardian', { id: 'abyss_knight', rarity: 'SSR', name: 'ヴァルゼス', epithet: '深淵の黒騎士', nameEn: 'VALZES', role: '近接・召喚',
+  limited('guardian', { id: 'abyss_knight', statSkill: { weapon: 'abyss_call', kind: 'maxHp', mult: 0.1 }, rarity: 'SSR', name: 'ヴァルゼス', epithet: '深淵の黒騎士', nameEn: 'VALZES', role: '近接・召喚',
     description: '魔剣に魂を喰われかけた堕ちた騎士。勝利だけを渇望する。斬った敵の魂に刻印を刻み、倒れた敵を影の兵として従える。',
     maxHp: 2000, firepower: 1.12, weapons: ['leap', 'soul_chain', 'abyss_call'], signature: 'abyss_call', weaponNames: { soul_chain: '魂の鎖', leap: '魔剣突撃' },
     trait: { name: '魂喰らい', text: '特攻・魂の鎖が当たった敵に「魂の刻印」（自分の手番2回）・刻印のある敵が倒れると、その場に影の兵が立ち上がる（元の最大HPの30%・元の敵の通常攻撃を自分の手番2回撃つ・2体まで。ボスと、落ちて倒れた敵はならない）' },
@@ -1027,7 +1046,7 @@ const LIMITED: TankDef[] = [
     weapons: ['normal', 'poison', 'miasma_cloud'], signature: 'miasma_cloud', corrode: 0.15,
     trait: { name: '腐食の毒', text: '毒を受けている敵は、仲間から受けるダメージ +15%・薬瓶を当てた敵に弱点の印・瘴気の雲は風に流されて動く' },
     weaponNames: { normal: '薬瓶', poison: '毒煙の瓶', miasma_cloud: '瘴気の雲' } }),
-  limited('vulcan_titan', { id: 'anemone', rarity: 'SR', name: 'アネモネ', epithet: 'からくり人形使い', nameEn: 'ANEMONE', role: '設置・使い魔',
+  limited('vulcan_titan', { id: 'anemone', statSkill: { weapon: 'puppet_turret', kind: 'summonHp', mult: 0.2 }, rarity: 'SR', name: 'アネモネ', epithet: 'からくり人形使い', nameEn: 'ANEMONE', role: '設置・使い魔',
     description: '糸の指輪で木の人形を操る少女。自分では戦わず、からくりの使い魔を戦場に置いて戦わせる。危なくなったら糸の盾で身を守る。',
     maxHp: 1150, firepower: 1.08, weapons: ['puppet_turret', 'puppet_guard'], signature: 'puppet_turret',
     trait: { name: '人形使い', text: '攻撃は使い魔だけ・使い魔は置いた手番から誰の手番でも手番の終わりに撃ち、敵の攻撃を引きつける' } }),
@@ -1059,7 +1078,7 @@ const LIMITED: TankDef[] = [
     weapons: ['normal', 'sakura_field', 'purge_return'], signature: 'purge_return',
     trait: { name: '祓い返し', text: '自分の近くの仲間の毒・スロウ・凍結・移動封じ・眠りを祓い、着弾点にいちばん近い敵へそのまま移す' },
     weaponNames: { normal: '桜弾', sakura_field: '桜の結界', purge_return: '祓い返し' } }),
-  limited('medic', { id: 'twilight_priest', rarity: 'SR', name: 'エルド', epithet: '黄昏の司祭', nameEn: 'ELD', role: '回復・鼓舞',
+  limited('medic', { id: 'twilight_priest', statSkill: { weapon: 'life_drain', kind: 'targetHp', mult: 0.15 }, rarity: 'SR', name: 'エルド', epithet: '黄昏の司祭', nameEn: 'ELD', role: '回復・鼓舞',
     description: '老いた司祭。傷の深い者ほど手厚く癒やす。',
     maxHp: 1045, healCurse: 2, healCutAura: 1, healInvertAura: 0.5, weapons: ['life_drain', 'repair', 'rally'], lowHpHealMult: 1.15, delayMult: 1.0, buffTweak: { attack: 1.2, haste: 20 },
     trait: { name: '黄昏の祈り', text: 'HPが半分以下の仲間を回復すると、回復量が1.15倍・祈りの鐘は攻撃 1.2倍・手番を早める量は控えめ・吸命が当たった敵は手番2回のあいだ回復を受けない・いるだけで敵の回復は半分になり、その回復量の半分がダメージになる' },
@@ -1088,7 +1107,7 @@ const LIMITED: TankDef[] = [
     maxHp: 1150, firepower: 1.25, weapons: ['normal', 'gold_shield', 'gold_flask'], markUses: 2,
     trait: { name: '錬成の印', text: '弱点の印が仲間の2回の攻撃まで効く・×1.3・強化薬で仲間の手番が早まる' },
     weaponNames: { normal: '金の薬瓶', gold_shield: '黄金の盾', gold_flask: '黄金錬成' } }),
-  limited('phantom_mirage', { id: 'quick_gunner', rarity: 'SR', name: 'リリィ', epithet: '早撃ちの少女', nameEn: 'LILY', role: '連射',
+  limited('phantom_mirage', { id: 'quick_gunner', statSkill: { weapon: 'triple_shot', kind: 'speed', mult: 1.5 }, rarity: 'SR', name: 'リリィ', epithet: '早撃ちの少女', nameEn: 'LILY', role: '連射',
     description: '酒場で育った早撃ち娘。抜くのも撃つのも誰より速い。1回の手番に2回撃ち、手数で押し切る。',
     maxHp: 1000, firepower: 0.62, weapons: ['bullet', 'triple_shot', 'flash_bomb'], doubleShot: true,
     trait: { name: '二度撃ち', text: '弾を撃つと、同じ手番のうちにもう1発撃つ（2発目は必ず撃つ・あいだに歩ける）・1発ずつは軽い' },
@@ -1138,7 +1157,7 @@ const LIMITED: TankDef[] = [
     maxHp: 950, firepower: 0.7, chargeMagic: { step: 1, max: 2 },
     trait: { name: '溜め魔法', text: '攻撃せずに手番を終えるたびに次の攻撃 +100%、2回まで重ねて ×3・撃つと元に戻る' },
     weaponNames: { normal: 'へなちょこ魔弾', howitzer: 'ふくらむ火球', meteor: 'おっきな隕石' } }),
-  filler('vulcan_titan', { id: 'porter', rarity: 'R', name: 'ゴンザ', epithet: '荷物持ち', nameEn: 'GONZA', role: '運搬',
+  filler('vulcan_titan', { id: 'porter', statSkill: { weapon: 'rally', kind: 'allyShield', mult: 0.15 }, rarity: 'R', name: 'ゴンザ', epithet: '荷物持ち', nameEn: 'GONZA', role: '運搬',
     description: 'パーティの荷物を全部背負う力持ち。戦いは苦手だが、仲間を担いで好きな所へ投げ込める。',
     maxHp: 1500, firepower: 0.6, moveRange: 70, weapons: ['normal', 'rally', 'ally_throw'],
     trait: { name: '力持ち', text: '仲間投げ：すぐそばの仲間を狙った所へ運ぶ・攻撃は苦手で ×0.5' },
