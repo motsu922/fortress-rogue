@@ -1049,7 +1049,7 @@ const LIMITED: TankDef[] = [
   limited('vulcan_titan', { id: 'anemone', statSkill: { weapon: 'puppet_turret', kind: 'summonHp', mult: 0.2 }, rarity: 'SR', name: 'アネモネ', epithet: 'からくり人形使い', nameEn: 'ANEMONE', role: '設置・使い魔',
     description: '糸の指輪で木の人形を操る少女。自分では戦わず、からくりの使い魔を戦場に置いて戦わせる。危なくなったら糸の盾で身を守る。',
     maxHp: 1150, firepower: 1.08, weapons: ['puppet_turret', 'puppet_guard'], signature: 'puppet_turret',
-    trait: { name: '人形使い', text: '攻撃は使い魔だけ・使い魔は置いた手番から誰の手番でも手番の終わりに撃ち、敵の攻撃を引きつける' } }),
+    trait: { name: '人形使い', text: '攻撃は使い魔だけ・使い魔は置いた手番から味方の手番の終わりに撃ち、敵の攻撃を引きつける' } }),
   // ── 銃士 ──
   limited('phantom_mirage', { id: 'iron_gunner', rarity: 'SR', name: 'グレイヴ', epithet: '黒鉄の銃士', nameEn: 'GRAVE', role: '貫通・狙撃',
     description: '黒い鎧の傭兵。丘も壁も関係ない。地面ごと掘り抜いて、隠れた敵を撃つ。',

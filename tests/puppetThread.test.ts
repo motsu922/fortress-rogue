@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { Battle } from '../src/core/battle';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Battle, TURRET_SHOT } from '../src/core/battle';
 import type { BattleSetup } from '../src/core/types';
 import type { TankId } from '../src/data/tanks';
 
@@ -14,6 +14,17 @@ function setup(mine: TankId[], theirs: TankId[], seed = 3): BattleSetup {
   };
 }
 type Priv = { resolveImpact: (p: unknown, c: unknown) => void; placeTurret: (o: unknown, x: number, y: number, d: unknown, w: string) => void };
+// 騎士の追撃は飛んでいく弾（DECISIONS 441）。決まった結果を見るため、狙いのぶれを無くして着くまで進める
+const ERR = { a: TURRET_SHOT.errAngle, p: TURRET_SHOT.errPower };
+beforeAll(() => { TURRET_SHOT.errAngle = 0; TURRET_SHOT.errPower = 0; });
+afterAll(() => { TURRET_SHOT.errAngle = ERR.a; TURRET_SHOT.errPower = ERR.p; });
+type Fly = { phase: string; projectiles: unknown[] };
+const flyOut = (b: Battle) => {
+  const f = b as unknown as Fly;
+  if (f.projectiles.length === 0) return;
+  f.phase = 'flight';
+  for (let i = 0; i < 20_000 && f.projectiles.length > 0; i++) b.step();
+};
 const hitWith = (b: Battle, ownerId: number, targetId: number) => {
   const t = b.tanks[targetId];
   const w = b.weaponFor(b.tanks[ownerId], 'puppet_thread');
@@ -21,6 +32,7 @@ const hitWith = (b: Battle, ownerId: number, targetId: number) => {
     { id: 1, ownerId, weaponId: 'puppet_thread', generation: 0, x: t.x, y: t.y - 10, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: w.warhead, alive: false },
     { kind: 'tank', x: t.x, y: t.y - 10, tankId: targetId },
   );
+  flyOut(b);
 };
 
 describe('操り糸', () => {

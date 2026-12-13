@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { Battle, SKILL_STEP, TURRET } from '../src/core/battle';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Battle, SKILL_STEP, TURRET, TURRET_SHOT } from '../src/core/battle';
 import type { BattleSetup, TankState, UnitSetup } from '../src/core/types';
 import type { TankId } from '../src/data/tanks';
 import { TANKS } from '../src/data/tanks';
@@ -37,7 +37,16 @@ function turnOf(b: Battle, t: TankState) {
 function endOf(b: Battle, t: TankState) {
   I(b).activeId = t.id;
   I(b).finishAction();
+  land(b);
 }
+/** 飛んでいる使い魔の弾が着くまで進める（DECISIONS 441） */
+function land(b: Battle) {
+  for (let i = 0; i < 20_000 && (b.phase === 'flight' || b.phase === 'settling'); i++) b.step();
+}
+// 使い魔の弾は狙いがぶれる（DECISIONS 441）。ここでは決まった結果を見るため、ぶれを無くす
+const ERR = { a: TURRET_SHOT.errAngle, p: TURRET_SHOT.errPower };
+beforeAll(() => { TURRET_SHOT.errAngle = 0; TURRET_SHOT.errPower = 0; });
+afterAll(() => { TURRET_SHOT.errAngle = ERR.a; TURRET_SHOT.errPower = ERR.p; });
 const ground = (b: Battle, x: number) => b.terrain.firstSolidBelow(x, 0);
 /** 敵を置き、砲台から見通せる（地形にさえぎられない）所を探す。戻り値は砲台を置く x */
 function openSpot(b: Battle, foeId: number, from = 400): number {
@@ -56,7 +65,7 @@ describe('アネモネ：からくり砲台', () => {
     expect(TANKS.anemone.weapons).toEqual(['puppet_turret', 'puppet_guard']);
   });
 
-  it('使い魔は誰の手番でも、手番の終わりに撃つ。残りは置いた本人の手番でだけ減る（DECISIONS 284・288）', () => {
+  it('使い魔は味方の手番の終わりに撃ち、敵の手番では撃たない。残りは置いた本人の手番でだけ減る（DECISIONS 284・288・440）', () => {
     const b = new Battle(setup(['anemone', 'storm'], ['orc_warrior']));
     place(b, 0, 200);
     place(b, 1, 150);
@@ -68,11 +77,48 @@ describe('アネモネ：からくり砲台', () => {
     endOf(b, mate);
     expect(shots()).toBe(n0 + 1);
     endOf(b, foe);
-    expect(shots()).toBe(n0 + 2);
+    expect(shots()).toBe(n0 + 1);
     expect(b.turrets[0].turnsLeft).toBe(3);
     endOf(b, me);
-    expect(shots()).toBe(n0 + 3);
+    expect(shots()).toBe(n0 + 2);
     expect(b.turrets[0].turnsLeft).toBe(2);
+  });
+
+  it('使い魔の弾は必中ではなく、キャラと同じように飛んでいき、着いてから当たる（DECISIONS 441）', () => {
+    const b = new Battle(setup(['anemone'], ['orc_warrior']));
+    place(b, 0, 200);
+    const [me, foe] = b.tanks;
+    const x = openSpot(b, foe.id);
+    detonate(b, me.id, 'puppet_turret', x, ground(b, x));
+    const hp0 = foe.hp;
+    I(b).activeId = me.id;
+    I(b).finishAction();
+    expect(b.phase).toBe('flight');
+    expect((b as unknown as { projectiles: unknown[] }).projectiles.length).toBeGreaterThan(0);
+    expect(foe.hp).toBe(hp0);
+    land(b);
+    expect(foe.hp).toBeLessThan(hp0);
+  });
+
+  it('狙いが大きくぶれると外れることがある（DECISIONS 441）', () => {
+    const save = { a: TURRET_SHOT.errAngle, p: TURRET_SHOT.errPower };
+    TURRET_SHOT.errAngle = 40; TURRET_SHOT.errPower = 40;
+    try {
+      let missed = 0;
+      for (let seed = 1; seed <= 8; seed++) {
+        const b = new Battle(setup(['anemone'], ['orc_warrior'], seed));
+        place(b, 0, 200);
+        const [me, foe] = b.tanks;
+        const x = openSpot(b, foe.id);
+        detonate(b, me.id, 'puppet_turret', x, ground(b, x));
+        const hp0 = foe.hp;
+        endOf(b, me);
+        if (foe.hp === hp0) missed++;
+      }
+      expect(missed).toBeGreaterThan(0);
+    } finally {
+      TURRET_SHOT.errAngle = save.a; TURRET_SHOT.errPower = save.p;
+    }
   });
 
   it('着いた所に砲台を置き、置いたその手番の終わりから近くの敵を撃つ。本人の手番3回で消える', () => {

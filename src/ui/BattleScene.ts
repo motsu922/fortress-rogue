@@ -2124,7 +2124,8 @@ export class BattleScene extends Phaser.Scene {
 
   /** 戦闘の出来事を受け取る。使い魔の射撃があれば、そこから先は見せ場として1発ずつ順に出す（ターン制のみ） */
   private feedEvents(events: BattleEvent[]) {
-    const isShot = (e: BattleEvent) => (e.type === 'turret' && e.state === 'shot' && e.tx !== undefined && e.ty !== undefined) || this.isStormPulse(e) || e.type === 'turnEffect';
+    // 本当に飛んでいく使い魔の弾（aimed）は、見せ場の作り物の弾を出さない（DECISIONS 441）
+    const isShot = (e: BattleEvent) => (e.type === 'turret' && e.state === 'shot' && !e.aimed && e.tx !== undefined && e.ty !== undefined) || this.isStormPulse(e) || e.type === 'turnEffect';
     const k = this.battle.realtime ? -1 : events.findIndex(isShot);
     if (k < 0) return this.handleEvents(events);
     this.handleEvents(events.slice(0, k));
@@ -2585,7 +2586,10 @@ export class BattleScene extends Phaser.Scene {
             this.familiarPlay(v, 'shoot');
             this.tweens.add({ targets: v.body, x: e.x - Math.sign(e.tx - e.x) * 3, duration: 60, yoyo: true });
           }
-          if (e.tx !== undefined && e.ty !== undefined) {
+          if (e.aimed) {
+            // 本物の弾が飛んでいく（DECISIONS 441）。筒先が光るだけ
+            if (e.tx !== undefined) this.effects.splitBurst(e.x + Math.sign(e.tx - e.x) * 12, e.y - 16, 0xfff0a0);
+          } else if (e.tx !== undefined && e.ty !== undefined) {
             const c = e.kind === 'shadow' ? 0xa050e0 : 0xffc070;
             this.effects.streak(e.x, e.y - 20, e.tx, e.ty, c, 3, 0.25);
             this.effects.splitBurst(e.tx, e.ty, c);

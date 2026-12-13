@@ -304,9 +304,9 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       const full = mine.length >= battle.turretMax(shooter);
       const lost = full ? mine[0].turnsLeft * (battle.turretTarget(mine[0]) ? 1 : 0.3) : 0;
       // 1体目は一斉射撃（puppet_volley）の土台にもなるので高め（DECISIONS 259）
-      // 使い魔は誰の手番でも撃つ（DECISIONS 284）：本人の1手番に pulseRate 回ほど。先のことなので少し割り引く
+      // 使い魔は味方の手番の終わりに撃つ（DECISIONS 440）：本人の1手番に味方の数ほど。先のことなので少し割り引く
       const gain = Math.min(3, tu.turns) - lost;
-      if (gain > 0) statusValue += dmg * battle.turretBoost(shooter.team) * (1 + gain * battle.pulseRate() * 0.45) * (mine.length === 0 ? 1.1 : 0.75);
+      if (gain > 0) statusValue += dmg * battle.turretBoost(shooter.team) * (1 + gain * battle.turretPulseRate(shooter.team) * 0.45) * (mine.length === 0 ? 1.1 : 0.75);
       continue;
     }
     // 置いてある爆薬樽を爆風で起爆する（巻き込める敵へのダメージを加える。自分たちの被害も）
@@ -713,7 +713,7 @@ export function castValue(battle: Battle, me: TankState, cast: CastKind): number
     let v = 0;
     for (const q of battle.turrets) {
       if (q.team !== me.team) continue;
-      v += (q.maxHp - q.hp) * 0.4 + q.damage * battle.pulseRate() * (battle.turretTarget(q) ? 0.45 : 0.15);
+      v += (q.maxHp - q.hp) * 0.4 + q.damage * battle.turretPulseRate(q.team) * (battle.turretTarget(q) ? 0.45 : 0.15);
     }
     return v;
   }
@@ -726,7 +726,7 @@ export function castValue(battle: Battle, me: TankState, cast: CastKind): number
     let v = 0;
     for (const q of battle.turrets) {
       if (q.team !== me.team || !battle.turretTarget(q)) continue;
-      v += q.damage * aura * (fb.mult - battle.turretBoost(me.team)) * Math.min(fb.turns, q.turnsLeft) * battle.pulseRate() * 0.5;
+      v += q.damage * aura * (fb.mult - battle.turretBoost(me.team)) * Math.min(fb.turns, q.turnsLeft) * battle.turretPulseRate(me.team) * 0.5;
     }
     return v;
   }

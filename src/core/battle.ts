@@ -2,7 +2,7 @@ import { styledWeapons } from '../data/basicStyles';
 import { computeHit } from '../combat/damage';
 import type { HitResult } from '../combat/damage';
 import { effectiveTankDef } from '../combat/loadout';
-import { advanceProjectiles, spawnShot } from '../combat/shot';
+import { advanceProjectiles, simulateShot, spawnShot } from '../combat/shot';
 import { inSlash, slashBox, startLeap } from '../combat/melee';
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, rangeBonusFor, RANGE_BONUS, JUMP_COST_PX, JUMP_VX, JUMP_VY, POWER_MAX, POWER_MIN, WIND_MAX, WIND_MAX_CHANGE } from '../data/balance';
 import { applyBlessings } from '../data/blessings';
@@ -150,6 +150,11 @@ export function applyLevel<T extends { maxHp: number; firepower: number }>(def: 
   if (!k) return def;
   return { ...def, maxHp: Math.round(def.maxHp * (1 + LEVEL_HP * k)), firepower: def.firepower * (1 + LEVEL_ATK * k) };
 }
+/**
+ * からくりの使い魔の弾（DECISIONS 441）：キャラの通常弾と同じに飛ぶ。爆風は通常弾と同じ広さ、地形はあまり削らない。
+ * 狙いのぶれ（errAngle・errPower）は AI の「ふつう」と同じ。giveUp：一番近くても着弾がこれより遠ければ撃たない
+ */
+export const TURRET_SHOT = { blastRadius: 34, craterRadius: 8, rockPower: 0.15, angles: [20, 35, 50, 65, 78], steps: 9, muzzleY: 16, errAngle: 3.2, errPower: 4.5, giveUp: 120 };
 export const SKILL_STEP = 0.08;
 /** アネモネの使い魔（からくり砲台）：スキルLv 1段ごとの伸び（攻撃・HP）と、置ける数（覚醒すると2体） */
 /** taunt：敵のAIが使い魔を狙う重み（使い魔に与えるダメージ×taunt＋壊せば tauntKill。DECISIONS 288） */
@@ -267,6 +272,8 @@ export class Battle {
   /** 置かれた爆薬樽（爆風に巻き込まれると大爆発） */
   kegs: { id: number; x: number; y: number; ownerId: number; blast: WarheadDef }[] = [];
   /** からくり砲台（DECISIONS 195）：置いた本人の手番の始めに、見通せるいちばん近い敵を撃つ */
+  /** 手番の終わりに使い魔が撃った弾が飛んでいる（着いたら次の手番へ。DECISIONS 441） */
+  private afterVolley = false;
   turrets: { id: number; ownerId: number; team: number; x: number; y: number; hp: number; maxHp: number; turnsLeft: number; damage: number; range: number; kind: TurretKind; src?: string }[] = [];
   private turretSeq = 1;
   /** 残る場（火の海・桜の結界・吹雪）。turnsLeft は置いた本人の手番で減る */
@@ -1206,7 +1213,8 @@ export class Battle {
           this.moveInput = 0;
           this.actionFired = true;
           t.stats.shots++;
-          this.phase = 'settling';
+          // 使い魔に撃たせるわざは、弾が飛んでいる間は待つ（DECISIONS 441）
+          this.phase = this.projectiles.length > 0 ? 'flight' : 'settling';
           this.settleTicks = MIN_SETTLE_TICKS;
           break;
         }
@@ -2107,7 +2115,11 @@ export class Battle {
       if (settled && this.settleTicks >= MIN_SETTLE_TICKS) {
         // スタミナ制（DECISIONS 407）：攻撃のあともスタミナが残っていれば、同じ手番のうちに続けて動ける
         const c = this.active;
-        if (this.actionFired && !this.endRequested && c?.alive && (this.staminaLeft(c) >= STAMINA.minLeft || this.guardReady(c)) && !this.checkEnd()) {
+        if (this.afterVolley) {
+          // 手番の終わりの使い魔の弾が着いた（DECISIONS 441）
+          this.afterVolley = false;
+          this.finishActionTail(c);
+        } else if (this.actionFired && !this.endRequested && c?.alive && (this.staminaLeft(c) >= STAMINA.minLeft || this.guardReady(c)) && !this.checkEnd()) {
           this.attackedThisTurn = true;
           this.phase = 'aiming';
           this.resumeSeq++;
@@ -3395,6 +3407,10 @@ export class Battle {
    * 使い魔・場が、置いた本人の1手番のあいだに働く回数の目安（AI の見積もり用。DECISIONS 284）。
    * ターン制は誰の手番でも働くので生きている人数、リアルタイムは本人の脈だけ（そのぶん1回が強い）
    */
+  /** 使い魔が置いた本人の1手番のあいだに撃つ回数の目安：味方の手番の終わりだけ撃つので、生きている味方の数（DECISIONS 440） */
+  turretPulseRate(team: number): number {
+    return this.realtime ? REALTIME.PULSE_SHARE : Math.max(1, this.tanks.filter((t) => t.alive && t.team === team && !t.mob).length);
+  }
   pulseRate(): number {
     return this.realtime ? REALTIME.PULSE_SHARE : this.tanks.filter((t) => t.alive).length;
   }
@@ -3412,11 +3428,68 @@ export class Battle {
     const o = target ?? this.turretTarget(q);
     if (!owner || !o) return;
     const h = this.defOf(o).hitbox.h;
-    this.emit({ type: 'turret', tick: this.tick, id: q.id, ownerId: q.ownerId, x: q.x, y: q.y, state: 'shot', tx: o.x, ty: o.y - h / 2, kind: q.kind });
+    this.emit({ type: 'turret', tick: this.tick, id: q.id, ownerId: q.ownerId, x: q.x, y: q.y, state: 'shot', tx: o.x, ty: o.y - h / 2, kind: q.kind, ...(!this.realtime && q.kind !== 'shadow' ? { aimed: true } : {}) });
     const cut = this.tanks.some((u) => u.alive && u.team !== q.team) ? Math.max(...this.tanks.filter((u) => u.alive && u.team !== q.team).map((u) => this.defOf(u).antiSummonAura ?? 0)) : 0;
     const damage = Math.round(q.damage * (1 + this.turretAura(q.team)) * this.turretBoost(q.team) * mult * (1 - cut));
+    // からくりの使い魔（ターン制）：キャラと同じように弾を狙って撃ち、飛んで当たる（必中ではない。DECISIONS 441）。影の兵は今までどおり
+    if (!this.realtime && q.kind !== 'shadow') {
+      this.fireTurretShot(q, o, damage);
+      return;
+    }
     const kp: Projectile = { id: -(300000 + q.id * 100 + (this.tick % 100)), ownerId: owner.id, weaponId: q.kind === 'soldier' ? 'tin_soldier' : q.kind === 'knight' ? 'puppet_knight' : q.kind === 'shadow' ? 'abyss_call' : 'puppet_turret', generation: 1, x: o.x, y: o.y - h / 2, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: { ...WEAPONS.normal.warhead, damage, blastRadius: 14, craterRadius: 4, rockPower: 0.1 }, alive: false };
     this.resolveImpact(kp, { kind: 'tank', x: o.x, y: o.y - h / 2, tankId: o.id });
+  }
+
+  /** からくりの使い魔の弾（DECISIONS 441）：キャラの通常弾と同じ飛び方・爆風。ダメージだけ使い魔のもの */
+  private turretShotWeapon(q: Battle['turrets'][number], damage: number): WeaponDef {
+    const id: WeaponId = q.kind === 'soldier' ? 'tin_soldier' : q.kind === 'knight' ? 'puppet_knight' : 'puppet_turret';
+    return { ...WEAPONS.normal, id, warhead: { ...WEAPONS.normal.warhead, damage, blastRadius: TURRET_SHOT.blastRadius, craterRadius: TURRET_SHOT.craterRadius, rockPower: TURRET_SHOT.rockPower } };
+  }
+  /**
+   * 使い魔の狙い（DECISIONS 441）：いくつかの角度で、相手に届く強さを弾の飛び方で探す（風・地形も同じ計算）。
+   * 狙えなければ null。狙った後に AI（ふつう）と同じだけのぶれを足すので、外れることもある
+   */
+  turretAim(q: Battle['turrets'][number], o: TankState, damage = 1): { angle: number; power: number; facing: 1 | -1 } | null {
+    const facing: 1 | -1 = o.x >= q.x ? 1 : -1;
+    const ty = o.y - this.defOf(o).hitbox.h / 2;
+    const env = this.env();
+    const w = this.turretShotWeapon(q, damage);
+    let best: { angle: number; power: number; facing: 1 | -1 } | null = null;
+    let bestD = Infinity;
+    for (const angle of TURRET_SHOT.angles) {
+      let lo = POWER_MIN;
+      let hi = POWER_MAX;
+      for (let i = 0; i < TURRET_SHOT.steps; i++) {
+        const pw = (lo + hi) / 2;
+        let id = 1;
+        const tr = simulateShot(env, spawnShot(w, q.x, q.y - TURRET_SHOT.muzzleY, angle, pw, facing, q.ownerId, 1, () => id++));
+        const im = tr.impacts[0];
+        if (!im) {
+          hi = pw;
+          continue;
+        }
+        const d = im.kind === 'tank' && im.tankId === o.id ? 0 : Math.hypot(im.x - o.x, im.y - ty);
+        if (d < bestD) {
+          bestD = d;
+          best = { angle, power: pw, facing };
+        }
+        if (d === 0) break;
+        if ((im.x - o.x) * facing < 0) lo = pw;
+        else hi = pw;
+      }
+      if (bestD === 0) break;
+    }
+    return best && bestD <= TURRET_SHOT.giveUp ? best : null;
+  }
+  private fireTurretShot(q: Battle['turrets'][number], o: TankState, damage: number): void {
+    const aim = this.turretAim(q, o, damage);
+    if (!aim) return;
+    const angle = Math.max(ANGLE_MIN, Math.min(ANGLE_MAX, aim.angle + this.rng.gaussian() * TURRET_SHOT.errAngle));
+    const power = Math.max(POWER_MIN, Math.min(POWER_MAX, aim.power + this.rng.gaussian() * TURRET_SHOT.errPower));
+    const shots = spawnShot(this.turretShotWeapon(q, damage), q.x, q.y - TURRET_SHOT.muzzleY, angle, power, aim.facing, q.ownerId, 1, () => this.projSeq++);
+    // 子弾扱い（本人の撃った弾の数・操り糸の追撃には数えない）
+    for (const p of shots) p.generation = 1;
+    this.projectiles.push(...shots);
   }
 
   /** 仲間の次の手番を amount 早める（ターン制のみ。今の時刻より前にはしない） */
@@ -3837,7 +3910,17 @@ export class Battle {
       t.lastActSeq = ++this.actSeq;
       this.emit({ type: 'turnEnd', tick: this.tick, unitId: t.id, delay, nextTime: t.nextTime, fired: this.actionFired });
       this.turretsAtTurnEnd(t);
+      // 使い魔の弾が飛んでいる：着くまで待ってから次の手番へ（DECISIONS 441）
+      if (this.projectiles.length > 0 && (this.phase as string) !== 'over') {
+        this.afterVolley = true;
+        this.phase = 'flight';
+        return;
+      }
     }
+    this.finishActionTail(t);
+  }
+  /** 手番の終わりの後半：勝ち負けを見て、次の手番へ */
+  private finishActionTail(t: TankState | undefined): void {
     if (this.checkEnd()) return;
     // 手番制：行動のあとに群れが少し進む（ATB は時計が進む間に動く）
     if (this.swarm && !this.atb) {
@@ -3981,7 +4064,8 @@ export class Battle {
 
   /** 手番の開始時（リアルタイムでは一定間隔）に働く効果：毒・祈り（回復）・号令 */
   /**
-   * からくりの使い魔（ターン制）：誰の手番でも、手番の終わりに撃つ。置いたその手番の終わりから撃ち始める（DECISIONS 288）。
+   * からくりの使い魔（ターン制）：味方（置いた本人の陣営）の手番の終わりに撃つ。敵の手番では撃たない（DECISIONS 440。前は誰の手番でも）。
+   * 置いたその手番の終わりから撃ち始める（DECISIONS 288）。
    * 残りは置いた本人の手番の終わりで減らす。
    */
   private turretsAtTurnEnd(t: TankState): void {
@@ -3989,7 +4073,7 @@ export class Battle {
     for (const q of [...this.turrets]) {
       if (!this.turrets.includes(q)) continue;
       // 影の兵（ヴァルゼス）は自分の手番の終わりにだけ撃つ（DECISIONS 377）
-      if (this.tanks[q.ownerId]?.alive && (q.kind !== 'shadow' || q.ownerId === t.id)) this.turretShoot(q);
+      if (this.tanks[q.ownerId]?.alive && (q.kind === 'shadow' ? q.ownerId === t.id : q.team === t.team)) this.turretShoot(q);
       if (q.ownerId === t.id) q.turnsLeft--;
     }
     this.removeTurrets((r) => r.turnsLeft <= 0 || !this.tanks[r.ownerId]?.alive);
