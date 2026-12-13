@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Battle } from '../src/core/battle';
 import type { UnitSetup } from '../src/core/types';
-import { MOBS, type MobKind, stageMobs, storySwarmEnemies, storyTurnGoal } from '../src/data/swarm';
+import { MOBS, STORY_SWARM, type MobKind, stageMobs, storySwarmEnemies, storyTurnGoal } from '../src/data/swarm';
 import { WEAPONS } from '../src/data/weapons';
 
 const hero = (name: string): UnitSetup => ({ tankId: 'guardian', team: 0, controller: 'human', name });
@@ -93,6 +93,9 @@ describe('新しい雑魚（DECISIONS 349）', () => {
   });
 
   it('ストーリー：キングスライムの後ろに子が並ぶ。ミミックは一部のステージだけで、目標ターンに数えない', () => {
+    // 群れはストーリーで使わなくなった（DECISIONS 426）。作り方そのものは残っているので、ここだけ有効にして確かめる
+    STORY_SWARM.enabled = true;
+    try {
     const list = storySwarmEnemies('1-6', [{ id: 'goblin_shaman' }]);
     list.forEach((e, i) => {
       if (e.splitFrom) expect(list[i + e.splitFrom].mob).toBe('king_slime');
@@ -104,6 +107,9 @@ describe('新しい雑魚（DECISIONS 349）', () => {
     // ミミックの有無で目標ターンは変わらない（雑魚の数に入れない）
     const n = storySwarmEnemies('2-1', [{ id: 'orc_warrior' }]).filter((e) => e.mob && e.mob !== 'mimic').length;
     expect(storyTurnGoal('2-1', 10, [{ id: 'orc_warrior' }])).toBe(10 + Math.ceil(n / 2.5));
+    } finally {
+      STORY_SWARM.enabled = false;
+    }
   });
 
   it('盾ゴブリン・弓兵はゴブリンの多い所に出る', () => {

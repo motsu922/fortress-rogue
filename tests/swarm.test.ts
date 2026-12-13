@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Battle } from '../src/core/battle';
 import type { UnitSetup } from '../src/core/types';
-import { MOBS, type MobKind, stageMobs, storySwarmEnemies } from '../src/data/swarm';
+import { MOBS, STORY_SWARM, type MobKind, stageMobs, storySwarmEnemies } from '../src/data/swarm';
 
 const hero = (name: string): UnitSetup => ({ tankId: 'guardian', team: 0, controller: 'human', name });
 const mob = (kind: MobKind, wave = 0): UnitSetup => ({ tankId: 'goblin_shield', team: 1, controller: 'ai', name: 'm', mob: kind, wave });
@@ -144,12 +144,18 @@ describe('群れの雑魚（DECISIONS 337）', () => {
   });
 
   it('ステージごとに雑魚の顔ぶれが違う（月夜は狼・空はハーピー）', () => {
+    // 群れはストーリーで使わなくなった（DECISIONS 426）。作り方そのものは残っているので、ここだけ有効にして確かめる
+    STORY_SWARM.enabled = true;
+    try {
     expect(stageMobs('4-3')).toContain('wolf');
     expect(stageMobs('3-1')).toContain('harpy');
     expect(stageMobs('2-2').every((k) => k === 'skeleton' || k === 'orc')).toBe(true);
     const kinds = new Set(storySwarmEnemies('3-1', [{ id: 'harpy' }]).map((e) => e.mob).filter(Boolean));
     expect(kinds.has('harpy')).toBe(true);
     for (const e of storySwarmEnemies('4-3', [{ id: 'orc_warrior' }])) if (e.mob) expect(e.tankId).toBe(MOBS[e.mob].look);
+    } finally {
+      STORY_SWARM.enabled = false;
+    }
   });
 
   it('雑魚は連鎖を持たない（群れを抜けた敵の弾が強くならない。DECISIONS 342）', async () => {

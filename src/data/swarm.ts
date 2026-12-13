@@ -198,6 +198,8 @@ const CHAPTER_MOBS: MobKind[][] = [
 ];
 
 export const STORY_SWARM = {
+  /** 群れをストーリーで使うか。やめた（DECISIONS 426：敵は最大6体、ステージごとの攻略のかぎ） */
+  enabled: false,
   /** 群れにしないステージ（はじめての戦闘の案内があるので、今までどおり） */
   skip: ['1-1'] as string[],
   /** 波の数（雑魚は各波に入り、元の敵は最後の波に入る）。1つの波で全部が始めから出る（DECISIONS 351） */
@@ -225,7 +227,7 @@ function chapterOf(id: string): { ch: number; no: number } {
 
 /** ストーリーのステージを群れにするか */
 export function isSwarmStage(id: string): boolean {
-  return !STORY_SWARM.skip.includes(id);
+  return STORY_SWARM.enabled && !STORY_SWARM.skip.includes(id);
 }
 
 /** ストーリーのステージの敵の並び（群れ）。群れにしないステージは元の敵だけ */

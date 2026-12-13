@@ -111,7 +111,8 @@ export class AiController {
 
   private startPlan(kind: 'start' | 'move' | 'sword', allowMove: boolean) {
     const me = this.battle.tanks[this.unitId];
-    this.planGen = planAiActionGen(this.battle, this.unitId, me.difficulty ?? 'normal', this.battle.aiRng, allowMove);
+    // こもる敵（DECISIONS 426）は歩く手を考えない
+    this.planGen = planAiActionGen(this.battle, this.unitId, me.difficulty ?? 'normal', this.battle.aiRng, allowMove && !me.hold);
     this.planFor = kind;
     if (kind !== 'move') this.lastThinkMs = 0;
   }

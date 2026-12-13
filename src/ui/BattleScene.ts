@@ -251,6 +251,11 @@ export class BattleScene extends Phaser.Scene {
           ...(e.wave ? { wave: e.wave } : {}),
           ...(e.mobScale ? { mobScale: e.mobScale } : {}),
           ...(e.splitFrom ? { splitFrom: e.splitFrom } : {}),
+          // ストーリーの魔物もレベルつき、出撃位置・こもる・屋根の下（DECISIONS 426）
+          ...(def.monster && e.level ? { level: e.level } : {}),
+          ...(e.x !== undefined ? { x: e.x } : {}),
+          ...(e.hold ? { hold: true } : {}),
+          ...(e.dropFrom !== undefined ? { dropFrom: e.dropFrom } : {}),
           ...(heroStars !== undefined ? { level: e.level ?? 1, stars: heroStars, tankLimitBreak: Math.max(0, heroStars - initialStars(e.tankId)) } : {}),
           ...(e.skillLevels ? { skillLevels: e.skillLevels } : {}),
         });
@@ -288,7 +293,7 @@ export class BattleScene extends Phaser.Scene {
     const atb = bmode === 'atb';
     // 戦場の広さ：ターン制は4台以上で1.25倍、リアルタイムは狭め（DECISIONS 214）
     const stageScale = battleStageScale(units.filter((u) => !u.mob).length, realtime); // 群れの雑魚は数えない（DECISIONS 338）
-    const setup: BattleSetup = { seed, stageId, mode: cfg.mode, units, stageScale, realtime, atb, playerFirst: !!cfg.story }; // ストーリーは必ず味方から（DECISIONS 324）
+    const setup: BattleSetup = { seed, stageId, mode: cfg.mode, units, stageScale, realtime, atb, playerFirst: !!cfg.story, ...(cfg.field ? { field: cfg.field } : {}), ...(cfg.wind !== undefined ? { wind: cfg.wind } : {}) }; // ストーリーは必ず味方から（DECISIONS 324）。地形・風は DECISIONS 426
     this.battle = new Battle(setup);
     this.ai = new AiController(this.battle);
     this.ai.thinkBudgetMs = 8; // 考えるのを数フレームに分けて、画面を止めない（DECISIONS 322。毎フレーム update で合わせる）

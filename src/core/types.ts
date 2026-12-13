@@ -47,6 +47,12 @@ export interface UnitSetup {
   wave?: number;
   /** 分かれて出てくる雑魚（キングスライムの子。DECISIONS 349）：親はこの並びの i + splitFrom 番目。親が倒れるまで出てこない */
   splitFrom?: number;
+  /** 出撃位置のx（ストーリーのステージの作り。DECISIONS 426）。省略は自動 */
+  x?: number;
+  /** その場から動かない（砦・屋根の下・浮島にこもる敵。DECISIONS 426） */
+  hold?: boolean;
+  /** このyより下の地面に立つ（屋根や砦の中に置く。省略は一番上の地面） */
+  dropFrom?: number;
 }
 
 export interface BattleSetup {
@@ -64,7 +70,14 @@ export interface BattleSetup {
   atb?: boolean;
   /** 最初の手番は必ず味方（ストーリー。DECISIONS 324）：敵の最初の手番を、いちばん早い味方より後ろへずらす */
   playerFirst?: boolean;
+  /** ストーリーのステージの作り（DECISIONS 426）：戦場に足す屋根・壁・砦・浮島。足すと配置は毎回同じ（左右反転もしない） */
+  field?: FieldPiece[];
+  /** 風を固定する（強い風が吹きっぱなし。DECISIONS 426） */
+  wind?: number;
 }
+
+/** ストーリーのステージに足す地形（DECISIONS 426）。y は field を組み立てるときに地面の高さから決める */
+export type FieldPiece = { kind: 'slab'; x: number; y: number; w: number; h: number; material: 'rock' | 'dirt' | 'wood' } | { kind: 'island'; x: number; y: number; w: number; h: number };
 
 export interface UnitStats {
   damageDealt: number;
@@ -90,6 +103,8 @@ export interface TankState extends TankBody {
   splitParent?: number;
   /** 不死（reviveOnce）を使った */
   revivedOnce?: boolean;
+  /** その場から動かない（ストーリーのこもる敵。DECISIONS 426） */
+  hold?: boolean;
   /** 背水（lastStand）で HP1 で耐えた */
   enduredOnce?: boolean;
   /** 飛翔（DECISIONS 391）：今の空中で羽ばたいた回数・最後に立っていた所 */

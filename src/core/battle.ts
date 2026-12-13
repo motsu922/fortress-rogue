@@ -15,6 +15,7 @@ import type { AwakenDef, LinkDef } from '../data/links';
 import { SLOW, STAMINA, TURN, cooldownTurns, slowRate, speedOf } from '../data/turns';
 import { attackStamina, isMeleeDef, moveLeftPx, staminaLeft as staminaOf } from '../combat/stamina';
 import { getStage, scaleStage } from '../data/stages';
+import { withField } from '../terrain/field';
 import { varyStage } from '../terrain/vary';
 import type { StageDef } from '../data/stages';
 import { TANKS } from '../data/tanks';
@@ -26,7 +27,7 @@ import { evolvedWeapons } from '../data/evolutions';
 import type { TurretKind, WarheadDef, WeaponDef, WeaponId } from '../data/weapons';
 import type { Collision, GateView, HitboxView, PhysicsEnv, Projectile } from '../physics/projectile';
 import { GATE_METEOR, applyLinkToProjectile } from '../physics/projectile';
-import { bodyBlocked, dropToGround, hoverMove, hoverStep, iceSlideStep, moveStep, settleStep, startJump } from '../physics/tankBody';
+import { bodyBlocked, dropToGround, groundAt, hoverMove, hoverStep, iceSlideStep, moveStep, settleStep, startJump } from '../physics/tankBody';
 import { HOOK, REALTIME } from '../data/realtime';
 import { ATB, ATB_RATE } from '../data/atb';
 import { generateTerrain } from '../terrain/generate';
@@ -338,7 +339,9 @@ export class Battle {
     this.hasMobs = setup.units.some((u) => u.mob);
     this.swarm = setup.units.some((u) => u.mob || (u.wave ?? 0) > 0);
     // 配置は戦闘ごとに少し変わる（同じ種なら同じ。src/terrain/vary.ts）
-    this.stage = scaleStage(varyStage(getStage(setup.stageId), setup.seed), setup.stageScale ?? 1);
+    // ストーリーのステージの作り（DECISIONS 426）：屋根・壁・砦・浮島を足し、配置は毎回同じにする
+    const baseStage = setup.field ? withField(getStage(setup.stageId), setup.field) : getStage(setup.stageId);
+    this.stage = scaleStage(varyStage(baseStage, setup.seed), setup.stageScale ?? 1);
     this.delays = { ...DEFAULT_DELAYS, ...setup.delays };
     this.hit = { ...DEFAULT_HIT, ...setup.hit };
     this.rng = new Rng(setup.seed);
@@ -377,6 +380,8 @@ export class Battle {
       this.defs.push(def);
       let x = mobDef ? this.mobSpawnX() : coreX(slotOf.get(i) ?? 0);
       if (!auto && !mobDef) x += this.rng.int(-16, 16);
+      // 決められた出撃位置（DECISIONS 426）：乱数は上と同じだけ使う
+      if (u.x !== undefined) x = Math.round(u.x * (setup.stageScale ?? 1));
       // 近接職の英雄は前寄りに立つ（DECISIONS 418）：初めの手番から斬り合いに届くように
       if (!mobDef && !def.monster && isMeleeDef(def)) x = this.meleeForwardX(x, W);
       const t: TankState = {
@@ -434,6 +439,15 @@ export class Battle {
         t.homeX = t.x;
       }
       dropToGround(t, this.terrain);
+      // 屋根・砦の中に立つ（DECISIONS 426）
+      if (u.dropFrom !== undefined) {
+        const g = groundAt(this.terrain, t.x, u.dropFrom + 14, t.halfSpan);
+        if (g !== Infinity) {
+          t.y = g;
+          t.grounded = true;
+        }
+      }
+      if (u.hold) t.hold = true;
       // 飛行ユニットは地表から浮いた高度で出撃
       if (def.flying) {
         t.y = Math.max(30, t.y - (def.hoverHeight ?? 60));
@@ -459,6 +473,8 @@ export class Battle {
       if (wid && tur) this.placeTurret(t, t.x + t.facing * 60, t.y, tur, wid);
     }
     this.wind = this.rng.int(-5, 5);
+    if (setup.wind !== undefined) this.wind = setup.wind;
+    this.fixedWind = setup.wind;
     if (setup.realtime) {
       // リアルタイム：全員が同時に動く。activeId は「プレイヤーが操作中のユニット」（見た目・操作の対象）
       this.phase = 'live';
@@ -576,6 +592,8 @@ export class Battle {
   /** 群れの雑魚がいる・波がある（DECISIONS 337） */
   readonly hasMobs: boolean;
   readonly swarm: boolean;
+  /** 風を固定する（ストーリー。DECISIONS 426） */
+  private fixedWind: number | undefined;
   /** 群れの出てくる側（1＝右の端から、-1＝左の端から） */
   mobSide: 1 | -1 = 1;
   /** 群れ：波の数と、いま何番目の波か（0 から） */
@@ -880,6 +898,7 @@ export class Battle {
   }
   /** あと歩ける距離（px）。ターン制はスタミナから、リアルタイムは従来の移動力から */
   moveLeft(t: TankState): number {
+    if (t.hold) return 0;
     const def = this.defOf(t);
     if (this.realtime) return t.rootedTurn ? 0 : def.moveRange - t.moveUsed;
     return moveLeftPx(t, def);
@@ -2127,6 +2146,7 @@ export class Battle {
       this.windTimer = REALTIME.WIND_SECONDS;
       if (this.rng.next() < 0.15) this.wind = this.rng.int(-WIND_MAX, WIND_MAX);
       else this.wind = Math.max(-WIND_MAX, Math.min(WIND_MAX, this.wind + this.rng.int(-WIND_MAX_CHANGE, WIND_MAX_CHANGE)));
+      if (this.fixedWind !== undefined) this.wind = this.fixedWind;
     }
     this.checkEnd();
   }
@@ -3707,6 +3727,7 @@ export class Battle {
       // 行動開始時に風を更新（射撃中は変化しない）
       if (this.rng.next() < 0.15) this.wind = this.rng.int(-WIND_MAX, WIND_MAX);
       else this.wind = Math.max(-WIND_MAX, Math.min(WIND_MAX, this.wind + this.rng.int(-WIND_MAX_CHANGE, WIND_MAX_CHANGE)));
+      if (this.fixedWind !== undefined) this.wind = this.fixedWind;
     }
     const t = this.tanks[next.id];
     // スロウ：遅く溜まったゲージを使い切ったら解ける

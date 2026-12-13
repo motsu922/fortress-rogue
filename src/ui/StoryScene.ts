@@ -24,7 +24,7 @@ import { COLORS, GOLD, NeonButton, diamond, drawCard, drawRibbon, fadeIn, header
 import { stageThumb } from './stageThumb';
 import { parchmentKey } from './parchment';
 import { getStage } from '../data/stages';
-import { isSwarmStage, storySwarmEnemies, storyTurnGoal } from '../data/swarm';
+import { STORY_KEYS, storyBattle } from '../data/storyDesign';
 import type { Modal } from './widgets';
 
 const DIFF_LABEL = { easy: 'やさしい', normal: 'ふつう', hard: 'むずかしい' } as const;
@@ -457,10 +457,26 @@ export class StoryScene extends Phaser.Scene {
     info.lineStyle(1.5, 0x8a6a3a, 0.9).strokeRoundedRect(PX, PY + PH + 12, PW, 40, 10);
     c.add(info);
     c.add(textJP(this, PX + 16, PY + PH + 32, `戦場：${getStage(s.stageId).name}`, 16, COLORS.text).setOrigin(0, 0.5));
-    const goal = storyTurnGoal(s.id, s.turnGoal, s.enemies);
-    const swarmList = storySwarmEnemies(s.id, s.enemies);
-    const waves = 1 + Math.max(0, ...swarmList.map((e) => e.wave ?? 0));
-    c.add(textJP(this, PX + PW - 16, PY + PH + 32, isSwarmStage(s.id) ? `敵 ${swarmList.length}体（${waves}波）・目標 ${goal}ターン` : `敵 ${s.enemies.length}体・目標 ${goal}ターン`, 16, 0xd8c098).setOrigin(1, 0.5));
+    const goal = s.turnGoal;
+    c.add(textJP(this, PX + PW - 16, PY + PH + 32, `敵 ${s.enemies.length}体・目標 ${goal}ターン`, 16, 0xd8c098).setOrigin(1, 0.5));
+    // 攻略のかぎ（DECISIONS 426）：どのわざで解くか・ひとこと・手持ちで合うキャラ
+    const dz = s.design;
+    if (dz && (dz.keys.length || dz.hint)) {
+      const KY = PY + PH + 58;
+      const kg = this.add.graphics();
+      kg.fillStyle(0x2a1a0c, 0.82).fillRoundedRect(PX, KY, PW, stars > 0 ? 62 : 128, 10);
+      kg.lineStyle(1.5, dz.must ? 0xff8a5a : 0x8a6a3a, 0.95).strokeRoundedRect(PX, KY, PW, stars > 0 ? 62 : 128, 10);
+      c.add(kg);
+      const keyText = dz.keys.length ? `かぎ：${dz.keys.map((k) => STORY_KEYS[k].name).join('・')}${dz.must ? '（必須）' : ''}` : 'かぎ：なし（基本の練習）';
+      const kt = textJP(this, PX + 14, KY + 16, keyText, 16, dz.must ? 0xffb07a : COLORS.yellow).setOrigin(0, 0.5);
+      if (kt.width > PW - 28) kt.setScale((PW - 28) / kt.width);
+      c.add(kt);
+      const fits = [...new Set(dz.keys.flatMap((k) => STORY_KEYS[k].heroes))].filter((id) => save.units.some((u) => u.tank === id)).slice(0, 4);
+      const fitText = fits.length ? `向いている仲間：${fits.map((id) => TANKS[id].name).join('・')}` : '';
+      // 2回目からは「会話を見る」のボタンがあるので短く（向いている仲間だけ）
+      const body = stars > 0 ? fitText || dz.hint : [dz.hint, fitText].filter(Boolean).join('\n');
+      c.add(textJP(this, PX + 14, KY + 30, body, 13, COLORS.text, { wordWrap: { width: PW - 28 } }).setOrigin(0, 0));
+    }
     // ★の条件：一つずつ台に載せる（取った★は金色）
     c.add(inkTitle(sectionTitle(this, x + 520, y + 76, `★の条件（${stars} / 3）`, 440, INK)));
     const conds = ['勝利する', '仲間が誰も倒れずに勝つ', `${goal}ターン以内に勝つ`];
@@ -551,9 +567,8 @@ export class StoryScene extends Phaser.Scene {
           formation: s.boss && TANKS[s.enemies[0].id]?.boss ? 'boss' : '3',
           enemyCount: s.enemies.length,
           stageId: s.stageId,
-          // 群れ（DECISIONS 339）：雑魚の波のあと、最後の波に元の敵
-          enemies: storySwarmEnemies(s.id, s.enemies),
-          swarm: isSwarmStage(s.id),
+          // ステージの作り（DECISIONS 426）：敵の並び・足す地形・風（ボス戦は巣で戦う）
+          ...storyLaunch(s),
           story: { stageId: s.id },
           rivals: undefined,
         },
@@ -564,4 +579,12 @@ export class StoryScene extends Phaser.Scene {
     if (storyStars(save, s.id) === 0) playDialogue(this, s.before, toSelect);
     else toSelect();
   }
+}
+
+/** ストーリーのステージの敵・地形・風（DECISIONS 426） */
+function storyLaunch(s: StoryStage) {
+  const bossStage = !!(s.boss && TANKS[s.enemies[0].id]?.boss);
+  const sb = storyBattle(s.id, bossStage ? 'lair' : s.stageId, s.enemies);
+  if (!sb) return { enemies: s.enemies.map((e) => ({ tankId: e.id, level: e.level, stars: e.stars })) };
+  return { enemies: sb.foes, field: sb.field, ...(sb.wind !== undefined ? { wind: sb.wind } : {}) };
 }
