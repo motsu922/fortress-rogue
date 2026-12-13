@@ -57,42 +57,54 @@ export function pull(save: SaveData, banner: BannerId, count: 1 | 10, rng: Rng):
   save.gems -= cost;
   settlePaidGems(save);
   noteDaily(save, 'pull', count);
-  const pool = poolOf(banner);
   const results: PullResult[] = [];
   for (let i = 0; i < count; i++) {
     const pityHit = save.pity[banner] + 1 >= GACHA.pity;
     const guaranteeSR = count === 10 && GACHA.tenGuaranteeSR && i === count - 1 && !results.some((r) => r.rarity !== 'R');
-    let rarity: Rarity = pityHit ? 'SSR' : rollRarity(rng, guaranteeSR);
-    // 装備：種類はどれでも同じ確率。レアリティはその個体の強さ（追加効果の数と数値）で表す
-    const candidates = banner === 'pilot' ? pool : pool.filter((p) => p.rarity === rarity);
-    if (candidates.length === 0) rarity = 'R';
-    // 目玉：SSR のときは半分の確率で目玉の3体から
-    // 自分で選んだピックアップ：同じレアリティなら半分の確率でそのキャラ（DECISIONS 329）。外れたら今までどおり（SSR は目玉の抽選へ）
-    const pick = banner === 'tank' ? candidates.find((p) => p.id === save.pickup) : undefined;
-    const featured = banner === 'tank' && rarity === 'SSR' ? candidates.filter((p) => FEATURED.includes(p.id as TankId)) : [];
-    const item = pick && rng.next() < GACHA.pickupShare ? pick : featured.length && rng.next() < GACHA.featuredShare ? rng.pick(featured) : rng.pick(candidates.length ? candidates : pool.filter((p) => p.rarity === 'R'));
-    save.pity[banner] = rarity === 'SSR' ? 0 : save.pity[banner] + 1;
-    save.totalPulls++;
-    // 英雄：同じキャラも別の個体として増える（星1・Lv1）。覚醒は融合で
-    if (banner === 'tank') {
-      const prev = save.tanks[item.id as TankId] ?? 0;
-      // 赤★6まで育て切ったキャラは、手持ちに増やさずにオーブの欠片へ（DECISIONS 419）
-      const shards = overflowShards(save, item.id as TankId);
-      if (shards > 0) {
-        addShards(save, shards);
-        results.push({ banner, id: item.id, rarity: item.rarity, isNew: false, limitBreak: null, refund: 0, pity: pityHit, owned: prev, orbShards: shards });
-        continue;
-      }
-      addUnit(save, item.id as TankId);
-      results.push({ banner, id: item.id, rarity: item.rarity, isNew: prev === 0, limitBreak: null, refund: 0, pity: pityHit, owned: prev + 1 });
-      continue;
-    }
-    // 装備品：1つずつ数値と追加効果が違う個体として増える（同じ物でも厳選できる）
-    const prev = save.pilots[item.id as PilotId] ?? 0;
-    const gear = addGear(save, item.id as PilotId, rng, rarity);
-    results.push({ banner, id: item.id, rarity, isNew: prev === 0, limitBreak: null, refund: 0, pity: pityHit, owned: prev + 1, gear });
+    const rarity: Rarity = pityHit ? 'SSR' : rollRarity(rng, guaranteeSR);
+    results.push(rollOne(save, banner, rarity, pityHit, rng));
   }
   return results;
+}
+
+/** 1回分を引く（レアリティは決めてから渡す。DECISIONS 421 で券からも使うため分けた） */
+function rollOne(save: SaveData, banner: BannerId, rarityIn: Rarity, pityHit: boolean, rng: Rng, countPity = true): PullResult {
+  let rarity = rarityIn;
+  const pool = poolOf(banner);
+  // 装備：種類はどれでも同じ確率。レアリティはその個体の強さ（追加効果の数と数値）で表す
+  const candidates = banner === 'pilot' ? pool : pool.filter((p) => p.rarity === rarity);
+  if (candidates.length === 0) rarity = 'R';
+  // 目玉：SSR のときは半分の確率で目玉の3体から
+  // 自分で選んだピックアップ：同じレアリティなら半分の確率でそのキャラ（DECISIONS 329）。外れたら今までどおり（SSR は目玉の抽選へ）
+  const pick = banner === 'tank' ? candidates.find((p) => p.id === save.pickup) : undefined;
+  const featured = banner === 'tank' && rarity === 'SSR' ? candidates.filter((p) => FEATURED.includes(p.id as TankId)) : [];
+  const item = pick && rng.next() < GACHA.pickupShare ? pick : featured.length && rng.next() < GACHA.featuredShare ? rng.pick(featured) : rng.pick(candidates.length ? candidates : pool.filter((p) => p.rarity === 'R'));
+  if (countPity) save.pity[banner] = rarity === 'SSR' ? 0 : save.pity[banner] + 1;
+  save.totalPulls++;
+  // 英雄：同じキャラも別の個体として増える（星1・Lv1）。覚醒は融合で
+  if (banner === 'tank') {
+    const prev = save.tanks[item.id as TankId] ?? 0;
+    // 赤★6まで育て切ったキャラは、手持ちに増やさずにオーブの欠片へ（DECISIONS 419）
+    const shards = overflowShards(save, item.id as TankId);
+    if (shards > 0) {
+      addShards(save, shards);
+      return { banner, id: item.id, rarity: item.rarity, isNew: false, limitBreak: null, refund: 0, pity: pityHit, owned: prev, orbShards: shards };
+    }
+    addUnit(save, item.id as TankId);
+    return { banner, id: item.id, rarity: item.rarity, isNew: prev === 0, limitBreak: null, refund: 0, pity: pityHit, owned: prev + 1 };
+  }
+  // 装備品：1つずつ数値と追加効果が違う個体として増える（同じ物でも厳選できる）
+  const prev = save.pilots[item.id as PilotId] ?? 0;
+  const gear = addGear(save, item.id as PilotId, rng, rarity);
+  return { banner, id: item.id, rarity, isNew: prev === 0, limitBreak: null, refund: 0, pity: pityHit, owned: prev + 1, gear };
+}
+
+/** SSR確定召喚券で1回引く（英雄。ダイヤも天井の数も使わない。ピックアップ・目玉は効く）。券が無ければ null */
+export function pullWithTicket(save: SaveData, rng: Rng): PullResult | null {
+  if ((save.ssrTickets ?? 0) <= 0) return null;
+  save.ssrTickets = (save.ssrTickets ?? 0) - 1;
+  if (save.ssrTickets <= 0) delete save.ssrTickets;
+  return rollOne(save, 'tank', 'SSR', false, rng, false);
 }
 
 /** ピックアップを選ぶ（null で外す）。手に入る英雄だけ（DECISIONS 329） */

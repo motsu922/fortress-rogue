@@ -32,6 +32,28 @@ export const GEM_PRODUCTS: readonly GemProduct[] = [
   { id: 'gems_1400', name: 'ダイヤの宝箱', gems: 13300, bonus: 1700, yen: 1600 },
   { id: 'gems_3800', name: 'ダイヤの山', gems: 33300, bonus: 6700, yen: 4000 },
 ];
+/**
+ * スターターパック（DECISIONS 421）：¥100・1つのセーブで1回だけ（買ったらショップから消える）。
+ * ストアでは消耗型。買ったかどうかはゲーム側（ShopState.starter）で覚える。ダイヤはすべて有償として数える
+ */
+export const STARTER_PACK = {
+  id: 'starter_pack',
+  name: 'スターターパック',
+  yen: 100,
+  gems: 3000,
+  /** SSR確定召喚券 */
+  ssrTickets: 1,
+  items: { book_l: 3, book_m: 6, stone: 20, coins: 5000 } as ShopBag,
+} as const;
+/** ストアで売る商品の ID（ダイヤ4つとスターターパック） */
+export const STORE_PRODUCT_IDS: readonly string[] = [...GEM_PRODUCTS.map((p) => p.id), STARTER_PACK.id];
+/** 表示用の名前と値段（円） */
+export function storeItem(id: string): { name: string; yen: number } | null {
+  if (id === STARTER_PACK.id) return { name: STARTER_PACK.name, yen: STARTER_PACK.yen };
+  const p = GEM_PRODUCTS.find((q) => q.id === id);
+  return p ? { name: p.name, yen: p.yen } : null;
+}
+
 /** それぞれの商品をはじめて買うと、ダイヤが2倍 */
 export const FIRST_BUY_MULT = 2;
 
