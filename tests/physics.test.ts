@@ -154,3 +154,23 @@ describe('tank body', () => {
     }
   });
 });
+
+/** まっすぐ飛ぶ弾は、戦場の端を出た所ですぐ消える（DECISIONS 430） */
+describe('straight shots vanish at the field edge', () => {
+  it('a bullet leaving the right edge is gone right at the edge', () => {
+    const terrain = new Terrain(800, 400);
+    const p = shell(0, 100, 700, 200, WEAPONS.bullet);
+    let col = null;
+    for (let i = 0; i < 200 && !col; i++) col = stepProjectile(p, WEAPONS.bullet, { terrain, tanks: [], wind: 0 }, FIXED_DT);
+    expect(col?.kind).toBe('out');
+    expect(col!.x).toBeLessThan(800 + 30);
+  });
+  it('an arcing shell may still fly past the edge before it is gone', () => {
+    const terrain = new Terrain(800, 400);
+    const p = shell(0, 100, 700, 200);
+    let col = null;
+    for (let i = 0; i < 400 && !col; i++) col = stepProjectile(p, WEAPONS.normal, { terrain, tanks: [], wind: 0 }, FIXED_DT);
+    expect(col?.kind).toBe('out');
+    expect(col!.x).toBeGreaterThan(800 + 30);
+  });
+});

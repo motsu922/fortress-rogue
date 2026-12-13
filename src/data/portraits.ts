@@ -36,3 +36,23 @@ export function portraitUrl(id: TankId): string {
 export function portraitKey(id: TankId): string {
   return `portrait_${id}`;
 }
+
+/**
+ * 会話の場面で立ち絵をそろえる（DECISIONS 430）。台紙の中の絵の大きさ・位置は絵ごとにばらばらなので、
+ * 絵のある範囲（box：台紙のドット）から、拡大率と置く位置を決める。
+ * - 立っている絵は、絵の高さを TALK_FIG_H にそろえる（頭の高さがそろう）。横に広い絵は幅 TALK_FIG_W までに抑える。
+ * - 絵の下（足）は TALK_TOP + 高さ の所。低い絵（しゃがむ・横に広い）でも、せりふの枠の上の端 TALK_FLOOR より上には浮かせない。
+ * - 横は絵の重さの中心を、置く位置（x）に合わせる。右に立つ人は左右反転するので中心も反転。
+ */
+export const TALK_TOP = 130;
+export const TALK_FIG_H = 560;
+export const TALK_FIG_W = 500;
+export const TALK_FLOOR = 540;
+export function talkFit(box: { top: number; bottom: number; left: number; right: number; cx: number }, flip: boolean): { scale: number; originX: number; originY: number; footY: number } {
+  const h = Math.max(1, box.bottom - box.top);
+  const w = Math.max(1, box.right - box.left);
+  const scale = Math.min(TALK_FIG_H / h, TALK_FIG_W / w);
+  const footY = Math.max(TALK_TOP + h * scale, TALK_FLOOR);
+  const ox = box.cx / PORTRAIT_W;
+  return { scale, originX: flip ? 1 - ox : ox, originY: box.bottom / PORTRAIT_H, footY };
+}

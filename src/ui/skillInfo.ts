@@ -98,8 +98,7 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
   }
   if (o.cooldown !== undefined) out.push(`クールタイム ${o.cooldown.toFixed(1)}秒`);
   else if (o.turnCd !== undefined) {
-    // 1手番に移動＋わざ1回（DECISIONS 427）：使うと手番が終わる（構え・隠れ身・影分身は続く）と、クールダウン
-    if (!w.guard) out.push('使うと手番が終わる');
+    // クールダウン（「使うと手番が終わる」の説明は出さない。DECISIONS 430）
     if (o.turnCd > 0) out.push(`クールダウン ${o.turnCd}`);
   }
   return out;

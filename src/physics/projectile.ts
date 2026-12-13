@@ -247,6 +247,9 @@ export function launchVelocity(weapon: WeaponDef, angleDeg: number, power: numbe
   return { vx: Math.cos(a) * speed * facing, vy: -Math.sin(a) * speed };
 }
 
+/** まっすぐ飛ぶ弾が消える高さ：戦場の上の、画面に映る分（BattleScene のカメラの上端 -260 と同じ） */
+const STRAIGHT_TOP_MARGIN = 260;
+
 /** 敵の体の中心（HitboxView の中心） */
 export function nearestFoe(env: PhysicsEnv, team: number | undefined, pick: (t: HitboxView, cx: number, cy: number) => number): { t: HitboxView; cx: number; cy: number } | null {
   let best: { t: HitboxView; cx: number; cy: number } | null = null;
@@ -466,7 +469,9 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
     }
     freeX = sx;
     freeY = sy;
-    if (sy > terrain.height + 40 || sx < -PROJECTILE_SIDE_MARGIN || sx > terrain.width + PROJECTILE_SIDE_MARGIN) {
+    // まっすぐ飛ぶ弾は、戦場の端（左右）や画面の上を出たらすぐ消える（DECISIONS 430）
+    const outStraight = straight && (sx < 0 || sx > terrain.width || sy < -STRAIGHT_TOP_MARGIN);
+    if (outStraight || sy > terrain.height + 40 || sx < -PROJECTILE_SIDE_MARGIN || sx > terrain.width + PROJECTILE_SIDE_MARGIN) {
       p.x = sx;
       p.y = sy;
       return { kind: 'out', x: sx, y: sy };

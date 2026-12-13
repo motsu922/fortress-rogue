@@ -4,12 +4,20 @@ import { TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
 import { COLORS, textJP } from './widgets';
 
-const TOP = new Map<string, number>();
-/** 透明な台紙の中で、絵が始まる高さ（テクスチャのドット）。一度だけ調べる */
-function contentTop(scene: Phaser.Scene, key: string): number {
-  const hit = TOP.get(key);
-  if (hit !== undefined) return hit;
-  let top = 0;
+/** 透明な台紙の中で、絵のある範囲（テクスチャのドット）。cx は絵の重さの中心の横位置 */
+export interface PortraitBox {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+  cx: number;
+}
+const BOX = new Map<string, PortraitBox>();
+/** 絵のある範囲を一度だけ調べる（読めなければ台紙いっぱい） */
+export function portraitBox(scene: Phaser.Scene, key: string): PortraitBox {
+  const hit = BOX.get(key);
+  if (hit) return hit;
+  let box: PortraitBox = { top: 0, bottom: PORTRAIT_H, left: 0, right: PORTRAIT_W, cx: PORTRAIT_W / 2 };
   try {
     const src = scene.textures.get(key).getSourceImage() as HTMLImageElement;
     const cv = document.createElement('canvas');
@@ -19,18 +27,36 @@ function contentTop(scene: Phaser.Scene, key: string): number {
     if (ctx) {
       ctx.drawImage(src, 0, 0);
       const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
-      outer: for (let yy = 0; yy < cv.height; yy++) {
-        for (let xx = 0; xx < cv.width; xx += 2) if (d[(yy * cv.width + xx) * 4 + 3] > 40) {
-          top = yy;
-          break outer;
+      let top = -1;
+      let bottom = 0;
+      let left = cv.width;
+      let right = 0;
+      let sx = 0;
+      let n = 0;
+      for (let yy = 0; yy < cv.height; yy += 2) {
+        for (let xx = 0; xx < cv.width; xx += 2) {
+          if (d[(yy * cv.width + xx) * 4 + 3] <= 40) continue;
+          if (top < 0) top = yy;
+          bottom = yy + 2;
+          if (xx < left) left = xx;
+          if (xx + 2 > right) right = xx + 2;
+          sx += xx;
+          n++;
         }
       }
+      // 台紙の大きさで割った値に直す（台紙が 480×640 でなくても同じ物差し）
+      const kx = PORTRAIT_W / cv.width;
+      const ky = PORTRAIT_H / cv.height;
+      if (n > 0) box = { top: top * ky, bottom: bottom * ky, left: left * kx, right: right * kx, cx: (sx / n) * kx };
     }
   } catch {
-    top = 0;
+    // そのまま台紙いっぱい
   }
-  TOP.set(key, top);
-  return top;
+  BOX.set(key, box);
+  return box;
+}
+function contentTop(scene: Phaser.Scene, key: string): number {
+  return (portraitBox(scene, key).top * scene.textures.get(key).getSourceImage().height) / PORTRAIT_H;
 }
 
 /** 一枚絵を必要になったときに読み込む（起動を重くしない）。読み込めたら cb。失敗したら何もしない */

@@ -5,13 +5,13 @@
  */
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
-import { PORTRAIT_H } from '../data/portraits';
+import { talkFit } from '../data/portraits';
 import type { StoryLine } from '../data/story';
 import { TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
 import { hasPortrait } from '../data/portraits';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
-import { loadPortrait } from './portrait';
+import { loadPortrait, portraitBox } from './portrait';
 import { storyBackdrop } from './storyArt';
 import { COLORS, NeonButton, drawCard, textJP } from './widgets';
 
@@ -71,7 +71,9 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
     if (hasPortrait(who)) {
       loadPortrait(scene, who, (key) => {
         if (!root.active || side[k].who !== who) return;
-        const img = scene.add.image(x, 720, key).setOrigin(0.5, 1).setScale(600 / PORTRAIT_H).setFlipX(k === 'r');
+        // 絵ごとの余白の違いをならして、大きさ・頭の高さ・横の位置をそろえる（DECISIONS 430）
+        const fit = talkFit(portraitBox(scene, key), k === 'r');
+        const img = scene.add.image(x, fit.footY, key).setOrigin(fit.originX, fit.originY).setScale(fit.scale).setFlipX(k === 'r');
         stage.add(img);
         side[k].obj = img;
         img.setAlpha(0);

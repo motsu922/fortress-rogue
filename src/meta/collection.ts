@@ -1,5 +1,7 @@
 import { sanitizeSkills, skillPointsLeft } from './progression';
-import { activeBonuses, enhanceRefund, enhanceSpent, gearSetMods, sumBonuses, gearSlot, rollGear, sanitizeGear, sellPrice } from './gear';
+import { activeBonuses, enhanceRefund, enhanceSpent, gearScore, gearSetMods, sumBonuses, gearSlot, rollGear, sanitizeGear, sellPrice } from './gear';
+import { GEAR_MAIN, isUniqueKey } from '../data/gear';
+import { GEAR_SLOTS } from '../data/pilots';
 import { Rng, hashSeed } from '../core/rng';
 import { MATERIALS } from '../data/materials';
 import type { MaterialId } from '../data/materials';
@@ -74,6 +76,54 @@ export function equipGear(save: SaveData, i: number, part: GearSlot, uid: string
     if (j >= 0 && j !== i) save.team[j] = set(save.team[j], null);
   }
   save.team[i] = set(save.team[i], uid);
+}
+
+/**
+ * 「最強」ボタン（DECISIONS 430）：編成の枠 i に、部位ごとに一番強い装備を選ぶ。
+ * 候補は、ほかの枠が付けていない装備（この枠が今付けている物も含む）。強さは装備の画面の ▲▼ と同じ点数（gearScore）。
+ * 伝説の固有効果は1人1つまでしか効かないので、固有効果の装備は多くても1つにして、合計の点数が一番高い組み合わせにする。
+ */
+export function bestGearPlan(save: SaveData, i: number): Record<GearSlot, string | null> {
+  const free = save.gear.filter((g) => {
+    const j = equippedBy(save, g.uid);
+    return j < 0 || j === i;
+  });
+  const uniq = (g: GearItem) => isUniqueKey(GEAR_MAIN[g.id].key);
+  const top = (part: GearSlot, unique: boolean) =>
+    free.filter((g) => gearSlot(g) === part && uniq(g) === unique).sort((a, b) => gearScore(b) - gearScore(a))[0] ?? null;
+  let best: Record<GearSlot, GearItem | null> | null = null;
+  let bestScore = -Infinity;
+  // 固有効果の装備を「どの部位にも付けない」か「1つの部位だけに付ける」かを全部くらべる
+  for (const uPart of [null, ...GEAR_SLOTS] as (GearSlot | null)[]) {
+    const pick = {} as Record<GearSlot, GearItem | null>;
+    let score = 0;
+    let ok = true;
+    for (const part of GEAR_SLOTS) {
+      const g = part === uPart ? top(part, true) : top(part, false);
+      if (part === uPart && !g) ok = false;
+      pick[part] = g;
+      score += g ? gearScore(g) : 0;
+    }
+    if (ok && score > bestScore) {
+      best = pick;
+      bestScore = score;
+    }
+  }
+  const out = {} as Record<GearSlot, string | null>;
+  for (const part of GEAR_SLOTS) out[part] = best?.[part]?.uid ?? null;
+  return out;
+}
+/** 「最強」を付ける。付けられる物が無い部位は今のまま。変わった部位の数を返す */
+export function equipBest(save: SaveData, i: number): number {
+  const plan = bestGearPlan(save, i);
+  let changed = 0;
+  for (const part of GEAR_SLOTS) {
+    const uid = plan[part];
+    if (!uid || slotEquip(save.team[i], part) === uid) continue;
+    equipGear(save, i, part, uid);
+    changed++;
+  }
+  return changed;
 }
 
 /**

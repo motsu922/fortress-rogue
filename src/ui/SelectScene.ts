@@ -19,7 +19,7 @@ import { DEFAULT_DELAYS } from '../data/delays';
 import { atkValue, skillStats } from './skillInfo';
 import { RED_STAR_SKILL, applyLevel, redStarSkillMult } from '../core/battle';
 import { EVO_MARK, evoName, signatureOf, evolutionPlan, evolutionText, evolvedTiers, evolveWeapon, evolvedWeapons } from '../data/evolutions';
-import { STAR_MAX, TEAM_SIZE, equipGear, equippedBy, gearById, slotEquip, materialCount, inTeam, isAutoUnit, sellGear, setAutoUnit, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
+import { STAR_MAX, TEAM_SIZE, equipBest, equipGear, equippedBy, gearById, slotEquip, materialCount, inTeam, isAutoUnit, sellGear, setAutoUnit, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
 import { baseBonus, uniqueInactive, effectAmount, effectLabel, gearLv, gearPower, gearSlot, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainText, mainValue, optValue, plusLabel, sellPrice } from '../meta/gear';
 import type { GearItem } from '../meta/gear';
 import { GEAR_MAIN } from '../data/gear';
@@ -545,6 +545,7 @@ export class SelectScene extends Phaser.Scene {
 
   private closeModal() {
     (this.children.getByName('gear-enhance-panel') as Phaser.GameObjects.Container | null)?.destroy(true);
+    (this.children.getByName('gear-filter-panel') as Phaser.GameObjects.Container | null)?.destroy(true);
     this.modal?.root.destroy(true);
     this.modal = null;
   }
@@ -1077,6 +1078,9 @@ export class SelectScene extends Phaser.Scene {
   private gearFilter: GearKey | null = null;
 
   /** 装備の選択：部位（武器・防具・装飾品）ごとに持っている装備を並べ、選ぶと右に詳しく。装備・はずす・売る・ロック */
+  /** 「最強」を押したあとに1度だけ出す一言 */
+  private gearBestNote: string | null = null;
+
   private openEquip(part: GearSlot = this.gearPart) {
     if (part !== this.gearPart) {
       this.gearPart = part;
@@ -1124,16 +1128,11 @@ export class SelectScene extends Phaser.Scene {
       label: this.gearFilter ? '絞込中' : '絞込',
       size: 19,
       accent: this.gearFilter ? COLORS.yellow : COLORS.dim,
-      onPress: () => {
-        // すべて → 持っている効果を順に → すべて
-        const i = this.gearFilter ? keys.indexOf(this.gearFilter) : -1;
-        this.gearFilter = i + 1 < keys.length ? keys[i + 1] : null;
-        this.gearPage = 0;
-        this.openEquip();
-      },
+      // 押すと効果の一覧が出て、選んだ効果を持つ装備だけを表示する（DECISIONS 430）
+      onPress: () => this.openGearFilter(keys, (k) => partAll.filter((g) => has(g, k)).length),
     }).setName('gear-filter');
     c.add(fl);
-    if (this.gearFilter) c.add(textJP(this, x + 30, y + 620, `絞り込み：${effectLabel(this.gearFilter)}（ボタンで次の効果・最後で解除）`, 18, COLORS.yellow).setName('gear-filter-label'));
+    if (this.gearFilter) c.add(textJP(this, x + 30, y + 620, `絞り込み：${effectLabel(this.gearFilter)}`, 18, COLORS.yellow).setName('gear-filter-label'));
     const sortBtn = new NeonButton(this, x + 520, y + 92, {
       w: 92,
       h: 46,
@@ -1154,6 +1153,31 @@ export class SelectScene extends Phaser.Scene {
     c.add(new NeonButton(this, x + 590, y + 92, { w: 56, h: 46, label: '◀', size: 20, accent: COLORS.dim, onPress: () => turn(-1) }).setName('gear-prev'));
     c.add(textJP(this, x + 652, y + 92, `${this.gearPage + 1}/${pages}`, 20, COLORS.text).setOrigin(0.5));
     c.add(new NeonButton(this, x + 714, y + 92, { w: 56, h: 46, label: '▶', size: 20, accent: COLORS.dim, onPress: () => turn(1) }).setName('gear-next'));
+    // 「最強」（DECISIONS 430）：だれも付けていない装備から、部位ごとに一番強い物を付ける（この枠が今付けている物より強い時だけ替わる）
+    const best = new NeonButton(this, x + 660, y + 604, {
+      w: 170,
+      h: 56,
+      label: '最強',
+      sub: '未装着から',
+      subSize: 15,
+      size: 22,
+      accent: COLORS.yellow,
+      onPress: () => {
+        const n = equipBest(save, this.slot);
+        this.gearBestNote = n > 0 ? `最強の装備にした（${n}か所）` : 'もう一番強い装備を付けている';
+        if (n > 0) {
+          persist();
+          this.refresh();
+        }
+        this.gearFocus = slotEquip(save.team[this.slot], part) ?? this.gearFocus;
+        this.openEquip();
+      },
+    }).setName('gear-best');
+    c.add(best);
+    if (this.gearBestNote) {
+      c.add(textJP(this, x + 572, y + 588, this.gearBestNote, 18, COLORS.green).setOrigin(1, 0.5).setStroke('#0e0814', 4).setName('gear-best-note'));
+      this.gearBestNote = null;
+    }
     // 一覧（4列×3段）
     const cw = 172;
     const ch = 140;
@@ -1363,6 +1387,46 @@ export class SelectScene extends Phaser.Scene {
    * 装備の強化（DECISIONS 429）：装備の画面の上に重ねる。「+4 → +5」と、効果ごとの「今 → 強化後」を大きく。
    * 素材は「持っている数 / 要る数」。押すたびに +1 して、この画面のまま続けて強化できる。
    */
+  /** 装備の絞り込み（DECISIONS 430）：この部位の装備にある効果を並べ、押した効果を持つ装備だけを一覧に出す */
+  private openGearFilter(keys: GearKey[], count: (k: GearKey) => number) {
+    (this.children.getByName('gear-filter-panel') as Phaser.GameObjects.Container | null)?.destroy(true);
+    const root = this.add.container(0, 0).setDepth(500).setName('gear-filter-panel');
+    const dim = this.add.graphics();
+    dim.fillStyle(0x07040c, 0.72).fillRect(-640, -360, 2560, 1440);
+    root.add([dim, this.add.zone(640, 360, 2560, 1440).setInteractive()]);
+    const COLS = keys.length > 24 ? 5 : 4;
+    const BW = COLS === 5 ? 230 : 270;
+    const BH = 46;
+    const rows = Math.max(1, Math.ceil(keys.length / COLS));
+    const PW = COLS * (BW + 10) + 50;
+    const PH = Math.min(680, 150 + rows * (BH + 8) + 70);
+    const px = 640 - PW / 2;
+    const py = 360 - PH / 2;
+    const g = this.add.graphics();
+    drawFrame(g, px, py, PW, PH, 0.98, 0x241c34);
+    root.add(g);
+    root.add(textJP(this, px + 30, py + 24, '効果で絞り込む', 26, COLORS.yellow));
+    root.add(textJP(this, px + 30, py + 62, '押した効果（主効果・オプション）を持つ装備だけを表示する', 18, COLORS.dim));
+    const close = () => root.destroy(true);
+    const pick = (k: GearKey | null) => {
+      audio.select();
+      this.gearFilter = k;
+      this.gearPage = 0;
+      close();
+      this.openEquip();
+    };
+    keys.forEach((k, i) => {
+      const bx = px + 25 + BW / 2 + (i % COLS) * (BW + 10);
+      const by = py + 120 + BH / 2 + Math.floor(i / COLS) * (BH + 8);
+      const on = this.gearFilter === k;
+      const b = new NeonButton(this, bx, by, { w: BW, h: BH, label: `${effectLabel(k)} ${count(k)}`, size: 18, accent: on ? COLORS.yellow : COLORS.cyan, onPress: () => pick(k) });
+      if (b.label.width > BW - 16) b.label.setScale((BW - 16) / b.label.width);
+      root.add(b.setName(`gear-filter-${k}`));
+    });
+    root.add(new NeonButton(this, 640 - 140, py + PH - 40, { w: 240, h: 52, label: 'すべて表示', size: 21, accent: this.gearFilter ? COLORS.green : COLORS.dim, onPress: () => pick(null) }).setName('gear-filter-all'));
+    root.add(new NeonButton(this, 640 + 140, py + PH - 40, { w: 240, h: 52, label: '閉じる', size: 21, accent: COLORS.magenta, onPress: close }).setName('gear-filter-close'));
+  }
+
   private openGearEnhance(gearUid: string) {
     const f = save.gear.find((g) => g.uid === gearUid);
     if (!f) return;
