@@ -29,14 +29,9 @@ class AudioEngine {
     if (!this.ctx) {
       const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AC) return;
-      // 音の切れ・プチプチ対策（DECISIONS 447）：
-      // - latencyHint 'playback'：音を作る区切りを大きめにして、画面録画や重い計算の最中でも音が途切れにくくする（効果音が数十ミリ秒遅れるだけ）
-      // - 出口にリミッター：効果音がたくさん重なっても音が割れない（割れた音は録画でひどいノイズになる）
-      try {
-        this.ctx = new AC({ latencyHint: 'playback' });
-      } catch {
-        this.ctx = new AC();
-      }
+      // 出口にリミッター：効果音がたくさん重なっても音が割れない（DECISIONS 447）。
+      // 音を作る区切りを大きめにする（latencyHint 'playback'）のは、画面録画の音が 1/50 秒ごとに半分途切れたのでやめた（DECISIONS 448）
+      this.ctx = new AC();
       this.master = this.ctx.createGain();
       this.master.gain.value = 0.8;
       const limiter = this.ctx.createDynamicsCompressor();
