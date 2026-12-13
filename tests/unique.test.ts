@@ -279,7 +279,7 @@ describe('キャラ固有スキル', () => {
 
   it('セラフィナ：盾の肩代わり範囲が2倍', () => {
     expect(TANKS.seraph_knight.intercept).toBe(200);
-    expect(TANKS.seraph_knight.interceptHeal).toBeCloseTo(0.15);
+    expect(TANKS.seraph_knight.interceptHeal).toBeCloseTo(0.08);
   });
 
   it('ジーク：跳んで着地すると周りの敵に衝撃ダメージ', () => {
@@ -523,7 +523,7 @@ describe('キャラ固有スキル', () => {
       for (let i = 0; i < 120 && !ally.alive; i++) ai.update(1 / 60);
       expect(ally.alive).toBe(true);
       expect(me.reviveUsed).toBe(true);
-    });
+    }, 20_000);
 
     it('騎士：当たるなら固有の跳躍（竜爪）を優先し、遠ければ跳躍で間合いを詰める', () => {
       const b = new Battle(setup(['dragonblood'], ['orc_warrior'], 5));

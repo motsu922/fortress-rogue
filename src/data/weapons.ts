@@ -1027,7 +1027,7 @@ const MECHANICS: Record<MechanicId, WeaponDef> = {
     id: 'life_drain', name: '吸命の光', short: 'DRAIN',
     description: '黄昏の光で敵の命を吸う。与えたダメージの4割だけ自分のHPが回復する。',
     delayKey: 'pierceShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.8,
-    warhead: { damage: 190, blastRadius: 30, craterRadius: 10, craterShape: 'circle', rockPower: 0.3, drain: 0.4 },
+    warhead: { damage: 230, blastRadius: 30, craterRadius: 10, craterShape: 'circle', rockPower: 0.3, drain: 0.4 },
     fx: { color: 0xd080ff, trailColor: 0x8040c0, explosionScale: 0.9, shake: 4 },
   },
 };

@@ -129,12 +129,14 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
           const r = simulateLeap(b.terrain, me, lw, angle, power, facing);
           if (r.fell) continue;
           const hitFoes = foes.filter((o) => chargeHits(b, me, r.path, o));
-          const hits = hitFoes.length;
+          // 使い魔・召喚した兵も斬れるキャラ（DECISIONS 431）は、それも当たりに数える
+          const hitTur = def.summonBreaker && lw.leap?.once ? b.turrets.filter((q) => q.team !== me.team && r.path.some((pt) => Math.abs(q.x - pt.x) <= def.hitbox.w / 2 + 10 && pt.y >= q.y - 24 && pt.y - def.hitbox.h <= q.y)).length : 0;
+          const hits = hitFoes.length + hitTur;
           if (hits === 0) continue;
           // 猫の着地（ミャオ）：跳んだ所より低い敵ほど強く当たる
           const cl = lw.leap?.once ? def.catLanding : undefined;
           const dropGain = (o: TankState) => (cl ? (cl.max - 1) * Math.min(1, Math.max(0, o.y - me.y) / cl.fullDrop) : 0);
-          const score = hitFoes.reduce((a, o) => a + 100 * (1 + dropGain(o)), 0) - power * 0.2;
+          const score = hitFoes.reduce((a, o) => a + 100 * (1 + dropGain(o)), 0) + hitTur * 90 - power * 0.2;
           if (!best || score > best.score) best = { angle, power, score, facing };
         }
       }

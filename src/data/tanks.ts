@@ -131,6 +131,26 @@ export interface TankDef {
   markUses?: number;
   /** フックで着いた直後の刺突の倍率 */
   hookStrike?: number;
+  /** 強キャラ対策（DECISIONS 431）：跳び掛かりが空を飛ぶ・宙にいる敵に倍率。当たった敵は肩代わり・羽ばたきができない（自分の手番1回） */
+  antiAir?: number;
+  /** DECISIONS 431：跳び掛かりが敵の使い魔・召喚した兵にも当たり、倍率 */
+  summonBreaker?: number;
+  /** DECISIONS 431：回復した味方は、頭への一撃必殺を受けず、獲物の印・弱点の印が消える（その味方の手番1回まで） */
+  headWard?: number;
+  /** DECISIONS 431：吸命が当たった敵は、その敵の手番 N 回のあいだ回復を受けない */
+  healCurse?: number;
+  /** DECISIONS 431：いるだけで、敵の使い魔・召喚した兵の攻撃を減らす割合 */
+  antiSummonAura?: number;
+  /** DECISIONS 431：いるだけで、敵は羽ばたき・肩代わりができない */
+  groundAura?: number;
+  /** DECISIONS 431：いるだけで、味方は頭への一撃必殺を受けない */
+  headWardAura?: number;
+  /** DECISIONS 431：いるだけで、敵の回復が半分 */
+  healCutAura?: number;
+  /** DECISIONS 431：空から降りてきた敵が近く（140）に着地すると斬り返す倍率（跳び掛かり 240 が基準） */
+  airAmbush?: number;
+  /** DECISIONS 431：いるだけで、敵の回復量のこの割合がダメージになる */
+  healInvertAura?: number;
   /** 猫の着地（ミャオ）：跳んだ所より低い敵に跳び掛かると、落ちた高さで威力が上がる。fullDrop の高さで max 倍 */
   catLanding?: { fullDrop: number; max: number };
   /** 獲物の印（ノクト）：当てた敵を獲物にし、基本の矢は獲物へ地形を抜けて曲がって届く（威力 ×mult・頭の一撃必殺なし） */
@@ -824,7 +844,9 @@ const HEROES: TankDef[] = [
     nameEn: 'REN',
     role: '闇討ち',
     description: '影に紛れる盗賊。打たれ弱いが身軽で、跳ぶのに移動力を使わず、跳び掛かりが当たると移動力が戻るので「跳び掛かって離れる」が得意。スロウの罠で敵の動きを遅くし、隠れ身で身を隠す。背中から跳び掛かると2倍。',
-    maxHp: 820,
+    maxHp: 980,
+    summonBreaker: 3,
+    antiSummonAura: 0.5,
     firepower: 1.1,
     defense: 25,
     armor: 1, // 防御力から計算し直す（TANKS の最後）
@@ -835,7 +857,7 @@ const HEROES: TankDef[] = [
     delayMult: 0.9,
     initiative: 0,
     weapons: ['stab', 'snare', 'ambush'],
-    trait: { name: '影走り', text: '跳び掛かりは背中から当てると2倍・跳ぶのに移動力を使わない・フックの消費が半分・跳び掛かりが当たると移動力が40戻り、跳び掛かって離れる' },
+    trait: { name: '影走り', text: '跳び掛かりは背中から当てると2倍・跳ぶのに移動力を使わない・フックの消費が半分・跳び掛かりが当たると移動力が40戻り、跳び掛かって離れる・跳び掛かりで敵の使い魔・召喚した兵も斬れる（3倍）・いるだけで敵の使い魔・召喚した兵の攻撃が半分' },
     stabEffect: { kind: 'backstab', mult: 2 },
     freeJump: true,
     hookCostMult: 0.5,
@@ -864,6 +886,8 @@ const HEROES: TankDef[] = [
     role: '回復・範囲攻撃',
     description: '祈りを捧げる聖職者。仲間を癒し、聖なる光で広い範囲を焼く。',
     maxHp: 950,
+    headWard: 1,
+    headWardAura: 1,
     firepower: 0.9, // 1 → 0.9（DECISIONS 418）
     defense: 40,
     armor: 1, // 防御力から計算し直す（TANKS の最後）
@@ -874,7 +898,7 @@ const HEROES: TankDef[] = [
     delayMult: 0.9,
     initiative: 15,
     weapons: ['normal', 'repair', 'holy'],
-    trait: { name: '癒し手', text: '癒しの光で仲間を回復・聖光は広い範囲を焼く・自分は自然回復しない' },
+    trait: { name: '癒し手', text: '癒しの光で仲間を回復・聖光は広い範囲を焼く・自分は自然回復しない・いるだけで仲間は頭への一撃必殺を受けない・回復した仲間の獲物の印・弱点の印を消す' },
     jumpMult: 1.1,
     barrelStyle: 'holy',
     palette: { dark: '#8a7a5a', mid: '#e0d8c8', light: '#fff8ea', hi: '#ffffff', accent: '#f0c040', neon: 0xffe080 },
@@ -924,8 +948,11 @@ const HEROES: TankDef[] = [
  * ガチャ限定キャラ（召喚でだけ手に入る）。性能は下敷きの職業を少しだけ強めたもの（腕前で覆せる範囲）。
  * chassis は下敷きの職業（コード描画の絵・手持ち武器の形に使う）。絵は public/sprites の一覧シート（gacha_sheet.png）から。
  */
+const COUNTER_KEYS = ['antiAir', 'summonBreaker', 'headWard', 'healCurse', 'antiSummonAura', 'groundAura', 'headWardAura', 'healCutAura', 'airAmbush', 'healInvertAura'] as const;
 function limited(baseId: TankId, d: Partial<TankDef> & Pick<TankDef, 'id' | 'name' | 'nameEn' | 'rarity' | 'description' | 'weapons'>): TankDef {
-  const b = HEROES.find((h) => h.id === baseId)!;
+  const b = { ...HEROES.find((h) => h.id === baseId)! };
+  // 強キャラ対策の力（DECISIONS 431）はそのキャラだけのもの：元にしたキャラから引き継がない
+  for (const k of COUNTER_KEYS) delete b[k];
   return { ...b, ...d, chassis: b.chassis, base: baseId, limited: true, ratings: { ...b.ratings, ...d.ratings } };
 }
 /** ガチャのハズレ枠：限定キャラと同じ作り方だが、限定ではない */
@@ -952,7 +979,7 @@ const LIMITED: TankDef[] = [
     soulReap: { turns: 2, hpRate: 0.3, life: 2, max: 2 } }),
   limited('guardian', { id: 'seraph_knight', rarity: 'SSR', name: 'セラフィナ', epithet: '天翼の聖騎士', nameEn: 'SERAPHINA', role: '近接・守護',
     description: '天から降りた守り手。ただ一人、空を飛べる。羽ばたいて高所へ舞い上がり、そこから仲間の盾になる。崖から落ちても翼で舞い戻る。',
-    maxHp: 1890, firepower: 1.45, delayMult: 1.0, weapons: ['seraph_leap', 'wing_rescue', 'sanctuary'], jumpMult: 1.2, intercept: 200, interceptHeal: 0.15,
+    maxHp: 1500, firepower: 1.2, delayMult: 1.0, weapons: ['seraph_leap', 'wing_rescue', 'sanctuary'], jumpMult: 1.2, intercept: 200, interceptHeal: 0.08,
     flight: { glide: 70, flaps: 2 },
     trait: { name: '飛翔', text: '空中でもあと2回跳べる（羽ばたき）・空中はゆっくり降り、歩く入力で空を進める・場外へ落ちても最後に立っていた所へ舞い戻る・肩代わりの範囲が2倍' },
     weaponNames: { wing_rescue: '天翼の救援', seraph_leap: '天翔の加護', sanctuary: '天翼の聖域' } }),
@@ -1011,8 +1038,8 @@ const LIMITED: TankDef[] = [
   // ── 盗賊 ──
   limited('phantom', { id: 'cat_blades', rarity: 'SR', name: 'ミャオ', epithet: '猫耳の双剣士', nameEn: 'MYAO', role: '近接・奇襲',
     description: '気まぐれな猫族の双剣使い。猫の爪で引っかかれた敵は、しばらく動きが鈍る。',
-    maxHp: 950, weapons: ['stab', 'swap_blade', 'ambush'], stabEffect: { kind: 'slow', amount: 90 }, signature: 'swap_blade', catLanding: { fullDrop: 200, max: 2 },
-    trait: { name: '猫の着地', text: '高い所から跳び掛かるほど強い（跳んだ所から200下で最大×2）・当たった敵にスロウ・跳ぶのに移動力不要・当てると移動力が戻る' },
+    maxHp: 1140, antiAir: 3, groundAura: 1, airAmbush: 3, weapons: ['stab', 'swap_blade', 'ambush'], stabEffect: { kind: 'slow', amount: 90 }, signature: 'swap_blade', catLanding: { fullDrop: 200, max: 2 },
+    trait: { name: '猫の着地', text: '高い所から跳び掛かるほど強い（跳んだ所から200下で最大×2）・当たった敵にスロウ・跳ぶのに移動力不要・当てると移動力が戻る・空を飛ぶ・宙にいる敵への跳び掛かりは3倍・いるだけで敵は羽ばたき・肩代わりができない・空から近くに降りてきた敵を斬り返す' },
     weaponNames: { stab: '猫跳び', swap_blade: '猫だまし', ambush: '猫隠れ' } }),
   limited('phantom', { id: 'shadow_assassin', rarity: 'SSR', name: 'シェイド', epithet: '影走りの暗殺者', nameEn: 'SHADE', role: '近接・暗殺',
     description: '名も顔も捨てた暗殺者。毒を塗った刃で刺し、影に分身を残して攻撃をかわし、弱った敵を背後から一撃で仕留める。',
@@ -1032,8 +1059,8 @@ const LIMITED: TankDef[] = [
     weaponNames: { normal: '桜弾', sakura_field: '桜の結界', purge_return: '祓い返し' } }),
   limited('medic', { id: 'twilight_priest', rarity: 'SR', name: 'エルド', epithet: '黄昏の司祭', nameEn: 'ELD', role: '回復・鼓舞',
     description: '老いた司祭。傷の深い者ほど手厚く癒やす。',
-    maxHp: 1045, weapons: ['life_drain', 'repair', 'rally'], lowHpHealMult: 1.15, delayMult: 1.0, buffTweak: { attack: 1.2, haste: 20 },
-    trait: { name: '黄昏の祈り', text: 'HPが半分以下の仲間を回復すると、回復量が1.15倍・祈りの鐘は攻撃 1.2倍・手番を早める量は控えめ' },
+    maxHp: 1045, healCurse: 2, healCutAura: 1, healInvertAura: 0.5, weapons: ['life_drain', 'repair', 'rally'], lowHpHealMult: 1.15, delayMult: 1.0, buffTweak: { attack: 1.2, haste: 20 },
+    trait: { name: '黄昏の祈り', text: 'HPが半分以下の仲間を回復すると、回復量が1.15倍・祈りの鐘は攻撃 1.2倍・手番を早める量は控えめ・吸命が当たった敵は手番2回のあいだ回復を受けない・いるだけで敵の回復は半分になり、その回復量の半分がダメージになる' },
     weaponNames: { life_drain: '黄昏の吸命', repair: '黄昏の癒し', rally: '祈りの鐘' } }),
   limited('medic', { id: 'flower_fairy', rarity: 'SSR', name: 'フローラ', epithet: '花舞の妖精姫', nameEn: 'FLORA', role: '眠り・開花',
     description: '花畑の妖精の姫。眠りの花粉でいたずらをし、仲間がつけた毒や凍えを花に変えて咲かせる。',

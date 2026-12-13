@@ -227,6 +227,12 @@ export interface TankState extends TankBody {
   hidden?: number;
   /** ターン制：この手番で闇討ちを使った */
   hiddenUsed?: boolean;
+  /** DECISIONS 431：羽を斬られた（肩代わり・羽ばたき不可） */
+  wingCut?: number;
+  /** DECISIONS 431：回復を受けない */
+  healBlock?: number;
+  /** DECISIONS 431：頭の守り（一撃必殺を受けない） */
+  headWard?: number;
   /** この手番にもう刺突を使った（刺突は1手番に1回。DECISIONS 285） */
   stabUsed?: boolean;
   /** 跳び掛かりを始めた高さ（猫の着地） */
