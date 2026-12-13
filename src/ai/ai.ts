@@ -170,6 +170,15 @@ export const AI_TUNING = { linkBonus: 35, monsterLinkMult: 1, noBehind: false };
  * - maxSpots：歩く先の候補の数の上限（近い候補はまとめる）
  * - refineTop：粗く調べたとき、細かく調べ直す上位の候補の数
  */
+/**
+ * コンピューターが選ばない撃ち方（DECISIONS 451）：真上に近い向き（80度より上）と、70度より上を強さ85より強く撃つこと。
+ * 真上へ全力で撃ち上げて追尾・風任せで落とす手は、見ていて不自然。壁越しの山なり（80度まで・強さ控えめ）は残す
+ */
+export const AI_LOB_LIMIT = { maxAngle: 80, steepAngle: 70, steepMaxPower: 85 };
+export function aiShotOk(angle: number, power: number, weaponId?: WeaponId): boolean {
+  if (weaponId && WEAPONS[weaponId].carry) return true; // 仲間投げは高く放り上げる投げ方も使う
+  return angle <= AI_LOB_LIMIT.maxAngle && !(angle > AI_LOB_LIMIT.steepAngle && power > AI_LOB_LIMIT.steepMaxPower);
+}
 export const AI_SPEED = { step: 6, moveStep: 9, maxSpots: 5, refineTop: 3 };
 const AI_SPEED_NORMAL = { ...AI_SPEED };
 /** 省電力「強」（DECISIONS 445）：弾の角度・強さの刻みを粗くして、考える計算をおよそ3分の1減らす（歩く先の候補を減らす案は軽くならなかった） */
@@ -566,6 +575,7 @@ function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile,
     for (const fc of facings)
     for (let angle = angleFrom + angleJitter; angle <= 88; angle += aStep) {
       for (let power = pFrom; power <= 100; power += pStep) {
+        if (!aiShotOk(angle, power, weaponId)) continue;
         const tr = simulateShot(env, makeProjectile(battle, me, weaponId, angle, power, fc, ws));
         const ev = evaluateImpacts(battle, me, tanks, tr.impacts, weaponId);
         ev.score += linkBonus(new Set(tr.links.map((l) => l.tankId)).size, ev, !!battle.defOf(shooter).monster);
@@ -794,6 +804,7 @@ function* refineGen(battle: Battle, shooter: TankState, c: ShotCandidate, step: 
     for (let dp = straight ? 0 : -step; dp <= (straight ? 0 : step); dp += step / 3) {
       const angle = Math.max(-45, Math.min(90, c.angle + da));
       const power = Math.max(5, Math.min(100, c.power + dp));
+      if (!aiShotOk(angle, power, c.weaponId)) continue;
       const tr = simulateShot(env, makeProjectile(battle, shooter, c.weaponId, angle, power, c.facing, battle.defOf(shooter).windScale ?? 1));
       const ev = evaluateImpacts(battle, shooter, tanks, tr.impacts, c.weaponId);
       ev.score += linkBonus(new Set(tr.links.map((l) => l.tankId)).size, ev, !!battle.defOf(shooter).monster);
@@ -990,7 +1001,7 @@ export class ShotSearch {
       const pFrom = isStraightShot(battle.weaponFor(shooter, weaponId)) ? 100 : 25; // 真っ直ぐな弾は強さで弾道が変わらない（DECISIONS 322）
       for (const fc of facings)
         for (let angle = (below ? -40 : (WEAPONS[weaponId].gravityScale ?? 1) < 0.5 ? -10 : 8) + jitter; angle <= 88; angle += aStep)
-          for (let power = pFrom; power <= 100; power += pStep) this.queue.push({ weaponId, facing: fc, angle, power });
+          for (let power = pFrom; power <= 100; power += pStep) if (aiShotOk(angle, power, weaponId)) this.queue.push({ weaponId, facing: fc, angle, power });
     }
   }
 

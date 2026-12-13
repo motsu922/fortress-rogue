@@ -101,6 +101,10 @@ export interface Projectile {
   /** 連鎖：通り抜けた味方（同じ味方は1回だけ）と、乗った効果 */
   links?: number[];
   linkDefs?: LinkDef[];
+  /** 追尾で曲がった角度の合計（ラジアン。DECISIONS 450） */
+  homed?: number;
+  /** 使い魔の弾（DECISIONS 449）：置いた本人もほかの味方と同じくすり抜ける（本人の連鎖は撃った時から乗っている） */
+  familiar?: boolean;
   /** このステップで起きた連鎖（advanceProjectiles が取り出して空にする） */
   linkHits?: { x: number; y: number; tankId: number }[];
   /** 連鎖で変わった弾：当たり判定の太さの上乗せ・追尾・敵を貫ける数・散弾に分かれる数（advanceProjectiles が分ける） */
@@ -271,7 +275,15 @@ export function nearestFoe(env: PhysicsEnv, team: number | undefined, pick: (t: 
  * ホーミング：敵の体の中心まで range 以内なら、速さを保ったまま向きを敵へ寄せる（1ステップ最大 turnDeg×dt 度）。
  * 敵が進行方向の前（90°以内）にいる時だけ曲がる（通り過ぎた敵の周りを回らない）。
  */
+/**
+ * 追尾の効き方（DECISIONS 450）：弾道に沿って少し寄るだけにする。
+ * 曲がる速さは turnDeg の turnScale 倍、進む向きから coneDeg 度以内の敵にだけ曲がり、1発で曲がるのは合計 maxTotalDeg 度まで。
+ * （それまでは 1秒に 140 度・横 90 度まで曲がり、軌道がはっきり変わって見えた）
+ */
+export const HOMING_FEEL = { turnScale: 0.5, coneDeg: 40, maxTotalDeg: 15 };
 function steerToward(p: Projectile, env: PhysicsEnv, h: { range: number; turnDeg: number; head?: boolean }, team: number | undefined, dt: number) {
+  const budget = (HOMING_FEEL.maxTotalDeg * Math.PI) / 180 - (p.homed ?? 0);
+  if (budget <= 0) return;
   const f = nearestFoe(env, team, (_t, cx, cy) => Math.hypot(cx - p.x, cy - p.y));
   if (!f) return;
   // 星の導き：体の中心ではなく頭（上の方）を狙う
@@ -285,9 +297,11 @@ function steerToward(p: Projectile, env: PhysicsEnv, h: { range: number; turnDeg
   let diff = Math.atan2(dy, dx) - cur;
   while (diff > Math.PI) diff -= Math.PI * 2;
   while (diff < -Math.PI) diff += Math.PI * 2;
-  if (Math.abs(diff) > Math.PI / 2) return;
-  const maxTurn = (h.turnDeg * Math.PI / 180) * dt;
-  const a = cur + Math.max(-maxTurn, Math.min(maxTurn, diff));
+  if (Math.abs(diff) > (HOMING_FEEL.coneDeg * Math.PI) / 180) return;
+  const maxTurn = Math.min(budget, ((h.turnDeg * HOMING_FEEL.turnScale * Math.PI) / 180) * dt);
+  const turn = Math.max(-maxTurn, Math.min(maxTurn, diff));
+  p.homed = (p.homed ?? 0) + Math.abs(turn);
+  const a = cur + turn;
   p.vx = Math.cos(a) * speed;
   p.vy = Math.sin(a) * speed;
 }
@@ -389,6 +403,7 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
     for (const tank of env.tanks) {
       if (!tank.alive) continue;
       if (!armed && tank.id === p.ownerId) continue;
+      if (p.familiar && tank.id === p.ownerId) continue; // 使い魔の弾は置いた本人に当たらない（DECISIONS 449）
       // 味方（撃った本人以外の同じ陣営）の体はすり抜ける。通り抜けた味方の連鎖が弾に乗る（1発に LINK_MAX 人まで）
       if (tank.id !== p.ownerId && tank.team !== undefined && tank.team === ownerTeam) {
         if (tank.link && !p.carryId && (p.links?.length ?? 0) < LINK_MAX && !p.links?.includes(tank.id) && pointInHitbox(tank, sx, sy, LINK_PAD + (tank.linkPad ?? 0))) {

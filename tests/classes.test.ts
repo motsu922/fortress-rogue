@@ -447,8 +447,8 @@ describe('魔法使いのホーミングと隕石', () => {
     const env0 = b.env();
     const env = { ...env0, tanks: env0.tanks.map((t) => ({ ...t, assist: false })) };
     const fv = env.tanks.find((t) => t.team === 1)!;
-    // 敵の体の少し上（判定の外）を、水平に通り過ぎる弾
-    const p = { id: 1, ownerId: 0, weaponId: 'normal' as const, generation: 0, x: fv.x - 90, y: fv.y - fv.h - 26, vx: 420, vy: 0, t: 1, prevVy: 0, warhead: WEAPONS.normal.warhead, alive: true };
+    // 敵の体の少し上（判定の外）を、水平に通り過ぎる弾（追尾は弾道に沿って少し寄るだけ。DECISIONS 450）
+    const p = { id: 1, ownerId: 0, weaponId: 'normal' as const, generation: 0, x: fv.x - 90, y: fv.y - fv.h - 16, vx: 420, vy: 0, t: 1, prevVy: 0, warhead: WEAPONS.normal.warhead, alive: true };
     return simulateShot({ ...env, wind: 0 }, p).impacts.some((im) => im.tankId === fv.id);
   };
   it('魔法使いの魔弾は敵の近くで敵へ曲がって当たる。弓使いの矢は曲がらない', () => {

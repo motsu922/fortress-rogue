@@ -1017,11 +1017,13 @@ export class Battle {
    * 1つの着弾が1両に与えるダメージ（副作用なし）。戦闘本体とAIの評価が共通で使う。
    * 命中区分 → 攻撃者の火力・弱点補正 → 被弾側の特性（重装甲など）の順に適用。
    */
-  hitFor(owner: TankState, target: TankState, x: number, y: number, directTankId: number | undefined, wh: WarheadDef, weaponId?: WeaponId, shot?: { dist?: number; linked?: boolean; prey?: boolean }): HitResult | null {
+  hitFor(owner: TankState, target: TankState, x: number, y: number, directTankId: number | undefined, wh: WarheadDef, weaponId?: WeaponId, shot?: { dist?: number; linked?: boolean; prey?: boolean; familiar?: boolean }): HitResult | null {
     // 身を隠している（闇討ちの後）：攻撃を受けない
     if ((target.hidden ?? 0) > 0) return null;
     // 味方の攻撃は当たらない（撃った本人の自爆は従来どおり）
     if (target.team === owner.team && target.id !== owner.id) return null;
+    // 使い魔の弾は、置いた本人にも当たらない（DECISIONS 449）
+    if (shot?.familiar && target.id === owner.id) return null;
     const tdef = this.defOf(target);
     const r = computeHit({ id: target.id, x: target.x, y: target.y, facing: target.facing, def: tdef }, { x, y, directTankId }, wh, this.firepowerOf(owner), this.hitTableFor(owner));
     if (!r) return null;
@@ -2290,8 +2292,8 @@ export class Battle {
     return far > 0 && rb > 1 ? 1 + (rb - 1) * (1 + far) : rb;
   }
   /** 弾の情報（装備の近距離・連鎖時の判定用） */
-  private shotInfo(p: Projectile, x: number, y: number): { dist?: number; linked?: boolean; prey?: boolean } {
-    return { dist: p.ox === undefined || p.oy === undefined ? undefined : Math.hypot(x - p.ox, y - p.oy), linked: !!p.links?.length, prey: p.prey !== undefined };
+  private shotInfo(p: Projectile, x: number, y: number): { dist?: number; linked?: boolean; prey?: boolean; familiar?: boolean } {
+    return { dist: p.ox === undefined || p.oy === undefined ? undefined : Math.hypot(x - p.ox, y - p.oy), linked: !!p.links?.length, prey: p.prey !== undefined, familiar: !!p.familiar };
   }
 
   /** 敵を貫く弾が敵の体を通り抜けた：その敵にだけ直撃ダメージ（爆発・地形の穴なし） */
@@ -3494,6 +3496,7 @@ export class Battle {
     const link = owner ? tankLink(owner, this.defOf(owner)) : undefined;
     for (const p of shots) {
       p.generation = 1;
+      p.familiar = true; // 置いた本人もすり抜ける（DECISIONS 449）
       if (link) {
         p.links = [owner.id];
         p.linkDefs = [link];
