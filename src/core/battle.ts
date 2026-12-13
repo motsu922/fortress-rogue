@@ -211,7 +211,7 @@ export function hitboxOf(t: TankState, def: TankDef = TANKS[t.defId]): HitboxVie
 /** そのユニットの連鎖（魔物は戦闘の難しさで強さが変わる） */
 export function tankLink(t: TankState, def: TankDef = TANKS[t.defId]) {
   // 群れの雑魚は連鎖を持たない（群れを抜けた敵の弾がみな魔物の連鎖で強くなり、英雄が一撃で倒れていた。DECISIONS 342）
-  if (t.mob) return undefined;
+  if (t.mob || t.noLink) return undefined;
   const l = linkFor(def.id, def.base);
   const s = l && def.monster ? monsterLinkScaled(def.id, l, t.difficulty) : l;
   const amp = def.gearFx?.chainPow ?? 0;
@@ -395,6 +395,7 @@ export class Battle {
         name: u.name,
         controller: mobDef ? 'dummy' : u.controller,
         difficulty: u.difficulty,
+        ...(u.noLink ? { noLink: true } : {}),
         x,
         homeX: x,
         y: 0,

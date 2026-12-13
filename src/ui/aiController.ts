@@ -43,8 +43,8 @@ export class AiController {
     this.unitId = unitId;
     this.seenResume = this.battle.resumeSeq;
     this.stage = 'wait';
-    // 攻撃のあとの続き（スタミナ制。DECISIONS 407）は短く間を置く
-    this.timer = (this.battle.tanks[unitId]?.actSpent ?? 0) > 0 ? 0.3 : 0.7;
+    // 攻撃のあとの続き（スタミナ制。DECISIONS 407）は短く間を置く。考える時間もかかるので、間は短め（DECISIONS 433）
+    this.timer = (this.battle.tanks[unitId]?.actSpent ?? 0) > 0 ? 0.2 : 0.4;
     this.target = null;
     this.moveTarget = null;
     this.thinking = true;
@@ -203,13 +203,16 @@ export class AiController {
         }
         const da = t.angle - me.angle;
         const dp = t.power - me.power;
-        const stepA = Math.sign(da) * Math.min(Math.abs(da), 70 * dt);
-        const stepP = Math.sign(dp) * Math.min(Math.abs(dp), 90 * dt);
-        if (Math.abs(da) > 0.05) this.cmd({ type: 'aim', angle: Math.abs(da) <= 70 * dt ? t.angle : me.angle + stepA });
-        if (Math.abs(dp) > 0.05) this.cmd({ type: 'power', power: Math.abs(dp) <= 90 * dt ? t.power : me.power + stepP });
+        // 照準を合わせる速さ（DECISIONS 433 で速くした：角度 70→130°/秒、強さ 90→160/秒）
+        const AV = 130;
+        const PV = 160;
+        const stepA = Math.sign(da) * Math.min(Math.abs(da), AV * dt);
+        const stepP = Math.sign(dp) * Math.min(Math.abs(dp), PV * dt);
+        if (Math.abs(da) > 0.05) this.cmd({ type: 'aim', angle: Math.abs(da) <= AV * dt ? t.angle : me.angle + stepA });
+        if (Math.abs(dp) > 0.05) this.cmd({ type: 'power', power: Math.abs(dp) <= PV * dt ? t.power : me.power + stepP });
         if (Math.abs(t.angle - me.angle) < 0.06 && Math.abs(t.power - me.power) < 0.06) {
           this.stage = 'fire';
-          this.timer = 0.35;
+          this.timer = 0.25;
         }
         return;
       }

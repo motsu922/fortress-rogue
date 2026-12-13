@@ -246,6 +246,8 @@ export class BattleScene extends Phaser.Scene {
           firepowerMult: (cfg.arena?.uid ? 1 : ENEMY_DAMAGE[cfg.difficulty]) * (cfg.swarm && !e.mob ? STORY_SWARM.eliteDamage : cfg.story && !cfg.swarm ? STORY_ENEMY_DAMAGE : 1),
           // ストーリーの敵は頭に当てても一撃必殺にしない（DECISIONS 346）
           ...(cfg.story ? { noExecute: true } : {}),
+          // ストーリーの雑魚の魔物は連鎖なし。英雄の敵とボスは持つ（DECISIONS 434）
+          ...(cfg.story && def.monster && !def.boss ? { noLink: true } : {}),
           name: def.boss ? 'BOSS' : `E${i + 1}`,
           ...(e.gearMods ? { gearMods: e.gearMods } : {}),
           ...(e.mob ? { mob: e.mob } : {}),
@@ -1457,7 +1459,7 @@ export class BattleScene extends Phaser.Scene {
     }
     this.perf.fps = this.perf.fps * 0.9 + (1000 / Math.max(1, deltaMs)) * 0.1;
     // AI が1フレームに考える時間：コマの間隔の半分（8〜40ms）。遅い端末でも考え終わるまでが長くなりすぎない（DECISIONS 322）
-    this.ai.thinkBudgetMs = Math.max(8, Math.min(40, deltaMs * 0.5));
+    this.ai.thinkBudgetMs = Math.max(10, Math.min(40, deltaMs * 0.6)); // DECISIONS 433：0.5→0.6
     if (this.hitStop > 0) {
       this.hitStop -= deltaMs;
     } else {

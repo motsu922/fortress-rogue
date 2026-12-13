@@ -163,6 +163,14 @@ function makeProjectile(battle: Battle, t: TankState, weaponId: WeaponId, angle:
  */
 /** monsterLinkMult：魔物が連鎖を狙う強さの倍率（3 にすると連鎖を追って狙いが甘くなり、かえって弱くなった。DECISIONS 181） */
 export const AI_TUNING = { linkBonus: 35, monsterLinkMult: 1, noBehind: false };
+/**
+ * 考える時間を短くする設定（DECISIONS 433）。
+ * - step：射撃の探索の角度・強さの刻みの下限（細かい profile でもここまで粗く調べ、選んだ一手をその刻みの半分の幅で細かく調べ直す）
+ * - moveStep：歩いた先の候補は、さらに粗く調べる（歩いた後は、着いた所でもう一度考え直す）
+ * - maxSpots：歩く先の候補の数の上限（近い候補はまとめる）
+ * - refineTop：粗く調べたとき、細かく調べ直す上位の候補の数
+ */
+export const AI_SPEED = { step: 6, moveStep: 9, maxSpots: 5, refineTop: 3 };
 export function linkBonus(links: number, ev: { expectedDamage: number }, monster = false): number {
   return links > 0 && ev.expectedDamage > 0 ? links * AI_TUNING.linkBonus * (monster ? AI_TUNING.monsterLinkMult : 1) : 0;
 }
@@ -514,7 +522,9 @@ export function searchShots(battle: Battle, shooter: TankState, profile: AiProfi
 }
 
 /** 射撃の探索。弾を1発試すごとに yield する（画面を止めないよう、数フレームに分けて考えられる。DECISIONS 322） */
-function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile, rng: Rng): Generator<void, ShotCandidate[]> {
+function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile, rng: Rng, mult = 1): Generator<void, ShotCandidate[]> {
+  const aStep = profile.angleStep * mult;
+  const pStep = profile.powerStep * mult;
   const def = battle.defOf(shooter);
   const ws = def.windScale ?? 1;
   const tanks = battle.tanks.map(cloneTank);
@@ -528,7 +538,7 @@ function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile,
   const nearest = enemies.reduce((a, b) => (Math.abs(a.x - me.x) < Math.abs(b.x - me.x) ? a : b));
   const facing: 1 | -1 = nearest.x >= me.x ? 1 : -1;
   const all: (ShotCandidate & { impacts: TracedImpact[] })[] = [];
-  const angleJitter = rng.range(0, profile.angleStep);
+  const angleJitter = rng.range(0, aStep);
   // 敵が自分より下にいるときは、斜め下（-40°まで）も探す
   const below = enemies.some((e) => e.y > me.y + 30);
   const angleFrom = below ? -40 : 8;
@@ -547,8 +557,8 @@ function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile,
     // 真っ直ぐな弾は強さに関係なく全速で飛ぶ（DECISIONS 254）。強さを変えても同じ弾道なので 1つだけ調べる（DECISIONS 322）
     const pFrom = isStraightShot(battle.weaponFor(me, weaponId)) ? 100 : 25;
     for (const fc of facings)
-    for (let angle = angleFrom + angleJitter; angle <= 88; angle += profile.angleStep) {
-      for (let power = pFrom; power <= 100; power += profile.powerStep) {
+    for (let angle = angleFrom + angleJitter; angle <= 88; angle += aStep) {
+      for (let power = pFrom; power <= 100; power += pStep) {
         const tr = simulateShot(env, makeProjectile(battle, me, weaponId, angle, power, fc, ws));
         const ev = evaluateImpacts(battle, me, tanks, tr.impacts, weaponId);
         ev.score += linkBonus(new Set(tr.links.map((l) => l.tankId)).size, ev, !!battle.defOf(shooter).monster);
@@ -748,11 +758,12 @@ export function instantValue(battle: Battle, me: TankState, kind: 'night' | 'sto
 }
 
 /** 細かい角度・パワーで最良候補の周辺を再探索 */
-function* refineGen(battle: Battle, shooter: TankState, c: ShotCandidate, step: number): Generator<void, ShotCandidate> {
+function* refineGen(battle: Battle, shooter: TankState, c: ShotCandidate, step: number, out?: { gain: number }): Generator<void, ShotCandidate> {
   const tanks = battle.tanks.map(cloneTank);
   const env: PhysicsEnv = { terrain: battle.terrain, tanks: tanks.map((t) => hitboxOf(t, battle.defOf(t))), wind: battle.wind, gates: battle.gateViews() };
   let best = c;
   let bestScore = -Infinity;
+  let base = -Infinity;
   const straight = isStraightShot(battle.weaponFor(shooter, c.weaponId)); // 強さで弾道が変わらない（DECISIONS 322）
   for (let da = -step; da <= step; da += step / 3) {
     for (let dp = straight ? 0 : -step; dp <= (straight ? 0 : step); dp += step / 3) {
@@ -761,6 +772,7 @@ function* refineGen(battle: Battle, shooter: TankState, c: ShotCandidate, step: 
       const tr = simulateShot(env, makeProjectile(battle, shooter, c.weaponId, angle, power, c.facing, battle.defOf(shooter).windScale ?? 1));
       const ev = evaluateImpacts(battle, shooter, tanks, tr.impacts, c.weaponId);
       ev.score += linkBonus(new Set(tr.links.map((l) => l.tankId)).size, ev, !!battle.defOf(shooter).monster);
+      if (Math.abs(da) < 1e-9 && Math.abs(dp) < 1e-9) base = ev.score;
       if (ev.score > bestScore) {
         bestScore = ev.score;
         best = { ...c, angle, power, expectedDamage: ev.expectedDamage, selfDamage: ev.selfDamage };
@@ -768,6 +780,7 @@ function* refineGen(battle: Battle, shooter: TankState, c: ShotCandidate, step: 
       yield;
     }
   }
+  if (out) out.gain = bestScore > 0 && Number.isFinite(base) ? bestScore - base : 0;
   return bestScore > 0 ? best : c;
 }
 
@@ -814,15 +827,17 @@ export function* planAiActionGen(battle: Battle, unitId: number, difficulty: Dif
   const start = typeof performance !== 'undefined' ? performance.now() : 0;
   const profile = AI_PROFILES[difficulty];
   const me = battle.tanks[unitId];
-  const evalAt = function* (x: number, y: number) {
+  const mult = Math.max(1, AI_SPEED.step / profile.angleStep);
+  const moveMult = Math.max(1, AI_SPEED.moveStep / profile.angleStep);
+  const evalAt = function* (x: number, y: number, m: number) {
     const clone = cloneTank(me);
     clone.x = x;
     clone.y = y;
-    const shots = yield* searchShotsGen(battle, clone, profile, rng);
+    const shots = yield* searchShotsGen(battle, clone, profile, rng, m);
     const safety = positionSafety(battle.terrain, x, y) * 40 * profile.safetyWeight - clusterRisk(battle, me, x, y) * profile.safetyWeight;
     return { shots, safety, bestScore: (shots[0]?.score ?? -100) + safety };
   };
-  const here = yield* evalAt(me.x, me.y);
+  const here = yield* evalAt(me.x, me.y, mult);
   let bestX: number | null = null;
   let best = here;
   const def = battle.defOf(me);
@@ -855,10 +870,13 @@ export function* planAiActionGen(battle: Battle, unitId: number, difficulty: Dif
         if (Math.abs(dx) >= 8) dxs.push(dx);
       }
     }
-    for (const dx of dxs) {
+    // 近い候補はまとめ、数を抑える（DECISIONS 433）
+    const spots: number[] = [];
+    for (const dx of dxs) if (spots.length < AI_SPEED.maxSpots && spots.every((o) => Math.abs(o - dx) >= 15)) spots.push(dx);
+    for (const dx of spots) {
       const sim = simulateMove(battle.terrain, me, dx, def);
       if (!sim.ok || sim.moved < 8) continue;
-      const r = yield* evalAt(sim.x, sim.y);
+      const r = yield* evalAt(sim.x, sim.y, moveMult);
       // 移動は少しディレイが増えるのでわずかに割り引く
       const adj = r.bestScore - sim.moved * battle.delays.movePerPx * profile.delayWeight * 0.5;
       if (adj > best.bestScore + 15) {
@@ -871,7 +889,21 @@ export function* planAiActionGen(battle: Battle, unitId: number, difficulty: Dif
   if (best.shots.length > 0) {
     const pool = best.shots.slice(0, Math.max(1, profile.pickFromTop));
     shot = pool[Math.floor(rng.next() * pool.length)];
-    if (bestX === null && !WEAPONS[shot.weaponId].instant && !WEAPONS[shot.weaponId].cast) shot = yield* refineGen(battle, me, shot, profile.angleStep / 2);
+    const canRefine = (c: ShotCandidate) => !WEAPONS[c.weaponId].instant && !WEAPONS[c.weaponId].cast;
+    if (bestX === null && mult > 1 && profile.pickFromTop <= 1) {
+      // 粗く調べたとき（DECISIONS 433）：上位いくつかを細かく調べ直し、伸びた分を足して一番よいものを選ぶ（粗い刻みで取りこぼした当たりを拾う）
+      let pick = shot;
+      let pickScore = -Infinity;
+      for (const c of best.shots.slice(0, AI_SPEED.refineTop)) {
+        const g = { gain: 0 };
+        const r = canRefine(c) ? yield* refineGen(battle, me, c, (profile.angleStep * mult) / 2, g) : c;
+        if (c.score + g.gain > pickScore) {
+          pickScore = c.score + g.gain;
+          pick = r;
+        }
+      }
+      shot = pick;
+    } else if (bestX === null && canRefine(shot)) shot = yield* refineGen(battle, me, shot, (profile.angleStep * mult) / 2);
   }
   if (shot) {
     shot = {
