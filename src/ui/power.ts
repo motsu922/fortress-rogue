@@ -7,6 +7,8 @@ import { powerSaveOn } from './settings';
  * - 120Hz などの速い画面でも 1秒に60コマまで（それ以上は見た目がほぼ同じで負荷だけ倍）
  * - 戦闘・召喚の演出以外（メニュー）は 1秒に30コマ
  * - 背景の絵（別のキャンバス）は 1秒に30コマまで
+ * - 戦闘でも、何も動いていない間（狙いを考えている間・敵が考えている間）は 1秒に30コマ。
+ *   弾が飛ぶ・カメラが動く・指で触る・キャラが動くと、すぐ 60 に戻る（DECISIONS 444）
  */
 const SMOOTH_SCENES = ['Battle', 'Summon'];
 let fastDisplay = false;
@@ -25,9 +27,21 @@ function measureDisplay(): void {
   requestAnimationFrame(tick);
 }
 
-export function wantedFps(save: boolean, smooth: boolean, fast: boolean): number {
+/** 2コマに1回きっちり描く上限（30 だと時刻のわずかな揺れで 3コマ空くことがある） */
+export const CALM_FPS = 32;
+let calm = false;
+let applyNow: (() => void) | null = null;
+/** 戦闘の画面が止まっているか（BattleScene が毎コマ知らせる） */
+export function setBattleCalm(c: boolean): void {
+  if (c === calm) return;
+  calm = c;
+  applyNow?.();
+}
+
+export function wantedFps(save: boolean, smooth: boolean, fast: boolean, still = false): number {
   if (!save) return 0;
   if (!smooth) return 30;
+  if (still) return CALM_FPS;
   return fast ? 60 : 0; // 60Hz の画面で 60 を指定すると、わずかなずれでコマが飛ぶので指定しない
 }
 
@@ -37,13 +51,15 @@ export function installPowerSave(game: Phaser.Game): void {
   const apply = () => {
     const save = powerSaveOn();
     const smooth = SMOOTH_SCENES.some((k) => game.scene.isActive(k));
-    const fps = wantedFps(save, smooth, fastDisplay);
+    const still = calm && game.scene.isActive('Battle') && !game.scene.isActive('Summon');
+    const fps = wantedFps(save, smooth, fastDisplay, still);
     services.bg?.setMaxFps?.(save ? 30 : 0);
     if (fps === cur) return;
     cur = fps;
     const loop = game.loop as unknown as { setFPSLimit?: (n: number) => void };
     loop.setFPSLimit?.(fps);
   };
+  applyNow = apply;
   window.setInterval(apply, 400);
   apply();
 }

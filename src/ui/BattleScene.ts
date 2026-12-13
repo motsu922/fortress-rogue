@@ -47,6 +47,7 @@ import { AiController } from './aiController';
 import { services, uiOffset } from './services';
 import type { BattleConfig } from './services';
 import { battleModeNow, powerSaveOn, saveSettings, settings } from './settings';
+import { setBattleCalm } from './power';
 import { ATB } from '../data/atb';
 import { PVP, pvpTune } from '../data/pvp';
 import { ATB_GROOVE, hasUi, uiKey } from './uiArt';
@@ -353,6 +354,7 @@ export class BattleScene extends Phaser.Scene {
     audio.preloadBgm('win');
     audio.preloadBgm('lose');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      setBattleCalm(false);
       audio.moveHum(false);
       audio.charge(null);
       this.scene.stop('Hud');
@@ -1528,7 +1530,34 @@ export class BattleScene extends Phaser.Scene {
     this.drawGuide();
     this.effects.update(realDt);
     this.updateCamera(realDt);
+    this.updateCalm(t0);
     this.perf.frameMs = performance.now() - t0;
+  }
+
+  /** 省電力（DECISIONS 444）：画面が止まっている間は 1秒に30コマで描く。何か動けばすぐ 60 に戻す */
+  private calmSig = '';
+  private busyUntil = 0;
+  private updateCalm(now: number) {
+    const b = this.battle;
+    const cam = this.cameras.main;
+    const a = b.active;
+    const sig = `${cam.scrollX.toFixed(1)},${cam.scrollY.toFixed(1)},${cam.zoom.toFixed(3)},${a ? `${a.x.toFixed(1)},${a.y.toFixed(1)},${a.angle.toFixed(1)},${a.power.toFixed(1)},${a.weaponId}` : ''}`;
+    const busy =
+      b.realtime ||
+      b.phase !== 'aiming' ||
+      b.projectiles.length > 0 ||
+      sig !== this.calmSig ||
+      !!this.draw ||
+      !!this.hookAim ||
+      !!this.turretShow ||
+      this.slowMo > 0 ||
+      this.hitStop > 0 ||
+      this.input.manager.pointers.some((p) => p.isDown) ||
+      b.tanks.some((t) => t.alive && !t.grounded) ||
+      this.views.some((v) => v.moving);
+    this.calmSig = sig;
+    if (busy) this.busyUntil = now + 300;
+    setBattleCalm(now > this.busyUntil);
   }
 
   private syncProjectiles() {

@@ -565,6 +565,9 @@ export class PixelBackground implements Backdrop {
   lastRenderMs = 0;
   private minInterval = 0;
   private lastDraw = 0;
+  /** 最後に描いた絵（同じなら描き直さない） */
+  private drawnBuilt: Built | null = null;
+  private drawnSig = '';
 
   constructor(private canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!;
@@ -579,6 +582,7 @@ export class PixelBackground implements Backdrop {
     this.canvas.width = this.pw;
     this.canvas.height = PH;
     this.ctx.imageSmoothingEnabled = false;
+    this.drawnSig = ''; // 大きさを変えると絵が消えるので描き直す
   }
 
   setQuality(_q: 'high' | 'low') {
@@ -645,17 +649,32 @@ export class PixelBackground implements Backdrop {
     const k = Math.min(1, dt * 3);
     this.smooth.nx += (this.view.nx - this.smooth.nx) * k;
     this.smooth.ny += (this.view.ny - this.smooth.ny) * k;
-    ctx.drawImage(b.sky, 0, 0, this.pw, PH);
     // カメラが右へ動くほど層が左へ（奥ほど小さく）
     const travel = 1400;
+    const pos: number[] = [];
     for (const l of b.layers) {
       const off = this.smooth.nx * travel * l.par + this.time * l.drift;
       const y = l.y + Math.round(Math.max(0, 0.5 - this.smooth.ny) * 40 * l.par);
       const lw = l.cv.width; // 生成した絵の層は LW と違う幅で繰り返す
-      const x = -Math.round(((off % lw) + lw) % lw);
-      for (let px = x; px < this.pw; px += lw) ctx.drawImage(l.cv, px, y);
+      pos.push(-Math.round(((off % lw) + lw) % lw), y);
     }
-    if (this.flashLevel > 0.02) {
+    // 省電力（DECISIONS 444）：前に描いた絵とまったく同じになるときは描き直さない（カメラが止まっている間など）
+    const flashing = this.flashLevel > 0.02;
+    const sig = `${this.pw}|${pos.join(',')}|${flashing ? this.flashLevel.toFixed(3) : ''}`;
+    if (b === this.drawnBuilt && sig === this.drawnSig) {
+      this.flashLevel *= Math.exp(-dt * 5);
+      return;
+    }
+    this.drawnBuilt = b;
+    this.drawnSig = sig;
+    ctx.drawImage(b.sky, 0, 0, this.pw, PH);
+    b.layers.forEach((l, i) => {
+      const x = pos[i * 2];
+      const y = pos[i * 2 + 1];
+      const lw = l.cv.width;
+      for (let px = x; px < this.pw; px += lw) ctx.drawImage(l.cv, px, y);
+    });
+    if (flashing) {
       ctx.fillStyle = `rgba(255,210,160,${Math.min(0.45, this.flashLevel * 0.18)})`;
       ctx.fillRect(0, 0, this.pw, PH);
     }
