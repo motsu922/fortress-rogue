@@ -5,13 +5,13 @@
  */
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
-import { talkFit } from '../data/portraits';
+import { talkFit, type StoryFace } from '../data/portraits';
 import type { StoryLine } from '../data/story';
 import { TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
 import { hasPortrait } from '../data/portraits';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
-import { loadPortrait, portraitBox } from './portrait';
+import { loadPortrait, loadStoryFace, portraitBox } from './portrait';
 import { storyBackdrop } from './storyArt';
 import { COLORS, NeonButton, drawCard, textJP } from './widgets';
 
@@ -61,16 +61,19 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
   root.add([name, body, next]);
   // 左右に立つ人：入れ替わったときだけ描き直す
   const side: Record<'l' | 'r', { who: string; obj: Phaser.GameObjects.GameObject | null }> = { l: { who: '', obj: null }, r: { who: '', obj: null } };
-  const place = (k: 'l' | 'r', who: TankId) => {
+  // face：ストーリーにだけ出る人の立ち絵（キャラの絵より優先。DECISIONS 432）
+  const place = (k: 'l' | 'r', who: TankId | null, face?: StoryFace) => {
     const s = side[k];
-    if (s.who === who) return;
+    const tag = face ? `face:${face}` : (who ?? '');
+    if (s.who === tag) return;
     s.obj?.destroy();
-    s.who = who;
+    s.who = tag;
     s.obj = null;
     const x = k === 'l' ? 250 : 1030;
-    if (hasPortrait(who)) {
-      loadPortrait(scene, who, (key) => {
-        if (!root.active || side[k].who !== who) return;
+    const load = face ? (cb: (key: string) => void) => loadStoryFace(scene, face, cb) : who && hasPortrait(who) ? (cb: (key: string) => void) => loadPortrait(scene, who, cb) : null;
+    if (load) {
+      load((key) => {
+        if (!root.active || side[k].who !== tag) return;
         // 絵ごとの余白の違いをならして、大きさ・頭の高さ・横の位置をそろえる（DECISIONS 430）
         const fit = talkFit(portraitBox(scene, key), k === 'r');
         const img = scene.add.image(x, fit.footY, key).setOrigin(fit.originX, fit.originY).setScale(fit.scale).setFlipX(k === 'r');
@@ -80,7 +83,7 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
         scene.tweens.add({ targets: img, alpha: 1, duration: 200 });
         tint();
       });
-    } else if (TANKS[who]) {
+    } else if (who && TANKS[who]) {
       const big = !!TANKS[who].boss;
       const img = unitImage(scene, x, BOX.y - 10, who, k === 'r' ? 1 : 0, (big ? 4 : 7) * PORTRAIT_SCALE).setFlipX(k === 'r');
       stage.add(img);
@@ -102,9 +105,9 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
     if (i >= lines.length) return finish();
     const l = lines[i];
     setCg(l.cg);
-    if (l.who !== 'narr') {
+    if (l.who !== 'narr' || l.face) {
       const k = l.right ? 'r' : 'l';
-      place(k, l.who);
+      place(k, l.who === 'narr' ? null : l.who, l.face);
       speaking = k;
     } else speaking = null;
     tint();

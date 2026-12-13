@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { PORTRAIT_H, PORTRAIT_W, hasPortrait, portraitKey, portraitUrl } from '../data/portraits';
+import { PORTRAIT_H, PORTRAIT_W, hasPortrait, portraitKey, portraitUrl, storyFaceKey, storyFaceUrl, type StoryFace } from '../data/portraits';
 import { TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
 import { COLORS, textJP } from './widgets';
@@ -62,7 +62,15 @@ function contentTop(scene: Phaser.Scene, key: string): number {
 /** 一枚絵を必要になったときに読み込む（起動を重くしない）。読み込めたら cb。失敗したら何もしない */
 export function loadPortrait(scene: Phaser.Scene, id: TankId, cb: (key: string) => void) {
   if (!hasPortrait(id)) return;
-  const key = portraitKey(id);
+  loadPortraitFile(scene, portraitKey(id), portraitUrl(id), cb);
+}
+
+/** ストーリーにだけ出る人の立ち絵を読み込む（DECISIONS 432） */
+export function loadStoryFace(scene: Phaser.Scene, id: StoryFace, cb: (key: string) => void) {
+  loadPortraitFile(scene, storyFaceKey(id), storyFaceUrl(id), cb);
+}
+
+function loadPortraitFile(scene: Phaser.Scene, key: string, url: string, cb: (key: string) => void) {
   if (scene.textures.exists(key)) return cb(key);
   const done = (k: string) => {
     if (k !== key) return;
@@ -73,7 +81,7 @@ export function loadPortrait(scene: Phaser.Scene, id: TankId, cb: (key: string) 
     if (scene.sys.isActive()) cb(key);
   };
   scene.load.on(`filecomplete-image-${key}`, done);
-  scene.load.image(key, portraitUrl(id));
+  scene.load.image(key, url);
   if (!scene.load.isLoading()) scene.load.start();
 }
 

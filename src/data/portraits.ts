@@ -38,6 +38,19 @@ export function portraitKey(id: TankId): string {
 }
 
 /**
+ * ストーリーにだけ出る人の立ち絵（キャラではないので召喚・編成には出ない。DECISIONS 432）。
+ * public/portraits/story_<id>.webp（480×640・透過）。原画は art/source/portraits/story/。
+ */
+export type StoryFace = 'baldo' | 'olga' | 'zakar';
+export const STORY_FACES: readonly StoryFace[] = ['baldo', 'olga', 'zakar'];
+export function storyFaceUrl(id: StoryFace): string {
+  return `portraits/story_${id}.webp`;
+}
+export function storyFaceKey(id: StoryFace): string {
+  return `portrait_story_${id}`;
+}
+
+/**
  * 会話の場面で立ち絵をそろえる（DECISIONS 430）。台紙の中の絵の大きさ・位置は絵ごとにばらばらなので、
  * 絵のある範囲（box：台紙のドット）から、拡大率と置く位置を決める。
  * - 立っている絵は、絵の高さを TALK_FIG_H にそろえる（頭の高さがそろう）。横に広い絵は幅 TALK_FIG_W までに抑える。
