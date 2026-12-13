@@ -7,7 +7,7 @@ import { PILOTS } from '../data/pilots';
 import type { PilotId } from '../data/pilots';
 import { TANKS } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
-import { PORTRAIT_H, hasPortrait } from '../data/portraits';
+import { PORTRAIT_H, hasPortrait, portraitKey } from '../data/portraits';
 import { Effects } from '../effects/effects';
 import { initialStars } from '../meta/collection';
 import type { PullResult } from '../meta/gacha';
@@ -38,6 +38,9 @@ const CHEST_X = 1040;
 const THROWER_X = 230;
 const PILLAR_COLOR: Record<Rarity, number> = { R: 0x6ab0ff, SR: 0xd77bff, SSR: 0xffd84d };
 const RKEY: Record<Rarity, string> = { R: 'r', SR: 'sr', SSR: 'ssr' };
+/** 10連の札の大きさ */
+const GRID_W = 196;
+const GRID_H = 262;
 
 /** 演出の画像（docs/ART_PROMPTS_SUMMON.md。tools/summon/cut_summon.py で public/summon/ に切り出す）。無ければコードで描いた仮の絵 */
 const ART = {
@@ -110,8 +113,14 @@ export class SummonScene extends Phaser.Scene {
   private best: Rarity = 'R';
   /** SSR のときの特別演出（テストで固定できる） */
   event: SsrEvent | null = null;
-  /** 'stage'（宝箱まで）→ 'ready'（結晶が並んだ）→ 'card'（結果を見ている）→ 'done' */
-  phase: 'stage' | 'ready' | 'card' | 'done' = 'stage';
+  /** 'stage'（宝箱まで）→ 'ready'（結晶が並んだ）→ 'grid'（10連：札をめくる）／'card'（1体の結果を見ている）→ 'done' */
+  phase: 'stage' | 'ready' | 'grid' | 'card' | 'done' = 'stage';
+  /** 10連の札（DECISIONS 423） */
+  private grid: { c: Phaser.GameObjects.Container; x: number; y: number; open: boolean }[] = [];
+  private gridOn = false;
+  private gridAllOpen = false;
+  private gridFast = false;
+  private gridNext = 0;
   private next = 0;
   private card: Phaser.GameObjects.Container | null = null;
   private stageSkip: (() => void) | null = null;
@@ -131,6 +140,11 @@ export class SummonScene extends Phaser.Scene {
     this.card = null;
     this.phase = 'stage';
     this.stageSkip = null;
+    this.grid = [];
+    this.gridOn = false;
+    this.gridAllOpen = false;
+    this.gridFast = false;
+    this.gridNext = 0;
     this.best = this.results.some((r) => r.rarity === 'SSR') ? 'SSR' : this.results.some((r) => r.rarity === 'SR') ? 'SR' : 'R';
     this.event = this.best === 'SSR' ? (data.event ?? SSR_EVENTS[Math.floor(Math.random() * SSR_EVENTS.length)]) : null;
   }
@@ -172,10 +186,11 @@ export class SummonScene extends Phaser.Scene {
     this.hint = textJP(this, 640, 700, 'タップで早送り', 17, COLORS.text).setOrigin(0.5, 1).setStroke('#1a0e06', 4).setDepth(50);
     new NeonButton(this, 1186, 40, { w: 168, h: 52, label: 'スキップ', size: 18, accent: COLORS.dim, onPress: () => this.finish() }).setName('summon-skip').setDepth(2000);
 
-    const chest = this.makeChest(this.best === 'SSR');
-    this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+    // 宝箱はいつもふつうの箱から。SSR は揺れている途中で金の箱に化ける（DECISIONS 423）
+    const chest = this.makeChest(false);
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.some((o) => o.name === 'summon-skip')) return;
-      this.tap();
+      this.tap(p);
     });
     this.input.keyboard?.on('keydown-SPACE', () => this.tap());
     this.input.keyboard?.on('keydown-ENTER', () => this.tap());
@@ -269,7 +284,7 @@ export class SummonScene extends Phaser.Scene {
     const img = this.add.image(0, 4, key, 0).setOrigin(0.5, 1).setScale(s);
     const w = 200 * s;
     const h = 120 * s;
-    const inner = this.add.image(0, -h * 0.75, FX_ATLAS, 'fx_glow').setTint(PILLAR_COLOR[this.best]).setBlendMode(blend.glow).setScale(1.5 * s, 0.6 * s).setAlpha(0);
+    const inner = this.add.image(0, -h * 0.75, FX_ATLAS, 'fx_glow').setTint(0xffffff).setBlendMode(blend.glow).setScale(1.5 * s, 0.6 * s).setAlpha(0);
     c.add([shadow, img, inner]);
     img.setName('summon-chest');
     if (rich) this.chestAura(w, h);
@@ -361,39 +376,76 @@ export class SummonScene extends Phaser.Scene {
     return { c, lid, inner, w, h };
   }
 
-  /** 投げる → 当たる → 宝箱が揺れて開く → 結晶が飛び出して光の柱 */
-  private runStage(thrower: Puppet, chest: ReturnType<SummonScene['makeChest']>) {
+  /**
+   * 投げる → 当たる → 宝箱が揺れる（白）→ SR 以上なら紫に光ってもう一度揺れる → SSR なら一瞬止まって金の箱に化け、
+   * 戦場の特別演出 → 開いて結晶が飛び出し、光の柱（DECISIONS 423：結果がわかるのは揺れの途中から）
+   */
+  private runStage(thrower: Puppet, chest0: ReturnType<SummonScene['makeChest']>) {
     const timers: Phaser.Time.TimerEvent[] = [];
     const at = (ms: number, fn: () => void) => timers.push(this.time.delayedCall(ms, fn));
+    let ch = chest0;
     let opened = false;
+    let promoted = false;
     const open = () => {
       if (opened) return;
       opened = true;
-      this.tweens.killTweensOf(chest.c);
-      chest.c.setAngle(0);
-      chest.openLid();
-      this.tweens.add({ targets: chest.inner, alpha: 1, duration: 200 });
+      this.tweens.killTweensOf(ch.c);
+      ch.c.setAngle(0).setScale(1);
+      ch.openLid();
       const col = PILLAR_COLOR[this.best];
-      this.fx.explosion(CHEST_X, GROUND - chest.h, this.best === 'SSR' ? 110 : 70, col, [], 0);
+      ch.inner.setTint(col);
+      this.tweens.add({ targets: ch.inner, alpha: 1, duration: 200 });
+      this.fx.explosion(CHEST_X, GROUND - ch.h, this.best === 'SSR' ? 110 : 70, col, [], 0);
       this.cameras.main.flash(this.best === 'SSR' ? 420 : 200, 255, 255, 255);
       if (this.best !== 'R') this.cameras.main.shake(this.best === 'SSR' ? 600 : 260, this.best === 'SSR' ? 0.012 : 0.006);
       services.bg?.flash(this.best === 'SSR' ? 1 : 0.5);
       audio.explosion(this.best === 'SSR' ? 3 : 2);
-      this.burstOut(chest.h);
+      this.burstOut(ch.h);
+    };
+    /** 金の箱に化ける（SSR） */
+    const promote = (withEvent: boolean) => {
+      if (promoted) return;
+      promoted = true;
+      this.tweens.killTweensOf(ch.c);
+      const at0 = ch.c;
+      this.fx.explosion(CHEST_X, GROUND - ch.h / 2, 120, 0xffd84d, [], 0);
+      for (let k = 0; k < 28; k++) {
+        const a = -Math.PI * Math.random();
+        const v = 260 + Math.random() * 380;
+        this.fx.emit({ tex: 'fx_shell', x: CHEST_X, y: GROUND - ch.h / 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 2, life: 1, scale: [1, 0.2], alpha: [1, 0], color: [0xffffff, 0xffd84d], additive: true, depth: 40 });
+      }
+      at0.destroy(true);
+      ch = this.makeChest(true);
+      ch.c.setScale(1.35);
+      this.tweens.add({ targets: ch.c, scale: 1, duration: 420, ease: 'Back.out' });
+      this.cameras.main.flash(500, 255, 240, 190);
+      this.cameras.main.shake(650, 0.014);
+      services.bg?.flash(1);
+      audio.perfect();
+      if (withEvent && this.event) this.playEvent(this.event);
+    };
+    /** 揺れ（n 往復・振れ幅 amp 度） */
+    const shake = (n: number, amp: number, speed: number, then: () => void) =>
+      this.tweens.add({ targets: ch.c, angle: { from: -amp, to: amp }, duration: speed, yoyo: true, repeat: n * 2 - 1, onComplete: () => { ch.c.setAngle(0); then(); } });
+    /** 箱の中の光の色を変えて、隙間から漏らす */
+    const leak = (col: number, a: number) => {
+      ch.inner.setTint(col);
+      this.tweens.killTweensOf(ch.inner);
+      this.tweens.add({ targets: ch.inner, alpha: { from: a * 0.4, to: a }, duration: 140, yoyo: true, repeat: -1 });
+      for (let k = 0; k < 10; k++) this.fx.emit({ tex: 'fx_shell', x: CHEST_X + (Math.random() - 0.5) * ch.w * 0.8, y: GROUND - ch.h * 0.7, vx: (Math.random() - 0.5) * 120, vy: -80 - Math.random() * 160, life: 0.7, scale: [0.8, 0], alpha: [1, 0], color: col, additive: true, depth: 40 });
     };
     this.stageSkip = () => {
       timers.forEach((t) => t.remove());
       this.tweens.killTweensOf(thrower.img);
+      if (this.best === 'SSR') promote(true);
       open();
       this.time.delayedCall(10, () => this.drops.forEach((d) => this.landNow(d)));
     };
-    // SSR：投げる前から空が変わる
-    if (this.event) at(200, () => this.playEvent(this.event!));
-    at(this.event ? 1300 : 500, () => {
+    at(500, () => {
       thrower.play('aim', null);
       audio.charge(60);
     });
-    at(this.event ? 1800 : 1000, () => {
+    at(1000, () => {
       audio.charge(null);
       thrower.play('attack');
       audio.capsule();
@@ -403,7 +455,7 @@ export class SummonScene extends Phaser.Scene {
       const sx = orb.x;
       const sy = orb.y;
       const ex = CHEST_X;
-      const ey = GROUND - chest.h;
+      const ey = GROUND - ch.h;
       const prog = { t: 0 };
       this.tweens.add({
         targets: prog,
@@ -422,10 +474,31 @@ export class SummonScene extends Phaser.Scene {
           glow.destroy();
           this.fx.explosion(ex, ey, 50, 0xfff0c0, [], 0);
           audio.hit();
-          // 揺れ（SSR は長く大きく、色が漏れる）
-          const n = this.best === 'SSR' ? 4 : this.best === 'SR' ? 3 : 2;
-          this.tweens.add({ targets: chest.c, angle: { from: -6, to: 6 }, duration: 90, yoyo: true, repeat: n * 2 - 1, onComplete: open });
-          if (this.best !== 'R') this.tweens.add({ targets: chest.inner, alpha: 0.6, duration: 150, yoyo: true, repeat: n });
+          // 1段目：白い光が漏れて揺れる（ここまではみな同じ）
+          leak(0xfff4d0, 0.5);
+          shake(2, 6, 90, () => {
+            if (this.best === 'R') return open();
+            // 2段目（SR 以上）：紫に光って大きく揺れる
+            at(120, () => {
+              leak(PILLAR_COLOR.SR, 0.85);
+              this.cameras.main.shake(260, 0.006);
+              audio.charge(70);
+              shake(3, 9, 70, () => {
+                audio.charge(null);
+                if (this.best === 'SR') return open();
+                // 3段目（SSR）：一瞬すべてが止まり、暗くなって……金の箱に化ける
+                const dim = this.add.rectangle(640, 360, 2560, 1440, 0x000000, 0).setDepth(16);
+                this.tweens.add({ targets: dim, fillAlpha: 0.55, duration: 160 });
+                this.tweens.killTweensOf(ch.inner);
+                ch.inner.setAlpha(0);
+                at(520, () => {
+                  promote(true);
+                  this.tweens.add({ targets: dim, fillAlpha: 0, duration: 500, onComplete: () => dim.destroy() });
+                  at(1700, () => shake(2, 7, 80, open));
+                });
+              });
+            });
+          });
         },
       });
     });
@@ -551,14 +624,189 @@ export class SummonScene extends Phaser.Scene {
     if (this.phase !== 'stage') return;
     this.phase = 'ready';
     this.stageSkip = null;
-    this.hint.setText(this.results.length > 1 ? 'タップで1体ずつ確認' : 'タップで確認');
+    this.hint.setText(this.results.length > 1 ? 'タップで札をめくる' : 'タップで確認');
     this.tweens.add({ targets: this.hint, alpha: 0.4, duration: 600, yoyo: true, repeat: -1 });
   }
 
-  private tap() {
+  private tap(p?: Phaser.Input.Pointer) {
     if (this.phase === 'stage') return this.stageSkip?.();
-    if (this.phase === 'ready') return this.reveal();
+    if (this.phase === 'ready') return this.results.length > 1 ? this.openGrid() : this.reveal();
     if (this.phase === 'card') return this.closeCard();
+    if (this.phase === 'grid') {
+      if (!this.gridAllOpen) {
+        this.gridFast = true;
+        return;
+      }
+      // めくり終えたら：札を押すとその1体を大きく、ほかの所で一覧へ
+      const i = p ? this.grid.findIndex((g) => Math.abs(p.worldX - g.x) < GRID_W / 2 && Math.abs(p.worldY - g.y) < GRID_H / 2) : -1;
+      if (i >= 0) return this.openFromGrid(i);
+      return this.finish();
+    }
+  }
+
+  // ---------- 10連：札をまとめてめくる（DECISIONS 423） ----------
+  private openGrid() {
+    this.phase = 'grid';
+    this.gridOn = true;
+    this.tweens.killTweensOf(this.hint);
+    this.hint.setAlpha(1).setText('タップで早送り').setDepth(900);
+    const o = this.add.container(0, 0).setDepth(800).setName('summon-grid');
+    const dim = this.add.rectangle(640, 360, 2560, 1440, 0x08050c, 0);
+    o.add(dim);
+    this.tweens.add({ targets: dim, fillAlpha: 0.8, duration: 300 });
+    const n = this.drops.length;
+    const cols = Math.min(5, n);
+    const rows = Math.ceil(n / 5);
+    this.drops.forEach((d, i) => {
+      const col = i % 5;
+      const row = Math.floor(i / 5);
+      const inRow = row === rows - 1 ? n - row * 5 : cols;
+      const x = 640 + (col - (inRow - 1) / 2) * (GRID_W + 30);
+      const y = rows === 1 ? 360 : row === 0 ? 212 : 500;
+      const c = this.add.container(d.x, d.y - 20).setScale(0.15).setAlpha(0);
+      c.add(this.cardBack(d.r.rarity));
+      o.add(c);
+      this.grid.push({ c, x, y, open: false });
+      // 結晶が飛び上がって札になる
+      d.crystal.setVisible(false);
+      this.tweens.add({ targets: c, x, y, scale: 1, alpha: 1, delay: 120 + i * 45, duration: 380, ease: 'Back.out' });
+    });
+    this.gridNext = 0;
+    this.time.delayedCall(120 + n * 45 + 420, () => this.gridStep());
+  }
+
+  /** 札の裏（レアリティの色の縁と結晶） */
+  private cardBack(rarity: Rarity) {
+    const col = PILLAR_COLOR[rarity];
+    const g = this.add.graphics();
+    g.fillStyle(0x1c1230, 1).fillRoundedRect(-GRID_W / 2, -GRID_H / 2, GRID_W, GRID_H, 14);
+    g.lineStyle(rarity === 'SSR' ? 6 : 4, col, 1).strokeRoundedRect(-GRID_W / 2, -GRID_H / 2, GRID_W, GRID_H, 14);
+    g.lineStyle(2, col, 0.45).strokeRoundedRect(-GRID_W / 2 + 10, -GRID_H / 2 + 10, GRID_W - 20, GRID_H - 20, 10);
+    const glow = this.add.image(0, 0, FX_ATLAS, 'fx_glow').setTint(col).setBlendMode(blend.glow).setScale(rarity === 'SSR' ? 2.4 : 1.7).setAlpha(0.6);
+    const cr = this.makeCrystal(rarity).setScale(1.1);
+    this.tweens.add({ targets: cr, y: -6, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    return [glow, g, cr];
+  }
+
+  /** 次の札をめくる。SSR は一度ためてから、大きなカードで見せる */
+  private gridStep() {
+    if (this.phase === 'done') return;
+    const i = this.gridNext;
+    if (i >= this.drops.length) return this.gridDone();
+    const d = this.drops[i];
+    const slot = this.grid[i];
+    const r = d.r.rarity;
+    this.gridNext++;
+    const flip = () =>
+      this.flipCard(slot, d, () => {
+        if (r === 'SSR') {
+          this.next = i;
+          this.phase = 'card';
+          this.ssrIntro(d, () => this.showCard(d));
+          return;
+        }
+        this.time.delayedCall(this.gridFast ? 40 : r === 'SR' ? 360 : 170, () => this.gridStep());
+      });
+    if (r === 'SSR') {
+      // ため：札が金色に震える
+      this.gridFast = false;
+      const aura = this.add.image(slot.x, slot.y, FX_ATLAS, 'fx_glow').setTint(0xffd84d).setBlendMode(blend.glow).setScale(2).setAlpha(0).setDepth(805);
+      this.tweens.add({ targets: aura, alpha: 0.9, scale: 3.4, duration: 650 });
+      this.tweens.add({ targets: slot.c, angle: { from: -4, to: 4 }, duration: 60, yoyo: true, repeat: 5, onComplete: () => slot.c.setAngle(0) });
+      audio.charge(80);
+      this.time.delayedCall(700, () => {
+        audio.charge(null);
+        this.tweens.add({ targets: aura, alpha: 0, duration: 400, onComplete: () => aura.destroy() });
+        flip();
+      });
+    } else flip();
+  }
+
+  /** 札を裏返す（横に縮めて表に替え、また広げる） */
+  private flipCard(slot: (typeof this.grid)[number], d: Drop, then: () => void) {
+    const r = d.r.rarity;
+    this.tweens.add({
+      targets: slot.c,
+      scaleX: 0,
+      duration: this.gridFast ? 50 : 90,
+      ease: 'Quad.in',
+      onComplete: () => {
+        slot.c.removeAll(true);
+        slot.c.add(this.cardFace(d));
+        slot.open = true;
+        const col = PILLAR_COLOR[r];
+        if (r !== 'R') {
+          this.fx.emit({ tex: 'fx_ring', x: slot.x, y: slot.y, life: 0.5, scale: [0.3, r === 'SSR' ? 3 : 2], alpha: [1, 0], color: col, additive: true, depth: 1150 });
+          for (let k = 0; k < (r === 'SSR' ? 30 : 14); k++) {
+            const a = Math.random() * Math.PI * 2;
+            const v = 120 + Math.random() * 260;
+            this.fx.emit({ tex: 'fx_shell', x: slot.x, y: slot.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 2, life: 0.8, scale: [0.9, 0.1], alpha: [1, 0], color: [0xffffff, col], additive: true, depth: 1150 });
+          }
+        }
+        audio.drop(r === 'SSR' ? 2 : r === 'SR' ? 1 : 0);
+        this.tweens.add({ targets: slot.c, scaleX: 1, duration: this.gridFast ? 60 : 130, ease: 'Back.out', onComplete: then });
+      },
+    });
+  }
+
+  /** 札の表：一枚絵の上半身・レアリティ・名前・NEW */
+  private cardFace(d: Drop): Phaser.GameObjects.GameObject[] {
+    const r = d.r;
+    const col = PILLAR_COLOR[r.rarity];
+    const out: Phaser.GameObjects.GameObject[] = [];
+    const g = this.add.graphics();
+    g.fillStyle(r.rarity === 'SSR' ? 0x2a1c08 : r.rarity === 'SR' ? 0x22103a : 0x0e1a30, 1).fillRoundedRect(-GRID_W / 2, -GRID_H / 2, GRID_W, GRID_H, 14);
+    out.push(g);
+    if (r.rarity !== 'R') out.push(this.add.image(0, -10, FX_ATLAS, 'fx_glow').setTint(col).setBlendMode(blend.glow).setScale(r.rarity === 'SSR' ? 2.6 : 2).setAlpha(0.5));
+    const isTank = r.banner === 'tank';
+    const t = isTank ? TANKS[r.id as TankId] : null;
+    const name = t ? t.name : (PILOTS[r.id as PilotId]?.name ?? '');
+    const picH = GRID_H - 64;
+    if (t && hasPortrait(t.id)) {
+      const make = (key: string) => {
+        const src = this.textures.get(key).getSourceImage() as { width: number; height: number };
+        const sc = (picH * 2.3) / src.height;
+        const cw = Math.min(src.width, (GRID_W - 12) / sc);
+        const img = this.add.image(0, -GRID_H / 2 + 6, key).setOrigin(0.5, 0).setScale(sc);
+        img.setCrop((src.width - cw) / 2, 0, cw, picH / sc);
+        return img;
+      };
+      const key0 = portraitKey(t.id);
+      if (this.textures.exists(key0)) out.push(make(key0));
+      else
+        loadPortrait(this, t.id, (key) => {
+          const parent = g.active ? g.parentContainer : null;
+          if (parent) parent.addAt(make(key), parent.getIndex(g) + (r.rarity !== 'R' ? 2 : 1));
+        });
+    } else if (t) {
+      const pup = new Puppet(this, 0, picH / 2 - GRID_H / 2 + 60, t.id, 1.6);
+      out.push(pup.img);
+      this.puppets.push(pup);
+    }
+    // 下の名前の帯
+    const band = this.add.graphics();
+    band.fillStyle(0x0a0608, 0.85).fillRect(-GRID_W / 2 + 4, GRID_H / 2 - 58, GRID_W - 8, 54);
+    band.lineStyle(r.rarity === 'SSR' ? 6 : 4, col, 1).strokeRoundedRect(-GRID_W / 2, -GRID_H / 2, GRID_W, GRID_H, 14);
+    out.push(band);
+    out.push(textJP(this, 0, GRID_H / 2 - 30, name, name.length > 6 ? 18 : 22, RARITY_COLOR[r.rarity]).setOrigin(0.5).setStroke('#1a0e06', 5));
+    out.push(textPX(this, -GRID_W / 2 + 12, -GRID_H / 2 + 8, r.rarity, r.rarity === 'SSR' ? 30 : 26, RARITY_COLOR[r.rarity]).setStroke('#1a0e06', 6));
+    if (r.isNew) out.push(textPX(this, GRID_W / 2 - 10, -GRID_H / 2 + 12, 'NEW', 18, COLORS.yellow).setOrigin(1, 0).setStroke('#7a1a00', 5));
+    return out;
+  }
+
+  private gridDone() {
+    this.gridAllOpen = true;
+    this.hint.setText('札を押すと詳しく・ほかの所をタップで一覧へ');
+    this.tweens.add({ targets: this.hint, alpha: 0.5, duration: 700, yoyo: true, repeat: -1 });
+  }
+
+  /** めくり終えたあと：札を押してその1体を大きく見る */
+  private openFromGrid(i: number) {
+    const d = this.drops[i];
+    if (!d) return;
+    this.next = i;
+    this.phase = 'card';
+    this.showCard(d);
   }
 
   // ---------- 1体ずつの結果 ----------
@@ -705,7 +953,7 @@ export class SummonScene extends Phaser.Scene {
       this.time.delayedCall(ssr ? 700 : 400, () => pup.img.active && pup.play('attack'));
     }
     o.add(textPX(this, 1250, 690, `${this.next + 1} / ${this.drops.length}`, 18, COLORS.dim).setOrigin(1, 1));
-    o.add(textJP(this, 900, 700, this.next + 1 < this.drops.length ? 'タップで次へ' : 'タップで一覧へ', 17, COLORS.text).setOrigin(0.5, 1).setStroke('#1a0e06', 4));
+    o.add(textJP(this, 900, 700, this.gridOn ? 'タップで戻る' : this.next + 1 < this.drops.length ? 'タップで次へ' : 'タップで一覧へ', 17, COLORS.text).setOrigin(0.5, 1).setStroke('#1a0e06', 4));
     o.setAlpha(0);
     this.tweens.add({ targets: o, alpha: 1, duration: 200 });
     audio.reveal(r.rarity);
@@ -728,6 +976,12 @@ export class SummonScene extends Phaser.Scene {
     this.card = null;
     this.puppets = this.puppets.filter((p) => p.img.active && !o.exists(p.img));
     this.tweens.add({ targets: o, alpha: 0, duration: 150, onComplete: () => o.destroy(true) });
+    if (this.gridOn) {
+      // 10連：札の並びへ戻って続きをめくる
+      this.phase = 'grid';
+      if (!this.gridAllOpen) this.time.delayedCall(250, () => this.gridStep());
+      return;
+    }
     // 確認した柱は暗く
     const d = this.drops[this.next];
     d?.beams.forEach((b) => {

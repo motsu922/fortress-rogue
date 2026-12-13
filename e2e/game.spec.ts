@@ -868,7 +868,7 @@ test('一枚絵：騎士の詳細に一枚絵が出て、押すと全画面で�
   await expect.poll(() => page.evaluate(() => !!(window as unknown as { __game: any }).__game.scene.getScene('Select').children.getByName('portrait-full'))).toBe(false);
 });
 
-test('召喚の演出：宝箱へ投げる→光の柱→1体ずつ（一枚絵＋ドット絵）→一覧。SSR は金の宝箱と戦場の特別演出', async ({ page }) => {
+test('召喚の演出：宝箱へ投げる→揺れの途中で昇格→光の柱→札をまとめてめくる（SSR は大きなカード）→一覧', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -885,27 +885,19 @@ test('召喚の演出：宝箱へ投げる→光の柱→1体ずつ（一枚絵�
   await page.waitForFunction(() => (window as unknown as { __summon?: any }).__summon?.phase === 'ready', null, { timeout: 30_000 });
   expect(await page.evaluate(() => (window as unknown as { __summon: any }).__summon.event)).toBe('rainbow');
   await page.screenshot({ path: 'e2e/screenshots/summon-pillars.png' });
-  // 1体目（R）
-  await tapLogical(page, 640, 400);
-  await page.waitForFunction(() => !!(window as unknown as { __summon: any }).__summon.children.getByName('summon-card'));
+  // 複数：札がまとめて並び、順にめくれる（DECISIONS 423）
+  await tapLogical(page, 640, 660);
+  await page.waitForFunction(() => !!(window as unknown as { __summon: any }).__summon.children.getByName('summon-grid'));
   await page.waitForFunction(() => (window as unknown as { __game: any }).__game.textures.exists('portrait_guardian'));
-  // 2体目（SSR）：特別な演出のあとにカード
-  await expect
-    .poll(async () => {
-      await tapLogical(page, 640, 400);
-      await page.waitForTimeout(400);
-      return page.evaluate(() => (window as unknown as { __summon: any }).__summon.next);
-    }, { timeout: 20_000 })
-    .toBe(1);
-  await tapLogical(page, 640, 400);
-  await page.waitForFunction(() => !!(window as unknown as { __summon: any }).__summon.children.getByName('summon-card'), null, { timeout: 10_000 });
+  // SSR は札がためてからめくれ、大きなカードで見せる
+  await page.waitForFunction(() => !!(window as unknown as { __summon: any }).__summon.children.getByName('summon-card'), null, { timeout: 20_000 });
   await page.waitForTimeout(1200);
   await page.screenshot({ path: 'e2e/screenshots/summon-ssr.png' });
   void s;
-  // 残りを見て一覧へ
+  // 戻って残りをめくり、札の外をタップで一覧へ
   await expect
     .poll(async () => {
-      await tapLogical(page, 640, 400);
+      await tapLogical(page, 640, 660);
       await page.waitForTimeout(500);
       return page.evaluate(() => (window as unknown as { __game: any }).__game.scene.isActive('Gacha'));
     }, { timeout: 30_000 })
