@@ -70,10 +70,11 @@ describe('gacha', () => {
     for (let i = 0; i < 3000; i++) for (const r of pull(s, 'tank', 10, rng)!) counts[r.rarity]++;
     const n = 30000;
     // 10連保証と天井によりSR/SSRは設定値よりわずかに高くなる
-    expect(counts.SSR / n).toBeGreaterThan(0.025);
-    expect(counts.SSR / n).toBeLessThan(0.05);
-    expect(counts.SR / n).toBeGreaterThan(0.15);
-    expect(counts.SR / n).toBeLessThan(0.22);
+    // SSR 5%・SR 20%（DECISIONS 419）
+    expect(counts.SSR / n).toBeGreaterThan(0.045);
+    expect(counts.SSR / n).toBeLessThan(0.07);
+    expect(counts.SR / n).toBeGreaterThan(0.18);
+    expect(counts.SR / n).toBeLessThan(0.25);
   });
 
   it('every 10-pull contains at least one SR or better', () => {

@@ -58,9 +58,9 @@ export interface StoryChapter {
 
 /** 報酬（ダイヤは初めてのクリアと初めての★3で1回ずつ） */
 export const STORY_REWARD = {
-  firstClear: 50,
-  firstClearBoss: 150,
-  threeStars: 30,
+  firstClear: 150,
+  firstClearBoss: 500,
+  threeStars: 100,
 };
 
 const A: TankId = 'storm'; // 弓使い

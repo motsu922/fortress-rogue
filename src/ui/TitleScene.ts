@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
-import { save } from '../meta/store';
+import { persist, save } from '../meta/store';
+import { orbIcon } from './materialIcon';
 import { menuBg } from './menuBg';
 import { services } from './services';
-import { COLORS, NeonButton, textJP, fadeIn } from './widgets';
+import { COLORS, NeonButton, openModal, textJP, fadeIn } from './widgets';
 import { walletBar } from './currency';
 import { STORY_STAGES, storyStage } from '../data/story';
 import { nextStoryStage, storyStars } from '../meta/story';
@@ -139,6 +140,33 @@ export class TitleScene extends Phaser.Scene {
       audio.playTitleBgm();
     });
     this.input.keyboard?.on('keydown-ENTER', () => this.scene.start('Select', { mode: 'vsAi' }));
+    this.orbNotice();
+  }
+
+  /** 前からいた溢れたキャラを欠片に変えたお知らせ（一度だけ。DECISIONS 419） */
+  private orbNotice() {
+    const n = save.orb?.notice;
+    if (!n) return;
+    const m = openModal(this, 'オーブの欠片', {
+      w: 760,
+      h: 380,
+      onClose: () => {
+        if (save.orb) delete save.orb.notice;
+        persist();
+      },
+    });
+    m.c.add(orbIcon(this, 640, m.y + 120, 'orb_shard', 80));
+    m.c.add(
+      textJP(
+        this,
+        640,
+        m.y + 180,
+        `赤★6まで育て切ったキャラの、まだ育てていない同名 ${n.units}体を\nオーブの欠片 ${n.shards}個に変えました。\n欠片はショップの「オーブ」でオーブ・覚醒石・錬成石にできます。\n（育てた個体・編成中の個体はそのまま。設定で切り替えられます）`,
+        19,
+        COLORS.text,
+        { align: 'center', lineSpacing: 8 },
+      ).setOrigin(0.5, 0),
+    );
   }
 
   update(time: number) {

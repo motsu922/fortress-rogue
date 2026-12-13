@@ -1,7 +1,8 @@
 import { menuBg } from './menuBg';
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
-import { resetSave } from '../meta/store';
+import { persist, resetSave, save } from '../meta/store';
+import { orbAutoOn, setOrbAuto } from '../meta/orb';
 import { services } from './services';
 import { powerSaveOn, saveSettings, settings } from './settings';
 import { COLORS, NeonButton, headerBar, panel, textJP, fadeIn } from './widgets';
@@ -45,6 +46,11 @@ export class SettingsScene extends Phaser.Scene {
         if (settings.haptics) haptic('medium');
       }],
       ['性能表示（FPS）', () => (settings.showFps ? 'ON' : 'OFF'), () => (settings.showFps = !settings.showFps)],
+      // 赤★6まで育てたキャラが召喚で出たとき（DECISIONS 419）。所持データに入れる
+      ['育て切ったキャラ', () => (orbAutoOn(save) ? 'オーブの欠片に変える' : '手持ちに増やす'), () => {
+        setOrbAuto(save, !orbAutoOn(save));
+        persist();
+      }],
     ];
     rows.forEach(([label, value, toggle], i) => {
       const y = 120 + i * 56;

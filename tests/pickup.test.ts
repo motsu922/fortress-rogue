@@ -22,9 +22,9 @@ describe('自分で選ぶピックアップ（DECISIONS 329）', () => {
   it('選んだキャラは、同じレアリティの約半分（R・SR・SSR）', () => {
     expect(share('gambler', 'R')).toBeGreaterThan(0.45);
     expect(share('gambler', 'R')).toBeLessThan(0.6);
-    // SR・SSR は3体ずつしかいないので、選んだ分＋通常枠の1/3（DECISIONS 359）
-    expect(share('anemone', 'SR')).toBeGreaterThan(0.55);
-    expect(share('anemone', 'SR')).toBeLessThan(0.8);
+    // 選んだ分（半分）＋通常枠の 1/体数（SR は15体なので約0.53。DECISIONS 359・419）
+    expect(share('anemone', 'SR')).toBeGreaterThan(0.47);
+    expect(share('anemone', 'SR')).toBeLessThan(0.7);
     expect(share('marionetta', 'SSR')).toBeGreaterThan(0.5);
     expect(share('marionetta', 'SSR')).toBeLessThan(0.85);
   });

@@ -3,7 +3,7 @@ import { MENU_BG_IDS, menuBgKey, menuBgUrl } from './menuBg';
 import { MENU_ART_IDS, MENU_ICON_IDS, UI_ICON_IDS, menuIconKey, uiIconKey } from './menuDock';
 import { LINK_LOOK_IDS, linkLookKey } from '../data/links';
 import { loadGearImages } from './gearIcon';
-import { loadMaterialImages } from './materialIcon';
+import { loadMaterialImages, loadOrbImages } from './materialIcon';
 import { loadCurrencyImages } from './currency';
 import { loadShardImage } from './storyArt';
 import { registerBlendModes } from '../rendering/blend';
@@ -52,6 +52,7 @@ export class BootScene extends Phaser.Scene {
     });
     loadGearImages(this);
     loadMaterialImages(this);
+    loadOrbImages(this);
     loadCurrencyImages(this);
     loadShardImage(this);
     this.load.on('loaderror', () => {

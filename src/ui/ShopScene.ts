@@ -19,15 +19,19 @@ import { grantPurchase, onGemsGranted } from './purchases';
 import { openLegal } from './legal';
 import { currencyIcon, walletBar } from './currency';
 import { gearIcon } from './gearIcon';
-import { materialIcon } from './materialIcon';
+import { materialIcon, orbIcon } from './materialIcon';
+import type { OrbItemId } from './materialIcon';
+import { ORB } from '../data/orb';
+import { makeAwaken, makeOrbs, makeReforge, orbOf } from '../meta/orb';
 import { coverScreen, services } from './services';
 import { COLORS, NeonButton, drawCard, fadeIn, headerBar, openModal, textJP, textPX } from './widgets';
 
-type Tab = 'daily' | 'packs' | 'gems';
+type Tab = 'daily' | 'packs' | 'gems' | 'orb';
 const TABS: [Tab, string][] = [
   ['daily', '日替わりショップ'],
   ['packs', '強化パック'],
   ['gems', 'ダイヤ'],
+  ['orb', 'オーブ'],
 ];
 const RARITY_TIER = { R: 'plain', SR: 'SR', SSR: 'SSR' } as const;
 /** ストアの値段（その国の通貨）。一度取れたら使い回す。取れなければ data/shop の円で出す */
@@ -95,13 +99,14 @@ export class ShopScene extends Phaser.Scene {
     menuDock(this);
     walletBar(this, 1256, 6, { size: 18 });
     TABS.forEach(([id, label], i) => {
-      const b = new NeonButton(this, 230 + i * 410, 102, { w: 390, h: 56, label, size: 22, accent: COLORS.yellow, onPress: () => id !== this.tab && this.go(id) }).setName(`shop-tab-${id}`);
+      const b = new NeonButton(this, 175 + i * 310, 102, { w: 290, h: 56, label, size: 22, accent: COLORS.yellow, onPress: () => id !== this.tab && this.go(id) }).setName(`shop-tab-${id}`);
       b.setSelected(id === this.tab);
     });
     new NeonButton(this, 110, 676, { w: 180, h: 62, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.scene.start(this.back.scene, this.back.data) }).setName('shop-back');
     this.input.keyboard?.on('keydown-ESC', () => !this.busy && this.scene.start(this.back.scene, this.back.data));
     if (this.tab === 'daily') this.drawDaily();
     else if (this.tab === 'packs') this.drawPacks();
+    else if (this.tab === 'orb') this.drawOrb();
     else this.drawGems();
     // 本物の購入：受け取ったら演出（受け取りと保存は purchases.ts が先に済ませている）
     const off = onGemsGranted((_id, n) => {
@@ -290,6 +295,74 @@ export class ShopScene extends Phaser.Scene {
     this.toast('購入しました');
     this.time.delayedCall(600, () => this.refresh());
     persist();
+  }
+
+  // ── オーブ（育て切ったキャラの欠片から作る。DECISIONS 419） ──
+  private drawOrb() {
+    const o = orbOf(save);
+    const cards: { id: OrbItemId; name: string; have: string; desc: string; label: string; ok: boolean; act: () => boolean; done: string }[] = [
+      {
+        id: 'orb',
+        name: 'オーブ',
+        have: `欠片 ${o.shards} / ${ORB.shardsPerOrb}　オーブ ${o.orbs}`,
+        desc: `オーブの欠片${ORB.shardsPerOrb}個でオーブ1つ`,
+        label: '欠片をオーブにする',
+        ok: o.shards >= ORB.shardsPerOrb,
+        act: () => makeOrbs(save) > 0,
+        done: 'オーブを作りました',
+      },
+      {
+        id: 'awaken_stone',
+        name: '覚醒石',
+        have: `持っている数 ${o.awaken}`,
+        desc: `オーブ${ORB.orbsPerAwaken}つで1つ。SSRの覚醒で\n同じキャラ1体の代わりになる`,
+        label: `オーブ${ORB.orbsPerAwaken}つで作る`,
+        ok: o.orbs >= ORB.orbsPerAwaken,
+        act: () => makeAwaken(save),
+        done: '覚醒石を作りました',
+      },
+      {
+        id: 'reforge_stone',
+        name: '錬成石',
+        have: `持っている数 ${o.reforge}`,
+        desc: `オーブ1つで${ORB.reforgePerOrb}つ。装備の数値を引き直す（${ORB.reforgeCost.values}つ）\nオプションごと引き直す（${ORB.reforgeCost.options}つ）`,
+        label: `オーブ1つで${ORB.reforgePerOrb}つ作る`,
+        ok: o.orbs >= 1,
+        act: () => makeReforge(save),
+        done: '錬成石を作りました',
+      },
+    ];
+    cards.forEach((it, i) => {
+      const x = 70 + i * 390;
+      const y = 150;
+      const g = this.add.graphics();
+      drawCard(g, x, y, 350, 330, it.id === 'awaken_stone' ? 'SSR' : 'SR', { dim: !it.ok });
+      textJP(this, x + 175, y + 16, it.name, 26, COLORS.text).setOrigin(0.5, 0);
+      orbIcon(this, x + 175, y + 116, it.id, 96);
+      textJP(this, x + 175, y + 176, it.have, 18, COLORS.yellow).setOrigin(0.5, 0);
+      textJP(this, x + 175, y + 206, it.desc, 15, COLORS.dim, { align: 'center', lineSpacing: 2 }).setOrigin(0.5, 0);
+      const b = new NeonButton(this, x + 175, y + 290, { w: 300, h: 54, label: it.label, size: 20, accent: 0x7fe8ff, onPress: () => {
+        if (this.busy || !it.act()) return;
+        audio.select();
+        persist();
+        this.toast(it.done, 0x7fe8ff);
+        this.time.delayedCall(600, () => this.refresh());
+      } }).setName(`shop-orb-${it.id}`);
+      b.setEnabled(it.ok);
+    });
+    const g = this.add.graphics();
+    g.fillStyle(0x140a1c, 0.75).fillRoundedRect(70, 500, 1130, 130, 12);
+    const per = (['R', 'SR', 'SSR'] as const).map((r) => `${r} ${ORB.shards[r]}個`).join('・');
+    textJP(this, 96, 516, 'オーブの欠片の手に入れ方', 20, COLORS.yellow);
+    textJP(
+      this,
+      96,
+      548,
+      `赤★6まで育て切ったキャラが召喚でまた出ると、手持ちに増やさずにオーブの欠片になります（${per}）。\n覚醒石はキャラの覚醒画面、錬成石は装備の詳細で使います。変えるかどうかは設定で切り替えられます。`,
+      16,
+      COLORS.text,
+      { lineSpacing: 6, wordWrap: { width: 1080, useAdvancedWrap: true } },
+    );
   }
 
   // ── ダイヤ（広告・購入） ──

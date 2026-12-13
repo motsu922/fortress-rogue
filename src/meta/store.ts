@@ -4,6 +4,7 @@ import type { TankId } from '../data/tanks';
 import { addUnit, newSave, sanitizeSave, unlockAllHeroes } from './collection';
 import type { SaveData } from './collection';
 import { notifyStored } from '../platform/storageHook';
+import { convertSpares } from './orb';
 
 const KEY = 'fortress-rogue.save.v1';
 
@@ -57,5 +58,12 @@ export function persist(): void {
 
 export function resetSave(): void {
   Object.assign(save, newSave());
+  persist();
+}
+
+// 前からいた溢れたキャラ（育て切ったキャラの手を付けていない同名）を一度だけオーブの欠片に変える（DECISIONS 419）。
+// persist が試遊の定数を使うので、それを作った後（ファイルの最後）で行う
+if (!save.orb?.migrated) {
+  convertSpares(save);
   persist();
 }

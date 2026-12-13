@@ -25,6 +25,8 @@ import type { CodexState } from './codex';
 import { sanitizeCodex } from './codex';
 import type { InboxState } from './inbox';
 import { sanitizeInbox } from './inbox';
+import { sanitizeOrb } from '../data/orb';
+import type { OrbState } from '../data/orb';
 import type { RunState } from './expedition';
 import { GACHA } from '../data/gacha';
 import type { BannerId } from '../data/gacha';
@@ -152,6 +154,8 @@ export interface SaveData {
   codex?: CodexState;
   /** お知らせの既読・メールの受け取り（DECISIONS 267） */
   inbox?: InboxState;
+  /** オーブの欠片・オーブ・覚醒石・錬成石（DECISIONS 419） */
+  orb?: OrbState;
   /** 強化の素材の所持数（書・強化石・輝石。DECISIONS 174） */
   materials: Partial<Record<MaterialId, number>>;
   /** 装備の決まりの版（2＝装備レベル・ランダムオプションの作り直し後。DECISIONS 308） */
@@ -365,6 +369,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     event: sanitizeEvent(r.event),
     codex: sanitizeCodex(r.codex),
     inbox: sanitizeInbox(r.inbox),
+    orb: sanitizeOrb(r.orb),
   };
 }
 

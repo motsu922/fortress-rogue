@@ -25,10 +25,16 @@ import { effectText, mainShort, gearLv } from '../meta/gear';
 import { GEAR_KEY, GEAR_MAIN } from '../data/gear';
 import { menuBg } from './menuBg';
 import { services } from './services';
-import { COLORS, NeonButton, drawCard, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn, linkIconRow } from './widgets';
-import { atkValue } from './skillInfo';
+import { COLORS, NeonButton, drawCard, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn, linkIconRow, zoomArea } from './widgets';
+import { atkValue, skillStats } from './skillInfo';
+import { styledWeapons } from '../data/basicStyles';
+import { cooldownTurns } from '../data/turns';
+import { DEFAULT_DELAYS } from '../data/delays';
+import { RED_STAR_SKILL } from '../core/battle';
+import { evoName, evolutionPlan, evolutionText, evolvedWeapons, signatureOf } from '../data/evolutions';
+import { AWAKEN_ATK, AWAKEN_HP } from '../combat/loadout';
 import { walletBar } from './currency';
-import { initialStars } from '../meta/collection';
+import { STAR_MAX, initialStars, starLabel } from '../meta/collection';
 import type { Modal } from './widgets';
 import { WEAPONS } from '../data/weapons';
 
@@ -240,41 +246,13 @@ export class GachaScene extends Phaser.Scene {
     if (t.epithet) u.add(textJP(this, x0 + 16, top + ph - 62, t.epithet, 16, COLORS.text).setStroke('#1a0e06', 4));
     u.add(textJP(this, x0 + 16, top + ph - 40, t.name, 30, RARITY_COLOR.SSR).setStroke('#1a0e06', 6));
     u.add(textJP(this, x0 + cw - 14, top + ph - 30, t.role, 16, COLORS.text).setOrigin(1, 0).setStroke('#1a0e06', 4));
-    // 性能
-    const sy = top + ph + 12;
-    const stats: [string, string][] = [
-      ['HP', `${t.maxHp}`],
-      ['攻撃', `${atkValue(t.firepower)}`],
-      ['防御', `${t.defense ?? 0}`],
-      ['移動', `${t.moveRange}`],
-      ['素早さ', `${speedOf(t)}`],
-    ];
-    const sw = (cw - 24) / stats.length;
-    stats.forEach(([k, v], n) => {
-      const bx = x0 + 12 + n * sw;
-      const bg = this.add.graphics();
-      bg.fillStyle(0x000000, 0.35).fillRoundedRect(bx + 2, sy, sw - 4, 50, 6);
-      u.add(bg);
-      u.add(textJP(this, bx + sw / 2, sy + 4, k, 13, COLORS.dim).setOrigin(0.5, 0));
-      u.add(textJP(this, bx + sw / 2, sy + 22, v, 20, COLORS.text).setOrigin(0.5, 0));
-    });
-    // 固有スキル（★のわざ）
-    // 押すだけの固有スキルがあればそれ、無ければ★のわざ
+    // 特徴だけ（ステータス・わざの数値は「詳しく」に。DECISIONS 420）
+    const sy = top + ph + 14;
+    u.add(textJP(this, x0 + 16, sy, t.description, 16, COLORS.text, { wordWrap: { width: cw - 32, useAdvancedWrap: true }, lineSpacing: 4 }).setMaxLines(4).setName(`featured-desc-${i}`));
+    // 押すだけの固有スキルがあればそれ、無ければ★のわざ（名前だけ）
     const sig = t.weapons.find((wid) => WEAPONS[wid].instant) ?? (t.signature && t.weapons.includes(t.signature) ? t.signature : t.weapons[t.weapons.length - 1]);
-    const w = WEAPONS[sig];
-    u.add(textJP(this, x0 + 14, sy + 60, `★ ${weaponLabel(t, sig, w.name)}`, 19, COLORS.yellow));
-    u.add(textJP(this, x0 + 14, sy + 86, w.description, 14, COLORS.text, { wordWrap: { width: cw - 28, useAdvancedWrap: true } }).setMaxLines(2));
-    // 連鎖
-    const l = LINK_BY_ID[id];
-    if (l) {
-      const tier = l.awaken ? 'SSR' : l.look ? 'SR' : 'R';
-      u.add(textJP(this, x0 + 14, sy + 124, `連鎖・${LINK_TIER_NAME[tier]}【${l.name}】`, 16, 0xc0a0ff));
-      // 効果はアイコンで並べ、アイコンで分からない所だけ文で（DECISIONS 389・390）
-      const row = linkIconRow(this, x0 + 14, sy + 146, l, 30);
-      u.add(row);
-      u.add(textJP(this, x0 + 14 + row.width + 8, sy + 146, linkNoteText(l), 12, COLORS.dim, { wordWrap: { width: Math.max(60, cw - 36 - row.width), useAdvancedWrap: true } }).setMaxLines(3));
-    }
-    u.add(textJP(this, x0 + cw - 14, sy + 64, '詳しく ▶', 14, COLORS.dim).setOrigin(1, 0));
+    u.add(textJP(this, x0 + 16, top + ch - 44, `★ ${weaponLabel(t, sig, WEAPONS[sig].name)}`, 18, COLORS.yellow));
+    u.add(textJP(this, x0 + cw - 16, top + ch - 42, '詳しく ▶', 16, COLORS.cyan).setOrigin(1, 0));
     // 札の下半分を押すと詳細（立ち絵は全画面）
     const z = this.add.zone(cx, top + ph + (ch - ph) / 2, cw, ch - ph).setInteractive({ useHandCursor: true }).setName(`pickup-${i}`);
     z.on('pointerdown', () => this.openItem('tank', id));
@@ -379,6 +357,7 @@ export class GachaScene extends Phaser.Scene {
     if (this.overlay) return;
     audio.select();
     const isPilot = b === 'pilot';
+    if (!isPilot) return this.openHeroInfo(id as TankId);
     const name = isPilot ? PILOTS[id as PilotId].name : TANKS[id as TankId].name;
     const m = openModal(this, name, { w: 1000, h: 560, onClose: () => (this.modal = null) });
     this.modal = m;
@@ -411,6 +390,140 @@ export class GachaScene extends Phaser.Scene {
     }
     const owned = isPilot ? !!save.pilots[id as PilotId] : !!save.tanks[id as TankId];
     c.add(textJP(this, rx, y + 470, owned ? '入手済み' : 'まだ持っていない', 22, owned ? COLORS.green : COLORS.dim));
+  }
+
+  /** 英雄の詳細（DECISIONS 420）：左に全身絵とステータス、右は「わざ」「特性・連鎖」「覚醒」のタブ */
+  private openHeroInfo(id: TankId, tab: 'skills' | 'trait' | 'awaken' = 'skills') {
+    const t = TANKS[id];
+    this.modal?.root.destroy(true);
+    const m = openModal(this, t.epithet ? `${t.epithet} ${t.name}` : t.name, { w: 1240, h: 680, instant: !!this.modal, onClose: () => (this.modal = null) });
+    this.modal = m;
+    const { c, x, y } = m;
+    // 左：全身絵（押すと全画面）。絵が無ければドット絵
+    const lx = x + 30;
+    const aw = 360;
+    const ah = 372;
+    const g = this.add.graphics();
+    drawCard(g, lx, y + 58, aw, ah, t.rarity, hasPortrait(id) ? {} : { pedestal: { x: lx + aw / 2, y: y + 58 + ah - 30, w: 180 } });
+    c.add(g);
+    if (hasPortrait(id)) {
+      portraitInBox(this, c, id, lx + 3, y + 61, aw - 6, ah - 6, { focusY: 0.03, onTap: () => showPortraitFull(this, id) }).setName('hero-info-art');
+      c.add(unitImage(this, lx + aw - 50, y + 58 + ah - 12, id, 0, 2.6 * PORTRAIT_SCALE));
+      c.add(textJP(this, lx + 8, y + 58 + ah - 8, '押すと拡大', 13, COLORS.text).setOrigin(0, 1).setStroke('#1a0e06', 4));
+    } else c.add(unitImage(this, lx + aw / 2, y + 58 + ah - 30, id, 0, 6 * PORTRAIT_SCALE));
+    if (t.rarity === 'SSR') sparkles(this, c, lx, y + 58, aw, ah, 0xffe8a8, 4);
+    c.add(textPX(this, lx + 12, y + 70, t.rarity, 18, RARITY_COLOR[t.rarity]).setStroke('#1a0e06', 5));
+    c.add(textJP(this, lx + aw - 12, y + 70, t.role, 17, COLORS.text).setOrigin(1, 0).setStroke('#1a0e06', 4));
+    c.add(starRow(this, lx + 12, y + 98, initialStars(id), 20));
+    // ステータス（召喚画面の札と同じ数字）
+    const stats: [string, string][] = [
+      ['HP', `${t.maxHp}`],
+      ['攻撃', `${atkValue(t.firepower)}`],
+      ['防御', `${t.defense ?? 0}`],
+      ['移動', `${t.moveRange}`],
+      ['素早さ', `${speedOf(t)}`],
+    ];
+    const sw = aw / stats.length;
+    stats.forEach(([k, v], n) => {
+      const bx = lx + n * sw;
+      const bg = this.add.graphics();
+      bg.fillStyle(0x000000, 0.4).fillRoundedRect(bx + 2, y + 440, sw - 4, 58, 6);
+      c.add(bg);
+      c.add(textJP(this, bx + sw / 2, y + 444, k, 14, COLORS.dim).setOrigin(0.5, 0));
+      c.add(textJP(this, bx + sw / 2, y + 464, v, 22, COLORS.text).setOrigin(0.5, 0).setName(`hero-info-stat-${n}`));
+    });
+    c.add(textJP(this, lx, y + 512, t.description, 15, COLORS.text, { wordWrap: { width: aw, useAdvancedWrap: true }, lineSpacing: 3 }).setMaxLines(5));
+    const owned = !!save.tanks[id];
+    c.add(textJP(this, lx + aw, y + 650, owned ? '入手済み' : 'まだ持っていない', 17, owned ? COLORS.green : COLORS.dim).setOrigin(1, 1));
+    // 右：タブ
+    const rx = x + 420;
+    const rw = 790;
+    const tabs: ['skills' | 'trait' | 'awaken', string][] = [
+      ['skills', 'わざ'],
+      ['trait', '特性・連鎖'],
+      ['awaken', '覚醒'],
+    ];
+    tabs.forEach(([k, label], n) => {
+      const b = new NeonButton(this, rx + 110 + n * 230, y + 84, { w: 210, h: 48, label, size: 20, accent: COLORS.yellow, onPress: () => k !== tab && (audio.select(), this.openHeroInfo(id, k)) }).setName(`hero-info-tab-${k}`);
+      b.setSelected(k === tab);
+      c.add(b);
+    });
+    const top = y + 126;
+    const bottom = y + 660;
+    if (tab === 'skills') {
+      // わざ：説明と数値（スキルLv1・入手したときの星）
+      const stars = initialStars(id);
+      const ws = styledWeapons(t, evolvedWeapons(t, stars), WEAPONS);
+      const sig = signatureOf(t);
+      const rowH = Math.min(178, (bottom - top) / t.weapons.length);
+      t.weapons.forEach((wid, n) => {
+        const w = ws[wid] ?? WEAPONS[wid];
+        const ry = top + n * rowH;
+        const bg = this.add.graphics();
+        bg.fillStyle(0x000000, 0.3).fillRoundedRect(rx, ry + 4, rw, rowH - 10, 8);
+        c.add(bg);
+        const isSig = sig === wid;
+        c.add(textJP(this, rx + 14, ry + 12, `${isSig ? '★ ' : ''}${weaponLabel(t, wid, WEAPONS[wid].name)}`, 21, isSig ? COLORS.yellow : COLORS.text).setName(`hero-info-skill-${n}`));
+        if (w.instant) c.add(textJP(this, rx + rw - 14, ry + 14, '押すだけで発動', 14, COLORS.cyan).setOrigin(1, 0));
+        const lines = Math.max(1, Math.floor((rowH - 84) / 20));
+        c.add(textJP(this, rx + 14, ry + 42, w.description, 15, COLORS.text, { wordWrap: { width: rw - 28, useAdvancedWrap: true }, lineSpacing: 2 }).setMaxLines(lines));
+        const st = skillStats(w, { firepower: t.firepower, lv: 1, turnCd: cooldownTurns(w, DEFAULT_DELAYS) }).join('　');
+        c.add(textJP(this, rx + 14, ry + rowH - 34, st, 15, COLORS.green, { wordWrap: { width: rw - 28, useAdvancedWrap: true } }).setMaxLines(1));
+      });
+      // 全部はタップで大きく読める
+      zoomArea(this, c, rx, top, rw, bottom - top, () => ({
+        title: `${t.name}のわざ`,
+        body: t.weapons
+          .map((wid) => {
+            const w = ws[wid] ?? WEAPONS[wid];
+            return `${sig === wid ? '★' : '・'}${weaponLabel(t, wid, WEAPONS[wid].name)}\n${w.description}\n${skillStats(w, { firepower: t.firepower, lv: 1, turnCd: cooldownTurns(w, DEFAULT_DELAYS) }).join('　')}`;
+          })
+          .join('\n\n'),
+      }), 'zoom-hero-info-skills');
+    } else if (tab === 'trait') {
+      c.add(sectionTitle(this, rx, top + 10, `特性【${t.trait.name}】`, rw, COLORS.yellow));
+      c.add(textJP(this, rx + 10, top + 52, t.trait.text, 19, COLORS.text, { wordWrap: { width: rw - 20, useAdvancedWrap: true }, lineSpacing: 4 }).setName('hero-info-trait'));
+      const l = LINK_BY_ID[id];
+      const ly = top + 170;
+      if (l) {
+        const tier = l.awaken ? 'SSR' : l.look ? 'SR' : 'R';
+        c.add(sectionTitle(this, rx, ly, `連鎖・${LINK_TIER_NAME[tier]}【${l.name}】`, rw, 0xc0a0ff));
+        const row = linkIconRow(this, rx + 10, ly + 66, l, 44, { tags: true });
+        c.add(row);
+        c.add(textJP(this, rx + 10, ly + 116, linkNoteText(l), 17, COLORS.text, { wordWrap: { width: rw - 20, useAdvancedWrap: true }, lineSpacing: 4 }).setName('hero-info-link'));
+      } else {
+        c.add(sectionTitle(this, rx, ly, '連鎖', rw, 0xc0a0ff));
+        c.add(textJP(this, rx + 10, ly + 50, 'このキャラには連鎖が無い', 17, COLORS.dim));
+      }
+    } else {
+      const s0 = initialStars(id);
+      c.add(sectionTitle(this, rx, top + 10, '覚醒', rw, COLORS.yellow));
+      const sr = starRow(this, rx + 10, top + 52, s0, 22);
+      c.add(sr);
+      c.add(textJP(this, rx + 10 + sr.getBounds().width + 14, top + 50, `入手したときは${starLabel(s0)}。最大は${starLabel(STAR_MAX)}`, 17, COLORS.text));
+      c.add(textJP(this, rx + 10, top + 84, `覚醒1回ごとに HP +${Math.round(AWAKEN_HP * 100)}%・攻撃力 +${Math.round(AWAKEN_ATK * 100)}%・スキルポイント +1。同じキャラ1体を素材にする${t.rarity === 'SSR' ? '（SSRは覚醒石でも代えられる）' : ''}`, 16, COLORS.dim, { wordWrap: { width: rw - 20, useAdvancedWrap: true } }));
+      c.add(sectionTitle(this, rx, top + 150, '赤星で強くなる', rw, 0xff8a7a));
+      let ey = top + 190;
+      const plan = evolutionPlan(t);
+      for (const r of RED_STAR_SKILL) {
+        const evo = plan.filter((p) => p.red === r.red);
+        const lines = [`★わざの性能 ×${r.mult.toFixed(2)}`, ...evo.map((p) => `${evoName(weaponLabel(t, p.weapon, WEAPONS[p.weapon].name), p.tier)}に進化：${evolutionText(p.weapon, p.tier, plan.some((q) => q.weapon === p.weapon && q.red < p.red))}`)];
+        c.add(textPX(this, rx + 10, ey, `赤★${r.red}`, 18, 0xff8a7a));
+        const tx = textJP(this, rx + 90, ey - 2, lines.join('\n'), 16, COLORS.text, { wordWrap: { width: rw - 100, useAdvancedWrap: true }, lineSpacing: 3 }).setName(`hero-info-red-${r.red}`);
+        c.add(tx);
+        ey += Math.max(30, tx.height) + 14;
+      }
+      // 赤星で増えない段の進化（あれば）
+      for (const p of plan.filter((q) => !RED_STAR_SKILL.some((r) => r.red === q.red))) {
+        const tx = textJP(this, rx + 10, ey, `赤★${p.red} ${evoName(weaponLabel(t, p.weapon, WEAPONS[p.weapon].name), p.tier)}に進化：${evolutionText(p.weapon, p.tier)}`, 16, COLORS.text, { wordWrap: { width: rw - 20, useAdvancedWrap: true } });
+        c.add(tx);
+        ey += tx.height + 10;
+      }
+      zoomArea(this, c, rx, top + 140, rw, Math.min(bottom, ey) - (top + 140), () => ({
+        title: `${t.name}の赤星`,
+        body: RED_STAR_SKILL.map((r) => [`赤★${r.red}：★わざの性能 ×${r.mult.toFixed(2)}`, ...plan.filter((p) => p.red === r.red).map((p) => `　${evoName(weaponLabel(t, p.weapon, WEAPONS[p.weapon].name), p.tier)}に進化：${evolutionText(p.weapon, p.tier, plan.some((q) => q.weapon === p.weapon && q.red < p.red))}`)].join('\n')).join('\n\n'),
+      }), 'zoom-hero-info-awaken');
+    }
   }
 
   private doPull(count: 1 | 10) {
@@ -513,6 +626,9 @@ export class GachaScene extends Phaser.Scene {
     if (r.isNew) {
       tag = 'NEW!';
       tagCol = COLORS.yellow;
+    } else if (r.orbShards) {
+      tag = `育成済み→オーブの欠片+${r.orbShards}`;
+      tagCol = COLORS.cyan;
     } else if (r.gear) {
       tag = `${r.owned}個目`;
       tagCol = COLORS.green;

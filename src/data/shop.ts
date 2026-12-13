@@ -11,7 +11,7 @@ export type ShopCurrency = 'gems' | 'coins';
 export type ShopBag = Partial<Record<MaterialId, number>> & { coins?: number; gems?: number };
 
 /** 広告でダイヤ */
-export const AD_GEMS = { amount: 30, perDay: 5 } as const;
+export const AD_GEMS = { amount: 500, perDay: 2 } as const;
 
 /** 勝ったあとに広告を見ると、その戦闘の金貨と素材をもう一度もらえる（報酬2倍）。1日の回数。DECISIONS 416 */
 export const AD_DOUBLE = { perDay: 5 } as const;
@@ -27,10 +27,10 @@ export interface GemProduct {
   yen: number;
 }
 export const GEM_PRODUCTS: readonly GemProduct[] = [
-  { id: 'gems_120', name: 'ダイヤの粒', gems: 120, bonus: 0, yen: 160 },
-  { id: 'gems_650', name: 'ダイヤの小袋', gems: 600, bonus: 50, yen: 800 },
-  { id: 'gems_1400', name: 'ダイヤの宝箱', gems: 1200, bonus: 200, yen: 1600 },
-  { id: 'gems_3800', name: 'ダイヤの山', gems: 3000, bonus: 800, yen: 4000 },
+  { id: 'gems_120', name: 'ダイヤの粒', gems: 1000, bonus: 0, yen: 120 },
+  { id: 'gems_650', name: 'ダイヤの小袋', gems: 6700, bonus: 300, yen: 800 },
+  { id: 'gems_1400', name: 'ダイヤの宝箱', gems: 13300, bonus: 1700, yen: 1600 },
+  { id: 'gems_3800', name: 'ダイヤの山', gems: 33300, bonus: 6700, yen: 4000 },
 ];
 /** それぞれの商品をはじめて買うと、ダイヤが2倍 */
 export const FIRST_BUY_MULT = 2;
