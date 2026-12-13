@@ -15,6 +15,7 @@ import { bgmForStage } from '../data/bgm';
 import { LINK_STACK_POWER, LINK_TIER_COLOR, LINK_TIER_NAME, linkFor, linkIconKey, linkLookKey, linkShort, lookOf } from '../data/links';
 import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS, TANKS, weaponLabel } from '../data/tanks';
 import { STORY_SWARM, SWARM } from '../data/swarm';
+import { STORY_ENEMY_DAMAGE } from '../data/storyDesign';
 import { ENEMY_DAMAGE } from '../data/difficulty';
 import { initialStars, isAutoUnit, setAutoUnit, unitById } from '../meta/collection';
 import { tutState } from '../meta/tutorial';
@@ -242,7 +243,7 @@ export class BattleScene extends Phaser.Scene {
           controller: 'ai',
           difficulty: cfg.difficulty,
           // 群れのステージの元の敵（雑魚でない敵）は少し弱く：味方は先に群れとも戦うので（DECISIONS 344）
-          firepowerMult: (cfg.arena?.uid ? 1 : ENEMY_DAMAGE[cfg.difficulty]) * (cfg.swarm && !e.mob ? STORY_SWARM.eliteDamage : 1),
+          firepowerMult: (cfg.arena?.uid ? 1 : ENEMY_DAMAGE[cfg.difficulty]) * (cfg.swarm && !e.mob ? STORY_SWARM.eliteDamage : cfg.story && !cfg.swarm ? STORY_ENEMY_DAMAGE : 1),
           // ストーリーの敵は頭に当てても一撃必殺にしない（DECISIONS 346）
           ...(cfg.story ? { noExecute: true } : {}),
           name: def.boss ? 'BOSS' : `E${i + 1}`,

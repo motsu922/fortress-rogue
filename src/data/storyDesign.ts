@@ -53,8 +53,21 @@ export interface StageDesign {
   foes: Foe[];
 }
 
+/** ストーリーの敵のダメージ倍率（群れのころの元の敵 0.5 倍の代わり。敵が増えた分を和らげる） */
+export const STORY_ENEMY_DAMAGE = 0.7;
+
 /** 敵の数の上限 */
 export const STORY_MAX_FOES = 6;
+
+/**
+ * ★3 の目標ターン数（Battle.turn＝敵も含めた全員の手番の数）。「移動＋わざ1回」（DECISIONS 427）で手番が増えたので、
+ * 前の目標（足した敵の分を含む）を STORY_GOAL_MULT 倍にする。AI 同士の試合（tests/story_keys.sim.test.ts）で
+ * かぎを持つ3人が勝つのにそれより多くかかったステージは、その数にする（STORY_GOALS）。
+ */
+export const STORY_GOAL_MULT = 3;
+export const STORY_GOALS: Record<string, number> = {
+  '1-2': 22, '1-4': 38, '1-6': 36, '2-1': 40, '2-2': 67, '2-3': 60, '2-4': 32, '2-6': 47, '5-3': 57,
+};
 
 /** 魔物（英雄でない敵）のレベル：章ごと（英雄の敵はステージに書いたレベル） */
 export const STORY_MONSTER_LEVEL = [1, 1, 1, 4, 8, 12, 16, 18, 20];

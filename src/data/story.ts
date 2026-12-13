@@ -5,7 +5,7 @@
 import type { Difficulty } from '../core/types';
 import type { TankId } from './tanks';
 import { STORY_INTERLUDES } from './storyInterludes';
-import { STAGE_DESIGN, type StageDesign } from './storyDesign';
+import { STAGE_DESIGN, STORY_GOAL_MULT, STORY_GOALS, type StageDesign } from './storyDesign';
 import { TANKS } from './tanks';
 
 export type Speaker = TankId | 'narr';
@@ -947,12 +947,13 @@ for (const c of STORY) for (const s of c.stages) {
   if (pre) s.before = [...pre, ...s.before];
 }
 
-// ステージの作り（DECISIONS 426）：敵は最大6体。足した敵の数だけ ★3 のターン数を延ばす。英雄の敵の星は元のまま
+// ステージの作り（DECISIONS 426）：敵は最大6体。足した敵の数だけ ★3 のターン数を延ばし、「移動＋わざ1回」（DECISIONS 427）に合わせて伸ばす。英雄の敵の星は元のまま
 for (const c of STORY) for (const s of c.stages) {
   const d = STAGE_DESIGN[s.id];
   if (!d) continue;
   const orig = s.enemies;
-  s.turnGoal += Math.max(0, d.foes.length - orig.length) + (d.goalAdd ?? 0);
+  const before = (s.turnGoal + Math.max(0, d.foes.length - orig.length) + (d.goalAdd ?? 0)) * STORY_GOAL_MULT;
+  s.turnGoal = Math.max(before, STORY_GOALS[s.id] ?? 0);
   s.enemies = d.foes.map((e) => {
     const o = orig.find((x) => x.id === e.id);
     const hero = !TANKS[e.id]?.monster;
