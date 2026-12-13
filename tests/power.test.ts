@@ -19,4 +19,9 @@ describe('省電力のコマ数（DECISIONS 321）', () => {
     expect(wantedFps(true, true, true, true)).toBe(CALM_FPS);
     expect(wantedFps(false, true, false, true)).toBe(0);
   });
+  it('省電力「強」は戦闘もずっと 30（DECISIONS 445）', () => {
+    expect(wantedFps(true, true, true, false, true)).toBe(30);
+    expect(wantedFps(true, true, false, false, true)).toBe(30);
+    expect(wantedFps(false, true, true, false, true)).toBe(0);
+  });
 });

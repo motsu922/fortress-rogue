@@ -4,7 +4,7 @@ import { audio } from '../audio/audio';
 import { persist, resetSave, save } from '../meta/store';
 import { orbAutoOn, setOrbAuto } from '../meta/orb';
 import { services } from './services';
-import { powerSaveOn, saveSettings, settings } from './settings';
+import { powerSaveMaxOn, powerSaveOn, saveSettings, settings } from './settings';
 import { COLORS, NeonButton, headerBar, openModal, panel, textJP, fadeIn } from './widgets';
 import { walletBar } from './currency';
 import { menuDock } from './menuDock';
@@ -37,7 +37,17 @@ export class SettingsScene extends Phaser.Scene {
         settings.quality = settings.quality === 'high' ? 'low' : 'high';
         services.bg?.setQuality(settings.quality);
       }],
-      ['省電力（スマホ向け）', () => (powerSaveOn() ? 'ON（発熱をおさえる）' : 'OFF'), () => (settings.powerSave = !powerSaveOn())],
+      // OFF → ON → 強 → OFF（DECISIONS 445）
+      ['省電力（スマホ向け）', () => (powerSaveMaxOn() ? '強（戦闘も軽く）' : powerSaveOn() ? 'ON（発熱をおさえる）' : 'OFF'), () => {
+        if (!powerSaveOn()) {
+          settings.powerSave = true;
+          settings.powerSaveMax = false;
+        } else if (!settings.powerSaveMax) settings.powerSaveMax = true;
+        else {
+          settings.powerSave = false;
+          settings.powerSaveMax = false;
+        }
+      }],
       ['効果音', () => (settings.sfx ? 'ON' : 'OFF'), () => (settings.sfx = !settings.sfx)],
       ['BGM', () => (settings.bgm ? 'ON' : 'OFF'), () => (settings.bgm = !settings.bgm)],
       ['画面振動', () => (settings.shake ? 'ON' : 'OFF'), () => (settings.shake = !settings.shake)],

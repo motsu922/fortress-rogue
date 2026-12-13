@@ -29,10 +29,24 @@ class AudioEngine {
     if (!this.ctx) {
       const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AC) return;
-      this.ctx = new AC();
+      // 音の切れ・プチプチ対策（DECISIONS 447）：
+      // - latencyHint 'playback'：音を作る区切りを大きめにして、画面録画や重い計算の最中でも音が途切れにくくする（効果音が数十ミリ秒遅れるだけ）
+      // - 出口にリミッター：効果音がたくさん重なっても音が割れない（割れた音は録画でひどいノイズになる）
+      try {
+        this.ctx = new AC({ latencyHint: 'playback' });
+      } catch {
+        this.ctx = new AC();
+      }
       this.master = this.ctx.createGain();
       this.master.gain.value = 0.8;
-      this.master.connect(this.ctx.destination);
+      const limiter = this.ctx.createDynamicsCompressor();
+      limiter.threshold.value = -6;
+      limiter.knee.value = 4;
+      limiter.ratio.value = 12;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.2;
+      this.master.connect(limiter);
+      limiter.connect(this.ctx.destination);
       this.sfxBus = this.ctx.createGain();
       this.sfxBus.connect(this.master);
       this.bgmBus = this.ctx.createGain();

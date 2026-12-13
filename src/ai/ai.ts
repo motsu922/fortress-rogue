@@ -171,6 +171,13 @@ export const AI_TUNING = { linkBonus: 35, monsterLinkMult: 1, noBehind: false };
  * - refineTop：粗く調べたとき、細かく調べ直す上位の候補の数
  */
 export const AI_SPEED = { step: 6, moveStep: 9, maxSpots: 5, refineTop: 3 };
+const AI_SPEED_NORMAL = { ...AI_SPEED };
+/** 省電力「強」（DECISIONS 445）：弾の角度・強さの刻みを粗くして、考える計算をおよそ3分の1減らす（歩く先の候補を減らす案は軽くならなかった） */
+export const AI_SPEED_LIGHT = { step: 8, moveStep: 12, maxSpots: 5, refineTop: 3 };
+/** 画面（BattleScene）が戦闘の始めに呼ぶ。シミュレーション・テストは呼ばない（いつも通常） */
+export function setAiLight(on: boolean): void {
+  Object.assign(AI_SPEED, on ? AI_SPEED_LIGHT : AI_SPEED_NORMAL);
+}
 export function linkBonus(links: number, ev: { expectedDamage: number }, monster = false): number {
   return links > 0 && ev.expectedDamage > 0 ? links * AI_TUNING.linkBonus * (monster ? AI_TUNING.monsterLinkMult : 1) : 0;
 }

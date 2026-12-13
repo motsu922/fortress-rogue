@@ -710,7 +710,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
     id: 'powder_keg', name: '爆薬樽', short: 'POWDER KEG',
     description: '着いた所に爆薬樽を置く。その場では爆発せず、次の手番が早く来る。樽が爆風に巻き込まれると大爆発。仲間の攻撃でも起爆できる。起爆されなくても、自分の次の手番の始めに爆発する。',
     delayKey: 'moveOnly', behavior: 'standard', muzzleSpeed: 500, mass: 1.6, gravityScale: 1, windFactor: 0.7,
-    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, keg: { damage: 400, blastRadius: 66, craterRadius: 30, craterShape: 'circle', rockPower: 0.8 } },
+    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, keg: { damage: 480, blastRadius: 66, craterRadius: 30, craterShape: 'circle', rockPower: 0.8 } },
     fx: { color: 0xff9040, trailColor: 0xff6020, explosionScale: 2, shake: 16 },
   },
   time_sand: {

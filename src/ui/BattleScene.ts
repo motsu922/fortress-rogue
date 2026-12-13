@@ -43,10 +43,11 @@ import { effectSheet, familiarAnimKey, familiarSheet, projectileImage } from '..
 import type { FamiliarAnim } from '../rendering/spriteSheets';
 import { TankView } from '../rendering/tankView';
 import { Material } from '../terrain/terrain';
+import { setAiLight } from '../ai/ai';
 import { AiController } from './aiController';
 import { services, uiOffset } from './services';
 import type { BattleConfig } from './services';
-import { battleModeNow, powerSaveOn, saveSettings, settings } from './settings';
+import { battleModeNow, powerSaveMaxOn, powerSaveOn, saveSettings, settings } from './settings';
 import { setBattleCalm } from './power';
 import { ATB } from '../data/atb';
 import { PVP, pvpTune } from '../data/pvp';
@@ -301,6 +302,7 @@ export class BattleScene extends Phaser.Scene {
     this.battle = new Battle(setup);
     this.ai = new AiController(this.battle);
     this.ai.thinkBudgetMs = 8; // 考えるのを数フレームに分けて、画面を止めない（DECISIONS 322。毎フレーム update で合わせる）
+    setAiLight(powerSaveMaxOn()); // 省電力「強」：考える計算を軽く（DECISIONS 445）
     this.rtAi = new RealtimeAi(this.battle);
     const stage = getStage(stageId);
     services.bg?.setTheme(stage.theme);
@@ -316,8 +318,10 @@ export class BattleScene extends Phaser.Scene {
     this.applyGroundArt(stage.theme);
 
     this.battle.tanks.forEach((t) => this.views.push(new TankView(this, t, Math.min(2, t.team))));
-    this.effects = new Effects(this, settings.quality === 'high' ? 1100 : 450);
-    this.effects.intensity = settings.quality === 'high' ? 1 : 0.55;
+    // 省電力「強」は、画質「低」と同じだけ演出の粒を減らす（DECISIONS 445）
+    const richFx = settings.quality === 'high' && !powerSaveMaxOn();
+    this.effects = new Effects(this, richFx ? 1100 : 450);
+    this.effects.intensity = richFx ? 1 : 0.55;
     this.guide = this.add.graphics().setDepth(45);
 
     const cam = this.cameras.main;
@@ -2564,6 +2568,13 @@ export class BattleScene extends Phaser.Scene {
           this.kegViews.get(e.id)?.destroy();
           this.kegViews.delete(e.id);
           this.popup({ x: e.x, y: e.y - 40, text: '大爆発！', color: 0xff6020, big: true });
+          // 爆薬樽の大爆発は特別に派手に（DECISIONS 446）：火柱・二重の衝撃波・二段目の炸裂、画面が一瞬オレンジに光る
+          this.effects.kegBlast(e.x, e.y, WEAPONS.powder_keg.warhead.keg?.blastRadius ?? 66);
+          if (this.evMine) {
+            this.cameras.main.flash(160, 255, 150, 60, true);
+            services.bg?.flash(0.7);
+          }
+          this.shake(10, 320);
         }
         break;
       }

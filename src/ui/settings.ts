@@ -15,6 +15,8 @@ export interface Settings {
   haptics: boolean;
   /** 省電力：スマホの発熱を抑える（メニューは30コマ・背景の描き直しを間引く・画面全体の発光を切る。DECISIONS 321） */
   powerSave?: boolean;
+  /** 省電力「強」（DECISIONS 445）：戦闘もずっと 30コマ・敵や味方オートの考える計算を軽く・演出を控えめ。自分で選んだときだけ */
+  powerSaveMax?: boolean;
 }
 
 const KEY = 'fortress-rogue.settings.v1';
@@ -66,4 +68,9 @@ export function isMobileDevice(): boolean {
 /** 省電力が効いているか（自分で選んでいなければ、スマホでは ON） */
 export function powerSaveOn(): boolean {
   return settings.powerSave ?? isMobileDevice();
+}
+
+/** 省電力「強」が効いているか（DECISIONS 445） */
+export function powerSaveMaxOn(): boolean {
+  return powerSaveOn() && !!settings.powerSaveMax;
 }

@@ -140,8 +140,11 @@ export class Effects {
     if (this.live.length >= this.limit) return;
     const img = this.pool.pop() ?? this.scene.add.image(0, 0, FX_ATLAS, o.tex);
     img.setTexture(FX_ATLAS, o.tex).setPosition(o.x, o.y).setVisible(true).setActive(true);
-    img.setBlendMode(o.additive ? blend.glow : Phaser.BlendModes.NORMAL);
-    img.setDepth(o.depth ?? (o.additive ? 60 : 50));
+    const bm = o.additive ? blend.glow : Phaser.BlendModes.NORMAL;
+    if (img.blendMode !== bm) img.setBlendMode(bm);
+    // 奥行きを付け直すと、画面の部品ぜんぶの並べ替えが走る（火花1粒ごと）。同じ値なら付け直さない（DECISIONS 445）
+    const d = o.depth ?? (o.additive ? 60 : 50);
+    if (img.depth !== d) img.setDepth(d);
     img.setRotation(o.rot ?? 0);
     const [c0, c1] = Array.isArray(o.color) ? o.color : [o.color ?? 0xffffff, o.color ?? 0xffffff];
     img.setTint(c0);
@@ -336,6 +339,37 @@ export class Effects {
       const a = rand(-Math.PI * 0.9, -Math.PI * 0.1);
       const sp = rand(120, 300);
       this.emit({ tex: 'fx_shell', x: x + rand(-R / 3, R / 3), y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.9, 1.5), drag: 0.4, gravity: 480, scale: [rand(0.8, 1.6), 0.8], alpha: [1, 0.9], color: debrisColors[i % debrisColors.length], rotV: rand(-12, 12), depth: 55 });
+    }
+  }
+
+  /**
+   * ボルカの爆薬樽の大爆発（DECISIONS 446）：火柱・二重の衝撃波・四方へ伸びる炎の舌・少し遅れた二段目の炸裂・火の粉の雨。
+   * どれも 1.2秒以内に消える短い粒だけ（スマホの負担を小さく）。intensity（画質「低」・省電力「強」）で粒の数が減る
+   */
+  kegBlast(x: number, y: number, R: number) {
+    const k = this.intensity;
+    // 白い芯の閃光と、大きな二重の衝撃波
+    this.emit({ tex: 'fx_core', x, y: y - 6, life: 0.22, scale: [R / 14, R / 6], alpha: [1, 0], color: 0xffffff, additive: true, depth: 72 });
+    this.emit({ tex: 'fx_ring', x, y: y - 4, life: 0.5, scale: [0.05, R / 12], alpha: [1, 0], color: 0xfff0c0, additive: true, depth: 72 });
+    this.emit({ tex: 'fx_ring', x, y: y - 4, life: 0.75, scale: [0.05, R / 8], alpha: [0.6, 0], color: 0xff6020, additive: true, depth: 72 });
+    // 火柱（真上へ噴き上がる）
+    for (let i = 0; i < 14 * k; i++) {
+      this.emit({ tex: 'fx_glow', x: x + rand(-R * 0.18, R * 0.18), y: y - rand(0, 10), vx: rand(-14, 14), vy: -rand(220, 520), life: rand(0.45, 0.8), drag: 2.6, gravity: -40, scale: [R / 34, R / 70], alpha: [1, 0], color: [0xfff0a0, 0xff2a00], additive: true, depth: 70 });
+    }
+    // 四方へ伸びる炎の舌
+    for (let i = 0; i < 16 * k; i++) {
+      const a = rand(-Math.PI, 0.15);
+      const sp = rand(260, 520);
+      this.emit({ tex: 'fx_spark', x, y: y - 4, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.25, 0.5), drag: 3, gravity: 120, scale: [1.4, 0.4], alpha: [1, 0], color: [0xffe080, 0xff3010], additive: true, stretch: true, depth: 71 });
+    }
+    // 少し遅れて二段目の炸裂（「ドドン」）
+    this.scene.time.delayedCall(130, () => {
+      this.emit({ tex: 'fx_glow', x, y: y - R * 0.35, life: 0.45, scale: [R / 16, R / 7], alpha: [1, 0], color: [0xffe0a0, 0xff4010], additive: true, depth: 70 });
+      this.emit({ tex: 'fx_ring', x, y: y - R * 0.35, life: 0.45, scale: [0.05, R / 14], alpha: [0.8, 0], color: 0xffd090, additive: true, depth: 71 });
+    });
+    // 火の粉の雨（上がってから落ちる）
+    for (let i = 0; i < 20 * k; i++) {
+      this.emit({ tex: 'fx_px', x: x + rand(-R / 3, R / 3), y: y - rand(0, R / 3), vx: rand(-160, 160), vy: rand(-340, -140), life: rand(0.7, 1.2), drag: 0.6, gravity: 380, scale: [0.8, 0.3], alpha: [1, 0], color: [0xfff0a0, 0xff5010], additive: true, depth: 57 });
     }
   }
 

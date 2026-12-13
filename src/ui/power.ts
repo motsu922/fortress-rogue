@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { services } from './services';
-import { powerSaveOn } from './settings';
+import { powerSaveMaxOn, powerSaveOn } from './settings';
 
 /**
  * 省電力（DECISIONS 321）：スマホの発熱・電池の減りを抑える。
@@ -9,6 +9,7 @@ import { powerSaveOn } from './settings';
  * - 背景の絵（別のキャンバス）は 1秒に30コマまで
  * - 戦闘でも、何も動いていない間（狙いを考えている間・敵が考えている間）は 1秒に30コマ。
  *   弾が飛ぶ・カメラが動く・指で触る・キャラが動くと、すぐ 60 に戻る（DECISIONS 444）
+ * - 省電力「強」（設定で選んだとき）：戦闘・召喚もずっと 30コマ（DECISIONS 445）
  */
 const SMOOTH_SCENES = ['Battle', 'Summon'];
 let fastDisplay = false;
@@ -38,9 +39,9 @@ export function setBattleCalm(c: boolean): void {
   applyNow?.();
 }
 
-export function wantedFps(save: boolean, smooth: boolean, fast: boolean, still = false): number {
+export function wantedFps(save: boolean, smooth: boolean, fast: boolean, still = false, max = false): number {
   if (!save) return 0;
-  if (!smooth) return 30;
+  if (!smooth || max) return 30; // 省電力「強」は戦闘・召喚も 30（DECISIONS 445）
   if (still) return CALM_FPS;
   return fast ? 60 : 0; // 60Hz の画面で 60 を指定すると、わずかなずれでコマが飛ぶので指定しない
 }
@@ -52,7 +53,7 @@ export function installPowerSave(game: Phaser.Game): void {
     const save = powerSaveOn();
     const smooth = SMOOTH_SCENES.some((k) => game.scene.isActive(k));
     const still = calm && game.scene.isActive('Battle') && !game.scene.isActive('Summon');
-    const fps = wantedFps(save, smooth, fastDisplay, still);
+    const fps = wantedFps(save, smooth, fastDisplay, still, powerSaveMaxOn());
     services.bg?.setMaxFps?.(save ? 30 : 0);
     if (fps === cur) return;
     cur = fps;
