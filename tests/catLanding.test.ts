@@ -8,7 +8,7 @@ function setup(): BattleSetup {
     seed: 3, stageId: 'highland', mode: 'vsAi',
     units: [
       { tankId: 'cat_blades', team: 0, controller: 'human', name: 'P0' },
-      { tankId: 'orc_warrior', team: 1, controller: 'ai', difficulty: 'normal', name: 'E0' },
+      { tankId: 'guardian', team: 1, controller: 'ai', difficulty: 'normal', name: 'E0' }, // 近接の敵（後衛狩り DECISIONS 437 の倍率が乗らないように）
     ],
   };
 }

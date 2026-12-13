@@ -19,6 +19,8 @@ export interface SkillStatOpts {
   starMult?: number;
   /** ターン制のクールダウン（自分の手番の回数。無ければ出さない） */
   turnCd?: number;
+  /** 防御力（誓いの盾の厚さを出す。DECISIONS 438） */
+  defense?: number;
   /** リアルタイムのクールタイム（秒） */
   cooldown?: number;
 }
@@ -50,6 +52,9 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     out.push(`${w.instant.turns}ターン`);
   } else if (w.cast === 'selfShield') {
     out.push(`盾 ${Math.round((w.selfShield ?? 0) * sp)}`);
+  } else if (w.cast === 'teamShield' && w.teamShield) {
+    const k = w.teamShield.mult * sp;
+    out.push(o.defense !== undefined ? `味方全員に盾 ${Math.round(o.defense * k)}（防御力×${k.toFixed(2)}）` : `味方全員に盾 防御力×${k.toFixed(2)}`);
   } else if (w.cast === 'encore') {
     if (w.encoreBuff) out.push(`攻撃 ×${bonus(w.encoreBuff).toFixed(2)}`);
   } else if (w.cast === 'familiarBoost' && w.familiarBoost) {

@@ -80,7 +80,7 @@ describe('騎士（特攻と突き飛ばし）', () => {
   });
 
   it('盾を構えるわざは無い。2つ目は突き飛ばし：近くの敵を斬って後ろへ突き飛ばす（DECISIONS 378）', () => {
-    expect(TANKS.guardian.weapons).toEqual(['leap', 'knock_strike']); // 騎士系は1番目が特攻（DECISIONS 245）
+    expect(TANKS.guardian.weapons).toEqual(['leap', 'knock_strike', 'oath_shield']); // 騎士系は1番目が特攻（DECISIONS 245）。誓いの盾は DECISIONS 438
     for (const t of TANK_LIST) for (const w of t.weapons) expect(w === 'guard' || w === 'counter_stance', `${t.id} ${w}`).toBe(false);
     const b = new Battle(setup('guardian'));
     myTurn(b);

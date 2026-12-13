@@ -149,6 +149,8 @@ export interface TankDef {
   healCutAura?: number;
   /** DECISIONS 431：空から降りてきた敵が近く（140）に着地すると斬り返す倍率（跳び掛かり 240 が基準） */
   airAmbush?: number;
+  /** 後衛狩り（ミャオ。DECISIONS 437）：近接でない敵への跳び掛かりの倍率 */
+  rangedHunt?: number;
   /** DECISIONS 431：いるだけで、敵の回復量のこの割合がダメージになる */
   healInvertAura?: number;
   /** 猫の着地（ミャオ）：跳んだ所より低い敵に跳び掛かると、落ちた高さで威力が上がる。fullDrop の高さで max 倍 */
@@ -684,8 +686,8 @@ const HEROES: TankDef[] = [
     climbMaxDeg: 50,
     delayMult: 1,
     initiative: 25,
-    weapons: ['leap', 'knock_strike'],
-    trait: { name: '守護騎士', text: '防御力が高い・近くの仲間への攻撃を肩代わり' },
+    weapons: ['leap', 'knock_strike', 'oath_shield'],
+    trait: { name: '守護騎士', text: '防御力が高い・近くの仲間への攻撃を肩代わり・誓いの盾で味方全員に防御力分の盾' },
     barrelStyle: 'sword',
     palette: { dark: '#4a1218', mid: '#8a2028', light: '#c43a3a', hi: '#ffb0a0', accent: '#f0c040', neon: 0xe05a4a },
     intercept: 100,
@@ -948,7 +950,7 @@ const HEROES: TankDef[] = [
  * ガチャ限定キャラ（召喚でだけ手に入る）。性能は下敷きの職業を少しだけ強めたもの（腕前で覆せる範囲）。
  * chassis は下敷きの職業（コード描画の絵・手持ち武器の形に使う）。絵は public/sprites の一覧シート（gacha_sheet.png）から。
  */
-const COUNTER_KEYS = ['antiAir', 'summonBreaker', 'headWard', 'healCurse', 'antiSummonAura', 'groundAura', 'headWardAura', 'healCutAura', 'airAmbush', 'healInvertAura'] as const;
+const COUNTER_KEYS = ['antiAir', 'summonBreaker', 'headWard', 'healCurse', 'antiSummonAura', 'groundAura', 'headWardAura', 'healCutAura', 'airAmbush', 'healInvertAura', 'rangedHunt'] as const;
 function limited(baseId: TankId, d: Partial<TankDef> & Pick<TankDef, 'id' | 'name' | 'nameEn' | 'rarity' | 'description' | 'weapons'>): TankDef {
   const b = { ...HEROES.find((h) => h.id === baseId)! };
   // 強キャラ対策の力（DECISIONS 431）はそのキャラだけのもの：元にしたキャラから引き継がない
@@ -1038,8 +1040,8 @@ const LIMITED: TankDef[] = [
   // ── 盗賊 ──
   limited('phantom', { id: 'cat_blades', rarity: 'SR', name: 'ミャオ', epithet: '猫耳の双剣士', nameEn: 'MYAO', role: '近接・奇襲',
     description: '気まぐれな猫族の双剣使い。猫の爪で引っかかれた敵は、しばらく動きが鈍る。',
-    maxHp: 1140, antiAir: 3, groundAura: 1, airAmbush: 3, weapons: ['stab', 'swap_blade', 'ambush'], stabEffect: { kind: 'slow', amount: 90 }, signature: 'swap_blade', catLanding: { fullDrop: 200, max: 2 },
-    trait: { name: '猫の着地', text: '高い所から跳び掛かるほど強い（跳んだ所から200下で最大×2）・当たった敵にスロウ・跳ぶのに移動力不要・当てると移動力が戻る・空を飛ぶ・宙にいる敵への跳び掛かりは3倍・いるだけで敵は羽ばたき・肩代わりができない・空から近くに降りてきた敵を斬り返す' },
+    maxHp: 1140, antiAir: 3, groundAura: 1, airAmbush: 3, rangedHunt: 1.8, weapons: ['stab', 'swap_blade', 'ambush'], stabEffect: { kind: 'slow', amount: 90 }, signature: 'swap_blade', catLanding: { fullDrop: 200, max: 2 },
+    trait: { name: '猫の着地', text: '高い所から跳び掛かるほど強い（跳んだ所から200下で最大×2）・当たった敵にスロウ・跳ぶのに移動力不要・当てると移動力が戻る・近接でない敵（後衛）への跳び掛かりは1.8倍・空を飛ぶ・宙にいる敵への跳び掛かりは3倍・いるだけで敵は羽ばたき・肩代わりができない・空から近くに降りてきた敵を斬り返す' },
     weaponNames: { stab: '猫跳び', swap_blade: '猫だまし', ambush: '猫隠れ' } }),
   limited('phantom', { id: 'shadow_assassin', rarity: 'SSR', name: 'シェイド', epithet: '影走りの暗殺者', nameEn: 'SHADE', role: '近接・暗殺',
     description: '名も顔も捨てた暗殺者。毒を塗った刃で刺し、影に分身を残して攻撃をかわし、弱った敵を背後から一撃で仕留める。',

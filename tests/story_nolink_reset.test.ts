@@ -45,3 +45,10 @@ describe('データをリセット（DECISIONS 435）', () => {
     expect(save.shop?.starter).toBe(true);
   });
 });
+
+describe('ミャオの後衛狩り（DECISIONS 437）', () => {
+  it('近接でない敵への跳び掛かりは1.8倍で、ほかのキャラには付かない', () => {
+    expect(TANKS.cat_blades.rangedHunt).toBe(1.8);
+    expect(Object.values(TANKS).filter((d) => d.rangedHunt).map((d) => d.id)).toEqual(['cat_blades']);
+  });
+});

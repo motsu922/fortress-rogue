@@ -956,7 +956,7 @@ export class SelectScene extends Phaser.Scene {
     const lvT = textJP(this, x + W - 34, 6, `${redStarSkillMult(u.stars) > 1 ? `赤星×${redStarSkillMult(u.stars).toFixed(2)}　` : ''}スキルLv ${lv}/${PROGRESSION.skillMax}`, 22, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
     const desc = textJP(this, x + 34, 52, tier ? `${w.description}\n【${EVO_MARK[tier]}】${evolutionText(wid, tier)}` : w.description, 24, COLORS.text, { wordWrap: { width: W - 68, useAdvancedWrap: true }, lineSpacing: 6 });
     const starMult = redStarSkillMult(u.stars);
-    const now = skillStats(w, { firepower, lv, turnCd, starMult });
+    const now = skillStats(w, { firepower, lv, turnCd, starMult, defense: tank.defense });
     let yy = 66 + desc.height;
     const parts: Phaser.GameObjects.GameObject[] = [title, lvT, desc];
     const head = (s: string, col: number) => {
@@ -972,7 +972,7 @@ export class SelectScene extends Phaser.Scene {
     line(now.join('　'), COLORS.yellow);
     if (lv < PROGRESSION.skillMax) {
       head(`次 Lv ${lv + 1}/${PROGRESSION.skillMax}`, COLORS.dim);
-      line(skillStats(w, { firepower, lv: lv + 1, turnCd, starMult }).join('　'), COLORS.green);
+      line(skillStats(w, { firepower, lv: lv + 1, turnCd, starMult, defense: tank.defense }).join('　'), COLORS.green);
     }
     head('', COLORS.dim);
     const H = yy + 10;

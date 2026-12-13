@@ -19,11 +19,13 @@ export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' |
   // アネモネ・ハルモニア（DECISIONS 195）
   | 'puppet_turret' | 'puppet_volley' | 'encore'
   // からくり系（R ネジ・SSR マリオネッタ。DECISIONS 264）
-  | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard';
+  | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard'
+  // アルト（DECISIONS 438）
+  | 'oath_shield';
 /** 使い魔の種類（見た目と既定の強さ）：アネモネの砲台・ネジのぜんまい兵・マリオネッタのからくり騎士 */
 export type TurretKind = 'cannon' | 'soldier' | 'knight' | 'shadow';
 /** 押すだけのわざ：volley＝自分の使い魔が撃つ、grandVolley＝味方全員の使い魔が撃つ、tune＝味方全員の使い魔を整備、encore＝アンコール */
-export type CastKind = 'volley' | 'grandVolley' | 'tune' | 'encore' | 'selfShield' | 'familiarBoost' | 'abyss' | 'wrathBurst' | 'soulChain' | 'rescue';
+export type CastKind = 'volley' | 'grandVolley' | 'tune' | 'encore' | 'selfShield' | 'teamShield' | 'familiarBoost' | 'abyss' | 'wrathBurst' | 'soulChain' | 'rescue';
 /** 破壊力形状。新しい形状は terrain/terrain.ts の carve に追加する。 */
 export type CraterShape = 'circle' | 'drill' | 'wide';
 /** 弾の振る舞い。新武器（貫通・跳弾・重力弾など）は combat/weaponBehaviors.ts に登録して追加する。 */
@@ -178,6 +180,8 @@ export interface WeaponDef {
   volleyMult?: number;
   /** 糸の守り（selfShield）：自分に張る盾の量（自分の手番2回で消える。DECISIONS 286） */
   selfShield?: number;
+  /** 誓いの盾（アルト。DECISIONS 438）：味方全員に、使った人の防御力 × mult の盾 */
+  teamShield?: { mult: number };
   /** 千の糸の号令（familiarBoost）：味方全員の使い魔の攻撃 mult 倍が、自分の手番 turns 回のあいだ続く（DECISIONS 286） */
   familiarBoost?: { mult: number; turns: number };
   /** アンコール（真）：もう一度動く仲間の次の1回の攻撃をこの倍率に */
@@ -256,7 +260,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
 };
 
 // ---------- 機体ごとの専用武器 ----------
-const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'miasma_cloud' | 'drill_shot' | 'abyss_call' | 'knock_strike' | 'wrath_burst' | 'soul_chain' | 'wing_rescue' | 'crimson_slash' | 'star_gate' | 'puppet_thread' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId | 'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard'>, WeaponDef> = {
+const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'miasma_cloud' | 'drill_shot' | 'abyss_call' | 'knock_strike' | 'wrath_burst' | 'soul_chain' | 'wing_rescue' | 'crimson_slash' | 'star_gate' | 'puppet_thread' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId | 'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard' | 'oath_shield'>, WeaponDef> = {
   howitzer: {
     id: 'howitzer',
     name: '火球',
@@ -1033,7 +1037,7 @@ const MECHANICS: Record<MechanicId, WeaponDef> = {
 };
 
 /** アネモネ（からくり砲台）とハルモニア（アンコール）のわざ（DECISIONS 195） */
-const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard', WeaponDef> = {
+const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard' | 'oath_shield', WeaponDef> = {
   // ── からくり系（DECISIONS 264）：使い魔は「からくり」。誰の使い魔でも、ネジの整備・マリオネッタの大一斉射撃が効く ──
   tin_soldier: {
     id: 'tin_soldier', name: 'ぜんまい兵', short: 'SOLDIER',
@@ -1079,6 +1083,14 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
     warhead: NO_WARHEAD, cast: 'selfShield', selfShield: 400, cooldownTurns: 2,
     fx: { color: 0xffe0c0, trailColor: 0xffe0c0, explosionScale: 0, shake: 0 },
+  },
+  // アルト（DECISIONS 438）：防御力がそのまま盾の厚さになる
+  oath_shield: {
+    id: 'oath_shield', name: '誓いの盾', short: 'OATH',
+    description: '狙わずに押すだけ。味方全員（自分も）に、自分の防御力と同じだけの盾を張る。盾はダメージを肩代わりし、その味方の手番2回で消える。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
+    warhead: NO_WARHEAD, cast: 'teamShield', teamShield: { mult: 1 }, cooldownTurns: 3,
+    fx: { color: 0xffe8a0, trailColor: 0xffe8a0, explosionScale: 0, shake: 0 },
   },
   puppet_volley: {
     id: 'puppet_volley', name: '一斉射撃', short: 'VOLLEY',

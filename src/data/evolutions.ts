@@ -112,6 +112,7 @@ export const EVOLUTIONS: Partial<Record<WeaponId, Evolution>> = {
   purge_return: { kai: { text: '祓った仲間を少し癒す', apply: (w) => ({ ...w, warhead: { ...w.warhead, purgeReturn: { ...w.warhead.purgeReturn!, heal: 80 } } }) }, shin: { text: '広く祓う', apply: (w) => ({ ...w, warhead: { ...w.warhead, purgeReturn: { radius: Math.round(w.warhead.purgeReturn!.radius * 1.4) } } }) } },
   miasma_cloud: { kai: { text: '雲が広がる', apply: wh((h) => (h.zone ? { zone: { ...h.zone, radius: Math.round(h.zone.radius * 1.25) } } : {})) }, shin: { text: '毒が濃く、1手番長く残る', apply: wh((h) => (h.zone ? { zone: { ...h.zone, amount: Math.round(h.zone.amount * 1.4), turns: h.zone.turns + 1 } } : {})) } },
   // 構えの代わり（DECISIONS 378）
+  oath_shield: { kai: { text: '盾が厚い（防御力×1.3）', apply: (w) => (w.teamShield ? { ...w, teamShield: { mult: w.teamShield.mult * 1.3 } } : w) } },
   knock_strike: { kai: { text: '強く当たる（威力 +25%）', apply: (w) => (w.melee ? { ...w, melee: { ...w.melee, damage: Math.round(w.melee.damage * 1.25) } } : w) }, shin: { text: 'もっと遠くへ突き飛ばす', apply: (w) => (w.melee ? { ...w, melee: { ...w.melee, knock: Math.round((w.melee.knock ?? 0) * 1.35) } } : w) } },
   wrath_burst: { kai: { text: '早く使える（クールダウン -1）', apply: cdDown }, shin: { text: '衝撃波が広い', apply: (w) => ({ ...w, warhead: { ...w.warhead, blastRadius: Math.round(w.warhead.blastRadius * 1.3) } }) } },
   soul_chain: { kai: { text: '鎖が遠くまで届く', apply: (w) => ({ ...w, warhead: { ...w.warhead, blastRadius: Math.round(w.warhead.blastRadius * 1.3) } }) }, shin: { text: '早く使える（クールダウン -1）', apply: cdDown } },

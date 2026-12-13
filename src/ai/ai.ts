@@ -724,6 +724,18 @@ export function castValue(battle: Battle, me: TankState, cast: CastKind): number
     }
     return v;
   }
+  if (cast === 'teamShield') {
+    // 誓いの盾（DECISIONS 438）：盾がまだない味方ごとに、HPが減っているほど・近くに敵がいるほど高い
+    const amount = battle.teamShieldAmount(me);
+    let v = 0;
+    for (const a of battle.tanks) {
+      if (!a.alive || a.team !== me.team || a.mob || a.dormant || (a.shield ?? 0) >= amount * 0.5) continue;
+      const near = battle.tanks.filter((t) => t.alive && t.team !== me.team && Math.abs(t.x - a.x) < 420).length;
+      const hurt = 1 - a.hp / a.maxHp;
+      v += amount * (0.2 + hurt * 0.8 + near * 0.08);
+    }
+    return v;
+  }
   if (cast === 'selfShield') {
     // 糸の守り：もう盾があれば使わない。HPが減っているほど・近くに敵がいるほど高い
     if ((me.shield ?? 0) > 0) return 0;

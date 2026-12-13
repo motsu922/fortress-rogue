@@ -1732,7 +1732,9 @@ export class Battle {
       if (drop > 1.05) this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'catDrop', value: Math.round(drop * 100), x: t.x, y: t.y });
       const air = pounce && def.antiAir && (od.flight || od.flying || !o.grounded || (od.jumpMult ?? 1) >= 1.5) ? def.antiAir : 1;
       if (air > 1) o.wingCut = 2;
-      let damage = Math.max(1, Math.round((w.leap!.damage ?? 0) * backMult * strike * drop * air * this.firepowerOf(t) * od.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id) * this.markMult(t, o) * this.incomingMult(t, o)));
+      // 後衛狩り（ミャオ。DECISIONS 437）：近接でない敵への跳び掛かりは倍率
+      const hunt = pounce && def.rangedHunt && !isMeleeDef(od) ? def.rangedHunt : 1;
+      let damage = Math.max(1, Math.round((w.leap!.damage ?? 0) * backMult * strike * drop * air * hunt * this.firepowerOf(t) * od.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id) * this.markMult(t, o) * this.incomingMult(t, o)));
       // 暗殺：弱った敵を背後から一撃
       if (behind && def.assassinate && !od.boss && o.hp <= o.maxHp * def.assassinate) damage = o.hp;
       damage += this.takeWrath(t, o);
@@ -2983,6 +2985,11 @@ export class Battle {
     }
   }
 
+  /** 誓いの盾の厚さ（DECISIONS 438）：防御力（装備込み）× 倍率 × わざの強さ */
+  teamShieldAmount(t: TankState, w: WeaponDef = this.weaponFor(t, 'oath_shield')): number {
+    return (this.defOf(t).defense ?? 0) * (w.teamShield?.mult ?? 1) * this.skillPower(t, w.id);
+  }
+
   /** 狙わずに押すわざ（DECISIONS 195）。使えない時（砲台が無い・直前に動いた仲間がいない）は false */
   private castSkill(t: TankState, w: WeaponDef): boolean {
     if (w.cast === 'volley') {
@@ -3066,6 +3073,18 @@ export class Battle {
       t.shield = Math.max(t.shield ?? 0, Math.round((w.selfShield ?? 0) * k));
       t.shieldTurns = this.gearTurns(t, t, 2, false);
       this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'shield', value: t.shield, x: t.x, y: t.y });
+      return true;
+    }
+    // 誓いの盾（アルト。DECISIONS 438）：味方全員に、自分の防御力（装備込み）× わざの強さ の盾（その味方の手番2回で消える）
+    if (w.cast === 'teamShield' && w.teamShield) {
+      const amount = Math.round(this.teamShieldAmount(t, w));
+      if (amount <= 0) return false;
+      for (const a of this.tanks) {
+        if (!a.alive || a.team !== t.team || a.mob || a.dormant) continue;
+        a.shield = Math.max(a.shield ?? 0, amount);
+        a.shieldTurns = this.gearTurns(t, a, 2, false);
+        this.emit({ type: 'status', tick: this.tick, unitId: a.id, sourceId: t.id, kind: 'shield', value: a.shield, x: a.x, y: a.y });
+      }
       return true;
     }
     // 千の糸の号令（マリオネッタ）：味方全員の使い魔の攻撃を上げる（自分の手番 turns 回のあいだ。DECISIONS 286）

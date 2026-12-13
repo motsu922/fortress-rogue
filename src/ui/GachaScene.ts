@@ -486,7 +486,7 @@ export class GachaScene extends Phaser.Scene {
         if (w.instant) c.add(textJP(this, rx + rw - 14, ry + 14, '押すだけで発動', 14, COLORS.cyan).setOrigin(1, 0));
         const lines = Math.max(1, Math.floor((rowH - 84) / 20));
         c.add(textJP(this, rx + 14, ry + 42, w.description, 15, COLORS.text, { wordWrap: { width: rw - 28, useAdvancedWrap: true }, lineSpacing: 2 }).setMaxLines(lines));
-        const st = skillStats(w, { firepower: t.firepower, lv: 1, turnCd: cooldownTurns(w, DEFAULT_DELAYS) }).join('　');
+        const st = skillStats(w, { firepower: t.firepower, lv: 1, turnCd: cooldownTurns(w, DEFAULT_DELAYS), defense: t.defense }).join('　');
         c.add(textJP(this, rx + 14, ry + rowH - 34, st, 15, COLORS.green, { wordWrap: { width: rw - 28, useAdvancedWrap: true } }).setMaxLines(1));
       });
       // 全部はタップで大きく読める
@@ -495,7 +495,7 @@ export class GachaScene extends Phaser.Scene {
         body: t.weapons
           .map((wid) => {
             const w = ws[wid] ?? WEAPONS[wid];
-            return `${sig === wid ? '★' : '・'}${weaponLabel(t, wid, WEAPONS[wid].name)}\n${w.description}\n${skillStats(w, { firepower: t.firepower, lv: 1, turnCd: cooldownTurns(w, DEFAULT_DELAYS) }).join('　')}`;
+            return `${sig === wid ? '★' : '・'}${weaponLabel(t, wid, WEAPONS[wid].name)}\n${w.description}\n${skillStats(w, { firepower: t.firepower, lv: 1, turnCd: cooldownTurns(w, DEFAULT_DELAYS), defense: t.defense }).join('　')}`;
           })
           .join('\n\n'),
       }), 'zoom-hero-info-skills');
