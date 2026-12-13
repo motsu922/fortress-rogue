@@ -19,19 +19,15 @@ import type { AnimName, LoadedSheet } from '../rendering/spriteSheets';
 import { gearIcon } from './gearIcon';
 import { loadPortrait } from './portrait';
 import { RARITY_COLOR } from './SelectScene';
-import { services, uiOffset } from './services';
+import { services } from './services';
 import { COLORS, NeonButton, starRow, textJP, textPX } from './widgets';
 
 /**
  * 召喚の演出（DECISIONS 154）：専用の戦場で、キャラが宝箱へ投げる → 宝箱が開き、レアリティの色の光の柱を放つ結晶が飛び出す
  * → 1体ずつ結果（一枚絵＋ドット絵）→ ガチャ画面の一覧へ戻る。
- * SSR があると宝箱が金色になり、戦場に特別な演出（隕石・竜・虹・雷・桜・金の雨）がランダムで1つ入る。
+ * SSR は揺れの途中で宝箱が金色に化ける（戦場の特別演出は DECISIONS 424 でやめた）。
  * 抽選はガチャ画面で済んでいる（ここは見せるだけ。演出の乱数は Math.random でよい）。
  */
-
-/** SSR のときの戦場の特別演出 */
-export const SSR_EVENTS = ['meteor', 'dragon', 'rainbow', 'thunder', 'petals', 'goldrain'] as const;
-export type SsrEvent = (typeof SSR_EVENTS)[number];
 
 const GROUND = 600;
 const CHEST_X = 1040;
@@ -47,8 +43,6 @@ const ART = {
   sheets: [
     { key: 'summon_chest_normal', file: 'chest_normal.png', w: 204, h: 182 },
     { key: 'summon_chest_ssr', file: 'chest_ssr.png', w: 210, h: 182 },
-    { key: 'summon_meteor', file: 'meteor.png', w: 155, h: 127 },
-    { key: 'summon_particles', file: 'particles.png', w: 87, h: 90 },
   ],
   images: [
     ['summon_crystal_r', 'crystal_r.png'],
@@ -111,8 +105,6 @@ export class SummonScene extends Phaser.Scene {
   private puppets: Puppet[] = [];
   private drops: Drop[] = [];
   private best: Rarity = 'R';
-  /** SSR のときの特別演出（テストで固定できる） */
-  event: SsrEvent | null = null;
   /** 'stage'（宝箱まで）→ 'ready'（結晶が並んだ）→ 'grid'（10連：札をめくる）／'card'（1体の結果を見ている）→ 'done' */
   phase: 'stage' | 'ready' | 'grid' | 'card' | 'done' = 'stage';
   /** 10連の札（DECISIONS 423） */
@@ -130,7 +122,7 @@ export class SummonScene extends Phaser.Scene {
     super('Summon');
   }
 
-  init(data: { results: PullResult[]; back?: { scene: string; data?: object }; event?: SsrEvent; sky?: BackgroundThemeId }) {
+  init(data: { results: PullResult[]; back?: { scene: string; data?: object }; sky?: BackgroundThemeId }) {
     this.forceSky = data.sky ?? null;
     this.results = data.results ?? [];
     this.back = data.back ?? { scene: 'Gacha' };
@@ -146,7 +138,6 @@ export class SummonScene extends Phaser.Scene {
     this.gridFast = false;
     this.gridNext = 0;
     this.best = this.results.some((r) => r.rarity === 'SSR') ? 'SSR' : this.results.some((r) => r.rarity === 'SR') ? 'SR' : 'R';
-    this.event = this.best === 'SSR' ? (data.event ?? SSR_EVENTS[Math.floor(Math.random() * SSR_EVENTS.length)]) : null;
   }
 
   /** 始めた時刻（テスト用） */
@@ -378,7 +369,7 @@ export class SummonScene extends Phaser.Scene {
 
   /**
    * 投げる → 当たる → 宝箱が揺れる（白）→ SR 以上なら紫に光ってもう一度揺れる → SSR なら一瞬止まって金の箱に化け、
-   * 戦場の特別演出 → 開いて結晶が飛び出し、光の柱（DECISIONS 423：結果がわかるのは揺れの途中から）
+   * 開いて結晶が飛び出し、光の柱（DECISIONS 423：結果がわかるのは揺れの途中から）
    */
   private runStage(thrower: Puppet, chest0: ReturnType<SummonScene['makeChest']>) {
     const timers: Phaser.Time.TimerEvent[] = [];
@@ -403,7 +394,7 @@ export class SummonScene extends Phaser.Scene {
       this.burstOut(ch.h);
     };
     /** 金の箱に化ける（SSR） */
-    const promote = (withEvent: boolean) => {
+    const promote = () => {
       if (promoted) return;
       promoted = true;
       this.tweens.killTweensOf(ch.c);
@@ -422,7 +413,6 @@ export class SummonScene extends Phaser.Scene {
       this.cameras.main.shake(650, 0.014);
       services.bg?.flash(1);
       audio.perfect();
-      if (withEvent && this.event) this.playEvent(this.event);
     };
     /** 揺れ（n 往復・振れ幅 amp 度） */
     const shake = (n: number, amp: number, speed: number, then: () => void) =>
@@ -437,7 +427,7 @@ export class SummonScene extends Phaser.Scene {
     this.stageSkip = () => {
       timers.forEach((t) => t.remove());
       this.tweens.killTweensOf(thrower.img);
-      if (this.best === 'SSR') promote(true);
+      if (this.best === 'SSR') promote();
       open();
       this.time.delayedCall(10, () => this.drops.forEach((d) => this.landNow(d)));
     };
@@ -492,9 +482,9 @@ export class SummonScene extends Phaser.Scene {
                 this.tweens.killTweensOf(ch.inner);
                 ch.inner.setAlpha(0);
                 at(520, () => {
-                  promote(true);
+                  promote();
                   this.tweens.add({ targets: dim, fillAlpha: 0, duration: 500, onComplete: () => dim.destroy() });
-                  at(1700, () => shake(2, 7, 80, open));
+                  at(900, () => shake(2, 7, 80, open));
                 });
               });
             });
@@ -1002,113 +992,6 @@ export class SummonScene extends Phaser.Scene {
     // 召喚の曲から、タイトルなどの曲へ戻す
     audio.playTitleBgm();
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start(back.scene, back.data));
-  }
-
-  // ---------- SSR の戦場の特別演出 ----------
-  playEvent(ev: SsrEvent) {
-    const night = (a: number) => {
-      const r = this.add.rectangle(640, 360, 2560, 1440, 0x060410, 0).setDepth(4);
-      this.tweens.add({ targets: r, fillAlpha: a, duration: 600 });
-      return r;
-    };
-    const label = { meteor: '星が降る……！', dragon: '竜が空を渡る……！', rainbow: '虹がかかった……！', thunder: '雷鳴がとどろく……！', petals: '花が舞い上がる……！', goldrain: '黄金が降りそそぐ……！' }[ev];
-    const t = textJP(this, 640, 90, label, 30, 0xfff0b0).setOrigin(0.5).setStroke('#2a1400', 6).setDepth(60).setAlpha(0);
-    this.tweens.add({ targets: t, alpha: 1, duration: 300, hold: 1600, yoyo: true, onComplete: () => t.destroy() });
-    if (ev === 'meteor') {
-      night(0.5);
-      for (let k = 0; k < 9; k++) {
-        this.time.delayedCall(250 + k * 260, () => {
-          const sx = 700 + Math.random() * 700;
-          const art = this.textures.exists('summon_meteor');
-          const m = art ? this.add.image(sx, -30, 'summon_meteor', 0).setScale(0.55 + Math.random() * 0.3).setDepth(6) : this.add.image(sx, -30, FX_ATLAS, 'fx_core').setTint(0xffb060).setBlendMode(blend.glow).setScale(0.7).setDepth(6);
-          const ex = sx - 500 - Math.random() * 200;
-          const ey = 380 + Math.random() * 120;
-          this.tweens.add({
-            targets: m,
-            x: ex,
-            y: ey,
-            duration: 700,
-            ease: 'Quad.in',
-            onUpdate: (tw: Phaser.Tweens.Tween) => {
-              if (art) m.setFrame(Math.min(7, Math.floor(tw.progress * 8)));
-              else this.fx.emit({ tex: 'fx_shell', x: m.x, y: m.y, life: 0.5, scale: [1, 0.2], alpha: [0.9, 0], color: [0xffffff, 0xff8040], additive: true, depth: 6 });
-            },
-            onComplete: () => {
-              m.destroy();
-              this.fx.explosion(ex, ey, 30, 0xffa040, [], 0);
-            },
-          });
-        });
-      }
-    } else if (ev === 'dragon') {
-      night(0.25);
-      const sh = sheetFor('dragon');
-      if (sh) {
-        const p = new Puppet(this, -200, 260, 'dragon' as TankId, 2.4);
-        p.img.setDepth(7).setFlipX(true).setAlpha(0.9);
-        p.play('walk', 'walk');
-        this.puppets.push(p);
-        this.tweens.add({ targets: p.img, x: 1500, y: 200, duration: 3200, ease: 'Sine.inOut', onComplete: () => p.img.destroy() });
-        this.time.delayedCall(1300, () => {
-          this.cameras.main.shake(500, 0.01);
-          audio.explosion(3);
-        });
-      }
-    } else if (ev === 'rainbow') {
-      const g = this.add.graphics().setDepth(6).setAlpha(0);
-      const cols = [0xff4040, 0xff9a30, 0xffe040, 0x50d060, 0x40a0ff, 0x5060e0, 0xa050e0];
-      cols.forEach((c, k) => {
-        g.lineStyle(14, c, 0.55);
-        g.beginPath();
-        g.arc(640, 760, 560 - k * 14, Math.PI, Math.PI * 2);
-        g.strokePath();
-      });
-      this.tweens.add({ targets: g, alpha: 1, duration: 900 });
-      this.time.addEvent({ delay: 80, repeat: 40, callback: () => this.fx.emit({ tex: 'fx_shell', x: 100 + Math.random() * 1080, y: 120 + Math.random() * 300, life: 1, scale: [0.8, 0], alpha: [1, 0], color: 0xffffff, additive: true, depth: 8 }) });
-    } else if (ev === 'thunder') {
-      night(0.55);
-      for (let k = 0; k < 6; k++) {
-        this.time.delayedCall(200 + k * 330, () => {
-          const x = 300 + Math.random() * 900;
-          this.fx.lightning(x + (Math.random() - 0.5) * 200, -20, x, GROUND, 0xa0d0ff);
-          services.bg?.flash(0.9);
-          this.cameras.main.flash(120, 200, 220, 255);
-          audio.explosion(1);
-        });
-      }
-    } else if (ev === 'petals') {
-      if (this.textures.exists('summon_particles')) this.drift('petals');
-      else this.time.addEvent({ delay: 30, repeat: 120, callback: () => this.fx.emit({ tex: 'fx_shell', x: -20, y: 100 + Math.random() * 500, vx: 260 + Math.random() * 200, vy: (Math.random() - 0.5) * 80, life: 4, scale: [1.6, 1.1], alpha: [1, 0.3], color: [0xffc0d8, 0xff80b0], depth: 8, rot: Math.random() * 6, rotV: 4 }) });
-    } else if (ev === 'goldrain') {
-      night(0.3);
-      if (this.textures.exists('summon_particles')) this.drift('coins');
-      else this.time.addEvent({ delay: 25, repeat: 140, callback: () => this.fx.emit({ tex: 'fx_shell', x: Math.random() * 2560 - 640, y: -20, vy: 260 + Math.random() * 200, vx: (Math.random() - 0.5) * 40, life: 3, scale: [1.5, 1.1], alpha: [1, 0.4], color: [0xfff0a0, 0xffc020], additive: true, depth: 8, rotV: 8 }) });
-    }
-  }
-
-  /** 桜の花びら（左から舞う）・金貨（上から回りながら降る）。小物シートの 0〜3＝花びら、4〜7＝金貨の回転 */
-  private drift(kind: 'petals' | 'coins') {
-    const n = kind === 'petals' ? 90 : 110;
-    for (let k = 0; k < n; k++) {
-      this.time.delayedCall(k * 30, () => {
-        const petal = kind === 'petals';
-        const img = this.add.image(petal ? -30 - uiOffset(this).x : Math.random() * 2560 - 640, petal ? 60 + Math.random() * 520 : -30, 'summon_particles', petal ? k % 4 : 4).setDepth(8);
-        img.setScale(petal ? 0.32 + Math.random() * 0.2 : 0.3 + Math.random() * 0.15).setRotation(Math.random() * 6);
-        const life = petal ? 2600 + Math.random() * 1400 : 1800 + Math.random() * 900;
-        this.tweens.add({
-          targets: img,
-          x: petal ? 1320 : img.x + (Math.random() - 0.5) * 120,
-          y: petal ? img.y + (Math.random() - 0.3) * 260 : 760,
-          rotation: img.rotation + (petal ? 4 : 0),
-          duration: life,
-          ease: petal ? 'Sine.inOut' : 'Quad.in',
-          onUpdate: (tw: Phaser.Tweens.Tween) => {
-            if (!petal) img.setFrame(4 + (Math.floor(tw.elapsed / 90 + k) % 4));
-          },
-          onComplete: () => img.destroy(),
-        });
-      });
-    }
   }
 
   /** 満天の星のとき：ときどき流れ星 */

@@ -879,11 +879,10 @@ test('召喚の演出：宝箱へ投げる→揺れの途中で昇格→光の�
       { banner: 'tank', id: 'star_princess', rarity: 'SSR', isNew: true, limitBreak: null, refund: 0, pity: false },
       { banner: 'tank', id: 'frost_witch', rarity: 'SR', isNew: false, limitBreak: null, refund: 0, pity: false, owned: 2 },
     ];
-    g.scene.getScenes(true)[0].scene.start('Summon', { results, back: { scene: 'Gacha' }, event: 'rainbow' });
+    g.scene.getScenes(true)[0].scene.start('Summon', { results, back: { scene: 'Gacha' } });
   });
   const s = () => (window as unknown as { __summon: any }).__summon;
   await page.waitForFunction(() => (window as unknown as { __summon?: any }).__summon?.phase === 'ready', null, { timeout: 30_000 });
-  expect(await page.evaluate(() => (window as unknown as { __summon: any }).__summon.event)).toBe('rainbow');
   await page.screenshot({ path: 'e2e/screenshots/summon-pillars.png' });
   // 複数：札がまとめて並び、順にめくれる（DECISIONS 423）
   await tapLogical(page, 640, 660);
