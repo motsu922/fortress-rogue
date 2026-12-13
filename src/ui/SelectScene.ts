@@ -12,7 +12,7 @@ import { EASY_STAGES, NORMAL_STAGES, STAGES } from '../data/stages';
 import { linkFor, linkNoteText, linkText } from '../data/links';
 import { cooldownTurns, speedOf } from '../data/turns';
 import { TANKS, TANK_LIST, weaponLabel } from '../data/tanks';
-import type { Rarity, TankId } from '../data/tanks';
+import type { Rarity, TankDef, TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import type { WeaponId } from '../data/weapons';
 import { DEFAULT_DELAYS } from '../data/delays';
@@ -20,7 +20,7 @@ import { atkValue, skillStats } from './skillInfo';
 import { RED_STAR_SKILL, applyLevel, redStarSkillMult } from '../core/battle';
 import { EVO_MARK, evoName, signatureOf, evolutionPlan, evolutionText, evolvedTiers, evolveWeapon, evolvedWeapons } from '../data/evolutions';
 import { STAR_MAX, TEAM_SIZE, equipGear, equippedBy, gearById, slotEquip, materialCount, inTeam, isAutoUnit, sellGear, setAutoUnit, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
-import { baseBonus, baseText, uniqueInactive, effectAmount, effectLabel, gearBonuses, gearLv, gearPower, gearSlot, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainShort, mainText, mainValue, optValue, plusLabel, sellPrice } from '../meta/gear';
+import { baseBonus, uniqueInactive, effectAmount, effectLabel, gearLv, gearPower, gearSlot, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainText, mainValue, optValue, plusLabel, sellPrice } from '../meta/gear';
 import type { GearItem } from '../meta/gear';
 import { GEAR_MAIN } from '../data/gear';
 import type { GearKey } from '../data/gear';
@@ -309,6 +309,7 @@ export class SelectScene extends Phaser.Scene {
           steps: [
             { text: `「${who}」の装備ボタンを押そう`, target: `equip-${slot}` },
             { text: '「強化」を押そう。強化石と金貨で、装備品の効果が上がる', target: 'gear-enhance' },
+            { text: '「今 → 強化後」を見て、「強化する」を押そう', target: 'gear-enhance-go' },
           ],
           done: () => plusSum() > before,
           onDone: finish('enhance', '強化すると、主効果も基礎ステータスもオプションも伸びます。\n+6 からは「輝石」も要ります。強化石は戦闘で手に入ります。'),
@@ -543,180 +544,76 @@ export class SelectScene extends Phaser.Scene {
   }
 
   private closeModal() {
+    (this.children.getByName('gear-enhance-panel') as Phaser.GameObjects.Container | null)?.destroy(true);
     this.modal?.root.destroy(true);
     this.modal = null;
   }
 
-  /** キャラの詳細：性能・スキル（＋で上げる）・特性。「この枠に編成」で決める */
-  private openHero(uid: string) {
+  /** キャラの詳細の今のタブ（育てる・くわしく）。開き直しても同じタブ（DECISIONS 429） */
+  private heroTab: 'grow' | 'info' = 'grow';
+
+  /**
+   * キャラの詳細（DECISIONS 429）：スマホで読めるよう、2つのタブに分ける。
+   * 「育てる」＝レベル・スキル・覚醒の3つの札（今の値と押すボタンだけ）。「くわしく」＝説明・特性・わざ・赤星の進化。
+   * どちらのタブでも左に絵と主な性能、下に「この枠に編成」。
+   */
+  private openHero(uid: string, tab: 'grow' | 'info' = this.heroTab) {
     const u = unitById(save, uid);
     if (!u) return;
+    this.heroTab = tab;
     const id = u.tank;
     const tank = TANKS[id];
     const col = RARITY_COLOR[tank.rarity];
     const { c, x, y } = this.openModal(tank.epithet ? `${tank.epithet} ${tank.name}` : tank.name);
     const s = save.team[this.slot];
     const eff = applyLevel(effectiveTankDef(id, s.pilot ?? undefined, awakening(u), 0, slotGearMods(save, s)), unitLevel(u));
-    // 左：絵・名前・説明
+    // タブ（左上）
+    (['grow', 'info'] as const).forEach((t, k) => {
+      const b = new NeonButton(this, x + 110 + k * 170, y + 44, {
+        w: 160,
+        h: 52,
+        label: t === 'grow' ? '育てる' : 'くわしく',
+        size: 22,
+        accent: t === tab ? COLORS.yellow : COLORS.dim,
+        onPress: () => t !== tab && this.openHero(uid, t),
+      }).setName(`hero-tab-${t}`);
+      b.setSelected(t === tab);
+      if (t !== tab) b.label.setColor('#a090b0');
+      c.add(b);
+    });
+    // 左：絵・星・主な性能
     const lx = x + 40;
     const pg = this.add.graphics();
     const art = hasPortrait(id);
-    drawCard(pg, lx - 10, y + 64, 350, 260, tank.rarity, art ? {} : { pedestal: { x: lx + 150, y: y + 300, w: 180 } });
+    drawCard(pg, lx - 10, y + 84, 340, 250, tank.rarity, art ? {} : { pedestal: { x: lx + 160, y: y + 316, w: 180 } });
     c.add(pg);
-    // 一枚絵があるキャラ：札いっぱいに一枚絵（押すと全画面）。右下に小さくドット絵
     if (art) {
-      portraitInBox(this, c, id, lx - 7, y + 67, 344, 254, { focusY: 0.04, onTap: () => showPortraitFull(this, id) }).setName('hero-portrait');
-      c.add(unitImage(this, lx + 296, y + 312, id, 0, 2.6 * PORTRAIT_SCALE));
-      c.add(textJP(this, lx + 4, y + 318, '押すと拡大', 13, COLORS.text).setOrigin(0, 1).setStroke('#1a0e06', 4));
-    }
-    if (tank.rarity === 'SSR') sparkles(this, c, lx - 10, y + 64, 350, 260);
-    c.add(textPX(this, lx + 4, y + 76, tank.rarity, 14, col).setStroke('#1a0e06', 4));
-    c.add(textJP(this, lx + 326, y + 74, tank.role, 18, COLORS.text).setOrigin(1, 0).setStroke('#1a0e06', 4));
-    c.add(starRow(this, lx + 4, y + 104, u.stars, 24));
-    // 赤星ボーナス（赤★2/4/6 でわざの性能が大きく上がる）
-    const sm = redStarSkillMult(u.stars);
-    const nextRed = RED_STAR_SKILL.find((r) => u.stars - 6 < r.red);
-    const smText = [sm > 1 ? `わざ性能 ×${sm.toFixed(2)}` : '', nextRed ? `赤★${nextRed.red}で ×${nextRed.mult.toFixed(2)}` : ''].filter(Boolean).join('／');
-    if (smText) c.add(textJP(this, lx + 4, y + 136, smText, 15, sm > 1 ? 0xff8a7a : COLORS.text).setStroke('#1a0e06', 4).setName('hero-redstar'));
-    if (!art) c.add(unitImage(this, lx + 150, y + 300, id, 0, 5.6 * PORTRAIT_SCALE));
-    const descT = textJP(this, lx, y + 336, tank.description, 17, COLORS.text, { wordWrap: { width: 330, useAdvancedWrap: true }, lineSpacing: 4 });
-    c.add(descT);
-    // 赤星の進化：赤★2・4・6 でわざそのものが変わる（届いた段は赤く）
-    const tiers = evolvedTiers(tank, u.stars);
-    let ey = Math.max(y + 450, descT.y + descT.height + 14);
-    c.add(sectionTitle(this, lx, ey, '赤星でわざが進化', 330, 0xff8a7a));
-    ey += 34;
-    for (const p of evolutionPlan(tank)) {
-      const got = u.stars - 6 >= p.red;
-      const t = textJP(this, lx, ey, `赤★${p.red} ${evoName(weaponLabel(tank, p.weapon, WEAPONS[p.weapon].name), p.tier)}\n　${evolutionText(p.weapon, p.tier, evolutionPlan(tank).some((q) => q.weapon === p.weapon && q.red < p.red))}`, 15, got ? 0xff9a8a : COLORS.dim, { wordWrap: { width: 330, useAdvancedWrap: true }, lineSpacing: 1 }).setName(`evo-${p.red}`);
-      c.add(t);
-      ey += t.height + 6;
-    }
-    // 説明と赤星の進化はタップで大きく読める（DECISIONS 356）
-    zoomArea(this, c, lx - 6, y + 330, 342, ey - (y + 330), () => ({
-      title: `${tank.name}`,
-      body: [tank.description, '', '赤星でわざが進化', ...evolutionPlan(tank).map((p) => `赤★${p.red} ${evoName(weaponLabel(tank, p.weapon, WEAPONS[p.weapon].name), p.tier)}：${evolutionText(p.weapon, p.tier, evolutionPlan(tank).some((q) => q.weapon === p.weapon && q.red < p.red))}`)].join('\n'),
-    }), 'zoom-hero-desc');
-
-    // 中：性能・成長・スキル
-    const mx = x + 410;
-    c.add(sectionTitle(this, mx, y + 64, '性能・レベルと装備の補正込み', 420));
-    const fmt = (v: number) => `×${v.toFixed(2)}`;
-    const stats: [string, string, boolean][] = [
+      portraitInBox(this, c, id, lx - 7, y + 87, 334, 244, { focusY: 0.04, onTap: () => showPortraitFull(this, id) }).setName('hero-portrait');
+      c.add(unitImage(this, lx + 290, y + 326, id, 0, 2.6 * PORTRAIT_SCALE));
+    } else c.add(unitImage(this, lx + 160, y + 316, id, 0, 5.4 * PORTRAIT_SCALE));
+    if (tank.rarity === 'SSR') sparkles(this, c, lx - 10, y + 84, 340, 250);
+    c.add(textPX(this, lx + 4, y + 94, tank.rarity, 18, col).setStroke('#1a0e06', 4));
+    c.add(textJP(this, lx + 322, y + 92, tank.role, 20, COLORS.text).setOrigin(1, 0).setStroke('#1a0e06', 4));
+    c.add(starRow(this, lx + 4, y + 124, u.stars, 26));
+    // 主な性能（大きく4つ。残りは「くわしく」）
+    const big: [string, string, boolean][] = [
       ['HP', `${eff.maxHp}`, eff.maxHp > tank.maxHp],
       ['攻撃力', `${atkValue(eff.firepower)}`, eff.firepower > tank.firepower + 1e-9],
       ['防御力', `${eff.defense ?? 0}`, (eff.defense ?? 0) > (tank.defense ?? 0)],
-      ['移動力', `${eff.moveRange}`, eff.moveRange > tank.moveRange],
       ['素早さ', `${speedOf(eff)}`, speedOf(eff) > speedOf(tank)],
-      ['破壊力', fmt(eff.craterMult), eff.craterMult > tank.craterMult + 1e-9],
     ];
-    stats.forEach(([label, val, up], k) => {
-      const sx = mx + (k % 2) * 210;
-      const sy = y + 106 + Math.floor(k / 2) * 34;
-      c.add(textJP(this, sx, sy, label, 20, COLORS.text));
-      c.add(textJP(this, sx + 190, sy, val, 20, up ? COLORS.green : COLORS.text).setOrigin(1, 0));
+    if (tab === 'grow') big.forEach(([label, val, up], k) => {
+      const sx = lx + (k % 2) * 172;
+      const sy = y + 348 + Math.floor(k / 2) * 40;
+      c.add(textJP(this, sx, sy, label, 21, COLORS.dim));
+      c.add(textJP(this, sx + 158, sy - 2, val, 24, up ? COLORS.green : COLORS.text).setOrigin(1, 0));
     });
-    const lv = unitLevel(u);
-    const left = skillPointsLeft(u);
-    const gy = y + 222;
-    c.add(sectionTitle(this, mx, gy - 8, `Lv ${lv}/${maxLevel(u)}　${starLabel(u.stars)}　SP ${left}`, 420, left > 0 ? COLORS.yellow : COLORS.text));
-    const sig = sigOf(id);
-    tank.weapons.forEach((wid, k) => {
-      const w = WEAPONS[wid];
-      const sy = gy + 40 + k * 66;
-      const sl = skillLevelOf(u, wid);
-      const bg = this.add.graphics();
-      drawCard(bg, mx, sy, 420, 58, wid === sig ? 'SSR' : 'plain');
-      c.add(bg);
-      c.add(textJP(this, mx + 12, sy + 6, `${wid === sig ? '★' : '・'}${evoName(weaponLabel(tank, wid, w.name), tiers[wid])}`, 21, wid === sig ? COLORS.yellow : COLORS.text));
-      c.add(textJP(this, mx + 12, sy + 34, w.short, 13, COLORS.dim));
-      c.add(textJP(this, mx + 300, sy + 16, `Lv ${sl}/${PROGRESSION.skillMax}`, 21, sl > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0));
-      // 行をタップ：スキルの詳細（＋ボタンは別）
-      const rz = this.add.zone(mx + 158, sy + 29, 316, 58).setInteractive({ useHandCursor: true }).setName(`skill-info-${k}`);
-      rz.on('pointerdown', () => this.openSkillDetail(u, wid, eff.firepower));
-      c.add(rz);
-      const btn = new NeonButton(this, mx + 366, sy + 29, {
-        w: 96,
-        h: 50,
-        label: '＋',
-        size: 26,
-        accent: COLORS.green,
-        onPress: () => {
-          if (raiseSkill(u, wid)) {
-            persist();
-            this.openHero(uid);
-          }
-        },
-      }).setName(`skill-${k}`);
-      btn.setEnabled(canRaise(u, wid));
-      c.add(btn);
-    });
-    // 強化：経験の書を使ってレベルを上げる
-    const bookN = BOOKS.reduce((a, b) => a + materialCount(save, b), 0);
-    const tr = new NeonButton(this, mx + 130, y + 600, {
-      w: 250,
-      h: 56,
-      label: '強化（経験の書）',
-      icon: menuIconKey('forge'),
-      sub: xpToCap(u) > 0 ? `書 ${bookN}冊` : '最大レベル',
-      size: 19,
-      accent: COLORS.green,
-      onPress: () => this.openTrain(uid),
-    }).setName('hero-train');
-    c.add(tr);
-    if (skillPointsSpent(u) > 0) {
-      c.add(
-        new NeonButton(this, mx + 350, y + 600, {
-          w: 140,
-          h: 48,
-          label: '振り直し',
-          size: 18,
-          accent: COLORS.dim,
-          onPress: () => {
-            resetSkills(u);
-            persist();
-            this.openHero(uid);
-          },
-        }).setName('skill-reset'),
-      );
-    }
-
-    // 右：特性・編成ボタン
-    const rx = x + 870;
-    c.add(sectionTitle(this, rx, y + 64, `特性【${tank.trait.name}】`, 300));
-    c.add(textJP(this, rx, y + 104, tank.trait.text, 17, COLORS.text, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 4 }));
-    const sw = WEAPONS[sig];
-    c.add(sectionTitle(this, rx, y + 242, `固有スキル【${evoName(weaponLabel(tank, sig, sw.name), tiers[sig])}】`, 300));
-    c.add(textJP(this, rx, y + 280, sw.description, 16, COLORS.text, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 3 }));
-    // 連鎖：味方の弾がこのキャラを通り抜けると乗る効果
-    const lk = linkFor(tank.id, tank.base);
-    if (lk) {
-      // 効果ごとのアイコンと数値（複合効果もすべて。DECISIONS 389）
-      const row = linkIconRow(this, rx, y + 372, lk, 42);
-      c.add(row);
-      c.add(textJP(this, rx + row.width + 8, y + 383, `連鎖【${lk.name}】`, 17, 0x7affc8));
-      c.add(textJP(this, rx, y + 420, linkNoteText(lk), 14, COLORS.dim, { wordWrap: { width: 300, useAdvancedWrap: true }, lineSpacing: 2 }));
-    }
-    zoomArea(this, c, rx - 6, y + 96, 312, 370, () => ({
-      title: `${tank.name}の特性とわざ`,
-      body: [`特性【${tank.trait.name}】`, tank.trait.text, '', `固有スキル【${evoName(weaponLabel(tank, sig, sw.name), tiers[sig])}】`, sw.description, ...(lk ? ['', `連鎖【${lk.name}】`, linkText(lk)] : [])].join('\n'),
-    }), 'zoom-hero-trait');
-    // 覚醒（星が増える）
-    const fz = new NeonButton(this, rx + 150, y + 506, {
-      w: 300,
-      h: 70,
-      label: u.stars >= STAR_MAX ? '覚醒は最大（赤★6）' : '覚醒',
-      sub: u.stars >= STAR_MAX ? ' ' : `${matLabel(u)} ${fusionCost(u)}体で ${starLabel(u.stars + 1)}`,
-      size: 22,
-      accent: COLORS.yellow,
-      onPress: () => this.openFusion(uid),
-    }).setName('hero-fuse');
-    fz.setEnabled(u.stars < STAR_MAX);
-    c.add(fz);
+    if (tab === 'grow') c.add(textJP(this, lx, y + 432, 'レベル・覚醒・装備を足した値', 17, COLORS.dim));
+    // 編成（左下）
     const here = s.unit === uid;
     const slotName = this.slot === 0 ? 'リーダー' : `仲間${this.slot}`;
-    const pick = new NeonButton(this, rx + 150, y + 590, {
-      w: 300,
+    const pick = new NeonButton(this, lx + 160, y + 596, {
+      w: 330,
       h: 72,
       label: here ? `${slotName}に編成中` : `${slotName}に編成`,
       size: 24,
@@ -735,6 +632,217 @@ export class SelectScene extends Phaser.Scene {
     }).setName('hero-pick');
     pick.setSelected(here);
     c.add(pick);
+    if (tab === 'grow') this.drawHeroGrow(c, x, y, u, eff.firepower);
+    else this.drawHeroInfo(c, x, y, u, eff);
+  }
+
+  /** 「育てる」タブ：レベル・スキル・覚醒の3つの札。どれも「今どうか」と「押すボタン」だけ */
+  private drawHeroGrow(c: Phaser.GameObjects.Container, x: number, y: number, u: HeroUnit, firepower: number) {
+    const uid = u.uid;
+    const tank = TANKS[u.tank];
+    const rx = x + 400;
+    const W = 760;
+    const card = (cy: number, h: number) => {
+      const g = this.add.graphics();
+      drawCard(g, rx, cy, W, h, 'plain');
+      c.add(g);
+    };
+    // ① レベル
+    const lv = unitLevel(u);
+    const cap = maxLevel(u);
+    card(y + 84, 112);
+    c.add(textJP(this, rx + 20, y + 94, 'レベル', 20, COLORS.dim));
+    c.add(textJP(this, rx + 20, y + 120, `Lv ${lv}`, 36, lv >= cap ? COLORS.yellow : COLORS.text).setName('hero-level'));
+    c.add(textJP(this, rx + 140, y + 134, `/ ${cap}`, 24, COLORS.dim));
+    const cur = xpForLevel(lv);
+    const next = xpForLevel(Math.min(cap, lv + 1));
+    const bar = this.add.graphics();
+    drawBar(bar, rx + 230, y + 142, 230, 14, lv >= cap ? 1 : (u.xp - cur) / Math.max(1, next - cur), COLORS.green);
+    c.add(bar);
+    c.add(textJP(this, rx + 230, y + 110, lv >= cap ? '上限（覚醒で上がる）' : `あと ${next - u.xp} で Lv${lv + 1}`, 18, COLORS.dim));
+    const bookN = BOOKS.reduce((a, b) => a + materialCount(save, b), 0);
+    const tr = new NeonButton(this, rx + W - 140, y + 140, {
+      w: 250,
+      h: 72,
+      label: 'レベル上げ',
+      icon: menuIconKey('forge'),
+      sub: xpToCap(u) > 0 ? `経験の書 ${bookN}冊` : '最大レベル',
+      subSize: 17,
+      size: 24,
+      accent: COLORS.green,
+      onPress: () => this.openTrain(uid),
+    }).setName('hero-train');
+    c.add(tr);
+    // ② スキル（＋でポイントを使う。名前を押すと説明）
+    const left = skillPointsLeft(u);
+    const sy0 = y + 208;
+    const rows = tank.weapons.length;
+    card(sy0, 66 + rows * 72);
+    c.add(textJP(this, rx + 20, sy0 + 12, 'スキル', 20, COLORS.dim));
+    c.add(textJP(this, rx + 96, sy0 + 8, `ポイント 残り ${left}`, 24, left > 0 ? COLORS.yellow : COLORS.text).setName('hero-sp'));
+    c.add(textJP(this, rx + W - 20, sy0 + 14, '名前を押すと説明', 17, COLORS.dim).setOrigin(1, 0));
+    if (skillPointsSpent(u) > 0) {
+      c.add(
+        new NeonButton(this, rx + 410, sy0 + 26, {
+          w: 130,
+          h: 42,
+          label: '振り直し',
+          size: 18,
+          accent: COLORS.dim,
+          onPress: () => {
+            resetSkills(u);
+            persist();
+            this.openHero(uid);
+          },
+        }).setName('skill-reset'),
+      );
+    }
+    const sig = sigOf(u.tank);
+    const tiers = evolvedTiers(tank, u.stars);
+    tank.weapons.forEach((wid, k) => {
+      const w = WEAPONS[wid];
+      const ry = sy0 + 58 + k * 72;
+      const sl = skillLevelOf(u, wid);
+      const bg = this.add.graphics();
+      drawCard(bg, rx + 12, ry, W - 24, 64, wid === sig ? 'SSR' : 'plain');
+      c.add(bg);
+      const name = textJP(this, rx + 28, ry + 32, `${wid === sig ? '★' : ''}${evoName(weaponLabel(tank, wid, w.name), tiers[wid])}`, 24, wid === sig ? COLORS.yellow : COLORS.text).setOrigin(0, 0.5);
+      if (name.width > 400) name.setScale(400 / name.width);
+      c.add(name);
+      // スキルLv：■を並べて一目で（数字も添える）
+      const pipX = rx + 450;
+      const pg = this.add.graphics();
+      for (let i = 0; i < PROGRESSION.skillMax; i++) {
+        pg.fillStyle(i < sl ? COLORS.green : 0x3a3048, 1);
+        pg.fillRoundedRect(pipX + i * 22, ry + 22, 18, 20, 3);
+      }
+      c.add(pg);
+      c.add(textJP(this, pipX + PROGRESSION.skillMax * 22 + 6, ry + 32, `Lv${sl}`, 22, sl > 1 ? COLORS.green : COLORS.dim).setOrigin(0, 0.5));
+      const rz = this.add.zone(rx + 12 + (W - 140) / 2, ry + 32, W - 140, 64).setInteractive({ useHandCursor: true }).setName(`skill-info-${k}`);
+      rz.on('pointerdown', () => this.openSkillDetail(u, wid, firepower));
+      c.add(rz);
+      const btn = new NeonButton(this, rx + W - 70, ry + 32, {
+        w: 96,
+        h: 56,
+        label: '＋',
+        size: 30,
+        accent: COLORS.green,
+        onPress: () => {
+          if (raiseSkill(u, wid)) {
+            persist();
+            this.openHero(uid);
+          }
+        },
+      }).setName(`skill-${k}`);
+      btn.setEnabled(canRaise(u, wid));
+      c.add(btn);
+    });
+    // ③ 覚醒（星が増える）
+    const ay = sy0 + 66 + rows * 72 + 12;
+    const ah = y + 640 - ay;
+    card(ay, ah);
+    c.add(textJP(this, rx + 20, ay + 12, '覚醒', 20, COLORS.dim));
+    const maxed = u.stars >= STAR_MAX;
+    c.add(textJP(this, rx + 84, ay + 6, maxed ? '最大（赤★6）' : `${starLabel(u.stars)} → ${starLabel(u.stars + 1)}`, 26, COLORS.yellow).setName('hero-awaken'));
+    if (!maxed) {
+      const evo = evolutionPlan(tank).some((p) => p.red === u.stars + 1 - 6);
+      const gain = ['HP・攻撃力アップ', 'スキルポイント+1', ...(evo ? ['わざが進化'] : [])].join('・');
+      const gt = textJP(this, rx + 20, ay + 46, gain, 20, COLORS.green);
+      if (gt.width > W - 290) gt.setScale((W - 290) / gt.width);
+      c.add(gt);
+      const plan = fusionPlan(save, u);
+      const need = fusionCost(u);
+      const stone = !plan && canAwakenWithStone(save, u);
+      const ready = !!plan || stone;
+      if (ah >= 100) c.add(textJP(this, rx + 20, ay + 74, ready ? (stone ? '覚醒石で覚醒できる' : '素材がそろっている') : `素材：${matLabel(u)} ${need}体`, 18, ready ? COLORS.yellow : COLORS.red));
+    }
+    const fz = new NeonButton(this, rx + W - 140, ay + ah / 2, {
+      w: 250,
+      h: Math.min(72, ah - 16),
+      label: maxed ? '覚醒は最大' : '覚醒',
+      size: 24,
+      accent: COLORS.yellow,
+      onPress: () => this.openFusion(uid),
+    }).setName('hero-fuse');
+    fz.setEnabled(!maxed);
+    c.add(fz);
+  }
+
+  /** 「くわしく」タブ：全部の性能・説明・特性・固有スキル・連鎖・赤星の進化（押すと大きく読める） */
+  private drawHeroInfo(c: Phaser.GameObjects.Container, x: number, y: number, u: HeroUnit, eff: TankDef) {
+    const tank = TANKS[u.tank];
+    const tiers = evolvedTiers(tank, u.stars);
+    const sig = sigOf(u.tank);
+    // 中：全部の性能・赤星のわざ性能・説明
+    const mx = x + 400;
+    c.add(sectionTitle(this, mx, y + 84, '性能', 350));
+    const fmt = (v: number) => `×${v.toFixed(2)}`;
+    const stats: [string, string, boolean][] = [
+      ['HP', `${eff.maxHp}`, eff.maxHp > tank.maxHp],
+      ['攻撃力', `${atkValue(eff.firepower)}`, eff.firepower > tank.firepower + 1e-9],
+      ['防御力', `${eff.defense ?? 0}`, (eff.defense ?? 0) > (tank.defense ?? 0)],
+      ['素早さ', `${speedOf(eff)}`, speedOf(eff) > speedOf(tank)],
+      ['移動力', `${eff.moveRange}`, eff.moveRange > tank.moveRange],
+      ['破壊力', fmt(eff.craterMult), eff.craterMult > tank.craterMult + 1e-9],
+    ];
+    stats.forEach(([label, val, up], k) => {
+      const sx = mx + (k % 2) * 180;
+      const sy = y + 124 + Math.floor(k / 2) * 34;
+      c.add(textJP(this, sx, sy, label, 20, COLORS.dim));
+      c.add(textJP(this, sx + 166, sy, val, 21, up ? COLORS.green : COLORS.text).setOrigin(1, 0));
+    });
+    const sm = redStarSkillMult(u.stars);
+    const nextRed = RED_STAR_SKILL.find((r) => u.stars - 6 < r.red);
+    const smText = [sm > 1 ? `わざ性能 ×${sm.toFixed(2)}` : '', nextRed ? `赤★${nextRed.red}で ×${nextRed.mult.toFixed(2)}` : ''].filter(Boolean).join('／');
+    let my = y + 232;
+    if (smText) {
+      c.add(textJP(this, mx, my, smText, 18, sm > 1 ? 0xff8a7a : COLORS.dim).setName('hero-redstar'));
+      my += 30;
+    }
+    const descT = textJP(this, mx, my + 4, tank.description, 19, COLORS.text, { wordWrap: { width: 350, useAdvancedWrap: true }, lineSpacing: 5 });
+    c.add(descT);
+    // 赤星の進化：名前だけ並べる（中身は押すと大きく読める）
+    let ey = descT.y + descT.height + 14;
+    c.add(sectionTitle(this, mx, ey, '赤星でわざが進化', 350, 0xff8a7a));
+    ey += 38;
+    const plan = evolutionPlan(tank);
+    for (const p of plan) {
+      const got = u.stars - 6 >= p.red;
+      const t = textJP(this, mx, ey, `赤★${p.red}　${evoName(weaponLabel(tank, p.weapon, WEAPONS[p.weapon].name), p.tier)}`, 19, got ? 0xff9a8a : COLORS.dim).setName(`evo-${p.red}`);
+      if (t.width > 350) t.setScale(350 / t.width);
+      c.add(t);
+      ey += 30;
+    }
+    zoomArea(this, c, mx - 6, my, 362, ey - my, () => ({
+      title: `${tank.name}`,
+      body: [tank.description, '', '赤星でわざが進化', ...plan.map((p) => `赤★${p.red} ${evoName(weaponLabel(tank, p.weapon, WEAPONS[p.weapon].name), p.tier)}：${evolutionText(p.weapon, p.tier, plan.some((q) => q.weapon === p.weapon && q.red < p.red))}`)].join('\n'),
+    }), 'zoom-hero-desc');
+    // 右：特性・固有スキル・連鎖
+    const rx = x + 790;
+    const RW = 370;
+    c.add(sectionTitle(this, rx, y + 84, `特性【${tank.trait.name}】`, RW));
+    const tt = textJP(this, rx, y + 124, tank.trait.text, 19, COLORS.text, { wordWrap: { width: RW, useAdvancedWrap: true }, lineSpacing: 5 });
+    c.add(tt);
+    const sw = WEAPONS[sig];
+    let ry = Math.max(y + 250, tt.y + tt.height + 14);
+    c.add(sectionTitle(this, rx, ry, `固有スキル【${evoName(weaponLabel(tank, sig, sw.name), tiers[sig])}】`, RW));
+    const st = textJP(this, rx, ry + 40, sw.description, 19, COLORS.text, { wordWrap: { width: RW, useAdvancedWrap: true }, lineSpacing: 5 });
+    c.add(st);
+    ry = st.y + st.height + 14;
+    const lk = linkFor(tank.id, tank.base);
+    if (lk) {
+      const row = linkIconRow(this, rx, ry, lk, 42);
+      c.add(row);
+      c.add(textJP(this, rx + row.width + 8, ry + 10, `連鎖【${lk.name}】`, 19, 0x7affc8));
+      const lt = textJP(this, rx, ry + 50, linkNoteText(lk), 17, COLORS.dim, { wordWrap: { width: RW, useAdvancedWrap: true }, lineSpacing: 3 });
+      c.add(lt);
+      ry = lt.y + lt.height;
+    }
+    c.add(textJP(this, rx + RW, y + 640, '押すと大きく読める', 16, COLORS.dim).setOrigin(1, 1));
+    zoomArea(this, c, rx - 6, y + 116, RW + 12, Math.min(y + 620, ry) - (y + 116), () => ({
+      title: `${tank.name}の特性とわざ`,
+      body: [`特性【${tank.trait.name}】`, tank.trait.text, '', `固有スキル【${evoName(weaponLabel(tank, sig, sw.name), tiers[sig])}】`, sw.description, ...(lk ? ['', `連鎖【${lk.name}】`, linkText(lk)] : [])].join('\n'),
+    }), 'zoom-hero-trait');
   }
 
   /** 英雄の強化：経験の書（小・中・大）を使って経験値を入れる。最大レベルで止まり、余る分は使わない */
@@ -757,10 +865,10 @@ export class SelectScene extends Phaser.Scene {
     const bar = this.add.graphics();
     drawBar(bar, x + 70, y + 496, 300, 14, lv >= cap ? 1 : (u.xp - cur) / Math.max(1, next - cur), COLORS.green);
     c.add(bar);
-    c.add(textJP(this, x + 220, y + 520, lv >= cap ? '最大レベル（覚醒で上限が上がる）' : `次のレベルまで ${next - u.xp}　上限まで ${xpToCap(u)}`, 15, COLORS.dim).setOrigin(0.5, 0));
+    c.add(textJP(this, x + 220, y + 524, lv >= cap ? '最大レベル（覚醒で上がる）' : `あと ${next - u.xp} で Lv${lv + 1}`, 20, COLORS.dim).setOrigin(0.5, 0));
     // 書の一覧
     const bx = x + 440;
-    c.add(sectionTitle(this, bx, y + 70, '経験の書（戦闘で手に入る）', 700));
+    c.add(sectionTitle(this, bx, y + 70, '経験の書を使う（書は戦闘で手に入る）', 700));
     BOOKS.forEach((bid, k) => {
       const m = MATERIALS[bid];
       const have = materialCount(save, bid);
@@ -770,8 +878,8 @@ export class SelectScene extends Phaser.Scene {
       c.add(bg);
       c.add(materialIcon(this, bx + 56, by + 59, bid, 72));
       c.add(textJP(this, bx + 110, by + 18, m.name, 24, m.color));
-      c.add(textJP(this, bx + 110, by + 56, `経験値 +${m.xp}`, 18, COLORS.text));
-      c.add(textJP(this, bx + 110, by + 84, `所持 ${have}冊`, 17, have > 0 ? COLORS.text : COLORS.dim).setName(`book-have-${bid}`));
+      c.add(textJP(this, bx + 110, by + 56, `経験値 +${m.xp}`, 21, COLORS.text));
+      c.add(textJP(this, bx + 250, by + 56, `所持 ${have}冊`, 21, have > 0 ? COLORS.yellow : COLORS.dim).setName(`book-have-${bid}`));
       const use = (n: number) => {
         const r = useBooks(save, u, bid, n);
         if (r.used <= 0) return;
@@ -787,12 +895,38 @@ export class SelectScene extends Phaser.Scene {
       one.setEnabled(ok);
       c.add(one);
       const many = Math.min(have, booksToCap(u, bid));
-      const all = new NeonButton(this, bx + 610, by + 59, { w: 150, h: 60, label: 'まとめて', sub: ok ? `${many}冊` : ' ', size: 20, accent: COLORS.yellow, onPress: () => use(many) }).setName(`book-all-${bid}`);
+      const all = new NeonButton(this, bx + 610, by + 59, { w: 150, h: 64, label: 'まとめて', sub: ok ? `${many}冊` : ' ', subSize: 17, size: 21, accent: COLORS.yellow, onPress: () => use(many) }).setName(`book-all-${bid}`);
       all.setEnabled(ok && many > 1);
       c.add(all);
     });
-    c.add(textJP(this, bx, y + 520, '強化石・輝石は装備品の強化に使う（装備の画面）', 15, COLORS.dim));
-    c.add(textJP(this, bx, y + 546, `強化石 ${materialCount(save, 'stone')}　輝石 ${materialCount(save, 'gem')}`, 17, COLORS.text));
+    // おまかせ：安い書から順に、上限のレベルまで入れる（余る分は使わない。DECISIONS 429）
+    const auto = new NeonButton(this, bx + 350, y + 548, {
+      w: 420,
+      h: 64,
+      label: 'おまかせで上げる',
+      sub: xpToCap(u) > 0 ? '安い書から順に、上限のレベルまで' : '最大レベル',
+      subSize: 17,
+      size: 24,
+      accent: COLORS.green,
+      fill: 0x1e4a2a,
+      onPress: () => {
+        const from = unitLevel(u);
+        let used = 0;
+        for (const bid of BOOKS) {
+          const n = Math.min(materialCount(save, bid), booksToCap(u, bid));
+          if (n > 0 && canUseBook(save, u, bid)) used += useBooks(save, u, bid, n).used;
+        }
+        if (used <= 0) return;
+        persist();
+        audio.select();
+        this.openTrain(uid);
+        const to = unitLevel(u);
+        const pop = textJP(this, x + 220, y + 300, to > from ? `Lv UP!  ${from} → ${to}` : `書を ${used}冊 使った`, 30, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 8).setDepth(400);
+        this.tweens.add({ targets: pop, y: y + 240, alpha: 0, delay: 500, duration: 900, onComplete: () => pop.destroy() });
+      },
+    }).setName('train-auto');
+    auto.setEnabled(BOOKS.some((bid) => canUseBook(save, u, bid)));
+    c.add(auto);
     c.add(new NeonButton(this, 640, y + 630, { w: 260, h: 56, label: 'もどる', size: 22, accent: COLORS.cyan, onPress: () => this.openHero(uid) }).setName('train-back'));
   }
 
@@ -878,10 +1012,10 @@ export class SelectScene extends Phaser.Scene {
       drawCard(mg, mx, my, 176, 136, TANKS[m.tank].rarity, { pedestal: { x: mx + 50, y: my + 128, w: 80 } });
       c.add(mg);
       c.add(unitImage(this, mx + 50, my + 128, m.tank, 0, 2.2 * PORTRAIT_SCALE));
-      c.add(starRow(this, mx + 8, my + 10, m.stars, 14));
-      c.add(textJP(this, mx + 92, my + 34, TANKS[m.tank].name, 15, COLORS.text, { wordWrap: { width: 80, useAdvancedWrap: true } }));
-      c.add(textJP(this, mx + 92, my + 76, `Lv${unitLevel(m)}`, 17, COLORS.dim));
-      if (skillPointsSpent(m) > 0) c.add(textJP(this, mx + 92, my + 100, 'スキル振り済み', 12, COLORS.red));
+      c.add(starRow(this, mx + 8, my + 10, m.stars, 18));
+      c.add(textJP(this, mx + 92, my + 30, TANKS[m.tank].name, 18, COLORS.text, { wordWrap: { width: 80, useAdvancedWrap: true } }));
+      c.add(textJP(this, mx + 92, my + 76, `Lv${unitLevel(m)}`, 19, COLORS.dim));
+      if (skillPointsSpent(m) > 0) c.add(textJP(this, mx + 8, my + 104, 'スキル振り済み', 16, COLORS.red).setStroke('#0e0814', 4));
     });
     // 足りない分は空の枠
     for (let i = use.length; i < (plan ? 0 : need); i++) {
@@ -976,7 +1110,7 @@ export class SelectScene extends Phaser.Scene {
         w: 110,
         h: 46,
         label: `${GEAR_SLOT_LABEL[p]} ${n}`,
-        size: 17,
+        size: 20,
         accent: p === part ? COLORS.yellow : COLORS.dim,
         onPress: () => p !== part && this.openEquip(p),
       }).setName(`gear-tab-${p}`);
@@ -988,7 +1122,7 @@ export class SelectScene extends Phaser.Scene {
       w: 92,
       h: 46,
       label: this.gearFilter ? '絞込中' : '絞込',
-      size: 17,
+      size: 19,
       accent: this.gearFilter ? COLORS.yellow : COLORS.dim,
       onPress: () => {
         // すべて → 持っている効果を順に → すべて
@@ -999,12 +1133,12 @@ export class SelectScene extends Phaser.Scene {
       },
     }).setName('gear-filter');
     c.add(fl);
-    if (this.gearFilter) c.add(textJP(this, x + 30, y + 620, `絞り込み：${effectLabel(this.gearFilter)}（ボタンで次の効果・最後で解除）`, 15, COLORS.yellow).setName('gear-filter-label'));
+    if (this.gearFilter) c.add(textJP(this, x + 30, y + 620, `絞り込み：${effectLabel(this.gearFilter)}（ボタンで次の効果・最後で解除）`, 18, COLORS.yellow).setName('gear-filter-label'));
     const sortBtn = new NeonButton(this, x + 520, y + 92, {
       w: 92,
       h: 46,
       label: this.gearSort === 'grade' ? '強い順' : '種類順',
-      size: 17,
+      size: 19,
       accent: COLORS.dim,
       onPress: () => {
         this.gearSort = this.gearSort === 'grade' ? 'kind' : 'grade';
@@ -1018,7 +1152,7 @@ export class SelectScene extends Phaser.Scene {
       this.openEquip();
     };
     c.add(new NeonButton(this, x + 590, y + 92, { w: 56, h: 46, label: '◀', size: 20, accent: COLORS.dim, onPress: () => turn(-1) }).setName('gear-prev'));
-    c.add(textJP(this, x + 652, y + 92, `${this.gearPage + 1}/${pages}`, 18, COLORS.text).setOrigin(0.5));
+    c.add(textJP(this, x + 652, y + 92, `${this.gearPage + 1}/${pages}`, 20, COLORS.text).setOrigin(0.5));
     c.add(new NeonButton(this, x + 714, y + 92, { w: 56, h: 46, label: '▶', size: 20, accent: COLORS.dim, onPress: () => turn(1) }).setName('gear-next'));
     // 一覧（4列×3段）
     const cw = 172;
@@ -1034,37 +1168,23 @@ export class SelectScene extends Phaser.Scene {
       drawCard(g, cx, cy, cw, ch, rar, { selected: gi.uid === this.gearFocus });
       c.add(g);
       if (rar === 'SSR') sparkles(this, c, cx, cy, cw, ch, 0xffe8a8, 2);
-      c.add(gearIcon(this, cx + 50, cy + 58, gi.id, 86, rar));
-      c.add(textPX(this, cx + cw - 10, cy + 6, rar, 16, RARITY_COLOR[rar]).setOrigin(1, 0).setStroke('#1a0e06', 4));
-      c.add(textJP(this, cx + 8, cy + ch - 50, pl.name, 15, COLORS.text));
-      c.add(textPX(this, cx + 10, cy + 8, `Lv${gearLv(gi)}`, 14, COLORS.cyan).setStroke('#1a0e06', 4));
-      if (gearPlus(gi) > 0) c.add(textPX(this, cx + 58, cy + 8, `+${gearPlus(gi)}`, 14, COLORS.yellow).setStroke('#1a0e06', 4));
-      // 主効果を名前つきで（例：移動エネルギー +22%）（DECISIONS 327）
-      const mkey = GEAR_MAIN[gi.id].key;
-      const mainLine = textJP(this, cx + 8, cy + ch - 30, `${effectLabel(mkey)} ${mainShort(gi)}`, 15, PILOTS[gi.id].legend ? COLORS.yellow : COLORS.green);
-      if (mainLine.width > cw - 16) mainLine.setScale((cw - 16) / mainLine.width);
-      c.add(mainLine);
-      // オプションのアイコン：名前の行の右に、右から並べる
-      gi.opts.forEach((o, k) => {
-        const ox = cx + cw - 16 - k * 22;
-        const oi = optIcon(this, ox, cy + ch - 41, o.k, 20);
-        c.add(oi ?? textJP(this, ox, cy + ch - 41, '◆', 14, COLORS.cyan).setOrigin(0.5));
-      });
+      // 札は「絵・レアリティ・強化値・名前・装備中との差」だけ（効果は右の中身で。DECISIONS 429）
+      c.add(gearIcon(this, cx + 48, cy + 62, gi.id, 80, rar));
+      c.add(textPX(this, cx + cw - 10, cy + 8, rar, 18, RARITY_COLOR[rar]).setOrigin(1, 0).setStroke('#1a0e06', 4));
+      c.add(textPX(this, cx + 10, cy + 8, `Lv${gearLv(gi)}`, 16, COLORS.cyan).setStroke('#1a0e06', 4));
+      if (gearPlus(gi) > 0) c.add(textPX(this, cx + cw - 10, cy + 36, `+${gearPlus(gi)}`, 26, COLORS.yellow).setOrigin(1, 0).setStroke('#1a0e06', 5));
+      const nm = textJP(this, cx + 8, cy + ch - 32, pl.name, 18, PILOTS[gi.id].legend ? COLORS.yellow : COLORS.text);
+      if (nm.width > cw - 16) nm.setScale((cw - 16) / nm.width);
+      c.add(nm);
       // 今付けている物と比べた強さ（▲上・▼下）
       if (worn && worn.uid !== gi.uid) {
         const d = Math.round(gearScore(gi) - gearScore(worn));
-        if (d !== 0) {
-          // 記号の絵（▲▼）があれば数の左に置く。無ければ文字の ▲▼（DECISIONS 310）
-          const ic = uiGearIcon(this, 0, cy + ch - 18, d > 0 ? 'up' : 'down', 16);
-          const t = textJP(this, cx + cw - 8, cy + ch - 28, ic ? `${Math.abs(d)}` : d > 0 ? `▲${d}` : `▼${-d}`, 15, d > 0 ? COLORS.green : COLORS.red).setOrigin(1, 0);
-          if (ic) c.add(ic.setX(cx + cw - 8 - t.width - 10));
-          c.add(t);
-        }
+        if (d !== 0) c.add(textJP(this, cx + cw - 8, cy + ch - 58, d > 0 ? `▲${d}` : `▼${-d}`, 20, d > 0 ? COLORS.green : COLORS.red).setOrigin(1, 0).setStroke('#0e0814', 4));
       }
-      if (usedBy >= 0) c.add(textJP(this, cx + cw - 10, cy + 48, usedBy === 0 ? 'リーダー' : `仲間${usedBy}`, 13, COLORS.cyan).setOrigin(1, 0));
+      if (usedBy >= 0) c.add(textJP(this, cx + cw - 10, cy + 70, usedBy === 0 ? 'リーダー' : `仲間${usedBy}`, 16, COLORS.cyan).setOrigin(1, 0).setStroke('#0e0814', 4));
       if (gi.lock) {
-        const li = uiGearIcon(this, cx + cw - 20, cy + 80, 'lock', 22);
-        c.add(li ? li.setName('gear-card-lock') : textJP(this, cx + cw - 10, cy + 68, 'ロック', 12, COLORS.yellow).setOrigin(1, 0));
+        const li = uiGearIcon(this, cx + 18, cy + 92, 'lock', 22);
+        c.add(li ? li.setName('gear-card-lock') : textJP(this, cx + 8, cy + 84, 'ロック', 14, COLORS.yellow));
       }
       const zone = this.add.zone(cx + cw / 2, cy + ch / 2, cw, ch).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => {
@@ -1077,101 +1197,85 @@ export class SelectScene extends Phaser.Scene {
       if (!list.slice(0, this.gearPage * PER + i).some((o) => o.id === gi.id)) zone.setName(`pilot-${gi.id}`);
       c.add(zone);
     });
-    // 右：選んでいる装備の詳しい中身
+    // 右：選んでいる装備の中身（DECISIONS 429：字を大きく・行を少なく。強化は別の画面で「今 → 強化後」）
     const rx = x + 770;
     const pg = this.add.graphics();
     drawCard(pg, rx, y + 70, 400, 560, 'plain');
     c.add(pg);
     const f = gearById(save, this.gearFocus);
     if (!f) {
-      c.add(textJP(this, rx + 200, y + 300, `${GEAR_SLOT_LABEL[part]}を持っていない\n（敵を倒すと落とすことがある）`, 20, COLORS.dim, { align: 'center' }).setOrigin(0.5));
+      c.add(textJP(this, rx + 200, y + 300, `${GEAR_SLOT_LABEL[part]}を持っていない\n（敵を倒すと落とすことがある）`, 21, COLORS.dim, { align: 'center' }).setOrigin(0.5));
       return;
     }
     const pl = PILOTS[f.id];
     const rar = gearRarity(f);
-    c.add(gearIcon(this, rx + 70, y + 134, f.id, 100, rar));
-    c.add(textPX(this, rx + 380, y + 88, rar, 30, RARITY_COLOR[rar]).setOrigin(1, 0).setStroke('#1a0e06', 6));
-    c.add(textJP(this, rx + 380, y + 128, `強さ ${Math.round(gearPower(f))}`, 14, COLORS.dim).setOrigin(1, 0).setName('gear-power'));
-    c.add(textJP(this, rx + 130, y + 90, `${pl.name}${plusLabel(f)}`, 22, RARITY_COLOR[rar]).setName('gear-name'));
-    c.add(textJP(this, rx + 130, y + 122, `Lv${gearLv(f)}・${GEAR_SLOT_LABEL[part]}・${pl.title}`, 16, COLORS.cyan).setName('gear-lv'));
+    c.add(gearIcon(this, rx + 62, y + 128, f.id, 92, rar));
+    c.add(textPX(this, rx + 384, y + 82, rar, 28, RARITY_COLOR[rar]).setOrigin(1, 0).setStroke('#1a0e06', 6));
+    const nm = textJP(this, rx + 118, y + 84, `${pl.name}${plusLabel(f)}`, 23, RARITY_COLOR[rar]).setName('gear-name');
+    if (nm.width > 210) nm.setScale(210 / nm.width);
+    c.add(nm);
+    c.add(textJP(this, rx + 118, y + 116, `Lv${gearLv(f)}・${GEAR_SLOT_LABEL[part]}`, 19, COLORS.cyan).setName('gear-lv'));
+    c.add(textJP(this, rx + 384, y + 118, `強さ ${Math.round(gearPower(f))}`, 17, COLORS.dim).setOrigin(1, 0).setName('gear-power'));
     // 今付けている物と比べて（▲上・▼下）
     if (worn && worn.uid !== f.uid) {
       const d = Math.round(gearScore(f) - gearScore(worn));
-      c.add(textJP(this, rx + 130, y + 148, `装備中と比べて ${d >= 0 ? `▲${d}` : `▼${-d}`}`, 15, d >= 0 ? COLORS.green : COLORS.red).setName('gear-compare'));
-    } else if (worn?.uid === f.uid) c.add(textJP(this, rx + 130, y + 148, '装備中', 15, COLORS.cyan));
-    // 効果ごとに、今の装備と比べた差（同じ効果の合計で）
-    const wb = worn && worn.uid !== f.uid ? gearBonuses(worn) : null;
-    const diff = (k: GearKey, v: number) => {
-      if (!wb) return '';
-      const dv = v - (wb[k] ?? 0);
-      return Math.abs(dv) < 1e-6 ? '' : dv > 0 ? ' ▲' : ' ▼';
-    };
-    // 基礎性能（部位と装備レベルで決まる。装飾品はなし）
-    c.add(sectionTitle(this, rx + 16, y + 180, '基礎性能', 368));
-    const bb = baseBonus(f);
-    // 効果のアイコン（左に 24 ドット。絵が無いキーは文字だけ。DECISIONS 309）
-    const icon = (k: GearKey, ty: number, dim = false) => {
-      const im = optIcon(this, rx + 38, ty, k, 24, dim);
+      c.add(textJP(this, rx + 118, y + 146, `装備中より ${d >= 0 ? `▲${d}` : `▼${-d}`}`, 20, d >= 0 ? COLORS.green : COLORS.red).setName('gear-compare'));
+    } else if (worn?.uid === f.uid) c.add(textJP(this, rx + 118, y + 146, '装備中', 20, COLORS.cyan));
+    // 効果のアイコン（左に 26 ドット。絵が無いキーは文字だけ）
+    const icon = (k: GearKey, cy: number, dim = false) => {
+      const im = optIcon(this, rx + 34, cy, k, 26, dim);
       if (im) c.add(im);
-      return im ? 28 : 0;
+      return im ? 30 : 0;
     };
-    // 効果の1行（DECISIONS 327）：左にアイコンと名前、右にそろえた大きな数値。数値の下の細いゲージは幅の中の位置。
-    // まだ強化できるなら、数値の右に次の強化値での量（緑の小さな字）
-    const VX = rx + 296;
-    const row = (k: GearKey, v: number, ty: number, color: number, o: { q?: number; next?: number; dim?: boolean; note?: string; name?: string } = {}) => {
-      const cy0 = ty + 11;
+    // 効果の1行：左にアイコンと名前、右にそろえた大きな数値。数値の下の細いゲージは幅の中の位置
+    const VX = rx + 384;
+    const row = (k: GearKey, v: number, ty: number, color: number, o: { q?: number; dim?: boolean; note?: string; name?: string } = {}) => {
+      const cy0 = ty + 14;
       const ox = icon(k, cy0, o.dim);
-      const lx = rx + 26 + ox;
-      const val = textJP(this, VX, cy0, effectAmount(k, v), 21, o.dim ? COLORS.dim : color).setOrigin(1, 0.5).setStroke('#0e0814', 4);
+      const lx = rx + 22 + ox;
+      const val = textJP(this, VX, cy0, effectAmount(k, v), 23, o.dim ? COLORS.dim : color).setOrigin(1, 0.5).setStroke('#0e0814', 4);
       if (o.name) val.setName(o.name);
       c.add(val);
-      const lab = textJP(this, lx, cy0, effectLabel(k) + (o.note ?? ''), 16, o.dim ? COLORS.dim : GEAR_KEY[k].cls ? COLORS.yellow : COLORS.text).setOrigin(0, 0.5);
-      const room = VX - val.width - 8 - lx;
-      if (lab.width > room) lab.setScale(Math.max(0.55, room / lab.width));
+      const lab = textJP(this, lx, cy0, effectLabel(k) + (o.note ?? ''), 19, o.dim ? COLORS.dim : GEAR_KEY[k].cls ? COLORS.yellow : COLORS.text).setOrigin(0, 0.5);
+      const room = VX - val.width - 10 - lx;
+      if (lab.width > room) lab.setScale(Math.max(0.6, room / lab.width));
       c.add(lab);
       if (o.q !== undefined) {
         const qb = this.add.graphics();
-        drawBar(qb, lx, ty + 24, VX - lx, 4, o.q, o.dim ? 0x6a6078 : color);
+        drawBar(qb, lx, ty + 30, VX - lx, 3, o.q, o.dim ? 0x6a6078 : color);
         c.add(qb);
       }
-      // 付けている物との差（同じ効果の合計）：▲緑・▼赤
-      const d = diff(k, v).trim();
-      if (d) c.add(textJP(this, VX + 4, cy0, d, 13, d === '▲' ? COLORS.green : COLORS.red).setOrigin(0, 0.5));
-      if (o.next !== undefined) c.add(textJP(this, VX + 20, cy0, `→${effectAmount(k, o.next)}`, 13, COLORS.green).setOrigin(0, 0.5));
     };
-    const canUp = gearPlus(f) < GEAR_ENHANCE.max;
     const plusNow = gearPlus(f);
-    if (bb) row(bb.k, bb.v, y + 210, COLORS.cyan, { next: canUp ? baseBonus(f, plusNow + 1)!.v : undefined, name: 'gear-base' });
-    else c.add(textJP(this, rx + 26, y + 212, 'なし・装飾品は主効果が役目', 16, COLORS.dim).setName('gear-base'));
+    const bb = baseBonus(f);
     const mk = GEAR_MAIN[f.id].key;
+    let ry = y + 180;
+    if (bb) row(bb.k, bb.v, ry, COLORS.cyan, { name: 'gear-base' });
+    else c.add(textJP(this, rx + 22, ry + 4, '基礎性能なし（装飾品）', 18, COLORS.dim).setName('gear-base'));
+    ry += 38;
     if (pl.legend) {
       // 伝説の装備：固有効果（数値は固定・1人1つまで。DECISIONS 316）
       const others = [slot.weapon, slot.armor, slot.gear].map((u) => gearById(save, u)).filter((g): g is GearItem => !!g && gearSlot(g) !== part);
       const off = uniqueInactive(f, [...others, f]);
-      c.add(sectionTitle(this, rx + 16, y + 246, '固有効果（伝説）', 368, COLORS.yellow));
-      const mx0 = icon(mk, y + 290, off);
-      const mt = textJP(this, rx + 26 + mx0, y + 278, mainText(f) + (off ? ' 無効・1人1つまで' : ''), 18, off ? COLORS.dim : COLORS.yellow).setName('gear-unique');
-      if (mt.width > 350 - mx0) mt.setScale((350 - mx0) / mt.width);
+      const mx0 = icon(mk, ry + 14, off);
+      const mt = textJP(this, rx + 22 + mx0, ry + 2, mainText(f) + (off ? ' 無効・1人1つまで' : ''), 20, off ? COLORS.dim : COLORS.yellow).setName('gear-unique');
+      if (mt.width > 360 - mx0) mt.setScale((360 - mx0) / mt.width);
       c.add(mt);
-    } else {
-      c.add(sectionTitle(this, rx + 16, y + 246, '主効果', 368));
-      row(mk, mainValue(f), y + 276, COLORS.green, { q: f.q, next: canUp ? mainValue(f, plusNow + 1) : undefined, name: 'gear-main' });
-    }
-    c.add(sectionTitle(this, rx + 16, y + 314, `オプション ${f.opts.length}`, 250));
+    } else row(mk, mainValue(f), ry, COLORS.green, { q: f.q, name: 'gear-main' });
+    ry += 42;
+    c.add(textJP(this, rx + 22, ry + 6, `オプション ${f.opts.length}`, 19, COLORS.dim));
     // 錬成石で引き直す（DECISIONS 419）
-    c.add(
-      new NeonButton(this, rx + 330, y + 318, { w: 120, h: 34, label: '錬成', size: 17, accent: 0x7fe0a0, onPress: () => this.openReforge(f.uid) }).setName('gear-reforge'),
-    );
-    if (!f.opts.length) c.add(textJP(this, rx + 26, y + 346, 'なし', 16, COLORS.dim));
+    c.add(new NeonButton(this, rx + 326, ry + 16, { w: 116, h: 40, label: '錬成', size: 19, accent: 0x7fe0a0, onPress: () => this.openReforge(f.uid) }).setName('gear-reforge'));
+    ry += 42;
+    if (!f.opts.length) c.add(textJP(this, rx + 22, ry + 4, 'なし', 19, COLORS.dim));
     f.opts.forEach((o, k) => {
-      // 職業のシナジーは、その職業（仕組みを持つキャラ）にだけ効く。効かないキャラでは暗く「（無効）」
+      // 職業のシナジーは、その職業（仕組みを持つキャラ）にだけ効く。効かないキャラでは暗く「無効」
       const on = gearKeyActive(o.k, slot.tank);
-      const v = optValue(o, gearLv(f), plusNow);
-      // オプションも強化で伸びる（DECISIONS 325）
-      row(o.k, v, y + 344 + k * 32, COLORS.text, { q: o.q, next: canUp ? optValue(o, gearLv(f), plusNow + 1) : undefined, dim: !on, note: on ? '' : ' 無効', name: `gear-opt-${o.k}` });
+      row(o.k, optValue(o, gearLv(f), plusNow), ry + k * 38, COLORS.text, { q: o.q, dim: !on, note: on ? '' : ' 無効', name: `gear-opt-${o.k}` });
     });
+    c.add(textJP(this, rx + 384, y + 432, '押すと大きく読める', 15, COLORS.dim).setOrigin(1, 0));
     // 装備の中身はタップで大きく読める（DECISIONS 356）
-    zoomArea(this, c, rx + 6, y + 172, 388, 270, () => {
+    zoomArea(this, c, rx + 6, y + 172, 388, 280, () => {
       const ln = (k: GearKey, v: number, extra = '') => `${effectLabel(k)} ${effectAmount(k, v)}${extra}${GEAR_KEY[k].note ? `\n　${GEAR_KEY[k].note}` : ''}`;
       const body = [
         `Lv${gearLv(f)}・${GEAR_SLOT_LABEL[part]}・${pl.title}・強さ ${Math.round(gearPower(f))}`,
@@ -1182,54 +1286,33 @@ export class SelectScene extends Phaser.Scene {
         pl.legend ? `　${mainText(f)}` : `　${ln(mk, mainValue(f))}`,
         `オプション ${f.opts.length}`,
         ...(f.opts.length ? f.opts.map((o) => `　${ln(o.k, optValue(o, gearLv(f), plusNow), gearKeyActive(o.k, slot.tank) ? '' : '　このキャラには無効')}`) : ['　なし']),
-        ...(canUp ? ['', `次の強化 +${plusNow + 1}`, `　${pl.legend ? (baseText(f, plusNow + 1) ?? 'オプションが伸びる') : mainText(f, plusNow + 1)}`] : ['', '最大まで強化した']),
       ];
       return { title: `${pl.name}${plusLabel(f)}`, body: body.join('\n') };
     }, 'zoom-gear');
-    // 強化：強化石・輝石・金貨で +1（最大 +10）。主効果・追加効果が伸びる
-    const plus = gearPlus(f);
+    // 下：大きなボタン2つ（強化・装備）と、小さな2つ（売る・ロック）
     const cost = enhanceCost(f);
-    c.add(sectionTitle(this, rx + 16, y + 448, `強化 +${plus}/${GEAR_ENHANCE.max}`, 220, plus > 0 ? COLORS.yellow : COLORS.text));
-    if (cost) {
-      c.add(textJP(this, rx + 26, y + 482, `次：${pl.legend ? (baseText(f, plus + 1) ?? 'オプションが伸びる') : mainText(f, plus + 1)}`, 14, COLORS.green));
-      const need: [string, number, number][] = [
-        ['stone', cost.stone, materialCount(save, 'stone')],
-        ...(cost.gem > 0 ? [['gem', cost.gem, materialCount(save, 'gem')] as [string, number, number]] : []),
-      ];
-      need.forEach(([mid, n, have], k) => {
-        const ix = rx + 36 + k * 92;
-        c.add(materialIcon(this, ix, y + 504, mid as 'stone' | 'gem', 24));
-        c.add(textJP(this, ix + 16, y + 504, `${have}/${n}`, 15, have >= n ? COLORS.text : COLORS.red).setOrigin(0, 0.5));
-      });
-      c.add(textJP(this, rx + 36 + need.length * 92 - 10, y + 504, `金${cost.coins}`, 15, save.coins >= cost.coins ? COLORS.yellow : COLORS.red).setOrigin(0, 0.5));
-    } else c.add(textJP(this, rx + 26, y + 486, '最大まで強化した', 16, COLORS.yellow));
-    const enh = new NeonButton(this, rx + 318, y + 490, {
-      w: 150,
-      h: 44,
-      label: cost ? '強化' : '最大',
+    const enh = new NeonButton(this, rx + 104, y + 498, {
+      w: 192,
+      h: 76,
+      label: cost ? '強化' : '強化は最大',
+      sub: cost ? `+${plusNow} → +${plusNow + 1}` : `+${plusNow}`,
+      subSize: 18,
       icon: menuIconKey('forge'),
-      size: 22,
+      size: 24,
       accent: COLORS.green,
-      onPress: () => {
-        const np = enhanceGear(save, f.uid);
-        if (np === null) return;
-        persist();
-        audio.select();
-        this.refresh();
-        this.openEquip();
-        const pop = textPX(this, rx + 200, y + 220, `+${np}`, 44, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 8).setDepth(400);
-        this.tweens.add({ targets: pop, y: y + 170, alpha: 0, duration: 900, ease: 'Cubic.out', onComplete: () => pop.destroy() });
-      },
+      onPress: () => this.openGearEnhance(f.uid),
     }).setName('gear-enhance');
-    enh.setEnabled(canEnhanceGear(save, f.uid));
+    enh.setEnabled(!!cost);
     c.add(enh);
     const usedBy = equippedBy(save, f.uid);
     const here = slotEquip(slot, part) === f.uid;
-    const eqBtn = new NeonButton(this, rx + 200, y + 546, {
-      w: 360,
-      h: 44,
-      label: here ? 'はずす' : usedBy >= 0 ? `${slotName}に付け替える` : `${slotName}に装備`,
-      size: 22,
+    const eqBtn = new NeonButton(this, rx + 300, y + 498, {
+      w: 180,
+      h: 76,
+      label: here ? 'はずす' : usedBy >= 0 ? '付け替える' : '装備する',
+      sub: here ? slotName : usedBy >= 0 ? `${usedBy === 0 ? 'リーダー' : `仲間${usedBy}`}から` : slotName,
+      subSize: 18,
+      size: 24,
       accent: here ? COLORS.dim : COLORS.cyan,
       onPress: () => {
         equipGear(save, this.slot, part, here ? null : f.uid);
@@ -1239,14 +1322,13 @@ export class SelectScene extends Phaser.Scene {
       },
     }).setName('gear-equip');
     c.add(eqBtn);
-    const sell = new NeonButton(this, rx + 110, y + 596, {
-      w: 180,
-      h: 42,
+    const sell = new NeonButton(this, rx + 104, y + 588, {
+      w: 192,
+      h: 50,
       label: `売る +${sellPrice(f)}金`,
-      icon: UI_GEAR_SHEET_KEY,
-      iconFrame: UI_GEAR.sell,
       sub: enhanceRefund(f).stone > 0 ? `強化石${enhanceRefund(f).stone}個も戻る` : undefined,
-      size: 18,
+      subSize: 15,
+      size: 19,
       accent: COLORS.magenta,
       onPress: () => {
         if (sellGear(save, f.uid) > 0) {
@@ -1260,13 +1342,13 @@ export class SelectScene extends Phaser.Scene {
     sell.setEnabled(!f.lock && usedBy < 0);
     c.add(sell);
     c.add(
-      new NeonButton(this, rx + 296, y + 596, {
-        w: 168,
-        h: 42,
-        label: f.lock ? 'ロック解除' : 'ロック',
+      new NeonButton(this, rx + 300, y + 588, {
+        w: 180,
+        h: 50,
+        label: f.lock ? 'ロック中' : 'ロック',
         icon: UI_GEAR_SHEET_KEY,
-        iconFrame: f.lock ? UI_GEAR.unlock : UI_GEAR.lock,
-        size: 18,
+        iconFrame: f.lock ? UI_GEAR.lock : UI_GEAR.unlock,
+        size: 19,
         accent: COLORS.yellow,
         onPress: () => {
           f.lock = !f.lock;
@@ -1275,6 +1357,108 @@ export class SelectScene extends Phaser.Scene {
         },
       }).setName('gear-lock'),
     );
+  }
+
+  /**
+   * 装備の強化（DECISIONS 429）：装備の画面の上に重ねる。「+4 → +5」と、効果ごとの「今 → 強化後」を大きく。
+   * 素材は「持っている数 / 要る数」。押すたびに +1 して、この画面のまま続けて強化できる。
+   */
+  private openGearEnhance(gearUid: string) {
+    const f = save.gear.find((g) => g.uid === gearUid);
+    if (!f) return;
+    (this.children.getByName('gear-enhance-panel') as Phaser.GameObjects.Container | null)?.destroy(true);
+    const root = this.add.container(0, 0).setDepth(500).setName('gear-enhance-panel');
+    const dim = this.add.graphics();
+    dim.fillStyle(0x07040c, 0.72).fillRect(-640, -360, 2560, 1440);
+    root.add([dim, this.add.zone(640, 360, 2560, 1440).setInteractive()]);
+    const PW = 700;
+    const px = 640 - PW / 2;
+    const py = 60;
+    const PH = 600;
+    const g = this.add.graphics();
+    drawFrame(g, px, py, PW, PH, 0.98, 0x241c34);
+    root.add(g);
+    const pl = PILOTS[f.id];
+    const plus = gearPlus(f);
+    const cost = enhanceCost(f);
+    const close = () => root.destroy(true);
+    root.add(gearIcon(this, px + 70, py + 70, f.id, 84, gearRarity(f)));
+    const title = textJP(this, px + 130, py + 30, `${pl.name}を強化`, 26, COLORS.yellow);
+    if (title.width > PW - 160) title.setScale((PW - 160) / title.width);
+    root.add(title);
+    root.add(textPX(this, px + 130, py + 70, cost ? `+${plus}  →  +${plus + 1}` : `+${plus}（最大）`, 34, cost ? COLORS.green : COLORS.yellow).setName('enh-plus'));
+    // 効果ごとの 今 → 強化後
+    type Line = { k: GearKey; now: number; next: number | null };
+    const lines: Line[] = [];
+    const bNow = baseBonus(f, plus);
+    if (bNow) lines.push({ k: bNow.k, now: bNow.v, next: cost ? baseBonus(f, plus + 1)!.v : null });
+    if (!pl.legend) lines.push({ k: GEAR_MAIN[f.id].key, now: mainValue(f, plus), next: cost ? mainValue(f, plus + 1) : null });
+    for (const o of f.opts) lines.push({ k: o.k, now: optValue(o, gearLv(f), plus), next: cost ? optValue(o, gearLv(f), plus + 1) : null });
+    let ly = py + 132;
+    root.add(textJP(this, px + 40, ly, '効果', 18, COLORS.dim));
+    root.add(textJP(this, px + 470, ly, '今', 18, COLORS.dim).setOrigin(1, 0));
+    if (cost) root.add(textJP(this, px + 650, ly, '強化後', 18, COLORS.dim).setOrigin(1, 0));
+    ly += 30;
+    for (const l of lines) {
+      const lg = this.add.graphics();
+      lg.lineStyle(1, 0x5a4a70, 0.6).lineBetween(px + 30, ly + 38, px + PW - 30, ly + 38);
+      root.add(lg);
+      const im = optIcon(this, px + 52, ly + 19, l.k, 28);
+      if (im) root.add(im);
+      const lab = textJP(this, px + 76, ly + 19, effectLabel(l.k), 21, COLORS.text).setOrigin(0, 0.5);
+      if (lab.width > 290) lab.setScale(290 / lab.width);
+      root.add(lab);
+      root.add(textJP(this, px + 470, ly + 19, effectAmount(l.k, l.now), 23, COLORS.text).setOrigin(1, 0.5));
+      if (l.next !== null) {
+        root.add(textJP(this, px + 500, ly + 19, '→', 21, COLORS.dim).setOrigin(0, 0.5));
+        root.add(textJP(this, px + 650, ly + 19, effectAmount(l.k, l.next), 23, COLORS.green).setOrigin(1, 0.5));
+      }
+      ly += 42;
+    }
+    if (pl.legend) {
+      root.add(textJP(this, px + 40, ly + 4, '固有効果は強化しても変わらない', 18, COLORS.dim));
+      ly += 32;
+    }
+    // 要るもの：持っている数 / 要る数（足りなければ赤）
+    const my = py + PH - 170;
+    if (cost) {
+      root.add(textJP(this, px + 40, my, '使うもの（持っている数 / 要る数）', 18, COLORS.dim));
+      const need: [string, number, number][] = [
+        ['stone', cost.stone, materialCount(save, 'stone')],
+        ...(cost.gem > 0 ? [['gem', cost.gem, materialCount(save, 'gem')] as [string, number, number]] : []),
+      ];
+      let ix = px + 60;
+      need.forEach(([mid, n, have]) => {
+        root.add(materialIcon(this, ix, my + 50, mid as 'stone' | 'gem', 40));
+        const t = textJP(this, ix + 28, my + 50, `${MATERIALS[mid as 'stone'].name} ${have}/${n}`, 22, have >= n ? COLORS.text : COLORS.red).setOrigin(0, 0.5);
+        root.add(t);
+        ix += t.width + 80;
+      });
+      root.add(textJP(this, ix, my + 50, `金貨 ${save.coins}/${cost.coins}`, 22, save.coins >= cost.coins ? COLORS.yellow : COLORS.red).setOrigin(0, 0.5));
+    } else root.add(textJP(this, 640, my + 40, `+${GEAR_ENHANCE.max} まで強化した`, 24, COLORS.yellow).setOrigin(0.5));
+    const go = new NeonButton(this, px + PW - 200, py + PH - 52, {
+      w: 300,
+      h: 68,
+      label: '強化する',
+      icon: menuIconKey('forge'),
+      size: 26,
+      accent: COLORS.green,
+      fill: 0x1e4a2a,
+      onPress: () => {
+        const np = enhanceGear(save, f.uid);
+        if (np === null) return;
+        persist();
+        audio.select();
+        this.refresh();
+        this.openEquip();
+        this.openGearEnhance(f.uid);
+        const pop = textPX(this, 640, py + 90, `+${np}`, 52, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 8).setDepth(600);
+        this.tweens.add({ targets: pop, y: py + 40, alpha: 0, duration: 900, ease: 'Cubic.out', onComplete: () => pop.destroy() });
+      },
+    }).setName('gear-enhance-go');
+    go.setEnabled(canEnhanceGear(save, f.uid));
+    root.add(go);
+    root.add(new NeonButton(this, px + 150, py + PH - 52, { w: 220, h: 60, label: '閉じる', size: 22, accent: COLORS.magenta, onPress: close }).setName('gear-enhance-close'));
   }
 
   /** 錬成：錬成石で装備の数値・オプションを引き直す（DECISIONS 419）。装備の詳細の上に小さく重ねる */

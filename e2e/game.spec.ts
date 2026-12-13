@@ -912,7 +912,7 @@ test('細かい文字はタップで大きく読める・攻撃力は数値（DE
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   const pos = await page.evaluate(() => {
     const sc = (window as unknown as { __game: any }).__game.scene.getScene('Select');
-    sc.openHero(sc.pages.flat()[0].uid);
+    sc.openHero(sc.pages.flat()[0].uid, 'info');
     const f = (l: any[]): any => { for (const o of l) { if (o.name === 'zoom-hero-trait') return o; if (o.list) { const r = f(o.list); if (r) return r; } } return null; };
     const m = f(sc.children.list).getWorldTransformMatrix();
     return { x: m.tx, y: m.ty };
@@ -944,7 +944,7 @@ test('赤星：赤★4 の英雄の詳細にわざ性能の倍率が出る', asy
     const sc = (window as unknown as { __game: any }).__game.scene.getScene('Select');
     const u = sc.pages.flat().find((v: any) => v.uid === 'r1');
     if (!u) return null;
-    sc.openHero(u.uid);
+    sc.openHero(u.uid, 'info');
     const find = (list: any[]): any => { for (const o of list) { if (o.name === 'hero-redstar') return o; if (o.list) { const r = find(o.list); if (r) return r; } } return null; };
     const evo = (n: number) => { const f = (list: any[]): any => { for (const o of list) { if (o.name === `evo-${n}`) return o; if (o.list) { const r = f(o.list); if (r) return r; } } return null; }; return f(sc.children.list)?.text ?? ''; };
     return `${find(sc.children.list)?.text ?? ''}|${evo(2)}|${evo(4)}|${evo(6)}`;
@@ -994,6 +994,7 @@ test('強化：経験の書でレベルが上がり、強化石で装備が +1 �
   await page.evaluate(() => (window as unknown as { __game: any }).__game.scene.getScene('Select').openEquip());
   await page.waitForTimeout(300);
   await tapNamed('gear-enhance');
+  await tapNamed('gear-enhance-go');
   await page.screenshot({ path: 'e2e/screenshots/gear-enhance.png' });
   s = await saveData(page);
   expect(s.gear[0].plus).toBe(1);
@@ -1501,6 +1502,7 @@ test('はじめての案内：1-5 の前に装備強化', async ({ page }) => {
   await tapNamedIn(page, 'Select', 'equip-0');
   await page.screenshot({ path: 'e2e/screenshots/tutorial-enhance.png' });
   await tapNamedIn(page, 'Select', 'gear-enhance');
+  await tapNamedIn(page, 'Select', 'gear-enhance-go');
   const s = await saveData(page);
   expect(s.gear[0].plus).toBe(1);
   expect(s.tutorial.enhance).toBe(2);
