@@ -1041,7 +1041,7 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
   // ── からくり系（DECISIONS 264）：使い魔は「からくり」。誰の使い魔でも、ネジの整備・マリオネッタの大一斉射撃が効く ──
   tin_soldier: {
     id: 'tin_soldier', name: 'ぜんまい兵', short: 'SOLDIER',
-    description: '落ちた所に小さなぜんまい兵を置く。毎ターン置ける。置いたその手番の終わりから、自分の手番3回が終わるまで、味方の手番の終わりに近くの敵へ撃つ。敵は使い魔を優先して狙う。スキルLvで攻撃とHPが伸びる。置けるのは1体、覚醒すると2体まで。',
+    description: '落ちた所に小さなぜんまい兵を置く。毎ターン置ける。置いたその手番の終わりから、自分の手番3回が終わるまで、味方の手番の終わりに近くの敵へ撃つ（弾には自分の連鎖が乗る）。敵は使い魔を優先して狙う。スキルLvで攻撃とHPが伸びる。置けるのは1体、覚醒すると2体まで。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
     warhead: { ...NO_WARHEAD, turret: { hp: 600, turns: 3, damage: 90, range: 480, kind: 'soldier' } },
     cooldownTurns: 0,
@@ -1056,7 +1056,7 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
   },
   puppet_knight: {
     id: 'puppet_knight', name: 'からくり騎士', short: 'KNIGHT',
-    description: '落ちた所に大きなからくり騎士を置く。置いたその手番の終わりから、自分の手番3回が終わるまで、味方の手番の終わりに近くの敵へ撃つ。毎ターン置ける。敵は使い魔を優先して狙う。スキルLvで攻撃とHPが伸びる。置けるのは1体、覚醒すると2体まで。',
+    description: '落ちた所に大きなからくり騎士を置く。置いたその手番の終わりから、自分の手番3回が終わるまで、味方の手番の終わりに近くの敵へ撃つ（弾には自分の連鎖が乗る）。毎ターン置ける。敵は使い魔を優先して狙う。スキルLvで攻撃とHPが伸びる。置けるのは1体、覚醒すると2体まで。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
     warhead: { ...NO_WARHEAD, turret: { hp: 1000, turns: 3, damage: 75, range: 800, kind: 'knight' } },
     cooldownTurns: 0,
@@ -1071,7 +1071,7 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
   },
   puppet_turret: {
     id: 'puppet_turret', name: 'からくりの使い魔', short: 'TURRET',
-    description: '落ちた所にからくりの使い魔を置く。毎ターン置ける。使い魔は置いたその手番の終わりから、自分の手番3回が終わるまで、味方の手番の終わりに、いちばん近い敵へ山なりに撃つ。敵の爆風で壊れる。敵は使い魔を優先して狙う。スキルLvで攻撃とHPが伸びる。置けるのは1体、覚醒すると2体まで。',
+    description: '落ちた所にからくりの使い魔を置く。毎ターン置ける。使い魔は置いたその手番の終わりから、自分の手番3回が終わるまで、味方の手番の終わりに、いちばん近い敵へ山なりに撃つ（弾には自分の連鎖が乗る）。敵の爆風で壊れる。敵は使い魔を優先して狙う。スキルLvで攻撃とHPが伸びる。置けるのは1体、覚醒すると2体まで。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
     warhead: { ...NO_WARHEAD, turret: { hp: 700, turns: 3, damage: 120, range: 650 } },
     cooldownTurns: 0,

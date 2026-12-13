@@ -3488,7 +3488,18 @@ export class Battle {
     const power = Math.max(POWER_MIN, Math.min(POWER_MAX, aim.power + this.rng.gaussian() * TURRET_SHOT.errPower));
     const shots = spawnShot(this.turretShotWeapon(q, damage), q.x, q.y - TURRET_SHOT.muzzleY, angle, power, aim.facing, q.ownerId, 1, () => this.projSeq++);
     // 子弾扱い（本人の撃った弾の数・操り糸の追撃には数えない）
-    for (const p of shots) p.generation = 1;
+    // 使い魔の弾は、置いた本人の連鎖を初めから乗せて飛ぶ（DECISIONS 442）。本人を通り抜けた扱いなので、ほかの味方を通るともう1つ重なる。
+    // 着弾の大技は本人の弾（generation 0）だけで起きるので、使い魔の弾では起きない
+    const owner = this.tanks[q.ownerId];
+    const link = owner ? tankLink(owner, this.defOf(owner)) : undefined;
+    for (const p of shots) {
+      p.generation = 1;
+      if (link) {
+        p.links = [owner.id];
+        p.linkDefs = [link];
+        applyLinkToProjectile(p, link);
+      }
+    }
     this.projectiles.push(...shots);
   }
 

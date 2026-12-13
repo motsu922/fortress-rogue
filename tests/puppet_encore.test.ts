@@ -100,6 +100,20 @@ describe('アネモネ：からくり砲台', () => {
     expect(foe.hp).toBeLessThan(hp0);
   });
 
+  it('使い魔の弾は、置いた本人の連鎖を初めから乗せて飛ぶ（DECISIONS 442）', () => {
+    const b = new Battle(setup(['anemone'], ['orc_warrior']));
+    place(b, 0, 200);
+    const [me, foe] = b.tanks;
+    const x = openSpot(b, foe.id);
+    detonate(b, me.id, 'puppet_turret', x, ground(b, x));
+    I(b).activeId = me.id;
+    I(b).finishAction();
+    const ps = (b as unknown as { projectiles: { links?: number[]; linkHoming?: object }[] }).projectiles;
+    expect(ps.length).toBeGreaterThan(0);
+    expect(ps[0].links).toEqual([me.id]);
+    expect(ps[0].linkHoming).toBeDefined();
+  });
+
   it('狙いが大きくぶれると外れることがある（DECISIONS 441）', () => {
     const save = { a: TURRET_SHOT.errAngle, p: TURRET_SHOT.errPower };
     TURRET_SHOT.errAngle = 40; TURRET_SHOT.errPower = 40;
@@ -275,7 +289,8 @@ describe('からくり系：ネジ（R）とマリオネッタ（SSR）。DECISI
     };
     const base = hit(false).dmg;
     const { dmg, b } = hit(true);
-    expect(dmg).toBeGreaterThan(base * 1.25);
+    // 使い魔の弾には本人の連鎖（雷）も乗るので、その分は同じ。差が砲台の一撃（120）の 25% より大きいかを見る（DECISIONS 442）
+    expect(dmg - base).toBeGreaterThan(WEAPONS.puppet_turret.warhead.turret!.damage * 0.25);
     expect(b.turretAura(0)).toBeCloseTo(0.35);
     b.tanks[1].alive = false;
     expect(b.turretAura(0)).toBe(0);
