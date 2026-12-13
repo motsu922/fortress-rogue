@@ -12,7 +12,7 @@ export const UNIT_SCALE_NORM: Record<string, number> = {
   medic: 0.923,
   crimson_sword: 0.923,
   dragonblood: 0.96,
-  abyss_knight: 1.0,
+  abyss_knight: 1.3,
   seraph_knight: 0.889,
   elf_archer: 0.923,
   shadow_hunter: 1.043,

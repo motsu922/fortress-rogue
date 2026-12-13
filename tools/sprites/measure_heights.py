@@ -44,6 +44,10 @@ EYE = {
     # abyss_knight・smoke_alchemist は兜・仮面で目が見えないので身長でそろえる
 }
 
+# 手で決めた倍率（上の決まりより優先。0.8〜1.25 の制限もかけない）。
+# ヴァルゼスは角と大きな体のぶん身長でそろえると顔（兜）がほかより小さかった。兜の幅がほかの顔の幅と同じになる 1.3（DECISIONS 443）
+FIXED = {'abyss_knight': 1.3}
+
 
 def idle_frame(d) -> np.ndarray:
     im = Image.open(ROOT / 'public/sprites' / d['file']).convert('RGBA')
@@ -67,7 +71,7 @@ def main():
     norm = {}
     for u in frames:
         k = target / EYE[u] if u in EYE else hk[u]
-        norm[u] = round(min(max(k, hk[u] * CLAMP[0]), hk[u] * CLAMP[1]), 3)
+        norm[u] = FIXED[u] if u in FIXED else round(min(max(k, hk[u] * CLAMP[0]), hk[u] * CLAMP[1]), 3)
     lines = [f"  {k}: {v}," for k, v in norm.items()]
     OUT.write_text(
         "/**\n"
