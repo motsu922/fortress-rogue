@@ -58,11 +58,8 @@ describe('Battle', () => {
     b.apply({ type: 'fire' });
     expect(b.phase).toBe('flight');
     runUntilAiming(b);
-    // スタミナ制（DECISIONS 407）：撃ったあともスタミナが残っていれば同じ手番が続く。手番を終える
-    expect(b.activeId).toBe(first.id);
-    expect(b.staminaLeft(first)).toBe(50);
-    b.apply({ type: 'endTurn' });
-    runUntilAiming(b);
+    // 1手番に「移動＋わざ1回」（DECISIONS 427）：撃つと弾が落ち着いたところで手番が終わる
+    expect(b.activeId).not.toBe(first.id);
     expect(b.terrain.countSolid()).toBeLessThan(before);
     expect(first.nextTime).toBe(t0 + b.delayFor(first, true, undefined, 0));
     const ev = b.eventLog.map((e) => e.type);
@@ -99,10 +96,6 @@ describe('Battle', () => {
         if (b.phase === 'flight') expect(b.wind).toBe(w);
       }
       runUntilAiming(b);
-      // 同じ手番の続き（スタミナ制）では風は変わらない
-      expect(b.wind).toBe(w);
-      b.apply({ type: 'endTurn' });
-      runUntilAiming(b);
     }
     expect(new Set(winds).size).toBeGreaterThan(1);
   });
@@ -130,11 +123,8 @@ describe('Battle', () => {
     b.apply({ type: 'weapon', weaponId: 'split' });
     b.apply({ type: 'fire' });
     runUntilAiming(b);
-    // スキルは1手番に1回（スタミナが残っていても同じ手番ではもう使えない）
-    expect(b.activeId).toBe(me.id);
-    expect(b.apply({ type: 'weapon', weaponId: 'split' })).toBe(false);
-    b.apply({ type: 'endTurn' });
-    runUntilAiming(b);
+    // わざを使うと手番が終わる（DECISIONS 427）
+    expect(b.activeId).not.toBe(me.id);
     // 相手の手番を飛ばして自分の番まで進める
     for (let i = 0; i < 6 && b.activeId !== me.id; i++) {
       b.apply({ type: 'endTurn' });

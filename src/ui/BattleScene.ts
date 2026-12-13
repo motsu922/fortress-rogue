@@ -904,9 +904,9 @@ export class BattleScene extends Phaser.Scene {
     audio.moveHum(false);
     this.battle.apply({ type: 'move', dir: 0 });
     const a = this.battle.active;
-    // スタミナが足りずに撃てない（DECISIONS 407）
+    // この手番のわざはもう使った（1手番に移動＋わざ1回。DECISIONS 427）
     if (a && !this.battle.realtime && this.battle.turnCdLeft(a, a.weaponId) === 0 && !this.battle.canAfford(a, a.weaponId)) {
-      (this.scene.get('Hud') as unknown as { flash?: (t: string) => void }).flash?.(`スタミナが足りない（${this.battle.attackCost(a, a.weaponId)}いる）・待機で手番を終える`);
+      (this.scene.get('Hud') as unknown as { flash?: (t: string) => void }).flash?.('わざはこの手番に1回・待機で手番を終える');
       return;
     }
     this.battle.apply({ type: 'fire' });

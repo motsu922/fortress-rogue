@@ -3,13 +3,13 @@ import { TANKS } from '../src/data/tanks';
 import { isMeleeDef, staminaLeft } from '../src/combat/stamina';
 
 describe('スタミナ：歩き（DECISIONS 417）', () => {
-  it('近接職は歩き切っても 30 しか減らず、遠距離は 60 減る', () => {
+  it('近接職は歩き切っても 50 しか減らず（2倍歩ける）、遠距離は 100 減る（DECISIONS 427）', () => {
     const walk = (id: keyof typeof TANKS) => staminaLeft({ moveUsed: TANKS[id].moveRange, actSpent: 0 }, TANKS[id]);
     expect(isMeleeDef(TANKS.guardian)).toBe(true);
-    expect(walk('guardian')).toBe(70);
-    expect(walk('crimson_sword')).toBe(70);
+    expect(walk('guardian')).toBe(50);
+    expect(walk('crimson_sword')).toBe(50);
     expect(isMeleeDef(TANKS.storm)).toBe(false);
-    expect(walk('storm')).toBe(40);
+    expect(walk('storm')).toBe(0);
   });
 });
 

@@ -49,6 +49,11 @@ export function moveLeftPx(t: Unit, def: Def): number {
   return staminaToPx(staminaLeft(t, def), def);
 }
 
+/** わざを使うと手番の行動を使い切るか（DECISIONS 427。構え・隠れ身・影分身は使い切らない） */
+export function endsAction(w: WeaponDef): boolean {
+  return !w.guard;
+}
+
 /** わざ1回に使うスタミナ。cdTurns はそのわざのクールダウン（0＝通常攻撃） */
 export function attackStamina(w: WeaponDef, cdTurns: number): number {
   if (w.stamina !== undefined) return w.stamina;

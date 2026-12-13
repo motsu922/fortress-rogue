@@ -1,4 +1,3 @@
-import { attackStamina } from '../combat/stamina';
 /** わざの効果の数値（戦闘中の長押し・編成画面のスキル詳細で共通） */
 import { GATE, NIGHT, SKILL_STEP, THROW_BUFF, TUNE_BOOST, TURRET, WRATH_BURST_MULT, lvBonus } from '../core/battle';
 import { FIELD_PULSE } from '../data/weapons';
@@ -99,8 +98,8 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
   }
   if (o.cooldown !== undefined) out.push(`クールタイム ${o.cooldown.toFixed(1)}秒`);
   else if (o.turnCd !== undefined) {
-    // スタミナ制（DECISIONS 407）：使うスタミナと、クールダウン（0 ならスタミナの続く限り何度でも）
-    out.push(`スタミナ ${attackStamina(w, o.turnCd)}`);
+    // 1手番に移動＋わざ1回（DECISIONS 427）：使うと手番が終わる（構え・隠れ身・影分身は続く）と、クールダウン
+    if (!w.guard) out.push('使うと手番が終わる');
     if (o.turnCd > 0) out.push(`クールダウン ${o.turnCd}`);
   }
   return out;

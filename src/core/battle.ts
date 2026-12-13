@@ -13,7 +13,7 @@ import type { HitTable } from '../data/hit';
 import { MONSTER_LINK_SCALE, linkFor, monsterLinkScaled } from '../data/links';
 import type { AwakenDef, LinkDef } from '../data/links';
 import { SLOW, STAMINA, TURN, cooldownTurns, slowRate, speedOf } from '../data/turns';
-import { attackStamina, isMeleeDef, moveLeftPx, staminaLeft as staminaOf } from '../combat/stamina';
+import { attackStamina, endsAction, isMeleeDef, moveLeftPx, staminaLeft as staminaOf } from '../combat/stamina';
 import { getStage, scaleStage } from '../data/stages';
 import { withField } from '../terrain/field';
 import { varyStage } from '../terrain/vary';
@@ -320,6 +320,8 @@ export class Battle {
   private endRequested = false;
   /** この手番のうちに攻撃した（あとで手番を終えても「撃った」扱い） */
   private attackedThisTurn = false;
+  /** この手番に構え・隠れ身・影分身を使ったか（DECISIONS 427） */
+  private guardedThisTurn = false;
   /** 手番が終わらずに狙いへ戻った回数（AI が考え直す合図） */
   resumeSeq = 0;
   /** 星門の2発目待ち：手番を終えられず、弾を撃つわざしか使えない（DECISIONS 383） */
@@ -909,17 +911,37 @@ export class Battle {
     const w = this.weaponFor(t, id);
     return attackStamina(w, this.turnCooldown(w));
   }
-  /** スタミナが足りるか */
+  /** スタミナが足りるか。わざ（構え・隠れ身・影分身を除く）は1手番に1回（DECISIONS 427） */
   canAfford(t: TankState, id: WeaponId): boolean {
-    return this.realtime || this.staminaLeft(t) >= this.attackCost(t, id) - 1e-6;
+    if (this.realtime) return true;
+    if (this.actionUsed(t) && endsAction(this.weaponFor(t, id))) return false;
+    return this.staminaLeft(t) >= this.attackCost(t, id) - 1e-6;
+  }
+  /** この手番のわざ1回をもう使ったか（DECISIONS 427） */
+  actionUsed(t: TankState): boolean {
+    return !this.realtime && (t.actSpent ?? 0) >= STAMINA.max;
+  }
+  /** わざのあとに、まだ使える構え・隠れ身・影分身があるか（あれば手番を自動では終えない。DECISIONS 427） */
+  private guardReady(t: TankState): boolean {
+    if (this.realtime || this.guardedThisTurn) return false;
+    return this.defOf(t).weapons.some((id) => {
+      const w = this.weaponFor(t, id);
+      if (!w.guard || this.turnCdLeft(t, id) > 0) return false;
+      // 影分身は分身が残っていない時、復活の祈りは起こせる仲間がいる時だけ
+      if (w.decoy && t.decoy) return false;
+      if (w.revive !== undefined) return !t.reviveUsed && this.tanks.some((o) => !o.alive && o.team === t.team && o.deathCause === 'hp');
+      return true;
+    });
   }
   /** いま使えるか（クールダウンが明けていて、スタミナが足りる） */
   usable(t: TankState, id: WeaponId): boolean {
     return this.turnCdLeft(t, id) === 0 && this.canAfford(t, id);
   }
-  /** スタミナを使う */
+  /** スタミナを使う。わざ（構え・隠れ身・影分身を除く）は手番の行動を使い切る（移動＋わざ1回。DECISIONS 427） */
   private spend(t: TankState, id: WeaponId): void {
-    if (!this.realtime) t.actSpent = (t.actSpent ?? 0) + this.attackCost(t, id);
+    if (this.realtime) return;
+    t.actSpent = (t.actSpent ?? 0) + this.attackCost(t, id);
+    if (endsAction(this.weaponFor(t, id))) t.actSpent = Math.max(t.actSpent, STAMINA.max);
   }
 
   /** 攻撃者の実効火力（闘志：HP半分以下で上昇） */
@@ -1391,6 +1413,7 @@ export class Battle {
     if (!this.canAfford(t, w.id)) return false;
     this.spend(t, w.id);
     if (!this.realtime && !w.guard) this.attackedThisTurn = true;
+    if (!this.realtime && w.guard) this.guardedThisTurn = true;
     // 隠れている間に攻撃すると姿を現す（構えは攻撃ではない）
     if (!w.guard && (t.hidden ?? 0) > 0) {
       t.hidden = 0;
@@ -1891,7 +1914,8 @@ export class Battle {
     if (a?.cooldowns) for (const k of Object.keys(a.cooldowns) as WeaponId[]) a.cooldowns[k] = Math.max(0, (a.cooldowns[k] ?? 0) - FIXED_DT);
     // スタミナ制（DECISIONS 407）：攻撃したあとにスタミナがほぼ尽き、着地して振りも終わったら手番を終える
     if (this.phase === 'aiming' && a && a.alive && this.attackedThisTurn && !this.mustShoot && !this.gateResume && a.grounded && !a.hook && !a.charging?.length
-      && this.staminaLeft(a) < STAMINA.minLeft && !Object.values(a.cooldowns ?? {}).some((v) => (v ?? 0) > 0)) {
+      && this.staminaLeft(a) < STAMINA.minLeft && !this.guardReady(a)
+      && !Object.entries(a.cooldowns ?? {}).some(([k, v]) => (v ?? 0) > 0 && !this.weaponFor(a, k as WeaponId).guard)) {
       this.moveInput = 0;
       this.endRequested = true;
       this.actionFired = true;
@@ -1989,7 +2013,7 @@ export class Battle {
       if (settled && this.settleTicks >= MIN_SETTLE_TICKS) {
         // スタミナ制（DECISIONS 407）：攻撃のあともスタミナが残っていれば、同じ手番のうちに続けて動ける
         const c = this.active;
-        if (this.actionFired && !this.endRequested && c?.alive && this.staminaLeft(c) >= STAMINA.minLeft && !this.checkEnd()) {
+        if (this.actionFired && !this.endRequested && c?.alive && (this.staminaLeft(c) >= STAMINA.minLeft || this.guardReady(c)) && !this.checkEnd()) {
           this.attackedThisTurn = true;
           this.phase = 'aiming';
           this.resumeSeq++;
@@ -3764,6 +3788,7 @@ export class Battle {
     t.actSpent = 0;
     this.endRequested = false;
     this.attackedThisTurn = false;
+    this.guardedThisTurn = false;
     // 固有スキルの状態：分身は自分の手番で消える。月は満ちる（大技の後は新月へ）
     t.decoy = false;
     const mc = this.defOf(t).moonCycle;

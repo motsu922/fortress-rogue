@@ -182,8 +182,15 @@ describe('キャラ固有スキル', () => {
     const [me, foe] = b.tanks;
     me.facing = 1; foe.facing = -1;
     turnOf(b, me);
-    pounceAt(b, me, foe);
-    expect(foe.mark?.sourceId).toBe(me.id);
+    // 跳び掛かると手番が終わる（DECISIONS 427）。テストでは敵の手番が遠いので、次のピコの手番で印が消える前に見る
+    let marked = false;
+    foe.x = me.x + 70 * me.facing; foe.y = me.y; foe.grounded = true;
+    b.apply({ type: 'weapon', weaponId: 'stab' });
+    b.apply({ type: 'aim', angle: 20 });
+    b.apply({ type: 'power', power: 60 });
+    b.apply({ type: 'fire' });
+    for (let i = 0; i < 180 && !marked; i++) { b.step(); marked = foe.mark?.sourceId === me.id; }
+    expect(marked).toBe(true);
   });
 
   it('シェイド：影分身は敵の一撃を1回だけ無効に／弱った敵に背中から跳び掛かると一撃', () => {

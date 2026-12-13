@@ -1009,7 +1009,7 @@ export class HudScene extends Phaser.Scene {
       const w = b.weaponFor(t, wid);
       // ターン制：クールダウン（0＝毎回使える）。リアルタイム：秒のクールタイム
       const cd = b.turnCooldown(w);
-      const cdText = this.bs.realtime ? `${b.weaponCooldown(t, w).toFixed(1)}秒` : cd === 0 ? `スタミナ${b.attackCost(t, wid)}` : `スタミナ${b.attackCost(t, wid)}・${cd}ターン毎`;
+      const cdText = this.bs.realtime ? `${b.weaponCooldown(t, w).toFixed(1)}秒` : w.guard ? (cd === 0 ? '手番は続く' : `手番は続く・${cd}ターン毎`) : cd === 0 ? '毎ターン' : `${cd}ターン毎`;
       const btn = this.mkBtn(sl.x, sl.y, sl.w, sl.h, evoName(weaponLabel(b.defOf(t), wid, WEAPONS[wid].name), b.evoTier(t, wid), ''), () => this.pressWeapon(i, wid), {
         size: 18,
         // アイコン付きは文字の場所が狭いので短く
@@ -1147,8 +1147,8 @@ export class HudScene extends Phaser.Scene {
     const w = WEAPONS[wid];
     // 押している間の構えは、押した瞬間・離した瞬間に扱う
     if (this.bs.realtime && isHoldGuard(w)) return;
-    // スタミナが足りないわざは使えない（DECISIONS 407）
-    if (a && !this.bs.realtime && this.bs.battle.turnCdLeft(a, wid) === 0 && !this.bs.battle.canAfford(a, wid)) return this.flash(`スタミナが足りない（${this.bs.battle.attackCost(a, wid)}いる）`);
+    // わざはこの手番にもう使った（DECISIONS 427）
+    if (a && !this.bs.realtime && this.bs.battle.turnCdLeft(a, wid) === 0 && !this.bs.battle.canAfford(a, wid)) return this.flash('わざはこの手番に1回');
     const noAim = !!(w.guard || w.melee || w.instant || w.cast);
     if (a && noAim && a.weaponId === wid) {
       // 押すだけのわざで、今は使えないもの（砲台が無い・直前に動いた仲間がいない）
@@ -1911,9 +1911,9 @@ export class HudScene extends Phaser.Scene {
       const b = this.bs.battle;
       const t = b.active;
       if (t && this.bs.isPlayerTurn && !b.realtime) {
-        // スタミナの残り（DECISIONS 407）
+        // 歩ける残り（DECISIONS 427：スタミナは歩く分だけ。わざを使うと 0）
         const k = b.staminaLeft(t) / STAMINA.max;
-        const lab = `歩く・スタミナ${Math.floor(b.staminaLeft(t))}`;
+        const lab = `歩く・残り${Math.floor(b.staminaLeft(t))}%`;
         if (this.padLabels[0].text !== lab) this.padLabels[0].setText(lab);
         g.lineStyle(5, COLORS.green, 0.8 * a + 0.2);
         g.beginPath();
@@ -2123,7 +2123,7 @@ export class HudScene extends Phaser.Scene {
           const base = (btn.getData('sub0') as string | undefined) ?? btn.sub.text;
           if (btn.getData('sub0') === undefined) btn.setData('sub0', base);
           const poor = left === 0 && !b.canAfford(shown, wid);
-          const want = left > 0 ? `あと${left}ターン` : poor ? 'スタミナ不足' : base;
+          const want = left > 0 ? `あと${left}ターン` : poor ? '使用済み' : base;
           if (btn.sub.text !== want) btn.sub.setText(want);
           if (left > 0 || poor) btn.setEnabled(false);
         });
