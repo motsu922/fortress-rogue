@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import AVFoundation
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -8,7 +9,17 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Override point for customization after application launch.
+        configureAudioSession()
         return true
+    }
+
+    /// 音の受け渡しを小さく・48kHz にする（DECISIONS 456）。
+    /// 録画の音が 1/50 秒ごとに 128 コマだけ鳴って残りが無音（「ブー」）だったため。
+    /// 音の種類（マナーモードで鳴らない等）は変えない。
+    func configureAudioSession() {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setPreferredSampleRate(48000)
+        try? session.setPreferredIOBufferDuration(0.005)
     }
 
     func applicationWillResignActive(_ application: UIApplication) {
@@ -26,6 +37,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func applicationDidBecomeActive(_ application: UIApplication) {
+        configureAudioSession()
         // Restart any tasks that were paused (or not yet started) while the application was inactive. If the application was previously in the background, optionally refresh the user interface.
     }
 
