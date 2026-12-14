@@ -147,7 +147,7 @@ export const STAGE_DESIGN: Record<string, StageDesign> = {
   '3-6': {
     keys: ['break', 'above'], hint: '竜の前の土の砦に狙撃手がこもる。砦を崩してから竜へ',
     parts: [{ t: 'fort', x: 820, w: 92, h: 44 }],
-    foes: [f('dragon'), f('harpy', 760), f('wisp', 700), f('dark_elf_sniper', 848, H), f('goblin_archer', 884, H)],
+    foes: [f('dragon'), f('wisp', 700), f('dark_elf_sniper', 848, H)], // 壁ステージをゆるめる（DECISIONS 457）
   },
   // ---- 第4章 ----
   '4-1': {
@@ -162,7 +162,7 @@ export const STAGE_DESIGN: Record<string, StageDesign> = {
   '4-3': {
     keys: ['bounce'], must: true, hint: '狩人は丘の上の岩の屋根の下。跳ねる弾で屋根の下へ',
     parts: [{ t: 'roof', x: 826, w: 76, clear: 46 }],
-    foes: [f('moon_huntress', 862, H, 32), f('harpy', 950), f('harpy', 1040), f('goblin_archer', 1090), f('skeleton_warrior', 760)],
+    foes: [f('moon_huntress', 862, H, 32), f('harpy', 950), f('harpy', 1040), f('goblin_archer', 1090)], // DECISIONS 457
   },
   '4-4': {
     keys: ['break'], must: true, hint: '骸骨とネクロマンサーは上の段の土の砦の中。砦を崩そう',
@@ -217,7 +217,7 @@ export const STAGE_DESIGN: Record<string, StageDesign> = {
   '6-3': {
     keys: ['break'], must: true, hint: '召喚士とネクロマンサーは土の砦の中。砦を崩そう',
     parts: [{ t: 'fort', x: 1050, w: 100, h: 46 }],
-    foes: [f('abyss_summoner', 1086, H, 42), f('necromancer', 1124, H), f('skeleton_warrior', 900), f('skeleton_warrior', 960), f('goblin_bomber', 800), f('wisp', 1170)],
+    foes: [f('abyss_summoner', 1086, H, 42), f('necromancer', 1124, H), f('skeleton_warrior', 960)], // DECISIONS 457
   },
   '6-4': {
     keys: ['break'], must: true, hint: '門番たちはつり橋の上。橋を落とそう',
@@ -228,9 +228,9 @@ export const STAGE_DESIGN: Record<string, StageDesign> = {
     foes: [f('hood_sword', undefined, false, 46), f('shadow_assassin', 952, H, 42), f('moon_witch', 1060, H, 42), f('harpy', 900), f('harpy', 1000)],
   },
   '6-6': {
-    keys: ['straight', 'bounce'], must: true, hint: '強い向かい風。狙撃手たちは岩の屋根の下。まっすぐな弾か跳ねる弾で',
-    wind: -10, parts: [{ t: 'roof', x: 800, w: 96, clear: 48 }],
-    foes: [f('dragon'), f('necromancer', 830, H), f('dark_elf_sniper', 866, H), f('wisp', 720), f('harpy', 680)],
+    keys: ['straight', 'bounce'], must: true, hint: '向かい風。狙撃手たちは岩の屋根の下。まっすぐな弾か跳ねる弾で',
+    wind: -6, parts: [{ t: 'roof', x: 800, w: 96, clear: 48 }], // 向かい風 -10→-6（DECISIONS 457）
+    foes: [f('dragon'), f('necromancer', 830, H), f('dark_elf_sniper', 866, H)],
   },
   // ---- 第7章 ----
   '7-1': { keys: ['guard'], must: true, hint: '骸骨は何度も起き上がる。耐えながらネクロマンサーを先に', foes: [f('wisp'), f('skeleton_warrior'), f('skeleton_warrior'), f('necromancer'), f('skeleton_warrior'), f('skeleton_warrior')] },
@@ -316,7 +316,7 @@ export const STAGE_DESIGN: Record<string, StageDesign> = {
   '9-6': {
     keys: ['break', 'above', 'guard'], hint: 'ザカールは竜の前の土の砦の中。砦を崩し、竜の大技は回復で耐えよう',
     parts: [{ t: 'fort', x: 820, w: 96, h: 46 }],
-    foes: [f('abyss_summoner', 852, H, 50), f('dragon'), f('necromancer', 890, H), f('wisp', 760), f('skeleton_warrior', 720)],
+    foes: [f('abyss_summoner', 852, H, 50), f('dragon'), f('necromancer', 890, H)], // DECISIONS 457
   },
 };
 
