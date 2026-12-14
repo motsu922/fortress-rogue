@@ -172,7 +172,7 @@ export interface TankDef {
   healInvertAura?: number;
   /** 猫の着地（ミャオ）：跳んだ所より低い敵に跳び掛かると、落ちた高さで威力が上がる。fullDrop の高さで max 倍 */
   catLanding?: { fullDrop: number; max: number };
-  /** 獲物の印（ノクト）：当てた敵を獲物にし、基本の矢は獲物へ地形を抜けて曲がって届く（威力 ×mult・頭の一撃必殺なし） */
+  /** 獲物の印（ノクト）：当てた敵を獲物にし、基本の矢は地形とほかの敵を抜け、獲物の近くで少し寄る（威力 ×mult・頭の一撃必殺なし） */
   preyHunt?: { mult: number };
   /** 逆鱗（ガルド）：受けたダメージの rate を溜め（最大 HP の cap まで）、次に当てた攻撃に上乗せ。構え中は溜まりが guardMult 倍・肩代わりの範囲が guardIntercept 倍 */
   wrath?: { rate: number; cap: number };
@@ -1012,7 +1012,7 @@ const LIMITED: TankDef[] = [
     weaponNames: { normal: '矢' } }),
   limited('storm', { id: 'shadow_hunter', rarity: 'SR', name: 'ノクト', epithet: '影弓の狩人', nameEn: 'NOCT', role: '精密射撃・スロウ',
     description: '夜にだけ狩りをする寡黙な狩人。一度狙った獲物は、壁の向こうへ隠れても逃がさない。',
-    trait: { name: '獲物の印', text: '矢を当てた敵が獲物になる（1体だけ）・獲物がいる間、影矢は地形を抜けて曲がり必ず獲物へ届く（威力×0.8・頭の一撃必殺なし）' },
+    trait: { name: '獲物の印', text: '矢を当てた敵が獲物になる（1体だけ）・獲物がいる間、影矢は地形とほかの敵を抜けて飛び、獲物へ少し寄る（威力×0.8・頭の一撃必殺なし）' },
     preyHunt: { mult: 0.8 },
     firepower: 1.1, weapons: ['normal', 'shadow_step', 'root_arrow'], weaponNames: { normal: '影矢', shadow_step: '影渡りの矢', root_arrow: '影縫いの矢' } }),
   limited('storm', { id: 'storm_dragoon', rarity: 'SSR', name: 'ジーク', epithet: '蒼雷の竜騎士', nameEn: 'SIEG', role: '投げ槍・雷',

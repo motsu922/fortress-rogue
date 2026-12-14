@@ -114,7 +114,7 @@ export interface Projectile {
   scatterPending?: number;
   /** 弾の改造（DECISIONS 396）：改造した人（貢献度の取り分用） */
   modBy?: number;
-  /** 獲物の印（ノクト）：この敵へ地形を抜けて曲がって届く矢（DECISIONS 371） */
+  /** 獲物の印（ノクト）：この敵へ地形を抜けて飛び、近くで少し寄る矢（DECISIONS 371・453） */
   prey?: number;
   /** 星門（アストレア。DECISIONS 380）：いま出てきた門（"組の番号:a|b"）。その門から離れるまで入り直さない */
   gateLock?: string;
@@ -306,18 +306,29 @@ function steerToward(p: Projectile, env: PhysicsEnv, h: { range: number; turnDeg
   p.vy = Math.sin(a) * speed;
 }
 
-/** 獲物の印：獲物の体の真ん中へ強く曲がる（どの向きからでも）。遅すぎる矢は速める（DECISIONS 371） */
-export const PREY_SEEK = { turnDeg: 320, minSpeed: 320 };
+/**
+ * 獲物の印：獲物の体の真ん中へ寄る（DECISIONS 371）。
+ * DECISIONS 453：ほかの追尾と同じく、弾道に沿って少し寄るだけにした（それまでは毎秒320度・どの向きからでも曲がり、遅い矢は速めていた）。
+ * 獲物まで range 以内に近づいてから、曲がる速さは毎秒 turnDeg 度、進む向きから coneDeg 度以内の獲物にだけ曲がり、1本で曲がるのは合計 maxTotalDeg 度まで。速さは変えない。
+ */
+export const PREY_SEEK = { range: 240, turnDeg: 160, coneDeg: 45, maxTotalDeg: 20 };
 function steerPrey(p: Projectile, t: HitboxView, dt: number) {
+  const budget = (PREY_SEEK.maxTotalDeg * Math.PI) / 180 - (p.homed ?? 0);
+  if (budget <= 0) return;
   const dx = t.x - p.x;
   const dy = t.y - t.h / 2 - p.y;
-  const speed = Math.max(PREY_SEEK.minSpeed, Math.hypot(p.vx, p.vy));
+  if (Math.hypot(dx, dy) > PREY_SEEK.range) return;
+  const speed = Math.hypot(p.vx, p.vy);
+  if (speed < 1) return;
   const cur = Math.atan2(p.vy, p.vx);
   let diff = Math.atan2(dy, dx) - cur;
   while (diff > Math.PI) diff -= Math.PI * 2;
   while (diff < -Math.PI) diff += Math.PI * 2;
-  const maxTurn = ((PREY_SEEK.turnDeg * Math.PI) / 180) * dt;
-  const a = cur + Math.max(-maxTurn, Math.min(maxTurn, diff));
+  if (Math.abs(diff) > (PREY_SEEK.coneDeg * Math.PI) / 180) return;
+  const maxTurn = Math.min(budget, ((PREY_SEEK.turnDeg * Math.PI) / 180) * dt);
+  const turn = Math.max(-maxTurn, Math.min(maxTurn, diff));
+  p.homed = (p.homed ?? 0) + Math.abs(turn);
+  const a = cur + turn;
   p.vx = Math.cos(a) * speed;
   p.vy = Math.sin(a) * speed;
 }
@@ -367,7 +378,7 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
   // 追尾：撃ち手の追尾、または連鎖で追尾になった弾
   const homing = p.linkHoming ?? ownerView?.homing;
   const straight = isStraightShot(weapon);
-  // 獲物の印（DECISIONS 371）：印の敵がいれば、基本の矢はその敵へ地形を抜けて曲がって届く
+  // 獲物の印（DECISIONS 371）：印の敵がいれば、基本の矢は地形とほかの敵を抜け、その敵の近くで少し寄る（DECISIONS 453）
   if (p.t === 0 && p.generation === 0 && p.prey === undefined && weapon.id === 'normal' && ownerView?.preyId !== undefined) {
     if (env.tanks.some((t) => t.id === ownerView.preyId && t.alive)) p.prey = ownerView.preyId;
   }

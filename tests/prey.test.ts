@@ -25,6 +25,15 @@ function shootAway(b: Battle, me: TankState, foe: TankState, weaponId: 'normal' 
   const shots = spawnShot(b.weaponFor(me, weaponId), g.muzzleX, g.muzzleY, 30, 40, facing, me.id, 1, () => id++);
   return simulateShot(env(b), shots);
 }
+/** 獲物の方へ撃つ */
+function shootToward(b: Battle, me: TankState, foe: TankState, angle: number, power: number, scatter = 0) {
+  const facing: 1 | -1 = foe.x > me.x ? 1 : -1;
+  const g = barrelGeometry({ ...me, angle, facing });
+  let id = 1;
+  const shots = spawnShot(b.weaponFor(me, 'normal'), g.muzzleX, g.muzzleY, angle, power, facing, me.id, 1, () => id++);
+  if (scatter) shots[0].scatterPending = scatter;
+  return simulateShot(env(b), shots);
+}
 type Internal = { resolveImpact: (p: object, c: object) => void };
 
 describe('ノクトの獲物の印', () => {
@@ -37,28 +46,31 @@ describe('ノクトの獲物の印', () => {
     hit(c);
     expect(me.preyId).toBe(c.id);
   });
-  it('獲物がいれば、反対へ撃った影矢も地形を抜けて獲物に当たる', () => {
+  it('獲物がいても、反対へ撃った影矢は引き返さない（追尾は弾道に沿って少し寄るだけ・DECISIONS 453）', () => {
     const b = new Battle(setup());
     const [me, foe] = b.tanks;
-    const before = shootAway(b, me, foe);
-    expect(before.impacts.some((i) => i.kind === 'tank' && i.tankId === foe.id)).toBe(false);
     me.preyId = foe.id;
-    const after = shootAway(b, me, foe);
+    const r = shootAway(b, me, foe);
+    expect(r.impacts.some((i) => i.kind === 'tank' && i.tankId === foe.id)).toBe(false);
+  });
+  it('獲物がいれば、地形に当たるはずの影矢も地形を抜けて獲物に当たる', () => {
+    const b = new Battle(setup());
+    const [me, foe] = b.tanks;
+    const before = shootToward(b, me, foe, 30, 90);
+    expect(before.impacts[0].kind).toBe('terrain');
+    me.preyId = foe.id;
+    const after = shootToward(b, me, foe, 30, 90);
     expect(after.impacts[0].kind).toBe('tank');
     expect(after.impacts[0].tankId).toBe(foe.id);
   });
-  it('連鎖で散弾に分かれた矢も、全部が獲物へ向かう', () => {
+  it('連鎖で散弾に分かれた矢も獲物の印を受け継ぎ、地形を抜ける', () => {
     const b = new Battle(setup());
     const [me, foe] = b.tanks;
     me.preyId = foe.id;
-    const facing: 1 | -1 = foe.x > me.x ? -1 : 1;
-    const g = barrelGeometry({ ...me, angle: 30, facing });
-    let id = 1;
-    const shots = spawnShot(b.weaponFor(me, 'normal'), g.muzzleX, g.muzzleY, 30, 40, facing, me.id, 1, () => id++);
-    shots[0].scatterPending = 3;
-    const r = simulateShot(env(b), shots);
+    const r = shootToward(b, me, foe, 20, 90, 3);
     expect(r.impacts.length).toBe(3);
-    expect(r.impacts.every((i) => i.kind === 'tank' && i.tankId === foe.id)).toBe(true);
+    expect(r.impacts.some((i) => i.kind === 'terrain')).toBe(false);
+    expect(r.impacts.some((i) => i.kind === 'tank' && i.tankId === foe.id)).toBe(true);
   });
   it('影縫いの矢など、ほかのわざは曲がらない', () => {
     const b = new Battle(setup());
