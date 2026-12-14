@@ -279,8 +279,9 @@ export function nearestFoe(env: PhysicsEnv, team: number | undefined, pick: (t: 
  * 追尾の効き方（DECISIONS 450）：弾道に沿って少し寄るだけにする。
  * 曲がる速さは turnDeg の turnScale 倍、進む向きから coneDeg 度以内の敵にだけ曲がり、1発で曲がるのは合計 maxTotalDeg 度まで。
  * （それまでは 1秒に 140 度・横 90 度まで曲がり、軌道がはっきり変わって見えた）
+ * DECISIONS 454：「もう少し強く」で 0.5・40°・15° → 0.75・55°・25°。
  */
-export const HOMING_FEEL = { turnScale: 0.5, coneDeg: 40, maxTotalDeg: 15 };
+export const HOMING_FEEL = { turnScale: 0.75, coneDeg: 55, maxTotalDeg: 25 };
 function steerToward(p: Projectile, env: PhysicsEnv, h: { range: number; turnDeg: number; head?: boolean }, team: number | undefined, dt: number) {
   const budget = (HOMING_FEEL.maxTotalDeg * Math.PI) / 180 - (p.homed ?? 0);
   if (budget <= 0) return;
