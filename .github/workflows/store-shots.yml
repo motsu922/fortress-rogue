@@ -1,0 +1,37 @@
+# 使い捨て：App Store 用の画像を撮る（claude/store-shots ブランチだけ）
+name: Store shots
+on:
+  push:
+    branches: [claude/store-shots]
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: 公開版と同じく、全員解放をオフにして撮る（このブランチの中だけ）
+        run: |
+          sed -i 's/unlockAllHeroes: true/unlockAllHeroes: false/' src/data/gacha.ts
+          grep -n "unlockAllHeroes\|freePulls" src/data/gacha.ts
+      - name: 開発サーバー
+        run: |
+          nohup npx vite --port 4173 --strictPort > vite.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:4173/ >/dev/null && break; sleep 1; done
+      - run: mkdir -p e2e/screenshots && npx playwright test e2e/zz_store_shots.spec.ts --workers=1 --retries=0
+        continue-on-error: true
+      - name: 結果をブランチに置く
+        if: always()
+        run: |
+          git checkout -- src/data/gacha.ts
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          mkdir -p shots && cp e2e/screenshots/store-*.png shots/ || true
+          git add shots && git commit -m "store shots [skip ci]" && git push origin HEAD:claude/store-shots
