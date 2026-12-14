@@ -79,14 +79,19 @@ test('store: menus', async ({ page }) => {
   const R = (id: string, rarity: string, isNew = false) => ({ banner: 'tank', id, rarity, isNew, limitBreak: null, refund: 0, pity: false });
   await go(page, 'Summon', { results: [R('flower_fairy', 'SSR', true), R('frost_witch', 'SR'), R('storm', 'R'), R('guardian', 'R'), R('quick_gunner', 'SR', true), R('medic', 'R'), R('porter', 'R', true), R('vulcan', 'R'), R('gambler', 'R', true), R('marionetta', 'SSR', true)], back: { scene: 'Title' } });
   for (let i = 0; i < 12; i++) await shot(page, `summon-${String(i).padStart(2, '0')}`, 900);
-  for (let i = 0; i < 6; i++) { await page.evaluate(() => { const s = (window as any).__game.scene.getScene('Summon'); s.advance?.(); s.next?.(); }); await shot(page, `summon-adv-${i}`, 1500); }
-  // ストーリー
+  const box = (await page.locator('#game canvas').boundingBox())!;
+  for (let i = 0; i < 14; i++) { await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.45); await shot(page, `summon-tap-${String(i).padStart(2, '0')}`, 1300); }
+});
+
+test('store: story', async ({ page }) => {
+  test.setTimeout(200_000);
+  await boot(page);
   await go(page, 'Story', { chapter: 3 });
   await shot(page, 'story-map', 1500);
   await page.evaluate(async () => { const { STORY_STAGES } = await import('/src/data/story.ts'); (window as any).__game.scene.getScene('Story').go(STORY_STAGES.find((s: any) => s.id === '3-6')); });
   await shot(page, 'story-talk-0', 1800);
   const box = (await page.locator('#game canvas').boundingBox())!;
-  for (let i = 1; i <= 3; i++) { await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.5); await shot(page, `story-talk-${i}`, 1500); }
+  for (let i = 1; i <= 5; i++) { await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.5); await shot(page, `story-talk-${i}`, 1600); }
 });
 
 async function startStoryBattle(page: Page, id: string) {
@@ -103,42 +108,68 @@ async function startStoryBattle(page: Page, id: string) {
   await page.waitForFunction(() => (window as any).__battleScene?.battle && (window as any).__battleScene.sys.isActive(), null, { timeout: 60_000 });
 }
 
-test('store: boss and aim', async ({ page }) => {
+async function freezeOn(page: Page, kind: 'boss' | 'link') {
+  await page.evaluate((k) => {
+    const w = window as any; w.__frozen = false; w.__freeze = false;
+    const hook = () => {
+      const b = w.__battleScene?.battle; if (!b || b.__hooked) return; b.__hooked = true;
+      const orig = b.emit.bind(b);
+      b.emit = (e: any) => {
+        if (!w.__freeze) {
+          let hit = false, delay = 260;
+          if (k === 'link' && e.type === 'link') hit = true;
+          if (k === 'boss' && e.type === 'turnStart') {
+            const t = b.tanks.find((x: any) => x.id === e.unitId);
+            const big = Math.max(...b.tanks.filter((x: any) => x.team === 1).map((x: any) => x.maxHp));
+            if (t && t.team === 1 && t.maxHp >= big) { hit = true; delay = 1600; }
+          }
+          if (hit) { w.__freeze = true; setTimeout(() => { w.__game.loop.sleep(); w.__frozen = true; }, delay); }
+        }
+        return orig(e);
+      };
+    };
+    setInterval(hook, 200); hook();
+  }, kind);
+}
+async function grabFrozen(page: Page, name: string, n: number, gap = 3000) {
+  for (let k = 0; k < n; k++) {
+    try { await page.waitForFunction(() => (window as any).__frozen, null, { timeout: 80_000 }); } catch { break; }
+    await page.screenshot({ path: `e2e/screenshots/store-${name}-${k}.png` });
+    await page.evaluate((g) => { const w = window as any; w.__frozen = false; w.__game.loop.wake(); setTimeout(() => (w.__freeze = false), g); }, gap);
+  }
+}
+
+test('store: boss', async ({ page }) => {
+  test.setTimeout(300_000);
+  await boot(page, '?auto=1');
+  await startStoryBattle(page, '3-6');
+  await freezeOn(page, 'boss');
+  await grabFrozen(page, 'boss', 4, 500);
+});
+
+test('store: aim', async ({ page }) => {
   test.setTimeout(300_000);
   await boot(page);
-  await startStoryBattle(page, '3-6');
-  await shot(page, 'boss-0', 2500);
+  await startStoryBattle(page, '2-3');
   await page.waitForFunction(() => (window as any).__battleScene.isPlayerTurn, null, { timeout: 120_000 });
-  await shot(page, 'boss-turn', 800);
+  await shot(page, 'aim-turn', 800);
   const box = (await page.locator('#game canvas').boundingBox())!;
-  const cx = box.x + box.width * 0.55, cy = box.y + box.height * 0.5;
+  const cx = box.x + box.width * 0.5, cy = box.y + box.height * 0.45;
   await page.mouse.move(cx, cy);
   await page.mouse.down();
-  await page.mouse.move(cx - box.width * 0.07, cy + box.height * 0.12, { steps: 10 });
-  await shot(page, 'aim-a', 500);
-  await page.mouse.move(cx - box.width * 0.10, cy + box.height * 0.10, { steps: 6 });
-  await shot(page, 'aim-b', 500);
+  await page.mouse.move(cx - box.width * 0.08, cy + box.height * 0.14, { steps: 12 });
+  await shot(page, 'aim-a', 600);
+  await page.mouse.move(cx - box.width * 0.12, cy + box.height * 0.10, { steps: 6 });
+  await shot(page, 'aim-b', 600);
   await page.mouse.up();
-  for (let i = 0; i < 8; i++) await shot(page, `fire-${i}`, 350);
+  for (let i = 0; i < 6; i++) await shot(page, `fire-${i}`, 400);
 });
 
 test('store: chain', async ({ page }) => {
   test.setTimeout(300_000);
   await boot(page, '?auto=1');
   await startStoryBattle(page, '2-3');
-  await page.evaluate(() => {
-    const w = window as any; w.__links = 0;
-    const hook = () => {
-      const b = w.__battleScene?.battle; if (!b || b.__hooked) return; b.__hooked = true;
-      const orig = b.emit.bind(b);
-      b.emit = (e: any) => { if (e.type === 'link' && !w.__freeze) { w.__freeze = true; setTimeout(() => { w.__game.loop.sleep(); w.__frozen = true; }, 260); } return orig(e); };
-    };
-    setInterval(hook, 200); hook();
-  });
-  for (let k = 0; k < 4; k++) {
-    try { await page.waitForFunction(() => (window as any).__frozen, null, { timeout: 70_000 }); } catch { break; }
-    await page.screenshot({ path: `e2e/screenshots/store-chain-${k}.png` });
-    await page.evaluate(() => { const w = window as any; w.__frozen = false; w.__game.loop.wake(); setTimeout(() => (w.__freeze = false), 3000); });
-  }
-  await shot(page, 'auto-end', 500);
+  for (let i = 0; i < 10; i++) await shot(page, `auto-${String(i).padStart(2, '0')}`, 3500);
+  await freezeOn(page, 'link');
+  await grabFrozen(page, 'chain', 5);
 });
