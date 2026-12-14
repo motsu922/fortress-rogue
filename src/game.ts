@@ -55,6 +55,9 @@ export async function startGame(): Promise<void> {
     // 画面いっぱい：縦横比に合わせて 1280×720 より広げる（DECISIONS 201）
     scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 3 },
+    // Phaser の音（使っていない）を作らない。作ると音の箱（AudioContext）が2つになり、
+    // iPhone で音が 1/50 秒ごとに途切れて「ブー」と聞こえる原因になる（DECISIONS 455）。音は src/audio/audio.ts の1つだけ
+    audio: { noAudio: true },
     scene: [BootScene, TitleScene, SelectScene, BattleScene, HudScene, ResultScene, SettingsScene, GachaScene, SummonScene, ExpeditionScene, StoryScene, ArenaScene, ShopScene, DailyScene, EventScene, CollectionScene, NewsScene, MailScene],
   });
   (window as unknown as { __game: Phaser.Game }).__game = game;
