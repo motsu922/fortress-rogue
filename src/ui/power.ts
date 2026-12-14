@@ -10,6 +10,7 @@ import { powerSaveMaxOn, powerSaveOn } from './settings';
  * - 戦闘でも、何も動いていない間（狙いを考えている間・敵が考えている間）は 1秒に30コマ。
  *   弾が飛ぶ・カメラが動く・指で触る・キャラが動くと、すぐ 60 に戻る（DECISIONS 444）
  * - 省電力「強」（設定で選んだとき）：戦闘・召喚もずっと 30コマ（DECISIONS 445）
+ * - コマ数の上限は、Phaser のコマの処理の外で変える（中で変えると1コマに2回描く。DECISIONS 458）
  */
 const SMOOTH_SCENES = ['Battle', 'Summon'];
 let fastDisplay = false;
@@ -32,11 +33,21 @@ function measureDisplay(): void {
 export const CALM_FPS = 32;
 let calm = false;
 let applyNow: (() => void) | null = null;
-/** 戦闘の画面が止まっているか（BattleScene が毎コマ知らせる） */
+let applyQueued = false;
+/**
+ * 戦闘の画面が止まっているか（BattleScene が毎コマ知らせる）。
+ * コマ数の上限は、そのコマの処理が終わってから変える（DECISIONS 458）。Phaser のコマの処理の中で
+ * setFPSLimit を呼ぶと、描く輪（requestAnimationFrame）が2本になり、1コマに2回ずつ描いてしまう。
+ */
 export function setBattleCalm(c: boolean): void {
   if (c === calm) return;
   calm = c;
-  applyNow?.();
+  if (!applyNow || applyQueued) return;
+  applyQueued = true;
+  setTimeout(() => {
+    applyQueued = false;
+    applyNow?.();
+  }, 0);
 }
 
 export function wantedFps(save: boolean, smooth: boolean, fast: boolean, still = false, max = false): number {
