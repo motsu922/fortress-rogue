@@ -62,7 +62,10 @@ export type LimitedId =
   | 'clock_tinker'
   | 'marionetta';
 /** 敵専用のモンスター（ガチャ・編成には出ない） */
-export type MonsterId = 'skeleton_warrior' | 'harpy' | 'dark_elf_sniper' | 'troll' | 'goblin_shield' | 'wisp' | 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'necromancer' | 'dragon' | 'cyclops' | 'golem' | 'hydra' | 'wolf' | 'slime' | 'king_slime' | 'mimic';
+export type MonsterId = 'skeleton_warrior' | 'harpy' | 'dark_elf_sniper' | 'troll' | 'goblin_shield' | 'wisp' | 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'necromancer' | 'dragon' | 'cyclops' | 'golem' | 'hydra' | 'wolf' | 'slime' | 'king_slime' | 'mimic'
+  // 第四部「竜血の誓い」の新しい敵（DECISIONS 460）：強さ・わざは元の魔物と同じで、名前と見た目だけ違う
+  | 'dragonblood_soldier' | 'earth_drake' | 'thunder_wyvern' | 'dragon_hunter_archer' | 'dragonbone_warrior' | 'dragonblood_shaman' | 'dragonblood_chief'
+  | 'dragonblood_giant' | 'dragonblood_hydra' | 'dragon_soulfire';
 /** 役割の分類（HANGARの表示・敵編成の組み立てに使う） */
 export type RoleClass = 'attacker' | 'tank' | 'support' | 'air'
 export type Rarity = 'R' | 'SR' | 'SSR';
@@ -276,6 +279,8 @@ export interface TankDef {
   retired?: boolean;
   /** 群れの雑魚だけに出る（魔物の一覧・図鑑・敵の編成には出ない。DECISIONS 341） */
   swarmOnly?: boolean;
+  /** ストーリーの決まったステージだけに出る（同じ強さの魔物の色違い・別の絵。自由対戦などの敵の抽選には入らない。DECISIONS 460） */
+  storyOnly?: boolean;
   /** 敵専用（召喚・遠征の仲間・図鑑の収集に出ない。ストーリーや対戦の相手としては出る。DECISIONS 328） */
   enemyOnly?: boolean;
   /** 練り直し中（DECISIONS 359）：手持ち・召喚・図鑑から外す。ストーリーや対戦の相手としては出る。持っていた分はセーブに残し、戻したら手持ちに戻る */
@@ -1524,6 +1529,67 @@ const MONSTERS: TankDef[] = [
   }),
 ];
 
+/**
+ * 第四部「竜血の誓い」の新しい敵（DECISIONS 460）。強さ・わざ・当たり判定・特性は元の魔物をそのまま写し、
+ * 名前・説明・わざの名前と見た目（manifest.json）だけを変える。ステージの難しさは置き換える前と同じ。
+ */
+function reskin(base: MonsterId, d: Pick<TankDef, 'name' | 'nameEn' | 'description'> & { id: MonsterId; weaponNames?: Record<string, string> }): TankDef {
+  const b = MONSTERS.find((m) => m.id === base);
+  if (!b) throw new Error(`reskin: ${base} がない`);
+  return { ...b, ...d, storyOnly: true, weaponNames: { ...b.weaponNames, ...d.weaponNames } };
+}
+MONSTERS.push(
+  reskin('orc_warrior', {
+    id: 'dragonblood_soldier', name: '竜血兵', nameEn: 'DRAGONBLOOD SOLDIER',
+    description: '竜の血を飲まされた兵。腕や頬に紫の鱗が生え、赤い目で重い大剣を振るう。打たれ強い。',
+    weaponNames: { normal: '大剣投げ', quake: '大地割り', double: '二連斬り' },
+  }),
+  reskin('troll', {
+    id: 'earth_drake', name: '地竜', nameEn: 'EARTH DRAKE',
+    description: '翼のない岩肌の竜。岩をくわえて投げつけ、傷はみるみる塞がる。のろいが打たれ強い。',
+    weaponNames: { normal: '岩投げ', quake: '地響き', howitzer: '大岩' },
+  }),
+  reskin('harpy', {
+    id: 'thunder_wyvern', name: '雷の子竜', nameEn: 'THUNDER WYVERN',
+    description: '竜の谷に棲む青い子竜。空を舞いながら、鋭い鱗を吐きつける。地形に関係なく飛び回る。',
+    weaponNames: { normal: '鱗の礫', split: '鱗の雨', snare: '絡みつく尾' },
+  }),
+  reskin('dark_elf_sniper', {
+    id: 'dragon_hunter_archer', name: '竜狩りの射手', nameEn: 'DRAGON HUNTER ARCHER',
+    description: 'ドラクスに雇われた竜狩り。重い弩で、返しのついた銛矢を遠くからまっすぐ撃ち込む。',
+    weaponNames: { bullet: '銛矢', rail: '貫く銛', hex_bullet: '竜殺しの毒矢' },
+  }),
+  reskin('skeleton_warrior', {
+    id: 'dragonbone_warrior', name: '竜骨兵', nameEn: 'DRAGONBONE WARRIOR',
+    description: '竜の墓場で起き上がった、竜の骨の戦士。牙の剣を投げつけ、一度倒しても骨を組み直して起き上がる。',
+    weaponNames: { normal: '牙の剣', double: '二連投げ', snare: '骨の鎖' },
+  }),
+  reskin('goblin_shaman', {
+    id: 'dragonblood_shaman', name: '竜血の呪術師', nameEn: 'DRAGONBLOOD SHAMAN',
+    description: '竜の血の薬を作る老いた呪術師。竜の頭骨の杖で呪いをかけ、仲間の傷を癒す。',
+    weaponNames: { normal: '呪いの火', repair: '竜血の薬', split: '呪弾' },
+  }),
+  reskin('orc_chief', {
+    id: 'dragonblood_chief', name: '竜血の族長', nameEn: 'DRAGONBLOOD CHIEF',
+    description: '竜の血で全身が鱗に覆われた群れの長。雄叫びで竜血兵を奮い立たせる。',
+    weaponNames: { normal: '大剣投げ', rally: '雄叫び', split: '刃の雨' },
+  }),
+  // 絵は元の魔物の色違い（manifest.json の tint）
+  reskin('cyclops', {
+    id: 'dragonblood_giant', name: '竜血の巨人', nameEn: 'DRAGONBLOOD GIANT',
+    description: '竜の血を飲まされた一つ目の巨人。大岩を投げ、地面を叩き割り、雄叫びで手下を奮い立たせる。目が弱点。',
+  }),
+  reskin('hydra', {
+    id: 'dragonblood_hydra', name: '竜血のヒュドラ', nameEn: 'DRAGONBLOOD HYDRA',
+    description: '竜の血を飲まされた三つ首の毒竜。毒の息と三方向に吐く毒液で一行を蝕み、傷はみるみる塞がる。首が弱点。',
+  }),
+  reskin('wisp', {
+    id: 'dragon_soulfire', name: '竜の魂火', nameEn: 'DRAGON SOULFIRE',
+    description: '竜の墓場をさまよう赤紫の魂の火。呪いの火を放ち、そばの魔物を奮い立たせる。',
+    weaponNames: { normal: '魂火', poison: '呪いの炎', repair: '竜の灯' },
+  }),
+);
+
 /** キャラクターの表示・当たり判定の拡大率（ドット絵の情報量を増やすため 1.5 倍） */
 export const UNIT_SIZE = 1.5;
 function sized(d: TankDef): TankDef {
@@ -1611,10 +1677,10 @@ export const MONSTER_LIST: TankDef[] = MONSTERS.filter((m) => !m.swarmOnly).map(
 /** すべてのユニット（テクスチャ生成用） */
 export const UNIT_LIST: TankDef[] = Object.values(TANKS);
 /** 敵の主力（攻撃役）・支援役・飛行 */
-export const ENEMY_ATTACKERS: TankDef[] = MONSTER_LIST.filter((m) => !m.boss && (m.roleClass ?? 'attacker') === 'attacker');
-export const ENEMY_SUPPORTS: TankDef[] = MONSTER_LIST.filter((m) => !m.boss && (m.roleClass === 'support' || m.roleClass === 'tank'));
+export const ENEMY_ATTACKERS: TankDef[] = MONSTER_LIST.filter((m) => !m.boss && !m.storyOnly && (m.roleClass ?? 'attacker') === 'attacker');
+export const ENEMY_SUPPORTS: TankDef[] = MONSTER_LIST.filter((m) => !m.boss && !m.storyOnly && (m.roleClass === 'support' || m.roleClass === 'tank'));
 /** ボス（1体目が既定）。ボス戦ではこの中から1体 */
-export const BOSSES: TankDef[] = MONSTER_LIST.filter((m) => m.boss);
+export const BOSSES: TankDef[] = MONSTER_LIST.filter((m) => m.boss && !m.storyOnly);
 export const BOSS: TankDef = BOSSES[0];
 /** 基本3機体（敵機・タイトル表示用） */
 export const BASE_TANKS: TankDef[] = [TANKS.storm, TANKS.vulcan, TANKS.phantom];

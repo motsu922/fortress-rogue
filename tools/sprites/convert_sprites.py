@@ -1311,6 +1311,78 @@ MONSTER_SHEETS = [
                      'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
         }],
     },
+    # 第四部の新しい敵（DECISIONS 460）。原画のもやは clean_alpha.py で抜いた（*_v1_raw.png → *_v1.png）。竜狩りの射手だけ原画が右向き
+    {
+        'file': 'dragon_hunter_archer_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'dragon_hunter_archer', 'name': '竜狩りの射手', 'target': {'h': 36},
+            'rows': [4, 6, 7, 8, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6, 7]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
+        'file': 'dragonblood_shaman_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'dragonblood_shaman', 'flip': True, 'name': '竜血の呪術師', 'target': {'h': 30},
+            'rows': [4, 6, 7, 7, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
+        'file': 'dragonbone_warrior_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'dragonbone_warrior', 'flip': True, 'name': '竜骨兵', 'target': {'h': 34},
+            'rows': [3, 6, 7, 7, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (2, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
+        'file': 'earth_drake_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'earth_drake', 'flip': True, 'name': '地竜', 'target': {'h': 36}, 'scale': 0.6,
+            'rows': [4, 6, 7, 7, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
+        'file': 'thunder_wyvern_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'thunder_wyvern', 'flip': True, 'name': '雷の子竜', 'target': {'h': 32}, 'scale': 0.6,
+            'rows': [4, 6, 7, 7, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
+        'file': 'dragonblood_chief_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'dragonblood_chief', 'flip': True, 'name': '竜血の族長', 'target': {'h': 44},
+            'rows': [4, 6, 7, 8, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6, 7]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
+        'file': 'dragonblood_soldier_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'bands': [(11, 166), (173, 338), (338, 512), (528, 688), (704, 847), (865, 1005)],
+        'units': [{
+            'key': 'dragonblood_soldier', 'flip': True, 'name': '竜血兵', 'target': {'h': 40},
+            'rows': [4, 6, 7, 7, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
     {
         'file': 'shadow_hunter_v8.png',
         'layout': 'indexed',

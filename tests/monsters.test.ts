@@ -8,7 +8,8 @@ import { poolOf } from '../src/meta/gacha';
 describe('monsters (enemy-only units)', () => {
   it('are never in the gacha pool or the party roster', () => {
     const ids = new Set(MONSTER_LIST.map((m) => m.id));
-    expect(ids.size).toBe(16);
+    // 16体 ＋ 第四部の新しい敵10体（DECISIONS 460）
+    expect(ids.size).toBe(26);
     for (const t of TANK_LIST) expect(ids.has(t.id)).toBe(false);
     for (const e of poolOf('tank')) expect(ids.has(e.id as never)).toBe(false);
   });
@@ -17,8 +18,8 @@ describe('monsters (enemy-only units)', () => {
     expect(ENEMY_ATTACKERS.map((m) => m.id).sort()).toEqual(['dark_elf_sniper', 'goblin_archer', 'goblin_bomber', 'harpy', 'necromancer', 'orc_warrior', 'skeleton_warrior']);
     const supportWeapons = ENEMY_SUPPORTS.flatMap((m) => m.weapons);
     for (const w of ['repair', 'rally'] as const) expect(supportWeapons).toContain(w);
-    // 飛ぶ魔物はハーピーと鬼火の精だけ（DECISIONS 163）
-    expect(MONSTER_LIST.filter((m) => m.flying).map((m) => m.id).sort()).toEqual(['harpy', 'wisp']);
+    // 飛ぶ魔物はハーピーと鬼火の精だけ（DECISIONS 163）。第四部の雷の子竜・竜の魂火はその色違い（DECISIONS 460）
+    expect(MONSTER_LIST.filter((m) => m.flying).map((m) => m.id).sort()).toEqual(['dragon_soulfire', 'harpy', 'thunder_wyvern', 'wisp']);
     for (const m of MONSTER_LIST) {
       // ゴブリン盾兵は構えを外して2つ（DECISIONS 378）
       expect(m.weapons, m.id).toHaveLength(m.id === 'goblin_shield' ? 2 : 3);

@@ -217,6 +217,20 @@ export const LINK_BY_MONSTER: Record<string, LinkDef> = {
   golem: { name: '水晶の礫', kind: 'blast', value: 34, also: [{ kind: 'homing', value: 700 }, { kind: 'scatter', value: 3 }, { kind: 'power', value: 1.6 }], awaken: { kind: 'starfall', name: '水晶の雨', color: 0x80e8ff } },
 };
 
+// 第四部の新しい敵（DECISIONS 460）：連鎖も元の魔物と同じ。名前だけ変える
+Object.assign(LINK_BY_MONSTER, {
+  dragonblood_soldier: { ...LINK_BY_MONSTER.orc_warrior, name: '竜血の雄叫び' },
+  earth_drake: { ...LINK_BY_MONSTER.troll, name: '地竜の怪力' },
+  thunder_wyvern: { ...LINK_BY_MONSTER.harpy, name: '子竜の羽ばたき' },
+  dragon_hunter_archer: { ...LINK_BY_MONSTER.dark_elf_sniper, name: '竜狩りの射抜き' },
+  dragonbone_warrior: { ...LINK_BY_MONSTER.skeleton_warrior, name: '竜骨の渇き' },
+  dragonblood_shaman: { ...LINK_BY_MONSTER.goblin_shaman, name: '竜血の毒' },
+  dragonblood_chief: { ...LINK_BY_MONSTER.orc_chief, name: '竜血の号令' },
+  dragonblood_giant: { ...LINK_BY_MONSTER.cyclops, name: '竜血の剛腕' },
+  dragonblood_hydra: { ...LINK_BY_MONSTER.hydra, name: '竜血の毒液' },
+  dragon_soulfire: { ...LINK_BY_MONSTER.wisp, name: '魂火の導き' },
+});
+
 /**
  * 魔物の連鎖の強さは戦闘の難しさで変える（DECISIONS 188）。「むずかしい」は DECISIONS 181 のまま（極端に強い）。
  * 「ふつう」は追尾を短く・威力の上乗せを半分・判定を細く、「やさしい」は追尾なし・上乗せ1/4・判定ほぼ英雄なみ。

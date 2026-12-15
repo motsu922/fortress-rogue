@@ -1,9 +1,10 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { STORY_FACES, storyFaceUrl } from '../src/data/portraits';
 import { PART_NAME, STORY, partOf, storyStage } from '../src/data/story';
 import { STAGE_DESIGN, storyMonsterLevel } from '../src/data/storyDesign';
-import { TANKS } from '../src/data/tanks';
+import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS, TANKS, type TankId } from '../src/data/tanks';
+import { LINK_BY_MONSTER } from '../src/data/links';
 
 describe('第四部「竜血の誓い」（10〜12章、DECISIONS 459）', () => {
   const part4 = STORY.filter((c) => partOf(c) === 4);
@@ -59,6 +60,29 @@ describe('第四部「竜血の誓い」（10〜12章、DECISIONS 459）', () =>
     for (const id of ['ch10', 'ch11', 'ch12', 'ev_ending4']) expect(existsSync(`public/story/${id}.webp`), id).toBe(true);
     const cgs = stages.flatMap((s) => [...s.before, ...s.after].map((l) => l.cg)).filter(Boolean);
     for (const id of ['ch10', 'ch11', 'ch12', 'ev_ending4']) expect(cgs, id).toContain(id);
+  });
+  it('第四部の新しい敵（DECISIONS 460）：元の魔物と同じ性能で、名前と絵だけ違う。自由対戦の抽選には入らない', () => {
+    const pairs: [string, string][] = [
+      ['dragonblood_soldier', 'orc_warrior'], ['earth_drake', 'troll'], ['thunder_wyvern', 'harpy'], ['dragon_hunter_archer', 'dark_elf_sniper'],
+      ['dragonbone_warrior', 'skeleton_warrior'], ['dragonblood_shaman', 'goblin_shaman'], ['dragonblood_chief', 'orc_chief'],
+      ['dragonblood_giant', 'cyclops'], ['dragonblood_hydra', 'hydra'], ['dragon_soulfire', 'wisp'],
+    ];
+    const units = JSON.parse(readFileSync('public/sprites/manifest.json', 'utf-8')).units;
+    for (const [id, base] of pairs) {
+      const d = TANKS[id as TankId];
+      const b = TANKS[base as TankId];
+      expect(d.storyOnly, id).toBe(true);
+      expect(d.name).not.toBe(b.name);
+      for (const k of ['maxHp', 'firepower', 'armor', 'defense', 'moveRange', 'weapons', 'hitbox', 'weakPoints', 'barrel', 'regen', 'reviveOnce', 'flying', 'hoverHeight', 'intercept', 'auraGuard', 'rallyAura', 'boss', 'rarity', 'roleClass', 'trait'] as const) expect(d[k], `${id}.${k}`).toEqual(b[k]);
+      expect(LINK_BY_MONSTER[id].kind, id).toBe(LINK_BY_MONSTER[base].kind);
+      expect(units[id], id).toBeTruthy();
+      expect(existsSync(`public/sprites/${units[id].file}`), id).toBe(true);
+      expect(ENEMY_ATTACKERS.concat(ENEMY_SUPPORTS, BOSSES).some((m) => m.id === id), id).toBe(false);
+    }
+    // 第四部に元の魔物は残らない（ゴブリン弓兵・爆弾兵・盾兵だけそのまま）
+    const used = new Set(stages.flatMap((s) => s.enemies.map((e) => e.id as string)));
+    for (const [, base] of pairs) expect(used.has(base), base).toBe(false);
+    for (const [id] of pairs) expect(used.has(id), id).toBe(true);
   });
   it('魔物のレベルは章ごとに上がる', () => {
     expect(storyMonsterLevel('10-1')).toBeGreaterThan(storyMonsterLevel('9-1'));

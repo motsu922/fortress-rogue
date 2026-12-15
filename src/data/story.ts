@@ -962,7 +962,7 @@ export const STORY: StoryChapter[] = [
     stages: [
       {
         id: '10-1', no: 1, name: '赤い目の魔物', stageId: 'meadow', difficulty: 'hard', turnGoal: 13,
-        enemies: [{ id: 'orc_warrior' }, { id: 'orc_warrior' }, { id: 'goblin_archer' }, { id: 'troll' }],
+        enemies: [{ id: 'dragonblood_soldier' }, { id: 'dragonblood_soldier' }, { id: 'goblin_archer' }, { id: 'earth_drake' }],
         before: [
           { who: 'narr', text: '冥府の門が閉じて、ひと月。アルトたちが村で穏やかな日々を送っていたころ。', cg: 'ch10' },
           { who: 'narr', text: '遠く離れた街道で、もうひとつの冒険者たちが剣を抜いていた。' },
@@ -980,10 +980,10 @@ export const STORY: StoryChapter[] = [
       },
       {
         id: '10-2', no: 2, name: '竜鱗の行商', stageId: 'riverside', difficulty: 'hard', turnGoal: 13,
-        enemies: [{ id: 'goblin_shaman' }, { id: 'goblin_bomber' }, { id: 'dark_elf_sniper' }],
+        enemies: [{ id: 'dragonblood_shaman' }, { id: 'goblin_bomber' }, { id: 'dragon_hunter_archer' }],
         before: [
-          { who: 'narr', text: '川辺の市場で、ゴブリンたちが赤い薬を売りさばいていた。' },
-          { who: 'goblin_shaman', text: '竜の血の薬だよ！ ひと口で、竜みたいに強くなれる！', right: true },
+          { who: 'narr', text: '川辺の市場で、竜血の呪術師とゴブリンたちが、赤い薬を売りさばいていた。' },
+          { who: 'dragonblood_shaman', text: '竜の血の薬だよ！ ひと口で、竜みたいに強くなれる！', right: true },
           { who: KA, text: 'さっきの魔物も、これを飲まされたんだな。' },
           { who: LI, text: '飲んだ人は、正気を失っていました。売らせるわけにはいきません！' },
         ],
@@ -996,7 +996,7 @@ export const STORY: StoryChapter[] = [
       },
       {
         id: '10-3', no: 3, name: '雪山の魔女', stageId: 'highland', difficulty: 'hard', turnGoal: 13, joins: FR,
-        enemies: [{ id: FR, level: 50, stars: 5 }, { id: 'harpy' }, { id: 'harpy' }],
+        enemies: [{ id: FR, level: 50, stars: 5 }, { id: 'thunder_wyvern' }, { id: 'thunder_wyvern' }],
         before: [
           { who: 'narr', text: '北へ向かう峠は、吹雪に閉ざされていた。' },
           { who: FR, text: '……来ないで。あなたたちも、竜の薬を運ぶ人たちでしょう。', right: true },
@@ -1014,7 +1014,7 @@ export const STORY: StoryChapter[] = [
       },
       {
         id: '10-4', no: 4, name: 'ガルドの昔話', stageId: 'terraces', difficulty: 'hard', turnGoal: 13,
-        enemies: [{ id: 'orc_warrior' }, { id: 'troll' }, { id: 'goblin_shield' }],
+        enemies: [{ id: 'dragonblood_soldier' }, { id: 'earth_drake' }, { id: 'goblin_shield' }],
         before: [
           { who: 'narr', text: '峠の砦跡で、一行は火を囲んだ。' },
           { who: 'narr', text: 'ガルドが、自分から口を開いたのは初めてだった。' },
@@ -1036,7 +1036,7 @@ export const STORY: StoryChapter[] = [
       },
       {
         id: '10-5', no: 5, name: '暴れる血', stageId: 'bridge', difficulty: 'hard', turnGoal: 13,
-        enemies: [{ id: GA, level: 51, stars: 5 }, { id: 'orc_warrior' }, { id: 'troll' }],
+        enemies: [{ id: GA, level: 51, stars: 5 }, { id: 'dragonblood_soldier' }, { id: 'earth_drake' }],
         before: [
           { who: 'narr', text: '竜の谷へ続くつり橋。その途中で、ガルドが急に膝をついた。' },
           { who: GA, text: 'ぐ……血が……谷の奥から、呼ばれている……！', right: true },
@@ -1054,7 +1054,7 @@ export const STORY: StoryChapter[] = [
       },
       {
         id: '10-6', no: 6, name: '竜血の巨人', stageId: 'lair', difficulty: 'hard', turnGoal: 15, boss: true,
-        enemies: [{ id: 'cyclops' }, { id: 'goblin_bomber' }, { id: 'orc_warrior' }],
+        enemies: [{ id: 'dragonblood_giant' }, { id: 'goblin_bomber' }, { id: 'dragonblood_soldier' }],
         before: [
           { who: 'narr', text: '谷の入口の洞窟に、竜の血を飲まされた巨人がうずくまっていた。' },
           { who: FR, text: '体じゅうに、鱗が生えてる……。' },
@@ -1081,7 +1081,7 @@ export const STORY: StoryChapter[] = [
     stages: [
       {
         id: '11-1', no: 1, name: '雷鳴の谷', stageId: 'canyon', difficulty: 'hard', turnGoal: 14,
-        enemies: [{ id: 'harpy' }, { id: 'harpy' }, { id: 'dark_elf_sniper' }, { id: 'goblin_archer' }],
+        enemies: [{ id: 'thunder_wyvern' }, { id: 'thunder_wyvern' }, { id: 'dragon_hunter_archer' }, { id: 'goblin_archer' }],
         before: [
           { who: 'narr', text: '竜の谷には、絶えず雷が落ちていた。', cg: 'ch11' },
           { who: 'storm_dragoon', text: '止まれ！ ……なんだ、カノンの言ってた紋章の英雄じゃないのか。', right: true },
@@ -1096,9 +1096,9 @@ export const STORY: StoryChapter[] = [
       },
       {
         id: '11-2', no: 2, name: '竜騎士の詰め所', stageId: 'sky', difficulty: 'hard', turnGoal: 14,
-        enemies: [{ id: 'troll' }, { id: 'troll' }, { id: 'goblin_shield' }],
+        enemies: [{ id: 'earth_drake' }, { id: 'earth_drake' }, { id: 'goblin_shield' }],
         before: [
-          { who: 'narr', text: '崖の上の詰め所に、赤い目の大男たちが押し寄せていた。' },
+          { who: 'narr', text: '崖の上の詰め所に、赤い目の地竜たちが押し寄せていた。' },
           { who: 'seraph_knight', text: 'ジーク、遅いです。……そちらの方々は？', right: true },
           { who: 'storm_dragoon', text: '紋章の英雄の仲間だ。手を貸してくれるってさ。', right: true },
           { who: 'seraph_knight', text: 'セラフィナです。竜血の兵は痛みを感じません。', right: true },
@@ -1113,7 +1113,7 @@ export const STORY: StoryChapter[] = [
       },
       {
         id: '11-3', no: 3, name: '夜の狩人', stageId: 'highland', difficulty: 'hard', turnGoal: 14,
-        enemies: [{ id: 'shadow_hunter', level: 51, stars: 5 }, { id: 'harpy' }, { id: 'dark_elf_sniper' }],
+        enemies: [{ id: 'shadow_hunter', level: 51, stars: 5 }, { id: 'thunder_wyvern' }, { id: 'dragon_hunter_archer' }],
         before: [
           { who: 'narr', text: '夜。竜の巣へ向かう道に、黒い影が弓を構えていた。' },
           { who: 'shadow_hunter', text: '……竜の卵は、渡してもらう。依頼だ。', right: true },
@@ -1131,7 +1131,7 @@ export const STORY: StoryChapter[] = [
       },
       {
         id: '11-4', no: 4, name: 'ガルドの足跡', stageId: 'hills', difficulty: 'hard', turnGoal: 14,
-        enemies: [{ id: 'orc_chief' }, { id: 'troll' }, { id: 'goblin_shaman' }],
+        enemies: [{ id: 'dragonblood_chief' }, { id: 'earth_drake' }, { id: 'dragonblood_shaman' }],
         before: [
           { who: 'narr', text: '丘の上には、倒れた竜血兵が何人も転がっていた。' },
           { who: LI, text: 'みんな、一撃で……ガルドです。' },
@@ -1146,7 +1146,7 @@ export const STORY: StoryChapter[] = [
       },
       {
         id: '11-5', no: 5, name: '竜狩りの砦', stageId: 'fortress', difficulty: 'hard', turnGoal: 14,
-        enemies: [{ id: DX, level: 52, stars: 5 }, { id: 'orc_warrior' }, { id: 'orc_warrior' }, { id: 'dark_elf_sniper' }],
+        enemies: [{ id: DX, level: 52, stars: 5 }, { id: 'dragonblood_soldier' }, { id: 'dragonblood_soldier' }, { id: 'dragon_hunter_archer' }],
         before: [
           { who: 'narr', text: '谷の外れの砦に、旗がはためいていた。槍に貫かれた竜の旗だった。' },
           { who: DX, face: 'drax', text: 'また来たか、紅蓮の剣士。あの子なら、もう墓場の手前だ。', right: true },
@@ -1162,7 +1162,7 @@ export const STORY: StoryChapter[] = [
       },
       {
         id: '11-6', no: 6, name: '竜血のヒュドラ', stageId: 'lair', difficulty: 'hard', turnGoal: 16, boss: true,
-        enemies: [{ id: 'hydra' }, { id: 'goblin_bomber' }, { id: 'orc_warrior' }],
+        enemies: [{ id: 'dragonblood_hydra' }, { id: 'goblin_bomber' }, { id: 'dragonblood_soldier' }],
         before: [
           { who: 'narr', text: '竜の墓場の入口。竜の血を飲まされたヒュドラが、道をふさいでいた。' },
           { who: 'storm_dragoon', text: '俺とセラフィナで、空の竜血兵を引きつける。お前らは首を落とせ！', right: true },
@@ -1190,7 +1190,7 @@ export const STORY: StoryChapter[] = [
     stages: [
       {
         id: '12-1', no: 1, name: '骨の平原', stageId: 'canyon', difficulty: 'hard', turnGoal: 14,
-        enemies: [{ id: 'skeleton_warrior' }, { id: 'skeleton_warrior' }, { id: 'wisp' }, { id: 'harpy' }],
+        enemies: [{ id: 'dragonbone_warrior' }, { id: 'dragonbone_warrior' }, { id: 'dragon_soulfire' }, { id: 'thunder_wyvern' }],
         before: [
           { who: 'narr', text: '見渡すかぎり、竜の骨が並んでいた。', cg: 'ch12' },
           { who: 'narr', text: '風が骨の間を抜けるたび、低い声のような音がする。' },
@@ -1205,7 +1205,7 @@ export const STORY: StoryChapter[] = [
       },
       {
         id: '12-2', no: 2, name: '墓守の問い', stageId: 'terraces', difficulty: 'hard', turnGoal: 14,
-        enemies: [{ id: 'shadow_guard', level: 52, stars: 5 }, { id: 'wisp' }, { id: 'wisp' }],
+        enemies: [{ id: 'shadow_guard', level: 52, stars: 5 }, { id: 'dragon_soulfire' }, { id: 'dragon_soulfire' }],
         before: [
           { who: 'narr', text: '墓場の中ほどに、竜の骨で組まれた祭壇があった。' },
           { who: 'narr', name: DRAGON_VOICE, text: '竜の血は、力であり、呪いだ。浴びた者は、いずれ竜の声に呼ばれる。' },
@@ -1220,7 +1220,7 @@ export const STORY: StoryChapter[] = [
       },
       {
         id: '12-3', no: 3, name: '帰ってきた見習いたち', stageId: 'bridge', difficulty: 'hard', turnGoal: 15,
-        enemies: [{ id: 'troll' }, { id: 'orc_chief' }, { id: 'skeleton_warrior' }, { id: 'skeleton_warrior' }],
+        enemies: [{ id: 'earth_drake' }, { id: 'dragonblood_chief' }, { id: 'dragonbone_warrior' }, { id: 'dragonbone_warrior' }],
         before: [
           { who: 'narr', text: '墓場の奥へ続くつり橋に、竜血兵の大軍が押し寄せてきた。' },
           { who: KA, text: '数が多すぎる……！' },
@@ -1239,7 +1239,7 @@ export const STORY: StoryChapter[] = [
       },
       {
         id: '12-4', no: 4, name: '竜血の戦士', stageId: 'highland', difficulty: 'hard', turnGoal: 15,
-        enemies: [{ id: GA, level: 53, stars: 5 }, { id: 'orc_warrior' }, { id: 'orc_warrior' }],
+        enemies: [{ id: GA, level: 53, stars: 5 }, { id: 'dragonblood_soldier' }, { id: 'dragonblood_soldier' }],
         before: [
           { who: 'narr', text: '亡骸の手前で、ガルドが待っていた。' },
           { who: 'narr', text: '目は真っ赤に燃え、体の半分が鱗におおわれていた。' },
@@ -1257,7 +1257,7 @@ export const STORY: StoryChapter[] = [
       },
       {
         id: '12-5', no: 5, name: '竜狩りドラクス', stageId: 'fortress', difficulty: 'hard', turnGoal: 15,
-        enemies: [{ id: DX, level: 53, stars: 5 }, { id: 'troll' }, { id: 'troll' }],
+        enemies: [{ id: DX, level: 53, stars: 5 }, { id: 'earth_drake' }, { id: 'earth_drake' }],
         before: [
           { who: DX, face: 'drax', text: '手綱を切ったか。だが、もう遅い。亡骸は、私の集めた血で満ちた。', right: true },
           { who: GA, text: 'ドラクス。お前に浴びせられた血で、俺は仲間を守る。' },
@@ -1273,7 +1273,7 @@ export const STORY: StoryChapter[] = [
       },
       {
         id: '12-6', no: 6, name: '目覚めた亡骸', stageId: 'lair', difficulty: 'hard', turnGoal: 17, boss: true,
-        enemies: [{ id: 'dragon' }, { id: 'orc_warrior' }, { id: 'troll' }],
+        enemies: [{ id: 'dragon' }, { id: 'dragonblood_soldier' }, { id: 'earth_drake' }],
         before: [
           { who: 'narr', text: '紫の鱗を半分失った竜が、骨の翼を広げた。' },
           { who: 'narr', text: '影でも光でもない、ただ怒りだけの目をしていた。' },
