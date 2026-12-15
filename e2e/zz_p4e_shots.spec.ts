@@ -43,17 +43,15 @@ for (const sid of ['10-1', '10-6', '11-1', '11-4', '12-1']) {
     await page.waitForFunction(() => (window as any).__battleScene?.battle && (window as any).__battleScene.sys.isActive(), null, { timeout: 60_000 });
     await page.waitForTimeout(3000);
     await page.screenshot({ path: `e2e/screenshots/p4e-${sid}-1start.png` });
-    // 敵の陣地を写す：カメラを敵の真ん中へ寄せて止める
+    // 敵の陣地を写す：地図で見る場所を敵の真ん中にして、カメラが寄ったら止める
     await page.evaluate(() => {
-      const s = (window as any).__battleScene; const foes = s.battle.tanks.filter((t: any) => t.team === 1 && t.alive);
-      const xs = foes.map((t: any) => t.x); const ys = foes.map((t: any) => t.y);
-      const cam = s.cameras.main; cam.stopFollow?.(); cam.setZoom(Math.max(cam.zoom, 2.2));
-      cam.centerOn((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2 - 20);
-      (window as any).__game.loop.sleep();
+      const w = window as any; const s = w.__battleScene;
+      const look = () => { const foes = s.battle.tanks.filter((t: any) => t.team === 1 && t.alive); const xs = foes.map((t: any) => t.x); const ys = foes.map((t: any) => t.y); s.lookAt((Math.min(...xs) + Math.max(...xs)) / 2, Math.min(...ys) - 10); };
+      look(); w.__lookTimer = setInterval(look, 100);
     });
-    await page.waitForTimeout(300);
-    await page.evaluate(() => { const w = window as any; w.__game.loop.wake(); const s = w.__battleScene; const cam = s.cameras.main; const foes = s.battle.tanks.filter((t: any) => t.team === 1 && t.alive); const xs = foes.map((t: any) => t.x); const ys = foes.map((t: any) => t.y); cam.stopFollow?.(); cam.setZoom(Math.max(cam.zoom, 2.2)); cam.centerOn((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2 - 20); });
-    await page.waitForTimeout(120);
+    await page.waitForTimeout(1800);
+    await page.evaluate(() => { const w = window as any; clearInterval(w.__lookTimer); w.__game.loop.sleep(); });
+    await page.waitForTimeout(200);
     await page.screenshot({ path: `e2e/screenshots/p4e-${sid}-2foes.png` });
   });
 }
