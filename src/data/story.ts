@@ -24,8 +24,8 @@ export interface StoryLine {
 }
 
 /** ストーリーの一枚絵（章の扉絵・出来事の絵） */
-export type StoryArt = 'ch1' | 'ch2' | 'ch3' | 'ev_shatter' | 'ev_hydra' | 'ev_skyway' | 'ev_ending' | 'ch4' | 'ch5' | 'ch6' | 'ev_starspring' | 'ev_shadowdragon' | 'ev_ending2' | 'ch7' | 'ch8' | 'ch9' | 'ev_gate' | 'ev_flowers' | 'ev_ending3' | 'ch10' | 'ch11' | 'ev_ending4';
-export const STORY_ART: readonly StoryArt[] = ['ch1', 'ch2', 'ch3', 'ev_shatter', 'ev_hydra', 'ev_skyway', 'ev_ending', 'ch4', 'ch5', 'ch6', 'ev_starspring', 'ev_shadowdragon', 'ev_ending2', 'ch7', 'ch8', 'ch9', 'ev_gate', 'ev_flowers', 'ev_ending3', 'ch10', 'ch11', 'ev_ending4'];
+export type StoryArt = 'ch1' | 'ch2' | 'ch3' | 'ev_shatter' | 'ev_hydra' | 'ev_skyway' | 'ev_ending' | 'ch4' | 'ch5' | 'ch6' | 'ev_starspring' | 'ev_shadowdragon' | 'ev_ending2' | 'ch7' | 'ch8' | 'ch9' | 'ev_gate' | 'ev_flowers' | 'ev_ending3' | 'ch10' | 'ch11' | 'ev_ending4' | 'ch12';
+export const STORY_ART: readonly StoryArt[] = ['ch1', 'ch2', 'ch3', 'ev_shatter', 'ev_hydra', 'ev_skyway', 'ev_ending', 'ch4', 'ch5', 'ch6', 'ev_starspring', 'ev_shadowdragon', 'ev_ending2', 'ch7', 'ch8', 'ch9', 'ev_gate', 'ev_flowers', 'ev_ending3', 'ch10', 'ch11', 'ev_ending4', 'ch12'];
 export interface StoryEnemy {
   id: TankId;
   /** 英雄（ライバル）のときのレベルと星 */
@@ -1186,13 +1186,13 @@ export const STORY: StoryChapter[] = [
     part: 4,
     title: '第12章 竜の墓場',
     subtitle: '竜の眠る地で、血と誓いに決着をつける',
-    // 扉絵はまだ無い（届いたら art: 'ch12' に。DECISIONS 459）。無い間はふつうの背景
+    art: 'ch12',
     stages: [
       {
         id: '12-1', no: 1, name: '骨の平原', stageId: 'canyon', difficulty: 'hard', turnGoal: 14,
         enemies: [{ id: 'skeleton_warrior' }, { id: 'skeleton_warrior' }, { id: 'wisp' }, { id: 'harpy' }],
         before: [
-          { who: 'narr', text: '見渡すかぎり、竜の骨が並んでいた。' },
+          { who: 'narr', text: '見渡すかぎり、竜の骨が並んでいた。', cg: 'ch12' },
           { who: 'narr', text: '風が骨の間を抜けるたび、低い声のような音がする。' },
           { who: FR, text: 'ここ……寒いのとは違う。ずっと、誰かに見られてる。' },
           { who: LI, text: '骨のあいだに、死霊が……竜の魔力に引き寄せられたのでしょう。' },

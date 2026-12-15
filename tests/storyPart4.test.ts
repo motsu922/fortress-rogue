@@ -54,11 +54,11 @@ describe('第四部「竜血の誓い」（10〜12章、DECISIONS 459）', () =>
     for (const l of dx) expect(l.face).toBe('drax');
     expect(stages.filter((s) => s.enemies.some((e) => e.id === 'drax')).map((s) => s.id)).toEqual(['11-5', '12-5']);
   });
-  it('扉絵は10・11章（12章はまだ無いので無し）、エンディングの絵が入っている', () => {
-    expect(part4.map((c) => c.art)).toEqual(['ch10', 'ch11', undefined]);
-    for (const id of ['ch10', 'ch11', 'ev_ending4']) expect(existsSync(`public/story/${id}.webp`), id).toBe(true);
+  it('10〜12章に扉絵があり、エンディングの絵が入っている', () => {
+    expect(part4.map((c) => c.art)).toEqual(['ch10', 'ch11', 'ch12']);
+    for (const id of ['ch10', 'ch11', 'ch12', 'ev_ending4']) expect(existsSync(`public/story/${id}.webp`), id).toBe(true);
     const cgs = stages.flatMap((s) => [...s.before, ...s.after].map((l) => l.cg)).filter(Boolean);
-    for (const id of ['ch10', 'ch11', 'ev_ending4']) expect(cgs, id).toContain(id);
+    for (const id of ['ch10', 'ch11', 'ch12', 'ev_ending4']) expect(cgs, id).toContain(id);
   });
   it('魔物のレベルは章ごとに上がる', () => {
     expect(storyMonsterLevel('10-1')).toBeGreaterThan(storyMonsterLevel('9-1'));
