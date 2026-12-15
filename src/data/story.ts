@@ -1,6 +1,6 @@
 /**
  * ストーリーモード：章とステージ、戦闘の前後の会話（データ駆動。本文はここを書き換えるだけで差し替えられる）。DECISIONS 176。
- * 第一部（1〜3章）・第二部（4〜6章）・第三部（7〜9章）。主人公の一行は はじめの3人（弓使い・騎士・聖職者）。魔法使いは 1-2 の後で仲間に加わる（DECISIONS 244）。会話の話し手は キャラID（一枚絵があれば出す）か 'narr'（語り）。
+ * 第一部（1〜3章）・第二部（4〜6章）・第三部（7〜9章）・第四部（10〜12章、主人公はカイエン）。主人公の一行は はじめの3人（弓使い・騎士・聖職者）。魔法使いは 1-2 の後で仲間に加わる（DECISIONS 244）。会話の話し手は キャラID（一枚絵があれば出す）か 'narr'（語り）。
  */
 import type { Difficulty } from '../core/types';
 import type { StoryFace } from './portraits';
@@ -17,15 +17,15 @@ export interface StoryLine {
   right?: boolean;
   /** 名前の表示を変える（「？？？」など） */
   name?: string;
-  /** ストーリーにだけ出る人の立ち絵を出す（バルド・オルガ・ザカール。キャラの絵より優先。DECISIONS 432） */
+  /** ストーリーにだけ出る人の立ち絵を出す（バルド・オルガ・ザカール・ドラクス。キャラの絵より優先。DECISIONS 432） */
   face?: StoryFace;
   /** この行から後ろに一枚絵の背景を出す（'none' で消す）。public/story/<id>.webp。DECISIONS 178 */
   cg?: StoryArt | 'none';
 }
 
 /** ストーリーの一枚絵（章の扉絵・出来事の絵） */
-export type StoryArt = 'ch1' | 'ch2' | 'ch3' | 'ev_shatter' | 'ev_hydra' | 'ev_skyway' | 'ev_ending' | 'ch4' | 'ch5' | 'ch6' | 'ev_starspring' | 'ev_shadowdragon' | 'ev_ending2' | 'ch7' | 'ch8' | 'ch9' | 'ev_gate' | 'ev_flowers' | 'ev_ending3';
-export const STORY_ART: readonly StoryArt[] = ['ch1', 'ch2', 'ch3', 'ev_shatter', 'ev_hydra', 'ev_skyway', 'ev_ending', 'ch4', 'ch5', 'ch6', 'ev_starspring', 'ev_shadowdragon', 'ev_ending2', 'ch7', 'ch8', 'ch9', 'ev_gate', 'ev_flowers', 'ev_ending3'];
+export type StoryArt = 'ch1' | 'ch2' | 'ch3' | 'ev_shatter' | 'ev_hydra' | 'ev_skyway' | 'ev_ending' | 'ch4' | 'ch5' | 'ch6' | 'ev_starspring' | 'ev_shadowdragon' | 'ev_ending2' | 'ch7' | 'ch8' | 'ch9' | 'ev_gate' | 'ev_flowers' | 'ev_ending3' | 'ch10' | 'ch11' | 'ev_ending4';
+export const STORY_ART: readonly StoryArt[] = ['ch1', 'ch2', 'ch3', 'ev_shatter', 'ev_hydra', 'ev_skyway', 'ev_ending', 'ch4', 'ch5', 'ch6', 'ev_starspring', 'ev_shadowdragon', 'ev_ending2', 'ch7', 'ch8', 'ch9', 'ev_gate', 'ev_flowers', 'ev_ending3', 'ch10', 'ch11', 'ev_ending4'];
 export interface StoryEnemy {
   id: TankId;
   /** 英雄（ライバル）のときのレベルと星 */
@@ -74,6 +74,13 @@ const A: TankId = 'storm'; // 弓使い
 const K: TankId = 'guardian'; // 騎士
 const M: TankId = 'vulcan'; // 魔法使い（1-2 の後で仲間に）
 const C: TankId = 'medic'; // 聖職者
+// 第四部（10〜12章）の一行（DECISIONS 459）
+const KA: TankId = 'crimson_sword'; // カイエン（主人公）
+const LI: TankId = 'elf_archer'; // リーフェ
+const GA: TankId = 'dragonblood'; // ガルド
+const FR: TankId = 'frost_witch'; // フリージア（10-3 の後で仲間に）
+const DX: TankId = 'drax'; // 竜狩り ドラクス（敵）
+const DRAGON_VOICE = '老竜の声'; // 竜の墓場の古い竜の魂。声だけ（絵なし）
 
 export const STORY: StoryChapter[] = [
   {
@@ -945,6 +952,352 @@ export const STORY: StoryChapter[] = [
       },
     ],
   },
+  // ======== 第四部「竜血の誓い」（10〜12章）：主人公はカイエン。DECISIONS 459 ========
+  {
+    id: 10,
+    part: 4,
+    title: '第10章 竜血のうずき',
+    subtitle: '星が戻った空の下で、竜の血が騒ぎ出す',
+    art: 'ch10',
+    stages: [
+      {
+        id: '10-1', no: 1, name: '赤い目の魔物', stageId: 'meadow', difficulty: 'hard', turnGoal: 13,
+        enemies: [{ id: 'orc_warrior' }, { id: 'orc_warrior' }, { id: 'goblin_archer' }, { id: 'troll' }],
+        before: [
+          { who: 'narr', text: '冥府の門が閉じて、ひと月。アルトたちが村で穏やかな日々を送っていたころ。', cg: 'ch10' },
+          { who: 'narr', text: '遠く離れた街道で、もうひとつの冒険者たちが剣を抜いていた。' },
+          { who: KA, text: 'またか！ 今週だけで三つめの村だぞ。' },
+          { who: LI, text: '魔物の目が、赤く光っています。普通の魔物ではありません。' },
+          { who: GA, text: '……下がっていろ。こいつらは、俺が引き受ける。' },
+        ],
+        after: [
+          { who: LI, text: '倒れた魔物の腕に、鱗が……竜の鱗です。' },
+          { who: KA, text: '魔物に竜の鱗？ どういうことだ。' },
+          { who: GA, text: '…………。' },
+          { who: LI, text: 'ガルド？ 顔色が悪いですよ。' },
+          { who: GA, text: '……なんでもない。血が、少し騒いだだけだ。' },
+        ],
+      },
+      {
+        id: '10-2', no: 2, name: '竜鱗の行商', stageId: 'riverside', difficulty: 'hard', turnGoal: 13,
+        enemies: [{ id: 'goblin_shaman' }, { id: 'goblin_bomber' }, { id: 'dark_elf_sniper' }],
+        before: [
+          { who: 'narr', text: '川辺の市場で、ゴブリンたちが赤い薬を売りさばいていた。' },
+          { who: 'goblin_shaman', text: '竜の血の薬だよ！ ひと口で、竜みたいに強くなれる！', right: true },
+          { who: KA, text: 'さっきの魔物も、これを飲まされたんだな。' },
+          { who: LI, text: '飲んだ人は、正気を失っていました。売らせるわけにはいきません！' },
+        ],
+        after: [
+          { who: LI, text: '薬の箱に、焼き印があります。竜の頭を貫く槍……。' },
+          { who: GA, text: '……竜狩りの印だ。' },
+          { who: KA, text: '知ってるのか、ガルド。' },
+          { who: GA, text: '……北だ。薬は、北の雪山の向こうから来ている。' },
+        ],
+      },
+      {
+        id: '10-3', no: 3, name: '雪山の魔女', stageId: 'highland', difficulty: 'hard', turnGoal: 13, joins: FR,
+        enemies: [{ id: FR, level: 50, stars: 5 }, { id: 'harpy' }, { id: 'harpy' }],
+        before: [
+          { who: 'narr', text: '北へ向かう峠は、吹雪に閉ざされていた。' },
+          { who: FR, text: '……来ないで。あなたたちも、竜の薬を運ぶ人たちでしょう。', right: true },
+          { who: KA, text: '違う！ 俺たちはそれを止めに来たんだ。' },
+          { who: FR, text: '……信じない。みんな、そう言って山を荒らしていくから。', right: true },
+          { who: LI, text: 'カイエン、話は後です。吹雪がもっと強くなります！' },
+        ],
+        after: [
+          { who: FR, text: '……ほんとうに、違ったのね。ごめんなさい。', right: true },
+          { who: FR, text: '薬を運ぶ人たちは、峠の先の古い砦へ入っていったわ。', right: true },
+          { who: FR, text: 'そこから先は、竜の谷。', right: true },
+          { who: KA, text: '道案内を頼めるか？ 雪山のことは、俺たちじゃわからない。' },
+          { who: FR, text: '……少しだけなら。ひとりで凍らせて回るのにも、疲れたから。', right: true },
+        ],
+      },
+      {
+        id: '10-4', no: 4, name: 'ガルドの昔話', stageId: 'terraces', difficulty: 'hard', turnGoal: 13,
+        enemies: [{ id: 'orc_warrior' }, { id: 'troll' }, { id: 'goblin_shield' }],
+        before: [
+          { who: 'narr', text: '峠の砦跡で、一行は火を囲んだ。' },
+          { who: 'narr', text: 'ガルドが、自分から口を開いたのは初めてだった。' },
+          { who: GA, text: '……俺は、親の顔を知らない。拾ってくれたのは、竜狩りの男だった。' },
+          { who: GA, text: '名はドラクス。俺が八つのとき、倒した竜の血を、頭から浴びせた。' },
+          { who: LI, text: '子どもに、そんなことを……。' },
+          { who: GA, text: 'それから俺は、殴られても倒れなくなった。' },
+          { who: GA, text: 'あいつは喜んで、俺を「竜の血を引く戦士」と呼んだ。' },
+          { who: KA, text: '……天の頂でルージュの門を守ってたときも、そう名乗ってたな。' },
+          { who: GA, text: 'あいつから逃げたあとも、俺は誰かに使われる生き方しか知らなかった。' },
+          { who: 'narr', text: 'そのとき、砦の奥で、赤い目が光った。' },
+        ],
+        after: [
+          { who: KA, text: 'ガルド。お前が何者に作られたかなんて、関係ない。' },
+          { who: KA, text: 'お前は俺たちの仲間だ。' },
+          { who: GA, text: '……償いは、まだ終わっていない。' },
+          { who: KA, text: 'だから一緒にやるんだろ。「償いは後だ」って言ったのは、俺だからな。' },
+        ],
+      },
+      {
+        id: '10-5', no: 5, name: '暴れる血', stageId: 'bridge', difficulty: 'hard', turnGoal: 13,
+        enemies: [{ id: GA, level: 51, stars: 5 }, { id: 'orc_warrior' }, { id: 'troll' }],
+        before: [
+          { who: 'narr', text: '竜の谷へ続くつり橋。その途中で、ガルドが急に膝をついた。' },
+          { who: GA, text: 'ぐ……血が……谷の奥から、呼ばれている……！', right: true },
+          { who: FR, text: '目が、赤く……！ 下がって！' },
+          { who: KA, text: 'ガルド！ しっかりしろ！' },
+          { who: GA, text: '……離れろ、カイエン……でないと、お前を……！', right: true },
+        ],
+        after: [
+          { who: 'narr', text: 'ガルドは膝をついたまま、荒い息をしていた。赤い光が、少しずつ引いていく。' },
+          { who: GA, text: '……俺に、近づくな。', right: true },
+          { who: 'narr', text: 'ガルドは橋の向こうへ走り去った。' },
+          { who: LI, text: 'ガルド！' },
+          { who: KA, text: '……追うぞ。あいつを一人にはさせない。' },
+        ],
+      },
+      {
+        id: '10-6', no: 6, name: '竜血の巨人', stageId: 'lair', difficulty: 'hard', turnGoal: 15, boss: true,
+        enemies: [{ id: 'cyclops' }, { id: 'goblin_bomber' }, { id: 'orc_warrior' }],
+        before: [
+          { who: 'narr', text: '谷の入口の洞窟に、竜の血を飲まされた巨人がうずくまっていた。' },
+          { who: FR, text: '体じゅうに、鱗が生えてる……。' },
+          { who: KA, text: 'ガルドの足跡は、この奥へ続いてる。押し通る！' },
+        ],
+        after: [
+          { who: 'narr', text: '巨人が倒れると、洞窟の奥から、乾いた拍手が響いた。' },
+          { who: DX, face: 'drax', text: '見事だ。竜の血を与えた巨人を、ただの剣士が倒すとはな。', right: true },
+          { who: KA, text: 'お前がドラクスか。ガルドはどこだ！' },
+          { who: DX, face: 'drax', text: 'あれは私の作品だ。', right: true },
+          { who: DX, face: 'drax', text: '紫晶竜の亡骸が目を覚ませば、竜の血を引く者はみな、主のもとへ帰る。', right: true },
+          { who: DX, face: 'drax', text: '竜の墓場で会おう、紅蓮の剣士。それまで、あの子が持てばいいがな。', right: true },
+          { who: 'narr', text: '竜狩りは、赤い霧とともに消えた。第10章 完。' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 11,
+    part: 4,
+    title: '第11章 竜の谷',
+    subtitle: '雷竜の谷で、竜を狩る者の影を追う',
+    art: 'ch11',
+    stages: [
+      {
+        id: '11-1', no: 1, name: '雷鳴の谷', stageId: 'canyon', difficulty: 'hard', turnGoal: 14,
+        enemies: [{ id: 'harpy' }, { id: 'harpy' }, { id: 'dark_elf_sniper' }, { id: 'goblin_archer' }],
+        before: [
+          { who: 'narr', text: '竜の谷には、絶えず雷が落ちていた。', cg: 'ch11' },
+          { who: 'storm_dragoon', text: '止まれ！ ……なんだ、カノンの言ってた紋章の英雄じゃないのか。', right: true },
+          { who: KA, text: 'そっちの仲間だ。俺はカイエン。竜狩りを追って来た。' },
+          { who: 'storm_dragoon', text: '竜狩り？ ちょうどいい。谷の上に、狩人どもの見張りがいる。', right: true },
+          { who: 'storm_dragoon', text: '手を貸せ！', right: true },
+        ],
+        after: [
+          { who: 'storm_dragoon', text: '腕は悪くないな。俺はジーク。この谷の竜騎士だ。', right: true },
+          { who: 'storm_dragoon', text: 'ここ十日で、谷の竜が三頭さらわれた。竜騎士の詰め所も襲われてる。', right: true },
+        ],
+      },
+      {
+        id: '11-2', no: 2, name: '竜騎士の詰め所', stageId: 'sky', difficulty: 'hard', turnGoal: 14,
+        enemies: [{ id: 'troll' }, { id: 'troll' }, { id: 'goblin_shield' }],
+        before: [
+          { who: 'narr', text: '崖の上の詰め所に、赤い目の大男たちが押し寄せていた。' },
+          { who: 'seraph_knight', text: 'ジーク、遅いです。……そちらの方々は？', right: true },
+          { who: 'storm_dragoon', text: '紋章の英雄の仲間だ。手を貸してくれるってさ。', right: true },
+          { who: 'seraph_knight', text: 'セラフィナです。竜血の兵は痛みを感じません。', right: true },
+          { who: 'seraph_knight', text: '倒れるまで止まらないと思ってください。', right: true },
+        ],
+        after: [
+          { who: 'seraph_knight', text: '竜血の兵は、みな同じことを言っていました。「墓場が呼んでいる」と。', right: true },
+          { who: FR, text: 'ガルドさんも、谷の奥から呼ばれてるって……。' },
+          { who: 'seraph_knight', text: '竜の墓場。紫晶竜の亡骸が運ばれた場所です。', right: true },
+          { who: 'seraph_knight', text: 'ドラクスは、亡骸から血を集めているのでしょう。', right: true },
+        ],
+      },
+      {
+        id: '11-3', no: 3, name: '夜の狩人', stageId: 'highland', difficulty: 'hard', turnGoal: 14,
+        enemies: [{ id: 'shadow_hunter', level: 51, stars: 5 }, { id: 'harpy' }, { id: 'dark_elf_sniper' }],
+        before: [
+          { who: 'narr', text: '夜。竜の巣へ向かう道に、黒い影が弓を構えていた。' },
+          { who: 'shadow_hunter', text: '……竜の卵は、渡してもらう。依頼だ。', right: true },
+          { who: LI, text: '卵まで盗むつもりですか！' },
+          { who: KA, text: '依頼主はドラクスだな。悪いが、ここは通さない！' },
+        ],
+        after: [
+          { who: 'shadow_hunter', text: '……負けた。依頼は、ここまでだ。', right: true },
+          { who: 'shadow_hunter', text: 'ドラクスは、卵の中の若い血を欲しがっていた。', right: true },
+          { who: 'shadow_hunter', text: '古い竜の血だけでは、亡骸が起きないらしい。', right: true },
+          { who: 'shadow_hunter', text: 'それと……途中で、大きな男に会った。', right: true },
+          { who: 'shadow_hunter', text: '赤い目で、ひとりでドラクスの手下を潰して回っていた。', right: true },
+          { who: KA, text: 'ガルドだ……！' },
+        ],
+      },
+      {
+        id: '11-4', no: 4, name: 'ガルドの足跡', stageId: 'hills', difficulty: 'hard', turnGoal: 14,
+        enemies: [{ id: 'orc_chief' }, { id: 'troll' }, { id: 'goblin_shaman' }],
+        before: [
+          { who: 'narr', text: '丘の上には、倒れた竜血兵が何人も転がっていた。' },
+          { who: LI, text: 'みんな、一撃で……ガルドです。' },
+          { who: FR, text: 'ガルドさん、ドラクスを一人で止めようとしてるのね。' },
+          { who: KA, text: 'あのばか。俺たちを巻き込まないためか。' },
+          { who: KA, text: '……それが一番の迷惑だってのに。' },
+        ],
+        after: [
+          { who: LI, text: '血の跡が、墓場の方へ続いています。ガルドも、傷を負っているみたいです。' },
+          { who: KA, text: '急ぐぞ。あいつが倒れる前に追いつく。' },
+        ],
+      },
+      {
+        id: '11-5', no: 5, name: '竜狩りの砦', stageId: 'fortress', difficulty: 'hard', turnGoal: 14,
+        enemies: [{ id: DX, level: 52, stars: 5 }, { id: 'orc_warrior' }, { id: 'orc_warrior' }, { id: 'dark_elf_sniper' }],
+        before: [
+          { who: 'narr', text: '谷の外れの砦に、旗がはためいていた。槍に貫かれた竜の旗だった。' },
+          { who: DX, face: 'drax', text: 'また来たか、紅蓮の剣士。あの子なら、もう墓場の手前だ。', right: true },
+          { who: KA, text: 'ガルドを「作品」と呼ぶのは、今日で終わりにさせてもらう！' },
+          { who: DX, face: 'drax', text: '竜の血を引く者は、竜の亡骸に従う。私は、その手綱を握るだけだ。', right: true },
+        ],
+        after: [
+          { who: DX, face: 'drax', text: '……ふん。卵が手に入らなかったのは惜しいが、まあいい。', right: true },
+          { who: DX, face: 'drax', text: 'あの子の血も、若くて強い。亡骸を起こすには、十分だ。', right: true },
+          { who: LI, text: 'まさか……ガルドを、亡骸を起こす贄にするつもりですか！' },
+          { who: 'narr', text: 'ドラクスは砦の裏の崖から飛び降り、竜血兵に抱えられて去った。' },
+        ],
+      },
+      {
+        id: '11-6', no: 6, name: '竜血のヒュドラ', stageId: 'lair', difficulty: 'hard', turnGoal: 16, boss: true,
+        enemies: [{ id: 'hydra' }, { id: 'goblin_bomber' }, { id: 'orc_warrior' }],
+        before: [
+          { who: 'narr', text: '竜の墓場の入口。竜の血を飲まされたヒュドラが、道をふさいでいた。' },
+          { who: 'storm_dragoon', text: '俺とセラフィナで、空の竜血兵を引きつける。お前らは首を落とせ！', right: true },
+          { who: KA, text: '任せろ！' },
+        ],
+        after: [
+          { who: 'narr', text: 'ヒュドラが倒れると、墓場の霧の向こうに、大きな影が立っていた。' },
+          { who: GA, text: '……来るなと、言ったはずだ。', right: true },
+          { who: KA, text: 'ガルド！ お前、腕が……！' },
+          { who: 'narr', text: 'ガルドの片腕は、すでに紫の鱗におおわれていた。' },
+          { who: GA, text: 'ドラクスを止めるのは、俺の償いだ。', right: true },
+          { who: GA, text: '……お前たちを、巻き込むわけにはいかない。', right: true },
+          { who: KA, text: '……次は、必ず連れ戻す。首に縄をつけてでもな。' },
+          { who: 'narr', text: 'ガルドは霧の奥へ消えた。第11章 完。' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 12,
+    part: 4,
+    title: '第12章 竜の墓場',
+    subtitle: '竜の眠る地で、血と誓いに決着をつける',
+    // 扉絵はまだ無い（届いたら art: 'ch12' に。DECISIONS 459）。無い間はふつうの背景
+    stages: [
+      {
+        id: '12-1', no: 1, name: '骨の平原', stageId: 'canyon', difficulty: 'hard', turnGoal: 14,
+        enemies: [{ id: 'skeleton_warrior' }, { id: 'skeleton_warrior' }, { id: 'wisp' }, { id: 'harpy' }],
+        before: [
+          { who: 'narr', text: '見渡すかぎり、竜の骨が並んでいた。' },
+          { who: 'narr', text: '風が骨の間を抜けるたび、低い声のような音がする。' },
+          { who: FR, text: 'ここ……寒いのとは違う。ずっと、誰かに見られてる。' },
+          { who: LI, text: '骨のあいだに、死霊が……竜の魔力に引き寄せられたのでしょう。' },
+        ],
+        after: [
+          { who: 'narr', name: DRAGON_VOICE, text: '……生きた者よ。なぜ、竜の眠りの地へ来た。' },
+          { who: KA, text: '仲間を連れ戻しに来た。それと、眠りを邪魔してるやつを止めに。' },
+          { who: 'narr', name: DRAGON_VOICE, text: '……ならば、奥へ進め。紫の子の亡骸が、目を覚ましかけている。' },
+        ],
+      },
+      {
+        id: '12-2', no: 2, name: '墓守の問い', stageId: 'terraces', difficulty: 'hard', turnGoal: 14,
+        enemies: [{ id: 'shadow_guard', level: 52, stars: 5 }, { id: 'wisp' }, { id: 'wisp' }],
+        before: [
+          { who: 'narr', text: '墓場の中ほどに、竜の骨で組まれた祭壇があった。' },
+          { who: 'narr', name: DRAGON_VOICE, text: '竜の血は、力であり、呪いだ。浴びた者は、いずれ竜の声に呼ばれる。' },
+          { who: LI, text: 'ガルドを助ける方法は、ないのですか。' },
+          { who: 'narr', name: DRAGON_VOICE, text: '血は抜けぬ。だが、帰る場所を覚えている者は、竜にはならぬ。' },
+          { who: 'narr', name: DRAGON_VOICE, text: 'その者の帰る場所に、お前たちはなれるか。……力で示せ。' },
+        ],
+        after: [
+          { who: 'narr', name: DRAGON_VOICE, text: '……よかろう。帰る場所を名乗るに足る。' },
+          { who: KA, text: 'ああ。あいつの帰る場所は、俺たちだ。' },
+        ],
+      },
+      {
+        id: '12-3', no: 3, name: '帰ってきた見習いたち', stageId: 'bridge', difficulty: 'hard', turnGoal: 15,
+        enemies: [{ id: 'troll' }, { id: 'orc_chief' }, { id: 'skeleton_warrior' }, { id: 'skeleton_warrior' }],
+        before: [
+          { who: 'narr', text: '墓場の奥へ続くつり橋に、竜血兵の大軍が押し寄せてきた。' },
+          { who: KA, text: '数が多すぎる……！' },
+          { who: K, text: 'カイエン！', right: true },
+          { who: A, text: '間に合った！ ジークさんから知らせを聞いて、飛んできたの！', right: true },
+          { who: K, text: '今度は、俺たちが後ろを守る。前は任せた。', right: true },
+          { who: KA, text: '……ヒュドラの沼の手前の橋で、俺が言ったせりふだな、それ。' },
+          { who: M, text: '借りは返す主義なのよ。行きなさい！', right: true },
+          { who: C, text: 'ガルドさんを、必ず連れて帰ってきてください！', right: true },
+        ],
+        after: [
+          { who: KA, text: 'アルト、恩に着る！' },
+          { who: K, text: '……誰も置いていくな、カイエン。', right: true },
+          { who: KA, text: 'ああ。お前の言葉、借りるぞ。' },
+        ],
+      },
+      {
+        id: '12-4', no: 4, name: '竜血の戦士', stageId: 'highland', difficulty: 'hard', turnGoal: 15,
+        enemies: [{ id: GA, level: 53, stars: 5 }, { id: 'orc_warrior' }, { id: 'orc_warrior' }],
+        before: [
+          { who: 'narr', text: '亡骸の手前で、ガルドが待っていた。' },
+          { who: 'narr', text: '目は真っ赤に燃え、体の半分が鱗におおわれていた。' },
+          { who: GA, text: '……帰れ、カイエン。もう、止まらない。', right: true },
+          { who: KA, text: '止まらなくていい。ぶつかって来い。全部、受け止めてやる。' },
+          { who: LI, text: 'ガルド、あなたの帰る場所は、ここにあります！' },
+          { who: FR, text: '……私も、待ってる。だから、戻ってきて。' },
+        ],
+        after: [
+          { who: 'narr', text: '剣と拳がぶつかり合い、ガルドは膝をついた。赤い光が、ゆっくりと消えていく。' },
+          { who: GA, text: '……俺は、また誰かに使われるところだった。' },
+          { who: KA, text: 'お前の償いは、俺も一緒に背負う。一人でやろうとするな。' },
+          { who: GA, text: '……ああ。……すまない。いや、ありがとう、だな。' },
+        ],
+      },
+      {
+        id: '12-5', no: 5, name: '竜狩りドラクス', stageId: 'fortress', difficulty: 'hard', turnGoal: 15,
+        enemies: [{ id: DX, level: 53, stars: 5 }, { id: 'troll' }, { id: 'troll' }],
+        before: [
+          { who: DX, face: 'drax', text: '手綱を切ったか。だが、もう遅い。亡骸は、私の集めた血で満ちた。', right: true },
+          { who: GA, text: 'ドラクス。お前に浴びせられた血で、俺は仲間を守る。' },
+          { who: DX, face: 'drax', text: '作品が、作り手に逆らうか。', right: true },
+          { who: KA, text: 'ガルドは作品じゃない。俺たちの仲間だ！' },
+        ],
+        after: [
+          { who: DX, face: 'drax', text: '……ばかな。竜の血を、ここまで使いこなすとは……。', right: true },
+          { who: 'narr', text: 'そのとき、背後の亡骸が、地鳴りとともに動いた。' },
+          { who: DX, face: 'drax', text: '待て……私が主だ……私の言うことを……！', right: true },
+          { who: 'narr', text: '竜の亡骸は、自分を呼び起こした男を一息で吹き飛ばした。' },
+        ],
+      },
+      {
+        id: '12-6', no: 6, name: '目覚めた亡骸', stageId: 'lair', difficulty: 'hard', turnGoal: 17, boss: true,
+        enemies: [{ id: 'dragon' }, { id: 'orc_warrior' }, { id: 'troll' }],
+        before: [
+          { who: 'narr', text: '紫の鱗を半分失った竜が、骨の翼を広げた。' },
+          { who: 'narr', text: '影でも光でもない、ただ怒りだけの目をしていた。' },
+          { who: 'narr', name: DRAGON_VOICE, text: '紫の子は、眠りを奪われて苦しんでいる。……眠らせてやってくれ。' },
+          { who: GA, text: '俺の血が、あいつの痛みを感じる。……今度は、俺が止める番だ。' },
+          { who: KA, text: '行くぞ！ 誰も欠けずに、帰る！' },
+        ],
+        after: [
+          { who: 'narr', text: '竜の亡骸は、ゆっくりと骨の平原に横たわった。紫の光が、空へほどけていく。', cg: 'ev_ending4' },
+          { who: 'narr', name: DRAGON_VOICE, text: '……ありがとう、生きた者たち。紫の子は、ようやく眠れた。' },
+          { who: 'narr', text: 'ガルドの腕の鱗が、静かに消えていった。' },
+          { who: LI, text: 'ガルド、腕が……！' },
+          { who: GA, text: '……血は、まだここにある。だが、もう呼ばれない。' },
+          { who: FR, text: '帰る場所を、覚えていたからね。' },
+          { who: 'narr', text: '数日後。竜の谷に、新しい竜の卵がひとつ孵った。' },
+          { who: 'storm_dragoon', text: '竜騎士として礼を言う。お前らは、竜の恩人だ。', right: true },
+          { who: KA, text: '礼ならガルドに言ってくれ。あいつが、一番体を張った。' },
+          { who: GA, text: '……償いは、まだ続く。旅をしながら、な。' },
+          { who: KA, text: 'ああ。次はどこへ行く？ 俺たちの冒険も、まだまだ続くぞ！' },
+          { who: 'narr', text: 'アーチクロニクル 第四部 完。' },
+        ],
+      },
+    ],
+  },
 ];
 
 // 章の合間の会話（仲間4人の物語、storyInterludes.ts）を、初めて挑むときの会話の頭に入れる。DECISIONS 412
@@ -982,6 +1335,7 @@ export const PART_NAME: Record<number, { title: string; shard: string }> = {
   1: { title: '第一部', shard: '紋章のかけら' },
   2: { title: '第二部', shard: '影の紋章の一片' },
   3: { title: '第三部', shard: '門の封印' },
+  4: { title: '第四部', shard: '竜の鱗' },
 };
 export function chapterOf(id: string): StoryChapter | undefined {
   return STORY.find((c) => c.stages.some((s) => s.id === id));

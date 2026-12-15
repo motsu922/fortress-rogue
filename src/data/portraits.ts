@@ -7,7 +7,7 @@ import type { TankId } from './tanks';
  */
 export const PORTRAITS: readonly TankId[] = [
   // 騎士
-  'guardian', 'rookie_guard', 'crimson_sword', 'dragonblood', 'shadow_guard', 'abyss_knight', 'seraph_knight',
+  'guardian', 'rookie_guard', 'crimson_sword', 'dragonblood', 'shadow_guard', 'drax', 'abyss_knight', 'seraph_knight',
   // 弓使い
   'storm', 'elf_archer', 'shadow_hunter', 'storm_dragoon', 'moon_huntress',
   // 魔法使い
@@ -41,8 +41,8 @@ export function portraitKey(id: TankId): string {
  * ストーリーにだけ出る人の立ち絵（キャラではないので召喚・編成には出ない。DECISIONS 432）。
  * public/portraits/story_<id>.webp（480×640・透過）。原画は art/source/portraits/story/。
  */
-export type StoryFace = 'baldo' | 'olga' | 'zakar';
-export const STORY_FACES: readonly StoryFace[] = ['baldo', 'olga', 'zakar'];
+export type StoryFace = 'baldo' | 'olga' | 'zakar' | 'drax';
+export const STORY_FACES: readonly StoryFace[] = ['baldo', 'olga', 'zakar', 'drax'];
 export function storyFaceUrl(id: StoryFace): string {
   return `portraits/story_${id}.webp`;
 }

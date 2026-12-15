@@ -34,7 +34,7 @@ const RIVALS: TankId[][] = [
 const PVP_GAMES = 3;
 const PVP_STAGES = ['canyon', 'highland', 'bridge', 'sky'];
 /** 敵専用（手に入らない） */
-const NOT_PLAYABLE = new Set(['shadow_guard', 'abyss_summoner']);
+const NOT_PLAYABLE = new Set(['shadow_guard', 'abyss_summoner', 'drax']);
 
 function maxed(id: TankId, team: number, name: string, extra: Partial<UnitSetup> = {}): UnitSetup {
   const def = TANKS[id];

@@ -1300,6 +1300,18 @@ MONSTER_SHEETS = [
         }],
     },
     {
+        # 竜狩りのドラクス（第四部の敵。DECISIONS 459）。原画のもやは clean_alpha.py で抜いた（drax_v1_raw.png → drax_v1.png）
+        'file': 'drax_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'drax', 'file': 'drax.png', 'name': '竜狩り ドラクス', 'target': {'h': 36},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
         'file': 'shadow_hunter_v8.png',
         'layout': 'indexed',
         'no_norm': True,

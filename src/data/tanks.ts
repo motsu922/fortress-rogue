@@ -49,6 +49,7 @@ export type LimitedId =
   | 'dragonblood'
   | 'hood_sword'
   | 'shadow_guard'
+  | 'drax'
   | 'shadow_hunter'
   | 'dusk_mage'
   | 'smoke_alchemist'
@@ -1173,6 +1174,12 @@ const LIMITED: TankDef[] = [
     maxHp: 1700, firepower: 0.85, armor: 0.85, moveRange: 80, weapons: ['normal', 'bulwark', 'terrain'],
     trait: { name: '守護', text: '近くにいるほかの仲間が受けるダメージ -25%' }, auraGuard: { radius: 90, mult: 0.75 }, barrelStyle: 'lance', projectile: 'arrow',
     weaponNames: { normal: '投げ槍', bulwark: '影の壁', terrain: '大地割り' } }),
+  // 第四部の敵「竜狩り ドラクス」（DECISIONS 459）。性能は影盾の騎士と同じ（数値は変えていない）。絵と名前・技の名前だけ別
+  limited('guardian', { id: 'drax', enemyOnly: true, rarity: 'SR', name: 'ドラクス', epithet: '竜狩り', nameEn: 'DRAX', role: '防御・壁役',
+    description: '竜を狩り、その血を集める男。銛を投げ、守りの壁で仲間をかばう。',
+    maxHp: 1700, firepower: 0.85, armor: 0.85, moveRange: 80, weapons: ['normal', 'bulwark', 'terrain'],
+    trait: { name: '守護', text: '近くにいるほかの仲間が受けるダメージ -25%' }, auraGuard: { radius: 90, mult: 0.75 }, barrelStyle: 'lance', projectile: 'arrow',
+    weaponNames: { normal: '竜狩りの銛', bulwark: '竜血の壁', terrain: '大地割り' } }),
   // 召喚士の職業は廃止したので、描き直し（2026-12-02）に合わせて魔法使いとして復活
   limited('vulcan', { id: 'abyss_summoner', enemyOnly: true, rarity: 'SSR', name: '冥府の召喚士', nameEn: 'ABYSS SUMMONER', role: '魔法・天体',
     description: '冥府の竜を呼ぶ召喚士。竜の群れで空から襲い、星を落とす。',

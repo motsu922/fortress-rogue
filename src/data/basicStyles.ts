@@ -84,6 +84,7 @@ export const BASIC_STYLE_OF: Record<string, BasicStyle> = {
   // 槍・剣閃：貫く
   storm_dragoon: 'spear',
   shadow_guard: 'spear',
+  drax: 'spear',
   storm_zenith: 'spear',
   // 錬金術師：薬瓶
   vulcan_titan: 'flask',

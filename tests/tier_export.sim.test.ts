@@ -11,7 +11,7 @@ import { WEAPONS } from '../src/data/weapons';
  * tier 表のページ用に、キャラの性能・わざを JSON に書き出す（TIER_EXPORT=出力先 のときだけ）。
  *   TIER_EXPORT=chars.json npx vitest run tests/tier_export.sim.test.ts
  */
-const NOT_PLAYABLE = new Set(['shadow_guard', 'abyss_summoner']);
+const NOT_PLAYABLE = new Set(['shadow_guard', 'abyss_summoner', 'drax']);
 const run = process.env.TIER_EXPORT ? describe : describe.skip;
 run('tier export', () => {
   it('export', () => {

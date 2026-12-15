@@ -180,6 +180,7 @@ export const LINK_BY_ID: Record<string, LinkDef> = {
   vulcan_titan: { name: '毒瓶の破裂', kind: 'poison', value: 60, also: [{ kind: 'scatter', value: 2 }], look: { proj: 'vulcan_titan', color: 0x7ae050, spin: true } },
   phantom_mirage: { name: '弱点の見極め', kind: 'vuln', value: 0.3, also: [{ kind: 'pierce', value: 1 }], look: { proj: 'phantom_mirage', color: 0x8ac8ff } },
   shadow_guard: { name: '影盾の加護', kind: 'power', value: 0.3, also: [{ kind: 'pierce', value: 1 }], look: { proj: 'shadow_guard', color: 0xb070ff, spin: true } },
+  drax: { name: '竜狩りの加護', kind: 'power', value: 0.3, also: [{ kind: 'pierce', value: 1 }], look: { proj: 'shadow_guard', color: 0xb070ff, spin: true } },  // 第四部の敵。影盾の騎士と同じ（DECISIONS 459）
   anemone: { name: '糸あやつりの弾', kind: 'chain', value: 100, also: [{ kind: 'homing', value: 140 }], look: { proj: 'powder_alchemist', color: 0xffc070, spin: true } },
   clock_tinker: { name: 'ねじ巻きの弾', kind: 'power', value: 0.25 },
   marionetta: { name: '千の糸', kind: 'chain', value: 120, also: [{ kind: 'homing', value: 160 }], awaken: { kind: 'barrage', name: '人形劇の幕開け', color: 0xffc0ff } },

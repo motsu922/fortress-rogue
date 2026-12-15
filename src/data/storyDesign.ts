@@ -22,8 +22,8 @@ export const STORY_KEYS: Record<StoryKey, { name: string; text: string; heroes: 
   guard: { name: '守る・治す', text: '毒や大技に耐える', heroes: ['medic', 'dragonblood', 'elf_archer', 'twilight_priest', 'sakura_miko', 'flower_fairy'] },
 };
 
-/** ストーリーで仲間になる英雄（はじめの3人・1-2 のルミナ・5-2 のラッキ）。必須のかぎは、その時までにこの中の誰かで解ける */
-export const STORY_HEROES: { id: TankId; after?: string }[] = [{ id: 'storm' }, { id: 'guardian' }, { id: 'medic' }, { id: 'vulcan', after: '1-2' }, { id: 'gambler', after: '5-2' }];
+/** ストーリーで仲間になる英雄（はじめの3人・1-2 のルミナ・5-2 のラッキ・10-3 のフリージア）。必須のかぎは、その時までにこの中の誰かで解ける */
+export const STORY_HEROES: { id: TankId; after?: string }[] = [{ id: 'storm' }, { id: 'guardian' }, { id: 'medic' }, { id: 'vulcan', after: '1-2' }, { id: 'gambler', after: '5-2' }, { id: 'frost_witch', after: '10-3' }];
 
 /** 地形の部品（x は左端、地面の高さから y を決める） */
 type Part =
@@ -70,7 +70,7 @@ export const STORY_GOALS: Record<string, number> = {
 };
 
 /** 魔物（英雄でない敵）のレベル：章ごと（英雄の敵はステージに書いたレベル） */
-export const STORY_MONSTER_LEVEL = [1, 1, 1, 4, 8, 12, 16, 18, 20];
+export const STORY_MONSTER_LEVEL = [1, 1, 1, 4, 8, 12, 16, 18, 20, 22, 24, 26]; // 10〜12章は仮（DECISIONS 459）
 
 const f = (id: TankId, x?: number, hold?: boolean, level?: number): Foe => ({ id, x, hold, level });
 const H = true;
@@ -317,6 +317,69 @@ export const STAGE_DESIGN: Record<string, StageDesign> = {
     keys: ['break', 'above', 'guard'], hint: 'ザカールは竜の前の土の砦の中。砦を崩し、竜の大技は回復で耐えよう',
     parts: [{ t: 'fort', x: 820, w: 96, h: 46 }],
     foes: [f('abyss_summoner', 852, H, 50), f('dragon'), f('necromancer', 890, H)], // DECISIONS 457
+  },
+  // ---- 第四部（10〜12章、主人公はカイエン。DECISIONS 459）：地形の作りは第一〜三部の同じ戦場のものを使い回し。
+  // 「跳ね返す」「まっすぐ撃つ」は必須にしない（第四部の一行が持たないので）。数値はまだ仮（ユーザーの確認待ち）----
+  // ---- 第10章 ----
+  '10-1': { keys: ['guard'], hint: '竜の血を飲んだ魔物は打たれ強い。守りを固めて一体ずつ', foes: [f('orc_warrior', 900), f('orc_warrior', 980), f('goblin_archer', 1080), f('troll', 1020)] },
+  '10-2': {
+    keys: ['bounce', 'leap'], hint: '術者と狙撃手は川辺の岩の屋根の下。跳ねる弾か、跳んで近づこう',
+    parts: [{ t: 'roof', x: 1000, w: 110, clear: 46 }],
+    foes: [f('goblin_shaman', 1036, H), f('dark_elf_sniper', 1076, H), f('goblin_bomber', 900)],
+  },
+  '10-3': { keys: ['straight'], hint: '強い向かい風の吹雪。山なりの弾は大きく流される。勝つとフリージアが仲間に', wind: -7, foes: [f('frost_witch', undefined, false, 50), f('harpy', 900), f('harpy', 1000)] },
+  '10-4': {
+    keys: ['break'], must: true, hint: 'オークと盾兵は上の段の土の砦にこもる。砦を崩そう',
+    parts: [{ t: 'fort', x: 1030, w: 92, h: 44 }],
+    foes: [f('orc_warrior', 1058, H), f('goblin_shield', 1094, H), f('troll', 900)],
+  },
+  '10-5': {
+    keys: ['break'], must: true, hint: 'ガルドたちはつり橋の上。橋を落とそう',
+    foes: [f('dragonblood', 600, H, 51), f('orc_warrior', 644, H), f('troll', 560, H)],
+  },
+  '10-6': { keys: ['guard', 'leap'], hint: '竜血の巨人の一撃は重い。回復で耐えながら、近づいて叩こう', foes: [f('cyclops'), f('orc_warrior', 760), f('goblin_bomber', 700)] },
+  // ---- 第11章 ----
+  '11-1': {
+    keys: ['above'], must: true, hint: '狙撃手と弓兵は谷の上の岩の壁の内側。上から落とそう',
+    parts: [{ t: 'wall', x: 1040, w: 14, h: 66 }],
+    foes: [f('dark_elf_sniper', 1090, H), f('goblin_archer', 1126, H), f('harpy', 900), f('harpy', 960)],
+  },
+  '11-2': {
+    keys: ['leap', 'guard'], hint: '竜血の兵は倒れるまで止まらない。盾兵は高い浮島の上',
+    foes: [f('troll', 900), f('troll', 1000), f('goblin_shield', 1060, H)],
+  },
+  '11-3': {
+    keys: ['leap'], must: true, hint: 'ノクトと狙撃手は浮島の上。跳んで近づこう',
+    foes: [f('shadow_hunter', 760, H, 51), f('dark_elf_sniper', 874, H), f('harpy', 1000)],
+  },
+  '11-4': {
+    keys: ['break'], must: true, hint: '族長と呪術師は丘の土の砦の中。砦を崩そう',
+    parts: [{ t: 'fort', x: 872, w: 80, h: 40 }],
+    foes: [f('orc_chief', 896, H), f('goblin_shaman', 930, H), f('troll', 1030)],
+  },
+  '11-5': {
+    keys: ['break', 'above'], must: true, hint: '竜狩りの砦は土の砦。砦を崩し、上からも落とそう',
+    parts: [{ t: 'fort', x: 1050, w: 100, h: 46 }],
+    foes: [f('drax', 900, false, 52), f('orc_warrior', 860), f('dark_elf_sniper', 1084, H), f('orc_warrior', 1122, H)],
+  },
+  '11-6': { keys: ['guard', 'above'], hint: '竜血のヒュドラの毒でじわじわ削られる。回復で耐え、手下は上から', foes: [f('hydra'), f('orc_warrior', 760), f('goblin_bomber', 700)] },
+  // ---- 第12章 ----
+  '12-1': { keys: ['guard'], hint: '骸骨は何度も起き上がる。鬼火とハーピーから先に', foes: [f('skeleton_warrior', 900), f('skeleton_warrior', 960), f('wisp', 1040), f('harpy', 1100)] },
+  '12-2': { keys: ['guard'], hint: '墓守の騎士はそばの仲間をかばう。鬼火を先に落とそう', foes: [f('shadow_guard', 900, false, 52), f('wisp', 1000), f('wisp', 1100)] },
+  '12-3': {
+    keys: ['break'], must: true, hint: '竜血兵の大軍がつり橋をわたってくる。橋ごと落とそう',
+    foes: [f('troll', 562, H), f('orc_chief', 604, H), f('skeleton_warrior', 646, H), f('skeleton_warrior', 900)],
+  },
+  '12-4': { keys: ['guard', 'leap'], hint: 'ガルドの一撃は重い。受け止めて、近づいて止めよう', foes: [f('dragonblood', undefined, false, 53), f('orc_warrior', 900), f('orc_warrior', 1000)] },
+  '12-5': {
+    keys: ['break', 'above'], must: true, hint: 'ドラクスの陣は土の砦。砦を崩し、上からも落とそう',
+    parts: [{ t: 'fort', x: 1050, w: 100, h: 46 }],
+    foes: [f('drax', 900, false, 53), f('troll', 1084, H), f('troll', 1122, H)],
+  },
+  '12-6': {
+    keys: ['break', 'guard'], hint: '竜の前の土の砦に竜血兵がこもる。砦を崩し、竜の大技は回復で耐えよう',
+    parts: [{ t: 'fort', x: 820, w: 92, h: 44 }],
+    foes: [f('dragon'), f('orc_warrior', 848, H), f('troll', 760)],
   },
 };
 
