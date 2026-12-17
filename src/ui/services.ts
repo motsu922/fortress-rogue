@@ -42,7 +42,7 @@ export interface BattleConfig {
   story?: { stageId: string };
   /** 対戦（ランク戦）：相手の強さの段と名前 */
   /** uid があれば、プレイヤーの守りの編成（DECISIONS 352。対戦の釣り合いの表が効く） */
-  arena?: { tier: number; name: string; uid?: string };
+  arena?: { tier: number; name: string; uid?: string; /** 昇格戦：上がる先のランクの段（DECISIONS 464） */ gate?: number };
   /** 週替わりイベント：週の番号と段（DECISIONS 193） */
   event?: { week: number; tier: number };
 }

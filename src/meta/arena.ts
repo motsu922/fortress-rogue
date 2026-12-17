@@ -27,6 +27,8 @@ export interface ArenaState {
   rankClaim?: number;
   /** 前のシーズンの結果（対戦の画面で一度だけ知らせる） */
   last?: { season: string; rank: number; reward: ShopBag } | null;
+  /** 昇格戦の待ち：このランクの段へ上がる昇格戦に挑める（ポイントはその手前で止まっている）。DECISIONS 464 */
+  gate?: number;
 }
 import { GEAR_MAX_LV } from '../data/gear';
 import { GEAR_SLOTS, LEGEND_LIST, gearKindsOf } from '../data/pilots';
@@ -83,6 +85,21 @@ export const ARENA = {
   rankUpRewards: [{}, { gems: 150 }, { gems: 240, stone: 10 }, { gems: 360, gem: 3 }, { gems: 600, gem: 5 }, { gems: 900, gem: 10 }] as ShopBag[],
   /** シーズンが変わるとポイントはこの割合に（ランクを少し下げて、もう一度のぼる） */
   seasonCarry: 0.5,
+  /**
+   * 昇格戦（DECISIONS 464）：次のランクの手前でポイントが止まり、門番に勝つと上がれる。
+   * 門番の強さは「格上」と同じ（レベル・覚醒・装備・AI）。顔ぶれは決まっている。負けてもポイントは減らない。
+   * 添え字は上がる先のランクの段（1：シルバー 〜 5：レジェンド）。
+   */
+  gates: [
+    null,
+    { name: '鉄壁の守り手', line: 'この盾を越えてみせろ', heroes: ['guardian', 'shadow_guard', 'medic'] },
+    { name: '森の狩人', line: '狙った獲物は逃さない', heroes: ['elf_archer', 'shadow_hunter', 'frost_witch'] },
+    { name: '錬金術師の工房', line: '新しい薬を試させてもらうよ', heroes: ['vulcan_titan', 'powder_alchemist', 'smoke_alchemist'] },
+    { name: '竜血の誓い', line: '竜の血にかけて、ここは通さん', heroes: ['crimson_sword', 'dragonblood', 'drax'] },
+    { name: '冥府の門', line: '深淵の底まで、ついて来られるか', heroes: ['abyss_knight', 'abyss_summoner', 'marionetta'] },
+  ] as ({ name: string; line: string; heroes: TankId[] } | null)[],
+  /** 昇格戦に勝ったときのダイヤ：ふだんの勝ちの何倍か */
+  gateGemsMult: 2,
   names: ['風の旅団', '銀の矢', '紅月の剣', '星屑の魔女団', '鉄血の傭兵', '黄金の杯', '夜明けの盾', '黒猫亭の常連', '森の守り手', '流星騎士団', '灰色の狼', '月下の楽団'],
 };
 
@@ -102,6 +119,9 @@ export function sanitizeArena(raw: unknown): ArenaState {
     for (const [k, v] of Object.entries(l.reward)) if (typeof v === 'number' && v > 0) (reward as Record<string, number>)[k] = Math.floor(v);
     out.last = { season: l.season, rank: Math.min(ARENA.ranks.length - 1, n(l.rank)), reward };
   }
+  // 昇格戦の待ちは、ポイントがちょうどそのランクの手前のときだけ
+  const g = n(r.gate);
+  if (g >= 1 && g < ARENA.ranks.length && g === rankIndex(points) + 1 && points === ARENA.ranks[g].min - 1) out.gate = g;
   return out;
 }
 
@@ -139,6 +159,7 @@ export function ensureSeason(save: SaveData, key: string = seasonKey()): { seaso
   const done = { season: st.season, rank, reward };
   st.last = done;
   st.points = Math.floor(st.points * ARENA.seasonCarry);
+  delete st.gate;
   st.season = key;
   st.seasonBest = st.points;
   st.rankClaim = rankIndex(st.points);
@@ -245,8 +266,10 @@ export function recordArena(save: SaveData, tier: number, win: boolean, key: str
   const st = arenaOf(save);
   const t = ARENA.tiers[Math.max(0, Math.min(ARENA.tiers.length - 1, tier))];
   const before = rankIndex(st.points);
-  const delta = win ? t.win : Math.max(-st.points, t.lose);
-  st.points += delta;
+  const p0 = st.points;
+  st.points += win ? t.win : Math.max(-st.points, t.lose);
+  holdAtGate(st, before);
+  const delta = st.points - p0;
   st.best = Math.max(st.best, st.points);
   if (win) st.wins++;
   else st.losses++;
@@ -254,7 +277,63 @@ export function recordArena(save: SaveData, tier: number, win: boolean, key: str
   const gems = win ? ARENA.gems.base + before * ARENA.gems.perRank : 0;
   save.gems += gems;
   st.seasonBest = Math.max(st.seasonBest ?? 0, st.points);
-  // シーズン中、初めて上がったランクの報酬（2段飛びなら両方）
+  return { delta, gems, points: st.points, ...claimRankUp(save, before) };
+}
+
+/**
+ * ポイントが増えて次のランクに届いたら、その手前（min − 1）で止めて昇格戦の待ちにする（DECISIONS 464）。
+ * 待ちのあいだに負けてポイントが下がったら、待ちは消える（もう一度手前まで上がる）。
+ */
+export function holdAtGate(st: ArenaState, before: number): void {
+  const next = ARENA.ranks[before + 1];
+  if (next && st.points >= next.min) {
+    st.points = next.min - 1;
+    st.gate = before + 1;
+  }
+  if (st.gate !== undefined && (st.gate !== rankIndex(st.points) + 1 || st.points !== ARENA.ranks[st.gate].min - 1)) delete st.gate;
+}
+/** 今、昇格戦に挑めるなら上がる先のランクの段（無ければ null） */
+export function gateReady(save: SaveData): number | null {
+  const st = arenaOf(save);
+  return st.gate !== undefined && st.gate === rankIndex(st.points) + 1 && ARENA.gates[st.gate] ? st.gate : null;
+}
+/** 昇格戦の相手（門番）。強さは「格上」と同じ。装備の乱数は種とは別にランクから決める（何度挑んでも同じ相手） */
+export function gateOpponent(save: SaveData, gate: number): ArenaOpponent {
+  const g = ARENA.gates[gate]!;
+  const me = teamStrength(save);
+  const rank = gate - 1;
+  const t = ARENA.tiers[2];
+  const grng = new Rng((0x9a7e ^ Math.imul(gate + 1, 0x85ebca6b)) >>> 0);
+  const heroes: ArenaHero[] = g.heroes.map((id) => ({
+    tankId: id,
+    level: Math.max(1, Math.min(41, Math.round(me.level + t.levelOff + rank))),
+    stars: Math.max(initialStars(id), Math.min(STAR_MAX, initialStars(id) + Math.max(0, Math.round(me.awake + t.awakeOff)))),
+    gear: arenaGear(grng, rank, 2),
+  }));
+  return { name: g.name, tier: 2, heroes, power: heroes.reduce((a, h) => a + heroPower(h), 0) };
+}
+/** 昇格戦の結果：勝てば上のランクへ（ポイントはそのランクの最低）とダイヤ（ふだんの勝ちの倍）。負けてもポイントは減らない */
+export function recordGate(save: SaveData, win: boolean, key: string = seasonKey()): { delta: number; gems: number; points: number; rankUp: boolean; rankReward: ShopBag | null; gate: true } {
+  ensureSeason(save, key);
+  const st = arenaOf(save);
+  const before = rankIndex(st.points);
+  const gate = gateReady(save);
+  if (win) st.wins++;
+  else st.losses++;
+  st.seed++;
+  if (!win || gate === null) return { delta: 0, gems: 0, points: st.points, rankUp: false, rankReward: null, gate: true };
+  const p0 = st.points;
+  st.points = ARENA.ranks[gate].min;
+  delete st.gate;
+  st.best = Math.max(st.best, st.points);
+  st.seasonBest = Math.max(st.seasonBest ?? 0, st.points);
+  const gems = (ARENA.gems.base + before * ARENA.gems.perRank) * ARENA.gateGemsMult;
+  save.gems += gems;
+  return { delta: st.points - p0, gems, points: st.points, ...claimRankUp(save, before), gate: true };
+}
+/** シーズン中、初めて上がったランクの報酬（2段飛びなら両方） */
+function claimRankUp(save: SaveData, before: number): { rankUp: boolean; rankReward: ShopBag | null } {
+  const st = arenaOf(save);
   const now = rankIndex(st.points);
   let rankReward: ShopBag | null = null;
   for (let k = (st.rankClaim ?? 0) + 1; k <= now; k++) {
@@ -265,5 +344,5 @@ export function recordArena(save: SaveData, tier: number, win: boolean, key: str
     giveBag(save, rankReward);
     st.rankClaim = now;
   }
-  return { delta, gems, points: st.points, rankUp: now > before, rankReward };
+  return { rankUp: now > before, rankReward };
 }

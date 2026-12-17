@@ -99,8 +99,10 @@ describe('対戦（ランク戦）', () => {
     expect(s.arena!.points).toBeGreaterThanOrEqual(0);
     expect(big.points).toBe(s.arena!.points);
     s.arena!.points = 95;
-    expect(recordArena(s, 1, true).rankUp).toBe(true);
-    expect(rankIndex(s.arena!.points)).toBe(1);
+    // 次のランクには昇格戦に勝って上がる（DECISIONS 464）：手前で止まる
+    expect(recordArena(s, 1, true).rankUp).toBe(false);
+    expect(s.arena!.points).toBe(99);
+    expect(rankIndex(s.arena!.points)).toBe(0);
     expect(nextRank(0)!.need).toBe(100);
     expect(nextRank(5000)).toBeNull();
     expect(sanitizeArena({ points: -3, best: 'x' })).toEqual({ points: 0, best: 0, wins: 0, losses: 0, seed: 0 });

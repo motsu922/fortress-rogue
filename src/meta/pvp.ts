@@ -13,7 +13,7 @@ import type { SaveData } from './collection';
 import { gearSetMods, sanitizeGear } from './gear';
 import type { GearItem } from './gear';
 import { PROGRESSION, maxLevelFor, unitLevel } from './progression';
-import { arenaOf, heroPower } from './arena';
+import { arenaOf, heroPower, holdAtGate, rankIndex } from './arena';
 import type { ArenaHero, ArenaOpponent } from './arena';
 
 /** 守りの英雄1人の写し */
@@ -194,9 +194,12 @@ export function applyDefenseLogs(save: SaveData, logs: readonly DefenseLog[]): {
   const fresh = logs.filter((l) => l.at > seen).sort((a, b) => a.at - b.at);
   let delta = 0;
   for (const l of fresh) {
-    const d = l.attackerWon ? Math.max(-st.points, PVP.defendLose) : PVP.defendWin;
-    st.points += d;
-    delta += d;
+    const p0 = st.points;
+    const before = rankIndex(st.points);
+    st.points += l.attackerWon ? Math.max(-st.points, PVP.defendLose) : PVP.defendWin;
+    // 守りで増えても、次のランクの手前で止まる（昇格戦。DECISIONS 464）
+    holdAtGate(st, before);
+    delta += st.points - p0;
   }
   st.best = Math.max(st.best, st.points);
   st.seasonBest = Math.max(st.seasonBest ?? 0, st.points);

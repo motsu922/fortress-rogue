@@ -8,7 +8,7 @@ import type { Battle } from '../core/battle';
 import { battleGems, battleReward } from '../meta/rewards';
 import { judgeStars, recordStory } from '../meta/story';
 import { noteDaily } from '../meta/daily';
-import { rankOf, recordArena } from '../meta/arena';
+import { ARENA, gateReady, rankOf, recordArena, recordGate } from '../meta/arena';
 import { playerName } from '../meta/pvp';
 import { pvpBackend } from '../net/pvpBackend';
 import { rewardText } from './rewardRow';
@@ -98,7 +98,7 @@ export class ResultScene extends Phaser.Scene {
     const live = config.mode === 'vsAi' && !auto;
     const story = live && config.story ? judgeStars(config.story.stageId, { win, allAlive: team.every((t) => t.alive), turns: battle.turn }) : null;
     const storyRec = story && config.story ? recordStory(save, config.story.stageId, story.stars) : null;
-    const arenaRec = live && config.arena ? recordArena(save, config.arena.tier, win) : null;
+    const arenaRec = live && config.arena ? (config.arena.gate !== undefined ? recordGate(save, win) : recordArena(save, config.arena.tier, win)) : null;
     // プレイヤーの守りに挑んだ結果を、相手の守りの記録に残す（DECISIONS 352）
     const defUid = config.arena?.uid;
     if (live && defUid) void pvpBackend()?.reportAttack(defUid, playerName(save), win).catch(() => undefined);
@@ -129,7 +129,9 @@ export class ResultScene extends Phaser.Scene {
       if (storyRec?.joined) textJP(this, 640, 176, `${TANKS[storyRec.joined].name}が仲間に加わった！（編成で一行に入れられる）`, 20, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 4).setName('story-joined');
     } else if (arenaRec) {
       const rk = rankOf(arenaRec.points);
-      subLine.setText(`${arenaRec.delta >= 0 ? '+' : ''}${arenaRec.delta}pt　${rk.name} ${arenaRec.points}pt${arenaRec.rankUp ? '　ランクアップ！' : ''}`).setColor(arenaRec.rankUp ? '#ffd84d' : '#ffffff').setName('arena-delta');
+      const gateTo = config.arena?.gate;
+      if (gateTo !== undefined) subLine.setText(arenaRec.rankUp ? `昇格戦に勝利！　${rk.name}に昇格` : `昇格戦は負け　ポイントは減りません。${ARENA.ranks[gateTo]?.name ?? ''}へ、また挑めます`).setColor(arenaRec.rankUp ? '#ffd84d' : '#ffffff').setName('arena-delta');
+      else subLine.setText(`${arenaRec.delta >= 0 ? '+' : ''}${arenaRec.delta}pt　${rk.name} ${arenaRec.points}pt${arenaRec.rankUp ? '　ランクアップ！' : gateReady(save) !== null ? '　昇格戦に挑めます！' : ''}`).setColor(arenaRec.rankUp ? '#ffd84d' : '#ffffff').setName('arena-delta');
       if (arenaRec.rankReward) textJP(this, 1170, 46, `${rk.name}到達の報酬\n${rewardText(arenaRec.rankReward)}`, 16, COLORS.yellow).setOrigin(1, 0).setAlign('right').setStroke('#1a0e06', 4).setName('arena-rank-reward');
     }
     if (eventRec && config.event) {

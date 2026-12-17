@@ -6,7 +6,7 @@ import Phaser from 'phaser';
 import { menuDock } from './menuDock';
 import { audio } from '../audio/audio';
 import { TANKS } from '../data/tanks';
-import { ARENA, arenaHeroMods, arenaOf, arenaOpponents, ensureSeason, nextRank, rankIndex, rankOf, rerollArena, seasonDaysLeft, seasonName, teamStrength } from '../meta/arena';
+import { ARENA, arenaHeroMods, arenaOf, arenaOpponents, ensureSeason, gateOpponent, gateReady, nextRank, rankIndex, rankOf, rerollArena, seasonDaysLeft, seasonName, teamStrength } from '../meta/arena';
 import { PVP } from '../data/pvp';
 import { applyDefenseLogs, buildDefense, cycleName, pickOpponents, playerName, pvpOf } from '../meta/pvp';
 import type { PvpOpponent, RemoteDefense } from '../meta/pvp';
@@ -81,9 +81,13 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   /** 相手の札3つ（プレイヤーの守りが届いていれば、それを段ごとに。足りない段はAIのライバル） */
-  private opponents(): PvpOpponent[] {
+  private opponents(): (PvpOpponent & { gate?: number })[] {
     const ai = arenaOpponents(save);
-    return remote ? pickOpponents(remote.list, remote.uid, teamStrength(save).power, arenaOf(save).seed, ai) : ai;
+    const list: (PvpOpponent & { gate?: number })[] = remote ? pickOpponents(remote.list, remote.uid, teamStrength(save).power, arenaOf(save).seed, ai) : ai;
+    // 昇格戦に挑めるときは、格上の札の代わりに門番（DECISIONS 464）
+    const gate = gateReady(save);
+    if (gate !== null) list[2] = { ...gateOpponent(save, gate), gate };
+    return list;
   }
   private drawOpponents() {
     for (const o of this.cards) o.destroy();
@@ -263,7 +267,10 @@ export class ArenaScene extends Phaser.Scene {
     textJP(this, 174, 280, r.name, 30, r.color).setOrigin(0.5, 0).setStroke('#1a0e06', 6).setName('arena-rank');
     textPX(this, 174, 326, `${st.points} pt`, 26, COLORS.text).setOrigin(0.5, 0).setName('arena-points');
     const nx = nextRank(st.points);
-    textJP(this, 174, 366, nx ? `${nx.name}まで あと ${nx.need}pt` : '最高ランク！', 16, COLORS.dim).setOrigin(0.5, 0);
+    const gate = gateReady(save);
+    textJP(this, 174, 366, gate !== null ? `昇格戦に勝つと${ARENA.ranks[gate].name}！` : nx ? `${nx.name}まで あと ${nx.need}pt` : '最高ランク！', 16, gate !== null ? COLORS.yellow : COLORS.dim)
+      .setOrigin(0.5, 0)
+      .setName('arena-next');
     sectionTitle(this, 44, 404, '戦績', 260);
     textJP(this, 54, 444, `${st.wins}勝 ${st.losses}敗`, 22, COLORS.text);
     textJP(this, 54, 478, `最高 ${st.best}pt（${rankOf(st.best).name}）`, 16, COLORS.dim);
@@ -279,16 +286,24 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   /** 相手の札：強さの段・名前・英雄3人（Lv・星）・戦力・勝ち負けのポイント・挑む */
-  private drawOpponent(o: PvpOpponent, cx: number) {
+  private drawOpponent(o: PvpOpponent & { gate?: number }, cx: number) {
     const t = ARENA.tiers[o.tier];
+    const gate = o.gate !== undefined ? ARENA.gates[o.gate] : null;
     const x = cx - 140;
     const g = this.add.graphics();
     drawCard(g, x, 76, 280, 560, o.tier === 2 ? 'SSR' : o.tier === 1 ? 'SR' : 'R');
     const mid = x + 140;
-    textJP(this, mid, 92, o.uid ? `${t.label}・プレイヤー` : t.label, 20, TIER_COLOR[o.tier]).setOrigin(0.5, 0).setStroke('#1a0e06', 4).setName(o.uid ? `arena-player-${o.tier}` : '');
+    if (gate && o.gate !== undefined) {
+      g.lineStyle(4, COLORS.yellow, 0.95).strokeRoundedRect(x + 2, 78, 276, 556, 16);
+      sparkles(this, this.add.container(0, 0), x + 20, 84, 240, 60, 0xffe8a8, 4);
+    }
+    const head = gate && o.gate !== undefined ? `昇格戦：${ARENA.ranks[o.gate].name}へ` : o.uid ? `${t.label}・プレイヤー` : t.label;
+    textJP(this, mid, 92, head, 20, gate ? COLORS.yellow : TIER_COLOR[o.tier]).setOrigin(0.5, 0).setStroke('#1a0e06', 4).setName(gate ? 'arena-gate' : o.uid ? `arena-player-${o.tier}` : '');
     textJP(this, mid, 124, o.name, 24, COLORS.text).setOrigin(0.5, 0);
     const me = teamStrength(save).power;
-    textJP(this, mid, 160, `戦力 ${o.power}（自分 ${me}）`, 15, o.power > me ? COLORS.red : COLORS.dim).setOrigin(0.5, 0);
+    // 門番は戦力の代わりにひとこと（DECISIONS 464）
+    if (gate) textJP(this, mid, 160, `「${gate.line}」`, 14, COLORS.yellow).setOrigin(0.5, 0);
+    else textJP(this, mid, 160, `戦力 ${o.power}（自分 ${me}）`, 15, o.power > me ? COLORS.red : COLORS.dim).setOrigin(0.5, 0);
     o.heroes.forEach((h, k) => {
       const hy = 200 + k * 108;
       const hg = this.add.graphics();
@@ -300,9 +315,11 @@ export class ArenaScene extends Phaser.Scene {
       textJP(this, x + 112, hy + 38, d.role, 13, COLORS.dim);
       textJP(this, x + 112, hy + 62, `Lv${h.level}　${starLabel(h.stars)}`, 16, COLORS.yellow);
     });
-    textJP(this, mid, 520, `勝ち +${t.win}pt ／ 負け ${t.lose}pt`, 16, COLORS.text).setOrigin(0.5, 0);
+    const winGems = (ARENA.gems.base + rankIndex(arenaOf(save).points) * ARENA.gems.perRank) * (gate ? ARENA.gateGemsMult : 1);
+    if (gate) textJP(this, mid, 520, `戦力 ${o.power}・負けても減らない`, 15, COLORS.text).setOrigin(0.5, 0);
+    else textJP(this, mid, 520, `勝ち +${t.win}pt ／ 負け ${t.lose}pt`, 16, COLORS.text).setOrigin(0.5, 0);
     currencyIcon(this, mid - 56, 552, 'gems', 20);
-    textJP(this, mid - 42, 552, `勝利で +${ARENA.gems.base + rankIndex(arenaOf(save).points) * ARENA.gems.perRank}`, 15, 0x7fe8ff).setOrigin(0, 0.5);
+    textJP(this, mid - 42, 552, `勝利で +${winGems}`, 15, 0x7fe8ff).setOrigin(0, 0.5);
     new NeonButton(this, mid, 590, {
       w: 240,
       h: 62,
@@ -311,8 +328,8 @@ export class ArenaScene extends Phaser.Scene {
       accent: TIER_COLOR[o.tier],
       onPress: () => {
         const launch: SelectLaunch = {
-          title: `対戦：${o.name}`,
-          sub: `${t.label}・勝ち +${t.win}pt`,
+          title: gate ? `昇格戦：${o.name}` : `対戦：${o.name}`,
+          sub: gate && o.gate !== undefined ? `勝てば${ARENA.ranks[o.gate].name}に昇格` : `${t.label}・勝ち +${t.win}pt`,
           back: { scene: 'Arena' },
           config: {
             mode: 'vsAi',
@@ -321,12 +338,12 @@ export class ArenaScene extends Phaser.Scene {
             enemyCount: 3,
             stageId: 'random',
             enemies: o.heroes.map((h) => ({ tankId: h.tankId, level: h.level, stars: h.stars, gearMods: arenaHeroMods(h), ...(h.skills ? { skillLevels: h.skills } : {}) })),
-            arena: { tier: o.tier, name: o.name, ...(o.uid ? { uid: o.uid } : {}) },
+            arena: { tier: o.tier, name: o.name, ...(o.uid ? { uid: o.uid } : {}), ...(o.gate !== undefined ? { gate: o.gate } : {}) },
             rivals: undefined,
           },
         };
         this.scene.start('Select', { mode: 'vsAi', launch });
       },
-    }).setName(`arena-go-${o.tier}`);
+    }).setName(gate ? 'arena-go-gate' : `arena-go-${o.tier}`);
   }
 }

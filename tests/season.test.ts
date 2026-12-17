@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARENA, arenaOf, ensureSeason, rankIndex, recordArena, sanitizeArena, seasonDaysLeft, seasonKey, seasonName } from '../src/meta/arena';
+import { ARENA, arenaOf, ensureSeason, rankIndex, recordArena, recordGate, sanitizeArena, seasonDaysLeft, seasonKey, seasonName } from '../src/meta/arena';
 import { newSave, sanitizeSave } from '../src/meta/collection';
 
 describe('対戦のシーズン（DECISIONS 192）', () => {
@@ -31,11 +31,16 @@ describe('対戦のシーズン（DECISIONS 192）', () => {
     ensureSeason(s, '2026-12');
     const st = arenaOf(s);
     st.points = 240;
-    const a = recordArena(s, 2, true, '2026-12'); // 240+32=272 → ゴールド
+    expect(recordArena(s, 2, true, '2026-12').rankUp).toBe(false); // 249 で止まり、昇格戦の待ち（DECISIONS 464）
+    st.gate = 2;
+    st.points = 249;
+    st.rankClaim = 0;
+    const a = recordGate(s, true, '2026-12'); // 昇格戦に勝って → ゴールド
     expect(a.rankUp).toBe(true);
     expect(a.rankReward).toEqual({ gems: 150 + 240, stone: 10 }); // ダイヤは3倍（DECISIONS 419）
-    st.points = 240;
-    expect(recordArena(s, 2, true, '2026-12').rankReward).toBeNull();
+    st.points = 249;
+    st.gate = 2;
+    expect(recordGate(s, true, '2026-12').rankReward).toBeNull();
   });
   it('読み戻し：壊れた値は捨てる', () => {
     const a = sanitizeArena({ points: 10, season: 'xx', last: { season: '2026-11', rank: 99, reward: { gems: 'a', stone: 5 } } });
