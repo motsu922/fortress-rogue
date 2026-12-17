@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import type { BlessingId } from '../data/blessings';
+import type { RelicId } from '../data/relics';
 import type { Backdrop } from '../background/pixelBackground';
 import type { BattleMode, Difficulty, FieldPiece } from '../core/types';
 import type { PilotId, PilotMods } from '../data/pilots';
@@ -27,7 +28,7 @@ export interface BattleConfig {
   stageId: string; // 'random' 可
   seed?: number;
   /** 遠征の戦闘：どのマスか・出撃した仲間（パーティ内の番号）・開始HP・祝福 */
-  expedition?: { nodeId: number; members: number[]; startHp: number[]; blessings: BlessingId[]; depth?: number };
+  expedition?: { nodeId: number; members: number[]; startHp: number[]; blessings: BlessingId[]; depth?: number; /** 出撃する仲間ごとの秘宝（members と同じ順。DECISIONS 463） */ relics?: RelicId[][] };
   /** 敵に混じるライバルの冒険者（英雄）。敵チームの先頭から入る（遠征の強敵。DECISIONS 172） */
   rivals?: { tankId: TankId; level: number; stars: number }[];
   /** 敵をはっきり決める（ストーリー・対戦）。あれば formation の代わりにこの並びで敵チームを作る。英雄はレベル・星つき */

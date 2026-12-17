@@ -265,6 +265,10 @@ export interface TankDef {
   lullaby?: number;
   /** 火薬師（ボルカ。DECISIONS 462）：味方の火の海の中にいる敵への自分の攻撃 ×この値 */
   pyro?: number;
+  /** 秘宝「導きの指輪」：味方の弾がこの体を通ったとみなす幅に足す（px。DECISIONS 463） */
+  linkPadAdd?: number;
+  /** 秘宝「錬金の秘伝」：自分が起こす反応の上乗せ（溶解・感電の倍率に足す・引火は 1+この値 倍。DECISIONS 463） */
+  reactBoost?: number;
   /** 黄昏の祈り（エルド。DECISIONS 462）：祈りの鐘の攻撃アップが、HPが半分以下の仲間には ×この値 */
   lowHpBuff?: number;
   /** 開幕の使い魔：戦闘の始めに、このわざの使い魔を自分の前に置いた状態で始まる（DECISIONS 289） */

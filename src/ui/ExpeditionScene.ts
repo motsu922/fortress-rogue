@@ -4,8 +4,10 @@ import { CURRENCY_COLOR, currencyIcon } from './currency';
 import { audio } from '../audio/audio';
 import { BLESSINGS } from '../data/blessings';
 import type { BlessingId } from '../data/blessings';
+import { RELICS } from '../data/relics';
+import type { RelicId } from '../data/relics';
 import { TANKS } from '../data/tanks';
-import { aliveMembers, applyBattle, applyRest, applyTreasure, bankedGems, bankedGold, clearBonus, battleFor, buy, canBuy, canChoose, chooseBlessing, EVENTS, kindLabel, leaveShop, newRun, openEvent, openShop, reachable, resolveEvent, shopItemLabel } from '../meta/expedition';
+import { aliveMembers, applyBattle, applyRest, applyTreasure, bankedGems, bankedGold, clearBonus, battleFor, buy, canBuy, canChoose, canHoldRelic, chooseBlessing, chooseRelic, EVENTS, kindLabel, leaveShop, newRun, openEvent, openShop, reachable, resolveEvent, shopItemLabel } from '../meta/expedition';
 import type { MapNode, NodeKind, RunState } from '../meta/expedition';
 import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
@@ -27,10 +29,10 @@ export interface ExpeditionResult {
 const KIND_ICON: Record<NodeKind, string> = { battle: '戦', elite: '強', rest: '休', treasure: '宝', shop: '商', event: '？', boss: '主' };
 const KIND_TEXT: Record<NodeKind, string> = {
   battle: '魔物の群れと戦う。勝つと金貨と、祝福を1つ選べる。HPは次の戦闘へ持ち越す。',
-  elite: '強い魔物（4体）と戦う。手ごわいが、金貨が多くもらえる。',
+  elite: '強い魔物（4体）と戦う。手ごわいが、金貨が多く、秘宝を1つ選べる。',
   rest: '焚き火で休む。全員のHPが回復し、倒れた仲間も立ち上がる。',
-  treasure: '宝箱を開ける。金貨と、祝福を1つ選べる。',
-  shop: '旅の商人。遠征の金貨で回復薬・復活の薬・祝福を買える。',
+  treasure: '宝箱を開ける。金貨と、秘宝を1つ選べる。',
+  shop: '旅の商人。遠征の金貨で回復薬・復活の薬・祝福・秘宝を買える。',
   event: '何かが起きる。選んだ答えで、良いことも悪いことも起きる。',
   boss: '深度の主（大型ボス）との決戦。倒せば遠征は踏破。',
 };
@@ -104,7 +106,8 @@ export class ExpeditionScene extends Phaser.Scene {
       },
     }).setName('exp-retreat');
 
-    if (run.pending) this.showChoices(run.pending.choices);
+    if (run.relicPick) this.showRelicChoices(run.relicPick.choices, !!run.relicPick.bought);
+    else if (run.pending) this.showChoices(run.pending.choices);
     else if (run.shop) this.showShop();
     else if (run.event) this.showEvent();
     else if (run.over) this.showEnd();
@@ -126,6 +129,12 @@ export class ExpeditionScene extends Phaser.Scene {
       const bar = this.add.graphics();
       drawBar(bar, 126, y + 50, 160, 18, m.hp, m.hp > 0.5 ? COLORS.green : m.hp > 0.2 ? COLORS.yellow : COLORS.red);
       textJP(this, 286, y + 76, m.hp > 0 ? `HP ${Math.round(m.hp * 100)}%` : '戦闘不能', 18, m.hp > 0 ? COLORS.text : COLORS.red).setOrigin(1, 0);
+      // 秘宝（DECISIONS 463）
+      const rl = (m.relics ?? []).map((id) => RELICS[id].name);
+      if (rl.length) {
+        const t = textJP(this, 126, y + 98, `秘宝：${rl.join('・')}`, 14, 0xd8a0ff);
+        if (t.width > 166) t.setScale(166 / t.width);
+      }
       this.add.zone(162, y + 59, 276, 118).setInteractive({ useHandCursor: true }).setName(`member-${i}`).on('pointerdown', () => this.openMember(i));
     });
     // 祝福：数だけ出し、タップで一覧
@@ -145,7 +154,8 @@ export class ExpeditionScene extends Phaser.Scene {
     audio.select();
     const m = this.run.party[i];
     const def = TANKS[m.tankId];
-    this.modal = openModal(this, def.name, { w: 900, h: 480, onClose: () => (this.modal = null) });
+    const relics = m.relics ?? [];
+    this.modal = openModal(this, def.name, { w: 900, h: relics.length ? 480 + 40 + relics.length * 52 : 480, onClose: () => (this.modal = null) });
     const { c, x, y } = this.modal;
     const g = this.add.graphics();
     drawCard(g, x + 40, y + 70, 300, 360, def.rarity, { pedestal: { x: x + 190, y: y + 400, w: 180 } });
@@ -165,6 +175,12 @@ export class ExpeditionScene extends Phaser.Scene {
     c.add(textJP(this, rx + 10, y + 276, eff.length ? eff.join('・') : 'なし', 17, eff.length ? COLORS.green : COLORS.dim, { wordWrap: { width: 450, useAdvancedWrap: true } }));
     c.add(sectionTitle(this, rx, y + 340, `特性【${def.trait.name}】`, 460));
     c.add(textJP(this, rx + 10, y + 384, def.trait.text, 18, COLORS.text, { wordWrap: { width: 450, useAdvancedWrap: true } }));
+    if (relics.length) {
+      c.add(sectionTitle(this, x + 40, y + 470, '秘宝', 820));
+      relics.forEach((id, k) => {
+        c.add(textJP(this, x + 50, y + 512 + k * 52, `${RELICS[id].name}：${RELICS[id].text}`, 18, 0xd8a0ff, { wordWrap: { width: 800, useAdvancedWrap: true } }));
+      });
+    }
   }
 
   /** 戦闘に出す装備の補正：今の編成の装備（編成を外れていれば出発した時の物） */
@@ -336,7 +352,7 @@ export class ExpeditionScene extends Phaser.Scene {
       enemyCount: b.enemyCount,
       stageId: b.stageId,
       seed: b.seed,
-      expedition: { nodeId: n.id, members, startHp: members.map((i) => run.party[i].hp), blessings: run.blessings, depth: run.depth },
+      expedition: { nodeId: n.id, members, startHp: members.map((i) => run.party[i].hp), blessings: run.blessings, depth: run.depth, relics: members.map((i) => run.party[i].relics ?? []) },
       rivals: b.rivals,
     };
     this.scene.start('Battle', { config });
@@ -382,6 +398,99 @@ export class ExpeditionScene extends Phaser.Scene {
     );
   }
 
+  /** 秘宝：3つから1つ選ぶ → 持たせる仲間を選ぶ（商人で買った物は仲間を選ぶところから。DECISIONS 463） */
+  private showRelicChoices(choices: RelicId[], bought: boolean, picked: RelicId | null = null) {
+    const id = picked ?? (choices.length === 1 && bought ? choices[0] : null);
+    if (!id) {
+      const m = openModal(this, '秘宝を1つ選ぶ', { w: 1060, h: 560, closable: false });
+      const c = m.c;
+      c.add(textJP(this, 640, 128, '仲間の1人に持たせると、遠征の間その仲間の戦い方が変わる（1人2つまで）', 20, COLORS.dim).setOrigin(0.5));
+      choices.forEach((rid, i) => {
+        const r = RELICS[rid];
+        const x = 640 + (i - (choices.length - 1) / 2) * 300;
+        const g = this.add.graphics();
+        drawCard(g, x - 135, 200, 270, 300, 'SSR');
+        c.add(g);
+        const gem = this.add.graphics();
+        gem.fillStyle(0xb070ff, 1);
+        diamond(gem, x, 242, 18);
+        gem.fillStyle(0xffffff, 0.7);
+        diamond(gem, x - 4, 236, 6);
+        c.add(gem);
+        c.add(textJP(this, x, 280, r.name, 26, 0xd8a0ff).setOrigin(0.5, 0).setStroke('#1a0e06', 5));
+        c.add(textJP(this, x, 330, r.text, 19, COLORS.text, { wordWrap: { width: 240, useAdvancedWrap: true }, align: 'center', lineSpacing: 4 }).setOrigin(0.5, 0));
+        const z = this.add.zone(x, 350, 270, 300).setInteractive({ useHandCursor: true }).setName(`relic-${i}`);
+        z.on('pointerdown', () => {
+          audio.select();
+          m.root.destroy();
+          this.showRelicChoices(choices, bought, rid);
+        });
+        c.add(z);
+      });
+      c.add(
+        new NeonButton(this, 640, 560, {
+          w: 240,
+          h: 56,
+          label: '受け取らない',
+          size: 20,
+          accent: COLORS.dim,
+          onPress: () => {
+            this.run = chooseRelic(this.run, null);
+            this.scene.restart();
+          },
+        }).setName('relic-skip'),
+      );
+      return;
+    }
+    const r = RELICS[id];
+    const m = openModal(this, `${r.name}を誰に持たせる？`, { w: 1060, h: 560, closable: false });
+    const c = m.c;
+    c.add(textJP(this, 640, 128, r.text, 20, COLORS.text, { wordWrap: { width: 960, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5));
+    const run = this.run;
+    run.party.forEach((pm, i) => {
+      const def = TANKS[pm.tankId];
+      const x = 640 + (i - (run.party.length - 1) / 2) * 320;
+      const ok = canHoldRelic(run, i, id);
+      const held = (pm.relics ?? []).map((h) => RELICS[h].name);
+      const full = held.length >= 2;
+      const g = this.add.graphics();
+      drawCard(g, x - 145, 170, 290, 200, ok ? def.rarity : 'plain', { dim: !ok, pedestal: { x, y: 350, w: 100 } });
+      c.add(g);
+      const img = unitImage(this, x, 350, pm.tankId, 0, 3 * PORTRAIT_SCALE);
+      if (!ok || pm.hp <= 0) img.setTint(0x605870);
+      c.add(img);
+      const btn = new NeonButton(this, x, 440, {
+        w: 290,
+        h: 100,
+        label: ok ? `${def.name}に持たせる` : def.name,
+        sub: ok ? (held.length ? `持っている：${held.join('・')}` : '秘宝なし') : full ? 'もう2つ持っている' : 'この仲間には効かない',
+        size: 21,
+        accent: ok ? 0xb070ff : COLORS.dim,
+        onPress: () => {
+          audio.select();
+          this.run = chooseRelic(this.run, id, i);
+          this.scene.restart();
+        },
+      }).setName(`relic-holder-${i}`);
+      btn.setEnabled(ok);
+      c.add(btn);
+    });
+    if (!bought || choices.length > 1)
+      c.add(
+        new NeonButton(this, 640, 560, {
+          w: 240,
+          h: 56,
+          label: bought ? '戻る' : '選び直す',
+          size: 20,
+          accent: COLORS.dim,
+          onPress: () => {
+            m.root.destroy();
+            this.showRelicChoices(choices, bought);
+          },
+        }).setName('relic-back'),
+      );
+  }
+
   private overlay(title: string, sub: string) {
     const { c, y } = openModal(this, title, { w: 1000, h: 600, closable: false });
     c.add(textJP(this, 640, y + 60, sub, 21, COLORS.text, { wordWrap: { width: 900, useAdvancedWrap: true }, align: 'center', lineSpacing: 4 }).setOrigin(0.5, 0));
@@ -402,7 +511,7 @@ export class ExpeditionScene extends Phaser.Scene {
         label: it.sold ? `${name}（売り切れ）` : `${name}  ${it.price}金`,
         sub: text,
         size: 21,
-        accent: it.kind === 'blessing' ? COLORS.yellow : COLORS.green,
+        accent: it.kind === 'relic' ? 0xb070ff : it.kind === 'blessing' ? COLORS.yellow : COLORS.green,
         onPress: () => {
           audio.select();
           this.run = buy(this.run, i);

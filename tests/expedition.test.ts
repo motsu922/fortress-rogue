@@ -127,7 +127,7 @@ describe('商人', () => {
     const shopId = run.nodes.find((n) => n.kind === 'shop')!.id;
     run = { ...before(run, shopId), gold: 300, party: [{ ...run.party[0], hp: 0.4 }, { ...run.party[1], hp: 0 }, run.party[2]] };
     run = openShop(run, shopId);
-    expect(run.shop!.items.map((i) => i.kind)).toEqual(['potion', 'revive', 'blessing', 'blessing', 'blessing']);
+    expect(run.shop!.items.map((i) => i.kind)).toEqual(['potion', 'revive', 'blessing', 'blessing', 'blessing', 'relic']);
     expect(reachable(run)).toEqual([]);
     run = buy(run, 0); // 回復薬
     expect(run.party[0].hp).toBeCloseTo(0.65);
@@ -196,7 +196,7 @@ describe('祝福はパーティに効くものだけ', () => {
     const melee = ['guardian', 'vulcan', 'medic'].map((t) => ({ tankId: t as 'storm', pilotId: null }));
     for (let seed = 1; seed <= 60; seed++) {
       const r = newRun(seed, melee);
-      expect(applyTreasure(r, reachable(r)[0]).pending!.choices).not.toContain('stamina');
+      expect(applyBattle(r, reachable(r)[0], true, []).pending!.choices).not.toContain('stamina');
     }
   });
 });

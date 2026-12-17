@@ -230,6 +230,7 @@ export class BattleScene extends Phaser.Scene {
       skillLevels: hero(m)?.skills ?? {},
       stars: hero(m)?.stars,
       blessings: cfg.expedition?.blessings,
+      relics: cfg.expedition?.relics?.[i],
       ...(cfg.arena ? pvpSetup(m.tankId) : {}),
     }));
     if (cfg.mode === 'practice') {

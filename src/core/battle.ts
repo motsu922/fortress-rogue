@@ -6,6 +6,7 @@ import { advanceProjectiles, simulateShot, spawnShot } from '../combat/shot';
 import { inSlash, slashBox, startLeap } from '../combat/melee';
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, rangeBonusFor, RANGE_BONUS, JUMP_COST_PX, JUMP_VX, JUMP_VY, POWER_MAX, POWER_MIN, WIND_MAX, WIND_MAX_CHANGE } from '../data/balance';
 import { applyBlessings } from '../data/blessings';
+import { applyRelics } from '../data/relics';
 import { DEFAULT_DELAYS } from '../data/delays';
 import type { DelayTable } from '../data/delays';
 import { DEFAULT_HIT } from '../data/hit';
@@ -212,7 +213,7 @@ export function jumpScale(power?: number): number {
 }
 
 export function hitboxOf(t: TankState, def: TankDef = TANKS[t.defId]): HitboxView {
-  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team, shotPad: def.shotHitPad, homing: def.homing, preyId: def.preyHunt && t.preyId !== undefined ? t.preyId : undefined, pierceBonus: def.pierceBonus, pierceMaxAdd: def.pierceMaxAdd, assist: t.controller === 'human', link: tankLink(t, def), linkPad: def.monster ? MONSTER_LINK_SCALE[t.mobLink && t.mobLink !== 'none' ? t.mobLink : t.difficulty ?? 'hard'].pad : 0 };
+  return { id: t.id, x: t.x, y: t.y, w: def.hitbox.w, h: def.hitbox.h, alive: t.alive, team: t.team, shotPad: def.shotHitPad, homing: def.homing, preyId: def.preyHunt && t.preyId !== undefined ? t.preyId : undefined, pierceBonus: def.pierceBonus, pierceMaxAdd: def.pierceMaxAdd, assist: t.controller === 'human', link: tankLink(t, def), linkPad: (def.monster ? MONSTER_LINK_SCALE[t.mobLink && t.mobLink !== 'none' ? t.mobLink : t.difficulty ?? 'hard'].pad : 0) + (def.linkPadAdd ?? 0) };
 }
 /** そのユニットの連鎖（魔物は戦闘の難しさで強さが変わる） */
 export function tankLink(t: TankState, def: TankDef = TANKS[t.defId]) {
@@ -376,7 +377,7 @@ export class Battle {
       const fired = u.firepowerMult && u.firepowerMult !== 1 ? { ...base, firepower: base.firepower * u.firepowerMult } : base;
       // 対戦の釣り合いの表（DECISIONS 352）：最大HPの倍率
       const powered = u.hpMult && u.hpMult !== 1 ? { ...fired, maxHp: Math.round(fired.maxHp * u.hpMult) } : fired;
-      const blessed = applyBlessings(powered, u.blessings);
+      const blessed = applyRelics(applyBlessings(powered, u.blessings), u.relics);
       const def = applyLevel(blessed, u.level);
       this.skillLv.push(u.skillLevels ?? {});
       this.starMult.push(redStarSkillMult(u.stars ?? 0));
@@ -2466,7 +2467,7 @@ export class Battle {
       // 感電（状態の反応）：印・脆弱の付いた敵への連鎖は ×1.5
       const shock = REACTIONS.on && (ct.mark || (ct.vuln ?? 0) > 0) && ct.team !== owner.team;
       if (shock) this.emitReact(ct, owner, REACT.shock);
-      hits.push({ t: ct, damage: Math.round(this.chainDamage(owner, ct, wh) * this.skillPower(owner, p.weaponId) * (shock ? REACTIONS.shock : 1)), hitType: 'chain' });
+      hits.push({ t: ct, damage: Math.round(this.chainDamage(owner, ct, wh) * this.skillPower(owner, p.weaponId) * (shock ? REACTIONS.shock + (this.defOf(owner).reactBoost ?? 0) : 1)), hitType: 'chain' });
       cx0 = ct.x;
       cy0 = ct.y - 8;
     }
@@ -3600,14 +3601,14 @@ export class Battle {
   private fireReact(owner: TankState, t: TankState, base = 0, melt = true): number {
     let add = 0;
     if (t.poison && !t.poison.burn && t.poison.turns > 0) {
-      add += Math.round(t.poison.damage * t.poison.turns * REACTIONS.ignite * Math.min(1, this.defOf(t).armor));
+      add += Math.round(t.poison.damage * t.poison.turns * REACTIONS.ignite * (1 + (this.defOf(owner).reactBoost ?? 0)) * Math.min(1, this.defOf(t).armor));
       t.poison = undefined;
       this.emitReact(t, owner, REACT.ignite);
     }
     if (melt && t.frozen) {
       t.frozen = undefined;
       this.emitReact(t, owner, REACT.melt);
-      add += Math.round(base * (REACTIONS.melt - 1));
+      add += Math.round(base * (REACTIONS.melt + (this.defOf(owner).reactBoost ?? 0) - 1));
     }
     return add;
   }

@@ -1,6 +1,7 @@
 import type { AwakenKind, LinkKind } from '../data/links';
 import type { HitType } from '../combat/damage';
 import type { BlessingId } from '../data/blessings';
+import type { RelicId } from '../data/relics';
 import type { DelayTable } from '../data/delays';
 import type { HitTable } from '../data/hit';
 import type { PilotId, PilotMods } from '../data/pilots';
@@ -32,6 +33,8 @@ export interface UnitSetup {
   startHp?: number;
   /** 遠征：祝福（全員に効く強化） */
   blessings?: BlessingId[];
+  /** 遠征：この仲間が持つ秘宝（DECISIONS 463） */
+  relics?: RelicId[];
   /** 英雄レベル（最大HP +1%/Lv）とスキルレベル（わざごと 1〜5） */
   level?: number;
   skillLevels?: Partial<Record<WeaponId, number>>;

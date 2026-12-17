@@ -11,6 +11,8 @@ import { HERO_LIST, TANKS } from '../data/tanks';
 import type { Rarity } from '../data/tanks';
 import { initialStars } from './collection';
 import type { BlessingId } from '../data/blessings';
+import { RELIC, RELICS, RELIC_LIST, isRelicId, relicFits } from '../data/relics';
+import type { RelicId } from '../data/relics';
 import { EASY_STAGES, NORMAL_STAGES } from '../data/stages';
 import type { PilotId, PilotMods } from '../data/pilots';
 import type { TankId } from '../data/tanks';
@@ -35,6 +37,8 @@ export interface RunMember {
   gearMods?: PilotMods;
   /** 残りHP（最大HPに対する割合 0〜1。0は戦闘不能） */
   hp: number;
+  /** 持っている秘宝（DECISIONS 463） */
+  relics?: RelicId[];
 }
 
 export interface RunState {
@@ -50,6 +54,8 @@ export interface RunState {
   blessings: BlessingId[];
   /** 選択待ちの報酬（祝福の3択） */
   pending: { choices: BlessingId[] } | null;
+  /** 選択待ちの秘宝（3択、または商人で買って持たせる仲間を選ぶところ。DECISIONS 463） */
+  relicPick?: { choices: RelicId[]; bought?: boolean } | null;
   /** 直前の出来事の知らせ */
   log: string;
   /** 開いている商人（無ければ null） */
@@ -172,7 +178,7 @@ export function newRun(seed: number, team: { tankId: TankId; pilotId: PilotId | 
 
 /** いま進めるマス */
 export function reachable(run: RunState): number[] {
-  if (run.over || run.pending || run.shop || run.event) return [];
+  if (run.over || run.pending || run.relicPick || run.shop || run.event) return [];
   if (run.current === null) return run.nodes.filter((n) => n.floor === 0).map((n) => n.id);
   return run.nodes[run.current].next;
 }
@@ -225,6 +231,10 @@ export function applyBattle(run: RunState, nodeId: number, win: boolean, hp: { m
   const gold = (n.kind === 'boss' ? g.boss : n.kind === 'elite' ? g.elite : g.battle) + n.floor * g.perFloor;
   r = { ...r, gold: r.gold + Math.round(gold * (1 + (r.depth - 1) * 0.25)) };
   if (n.kind === 'boss') return { ...r, over: 'victory', log: `ボスを倒した！ 金貨 +${gold}` };
+  if (n.kind === 'elite') {
+    const relics = relicChoicesFor(r, nodeId);
+    if (relics.length) return { ...r, relicPick: { choices: relics }, log: `強敵に勝った！ 金貨 +${gold}。秘宝を1つ選ぼう。` };
+  }
   return { ...r, pending: { choices: choicesFor(r, nodeId) }, log: `勝利！ 金貨 +${gold}。祝福を1つ選ぼう。` };
 }
 
@@ -236,10 +246,12 @@ export function applyRest(run: RunState, nodeId: number): RunState {
   return { ...r, party, log: `焚き火で休んだ。全員のHPが回復し、倒れた仲間も立ち上がった。` };
 }
 
-/** 宝箱：金貨と祝福の3択 */
+/** 宝箱：金貨と秘宝の3択（秘宝が出せないときは祝福の3択） */
 export function applyTreasure(run: RunState, nodeId: number): RunState {
   const r = enter(run, nodeId);
   const gold = EXPEDITION.gold.treasure + r.nodes[nodeId].floor * EXPEDITION.gold.perFloor;
+  const relics = relicChoicesFor(r, nodeId);
+  if (relics.length) return { ...r, gold: r.gold + gold, relicPick: { choices: relics }, log: `宝箱を開けた！ 金貨 +${gold}。秘宝を1つ選ぼう。` };
   return { ...r, gold: r.gold + gold, pending: { choices: choicesFor(r, nodeId) }, log: `宝箱を開けた！ 金貨 +${gold}。祝福を1つ選ぼう。` };
 }
 
@@ -247,6 +259,41 @@ export function chooseBlessing(run: RunState, id: BlessingId | null): RunState {
   if (!run.pending) return run;
   if (id && !run.pending.choices.includes(id)) throw new Error('not a choice');
   return { ...run, pending: null, blessings: id ? [...run.blessings, id] : run.blessings };
+}
+
+// ---------- 秘宝（DECISIONS 463） ----------
+/** この仲間に、この秘宝を今持たせられるか（持てる数・同じ物・もうある仕組み） */
+export function canHoldRelic(run: RunState, member: number, id: RelicId): boolean {
+  const m = run.party[member];
+  const def = m && TANKS[m.tankId];
+  if (!def) return false;
+  const held = m.relics ?? [];
+  return held.length < RELIC.perMember && relicFits(def, id, held);
+}
+/** 誰かが持てる秘宝（遠征でまだ誰も持っていない物） */
+function relicPool(run: RunState): RelicId[] {
+  const owned = new Set(run.party.flatMap((m) => m.relics ?? []));
+  return RELIC_LIST.map((x) => x.id).filter((id) => !owned.has(id) && run.party.some((_, i) => canHoldRelic(run, i, id)));
+}
+function relicChoicesFor(run: RunState, nodeId: number): RelicId[] {
+  const rng = new Rng((run.seed ^ (nodeId * 15485863) ^ 0x7e1c) >>> 0);
+  const pool = relicPool(run);
+  const out: RelicId[] = [];
+  while (out.length < 3 && pool.length) out.push(pool.splice(rng.int(0, pool.length - 1), 1)[0]);
+  return out;
+}
+/** 秘宝を選んで仲間に持たせる（id が null なら受け取らない。商人で買った物は受け取らないを選べない） */
+export function chooseRelic(run: RunState, id: RelicId | null, member = -1): RunState {
+  const pick = run.relicPick;
+  if (!pick) return run;
+  if (id === null) {
+    if (pick.bought) return run;
+    return { ...run, relicPick: null };
+  }
+  if (!pick.choices.includes(id)) throw new Error('not a choice');
+  if (!canHoldRelic(run, member, id)) throw new Error('cannot hold');
+  const party = run.party.map((m, i) => (i === member ? { ...m, relics: [...(m.relics ?? []), id] } : m));
+  return { ...run, party, relicPick: null, log: `${TANKS[run.party[member].tankId].name}に${RELICS[id].name}を持たせた。` };
 }
 
 /** 踏破の報酬（ダイヤ。深度で増える。遠征1周でおよそ10連1回ぶん。DECISIONS 171・175） */
@@ -266,11 +313,12 @@ export function bankedGems(run: RunState): number {
 }
 
 // ---------- 商人 ----------
-export type ShopItemKind = 'potion' | 'revive' | 'blessing';
+export type ShopItemKind = 'potion' | 'revive' | 'blessing' | 'relic';
 export interface ShopItem {
   kind: ShopItemKind;
   price: number;
   blessing?: BlessingId;
+  relic?: RelicId;
   sold: boolean;
 }
 export const SHOP = { potion: { price: 40, heal: 0.25 }, revive: { price: 60, hp: 0.5 }, blessing: 85 };
@@ -278,6 +326,7 @@ export const SHOP = { potion: { price: 40, heal: 0.25 }, revive: { price: 60, hp
 export function shopItemLabel(it: ShopItem): { name: string; text: string } {
   if (it.kind === 'potion') return { name: '回復薬', text: `全員のHP +${SHOP.potion.heal * 100}%` };
   if (it.kind === 'revive') return { name: '蘇生の羽根', text: `倒れた仲間を1人、HP${SHOP.revive.hp * 100}%で復活` };
+  if (it.kind === 'relic') return { name: `秘宝：${RELICS[it.relic!].name}`, text: RELICS[it.relic!].text };
   return { name: BLESSINGS[it.blessing!].name, text: BLESSINGS[it.blessing!].text };
 }
 
@@ -293,6 +342,9 @@ export function openShop(run: RunState, nodeId: number): RunState {
     { kind: 'revive', price: SHOP.revive.price, sold: false },
     ...bl.map((b) => ({ kind: 'blessing' as const, blessing: b, price: SHOP.blessing + rng.int(-10, 10), sold: false })),
   ];
+  // 秘宝を1つ（誰も持てなければ出さない）
+  const rp = relicPool(run);
+  if (rp.length) items.push({ kind: 'relic', relic: rp[rng.int(0, rp.length - 1)], price: RELIC.shopPrice + rng.int(-10, 10), sold: false });
   return { ...r, shop: { nodeId, items }, log: '旅の商人に出会った。金貨で品を買える。' };
 }
 
@@ -302,6 +354,7 @@ export function canBuy(run: RunState, i: number): boolean {
   if (!it || it.sold || run.gold < it.price) return false;
   if (it.kind === 'revive') return run.party.some((m) => m.hp <= 0);
   if (it.kind === 'potion') return run.party.some((m) => m.hp > 0 && m.hp < 1);
+  if (it.kind === 'relic') return run.party.some((_, k) => canHoldRelic(run, k, it.relic!));
   return true;
 }
 
@@ -314,9 +367,11 @@ export function buy(run: RunState, i: number): RunState {
   else if (it.kind === 'revive') {
     const k = party.findIndex((m) => m.hp <= 0);
     party[k].hp = SHOP.revive.hp;
-  } else blessings = [...blessings, it.blessing!];
+  } else if (it.kind === 'blessing') blessings = [...blessings, it.blessing!];
   const items = run.shop!.items.map((x, j) => (j === i ? { ...x, sold: true } : x));
-  return { ...run, party, blessings, gold: run.gold - it.price, shop: { ...run.shop!, items }, log: `${shopItemLabel(it).name}を買った。` };
+  // 秘宝：買ったら持たせる仲間を選ぶ（商人の画面の上に出す）
+  const relicPick = it.kind === 'relic' ? { choices: [it.relic!], bought: true } : run.relicPick ?? null;
+  return { ...run, party, blessings, relicPick, gold: run.gold - it.price, shop: { ...run.shop!, items }, log: `${shopItemLabel(it).name}を買った。` };
 }
 
 export function leaveShop(run: RunState): RunState {
@@ -458,6 +513,8 @@ export function sanitizeRun(raw: unknown): RunState | null {
     blessings: Array.isArray(r.blessings) ? r.blessings : [],
     gold: typeof r.gold === 'number' ? r.gold : 0,
     pending: r.pending && Array.isArray(r.pending.choices) ? r.pending : null,
+    relicPick: r.relicPick && Array.isArray(r.relicPick.choices) && r.relicPick.choices.every(isRelicId) && r.relicPick.choices.length ? r.relicPick : null,
+    party: r.party.map((m) => ({ ...m, relics: Array.isArray(m.relics) ? m.relics.filter(isRelicId) : [] })),
     current: typeof r.current === 'number' ? r.current : null,
     log: typeof r.log === 'string' ? r.log : '',
     over: r.over === 'victory' || r.over === 'defeat' ? r.over : null,
