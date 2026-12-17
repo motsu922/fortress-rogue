@@ -20,6 +20,7 @@ import { menuBg } from './menuBg';
 import { services } from './services';
 import { COLORS, NeonButton, drawCard, fadeIn, headerBar, openModal, sectionTitle, sparkles, textJP, textPX } from './widgets';
 import { rewardRow } from './rewardRow';
+import { rankEmblem } from './rankEmblem';
 
 const TIER_COLOR = [COLORS.green, COLORS.cyan, COLORS.red];
 
@@ -209,7 +210,8 @@ export class ArenaScene extends Phaser.Scene {
     const m = openModal(this, `${seasonName(last.season)} 終了`, { w: 760, h: 420 });
     const cx = m.x + m.w / 2;
     m.c.add(textJP(this, cx, m.y + 110, '最高ランク', 20, COLORS.dim).setOrigin(0.5));
-    m.c.add(textJP(this, cx, m.y + 156, r.name, 40, r.color).setOrigin(0.5).setStroke('#1a0e06', 6).setName('season-rank'));
+    m.c.add(rankEmblem(this, cx - 150, m.y + 156, last.rank, 96));
+    m.c.add(textJP(this, cx + 20, m.y + 156, r.name, 40, r.color).setOrigin(0.5).setStroke('#1a0e06', 6).setName('season-rank'));
     m.c.add(textJP(this, cx, m.y + 214, 'シーズンの報酬を受け取りました', 20, COLORS.text).setOrigin(0.5));
     const row = this.add.container(0, 0);
     const w = rewardRow(this, last.reward, 0, 0, 32, row, 20);
@@ -234,8 +236,9 @@ export class ArenaScene extends Phaser.Scene {
       g.fillStyle(k === best ? 0x3a2a10 : 0x140a1c, 0.85).fillRoundedRect(x0 - 12, y - 26, m.w - 56, 56, 10);
       if (k === best) g.lineStyle(2, COLORS.yellow, 0.9).strokeRoundedRect(x0 - 12, y - 26, m.w - 56, 56, 10);
       m.c.add(g);
-      m.c.add(textJP(this, x0, y, r.name, 22, r.color).setOrigin(0, 0.5).setStroke('#1a0e06', 4));
-      if (k === best) m.c.add(textJP(this, x0 + 120, y, 'いま', 14, COLORS.yellow).setOrigin(0, 0.5));
+      m.c.add(rankEmblem(this, x0 + 16, y, k, 48));
+      m.c.add(textJP(this, x0 + 46, k === best ? y - 8 : y, r.name, 20, r.color).setOrigin(0, 0.5).setStroke('#1a0e06', 4));
+      if (k === best) m.c.add(textJP(this, x0 + 46, y + 15, 'いま', 13, COLORS.yellow).setOrigin(0, 0.5));
       const up = ARENA.rankUpRewards[k];
       if (Object.keys(up).length) {
         const c = this.add.container(0, 0);
@@ -257,13 +260,9 @@ export class ArenaScene extends Phaser.Scene {
     const g = this.add.graphics();
     drawCard(g, 24, 76, 300, 560, rankIndex(st.points) >= 3 ? 'SSR' : 'SR');
     textJP(this, 174, 100, 'いまのランク', 18, COLORS.dim).setOrigin(0.5, 0);
-    // ランクの紋章（盾の形）
-    const em = this.add.graphics();
-    em.fillStyle(0x1a0e06, 0.9).fillRoundedRect(114, 136, 120, 132, 18);
-    em.fillStyle(r.color, 1).fillRoundedRect(122, 144, 104, 116, 14);
-    em.fillStyle(0xffffff, 0.35).fillRoundedRect(130, 150, 88, 30, 10);
-    textPX(this, 174, 202, `${rankIndex(st.points) + 1}`, 44, 0x1a0e06).setOrigin(0.5);
-    if (rankIndex(st.points) >= 4) sparkles(this, this.add.container(0, 0), 110, 130, 130, 140, 0xffffff, 3);
+    // ランクの紋章（DECISIONS 466）
+    rankEmblem(this, 174, 202, rankIndex(st.points), 150).setName('arena-emblem');
+    if (rankIndex(st.points) >= 4) sparkles(this, this.add.container(0, 0), 104, 128, 140, 148, 0xffffff, 3);
     textJP(this, 174, 280, r.name, 30, r.color).setOrigin(0.5, 0).setStroke('#1a0e06', 6).setName('arena-rank');
     textPX(this, 174, 326, `${st.points} pt`, 26, COLORS.text).setOrigin(0.5, 0).setName('arena-points');
     const nx = nextRank(st.points);
@@ -298,7 +297,11 @@ export class ArenaScene extends Phaser.Scene {
       sparkles(this, this.add.container(0, 0), x + 20, 84, 240, 60, 0xffe8a8, 4);
     }
     const head = gate && o.gate !== undefined ? `昇格戦：${ARENA.ranks[o.gate].name}へ` : o.uid ? `${t.label}・プレイヤー` : t.label;
-    textJP(this, mid, 92, head, 20, gate ? COLORS.yellow : TIER_COLOR[o.tier]).setOrigin(0.5, 0).setStroke('#1a0e06', 4).setName(gate ? 'arena-gate' : o.uid ? `arena-player-${o.tier}` : '');
+    // 昇格戦は左に上がる先のランクの紋章（DECISIONS 466）
+    if (gate && o.gate !== undefined) rankEmblem(this, x + 34, 104, o.gate, 44);
+    const headText = gate ? textJP(this, x + 60, 94, head, 18, COLORS.yellow).setOrigin(0, 0) : textJP(this, mid, 92, head, 20, TIER_COLOR[o.tier]).setOrigin(0.5, 0);
+    if (gate && headText.width > 206) headText.setScale(206 / headText.width);
+    headText.setStroke('#1a0e06', 4).setName(gate ? 'arena-gate' : o.uid ? `arena-player-${o.tier}` : '');
     textJP(this, mid, 124, o.name, 24, COLORS.text).setOrigin(0.5, 0);
     const me = teamStrength(save).power;
     // 門番は戦力の代わりにひとこと（DECISIONS 464）

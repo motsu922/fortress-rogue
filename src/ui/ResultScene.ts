@@ -8,7 +8,8 @@ import type { Battle } from '../core/battle';
 import { battleGems, battleReward } from '../meta/rewards';
 import { judgeStars, recordStory } from '../meta/story';
 import { noteDaily } from '../meta/daily';
-import { ARENA, gateReady, rankOf, recordArena, recordGate } from '../meta/arena';
+import { ARENA, gateReady, rankIndex, rankOf, recordArena, recordGate } from '../meta/arena';
+import { rankEmblem } from './rankEmblem';
 import { playerName } from '../meta/pvp';
 import { pvpBackend } from '../net/pvpBackend';
 import { rewardText } from './rewardRow';
@@ -132,6 +133,8 @@ export class ResultScene extends Phaser.Scene {
       const gateTo = config.arena?.gate;
       if (gateTo !== undefined) subLine.setText(arenaRec.rankUp ? `昇格戦に勝利！　${rk.name}に昇格` : `昇格戦は負け　ポイントは減りません。${ARENA.ranks[gateTo]?.name ?? ''}へ、また挑めます`).setColor(arenaRec.rankUp ? '#ffd84d' : '#ffffff').setName('arena-delta');
       else subLine.setText(`${arenaRec.delta >= 0 ? '+' : ''}${arenaRec.delta}pt　${rk.name} ${arenaRec.points}pt${arenaRec.rankUp ? '　ランクアップ！' : gateReady(save) !== null ? '　昇格戦に挑めます！' : ''}`).setColor(arenaRec.rankUp ? '#ffd84d' : '#ffffff').setName('arena-delta');
+      // 上がったランクの紋章（DECISIONS 466）
+      if (arenaRec.rankUp) rankEmblem(this, 640 - subLine.width / 2 - 44, 140, rankIndex(arenaRec.points), 64).setName('arena-rankup-emblem');
       if (arenaRec.rankReward) textJP(this, 1170, 46, `${rk.name}到達の報酬\n${rewardText(arenaRec.rankReward)}`, 16, COLORS.yellow).setOrigin(1, 0).setAlign('right').setStroke('#1a0e06', 4).setName('arena-rank-reward');
     }
     if (eventRec && config.event) {
