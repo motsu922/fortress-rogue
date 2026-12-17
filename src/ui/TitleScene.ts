@@ -9,9 +9,12 @@ import { walletBar } from './currency';
 import { STORY_STAGES, storyStage } from '../data/story';
 import { nextStoryStage, storyStars } from '../meta/story';
 import { arenaOf, rankOf } from '../meta/arena';
-import { eventDaysLeft, eventLeft, eventOf } from '../meta/events';
+import { eventLeft, eventOf } from '../meta/events';
 import { codexReadyCount } from '../meta/codex';
 import { menuDock, menuIconKey, uiIconKey } from './menuDock';
+import { dailyEventLeft } from '../meta/dailyEvents';
+import { eventPoster } from './eventPoster';
+import { todayDailyPoster } from './EventHubScene';
 
 /** ストーリーのボタンの小見出し：次のステージ（全部クリアなら★の数） */
 function storySub(): string {
@@ -84,7 +87,7 @@ export class TitleScene extends Phaser.Scene {
       ['ストーリー', storySub(), () => this.scene.start('Story'), uiIconKey('castle')],
       ['遠征', save.run ? `続きから（深度 ${save.run.depth}）` : '道を選んで進み、ボスを目指す', () => this.scene.start('Expedition'), menuIconKey('expedition')],
       ['対戦', `ランク戦（${rankOf(arenaOf(save).points).name}）・自由戦闘`, () => this.scene.start('Arena'), menuIconKey('battle')],
-      ['イベント', `今週：${eventOf().name}（あと${eventDaysLeft()}日）`, () => this.scene.start('Event'), menuIconKey('event')],
+      ['イベント', `今日：${todayDailyPoster().title}・今週：${eventOf().name}`, () => this.scene.start('EventHub'), menuIconKey('event')],
       ['図鑑', '集めた英雄・装備・倒した魔物', () => this.scene.start('Collection'), menuIconKey('story')],
       ['編成', '英雄の強化・装備・3人の並び', () => this.scene.start('Select', { mode: 'vsAi', edit: true }), menuIconKey('party')],
     ];
@@ -123,7 +126,21 @@ export class TitleScene extends Phaser.Scene {
       this.tweens.add({ targets: b, y: y - 5, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     };
     if (save.battlesWon === 0 && !save.run) badge(0, 'はじめはここから！');
-    if (save.battlesWon > 0 && eventLeft(save) > 0) badge(3, `今週 あと${eventLeft(save)}段`);
+    if (save.battlesWon > 0 && dailyEventLeft(save) > 0) badge(3, `今日 あと${dailyEventLeft(save)}回`);
+    else if (save.battlesWon > 0 && eventLeft(save) > 0) badge(3, `今週 あと${eventLeft(save)}段`);
+    // 今日の収集イベントのポスター（ロゴの下）。タップで入場（DECISIONS 470）
+    const today = todayDailyPoster();
+    const dleft = dailyEventLeft(save);
+    eventPoster(this, LOGO.x, 568, 500, 180, {
+      poster: today.poster,
+      title: today.title,
+      tag: '今日の収集イベント',
+      color: today.color,
+      badge: dleft > 0 ? `あと${dleft}回` : undefined,
+      onPress: () => this.scene.start('DailyEvent', today.kind ? { kind: today.kind } : {}),
+    })
+      .setDepth(15)
+      .setName('title-daily-poster');
     if (codexReadyCount(save) > 0) badge(4, `報酬 ×${codexReadyCount(save)}`);
     menuDock(this, { backing: true });
     textJP(this, 1270, 712, 'Phase 1 試作版 v0.3', 13, COLORS.dim).setOrigin(1, 1);

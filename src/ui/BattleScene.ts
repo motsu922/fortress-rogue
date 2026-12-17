@@ -21,6 +21,7 @@ import { ENEMY_DAMAGE } from '../data/difficulty';
 import { initialStars, isAutoUnit, setAutoUnit, unitById } from '../meta/collection';
 import { tutState } from '../meta/tutorial';
 import { persist, save } from '../meta/store';
+import { spendDailyEvent } from '../meta/dailyEvents';
 import { DROP_COLOR, LEGEND_COLOR, dropLevel, legendChance, rollDrop } from '../meta/drops';
 import type { GearDrop } from '../meta/drops';
 import { PILOTS } from '../data/pilots';
@@ -200,6 +201,11 @@ export class BattleScene extends Phaser.Scene {
     const cfg = this.config;
     const seed = cfg.seed ?? (Math.floor(Math.random() * 1e9) >>> 0);
     cfg.seed = seed;
+    // 日替わりの収集イベント：入場で回数を1つ使う（使い切っていたら報酬なしの戦闘。DECISIONS 470）
+    if (cfg.dailyEvent && cfg.mode === 'vsAi' && !AUTO_PLAYER) {
+      cfg.dailyEvent = { ...cfg.dailyEvent, paid: spendDailyEvent(save) };
+      persist();
+    }
     const stageId = cfg.formation === 'boss' && cfg.mode !== 'practice' ? BOSS_STAGE.id : cfg.stageId === 'random' ? STAGES[seed % STAGES.length].id : cfg.stageId;
     // 敵の構成（モンスター）：攻撃役を主力に、3体目は支援（壁・回復・鼓舞）、4体目はグリフィンか攻撃役
     const roll = (i: number, n: number) => ((seed >>> (i % 10)) + i * 7) % n;
@@ -1339,9 +1345,10 @@ export class BattleScene extends Phaser.Scene {
     // 宝箱（ミミック）：必ず落とし、SR 以上（ボスと同じ割合。レベルと伝説の装備はふつうの敵と同じ。DECISIONS 349）
     const treasure = this.battle.isTreasure(t);
     const c = this.config;
-    const ctx = { difficulty: c.difficulty, story: c.story, expeditionDepth: c.expedition?.depth, event: c.event };
+    // 日替わりの収集イベントは週替わりイベントの段と同じ装備レベル。上級のミミックは伝説の装備も落とす（DECISIONS 470）
+    const ctx = { difficulty: c.difficulty, story: c.story, expeditionDepth: c.expedition?.depth, event: c.event ?? (c.dailyEvent ? { tier: c.dailyEvent.tier } : undefined) };
     const lv = dropLevel(ctx, boss);
-    const d = rollDrop(c.seed ?? 0, t.id, c.difficulty, boss || treasure, x, y, lv, legendChance(ctx, boss));
+    const d = rollDrop(c.seed ?? 0, t.id, c.difficulty, boss || treasure, x, y, lv, legendChance(ctx, boss || (treasure && !!c.dailyEvent)));
     if (!d) return;
     this.drops.push(d);
     this.time.delayedCall(650, () => this.spawnPillar(d));

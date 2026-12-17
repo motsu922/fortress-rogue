@@ -23,6 +23,8 @@ import type { ShopState } from './shop';
 import type { ArenaState } from './arena';
 import type { EventState } from './events';
 import { sanitizeEvent } from './events';
+import type { DailyEventState } from './dailyEvents';
+import { sanitizeDailyEvent } from './dailyEvents';
 import type { CodexState } from './codex';
 import { sanitizeCodex } from './codex';
 import type { InboxState } from './inbox';
@@ -200,6 +202,8 @@ export interface SaveData {
   daily?: DailyState;
   /** 週替わりイベント（DECISIONS 193） */
   event?: EventState;
+  /** 日替わりの収集イベントの回数（DECISIONS 470） */
+  dailyEvent?: DailyEventState;
   /** 図鑑（DECISIONS 194） */
   codex?: CodexState;
   /** お知らせの既読・メールの受け取り（DECISIONS 267） */
@@ -419,6 +423,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     shop: sanitizeShop(r.shop),
     daily: sanitizeDaily(r.daily),
     event: sanitizeEvent(r.event),
+    dailyEvent: sanitizeDailyEvent(r.dailyEvent),
     codex: sanitizeCodex(r.codex),
     inbox: sanitizeInbox(r.inbox),
     orb: sanitizeOrb(r.orb),

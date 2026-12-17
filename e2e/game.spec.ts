@@ -1189,6 +1189,10 @@ test('イベント：タイトルから開き、初級に勝つと今週の初�
   await page.waitForTimeout(400);
   const gems0 = (await saveData(page))?.gems ?? 0;
   await tapNamedIn(page, 'Title', 'menu-3');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('EventHub'));
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'e2e/screenshots/event_hub.png' });
+  await tapNamedIn(page, 'EventHub', 'hub-weekly');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Event'));
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'e2e/screenshots/event.png' });
@@ -1703,4 +1707,47 @@ test('戦場の味方をタップすると、そのキャラの手動／オー�
   await toggleTo(!before);
   await page.screenshot({ path: 'e2e/screenshots/tap-auto.png' });
   await toggleTo(before);
+});
+
+test('日替わりの収集イベント：タイトルのポスターから入り、全部倒すと報酬・回数が1つ減る（DECISIONS 470）', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await page.waitForTimeout(600);
+  await tapNamedIn(page, 'Title', 'title-daily-poster');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('DailyEvent'));
+  await page.waitForTimeout(600);
+  // 土日は5つのポスターから選ぶ
+  const weekend = await page.evaluate(() => {
+    const sc = (window as unknown as { __game: any }).__game.scene.getScene('DailyEvent');
+    return sc.children.list.some((o: any) => o.name === 'daily-pick-gold');
+  });
+  if (weekend) {
+    await page.screenshot({ path: 'e2e/screenshots/daily_event_weekend.png' });
+    await tapNamedIn(page, 'DailyEvent', 'daily-pick-gold');
+    await page.waitForTimeout(600);
+  }
+  await page.screenshot({ path: 'e2e/screenshots/daily_event.png' });
+  await tapNamedIn(page, 'DailyEvent', 'daily-go-0');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
+  await tapLogical(page, 1130, 676);
+  await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
+  await page.waitForTimeout(500);
+  // 波ごとに出てくる魔物を倒し続ける
+  for (let i = 0; i < 12; i++) {
+    const over = await page.evaluate(() => {
+      const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
+      for (const t of b.tanks) if (t.team !== 0 && t.alive) b.destroy(t, 'hp');
+      b.checkEnd();
+      return b.phase === 'over';
+    });
+    if (over) break;
+    await page.waitForTimeout(500);
+  }
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Result'), null, { timeout: 20_000 });
+  const r = await page.evaluate(() => (window as unknown as { __result: any }).__result);
+  expect(r.dailyEvent).toBeTruthy();
+  const s = await saveData(page);
+  expect(s.dailyEvent.used).toBe(1);
+  await page.screenshot({ path: 'e2e/screenshots/daily_event_result.png' });
 });

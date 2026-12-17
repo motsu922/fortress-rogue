@@ -55,9 +55,9 @@ export class EventScene extends Phaser.Scene {
     }
 
     EVENT_TIERS.forEach((_, i) => this.drawTier(i, 40 + i * 408));
-    new NeonButton(this, 110, 676, { w: 180, h: 62, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.scene.start('Title') }).setName('event-back');
+    new NeonButton(this, 110, 676, { w: 180, h: 62, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.scene.start('EventHub') }).setName('event-back');
     textJP(this, 1250, 676, '報酬は週に1回（段ごと）。何度でも挑めて、金貨と素材はいつももらえる', 15, COLORS.dim).setOrigin(1, 0.5);
-    this.input.keyboard?.on('keydown-ESC', () => this.scene.start('Title'));
+    this.input.keyboard?.on('keydown-ESC', () => this.scene.start('EventHub'));
   }
 
   private drawTier(i: number, x: number) {

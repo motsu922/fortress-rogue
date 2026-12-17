@@ -6,6 +6,7 @@ import type { BattleMode, Difficulty, FieldPiece } from '../core/types';
 import type { PilotId, PilotMods } from '../data/pilots';
 import type { TankId } from '../data/tanks';
 import type { MobKind } from '../data/swarm';
+import type { DailyEventKind } from '../data/dailyEvents';
 import type { WeaponId } from '../data/weapons';
 
 /** シーン間で共有するサービス */
@@ -45,6 +46,8 @@ export interface BattleConfig {
   arena?: { tier: number; name: string; uid?: string; /** 昇格戦：上がる先のランクの段（DECISIONS 464） */ gate?: number };
   /** 週替わりイベント：週の番号と段（DECISIONS 193） */
   event?: { week: number; tier: number };
+  /** 日替わりの収集イベント：種類と段。paid は入場の回数を払ったか（戦闘の始まりで決まる。DECISIONS 470） */
+  dailyEvent?: { kind: DailyEventKind; tier: number; paid?: boolean };
 }
 
 export const LOGICAL_W = 1280;

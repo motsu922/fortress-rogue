@@ -14,6 +14,8 @@ import { playerName } from '../meta/pvp';
 import { pvpBackend } from '../net/pvpBackend';
 import { rewardText } from './rewardRow';
 import { recordEvent } from '../meta/events';
+import { dailyEventKills, dailyEventLeft, recordDailyEvent } from '../meta/dailyEvents';
+import { DAILY_EVENTS, DAILY_EVENT_TIERS } from '../data/dailyEvents';
 import { noteKills } from '../meta/codex';
 import { EVENT_TIERS } from '../data/events';
 import { CURRENCY_COLOR, currencyIcon } from './currency';
@@ -106,8 +108,12 @@ export class ResultScene extends Phaser.Scene {
     // 図鑑：倒した魔物を記録（DECISIONS 194）
     if (live) noteKills(save, battle.tanks.filter((t) => t.team !== PLAYER_TEAM && !t.alive).map((t) => t.defId));
     const eventRec = live && config.event ? recordEvent(save, config.event.week, config.event.tier, win) : null;
+    // 日替わりの収集イベント：勝てば満額、負けても倒した割合だけ（入場の回数を払った戦闘だけ。DECISIONS 470）
+    const daily = live ? config.dailyEvent : undefined;
+    const dailyKills = daily ? dailyEventKills(battle.tanks) : null;
+    const dailyRec = daily?.paid && dailyKills ? recordDailyEvent(save, daily.kind, daily.tier, win, dailyKills.killed, dailyKills.total) : null;
     let gems = storyRec ? storyRec.gems : arenaRec ? arenaRec.gems : eventRec ? (eventRec.reward?.gems ?? 0) + (eventRec.bonus?.gems ?? 0) : 0;
-    if (live && !exp && !storyRec && !arenaRec && !eventRec) {
+    if (live && !exp && !storyRec && !arenaRec && !eventRec && !daily) {
       gems = battleGems(win, config.difficulty);
       if (gems > 0) save.gems += gems;
     }
@@ -116,7 +122,7 @@ export class ResultScene extends Phaser.Scene {
       save.battlesWon++;
       noteDaily(save, 'win');
     }
-    if (live || reward > 0 || gems > 0 || storyRec || arenaRec || eventRec || (config.mode === 'vsAi' && !auto && win)) persist();
+    if (live || reward > 0 || gems > 0 || storyRec || arenaRec || eventRec || dailyRec || (config.mode === 'vsAi' && !auto && win)) persist();
     // ストーリー：取った★と条件。対戦：ポイントの増減とランク
     if (story && config.story) {
       const labels = ['勝利', '誰も倒れず', 'ターン内'];
@@ -143,6 +149,12 @@ export class ResultScene extends Phaser.Scene {
       const got = eventRec.reward ? `${label}クリアの報酬：${rewardText(eventRec.reward)}` : win ? `${label}の今週の報酬は受け取り済み` : '';
       if (got) subLine.setText(got).setFontSize(18).setColor(eventRec.reward ? '#ffd84d' : '#ffffff').setName('event-reward');
       if (eventRec.bonus) textJP(this, 1170, 46, `3段クリアのボーナス\n${rewardText(eventRec.bonus)}`, 16, COLORS.yellow).setOrigin(1, 0).setAlign('right').setStroke('#1a0e06', 4).setName('event-bonus');
+    }
+    if (daily && dailyKills) {
+      const head = `${DAILY_EVENTS[daily.kind].name} ${DAILY_EVENT_TIERS[daily.tier]?.label ?? ''}　倒した ${dailyKills.killed} / ${dailyKills.total}`;
+      const got = !daily.paid ? '今日の回数を使い切っていたので、イベントの報酬はありません' : dailyRec && Object.keys(dailyRec).length ? `${win ? '' : '倒した分だけ '}${rewardText(dailyRec)}` : '報酬なし（1体も倒せなかった）';
+      subLine.setText(`${head}　${got}`).setFontSize(18).setColor(dailyRec && Object.keys(dailyRec).length ? '#ffd84d' : '#ffffff').setName('daily-event-reward');
+      if (subLine.width > 1060) subLine.setScale(1060 / subLine.width);
     }
     // 戦績（小さなカード 3列×2段）
     const stats: [string, string][] = [
@@ -247,17 +259,21 @@ export class ResultScene extends Phaser.Scene {
       (window as unknown as { __result?: unknown }).__result = { result: battle.result, stats: s, turns: battle.turn, reward: 0, gems: 0, materials: mats, record: battle.record() };
       return;
     }
-    if (config.story || config.arena || config.event) {
+    if (config.story || config.arena || config.event || config.dailyEvent) {
       // ストーリー：勝てば戦闘の後の会話へ。対戦：相手は入れ替わるので、対戦の画面へ戻る。イベント：イベントの画面へ
       const st = config.story;
-      const back = st ? () => this.scene.start('Story', { after: { stageId: st.stageId, win } }) : config.event ? () => this.scene.start('Event') : () => this.scene.start('Arena');
-      new NeonButton(this, 640, 570, { w: 420, h: 80, label: st ? (win ? '物語の続きへ' : 'ストーリーへ') : config.event ? 'イベントへ' : '対戦へ', size: 28, accent: COLORS.yellow, onPress: back }).setName('to-mode');
+      const dk = config.dailyEvent;
+      const back = st ? () => this.scene.start('Story', { after: { stageId: st.stageId, win } }) : dk ? () => this.scene.start('DailyEvent', { kind: dk.kind }) : config.event ? () => this.scene.start('Event') : () => this.scene.start('Arena');
+      new NeonButton(this, 640, 570, { w: 420, h: 80, label: st ? (win ? '物語の続きへ' : 'ストーリーへ') : config.event || dk ? 'イベントへ' : '対戦へ', size: 28, accent: COLORS.yellow, onPress: back }).setName('to-mode');
       if ((st || config.event) && !win) new NeonButton(this, 330, 650, { w: 260, h: 60, label: 'もう一度', size: 22, onPress: () => this.scene.start('Battle', { config: { ...config, seed: undefined } }) }).setName('retry');
+      // 日替わりの収集イベント：回数が残っていれば、勝っても負けてももう一度（入場でまた1回使う）
+      const dLeft = dk ? dailyEventLeft(save) : 0;
+      if (dk && dLeft > 0) new NeonButton(this, 330, 650, { w: 260, h: 60, label: 'もう一度', sub: `今日あと${dLeft}回`, size: 22, subSize: 14, onPress: () => this.scene.start('Battle', { config: { ...config, dailyEvent: { kind: dk.kind, tier: dk.tier }, seed: undefined } }) }).setName('retry');
       new NeonButton(this, 640, 650, { w: 260, h: 60, label: '召喚', size: 22, accent: 0xffd84d, onPress: () => this.scene.start('Gacha', { back: { scene: 'Title' } }) }).setName('to-gacha');
       new NeonButton(this, 950, 650, { w: 260, h: 60, label: 'タイトルへ', size: 22, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
       audio.playTitleBgm();
       this.input.keyboard?.on('keydown-ENTER', back);
-      (window as unknown as { __result?: unknown }).__result = { result: battle.result, stats: s, turns: battle.turn, reward, gems, materials: mats, story, arena: arenaRec, event: eventRec, record: battle.record() };
+      (window as unknown as { __result?: unknown }).__result = { result: battle.result, stats: s, turns: battle.turn, reward, gems, materials: mats, story, arena: arenaRec, event: eventRec, dailyEvent: dailyRec, dailyKills, record: battle.record() };
       if (live && win) this.adDoubleButton(reward, mats);
       return;
     }
