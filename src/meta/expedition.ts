@@ -238,6 +238,17 @@ export function applyBattle(run: RunState, nodeId: number, win: boolean, hp: { m
   return { ...r, pending: { choices: choicesFor(r, nodeId) }, log: `勝利！ 金貨 +${gold}。祝福を1つ選ぼう。` };
 }
 
+/**
+ * 戦闘から地図へ戻ったときの結果を反映する。この遠征で今進めるマスの結果だけを使い、
+ * 済んだマス・別の遠征のマス（前の遠征の結果が残っていた等）は何もしない（DECISIONS 467）
+ */
+export function applyBattleResult(run: RunState, res: { nodeId: number; win: boolean; hp: { member: number; ratio: number }[] }): RunState {
+  if (run.visited.includes(res.nodeId) || !reachable(run).includes(res.nodeId)) return run;
+  const k = run.nodes[res.nodeId]?.kind;
+  if (k !== 'battle' && k !== 'elite' && k !== 'boss') return run;
+  return applyBattle(run, res.nodeId, res.win, res.hp);
+}
+
 /** 休息：生きている仲間を回復、倒れた仲間は少しのHPで復活 */
 export function applyRest(run: RunState, nodeId: number): RunState {
   const r = enter(run, nodeId);

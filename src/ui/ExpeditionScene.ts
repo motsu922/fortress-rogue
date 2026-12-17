@@ -7,7 +7,7 @@ import type { BlessingId } from '../data/blessings';
 import { RELICS } from '../data/relics';
 import type { RelicId } from '../data/relics';
 import { TANKS } from '../data/tanks';
-import { aliveMembers, applyBattle, applyRest, applyTreasure, bankedGems, bankedGold, clearBonus, battleFor, buy, canBuy, canChoose, canHoldRelic, chooseBlessing, chooseRelic, EVENTS, kindLabel, leaveShop, newRun, openEvent, openShop, reachable, resolveEvent, shopItemLabel } from '../meta/expedition';
+import { aliveMembers, applyBattleResult, applyRest, applyTreasure, bankedGems, bankedGold, clearBonus, battleFor, buy, canBuy, canChoose, canHoldRelic, chooseBlessing, chooseRelic, EVENTS, kindLabel, leaveShop, newRun, openEvent, openShop, reachable, resolveEvent, shopItemLabel } from '../meta/expedition';
 import type { MapNode, NodeKind, RunState } from '../meta/expedition';
 import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
@@ -52,6 +52,9 @@ export class ExpeditionScene extends Phaser.Scene {
   init(data: { result?: ExpeditionResult }) {
     this.result = data?.result ?? null;
     this.modal = null;
+    // Phaser は data なしで start / restart すると前回の data を使い回す。前の遠征の戦闘結果が
+    // 新しい遠征に入って「進めないマス」で止まらないよう、受け取ったら消す（DECISIONS 467）
+    this.sys.settings.data = {};
   }
 
   private get run(): RunState {
@@ -73,7 +76,7 @@ export class ExpeditionScene extends Phaser.Scene {
     if (this.result) {
       const r = this.result;
       this.result = null;
-      if (!this.run.visited.includes(r.nodeId)) this.run = applyBattle(this.run, r.nodeId, r.win, r.hp);
+      this.run = applyBattleResult(this.run, r);
     }
     const veil = this.add.graphics();
     veil.fillStyle(0x0e0a16, 0.35);

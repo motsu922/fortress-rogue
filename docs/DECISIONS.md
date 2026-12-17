@@ -3099,3 +3099,10 @@ docs/ART_PROMPTS_STORY4.md のプロンプトでユーザーが作った絵（9�
 - 有輝さんが作ったランクの紋章6枚（ブロンズ〜レジェンド）を public/sprites/ranks/rank_{bronze,silver,gold,platinum,diamond,legend}.png に。黒い背景は端から塗りつぶして透明にし（中の黒は残す）、256×256 にそろえた。元の絵は arch-chronicle/rank_emblems にも置いた。
 - 出す場所：対戦の左の「いまのランク」（150px、前の数字入りの盾の代わり）、シーズン終了の画面（96px）、報酬の一覧の各行（48px）、昇格戦の札の見出しの左（44px）、結果画面でランクが上がったとき（64px）。
 - src/ui/rankEmblem.ts：起動時に読む・なめらかに縮める（LINEAR）。絵が読めない時はランクの色の盾をコードで描く。
+
+## 467. 遠征：次の深度を始めるとフリーズする不具合を直す（2026-12-17）
+
+- 有輝さん「遠征で次の深度で開始しようとするとフリーズします」（ビルド52）。
+- 原因：Phaser は `scene.start` / `restart` を data なしで呼ぶと、前回の data をそのまま init に渡す。遠征の画面は戦闘から戻るとき `{ result }` を受け取るので、ボスに勝って凱旋 → タイトル → 遠征（data なし）で、前の遠征のボス戦の結果がもう一度届いていた。新しい遠征の地図ではそのマスへ進めないので `applyBattle` の中の `enter` が例外を投げ、create が途中で止まって画面が固まる。保存データの遠征はもう新しく作られているので、アプリを開き直すまで何度入っても同じだった。秘宝（463）より前からある不具合で、途中で負け・撤退して次の遠征を始めたときも起きうる（1階目のマスで負けた結果なら、新しい遠征が始まってすぐ負けになる）。
+- 直し方：遠征の画面の init で受け取った data を消す（`this.sys.settings.data = {}`）。結果の反映は `applyBattleResult`（src/meta/expedition.ts）にまとめ、今進めるマスの戦闘の結果だけを使い、済んだマス・進めないマス・戦闘でないマスは何もしない（例外を投げない）。
+- テスト：tests/expedition_result.test.ts。ついでに、463 のコミットに紛れ込んだ使い捨ての画面撮りのファイル（e2e/zz_relic_shots.spec.ts・.github/workflows/relic-shots.yml。claude/relic-shots ブランチでしか動かない）を消した。
