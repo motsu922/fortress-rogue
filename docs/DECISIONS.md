@@ -3115,3 +3115,14 @@ docs/ART_PROMPTS_STORY4.md のプロンプトでユーザーが作った絵（9�
 - 「挑む」を押すと、自分の編成と相手の英雄3人の「VS」の幕を約1.2秒（タップで飛ばせる）出してから編成の画面へ。
 - 曲：対戦の画面とランク戦・昇格戦の戦闘はボス戦の曲（arena）。対戦の外へ移るといつものタイトルの曲に戻る。
 - 他の画面と共通の部品（widgets・menuBg・編成の画面・遠征）は触っていない。
+
+## 469. 遠征の画面を絵で飾る（2026-12-17）
+
+- 有輝さん「遠征のUIをリッチにしたい。ストーリーの画像素材を転用できない？」→ 今ある絵の使い道と、足りない絵のプロンプト（arch-chronicle/art_expedition_prompts.md）を出し、有輝さんが22枚を作った。「どちらも進めて」で組み込み。
+- 新しい絵：マスの種類のアイコン7枚・秘宝のアイコン12枚（public/sprites/expedition/。マス192px・秘宝256px）、一枚絵3枚（public/story/ev_merchant・ev_treasure・ev_relic_altar.webp）。元の絵は arch-chronicle/expedition_art/original。tools/art/expedition_art.py で作り直せる：黒い背景は端から塗りつぶして透明、暗い縁は明るさで半透明（光の輪が残る）、指輪の穴のように囲まれた大きな真っ黒も抜く。
+- 地図：古い地図の紙（ui/parchment_map）を敷き、マスは種類のアイコン。道は墨色、歩いた道は金、次に進める道は赤い墨。済んだマスは色を落とす。
+- マスの説明：飾り絵の枠（ui/stage_frame、ボスは stage_frame_boss）に一枚絵＋左下にアイコン。戦闘＝ch2/ch12、強敵＝ev_gate、休息＝ev_ending2、宝箱＝ev_treasure、商人＝ev_merchant、出来事＝ev_flowers/ev_starspring、ボス＝ev_hydra/ev_shadowdragon（深度で交互）。
+- 秘宝：3択の札・持たせる画面・パーティの札（名前の代わりにアイコン）・仲間の詳細・商人の品にアイコン。3択の画面の地に秘宝の祭壇の絵。
+- 商人の画面の地に商人の馬車、出来事の地に出来事ごとの絵、結果の地に ev_ending（踏破）/ ch7（帰還）を薄く敷く。
+- 一枚絵は出すときに読む（storyArt と同じ）。アイコンは遠征の画面の preload で読む。絵が読めない時はこれまでのコードで描いた丸・菱形のまま。
+- StoryScene の飾り絵の枠の窓（FRAME_WINDOW・windowRect）を src/ui/frameWindow.ts に移して共用。

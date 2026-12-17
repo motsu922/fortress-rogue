@@ -6,10 +6,13 @@ import Phaser from 'phaser';
 import type { StoryArt } from '../data/story';
 import { coverScreen } from './services';
 
-export const storyArtKey = (id: StoryArt) => `story_${id}`;
+/** ストーリーには出ず、遠征だけで使う一枚絵（DECISIONS 469） */
+export type ExtraArt = 'ev_merchant' | 'ev_treasure' | 'ev_relic_altar';
+
+export const storyArtKey = (id: StoryArt | ExtraArt) => `story_${id}`;
 
 /** 読み込めたら cb（読み込み済みならすぐ）。失敗したら何もしない */
-export function loadStoryArt(scene: Phaser.Scene, id: StoryArt, cb: (key: string) => void) {
+export function loadStoryArt(scene: Phaser.Scene, id: StoryArt | ExtraArt, cb: (key: string) => void) {
   const key = storyArtKey(id);
   if (scene.textures.exists(key)) return cb(key);
   const done = (k: string) => {

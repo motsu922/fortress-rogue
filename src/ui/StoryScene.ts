@@ -23,22 +23,12 @@ import { services } from './services';
 import { COLORS, GOLD, NeonButton, diamond, drawCard, drawRibbon, fadeIn, headerBar, openModal, sectionTitle, sparkles, textJP, textPX } from './widgets';
 import { stageThumb } from './stageThumb';
 import { parchmentKey } from './parchment';
+import { FRAME_WINDOW, windowRect } from './frameWindow';
 import { getStage } from '../data/stages';
 import { STORY_KEYS, storyBattle } from '../data/storyDesign';
 import type { Modal } from './widgets';
 
 const DIFF_LABEL = { easy: 'やさしい', normal: 'ふつう', hard: 'むずかしい' } as const;
-/** 飾り絵の枠の窓（絵の幅・高さに対する割合：左・右・上・下）。戦場の絵はこの中だけに描く */
-const FRAME_WINDOW: Record<string, [number, number, number, number]> = {
-  ui_stage_frame: [0.03, 0.969, 0.089, 0.929],
-  ui_stage_frame_boss: [0.073, 0.926, 0.101, 0.848],
-  ui_scene_window: [0.06, 0.939, 0.136, 0.755],
-};
-/** 枠の窓の四角（少しだけ枠の下にもぐらせる） */
-function windowRect(x: number, y: number, w: number, h: number, f: [number, number, number, number]) {
-  const m = 2;
-  return { x: x + w * f[0] - m, y: y + h * f[2] - m, w: w * (f[1] - f[0]) + m * 2, h: h * (f[3] - f[2]) + m * 2 };
-}
 /** 地図の紙の上の見出し：濃い墨色の太字 */
 function inkTitle(parts: Phaser.GameObjects.GameObject[]) {
   for (const o of parts) if (o instanceof Phaser.GameObjects.Text) o.setFontStyle('bold').setFontSize(22).setStroke('#f3e2b8', 5);

@@ -19,6 +19,8 @@ import type { Modal } from './widgets';
 import { PILOTS } from '../data/pilots';
 import { slotGearBonuses, slotGearMods, unitGearMods } from '../meta/collection';
 import { bonusSummary } from '../meta/gear';
+import { eventArt, framedArt, hasNodeIcon, loadExpeditionIcons, modalBackdrop, nodeArt, nodeIcon, relicIcon } from './expeditionArt';
+import { parchmentKey } from './parchment';
 
 export interface ExpeditionResult {
   nodeId: number;
@@ -47,6 +49,10 @@ export class ExpeditionScene extends Phaser.Scene {
   private modal: Modal | null = null;
   constructor() {
     super('Expedition');
+  }
+
+  preload() {
+    loadExpeditionIcons(this);
   }
 
   init(data: { result?: ExpeditionResult }) {
@@ -133,11 +139,10 @@ export class ExpeditionScene extends Phaser.Scene {
       drawBar(bar, 126, y + 50, 160, 18, m.hp, m.hp > 0.5 ? COLORS.green : m.hp > 0.2 ? COLORS.yellow : COLORS.red);
       textJP(this, 286, y + 76, m.hp > 0 ? `HP ${Math.round(m.hp * 100)}%` : '戦闘不能', 18, m.hp > 0 ? COLORS.text : COLORS.red).setOrigin(1, 0);
       // 秘宝（DECISIONS 463）
-      const rl = (m.relics ?? []).map((id) => RELICS[id].name);
-      if (rl.length) {
-        const t = textJP(this, 126, y + 98, `秘宝：${rl.join('・')}`, 14, 0xd8a0ff);
-        if (t.width > 166) t.setScale(166 / t.width);
-      }
+      (m.relics ?? []).forEach((id, k) => {
+        const ic = relicIcon(this, 142 + k * 34, y + 100, id, 32);
+        if (m.hp <= 0 && ic instanceof Phaser.GameObjects.Image) ic.setTint(0x605870);
+      });
       this.add.zone(162, y + 59, 276, 118).setInteractive({ useHandCursor: true }).setName(`member-${i}`).on('pointerdown', () => this.openMember(i));
     });
     // 祝福：数だけ出し、タップで一覧
@@ -181,7 +186,8 @@ export class ExpeditionScene extends Phaser.Scene {
     if (relics.length) {
       c.add(sectionTitle(this, x + 40, y + 470, '秘宝', 820));
       relics.forEach((id, k) => {
-        c.add(textJP(this, x + 50, y + 512 + k * 52, `${RELICS[id].name}：${RELICS[id].text}`, 18, 0xd8a0ff, { wordWrap: { width: 800, useAdvancedWrap: true } }));
+        c.add(relicIcon(this, x + 72, y + 524 + k * 52, id, 46));
+        c.add(textJP(this, x + 104, y + 512 + k * 52, `${RELICS[id].name}：${RELICS[id].text}`, 18, 0xd8a0ff, { wordWrap: { width: 750, useAdvancedWrap: true } }));
       });
     }
   }
@@ -223,25 +229,40 @@ export class ExpeditionScene extends Phaser.Scene {
   private drawMap() {
     const run = this.run;
     const open = new Set(reachable(run));
+    const art = hasNodeIcon(this, 'battle');
+    // 古い地図の紙を敷く（DECISIONS 469）
+    if (art) {
+      const mw = 944;
+      const mh = 506;
+      this.add.image(326 + mw / 2, 126 + mh / 2, parchmentKey(this, mw, mh)).setDisplaySize(mw, mh);
+    }
     const g = this.add.graphics();
-    // 道
+    // 道（紙の上では墨色、歩いた道は金、次に進める道は赤い墨）
+    const INK = { walked: GOLD, next: art ? 0xa8281a : 0xf2e8f6, rest: art ? 0x6a4a28 : 0x6a5a80 };
+    const road = (a: { x: number; y: number }, b: { x: number; y: number }, walked: boolean, next: boolean) => {
+      const w = walked ? 5 : next ? 4 : 2;
+      if (art && (walked || next)) {
+        g.lineStyle(w + 3, 0x2a1808, 0.55);
+        g.lineBetween(a.x, a.y, b.x, b.y);
+      }
+      g.lineStyle(w, walked ? INK.walked : next ? INK.next : INK.rest, walked || next ? 1 : art ? 0.55 : 0.6);
+      g.lineBetween(a.x, a.y, b.x, b.y);
+    };
     for (const n of run.nodes) {
       const a = this.nodePos(n);
       for (const id of n.next) {
         const b = this.nodePos(run.nodes[id]);
-        const walked = run.visited.includes(n.id) && run.visited.includes(id);
-        const next = run.current === n.id && open.has(id);
-        g.lineStyle(walked ? 5 : next ? 4 : 2, walked ? GOLD : next ? 0xf2e8f6 : 0x6a5a80, walked || next ? 1 : 0.6);
-        g.lineBetween(a.x, a.y, b.x, b.y);
+        road(a, b, run.visited.includes(n.id) && run.visited.includes(id), run.current === n.id && open.has(id));
       }
     }
     // 出発点
     const start = { x: 320, y: 350 };
-    for (const n of run.nodes.filter((x) => x.floor === 0)) {
-      const b = this.nodePos(n);
-      g.lineStyle(run.current === null ? 4 : 2, run.current === null ? 0xf2e8f6 : 0x6a5a80, 0.8);
-      g.lineBetween(start.x, start.y, b.x, b.y);
+    if (art) {
+      g.fillStyle(0x2a1808, 0.8).fillCircle(start.x + 22, start.y, 9);
+      g.fillStyle(GOLD, 1).fillCircle(start.x + 22, start.y, 6);
+      start.x += 22;
     }
+    for (const n of run.nodes.filter((x) => x.floor === 0)) road(start, this.nodePos(n), false, run.current === null);
     // マス
     for (const n of run.nodes) {
       const { x, y } = this.nodePos(n);
@@ -251,31 +272,50 @@ export class ExpeditionScene extends Phaser.Scene {
       const r = n.kind === 'boss' ? 44 : 32;
       const c = KIND_COLOR[n.kind];
       const ng = this.add.graphics();
-      // 光の輪・宝石のような丸（上が明るい）
-      if (can || n.kind === 'boss') {
-        ng.fillStyle(c, 0.16);
-        ng.fillCircle(x, y, r + 12);
+      if (art) {
+        // マスの種類の絵。済んだマスは色を落とす
+        ng.fillStyle(0x2a1808, 0.35).fillCircle(x + 3, y + 5, r + 2);
+        const size = n.kind === 'boss' ? r * 2.6 : r * 2.25;
+        const ic = nodeIcon(this, x, y, n.kind, size)!;
+        if (visited && !here) ic.setTint(0x8a7a6a).setAlpha(0.7);
+        if (here) {
+          ng.lineStyle(5, GOLD, 1).strokeCircle(x, y, r + 7);
+          ng.fillStyle(GOLD, 1);
+          diamond(ng, x, y - r - 18, 8);
+        }
+        textJP(this, x, y + r + 8, kindLabel(n.kind), 16, visited && !here ? 0x6a5a48 : 0x2a1808)
+          .setOrigin(0.5, 0)
+          .setFontStyle('bold')
+          .setStroke('#f3e2b8', 4);
+      } else {
+        // 光の輪・宝石のような丸（上が明るい）
+        if (can || n.kind === 'boss') {
+          ng.fillStyle(c, 0.16);
+          ng.fillCircle(x, y, r + 12);
+        }
+        ng.fillStyle(0x000000, 0.45);
+        ng.fillCircle(x + 2, y + 4, r);
+        ng.fillStyle(visited ? 0x241e30 : 0x2a2040, 1);
+        ng.fillCircle(x, y, r);
+        ng.fillStyle(c, visited && !here ? 0.06 : 0.18);
+        ng.fillCircle(x, y - r * 0.2, r * 0.8);
+        ng.fillStyle(0xffffff, 0.1);
+        ng.fillEllipse(x, y - r * 0.5, r * 1.1, r * 0.5);
+        ng.lineStyle(here ? 5 : 3.5, here ? GOLD : c, visited && !here ? 0.45 : 1);
+        ng.strokeCircle(x, y, r);
+        ng.lineStyle(1, 0xffffff, visited && !here ? 0.1 : 0.3);
+        ng.strokeCircle(x, y, r - 5);
+        if (here) {
+          ng.fillStyle(GOLD, 1);
+          diamond(ng, x, y - r - 12, 7);
+        }
+        textJP(this, x, y, KIND_ICON[n.kind], n.kind === 'boss' ? 36 : 28, visited && !here ? COLORS.dim : c).setOrigin(0.5).setStroke('#1a0e06', 4);
+        textJP(this, x, y + r + 4, kindLabel(n.kind), 15, COLORS.text).setOrigin(0.5, 0);
       }
-      ng.fillStyle(0x000000, 0.45);
-      ng.fillCircle(x + 2, y + 4, r);
-      ng.fillStyle(visited ? 0x241e30 : 0x2a2040, 1);
-      ng.fillCircle(x, y, r);
-      ng.fillStyle(c, visited && !here ? 0.06 : 0.18);
-      ng.fillCircle(x, y - r * 0.2, r * 0.8);
-      ng.fillStyle(0xffffff, 0.1);
-      ng.fillEllipse(x, y - r * 0.5, r * 1.1, r * 0.5);
-      ng.lineStyle(here ? 5 : 3.5, here ? GOLD : c, visited && !here ? 0.45 : 1);
-      ng.strokeCircle(x, y, r);
-      ng.lineStyle(1, 0xffffff, visited && !here ? 0.1 : 0.3);
-      ng.strokeCircle(x, y, r - 5);
-      if (here) {
-        ng.fillStyle(GOLD, 1);
-        diamond(ng, x, y - r - 12, 7);
-      }
-      textJP(this, x, y, KIND_ICON[n.kind], n.kind === 'boss' ? 36 : 28, visited && !here ? COLORS.dim : c).setOrigin(0.5).setStroke('#1a0e06', 4);
-      textJP(this, x, y + r + 4, kindLabel(n.kind), 15, COLORS.text).setOrigin(0.5, 0);
       if (can) {
-        const ring = this.add.circle(x, y, r + 6).setStrokeStyle(3, 0xf2e8f6, 1);
+        const rr = art ? r + 9 : r + 6;
+        if (art) this.add.circle(x, y, rr).setStrokeStyle(6, 0x2a1808, 0.45);
+        const ring = this.add.circle(x, y, rr).setStrokeStyle(3, art ? 0xfff4c8 : 0xf2e8f6, 1);
         this.tweens.add({ targets: ring, scale: 1.18, alpha: 0.25, duration: 700, yoyo: true, repeat: -1 });
         const z = this.add.zone(x, y, r * 2 + 36, r * 2 + 36).setInteractive({ useHandCursor: true }).setName(`node-${n.id}`);
         z.on('pointerdown', () => this.openNode(n));
@@ -288,24 +328,38 @@ export class ExpeditionScene extends Phaser.Scene {
     if (this.modal) return;
     audio.resume();
     audio.select();
-    this.modal = openModal(this, `${KIND_ICON[n.kind]}  ${kindLabel(n.kind)}`, { w: 820, h: 440, onClose: () => (this.modal = null) });
+    const art = hasNodeIcon(this, n.kind);
+    this.modal = art
+      ? openModal(this, kindLabel(n.kind), { w: 960, h: 470, onClose: () => (this.modal = null) })
+      : openModal(this, `${KIND_ICON[n.kind]}  ${kindLabel(n.kind)}`, { w: 820, h: 440, onClose: () => (this.modal = null) });
     const { c, x, y } = this.modal;
     const col = KIND_COLOR[n.kind];
-    const g = this.add.graphics();
-    g.fillStyle(col, 0.18);
-    g.fillCircle(x + 130, y + 190, 80);
-    g.lineStyle(5, col, 1);
-    g.strokeCircle(x + 130, y + 190, 70);
-    c.add(g);
-    c.add(textJP(this, x + 130, y + 190, KIND_ICON[n.kind], 64, col).setOrigin(0.5).setStroke('#1a0e06', 6));
-    c.add(textJP(this, x + 250, y + 90, KIND_TEXT[n.kind], 22, COLORS.text, { wordWrap: { width: 530, useAdvancedWrap: true }, lineSpacing: 6 }));
+    // 文の左端・幅
+    let tx = x + 250;
+    let tw = 530;
+    if (art) {
+      // マスの一枚絵を飾り絵の枠に入れ、左下に種類のアイコン（DECISIONS 469）
+      framedArt(this, c, nodeArt(n.kind, n.id, this.run.depth), x + 34, y + 74, 460, 259, n.kind === 'boss');
+      c.add(nodeIcon(this, x + 74, y + 318, n.kind, n.kind === 'boss' ? 104 : 92)!);
+      tx = x + 524;
+      tw = 400;
+    } else {
+      const g = this.add.graphics();
+      g.fillStyle(col, 0.18);
+      g.fillCircle(x + 130, y + 190, 80);
+      g.lineStyle(5, col, 1);
+      g.strokeCircle(x + 130, y + 190, 70);
+      c.add(g);
+      c.add(textJP(this, x + 130, y + 190, KIND_ICON[n.kind], 64, col).setOrigin(0.5).setStroke('#1a0e06', 6));
+    }
+    c.add(textJP(this, tx, y + 90, KIND_TEXT[n.kind], 22, COLORS.text, { wordWrap: { width: tw, useAdvancedWrap: true }, lineSpacing: 6 }));
     if (n.kind === 'battle' || n.kind === 'elite' || n.kind === 'boss') {
       const b = battleFor(this.run, n.id);
       const diff = { easy: 'やさしい', normal: 'ふつう', hard: 'むずかしい' }[b.difficulty];
-      c.add(textJP(this, x + 250, y + 230, `敵 ${n.kind === 'boss' ? '大型ボス＋手下2体' : b.rivals.length ? `ライバル冒険者${b.rivals.length}人＋魔物${b.enemyCount - b.rivals.length}体` : `${b.enemyCount}体`}・${diff}`, 22, COLORS.yellow));
+      c.add(textJP(this, tx, y + (art ? 250 : 230), `敵 ${n.kind === 'boss' ? '大型ボス＋手下2体' : b.rivals.length ? `ライバル冒険者${b.rivals.length}人＋魔物${b.enemyCount - b.rivals.length}体` : `${b.enemyCount}体`}・${diff}`, 22, COLORS.yellow, { wordWrap: { width: tw, useAdvancedWrap: true } }));
     }
     c.add(
-      new NeonButton(this, 640, y + 370, {
+      new NeonButton(this, art ? x + 724 : 640, art ? y + 400 : y + 370, {
         w: 300,
         h: 70,
         label: '進む',
@@ -407,6 +461,7 @@ export class ExpeditionScene extends Phaser.Scene {
     if (!id) {
       const m = openModal(this, '秘宝を1つ選ぶ', { w: 1060, h: 560, closable: false });
       const c = m.c;
+      modalBackdrop(this, m, 'ev_relic_altar', 0.5);
       c.add(textJP(this, 640, 128, '仲間の1人に持たせると、遠征の間その仲間の戦い方が変わる（1人2つまで）', 20, COLORS.dim).setOrigin(0.5));
       choices.forEach((rid, i) => {
         const r = RELICS[rid];
@@ -414,14 +469,9 @@ export class ExpeditionScene extends Phaser.Scene {
         const g = this.add.graphics();
         drawCard(g, x - 135, 200, 270, 300, 'SSR');
         c.add(g);
-        const gem = this.add.graphics();
-        gem.fillStyle(0xb070ff, 1);
-        diamond(gem, x, 242, 18);
-        gem.fillStyle(0xffffff, 0.7);
-        diamond(gem, x - 4, 236, 6);
-        c.add(gem);
-        c.add(textJP(this, x, 280, r.name, 26, 0xd8a0ff).setOrigin(0.5, 0).setStroke('#1a0e06', 5));
-        c.add(textJP(this, x, 330, r.text, 19, COLORS.text, { wordWrap: { width: 240, useAdvancedWrap: true }, align: 'center', lineSpacing: 4 }).setOrigin(0.5, 0));
+        c.add(relicIcon(this, x, 266, rid, 104));
+        c.add(textJP(this, x, 322, r.name, 26, 0xd8a0ff).setOrigin(0.5, 0).setStroke('#1a0e06', 5));
+        c.add(textJP(this, x, 366, r.text, 19, COLORS.text, { wordWrap: { width: 240, useAdvancedWrap: true }, align: 'center', lineSpacing: 4 }).setOrigin(0.5, 0));
         const z = this.add.zone(x, 350, 270, 300).setInteractive({ useHandCursor: true }).setName(`relic-${i}`);
         z.on('pointerdown', () => {
           audio.select();
@@ -448,7 +498,8 @@ export class ExpeditionScene extends Phaser.Scene {
     const r = RELICS[id];
     const m = openModal(this, `${r.name}を誰に持たせる？`, { w: 1060, h: 560, closable: false });
     const c = m.c;
-    c.add(textJP(this, 640, 128, r.text, 20, COLORS.text, { wordWrap: { width: 960, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5));
+    c.add(relicIcon(this, 180, 126, id, 76));
+    c.add(textJP(this, 660, 128, r.text, 20, COLORS.text, { wordWrap: { width: 840, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5));
     const run = this.run;
     run.party.forEach((pm, i) => {
       const def = TANKS[pm.tankId];
@@ -494,8 +545,10 @@ export class ExpeditionScene extends Phaser.Scene {
       );
   }
 
-  private overlay(title: string, sub: string) {
-    const { c, y } = openModal(this, title, { w: 1000, h: 600, closable: false });
+  private overlay(title: string, sub: string, art?: Parameters<typeof modalBackdrop>[2]) {
+    const m = openModal(this, title, { w: 1000, h: 600, closable: false });
+    const { c, y } = m;
+    if (art) modalBackdrop(this, m, art, 0.38);
     c.add(textJP(this, 640, y + 60, sub, 21, COLORS.text, { wordWrap: { width: 900, useAdvancedWrap: true }, align: 'center', lineSpacing: 4 }).setOrigin(0.5, 0));
     return c;
   }
@@ -503,7 +556,7 @@ export class ExpeditionScene extends Phaser.Scene {
   /** 商人：品を買う（何度でも）→ 立ち去る */
   private showShop() {
     const run = this.run;
-    const c = this.overlay('旅の商人', `所持している遠征の金貨：${run.gold}`);
+    const c = this.overlay('旅の商人', `所持している遠征の金貨：${run.gold}`, 'ev_merchant');
     run.shop!.items.forEach((it, i) => {
       const { name, text } = shopItemLabel(it);
       const x = 640 + ((i % 3) - 1) * 310;
@@ -523,6 +576,11 @@ export class ExpeditionScene extends Phaser.Scene {
       }).setName(`shop-${i}`);
       btn.setEnabled(canBuy(run, i));
       c.add(btn);
+      if (it.kind === 'relic') {
+        const ic = relicIcon(this, x - 132, y - 60, it.relic!, 50);
+        if (it.sold && ic instanceof Phaser.GameObjects.Image) ic.setAlpha(0.4);
+        c.add(ic);
+      }
     });
     c.add(
       new NeonButton(this, 640, 590, {
@@ -543,7 +601,7 @@ export class ExpeditionScene extends Phaser.Scene {
   private showEvent() {
     const run = this.run;
     const ev = EVENTS[run.event!.id];
-    const c = this.overlay(ev.title, ev.text);
+    const c = this.overlay(ev.title, ev.text, eventArt(run.event!.id));
     ev.choices.forEach((ch, i) => {
       const btn = new NeonButton(this, 640, 330 + i * 116, {
         w: 800,
@@ -568,7 +626,9 @@ export class ExpeditionScene extends Phaser.Scene {
     const win = run.over === 'victory';
     const bank = bankedGold(run);
     const gems = bankedGems(run);
-    const { c } = openModal(this, win ? '遠征 踏破！' : '遠征 終了', { w: 900, h: 480, closable: false });
+    const m = openModal(this, win ? '遠征 踏破！' : '遠征 終了', { w: 900, h: 480, closable: false });
+    const { c } = m;
+    modalBackdrop(this, m, win ? 'ev_ending' : 'ch7', 0.42);
     c.add(textJP(this, 640, 210, win ? '★ 踏破 ★' : '帰還', 54, win ? COLORS.yellow : COLORS.red).setOrigin(0.5).setStroke('#1a0e06', 8));
     c.add(textJP(this, 640, 290, win ? `深度 ${run.depth} のボスを倒した。次はさらに深い遠征へ。` : 'パーティは引き返した。', 22, COLORS.text).setOrigin(0.5));
     // 金貨（強化に使う）は遠征で集めた分、ダイヤ（召喚に使う）は踏破の報酬（倒れたら進んだ分だけ少し）
