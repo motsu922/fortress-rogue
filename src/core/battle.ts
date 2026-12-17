@@ -34,6 +34,7 @@ import { generateTerrain } from '../terrain/generate';
 import type { Terrain } from '../terrain/terrain';
 import { forecast, pickNext } from '../turn/delayQueue';
 import type { ForecastEntry } from '../turn/delayQueue';
+import { FIRE_USERS, REACT, REACTIONS, isFireHit } from '../data/reactions';
 import { Rng } from './rng';
 import { ContribLedger } from './contrib';
 import type { HitFactor } from './contrib';
@@ -280,6 +281,8 @@ export class Battle {
   /** 星門（アストレア。DECISIONS 380）：b が無いのは2つ目を待っている門 */
   gates: { id: number; ownerId: number; team: number; ax: number; ay: number; bx?: number; by?: number; turnsLeft: number }[] = [];
   private gateSeq = 1;
+  /** 蔓の壁のセル → 置いた人（味方の弾は通り抜ける。DECISIONS 462） */
+  vineCells = new Map<number, number>();
   zones: { id: number; ownerId: number; team: number; kind: 'fire' | 'heal' | 'frost' | 'ice' | 'miasma'; x: number; y: number; radius: number; amount: number; turnsLeft: number }[] = [];
   /** 押すだけの固有スキルの場（DECISIONS 161）：置いた本人の手番の始めに残りを1減らす */
   fields: { id: number; ownerId: number; team: number; kind: 'night' | 'storm' | 'sanctuary'; x: number; y: number; radius: number; turnsLeft: number }[] = [];
@@ -587,7 +590,7 @@ export class Battle {
     return w ? (w.name.endsWith('真') ? 'shin' : 'kai') : null;
   }
   env(): PhysicsEnv {
-    return { terrain: this.terrain, tanks: this.tanks.map((t) => hitboxOf(t, this.defOf(t))), wind: this.wind, gates: this.gateViews() };
+    return { terrain: this.terrain, tanks: this.tanks.map((t) => hitboxOf(t, this.defOf(t))), wind: this.wind, gates: this.gateViews(), vines: this.vineCells.size ? this.vineCells : undefined };
   }
   /** 組になった星門（弾の物理・AI の見積もり用） */
   gateViews(): GateView[] {
@@ -1119,7 +1122,10 @@ export class Battle {
     let bestD = wh.chain.range;
     for (const t of tanks) {
       if (!t.alive || t.team === owner.team || (t.hidden ?? 0) > 0 || exclude.includes(t)) continue;
-      const d = Math.hypot(t.x - x, t.y - 8 - y);
+      const raw = Math.hypot(t.x - x, t.y - 8 - y);
+      if (raw > wh.chain.range) continue;
+      // 感電（状態の反応）：印・脆弱の敵へ先に跳ぶ
+      const d = REACTIONS.on && (t.mark || (t.vuln ?? 0) > 0) ? raw * REACTIONS.shockPull : raw;
       if (d <= bestD) {
         bestD = d;
         best = t;
@@ -1520,7 +1526,10 @@ export class Battle {
         const odef = this.defOf(o);
         if (!inSlash(box, o.x, o.y, odef)) continue;
         // 背後から（相手がこちらに背を向けている）：倍率（盗賊は追加効果でさらに上がる）
-        const behind = !!w.melee.backstab && o.facing === t.facing && (o.x - t.x) * t.facing >= 0;
+        const backFacing = o.facing === t.facing && (o.x - t.x) * t.facing >= 0;
+        const sleepAmbush = !!w.melee.backstab && REACTIONS.on && !!o.asleep && !backFacing;
+        const behind = !!w.melee.backstab && (backFacing || sleepAmbush);
+        if (sleepAmbush) this.emitReact(o, t, REACT.ambush);
         if (behind) backstabs++;
         const fx = def.stabEffect;
         const backMult = fx?.kind === 'backstab' ? fx.mult : def.backstab ?? w.melee.backstab ?? 1;
@@ -1532,6 +1541,7 @@ export class Battle {
           const strike = t.hookStrikeReady ? def.hookStrike ?? 1 : 1;
           let damage = Math.max(1, Math.round(w.melee.damage * (behind ? backMult : 1) * strike * this.firepowerOf(t) * odef.armor * this.guardFactor(o) * this.guardingFactor(o) * this.skillPower(t, w.id) * this.markMult(t, o) * this.incomingMult(t, o)));
           damage += this.takeWrath(t, o);
+          if (REACTIONS.on && FIRE_USERS.includes(def.id)) damage += this.fireReact(t, o, damage);
           // 暗殺：弱った敵を背後から刺すと一撃
           if (behind && def.assassinate && !odef.boss && o.hp <= o.maxHp * def.assassinate) damage = o.hp;
           this.consumeOnHit(t, o);
@@ -1761,7 +1771,11 @@ export class Battle {
       if (this.dodgeByDecoy(t, o)) continue;
       // 跳び掛かり（盗賊。DECISIONS 287）：背中から当てると倍率・フック強襲の上乗せ・キャラごとの追加効果
       const pounce = !!w.leap!.once;
-      const behind = pounce && (!!def.alwaysBehind || (o.facing === t.facing && (o.x - t.x) * t.facing >= 0));
+      const backFacing = o.facing === t.facing && (o.x - t.x) * t.facing >= 0;
+      // 眠りの不意打ち（状態の反応）：眠っている敵への跳び掛かりは背中から当たった扱い
+      const sleepAmbush = pounce && REACTIONS.on && !!o.asleep && !def.alwaysBehind && !backFacing;
+      const behind = pounce && (!!def.alwaysBehind || backFacing || sleepAmbush);
+      if (sleepAmbush) this.emitReact(o, t, REACT.ambush);
       const fx = pounce ? def.stabEffect : undefined;
       const backMult = behind ? (fx?.kind === 'backstab' ? fx.mult : def.backstab ?? w.leap!.backstab ?? 1) : 1;
       const strike = pounce && t.hookStrikeReady ? def.hookStrike ?? 1 : 1;
@@ -1778,6 +1792,7 @@ export class Battle {
       // 暗殺：弱った敵を背後から一撃
       if (behind && def.assassinate && !od.boss && o.hp <= o.maxHp * def.assassinate) damage = o.hp;
       damage += this.takeWrath(t, o);
+      if (REACTIONS.on && FIRE_USERS.includes(def.id)) damage += this.fireReact(t, o, damage);
       if (pounce) {
         t.hookStrikeReady = false;
         // 刺して離れる：当たると移動力が戻る（ターン制）
@@ -2448,9 +2463,20 @@ export class Battle {
     let cy0 = col.y;
     for (const ct of this.chainTargets(owner, col.x, col.y, wh)) {
       this.emit({ type: 'chain', tick: this.tick, sourceId: owner.id, targetId: ct.id, x: cx0, y: cy0, tx: ct.x, ty: ct.y - 8 });
-      hits.push({ t: ct, damage: Math.round(this.chainDamage(owner, ct, wh) * this.skillPower(owner, p.weaponId)), hitType: 'chain' });
+      // 感電（状態の反応）：印・脆弱の付いた敵への連鎖は ×1.5
+      const shock = REACTIONS.on && (ct.mark || (ct.vuln ?? 0) > 0) && ct.team !== owner.team;
+      if (shock) this.emitReact(ct, owner, REACT.shock);
+      hits.push({ t: ct, damage: Math.round(this.chainDamage(owner, ct, wh) * this.skillPower(owner, p.weaponId) * (shock ? REACTIONS.shock : 1)), hitType: 'chain' });
       cx0 = ct.x;
       cy0 = ct.y - 8;
+    }
+    // 状態の反応（DECISIONS 462）：火の攻撃が毒の敵に当たると引火、凍った敵に当たると溶解。ボルカの火薬師
+    const fire = isFireHit(this.defOf(owner).id, wh, p.weaponId);
+    const pyro = this.defOf(owner).pyro;
+    for (const r of hits) {
+      if (r.hitType === 'chain' || r.hitType === 'poison' || r.t.team === owner.team || r.damage <= 0) continue;
+      if (pyro && this.inOwnFire(r.t, owner.team)) r.damage = Math.round(r.damage * pyro);
+      if (fire) r.damage += this.fireReact(owner, r.t, r.damage);
     }
     // 騎士の肩代わり：盾を構えた騎士の近くの仲間への攻撃は、騎士が代わりに受ける
     for (const r of hits) {
@@ -2526,6 +2552,7 @@ export class Battle {
         }
         if (wh.sleep && !this.tanks[t.id].asleep && !this.defOf(t).boss) {
           t.asleep = true;
+          t.sleptBy = owner.id;
           this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'sleep', value: 1, x: t.x, y: t.y });
         }
         if (wh.poison) {
@@ -2620,7 +2647,9 @@ export class Battle {
         const k = this.skillPower(owner, p.weaponId);
         const h = Math.round(wh.vineWall.h * Math.min(1.4, k));
         // 地面に刺さったら、刺さった所の少し下（埋まった根元）から伸ばす
-        const cells = this.terrain.addPillar(col.x, col.y + 4, wh.vineWall.w, h, avoid);
+        const added: number[] = [];
+        const cells = this.terrain.addPillar(col.x, col.y + 4, wh.vineWall.w, h, avoid, REACTIONS.on ? added : undefined);
+        for (const c of added) this.vineCells.set(c, owner.id);
         if (cells > 0) this.emit({ type: 'island', tick: this.tick, x: col.x, y: col.y - h / 2, w: wh.vineWall.w, cells });
       }
       if (wh.vineBridge && p.vinePath) {
@@ -2781,6 +2810,7 @@ export class Battle {
         for (const t of foes(230)) {
           if (this.defOf(t).boss || t.asleep) continue;
           t.asleep = true;
+          t.sleptBy = owner.id;
           status(t, 'sleep', 1);
           points.push(hit(t));
         }
@@ -2951,6 +2981,7 @@ export class Battle {
     }
     if (asleep && !boss) {
       foe.asleep = true;
+      foe.sleptBy = owner.id;
       st('sleep', 1);
     }
   }
@@ -3008,7 +3039,10 @@ export class Battle {
     if (wh.buff) {
       for (const t of this.tanks) {
         if (!t.alive || t.team !== owner.team || !near(t, wh.buff.radius)) continue;
-        this.giveBuff(t, owner, 1 + (wh.buff.attack - 1) * k, wh.buff.actions + (this.defOf(owner).buffActionsAdd ?? 0));
+        // 黄昏の祈り（エルド。DECISIONS 462）：HPが半分以下の仲間には攻撃アップが ×lowHpBuff
+        const lhb = this.defOf(owner).lowHpBuff;
+        const lowK = lhb && t.hp <= t.maxHp * 0.5 ? lhb : 1;
+        this.giveBuff(t, owner, 1 + (wh.buff.attack - 1) * k * lowK, wh.buff.actions + (this.defOf(owner).buffActionsAdd ?? 0));
         // 鼓舞した仲間に、自分の最大HPで盾（ゴンザ。DECISIONS 439）
         const bs = this.statSkillFor(owner, weaponId, 'allyShield');
         if (bs && !t.mob) {
@@ -3558,11 +3592,40 @@ export class Battle {
     if (o?.duel?.withId === t.id) o.duel = undefined;
     this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'duelEnd', value: 0, x: t.x, y: t.y });
   }
+  /** 状態の反応の表示 */
+  private emitReact(t: TankState, owner: TankState, code: number): void {
+    this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'react', value: code, x: t.x, y: t.y });
+  }
+  /** 火の攻撃が当たった：毒なら引火（残りをまとめて・燃焼は除く）、凍結なら溶解（base の ×1.5 ぶん）。上乗せするダメージを返す */
+  private fireReact(owner: TankState, t: TankState, base = 0, melt = true): number {
+    let add = 0;
+    if (t.poison && !t.poison.burn && t.poison.turns > 0) {
+      add += Math.round(t.poison.damage * t.poison.turns * REACTIONS.ignite * Math.min(1, this.defOf(t).armor));
+      t.poison = undefined;
+      this.emitReact(t, owner, REACT.ignite);
+    }
+    if (melt && t.frozen) {
+      t.frozen = undefined;
+      this.emitReact(t, owner, REACT.melt);
+      add += Math.round(base * (REACTIONS.melt - 1));
+    }
+    return add;
+  }
+  /** 同じチームの火の海の中にいるか（ボルカの火薬師） */
+  private inOwnFire(t: TankState, team: number): boolean {
+    return this.zones.some((z) => z.kind === 'fire' && z.team === team && Math.hypot(t.x - z.x, t.y - 8 - z.y) <= z.radius);
+  }
   incomingMult(owner: TankState, target: TankState): number {
     if (target.team === owner.team) return 1;
     let m = 1;
     if (target.vuln) m *= 1 + target.vuln;
     if (target.ward) m *= target.ward;
+    // 子守歌（ハルモニア。DECISIONS 462）：眠らせた本人が子守歌持ちなら、起こす一撃は誰のでも ×lullaby
+    if (target.asleep && target.sleptBy !== undefined) {
+      const sl = this.tanks[target.sleptBy];
+      const lb = sl ? this.defOf(sl).lullaby : undefined;
+      if (lb && sl!.team === owner.team) m *= lb;
+    }
     if (this.fields.length && this.inSanctuary(target)) m *= 0.75;
     // 決闘（DECISIONS 396）：本人から相手へ ×mult、相手からそれ以外へは ×others（本人の他への攻撃は等倍）
     const d = owner.duel;
@@ -4209,6 +4272,17 @@ export class Battle {
         }
         if (t.team === z.team) continue;
         this.turnEffect(z.kind === 'frost' ? 'frostZone' : 'fireZone', t, z.ownerId);
+        // 引火・溶解（状態の反応）：火の海の中で手番を始めた毒・凍結の敵（HP1 は残す）
+        const zsrc = this.tanks[z.ownerId];
+        if (z.kind === 'fire' && REACTIONS.on && zsrc) {
+          const add = Math.min(this.fireReact(zsrc, t, 0, false), t.hp - 1);
+          if (add > 0) {
+            t.hp -= add;
+            t.stats.damageTaken += add;
+            zsrc.stats.damageDealt += add;
+            this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: z.ownerId, amount: add, hitType: 'zone', x: t.x, y: t.y - 10, hpAfter: t.hp });
+          }
+        }
         // 火・吹雪：ダメージ（場ではHP1未満にならない）。吹雪は歩ける距離が半分
         const amount = Math.min(Math.round(z.amount * Math.min(1, this.defOf(t).armor)), t.hp - 1);
         if (amount > 0) {

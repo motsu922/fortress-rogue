@@ -205,6 +205,8 @@ export interface PhysicsEnv {
   wind: number;
   /** 星門（DECISIONS 380） */
   gates?: readonly GateView[];
+  /** 蔓の壁のセル（y * 幅 + x → 置いたキャラの id。DECISIONS 462）：味方の弾は通り抜け、置いた人の連鎖が乗る */
+  vines?: ReadonlyMap<number, number>;
 }
 
 export type Collision =
@@ -485,6 +487,23 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
       }
     }
     if (p.prey === undefined && terrain.isSolid(sx, sy)) {
+      // 蔓の壁（リーフェ。DECISIONS 462）：味方の弾は通り抜け、置いた人の連鎖が乗る（敵の弾は止まる）
+      const vineId = env.vines?.get(Math.floor(sy) * terrain.width + Math.floor(sx));
+      if (vineId !== undefined && ownerTeam !== undefined) {
+        const vt = env.tanks.find((t) => t.id === vineId);
+        if (vt && vt.alive && vt.team === ownerTeam) {
+          if (vt.id !== p.ownerId && vt.link && !p.carryId && (p.links?.length ?? 0) < LINK_MAX && !p.links?.includes(vt.id)) {
+            p.links = [...(p.links ?? []), vt.id];
+            p.linkDefs = [...(p.linkDefs ?? []), vt.link];
+            applyLinkToProjectile(p, vt.link);
+            if (p.links.length === 2) p.warhead = { ...p.warhead, damage: Math.round(p.warhead.damage * (1 + LINK_STACK_POWER)) };
+            (p.linkHits ??= []).push({ x: sx, y: sy, tankId: vt.id });
+          }
+          freeX = sx;
+          freeY = sy;
+          continue;
+        }
+      }
       // 貫通弾は残り距離がある間は地形を通り抜ける
       if ((p.pierceLeft ?? 0) > 0) {
         p.pierceLeft = (p.pierceLeft ?? 0) - subLen;

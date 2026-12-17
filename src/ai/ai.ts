@@ -548,7 +548,7 @@ function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile,
   me.x = shooter.x;
   me.y = shooter.y;
   me.slope = shooter.slope;
-  const env: PhysicsEnv = { terrain: battle.terrain, tanks: tanks.map((t) => hitboxOf(t, battle.defOf(t))), wind: battle.wind, gates: battle.gateViews() };
+  const env: PhysicsEnv = { terrain: battle.terrain, tanks: tanks.map((t) => hitboxOf(t, battle.defOf(t))), wind: battle.wind, gates: battle.gateViews(), vines: battle.vineCells.size ? battle.vineCells : undefined };
   const enemies = tanks.filter((t) => t.alive && t.team !== shooter.team);
   if (enemies.length === 0) return [];
   const nearest = enemies.reduce((a, b) => (Math.abs(a.x - me.x) < Math.abs(b.x - me.x) ? a : b));
@@ -795,7 +795,7 @@ export function instantValue(battle: Battle, me: TankState, kind: 'night' | 'sto
 /** 細かい角度・パワーで最良候補の周辺を再探索 */
 function* refineGen(battle: Battle, shooter: TankState, c: ShotCandidate, step: number, out?: { gain: number }): Generator<void, ShotCandidate> {
   const tanks = battle.tanks.map(cloneTank);
-  const env: PhysicsEnv = { terrain: battle.terrain, tanks: tanks.map((t) => hitboxOf(t, battle.defOf(t))), wind: battle.wind, gates: battle.gateViews() };
+  const env: PhysicsEnv = { terrain: battle.terrain, tanks: tanks.map((t) => hitboxOf(t, battle.defOf(t))), wind: battle.wind, gates: battle.gateViews(), vines: battle.vineCells.size ? battle.vineCells : undefined };
   let best = c;
   let bestScore = -Infinity;
   let base = -Infinity;
@@ -980,7 +980,7 @@ export class ShotSearch {
     this.tanks = battle.tanks.map(cloneTank);
     this.me = this.tanks[unitId];
     this.ws = battle.defOf(shooter).windScale ?? 1;
-    this.env = { terrain: battle.terrain, tanks: this.tanks.map((t) => hitboxOf(t, battle.defOf(t))), wind: battle.wind, gates: battle.gateViews() };
+    this.env = { terrain: battle.terrain, tanks: this.tanks.map((t) => hitboxOf(t, battle.defOf(t))), wind: battle.wind, gates: battle.gateViews(), vines: battle.vineCells.size ? battle.vineCells : undefined };
     const enemies = this.tanks.filter((t) => t.alive && t.team !== shooter.team);
     if (enemies.length === 0 || weapons.length === 0) {
       this.done = true;

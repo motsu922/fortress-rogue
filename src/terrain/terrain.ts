@@ -287,7 +287,7 @@ export class Terrain {
    * 蔓の壁（リーフェ。DECISIONS 391）：(cx, bottomY) から上へ、幅 w・高さ h の柱を伸ばす。空いたセルだけ埋める（味方・敵の体は避ける）。
    * 上の端は草（立てる足場）
    */
-  addPillar(cx: number, bottomY: number, w: number, h: number, avoid: Rect[]): number {
+  addPillar(cx: number, bottomY: number, w: number, h: number, avoid: Rect[], out?: number[]): number {
     let added = 0;
     const x0 = Math.round(cx - w / 2);
     const yb = Math.round(bottomY);
@@ -297,6 +297,7 @@ export class Terrain {
         if (y >= this.height || this.cells[y * this.width + x] !== Material.Empty) continue;
         if (avoid.some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)) continue;
         this.cells[y * this.width + x] = y <= yb - h + 3 ? Material.Grass : Material.Wood;
+        out?.push(y * this.width + x);
         added++;
       }
     }

@@ -261,6 +261,12 @@ export interface TankDef {
   signature?: WeaponId;
   /** 強化わざ（鼓舞の歌など warhead.buff を持つわざ）の倍率・早める量を、このキャラだけ変える（DECISIONS 293） */
   buffTweak?: { attack?: number; haste?: number };
+  /** 子守歌（ハルモニア。DECISIONS 462）：自分が眠らせた敵を起こす一撃 ×この値 */
+  lullaby?: number;
+  /** 火薬師（ボルカ。DECISIONS 462）：味方の火の海の中にいる敵への自分の攻撃 ×この値 */
+  pyro?: number;
+  /** 黄昏の祈り（エルド。DECISIONS 462）：祈りの鐘の攻撃アップが、HPが半分以下の仲間には ×この値 */
+  lowHpBuff?: number;
   /** 開幕の使い魔：戦闘の始めに、このわざの使い魔を自分の前に置いた状態で始まる（DECISIONS 289） */
   openingFamiliar?: WeaponId;
   /** 守護：radius 内の味方（自分以外）が受けるダメージを mult 倍 */
@@ -1014,7 +1020,7 @@ const LIMITED: TankDef[] = [
   limited('storm', { id: 'elf_archer', rarity: 'SR', name: 'リーフェ', epithet: '森の射手', nameEn: 'LIEFE', role: '精密射撃',
     description: '森の声を聴く少女。刺さった矢から蔓を伸ばし、壁や橋を編む。戦場の形そのものを変える射手。',
     windScale: 0.7, firepower: 1.0, weapons: ['normal', 'vine_wall', 'vine_bridge'], signature: 'vine_wall',
-    trait: { name: '蔓の矢', text: '蔓の壁・蔓の橋で地形を足せる（蔓は爆発で壊せる）・矢が風の影響を受けにくい' },
+    trait: { name: '蔓の矢', text: '蔓の壁・蔓の橋で地形を足せる（蔓は爆発で壊せる）・味方の弾は蔓の壁を通り抜け、リーフェの連鎖が乗る（敵の弾は止める）・矢が風の影響を受けにくい' },
     weaponNames: { normal: '矢' } }),
   limited('storm', { id: 'shadow_hunter', rarity: 'SR', name: 'ノクト', epithet: '影弓の狩人', nameEn: 'NOCT', role: '精密射撃・スロウ',
     description: '夜にだけ狩りをする寡黙な狩人。一度狙った獲物は、壁の向こうへ隠れても逃がさない。',
@@ -1086,8 +1092,8 @@ const LIMITED: TankDef[] = [
     weaponNames: { normal: '桜弾', sakura_field: '桜の結界', purge_return: '祓い返し' } }),
   limited('medic', { id: 'twilight_priest', statSkill: { weapon: 'life_drain', kind: 'targetHp', mult: 0.15 }, rarity: 'SR', name: 'エルド', epithet: '黄昏の司祭', nameEn: 'ELD', role: '回復・鼓舞',
     description: '老いた司祭。傷の深い者ほど手厚く癒やす。',
-    maxHp: 1045, healCurse: 2, healCutAura: 1, healInvertAura: 0.5, weapons: ['life_drain', 'repair', 'rally'], lowHpHealMult: 1.15, delayMult: 1.0, buffTweak: { attack: 1.2, haste: 20 },
-    trait: { name: '黄昏の祈り', text: 'HPが半分以下の仲間を回復すると、回復量が1.15倍・祈りの鐘は攻撃 1.2倍・手番を早める量は控えめ・吸命が当たった敵は手番2回のあいだ回復を受けない・いるだけで敵の回復は半分になり、その回復量の半分がダメージになる' },
+    maxHp: 1045, healCurse: 2, healCutAura: 1, healInvertAura: 0.5, weapons: ['life_drain', 'repair', 'rally'], lowHpHealMult: 1.15, delayMult: 1.0, buffTweak: { attack: 1.2, haste: 20 }, lowHpBuff: 1.5,
+    trait: { name: '黄昏の祈り', text: 'HPが半分以下の仲間を回復すると、回復量が1.15倍・祈りの鐘は攻撃 1.2倍、HPが半分以下の仲間には 1.3倍・手番を早める量は控えめ・吸命が当たった敵は手番2回のあいだ回復を受けない・いるだけで敵の回復は半分になり、その回復量の半分がダメージになる' },
     weaponNames: { life_drain: '黄昏の吸命', repair: '黄昏の癒し', rally: '祈りの鐘' } }),
   limited('medic', { id: 'flower_fairy', rarity: 'SSR', name: 'フローラ', epithet: '花舞の妖精姫', nameEn: 'FLORA', role: '眠り・開花',
     description: '花畑の妖精の姫。眠りの花粉でいたずらをし、仲間がつけた毒や凍えを花に変えて咲かせる。',
@@ -1102,7 +1108,9 @@ const LIMITED: TankDef[] = [
     weaponNames: { normal: '月の矢', moon_triple: '月光の三連矢', rail: '月影の狙撃' } }),
   limited('vulcan_titan', { id: 'powder_alchemist', rarity: 'SR', name: 'ボルカ', epithet: '火薬師', nameEn: 'VOLKA', role: '罠・破壊',
     description: '爆発こそ芸術と言い張る陽気な火薬職人。爆薬樽を仕掛け、爆風で起爆して大爆発させる。',
-    maxHp: 1150, firepower: 1.08, weapons: ['normal', 'fire_field', 'powder_keg'], weaponNames: { normal: '火薬瓶', fire_field: '火の海', powder_keg: '爆薬樽' } }),
+    maxHp: 1150, firepower: 1.08, weapons: ['normal', 'fire_field', 'powder_keg'], pyro: 1.3,
+    trait: { name: '火薬師', text: '攻撃はすべて火（毒の敵は引火・凍った敵は溶解）・味方の火の海の中にいる敵への攻撃 1.3倍・火薬瓶を当てた敵に弱点の印' },
+    weaponNames: { normal: '火薬瓶', fire_field: '火の海', powder_keg: '爆薬樽' } }),
   limited('vulcan_titan', { id: 'time_alchemist', rarity: 'SSR', name: 'クロノア', epithet: '時の錬金術師', nameEn: 'CHRONOA', role: '時間操作・支援',
     description: '時の砂を調合する少女。いつも少しだけ未来を見ている。仲間の手番を早め、敵の動きを遅くする。',
     maxHp: 1150, firepower: 1.15, weapons: ['normal', 'rally', 'time_sand'], buffActionsAdd: 1,
@@ -1141,7 +1149,8 @@ const LIMITED: TankDef[] = [
     weaponNames: { normal: '光弾', repair: '癒しの祈り', revive: '復活の祈り' } }),
   limited('medic', { id: 'harmonia', rarity: 'SSR', name: 'ハルモニア', epithet: '星詠みの歌姫', nameEn: 'HARMONIA', role: '手番・支援',
     description: '星の竪琴を奏でる歌姫。歌声で仲間をもう一度舞台に立たせ、子守歌で敵を眠らせる。',
-    maxHp: 950, firepower: 1, weapons: ['normal', 'encore', 'sleep_pollen'], signature: 'encore',
+    maxHp: 950, firepower: 1, weapons: ['normal', 'encore', 'sleep_pollen'], signature: 'encore', lullaby: 1.5,
+    trait: { name: '星の子守歌', text: 'アンコールで仲間の手番をすぐもう一度・子守歌で眠らせた敵を起こす一撃は、誰が当てても1.5倍' },
     weaponNames: { normal: '音符の弾', sleep_pollen: '子守歌' } }),
   limited('vulcan_titan', { id: 'marionetta', rarity: 'SSR', name: 'マリオネッタ', epithet: '人形劇の女王', nameEn: 'MARIONETTA', role: '使い魔・号令',
     description: '千の糸を操る人形劇団の座長。幕が上がるときにはもう、からくり騎士が舞台に立っている。糸で絡め取った敵へ、騎士がすかさず斬りかかる。号令ひとつで、味方の使い魔すべてが勢いづく。',

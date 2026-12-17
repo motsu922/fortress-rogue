@@ -1,5 +1,6 @@
 import { STAMINA } from '../data/turns';
 import { REALTIME } from '../data/realtime';
+import { REACT_COLOR, REACT_TEXT } from '../data/reactions';
 import { awakening, unitLevel } from '../meta/progression';
 import { haptic } from '../platform/haptics';
 import Phaser from 'phaser';
@@ -2980,6 +2981,10 @@ export class BattleScene extends Phaser.Scene {
         } else if (e.kind === 'freeze') {
           this.popup({ x: t.x, y: t.y - 66, text: '凍結（動けない）', color: 0x9ae0ff });
           this.effects.splitBurst(t.x, t.y - 10, 0x9ae0ff);
+        } else if (e.kind === 'react') {
+          const c = REACT_COLOR[e.value] ?? 0xffffff;
+          this.popup({ x: t.x, y: t.y - 78, text: REACT_TEXT[e.value] ?? '', color: c, big: true });
+          this.effects.splitBurst(t.x, t.y - 14, c);
         } else if (e.kind === 'nightmare') {
           this.popup({ x: t.x, y: t.y - 66, text: '悪夢', color: 0xc070ff, big: true });
           this.playFx('sleep', t.x, t.y - 16, 50);
