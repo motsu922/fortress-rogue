@@ -355,7 +355,8 @@ export class BattleScene extends Phaser.Scene {
     this.scene.launch('Hud', { battle: this });
     this.scene.bringToTop('Hud');
     // 戦闘のBGM：ステージの雰囲気に合わせた曲（ボス戦は闘技場）
-    audio.playBgm('battle', bgmForStage(stageId, this.config.formation === 'boss' && this.config.mode !== 'practice'));
+    // 対戦（ランク戦・昇格戦）も闘技場の曲（DECISIONS 468）
+    audio.playBgm('battle', bgmForStage(stageId, (this.config.formation === 'boss' && this.config.mode !== 'practice') || !!this.config.arena));
     // 勝利・敗北の短い曲は、終わった瞬間に鳴らしたいので先に読み込む
     audio.preloadBgm('win');
     audio.preloadBgm('lose');

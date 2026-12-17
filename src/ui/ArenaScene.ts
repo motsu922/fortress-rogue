@@ -6,12 +6,13 @@ import Phaser from 'phaser';
 import { menuDock } from './menuDock';
 import { audio } from '../audio/audio';
 import { TANKS } from '../data/tanks';
+import type { TankId } from '../data/tanks';
 import { ARENA, arenaHeroMods, arenaOf, arenaOpponents, ensureSeason, gateOpponent, gateReady, nextRank, rankIndex, rankOf, rerollArena, seasonDaysLeft, seasonName, teamStrength } from '../meta/arena';
 import { PVP } from '../data/pvp';
 import { applyDefenseLogs, buildDefense, cycleName, pickOpponents, playerName, pvpOf } from '../meta/pvp';
 import type { PvpOpponent, RemoteDefense } from '../meta/pvp';
 import { pvpBackend } from '../net/pvpBackend';
-import { starLabel } from '../meta/collection';
+import { starLabel, unitById } from '../meta/collection';
 import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { currencyIcon, walletBar } from './currency';
@@ -21,6 +22,7 @@ import { services } from './services';
 import { COLORS, NeonButton, drawCard, fadeIn, headerBar, openModal, sectionTitle, sparkles, textJP, textPX } from './widgets';
 import { rewardRow } from './rewardRow';
 import { rankEmblem } from './rankEmblem';
+import { arenaBg, arenaImage, hasArena } from './arenaLook';
 
 const TIER_COLOR = [COLORS.green, COLORS.cyan, COLORS.red];
 
@@ -38,16 +40,26 @@ export class ArenaScene extends Phaser.Scene {
   private netText?: Phaser.GameObjects.Text;
 
   create(data?: { keep?: boolean }) {
+    this.vsShown = false;
     fadeIn(this);
     services.bg?.setTheme('sunsetCanyon');
-    menuBg(this, 'dusk');
+    // 闘技場の背景と曲（DECISIONS 468）。絵が無ければ今までの夕暮れの背景
+    const bg = arenaBg(this) ?? menuBg(this, 'dusk');
+    audio.playBgm('title', 'arena');
+    // 対戦の外（ホーム・強化など）へ移ったら、いつものタイトルの曲に戻す
+    this.events.once('shutdown', () => {
+      this.game.events.once(Phaser.Core.Events.POST_STEP, () => {
+        const on = this.game.scene.getScenes(true).map((s) => s.scene.key);
+        if (!on.some((k) => k === 'Select' || k === 'Battle' || k === 'Arena')) audio.playTitleBgm();
+      });
+    });
     const veil = this.add.graphics();
-    veil.fillStyle(0x1a0e06, 0.45);
+    veil.fillStyle(0x1a0e06, bg && hasArena(this, 'arena_bg') ? 0.3 : 0.45);
     veil.fillRect(-640, -360, 2560, 1440);
     // シーズン（月ごと）の切り替え：前のシーズンの報酬を渡す（DECISIONS 192）
     ensureSeason(save);
     persist();
-    headerBar(this, '対戦', '他のプレイヤーの守り・ライバルとランク戦');
+    this.drawHeader();
     menuDock(this);
     walletBar(this, 1256, 6, { size: 16 });
     this.drawRank();
@@ -253,21 +265,36 @@ export class ArenaScene extends Phaser.Scene {
     });
   }
 
+  /** 見出し：赤い旗に「闘技場」（絵が無ければ今までの見出し） */
+  private drawHeader() {
+    if (!hasArena(this, 'arena_banner')) {
+      headerBar(this, '闘技場', '他のプレイヤーの守り・ライバルとランク戦');
+      return;
+    }
+    headerBar(this, '');
+    arenaImage(this, 'arena_banner', 150, 34, 252, 84);
+    textJP(this, 150, 47, '闘技場', 26, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 6).setName('arena-title');
+    textJP(this, 292, 18, '他のプレイヤーの守り・ライバルとランク戦', 18, COLORS.text);
+  }
+
   /** 左：今のランク・ポイント・戦績・自分の戦力 */
   private drawRank() {
     const st = arenaOf(save);
     const r = rankOf(st.points);
     const g = this.add.graphics();
     drawCard(g, 24, 76, 300, 560, rankIndex(st.points) >= 3 ? 'SSR' : 'SR');
-    textJP(this, 174, 100, 'いまのランク', 18, COLORS.dim).setOrigin(0.5, 0);
-    // ランクの紋章（DECISIONS 466）
-    rankEmblem(this, 174, 202, rankIndex(st.points), 150).setName('arena-emblem');
-    if (rankIndex(st.points) >= 4) sparkles(this, this.add.container(0, 0), 104, 128, 140, 148, 0xffffff, 3);
-    textJP(this, 174, 280, r.name, 30, r.color).setOrigin(0.5, 0).setStroke('#1a0e06', 6).setName('arena-rank');
-    textPX(this, 174, 326, `${st.points} pt`, 26, COLORS.text).setOrigin(0.5, 0).setName('arena-points');
+    // ランクの紋章（DECISIONS 466）。台座の絵があれば、たいまつの台に載せる（DECISIONS 468）
+    const plinth = arenaImage(this, 'arena_plinth', 174, 262, 190, 95);
+    textJP(this, 174, plinth ? 88 : 100, 'いまのランク', 18, COLORS.dim).setOrigin(0.5, 0);
+    if (plinth) rankEmblem(this, 174, 184, rankIndex(st.points), 124).setName('arena-emblem');
+    else rankEmblem(this, 174, 202, rankIndex(st.points), 150).setName('arena-emblem');
+    if (rankIndex(st.points) >= 4) sparkles(this, this.add.container(0, 0), 104, 118, 140, 140, 0xffffff, 3);
+    const ry = plinth ? 312 : 280;
+    textJP(this, 174, ry, r.name, plinth ? 28 : 30, r.color).setOrigin(0.5, 0).setStroke('#1a0e06', 6).setName('arena-rank');
+    textPX(this, 174, ry + (plinth ? 36 : 46), `${st.points} pt`, plinth ? 22 : 26, COLORS.text).setOrigin(0.5, 0).setName('arena-points');
     const nx = nextRank(st.points);
     const gate = gateReady(save);
-    textJP(this, 174, 366, gate !== null ? `昇格戦に勝つと${ARENA.ranks[gate].name}！` : nx ? `${nx.name}まで あと ${nx.need}pt` : '最高ランク！', 16, gate !== null ? COLORS.yellow : COLORS.dim)
+    textJP(this, 174, plinth ? 376 : 366, gate !== null ? `昇格戦に勝つと${ARENA.ranks[gate].name}！` : nx ? `${nx.name}まで あと ${nx.need}pt` : '最高ランク！', 16, gate !== null ? COLORS.yellow : COLORS.dim)
       .setOrigin(0.5, 0)
       .setName('arena-next');
     sectionTitle(this, 44, 404, '戦績', 260);
@@ -284,48 +311,59 @@ export class ArenaScene extends Phaser.Scene {
     new NeonButton(this, 174, 612, { w: 240, h: 38, label: '報酬の一覧', size: 16, accent: COLORS.yellow, onPress: () => this.showSeasonTable() }).setName('arena-season-table');
   }
 
-  /** 相手の札：強さの段・名前・英雄3人（Lv・星）・戦力・勝ち負けのポイント・挑む */
+  /** 相手の札：強さの段・名前・英雄3人（Lv・星）・戦力・勝ち負けのポイント・挑む。闘技場の絵があれば鉄の札（昇格戦は金の札）に載せる（DECISIONS 468） */
   private drawOpponent(o: PvpOpponent & { gate?: number }, cx: number) {
     const t = ARENA.tiers[o.tier];
     const gate = o.gate !== undefined ? ARENA.gates[o.gate] : null;
     const x = cx - 140;
-    const g = this.add.graphics();
-    drawCard(g, x, 76, 280, 560, o.tier === 2 ? 'SSR' : o.tier === 1 ? 'SR' : 'R');
     const mid = x + 140;
-    if (gate && o.gate !== undefined) {
-      g.lineStyle(4, COLORS.yellow, 0.95).strokeRoundedRect(x + 2, 78, 276, 556, 16);
-      sparkles(this, this.add.container(0, 0), x + 20, 84, 240, 60, 0xffe8a8, 4);
+    const frame = arenaImage(this, gate ? 'arena_card_gate' : 'arena_card', mid, 356, 280, 560);
+    // 絵の札は内側が狭いので、文字と英雄の札を少し詰める
+    const L = frame
+      ? { head: 140, name: 164, nameSize: 20, line: 192, lineSize: 13, heroY: 214, heroStep: 88, heroX: 40, heroW: 200, heroH: 80, unitX: 70, unitScale: 1.6, textX: 104, textMax: 130, pts: 480, gems: 514, btnY: 602, btnW: 200, btnH: 54, headMax: 168, emblemX: 52, emblemY: 152, emblemSize: 30 }
+      : { head: 92, name: 124, nameSize: 24, line: 160, lineSize: 14, heroY: 200, heroStep: 108, heroX: 14, heroW: 252, heroH: 98, unitX: 62, unitScale: 2, textX: 112, textMax: 146, pts: 520, gems: 552, btnY: 590, btnW: 240, btnH: 62, headMax: 206, emblemX: 34, emblemY: 104, emblemSize: 44 };
+    if (!frame) {
+      const g = this.add.graphics();
+      drawCard(g, x, 76, 280, 560, o.tier === 2 ? 'SSR' : o.tier === 1 ? 'SR' : 'R');
+      if (gate) g.lineStyle(4, COLORS.yellow, 0.95).strokeRoundedRect(x + 2, 78, 276, 556, 16);
     }
+    if (gate) sparkles(this, this.add.container(0, 0), x + 20, frame ? 70 : 84, 240, 60, 0xffe8a8, 4);
     const head = gate && o.gate !== undefined ? `昇格戦：${ARENA.ranks[o.gate].name}へ` : o.uid ? `${t.label}・プレイヤー` : t.label;
     // 昇格戦は左に上がる先のランクの紋章（DECISIONS 466）
-    if (gate && o.gate !== undefined) rankEmblem(this, x + 34, 104, o.gate, 44);
-    const headText = gate ? textJP(this, x + 60, 94, head, 18, COLORS.yellow).setOrigin(0, 0) : textJP(this, mid, 92, head, 20, TIER_COLOR[o.tier]).setOrigin(0.5, 0);
-    if (gate && headText.width > 206) headText.setScale(206 / headText.width);
+    if (gate && o.gate !== undefined) rankEmblem(this, x + L.emblemX, L.emblemY, o.gate, L.emblemSize);
+    const hx = x + L.emblemX + L.emblemSize / 2 + 4;
+    const headText = gate ? textJP(this, hx, L.head, head, frame ? 16 : 18, COLORS.yellow).setOrigin(0, 0) : textJP(this, mid, L.head, head, frame ? 18 : 20, TIER_COLOR[o.tier]).setOrigin(0.5, 0);
+    if (gate && headText.width > L.headMax) headText.setScale(L.headMax / headText.width);
     headText.setStroke('#1a0e06', 4).setName(gate ? 'arena-gate' : o.uid ? `arena-player-${o.tier}` : '');
-    textJP(this, mid, 124, o.name, 24, COLORS.text).setOrigin(0.5, 0);
+    const nameText = textJP(this, mid, L.name, o.name, L.nameSize, COLORS.text).setOrigin(0.5, 0);
+    if (frame && nameText.width > 200) nameText.setScale(200 / nameText.width);
     const me = teamStrength(save).power;
     // 門番は戦力の代わりにひとこと（DECISIONS 464）
-    if (gate) textJP(this, mid, 160, `「${gate.line}」`, 14, COLORS.yellow).setOrigin(0.5, 0);
-    else textJP(this, mid, 160, `戦力 ${o.power}（自分 ${me}）`, 15, o.power > me ? COLORS.red : COLORS.dim).setOrigin(0.5, 0);
+    const lineText = gate
+      ? textJP(this, mid, L.line, `「${gate.line}」`, L.lineSize, COLORS.yellow).setOrigin(0.5, 0)
+      : textJP(this, mid, L.line, `戦力 ${o.power}（自分 ${me}）`, L.lineSize + 1, o.power > me ? COLORS.red : COLORS.dim).setOrigin(0.5, 0);
+    if (frame && lineText.width > 204) lineText.setScale(204 / lineText.width);
     o.heroes.forEach((h, k) => {
-      const hy = 200 + k * 108;
+      const hy = L.heroY + k * L.heroStep;
       const hg = this.add.graphics();
-      drawCard(hg, x + 14, hy, 252, 98, TANKS[h.tankId].rarity);
-      unitImage(this, x + 62, hy + 92, h.tankId, 1, 2 * PORTRAIT_SCALE).setFlipX(true);
+      drawCard(hg, x + L.heroX, hy, L.heroW, L.heroH, TANKS[h.tankId].rarity);
+      unitImage(this, x + L.unitX, hy + L.heroH - 6, h.tankId, 1, L.unitScale * PORTRAIT_SCALE).setFlipX(true);
       const d = TANKS[h.tankId];
-      const nm = textJP(this, x + 112, hy + 10, d.name, 18, COLORS.text);
-      if (nm.width > 146) nm.setScale(146 / nm.width);
-      textJP(this, x + 112, hy + 38, d.role, 13, COLORS.dim);
-      textJP(this, x + 112, hy + 62, `Lv${h.level}　${starLabel(h.stars)}`, 16, COLORS.yellow);
+      const nm = textJP(this, x + L.textX, hy + (frame ? 8 : 10), d.name, frame ? 16 : 18, COLORS.text);
+      if (nm.width > L.textMax) nm.setScale(L.textMax / nm.width);
+      textJP(this, x + L.textX, hy + (frame ? 30 : 38), d.role, frame ? 12 : 13, COLORS.dim);
+      textJP(this, x + L.textX, hy + (frame ? 50 : 62), `Lv${h.level}　${starLabel(h.stars)}`, frame ? 14 : 16, COLORS.yellow);
     });
     const winGems = (ARENA.gems.base + rankIndex(arenaOf(save).points) * ARENA.gems.perRank) * (gate ? ARENA.gateGemsMult : 1);
-    if (gate) textJP(this, mid, 520, `戦力 ${o.power}・負けても減らない`, 15, COLORS.text).setOrigin(0.5, 0);
-    else textJP(this, mid, 520, `勝ち +${t.win}pt ／ 負け ${t.lose}pt`, 16, COLORS.text).setOrigin(0.5, 0);
-    currencyIcon(this, mid - 56, 552, 'gems', 20);
-    textJP(this, mid - 42, 552, `勝利で +${winGems}`, 15, 0x7fe8ff).setOrigin(0, 0.5);
-    new NeonButton(this, mid, 590, {
-      w: 240,
-      h: 62,
+    const pts = gate
+      ? textJP(this, mid, L.pts, `戦力 ${o.power}・負けても減らない`, frame ? 14 : 15, COLORS.text).setOrigin(0.5, 0)
+      : textJP(this, mid, L.pts, `勝ち +${t.win}pt ／ 負け ${t.lose}pt`, frame ? 15 : 16, COLORS.text).setOrigin(0.5, 0);
+    if (frame && pts.width > 204) pts.setScale(204 / pts.width);
+    currencyIcon(this, mid - 56, L.gems, 'gems', 20);
+    textJP(this, mid - 42, L.gems, `勝利で +${winGems}`, 15, 0x7fe8ff).setOrigin(0, 0.5);
+    new NeonButton(this, mid, L.btnY, {
+      w: L.btnW,
+      h: L.btnH,
       label: '挑む',
       size: 26,
       accent: TIER_COLOR[o.tier],
@@ -345,8 +383,52 @@ export class ArenaScene extends Phaser.Scene {
             rivals: undefined,
           },
         };
-        this.scene.start('Select', { mode: 'vsAi', launch });
+        this.showVs(o, () => this.scene.start('Select', { mode: 'vsAi', launch }));
       },
     }).setName(gate ? 'arena-go-gate' : `arena-go-${o.tier}`);
+  }
+
+  /** 挑むと、闘技場の「VS」の幕を一瞬だけ出す（自分の編成 対 相手の英雄3人）。タップで飛ばせる。DECISIONS 468 */
+  private vsShown = false;
+  private showVs(o: PvpOpponent & { gate?: number }, go: () => void) {
+    if (this.vsShown) return;
+    this.vsShown = true;
+    audio.select();
+    const D = 5000;
+    const cx = 640;
+    const cy = 360;
+    const layer = this.add.container(0, 0).setDepth(D);
+    const shade = this.add.rectangle(cx, cy, 2560, 1440, 0x000000, 0.85).setInteractive();
+    layer.add(shade);
+    const back = arenaImage(this, 'arena_vs', cx, cy, 1280, 720);
+    if (back) layer.add(back.setDepth(D));
+    const mine = save.team.map((s) => unitById(save, s.unit)).filter((u): u is NonNullable<typeof u> => !!u).slice(0, 3);
+    const side = (ids: TankId[], left: boolean) => {
+      ids.forEach((id, k) => {
+        const ux = left ? 150 + k * 120 : 1130 - k * 120;
+        const uy = 470 + (k === 1 ? 40 : 0);
+        const img = unitImage(this, ux, uy, id, left ? 0 : 1, 2.4 * PORTRAIT_SCALE).setFlipX(!left);
+        layer.add(img);
+      });
+    };
+    side(mine.map((u) => u.tank), true);
+    side(o.heroes.map((h) => h.tankId), false);
+    const myName = textJP(this, 330, 540, playerName(save), 26, COLORS.cyan).setOrigin(0.5, 0).setStroke('#1a0e06', 6);
+    const opName = textJP(this, 950, 540, o.name, 26, o.gate !== undefined ? COLORS.yellow : COLORS.red).setOrigin(0.5, 0).setStroke('#1a0e06', 6);
+    for (const n of [myName, opName]) if (n.width > 420) n.setScale(420 / n.width);
+    const vs = textPX(this, cx, cy, 'VS', 110, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 10);
+    layer.add([myName, opName, vs]);
+    layer.setAlpha(0);
+    vs.setScale(2.2);
+    this.tweens.add({ targets: layer, alpha: 1, duration: 160 });
+    this.tweens.add({ targets: vs, scale: 1, duration: 260, ease: 'Back.Out' });
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      go();
+    };
+    this.time.delayedCall(1200, finish);
+    shade.once('pointerdown', finish);
   }
 }

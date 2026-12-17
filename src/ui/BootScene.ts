@@ -5,6 +5,7 @@ import { LINK_LOOK_IDS, linkLookKey } from '../data/links';
 import { loadGearImages } from './gearIcon';
 import { loadMaterialImages, loadOrbImages } from './materialIcon';
 import { loadRankEmblems } from './rankEmblem';
+import { loadArenaArt } from './arenaLook';
 import { loadCurrencyImages } from './currency';
 import { loadShardImage } from './storyArt';
 import { registerBlendModes } from '../rendering/blend';
@@ -55,6 +56,7 @@ export class BootScene extends Phaser.Scene {
     loadMaterialImages(this);
     loadOrbImages(this);
     loadRankEmblems(this);
+    loadArenaArt(this);
     loadCurrencyImages(this);
     loadShardImage(this);
     this.load.on('loaderror', () => {
