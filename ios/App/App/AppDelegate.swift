@@ -10,13 +10,38 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Override point for customization after application launch.
         configureAudioSession()
+        watchAudioChanges()
         return true
+    }
+
+    /// 音の受け渡しの設定は、ほかの物（広告の動画・画面収録の開始・イヤホンの抜き差し・電話など）に
+    /// 変えられたまま戻らないことがある。変わりそうな時にもう一度頼み直す（DECISIONS 472）。
+    func watchAudioChanges() {
+        let nc = NotificationCenter.default
+        nc.addObserver(forName: UIScreen.capturedDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.configureAudioSession()
+        }
+        nc.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.configureAudioSession()
+        }
+        nc.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            if raw == AVAudioSession.InterruptionType.ended.rawValue { self?.configureAudioSession() }
+        }
+        nc.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.configureAudioSession()
+        }
     }
 
     /// 音の受け渡しを小さく・48kHz にする（DECISIONS 456）。
     /// 録画の音が 1/50 秒ごとに 128 コマだけ鳴って残りが無音（「ブー」）だったため。
     /// 音の種類（マナーモードで鳴らない等）は変えない。
+    private var lastAudioConfig = Date.distantPast
     func configureAudioSession() {
+        // 頼み直しで通知がまた来ても、続けて何度も頼まない（0.5 秒あける）
+        let now = Date()
+        if now.timeIntervalSince(lastAudioConfig) < 0.5 { return }
+        lastAudioConfig = now
         let session = AVAudioSession.sharedInstance()
         try? session.setPreferredSampleRate(48000)
         try? session.setPreferredIOBufferDuration(0.005)
