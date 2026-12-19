@@ -101,7 +101,8 @@ export interface Projectile {
   /** 敵を貫く弾：もう貫いた敵（同じ敵には1回だけ） */
   passed?: number[];
   /** このステップで貫いた敵（advanceProjectiles が取り出して空にする） */
-  passHits?: { x: number; y: number; tankId: number }[];
+  /** vx・vy：当たった時の弾の速さ（跳ね返る前。頭の判定に使う。DECISIONS 508） */
+  passHits?: { x: number; y: number; tankId: number; vx?: number; vy?: number }[];
   /** 仲間投げ：運んでいる仲間 */
   carryId?: number;
   /** 連鎖：通り抜けた味方（同じ味方は1回だけ）と、乗った効果 */
@@ -483,7 +484,7 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
         // 跳ねる弾（DECISIONS 300）：跳ね返りが残っていれば、敵に当てて（直撃ダメージ）跳ね返り、飛び続ける。
         // 壁際など狭い所では、壁と敵の間を跳ねて何度も当たる
         if (weapon.behavior === 'bounce' && tank.id !== p.ownerId && (p.bouncesLeft ?? 0) > 0) {
-          (p.passHits ??= []).push({ x: sx, y: sy, tankId: tank.id });
+          (p.passHits ??= []).push({ x: sx, y: sy, tankId: tank.id, vx: p.vx, vy: p.vy });
           const cx = tank.x;
           const cy = tank.y - tank.h / 2;
           let nx = sx - cx;
@@ -523,7 +524,7 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
         const pierceMax = (weapon.pierceUnits ? weapon.pierceUnits.max + (ownerView?.pierceMaxAdd ?? 0) : 0) + (p.linkPierce ?? 0);
         if (pierceMax > 0 && tank.id !== p.ownerId && (p.passed?.length ?? 0) < pierceMax) {
           p.passed = [...(p.passed ?? []), tank.id];
-          (p.passHits ??= []).push({ x: sx, y: sy, tankId: tank.id });
+          (p.passHits ??= []).push({ x: sx, y: sy, tankId: tank.id, vx: p.vx, vy: p.vy });
           continue;
         }
         p.x = sx;

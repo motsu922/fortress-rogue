@@ -41,3 +41,27 @@ describe('頭の当たり（クリティカル）', () => {
     }
   });
 });
+
+/** 頭は体の箱の内側にあるので、弾の進む向きで頭を見る（DECISIONS 508） */
+describe('弾の向きで見る頭の判定', () => {
+  const wh = WEAPONS.normal.warhead;
+  const def = TANKS.storm;
+  const hb = def.hitbox;
+  const head = def.weakPoints[0];
+  const target = { id: 1, x: 100, y: 200, facing: 1 as const, def };
+  const hit = (x: number, y: number, dir?: { x: number; y: number }) => computeHit(target, { x, y, directTankId: 1, dir }, wh, 1, DEFAULT_HIT)?.hitType;
+  const top = 200 - hb.h;
+  const faceY = 200 + head.y + head.h / 2;
+  it('上から落ちてきた弾が頭の真上の縁に当たる → クリティカル（向きを見ないと体の命中だった）', () => {
+    expect(hit(100, top + 0.5)).toBe('direct');
+    expect(hit(100, top + 0.5, { x: 40, y: 300 })).toBe('weak');
+  });
+  it('横から顔の高さで当たる → クリティカル。前からも後ろからも', () => {
+    expect(hit(100 + hb.w / 2 - 0.5, faceY, { x: -400, y: 0 })).toBe('weak');
+    expect(hit(100 - hb.w / 2 + 0.5, faceY, { x: 400, y: 0 })).toBe('weak');
+  });
+  it('胸の高さ・肩の外側は頭まで届かない → ふつうの命中', () => {
+    expect(hit(100 + hb.w / 2 - 0.5, 200 - 10, { x: -400, y: 0 })).toBe('direct');
+    expect(hit(100 + hb.w / 2 - 0.5, top + 0.5, { x: 0, y: 300 })).toBe('direct');
+  });
+});

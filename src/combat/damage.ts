@@ -39,6 +39,27 @@ export function hitsWeakPoint(t: DamageTarget, px: number, py: number, padding: 
 }
 
 /**
+ * 弾の進む向きで見る頭の判定（DECISIONS 508）：直撃の点から進む向き（dir）へ reach px まで、体の箱の中を 0.5px ずつたどり、
+ * どこかで頭に入れば頭に当たったとする（上から頭に落ちた弾・横から顔に当たった弾。胸に当たった弾は頭まで届かない）
+ */
+export function rayHitsWeakPoint(t: DamageTarget, px: number, py: number, dir: { x: number; y: number }, reach: number, padding: number, padBelow = padding): boolean {
+  if (hitsWeakPoint(t, px, py, padding, padBelow)) return true;
+  const len = Math.hypot(dir.x, dir.y);
+  if (!(len > 0) || reach <= 0) return false;
+  const ux = dir.x / len;
+  const uy = dir.y / len;
+  const hw = t.def.hitbox.w / 2 + padding;
+  for (let s = 0.5; s <= reach; s += 0.5) {
+    const x = px + ux * s;
+    const y = py + uy * s;
+    // 体の箱を抜けたら、その先は見ない（頭の裏まで通り抜けない）
+    if (Math.abs(x - t.x) > hw + 1 || y < t.y - t.def.hitbox.h - padding - 1 || y > t.y + 1) break;
+    if (hitsWeakPoint(t, x, y, padding, padBelow)) return true;
+  }
+  return false;
+}
+
+/**
  * 命中区分とダメージを計算する。
  * - 直撃: 弾が戦車の矩形に接触。弱点矩形内なら弱点精密命中
  * - 至近弾: 矩形から nearMissRange 以内
@@ -46,7 +67,7 @@ export function hitsWeakPoint(t: DamageTarget, px: number, py: number, padding: 
  */
 export function computeHit(
   target: DamageTarget,
-  impact: { x: number; y: number; directTankId?: number },
+  impact: { x: number; y: number; directTankId?: number; dir?: { x: number; y: number } },
   warhead: WarheadDef,
   attackerFirepower: number,
   table: HitTable,
@@ -55,7 +76,11 @@ export function computeHit(
   let multiplier: number;
   let distance = 0;
   if (impact.directTankId === target.id) {
-    if (hitsWeakPoint(target, impact.x, impact.y, table.weakPointPadding, table.weakPadBelow ?? table.weakPointPadding)) {
+    const padBelow = table.weakPadBelow ?? table.weakPointPadding;
+    const head = impact.dir
+      ? rayHitsWeakPoint(target, impact.x, impact.y, impact.dir, table.headReach ?? 0, table.weakPointPadding, padBelow)
+      : hitsWeakPoint(target, impact.x, impact.y, table.weakPointPadding, padBelow);
+    if (head) {
       hitType = 'weak';
       multiplier = table.weakPoint;
     } else {

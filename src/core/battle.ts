@@ -1153,7 +1153,7 @@ export class Battle {
    * 1つの着弾が1両に与えるダメージ（副作用なし）。戦闘本体とAIの評価が共通で使う。
    * 命中区分 → 攻撃者の火力・弱点補正 → 被弾側の特性（重装甲など）の順に適用。
    */
-  hitFor(owner: TankState, target: TankState, x: number, y: number, directTankId: number | undefined, wh: WarheadDef, weaponId?: WeaponId, shot?: { dist?: number; linked?: boolean; prey?: boolean; familiar?: boolean }): HitResult | null {
+  hitFor(owner: TankState, target: TankState, x: number, y: number, directTankId: number | undefined, wh: WarheadDef, weaponId?: WeaponId, shot?: { dist?: number; linked?: boolean; prey?: boolean; familiar?: boolean; dir?: { x: number; y: number } }): HitResult | null {
     // 身を隠している（闇討ちの後）：攻撃を受けない
     if ((target.hidden ?? 0) > 0) return null;
     // 味方の攻撃は当たらない（撃った本人の自爆は従来どおり）
@@ -1161,7 +1161,7 @@ export class Battle {
     // 使い魔の弾は、置いた本人にも当たらない（DECISIONS 449）
     if (shot?.familiar && target.id === owner.id) return null;
     const tdef = this.defOf(target);
-    const r = computeHit({ id: target.id, x: target.x, y: target.y, facing: target.facing, def: tdef }, { x, y, directTankId }, wh, this.firepowerOf(owner), this.hitTableFor(owner));
+    const r = computeHit({ id: target.id, x: target.x, y: target.y, facing: target.facing, def: tdef }, { x, y, directTankId, dir: shot?.dir }, wh, this.firepowerOf(owner), this.hitTableFor(owner));
     if (!r) return null;
     const taken = (r.hitType === 'direct' || r.hitType === 'weak' ? (tdef.directTakenMult ?? 1) : (tdef.blastTakenMult ?? 1)) * this.guardFactor(target) * this.guardingFactor(target);
     // 弓使い（headshotKill）は矢の全部が、銃弾（executeOnWeak：狙撃・銃撃など）は、頭に当てれば一撃必殺（ボスは除く）
@@ -2235,7 +2235,7 @@ export class Battle {
       for (const lk of res.links) this.emitLink(lk.projectile, lk.x, lk.y, lk.tankId);
       for (const ps of res.passes) {
         this.curModBy = ps.projectile.modBy;
-        this.resolvePass(ps.projectile, ps.x, ps.y, ps.tankId);
+        this.resolvePass(ps.projectile, ps.x, ps.y, ps.tankId, ps.vx, ps.vy);
       }
       for (const im of res.impacts) {
         this.curModBy = im.projectile.modBy;
@@ -2418,7 +2418,7 @@ export class Battle {
       for (const lk of res.links) this.emitLink(lk.projectile, lk.x, lk.y, lk.tankId);
       for (const ps of res.passes) {
         this.curModBy = ps.projectile.modBy;
-        this.resolvePass(ps.projectile, ps.x, ps.y, ps.tankId);
+        this.resolvePass(ps.projectile, ps.x, ps.y, ps.tankId, ps.vx, ps.vy);
       }
       for (const im of res.impacts) {
         this.curModBy = im.projectile.modBy;
@@ -2447,16 +2447,17 @@ export class Battle {
     return far > 0 && rb > 1 ? 1 + (rb - 1) * (1 + far) : rb;
   }
   /** 弾の情報（装備の近距離・連鎖時の判定用） */
-  private shotInfo(p: Projectile, x: number, y: number): { dist?: number; linked?: boolean; prey?: boolean; familiar?: boolean } {
-    return { dist: p.ox === undefined || p.oy === undefined ? undefined : Math.hypot(x - p.ox, y - p.oy), linked: !!p.links?.length, prey: p.prey !== undefined, familiar: !!p.familiar };
+  private shotInfo(p: Projectile, x: number, y: number): { dist?: number; linked?: boolean; prey?: boolean; familiar?: boolean; dir: { x: number; y: number } } {
+    // dir：頭の判定は弾の進む向きで見る（DECISIONS 508）
+    return { dist: p.ox === undefined || p.oy === undefined ? undefined : Math.hypot(x - p.ox, y - p.oy), linked: !!p.links?.length, prey: p.prey !== undefined, familiar: !!p.familiar, dir: { x: p.vx, y: p.vy } };
   }
 
   /** 敵を貫く弾が敵の体を通り抜けた：その敵にだけ直撃ダメージ（爆発・地形の穴なし） */
-  private resolvePass(p: Projectile, x: number, y: number, tankId: number): void {
+  private resolvePass(p: Projectile, x: number, y: number, tankId: number, vx = p.vx, vy = p.vy): void {
     const owner = this.tanks[p.ownerId];
     const t = this.tanks[tankId];
     if (!owner || !t || !t.alive) return;
-    const r = this.hitFor(owner, t, x, y, tankId, p.warhead, p.weaponId, this.shotInfo(p, x, y));
+    const r = this.hitFor(owner, t, x, y, tankId, p.warhead, p.weaponId, { ...this.shotInfo(p, x, y), dir: { x: vx, y: vy } });
     this.emit({ type: 'bounce', tick: this.tick, projId: p.id, x, y, weaponId: p.weaponId });
     if (!r) return;
     if (this.dodgeByDecoy(owner, t)) return;

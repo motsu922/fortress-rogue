@@ -17,7 +17,7 @@ export interface AdvanceResult {
   spawned: { parent: Projectile; children: Projectile[] }[];
   bounces: { projectile: Projectile; x: number; y: number }[];
   /** 敵を貫いた当たり（爆発せず、その敵にだけ直撃ダメージ） */
-  passes: { projectile: Projectile; x: number; y: number; tankId: number }[];
+  passes: { projectile: Projectile; x: number; y: number; tankId: number; vx?: number; vy?: number }[];
   /** 連鎖：弾が味方（tankId）を通り抜けて、その味方の効果が乗った */
   links: { projectile: Projectile; x: number; y: number; tankId: number }[];
   /** 結晶の壁で跳ね返った（DECISIONS 477） */
@@ -137,6 +137,8 @@ export interface TracedImpact {
   time: number;
   /** 敵を貫いた当たり：tankId の敵にだけ、直撃ダメージ×passMult（爆風なし） */
   passMult?: number;
+  /** 当たった時の弾の向き（頭の判定に使う。DECISIONS 508） */
+  dir?: { x: number; y: number };
 }
 
 export interface TraceResult {
@@ -181,7 +183,7 @@ export function simulateShot(env: PhysicsEnv, initial: Projectile | Projectile[]
       }
     }
     for (const ps of r.passes) {
-      impacts.push({ x: ps.x, y: ps.y, kind: 'tank', tankId: ps.tankId, warhead: ps.projectile.warhead, time: ps.projectile.t, passMult: ((ps.projectile.weapon ?? WEAPONS[ps.projectile.weaponId]).pierceUnits?.damageMult ?? 0.85) + (env.tanks.find((t) => t.id === ps.projectile.ownerId)?.pierceBonus ?? 0) });
+      impacts.push({ x: ps.x, y: ps.y, kind: 'tank', tankId: ps.tankId, warhead: ps.projectile.warhead, time: ps.projectile.t, dir: { x: ps.vx ?? ps.projectile.vx, y: ps.vy ?? ps.projectile.vy }, passMult: ((ps.projectile.weapon ?? WEAPONS[ps.projectile.weaponId]).pierceUnits?.damageMult ?? 0.85) + (env.tanks.find((t) => t.id === ps.projectile.ownerId)?.pierceBonus ?? 0) });
     }
     for (const im of r.impacts) {
       if (recordPath) pathById.get(im.projectile.id)?.push({ x: im.collision.x, y: im.collision.y });
@@ -192,6 +194,7 @@ export function simulateShot(env: PhysicsEnv, initial: Projectile | Projectile[]
         tankId: im.collision.kind === 'tank' ? im.collision.tankId : undefined,
         warhead: im.projectile.warhead,
         time: im.projectile.t,
+        dir: { x: im.projectile.vx, y: im.projectile.vy },
       });
     }
     for (const p of list) {

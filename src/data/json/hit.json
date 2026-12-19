@@ -5,5 +5,7 @@
   "direct": 1.0,
   "weakPoint": 1.5,
   "nearMissRange": 6,
-  "weakPointPadding": 1
+  "weakPointPadding": 1,
+  "headReach": 4,
+  "_comment_headReach": "頭の判定で、弾が体に入った点から進む向きにどこまで先を見るか（px。DECISIONS 508）"
 }
