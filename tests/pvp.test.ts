@@ -85,6 +85,32 @@ describe('対戦：相手さがし・守りの記録', () => {
     expect(pvpOf(s).logs?.[0].id).toBe('c');
   });
 
+  it('同じ相手の記録は1日（日本時間）に1回だけ数える。日が変われば、また数える（DECISIONS 494）', () => {
+    const s = newSave();
+    arenaOf(s).points = 100;
+    const day = 86400000;
+    const base = 20000 * day; // 日本時間の 9:00
+    const logs = [
+      { id: 'a', attacker: 'X1', attackerName: '蒼き旅団', attackerWon: true, at: base + 1000 },
+      { id: 'b', attacker: 'X1', attackerName: '蒼き旅団', attackerWon: true, at: base + 2000 },
+      { id: 'c', attacker: 'X1', attackerName: '蒼き旅団', attackerWon: false, at: base + 3000 },
+      { id: 'd', attacker: 'Y2', attackerName: '紅の狼', attackerWon: true, at: base + 4000 },
+    ];
+    const r = applyDefenseLogs(s, logs);
+    expect(r.delta).toBe(PVP.defendLose * 2);
+    expect(arenaOf(s).points).toBe(100 + PVP.defendLose * 2);
+    expect(pvpOf(s).logs?.find((l) => l.id === 'b')?.pts).toBe(0);
+    // 次の起動で届いた、同じ日の同じ相手も数えない
+    const r2 = applyDefenseLogs(s, [{ id: 'e', attacker: 'X1', attackerName: '蒼き旅団', attackerWon: true, at: base + 5000 }]);
+    expect(r2.delta).toBe(0);
+    // 次の日は数える
+    const r3 = applyDefenseLogs(s, [{ id: 'f', attacker: 'X1', attackerName: '蒼き旅団', attackerWon: true, at: base + day }]);
+    expect(r3.delta).toBe(PVP.defendLose);
+    // 保存し直しても覚えている
+    const back = sanitizeSave(JSON.parse(JSON.stringify(s)));
+    expect(pvpOf(back).counted?.some((c) => c.u === 'X1')).toBe(true);
+  });
+
   it('端末の中の通信先で、置く・探す・挑む・記録を読むがつながる', async () => {
     let t = 1000;
     const be = new MemoryBackend('alice', () => t);
@@ -136,6 +162,40 @@ describe('対戦：Firebase（REST）の形', () => {
     // 自分の守りには挑めない
     await be.reportAttack('u1', '蒼き旅団', true);
     expect(calls.some((c) => c.url.includes('/logs'))).toBe(false);
+  });
+});
+
+describe('対戦のデータを消す（DECISIONS 494）', () => {
+  it('守りの記録・守り・匿名のアカウントを消し、端末のログインも忘れる', async () => {
+    const calls: { url: string; method?: string; body?: string }[] = [];
+    const store = new Map<string, string>([['archchronicle.pvp.auth', JSON.stringify({ uid: 'u1', refreshToken: 'R' })]]);
+    let logsLeft = 2;
+    const be = new FirebaseBackend(
+      { apiKey: 'k', projectId: 'p' },
+      async (url, init) => {
+        calls.push({ url, method: init?.method, body: init?.body });
+        let json: unknown = {};
+        if (url.includes('securetoken')) json = { user_id: 'u1', id_token: 'T', refresh_token: 'R2', expires_in: '3600' };
+        else if (url.endsWith('/defenses/u1:runQuery')) json = Array.from({ length: logsLeft }, (_, i) => ({ document: { name: `projects/p/databases/(default)/documents/defenses/u1/logs/l${i}` } }));
+        else if (url.endsWith(':commit')) logsLeft = 0;
+        return { ok: true, status: 200, json: async () => json };
+      },
+      { get: (k) => store.get(k) ?? null, set: (k, v) => void store.set(k, v) },
+      () => 0,
+    );
+    await be.erase();
+    const commit = calls.find((c) => c.url.endsWith('/documents:commit'))!;
+    expect(JSON.parse(commit.body!).writes.map((w: { delete: string }) => w.delete.split('/').pop())).toEqual(['l0', 'l1']);
+    expect(calls.some((c) => c.method === 'DELETE' && c.url.endsWith('/documents/defenses/u1'))).toBe(true);
+    expect(calls.some((c) => c.url.includes('accounts:delete'))).toBe(true);
+    expect(store.get('archchronicle.pvp.auth')).toBe('');
+  });
+
+  it('一度もログインしていなければ、何も送らない', async () => {
+    const calls: string[] = [];
+    const be = new FirebaseBackend({ apiKey: 'k', projectId: 'p' }, async (url) => (calls.push(url), { ok: true, status: 200, json: async () => ({}) }), { get: () => null, set: () => undefined });
+    await be.erase();
+    expect(calls).toHaveLength(0);
   });
 });
 

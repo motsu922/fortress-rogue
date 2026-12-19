@@ -21,6 +21,8 @@ export interface PvpBackend {
   reportAttack(defenderUid: string, attackerName: string, attackerWon: boolean): Promise<void>;
   /** 自分の守りの記録（since より後） */
   myLogs(since: number, limit: number): Promise<DefenseLog[]>;
+  /** 対戦のデータを消す：自分の守り・守りの記録・匿名のアカウントをサーバーから消し、端末のログイン情報も忘れる（DECISIONS 494） */
+  erase(): Promise<void>;
 }
 
 /* ───────── Firestore の値の形 ───────── */
@@ -62,7 +64,7 @@ export function defenseFromDoc(doc: { name?: string; fields?: FsFields }): Remot
 }
 export function logFromDoc(doc: { name?: string; fields?: FsFields }): DefenseLog | null {
   const f = doc.fields ?? {};
-  return sanitizeLog({ id: doc.name?.split('/').pop(), attackerName: read(f.attackerName), attackerWon: read(f.attackerWon), at: read(f.at) });
+  return sanitizeLog({ id: doc.name?.split('/').pop(), attacker: read(f.attacker), attackerName: read(f.attackerName), attackerWon: read(f.attackerWon), at: read(f.at) });
 }
 
 /* ───────── Firebase（REST） ───────── */
@@ -181,6 +183,26 @@ export class FirebaseBackend implements PvpBackend {
     }, a.idToken)) as { document?: { name?: string; fields?: FsFields } }[];
     return (Array.isArray(rows) ? rows : []).map((r) => (r.document ? logFromDoc(r.document) : null)).filter((l): l is DefenseLog => !!l);
   }
+
+  async erase(): Promise<void> {
+    // 一度もログインしていなければ、サーバーには何も無い
+    if (!this.auth && !loadAuth(this.store)) return;
+    const a = await this.session();
+    // 守りの記録（持ち主だけが消せる）→ 守り → 匿名のアカウント の順に消す
+    for (let round = 0; round < 10; round++) {
+      const rows = (await this.call(`${this.docs}/defenses/${a.uid}:runQuery`, 'POST', {
+        structuredQuery: { from: [{ collectionId: 'logs' }], select: { fields: [] }, limit: 200 },
+      }, a.idToken)) as { document?: { name?: string } }[];
+      const names = (Array.isArray(rows) ? rows : []).map((r) => r.document?.name).filter((n): n is string => !!n);
+      if (!names.length) break;
+      await this.call(`${this.docs}:commit`, 'POST', { writes: names.map((n) => ({ delete: n })) }, a.idToken);
+      if (names.length < 200) break;
+    }
+    await this.call(`${this.docs}/defenses/${a.uid}`, 'DELETE', undefined, a.idToken);
+    await this.call(`https://identitytoolkit.googleapis.com/v1/accounts:delete?key=${encodeURIComponent(this.cfg.apiKey)}`, 'POST', { idToken: a.idToken });
+    this.auth = null;
+    this.store.set(AUTH_KEY, '');
+  }
 }
 
 const localStore = {
@@ -233,11 +255,15 @@ export class MemoryBackend implements PvpBackend {
   async reportAttack(defenderUid: string, attackerName: string, attackerWon: boolean) {
     if (defenderUid === this.me) return;
     const l = this.logs.get(defenderUid) ?? [];
-    l.push({ id: `l${++this.n}`, attackerName, attackerWon, at: this.now() });
+    l.push({ id: `l${++this.n}`, attacker: this.me, attackerName, attackerWon, at: this.now() });
     this.logs.set(defenderUid, l);
   }
   async myLogs(since: number, limit: number) {
     return (this.logs.get(this.me) ?? []).filter((l) => l.at > since).slice(-limit).reverse();
+  }
+  async erase() {
+    this.defenses.delete(this.me);
+    this.logs.delete(this.me);
   }
 }
 

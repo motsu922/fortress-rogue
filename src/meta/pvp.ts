@@ -41,6 +41,10 @@ export interface DefenseLog {
   attackerWon: boolean;
   /** 記録された時刻（ミリ秒） */
   at: number;
+  /** 挑んだ人の uid（同じ相手は1日1回だけ数える。DECISIONS 494） */
+  attacker?: string;
+  /** 反映したポイント（端末に残す記録だけ。同じ相手の2回目以降は 0） */
+  pts?: number;
 }
 /** 対戦の通信まわりの保存（端末だけ） */
 export interface PvpSave {
@@ -53,6 +57,10 @@ export interface PvpSave {
   logSeen?: number;
   /** 最近の守りの記録（画面に出す） */
   logs?: DefenseLog[];
+  /** その日に数えた相手（uid と日の番号。同じ相手は1日1回だけ。DECISIONS 494） */
+  counted?: { u: string; d: number }[];
+  /** 「対戦のデータを消す」でオンラインをやめた（もう一度参加するまで送らない・集めない。DECISIONS 494） */
+  optOut?: boolean;
 }
 
 export function pvpOf(save: SaveData): PvpSave {
@@ -70,6 +78,11 @@ export function sanitizePvp(raw: unknown): PvpSave {
   if (n(r.sentAt) !== undefined) out.sentAt = n(r.sentAt);
   if (n(r.logSeen) !== undefined) out.logSeen = n(r.logSeen);
   if (Array.isArray(r.logs)) out.logs = r.logs.map(sanitizeLog).filter((l): l is DefenseLog => !!l).slice(0, PVP.logKeep);
+  if (Array.isArray(r.counted))
+    out.counted = r.counted
+      .filter((c): c is { u: string; d: number } => !!c && typeof c.u === 'string' && UID_RE.test(c.u) && typeof c.d === 'number' && Number.isFinite(c.d))
+      .slice(-PVP.countedKeep);
+  if (r.optOut === true) out.optOut = true;
   return out;
 }
 
@@ -151,7 +164,18 @@ export function sanitizeLog(raw: unknown): DefenseLog | null {
   const r = raw as Partial<DefenseLog>;
   if (typeof r.id !== 'string' || typeof r.attackerName !== 'string' || !validName(r.attackerName) || typeof r.attackerWon !== 'boolean') return null;
   const at = num(r.at, 0, Number.MAX_SAFE_INTEGER);
-  return at === null ? null : { id: r.id.slice(0, 64), attackerName: r.attackerName, attackerWon: r.attackerWon, at };
+  if (at === null) return null;
+  const out: DefenseLog = { id: r.id.slice(0, 64), attackerName: r.attackerName, attackerWon: r.attackerWon, at };
+  if (typeof r.attacker === 'string' && UID_RE.test(r.attacker)) out.attacker = r.attacker;
+  const pts = num(r.pts, -1000, 1000);
+  if (pts !== null) out.pts = pts;
+  return out;
+}
+
+const UID_RE = /^[A-Za-z0-9]{1,128}$/;
+/** 日の番号（日本時間の日付。同じ相手を1日1回だけ数えるため） */
+export function pvpDay(ms: number): number {
+  return Math.floor((ms + 9 * 3600000) / 86400000);
 }
 
 /** 守りの英雄の装備の補正 */
@@ -191,16 +215,28 @@ export function applyDefenseLogs(save: SaveData, logs: readonly DefenseLog[]): {
   const p = pvpOf(save);
   const st = arenaOf(save);
   const seen = p.logSeen ?? 0;
-  const fresh = logs.filter((l) => l.at > seen).sort((a, b) => a.at - b.at);
+  const fresh = logs.filter((l) => l.at > seen).map((l) => ({ ...l })).sort((a, b) => a.at - b.at);
   let delta = 0;
+  const counted = p.counted ?? [];
   for (const l of fresh) {
     const p0 = st.points;
+    // 同じ相手の記録は、1日（日本時間）に1回だけ数える。勝ち負けを何度も積んでポイントを動かすのを防ぐ（DECISIONS 494）
+    const day = pvpDay(l.at);
+    if (l.attacker && counted.some((c) => c.u === l.attacker && c.d === day)) {
+      l.pts = 0;
+      continue;
+    }
+    if (l.attacker) counted.push({ u: l.attacker, d: day });
     const before = rankIndex(st.points);
     st.points += l.attackerWon ? Math.max(-st.points, PVP.defendLose) : PVP.defendWin;
     // 守りで増えても、次のランクの手前で止まる（昇格戦。DECISIONS 464）
     holdAtGate(st, before);
-    delta += st.points - p0;
+    l.pts = st.points - p0;
+    delta += l.pts;
   }
+  // 古い日の分は捨てる（今日と昨日だけ残す）
+  const lastDay = fresh.length ? pvpDay(fresh[fresh.length - 1].at) : null;
+  p.counted = (lastDay === null ? counted : counted.filter((c) => c.d >= lastDay - 1)).slice(-PVP.countedKeep);
   st.best = Math.max(st.best, st.points);
   st.seasonBest = Math.max(st.seasonBest ?? 0, st.points);
   if (fresh.length) p.logSeen = fresh[fresh.length - 1].at;

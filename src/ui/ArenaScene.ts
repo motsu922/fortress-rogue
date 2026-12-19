@@ -112,14 +112,17 @@ export class ArenaScene extends Phaser.Scene {
     this.showNet();
   }
   private showNet() {
-    const t = { off: 'オフライン：AIのライバルと対戦', loading: '通信中…', online: 'オンライン：他のプレイヤーの守りと対戦', error: 'つながりません：AIのライバルと対戦' }[this.net];
+    const off = pvpBackend() && pvpOf(save).optOut ? 'オンライン対戦に参加していません：AIのライバルと対戦' : 'オフライン：AIのライバルと対戦';
+    const t = { off, loading: '通信中…', online: 'オンライン：他のプレイヤーの守りと対戦', error: 'つながりません：AIのライバルと対戦' }[this.net];
     this.netText?.setText(t).setColor(this.net === 'online' ? '#7fe8a0' : '#a89cb8');
   }
 
   /** 通信：自分の守りを置く → 守りの記録を反映 → 相手の守りを集める（DECISIONS 352） */
   private connect(keep: boolean) {
     const be = pvpBackend();
-    if (!be) {
+    // 「対戦のデータを消す」のあとは、もう一度参加するまで送らない・集めない（DECISIONS 494）
+    if (!be || pvpOf(save).optOut) {
+      remote = null;
       this.net = 'off';
       this.showNet();
       return;
@@ -209,14 +212,105 @@ export class ArenaScene extends Phaser.Scene {
     });
     m.c.add(textJP(this, x0, m.y + 300, '守りの記録', 18, COLORS.dim));
     const logs = pvpOf(save).logs ?? [];
-    if (!logs.length) m.c.add(textJP(this, x0, m.y + 336, pvpBackend() ? 'まだ誰にも挑まれていません' : 'オフラインのため、守りの記録はありません', 16, COLORS.dim).setName('defense-log-empty'));
+    if (!logs.length) m.c.add(textJP(this, x0, m.y + 336, !pvpBackend() ? 'オフラインのため、守りの記録はありません' : pvpOf(save).optOut ? 'オンライン対戦に参加していません' : 'まだ誰にも挑まれていません', 16, COLORS.dim).setName('defense-log-empty'));
     logs.slice(0, 7).forEach((l, i) => {
       const y = m.y + 336 + i * 30;
       const dt = new Date(l.at);
       m.c.add(textJP(this, x0, y, `${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`, 15, COLORS.dim));
       m.c.add(textJP(this, x0 + 130, y, l.attackerName, 16, COLORS.text));
-      m.c.add(textJP(this, x0 + 420, y, l.attackerWon ? `破られた ${PVP.defendLose}pt` : `守り切った +${PVP.defendWin}pt`, 16, l.attackerWon ? COLORS.red : COLORS.green));
+      // 同じ相手の2回目以降は数えない（DECISIONS 494）
+      const pts = l.pts ?? (l.attackerWon ? PVP.defendLose : PVP.defendWin);
+      const label = pts === 0 && l.pts === 0 ? `${l.attackerWon ? '破られた' : '守り切った'}（今日2回目以降）0pt` : l.attackerWon ? `破られた ${pts}pt` : `守り切った +${pts}pt`;
+      m.c.add(textJP(this, x0 + 420, y, label, 16, l.attackerWon ? COLORS.red : COLORS.green));
     });
+    // 対戦のデータを消す／もう一度参加する（DECISIONS 494）
+    if (pvpBackend()) {
+      const p = pvpOf(save);
+      if (p.optOut) {
+        m.c.add(
+          new NeonButton(this, m.x + m.w - 170, m.y + m.h - 46, {
+            w: 280,
+            h: 44,
+            label: 'オンライン対戦に参加する',
+            size: 16,
+            accent: COLORS.green,
+            onPress: () => {
+              delete p.optOut;
+              persist();
+              audio.select();
+              m.close();
+              this.connect(false);
+            },
+          }).setName('pvp-rejoin'),
+        );
+      } else {
+        m.c.add(
+          new NeonButton(this, m.x + m.w - 150, m.y + m.h - 46, {
+            w: 240,
+            h: 44,
+            label: '対戦のデータを消す',
+            size: 16,
+            accent: COLORS.red,
+            onPress: () => {
+              m.close();
+              this.confirmErase();
+            },
+          }).setName('pvp-erase'),
+        );
+      }
+    }
+  }
+
+  /** 対戦のデータを消す：サーバーの守り・守りの記録・匿名のアカウントを消す。ランクやポイントなど端末の進み具合は残る（DECISIONS 494） */
+  private confirmErase() {
+    const m = openModal(this, '対戦のデータを消す', { w: 760, h: 380 });
+    const cx = m.x + m.w / 2;
+    m.c.add(
+      textJP(this, cx, m.y + 96, 'サーバーにある、あなたの守りの編成・守りの記録・対戦用のアカウントを消します。\n消したあとは、他のプレイヤーの相手に出なくなり、AIのライバルとだけ戦います。\nランク・ポイント・キャラなど、このスマホの進み具合はそのまま残ります。', 16, COLORS.text, { align: 'center', lineSpacing: 8 }).setOrigin(0.5, 0),
+    );
+    const msg = textJP(this, cx, m.y + 236, '', 16, COLORS.dim).setOrigin(0.5, 0);
+    m.c.add(msg);
+    let busy = false;
+    m.c.add(
+      new NeonButton(this, cx - 140, m.y + m.h - 60, { w: 220, h: 52, label: 'やめる', size: 18, accent: COLORS.cyan, onPress: () => m.close() }),
+    );
+    m.c.add(
+      new NeonButton(this, cx + 140, m.y + m.h - 60, {
+        w: 220,
+        h: 52,
+        label: '消す',
+        size: 18,
+        accent: COLORS.red,
+        onPress: () => {
+          const be = pvpBackend();
+          if (busy || !be) return;
+          busy = true;
+          msg.setText('消しています…').setColor('#a89cb8');
+          be.erase().then(
+            () => {
+              const p = pvpOf(save);
+              p.optOut = true;
+              delete p.sentAt;
+              delete p.logSeen;
+              delete p.logs;
+              delete p.counted;
+              persist();
+              remote = null;
+              if (!this.scene.isActive()) return;
+              m.close();
+              this.net = 'off';
+              this.drawOpponents();
+              this.showNet();
+            },
+            () => {
+              busy = false;
+              if (!this.scene.isActive()) return;
+              msg.setText('つながりませんでした。電波のよい所でもう一度試してください').setColor('#ff8a8a');
+            },
+          );
+        },
+      }).setName('pvp-erase-ok'),
+    );
   }
 
   private showSeasonEnd(last: { season: string; rank: number; reward: Record<string, number> }) {
