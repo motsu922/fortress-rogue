@@ -2642,6 +2642,15 @@ export class Battle {
         }
       }
     }
+    // 再燃（イグニス。DECISIONS 506）：撃った本人の減ったHPの割合で、敵へのダメージが上がる
+    if (wh.rekindle) {
+      const rm = 1 + wh.rekindle * this.lostHpRate(owner);
+      const foes = hits.filter((r) => r.t.team !== owner.team && r.damage > 0);
+      if (rm > 1.001 && foes.length > 0) {
+        for (const r of foes) r.damage = Math.round(r.damage * rm);
+        this.emit({ type: 'status', tick: this.tick, unitId: owner.id, sourceId: owner.id, kind: 'rekindle', value: Math.round(rm * 100), x: col.x, y: col.y });
+      }
+    }
     // 騎士の肩代わり：盾を構えた騎士の近くの仲間への攻撃は、騎士が代わりに受ける
     for (const r of hits) {
       const g = this.interceptorFor(r.t);

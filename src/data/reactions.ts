@@ -24,7 +24,7 @@ export const REACTIONS = {
 /** 攻撃がすべて火になるキャラ */
 export const FIRE_USERS: readonly TankId[] = ['crimson_sword', 'powder_alchemist'];
 /** 火の攻撃になるわざ */
-export const FIRE_WEAPONS: readonly WeaponId[] = ['meteor', 'fire_field', 'flame_wave'];
+export const FIRE_WEAPONS: readonly WeaponId[] = ['meteor', 'fire_field', 'flame_wave', 'rekindle'];
 
 /** 反応の種類（status イベントの value に入れる） */
 export const REACT = { ignite: 1, melt: 2, shock: 3, ambush: 4 } as const;

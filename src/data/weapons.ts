@@ -25,7 +25,7 @@ export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' |
   // 組み合わせで活きる新しい4人（DECISIONS 480）：イグニス・マグナ・ヒバナ・レオナ
   | 'flame_bolt' | 'life_flame' | 'magnet_shot' | 'big_magnet' | 'firework' | 'starmine' | 'flag_throw' | 'banner_call'
   // 3つ目のわざ（DECISIONS 497）：マグナの磁力崩し・レオナの陽光の旗印
-  | 'magnet_crush' | 'sun_banner';
+  | 'magnet_crush' | 'sun_banner' | 'rekindle';
 /** 使い魔の種類（見た目と既定の強さ）：アネモネの砲台・ネジのぜんまい兵・マリオネッタのからくり騎士 */
 export type TurretKind = 'cannon' | 'soldier' | 'knight' | 'shadow';
 /** 押すだけのわざ：volley＝自分の使い魔が撃つ、grandVolley＝味方全員の使い魔が撃つ、tune＝味方全員の使い魔を整備、encore＝アンコール */
@@ -112,6 +112,8 @@ export interface WarheadDef {
   crowdHaste?: number;
   /** 磁力崩し（マグナ。DECISIONS 497）：爆発に巻き込んだ「磁力の印」の敵1体ごとに、この爆発の威力 +perMark（max 体まで）。印は消える */
   magnetCrush?: { perMark: number; max: number };
+  /** 再燃（イグニス。DECISIONS 506）：撃った本人が失ったHPの割合 × この値だけ、敵へのダメージが上がる（HPが半分なら 1 + 値×0.5 倍） */
+  rekindle?: number;
   /** 吸命：敵に与えたダメージの drain 倍だけ、撃った本人が回復する */
   drain?: number;
 }
@@ -1135,7 +1137,7 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
 };
 
 /** 組み合わせで活きる新しい4人のわざ（DECISIONS 480。数値は仮） */
-type ComboWeaponId = 'flame_bolt' | 'life_flame' | 'magnet_shot' | 'big_magnet' | 'firework' | 'starmine' | 'flag_throw' | 'banner_call' | 'magnet_crush' | 'sun_banner';
+type ComboWeaponId = 'flame_bolt' | 'life_flame' | 'magnet_shot' | 'big_magnet' | 'firework' | 'starmine' | 'flag_throw' | 'banner_call' | 'magnet_crush' | 'sun_banner' | 'rekindle';
 const COMBO_4: Record<ComboWeaponId, WeaponDef> = {
   flame_bolt: {
     id: 'flame_bolt', name: '命の火弾', short: 'FLAME',
@@ -1151,6 +1153,14 @@ const COMBO_4: Record<ComboWeaponId, WeaponDef> = {
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
     warhead: NO_WARHEAD, cast: 'lifeFlame', freeAction: true, lifeFlame: { self: 0.14, attack: 1.6 }, cooldownTurns: 5,
     fx: { color: 0xff4020, trailColor: 0xff4020, explosionScale: 0, shake: 0 },
+  },
+  rekindle: {
+    id: 'rekindle', name: '再燃', short: 'REKINDLE',
+    description: '燃え尽きかけた命から、大きな火の玉を放つ。自分の減ったHPが多いほど威力が上がる（HPが半分なら1.75倍、残り1割なら2.35倍）。',
+    delayKey: 'howitzerShot', behavior: 'standard', muzzleSpeed: 540, mass: 1.5, gravityScale: 1, windFactor: 0.8,
+    warhead: { damage: 280, blastRadius: 48, craterRadius: 24, craterShape: 'circle', rockPower: 0.6, rekindle: 1.5 },
+    cooldownTurns: 3,
+    fx: { color: 0xff3a10, trailColor: 0xffb040, explosionScale: 1.5, shake: 8 },
   },
   magnet_shot: {
     id: 'magnet_shot', name: '磁石弾', short: 'MAGNET',

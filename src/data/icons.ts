@@ -36,7 +36,10 @@ const NORMAL_BY_BASE: Record<string, string> = {
 
 
 /** 専用の絵がまだ無いわざは、近い絵を借りる（新しいわざを足したらここに書く。絵が届いたら消す。docs/ART_PROMPTS_ANEMONE_HARMONIA.md） */
-const ICON_ALIAS: Partial<Record<string, string>> = {};
+const ICON_ALIAS: Partial<Record<string, string>> = {
+  // 再燃（イグニス。DECISIONS 506）：専用の絵が届くまで、燃え上がる命の絵を借りる
+  rekindle: 'life_flame',
+};
 
 /** 共通のわざを作り変えて使うキャラ（ストーリーの専用キャラ。DECISIONS 479）の専用の絵（DECISIONS 497） */
 const HERO_ICON: Partial<Record<string, Partial<Record<string, string>>>> = {

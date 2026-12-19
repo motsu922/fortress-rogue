@@ -220,3 +220,25 @@ describe('3つ目のわざ（DECISIONS 497）', () => {
     expect(ally.shield).toBe(Math.round(ally.maxHp * 0.15));
   });
 });
+
+describe('イグニスの3つ目のわざ「再燃」（DECISIONS 506）', () => {
+  it('イグニスのわざは3つ', () => {
+    expect(TANKS.life_mage.weapons).toEqual(['flame_bolt', 'life_flame', 'rekindle']);
+  });
+  it('減ったHPの割合 × 1.5 だけ威力が上がる（HP半分で ×1.75）', () => {
+    const run = (hpRate: number) => {
+      const b = new Battle(setup(['life_mage'], ['orc_warrior']));
+      place(b, 0, 200); place(b, 1, 800);
+      b.tanks[0].hp = Math.round(b.tanks[0].maxHp * hpRate);
+      const hp = b.tanks[1].hp;
+      const p = (b as unknown as { resolveImpact: (p: unknown, c: unknown) => void });
+      const x = 800, y = b.tanks[1].y - 6;
+      p.resolveImpact({ id: 7, ownerId: 0, weaponId: 'rekindle', generation: 0, x, y, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: b.weaponFor(b.tanks[0], 'rekindle').warhead, alive: false }, { kind: 'terrain', x, y, prevX: x, prevY: y - 1 });
+      return hp - b.tanks[1].hp;
+    };
+    const full = run(1);
+    const half = run(0.5);
+    expect(full).toBeGreaterThan(0);
+    expect(half / full).toBeCloseTo(1.75, 1);
+  });
+});

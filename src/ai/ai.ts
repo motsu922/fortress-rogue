@@ -465,6 +465,9 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
     const marked = [...dmgByTank.entries()].filter(([id, d]) => d > 0 && tanks[id]?.team !== shooter.team && tanks[id]?.magnet).length;
     if (marked > 0) enemyDmg *= 1 + mc.perMark * Math.min(marked, mc.max);
   }
+  // 再燃（イグニス。DECISIONS 506）：自分の減ったHPの割合で威力が上がる分
+  const rk = impacts.find((im) => im.warhead.rekindle)?.warhead.rekindle;
+  if (rk && shooter.maxHp > 0) enemyDmg *= 1 + rk * Math.max(0, Math.min(1, 1 - shooter.hp / shooter.maxHp));
   // 支援の価値：回復量（瀕死の味方ほど重視）と攻撃強化
   let support = 0;
   // 吸命：自分の減ったHPを、与えるダメージの一部で取り戻す

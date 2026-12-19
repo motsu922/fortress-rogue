@@ -1193,7 +1193,7 @@ const LIMITED: TankDef[] = [
   // ── 組み合わせで活きる新しい4人（DECISIONS 480。数値は仮・絵は仮：職業の基本の絵） ──
   limited('vulcan', { id: 'life_mage', rarity: 'SSR', name: 'イグニス', epithet: '命燃やしの魔導士', nameEn: 'IGNIS', role: '2回行動・火力',
     description: '自分の命を炎に変えて戦う魔導士。手番が来ると2回続けて動けるが、そのたびに命の炎が身を焦がす。旗持ちの隊長と組めば、焦がさずにもう1回。',
-    maxHp: 1050, firepower: 0.8, weapons: ['flame_bolt', 'life_flame'], signature: 'life_flame', twinTurn: { self: 0.07 },
+    maxHp: 1050, firepower: 0.8, weapons: ['flame_bolt', 'life_flame', 'rekindle'], signature: 'life_flame', twinTurn: { self: 0.07 },
     barrelStyle: 'firebow', projectile: 'orb',
     palette: { dark: '#3a0a06', mid: '#7a1a10', light: '#c03a1a', hi: '#ffb070', accent: '#ff5a2a', neon: 0xff5a2a },
     trait: { name: '命の灯火', text: '手番が来ると2回続けて動ける（移動＋わざ ×2）・そのたびに最大HPの7%を失う（HPは1より下にならない）・隊長の旗でもらう「もう1回」はHPを失わない' } }),

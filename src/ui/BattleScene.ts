@@ -3529,6 +3529,11 @@ export class BattleScene extends Phaser.Scene {
           // 磁力崩し（DECISIONS 497）：印の数で上がった倍率を、爆発の上に大きく
           this.tag({ x: e.x, y: e.y - 60, text: `磁力崩し ×${(e.value / 100).toFixed(2).replace(/0$/, '')}`, color: 0x8060ff, big: true });
           this.effects.splitBurst(e.x, e.y - 20, 0xff5070);
+        } else if (e.kind === 'rekindle') {
+          // 再燃（DECISIONS 506）：減ったHPで上がった倍率を、爆発の上に大きく
+          this.tag({ x: e.x, y: e.y - 60, text: `再燃 ×${(e.value / 100).toFixed(2).replace(/0$/, '')}`, color: 0xff5a2a, big: true });
+          this.playFx('fire', e.x, e.y, 60);
+          this.effects.splitBurst(e.x, e.y - 20, 0xffb040);
         } else if (e.kind === 'magnet') {
           this.tag({ x: t.x, y: t.y - 66, text: '磁力', color: 0xff5070 });
           this.effects.splitBurst(t.x, t.y - 14, 0x5080ff);

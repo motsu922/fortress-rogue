@@ -145,6 +145,7 @@ export const EVOLUTIONS: Partial<Record<WeaponId, Evolution>> = {
     kai: { text: '燃やすHPが10%に・強化 1.7倍', apply: (w) => (w.lifeFlame ? { ...w, lifeFlame: { ...w.lifeFlame, self: 0.1, attack: 1.7 } } : w) },
     shin: { text: '燃えている間、与えたダメージの25%で回復', apply: (w) => (w.lifeFlame ? { ...w, lifeFlame: { ...w.lifeFlame, drain: 0.25 } } : w) },
   },
+  rekindle: { kai: { text: '減ったHPでの上がり方が ×1.5 → ×2 に', apply: wh(() => ({ rekindle: 2 })) } },
   magnet_shot: { kai: { text: '磁力の印が2手番続く', apply: wh(() => ({ magnetize: 2 })) } },
   big_magnet: {
     kai: { text: '磁石の範囲 +25%', apply: wh((h) => ({ ...(h.pull ? { pull: { ...h.pull, radius: Math.round(h.pull.radius * 1.25) } } : {}), ...(h.zone ? { zone: { ...h.zone, radius: Math.round(h.zone.radius * 1.25) } } : {}) })) },
