@@ -70,7 +70,7 @@ export class ResultScene extends Phaser.Scene {
     title.setScale(1.8).setAlpha(0);
     this.tweens.add({ targets: rib, scaleX: 1, duration: 260, ease: 'Cubic.out' });
     this.tweens.add({ targets: title, scale: 1, alpha: 1, delay: 120, duration: 260, ease: 'Back.out' });
-    const subLine = textJP(this, 640, 140, place ? (place === 1 ? '最後まで生き残った' : '混戦の結果') : win ? '敵を討ち果たした' : 'パーティが全滅した', 22, COLORS.text).setOrigin(0.5);
+    const subLine = textJP(this, 640, 140, place ? (config.melee?.conquest ? '陣取りの結果' : place === 1 ? '最後まで生き残った' : '混戦の結果') : win ? '敵を討ち果たした' : 'パーティが全滅した', 22, COLORS.text).setOrigin(0.5);
     // チーム全体の戦績を合算
     const team = battle.tanks.filter((t) => t.team === PLAYER_TEAM);
     const s = team.reduce(
@@ -154,7 +154,7 @@ export class ResultScene extends Phaser.Scene {
       subLine.setText(`${place}位　${meleeRec.delta >= 0 ? '+' : ''}${meleeRec.delta}pt　混戦 ${rk.name} ${meleeRec.points}pt${meleeRec.rankUp ? '　ランクアップ！' : ''}`).setColor(meleeRec.rankUp ? '#ffd84d' : '#ffffff').setName('melee-delta');
       if (meleeRec.rankUp) rankEmblem(this, 640 - subLine.width / 2 - 44, 140, rankIndex(meleeRec.points), 64).setName('melee-rankup-emblem');
       // 陣営ごとの順位（右上）
-      const rows = Object.entries(battle.placements).sort((a, b) => a[1] - b[1]).map(([tm, pl]) => `${pl}位 ${Number(tm) === PLAYER_TEAM ? 'あなた' : (config.melee?.names[Number(tm) - 1] ?? `陣営${tm}`)}`);
+      const rows = Object.entries(battle.placements).sort((a, b) => a[1] - b[1]).map(([tm, pl]) => `${pl}位 ${Number(tm) === PLAYER_TEAM ? 'あなた' : (config.melee?.names[Number(tm) - 1] ?? `陣営${tm}`)}${battle.setup.conquest ? `　${battle.scores[Number(tm)] ?? 0}点` : ''}`);
       textJP(this, 1170, 46, rows.join('\n'), 15, COLORS.text).setOrigin(1, 0).setAlign('right').setStroke('#1a0e06', 4).setName('melee-placements');
     }
     if (eventRec && config.event) {

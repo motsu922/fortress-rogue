@@ -728,10 +728,18 @@ export class HudScene extends Phaser.Scene {
       const fl = this.add.rectangle(640, 360, 2560, 1440, 0xffffff, 0.5).setDepth(98).setBlendMode(blend.glow);
       this.tweens.add({ targets: fl, alpha: 0, duration: 220, onComplete: () => fl.destroy() });
     });
+    this.onBattle('baseCaptured', (e: Extract<BattleEvent, { type: 'baseCaptured' }>) => {
+      this.banner(`拠点${'ABC'[e.base]}を${this.teamName(e.team)}が占領`, e.team === PLAYER_TEAM ? COLORS.cyan : COLORS.yellow, false);
+    });
     this.onBattle('destroyed', (e: Extract<BattleEvent, { type: 'destroyed' }>) => {
       const t = b.tanks[e.unitId];
       if (t.mob) return; // 群れの雑魚は帯を出さない（数が多い。DECISIONS 338）
       const n = this.bs.battle.defOf(t).name;
+      // 陣取り：倒れても戻ってくる（DECISIONS 496）
+      if (t.backTurn !== undefined) {
+        this.banner(`${n} ${e.cause === 'fall' ? '転落' : t.team === PLAYER_TEAM ? '倒れる' : '討伐'}（${t.backTurn - this.bs.battle.turn}手番後に戻る）`, t.team === PLAYER_TEAM ? COLORS.red : COLORS.yellow, false);
+        return;
+      }
       this.banner(e.cause === 'fall' ? ((this.bs.battle.realtime || this.bs.battle.atb) && (t.respawnIn ?? 0) > 0 ? (t.respawnTurnSec ? `${n} 転落（${Math.ceil((t.respawnIn ?? 0) / t.respawnTurnSec - 1e-6)}ターン後に戻る）` : `${n} 転落（${Math.round(t.respawnIn ?? 0)}秒後に戻る）`) : `${n} 転落`) : t.team === PLAYER_TEAM ? `${n} 倒れる` : `${n} 討伐`, t.team === PLAYER_TEAM ? COLORS.red : COLORS.yellow, false);
     });
     if (b.atb && b.phase === 'charging') {
@@ -975,6 +983,35 @@ export class HudScene extends Phaser.Scene {
   /** 群れ：右上の「残り N体」と「波 1/3」（DECISIONS 338） */
   private swarmCount?: Phaser.GameObjects.Text;
   private swarmWave?: Phaser.GameObjects.Text;
+  /** 混戦の組の呼び名（自分は「あなた」、相手は組の名前） */
+  private teamName(team: number): string {
+    return team === PLAYER_TEAM ? 'あなた' : (this.bs.config.melee?.names[team - 1] ?? `陣営${team}`);
+  }
+  /** 陣取りの得点の帯（DECISIONS 496）：組ごとの点（組の色）と残りの手番 */
+  private scoreTexts: Phaser.GameObjects.Text[] = [];
+  private drawConquestScores(): void {
+    const b = this.bs.battle;
+    if (!b.setup.conquest) return;
+    const teams = Object.keys(b.scores).map(Number).sort((p, q) => p - q);
+    if (!this.scoreTexts.length || !this.scoreTexts[0].active) {
+      this.scoreTexts = [...teams, -1].map((tm, i) => textJP(this, 0, 74, '', 15, tm < 0 ? COLORS.dim : tm === PLAYER_TEAM ? 0x58c8ff : (MELEE.colors[tm] ?? COLORS.red)).setOrigin(0, 0.5).setStroke('#1a0e06', 4).setDepth(60).setName(tm < 0 ? 'conquest-left' : `conquest-score-${i}`));
+    }
+    const left = Math.max(0, (b.setup.ffaTurns ?? 0) - b.turn);
+    teams.forEach((tm, i) => {
+      const nm = this.teamName(tm);
+      this.scoreTexts[i].setText(`${nm.length > 5 ? nm.slice(0, 5) : nm} ${b.scores[tm] ?? 0}`);
+    });
+    this.scoreTexts[teams.length].setText(`残り${left}手番`);
+    // 横に並べて真ん中に
+    const gap = 18;
+    const total = this.scoreTexts.reduce((a, t) => a + t.width, 0) + gap * (this.scoreTexts.length - 1);
+    let x = 640 - total / 2;
+    for (const t of this.scoreTexts) {
+      t.setX(x);
+      x += t.width + gap;
+    }
+  }
+
   private drawSwarmCount(): void {
     const b = this.bs.battle;
     if (!this.swarmCount || !b.swarm) return;
@@ -2116,6 +2153,7 @@ export class HudScene extends Phaser.Scene {
   update(_t: number, deltaMs: number) {
     for (const a of this.autoTags) a.tag.setVisible(this.bs.isAuto(a.id));
     this.drawSwarmCount();
+    this.drawConquestScores();
     const b = this.bs.battle;
     // 星門の2発目待ち：「待機」は今の狙いで撃つので「撃つ」と出す（DECISIONS 384）
     if (this.endBtn && !b.realtime) {

@@ -91,6 +91,8 @@ export interface BattleSetup {
   ffa?: boolean;
   /** 混戦の手番の上限：この手番数に達したら、残った陣営を残りHPの割合で順位付けして終わる */
   ffaTurns?: number;
+  /** 混戦の陣取り（DECISIONS 496）：拠点の奪い合い。ffa と一緒に使う。倒れても戻り、手番の上限で点の多い順 */
+  conquest?: boolean;
 }
 
 /** 戦場の仕掛けの種類（DECISIONS 477） */
@@ -122,6 +124,8 @@ export interface TankState extends TankBody {
   mob?: { kind: MobKind; cd: number; stuck: number; hop?: number; /** 飛ぶ雑魚：ふさがれて抜け出す向き（DECISIONS 354） */ esc?: -1 | 1 };
   /** 骸骨兵：このターン（battle.turn）になったら起き上がる（倒れている間） */
   reviveTurn?: number;
+  /** 陣取り：この手番になったら出撃位置へ戻る（DECISIONS 496） */
+  backTurn?: number;
   /** 連鎖を弱める（DECISIONS 434・436） */
   mobLink?: MobLinkLevel;
   /** まだ出てきていない波の敵（alive=false のまま待つ） */
@@ -413,4 +417,6 @@ export type BattleEvent =
   | { type: 'mobHit'; tick: number; unitId: number; targetId: number; amount: number; x: number; y: number }
   /** 弓兵の矢（見た目だけ。ダメージは別の damage で入る。DECISIONS 349） */
   | { type: 'mobShot'; tick: number; unitId: number; targetId: number; x: number; y: number; tx: number; ty: number }
-  | { type: 'battleEnd'; tick: number; result: BattleResult; placements?: Record<number, number> };
+  | { type: 'battleEnd'; tick: number; result: BattleResult; placements?: Record<number, number> }
+  /** 陣取り：拠点の持ち主が変わった（DECISIONS 496） */
+  | { type: 'baseCaptured'; tick: number; base: number; team: number; prev: number | null; x: number; y: number };

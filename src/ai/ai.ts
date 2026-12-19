@@ -1,3 +1,4 @@
+import { CONQUEST } from '../data/conquest';
 import { simulateShot, spawnShot } from '../combat/shot';
 import type { TracedImpact } from '../combat/shot';
 import { BLOOM, MIASMA, barrelGeometry, hitboxOf, TURRET, WRATH_BURST_MULT } from '../core/battle';
@@ -933,6 +934,25 @@ export function clusterRisk(battle: Battle, me: TankState, x: number, y: number)
  * 隊長本人は、隣に仲間がいる所（攻撃役ほど高い）。点は撃つわざと同じくらいの大きさ
  */
 const FLAG_AI = { gap: 45, value: 230 };
+/**
+ * 陣取りの拠点の価値（DECISIONS 496）：まだ自分の組のものでない拠点の中に立つ価値が一番高く、
+ * 自分の拠点を守って立つのも少し価値がある。拠点の外でも、取りに行く拠点に近いほど少し価値（遠くから歩いて寄るため）。
+ */
+const BASE_AI = { take: 90, hold: 35, near: 70, nearRange: 800 };
+function baseBonus(battle: Battle, me: TankState, x: number, y: number): number {
+  if (!battle.bases.length || me.mob) return 0;
+  let v = 0;
+  for (const b of battle.bases) {
+    const inside = Math.abs(x - b.x) <= CONQUEST.radius * 0.8 && Math.abs(y - b.y) <= CONQUEST.height;
+    const mine = b.owner === me.team;
+    // 自分の組の誰かがもう守っていれば、守りに重ねて立つ価値は低い
+    const guarded = mine && battle.tanks.some((u) => u.alive && u.id !== me.id && u.team === me.team && Math.abs(u.x - b.x) <= CONQUEST.radius && Math.abs(u.y - b.y) <= CONQUEST.height);
+    if (inside) v = Math.max(v, mine ? (guarded ? 5 : BASE_AI.hold) : BASE_AI.take);
+    else if (!mine) v = Math.max(v, BASE_AI.near * Math.max(0, 1 - Math.abs(x - b.x) / BASE_AI.nearRange));
+  }
+  return v;
+}
+
 function flagBonus(battle: Battle, me: TankState, x: number, y: number): number {
   const md = battle.defOf(me);
   let v = 0;
@@ -968,7 +988,7 @@ export function* planAiActionGen(battle: Battle, unitId: number, difficulty: Dif
     clone.x = x;
     clone.y = y;
     const shots = yield* searchShotsGen(battle, clone, profile, rng, m);
-    const safety = positionSafety(battle.terrain, x, y) * 40 * profile.safetyWeight - clusterRisk(battle, me, x, y) * profile.safetyWeight + flagBonus(battle, me, x, y);
+    const safety = positionSafety(battle.terrain, x, y) * 40 * profile.safetyWeight - clusterRisk(battle, me, x, y) * profile.safetyWeight + flagBonus(battle, me, x, y) + baseBonus(battle, me, x, y);
     return { shots, safety, bestScore: (shots[0]?.score ?? -100) + safety };
   };
   const here = yield* evalAt(me.x, me.y, mult);
@@ -976,7 +996,8 @@ export function* planAiActionGen(battle: Battle, unitId: number, difficulty: Dif
   let best = here;
   const def = battle.defOf(me);
   const blocked = (here.shots[0]?.expectedDamage ?? 0) < 1;
-  if (allowMove && profile.moveOptions.length > 0 && (!profile.moveOnlyIfBlocked || blocked)) {
+  // 陣取りは拠点へ歩く必要があるので、どの強さでも動く候補を見る（DECISIONS 496）
+  if (allowMove && (profile.moveOptions.length > 0 || battle.bases.length > 0) && (!profile.moveOnlyIfBlocked || blocked || battle.bases.length > 0)) {
     // 移動先の候補：決まった割合の距離に加えて、味方のすぐ後ろ（敵から見て味方の陰。そこから撃つと味方を通って連鎖しやすい）
     // スタミナ制（DECISIONS 407）：歩いたあとに1回攻撃できる分は残す
     const cheapest = Math.min(...def.weapons.filter((w) => !battle.realtime && battle.turnCdLeft(me, w) === 0).map((w) => battle.attackCost(me, w)), 1e9);
@@ -1012,6 +1033,11 @@ export function* planAiActionGen(battle: Battle, unitId: number, difficulty: Dif
         const dx = Math.max(-budget, Math.min(budget, al.x - me.x - Math.sign(al.x - me.x) * 40));
         if (Math.abs(dx) >= 8) dxs.push(dx);
       }
+    }
+    // 陣取り：拠点の真ん中へ寄る候補（DECISIONS 496）。取りに行く拠点を先に
+    for (const b of [...battle.bases].sort((p, q) => Number(p.owner === me.team) - Number(q.owner === me.team) || Math.abs(p.x - me.x) - Math.abs(q.x - me.x))) {
+      const dx = Math.max(-budget, Math.min(budget, b.x - me.x));
+      if (Math.abs(dx) >= 8) dxs.unshift(dx);
     }
     // 近い候補はまとめ、数を抑える（DECISIONS 433）
     const spots: number[] = [];

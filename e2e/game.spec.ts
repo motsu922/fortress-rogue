@@ -1676,7 +1676,7 @@ test('混戦：対戦の画面から入り、4組で戦って順位でポイン�
   await page.waitForFunction((f) => (new Function(`return (${f})()`)() as any).children.getByName('melee-net')?.text.startsWith('オンライン'), melee.toString());
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'e2e/screenshots/melee.png' });
-  await tapLogical(page, 797, 594); // 混戦に挑む
+  await tapLogical(page, 590, 590); // デスマッチ
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   await tapLogical(page, 1130, 676);
   await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
@@ -1703,6 +1703,49 @@ test('混戦：対戦の画面から入り、4組で戦って順位でポイン�
   await page.screenshot({ path: 'e2e/screenshots/melee-result.png' });
   await tapLogical(page, 640, 570); // 混戦へ
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Melee'));
+});
+
+test('混戦の陣取り：拠点が3つ出て、手番の上限で点の多い順に順位が付く', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/?pvp=memory');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await page.evaluate(() => {
+    const g = (window as unknown as { __game: any }).__game;
+    g.scene.stop('Title');
+    g.scene.start('Melee');
+  });
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Melee'));
+  await page.waitForTimeout(400);
+  await tapLogical(page, 1005, 590); // 陣取り
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
+  await tapLogical(page, 1130, 676);
+  await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
+  await page.waitForTimeout(1500);
+  const info = await page.evaluate(() => {
+    const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
+    return { conquest: b.setup.conquest, bases: b.bases.length, cap: b.setup.ffaTurns };
+  });
+  expect(info.conquest).toBe(true);
+  expect(info.bases).toBe(3);
+  // 拠点の上へ寄せたカメラで撮る
+  await page.evaluate(() => {
+    const bs = (window as unknown as { __battleScene: any }).__battleScene;
+    bs.cameras.main.centerOn(bs.battle.bases[1].x, bs.battle.bases[1].y - 60);
+  });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'e2e/screenshots/conquest-battle.png' });
+  // 自分の組に一番多く点を入れて、手番の上限に
+  await page.evaluate(() => {
+    const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
+    b.scores = { 0: 50, 1: 30, 2: 20, 3: 10 };
+    b.turn = b.setup.ffaTurns;
+    b.checkEnd();
+  });
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Result'), null, { timeout: 20_000 });
+  await page.waitForTimeout(400);
+  const r = await page.evaluate(() => (window as unknown as { __result: any }).__result.melee);
+  expect(r.place).toBe(1);
+  await page.screenshot({ path: 'e2e/screenshots/conquest-result.png' });
 });
 
 test('戦場の味方をタップすると、そのキャラの手動／オートが切り替わる', async ({ page }) => {

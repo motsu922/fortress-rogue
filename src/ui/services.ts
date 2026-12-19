@@ -45,7 +45,7 @@ export interface BattleConfig {
   /** uid があれば、プレイヤーの守りの編成（DECISIONS 352。対戦の釣り合いの表が効く） */
   arena?: { tier: number; name: string; uid?: string; /** 昇格戦：上がる先のランクの段（DECISIONS 464） */ gate?: number };
   /** 混戦（4陣営。DECISIONS 495）：相手3組（陣営1〜3）の名前と、プレイヤーの守りなら uid。敵は enemies の team で陣営を分ける */
-  melee?: { names: string[]; uids: (string | null)[] };
+  melee?: { names: string[]; uids: (string | null)[]; /** 陣取り（拠点の奪い合い。DECISIONS 496） */ conquest?: boolean };
   /** 週替わりイベント：週の番号と段（DECISIONS 193） */
   event?: { week: number; tier: number };
   /** 日替わりの収集イベント：種類と段。paid は入場の回数を払ったか（戦闘の始まりで決まる。DECISIONS 470） */

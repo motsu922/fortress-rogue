@@ -1,4 +1,5 @@
 import { MELEE } from '../meta/melee';
+import { CONQUEST } from '../data/conquest';
 import { storyStage } from '../data/story';
 import { PropViews } from './propViews';
 import { rollRare } from '../data/rare';
@@ -367,11 +368,12 @@ export class BattleScene extends Phaser.Scene {
     const stageScale = cfg.melee ? MELEE.stageScale : battleStageScale(units.filter((u) => !u.mob).length, realtime); // 群れの雑魚は数えない（DECISIONS 338）
     // 戦場の仕掛け（DECISIONS 477）：ストーリーは部ごと、遠征はランダム、日替わりは樽多め、対戦・週替わりは左右対称
     const props = cfg.mode === 'practice' ? [] : cfg.story ? storyProps(cfg.story.stageId, !!storyStage(cfg.story.stageId)?.boss) : cfg.dailyEvent ? swarmEventProps(seed) : cfg.arena || cfg.melee || cfg.event ? mirroredProps(seed) : expeditionProps(seed, cfg.expedition?.depth ?? 0);
-    const setup: BattleSetup = { seed, stageId, mode: cfg.mode, units, stageScale, realtime, atb, playerFirst: !!cfg.story, ...(cfg.melee ? { ffa: true, ffaTurns: MELEE.turns } : {}), ...(cfg.field ? { field: cfg.field } : {}), ...(cfg.wind !== undefined ? { wind: cfg.wind } : {}), ...(props.length ? { props } : {}) }; // ストーリーは必ず味方から（DECISIONS 324）。地形・風は DECISIONS 426
+    const setup: BattleSetup = { seed, stageId, mode: cfg.mode, units, stageScale, realtime, atb, playerFirst: !!cfg.story, ...(cfg.melee ? { ffa: true, ffaTurns: cfg.melee.conquest ? CONQUEST.turns : MELEE.turns, ...(cfg.melee.conquest ? { conquest: true } : {}) } : {}), ...(cfg.field ? { field: cfg.field } : {}), ...(cfg.wind !== undefined ? { wind: cfg.wind } : {}), ...(props.length ? { props } : {}) }; // ストーリーは必ず味方から（DECISIONS 324）。地形・風は DECISIONS 426
     return { setup, stageId, seed };
   }
 
   create() {
+    this.baseLabels = [];
     this.hookMarks = [];
     this.hookScan = 0;
     const cfg = this.config;
@@ -1993,11 +1995,43 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  /** 陣取りの拠点の文字（A・B・C） */
+  private baseLabels: Phaser.GameObjects.Text[] = [];
+  /** 陣取りの拠点（DECISIONS 496）：地面の帯（拠点の広さ）・旗竿・持ち主の色の旗。誰のものでもなければ灰色 */
+  private drawBases(g: Phaser.GameObjects.Graphics) {
+    const r = CONQUEST.radius;
+    this.battle.bases.forEach((b, i) => {
+      const col = b.owner === null ? 0x9a92a8 : b.owner === PLAYER_TEAM ? 0x58c8ff : (MELEE.colors[b.owner] ?? 0xff6a5a);
+      const pulse = 0.25 + Math.sin(this.time.now / 300 + i) * 0.08;
+      g.fillStyle(col, pulse);
+      g.fillRect(b.x - r, b.y - CONQUEST.height, r * 2, CONQUEST.height);
+      g.lineStyle(2, col, 0.9);
+      g.lineBetween(b.x - r, b.y, b.x + r, b.y);
+      g.lineBetween(b.x - r, b.y - 6, b.x - r, b.y + 2);
+      g.lineBetween(b.x + r, b.y - 6, b.x + r, b.y + 2);
+      // 旗竿と旗（少しなびく）
+      g.fillStyle(0x3a2a1a, 1);
+      g.fillRect(b.x - 1.5, b.y - 58, 3, 58);
+      const wave = Math.sin(this.time.now / 180 + i * 2) * 3;
+      g.fillStyle(col, 1);
+      g.fillTriangle(b.x + 1.5, b.y - 58, b.x + 1.5, b.y - 38, b.x + 28, b.y - 48 + wave);
+      g.lineStyle(1, 0x1a0e06, 0.8);
+      g.strokeTriangle(b.x + 1.5, b.y - 58, b.x + 1.5, b.y - 38, b.x + 28, b.y - 48 + wave);
+      let t = this.baseLabels[i];
+      if (!t) {
+        t = textJP(this, b.x, b.y - 72, '拠点' + 'ABC'[i], 13, 0xffffff).setOrigin(0.5).setStroke('#1a0e06', 4).setDepth(40).setName(`base-${i}`);
+        this.baseLabels[i] = t;
+      }
+      t.setPosition(b.x, b.y - 72).setColor('#' + col.toString(16).padStart(6, '0'));
+    });
+  }
+
   private drawGuide() {
     const g = this.guide;
     g.clear();
     // 行動ゲージは下の操作盤の一覧に出す（DECISIONS 243）。足元のゲージは一覧の無い自動操作のときだけ
     if (this.battle.atb && !this.fortressAim) this.drawAtbGauges(g);
+    if (this.battle.bases.length) this.drawBases(g);
     // フックのロープ
     this.ropes = this.ropes.filter((r) => {
       const t = this.battle.tanks[r.unitId];

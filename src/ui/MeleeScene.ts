@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { PVP } from '../data/pvp';
+import { CONQUEST } from '../data/conquest';
 import { TANKS } from '../data/tanks';
 import { ARENA, arenaHeroMods, arenaOf, nextRank, rankIndex, rankOf, seasonDaysLeft, seasonName, teamStrength } from '../meta/arena';
 import { starLabel } from '../meta/collection';
@@ -44,7 +45,7 @@ export class MeleeScene extends Phaser.Scene {
     veil.fillRect(-640, -360, 2560, 1440);
     ensureMeleeSeason(save);
     persist();
-    headerBar(this, '混戦', '4組のバトルロイヤル・最後まで生き残れ');
+    headerBar(this, '混戦', '4組のバトルロイヤル：デスマッチ・陣取り');
     menuDock(this);
     walletBar(this, 1256, 6, { size: 16 });
     this.drawRank();
@@ -189,14 +190,16 @@ export class MeleeScene extends Phaser.Scene {
         textJP(this, cx - 18, 496, `+${gems}`, 14, 0x7fe8ff).setOrigin(0, 0.5);
       }
     });
-    textJP(this, 797, 528, '全滅した組から4位・3位…と決まる。自分の組が全滅するか、最後の1組になったら終わり', 14, COLORS.dim).setOrigin(0.5, 0);
-    new NeonButton(this, 797, 594, { w: 380, h: 76, label: '混戦に挑む', sub: '3人で出撃', size: 30, accent: COLORS.yellow, onPress: () => this.go() }).setName('melee-go');
+    // ふたつの遊び方（DECISIONS 496）：デスマッチ（生き残り）と陣取り（拠点の奪い合い）。ポイントは共通
+    new NeonButton(this, 590, 590, { w: 400, h: 86, label: 'デスマッチ', sub: '全滅した組から4位・3位…。最後の1組が1位', size: 28, subSize: 13, accent: COLORS.red, onPress: () => this.go(false) }).setName('melee-go');
+    new NeonButton(this, 1005, 590, { w: 400, h: 86, label: '陣取り', sub: `拠点3つの奪い合い・${CONQUEST.turns}手番で点の多い順`, size: 28, subSize: 13, accent: COLORS.green, onPress: () => this.go(true) }).setName('melee-go-conquest');
+    textJP(this, 797, 528, '陣取りでは倒れても少しあとに自分の陣から戻る。どちらで遊んでも混戦のポイントが増減する', 14, COLORS.dim).setOrigin(0.5, 0);
   }
 
-  private go() {
+  private go(conquest: boolean) {
     const ops = this.opponents();
     const launch: SelectLaunch = {
-      title: '混戦：4組のバトルロイヤル',
+      title: conquest ? '混戦：陣取り（拠点の奪い合い）' : '混戦：4組のデスマッチ',
       sub: ops.map((o) => o.name).join('・'),
       back: { scene: 'Melee', data: { keep: true } },
       config: {
@@ -206,7 +209,7 @@ export class MeleeScene extends Phaser.Scene {
         enemyCount: 9,
         stageId: 'random',
         enemies: ops.flatMap((o, i) => o.heroes.map((h) => ({ tankId: h.tankId, level: h.level, stars: h.stars, gearMods: arenaHeroMods(h), team: i + 1, ...(h.skills ? { skillLevels: h.skills } : {}) }))),
-        melee: { names: ops.map((o) => o.name), uids: ops.map((o) => o.uid ?? null) },
+        melee: { names: ops.map((o) => o.name), uids: ops.map((o) => o.uid ?? null), ...(conquest ? { conquest: true } : {}) },
         arena: undefined,
         rivals: undefined,
       },

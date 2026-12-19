@@ -44,6 +44,7 @@ import { FIRE_USERS, REACT, REACTIONS, isFireHit } from '../data/reactions';
 import { MAGNET } from '../data/combo';
 import { Rng } from './rng';
 import { ContribLedger } from './contrib';
+import { CONQUEST } from '../data/conquest';
 import type { HitFactor } from './contrib';
 import type {
   BattleCommand,
@@ -360,6 +361,10 @@ export class Battle {
   result: BattleResult | null = null;
   /** 混戦の順位（陣営 → 1〜。DECISIONS 495）。同じ瞬間に全滅した陣営は同じ順位 */
   placements: Record<number, number> = {};
+  /** 陣取りの拠点（DECISIONS 496）：位置・持ち主（null は誰のものでもない） */
+  bases: { x: number; y: number; owner: number | null }[] = [];
+  /** 陣取りの点（陣営 → 点） */
+  scores: Record<number, number> = {};
   moveInput: -1 | 0 | 1 = 0;
   readonly commandLog: RecordedCommand[] = [];
   readonly eventLog: BattleEvent[] = [];
@@ -537,6 +542,29 @@ export class Battle {
       if (wid && tur) this.placeTurret(t, t.x + t.facing * 60, t.y, tur, wid);
     }
     this.placeProps(setup.props);
+    // 陣取りの拠点（DECISIONS 496）：地面の上。地面の無い所なら近くの地面へ寄せる
+    if (setup.conquest) {
+      const W = this.terrain.width;
+      // 拠点は、決めた位置の近く（左右 80px）で、地面の高さが戦場のふつうの高さ（中央値）に一番近い所。山の頂や深い穴の底は避ける
+      const ground = (x: number) => this.baseGround(x);
+      const hs: number[] = [];
+      for (let x = 20; x < W - 20; x += 10) if (ground(x) >= 0) hs.push(ground(x));
+      hs.sort((p, q) => p - q);
+      const mid = hs[Math.floor(hs.length / 2)] ?? this.terrain.height / 2;
+      for (const f of CONQUEST.bases) {
+        let bx = Math.round(f * W);
+        let bestD = Infinity;
+        for (let dx = -80; dx <= 80; dx += 4) {
+          const x = Math.round(f * W + dx);
+          const g = ground(x);
+          // 平らなほうがよい：左右 30px の高さの差も少し見る
+          const d = g < 0 ? Infinity : Math.abs(g - mid) + Math.abs(ground(x - 30) - g) * 0.5 + Math.abs(ground(x + 30) - g) * 0.5 + Math.abs(dx) * 0.2;
+          if (d < bestD) (bestD = d), (bx = x);
+        }
+        this.bases.push({ x: bx, y: Math.max(0, ground(bx)), owner: null });
+      }
+      for (const u of this.tanks) if (!u.mob) this.scores[u.team] = 0;
+    }
     this.wind = this.rng.int(-5, 5);
     if (setup.wind !== undefined) this.wind = setup.wind;
     this.fixedWind = setup.wind;
@@ -4179,8 +4207,13 @@ export class Battle {
     }
     t.alive = false;
     t.deathCause = cause;
+    // 陣取り：倒れても（落ちても）決まった手番のあと出撃位置へ戻る（DECISIONS 496）
+    if (this.setup.conquest && !t.mob) {
+      t.backTurn = this.turn + CONQUEST.respawnTurns;
+      t.respawnIn = undefined;
+    }
     // リアルタイム・ATB：落ちても HP はそのまま、少し後に出撃位置へ戻ってくる（撃破にはならない）
-    if (cause === 'fall' && (this.realtime || this.atb) && !this.defOf(t).flying && !t.mob) {
+    if (cause === 'fall' && (this.realtime || this.atb) && !this.defOf(t).flying && !t.mob && !this.setup.conquest) {
       // ATB：落ちたキャラ自身の手番2回ぶん（素早いキャラほど早く戻る。DECISIONS 381）。リアルタイムは秒数のまま
       if (this.atb) {
         const per = this.delayFor(t, true) / ATB_RATE;
@@ -4382,6 +4415,19 @@ export class Battle {
     const teamStanding = (team: number) => this.tanks.some((u) => standing(u) && u.team === team && !this.isTreasure(u));
     const inPlay = (u: TankState) => standing(u) || ((u.respawnIn ?? 0) > 0 && teamStanding(u.team));
     // 混戦（DECISIONS 495）：全滅した陣営から順位を付ける。自分の陣営が全滅したら（順位が決まったら）そこで終わる
+    if (this.setup.conquest) {
+      if (this.turn < (this.setup.ffaTurns ?? CONQUEST.turns)) return false;
+      const teams = Object.keys(this.scores).map(Number);
+      const ratio = (tm: number) => {
+        const us = this.tanks.filter((u) => u.team === tm && !u.mob);
+        return us.reduce((a, u) => a + (u.alive ? u.hp : 0), 0) / Math.max(1, us.reduce((a, u) => a + u.maxHp, 0));
+      };
+      teams.sort((a, b) => this.scores[b] - this.scores[a] || ratio(b) - ratio(a) || a - b).forEach((tm, i) => (this.placements[tm] = i + 1));
+      this.result = this.placements[PLAYER_TEAM] === 1 ? 'victory' : 'defeat';
+      this.phase = 'over';
+      this.emit({ type: 'battleEnd', tick: this.tick, result: this.result, placements: { ...this.placements } });
+      return true;
+    }
     if (this.setup.ffa) {
       const teams = [...new Set(this.tanks.filter((u) => !u.mob && !this.isTreasure(u)).map((u) => u.team))];
       const alive = teams.filter((tm) => this.tanks.some((u) => inPlay(u) && u.team === tm && !this.isTreasure(u)));
@@ -4620,6 +4666,59 @@ export class Battle {
     this.checkEnd();
   }
 
+  /**
+   * 陣取りの手番ごとの処理（DECISIONS 496）：戻る時が来たキャラを出撃位置へ（HP満タン）、
+   * 拠点の近くに立っている組が1つだけならその組の拠点に、持っている拠点1つにつき1点。
+   */
+  /** 拠点の地面：上から見て、厚い地面（40px 以上続く）の表面。浮いている小島や薄い足場の上には置かない。無ければ -1 */
+  private baseGround(x: number): number {
+    const X = Math.round(x);
+    const H = this.terrain.height;
+    for (let y = this.terrain.firstSolidBelow(X, 0); y >= 0 && y < H; y = this.terrain.firstSolidBelow(X, y + 1)) {
+      let thick = true;
+      for (let k = 4; k <= 40 && thick; k += 4) if (y + k < H && !this.terrain.isSolid(X, y + k)) thick = false;
+      if (thick) return y;
+      // 薄い所を飛ばして、その下の空いている所から探し直す
+      let yy = y;
+      while (yy < H && this.terrain.isSolid(X, yy)) yy++;
+      y = yy;
+    }
+    return -1;
+  }
+
+  private conquestTick(): void {
+    const now = this.atb ? this.clock : Math.min(...this.tanks.filter((u) => u.alive).map((u) => u.nextTime ?? 0), Infinity);
+    for (const t of this.tanks) {
+      if (t.alive || t.backTurn === undefined || this.turn < t.backTurn) continue;
+      t.backTurn = undefined;
+      t.hp = t.maxHp;
+      t.poison = undefined;
+      t.slow = undefined;
+      t.frozen = undefined;
+      this.respawn(t);
+      t.gaugeFrom = now;
+      t.nextTime = (Number.isFinite(now) ? now : 0) + this.delayFor(t, false);
+    }
+    this.bases.forEach((b, i) => {
+      const g = this.baseGround(b.x);
+      if (g >= 0) b.y = g;
+      // 近くに立っている人数が一番多い組（同じ人数の組が並べば持ち主は変わらない）
+      const count = new Map<number, number>();
+      for (const u of this.tanks) if (u.alive && !u.mob && !this.isTreasure(u) && Math.abs(u.x - b.x) <= CONQUEST.radius && Math.abs(u.y - b.y) <= CONQUEST.height) count.set(u.team, (count.get(u.team) ?? 0) + 1);
+      const top = Math.max(0, ...count.values());
+      const leaders = [...count].filter(([, n]) => n === top && n > 0).map(([tm]) => tm);
+      if (leaders.length === 1) {
+        const tm = leaders[0];
+        if (b.owner !== tm) {
+          const prev = b.owner;
+          b.owner = tm;
+          this.emit({ type: 'baseCaptured', tick: this.tick, base: i, team: tm, prev, x: b.x, y: b.y });
+        }
+      }
+      if (b.owner !== null) this.scores[b.owner] = (this.scores[b.owner] ?? 0) + 1;
+    });
+  }
+
   private startTurn(first: boolean): void {
     this.mustShoot = false;
     const next = pickNext(this.turnUnits());
@@ -4627,6 +4726,8 @@ export class Battle {
     this.activeId = next.id;
     this.turn++;
     if (this.hasMobs) this.reviveMobs();
+    // 最初の手番は数えない（出撃しただけで拠点を取らないように）
+    if (this.setup.conquest && !first) this.conquestTick();
     if (!first) {
       // 行動開始時に風を更新（射撃中は変化しない）
       if (this.rng.next() < 0.15) this.wind = this.rng.int(-WIND_MAX, WIND_MAX);
