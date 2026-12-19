@@ -32,6 +32,8 @@ SHEETS = {
     'cannon': {'file': 'familiar_cannon_v2.png', 'rows': [4, 3, 4, 5, 3, 5], 'idle_h': 66},
     'soldier': {'file': 'familiar_soldier_v2.png', 'rows': [4, 3, 4, 5, 3, 5], 'idle_h': 52},
     'knight': {'file': 'familiar_knight_v2.png', 'rows': [4, 3, 4, 7, 4, 7], 'idle_h': 80, 'even': [3, 5]},
+    # 冥府の兵（ザカールの冥府の門。DECISIONS 497）。原画は煙の背景を抜いた物（familiar_shadow_v1_raw.png → familiar_shadow_v1.png）。撃つ行は8コマ
+    'shadow': {'file': 'familiar_shadow_v1.png', 'rows': [4, 3, 4, 8, 4, 7], 'idle_h': 76, 'even': [3, 5]},
 }
 SHOT = {'file': 'familiar_shot_v2.png', 'frames': 4, 'h': 20}
 

@@ -111,6 +111,8 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     if (wh.heal) out.push(`回復 ${Math.round(wh.heal.amount * sp)}`);
     if (wh.ammoMod) out.push(`次の一発を改造 範囲 ${Math.round(wh.ammoMod.radius * sp)}`);
     if (wh.buff) out.push(`攻撃 ×${(1 + (wh.buff.attack - 1) * sp).toFixed(2)} ${wh.buff.actions}回`);
+    if (wh.buff?.shield) out.push(`盾 最大HPの${Math.round(wh.buff.shield * sp * 100)}%`);
+    if (wh.magnetCrush) out.push(`磁力の印1体ごとに +${Math.round(wh.magnetCrush.perMark * 100)}%・${wh.magnetCrush.max}体まで`);
     if (wh.poison) out.push(`毒 ${wh.poison.damage}×${wh.poison.turns}`);
     if (wh.chain) out.push(`連鎖 ${Math.round(wh.chain.damage * fp)}`);
     if (wh.island) out.push(`浮島の幅 ${Math.round(wh.island.w * sp)}`);

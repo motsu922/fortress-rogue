@@ -43,6 +43,9 @@ SHEETS: dict[str, list[str]] = {
     'art/source/icons/link_icons_sheet2.png': ['link_size', 'link_homing', 'link_scatter', 'link_pierce'],
     # 借り物だったわざのアイコンと連鎖の仮の絵の作り直し（DECISIONS 482。枠は tools/sprites/reframe_icons.py で今までの枠にそろえる）
     'art/source/icons/icons_sheet16.png': ['tin_soldier', 'puppet_knight', 'grand_finale', 'tune_up', 'mod_scatter', 'mod_homing', 'duel_shot', 'oath_shield'],
+    # 組み合わせの4人・ストーリーの専用キャラのわざ（DECISIONS 497。枠は reframe_icons.py でそろえる）
+    'art/source/icons/icons_sheet17.png': ['flame_bolt', 'life_flame', 'magnet_shot', 'big_magnet', 'magnet_crush', 'firework', 'starmine', 'flag_throw', 'banner_call'],
+    'art/source/icons/icons_sheet18.png': ['sun_banner', 'zakar_gate', 'zakar_dragons', 'drax_net', 'drax_wall', 'baldo_repulse', 'baldo_gate_shield', 'olga_thunder', 'olga_teaching'],
     'art/source/icons/icons_sheet15.png': ['puppet_guard'],  # 2〜5個目の連鎖の絵は使わない（連鎖の4つは link_icons_sheet2 で本番の絵になっていた）
 }
 

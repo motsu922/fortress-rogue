@@ -446,6 +446,12 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
     const caught = [...dmgByTank.entries()].filter(([id, d]) => d > 0 && tanks[id]?.team !== shooter.team).length;
     if (caught >= 2) enemyDmg *= cb[Math.min(caught, 4) - 2];
   }
+  // 磁力崩し（マグナ。DECISIONS 497）：巻き込む磁力の印の敵の数で威力が上がる分
+  const mc = impacts.find((im) => im.warhead.magnetCrush)?.warhead.magnetCrush;
+  if (mc) {
+    const marked = [...dmgByTank.entries()].filter(([id, d]) => d > 0 && tanks[id]?.team !== shooter.team && tanks[id]?.magnet).length;
+    if (marked > 0) enemyDmg *= 1 + mc.perMark * Math.min(marked, mc.max);
+  }
   // 支援の価値：回復量（瀕死の味方ほど重視）と攻撃強化
   let support = 0;
   // 吸命：自分の減ったHPを、与えるダメージの一部で取り戻す
@@ -959,7 +965,7 @@ function flagBonus(battle: Battle, me: TankState, x: number, y: number): number 
   for (const al of battle.tanks) {
     if (!al.alive || al.team !== me.team || al.id === me.id || al.mob || al.dormant) continue;
     const ad = battle.defOf(al);
-    if (ad.flagBearer && Math.abs(al.x - x) <= ad.flagBearer.radius * 0.85 && Math.abs(al.y - y) <= 60) v = Math.max(v, FLAG_AI.value * md.firepower * (md.twinTurn ? 1.3 : 1));
+    if (ad.flagBearer && Math.abs(al.x - x) <= ad.flagBearer.radius * 0.85 && Math.abs(al.y - y) <= Math.max(60, ad.flagBearer.radius * 0.5)) v = Math.max(v, FLAG_AI.value * md.firepower * (md.twinTurn ? 1.3 : 1));
     if (md.flagBearer && Math.abs(al.x - x) <= md.flagBearer.radius * 0.85 && Math.abs(al.y - y) <= 60) v = Math.max(v, FLAG_AI.value * ad.firepower * (ad.twinTurn ? 1.3 : 1));
   }
   return v;

@@ -1402,6 +1402,17 @@ MONSTER_SHEETS = [
         }],
     },
     {
+        # 冥竜（ザカールの冥竜の群れで空を横切る竜。DECISIONS 497）。雷の子竜のシートをお手本に作った（abyss_wyvern_v1_raw.png → clean_alpha.py → abyss_wyvern_v1.png）
+        'file': 'abyss_wyvern_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'raid:abyss_wyvern', 'file': 'abyss_wyvern.png', 'flip': True, 'name': '冥竜', 'target': {'h': 32}, 'scale': 0.6,
+            'rows': [4, 6, 7, 7, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
         'file': 'thunder_wyvern_v1.png',
         'layout': 'indexed',
         'no_norm': True,

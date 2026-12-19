@@ -16,7 +16,11 @@ export const ICON_IDS = ['bloom', 'purge_return', 'frozen_ground', 'miasma_cloud
   // 蔓の矢（リーフェ。DECISIONS 393）
   'vine_wall', 'vine_bridge',
   // 借りていた絵の作り直し（DECISIONS 482。枠は tools/sprites/reframe_icons.py で今までの枠にそろえた）
-  'tin_soldier', 'puppet_knight', 'grand_finale', 'tune_up', 'mod_scatter', 'mod_homing', 'duel_shot', 'oath_shield', 'puppet_guard'] as const;
+  'tin_soldier', 'puppet_knight', 'grand_finale', 'tune_up', 'mod_scatter', 'mod_homing', 'duel_shot', 'oath_shield', 'puppet_guard',
+  // 組み合わせの4人のわざ（DECISIONS 480・497）
+  'flame_bolt', 'life_flame', 'magnet_shot', 'big_magnet', 'magnet_crush', 'firework', 'starmine', 'flag_throw', 'banner_call', 'sun_banner',
+  // ストーリーの専用キャラのわざ（DECISIONS 479・497。わざの元は共通のわざなので HERO_ICON で付け替える）
+  'zakar_gate', 'zakar_dragons', 'drax_net', 'drax_wall', 'baldo_repulse', 'baldo_gate_shield', 'olga_thunder', 'olga_teaching'] as const;
 const HAVE = new Set<string>(ICON_IDS);
 
 export const iconKey = (id: string) => `icon_${id}`;
@@ -34,12 +38,21 @@ const NORMAL_BY_BASE: Record<string, string> = {
 /** 専用の絵がまだ無いわざは、近い絵を借りる（新しいわざを足したらここに書く。絵が届いたら消す。docs/ART_PROMPTS_ANEMONE_HARMONIA.md） */
 const ICON_ALIAS: Partial<Record<string, string>> = {};
 
+/** 共通のわざを作り変えて使うキャラ（ストーリーの専用キャラ。DECISIONS 479）の専用の絵（DECISIONS 497） */
+const HERO_ICON: Partial<Record<string, Partial<Record<string, string>>>> = {
+  zakar: { meteor: 'zakar_gate', airstrike: 'zakar_dragons' },
+  drax_hunter: { terrain: 'drax_net', bulwark: 'drax_wall' },
+  baldo: { knock_strike: 'baldo_repulse', bulwark: 'baldo_gate_shield' },
+  olga: { thunder: 'olga_thunder', rally: 'olga_teaching' },
+};
+
 /** わざのアイコンのテクスチャキー（無ければ undefined） */
 export function weaponIcon(def: TankDef, wid: WeaponId): string | undefined {
   // 基本攻撃：名前に「槍」「銛」なら投げ槍、刃物なら投げナイフ、それ以外はもとの職業の絵
   const label = def.weaponNames?.[wid] ?? '';
   const normal = /槍|銛/.test(label) ? 'normal_spear' : /剣|刃|手裏剣|クナイ|短剣/.test(label) ? 'normal_blade' : NORMAL_BY_BASE[def.base ?? def.id];
-  const id = wid === 'normal' ? normal : HAVE.has(wid) ? wid : ICON_ALIAS[wid];
+  const own = HERO_ICON[def.id]?.[wid];
+  const id = wid === 'normal' ? normal : own && HAVE.has(own) ? own : HAVE.has(wid) ? wid : ICON_ALIAS[wid];
   return id && HAVE.has(id) ? iconKey(id) : undefined;
 }
 /** 操作ボタンのアイコン（跳ぶ・フック・放つ・待機・交代） */

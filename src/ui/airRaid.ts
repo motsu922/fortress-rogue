@@ -3,7 +3,7 @@
  * 以前はコードで描いた赤い竜騎士（旧職業の絵）が1体だけ横切り、アストレアの「流星群」でも
  * ザカールの「冥竜の群れ」でも同じ赤い竜騎士が出ていた。わざの名前で見せ方を変える：
  * - 「星」を含む（流星群）：尾を引く流れ星の群れ
- * - 「冥」を含む（冥竜の群れ）：雷の子竜の絵を紫の影に染めた竜の群れ
+ * - 「冥」を含む（冥竜の群れ）：冥竜の絵（DECISIONS 497。無ければ雷の子竜の絵を紫の影に染めた物）の群れ
  * - それ以外：雷の子竜の絵の飛竜
  * 絵が無いときは今までのコード描画の竜騎士（テクスチャ jet）。
  */
@@ -17,13 +17,16 @@ export { raidLook } from '../data/raidLook';
 
 /** 飛ぶ竜に使う絵（雷の子竜。翼を広げて飛ぶ「移動」のコマがある） */
 export const RAID_SHEET = 'thunder_wyvern';
+/** 冥竜の群れの絵（DECISIONS 497） */
+export const ABYSS_RAID_SHEET = 'raid:abyss_wyvern';
 /** 横切る時間（ミリ秒）。着弾の合図と合わせて今までと同じ */
 const CROSS_MS = 1300;
 
 /** 着弾点 x の上空 y を、左から右へ横切らせる */
 export function flyRaid(scene: Phaser.Scene, x: number, y: number, look: RaidLook) {
   if (look === 'stars') return flyStars(scene, x, y);
-  const sh = sheetFor(RAID_SHEET);
+  const own = look === 'abyss' ? sheetFor(ABYSS_RAID_SHEET) : null;
+  const sh = own ?? sheetFor(RAID_SHEET);
   if (!sh) {
     // 絵が無い：今までのコード描画の竜騎士
     const plane = scene.add.image(x - 400, y, 'jet').setDepth(80).setScale(1.5 * UNIT_SCALE);
@@ -44,8 +47,8 @@ export function flyRaid(scene: Phaser.Scene, x: number, y: number, look: RaidLoo
     const sp = scene.add.image(sx, sy, sh.key, first).setDepth(80 - i).setScale(base * f.s);
     const glow = scene.add.image(sx, sy, FX_ATLAS, 'fx_glow').setDepth(79 - i).setBlendMode(blend.glow).setScale(0.7 * f.s);
     if (look === 'abyss') {
-      // 冥府の竜：紫の影に染め、紫の光をまとう
-      sp.setTint(0x8a5ad0).setAlpha(0.92);
+      // 冥府の竜：専用の絵はそのまま、借りた絵は紫の影に染める。紫の光をまとう
+      if (!own) sp.setTint(0x8a5ad0).setAlpha(0.92);
       glow.setTint(0x9040e0);
     } else glow.setTint(0xff9a40).setAlpha(0.7);
     // 羽ばたき（移動のコマを送る）

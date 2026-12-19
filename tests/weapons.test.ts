@@ -23,8 +23,8 @@ describe('signature weapons', () => {
     // 盾を構えるわざは廃止（DECISIONS 378）：トトは特攻だけ
     // マリオネッタは操り糸が増えて3つ（DECISIONS 385）
     // アルト（騎士）は誓いの盾が増えて3つ（DECISIONS 438）
-    // 組み合わせで活きる新しい4人は、攻撃と固有スキルの2つ（DECISIONS 480）
-    const two = ['anemone', 'clock_tinker', 'life_mage', 'magnet_tinker', 'firework_maker', 'flag_captain'];
+    // 組み合わせで活きる新しい4人は、攻撃と固有スキルの2つ（DECISIONS 480）。マグナ・レオナは3つ目を足した（DECISIONS 497）
+    const two = ['anemone', 'clock_tinker', 'life_mage', 'firework_maker'];
     const one = ['rookie_guard'];
     for (const t of TANK_LIST) expect(t.weapons, t.id).toHaveLength(one.includes(t.id) ? 1 : two.includes(t.id) ? 2 : 3);
     const sigs = TANK_LIST.filter((t) => t.id !== 'storm' && !t.limited).map((t) => t.weapons[1]);

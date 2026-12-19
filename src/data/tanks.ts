@@ -302,7 +302,7 @@ export interface TankDef {
   twinTurn?: { self: number };
   /** 大輪の花火（ヒバナ。DECISIONS 480）：1つの爆発で巻き込んだ敵の数で威力が上がる（[2体, 3体, 4体以上] の倍率） */
   crowdBlast?: [number, number, number];
-  /** 隊長の旗（レオナ。DECISIONS 480）：自分の手番の終わりに、すぐ隣（radius px）の仲間1人がすぐにもう1回手番を得る（その仲間の本来の順番はずれない） */
+  /** 隊長の旗（レオナ。DECISIONS 480）：自分の手番の終わりに、近く（横 radius px・高さの差は radius の6割、70以上）の仲間1人がすぐにもう1回手番を得る（その仲間の本来の順番はずれない） */
   flagBearer?: { radius: number };
   /** 自分の手番開始時にHPを最大HPの割合で回復 */
   regen?: number;
@@ -1199,7 +1199,7 @@ const LIMITED: TankDef[] = [
     trait: { name: '命の灯火', text: '手番が来ると2回続けて動ける（移動＋わざ ×2）・そのたびに最大HPの7%を失う（HPは1より下にならない）・隊長の旗でもらう「もう1回」はHPを失わない' } }),
   limited('vulcan_titan', { id: 'magnet_tinker', rarity: 'SR', name: 'マグナ', epithet: '磁石使い', nameEn: 'MAGNA', role: '引き寄せ・まとめ',
     description: '歯車じかけの磁石を操るからくり技師の少女。置いた磁石は、次の手番まで敵を引き寄せ続ける。集めた敵を花火で吹き飛ばすのが夢。',
-    maxHp: 1250, firepower: 1.05, weapons: ['magnet_shot', 'big_magnet'], signature: 'big_magnet',
+    maxHp: 1350, firepower: 1.25, weapons: ['magnet_shot', 'big_magnet', 'magnet_crush'], signature: 'big_magnet',
     barrelStyle: 'flask', projectile: 'potion',
     palette: { dark: '#1a1030', mid: '#3a2a6a', light: '#d04060', hi: '#ffd0e0', accent: '#5080ff', neon: 0xff5070 },
     trait: { name: 'くっつき', text: '大磁石は自分の次の手番まで残り、そばで手番を始めた敵をもう一度引き寄せる・磁力の印の敵は引き寄せが2倍の距離から届き、2体以上を巻き込む爆発で受けるダメージが1.2倍' } }),
@@ -1209,12 +1209,12 @@ const LIMITED: TankDef[] = [
     barrelStyle: 'bomb', projectile: 'bomb',
     palette: { dark: '#2a0a20', mid: '#6a1a4a', light: '#ff7040', hi: '#fff0a0', accent: '#ff60c0', neon: 0xffb040 },
     trait: { name: '大輪の花火', text: '1つの爆発で巻き込んだ敵の数で威力が上がる：2体 ×1.25・3体 ×1.5・4体以上 ×1.75' } }),
-  limited('guardian', { id: 'flag_captain', rarity: 'SR', name: 'レオナ', epithet: '旗持ちの隊長', nameEn: 'LEONA', role: '手番・支援',
+  limited('guardian', { id: 'flag_captain', rarity: 'SSR', name: 'レオナ', epithet: '旗持ちの隊長', nameEn: 'LEONA', role: '手番・支援',
     description: '大きな軍旗を掲げる若き女騎士の隊長。隣に立つ仲間を奮い立たせ、すぐにもう一度動かせる。命燃やしの魔導士とは古い戦友。',
-    maxHp: 1700, firepower: 0.8, weapons: ['flag_throw', 'banner_call'], signature: 'banner_call', flagBearer: { radius: 90 },
+    maxHp: 1800, firepower: 1, weapons: ['flag_throw', 'sun_banner', 'banner_call'], signature: 'banner_call', flagBearer: { radius: 150 },
     barrelStyle: 'lance', projectile: 'arrow',
     palette: { dark: '#14203a', mid: '#2a4a7a', light: '#e0c050', hi: '#fff4c0', accent: '#ffd040', neon: 0xffd040 },
-    trait: { name: '隊長の旗', text: '自分の手番の終わりに、すぐ隣の仲間1人がすぐにもう1回動ける（その仲間の本来の順番はずれない）' } }),
+    trait: { name: '隊長の旗', text: '自分の手番の終わりに、近く（横150・高さ90以内）の仲間1人がすぐにもう1回動ける（その仲間の本来の順番はずれない）' } }),
   // ── ガチャのハズレ枠（R）：弱いが使い方で化ける。限定ではない（R の枠に混ざる） ──
   filler('guardian', { id: 'rookie_guard', rarity: 'R', name: 'トト', epithet: '見習い兵', nameEn: 'TOTO', role: '捨て身',
     description: '村の自警団の新入り。勇気だけは人一倍。打たれ弱いが、倒れるとその場で大爆発する。',

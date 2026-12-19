@@ -194,7 +194,7 @@ export const LINK_BY_ID: Record<string, LinkDef> = {
   life_mage: { name: '命の炎', kind: 'fire', value: 80, also: [{ kind: 'power', value: 0.25 }], awaken: { kind: 'dragonBreath', name: '命の業火', color: 0xff5a2a } },
   magnet_tinker: { name: '磁力の弾', kind: 'pull', value: 100, also: [{ kind: 'vuln', value: 0.15 }], look: { proj: 'dusk_mage', color: 0xff5070, spin: true } },
   firework_maker: { name: '花火の火薬', kind: 'blast', value: 22, also: [{ kind: 'scatter', value: 3 }], awaken: { kind: 'barrage', name: '大輪の連発', color: 0xffb040 } },
-  flag_captain: { name: '隊長の号令', kind: 'power', value: 0.3, also: [{ kind: 'knockback', value: 100 }], look: { proj: 'shadow_guard', color: 0xffd040, spin: true } },
+  flag_captain: { name: '隊長の号令', kind: 'power', value: 0.3, also: [{ kind: 'knockback', value: 100 }], look: { proj: 'shadow_guard', color: 0xffd040, spin: true }, awaken: { kind: 'seraphLight', name: '陽光の凱歌', color: 0xffd040 } },
   abyss_summoner: { name: '冥竜の咆哮', kind: 'blast', value: 20, also: [{ kind: 'chain', value: 120 }] , awaken: { kind: 'dragonBreath', name: '冥竜の息吹', color: 0xb040ff } },
 };
 

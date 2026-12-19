@@ -3379,6 +3379,10 @@ export class BattleScene extends Phaser.Scene {
           // 大輪の花火（DECISIONS 480）：巻き込んだ数で大きくなった倍率を、爆発の上に大きく
           this.tag({ x: e.x, y: e.y - 60, text: `大輪 ×${(e.value / 100).toFixed(2).replace(/0$/, '')}`, color: 0xffb040, big: true });
           this.effects.splitBurst(e.x, e.y - 20, 0xff60c0);
+        } else if (e.kind === 'magnetCrush') {
+          // 磁力崩し（DECISIONS 497）：印の数で上がった倍率を、爆発の上に大きく
+          this.tag({ x: e.x, y: e.y - 60, text: `磁力崩し ×${(e.value / 100).toFixed(2).replace(/0$/, '')}`, color: 0x8060ff, big: true });
+          this.effects.splitBurst(e.x, e.y - 20, 0xff5070);
         } else if (e.kind === 'magnet') {
           this.tag({ x: t.x, y: t.y - 66, text: '磁力', color: 0xff5070 });
           this.effects.splitBurst(t.x, t.y - 14, 0x5080ff);

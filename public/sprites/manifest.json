@@ -4753,6 +4753,60 @@
       "missing": [
         "aim"
       ]
+    },
+    "raid:abyss_wyvern": {
+      "file": "abyss_wyvern.png",
+      "frameWidth": 128,
+      "frameHeight": 64,
+      "anchorY": 0.9688,
+      "scale": 0.6,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 4,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 6,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 7,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 3,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": [
+        "aim"
+      ]
     }
   },
   "skins": {},
@@ -4966,6 +5020,14 @@
       "scale": 0.5
     },
     "flag_throw": {
+      "file": "proj_flag_throw.png",
+      "scale": 0.5
+    },
+    "magnet_crush": {
+      "file": "proj_big_magnet.png",
+      "scale": 0.4
+    },
+    "sun_banner": {
       "file": "proj_flag_throw.png",
       "scale": 0.5
     }
@@ -5463,6 +5525,44 @@
         "shoot": {
           "row": 3,
           "frames": 7,
+          "fps": 14
+        },
+        "hit": {
+          "row": 4,
+          "frames": 4,
+          "fps": 12
+        },
+        "break": {
+          "row": 5,
+          "frames": 7,
+          "fps": 10
+        }
+      }
+    },
+    "shadow": {
+      "file": "familiar_shadow.png",
+      "frameWidth": 193,
+      "frameHeight": 82,
+      "scale": 0.5,
+      "animations": {
+        "appear": {
+          "row": 0,
+          "frames": 4,
+          "fps": 10
+        },
+        "idle": {
+          "row": 1,
+          "frames": 3,
+          "fps": 6
+        },
+        "aim": {
+          "row": 2,
+          "frames": 4,
+          "fps": 10
+        },
+        "shoot": {
+          "row": 3,
+          "frames": 8,
           "fps": 14
         },
         "hit": {

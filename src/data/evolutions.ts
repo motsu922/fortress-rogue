@@ -155,6 +155,8 @@ export const EVOLUTIONS: Partial<Record<WeaponId, Evolution>> = {
     kai: { text: '小花火が2発多い', apply: wh((h) => (h.cluster ? { cluster: { ...h.cluster, count: h.cluster.count + 2 } } : {})) },
     shin: { text: '敵を4体以上巻き込むと、次の手番が早く来る', apply: wh(() => ({ crowdHaste: 100 })) },
   },
+  magnet_crush: { kai: { text: '印の敵1体ごとの上乗せが +60%に', apply: wh((h) => (h.magnetCrush ? { magnetCrush: { ...h.magnetCrush, perMark: 0.6 } } : {})) } },
+  sun_banner: { kai: { text: '盾が最大HPの20%に', apply: wh((h) => (h.buff ? { buff: { ...h.buff, shield: 0.2 } } : {})) } },
   flag_throw: { kai: { text: '当たった敵が弱る（次の一撃 1.15倍）', apply: wh(vuln(0.15)) } },
   banner_call: {
     kai: { text: '早く使える（クールダウン -1）', apply: cdDown },

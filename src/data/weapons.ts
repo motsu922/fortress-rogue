@@ -23,7 +23,9 @@ export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' |
   // アルト（DECISIONS 438）
   | 'oath_shield'
   // 組み合わせで活きる新しい4人（DECISIONS 480）：イグニス・マグナ・ヒバナ・レオナ
-  | 'flame_bolt' | 'life_flame' | 'magnet_shot' | 'big_magnet' | 'firework' | 'starmine' | 'flag_throw' | 'banner_call';
+  | 'flame_bolt' | 'life_flame' | 'magnet_shot' | 'big_magnet' | 'firework' | 'starmine' | 'flag_throw' | 'banner_call'
+  // 3つ目のわざ（DECISIONS 497）：マグナの磁力崩し・レオナの陽光の旗印
+  | 'magnet_crush' | 'sun_banner';
 /** 使い魔の種類（見た目と既定の強さ）：アネモネの砲台・ネジのぜんまい兵・マリオネッタのからくり騎士 */
 export type TurretKind = 'cannon' | 'soldier' | 'knight' | 'shadow';
 /** 押すだけのわざ：volley＝自分の使い魔が撃つ、grandVolley＝味方全員の使い魔が撃つ、tune＝味方全員の使い魔を整備、encore＝アンコール */
@@ -71,7 +73,8 @@ export interface WarheadDef {
   /** 鼓舞：着弾点から radius 内の味方の攻撃力を actions 回の攻撃の間 attack 倍 */
   /** 強化：半径内の味方の攻撃を attack 倍（actions 回）。haste があれば、まだ行動していない味方の次の手番がその分早まる（ターン制） */
   /** cdCut（オルガ。DECISIONS 479）：鼓舞した仲間（本人以外）のわざの待ちを、手番 cdCut 回ぶん縮める */
-  buff?: { radius: number; attack: number; actions: number; haste?: number; cdCut?: number };
+  /** shield（レオナ。DECISIONS 497）：鼓舞した仲間に、その仲間の最大HPの shield 倍の盾（自分の手番2回） */
+  buff?: { radius: number; attack: number; actions: number; haste?: number; cdCut?: number; shield?: number };
   /** 防壁：着弾点に幅 w・高さ h の壁を建てる */
   wall?: { w: number; h: number };
   /** 毒：当たった敵は turns 回の手番の開始時に damage を受ける（毒ではHP1未満にならない） */
@@ -107,6 +110,8 @@ export interface WarheadDef {
   pullRoot?: boolean;
   /** 大輪の真（ヒバナ。DECISIONS 480）：この爆発で敵を4体以上巻き込むと、撃った本人の次の手番がこれだけ早まる */
   crowdHaste?: number;
+  /** 磁力崩し（マグナ。DECISIONS 497）：爆発に巻き込んだ「磁力の印」の敵1体ごとに、この爆発の威力 +perMark（max 体まで）。印は消える */
+  magnetCrush?: { perMark: number; max: number };
   /** 吸命：敵に与えたダメージの drain 倍だけ、撃った本人が回復する */
   drain?: number;
 }
@@ -1130,7 +1135,7 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
 };
 
 /** 組み合わせで活きる新しい4人のわざ（DECISIONS 480。数値は仮） */
-type ComboWeaponId = 'flame_bolt' | 'life_flame' | 'magnet_shot' | 'big_magnet' | 'firework' | 'starmine' | 'flag_throw' | 'banner_call';
+type ComboWeaponId = 'flame_bolt' | 'life_flame' | 'magnet_shot' | 'big_magnet' | 'firework' | 'starmine' | 'flag_throw' | 'banner_call' | 'magnet_crush' | 'sun_banner';
 const COMBO_4: Record<ComboWeaponId, WeaponDef> = {
   flame_bolt: {
     id: 'flame_bolt', name: '命の火弾', short: 'FLAME',
@@ -1186,6 +1191,22 @@ const COMBO_4: Record<ComboWeaponId, WeaponDef> = {
     warhead: { damage: 240, blastRadius: 24, craterRadius: 12, craterShape: 'circle', rockPower: 0.4 },
     cooldownTurns: 0,
     fx: { color: 0xffe070, trailColor: 0xff9040, explosionScale: 0.9, shake: 4 },
+  },
+  magnet_crush: {
+    id: 'magnet_crush', name: '磁力崩し', short: 'CRUSH',
+    description: '歯車の磁力爆弾。巻き込んだ「磁力の印」の敵1体ごとに威力 +50%（4体まで）。爆ぜると印は消える。大磁石で集めた敵にとどめを刺すわざ。',
+    delayKey: 'bounceShot', behavior: 'standard', muzzleSpeed: 500, mass: 1.1, gravityScale: 1, windFactor: 0.7,
+    warhead: { damage: 260, blastRadius: 56, craterRadius: 18, craterShape: 'circle', rockPower: 0.6, magnetCrush: { perMark: 0.5, max: 4 } },
+    cooldownTurns: 2,
+    fx: { color: 0x8060ff, trailColor: 0xff5070, explosionScale: 1.3, shake: 7 },
+  },
+  sun_banner: {
+    id: 'sun_banner', name: '陽光の旗印', short: 'SUN',
+    description: '太陽の軍旗を仲間のそばに突き立てる。まわりの仲間の攻撃が1.25倍（2回）になり、その仲間の最大HPの15%の盾（自分の手番2回）が付く。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.5,
+    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, buff: { radius: 100, attack: 1.25, actions: 2, shield: 0.15 } },
+    cooldownTurns: 3,
+    fx: { color: 0xffe070, trailColor: 0xfff4c0, explosionScale: 1, shake: 0 },
   },
   banner_call: {
     id: 'banner_call', name: '軍旗の号令', short: 'BANNER',

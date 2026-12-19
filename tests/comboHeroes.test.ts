@@ -59,12 +59,12 @@ const endTurn = (b: Battle) => {
 };
 
 describe('組み合わせの4人：召喚と性能', () => {
-  it('召喚に出る（イグニス・ヒバナは SSR、マグナ・レオナは SR）', () => {
+  it('召喚に出る（イグニス・ヒバナは SSR、レオナは SSR（DECISIONS 497）、マグナは SR）', () => {
     const pool = poolOf('tank');
     expect(pool.find((p) => p.id === 'life_mage')?.rarity).toBe('SSR');
     expect(pool.find((p) => p.id === 'firework_maker')?.rarity).toBe('SSR');
     expect(pool.find((p) => p.id === 'magnet_tinker')?.rarity).toBe('SR');
-    expect(pool.find((p) => p.id === 'flag_captain')?.rarity).toBe('SR');
+    expect(pool.find((p) => p.id === 'flag_captain')?.rarity).toBe('SSR');
     expect(TANKS.life_mage.twinTurn?.self).toBe(0.07);
   });
 });
@@ -187,5 +187,36 @@ describe('マグナとヒバナ：集めてドカン', () => {
     first(b, 1);
     expect(b.tanks[1].magnet).toBeGreaterThan(0);
     expect(b.tanks[1].vx).toBeLessThan(0);
+  });
+});
+
+describe('3つ目のわざ（DECISIONS 497）', () => {
+  it('磁力崩し：巻き込んだ磁力の印の敵1体ごとに威力 +35%、印は消える', () => {
+    const run = (marks: number) => {
+      const b = new Battle(setup(['magnet_tinker'], ['orc_warrior', 'orc_warrior']));
+      place(b, 0, 200); place(b, 1, 800); place(b, 2, 812);
+      if (marks >= 1) b.tanks[1].magnet = 1;
+      if (marks >= 2) b.tanks[2].magnet = 1;
+      const hp = b.tanks[1].hp;
+      const p = (b as unknown as { resolveImpact: (p: unknown, c: unknown) => void });
+      const x = 806, y = b.tanks[1].y - 6;
+      p.resolveImpact({ id: 5, ownerId: 0, weaponId: 'magnet_crush', generation: 0, x, y, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: b.weaponFor(b.tanks[0], 'magnet_crush').warhead, alive: false }, { kind: 'terrain', x, y, prevX: x, prevY: y - 1 });
+      return { lost: hp - b.tanks[1].hp, b };
+    };
+    const none = run(0);
+    const two = run(2);
+    // 印2体：×2（磁力の印の ×1.2 も掛かる）
+    expect(two.lost / none.lost).toBeCloseTo(2 * MAGNET.blastMult, 1);
+    expect(two.b.tanks[1].magnet).toBeUndefined();
+  });
+  it('陽光の旗印：まわりの仲間の攻撃が上がり、最大HPの15%の盾が付く', () => {
+    const b = new Battle(setup(['flag_captain', 'storm'], ['orc_warrior']));
+    place(b, 0, 300); place(b, 1, 360); place(b, 2, 1100);
+    const ally = b.tanks[1];
+    const p = (b as unknown as { resolveImpact: (p: unknown, c: unknown) => void });
+    const x = 340, y = ally.y - 4;
+    p.resolveImpact({ id: 6, ownerId: 0, weaponId: 'sun_banner', generation: 0, x, y, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: b.weaponFor(b.tanks[0], 'sun_banner').warhead, alive: false }, { kind: 'terrain', x, y, prevX: x, prevY: y - 1 });
+    expect(ally.buff?.attack).toBeCloseTo(1.25, 2);
+    expect(ally.shield).toBe(Math.round(ally.maxHp * 0.15));
   });
 });

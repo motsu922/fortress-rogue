@@ -2631,6 +2631,16 @@ export class Battle {
         if (cb) this.emit({ type: 'status', tick: this.tick, unitId: owner.id, sourceId: owner.id, kind: 'crowd', value: Math.round(cm * 100), x: col.x, y: col.y });
         if (wh.crowdHaste && n >= 4) owner.selfHaste = Math.max(owner.selfHaste ?? 0, wh.crowdHaste);
       }
+      // 磁力崩し（マグナ。DECISIONS 497）：巻き込んだ磁力の印の敵の数で威力が上がり、印は消える
+      if (wh.magnetCrush) {
+        const marked = [...new Map(caught.filter((r) => r.t.magnet).map((r) => [r.t.id, r.t])).values()];
+        if (marked.length > 0) {
+          const m = 1 + wh.magnetCrush.perMark * Math.min(marked.length, wh.magnetCrush.max);
+          for (const r of caught) r.damage = Math.round(r.damage * m);
+          for (const t of marked) t.magnet = undefined;
+          this.emit({ type: 'status', tick: this.tick, unitId: owner.id, sourceId: owner.id, kind: 'magnetCrush', value: Math.round(m * 100), x: col.x, y: col.y });
+        }
+      }
     }
     // 騎士の肩代わり：盾を構えた騎士の近くの仲間への攻撃は、騎士が代わりに受ける
     for (const r of hits) {
@@ -3219,6 +3229,12 @@ export class Battle {
         const lhb = this.defOf(owner).lowHpBuff;
         const lowK = lhb && t.hp <= t.maxHp * 0.5 ? lhb : 1;
         this.giveBuff(t, owner, 1 + (wh.buff.attack - 1) * k * lowK, wh.buff.actions + (this.defOf(owner).buffActionsAdd ?? 0));
+        // 陽光の旗印（レオナ。DECISIONS 497）：鼓舞した仲間に、その仲間の最大HPの割合で盾
+        if (wh.buff.shield && !t.mob) {
+          t.shield = Math.max(t.shield ?? 0, Math.round(t.maxHp * wh.buff.shield * k));
+          t.shieldTurns = Math.max(t.shieldTurns ?? 0, this.gearTurns(owner, t, 2, false));
+          this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'shield', value: t.shield, x: t.x, y: t.y });
+        }
         // 鼓舞した仲間に、自分の最大HPで盾（ゴンザ。DECISIONS 439）
         const bs = this.statSkillFor(owner, weaponId, 'allyShield');
         if (bs && !t.mob) {
@@ -4330,7 +4346,7 @@ export class Battle {
     const fb = this.defOf(t).flagBearer;
     if (!fb) return [];
     return this.tanks
-      .filter((a) => a.alive && !a.dormant && !a.mob && a.team === t.team && a.id !== t.id && a.flagRestore === undefined && Math.abs(a.x - x) <= fb.radius && Math.abs(a.y - y) <= 70)
+      .filter((a) => a.alive && !a.dormant && !a.mob && a.team === t.team && a.id !== t.id && a.flagRestore === undefined && Math.abs(a.x - x) <= fb.radius && Math.abs(a.y - y) <= Math.max(70, fb.radius * 0.6))
       .sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x));
   }
 
