@@ -4703,10 +4703,10 @@
       ]
     },
     "flag_captain": {
-      "file": "knight.png",
-      "frameWidth": 136,
-      "frameHeight": 88,
-      "anchorY": 0.9773,
+      "file": "flag_captain.png",
+      "frameWidth": 168,
+      "frameHeight": 80,
+      "anchorY": 0.975,
       "scale": 0.5,
       "animations": {
         "idle": {
@@ -4754,8 +4754,7 @@
       },
       "missing": [
         "aim"
-      ],
-      "tint": 16773296
+      ]
     }
   },
   "skins": {},

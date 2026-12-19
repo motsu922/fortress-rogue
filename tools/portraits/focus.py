@@ -14,6 +14,7 @@ BAND = 150
 OVERRIDE: dict[str, tuple[int, int]] = {
     'abyss_knight': (238, 135),  # 兜の角の上から
     'dragonblood': (224, 62),  # 髪が上で切れないように
+    'flag_captain': (232, 205),  # 旗と槍先ではなく顔の上から（レオナ。DECISIONS 480）
     'cannon_princess': (190, 240),  # 大砲ではなく顔（左下）に合わせる
 }
 

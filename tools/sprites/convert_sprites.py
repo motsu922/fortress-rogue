@@ -1336,6 +1336,19 @@ MONSTER_SHEETS = [
         }],
     },
     {
+        # 旗持ちの隊長 レオナ（組み合わせの4人。DECISIONS 480）。ElevenLabs で騎士のシートをお手本に、2頭身半を指定して作った（flag_captain_v1_raw.png → clean_alpha.py → flag_captain_v1.png）
+        'file': 'flag_captain_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'bands': [(3, 161), (179, 334), (357, 505), (506, 669), (686, 843), (858, 1011)],  # 3・4行目のすき間が狭いので行の範囲を指定
+        'units': [{
+            'key': 'flag_captain', 'file': 'flag_captain.png', 'name': '旗持ちの隊長 レオナ', 'target': {'h': 38},
+            'rows': [4, 6, 4, 8, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6, 7]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
         # 竜狩りのドラクス（第四部の敵。DECISIONS 459）。原画のもやは clean_alpha.py で抜いた（drax_v1_raw.png → drax_v1.png）
         'file': 'drax_v1.png',
         'layout': 'indexed',

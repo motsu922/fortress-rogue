@@ -47,7 +47,7 @@ export const PORTRAIT_FOCUS: Partial<Record<TankId, readonly [number, number]>> 
   life_mage: [250, 57],
   firework_maker: [190, 240],
   magnet_tinker: [248, 161],
-  flag_captain: [255, 79],
+  flag_captain: [232, 205],
   drax_hunter: [250, 34],
   baldo: [238, 31],
   olga: [221, 28],
