@@ -46,6 +46,8 @@ SHEETS: dict[str, list[str]] = {
     # 組み合わせの4人・ストーリーの専用キャラのわざ（DECISIONS 497。枠は reframe_icons.py でそろえる）
     'art/source/icons/icons_sheet17.png': ['flame_bolt', 'life_flame', 'magnet_shot', 'big_magnet', 'magnet_crush', 'firework', 'starmine', 'flag_throw', 'banner_call'],
     'art/source/icons/icons_sheet18.png': ['sun_banner', 'zakar_gate', 'zakar_dragons', 'drax_net', 'drax_wall', 'baldo_repulse', 'baldo_gate_shield', 'olga_thunder', 'olga_teaching'],
+    # 再燃（イグニスの3つ目のわざ。DECISIONS 506。お手本なしで生成・枠は reframe_icons.py でそろえる）
+    'art/source/icons/icons_sheet19.png': ['rekindle'],
     'art/source/icons/icons_sheet15.png': ['puppet_guard'],  # 2〜5個目の連鎖の絵は使わない（連鎖の4つは link_icons_sheet2 で本番の絵になっていた）
 }
 
