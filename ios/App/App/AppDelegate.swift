@@ -19,7 +19,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     func watchAudioChanges() {
         let nc = NotificationCenter.default
         nc.addObserver(forName: UIScreen.capturedDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.configureAudioSession()
+            // 録画の開始・終了は続けて来る出口の変化に間引かれないよう、必ず頼む（DECISIONS 510）
+            self?.configureAudioSession(force: true)
+            // 録画は音を 1024 コマずつ受け取る。先に作った音の箱は小さい受け渡しに合わせた蓄えしか持たず、
+            // 1回に 1/3 ほどしか届かない（残りが無音＝「ブー」）。受け渡しが変わり終わってから箱を作り直してもらう
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self?.notifyWebAudioRestart() }
         }
         nc.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.configureAudioSession()
@@ -35,16 +39,36 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     /// 音の受け渡しを小さく・48kHz にする（DECISIONS 456）。
     /// 録画の音が 1/50 秒ごとに 128 コマだけ鳴って残りが無音（「ブー」）だったため。
+    /// 画面収録の間は、録画が受け取る 1024 コマ（48kHz で約 21 ミリ秒）より大きくする（DECISIONS 510）。
     /// 音の種類（マナーモードで鳴らない等）は変えない。
     private var lastAudioConfig = Date.distantPast
-    func configureAudioSession() {
+    func configureAudioSession(force: Bool = false) {
         // 頼み直しで通知がまた来ても、続けて何度も頼まない（0.5 秒あける）
         let now = Date()
-        if now.timeIntervalSince(lastAudioConfig) < 0.5 { return }
+        if !force && now.timeIntervalSince(lastAudioConfig) < 0.5 { return }
         lastAudioConfig = now
         let session = AVAudioSession.sharedInstance()
         try? session.setPreferredSampleRate(48000)
-        try? session.setPreferredIOBufferDuration(0.005)
+        try? session.setPreferredIOBufferDuration(isScreenCaptured() ? 0.025 : 0.005)
+    }
+
+    /// 画面収録・ミラーリング中か
+    func isScreenCaptured() -> Bool {
+        let screens = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen }
+        return screens.contains { $0.isCaptured }
+    }
+
+    /// ゲーム（WebView）に、音の箱を作り直すよう知らせる（src/platform/lifecycle.ts の nativeaudiorestart）
+    func notifyWebAudioRestart() {
+        for scene in UIApplication.shared.connectedScenes {
+            guard let ws = scene as? UIWindowScene else { continue }
+            for w in ws.windows {
+                if let vc = w.rootViewController as? CAPBridgeViewController {
+                    vc.bridge?.triggerWindowJSEvent(eventName: "nativeaudiorestart")
+                    return
+                }
+            }
+        }
     }
 
     func applicationWillResignActive(_ application: UIApplication) {

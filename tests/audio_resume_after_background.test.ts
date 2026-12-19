@@ -177,4 +177,21 @@ describe('裏に回して戻ったあとの音', () => {
     audio.unlock();
     expect(audio.state.ctx).toBe('suspended');
   });
+
+  it('画面収録の開始・終了（restart）で音の箱を作り直す（箱は1つのまま。DECISIONS 510）', async () => {
+    const audio = await load();
+    audio.restart();
+    expect(FakeCtx.all.length).toBe(2);
+    expect(FakeCtx.all[0].closed).toBe(true);
+    expect(audio.state.ctx).toBe('running');
+    doc.hidden = true;
+    audio.restart(); // 裏に回っている間はしない
+    expect(FakeCtx.all.length).toBe(2);
+  });
+
+  it('音をまだ一度も鳴らしていなければ restart は何もしない', async () => {
+    const { audio } = await import('../src/audio/audio');
+    audio.restart();
+    expect(FakeCtx.all.length).toBe(0);
+  });
 });

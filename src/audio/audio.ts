@@ -125,6 +125,15 @@ class AudioEngine {
     }
   }
   /**
+   * 画面収録の開始・終了で iPhone の音の受け渡しの大きさが変わった時に呼ぶ（DECISIONS 510）。
+   * 音の箱は作った時の受け渡しに合わせた蓄えしか持たないので、作り直して今の大きさに合わせる。
+   * 鳴っていた BGM は頭から鳴り直す。
+   */
+  restart(): void {
+    if (!this.ctx || document.hidden) return;
+    this.rebuild();
+  }
+  /**
    * 音の箱を作り直す（古い箱は閉じるので、箱はいつも1つ。DECISIONS 455）。
    * 読み込んだ音源はそのまま使い、鳴っていた BGM を最初から鳴らし直す。
    */
