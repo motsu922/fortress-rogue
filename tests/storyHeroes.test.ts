@@ -74,3 +74,35 @@ describe('ストーリーの専用キャラが仲間になる（DECISIONS 479）
     expect(c.incomingMult(c.tanks[0], c.tanks[1])).toBeCloseTo(1);
   });
 });
+
+describe('バルド・オルガ（DECISIONS 479）', () => {
+  it('召喚に出て、絵がある', () => {
+    const pool = poolOf('tank');
+    expect(pool.find((p) => p.id === 'baldo')?.rarity).toBe('SR');
+    expect(pool.find((p) => p.id === 'olga')?.rarity).toBe('SSR');
+    const m = JSON.parse(readFileSync('public/sprites/manifest.json', 'utf-8'));
+    for (const id of ['baldo', 'olga'] as TankId[]) {
+      expect(existsSync(`public/sprites/${m.units[id].file}`)).toBe(true);
+      expect(hasPortrait(id)).toBe(true);
+    }
+  });
+  it('バルド：HPが半分以下だと受けるダメージが減る', () => {
+    const b = new Battle({ seed: 1, stageId: 'fortress', mode: 'vsAi', units: pair('baldo', 'storm') });
+    const me = b.tanks[0];
+    const foe = b.tanks[1];
+    const full = b.incomingMult(foe, me);
+    me.hp = Math.floor(me.maxHp * 0.4);
+    expect(b.incomingMult(foe, me)).toBeCloseTo(full * 0.8);
+    expect(b.weaponFor(me, 'bulwark').warhead.shield?.amount).toBe(300);
+  });
+  it('オルガ：師の教えは仲間のわざの待ちを縮める', () => {
+    const b = new Battle({ seed: 1, stageId: 'fortress', mode: 'vsAi', units: [
+      { tankId: 'olga', team: 0, controller: 'ai', name: 'O' },
+      { tankId: 'storm', team: 0, controller: 'ai', name: 'A' },
+      { tankId: 'guardian', team: 1, controller: 'ai', name: 'E' },
+    ] });
+    const w = b.weaponFor(b.tanks[0], 'rally');
+    expect(w.warhead.buff?.cdCut).toBe(1);
+    expect(w.cooldownTurns).toBe(1);
+  });
+});

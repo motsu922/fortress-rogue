@@ -44,6 +44,8 @@ export const PORTRAIT_FOCUS: Partial<Record<TankId, readonly [number, number]>> 
   // ストーリーの専用キャラ（DECISIONS 479）
   zakar: [205, 32],
   drax_hunter: [250, 34],
+  baldo: [238, 31],
+  olga: [221, 28],
   shadow_hunter: [219, 226],
   smoke_alchemist: [241, 173],
   star_princess: [260, 175],

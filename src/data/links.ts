@@ -188,6 +188,8 @@ export const LINK_BY_ID: Record<string, LinkDef> = {
   // ストーリーの専用キャラ（DECISIONS 479）：敵の同じ姿の連鎖と同じ
   zakar: { name: '冥竜の咆哮', kind: 'blast', value: 20, also: [{ kind: 'chain', value: 120 }], awaken: { kind: 'dragonBreath', name: '冥竜の息吹', color: 0xb040ff } },
   drax_hunter: { name: '竜狩りの加護', kind: 'power', value: 0.3, also: [{ kind: 'pierce', value: 1 }], look: { proj: 'shadow_guard', color: 0xb070ff, spin: true } },
+  baldo: { name: '門番の加護', kind: 'power', value: 0.3, also: [{ kind: 'knockback', value: 120 }], look: { proj: 'shadow_guard', color: 0xffd070, spin: true } },
+  olga: { name: '師の魔導', kind: 'blast', value: 20, also: [{ kind: 'chain', value: 110 }], awaken: { kind: 'stormBolts', name: '師の雷嵐', color: 0xc090ff } },
   abyss_summoner: { name: '冥竜の咆哮', kind: 'blast', value: 20, also: [{ kind: 'chain', value: 120 }] , awaken: { kind: 'dragonBreath', name: '冥竜の息吹', color: 0xb040ff } },
 };
 

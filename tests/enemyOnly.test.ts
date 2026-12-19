@@ -11,8 +11,8 @@ describe('敵専用の2人は召喚に出ない（DECISIONS 328）', () => {
       expect(HERO_LIST.some((t) => t.id === id)).toBe(false);
     }
   });
-  it('召喚の人数：R 8・SR 16・SSR 8（練り直し中は外す：DECISIONS 359・360・387・388・391・396。479 でドラクス SR・ザカール SSR を足した）', () => {
+  it('召喚の人数：R 8・SR 17・SSR 9（練り直し中は外す：DECISIONS 359・360・387・388・391・396。479 でドラクス・バルド SR、ザカール・オルガ SSR を足した）', () => {
     const n = (r: string) => poolOf('tank').filter((p) => p.rarity === r).length;
-    expect([n('R'), n('SR'), n('SSR')]).toEqual([8, 16, 8]);
+    expect([n('R'), n('SR'), n('SSR')]).toEqual([8, 17, 9]);
   });
 });

@@ -11,7 +11,7 @@ describe('図鑑', () => {
     expect(codexCount(s, 'hero')).toBe(2);
     s.units = [];
     expect(codexCount(s, 'hero')).toBe(2);
-    expect(codexTotal('hero')).toBe(32); // 479 でストーリーの専用キャラ2人（ザカール・ドラクス）を足した。練り直し中のキャラは図鑑から外す（DECISIONS 359・360。387 で10体、388・391・396 で2体ずつ戻した）
+    expect(codexTotal('hero')).toBe(34); // 479 でストーリーの専用キャラ4人（ザカール・ドラクス・バルド・オルガ）を足した。練り直し中のキャラは図鑑から外す（DECISIONS 359・360。387 で10体、388・391・396 で2体ずつ戻した）
   });
   it('倒した魔物だけを数え、討伐数を足していく', () => {
     const s = fresh(['storm']);

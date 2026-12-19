@@ -1288,6 +1288,29 @@ MONSTER_SHEETS = [
                      'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
         }],
     },
+    # ストーリーの専用キャラの仲間版（DECISIONS 479）。ElevenLabs（gpt-image-2.5）で影盾の騎士・聖女のシートをお手本に作った。もやは clean_alpha.py で抜いた（*_v1_raw.png → *_v1.png）
+    {
+        'file': 'baldo_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'baldo', 'file': 'baldo.png', 'name': '門番の騎士 バルド', 'target': {'h': 36},
+            'rows': [3, 6, 4, 7, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
+        'file': 'olga_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'olga', 'file': 'olga.png', 'name': '門の研究者 オルガ', 'target': {'h': 35},
+            'rows': [3, 6, 4, 7, 4, 5],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4])},
+        }],
+    },
     {
         'file': 'shadow_guard_v8.png',
         'layout': 'indexed',

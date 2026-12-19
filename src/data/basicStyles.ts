@@ -72,6 +72,7 @@ export const BASIC_STYLE_OF: Record<string, BasicStyle> = {
   vulcan_meteor: 'heavy',
   abyss_summoner: 'heavy',
   zakar: 'heavy',
+  olga: 'heavy',
   commander: 'heavy',
   moon_witch: 'heavy',
   // 散らばる弾：氷の欠片・星・光・花びら・音符・竜の息・大砲姫の散弾銃
@@ -88,6 +89,7 @@ export const BASIC_STYLE_OF: Record<string, BasicStyle> = {
   shadow_guard: 'spear',
   drax: 'spear',
   drax_hunter: 'spear',
+  baldo: 'spear',
   storm_zenith: 'spear',
   // 錬金術師：薬瓶
   vulcan_titan: 'flask',

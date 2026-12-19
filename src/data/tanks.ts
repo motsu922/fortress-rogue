@@ -65,7 +65,9 @@ export type LimitedId =
   | 'marionetta'
   // ストーリーの専用キャラ（DECISIONS 479）。敵として出る冥府の召喚士・ドラクスとは別のID（敵の強さは変えない）
   | 'zakar'
-  | 'drax_hunter';
+  | 'drax_hunter'
+  | 'baldo'
+  | 'olga';
 /** 敵専用のモンスター（ガチャ・編成には出ない） */
 export type MonsterId = 'skeleton_warrior' | 'harpy' | 'dark_elf_sniper' | 'troll' | 'goblin_shield' | 'wisp' | 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'necromancer' | 'dragon' | 'cyclops' | 'golem' | 'hydra' | 'wolf' | 'slime' | 'king_slime' | 'mimic'
   // 第四部「竜血の誓い」の新しい敵（DECISIONS 460）：強さ・わざは元の魔物と同じで、名前と見た目だけ違う
@@ -1216,6 +1218,20 @@ const LIMITED: TankDef[] = [
     trait: { name: '竜狩り', text: 'ボス・大きな魔物への一撃 ×1.3・網などで移動を封じた敵への一撃 ×1.3（重なると ×1.69）・竜血の壁は近くの仲間に盾を張る' },
     barrelStyle: 'lance', projectile: 'arrow',
     weaponNames: { normal: '竜狩りの銛', terrain: '竜狩りの網', bulwark: '竜血の壁' } }),
+  // バルド・オルガ（DECISIONS 479）：戦闘のドット絵は ElevenLabs で作った（art/source/baldo_v1・olga_v1）。一枚絵はストーリーの立ち絵と同じ
+  limited('guardian', { id: 'baldo', rarity: 'SR', name: 'バルド', epithet: '門番の騎士', nameEn: 'BALDO', role: '守護・門番',
+    description: '十年のあいだ、冥府の門をひとりで押さえ続けた騎士。アルトの父。門を閉じた今は、仲間の前に立つ大盾となる。',
+    maxHp: 1850, firepower: 0.85, armor: 0.85, moveRange: 75, weapons: ['normal', 'knock_strike', 'bulwark'], signature: 'bulwark', kit: 'hero_baldo',
+    auraGuard: { radius: 90, mult: 0.8 }, lowHpGuard: 0.8,
+    trait: { name: '十年の門番', text: '近くにいるほかの仲間が受けるダメージ -20%・自分のHPが半分以下のとき受けるダメージ -20%・門の大盾は近くの仲間に盾を張る・門前払いで近くの敵を斬って突き飛ばす' },
+    barrelStyle: 'sword', projectile: 'blade',
+    weaponNames: { normal: '剣投げ', knock_strike: '門前払い', bulwark: '門の大盾' } }),
+  limited('vulcan', { id: 'olga', rarity: 'SSR', name: 'オルガ', epithet: '門の研究者', nameEn: 'OLGA', role: '支援・魔法',
+    description: 'ルミナの魔法の師匠。冥府の門の研究をさせられていたが、一行に救われた。教え子たちの魔法を、そばで磨き上げる。',
+    maxHp: 1050, firepower: 1.1, weapons: ['normal', 'thunder', 'rally'], signature: 'rally', kit: 'hero_olga',
+    trait: { name: '師の教え', text: '師の教えを受けた仲間は、次の攻撃が1.35倍・わざの待ちが自分の手番1回ぶん縮む・魔弾は敵の近くで敵へ曲がる' },
+    barrelStyle: 'staff', projectile: 'orb',
+    weaponNames: { normal: '魔弾', thunder: '雷の教え', rally: '師の教え' } }),
   // ── 計画の枠の外（残しているキャラ） ──
   limited('guardian', { id: 'shadow_guard', enemyOnly: true, rarity: 'SR', name: '影盾の騎士', nameEn: 'SHADOW GUARD', role: '防御・壁役',
     description: '影の大盾を構える騎士。守りの壁を築き、そばの仲間への攻撃を和らげる。',
