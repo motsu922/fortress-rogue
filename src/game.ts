@@ -29,10 +29,12 @@ export async function startGame(): Promise<void> {
   if (!import.meta.env.VITE_GOOGLE_FONTS) {
     await import('@fontsource/dotgothic16');
   }
+  // ポップなダメージ数字の丸い太字（数字だけなので latin だけ。DECISIONS 489）
+  await import('@fontsource/mochiy-pop-one/latin-400.css');
   // ピクセルフォントの読み込みを待ってからテキストを生成する
   try {
     await Promise.race([
-      document.fonts.load('16px "DotGothic16"', 'あA'),
+      Promise.all([document.fonts.load('16px "DotGothic16"', 'あA'), document.fonts.load('40px "Mochiy Pop One"', '0123456789+')]),
       new Promise((r) => setTimeout(r, 2500)),
     ]);
   } catch {

@@ -107,13 +107,17 @@ export interface Popup {
    * 見せ方（DECISIONS 477）。damage：数字が主役（弾んで出る・大きいほど大きく赤く・続けて当たると合計を数え上げる）、
    * crit：黄色いギザギザの印の中に特大の数字、tag：状態の小さな札（横の列に順に出す）、stamp：撃破のハンコ。無しは今までの文字
    */
-  kind?: 'damage' | 'crit' | 'tag' | 'stamp';
+  kind?: 'damage' | 'crit' | 'heal' | 'tag' | 'stamp';
+  /** ダメージの種類ごとの見た目（DECISIONS 489）：毒の泡・炎の火の粉・氷の結晶・雷の火花・瘴気の煙・反撃の斬撃 */
+  look?: 'poison' | 'fire' | 'ice' | 'miasma' | 'chain' | 'counter';
   /** damage / crit：当たったキャラ（合計を数え上げる相手） */
   unitId?: number;
   /** damage / crit：ダメージの量 */
   amount?: number;
   /** damage / crit：相手の最大HPに対する重さ（0〜1）。数字の大きさと色を決める */
   weight?: number;
+  /** 雑魚への小さな数字（DECISIONS 489） */
+  mini?: boolean;
 }
 
 /** 戦闘シーン：ロジック(Battle)を固定ステップで進め、イベントから描画・演出を生成する */
@@ -2296,6 +2300,25 @@ export class BattleScene extends Phaser.Scene {
   private popup(p: Popup) {
     this.popups.push(p);
   }
+  /** ダメージの種類 → 数字の見た目（DECISIONS 489）。毒と炎上、場の火・吹雪・瘴気、命を燃やす（自分へのダメージ）を見分ける */
+  private damageLook(e: Extract<BattleEvent, { type: 'damage' }>, t: TankState): Popup['look'] {
+    switch (e.hitType) {
+      case 'poison':
+        return t.poison?.burn ? 'fire' : 'poison';
+      case 'chain':
+        return 'chain';
+      case 'counter':
+        return 'counter';
+      case 'zone': {
+        const z = this.battle.zones.find((q) => Math.abs(t.x - q.x) <= q.radius && Math.abs(t.y - q.y) <= q.radius && q.kind !== 'heal' && q.kind !== 'magnet');
+        if (z) return z.kind === 'fire' ? 'fire' : z.kind === 'miasma' ? 'miasma' : 'ice';
+        // 場の外で自分が受けた＝命を燃やす（イグニスなど）
+        return 'fire';
+      }
+      default:
+        return undefined;
+    }
+  }
   /** 状態の札（DECISIONS 477）：大きな見せ場の文字はそのまま、細かい状態は小さな札で横に並べる */
   private tag(p: Popup) {
     this.popups.push(p.big ? p : { ...p, kind: 'tag' });
@@ -2731,7 +2754,7 @@ export class BattleScene extends Phaser.Scene {
       case 'heal': {
         const t = this.tank(e.unitId);
         this.effects.heal(t.x, t.y - 8);
-        this.popup({ x: t.x, y: t.y - 30, text: `+${e.amount}`, color: 0x6dff8a, big: true });
+        this.popup({ x: t.x, y: t.y - 30, text: `+${e.amount}`, color: 0x6dff8a, big: true, kind: 'heal', unitId: t.id, amount: e.amount, weight: Math.min(1, e.amount / Math.max(1, this.battle.defOf(t).maxHp)) });
         audio.heal();
         break;
       }
@@ -3363,15 +3386,15 @@ export class BattleScene extends Phaser.Scene {
         this.views[e.unitId].hit();
         if (t.mob) {
           // 雑魚への命中は数字だけ（大群で画面が文字で埋まらないように）。合計の数え上げはしない
-          this.popup({ x: t.x, y: t.y - 22, text: `${e.amount}`, color: e.hitType === 'weak' ? 0xffe060 : 0xffb070 });
+          this.popup({ x: t.x, y: t.y - 22, text: `${e.amount}`, color: e.hitType === 'weak' ? 0xffe060 : 0xffb070, kind: 'damage', unitId: t.id, amount: e.amount, weight: 0, mini: true });
           break;
         }
         // 数字が主役（DECISIONS 477）：細かい名前（余波・命中・遠射×1.4 など）は出さず、数字の大きさと色で重さを見せる。
         // 毒・雷撃・場などは数字の色で分ける。反撃と遠くからの一撃（×1.3 以上）だけ小さな札を添える
         const weight = Math.min(1, e.amount / Math.max(1, this.battle.defOf(t).maxHp));
-        const tint = { chain: 0xc0b0ff, poison: 0x9aff6a, zone: 0xffb070 } as const;
-        const tintColor = (tint as Partial<Record<string, number>>)[e.hitType] ?? 0;
-        this.popup({ x: t.x, y: t.y - 26, text: `${e.amount}`, color: tintColor, kind: e.hitType === 'weak' ? 'crit' : 'damage', unitId: t.id, amount: e.amount, weight });
+        // ダメージの種類ごとに数字のデザインを変える（DECISIONS 489）
+        const look = this.damageLook(e, t);
+        this.popup({ x: t.x, y: t.y - 26, text: `${e.amount}`, color: 0, kind: e.hitType === 'weak' ? 'crit' : 'damage', unitId: t.id, amount: e.amount, weight, look });
         if (e.hitType === 'counter') this.tag({ x: t.x, y: t.y - 40, text: '反撃!', color: 0xff6040 });
         else if (e.range && e.range >= 1.3 && e.hitType !== 'weak') this.tag({ x: t.x, y: t.y - 40, text: `遠射 ×${e.range.toFixed(1)}`, color: 0xffe060 });
         // 着弾の間：直撃・クリティカル・重い一撃だけ（毒や場の小さな削りでは止めない）

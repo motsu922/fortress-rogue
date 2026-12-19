@@ -18,12 +18,14 @@ import { actionIcon, weaponIcon } from '../data/icons';
 import { PROGRESSION } from '../meta/progression';
 import { PILOTS } from '../data/pilots';
 import { storyStage } from '../data/story';
+import { PopNumber } from './popDigits';
+import type { PopPalette } from './popDigits';
 import { LINK_STACK_POWER, LINK_TIER_COLOR, LINK_TIER_NAME, linkFor, linkIconKey, linkNoteText } from '../data/links';
 import type { LinkTier } from '../data/links';
 import { hasPortrait } from '../data/portraits';
 import { loadPortrait, portraitInBox } from './portrait';
 import { PORTRAIT_SCALE, fitIcon, setUnitTexture, tankTextureKey, unitImage, UNIT_SCALE } from '../rendering/sprites';
-import type { BattleScene } from './BattleScene';
+import type { BattleScene, Popup } from './BattleScene';
 import { safeInsetX, services, uiOffset } from './services';
 import { persist, save } from '../meta/store';
 import { settings } from './settings';
@@ -136,7 +138,13 @@ const TEAM_HP = [0x8ad860, 0xe05a4a, 0xb070e0];
 const TEAM_NAME = [0xf6ead0, 0xffb0a0, 0xe0c0ff];
 
 interface FloatText {
-  t: Phaser.GameObjects.Text;
+  /** 文字（数字はポップな絵の num を使い、t は無い） */
+  t?: Phaser.GameObjects.Text;
+  /** ポップなダメージ数字（DECISIONS 489） */
+  num?: PopNumber;
+  /** 数字の色の決め方：ダメージの種類（毒・炎・氷 など）。DECISIONS 489 */
+  look?: Popup['look'];
+  mini?: boolean;
   wx: number;
   wy: number;
   life: number;
@@ -144,7 +152,7 @@ interface FloatText {
   /** 重なりを避けるための上ずらし（画面のドット） */
   dy: number;
   /** 見せ方（DECISIONS 477）。無しは今までの浮かぶ文字 */
-  kind?: 'damage' | 'crit' | 'tag' | 'stamp';
+  kind?: 'damage' | 'crit' | 'heal' | 'tag' | 'stamp';
   /** 数字とハンコは出た所（画面）に止める。カメラが動いても流れない */
   sx?: number;
   sy?: number;
@@ -159,11 +167,17 @@ interface FloatText {
   delay?: number;
   /** 札：下地と文字をまとめた箱 */
   box?: Phaser.GameObjects.Container;
+  /** 数字の前に付ける記号（回復は +） */
+  prefix?: string;
 }
 
-/** ダメージの重さ（最大HPに対する割合）→ 数字の色。軽いと白、重いほど黄・橙・赤（DECISIONS 477） */
-function damageColor(w: number): number {
-  return w >= 0.45 ? 0xff4038 : w >= 0.25 ? 0xff9a3a : w >= 0.1 ? 0xffe060 : 0xffffff;
+/** ダメージの重さ・種類 → ポップな数字の色（DECISIONS 489） */
+function popPalette(kind: 'damage' | 'crit' | 'heal', w: number, look: Popup['look'], mini?: boolean, mobWeak?: boolean): PopPalette {
+  if (kind === 'crit') return 'crit';
+  if (kind === 'heal') return 'heal';
+  if (look) return look;
+  if (mini) return mobWeak ? 'yellow' : 'white';
+  return w >= 0.45 ? 'red' : w >= 0.25 ? 'orange' : w >= 0.1 ? 'yellow' : 'white';
 }
 /** ダメージの重さ → 数字の大きさ */
 function damageSize(w: number, crit: boolean): number {
@@ -2401,16 +2415,17 @@ export class HudScene extends Phaser.Scene {
         continue;
       }
       f.life += dt;
+      const t = f.t!;
       const s = this.worldToScreen(f.wx, f.wy);
       const k = f.life / f.max;
       // 画面の外で起きたことの文字は出さない（端に寄せると重なって読めないため）
       const off = s.x < -20 || s.x > 1300 || s.y < 40 || s.y > PANEL_Y + 20;
-      f.t.setVisible(!off);
-      f.t.setPosition(Phaser.Math.Clamp(s.x, 110, 1170), Phaser.Math.Clamp(s.y - k * 40 + f.dy, 130, PANEL_Y - 20));
-      f.t.setAlpha(k < 0.75 ? 1 : 1 - (k - 0.75) / 0.25);
-      f.t.setScale(f.life < 0.1 ? 1.6 - f.life * 6 : 1);
+      t.setVisible(!off);
+      t.setPosition(Phaser.Math.Clamp(s.x, 110, 1170), Phaser.Math.Clamp(s.y - k * 40 + f.dy, 130, PANEL_Y - 20));
+      t.setAlpha(k < 0.75 ? 1 : 1 - (k - 0.75) / 0.25);
+      t.setScale(f.life < 0.1 ? 1.6 - f.life * 6 : 1);
       if (f.life >= f.max) {
-        f.t.destroy();
+        t.destroy();
         this.floats.splice(i, 1);
       }
     }
@@ -2425,11 +2440,15 @@ export class HudScene extends Phaser.Scene {
     const s = this.worldToScreen(p.x, p.y);
     const clampX = (x: number) => Phaser.Math.Clamp(x, 110, 1170);
     const clampY = (y: number) => Phaser.Math.Clamp(y, 140, PANEL_Y - 30);
-    if (p.kind === 'damage' || p.kind === 'crit') {
+    if (p.kind === 'damage' || p.kind === 'crit' || p.kind === 'heal') {
+      // ポップな数字（DECISIONS 489）：絵の数字。合計の数え上げ・重さで大きさと色
       const crit = p.kind === 'crit';
-      // 同じ相手に続けて当たった：合計を数え上げる（多段・連射・連鎖）
-      const prev = this.floats.find((f) => (f.kind === 'damage' || f.kind === 'crit') && f.unitId === p.unitId && f.life < 0.75);
-      if (prev) {
+      const heal = p.kind === 'heal';
+      const look = heal ? undefined : p.look;
+      const mobWeak = p.mini && p.color === 0xffe060;
+      // 同じ相手に続けて当たった：合計を数え上げる（多段・連射・連鎖）。回復は回復どうしだけ
+      const prev = p.unitId === undefined ? undefined : this.floats.find((f) => f.num && f.unitId === p.unitId && f.life < 0.75 && (f.kind === 'heal') === heal);
+      if (prev && prev.num) {
         prev.amount = (prev.amount ?? 0) + (p.amount ?? 0);
         prev.weight = Math.min(1, (prev.weight ?? 0) + (p.weight ?? 0));
         prev.life = Math.min(prev.life, 0.1);
@@ -2439,22 +2458,23 @@ export class HudScene extends Phaser.Scene {
           prev.g ??= this.add.graphics().setDepth(89);
         }
         const w = prev.weight ?? 0;
-        prev.t.setFontSize(damageSize(w, prev.kind === 'crit'));
-        if (prev.kind === 'crit') prev.t.setColor('#ff2a18');
-        else if (!p.color) prev.t.setColor(css(damageColor(w)));
+        const k = prev.kind === 'crit' ? 'crit' : prev.kind === 'heal' ? 'heal' : 'damage';
+        prev.num.setPalette(popPalette(k, w, prev.look, prev.mini, mobWeak)).setHeight(prev.mini ? 24 : damageSize(w, k === 'crit'));
         if (prev.g && prev.kind === 'crit') drawBurst(prev.g, 40 + w * 30, prev.unitId ?? 0);
         return;
       }
       const w = p.weight ?? 0;
-      const color = crit ? 0xff2a18 : p.color || damageColor(w);
-      const t = textPX(this, 0, 0, p.text, 8, color).setOrigin(0.5).setDepth(90);
-      t.setFontSize(damageSize(w, crit)).setStroke(crit ? '#2a0600' : '#1a0e06', crit ? 8 : 7);
+      const k = crit ? 'crit' : heal ? 'heal' : 'damage';
+      const num = new PopNumber(this, '0', popPalette(k, w, look, p.mini, mobWeak), p.mini ? 24 : damageSize(w, crit)).setDepth(90);
+      // 種類ごとの小さな飾り（毒の泡・炎の火の粉・氷の結晶・雷の火花・瘴気の煙・反撃の斬撃・回復の＋）
+      if (!p.mini) num.decorate(heal ? 'heal' : look);
       let g: Phaser.GameObjects.Graphics | undefined;
       if (crit) {
         g = this.add.graphics().setDepth(89);
         drawBurst(g, 40 + w * 30, (p.unitId ?? 0) + p.x);
       }
-      this.floats.push({ t, g, kind: p.kind, wx: p.x, wy: p.y, sx: clampX(s.x), sy: clampY(s.y - 6), life: 0, max: crit ? 2.2 : 2.0, dy: 0, unitId: p.unitId, amount: p.amount, shown: 0, weight: w });
+      const pre = heal ? '+' : '';
+      this.floats.push({ num, g, kind: p.kind, wx: p.x, wy: p.y, sx: clampX(s.x), sy: clampY(s.y - 6), life: 0, max: p.mini ? 1.3 : crit ? 2.2 : 2.0, dy: 0, unitId: p.unitId, amount: p.amount, shown: 0, weight: w, look, mini: p.mini, prefix: pre });
       return;
     }
     if (p.kind === 'tag') {
@@ -2496,20 +2516,19 @@ export class HudScene extends Phaser.Scene {
     f.life += dt;
     const L = f.life;
     const fade = L > f.max - 0.35 ? Math.max(0, (f.max - L) / 0.35) : 1;
-    if (f.kind === 'damage' || f.kind === 'crit') {
+    if (f.num) {
       // 数え上げ：見せている数を合計へ近づける
       const target = f.amount ?? 0;
       f.shown = (f.shown ?? 0) + (target - (f.shown ?? 0)) * Math.min(1, dt * 16);
       if (Math.abs(target - f.shown) < 1) f.shown = target;
-      const txt = String(Math.round(f.shown));
-      if (f.t.text !== txt) f.t.setText(txt);
+      f.num.setValue(`${f.prefix ?? ''}${Math.round(f.shown)}`, false);
       // ボンと弾む：一気に大きく → 少し縮む → 落ち着く。最初に少し跳ね上がる
       const sc = L < 0.07 ? 0.3 + (L / 0.07) * 1.5 : L < 0.2 ? 1.8 - ((L - 0.07) / 0.13) * 0.92 : L < 0.3 ? 0.88 + ((L - 0.2) / 0.1) * 0.12 : 1;
       const hop = L < 0.25 ? Math.sin((L / 0.25) * Math.PI) * 22 : 0;
       const rise = L > f.max - 0.35 ? (L - (f.max - 0.35)) * 40 : 0;
       const x = f.sx ?? 0;
       const y = (f.sy ?? 0) - hop - rise - (f.kind === 'crit' ? 4 : 0);
-      f.t.setPosition(x, y).setScale(sc).setAlpha(fade);
+      f.num.setPosition(x, y).setScale(f.mini ? Math.min(sc, 1.3) : sc).setAlpha(fade);
       if (f.g) {
         const gs = L < 0.09 ? (L / 0.09) * 1.4 : L < 0.22 ? 1.4 - ((L - 0.09) / 0.13) * 0.4 : 1 + Math.sin(L * 9) * 0.03;
         f.g.setPosition(x, y + 2).setScale(gs).setRotation(L < 0.22 ? -0.5 + (L / 0.22) * 0.5 : Math.sin(L * 3) * 0.04).setAlpha(fade);
@@ -2523,10 +2542,11 @@ export class HudScene extends Phaser.Scene {
       // ハンコ：大きく傾いて落ちてきて、ドンと止まる
       const sc = L < 0.13 ? 2.6 - (L / 0.13) * 1.75 : L < 0.22 ? 0.85 + ((L - 0.13) / 0.09) * 0.15 : 1;
       const rot = -0.14 + (L < 0.13 ? (1 - L / 0.13) * -0.25 : 0);
-      for (const o of [f.t, f.g!]) o.setPosition(f.sx ?? 0, f.sy ?? 0).setScale(sc).setRotation(rot).setAlpha(Math.min(1, L / 0.06) * fade);
+      for (const o of [f.t!, f.g!]) o.setPosition(f.sx ?? 0, f.sy ?? 0).setScale(sc).setRotation(rot).setAlpha(Math.min(1, L / 0.06) * fade);
     }
     if (L >= f.max) {
-      f.t.destroy();
+      f.t?.destroy();
+      f.num?.destroy();
       f.g?.destroy();
       f.box?.destroy();
       return true;
