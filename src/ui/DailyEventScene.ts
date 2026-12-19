@@ -75,16 +75,13 @@ export class DailyEventScene extends Phaser.Scene {
 
   /** 土日：5つのポスターから選ぶ */
   private drawChooser(kinds: DailyEventKind[]) {
-    textJP(this, 640, 84, '週末は5つ全部の扉が開いています。今日の回数はどれに使っても同じです', 19, COLORS.text).setOrigin(0.5, 0).setStroke('#1a0e06', 4);
+    textJP(this, 640, 84, `週末は${kinds.length}つ全部の扉が開いています。今日の回数はどれに使っても同じです`, 19, COLORS.text).setOrigin(0.5, 0).setStroke('#1a0e06', 4);
     const W = 380;
     const H = 214;
-    const pos = [
-      [230, 252],
-      [640, 252],
-      [1050, 252],
-      [435, 494],
-      [845, 494],
-    ];
+    // 6つ（宝晶の大発生を足した。DECISIONS 478）なら 3つずつ2段
+    const pos = kinds.length > 5
+      ? [[230, 252], [640, 252], [1050, 252], [230, 494], [640, 494], [1050, 494]]
+      : [[230, 252], [640, 252], [1050, 252], [435, 494], [845, 494]];
     kinds.forEach((k, i) => {
       const ev = DAILY_EVENTS[k];
       const [x, y] = pos[i];
@@ -105,7 +102,7 @@ export class DailyEventScene extends Phaser.Scene {
     drawCard(g, 40, 70, 1200, 118, 'SR');
     textJP(this, 70, 86, ev.name, 36, COLORS.yellow).setStroke('#1a0e06', 6).setName('daily-name');
     textJP(this, 72, 140, ev.sub, 18, COLORS.text);
-    textJP(this, 1210, 92, weekend ? '週末：5つから選べる' : '曜日ごとに入れ替わり', 16, COLORS.dim).setOrigin(1, 0);
+    textJP(this, 1210, 92, weekend ? `週末：${dailyEventKinds().length}つから選べる` : '曜日ごとに入れ替わり', 16, COLORS.dim).setOrigin(1, 0);
     textJP(this, 1210, 132, `集まるもの：${ev.loot}`, 20, COLORS.text).setOrigin(1, 0).setStroke('#1a0e06', 4);
     DAILY_EVENT_TIERS.forEach((_, i) => this.drawTier(kind, i, 40 + i * 408));
   }
@@ -120,13 +117,14 @@ export class DailyEventScene extends Phaser.Scene {
     drawCard(g, x, 204, w, 400, TIER_CARD[i]);
     const mid = x + w / 2;
     textJP(this, mid, 218, t.label, 30, TIER_COLOR[i]).setOrigin(0.5, 0).setStroke('#1a0e06', 6);
-    const mobs = enemies.filter((e) => e.splitFrom === undefined && e.mob !== 'mimic').length;
+    const mobs = enemies.filter((e) => e.splitFrom === undefined && !MOBS[e.mob].treasure).length;
     const mimics = enemies.filter((e) => e.mob === 'mimic').length;
-    textJP(this, mid, 258, `目安 Lv${t.level}〜　魔物 ${mobs}体・${DAILY_EVENT.waves}つの波${mimics ? `　宝箱 ${mimics}` : ''}`, 15, COLORS.dim).setOrigin(0.5, 0);
+    const rares = enemies.filter((e) => MOBS[e.mob].rare).length;
+    textJP(this, mid, 258, `目安 Lv${t.level}〜　魔物 ${mobs}体・${DAILY_EVENT.waves}つの波${mimics ? `　宝箱 ${mimics}` : ''}${rares ? `　レア ${rares}` : ''}`, 15, COLORS.dim).setOrigin(0.5, 0);
     // 出てくる魔物（種類ごとに1体。宝箱は最後）
     const kinds: MobKind[] = [];
     for (const e of enemies) if (e.splitFrom === undefined && !kinds.includes(e.mob)) kinds.push(e.mob);
-    kinds.sort((a, b) => Number(a === 'mimic') - Number(b === 'mimic'));
+    kinds.sort((a, b) => Number(!!MOBS[b].rare) - Number(!!MOBS[a].rare) || Number(a === 'mimic') - Number(b === 'mimic'));
     const shown = kinds.slice(0, 5);
     const n = shown.length;
     const step = Math.min(90, (w - 40) / Math.max(1, n));
@@ -134,7 +132,7 @@ export class DailyEventScene extends Phaser.Scene {
       const look = MOBS[m].look;
       const ex = mid + (k - (n - 1) / 2) * step;
       if (TANKS[look]) unitImage(this, ex, 392, look, 1, 1.6 * PORTRAIT_SCALE).setFlipX(true);
-      const nm = textJP(this, ex, 400 + (k % 2 ? 16 : 0), MOBS[m].name, 13, m === 'mimic' ? COLORS.yellow : COLORS.text).setOrigin(0.5, 0).setStroke('#1a0e06', 3);
+      const nm = textJP(this, ex, 400 + (k % 2 ? 16 : 0), MOBS[m].name, 13, m === 'mimic' || MOBS[m].rare ? COLORS.yellow : COLORS.text).setOrigin(0.5, 0).setStroke('#1a0e06', 3);
       if (nm.width > step + 10) nm.setScale((step + 10) / nm.width);
     });
     // 全部倒したときの報酬（負けても倒した割合だけ）
@@ -144,6 +142,7 @@ export class DailyEventScene extends Phaser.Scene {
     row.setPosition(mid - Math.min(rw, w - 30) / 2, 486);
     if (rw > w - 30) row.setScale((w - 30) / rw);
     if (ev.mimics) textJP(this, mid, 508, '＋ 宝箱から SR 以上の装備', 15, COLORS.yellow).setOrigin(0.5, 0);
+    if (rares) textJP(this, mid, 508, `＋ レア敵1体ごとに経験の書${ev.kingFrom !== undefined && i >= ev.kingFrom ? '（晶王竜も出る）' : ''}`, 15, COLORS.yellow).setOrigin(0.5, 0);
     new NeonButton(this, mid, 562, {
       w: 280,
       h: 62,

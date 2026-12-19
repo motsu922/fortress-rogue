@@ -8,8 +8,9 @@ import type { Difficulty } from '../core/types';
 import type { ShopBag } from './shop';
 import type { MobKind } from './swarm';
 
-export type DailyEventKind = 'gold' | 'stone' | 'book' | 'gear' | 'gem';
-export const DAILY_EVENT_KINDS: readonly DailyEventKind[] = ['gold', 'stone', 'book', 'gear', 'gem'];
+// rare（宝晶の大発生。DECISIONS 478）は土日だけ開く
+export type DailyEventKind = 'gold' | 'stone' | 'book' | 'gear' | 'gem' | 'rare';
+export const DAILY_EVENT_KINDS: readonly DailyEventKind[] = ['gold', 'stone', 'book', 'gear', 'gem', 'rare'];
 
 export const DAILY_EVENT = {
   /** 1日に入れる回数 */
@@ -58,6 +59,8 @@ export interface DailyEventDef {
   mimics?: [number, number, number];
   /** 段ごとの、全部倒したときの報酬 */
   reward: [ShopBag, ShopBag, ShopBag];
+  /** この段以上なら、最後の波に晶王竜が出る（宝晶の大発生。DECISIONS 478） */
+  kingFrom?: number;
 }
 
 export const DAILY_EVENTS: Record<DailyEventKind, DailyEventDef> = {
@@ -116,6 +119,20 @@ export const DAILY_EVENTS: Record<DailyEventKind, DailyEventDef> = {
     stageId: 'riverside',
     mobs: ['wolf', 'harpy', 'wolf', 'slime', 'harpy'],
     reward: [{ gem: 3, stone: 5 }, { gem: 5, stone: 10 }, { gem: 8, stone: 15 }],
+  },
+  // 宝晶の大発生（DECISIONS 478。土日だけ）：レア敵のトカゲが群れで押し寄せる。逃げる前に頭を狙って倒そう。
+  // トカゲ1体ごとのごほうびは data/rare.ts（倒した分だけ）。ポスターの絵は仮（輝石の泉の絵を借りる）
+  rare: {
+    kind: 'rare',
+    name: '宝晶の大発生',
+    sub: '宝晶トカゲの群れが現れた！逃げられる前に頭を狙って倒し、経験の書をどっさり持ち帰れ',
+    loot: '経験の書（たくさん）',
+    poster: 'daily_gem',
+    color: 0xffe060,
+    stageId: 'hills',
+    mobs: ['gem_lizard', 'slime', 'gem_lizard', 'goblin', 'azure_lizard', 'slime', 'gem_lizard'],
+    kingFrom: 2,
+    reward: [{ book_m: 2 }, { book_m: 4 }, { book_m: 4, book_l: 1 }],
   },
 };
 

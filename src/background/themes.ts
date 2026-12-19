@@ -1,4 +1,5 @@
 import type { BackgroundThemeId } from '../data/stages';
+import { THEME_BASE } from '../data/stages';
 
 export interface ThemeDef {
   skyTop: number;
@@ -108,4 +109,7 @@ export const THEMES: Record<BackgroundThemeId, ThemeDef> = {
   goldenSunset: BASE_THEMES.sunsetCanyon,
   starryNight: BASE_THEMES.twilightHighland,
   monsterLair: BASE_THEMES.sunsetCanyon,
+  // 増やした背景（DECISIONS 479）：元の種類と同じ
+  ...({} as Record<keyof typeof THEME_BASE, ThemeDef>),
 };
+for (const [k, v] of Object.entries(THEME_BASE) as [keyof typeof THEME_BASE, keyof typeof THEMES][]) THEMES[k] = THEMES[v];

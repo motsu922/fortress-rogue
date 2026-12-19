@@ -22,7 +22,7 @@ export function todayDailyPoster(d: Date = new Date()): { poster: string; title:
     const ev = DAILY_EVENTS[kinds[0]];
     return { poster: ev.poster, title: ev.name, sub: `${ev.loot}がたくさん集まる`, color: ev.color, kind: ev.kind };
   }
-  return { poster: DAILY_WEEKEND_POSTER, title: '週末の5つの扉', sub: '金貨・強化石・書・装備・輝石から選べる', color: 0xffd84d };
+  return { poster: DAILY_WEEKEND_POSTER, title: '週末の6つの扉', sub: '金貨・強化石・書・装備・輝石・宝晶の大発生から選べる', color: 0xffd84d };
 }
 
 export class EventHubScene extends Phaser.Scene {

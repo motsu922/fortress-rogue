@@ -6,7 +6,7 @@ import type { TankDef, TankId } from './tanks';
  * 近い味方へ歩いて行き、届いたら一定の間隔で殴る。わざの爆風・直撃・連鎖などは英雄と同じ仕組みで当たる。
  * 釣り合いの数値はここだけで変える。
  */
-export type MobKind = 'goblin' | 'skeleton' | 'bomber' | 'orc' | 'wolf' | 'harpy' | 'slime' | 'shield' | 'archer' | 'king_slime' | 'mimic';
+export type MobKind = 'goblin' | 'skeleton' | 'bomber' | 'orc' | 'wolf' | 'harpy' | 'slime' | 'shield' | 'archer' | 'king_slime' | 'mimic' | 'gem_lizard' | 'azure_lizard' | 'crystal_king';
 
 export interface MobDef {
   kind: MobKind;
@@ -37,6 +37,11 @@ export interface MobDef {
   split?: { kind: MobKind; count: number };
   /** 宝箱（ミミック）：動かず攻撃もしない。倒すと必ず SR 以上の装備を落とす。波の全滅・勝ち負けには数えない（DECISIONS 349） */
   treasure?: boolean;
+  /**
+   * レア敵（DECISIONS 478）：段（1〜3）・殻（頭以外へのダメージの倍率）・味方の手番が flee 回たつと逃げる・
+   * 逃げ足（味方から離れる）・子分を呼ぶ。倒したときのごほうびは data/rare.ts
+   */
+  rare?: { tier: 1 | 2 | 3; shell: number; flee: number; calls?: { kind: MobKind; count: number } };
 }
 
 export const MOBS: Record<MobKind, MobDef> = {
@@ -55,6 +60,10 @@ export const MOBS: Record<MobKind, MobDef> = {
   archer: { kind: 'archer', look: 'goblin_archer', name: 'ゴブリン弓兵', maxHp: 80, attack: 18, every: 2, speed: 85, ranged: 190 },
   king_slime: { kind: 'king_slime', look: 'king_slime', name: 'キングスライム', maxHp: 300, attack: 30, every: 1.3, speed: 110, hop: 1.3, split: { kind: 'slime', count: 2 } },
   mimic: { kind: 'mimic', look: 'mimic', name: 'ミミック', maxHp: 220, attack: 0, every: 1, speed: 0, treasure: true },
+  // レア敵（DECISIONS 478。数値は仮）：殴らない。硬い殻で頭以外はほとんど効かず、しばらくすると逃げる
+  gem_lizard: { kind: 'gem_lizard', look: 'gem_lizard', name: '宝晶トカゲ', maxHp: 160, attack: 0, every: 1, speed: 70, treasure: true, rare: { tier: 1, shell: 0.06, flee: 3 } },
+  azure_lizard: { kind: 'azure_lizard', look: 'azure_lizard', name: '蒼晶トカゲ', maxHp: 220, attack: 0, every: 1, speed: 110, hop: 0.8, treasure: true, rare: { tier: 2, shell: 0.04, flee: 2 } },
+  crystal_king: { kind: 'crystal_king', look: 'crystal_king', name: '晶王竜', maxHp: 700, attack: 0, every: 1, speed: 55, treasure: true, rare: { tier: 3, shell: 0.03, flee: 4, calls: { kind: 'gem_lizard', count: 2 } } },
 };
 
 export const SWARM = {

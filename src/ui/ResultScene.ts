@@ -30,6 +30,8 @@ import { gearRarity } from '../meta/gear';
 import { gearIcon } from './gearIcon';
 import { battleMaterials } from '../meta/enhance';
 import { addMaterials } from '../meta/collection';
+import { rareLoot } from '../data/rare';
+import { MOBS } from '../data/swarm';
 import { MATERIALS } from '../data/materials';
 import { storyStage } from '../data/story';
 import type { MaterialId } from '../data/materials';
@@ -178,6 +180,11 @@ export class ResultScene extends Phaser.Scene {
       config.mode === 'vsAi' && !auto
         ? battleMaterials(config.seed ?? 0, { win, difficulty: config.difficulty, kills: s.kills, elite: !!config.rivals?.length || !!config.arena, boss: config.formation === 'boss' || !!(config.story && storyStage(config.story.stageId)?.boss) })
         : {};
+    // レア敵（DECISIONS 478）：倒した分の経験の書などを足す（逃げられた分は無し）
+    if (config.mode === 'vsAi' && !auto && (!config.dailyEvent || config.dailyEvent.paid)) {
+      const rareKilled = battle.tanks.filter((t) => t.team !== PLAYER_TEAM && t.mob && MOBS[t.mob.kind].rare && !t.alive && !t.fled && !t.dormant).map((t) => t.mob!.kind);
+      for (const [k, n] of Object.entries(rareLoot(rareKilled)) as [keyof typeof mats, number][]) mats[k] = (mats[k] ?? 0) + n;
+    }
     if (Object.keys(mats).length) {
       addMaterials(save, mats);
       persist();

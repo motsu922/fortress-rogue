@@ -21,6 +21,7 @@ import { varyStage } from '../terrain/vary';
 import type { StageDef } from '../data/stages';
 import { TANKS } from '../data/tanks';
 import { MOBS, SWARM, mobTankDef } from '../data/swarm';
+import type { MobDef } from '../data/swarm';
 import type { StatSkill, StatSkillKind, TankDef } from '../data/tanks';
 import { FIELD_PULSE, WEAPONS, scaleWeaponArea } from '../data/weapons';
 import { GEAR_CAP, GEAR_LOW_HP, HEAD_STREAK_MAX } from '../data/gear';
@@ -376,7 +377,8 @@ export class Battle {
   constructor(setup: BattleSetup) {
     this.setup = setup;
     this.hasMobs = setup.units.some((u) => u.mob);
-    this.swarm = setup.units.some((u) => u.mob || (u.wave ?? 0) > 0);
+    // レア敵だけなら群れの戦闘にはしない（DECISIONS 478）
+    this.swarm = setup.units.some((u) => (u.mob && !MOBS[u.mob].rare) || (u.wave ?? 0) > 0);
     // 配置は戦闘ごとに少し変わる（同じ種なら同じ。src/terrain/vary.ts）
     // ストーリーのステージの作り（DECISIONS 426）：屋根・壁・砦・浮島を足し、配置は毎回同じにする
     const baseStage = setup.field ? withField(getStage(setup.stageId), setup.field) : getStage(setup.stageId);
@@ -461,6 +463,7 @@ export class Battle {
       if (mobDef) {
         // 雑魚は手番を持たない（ゲージも溜まらない）
         t.mob = { kind: mobDef.kind, cd: mobDef.every * (0.5 + this.rng.next() * 0.5), stuck: 0 };
+        if (mobDef.rare) t.rareLeft = mobDef.rare.flee;
         t.nextTime = Infinity;
         t.facing = this.mobSide === 1 ? -1 : 1;
       }
@@ -677,7 +680,10 @@ export class Battle {
         if (settleStep(m, this.terrain, dt)) this.destroy(m, 'fall');
         continue;
       }
-      if (md.treasure) continue;
+      if (md.treasure) {
+        if (md.rare && md.speed > 0) this.stepRareMob(m, md, dt);
+        continue;
+      }
       const target = this.mobTarget(m);
       if (!target) continue;
       const dx = target.x - m.x;
@@ -727,6 +733,45 @@ export class Battle {
     }
     this.spawnWaveIfClear();
   }
+  /** レア敵（DECISIONS 478）：近づかれると離れる方へ逃げる。崖・谷の手前では止まる（自分からは落ちない） */
+  private stepRareMob(m: TankState, md: MobDef, dt: number): void {
+    const target = this.mobTarget(m);
+    if (!target || !m.mob) return;
+    const dx = target.x - m.x;
+    if (Math.abs(dx) > 300) return;
+    let dir: 1 | -1 = dx >= 0 ? -1 : 1;
+    const W = this.terrain.width;
+    const ahead = Math.round(m.x + dir * 16);
+    const g = this.terrain.firstSolidBelow(ahead, Math.max(0, Math.round(m.y - 24)));
+    if (ahead < 30 || ahead > W - 30 || g < 0 || g - m.y > 26) dir = (-dir) as 1 | -1;
+    const back = this.terrain.firstSolidBelow(Math.round(m.x + dir * 16), Math.max(0, Math.round(m.y - 24)));
+    if (back < 0 || back - m.y > 26) return;
+    m.facing = dir;
+    if (md.hop) {
+      m.mob.hop = (m.mob.hop ?? md.hop * this.rng.next()) - dt;
+      if (m.mob.hop <= 0) {
+        m.mob.hop = md.hop;
+        m.vy = -SWARM.SLIME_HOP_VY;
+        m.vx = dir * md.speed;
+        m.grounded = false;
+      }
+      return;
+    }
+    moveStep(m, this.terrain, dir, { speed: md.speed, climbMaxDeg: this.defOf(m).climbMaxDeg }, dt);
+  }
+
+  /** レア敵：味方の手番が来るたびに数え、0 になったら逃げる（倒されずに戦場から消える） */
+  private rareTick(): void {
+    for (const m of this.tanks) {
+      if (!m.alive || m.dormant || m.rareLeft === undefined) continue;
+      if (--m.rareLeft > 0) continue;
+      m.alive = false;
+      m.dormant = true;
+      m.fled = true;
+      this.emit({ type: 'status', tick: this.tick, unitId: m.id, sourceId: m.id, kind: 'flee', value: 0, x: m.x, y: m.y });
+    }
+  }
+
   /** 雑魚の狙う相手：いちばん近い（横の距離）敵の英雄。隠れている者は狙わない */
   private mobTarget(m: TankState): TankState | null {
     let target: TankState | null = null;
@@ -1083,7 +1128,9 @@ export class Battle {
     // 盾ゴブリン（DECISIONS 349）：向いている側から、頭より下に当たった直撃は盾で防ぐ（上からの弾・頭・爆風は通る）
     const sh = target.mob ? MOBS[target.mob.kind].shield : undefined;
     const shielded = sh !== undefined && (r.hitType === 'direct' || r.hitType === 'weak') && (x - target.x) * target.facing > 0 && y > target.y - tdef.hitbox.h * 0.65;
-    const damage = Math.round(r.damage * preyMult * taken * (shielded ? sh : 1) * this.skillPower(owner, weaponId) * this.markMult(owner, target) * this.incomingMult(owner, target) * this.gearHitMult(owner, target, shot) * this.statHitMult(owner, target, wh, weaponId));
+    const rareShell = target.mob ? MOBS[target.mob.kind].rare?.shell : undefined;
+    const headOpen = rareShell && r.hitType === 'weak' && target.team !== owner.team ? 1 / rareShell : 1;
+    const damage = Math.round(r.damage * preyMult * taken * headOpen * (shielded ? sh : 1) * this.skillPower(owner, weaponId) * this.markMult(owner, target) * this.incomingMult(owner, target) * this.gearHitMult(owner, target, shot) * this.statHitMult(owner, target, wh, weaponId));
     return damage > 0 ? { ...r, damage, ...(shielded ? { shielded: true } : {}) } : null;
   }
 
@@ -3666,6 +3713,9 @@ export class Battle {
   incomingMult(owner: TankState, target: TankState): number {
     if (target.team === owner.team) return 1;
     let m = 1;
+    // レア敵の殻（DECISIONS 478）：頭以外はほとんど効かない（頭への直撃は hitFor で殻を外す）
+    const shell = target.mob ? MOBS[target.mob.kind].rare?.shell : undefined;
+    if (shell) m *= shell;
     if (target.vuln) m *= 1 + target.vuln;
     if (target.ward) m *= target.ward;
     // 子守歌（ハルモニア。DECISIONS 462）：眠らせた本人が子守歌持ちなら、起こす一撃は誰のでも ×lullaby
@@ -4389,6 +4439,7 @@ export class Battle {
     this.actionFired = false;
     this.phase = 'aiming';
     if (this.props.length) this.propsAtTurnStart(t);
+    if (this.hasMobs && t.team === PLAYER_TEAM && !first) this.rareTick();
     this.pulseEffects(t);
     this.emit({ type: 'turnStart', tick: this.tick, unitId: t.id, wind: this.wind, turn: this.turn });
   }

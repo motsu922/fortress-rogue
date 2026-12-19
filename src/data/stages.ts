@@ -1,4 +1,4 @@
-export type BackgroundThemeId =
+export type BaseThemeId =
   | 'sunsetCanyon'
   | 'skyRuins'
   | 'twilightHighland'
@@ -10,6 +10,25 @@ export type BackgroundThemeId =
   | 'starryNight'
   // 魔物の巣（生成した絵。DECISIONS 199）
   | 'monsterLair';
+/**
+ * 背景の種類（DECISIONS 479）：今の絵の色変え＋天気（夜の草原・雨の渓谷・雪の高原・朝焼けの遺跡・霧の巣・夕暮れの草原）と、
+ * 新しい絵の4種（雪原・火山・墓地・砂漠の遺跡。絵が届くまでは色変えで代わりに出す）
+ */
+export type BackgroundThemeId = BaseThemeId | 'nightMeadow' | 'rainCanyon' | 'snowHighland' | 'dawnRuins' | 'mistLair' | 'duskMeadow' | 'snowField' | 'volcano' | 'graveyard' | 'desertRuins';
+/** プログラムで描く背景・3Dの背景で、代わりに使う元の種類 */
+export const THEME_BASE: Record<Exclude<BackgroundThemeId, BaseThemeId>, BaseThemeId> = {
+  nightMeadow: 'starryNight',
+  rainCanyon: 'sunsetCanyon',
+  snowHighland: 'twilightHighland',
+  dawnRuins: 'skyRuins',
+  mistLair: 'monsterLair',
+  duskMeadow: 'goldenSunset',
+  snowField: 'dayPeaks',
+  volcano: 'monsterLair',
+  graveyard: 'twilightHighland',
+  desertRuins: 'dayCanyon',
+};
+export const baseTheme = (id: BackgroundThemeId): BaseThemeId => (id in THEME_BASE ? THEME_BASE[id as keyof typeof THEME_BASE] : (id as BaseThemeId));
 
 export type SlabMaterial = 'rock' | 'dirt' | 'wood';
 

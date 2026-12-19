@@ -65,10 +65,13 @@ describe('日替わりの収集イベント（DECISIONS 470）', () => {
       DAILY_EVENT_TIERS.forEach((t, tier) => {
         const es = dailyEventEnemies(kind, tier);
         const main = es.filter((e) => e.splitFrom === undefined && e.mob !== 'mimic');
-        expect(main.length).toBe(t.perWave * DAILY_EVENT.waves + 1);
+        // 宝晶の大発生（DECISIONS 478）：強い段は最後の波に晶王竜と子分が足される
+        const kingFrom = DAILY_EVENTS[kind].kingFrom;
+        const extra = kingFrom !== undefined && tier >= kingFrom ? 1 + (MOBS.crystal_king.rare?.calls?.count ?? 0) : 0;
+        expect(main.length).toBe(t.perWave * DAILY_EVENT.waves + 1 + extra);
         for (let w = 0; w < DAILY_EVENT.waves; w++) {
           const n = main.filter((e) => e.wave === w).length;
-          expect(n).toBe(t.perWave + (w === DAILY_EVENT.waves - 1 ? 1 : 0));
+          expect(n).toBe(t.perWave + (w === DAILY_EVENT.waves - 1 ? 1 + extra : 0));
         }
         for (const e of es) {
           expect(TANKS[e.tankId], `${kind} ${e.mob}`).toBeDefined();

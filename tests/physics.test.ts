@@ -133,7 +133,8 @@ describe('tank body', () => {
   });
 
   it('every tank can drive out of the crater it lands in (even stacked craters)', () => {
-    for (const def of UNIT_LIST.filter((d) => !d.flying && !d.boss)) {
+    // レア敵（DECISIONS 478）は自分では掘らない・プレイヤーが動かさないので除く
+    for (const def of UNIT_LIST.filter((d) => !d.flying && !d.boss && d.role !== 'レア')) {
       for (const shots of [1, 2]) {
         const t = flat(400, 400, 300);
         // 最大級の通常弾クレーター（機体の地形破壊倍率 × 工兵パイロット補正）

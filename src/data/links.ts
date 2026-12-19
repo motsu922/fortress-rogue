@@ -211,6 +211,10 @@ export const LINK_BY_MONSTER: Record<string, LinkDef> = {
   wisp: { name: '鬼火の導き', kind: 'homing', value: 700, also: [{ kind: 'snare', value: 160 }, { kind: 'power', value: 1.3 }] },
   necromancer: { name: '死霊の呪い', kind: 'drain', value: 0.7, also: [{ kind: 'homing', value: 700 }, { kind: 'poison', value: 110 }, { kind: 'power', value: 1.3 }] },
   orc_chief: { name: '族長の号令', kind: 'power', value: 1.3, also: [{ kind: 'homing', value: 700 }, { kind: 'knockback', value: 240 }, { kind: 'blast', value: 20 }] },
+  // レア敵（DECISIONS 478）
+  gem_lizard: { name: '宝晶のきらめき', kind: 'power', value: 1, also: [{ kind: 'homing', value: 700 }] },
+  azure_lizard: { name: '蒼晶のきらめき', kind: 'power', value: 1.2, also: [{ kind: 'homing', value: 700 }] },
+  crystal_king: { name: '晶王の輝き', kind: 'power', value: 1.4, also: [{ kind: 'homing', value: 700 }, { kind: 'size', value: 10 }] },
   dragon: { name: '紫晶の吐息', kind: 'fire', value: 130, also: [{ kind: 'homing', value: 700 }, { kind: 'size', value: 14 }, { kind: 'power', value: 1.6 }], awaken: { kind: 'dragonBreath', name: '紫晶竜の咆哮', color: 0xc060ff } },
   hydra: { name: '三つ首の毒液', kind: 'poison', value: 140, also: [{ kind: 'homing', value: 700 }, { kind: 'scatter', value: 3 }, { kind: 'power', value: 1.6 }], awaken: { kind: 'barrage', name: '毒液の雨', color: 0x80e060 } },
   cyclops: { name: '巨人の剛腕', kind: 'power', value: 1.6, also: [{ kind: 'homing', value: 700 }, { kind: 'knockback', value: 280 }, { kind: 'blast', value: 24 }], awaken: { kind: 'crimsonSlash', name: '大地割り', color: 0xff8040 } },

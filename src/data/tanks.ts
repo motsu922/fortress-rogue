@@ -66,7 +66,9 @@ export type LimitedId =
 export type MonsterId = 'skeleton_warrior' | 'harpy' | 'dark_elf_sniper' | 'troll' | 'goblin_shield' | 'wisp' | 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'necromancer' | 'dragon' | 'cyclops' | 'golem' | 'hydra' | 'wolf' | 'slime' | 'king_slime' | 'mimic'
   // 第四部「竜血の誓い」の新しい敵（DECISIONS 460）：強さ・わざは元の魔物と同じで、名前と見た目だけ違う
   | 'dragonblood_soldier' | 'earth_drake' | 'thunder_wyvern' | 'dragon_hunter_archer' | 'dragonbone_warrior' | 'dragonblood_shaman' | 'dragonblood_chief'
-  | 'dragonblood_giant' | 'dragonblood_hydra' | 'dragon_soulfire';
+  | 'dragonblood_giant' | 'dragonblood_hydra' | 'dragon_soulfire'
+  // レア敵（DECISIONS 478）：まれに出て、倒すと経験の書がどっさり。絵は紫晶竜の色違いを小さく
+  | 'gem_lizard' | 'azure_lizard' | 'crystal_king';
 /** 役割の分類（HANGARの表示・敵編成の組み立てに使う） */
 export type RoleClass = 'attacker' | 'tank' | 'support' | 'air'
 export type Rarity = 'R' | 'SR' | 'SSR';
@@ -1552,6 +1554,22 @@ function reskin(base: MonsterId, d: Pick<TankDef, 'name' | 'nameEn' | 'descripti
   if (!b) throw new Error(`reskin: ${base} がない`);
   return { ...b, ...d, storyOnly: true, weaponNames: { ...b.weaponNames, ...d.weaponNames } };
 }
+/** レア敵（DECISIONS 478）：紫晶竜の絵を小さく色違いにし、体と頭の当たりもその大きさに合わせる */
+function rareLook(id: 'gem_lizard' | 'azure_lizard' | 'crystal_king', k: number, name: string, nameEn: string, description: string): TankDef {
+  const base = reskin('dragon', { id, name, nameEn, description });
+  return {
+    ...base,
+    boss: undefined,
+    rarity: 'SR',
+    role: 'レア',
+    moveRange: 90,
+    moveSpeed: 70,
+    climbMaxDeg: 55,
+    hitbox: { w: Math.round(113 * k), h: Math.round(99 * k) },
+    weakPoints: [{ x: Math.round(20 * k), y: Math.round(-97 * k), w: Math.max(8, Math.round(37 * k)), h: Math.max(7, Math.round(30 * k)), label: '頭' }],
+    barrel: { pivotX: Math.round(54 * k), pivotY: Math.round(-21 * k), length: 6 },
+  };
+}
 MONSTERS.push(
   reskin('orc_warrior', {
     id: 'dragonblood_soldier', name: '竜血兵', nameEn: 'DRAGONBLOOD SOLDIER',
@@ -1602,6 +1620,11 @@ MONSTERS.push(
     description: '竜の墓場をさまよう赤紫の魂の火。呪いの火を放ち、そばの魔物を奮い立たせる。',
     weaponNames: { normal: '魂火', poison: '呪いの炎', repair: '竜の灯' },
   }),
+);
+MONSTERS.push(
+  rareLook('gem_lizard', 0.33, '宝晶トカゲ', 'GEM LIZARD', '金色の宝晶の鱗をもつ小さな竜。硬い殻でほとんどの攻撃をはじき、すぐ逃げる。頭を射抜けば倒せる。倒すと経験の書がどっさり。'),
+  rareLook('azure_lizard', 0.37, '蒼晶トカゲ', 'AZURE LIZARD', '青い宝晶の竜。宝晶トカゲより硬く、跳ね回ってすぐ逃げる。倒すと経験の書と強化石がどっさり。'),
+  rareLook('crystal_king', 0.62, '晶王竜', 'CRYSTAL KING', '虹色に輝く宝晶の王。めったに姿を見せず、子分のトカゲを呼ぶ。倒すと英雄の書と輝石がどっさり。'),
 );
 
 /** キャラクターの表示・当たり判定の拡大率（ドット絵の情報量を増やすため 1.5 倍） */

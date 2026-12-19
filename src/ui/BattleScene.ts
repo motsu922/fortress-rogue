@@ -1,5 +1,7 @@
 import { storyStage } from '../data/story';
 import { PropViews } from './propViews';
+import { rollRare } from '../data/rare';
+import { MOBS } from '../data/swarm';
 import { expeditionProps, mirroredProps, storyProps, swarmEventProps } from '../data/props';
 import { STAMINA } from '../data/turns';
 import { REALTIME } from '../data/realtime';
@@ -38,7 +40,7 @@ import type { WeaponId } from '../data/weapons';
 import { Effects } from '../effects/effects';
 import { TerrainPainter } from '../rendering/terrainRenderer';
 import { loadImage, pixelsOf } from '../rendering/artLoader';
-import { BG_ART, GROUND_TILE, groundUrl } from '../data/backgroundArt';
+import { groundOf, GROUND_TILE, groundUrl } from '../data/backgroundArt';
 import { FX_ATLAS, UNIT_SCALE } from '../rendering/sprites';
 import { RealtimeAi } from './realtimeAi';
 import { AutoTraverse, hookSpots } from '../ai/traverse';
@@ -325,6 +327,13 @@ export class BattleScene extends Phaser.Scene {
         }
       });
     }
+    // レア敵（DECISIONS 478）：ストーリー・遠征・自由な戦闘で、まれに出る（種で決まる）。晶王竜は子分のトカゲを連れてくる
+    const rare = cfg.mode === 'vsAi' && !cfg.arena && !cfg.event && !cfg.dailyEvent && !AUTO_PLAYER ? rollRare(seed) : null;
+    if (rare) {
+      const md = MOBS[rare];
+      units.push({ tankId: md.look, team: 1, controller: 'ai', difficulty: cfg.difficulty, name: md.name, mob: rare });
+      if (md.rare?.calls) for (let i = 0; i < md.rare.calls.count; i++) units.push({ tankId: MOBS[md.rare.calls.kind].look, team: 1, controller: 'ai', difficulty: cfg.difficulty, name: MOBS[md.rare.calls.kind].name, mob: md.rare.calls.kind });
+    }
     const bmode = battleModeNow();
     const realtime = false; // リアルタイムは廃止（DECISIONS 401）
     // セミリアルタイム（ATB）：ターン制の手番を時間で溜まる行動ゲージで回す（DECISIONS 228）
@@ -384,6 +393,23 @@ export class BattleScene extends Phaser.Scene {
     }
     this.startedAt = this.time.now;
     this.endedAt = 0;
+    // レア敵（DECISIONS 478）：出たことを大きく知らせ、体のまわりにきらめき
+    const rares = this.battle.tanks.filter((t) => t.mob && MOBS[t.mob.kind].rare);
+    if (rares.length) {
+      const lead = rares.find((t) => !t.dormant);
+      if (lead) this.time.delayedCall(900, () => this.popup({ x: lead.x, y: lead.y - 70, text: `レア出現！ ${this.battle.defOf(lead).name}`, color: 0xffe060, big: true }));
+      this.time.addEvent({
+        delay: 140,
+        loop: true,
+        callback: () => {
+          for (const t of rares) {
+            if (!t.alive || t.dormant) continue;
+            const h = this.battle.defOf(t).hitbox;
+            this.effects.emit({ tex: 'fx_spark', x: t.x + (Math.random() - 0.5) * h.w, y: t.y - Math.random() * h.h, vy: -40, life: 0.6, scale: [0.6, 0.1], alpha: [1, 0], color: [0xffffff, 0xffe060], additive: true, depth: 31 });
+          }
+        },
+      });
+    }
     this.propViews = new PropViews(this, () => this.effects, (x, y, text, color, big) => this.popup({ x, y, text, color, big }), (r, g, b) => this.cameras.main.flash(140, r, g, b, true));
     this.handleEvents(this.battle.drainEvents());
     this.scene.launch('Hud', { battle: this });
@@ -1512,10 +1538,11 @@ export class BattleScene extends Phaser.Scene {
 
   /** 生成した絵の地面が届いているテーマは、読み込めたら地形を描き直す（DECISIONS 197） */
   private applyGroundArt(theme: import('../data/stages').BackgroundThemeId) {
-    const art = BG_ART[theme]?.ground;
+    // 借りた背景は、借りた先の地面の絵（DECISIONS 479）
+    const art = groundOf(theme);
     if (!art) return;
     const painter = this.painter;
-    void loadImage(groundUrl(theme)).then((img) => {
+    void loadImage(groundUrl(art.src)).then((img) => {
       if (!img || this.painter !== painter || !this.sys.isActive()) return;
       const px = pixelsOf(img);
       painter.setTextures({ data: px.data, width: px.width, height: px.height, tile: GROUND_TILE, grassTop: art.grassTop });
@@ -3009,6 +3036,12 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'status': {
         const t = this.tank(e.unitId);
+        if (e.kind === 'flee') {
+          // レア敵が逃げた（DECISIONS 478）
+          this.effects.jumpBurst(t.x, t.y);
+          this.popup({ x: t.x, y: t.y - 50, text: `${this.battle.defOf(t).name}は逃げた…`, color: 0xc0c8e0, big: true });
+          break;
+        }
         {
           // 状態の専用エフェクト（地面型は足元、中心型は体の真ん中）
           const fx: Partial<Record<string, [string, number, number]>> = {
@@ -3253,6 +3286,19 @@ export class BattleScene extends Phaser.Scene {
       case 'destroyed': {
         if (this.battle.realtime && e.unitId === this.battle.activeId && this.battle.phase === 'live') this.time.delayedCall(400, () => this.cmdFocus());
         const t = this.tank(e.unitId);
+        if (t.mob && MOBS[t.mob.kind].rare) {
+          // レア敵を倒した（DECISIONS 478）：金色の大爆発と、経験の書どっさりの知らせ
+          this.effects.kegBlast(t.x, t.y, 70);
+          for (let i = 0; i < 30; i++) this.effects.emit({ tex: 'fx_glow', x: t.x, y: t.y - 16, vx: (Math.random() - 0.5) * 360, vy: -Math.random() * 360, life: 1.1, gravity: 260, scale: [0.5, 0.1], alpha: [1, 0], color: [0xfff4a0, 0xffb020], additive: true, depth: 74 });
+          this.cameras.main.flash(260, 255, 230, 120, true);
+          this.shake(10, 350);
+          this.popup({ x: t.x, y: t.y - 70, text: `${this.battle.defOf(t).name}を倒した！`, color: 0xffe060, big: true });
+          this.time.delayedCall(600, () => this.popup({ x: t.x, y: t.y - 44, text: '経験の書がどっさり！', color: 0xffd040, big: true }));
+          audio.destroyed();
+          this.events.emit('destroyed', e);
+          if (t.team !== PLAYER_TEAM) this.tryDrop(t);
+          break;
+        }
         if (t.mob) {
           // 群れの雑魚：軽い演出を重ね、まとめて倒した数を数える（DECISIONS 338）
           this.mobKilled(t, e.cause);

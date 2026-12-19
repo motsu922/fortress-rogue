@@ -1,4 +1,5 @@
-import type { BackgroundThemeId } from '../data/stages';
+import type { BackgroundThemeId, BaseThemeId } from '../data/stages';
+import { baseTheme } from '../data/stages';
 import { BG_ART, bgLayerUrl } from '../data/backgroundArt';
 import type { BackgroundArt } from '../data/backgroundArt';
 import { loadImage } from '../rendering/artLoader';
@@ -161,7 +162,7 @@ interface PixelTheme {
   haze: RGB;
 }
 
-const THEMES: Record<BackgroundThemeId, PixelTheme> = {
+const THEMES: Record<BaseThemeId, PixelTheme> = {
   // 昼の赤い渓谷：青空・桃色の入道雲・赤茶の岩のアーチと赤い結晶
   sunsetCanyon: {
     sky: [hx(0x1c1430), hx(0x3a1e48), hx(0x7a3456), hx(0xc8605a)],
@@ -292,7 +293,7 @@ interface Built {
 }
 
 function buildTheme(id: BackgroundThemeId): Built {
-  const th = THEMES[id];
+  const th = THEMES[baseTheme(id)];
   const r = prng(id.length * 977 + 13);
   // 空（段階的な帯＋境目にディザ）
   const sky = new Layer(4, PH);

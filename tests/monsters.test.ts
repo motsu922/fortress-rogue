@@ -8,8 +8,8 @@ import { poolOf } from '../src/meta/gacha';
 describe('monsters (enemy-only units)', () => {
   it('are never in the gacha pool or the party roster', () => {
     const ids = new Set(MONSTER_LIST.map((m) => m.id));
-    // 16体 ＋ 第四部の新しい敵10体（DECISIONS 460）
-    expect(ids.size).toBe(26);
+    // 16体 ＋ 第四部の新しい敵10体（DECISIONS 460）＋ レア敵3体（DECISIONS 478）
+    expect(ids.size).toBe(29);
     for (const t of TANK_LIST) expect(ids.has(t.id)).toBe(false);
     for (const e of poolOf('tank')) expect(ids.has(e.id as never)).toBe(false);
   });

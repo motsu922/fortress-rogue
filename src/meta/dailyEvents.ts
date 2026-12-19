@@ -94,6 +94,12 @@ export function dailyEventEnemies(kind: DailyEventKind, tier: number): DailyEven
     for (let i = 0; i < n; i++) push(ev.mobs[k++ % ev.mobs.length], w);
     // ミミックは波ごとに順に配る（2体なら1波目・2波目）
     for (let m = w; m < mimics; m += DAILY_EVENT.waves) push('mimic', w);
+    // 宝晶の大発生（DECISIONS 478）：強い段は最後の波に晶王竜（子分のトカゲつき）
+    if (ev.kingFrom !== undefined && tier >= ev.kingFrom && w === DAILY_EVENT.waves - 1) {
+      push('crystal_king', w);
+      const calls = MOBS.crystal_king.rare?.calls;
+      if (calls) for (let j = 0; j < calls.count; j++) push(calls.kind, w);
+    }
   }
   return out;
 }
