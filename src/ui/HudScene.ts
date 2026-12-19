@@ -1294,6 +1294,7 @@ export class HudScene extends Phaser.Scene {
       if (w.cast === 'rescue' && !b.rescueTarget(a)) return this.flash('救援できる仲間がいない');
       if (w.cast === 'volley' && !b.turrets.some((q) => q.ownerId === a.id)) return this.flash('使い魔がまだいない・先にからくりの使い魔を置こう');
       if ((w.cast === 'grandVolley' || w.cast === 'tune' || w.cast === 'familiarBoost') && !b.turrets.some((q) => q.team === a.team)) return this.flash('味方の使い魔がまだいない・先に使い魔を置こう');
+      if (w.cast === 'banner' && !b.flagTargets(a).length) return this.flash('隣に仲間がいない・仲間のそばへ寄ろう');
       if (w.cast === 'encore' && !b.encoreTarget(a)) return this.flash(b.realtime ? '待ち時間のある仲間がいない' : 'まだ誰も動いていない');
       this.bs.cmdFire();
       return;

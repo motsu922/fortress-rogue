@@ -439,6 +439,12 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       if (d >= t.hp) killBonus += 500;
     }
   }
+  // 大輪の花火（ヒバナ。DECISIONS 480）：1発で敵を何体も巻き込むほど強くなる分（戦闘と同じ倍率を、見込みのダメージに掛ける）
+  const cb = battle.defOf(shooter).crowdBlast;
+  if (cb) {
+    const caught = [...dmgByTank.entries()].filter(([id, d]) => d > 0 && tanks[id]?.team !== shooter.team).length;
+    if (caught >= 2) enemyDmg *= cb[Math.min(caught, 4) - 2];
+  }
   // 支援の価値：回復量（瀕死の味方ほど重視）と攻撃強化
   let support = 0;
   // 吸命：自分の減ったHPを、与えるダメージの一部で取り戻す
@@ -814,6 +820,29 @@ export function castValue(battle: Battle, me: TankState, cast: CastKind): number
     const hurt = 1 - me.hp / me.maxHp;
     return (WEAPONS.puppet_guard.selfShield ?? 0) * (0.25 + hurt * 0.9 + near * 0.12);
   }
+  if (cast === 'lifeFlame') {
+    // 燃え上がる命（イグニス。DECISIONS 480）：もう強化中か、HPが少ない（燃やすと危ない）なら使わない。
+    // 敵がいて、HPに余裕があるほど高い（このあとの2回の攻撃が強くなる分）
+    if ((me.buff?.attack ?? 1) > 1.05) return 0;
+    const w = battle.weaponFor(me, 'life_flame');
+    const lf = w.lifeFlame;
+    if (!lf) return 0;
+    const hpRate = me.hp / me.maxHp;
+    if (hpRate < lf.self + 0.3) return 0;
+    const foes = battle.tanks.filter((t) => t.alive && t.team !== me.team).length;
+    if (!foes) return 0;
+    return 260 * battle.defOf(me).firepower * (lf.attack - 1) * 2 * Math.min(1, (hpRate - 0.3) * 2.5) + 120;
+  }
+  if (cast === 'banner') {
+    // 軍旗の号令（レオン。DECISIONS 480）：いま隣にいる仲間の数（1人目は号令なしでももらえるので、2人目からが上乗せ）
+    const w = battle.weaponFor(me, 'banner_call');
+    const n = battle.flagTargets(me).length;
+    if (!w.bannerCall || n === 0) return 0;
+    const extra = Math.max(0, Math.min(n, w.bannerCall.count) - 1);
+    const mates = battle.flagTargets(me).slice(0, w.bannerCall.count);
+    const fp = mates.reduce((a, t) => a + battle.defOf(t).firepower, 0) / Math.max(1, mates.length);
+    return (extra * 380 + mates.length * 260 * (w.bannerCall.attack - 1)) * fp + (extra > 0 ? 60 : 0);
+  }
   // アンコール：もう一度動ける仲間の1手番の値打ち（攻撃役ほど高い）。仲間が弱っていれば少し下げる
   const a = battle.encoreTarget(me);
   if (!a) return 0;
@@ -899,6 +928,23 @@ export function clusterRisk(battle: Battle, me: TankState, x: number, y: number)
   return near * foes * CLUSTER_RISK;
 }
 
+/**
+ * 隊長の旗（DECISIONS 480）：隊長の隣に立つ価値。隊長の手番の終わりに隣にいれば、すぐもう1回動ける。
+ * 隊長本人は、隣に仲間がいる所（攻撃役ほど高い）。点は撃つわざと同じくらいの大きさ
+ */
+const FLAG_AI = { gap: 45, value: 230 };
+function flagBonus(battle: Battle, me: TankState, x: number, y: number): number {
+  const md = battle.defOf(me);
+  let v = 0;
+  for (const al of battle.tanks) {
+    if (!al.alive || al.team !== me.team || al.id === me.id || al.mob || al.dormant) continue;
+    const ad = battle.defOf(al);
+    if (ad.flagBearer && Math.abs(al.x - x) <= ad.flagBearer.radius * 0.85 && Math.abs(al.y - y) <= 60) v = Math.max(v, FLAG_AI.value * md.firepower * (md.twinTurn ? 1.3 : 1));
+    if (md.flagBearer && Math.abs(al.x - x) <= md.flagBearer.radius * 0.85 && Math.abs(al.y - y) <= 60) v = Math.max(v, FLAG_AI.value * ad.firepower * (ad.twinTurn ? 1.3 : 1));
+  }
+  return v;
+}
+
 /** 星門を自分のそばに開く価値（基本の弾1発の何倍か。次の手番から流星を撃てる見込み。DECISIONS 380）。
  * 門の弾は手番を終えず同じ手番でもう1発撃てる（DECISIONS 382）ので、ほかの弾より先に選ぶよう高め */
 const GATE_AI_VALUE = 3;
@@ -922,7 +968,7 @@ export function* planAiActionGen(battle: Battle, unitId: number, difficulty: Dif
     clone.x = x;
     clone.y = y;
     const shots = yield* searchShotsGen(battle, clone, profile, rng, m);
-    const safety = positionSafety(battle.terrain, x, y) * 40 * profile.safetyWeight - clusterRisk(battle, me, x, y) * profile.safetyWeight;
+    const safety = positionSafety(battle.terrain, x, y) * 40 * profile.safetyWeight - clusterRisk(battle, me, x, y) * profile.safetyWeight + flagBonus(battle, me, x, y);
     return { shots, safety, bestScore: (shots[0]?.score ?? -100) + safety };
   };
   const here = yield* evalAt(me.x, me.y, mult);
@@ -947,6 +993,15 @@ export function* planAiActionGen(battle: Battle, unitId: number, difficulty: Dif
           const dx = al.x - dir * back - me.x;
           if (Math.abs(dx) >= 8 && Math.abs(dx) <= budget) dxs.push(dx);
         }
+      }
+    }
+    // 隊長の旗（DECISIONS 480）：隊長の仲間は隊長の隣へ、隊長は仲間の隣へ寄る候補も
+    for (const al of battle.tanks) {
+      if (!al.alive || al.team !== me.team || al.id === me.id || al.mob) continue;
+      if (!battle.defOf(al).flagBearer && !def.flagBearer) continue;
+      for (const side of [-1, 1]) {
+        const dx = al.x + side * FLAG_AI.gap - me.x;
+        if (Math.abs(dx) >= 8 && Math.abs(dx) <= budget) dxs.unshift(dx);
       }
     }
     // 仲間投げを持つなら、近接の仲間のそばへ寄る候補も（そこから投げられる。DECISIONS 259）

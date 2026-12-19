@@ -1260,7 +1260,7 @@ export class BattleScene extends Phaser.Scene {
   private stormPlacedAt = -1e9;
   private stageTheme: import('../data/stages').BackgroundThemeId = 'skyRuins';
   private addZoneView(id: number, kind: ZoneKind, x: number, y: number, r: number) {
-    const color = kind === 'fire' ? 0xff6020 : kind === 'heal' ? 0xffa0d0 : kind === 'ice' ? 0xd8f6ff : kind === 'miasma' ? 0x90d050 : 0xa0e8ff;
+    const color = kind === 'fire' ? 0xff6020 : kind === 'heal' ? 0xffa0d0 : kind === 'ice' ? 0xd8f6ff : kind === 'miasma' ? 0x90d050 : kind === 'magnet' ? 0xff5070 : 0xa0e8ff;
     const at = { x };
     // 地面の光はキャラ（深さ20）の下に。絵は上に重ねるが半分以上透かして、中のキャラが見えるように（DECISIONS 353）
     const g = this.add.graphics().setDepth(17).setBlendMode(blend.glow);
@@ -1326,11 +1326,17 @@ export class BattleScene extends Phaser.Scene {
         if (kind === 'fire') this.effects.emit({ ...tex({ scale: [0.7, 0.1], color: [0xffe080, 0xff4010] }), x: rx, y: y - 2, vx: (Math.random() - 0.5) * 10, vy: -40 - Math.random() * 40, life: 0.8, alpha: [0.6, 0], additive: true, depth: 31 });
         else if (kind === 'heal') this.effects.emit({ ...tex({ scale: [0.6, 0.2], color: [0xffffff, 0xff80b0] }), x: rx, y: y - 4, vx: (Math.random() - 0.5) * 16, vy: -22 - Math.random() * 20, life: 1.3, alpha: [0.6, 0], additive: true, depth: 31 });
         else if (kind === 'miasma') this.effects.emit({ ...tex({ scale: [0.9, 1.6], color: [0xb0f070, 0x507020] }), x: rx, y: y - 10 - Math.random() * r * 0.6, vx: (Math.random() - 0.5) * 12, vy: -8 - Math.random() * 8, life: 1.4, alpha: [0.45, 0], additive: false, depth: 31 });
-        else if (kind === 'ice') this.effects.emit({ ...tex({ scale: [0.5, 0.1], color: [0xffffff, 0xb0ecff] }), x: rx, y: y - 2, vx: 0, vy: -10 - Math.random() * 10, life: 0.7, alpha: [0.8, 0], additive: true, depth: 31 });
+        else if (kind === 'magnet') {
+          // 大磁石：外から中心へ吸い込まれる粒（赤と青）
+          const ang = Math.random() * Math.PI * 2;
+          const sx = at.x + Math.cos(ang) * r;
+          const sy = y - 8 + Math.sin(ang) * r * 0.35;
+          this.effects.emit({ ...tex({ scale: [0.6, 0.2], color: Math.random() < 0.5 ? [0xffffff, 0xff5070] : [0xffffff, 0x5080ff] }), x: sx, y: sy, vx: (at.x - sx) * 1.4, vy: (y - 8 - sy) * 1.4, life: 0.7, alpha: [0.8, 0], additive: true, depth: 31 });
+        } else if (kind === 'ice') this.effects.emit({ ...tex({ scale: [0.5, 0.1], color: [0xffffff, 0xb0ecff] }), x: rx, y: y - 2, vx: 0, vy: -10 - Math.random() * 10, life: 0.7, alpha: [0.8, 0], additive: true, depth: 31 });
         else this.effects.emit({ ...tex({ scale: [0.5, 0.3], color: [0xffffff, 0xa0e0ff] }), x: rx, y: y - 60 - Math.random() * 30, vx: 30 + Math.random() * 20, vy: 50 + Math.random() * 30, life: 1.1, alpha: [0.6, 0], additive: true, depth: 31 });
       },
     });
-    const name = kind === 'fire' ? '火の海' : kind === 'heal' ? '結界' : kind === 'ice' ? '凍る大地' : kind === 'miasma' ? '瘴気の雲' : '吹雪';
+    const name = kind === 'fire' ? '火の海' : kind === 'heal' ? '結界' : kind === 'ice' ? '凍る大地' : kind === 'miasma' ? '瘴気の雲' : kind === 'magnet' ? '大磁石' : '吹雪';
     const label = this.add.text(x, y + r * 0.35 + 3, name, { fontFamily: FONT_JP, fontSize: '10px', color: css(color) }).setOrigin(0.5, 0).setResolution(4).setStroke('#120a10', 3).setDepth(35).setAlpha(0.85);
     const prev = this.zoneViews.get(id);
     if (prev) {
@@ -3301,6 +3307,30 @@ export class BattleScene extends Phaser.Scene {
         } else if (e.kind === 'bloomUp') {
           this.tag({ x: t.x, y: t.y - 66, text: '開花（効果が倍の長さ）', color: 0xff9fd0 });
           this.effects.splitBurst(t.x, t.y - 14, 0xff9fd0);
+        } else if (e.kind === 'twin') {
+          // 命の灯火（DECISIONS 480）：2回行動の「×2」と、2回目の「2」
+          this.tag({ x: t.x, y: t.y - 74, text: e.value === 2 ? '2回目！' : '×2', color: 0xff7a3a, big: true });
+          this.effects.splitBurst(t.x, t.y - 14, 0xff5a2a);
+        } else if (e.kind === 'lifeFlame') {
+          this.tag({ x: t.x, y: t.y - 78, text: `命が燃える ×${(e.value / 100).toFixed(1)}`, color: 0xff4020, big: true });
+          this.playFx('fire', t.x, t.y, 50);
+          this.effects.splitBurst(t.x, t.y - 20, 0xff4020);
+        } else if (e.kind === 'flag') {
+          // 隊長の旗（DECISIONS 480）：隊長から仲間へ光の線を引き、「もう1回！」
+          const src = this.battle.tanks[e.sourceId];
+          if (src) this.effects.streak(src.x, src.y - 30, t.x, t.y - 20, 0xffd040, 3, 0.5);
+          this.tag({ x: t.x, y: t.y - 74, text: 'もう1回！', color: 0xffd040, big: true });
+          this.effects.splitBurst(t.x, t.y - 20, 0xffd040);
+        } else if (e.kind === 'banner') {
+          this.tag({ x: t.x, y: t.y - 74, text: `軍旗 ×${e.value}人`, color: 0xffd040, big: true });
+          this.effects.buff(t.x, t.y - 20);
+        } else if (e.kind === 'crowd') {
+          // 大輪の花火（DECISIONS 480）：巻き込んだ数で大きくなった倍率を、爆発の上に大きく
+          this.tag({ x: e.x, y: e.y - 60, text: `大輪 ×${(e.value / 100).toFixed(2).replace(/0$/, '')}`, color: 0xffb040, big: true });
+          this.effects.splitBurst(e.x, e.y - 20, 0xff60c0);
+        } else if (e.kind === 'magnet') {
+          this.tag({ x: t.x, y: t.y - 66, text: '磁力', color: 0xff5070 });
+          this.effects.splitBurst(t.x, t.y - 14, 0x5080ff);
         } else if (e.kind === 'encore') {
           this.tag({ x: t.x, y: t.y - 66, text: 'アンコール！もう一度', color: 0xffc0f0, big: true });
           this.playFx('holy', t.x, t.y, 50);

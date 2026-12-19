@@ -21,11 +21,13 @@ export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' |
   // からくり系（R ネジ・SSR マリオネッタ。DECISIONS 264）
   | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard'
   // アルト（DECISIONS 438）
-  | 'oath_shield';
+  | 'oath_shield'
+  // 組み合わせで活きる新しい4人（DECISIONS 480）：イグニス・マグナ・ヒバナ・レオン
+  | 'flame_bolt' | 'life_flame' | 'magnet_shot' | 'big_magnet' | 'firework' | 'starmine' | 'flag_throw' | 'banner_call';
 /** 使い魔の種類（見た目と既定の強さ）：アネモネの砲台・ネジのぜんまい兵・マリオネッタのからくり騎士 */
 export type TurretKind = 'cannon' | 'soldier' | 'knight' | 'shadow';
 /** 押すだけのわざ：volley＝自分の使い魔が撃つ、grandVolley＝味方全員の使い魔が撃つ、tune＝味方全員の使い魔を整備、encore＝アンコール */
-export type CastKind = 'volley' | 'grandVolley' | 'tune' | 'encore' | 'selfShield' | 'teamShield' | 'familiarBoost' | 'abyss' | 'wrathBurst' | 'soulChain' | 'rescue';
+export type CastKind = 'volley' | 'grandVolley' | 'tune' | 'encore' | 'selfShield' | 'teamShield' | 'familiarBoost' | 'abyss' | 'wrathBurst' | 'soulChain' | 'rescue' | 'lifeFlame' | 'banner';
 /** 破壊力形状。新しい形状は terrain/terrain.ts の carve に追加する。 */
 export type CraterShape = 'circle' | 'drill' | 'wide';
 /** 弾の振る舞い。新武器（貫通・跳弾・重力弾など）は combat/weaponBehaviors.ts に登録して追加する。 */
@@ -96,7 +98,15 @@ export interface WarheadDef {
   shield?: { radius: number; amount: number };
   /** 残る場：着弾点に半径 radius の場を turns 回（置いた本人の手番で数える）残す。
    *  fire：敵が中で手番を始めると amount のダメージ／heal：仲間が中で手番を始めると amount 回復／frost：敵が中で手番を始めると amount のダメージと、歩ける距離が半分 */
-  zone?: { kind: 'fire' | 'heal' | 'frost' | 'ice' | 'miasma'; radius: number; turns: number; amount: number };
+  zone?: { kind: 'fire' | 'heal' | 'frost' | 'ice' | 'miasma' | 'magnet'; radius: number; turns: number; amount: number };
+  /** 磁力の印（マグナ。DECISIONS 480）：当たった・引き寄せた敵に、その敵の手番 N 回のあいだ。印の敵は引き寄せが2倍の距離から届き、2体以上を巻き込む爆発で ×MAGNET.blastMult */
+  magnetize?: number;
+  /** 小花火（ヒバナ。DECISIONS 480）：着いたあと、まわり（左右 spread px）の地面に小さな爆発を count 発 */
+  cluster?: { count: number; spread: number; damage: number; blastRadius: number; craterRadius: number };
+  /** 大磁石の真（マグナ。DECISIONS 480）：引き寄せた敵を移動封じにする */
+  pullRoot?: boolean;
+  /** 大輪の真（ヒバナ。DECISIONS 480）：この爆発で敵を4体以上巻き込むと、撃った本人の次の手番がこれだけ早まる */
+  crowdHaste?: number;
   /** 吸命：敵に与えたダメージの drain 倍だけ、撃った本人が回復する */
   drain?: number;
 }
@@ -187,6 +197,12 @@ export interface WeaponDef {
   familiarBoost?: { mult: number; turns: number };
   /** アンコール（真）：もう一度動く仲間の次の1回の攻撃をこの倍率に */
   encoreBuff?: number;
+  /** わざの1回に数えない（使ったあとも、この手番のわざを使える。DECISIONS 480） */
+  freeAction?: boolean;
+  /** 燃え上がる命（イグニス。DECISIONS 480）：最大HPの self を失い、次の2回の攻撃が attack 倍。drain があれば、その間に与えたダメージのこの割合を回復 */
+  lifeFlame?: { self: number; attack: number; drain?: number };
+  /** 軍旗の号令（レオン。DECISIONS 480）：この手番の終わりの「もう1回」を、隣の仲間 count 人に広げ、その仲間の次の1回の攻撃を attack 倍 */
+  bannerCall?: { count: number; attack: number };
   /** 近接（剣士）：目の前（reach px）の敵を斬る。ターン制では1手番に1回、リアルタイムでは cooldown 秒おきに振れる（DECISIONS 400） */
   /** knock：当てた敵を横へ吹き飛ばす強さ（突き飛ばし。DECISIONS 378） */
   melee?: { damage: number; reach: number; cooldown: number; backstab?: number; once?: boolean; knock?: number };
@@ -261,7 +277,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
 };
 
 // ---------- 機体ごとの専用武器 ----------
-const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'miasma_cloud' | 'drill_shot' | 'abyss_call' | 'knock_strike' | 'wrath_burst' | 'soul_chain' | 'wing_rescue' | 'crimson_slash' | 'star_gate' | 'puppet_thread' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId | 'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard' | 'oath_shield'>, WeaponDef> = {
+const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'miasma_cloud' | 'drill_shot' | 'abyss_call' | 'knock_strike' | 'wrath_burst' | 'soul_chain' | 'wing_rescue' | 'crimson_slash' | 'star_gate' | 'puppet_thread' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId | 'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard' | 'oath_shield' | ComboWeaponId>, WeaponDef> = {
   howitzer: {
     id: 'howitzer',
     name: '火球',
@@ -1113,7 +1129,74 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
   },
 };
 
-export const WEAPONS: Record<WeaponId, WeaponDef> = { ...CORE, ...SIGNATURE, ...STATUS, ...SWORD, ...CLASS_KIT, ...UNIQUE, ...MECHANICS, ...NEW_2026_12 };
+/** 組み合わせで活きる新しい4人のわざ（DECISIONS 480。数値は仮） */
+type ComboWeaponId = 'flame_bolt' | 'life_flame' | 'magnet_shot' | 'big_magnet' | 'firework' | 'starmine' | 'flag_throw' | 'banner_call';
+const COMBO_4: Record<ComboWeaponId, WeaponDef> = {
+  flame_bolt: {
+    id: 'flame_bolt', name: '命の火弾', short: 'FLAME',
+    description: '命の炎を込めた火の弾。山なりに飛んで弾ける。',
+    delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.9,
+    warhead: { damage: 260, blastRadius: 32, craterRadius: 18, craterShape: 'circle', rockPower: 0.5 },
+    cooldownTurns: 0,
+    fx: { color: 0xff6a3a, trailColor: 0xff3a20, explosionScale: 1, shake: 5 },
+  },
+  life_flame: {
+    id: 'life_flame', name: '燃え上がる命', short: 'BLAZE',
+    description: '狙わずに押すだけ。わざの1回に数えない。最大HPの14%を燃やし、次の2回の攻撃が1.6倍になる（HPは1より下にならない）。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
+    warhead: NO_WARHEAD, cast: 'lifeFlame', freeAction: true, lifeFlame: { self: 0.14, attack: 1.6 }, cooldownTurns: 5,
+    fx: { color: 0xff4020, trailColor: 0xff4020, explosionScale: 0, shake: 0 },
+  },
+  magnet_shot: {
+    id: 'magnet_shot', name: '磁石弾', short: 'MAGNET',
+    description: '磁石の弾。当たった敵に「磁力の印」が付く（その敵の手番1回）。印の敵は引き寄せが2倍の距離から届き、2体以上を巻き込む爆発で受けるダメージが1.2倍。',
+    delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.9,
+    warhead: { damage: 230, blastRadius: 30, craterRadius: 14, craterShape: 'circle', rockPower: 0.4, magnetize: 1 },
+    cooldownTurns: 0,
+    fx: { color: 0xff5070, trailColor: 0x5080ff, explosionScale: 0.9, shake: 4 },
+  },
+  big_magnet: {
+    id: 'big_magnet', name: '大磁石', short: 'BIGMAG',
+    description: '大きな磁石を地面に置く。置いた瞬間にまわりの敵を強く引き寄せ、自分の次の手番まで、磁石のそばで手番を始めた敵をもう一度引き寄せる。引き寄せた敵に磁力の印。',
+    delayKey: 'bounceShot', behavior: 'standard', muzzleSpeed: 500, mass: 1.2, gravityScale: 1, windFactor: 0.6,
+    warhead: { damage: 120, blastRadius: 40, craterRadius: 8, craterShape: 'circle', rockPower: 0.2, pull: { radius: 160, strength: 160 }, magnetize: 1, zone: { kind: 'magnet', radius: 150, turns: 1, amount: 150 } },
+    cooldownTurns: 2,
+    fx: { color: 0xff5070, trailColor: 0x5080ff, explosionScale: 1.2, shake: 6 },
+  },
+  firework: {
+    id: 'firework', name: '打ち上げ玉', short: 'FIREWORK',
+    description: '大きく弾ける花火玉。巻き込んだ敵が多いほど威力が上がる（大輪の花火）。',
+    delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.2, gravityScale: 1, windFactor: 0.8,
+    warhead: { damage: 250, blastRadius: 46, craterRadius: 22, craterShape: 'circle', rockPower: 0.55 },
+    cooldownTurns: 0,
+    fx: { color: 0xffb040, trailColor: 0xff70c0, explosionScale: 1.4, shake: 7 },
+  },
+  starmine: {
+    id: 'starmine', name: '大玉スターマイン', short: 'STARMINE',
+    description: '特大の花火玉。大きく弾けたあと、まわりに小さな花火が5発咲く。巻き込んだ敵が多いほど威力が上がる。',
+    delayKey: 'howitzerShot', behavior: 'standard', muzzleSpeed: 560, mass: 2, gravityScale: 1.05, windFactor: 0.7,
+    warhead: { damage: 260, blastRadius: 70, craterRadius: 30, craterShape: 'circle', rockPower: 0.7, cluster: { count: 5, spread: 80, damage: 110, blastRadius: 30, craterRadius: 10 } },
+    cooldownTurns: 3,
+    fx: { color: 0xffd040, trailColor: 0xff60a0, explosionScale: 1.8, shake: 10 },
+  },
+  flag_throw: {
+    id: 'flag_throw', name: '投げ旗', short: 'FLAG',
+    description: '旗竿を投げる。まっすぐ気味に飛ぶ。',
+    delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 600, mass: 1, gravityScale: 0.8, windFactor: 0.5,
+    warhead: { damage: 240, blastRadius: 24, craterRadius: 12, craterShape: 'circle', rockPower: 0.4 },
+    cooldownTurns: 0,
+    fx: { color: 0xffe070, trailColor: 0xff9040, explosionScale: 0.9, shake: 4 },
+  },
+  banner_call: {
+    id: 'banner_call', name: '軍旗の号令', short: 'BANNER',
+    description: '狙わずに押すだけ。わざの1回に数えない。この手番の終わりの「もう1回」が、隣の仲間2人に広がり、その仲間の次の1回の攻撃が1.2倍になる。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
+    warhead: NO_WARHEAD, cast: 'banner', freeAction: true, bannerCall: { count: 2, attack: 1.2 }, cooldownTurns: 3,
+    fx: { color: 0xffe070, trailColor: 0xffe070, explosionScale: 0, shake: 0 },
+  },
+};
+
+export const WEAPONS: Record<WeaponId, WeaponDef> = { ...CORE, ...SIGNATURE, ...STATUS, ...SWORD, ...CLASS_KIT, ...UNIQUE, ...MECHANICS, ...NEW_2026_12, ...COMBO_4 };
 /** 弾を撃たないわざ（跳躍・斬撃） */
 export const isSwordMove = (w: WeaponDef) => !!(w.leap || w.melee || w.guard);
 

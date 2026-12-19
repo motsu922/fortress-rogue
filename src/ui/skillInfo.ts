@@ -73,6 +73,12 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
   } else if (w.cast === 'teamShield' && w.teamShield) {
     const k = w.teamShield.mult * sp;
     out.push(o.defense !== undefined ? `味方全員に盾 ${Math.round(o.defense * k)}（防御力×${k.toFixed(2)}）` : `味方全員に盾 防御力×${k.toFixed(2)}`);
+  } else if (w.cast === 'lifeFlame' && w.lifeFlame) {
+    out.push(`HP -${Math.round(w.lifeFlame.self * 100)}%`, `攻撃 ×${bonus(w.lifeFlame.attack).toFixed(2)} 2回`);
+    if (w.lifeFlame.drain) out.push(`吸命 ${Math.round(w.lifeFlame.drain * 100)}%`);
+    out.push('わざの1回に数えない');
+  } else if (w.cast === 'banner' && w.bannerCall) {
+    out.push(`もう1回 ${w.bannerCall.count}人`, `攻撃 ×${bonus(w.bannerCall.attack).toFixed(2)} 1回`, 'わざの1回に数えない');
   } else if (w.cast === 'encore') {
     if (w.encoreBuff) out.push(`攻撃 ×${bonus(w.encoreBuff).toFixed(2)}`);
   } else if (w.cast === 'familiarBoost' && w.familiarBoost) {

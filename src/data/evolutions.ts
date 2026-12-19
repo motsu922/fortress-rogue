@@ -139,6 +139,27 @@ export const EVOLUTIONS: Partial<Record<WeaponId, Evolution>> = {
   revive: { kai: { text: '多めのHPで起こす', apply: (w) => (w.revive ? { ...w, revive: Math.min(1, w.revive * 1.5) } : w) }, shin: { text: '早く使える（クールダウン -1）', apply: cdDown } },
   dice_shot: { kai: { text: '当たると隣の敵へ跳ぶ（2体）', apply: wh(chainAdd(110, 90, 2)) } },
   ally_throw: { kai: { text: '投げた仲間に盾', apply: wh(shield(50, 150)) }, shin: { text: '仲間が敵陣へ衝撃の着地', apply: wh((h) => ({ damage: Math.max(h.damage, 200), blastRadius: Math.max(h.blastRadius, 44), craterRadius: Math.max(h.craterRadius, 16) })) } },
+  // 組み合わせで活きる新しい4人（DECISIONS 480）：赤★2＝1つ目のわざの改・赤★4＝固有スキルの改・赤★6＝固有スキルの真
+  flame_bolt: { kai: { text: '当てたダメージの12%で回復', apply: wh(() => ({ drain: 0.12 })) } },
+  life_flame: {
+    kai: { text: '燃やすHPが10%に・強化 1.7倍', apply: (w) => (w.lifeFlame ? { ...w, lifeFlame: { ...w.lifeFlame, self: 0.1, attack: 1.7 } } : w) },
+    shin: { text: '燃えている間、与えたダメージの25%で回復', apply: (w) => (w.lifeFlame ? { ...w, lifeFlame: { ...w.lifeFlame, drain: 0.25 } } : w) },
+  },
+  magnet_shot: { kai: { text: '磁力の印が2手番続く', apply: wh(() => ({ magnetize: 2 })) } },
+  big_magnet: {
+    kai: { text: '磁石の範囲 +25%', apply: wh((h) => ({ ...(h.pull ? { pull: { ...h.pull, radius: Math.round(h.pull.radius * 1.25) } } : {}), ...(h.zone ? { zone: { ...h.zone, radius: Math.round(h.zone.radius * 1.25) } } : {}) })) },
+    shin: { text: '引き寄せた敵を移動封じにする', apply: wh(() => ({ pullRoot: true })) },
+  },
+  firework: { kai: { text: '爆発が20%広い', apply: wh(blast(1.2)) } },
+  starmine: {
+    kai: { text: '小花火が2発多い', apply: wh((h) => (h.cluster ? { cluster: { ...h.cluster, count: h.cluster.count + 2 } } : {})) },
+    shin: { text: '敵を4体以上巻き込むと、次の手番が早く来る', apply: wh(() => ({ crowdHaste: 100 })) },
+  },
+  flag_throw: { kai: { text: '当たった敵が弱る（次の一撃 1.15倍）', apply: wh(vuln(0.15)) } },
+  banner_call: {
+    kai: { text: '早く使える（クールダウン -1）', apply: cdDown },
+    shin: { text: '号令が3人に届き、攻撃 1.3倍', apply: (w) => (w.bannerCall ? { ...w, bannerCall: { count: 3, attack: 1.3 } } : w) },
+  },
 };
 /** 進化の決まりが無いわざ（敵用など）：当たった敵が弱る */
 const DEFAULT_EVO: Evolution = { kai: { text: '当たった敵が弱る', apply: wh(vuln(0.15)) } };

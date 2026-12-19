@@ -29,6 +29,8 @@ export const HEAD_FIT: Record<string, LocalRect[]> = {
   quick_gunner: HERO, magic_marksman: HERO, acrobat: HERO, harmonia: HERO, marionetta: HERO, gambler: HERO,
   shadow_guard: HERO, drax: HERO, abyss_summoner: HERO,
   drax_hunter: HERO, zakar: HERO, baldo: HERO, olga: HERO,
+  // 組み合わせで活きる新しい4人（DECISIONS 480。仮の絵＝職業の基本の絵）
+  life_mage: HERO, magnet_tinker: HERO, firework_maker: HERO, flag_captain: r(-5, -31, 12, 13),
   // 英雄（絵の頭の位置が違う人）
   guardian: r(-5, -31, 12, 13), // 兜の中の顔がやや前
   porter: r(-5, -32, 12, 13), // 大柄で顔が前

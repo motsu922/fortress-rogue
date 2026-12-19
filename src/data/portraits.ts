@@ -7,13 +7,13 @@ import type { TankId } from './tanks';
  */
 export const PORTRAITS: readonly TankId[] = [
   // 騎士
-  'guardian', 'rookie_guard', 'crimson_sword', 'dragonblood', 'shadow_guard', 'drax', 'drax_hunter', 'baldo', 'abyss_knight', 'seraph_knight',
+  'guardian', 'rookie_guard', 'crimson_sword', 'dragonblood', 'shadow_guard', 'drax', 'drax_hunter', 'baldo', 'abyss_knight', 'seraph_knight', 'flag_captain',
   // 弓使い
   'storm', 'elf_archer', 'shadow_hunter', 'storm_dragoon', 'moon_huntress',
   // 魔法使い
-  'vulcan', 'apprentice_mage', 'dusk_mage', 'frost_witch', 'moon_witch', 'star_princess', 'abyss_summoner', 'zakar', 'olga',
+  'vulcan', 'apprentice_mage', 'dusk_mage', 'frost_witch', 'moon_witch', 'star_princess', 'abyss_summoner', 'zakar', 'olga', 'life_mage', 'firework_maker',
   // 錬金術師
-  'porter', 'vulcan_titan', 'smoke_alchemist', 'powder_alchemist', 'time_alchemist', 'gold_alchemist', 'anemone', 'clock_tinker', 'marionetta',
+  'porter', 'vulcan_titan', 'smoke_alchemist', 'powder_alchemist', 'time_alchemist', 'gold_alchemist', 'anemone', 'clock_tinker', 'marionetta', 'magnet_tinker',
   // 銃士
   'gambler', 'phantom_mirage', 'iron_gunner', 'quick_gunner', 'magic_marksman', 'cannon_princess',
   // 盗賊

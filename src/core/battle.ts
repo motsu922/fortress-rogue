@@ -41,6 +41,7 @@ import type { GustBand, PropRect } from '../physics/projectile';
 import { forecast, pickNext } from '../turn/delayQueue';
 import type { ForecastEntry } from '../turn/delayQueue';
 import { FIRE_USERS, REACT, REACTIONS, isFireHit } from '../data/reactions';
+import { MAGNET } from '../data/combo';
 import { Rng } from './rng';
 import { ContribLedger } from './contrib';
 import type { HitFactor } from './contrib';
@@ -309,7 +310,7 @@ export class Battle {
   private gateSeq = 1;
   /** 蔓の壁のセル → 置いた人（味方の弾は通り抜ける。DECISIONS 462） */
   vineCells = new Map<number, number>();
-  zones: { id: number; ownerId: number; team: number; kind: 'fire' | 'heal' | 'frost' | 'ice' | 'miasma'; x: number; y: number; radius: number; amount: number; turnsLeft: number }[] = [];
+  zones: { id: number; ownerId: number; team: number; kind: 'fire' | 'heal' | 'frost' | 'ice' | 'miasma' | 'magnet'; x: number; y: number; radius: number; amount: number; turnsLeft: number }[] = [];
   /** 押すだけの固有スキルの場（DECISIONS 161）：置いた本人の手番の始めに残りを1減らす */
   fields: { id: number; ownerId: number; team: number; kind: 'night' | 'storm' | 'sanctuary'; x: number; y: number; radius: number; turnsLeft: number }[] = [];
   private fieldSeq = 1;
@@ -2574,6 +2575,18 @@ export class Battle {
       if (pyro && this.inOwnFire(r.t, owner.team)) r.damage = Math.round(r.damage * pyro);
       if (fire) r.damage += this.fireReact(owner, r.t, r.damage);
     }
+    // 大輪の花火（ヒバナ）・くっつき（磁力の印）（DECISIONS 480）：1つの爆発で巻き込んだ敵の数
+    if (wh.blastRadius > 0) {
+      const caught = hits.filter((r) => r.hitType !== 'chain' && r.hitType !== 'poison' && r.t.team !== owner.team && r.damage > 0);
+      const n = new Set(caught.map((r) => r.t.id)).size;
+      if (n >= 2) {
+        const cb = ownerDef.crowdBlast;
+        const cm = cb ? cb[Math.min(n, 4) - 2] : 1;
+        for (const r of caught) r.damage = Math.round(r.damage * cm * (r.t.magnet ? MAGNET.blastMult : 1));
+        if (cb) this.emit({ type: 'status', tick: this.tick, unitId: owner.id, sourceId: owner.id, kind: 'crowd', value: Math.round(cm * 100), x: col.x, y: col.y });
+        if (wh.crowdHaste && n >= 4) owner.selfHaste = Math.max(owner.selfHaste ?? 0, wh.crowdHaste);
+      }
+    }
     // 騎士の肩代わり：盾を構えた騎士の近くの仲間への攻撃は、騎士が代わりに受ける
     for (const r of hits) {
       const g = this.interceptorFor(r.t);
@@ -2638,6 +2651,7 @@ export class Battle {
           this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'mark', value: Math.round(mk.bonus * 100), x: t.x, y: t.y });
         }
         if (wh.duel && owner.alive) this.startDuel(owner, t, wh.duel);
+        if (wh.magnetize) this.magnetize(t, owner, wh.magnetize);
         if (wh.root) {
           t.rooted = true;
           this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'root', value: 1, x: t.x, y: t.y });
@@ -2679,13 +2693,24 @@ export class Battle {
       this.healUnit(owner, owner, dealtToFoes * wh.drain);
       this.emit({ type: 'status', tick: this.tick, unitId: owner.id, sourceId: owner.id, kind: 'drain', value: Math.round(dealtToFoes * wh.drain), x: owner.x, y: owner.y });
     }
-    // 引き寄せ：周りの敵を着弾点の方へ
+    // 燃え上がる命の真（イグニス。DECISIONS 480）：強化の間に与えたダメージで回復
+    if (owner.flameDrain && owner.alive && dealtToFoes > 0 && p.id > 0) {
+      this.healUnit(owner, owner, dealtToFoes * owner.flameDrain);
+      this.emit({ type: 'status', tick: this.tick, unitId: owner.id, sourceId: owner.id, kind: 'drain', value: Math.round(dealtToFoes * owner.flameDrain), x: owner.x, y: owner.y });
+    }
+    // 引き寄せ：周りの敵を着弾点の方へ。磁力の印の敵は2倍の距離から届く（DECISIONS 480）
     if (wh.pull) {
       for (const t of this.tanks) {
         if (!t.alive || t.team === owner.team || !this.canShove(t)) continue;
         const dx = col.x - t.x;
-        if (Math.hypot(dx, t.y - 8 - col.y) > wh.pull.radius || Math.abs(dx) < 8) continue;
-        this.shove(t, dx > 0 ? 1 : -1, 100, Math.min(wh.pull.strength, Math.max(30, Math.abs(dx) * 1.1)));
+        const reach = wh.pull.radius * (t.magnet ? MAGNET.pullMult : 1);
+        if (Math.hypot(dx, t.y - 8 - col.y) > reach || Math.abs(dx) < 8) continue;
+        this.shove(t, dx > 0 ? 1 : -1, 100, Math.min(wh.pull.strength * (t.magnet ? 1.3 : 1), Math.max(30, Math.abs(dx) * 1.1)));
+        if (wh.magnetize) this.magnetize(t, owner, wh.magnetize);
+        if (wh.pullRoot) {
+          t.rooted = true;
+          this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'root', value: 1, x: t.x, y: t.y });
+        }
       }
     }
     const wdef = p.weapon ?? WEAPONS[p.weaponId];
@@ -2722,6 +2747,8 @@ export class Battle {
       this.zones.push(z);
       this.emit({ type: 'zone', tick: this.tick, id: z.id, ownerId: owner.id, kind: z.kind, x: z.x, y: z.y, radius: z.radius, turns: z.turnsLeft, state: 'placed' });
     }
+    // 小花火（ヒバナ。DECISIONS 480）：まわりの地面に小さな爆発
+    if (wh.cluster && p.id > 0) this.clusterBurst(owner, wh.cluster, col.x, p.weaponId);
     this.applySupport(owner, wh, col.x, col.y, p.weaponId);
     if (wh.island) {
       const k = this.skillPower(owner, p.weaponId);
@@ -3196,6 +3223,28 @@ export class Battle {
 
   /** 狙わずに押すわざ（DECISIONS 195）。使えない時（砲台が無い・直前に動いた仲間がいない）は false */
   private castSkill(t: TankState, w: WeaponDef): boolean {
+    if (w.cast === 'lifeFlame' && w.lifeFlame) {
+      // 燃え上がる命（イグニス。DECISIONS 480）：命を燃やして、次の2回の攻撃を強くする
+      const lf = w.lifeFlame;
+      const amount = Math.min(Math.round(t.maxHp * lf.self), t.hp - 1);
+      if (amount > 0) {
+        t.hp -= amount;
+        t.stats.damageTaken += amount;
+        this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: t.id, amount, hitType: 'zone', x: t.x, y: t.y - 10, hpAfter: t.hp });
+      }
+      const atk = lvBonus(lf.attack, this.skillLevel(t, w.id), this.starSkillMult(t));
+      t.buff = { attack: Math.max(t.buff?.attack ?? 1, atk), actions: Math.max(2, t.buff?.actions ?? 0) };
+      if (lf.drain) t.flameDrain = lf.drain;
+      this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'lifeFlame', value: Math.round(atk * 100), x: t.x, y: t.y });
+      this.emit({ type: 'buff', tick: this.tick, unitId: t.id, sourceId: t.id, attack: t.buff.attack, actions: t.buff.actions });
+      return true;
+    }
+    if (w.cast === 'banner' && w.bannerCall) {
+      // 軍旗の号令（レオン。DECISIONS 480）：この手番の終わりの「もう1回」を広げる
+      t.bannerCall = { count: w.bannerCall.count, attack: lvBonus(w.bannerCall.attack, this.skillLevel(t, w.id), this.starSkillMult(t)) };
+      this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'banner', value: w.bannerCall.count, x: t.x, y: t.y });
+      return true;
+    }
     if (w.cast === 'volley') {
       const mine = this.turrets.filter((q) => q.ownerId === t.id);
       if (!mine.length) return false;
@@ -3869,6 +3918,27 @@ export class Battle {
   }
 
   /** 跳ね飛ばす：足元の斜面に引っかからないよう少し浮かせてから、横へ飛ばす */
+  /** 磁力の印を付ける（DECISIONS 480） */
+  private magnetize(t: TankState, owner: TankState, turns: number): void {
+    if (!t.alive || t.team === owner.team) return;
+    const had = !!t.magnet;
+    t.magnet = Math.max(t.magnet ?? 0, turns);
+    if (!had) this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'magnet', value: t.magnet, x: t.x, y: t.y });
+  }
+  /** 小花火：着いた所の左右の地面に、少しずつ間をあけて小さな爆発（同じ処理を通す） */
+  private clusterSeq = 1;
+  private clusterBurst(owner: TankState, c: NonNullable<WarheadDef['cluster']>, x: number, weaponId: WeaponId): void {
+    const k = this.skillPower(owner, weaponId);
+    for (let i = 0; i < c.count; i++) {
+      const off = c.count === 1 ? 0 : -c.spread + (2 * c.spread * i) / (c.count - 1);
+      const gx = Math.max(2, Math.min(this.terrain.width - 2, x + off + this.rng.int(-8, 8)));
+      const g = this.terrain.firstSolidBelow(Math.floor(gx), 0);
+      const gy = (g >= 0 ? g : this.terrain.height - 20) - 6;
+      const w: WarheadDef = { damage: Math.round(c.damage * k), blastRadius: c.blastRadius, craterRadius: c.craterRadius, craterShape: 'circle', rockPower: 0.4 };
+      const kp: Projectile = { id: -(300000 + this.clusterSeq++), ownerId: owner.id, weaponId, generation: 1, x: gx, y: gy, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: w, alive: false };
+      this.resolveImpact(kp, { kind: 'terrain', x: gx, y: gy, prevX: gx, prevY: gy - 1 });
+    }
+  }
   private shove(t: TankState, dir: 1 | -1, vy: number, vx: number): void {
     // 進む先（横に2px）が地面で塞がっていれば、塞がらない高さまで（最大16px）持ち上げる（斜面では体が少し地面にかかっているため）
     const h = t.bodyH ?? 14;
@@ -4165,6 +4235,54 @@ export class Battle {
     return best;
   }
 
+  /**
+   * 手番の終わりの「もう1回」（DECISIONS 480）。
+   *  - 隊長の旗でもらった手番なら、本来の順番（もらう前の時刻）に戻す
+   *  - 命の灯火（イグニス）：2回の組の1回目なら、すぐ2回目
+   *  - 隊長の旗（レオン）：すぐ隣の仲間（軍旗の号令なら最大 count 人）が、すぐにもう1回手番を得る
+   */
+  private comboTurnEnd(t: TankState): void {
+    if (t.selfHaste) {
+      t.nextTime -= t.selfHaste;
+      t.selfHaste = undefined;
+    }
+    const def = this.defOf(t);
+    if (t.flagRestore !== undefined) {
+      t.nextTime = t.flagRestore;
+      t.flagRestore = undefined;
+    } else if (def.twinTurn) {
+      if (!t.twinSecond && t.alive) {
+        t.twinSecond = true;
+        t.nextTime = Math.min(t.nextTime, (this.atb ? this.turnClock : t.nextTime - this.delayFor(t, true)) - 1);
+        return;
+      }
+      t.twinSecond = false;
+    }
+    const fb = def.flagBearer;
+    if (!fb || !t.alive) return;
+    const bc = t.bannerCall;
+    t.bannerCall = undefined;
+    const count = bc?.count ?? 1;
+    const near = this.flagTargets(t);
+    const base = this.atb ? this.turnClock : t.nextTime - this.delayFor(t, true);
+    near.slice(0, count).forEach((a, i) => {
+      a.flagRestore = a.nextTime;
+      a.nextTime = base - 2 - (count - i);
+      // 2回の組の途中には入らない（旗の手番は1回きり）
+      a.twinSecond = false;
+      if (bc) this.giveBuff(a, t, bc.attack, 1);
+      this.emit({ type: 'status', tick: this.tick, unitId: a.id, sourceId: t.id, kind: 'flag', value: 1, x: a.x, y: a.y });
+    });
+  }
+  /** 隊長の旗が届く仲間（すぐ隣・生きている・いま旗の手番の最中でない）。近い順 */
+  flagTargets(t: TankState, x = t.x, y = t.y): TankState[] {
+    const fb = this.defOf(t).flagBearer;
+    if (!fb) return [];
+    return this.tanks
+      .filter((a) => a.alive && !a.dormant && !a.mob && a.team === t.team && a.id !== t.id && a.flagRestore === undefined && Math.abs(a.x - x) <= fb.radius && Math.abs(a.y - y) <= 70)
+      .sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x));
+  }
+
   private finishAction(): void {
     const t = this.active;
     if (t) {
@@ -4179,6 +4297,7 @@ export class Battle {
       // ATB：動いていた間に時計が進んだ分も足す（次のゲージは動き終えてから溜まり始める。長く狙っても得をしない）
       if (this.atb) t.nextTime += Math.max(0, this.clock - this.turnClock);
       t.nextTime += delay;
+      if (!this.realtime) this.comboTurnEnd(t);
       // 溜め魔法：撃てば元に戻り、撃たずに終えると溜まる
       const cm = this.defOf(t).chargeMagic;
       if (cm) {
@@ -4513,6 +4632,22 @@ export class Battle {
     this.endRequested = false;
     this.attackedThisTurn = false;
     this.guardedThisTurn = false;
+    // 磁力の印（DECISIONS 480）：自分の手番で1つ減る
+    if (t.magnet && --t.magnet <= 0) t.magnet = undefined;
+    // 命の灯火（イグニス。DECISIONS 480）：2回の組のはじめに命を燃やす。旗でもらった「もう1回」では燃やさない
+    const tw = this.defOf(t).twinTurn;
+    if (tw && !this.realtime && !t.twinSecond && t.flagRestore === undefined) {
+      const amount = Math.min(Math.round(t.maxHp * tw.self), t.hp - 1);
+      if (amount > 0) {
+        t.hp -= amount;
+        t.stats.damageTaken += amount;
+        this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: t.id, amount, hitType: 'zone', x: t.x, y: t.y - 10, hpAfter: t.hp });
+      }
+      this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'twin', value: 1, x: t.x, y: t.y });
+    }
+    if (tw && t.twinSecond) this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'twin', value: 2, x: t.x, y: t.y });
+    // 燃え上がる命の吸命は、攻撃の強化が切れたら消える
+    if (t.flameDrain && !t.buff) t.flameDrain = undefined;
     // 固有スキルの状態：分身は自分の手番で消える。月は満ちる（大技の後は新月へ）
     t.decoy = false;
     const mc = this.defOf(t).moonCycle;
@@ -4671,6 +4806,16 @@ export class Battle {
       this.zones = this.zones.filter((q) => q.turnsLeft > 0);
       if (!this.realtime) this.driftMiasma(MIASMA.driftPerTurn);
       for (const z of this.zones) {
+        // 大磁石（マグナ。DECISIONS 480）：そばで手番を始めた敵をもう一度引き寄せる（印の敵は2倍の距離から）
+        if (z.kind === 'magnet') {
+          const dx = z.x - t.x;
+          if (t.team !== z.team && this.canShove(t) && Math.abs(dx) >= 8 && Math.hypot(dx, t.y - 8 - z.y) <= z.radius * (t.magnet ? MAGNET.pullMult : 1)) {
+            this.shove(t, dx > 0 ? 1 : -1, 100, Math.min(z.amount, Math.max(30, Math.abs(dx) * 1.1)));
+            const src = this.tanks[z.ownerId];
+            if (src) this.magnetize(t, src, 1);
+          }
+          continue;
+        }
         if (Math.hypot(t.x - z.x, t.y - 8 - z.y) > z.radius) continue;
         if (z.kind === 'miasma') {
           // 瘴気の雲（DECISIONS 372）：雲の中で手番を始めた敵は毒（ミアズマの毒＝腐食で仲間からのダメージ +15%）

@@ -143,6 +143,18 @@ export interface TankState extends TankBody {
   /** レア敵（DECISIONS 478）：逃げるまでの味方の手番の残り。逃げたら fled */
   rareLeft?: number;
   fled?: boolean;
+  /** 命の灯火（イグニス。DECISIONS 480）：2回の組の2回目を待っている */
+  twinSecond?: boolean;
+  /** 隊長の旗（DECISIONS 480）：もらった「もう1回」の手番の最中。終わったら本来の順番（この時刻）に戻す */
+  flagRestore?: number;
+  /** 軍旗の号令（DECISIONS 480）：この手番の終わりの「もう1回」を広げる（人数・攻撃の倍率） */
+  bannerCall?: { count: number; attack: number };
+  /** 燃え上がる命（DECISIONS 480）：残りの攻撃の回数のあいだ、与えたダメージのこの割合を回復 */
+  flameDrain?: number;
+  /** 磁力の印（マグナ。DECISIONS 480）：自分の手番 N 回のあいだ */
+  magnet?: number;
+  /** 大輪の真（DECISIONS 480）：この手番の終わりに、次の手番をこれだけ早める */
+  selfHaste?: number;
   /** 決闘（ロッテ。DECISIONS 396）：相手・本人か（lead）・残りの手番・倍率 */
   duel?: { withId: number; lead: boolean; turns: number; mult: number; others: number };
   id: number;
@@ -376,10 +388,10 @@ export type BattleEvent =
   | { type: 'bounce'; tick: number; projId: number; x: number; y: number; weaponId: WeaponId }
   | { type: 'chain'; tick: number; sourceId: number; targetId: number; x: number; y: number; tx: number; ty: number }
   | { type: 'hook'; tick: number; unitId: number; x: number; y: number; ax: number; ay: number; hit: boolean }
-  | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare' | 'mark' | 'haste' | 'dice' | 'charge' | 'thrown' | 'selfDestruct' | 'burn' | 'root' | 'vuln' | 'sleep' | 'wake' | 'ward' | 'decoy' | 'regen' | 'cleanse' | 'shield' | 'counter' | 'swap' | 'blink' | 'drain' | 'chill' | 'encore' | 'guardEnd' | 'cdCut' | 'streak' | 'split' | 'shieldBlock' | 'freeze' | 'nightmare' | 'statue' | 'crucify' | 'bloomUp' | 'purge' | 'purgeHit' | 'catDrop' | 'wrath' | 'prey' | 'soulMark' | 'shadowRise' | 'wrathBurst' | 'rescue' | 'endure' | 'flight' | 'ammoMod' | 'ammoUsed' | 'duel' | 'duelEnd' | 'react' | 'flee'; value: number; x: number; y: number }
+  | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare' | 'mark' | 'haste' | 'dice' | 'charge' | 'thrown' | 'selfDestruct' | 'burn' | 'root' | 'vuln' | 'sleep' | 'wake' | 'ward' | 'decoy' | 'regen' | 'cleanse' | 'shield' | 'counter' | 'swap' | 'blink' | 'drain' | 'chill' | 'encore' | 'guardEnd' | 'cdCut' | 'streak' | 'split' | 'shieldBlock' | 'freeze' | 'nightmare' | 'statue' | 'crucify' | 'bloomUp' | 'purge' | 'purgeHit' | 'catDrop' | 'wrath' | 'prey' | 'soulMark' | 'shadowRise' | 'wrathBurst' | 'rescue' | 'endure' | 'flight' | 'ammoMod' | 'ammoUsed' | 'duel' | 'duelEnd' | 'react' | 'flee' | 'twin' | 'flag' | 'lifeFlame' | 'crowd' | 'magnet' | 'banner'; value: number; x: number; y: number }
   /** 残る場（火の海・桜の結界・吹雪）：置いた／消えた */
   | { type: 'gate'; tick: number; id: number; ownerId: number; state: 'opened' | 'linked' | 'gone' | 'pass'; ax: number; ay: number; bx?: number; by?: number; turns: number; unitId?: number }
-  | { type: 'zone'; tick: number; id: number; ownerId: number; kind: 'fire' | 'heal' | 'frost' | 'ice' | 'miasma'; x: number; y: number; radius: number; turns: number; state: 'placed' | 'gone' | 'move' }
+  | { type: 'zone'; tick: number; id: number; ownerId: number; kind: 'fire' | 'heal' | 'frost' | 'ice' | 'miasma' | 'magnet'; x: number; y: number; radius: number; turns: number; state: 'placed' | 'gone' | 'move' }
   /** 押すだけの固有スキルの場（月夜・雷雲・聖域）。pulse＝手番の始めに効いた（points＝雷が落ちた所） */
   | { type: 'field'; tick: number; id: number; ownerId: number; kind: 'night' | 'storm' | 'sanctuary'; x: number; y: number; radius: number; turns: number; state: 'placed' | 'pulse' | 'gone'; points?: { x: number; y: number }[] }
   /** 連鎖：弾が味方（unitId）を通り抜け、その味方の効果が乗った（count＝この弾の何人目か） */

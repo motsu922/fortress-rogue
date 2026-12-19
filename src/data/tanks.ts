@@ -67,7 +67,12 @@ export type LimitedId =
   | 'zakar'
   | 'drax_hunter'
   | 'baldo'
-  | 'olga';
+  | 'olga'
+  // 組み合わせで活きる新しい4人（DECISIONS 480）
+  | 'life_mage'
+  | 'magnet_tinker'
+  | 'firework_maker'
+  | 'flag_captain';
 /** 敵専用のモンスター（ガチャ・編成には出ない） */
 export type MonsterId = 'skeleton_warrior' | 'harpy' | 'dark_elf_sniper' | 'troll' | 'goblin_shield' | 'wisp' | 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'necromancer' | 'dragon' | 'cyclops' | 'golem' | 'hydra' | 'wolf' | 'slime' | 'king_slime' | 'mimic'
   // 第四部「竜血の誓い」の新しい敵（DECISIONS 460）：強さ・わざは元の魔物と同じで、名前と見た目だけ違う
@@ -293,6 +298,12 @@ export interface TankDef {
   hunter?: { big: number; bound: number };
   /** 十年の門番（バルド。DECISIONS 479）：HPが半分以下のとき、受けるダメージ ×この値 */
   lowHpGuard?: number;
+  /** 命の灯火（イグニス。DECISIONS 480）：手番が来ると2回続けて動く（移動＋わざ ×2）。2回の組のはじめに最大HPの self を失う（HPは1より下にならない） */
+  twinTurn?: { self: number };
+  /** 大輪の花火（ヒバナ。DECISIONS 480）：1つの爆発で巻き込んだ敵の数で威力が上がる（[2体, 3体, 4体以上] の倍率） */
+  crowdBlast?: [number, number, number];
+  /** 隊長の旗（レオン。DECISIONS 480）：自分の手番の終わりに、すぐ隣（radius px）の仲間1人がすぐにもう1回手番を得る（その仲間の本来の順番はずれない） */
+  flagBearer?: { radius: number };
   /** 自分の手番開始時にHPを最大HPの割合で回復 */
   regen?: number;
   /** 不死：1回だけ、倒れても最大HPのこの割合で起き上がる（骸骨戦士。DECISIONS 163） */
@@ -1179,6 +1190,31 @@ const LIMITED: TankDef[] = [
     description: '千の糸を操る人形劇団の座長。幕が上がるときにはもう、からくり騎士が舞台に立っている。糸で絡め取った敵へ、騎士がすかさず斬りかかる。号令ひとつで、味方の使い魔すべてが勢いづく。',
     maxHp: 1150, firepower: 1.08, weapons: ['puppet_knight', 'puppet_thread', 'grand_finale'], signature: 'grand_finale', openingFamiliar: 'puppet_knight',
     trait: { name: '千の糸', text: '操り糸で当てた敵へ、からくり騎士が追撃する・戦いの始めから、からくり騎士が1体前に立つ・千の糸の号令で、誰が置いたものでも味方全員の使い魔の攻撃が上がる・自分の手番2回' } }),
+  // ── 組み合わせで活きる新しい4人（DECISIONS 480。数値は仮・絵は仮：職業の基本の絵） ──
+  limited('vulcan', { id: 'life_mage', rarity: 'SSR', name: 'イグニス', epithet: '命燃やしの魔導士', nameEn: 'IGNIS', role: '2回行動・火力',
+    description: '自分の命を炎に変えて戦う魔導士。手番が来ると2回続けて動けるが、そのたびに命の炎が身を焦がす。旗持ちの隊長と組めば、焦がさずにもう1回。',
+    maxHp: 1050, firepower: 0.8, weapons: ['flame_bolt', 'life_flame'], signature: 'life_flame', twinTurn: { self: 0.07 },
+    barrelStyle: 'firebow', projectile: 'orb',
+    palette: { dark: '#3a0a06', mid: '#7a1a10', light: '#c03a1a', hi: '#ffb070', accent: '#ff5a2a', neon: 0xff5a2a },
+    trait: { name: '命の灯火', text: '手番が来ると2回続けて動ける（移動＋わざ ×2）・そのたびに最大HPの7%を失う（HPは1より下にならない）・隊長の旗でもらう「もう1回」はHPを失わない' } }),
+  limited('vulcan_titan', { id: 'magnet_tinker', rarity: 'SR', name: 'マグナ', epithet: '磁石使い', nameEn: 'MAGNA', role: '引き寄せ・まとめ',
+    description: '大きな磁石を担いだからくり技師の少女。置いた磁石は、次の手番まで敵を引き寄せ続ける。集めた敵を花火で吹き飛ばすのが夢。',
+    maxHp: 1250, firepower: 1.05, weapons: ['magnet_shot', 'big_magnet'], signature: 'big_magnet',
+    barrelStyle: 'flask', projectile: 'potion',
+    palette: { dark: '#1a1030', mid: '#3a2a6a', light: '#d04060', hi: '#ffd0e0', accent: '#5080ff', neon: 0xff5070 },
+    trait: { name: 'くっつき', text: '大磁石は自分の次の手番まで残り、そばで手番を始めた敵をもう一度引き寄せる・磁力の印の敵は引き寄せが2倍の距離から届き、2体以上を巻き込む爆発で受けるダメージが1.2倍' } }),
+  limited('vulcan', { id: 'firework_maker', rarity: 'SSR', name: 'ヒバナ', epithet: '花火職人', nameEn: 'HIBANA', role: '範囲・爆発',
+    description: '祭りの夜空を彩る花火職人の娘。巻き込む敵が多いほど、花火は大きく咲く。磁石使いと組めば、戦場に大輪が咲く。',
+    maxHp: 1000, firepower: 1.15, weapons: ['firework', 'starmine'], signature: 'starmine', crowdBlast: [1.25, 1.5, 1.75],
+    barrelStyle: 'bomb', projectile: 'bomb',
+    palette: { dark: '#2a0a20', mid: '#6a1a4a', light: '#ff7040', hi: '#fff0a0', accent: '#ff60c0', neon: 0xffb040 },
+    trait: { name: '大輪の花火', text: '1つの爆発で巻き込んだ敵の数で威力が上がる：2体 ×1.25・3体 ×1.5・4体以上 ×1.75' } }),
+  limited('guardian', { id: 'flag_captain', rarity: 'SR', name: 'レオン', epithet: '旗持ちの隊長', nameEn: 'LEON', role: '手番・支援',
+    description: '大きな軍旗を掲げる若き隊長。隣に立つ仲間を奮い立たせ、すぐにもう一度動かせる。命燃やしの魔導士とは古い戦友。',
+    maxHp: 1700, firepower: 0.8, weapons: ['flag_throw', 'banner_call'], signature: 'banner_call', flagBearer: { radius: 90 },
+    barrelStyle: 'lance', projectile: 'arrow',
+    palette: { dark: '#14203a', mid: '#2a4a7a', light: '#e0c050', hi: '#fff4c0', accent: '#ffd040', neon: 0xffd040 },
+    trait: { name: '隊長の旗', text: '自分の手番の終わりに、すぐ隣の仲間1人がすぐにもう1回動ける（その仲間の本来の順番はずれない）' } }),
   // ── ガチャのハズレ枠（R）：弱いが使い方で化ける。限定ではない（R の枠に混ざる） ──
   filler('guardian', { id: 'rookie_guard', rarity: 'R', name: 'トト', epithet: '見習い兵', nameEn: 'TOTO', role: '捨て身',
     description: '村の自警団の新入り。勇気だけは人一倍。打たれ弱いが、倒れるとその場で大爆発する。',

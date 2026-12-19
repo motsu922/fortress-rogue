@@ -51,7 +51,8 @@ export function moveLeftPx(t: Unit, def: Def): number {
 
 /** わざを使うと手番の行動を使い切るか（DECISIONS 427。構え・隠れ身・影分身は使い切らない） */
 export function endsAction(w: WeaponDef): boolean {
-  return !w.guard;
+  // わざの1回に数えないわざ（燃え上がる命・軍旗の号令。DECISIONS 480）
+  return !w.guard && !w.freeAction;
 }
 
 /** わざ1回に使うスタミナ。cdTurns はそのわざのクールダウン（0＝通常攻撃） */

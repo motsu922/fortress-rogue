@@ -33,7 +33,7 @@ export function hasFieldArt(scene: Phaser.Scene, id: FieldArtId): boolean {
 }
 
 /** 残る場の種類 */
-export type ZoneKind = 'fire' | 'heal' | 'frost' | 'ice' | 'miasma';
+export type ZoneKind = 'fire' | 'heal' | 'frost' | 'ice' | 'miasma' | 'magnet';
 /** 場の絵の動かし方 */
 export type ZoneMotion = 'swirl' | 'flicker' | 'pulse' | 'shimmer' | 'drift';
 
@@ -59,11 +59,14 @@ export function zoneArtLook(scene: Phaser.Scene, kind: ZoneKind): ZoneArtLook | 
       return hasFieldArt(scene, 'zone_ice') ? { key: fieldArtKey('zone_ice'), originY: 0.57, motion: 'shimmer', widthMul: 2.1 } : null;
     case 'miasma':
       return hasFieldArt(scene, 'zone_miasma') ? { key: fieldArtKey('zone_miasma'), originY: 0.9, motion: 'drift', widthMul: 2.5 } : null;
+    case 'magnet':
+      // 大磁石（DECISIONS 480）：絵はまだ無い（輪と粒で見せる）
+      return null;
   }
 }
 
 /** 場の中で舞う粒の見た目（種類ごと） */
-export const ZONE_PARTICLE: Record<ZoneKind, ParticleLook> = { fire: 'ember', heal: 'petal', frost: 'snow', ice: 'iceShard', miasma: 'bubble' };
+export const ZONE_PARTICLE: Record<ZoneKind, ParticleLook> = { fire: 'ember', heal: 'petal', frost: 'snow', ice: 'iceShard', miasma: 'bubble', magnet: 'star' };
 
 /** 描いた粒が使えるとき：粒の絵の名前とコマ。コードの点（fx_shell・6px）と同じくらいに見える大きさの倍率も返す */
 export function particleArt(scene: Phaser.Scene, look: ParticleLook): { atlas: string; frame: number; scale: number } | null {
