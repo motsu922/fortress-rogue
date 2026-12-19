@@ -39,7 +39,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     /// 音の受け渡しを小さく・48kHz にする（DECISIONS 456）。
     /// 録画の音が 1/50 秒ごとに 128 コマだけ鳴って残りが無音（「ブー」）だったため。
-    /// 画面収録の間は、録画が受け取る 1024 コマ（48kHz で約 21 ミリ秒）より大きくする（DECISIONS 510）。
+    /// 受け渡しは録画が受け取る 1024 コマ（48kHz で約 21 ミリ秒）より大きくする（DECISIONS 510・513）。
     /// 音の種類（マナーモードで鳴らない等）は変えない。
     private var lastAudioConfig = Date.distantPast
     func configureAudioSession(force: Bool = false) {
@@ -49,7 +49,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         lastAudioConfig = now
         let session = AVAudioSession.sharedInstance()
         try? session.setPreferredSampleRate(48000)
-        try? session.setPreferredIOBufferDuration(isScreenCaptured() ? 0.025 : 0.005)
+        // いつも 25 ミリ秒（48kHz で 1024 コマより大きい）。録画を始める前に作った音の箱も、録画が受け取る
+        // 1024 コマぶんを先に作れるようにする。録画の中で大きくするだけ（510）では直らなかった（DECISIONS 513）
+        try? session.setPreferredIOBufferDuration(0.025)
     }
 
     /// 画面収録・ミラーリング中か
