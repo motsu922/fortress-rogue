@@ -1704,6 +1704,7 @@ export class BattleScene extends Phaser.Scene {
       v.stamina = this.battle.realtime || !t.alive ? -1 : this.battle.staminaLeft(t) / STAMINA.max;
       const isActive = (this.battle.phase === 'aiming' || (this.battle.phase === 'live' && !AUTO_PLAYER)) && active?.id === t.id;
       v.sync(realDt, isActive, isActive && t.team === PLAYER_TEAM && t.controller === 'human' && !AUTO_PLAYER);
+      if (t.alive && t.flameAura && t.buff) this.effects.flameAura(t.x, t.y, this.battle.defOf(t).hitbox.h * 1.3); // 燃え上がる命（DECISIONS 480）
       if (t.alive && this.battle.defOf(t).flying) this.effects.thruster(t.x - t.facing * 12, t.y - 4);
       else if (v.moving && t.grounded) this.effects.dust(t.x, t.y, t.facing);
       if (!t.alive && !t.fellOut && !t.mob && !t.dormant) this.effects.wreckSmoke(t.x, t.y);

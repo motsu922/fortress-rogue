@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { blend } from './blend';
 import { barrelGeometry } from '../core/battle';
 import type { TankState } from '../core/types';
 import { TANKS } from '../data/tanks';
@@ -47,6 +48,8 @@ export class TankView {
   private shine: Phaser.GameObjects.Image | null = null;
   private shineColor: number | 'rainbow' = 0xffffff;
   private stText: Phaser.GameObjects.Text;
+  /** 燃え上がる命の炎のオーラ（体の形に光る輪郭。DECISIONS 480）。使う時に作る */
+  private aura: Phaser.GameObjects.Image | null = null;
 
   constructor(scene: Phaser.Scene, state: TankState, colorIndex: number) {
     this.state = state;
@@ -266,6 +269,27 @@ export class TankView {
     } else {
       this.body.setTint(this.sheet?.def.tint ?? 0xffffff).setTintMode(Phaser.TintModes.MULTIPLY);
     }
+    // 燃え上がる命：体の形のまま、ひと回り大きく赤橙に光る影を後ろに重ね、揺らめかせる。体も少し赤みを帯びる
+    const burning = !!s.flameAura && !!s.buff && s.alive;
+    if (burning) {
+      if (!this.aura) this.aura = this.body.scene.add.image(0, 0, this.body.texture.key).setDepth(19.5).setBlendMode(blend.glow);
+      const flick = 1.13 + Math.sin(this.time * 17) * 0.025 + Math.sin(this.time * 7.3) * 0.02;
+      this.aura
+        .setTexture(this.body.texture.key, this.body.frame.name)
+        .setOrigin(this.body.originX, this.body.originY)
+        .setPosition(this.body.x, this.body.y + 1)
+        .setRotation(rot)
+        .setScale(sx * flick, sy * (flick + 0.04))
+        .setFlipX(this.body.flipX)
+        .setTint(0xff5a18)
+        .setTintMode(Phaser.TintModes.FILL)
+        .setAlpha(0.55 + Math.sin(this.time * 11) * 0.15)
+        .setVisible(this.body.visible);
+      if (this.flash <= 0) this.body.setTint(0xffd8c0).setTintMode(Phaser.TintModes.MULTIPLY);
+    } else if (this.aura) {
+      this.aura.destroy();
+      this.aura = null;
+    }
     if (s.alive && this.barrel.visible !== false) {
       const g = barrelGeometry(s, def);
       const a = (s.angle * Math.PI) / 180;
@@ -416,5 +440,6 @@ export class TankView {
     this.label.destroy();
     this.autoTag.destroy();
     this.stText.destroy();
+    this.aura?.destroy();
   }
 }

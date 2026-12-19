@@ -151,6 +151,8 @@ export interface TankState extends TankBody {
   bannerCall?: { count: number; attack: number };
   /** 燃え上がる命（DECISIONS 480）：残りの攻撃の回数のあいだ、与えたダメージのこの割合を回復 */
   flameDrain?: number;
+  /** 燃え上がる命の最中（見た目の炎のオーラ用。強化が切れたら消える。DECISIONS 480） */
+  flameAura?: boolean;
   /** 磁力の印（マグナ。DECISIONS 480）：自分の手番 N 回のあいだ */
   magnet?: number;
   /** 大輪の真（DECISIONS 480）：この手番の終わりに、次の手番をこれだけ早める */

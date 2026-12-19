@@ -105,6 +105,7 @@ describe('イグニス：命の灯火', () => {
     expect(me.buff).toMatchObject({ attack: 1.6, actions: 2 });
     expect(b.activeId).toBe(0);
     expect(b.canAfford(me, 'flame_bolt')).toBe(true);
+    expect(me.flameAura).toBe(true); // 炎のオーラ（見た目）が付く
   });
 });
 

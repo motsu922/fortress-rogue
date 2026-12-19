@@ -3235,6 +3235,7 @@ export class Battle {
       const atk = lvBonus(lf.attack, this.skillLevel(t, w.id), this.starSkillMult(t));
       t.buff = { attack: Math.max(t.buff?.attack ?? 1, atk), actions: Math.max(2, t.buff?.actions ?? 0) };
       if (lf.drain) t.flameDrain = lf.drain;
+      t.flameAura = true;
       this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'lifeFlame', value: Math.round(atk * 100), x: t.x, y: t.y });
       this.emit({ type: 'buff', tick: this.tick, unitId: t.id, sourceId: t.id, attack: t.buff.attack, actions: t.buff.actions });
       return true;
@@ -4648,6 +4649,7 @@ export class Battle {
     if (tw && t.twinSecond) this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'twin', value: 2, x: t.x, y: t.y });
     // 燃え上がる命の吸命は、攻撃の強化が切れたら消える
     if (t.flameDrain && !t.buff) t.flameDrain = undefined;
+    if (t.flameAura && !t.buff) t.flameAura = undefined;
     // 固有スキルの状態：分身は自分の手番で消える。月は満ちる（大技の後は新月へ）
     t.decoy = false;
     const mc = this.defOf(t).moonCycle;

@@ -443,6 +443,25 @@ export class Effects {
     }
   }
 
+  /**
+   * 燃え上がる命の炎のオーラ（イグニス。DECISIONS 480）：足元から頭の上へ、揺らめく炎が立ちのぼる。毎コマ呼ぶ。
+   * x, y は足元、h は体の高さ。奥（体の後ろ）の大きな炎と、手前の小さな火の粉に分ける
+   */
+  flameAura(x: number, y: number, h: number) {
+    const n = this.intensity >= 1 ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      const sx = x + rand(-h * 0.32, h * 0.32);
+      const sy = y - rand(0, h * 0.75);
+      this.emit({ tex: 'fx_glow', x: sx, y: sy, vx: rand(-8, 8) + (x - sx) * 0.6, vy: rand(-95, -55), life: rand(0.35, 0.6), drag: 0.6, scale: [rand(0.3, 0.42), 0.04], alpha: [0.85, 0], color: [0xffd060, 0xff2a10], additive: true, depth: 19 });
+    }
+    if (Math.random() < 0.35 * this.intensity) {
+      this.emit({ tex: 'fx_spark', x: x + rand(-h * 0.3, h * 0.3), y: y - rand(h * 0.2, h * 0.9), vx: rand(-15, 15), vy: rand(-120, -70), life: rand(0.4, 0.7), drag: 0.8, scale: [0.35, 0.1], alpha: [1, 0], color: [0xfff0a0, 0xff6020], additive: true, stretch: true, depth: 61 });
+    }
+    if (Math.random() < 0.12) {
+      this.emit({ tex: 'fx_glow', x, y: y - h * 0.5, life: 0.3, scale: [h / 40, h / 34], alpha: [0.28, 0], color: 0xff5020, additive: true, depth: 19 });
+    }
+  }
+
   thruster(x: number, y: number) {
     if (Math.random() > 0.5) return;
     this.emit({ tex: 'fx_glow', x: x + rand(-2, 2), y: y + rand(-1, 1), vx: rand(-10, 10), vy: rand(20, 50), life: 0.25, scale: [0.22, 0.05], alpha: [0.9, 0], color: [0x9af0ff, 0x4080ff], additive: true, depth: 18 });
