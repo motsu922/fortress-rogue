@@ -33,6 +33,11 @@ export interface ShopState {
   tx?: string[];
   /** スターターパックを買った（DECISIONS 421。日が変わっても消えない） */
   starter?: boolean;
+  /** 生まれた年と月 'YYYY-MM'（年齢ごとの月の課金上限。最初の購入のときに一度だけ聞く。DECISIONS 478） */
+  birth?: string;
+  /** 使った金額を数えている月 'YYYY-MM' と、その月に使った金額（円） */
+  spendMonth?: string;
+  spent?: number;
 }
 
 export function todayKey(d: Date = new Date()): string {
@@ -40,7 +45,21 @@ export function todayKey(d: Date = new Date()): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-const fresh = (day: string, keep?: ShopState): ShopState => ({ day, adGems: 0, adDouble: 0, grade: 0, bought: [], packs: {}, firstBuy: keep?.firstBuy ?? [], paid: keep?.paid ?? 0, tx: keep?.tx ?? [], ...(keep?.starter ? { starter: true } : {}) });
+const fresh = (day: string, keep?: ShopState): ShopState => ({
+  day,
+  adGems: 0,
+  adDouble: 0,
+  grade: 0,
+  bought: [],
+  packs: {},
+  firstBuy: keep?.firstBuy ?? [],
+  paid: keep?.paid ?? 0,
+  tx: keep?.tx ?? [],
+  ...(keep?.starter ? { starter: true } : {}),
+  // 年齢と今月の課金の記録は日が変わっても残す（月が変わったら recordSpend が数え直す。DECISIONS 478）
+  ...(keep?.birth ? { birth: keep.birth } : {}),
+  ...(keep?.spendMonth ? { spendMonth: keep.spendMonth, spent: keep.spent ?? 0 } : {}),
+});
 
 export function sanitizeShop(raw: unknown): ShopState | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
@@ -60,6 +79,8 @@ export function sanitizeShop(raw: unknown): ShopState | undefined {
     paid: int(r.paid, 0, 1e9),
     tx: Array.isArray(r.tx) ? r.tx.filter((s): s is string => typeof s === 'string' && s.length > 0 && s.length < 200).slice(0, 100) : [],
     ...(r.starter === true ? { starter: true } : {}),
+    ...(typeof r.birth === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(r.birth) ? { birth: r.birth } : {}),
+    ...(typeof r.spendMonth === 'string' && /^\d{4}-\d{2}$/.test(r.spendMonth) ? { spendMonth: r.spendMonth, spent: int(r.spent, 0, 1e9) } : {}),
   };
 }
 
@@ -192,6 +213,7 @@ export function grantGemProduct(save: SaveData, day: string, productId: string, 
     s.tx.unshift(txId);
     s.tx.length = Math.min(s.tx.length, 100);
   }
+  recordSpend(s, day, productId);
   // スターターパック：ダイヤ・SSR確定召喚券・素材と金貨（支払い済みなら、買ったことがあっても受け取る。DECISIONS 421）
   if (!p) {
     s.starter = true;
@@ -207,6 +229,18 @@ export function grantGemProduct(save: SaveData, day: string, productId: string, 
   save.gems += n;
   s.paid = (s.paid ?? 0) + p.gems;
   return n;
+}
+
+/** 買った金額を今月の分に足す（年齢ごとの月の課金上限。判定は meta/spendLimit.ts。DECISIONS 478） */
+function recordSpend(s: ShopState, day: string, productId: string): void {
+  const yen = productId === STARTER_PACK.id ? STARTER_PACK.yen : GEM_PRODUCTS.find((q) => q.id === productId)?.yen;
+  if (!yen) return;
+  const m = day.slice(0, 7);
+  if (s.spendMonth !== m) {
+    s.spendMonth = m;
+    s.spent = 0;
+  }
+  s.spent = (s.spent ?? 0) + yen;
 }
 
 /** スターターパックをまだ買えるか（1つのセーブで1回だけ） */

@@ -19,6 +19,7 @@ import { noteDaily } from '../meta/daily';
 import { monetizeProvider } from '../platform/monetize';
 import { grantPurchase, onGemsGranted } from './purchases';
 import { openLegal } from './legal';
+import { drawSpendMeter, lockIcon, overLimit, spendGate } from './spendLimitUi';
 import { currencyIcon, walletBar } from './currency';
 import { gearIcon } from './gearIcon';
 import { materialIcon, orbIcon } from './materialIcon';
@@ -393,6 +394,7 @@ export class ShopScene extends Phaser.Scene {
     textJP(this, 90, 476, '英雄の書3・経験の書（中）6\n強化石20・金貨5000', 15, COLORS.text, { lineSpacing: 2 });
     const sb = new NeonButton(this, 245, 560, { w: 300, h: 54, label: can ? storePrices?.[sp.id] ?? `¥${sp.yen}` : '購入済み', size: 24, accent: COLORS.yellow, onPress: () => this.purchase(sp.id) }).setName('shop-buy-starter');
     sb.setEnabled(can);
+    if (can && overLimit(this.day, sp.yen)) lockIcon(this, 120, 556, 30);
     GEM_PRODUCTS.forEach((p, i) => {
       const x = 450 + (i % 2) * 400;
       const y = 150 + Math.floor(i / 2) * 236;
@@ -407,7 +409,11 @@ export class ShopScene extends Phaser.Scene {
       if (note) textJP(this, x + 130, y + 104, note, 16, first ? COLORS.yellow : COLORS.text);
       if (first) textJP(this, x + 364, y + 14, `${FIRST_BUY_MULT}倍`, 16, 0x2a1606).setOrigin(1, 0).setBackgroundColor('#ffd84d').setPadding(6, 2, 6, 2);
       new NeonButton(this, x + 190, y + 174, { w: 320, h: 54, label: storePrices?.[p.id] ?? `¥${p.yen.toLocaleString('ja-JP')}`, size: 24, accent: COLORS.yellow, onPress: () => this.purchase(p.id) }).setName(`shop-buy-${p.id}`);
+      // 今月のこりより高い品には鍵（押すと「今月はここまで」。DECISIONS 478）
+      if (overLimit(this.day, p.yen)) lockIcon(this, x + 60, y + 170, 30).setName(`shop-lock-${p.id}`);
     });
+    // 年齢ごとの月の課金上限：今月のこり（びんとメーター。上限のある年齢だけ）
+    drawSpendMeter(this, this.day, 450, 608, 380);
     if (!monetizeProvider()?.purchase) textJP(this, 1250, 636, 'テスト版：購入しても実際の支払いは発生しません', 15, COLORS.dim).setOrigin(1, 0.5);
     // 有償・無償の内訳と、法律で決まった表示（資金決済法・特定商取引法。DECISIONS 299）
     const paid = paidGems(save);
@@ -472,6 +478,22 @@ export class ShopScene extends Phaser.Scene {
     if (!p) return;
     this.busy = true;
     audio.select();
+    // 年齢ごとの月の課金上限：年齢（はじめてだけ）→ 今月のこり → 未成年ならおうちの人の確認（DECISIONS 478）
+    const hadAge = !!save.shop?.birth;
+    spendGate(this, this.day, p.yen, (ok) => {
+      if (!ok) {
+        this.busy = false;
+        // 年齢を決めてからやめたときは、今月のこりのメーターと鍵を出し直す
+        if (!hadAge && save.shop?.birth && this.sys.isActive()) this.refresh();
+        return;
+      }
+      this.buyNow(productId);
+    });
+  }
+
+  private buyNow(productId: string) {
+    const p = storeItem(productId);
+    if (!p) return;
     const prov = monetizeProvider();
     if (prov?.purchase) {
       // 受け取りは grantPurchase（保存してからストアの取引を終える）。演出は onGemsGranted で
