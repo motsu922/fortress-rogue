@@ -6,7 +6,7 @@
 import type { TankDef, TankId } from './tanks';
 import type { WarheadDef, WeaponDef, WeaponId } from './weapons';
 
-export type BossKitId = 'chief' | 'hydra' | 'dragon' | 'golem' | 'giant' | 'zakar' | 'zakar_first' | 'drax' | 'baldo' | 'hero_zakar' | 'hero_drax';
+export type BossKitId = 'chief' | 'hydra' | 'dragon' | 'golem' | 'giant' | 'zakar' | 'zakar_first' | 'drax' | 'baldo' | 'hero_zakar' | 'hero_drax' | 'hero_baldo' | 'hero_olga';
 
 export interface BossKit {
   /** 一覧・記録用の呼び名 */
@@ -122,6 +122,18 @@ export const BOSS_KITS: Record<BossKitId, BossKit> = {
     weapons: {
       meteor: (w) => HERO_ZAKAR_GATE(w),
       airstrike: (w) => desc(w.airstrike ? { ...w, airstrike: { ...w.airstrike, bomb: { ...w.airstrike.bomb, vuln: 0.25 } } } : w, '合図の着弾点に冥府の竜を呼び、上空から火の玉を一列に落とす。当たった敵は、次に受ける一撃が1.25倍になる。'),
+    },
+  },
+  hero_baldo: {
+    label: 'バルド（仲間）',
+    weapons: {
+      bulwark: (w) => desc(wh(w, { shield: { radius: 120, amount: 300 } }), '門の大盾を建て、盾の近くの仲間にダメージを肩代わりする守りを張る。', 2),
+    },
+  },
+  hero_olga: {
+    label: 'オルガ（仲間）',
+    weapons: {
+      rally: (w) => desc(wh(w, { buff: { radius: 90, attack: 1.35, actions: 1, haste: 40, cdCut: 1 } }), '着弾点から90以内の仲間に師の教え。次の1回の攻撃が1.35倍になり、手番が早まり、わざの待ちが自分の手番1回ぶん縮む。', 1),
     },
   },
   hero_drax: {

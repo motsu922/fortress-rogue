@@ -288,6 +288,8 @@ export interface TankDef {
   familiarBurst?: { radius: number; damage: number };
   /** 竜狩り（ドラクス。DECISIONS 479）：ボス・大きな魔物への一撃 ×big、移動封じの敵への一撃 ×bound（重なると掛け合わせ） */
   hunter?: { big: number; bound: number };
+  /** 十年の門番（バルド。DECISIONS 479）：HPが半分以下のとき、受けるダメージ ×この値 */
+  lowHpGuard?: number;
   /** 自分の手番開始時にHPを最大HPの割合で回復 */
   regen?: number;
   /** 不死：1回だけ、倒れても最大HPのこの割合で起き上がる（骸骨戦士。DECISIONS 163） */

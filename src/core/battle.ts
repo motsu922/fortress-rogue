@@ -3147,6 +3147,11 @@ export class Battle {
         }
         // 次の手番を早める（自分以外の、手番を待っている味方）
         if (wh.buff.haste && t.id !== owner.id) this.hasteAlly(t, owner, wh.buff.haste * k);
+        // 師の教え（オルガ。DECISIONS 479）：仲間のわざの待ちを縮める
+        if (wh.buff.cdCut && t.id !== owner.id && t.cooldowns) {
+          const cut = wh.buff.cdCut;
+          t.cooldowns = Object.fromEntries(Object.entries(t.cooldowns).map(([id, v]) => [id, Math.max(0, (v ?? 0) - cut)]));
+        }
       }
     }
     // 弾の改造（テオ。DECISIONS 396）：近くの仲間（本人以外）の次の一発に効果を乗せる
@@ -3731,6 +3736,9 @@ export class Battle {
     const src = target.poison ? this.tanks[target.poison.sourceId] : undefined;
     const corrode = src ? this.defOf(src).corrode ?? 0 : 0;
     if (corrode > 0 && src!.team === owner.team) m *= 1 + corrode;
+    // 十年の門番（バルド。DECISIONS 479）：HPが半分以下のとき受けるダメージ ×lowHpGuard
+    const lg = this.defOf(target).lowHpGuard;
+    if (lg && target.hp <= target.maxHp * 0.5) m *= lg;
     // 竜狩り（ドラクス。DECISIONS 479）：ボス・大きな魔物へ ×big、移動封じの敵へ ×bound
     const hunt = this.defOf(owner).hunter;
     if (hunt) {

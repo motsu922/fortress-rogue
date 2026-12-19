@@ -68,7 +68,8 @@ export interface WarheadDef {
   heal?: { radius: number; amount: number };
   /** 鼓舞：着弾点から radius 内の味方の攻撃力を actions 回の攻撃の間 attack 倍 */
   /** 強化：半径内の味方の攻撃を attack 倍（actions 回）。haste があれば、まだ行動していない味方の次の手番がその分早まる（ターン制） */
-  buff?: { radius: number; attack: number; actions: number; haste?: number };
+  /** cdCut（オルガ。DECISIONS 479）：鼓舞した仲間（本人以外）のわざの待ちを、手番 cdCut 回ぶん縮める */
+  buff?: { radius: number; attack: number; actions: number; haste?: number; cdCut?: number };
   /** 防壁：着弾点に幅 w・高さ h の壁を建てる */
   wall?: { w: number; h: number };
   /** 毒：当たった敵は turns 回の手番の開始時に damage を受ける（毒ではHP1未満にならない） */
