@@ -162,9 +162,11 @@ describe('戦場の仕掛け', () => {
     expect(e.hp).toBeLessThan(eHp);
   });
 
-  it('置き方：1-1 は無し、部の初めは新しい仕掛け、対戦は左右対称、遠征・日替わりもある', () => {
+  it('置き方：樽だけ（DECISIONS 499）。1-1 は無し、対戦は左右対称、遠征・日替わりもある', () => {
     expect(storyProps('1-1', false)).toEqual([]);
-    expect(storyProps('4-1', false).some((p) => p.kind === 'mirror' || p.kind === 'spring')).toBe(true);
+    const all = [storyProps('4-1', false), storyProps('10-2', true), expeditionProps(7, 8), swarmEventProps(5), mirroredProps(9)].flat();
+    expect(all.length).toBeGreaterThan(0);
+    expect(all.every((p) => p.kind === 'barrel')).toBe(true);
     expect(storyProps('10-2', false).length).toBeGreaterThan(0);
     for (let s = 1; s < 30; s++) {
       const m = mirroredProps(s);

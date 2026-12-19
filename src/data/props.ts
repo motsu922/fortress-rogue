@@ -34,7 +34,11 @@ export const PROP_NAMES: Record<PropKind, string> = {
 };
 
 /** ストーリーの部（1〜4）ごとに出てくる仕掛け。前の部の仕掛けも続けて出る */
-const STORY_NEW: Record<number, PropKind[]> = { 1: ['barrel', 'ledge'], 2: ['mirror', 'spring'], 3: ['gust', 'drift'], 4: ['tower'] };
+/**
+ * ステージに置く仕掛け（DECISIONS 499）。有輝さん「ステージのギミックは爆発樽以外廃止で」。
+ * 岩棚・結晶の壁・突風・泉・浮島・落雷の塔は、仕組みは残すがどのステージにも置かない
+ */
+export const ACTIVE_PROPS: readonly PropKind[] = ['barrel'];
 
 function hash(s: string): number {
   let h = 2166136261;
@@ -76,45 +80,25 @@ function spots(n: number, r: () => number): number[] {
   return out;
 }
 
-/**
- * ストーリーのステージの仕掛け。1-1 は覚えることが多いので置かない。
- * 部の初めのステージには、その部で新しく出る仕掛けを必ず入れる。ボス戦は2つまで
- */
+/** ストーリーのステージの仕掛け：樽だけ（1-1 は置かない）。ボス戦は1か所、ほかは1〜2か所 */
 export function storyProps(storyId: string, boss: boolean): PropSetup[] {
   const [chs, nos] = storyId.split('-');
   const ch = Number(chs);
   const no = Number(nos);
   if (!ch || !no || (ch === 1 && no === 1)) return [];
-  const part = Math.min(4, Math.ceil(ch / 3));
-  const pool: PropKind[] = [];
-  for (let p = 1; p <= part; p++) pool.push(...STORY_NEW[p]);
   const r = seq(hash(`story:${storyId}`));
-  const fresh = STORY_NEW[part];
-  const n = boss ? 2 : Math.min(3, 1 + Math.floor(r() * 2) + (part >= 3 ? 1 : 0));
-  const kinds: PropKind[] = [];
-  // 部の最初の章では新しい仕掛けを先に（覚えてもらう）
-  if ((ch - 1) % 3 === 0) kinds.push(fresh[(no - 1) % fresh.length]);
-  while (kinds.length < n) {
-    const k = pool[Math.floor(r() * pool.length)];
-    if (!kinds.includes(k) || k === 'barrel') kinds.push(k);
-  }
+  const n = boss ? 1 : 1 + Math.floor(r() * 2);
   const out: PropSetup[] = [];
-  spots(kinds.length, r).forEach((at, i) => place(kinds[i], at, r, out));
+  spots(n, r).forEach((at) => place('barrel', at, r, out));
   return out;
 }
 
-/** 遠征：深いほど仕掛けが増える（1〜3）。どの仕掛けも出る */
+/** 遠征：樽を1〜2か所、深さ6から3か所まで */
 export function expeditionProps(seed: number, depth: number): PropSetup[] {
   const r = seq(hash(`exp:${seed}`));
-  const all: PropKind[] = ['barrel', 'ledge', 'mirror', 'gust', 'spring', 'drift', 'tower'];
   const n = Math.min(3, 1 + Math.floor(r() * 2) + (depth >= 6 ? 1 : 0));
-  const kinds: PropKind[] = [];
-  while (kinds.length < n) {
-    const k = all[Math.floor(r() * all.length)];
-    if (!kinds.includes(k)) kinds.push(k);
-  }
   const out: PropSetup[] = [];
-  spots(kinds.length, r).forEach((at, i) => place(kinds[i], at, r, out));
+  spots(n, r).forEach((at) => place('barrel', at, r, out));
   return out;
 }
 
@@ -125,26 +109,15 @@ export function swarmEventProps(seed: number): PropSetup[] {
   place('barrel', 0.6 + r() * 0.08, r, out);
   place('barrel', 0.74 + r() * 0.08, r, out);
   place('barrel', 0.4 - r() * 0.06, r, out);
-  out.push({ kind: 'spring', at: 0.3 + r() * 0.08 });
   return out;
 }
 
-/** 対戦・週替わりイベント：不公平にならないよう、左右対称に置く（向きで片方が得をする突風は置かない） */
+/** 対戦・週替わりイベント：不公平にならないよう、樽を左右対称に置く（2個ずつ、半分の確率でもう1組） */
 export function mirroredProps(seed: number): PropSetup[] {
   const r = seq(hash(`pvp:${seed}`));
-  const kinds: PropKind[] = ['barrel', 'ledge', 'mirror', 'spring'];
-  const a = kinds[Math.floor(r() * kinds.length)];
-  let b = kinds[Math.floor(r() * kinds.length)];
-  if (b === a) b = kinds[(kinds.indexOf(a) + 1) % kinds.length];
   const out: PropSetup[] = [];
-  const pa = 0.3 + r() * 0.08;
-  const pb = 0.38 + r() * 0.06;
-  for (const [k, p] of [[a, pa], [b, pb]] as [PropKind, number][]) {
-    if (k === 'barrel') {
-      out.push({ kind: k, at: p }, { kind: k, at: p + 0.022 }, { kind: k, at: 1 - p }, { kind: k, at: 1 - p - 0.022 });
-    } else out.push({ kind: k, at: p }, { kind: k, at: 1 - p });
-  }
-  // 真ん中に1つ（どちらにも同じ）：落雷の塔か動く浮島
-  if (r() < 0.5) out.push({ kind: r() < 0.5 ? 'tower' : 'drift', at: 0.5 });
+  const pairs = [0.3 + r() * 0.08];
+  if (r() < 0.5) pairs.push(0.42 + r() * 0.03);
+  for (const p of pairs) out.push({ kind: 'barrel', at: p }, { kind: 'barrel', at: p + 0.022 }, { kind: 'barrel', at: 1 - p }, { kind: 'barrel', at: 1 - p - 0.022 });
   return out;
 }
