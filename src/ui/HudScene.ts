@@ -70,6 +70,8 @@ let skillColBottom = SKILL_COL.y1;
 /** セミリアルタイムの丸い発射ボタン（右下）：なぞると角度、押すとパワーが動き出し、もう一度押して止めると放つ（DECISIONS 232） */
 const FIRE_BTN_X = 1192;
 const FIRE_BTN = { x: FIRE_BTN_X, y: 630, r: 78 };
+/** 発射ボタンをなぞって離した後、精密ボタンを出しておく時間（ミリ秒。DECISIONS 514） */
+const AIM_BTN_LINGER_MS = 2500;
 /** 発射ボタンから指をこれだけ動かしたら「角度を決めている」（それより短ければタップ） */
 const FIRE_DRAG_PX = 14;
 /** わざのボタン i 番目（n 個中）の中心と高さ */
@@ -582,6 +584,7 @@ export class HudScene extends Phaser.Scene {
         .on('pointerdown', () => this.enterFine());
       this.aimBtnZone.input!.enabled = false;
       this.fineOn = false;
+      this.aimBtnUntil = 0;
       this.fineBefore = null;
     }
     this.moveText = textJP(this, 0, 0, '', 12, COLORS.dim).setVisible(false);
@@ -1007,7 +1010,9 @@ export class HudScene extends Phaser.Scene {
       g.lineStyle(2.5, 0x8ff0ff, 0.6 + Math.sin(this.time.now / 160) * 0.3);
       g.strokeRoundedRect(t.x - w / 2, t.y - h / 2, w, h, h / 2);
     }
-    const show = this.canFine && !this.fineOn && !this.aimingNow;
+    // 狙っている時だけ出す（DECISIONS 514）：発射ボタンを押している間・パワーが動いている間と、なぞって離してから少しの間。歩いている間は出さない
+    const aimingFire = this.firePtr !== -1 || !!this.bs.powerCharge || this.time.now < this.aimBtnUntil;
+    const show = this.canFine && !this.fineOn && !this.aimingNow && aimingFire && this.pad.dir === 0;
     this.aimBtnZone.input!.enabled = show;
     if (!show) return;
     const { x, y, r } = this.aimBtnPos();
@@ -1035,8 +1040,11 @@ export class HudScene extends Phaser.Scene {
   private aimBtnPos() {
     return { x: CANCEL_ZONE.x + CANCEL_ZONE.w / 2, y: CANCEL_ZONE.y + CANCEL_ZONE.h / 2 - 4, r: 40 };
   }
+  /** なぞって離した後、精密ボタンを出しておく時刻（左の親指が届くまで。DECISIONS 514） */
+  private aimBtnUntil = 0;
   private fireUp(raw?: Phaser.Input.Pointer) {
     const s = this.fireStart;
+    if (s && !s.isTap) this.aimBtnUntil = this.time.now + AIM_BTN_LINGER_MS;
     this.firePtr = -1;
     this.fireStart = null;
     if (!s) return;
