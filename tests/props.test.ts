@@ -105,6 +105,27 @@ describe('戦場の仕掛け', () => {
     expect(p.vx).toBeLessThan(0);
   });
 
+  it('結晶の壁：上の角から斜めに入っても壁に閉じ込められず、離れていく（DECISIONS 492）', () => {
+    const b = battle([{ kind: 'mirror', at: 0.5 }], [80, 1120]);
+    const m = b.props[0];
+    const env = b.env();
+    // 左の面のすぐ外・上の端の近くから、ほぼ真横に壁へ（面の取り違えが起きやすい所）
+    const p: Projectile = { id: 1, ownerId: 0, weaponId: 'bullet', generation: 0, x: m.x - 2, y: m.y + 3, vx: 900, vy: 5, t: 1, prevVy: 5, warhead: WEAPONS.bullet.warhead, alive: true };
+    for (let i = 0; i < 30; i++) stepProjectile(p, WEAPONS.bullet, env, 1 / 60);
+    expect(p.x < m.x - 20 || p.y < m.y - 20).toBe(true);
+  });
+
+  it('壁の中で生まれた弾は跳ね返らずに抜け、飛びすぎた弾はどこでも消える（DECISIONS 492）', () => {
+    const b = battle([{ kind: 'mirror', at: 0.5 }], [80, 1120]);
+    const m = b.props[0];
+    const env = b.env();
+    const p: Projectile = { id: 1, ownerId: 0, weaponId: 'bullet', generation: 0, x: m.x + m.w / 2, y: m.y + m.h / 2, vx: 600, vy: 0, t: 1, prevVy: 0, warhead: WEAPONS.bullet.warhead, alive: true };
+    for (let i = 0; i < 10; i++) stepProjectile(p, WEAPONS.bullet, env, 1 / 60);
+    expect(p.x).toBeGreaterThan(m.x + m.w);
+    const q: Projectile = { ...p, x: m.x - 30, y: m.y + m.h / 2, vx: 600, t: 999 };
+    expect(stepProjectile(q, WEAPONS.bullet, env, 1 / 60)?.kind).toBe('out');
+  });
+
   it('突風の帯：帯の中を飛ぶ弾だけ横に流される', () => {
     const fly = (props: PropSetup[]) => {
       const b = battle(props, [80, 1120]);

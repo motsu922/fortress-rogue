@@ -9,6 +9,9 @@ import type { BattleCommand } from '../core/types';
 
 type Stage = 'wait' | 'move' | 'aim' | 'fire' | 'sword' | 'done';
 
+/** AI の1つの手番の長さの上限（秒、AI の時間）。考える・歩く・狙う・撃つを足しても普通は数秒（DECISIONS 492） */
+export const AI_TURN_LIMIT = 20;
+
 /**
  * AIの行動を、プレイヤーと同じコマンド経由で段階的に実行する（思考→移動→照準→発射）。
  * 照準は見た目のために少しずつ動かす。
@@ -21,7 +24,10 @@ export class AiController {
   private target: ShotCandidate | null = null;
   private moveTarget: number | null = null;
   private moveStuck = 0;
-  private lastX = 0;
+  /** 歩いている間の、目標までのいちばん近かった距離（近づけていないのを見分ける。DECISIONS 492） */
+  private moveBest = Infinity;
+  /** この手番で使った時間（秒）。長すぎたら手番を終える（固まり防止。DECISIONS 492） */
+  private turnClock = 0;
   lastThinkMs = 0;
   thinking = false;
   /** 考えている途中の計画（数フレームに分けて進める。DECISIONS 322） */
@@ -50,6 +56,17 @@ export class AiController {
     this.thinking = true;
     this.planGen = null;
     this.planFor = null;
+    this.turnClock = 0;
+  }
+
+  /** 考えた手が進められないとき：歩くのをやめて手番を終える（DECISIONS 492） */
+  private giveUp() {
+    this.stage = 'done';
+    this.thinking = false;
+    this.planGen = null;
+    this.planFor = null;
+    this.cmd({ type: 'move', dir: 0 });
+    this.cmd({ type: 'endTurn' });
   }
 
   /**
@@ -90,8 +107,8 @@ export class AiController {
     if (plan.moveTargetX !== null) {
       this.moveTarget = plan.moveTargetX;
       this.stage = 'move';
-      this.lastX = x;
       this.moveStuck = 0;
+      this.moveBest = Math.abs(plan.moveTargetX - x);
       this.cmd({ type: 'move', dir: plan.moveTargetX > x ? 1 : -1 });
     } else {
       this.target = plan.shot;
@@ -117,8 +134,8 @@ export class AiController {
     if (kind !== 'move') this.lastThinkMs = 0;
   }
 
-  private cmd(c: BattleCommand) {
-    this.battle.apply(c);
+  private cmd(c: BattleCommand): boolean {
+    return this.battle.apply(c);
   }
 
   /** 実時間 dt（秒）で進める */
@@ -131,6 +148,13 @@ export class AiController {
     }
     if (this.stage === 'done' || b.phase !== 'aiming' || b.activeId !== this.unitId) return;
     const me = b.tanks[this.unitId];
+    // 見張り（DECISIONS 492）：1つの手番が長すぎる（歩きが終わらない・照準が合わない等）なら手番を終える。画面が固まって見えるのを防ぐ
+    // 考えている途中（数フレームに分けて考える）は数えない：考える速さは端末と戦闘速度で変わり、考え終われば必ず先へ進むため
+    if (!this.planGen) this.turnClock += dt;
+    if (this.turnClock > AI_TURN_LIMIT) {
+      this.giveUp();
+      return;
+    }
     if (me.controller === 'dummy') {
       this.timer -= dt;
       if (this.timer <= 0) {
@@ -179,9 +203,11 @@ export class AiController {
       }
       case 'move': {
         const dx = (this.moveTarget ?? me.x) - me.x;
-        if (Math.abs(me.x - this.lastX) < 0.01) this.moveStuck += dt;
-        else this.moveStuck = 0;
-        this.lastX = me.x;
+        // 目標へ近づけていなければ「引っかかった」とみなす（動く島・突風で押されて x だけ動き続ける場合も。DECISIONS 492）
+        if (Math.abs(dx) < this.moveBest - 0.05) {
+          this.moveBest = Math.abs(dx);
+          this.moveStuck = 0;
+        } else this.moveStuck += dt;
         if (Math.abs(dx) < 1.2 || b.moveLeft(me) <= 0.01 || this.moveStuck > 0.3 || Math.sign(dx) !== b.moveInput) {
           this.cmd({ type: 'move', dir: 0 });
           if (!me.grounded) return;
@@ -208,9 +234,15 @@ export class AiController {
         const PV = 160;
         const stepA = Math.sign(da) * Math.min(Math.abs(da), AV * dt);
         const stepP = Math.sign(dp) * Math.min(Math.abs(dp), PV * dt);
+        const a0 = me.angle;
+        const p0 = me.power;
         if (Math.abs(da) > 0.05) this.cmd({ type: 'aim', angle: Math.abs(da) <= AV * dt ? t.angle : me.angle + stepA });
         if (Math.abs(dp) > 0.05) this.cmd({ type: 'power', power: Math.abs(dp) <= PV * dt ? t.power : me.power + stepP });
         if (Math.abs(t.angle - me.angle) < 0.06 && Math.abs(t.power - me.power) < 0.06) {
+          this.stage = 'fire';
+          this.timer = 0.25;
+        } else if ((Math.abs(da) <= 0.05 && Math.abs(dp) <= 0.05) || (dt > 0 && me.angle === a0 && me.power === p0)) {
+          // 丸めで最後の 0.06 に届かない時・角度や強さの端で止まってもう動かない時は、そのまま撃つ（DECISIONS 492：照準が合わず手番が終わらなかった）
           this.stage = 'fire';
           this.timer = 0.25;
         }
@@ -223,9 +255,11 @@ export class AiController {
         this.timer -= dt;
         if (this.timer <= 0) {
           this.stage = 'done';
-          this.cmd({ type: 'fire' });
+          const ok = this.cmd({ type: 'fire' });
           // 星門の2発目で撃てなかった：手番を終える命令で、いまの狙いのまま撃たせる（DECISIONS 383）
           if (this.battle.mustShoot && this.battle.phase === 'aiming') this.cmd({ type: 'endTurn' });
+          // 撃てなかった（スタミナ・クールダウン・宙にいる 等）：手番を終える。終えないと誰も動かず固まる（DECISIONS 492）
+          else if (!ok && this.battle.phase === 'aiming' && this.battle.activeId === this.unitId) this.giveUp();
         }
         return;
     }

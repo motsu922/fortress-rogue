@@ -431,6 +431,8 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
   const shotPad = (ownerView?.shotPad ?? 0) + (weapon.hitPad ?? 0) + (p.linkPad ?? 0);
   const armed = p.t >= SELF_HIT_ARM_TIME;
   p.t += dt;
+  // 飛びすぎた弾は消す。結晶の壁・体での跳ね返りは途中で return するので、ここ（動かす前）でも見る（DECISIONS 492：壁の中に閉じ込められた弾が消えず、手番が進まなかった）
+  if (p.t > PROJECTILE_MAX_TIME) return { kind: 'out', x: p.x, y: p.y };
   const terrain = env.terrain;
   const subLen = len / n;
   let freeX = x0;
@@ -514,13 +516,18 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
     }
     // 結晶の壁（DECISIONS 477）：当たった面で跳ね返る（体の箱と同じく、横から当たれば横へ、上下なら上下へ）
     if (env.mirrors && p.prey === undefined) {
-      const m = env.mirrors.find((r) => inRect(r, sx, sy));
+      // すでに壁の中にいる弾（壁の中で撃った・壁が重なった）は跳ね返さずに抜けさせる（毎回跳ね返ると同じ所に閉じ込められる。DECISIONS 492）
+      const m = env.mirrors.find((r) => inRect(r, sx, sy) && !inRect(r, freeX, freeY));
       if (m) {
         const cx = m.x + m.w / 2;
         const cy = m.y + m.h / 2;
-        const side = Math.abs(freeX - cx) / (m.w / 2 + 1) >= Math.abs(freeY - cy) / (m.h / 2 + 1);
-        if (side) p.vx = -p.vx * MIRROR_RESTITUTION;
-        else p.vy = -p.vy * MIRROR_RESTITUTION;
+        // どの面を越えて入ったかで決める。跳ね返ったあとの向きは必ず壁から離れる向きにする
+        // （面の取り違えで壁へ向かったまま戻され、毎回同じ所で止まって手番が進まなかった。DECISIONS 492）
+        const outX = freeX < m.x || freeX > m.x + m.w;
+        const outY = freeY < m.y || freeY > m.y + m.h;
+        const side = outX && outY ? Math.abs(freeX - cx) / (m.w / 2 + 1) >= Math.abs(freeY - cy) / (m.h / 2 + 1) : outX;
+        if (side) p.vx = Math.sign(freeX - cx || -p.vx || 1) * Math.abs(p.vx) * MIRROR_RESTITUTION;
+        else p.vy = Math.sign(freeY - cy || -p.vy || 1) * Math.abs(p.vy) * MIRROR_RESTITUTION;
         p.x = freeX;
         p.y = freeY;
         (p.reflectHits ??= []).push({ x: sx, y: sy, propId: m.id });

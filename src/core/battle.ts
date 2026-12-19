@@ -66,6 +66,8 @@ export const MIASMA = { turns: 2, driftPerTurn: 4, driftPerSec: 3 };
 export const BLOOM = { nightmareTicks: 3, crucifyVuln: 1 } as const;
 
 const MIN_SETTLE_TICKS = Math.round(0.45 / FIXED_DT);
+/** 落ち着くのを待つ上限。誰かが着地しないまま（引っかかって宙に浮いたまま等）でも、これを過ぎたら手番を進める（DECISIONS 492：固まり防止） */
+const MAX_SETTLE_TICKS = Math.round(8 / FIXED_DT);
 export const PLAYER_TEAM = 0;
 
 /** 砲身の支点と砲口のワールド座標（ロジック・描画で共通） */
@@ -2223,7 +2225,7 @@ export class Battle {
     }
     if (this.phase === 'settling') {
       this.settleTicks++;
-      const settled = this.tanks.every((t) => !t.alive || t.grounded);
+      const settled = this.tanks.every((t) => !t.alive || t.grounded) || this.settleTicks >= MAX_SETTLE_TICKS;
       if (settled && this.settleTicks >= MIN_SETTLE_TICKS) {
         // スタミナ制（DECISIONS 407）：攻撃のあともスタミナが残っていれば、同じ手番のうちに続けて動ける
         const c = this.active;

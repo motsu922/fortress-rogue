@@ -23,6 +23,7 @@ import { MailScene, NewsScene } from './ui/InboxScene';
 import { centerUi, LOGICAL_H, LOGICAL_W, services } from './ui/services';
 import { settings } from './ui/settings';
 import { installLifecycle } from './platform/lifecycle';
+import { installCrashGuard } from './ui/crashGuard';
 
 export async function startGame(): Promise<void> {
   // 通常ビルドはフォントを同梱。VITE_GOOGLE_FONTS=1 のビルドは Google Fonts を利用（ファイル数削減）
@@ -65,6 +66,8 @@ export async function startGame(): Promise<void> {
     scene: [BootScene, TitleScene, SelectScene, BattleScene, HudScene, ResultScene, SettingsScene, GachaScene, SummonScene, ExpeditionScene, StoryScene, ArenaScene, ShopScene, DailyScene, EventScene, EventHubScene, DailyEventScene, CollectionScene, NewsScene, MailScene],
   });
   (window as unknown as { __game: Phaser.Game }).__game = game;
+  // 1コマのエラーで画面が固まらないように（DECISIONS 492）
+  installCrashGuard(game);
   // 戦闘以外の画面（と戦闘の操作盤）は 1280×720 の枠を画面の真ん中へ
   const fit = (s: Phaser.Scene) => {
     if (s.scene.key !== 'Battle') centerUi(s);
