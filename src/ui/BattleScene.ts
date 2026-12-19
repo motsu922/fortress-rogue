@@ -65,6 +65,9 @@ import { ATB } from '../data/atb';
 import { PVP, pvpTune } from '../data/pvp';
 import { ATB_GROOVE, hasUi, uiKey } from './uiArt';
 import { ZONE_PARTICLE, fieldArtKey, hasFieldArt, particleArt, zoneArtLook } from './fieldArt';
+import { flyRaid, raidLook } from './airRaid';
+import { sheetFor as unitSheet } from '../rendering/spriteSheets';
+import { drawMeteor } from '../rendering/meteorArt';
 import type { ZoneKind } from './fieldArt';
 
 const DEBRIS: Record<number, number[]> = {
@@ -1826,7 +1829,7 @@ export class BattleScene extends Phaser.Scene {
       v.core.setPosition(p.x, p.y);
       if (w.id === 'meteor') {
         const grow = Math.min(1, 0.3 + p.t * 1.6);
-        v.core.setScale(2 * grow);
+        v.core.setScale(((2 * 32) / METEOR_TEX) * grow);
         v.core.rotation += 0.04 * (p.vx < 0 ? -1 : 1);
         v.glow.setScale(3.4 * grow).setPosition(p.x, p.y);
         if (this.hitStop <= 0) {
@@ -1902,57 +1905,13 @@ export class BattleScene extends Phaser.Scene {
 
   /** 隕石の岩（32×32 のドット絵を一度だけ作る。表示は2倍＝キャラの約2倍の大きさ） */
   private meteorTexture(): string {
-    const key = 'meteor_rock';
+    // 高い解像度でなめらかに描いた隕石（DECISIONS 482。以前は 32 ドットのドット絵を引き伸ばしていた）
+    const key = 'meteor_rock_hd';
     if (this.textures.exists(key)) return key;
-    const S = 32;
-    const c = this.textures.createCanvas(key, S, S)!;
-    const ctx = c.getContext();
-    const r = 13;
-    const cx = 16;
-    const cy = 16;
-    const inside = (x: number, y: number) => {
-      const ang = Math.atan2(y - cy, x - cx);
-      const rr = r + Math.sin(ang * 5 + 1) * 1.3 + Math.cos(ang * 3) * 0.9;
-      return Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= rr ? rr : 0;
-    };
-    // 岩肌：左上が明るく、右下が影。小さなくぼみを少し
-    for (let y = 0; y < S; y++) {
-      for (let x = 0; x < S; x++) {
-        const rr = inside(x, y);
-        if (!rr) continue;
-        const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
-        const lit = (cx - x + (cy - y)) / (r * 2);
-        const pit = ((x * 7 + y * 13) % 11 === 0 || (x * 5 + y * 3) % 17 === 0) && d < rr - 2;
-        let col = lit > 0.3 ? '#8a5a40' : lit > 0.05 ? '#64402c' : lit > -0.25 ? '#47281a' : '#2e170e';
-        if (pit) col = '#2a1208';
-        if (d > rr - 1.3) col = '#140805';
-        ctx.fillStyle = col;
-        ctx.fillRect(x, y, 1, 1);
-      }
-    }
-    // 溶岩のひび：中心付近から外へ、折れ曲がりながら伸びる筋（決まった形）
-    const cracks = [
-      [0.3, 11], [1.5, 9], [2.6, 12], [3.8, 8], [4.9, 10], [5.7, 7],
-    ];
-    for (const [ang0, len] of cracks) {
-      let x = cx + Math.cos(ang0) * 2;
-      let y = cy + Math.sin(ang0) * 2;
-      let ang = ang0;
-      for (let i = 0; i < len; i++) {
-        ang += Math.sin(i * 1.7 + ang0 * 3) * 0.5;
-        x += Math.cos(ang);
-        y += Math.sin(ang);
-        const ix = Math.round(x);
-        const iy = Math.round(y);
-        if (!inside(ix, iy) || Math.hypot(ix + 0.5 - cx, iy + 0.5 - cy) > r - 1.5) break;
-        ctx.fillStyle = i < len * 0.45 ? '#ffe680' : '#ff7a18';
-        ctx.fillRect(ix, iy, 1, 1);
-      }
-    }
-    // 中心の熱い核
-    ctx.fillStyle = '#fff4c0';
-    ctx.fillRect(cx - 1, cy - 1, 2, 2);
+    const c = this.textures.createCanvas(key, METEOR_TEX, METEOR_TEX)!;
+    drawMeteor(c.getContext(), METEOR_TEX);
     c.refresh();
+    c.setFilter(Phaser.Textures.FilterMode.LINEAR);
     return key;
   }
 
@@ -2299,16 +2258,11 @@ export class BattleScene extends Phaser.Scene {
     services.bg?.setView((cam.midPoint.x) / W, Math.min(1, Math.max(0, cam.midPoint.y / H)), cam.zoom);
   }
 
-  /** 空爆の爆撃機（演出のみ）：着弾点の上空を横切る */
+  /** 空爆の爆撃機（演出のみ）：着弾点の上空を横切る。わざの名前で流れ星・冥竜・飛竜を出し分ける（DECISIONS 482） */
   private flyBomber(x: number) {
     const y = Math.max(-150, this.cameras.main.worldView.y + 20);
-    // 空爆を呼んだユニットに合わせて、飛竜かグリフィンの群れが横切る
-    const key = 'jet';
-    const plane = this.add.image(x - 400, y, key).setDepth(80).setScale(1.5 * UNIT_SCALE);
-    // 召喚士の幻竜は紫に透ける
-    if (this.lastShooterDef === 'commander') plane.setTint(0xc080ff).setAlpha(0.85);
-    const glow = this.add.image(x - 400, y, FX_ATLAS, 'fx_glow').setDepth(79).setTint(0xff8040).setBlendMode(blend.glow).setScale(0.6);
-    this.tweens.add({ targets: [plane, glow], x: x + 400, duration: 1300, ease: 'Linear', onComplete: () => (plane.destroy(), glow.destroy()) });
+    const def = TANKS[this.lastShooterDef];
+    flyRaid(this, x, y, raidLook(def?.weaponNames?.airstrike));
   }
 
   private shake(amount: number, ms = 220) {
@@ -2868,6 +2822,20 @@ export class BattleScene extends Phaser.Scene {
             view.base = 1;
             view.top = Math.round(sh.def.frameHeight * sh.def.scale) + 3;
             this.familiarPlay(view, 'appear');
+          } else if (kind === 'shadow' && shadowStandIn()) {
+            // 冥府の兵（ザカールの冥府の門など、元になる倒れた敵がいないとき）：骸骨戦士の絵を影の色に染めて立たせる（DECISIONS 482）
+            const ss = shadowStandIn()!;
+            const aura = this.add.ellipse(0, -2, 46, 12, 0x6020a0, 0.45);
+            const img = this.add.image(0, 0, ss.key, ss.anims.idle.row * ss.cols).setOrigin(0.5, ss.def.anchorY ?? 1).setScale(ss.def.scale ?? 0.5).setTint(0x2a0a40).setAlpha(0.92);
+            const eyes = this.add.image(img.displayWidth * 0.03, -img.displayHeight * 0.68, FX_ATLAS, 'fx_glow').setTint(0xc080ff).setBlendMode(blend.glow).setScale(0.22);
+            view.body.add([aura, img, eyes]);
+            view.base = 1;
+            view.top = Math.round(img.displayHeight * 0.85) + 4;
+            this.tweens.add({ targets: img, alpha: { from: 0.7, to: 0.95 }, duration: 600, yoyo: true, repeat: -1 });
+            this.tweens.add({ targets: eyes, alpha: { from: 0.5, to: 1 }, duration: 600, yoyo: true, repeat: -1 });
+            this.tweens.add({ targets: view.body, y: { from: e.y + 20, to: e.y }, duration: 320, ease: 'Back.out' });
+            this.effects.splitBurst(e.x, e.y - 14, 0x9040d0);
+            this.effects.splitBurst(e.x, e.y - 28, 0x401060);
           } else {
             const g = this.add.graphics();
             drawFamiliar(g, kind);
@@ -3550,6 +3518,14 @@ export class BattleScene extends Phaser.Scene {
 
 /** 使い魔の名前（置いたときの吹き出し） */
 const FAMILIAR_NAME: Record<'cannon' | 'soldier' | 'knight' | 'shadow', string> = { cannon: 'からくりの使い魔', soldier: 'ぜんまい兵', knight: 'からくり騎士', shadow: '影の兵が立ち上がった！' };
+
+/** 隕石の絵の一辺（表示の大きさは前の 32 ドットの絵と同じに合わせる） */
+const METEOR_TEX = 128;
+
+/** 元の絵が無い影の兵に使う絵（骸骨戦士）。読み込めていなければ null（コード描画の人型） */
+function shadowStandIn() {
+  return unitSheet('skeleton_warrior');
+}
 
 /** 使い魔のコード描画（足元が原点・右向き）。絵が届いたら差し替える（docs/ART_PROMPTS_FAMILIAR.md） */
 function drawFamiliar(g: Phaser.GameObjects.Graphics, kind: 'cannon' | 'soldier' | 'knight' | 'shadow') {

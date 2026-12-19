@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { blend } from './blend';
 import { barrelGeometry } from '../core/battle';
 import type { TankState } from '../core/types';
 import { TANKS } from '../data/tanks';
@@ -8,6 +7,16 @@ import { frameAt, sheetFor } from './spriteSheets';
 import type { AnimName, LoadedSheet } from './spriteSheets';
 import { blend } from './blend';
 import { barrelTextureKey, tankTextureKey, UNIT_SCALE, weaponOrigin } from './sprites';
+import { statusIconKey, statusMarks } from './statusIcons';
+import type { StatusMark } from './statusIcons';
+
+/** 状態の印の大きさ（戦場のドット） */
+const STATUS_SIZE = 11;
+/** 絵が無いときの印の色 */
+const STATUS_FALLBACK: Record<StatusMark, number> = {
+  poison: 0x8aff5a, burn: 0xff7040, guard: 0x8ab8ff, ward: 0xfff0b0, decoy: 0xc090ff, sleep: 0xf0b0ff,
+  root: 0xa080e0, slow: 0x80c8ff, vuln: 0x9ae0ff, soul: 0xb060ff, regen: 0x8aff9a, buff: 0xffb030,
+};
 
 /**
  * キャラクターの表示とアニメーション。
@@ -50,8 +59,12 @@ export class TankView {
   private stText: Phaser.GameObjects.Text;
   /** 燃え上がる命の炎のオーラ（体の形に光る輪郭。DECISIONS 480）。使う時に作る */
   private aura: Phaser.GameObjects.Image | null = null;
+  /** 頭上の状態の印（アイコンの絵。DECISIONS 482） */
+  private statusIcons: Phaser.GameObjects.Image[] = [];
+  private readonly scene: Phaser.Scene;
 
   constructor(scene: Phaser.Scene, state: TankState, colorIndex: number) {
+    this.scene = scene;
     this.state = state;
     this.colorIndex = colorIndex;
     this.lastX = state.x;
@@ -308,7 +321,10 @@ export class TankView {
     this.label.setVisible(false);
     this.autoTag.setVisible(false);
     this.stText.setVisible(false);
-    if (!s.alive) return;
+    if (!s.alive) {
+      for (const im of this.statusIcons) im.setVisible(false);
+      return;
+    }
     // 陣営の色：味方＝若草、敵＝紅、第三勢力＝紫（HUDと同じ）
     const hpCol = [0x8ad860, 0xe05a4a, 0xb070e0][this.colorIndex] ?? 0xe05a4a;
     const w = def.boss ? 60 : 24;
@@ -344,39 +360,26 @@ export class TankView {
       if (this.stText.text !== n) this.stText.setText(n);
       this.stText.setColor(k >= 0.4 ? '#ffe070' : '#ffa050').setPosition(sx + sw + 4, sy + 2).setVisible(true);
     }
-    if (s.poison) {
-      // 毒：緑のしずく（炎上は橙）
-      g.fillStyle(s.poison.burn ? 0xff7040 : 0x8aff5a, 1);
-      g.fillCircle(x - 5, y + 1, 2);
-      g.fillTriangle(x - 7, y + 1, x - 3, y + 1, x - 5, y - 3);
-    }
-    if ((s.guarding ?? 0) > 0) {
-      // 盾を構えている：青い盾のしるし
-      g.fillStyle(0x1a2a4a, 1);
-      g.fillRect(x - 15, y - 3, 7, 7);
-      g.fillStyle(0x8ab8ff, 1);
-      g.fillRect(x - 14, y - 2, 5, 4);
-      g.fillTriangle(x - 14, y + 2, x - 9, y + 2, x - 11.5, y + 5);
-    }
-    // 固有スキルの状態：右上に小さな印を並べる
-    let ix = x + w + 10;
-    const icon = (col: number, draw: (cx: number, cy: number) => void) => {
-      g.fillStyle(0x1a0e08, 0.9);
-      g.fillRect(ix - 4, y - 4, 8, 8);
-      g.fillStyle(col, 1);
-      draw(ix, y);
-      ix += 10;
-    };
-    if (s.ward) icon(0xfff0b0, (cx, cy) => g.fillTriangle(cx - 3, cy + 3, cx + 3, cy - 3, cx + 1, cy + 3));
-    if (s.decoy) icon(0xc090ff, (cx, cy) => { g.fillCircle(cx, cy - 1, 2); g.fillRect(cx - 2, cy + 1, 4, 2); });
-    if (s.asleep) icon(0xf0b0ff, (cx, cy) => { g.fillRect(cx - 3, cy - 3, 6, 1); g.fillRect(cx - 1, cy - 2, 2, 3); g.fillRect(cx - 3, cy + 2, 6, 1); });
-    if (s.rooted || s.rootedTurn) icon(0xa080e0, (cx, cy) => { g.fillRect(cx - 3, cy - 1, 6, 2); g.fillRect(cx - 1, cy - 3, 2, 6); });
-    // スロウ：水色の砂時計（DECISIONS 261）
-    if (s.slow) icon(0x80c8ff, (cx, cy) => { g.fillTriangle(cx - 3, cy - 3, cx + 3, cy - 3, cx, cy); g.fillTriangle(cx - 3, cy + 3, cx + 3, cy + 3, cx, cy); });
-    if (s.vuln) icon(0x9ae0ff, (cx, cy) => { g.fillRect(cx - 3, cy - 0.5, 6, 1); g.fillRect(cx - 0.5, cy - 3, 1, 6); });
-    // 魂の刻印（ヴァルゼス）：紫の菱形。倒れると影の兵になる
-    if (s.soulMark) icon(0xb060ff, (cx, cy) => g.fillTriangle(cx - 3, cy, cx, cy - 4, cx + 3, cy).fillTriangle(cx - 3, cy, cx, cy + 4, cx + 3, cy));
-    if (s.regenBuff) icon(0x8aff9a, (cx, cy) => { g.fillRect(cx - 3, cy - 1, 6, 2); g.fillRect(cx - 1, cy - 3, 2, 6); });
+    // 状態の印：頭上の HP の帯の右に、アイコンの絵を並べる（DECISIONS 482。絵が無ければ色の点）
+    const marks = statusMarks(s);
+    let ix = x + w + 8;
+    marks.forEach((m, i) => {
+      const key = statusIconKey(this.scene, m);
+      let im = this.statusIcons[i];
+      if (key) {
+        if (!im) im = this.statusIcons[i] = this.scene.add.image(0, 0, key).setDepth(40);
+        if (im.texture.key !== key) im.setTexture(key);
+        im.setDisplaySize(STATUS_SIZE, STATUS_SIZE).setPosition(ix, y + 1).setVisible(true);
+      } else {
+        im?.setVisible(false);
+        g.fillStyle(0x1a0e08, 0.9);
+        g.fillRect(ix - 4, y - 3, 8, 8);
+        g.fillStyle(STATUS_FALLBACK[m], 1);
+        g.fillRect(ix - 3, y - 2, 6, 6);
+      }
+      ix += STATUS_SIZE + 1;
+    });
+    for (let i = marks.length; i < this.statusIcons.length; i++) this.statusIcons[i].setVisible(false);
     if (s.mark) {
       // 弱点の印（錬金術師）：頭上に赤紫の照準。仲間の次の一撃が強くなる
       const mx = Math.round(s.x);
@@ -386,15 +389,11 @@ export class TankView {
       g.lineStyle(1, 0xff60c0, 1);
       g.strokeCircle(mx, my, 4);
       g.fillStyle(0xff60c0, 1);
+    for (const im of this.statusIcons) im.destroy();
       g.fillRect(mx - 7, my - 0.5, 3, 1);
       g.fillRect(mx + 4, my - 0.5, 3, 1);
       g.fillRect(mx - 0.5, my - 7, 1, 3);
       g.fillRect(mx - 0.5, my + 4, 1, 3);
-    }
-    if (s.buff) {
-      // 攻撃強化中：オレンジの▲
-      g.fillStyle(0xffb030, 1);
-      g.fillTriangle(x + w + 2, y + 2, x + w + 8, y + 2, x + w + 5, y - 3);
     }
     if (this.auto && !(active && mine)) this.autoTag.setPosition(s.x, y - 2).setVisible(true);
     if (active && mine) {
