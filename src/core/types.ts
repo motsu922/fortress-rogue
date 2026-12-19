@@ -368,7 +368,8 @@ export type BattleEvent =
       removedByMaterial: number[];
       directTankId?: number;
     }
-  | { type: 'projectileLost'; tick: number; projId: number; x: number; y: number }
+  /** spent：真っ直ぐな弾が届く距離まで飛んで消えた（DECISIONS 503） */
+  | { type: 'projectileLost'; tick: number; projId: number; x: number; y: number; spent?: boolean }
   /** 爆薬樽：置いた（placed）／爆発した（blown） */
   /**
    * ターンの始めに働く効果の合図（DECISIONS 282）。この後に続く出来事（ダメージ・回復など）が、その効果の結果。

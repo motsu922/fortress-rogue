@@ -635,7 +635,7 @@ function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile,
     // 回復・強化弾は後ろの味方にも撃てるよう、両方向を探索する
     const wh = WEAPONS[weaponId].warhead;
     const facings: (1 | -1)[] = wh.heal || wh.buff || wh.ammoMod || wh.shield || wh.zone?.kind === 'heal' ? [1, -1] : [facing];
-    // 真っ直ぐな弾は強さに関係なく全速で飛ぶ（DECISIONS 254）。強さを変えても同じ弾道なので 1つだけ調べる（DECISIONS 322）
+    // 真っ直ぐな弾は強さに関係なく全速で飛ぶ（DECISIONS 254）。強さは届く距離だけに効き、100 ならどこまでも届く（DECISIONS 503）ので 100 だけ調べる（DECISIONS 322）
     const pFrom = isStraightShot(battle.weaponFor(me, weaponId)) ? 100 : 25;
     for (const fc of facings)
     for (let angle = angleFrom + angleJitter; angle <= 88; angle += aStep) {
@@ -1094,12 +1094,10 @@ export function* planAiActionGen(battle: Battle, unitId: number, difficulty: Dif
     } else if (bestX === null && canRefine(shot)) shot = yield* refineGen(battle, me, shot, (profile.angleStep * mult) / 2);
   }
   if (shot) {
-    const jittered = aiShotClamp(
-      Math.round(Math.max(-45, Math.min(90, shot.angle + rng.gaussian() * profile.aimErrorAngle)) * 10) / 10,
-      Math.round(Math.max(5, Math.min(100, shot.power + rng.gaussian() * profile.aimErrorPower)) * 10) / 10,
-      shot.weaponId,
-    );
-    shot = { ...shot, ...jittered };
+    const angle = Math.round(Math.max(-45, Math.min(90, shot.angle + rng.gaussian() * profile.aimErrorAngle)) * 10) / 10;
+    const power = Math.round(Math.max(5, Math.min(100, shot.power + rng.gaussian() * profile.aimErrorPower)) * 10) / 10;
+    // 真っ直ぐな弾は強さが届く距離だけに効く（DECISIONS 503）：強さのぶれは入れない（乱数は今まで通り引く）
+    shot = { ...shot, ...aiShotClamp(angle, isStraightShot(battle.weaponFor(me, shot.weaponId)) ? shot.power : power, shot.weaponId) };
   }
   const end = typeof performance !== 'undefined' ? performance.now() : 0;
   return { moveTargetX: bestX, shot, thinkMs: end - start };
@@ -1195,14 +1193,10 @@ export class ShotSearch {
     const pool = this.best.slice(0, Math.max(1, this.profile.pickFromTop)).filter((c) => c.score > 0);
     const pick = pool[Math.floor(this.rng.next() * pool.length)];
     const { impacts: _i, ...shot } = pick;
-    this.result = {
-      ...shot,
-      ...aiShotClamp(
-        Math.round(Math.max(-45, Math.min(90, shot.angle + this.rng.gaussian() * this.profile.aimErrorAngle)) * 10) / 10,
-        Math.round(Math.max(5, Math.min(100, shot.power + this.rng.gaussian() * this.profile.aimErrorPower)) * 10) / 10,
-        shot.weaponId,
-      ),
-    };
+    const angle = Math.round(Math.max(-45, Math.min(90, shot.angle + this.rng.gaussian() * this.profile.aimErrorAngle)) * 10) / 10;
+    const power = Math.round(Math.max(5, Math.min(100, shot.power + this.rng.gaussian() * this.profile.aimErrorPower)) * 10) / 10;
+    // 真っ直ぐな弾は強さのぶれを入れない（DECISIONS 503）
+    this.result = { ...shot, ...aiShotClamp(angle, isStraightShot(this.battle.weaponFor(this.me, shot.weaponId)) ? shot.power : power, shot.weaponId) };
   }
 }
 

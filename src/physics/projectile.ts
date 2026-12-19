@@ -1,9 +1,12 @@
 import {
   COLLISION_SUBSTEP,
   GRAVITY,
+  POWER_MAX,
+  POWER_MIN,
   PROJECTILE_MAX_TIME,
   PROJECTILE_SIDE_MARGIN,
   SELF_HIT_ARM_TIME,
+  STRAIGHT_RANGE,
   WIND_ACCEL_PER_UNIT,
 } from '../data/balance';
 import { LINK_MAX, LINK_PAD, LINK_STACK_POWER, applyLink, linkParts } from '../data/links';
@@ -74,6 +77,9 @@ export interface Projectile {
   warhead: WarheadDef;
   /** 連射：撃つまでの待ち（秒）。待っている間は銃口に止まったまま、見えない */
   hold?: number;
+  /** 真っ直ぐな弾の届く距離（px）と、ここまで飛んだ距離（DECISIONS 503） */
+  range?: number;
+  travel?: number;
   /** 赤星で進化したわざ（無ければ WEAPONS[weaponId]） */
   weapon?: WeaponDef;
   alive: boolean;
@@ -236,7 +242,7 @@ const inRect = (r: PropRect, x: number, y: number) => x >= r.x && x <= r.x + r.w
 export type Collision =
   | { kind: 'terrain'; x: number; y: number; prevX: number; prevY: number }
   | { kind: 'tank'; x: number; y: number; tankId: number }
-  | { kind: 'out'; x: number; y: number }
+  | { kind: 'out'; x: number; y: number; spent?: boolean }
   /** 空中で炸裂（頂点炸裂の弾） */
   | { kind: 'air'; x: number; y: number };
 
@@ -269,6 +275,12 @@ export function accelerationOf(weapon: WeaponDef, wind: number, windScale = 1): 
  */
 export function isStraightShot(weapon: WeaponDef): boolean {
   return weapon.gravityScale <= 0.1 && !weapon.meteor;
+}
+/** 真っ直ぐな弾が届く距離（px）。強さ 100 なら無限（今まで通り）（DECISIONS 503） */
+export function straightRange(power: number): number {
+  if (power >= POWER_MAX) return Infinity;
+  const k = Math.max(0, Math.min(1, (power - POWER_MIN) / (POWER_MAX - POWER_MIN)));
+  return STRAIGHT_RANGE.MIN + (STRAIGHT_RANGE.MAX - STRAIGHT_RANGE.MIN) * k;
 }
 /** 発射初速。角度は水平からの仰角(度)、facingで左右。 */
 export function launchVelocity(weapon: WeaponDef, angleDeg: number, power: number, facing: 1 | -1) {
@@ -431,6 +443,11 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
   const shotPad = (ownerView?.shotPad ?? 0) + (weapon.hitPad ?? 0) + (p.linkPad ?? 0);
   const armed = p.t >= SELF_HIT_ARM_TIME;
   p.t += dt;
+  // 真っ直ぐな弾の届く距離（DECISIONS 503）：届く距離まで飛んだら、その場で消える
+  if (p.range !== undefined) {
+    if ((p.travel ?? 0) >= p.range) return { kind: 'out', x: p.x, y: p.y, spent: true };
+    p.travel = (p.travel ?? 0) + len;
+  }
   // 飛びすぎた弾は消す。結晶の壁・体での跳ね返りは途中で return するので、ここ（動かす前）でも見る（DECISIONS 492：壁の中に閉じ込められた弾が消えず、手番が進まなかった）
   if (p.t > PROJECTILE_MAX_TIME) return { kind: 'out', x: p.x, y: p.y };
   const terrain = env.terrain;

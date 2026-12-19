@@ -31,6 +31,7 @@ import { safeInsetX, services, uiOffset } from './services';
 import { persist, save } from '../meta/store';
 import { settings } from './settings';
 import { haptic } from '../platform/haptics';
+import { AIM_FINE, FineAimTracker } from './aimFine';
 import { ORDER_LABEL } from './realtimeAi';
 import { boundsOf, findNamed } from './guide';
 import { tutFinish, tutState } from '../meta/tutorial';
@@ -622,7 +623,7 @@ export class HudScene extends Phaser.Scene {
           if (!this.bs.isPlayerTurn) return;
           const q = this.local(p);
           this.firePtr = p.id;
-          this.fireStart = { x: q.x, y: q.y, dragged: false };
+          this.fireStart = new FineAimTracker(q.x, q.y, this.time.now, !!this.bs.powerCharge, FIRE_DRAG_PX);
         });
     }
     // リアルタイム：下に仲間のボタン（押すと 交代・攻めろ・守れ・隠れろ・自由 の指示）（DECISIONS 216）
@@ -899,24 +900,55 @@ export class HudScene extends Phaser.Scene {
   }
   /** 発射ボタンを押している指と、押し始めた所 */
   private firePtr = -1;
-  private fireStart: { x: number; y: number; dragged: boolean } | null = null;
+  private fireStart: FineAimTracker | null = null;
+  /** 微調整で最後に震わせた角度の目盛り（1°ごとに小さく震える） */
+  private fineDetent = 0;
   private fireLabel: Phaser.GameObjects.Text | null = null;
   private fireMove(raw: Phaser.Input.Pointer) {
     const s = this.fireStart;
     if (!s) return;
     const p = this.local(raw);
-    if (!s.dragged && Math.hypot(p.x - s.x, p.y - s.y) < FIRE_DRAG_PX) return;
-    s.dragged = true;
-    // ボタンの中心から指の向き＝狙う向き（右上へ倒せば右上へ）
-    this.bs.aimDir(p.x - FIRE_BTN.x, p.y - FIRE_BTN.y);
+    const kind = s.move(p.x, p.y, this.time.now);
+    if (kind === 'none') return;
+    if (kind === 'fine') {
+      // 微調整：指を止めた所から動かした長さだけ、少しずつ角度が変わる（DECISIONS 502）
+      const ang = s.fineAngleAt(p.x, p.y);
+      if (ang !== null && this.bs.aimSet(ang)) {
+        const detent = Math.floor(ang);
+        if (detent !== this.fineDetent) {
+          this.fineDetent = detent;
+          haptic('tap');
+        }
+      }
+    } else {
+      // ボタンの中心から指の向き＝狙う向き（右上へ倒せば右上へ）。中心のすぐ近くは向きがぶれるので使わない
+      this.bs.aimDir(p.x - FIRE_BTN.x, p.y - FIRE_BTN.y, AIM_FINE.coarseDeadPx);
+    }
     this.bs.aiming = true;
+  }
+  /** 発射ボタンを押している指が止まったら微調整に入る（毎コマ） */
+  private updateFineAim() {
+    const s = this.fireStart;
+    const a = this.bs.battle.active;
+    if (!s || !a || !this.bs.isPlayerTurn || !this.bs.aimable) {
+      this.bs.aimFine = null;
+      return;
+    }
+    if (s.tick(this.time.now, a.angle, a.facing)) {
+      this.fineDetent = Math.floor(a.angle);
+      this.bs.aimFine = a.angle;
+      this.bs.aiming = true;
+      haptic('light');
+    }
   }
   private fireUp() {
     const s = this.fireStart;
     this.firePtr = -1;
     this.fireStart = null;
+    this.bs.aimFine = null;
     if (!s) return;
-    if (s.dragged) {
+    // なぞった・微調整に入った：離しても放たない（押して止まって離しただけでもタップにしない）
+    if (!s.isTap) {
       if (!this.bs.powerCharge) this.bs.aiming = false;
       return;
     }
@@ -964,9 +996,16 @@ export class HudScene extends Phaser.Scene {
       const r1 = r - 16;
       g.lineStyle(5, 0x10141c, 0.6);
       g.lineBetween(x + ux * r0, y - 8 + uy * r0, x + ux * r1, y - 8 + uy * r1);
-      g.lineStyle(3, 0xffe27a, 1);
+      // 微調整中は水色（戦場の目盛りと同じ色）。ボタンの内側に細い輪（DECISIONS 502）
+      const fine = bs.aimFine !== null;
+      const ac = fine ? 0x8ff0ff : 0xffe27a;
+      if (fine) {
+        g.lineStyle(3, 0x8ff0ff, 0.55 + Math.sin(this.time.now / 120) * 0.25);
+        g.strokeCircle(x, y - 8, r - 18);
+      }
+      g.lineStyle(3, ac, 1);
       g.lineBetween(x + ux * r0, y - 8 + uy * r0, x + ux * r1, y - 8 + uy * r1);
-      g.fillStyle(0xffe27a, 1);
+      g.fillStyle(ac, 1);
       g.fillTriangle(x + ux * (r1 + 6), y - 8 + uy * (r1 + 6), x + ux * (r1 - 8) - uy * 7, y - 8 + uy * (r1 - 8) + ux * 7, x + ux * (r1 - 8) + uy * 7, y - 8 + uy * (r1 - 8) - ux * 7);
       // パワー（外の輪を下から時計回りに）
       const k = (a.power - POWER_MIN) / (POWER_MAX - POWER_MIN);
@@ -2177,6 +2216,7 @@ export class HudScene extends Phaser.Scene {
     g.clear();
     if (this.allySlots.length) this.drawAllySlots(g);
     if (this.bs.fortressAim) {
+      this.updateFineAim();
       this.drawPowerBar(g);
       this.drawAtbList(g);
       this.drawFireBtn(g);

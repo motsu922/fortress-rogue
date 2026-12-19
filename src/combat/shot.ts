@@ -1,7 +1,7 @@
-import { ANGLE_MAX, ANGLE_MIN, FIXED_DT } from '../data/balance';
+import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, POWER_MAX } from '../data/balance';
 import { WEAPONS } from '../data/weapons';
 import type { WarheadDef } from '../data/weapons';
-import { launchVelocity, stepProjectile } from '../physics/projectile';
+import { isStraightShot, launchVelocity, stepProjectile, straightRange } from '../physics/projectile';
 import type { WeaponDef } from '../data/weapons';
 import type { Collision, PhysicsEnv, Projectile } from '../physics/projectile';
 import { BEHAVIORS } from './weaponBehaviors';
@@ -244,6 +244,8 @@ export function spawnShot(
       windScale,
       pierceLeft: weapon.pierce,
       bouncesLeft: weapon.bounce?.count,
+      // 真っ直ぐな弾は、強さで届く距離が決まる（DECISIONS 503）
+      ...(isStraightShot(weapon) && pw < POWER_MAX ? { range: straightRange(pw) } : {}),
       ...(vo?.gap && i > 0 ? { hold: vo.gap * i } : {}),
     });
   }

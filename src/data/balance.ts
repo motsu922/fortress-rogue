@@ -27,6 +27,12 @@ export const STEP_UP_PX = 2; // 傾斜に関係なく乗り越えられる小さ
  * 距離ボーナス（DECISIONS 215）：撃った位置から当たった所までの距離が NEAR 以下なら ×1、
  * FAR 以上で ×MAX（1.5）。間はまっすぐ上がる。遠くから当てるほど強い。
  */
+/**
+ * 真っ直ぐな弾（銃など）の届く距離（DECISIONS 503）：弾道はまっすぐのまま、強さで届く距離が決まる。
+ * 強さ POWER_MIN で MIN、強さが上がるほど長く、強さ 100 なら今まで通りどこまでも届く。届かなかった弾はその場で消える。数値は仮。
+ */
+export const STRAIGHT_RANGE = { MIN: 150, MAX: 1250 };
+
 export const RANGE_BONUS = { NEAR: 180, FAR: 780, MAX: 1.5 };
 export function rangeBonusFor(dist: number): number {
   const k = Math.max(0, Math.min(1, (dist - RANGE_BONUS.NEAR) / (RANGE_BONUS.FAR - RANGE_BONUS.NEAR)));

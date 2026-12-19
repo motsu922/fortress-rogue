@@ -2483,7 +2483,7 @@ export class Battle {
 
   private resolveImpact(p: Projectile, col: Collision): void {
     if (col.kind === 'out') {
-      this.emit({ type: 'projectileLost', tick: this.tick, projId: p.id, x: col.x, y: col.y });
+      this.emit({ type: 'projectileLost', tick: this.tick, projId: p.id, x: col.x, y: col.y, ...(col.spent ? { spent: true } : {}) });
       return;
     }
     const owner = this.tanks[p.ownerId];

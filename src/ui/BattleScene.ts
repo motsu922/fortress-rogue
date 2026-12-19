@@ -15,6 +15,7 @@ import { blend } from '../rendering/blend';
 import { audio } from '../audio/audio';
 import { shotSfx } from '../data/sfx';
 import { simulateShot, spawnShot } from '../combat/shot';
+import { accelerationOf, isStraightShot, launchVelocity, straightRange } from '../physics/projectile';
 import { Battle, GATE, PLAYER_TEAM, barrelGeometry, hookRange, hookTurnCost } from '../core/battle';
 import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/types';
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
@@ -38,7 +39,7 @@ import { FONT_JP, css, textJP } from './widgets';
 import type { TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import { simulateLeap, slashBox } from '../combat/melee';
-import type { WeaponId } from '../data/weapons';
+import type { WeaponDef, WeaponId } from '../data/weapons';
 import { Effects } from '../effects/effects';
 import { TerrainPainter } from '../rendering/terrainRenderer';
 import { loadImage, pixelsOf } from '../rendering/artLoader';
@@ -844,14 +845,28 @@ export class BattleScene extends Phaser.Scene {
     if (angle !== a.angle) this.battle.apply({ type: 'aim', angle });
     this.aiming = true;
   }
-  /** 発射ボタンを倒した向き（画面の向き。dy は下が正）へ、向きと角度を合わせる */
-  aimDir(dx: number, dy: number) {
+  /** 発射ボタンを倒した向き（画面の向き。dy は下が正）へ、向きと角度を合わせる。中心から minLen より近い指は使わない */
+  aimDir(dx: number, dy: number, minLen = 4) {
     const a = this.battle.active;
-    if (!a || !this.isPlayerTurn || !this.aimable || Math.hypot(dx, dy) < 4) return;
+    if (!a || !this.isPlayerTurn || !this.aimable || Math.hypot(dx, dy) < minLen) return;
     const facing: 1 | -1 = Math.abs(dx) < 4 ? a.facing : dx > 0 ? 1 : -1;
     const angle = Math.round(Phaser.Math.Clamp((Math.atan2(-dy, Math.abs(dx)) * 180) / Math.PI, ANGLE_MIN, ANGLE_MAX));
     if (facing !== a.facing) this.battle.apply({ type: 'face', facing });
     if (angle !== a.angle) this.battle.apply({ type: 'aim', angle });
+  }
+  /**
+   * 微調整（発射ボタンを押したまま指を止めると入る。DECISIONS 502）：入ったときの角度。null なら大まかな狙い。
+   * 弧の外に、入った角度を中心にした拡大の目盛りを出す。
+   */
+  aimFine: number | null = null;
+  /** 角度をそのまま合わせる（微調整）。変わったら true */
+  aimSet(angle: number): boolean {
+    const a = this.battle.active;
+    if (!a || !this.isPlayerTurn || !this.aimable) return false;
+    const v = Phaser.Math.Clamp(angle, ANGLE_MIN, ANGLE_MAX);
+    if (v === a.angle) return false;
+    this.battle.apply({ type: 'aim', angle: v });
+    return true;
   }
   /** 角度を少しずつ変える（弧の横の ▲▼・キー） */
   aimNudge(d: number) {
@@ -948,12 +963,113 @@ export class BattleScene extends Phaser.Scene {
     const hl = 10 * px * 2;
     g.lineStyle(7 * px, 0x10141c, 0.6);
     g.lineBetween(base.x, base.y, tip.x - ux * hl * 0.5, tip.y - uy * hl * 0.5);
-    g.lineStyle(4 * px, 0xffe27a, 1);
+    g.lineStyle(4 * px, this.aimFine !== null ? 0x8ff0ff : 0xffe27a, 1);
     g.lineBetween(base.x, base.y, tip.x - ux * hl * 0.5, tip.y - uy * hl * 0.5);
     g.fillStyle(0x10141c, 0.6);
     g.fillTriangle(tip.x + ux * 2 * px, tip.y + uy * 2 * px, tip.x - ux * hl - uy * (hw + px), tip.y - uy * hl + ux * (hw + px), tip.x - ux * hl + uy * (hw + px), tip.y - uy * hl - ux * (hw + px));
-    g.fillStyle(0xffe27a, 1);
+    const arrowCol = this.aimFine !== null ? 0x8ff0ff : 0xffe27a;
+    g.fillStyle(arrowCol, 1);
     g.fillTriangle(tip.x, tip.y, tip.x - ux * hl - uy * hw, tip.y - uy * hl + ux * hw, tip.x - ux * hl + uy * hw, tip.y - uy * hl - ux * hw);
+    if (this.aimFine !== null) this.drawFineDial(g, a, pt, r, px, last && last.facing === f ? last.angle : null);
+  }
+
+  /**
+   * 真っ直ぐな弾の届く距離（DECISIONS 503）：撃つ向きに沿って、届く所まで細い点線と、届く所に横棒。
+   * 地形や敵は見ない（当たるかどうかは今まで通り狙いの線と腕前で）。強さを上げると横棒が遠くへ動く。
+   */
+  private drawStraightRange(g: Phaser.GameObjects.Graphics, a: TankState, sw: WeaponDef, mx: number, my: number, px: number) {
+    const range = straightRange(a.power);
+    const v = launchVelocity(sw, a.angle, a.power, a.facing);
+    const { ay } = accelerationOf(sw, 0, 1);
+    let x = mx;
+    let y = my;
+    let vx = v.vx;
+    let vy = v.vy;
+    let d = 0;
+    let lx = x;
+    let ly = y;
+    const dt = 1 / 240;
+    let dash = 0;
+    while (d < range) {
+      vy += ay * dt;
+      const nx = x + vx * dt;
+      const ny = y + vy * dt;
+      d += Math.hypot(nx - x, ny - y);
+      x = nx;
+      y = ny;
+      dash += 1;
+      // 4 コマ描いて 4 コマ空ける
+      if (dash % 8 === 4) {
+        g.lineStyle(2 * px, 0xffe08a, 0.35);
+        g.lineBetween(lx, ly, x, y);
+      }
+      if (dash % 4 === 0) {
+        lx = x;
+        ly = y;
+      }
+    }
+    // 届く所：向きに直角な横棒（金、暗い縁どり）
+    const sp = Math.hypot(vx, vy) || 1;
+    const nxu = -vy / sp;
+    const nyu = vx / sp;
+    const h = 9 * px * 2;
+    g.lineStyle(6 * px, 0x1a0e08, 0.6);
+    g.lineBetween(x - nxu * h, y - nyu * h, x + nxu * h, y + nyu * h);
+    g.lineStyle(3 * px, 0xffe08a, 0.95);
+    g.lineBetween(x - nxu * h, y - nyu * h, x + nxu * h, y + nyu * h);
+  }
+
+  /**
+   * 微調整の目盛り（DECISIONS 502）：弧の外に、今の角度のまわり ±FINE_SPAN° を FINE_MAG 倍に広げた目盛り。
+   * 1° ごとの刻み（5° ごとに長く）と、今の角度の水色の針。前に放った角度は金の刻み。指を少し動かすと針が大きく動いて見える。
+   */
+  private drawFineDial(g: Phaser.GameObjects.Graphics, a: TankState, pt: (deg: number, rr: number) => { x: number; y: number }, r: number, px: number, lastAngle: number | null) {
+    const SPAN = 6;
+    const MAG = 6;
+    // 目盛りの中心：微調整に入った角度。針が端に寄ったら目盛りごとずらす
+    let c = this.aimFine ?? a.angle;
+    if (a.angle - c > SPAN - 1) c = a.angle - (SPAN - 1);
+    if (c - a.angle > SPAN - 1) c = a.angle + (SPAN - 1);
+    this.aimFine = c;
+    const vis = (deg: number) => c + (deg - c) * MAG;
+    const lo = Math.max(ANGLE_MIN, c - SPAN);
+    const hi = Math.min(ANGLE_MAX, c + SPAN);
+    const rv = r + 30 * px * 2;
+    // 帯
+    const steps = 24;
+    for (let i = 0; i < steps; i++) {
+      const p0 = pt(vis(lo + ((hi - lo) * i) / steps), rv);
+      const p1 = pt(vis(lo + ((hi - lo) * (i + 1)) / steps), rv);
+      g.lineStyle(9 * px * 2, 0x0a1824, 0.55);
+      g.lineBetween(p0.x, p0.y, p1.x, p1.y);
+    }
+    // 1° ごとの刻み（5° ごとに長く・太く）
+    for (let d = Math.ceil(lo); d <= hi; d++) {
+      const major = d % 5 === 0;
+      const h = (major ? 7 : 4) * px * 2;
+      const p0 = pt(vis(d), rv - h);
+      const p1 = pt(vis(d), rv + h);
+      g.lineStyle((major ? 2.5 : 1.5) * px, 0xd8f6ff, major ? 0.95 : 0.6);
+      g.lineBetween(p0.x, p0.y, p1.x, p1.y);
+    }
+    // 前に放った角度
+    if (lastAngle !== null && lastAngle >= lo && lastAngle <= hi) {
+      const p0 = pt(vis(lastAngle), rv - 8 * px * 2);
+      const p1 = pt(vis(lastAngle), rv + 10 * px * 2);
+      g.lineStyle(3 * px, 0xffd34a, 0.95);
+      g.lineBetween(p0.x, p0.y, p1.x, p1.y);
+    }
+    // 今の角度の針（外から内へ向いた三角）
+    const nv = vis(a.angle);
+    const tipP = pt(nv, rv - 2 * px * 2);
+    const bl = pt(nv - 3.2, rv + 13 * px * 2);
+    const br = pt(nv + 3.2, rv + 13 * px * 2);
+    g.fillStyle(0x0a1824, 0.8);
+    g.fillTriangle(tipP.x, tipP.y, bl.x, bl.y, br.x, br.y);
+    const bl2 = pt(nv - 2.4, rv + 11 * px * 2);
+    const br2 = pt(nv + 2.4, rv + 11 * px * 2);
+    g.fillStyle(0x8ff0ff, 1);
+    g.fillTriangle(pt(nv, rv).x, pt(nv, rv).y, bl2.x, bl2.y, br2.x, br2.y);
   }
 
   /** 引っぱり始める前の狙い（取り消したら元に戻す） */
@@ -2183,6 +2299,7 @@ export class BattleScene extends Phaser.Scene {
         g.strokeCircle(t.x + 4, cy, 5);
       }
     }
+    if (!sw.leap && isStraightShot(sw) && a.power < POWER_MAX) this.drawStraightRange(g, a, sw, geo.muzzleX, geo.muzzleY, px);
     for (const path of this.predictionPaths.slice(0, full ? undefined : 1)) {
       // 引っぱり中は出だしだけ（約3割）。暗い縁どりの上に、くっきりした金の破線
       // 見える長さ：ふだんは出だしの3割、装備（遠見）で長くなる
@@ -2753,6 +2870,15 @@ export class BattleScene extends Phaser.Scene {
       case 'projectileLost':
         // 画面の外へ飛んでいった：消えた所までを前回の軌道として残す
         this.endShot(e.projId, e.x, e.y);
+        // 届く距離まで飛んで消えた真っ直ぐな弾：その場で小さく弾けて消える（DECISIONS 503）
+        if (e.spent) {
+          for (let i = 0; i < 6; i++) {
+            const an = Math.random() * Math.PI * 2;
+            const v = 30 + Math.random() * 50;
+            this.effects.emit({ tex: 'fx_spark', x: e.x, y: e.y, vx: Math.cos(an) * v, vy: Math.sin(an) * v, life: 0.18 + Math.random() * 0.12, drag: 2, scale: [0.35, 0.05], alpha: [1, 0], color: [0xffffff, 0xffc060], additive: true, depth: 30 });
+          }
+          this.effects.emit({ tex: 'fx_smoke', x: e.x, y: e.y, vx: 0, vy: -10, life: 0.6, drag: 1, scale: [0.08, 0.28], alpha: [0.45, 0], color: [0xb0a8a0, 0x5a5250] });
+        }
         break;
       case 'split': {
         if (e.weaponId === 'airstrike') {
