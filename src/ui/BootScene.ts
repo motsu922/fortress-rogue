@@ -6,6 +6,7 @@ import { loadGearImages } from './gearIcon';
 import { loadMaterialImages, loadOrbImages } from './materialIcon';
 import { loadRankEmblems } from './rankEmblem';
 import { loadArenaArt } from './arenaLook';
+import { loadFieldArt } from './fieldArt';
 import { loadCurrencyImages } from './currency';
 import { loadShardImage } from './storyArt';
 import { registerBlendModes } from '../rendering/blend';
@@ -47,6 +48,8 @@ export class BootScene extends Phaser.Scene {
     // 残る場の絵（DECISIONS 303）
     for (const k of ['frost', 'fire', 'sakura']) this.load.image(`zone_${k}`, `fields/zone_${k}.webp`);
     for (const k of ['vortex', 'gold_shield', 'moon']) this.load.image(`fx_${k}`, `fields/fx_${k}.webp`);
+    // 瘴気の雲・凍る大地・星門・舞う粒の絵（DECISIONS 475）。届いたものだけ読む（名前が field_ なので下でなめらかに縮める）
+    loadFieldArt(this);
     // 連鎖・変化（SR）の弾の絵。ドット絵ではないのでなめらかに縮める
     for (const id of LINK_LOOK_IDS) this.load.image(linkLookKey(id), `chain/proj_${id}.png`);
     this.load.on(Phaser.Loader.Events.FILE_COMPLETE, (key: string) => {

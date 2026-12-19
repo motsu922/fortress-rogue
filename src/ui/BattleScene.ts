@@ -54,6 +54,8 @@ import { setBattleCalm } from './power';
 import { ATB } from '../data/atb';
 import { PVP, pvpTune } from '../data/pvp';
 import { ATB_GROOVE, hasUi, uiKey } from './uiArt';
+import { ZONE_PARTICLE, fieldArtKey, hasFieldArt, particleArt, zoneArtLook } from './fieldArt';
+import type { ZoneKind } from './fieldArt';
 
 const DEBRIS: Record<number, number[]> = {
   [Material.Grass]: [0x56b04a, 0xa6e85c, 0x3f8f3a],
@@ -1160,47 +1162,61 @@ export class BattleScene extends Phaser.Scene {
   /** 雷雲を呼んだ時刻（呼んだ直後の雷は、固有スキルの帯が消えてから見せる） */
   private stormPlacedAt = -1e9;
   private stageTheme: import('../data/stages').BackgroundThemeId = 'skyRuins';
-  private addZoneView(id: number, kind: 'fire' | 'heal' | 'frost' | 'ice' | 'miasma', x: number, y: number, r: number) {
+  private addZoneView(id: number, kind: ZoneKind, x: number, y: number, r: number) {
     const color = kind === 'fire' ? 0xff6020 : kind === 'heal' ? 0xffa0d0 : kind === 'ice' ? 0xd8f6ff : kind === 'miasma' ? 0x90d050 : 0xa0e8ff;
     const at = { x };
     // 地面の光はキャラ（深さ20）の下に。絵は上に重ねるが半分以上透かして、中のキャラが見えるように（DECISIONS 353）
     const g = this.add.graphics().setDepth(17).setBlendMode(blend.glow);
     const A = (v: number) => v * ZONE_ART_ALPHA;
-    // 地面に広がる光の楕円（脈打つ）
+    const look = zoneArtLook(this, kind);
+    // 地面に広がる光の楕円（脈打つ）。絵があるときは塗りをやめ、場の広さが分かる細い輪だけ残す（DECISIONS 475）
     const draw = (k: number) => {
       g.clear();
-      g.fillStyle(color, 0.24 + 0.1 * k);
-      g.fillEllipse(x, y + 2, r * 2, r * 0.7);
-      g.lineStyle(3, color, 0.6 + 0.3 * k);
+      if (!look) {
+        g.fillStyle(color, 0.24 + 0.1 * k);
+        g.fillEllipse(x, y + 2, r * 2, r * 0.7);
+      }
+      g.lineStyle(look ? 2 : 3, color, look ? 0.35 + 0.2 * k : 0.6 + 0.3 * k);
       g.strokeEllipse(x, y + 2, r * 2, r * 0.7);
     };
     draw(0);
-    // 場の絵（DECISIONS 303）：吹雪の渦・燃える地面・桜のドーム。明るさを透けにした絵を重ね、2枚（片方は左右反転）を交互に明滅させて動かす
+    // 場の絵（DECISIONS 303・475）：吹雪の渦・燃える地面・桜のドーム・凍る大地・瘴気の雲。明るさを透けにした絵を重ね、2枚（片方は左右反転）を交互に明滅させて動かす
     const art: Phaser.GameObjects.Image[] = [];
-    const key = `zone_${kind === 'heal' ? 'sakura' : kind}`;
-    if (this.textures.exists(key)) {
+    if (look) {
       g.setAlpha(0.45);
-      const w = r * 2.5;
+      const w = r * look.widthMul;
       for (let i = 0; i < 2; i++) {
-        const im = this.add.image(x, y + r * 0.12, key).setOrigin(0.5, kind === 'fire' ? 0.85 : kind === 'heal' ? 0.88 : 0.9).setDepth(26).setAlpha(0).setFlipX(i === 1);
+        const im = this.add.image(x, y + r * 0.12, look.key).setOrigin(0.5, look.originY).setDepth(26).setAlpha(0).setFlipX(i === 1);
         const sc = w / im.width;
         im.setScale(sc * 0.6);
         art.push(im);
         // 出るとき：広がりながら現れる
         this.tweens.add({ targets: im, scale: sc, alpha: A(i === 0 ? 0.9 : 0.5), duration: 420, ease: 'Back.out' });
-        if (kind === 'frost') {
+        if (look.motion === 'swirl') {
           // 渦が回って見えるよう、左右反転した2枚を入れ替えながら横に揺らす
           this.tweens.add({ targets: im, alpha: { from: A(i === 0 ? 0.9 : 0.35), to: A(i === 0 ? 0.35 : 0.9) }, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 420 });
           this.tweens.add({ targets: im, scaleX: { from: sc, to: sc * 0.92 }, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 420 });
-        } else if (kind === 'fire') {
+        } else if (look.motion === 'flicker') {
           // 炎がゆらめく：縦に伸び縮みしながら速く明滅
           this.tweens.add({ targets: im, scaleY: { from: sc, to: sc * (i === 0 ? 1.12 : 0.9) }, alpha: { from: A(i === 0 ? 0.9 : 0.5), to: A(i === 0 ? 0.6 : 0.85) }, duration: 260 + i * 90, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 420 });
+        } else if (look.motion === 'shimmer') {
+          // 凍る大地：ほとんど動かず、氷の照り返しがゆっくり入れ替わる
+          this.tweens.add({ targets: im, alpha: { from: A(i === 0 ? 0.9 : 0.25), to: A(i === 0 ? 0.6 : 0.6) }, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 420 });
+        } else if (look.motion === 'drift') {
+          // 瘴気の雲：左右反転した2枚が別々の速さで横に伸び縮みし（渦巻くように見える）、ふくらんだりしぼんだりする。
+          // 横の位置は風で流れるとき（moveZoneView）に動かすので、ここでは触らない
+          this.tweens.add({ targets: im, scaleX: { from: sc * (i === 0 ? 1 : 1.06), to: sc * (i === 0 ? 1.06 : 0.97) }, duration: 2200 + i * 500, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 420 });
+          this.tweens.add({ targets: im, scaleY: { from: sc, to: sc * 1.07 }, alpha: { from: A(i === 0 ? 0.9 : 0.4), to: A(i === 0 ? 0.55 : 0.8) }, duration: 1500 + i * 400, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 420 });
         } else {
           // 結界：ゆっくり脈打つ
           this.tweens.add({ targets: im, alpha: { from: A(i === 0 ? 0.85 : 0.3), to: A(i === 0 ? 0.55 : 0.6) }, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 420 });
         }
       }
     }
+    // 舞う粒の絵（届いていれば。無ければ光る点に色を付ける）
+    const pa = particleArt(this, ZONE_PARTICLE[kind]);
+    const tex = (o: { scale: [number, number]; color: [number, number] }) =>
+      pa ? { tex: 'fx_shell', atlas: pa.atlas, frame: pa.frame, scale: [o.scale[0] * pa.scale, o.scale[1] * pa.scale] as [number, number], color: 0xffffff, rotV: (Math.random() - 0.5) * 3 } : { tex: 'fx_shell', scale: o.scale, color: o.color };
     let ph = 0;
     // 火の粉・花びら・雪が舞い続ける
     const timer = this.time.addEvent({
@@ -1210,11 +1226,11 @@ export class BattleScene extends Phaser.Scene {
         ph += 0.15;
         draw((Math.sin(ph) + 1) / 2);
         const rx = at.x + (Math.random() - 0.5) * r * 1.8;
-        if (kind === 'fire') this.effects.emit({ tex: 'fx_shell', x: rx, y: y - 2, vx: (Math.random() - 0.5) * 10, vy: -40 - Math.random() * 40, life: 0.8, scale: [0.7, 0.1], alpha: [0.6, 0], color: [0xffe080, 0xff4010], additive: true, depth: 31 });
-        else if (kind === 'heal') this.effects.emit({ tex: 'fx_shell', x: rx, y: y - 4, vx: (Math.random() - 0.5) * 16, vy: -22 - Math.random() * 20, life: 1.3, scale: [0.6, 0.2], alpha: [0.6, 0], color: [0xffffff, 0xff80b0], additive: true, depth: 31 });
-        else if (kind === 'miasma') this.effects.emit({ tex: 'fx_shell', x: rx, y: y - 10 - Math.random() * r * 0.6, vx: (Math.random() - 0.5) * 12, vy: -8 - Math.random() * 8, life: 1.4, scale: [0.9, 1.6], alpha: [0.45, 0], color: [0xb0f070, 0x507020], additive: false, depth: 31 });
-        else if (kind === 'ice') this.effects.emit({ tex: 'fx_shell', x: rx, y: y - 2, vx: 0, vy: -10 - Math.random() * 10, life: 0.7, scale: [0.5, 0.1], alpha: [0.8, 0], color: [0xffffff, 0xb0ecff], additive: true, depth: 31 });
-        else this.effects.emit({ tex: 'fx_shell', x: rx, y: y - 60 - Math.random() * 30, vx: 30 + Math.random() * 20, vy: 50 + Math.random() * 30, life: 1.1, scale: [0.5, 0.3], alpha: [0.6, 0], color: [0xffffff, 0xa0e0ff], additive: true, depth: 31 });
+        if (kind === 'fire') this.effects.emit({ ...tex({ scale: [0.7, 0.1], color: [0xffe080, 0xff4010] }), x: rx, y: y - 2, vx: (Math.random() - 0.5) * 10, vy: -40 - Math.random() * 40, life: 0.8, alpha: [0.6, 0], additive: true, depth: 31 });
+        else if (kind === 'heal') this.effects.emit({ ...tex({ scale: [0.6, 0.2], color: [0xffffff, 0xff80b0] }), x: rx, y: y - 4, vx: (Math.random() - 0.5) * 16, vy: -22 - Math.random() * 20, life: 1.3, alpha: [0.6, 0], additive: true, depth: 31 });
+        else if (kind === 'miasma') this.effects.emit({ ...tex({ scale: [0.9, 1.6], color: [0xb0f070, 0x507020] }), x: rx, y: y - 10 - Math.random() * r * 0.6, vx: (Math.random() - 0.5) * 12, vy: -8 - Math.random() * 8, life: 1.4, alpha: [0.45, 0], additive: false, depth: 31 });
+        else if (kind === 'ice') this.effects.emit({ ...tex({ scale: [0.5, 0.1], color: [0xffffff, 0xb0ecff] }), x: rx, y: y - 2, vx: 0, vy: -10 - Math.random() * 10, life: 0.7, alpha: [0.8, 0], additive: true, depth: 31 });
+        else this.effects.emit({ ...tex({ scale: [0.5, 0.3], color: [0xffffff, 0xa0e0ff] }), x: rx, y: y - 60 - Math.random() * 30, vx: 30 + Math.random() * 20, vy: 50 + Math.random() * 30, life: 1.1, alpha: [0.6, 0], additive: true, depth: 31 });
       },
     });
     const name = kind === 'fire' ? '火の海' : kind === 'heal' ? '結界' : kind === 'ice' ? '凍る大地' : kind === 'miasma' ? '瘴気の雲' : '吹雪';
@@ -1252,7 +1268,7 @@ export class BattleScene extends Phaser.Scene {
     }
   }
   // ---------- 星門（アストレア。DECISIONS 380） ----------
-  private gateViews = new Map<number, { g: Phaser.GameObjects.Graphics; timer: Phaser.Time.TimerEvent; labels: Phaser.GameObjects.Text[]; ends: { x: number; y: number }[] }>();
+  private gateViews = new Map<number, { g: Phaser.GameObjects.Graphics; timer: Phaser.Time.TimerEvent; labels: Phaser.GameObjects.Text[]; ends: { x: number; y: number }[]; art: Phaser.GameObjects.Image[] }>();
   /** 門を描く：回る星の輪（1つ目だけのときは薄く）。組になったら2つの門を点線で結ぶ */
   private drawGate(id: number, ax: number, ay: number, bx?: number, by?: number) {
     this.removeGateView(id, true);
@@ -1260,6 +1276,22 @@ export class BattleScene extends Phaser.Scene {
     const g = this.add.graphics().setDepth(27).setBlendMode(blend.glow);
     const ends = [{ x: ax, y: ay }, ...(bx !== undefined && by !== undefined ? [{ x: bx, y: by }] : [])];
     const linked = ends.length === 2;
+    // 星門の絵（届いていれば。DECISIONS 475）：入口は星門の絵、出口は出口の絵（無ければ入口の絵を金色に染める）。縦長の楕円の大きさに合わせる
+    const art: Phaser.GameObjects.Image[] = [];
+    if (hasFieldArt(this, 'gate')) {
+      for (const [i, e] of ends.entries()) {
+        const exitArt = i === 1 && hasFieldArt(this, 'gate_exit');
+        const im = this.add.image(e.x, e.y, fieldArtKey(exitArt ? 'gate_exit' : 'gate')).setDepth(27).setBlendMode(blend.glow).setAlpha(0);
+        if (i === 1 && !exitArt) im.setTint(0xffe7a0);
+        const sc = (R * 2.6) / im.height;
+        im.setScale(sc * 0.5);
+        const al = linked ? 0.95 : 0.55;
+        this.tweens.add({ targets: im, scale: sc, alpha: al, duration: 380, ease: 'Back.out' });
+        // 門がゆっくり息づく（ふくらみと明るさ）
+        this.tweens.add({ targets: im, scaleX: { from: sc, to: sc * 1.05 }, alpha: { from: al, to: al * 0.7 }, duration: 1100 + i * 200, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 380 });
+        art.push(im);
+      }
+    }
     let ph = 0;
     const draw = () => {
       g.clear();
@@ -1273,6 +1305,7 @@ export class BattleScene extends Phaser.Scene {
           g.fillCircle(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, 1.6);
         }
       }
+      if (art.length) return;
       for (const [i, e] of ends.entries()) {
         const al = linked ? 1 : 0.55;
         g.fillStyle(0x5a3cc8, 0.28 * al);
@@ -1288,25 +1321,29 @@ export class BattleScene extends Phaser.Scene {
       }
     };
     draw();
+    // 門のまわりに舞う星（描いた粒があればその星）
+    const star = particleArt(this, 'star');
     const timer = this.time.addEvent({
       delay: 60, loop: true, callback: () => {
         ph += 0.06;
         draw();
         const e = ends[Math.floor(Math.random() * ends.length)];
-        this.effects.emit({ tex: 'fx_shell', x: e.x + (Math.random() - 0.5) * R, y: e.y + (Math.random() - 0.5) * R * 1.6, vx: 0, vy: -12, life: 0.6, scale: [0.45, 0.1], alpha: [0.7, 0], color: [0xffffff, 0xb8a0ff], additive: true, depth: 31 });
+        const look = star ? { atlas: star.atlas, frame: star.frame, scale: [0.45 * star.scale, 0.1 * star.scale] as [number, number], color: 0xffffff } : { scale: [0.45, 0.1] as [number, number], color: [0xffffff, 0xb8a0ff] as [number, number] };
+        this.effects.emit({ tex: 'fx_shell', ...look, x: e.x + (Math.random() - 0.5) * R, y: e.y + (Math.random() - 0.5) * R * 1.6, vx: 0, vy: -12, life: 0.6, alpha: [0.7, 0], additive: true, depth: 31 });
       },
     });
     const labels = ends.map((e, i) => this.add.text(e.x, e.y + R * 1.15 + 2, linked ? (i === 0 ? '星門・入口' : '星門・出口') : '星門（もう1つ待ち）', { fontFamily: FONT_JP, fontSize: '10px', color: css(i === 0 ? 0xb8a0ff : 0xffe7a0) }).setOrigin(0.5, 0).setResolution(4).setStroke('#120a10', 3).setDepth(35).setAlpha(0.85));
     // 両方とも通れるので、ラベルは「星門」だけにそろえる（入口・出口は向きの目安ではない）
     if (linked) for (const l of labels) l.setText('星門');
-    this.gateViews.set(id, { g, timer, labels, ends });
+    this.gateViews.set(id, { g, timer, labels, ends, art });
   }
   private removeGateView(id: number, instant = false) {
     const v = this.gateViews.get(id);
     if (!v) return;
     v.timer.remove();
     this.gateViews.delete(id);
-    const objs = [v.g, ...v.labels];
+    for (const o of v.art) this.tweens.killTweensOf(o);
+    const objs = [v.g, ...v.labels, ...v.art];
     if (instant) objs.forEach((o) => o.destroy());
     else this.tweens.add({ targets: objs, alpha: 0, duration: 450, onComplete: () => objs.forEach((o) => o.destroy()) });
   }

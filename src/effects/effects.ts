@@ -22,6 +22,9 @@ interface Particle {
 
 export interface EmitOptions {
   tex: string;
+  /** 描いた粒の絵を使うとき（DECISIONS 475）：その絵の名前とコマ。無ければ tex（エフェクトのまとめ絵のコマ） */
+  atlas?: string;
+  frame?: number;
   x: number;
   y: number;
   vx?: number;
@@ -138,8 +141,10 @@ export class Effects {
 
   emit(o: EmitOptions): void {
     if (this.live.length >= this.limit) return;
-    const img = this.pool.pop() ?? this.scene.add.image(0, 0, FX_ATLAS, o.tex);
-    img.setTexture(FX_ATLAS, o.tex).setPosition(o.x, o.y).setVisible(true).setActive(true);
+    const key = o.atlas ?? FX_ATLAS;
+    const frame = o.atlas ? (o.frame ?? 0) : o.tex;
+    const img = this.pool.pop() ?? this.scene.add.image(0, 0, key, frame);
+    img.setTexture(key, frame).setPosition(o.x, o.y).setVisible(true).setActive(true);
     const bm = o.additive ? blend.glow : Phaser.BlendModes.NORMAL;
     if (img.blendMode !== bm) img.setBlendMode(bm);
     // 奥行きを付け直すと、画面の部品ぜんぶの並べ替えが走る（火花1粒ごと）。同じ値なら付け直さない（DECISIONS 445）
