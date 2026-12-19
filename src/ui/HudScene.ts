@@ -153,8 +153,7 @@ interface FloatText {
   dy: number;
   /** 見せ方（DECISIONS 477）。無しは今までの浮かぶ文字 */
   kind?: 'damage' | 'crit' | 'heal' | 'tag' | 'stamp';
-  /** 数字とハンコは出た所（画面）に止める。カメラが動いても流れない */
-  sx?: number;
+  /** 数字とハンコの、当たった所（戦場の位置）から画面での上下のずらし（DECISIONS 490：カメラが動いたら戦場と一緒に流れる） */
   sy?: number;
   /** ギザギザの印・札・ハンコの下地 */
   g?: Phaser.GameObjects.Graphics;
@@ -2380,11 +2379,15 @@ export class HudScene extends Phaser.Scene {
     }
   }
 
-  private worldToScreen(wx: number, wy: number) {
+  private worldToScreen(wx: number, wy: number, withShake = false) {
     const cam = this.bs.cameras.main;
     const v = cam.worldView;
     const o = uiOffset(this);
-    return { x: (wx - v.x) * cam.zoom - o.x, y: (wy - v.y) * cam.zoom - o.y };
+    // 戦場の揺れにも合わせる（数字・印・札が揺れる戦場から浮いて見えないように。DECISIONS 490）
+    const sh = withShake ? (cam.shakeEffect as unknown as { isRunning: boolean; _offsetX: number; _offsetY: number }) : null;
+    const kx = sh?.isRunning ? sh._offsetX : 0;
+    const ky = sh?.isRunning ? sh._offsetY : 0;
+    return { x: (wx - v.x) * cam.zoom - o.x + kx, y: (wy - v.y) * cam.zoom - o.y + ky };
   }
 
   private updateFloats(dt: number) {
@@ -2416,7 +2419,7 @@ export class HudScene extends Phaser.Scene {
       }
       f.life += dt;
       const t = f.t!;
-      const s = this.worldToScreen(f.wx, f.wy);
+      const s = this.worldToScreen(f.wx, f.wy, true);
       const k = f.life / f.max;
       // 画面の外で起きたことの文字は出さない（端に寄せると重なって読めないため）
       const off = s.x < -20 || s.x > 1300 || s.y < 40 || s.y > PANEL_Y + 20;
@@ -2437,9 +2440,6 @@ export class HudScene extends Phaser.Scene {
    * crit：黄色いギザギザの印の中に特大の数字。tag：状態の小さな札を相手の横に順に並べる。stamp：撃破のハンコ。
    */
   private spawnFloat(p: import('./BattleScene').Popup) {
-    const s = this.worldToScreen(p.x, p.y);
-    const clampX = (x: number) => Phaser.Math.Clamp(x, 110, 1170);
-    const clampY = (y: number) => Phaser.Math.Clamp(y, 140, PANEL_Y - 30);
     if (p.kind === 'damage' || p.kind === 'crit' || p.kind === 'heal') {
       // ポップな数字（DECISIONS 489）：絵の数字。合計の数え上げ・重さで大きさと色
       const crit = p.kind === 'crit';
@@ -2474,7 +2474,7 @@ export class HudScene extends Phaser.Scene {
         drawBurst(g, 40 + w * 30, (p.unitId ?? 0) + p.x);
       }
       const pre = heal ? '+' : '';
-      this.floats.push({ num, g, kind: p.kind, wx: p.x, wy: p.y, sx: clampX(s.x), sy: clampY(s.y - 6), life: 0, max: p.mini ? 1.3 : crit ? 2.2 : 2.0, dy: 0, unitId: p.unitId, amount: p.amount, shown: 0, weight: w, look, mini: p.mini, prefix: pre });
+      this.floats.push({ num, g, kind: p.kind, wx: p.x, wy: p.y, sy: -6, life: 0, max: p.mini ? 1.3 : crit ? 2.2 : 2.0, dy: 0, unitId: p.unitId, amount: p.amount, shown: 0, weight: w, look, mini: p.mini, prefix: pre });
       return;
     }
     if (p.kind === 'tag') {
@@ -2504,7 +2504,7 @@ export class HudScene extends Phaser.Scene {
     g.fillStyle(0x1a0608, 0.55).fillRoundedRect(-w / 2, -h / 2, w, h, 12);
     g.lineStyle(5, p.color, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 12);
     g.lineStyle(2, p.color, 0.7).strokeRoundedRect(-w / 2 + 7, -h / 2 + 7, w - 14, h - 14, 8);
-    this.floats.push({ t, g, kind: 'stamp', wx: p.x, wy: p.y, sx: clampX(s.x), sy: clampY(s.y - 30), life: 0, max: 1.9, dy: 0 });
+    this.floats.push({ t, g, kind: 'stamp', wx: p.x, wy: p.y, sy: -30, life: 0, max: 1.9, dy: 0 });
   }
 
   /** 新しい見せ方の1コマ。消えたら true */
@@ -2526,15 +2526,20 @@ export class HudScene extends Phaser.Scene {
       const sc = L < 0.07 ? 0.3 + (L / 0.07) * 1.5 : L < 0.2 ? 1.8 - ((L - 0.07) / 0.13) * 0.92 : L < 0.3 ? 0.88 + ((L - 0.2) / 0.1) * 0.12 : 1;
       const hop = L < 0.25 ? Math.sin((L / 0.25) * Math.PI) * 22 : 0;
       const rise = L > f.max - 0.35 ? (L - (f.max - 0.35)) * 40 : 0;
-      const x = f.sx ?? 0;
-      const y = (f.sy ?? 0) - hop - rise - (f.kind === 'crit' ? 4 : 0);
+      // 当たった所（戦場の位置）に留める。カメラが動けば戦場と一緒に流れ、画面の外へ出たら見せない（DECISIONS 490）
+      const w = this.worldToScreen(f.wx, f.wy, true);
+      const off = w.x < -40 || w.x > 1320 || w.y < 20 || w.y > PANEL_Y + 40;
+      f.num.setVisible(!off);
+      f.g?.setVisible(!off);
+      const x = w.x;
+      const y = w.y + (f.sy ?? 0) - hop - rise - (f.kind === 'crit' ? 4 : 0);
       f.num.setPosition(x, y).setScale(f.mini ? Math.min(sc, 1.3) : sc).setAlpha(fade);
       if (f.g) {
         const gs = L < 0.09 ? (L / 0.09) * 1.4 : L < 0.22 ? 1.4 - ((L - 0.09) / 0.13) * 0.4 : 1 + Math.sin(L * 9) * 0.03;
         f.g.setPosition(x, y + 2).setScale(gs).setRotation(L < 0.22 ? -0.5 + (L / 0.22) * 0.5 : Math.sin(L * 3) * 0.04).setAlpha(fade);
       }
     } else if (f.kind === 'tag' && f.box) {
-      const s = this.worldToScreen(f.wx, f.wy);
+      const s = this.worldToScreen(f.wx, f.wy, true);
       const off = s.x < -20 || s.x > 1300 || s.y < 40 || s.y > PANEL_Y + 20;
       const slide = L < 0.15 ? (1 - L / 0.15) * 18 : 0;
       f.box.setVisible(!off).setPosition(Phaser.Math.Clamp(s.x + 30 + slide, 110, 1120), Phaser.Math.Clamp(s.y - 20 - f.dy, 130, PANEL_Y - 24)).setAlpha(Math.min(1, L / 0.12) * fade);
@@ -2542,7 +2547,9 @@ export class HudScene extends Phaser.Scene {
       // ハンコ：大きく傾いて落ちてきて、ドンと止まる
       const sc = L < 0.13 ? 2.6 - (L / 0.13) * 1.75 : L < 0.22 ? 0.85 + ((L - 0.13) / 0.09) * 0.15 : 1;
       const rot = -0.14 + (L < 0.13 ? (1 - L / 0.13) * -0.25 : 0);
-      for (const o of [f.t!, f.g!]) o.setPosition(f.sx ?? 0, f.sy ?? 0).setScale(sc).setRotation(rot).setAlpha(Math.min(1, L / 0.06) * fade);
+      const w = this.worldToScreen(f.wx, f.wy, true);
+      const off = w.x < -40 || w.x > 1320 || w.y < 20 || w.y > PANEL_Y + 40;
+      for (const o of [f.t!, f.g!]) o.setVisible(!off).setPosition(w.x, w.y + (f.sy ?? 0)).setScale(sc).setRotation(rot).setAlpha(Math.min(1, L / 0.06) * fade);
     }
     if (L >= f.max) {
       f.t?.destroy();
