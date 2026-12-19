@@ -6,7 +6,7 @@
 import type { TankDef, TankId } from './tanks';
 import type { WarheadDef, WeaponDef, WeaponId } from './weapons';
 
-export type BossKitId = 'chief' | 'hydra' | 'dragon' | 'golem' | 'giant' | 'zakar' | 'zakar_first' | 'drax' | 'baldo';
+export type BossKitId = 'chief' | 'hydra' | 'dragon' | 'golem' | 'giant' | 'zakar' | 'zakar_first' | 'drax' | 'baldo' | 'hero_zakar' | 'hero_drax';
 
 export interface BossKit {
   /** 一覧・記録用の呼び名 */
@@ -33,6 +33,16 @@ const NET: Partial<WarheadDef> = { root: true, snare: { delay: 90 }, blastRadius
 const ZAKAR_GATE = (w: WeaponDef): WeaponDef =>
   desc({ ...w, behavior: 'standard', meteor: undefined, hitPad: undefined, muzzleSpeed: 520, warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, turret: { hp: 700, turns: 3, damage: 120, range: 650, kind: 'shadow' } } },
     '冥府の門を開き、落ちた所に冥府の兵を呼ぶ。兵は自分の手番3回が終わるまで、毎ターン近くの敵を撃つ。', 2);
+
+/**
+ * 仲間になったストーリーの専用キャラのわざ（DECISIONS 479）。敵のときの組を下敷きに、仲間として釣り合うよう少し軽くする。数値は仮。
+ * 冥府の兵：HP 500・威力 100・自分の手番3回（敵のザカールは 700・120）。消えるときの爆発はキャラの特性（familiarBurst）
+ */
+const HERO_ZAKAR_GATE = (w: WeaponDef): WeaponDef => {
+  const g = ZAKAR_GATE(w);
+  return desc({ ...g, warhead: { ...g.warhead, turret: { hp: 500, turns: 3, damage: 100, range: 650, kind: 'shadow' } } },
+    '冥府の門を開き、落ちた所に冥府の兵を呼ぶ。兵は自分の手番3回のあいだ、毎ターン近くの敵を撃つ。時間切れで消えるとき、その場で爆ぜる。', 2);
+};
 
 export const BOSS_KITS: Record<BossKitId, BossKit> = {
   chief: {
@@ -106,6 +116,20 @@ export const BOSS_KITS: Record<BossKitId, BossKit> = {
       bulwark: (w) => desc(wh(w, { shield: WALL_SHIELD }), '門の大盾を建て、盾の近くの仲間にダメージを肩代わりする影の守りを張る。', 2),
     },
     weaponNames: { terrain: '影の鎖', bulwark: '門の大盾' },
+  },
+  hero_zakar: {
+    label: 'ザカール（仲間）',
+    weapons: {
+      meteor: (w) => HERO_ZAKAR_GATE(w),
+      airstrike: (w) => desc(w.airstrike ? { ...w, airstrike: { ...w.airstrike, bomb: { ...w.airstrike.bomb, vuln: 0.25 } } } : w, '合図の着弾点に冥府の竜を呼び、上空から火の玉を一列に落とす。当たった敵は、次に受ける一撃が1.25倍になる。'),
+    },
+  },
+  hero_drax: {
+    label: 'ドラクス（仲間）',
+    weapons: {
+      terrain: (w) => desc(wh(w, NET), '竜狩りの網を投げる。当たった敵は次の手番で歩けず、スロウになる。網にかかった敵には、ドラクスの一撃が1.3倍。', 2),
+      bulwark: (w) => desc(wh(w, { shield: { radius: 120, amount: 250 } }), '竜血の壁を建て、壁の近くの仲間にダメージを肩代わりする盾を張る。', 2),
+    },
   },
 };
 

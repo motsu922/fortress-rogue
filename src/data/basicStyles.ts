@@ -1,4 +1,5 @@
 import { signatureOf } from './evolutions';
+import { BOSS_KITS } from './storyBosses';
 import type { TankDef } from './tanks';
 import type { WeaponDef, WeaponId } from './weapons';
 
@@ -70,6 +71,7 @@ export const BASIC_STYLE_OF: Record<string, BasicStyle> = {
   apprentice_mage: 'heavy',
   vulcan_meteor: 'heavy',
   abyss_summoner: 'heavy',
+  zakar: 'heavy',
   commander: 'heavy',
   moon_witch: 'heavy',
   // 散らばる弾：氷の欠片・星・光・花びら・音符・竜の息・大砲姫の散弾銃
@@ -85,6 +87,7 @@ export const BASIC_STYLE_OF: Record<string, BasicStyle> = {
   storm_dragoon: 'spear',
   shadow_guard: 'spear',
   drax: 'spear',
+  drax_hunter: 'spear',
   storm_zenith: 'spear',
   // 錬金術師：薬瓶
   vulcan_titan: 'flask',
@@ -131,7 +134,7 @@ function scaleDamage(w: WeaponDef, f: number): WeaponDef {
  * 固有スキルは、そのキャラの他の攻撃わざ（型の付いた通常攻撃を含む）より合計の威力が低くならないよう引き上げる（DECISIONS 239）。
  * 威力の無い固有スキル（回復・構え・場・召喚など）はそのまま
  */
-export function styledWeapons(def: Pick<TankDef, 'id' | 'weapons' | 'signature' | 'buffTweak'>, evo: Partial<Record<WeaponId, WeaponDef>>, base: Record<WeaponId, WeaponDef>): Partial<Record<WeaponId, WeaponDef>> {
+export function styledWeapons(def: Pick<TankDef, 'id' | 'weapons' | 'signature' | 'buffTweak' | 'kit'>, evo: Partial<Record<WeaponId, WeaponDef>>, base: Record<WeaponId, WeaponDef>): Partial<Record<WeaponId, WeaponDef>> {
   const s = basicStyleOf(def.id);
   const out = { ...evo };
   if (s) for (const wid of BASIC_WEAPON_IDS) if (def.weapons.includes(wid)) out[wid] = styleWeapon(evo[wid] ?? base[wid], s);
@@ -141,6 +144,10 @@ export function styledWeapons(def: Pick<TankDef, 'id' | 'weapons' | 'signature' 
     const w = out[wid] ?? base[wid];
     const b = w.warhead.buff;
     if (b) out[wid] = { ...w, warhead: { ...w.warhead, buff: { ...b, attack: bt.attack ?? b.attack, haste: bt.haste ?? b.haste } } };
+  }
+  // わざの組を持つキャラ（ストーリーの専用キャラ。DECISIONS 479）：作り変えたわざをいつも使う
+  if (def.kit) for (const [wid, make] of Object.entries(BOSS_KITS[def.kit].weapons) as [WeaponId, (w: WeaponDef) => WeaponDef][]) {
+    if (def.weapons.includes(wid)) out[wid] = make(out[wid] ?? base[wid]);
   }
   const sig = signatureOf(def);
   const sw = out[sig] ?? base[sig];

@@ -185,6 +185,9 @@ export const LINK_BY_ID: Record<string, LinkDef> = {
   clock_tinker: { name: 'ねじ巻きの弾', kind: 'power', value: 0.25 },
   marionetta: { name: '千の糸', kind: 'chain', value: 120, also: [{ kind: 'homing', value: 160 }], awaken: { kind: 'barrage', name: '人形劇の幕開け', color: 0xffc0ff } },
   harmonia: { name: '星詠みの歌', kind: 'heal', value: 120, also: [{ kind: 'power', value: 0.2 }], awaken: { kind: 'encoreSong', name: '星のアンコール', color: 0xffc0f0 } },
+  // ストーリーの専用キャラ（DECISIONS 479）：敵の同じ姿の連鎖と同じ
+  zakar: { name: '冥竜の咆哮', kind: 'blast', value: 20, also: [{ kind: 'chain', value: 120 }], awaken: { kind: 'dragonBreath', name: '冥竜の息吹', color: 0xb040ff } },
+  drax_hunter: { name: '竜狩りの加護', kind: 'power', value: 0.3, also: [{ kind: 'pierce', value: 1 }], look: { proj: 'shadow_guard', color: 0xb070ff, spin: true } },
   abyss_summoner: { name: '冥竜の咆哮', kind: 'blast', value: 20, also: [{ kind: 'chain', value: 120 }] , awaken: { kind: 'dragonBreath', name: '冥竜の息吹', color: 0xb040ff } },
 };
 

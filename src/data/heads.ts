@@ -28,6 +28,7 @@ export const HEAD_FIT: Record<string, LocalRect[]> = {
   hood_sword: HERO, sakura_miko: HERO, twilight_priest: HERO, flower_fairy: HERO, powder_alchemist: HERO,
   quick_gunner: HERO, magic_marksman: HERO, acrobat: HERO, harmonia: HERO, marionetta: HERO, gambler: HERO,
   shadow_guard: HERO, drax: HERO, abyss_summoner: HERO,
+  drax_hunter: HERO, zakar: HERO,
   // 英雄（絵の頭の位置が違う人）
   guardian: r(-5, -31, 12, 13), // 兜の中の顔がやや前
   porter: r(-5, -32, 12, 13), // 大柄で顔が前

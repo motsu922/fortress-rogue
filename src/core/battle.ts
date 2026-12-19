@@ -19,7 +19,7 @@ import { getStage, scaleStage } from '../data/stages';
 import { withField } from '../terrain/field';
 import { varyStage } from '../terrain/vary';
 import type { StageDef } from '../data/stages';
-import { TANKS } from '../data/tanks';
+import { TANKS, isBigPrey } from '../data/tanks';
 import { MOBS, SWARM, mobTankDef } from '../data/swarm';
 import type { MobDef } from '../data/swarm';
 import type { StatSkill, StatSkillKind, TankDef } from '../data/tanks';
@@ -3731,6 +3731,12 @@ export class Battle {
     const src = target.poison ? this.tanks[target.poison.sourceId] : undefined;
     const corrode = src ? this.defOf(src).corrode ?? 0 : 0;
     if (corrode > 0 && src!.team === owner.team) m *= 1 + corrode;
+    // 竜狩り（ドラクス。DECISIONS 479）：ボス・大きな魔物へ ×big、移動封じの敵へ ×bound
+    const hunt = this.defOf(owner).hunter;
+    if (hunt) {
+      if (isBigPrey(this.defOf(target))) m *= hunt.big;
+      if (target.rooted || target.rootedTurn) m *= hunt.bound;
+    }
     return m;
   }
 
@@ -4458,7 +4464,37 @@ export class Battle {
       if (this.tanks[q.ownerId]?.alive && (q.kind === 'shadow' ? q.ownerId === t.id : q.team === t.team)) this.turretShoot(q);
       if (q.ownerId === t.id) q.turnsLeft--;
     }
+    this.burstExpiredFamiliars();
     this.removeTurrets((r) => r.turnsLeft <= 0 || !this.tanks[r.ownerId]?.alive);
+  }
+
+  /**
+   * 冥府の契約（ザカール。DECISIONS 479）：時間切れで消える使い魔が、その場で爆ぜる。
+   * 置いた本人が生きていて familiarBurst を持つときだけ。倒された使い魔・本人が倒れて消える使い魔は爆ぜない
+   */
+  private burstExpiredFamiliars(): void {
+    for (const q of this.turrets) {
+      if (q.turnsLeft > 0 || q.hp <= 0) continue;
+      const owner = this.tanks[q.ownerId];
+      const fb = owner?.alive ? this.defOf(owner).familiarBurst : undefined;
+      if (!owner || !fb) continue;
+      this.emit({ type: 'bounce', tick: this.tick, projId: -1, x: q.x, y: q.y - 6, weaponId: 'meteor' });
+      for (const o of this.tanks) {
+        if (!o.alive || o.team === owner.team || (o.hidden ?? 0) > 0) continue;
+        const od = this.defOf(o);
+        const cy = o.y - od.hitbox.h / 2;
+        if (Math.hypot(o.x - q.x, cy - (q.y - 6)) > fb.radius + od.hitbox.w / 2) continue;
+        const damage = Math.max(1, Math.round(fb.damage * this.firepowerOf(owner) * od.armor * this.guardFactor(o) * this.guardingFactor(o) * this.incomingMult(owner, o)));
+        o.hp = Math.max(0, o.hp - damage);
+        o.stats.damageTaken += damage;
+        owner.stats.damageDealt += damage;
+        this.emit({ type: 'damage', tick: this.tick, unitId: o.id, sourceId: owner.id, amount: damage, hitType: 'blast', x: o.x, y: cy, hpAfter: o.hp });
+        if (o.hp <= 0) {
+          this.onKill(owner);
+          this.destroy(o, 'hp');
+        }
+      }
+    }
   }
 
   private pulseEffects(t: TankState): void {
@@ -4508,6 +4544,7 @@ export class Battle {
         this.turretShoot(q, REALTIME.PULSE_SHARE);
         q.turnsLeft--;
       }
+      this.burstExpiredFamiliars();
       this.removeTurrets((r) => r.turnsLeft <= 0 || !this.tanks[r.ownerId]?.alive);
     }
     // 押すだけの固有スキルの場：誰の手番でも、手番の始めに効く（DECISIONS 284）。残りは置いた本人（いなければ誰か）の手番で減らす

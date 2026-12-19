@@ -41,6 +41,9 @@ export const PORTRAIT_FOCUS: Partial<Record<TankId, readonly [number, number]>> 
   seraph_knight: [231, 200],
   shadow_assassin: [251, 274],
   shadow_guard: [279, 42],
+  // ストーリーの専用キャラ（DECISIONS 479）
+  zakar: [205, 32],
+  drax_hunter: [250, 34],
   shadow_hunter: [219, 226],
   smoke_alchemist: [241, 173],
   star_princess: [260, 175],

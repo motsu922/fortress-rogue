@@ -1,5 +1,6 @@
 import type { WeaponId } from './weapons';
 import { HEAD_FIT } from './heads';
+import type { BossKitId } from './storyBosses';
 
 /**
  * ステータスで効くわざの種類（DECISIONS 439）。どこで効くかも種類で決まる。
@@ -61,7 +62,10 @@ export type LimitedId =
   | 'anemone'
   | 'harmonia'
   | 'clock_tinker'
-  | 'marionetta';
+  | 'marionetta'
+  // ストーリーの専用キャラ（DECISIONS 479）。敵として出る冥府の召喚士・ドラクスとは別のID（敵の強さは変えない）
+  | 'zakar'
+  | 'drax_hunter';
 /** 敵専用のモンスター（ガチャ・編成には出ない） */
 export type MonsterId = 'skeleton_warrior' | 'harpy' | 'dark_elf_sniper' | 'troll' | 'goblin_shield' | 'wisp' | 'goblin_archer' | 'goblin_bomber' | 'goblin_shaman' | 'orc_warrior' | 'orc_chief' | 'necromancer' | 'dragon' | 'cyclops' | 'golem' | 'hydra' | 'wolf' | 'slime' | 'king_slime' | 'mimic'
   // 第四部「竜血の誓い」の新しい敵（DECISIONS 460）：強さ・わざは元の魔物と同じで、名前と見た目だけ違う
@@ -278,6 +282,12 @@ export interface TankDef {
   openingFamiliar?: WeaponId;
   /** 守護：radius 内の味方（自分以外）が受けるダメージを mult 倍 */
   auraGuard?: { radius: number; mult: number };
+  /** わざの組（DECISIONS 479）：ストーリーの重要な敵のわざの作り変え（data/storyBosses.ts）を、このキャラにはいつも当てる */
+  kit?: BossKitId;
+  /** 冥府の契約（ザカール。DECISIONS 479）：自分の使い魔が時間切れで消えるとき、その場で爆ぜて radius 内の敵に damage（攻撃力が掛かる） */
+  familiarBurst?: { radius: number; damage: number };
+  /** 竜狩り（ドラクス。DECISIONS 479）：ボス・大きな魔物への一撃 ×big、移動封じの敵への一撃 ×bound（重なると掛け合わせ） */
+  hunter?: { big: number; bound: number };
   /** 自分の手番開始時にHPを最大HPの割合で回復 */
   regen?: number;
   /** 不死：1回だけ、倒れても最大HPのこの割合で起き上がる（骸骨戦士。DECISIONS 163） */
@@ -1189,6 +1199,21 @@ const LIMITED: TankDef[] = [
     description: '工具箱を背負った見習いのからくり技師。自分のぜんまい兵だけでなく、仲間の使い魔もねじを巻いて強くする。',
     maxHp: 1250, firepower: 1.0, weapons: ['tin_soldier', 'tune_up'], signature: 'tin_soldier', turretAura: 0.35,
     trait: { name: 'からくり整備', text: '攻撃は使い魔だけ・いるだけで、誰が置いたものでも味方全員の使い魔の攻撃 +35%' } }),
+  // ── ストーリーの専用キャラ（DECISIONS 479）：絵は敵の冥府の召喚士・ドラクスと同じ。わざは storyBosses の組を下敷きにした仲間用 ──
+  limited('vulcan', { id: 'zakar', rarity: 'SSR', name: 'ザカール', epithet: '冥府の召喚士', nameEn: 'ZAKAR', role: '召喚・魔法',
+    description: '娘を取り戻すため冥府の門を開き続けた、紋章を守る一族の元の長。門を自ら閉じたいまは、冥府の兵と竜を呼んで一行に力を貸す。',
+    maxHp: 1100, firepower: 1.1, weapons: ['normal', 'meteor', 'airstrike'], signature: 'meteor', kit: 'hero_zakar',
+    familiarBurst: { radius: 80, damage: 140 },
+    trait: { name: '冥府の契約', text: '冥府の門で呼んだ兵は、自分の手番3回のあいだ毎ターン近くの敵を撃つ・兵が時間切れで消えるとき、その場で爆ぜて周りの敵にダメージ・魔弾は敵の近くで敵へ曲がる' },
+    barrelStyle: 'staff', projectile: 'orb',
+    weaponNames: { normal: '冥弾', meteor: '冥府の門', airstrike: '冥竜の群れ' } }),
+  limited('guardian', { id: 'drax_hunter', rarity: 'SR', name: 'ドラクス', epithet: '竜狩り', nameEn: 'DRAX', role: '足止め・ボス狩り',
+    description: '竜を狩り、その血を集めていた男。竜の亡骸の手綱を失ったいまは、銛と網の腕を一行のために振るう。大物ほど燃える。',
+    maxHp: 1700, firepower: 0.85, armor: 0.85, moveRange: 80, weapons: ['normal', 'terrain', 'bulwark'], signature: 'terrain', kit: 'hero_drax',
+    hunter: { big: 1.3, bound: 1.3 },
+    trait: { name: '竜狩り', text: 'ボス・大きな魔物への一撃 ×1.3・網などで移動を封じた敵への一撃 ×1.3（重なると ×1.69）・竜血の壁は近くの仲間に盾を張る' },
+    barrelStyle: 'lance', projectile: 'arrow',
+    weaponNames: { normal: '竜狩りの銛', terrain: '竜狩りの網', bulwark: '竜血の壁' } }),
   // ── 計画の枠の外（残しているキャラ） ──
   limited('guardian', { id: 'shadow_guard', enemyOnly: true, rarity: 'SR', name: '影盾の騎士', nameEn: 'SHADOW GUARD', role: '防御・壁役',
     description: '影の大盾を構える騎士。守りの壁を築き、そばの仲間への攻撃を和らげる。',
@@ -1738,4 +1763,10 @@ export const SUPPORT_TANKS: TankDef[] = [TANKS.guardian, TANKS.medic, TANKS.comm
 /** 職業ごとの技の名前 */
 export function weaponLabel(def: TankDef, id: WeaponId, fallback: string): string {
   return def.weaponNames?.[id] ?? fallback;
+}
+
+/** 竜狩り（DECISIONS 479）の「大物」：ボスと、体の大きな魔物（当たり判定の面積がこの値以上。拡大後の画素） */
+export const BIG_PREY_AREA = 1100;
+export function isBigPrey(d: Pick<TankDef, 'boss' | 'monster' | 'hitbox'>): boolean {
+  return !!d.boss || (!!d.monster && d.hitbox.w * d.hitbox.h >= BIG_PREY_AREA);
 }
