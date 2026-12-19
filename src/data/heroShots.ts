@@ -96,6 +96,15 @@ export const HERO_SHOTS: Partial<Record<TankId, HeroShot>> = {
   // 岩の破片
   dragonblood: { thing: '竜の爪の刃', fx: 'rock', len: 22, colors: [0xffb030, 0x8a6a4a] },
   porter: { thing: '本物の石ころ', fx: 'rock', len: 11, spin: 'slow', colors: [0xb0a090, 0x6a5a4a] },
+  // ストーリーの専用キャラ・組み合わせの新キャラ（DECISIONS 479・480）：演出だけ。専用の投げる物の絵はまだ無く、各自の弾の絵のまま
+  zakar: { thing: '冥府の紫の魔弾', fx: 'shadow', len: 20, ghost: true, colors: [0xb040ff, 0x200a30] },
+  drax_hunter: { thing: '竜狩りの銛', fx: 'rock', len: 26, colors: [0xb070ff, 0x6a5a4a] },
+  baldo: { thing: '投げた剣', fx: 'holy', len: 22, spin: 'fast', colors: [0xffd070, 0xe8f4ff] },
+  olga: { thing: '紫の水晶の魔弾', fx: 'thunder', len: 20, colors: [0xc090ff, 0xffe27a] },
+  life_mage: { thing: '命の炎の玉', fx: 'flame', len: 22, colors: [0xff5a2a, 0xffd860] },
+  magnet_tinker: { thing: '磁石の弾', fx: 'gear', len: 14, spin: 'slow', colors: [0xff5070, 0xc8d0e0] },
+  firework_maker: { thing: '花火玉', fx: 'stardust', len: 14, spin: 'slow', colors: [0xffb040, 0xff5ab0] },
+  flag_captain: { thing: '隊長の旗槍', fx: 'holy', len: 26, colors: [0xffd040, 0xffffff] },
 };
 
 export function heroShot(defId: TankId | string): HeroShot | undefined {

@@ -4565,7 +4565,7 @@
         },
         "attack": {
           "row": 3,
-          "frames": 8,
+          "frames": 7,
           "fps": 18,
           "loop": false
         },
@@ -4625,7 +4625,7 @@
         },
         "hit": {
           "row": 4,
-          "frames": 3,
+          "frames": 2,
           "fps": 12,
           "loop": false
         },
@@ -4943,6 +4943,30 @@
     },
     "hero_marionetta": {
       "file": "proj_hero_marionetta.png",
+      "scale": 0.5
+    },
+    "flame_bolt": {
+      "file": "proj_flame_bolt.png",
+      "scale": 0.5
+    },
+    "magnet_shot": {
+      "file": "proj_magnet_shot.png",
+      "scale": 0.5
+    },
+    "big_magnet": {
+      "file": "proj_big_magnet.png",
+      "scale": 0.5
+    },
+    "firework": {
+      "file": "proj_firework.png",
+      "scale": 0.5
+    },
+    "starmine": {
+      "file": "proj_starmine.png",
+      "scale": 0.5
+    },
+    "flag_throw": {
+      "file": "proj_flag_throw.png",
       "scale": 0.5
     }
   },
