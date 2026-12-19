@@ -49,6 +49,8 @@ import type { HookSpot } from '../ai/traverse';
 import { actionIcon } from '../data/icons';
 import type { AllyOrder } from './realtimeAi';
 import { effectSheet, familiarAnimKey, familiarSheet, projectileImage } from '../rendering/spriteSheets';
+import { heroShot, heroShotArtKey } from '../data/heroShots';
+import { shotImpact, shotTrail } from '../effects/shotFx';
 import type { FamiliarAnim } from '../rendering/spriteSheets';
 import { TankView } from '../rendering/tankView';
 import { Material } from '../terrain/terrain';
@@ -128,7 +130,7 @@ export class BattleScene extends Phaser.Scene {
   /** からくり砲台（DECISIONS 195）：本体と、HPの帯 */
   /** 使い魔の見た目：本体（コンテナ）・HPの帯・絵（シートがあれば。DECISIONS 265）・左右の倍率・HPの帯の高さ */
   private turretViews = new Map<number, { body: Phaser.GameObjects.Container; bar: Phaser.GameObjects.Graphics; maxHp: number; sprite?: Phaser.GameObjects.Sprite; kind: 'cannon' | 'soldier' | 'knight' | 'shadow'; base: number; top: number }>();
-  private projViews = new Map<number, { core: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; lx: number; ly: number; look?: string; held?: boolean }>();
+  private projViews = new Map<number, { core: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; lx: number; ly: number; look?: string; held?: boolean; heroArt?: boolean }>();
   /** クリティカル／撃破時のズーム演出 */
   cinematic: { x: number; y: number; until: number; zoom: number } | null = null;
   private slowSpeed = 0.3;
@@ -1744,11 +1746,18 @@ export class BattleScene extends Phaser.Scene {
       let v = this.projViews.get(p.id);
       const w = WEAPONS[p.weaponId];
       const style = this.battle.defOf(this.battle.tanks[p.ownerId]).projectile ?? 'orb';
+      const ownerDef = this.battle.tanks[p.ownerId]?.defId;
+      const hs = ownerDef ? heroShot(ownerDef) : undefined;
       if (!v) {
         // 矢・刃・斧・岩・爆弾・羽根はドット絵、魔法は光球（分裂した子弾は小さな光）
         // 固有スキルの弾は専用の絵（あれば）、無ければ職業の弾の絵
-        const ext = p.generation === 0 ? projectileImage(p.weaponId) ?? projectileImage(style) : null;
-        const core = ext
+        // 英雄ごとの投擲物の絵（DECISIONS 480）：固有わざの絵 → 英雄の絵 → 職業の絵
+        const weaponArt = p.generation === 0 ? projectileImage(p.weaponId) : null;
+        const heroArt = p.generation === 0 && !weaponArt && hs && ownerDef ? projectileImage(heroShotArtKey(ownerDef)) : null;
+        const ext = weaponArt ?? heroArt ?? (p.generation === 0 ? projectileImage(style) : null);
+        const core = heroArt && hs
+          ? this.add.image(p.x, p.y, heroArt.key).setDepth(32)
+          : ext
           ? this.add.image(p.x, p.y, ext.key).setDepth(32).setScale(ext.scale)
           : style !== 'orb' && p.generation === 0
             ? this.add.image(p.x, p.y, `proj_${style}`).setDepth(32).setScale(UNIT_SCALE)
@@ -1764,6 +1773,10 @@ export class BattleScene extends Phaser.Scene {
           v.core.destroy();
           v.core = this.add.image(p.x, p.y, this.meteorTexture()).setDepth(33).setScale(0.6);
           v.glow.setScale(1.4).setTint(0xff6a20);
+        }
+        if (heroArt && hs) {
+          v.core.setScale(hs.len / Math.max(1, v.core.width));
+          v.heroArt = true;
         }
         this.projViews.set(p.id, v);
       }
@@ -1827,15 +1840,25 @@ export class BattleScene extends Phaser.Scene {
         v.ly = p.y;
         continue;
       }
-      if (p.generation === 0 && (style === 'blade' || style === 'axe')) v.core.rotation += 0.5 * (p.vx < 0 ? -1 : 1);
+      if (v.heroArt && hs) {
+        if (hs.spin === 'fast') v.core.rotation += 0.5 * (p.vx < 0 ? -1 : 1);
+        else if (hs.spin === 'slow') v.core.rotation += 0.12 * (p.vx < 0 ? -1 : 1);
+        else v.core.setRotation(Math.atan2(p.vy, p.vx));
+      } else if (p.generation === 0 && (style === 'blade' || style === 'axe')) v.core.rotation += 0.5 * (p.vx < 0 ? -1 : 1);
       else if (p.generation === 0 && (style === 'bomb' || style === 'potion')) v.core.rotation += 0.12 * (p.vx < 0 ? -1 : 1);
       else v.core.setRotation(Math.atan2(p.vy, p.vx));
       v.glow.setPosition(p.x, p.y).setAlpha(0.75 + Math.random() * 0.25);
       if (this.hitStop <= 0) {
-        this.effects.trail(p.x, p.y, p.vx, p.vy, w.fx.color, w.fx.trailColor, p.generation > 0);
-        // 発光する弾道の軌跡（レールガンは長く太く）
         const rail = w.id === 'rail';
-        this.effects.streak(v.lx, v.ly, p.x, p.y, w.fx.trailColor, rail ? 3 : p.dived ? 3 : 1.5, rail ? 0.7 : 0.3);
+        if (hs) {
+          // 英雄ごとの尾（雷光・炎・花びら…）。狙撃の長い線は残す
+          shotTrail(this.effects, hs, p.x, p.y, v.lx, v.ly, p.vx, p.vy, p.generation > 0, v.core.visible && p.generation === 0 && v.core.texture.key !== FX_ATLAS ? { key: v.core.texture.key, rot: v.core.rotation, scale: v.core.scaleX } : undefined);
+          if (rail) this.effects.streak(v.lx, v.ly, p.x, p.y, w.fx.trailColor, 3, 0.7);
+        } else {
+          this.effects.trail(p.x, p.y, p.vx, p.vy, w.fx.color, w.fx.trailColor, p.generation > 0);
+          // 発光する弾道の軌跡（レールガンは長く太く）
+          this.effects.streak(v.lx, v.ly, p.x, p.y, w.fx.trailColor, rail ? 3 : p.dived ? 3 : 1.5, rail ? 0.7 : 0.3);
+        }
         if (p.dived) this.effects.trail(p.x, p.y - 4, p.vx, p.vy, 0xffa040, 0xff3000, false);
         if ((p.pierceLeft ?? 0) > 0 && this.battle.terrain.isSolid(p.x, p.y)) this.effects.dust(p.x, p.y, Math.sign(p.vx) || 1);
       }
@@ -2692,6 +2715,13 @@ export class BattleScene extends Phaser.Scene {
         const fxName = this.fxFor(e.weaponId, this.lastShooterId);
         const sprite = !!effectSheet(fxName);
         this.effects.explosion(e.x, e.y, r, w.fx.color, colors, e.removed, sprite);
+        {
+          // 英雄ごとの着弾の弾け方（DECISIONS 480）
+          const oid = e.ownerId;
+          const odef = this.battle.tanks[oid]?.defId;
+          const ohs = odef ? heroShot(odef) : undefined;
+          if (ohs) shotImpact(this.effects, ohs, e.x, e.y, r, e.generation > 0);
+        }
         // 闇の渦・黄金の盾は描いた絵を一瞬出す（DECISIONS 303）
         if (w.warhead.pull && w.warhead.pull.radius <= 160) this.flashArt('fx_vortex', e.x, e.y, w.warhead.pull.radius * 1.5, 'vortex');
         else if (w.warhead.shield) this.flashArt('fx_gold_shield', e.x, e.y + 10, w.warhead.shield.radius * 2.2, 'shield');

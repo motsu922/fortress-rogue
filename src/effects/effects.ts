@@ -24,7 +24,7 @@ export interface EmitOptions {
   tex: string;
   /** 描いた粒の絵を使うとき（DECISIONS 475）：その絵の名前とコマ。無ければ tex（エフェクトのまとめ絵のコマ） */
   atlas?: string;
-  frame?: number;
+  frame?: number | string;
   x: number;
   y: number;
   vx?: number;
