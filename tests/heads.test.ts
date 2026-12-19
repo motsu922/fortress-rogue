@@ -65,3 +65,29 @@ describe('弾の向きで見る頭の判定', () => {
     expect(hit(100 + hb.w / 2 - 0.5, top + 0.5, { x: 0, y: 300 })).toBe('direct');
   });
 });
+
+/** 雷と使い魔の攻撃は、頭に当たってもクリティカルにしない（DECISIONS 509） */
+describe('雷・使い魔はクリティカルにならない', async () => {
+  const { Battle } = await import('../src/core/battle');
+  const b = new Battle({
+    seed: 1, stageId: 'canyon', mode: 'vsAi',
+    units: [
+      { tankId: 'vulcan', team: 0, controller: 'ai', difficulty: 'hard', name: 'A' },
+      { tankId: 'guardian', team: 1, controller: 'ai', difficulty: 'hard', name: 'B' },
+    ],
+  });
+  const [a, t] = b.tanks;
+  const head = b.defOf(t).weakPoints[0];
+  const hx = t.x + head.x * t.facing + (head.w / 2) * t.facing;
+  const hy = t.y + head.y + head.h / 2;
+  const down = { x: 0, y: 300 };
+  it('ふつうの弾は頭でクリティカル', () => {
+    expect(b.hitFor(a, t, hx, hy, t.id, WEAPONS.normal.warhead, 'normal', { dir: down })?.hitType).toBe('weak');
+  });
+  it('雷のわざ（雷撃・雷槍・月雷）の直撃はふつうの命中', () => {
+    for (const id of ['thunder', 'thunder_spear', 'moon_thunder'] as const) expect(b.hitFor(a, t, hx, hy, t.id, WEAPONS[id].warhead, id, { dir: down })?.hitType, id).toBe('direct');
+  });
+  it('使い魔の弾はふつうの命中', () => {
+    expect(b.hitFor(a, t, hx, hy, t.id, WEAPONS.normal.warhead, 'normal', { dir: down, familiar: true })?.hitType).toBe('direct');
+  });
+});

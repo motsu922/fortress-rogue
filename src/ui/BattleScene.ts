@@ -1153,7 +1153,7 @@ export class BattleScene extends Phaser.Scene {
       let dist = Infinity;
       for (const im of r.impacts) {
         for (const f of foes) {
-          dmg += b.hitFor(a, f, im.x, im.y, im.tankId, im.warhead, undefined, { dir: im.dir })?.damage ?? 0;
+          dmg += b.hitFor(a, f, im.x, im.y, im.tankId, im.warhead, w.id, { dir: im.dir })?.damage ?? 0;
           dist = Math.min(dist, Math.hypot(im.x - f.x, im.y - (f.y - b.defOf(f).hitbox.h / 2)));
         }
       }

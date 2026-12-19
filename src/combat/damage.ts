@@ -67,7 +67,7 @@ export function rayHitsWeakPoint(t: DamageTarget, px: number, py: number, dir: {
  */
 export function computeHit(
   target: DamageTarget,
-  impact: { x: number; y: number; directTankId?: number; dir?: { x: number; y: number } },
+  impact: { x: number; y: number; directTankId?: number; dir?: { x: number; y: number }; noHead?: boolean },
   warhead: WarheadDef,
   attackerFirepower: number,
   table: HitTable,
@@ -77,9 +77,12 @@ export function computeHit(
   let distance = 0;
   if (impact.directTankId === target.id) {
     const padBelow = table.weakPadBelow ?? table.weakPointPadding;
-    const head = impact.dir
-      ? rayHitsWeakPoint(target, impact.x, impact.y, impact.dir, table.headReach ?? 0, table.weakPointPadding, padBelow)
-      : hitsWeakPoint(target, impact.x, impact.y, table.weakPointPadding, padBelow);
+    // noHead：雷・使い魔の攻撃は頭に当たってもクリティカルにしない（DECISIONS 509）
+    const head = impact.noHead
+      ? false
+      : impact.dir
+        ? rayHitsWeakPoint(target, impact.x, impact.y, impact.dir, table.headReach ?? 0, table.weakPointPadding, padBelow)
+        : hitsWeakPoint(target, impact.x, impact.y, table.weakPointPadding, padBelow);
     if (head) {
       hitType = 'weak';
       multiplier = table.weakPoint;

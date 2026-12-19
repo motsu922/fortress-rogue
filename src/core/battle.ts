@@ -1161,7 +1161,10 @@ export class Battle {
     // 使い魔の弾は、置いた本人にも当たらない（DECISIONS 449）
     if (shot?.familiar && target.id === owner.id) return null;
     const tdef = this.defOf(target);
-    const r = computeHit({ id: target.id, x: target.x, y: target.y, facing: target.facing, def: tdef }, { x, y, directTankId, dir: shot?.dir }, wh, this.firepowerOf(owner), this.hitTableFor(owner));
+    // 雷（連鎖する雷のわざ）と使い魔（置いた使い魔・骸の弾）は、頭に当たってもクリティカルにしない（DECISIONS 509）。
+    // 雷はわざの元の定義で見る（仲間を通って雷が乗った矢などは、矢のままクリティカルになる）
+    const noHead = !!shot?.familiar || !!(weaponId ? this.weaponFor(owner, weaponId).warhead.chain : wh.chain);
+    const r = computeHit({ id: target.id, x: target.x, y: target.y, facing: target.facing, def: tdef }, { x, y, directTankId, dir: shot?.dir, noHead }, wh, this.firepowerOf(owner), this.hitTableFor(owner));
     if (!r) return null;
     const taken = (r.hitType === 'direct' || r.hitType === 'weak' ? (tdef.directTakenMult ?? 1) : (tdef.blastTakenMult ?? 1)) * this.guardFactor(target) * this.guardingFactor(target);
     // 弓使い（headshotKill）は矢の全部が、銃弾（executeOnWeak：狙撃・銃撃など）は、頭に当てれば一撃必殺（ボスは除く）
