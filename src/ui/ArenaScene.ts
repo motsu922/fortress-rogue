@@ -23,8 +23,7 @@ import { COLORS, NeonButton, drawCard, fadeIn, headerBar, openModal, sectionTitl
 import { rewardRow } from './rewardRow';
 import { rankEmblem } from './rankEmblem';
 import { arenaBg, arenaImage, hasArena } from './arenaLook';
-import { loadPortrait, portraitBox } from './portrait';
-import { PORTRAIT_H, PORTRAIT_W, hasPortrait, portraitKey } from '../data/portraits';
+import { loadPortrait } from './portrait';
 
 const TIER_COLOR = [COLORS.green, COLORS.cyan, COLORS.red];
 
@@ -42,7 +41,6 @@ export class ArenaScene extends Phaser.Scene {
   private netText?: Phaser.GameObjects.Text;
 
   create(data?: { keep?: boolean }) {
-    this.vsShown = false;
     fadeIn(this);
     services.bg?.setTheme('sunsetCanyon');
     // 闘技場の背景と曲（DECISIONS 468）。絵が無ければ今までの夕暮れの背景
@@ -387,7 +385,8 @@ export class ArenaScene extends Phaser.Scene {
             rivals: undefined,
           },
         };
-        this.showVs(o, () => this.scene.start('Select', { mode: 'vsAi', launch }));
+        // VS の幕は編成を済ませて出陣を押したあと、戦闘の直前に出す（DECISIONS 477。vsCurtain.ts）
+        this.scene.start('Select', { mode: 'vsAi', launch });
       },
     }).setName(gate ? 'arena-go-gate' : `arena-go-${o.tier}`);
   }
@@ -406,83 +405,4 @@ export class ArenaScene extends Phaser.Scene {
       .map((u) => u.tank);
   }
 
-  /**
-   * 挑むと、闘技場の「VS」の幕を出す（DECISIONS 468）。左に自分の編成、右に相手の英雄3人の立ち絵を並べる（DECISIONS 471）。
-   * 先頭（1人目）を手前の真ん中に大きく、残り2人を後ろの左右に少し小さく暗く。両側から滑り込む。約1.5秒、タップで飛ばせる。
-   * 立ち絵がまだ読めていなければ読めたところで出し、立ち絵の無い英雄はドット絵で出す。
-   */
-  private vsShown = false;
-  private showVs(o: PvpOpponent & { gate?: number }, go: () => void) {
-    if (this.vsShown) return;
-    this.vsShown = true;
-    audio.select();
-    const D = 5000;
-    const cx = 640;
-    const cy = 360;
-    const layer = this.add.container(0, 0).setDepth(D);
-    const shade = this.add.rectangle(cx, cy, 2560, 1440, 0x000000, 0.85).setInteractive();
-    layer.add(shade);
-    const back = arenaImage(this, 'arena_vs', cx, cy, 1280, 720);
-    if (back) layer.add(back);
-    const FOOT = 600;
-    const sideLayer = (ids: TankId[], left: boolean) => {
-      const box = this.add.container(left ? -260 : 260, 0);
-      layer.add(box);
-      // 手前の真ん中に先頭、後ろの左右に2人目・3人目
-      const spots = [
-        { x: left ? 300 : 980, h: 470, w: 330, tint: 0xffffff },
-        { x: left ? 140 : 1140, h: 400, w: 280, tint: 0x9a9a9a },
-        { x: left ? 455 : 825, h: 400, w: 280, tint: 0x9a9a9a },
-      ];
-      // 後ろの2人を先に置き、先頭を最後に（手前に）
-      const order = [1, 2, 0].filter((k) => k < ids.length);
-      const slots: Phaser.GameObjects.Container[] = [];
-      for (const k of order) {
-        const c = this.add.container(0, 0);
-        box.add(c);
-        slots[k] = c;
-      }
-      ids.forEach((id, k) => {
-        const sp = spots[k];
-        const c = slots[k];
-        const place = (key: string) => {
-          if (!c.active) return;
-          const src = this.textures.get(key).getSourceImage();
-          const bx = portraitBox(this, key);
-          const ky = src.height / PORTRAIT_H;
-          const kx = src.width / PORTRAIT_W;
-          const s = Math.min(sp.h / Math.max(1, (bx.bottom - bx.top) * ky), sp.w / Math.max(1, (bx.right - bx.left) * kx));
-          const ox = bx.cx / PORTRAIT_W;
-          const img = this.add.image(sp.x, FOOT, key).setOrigin(left ? ox : 1 - ox, bx.bottom / PORTRAIT_H).setScale(s).setFlipX(!left).setTint(sp.tint);
-          c.add(img);
-        };
-        if (!hasPortrait(id)) {
-          c.add(unitImage(this, sp.x, FOOT, id, left ? 0 : 1, (k === 0 ? 3.2 : 2.6) * PORTRAIT_SCALE).setFlipX(!left).setTint(sp.tint));
-        } else if (this.textures.exists(portraitKey(id))) place(portraitKey(id));
-        else loadPortrait(this, id, place);
-      });
-      this.tweens.add({ targets: box, x: 0, duration: 260, ease: 'Cubic.Out' });
-    };
-    sideLayer(this.myTeamIds(), true);
-    sideLayer(o.heroes.map((h) => h.tankId), false);
-    // 名前が読めるよう、足もとに暗い帯
-    const band = this.add.rectangle(cx, 664, 1280, 128, 0x000000, 0.55);
-    const myName = textJP(this, 300, 616, playerName(save), 26, COLORS.cyan).setOrigin(0.5, 0).setStroke('#1a0e06', 6);
-    const opName = textJP(this, 980, 616, o.name, 26, o.gate !== undefined ? COLORS.yellow : COLORS.red).setOrigin(0.5, 0).setStroke('#1a0e06', 6);
-    for (const n of [myName, opName]) if (n.width > 420) n.setScale(420 / n.width);
-    const vs = textPX(this, cx, cy - 20, 'VS', 110, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 10);
-    layer.add([band, myName, opName, vs]);
-    layer.setAlpha(0);
-    vs.setScale(2.2);
-    this.tweens.add({ targets: layer, alpha: 1, duration: 160 });
-    this.tweens.add({ targets: vs, scale: 1, duration: 260, delay: 120, ease: 'Back.Out' });
-    let done = false;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      go();
-    };
-    this.time.delayedCall(1500, finish);
-    shade.once('pointerdown', finish);
-  }
 }

@@ -108,9 +108,15 @@ export class TankView {
     this.oneShot = { anim: special && hasCast ? 'cast' : 'attack', t: 0 };
   }
 
-  hit() {
-    this.flash = 0.12;
-    this.kick = 1.4;
+  /** 被弾。strength：のけぞりの強さ（クリティカルは大きくのけぞる。DECISIONS 477） */
+  /** 勝利のよろこび：その場で何度か跳ねる（DECISIONS 477） */
+  private cheerT: number | null = null;
+  cheer(delay = 0) {
+    this.cheerT = -delay;
+  }
+  hit(strength = 1) {
+    this.flash = 0.12 * Math.min(2, strength);
+    this.kick = 1.4 * strength;
     if (this.state.alive) this.oneShot = { anim: 'hit', t: 0 };
   }
 
@@ -208,6 +214,15 @@ export class TankView {
           rot = -s.facing * 0.15 * (1 - shotT / 0.3); // のけぞる
           ox += Math.round((Math.random() - 0.5) * 2);
         }
+      }
+    }
+    if (this.cheerT !== null && s.alive) {
+      this.cheerT += dt;
+      if (this.cheerT > 0) {
+        // 3回跳ねて、最後は少し大きく
+        const n = Math.floor(this.cheerT / 0.42);
+        if (n < 3) oy -= Math.round(Math.sin(((this.cheerT % 0.42) / 0.42) * Math.PI) * (n === 2 ? 14 : 9));
+        else this.cheerT = null;
       }
     }
     this.body.setPosition(Math.round(s.x) + ox, Math.round(s.y) + oy);

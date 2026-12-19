@@ -17,6 +17,7 @@ import { skillStats, statSkillText } from './skillInfo';
 import { actionIcon, weaponIcon } from '../data/icons';
 import { PROGRESSION } from '../meta/progression';
 import { PILOTS } from '../data/pilots';
+import { storyStage } from '../data/story';
 import { LINK_STACK_POWER, LINK_TIER_COLOR, LINK_TIER_NAME, linkFor, linkIconKey, linkNoteText } from '../data/links';
 import type { LinkTier } from '../data/links';
 import { hasPortrait } from '../data/portraits';
@@ -34,6 +35,8 @@ import type { AllyOrder } from './realtimeAi';
 import { COLORS, GOLD, NeonButton, css, diamond, drawBar, drawFrame, drawPill, drawRibbon, gradientRect, linkIconRow, openModal, panel, textJP, textPX } from './widgets';
 
 const PANEL_Y = 590;
+/** 開始の演出の長さ（このあいだ戦闘の時間は止まる。DECISIONS 477） */
+const INTRO_MS = 1700;
 /** セミリアルタイムの POWER バーの枠（下の操作盤の左。絵の枠：public/ui/power_frame.webp） */
 const POWER_FRAME = { x: 10, y: 604, w: 720, h: 112 };
 /** その中の溝（強さが溜まる所）。押すと動き出し、もう一度押して止めると放つ */
@@ -140,6 +143,50 @@ interface FloatText {
   max: number;
   /** 重なりを避けるための上ずらし（画面のドット） */
   dy: number;
+  /** 見せ方（DECISIONS 477）。無しは今までの浮かぶ文字 */
+  kind?: 'damage' | 'crit' | 'tag' | 'stamp';
+  /** 数字とハンコは出た所（画面）に止める。カメラが動いても流れない */
+  sx?: number;
+  sy?: number;
+  /** ギザギザの印・札・ハンコの下地 */
+  g?: Phaser.GameObjects.Graphics;
+  /** 数え上げ：当たったキャラ・合計・いま見せている数 */
+  unitId?: number;
+  amount?: number;
+  shown?: number;
+  weight?: number;
+  /** 札を順に出すための待ち（秒） */
+  delay?: number;
+  /** 札：下地と文字をまとめた箱 */
+  box?: Phaser.GameObjects.Container;
+}
+
+/** ダメージの重さ（最大HPに対する割合）→ 数字の色。軽いと白、重いほど黄・橙・赤（DECISIONS 477） */
+function damageColor(w: number): number {
+  return w >= 0.45 ? 0xff4038 : w >= 0.25 ? 0xff9a3a : w >= 0.1 ? 0xffe060 : 0xffffff;
+}
+/** ダメージの重さ → 数字の大きさ */
+function damageSize(w: number, crit: boolean): number {
+  return crit ? Math.round(Math.min(72, 48 + w * 40)) : Math.round(Math.min(58, 30 + w * 50));
+}
+/** 漫画の衝撃のような黄色いギザギザの印（クリティカル。DECISIONS 477） */
+function drawBurst(g: Phaser.GameObjects.Graphics, r: number, seed: number) {
+  g.clear();
+  const spikes = 14;
+  const pts = (k: number, jitter: number) => {
+    const out: Phaser.Math.Vector2[] = [];
+    for (let i = 0; i < spikes * 2; i++) {
+      const a = (i / (spikes * 2)) * Math.PI * 2 - Math.PI / 2;
+      const j = 1 + Math.sin(seed * 7.1 + i * 2.3) * jitter;
+      const rr = (i % 2 === 0 ? r : r * 0.62) * k * j;
+      out.push(new Phaser.Math.Vector2(Math.cos(a) * rr * 1.18, Math.sin(a) * rr));
+    }
+    return out;
+  };
+  g.fillStyle(0x1a0604, 1).fillPoints(pts(1.12, 0.12), true);
+  g.fillStyle(0xd8301c, 1).fillPoints(pts(1.04, 0.12), true);
+  g.fillStyle(0xffd23a, 1).fillPoints(pts(0.9, 0.12), true);
+  g.fillStyle(0xfff4a8, 1).fillPoints(pts(0.55, 0.06), true);
 }
 
 export class HudScene extends Phaser.Scene {
@@ -193,6 +240,90 @@ export class HudScene extends Phaser.Scene {
   }
 
   /** 戦闘の場面の知らせを受け取る。この HUD が終わるときに外す（残すと次の戦闘で前の戦闘を見てしまう） */
+  /** 開始の演出：黒い帯が閉じ、戦場の名前と「味方 VS 敵」、最後に「戦闘開始!」を叩きつける（DECISIONS 477） */
+  private playIntro() {
+    const b = this.bs.battle;
+    const cfg = this.bs.config;
+    const st = cfg.story ? storyStage(cfg.story.stageId) : undefined;
+    const place = st ? `${st.id}  ${st.name}` : cfg.expedition ? `遠征  深度 ${cfg.expedition.depth ?? 1}` : cfg.arena ? `対戦  ${cfg.arena.name}` : cfg.event ? 'イベント' : '戦闘';
+    const ally = b.tanks.find((t) => t.team === PLAYER_TEAM && !t.mob);
+    const foes = b.tanks.filter((t) => t.team !== PLAYER_TEAM && !t.mob && !t.dormant);
+    const boss = foes.slice().sort((p, q) => q.maxHp - p.maxHp)[0];
+    const left = ally ? b.defOf(ally).name : '味方';
+    const right = b.swarm && !boss ? '魔物の群れ' : boss ? b.defOf(boss).name : '敵';
+    const root = this.add.container(0, 0).setDepth(140);
+    // 上下の黒い帯
+    const top = this.add.rectangle(640, -60, 2560, 120, 0x07040c, 0.92);
+    const bot = this.add.rectangle(640, 780, 2560, 120, 0x07040c, 0.92);
+    // 真ん中の光の帯
+    const band = this.add.rectangle(640, 330, 2560, 150, 0x1a0c2a, 0.78).setScale(1, 0);
+    const line1 = this.add.rectangle(640, 255, 2560, 3, GOLD, 0.9).setScale(0, 1);
+    const line2 = this.add.rectangle(640, 405, 2560, 3, GOLD, 0.9).setScale(0, 1);
+    const placeT = textJP(this, 640, 282, place, 22, COLORS.yellow).setOrigin(0.5).setStroke('#120a10', 5).setAlpha(0);
+    const lT = textJP(this, 640 - 70, 338, left, 34, 0x9ad0ff).setOrigin(1, 0.5).setStroke('#08101e', 7).setAlpha(0);
+    const rT = textJP(this, 640 + 70, 338, right, 34, 0xff9a8a).setOrigin(0, 0.5).setStroke('#1e0808', 7).setAlpha(0);
+    const vs = textPX(this, 640, 340, 'VS', 30, 0xffffff).setOrigin(0.5).setStroke('#2a0600', 8).setAlpha(0).setScale(3);
+    const go = textJP(this, 640, 330, '戦闘開始!', 64, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 12).setAlpha(0).setScale(2.4);
+    go.setShadow(0, 5, '#000000', 8, true, true);
+    root.add([top, bot, band, line1, line2, placeT, lT, rT, vs, go]);
+    const tw = (o: object) => this.tweens.add(o as Phaser.Types.Tweens.TweenBuilderConfig);
+    tw({ targets: top, y: 40, duration: 220, ease: 'Cubic.out' });
+    tw({ targets: bot, y: 680, duration: 220, ease: 'Cubic.out' });
+    tw({ targets: band, scaleY: 1, duration: 200, delay: 120, ease: 'Cubic.out' });
+    tw({ targets: [line1, line2], scaleX: 1, duration: 260, delay: 160, ease: 'Cubic.out' });
+    tw({ targets: placeT, alpha: 1, y: 272, duration: 220, delay: 260 });
+    tw({ targets: lT, alpha: 1, x: { from: 640 - 380, to: 640 - 70 }, duration: 260, delay: 320, ease: 'Back.out' });
+    tw({ targets: rT, alpha: 1, x: { from: 640 + 380, to: 640 + 70 }, duration: 260, delay: 320, ease: 'Back.out' });
+    tw({ targets: vs, alpha: 1, scale: 1, duration: 200, delay: 520, ease: 'Back.out', onComplete: () => {
+      audio.select();
+      this.bs.cameras.main.shake(120, 0.004);
+    } });
+    // 名前と VS を消して「戦闘開始!」をドンと出す
+    tw({ targets: [placeT, lT, rT, vs], alpha: 0, duration: 160, delay: 1050 });
+    tw({ targets: go, alpha: 1, scale: 1, duration: 180, delay: 1150, ease: 'Back.out', onComplete: () => {
+      const fl = this.add.rectangle(640, 360, 2560, 1440, 0xffffff, 0.35).setDepth(139).setBlendMode(blend.glow);
+      this.tweens.add({ targets: fl, alpha: 0, duration: 240, onComplete: () => fl.destroy() });
+      if (settings.shake) this.bs.cameras.main.shake(200, 0.008);
+      haptic('medium');
+    } });
+    tw({ targets: [top, bot, band, line1, line2], alpha: 0, duration: 280, delay: INTRO_MS - 150 });
+    tw({ targets: go, alpha: 0, scale: 1.3, duration: 300, delay: INTRO_MS + 250, onComplete: () => root.destroy() });
+  }
+
+  /** 勝利の演出：光の筋の上に「VICTORY」、紙吹雪（DECISIONS 477） */
+  private playVictory() {
+    const root = this.add.container(640, 250).setDepth(140);
+    const rays = this.add.graphics().setBlendMode(blend.glow);
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      rays.fillStyle(i % 2 ? 0xffe8a0 : 0xffc040, 0.22);
+      rays.fillTriangle(0, 0, Math.cos(a - 0.09) * 520, Math.sin(a - 0.09) * 520, Math.cos(a + 0.09) * 520, Math.sin(a + 0.09) * 520);
+    }
+    rays.setScale(0);
+    const ribbon = this.add.graphics();
+    drawRibbon(ribbon, 0, 8, 620, 110, COLORS.yellow);
+    ribbon.setScale(0.1, 1).setAlpha(0);
+    const t = textPX(this, 0, 0, 'VICTORY', 46, 0xfff0a0).setOrigin(0.5).setStroke('#3a1a00', 10).setScale(3).setAlpha(0);
+    t.setShadow(0, 6, '#000000', 8, true, true);
+    const sub = textJP(this, 0, 74, '勝利!', 28, COLORS.text).setOrigin(0.5).setStroke('#1a0e06', 6).setAlpha(0);
+    root.add([rays, ribbon, t, sub]);
+    this.tweens.add({ targets: rays, scale: 1, duration: 420, ease: 'Cubic.out' });
+    this.tweens.add({ targets: rays, angle: 40, duration: 3400 });
+    this.tweens.add({ targets: ribbon, scaleX: 1, alpha: 1, duration: 220, delay: 120, ease: 'Cubic.out' });
+    this.tweens.add({ targets: t, scale: 1, alpha: 1, duration: 260, delay: 160, ease: 'Back.out', onComplete: () => {
+      const fl = this.add.rectangle(640, 360, 2560, 1440, 0xffffff, 0.4).setDepth(139).setBlendMode(blend.glow);
+      this.tweens.add({ targets: fl, alpha: 0, duration: 300, onComplete: () => fl.destroy() });
+    } });
+    this.tweens.add({ targets: sub, alpha: 1, y: 66, duration: 240, delay: 420 });
+    // 紙吹雪：色とりどりの小さな紙が上から舞い落ちる
+    const colors = [0xffd84d, 0xff7a8a, 0x8ad8ff, 0x9aff8a, 0xffffff, 0xd8a0ff];
+    for (let i = 0; i < 70; i++) {
+      const x = 640 + (Math.random() - 0.5) * 1500;
+      const p = this.add.rectangle(x, -20 - Math.random() * 240, 6 + Math.random() * 6, 10 + Math.random() * 8, colors[i % colors.length]).setDepth(141).setAngle(Math.random() * 360);
+      this.tweens.add({ targets: p, y: 760, x: x + (Math.random() - 0.5) * 220, angle: p.angle + 360 + Math.random() * 540, duration: 2200 + Math.random() * 1400, delay: 200 + Math.random() * 700, ease: 'Sine.in', onComplete: () => p.destroy() });
+    }
+  }
+
   private onBattle(ev: string, fn: (...args: never[]) => void) {
     this.bs.events.on(ev, fn);
     this.events.once('shutdown', () => this.bs.events.off(ev, fn));
@@ -348,6 +479,7 @@ export class HudScene extends Phaser.Scene {
       list.forEach((t, i) => this.addCard(t, x0 + Math.floor(i / rows) * (cw + 8), 4 + (i % rows) * rh, cw, rh));
     };
     // リアルタイムは左上に味方の札を出さず、拡大率のバーを置く（味方のHP・交代は下の仲間ボタン）
+    // セミリアルタイムは HP を下の一覧だけに出す（上と下で二重にしない。DECISIONS 477）。左上の札は名前と連鎖の印だけ
     if (!this.bs.realtime) layout(allies, 14 - edge, 392);
     this.zb = this.bs.realtime ? ZOOM_BAR_TOP : ZOOM_BAR;
     if (b.swarm) {
@@ -355,8 +487,8 @@ export class HudScene extends Phaser.Scene {
       const cx = 874 + edge + (enemies.length ? 392 - cw : 0);
       this.swarmCount = textJP(this, cx + cw / 2, 8, '', 24, 0xffc0b0).setOrigin(0.5, 0).setStroke('#1a0e06', 5).setDepth(6);
       this.swarmWave = textJP(this, cx + cw / 2, 38, '', 15, COLORS.yellow).setOrigin(0.5, 0).setStroke('#1a0e06', 4).setDepth(6);
-      if (enemies.length) layout(enemies, 874 + edge, 392 - cw - 8);
-    } else layout(enemies, 874 + edge, 392);
+      if (enemies.length && !slimTop) layout(enemies, 874 + edge, 392 - cw - 8);
+    } else if (!slimTop) layout(enemies, 874 + edge, 392);
 
     // 中央：ターンと風
     this.turnText = textJP(this, 640, 6, 'ターン 1', 15, COLORS.dim).setOrigin(0.5, 0).setVisible(!slimTop);
@@ -571,14 +703,14 @@ export class HudScene extends Phaser.Scene {
       o.icon.setVisible(false);
       o.label.setVisible(false);
     }
+    this.onBattle('battleShow', (win: boolean) => {
+      if (win) this.playVictory();
+    });
     this.onBattle('perfect', () => {
       // 頭へのクリティカル：白い閃光＋大きな見出し（DECISIONS 474 で「会心の一撃」から呼び名を変えた）
-      const fl = this.add.rectangle(640, 360, 2560, 1440, 0xffffff, 0.45).setDepth(98).setBlendMode(blend.glow);
-      this.tweens.add({ targets: fl, alpha: 0, duration: 260, onComplete: () => fl.destroy() });
-      this.banner('クリティカル!!', COLORS.yellow, true);
-      const sub = textJP(this, 640, 322, '頭を射抜いた!', 24, COLORS.text).setOrigin(0.5).setDepth(100).setAlpha(0).setStroke('#1a0e06', 6);
-      this.tweens.add({ targets: sub, alpha: 1, x: { from: 560, to: 640 }, duration: 180, delay: 120, ease: 'Back.out' });
-      this.tweens.add({ targets: sub, alpha: 0, delay: 1250, duration: 300, onComplete: () => sub.destroy() });
+      // DECISIONS 477：文字の帯はやめ、当たった所の黄色いギザギザの印（数字の見せ方）で見せる。白い閃光だけ残す
+      const fl = this.add.rectangle(640, 360, 2560, 1440, 0xffffff, 0.5).setDepth(98).setBlendMode(blend.glow);
+      this.tweens.add({ targets: fl, alpha: 0, duration: 220, onComplete: () => fl.destroy() });
     });
     this.onBattle('destroyed', (e: Extract<BattleEvent, { type: 'destroyed' }>) => {
       const t = b.tanks[e.unitId];
@@ -590,9 +722,12 @@ export class HudScene extends Phaser.Scene {
       // セミリアルタイム：まだ誰の番でもない。ゲージが満ちたキャラから動く
       const first = b.tanks.find((t) => t.team === PLAYER_TEAM && t.controller === 'human');
       if (first) this.buildWeaponButtons(first);
-      this.banner('戦闘開始！', COLORS.yellow, false);
-      const hint = textJP(this, 640, 170, '下のゲージが満ちたキャラから動く／動いている間はゲージが止まる／速さはメニュー（≡）で変えられる', 18, COLORS.text).setOrigin(0.5).setDepth(100).setStroke('#1a0e06', 5);
-      this.tweens.add({ targets: hint, alpha: 0, delay: 4200, duration: 600, onComplete: () => hint.destroy() });
+      // 開始の演出（DECISIONS 477）：黒い帯・戦場の名前・味方 VS 敵 → 「戦闘開始!」。そのあいだ戦闘の時間は止める
+      this.bs.holdFor(INTRO_MS);
+      this.playIntro();
+      const hint = textJP(this, 640, 170, '下のゲージが満ちたキャラから動く／動いている間はゲージが止まる／速さはメニュー（≡）で変えられる', 18, COLORS.text).setOrigin(0.5).setDepth(100).setStroke('#1a0e06', 5).setAlpha(0);
+      this.tweens.add({ targets: hint, alpha: 1, delay: INTRO_MS, duration: 200 });
+      this.tweens.add({ targets: hint, alpha: 0, delay: INTRO_MS + 4200, duration: 600, onComplete: () => hint.destroy() });
     } else this.onTurnStart({ type: 'turnStart', tick: 0, unitId: b.activeId, wind: b.wind, turn: b.turn });
     this.setupKeyboard();
   }
@@ -850,7 +985,8 @@ export class HudScene extends Phaser.Scene {
         const name = textJP(this, x + 8, y + rh / 2, def.name, fs, ally ? COLORS.text : 0xffc0b0).setOrigin(0, 0.5).setDepth(6).setStroke('#1a0e06', 3);
         const barW = 92;
         const barX = x + w - barW - 6;
-        const hp = ally ? textJP(this, barX - 8, y + rh / 2, '', fs, COLORS.text).setOrigin(1, 0.5).setDepth(6).setStroke('#1a0e06', 3) : undefined;
+        // HP の数字は敵にも出す（上の札を出さなくなったので、ここだけで分かるように。DECISIONS 477）
+        const hp = textJP(this, barX - 8, y + rh / 2, '', fs, COLORS.text).setOrigin(1, 0.5).setDepth(6).setStroke('#1a0e06', 3);
         // 名前が長いときは縮める（HP の数字・ゲージに重ねない）
         const room = (hp ? barX - 74 : barX - 6) - (x + 8);
         if (name.width > room) name.setScale(room / name.width, 1);
@@ -1998,12 +2134,16 @@ export class HudScene extends Phaser.Scene {
       // 後の波でまだ出ていない敵は札を見せない（DECISIONS 338）
       c.icon.setVisible(!t.dormant);
       c.name.setVisible(!t.dormant);
-      c.hp.setVisible(!t.dormant);
+      // セミリアルタイム：HP は下の一覧だけ（DECISIONS 477）
+      const hpHere = !this.bs.fortressAim;
+      c.hp.setVisible(!t.dormant && hpHere);
       if (t.dormant) continue;
       const ci = Math.min(2, t.team);
       const big = c.h > 30;
       const col = t.alive ? TEAM_HP[ci] : 0x4a3a30;
-      if (big) drawBar(g, c.x + 46, c.y + 26, c.w - 46, 16, t.hp / t.maxHp, col);
+      if (!hpHere) {
+        /* 札は名前だけ */
+      } else if (big) drawBar(g, c.x + 46, c.y + 26, c.w - 46, 16, t.hp / t.maxHp, col);
       else {
         const bx = c.x + Math.min(Math.max(124, c.name.width + 32), c.w * 0.6);
         drawBar(g, bx, c.y + 3, c.w - (bx - c.x) - 48, Math.max(6, c.h - 7), t.hp / t.maxHp, col);
@@ -2237,6 +2377,10 @@ export class HudScene extends Phaser.Scene {
     const pop = this.bs.popups;
     while (pop.length) {
       const p = pop.shift()!;
+      if (p.kind) {
+        this.spawnFloat(p);
+        continue;
+      }
       const t = textJP(this, 0, 0, p.text, p.big ? 30 : 18, p.color).setOrigin(0.5).setDepth(90);
       t.setStroke('#1a0e06', 5);
       // 同じ所にまだ浮いている文字があれば、上へずらして重ならないように
@@ -2244,14 +2388,18 @@ export class HudScene extends Phaser.Scene {
       const h = p.big ? 30 : 22;
       const zoom = this.bs.cameras.main.zoom;
       const occupied = this.floats
-        .filter((f) => Math.abs(f.wx - p.x) < 60 && Math.abs(f.wy - p.y) < 30)
+        .filter((f) => !f.kind && Math.abs(f.wx - p.x) < 60 && Math.abs(f.wy - p.y) < 30)
         .map((f) => -(f.life / f.max) * 40 + f.dy + (f.wy - p.y) * zoom);
       let dy = 0;
       for (let tries = 0; tries < 8 && occupied.some((y) => Math.abs(y - dy) < h); tries++) dy -= h;
-      this.floats.push({ t, wx: p.x, wy: p.y, life: 0, max: p.big ? 1.6 : 1.1, dy });
+      this.floats.push({ t, wx: p.x, wy: p.y, life: 0, max: p.big ? 1.9 : 1.4, dy });
     }
     for (let i = this.floats.length - 1; i >= 0; i--) {
       const f = this.floats[i];
+      if (f.kind) {
+        if (this.stepFloat(f, dt)) this.floats.splice(i, 1);
+        continue;
+      }
       f.life += dt;
       const s = this.worldToScreen(f.wx, f.wy);
       const k = f.life / f.max;
@@ -2266,6 +2414,124 @@ export class HudScene extends Phaser.Scene {
         this.floats.splice(i, 1);
       }
     }
+  }
+
+  /**
+   * 数字が主役の見せ方（DECISIONS 477）。
+   * damage：弾んで出る数字。重いほど大きく白→黄→橙→赤。同じ相手に続けて当たると合計を数え上げる。出た所（画面）に約2秒止まる。
+   * crit：黄色いギザギザの印の中に特大の数字。tag：状態の小さな札を相手の横に順に並べる。stamp：撃破のハンコ。
+   */
+  private spawnFloat(p: import('./BattleScene').Popup) {
+    const s = this.worldToScreen(p.x, p.y);
+    const clampX = (x: number) => Phaser.Math.Clamp(x, 110, 1170);
+    const clampY = (y: number) => Phaser.Math.Clamp(y, 140, PANEL_Y - 30);
+    if (p.kind === 'damage' || p.kind === 'crit') {
+      const crit = p.kind === 'crit';
+      // 同じ相手に続けて当たった：合計を数え上げる（多段・連射・連鎖）
+      const prev = this.floats.find((f) => (f.kind === 'damage' || f.kind === 'crit') && f.unitId === p.unitId && f.life < 0.75);
+      if (prev) {
+        prev.amount = (prev.amount ?? 0) + (p.amount ?? 0);
+        prev.weight = Math.min(1, (prev.weight ?? 0) + (p.weight ?? 0));
+        prev.life = Math.min(prev.life, 0.1);
+        if (crit && prev.kind !== 'crit') {
+          prev.kind = 'crit';
+          prev.max = 2.2;
+          prev.g ??= this.add.graphics().setDepth(89);
+        }
+        const w = prev.weight ?? 0;
+        prev.t.setFontSize(damageSize(w, prev.kind === 'crit'));
+        if (prev.kind === 'crit') prev.t.setColor('#ff2a18');
+        else if (!p.color) prev.t.setColor(css(damageColor(w)));
+        if (prev.g && prev.kind === 'crit') drawBurst(prev.g, 40 + w * 30, prev.unitId ?? 0);
+        return;
+      }
+      const w = p.weight ?? 0;
+      const color = crit ? 0xff2a18 : p.color || damageColor(w);
+      const t = textPX(this, 0, 0, p.text, 8, color).setOrigin(0.5).setDepth(90);
+      t.setFontSize(damageSize(w, crit)).setStroke(crit ? '#2a0600' : '#1a0e06', crit ? 8 : 7);
+      let g: Phaser.GameObjects.Graphics | undefined;
+      if (crit) {
+        g = this.add.graphics().setDepth(89);
+        drawBurst(g, 40 + w * 30, (p.unitId ?? 0) + p.x);
+      }
+      this.floats.push({ t, g, kind: p.kind, wx: p.x, wy: p.y, sx: clampX(s.x), sy: clampY(s.y - 6), life: 0, max: crit ? 2.2 : 2.0, dy: 0, unitId: p.unitId, amount: p.amount, shown: 0, weight: w });
+      return;
+    }
+    if (p.kind === 'tag') {
+      // 細かい数字や説明（「（3ターン）」など）は札では省く。くわしくはキャラの説明で
+      const text = p.text.replace(/（[^）]*）/g, '').trim();
+      const near = this.floats.filter((f) => f.kind === 'tag' && Math.abs(f.wx - p.x) < 50 && f.life < f.max - 0.3);
+      const t = textJP(this, 0, 0, text, 16, p.color).setOrigin(0, 0.5).setDepth(91);
+      t.setStroke('#120a10', 4);
+      const g = this.add.graphics().setDepth(90);
+      const w = t.width + 18;
+      g.fillStyle(0x140c18, 0.86).fillRoundedRect(-8, -14, w, 28, 8);
+      g.lineStyle(2, p.color, 0.95).strokeRoundedRect(-8, -14, w, 28, 8);
+      g.fillStyle(p.color, 1).fillCircle(2, 0, 3);
+      t.setX(10);
+      const box = this.add.container(0, 0, [g, t]).setDepth(90);
+      // 札は下地と文字を箱ごと動かす。近くに札があれば少しずつ遅らせて、上へ順に積む
+      box.setAlpha(0);
+      this.floats.push({ t, g, box, kind: 'tag', wx: p.x, wy: p.y, life: 0, max: 1.9, dy: near.length * 30, delay: near.length * 0.14 });
+      return;
+    }
+    // stamp：撃破のハンコ
+    const t = textJP(this, 0, 0, p.text, 40, p.color).setOrigin(0.5).setDepth(92);
+    t.setStroke('#1a0406', 7);
+    const g = this.add.graphics().setDepth(91);
+    const w = t.width + 34;
+    const h = 64;
+    g.fillStyle(0x1a0608, 0.55).fillRoundedRect(-w / 2, -h / 2, w, h, 12);
+    g.lineStyle(5, p.color, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 12);
+    g.lineStyle(2, p.color, 0.7).strokeRoundedRect(-w / 2 + 7, -h / 2 + 7, w - 14, h - 14, 8);
+    this.floats.push({ t, g, kind: 'stamp', wx: p.x, wy: p.y, sx: clampX(s.x), sy: clampY(s.y - 30), life: 0, max: 1.9, dy: 0 });
+  }
+
+  /** 新しい見せ方の1コマ。消えたら true */
+  private stepFloat(f: FloatText, dt: number): boolean {
+    if (f.delay && f.delay > 0) {
+      f.delay -= dt;
+      return false;
+    }
+    f.life += dt;
+    const L = f.life;
+    const fade = L > f.max - 0.35 ? Math.max(0, (f.max - L) / 0.35) : 1;
+    if (f.kind === 'damage' || f.kind === 'crit') {
+      // 数え上げ：見せている数を合計へ近づける
+      const target = f.amount ?? 0;
+      f.shown = (f.shown ?? 0) + (target - (f.shown ?? 0)) * Math.min(1, dt * 16);
+      if (Math.abs(target - f.shown) < 1) f.shown = target;
+      const txt = String(Math.round(f.shown));
+      if (f.t.text !== txt) f.t.setText(txt);
+      // ボンと弾む：一気に大きく → 少し縮む → 落ち着く。最初に少し跳ね上がる
+      const sc = L < 0.07 ? 0.3 + (L / 0.07) * 1.5 : L < 0.2 ? 1.8 - ((L - 0.07) / 0.13) * 0.92 : L < 0.3 ? 0.88 + ((L - 0.2) / 0.1) * 0.12 : 1;
+      const hop = L < 0.25 ? Math.sin((L / 0.25) * Math.PI) * 22 : 0;
+      const rise = L > f.max - 0.35 ? (L - (f.max - 0.35)) * 40 : 0;
+      const x = f.sx ?? 0;
+      const y = (f.sy ?? 0) - hop - rise - (f.kind === 'crit' ? 4 : 0);
+      f.t.setPosition(x, y).setScale(sc).setAlpha(fade);
+      if (f.g) {
+        const gs = L < 0.09 ? (L / 0.09) * 1.4 : L < 0.22 ? 1.4 - ((L - 0.09) / 0.13) * 0.4 : 1 + Math.sin(L * 9) * 0.03;
+        f.g.setPosition(x, y + 2).setScale(gs).setRotation(L < 0.22 ? -0.5 + (L / 0.22) * 0.5 : Math.sin(L * 3) * 0.04).setAlpha(fade);
+      }
+    } else if (f.kind === 'tag' && f.box) {
+      const s = this.worldToScreen(f.wx, f.wy);
+      const off = s.x < -20 || s.x > 1300 || s.y < 40 || s.y > PANEL_Y + 20;
+      const slide = L < 0.15 ? (1 - L / 0.15) * 18 : 0;
+      f.box.setVisible(!off).setPosition(Phaser.Math.Clamp(s.x + 30 + slide, 110, 1120), Phaser.Math.Clamp(s.y - 20 - f.dy, 130, PANEL_Y - 24)).setAlpha(Math.min(1, L / 0.12) * fade);
+    } else if (f.kind === 'stamp') {
+      // ハンコ：大きく傾いて落ちてきて、ドンと止まる
+      const sc = L < 0.13 ? 2.6 - (L / 0.13) * 1.75 : L < 0.22 ? 0.85 + ((L - 0.13) / 0.09) * 0.15 : 1;
+      const rot = -0.14 + (L < 0.13 ? (1 - L / 0.13) * -0.25 : 0);
+      for (const o of [f.t, f.g!]) o.setPosition(f.sx ?? 0, f.sy ?? 0).setScale(sc).setRotation(rot).setAlpha(Math.min(1, L / 0.06) * fade);
+    }
+    if (L >= f.max) {
+      f.t.destroy();
+      f.g?.destroy();
+      f.box?.destroy();
+      return true;
+    }
+    return false;
   }
 
   /** 画面外の敵・弾の方向表示 */
@@ -2297,7 +2563,7 @@ export class HudScene extends Phaser.Scene {
       else g.fillTriangle(x, y + 38, x - 14, y + 16, x + 14, y + 16);
       let t = this.offscreen[n];
       if (!t) {
-        t = textPX(this, 0, 0, '', 10, color).setOrigin(0.5);
+        t = textPX(this, 0, 0, '', 13, color).setOrigin(0.5).setStroke('#120a10', 4);
         this.offscreen.push(t);
       }
       t.setText(label).setColor('#ffffff').setStroke('#120a10', 3).setPosition(s.x < L ? x + 6 : s.x > R ? x - 6 : x, y).setVisible(true);

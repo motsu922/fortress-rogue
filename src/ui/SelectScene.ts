@@ -30,6 +30,8 @@ import { materialIcon, orbIcon } from './materialIcon';
 import { awakenWithStone, canAwakenWithStone, rerollCost, rerollGear } from '../meta/orb';
 import type { HeroUnit } from '../meta/collection';
 import { persist, save } from '../meta/store';
+import { playerName } from '../meta/pvp';
+import { showVsCurtain } from './vsCurtain';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { menuBg } from './menuBg';
 import { services } from './services';
@@ -114,6 +116,7 @@ export class SelectScene extends Phaser.Scene {
 
   init(data: { mode?: BattleMode; config?: BattleConfig; launch?: SelectLaunch; edit?: boolean }) {
     this.launch = data.launch ?? null;
+    this.vsShowing = false;
     this.editOnly = !!data.edit && !this.launch;
     this.settingsBtn = undefined;
     this.mode = data.mode ?? data.config?.mode ?? 'vsAi';
@@ -1621,6 +1624,20 @@ export class SelectScene extends Phaser.Scene {
       stageId: this.stageId,
       ...(this.launch?.config ?? {}),
     };
+    // 対戦：編成を済ませたら、戦闘の直前に VS の幕（DECISIONS 477）
+    const arena = config.arena;
+    if (arena) {
+      if (this.vsShowing) return;
+      this.vsShowing = true;
+      const myIds = save.team
+        .map((s) => unitById(save, s.unit))
+        .filter((u): u is NonNullable<typeof u> => !!u)
+        .slice(0, 3)
+        .map((u) => u.tank);
+      showVsCurtain(this, { myIds, myName: playerName(save), opIds: (config.enemies ?? []).map((e) => e.tankId), opName: arena.name, gate: arena.gate !== undefined }, () => this.scene.start('Battle', { config }));
+      return;
+    }
     this.scene.start('Battle', { config });
   }
+  private vsShowing = false;
 }

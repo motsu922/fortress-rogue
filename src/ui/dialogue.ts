@@ -27,7 +27,8 @@ export function speakerName(l: StoryLine): string {
 /** 会話を流す。終わったら onDone（スキップでも） */
 export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], onDone: () => void): Phaser.GameObjects.Container {
   const root = scene.add.container(0, 0).setDepth(6000).setName('dialogue');
-  const dim = scene.add.rectangle(640, 360, 2560, 1440, 0x08060c, 0.55).setInteractive();
+  // 後ろの画面（章のカードなど）が透けてごちゃつかないよう、しっかり暗くする（DECISIONS 477。前は 0.55）
+  const dim = scene.add.rectangle(640, 360, 2560, 1440, 0x08060c, 0.8).setInteractive();
   root.add(dim);
   // 一枚絵の背景（行の cg で切り替え。'none' で消す）
   const cgLayer = scene.add.container(0, 0);
@@ -39,7 +40,7 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
     const old = cgLayer.list.slice();
     if (id === 'none') {
       old.forEach((o) => o.destroy());
-      dim.setFillStyle(0x08060c, 0.55);
+      dim.setFillStyle(0x08060c, 0.8);
       return;
     }
     dim.setFillStyle(0x08060c, 1);
@@ -133,7 +134,8 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
     audio.select();
     show();
   });
-  const skip = new NeonButton(scene, 1170, 40, { w: 140, h: 48, label: 'スキップ', size: 18, accent: COLORS.dim, onPress: finish }).setName('dialogue-skip');
+  // 上の帯（ダイヤ・金貨の数）に重ならないよう、帯の下へ（DECISIONS 477）
+  const skip = new NeonButton(scene, 1170, 100, { w: 140, h: 48, label: 'スキップ', size: 18, accent: COLORS.dim, onPress: finish }).setName('dialogue-skip');
   root.add(skip);
   scene.input.keyboard?.on('keydown-ENTER', () => !done && show());
   if (!lines.length) {

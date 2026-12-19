@@ -91,6 +91,17 @@ export interface Popup {
   text: string;
   color: number;
   big?: boolean;
+  /**
+   * 見せ方（DECISIONS 477）。damage：数字が主役（弾んで出る・大きいほど大きく赤く・続けて当たると合計を数え上げる）、
+   * crit：黄色いギザギザの印の中に特大の数字、tag：状態の小さな札（横の列に順に出す）、stamp：撃破のハンコ。無しは今までの文字
+   */
+  kind?: 'damage' | 'crit' | 'tag' | 'stamp';
+  /** damage / crit：当たったキャラ（合計を数え上げる相手） */
+  unitId?: number;
+  /** damage / crit：ダメージの量 */
+  amount?: number;
+  /** damage / crit：相手の最大HPに対する重さ（0〜1）。数字の大きさと色を決める */
+  weight?: number;
 }
 
 /** 戦闘シーン：ロジック(Battle)を固定ステップで進め、イベントから描画・演出を生成する */
@@ -187,6 +198,8 @@ export class BattleScene extends Phaser.Scene {
     this.manualPan = null;
     this.zoomLevel = 2;
     this.popups.length = 0;
+    this.impactHold = null;
+    this.killChain = { n: 0, at: -1e9 };
     this.predictionKey = '';
     this.predictionPaths = [];
     this.predictionLinks = [];
@@ -2102,6 +2115,10 @@ export class BattleScene extends Phaser.Scene {
       const ref = ground >= 0 ? Math.min(ground, (b.active?.y ?? ground)) : (b.active?.y ?? 200);
       ty = Math.max(ref - 95 + Math.max(0, (2 - this.zoomLevel) * 80), sy / b.projectiles.length);
       this.manualPan = null;
+    } else if (this.impactHold && now < this.impactHold.until) {
+      // 着弾の間（DECISIONS 477）：弾が消えてもすぐ次へ動かず、当たった所を少し見せる
+      tx = this.impactHold.x;
+      ty = this.impactHold.y;
     } else if (this.focus && now < this.focus.until) {
       tx = this.focus.x;
       ty = this.focus.y;
@@ -2165,6 +2182,33 @@ export class BattleScene extends Phaser.Scene {
 
   private popup(p: Popup) {
     this.popups.push(p);
+  }
+  /** 状態の札（DECISIONS 477）：大きな見せ場の文字はそのまま、細かい状態は小さな札で横に並べる */
+  private tag(p: Popup) {
+    this.popups.push(p.big ? p : { ...p, kind: 'tag' });
+  }
+  /** 着弾の「間」（DECISIONS 477）：当たった所でカメラを少し止める */
+  private impactHold: { x: number; y: number; until: number } | null = null;
+  /** 続けて討伐した数（大きな敵。雑魚は killBurst） */
+  private killChain = { n: 0, at: -1e9 };
+  /** 着弾の間：当たった所へカメラを止め、重さに応じて一瞬止めて揺らし、少し寄る */
+  private impactBeat(x: number, y: number, weight: number) {
+    if (!this.evMine) return;
+    const now = this.time.now;
+    const ms = 500 + Math.min(1, weight) * 450;
+    if (!this.impactHold || this.impactHold.until < now + ms) this.impactHold = { x, y: y - 10, until: now + ms };
+    // 重いほど長く止めて強く揺らす（軽い当たりは止めない）
+    if (weight >= 0.06) this.stopFor(Math.min(110, 30 + weight * 160));
+    this.shake(Math.min(10, 2 + weight * 22), 130 + Math.min(1, weight) * 120);
+    // 少しだけ寄る（演出中は寄らない）
+    if (!this.cinematic && weight >= 0.04) {
+      const cam = this.cameras.main;
+      const base = this.zoomLevel;
+      cam.zoomTo(base * (1.06 + Math.min(0.08, weight * 0.2)), 90, 'Quad.easeOut', true);
+      this.time.delayedCall(260, () => {
+        if (!this.cinematic) cam.zoomTo(this.zoomLevel, 320, 'Cubic.easeInOut', true);
+      });
+    }
   }
 
   /** 群れ（DECISIONS 338）：続けて倒した雑魚の数（少し間が空くと区切る）と、この戦闘で倒した数 */
@@ -2454,6 +2498,10 @@ export class BattleScene extends Phaser.Scene {
     return ids.includes(me);
   }
   /** 一瞬止める（ヒットストップ）。操作中のキャラに関わる出来事だけ */
+  /** 戦闘の時間を止める（開始の演出のあいだ。DECISIONS 477） */
+  holdFor(ms: number) {
+    this.hitStop = Math.max(this.hitStop, ms);
+  }
   private stopFor(ms: number) {
     if (this.evMine) this.hitStop = Math.max(this.hitStop, ms);
   }
@@ -2570,7 +2618,7 @@ export class BattleScene extends Phaser.Scene {
       case 'buff': {
         const t = this.tank(e.unitId);
         this.effects.buff(t.x, t.y - 8);
-        this.popup({ x: t.x, y: t.y - 42, text: `攻撃 ×${e.attack.toFixed(1)}`, color: 0xffb030 });
+        this.tag({ x: t.x, y: t.y - 42, text: `攻撃 ×${e.attack.toFixed(1)}`, color: 0xffb030 });
         audio.buff();
         break;
       }
@@ -2963,97 +3011,97 @@ export class BattleScene extends Phaser.Scene {
         // リアルタイムでは手番の数を秒で見せる（DECISIONS 211）
         const turns = (n: number) => (this.battle.realtime ? `${n * REALTIME.TURN_SECONDS}秒` : `${n}ターン`);
         if (e.kind === 'poison') {
-          this.popup({ x: t.x, y: t.y - 54, text: `毒（${turns(e.value)}）`, color: 0x8aff5a });
+          this.tag({ x: t.x, y: t.y - 54, text: `毒（${turns(e.value)}）`, color: 0x8aff5a });
           this.effects.splitBurst(t.x, t.y - 10, 0x8aff5a);
         } else if (e.kind === 'mark') {
-          this.popup({ x: t.x, y: t.y - 54, text: `弱点の印（仲間の一撃 +${e.value}%）`, color: 0xff60c0 });
+          this.tag({ x: t.x, y: t.y - 54, text: `弱点の印（仲間の一撃 +${e.value}%）`, color: 0xff60c0 });
           this.effects.splitBurst(t.x, t.y - 14, 0xff60c0);
         } else if (e.kind === 'dice') {
           const msg = ['', '1…ハズレ', '2', '3', '4', '5！', '6！大当たり！'][e.value] ?? '';
-          this.popup({ x: t.x, y: t.y - 58, text: `サイコロ ${msg}`, color: e.value >= 5 ? 0xffe060 : e.value <= 1 ? 0x9a9a9a : 0x9aff9a, big: e.value === 6 });
+          this.tag({ x: t.x, y: t.y - 58, text: `サイコロ ${msg}`, color: e.value >= 5 ? 0xffe060 : e.value <= 1 ? 0x9a9a9a : 0x9aff9a, big: e.value === 6 });
           this.effects.splitBurst(t.x, t.y - 20, 0x9aff9a);
         } else if (e.kind === 'charge') {
-          this.popup({ x: t.x, y: t.y - 54, text: `魔力を溜めた（${e.value}段）`, color: 0xc0a0ff });
+          this.tag({ x: t.x, y: t.y - 54, text: `魔力を溜めた（${e.value}段）`, color: 0xc0a0ff });
           this.effects.splitBurst(t.x, t.y - 14, 0xc0a0ff);
         } else if (e.kind === 'thrown') {
-          this.popup({ x: t.x, y: t.y - 50, text: '投げ込んだ！', color: 0xffd8a0 });
+          this.tag({ x: t.x, y: t.y - 50, text: '投げ込んだ！', color: 0xffd8a0 });
           this.effects.dust(t.x, t.y, 1);
         } else if (e.kind === 'selfDestruct') {
-          this.popup({ x: t.x, y: t.y - 60, text: t.mob ? 'ドカン！' : '捨て身の大爆発！', color: 0xff6030, big: !t.mob });
+          this.tag({ x: t.x, y: t.y - 60, text: t.mob ? 'ドカン！' : '捨て身の大爆発！', color: 0xff6030, big: !t.mob });
         } else if (e.kind === 'burn') {
-          this.popup({ x: t.x, y: t.y - 54, text: `炎上（${turns(e.value)}）`, color: 0xff7040 });
+          this.tag({ x: t.x, y: t.y - 54, text: `炎上（${turns(e.value)}）`, color: 0xff7040 });
           this.effects.splitBurst(t.x, t.y - 10, 0xff7040);
         } else if (e.kind === 'root') {
-          this.popup({ x: t.x, y: t.y - 54, text: this.battle.realtime ? `影縫い（${REALTIME.DISABLE_SECONDS}秒 動けない）` : '影縫い（次の手番は動けない）', color: 0xa080e0 });
+          this.tag({ x: t.x, y: t.y - 54, text: this.battle.realtime ? `影縫い（${REALTIME.DISABLE_SECONDS}秒 動けない）` : '影縫い（次の手番は動けない）', color: 0xa080e0 });
           this.effects.splitBurst(t.x, t.y - 2, 0xa080e0);
         } else if (e.kind === 'vuln') {
-          this.popup({ x: t.x, y: t.y - 54, text: `凍結（次の一撃 +${e.value}%）`, color: 0x9ae0ff });
+          this.tag({ x: t.x, y: t.y - 54, text: `凍結（次の一撃 +${e.value}%）`, color: 0x9ae0ff });
           this.effects.splitBurst(t.x, t.y - 10, 0x9ae0ff);
         } else if (e.kind === 'sleep') {
-          this.popup({ x: t.x, y: t.y - 54, text: e.value ? (this.battle.realtime ? `眠った（${REALTIME.DISABLE_SECONDS}秒）` : '眠った') : '眠っている…（手番を飛ばす）', color: 0xf0b0ff });
+          this.tag({ x: t.x, y: t.y - 54, text: e.value ? (this.battle.realtime ? `眠った（${REALTIME.DISABLE_SECONDS}秒）` : '眠った') : '眠っている…（手番を飛ばす）', color: 0xf0b0ff });
           this.effects.splitBurst(t.x, t.y - 14, 0xf0b0ff);
         } else if (e.kind === 'guardEnd') {
-          this.popup({ x: t.x, y: t.y - 54, text: '構えを解いた', color: 0x8ab8ff });
+          this.tag({ x: t.x, y: t.y - 54, text: '構えを解いた', color: 0x8ab8ff });
         } else if (e.kind === 'wake') {
-          this.popup({ x: t.x, y: t.y - 54, text: '目を覚ました', color: 0xffffff });
+          this.tag({ x: t.x, y: t.y - 54, text: '目を覚ました', color: 0xffffff });
         } else if (e.kind === 'ward') {
-          this.popup({ x: t.x, y: t.y - 54, text: `守りの羽（次の被ダメ -${e.value}%）`, color: 0xfff0b0 });
+          this.tag({ x: t.x, y: t.y - 54, text: `守りの羽（次の被ダメ -${e.value}%）`, color: 0xfff0b0 });
           this.effects.splitBurst(t.x, t.y - 10, 0xfff0b0);
         } else if (e.kind === 'decoy') {
-          this.popup({ x: t.x, y: t.y - 54, text: e.value ? '影分身' : '分身が身代わりに！', color: 0xc090ff, big: !e.value });
+          this.tag({ x: t.x, y: t.y - 54, text: e.value ? '影分身' : '分身が身代わりに！', color: 0xc090ff, big: !e.value });
           this.effects.splitBurst(t.x, t.y - 10, 0xa060e0);
         } else if (e.kind === 'regen') {
-          this.popup({ x: t.x, y: t.y - 62, text: `花の再生（${turns(e.value)}）`, color: 0x8aff9a });
+          this.tag({ x: t.x, y: t.y - 62, text: `花の再生（${turns(e.value)}）`, color: 0x8aff9a });
         } else if (e.kind === 'cleanse') {
-          this.popup({ x: t.x, y: t.y - 62, text: '浄化', color: 0xffc0e0 });
+          this.tag({ x: t.x, y: t.y - 62, text: '浄化', color: 0xffc0e0 });
           this.effects.splitBurst(t.x, t.y - 10, 0xffc0e0);
         } else if (e.kind === 'shield') {
-          this.popup({ x: t.x, y: t.y - 58, text: e.value > 0 ? `黄金の盾 ${e.value}` : `盾が防いだ ${-e.value}`, color: 0xffd860 });
+          this.tag({ x: t.x, y: t.y - 58, text: e.value > 0 ? `黄金の盾 ${e.value}` : `盾が防いだ ${-e.value}`, color: 0xffd860 });
         } else if (e.kind === 'counter') {
           // 一度の攻撃で何度も反撃しても、構えた側の「反撃！」は1回だけ（相手側には「反撃!」とダメージが出る）
           if ((this.counterShownAt.get(t.id) ?? -1e9) < this.time.now - 600) {
             this.counterShownAt.set(t.id, this.time.now);
-            this.popup({ x: t.x, y: t.y - 62, text: '反撃の構え', color: 0xff6040 });
+            this.tag({ x: t.x, y: t.y - 62, text: '反撃の構え', color: 0xff6040 });
           }
           this.effects.splitBurst(t.x, t.y - 14, 0xff6040);
         } else if (e.kind === 'swap') {
-          this.popup({ x: t.x, y: t.y - 54, text: '入れ替わり！', color: 0xffe0a0 });
+          this.tag({ x: t.x, y: t.y - 54, text: '入れ替わり！', color: 0xffe0a0 });
           this.effects.splitBurst(t.x, t.y - 10, 0xffe0a0);
         } else if (e.kind === 'blink') {
           // 元いた場所に影を残し、移った先へ
           this.effects.splitBurst(e.x, e.y - 10, 0x7050b0);
-          this.popup({ x: t.x, y: t.y - 54, text: '影渡り', color: 0xb090ff });
+          this.tag({ x: t.x, y: t.y - 54, text: '影渡り', color: 0xb090ff });
         } else if (e.kind === 'drain') {
-          this.popup({ x: t.x, y: t.y - 66, text: `吸命 +${e.value}`, color: 0xd080ff });
+          this.tag({ x: t.x, y: t.y - 66, text: `吸命 +${e.value}`, color: 0xd080ff });
         } else if (e.kind === 'chill') {
-          this.popup({ x: t.x, y: t.y - 54, text: '凍えて足が鈍る', color: 0xc0f0ff });
+          this.tag({ x: t.x, y: t.y - 54, text: '凍えて足が鈍る', color: 0xc0f0ff });
         } else if (e.kind === 'freeze') {
-          this.popup({ x: t.x, y: t.y - 66, text: '凍結（動けない）', color: 0x9ae0ff });
+          this.tag({ x: t.x, y: t.y - 66, text: '凍結（動けない）', color: 0x9ae0ff });
           this.effects.splitBurst(t.x, t.y - 10, 0x9ae0ff);
         } else if (e.kind === 'react') {
           const c = REACT_COLOR[e.value] ?? 0xffffff;
-          this.popup({ x: t.x, y: t.y - 78, text: REACT_TEXT[e.value] ?? '', color: c, big: true });
+          this.tag({ x: t.x, y: t.y - 78, text: REACT_TEXT[e.value] ?? '', color: c, big: true });
           this.effects.splitBurst(t.x, t.y - 14, c);
         } else if (e.kind === 'nightmare') {
-          this.popup({ x: t.x, y: t.y - 66, text: '悪夢', color: 0xc070ff, big: true });
+          this.tag({ x: t.x, y: t.y - 66, text: '悪夢', color: 0xc070ff, big: true });
           this.playFx('sleep', t.x, t.y - 16, 50);
           this.effects.splitBurst(t.x, t.y - 14, 0xc070ff);
         } else if (e.kind === 'statue') {
-          this.popup({ x: t.x, y: t.y - 66, text: this.battle.realtime ? `氷像（${REALTIME.DISABLE_SECONDS}秒）` : '氷像（手番を飛ばす）', color: 0xb0f0ff, big: true });
+          this.tag({ x: t.x, y: t.y - 66, text: this.battle.realtime ? `氷像（${REALTIME.DISABLE_SECONDS}秒）` : '氷像（手番を飛ばす）', color: 0xb0f0ff, big: true });
           this.playFx('frost', t.x, t.y, 50);
           this.effects.splitBurst(t.x, t.y - 14, 0xb0f0ff);
         } else if (e.kind === 'crucify') {
-          this.popup({ x: t.x, y: t.y - 66, text: '磔（次の一撃×2）', color: 0xff80c0, big: true });
+          this.tag({ x: t.x, y: t.y - 66, text: '磔（次の一撃×2）', color: 0xff80c0, big: true });
           this.playFx('shadow_bind', t.x, t.y, 50);
           this.effects.splitBurst(t.x, t.y - 14, 0xff80c0);
         } else if (e.kind === 'purge') {
-          this.popup({ x: t.x, y: t.y - 62, text: '祓い', color: 0xffc0e0 });
+          this.tag({ x: t.x, y: t.y - 62, text: '祓い', color: 0xffc0e0 });
           this.playFx('sakura', t.x, t.y, 44);
         } else if (e.kind === 'purgeHit') {
-          this.popup({ x: t.x, y: t.y - 70, text: '祓い返し！', color: 0xff80b0, big: true });
+          this.tag({ x: t.x, y: t.y - 70, text: '祓い返し！', color: 0xff80b0, big: true });
           this.effects.splitBurst(t.x, t.y - 14, 0xff80b0);
         } else if (e.kind === 'wrathBurst') {
-          this.popup({ x: t.x, y: t.y - 74, text: `逆鱗解放！ ${e.value}`, color: 0xff5a3a, big: true });
+          this.tag({ x: t.x, y: t.y - 74, text: `逆鱗解放！ ${e.value}`, color: 0xff5a3a, big: true });
           this.effects.splitBurst(t.x, t.y - 14, 0xff5a3a);
           this.shake(6, 220);
         } else if (e.kind === 'rescue') {
@@ -3061,60 +3109,60 @@ export class BattleScene extends Phaser.Scene {
           this.effects.splitBurst(e.x, e.y - 14, 0xfff0b0);
           this.effects.splitBurst(t.x, t.y - 20, 0xffffff);
           this.playFx('revive', t.x, t.y, 48);
-          this.popup({ x: t.x, y: t.y - 70, text: '天翼の救援！', color: 0xfff0b0, big: true });
+          this.tag({ x: t.x, y: t.y - 70, text: '天翼の救援！', color: 0xfff0b0, big: true });
         } else if (e.kind === 'soulMark') {
-          this.popup({ x: t.x, y: t.y - 70, text: '魂の刻印', color: 0xc080ff });
+          this.tag({ x: t.x, y: t.y - 70, text: '魂の刻印', color: 0xc080ff });
           this.playFx('shadow_bind', t.x, t.y, 40);
         } else if (e.kind === 'prey') {
-          this.popup({ x: t.x, y: t.y - 70, text: '獲物の印', color: 0xb070ff });
+          this.tag({ x: t.x, y: t.y - 70, text: '獲物の印', color: 0xb070ff });
           this.playFx('shadow_bind', t.x, t.y, 40);
         } else if (e.kind === 'ammoMod') {
-          this.popup({ x: t.x, y: t.y - 70, text: '弾の改造', color: 0xc080ff });
+          this.tag({ x: t.x, y: t.y - 70, text: '弾の改造', color: 0xc080ff });
           this.effects.splitBurst(t.x, t.y - 14, 0xc080ff);
         } else if (e.kind === 'ammoUsed') {
-          this.popup({ x: t.x, y: t.y - 70, text: '改造弾！', color: 0xc080ff });
+          this.tag({ x: t.x, y: t.y - 70, text: '改造弾！', color: 0xc080ff });
         } else if (e.kind === 'duel') {
-          this.popup({ x: t.x, y: t.y - 74, text: '決闘！', color: 0xff6070, big: true });
+          this.tag({ x: t.x, y: t.y - 74, text: '決闘！', color: 0xff6070, big: true });
           this.effects.splitBurst(t.x, t.y - 14, 0xff6070);
         } else if (e.kind === 'duelEnd') {
-          this.popup({ x: t.x, y: t.y - 70, text: '決闘の終わり', color: 0xc0c0c0 });
+          this.tag({ x: t.x, y: t.y - 70, text: '決闘の終わり', color: 0xc0c0c0 });
         } else if (e.kind === 'flight') {
-          this.popup({ x: t.x, y: t.y - 74, text: '舞い戻り', color: 0xfff0b0, big: true });
+          this.tag({ x: t.x, y: t.y - 74, text: '舞い戻り', color: 0xfff0b0, big: true });
           this.effects.splitBurst(t.x, t.y - 14, 0xfff0b0);
         } else if (e.kind === 'endure') {
-          this.popup({ x: t.x, y: t.y - 74, text: '背水', color: 0xff7a3a, big: true });
+          this.tag({ x: t.x, y: t.y - 74, text: '背水', color: 0xff7a3a, big: true });
           this.effects.splitBurst(t.x, t.y - 14, 0xff7a3a);
         } else if (e.kind === 'wrath') {
-          this.popup({ x: t.x, y: t.y - 74, text: `逆鱗 +${e.value}`, color: 0xff5a3a, big: true });
+          this.tag({ x: t.x, y: t.y - 74, text: `逆鱗 +${e.value}`, color: 0xff5a3a, big: true });
           this.effects.splitBurst(t.x, t.y - 14, 0xff5a3a);
         } else if (e.kind === 'catDrop') {
-          this.popup({ x: t.x, y: t.y - 66, text: `猫の着地 ×${(e.value / 100).toFixed(1)}`, color: 0xffd080, big: e.value >= 150 });
+          this.tag({ x: t.x, y: t.y - 66, text: `猫の着地 ×${(e.value / 100).toFixed(1)}`, color: 0xffd080, big: e.value >= 150 });
         } else if (e.kind === 'bloomUp') {
-          this.popup({ x: t.x, y: t.y - 66, text: '開花（効果が倍の長さ）', color: 0xff9fd0 });
+          this.tag({ x: t.x, y: t.y - 66, text: '開花（効果が倍の長さ）', color: 0xff9fd0 });
           this.effects.splitBurst(t.x, t.y - 14, 0xff9fd0);
         } else if (e.kind === 'encore') {
-          this.popup({ x: t.x, y: t.y - 66, text: 'アンコール！もう一度', color: 0xffc0f0, big: true });
+          this.tag({ x: t.x, y: t.y - 66, text: 'アンコール！もう一度', color: 0xffc0f0, big: true });
           this.playFx('holy', t.x, t.y, 50);
           this.effects.splitBurst(t.x, t.y - 20, 0xffc0f0);
         } else if (e.kind === 'shieldBlock') {
           // 盾ゴブリンが正面の弾を盾で受けた（DECISIONS 349）
-          this.popup({ x: t.x, y: t.y - 46, text: '盾で防いだ！', color: 0xc8c8d8 });
+          this.tag({ x: t.x, y: t.y - 46, text: '盾で防いだ！', color: 0xc8c8d8 });
           this.effects.bounce(t.x + t.facing * 8, t.y - 8, 0xe0e0f0);
         } else if (e.kind === 'split') {
           // キングスライムが分かれた（DECISIONS 349）
-          if (e.value > 0 && t.id % e.value === 0) this.popup({ x: t.x, y: t.y - 40, text: '分裂！', color: 0x9aff6a });
+          if (e.value > 0 && t.id % e.value === 0) this.tag({ x: t.x, y: t.y - 40, text: '分裂！', color: 0x9aff6a });
           this.effects.splitBurst(t.x, t.y - 6, 0x9aff6a);
         } else if (e.kind === 'cdCut') {
           // 伝説の装備：撃破・ヘッドショットでわざの待ちが縮む（DECISIONS 316）
-          this.popup({ x: t.x, y: t.y - 62, text: `わざの待ち −${e.value}`, color: 0xffd84d });
+          this.tag({ x: t.x, y: t.y - 62, text: `わざの待ち −${e.value}`, color: 0xffd84d });
           this.effects.splitBurst(t.x, t.y - 8, 0xffd84d);
         } else if (e.kind === 'streak') {
-          this.popup({ x: t.x, y: t.y - 62, text: `鷹の目 +${e.value}%`, color: 0xffb020 });
+          this.tag({ x: t.x, y: t.y - 62, text: `鷹の目 +${e.value}%`, color: 0xffb020 });
         } else if (e.kind === 'haste') {
-          this.popup({ x: t.x, y: t.y - 62, text: this.battle.realtime ? `待ち時間 -${(e.value / REALTIME.HASTE_DIVISOR).toFixed(1)}秒` : `手番が早まる -${e.value}`, color: 0x80e0ff });
+          this.tag({ x: t.x, y: t.y - 62, text: this.battle.realtime ? `待ち時間 -${(e.value / REALTIME.HASTE_DIVISOR).toFixed(1)}秒` : `手番が早まる -${e.value}`, color: 0x80e0ff });
           this.effects.splitBurst(t.x, t.y - 8, 0x80e0ff);
         } else {
-          this.popup({ x: t.x, y: t.y - 54, text: `スロウ ${e.value}%`, color: 0xc080ff });
+          this.tag({ x: t.x, y: t.y - 54, text: `スロウ ${e.value}%`, color: 0xc080ff });
           this.effects.splitBurst(t.x, t.y - 4, 0xc080ff);
         }
         audio.split();
@@ -3154,15 +3202,22 @@ export class BattleScene extends Phaser.Scene {
         const t = this.tank(e.unitId);
         this.views[e.unitId].hit();
         if (t.mob) {
-          // 雑魚への命中は数字だけ（大群で画面が文字で埋まらないように）
+          // 雑魚への命中は数字だけ（大群で画面が文字で埋まらないように）。合計の数え上げはしない
           this.popup({ x: t.x, y: t.y - 22, text: `${e.amount}`, color: e.hitType === 'weak' ? 0xffe060 : 0xffb070 });
           break;
         }
-        const labels = { blast: '余波', near: 'かすった', direct: '命中!', weak: 'クリティカル!', chain: '雷撃', poison: '毒', counter: '反撃!', zone: '場' } as const;
-        const colors = { blast: 0xd8c8a8, near: 0xffd24d, direct: 0xff8a3d, weak: 0xffe060, chain: 0xb0a0ff, poison: 0x8aff5a, counter: 0xff6040, zone: 0xffa060 } as const;
-        this.popup({ x: t.x, y: t.y - 26, text: `-${e.amount}`, color: colors[e.hitType], big: e.hitType === 'weak' || e.hitType === 'direct' });
-        if (e.hitType !== 'weak') this.popup({ x: t.x, y: t.y - 40, text: e.range ? `${labels[e.hitType]} 遠射×${e.range.toFixed(1)}` : labels[e.hitType], color: e.range && e.range >= 1.3 ? 0xffe060 : colors[e.hitType] });
-        else if (e.hpAfter === 0 && e.hitType === 'weak' && (WEAPONS[this.tank(e.sourceId)?.weaponId ?? 'normal']?.warhead.executeOnWeak || this.battle.defOf(this.tank(e.sourceId)).headshotKill)) this.popup({ x: t.x, y: t.y - 56, text: '一撃必殺!', color: 0xff5040, big: true });
+        // 数字が主役（DECISIONS 477）：細かい名前（余波・命中・遠射×1.4 など）は出さず、数字の大きさと色で重さを見せる。
+        // 毒・雷撃・場などは数字の色で分ける。反撃と遠くからの一撃（×1.3 以上）だけ小さな札を添える
+        const weight = Math.min(1, e.amount / Math.max(1, this.battle.defOf(t).maxHp));
+        const tint = { chain: 0xc0b0ff, poison: 0x9aff6a, zone: 0xffb070 } as const;
+        const tintColor = (tint as Partial<Record<string, number>>)[e.hitType] ?? 0;
+        this.popup({ x: t.x, y: t.y - 26, text: `${e.amount}`, color: tintColor, kind: e.hitType === 'weak' ? 'crit' : 'damage', unitId: t.id, amount: e.amount, weight });
+        if (e.hitType === 'counter') this.tag({ x: t.x, y: t.y - 40, text: '反撃!', color: 0xff6040 });
+        else if (e.range && e.range >= 1.3 && e.hitType !== 'weak') this.tag({ x: t.x, y: t.y - 40, text: `遠射 ×${e.range.toFixed(1)}`, color: 0xffe060 });
+        // 着弾の間：直撃・クリティカル・重い一撃だけ（毒や場の小さな削りでは止めない）
+        if (e.hitType === 'direct' || e.hitType === 'weak' || e.hitType === 'counter' || weight >= 0.12) this.impactBeat(t.x, t.y - 10, e.hitType === 'weak' ? Math.max(0.35, weight) : weight);
+        if (e.hitType === 'weak') this.views[e.unitId].hit(2.6);
+        if (e.hpAfter === 0 && e.hitType === 'weak' && (WEAPONS[this.tank(e.sourceId)?.weaponId ?? 'normal']?.warhead.executeOnWeak || this.battle.defOf(this.tank(e.sourceId)).headshotKill)) this.popup({ x: t.x, y: t.y - 56, text: '一撃必殺!', color: 0xff5040, big: true });
         audio.hit();
         // 振動：頭への命中は強く、味方（操作側）が受けた時は中くらい
         if (!this.evMine) {
@@ -3173,7 +3228,8 @@ export class BattleScene extends Phaser.Scene {
         if (e.hitType === 'weak') {
           // 精密命中：短いヒットストップ・専用SE・強調エフェクト・PERFECT HIT表示。
           // スローとズームはくどいのでやめた（DECISIONS 240。前は 0.26 秒止めて、4倍に寄って 1.3 秒スロー）
-          this.stopFor(70);
+          this.stopFor(120);
+          this.shake(8, 220);
           this.effects.perfect(e.x, e.y);
           this.effects.perfect(t.x, t.y - 8);
           audio.perfect();
@@ -3203,7 +3259,18 @@ export class BattleScene extends Phaser.Scene {
         }
         audio.destroyed();
         if (this.evMine) haptic('heavy');
-        this.popup({ x: t.x, y: Math.min(t.y, this.battle.terrain.height) - 50, text: e.cause === 'fall' ? '転落!' : '討伐!', color: 0xff4d6a, big: true });
+        {
+          // 撃破のハンコ（DECISIONS 477）：続けて倒すと「2連続討伐！」
+          const kc = this.killChain;
+          const now = this.time.now;
+          const foe = t.team !== PLAYER_TEAM;
+          if (foe) {
+            kc.n = now - kc.at < 4000 ? kc.n + 1 : 1;
+            kc.at = now;
+          }
+          const text = e.cause === 'fall' ? '転落!' : foe && kc.n >= 2 ? `${kc.n}連続討伐!` : foe ? '討伐!' : '倒れた…';
+          this.popup({ x: t.x, y: Math.min(t.y, this.battle.terrain.height) - 50, text, color: foe ? (kc.n >= 2 ? 0xffc040 : 0xff4d6a) : 0x9aa0b8, big: true, kind: foe ? 'stamp' : undefined });
+        }
         if (this.evMine) this.focus = { x: t.x, y: Math.min(t.y, this.battle.terrain.height - 40) - 30, until: this.time.now + 1200 };
         this.events.emit('destroyed', e);
         if (t.team !== PLAYER_TEAM) this.tryDrop(t);
@@ -3251,7 +3318,20 @@ export class BattleScene extends Phaser.Scene {
         this.slowMo = 1.2;
         audio.jingle(e.result === 'victory');
         haptic(e.result === 'victory' ? 'success' : 'failure');
-        this.time.delayedCall(2200 / SIM_SPEED, () => {
+        const win = e.result === 'victory';
+        if (win) {
+          // 勝利の見せ場（DECISIONS 477）：生き残った味方へカメラが寄り、みんなで跳ねる。HUD は「VICTORY」と紙吹雪
+          const alive = this.battle.tanks.filter((t) => t.team === PLAYER_TEAM && t.alive);
+          alive.forEach((t, i) => this.views[t.id]?.cheer(0.5 + i * 0.12));
+          if (alive.length) {
+            const cx = alive.reduce((a, t) => a + t.x, 0) / alive.length;
+            const cy = Math.min(...alive.map((t) => t.y)) - 30;
+            this.evMine = true;
+            this.startCinematic(cx, cy, Math.min(2.4, Math.max(1.4, this.zoomLevel * 1.35)), 2800, 0.6);
+          }
+        }
+        this.events.emit('battleShow', win);
+        this.time.delayedCall((win ? 3400 : 2200) / SIM_SPEED, () => {
           this.scene.stop('Hud');
           this.scene.start('Result', { config: this.config, battle: this.battle, durationMs: this.endedAt - this.startedAt, drops: this.drops });
         });

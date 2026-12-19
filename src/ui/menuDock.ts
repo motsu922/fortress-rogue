@@ -168,7 +168,7 @@ export function menuDock(scene: Phaser.Scene, opts: { backing?: boolean; depth?:
     const key = menuIconKey(d.id);
     const icon = scene.textures.exists(key) ? scene.add.image(0, -1, key).setDisplaySize(DOCK.size + 8, DOCK.size + 8) : placeholderIcon(scene, d, DOCK.size);
     item.add(icon);
-    const label = textJP(scene, 0, DOCK.size / 2 + 5, d.label, 12, current ? COLORS.yellow : COLORS.text).setOrigin(0.5).setStroke('#140a1c', 4);
+    const label = textJP(scene, 0, DOCK.size / 2 + 5, d.label, 14, current ? COLORS.yellow : COLORS.text).setOrigin(0.5).setStroke('#140a1c', 4);
     if (label.width > DOCK.step - 2) label.setScale((DOCK.step - 2) / label.width);
     item.add(label);
     const b = badgeOf(d.id);

@@ -92,15 +92,24 @@ export class TitleScene extends Phaser.Scene {
       ['編成', '英雄の強化・装備・3人の並び', () => this.scene.start('Select', { mode: 'vsAi', edit: true }), menuIconKey('party')],
     ];
     const accents = [COLORS.yellow, 0xd060ff, COLORS.cyan, 0xff7a5a, 0x9ae07a, 0x7ab8ff];
+    // いちばん押してほしいストーリーを大きく目立たせ、ほかは少し小さく（位置はそのまま。DECISIONS 477）
+    const glowG = this.add.graphics().setDepth(19).setBlendMode(Phaser.BlendModes.ADD);
+    const glow = { k: 0 };
+    this.tweens.add({ targets: glow, k: 1, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.inOut', onUpdate: () => {
+      glowG.clear();
+      glowG.lineStyle(10, COLORS.yellow, 0.12 + glow.k * 0.22);
+      glowG.strokeRoundedRect(MENU_X - (MENU_W + 34) / 2 - 4, MENU_Y - (MENU_H + 16) / 2 - 4, MENU_W + 42, MENU_H + 24, 14);
+    } });
     items.forEach(([label, sub, fn, icon], i) => {
+      const main = i === 0;
       new NeonButton(this, MENU_X, MENU_Y + i * MENU_STEP, {
-        w: MENU_W,
-        h: MENU_H,
+        w: main ? MENU_W + 34 : MENU_W,
+        h: main ? MENU_H + 16 : MENU_H - 10,
         label,
         sub,
         icon,
-        size: 34,
-        subSize: 17,
+        size: main ? 40 : 30,
+        subSize: main ? 18 : 15,
         accent: accents[i],
         onPress: () => {
           audio.resume();
@@ -143,10 +152,10 @@ export class TitleScene extends Phaser.Scene {
       .setName('title-daily-poster');
     if (codexReadyCount(save) > 0) badge(4, `報酬 ×${codexReadyCount(save)}`);
     menuDock(this, { backing: true });
-    textJP(this, 1270, 712, 'Phase 1 試作版 v0.3', 13, COLORS.dim).setOrigin(1, 1);
+    textJP(this, 1270, 712, 'Phase 1 試作版 v0.3', 13, COLORS.text).setOrigin(1, 1).setStroke('#10204a', 4);
     walletBar(this, 1262, 8, { size: 18, stroke: '#10204a' });
     textJP(this, 1262, 38, 'ダイヤ：召喚　金貨：強化', 13, 0xffffff).setOrigin(1, 0).setStroke('#10204a', 4);
-    textJP(this, 10, 712, '戦場のどこでも引っぱって離すと放つ・2本指で視点 ／ PC: ←→歩く ↑↓角度 Q/E強さ 1-3わざ Space放つ', 15, COLORS.dim).setOrigin(0, 1);
+    textJP(this, 10, 712, '戦場のどこでも引っぱって離すと放つ・2本指で視点 ／ PC: ←→歩く ↑↓角度 Q/E強さ 1-3わざ Space放つ', 15, COLORS.text).setOrigin(0, 1).setStroke('#10204a', 4);
 
     this.input.once('pointerdown', () => {
       audio.resume();
