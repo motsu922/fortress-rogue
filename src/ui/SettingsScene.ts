@@ -55,6 +55,8 @@ export class SettingsScene extends Phaser.Scene {
         settings.haptics = !settings.haptics;
         if (settings.haptics) haptic('medium');
       }],
+      // 精密狙い：指を止めて細かく狙ったあと、離すと撃つか（DECISIONS 507）
+      ['精密狙いで指を離すと', () => (settings.fineReleaseFire !== false ? '発射する' : '発射しない'), () => (settings.fineReleaseFire = settings.fineReleaseFire === false)],
       ['性能表示（FPS）', () => (settings.showFps ? 'ON' : 'OFF'), () => (settings.showFps = !settings.showFps)],
       // 赤★6まで育てたキャラが召喚で出たとき（DECISIONS 419）。所持データに入れる
       ['育て切ったキャラ', () => (orbAutoOn(save) ? 'オーブの欠片に変える' : '手持ちに増やす'), () => {
@@ -63,11 +65,11 @@ export class SettingsScene extends Phaser.Scene {
       }],
     ];
     rows.forEach(([label, value, toggle], i) => {
-      const y = 120 + i * 56;
+      const y = 116 + i * 52;
       textJP(this, 360, y, label, 24, COLORS.text).setOrigin(0, 0.5);
       const b = new NeonButton(this, 800, y, {
         w: 300,
-        h: 48,
+        h: 44,
         label: value(),
         size: 22,
         accent: COLORS.cyan,

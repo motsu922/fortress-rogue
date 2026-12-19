@@ -922,6 +922,16 @@ export class BattleScene extends Phaser.Scene {
       audio.charge(power);
     }
   }
+  /** 今の角度・強さのまま放つ（精密狙いで指を離したとき。DECISIONS 507） */
+  fireAimed() {
+    const a = this.battle.active;
+    if (!a || !this.isPlayerTurn || !this.aimable || !a.grounded) return;
+    if (this.powerCharge) return void this.powerRelease();
+    this.aiming = false;
+    this.lastAim.set(a.id, { angle: a.angle, power: a.power, facing: a.facing });
+    this.applyAimAssist();
+    this.cmdFire();
+  }
   /** POWER バーを離した：放つ */
   powerRelease(fire = true) {
     if (!this.powerCharge) return;
