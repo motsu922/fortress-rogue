@@ -568,6 +568,21 @@ export class HudScene extends Phaser.Scene {
       .setDepth(31)
       .on('pointerdown', () => this.cancelAim());
     this.cancelBtn.input!.enabled = false;
+    // 左のエイムボタン（精密狙いに入る。DECISIONS 511）：取り消しボタンと同じ所。左の親指で押して、右の親指で発射ボタンをなぞる
+    {
+      const { x, y, r } = this.aimBtnPos();
+      this.aimBtnG = this.add.graphics().setDepth(30);
+      this.aimBtnText = textJP(this, x, y + 22, '精密', 15, 0xd8f6ff).setOrigin(0.5).setDepth(31).setStroke('#06121a', 4).setVisible(false);
+      this.aimBtnZone = this.add
+        .zone(x, y, r * 2 + 16, r * 2 + 16)
+        .setInteractive()
+        .setName('aim-fine')
+        .setDepth(31)
+        .on('pointerdown', () => this.enterFine());
+      this.aimBtnZone.input!.enabled = false;
+      this.fineOn = false;
+      this.fineBefore = null;
+    }
     this.moveText = textJP(this, 0, 0, '', 12, COLORS.dim).setVisible(false);
     // わざ（行動中のキャラクターの3つの技）
     this.mkBtn = mkBtn;
@@ -609,8 +624,9 @@ export class HudScene extends Phaser.Scene {
           const q = this.local(p);
           this.firePtr = p.id;
           const a0 = this.bs.battle.active;
-          this.fireBefore = a0 ? { angle: a0.angle, facing: a0.facing } : null;
-          this.fireStart = new FineAimTracker(q.x, q.y, this.time.now, !!this.bs.powerCharge, FIRE_DRAG_PX);
+          // 精密狙いの間は、押した所からの動きを細かく効かせる（DECISIONS 511）
+          const fine = this.fineOn && a0 ? { angle: a0.angle, facing: a0.facing } : null;
+          this.fireStart = new FineAimTracker(q.x, q.y, fine, FIRE_DRAG_PX);
         });
     }
     // リアルタイム：下に仲間のボタン（押すと 交代・攻めろ・守れ・隠れろ・自由 の指示）（DECISIONS 216）
@@ -888,21 +904,48 @@ export class HudScene extends Phaser.Scene {
   /** 発射ボタンを押している指と、押し始めた所 */
   private firePtr = -1;
   private fireStart: FineAimTracker | null = null;
-  /** 発射ボタンを押す前の狙い（精密狙いを取り消したら戻す。DECISIONS 507） */
-  private fireBefore: { angle: number; facing: 1 | -1 } | null = null;
-  /** 精密狙いの最中で、離すと撃つ設定（左に取り消しボタンを出す。DECISIONS 507） */
-  private get fineCancelable(): boolean {
-    return !!this.fireStart?.fine && settings.fineReleaseFire !== false && this.bs.isPlayerTurn && this.bs.aimable;
+  /**
+   * 精密狙い（DECISIONS 511）：左のエイムボタンで入る。撃つ・取り消す・手番が終わるまで続く。
+   * fineBefore は入ったときの狙い（取り消したら戻す）。
+   */
+  private fineOn = false;
+  private fineBefore: { angle: number; facing: 1 | -1 } | null = null;
+  /** エイムボタンを出せるか（自分の番で、角度と強さで狙うわざ・立っている） */
+  private get canFine(): boolean {
+    const a = this.bs.battle.active;
+    return this.bs.fortressAim && this.bs.isPlayerTurn && this.bs.aimable && !!a?.grounded && this.bs.battle.phase === 'aiming';
   }
-  /** 精密狙いの取り消し：撃たずに、押す前の狙いへ戻す（パワーが動いていれば止める） */
-  private cancelFine() {
-    this.fireStart = null;
+  /** 精密狙いの最中（左に取り消しボタンを出す） */
+  private get fineCancelable(): boolean {
+    return this.fineOn && this.bs.isPlayerTurn && this.bs.aimable;
+  }
+  /** エイムボタン：精密狙いに入る */
+  private enterFine() {
+    const a = this.bs.battle.active;
+    if (this.fineOn || !a || !this.canFine) return;
+    this.fineOn = true;
+    this.fineBefore = { angle: a.angle, facing: a.facing };
+    this.fineDetent = Math.floor(a.angle);
+    this.bs.aimFine = a.angle;
+    this.bs.aiming = true;
+    haptic('light');
+    audio.fx('click');
+  }
+  /** 精密狙いを終える（撃った・手番が替わった） */
+  private exitFine() {
+    this.fineOn = false;
+    this.fineBefore = null;
     this.bs.aimFine = null;
+  }
+  /** 精密狙いの取り消し：撃たずに、入る前の狙いへ戻す（パワーが動いていれば止める） */
+  private cancelFine() {
+    const b = this.fineBefore;
+    this.exitFine();
+    this.fireStart = null;
     audio.fx('cancel');
     if (this.bs.powerCharge) this.bs.powerRelease(false);
     this.bs.aiming = false;
     const a = this.bs.battle.active;
-    const b = this.fireBefore;
     if (a && b && this.bs.isPlayerTurn) {
       if (a.facing !== b.facing) this.bs.battle.apply({ type: 'face', facing: b.facing });
       if (a.angle !== b.angle) this.bs.aimSet(b.angle);
@@ -916,10 +959,10 @@ export class HudScene extends Phaser.Scene {
     const s = this.fireStart;
     if (!s) return;
     const p = this.local(raw);
-    const kind = s.move(p.x, p.y, this.time.now);
+    const kind = s.move(p.x, p.y);
     if (kind === 'none') return;
     if (kind === 'fine') {
-      // 微調整：指を止めた所から動かした長さだけ、少しずつ角度が変わる（DECISIONS 502）
+      // 精密狙い：押した所から動かした長さだけ、少しずつ角度が変わる（DECISIONS 502・511）
       const ang = s.fineAngleAt(p.x, p.y);
       if (ang !== null && this.bs.aimSet(ang)) {
         const detent = Math.floor(ang);
@@ -934,42 +977,65 @@ export class HudScene extends Phaser.Scene {
     }
     this.bs.aiming = true;
   }
-  /** 発射ボタンを押している指が止まったら微調整に入る（毎コマ） */
+  /** 精密狙いを続けられなくなったら終える（毎コマ） */
   private updateFineAim() {
-    const s = this.fireStart;
-    const a = this.bs.battle.active;
-    if (!s || !a || !this.bs.isPlayerTurn || !this.bs.aimable) {
-      this.bs.aimFine = null;
-      return;
+    if (this.fineOn && !this.canFine && !this.bs.powerCharge) {
+      if (this.firePtr === -1) this.exitFine();
     }
-    if (s.tick(this.time.now, a.angle, a.facing)) {
-      this.fineDetent = Math.floor(a.angle);
-      this.bs.aimFine = a.angle;
-      this.bs.aiming = true;
-      haptic('light');
-    }
+    if (this.fineOn && (!this.bs.isPlayerTurn || this.bs.battle.phase !== 'aiming')) this.exitFine();
+    if (this.fineOn) this.bs.aimFine ??= this.bs.battle.active?.angle ?? null;
+    this.drawAimBtn();
+  }
+  /** 左のエイムボタン（精密狙いに入る）。精密狙いの間は同じ所が取り消しボタンになる */
+  private aimBtnG?: Phaser.GameObjects.Graphics;
+  private aimBtnText?: Phaser.GameObjects.Text;
+  private aimBtnZone?: Phaser.GameObjects.Zone;
+  private drawAimBtn() {
+    const g = this.aimBtnG;
+    if (!g || !this.aimBtnZone || !this.aimBtnText) return;
+    g.clear();
+    const show = this.canFine && !this.fineOn && !this.aimingNow;
+    this.aimBtnText.setVisible(show);
+    this.aimBtnZone.input!.enabled = show;
+    if (!show) return;
+    const { x, y, r } = this.aimBtnPos();
+    g.fillStyle(0x000000, 0.4);
+    g.fillCircle(x + 2, y + 4, r + 2);
+    g.fillStyle(0x0e2230, 0.88);
+    g.fillCircle(x, y, r);
+    g.lineStyle(3, 0x8ff0ff, 0.95);
+    g.strokeCircle(x, y, r);
+    // 照準の印（丸と十字）
+    const cy = y - 8;
+    g.lineStyle(2.5, 0x8ff0ff, 1);
+    g.strokeCircle(x, cy, 13);
+    g.lineBetween(x - 21, cy, x - 7, cy);
+    g.lineBetween(x + 7, cy, x + 21, cy);
+    g.lineBetween(x, cy - 21, x, cy - 7);
+    g.lineBetween(x, cy + 7, x, cy + 21);
+    g.fillStyle(0x8ff0ff, 1);
+    g.fillCircle(x, cy, 2.5);
+  }
+  /** エイムボタンの場所：取り消しボタンと同じ所（左のパッドの上） */
+  private aimBtnPos() {
+    return { x: CANCEL_ZONE.x + CANCEL_ZONE.w / 2, y: CANCEL_ZONE.y + CANCEL_ZONE.h / 2 - 4, r: 40 };
   }
   private fireUp(raw?: Phaser.Input.Pointer) {
     const s = this.fireStart;
-    // 精密狙いで離すと撃つ（設定）：取り消しボタンの上で離したら取り消し、それ以外は今の狙いで撃つ（DECISIONS 507）
-    if (s && this.fineCancelable) {
-      const p = raw && this.local(raw);
-      if (p && this.inCancelZone(p.x, p.y)) {
-        this.cancelFine();
-        this.firePtr = -1;
-        return;
-      }
-      this.firePtr = -1;
-      this.fireStart = null;
-      this.bs.aimFine = null;
-      this.bs.fireAimed();
-      return;
-    }
     this.firePtr = -1;
     this.fireStart = null;
-    this.bs.aimFine = null;
     if (!s) return;
-    // なぞった・微調整に入った：離しても放たない（押して止まって離しただけでもタップにしない）
+    // 精密狙いでなぞって離した：取り消しボタンの上なら取り消し。設定が「発射する」なら今の狙いで撃つ（DECISIONS 507・511）
+    if (s.fine && this.fineCancelable && !s.isTap) {
+      const p = raw && this.local(raw);
+      if (p && this.inCancelZone(p.x, p.y)) return this.cancelFine();
+      if (settings.fineReleaseFire !== false) {
+        this.exitFine();
+        this.bs.fireAimed();
+        return;
+      }
+    }
+    // なぞった：離しても放たない
     if (!s.isTap) {
       if (!this.bs.powerCharge) this.bs.aiming = false;
       return;
@@ -1038,8 +1104,9 @@ export class HudScene extends Phaser.Scene {
         g.strokePath();
       }
     }
-    const fineFire = this.fineCancelable;
-    this.fireLabel?.setText(!mine ? '発射' : fineFire ? '離して発射' : live ? '止める！' : bs.aimable ? '発射' : '発動').setAlpha(mine ? 1 : 0.5);
+    // 精密狙いでなぞっている間：離すと撃つ設定なら「離して発射」
+    const fineFire = this.fineCancelable && settings.fineReleaseFire !== false && !!this.fireStart?.fine && this.fireStart.dragged;
+    this.fireLabel?.setText(!mine ? '発射' : fineFire ? '離して発射' : live ? '止める！' : bs.aimable ? (this.fineOn ? '精密' : '発射') : '発動').setAlpha(mine ? 1 : 0.5);
   }
   /** セミリアルタイム：下の行動ゲージの一覧の行（左＝味方、右＝敵） */
   /** 群れ：右上の「残り N体」と「波 1/3」（DECISIONS 338） */

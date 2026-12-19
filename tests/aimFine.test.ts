@@ -30,38 +30,28 @@ describe('狙いの微調整（DECISIONS 502）', () => {
     expect(fine).toBeLessThanOrEqual(1);
   });
 
-  it('なぞってから止めると微調整に入り、そこからの動きは細かい', () => {
-    const tr = new FineAimTracker(0, 0, 0);
-    expect(tr.move(30, -30, 50)).toBe('coarse');
-    expect(tr.tick(100, 40, 1)).toBe(false);
-    expect(tr.tick(50 + AIM_FINE.holdMs + 1, 40, 1)).toBe(true);
+  it('精密狙い（エイムボタンの後）で押した指は、押した所からの動きが細かく効く（DECISIONS 511）', () => {
+    const tr = new FineAimTracker(0, 0, { angle: 40, facing: 1 });
     expect(tr.fine).toBe(true);
-    expect(tr.move(30, -40, 400)).toBe('fine');
-    expect(tr.fineAngleAt(30, -40)).toBeCloseTo(40 + 10 * AIM_FINE.degPerPx * Math.cos((40 * Math.PI) / 180), 0);
+    expect(tr.move(0, -2)).toBe('fine');
+    expect(tr.isTap).toBe(true);
+    expect(tr.move(0, -10)).toBe('fine');
     expect(tr.isTap).toBe(false);
+    expect(tr.fineAngleAt(0, -10)).toBeCloseTo(40 + 10 * AIM_FINE.degPerPx * Math.cos((40 * Math.PI) / 180), 0);
   });
-  it('押してすぐ離せばタップ（パワーを動かす）', () => {
-    const tr = new FineAimTracker(0, 0, 0);
-    expect(tr.move(3, 2, 60)).toBe('none');
-    expect(tr.tick(100, 0, 1)).toBe(false);
+  it('精密狙いでも、ほとんど動かさずに離せばタップ（パワーを動かす・止めて放つ）', () => {
+    const tr = new FineAimTracker(0, 0, { angle: 10, facing: -1 });
+    tr.move(3, 2);
     expect(tr.isTap).toBe(true);
   });
-  it('押して動かさずに待つと微調整（離してもタップにならない）', () => {
-    const tr = new FineAimTracker(0, 0, 0);
-    expect(tr.tick(AIM_FINE.holdMs + 1, 12, 1)).toBe(true);
-    expect(tr.isTap).toBe(false);
-  });
-  it('パワーが動いている間は、押しただけでは微調整に入らない（止めるタップを邪魔しない）', () => {
-    const tr = new FineAimTracker(0, 0, 0, true);
-    expect(tr.tick(1000, 12, 1)).toBe(false);
+  it('ふつうの押し方はボタンの中心からの向き（大まか）。少しの動きはタップのまま', () => {
+    const tr = new FineAimTracker(0, 0);
+    expect(tr.fine).toBe(false);
+    expect(tr.move(3, 2)).toBe('none');
     expect(tr.isTap).toBe(true);
-  });
-  it('指のわずかな揺れ（4px 以内）は止まっているとみなす', () => {
-    const tr = new FineAimTracker(0, 0, 0);
-    tr.move(40, 0, 10);
-    tr.move(42, 1, 120);
-    tr.move(41, -2, 200);
-    expect(tr.tick(10 + AIM_FINE.holdMs + 1, 0, 1)).toBe(true);
+    expect(tr.move(30, -30)).toBe('coarse');
+    expect(tr.isTap).toBe(false);
+    expect(tr.fineAngleAt(30, -30)).toBeNull();
   });
 });
 
