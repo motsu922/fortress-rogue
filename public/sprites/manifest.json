@@ -4581,7 +4581,7 @@
     },
     "thunder_spear": {
       "file": "proj_thunder_spear.png",
-      "scale": 0.5
+      "scale": 0.26
     },
     "powder_keg": {
       "file": "proj_powder_keg.png",
@@ -4609,6 +4609,126 @@
     },
     "dice_shot": {
       "file": "proj_dice_shot.png",
+      "scale": 0.5
+    },
+    "hero_storm_dragoon": {
+      "file": "proj_hero_storm_dragoon.png",
+      "scale": 0.5
+    },
+    "hero_storm": {
+      "file": "proj_hero_storm.png",
+      "scale": 0.5
+    },
+    "hero_elf_archer": {
+      "file": "proj_hero_elf_archer.png",
+      "scale": 0.5
+    },
+    "hero_shadow_hunter": {
+      "file": "proj_hero_shadow_hunter.png",
+      "scale": 0.5
+    },
+    "hero_phantom": {
+      "file": "proj_hero_phantom.png",
+      "scale": 0.5
+    },
+    "hero_cat_blades": {
+      "file": "proj_hero_cat_blades.png",
+      "scale": 0.5
+    },
+    "hero_abyss_knight": {
+      "file": "proj_hero_abyss_knight.png",
+      "scale": 0.5
+    },
+    "hero_vulcan": {
+      "file": "proj_hero_vulcan.png",
+      "scale": 0.5
+    },
+    "hero_frost_witch": {
+      "file": "proj_hero_frost_witch.png",
+      "scale": 0.5
+    },
+    "hero_star_princess": {
+      "file": "proj_hero_star_princess.png",
+      "scale": 0.5
+    },
+    "hero_sakura_miko": {
+      "file": "proj_hero_sakura_miko.png",
+      "scale": 0.5
+    },
+    "hero_flower_fairy": {
+      "file": "proj_hero_flower_fairy.png",
+      "scale": 0.5
+    },
+    "hero_harmonia": {
+      "file": "proj_hero_harmonia.png",
+      "scale": 0.5
+    },
+    "hero_medic": {
+      "file": "proj_hero_medic.png",
+      "scale": 0.5
+    },
+    "hero_twilight_priest": {
+      "file": "proj_hero_twilight_priest.png",
+      "scale": 0.5
+    },
+    "hero_seraph_knight": {
+      "file": "proj_hero_seraph_knight.png",
+      "scale": 0.5
+    },
+    "hero_guardian": {
+      "file": "proj_hero_guardian.png",
+      "scale": 0.5
+    },
+    "hero_crimson_sword": {
+      "file": "proj_hero_crimson_sword.png",
+      "scale": 0.5
+    },
+    "hero_dragonblood": {
+      "file": "proj_hero_dragonblood.png",
+      "scale": 0.5
+    },
+    "hero_vulcan_titan": {
+      "file": "proj_hero_vulcan_titan.png",
+      "scale": 0.5
+    },
+    "hero_smoke_alchemist": {
+      "file": "proj_hero_smoke_alchemist.png",
+      "scale": 0.5
+    },
+    "hero_powder_alchemist": {
+      "file": "proj_hero_powder_alchemist.png",
+      "scale": 0.5
+    },
+    "hero_porter": {
+      "file": "proj_hero_porter.png",
+      "scale": 0.5
+    },
+    "hero_clock_tinker": {
+      "file": "proj_hero_clock_tinker.png",
+      "scale": 0.5
+    },
+    "hero_anemone": {
+      "file": "proj_hero_anemone.png",
+      "scale": 0.5
+    },
+    "hero_phantom_mirage": {
+      "file": "proj_hero_phantom_mirage.png",
+      "scale": 0.5
+    },
+    "hero_iron_gunner": {
+      "file": "proj_hero_iron_gunner.png",
+      "scale": 0.5
+    },
+    "hero_quick_gunner": {
+      "file": "proj_hero_quick_gunner.png",
+      "scale": 0.5
+    },
+    "hero_gambler": {
+      "file": "proj_hero_gambler.png",
+      "scale": 0.5
+    },
+    "hero_marionetta": {
+      "file": "proj_hero_marionetta.png",
       "scale": 0.5
     }
   },
