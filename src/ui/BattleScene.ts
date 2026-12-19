@@ -13,6 +13,7 @@ import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/typ
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
 import { BOSS_STAGE, STAGES, battleStageScale, getStage } from '../data/stages';
 import { bgmForStage } from '../data/bgm';
+import { storyBossKit } from '../data/storyBosses';
 import { LINK_STACK_POWER, LINK_TIER_COLOR, LINK_TIER_NAME, linkFor, linkIconKey, linkLookKey, linkShort, lookOf, STORY_MOB_LINK } from '../data/links';
 import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS, TANKS, weaponLabel } from '../data/tanks';
 import { STORY_SWARM, SWARM } from '../data/swarm';
@@ -258,6 +259,8 @@ export class BattleScene extends Phaser.Scene {
           firepowerMult: (cfg.arena?.uid ? 1 : ENEMY_DAMAGE[cfg.difficulty]) * (cfg.swarm && !e.mob ? STORY_SWARM.eliteDamage : cfg.story && !cfg.swarm ? STORY_ENEMY_DAMAGE : 1),
           // ストーリーの敵は頭に当てても一撃必殺にしない（DECISIONS 346）
           ...(cfg.story ? { noExecute: true } : {}),
+          // ストーリーの重要な敵のわざ（DECISIONS 476）
+          ...(cfg.story && storyBossKit(cfg.story.stageId, e.tankId) ? { bossKit: storyBossKit(cfg.story.stageId, e.tankId) } : {}),
           // ストーリーの雑魚の魔物は連鎖を弱める。英雄の敵とボスはそのまま（DECISIONS 434・436）
           ...(cfg.story && def.monster && !def.boss ? { mobLink: STORY_MOB_LINK.level } : {}),
           name: def.boss ? 'BOSS' : `E${i + 1}`,

@@ -8,6 +8,7 @@ import type { PilotId, PilotMods } from '../data/pilots';
 import type { TankId } from '../data/tanks';
 import type { WeaponId } from '../data/weapons';
 import type { MobKind } from '../data/swarm';
+import type { BossKitId } from '../data/storyBosses';
 import type { TankBody } from '../physics/tankBody';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -27,6 +28,8 @@ export interface UnitSetup {
   hpMult?: number;
   /** 頭に当てても一撃必殺にしない（ストーリーの敵の英雄。頭のダメージ倍率はそのまま。DECISIONS 346） */
   noExecute?: boolean;
+  /** ストーリーの重要な敵のわざ（DECISIONS 476）：数値は変えず、わざを作り変える */
+  bossKit?: BossKitId;
   /** 連鎖を弱める（ストーリーの雑魚の魔物。英雄とボスはそのまま。DECISIONS 434・436）：none＝連鎖なし、easy・normal＝その難しさの魔物の連鎖 */
   mobLink?: MobLinkLevel;
   /** 遠征：開始時のHP（最大HPに対する割合。省略時は満タン） */

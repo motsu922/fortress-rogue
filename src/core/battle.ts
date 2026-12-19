@@ -25,6 +25,7 @@ import type { StatSkill, StatSkillKind, TankDef } from '../data/tanks';
 import { FIELD_PULSE, WEAPONS, scaleWeaponArea } from '../data/weapons';
 import { GEAR_CAP, GEAR_LOW_HP, HEAD_STREAK_MAX } from '../data/gear';
 import { evolvedWeapons } from '../data/evolutions';
+import { applyBossKit } from '../data/storyBosses';
 import type { TurretKind, WarheadDef, WeaponDef, WeaponId } from '../data/weapons';
 import type { Collision, GateView, HitboxView, PhysicsEnv, Projectile } from '../physics/projectile';
 import { GATE_METEOR, applyLinkToProjectile } from '../physics/projectile';
@@ -378,13 +379,15 @@ export class Battle {
       // 対戦の釣り合いの表（DECISIONS 352）：最大HPの倍率
       const powered = u.hpMult && u.hpMult !== 1 ? { ...fired, maxHp: Math.round(fired.maxHp * u.hpMult) } : fired;
       const blessed = applyRelics(applyBlessings(powered, u.blessings), u.relics);
-      const def = applyLevel(blessed, u.level);
+      const leveled = applyLevel(blessed, u.level);
       this.skillLv.push(u.skillLevels ?? {});
       this.starMult.push(redStarSkillMult(u.stars ?? 0));
       this.awakenCount.push(Math.max(0, u.tankLimitBreak ?? 0));
-      const evo = evolvedWeapons(def, u.stars ?? 0);
+      const evo = evolvedWeapons(leveled, u.stars ?? 0);
       this.evoW.push(evo);
-      const styled = styledWeapons(def, evo, WEAPONS);
+      const styled = styledWeapons(leveled, evo, WEAPONS);
+      // ストーリーの重要な敵（DECISIONS 476）：数値はそのまま、わざだけ作り変える
+      const def = u.bossKit ? applyBossKit(leveled, styled, WEAPONS, u.bossKit) : leveled;
       // 装備の爆発範囲・スキル範囲（DECISIONS 308）：個体のわざの半径を広げておく（AIの評価と戦闘本体が同じ物を使う）
       const gb = 1 + (def.gearFx?.blast ?? 0);
       const ga = 1 + (def.gearFx?.area ?? 0);

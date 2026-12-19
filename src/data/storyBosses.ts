@@ -1,0 +1,148 @@
+/**
+ * ストーリーの重要な敵のわざ（DECISIONS 476）。HP・攻撃力・防御などの数値は変えず、わざを戦況を動かす性能にする。
+ * ストーリーのそのステージに出たときだけ効く（遠征・対戦・図鑑の同じ魔物や、同じ見た目の雑魚の敵は今のまま）。
+ * わざは今あるわざの仕組み（場・吹き飛ばし・移動封じ・貫通・盾・使い魔など）を組み合わせて作る。
+ */
+import type { TankDef, TankId } from './tanks';
+import type { WarheadDef, WeaponDef, WeaponId } from './weapons';
+
+export type BossKitId = 'chief' | 'hydra' | 'dragon' | 'golem' | 'giant' | 'zakar' | 'zakar_first' | 'drax' | 'baldo';
+
+export interface BossKit {
+  /** 一覧・記録用の呼び名 */
+  label: string;
+  /** わざごとの作り変え（元のわざ → 強くしたわざ）。名前は weaponNames で付ける */
+  weapons: Partial<Record<WeaponId, (w: WeaponDef) => WeaponDef>>;
+  weaponNames?: Partial<Record<WeaponId, string>>;
+  /** 特性の表示（数値の特性はそのまま。説明だけ足す） */
+  traitNote?: string;
+}
+
+const wh = (w: WeaponDef, add: Partial<WarheadDef>): WeaponDef => ({ ...w, warhead: { ...w.warhead, ...add } });
+const child = (w: WeaponDef, add: Partial<WarheadDef>): WeaponDef => (w.split ? { ...w, split: { ...w.split, child: { ...w.split.child, ...add } } } : w);
+const desc = (w: WeaponDef, description: string, cooldownTurns?: number): WeaponDef => ({ ...w, description, ...(cooldownTurns !== undefined ? { cooldownTurns } : {}) });
+
+/** 号令を戦場の味方ほぼ全員に（半径・早まる量） */
+const BIG_RALLY = { radius: 260, attack: 1.3, actions: 2, haste: 80 };
+/** 守りの壁に、近くの味方への盾を足す */
+const WALL_SHIELD = { radius: 120, amount: 350 };
+/** 足止めの網（移動封じ＋スロウ） */
+const NET: Partial<WarheadDef> = { root: true, snare: { delay: 90 }, blastRadius: 50, craterRadius: 14, craterShape: 'circle', rockPower: 0.4 };
+
+/** 冥府の門：隕石の代わりに、落ちた所へ冥府の兵（使い魔）を呼ぶ */
+const ZAKAR_GATE = (w: WeaponDef): WeaponDef =>
+  desc({ ...w, behavior: 'standard', meteor: undefined, hitPad: undefined, muzzleSpeed: 520, warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, turret: { hp: 700, turns: 3, damage: 120, range: 650, kind: 'shadow' } } },
+    '冥府の門を開き、落ちた所に冥府の兵を呼ぶ。兵は自分の手番3回が終わるまで、毎ターン近くの敵を撃つ。', 2);
+
+export const BOSS_KITS: Record<BossKitId, BossKit> = {
+  chief: {
+    label: '族長',
+    weapons: {
+      rally: (w) => desc(wh(w, { buff: BIG_RALLY }), '戦場の仲間ほぼ全員の攻撃を、次の2回の攻撃まで1.3倍にし、手番を大きく早める。', 3),
+      split: (w) => desc(child(w, { snare: { delay: 60 } }), '最高点で5つに分かれて降る。当たった敵はスロウになる。'),
+    },
+    weaponNames: { rally: '族長の大号令' },
+  },
+  hydra: {
+    label: 'ヒュドラ',
+    weapons: {
+      poison: (w) => desc(wh(w, { zone: { kind: 'miasma', radius: 100, turns: 3, amount: 70 } }), '毒の息。当たった敵は毒を受け、着いた所に毒の沼の雲が3手番のあいだ残る。雲の中で手番を始めた敵は毒を受け、受けるダメージが増える。', 2),
+      split: (w) => desc(child(w, { poison: { turns: 2, damage: 50 } }), '三つの首から毒液を吐き、5つに分かれて降る。当たった敵は毒を受ける。'),
+    },
+    weaponNames: { poison: '毒沼の息' },
+  },
+  dragon: {
+    label: '紫晶竜',
+    weapons: {
+      meteor: (w) => desc(wh(w, { zone: { kind: 'fire', radius: 90, turns: 3, amount: 140 } }), '竜星を落とす。落ちた所は3手番のあいだ燃え続け、その中で手番を始めた敵は焼かれる。', 2),
+      normal: (w) => desc(wh(w, { knockback: 140 }), '紫の炎の息。当たった敵を大きく吹き飛ばす。崖の近くなら落ちることも。'),
+    },
+    weaponNames: { meteor: '竜星・焦土', normal: '竜の咆哮' },
+  },
+  golem: {
+    label: '水晶ゴーレム',
+    weapons: {
+      bulwark: (w) => desc(wh(w, { shield: WALL_SHIELD }), '水晶の壁を建て、壁の近くの仲間に、ダメージを肩代わりする水晶の盾を張る。', 2),
+      piercer: (w) => desc({ ...wh(w, { root: true }), pierceUnits: { max: 3, damageMult: 0.85 } }, '地形と敵の体を貫く水晶の槍。一列に並んだ敵を3体まで貫き、当たった敵は次の手番で歩けない。'),
+    },
+    weaponNames: { bulwark: '水晶の結界' },
+  },
+  giant: {
+    label: '巨人',
+    weapons: {
+      quake: (w) => desc(wh(w, { knockback: 160, craterRadius: 40 }), '地面を広く叩き割り、まわりの敵を大きく吹き飛ばす。崖の近くなら落ちることも。', 2),
+      rally: (w) => desc(wh(w, { buff: BIG_RALLY }), '戦場の仲間ほぼ全員の攻撃を、次の2回の攻撃まで1.3倍にし、手番を大きく早める。', 3),
+    },
+    weaponNames: { quake: '大地砕き', rally: '巨人の雄叫び' },
+  },
+  zakar: {
+    label: 'ザカール',
+    weapons: {
+      meteor: (w) => ZAKAR_GATE(w),
+      airstrike: (w) => desc(w.airstrike ? { ...w, airstrike: { ...w.airstrike, bombs: 7, bomb: { ...w.airstrike.bomb, vuln: 0.3 } } } : w, '合図の着弾点に冥府の竜を呼び、上空から火の玉を7つ一列に落とす。当たった敵は、次に受ける一撃が1.3倍になる。'),
+    },
+    weaponNames: { meteor: '冥府の門', airstrike: '冥竜の大群' },
+  },
+  // ザカールの初登場（3-4）は軽く：冥府の兵だけ。竜の群れは今のまま（有輝さん 12/19「3-4を軽くして組み込む」）
+  zakar_first: {
+    label: 'ザカール（初登場）',
+    weapons: {
+      meteor: (w) => ZAKAR_GATE(w),
+    },
+    weaponNames: { meteor: '冥府の門' },
+  },
+  drax: {
+    label: 'ドラクス',
+    weapons: {
+      terrain: (w) => desc(wh(w, NET), '竜狩りの網を投げる。当たった敵は次の手番で歩けず、スロウになる。', 2),
+      bulwark: (w) => desc(wh(w, { shield: WALL_SHIELD }), '竜血の壁を建て、壁の近くの仲間にダメージを肩代わりする盾を張る。', 2),
+    },
+    weaponNames: { terrain: '竜狩りの網' },
+  },
+  baldo: {
+    label: 'バルド',
+    weapons: {
+      terrain: (w) => desc(wh(w, NET), '影の鎖で縛る。当たった敵は次の手番で歩けず、スロウになる。', 2),
+      bulwark: (w) => desc(wh(w, { shield: WALL_SHIELD }), '門の大盾を建て、盾の近くの仲間にダメージを肩代わりする影の守りを張る。', 2),
+    },
+    weaponNames: { terrain: '影の鎖', bulwark: '門の大盾' },
+  },
+};
+
+/** ステージごとの重要な敵（ステージID → 敵のID → わざの組） */
+export const STORY_BOSS_KITS: Record<string, Partial<Record<TankId, BossKitId>>> = {
+  '1-6': { orc_chief: 'chief' },
+  '2-6': { hydra: 'hydra' },
+  '3-4': { abyss_summoner: 'zakar_first' },
+  '3-6': { dragon: 'dragon' },
+  '4-6': { golem: 'golem' },
+  '5-6': { cyclops: 'giant' },
+  '6-3': { abyss_summoner: 'zakar' },
+  '6-6': { dragon: 'dragon' },
+  '7-6': { hydra: 'hydra' },
+  '8-6': { abyss_summoner: 'zakar' },
+  '9-5': { shadow_guard: 'baldo' },
+  '9-6': { abyss_summoner: 'zakar', dragon: 'dragon' },
+  '10-6': { dragonblood_giant: 'giant' },
+  '11-4': { dragonblood_chief: 'chief' },
+  '11-5': { drax: 'drax' },
+  '11-6': { dragonblood_hydra: 'hydra' },
+  '12-3': { dragonblood_chief: 'chief' },
+  '12-5': { drax: 'drax' },
+  '12-6': { dragon: 'dragon' },
+};
+
+/** ストーリーのそのステージでの、この敵のわざの組（無ければ undefined） */
+export function storyBossKit(stageId: string, tankId: TankId): BossKitId | undefined {
+  return STORY_BOSS_KITS[stageId]?.[tankId];
+}
+
+/** わざの組を当てる：わざの名前を付け替え、わざを作り変える（数値の性能は変えない） */
+export function applyBossKit(def: TankDef, weapons: Partial<Record<WeaponId, WeaponDef>>, base: Record<WeaponId, WeaponDef>, id: BossKitId): TankDef {
+  const kit = BOSS_KITS[id];
+  for (const [wid, make] of Object.entries(kit.weapons) as [WeaponId, (w: WeaponDef) => WeaponDef][]) {
+    if (!def.weapons.includes(wid)) continue;
+    weapons[wid] = make(weapons[wid] ?? base[wid]);
+  }
+  return { ...def, weaponNames: { ...def.weaponNames, ...kit.weaponNames } };
+}
