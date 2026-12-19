@@ -1,7 +1,7 @@
 /**
  * ストーリーの進み具合：ステージごとの★（0〜3）。順に解放し、初めてのクリア・初めての★3でダイヤ。DECISIONS 176。
  */
-import { STORY_REWARD, STORY_STAGES, storyStage } from '../data/story';
+import { STORY, STORY_REWARD, STORY_STAGES, chapterOf, storyStage } from '../data/story';
 import type { TankId } from '../data/tanks';
 import { storyTurnGoal } from '../data/swarm';
 import { addUnit } from './collection';
@@ -35,6 +35,16 @@ export function storyUnlocked(save: SaveData, id: string): boolean {
 /** 次に遊ぶステージ（全部クリアなら最後） */
 export function nextStoryStage(save: SaveData): string {
   return (STORY_STAGES.find((s) => storyStars(save, s.id) === 0) ?? STORY_STAGES[STORY_STAGES.length - 1]).id;
+}
+
+/**
+ * ストーリー画面で開く章（DECISIONS 498）。頼まれた章がまだ解放されていなければ（データをリセットした後など）、
+ * 次に遊ぶステージの章を開く。Phaser はデータ無しで開き直すと前のデータ（前に見ていた章）を使い回すため、ここで確かめる。
+ */
+export function storyOpenChapter(save: SaveData, want?: number): number {
+  const ch = want !== undefined ? STORY.find((c) => c.id === want) : undefined;
+  if (ch && storyUnlocked(save, ch.stages[0].id)) return ch.id;
+  return chapterOf(nextStoryStage(save))?.id ?? STORY[0].id;
 }
 
 /** 戦闘の結果の★：勝利で★1、仲間が誰も倒れなければ★2、決まったターン数以内なら★3 */

@@ -84,7 +84,7 @@ export class TitleScene extends Phaser.Scene {
     }
     // 冒険の行き先だけを大きく並べる。召喚・ショップ・ミッション・メール・お知らせ・設定は上のアイコンから（DECISIONS 267）
     const items: [string, string, () => void, string][] = [
-      ['ストーリー', storySub(), () => this.scene.start('Story'), uiIconKey('castle')],
+      ['ストーリー', storySub(), () => this.scene.start('Story', {}), uiIconKey('castle')],
       ['遠征', save.run ? `続きから（深度 ${save.run.depth}）` : '道を選んで進み、ボスを目指す', () => this.scene.start('Expedition'), menuIconKey('expedition')],
       ['対戦', `ランク戦（${rankOf(arenaOf(save).points).name}）・自由戦闘`, () => this.scene.start('Arena'), menuIconKey('battle')],
       ['イベント', `今日：${todayDailyPoster().title}・今週：${eventOf().name}`, () => this.scene.start('EventHub'), menuIconKey('event')],

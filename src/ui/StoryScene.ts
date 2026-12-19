@@ -13,7 +13,7 @@ import { persist, save } from '../meta/store';
 import { tutBegin, tutDue, tutFinish, tutGiftText, tutState } from '../meta/tutorial';
 import { guideCard } from './guide';
 import { Rng } from '../core/rng';
-import { nextStoryStage, storyStars, storyUnlocked } from '../meta/story';
+import { nextStoryStage, storyOpenChapter, storyStars, storyUnlocked } from '../meta/story';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { currencyIcon, walletBar } from './currency';
 import { playDialogue } from './dialogue';
@@ -76,9 +76,11 @@ export class StoryScene extends Phaser.Scene {
   }
 
   init(data: { chapter?: number; after?: { stageId: string; win: boolean } }) {
-    this.after = data.after ?? null;
+    // 戦闘の後の会話は、そのステージをクリアしているときだけ（リセット前の古いデータで流さない。DECISIONS 498）
+    this.after = data.after && (!data.after.win || storyStars(save, data.after.stageId) > 0) ? data.after : null;
     const focus = this.after?.stageId ?? nextStoryStage(save);
-    this.chapter = data.chapter ?? chapterOf(focus)?.id ?? 1;
+    // まだ解放されていない章は開かない（リセット後に前の章のまま動けなくなっていた。DECISIONS 498）
+    this.chapter = storyOpenChapter(save, data.chapter ?? chapterOf(focus)?.id);
     this.modal = null;
   }
 
