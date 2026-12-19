@@ -77,7 +77,7 @@ describe('ヴァルゼス（魂喰らい）', () => {
     expect(boss.soulMark).toBeUndefined();
   });
 
-  it('影は同時に2体まで（3体目で古い影が消える）。自分の手番の終わりにだけ撃ち、2回で消える', () => {
+  it('影は同時に2体まで（3体目で古い影が消える）。自分の手番の終わりにだけ撃ち、4回で消える（DECISIONS 480）', () => {
     const b = new Battle(setup(['abyss_knight', 'guardian'], ['orc_warrior', 'orc_warrior', 'orc_warrior', 'orc_warrior']));
     const [me, ally, ...foes] = b.tanks;
     for (const f of foes.slice(0, 3)) {
@@ -94,6 +94,8 @@ describe('ヴァルゼス（魂喰らい）', () => {
     expect(last.hp).toBe(hp0);
     I(b).turretsAtTurnEnd(me);
     expect(last.hp).toBeLessThan(hp0);
+    for (let k = 0; k < 2; k++) I(b).turretsAtTurnEnd(me);
+    expect(b.turrets.filter((q) => q.kind === 'shadow')).toHaveLength(2);
     I(b).turretsAtTurnEnd(me);
     expect(b.turrets).toHaveLength(0);
   });

@@ -1029,8 +1029,9 @@ const LIMITED: TankDef[] = [
   limited('guardian', { id: 'abyss_knight', statSkill: { weapon: 'abyss_call', kind: 'maxHp', mult: 0.1 }, rarity: 'SSR', name: 'ヴァルゼス', epithet: '深淵の黒騎士', nameEn: 'VALZES', role: '近接・召喚',
     description: '魔剣に魂を喰われかけた堕ちた騎士。勝利だけを渇望する。斬った敵の魂に刻印を刻み、倒れた敵を影の兵として従える。',
     maxHp: 2000, firepower: 1.12, weapons: ['leap', 'soul_chain', 'abyss_call'], signature: 'abyss_call', weaponNames: { soul_chain: '魂の鎖', leap: '魔剣突撃' },
-    trait: { name: '魂喰らい', text: '特攻・魂の鎖が当たった敵に「魂の刻印」（自分の手番2回）・刻印のある敵が倒れると、その場に影の兵が立ち上がる（元の最大HPの30%・元の敵の通常攻撃を自分の手番2回撃つ・2体まで。ボスと、落ちて倒れた敵はならない）' },
-    soulReap: { turns: 2, hpRate: 0.3, life: 2, max: 2 } }),
+    trait: { name: '魂喰らい', text: '特攻・魂の鎖が当たった敵に「魂の刻印」（自分の手番2回）・刻印のある敵が倒れると、その場に影の兵が立ち上がる（元の最大HPの30%・元の敵の通常攻撃を自分の手番4回撃つ・2体まで。ボスと、落ちて倒れた敵はならない）' },
+    // 影の兵が残る長さ 2 → 4（DECISIONS 480、有輝さん「すぐ消えちゃうから」。仮の数値）
+    soulReap: { turns: 2, hpRate: 0.3, life: 4, max: 2 } }),
   limited('guardian', { id: 'seraph_knight', rarity: 'SSR', name: 'セラフィナ', epithet: '天翼の聖騎士', nameEn: 'SERAPHINA', role: '近接・守護',
     description: '天から降りた守り手。ただ一人、空を飛べる。羽ばたいて高所へ舞い上がり、そこから仲間の盾になる。崖から落ちても翼で舞い戻る。',
     maxHp: 1500, firepower: 1.2, delayMult: 1.0, weapons: ['seraph_leap', 'wing_rescue', 'sanctuary'], jumpMult: 1.2, intercept: 200, interceptHeal: 0.08,
