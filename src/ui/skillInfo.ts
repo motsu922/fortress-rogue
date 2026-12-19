@@ -1,6 +1,6 @@
 /** わざの効果の数値（戦闘中の長押し・編成画面のスキル詳細で共通） */
 import { GATE, NIGHT, SKILL_STEP, THROW_BUFF, TUNE_BOOST, TURRET, WRATH_BURST_MULT, lvBonus } from '../core/battle';
-import { FIELD_PULSE } from '../data/weapons';
+import { ABYSS_ARMY, FIELD_PULSE } from '../data/weapons';
 import { GATE_METEOR } from '../physics/projectile';
 import type { WeaponDef, WeaponId } from '../data/weapons';
 import type { StatSkill } from '../data/tanks';
@@ -84,7 +84,7 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
   } else if (w.cast === 'rescue') {
     out.push(`着地 ${Math.round(wh.damage * fp * sp)}`, `範囲 ${wh.blastRadius}`, '押し返す');
   } else if (w.cast === 'abyss') {
-    out.push(`影の爆発 ${Math.round(wh.damage * fp * sp)}`, `範囲 ${wh.blastRadius}`);
+    out.push(`影の爆発 ${Math.round(wh.damage * fp * sp)}`, `範囲 ${wh.blastRadius}`, `影がいない時は影の騎士を${ABYSS_ARMY.count}体呼ぶ`);
   } else if (wh.puppetChase) {
     out.push(`威力 ${Math.round(wh.damage * fp * sp)}`, `騎士の追撃 ×${wh.puppetChase.toFixed(1)}`);
   } else if (wh.gate) {

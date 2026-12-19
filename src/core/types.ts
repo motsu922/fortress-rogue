@@ -131,6 +131,10 @@ export interface TankState extends TankBody {
   hold?: boolean;
   /** 背水（lastStand）で HP1 で耐えた */
   enduredOnce?: boolean;
+  /** 不死の聖域（DECISIONS 480）：聖域の中で倒れる一撃を耐えた（1戦に1回） */
+  sanctuarySaved?: boolean;
+  /** 不死の加護（DECISIONS 480）：かけたセラフィナのID。倒れる一撃を1回耐えるまで残る */
+  undyingBy?: number;
   /** 飛翔（DECISIONS 391）：今の空中で羽ばたいた回数・最後に立っていた所 */
   flaps?: number;
   lastGroundX?: number;

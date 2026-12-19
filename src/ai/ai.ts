@@ -7,7 +7,7 @@ import type { Difficulty, TankState } from '../core/types';
 import { FIXED_DT } from '../data/balance';
 import { moveLeftPx, staminaToPx } from '../combat/stamina';
 import { TANKS } from '../data/tanks';
-import { FIELD_PULSE, isSwordMove, WEAPONS } from '../data/weapons';
+import { ABYSS_ARMY, FIELD_PULSE, isSwordMove, WEAPONS } from '../data/weapons';
 import { REALTIME } from '../data/realtime';
 import type { CastKind, WeaponId } from '../data/weapons';
 import type { TankDef } from '../data/tanks';
@@ -415,15 +415,17 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
   if (battle.turrets.length) {
     for (const q of battle.turrets) {
       if (q.team === shooter.team) continue;
+      // 深淵の軍勢（DECISIONS 480）：影の兵は狙われにくい（挑発の重みを下げる）
+      const tk = q.kind === 'shadow' ? TURRET.shadowTaunt : 1;
       let hp = q.hp;
       for (const im of impacts) {
         if (im.kind === 'out' || !(im.warhead.blastRadius > 0 && im.warhead.damage > 0)) continue;
         if (Math.hypot(q.x - im.x, q.y - 8 - im.y) > im.warhead.blastRadius + 12) continue;
         const d = Math.min(hp, im.warhead.damage);
         hp -= d;
-        tauntValue += d * TURRET.taunt;
+        tauntValue += d * TURRET.taunt * tk;
       }
-      if (hp <= 0) tauntValue += TURRET.tauntKill;
+      if (hp <= 0) tauntValue += TURRET.tauntKill * tk;
     }
   }
   // 運命のサイコロ：目の倍率の期待値は 1.5 倍
@@ -752,14 +754,22 @@ export function castValue(battle: Battle, me: TankState, cast: CastKind): number
     const as = battle.statSkillFor(me, 'abyss_call', 'maxHp');
     const boom = wh.damage * battle.firepowerOf(me) + (as ? battle.statSkillFlat(me, as) : 0);
     let v = 0;
+    // 深淵の軍勢（DECISIONS 480）：影がいなければ影の騎士を呼ぶ。呼んだ影が残りの手番で撃つ分＋盾になる分
+    const r = battle.defOf(me).soulReap;
+    if (r && !battle.turrets.some((q) => q.ownerId === me.id && q.kind === 'shadow')) {
+      const per = battle.shadowDamage(TANKS[ABYSS_ARMY.src], me) * battle.firepowerOf(me);
+      return Math.min(ABYSS_ARMY.count, r.max) * (per * Math.min(r.life ?? 6, 6) * 0.35 + 150);
+    }
     for (const q of battle.turrets) {
       if (q.ownerId !== me.id || q.kind !== 'shadow') continue;
       if (battle.turretTarget(q)) v += q.damage * 1.1;
       for (const o of battle.tanks) {
         if (!o.alive || o.team === me.team || Math.hypot(o.x - q.x, o.y - 8 - (q.y - 12)) > wh.blastRadius) continue;
         v += Math.min(o.hp, boom) * 1.2;
+        // 深淵の軍勢（DECISIONS 480）：爆発で倒せば新しい影が立つ（ボスはならない）
+        if (o.hp <= boom && !battle.defOf(o).boss) v += 250;
       }
-      v -= q.damage * Math.max(0, q.turnsLeft - 1) * 0.6;
+      v -= q.damage * Math.max(0, Math.min(q.turnsLeft, 6) - 1) * 0.3;
     }
     return Math.max(0, v);
   }
@@ -823,7 +833,11 @@ export function instantValue(battle: Battle, me: TankState, kind: 'night' | 'sto
   if (kind === 'night') return mates.length * 320;
   // 聖域：まわり130の仲間の減ったHPと、守り
   let v = 0;
-  for (const a of [me, ...mates]) if (Math.abs(a.x - me.x) <= 130 && Math.abs(a.y - me.y) <= 130) v += Math.min(330, a.maxHp - a.hp) * 1.2 + 140;
+  for (const a of [me, ...mates]) if (Math.abs(a.x - me.x) <= 130 && Math.abs(a.y - me.y) <= 130) {
+    v += Math.min(330, a.maxHp - a.hp) * 1.2 + 140;
+    // 不死の聖域（DECISIONS 480）：まだ耐えていない仲間が弱っているほど、倒れる一撃を耐えられる値打ちが高い
+    if (!a.sanctuarySaved && a.undyingBy === undefined) v += 150 + 360 * (1 - a.hp / a.maxHp);
+  }
   // 中の敵を焼く分（誰の手番でも。DECISIONS 294）
   const near = battle.tanks.filter((t) => t.alive && t.team !== me.team && Math.abs(t.x - me.x) <= 130 && Math.abs(t.y - me.y) <= 130).length;
   v += near * FIELD_PULSE.sanctuarySmite * (battle.realtime ? 1 : battle.pulseRate()) * 1.5;

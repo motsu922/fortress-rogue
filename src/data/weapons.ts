@@ -888,7 +888,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   // ヴァルゼス（DECISIONS 377）：影の兵が今すぐ一斉に撃ち、撃ち終えた影は爆ぜる。warhead は影1体の爆発
   abyss_call: {
     id: 'abyss_call', name: '深淵の号令', short: 'ABYSS',
-    description: '狙わずに押すだけ。自分の影の兵が今すぐ一斉に1発ずつ撃ち、撃ち終えた影は爆ぜて周りの敵に闇のダメージを与える。影の兵がいないと使えない。',
+    description: '狙わずに押すだけ。影の兵がいれば、今すぐ一斉に1発ずつ撃ち、撃ち終えた影は爆ぜて周りの敵に闇のダメージを与える。爆発で倒れた敵も影の兵になる。影の兵がいなければ、深淵から影の騎士を2体呼ぶ。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
     warhead: { damage: 170, blastRadius: 80, craterRadius: 10, craterShape: 'circle', rockPower: 0.3 },
     cast: 'abyss', cooldownTurns: 3,
@@ -903,6 +903,10 @@ type MechanicId = 'wind_arrow' | 'vine_wall' | 'vine_bridge' | 'mod_scatter' | '
  * 1回ぶんは小さめ。
  */
 export const FIELD_PULSE = { stormDamage: 50, stormTargets: 2, sanctuaryHeal: 40, sanctuarySmite: 60 };
+/** 不死の聖域（セラフィナ。DECISIONS 480）：聖域の中で倒れる一撃を耐えたとき、羽が爆ぜる半径と威力（聖域を張った本人の攻撃力が掛かる。仮の数値） */
+export const SANCTUARY_SAVE = { radius: 90, damage: 220 };
+/** 深淵の軍勢（ヴァルゼス。DECISIONS 480）：影がいない時の号令で呼ぶ影の騎士（姿と攻撃は影盾の騎士、HPは本人の最大HP×hpRate。仮の数値） */
+export const ABYSS_ARMY = { src: 'shadow_guard' as const, count: 2, hpRate: 0.3, spread: 40 };
 
 const INSTANT = (id: 'moon_night' | 'storm_cloud' | 'sanctuary', name: string, short: string, description: string, kind: 'night' | 'storm' | 'sanctuary', color: number): WeaponDef => ({
   id, name, short, description, delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
@@ -913,7 +917,7 @@ const INSTANT = (id: 'moon_night' | 'storm_cloud' | 'sanctuary', name: string, s
 const MECHANICS: Record<MechanicId, WeaponDef> = {
   moon_night: INSTANT('moon_night', '月夜', 'NIGHT', '狙わずに押すだけ。2ターン、戦場を月夜にする。その間、仲間の弾の威力が上がり、連鎖が乗った弾はさらに上がる。', 'night', 0xc0a0ff),
   storm_cloud: INSTANT('storm_cloud', '雷雲', 'STORM', '狙わずに押すだけ。戦場に雷雲を呼ぶ。すぐに敵2体へ雷が落ち、そのあと自分の手番2回のあいだ、誰の手番でも手番の始めに敵2体へ雷が落ちる。', 'storm', 0x6ac8ff),
-  sanctuary: INSTANT('sanctuary', '聖域', 'SANCTUARY', '狙わずに押すだけ。自分のまわりに、自分の手番2回のあいだ続く聖域を作る。中の仲間は受けるダメージが25%減り、誰の手番でも手番の始めに回復する。中にいる敵は聖なる光に焼かれる。', 'sanctuary', 0xfff0b0),
+  sanctuary: INSTANT('sanctuary', '聖域', 'SANCTUARY', '狙わずに押すだけ。自分のまわりに、自分の手番2回のあいだ続く聖域を作る。中の仲間は受けるダメージが25%減り、誰の手番でも手番の始めに回復する。中にいる敵は聖なる光に焼かれる。張ったとき中にいた仲間には「不死の加護」がつき、聖域が消えたあとも、倒れる一撃を1回だけHP1で耐える（1戦に1回）。耐えたとき光の羽が爆ぜて周りの敵を焼く。', 'sanctuary', 0xfff0b0),
   wind_arrow: {
     id: 'wind_arrow', name: '疾風の矢', short: 'GALE',
     description: '風をまとった矢。当たった敵を大きく吹き飛ばす。崖の近くの敵は落ちることも。',

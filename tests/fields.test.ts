@@ -83,6 +83,38 @@ describe('押すだけの固有スキル（2ターン続く場。DECISIONS 161�
     expect(far.hp).toBe(hpFar);
   });
 
+  it('不死の聖域：中の仲間は1戦に1回、倒れる一撃をHP1で耐え、周りの敵を光の羽で焼く（DECISIONS 480）', () => {
+    const b = setup('seraph_knight');
+    const [, ally, near] = b.tanks;
+    near.x = ally.x + 40;
+    near.y = 0;
+    dropToGround(near, b.terrain);
+    cast(b, 'sanctuary');
+    const hp0 = near.hp;
+    const destroy = (b as unknown as { destroy: (t: unknown, c: 'hp' | 'fall') => void }).destroy.bind(b);
+    ally.hp = 0;
+    destroy(ally, 'hp');
+    expect(ally.alive).toBe(true);
+    expect(ally.hp).toBe(1);
+    expect(near.hp).toBeLessThan(hp0);
+    ally.hp = 0;
+    destroy(ally, 'hp');
+    expect(ally.alive).toBe(false);
+  });
+
+  it('不死の加護：張ったとき中にいた仲間は、聖域が消えたあとも倒れる一撃を1回耐える（DECISIONS 480）', () => {
+    const b = setup('seraph_knight');
+    const [, ally] = b.tanks;
+    cast(b, 'sanctuary');
+    expect(ally.undyingBy).toBe(0);
+    b.fields = [];
+    const destroy = (b as unknown as { destroy: (t: unknown, c: 'hp' | 'fall') => void }).destroy.bind(b);
+    ally.hp = 0;
+    destroy(ally, 'hp');
+    expect(ally.alive).toBe(true);
+    expect(ally.undyingBy).toBeUndefined();
+  });
+
   it('月夜：仲間の陣営に月夜がかかる（仲間の弾 +15%・連鎖の乗った弾 +40%）', () => {
     const b = setup('moon_witch');
     expect(b.nightFor(0)).toBe(false);

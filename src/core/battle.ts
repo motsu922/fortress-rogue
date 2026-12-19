@@ -22,8 +22,8 @@ import type { StageDef } from '../data/stages';
 import { TANKS, isBigPrey } from '../data/tanks';
 import { MOBS, SWARM, mobTankDef } from '../data/swarm';
 import type { MobDef } from '../data/swarm';
-import type { StatSkill, StatSkillKind, TankDef } from '../data/tanks';
-import { FIELD_PULSE, WEAPONS, scaleWeaponArea } from '../data/weapons';
+import type { StatSkill, StatSkillKind, TankDef, TankId } from '../data/tanks';
+import { ABYSS_ARMY, FIELD_PULSE, SANCTUARY_SAVE, WEAPONS, isSwordMove, scaleWeaponArea } from '../data/weapons';
 import { GEAR_CAP, GEAR_LOW_HP, HEAD_STREAK_MAX } from '../data/gear';
 import { evolvedWeapons } from '../data/evolutions';
 import { applyBossKit } from '../data/storyBosses';
@@ -167,7 +167,8 @@ export const TURRET_SHOT = { blastRadius: 34, craterRadius: 8, rockPower: 0.15, 
 export const SKILL_STEP = 0.08;
 /** アネモネの使い魔（からくり砲台）：スキルLv 1段ごとの伸び（攻撃・HP）と、置ける数（覚醒すると2体） */
 /** taunt：敵のAIが使い魔を狙う重み（使い魔に与えるダメージ×taunt＋壊せば tauntKill。DECISIONS 288） */
-export const TURRET = { lvDamage: 0.15, lvHp: 0.2, max: 1, maxAwakened: 2, taunt: 1.6, tauntKill: 350 };
+/** shadowTaunt：影の兵（ヴァルゼス）を狙う重みの倍率（DECISIONS 480。狙われにくい） */
+export const TURRET = { lvDamage: 0.15, lvHp: 0.2, max: 1, maxAwakened: 2, taunt: 1.6, tauntKill: 350, shadowTaunt: 0.3 };
 /** 影の兵（ヴァルゼス。DECISIONS 377）：元の敵の通常攻撃の威力（下限・上限）と射程 */
 /** 構えの代わり（DECISIONS 378）：突き飛ばしの上向きの勢い・逆鱗解放の倍率・天翼の救援で仲間の隣に降りる距離 */
 export const KNOCK_UP = 170;
@@ -300,7 +301,7 @@ export class Battle {
   /** からくり砲台（DECISIONS 195）：置いた本人の手番の始めに、見通せるいちばん近い敵を撃つ */
   /** 手番の終わりに使い魔が撃った弾が飛んでいる（着いたら次の手番へ。DECISIONS 441） */
   private afterVolley = false;
-  turrets: { id: number; ownerId: number; team: number; x: number; y: number; hp: number; maxHp: number; turnsLeft: number; damage: number; range: number; kind: TurretKind; src?: string }[] = [];
+  turrets: { id: number; ownerId: number; team: number; x: number; y: number; hp: number; maxHp: number; turnsLeft: number; damage: number; range: number; kind: TurretKind; src?: string; srcWeapon?: WeaponId }[] = [];
   private turretSeq = 1;
   /** 残る場（火の海・桜の結界・吹雪）。turnsLeft は置いた本人の手番で減る */
   /** 星門（アストレア。DECISIONS 380）：b が無いのは2つ目を待っている門 */
@@ -2770,6 +2771,14 @@ export class Battle {
     const f = { id: this.fieldSeq++, ownerId: t.id, team: t.team, kind, x: t.x, y: t.y - 10, radius: kind === 'sanctuary' ? 130 : 9999, turnsLeft: this.gearTurns(t, t, w.instant!.turns, false) };
     this.fields.push(f);
     this.emit({ type: 'field', tick: this.tick, id: f.id, ownerId: t.id, kind, x: f.x, y: f.y, radius: f.radius, turns: f.turnsLeft, state: 'placed' });
+    // 不死の聖域（DECISIONS 480）：張ったとき中にいた仲間に「不死の加護」。場が消えても、倒れる一撃を受けるまで残る（1戦に1回）
+    if (kind === 'sanctuary') {
+      for (const a of this.tanks) {
+        if (!a.alive || a.mob || a.team !== t.team || a.sanctuarySaved || !this.inSanctuary(a)) continue;
+        a.undyingBy = t.id;
+        this.emit({ type: 'status', tick: this.tick, unitId: a.id, sourceId: t.id, kind: 'ward', value: 1, x: a.x, y: a.y });
+      }
+    }
     this.fieldPulse(t, f, this.realtime ? REALTIME.PULSE_SHARE : 1);
   }
 
@@ -3249,12 +3258,32 @@ export class Battle {
     // 深淵の号令（ヴァルゼス）：自分の影の兵が一斉に撃ち、撃ち終えた影は爆ぜる（DECISIONS 377）
     if (w.cast === 'abyss') {
       const mine = this.turrets.filter((q) => q.ownerId === t.id && q.kind === 'shadow');
-      if (!mine.length) return false;
-      for (const q of mine) this.turretShoot(q);
-      this.removeTurrets((q) => mine.includes(q));
+      // 深淵の軍勢（DECISIONS 480）：影がいなければ、深淵から影の騎士を呼ぶ（そばに2体。撃たずに手番が終わる）
+      if (!mine.length) {
+        const r = this.defOf(t).soulReap;
+        if (!r) return false;
+        const sd = TANKS[ABYSS_ARMY.src];
+        const n = Math.min(ABYSS_ARMY.count, r.max);
+        for (let i = 0; i < n; i++) {
+          const dx = (i % 2 ? 1 : -1) * ABYSS_ARMY.spread * (1 + Math.floor(i / 2));
+          const x = Math.max(10, Math.min(this.terrain.width - 10, t.x + dx));
+          this.placeShadow(t, x, t.y, ABYSS_ARMY.src, Math.round(t.maxHp * ABYSS_ARMY.hpRate), this.shadowDamage(sd, t));
+        }
+        return true;
+      }
       // 最大HPで影の爆発が強い（ヴァルゼス。DECISIONS 439）
       const as = this.statSkillFor(t, w.id, 'maxHp');
       const boomWh = as ? { ...w.warhead, damage: Math.round(w.warhead.damage + this.statSkillFlat(t, as) / this.firepowerOf(t)) } : w.warhead;
+      // 深淵の軍勢（DECISIONS 480）：影が撃つ前に、爆発に巻き込まれる敵へ魂の刻印を付ける。爆発で倒れた敵も影の兵になる（ボス・落下は今までどおりならない）
+      if (this.defOf(t).soulReap) {
+        for (const o of this.tanks) {
+          if (!o.alive || o.team === t.team || o.soulMark) continue;
+          const near = mine.some((q) => Math.hypot(o.x - q.x, o.y - this.defOf(o).hitbox.h / 2 - (q.y - 12)) <= boomWh.blastRadius + this.defOf(o).hitbox.w / 2);
+          if (near) o.soulMark = { sourceId: t.id, turnsLeft: 1 };
+        }
+      }
+      for (const q of mine) this.turretShoot(q);
+      this.removeTurrets((q) => mine.includes(q));
       for (const q of mine) {
         const p: Projectile = { id: -(400000 + q.id), ownerId: t.id, weaponId: w.id, generation: 1, x: q.x, y: q.y - 12, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: boomWh, alive: false };
         this.resolveImpact(p, { kind: 'terrain', x: q.x, y: q.y - 12, prevX: q.x, prevY: q.y - 13 });
@@ -3378,8 +3407,8 @@ export class Battle {
   }
 
   /** 影の兵の攻撃：元の敵の通常攻撃（最初のわざ）の威力。撃つときに刻んだ本人の攻撃力が掛かるので、その分を割っておく */
-  shadowDamage(fallen: TankState, owner: TankState): number {
-    const d = this.defOf(fallen);
+  shadowDamage(fallen: TankState | TankDef, owner: TankState): number {
+    const d = 'weapons' in fallen ? fallen : this.defOf(fallen);
     const w = WEAPONS[d.weapons[0]];
     const base = w ? Math.max(w.warhead.damage, w.leap?.damage ?? 0) : 0;
     const raw = (base > 0 ? base : SHADOW.fallbackDamage) * (d.firepower ?? 1);
@@ -3391,17 +3420,31 @@ export class Battle {
     const owner = this.tanks[sourceId];
     const r = owner ? this.defOf(owner).soulReap : undefined;
     if (!owner?.alive || !r || this.defOf(fallen).boss || fallen.team === owner.team) return;
+    this.placeShadow(owner, fallen.x, fallen.y, fallen.defId, Math.round(fallen.maxHp * r.hpRate), this.shadowDamage(fallen, owner), fallen.id);
+  }
+
+  /** 影の兵が撃つ元の敵の攻撃（DECISIONS 480）：最初の飛ぶ弾のわざ。剣・跳びかかり・押すだけのわざしか無ければ undefined（今までどおり必中の闇の一撃） */
+  shadowWeapon(d: TankDef): WeaponId | undefined {
+    return d.weapons.find((id) => {
+      const w = WEAPONS[id];
+      return w && !isSwordMove(w) && !w.leap && !w.instant && !w.cast && w.muzzleSpeed > 0;
+    });
+  }
+
+  /** 影の兵を1体置く（同時の上限を超えたら古い影から消える。DECISIONS 377・480） */
+  private placeShadow(owner: TankState, x: number, y: number, src: TankId, maxHp: number, damage: number, srcUnit = -1): void {
+    const r = this.defOf(owner).soulReap!;
     const mine = this.turrets.filter((q) => q.ownerId === owner.id && q.kind === 'shadow');
     if (mine.length >= r.max) {
       const old = mine.slice(0, mine.length - r.max + 1);
       this.removeTurrets((q) => old.includes(q));
     }
-    const g = this.terrain.firstSolidBelow(Math.floor(fallen.x), Math.max(0, Math.floor(fallen.y) - 30));
-    const hp = Math.max(1, Math.round(fallen.maxHp * r.hpRate));
-    const q = { id: this.turretSeq++, ownerId: owner.id, team: owner.team, x: fallen.x, y: g >= 0 ? g : fallen.y, hp, maxHp: hp, turnsLeft: r.life, damage: this.shadowDamage(fallen, owner), range: SHADOW.range, kind: 'shadow' as TurretKind, src: fallen.defId };
+    const g = this.terrain.firstSolidBelow(Math.floor(x), Math.max(0, Math.floor(y) - 30));
+    const hp = Math.max(1, maxHp);
+    const q = { id: this.turretSeq++, ownerId: owner.id, team: owner.team, x, y: g >= 0 ? g : y, hp, maxHp: hp, turnsLeft: r.life ?? Infinity, damage, range: SHADOW.range, kind: 'shadow' as TurretKind, src, srcWeapon: this.shadowWeapon(TANKS[src]) };
     this.turrets.push(q);
-    this.emit({ type: 'turret', tick: this.tick, id: q.id, ownerId: owner.id, x: q.x, y: q.y, state: 'placed', hp, maxHp: hp, kind: 'shadow', src: q.src, srcUnit: fallen.id });
-    this.emit({ type: 'status', tick: this.tick, unitId: fallen.id, sourceId: owner.id, kind: 'shadowRise', value: hp, x: q.x, y: q.y });
+    this.emit({ type: 'turret', tick: this.tick, id: q.id, ownerId: owner.id, x: q.x, y: q.y, state: 'placed', hp, maxHp: hp, kind: 'shadow', src: q.src, srcUnit });
+    this.emit({ type: 'status', tick: this.tick, unitId: srcUnit >= 0 ? srcUnit : owner.id, sourceId: owner.id, kind: 'shadowRise', value: hp, x: q.x, y: q.y });
   }
 
   /** 魂の鎖が届く敵（周り blastRadius の、ボス以外。隠れている敵も含む） */
@@ -3568,11 +3611,30 @@ export class Battle {
     const cut = this.tanks.some((u) => u.alive && u.team !== q.team) ? Math.max(...this.tanks.filter((u) => u.alive && u.team !== q.team).map((u) => this.defOf(u).antiSummonAura ?? 0)) : 0;
     const damage = Math.round(q.damage * (1 + this.turretAura(q.team)) * this.turretBoost(q.team) * mult * (1 - cut));
     // からくりの使い魔（ターン制）：キャラと同じように弾を狙って撃ち、飛んで当たる（必中ではない。DECISIONS 441）。影の兵は今までどおり
+    // 影の兵は必中のまま、元の敵の攻撃の効果と本人の連鎖で当てる（shadowStrike。DECISIONS 480：飛ばすと外れて弱くなりすぎた）
     if (!this.realtime && q.kind !== 'shadow') {
       this.fireTurretShot(q, o, damage);
       return;
     }
-    const kp: Projectile = { id: -(300000 + q.id * 100 + (this.tick % 100)), ownerId: owner.id, weaponId: q.kind === 'soldier' ? 'tin_soldier' : q.kind === 'knight' ? 'puppet_knight' : q.kind === 'shadow' ? 'abyss_call' : 'puppet_turret', generation: 1, x: o.x, y: o.y - h / 2, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: { ...WEAPONS.normal.warhead, damage, blastRadius: 14, craterRadius: 4, rockPower: 0.1 }, alive: false };
+    if (q.kind === 'shadow') return this.shadowStrike(q, o, damage);
+    const kp: Projectile = { id: -(300000 + q.id * 100 + (this.tick % 100)), ownerId: owner.id, weaponId: q.kind === 'soldier' ? 'tin_soldier' : q.kind === 'knight' ? 'puppet_knight' : 'puppet_turret', generation: 1, x: o.x, y: o.y - h / 2, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: { ...WEAPONS.normal.warhead, damage, blastRadius: 14, craterRadius: 4, rockPower: 0.1 }, alive: false };
+    this.resolveImpact(kp, { kind: 'tank', x: o.x, y: o.y - h / 2, tankId: o.id });
+  }
+
+  /** 影の兵の必中の一撃：元の敵の攻撃の効果（毒・火など）で当て、刻んだ本人の連鎖も乗る（DECISIONS 377・480） */
+  private shadowStrike(q: Battle['turrets'][number], o: TankState, damage: number): void {
+    const owner = this.tanks[q.ownerId];
+    if (!owner) return;
+    const h = this.defOf(o).hitbox.h;
+    const src = q.srcWeapon ? WEAPONS[q.srcWeapon] : undefined;
+    const warhead = src ? { ...src.warhead, damage } : { ...WEAPONS.normal.warhead, damage, blastRadius: 14, craterRadius: 4, rockPower: 0.1 };
+    const kp: Projectile = { id: -(300000 + q.id * 100 + (this.tick % 100)), ownerId: owner.id, weaponId: q.srcWeapon ?? 'abyss_call', generation: 1, x: o.x, y: o.y - h / 2, vx: 0, vy: 0, t: 1, prevVy: 0, warhead, alive: false, familiar: true };
+    const link = tankLink(owner, this.defOf(owner));
+    if (link) {
+      kp.links = [owner.id];
+      kp.linkDefs = [link];
+      applyLinkToProjectile(kp, link);
+    }
     this.resolveImpact(kp, { kind: 'tank', x: o.x, y: o.y - h / 2, tankId: o.id });
   }
 
@@ -3897,6 +3959,28 @@ export class Battle {
     }
   }
 
+  /** 不死の聖域（DECISIONS 480）：耐えた仲間のまわりで光の羽が爆ぜる。威力には聖域を張った本人の攻撃力が掛かる */
+  private sanctuaryBurst(saved: TankState, by?: number): void {
+    const f = this.fields.find((x) => x.kind === 'sanctuary' && x.team === saved.team && Math.abs(saved.x - x.x) <= x.radius && Math.abs(saved.y - x.y) <= x.radius);
+    const owner = (by !== undefined ? this.tanks[by] : f ? this.tanks[f.ownerId] : undefined) ?? saved;
+    this.emit({ type: 'bounce', tick: this.tick, projId: -1, x: saved.x, y: saved.y - 10, weaponId: 'sanctuary' });
+    for (const o of [...this.tanks]) {
+      if (!o.alive || o.team === saved.team || (o.hidden ?? 0) > 0) continue;
+      const od = this.defOf(o);
+      const cy = o.y - od.hitbox.h / 2;
+      if (Math.hypot(o.x - saved.x, cy - (saved.y - 10)) > SANCTUARY_SAVE.radius + od.hitbox.w / 2) continue;
+      const damage = Math.max(1, Math.round(SANCTUARY_SAVE.damage * this.firepowerOf(owner) * this.skillPower(owner, 'sanctuary') * od.armor * this.guardFactor(o) * this.guardingFactor(o) * this.incomingMult(owner, o)));
+      o.hp = Math.max(0, o.hp - damage);
+      o.stats.damageTaken += damage;
+      owner.stats.damageDealt += damage;
+      this.emit({ type: 'damage', tick: this.tick, unitId: o.id, sourceId: owner.id, amount: damage, hitType: 'blast', x: o.x, y: cy, hpAfter: o.hp });
+      if (o.hp <= 0) {
+        this.onKill(owner);
+        this.destroy(o, 'hp');
+      }
+    }
+  }
+
   /** 竜爪の大地割り：着地点の前の地面を大きく割る（乗っていた敵は落ちる） */
   private landCrater(t: TankState, r: number): void {
     const x = t.x + t.facing * (r + 14);
@@ -3979,6 +4063,16 @@ export class Battle {
       t.deathCause = 'hp';
       t.reviveTurn = this.turn + rt;
       this.emit({ type: 'destroyed', tick: this.tick, unitId: t.id, cause, x: t.x, y: t.y });
+      return;
+    }
+    // 不死の聖域（セラフィナ。DECISIONS 480）：不死の加護を受けた仲間（または聖域の中の仲間）は1戦に1回、倒れる一撃を HP1 で耐え、光の羽が爆ぜて周りの敵を焼く（落下では耐えない）
+    if (cause === 'hp' && !t.sanctuarySaved && !t.mob && (t.undyingBy !== undefined || (this.fields.length && this.inSanctuary(t)))) {
+      const by = t.undyingBy;
+      t.sanctuarySaved = true;
+      t.undyingBy = undefined;
+      t.hp = 1;
+      this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'endure', value: 1, x: t.x, y: t.y });
+      this.sanctuaryBurst(t, by);
       return;
     }
     // 背水（カイエン）：1戦に1回、倒れる一撃を HP1 で耐える（落下では耐えない。DECISIONS 388）
