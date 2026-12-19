@@ -8,7 +8,7 @@ import { slowRate } from './turns';
 
 export const LINK_KINDS = ['power', 'blast', 'poison', 'snare', 'vuln', 'knockback', 'drain', 'fire', 'frost', 'chain', 'heal', 'pull', 'size', 'homing', 'scatter', 'pierce'] as const;
 export type LinkKind = (typeof LINK_KINDS)[number];
-/** アイコンのある効果（2026-12-11：全種類。size・homing・scatter・pierce は仮の絵。DECISIONS 389） */
+/** アイコンのある効果（2026-12-11：全種類。size・homing・scatter・pierce も link_icons_sheet2 の本番の絵。DECISIONS 389） */
 export const LINK_ICON_KINDS: readonly LinkKind[] = LINK_KINDS;
 /** 効果ごとのアイコンのテクスチャキー（art/icons_cut/icon_link_{kind}.png。skill_icons.png にまとめてある） */
 export const linkIconKey = (k: LinkKind) => `icon_link_${k}`;

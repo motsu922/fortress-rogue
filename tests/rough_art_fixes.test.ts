@@ -20,9 +20,14 @@ describe('rough art fixes', () => {
     expect(statusMarks({})).toEqual([]);
   });
 
-  it('ドラクスの銛とアネモネの糸の盾にアイコンがある', () => {
+  it('ドラクスの銛・アネモネの糸の盾・借りていたわざにアイコンがある', () => {
     expect(weaponIcon(TANKS.drax, 'normal')).toBe('icon_normal_spear');
-    expect(weaponIcon(TANKS.anemone, 'puppet_guard')).toBe('icon_guard');
+    expect(weaponIcon(TANKS.anemone, 'puppet_guard')).toBe('icon_puppet_guard');
+    // 借りていた絵はすべて専用の絵になった
+    for (const w of ['tin_soldier', 'puppet_knight', 'grand_finale', 'tune_up', 'mod_scatter', 'mod_homing', 'duel_shot', 'oath_shield'] as const) {
+      const owner = Object.values(TANKS).find((t) => t.weapons.includes(w));
+      if (owner) expect(weaponIcon(owner, w)).toBe(`icon_${w}`);
+    }
   });
 
   it('キングスライムは王冠を描き足したスライムの下の段を使う', () => {

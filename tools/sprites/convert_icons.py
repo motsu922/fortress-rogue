@@ -41,6 +41,9 @@ SHEETS: dict[str, list[str]] = {
     'art/source/icons/link_icons_sheet.png': ['link_power', 'link_blast', 'link_poison', 'link_snare', 'link_vuln', 'link_knockback', 'link_drain', 'link_fire', 'link_frost', 'link_chain', 'link_heal', 'link_pull'],
     # 弾を変える連鎖の効果（docs/ART_PROMPTS_LINK.md の4。DECISIONS 389 の仮の絵を差し替え）
     'art/source/icons/link_icons_sheet2.png': ['link_size', 'link_homing', 'link_scatter', 'link_pierce'],
+    # 借り物だったわざのアイコンと連鎖の仮の絵の作り直し（DECISIONS 482。枠は tools/sprites/reframe_icons.py で今までの枠にそろえる）
+    'art/source/icons/icons_sheet16.png': ['tin_soldier', 'puppet_knight', 'grand_finale', 'tune_up', 'mod_scatter', 'mod_homing', 'duel_shot', 'oath_shield'],
+    'art/source/icons/icons_sheet15.png': ['puppet_guard'],  # 2〜5個目の連鎖の絵は使わない（連鎖の4つは link_icons_sheet2 で本番の絵になっていた）
 }
 
 

@@ -72,5 +72,12 @@ export const HEAD_FIT: Record<string, LocalRect[]> = {
   dragonbone_warrior: r(-1, -32, 10, 14), // 竜の頭骨
   dragonblood_shaman: r(-4, -27, 12, 11),
   dragonblood_chief: r(-3, -40, 16, 15),
-  dragon_soulfire: r(-9, -23, 9, 11), // 鬼火と同じ絵
+  // 第四部の3体の専用の絵（DECISIONS 482。それまでは元の魔物の色違い）
+  dragon_soulfire: r(1, -18, 8, 11), // 竜の頭の形の炎。顔は前（当たり判定の前の端まで）
+  dragonblood_giant: r(16, -100, 20, 22), // 角のある頭。前かがみで頭が前
+  dragonblood_hydra: [
+    { x: 5, y: -160, w: 40, h: 28, label: '頭' },
+    { x: 40, y: -128, w: 48, h: 28, label: '頭' },
+    { x: -15, y: -146, w: 40, h: 28, label: '頭' },
+  ],
 };

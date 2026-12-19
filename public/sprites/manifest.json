@@ -3998,11 +3998,11 @@
       ]
     },
     "dragonblood_giant": {
-      "file": "cyclops.png",
+      "file": "dragonblood_giant.png",
       "frameWidth": 168,
-      "frameHeight": 152,
-      "anchorY": 0.9868,
-      "scale": 1.0,
+      "frameHeight": 104,
+      "anchorY": 0.9808,
+      "scale": 1.5,
       "animations": {
         "idle": {
           "row": 0,
@@ -4012,7 +4012,7 @@
         },
         "walk": {
           "row": 1,
-          "frames": 4,
+          "frames": 6,
           "fps": 10,
           "loop": true
         },
@@ -4030,33 +4030,32 @@
         },
         "hit": {
           "row": 4,
-          "frames": 2,
+          "frames": 3,
           "fps": 12,
           "loop": false
         },
         "death": {
           "row": 5,
-          "frames": 3,
+          "frames": 5,
           "fps": 8,
           "loop": false
         },
         "cast": {
           "row": 6,
-          "frames": 5,
+          "frames": 7,
           "fps": 14,
           "loop": false
         }
       },
       "missing": [
         "aim"
-      ],
-      "tint": 16751272
+      ]
     },
     "dragonblood_hydra": {
-      "file": "hydra.png",
-      "frameWidth": 336,
-      "frameHeight": 200,
-      "anchorY": 0.99,
+      "file": "dragonblood_hydra.png",
+      "frameWidth": 304,
+      "frameHeight": 208,
+      "anchorY": 0.9904,
       "scale": 1.0,
       "animations": {
         "idle": {
@@ -4067,7 +4066,7 @@
         },
         "walk": {
           "row": 1,
-          "frames": 4,
+          "frames": 6,
           "fps": 10,
           "loop": true
         },
@@ -4085,13 +4084,13 @@
         },
         "hit": {
           "row": 4,
-          "frames": 2,
+          "frames": 3,
           "fps": 12,
           "loop": false
         },
         "death": {
           "row": 5,
-          "frames": 3,
+          "frames": 5,
           "fps": 8,
           "loop": false
         },
@@ -4104,12 +4103,11 @@
       },
       "missing": [
         "aim"
-      ],
-      "tint": 16751280
+      ]
     },
     "dragon_soulfire": {
-      "file": "wisp.png",
-      "frameWidth": 96,
+      "file": "dragon_soulfire.png",
+      "frameWidth": 88,
       "frameHeight": 64,
       "anchorY": 0.9688,
       "scale": 0.65,
