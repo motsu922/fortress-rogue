@@ -25,7 +25,17 @@ class AudioEngine {
   private bgmFileGain: GainNode | null = null;
   private bgmBuffers = new Map<BgmId, Promise<AudioBuffer | null>>();
 
+  /** 戻ったあと「鳴っている」のに音の時計が進まない（無音）と分かった。次に触れた時に音の箱を作り直す（DECISIONS 500） */
+  private stalled = false;
+  /** 触れても鳴らし直せなかった回数（2回続いたら作り直す） */
+  private gestureTries = 0;
+  private wakeTimers: number[] = [];
+
   resume(): void {
+    if (this.ctx && this.stalled) {
+      this.rebuild();
+      return;
+    }
     if (!this.ctx) {
       const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AC) return;
@@ -51,19 +61,93 @@ class AudioEngine {
       this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const d = this.noiseBuf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const ctx = this.ctx;
+      ctx.addEventListener?.('statechange', () => {
+        if (ctx.state === 'running') this.gestureTries = 0;
+      });
       this.loadSfx();
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    // 'suspended' だけでなく、iPhone の 'interrupted'（裏に回った・電話など）からも戻す（DECISIONS 500）
+    if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
     this.applySettings();
   }
 
   /** アプリが裏に回った時：音を止める */
   suspend(): void {
-    if (this.ctx && this.ctx.state === 'running') void this.ctx.suspend();
+    this.clearWakeTimers();
+    if (this.ctx && this.ctx.state === 'running') void this.ctx.suspend().catch(() => undefined);
   }
-  /** 戻った時：一度でも音を有効にしていれば再開する（iOS は割り込み後 'interrupted' になる） */
+  /**
+   * 戻った時：一度でも音を有効にしていれば再開する（iOS は割り込み後 'interrupted' になる）。
+   * 戻った直後はまだ音を始められず断られることがあるので、少しあけてもう2回頼む。
+   * それでも止まったままなら、次に画面に触れた時（unlock）に鳴らし直す（DECISIONS 500）。
+   */
   wake(): void {
-    if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume();
+    const ctx = this.ctx;
+    if (!ctx) return;
+    this.clearWakeTimers();
+    const tryResume = () => {
+      if (this.ctx === ctx && ctx.state !== 'running') void ctx.resume().catch(() => undefined);
+    };
+    tryResume();
+    this.wakeTimers = [300, 1000].map((ms) => window.setTimeout(tryResume, ms));
+    this.wakeTimers.push(window.setTimeout(() => this.checkClock(ctx), 1500));
+  }
+  private clearWakeTimers() {
+    this.wakeTimers.forEach((t) => window.clearTimeout(t));
+    this.wakeTimers = [];
+  }
+  /** 「鳴っている」のに音の時計が進んでいなければ、無音のまま固まっている（次に触れた時に作り直す） */
+  private checkClock(ctx: AudioContext) {
+    if (this.ctx !== ctx || ctx.state !== 'running' || document.hidden) return;
+    const t0 = ctx.currentTime;
+    this.wakeTimers.push(
+      window.setTimeout(() => {
+        if (this.ctx === ctx && ctx.state === 'running' && !document.hidden && ctx.currentTime === t0) this.stalled = true;
+      }, 500),
+    );
+  }
+  /**
+   * 画面に触れた時（指を離した時）に毎回呼ぶ。止まったままの音を、ユーザー操作の中で鳴らし直す。
+   * iPhone は操作の外で頼んだ再開を断ることがあるため（DECISIONS 500）。
+   */
+  unlock(): void {
+    const ctx = this.ctx;
+    if (!ctx || document.hidden) return;
+    if (this.stalled || (ctx.state !== 'running' && this.gestureTries >= 2)) {
+      this.rebuild();
+      return;
+    }
+    if (ctx.state !== 'running') {
+      this.gestureTries++;
+      void ctx.resume().catch(() => undefined);
+      this.wakeTimers.push(window.setTimeout(() => this.checkClock(ctx), 300));
+    }
+  }
+  /**
+   * 音の箱を作り直す（古い箱は閉じるので、箱はいつも1つ。DECISIONS 455）。
+   * 読み込んだ音源はそのまま使い、鳴っていた BGM を最初から鳴らし直す。
+   */
+  private rebuild() {
+    const old = this.ctx;
+    const track = this.bgmTrack;
+    const file = this.bgmFile;
+    this.clearWakeTimers();
+    this.charge(null);
+    this.stopJingle();
+    this.stopBgm();
+    this.ctx = null;
+    this.master = this.sfxBus = this.bgmBus = null;
+    this.stalled = false;
+    this.gestureTries = 0;
+    this.jingleUntil = 0; // 古い箱の時計の値なので捨てる
+    if (old) void old.close().catch(() => undefined);
+    this.resume();
+    if (track) this.playBgm(track, file ?? undefined);
+  }
+  /** 自動テスト用 */
+  get state(): { ctx: AudioContextState | 'none'; stalled: boolean } {
+    return { ctx: this.ctx ? this.ctx.state : 'none', stalled: this.stalled };
   }
 
   applySettings(): void {
@@ -81,6 +165,7 @@ class AudioEngine {
   private loadSfx() {
     const ctx = this.ctx!;
     for (const id of SFX_IDS) {
+      if (this.sfxBufs.has(id)) continue; // 作り直した時は読み込み済みの音源をそのまま使う
       fetchAudioData(sfxUrl(id))
         .then((data) => new Promise<AudioBuffer>((res, rej) => void ctx.decodeAudioData(data, res, rej)))
         .then((b) => void this.sfxBufs.set(id, b))
