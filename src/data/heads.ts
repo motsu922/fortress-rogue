@@ -18,9 +18,9 @@ const HERO = r(-6, -31, 12, 13);
 
 export const HEAD_FIT: Record<string, LocalRect[]> = {
   // レア敵（DECISIONS 478）：紫晶竜の頭を、小さくした絵に合わせて縮めた
-  gem_lizard: [{ x: 11, y: -48, w: 18, h: 15, label: '頭' }],
-  azure_lizard: [{ x: 11, y: -54, w: 21, h: 17, label: '頭' }],
-  crystal_king: [{ x: 18, y: -90, w: 35, h: 29, label: '頭' }],
+  gem_lizard: [{ x: 4, y: -40, w: 24, h: 29, label: '頭' }],
+  azure_lizard: [{ x: 7, y: -36, w: 24, h: 28, label: '頭' }],
+  crystal_king: [{ x: 10, y: -84, w: 38, h: 42, label: '頭' }],
   // 英雄（基本の位置）
   storm: HERO, phantom: HERO, vulcan_titan: HERO, medic: HERO, commander: HERO, vulcan: HERO, phantom_mirage: HERO,
   crimson_sword: HERO, dragonblood: HERO, abyss_knight: HERO, seraph_knight: HERO, elf_archer: HERO, shadow_hunter: HERO,

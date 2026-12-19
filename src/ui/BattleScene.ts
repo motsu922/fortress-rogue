@@ -397,19 +397,57 @@ export class BattleScene extends Phaser.Scene {
     }
     this.startedAt = this.time.now;
     this.endedAt = 0;
-    // レア敵（DECISIONS 478）：出たことを大きく知らせ、体のまわりにきらめき
+    // レア敵（DECISIONS 478）：出たことを大きく知らせ、ひと目でレアとわかるように光らせる
+    // 体の写しを加算で重ねて脈打たせ（TankView.setRare）、足元に後光、まわりに十字のきらめき、頭上に「★レア」
     const rares = this.battle.tanks.filter((t) => t.mob && MOBS[t.mob.kind].rare);
     if (rares.length) {
       const lead = rares.find((t) => !t.dormant);
       if (lead) this.time.delayedCall(900, () => this.popup({ x: lead.x, y: lead.y - 70, text: `レア出現！ ${this.battle.defOf(lead).name}`, color: 0xffe060, big: true }));
+      const tierColor = (t: TankState): number | 'rainbow' => {
+        const tier = MOBS[t.mob!.kind].rare!.tier;
+        return tier >= 3 ? 'rainbow' : tier === 2 ? 0x60e0ff : 0xffd84a;
+      };
+      const colorNow = (c: number | 'rainbow', k = 0) => (c === 'rainbow' ? Phaser.Display.Color.HSVToRGB((this.time.now / 2800 + k) % 1, 0.6, 1).color : c);
+      const deco = rares.map((t) => {
+        this.views[this.battle.tanks.indexOf(t)]?.setRare(tierColor(t));
+        const tier = MOBS[t.mob!.kind].rare!.tier;
+        const aura = this.add.image(t.x, t.y, FX_ATLAS, 'fx_glow').setDepth(19).setBlendMode(blend.glow);
+        const tag = this.add
+          .text(t.x, t.y, `${'★'.repeat(tier)}レア`, { fontFamily: '"DotGothic16", monospace', fontSize: '10px', color: '#ffffff' })
+          .setOrigin(0.5, 1)
+          .setDepth(41)
+          .setResolution(4)
+          .setStroke('#1a0e06', 3);
+        return { t, aura, tag, color: tierColor(t) };
+      });
+      const follow = () => {
+        const now = this.time.now / 1000;
+        for (const d of deco) {
+          const on = d.t.alive && !d.t.dormant;
+          d.aura.setVisible(on);
+          d.tag.setVisible(on);
+          if (!on) continue;
+          const h = this.battle.defOf(d.t).hitbox;
+          const pulse = 0.5 + 0.5 * Math.sin(now * 3.2);
+          d.aura.setPosition(d.t.x, d.t.y - h.h * 0.45).setScale((h.w * 2.1) / 64, (h.h * 1.9) / 64).setTint(colorNow(d.color)).setAlpha(0.35 + 0.25 * pulse);
+          d.tag.setPosition(d.t.x, d.t.y - h.h - 16 - Math.sin(now * 3) * 2).setTint(colorNow(d.color, 0.3));
+        }
+      };
+      this.events.on(Phaser.Scenes.Events.UPDATE, follow);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.UPDATE, follow));
       this.time.addEvent({
-        delay: 140,
+        delay: 90,
         loop: true,
         callback: () => {
-          for (const t of rares) {
+          for (const d of deco) {
+            const t = d.t;
             if (!t.alive || t.dormant) continue;
             const h = this.battle.defOf(t).hitbox;
-            this.effects.emit({ tex: 'fx_spark', x: t.x + (Math.random() - 0.5) * h.w, y: t.y - Math.random() * h.h, vy: -40, life: 0.6, scale: [0.6, 0.1], alpha: [1, 0], color: [0xffffff, 0xffe060], additive: true, depth: 31 });
+            const c = colorNow(d.color, Math.random() * 0.3);
+            // 体の上で瞬く十字の光
+            this.effects.emit({ tex: 'fx_star', x: t.x + (Math.random() - 0.5) * h.w * 1.1, y: t.y - Math.random() * h.h * 1.1, life: 0.45, scale: [0.9 + Math.random() * 0.5, 0], alpha: [1, 0], color: [0xffffff, c], additive: true, depth: 31 });
+            // ふわっと昇る光の粒
+            if (Math.random() < 0.6) this.effects.emit({ tex: 'fx_glow', x: t.x + (Math.random() - 0.5) * h.w * 1.4, y: t.y - Math.random() * h.h * 0.5, vy: -30 - Math.random() * 30, life: 0.9, scale: [0.16, 0.02], alpha: [0.9, 0], color: [c, 0xffffff], additive: true, depth: 31 });
           }
         },
       });

@@ -4163,8 +4163,8 @@
       "tint": 16747216
     },
     "gem_lizard": {
-      "file": "rare_gold.png",
-      "frameWidth": 160,
+      "file": "gem_lizard.png",
+      "frameWidth": 264,
       "frameHeight": 104,
       "anchorY": 0.9808,
       "scale": 0.5,
@@ -4177,7 +4177,7 @@
         },
         "walk": {
           "row": 1,
-          "frames": 4,
+          "frames": 6,
           "fps": 10,
           "loop": true
         },
@@ -4195,7 +4195,7 @@
         },
         "hit": {
           "row": 4,
-          "frames": 2,
+          "frames": 3,
           "fps": 12,
           "loop": false
         },
@@ -4207,7 +4207,7 @@
         },
         "cast": {
           "row": 6,
-          "frames": 7,
+          "frames": 8,
           "fps": 14,
           "loop": false
         }
@@ -4217,11 +4217,11 @@
       ]
     },
     "azure_lizard": {
-      "file": "rare_azure.png",
-      "frameWidth": 160,
-      "frameHeight": 104,
-      "anchorY": 0.9808,
-      "scale": 0.56,
+      "file": "azure_lizard.png",
+      "frameWidth": 216,
+      "frameHeight": 80,
+      "anchorY": 0.975,
+      "scale": 0.75,
       "animations": {
         "idle": {
           "row": 0,
@@ -4231,7 +4231,7 @@
         },
         "walk": {
           "row": 1,
-          "frames": 4,
+          "frames": 6,
           "fps": 10,
           "loop": true
         },
@@ -4249,7 +4249,7 @@
         },
         "hit": {
           "row": 4,
-          "frames": 2,
+          "frames": 3,
           "fps": 12,
           "loop": false
         },
@@ -4271,11 +4271,11 @@
       ]
     },
     "crystal_king": {
-      "file": "rare_king.png",
-      "frameWidth": 160,
-      "frameHeight": 104,
-      "anchorY": 0.9808,
-      "scale": 0.95,
+      "file": "crystal_king.png",
+      "frameWidth": 400,
+      "frameHeight": 216,
+      "anchorY": 0.9907,
+      "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
@@ -4285,7 +4285,7 @@
         },
         "walk": {
           "row": 1,
-          "frames": 4,
+          "frames": 6,
           "fps": 10,
           "loop": true
         },
@@ -4303,13 +4303,13 @@
         },
         "hit": {
           "row": 4,
-          "frames": 2,
+          "frames": 3,
           "fps": 12,
           "loop": false
         },
         "death": {
           "row": 5,
-          "frames": 5,
+          "frames": 6,
           "fps": 8,
           "loop": false
         },

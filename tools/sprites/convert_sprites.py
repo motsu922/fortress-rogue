@@ -1682,6 +1682,37 @@ MONSTER_SHEETS = [
             'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
         }],
     },
+    # レア敵3体（DECISIONS 478）。ElevenLabs で作った専用のシート。原画のもやは clean_alpha.py のしきい値 200 で抜いた（*_v1_raw.png → *_v1.png）。原画は左向き
+    {
+        'file': 'gem_lizard_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'gem_lizard', 'flip': True, 'name': '宝晶トカゲ', 'target': {'w': 71},
+            'rows': [4, 6, 7, 8, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6, 7]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
+        'file': 'azure_lizard_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'azure_lizard', 'flip': True, 'name': '蒼晶トカゲ', 'target': {'w': 80},
+            'rows': [4, 6, 7, 7, 3, 5],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
+        'file': 'crystal_king_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'crystal_king', 'flip': True, 'name': '晶王竜', 'target': {'w': 135},
+            'rows': [4, 6, 7, 7, 3, 6],
+            'pick': {'idle': (0, [0, 1, 2, 3]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'attack': (2, [0, 1, 2, 3, 4, 5, 6]), 'cast': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1, 2]), 'death': (5, [0, 1, 2, 3, 4, 5])},
+        }],
+    },
     # ガチャ限定キャラの詳しいシート（1体1枚・6行：待機｜移動｜構え｜発動｜被弾｜撃破）。erase＝キャラのいないエフェクトだけのコマを消す範囲 (x0, y0, x1, y1)
     {
         'file': 'flower_fairy_v2.png',

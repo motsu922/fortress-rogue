@@ -5,6 +5,7 @@ import { TANKS } from '../data/tanks';
 import { isFlyerLook } from './characters';
 import { frameAt, sheetFor } from './spriteSheets';
 import type { AnimName, LoadedSheet } from './spriteSheets';
+import { blend } from './blend';
 import { barrelTextureKey, tankTextureKey, UNIT_SCALE, weaponOrigin } from './sprites';
 
 /**
@@ -42,6 +43,9 @@ export class TankView {
   /** 行動中のスタミナ（0〜1）。負なら出さない（DECISIONS 407） */
   stamina = -1;
   private autoTag: Phaser.GameObjects.Text;
+  /** レア敵の光（DECISIONS 478）：体の写しを加算で重ねて脈打たせる */
+  private shine: Phaser.GameObjects.Image | null = null;
+  private shineColor: number | 'rainbow' = 0xffffff;
   private stText: Phaser.GameObjects.Text;
 
   constructor(scene: Phaser.Scene, state: TankState, colorIndex: number) {
@@ -101,6 +105,27 @@ export class TankView {
   }
 
   /** 攻撃した。special=基本攻撃以外のわざ（素材に「特殊」の動作があればそれを再生） */
+  /** レア敵として光らせる。色か、虹色に巡る 'rainbow' */
+  setRare(color: number | 'rainbow') {
+    this.shineColor = color;
+    if (!this.shine) this.shine = this.body.scene.add.image(0, 0, this.body.texture.key, this.body.frame.name).setDepth(20.5).setBlendMode(blend.glow);
+  }
+
+  private syncShine() {
+    const sh = this.shine;
+    if (!sh) return;
+    const b = this.body;
+    const on = b.visible && this.state.alive && !this.state.dormant;
+    sh.setVisible(on);
+    if (!on) return;
+    sh.setTexture(b.texture.key, b.frame.name).setOrigin(b.originX, b.originY).setPosition(b.x, b.y).setRotation(b.rotation).setScale(b.scaleX, b.scaleY).setFlipX(b.flipX);
+    // ゆっくり脈打ち、ときどき強く光る
+    const pulse = 0.5 + 0.5 * Math.sin(this.time * 4);
+    const glint = Math.max(0, 1 - Math.abs(((this.time * 0.7) % 1) - 0.5) * 8);
+    const c = this.shineColor === 'rainbow' ? Phaser.Display.Color.HSVToRGB((this.time * 0.35) % 1, 0.55, 1).color : this.shineColor;
+    sh.setTint(c).setAlpha((0.22 + 0.22 * pulse + 0.45 * glint) * b.alpha);
+  }
+
   fire(special = false) {
     this.recoil = 4;
     this.kick = 0.6;
@@ -250,6 +275,7 @@ export class TankView {
       this.barrel.setRotation(s.facing > 0 ? -a : Math.PI + a);
       this.barrel.setFlipY(s.facing < 0);
     }
+    this.syncShine();
     // 頭上のミニHPバーと行動中マーカー
     this.shownHp += (s.hp - this.shownHp) * Math.min(1, dt * 6);
     const g = this.hud;
@@ -382,6 +408,7 @@ export class TankView {
   }
 
   destroy() {
+    this.shine?.destroy();
     this.body.destroy();
     this.barrel.destroy();
     this.hud.destroy();

@@ -121,13 +121,13 @@ export const DAILY_EVENTS: Record<DailyEventKind, DailyEventDef> = {
     reward: [{ gem: 3, stone: 5 }, { gem: 5, stone: 10 }, { gem: 8, stone: 15 }],
   },
   // 宝晶の大発生（DECISIONS 478。土日だけ）：レア敵のトカゲが群れで押し寄せる。逃げる前に頭を狙って倒そう。
-  // トカゲ1体ごとのごほうびは data/rare.ts（倒した分だけ）。ポスターの絵は仮（輝石の泉の絵を借りる）
+  // トカゲ1体ごとのごほうびは data/rare.ts（倒した分だけ）。ポスターは専用の絵（daily_rare）
   rare: {
     kind: 'rare',
     name: '宝晶の大発生',
     sub: '宝晶トカゲの群れが現れた！逃げられる前に頭を狙って倒し、経験の書をどっさり持ち帰れ',
     loot: '経験の書（たくさん）',
-    poster: 'daily_gem',
+    poster: 'daily_rare',
     color: 0xffe060,
     stageId: 'hills',
     mobs: ['gem_lizard', 'slime', 'gem_lizard', 'goblin', 'azure_lizard', 'slime', 'gem_lizard'],

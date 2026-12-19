@@ -356,6 +356,26 @@ export function generateFxTextures(): GeneratedTexture[] {
     ctx.fillStyle = g;
     ctx.fillRect(0, 1, 16, 2);
   });
+  // レア敵のきらめき（DECISIONS 478）：細い十字の光
+  mk('fx_star', 24, 24, (ctx) => {
+    const g = ctx.createRadialGradient(12, 12, 0, 12, 12, 5);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 24, 24);
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.moveTo(12, 0);
+    ctx.lineTo(13.4, 10.6);
+    ctx.lineTo(24, 12);
+    ctx.lineTo(13.4, 13.4);
+    ctx.lineTo(12, 24);
+    ctx.lineTo(10.6, 13.4);
+    ctx.lineTo(0, 12);
+    ctx.lineTo(10.6, 10.6);
+    ctx.closePath();
+    ctx.fill();
+  });
   mk('fx_px', 2, 2, (ctx) => {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, 2, 2);
