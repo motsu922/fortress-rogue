@@ -87,6 +87,10 @@ export interface BattleSetup {
   wind?: number;
   /** 戦場の仕掛け（樽・崩れる岩棚・結晶の壁・突風の帯・回復の泉・動く浮島・落雷の塔。DECISIONS 477） */
   props?: PropSetup[];
+  /** 混戦（DECISIONS 495）：陣営ごとの生き残り戦。全滅した順に順位を付け、自分の陣営が全滅するか最後の1陣営になったら終わる */
+  ffa?: boolean;
+  /** 混戦の手番の上限：この手番数に達したら、残った陣営を残りHPの割合で順位付けして終わる */
+  ffaTurns?: number;
 }
 
 /** 戦場の仕掛けの種類（DECISIONS 477） */
@@ -409,4 +413,4 @@ export type BattleEvent =
   | { type: 'mobHit'; tick: number; unitId: number; targetId: number; amount: number; x: number; y: number }
   /** 弓兵の矢（見た目だけ。ダメージは別の damage で入る。DECISIONS 349） */
   | { type: 'mobShot'; tick: number; unitId: number; targetId: number; x: number; y: number; tx: number; ty: number }
-  | { type: 'battleEnd'; tick: number; result: BattleResult };
+  | { type: 'battleEnd'; tick: number; result: BattleResult; placements?: Record<number, number> };

@@ -33,7 +33,7 @@ export interface BattleConfig {
   /** 敵に混じるライバルの冒険者（英雄）。敵チームの先頭から入る（遠征の強敵。DECISIONS 172） */
   rivals?: { tankId: TankId; level: number; stars: number }[];
   /** 敵をはっきり決める（ストーリー・対戦）。あれば formation の代わりにこの並びで敵チームを作る。英雄はレベル・星つき */
-  enemies?: { tankId: TankId; level?: number; stars?: number; gearMods?: PilotMods; skillLevels?: Partial<Record<WeaponId, number>>; mob?: MobKind; wave?: number; mobScale?: number; splitFrom?: number; x?: number; hold?: boolean; dropFrom?: number }[];
+  enemies?: { tankId: TankId; level?: number; stars?: number; gearMods?: PilotMods; skillLevels?: Partial<Record<WeaponId, number>>; mob?: MobKind; wave?: number; mobScale?: number; splitFrom?: number; x?: number; hold?: boolean; dropFrom?: number; /** 陣営（混戦の相手1〜3。無ければ 1） */ team?: number }[];
   /** ストーリーのステージに足す地形と、固定の風（DECISIONS 426） */
   field?: FieldPiece[];
   wind?: number;
@@ -44,6 +44,8 @@ export interface BattleConfig {
   /** 対戦（ランク戦）：相手の強さの段と名前 */
   /** uid があれば、プレイヤーの守りの編成（DECISIONS 352。対戦の釣り合いの表が効く） */
   arena?: { tier: number; name: string; uid?: string; /** 昇格戦：上がる先のランクの段（DECISIONS 464） */ gate?: number };
+  /** 混戦（4陣営。DECISIONS 495）：相手3組（陣営1〜3）の名前と、プレイヤーの守りなら uid。敵は enemies の team で陣営を分ける */
+  melee?: { names: string[]; uids: (string | null)[] };
   /** 週替わりイベント：週の番号と段（DECISIONS 193） */
   event?: { week: number; tier: number };
   /** 日替わりの収集イベント：種類と段。paid は入場の回数を払ったか（戦闘の始まりで決まる。DECISIONS 470） */

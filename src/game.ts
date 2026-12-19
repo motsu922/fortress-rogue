@@ -2,6 +2,7 @@ import { ExpeditionScene } from './ui/ExpeditionScene';
 import { installPowerSave } from './ui/power';
 import { StoryScene } from './ui/StoryScene';
 import { ArenaScene } from './ui/ArenaScene';
+import { MeleeScene } from './ui/MeleeScene';
 import { ShopScene } from './ui/ShopScene';
 import { DailyScene } from './ui/DailyScene';
 import { EventScene } from './ui/EventScene';
@@ -63,7 +64,7 @@ export async function startGame(): Promise<void> {
     // Phaser の音（使っていない）を作らない。作ると音の箱（AudioContext）が2つになり、
     // iPhone で音が 1/50 秒ごとに途切れて「ブー」と聞こえる原因になる（DECISIONS 455）。音は src/audio/audio.ts の1つだけ
     audio: { noAudio: true },
-    scene: [BootScene, TitleScene, SelectScene, BattleScene, HudScene, ResultScene, SettingsScene, GachaScene, SummonScene, ExpeditionScene, StoryScene, ArenaScene, ShopScene, DailyScene, EventScene, EventHubScene, DailyEventScene, CollectionScene, NewsScene, MailScene],
+    scene: [BootScene, TitleScene, SelectScene, BattleScene, HudScene, ResultScene, SettingsScene, GachaScene, SummonScene, ExpeditionScene, StoryScene, ArenaScene, MeleeScene, ShopScene, DailyScene, EventScene, EventHubScene, DailyEventScene, CollectionScene, NewsScene, MailScene],
   });
   (window as unknown as { __game: Phaser.Game }).__game = game;
   // 1コマのエラーで画面が固まらないように（DECISIONS 492）

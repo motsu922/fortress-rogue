@@ -7,6 +7,7 @@ import { rtText } from '../data/realtimeText';
 import { blend } from '../rendering/blend';
 import { audio } from '../audio/audio';
 import { PLAYER_TEAM } from '../core/battle';
+import { MELEE } from '../meta/melee';
 import type { BattleEvent, TankState } from '../core/types';
 import { POWER_MAX, POWER_MIN, WIND_MAX } from '../data/balance';
 import { TANKS, weaponLabel } from '../data/tanks';
@@ -1054,7 +1055,7 @@ export class HudScene extends Phaser.Scene {
       g.fillStyle(0x000000, 0.7);
       g.fillRoundedRect(r.barX - 2, by - 2, r.barW + 4, bh + 4, 4);
       const ready = k >= 1;
-      g.fillStyle(ready ? 0xffd34a : t.team === PLAYER_TEAM ? 0x58c8ff : 0xff6a5a, out ? 0.3 : 1);
+      g.fillStyle(ready ? 0xffd34a : t.team === PLAYER_TEAM ? 0x58c8ff : (this.bs.battle.setup.ffa ? MELEE.colors[t.team] ?? 0xff6a5a : 0xff6a5a), out ? 0.3 : 1);
       if (k > 0) g.fillRoundedRect(r.barX, by, r.barW * k, bh, 3);
       if (ready && !out) {
         g.fillStyle(0xffffff, 0.3 + Math.sin(this.time.now / 120) * 0.2);

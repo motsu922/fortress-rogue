@@ -1636,7 +1636,7 @@ test('対戦（プレイヤーどうし）：守りを置き、他の人の守�
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'e2e/screenshots/arena-online.png' });
   // 守りの編成の画面
-  await tapLogical(page, 610, 676);
+  await tapLogical(page, 705, 676);
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'e2e/screenshots/arena-defense.png' });
   await page.keyboard.press('Escape');
@@ -1661,6 +1661,48 @@ test('対戦（プレイヤーどうし）：守りを置き、他の人の守�
   await page.waitForTimeout(300);
   const logs = await page.evaluate(() => [...(window as unknown as { __pvp: any }).__pvp.logs.values()].flat().length);
   expect(logs).toBe(isPlayer ? 1 : 0);
+});
+
+test('混戦：対戦の画面から入り、4組で戦って順位でポイントが付く（?pvp=memory）', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/?pvp=memory');
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await tapLogical(page, 940, 360); // 対戦
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Arena'));
+  await page.waitForTimeout(300);
+  await tapLogical(page, 500, 676); // 混戦
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Melee'));
+  const melee = () => (window as unknown as { __game: any }).__game.scene.getScene('Melee');
+  await page.waitForFunction((f) => (new Function(`return (${f})()`)() as any).children.getByName('melee-net')?.text.startsWith('オンライン'), melee.toString());
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'e2e/screenshots/melee.png' });
+  await tapLogical(page, 797, 594); // 混戦に挑む
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
+  await tapLogical(page, 1130, 676);
+  await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
+  await page.waitForTimeout(800);
+  const info = await page.evaluate(() => {
+    const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
+    return { ffa: b.setup.ffa, teams: [...new Set(b.tanks.filter((t: any) => !t.mob).map((t: any) => t.team))].sort(), n: b.tanks.filter((t: any) => !t.mob).length };
+  });
+  expect(info.ffa).toBe(true);
+  expect(info.teams).toEqual([0, 1, 2, 3]);
+  expect(info.n).toBe(12);
+  await page.screenshot({ path: 'e2e/screenshots/melee-battle.png' });
+  // 陣営2・3を倒し、残り陣営1との勝負で自分が勝つ → 1位
+  await page.evaluate(() => {
+    const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
+    for (const tm of [2, 3, 1]) for (let i = 0; i < 5 && b.tanks.some((t: any) => t.team === tm && t.alive); i++) for (const t of b.tanks) if (t.team === tm && t.alive) b.destroy(t, 'hp');
+    b.checkEnd();
+  });
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Result'), null, { timeout: 20_000 });
+  await page.waitForTimeout(400);
+  const r = await page.evaluate(() => (window as unknown as { __result: any }).__result.melee);
+  expect(r.place).toBe(1);
+  expect(r.delta).toBe(30);
+  await page.screenshot({ path: 'e2e/screenshots/melee-result.png' });
+  await tapLogical(page, 640, 570); // 混戦へ
+  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Melee'));
 });
 
 test('戦場の味方をタップすると、そのキャラの手動／オートが切り替わる', async ({ page }) => {

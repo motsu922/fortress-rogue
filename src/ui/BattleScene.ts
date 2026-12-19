@@ -1,3 +1,4 @@
+import { MELEE } from '../meta/melee';
 import { storyStage } from '../data/story';
 import { PropViews } from './propViews';
 import { rollRare } from '../data/rare';
@@ -286,7 +287,7 @@ export class BattleScene extends Phaser.Scene {
       stars: hero(m)?.stars,
       blessings: cfg.expedition?.blessings,
       relics: cfg.expedition?.relics?.[i],
-      ...(cfg.arena ? pvpSetup(m.tankId) : {}),
+      ...(cfg.arena || cfg.melee ? pvpSetup(m.tankId) : {}),
     }));
     if (cfg.mode === 'practice') {
       units.push({ tankId: 'orc_warrior', team: 1, controller: 'dummy', name: 'TARGET' });
@@ -298,11 +299,11 @@ export class BattleScene extends Phaser.Scene {
         const heroStars = def.monster ? undefined : (e.stars ?? initialStars(e.tankId));
         units.push({
           tankId: e.tankId,
-          team: 1,
+          team: cfg.melee ? (e.team ?? 1) : 1,
           controller: 'ai',
           difficulty: cfg.difficulty,
           // 群れのステージの元の敵（雑魚でない敵）は少し弱く：味方は先に群れとも戦うので（DECISIONS 344）
-          firepowerMult: (cfg.arena?.uid ? 1 : ENEMY_DAMAGE[cfg.difficulty]) * (cfg.swarm && !e.mob ? STORY_SWARM.eliteDamage : cfg.story && !cfg.swarm ? STORY_ENEMY_DAMAGE : 1),
+          firepowerMult: (cfg.arena?.uid || cfg.melee ? 1 : ENEMY_DAMAGE[cfg.difficulty]) * (cfg.swarm && !e.mob ? STORY_SWARM.eliteDamage : cfg.story && !cfg.swarm ? STORY_ENEMY_DAMAGE : 1),
           // ストーリーの敵は頭に当てても一撃必殺にしない（DECISIONS 346）
           ...(cfg.story ? { noExecute: true } : {}),
           // ストーリーの重要な敵のわざ（DECISIONS 476）
@@ -324,7 +325,7 @@ export class BattleScene extends Phaser.Scene {
           ...(e.skillLevels ? { skillLevels: e.skillLevels } : {}),
         });
         // 対戦：釣り合いの表（DECISIONS 352）
-        if (cfg.arena) {
+        if (cfg.arena || cfg.melee) {
           const u = units[units.length - 1];
           const t = pvpSetup(e.tankId);
           Object.assign(u, { ...t, firepowerMult: (u.firepowerMult ?? 1) * t.firepowerMult });
@@ -352,7 +353,7 @@ export class BattleScene extends Phaser.Scene {
       });
     }
     // レア敵（DECISIONS 478）：ストーリー・遠征・自由な戦闘で、まれに出る（種で決まる）。晶王竜は子分のトカゲを連れてくる
-    const rare = cfg.mode === 'vsAi' && !cfg.arena && !cfg.event && !cfg.dailyEvent && !AUTO_PLAYER ? rollRare(seed) : null;
+    const rare = cfg.mode === 'vsAi' && !cfg.arena && !cfg.melee && !cfg.event && !cfg.dailyEvent && !AUTO_PLAYER ? rollRare(seed) : null;
     if (rare) {
       const md = MOBS[rare];
       units.push({ tankId: md.look, team: 1, controller: 'ai', difficulty: cfg.difficulty, name: md.name, mob: rare });
@@ -363,10 +364,10 @@ export class BattleScene extends Phaser.Scene {
     // セミリアルタイム（ATB）：ターン制の手番を時間で溜まる行動ゲージで回す（DECISIONS 228）
     const atb = bmode === 'atb';
     // 戦場の広さ：ターン制は4台以上で1.25倍、リアルタイムは狭め（DECISIONS 214）
-    const stageScale = battleStageScale(units.filter((u) => !u.mob).length, realtime); // 群れの雑魚は数えない（DECISIONS 338）
+    const stageScale = cfg.melee ? MELEE.stageScale : battleStageScale(units.filter((u) => !u.mob).length, realtime); // 群れの雑魚は数えない（DECISIONS 338）
     // 戦場の仕掛け（DECISIONS 477）：ストーリーは部ごと、遠征はランダム、日替わりは樽多め、対戦・週替わりは左右対称
-    const props = cfg.mode === 'practice' ? [] : cfg.story ? storyProps(cfg.story.stageId, !!storyStage(cfg.story.stageId)?.boss) : cfg.dailyEvent ? swarmEventProps(seed) : cfg.arena || cfg.event ? mirroredProps(seed) : expeditionProps(seed, cfg.expedition?.depth ?? 0);
-    const setup: BattleSetup = { seed, stageId, mode: cfg.mode, units, stageScale, realtime, atb, playerFirst: !!cfg.story, ...(cfg.field ? { field: cfg.field } : {}), ...(cfg.wind !== undefined ? { wind: cfg.wind } : {}), ...(props.length ? { props } : {}) }; // ストーリーは必ず味方から（DECISIONS 324）。地形・風は DECISIONS 426
+    const props = cfg.mode === 'practice' ? [] : cfg.story ? storyProps(cfg.story.stageId, !!storyStage(cfg.story.stageId)?.boss) : cfg.dailyEvent ? swarmEventProps(seed) : cfg.arena || cfg.melee || cfg.event ? mirroredProps(seed) : expeditionProps(seed, cfg.expedition?.depth ?? 0);
+    const setup: BattleSetup = { seed, stageId, mode: cfg.mode, units, stageScale, realtime, atb, playerFirst: !!cfg.story, ...(cfg.melee ? { ffa: true, ffaTurns: MELEE.turns } : {}), ...(cfg.field ? { field: cfg.field } : {}), ...(cfg.wind !== undefined ? { wind: cfg.wind } : {}), ...(props.length ? { props } : {}) }; // ストーリーは必ず味方から（DECISIONS 324）。地形・風は DECISIONS 426
     return { setup, stageId, seed };
   }
 
@@ -385,7 +386,7 @@ export class BattleScene extends Phaser.Scene {
     this.rtAi = new RealtimeAi(this.battle);
     const stage = getStage(stageId);
     // 背景は章・遠征の深さで変わる（DECISIONS 479）。対戦・日替わり・週替わりは元のまま
-    const theme = battleTheme(stage.theme, { storyId: cfg.story?.stageId, expeditionDepth: cfg.expedition ? (cfg.expedition.depth ?? 0) : undefined, free: cfg.mode === 'vsAi' && !cfg.story && !cfg.expedition && !cfg.arena && !cfg.event && !cfg.dailyEvent, seed });
+    const theme = battleTheme(stage.theme, { storyId: cfg.story?.stageId, expeditionDepth: cfg.expedition ? (cfg.expedition.depth ?? 0) : undefined, free: cfg.mode === 'vsAi' && !cfg.story && !cfg.expedition && !cfg.arena && !cfg.melee && !cfg.event && !cfg.dailyEvent, seed });
     services.bg?.setTheme(theme);
     this.stageTheme = theme;
 
@@ -492,7 +493,7 @@ export class BattleScene extends Phaser.Scene {
     this.scene.bringToTop('Hud');
     // 戦闘のBGM：ステージの雰囲気に合わせた曲（ボス戦は闘技場）
     // 対戦（ランク戦・昇格戦）も闘技場の曲（DECISIONS 468）
-    audio.playBgm('battle', bgmForStage(stageId, (this.config.formation === 'boss' && this.config.mode !== 'practice') || !!this.config.arena));
+    audio.playBgm('battle', bgmForStage(stageId, (this.config.formation === 'boss' && this.config.mode !== 'practice') || !!this.config.arena || !!this.config.melee));
     // 勝利・敗北の短い曲は、終わった瞬間に鳴らしたいので先に読み込む
     audio.preloadBgm('win');
     audio.preloadBgm('lose');
@@ -1964,7 +1965,7 @@ export class BattleScene extends Phaser.Scene {
       const x = Math.round(t.x - w / 2);
       const y = Math.round(t.y + 4);
       const ready = k >= 1;
-      const col = ready ? 0xffd34a : t.team === PLAYER_TEAM ? 0x58c8ff : 0xff6a5a;
+      const col = ready ? 0xffd34a : t.team === PLAYER_TEAM ? 0x58c8ff : (b.setup.ffa ? MELEE.colors[t.team] ?? 0xff6a5a : 0xff6a5a);
       if (art) {
         // 絵の枠（金の細い枠・両端がとがっている）。溝の中に中身を描く
         const fw = w / (ATB_GROOVE.x1 - ATB_GROOVE.x0);

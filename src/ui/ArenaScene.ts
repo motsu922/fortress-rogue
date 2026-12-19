@@ -9,6 +9,7 @@ import { TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
 import { ARENA, arenaHeroMods, arenaOf, arenaOpponents, ensureSeason, gateOpponent, gateReady, nextRank, rankIndex, rankOf, rerollArena, seasonDaysLeft, seasonName, teamStrength } from '../meta/arena';
 import { PVP } from '../data/pvp';
+import { meleeOf } from '../meta/melee';
 import { applyDefenseLogs, buildDefense, cycleName, pickOpponents, playerName, pvpOf } from '../meta/pvp';
 import type { PvpOpponent, RemoteDefense } from '../meta/pvp';
 import { pvpBackend } from '../net/pvpBackend';
@@ -65,12 +66,13 @@ export class ArenaScene extends Phaser.Scene {
     this.drawRank();
     this.netText = textJP(this, 1252, 59, '', 13, COLORS.dim).setOrigin(1, 0).setName('arena-net');
     this.drawOpponents();
-    new NeonButton(this, 110, 676, { w: 180, h: 62, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
-    new NeonButton(this, 370, 676, {
-      w: 220,
+    // 下の段：戻る・入れ替え・混戦（DECISIONS 495）・守り・自由戦闘・練習場
+    new NeonButton(this, 100, 676, { w: 170, h: 62, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
+    new NeonButton(this, 295, 676, {
+      w: 190,
       h: 62,
       label: '相手を入れ替える',
-      size: 18,
+      size: 16,
       accent: COLORS.dim,
       onPress: () => {
         rerollArena(save);
@@ -79,9 +81,10 @@ export class ArenaScene extends Phaser.Scene {
         this.scene.restart({ keep: true });
       },
     }).setName('arena-reroll');
-    new NeonButton(this, 610, 676, { w: 220, h: 62, label: '守りの編成', sub: '名前・守りの記録', size: 18, accent: COLORS.green, onPress: () => this.showDefense() }).setName('arena-defense');
-    new NeonButton(this, 860, 676, { w: 220, h: 62, label: '自由戦闘', sub: '敵・ステージを選ぶ', size: 18, accent: COLORS.cyan, onPress: () => this.scene.start('Select', { mode: 'vsAi' }) }).setName('arena-free');
-    new NeonButton(this, 1110, 676, { w: 220, h: 62, label: '練習場', sub: 'かかしで狙いを磨く', size: 18, accent: COLORS.yellow, onPress: () => this.scene.start('Select', { mode: 'practice' }) }).setName('arena-practice');
+    new NeonButton(this, 500, 676, { w: 200, h: 62, label: '混戦', sub: `4組バトル・${rankOf(meleeOf(save).points).name}`, size: 22, subSize: 13, accent: COLORS.red, onPress: () => this.scene.start('Melee') }).setName('arena-melee');
+    new NeonButton(this, 705, 676, { w: 190, h: 62, label: '守りの編成', sub: '名前・守りの記録', size: 17, accent: COLORS.green, onPress: () => this.showDefense() }).setName('arena-defense');
+    new NeonButton(this, 910, 676, { w: 190, h: 62, label: '自由戦闘', sub: '敵・ステージを選ぶ', size: 17, accent: COLORS.cyan, onPress: () => this.scene.start('Select', { mode: 'vsAi' }) }).setName('arena-free');
+    new NeonButton(this, 1115, 676, { w: 190, h: 62, label: '練習場', sub: 'かかしで狙いを磨く', size: 17, accent: COLORS.yellow, onPress: () => this.scene.start('Select', { mode: 'practice' }) }).setName('arena-practice');
     this.connect(!!data?.keep);
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start('Title'));
     // 前のシーズンの結果を一度だけ知らせる

@@ -110,19 +110,32 @@ function goodSpawn(terrain: Terrain, x: number): boolean {
  * チームごとの出撃位置を決める。2チーム：左右の端、3チーム：左右＋中央。
  * 各チームは担当区域に等間隔で並び、地形の都合の悪い場所は近くの適地へずらす。
  */
-export function teamSpawns(terrain: Terrain, teams: number[], rng: Rng, widths: number[] = []): number[] {
+export function teamSpawns(terrain: Terrain, teams: number[], rng: Rng, widths: number[] = [], shuffle = false): number[] {
   const ids = [...new Set(teams)].sort((a, b) => a - b);
+  // 混戦：どの陣営がどの区域に出るかを毎回まぜる（端の陣営ばかり有利にならないように。DECISIONS 495）
+  if (shuffle) for (let i = ids.length - 1; i > 0; i--) {
+    const j = rng.int(0, i);
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
   const zones: [number, number][] =
     ids.length <= 2
       ? [
           [0.1, 0.36],
           [0.64, 0.9],
         ]
-      : [
-          [0.05, 0.27],
-          [0.73, 0.95],
-          [0.39, 0.61],
-        ];
+      : ids.length === 3
+        ? [
+            [0.05, 0.27],
+            [0.73, 0.95],
+            [0.39, 0.61],
+          ]
+        : // 4陣営の混戦（DECISIONS 495）：左端・右端・中央の左・中央の右
+          [
+            [0.03, 0.19],
+            [0.81, 0.97],
+            [0.29, 0.44],
+            [0.56, 0.71],
+          ];
   const W = terrain.width;
   const out: number[] = new Array(teams.length).fill(0);
   const used: { x: number; w: number }[] = [];
@@ -345,6 +358,8 @@ export class Battle {
   phase: Phase = 'aiming';
   activeId = -1;
   result: BattleResult | null = null;
+  /** 混戦の順位（陣営 → 1〜。DECISIONS 495）。同じ瞬間に全滅した陣営は同じ順位 */
+  placements: Record<number, number> = {};
   moveInput: -1 | 0 | 1 = 0;
   readonly commandLog: RecordedCommand[] = [];
   readonly eventLog: BattleEvent[] = [];
@@ -398,7 +413,7 @@ export class Battle {
     const coreIdx = setup.units.map((u, i) => (u.mob ? -1 : i)).filter((i) => i >= 0);
     const slotOf = new Map(coreIdx.map((i, k) => [i, k]));
     const auto = (setup.stageScale ?? 1) !== 1 || coreIdx.length > this.stage.spawns.length;
-    const autoXs = auto ? teamSpawns(this.terrain, coreIdx.map((i) => setup.units[i].team), this.rng, coreIdx.map((i) => TANKS[setup.units[i].tankId].hitbox.w)) : [];
+    const autoXs = auto ? teamSpawns(this.terrain, coreIdx.map((i) => setup.units[i].team), this.rng, coreIdx.map((i) => TANKS[setup.units[i].tankId].hitbox.w), !!setup.ffa) : [];
     const coreX = (k: number) => (auto ? autoXs[k] : (this.stage.spawns[k] ?? (W * (k + 1)) / (coreIdx.length + 1)));
     // 味方が左にいれば、敵の群れは右の端から
     const mineXs = coreIdx.map((i, k) => (setup.units[i].team === PLAYER_TEAM ? coreX(k) : -1)).filter((x) => x >= 0);
@@ -4366,6 +4381,28 @@ export class Battle {
     const standing = (u: TankState) => u.alive || !!u.dormant;
     const teamStanding = (team: number) => this.tanks.some((u) => standing(u) && u.team === team && !this.isTreasure(u));
     const inPlay = (u: TankState) => standing(u) || ((u.respawnIn ?? 0) > 0 && teamStanding(u.team));
+    // 混戦（DECISIONS 495）：全滅した陣営から順位を付ける。自分の陣営が全滅したら（順位が決まったら）そこで終わる
+    if (this.setup.ffa) {
+      const teams = [...new Set(this.tanks.filter((u) => !u.mob && !this.isTreasure(u)).map((u) => u.team))];
+      const alive = teams.filter((tm) => this.tanks.some((u) => inPlay(u) && u.team === tm && !this.isTreasure(u)));
+      for (const tm of teams) if (!alive.includes(tm) && this.placements[tm] === undefined) this.placements[tm] = alive.length + 1;
+      if (alive.length === 1) this.placements[alive[0]] = 1;
+      // 手番の上限：残った陣営は、残りHPの割合が多い順に順位を付けて終わる（長引きすぎないように）
+      const ratio = (tm: number) => {
+        const us = this.tanks.filter((u) => u.team === tm && !u.mob && !this.isTreasure(u));
+        return us.reduce((a, u) => a + (u.alive ? u.hp : 0), 0) / Math.max(1, us.reduce((a, u) => a + u.maxHp, 0));
+      };
+      const byHp = () => [...alive].sort((a, b) => ratio(b) - ratio(a) || a - b).forEach((tm, i) => (this.placements[tm] ??= i + 1));
+      const cap = this.setup.ffaTurns;
+      if (cap && this.turn >= cap && alive.length > 1) byHp();
+      if (alive.length > 1 && this.placements[PLAYER_TEAM] === undefined) return false;
+      // 自分が先に全滅したら、残った陣営も残りHPの割合で順位を付ける（結果の画面に出す）
+      byHp();
+      this.result = this.placements[PLAYER_TEAM] === 1 ? 'victory' : 'defeat';
+      this.phase = 'over';
+      this.emit({ type: 'battleEnd', tick: this.tick, result: this.result, placements: { ...this.placements } });
+      return true;
+    }
     const playerAlive = this.tanks.some((u) => inPlay(u) && u.team === PLAYER_TEAM);
     const enemyAlive = this.tanks.some((u) => inPlay(u) && u.team !== PLAYER_TEAM && !this.isTreasure(u));
     // 大ボスを倒したら、ほかの敵が残っていてもその時点で勝ち（DECISIONS 255）
