@@ -40,7 +40,7 @@ import { COLORS, GOLD, NeonButton, css, diamond, drawBar, drawFrame, drawPill, d
 
 const PANEL_Y = 590;
 /** 開始の演出の長さ（このあいだ戦闘の時間は止まる。DECISIONS 477） */
-const INTRO_MS = 1700;
+const INTRO_MS = 1250;
 /** セミリアルタイムの POWER バーの枠（下の操作盤の左。絵の枠：public/ui/power_frame.webp） */
 const POWER_FRAME = { x: 10, y: 604, w: 720, h: 112 };
 /** その中の溝（強さが溜まる所）。押すと動き出し、もう一度押して止めると放つ */
@@ -257,17 +257,11 @@ export class HudScene extends Phaser.Scene {
   }
 
   /** 戦闘の場面の知らせを受け取る。この HUD が終わるときに外す（残すと次の戦闘で前の戦闘を見てしまう） */
-  /** 開始の演出：黒い帯が閉じ、戦場の名前と「味方 VS 敵」、最後に「戦闘開始!」を叩きつける（DECISIONS 477） */
+  /** 開始の演出：黒い帯が閉じ、戦場の名前、最後に「戦闘開始!」を叩きつける（DECISIONS 477。「味方 VS 敵」は DECISIONS 505 でやめた） */
   private playIntro() {
-    const b = this.bs.battle;
     const cfg = this.bs.config;
     const st = cfg.story ? storyStage(cfg.story.stageId) : undefined;
     const place = st ? `${st.id}  ${st.name}` : cfg.expedition ? `遠征  深度 ${cfg.expedition.depth ?? 1}` : cfg.arena ? `対戦  ${cfg.arena.name}` : cfg.event ? 'イベント' : '戦闘';
-    const ally = b.tanks.find((t) => t.team === PLAYER_TEAM && !t.mob);
-    const foes = b.tanks.filter((t) => t.team !== PLAYER_TEAM && !t.mob && !t.dormant);
-    const boss = foes.slice().sort((p, q) => q.maxHp - p.maxHp)[0];
-    const left = ally ? b.defOf(ally).name : '味方';
-    const right = b.swarm && !boss ? '魔物の群れ' : boss ? b.defOf(boss).name : '敵';
     const root = this.add.container(0, 0).setDepth(140);
     // 上下の黒い帯
     const top = this.add.rectangle(640, -60, 2560, 120, 0x07040c, 0.92);
@@ -277,27 +271,18 @@ export class HudScene extends Phaser.Scene {
     const line1 = this.add.rectangle(640, 255, 2560, 3, GOLD, 0.9).setScale(0, 1);
     const line2 = this.add.rectangle(640, 405, 2560, 3, GOLD, 0.9).setScale(0, 1);
     const placeT = textJP(this, 640, 282, place, 22, COLORS.yellow).setOrigin(0.5).setStroke('#120a10', 5).setAlpha(0);
-    const lT = textJP(this, 640 - 70, 338, left, 34, 0x9ad0ff).setOrigin(1, 0.5).setStroke('#08101e', 7).setAlpha(0);
-    const rT = textJP(this, 640 + 70, 338, right, 34, 0xff9a8a).setOrigin(0, 0.5).setStroke('#1e0808', 7).setAlpha(0);
-    const vs = textPX(this, 640, 340, 'VS', 30, 0xffffff).setOrigin(0.5).setStroke('#2a0600', 8).setAlpha(0).setScale(3);
     const go = textJP(this, 640, 330, '戦闘開始!', 64, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 12).setAlpha(0).setScale(2.4);
     go.setShadow(0, 5, '#000000', 8, true, true);
-    root.add([top, bot, band, line1, line2, placeT, lT, rT, vs, go]);
+    root.add([top, bot, band, line1, line2, placeT, go]);
     const tw = (o: object) => this.tweens.add(o as Phaser.Types.Tweens.TweenBuilderConfig);
     tw({ targets: top, y: 40, duration: 220, ease: 'Cubic.out' });
     tw({ targets: bot, y: 680, duration: 220, ease: 'Cubic.out' });
     tw({ targets: band, scaleY: 1, duration: 200, delay: 120, ease: 'Cubic.out' });
     tw({ targets: [line1, line2], scaleX: 1, duration: 260, delay: 160, ease: 'Cubic.out' });
     tw({ targets: placeT, alpha: 1, y: 272, duration: 220, delay: 260 });
-    tw({ targets: lT, alpha: 1, x: { from: 640 - 380, to: 640 - 70 }, duration: 260, delay: 320, ease: 'Back.out' });
-    tw({ targets: rT, alpha: 1, x: { from: 640 + 380, to: 640 + 70 }, duration: 260, delay: 320, ease: 'Back.out' });
-    tw({ targets: vs, alpha: 1, scale: 1, duration: 200, delay: 520, ease: 'Back.out', onComplete: () => {
-      audio.select();
-      this.bs.cameras.main.shake(120, 0.004);
-    } });
-    // 名前と VS を消して「戦闘開始!」をドンと出す
-    tw({ targets: [placeT, lT, rT, vs], alpha: 0, duration: 160, delay: 1050 });
-    tw({ targets: go, alpha: 1, scale: 1, duration: 180, delay: 1150, ease: 'Back.out', onComplete: () => {
+    // 「味方 VS 敵」の表示はやめた（有輝さん「あれいらない」。DECISIONS 505）。戦場の名前のあと「戦闘開始!」をドンと出す
+    tw({ targets: placeT, alpha: 0, duration: 160, delay: 640 });
+    tw({ targets: go, alpha: 1, scale: 1, duration: 180, delay: 700, ease: 'Back.out', onComplete: () => {
       const fl = this.add.rectangle(640, 360, 2560, 1440, 0xffffff, 0.35).setDepth(139).setBlendMode(blend.glow);
       this.tweens.add({ targets: fl, alpha: 0, duration: 240, onComplete: () => fl.destroy() });
       if (settings.shake) this.bs.cameras.main.shake(200, 0.008);

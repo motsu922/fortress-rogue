@@ -92,6 +92,25 @@ function pvpSetup(id: TankId): { hpMult: number; firepowerMult: number; noExecut
   return { hpMult: t.hp, firepowerMult: t.dmg, ...(PVP.noExecute ? { noExecute: true } : {}) };
 }
 /** デバッグ/自動テスト用：?auto=1 でプレイヤーもAI操作, ?speed=N で実行速度N倍 */
+/**
+ * 全滅の白黒（DECISIONS 505）：戦場（#game）と後ろの景色（#bg）を、CSS の色の効果で1.6秒かけて白黒にする。
+ * 描き直しは要らず、絵も足さない。戦闘の画面を出るときに必ず戻す
+ */
+function setDefeatGray(on: boolean): void {
+  if (typeof document === 'undefined') return;
+  for (const id of ['game', 'bg']) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    if (on) {
+      el.style.transition = 'filter 1.6s ease-out';
+      el.style.filter = 'grayscale(1) brightness(0.85)';
+    } else {
+      el.style.transition = '';
+      el.style.filter = '';
+    }
+  }
+}
+
 const PARAMS = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
 const AUTO_PLAYER = PARAMS.get('auto') === '1';
 /** 確認用：?enemies=troll,harpy,wisp で敵の顔ぶれを固定（英雄も可） */
@@ -501,6 +520,7 @@ export class BattleScene extends Phaser.Scene {
     audio.preloadBgm('win');
     audio.preloadBgm('lose');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      setDefeatGray(false);
       setBattleCalm(false);
       audio.moveHum(false);
       audio.charge(null);
@@ -3715,8 +3735,10 @@ export class BattleScene extends Phaser.Scene {
             this.startCinematic(cx, cy, Math.min(2.4, Math.max(1.4, this.zoomLevel * 1.35)), 2800, 0.6);
           }
         }
+        // 味方が全滅：画面がゆっくり白黒になる（DECISIONS 505）。絵を足さず、ブラウザの色の効果だけ（軽い）。結果の画面へ移るときに戻す
+        if (!win) setDefeatGray(true);
         this.events.emit('battleShow', win);
-        this.time.delayedCall((win ? 3400 : 2200) / SIM_SPEED, () => {
+        this.time.delayedCall((win ? 3400 : 2800) / SIM_SPEED, () => {
           this.scene.stop('Hud');
           this.scene.start('Result', { config: this.config, battle: this.battle, durationMs: this.endedAt - this.startedAt, drops: this.drops });
         });
