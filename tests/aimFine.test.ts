@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AIM_FINE, FineAimTracker, fineAngle } from '../src/ui/aimFine';
+import { AIM_FINE, FineAimTracker, fineAngle, fireReleaseAction } from '../src/ui/aimFine';
 import { simulateShot, spawnShot } from '../src/combat/shot';
 import { FIXED_DT, STRAIGHT_RANGE } from '../src/data/balance';
 import { WEAPONS } from '../src/data/weapons';
@@ -52,6 +52,24 @@ describe('狙いの微調整（DECISIONS 502）', () => {
     expect(tr.move(30, -30)).toBe('coarse');
     expect(tr.isTap).toBe(false);
     expect(tr.fineAngleAt(30, -30)).toBeNull();
+  });
+});
+
+describe('「離したら発射」と出ている間は、離すと必ず撃つ（DECISIONS 516）', () => {
+  const base = { releaseFires: true, overCancel: false, dragged: true, fineOn: true };
+  it('なぞって離すと撃つ', () => expect(fireReleaseAction(base)).toBe('fire'));
+  it('ほとんど動かさずに離しても撃つ（前はパワーが動き出すだけだった）', () => expect(fireReleaseAction({ ...base, dragged: false })).toBe('fire'));
+  it('取り消しボタンの上でなぞって離したら取り消し', () => expect(fireReleaseAction({ ...base, overCancel: true })).toBe('cancel'));
+  it('「離したら発射」が出ていない（設定が「発射しない」など）ときは今まで通り：タップはパワー、なぞりは何もしない', () => {
+    expect(fireReleaseAction({ ...base, releaseFires: false, dragged: false })).toBe('tap');
+    expect(fireReleaseAction({ ...base, releaseFires: false })).toBe('none');
+    expect(fireReleaseAction({ releaseFires: false, overCancel: false, dragged: true, fineOn: false })).toBe('none');
+  });
+  it('押していた指を精密に切り替えても、なぞっていたなら「なぞった」のまま', () => {
+    const t = new FineAimTracker(100, 100, { angle: 30, facing: 1 });
+    t.dragged = true;
+    expect(t.isTap).toBe(false);
+    expect(t.move(100, 98)).toBe('fine');
   });
 });
 

@@ -844,8 +844,8 @@ export class BattleScene extends Phaser.Scene {
   readonly lastAim = new Map<number, { angle: number; power: number; facing: 1 | -1 }>();
   /** POWER を溜めている間（押した時刻） */
   powerCharge: { t0: number } | null = null;
-  /** POWER が 0 → 最大まで動く秒数（最大で止まらず戻ってくる） */
-  static readonly POWER_FILL_SEC = 1.3;
+  /** POWER が 0 → 最大まで動く秒数（最大で止まらず戻ってくる）。1.3 → 1.8 秒（DECISIONS 515） */
+  static readonly POWER_FILL_SEC = 1.8;
   /** POWER バーを押した：1回目で動き出し、2回目でその強さに止めて放つ（タイミングで止める） */
   powerTap() {
     if (this.powerCharge) this.powerRelease();

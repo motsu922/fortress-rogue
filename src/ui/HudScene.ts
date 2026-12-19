@@ -31,7 +31,7 @@ import { safeInsetX, services, uiOffset } from './services';
 import { persist, save } from '../meta/store';
 import { settings } from './settings';
 import { haptic } from '../platform/haptics';
-import { AIM_FINE, FineAimTracker } from './aimFine';
+import { AIM_FINE, FineAimTracker, fireReleaseAction } from './aimFine';
 import { ORDER_LABEL } from './realtimeAi';
 import { boundsOf, findNamed } from './guide';
 import { tutFinish, tutState } from '../meta/tutorial';
@@ -412,6 +412,10 @@ export class HudScene extends Phaser.Scene {
         this.bs.pan(p.x - pan.x, p.y - pan.y);
         pan = { x: p.x, y: p.y };
       }
+    });
+    // 画面の外で指を離した・触れが打ち切られたときも、発射ボタンの指は離したことにする（DECISIONS 516）
+    this.input.on('pointerupoutside', (p: Phaser.Input.Pointer) => {
+      if (p.id === this.firePtr) this.fireUp(p);
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
       if (p.id === this.firePtr) return this.fireUp(p);
@@ -934,6 +938,21 @@ export class HudScene extends Phaser.Scene {
     this.bs.aiming = true;
     haptic('light');
     audio.fx('click');
+    // 発射ボタンを押したまま精密ボタンを押した：押している指をそのまま精密にする（今の指の位置から細かく。DECISIONS 516）
+    if (this.fireStart && this.firePtr !== -1) {
+      const p = this.input.manager.pointers.find((q) => q.id === this.firePtr && q.isDown);
+      if (p) {
+        const q = this.local(p);
+        const t = new FineAimTracker(q.x, q.y, { angle: a.angle, facing: a.facing }, FIRE_DRAG_PX);
+        // すでになぞっていた指なので、離したらタップではなく「なぞって離した」
+        t.dragged = this.fireStart.dragged;
+        this.fireStart = t;
+      }
+    }
+  }
+  /** 「離したら発射」と出す・離したら撃つ（精密狙いの最中・設定が「発射する」・撃てる。DECISIONS 516） */
+  private get releaseFires(): boolean {
+    return this.fineCancelable && settings.fineReleaseFire !== false && this.canFine;
   }
   /** 精密狙いを終える（撃った・手番が替わった） */
   private exitFine() {
@@ -999,7 +1018,7 @@ export class HudScene extends Phaser.Scene {
     if (!g || !this.aimBtnZone || !this.aimBtnText) return;
     g.clear();
     // 精密狙いで離すと撃つ設定：画面の上の方に「離したら発射」の帯（指の下に隠れないように）
-    const banner = this.fineCancelable && settings.fineReleaseFire !== false;
+    const banner = this.releaseFires;
     this.aimBtnText.setVisible(banner);
     if (banner) {
       const t = this.aimBtnText;
@@ -1048,18 +1067,17 @@ export class HudScene extends Phaser.Scene {
     this.firePtr = -1;
     this.fireStart = null;
     if (!s) return;
-    // 精密狙いでなぞって離した：取り消しボタンの上なら取り消し。設定が「発射する」なら今の狙いで撃つ（DECISIONS 507・511）
-    if (s.fine && this.fineCancelable && !s.isTap) {
-      const p = raw && this.local(raw);
-      if (p && this.inCancelZone(p.x, p.y)) return this.cancelFine();
-      if (settings.fineReleaseFire !== false) {
-        this.exitFine();
-        this.bs.fireAimed();
-        return;
-      }
+    // 「離したら発射」と出ている間は必ず撃つ（タップでも）。取り消しボタンの上でなぞって離したときだけ取り消し（DECISIONS 507・511・516）
+    const p = raw && this.local(raw);
+    const act = fireReleaseAction({ releaseFires: this.releaseFires, overCancel: !!p && this.inCancelZone(p.x, p.y), dragged: !s.isTap, fineOn: this.fineOn });
+    if (act === 'cancel') return this.cancelFine();
+    if (act === 'fire') {
+      this.exitFine();
+      this.bs.fireAimed();
+      return;
     }
     // なぞった：離しても放たない
-    if (!s.isTap) {
+    if (act === 'none') {
       if (!this.bs.powerCharge) this.bs.aiming = false;
       return;
     }
@@ -1129,7 +1147,7 @@ export class HudScene extends Phaser.Scene {
     }
     // 精密狙いでなぞっている間：離すと撃つ設定なら「離して発射」
     // 精密狙いで離すと撃つ設定なら「離したら発射」（DECISIONS 512）
-    const fineFire = this.fineCancelable && settings.fineReleaseFire !== false;
+    const fineFire = this.releaseFires;
     this.fireLabel?.setText(!mine ? '発射' : fineFire ? '離したら\n発射' : live ? '止める！' : bs.aimable ? '発射' : '発動').setAlpha(mine ? 1 : 0.5);
     const fs = `${fineFire && mine ? 17 : 22}px`;
     if (this.fireLabel && this.fireLabel.style.fontSize !== fs) this.fireLabel.setFontSize(fs).setAlign('center');
@@ -1315,7 +1333,7 @@ export class HudScene extends Phaser.Scene {
     if (this.powerText) {
       const txt = !a || !bs.isPlayerTurn ? '' : on ? `角度 ${this.fineOn ? a.angle.toFixed(1) : Math.round(a.angle)}°　POWER ${Math.round(a.power)}${last ? `（前回 ${Math.round(last.angle)}°・${Math.round(last.power)}）` : ''}` : 'このわざは狙わない';
       this.powerText.setText(txt || 'POWER');
-      const fineRel = this.fineOn && settings.fineReleaseFire !== false;
+      const fineRel = this.releaseFires;
       const hint = !bs.isPlayerTurn ? '' : !on ? '右下のボタンを押すと発動' : this.fineOn ? (fineRel ? '精密狙い：発射ボタンをなぞると細かく動く・離したら発射' : '精密狙い：発射ボタンをなぞると細かく動く') : bs.powerCharge ? 'もう一度押して止める！' : '右下の発射ボタンをなぞって角度、押すとパワーが動き出し、もう一度押して止めると放つ';
       this.powerHint?.setText(hint).setColor(bs.powerCharge ? '#ffd870' : '#f2e8f6');
     }

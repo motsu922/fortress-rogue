@@ -75,3 +75,23 @@ export class FineAimTracker {
     return !this.dragged;
   }
 }
+
+/**
+ * 発射ボタンを離したときにすること（DECISIONS 516）。
+ * 「離したら発射」と出ている間（精密狙い・設定が「発射する」・撃てる）は、タップでもなぞりでも必ず撃つ
+ * （取り消しボタンの上で離したときだけ取り消し）。表示と動きをいつもそろえる。
+ */
+export function fireReleaseAction(o: {
+  /** 「離したら発射」と出ている（精密狙いの最中・設定が「発射する」・自分の番で撃てる） */
+  releaseFires: boolean;
+  /** 取り消しボタンの上で離した */
+  overCancel: boolean;
+  /** なぞった（ほとんど動かさなかったら false） */
+  dragged: boolean;
+  /** 精密狙いの最中 */
+  fineOn: boolean;
+}): 'fire' | 'cancel' | 'tap' | 'none' {
+  if (o.fineOn && o.overCancel && o.dragged) return 'cancel';
+  if (o.releaseFires) return 'fire';
+  return o.dragged ? 'none' : 'tap';
+}
