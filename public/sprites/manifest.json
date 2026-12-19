@@ -4573,7 +4573,7 @@
         },
         "hit": {
           "row": 4,
-          "frames": 3,
+          "frames": 2,
           "fps": 12,
           "loop": false
         },
@@ -4596,8 +4596,8 @@
       "tint": 16756880
     },
     "magnet_tinker": {
-      "file": "alchemist.png",
-      "frameWidth": 80,
+      "file": "time_alchemist.png",
+      "frameWidth": 96,
       "frameHeight": 80,
       "anchorY": 0.975,
       "scale": 0.5,
@@ -4647,14 +4647,13 @@
       },
       "missing": [
         "aim"
-      ],
-      "tint": 16763104
+      ]
     },
     "firework_maker": {
-      "file": "mage.png",
-      "frameWidth": 128,
-      "frameHeight": 80,
-      "anchorY": 0.975,
+      "file": "cannon_princess.png",
+      "frameWidth": 104,
+      "frameHeight": 72,
+      "anchorY": 0.9722,
       "scale": 0.5,
       "animations": {
         "idle": {
@@ -4677,13 +4676,13 @@
         },
         "attack": {
           "row": 3,
-          "frames": 8,
+          "frames": 7,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 3,
+          "frames": 2,
           "fps": 12,
           "loop": false
         },
@@ -4702,8 +4701,7 @@
       },
       "missing": [
         "aim"
-      ],
-      "tint": 16773280
+      ]
     },
     "flag_captain": {
       "file": "knight.png",
