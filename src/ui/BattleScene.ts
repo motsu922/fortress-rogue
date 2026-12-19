@@ -50,6 +50,7 @@ import { actionIcon } from '../data/icons';
 import type { AllyOrder } from './realtimeAi';
 import { effectSheet, familiarAnimKey, familiarSheet, projectileImage } from '../rendering/spriteSheets';
 import { heroShot, heroShotArtKey } from '../data/heroShots';
+import { KEG_ART_KEY, KEG_FUSE_TIP, KEG_W } from '../rendering/kegArt';
 import { shotImpact, shotTrail } from '../effects/shotFx';
 import type { FamiliarAnim } from '../rendering/spriteSheets';
 import { TankView } from '../rendering/tankView';
@@ -124,7 +125,7 @@ export class BattleScene extends Phaser.Scene {
   /** 再生中の着弾エフェクト（画像素材） */
   private fxSprites: { img: Phaser.GameObjects.Image; t: number; fps: number; frames: number }[] = [];
   /** 置かれた爆薬樽の絵 */
-  private kegViews = new Map<number, Phaser.GameObjects.Graphics>();
+  private kegViews = new Map<number, Phaser.GameObjects.Image>();
   /** 戦場の仕掛けの見た目（DECISIONS 477） */
   private propViews?: PropViews;
   /** からくり砲台（DECISIONS 195）：本体と、HPの帯 */
@@ -1704,6 +1705,7 @@ export class BattleScene extends Phaser.Scene {
     this.updateFxSprites(realDt);
     this.flushKillBurst();
     this.syncProjectiles();
+    this.kegSparks();
     this.trackShots();
     this.updatePowerCharge();
     this.drawGuide();
@@ -1737,6 +1739,23 @@ export class BattleScene extends Phaser.Scene {
     this.calmSig = sig;
     if (busy) this.busyUntil = now + 300;
     setBattleCalm(now > this.busyUntil);
+  }
+
+  /** 置いた爆薬樽の導火線の先で、火花がぱちぱち飛ぶ（DECISIONS 481） */
+  private kegSparks() {
+    if (this.hitStop > 0) return;
+    for (const g of this.kegViews.values()) {
+      const k = g.scaleX / (KEG_W / Math.max(1, g.width));
+      const x = g.x + KEG_FUSE_TIP.x * k;
+      const y = g.y + KEG_FUSE_TIP.y * k;
+      this.effects.emit({ tex: 'fx_glow', x, y, life: 0.12, scale: [0.35, 0.15], alpha: [0.9, 0], color: 0xffb040, additive: true, depth: 30 });
+      if (Math.random() < 0.5 * this.effects.intensity) {
+        const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
+        const v = 40 + Math.random() * 70;
+        this.effects.emit({ tex: 'fx_spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.2 + Math.random() * 0.25, gravity: 160, drag: 1.5, scale: [0.45, 0.1], alpha: [1, 0], color: [0xffffff, 0xff9020], additive: true, stretch: true, depth: 30 });
+      }
+      if (Math.random() < 0.06) this.effects.emit({ tex: 'fx_smoke', x, y: y - 2, vx: (Math.random() - 0.5) * 6, vy: -12, life: 0.8, drag: 1, scale: [0.08, 0.3], alpha: [0.4, 0], color: [0x9a9090, 0x4a4448] });
+    }
   }
 
   private syncProjectiles() {
@@ -2788,25 +2807,18 @@ export class BattleScene extends Phaser.Scene {
         break;
       case 'keg': {
         if (e.state === 'placed') {
-          // 小さな樽（茶色の胴・黒い帯・導火線の火花）
-          const g = this.add.graphics().setDepth(29);
-          g.fillStyle(0x1a0e08, 1);
-          g.fillRect(-6, -13, 12, 13);
-          g.fillStyle(0x8a5a30, 1);
-          g.fillRect(-5, -12, 10, 11);
-          g.fillStyle(0x5a3a20, 1);
-          g.fillRect(-5, -10, 10, 2);
-          g.fillRect(-5, -5, 10, 2);
-          g.fillStyle(0x3a2a20, 1);
-          g.fillRect(-1, -16, 2, 3);
-          g.fillStyle(0xffd040, 1);
-          g.fillRect(-1, -18, 2, 2);
-          g.setPosition(e.x, e.y);
+          // 爆薬樽（DECISIONS 481）：描き直した絵。置いた瞬間に弾み、そのあとは小さく脈打つ。導火線の火花は kegSparks
+          const base = KEG_W / this.textures.get(KEG_ART_KEY).getSourceImage().width;
+          const g = this.add.image(e.x, e.y, KEG_ART_KEY).setOrigin(0.5, 1).setDepth(29).setScale(base);
           this.kegViews.set(e.id, g);
-          this.tweens.add({ targets: g, scaleY: { from: 0.6, to: 1 }, duration: 160, ease: 'Back.out' });
+          this.tweens.add({ targets: g, scaleY: { from: base * 0.6, to: base }, duration: 160, ease: 'Back.out' });
+          this.tweens.add({ targets: g, scaleX: base * 1.05, scaleY: base * 1.05, delay: 200, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+          this.effects.landDust(e.x, e.y, 0.6);
           this.popup({ x: e.x, y: e.y - 26, text: '爆薬樽', color: 0xff9040 });
         } else {
-          this.kegViews.get(e.id)?.destroy();
+          const kv = this.kegViews.get(e.id);
+          if (kv) this.tweens.killTweensOf(kv);
+          kv?.destroy();
           this.kegViews.delete(e.id);
           this.popup({ x: e.x, y: e.y - 40, text: '大爆発！', color: 0xff6020, big: true });
           // 爆薬樽の大爆発は特別に派手に（DECISIONS 446）：火柱・二重の衝撃波・二段目の炸裂、画面が一瞬オレンジに光る

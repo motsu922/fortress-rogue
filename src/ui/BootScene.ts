@@ -10,6 +10,7 @@ import { loadFieldArt } from './fieldArt';
 import { loadCurrencyImages } from './currency';
 import { loadShardImage } from './storyArt';
 import { registerBlendModes } from '../rendering/blend';
+import { KEG_ART_KEY, drawPowderKeg } from '../rendering/kegArt';
 import { effectLoads, familiarAnimKey, projectileLoads, registerEffect, registerFamiliar, registerProjectile, registerSheet, sheetLoads } from '../rendering/spriteSheets';
 import type { FamiliarAnim, SpriteManifest } from '../rendering/spriteSheets';
 
@@ -134,6 +135,9 @@ export class BootScene extends Phaser.Scene {
         registerSheet(l.lookup, l.key, l.def, src.width);
       }
       for (const p of projs) if (this.textures.exists(p.key)) registerProjectile(p.style, p.key, p.scale);
+      // 爆薬樽は描き直した絵を使う（DECISIONS 481）。投げている間は幅16px
+      if (!this.textures.exists(KEG_ART_KEY)) this.textures.addCanvas(KEG_ART_KEY, drawPowderKeg());
+      registerProjectile('powder_keg', KEG_ART_KEY, 16 / this.textures.get(KEG_ART_KEY).getSourceImage().width);
       for (const f of fx) if (this.textures.exists(f.key)) registerEffect(f.name, f.key, f.def);
       // 使い魔（DECISIONS 265）：行ごとの動きをアニメーションとして作る
       for (const [kind, d] of fams) {
