@@ -12,6 +12,7 @@ import { REALTIME } from '../data/realtime';
 import type { CastKind, WeaponId } from '../data/weapons';
 import type { TankDef } from '../data/tanks';
 import type { PhysicsEnv, Projectile } from '../physics/projectile';
+import { PROPS } from '../data/props';
 import { BOUNCE_HOP_RANGE, isStraightShot } from '../physics/projectile';
 import { hoverMove, hoverStep, iceSlideStep, moveStep, settleStep } from '../physics/tankBody';
 import type { Terrain } from '../terrain/terrain';
@@ -537,6 +538,42 @@ export function searchShots(battle: Battle, shooter: TankState, profile: AiProfi
   return drain(searchShotsGen(battle, shooter, profile, rng));
 }
 
+/**
+ * 戦場の仕掛けを使う狙い（DECISIONS 477）：樽を撃てば、樽の近くの敵に大爆発が届く。岩棚を崩せば、上の敵が落ちる。
+ * 自分が爆発に入るなら引く。AIも同じ物理で弾道を予測している（樽に当たって止まる・結晶で跳ね返る・突風で流れる）。
+ */
+function propBonus(battle: Battle, me: TankState, tanks: TankState[], impacts: readonly TracedImpact[]): number {
+  let bonus = 0;
+  const used = new Set<number>();
+  for (const im of impacts) {
+    for (const q of battle.props) {
+      if (!q.alive || used.has(q.id)) continue;
+      const d = Math.hypot(Math.max(q.x - im.x, 0, im.x - (q.x + q.w)), Math.max(q.y - im.y, 0, im.y - (q.y + q.h)));
+      if (q.kind === 'barrel' && d <= im.warhead.blastRadius + 6) {
+        used.add(q.id);
+        const cx = q.x + q.w / 2;
+        const cy = q.y + q.h - 4;
+        const R = PROPS.barrel.blast.blastRadius;
+        for (const t of tanks) {
+          if (!t.alive) continue;
+          const dd = Math.hypot(t.x - cx, t.y - 10 - cy);
+          if (dd > R + 8) continue;
+          const v = PROPS.barrel.blast.damage * (1 - (dd / (R + 8)) * 0.5);
+          if (t.team !== me.team) bonus += v;
+          else if (t.id === me.id) bonus -= v * 1.6;
+        }
+      } else if (q.kind === 'ledge' && d <= Math.max(PROPS.ledge.hit, im.warhead.craterRadius)) {
+        used.add(q.id);
+        for (const t of tanks) {
+          if (!t.alive || Math.abs(t.y - q.y) > 4 || t.x < q.x - 4 || t.x > q.x + q.w + 4) continue;
+          bonus += t.team !== me.team ? 260 : t.id === me.id ? -400 : -150;
+        }
+      }
+    }
+  }
+  return bonus;
+}
+
 /** 射撃の探索。弾を1発試すごとに yield する（画面を止めないよう、数フレームに分けて考えられる。DECISIONS 322） */
 function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile, rng: Rng, mult = 1): Generator<void, ShotCandidate[]> {
   const aStep = profile.angleStep * mult;
@@ -548,7 +585,7 @@ function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile,
   me.x = shooter.x;
   me.y = shooter.y;
   me.slope = shooter.slope;
-  const env: PhysicsEnv = { terrain: battle.terrain, tanks: tanks.map((t) => hitboxOf(t, battle.defOf(t))), wind: battle.wind, gates: battle.gateViews(), vines: battle.vineCells.size ? battle.vineCells : undefined };
+  const env: PhysicsEnv = { terrain: battle.terrain, tanks: tanks.map((t) => hitboxOf(t, battle.defOf(t))), wind: battle.wind, gates: battle.gateViews(), vines: battle.vineCells.size ? battle.vineCells : undefined, ...battle.propEnv() };
   const enemies = tanks.filter((t) => t.alive && t.team !== shooter.team);
   if (enemies.length === 0) return [];
   const nearest = enemies.reduce((a, b) => (Math.abs(a.x - me.x) < Math.abs(b.x - me.x) ? a : b));
@@ -579,6 +616,7 @@ function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile,
         const tr = simulateShot(env, makeProjectile(battle, me, weaponId, angle, power, fc, ws));
         const ev = evaluateImpacts(battle, me, tanks, tr.impacts, weaponId);
         ev.score += linkBonus(new Set(tr.links.map((l) => l.tankId)).size, ev, !!battle.defOf(shooter).monster);
+        if (battle.props.length) ev.score += propBonus(battle, me, tanks, tr.impacts);
         all.push({ weaponId, facing: fc, angle, power, score: ev.score, expectedDamage: ev.expectedDamage, selfDamage: ev.selfDamage, fallKill: false, impacts: tr.impacts });
         yield;
       }
@@ -795,7 +833,7 @@ export function instantValue(battle: Battle, me: TankState, kind: 'night' | 'sto
 /** 細かい角度・パワーで最良候補の周辺を再探索 */
 function* refineGen(battle: Battle, shooter: TankState, c: ShotCandidate, step: number, out?: { gain: number }): Generator<void, ShotCandidate> {
   const tanks = battle.tanks.map(cloneTank);
-  const env: PhysicsEnv = { terrain: battle.terrain, tanks: tanks.map((t) => hitboxOf(t, battle.defOf(t))), wind: battle.wind, gates: battle.gateViews(), vines: battle.vineCells.size ? battle.vineCells : undefined };
+  const env: PhysicsEnv = { terrain: battle.terrain, tanks: tanks.map((t) => hitboxOf(t, battle.defOf(t))), wind: battle.wind, gates: battle.gateViews(), vines: battle.vineCells.size ? battle.vineCells : undefined, ...battle.propEnv() };
   let best = c;
   let bestScore = -Infinity;
   let base = -Infinity;
@@ -980,7 +1018,7 @@ export class ShotSearch {
     this.tanks = battle.tanks.map(cloneTank);
     this.me = this.tanks[unitId];
     this.ws = battle.defOf(shooter).windScale ?? 1;
-    this.env = { terrain: battle.terrain, tanks: this.tanks.map((t) => hitboxOf(t, battle.defOf(t))), wind: battle.wind, gates: battle.gateViews(), vines: battle.vineCells.size ? battle.vineCells : undefined };
+    this.env = { terrain: battle.terrain, tanks: this.tanks.map((t) => hitboxOf(t, battle.defOf(t))), wind: battle.wind, gates: battle.gateViews(), vines: battle.vineCells.size ? battle.vineCells : undefined, ...battle.propEnv() };
     const enemies = this.tanks.filter((t) => t.alive && t.team !== shooter.team);
     if (enemies.length === 0 || weapons.length === 0) {
       this.done = true;

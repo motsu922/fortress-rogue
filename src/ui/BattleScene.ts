@@ -1,3 +1,6 @@
+import { storyStage } from '../data/story';
+import { PropViews } from './propViews';
+import { expeditionProps, mirroredProps, storyProps, swarmEventProps } from '../data/props';
 import { STAMINA } from '../data/turns';
 import { REALTIME } from '../data/realtime';
 import { REACT_COLOR, REACT_TEXT } from '../data/reactions';
@@ -117,6 +120,8 @@ export class BattleScene extends Phaser.Scene {
   private fxSprites: { img: Phaser.GameObjects.Image; t: number; fps: number; frames: number }[] = [];
   /** 置かれた爆薬樽の絵 */
   private kegViews = new Map<number, Phaser.GameObjects.Graphics>();
+  /** 戦場の仕掛けの見た目（DECISIONS 477） */
+  private propViews?: PropViews;
   /** からくり砲台（DECISIONS 195）：本体と、HPの帯 */
   /** 使い魔の見た目：本体（コンテナ）・HPの帯・絵（シートがあれば。DECISIONS 265）・左右の倍率・HPの帯の高さ */
   private turretViews = new Map<number, { body: Phaser.GameObjects.Container; bar: Phaser.GameObjects.Graphics; maxHp: number; sprite?: Phaser.GameObjects.Sprite; kind: 'cannon' | 'soldier' | 'knight' | 'shadow'; base: number; top: number }>();
@@ -180,6 +185,8 @@ export class BattleScene extends Phaser.Scene {
     this.gateViews.clear();
     this.fieldViews.clear();
     this.kegViews.clear();
+    this.propViews?.destroy();
+    this.propViews = undefined;
     this.turretViews.clear();
     this.counterShownAt.clear();
     this.linkMarks.clear();
@@ -324,7 +331,9 @@ export class BattleScene extends Phaser.Scene {
     const atb = bmode === 'atb';
     // 戦場の広さ：ターン制は4台以上で1.25倍、リアルタイムは狭め（DECISIONS 214）
     const stageScale = battleStageScale(units.filter((u) => !u.mob).length, realtime); // 群れの雑魚は数えない（DECISIONS 338）
-    const setup: BattleSetup = { seed, stageId, mode: cfg.mode, units, stageScale, realtime, atb, playerFirst: !!cfg.story, ...(cfg.field ? { field: cfg.field } : {}), ...(cfg.wind !== undefined ? { wind: cfg.wind } : {}) }; // ストーリーは必ず味方から（DECISIONS 324）。地形・風は DECISIONS 426
+    // 戦場の仕掛け（DECISIONS 477）：ストーリーは部ごと、遠征はランダム、日替わりは樽多め、対戦・週替わりは左右対称
+    const props = cfg.mode === 'practice' ? [] : cfg.story ? storyProps(cfg.story.stageId, !!storyStage(cfg.story.stageId)?.boss) : cfg.dailyEvent ? swarmEventProps(seed) : cfg.arena || cfg.event ? mirroredProps(seed) : expeditionProps(seed, cfg.expedition?.depth ?? 0);
+    const setup: BattleSetup = { seed, stageId, mode: cfg.mode, units, stageScale, realtime, atb, playerFirst: !!cfg.story, ...(cfg.field ? { field: cfg.field } : {}), ...(cfg.wind !== undefined ? { wind: cfg.wind } : {}), ...(props.length ? { props } : {}) }; // ストーリーは必ず味方から（DECISIONS 324）。地形・風は DECISIONS 426
     this.battle = new Battle(setup);
     this.ai = new AiController(this.battle);
     this.ai.thinkBudgetMs = 8; // 考えるのを数フレームに分けて、画面を止めない（DECISIONS 322。毎フレーム update で合わせる）
@@ -375,6 +384,7 @@ export class BattleScene extends Phaser.Scene {
     }
     this.startedAt = this.time.now;
     this.endedAt = 0;
+    this.propViews = new PropViews(this, () => this.effects, (x, y, text, color, big) => this.popup({ x, y, text, color, big }), (r, g, b) => this.cameras.main.flash(140, r, g, b, true));
     this.handleEvents(this.battle.drainEvents());
     this.scene.launch('Hud', { battle: this });
     this.scene.bringToTop('Hud');
@@ -2643,6 +2653,9 @@ export class BattleScene extends Phaser.Scene {
         this.effects.splitBurst(g.x + g.facing * 10, g.y - 18, 0x8ab8ff);
         break;
       }
+      case 'prop':
+        this.propViews?.handle(e);
+        break;
       case 'keg': {
         if (e.state === 'placed') {
           // 小さな樽（茶色の胴・黒い帯・導火線の火花）

@@ -20,6 +20,8 @@ export interface AdvanceResult {
   passes: { projectile: Projectile; x: number; y: number; tankId: number }[];
   /** 連鎖：弾が味方（tankId）を通り抜けて、その味方の効果が乗った */
   links: { projectile: Projectile; x: number; y: number; tankId: number }[];
+  /** 結晶の壁で跳ね返った（DECISIONS 477） */
+  reflects: { projectile: Projectile; x: number; y: number; propId: number }[];
 }
 
 /**
@@ -32,7 +34,7 @@ export function advanceProjectiles(
   allocId: () => number,
   dt = FIXED_DT,
 ): AdvanceResult {
-  const result: AdvanceResult = { impacts: [], spawned: [], bounces: [], passes: [], links: [] };
+  const result: AdvanceResult = { impacts: [], spawned: [], bounces: [], passes: [], links: [], reflects: [] };
   const next: Projectile[] = [];
   for (const p of list) {
     if (!p.alive) continue;
@@ -45,6 +47,10 @@ export function advanceProjectiles(
     if (p.linkHits?.length) {
       for (const h of p.linkHits) result.links.push({ projectile: p, ...h });
       p.linkHits = [];
+    }
+    if (p.reflectHits?.length) {
+      for (const h of p.reflectHits) result.reflects.push({ projectile: p, ...h });
+      p.reflectHits = [];
     }
     // 散弾の連鎖：その場で弾が扇形に分かれる（元の弾も1つとして飛び続ける）
     if (p.scatterPending && !col) {
@@ -117,7 +123,7 @@ function scatter(p: Projectile, n: number, allocId: () => number): Projectile[] 
   for (let i = 1; i < n; i++) {
     const k = Math.ceil(i / 2) * (i % 2 ? 1 : -1);
     const a = base + (k * 16 * Math.PI) / 180;
-    out.push({ ...p, id: allocId(), generation: Math.max(1, p.generation), vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, scatterPending: 0, passed: p.passed ? [...p.passed] : undefined, passHits: [], linkHits: [] });
+    out.push({ ...p, id: allocId(), generation: Math.max(1, p.generation), vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, scatterPending: 0, passed: p.passed ? [...p.passed] : undefined, passHits: [], linkHits: [], reflectHits: [] });
   }
   return out;
 }

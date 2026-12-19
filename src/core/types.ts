@@ -85,6 +85,17 @@ export interface BattleSetup {
   field?: FieldPiece[];
   /** 風を固定する（強い風が吹きっぱなし。DECISIONS 426） */
   wind?: number;
+  /** 戦場の仕掛け（樽・崩れる岩棚・結晶の壁・突風の帯・回復の泉・動く浮島・落雷の塔。DECISIONS 477） */
+  props?: PropSetup[];
+}
+
+/** 戦場の仕掛けの種類（DECISIONS 477） */
+export type PropKind = 'barrel' | 'ledge' | 'mirror' | 'gust' | 'spring' | 'drift' | 'tower';
+/** 戦場の仕掛けを置く所：at は戦場の横幅に対する割合（0〜1）。高さは地面から決める。dir は突風の向き */
+export interface PropSetup {
+  kind: PropKind;
+  at: number;
+  dir?: 1 | -1;
 }
 
 /** ストーリーのステージに足す地形（DECISIONS 426）。y は field を組み立てるときに地面の高さから決める */
@@ -337,6 +348,8 @@ export type BattleEvent =
    */
   | { type: 'turnEffect'; tick: number; kind: TurnEffectKind; unitId: number; sourceId: number; x: number; y: number }
   | { type: 'keg'; tick: number; id: number; x: number; y: number; ownerId: number; state: 'placed' | 'blown' }
+  /** 戦場の仕掛け（DECISIONS 477）：置いた・爆発・崩れた・動いた・雷の予告・落雷・回復・跳ね返した */
+  | { type: 'prop'; tick: number; id: number; kind: PropKind; x: number; y: number; w: number; h: number; state: 'placed' | 'blown' | 'crumble' | 'move' | 'warn' | 'strike' | 'heal' | 'reflect'; dir?: number; value?: number }
   /** からくり砲台（DECISIONS 195）：置いた／撃った（tx,ty＝狙った所）／爆風を受けた（hp＝残り）／消えた */
   | { type: 'turret'; tick: number; id: number; ownerId: number; x: number; y: number; state: 'placed' | 'shot' | 'hit' | 'gone' | 'tuned'; tx?: number; ty?: number; hp?: number; maxHp?: number; kind?: 'cannon' | 'soldier' | 'knight' | 'shadow'; src?: string; srcUnit?: number; /** 本物の弾を撃った（飛んで当たる。DECISIONS 441） */ aimed?: boolean }
   /** 復活の祈りで倒れた仲間が起きた */

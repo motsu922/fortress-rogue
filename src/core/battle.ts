@@ -34,6 +34,9 @@ import { HOOK, REALTIME } from '../data/realtime';
 import { ATB, ATB_RATE } from '../data/atb';
 import { generateTerrain } from '../terrain/generate';
 import type { Terrain } from '../terrain/terrain';
+import { Material } from '../terrain/terrain';
+import { PROPS } from '../data/props';
+import type { GustBand, PropRect } from '../physics/projectile';
 import { forecast, pickNext } from '../turn/delayQueue';
 import type { ForecastEntry } from '../turn/delayQueue';
 import { FIRE_USERS, REACT, REACTIONS, isFireHit } from '../data/reactions';
@@ -49,6 +52,8 @@ import type {
   RecordedCommand,
   TankState,
   TurnEffectKind,
+  PropKind,
+  PropSetup,
 } from './types';
 
 /** 開花（DECISIONS 362）：悪夢は毒何回分か・磔の次の一撃の上乗せ（1＝×2） */
@@ -249,6 +254,23 @@ export const CHARGE_RECOIL = 70;
 /** 弾の改造の貢献度の取り分（改造した弾の一撃を ×1.5 と見る。DECISIONS 396） */
 const MOD_CREDIT = 1.5;
 
+/** 戦場の仕掛け（DECISIONS 477）。x,y は矩形の左上。突風の帯は横の範囲だけ使う */
+export interface StageProp {
+  id: number;
+  kind: PropKind;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  alive: boolean;
+  /** 突風の向き・動く浮島の進む向き */
+  dir?: 1 | -1;
+  /** 動く浮島：真ん中の初めの位置 */
+  home?: number;
+  /** 落雷の塔：置いてから数えた手番 */
+  count?: number;
+}
+
 export class Battle {
   readonly setup: BattleSetup;
   readonly stage: StageDef;
@@ -309,6 +331,9 @@ export class Battle {
   }
   private zoneSeq = 1;
   private kegSeq = 1;
+  /** 戦場の仕掛け（DECISIONS 477） */
+  props: StageProp[] = [];
+  private propSeq = 1;
   wind = 0;
   tick = 0;
   turn = 0;
@@ -489,6 +514,7 @@ export class Battle {
       const tur = wid ? WEAPONS[wid]?.warhead?.turret : undefined;
       if (wid && tur) this.placeTurret(t, t.x + t.facing * 60, t.y, tur, wid);
     }
+    this.placeProps(setup.props);
     this.wind = this.rng.int(-5, 5);
     if (setup.wind !== undefined) this.wind = setup.wind;
     this.fixedWind = setup.wind;
@@ -594,7 +620,18 @@ export class Battle {
     return w ? (w.name.endsWith('真') ? 'shin' : 'kai') : null;
   }
   env(): PhysicsEnv {
-    return { terrain: this.terrain, tanks: this.tanks.map((t) => hitboxOf(t, this.defOf(t))), wind: this.wind, gates: this.gateViews(), vines: this.vineCells.size ? this.vineCells : undefined };
+    return { terrain: this.terrain, tanks: this.tanks.map((t) => hitboxOf(t, this.defOf(t))), wind: this.wind, gates: this.gateViews(), vines: this.vineCells.size ? this.vineCells : undefined, ...this.propEnv() };
+  }
+
+  /** 戦場の仕掛けのうち、弾の飛び方に効く物（DECISIONS 477。AIの予測も同じ物を使う） */
+  propEnv(): { blockers?: PropRect[]; mirrors?: PropRect[]; gusts?: GustBand[] } {
+    if (!this.props.length) return {};
+    const live = this.props.filter((q) => q.alive);
+    const rect = (q: StageProp): PropRect => ({ id: q.id, x: q.x, y: q.y, w: q.w, h: q.h });
+    const blockers = live.filter((q) => q.kind === 'barrel').map(rect);
+    const mirrors = live.filter((q) => q.kind === 'mirror').map(rect);
+    const gusts = live.filter((q) => q.kind === 'gust').map((q) => ({ x0: q.x, x1: q.x + q.w, accel: PROPS.gust.accel * (q.dir ?? 1) }));
+    return { ...(blockers.length ? { blockers } : {}), ...(mirrors.length ? { mirrors } : {}), ...(gusts.length ? { gusts } : {}) };
   }
   /** 組になった星門（弾の物理・AI の見積もり用） */
   gateViews(): GateView[] {
@@ -2097,6 +2134,10 @@ export class Battle {
         }
       }
       for (const b of res.bounces) this.emit({ type: 'bounce', tick: this.tick, projId: b.projectile.id, x: b.x, y: b.y, weaponId: b.projectile.weaponId });
+      for (const r of res.reflects) {
+        const m = this.props.find((q) => q.id === r.propId);
+        if (m) this.emit({ type: 'prop', tick: this.tick, id: m.id, kind: m.kind, x: r.x, y: r.y, w: m.w, h: m.h, state: 'reflect' });
+      }
       for (const lk of res.links) this.emitLink(lk.projectile, lk.x, lk.y, lk.tankId);
       for (const ps of res.passes) {
         this.curModBy = ps.projectile.modBy;
@@ -2107,6 +2148,7 @@ export class Battle {
         this.resolveImpact(im.projectile, im.collision);
       }
       this.curModBy = undefined;
+      if (this.props.length && res.impacts.length) this.settleProps();
       if (this.projectiles.length === 0 && this.gateResume && this.active?.alive && (this.phase as string) !== 'over') {
         // 星門の1つ目が開いた：同じ手番のうちに次の弾を撃てる（その弾の着いた所に2つ目が開く）
         this.gateResume = false;
@@ -2418,6 +2460,8 @@ export class Battle {
         }
       }
     }
+    // 戦場の仕掛け（DECISIONS 477）：樽は大爆発、岩棚は崩れる
+    if (this.props.length && (wh.damage > 0 || wh.craterRadius > 0)) this.hitProps(owner, col, wh);
     // 時の砂：範囲の仲間の手番を早め、敵を遅らせる
     if (wh.timeWarp && !this.realtime) {
       for (const t of this.tanks) {
@@ -4054,6 +4098,211 @@ export class Battle {
     return true;
   }
 
+  // ── 戦場の仕掛け（DECISIONS 477） ──
+  /** 仕掛けを置く：at（横幅の割合）の地面から高さを決め、出撃したユニットの真上・真横は避ける */
+  private placeProps(list: PropSetup[] | undefined): void {
+    if (!list?.length || this.realtime) return;
+    const W = this.terrain.width;
+    const ground = (x: number) => this.terrain.firstSolidBelow(Math.round(x), 0);
+    const findX = (at: number, gap: number): number | null => {
+      let x = Math.max(30, Math.min(W - 30, at * W));
+      for (let k = 0; k < 8 && gap > 0; k++) {
+        const u = this.tanks.find((t) => t.alive && !t.mob && Math.abs(t.x - x) < gap);
+        if (!u) break;
+        x = Math.max(30, Math.min(W - 30, x + (x >= u.x ? gap / 2 : -gap / 2)));
+      }
+      // 谷（地面の無い所）なら、真ん中へ寄せて地面を探す
+      for (let k = 0; k < 24 && ground(x) < 0; k++) x += x < W / 2 ? 8 : -8;
+      return ground(x) < 0 ? null : x;
+    };
+    const empty = (x0: number, y0: number, w: number, h: number) => {
+      for (let y = Math.floor(y0); y < y0 + h; y += 2) for (let x = Math.floor(x0); x < x0 + w; x += 2) if (this.terrain.isSolid(x, y)) return false;
+      return true;
+    };
+    const add = (q: Omit<StageProp, 'id' | 'alive'>) => {
+      const prop: StageProp = { ...q, id: this.propSeq++, alive: true, x: Math.round(q.x), y: Math.round(q.y) };
+      this.props.push(prop);
+      this.emit({ type: 'prop', tick: this.tick, id: prop.id, kind: prop.kind, x: prop.x, y: prop.y, w: prop.w, h: prop.h, state: 'placed', dir: prop.dir });
+      return prop;
+    };
+    for (const ps of list) {
+      const P = PROPS;
+      switch (ps.kind) {
+        case 'barrel': {
+          const x = findX(ps.at, 30);
+          if (x === null) break;
+          add({ kind: 'barrel', x: x - P.barrel.w / 2, y: ground(x) - P.barrel.h, w: P.barrel.w, h: P.barrel.h });
+          break;
+        }
+        case 'ledge': {
+          const fx = findX(ps.at, 50);
+          if (fx === null) break;
+          // 空いている所を探す（少し上・少し横へずらして試す）
+          let x = fx;
+          let y = Math.max(24, ground(x) - P.ledge.above - P.ledge.h);
+          let x0 = Math.round(x - P.ledge.w / 2);
+          for (let k = 1; k < 10 && !empty(x0, y - 2, P.ledge.w, P.ledge.h + 4); k++) {
+            x = Math.max(P.ledge.w, Math.min(W - P.ledge.w, fx + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 36));
+            y = Math.max(24, (ground(x) < 0 ? y : ground(x)) - P.ledge.above - P.ledge.h - (k > 5 ? 24 : 0));
+            x0 = Math.round(x - P.ledge.w / 2);
+          }
+          if (!empty(x0, y - 2, P.ledge.w, P.ledge.h + 4)) break;
+          for (let yy = y; yy < y + P.ledge.h; yy++) for (let xx = x0; xx < x0 + P.ledge.w; xx++) if (!this.terrain.isSolid(xx, yy)) this.terrain.set(xx, yy, Material.Sand);
+          this.terrain.markDirty({ x: x0 - 1, y: y - 1, w: P.ledge.w + 2, h: P.ledge.h + 2 });
+          add({ kind: 'ledge', x: x0, y, w: P.ledge.w, h: P.ledge.h });
+          break;
+        }
+        case 'mirror': {
+          const x = findX(ps.at, 40);
+          if (x === null) break;
+          add({ kind: 'mirror', x: x - P.mirror.w / 2, y: Math.max(10, ground(x) - P.mirror.above - P.mirror.h), w: P.mirror.w, h: P.mirror.h });
+          break;
+        }
+        case 'gust': {
+          const x = Math.max(P.gust.w / 2, Math.min(W - P.gust.w / 2, ps.at * W));
+          add({ kind: 'gust', x: x - P.gust.w / 2, y: 0, w: P.gust.w, h: this.terrain.height, dir: ps.dir ?? 1 });
+          break;
+        }
+        case 'spring': {
+          const x = findX(ps.at, 0);
+          if (x === null) break;
+          add({ kind: 'spring', x: x - P.spring.w / 2, y: ground(x) - P.spring.h, w: P.spring.w, h: P.spring.h });
+          break;
+        }
+        case 'drift': {
+          const x = findX(ps.at, 0);
+          if (x === null) break;
+          // 動く道筋に地形が無い高さを探す（無ければ置かない）
+          let y = ground(x) - P.drift.above;
+          const span = P.drift.range * 2 + P.drift.w;
+          for (let k = 0; k < 5 && !empty(x - span / 2, y - 4, span, P.drift.h + 8); k++) y -= 22;
+          if (y < 30 || !empty(x - span / 2, y - 4, span, P.drift.h + 8)) break;
+          this.terrain.addIsland(x, y, P.drift.w, P.drift.h, []);
+          add({ kind: 'drift', x: x - P.drift.w / 2, y, w: P.drift.w, h: P.drift.h, dir: 1, home: x });
+          break;
+        }
+        case 'tower': {
+          const x = findX(ps.at, 60);
+          if (x === null) break;
+          add({ kind: 'tower', x: x - P.tower.w / 2, y: ground(x) - P.tower.h, w: P.tower.w, h: P.tower.h, count: 0 });
+          break;
+        }
+      }
+    }
+  }
+
+  /** 着弾が仕掛けに届いた：樽は大爆発（巻き込んだ人の攻撃として。樽どうしで誘爆）、岩棚は一度に崩れる */
+  private hitProps(owner: TankState, col: Collision, wh: WarheadDef): void {
+    const distTo = (q: StageProp) => Math.hypot(Math.max(q.x - col.x, 0, col.x - (q.x + q.w)), Math.max(q.y - col.y, 0, col.y - (q.y + q.h)));
+    for (const q of this.props) {
+      if (q.alive && q.kind === 'ledge' && distTo(q) <= Math.max(PROPS.ledge.hit, wh.craterRadius)) this.crumbleLedge(q);
+    }
+    const blown = this.props.filter((q) => q.alive && q.kind === 'barrel' && distTo(q) <= wh.blastRadius + 6);
+    if (!blown.length) return;
+    for (const q of blown) q.alive = false;
+    for (const q of blown) {
+      const cx = q.x + q.w / 2;
+      const cy = q.y + q.h - 4;
+      this.emit({ type: 'prop', tick: this.tick, id: q.id, kind: 'barrel', x: q.x, y: q.y, w: q.w, h: q.h, state: 'blown' });
+      const kp: Projectile = { id: -5000 - q.id, ownerId: owner.id, weaponId: 'powder_keg', generation: 1, x: cx, y: cy, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: PROPS.barrel.blast, alive: false };
+      this.resolveImpact(kp, { kind: 'terrain', x: cx, y: cy, prevX: cx, prevY: cy - 1 });
+    }
+  }
+
+  private crumbleLedge(q: StageProp): void {
+    q.alive = false;
+    for (let y = q.y - 1; y <= q.y + q.h; y++) for (let x = q.x - 1; x <= q.x + q.w; x++) if (this.terrain.get(x, y) === Material.Sand) this.terrain.set(x, y, Material.Empty);
+    this.terrain.markDirty({ x: q.x - 2, y: q.y - 2, w: q.w + 4, h: q.h + 4 });
+    this.emit({ type: 'prop', tick: this.tick, id: q.id, kind: 'ledge', x: q.x, y: q.y, w: q.w, h: q.h, state: 'crumble' });
+  }
+
+  /** 足もとの地面が削れた樽・泉は下の地面へ落ちる（戦場の外へ落ちたら消える） */
+  private settleProps(): void {
+    for (const q of this.props) {
+      if (!q.alive || (q.kind !== 'barrel' && q.kind !== 'spring' && q.kind !== 'tower')) continue;
+      const cx = Math.round(q.x + q.w / 2);
+      const foot = q.y + q.h;
+      if (this.terrain.isSolid(cx, foot) || this.terrain.isSolid(cx, foot + 1)) continue;
+      const g = this.terrain.firstSolidBelow(cx, foot);
+      if (g < 0) {
+        q.alive = false;
+        this.emit({ type: 'prop', tick: this.tick, id: q.id, kind: q.kind, x: q.x, y: q.y, w: q.w, h: q.h, state: 'crumble' });
+        continue;
+      }
+      q.y = g - q.h;
+      this.emit({ type: 'prop', tick: this.tick, id: q.id, kind: q.kind, x: q.x, y: q.y, w: q.w, h: q.h, state: 'move' });
+    }
+  }
+
+  /** 手番の始め：泉で回復・浮島が動く・塔に雷 */
+  private propsAtTurnStart(t: TankState): void {
+    for (const q of this.props) {
+      if (!q.alive) continue;
+      if (q.kind === 'spring') {
+        const cx = q.x + q.w / 2;
+        if (t.alive && Math.abs(t.x - cx) <= PROPS.spring.r && Math.abs(t.y - (q.y + q.h)) <= 26 && t.hp < t.maxHp) {
+          const before = t.hp;
+          this.healUnit(t, t, t.maxHp * PROPS.spring.heal);
+          if (t.hp > before) this.emit({ type: 'prop', tick: this.tick, id: q.id, kind: 'spring', x: q.x, y: q.y, w: q.w, h: q.h, state: 'heal', value: t.hp - before });
+        }
+      } else if (q.kind === 'drift') this.moveDrift(q);
+      else if (q.kind === 'tower') {
+        q.count = (q.count ?? 0) + 1;
+        const P = PROPS.tower;
+        if (q.count % P.period === P.period - 1) this.emit({ type: 'prop', tick: this.tick, id: q.id, kind: 'tower', x: q.x, y: q.y, w: q.w, h: q.h, state: 'warn', value: P.r });
+        else if (q.count % P.period === 0) this.towerStrike(q);
+      }
+    }
+  }
+
+  private moveDrift(q: StageProp): void {
+    const P = PROPS.drift;
+    let step = P.step * (q.dir ?? 1);
+    const home = q.home ?? q.x + q.w / 2;
+    const c = q.x + q.w / 2 + step;
+    if (c > home + P.range || c < home - P.range) {
+      q.dir = (q.dir === -1 ? 1 : -1) as 1 | -1;
+      step = -step;
+    }
+    const x0 = q.x - 2, x1 = q.x + q.w + 2, y0 = q.y - 1, y1 = q.y + P.h + 3;
+    const cells: number[] = [];
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const m = this.terrain.get(x, y);
+        if (m !== Material.Empty) {
+          cells.push(x, y, m);
+          this.terrain.set(x, y, Material.Empty);
+        }
+      }
+    }
+    // 上に立っている者も一緒に動く
+    const riders = this.tanks.filter((u) => u.alive && u.grounded && Math.abs(u.y - q.y) <= 3 && u.x >= q.x - 3 && u.x <= q.x + q.w + 3);
+    for (let i = 0; i < cells.length; i += 3) {
+      const nx = cells[i] + step;
+      if (this.terrain.get(nx, cells[i + 1]) === Material.Empty) this.terrain.set(nx, cells[i + 1], cells[i + 2]);
+    }
+    for (const u of riders) u.x = Math.max(4, Math.min(this.terrain.width - 4, u.x + step));
+    this.terrain.markDirty({ x: Math.min(x0, x0 + step) - 1, y: y0 - 1, w: x1 - x0 + Math.abs(step) + 3, h: y1 - y0 + 3 });
+    q.x += step;
+    this.emit({ type: 'prop', tick: this.tick, id: q.id, kind: 'drift', x: q.x, y: q.y, w: q.w, h: q.h, state: 'move', dir: q.dir });
+  }
+
+  private towerStrike(q: StageProp): void {
+    const P = PROPS.tower;
+    const cx = q.x + q.w / 2;
+    this.emit({ type: 'prop', tick: this.tick, id: q.id, kind: 'tower', x: q.x, y: q.y, w: q.w, h: q.h, state: 'strike', value: P.r });
+    for (const u of this.tanks) {
+      if (!u.alive || u.dormant || Math.abs(u.x - cx) > P.r) continue;
+      const dmg = Math.round(u.maxHp * P.damage);
+      if (dmg <= 0) continue;
+      u.hp = Math.max(0, u.hp - dmg);
+      u.stats.damageTaken += dmg;
+      this.emit({ type: 'damage', tick: this.tick, unitId: u.id, sourceId: u.id, amount: dmg, hitType: 'direct', x: u.x, y: u.y - 10, hpAfter: u.hp });
+      if (u.hp <= 0) this.destroy(u, 'hp');
+    }
+    this.checkEnd();
+  }
+
   private startTurn(first: boolean): void {
     this.mustShoot = false;
     const next = pickNext(this.turnUnits());
@@ -4139,6 +4388,7 @@ export class Battle {
     this.moveInput = 0;
     this.actionFired = false;
     this.phase = 'aiming';
+    if (this.props.length) this.propsAtTurnStart(t);
     this.pulseEffects(t);
     this.emit({ type: 'turnStart', tick: this.tick, unitId: t.id, wind: this.wind, turn: this.turn });
   }

@@ -122,6 +122,8 @@ export interface Projectile {
   meteorized?: boolean;
   /** 蔓の橋（リーフェ。DECISIONS 391）：飛んだ道（x,y,x,y…。着弾前の分だけ残す） */
   vinePath?: number[];
+  /** このステップで結晶の壁に跳ね返った所（advanceProjectiles が取り出して空にする。DECISIONS 477） */
+  reflectHits?: { x: number; y: number; propId: number }[];
 }
 
 /** 星門の1組（アストレア。DECISIONS 380）。a と b のどちらに入っても、もう一方から同じ向き・速さで出る */
@@ -207,7 +209,29 @@ export interface PhysicsEnv {
   gates?: readonly GateView[];
   /** 蔓の壁のセル（y * 幅 + x → 置いたキャラの id。DECISIONS 462）：味方の弾は通り抜け、置いた人の連鎖が乗る */
   vines?: ReadonlyMap<number, number>;
+  /** 戦場の仕掛け（DECISIONS 477）：弾が当たる物（樽）・弾を跳ね返す結晶の壁・弾を横へ流す突風の帯 */
+  blockers?: readonly PropRect[];
+  mirrors?: readonly PropRect[];
+  gusts?: readonly GustBand[];
 }
+
+/** 仕掛けの矩形（x,y は左上） */
+export interface PropRect {
+  id: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+/** 突風の帯（DECISIONS 477）：x0〜x1 の間を飛ぶ弾に、風速 accel の風が足される（全体の風と同じ効き方） */
+export interface GustBand {
+  x0: number;
+  x1: number;
+  accel: number;
+}
+/** 結晶の壁で跳ね返るときの速さの残り */
+export const MIRROR_RESTITUTION = 0.92;
+const inRect = (r: PropRect, x: number, y: number) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 
 export type Collision =
   | { kind: 'terrain'; x: number; y: number; prevX: number; prevY: number }
@@ -375,6 +399,8 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
   const { ax, ay } = accelerationOf(weapon, env.wind, p.windScale ?? 1);
   p.prevVy = p.vy;
   p.vx += ax * dt;
+  // 突風の帯（DECISIONS 477）：帯の中を飛ぶ間だけ、横の風が足される
+  if (env.gusts) for (const g of env.gusts) if (p.x >= g.x0 && p.x <= g.x1) p.vx += (accelerationOf(weapon, g.accel, p.windScale ?? 1).ax) * dt;
   p.vy += ay * dt;
   const ownerView = env.tanks.find((t) => t.id === p.ownerId);
   const ownerTeam = ownerView?.team;
@@ -485,6 +511,27 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
         p.y = sy;
         return { kind: 'tank', x: sx, y: sy, tankId: tank.id };
       }
+    }
+    // 結晶の壁（DECISIONS 477）：当たった面で跳ね返る（体の箱と同じく、横から当たれば横へ、上下なら上下へ）
+    if (env.mirrors && p.prey === undefined) {
+      const m = env.mirrors.find((r) => inRect(r, sx, sy));
+      if (m) {
+        const cx = m.x + m.w / 2;
+        const cy = m.y + m.h / 2;
+        const side = Math.abs(freeX - cx) / (m.w / 2 + 1) >= Math.abs(freeY - cy) / (m.h / 2 + 1);
+        if (side) p.vx = -p.vx * MIRROR_RESTITUTION;
+        else p.vy = -p.vy * MIRROR_RESTITUTION;
+        p.x = freeX;
+        p.y = freeY;
+        (p.reflectHits ??= []).push({ x: sx, y: sy, propId: m.id });
+        return null;
+      }
+    }
+    // 樽（DECISIONS 477）：地形と同じく当たって止まる（着いた所で爆風が樽に届いて爆発する）
+    if (env.blockers && p.prey === undefined && env.blockers.some((r) => inRect(r, sx, sy))) {
+      p.x = sx;
+      p.y = sy;
+      return { kind: 'terrain', x: sx, y: sy, prevX: freeX, prevY: freeY };
     }
     if (p.prey === undefined && terrain.isSolid(sx, sy)) {
       // 蔓の壁（リーフェ。DECISIONS 462）：味方の弾は通り抜け、置いた人の連鎖が乗る（敵の弾は止まる）
