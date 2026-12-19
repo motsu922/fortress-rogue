@@ -32,6 +32,8 @@ import { sanitizeInbox } from './inbox';
 import { sanitizeOrb } from '../data/orb';
 import type { OrbState } from '../data/orb';
 import type { RunState } from './expedition';
+import { sanitizeRewardState } from './expeditionRewards';
+import type { ExpeditionRewardState } from './expeditionRewards';
 import { GACHA } from '../data/gacha';
 import type { BannerId } from '../data/gacha';
 import type { GearSlot, PilotId } from '../data/pilots';
@@ -188,6 +190,8 @@ export interface SaveData {
   run?: RunState | null;
   /** 遠征の踏破数（深度の解放） */
   expeditionsCleared?: number;
+  /** 遠征の報酬の記録：連続踏破・伝説の装備の天井・今日の初踏破（DECISIONS 473） */
+  expeditionRewards?: ExpeditionRewardState;
   /** はじめての案内（ストーリー1章のチュートリアル。段ごとに 0/1/2。DECISIONS 260） */
   tutorial?: TutorialSave;
   /** ストーリーの★（DECISIONS 176） */
@@ -413,6 +417,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     totalPulls: num(r.totalPulls, 0),
     run: sanitizeRun(r.run),
     expeditionsCleared: num(r.expeditionsCleared, 0),
+    expeditionRewards: sanitizeRewardState(r.expeditionRewards),
     tutorial: sanitizeTutorial(r.tutorial),
     battlesWon: num(r.battlesWon, 0),
     materials: withRefund(sanitizeMaterials(r.materials), refund),

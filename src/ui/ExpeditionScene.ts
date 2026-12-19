@@ -21,6 +21,14 @@ import { slotGearBonuses, slotGearMods, unitGearMods } from '../meta/collection'
 import { bonusSummary } from '../meta/gear';
 import { eventArt, framedArt, hasNodeIcon, loadExpeditionIcons, modalBackdrop, nodeArt, nodeIcon, relicIcon } from './expeditionArt';
 import { parchmentKey } from './parchment';
+import { CHEST_COLOR, CHEST_NAME, CHEST_TIERS, EXPEDITION_REWARDS } from '../data/expeditionRewards';
+import type { ChestContents } from '../data/expeditionRewards';
+import { chestGearLv, chestOdds, featuredLegend, freshRewardState, grantClearReward, legendOdds, nextRewardState, rollClearReward } from '../meta/expeditionRewards';
+import type { ClearReward } from '../meta/expeditionRewards';
+import { todayKey } from '../meta/shop';
+import type { ShopBag } from '../data/shop';
+import { gearIcon } from './gearIcon';
+import { rewardRow } from './rewardRow';
 
 export interface ExpeditionResult {
   nodeId: number;
@@ -92,6 +100,7 @@ export class ExpeditionScene extends Phaser.Scene {
     menuDock(this);
     textPX(this, 1256, 6, `${run.gold}`, 18, COLORS.yellow).setOrigin(1, 0);
     textJP(this, 1256, 34, '遠征の金貨', 14, COLORS.dim).setOrigin(1, 0);
+    if (!run.over) this.drawFeaturedBadge();
     // 直前の知らせ（地図の上の巻物）
     const lg = this.add.graphics();
     drawCard(lg, 330, 70, 930, 50, 'plain');
@@ -120,6 +129,7 @@ export class ExpeditionScene extends Phaser.Scene {
     else if (run.shop) this.showShop();
     else if (run.event) this.showEvent();
     else if (run.over) this.showEnd();
+    else if (run.current === null && !run.briefed) this.showDeparture();
     audio.playTitleBgm();
   }
 
@@ -621,33 +631,139 @@ export class ExpeditionScene extends Phaser.Scene {
     });
   }
 
+  /** 遠征の報酬の記録（連続踏破・伝説の装備の天井・今日の初踏破。DECISIONS 473） */
+  private get rewardState() {
+    return save.expeditionRewards ?? freshRewardState();
+  }
+
+  /** 地図の上の小さな札：今回の目玉の伝説の装備と、当たる確率 */
+  private drawFeaturedBadge() {
+    const id = featuredLegend(this.run.seed);
+    const lo = legendOdds(this.rewardState);
+    const g = this.add.graphics();
+    g.fillStyle(0x2a1208, 0.92);
+    g.fillRoundedRect(806, 5, 340, 48, 10);
+    g.lineStyle(2, 0xff7a40, 1);
+    g.strokeRoundedRect(806, 5, 340, 48, 10);
+    gearIcon(this, 832, 29, id, 42, 'SSR');
+    textJP(this, 858, 8, `目玉：${PILOTS[id].name}`, 17, 0xffb070);
+    textJP(this, 858, 30, lo.guaranteed ? '踏破で必ず手に入る！' : `踏破で ${pct(lo.chance)}`, 15, COLORS.yellow);
+    this.add.zone(976, 29, 340, 48).setInteractive({ useHandCursor: true }).setName('exp-featured').on('pointerdown', () => {
+      if (!this.modal) this.showDeparture(true);
+    });
+  }
+
+  /** 出発前（地図の札をタップしたときも）：今回の目玉・宝箱の確率・連続踏破・今日の初踏破 */
+  private showDeparture(peek = false) {
+    const run = this.run;
+    const st = this.rewardState;
+    const id = featuredLegend(run.seed);
+    const def = PILOTS[id];
+    const lo = legendOdds(st);
+    const L = EXPEDITION_REWARDS.legend;
+    const m = openModal(this, peek ? `今回の目玉 ─ 深度 ${run.depth}` : `出発前 ─ 深度 ${run.depth}`, { w: 1180, h: 640, closable: peek, onClose: () => (this.modal = null) });
+    this.modal = m;
+    const { c, x, y } = m;
+    // 左：目玉の伝説の装備
+    const lg = this.add.graphics();
+    lg.fillStyle(0x2a1208, 0.95);
+    lg.fillRoundedRect(x + 30, y + 50, 380, 470, 14);
+    lg.lineStyle(3, 0xff7a40, 1);
+    lg.strokeRoundedRect(x + 30, y + 50, 380, 470, 14);
+    c.add(lg);
+    c.add(textJP(this, x + 220, y + 78, '今回の目玉', 22, 0xffb070).setOrigin(0.5));
+    const icon = gearIcon(this, x + 220, y + 190, id, 170, 'SSR');
+    c.add(icon);
+    this.tweens.add({ targets: icon, scale: 1.06, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    c.add(textJP(this, x + 220, y + 296, `伝説の装備「${def.name}」`, 22, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 5));
+    c.add(textJP(this, x + 220, y + 330, `【${def.skillName}】${def.skillText}`, 15, COLORS.text, { wordWrap: { width: 340, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
+    c.add(textJP(this, x + 220, y + 430, lo.guaranteed ? '次の踏破で必ず手に入る！' : `踏破で ${pct(lo.chance)}`, lo.guaranteed ? 26 : 32, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 6).setName('exp-legend-chance'));
+    c.add(textJP(this, x + 220, y + 476, lo.guaranteed ? `外れが${L.pity}回続いたので確定` : `外れが${L.pity}回続くと次は確定（いま ${st.legendMiss}回）`, 15, COLORS.dim).setOrigin(0.5));
+    // 右：踏破の宝箱の確率と中身
+    const rx = x + 440;
+    c.add(sectionTitle(this, rx, y + 62, '踏破の宝箱（1つ開ける）', 700));
+    const odds = chestOdds(run.depth, st.streak);
+    [...CHEST_TIERS].reverse().forEach((t, i) => {
+      const ry = y + 122 + i * 74;
+      const rg = this.add.graphics();
+      rg.fillStyle(0x1a1426, 0.85);
+      rg.fillRoundedRect(rx, ry - 30, 700, 62, 8);
+      drawChest(rg, rx + 34, ry, 46, CHEST_COLOR[t]);
+      c.add(rg);
+      c.add(textJP(this, rx + 66, ry - 12, CHEST_NAME[t], 18, CHEST_COLOR[t]).setOrigin(0, 0.5));
+      c.add(textJP(this, rx + 66, ry + 13, pct(odds[t]), 20, COLORS.text).setOrigin(0, 0.5).setName(`exp-odds-${t}`));
+      this.contentsRow(c, EXPEDITION_REWARDS.chest.contents[t], rx + 170, ry, run.depth);
+    });
+    // 連続踏破と今日の初踏破
+    const C = EXPEDITION_REWARDS.chest;
+    const s = Math.min(C.streakMax, st.streak);
+    const fy = y + 432;
+    c.add(textJP(this, rx, fy, `連続踏破 ${st.streak}回`, 20, COLORS.yellow).setName('exp-streak'));
+    c.add(textJP(this, rx + 180, fy + 3, s > 0 ? `金 +${pct(C.perStreak.gold * s)}・虹 +${pct(C.perStreak.rainbow * s)}（${C.streakMax}連まで伸びる。倒れるか撤退すると0）` : `踏破を続けるたびに金と虹が出やすくなる（${C.streakMax}連まで。倒れるか撤退すると0）`, 15, COLORS.text, { wordWrap: { width: 520, useAdvancedWrap: true } }));
+    const first = st.firstClearDay !== todayKey();
+    const F = EXPEDITION_REWARDS.firstClearToday;
+    c.add(textJP(this, rx, fy + 52, '今日の初踏破', 20, first ? COLORS.yellow : COLORS.dim));
+    c.add(textJP(this, rx + 180, fy + 55, first ? `ダイヤ +${F.gems}・宝箱は${CHEST_NAME[F.minTier]}以上` : '今日は受け取り済み（明日またもらえる）', 15, first ? COLORS.text : COLORS.dim).setName('exp-first'));
+    if (peek) return;
+    c.add(
+      new NeonButton(this, 640, y + 590, {
+        w: 320,
+        h: 66,
+        label: '出発する',
+        size: 26,
+        accent: COLORS.yellow,
+        onPress: () => {
+          audio.select();
+          this.run = { ...this.run, briefed: true };
+          this.scene.restart();
+        },
+      }).setName('exp-depart'),
+    );
+    c.add(new NeonButton(this, x + 130, y + 590, { w: 200, h: 56, label: 'タイトルへ', size: 20, accent: COLORS.dim, onPress: () => this.scene.start('Title') }));
+  }
+
+  /** 宝箱の中身を1行で（金貨・ダイヤ・素材のアイコンと、装備のレアリティ・数） */
+  private contentsRow(c: Phaser.GameObjects.Container, ct: ChestContents, x: number, y: number, depth: number, size = 24) {
+    const bag: ShopBag = { coins: ct.coins, ...(ct.gems ? { gems: ct.gems } : {}), ...ct.materials };
+    const w = rewardRow(this, bag, x, y, size, c, 15);
+    c.add(textJP(this, x + w, y, `${ct.gear.rarity}装備×${ct.gear.count}（Lv${chestGearLv(depth, ct.gear.lvAdd)}）`, 15, ct.gear.rarity === 'SSR' ? 0xffb020 : 0xc070ff).setOrigin(0, 0.5));
+  }
+
   private showEnd() {
     const run = this.run;
     const win = run.over === 'victory';
     const bank = bankedGold(run);
     const gems = bankedGems(run);
-    const m = openModal(this, win ? '遠征 踏破！' : '遠征 終了', { w: 900, h: 480, closable: false });
-    const { c } = m;
+    const st = this.rewardState;
+    const day = todayKey();
+    const reward: ClearReward | null = win ? rollClearReward(run.seed, run.depth, st, day) : null;
+    const m = openModal(this, win ? '遠征 踏破！' : '遠征 終了', { w: 1000, h: win ? 660 : 480, closable: false });
+    const { c, x, y } = m;
     modalBackdrop(this, m, win ? 'ev_ending' : 'ch7', 0.42);
-    c.add(textJP(this, 640, 210, win ? '★ 踏破 ★' : '帰還', 54, win ? COLORS.yellow : COLORS.red).setOrigin(0.5).setStroke('#1a0e06', 8));
-    c.add(textJP(this, 640, 290, win ? `深度 ${run.depth} のボスを倒した。次はさらに深い遠征へ。` : 'パーティは引き返した。', 22, COLORS.text).setOrigin(0.5));
+    c.add(textJP(this, 640, y + 70, win ? '★ 踏破 ★' : '帰還', 48, win ? COLORS.yellow : COLORS.red).setOrigin(0.5).setStroke('#1a0e06', 8));
+    c.add(textJP(this, 640, y + 128, win ? `深度 ${run.depth} のボスを倒した。次はさらに深い遠征へ。` : 'パーティは引き返した。', 21, COLORS.text).setOrigin(0.5));
     // 金貨（強化に使う）は遠征で集めた分、ダイヤ（召喚に使う）は踏破の報酬（倒れたら進んだ分だけ少し）
-    c.add(currencyIcon(this, 400, 336, 'coins', 30));
-    c.add(textJP(this, 424, 336, `金貨 +${bank}`, 24, COLORS.yellow).setOrigin(0, 0.5));
-    c.add(textJP(this, 424, 364, win ? '遠征で集めた金貨すべて' : '遠征で集めた金貨の半分', 15, COLORS.dim).setOrigin(0, 0.5));
-    c.add(currencyIcon(this, 680, 336, 'gems', 30));
-    c.add(textJP(this, 704, 336, `ダイヤ +${gems}`, 24, CURRENCY_COLOR.gems).setOrigin(0, 0.5).setName('exp-gems'));
-    c.add(textJP(this, 704, 364, win ? `踏破の報酬（深度${run.depth}）` : `進んだ階の分（踏破なら ${clearBonus(run.depth)}）`, 15, COLORS.dim).setOrigin(0, 0.5));
+    const cy = y + 176;
+    c.add(currencyIcon(this, 400, cy, 'coins', 30));
+    c.add(textJP(this, 424, cy, `金貨 +${bank}`, 24, COLORS.yellow).setOrigin(0, 0.5));
+    c.add(textJP(this, 424, cy + 28, win ? '遠征で集めた金貨すべて' : '遠征で集めた金貨の半分', 15, COLORS.dim).setOrigin(0, 0.5));
+    c.add(currencyIcon(this, 680, cy, 'gems', 30));
+    c.add(textJP(this, 704, cy, `ダイヤ +${gems}`, 24, CURRENCY_COLOR.gems).setOrigin(0, 0.5).setName('exp-gems'));
+    c.add(textJP(this, 704, cy + 28, win ? `踏破の報酬（深度${run.depth}）` : `進んだ階の分（踏破なら ${clearBonus(run.depth)}）`, 15, COLORS.dim).setOrigin(0, 0.5));
+    if (reward) this.drawClearReward(c, x, y, reward);
+    else if (st.streak > 0) c.add(textJP(this, 640, y + 262, `連続踏破（${st.streak}回）が途切れた。次の踏破からまた数え直し。`, 17, COLORS.red).setOrigin(0.5));
     c.add(
-      new NeonButton(this, 640, 470, {
+      new NeonButton(this, 640, y + (win ? 610 : 400), {
         w: 320,
-        h: 70,
+        h: 66,
         label: win ? '凱旋する' : '帰還する',
         size: 26,
         accent: COLORS.yellow,
         onPress: () => {
           save.coins += bank;
           save.gems += gems;
+          if (reward) grantClearReward(save, run.seed, run.depth, reward);
+          save.expeditionRewards = nextRewardState(st, win, reward, day);
           if (win) save.expeditionsCleared = (save.expeditionsCleared ?? 0) + 1;
           save.run = null;
           persist();
@@ -656,4 +772,72 @@ export class ExpeditionScene extends Phaser.Scene {
       }).setName('exp-finish'),
     );
   }
+
+  /** 踏破の報酬：宝箱が開く・中身・目玉の伝説の装備が出たか・連続踏破 */
+  private drawClearReward(c: Phaser.GameObjects.Container, x: number, y: number, r: ClearReward) {
+    const st = this.rewardState;
+    const run = this.run;
+    const top = y + 236;
+    const pg = this.add.graphics();
+    pg.fillStyle(0x140e1e, 0.88);
+    pg.fillRoundedRect(x + 40, top, 920, 128, 12);
+    pg.lineStyle(2, CHEST_COLOR[r.tier], 1);
+    pg.strokeRoundedRect(x + 40, top, 920, 128, 12);
+    c.add(pg);
+    const chest = this.add.graphics();
+    drawChest(chest, 0, 0, 84, CHEST_COLOR[r.tier]);
+    chest.setPosition(x + 110, top + 66).setScale(0.2);
+    c.add(chest);
+    this.tweens.add({ targets: chest, scale: 1, duration: 420, ease: 'Back.easeOut' });
+    if (r.tier === 'gold' || r.tier === 'rainbow') this.tweens.add({ targets: chest, angle: { from: -6, to: 6 }, duration: 120, yoyo: true, repeat: 4, delay: 420 });
+    c.add(textJP(this, x + 180, top + 30, `${CHEST_NAME[r.tier]}！`, 26, CHEST_COLOR[r.tier]).setOrigin(0, 0.5).setStroke('#1a0e06', 5).setName('exp-chest'));
+    if (r.firstClearGems) c.add(textJP(this, x + 950, top + 30, `今日の初踏破 ダイヤ +${r.firstClearGems}`, 16, CURRENCY_COLOR.gems).setOrigin(1, 0.5));
+    this.contentsRow(c, r.contents, x + 180, top + 86, run.depth, 28);
+    // 目玉の伝説の装備
+    const ly = top + 160;
+    if (r.legend) {
+      const lg = this.add.graphics();
+      lg.fillStyle(0x3a1408, 0.95);
+      lg.fillRoundedRect(x + 40, ly, 920, 120, 12);
+      lg.lineStyle(3, 0xff7a40, 1);
+      lg.strokeRoundedRect(x + 40, ly, 920, 120, 12);
+      c.add(lg);
+      const ic = gearIcon(this, x + 110, ly + 60, r.legend, 96, 'SSR');
+      c.add(ic);
+      ic.setScale(0);
+      this.tweens.add({ targets: ic, scale: 1, duration: 520, delay: 600, ease: 'Back.easeOut' });
+      c.add(textJP(this, x + 180, ly + 36, r.pity ? '★ 目玉の伝説の装備（天井で確定）★' : '★ 大当たり！ 目玉の伝説の装備 ★', 24, 0xffb070).setOrigin(0, 0.5).setStroke('#1a0e06', 5).setName('exp-legend'));
+      c.add(textJP(this, x + 180, ly + 82, `「${PILOTS[r.legend].name}」【${PILOTS[r.legend].skillName}】${PILOTS[r.legend].skillText}`, 16, COLORS.text, { wordWrap: { width: 760, useAdvancedWrap: true } }).setOrigin(0, 0.5));
+    } else {
+      const L = EXPEDITION_REWARDS.legend;
+      const miss = st.legendMiss + 1;
+      c.add(gearIcon(this, x + 110, ly + 40, featuredLegend(run.seed), 64, 'SSR').setAlpha(0.5));
+      c.add(textJP(this, x + 160, ly + 26, `目玉の「${PILOTS[featuredLegend(run.seed)].name}」は出なかった…`, 19, COLORS.dim).setOrigin(0, 0.5).setName('exp-legend-miss'));
+      c.add(textJP(this, x + 160, ly + 56, miss >= L.pity ? '次の踏破で必ず手に入る！' : `あと ${L.pity - miss}回外れると、その次の踏破で確定`, 17, COLORS.yellow).setOrigin(0, 0.5));
+    }
+    c.add(textJP(this, 640, ly + 150, `連続踏破 ${st.streak + 1}回！ 次の宝箱は金・虹が出やすくなる`, 18, COLORS.yellow).setOrigin(0.5).setName('exp-streak-next'));
+  }
+}
+
+/** 確率を % で（小数は1桁まで） */
+const pct = (v: number) => `${Math.round(v * 1000) / 10}%`;
+
+/** 宝箱の絵（コードで描く。中心 x, y・幅 w・色） */
+function drawChest(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, color: number) {
+  const h = w * 0.72;
+  const left = x - w / 2;
+  const top = y - h / 2;
+  g.fillStyle(0x1a0e06, 1);
+  g.fillRoundedRect(left - 2, top - 2, w + 4, h + 4, w * 0.12);
+  g.fillStyle(0x6a3c1c, 1);
+  g.fillRoundedRect(left, top + h * 0.38, w, h * 0.62, w * 0.08);
+  g.fillStyle(0x8a5228, 1);
+  g.fillRoundedRect(left, top, w, h * 0.42, { tl: w * 0.18, tr: w * 0.18, bl: 0, br: 0 });
+  g.fillStyle(color, 1);
+  g.fillRect(left, top + h * 0.36, w, h * 0.1);
+  g.fillRect(left + w * 0.12, top, w * 0.1, h);
+  g.fillRect(left + w * 0.78, top, w * 0.1, h);
+  g.fillRoundedRect(x - w * 0.09, top + h * 0.3, w * 0.18, h * 0.24, 3);
+  g.fillStyle(0x1a0e06, 1);
+  g.fillRect(x - w * 0.02, top + h * 0.38, w * 0.04, h * 0.1);
 }

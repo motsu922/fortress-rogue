@@ -63,6 +63,8 @@ export interface RunState {
   /** 選択待ちの出来事（無ければ null） */
   event?: { nodeId: number; id: EventId } | null;
   over: 'victory' | 'defeat' | null;
+  /** 出発前の画面（目玉の報酬）を見て出発した（DECISIONS 473。無い古い遠征は、まだ1歩も進んでいなければ出す） */
+  briefed?: boolean;
 }
 
 export const EXPEDITION = {

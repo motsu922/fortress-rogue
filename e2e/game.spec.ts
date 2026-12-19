@@ -661,6 +661,12 @@ test('遠征：地図のマスを選ぶと戦闘、勝つとHPを持ったまま
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await tapLogical(page, 940, 264); // 遠征（メニュー2段目）
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Expedition'));
+  // 出発前の画面（目玉の伝説の装備・宝箱の確率。DECISIONS 473）→ 出発する
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'e2e/screenshots/expedition-departure.png' });
+  await tapLogical(page, 640, 630);
+  await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('fortress-rogue.save.v1') ?? '{}').run?.briefed)).toBe(true);
+  await page.waitForTimeout(400);
   await page.screenshot({ path: 'e2e/screenshots/expedition-map.png' });
   // 最初に行けるマス（1階の上のマス）
   const pos = await page.evaluate(() => {
