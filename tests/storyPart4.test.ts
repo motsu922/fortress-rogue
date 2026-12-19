@@ -73,7 +73,8 @@ describe('第四部「竜血の誓い」（10〜12章、DECISIONS 459）', () =>
       const b = TANKS[base as TankId];
       expect(d.storyOnly, id).toBe(true);
       expect(d.name).not.toBe(b.name);
-      for (const k of ['maxHp', 'firepower', 'armor', 'defense', 'moveRange', 'weapons', 'hitbox', 'weakPoints', 'barrel', 'regen', 'reviveOnce', 'flying', 'hoverHeight', 'intercept', 'auraGuard', 'rallyAura', 'boss', 'rarity', 'roleClass', 'trait'] as const) expect(d[k], `${id}.${k}`).toEqual(b[k]);
+      for (const k of ['maxHp', 'firepower', 'armor', 'defense', 'moveRange', 'weapons', 'hitbox', 'barrel', 'regen', 'reviveOnce', 'flying', 'hoverHeight', 'intercept', 'auraGuard', 'rallyAura', 'boss', 'rarity', 'roleClass', 'trait'] as const) expect(d[k], `${id}.${k}`).toEqual(b[k]);
+      // 頭の当たり（weakPoints）は絵ごとに頭の位置が違うので、それぞれの絵に合わせる（DECISIONS 474）
       expect(LINK_BY_MONSTER[id].kind, id).toBe(LINK_BY_MONSTER[base].kind);
       expect(units[id], id).toBeTruthy();
       expect(existsSync(`public/sprites/${units[id].file}`), id).toBe(true);

@@ -572,11 +572,11 @@ export class HudScene extends Phaser.Scene {
       o.label.setVisible(false);
     }
     this.onBattle('perfect', () => {
-      // 会心の一撃：白い閃光＋大きな見出し
+      // 頭へのクリティカル：白い閃光＋大きな見出し（DECISIONS 474 で「会心の一撃」から呼び名を変えた）
       const fl = this.add.rectangle(640, 360, 2560, 1440, 0xffffff, 0.45).setDepth(98).setBlendMode(blend.glow);
       this.tweens.add({ targets: fl, alpha: 0, duration: 260, onComplete: () => fl.destroy() });
-      this.banner('会心の一撃!!', COLORS.yellow, true);
-      const sub = textJP(this, 640, 322, '弱点を射抜いた!', 24, COLORS.text).setOrigin(0.5).setDepth(100).setAlpha(0).setStroke('#1a0e06', 6);
+      this.banner('クリティカル!!', COLORS.yellow, true);
+      const sub = textJP(this, 640, 322, '頭を射抜いた!', 24, COLORS.text).setOrigin(0.5).setDepth(100).setAlpha(0).setStroke('#1a0e06', 6);
       this.tweens.add({ targets: sub, alpha: 1, x: { from: 560, to: 640 }, duration: 180, delay: 120, ease: 'Back.out' });
       this.tweens.add({ targets: sub, alpha: 0, delay: 1250, duration: 300, onComplete: () => sub.destroy() });
     });

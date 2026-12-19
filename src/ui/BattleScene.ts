@@ -3118,7 +3118,7 @@ export class BattleScene extends Phaser.Scene {
           this.popup({ x: t.x, y: t.y - 22, text: `${e.amount}`, color: e.hitType === 'weak' ? 0xffe060 : 0xffb070 });
           break;
         }
-        const labels = { blast: '余波', near: 'かすった', direct: '命中!', weak: '会心!', chain: '雷撃', poison: '毒', counter: '反撃!', zone: '場' } as const;
+        const labels = { blast: '余波', near: 'かすった', direct: '命中!', weak: 'クリティカル!', chain: '雷撃', poison: '毒', counter: '反撃!', zone: '場' } as const;
         const colors = { blast: 0xd8c8a8, near: 0xffd24d, direct: 0xff8a3d, weak: 0xffe060, chain: 0xb0a0ff, poison: 0x8aff5a, counter: 0xff6040, zone: 0xffa060 } as const;
         this.popup({ x: t.x, y: t.y - 26, text: `-${e.amount}`, color: colors[e.hitType], big: e.hitType === 'weak' || e.hitType === 'direct' });
         if (e.hitType !== 'weak') this.popup({ x: t.x, y: t.y - 40, text: e.range ? `${labels[e.hitType]} 遠射×${e.range.toFixed(1)}` : labels[e.hitType], color: e.range && e.range >= 1.3 ? 0xffe060 : colors[e.hitType] });

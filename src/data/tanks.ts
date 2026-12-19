@@ -1,4 +1,5 @@
 import type { WeaponId } from './weapons';
+import { HEAD_FIT } from './heads';
 
 /**
  * ステータスで効くわざの種類（DECISIONS 439）。どこで効くかも種類で決まる。
@@ -1680,6 +1681,11 @@ TANKS.phantom_mirage = {
 };
 for (const id of SHELVED) TANKS[id] = { ...TANKS[id], shelved: true };
 for (const id of Object.keys(TANKS) as TankId[]) TANKS[id] = sized(TANKS[id]);
+// 頭の当たり（クリティカル）を絵の頭に合わせる。表は拡大後の座標なので sized の後（DECISIONS 474。表は data/heads.ts）
+for (const id of Object.keys(TANKS) as TankId[]) {
+  const head = HEAD_FIT[id];
+  if (head) TANKS[id] = { ...TANKS[id], weakPoints: head.map((w) => ({ ...w })) };
+}
 
 /** 仲間にできる冒険者（ガチャ・編成） */
 export const TANK_LIST: TankDef[] = Object.values(TANKS).filter((t) => !t.monster && !t.retired);

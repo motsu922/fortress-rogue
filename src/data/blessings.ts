@@ -18,7 +18,7 @@ export const BLESSINGS: Record<BlessingId, BlessingDef> = {
   vigor: B('vigor', '活力の祝福', '最大HP +15%', (d) => ({ ...d, maxHp: Math.round(d.maxHp * 1.15) })),
   stride: B('stride', '健脚の祝福', '歩ける距離 +30%', (d) => ({ ...d, moveRange: d.moveRange * 1.3 })),
   calm_wind: B('calm_wind', '凪の祝福', '自分の弾が受ける風 -40%', (d) => ({ ...d, windScale: (d.windScale ?? 1) * 0.6 })),
-  eagle: B('eagle', '鷹の目の祝福', '弱点（頭）への会心の倍率 +0.3', (d) => ({ ...d, weakPointBonus: (d.weakPointBonus ?? 0) + 0.3 })),
+  eagle: B('eagle', '鷹の目の祝福', '頭へのクリティカルの倍率 +0.3', (d) => ({ ...d, weakPointBonus: (d.weakPointBonus ?? 0) + 0.3 })),
   blast: B('blast', '爆炎の祝福', '地形を壊す力 +25%', (d) => ({ ...d, craterMult: d.craterMult * 1.25 })),
   quick: B('quick', '疾風の祝福', '素早さ +14%（早く手番が来る）', (d) => ({ ...d, delayMult: d.delayMult * 0.88 })),
   // スタミナは廃止（DECISIONS 400）。古い遠征の記録のために名前だけ残す。何も変えないので選択肢には出ない
