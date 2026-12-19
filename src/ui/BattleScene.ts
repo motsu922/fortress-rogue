@@ -40,7 +40,8 @@ import type { WeaponId } from '../data/weapons';
 import { Effects } from '../effects/effects';
 import { TerrainPainter } from '../rendering/terrainRenderer';
 import { loadImage, pixelsOf } from '../rendering/artLoader';
-import { groundOf, GROUND_TILE, groundUrl } from '../data/backgroundArt';
+import { BG_ART, groundOf, GROUND_TILE, groundUrl } from '../data/backgroundArt';
+import { battleTheme } from '../data/stageThemes';
 import { FX_ATLAS, UNIT_SCALE } from '../rendering/sprites';
 import { RealtimeAi } from './realtimeAi';
 import { AutoTraverse, hookSpots } from '../ai/traverse';
@@ -349,8 +350,10 @@ export class BattleScene extends Phaser.Scene {
     setAiLight(powerSaveMaxOn()); // 省電力「強」：考える計算を軽く（DECISIONS 445）
     this.rtAi = new RealtimeAi(this.battle);
     const stage = getStage(stageId);
-    services.bg?.setTheme(stage.theme);
-    this.stageTheme = stage.theme;
+    // 背景は章・遠征の深さで変わる（DECISIONS 479）。対戦・日替わり・週替わりは元のまま
+    const theme = battleTheme(stage.theme, { storyId: cfg.story?.stageId, expeditionDepth: cfg.expedition ? (cfg.expedition.depth ?? 0) : undefined, free: cfg.mode === 'vsAi' && !cfg.story && !cfg.expedition && !cfg.arena && !cfg.event && !cfg.dailyEvent, seed });
+    services.bg?.setTheme(theme);
+    this.stageTheme = theme;
 
     // 地形（ピクセルマスク → キャンバステクスチャ）
     const key = 'terrain';
@@ -359,7 +362,8 @@ export class BattleScene extends Phaser.Scene {
     this.terrainTex = this.textures.addCanvas(key, this.painter.canvas)!;
     this.add.image(0, 0, key).setOrigin(0, 0).setDepth(10);
     this.battle.terrain.dirty = null;
-    this.applyGroundArt(stage.theme);
+    this.applyGroundArt(theme);
+    this.startWeather(BG_ART[theme]?.weather);
 
     this.battle.tanks.forEach((t) => this.views.push(new TankView(this, t, Math.min(2, t.team))));
     // 省電力「強」は、画質「低」と同じだけ演出の粒を減らす（DECISIONS 445）
@@ -1537,6 +1541,37 @@ export class BattleScene extends Phaser.Scene {
   private lastWall = 0;
 
   /** 生成した絵の地面が届いているテーマは、読み込めたら地形を描き直す（DECISIONS 197） */
+  /** 天気（DECISIONS 479）：映っている範囲の上から、雪・雨・灰を降らせる。霧は横に流れる */
+  private startWeather(kind: 'snow' | 'rain' | 'ash' | 'mist' | undefined) {
+    if (!kind) return;
+    const rich = settings.quality === 'high' && !powerSaveMaxOn();
+    const every = kind === 'rain' ? (rich ? 30 : 70) : kind === 'mist' ? 900 : rich ? 90 : 200;
+    this.time.addEvent({
+      delay: every,
+      loop: true,
+      callback: () => {
+        const wv = this.cameras.main.worldView;
+        if (kind === 'mist') {
+          const y = wv.y + wv.height * (0.4 + Math.random() * 0.5);
+          const m = this.add.ellipse(wv.x - 160, y, 320 + Math.random() * 200, 40 + Math.random() * 30, 0xc8e8d8, 0.07).setDepth(58);
+          this.tweens.add({ targets: m, x: wv.right + 200, duration: 14000 + Math.random() * 6000, onComplete: () => m.destroy() });
+          return;
+        }
+        const x = wv.x + Math.random() * (wv.width + 120) - 60;
+        const y = wv.y - 10;
+        const fall = wv.height + 40;
+        if (kind === 'rain') {
+          const d = this.add.rectangle(x, y, 1.2, 9, 0xbcd8ff, 0.5).setDepth(58).setAngle(12);
+          this.tweens.add({ targets: d, x: x - fall * 0.2, y: y + fall, duration: 520 + Math.random() * 200, onComplete: () => d.destroy() });
+        } else {
+          const ash = kind === 'ash';
+          const p = this.add.rectangle(x, y, ash ? 1.6 : 2, ash ? 1.6 : 2, ash ? (Math.random() < 0.4 ? 0xff9040 : 0x9a8a80) : 0xffffff, ash ? 0.8 : 0.85).setDepth(58);
+          this.tweens.add({ targets: p, x: x + (Math.random() - 0.5) * 80, y: y + fall, duration: (ash ? 5200 : 4200) + Math.random() * 2400, onComplete: () => p.destroy() });
+        }
+      },
+    });
+  }
+
   private applyGroundArt(theme: import('../data/stages').BackgroundThemeId) {
     // 借りた背景は、借りた先の地面の絵（DECISIONS 479）
     const art = groundOf(theme);
