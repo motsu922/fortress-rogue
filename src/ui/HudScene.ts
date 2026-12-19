@@ -168,6 +168,8 @@ interface FloatText {
   box?: Phaser.GameObjects.Container;
   /** 数字の前に付ける記号（回復は +） */
   prefix?: string;
+  /** 数字の大きさ（頭上に積むときの高さ） */
+  size?: number;
 }
 
 /** ダメージの重さ・種類 → ポップな数字の色（DECISIONS 489） */
@@ -2474,7 +2476,10 @@ export class HudScene extends Phaser.Scene {
         drawBurst(g, 40 + w * 30, (p.unitId ?? 0) + p.x);
       }
       const pre = heal ? '+' : '';
-      this.floats.push({ num, g, kind: p.kind, wx: p.x, wy: p.y, sy: -6, life: 0, max: p.mini ? 1.3 : crit ? 2.2 : 2.0, dy: 0, unitId: p.unitId, amount: p.amount, shown: 0, weight: w, look, mini: p.mini, prefix: pre });
+      // 頭上に出す（DECISIONS 491）。同じキャラにまだ数字が出ていれば、その上に積んで読めるように
+      const lane = p.unitId === undefined ? 0 : this.floats.filter((f) => f.num && f.unitId === p.unitId && f.life < f.max - 0.3).length;
+      const size = p.mini ? 24 : damageSize(w, crit);
+      this.floats.push({ num, g, kind: p.kind, wx: p.x, wy: p.y, sy: -14 - lane * (size * 0.95 + (crit ? 30 : 6)), life: 0, max: p.mini ? 1.3 : crit ? 2.2 : 2.0, dy: 0, size, unitId: p.unitId, amount: p.amount, shown: 0, weight: w, look, mini: p.mini, prefix: pre });
       return;
     }
     if (p.kind === 'tag') {
@@ -2526,13 +2531,21 @@ export class HudScene extends Phaser.Scene {
       const sc = L < 0.07 ? 0.3 + (L / 0.07) * 1.5 : L < 0.2 ? 1.8 - ((L - 0.07) / 0.13) * 0.92 : L < 0.3 ? 0.88 + ((L - 0.2) / 0.1) * 0.12 : 1;
       const hop = L < 0.25 ? Math.sin((L / 0.25) * Math.PI) * 22 : 0;
       const rise = L > f.max - 0.35 ? (L - (f.max - 0.35)) * 40 : 0;
-      // 当たった所（戦場の位置）に留める。カメラが動けば戦場と一緒に流れ、画面の外へ出たら見せない（DECISIONS 490）
+      // ダメージを受けたキャラの頭上（HP の帯の上）に留める（DECISIONS 491）。吹き飛んで動いても頭上についていく。
+      // カメラが動けば戦場と一緒に流れ、画面の外へ出たら見せない（DECISIONS 490）
+      const ut = f.unitId !== undefined ? this.bs.battle.tanks[f.unitId] : undefined;
+      if (ut && !ut.fellOut) {
+        f.wx = ut.x;
+        f.wy = ut.y - TANKS[ut.defId].hitbox.h - 12;
+      }
       const w = this.worldToScreen(f.wx, f.wy, true);
+      // 頭上へ少しずつ浮き上がる
+      const lift = Math.min(1, L / f.max) * 26;
       const off = w.x < -40 || w.x > 1320 || w.y < 20 || w.y > PANEL_Y + 40;
       f.num.setVisible(!off);
       f.g?.setVisible(!off);
       const x = w.x;
-      const y = w.y + (f.sy ?? 0) - hop - rise - (f.kind === 'crit' ? 4 : 0);
+      const y = w.y + (f.sy ?? 0) - hop - rise - lift - (f.kind === 'crit' ? 18 : 0);
       f.num.setPosition(x, y).setScale(f.mini ? Math.min(sc, 1.3) : sc).setAlpha(fade);
       if (f.g) {
         const gs = L < 0.09 ? (L / 0.09) * 1.4 : L < 0.22 ? 1.4 - ((L - 0.09) / 0.13) * 0.4 : 1 + Math.sin(L * 9) * 0.03;
