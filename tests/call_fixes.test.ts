@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Battle } from '../src/core/battle';
 import { WEAPONS } from '../src/data/weapons';
 import { simulateShot } from '../src/combat/shot';
-import { aiShotOk } from '../src/ai/ai';
+import { aiShotClamp, aiShotOk } from '../src/ai/ai';
 
 const mk = () =>
   new Battle({ seed: 3, stageId: 'canyon', mode: 'vsAi', units: [
@@ -38,5 +38,19 @@ describe('コンピューターは真上に全力で撃たない（DECISIONS 451
     expect(aiShotOk(75, 95)).toBe(false);
     expect(aiShotOk(75, 70)).toBe(true);
     expect(aiShotOk(60, 100)).toBe(true);
+  });
+});
+
+describe('まっすぐ飛ぶ弾は真上に撃ち上げない・ぶれても超えない（DECISIONS 501）', () => {
+  it('銃・狙撃は 55度まで。ふつうの弾は今までどおり', () => {
+    expect(aiShotOk(60, 40, 'rail')).toBe(false);
+    expect(aiShotOk(78, 40, 'bullet')).toBe(false);
+    expect(aiShotOk(50, 60, 'rail')).toBe(true);
+    expect(aiShotOk(78, 40, 'normal')).toBe(true);
+  });
+  it('狙いのぶれの後も上限に収める', () => {
+    expect(aiShotClamp(86, 95, 'normal')).toEqual({ angle: 80, power: 85 });
+    expect(aiShotClamp(70, 40, 'rail')).toEqual({ angle: 55, power: 40 });
+    expect(aiShotClamp(45, 100, 'normal')).toEqual({ angle: 45, power: 100 });
   });
 });

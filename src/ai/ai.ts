@@ -176,10 +176,23 @@ export const AI_TUNING = { linkBonus: 35, monsterLinkMult: 1, noBehind: false };
  * コンピューターが選ばない撃ち方（DECISIONS 451）：真上に近い向き（80度より上）と、70度より上を強さ85より強く撃つこと。
  * 真上へ全力で撃ち上げて追尾・風任せで落とす手は、見ていて不自然。壁越しの山なり（80度まで・強さ控えめ）は残す
  */
-export const AI_LOB_LIMIT = { maxAngle: 80, steepAngle: 70, steepMaxPower: 85 };
+/**
+ * まっすぐ飛ぶ弾（銃・狙撃など、重さ straightGravity 未満。DECISIONS 501）は straightMaxAngle までしか上に向けない。
+ * 真上へ撃ち上げて頭の上から降らせる手（頭への一撃が強くなって選ばれやすくなった）を止める
+ */
+export const AI_LOB_LIMIT = { maxAngle: 80, steepAngle: 70, steepMaxPower: 85, straightGravity: 0.5, straightMaxAngle: 55 };
+const aiFlatShot = (weaponId?: WeaponId) => !!weaponId && (WEAPONS[weaponId].gravityScale ?? 1) < AI_LOB_LIMIT.straightGravity;
 export function aiShotOk(angle: number, power: number, weaponId?: WeaponId): boolean {
   if (weaponId && WEAPONS[weaponId].carry) return true; // 仲間投げは高く放り上げる投げ方も使う
+  if (aiFlatShot(weaponId) && angle > AI_LOB_LIMIT.straightMaxAngle) return false;
   return angle <= AI_LOB_LIMIT.maxAngle && !(angle > AI_LOB_LIMIT.steepAngle && power > AI_LOB_LIMIT.steepMaxPower);
+}
+/** 狙いのぶれを足した後も、選ばない撃ち方にはしない（DECISIONS 501：ぶれで 80度を超えて真上に近く撃つことがあった） */
+export function aiShotClamp(angle: number, power: number, weaponId?: WeaponId): { angle: number; power: number } {
+  if (weaponId && WEAPONS[weaponId].carry) return { angle, power };
+  const a = Math.min(angle, aiFlatShot(weaponId) ? AI_LOB_LIMIT.straightMaxAngle : AI_LOB_LIMIT.maxAngle);
+  const p = a > AI_LOB_LIMIT.steepAngle ? Math.min(power, AI_LOB_LIMIT.steepMaxPower) : power;
+  return { angle: a, power: p };
 }
 export const AI_SPEED = { step: 6, moveStep: 9, maxSpots: 5, refineTop: 3 };
 const AI_SPEED_NORMAL = { ...AI_SPEED };
@@ -1081,11 +1094,12 @@ export function* planAiActionGen(battle: Battle, unitId: number, difficulty: Dif
     } else if (bestX === null && canRefine(shot)) shot = yield* refineGen(battle, me, shot, (profile.angleStep * mult) / 2);
   }
   if (shot) {
-    shot = {
-      ...shot,
-      angle: Math.round(Math.max(-45, Math.min(90, shot.angle + rng.gaussian() * profile.aimErrorAngle)) * 10) / 10,
-      power: Math.round(Math.max(5, Math.min(100, shot.power + rng.gaussian() * profile.aimErrorPower)) * 10) / 10,
-    };
+    const jittered = aiShotClamp(
+      Math.round(Math.max(-45, Math.min(90, shot.angle + rng.gaussian() * profile.aimErrorAngle)) * 10) / 10,
+      Math.round(Math.max(5, Math.min(100, shot.power + rng.gaussian() * profile.aimErrorPower)) * 10) / 10,
+      shot.weaponId,
+    );
+    shot = { ...shot, ...jittered };
   }
   const end = typeof performance !== 'undefined' ? performance.now() : 0;
   return { moveTargetX: bestX, shot, thinkMs: end - start };
@@ -1183,8 +1197,11 @@ export class ShotSearch {
     const { impacts: _i, ...shot } = pick;
     this.result = {
       ...shot,
-      angle: Math.round(Math.max(-45, Math.min(90, shot.angle + this.rng.gaussian() * this.profile.aimErrorAngle)) * 10) / 10,
-      power: Math.round(Math.max(5, Math.min(100, shot.power + this.rng.gaussian() * this.profile.aimErrorPower)) * 10) / 10,
+      ...aiShotClamp(
+        Math.round(Math.max(-45, Math.min(90, shot.angle + this.rng.gaussian() * this.profile.aimErrorAngle)) * 10) / 10,
+        Math.round(Math.max(5, Math.min(100, shot.power + this.rng.gaussian() * this.profile.aimErrorPower)) * 10) / 10,
+        shot.weaponId,
+      ),
     };
   }
 }

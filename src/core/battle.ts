@@ -180,7 +180,7 @@ export function applyLevel<T extends { maxHp: number; firepower: number }>(def: 
  * からくりの使い魔の弾（DECISIONS 441）：キャラの通常弾と同じに飛ぶ。爆風は通常弾と同じ広さ、地形はあまり削らない。
  * 狙いのぶれ（errAngle・errPower）は AI の「ふつう」と同じ。giveUp：一番近くても着弾がこれより遠ければ撃たない
  */
-export const TURRET_SHOT = { blastRadius: 34, craterRadius: 8, rockPower: 0.15, angles: [20, 35, 50, 65, 78], steps: 9, muzzleY: 16, errAngle: 3.2, errPower: 4.5, giveUp: 120 };
+export const TURRET_SHOT = { blastRadius: 34, craterRadius: 8, rockPower: 0.15, angles: [20, 35, 50, 65, 78], steps: 9, muzzleY: 16, errAngle: 3.2, errPower: 4.5, giveUp: 120, maxAngle: 80, steepAngle: 70, steepMaxPower: 85 };
 export const SKILL_STEP = 0.08;
 /** アネモネの使い魔（からくり砲台）：スキルLv 1段ごとの伸び（攻撃・HP）と、置ける数（覚醒すると2体） */
 /** taunt：敵のAIが使い魔を狙う重み（使い魔に与えるダメージ×taunt＋壊せば tauntKill。DECISIONS 288） */
@@ -3767,7 +3767,8 @@ export class Battle {
     let bestD = Infinity;
     for (const angle of TURRET_SHOT.angles) {
       let lo = POWER_MIN;
-      let hi = POWER_MAX;
+      // 高い角度は強く撃ち上げない（コンピューターと同じ。DECISIONS 451・499）
+      let hi = angle > TURRET_SHOT.steepAngle ? Math.min(POWER_MAX, TURRET_SHOT.steepMaxPower) : POWER_MAX;
       for (let i = 0; i < TURRET_SHOT.steps; i++) {
         const pw = (lo + hi) / 2;
         let id = 1;
@@ -3793,8 +3794,8 @@ export class Battle {
   private fireTurretShot(q: Battle['turrets'][number], o: TankState, damage: number): void {
     const aim = this.turretAim(q, o, damage);
     if (!aim) return;
-    const angle = Math.max(ANGLE_MIN, Math.min(ANGLE_MAX, aim.angle + this.rng.gaussian() * TURRET_SHOT.errAngle));
-    const power = Math.max(POWER_MIN, Math.min(POWER_MAX, aim.power + this.rng.gaussian() * TURRET_SHOT.errPower));
+    const angle = Math.max(ANGLE_MIN, Math.min(ANGLE_MAX, TURRET_SHOT.maxAngle, aim.angle + this.rng.gaussian() * TURRET_SHOT.errAngle));
+    const power = Math.max(POWER_MIN, Math.min(POWER_MAX, angle > TURRET_SHOT.steepAngle ? TURRET_SHOT.steepMaxPower : POWER_MAX, aim.power + this.rng.gaussian() * TURRET_SHOT.errPower));
     const shots = spawnShot(this.turretShotWeapon(q, damage), q.x, q.y - TURRET_SHOT.muzzleY, angle, power, aim.facing, q.ownerId, 1, () => this.projSeq++);
     // 子弾扱い（本人の撃った弾の数・操り糸の追撃には数えない）
     // 使い魔の弾は、置いた本人の連鎖を初めから乗せて飛ぶ（DECISIONS 442）。本人を通り抜けた扱いなので、ほかの味方を通るともう1つ重なる。
