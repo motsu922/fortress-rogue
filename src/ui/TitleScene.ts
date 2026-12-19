@@ -15,6 +15,7 @@ import { menuDock, menuIconKey, uiIconKey } from './menuDock';
 import { dailyEventLeft } from '../meta/dailyEvents';
 import { eventPoster } from './eventPoster';
 import { todayDailyPoster } from './EventHubScene';
+import { isNativeApp } from '../platform/native';
 
 /** ストーリーのボタンの小見出し：次のステージ（全部クリアなら★の数） */
 function storySub(): string {
@@ -157,6 +158,12 @@ export class TitleScene extends Phaser.Scene {
     textJP(this, 1262, 38, 'ダイヤ：召喚　金貨：強化', 13, 0xffffff).setOrigin(1, 0).setStroke('#10204a', 4);
     textJP(this, 10, 712, '戦場のどこでも引っぱって離すと放つ・2本指で視点 ／ PC: ←→歩く ↑↓角度 Q/E強さ 1-3わざ Space放つ', 15, COLORS.text).setOrigin(0, 1).setStroke('#10204a', 4);
 
+    // iPhone アプリはタップを待たずに音を始められる（Capacitor が WebView の自動再生を許している）ので、
+    // タイトルが出たらすぐ BGM を鳴らす。断られたら下のタップで鳴る（DECISIONS 504）。ブラウザはタップを待つ
+    if (isNativeApp()) {
+      audio.resume();
+      audio.playTitleBgm();
+    }
     this.input.once('pointerdown', () => {
       audio.resume();
       audio.playTitleBgm();
