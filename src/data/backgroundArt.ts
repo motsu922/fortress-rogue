@@ -37,11 +37,11 @@ export const BG_ART: Partial<Record<BackgroundThemeId, BackgroundArt>> = {
   dawnRuins: { layers: true, from: 'skyRuins', grade: { color: '#ff9a7a', alpha: 0.32, op: 'overlay' } },
   mistLair: { layers: true, from: 'monsterLair', grade: { color: '#5a8a70', alpha: 0.35, op: 'multiply' }, weather: 'mist' },
   duskMeadow: { layers: true, from: 'dayMeadow', grade: { color: '#ff8040', alpha: 0.34, op: 'overlay' } },
-  // 新しい絵の4種（絵が届いたら layers・ground だけにして from・grade を外す）。届くまでは色変えで代わりに
-  snowField: { layers: true, from: 'dayMeadow', grade: { color: '#e8f0ff', alpha: 0.5, op: 'screen' }, weather: 'snow' },
-  volcano: { layers: true, from: 'sunsetCanyon', grade: { color: '#5a1408', alpha: 0.5, op: 'multiply' }, weather: 'ash' },
-  graveyard: { layers: true, from: 'twilightHighland', grade: { color: '#2a5a48', alpha: 0.45, op: 'multiply' }, weather: 'mist' },
-  desertRuins: { layers: true, from: 'sunsetCanyon', grade: { color: '#ffd890', alpha: 0.4, op: 'screen' } },
+  // 新しい絵の4種（DECISIONS 479）：専用の遠景・中景・地面
+  snowField: { layers: true, ground: { grassTop: 14 }, weather: 'snow' },
+  volcano: { layers: true, ground: { grassTop: 10 }, weather: 'ash' },
+  graveyard: { layers: true, ground: { grassTop: 13 }, weather: 'mist' },
+  desertRuins: { layers: true, ground: { grassTop: 14 } },
 };
 
 /** 地面の絵：借りた背景なら、借りた先の地面を使う（DECISIONS 479） */

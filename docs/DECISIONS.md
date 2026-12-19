@@ -3275,6 +3275,6 @@ docs/ART_PROMPTS_STORY4.md のプロンプトでユーザーが作った絵（9�
 
 - 有輝さん「ステージの背景も、もうちょっとバリエーション増やしてもいい」。新しい絵の4種は「やっちゃおうか」。
 - 色変え＋天気（`BG_ART` の `from`・`grade`・`weather`）：夜の草原（星）・雨の渓谷・雪の高原・朝焼けの遺跡・霧の巣・夕暮れの草原。地面の絵は借りた先の物（`groundOf`）。
-- 新しい絵：雪原 `snowField`・火山 `volcano`・墓地 `graveyard`・砂漠の遺跡 `desertRuins`。ElevenLabs（gpt-image-2.5-sunburst・quality medium）で遠景・中景・地面の12枚を作った（約520クレジット）。プロンプトは `docs/ART_PROMPTS_BACKGROUND2.md`。絵が届くまでは色変え＋天気で代わりに出す。
+- 新しい絵：雪原 `snowField`・火山 `volcano`・墓地 `graveyard`・砂漠の遺跡 `desertRuins`。ElevenLabs（gpt-image-2.5-sunburst・quality medium）で遠景・中景・地面の12枚を作った（約520クレジット）。プロンプトは `docs/ART_PROMPTS_BACKGROUND2.md`。有輝さんが保存して送った12枚を `art/source/backgrounds/` に置き、`tools/backgrounds/convert_bg.py` で変換（地面の草の帯 grassTop：雪原14・火山10・墓地13・砂漠14）。雪原は雪、火山は灰、墓地は霧を降らせる。
 - 天気（BattleScene の `startWeather`）：映っている範囲に雪・雨・火の粉の灰を降らせ、霧は横に流す。
 - どの戦闘でどの背景か（`src/data/stageThemes.ts`）：ストーリーは章ごと（例：第2部の黄昏の高原→墓地、5章の渓谷→砂漠の遺跡、10章→火山）、遠征は深度3から変わった背景が出る（7から火山・墓地）、自由な戦闘は半分。対戦・日替わり・週替わりは元の背景のまま。戦場の形は変わらない。
