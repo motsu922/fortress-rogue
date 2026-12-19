@@ -834,7 +834,7 @@ export function castValue(battle: Battle, me: TankState, cast: CastKind): number
     return 260 * battle.defOf(me).firepower * (lf.attack - 1) * 2 * Math.min(1, (hpRate - 0.3) * 2.5) + 120;
   }
   if (cast === 'banner') {
-    // 軍旗の号令（レオン。DECISIONS 480）：いま隣にいる仲間の数（1人目は号令なしでももらえるので、2人目からが上乗せ）
+    // 軍旗の号令（レオナ。DECISIONS 480）：いま隣にいる仲間の数（1人目は号令なしでももらえるので、2人目からが上乗せ）
     const w = battle.weaponFor(me, 'banner_call');
     const n = battle.flagTargets(me).length;
     if (!w.bannerCall || n === 0) return 0;

@@ -22,7 +22,7 @@ export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' |
   | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard'
   // アルト（DECISIONS 438）
   | 'oath_shield'
-  // 組み合わせで活きる新しい4人（DECISIONS 480）：イグニス・マグナ・ヒバナ・レオン
+  // 組み合わせで活きる新しい4人（DECISIONS 480）：イグニス・マグナ・ヒバナ・レオナ
   | 'flame_bolt' | 'life_flame' | 'magnet_shot' | 'big_magnet' | 'firework' | 'starmine' | 'flag_throw' | 'banner_call';
 /** 使い魔の種類（見た目と既定の強さ）：アネモネの砲台・ネジのぜんまい兵・マリオネッタのからくり騎士 */
 export type TurretKind = 'cannon' | 'soldier' | 'knight' | 'shadow';
@@ -201,7 +201,7 @@ export interface WeaponDef {
   freeAction?: boolean;
   /** 燃え上がる命（イグニス。DECISIONS 480）：最大HPの self を失い、次の2回の攻撃が attack 倍。drain があれば、その間に与えたダメージのこの割合を回復 */
   lifeFlame?: { self: number; attack: number; drain?: number };
-  /** 軍旗の号令（レオン。DECISIONS 480）：この手番の終わりの「もう1回」を、隣の仲間 count 人に広げ、その仲間の次の1回の攻撃を attack 倍 */
+  /** 軍旗の号令（レオナ。DECISIONS 480）：この手番の終わりの「もう1回」を、隣の仲間 count 人に広げ、その仲間の次の1回の攻撃を attack 倍 */
   bannerCall?: { count: number; attack: number };
   /** 近接（剣士）：目の前（reach px）の敵を斬る。ターン制では1手番に1回、リアルタイムでは cooldown 秒おきに振れる（DECISIONS 400） */
   /** knock：当てた敵を横へ吹き飛ばす強さ（突き飛ばし。DECISIONS 378） */

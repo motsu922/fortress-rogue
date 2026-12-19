@@ -302,7 +302,7 @@ export interface TankDef {
   twinTurn?: { self: number };
   /** 大輪の花火（ヒバナ。DECISIONS 480）：1つの爆発で巻き込んだ敵の数で威力が上がる（[2体, 3体, 4体以上] の倍率） */
   crowdBlast?: [number, number, number];
-  /** 隊長の旗（レオン。DECISIONS 480）：自分の手番の終わりに、すぐ隣（radius px）の仲間1人がすぐにもう1回手番を得る（その仲間の本来の順番はずれない） */
+  /** 隊長の旗（レオナ。DECISIONS 480）：自分の手番の終わりに、すぐ隣（radius px）の仲間1人がすぐにもう1回手番を得る（その仲間の本来の順番はずれない） */
   flagBearer?: { radius: number };
   /** 自分の手番開始時にHPを最大HPの割合で回復 */
   regen?: number;
@@ -1209,8 +1209,8 @@ const LIMITED: TankDef[] = [
     barrelStyle: 'bomb', projectile: 'bomb',
     palette: { dark: '#2a0a20', mid: '#6a1a4a', light: '#ff7040', hi: '#fff0a0', accent: '#ff60c0', neon: 0xffb040 },
     trait: { name: '大輪の花火', text: '1つの爆発で巻き込んだ敵の数で威力が上がる：2体 ×1.25・3体 ×1.5・4体以上 ×1.75' } }),
-  limited('guardian', { id: 'flag_captain', rarity: 'SR', name: 'レオン', epithet: '旗持ちの隊長', nameEn: 'LEON', role: '手番・支援',
-    description: '大きな軍旗を掲げる若き隊長。隣に立つ仲間を奮い立たせ、すぐにもう一度動かせる。命燃やしの魔導士とは古い戦友。',
+  limited('guardian', { id: 'flag_captain', rarity: 'SR', name: 'レオナ', epithet: '旗持ちの隊長', nameEn: 'LEONA', role: '手番・支援',
+    description: '大きな軍旗を掲げる若き女騎士の隊長。隣に立つ仲間を奮い立たせ、すぐにもう一度動かせる。命燃やしの魔導士とは古い戦友。',
     maxHp: 1700, firepower: 0.8, weapons: ['flag_throw', 'banner_call'], signature: 'banner_call', flagBearer: { radius: 90 },
     barrelStyle: 'lance', projectile: 'arrow',
     palette: { dark: '#14203a', mid: '#2a4a7a', light: '#e0c050', hi: '#fff4c0', accent: '#ffd040', neon: 0xffd040 },

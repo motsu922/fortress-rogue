@@ -1323,6 +1323,19 @@ MONSTER_SHEETS = [
         }],
     },
     {
+        # 命燃やしの魔導士 イグニス（組み合わせの4人。DECISIONS 480）。ElevenLabs でヴェスパーのシートをお手本に作った（life_mage_v1_raw.png → clean_alpha.py → life_mage_v1.png）
+        'file': 'life_mage_v1.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'life_mage', 'file': 'life_mage.png', 'name': '命燃やしの魔導士 イグニス', 'target': {'h': 35},
+            # 攻撃の行は原画が8コマ（最後の1コマは使わない）
+            'rows': [3, 6, 4, 8, 4, 6],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+        }],
+    },
+    {
         # 竜狩りのドラクス（第四部の敵。DECISIONS 459）。原画のもやは clean_alpha.py で抜いた（drax_v1_raw.png → drax_v1.png）
         'file': 'drax_v1.png',
         'layout': 'indexed',

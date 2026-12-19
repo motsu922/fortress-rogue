@@ -44,7 +44,7 @@ export const PORTRAIT_FOCUS: Partial<Record<TankId, readonly [number, number]>> 
   // ストーリーの専用キャラ（DECISIONS 479）
   zakar: [205, 32],
   // 組み合わせで活きる新しい4人（DECISIONS 480）：仮の絵は職業の基本の絵と同じ
-  life_mage: [225, 32],
+  life_mage: [250, 57],
   firework_maker: [190, 240],
   magnet_tinker: [248, 161],
   flag_captain: [255, 79],

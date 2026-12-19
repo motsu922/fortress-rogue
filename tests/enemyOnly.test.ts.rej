@@ -1,12 +1,10 @@
 diff a/tests/enemyOnly.test.ts b/tests/enemyOnly.test.ts	(rejected hunks)
-@@ -11,8 +11,8 @@ describe('敵専用の2人は召喚に出ない（DECISIONS 328）', () => {
+@@ -11,7 +11,7 @@ describe('敵専用の2人は召喚に出ない（DECISIONS 328）', () => {
        expect(HERO_LIST.some((t) => t.id === id)).toBe(false);
      }
    });
--  it('召喚の人数：R 8・SR 16・SSR 8（練り直し中は外す：DECISIONS 359・360・387・388・391・396。479 でドラクス SR・ザカール SSR を足した）', () => {
-+  it('召喚の人数：R 8・SR 18・SSR 10（練り直し中は外す：DECISIONS 359・360・387・388・391・396。479 でドラクス SR・ザカール SSR、480 でマグナ・レオン SR とイグニス・ヒバナ SSR を足した）', () => {
+-  it('召喚の人数：R 8・SR 18・SSR 10（練り直し中は外す：DECISIONS 359・360・387・388・391・396。479 でドラクス SR・ザカール SSR、480 でマグナ・レオン SR とイグニス・ヒバナ SSR を足した）', () => {
++  it('召喚の人数：R 8・SR 18・SSR 10（練り直し中は外す：DECISIONS 359・360・387・388・391・396。479 でドラクス SR・ザカール SSR、480 でマグナ・レオナ SR とイグニス・ヒバナ SSR を足した）', () => {
      const n = (r: string) => poolOf('tank').filter((p) => p.rarity === r).length;
--    expect([n('R'), n('SR'), n('SSR')]).toEqual([8, 16, 8]);
-+    expect([n('R'), n('SR'), n('SSR')]).toEqual([8, 18, 10]);
+     expect([n('R'), n('SR'), n('SSR')]).toEqual([8, 18, 10]);
    });
- });

@@ -3240,7 +3240,7 @@ export class Battle {
       return true;
     }
     if (w.cast === 'banner' && w.bannerCall) {
-      // 軍旗の号令（レオン。DECISIONS 480）：この手番の終わりの「もう1回」を広げる
+      // 軍旗の号令（レオナ。DECISIONS 480）：この手番の終わりの「もう1回」を広げる
       t.bannerCall = { count: w.bannerCall.count, attack: lvBonus(w.bannerCall.attack, this.skillLevel(t, w.id), this.starSkillMult(t)) };
       this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'banner', value: w.bannerCall.count, x: t.x, y: t.y });
       return true;
@@ -4239,7 +4239,7 @@ export class Battle {
    * 手番の終わりの「もう1回」（DECISIONS 480）。
    *  - 隊長の旗でもらった手番なら、本来の順番（もらう前の時刻）に戻す
    *  - 命の灯火（イグニス）：2回の組の1回目なら、すぐ2回目
-   *  - 隊長の旗（レオン）：すぐ隣の仲間（軍旗の号令なら最大 count 人）が、すぐにもう1回手番を得る
+   *  - 隊長の旗（レオナ）：すぐ隣の仲間（軍旗の号令なら最大 count 人）が、すぐにもう1回手番を得る
    */
   private comboTurnEnd(t: TankState): void {
     if (t.selfHaste) {

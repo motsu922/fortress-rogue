@@ -59,7 +59,7 @@ const endTurn = (b: Battle) => {
 };
 
 describe('組み合わせの4人：召喚と性能', () => {
-  it('召喚に出る（イグニス・ヒバナは SSR、マグナ・レオンは SR）', () => {
+  it('召喚に出る（イグニス・ヒバナは SSR、マグナ・レオナは SR）', () => {
     const pool = poolOf('tank');
     expect(pool.find((p) => p.id === 'life_mage')?.rarity).toBe('SSR');
     expect(pool.find((p) => p.id === 'firework_maker')?.rarity).toBe('SSR');
@@ -108,7 +108,7 @@ describe('イグニス：命の灯火', () => {
   });
 });
 
-describe('レオン：隊長の旗', () => {
+describe('レオナ：隊長の旗', () => {
   it('手番の終わりに、すぐ隣の仲間がすぐもう1回動き、その仲間の本来の順番はずれない', () => {
     const b = new Battle(setup(['flag_captain', 'storm'], ['orc_warrior']));
     place(b, 0, flatX(b)); placeBeside(b, 1, 0, 40); place(b, 2, 1100);
