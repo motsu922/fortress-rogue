@@ -182,8 +182,30 @@ export function frameAt(sheet: LoadedSheet, anim: AnimName, t: number): { index:
   return { index: a.row * sheet.cols + f, done };
 }
 
+/**
+ * 必要になるまで読み込まないシート（魔物。DECISIONS 493）。起動時に全部読むと画像のメモリが重いので、
+ * 戦闘の前・その魔物を表示する画面で読み、次の戦闘の前に要らない物を捨てる。
+ */
+export type SheetLoad = ReturnType<typeof sheetLoads>[number];
+const deferred = new Map<string, SheetLoad>();
+export function deferSheet(l: SheetLoad) {
+  deferred.set(l.lookup, l);
+}
+/** まだ読み込んでいない、後から読むシート。読み込み済み・後回しでないものは null */
+export function pendingSheet(lookup: string): SheetLoad | null {
+  return sheets.has(lookup) ? null : (deferred.get(lookup) ?? null);
+}
+/** 後から読むシートのうち、いま読み込まれているもの */
+export function loadedDeferredSheets(): SheetLoad[] {
+  return [...deferred.values()].filter((l) => sheets.has(l.lookup));
+}
+export function unregisterSheet(lookup: string) {
+  sheets.delete(lookup);
+}
+
 /** テスト用：登録を消す */
 export function clearSheets() {
+  deferred.clear();
   sheets.clear();
   projectiles.clear();
   effects.clear();

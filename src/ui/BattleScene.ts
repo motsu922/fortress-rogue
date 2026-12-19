@@ -43,6 +43,7 @@ import { loadImage, pixelsOf } from '../rendering/artLoader';
 import { BG_ART, groundOf, GROUND_TILE, groundUrl } from '../data/backgroundArt';
 import { battleTheme } from '../data/stageThemes';
 import { FX_ATLAS, UNIT_SCALE } from '../rendering/sprites';
+import { releaseSheets, requestSheets } from '../rendering/sheetLoader';
 import { RealtimeAi } from './realtimeAi';
 import { AutoTraverse, hookSpots } from '../ai/traverse';
 import type { HookSpot } from '../ai/traverse';
@@ -179,6 +180,8 @@ export class BattleScene extends Phaser.Scene {
   readonly popups: Popup[] = [];
   private counterShownAt = new Map<number, number>();
   perf = { fps: 0, simMs: 0, frameMs: 0 };
+  /** preload で作った戦闘の設定（create で使う） */
+  private built: { setup: BattleSetup; stageId: string; seed: number } | null = null;
 
   constructor() {
     super('Battle');
@@ -231,9 +234,19 @@ export class BattleScene extends Phaser.Scene {
     this.lastShooterDef = 'striker';
   }
 
-  create() {
-    this.hookMarks = [];
-    this.hookScan = 0;
+  /**
+   * 戦闘の顔ぶれを決めて、出てくる魔物のシートだけ読み込む（DECISIONS 493）。
+   * 前の戦闘・画面で読んだ魔物のシートのうち、この戦闘に出ないものは create の少し後で捨てる
+   * （やり直しのときは前の HUD がまだ消えきっていないので、すぐには捨てない）。
+   */
+  preload() {
+    const built = this.buildSetup();
+    this.built = built;
+    requestSheets(this, built.setup.units.map((u) => u.tankId), undefined, true);
+  }
+
+  /** 戦闘の設定（敵味方の構成・戦場）を作る。日替わりの回数もここで使う */
+  private buildSetup(): { setup: BattleSetup; stageId: string; seed: number } {
     const cfg = this.config;
     const seed = cfg.seed ?? (Math.floor(Math.random() * 1e9) >>> 0);
     cfg.seed = seed;
@@ -354,6 +367,17 @@ export class BattleScene extends Phaser.Scene {
     // 戦場の仕掛け（DECISIONS 477）：ストーリーは部ごと、遠征はランダム、日替わりは樽多め、対戦・週替わりは左右対称
     const props = cfg.mode === 'practice' ? [] : cfg.story ? storyProps(cfg.story.stageId, !!storyStage(cfg.story.stageId)?.boss) : cfg.dailyEvent ? swarmEventProps(seed) : cfg.arena || cfg.event ? mirroredProps(seed) : expeditionProps(seed, cfg.expedition?.depth ?? 0);
     const setup: BattleSetup = { seed, stageId, mode: cfg.mode, units, stageScale, realtime, atb, playerFirst: !!cfg.story, ...(cfg.field ? { field: cfg.field } : {}), ...(cfg.wind !== undefined ? { wind: cfg.wind } : {}), ...(props.length ? { props } : {}) }; // ストーリーは必ず味方から（DECISIONS 324）。地形・風は DECISIONS 426
+    return { setup, stageId, seed };
+  }
+
+  create() {
+    this.hookMarks = [];
+    this.hookScan = 0;
+    const cfg = this.config;
+    const { setup, stageId, seed } = this.built ?? this.buildSetup();
+    this.built = null;
+    const keep = new Set<string>(setup.units.map((u) => u.tankId));
+    this.time.delayedCall(1000, () => releaseSheets(this.textures, keep));
     this.battle = new Battle(setup);
     this.ai = new AiController(this.battle);
     this.ai.thinkBudgetMs = 8; // 考えるのを数フレームに分けて、画面を止めない（DECISIONS 322。毎フレーム update で合わせる）

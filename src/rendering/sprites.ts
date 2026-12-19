@@ -4,7 +4,8 @@ import type { ItemIconDef } from '../data/pilots';
 import { UNIT_LIST, UNIT_SIZE } from '../data/tanks';
 import type { TankDef, TankId } from '../data/tanks';
 import { drawDowned, drawProjectile, drawRaider, drawUnit, drawWeapon, RES, weaponOriginX } from './characters';
-import { sheetFor } from './spriteSheets';
+import { pendingSheet, sheetFor } from './spriteSheets';
+import { requestSheets } from './sheetLoader';
 import { OUTLINE, TEAM_PALETTES } from './palette';
 import type { TeamPalette } from './palette';
 
@@ -31,7 +32,18 @@ export function setUnitTexture(img: Phaser.GameObjects.Image, id: TankId, team: 
     // 戦闘と同じ比率（コード描画の倍率 UNIT_SCALE に対する、シートの表示倍率）で表示する
     img.setScale((procScale * (sh.def.scale ?? UNIT_SCALE)) / UNIT_SCALE);
     if (sh.def.tint !== undefined) img.setTint(sh.def.tint);
-  } else img.setTexture(tankTextureKey(id, team, 0)).setOrigin(0.5, 1).setScale(procScale);
+  } else {
+    img.setTexture(tankTextureKey(id, team, 0)).setOrigin(0.5, 1).setScale(procScale);
+    // 後から読む魔物のシート（DECISIONS 493）：読み終わったら、まだ画面にあれば差し替える
+    // 呼んだ側が付けた色（図鑑の未発見の黒など）は残す
+    if (pendingSheet(id) && img.scene)
+      requestSheets(img.scene, [id], () => {
+        if (!img.active || !sheetFor(id)) return;
+        const tint = img.isTinted ? img.tintTopLeft : null;
+        setUnitTexture(img, id, team, procScale);
+        if (tint !== null) img.setTint(tint);
+      });
+  }
   return img;
 }
 /** キャラクター画像を枠（maxW×maxH）に収まる倍率で表示する（キャンバスの余白分を見込んで少し大きめ） */
@@ -103,10 +115,42 @@ class PixelCanvas {
 
 
 export function tankTextureKey(id: TankId, team: number, frame: number | 'wreck') {
+  ensureUnitTextures(id);
   return `tank_${id}_${team}_${frame}`;
 }
 export function barrelTextureKey(id: TankId, team: number) {
+  ensureUnitTextures(id);
   return `barrel_${id}_${team}`;
+}
+
+/**
+ * コード描画のキャラの絵は、使うときに初めて作る（DECISIONS 493）。
+ * 以前は起動時に全キャラ×3陣営×4枚（約1300枚・約100MB）を作っていて、起動が遅く、スマホのメモリを圧迫していた。
+ * 画像素材のあるキャラは、ほとんどの場面でこの絵を使わない。
+ */
+let lazyTextures: Phaser.Textures.TextureManager | null = null;
+const madeUnits = new Set<TankId>();
+export function installLazyUnitTextures(tm: Phaser.Textures.TextureManager): void {
+  lazyTextures = tm;
+}
+export function ensureUnitTextures(id: TankId): void {
+  const tm = lazyTextures;
+  if (!tm || madeUnits.has(id)) return;
+  const def = UNIT_LIST.find((d) => d.id === id);
+  if (!def) return;
+  madeUnits.add(id);
+  for (const t of unitTextures(def)) if (!tm.exists(t.key)) tm.addCanvas(t.key, t.canvas);
+}
+function unitTextures(def: TankDef): GeneratedTexture[] {
+  const out: GeneratedTexture[] = [];
+  const id = def.id;
+  const palettes: TeamPalette[] = def.palette ? [def.palette, TEAM_PALETTES[1], TEAM_PALETTES[2]] : TEAM_PALETTES;
+  palettes.forEach((pal, team) => {
+    for (const frame of [0, 1] as const) out.push({ key: `tank_${id}_${team}_${frame}`, canvas: drawUnit(id, pal, frame).toCanvas() });
+    out.push({ key: `tank_${id}_${team}_wreck`, canvas: drawDowned(id, pal).toCanvas() });
+    out.push({ key: `barrel_${id}_${team}`, canvas: drawWeapon(def, pal).toCanvas() });
+  });
+  return out;
 }
 
 export interface GeneratedTexture {
@@ -114,19 +158,9 @@ export interface GeneratedTexture {
   canvas: HTMLCanvasElement;
 }
 
-/** キャラクター・モンスター（チーム色 × 歩行2フレーム＋戦闘不能）と手持ち武器のテクスチャ（RES倍の解像度） */
+/** キャラクター・モンスター（チーム色 × 歩行2フレーム＋戦闘不能）と手持ち武器のテクスチャ（RES倍の解像度）。全員分（テスト・道具用。ゲームは ensureUnitTextures で必要な分だけ） */
 export function generateTankTextures(): GeneratedTexture[] {
-  const out: GeneratedTexture[] = [];
-  for (const def of UNIT_LIST) {
-    const id = def.id;
-    const palettes: TeamPalette[] = def.palette ? [def.palette, TEAM_PALETTES[1], TEAM_PALETTES[2]] : TEAM_PALETTES;
-    palettes.forEach((pal, team) => {
-      for (const frame of [0, 1] as const) out.push({ key: tankTextureKey(id, team, frame), canvas: drawUnit(id, pal, frame).toCanvas() });
-      out.push({ key: tankTextureKey(id, team, 'wreck'), canvas: drawDowned(id, pal).toCanvas() });
-      out.push({ key: barrelTextureKey(id, team), canvas: drawWeapon(def, pal).toCanvas() });
-    });
-  }
-  return out;
+  return UNIT_LIST.flatMap((def) => unitTextures(def));
 }
 
 export const PORTRAIT_SIZE = 32;

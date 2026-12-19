@@ -16,7 +16,7 @@ import type { RaidLook } from '../data/raidLook';
 export { raidLook } from '../data/raidLook';
 
 /** 飛ぶ竜に使う絵（雷の子竜。翼を広げて飛ぶ「移動」のコマがある） */
-const RAID_SHEET = 'thunder_wyvern';
+export const RAID_SHEET = 'thunder_wyvern';
 /** 横切る時間（ミリ秒）。着弾の合図と合わせて今までと同じ */
 const CROSS_MS = 1300;
 

@@ -11,11 +11,14 @@ import { loadCurrencyImages } from './currency';
 import { loadShardImage } from './storyArt';
 import { registerBlendModes } from '../rendering/blend';
 import { KEG_ART_KEY, drawPowderKeg } from '../rendering/kegArt';
-import { effectLoads, familiarAnimKey, projectileLoads, registerEffect, registerFamiliar, registerProjectile, registerSheet, sheetLoads } from '../rendering/spriteSheets';
+import { effectLoads, familiarAnimKey, projectileLoads, registerEffect, registerFamiliar, registerProjectile, deferSheet, registerSheet, sheetLoads } from '../rendering/spriteSheets';
 import type { FamiliarAnim, SpriteManifest } from '../rendering/spriteSheets';
+import { RAID_SHEET } from './airRaid';
+import { TANKS } from '../data/tanks';
+import type { TankId } from '../data/tanks';
 
 const MANIFEST_KEY = 'sprite-manifest';
-import { FX_ATLAS, generateFxTextures, generateMiscTextures, generatePilotTextures, generateProjectileTextures, generateTankTextures } from '../rendering/sprites';
+import { FX_ATLAS, generateFxTextures, generateMiscTextures, generatePilotTextures, generateProjectileTextures, installLazyUnitTextures } from '../rendering/sprites';
 
 const STORY_UI_IDS = ['stage_frame', 'stage_frame_boss', 'stage_medallion', 'stamp_clear', 'padlock', 'next_marker', 'difficulty_0', 'difficulty_1', 'difficulty_2', 'reward_tile', 'chapter_tab', 'scene_window', 'parchment_map'];
 
@@ -82,12 +85,16 @@ export class BootScene extends Phaser.Scene {
       c.context.drawImage(src, (i % cols) * size, Math.floor(i / cols) * size, size, size, 0, 0, size, size);
       c.refresh();
     });
+    // 切り分けたら元の大きな1枚（1920×2304・約18MB）は捨てる（DECISIONS 493）
+    this.textures.remove(SKILL_ICONS_KEY);
   }
 
   create() {
     registerBlendModes(this.game);
     this.sliceSkillIcons();
-    for (const t of [...generateTankTextures(), ...generatePilotTextures(), ...generateMiscTextures(), ...generateProjectileTextures()]) this.textures.addCanvas(t.key, t.canvas);
+    // キャラのコード描画の絵は使うときに作る（DECISIONS 493）
+    installLazyUnitTextures(this.textures);
+    for (const t of [...generatePilotTextures(), ...generateMiscTextures(), ...generateProjectileTextures()]) this.textures.addCanvas(t.key, t.canvas);
     // エフェクト用テクスチャは1枚のアトラスにまとめる（1テクスチャで描画でき、バッチ効率が良い）
     const parts = generateFxTextures();
     const pad = 4;
@@ -124,7 +131,11 @@ export class BootScene extends Phaser.Scene {
       this.scene.start('Title');
       return;
     }
-    for (const l of loads) this.load.spritesheet(l.key, `sprites/${l.file}`, { frameWidth: l.frameWidth, frameHeight: l.frameHeight });
+    // 魔物のシートは後から読む（戦闘の前・表示する画面で。DECISIONS 493）。空襲の竜はどの戦闘でも出るので先に読む
+    for (const l of loads) {
+      if (!l.lookup.includes('@') && TANKS[l.lookup as TankId]?.monster && l.lookup !== RAID_SHEET) deferSheet(l);
+      else this.load.spritesheet(l.key, `sprites/${l.file}`, { frameWidth: l.frameWidth, frameHeight: l.frameHeight });
+    }
     for (const p of projs) this.load.image(p.key, `sprites/${p.file}`);
     for (const f of fx) this.load.spritesheet(f.key, `sprites/${f.def.file}`, { frameWidth: f.def.frameWidth, frameHeight: f.def.frameHeight });
     this.load.once('complete', () => {
