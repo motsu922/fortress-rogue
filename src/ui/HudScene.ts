@@ -572,7 +572,8 @@ export class HudScene extends Phaser.Scene {
     {
       const { x, y, r } = this.aimBtnPos();
       this.aimBtnG = this.add.graphics().setDepth(30);
-      this.aimBtnText = textJP(this, x, y + 22, '精密', 15, 0xd8f6ff).setOrigin(0.5).setDepth(31).setStroke('#06121a', 4).setVisible(false);
+      // 「離したら発射」の帯（精密狙いの間・設定が「発射する」のとき。DECISIONS 512）
+      this.aimBtnText = textJP(this, 640, 150, '離したら発射', 22, 0xd8f6ff).setOrigin(0.5).setDepth(31).setStroke('#06121a', 5).setVisible(false);
       this.aimBtnZone = this.add
         .zone(x, y, r * 2 + 16, r * 2 + 16)
         .setInteractive()
@@ -994,8 +995,19 @@ export class HudScene extends Phaser.Scene {
     const g = this.aimBtnG;
     if (!g || !this.aimBtnZone || !this.aimBtnText) return;
     g.clear();
+    // 精密狙いで離すと撃つ設定：画面の上の方に「離したら発射」の帯（指の下に隠れないように）
+    const banner = this.fineCancelable && settings.fineReleaseFire !== false;
+    this.aimBtnText.setVisible(banner);
+    if (banner) {
+      const t = this.aimBtnText;
+      const w = t.width + 36;
+      const h = t.height + 12;
+      g.fillStyle(0x06121a, 0.78);
+      g.fillRoundedRect(t.x - w / 2, t.y - h / 2, w, h, h / 2);
+      g.lineStyle(2.5, 0x8ff0ff, 0.6 + Math.sin(this.time.now / 160) * 0.3);
+      g.strokeRoundedRect(t.x - w / 2, t.y - h / 2, w, h, h / 2);
+    }
     const show = this.canFine && !this.fineOn && !this.aimingNow;
-    this.aimBtnText.setVisible(show);
     this.aimBtnZone.input!.enabled = show;
     if (!show) return;
     const { x, y, r } = this.aimBtnPos();
@@ -1005,16 +1017,19 @@ export class HudScene extends Phaser.Scene {
     g.fillCircle(x, y, r);
     g.lineStyle(3, 0x8ff0ff, 0.95);
     g.strokeCircle(x, y, r);
-    // 照準の印（丸と十字）
-    const cy = y - 8;
-    g.lineStyle(2.5, 0x8ff0ff, 1);
-    g.strokeCircle(x, cy, 13);
-    g.lineBetween(x - 21, cy, x - 7, cy);
-    g.lineBetween(x + 7, cy, x + 21, cy);
-    g.lineBetween(x, cy - 21, x, cy - 7);
-    g.lineBetween(x, cy + 7, x, cy + 21);
-    g.fillStyle(0x8ff0ff, 1);
-    g.fillCircle(x, cy, 2.5);
+    // 照準の印（スコープ：二重の丸・十字・中心の点）。文字は出さない（DECISIONS 512）
+    const cy = y;
+    g.lineStyle(3, 0x8ff0ff, 1);
+    g.strokeCircle(x, cy, 18);
+    g.lineStyle(1.5, 0x8ff0ff, 0.6);
+    g.strokeCircle(x, cy, 9);
+    g.lineStyle(3, 0x8ff0ff, 1);
+    g.lineBetween(x - 29, cy, x - 11, cy);
+    g.lineBetween(x + 11, cy, x + 29, cy);
+    g.lineBetween(x, cy - 29, x, cy - 11);
+    g.lineBetween(x, cy + 11, x, cy + 29);
+    g.fillStyle(0xffffff, 1);
+    g.fillCircle(x, cy, 3);
   }
   /** エイムボタンの場所：取り消しボタンと同じ所（左のパッドの上） */
   private aimBtnPos() {
@@ -1105,8 +1120,11 @@ export class HudScene extends Phaser.Scene {
       }
     }
     // 精密狙いでなぞっている間：離すと撃つ設定なら「離して発射」
-    const fineFire = this.fineCancelable && settings.fineReleaseFire !== false && !!this.fireStart?.fine && this.fireStart.dragged;
-    this.fireLabel?.setText(!mine ? '発射' : fineFire ? '離して発射' : live ? '止める！' : bs.aimable ? (this.fineOn ? '精密' : '発射') : '発動').setAlpha(mine ? 1 : 0.5);
+    // 精密狙いで離すと撃つ設定なら「離したら発射」（DECISIONS 512）
+    const fineFire = this.fineCancelable && settings.fineReleaseFire !== false;
+    this.fireLabel?.setText(!mine ? '発射' : fineFire ? '離したら\n発射' : live ? '止める！' : bs.aimable ? '発射' : '発動').setAlpha(mine ? 1 : 0.5);
+    const fs = `${fineFire && mine ? 17 : 22}px`;
+    if (this.fireLabel && this.fireLabel.style.fontSize !== fs) this.fireLabel.setFontSize(fs).setAlign('center');
   }
   /** セミリアルタイム：下の行動ゲージの一覧の行（左＝味方、右＝敵） */
   /** 群れ：右上の「残り N体」と「波 1/3」（DECISIONS 338） */
@@ -1287,9 +1305,10 @@ export class HudScene extends Phaser.Scene {
       g.fillTriangle(lx, y + h - 6, lx - 7, y + h + 6, lx + 7, y + h + 6);
     }
     if (this.powerText) {
-      const txt = !a || !bs.isPlayerTurn ? '' : on ? `角度 ${Math.round(a.angle)}°　POWER ${Math.round(a.power)}${last ? `（前回 ${Math.round(last.angle)}°・${Math.round(last.power)}）` : ''}` : 'このわざは狙わない';
+      const txt = !a || !bs.isPlayerTurn ? '' : on ? `角度 ${this.fineOn ? a.angle.toFixed(1) : Math.round(a.angle)}°　POWER ${Math.round(a.power)}${last ? `（前回 ${Math.round(last.angle)}°・${Math.round(last.power)}）` : ''}` : 'このわざは狙わない';
       this.powerText.setText(txt || 'POWER');
-      const hint = !bs.isPlayerTurn ? '' : !on ? '右下のボタンを押すと発動' : bs.powerCharge ? 'もう一度押して止める！' : '右下の発射ボタンをなぞって角度、押すとパワーが動き出し、もう一度押して止めると放つ';
+      const fineRel = this.fineOn && settings.fineReleaseFire !== false;
+      const hint = !bs.isPlayerTurn ? '' : !on ? '右下のボタンを押すと発動' : this.fineOn ? (fineRel ? '精密狙い：発射ボタンをなぞると細かく動く・離したら発射' : '精密狙い：発射ボタンをなぞると細かく動く') : bs.powerCharge ? 'もう一度押して止める！' : '右下の発射ボタンをなぞって角度、押すとパワーが動き出し、もう一度押して止めると放つ';
       this.powerHint?.setText(hint).setColor(bs.powerCharge ? '#ffd870' : '#f2e8f6');
     }
   }
