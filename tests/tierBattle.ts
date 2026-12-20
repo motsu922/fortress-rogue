@@ -3,7 +3,6 @@ import type { UnitSetup } from '../src/core/types';
 import { FIXED_DT } from '../src/data/balance';
 import { ENEMY_DAMAGE } from '../src/data/difficulty';
 import { storyStage } from '../src/data/story';
-import { DUOS } from '../src/data/duos';
 import { TEAM_EXAMPLES } from '../src/data/synergies';
 import { TANKS } from '../src/data/tanks';
 import type { TankId } from '../src/data/tanks';
@@ -110,8 +109,7 @@ function play(units: UnitSetup[], seed: number, stageId: string) {
   const personal = ledger.get(0)?.total ?? 0;
   const total = mates.reduce((sum, t) => sum + (ledger.get(t.id)?.total ?? 0), 0);
   const share = total > 0 ? personal / total : 0;
-  const duos = b.eventLog.flatMap(e => e.type === 'duo' && b.tanks[e.sourceId]?.team === 0 ? [e.title] : []);
-  return { win, mine, hp, team, taken, healed, debuffs, links, turns, skills, share, duos };
+  return { win, mine, hp, team, taken, healed, debuffs, links, turns, skills, share };
 }
 
 /** 比較の7戦はすべて共通編成の一組目。味方2人が同じ例は飛ばす。 */
@@ -123,17 +121,6 @@ export function tierMates(id: TankId): TankId[] {
     if (pair.length === 2 && pair[0] !== pair[1] && pair.some(p => !control.has(p))) return pair;
   }
   throw Error('比較できる編成例がありません ' + id);
-}
-
-// 固有連携の別測定。順位用の編成・試合数を変えず、AI対戦の各相手と1回ずつ戦う。
-// 自分が技を使う全組を優先。空きは自分が受ける組を定義順で採用（勝敗は参照しない）。
-export const DUO_GAMES = RIVALS.map((_, i) => STORY_IDS.length + i * PVP_GAMES);
-export function duoMates(id: TankId): TankId[] {
-  const outgoing = DUOS.filter(d => d.from === id).map(d => d.to);
-  const incoming = DUOS.filter(d => d.to === id).map(d => d.from);
-  const pair = [...outgoing, ...incoming].slice(0, 2);
-  if (outgoing.length > 2 || new Set(pair).size !== 2) throw Error('固有連携の測定編成を確認してください ' + id);
-  return pair;
 }
 
 // 0〜11は物語、12〜20はAI対戦。味方だけ替えてもシード・地形は同じ。

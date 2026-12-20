@@ -6,7 +6,6 @@
 import { linkFor, linkShort, LINK_TIER_NAME } from '../data/links';
 import type { LinkDef, LinkTier } from '../data/links';
 import { HERO_LIST, TANKS, weaponLabel } from '../data/tanks';
-import { duoFor } from '../data/duos';
 import type { TankDef, TankId } from '../data/tanks';
 import { NINJAS } from '../data/synergies';
 import { FIRE_USERS, FIRE_WEAPONS } from '../data/reactions';
@@ -64,47 +63,49 @@ export function teamSynergy(team: TankId[]): { stars: number; score: number; pai
   return { stars, score, pairs };
 }
 
-interface Hint {
+export interface PartyHint {
   title: string;
   text: string;
 }
 
-export interface PartyHint extends Hint {
-  unique: boolean;
-  openingText?: string;
-}
-
-/** 固有連携の発動条件・数値は戦闘と同じ定義を使う。元々ある技の組み合わせは別枠。 */
-export function pairHint(first: TankId, second: TankId): PartyHint | undefined {
-  if (first === second) return;
-  const d = duoFor(first, second);
-  if (d) {
-    const from = TANKS[d.from], to = TANKS[d.to];
-    const skill = weaponLabel(from, d.skill, WEAPONS[d.skill].name);
-    const effects = {
-      shield: 'に最大HPの' + d.value + '%の盾',
-      heal: 'のHPを最大HPの' + d.value + '%回復',
-      attack: 'の次の攻撃力が' + d.value + '%上昇',
-      haste: 'の次の手番が早まる',
-    };
-    const openingText = d.opener
-      ? '初回は「' + weaponLabel(from, d.opener, WEAPONS[d.opener].name) + '」でも発動' + (d.reinforce ? '・既存の盾に加算' : '')
-      : undefined;
-    return { unique: true, title: d.title, text: from.name + 'の「' + skill + '」で' + to.name + effects[d.effect], openingText };
-  }
-  const hint = comboHint(first, second);
-  if (hint) return { ...hint, unique: false };
-}
-
-/** 未所持を含む相手の一覧。編成候補では固有連携を先に見せる。 */
+/** 未所持も含め、今ある技を組み合わせられる相手を1人ずつ数える。 */
 export function partnersOf(id: TankId) {
   return HERO_LIST.flatMap(hero => {
     const hint = pairHint(id, hero.id);
     return hint ? [{ id: hero.id, ...hint }] : [];
-  }).sort((a, b) => Number(b.unique) - Number(a.unique));
+  });
 }
 
-function comboHint(first: TankId, second: TankId): Hint | undefined {
+/** 技や特性から使い方を案内するだけ。戦闘中の発動条件や効果は増やさない。 */
+function roleHint(support: TankDef, partner: TankDef): PartyHint | undefined {
+  const weapons = partner.weapons;
+  const gun = weapons.includes('bullet') || weapons.includes('bullet_pierce') || weapons.includes('rail');
+  if (gun) {
+    if (support.intercept) return { title: '護衛', text: support.name + 'に攻撃を肩代わりしてもらい、近くから銃で頭を狙う' };
+    if (support.weapons.includes('vine_wall')) return { title: '射線', text: '蔓の壁で敵弾を防ぎ、味方の銃弾は壁を通して撃つ' };
+    if (support.weapons.includes('root_arrow')) return { title: '狙撃', text: '影縫いの矢で移動を封じてから、銃で頭を狙う' };
+  }
+  if (support.weapons.includes('bulwark')) {
+    const arc = weapons.find(id => id === 'split' || id === 'airstrike' || id === 'starmine' || id === 'thunder_spear');
+    if (arc) return { title: '壁越し', text: '壁で敵の射線を切り、上から「' + weaponLabel(partner, arc, WEAPONS[arc].name) + '」を狙う' };
+  }
+  if (support.weapons.includes('repair') && partner.intercept) {
+    return { title: '回復', text: '肩代わりで傷ついた' + partner.name + 'を「' + weaponLabel(support, 'repair', WEAPONS.repair.name) + '」で回復' };
+  }
+  if (support.flagBearer && weapons.some(id => WEAPONS[id].warhead.turret)) {
+    return { title: '増援', text: support.name + 'の近くで追加の手番をもらい、使い魔を置き直す' };
+  }
+  if (support.weapons.includes('ally_throw')) {
+    if (partner.catLanding) return { title: '高台', text: '仲間投げで高い足場に乗せて、下の敵へ跳び掛かる' };
+    if (weapons.some(id => WEAPONS[id].leap?.damage)) {
+      return { title: '突撃', text: '仲間投げで間合いを詰め、着地した仲間の突撃を狙う' };
+    }
+  }
+}
+
+/** 2人の技の相性。並び順には依存しない。 */
+export function pairHint(first: TankId, second: TankId): PartyHint | undefined {
+  if (first === second) return;
   if (NINJAS.includes(first) && NINJAS.includes(second)) {
     return { title: '追撃', text: '居合い・一閃・跳び掛かりに、動ける忍者が各手番1回まで追撃' };
   }
@@ -155,10 +156,10 @@ function comboHint(first: TankId, second: TankId): Hint | undefined {
   if (has('dragonblood') && has('medic')) return { title: '逆鱗', text: '受けたダメージをためたまま回復して、逆鱗を解放' };
   if (has('guardian') && (has('storm') || has('vulcan'))) return { title: '守護', text: '後ろからアルトを通して撃つと、連鎖で威力が上がる' };
   if (has('elf_archer') && has('storm')) return { title: '追尾', text: 'ミントの矢をリーフェに通して、敵へ曲がる矢に' };
-  if (has('shadow_hunter') && has('phantom_mirage')) return { title: '狙撃', text: '影縫いの矢で敵を足止めして、頭を狙う' };
   if (has('sakura_miko') && (has('firework_maker') || has('star_princess'))) return { title: '散弾', text: 'サクヤを通して撃つと桜の加護で弾が分かれる' };
   if (has('porter') && (has('crimson_sword') || has('seraph_knight'))) return { title: '突撃', text: '仲間投げで敵の近くへ。着地後は近接攻撃を狙おう' };
   if (has('harmonia') && has('gambler')) return { title: '再挑戦', text: 'アンコールでもう一度サイコロを振る' };
+  return roleHint(TANKS[first], TANKS[second]) ?? roleHint(TANKS[second], TANKS[first]);
 }
 
 export function partyHints(team: readonly TankId[]) {

@@ -436,3 +436,37 @@ describe('マリオネッタ：開幕の騎士（DECISIONS 289）', () => {
     expect(b.turrets.filter((q) => q.kind === 'knight').length).toBe(1);
   });
 });
+
+describe('ネジの整備', () => {
+  it('使い魔がいない時は整備不可。盾は発動せず、AIも選ばない', () => {
+    const b = new Battle(setup(['clock_tinker', 'smoke_alchemist'], ['orc_warrior']));
+    b.activeId = 0;
+    expect(castValue(b, b.tanks[0], 'tune')).toBe(0);
+    expect(b.apply({ type: 'weapon', weaponId: 'tune_up' })).toBe(true);
+    expect(b.apply({ type: 'fire' })).toBe(false);
+    expect(b.tanks[1].shield).toBeUndefined();
+  });
+
+  it('整備は味方の使い魔を直し、残HPの割合が最低の仲間を守る。仲間がいなければ自分を守る', () => {
+    for (const solo of [false, true]) {
+      const b = new Battle(setup(['clock_tinker', 'marionetta', 'guardian'], ['orc_warrior']));
+      b.activeId = 0;
+      const [me, mage, knight] = b.tanks;
+      mage.alive = knight.alive = !solo;
+      mage.hp = 700;
+      knight.hp = 800;
+      const q = b.turrets[0];
+      q.ownerId = me.id;
+      q.hp = 1;
+      const turns = q.turnsLeft;
+      expect(castValue(b, me, 'tune')).toBeGreaterThan(0);
+      expect(b.apply({ type: 'weapon', weaponId: 'tune_up' })).toBe(true);
+      expect(b.apply({ type: 'fire' })).toBe(true);
+      const protectedUnit = solo ? me : knight;
+      expect(protectedUnit.shield).toBe(Math.round(protectedUnit.maxHp * 0.15));
+      expect(mage.shield).toBeUndefined();
+      expect(q.hp).toBe(q.maxHp);
+      expect(q.turnsLeft).toBe(turns + 1);
+    }
+  });
+});

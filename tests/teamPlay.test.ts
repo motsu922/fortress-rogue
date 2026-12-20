@@ -6,7 +6,7 @@ import { HERO_LIST } from '../src/data/tanks';
 import type { TankId } from '../src/data/tanks';
 import type { WeaponDef, WarheadDef } from '../src/data/weapons';
 import { TEAM_PLAY } from '../src/data/synergies';
-import { pairHint, partyHints } from '../src/meta/synergy';
+import { pairHint, partnersOf, partyHints } from '../src/meta/synergy';
 import { tierMates, tierSetup, TIER_GAMES } from './tierBattle';
 
 function match(...party: TankId[]) {
@@ -131,6 +131,32 @@ describe('仲間との連携', () => {
 });
 
 describe('編成と測定条件', () => {
+  it('既存の技の相性だけで全英雄に異なる相手が5人以上いる', () => {
+    for (const hero of HERO_LIST) {
+      const partners = partnersOf(hero.id);
+      const ids = new Set(partners.map(p => p.id));
+      expect(ids.has(hero.id)).toBe(false);
+      expect(ids.size).toBe(partners.length);
+      expect(ids.size, hero.name).toBeGreaterThanOrEqual(5);
+      for (const { id, title, text } of partners) {
+        expect(pairHint(id, hero.id)).toEqual({ title, text });
+      }
+    }
+    expect(pairHint('dragonblood', 'firework_maker')?.title).toBe('壁越し');
+    expect(pairHint('guardian', 'iron_gunner')?.title).toBe('護衛');
+    expect(pairHint('clock_tinker', 'smoke_alchemist')).toBeUndefined();
+  });
+
+  it('ぜんまい兵を撃っても組み合わせだけでは盾や攻撃強化が付かない', () => {
+    const { b, me, partner } = match('clock_tinker', 'iron_gunner', 'smoke_alchemist');
+    for (let i = 0; i < 600 && b.phase === 'charging'; i++) b.step();
+    expect(b.active).toBe(me);
+    expect(b.apply({ type: 'weapon', weaponId: 'tin_soldier' })).toBe(true);
+    expect(b.apply({ type: 'fire' })).toBe(true);
+    expect(partner.shield).toBeUndefined();
+    expect(b.tanks[2].buff).toBeUndefined();
+  });
+
   it('仲間2人の順序によらず候補を出す', () => {
     expect(pairHint('flower_fairy', 'smoke_alchemist')?.title).toBe('悪夢');
     expect(pairHint('frost_witch', 'flower_fairy')?.title).toBe('氷像');

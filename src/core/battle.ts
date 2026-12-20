@@ -41,8 +41,6 @@ import { PROPS } from '../data/props';
 import type { GustBand, PropRect } from '../physics/projectile';
 import { forecast, pickNext } from '../turn/delayQueue';
 import type { ForecastEntry } from '../turn/delayQueue';
-import { DUOS } from '../data/duos';
-import type { Duo } from '../data/duos';
 import { NINJAS, TEAM_PLAY } from '../data/synergies';
 import { FIRE_USERS, REACT, REACTIONS, isFireHit } from '../data/reactions';
 import { MAGNET } from '../data/combo';
@@ -1423,7 +1421,6 @@ export class Battle {
         this.settleTicks = MIN_SETTLE_TICKS;
         break;
     }
-    if (cmd.type === 'fire') this.triggerDuos(t);
     this.commandLog.push({ tick: this.tick, unitId: t.id, cmd });
     return true;
   }
@@ -1510,7 +1507,6 @@ export class Battle {
       case 'endTurn':
         return false;
     }
-    if (cmd.type === 'fire') this.triggerDuos(t);
     this.commandLog.push({ tick: this.tick, unitId: t.id, cmd });
     return true;
   }
@@ -4442,78 +4438,6 @@ export class Battle {
     }
   }
 
-  // 受理した発射だけで発動。多段・使い魔・追撃は対象外。二度撃ちでも同じ組は毎手番1回。
-  private readonly usedDuos = new Set<Duo>();
-
-  // 最初の成功を陣営ごとに記録。主技を先に使った場合も、初回用の技は以後発動しない。
-  private readonly openedDuos = new Map<number, Set<Duo>>();
-
-  /** 実行とAIで同じ条件を使う。照準を試すだけでは初回分を消費しない。 */
-  duoOptions(source: TankState, skill: WeaponId) {
-    const options: { duo: Duo; ally: TankState; first: boolean; amount: number }[] = [];
-    if (!source.alive || source.mob || source.dormant || this.phase === 'over') return options;
-    const opened = this.openedDuos.get(source.team);
-    for (const d of DUOS) {
-      if (d.from !== source.defId || this.usedDuos.has(d)) continue;
-      const first = !opened?.has(d);
-      if (d.skill !== skill && (!first || d.opener !== skill)) continue;
-      const ally = this.tanks.find(t => t.team === source.team && t.defId === d.to && t.alive && !t.mob && !t.dormant);
-      if (!ally) continue;
-      let amount: number;
-      switch (d.effect) {
-        case 'heal':
-          if (ally.healBlock) continue;
-          amount = Math.min(ally.maxHp - ally.hp, Math.round(ally.maxHp * d.value / 100));
-          break;
-        case 'shield':
-          // 飛び盾は初回だけ、先にアルトが張った盾にも加算できる。
-          amount = Math.round(ally.maxHp * d.value / 100) - (first && d.reinforce ? 0 : ally.shield ?? 0);
-          break;
-        case 'attack':
-          amount = 1 + d.value / 100 - (ally.buff?.attack ?? 1);
-          break;
-        case 'haste': {
-          const wait = this.realtime
-            ? Math.max(0, ...Object.values(ally.cooldowns ?? {})) * REALTIME.HASTE_DIVISOR
-            : ally.nextTime - source.nextTime;
-          amount = Math.min(wait, d.value);
-          break;
-        }
-      }
-      if (amount > 0) options.push({ duo: d, ally, first, amount });
-    }
-    return options;
-  }
-
-  private triggerDuos(source: TankState): void {
-    for (const { duo: d, ally, first, amount } of this.duoOptions(source, source.weaponId)) {
-      switch (d.effect) {
-        case 'heal': {
-          const before = ally.hp;
-          this.healUnit(ally, source, ally.maxHp * d.value / 100);
-          if (before >= ally.hp) continue;
-          break;
-        }
-        case 'shield':
-          this.giveShield(ally, source, (ally.shield ?? 0) + amount);
-          break;
-        case 'attack':
-          this.giveBuff(ally, source, 1 + d.value / 100, 1);
-          break;
-        case 'haste':
-          this.hasteAlly(ally, source, d.value);
-          break;
-      }
-      if (!this.realtime) this.usedDuos.add(d);
-      if (first) {
-        const opened = this.openedDuos.get(source.team) ?? new Set<Duo>();
-        opened.add(d);
-        this.openedDuos.set(source.team, opened);
-      }
-      this.emit({ type: 'duo', tick: this.tick, sourceId: source.id, unitId: ally.id, title: d.title });
-    }
-  }
-
   private giveShield(t: TankState, source: TankState, amount: number): void {
     if ((t.shield ?? 0) >= amount) return;
     t.shield = amount;
@@ -5086,7 +5010,6 @@ export class Battle {
     if (!next) return;
     this.activeId = next.id;
     this.turn++;
-    this.usedDuos.clear();
     this.reviveFallen(this.atb ? this.clock : next.nextTime);
     // 最初の手番は数えない（出撃しただけで拠点を取らないように）
     if (this.setup.conquest && !first) this.conquestTick();

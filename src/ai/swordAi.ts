@@ -9,7 +9,7 @@ import { iaiHits, iaiRoute } from '../combat/iai';
 import { inSlash, simulateLeap, slashBox } from '../combat/melee';
 import { WEAPONS } from '../data/weapons';
 import type { WeaponDef, WeaponId } from '../data/weapons';
-import { AI_PROFILES, castValue, duoValue, instantValue, positionSafety, simulateMove } from './ai';
+import { AI_PROFILES, castValue, instantValue, positionSafety, simulateMove } from './ai';
 import { JUMP_COST_PX } from '../data/balance';
 import { staminaToPx } from '../combat/stamina';
 import { hookTurnCost } from '../core/battle';
@@ -78,16 +78,14 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
     const w = WEAPONS[wid];
     if (!w.instant) continue;
     if (b.realtime ? b.cooldownLeft(me, wid) > 0 : b.turnCdLeft(me, wid) > 0) continue;
-    const base = instantValue(b, me, w.instant.kind);
-    if (base > 0 && base + duoValue(b, me, wid) >= 300) return { kind: 'guard', weaponId: wid };
+    if (instantValue(b, me, w.instant.kind) >= 300) return { kind: 'guard', weaponId: wid };
   }
   // 0b) 押すだけのわざ（深淵の号令など。DECISIONS 377）：見積もりが十分なら使う
   for (const wid of def.weapons) {
     const w = WEAPONS[wid];
     if (!w.cast) continue;
     if (b.realtime ? b.cooldownLeft(me, wid) > 0 : b.turnCdLeft(me, wid) > 0) continue;
-    const base = castValue(b, me, w.cast);
-    if (base > 0 && base + duoValue(b, me, wid) >= SWORD_CAST_MIN) return { kind: 'guard', weaponId: wid };
+    if (castValue(b, me, w.cast) >= SWORD_CAST_MIN) return { kind: 'guard', weaponId: wid };
   }
   // 1) 目の前の敵を刺す（刺突を持つとき）
   if (melee && stabOk) {
@@ -119,7 +117,7 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
         }
       }
     }
-    if (best && (hits > 1 || !ready('smoke_flash') || duoValue(b, me, dash.id) > 0)) return best;
+    if (best && (hits > 1 || !ready('smoke_flash'))) return best;
     if (ready('smoke_flash') || (!me.smokeBoost && ready('smoke_step'))) return { kind: 'shoot' };
     if (best) return best;
     if (pounced && !hideW) return { kind: 'end' };
