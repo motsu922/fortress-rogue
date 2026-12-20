@@ -4179,3 +4179,11 @@ docs/ART_PROMPTS_STORY4.md のプロンプトでユーザーが作った絵（9�
   - `firework_launch`／`firework_burst`：ヒバナの `fireworkWhistle`／`fireworkBoom`。破裂は一瞬が大きく平均が低いので音量 0.9。
   - `shino_flash`：シノの紅月一閃の一筋が走る瞬間に `audio.iaiDraw(hit)`（当たれば `slash_hit` を重ねる）。
 - 音源が読めないときは今までの合成音に戻る。
+
+## 579. 英雄の投げる物・着弾に合った効果音
+
+- 依頼：「大技以外も投擲物や武器に合った効果音を作ってあててほしい」。撃つ音は職業ごとの7種類だけ（魔法の弾の21人は同じ音）、着弾は大小の爆発音だけだった。
+- 英雄ごとの投げる物の演出（heroShots.ts・DECISIONS 480）に合わせて、撃つ音14種・着弾に重ねる音13種を ElevenLabs Sound Effects v3 で2本ずつ作り（約80クレジット）、209 の手順で整えた。プロンプトと割り当ては `docs/ART_PROMPTS_SFX.md` の H。
+  - 撃つ音：`launchSfx(defId, projectile, chassis)`。`HERO_LAUNCH_SFX` にある英雄はその音、無い英雄は今まで通り職業の音（石を投げる職業だけ `shot_rock`）。弓・銃・回復の英雄は職業の音が合っているので変えない。撃った瞬間の見た目（launchKind）は今まで通り職業の音で決める。
+  - 着弾：爆発音に、撃った英雄の演出の種類（fx）の音を少し小さく重ねる（`audio.impact`）。分かれた子弾と千輪には重ねない。
+- 花びら（hit_petal）と聖なる光（hit_holy）は生成音がかなり小さく、+20〜34 dB 持ち上げた。

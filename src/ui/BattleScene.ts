@@ -17,7 +17,7 @@ import { haptic } from '../platform/haptics';
 import Phaser from 'phaser';
 import { blend } from '../rendering/blend';
 import { audio } from '../audio/audio';
-import { shotSfx } from '../data/sfx';
+import { IMPACT_SFX, launchSfx, shotSfx } from '../data/sfx';
 import { simulateShot, spawnShot } from '../combat/shot';
 import { accelerationOf, isStraightShot, launchVelocity, straightRange } from '../physics/projectile';
 import { Battle, GATE, PLAYER_TEAM, barrelGeometry, hookRange, hookTurnCost } from '../core/battle';
@@ -2177,7 +2177,7 @@ export class BattleScene extends Phaser.Scene {
         // 連射の次の1発を放った：音と小さな火花
         v.held = false;
         const sd = this.battle.defOf(this.battle.tanks[p.ownerId]);
-        audio.shot(0, shotSfx(sd.projectile, sd.chassis));
+        audio.shot(0, launchSfx(sd.id, sd.projectile, sd.chassis));
         this.effects.muzzleFlash(p.x, p.y, Math.atan2(p.vy, p.vx), w.fx.color, 40);
       }
       v.core.setPosition(p.x, p.y);
@@ -3172,7 +3172,7 @@ export class BattleScene extends Phaser.Scene {
         this.shake((2 + e.power * 0.02) * force, 120);
         this.bgFlash(0.25);
         audio.moveHum(false);
-        audio.shot(w.id === 'terrain' ? 1 : 0, sound, style);
+        audio.shot(w.id === 'terrain' ? 1 : 0, launchSfx(sd.id, sd.projectile, sd.chassis), style);
         break;
       }
       case 'projectileLost':
@@ -3253,7 +3253,12 @@ export class BattleScene extends Phaser.Scene {
         this.shake(w.fx.shake * (e.generation ? 0.6 : 1) + e.removed * 0.004, 260);
         this.bgFlash(e.generation ? 0.35 : 0.9);
         // 千輪は開いた時に1回だけ鳴らす。落ちる7〜9発の音は重ねない。
-        if (w.id !== 'night_fireworks') audio.explosion(Math.min(1, r / 45));
+        if (w.id !== 'night_fireworks') {
+          audio.explosion(Math.min(1, r / 45));
+          // 英雄の投げた物に合った音を重ねる（分かれた子弾には重ねない）
+          const ihs = e.generation ? undefined : heroShot(this.battle.tanks[e.ownerId]?.defId ?? '');
+          if (ihs) audio.impact(IMPACT_SFX[ihs.fx], r / 45);
+        }
         if (e.generation === 0 && r > 30) this.stopFor(45);
         this.focus = { x: e.x, y: e.y - 20, until: this.time.now + 700 };
         break;

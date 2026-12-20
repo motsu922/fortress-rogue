@@ -108,3 +108,37 @@ Sound Effects v3・prompt_influence 0.7・2本ずつ。採用はどれも1本目
 | `sfx_firework_launch` | 1.2秒 | ヒバナの夜空の花火（打ち上げ） | `Firework shell launching upward, rising whistle with fizzing sparks trail` |
 | `sfx_firework_burst` | 2.2秒 | ヒバナの夜空の花火（破裂） | `Large firework exploding high in the night sky, deep booming blast followed by crackling glittering sparks fading out` |
 | `sfx_shino_flash` | 1.2秒 | シノの紅月一閃（抜刀） | `Katana lightning quick draw, sharp ringing metallic shing, then a deep heavy slicing whoosh impact, close-mic` |
+
+## H. 英雄の投げる物・着弾（DECISIONS 579）
+
+Sound Effects v3・prompt_influence 0.7・2本ずつ。採用した方は `picked_takes.json`。撃つ音は `HERO_LAUNCH_SFX`（src/data/sfx.ts）で英雄ごとに、着弾の音は `heroShots.ts` の演出の種類（fx）ごとに当てる。
+
+| ID | 長さ | 当てる英雄・演出 | プロンプト |
+|---|---|---|---|
+| `sfx_shot_spear` | 0.8秒 | storm_dragoon・flag_captain・drax_hunter | `Heavy spear hurled hard, deep powerful whoosh cutting through the air` |
+| `sfx_shot_fireball` | 1.0秒 | vulcan・life_mage | `Fireball launched, roaring flame whoosh with crackling fire` |
+| `sfx_shot_blade` | 0.8秒 | crimson_sword・abyss_knight・guardian・seraph_knight・dragonblood・baldo | `Sword energy wave released, sharp swishing blade swoosh with a metallic ring` |
+| `sfx_shot_bottle` | 0.8秒 | powder_alchemist・smoke_alchemist・vulcan_titan | `Glass potion bottle tossed, liquid sloshing inside with a light airy whoosh` |
+| `sfx_shot_icicle` | 0.8秒 | frost_witch | `Ice shard launched, crisp crystalline crackle with a cold whoosh` |
+| `sfx_shot_card` | 0.6秒 | gambler・sakura_miko | `Playing card flicked hard, quick paper snap and thin whizz` |
+| `sfx_shot_shuriken` | 0.8秒 | cat_blades・phantom・clock_tinker | `Metal throwing star spinning through the air, fast whirring whistle` |
+| `sfx_shot_star` | 1.0秒 | star_princess・firework_maker・flower_fairy | `Magical star shot, twinkling sparkle chime with a bright whoosh` |
+| `sfx_shot_note` | 1.0秒 | harmonia | `Magical musical note fired, bright quick harp pluck phrase with a soft whoosh` |
+| `sfx_shot_dark` | 0.9秒 | zakar・shino | `Dark magic orb launched, low ominous pulsing whoosh with a distorted hum` |
+| `sfx_shot_thunder` | 0.8秒 | olga | `Electric bolt launched, sharp crackling zap with buzzing electricity` |
+| `sfx_shot_gear` | 0.9秒 | anemone・marionetta・magnet_tinker | `Clockwork toy wind-up ratchet clicks followed by a taut string twang` |
+| `sfx_shot_rock` | 0.8秒 | porter・石を投げる職業 | `Heavy boulder thrown, deep low air whoosh with a gravel rattle` |
+| `sfx_shot_wind` | 0.8秒 | storm・elf_archer | `Arrow released from a bow, string thwack followed by a rushing gust of wind with rustling leaves` |
+| `sfx_hit_flame` | 1.0秒 | 炎の尾 | `Fire burst impact, whooshing flame ignition with crackling embers` |
+| `sfx_hit_ice` | 1.0秒 | 氷の欠片 | `Ice shattering on impact, crisp breaking crystal with tinkling shards` |
+| `sfx_hit_thunder` | 1.0秒 | 雷光 | `Lightning strike impact, sharp electric crack with buzzing discharge` |
+| `sfx_hit_petal` | 1.0秒 | 花びら | `Soft magical impact, gentle puff of wind with sparkling chimes and rustling flower petals` |
+| `sfx_hit_star` | 1.0秒 | 星くず | `Magical star impact, bright sparkling burst of twinkling chimes` |
+| `sfx_hit_shadow` | 1.0秒 | 影の残像 | `Dark magic impact, deep muffled thud with an eerie reversed swell` |
+| `sfx_hit_holy` | 1.0秒 | 聖なる光 | `Holy light impact, bright angelic chime burst with a shimmering ring` |
+| `sfx_hit_leaf` | 1.0秒 | 木の葉と風 | `Wind gust impact, swirling whoosh with rustling leaves` |
+| `sfx_hit_metal` | 0.8秒 | 硝煙と火花 | `Bullet hitting metal, sharp ricochet ping with a spark crackle` |
+| `sfx_hit_glass` | 1.0秒 | 毒の泡 | `Glass bottle smashing, shatter with a liquid splash and fizzing bubbles` |
+| `sfx_hit_note` | 1.0秒 | 音符 | `Musical magic impact, resonant harp chord strike with a shimmering tail` |
+| `sfx_hit_gear` | 1.0秒 | 歯車と糸 | `Clockwork impact, metallic clank with bouncing springs and scattering little gears` |
+| `sfx_hit_rock` | 1.0秒 | 岩の破片 | `Heavy rock impact, crunching stone thud with falling gravel` |

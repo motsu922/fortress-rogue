@@ -335,6 +335,11 @@ class AudioEngine {
     this.tone('sine', 90, 28, 0.5 + size * 0.3, 0.8);
     this.noise(0.15, 6000, 0.25, 0.7, 2000, 'highpass');
   }
+  /** 着弾の爆発音に重ねる、投げた物の種類の音 */
+  impact(id: SfxId, size: number) {
+    if (!this.ok) return;
+    this.sample(id, 0.55 + Math.min(1, size) * 0.3, this.jitter(0.04), 0.02);
+  }
   hit() {
     if (!this.ok) return;
     if (this.sample('hit', 1, this.jitter())) return;
