@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>アーチクロニクル ｜ 戦闘スプライト台帳</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101524;color:#ece8da;font:15px/1.65 system-ui,"Yu Gothic UI",sans-serif;--gold:#f3c882;--sea:#82ded3;--dim:#a8b4cc;--line:#34405a;--bg:#1b2338}
+main{max-width:1100px;padding:22px clamp(12px,3vw,36px) 50px;margin:auto}
+header,.bar,.row,.buttons,.foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{border-bottom:1px solid var(--line);padding-bottom:16px}
+h1,h2,p{margin:0}h1{letter-spacing:.04em;font:700 clamp(21px,3vw,30px)/1.5 serif}h2{font-size:23px;line-height:1.4;letter-spacing:.03em}
+.brand{color:var(--gold);font:700 11px/1.8 monospace;letter-spacing:.18em}.tag{border:1px solid #447479;color:var(--sea);font-size:12px;border-radius:20px;padding:4px 12px;white-space:nowrap}
+small,.dim{color:var(--dim);font-size:13px}b{color:var(--gold)}
+.bar{padding:14px 0;justify-content:start;flex-wrap:wrap}
+input,button,select,textarea{font:inherit;background:#1e2840;color:inherit;min-height:42px;border:1px solid #41506d;border-radius:9px;padding:6px 12px;max-width:100%;min-width:0}
+button,select,summary{cursor:pointer}button:hover,select:hover{border-color:var(--gold)}button:disabled{opacity:.5}
+input[type=search]{flex:1;width:190px}#pick{width:100%;flex:1;font-size:16px}
+main>section{display:grid;grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);gap:18px}
+article,aside,details{border:1px solid var(--line);background:var(--bg);border-radius:16px;min-width:0;overflow:hidden}
+article,aside{padding:16px}
+.row{margin:0 0 10px}.row button{width:44px;padding:0;font-size:22px}
+#stage{background-color:#263850;background-image:linear-gradient(45deg,#ffffff08 25%,transparent 25%,transparent 75%,#ffffff08 75%),linear-gradient(45deg,#ffffff08 25%,transparent 25%,transparent 75%,#ffffff08 75%);background-position:0 0,10px 10px;background-size:20px 20px;position:relative;isolation:isolate;display:grid;place-items:center;height:260px;border-radius:10px;overflow:hidden}
+#stage:after{content:"";bottom:14%;width:74%;position:absolute;z-index:-1;height:1px;background:linear-gradient(90deg,transparent,#b3d3d3aa,transparent)}
+canvas{image-rendering:pixelated;max-width:98%;max-height:97%;object-fit:contain}
+#stage span{position:absolute;top:10px;left:12px;color:#c0ccdd;font-size:12px}
+#stage code{position:absolute;right:12px;bottom:8px;color:#d8f0ea}
+#actions{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+#actions button{font-size:14px;flex:auto;padding:5px 8px}
+button[aria-pressed=true]{background:var(--gold);color:#261d17;font-weight:700}
+#step{flex:1;accent-color:var(--sea);padding:0}#play{min-width:72px;color:var(--sea)}
+#remark{color:#c5cedf;margin-top:10px;font-size:14px}#remark strong{color:#ffcb8a}
+#caption{color:var(--sea);font-size:12px;letter-spacing:.05em}
+#identity{display:flex;align-items:center;justify-content:space-between;gap:6px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:10px 0 12px;border-block:1px solid var(--line);padding:10px 0;font-size:14px}
+dt{color:var(--dim)}dd{margin:0;text-align:right;overflow-wrap:anywhere}
+label{display:block;color:var(--gold);margin:8px 0 4px;font-weight:650;font-size:14px}
+textarea{background:#111827;color:#d9e1ef;font-size:14px;line-height:1.5;width:100%;height:132px;padding:9px;resize:vertical}
+details{margin-top:14px;padding:12px 16px;color:#d1d9e8}summary{color:var(--gold);font-weight:600}
+details p{margin-top:8px}.scroll{overflow:auto}table{border-collapse:collapse;font-size:14px;white-space:nowrap;width:100%;margin-top:10px}
+th,td{text-align:right;border-bottom:1px solid var(--line);padding:5px 9px}th:first-child,td:first-child{text-align:left}
+li{margin:4px 0;overflow-wrap:anywhere}.foot{font-size:12px;color:var(--dim);margin-top:18px;flex-wrap:wrap}
+a{color:var(--sea)}[hidden]{display:none!important}
+@media(max-width:760px){main{padding-top:12px}main>section{display:block}article,aside{padding:12px}aside{margin-top:12px}#stage{height:205px}.brand{font-size:10px}.tag{font-size:11px;padding:4px 9px}
+.bar{gap:7px}.bar input{flex:1 1 100%}.bar select{flex:1;padding-inline:7px}input,select,textarea{font-size:16px}#actions button{font-size:13px;min-height:40px;flex:1 0 21%}}
+</style></head>
+<body><main>
+<header><div><div class="brand">ARCH CHRONICLE　/　PIXELLAB</div><h1>戦闘スプライト台帳</h1></div><span class="tag">準備のみ・未生成</span></header>
+<div class="bar"><input id="search" type="search" placeholder="名前・肩書・IDを検索" aria-label="検索"><select id="group" aria-label="分類"></select><select id="flag" aria-label="条件"><option value="">条件なし</option><option value="active">現行枠</option><option value="sample">試作候補</option><option value="aim">狙いを確認</option><option value="borrow">待機で代用</option><option value="shared">画像を共有</option><option value="big">大判</option></select></div>
+<p hidden id="empty">条件に合うキャラがいません。検索語か絞り込みを変更してください。</p>
+<section id="work"><article>
+<div class="row"><button id="prev" aria-label="前のキャラ">‹</button><select id="pick" aria-label="キャラ"></select><button id="next" aria-label="次のキャラ">›</button></div>
+<div id="stage"><span id="old">現行の絵</span><canvas id="sprite"></canvas><code id="counter"></code></div>
+<div id="actions"></div>
+<div class="buttons"><button id="play">再生</button><input type="range" min="0" max="1" value="0" step="1" id="step" aria-label="表示コマ"><small id="fps"></small></div>
+<p id="remark"></p>
+</article><aside>
+<div id="caption"></div><div id="identity"><h2 id="name"></h2><small id="count"></small></div>
+<dl id="facts"></dl>
+<label for="base">原画用の指示案</label><textarea id="base" readonly></textarea>
+<label for="motion" id="actionName"></label><textarea id="motion" readonly></textarea>
+</aside></section>
+<details open><summary>作業順と対象数</summary><div class="scroll"><table id="totals"></table></div>
+<p>表示しているのはすべてゲームの現行素材です。キャラごとに右向きの原画を1枚用意し、同じ原画から各動作を作る計画です。人型は約2.5頭身。大きな魔物は元の体形を優先します。</p>
+<p>「生成候補」はPixelLabの動画用に4コマ以上の偶数にした枚数です。「採用案」はその中から選んでゲームに入れる枚数です。生成候補には原画とやり直しを含みません。</p></details>
+<details><summary>差し替え前に見るところ</summary><ol><li>待機行の先頭の絵を見本にする。肌、髪、目、武器、衣装の色を確認。</li><li>足元と腰の位置をそろえ、構えたまま止めても武器や顔が切れないか確認。</li><li>発射、着弾、変身、大技のタイミングを現行版と比較。左向きも反転して確認。</li><li>共有PNGの4組はIDごとに別名で出力。大判は作業枠に収める方法を個別に検討。</li><li>サイズ補正・頭の位置・待機と移動のつなぎを確認してからゲームへ入れる。</li></ol></details>
+<details><summary id="other"></summary><p>キャラとは構成が違うシートや保管用の絵です。上の枚数と費用には含めていません。</p><div id="extra"></div></details>
+<footer class="foot"><span>ローカル閲覧用　外部送信なし</span><a href="https://www.pixellab.ai/pixellab-api" target="_blank" rel="noopener noreferrer">PixelLab公式の料金表 ↗</a></footer>
+</main>
+<script>
+const spec=/*PLAN*/null;
+const pictures=/*PICTURES*/null;
+const $=id=>document.getElementById(id), entries=spec.planned, canvas=$('sprite'), ctx=canvas.getContext('2d');
+const categories=[...new Set(entries.map(p=>p.kind))];
+$('group').add(new Option('全分類（'+entries.length+'）',''));
+for(const k of categories) $('group').add(new Option(k+'（'+entries.filter(p=>p.kind===k).length+'）',k));
+const add=(parent,tag,s)=>{const el=document.createElement(tag);el.textContent=s;parent.append(el);return el};
+function row(values,tag='td'){const tr=add($('totals'),'tr','');for(const v of values)add(tr,tag,v)}
+row(['作業順の案','種類','動き','採用案','生成候補'],'th');
+for(const i of [...spec.counts.keys()].slice(1).concat(0)){
+  const v=spec.counts[i];row([(i?i+'　':'') + spec.stages[i],v.sheets,v.clips,v.frames,v.generate]);
+}
+$('other').textContent='別工程・保管分の一覧（'+spec.extra.length+'ファイル）';
+for(const kind of new Set(spec.extra.map(p=>p.kind))){
+  const files=spec.extra.filter(p=>p.kind===kind);
+  add($('extra'),'p',kind+'　'+files.length+'件');const ul=add($('extra'),'ul','');
+  for(const p of files)add(ul,'li',p.file);
+}
+let list=[], current, action, frame=0, timer, image, playing=false;
+function draw(){
+  const p=current, a=action.current;
+  if(!image?.naturalWidth)return;
+  ctx.clearRect(0,0,p.w,p.h);
+  ctx.drawImage(image,frame*p.w,a.row*p.h,p.w,p.h,0,0,p.w,p.h);
+  $('counter').textContent=(frame+1)+' / '+a.frames;
+  $('step').value=String(frame);
+}
+function playback(on){
+  clearInterval(timer);playing=on && action.current.frames>1 && !document.hidden;
+  $('play').disabled=action.current.frames<2;
+  $('play').textContent=playing?'停止':'再生';
+  if(playing)timer=setInterval(()=>{frame=(frame+1)%action.current.frames;draw()},1000/action.current.fps);
+}
+$('step').oninput=()=>{playback(false);frame=Number($('step').value);draw()};
+$('play').onclick=()=>playback(!playing);
+document.onvisibilitychange=()=>{if(document.hidden&&current)playback(false)};
+function selectAction(a){
+  action=a;frame=0;
+  const p=current, c=a.current;
+  for(const button of $('actions').children)button.setAttribute('aria-pressed',button.value===a.key);
+  $('step').max=String(c.frames-1);$('step').disabled=c.frames<2;
+  $('fps').textContent=c.fps+' fps';
+  $('old').textContent='現行の絵　/　'+a.label;
+  $('actionName').textContent=a.label+'の指示案';
+  $('motion').value=a.action;
+  const facts=$('facts');facts.replaceChildren();
+  function line(key,value){add(facts,'dt',key);add(facts,'dd',value)}
+  line('元の画像',p.file);
+  line('原画の作業枠',p.generationSize.width+' × '+p.generationSize.height+' px');
+  line('ゲームの1コマ',p.w+' × '+p.h+' px');
+  line(a.label+'の採用案',(a.generate===a.frames ? a.frames+'コマ' : a.generate+'コマから'+a.frames+'コマ')+'・'+a.fps+' fps');
+  const remark=$('remark');remark.replaceChildren();
+  const aim=p.actions.find(x=>x.key==='aim');
+  if(aim?.current.missing)add(remark,'strong',aim.current.borrowed?'狙いは待機の1コマで代用中。':'狙いは未収録の印あり。専用の構えを確認。');
+  if(p.shared.length)add(remark,'div','同じPNGを使用　'+p.shared.join('・'));
+  add(remark,'div','ID　'+p.id);
+  if(p.oversized)add(remark,'div','大判のため個別にサイズの調整が必要です。');
+  add(remark,'div','見本は待機の先頭（上から'+(p.refRow+1)+'行目）。');
+  playback(false);draw();
+}
+function choose(){
+  current=list[$('pick').selectedIndex];
+  const p=current;
+  $('name').textContent=p.name;
+  $('caption').textContent='第'+p.phase+'段階　'+[p.kind,p.rarity,p.role].filter(Boolean).join('　');
+  $('count').textContent=($('pick').selectedIndex+1)+' / '+list.length;
+  $('base').value=p.base;
+  const last=action?.key;
+  $('actions').replaceChildren();
+  for(const a of p.actions){const b=add($('actions'),'button',a.label);b.value=a.key;b.onclick=()=>selectAction(a)}
+  canvas.width=p.w;canvas.height=p.h;ctx.imageSmoothingEnabled=false;
+  canvas.style.width=p.w*Math.max(1,Math.floor(($('stage').clientHeight-10)/p.h))+'px';
+  image=new Image();image.onload=draw;image.src='data:image/png;base64,'+pictures[p.file];
+  const aimFilter=['aim','borrow'].includes($('flag').value);
+  selectAction(p.actions.find(a=>a.key===(aimFilter?'aim':last))??p.actions.find(a=>a.key==='idle'));
+}
+function filter(){
+  const q=$('search').value.trim().toLowerCase(), kind=$('group').value;
+  list=entries.filter(p=>{
+    if(kind&&kind!==p.kind||![p.name,p.id,p.role,p.file].join(' ').toLowerCase().includes(q))return false;
+    const aim=p.actions.find(x=>x.key==='aim').current;
+    return ({active:p.phase<5,sample:p.phase===1,aim:aim.missing,borrow:aim.borrowed,big:p.oversized,shared:p.shared.length})[$('flag').value]??true;
+  });
+  $('work').hidden=!list.length;$('empty').hidden=!!list.length;
+  $('pick').replaceChildren(...list.map(p=>new Option(p.name+'　/　'+p.kind,p.id)));
+  if(list.length)choose();else if(current)playback(false);
+}
+$('pick').onchange=choose;
+$('search').oninput=$('flag').onchange=$('group').onchange=filter;
+function step(dir){$('pick').selectedIndex=($('pick').selectedIndex+dir+list.length)%list.length;choose()}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+filter();
+</script></body></html>
