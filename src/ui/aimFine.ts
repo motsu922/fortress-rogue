@@ -1,4 +1,4 @@
-/** 引く向きと反対に狙う。精密狙いでは同じ向きに細かく回す（DECISIONS 595）。 */
+/** 引く向きと反対に狙う。精密狙いでは同じ向きに細かく回す（DECISIONS 596）。 */
 import { ANGLE_MAX, ANGLE_MIN } from '../data/balance';
 
 export type AimSensitivity = 'slow' | 'normal' | 'fast';

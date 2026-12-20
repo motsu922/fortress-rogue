@@ -73,7 +73,7 @@ const SKILL_COL_X = 1192;
 const SKILL_COL = { x: SKILL_COL_X, w: 168, y0: 172, y1: 708, gap: 8 };
 /** わざの列の下端（セミリアルタイムは発射ボタンの上） */
 let skillColBottom = SKILL_COL.y1;
-/** 長押しで狙いに入り、離して発射（DECISIONS 595） */
+/** 長押しで狙いに入り、離して発射（DECISIONS 596） */
 const FIRE_BTN_X = 1192;
 const FIRE_BTN = { x: FIRE_BTN_X, y: 630, r: 78 };
 /** わざのボタン i 番目（n 個中）の中心と高さ */

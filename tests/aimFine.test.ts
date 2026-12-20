@@ -193,7 +193,7 @@ describe('狙いの調整（DECISIONS 522）', () => {
   });
 });
 
-describe('発射ボタンの長押し（DECISIONS 595）', () => {
+describe('発射ボタンの長押し（DECISIONS 596）', () => {
   it.each([[-1, 0], [0, 0], [250, .5], [499, .998], [500, 1], [1300, 1]])(
     '%d ms での進み具合は %d', (ms, fraction) => expect(fireHoldProgress(ms)).toBe(fraction));
   it('押していた指を精密に切り替えても、なぞっていたなら「なぞった」のまま', () => {

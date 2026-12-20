@@ -38,7 +38,7 @@ def stabilize(write: bool = True) -> dict:
     report: dict = {}
     for uid, u in manifest.get('units', {}).items():
         path = OUT / u['file']
-        if not path.exists():
+        if 'animations' not in u or not path.exists():  # 変身の一枚絵（form:…）などは対象外
             continue
         sheet = np.array(Image.open(path).convert('RGBA'))
         fw, fh = u['frameWidth'], u['frameHeight']

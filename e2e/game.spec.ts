@@ -695,7 +695,7 @@ test.describe('タッチでの射撃', () => {
     await expect.poll(read).toMatchObject({ aim: false, fine: false, shots: 1 });
   });
 
-  test('精密狙い：2本指で切り替え・取り消し・離して発射（DECISIONS 595）', async ({ page }) => {
+  test('精密狙い：2本指で切り替え・取り消し・離して発射（DECISIONS 596）', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ fineHold: 'off' })));
     // 障害物のすぐ手前では着弾までしか表示できない。距離の倍率は射線の開けた草原で測る。
     await startBattle(page, 'practice', '', 'meadow');
