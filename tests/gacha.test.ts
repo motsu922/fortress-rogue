@@ -117,7 +117,7 @@ describe('gacha', () => {
     const s = sanitizeSave({ coins: -5, tanks: { storm: 1, nope: 3, vulcan: 'x' }, pilots: {}, selectedTank: 'phantom' });
     expect(s.coins).toBe(GACHA.startCoins);
     expect(s.gems).toBe(GACHA.startGems);
-    expect(Object.keys(s.tanks)).toEqual(['storm']);
+    expect(s.tanks).toEqual({ storm: 1, guardian: 1, medic: 1 });
     expect(s.pilots.hal).toBe(1);
     expect(s.selectedTank).toBe('storm');
     expect(sanitizeSave('garbage').tanks).toEqual({ storm: 1, guardian: 1, medic: 1 });

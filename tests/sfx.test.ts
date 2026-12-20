@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { SFX_IDS, sfxUrl, shotSfx } from '../src/data/sfx';
+import { COMMON_SFX_IDS, SFX_IDS, sfxUrl, shotSfx } from '../src/data/sfx';
 import { TANKS } from '../src/data/tanks';
 
 describe('効果音の音源', () => {
@@ -12,10 +12,12 @@ describe('効果音の音源', () => {
       expect(existsSync(f), f).toBe(true);
       const size = statSync(f).size;
       expect(size).toBeGreaterThan(1000);
-      expect(size).toBeLessThan(60_000);
+      // 画面で読み込む先バレだけは提供された4秒のステレオMP3を再圧縮しない。
+      expect(size).toBeLessThan(id === 'summon_alert' ? 100_000 : 60_000);
       total += size;
     }
     expect(total).toBeLessThan(800_000);
+    expect(COMMON_SFX_IDS).not.toContain('summon_alert');
   });
 
   it('撃つ音は弾の見た目（職業）で分かれる', () => {

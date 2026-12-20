@@ -1,16 +1,19 @@
 import Phaser from 'phaser';
 import { requestSheets } from '../rendering/sheetLoader';
 import { audio } from '../audio/audio';
-import { SUMMON_FILMS, summonTier } from '../data/summon';
-import { SummonMovie } from './summonMovie';
+import { planRitual, RITUAL_MS, SUMMON_COLORS } from '../data/summon';
+import type { RitualPlan } from '../data/summon';
+import { SummonAltar } from '../rendering/summonAltar';
+import { haptic } from '../platform/haptics';
 import { pauseCoveredBackdrop } from './menuBg';
 import { PILOTS } from '../data/pilots';
 import type { PilotId } from '../data/pilots';
 import { TANKS } from '../data/tanks';
-import type { Rarity, TankId } from '../data/tanks';
+import type { TankId } from '../data/tanks';
 import { PORTRAIT_H, hasPortrait, portraitKey } from '../data/portraits';
 import { PORTRAIT_FOCUS } from '../data/portraitFocus';
 import { Effects } from '../effects/effects';
+import { soulIcon } from './soulIcon';
 import { initialStars } from '../meta/collection';
 import type { PullResult } from '../meta/gacha';
 import { blend } from '../rendering/blend';
@@ -20,11 +23,8 @@ import type { AnimName, LoadedSheet } from '../rendering/spriteSheets';
 import { gearIcon } from './gearIcon';
 import { loadPortrait } from './portrait';
 import { RARITY_COLOR } from './SelectScene';
-import { coverScreen } from './services';
 import { COLORS, NeonButton, starRow, textJP, textPX } from './widgets';
 
-/** 召喚動画 → 単発はそのまま登場、複数は札をめくる。抽選はガチャ画面で完了済み。 */
-const RKEY: Record<Rarity, string> = { R: 'r', SR: 'sr', SSR: 'ssr' };
 /** 10連の札の大きさ */
 const GRID_W = 196;
 const GRID_H = 262;
@@ -67,7 +67,9 @@ export class SummonScene extends Phaser.Scene {
   private back: { scene: string; data?: object } = { scene: 'Gacha' };
   private fx!: Effects;
   private puppets: Puppet[] = [];
-  private best: Rarity = 'R';
+  private altar?: SummonAltar;
+  private ritual!: RitualPlan;
+  private elapsed = 0;
   phase: 'stage' | 'grid' | 'card' | 'done' = 'stage';
   /** 10連の札（DECISIONS 423） */
   private grid: { c: Phaser.GameObjects.Container; x: number; y: number; open: boolean }[] = [];
@@ -96,24 +98,15 @@ export class SummonScene extends Phaser.Scene {
     this.gridAllOpen = false;
     this.gridFast = false;
     this.gridNext = 0;
-    this.best = summonTier(this.results);
+    this.elapsed = 0;
+    this.ritual = planRitual(this.results, Math.random);
   }
 
-  private movie?: SummonMovie;
-  private temple!: Phaser.GameObjects.Container;
-  private seal!: Phaser.GameObjects.Container;
-
   preload() {
+    audio.preloadSfx('summon_alert');
     requestSheets(this, this.results.filter(r => r.banner === 'tank').map(r => r.id), undefined, true);
-    // カードで実際に使う色だけ。動画はローダーに載せず、画面に入ってから開く。
-    for (const tier of new Set(this.results.map(r => r.rarity))) {
-      const suffix = RKEY[tier];
-      for (const name of ['bg', 'crystal']) {
-        const id = name + '_' + suffix;
-        if (!this.textures.exists('summon_' + id)) this.load.image('summon_' + id, 'summon/' + id + (name === 'bg' ? '.webp' : '.png'));
-      }
-    }
-    if (this.best === 'SSR' && !this.textures.exists('summon_logo_ssr')) this.load.image('summon_logo_ssr', 'summon/logo_ssr.png');
+    if (this.results.length > 1 && !this.textures.exists('summon_crystal_r')) this.load.image('summon_crystal_r', 'summon/crystal_r.png');
+    if (this.results.some(r => r.rarity === 'SSR') && !this.textures.exists('summon_logo_ssr')) this.load.image('summon_logo_ssr', 'summon/logo_ssr.png');
     if (this.results.some(r => r.isNew) && !this.textures.exists('summon_badge_new')) this.load.image('summon_badge_new', 'summon/badge_new.png');
   }
 
@@ -123,23 +116,14 @@ export class SummonScene extends Phaser.Scene {
     if (!this.results.length) return this.finish();
     audio.playBgm('summon', 'summon');
     pauseCoveredBackdrop(this);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.stopMovie());
-    const film = SUMMON_FILMS[this.best];
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.stopRitual());
     for (const k of this.textures.getTextureKeys()) {
       if (k.startsWith('summon_')) this.textures.get(k).setFilter(Phaser.Textures.FilterMode.LINEAR);
     }
-    // 動画の最後の神殿をゲーム側にも敷く。読み込み中・動画の代わりにも使う。
-    this.temple = this.add.container(640, 360).setDepth(0);
-    this.temple.add(this.add.rectangle(0, 0, 2560, 1440, 0x0a0a20));
-    const key = 'summon_bg_' + RKEY[this.best];
-    if (this.textures.exists(key)) {
-      const bg = this.add.image(0, 0, key).setAlpha(0.74);
-      coverScreen(this, bg);
-      this.temple.add(bg);
-    }
-    this.seal = this.makeCrystal(this.best).setPosition(0, -26).setScale(2);
-    this.temple.add(this.seal);
-    this.movie = new SummonMovie(this.best);
+    this.add.rectangle(640, 360, 2560, 1440, 0x09081c).setDepth(-1);
+    this.altar = new SummonAltar(this);
+    this.altar.draw(0, this.ritual);
+    audio.crystalChord(false);
     this.cameras.main.fadeIn(180, 0, 0, 0);
     for (const id of new Set(this.results.filter(r => r.banner === 'tank').map(r => r.id))) {
       loadPortrait(this, id as TankId, () => undefined);
@@ -148,8 +132,7 @@ export class SummonScene extends Phaser.Scene {
     const label = this.results[0].banner === 'tank' ? '英雄召喚' : '装備召喚';
     textJP(this, 640, 22, count > 1 ? label + ' ×' + count : label, 23, COLORS.text).setOrigin(0.5, 0).setStroke('#0c0923', 5).setDepth(50);
     this.hint = textJP(this, 640, 696, 'タップで早送り', 18, COLORS.text).setOrigin(0.5, 1).setStroke('#0c0923', 5).setDepth(50);
-    this.seal.add(textJP(this, 0, 90, film.name, 15, film.color).setOrigin(0.5).setStroke('#0c0923', 3));
-    new NeonButton(this, 1186, 40, { w: 168, h: 52, label: 'スキップ', size: 18, accent: COLORS.dim, onPress: () => this.finish() }).setName('summon-skip').setDepth(2000);
+    new NeonButton(this, 1186, 40, { w: 168, h: 52, label: 'スキップ', tapHaptic: false, size: 18, accent: COLORS.dim, onPress: () => this.finish() }).setName('summon-skip').setDepth(2000);
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (!over.some(o => o.name === 'summon-skip')) this.tap(p);
     });
@@ -161,65 +144,38 @@ export class SummonScene extends Phaser.Scene {
     const dt = Math.min(50, dms) / 1000;
     this.fx.update(dt);
     for (const p of this.puppets) p.update(dt);
-    if (!this.movie) return;
-    const status = this.movie.update(dms);
-    if (status === 'playing') this.temple.setVisible(false);
-    if (status === 'ended') this.unseal();
-    if (status === 'fallback') {
-      this.stopMovie();
-      this.temple.setVisible(true);
-      this.tweens.add({ targets: this.seal, scale: 2.7, duration: 480, ease: 'Quad.in' });
-      this.time.delayedCall(500, () => this.unseal());
-    }
+    if (this.phase !== 'stage' || !this.altar) return;
+    const previous = this.elapsed;
+    this.elapsed += Math.min(dms, 150);
+    const crossed = (at: number | null) => at !== null && previous < at && this.elapsed >= at;
+    const { alertAt, vibrateAt } = this.ritual;
+    this.altar.draw(this.elapsed, this.ritual);
+    if (crossed(1710) && (alertAt === null || alertAt > 1710 || 1710 - alertAt > 500)) audio.crystalChord(true);
+    if (crossed(alertAt)) audio.summonAlert();
+    if (crossed(vibrateAt)) haptic('heavy');
+    if (this.elapsed >= RITUAL_MS) this.unseal();
   }
 
-  private stopMovie() {
-    this.movie?.destroy();
-    this.movie = undefined;
+  private stopRitual() {
+    this.altar?.root.destroy(true);
+    this.altar = undefined;
     audio.charge(null);
   }
 
-  /** 再生終了・早送り・読込失敗の全てがここを1回だけ通る。抽選の順番を保つ。 */
+  /** 自動終了・早送りともに同じ結果へ。札をめくるまで色と効果音は共通。 */
   private unseal() {
     if (this.phase !== 'stage') return;
-    this.stopMovie();
-    this.temple.setVisible(true);
-    this.seal.setVisible(false);
+    this.stopRitual();
     this.hint.setVisible(false);
     if (this.results.length === 1) this.children.getByName('summon-skip')?.destroy();
-    const film = SUMMON_FILMS[this.best];
-    this.fx.emit({ tex: 'fx_ring', x: 640, y: 334, life: 0.46, scale: [0.5, 6], alpha: [0.96, 0], color: film.color, additive: true, depth: 1050 });
+    this.fx.emit({ tex: 'fx_ring', x: 640, y: 334, life: 0.46, scale: [0.5, 6], alpha: [0.96, 0], color: 0xffefc0, additive: true, depth: 1050 });
     if (this.results.length > 1) {
-      audio.drop(film.tone);
+      audio.drop(0);
       this.openGrid();
     } else {
       this.phase = 'card';
       this.showCard(this.results[0]);
     }
-  }
-
-  private makeCrystal(rarity: Rarity) {
-    const col = SUMMON_FILMS[rarity].color;
-    const c = this.add.container(0, 0);
-    const key = `summon_crystal_${RKEY[rarity]}`;
-    if (this.textures.exists(key)) {
-      const glow = this.add.image(0, 0, FX_ATLAS, 'fx_glow').setTint(col).setBlendMode(blend.glow).setScale(rarity === 'SSR' ? 1.5 : 1);
-      const img = this.add.image(0, 0, key);
-      img.setScale((rarity === 'SSR' ? 92 : rarity === 'SR' ? 70 : 58) / img.height);
-      c.add([glow, img]);
-      return c;
-    }
-    const glow = this.add.image(0, 0, FX_ATLAS, 'fx_glow').setTint(col).setBlendMode(blend.glow).setScale(rarity === 'SSR' ? 1.3 : 0.9);
-    const g = this.add.graphics();
-    const s = rarity === 'SSR' ? 1.4 : rarity === 'SR' ? 1.15 : 1;
-    g.fillStyle(col, 1);
-    g.fillPoints([new Phaser.Math.Vector2(0, -26 * s), new Phaser.Math.Vector2(13 * s, -4 * s), new Phaser.Math.Vector2(0, 20 * s), new Phaser.Math.Vector2(-13 * s, -4 * s)], true);
-    g.fillStyle(0xffffff, 0.55);
-    g.fillPoints([new Phaser.Math.Vector2(0, -26 * s), new Phaser.Math.Vector2(-13 * s, -4 * s), new Phaser.Math.Vector2(-2 * s, -4 * s)], true);
-    g.lineStyle(2, 0xffffff, 0.9);
-    g.strokePoints([new Phaser.Math.Vector2(0, -26 * s), new Phaser.Math.Vector2(13 * s, -4 * s), new Phaser.Math.Vector2(0, 20 * s), new Phaser.Math.Vector2(-13 * s, -4 * s)], true);
-    c.add([glow, g]);
-    return c;
   }
 
   private tap(p?: Phaser.Input.Pointer) {
@@ -257,7 +213,7 @@ export class SummonScene extends Phaser.Scene {
       const y = rows === 1 ? 360 : row === 0 ? 212 : 500;
       const c = this.add.container(640, 334).setScale(0.15).setAngle((i - (n - 1) / 2) * 7).setAlpha(0)
         .setName('summon-slot-' + i).setData('resultId', result.id);
-      c.add(this.cardBack(result.rarity));
+      c.add(this.cardBack());
       o.add(c);
       this.grid.push({ c, x, y, open: false });
       // 結晶が飛び上がって札になる
@@ -267,17 +223,24 @@ export class SummonScene extends Phaser.Scene {
     this.time.delayedCall(490 + n * 38, () => this.gridStep());
   }
 
-  /** 札の裏（レアリティの色の縁と結晶） */
-  private cardBack(rarity: Rarity) {
-    const col = SUMMON_FILMS[rarity].color;
+  /** 未開封の札は全て同じ裏面。絵が読めない時も同じ印を出す。 */
+  private cardBack() {
     const g = this.add.graphics();
-    g.fillStyle(0x1c1230, 1).fillRoundedRect(-GRID_W / 2, -GRID_H / 2, GRID_W, GRID_H, 14);
-    g.lineStyle(rarity === 'SSR' ? 6 : 4, col, 1).strokeRoundedRect(-GRID_W / 2, -GRID_H / 2, GRID_W, GRID_H, 14);
-    g.lineStyle(2, col, 0.45).strokeRoundedRect(-GRID_W / 2 + 10, -GRID_H / 2 + 10, GRID_W - 20, GRID_H - 20, 10);
-    const glow = this.add.image(0, 0, FX_ATLAS, 'fx_glow').setTint(col).setBlendMode(blend.glow).setScale(rarity === 'SSR' ? 2.4 : 1.7).setAlpha(0.6);
-    const cr = this.makeCrystal(rarity).setScale(1.1);
-    this.tweens.add({ targets: cr, y: -6, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    return [glow, g, cr];
+    g.fillStyle(0x15152f, 1).fillRoundedRect(-GRID_W / 2, -GRID_H / 2, GRID_W, GRID_H, 14);
+    g.lineStyle(4, 0xe1b876).strokeRoundedRect(-GRID_W / 2, -GRID_H / 2, GRID_W, GRID_H, 14);
+    g.lineStyle(2, 0xe1b876, 0.55).strokeRoundedRect(-GRID_W / 2 + 9, -GRID_H / 2 + 9, GRID_W - 18, GRID_H - 18, 10);
+    g.strokeCircle(0, 0, 65).strokeCircle(0, 0, 70);
+    for (let i = 0; i < 8; i++) {
+      const a = Math.PI * i / 4;
+      g.fillStyle(0xffdd93).fillCircle(68 * Math.cos(a), 68 * Math.sin(a), 4);
+    }
+    const glow = this.add.image(0, 0, FX_ATLAS, 'fx_glow').setTint(0x629cff).setBlendMode(blend.glow).setDisplaySize(185, 215);
+    if (this.textures.exists('summon_crystal_r')) {
+      const cr = this.add.image(0, 0, 'summon_crystal_r');
+      return [g, glow, cr.setScale(95 / cr.height)];
+    }
+    g.fillStyle(0x8bedff).fillTriangle(0, -42, 22, 0, -22, 0).fillTriangle(0, 42, 22, 0, -22, 0);
+    return [g, glow];
   }
 
   /** 次の札をめくる。SSR は一度ためてから、大きなカードで見せる */
@@ -328,7 +291,7 @@ export class SummonScene extends Phaser.Scene {
         slot.c.removeAll(true);
         slot.c.add(this.cardFace(d));
         slot.open = true;
-        const col = SUMMON_FILMS[r].color;
+        const col = SUMMON_COLORS[r];
         if (r !== 'R') {
           this.fx.emit({ tex: 'fx_ring', x: slot.x, y: slot.y, life: 0.5, scale: [0.3, r === 'SSR' ? 3 : 2], alpha: [1, 0], color: col, additive: true, depth: 1150 });
           for (let k = 0; k < (r === 'SSR' ? 30 : 14); k++) {
@@ -345,7 +308,7 @@ export class SummonScene extends Phaser.Scene {
 
   /** 札の表：一枚絵の上半身・レアリティ・名前・NEW */
   private cardFace(r: PullResult): Phaser.GameObjects.GameObject[] {
-    const col = SUMMON_FILMS[r.rarity].color;
+    const col = SUMMON_COLORS[r.rarity];
     const out: Phaser.GameObjects.GameObject[] = [];
     const g = this.add.graphics();
     g.fillStyle(r.rarity === 'SSR' ? 0x2a1c08 : r.rarity === 'SR' ? 0x22103a : 0x0e1a30, 1).fillRoundedRect(-GRID_W / 2, -GRID_H / 2, GRID_W, GRID_H, 14);
@@ -390,6 +353,10 @@ export class SummonScene extends Phaser.Scene {
     out.push(band);
     out.push(textJP(this, 0, GRID_H / 2 - 30, name, name.length > 6 ? 18 : 22, RARITY_COLOR[r.rarity]).setOrigin(0.5).setStroke('#1a0e06', 5));
     out.push(textPX(this, -GRID_W / 2 + 12, -GRID_H / 2 + 8, r.rarity, r.rarity === 'SSR' ? 30 : 26, RARITY_COLOR[r.rarity]).setStroke('#1a0e06', 6));
+    if (r.soulTotal !== undefined) {
+      out.push(soulIcon(this, GRID_W / 2 - 31, -GRID_H / 2 + 35, 44));
+      out.push(textJP(this, GRID_W / 2 - 9, -GRID_H / 2 + 61, '魂 +1', 18, COLORS.cyan).setOrigin(1, 0).setStroke('#100d24', 5));
+    }
     if (r.isNew) out.push(textPX(this, GRID_W / 2 - 10, -GRID_H / 2 + 12, 'NEW', 18, COLORS.yellow).setOrigin(1, 0).setStroke('#7a1a00', 5));
     return out;
   }
@@ -440,20 +407,13 @@ export class SummonScene extends Phaser.Scene {
     o.setName('summon-card').setData('resultId', r.id).setData('rarity', r.rarity);
     this.card = o;
     o.add(this.add.rectangle(640, 360, 2560, 1440, 0x08081e));
-    // 動画と同じ神殿。10連では、開いた札の色に合わせ直す。
-    const bgKey = 'summon_bg_' + RKEY[r.rarity];
-    if (this.textures.exists(bgKey)) {
-      const bg = this.add.image(640, 360, bgKey).setAlpha(0.72);
-      coverScreen(this, bg);
-      o.add(bg);
-    }
-    o.add(this.rays(SUMMON_FILMS[r.rarity].color, ssr ? 0.2 : 0.11));
+    o.add(this.rays(SUMMON_COLORS[r.rarity], ssr ? 0.2 : 0.11));
     const isTank = r.banner === 'tank';
     const t = isTank ? TANKS[r.id as TankId] : null;
     const name = t ? t.name : PILOTS[r.id as PilotId].name;
     // 左：一枚絵（全身）
     if (t && hasPortrait(t.id)) {
-      const halo = this.add.image(400, 380, FX_ATLAS, 'fx_glow').setTint(SUMMON_FILMS[r.rarity].color).setBlendMode(blend.glow).setScale(ssr ? 6 : 4.5).setAlpha(ssr ? 0.55 : 0.3);
+      const halo = this.add.image(400, 380, FX_ATLAS, 'fx_glow').setTint(SUMMON_COLORS[r.rarity]).setBlendMode(blend.glow).setScale(ssr ? 6 : 4.5).setAlpha(ssr ? 0.55 : 0.3);
       o.add(halo);
       if (ssr) this.tweens.add({ targets: halo, alpha: 0.85, duration: 900, yoyo: true, repeat: -1 });
       loadPortrait(this, t.id, (key) => {
@@ -486,7 +446,7 @@ export class SummonScene extends Phaser.Scene {
       if (desc.height > 115) desc.setScale(115 / desc.height);
       o.add(desc);
     }
-    const tag = r.isNew ? 'NEW!' : r.orbShards ? `育成済みなのでオーブの欠片 +${r.orbShards}` : r.owned !== undefined ? `${r.owned}体目（覚醒の素材に）` : r.refund ? `+${r.refund} 金貨` : '';
+    const tag = r.isNew ? 'NEW!' : r.orbShards ? `魂 → オーブの欠片 +${r.orbShards}` : r.soulTotal !== undefined ? `魂 +1　所持 ${r.soulTotal}個` : r.refund ? `+${r.refund} 金貨` : '';
     if (r.isNew && this.textures.exists('summon_badge_new')) {
       const badge = this.add.image(rx + rar.displayWidth + 20, 120, 'summon_badge_new').setOrigin(0, 0.5).setScale(0.55).setName('summon-new');
       o.add(badge);
@@ -499,7 +459,7 @@ export class SummonScene extends Phaser.Scene {
     }
     // 右下：ドット絵（2.5頭身）が台の上で動く
     if (t) {
-      const ped = this.add.ellipse(1110, 640, 190, 36, SUMMON_FILMS[r.rarity].color, 0.3);
+      const ped = this.add.ellipse(1110, 640, 190, 36, SUMMON_COLORS[r.rarity], 0.3);
       o.add(ped);
       const pup = new Puppet(this, 1110, 642, t.id, 2);
       o.add(pup.img);
@@ -543,7 +503,7 @@ export class SummonScene extends Phaser.Scene {
   finish() {
     if (this.phase === 'done') return;
     this.phase = 'done';
-    this.stopMovie();
+    this.stopRitual();
     const back = this.back.scene === 'Gacha' ? { scene: 'Gacha', data: { ...(this.back.data ?? {}), summary: this.results } } : this.back;
     this.cameras.main.fadeOut(200, 0, 0, 0);
     // 召喚の曲から、タイトルなどの曲へ戻す

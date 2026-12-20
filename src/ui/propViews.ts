@@ -1,3 +1,5 @@
+import { FIELD_BARREL, drawFieldBarrel } from '../rendering/fieldBarrel';
+import { FX_ATLAS } from '../rendering/sprites';
 import Phaser from 'phaser';
 import type { BattleEvent } from '../core/types';
 import { PROPS, PROP_NAMES } from '../data/props';
@@ -7,7 +9,7 @@ import { blend } from '../rendering/blend';
 type PropEvent = Extract<BattleEvent, { type: 'prop' }>;
 
 /**
- * 戦場の仕掛けの見た目と演出（DECISIONS 477）。絵は使わず図形で描く（派手に・ひと目で何か分かるように）。
+ * 戦場の仕掛けの見た目と演出（DECISIONS 477）。樽の質感は初回だけ描いて共有する。
  * 当たり判定はロジック（Battle.props）の矩形と同じ位置に描く。
  */
 export class PropViews {
@@ -103,13 +105,15 @@ export class PropViews {
     c.add(g);
     switch (e.kind) {
       case 'barrel': {
-        // 赤い胴に黄色い帯と炎のしるし（爆薬樽のスキルの茶色い樽と見分ける）
-        g.fillStyle(0x1a0806, 1).fillRect(-8, -19, 16, 19);
-        g.fillStyle(0xc0281c, 1).fillRect(-7, -18, 14, 17);
-        g.fillStyle(0xffd040, 1).fillRect(-7, -14, 14, 3).fillRect(-7, -6, 14, 3);
-        g.fillStyle(0x7a1410, 1).fillRect(-7, -18, 2, 17);
-        g.fillStyle(0xffe080, 1).fillTriangle(0, -12, -2, -8, 2, -8);
-        g.fillStyle(0x3a1a10, 1).fillRect(-5, -20, 10, 2);
+        if (!s.textures.exists(FIELD_BARREL)) s.textures.addCanvas(FIELD_BARREL, drawFieldBarrel());
+        const body = s.add.image(0, 0, FIELD_BARREL).setOrigin(0.5, 1).setDisplaySize(e.w * 18 / 14, e.h * 24 / 18);
+        c.add(body);
+        c.setName('field-barrel-' + e.id);
+        const spark = s.add.image(4.25, -21.25, FX_ATLAS, 'fx_glow').setTint(0xff932e)
+          .setDisplaySize(12, 12).setBlendMode(blend.glow);
+        c.add(spark);
+        const flicker = s.tweens.add({ targets: spark, alpha: { from: 0.38, to: 0.95 }, duration: 140 + (e.id % 5) * 33, yoyo: true, repeat: -1 });
+        c.once('destroy', () => flicker.stop());
         s.tweens.add({ targets: c, scaleY: { from: 0.5, to: 1 }, duration: 220, ease: 'Back.out' });
         this.name(e, cx, e.y - 22);
         break;

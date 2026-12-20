@@ -60,6 +60,13 @@ describe('ストーリーの進行', () => {
     expect(recordStory(s, '1-2', 1).joined).toBe('vulcan');
     expect(s.units.filter((u) => u.tank === 'vulcan').length).toBe(1);
     expect(recordStory(s, '1-2', 3).joined).toBeUndefined();
+    expect(s.souls?.vulcan).toBeUndefined();
+    const owned = newSave();
+    owned.units.push({ uid: 'u4', tank: 'vulcan', stars: 3, skills: {}, xp: 0 });
+    owned.tanks.vulcan = 1;
+    expect(recordStory(owned, '1-2', 1).soul).toBe('vulcan');
+    expect(recordStory(owned, '1-2', 3).soul).toBeUndefined();
+    expect(owned.souls?.vulcan).toBe(1);
     expect(s.units.filter((u) => u.tank === 'vulcan').length).toBe(1);
   });
   it('読み戻し：知らないステージ・壊れた値は捨てる', () => {

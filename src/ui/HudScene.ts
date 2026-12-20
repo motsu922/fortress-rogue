@@ -59,8 +59,8 @@ const TOP_H = 64;
 /** セミリアルタイム：下の操作盤の行動ゲージの一覧（名前・HP・ゲージ。DECISIONS 243）。POWER バーはその左に縮める */
 /** 待機ボタン（発射ボタンのすぐ左）と、その左の行動ゲージの一覧（味方・敵は同じ幅）。DECISIONS 251 */
 const ATB_END_W = 130;
-const ATB_COL_W = 212;
-const ATB_LIST = { x: 524, w: ATB_COL_W * 2 + 6, y: PANEL_Y + 10, h: 106 };
+const ATB_COL_W = 224;
+const ATB_LIST = { x: 524, w: ATB_COL_W * 2 + 6, y: PANEL_Y - 16, h: 132 };
 const ATB_END = { x: 1027, w: ATB_END_W };
 const MINI_W = 220;
 const MINI_H = 80;
@@ -593,7 +593,7 @@ export class HudScene extends Phaser.Scene {
     if (this.bs.fortressAim) {
       this.aimReadout = textJP(this, 0, 0, '', 22, 0xffe7a0, { align: 'center' })
         .setLineSpacing(8).setOrigin(0.5).setDepth(8).setVisible(false).setName('aim-readout');
-      this.powerText = textJP(this, POWER_BAR.x + 14, POWER_BAR.y + POWER_BAR.h / 2, '', 16, COLORS.yellow).setOrigin(0, 0.5).setDepth(6).setStroke('#1a0e06', 4);
+      this.powerText = textJP(this, POWER_BAR.x + 14, POWER_BAR.y + POWER_BAR.h / 2, '', 20, COLORS.yellow).setOrigin(0, 0.5).setDepth(6).setStroke('#1a0e06', 4);
       this.powerHint = textJP(this, POWER_FRAME.x + 14, PANEL_Y - 4, '', 15, COLORS.text).setOrigin(0, 1).setDepth(6).setStroke('#1a0e06', 4);
       this.add
         .zone(POWER_BAR.x + POWER_BAR.w / 2, POWER_BAR.y + POWER_BAR.h / 2 - 12, POWER_BAR.w + 20, POWER_BAR.h + 60)
@@ -1185,16 +1185,17 @@ export class HudScene extends Phaser.Scene {
     const L = ATB_LIST;
     const aw = ATB_COL_W;
     const col = (list: typeof allies, x: number, w: number, ally: boolean) => {
-      const rh = Math.min(40, L.h / Math.max(1, list.length));
-      const fs = rh >= 30 ? 17 : rh >= 24 ? 15 : 13;
+      const rh = Math.min(44, L.h / Math.max(1, list.length));
+      const fs = rh >= 36 ? 18 : rh >= 24 ? 16 : 13;
       list.forEach((t, i) => {
         const y = L.y + L.h - rh * (list.length - i);
         const def = b.defOf(t);
-        const name = textJP(this, x + 8, y + rh / 2, b.setup.ffa ? TEAM_MARK[t.team] + def.name : def.name, fs, b.setup.ffa ? MELEE.colors[t.team] : ally ? COLORS.text : 0xffc0b0).setOrigin(0, 0.5).setDepth(6).setStroke('#1a0e06', 3);
-        const barW = 78;
+        const ty = y + rh / 2 - (rh >= 30 ? 3 : 0);
+        const name = textJP(this, x + 10, ty, b.setup.ffa ? TEAM_MARK[t.team] + def.name : def.name, fs, b.setup.ffa ? MELEE.colors[t.team] : ally ? COLORS.text : 0xffc0b0).setOrigin(0, 0.5).setDepth(6).setStroke('#1a0e06', 3);
+        const barW = 66;
         const barX = x + w - barW - 6;
         // HP の数字は敵にも出す（上の札を出さなくなったので、ここだけで分かるように。DECISIONS 477）
-        const hp = textJP(this, barX - 8, y + rh / 2, '', fs, COLORS.text).setOrigin(1, 0.5).setDepth(6).setStroke('#1a0e06', 3);
+        const hp = textJP(this, barX - 9, ty, '', fs, COLORS.text).setOrigin(1, 0.5).setDepth(6).setStroke('#1a0e06', 3);
         // 名前が長いときは縮める（HP の数字・ゲージに重ねない）
         const room = barX - 64 - (x + 8);
         if (name.width > room) name.setScale(room / name.width, 1);
@@ -1204,11 +1205,18 @@ export class HudScene extends Phaser.Scene {
         let zone: Phaser.GameObjects.Zone | undefined;
         if (ally && !this.bs.realtime && t.controller !== 'dummy') {
           auto = textPX(this, barX + barW / 2, y + rh / 2, 'AUTO', 12, COLORS.cyan).setOrigin(0.5).setDepth(7).setStroke('#0a0610', 4).setVisible(false);
+          let owner = -1;
           zone = this.add
             .zone(x + w / 2, y + rh / 2, w, rh)
             .setInteractive({ useHandCursor: true })
             .setName(`auto-${t.id}`)
-            .on('pointerdown', () => this.bs.cmdToggleAuto(t.id));
+            .on('pointerdown', (p: Phaser.Input.Pointer) => { if (owner < 0) owner = p.id; })
+            .on('pointerout', (p: Phaser.Input.Pointer) => { if (owner === p.id) owner = -1; })
+            .on('pointerup', (p: Phaser.Input.Pointer) => {
+              if (owner !== p.id) return;
+              owner = -1;
+              if (!p.wasCanceled && p.getDistance() < 20) this.bs.cmdToggleAuto(t.id);
+            });
         }
         this.atbRows.push({ unitId: t.id, name, hp, auto, zone, x, y, w, barX, barW, h: rh });
       });
@@ -1226,8 +1234,9 @@ export class HudScene extends Phaser.Scene {
     for (const x of [L.x, L.x + aw + 4]) {
       const first = this.atbRows.find((row) => row.x === x);
       if (!first) continue;
-      g.fillStyle(0x0c0818, 0.82).fillRoundedRect(x, first.y - 2, first.w, bottom - first.y + 4, 8);
-      g.lineStyle(1.5, 0xd8c8a0, 0.7).strokeRoundedRect(x, first.y - 2, first.w, bottom - first.y + 4, 8);
+      const own = x === L.x;
+      g.fillStyle(own ? 0x0c1b35 : 0x28142b, 0.94).fillRoundedRect(x, first.y - 2, first.w, bottom - first.y + 4, 9);
+      g.lineStyle(1.6, own ? 0x79dfff : 0xff9972, 0.94).strokeRoundedRect(x, first.y - 2, first.w, bottom - first.y + 4, 9);
     }
     for (const r of this.atbRows) {
       const t = b.tanks[r.unitId];
@@ -1237,7 +1246,17 @@ export class HudScene extends Phaser.Scene {
       if (t.dormant) continue;
       const out = !t.alive;
       const active = b.activeId === t.id && b.phase !== 'charging';
+      const team = b.setup.ffa ? MELEE.colors[t.team] : t.team === PLAYER_TEAM ? 0x58c8ff : 0xff8270;
+      g.fillStyle(active ? 0xffdc60 : team, out ? 0.15 : 0.94).fillRoundedRect(r.x + 3, r.y + 3, 4, r.h - 6, 2);
+      if (r.h >= 30) {
+        const life = Phaser.Math.Clamp(t.hp / t.maxHp, 0, 1);
+        const w = r.barX - 20 - r.x;
+        const y = r.y + r.h - 8;
+        g.fillStyle(0x070717, 0.94).fillRoundedRect(r.x + 11, y, w, 5, 2);
+        if (life && !out) g.fillStyle(life < 0.25 ? 0xff5c4e : 0x84eca5).fillRoundedRect(r.x + 11, y, w * life, 5, 2);
+      }
       if (active) {
+        g.lineStyle(1.4, 0xffdb72).strokeRoundedRect(r.x + 2, r.y + 1, r.w - 4, r.h - 2, 6);
         g.fillStyle(0xffd34a, 0.2 + Math.sin(this.time.now / 150) * 0.08);
         g.fillRoundedRect(r.x + 3, r.y + 1, r.w - 6, r.h - 2, 5);
       }
@@ -1246,7 +1265,12 @@ export class HudScene extends Phaser.Scene {
       if (r.hp) {
         const tint = t.hp / t.maxHp < 0.25 ? '#ff8a6a' : '#f2e8f6';
         if (r.hp.style.color !== tint) r.hp.setColor(tint);
-        r.hp.setText(out ? (t.respawnIn ?? 0) > 0 ? '復帰中' : '戦闘不能' : `${Math.max(0, Math.round(t.hp))}`).setAlpha(out ? 0.6 : 1);
+        const value = out ? (t.respawnIn ?? 0) > 0 ? '復帰中' : '戦闘不能' : `${Math.max(0, Math.round(t.hp))}`;
+        if (r.hp.text !== value) {
+          r.hp.setText(value);
+          r.hp.scaleX = Math.min(1, 54 / r.hp.width);
+        }
+        r.hp.setAlpha(out ? 0.6 : 1);
       }
       // ゲージ：満ちたら金色に光る。手番のキャラは満ちたまま
       const k = out ? 0 : b.gauge(t);
@@ -1255,7 +1279,7 @@ export class HudScene extends Phaser.Scene {
       g.fillStyle(0x000000, 0.7);
       g.fillRoundedRect(r.barX - 2, by - 2, r.barW + 4, bh + 4, 4);
       const ready = k >= 1;
-      g.fillStyle(ready ? 0xffd34a : b.setup.ffa ? MELEE.colors[t.team] : t.team === PLAYER_TEAM ? 0x58c8ff : 0xff6a5a, out ? 0.3 : 1);
+      g.fillStyle(ready ? 0xffd34a : team, out ? 0.3 : 1);
       if (k > 0) g.fillRoundedRect(r.barX, by, r.barW * k, bh, 3);
       if (ready && !out) {
         g.fillStyle(0xffffff, 0.3 + Math.sin(this.time.now / 120) * 0.2);
@@ -1310,22 +1334,26 @@ export class HudScene extends Phaser.Scene {
       g.lineStyle(2, on ? GOLD : 0x6a5a48, on ? 0.9 : 0.6);
       g.strokeRoundedRect(x, y, w, h, 8);
     }
-    // 前に放った強さ：上下の三角と縦線
+    if (on && bs.powerCharge) {
+      const tip = x + w * k;
+      g.lineStyle(7, 0xffe18a, 0.55).lineBetween(tip, y + 2, tip, y + h - 2);
+      g.lineStyle(3, 0xffffff).lineBetween(tip, y + 2, tip, y + h - 2);
+    }
+    // 前に放った強さの印
     const last = a ? bs.lastAim.get(a.id) : undefined;
     if (last && on) {
       const lx = x + (w * (last.power - POWER_MIN)) / (POWER_MAX - POWER_MIN);
       g.lineStyle(2, 0xffffff, 0.9);
       g.lineBetween(lx, y + 2, lx, y + h - 2);
-      g.fillStyle(0xffffff, 1);
-      g.fillTriangle(lx, y + 6, lx - 7, y - 6, lx + 7, y - 6);
-      g.fillTriangle(lx, y + h - 6, lx - 7, y + h + 6, lx + 7, y + h + 6);
+      g.fillStyle(0xfff2c2).fillCircle(lx, y, 4).fillCircle(lx, y + h, 4);
     }
     if (this.powerText) {
       this.drawAimReadout(g, a);
-      const txt = !a || !bs.isPlayerTurn ? '' : on ? `角度 ${a.angle.toFixed(1)}°　POWER ${Math.round(a.power)}${last ? `（前回 ${last.angle.toFixed(1)}°・${Math.round(last.power)}）` : ''}` : 'このわざは狙わない';
-      this.powerText.setText(txt || 'POWER');
-      const hint = !bs.isPlayerTurn || bs.focusing ? '' : !on ? '発射ボタンで発動' :
-        bs.battle.turn <= 3 ? '発射をなぞって角度・タップでためて、もう一度で発射' : '';
+      const txt = !a || !bs.isPlayerTurn ? 'パワー' : on ? `角度 ${a.angle.toFixed(1)}°　力 ${Math.round(a.power)}` : 'このわざは狙わない';
+      if (this.powerText.text !== txt) this.powerText.setText(txt);
+      const hint = !bs.isPlayerTurn ? '' : !on ? '発射ボタンで発動' :
+        last ? `前回　角度 ${last.angle.toFixed(1)}°　力 ${Math.round(last.power)}` :
+        bs.battle.turn <= 3 && !bs.focusing ? '発射をなぞって角度・タップでためて、もう一度で発射' : '';
       this.powerHint?.setText(hint);
     }
   }
@@ -1360,8 +1388,9 @@ export class HudScene extends Phaser.Scene {
     g.lineStyle(1, col, 0.4).lineBetween(x - 39, y, x + 39, y);
     const tint = css(col);
     if (label.style.color !== tint) label.setColor(tint);
-    label.setPosition(x, y).setVisible(true)
-      .setText(a.angle.toFixed(1) + '°\n力 ' + Math.round(a.power));
+    label.setPosition(x, y).setVisible(true);
+    const value = a.angle.toFixed(1) + '°\n力 ' + Math.round(a.power);
+    if (label.text !== value) label.setText(value);
   }
 
   private drawAllySlots(g: Phaser.GameObjects.Graphics) {

@@ -1,5 +1,5 @@
 /**
- * 召喚動画の素材を手元で作る。アプリの実行・ビルド時には不要。
+ * 旧版（524）の召喚動画の素材を手元で作る。アプリの実行・ビルド時には不要。
  * Node + @napi-rs/canvas と libx264 対応の ffmpeg（環境変数 FFMPEG でも指定可）。
  * リポジトリのルートから node tools/summon/render-films.cjs [r|sr|ssr]
  * 既存の背景に、透視投影した結晶・天球儀・星の軌道・羽根を重ねる。文字・当選者・音はアプリ側。
@@ -281,7 +281,7 @@ async function render(key) {
   const encoder=spawn(process.env.FFMPEG || 'ffmpeg',[
     '-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgba','-s',width+'x'+height,'-r',String(fps),'-i','pipe:0',
     '-an','-vcodec','libx264','-threads','3','-preset','fast','-crf','20','-pix_fmt','yuv420p','-profile:v','main',
-    '-movflags','+faststart','public/summon/astral_'+key+'.mp4',
+    '-movflags','+faststart','tools/summon/films/astral_'+key+'.mp4',
   ],{stdio:['pipe','inherit','inherit']});
   const finished=once(encoder,'close');
   for(let i=0;i<f.frames;i++) {

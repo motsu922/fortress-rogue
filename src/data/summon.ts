@@ -1,13 +1,27 @@
 import type { Rarity } from './tanks';
 
-/** 動画は抽選済みの札にだけ依存する。単発・10連・召喚券で共通。 */
-export const SUMMON_FILMS = {
-  R:   { src: 'summon/astral_r.mp4', name: '星降りの泉', color: 0x6abfff, tone: 0 },
-  SR:  { src: 'summon/astral_sr.mp4', name: '双星の共鳴', color: 0xdb82ff, tone: 1 },
-  SSR: { src: 'summon/astral_ssr.mp4', name: '天界の翼', color: 0xffdb73, tone: 2 },
-} as const;
+/** 札をめくってからだけ使う色。 */
+export const SUMMON_COLORS = { R: 0x6abfff, SR: 0xdb82ff, SSR: 0xffdb73 } as const;
 
-export function summonTier(results: readonly { rarity: Rarity }[]): Rarity {
-  if (results.some(r => r.rarity === 'SSR')) return 'SSR';
-  return results.some(r => r.rarity === 'SR') ? 'SR' : 'R';
+export const RITUAL_MS = 4600;
+export const ALERT_START = 1050;
+export const ALERT_END = 3450;
+
+export interface RitualPlan {
+  tint: 'azure' | 'violet' | 'amber';
+  alertAt: number | null;
+  vibrateAt: number | null;
+}
+
+/** 抽選済みの札は読み取るだけ。音と光の抽選はガチャの乱数列から独立させる。 */
+export function planRitual(results: readonly { rarity: Rarity }[], visualRandom: () => number): RitualPlan {
+  const count = results.filter(r => r.rarity === 'SSR').length;
+  const sr = results.some(r => r.rarity === 'SR');
+  // どの色でも逆転できる。赤いイルミネーションだけがSSR確定。頻度は仮。
+  const roll = visualRandom();
+  const tint = roll < (count ? 0.67 : sr ? 0.18 : 0.04) ? 'amber'
+    : roll < (count ? 0.93 : sr ? 0.8 : 0.25) ? 'violet' : 'azure';
+  const alertAt = count && visualRandom() < 0.5
+    ? ALERT_START + Math.floor(visualRandom() * (ALERT_END - ALERT_START)) : null;
+  return { tint, alertAt, vibrateAt: count >= 2 ? (alertAt ?? 3070) : null };
 }

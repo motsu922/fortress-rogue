@@ -147,6 +147,7 @@ export class ResultScene extends Phaser.Scene {
         textJP(this, sx + 16, 140, labels[k], 16, ok ? COLORS.text : COLORS.dim).setOrigin(0, 0.5);
       });
       if (storyRec?.firstClear) textJP(this, 900, 140, '初クリア！', 18, COLORS.yellow).setOrigin(0, 0.5).setName('story-first');
+      if (storyRec?.soul) textJP(this, 640, 176, `${TANKS[storyRec.soul].name}の魂 ×1 を手に入れた！`, 21, COLORS.cyan).setOrigin(0.5).setStroke('#1a0e06', 4).setName('story-soul');
       if (storyRec?.joined) textJP(this, 640, 176, `${TANKS[storyRec.joined].name}が仲間に加わった！（編成で一行に入れられる）`, 20, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 4).setName('story-joined');
     } else if (arenaRec) {
       const rk = rankOf(arenaRec.points);

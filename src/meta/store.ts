@@ -1,18 +1,31 @@
 import { GACHA } from '../data/gacha';
 import { TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
-import { addUnit, newSave, sanitizeSave, unlockAllHeroes } from './collection';
+import { addUnit, assignHero, newSave, sanitizeSave, unlockAllHeroes } from './collection';
 import type { SaveData } from './collection';
 import { notifyStored } from '../platform/storageHook';
 import { convertSpares } from './orb';
 
 const KEY = 'fortress-rogue.save.v1';
+const BEFORE_SOULS = KEY + '.before-souls';
+let needsSave = false;
 
 /** 所持データの保存先（ブラウザの localStorage。使えない環境ではメモリ上のみ） */
 function load(): SaveData {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return sanitizeSave(JSON.parse(raw));
+    if (raw) {
+      const old = JSON.parse(raw) as Partial<SaveData>;
+      const loaded = sanitizeSave(old);
+      // 旧版で同じ英雄を複数育てた場合の振り分けを端末内に一度だけ控える。
+      if (Array.isArray(old?.units) && new Set(old.units.map(u => u?.tank)).size < old.units.length) {
+        needsSave = true;
+        try {
+          if (!localStorage.getItem(BEFORE_SOULS)) localStorage.setItem(BEFORE_SOULS, JSON.stringify({ units: old.units, team: old.team, autoUnits: old.autoUnits }));
+        } catch { /* 控えを保存できなくても、読み込んだデータはそのまま使う */ }
+      }
+      return loaded;
+    }
   } catch {
     /* noop */
   }
@@ -21,7 +34,7 @@ function load(): SaveData {
 
 export const save: SaveData = load();
 // お試し：すべてのキャラクターを使えるようにする（data/gacha.ts の unlockAllHeroes）
-if (GACHA.unlockAllHeroes && unlockAllHeroes(save) > 0) persist();
+if (GACHA.unlockAllHeroes && unlockAllHeroes(save) > 0) needsSave = true;
 /**
  * 試遊（DECISIONS 363）：URL に ?trial=flower_fairy（カンマ区切りで複数）を付けると、練り直し中のキャラを1体ずつ手持ちに加える。
  * 保存はしない（persist で練り直し中のキャラを手持ちから外して書く）ので、付けずに開けば元どおり。
@@ -41,7 +54,7 @@ TRIAL.forEach((id, i) => {
     u = addUnit(save, id as TankId);
     TRIAL_ADDED.add(u.uid);
   }
-  if (save.team[i]) save.team[i] = { ...save.team[i], tank: u.tank, unit: u.uid };
+  assignHero(save, u.uid, i);
 });
 
 export function persist(): void {
@@ -62,6 +75,7 @@ export function persist(): void {
  * はじめての特典は一度きりのため。音や画質の設定は残す。
  */
 export function resetSave(): void {
+  try { localStorage.removeItem(BEFORE_SOULS); } catch { /* 保存不可 */ }
   const shop = save.shop;
   // 前の保存にだけあった項目（ストーリー・ショップなど）も残さないように、いったん全部消してから入れ直す
   for (const k of Object.keys(save)) delete (save as unknown as Record<string, unknown>)[k];
@@ -72,9 +86,9 @@ export function resetSave(): void {
   persist();
 }
 
-// 前からいた溢れたキャラ（育て切ったキャラの手を付けていない同名）を一度だけオーブの欠片に変える（DECISIONS 419）。
-// persist が試遊の定数を使うので、それを作った後（ファイルの最後）で行う
+// 試遊用の定数を初期化してから移行結果を保存する。
 if (!save.orb?.migrated) {
   convertSpares(save);
-  persist();
+  needsSave = true;
 }
+if (needsSave) persist();

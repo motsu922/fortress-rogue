@@ -1,6 +1,10 @@
+import { soulIcon } from './soulIcon';
+import { upgradeSeal, upgradeFlash } from './upgradeArt';
+import { bindCard, TEAM_SLOT as SLOT, teamDrop } from './cardInput';
+import { haptic } from '../platform/haptics';
 import { styledWeapons } from '../data/basicStyles';
 import { GEAR_KEY } from '../data/gear';
-import { awakening, canFuse, canRaise, fuse, fusionCost, fusionMaterialStars, fusionPlan, PROGRESSION, maxLevel, maxLevelFor, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent, unitLevel, xpForLevel } from '../meta/progression';
+import { awakening, canFuse, canRaise, fuse, fusionCost, PROGRESSION, levelFromXp, maxLevel, maxLevelFor, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent, unitLevel, xpForLevel } from '../meta/progression';
 import Phaser from 'phaser';
 import { menuDock, menuIconKey } from './menuDock';
 import { audio } from '../audio/audio';
@@ -19,13 +23,13 @@ import { DEFAULT_DELAYS } from '../data/delays';
 import { atkValue, skillStats, statSkillText } from './skillInfo';
 import { RED_STAR_SKILL, applyLevel, redStarSkillMult } from '../core/battle';
 import { EVO_MARK, evoName, signatureOf, evolutionPlan, evolutionText, evolvedTiers, evolveWeapon, evolvedWeapons } from '../data/evolutions';
-import { STAR_MAX, TEAM_SIZE, equipBest, equipGear, equippedBy, gearById, slotEquip, materialCount, inTeam, isAutoUnit, sellGear, setAutoUnit, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
+import { STAR_MAX, TEAM_SIZE, assignHero, soulCount, equipBest, equipGear, equippedBy, gearById, slotEquip, materialCount, inTeam, isAutoUnit, sellGear, setAutoUnit, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
 import { baseBonus, uniqueInactive, effectAmount, effectLabel, gearLv, gearPower, gearSlot, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainText, mainValue, optValue, plusLabel, sellPrice } from '../meta/gear';
 import type { GearItem } from '../meta/gear';
 import { GEAR_MAIN, GEAR_MAX_LV } from '../data/gear';
 import type { GearKey } from '../data/gear';
 import { GEAR_ENHANCE, BOOKS, MATERIALS } from '../data/materials';
-import { booksToCap, canEnhanceGear, canUseBook, enhanceGear, useBooks, xpToCap } from '../meta/enhance';
+import { booksToCap, canEnhanceGear, canUseBook, enhanceGear, planBooks, useBooks, xpToCap } from '../meta/enhance';
 import { materialIcon, orbIcon } from './materialIcon';
 import { awakenWithStone, canAwakenWithStone, rerollCost, rerollGear } from '../meta/orb';
 import type { HeroUnit, TeamSlot } from '../meta/collection';
@@ -43,7 +47,7 @@ import { teamSynergy } from '../meta/synergy';
 import { hasPortrait } from '../data/portraits';
 import { portraitInBox, showPortraitFull } from './portrait';
 import { COLORS, NeonButton, drawBar, drawCard, drawFrame, drawRibbon, headerBar, linkIconRow, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn, zoomArea } from './widgets';
-import { walletBar } from './currency';
+import { currencyIcon, walletBar } from './currency';
 import { Guide, guideCard } from './guide';
 import { TUT_MAGE, tutBegin, tutDue, tutFinish, tutGiftText } from '../meta/tutorial';
 import { Rng } from '../core/rng';
@@ -69,13 +73,8 @@ const ALLY: { id: AllyControl; label: string }[] = [
 
 /** 1ページのキャラ数（5列×2段） */
 const PER_PAGE = 10;
-/** 編成の枠 */
-const SLOT = { x: 24, y: 58, w: 400, h: 150, gap: 16 };
 /** キャラ一覧のカード */
 const CARD = { x: 24, y: 286, w: 236, h: 146, gapX: 12, gapY: 12 };
-
-/** 覚醒の素材の説明：同じキャラ（同名）で、★5までは今の星以上、★5からは★5以上（DECISIONS 248） */
-const matLabel = (u: HeroUnit) => `${starLabel(fusionMaterialStars(u))}以上の${TANKS[u.tank].name}`;
 
 const sigOf = (id: TankId) => signatureOf(TANKS[id]);
 
@@ -105,6 +104,8 @@ export class SelectScene extends Phaser.Scene {
   private page = 0;
   private pages: HeroUnit[][] = [];
   private pageText!: Phaser.GameObjects.Text;
+  private turnRoster!: (delta: number) => void;
+  private gearOwner?: string;
   private settingsBtn?: NeonButton;
 
   constructor() {
@@ -121,6 +122,7 @@ export class SelectScene extends Phaser.Scene {
     this.vsShowing = false;
     this.editOnly = !!data.edit && !this.launch;
     this.settingsBtn = undefined;
+    this.gearOwner = undefined;
     this.mode = data.mode ?? data.config?.mode ?? 'vsAi';
     if (data.config) {
       this.difficulty = data.config.difficulty;
@@ -141,7 +143,7 @@ export class SelectScene extends Phaser.Scene {
     headerBar(
       this,
       this.mode === 'vsAi' ? '編成' : '編成（練習）',
-      this.editOnly ? '枠を選んでキャラをタップ・強化や装備もここで' : this.mode === 'vsAi' ? '枠を選んでキャラをタップ' : '1枠目のキャラで練習',
+      this.mode === 'vsAi' ? '上の枠へドラッグで交代・左右に払って並べ替え' : 'リーダーの枠へドラッグして練習',
     );
     menuDock(this);
     this.drawWallet();
@@ -153,7 +155,8 @@ export class SelectScene extends Phaser.Scene {
     this.grid = this.add.container(0, 0);
 
     // ページ送り
-    const turn = (d: number) => {
+    const turn = this.turnRoster = (d: number) => {
+      if (this.pages.length <= 1 || this.modal || this.vsShowing) return;
       const previous = this.pages[this.page];
       this.page = (this.page + d + this.pages.length) % this.pages.length;
       audio.select();
@@ -168,7 +171,16 @@ export class SelectScene extends Phaser.Scene {
     };
     new NeonButton(this, 74, 250, { w: 100, h: 50, label: '◀', size: 24, accent: COLORS.dim, onPress: () => turn(-1) }).setName('page-prev');
     new NeonButton(this, 1206, 250, { w: 100, h: 50, label: '▶', size: 24, accent: COLORS.dim, onPress: () => turn(1) }).setName('page-next');
-    this.pageText = textJP(this, 640, 250, '', 22, COLORS.text).setOrigin(0.5);
+    const selectedUid = () => unitOfSlot(save, save.team[this.slot]).uid;
+    new NeonButton(this, 226, 250, {
+      w: 182, h: 56, label: 'キャラ強化', size: 21, accent: COLORS.green, fill: 0x19392d, icon: menuIconKey('forge'),
+      onPress: () => this.openHero(selectedUid(), 'grow'),
+    }).setName('grow-selected');
+    new NeonButton(this, 421, 250, {
+      w: 182, h: 56, label: '装備変更', size: 21, accent: COLORS.cyan, fill: 0x11344a, icon: menuIconKey('shield'),
+      onPress: () => this.gearForHero(selectedUid()),
+    }).setName('equip-selected');
+    this.pageText = textJP(this, 676, 245, '', 20, COLORS.text).setOrigin(0.5).setStroke('#1b1022', 4);
     // 連鎖の相性（編成の3人で、誰の弾が誰を通ると何が起きるか）
     this.synergyBtn = new NeonButton(this, 1000, 250, { w: 300, h: 50, label: '連鎖の相性', size: 19, accent: COLORS.green, onPress: () => this.openSynergy() }).setName('synergy');
 
@@ -235,7 +247,7 @@ export class SelectScene extends Phaser.Scene {
           title: title('キャラ強化'),
           steps: [
             { text: 'リーダーの枠をタップして、詳しい画面を開こう（選んでいる枠をもう一度タップで開く）', target: 'slot-0' },
-            { text: '「強化（経験の書）」を押そう', target: 'hero-train' },
+            { text: '「レベル上げ」を押そう', target: 'hero-train' },
             { text: '「1冊」を押して、見習いの書で経験値を入れよう', target: 'book-use-book_s' },
           ],
           done: () => materialCount(save, 'book_s') < books,
@@ -321,7 +333,7 @@ export class SelectScene extends Phaser.Scene {
           steps: [
             { text: `「${who}」の装備ボタンを押そう`, target: `equip-${slot}` },
             { text: '「強化」を押そう。強化石と金貨で、装備品の効果が上がる', target: 'gear-enhance' },
-            { text: '「今 → 強化後」を見て、「強化する」を押そう', target: 'gear-enhance-go' },
+            { text: '「現在」と「強化後」を見て、「強化する」を押そう', target: 'gear-enhance-go' },
           ],
           done: () => plusSum() > before,
           onDone: finish('enhance', '強化すると、主効果も基礎ステータスもオプションも伸びます。\n+6 からは「輝石」も要ります。強化石は戦闘で手に入ります。'),
@@ -338,12 +350,12 @@ export class SelectScene extends Phaser.Scene {
     }
   }
 
-  /** 所持キャラ（個体）を並べる：レアの高い順（SSR → SR → R）、同じキャラは星・レベルの高い順。召喚した強い仲間が1ページ目に来る */
+  /** 所持キャラをレアの高い順（SSR → SR → R）に1人ずつ並べる。召喚した強い仲間が1ページ目に来る */
   private buildPages() {
     const tier = (r: string) => (r === 'SSR' ? 0 : r === 'SR' ? 1 : 2);
     const order = [...TANK_LIST].sort((a, b) => tier(a.rarity) - tier(b.rarity)).map((d) => d.id);
     const rank = new Map(order.map((id, i) => [id, i]));
-    const list = save.units.filter((u) => rank.has(u.tank)).sort((a, b) => rank.get(a.tank)! - rank.get(b.tank)! || b.stars - a.stars || b.xp - a.xp);
+    const list = save.units.filter((u) => rank.has(u.tank)).sort((a, b) => rank.get(a.tank)! - rank.get(b.tank)!);
     this.pages = [];
     for (let k = 0; k < list.length; k += PER_PAGE) this.pages.push(list.slice(k, k + PER_PAGE));
     if (this.pages.length === 0) this.pages.push([]);
@@ -413,6 +425,73 @@ export class SelectScene extends Phaser.Scene {
 
   // ---------- 編成の枠 ----------
 
+  /** 一覧は横払いでページ送り。上の枠へ運ぶ操作だけを交代として扱う。 */
+  private bindHero(zone: Phaser.GameObjects.Zone, plate: Phaser.GameObjects.Graphics, u: HeroUnit, from: number | null, tap: () => void) {
+    let floating: Phaser.GameObjects.Container | undefined;
+    let outline: Phaser.GameObjects.Graphics;
+    let label: Phaser.GameObjects.Text;
+    let over: number | null = null;
+    const position = (p: Phaser.Input.Pointer) => {
+      const { x, y } = this.cameras.main.getWorldPoint(p.x, p.y);
+      const i = teamDrop(x, y, p.x - p.downX, p.y - p.downY, from, TEAM_SIZE);
+      return { x, y, target: i !== null && save.team[i].unit !== u.uid ? i : null };
+    };
+    bindCard(zone, plate, tap, from === null ? this.turnRoster : undefined, {
+      move: (p) => {
+        if (this.modal || this.vsShowing) return;
+        const { x, y, target } = position(p);
+        if (!floating) {
+          if (from === null && p.y > p.downY - 28) return;
+          const def = TANKS[u.tank];
+          floating = this.add.container(0, 0).setDepth(76).setName('team-drag');
+          outline = this.add.graphics().setDepth(75).setName('team-target');
+          const frame = this.add.graphics();
+          drawCard(frame, -121, -46, 242, 92, def.rarity, { selected: true });
+          const name = textJP(this, -26, -23, def.name, 22, COLORS.text).setOrigin(0, 0.5);
+          if (name.width > 134) name.setScale(134 / name.width, 1);
+          label = textJP(this, -26, 15, '枠へ移動', 18, COLORS.yellow).setOrigin(0, 0.5);
+          floating.add([frame, unitImage(this, -76, 37, u.tank, 0, 2.6 * PORTRAIT_SCALE), name, label]);
+          haptic('light');
+        }
+        floating.setPosition(Phaser.Math.Clamp(x, 130, 1150), Phaser.Math.Clamp(y + 110, 264, 656));
+        if (over === target) return;
+        over = target;
+        outline.clear();
+        label.setText(target === null ? '枠へ移動' : target === 0 ? 'リーダーへ' : `仲間 ${target} へ`);
+        if (target === null) return;
+        const left = SLOT.x + target * (SLOT.w + SLOT.gap);
+        outline.fillStyle(COLORS.green, 0.17).fillRoundedRect(left, SLOT.y, SLOT.w, SLOT.h, 12);
+        outline.lineStyle(5, COLORS.green).strokeRoundedRect(left, SLOT.y, SLOT.w, SLOT.h, 12);
+        outline.lineStyle(2, 0xffffff).strokeRoundedRect(left + 4, SLOT.y + 4, SLOT.w - 8, SLOT.h - 8, 9);
+        haptic('tap');
+      },
+      clear: () => {
+        if (floating) {
+          floating.destroy();
+          outline.destroy();
+          floating = undefined;
+          over = null;
+        }
+      },
+      drop: (p) => {
+        if (this.modal || this.vsShowing) return true;
+        const { y, target } = position(p);
+        if (target === null) return from !== null || y < CARD.y || y > CARD.y + CARD.h * 2 + CARD.gapY;
+        if (assignHero(save, u.uid, target)) {
+          this.slot = target;
+          persist();
+          this.refresh();
+          audio.select();
+          haptic('light');
+          const flash = this.add.graphics();
+          flash.lineStyle(6, COLORS.green).strokeRoundedRect(SLOT.x + target * (SLOT.w + SLOT.gap), SLOT.y, SLOT.w, SLOT.h, 12);
+          this.tweens.add({ targets: flash, alpha: 0, duration: 360, onComplete: () => flash.destroy() });
+        }
+        return true;
+      },
+    });
+  }
+
   /** 3つの編成枠。タップで編集する枠を選び、選んでいる枠をもう一度タップすると詳細 */
   private drawSlots() {
     const c = this.slots;
@@ -441,7 +520,7 @@ export class SelectScene extends Phaser.Scene {
         sparkles(this, c, x, y, w, h);
       }
       const zone = this.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true });
-      zone.on('pointerdown', () => {
+      this.bindHero(zone, g, unit, i, () => {
         audio.resume();
         audio.select();
         if (this.slot === i) this.openHero(unit.uid);
@@ -452,7 +531,8 @@ export class SelectScene extends Phaser.Scene {
       });
       zone.setName(`slot-${i}`);
       c.add(zone);
-      c.add(textJP(this, x + 12, y + 8, i === 0 ? 'リーダー' : `仲間${i}`, 16, sel ? COLORS.cyan : COLORS.dim));
+      g.fillStyle(sel ? 0xffd673 : 0x17132c, 0.96).fillRoundedRect(x + 9, y + 7, 116, 27, 8);
+      c.add(textJP(this, x + 67, y + 20, i === 0 ? 'リーダー' : `仲間 ${i}`, 17, sel ? 0x32142b : COLORS.text).setOrigin(0.5));
       const hero = sel ? menuHero(this, x + 70, y + h - 12, s.tank, 4.25) :
         unitImage(this, x + 70, y + h - 10, s.tank, 0, 3.65 * PORTRAIT_SCALE);
       c.add(hero);
@@ -465,9 +545,10 @@ export class SelectScene extends Phaser.Scene {
       else {
         const auto = isAutoUnit(save, unit.uid);
         c.add(
-          new NeonButton(this, x + w - 52, y + 24, {
-            w: 92,
-            h: 34,
+          new NeonButton(this, x + w - 54, y + 29, {
+            w: 96,
+            h: 46,
+            commitOnUp: true,
             label: auto ? 'オート' : '手動',
             size: 16,
             accent: auto ? COLORS.cyan : COLORS.dim,
@@ -496,8 +577,8 @@ export class SelectScene extends Phaser.Scene {
           c.add(textPX(this, bx + bw - 5, by + 4, rar!, 12, RARITY_COLOR[rar!]).setOrigin(1, 0).setStroke('#1a0e06', 3));
           if (gearPlus(gi) > 0) c.add(textPX(this, bx + bw - 5, by + bh - 4, `+${gearPlus(gi)}`, 12, COLORS.yellow).setOrigin(1, 1).setStroke('#1a0e06', 3));
         } else {
-          c.add(textJP(this, bx + bw / 2, by + bh / 2 - 8, GEAR_SLOT_LABEL[part], 15, COLORS.dim).setOrigin(0.5));
-          c.add(textJP(this, bx + bw / 2, by + bh / 2 + 12, 'なし', 12, COLORS.dim).setOrigin(0.5));
+          c.add(gearIcon(this, bx + bw / 2, by + 17, part === 'weapon' ? 'w_sword' : part === 'armor' ? 'a_plate' : 'mina', 28).setAlpha(0.55));
+          c.add(textJP(this, bx + bw / 2, by + 40, GEAR_SLOT_LABEL[part], 16, COLORS.text).setOrigin(0.5));
         }
         // もっと強い装備が余っている時だけ、緑の上向き矢印が脈打つ（DECISIONS 478）
         if (betterFreeGear(save, i, part)) {
@@ -507,10 +588,13 @@ export class SelectScene extends Phaser.Scene {
           this.tweens.add({ targets: up, y: by + 7, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
         }
         const z = this.add.zone(bx + bw / 2, by + bh / 2, bw, bh).setInteractive({ useHandCursor: true });
-        z.on('pointerdown', () => {
+        this.bindHero(z, bg, unit, i, () => {
           audio.resume();
           audio.select();
           this.slot = i;
+          this.gearFocus = null;
+          this.gearFilter = null;
+          this.gearPage = 0;
           this.refresh();
           this.openEquip(part);
         });
@@ -542,27 +626,47 @@ export class SelectScene extends Phaser.Scene {
       if (def.rarity === 'SSR' || u.stars >= 6) sparkles(this, c, x, y, CARD.w, CARD.h, 0xffe8a8, 2);
       const hero = unitImage(this, x + 62, y + CARD.h - 12, id, 0, (sel ? 3.85 : 3.4) * PORTRAIT_SCALE);
       c.add(hero);
+      const souls = soulCount(save, u.tank);
+      if (souls > 0) {
+        const bg = this.add.graphics();
+        const label = textJP(this, x + 34, y + 124, `魂 ${souls}`, 17, canFuse(save, u) ? COLORS.green : COLORS.cyan).setOrigin(0, 0.5);
+        if (label.width > 70) label.setScale(70 / label.width, 1);
+        bg.fillStyle(0x0b0920, 0.94).fillRoundedRect(x + 5, y + 110, 35 + label.displayWidth, 28, 10);
+        c.add([bg, soulIcon(this, x + 19, y + 124, 25), label.setName(`souls-${id}`)]);
+      }
       if (sel) this.tweens.add({ targets: hero, y: hero.y - 6, duration: 200, ease: 'Quad.out' });
-      c.add(textPX(this, x + 17, y + 10, def.rarity, 13, col));
-      if (def.limited) c.add(textJP(this, x + CARD.w - 10, y + 6, '限定', 15, COLORS.yellow).setOrigin(1, 0));
-      if (def.epithet) c.add(textJP(this, x + 122, y + 16, def.epithet, 12, COLORS.dim));
+      g.fillStyle(0x160f26, 0.95).fillRoundedRect(x + 8, y + 7, 54, 26, 8);
+      g.lineStyle(1.5, col).strokeRoundedRect(x + 8, y + 7, 54, 26, 8);
+      c.add(textJP(this, x + 35, y + 20, def.rarity, 17, col).setOrigin(0.5));
+      if (def.limited) c.add(textJP(this, x + 67, y + 11, '限定', 14, COLORS.yellow));
+      if (def.epithet) {
+        const title = textJP(this, x + 117, y + 11, def.epithet, 14, COLORS.dim);
+        if (title.width > 111) title.setScale(111 / title.width, 1);
+        c.add(title);
+      }
       c.add(textJP(this, x + 122, y + 34, def.name, 20, COLORS.text, { wordWrap: { width: CARD.w - 128, useAdvancedWrap: true } }));
       c.add(starRow(this, x + 116, y + CARD.h - 60, u.stars, 18));
       c.add(textJP(this, x + 122, y + CARD.h - 32, `Lv${unitLevel(u)}`, 17, COLORS.dim));
       if (slotNo >= 0) c.add(textJP(this, x + CARD.w - 10, y + CARD.h - 32, slotNo === 0 ? 'リーダー' : `仲間${slotNo}`, 15, COLORS.cyan).setOrigin(1, 0));
       const zone = this.add.zone(x + CARD.w / 2, y + CARD.h / 2, CARD.w, CARD.h).setInteractive({ useHandCursor: true });
-      zone.on('pointerdown', () => {
+      this.bindHero(zone, g, u, null, () => {
         audio.resume();
         audio.select();
         this.openHero(u.uid);
       });
-      zone.setName(`unit-${u.uid}`);
-      // 職業の最初の個体には、職業名でも辿れる名前を付ける（テスト・互換）
-      if (!list.slice(0, i).some((v) => v.tank === id) && !this.pages.slice(0, this.page).some((p) => p.some((v) => v.tank === id))) zone.setName(`tank-${id}`);
+      zone.setName(`tank-${id}`);
       c.add(zone);
     });
     const total = save.units.length;
-    this.pageText.setText(`所持キャラ ${total}体（${this.page + 1}/${this.pages.length}）`);
+    this.pageText.setText(`所持キャラ ${total}人　${this.page + 1} / ${this.pages.length}`);
+    const dots = this.add.graphics();
+    const gap = Math.min(25, 310 / this.pages.length);
+    for (let i = 0; i < this.pages.length; i++) {
+      const width = gap * (this.page === i ? 0.88 : 0.35);
+      const x = this.pageText.x + (i + 0.5 - this.pages.length / 2) * gap;
+      dots.fillStyle(this.page === i ? COLORS.yellow : 0xd2c2d8, 0.95).fillRoundedRect(x - width / 2, 266, width, 5, 2);
+    }
+    c.add(dots);
   }
 
   // ---------- モーダル ----------
@@ -582,14 +686,66 @@ export class SelectScene extends Phaser.Scene {
     this.modal = null;
   }
 
+  /** 編成中は本人の装備を開く。控えの場合は、どの枠に入れるか明示してから確定。 */
+  private gearForHero(uid: string) {
+    const u = unitById(save, uid);
+    if (!u) return;
+    const owner = inTeam(save, uid);
+    if (owner < 0) {
+      const { c, x, y } = this.openModal(`${TANKS[u.tank].name}の装備変更`);
+      c.add(textJP(this, 640, y + 104, '装備は編成の枠に付きます。交代する相手を選んでください。', 23, COLORS.text).setOrigin(0.5));
+      save.team.forEach((slot, i) => {
+        const cx = x + 224 + i * 376;
+        const plate = this.add.graphics();
+        drawCard(plate, cx - 172, y + 163, 344, 334, TANKS[slot.tank].rarity, { selected: i === this.slot });
+        c.add(plate);
+        c.add(textJP(this, cx, y + 199, i === 0 ? 'リーダー' : `仲間 ${i}`, 23, COLORS.yellow).setOrigin(0.5));
+        c.add(unitImage(this, cx, y + 341, slot.tank, 0, 4 * PORTRAIT_SCALE));
+        c.add(textJP(this, cx, y + 368, TANKS[slot.tank].name, 23, COLORS.text).setOrigin(0.5));
+        c.add(new NeonButton(this, cx, y + 443, {
+          w: 302, h: 70, label: '交代して装備へ', size: 23, accent: COLORS.cyan, commitOnUp: true,
+          onPress: () => {
+            if (!assignHero(save, uid, i)) return;
+            persist();
+            this.gearForHero(uid);
+          },
+        }).setName(`equip-assign-${i}`));
+      });
+      c.add(new NeonButton(this, 640, y + 575, {
+        w: 344, h: 62, label: '交代せずに戻る', size: 22, onPress: () => this.openHero(uid, 'grow'),
+      }).setName('equip-assign-cancel'));
+      return;
+    }
+    this.slot = owner;
+    this.refresh();
+    const resume = this.gearOwner === uid;
+    const part = resume ? this.gearPart : GEAR_SLOTS.find(p => slotEquip(save.team[owner], p)) ??
+      GEAR_SLOTS.find(p => save.gear.some(g => gearSlot(g) === p)) ?? 'accessory';
+    // 編成の部位ボタンから開いた時と同じく、初回は一覧の先頭から。往復時は選択を保持。
+    this.openEquip(part);
+  }
+
+  /** 強化・装備・詳細で位置と色をそろえ、開いている本人のまま切り替える。 */
+  private heroNav(c: Phaser.GameObjects.Container, uid: string, active: 'grow' | 'gear' | 'info' | 'detail') {
+    const grow = new NeonButton(this, 152, 66, {
+      w: 177, h: 50, label: 'キャラ強化', size: 20, icon: menuIconKey('forge'),
+      accent: COLORS.green, fill: 0x19392d, onPress: () => active !== 'grow' && this.openHero(uid, 'grow'),
+    }).setName('hero-tab-grow').setSelected(active === 'grow');
+    const gear = new NeonButton(this, 340, 66, {
+      w: 177, h: 50, label: '装備変更', size: 20, icon: menuIconKey('shield'),
+      accent: COLORS.cyan, fill: 0x11344a, onPress: () => active !== 'gear' && this.gearForHero(uid),
+    }).setName('hero-tab-gear').setSelected(active === 'gear');
+    const info = new NeonButton(this, 1004, 66, {
+      w: 172, h: 50, label: 'キャラ詳細', size: 20, accent: COLORS.dim,
+      onPress: () => active !== 'info' && this.openHero(uid, 'info'),
+    }).setName('hero-tab-info').setSelected(active === 'info');
+    c.add([grow, gear, info]);
+  }
+
   /** キャラの詳細の今のタブ（育てる・くわしく）。開き直しても同じタブ（DECISIONS 429） */
   private heroTab: 'grow' | 'info' = 'grow';
 
-  /**
-   * キャラの詳細（DECISIONS 429）：スマホで読めるよう、2つのタブに分ける。
-   * 「育てる」＝レベル・スキル・覚醒の3つの札（今の値と押すボタンだけ）。「くわしく」＝説明・特性・わざ・赤星の進化。
-   * どちらのタブでも左に絵と主な性能、下に「この枠に編成」。
-   */
+  /** キャラ強化・詳細。左に絵、性能、編成ボタンを共通で表示。 */
   private openHero(uid: string, tab: 'grow' | 'info' = this.heroTab) {
     const u = unitById(save, uid);
     if (!u) return;
@@ -597,23 +753,13 @@ export class SelectScene extends Phaser.Scene {
     const id = u.tank;
     const tank = TANKS[id];
     const col = RARITY_COLOR[tank.rarity];
-    const { c, x, y } = this.openModal(tank.epithet ? `${tank.epithet} ${tank.name}` : tank.name);
-    const s = save.team[this.slot];
-    const eff = applyLevel(effectiveTankDef(id, s.pilot ?? undefined, awakening(u), 0, slotGearMods(save, s)), unitLevel(u));
-    // タブ（左上）
-    (['grow', 'info'] as const).forEach((t, k) => {
-      const b = new NeonButton(this, x + 110 + k * 170, y + 44, {
-        w: 160,
-        h: 52,
-        label: t === 'grow' ? '育てる' : 'くわしく',
-        size: 22,
-        accent: t === tab ? COLORS.yellow : COLORS.dim,
-        onPress: () => t !== tab && this.openHero(uid, t),
-      }).setName(`hero-tab-${t}`);
-      b.setSelected(t === tab);
-      if (t !== tab) b.label.setColor('#a090b0');
-      c.add(b);
-    });
+    const { c, x, y } = this.openModal(`${tank.name}の${tab === 'grow' ? '強化' : '詳細'}`);
+    // 一覧を開いた時に選んでいた交代先と、この英雄が今いる枠は別。
+    const owner = inTeam(save, uid);
+    const equipped = owner >= 0 ? save.team[owner] : undefined;
+    const mods = equipped ? slotGearMods(save, equipped) : undefined;
+    const eff = applyLevel(effectiveTankDef(id, equipped?.pilot ?? undefined, awakening(u), 0, mods), unitLevel(u));
+    this.heroNav(c, uid, tab);
     // 左：絵・星・主な性能
     const lx = x + 40;
     const pg = this.add.graphics();
@@ -645,9 +791,10 @@ export class SelectScene extends Phaser.Scene {
       c.add(textJP(this, sx + (bi ? 28 : 0), sy + 2, label, bi ? 18 : 21, COLORS.dim));
       c.add(textJP(this, sx + 158, sy - 2, val, 24, up ? COLORS.green : COLORS.text).setOrigin(1, 0));
     });
-    if (tab === 'grow') c.add(textJP(this, lx, y + 432, 'レベル・覚醒・装備を足した値', 17, COLORS.dim));
+    const gearNote = equipped ? `${owner === 0 ? 'リーダー' : '仲間' + owner}の装備を含む能力値` : '控えのため装備なしの能力値';
+    c.add(textJP(this, lx, y + (tab === 'grow' ? 432 : 352), gearNote, 18, COLORS.dim).setName('hero-gear-note'));
     // 編成（左下）
-    const here = s.unit === uid;
+    const here = owner === this.slot;
     const slotName = this.slot === 0 ? 'リーダー' : `仲間${this.slot}`;
     const pick = new NeonButton(this, lx + 160, y + 596, {
       w: 330,
@@ -657,11 +804,7 @@ export class SelectScene extends Phaser.Scene {
       accent: COLORS.cyan,
       onPress: () => {
         if (here) return;
-        // ほかの枠に入っている個体なら、その枠と入れ替える
-        const other = inTeam(save, uid);
-        const prev = save.team[this.slot];
-        if (other >= 0) save.team[other] = { ...save.team[other], unit: prev.unit, tank: prev.tank };
-        save.team[this.slot] = { ...prev, unit: uid, tank: id };
+        if (!assignHero(save, uid, this.slot)) return;
         persist();
         this.closeModal();
         this.refresh();
@@ -705,7 +848,7 @@ export class SelectScene extends Phaser.Scene {
       icon: menuIconKey('forge'),
       sub: xpToCap(u) > 0 ? `経験の書 ${bookN}冊` : '最大レベル',
       subSize: 17,
-      size: 24,
+      size: 22,
       accent: COLORS.green,
       onPress: () => this.openTrain(uid),
     }).setName('hero-train');
@@ -762,6 +905,7 @@ export class SelectScene extends Phaser.Scene {
         w: 96,
         h: 56,
         label: '＋',
+        commitOnUp: true,
         size: 30,
         accent: COLORS.green,
         onPress: () => {
@@ -787,16 +931,19 @@ export class SelectScene extends Phaser.Scene {
       const gt = textJP(this, rx + 20, ay + 46, gain, 20, COLORS.green);
       if (gt.width > W - 290) gt.setScale((W - 290) / gt.width);
       c.add(gt);
-      const plan = fusionPlan(save, u);
-      const need = fusionCost(u);
-      const stone = !plan && canAwakenWithStone(save, u);
-      const ready = !!plan || stone;
-      if (ah >= 100) c.add(textJP(this, rx + 20, ay + 74, ready ? (stone ? '覚醒石で覚醒できる' : '素材がそろっている') : `素材：${matLabel(u)} ${need}体`, 18, ready ? COLORS.yellow : COLORS.red));
+      if (ah >= 100) {
+        const have = soulCount(save, u.tank), need = fusionCost(u);
+        const note = have >= need ? '覚醒できます' : canAwakenWithStone(save, u) ? '覚醒石が使えます' : `あと ${need - have}個`;
+        c.add(soulIcon(this, rx + 34, ay + 88, 30));
+        c.add(textJP(this, rx + 58, ay + 74, `${tank.name}の魂 ${have} / ${need}　${note}`, 18, have >= need ? COLORS.yellow : COLORS.cyan));
+      }
     }
     const fz = new NeonButton(this, rx + W - 140, ay + ah / 2, {
       w: 250,
       h: Math.min(72, ah - 16),
       label: maxed ? '覚醒は最大' : '覚醒',
+      sub: maxed ? `魂 ${soulCount(save, u.tank)}個` : ah < 100 ? `魂 ${soulCount(save, u.tank)} / ${fusionCost(u)}` : undefined,
+      subSize: 16,
       size: 24,
       accent: COLORS.yellow,
       onPress: () => this.openFusion(uid),
@@ -887,10 +1034,12 @@ export class SelectScene extends Phaser.Scene {
     const u = unitById(save, uid);
     if (!u) return;
     const tank = TANKS[u.tank];
-    const { c, x, y } = this.openModal(`${tank.name}の強化`);
+    const { c, x, y } = this.openModal(`${tank.name}の育成`);
+    this.heroNav(c, uid, 'detail');
     const g = this.add.graphics();
     drawCard(g, x + 40, y + 70, 360, 520, tank.rarity, { pedestal: { x: x + 220, y: y + 400, w: 200 } });
     c.add(g);
+    upgradeSeal(this, c, x + 220, y + 290, 124, RARITY_COLOR[tank.rarity]);
     c.add(unitImage(this, x + 220, y + 400, u.tank, 0, 6 * PORTRAIT_SCALE));
     c.add(starRow(this, x + 60, y + 88, u.stars, 24));
     const lv = unitLevel(u);
@@ -905,7 +1054,18 @@ export class SelectScene extends Phaser.Scene {
     c.add(textJP(this, x + 220, y + 524, lv >= cap ? '最大レベル（覚醒で上がる）' : `あと ${next - u.xp} で Lv${lv + 1}`, 20, COLORS.dim).setOrigin(0.5, 0));
     // 書の一覧
     const bx = x + 440;
-    c.add(sectionTitle(this, bx, y + 70, '経験の書を使う（書は戦闘で手に入る）', 700));
+    const preview = (xp: number) => {
+      const to = levelFromXp(u.xp + xp, cap);
+      return to > lv ? `Lv ${to} へ` : `経験値 +${xp}`;
+    };
+    const done = (msg: string) => {
+      persist();
+      this.refresh();
+      this.openTrain(uid);
+      if (this.modal) upgradeFlash(this, this.modal.c, x + 220, y + 200, msg);
+    };
+    c.add(sectionTitle(this, bx, y + 70, '経験の書を選ぶ', 700));
+    c.add(textJP(this, bx + 695, y + 70, 'ボタンの外で離すと取り消し', 17, COLORS.dim).setOrigin(1, 0));
     BOOKS.forEach((bid, k) => {
       const m = MATERIALS[bid];
       const have = materialCount(save, bid);
@@ -915,33 +1075,34 @@ export class SelectScene extends Phaser.Scene {
       c.add(bg);
       c.add(materialIcon(this, bx + 56, by + 59, bid, 72));
       c.add(textJP(this, bx + 110, by + 18, m.name, 24, m.color));
-      c.add(textJP(this, bx + 110, by + 56, `経験値 +${m.xp}`, 21, COLORS.text));
-      c.add(textJP(this, bx + 250, by + 56, `所持 ${have}冊`, 21, have > 0 ? COLORS.yellow : COLORS.dim).setName(`book-have-${bid}`));
+      c.add(textJP(this, bx + 110, by + 56, `経験値 +${m.xp}`, 19, COLORS.text));
+      const countLabel = textJP(this, bx + 371, by + 57, `所持 ${have}冊`, 18, have > 0 ? COLORS.yellow : COLORS.dim).setOrigin(1, 0).setName(`book-have-${bid}`);
+      if (countLabel.width > 108) countLabel.setScale(108 / countLabel.width, 1);
+      c.add(countLabel);
       const use = (n: number) => {
         const r = useBooks(save, u, bid, n);
-        if (r.used <= 0) return;
-        persist();
-        audio.select();
-        this.openTrain(uid);
-        const msg = r.to > r.from ? `Lv UP!  ${r.from} → ${r.to}` : `経験値 +${r.xp}`;
-        const pop = textJP(this, x + 220, y + 300, msg, 30, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 8).setDepth(400);
-        this.tweens.add({ targets: pop, y: y + 240, alpha: 0, delay: 500, duration: 900, onComplete: () => pop.destroy() });
+        if (r.used) done(r.to > r.from ? `Lv ${r.from} → ${r.to}` : `経験値 +${r.xp}`);
       };
       const ok = canUseBook(save, u, bid);
-      const one = new NeonButton(this, bx + 460, by + 59, { w: 130, h: 60, label: '1冊', size: 22, accent: COLORS.green, onPress: () => use(1) }).setName(`book-use-${bid}`);
-      one.setEnabled(ok);
-      c.add(one);
       const many = Math.min(have, booksToCap(u, bid));
-      const all = new NeonButton(this, bx + 610, by + 59, { w: 150, h: 64, label: 'まとめて', sub: ok ? `${many}冊` : ' ', subSize: 17, size: 21, accent: COLORS.yellow, onPress: () => use(many) }).setName(`book-all-${bid}`);
-      all.setEnabled(ok && many > 1);
-      c.add(all);
+      const one = new NeonButton(this, bx + 455, by + 59, {
+        w: 142, h: 82, label: '1冊', size: 23, subSize: 17, commitOnUp: true,
+        sub: ok ? preview(m.xp ?? 0) : have ? '上限' : '本がない', accent: COLORS.green, onPress: () => use(1),
+      }).setName(`book-use-${bid}`);
+      c.add(one.setEnabled(ok));
+      const all = new NeonButton(this, bx + 611, by + 59, {
+        w: 150, h: 82, label: many > 1 ? `${many}冊使う` : 'まとめて', size: 21, subSize: 17, commitOnUp: true,
+        sub: many > 1 ? preview((m.xp ?? 0) * many) : '2冊から', accent: COLORS.yellow, onPress: () => use(many),
+      }).setName(`book-all-${bid}`);
+      c.add(all.setEnabled(ok && many > 1));
     });
     // おまかせ：安い書から順に、上限のレベルまで入れる（余る分は使わない。DECISIONS 429）
-    const auto = new NeonButton(this, bx + 350, y + 548, {
-      w: 420,
-      h: 64,
+    const { xp, total, items } = planBooks(save, u);
+    const auto = new NeonButton(this, bx + 350, y + 549, {
+      w: 480, commitOnUp: true,
+      h: 70,
       label: 'おまかせで上げる',
-      sub: xpToCap(u) > 0 ? '安い書から順に、上限のレベルまで' : '最大レベル',
+      sub: total ? `小さい書から ${total}冊　${preview(xp)}` : lv >= cap ? '最大レベル' : '戦闘で書を入手',
       subSize: 17,
       size: 24,
       accent: COLORS.green,
@@ -949,22 +1110,15 @@ export class SelectScene extends Phaser.Scene {
       onPress: () => {
         const from = unitLevel(u);
         let used = 0;
-        for (const bid of BOOKS) {
-          const n = Math.min(materialCount(save, bid), booksToCap(u, bid));
-          if (n > 0 && canUseBook(save, u, bid)) used += useBooks(save, u, bid, n).used;
-        }
+        for (const { book, count } of items) used += useBooks(save, u, book, count).used;
         if (used <= 0) return;
-        persist();
-        audio.select();
-        this.openTrain(uid);
         const to = unitLevel(u);
-        const pop = textJP(this, x + 220, y + 300, to > from ? `Lv UP!  ${from} → ${to}` : `書を ${used}冊 使った`, 30, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 8).setDepth(400);
-        this.tweens.add({ targets: pop, y: y + 240, alpha: 0, delay: 500, duration: 900, onComplete: () => pop.destroy() });
+        done(to > from ? `Lv ${from} → ${to}` : `書を ${used}冊 使った`);
       },
     }).setName('train-auto');
-    auto.setEnabled(BOOKS.some((bid) => canUseBook(save, u, bid)));
+    auto.setEnabled(total > 0);
     c.add(auto);
-    c.add(new NeonButton(this, 640, y + 630, { w: 260, h: 56, label: 'もどる', size: 22, accent: COLORS.cyan, onPress: () => this.openHero(uid) }).setName('train-back'));
+    c.add(new NeonButton(this, 640, y + 630, { w: 260, h: 56, label: 'キャラ強化へ戻る', size: 22, accent: COLORS.cyan, onPress: () => this.openHero(uid, 'grow') }).setName('train-back'));
   }
 
   /** スキルの詳細（編成画面）：説明と、今のLv・次のLvの数値。どこかをタップで閉じる */
@@ -1021,16 +1175,16 @@ export class SelectScene extends Phaser.Scene {
     m.c.add(layer);
   }
 
-  /** 覚醒：同じキャラを1体素材にして星を1つ増やす（DECISIONS 248） */
+  /** 覚醒：英雄の魂を消費し、星を1つ増やす（DECISIONS 534） */
   private openFusion(uid: string) {
     const u = unitById(save, uid);
     if (!u) return;
     const tank = TANKS[u.tank];
     const { c, x, y } = this.openModal(`${tank.name}の覚醒`);
+    this.heroNav(c, uid, 'detail');
     const need = fusionCost(u);
-    // 素材：同名がいなければ、下の星の同名から自動で作る（DECISIONS 253）
-    const plan = fusionPlan(save, u);
-    const use = plan ? plan.consumed : [];
+    const have = soulCount(save, u.tank);
+    const byStone = !canFuse(save, u) && canAwakenWithStone(save, u);
     // 左：今 → 覚醒後
     const g = this.add.graphics();
     drawCard(g, x + 40, y + 70, 320, 300, tank.rarity, { pedestal: { x: x + 200, y: y + 330, w: 170 } });
@@ -1041,45 +1195,30 @@ export class SelectScene extends Phaser.Scene {
     c.add(textJP(this, x + 200, y + 440, ['スキルポイント +1', ...evolutionPlan(tank).filter((p) => p.red === u.stars + 1 - 6).map((p) => `★${evoName(weaponLabel(tank, p.weapon, WEAPONS[p.weapon].name), p.tier)}に進化`), ...(redStarSkillMult(u.stars + 1) > redStarSkillMult(u.stars) ? [`★わざ性能が大幅アップ`, `×${redStarSkillMult(u.stars).toFixed(2)} → ×${redStarSkillMult(u.stars + 1).toFixed(2)}`] : []), `HP +${Math.round(AWAKEN_HP * 100)}%・攻撃力 +${Math.round(AWAKEN_ATK * 100)}%`, ...(maxLevelFor(u.stars + 1) > maxLevel(u) ? [`最大レベル ${maxLevel(u)} → ${maxLevelFor(u.stars + 1)}`] : [])].join('\n'), 20, COLORS.green, { align: 'center' }).setOrigin(0.5, 0));
     // 右：素材
     const rx = x + 400;
-    c.add(sectionTitle(this, rx, y + 70, `素材：${matLabel(u)} ${need}体（編成中は使わない）`, 760));
-    use.forEach((m, i) => {
-      const mx = rx + (i % 4) * 190;
-      const my = y + 120 + Math.floor(i / 4) * 150;
-      const mg = this.add.graphics();
-      drawCard(mg, mx, my, 176, 136, TANKS[m.tank].rarity, { pedestal: { x: mx + 50, y: my + 128, w: 80 } });
-      c.add(mg);
-      c.add(unitImage(this, mx + 50, my + 128, m.tank, 0, 2.2 * PORTRAIT_SCALE));
-      c.add(starRow(this, mx + 8, my + 10, m.stars, 18));
-      c.add(textJP(this, mx + 92, my + 30, TANKS[m.tank].name, 18, COLORS.text, { wordWrap: { width: 80, useAdvancedWrap: true } }));
-      c.add(textJP(this, mx + 92, my + 76, `Lv${unitLevel(m)}`, 19, COLORS.dim));
-      if (skillPointsSpent(m) > 0) c.add(textJP(this, mx + 8, my + 104, 'スキル振り済み', 16, COLORS.red).setStroke('#0e0814', 4));
-    });
-    // 足りない分は空の枠
-    for (let i = use.length; i < (plan ? 0 : need); i++) {
-      const mx = rx + (i % 4) * 190;
-      const my = y + 120 + Math.floor(i / 4) * 150;
-      const mg = this.add.graphics();
-      drawCard(mg, mx, my, 176, 136, 'plain', { dim: true });
-      c.add(mg);
-      c.add(textJP(this, mx + 88, my + 68, '？', 44, COLORS.dim).setOrigin(0.5));
-    }
-    // 同名が足りないとき、SSR は覚醒石を同名1体の代わりに使える（DECISIONS 419）
-    const byStone = !plan && canAwakenWithStone(save, u);
+    c.add(sectionTitle(this, rx, y + 70, '覚醒に使うアイテム', 760));
+    const panel = this.add.graphics();
+    drawCard(panel, rx, y + 130, 760, 252, tank.rarity);
+    c.add(panel);
+    upgradeSeal(this, c, rx + 122, y + 256, 92, COLORS.cyan);
+    c.add(soulIcon(this, rx + 122, y + 256, 130));
+    c.add(textJP(this, rx + 250, y + 158, `${tank.name}の魂`, 28, COLORS.cyan));
+    c.add(textJP(this, rx + 250, y + 223, `所持 ${have}個　必要 ${need}個`, 24, COLORS.text).setName('fusion-souls'));
+    const meter = this.add.graphics();
+    drawBar(meter, rx + 250, y + 275, 455, 18, Math.min(1, have / need), have >= need ? COLORS.green : COLORS.cyan);
+    c.add(meter);
+    const note = have >= need ? `覚醒後の所持数　${have - need}個` : `あと ${need - have}個で覚醒`;
+    c.add(textJP(this, rx + 250, y + 315, note, 22, have >= need ? COLORS.green : COLORS.yellow));
     if (byStone) {
       c.add(orbIcon(this, rx + 40, y + 446, 'awaken_stone', 48));
-      c.add(textJP(this, rx + 76, y + 430, `覚醒石を1つ使って覚醒できます（持っている数 ${save.orb?.awaken ?? 0}）`, 21, COLORS.yellow));
-    } else if (!plan) c.add(textJP(this, rx + 10, y + 440, `${matLabel(u)}があと ${need} 体足りない（ガチャで増やす）`, 21, COLORS.red));
-    else {
-      if (plan.crafted.length) {
-        const made = plan.crafted.map((k) => `★${k.to}`);
-        c.add(textJP(this, rx + 10, y + 400, `${made.join('・')}の素材を自動で作って使います（${use.length}体を使う）`, 19, COLORS.yellow));
-      }
-      c.add(textJP(this, rx + 10, y + 440, '素材にしたキャラはいなくなります（レベル・スキルは引き継がない）', 19, COLORS.dim));
+      c.add(textJP(this, rx + 76, y + 430, `覚醒石1個で覚醒できます（所持 ${save.orb?.awaken ?? 0}個）`, 21, COLORS.yellow));
+    } else {
+      c.add(textJP(this, rx + 380, y + 435, '同じ英雄をもう一度手に入れると、その英雄の魂が1個増えます。', 19, COLORS.dim).setOrigin(0.5));
     }
     const go = new NeonButton(this, rx + 380, y + 560, {
       w: 340,
       h: 76,
-      label: byStone ? '覚醒石で覚醒する' : '覚醒する',
+      commitOnUp: true,
+      label: byStone ? '覚醒石で覚醒する' : have >= need ? `魂を${need}個使って覚醒` : '魂が足りません',
       size: 26,
       accent: COLORS.yellow,
       fill: 0x5a4018,
@@ -1117,15 +1256,18 @@ export class SelectScene extends Phaser.Scene {
   /** 「最強」を押したあとに1度だけ出す一言 */
   private gearBestNote: string | null = null;
 
-  private openEquip(part: GearSlot = this.gearPart) {
-    if (part !== this.gearPart) {
+  private openEquip(part: GearSlot = this.gearPart, followUid?: string | null) {
+    const uid = unitOfSlot(save, save.team[this.slot]).uid;
+    if (part !== this.gearPart || uid !== this.gearOwner) {
+      this.gearOwner = uid;
       this.gearPart = part;
       this.gearPage = 0;
       this.gearFocus = null;
       this.gearFilter = null;
     }
     const slotName = this.slot === 0 ? 'リーダー' : `仲間${this.slot}`;
-    const { c, x, y } = this.openModal(`${slotName}の装備`);
+    const { c, x, y } = this.openModal(`${TANKS[save.team[this.slot].tank].name}の${GEAR_SLOT_LABEL[part]}`);
+    this.heroNav(c, uid, 'gear');
     const slot = save.team[this.slot];
     const order = new Map(PILOT_LIST.map((p, i) => [p.id, i]));
     const has = (g: GearItem, k: GearKey) => GEAR_MAIN[g.id].key === k || g.opts.some((o) => o.k === k) || baseBonus(g)?.k === k;
@@ -1138,12 +1280,23 @@ export class SelectScene extends Phaser.Scene {
     );
     // 一覧は 3列×3段（右の「比べる」欄を広くするため。DECISIONS 478）
     const PER = 9;
+    // 強化・錬成で並び順が変わっても、今扱った品があるページに戻る。
+    if (followUid) {
+      const index = list.findIndex(g => g.uid === followUid);
+      if (index >= 0) {
+        this.gearPage = Math.floor(index / PER);
+        this.gearFocus = followUid;
+      }
+    }
     const pages = Math.max(1, Math.ceil(list.length / PER));
     this.gearPage = Math.min(this.gearPage, pages - 1);
     // 比べる相手：今この枠のこの部位に付けている装備
     const worn = gearById(save, slotEquip(slot, part));
-    const fg = gearById(save, this.gearFocus);
-    if (!fg || gearSlot(fg) !== part) this.gearFocus = slotEquip(slot, part) ?? list[0]?.uid ?? null;
+    const pageItems = list.slice(this.gearPage * PER, (this.gearPage + 1) * PER);
+    // 絞り込みやページ送りで別のページの品を誤って装備・売却しないようにする。
+    if (!pageItems.some(g => g.uid === this.gearFocus)) {
+      this.gearFocus = (pageItems.find(g => g.uid === worn?.uid) ?? pageItems[0])?.uid ?? null;
+    }
     // 矢印（上がる・下がる）。絵が無ければ ▲▼
     const arrow = (ax: number, ay: number, up: boolean, size: number) => {
       const im = uiGearIcon(this, ax, ay, up ? 'up' : 'down', size);
@@ -1183,6 +1336,7 @@ export class SelectScene extends Phaser.Scene {
         accent: p === part ? COLORS.yellow : COLORS.dim,
         onPress: () => p !== part && this.openEquip(p),
       }).setName(`gear-tab-${p}`);
+      tab.setSelected(p === part);
       tab.label.setX(16);
       if (p !== part) tab.label.setColor('#a090b0');
       c.add(tab);
@@ -1220,6 +1374,7 @@ export class SelectScene extends Phaser.Scene {
       }).setName('gear-sort'),
     );
     const turn = (d: number) => {
+      if (pages < 2) return;
       this.gearPage = (this.gearPage + d + pages) % pages;
       this.openEquip();
     };
@@ -1233,6 +1388,7 @@ export class SelectScene extends Phaser.Scene {
       w: 184,
       h: 56,
       label: '最強',
+      commitOnUp: true,
       sub: canBest ? '強いのに替える' : 'そろっている',
       subSize: 14,
       icon: UI_GEAR_SHEET_KEY,
@@ -1247,8 +1403,7 @@ export class SelectScene extends Phaser.Scene {
           persist();
           this.refresh();
         }
-        this.gearFocus = slotEquip(save.team[this.slot], part) ?? this.gearFocus;
-        this.openEquip();
+        this.openEquip(part, slotEquip(save.team[this.slot], part));
       },
     }).setName('gear-best');
     c.add(best);
@@ -1266,7 +1421,7 @@ export class SelectScene extends Phaser.Scene {
     // 一覧（3列×3段）。札は「絵・◆レベル・強化値・強さのゲージ・名前・矢印・付けている人の顔」（DECISIONS 478）
     const cw = 172;
     const ch = 140;
-    list.slice(this.gearPage * PER, this.gearPage * PER + PER).forEach((gi, i) => {
+    pageItems.forEach((gi, i) => {
       const pl = PILOTS[gi.id];
       const cx = x + 30 + (i % 3) * (cw + 10);
       const cy = y + 128 + Math.floor(i / 3) * (ch + 10);
@@ -1280,6 +1435,7 @@ export class SelectScene extends Phaser.Scene {
       c.add(lvPips(cx + 10, cy + 12, gearLv(gi), 5));
       if (gearPlus(gi) > 0) c.add(textPX(this, cx + cw - 10, cy + 10, `+${gearPlus(gi)}`, 24, COLORS.yellow).setOrigin(1, 0).setStroke('#1a0e06', 5));
       // 今付けている物より強いか（矢印。はっきり強い・弱い時は2本）
+      c.add(textJP(this, cx + 99, cy + 81, rar, 16, RARITY_COLOR[rar]).setOrigin(0, 0.5));
       const t = trendArrows(gi, worn);
       for (let a = 0; a < Math.abs(t); a++) c.add(arrow(cx + cw - 22 - a * 22, cy + 48, t > 0, 24));
       // 付けている人は小さな顔
@@ -1301,11 +1457,12 @@ export class SelectScene extends Phaser.Scene {
         c.add(li ? li.setName('gear-card-lock') : textJP(this, cx + 8, cy + 84, 'ロック', 14, COLORS.yellow));
       }
       const zone = this.add.zone(cx + cw / 2, cy + ch / 2, cw, ch).setInteractive({ useHandCursor: true });
-      zone.on('pointerdown', () => {
+      bindCard(zone, g, () => {
+        if (this.gearFocus === gi.uid) return;
         audio.select();
         this.gearFocus = gi.uid;
         this.openEquip();
-      });
+      }, turn);
       zone.setName(`gear-${gi.uid}`);
       // 種類の最初の1つには種類名でも辿れる名前（テスト・互換）
       if (!list.slice(0, this.gearPage * PER + i).some((o) => o.id === gi.id)) zone.setName(`pilot-${gi.id}`);
@@ -1367,9 +1524,9 @@ export class SelectScene extends Phaser.Scene {
     const top0 = y + 214;
     const AREA = 194;
     const shown = rows.slice(0, 9);
-    const rh = Math.max(20, Math.min(34, Math.floor(AREA / Math.max(1, shown.length))));
+    const rh = Math.max(19, Math.min(42, Math.floor((AREA - (rows.length > shown.length ? 21 : 0)) / Math.max(1, shown.length))));
     const BX = rx + 186;
-    const BW = 236;
+    const BW = 146;
     shown.forEach((r, k) => {
       const cy0 = top0 + k * rh + rh / 2;
       const off = !r.active || (r.unique && r.next > 0 && uniqOff);
@@ -1382,12 +1539,12 @@ export class SelectScene extends Phaser.Scene {
         xg.lineStyle(3, COLORS.red, 0.95).lineBetween(rx + 22, cy0 - 10, rx + 42, cy0 + 10).lineBetween(rx + 42, cy0 - 10, rx + 22, cy0 + 10);
         c.add(xg);
       }
-      const lab = textJP(this, rx + 50, cy0, effectLabel(r.k), 15, off ? COLORS.dim : GEAR_KEY[r.k].cls ? COLORS.yellow : COLORS.text).setOrigin(0, 0.5);
+      const lab = textJP(this, rx + 50, cy0, effectLabel(r.k), 18, off ? COLORS.dim : GEAR_KEY[r.k].cls ? COLORS.yellow : COLORS.text).setOrigin(0, 0.5);
       if (lab.width > BX - rx - 58) lab.setScale((BX - rx - 58) / lab.width);
       c.add(lab);
       const valColor = off ? COLORS.dim : tr > 0 ? COLORS.green : tr < 0 ? COLORS.red : COLORS.text;
       if (r.unique) {
-        c.add(textJP(this, rx + RW - 14, cy0, r.next > 0 ? (off ? '固有・無効' : '固有') : '−', 17, r.next > 0 ? (off ? COLORS.dim : COLORS.yellow) : COLORS.red).setOrigin(1, 0.5).setName(`gear-row-${r.k}`));
+        c.add(textJP(this, rx + RW - 40, cy0, r.next > 0 ? (off ? '固有・無効' : '固有') : '−', 17, r.next > 0 ? (off ? COLORS.dim : COLORS.yellow) : COLORS.red).setOrigin(1, 0.5).setName(`gear-row-${r.k}`));
         return;
       }
       // バー：大きい方を満タンにして、今と選んだ物の差を色で見せる
@@ -1406,10 +1563,15 @@ export class SelectScene extends Phaser.Scene {
         else if (fn > fx) bg.fillStyle(COLORS.red, off ? 0.3 : 0.55).fillRect(BX + 2 + iw * fx, cy0 - bh / 2 + 2, iw * (fn - fx), bh - 4);
       }
       c.add(bg);
-      if (tr !== 0) c.add(arrow(BX + BW + 16, cy0, tr > 0, Math.min(22, rh - 4)));
-      c.add(textJP(this, rx + RW - 14, cy0, r.next ? effectAmount(r.k, r.next) : '−', 18, r.next ? valColor : COLORS.red).setOrigin(1, 0.5).setStroke('#0e0814', 4).setName(`gear-row-${r.k}`));
+      if (worn && !same) {
+        const current = textJP(this, rx + RW - 153, cy0, r.now ? effectAmount(r.k, r.now) : '−', 17, COLORS.dim).setOrigin(1, 0.5);
+        if (current.width > 86) current.setScale(86 / current.width, 1);
+        c.add(current.setName(`gear-before-${r.k}`));
+        c.add(textJP(this, rx + RW - 131, cy0, '→', 20, valColor).setOrigin(0.5));
+      }
+      c.add(textJP(this, rx + RW - 40, cy0, r.next ? effectAmount(r.k, r.next) : '−', 18, r.next ? valColor : COLORS.red).setOrigin(1, 0.5).setStroke('#0e0814', 4).setName(`gear-row-${r.k}`));
     });
-    if (rows.length > shown.length) c.add(textJP(this, rx + RW - 14, top0 + AREA - 4, `ほか${rows.length - shown.length}つ（押すと読める）`, 14, COLORS.dim).setOrigin(1, 1));
+    if (rows.length > shown.length) c.add(textJP(this, rx + RW - 40, top0 + AREA - 4, `ほか${rows.length - shown.length}つ（押すと読める）`, 14, COLORS.dim).setOrigin(1, 1));
     // くわしい文字はタップで大きく（DECISIONS 356）
     zoomArea(this, c, rx + 6, top0 - 4, RW - 12, AREA + 6, () => {
       const ln = (k: GearKey, v: number, extra = '') => `${effectLabel(k)} ${effectAmount(k, v)}${extra}${GEAR_KEY[k].note ? `\n　${GEAR_KEY[k].note}` : ''}`;
@@ -1454,6 +1616,7 @@ export class SelectScene extends Phaser.Scene {
     const eqBtn = new NeonButton(this, rx + 430, y + 548, {
       w: 270,
       h: 64,
+      commitOnUp: true,
       label: here ? 'はずす' : usedBy >= 0 ? '付け替える' : '装備する',
       sub: here ? slotName : usedBy >= 0 ? `${usedBy === 0 ? 'リーダー' : `仲間${usedBy}`}から` : slotName,
       subSize: 16,
@@ -1472,6 +1635,7 @@ export class SelectScene extends Phaser.Scene {
     const sell = new NeonButton(this, rx + 95, y + 606, {
       w: 170,
       h: 44,
+      commitOnUp: true,
       label: `売る +${sellPrice(f)}金`,
       sub: refund > 0 ? `強化石${refund}個も戻る` : undefined,
       subSize: 12,
@@ -1538,7 +1702,7 @@ export class SelectScene extends Phaser.Scene {
       const b = next[i];
       const scale = Math.max(1, a, b) * 1.15;
       const bx = cx + 30;
-      const bw = 104;
+      const bw = 80;
       const bg = this.add.graphics();
       drawBar(bg, bx, cy - 7, bw, 14, 0, COLORS.text);
       const iw = bw - 4;
@@ -1549,7 +1713,12 @@ export class SelectScene extends Phaser.Scene {
       const d = b - a;
       const vt = textJP(this, bx + bw + 6, cy, `${b}`, 17, d > 0 ? COLORS.green : d < 0 ? COLORS.red : COLORS.text).setOrigin(0, 0.5).setStroke('#0e0814', 4).setName(`gear-hero-${k}`);
       c.add(vt);
-      if (d !== 0) c.add(textJP(this, bx + bw + 12 + vt.width, cy, `${d > 0 ? '+' : ''}${Math.round(d * 10) / 10}`, 14, d > 0 ? COLORS.green : COLORS.red).setOrigin(0, 0.5).setStroke('#0e0814', 3));
+      if (d !== 0) {
+        const change = textJP(this, bx + bw + 12 + vt.width, cy, `${d > 0 ? '+' : ''}${Math.round(d * 10) / 10}`, 15, d > 0 ? COLORS.green : COLORS.red).setOrigin(0, 0.5).setStroke('#0e0814', 3);
+        const space = Math.max(24, cx + 230 - change.x);
+        if (change.width > space) change.setScale(space / change.width, 1);
+        c.add(change);
+      }
     });
   }
 
@@ -1597,7 +1766,7 @@ export class SelectScene extends Phaser.Scene {
     root.add(new NeonButton(this, 640 + 140, py + PH - 40, { w: 240, h: 52, label: '閉じる', size: 21, accent: COLORS.magenta, onPress: close }).setName('gear-filter-close'));
   }
 
-  private openGearEnhance(gearUid: string) {
+  private openGearEnhance(gearUid: string, gained?: number) {
     const f = save.gear.find((g) => g.uid === gearUid);
     if (!f) return;
     (this.children.getByName('gear-enhance-panel') as Phaser.GameObjects.Container | null)?.destroy(true);
@@ -1605,7 +1774,7 @@ export class SelectScene extends Phaser.Scene {
     const dim = this.add.graphics();
     dim.fillStyle(0x07040c, 0.72).fillRect(-640, -360, 2560, 1440);
     root.add([dim, this.add.zone(640, 360, 2560, 1440).setInteractive()]);
-    const PW = 700;
+    const PW = 984;
     const px = 640 - PW / 2;
     const py = 60;
     const PH = 600;
@@ -1616,11 +1785,25 @@ export class SelectScene extends Phaser.Scene {
     const plus = gearPlus(f);
     const cost = enhanceCost(f);
     const close = () => root.destroy(true);
-    root.add(gearIcon(this, px + 70, py + 70, f.id, 84, gearRarity(f)));
-    const title = textJP(this, px + 130, py + 30, `${pl.name}を強化`, 26, COLORS.yellow);
-    if (title.width > PW - 160) title.setScale((PW - 160) / title.width);
+    const rarity = gearRarity(f);
+    const artX = px + 164;
+    const side = this.add.graphics();
+    drawCard(side, px + 24, py + 30, 280, 356, rarity);
+    root.add(side);
+    upgradeSeal(this, root, artX, py + 194, 104, RARITY_COLOR[rarity]);
+    root.add(gearIcon(this, artX, py + 194, f.id, 132, rarity));
+    root.add(textJP(this, artX, py + 60, `${rarity}　${GEAR_SLOT_LABEL[gearSlot(f)]}　Lv ${gearLv(f)}`, 21, RARITY_COLOR[rarity]).setOrigin(0.5));
+    root.add(textJP(this, artX, py + 341, `強化 ${plus} / ${GEAR_ENHANCE.max}`, 21, COLORS.text).setOrigin(0.5));
+    const tx = px + 330;
+    const title = textJP(this, tx, py + 47, pl.name, 32, COLORS.yellow).setOrigin(0, 0.5).setStroke('#1b1022', 4);
+    if (title.width > 358) title.setScale(358 / title.width);
     root.add(title);
-    root.add(textPX(this, px + 130, py + 70, cost ? `+${plus}  →  +${plus + 1}` : `+${plus}（最大）`, 34, cost ? COLORS.green : COLORS.yellow).setName('enh-plus'));
+    root.add(textJP(this, px + PW - 40, py + 47, cost ? `+${plus}  →  +${plus + 1}` : `+${plus}（最大）`, 32, cost ? COLORS.green : COLORS.yellow)
+      .setOrigin(1, 0.5).setName('enh-plus'));
+    for (let i = 0; i < GEAR_ENHANCE.max; i++) {
+      const w = 606 / GEAR_ENHANCE.max;
+      side.fillStyle(i < plus ? COLORS.yellow : i === plus ? COLORS.green : 0x5e5372).fillRoundedRect(tx + i * w, py + 80, w - 4, 9, 3);
+    }
     // 効果ごとの 今 → 強化後
     type Line = { k: GearKey; now: number; next: number | null };
     const lines: Line[] = [];
@@ -1628,52 +1811,59 @@ export class SelectScene extends Phaser.Scene {
     if (bNow) lines.push({ k: bNow.k, now: bNow.v, next: cost ? baseBonus(f, plus + 1)!.v : null });
     if (!pl.legend) lines.push({ k: GEAR_MAIN[f.id].key, now: mainValue(f, plus), next: cost ? mainValue(f, plus + 1) : null });
     for (const o of f.opts) lines.push({ k: o.k, now: optValue(o, gearLv(f), plus), next: cost ? optValue(o, gearLv(f), plus + 1) : null });
-    let ly = py + 132;
-    root.add(textJP(this, px + 40, ly, '効果', 18, COLORS.dim));
-    root.add(textJP(this, px + 470, ly, '今', 18, COLORS.dim).setOrigin(1, 0));
-    if (cost) root.add(textJP(this, px + 650, ly, '強化後', 18, COLORS.dim).setOrigin(1, 0));
-    ly += 30;
+    let ly = py + 107;
+    root.add(textJP(this, tx, ly, '装備効果', 20, COLORS.dim));
+    root.add(textJP(this, tx + 405, ly, '現在', 20, COLORS.dim).setOrigin(1, 0));
+    if (cost) root.add(textJP(this, tx + 592, ly, '強化後', 20, COLORS.green).setOrigin(1, 0));
+    ly += 34;
+    const rowH = Math.min(65, Math.floor((pl.legend ? 208 : 244) / Math.max(1, lines.length)));
+    const amount = (x: number, y: number, value: string, tint: number) => {
+      const t = textJP(this, x, y, value, 24, tint).setOrigin(1, 0.5);
+      if (t.width > 132) t.setScale(132 / t.width, 1);
+      root.add(t);
+    };
     for (const l of lines) {
-      const lg = this.add.graphics();
-      lg.lineStyle(1, 0x5a4a70, 0.6).lineBetween(px + 30, ly + 38, px + PW - 30, ly + 38);
-      root.add(lg);
-      const im = optIcon(this, px + 52, ly + 19, l.k, 28);
+      const cy = ly + rowH / 2;
+      side.fillStyle(0x100c20, 0.66).fillRoundedRect(tx, ly, 608, rowH - 4, 9);
+      const im = optIcon(this, tx + 25, cy, l.k, 30);
       if (im) root.add(im);
-      const lab = textJP(this, px + 76, ly + 19, effectLabel(l.k), 21, COLORS.text).setOrigin(0, 0.5);
-      if (lab.width > 290) lab.setScale(290 / lab.width);
+      const lab = textJP(this, tx + 52, cy, effectLabel(l.k), 22, COLORS.text).setOrigin(0, 0.5);
+      if (lab.width > 212) lab.setScale(212 / lab.width);
       root.add(lab);
-      root.add(textJP(this, px + 470, ly + 19, effectAmount(l.k, l.now), 23, COLORS.text).setOrigin(1, 0.5));
+      amount(tx + 405, cy, effectAmount(l.k, l.now), COLORS.text);
       if (l.next !== null) {
-        root.add(textJP(this, px + 500, ly + 19, '→', 21, COLORS.dim).setOrigin(0, 0.5));
-        root.add(textJP(this, px + 650, ly + 19, effectAmount(l.k, l.next), 23, COLORS.green).setOrigin(1, 0.5));
+        root.add(textJP(this, tx + 429, cy, '→', 22, COLORS.dim).setOrigin(0.5));
+        amount(tx + 592, cy, effectAmount(l.k, l.next), COLORS.green);
       }
-      ly += 42;
+      ly += rowH;
     }
-    if (pl.legend) {
-      root.add(textJP(this, px + 40, ly + 4, '固有効果は強化しても変わらない', 18, COLORS.dim));
-      ly += 32;
-    }
-    // 要るもの：持っている数 / 要る数（足りなければ赤）
-    const my = py + PH - 170;
+    if (pl.legend) root.add(textJP(this, tx, ly + 6, '固有効果は変わりません', 18, COLORS.dim));
+    // 所持数と必要数を分け、足りない素材は不足分を明記する。
+    const my = py + 404;
     if (cost) {
-      root.add(textJP(this, px + 40, my, '使うもの（持っている数 / 要る数）', 18, COLORS.dim));
-      const need: [string, number, number][] = [
-        ['stone', cost.stone, materialCount(save, 'stone')],
-        ...(cost.gem > 0 ? [['gem', cost.gem, materialCount(save, 'gem')] as [string, number, number]] : []),
+      const need: { id: 'stone' | 'gem' | 'coin'; label: string; n: number; have: number }[] = [
+        { id: 'stone', label: MATERIALS.stone.name, n: cost.stone, have: materialCount(save, 'stone') },
+        ...(cost.gem > 0 ? [{ id: 'gem' as const, label: MATERIALS.gem.name, n: cost.gem, have: materialCount(save, 'gem') }] : []),
+        { id: 'coin', label: '金貨', n: cost.coins, have: save.coins },
       ];
-      let ix = px + 60;
-      need.forEach(([mid, n, have]) => {
-        root.add(materialIcon(this, ix, my + 50, mid as 'stone' | 'gem', 40));
-        const t = textJP(this, ix + 28, my + 50, `${MATERIALS[mid as 'stone'].name} ${have}/${n}`, 22, have >= n ? COLORS.text : COLORS.red).setOrigin(0, 0.5);
-        root.add(t);
-        ix += t.width + 80;
+      const w = (PW - 48) / need.length;
+      need.forEach(({ id, label, n, have }, i) => {
+        const x = px + 24 + i * w;
+        side.fillStyle(0x0e0b20, 0.86).fillRoundedRect(x + 4, my, w - 8, 86, 12);
+        side.lineStyle(1.6, have >= n ? 0x876638 : COLORS.red).strokeRoundedRect(x + 4, my, w - 8, 86, 12);
+        if (id !== 'coin') root.add(materialIcon(this, x + 49, my + 43, id, 53));
+        else root.add(currencyIcon(this, x + 49, my + 43, 'coins', 50));
+        root.add(textJP(this, x + 90, my + 13, `${label} ×${n}`, 23, COLORS.text));
+        const info = have >= n ? `所持 ${have.toLocaleString('ja-JP')}` : `あと ${n - have} 必要`;
+        root.add(textJP(this, x + 90, my + 47, info, 19, have >= n ? COLORS.dim : 0xff988c).setName('need-' + id));
       });
-      root.add(textJP(this, ix, my + 50, `金貨 ${save.coins}/${cost.coins}`, 22, save.coins >= cost.coins ? COLORS.yellow : COLORS.red).setOrigin(0, 0.5));
-    } else root.add(textJP(this, 640, my + 40, `+${GEAR_ENHANCE.max} まで強化した`, 24, COLORS.yellow).setOrigin(0.5));
-    const go = new NeonButton(this, px + PW - 200, py + PH - 52, {
-      w: 300,
-      h: 68,
-      label: '強化する',
+    } else root.add(textJP(this, 640, my + 40, `+${GEAR_ENHANCE.max} まで強化しました`, 24, COLORS.yellow).setOrigin(0.5));
+    const can = canEnhanceGear(save, f.uid);
+    const go = new NeonButton(this, px + PW - 254, py + PH - 55, {
+      w: 438,
+      h: 76,
+      commitOnUp: true,
+      label: can ? '強化する' : cost ? '素材・金貨を確認' : '強化完了',
       icon: menuIconKey('forge'),
       size: 26,
       accent: COLORS.green,
@@ -1682,17 +1872,15 @@ export class SelectScene extends Phaser.Scene {
         const np = enhanceGear(save, f.uid);
         if (np === null) return;
         persist();
-        audio.select();
         this.refresh();
-        this.openEquip();
-        this.openGearEnhance(f.uid);
-        const pop = textPX(this, 640, py + 90, `+${np}`, 52, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 8).setDepth(600);
-        this.tweens.add({ targets: pop, y: py + 40, alpha: 0, duration: 900, ease: 'Cubic.out', onComplete: () => pop.destroy() });
+        this.openEquip(this.gearPart, f.uid);
+        this.openGearEnhance(f.uid, np);
       },
     }).setName('gear-enhance-go');
-    go.setEnabled(canEnhanceGear(save, f.uid));
+    if (gained !== undefined) upgradeFlash(this, root, artX, py + 123, `強化成功  +${gained}`);
+    go.setEnabled(can);
     root.add(go);
-    root.add(new NeonButton(this, px + 150, py + PH - 52, { w: 220, h: 60, label: '閉じる', size: 22, accent: COLORS.magenta, onPress: close }).setName('gear-enhance-close'));
+    root.add(new NeonButton(this, px + 246, py + PH - 55, { w: 416, h: 70, label: '装備へ戻る', size: 22, accent: COLORS.magenta, onPress: close }).setName('gear-enhance-close'));
   }
 
   /** 錬成：錬成石で装備の数値・オプションを引き直す（DECISIONS 419）。装備の詳細の上に小さく重ねる */
@@ -1721,7 +1909,7 @@ export class SelectScene extends Phaser.Scene {
       audio.select();
       close();
       this.refresh();
-      this.openEquip();
+      this.openEquip(this.gearPart, f.uid);
       const after = gearRarity(f);
       const pop = textJP(this, 640, 300, before === after ? '錬成した！' : `錬成した！ ${before} → ${after}`, 34, after === 'SSR' ? COLORS.yellow : COLORS.green).setOrigin(0.5).setStroke('#1a0e06', 8).setDepth(500);
       this.tweens.add({ targets: pop, y: 250, alpha: 0, delay: 600, duration: 700, ease: 'Cubic.out', onComplete: () => pop.destroy() });
@@ -1732,7 +1920,7 @@ export class SelectScene extends Phaser.Scene {
     ];
     modes.forEach(([mode, label], i) => {
       const cost = rerollCost(mode);
-      const b = new NeonButton(this, 490 + i * 300, py + 236, { w: 280, h: 60, label, sub: `錬成石 ${cost}つ`, size: 20, accent: 0x7fe0a0, onPress: () => doIt(mode) }).setName(`reforge-${mode}`);
+      const b = new NeonButton(this, 490 + i * 300, py + 236, { w: 280, h: 60, label, commitOnUp: true, sub: `錬成石 ${cost}つ`, size: 20, accent: 0x7fe0a0, onPress: () => doIt(mode) }).setName(`reforge-${mode}`);
       b.setEnabled(have >= cost);
       root.add(b);
     });

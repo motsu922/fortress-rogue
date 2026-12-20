@@ -1,7 +1,7 @@
 import { BGM, TITLE_BGM, bgmUrl } from '../data/bgm';
 import type { BgmId } from '../data/bgm';
 import { settings } from '../ui/settings';
-import { SFX_DEFAULT_VOL, SFX_IDS, SFX_VOL, sfxUrl } from '../data/sfx';
+import { COMMON_SFX_IDS, SFX_DEFAULT_VOL, SFX_VOL, sfxUrl } from '../data/sfx';
 import type { SfxId } from '../data/sfx';
 import { fetchAudioData } from './fetchAudio';
 
@@ -65,7 +65,7 @@ class AudioEngine {
       ctx.addEventListener?.('statechange', () => {
         if (ctx.state === 'running') this.gestureTries = 0;
       });
-      this.loadSfx();
+      for (const id of COMMON_SFX_IDS) this.preloadSfx(id);
     }
     // 'suspended' だけでなく、iPhone の 'interrupted'（裏に回った・電話など）からも戻す（DECISIONS 500）
     if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
@@ -170,16 +170,17 @@ class AudioEngine {
 
   // ---------- 効果音の音源 ----------
   private sfxBufs = new Map<SfxId, AudioBuffer>();
-  /** 効果音の音源をすべて読み込む（合わせて約400KB。届いたものから使う） */
-  private loadSfx() {
-    const ctx = this.ctx!;
-    for (const id of SFX_IDS) {
-      if (this.sfxBufs.has(id)) continue; // 作り直した時は読み込み済みの音源をそのまま使う
-      fetchAudioData(sfxUrl(id))
-        .then((data) => new Promise<AudioBuffer>((res, rej) => void ctx.decodeAudioData(data, res, rej)))
-        .then((b) => void this.sfxBufs.set(id, b))
-        .catch(() => undefined);
-    }
+  private loadingSfx = new Set<SfxId>();
+  /** 画面をまたいで同じ音源を要求しても、読み込み・デコードは一度だけ。 */
+  preloadSfx(id: SfxId) {
+    const ctx = this.ctx;
+    if (!ctx || this.sfxBufs.has(id) || this.loadingSfx.has(id)) return;
+    this.loadingSfx.add(id);
+    fetchAudioData(sfxUrl(id))
+      .then((data) => new Promise<AudioBuffer>((res, rej) => void ctx.decodeAudioData(data, res, rej)))
+      .then((b) => void this.sfxBufs.set(id, b))
+      .catch(() => undefined)
+      .finally(() => this.loadingSfx.delete(id));
   }
   /** 音源を鳴らす。読み込めていなければ false（呼び出し側が合成音で鳴らす） */
   private sample(id: SfxId, vol = 1, rate = 1, when = 0): AudioBufferSourceNode | null {
@@ -235,6 +236,39 @@ class AudioEngine {
     o.connect(g).connect(bus ?? this.sfxBus!);
     o.start(t);
     o.stop(t + dur + 0.05);
+  }
+
+  /** 祭壇の共鳴。抽選の中身と関係なく同じ和音から始める。 */
+  crystalChord(high: boolean) {
+    if (!this.ok) return;
+    const base = high ? 554.37 : 369.99;
+    for (const [i, ratio] of [1, 1.5, 2, 3].entries()) {
+      this.tone('sine', base * ratio, base * ratio, 1.1, 0.086 / ratio, i * 0.075);
+    }
+  }
+
+  /** 赤い光と同時に原音を等速で鳴らす。音源が使えない時だけ従来の合成音で補う。 */
+  summonAlert() {
+    if (!this.ok || !this.ctx || this.sample('summon_alert')) return;
+    this.tone('sine', 960, 325, 0.115, 0.28);
+    this.tone('triangle', 1650, 720, 0.055, 0.095);
+    const ctx = this.ctx;
+    for (const [ratio, delay, volume] of [[1, 0, 0.17], [1.009, 0.009, 0.084], [2, 0, 0.034], [1, 0.155, 0.04]]) {
+      const start = ctx.currentTime + 0.086 + delay;
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(520 * ratio, start);
+      osc.frequency.exponentialRampToValueAtTime(2130 * ratio, start + 0.073);
+      osc.frequency.exponentialRampToValueAtTime(1550 * ratio, start + 0.28);
+      osc.frequency.exponentialRampToValueAtTime(1320 * ratio, start + 0.89);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(volume, start + 0.022);
+      gain.gain.exponentialRampToValueAtTime(volume * 0.42, start + 0.21);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.96);
+      osc.connect(gain).connect(this.sfxBus!);
+      osc.start(start);
+      osc.stop(start + 1);
+    }
   }
 
   /** 木の札を叩いたような軽い音 */

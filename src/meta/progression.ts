@@ -1,11 +1,11 @@
 /**
  * 英雄の成長：所持キャラ（個体）ごとに、レベル（戦闘の経験値）と覚醒（星）でスキルポイントを得て、
  * わざ（基本・2つ目・固有スキル）のスキルレベルを好きに上げる。スキルレベルは威力・効果を高める（戦闘側は Battle.skillPower）。
- * 覚醒＝星が1つ増えること：同じキャラ（同名）を1体素材にする。覚醒1回ごとにスキルポイント +1・HP と攻撃力が上がる（DECISIONS 248）。
+ * 覚醒＝星が1つ増えること：その英雄の魂を使う。覚醒1回ごとにスキルポイント +1・HP と攻撃力が上がる（DECISIONS 248）。
  */
 import { TANKS } from '../data/tanks';
 import type { WeaponId } from '../data/weapons';
-import { STAR_MAX, inTeam, initialStars, syncOwned } from './collection';
+import { STAR_MAX, initialStars, soulCount } from './collection';
 import type { HeroUnit, SaveData } from './collection';
 
 export const PROGRESSION = {
@@ -86,88 +86,32 @@ export function giveXp(u: HeroUnit, amount: number): { from: number; to: number 
   return to > from ? { from, to } : null;
 }
 
-// ---------- 覚醒（星が増えること。DECISIONS 248） ----------
-//  ★3（R）・★4（SR）・★5（SSR）で入手。素材はいつも同じキャラ（同名）を1体。
-//  ★3→★4：★3以上の同名1体。★4→★5：★4以上の同名1体。★5→★6 から先（赤★6 まで）：★5以上の同名1体。
+// ---------- 覚醒（DECISIONS 534） ----------
+/** 従来、同名の素材を初期星から作るのに必要だった人数を、魂の必要数に換算する。 */
+export function fusionCost(u: Pick<HeroUnit, 'stars' | 'tank'>): number {
+  return 2 ** Math.max(0, Math.min(5, u.stars) - initialStars(u.tank));
+}
 
-/** 次の段階に必要な素材の数（いつも1体） */
-export function fusionCost(u: HeroUnit): number {
-  void u;
-  return 1;
+/** 旧データの重複英雄は本人の分と、それまでに使った覚醒素材の分を合わせる。 */
+export function soulValue(u: HeroUnit): number {
+  let value = 1;
+  for (let stars = initialStars(u.tank); stars < u.stars; stars++) value += fusionCost({ tank: u.tank, stars });
+  return value;
 }
-/** 素材に必要な星（★5までは今の星と同じ、★5からは ★5） */
-export function fusionMaterialStars(u: HeroUnit): number {
-  return Math.min(5, u.stars);
-}
-/** 素材は同じキャラでなければならないか（いつも同名） */
-export function fusionNeedsSameName(u: HeroUnit): boolean {
-  void u;
-  return true;
-}
-/** 素材にできる個体：自分と編成中を除く、同じキャラで必要な星以上（星・経験値の低い順） */
-export function fusionMaterials(save: SaveData, u: HeroUnit): HeroUnit[] {
-  const min = fusionMaterialStars(u);
-  return save.units
-    .filter((x) => x.uid !== u.uid && inTeam(save, x.uid) < 0 && x.tank === u.tank && x.stars >= min)
-    .sort((a, b) => a.stars - b.stars || a.xp - b.xp || skillPointsSpent(a) - skillPointsSpent(b));
-}
-/**
- * 覚醒の段取り：使う個体と、その中で先に自動で作る素材の段階（DECISIONS 253）。
- * 必要な星の同名がいなければ、1つ下の星の同名2体（それも無ければさらに下から）を自動で覚醒させて素材を作る。
- * 例：★4→★5 で★4の同名がいなくても、★3の同名が2体あれば ★3＋★3→★4 を作ってそれを素材にする。
- *     ★5の素材は★4の素材2つ分（★3からなら4体）。今ある高い星の個体を先に使い、足りない分だけ作る。
- */
-export interface FusionPlan {
-  /** 消える個体（直接の素材と、素材を作るのに使った個体のすべて） */
-  consumed: HeroUnit[];
-  /** 自動で作る素材の覚醒（土台の個体と、なる星）。作る順 */
-  crafted: { base: HeroUnit; to: number }[];
-}
-export function fusionPlan(save: SaveData, u: HeroUnit): FusionPlan | null {
-  if (u.stars >= STAR_MAX) return null;
-  const pool = save.units
-    .filter((x) => x.uid !== u.uid && inTeam(save, x.uid) < 0 && x.tank === u.tank)
-    .sort((a, b) => a.stars - b.stars || a.xp - b.xp || skillPointsSpent(a) - skillPointsSpent(b));
-  const used = new Set<string>();
-  const crafted: FusionPlan['crafted'] = [];
-  const floor = Math.min(...pool.map((x) => x.stars), 99);
-  // 星 m 以上の同名を1体そろえる。そろえた個体（土台）と、使った個体を返す
-  const obtain = (m: number): { top: HeroUnit; used: HeroUnit[] } | null => {
-    const d = pool.find((x) => !used.has(x.uid) && x.stars >= m);
-    if (d) {
-      used.add(d.uid);
-      return { top: d, used: [d] };
-    }
-    if (m - 1 < floor) return null;
-    const mark = crafted.length;
-    const a = obtain(m - 1);
-    if (!a) return null;
-    const b = obtain(Math.min(5, m - 1));
-    if (!b) {
-      a.used.forEach((x) => used.delete(x.uid));
-      crafted.length = mark;
-      return null;
-    }
-    crafted.push({ base: a.top, to: m });
-    return { top: a.top, used: [...a.used, ...b.used] };
-  };
-  const got = obtain(fusionMaterialStars(u));
-  return got ? { consumed: got.used, crafted } : null;
-}
+
 export function canFuse(save: SaveData, u: HeroUnit): boolean {
-  return !!fusionPlan(save, u);
+  return u.stars < STAR_MAX && soulCount(save, u.tank) >= fusionCost(u);
 }
-/** 覚醒する。素材（足りなければ自動で作った素材と、その材料）の個体は消える。戻り値：消えた個体 */
-export function fuse(save: SaveData, uid: string): HeroUnit[] | null {
-  const u = save.units.find((x) => x.uid === uid);
-  if (!u) return null;
-  const plan = fusionPlan(save, u);
-  if (!plan) return null;
-  const gone = new Set(plan.consumed.map((m) => m.uid));
-  save.units = save.units.filter((x) => !gone.has(x.uid));
+
+/** 本人の経験値やスキルはそのまま、同じ英雄の魂だけを消費する。 */
+export function fuse(save: SaveData, uid: string): boolean {
+  const u = save.units.find(x => x.uid === uid);
+  if (!u || !save.souls || !canFuse(save, u)) return false;
+  const left = soulCount(save, u.tank) - fusionCost(u);
+  if (left > 0) save.souls[u.tank] = left;
+  else delete save.souls[u.tank];
   u.stars++;
-  syncOwned(save);
-  return plan.consumed;
+  return true;
 }
 
 /** 保存データの読み戻し：壊れたスキルレベルを捨てる */

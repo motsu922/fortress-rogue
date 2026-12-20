@@ -57,6 +57,24 @@ export function canUseBook(save: SaveData, u: HeroUnit, book: MaterialId): boole
   return BOOKS.includes(book) && materialCount(save, book) > 0 && xpToCap(u) > 0;
 }
 
+/** おまかせ強化の内訳。表示と確定に同じ冊数を使い、上限を超えた経験値は含めない。 */
+export function planBooks(save: SaveData, u: HeroUnit) {
+  const items: { book: MaterialId; count: number }[] = [];
+  const limit = xpToCap(u);
+  let xp = 0, total = 0;
+  for (const book of BOOKS) {
+    if (xp >= limit) break;
+    const value = MATERIALS[book].xp ?? 0;
+    if (value <= 0) continue;
+    const count = Math.min(materialCount(save, book), Math.ceil((limit - xp) / value));
+    if (count <= 0) continue;
+    items.push({ book, count });
+    total += count;
+    xp += count * value;
+  }
+  return { items, total, xp: Math.min(xp, limit) };
+}
+
 /**
  * 書を使う（count 冊。持っている数と最大レベルまでの必要数で止まる）。
  * 戻り値：使った冊数・与えた経験値・レベルの変化。

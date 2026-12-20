@@ -11,6 +11,15 @@ async function tapLogical(page: Page, x: number, y: number) {
   await page.mouse.click(box.x + (x / 1280) * box.width, box.y + (y / 720) * box.height);
 }
 
+async function dragLogical(page: Page, x: number, y: number, dx: number, dy: number) {
+  const box = await page.locator('#game canvas').boundingBox();
+  if (!box) throw new Error('canvas not found');
+  await page.mouse.move(box.x + x * box.width / 1280, box.y + y * box.height / 720);
+  await page.mouse.down();
+  await page.mouse.move(box.x + (x + dx) * box.width / 1280, box.y + (y + dy) * box.height / 720, { steps: 6 });
+  await page.mouse.up();
+}
+
 type Snap = { phase: string; isPlayerTurn: boolean; angle: number; power: number; solid: number; turn: number; tick: number; result: string | null; weapon: string };
 
 async function snap(page: Page): Promise<Snap | null> {
@@ -40,11 +49,15 @@ async function toSelect(page: Page, mode: 'vsAi' | 'practice' = 'vsAi') {
   await tapNamedIn(page, 'Arena', mode === 'vsAi' ? 'arena-free' : 'arena-practice');
 }
 
-async function startBattle(page: Page, mode: 'vsAi' | 'practice', query = '') {
+async function startBattle(page: Page, mode: 'vsAi' | 'practice', query = '', stageId?: string) {
   await page.goto('/' + query);
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await toSelect(page, mode);
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
+  if (stageId) await page.evaluate(id => {
+    const game = (window as unknown as { __game: import('phaser').Game }).__game;
+    (game.scene.getScene('Select') as unknown as { stageId: string }).stageId = id;
+  }, stageId);
   await tapLogical(page, 1130, 682);
   await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
 }
@@ -181,7 +194,7 @@ async function ownEverything(page: Page, coins = 1500) {
 
 const saveData = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('fortress-rogue.save.v1') ?? 'null'));
 
-test('ガチャ：英雄召喚の10連で仲間が増え、ダイヤが減り、所持データが保存される', async ({ page }) => {
+test('ガチャ：英雄召喚の10連で初回の仲間と重複の魂が保存される', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -189,9 +202,9 @@ test('ガチャ：英雄召喚の10連で仲間が増え、ダイヤが減り、
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Gacha'));
   await page.screenshot({ path: 'e2e/screenshots/gacha.png' });
   await tapNamedIn(page, 'Gacha', 'pull-10');
-  // 抽選済みの10枚を、動画をスキップした後の一覧と照合する
+  // 抽選済みの10枚を、演出をスキップした後の一覧と照合する
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Summon'));
-  await page.waitForFunction(() => !!document.querySelector('#summon-movie'));
+  await page.waitForFunction(() => !!(window as unknown as { __summon?: Phaser.Scene }).__summon?.children.getByName('summon-altar'));
   const ids = await page.evaluate(() => (window as unknown as { __summon: { results: { id: string }[] } }).__summon.results.map(r => r.id));
   expect(ids).toHaveLength(10);
   await tapNamedIn(page, 'Summon', 'summon-skip');
@@ -207,8 +220,21 @@ test('ガチャ：英雄召喚の10連で仲間が増え、ダイヤが減り、
   expect(shown).toEqual(ids);
   expect(s.gems).toBe(GACHA.startGems - (GACHA.freePulls ? 0 : GACHA.costTen)); // テスト用の無料召喚ならダイヤは減らない（DECISIONS 304）
   expect(s.totalPulls).toBe(10);
-  // はじめの手持ち（全キャラ解放なら召喚に出る全員、DECISIONS 406。そうでなければ3人）+ 10連（召喚は英雄だけ。装備は敵のドロップ）
-  expect(s.units).toHaveLength((GACHA.unlockAllHeroes ? HERO_LIST.length : 3) + 10);
+  const initial = GACHA.unlockAllHeroes ? HERO_LIST.map(h => h.id) : ['storm', 'guardian', 'medic'];
+  const unique = new Set<string>(initial);
+  const souls: Record<string, number> = {};
+  for (const id of ids) {
+    if (unique.has(id)) souls[id] = (souls[id] ?? 0) + 1;
+    unique.add(id);
+  }
+  expect(s.units).toHaveLength(unique.size);
+  expect(s.souls ?? {}).toEqual(souls);
+  const rewards = await page.evaluate(() => {
+    const overlay = (window as unknown as { __gacha: { overlay: import('phaser').GameObjects.Container } }).__gacha.overlay;
+    return overlay.list.filter(o => o.name.startsWith('summary-')).map(o =>
+      ((o as Phaser.GameObjects.Container).getByName('pull-reward') as Phaser.GameObjects.Text).text);
+  });
+  expect(rewards.filter(t => t.includes('魂 +1'))).toHaveLength(10 - (unique.size - initial.length));
   // OK（表示直後のフレームでは反応しないことがあるため、閉じるまで再タップ）
   await expect
     .poll(async () => {
@@ -243,21 +269,12 @@ test('編成：入手済みの職業と装備で出陣でき、補正が戦闘�
   await tapLogical(page, card.x, card.y);
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'e2e/screenshots/hero-modal.png' });
-  await tapLogical(page, 1060, 620); // 仲間1に編成
+  await tapNamedIn(page, 'Select', 'hero-pick'); // 仲間1に編成
   await tapNamedIn(page, 'Select', 'equip-1'); // 2枠目の装飾品ボタン → 装備の画面
   await page.waitForTimeout(300);
   // 影渡りの外套のカード（並びは等級順なので名前で探す）→ 右の詳細で「装備」
-  const gearPos = await page.evaluate(() => {
-    const sc = (window as unknown as { __game: any }).__game.scene.getScene('Select');
-    const find = (list: any[]): any => { for (const o of list) { if (o.name === 'pilot-crow') return o; if (o.list) { const r = find(o.list); if (r) return r; } } return null; };
-    const z = find(sc.children.list);
-    const m = z.getWorldTransformMatrix();
-    return { x: m.tx, y: m.ty };
-  });
-  await tapLogical(page, gearPos.x, gearPos.y);
-  await page.waitForTimeout(300);
-  await tapLogical(page, 40 + 770 + 200, 30 + 546); // 仲間1に装備
-  await page.waitForTimeout(300);
+  await tapNamedIn(page, 'Select', 'pilot-crow');
+  await tapNamedIn(page, 'Select', 'gear-equip');
   await page.screenshot({ path: 'e2e/screenshots/gear.png' });
   await tapLogical(page, 1160, 70); // 閉じる
   await page.waitForTimeout(400);
@@ -593,19 +610,25 @@ test('画像素材：manifest にスプライトシートを書くと、その�
 test.describe('タッチでの射撃', () => {
   test.use({ hasTouch: true });
   test('精密狙い：2本指で切り替え・取り消し・離して発射（DECISIONS 518）', async ({ page, context }) => {
-    await startBattle(page, 'practice');
+    // 障害物のすぐ手前では着弾までしか表示できない。距離の倍率は射線の開けた草原で測る。
+    await startBattle(page, 'practice', '', 'meadow');
     await page.waitForFunction(() => {
       const s = (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene;
       return s.aimable && s.battle.active?.grounded && s.scene.isActive('Hud');
+    });
+    // 練習場の全軌道を切り、通常戦闘と同じ条件で指を動かさずに精密へ切り替える。
+    await page.evaluate(() => {
+      (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene.showPrediction = false;
     });
     const hud = () => page.evaluate(() => {
       const h = (window as unknown as { __game: import('phaser').Game }).__game.scene.getScene('Hud');
       const label = h.children.getByName('aim-readout') as import('phaser').GameObjects.Text;
       const zone = h.children.getByName('aim-fine');
       const b = (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene;
-      const arrows = b.children.list.filter(o => o.name === 'aim-arrow' && (o as Phaser.GameObjects.Graphics).visible);
-      const arrow = arrows[0] as Phaser.GameObjects.Graphics | undefined;
-      return { arrows: arrows.length, direction: arrow ? -arrow.angle * Math.sign(arrow.scaleX) : null,
+      const { preview } = b as unknown as { preview: { paths: { x: number; y: number }[][] } | null };
+      const distance = preview?.paths[0].reduce((sum, p, i, path) =>
+        i === 0 ? sum : sum + Math.hypot(p.x - path[i - 1].x, p.y - path[i - 1].y), 0) ?? 0;
+      return { arrow: !!b.children.getByName('aim-arrow'), distance,
         visible: label.visible, text: label.text, ready: zone?.input?.enabled, zoom: b.zoomLevel,
         fine: b.aimFine !== null, angle: b.battle.active?.angle, shots: b.lastAim.size };
     });
@@ -627,15 +650,16 @@ test.describe('タッチでの射撃', () => {
         return h.children.getByName('aim-fine')?.input?.enabled;
       }, null, { timeout: 5000 });
       await touch('touchMove', aim);
-      await expect.poll(hud).toMatchObject({ ready: true, angle: 45, visible: true, arrows: 1, direction: expect.closeTo(45) });
+      await expect.poll(hud).toMatchObject({ ready: true, angle: 45, visible: true, arrow: false });
       await expect.poll(airAlpha).toBeCloseTo(0.28);
-      const { zoom } = await hud();
+      await expect.poll(async () => (await hud()).distance).toBeGreaterThan(0);
+      const { zoom, distance } = await hud();
       await touch('touchStart', aim, fine);
-      await expect.poll(hud).toMatchObject({ fine: true });
+      await expect.poll(hud).toMatchObject({ fine: true, distance: expect.closeTo(distance * 1.5, 5) });
       await touch('touchMove', { ...aim, y: 550 }, fine);
-      await expect.poll(hud).toMatchObject({ fine: true, angle: 46.4, zoom, arrows: 1, direction: expect.closeTo(46.4), text: expect.stringContaining('46.4°') });
+      await expect.poll(hud).toMatchObject({ fine: true, angle: 46.4, zoom, arrow: false, text: expect.stringContaining('46.4°') });
       if (cancel) {
-        await page.screenshot({ path: 'e2e/screenshots/arch528-precision.png' });
+        await page.screenshot({ path: 'e2e/screenshots/arch532-precision.png' });
         await touch('touchMove', { ...aim, x: 300, y: 272 }, fine);
       }
       await touch('touchEnd');
@@ -939,10 +963,9 @@ test('一枚絵：騎士の詳細に一枚絵が出て、押すと全画面で�
   await expect.poll(() => page.evaluate(() => !!(window as unknown as { __game: any }).__game.scene.getScene('Select').children.getByName('portrait-full'))).toBe(false);
 });
 
-for (const fail of [false, true]) {
-  test('召喚の演出：単発の' + (fail ? '読込失敗でも当選者を表示' : 'タップ早送りで当選者を表示'), async ({ page }) => {
+for (const skip of [true, false]) {
+  test('召喚の演出：単発の' + (skip ? 'タップ早送りで当選者を表示' : '通常再生で当選者を表示'), async ({ page }) => {
     await lowQuality(page);
-    if (fail) await page.route('**/astral_sr.mp4', r => r.abort());
     await page.goto('/');
     await page.waitForFunction(() => (window as unknown as { __game?: import('phaser').Game }).__game?.scene.isActive('Title'));
     await page.evaluate(() => {
@@ -951,10 +974,13 @@ for (const fail of [false, true]) {
         { banner: 'tank', id: 'frost_witch', rarity: 'SR', isNew: false, limitBreak: null, refund: 0, pity: false, owned: 2 },
       ] });
     });
-    if (!fail) {
-      await page.waitForFunction(() => (document.querySelector<HTMLVideoElement>('#summon-movie')?.currentTime ?? 0) > 0.1, null, { timeout: 12_000 });
-      await tapLogical(page, 640, 410);
-    }
+    await page.waitForFunction(() => !!(window as unknown as { __summon?: Phaser.Scene }).__summon?.children.getByName('summon-altar'));
+    expect(await page.evaluate(() => {
+      const sc = (window as unknown as { __summon: Phaser.Scene }).__summon;
+      const altar = sc.children.getByName('summon-altar') as Phaser.GameObjects.Container;
+      return (altar.getByName('summon-alert') as Phaser.GameObjects.Graphics).visible;
+    })).toBe(false);
+    if (skip) await tapLogical(page, 640, 410);
     await expect.poll(() => page.evaluate(() => {
       const sc = (window as unknown as { __game: import('phaser').Game }).__game.scene.getScene('Summon');
       return sc.children.list.filter(o => o.name === 'summon-card').map(o => o.getData('resultId'));
@@ -963,7 +989,55 @@ for (const fail of [false, true]) {
   });
 }
 
-test('召喚の演出：最高レア度の動画→順に札をめくる→SSRの詳細→一覧', async ({ page }) => {
+test('召喚の演出：SSRが2個のときに赤い光と同時に先バレ音源と振動が1回ずつ発生する', async ({ page }) => {
+  await lowQuality(page);
+  let alertRequests = 0;
+  page.on('request', r => { if (r.url().endsWith('/sfx_summon_alert.mp3')) alertRequests++; });
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
+  expect(alertRequests).toBe(0);
+  await tapNamedIn(page, 'Title', 'dock-summon');
+  await page.waitForFunction(() => (window as unknown as { __game: Phaser.Game }).__game.scene.isActive('Gacha'));
+  await expect.poll(() => alertRequests).toBe(1);
+  await page.evaluate(() => {
+    const seen: number[] = [];
+    const played: { red: boolean; rate: number }[] = [];
+    Object.assign(window, { alertSounds: played });
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      const buf = this.buffer;
+      if (buf && buf.numberOfChannels === 2 && Math.abs(buf.duration - 4) < 0.05) {
+        const s = (window as unknown as { __summon?: Phaser.Scene }).__summon;
+        const altar = s?.children.getByName('summon-altar') as Phaser.GameObjects.Container | undefined;
+        const light = altar?.getByName('summon-alert') as Phaser.GameObjects.Graphics | undefined;
+        played.push({ red: !!light?.visible, rate: this.playbackRate.value });
+      }
+      start.apply(this, args);
+    };
+    Object.defineProperty(navigator, 'vibrate', { configurable: true, writable: true, value: (ms: number) => { seen.push(ms); return true; } });
+    Object.assign(window, { pulses: seen });
+    const g = (window as unknown as { __game: Phaser.Game }).__game;
+    const ssr = { banner: 'tank', id: 'star_princess', rarity: 'SSR', isNew: false, soulTotal: 1 };
+    const sc = g.scene.getScene('Summon');
+    // 発生時刻だけ固定し、画面更新をまたいでも1回しか発火しないことを確認する。
+    sc.events.once('create', () => Object.assign(sc, { ritual: { tint: 'violet', alertAt: 1612, vibrateAt: 1612 } }));
+    g.scene.getScene('Gacha').scene.start('Summon', { results: [ssr, ssr] });
+  });
+  await page.waitForFunction(() => {
+    const sc = (window as unknown as { __summon?: Phaser.Scene }).__summon;
+    const altar = sc?.children.getByName('summon-altar') as Phaser.GameObjects.Container | undefined;
+    return (altar?.getByName('summon-alert') as Phaser.GameObjects.Graphics | undefined)?.visible;
+  }, null, { timeout: 15_000 });
+  await page.waitForTimeout(470);
+  await page.screenshot({ path: 'e2e/screenshots/summon-alert.png' });
+  expect(await page.evaluate(() => (window as unknown as { pulses: number[] }).pulses)).toEqual([35]);
+  expect(alertRequests).toBe(1);
+  expect(await page.evaluate(() => (window as unknown as { alertSounds: unknown[] }).alertSounds)).toEqual([{ red: true, rate: 1 }]);
+  await tapNamedIn(page, 'Summon', 'summon-skip');
+  await page.waitForFunction(() => (window as unknown as { __game: Phaser.Game }).__game.scene.isActive('Gacha'));
+});
+
+test('召喚の演出：祭壇→順に札をめくる→SSRの詳細→一覧', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -977,12 +1051,13 @@ test('召喚の演出：最高レア度の動画→順に札をめくる→SSR�
     g.scene.getScenes(true)[0].scene.start('Summon', { results, back: { scene: 'Gacha' } });
   });
   await page.waitForFunction(() => {
-    const v = document.querySelector<HTMLVideoElement>('#summon-movie');
-    return v && v.currentSrc.endsWith('/astral_ssr.mp4') && v.currentTime > 0.5 && v.playsInline && v.muted;
+    const sc = (window as unknown as { __summon?: Phaser.Scene }).__summon;
+    return !!sc?.children.getByName('summon-altar') && (sc as unknown as { elapsed: number }).elapsed > 620;
   }, null, { timeout: 15_000 });
+  expect(await page.evaluate(() => (window as unknown as { __summon: Phaser.Scene }).__summon.textures.getTextureKeys().some(k => k.startsWith('summon_bg_')))).toBe(false);
   expect(await page.evaluate(() => (window as unknown as { __game: import('phaser').Game }).__game.textures.exists('sheet_star_princess'))).toBe(true);
   await page.screenshot({ path: 'e2e/screenshots/summon-stage.png' });
-  // 動画の終了から自動で札に移る
+  // 祭壇から自動で札に移る
   await page.waitForFunction(() => !!(window as unknown as { __summon: any }).__summon.children.getByName('summon-grid'));
   await page.waitForFunction(() => (window as unknown as { __game: any }).__game.textures.exists('portrait_guardian'));
   // SSR は札がためてからめくれ、大きなカードで見せる
@@ -1059,6 +1134,144 @@ test('赤星：赤★4 の英雄の詳細にわざ性能の倍率が出る', asy
   expect(text).toContain('突き飛ばし・真');
 });
 
+test.describe('編成のタッチ操作', () => {
+  test.use({ hasTouch: true });
+  test('編成の交代：横払い、ドラッグ、枠外の取り消し、魂で覚醒、再読み込み', async ({ page, context }) => {
+    await lowQuality(page);
+    await page.addInitScript(() => {
+      const key = 'fortress-rogue.save.v1';
+      if (localStorage.getItem(key)) return;
+      const units = ['storm', 'guardian', 'medic', 'vulcan', 'vulcan'].map((tank, i) =>
+        ({ tank, uid: 'u' + (i + 1), stars: 3, xp: 0, skills: {} }));
+      const team = units.slice(0, 3).map(u => ({ tank: u.tank, unit: u.uid }));
+      localStorage.setItem(key, JSON.stringify({ version: 1, units, team, starRule: 2, tutorial: { battle: true } }));
+    });
+    await page.goto('/');
+    await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
+    await toSelect(page);
+    const roster = async () => (await saveData(page)).team.map((s: { tank: string }) => s.tank);
+    const cdp = await context.newCDPSession(page);
+    const drag = async (x: number, y: number, tx: number, ty: number, highlight: boolean) => {
+      const point = (x: number, y: number) => ({ x, y, id: 1 });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point(x, y)] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point(tx, ty)] });
+      if (highlight) {
+        await page.waitForFunction(() => {
+          const g = (window as unknown as { __game: Phaser.Game }).__game;
+          return !!g.scene.getScene('Select').children.getByName('team-target');
+        }, null, { timeout: 3000 });
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(220);
+    };
+    expect((await saveData(page)).souls.vulcan).toBe(1);
+    await drag(104, 140, 245, 130, true);
+    expect(await roster()).toEqual(['guardian', 'storm', 'medic']);
+    await drag(940, 122, 129, 139, true);
+    expect(await roster()).toEqual(['medic', 'storm', 'guardian']);
+    const pos = await page.evaluate(() => {
+      const g = (window as unknown as { __game: Phaser.Game }).__game;
+      const sc = g.scene.getScene('Select') as unknown as { grid: Phaser.GameObjects.Container };
+      const zone = sc.grid.getByName('tank-vulcan') as Phaser.GameObjects.Zone;
+      return { x: zone.x, y: zone.y };
+    });
+    await drag(pos.x, pos.y, 795, 220, false);
+    expect(await roster()).toEqual(['medic', 'storm', 'guardian']);
+    await drag(pos.x, pos.y, 630, 157, true);
+    expect(await roster()).toEqual(['medic', 'vulcan', 'guardian']);
+    await tapNamedIn(page, 'Select', 'grow-selected');
+    await tapNamedIn(page, 'Select', 'hero-fuse');
+    await tapNamedIn(page, 'Select', 'fuse-go');
+    await page.reload();
+    await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
+    expect(await roster()).toEqual(['medic', 'vulcan', 'guardian']);
+    const saved = await saveData(page);
+    expect(saved.souls?.vulcan ?? 0).toBe(0);
+    const mage = saved.units.filter((u: { tank: string }) => u.tank === 'vulcan');
+    expect(mage).toHaveLength(1);
+    expect(mage[0].stars).toBe(4);
+  });
+});
+
+test('編成から強化と装備変更を往復し、控えは交代を選ぶまで編成を変えない', async ({ page }) => {
+  await lowQuality(page);
+  await ownEverything(page);
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
+  await toSelect(page);
+  const press = (name: string) => tapNamedIn(page, 'Select', name);
+  const focus = () => page.evaluate(() => {
+    const s = (window as unknown as { __game: Phaser.Game }).__game.scene.getScene('Select') as unknown as { gearOwner: string; slot: number; gearFocus: string };
+    return { uid: s.gearOwner, slot: s.slot, item: s.gearFocus };
+  });
+  const gearNote = () => page.evaluate(() => {
+    const s = (window as unknown as { __game: Phaser.Game }).__game.scene.getScene('Select') as unknown as { modal: { c: Phaser.GameObjects.Container } };
+    return (s.modal.c.getByName('hero-gear-note') as Phaser.GameObjects.Text).text;
+  });
+  const original = (await saveData(page)).team;
+  await press('equip-selected');
+  await press('pilot-crow');
+  const gear = await focus();
+  expect(gear).toMatchObject({ uid: original[0].unit, slot: 0 });
+  await press('hero-tab-grow');
+  await press('hero-train');
+  await press('hero-tab-gear');
+  expect(await focus()).toEqual(gear);
+  await press('modal-close');
+  await press('tank-phantom');
+  expect(await gearNote()).toContain('装備なし');
+  await press('hero-tab-gear');
+  await press('equip-assign-cancel');
+  expect((await saveData(page)).team).toEqual(original);
+  await press('hero-tab-gear');
+  await press('equip-assign-2');
+  const changed = (await saveData(page)).team;
+  expect(changed[2].tank).toBe('phantom');
+  expect(await focus()).toMatchObject({ uid: changed[2].unit, slot: 2 });
+  await press('hero-tab-grow');
+  expect(await gearNote()).toContain('仲間2の装備');
+  await press('hero-tab-gear');
+  expect(await focus()).toMatchObject({ uid: changed[2].unit, slot: 2 });
+  await press('modal-close');
+  await press('tank-storm');
+  expect(await gearNote()).toContain('リーダーの装備');
+  await press('hero-tab-gear');
+  expect(await focus()).toMatchObject({ uid: original[0].unit, slot: 0 });
+  expect((await saveData(page)).team).toEqual(changed);
+});
+
+test('編成と装備：横送りは詳細を開かず、表示中の品を選ぶ', async ({ page }) => {
+  await lowQuality(page);
+  await page.addInitScript(() => {
+    const gear = Array.from({ length: 10 }, (_, i) => ({ uid: `g${i + 1}`, id: 'hal', lv: 1, q: 0.5, opts: [] }));
+    localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({
+      version: 1, gearRule: 2, starRule: 2, gear, tutorial: { battle: true },
+      units: [{ uid: 'u1', tank: 'storm', xp: 0, stars: 3, skills: {} }],
+      team: [{ tank: 'storm', unit: 'u1', gear: 'g1', pilot: 'hal' }],
+    }));
+  });
+  const state = () => page.evaluate(() => {
+    const scene = (window as unknown as { __game: Phaser.Game }).__game.scene.getScene('Select');
+    const s = scene as unknown as { page: number; pages: unknown[]; gearPage: number; gearFocus: string | null; modal: unknown };
+    return { page: s.page, pages: s.pages.length, gearPage: s.gearPage, focus: s.gearFocus, modal: !!s.modal };
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
+  await toSelect(page);
+  await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Select'));
+  const start = await state();
+  expect(start.pages).toBeGreaterThan(1);
+  await dragLogical(page, 720, 352, -370, 0);
+  expect(await state()).toMatchObject({ page: (start.page + 1) % start.pages, modal: false });
+  await tapNamedIn(page, 'Select', 'equip-0');
+  expect(await state()).toMatchObject({ gearPage: 0, focus: 'g1' });
+  await dragLogical(page, 490, 210, -345, 0);
+  expect(await state()).toMatchObject({ gearPage: 1, focus: 'g10' });
+  await dragLogical(page, 160, 210, 345, 0);
+  expect(await state()).toMatchObject({ gearPage: 0, focus: 'g1' });
+  expect((await saveData(page)).team[0].gear).toBe('g1');
+});
+
 test('強化：経験の書でレベルが上がり、強化石で装備が +1 になる', async ({ page }) => {
   await lowQuality(page);
   await page.addInitScript(() => {
@@ -1073,7 +1286,7 @@ test('強化：経験の書でレベルが上がり、強化石で装備が +1 �
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await toSelect(page);
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
-  const tapNamed = async (name: string) => {
+  const tapNamed = async (name: string, cancel = false) => {
     const pos = await page.evaluate((n) => {
       const sc = (window as unknown as { __game: any }).__game.scene.getScene('Select');
       const find = (list: any[]): any => { for (const o of list) { if (o.name === n) return o; if (o.list) { const r = find(o.list); if (r) return r; } } return null; };
@@ -1081,12 +1294,14 @@ test('強化：経験の書でレベルが上がり、強化石で装備が +1 �
       const m = z.getWorldTransformMatrix();
       return { x: m.tx, y: m.ty };
     }, name);
-    await tapLogical(page, pos.x, pos.y);
+    if (cancel) await dragLogical(page, pos.x, pos.y, 0, -110);
+    else await tapLogical(page, pos.x, pos.y);
     await page.waitForTimeout(250);
   };
-  await page.evaluate(() => (window as unknown as { __game: any }).__game.scene.getScene('Select').openHero('u1'));
-  await page.waitForTimeout(300);
+  await tapNamed('grow-selected');
   await tapNamed('hero-train');
+  await tapNamed('book-all-book_m', true);
+  expect((await saveData(page)).materials.book_m).toBe(2);
   await tapNamed('book-all-book_m');
   await page.screenshot({ path: 'e2e/screenshots/hero-train.png' });
   let s = await saveData(page);
@@ -1095,6 +1310,10 @@ test('強化：経験の書でレベルが上がり、強化石で装備が +1 �
   await page.evaluate(() => (window as unknown as { __game: any }).__game.scene.getScene('Select').openEquip());
   await page.waitForTimeout(300);
   await tapNamed('gear-enhance');
+  await tapNamed('gear-enhance-go', true);
+  const cancelled = await saveData(page);
+  expect(cancelled.coins).toBe(1000);
+  expect(cancelled.materials.stone).toBe(5);
   await tapNamed('gear-enhance-go');
   await page.screenshot({ path: 'e2e/screenshots/gear-enhance.png' });
   s = await saveData(page);
@@ -1944,6 +2163,8 @@ test('混戦の陣取り：拠点が3つ出て、手番の上限で点の多い�
 
 test('戦場の味方をタップすると、そのキャラの手動／オートが切り替わる', async ({ page }) => {
   await lowQuality(page);
+  // 初戦の案内が途中で開いて2回目のタップを遮らないようにする。
+  await page.addInitScript(() => localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({ version: 1, tutorial: { battle: true } })));
   await page.goto('/?speed=2');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await page.evaluate(() => {

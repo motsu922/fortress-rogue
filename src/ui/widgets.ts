@@ -41,7 +41,15 @@ export function textJP(scene: Phaser.Scene, x: number, y: number, s: string, siz
   // 折り返しは禁則処理つき（「。」「、」などを行の頭にしない）
   const ww = opts.wordWrap;
   const style = ww?.width && !ww.callback ? { ...opts, wordWrap: { width: ww.width, callback: (t: string, o: Phaser.GameObjects.Text) => wrapJP(t, ww.width!, (x) => o.context.measureText(x).width) } } : opts;
-  return scene.add.text(x, y, s, { fontFamily: FONT_JP, fontSize: `${Math.max(MIN_JP, size)}px`, color: css(color), ...style, resolution: 2 });
+  // 縮小される操作盤の小さな文字だけ端末のゴシック体を使う。キャラやアイコンは従来のドット表示。
+  const compact = (scene.scene.key === 'Select' || scene.scene.key === 'Hud') && size <= 24;
+  const t = scene.add.text(x, y, s, {
+    fontFamily: compact ? '"Hiragino Sans", "Meiryo", sans-serif' : FONT_JP,
+    fontStyle: compact ? 'bold' : 'normal',
+    fontSize: `${Math.max(MIN_JP, size)}px`, color: css(color), ...style, resolution: 2,
+  });
+  if (compact) t.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+  return t;
 }
 
 
@@ -130,9 +138,12 @@ export interface ButtonOptions {
   font?: 'jp' | 'px';
   /** 長押しリピート */
   repeat?: boolean;
+  /** 消費操作は同じ指をボタン内で離して確定。外へ滑らせたら取り消す。 */
+  commitOnUp?: boolean;
   onPress: () => void;
   onRelease?: () => void;
   silent?: boolean;
+  tapHaptic?: boolean;
   /** アイコン（テクスチャキー）。幅のあるボタンは左にアイコン・右に文字、細いボタンは上にアイコン・下に小さな文字 */
   icon?: string;
   /** icon が絵を並べた1枚（spritesheet）のとき、使うコマの番号 */
@@ -162,6 +173,7 @@ export class NeonButton extends Phaser.GameObjects.Container {
   private holdTimer: Phaser.Time.TimerEvent | null = null;
   private holdStart = 0;
   private pressed = false;
+  private heldBy = -1;
 
   constructor(scene: Phaser.Scene, x: number, y: number, opts: ButtonOptions) {
     super(scene, x, y);
@@ -223,9 +235,25 @@ export class NeonButton extends Phaser.GameObjects.Container {
     }
     this.setSize(opts.w, opts.h);
     this.setInteractive({ useHandCursor: true });
-    this.on('pointerdown', () => this.press());
-    this.on('pointerup', () => this.release());
-    this.on('pointerout', () => this.release());
+    if (opts.commitOnUp) {
+      this.on('pointerdown', (p: Phaser.Input.Pointer) => {
+        if (this.pressed || !this.enabledFlag) return;
+        this.heldBy = p.id;
+        this.press();
+      });
+      this.on('pointerup', (p: Phaser.Input.Pointer) => {
+        if (!this.pressed || this.heldBy !== p.id) return;
+        this.release();
+        if (this.enabledFlag && !p.wasCanceled) opts.onPress();
+      });
+      this.on('pointerout', (p: Phaser.Input.Pointer) => {
+        if (p.id === this.heldBy) this.release();
+      });
+    } else {
+      this.on('pointerdown', () => this.press());
+      this.on('pointerup', () => this.release());
+      this.on('pointerout', () => this.release());
+    }
     this.redraw();
     scene.add.existing(this);
   }
@@ -239,7 +267,8 @@ export class NeonButton extends Phaser.GameObjects.Container {
     this.scene.tweens.killTweensOf(this);
     this.scene.tweens.add({ targets: this, scaleX: this.pressScale * 0.96, scaleY: this.pressScale * 0.96, duration: 60, ease: 'Quad.out' });
     if (!this.opts.silent) audio.click();
-    haptic('tap');
+    if (this.opts.tapHaptic !== false) haptic('tap');
+    if (this.opts.commitOnUp) return;
     this.opts.onPress();
     if (this.opts.repeat) {
       this.holdStart = this.scene.time.now;

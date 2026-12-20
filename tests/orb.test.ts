@@ -14,7 +14,7 @@ const ssr = HERO_LIST.find((t) => t.rarity === 'SSR')!.id as TankId;
 const sr = HERO_LIST.find((t) => t.rarity === 'SR')!.id as TankId;
 
 function maxed(s: SaveData, tank: TankId) {
-  const u = addUnit(s, tank);
+  const u = s.units.find(h => h.tank === tank) ?? addUnit(s, tank);
   u.stars = STAR_MAX;
   return u;
 }
@@ -33,7 +33,7 @@ describe('オーブの欠片（DECISIONS 419）', () => {
     expect(orbOf(s).shards).toBe(want);
   });
 
-  it('育て切っていない・設定で切っていれば、今までどおり手持ちに増える', () => {
+  it('自動変換を切っていれば、育て切った英雄でも魂を受け取る', () => {
     const s = newSave();
     expect(overflowShards(s, ssr)).toBe(0);
     maxed(s, ssr);
@@ -42,26 +42,29 @@ describe('オーブの欠片（DECISIONS 419）', () => {
     expect(overflowShards(s, ssr)).toBe(0);
     s.gems = 1e9;
     for (const t of HERO_LIST) maxed(s, t.id as TankId);
+    s.souls = {};
     const n0 = s.units.length;
     pull(s, 'tank', 10, new Rng(3));
-    expect(s.units.length).toBe(n0 + 10);
+    expect(s.units.length).toBe(n0);
+    expect(Object.values(s.souls ?? {}).reduce((a, b) => a + b, 0)).toBe(10);
     expect(sanitizeSave(JSON.parse(JSON.stringify(s))).orb?.off).toBe(true);
   });
 
-  it('前からいた溢れたキャラは一度だけ欠片になる（育てた個体・編成中は残る）', () => {
+  it('初回の変換は上限に達した英雄の魂だけに適用する', () => {
     const s = newSave();
-    maxed(s, ssr);
-    addUnit(s, ssr); // 手付かず → 欠片
-    addUnit(s, ssr); // 手付かず → 欠片
-    const grown = addUnit(s, ssr);
-    grown.xp = 100; // 育てた → 残す
-    addUnit(s, sr); // 育て切っていない → 残す
+    const grown = maxed(s, ssr);
+    grown.xp = 100;
+    addUnit(s, ssr);
+    addUnit(s, ssr);
+    addUnit(s, sr);
+    addUnit(s, sr);
     const n0 = s.units.length;
     const r = convertSpares(s)!;
     expect(r).toEqual({ units: 2, shards: ORB.shards.SSR * 2 });
-    expect(s.units.length).toBe(n0 - 2);
+    expect(s.units.length).toBe(n0);
+    expect(s.souls).toEqual({ [sr]: 1 });
     expect(s.units.some((u) => u.uid === grown.uid)).toBe(true);
-    expect(s.tanks[ssr]).toBe(2);
+    expect(s.tanks[ssr]).toBe(1);
     expect(orbOf(s).notice).toEqual(r);
     addUnit(s, ssr);
     expect(convertSpares(s)).toBeNull(); // 2度目は無い

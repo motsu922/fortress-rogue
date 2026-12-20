@@ -23,7 +23,7 @@ export const GEAR_KEY: Record<GearKey, { label: string; unit: '%' | 'abs' | 'int
   def: { label: '防御力', unit: 'def', sign: '+', note: '受けるダメージを減らす（防御力 500 で半分）' },
   spd: { label: '素早さ', unit: '%', sign: '+' },
   move: { label: '移動エネルギー', unit: '%', sign: '+' },
-  guide: { label: '予測の矢印の長さ', unit: '%', sign: '+' },
+  guide: { label: '予測線の長さ', unit: '%', sign: '+' },
   wind: { label: '受ける風の影響', unit: '%', sign: '-' },
   weak: { label: 'ヘッドショット威力', unit: 'abs', sign: '+', note: '頭に当てたときの倍率に足す' },
   crater: { label: '地形を壊す力', unit: '%', sign: '+' },
@@ -98,7 +98,7 @@ export const GEAR_MAIN: Record<PilotId, { key: GearKey; min: number; max: number
   l_mask: { key: 'u_headStreak', min: 0.1, max: 0.1 },
 };
 
-/** ランダムオプションの種類（主効果だけの物：予測の矢印・フックの消費は入らない） */
+/** ランダムオプションの種類（主効果だけの物：予測線・フックの消費は入らない） */
 export type GearOptKey = Exclude<GearKey, 'guide' | 'hookCost' | UniqueKey>;
 
 /**

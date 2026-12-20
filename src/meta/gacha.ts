@@ -6,7 +6,7 @@ import { PILOT_LIST } from '../data/pilots';
 import type { PilotId } from '../data/pilots';
 import { HERO_LIST } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
-import { addGear, addUnit } from './collection';
+import { addGear, addUnit, soulCount } from './collection';
 import { noteDaily } from './daily';
 import { addShards, overflowShards } from './orb';
 import type { GearItem } from './gear';
@@ -23,6 +23,8 @@ export interface PullResult {
   pity: boolean; // 天井で確定した
   /** 引いた後の同じ物の所持数 */
   owned?: number;
+  /** 同じ英雄の魂を1個受け取った時点の所持数。10連内でも順に記録する。 */
+  soulTotal?: number;
   /** 装備品：引いた個体 */
   gear?: GearItem;
   /** 育て切ったキャラが出て、手持ちに増やさずにオーブの欠片に変えた数（DECISIONS 419） */
@@ -81,7 +83,7 @@ function rollOne(save: SaveData, banner: BannerId, rarityIn: Rarity, pityHit: bo
   const item = pick && rng.next() < GACHA.pickupShare ? pick : featured.length && rng.next() < GACHA.featuredShare ? rng.pick(featured) : rng.pick(candidates.length ? candidates : pool.filter((p) => p.rarity === 'R'));
   if (countPity) save.pity[banner] = rarity === 'SSR' ? 0 : save.pity[banner] + 1;
   save.totalPulls++;
-  // 英雄：同じキャラも別の個体として増える（星1・Lv1）。覚醒は融合で
+  // 英雄は1人。2回目からはその英雄の魂。赤★6の自動変換は設定に従う
   if (banner === 'tank') {
     const prev = save.tanks[item.id as TankId] ?? 0;
     // 赤★6まで育て切ったキャラは、手持ちに増やさずにオーブの欠片へ（DECISIONS 419）
@@ -90,8 +92,9 @@ function rollOne(save: SaveData, banner: BannerId, rarityIn: Rarity, pityHit: bo
       addShards(save, shards);
       return { banner, id: item.id, rarity: item.rarity, isNew: false, limitBreak: null, refund: 0, pity: pityHit, owned: prev, orbShards: shards };
     }
-    addUnit(save, item.id as TankId);
-    return { banner, id: item.id, rarity: item.rarity, isNew: prev === 0, limitBreak: null, refund: 0, pity: pityHit, owned: prev + 1 };
+    const hero = addUnit(save, item.id as TankId);
+    return { banner, id: item.id, rarity: item.rarity, isNew: prev === 0, limitBreak: null, refund: 0, pity: pityHit,
+      owned: 1, ...(prev ? { soulTotal: soulCount(save, hero.tank) } : {}) };
   }
   // 装備品：1つずつ数値と追加効果が違う個体として増える（同じ物でも厳選できる）
   const prev = save.pilots[item.id as PilotId] ?? 0;

@@ -153,7 +153,7 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     slot: 'accessory',
     rarity: 'R',
     skillName: '遠見',
-    skillText: '狙う時の予測の矢印が2倍の長さで見える',
+    skillText: '狙うときの予測線が2倍に伸びる',
     quote: '風の精が落とした白い羽根。弾の行く先が少し先まで見える。',
     mods: { guideMult: 2 },
     icon: { kind: 'feather', main: '#eaf4ff', gem: '#7ad8ff' },

@@ -1,10 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { AIM_FINE, FineAimTracker, aimTick, crossedPower, fineAngle, fireReleaseAction, tickEnabled } from '../src/ui/aimFine';
+import { AIM_FINE, FineAimTracker, aimGuidePath, aimTick, crossedPower, fineAngle, fireReleaseAction, tickEnabled } from '../src/ui/aimFine';
 import { simulateShot, spawnShot } from '../src/combat/shot';
 import { FIXED_DT, STRAIGHT_RANGE } from '../src/data/balance';
 import { WEAPONS } from '../src/data/weapons';
 import { isStraightShot, stepProjectile, straightRange } from '../src/physics/projectile';
 import { Terrain } from '../src/terrain/terrain';
+
+describe('精密狙いの予測線', () => {
+  const path = Array.from({ length: 50 }, (_, x) => ({ x, y: x * x / 20 }));
+  const length = (points: readonly { x: number; y: number }[]) => points.reduce((d, p, i) =>
+    i === 0 ? d : d + Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y), 0);
+  it.each([1, 1.8, 2])('装備の倍率 %s を反映した通常の曲線に沿って1.5倍に延ばす', mult => {
+    const normal = aimGuidePath(path, mult, false);
+    const fine = aimGuidePath(path, mult, true);
+    expect(normal).toEqual(path.slice(0, Math.floor(path.length * (0.3 * mult))));
+    expect(length(fine)).toBeCloseTo(length(normal) * 1.5, 8);
+    expect(fine.slice(0, normal.length)).toEqual(normal);
+  });
+  it('近距離でも着弾点を超えず、通常の最小8点と重なる点を扱える', () => {
+    const near = path.slice(0, 9);
+    expect(aimGuidePath(near, 1, false)).toHaveLength(8);
+    expect(aimGuidePath(near, 1, true)).toEqual(near);
+    expect(aimGuidePath([], 1, true)).toEqual([]);
+    const flat = Array.from({ length: 14 }, (_, i) => ({ x: i < 8 ? i : i - 1, y: 0 }));
+    expect(aimGuidePath(flat, 1, true).at(-1)).toEqual({ x: 10.5, y: 0 });
+  });
+});
 
 describe('狙いの微調整（DECISIONS 502）', () => {
   it('右向き・水平：指を上へ 10px で 1° 上がる', () => {
@@ -14,7 +35,7 @@ describe('狙いの微調整（DECISIONS 502）', () => {
   it('左向きでも、上へ動かすと角度が上がる', () => {
     expect(fineAngle(20, -1, 0, -10)).toBeCloseTo(21, 5);
   });
-  it('真上近く：矢印が回る向き（後ろ側）へ動かすと上がる', () => {
+  it('真上近く：照準が回る向き（後ろ側）へ動かすと上がる', () => {
     expect(fineAngle(80, 1, -10, 0)).toBeGreaterThan(80);
     expect(fineAngle(80, -1, 10, 0)).toBeGreaterThan(80);
   });

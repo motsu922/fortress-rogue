@@ -35,7 +35,8 @@ import { RED_STAR_SKILL } from '../core/battle';
 import { evoName, evolutionPlan, evolutionText, evolvedWeapons, signatureOf } from '../data/evolutions';
 import { AWAKEN_ATK, AWAKEN_HP } from '../combat/loadout';
 import { walletBar } from './currency';
-import { STAR_MAX, initialStars, starLabel } from '../meta/collection';
+import { soulIcon } from './soulIcon';
+import { STAR_MAX, initialStars, soulCount, starLabel } from '../meta/collection';
 import type { Modal } from './widgets';
 import { WEAPONS } from '../data/weapons';
 
@@ -84,6 +85,7 @@ export class GachaScene extends Phaser.Scene {
   }
 
   create() {
+    audio.preloadSfx('summon_alert');
     fadeIn(this);
     if (!menuBg(this, 'guild')) services.bg?.setTheme('twilightHighland');
     const veil = this.add.graphics();
@@ -187,7 +189,7 @@ export class GachaScene extends Phaser.Scene {
     const one = new NeonButton(this, oneX, 652, {
       w: bw,
       h: 80,
-      label: '1回 引く',
+      label: '1回 引く', tapHaptic: false,
       sub: GACHA.freePulls ? '無料（テスト）' : `ダイヤ ${GACHA.costSingle}`,
       size: 26,
       accent,
@@ -196,7 +198,7 @@ export class GachaScene extends Phaser.Scene {
     const ten = new NeonButton(this, tenX, 652, {
       w: bw,
       h: 80,
-      label: '10連 引く',
+      label: '10連 引く', tapHaptic: false,
       sub: GACHA.freePulls ? '無料（テスト）・SR以上1枠確定' : tickets ? `ダイヤ ${GACHA.costTen}・SR以上確定` : `ダイヤ ${GACHA.costTen}・SR以上1枠確定`,
       size: 26,
       accent: COLORS.yellow,
@@ -220,7 +222,7 @@ export class GachaScene extends Phaser.Scene {
       const tk = new NeonButton(this, 975, 652, {
         w: 230,
         h: 80,
-        label: 'SSR確定召喚',
+        label: 'SSR確定召喚', tapHaptic: false,
         sub: `確定券 ${tickets}枚`,
         size: 22,
         accent: RARITY_COLOR.SSR,
@@ -307,7 +309,7 @@ export class GachaScene extends Phaser.Scene {
     u.add(tag);
     u.add(textPX(this, x0 + 62, top + 24, 'PICK UP', 12, 0xffffff).setOrigin(0.5));
     u.add(textPX(this, x0 + cw - 12, top + 14, 'SSR', 18, RARITY_COLOR.SSR).setOrigin(1, 0).setStroke('#1a0e06', 5));
-    if (save.tanks[id]) u.add(textJP(this, x0 + cw - 12, top + 40, '入手済み', 15, COLORS.green).setOrigin(1, 0).setStroke('#1a0e06', 4));
+    if (save.tanks[id]) u.add(textJP(this, x0 + cw - 12, top + 40, `魂 ${soulCount(save, id)}個`, 15, COLORS.green).setOrigin(1, 0).setStroke('#1a0e06', 4));
     // 名前（立ち絵の下端に重ねる）
     if (t.epithet) u.add(textJP(this, x0 + 16, top + ph - 62, t.epithet, 16, COLORS.text).setStroke('#1a0e06', 4));
     u.add(textJP(this, x0 + 16, top + ph - 40, t.name, 30, RARITY_COLOR.SSR).setStroke('#1a0e06', 6));
@@ -413,7 +415,7 @@ export class GachaScene extends Phaser.Scene {
       `・SSR が出たら ${Math.round(GACHA.featuredShare * 100)}% で目玉の3体（${FEATURED.map((f) => TANKS[f].name).join('・')}）のどれか`,
       save.pickup ? `・ピックアップ：${TANKS[save.pickup].name}（${TANKS[save.pickup].rarity} が出たら ${Math.round(GACHA.pickupShare * 100)}% でこのキャラ）` : '・ピックアップ：画面上の「ピックアップを選ぶ」で好きなキャラを1人選ぶと、同じレアリティの半分がそのキャラに',
       `・${GACHA.pity} 回引くと SSR 確定（天井）。今の召喚はあと ${GACHA.pity - save.pity[this.banner]} 回`,
-      this.banner === 'tank' ? '・英雄は R=★3・SR=★4・SSR=★5 で仲間に。同じキャラを1体素材にすると覚醒（星+1・HPと攻撃力アップ。赤★6まで）' : '・同じ装備が出ると限界突破（最大 +4）。それ以降は金貨に変わる',
+      this.banner === 'tank' ? '・初回は英雄、2回目からはその英雄の魂1個。魂は覚醒に使います。赤★6の再召喚は設定で自動的に欠片にできます。' : '・同じ装備が出ると限界突破（最大 +4）。それ以降は金貨に変わる',
     ];
     lines.forEach((l, i) => c.add(textJP(this, x + 60, y + 280 + i * 44, l, 22, COLORS.text)));
   }
@@ -567,7 +569,7 @@ export class GachaScene extends Phaser.Scene {
       const sr = starRow(this, rx + 10, top + 52, s0, 22);
       c.add(sr);
       c.add(textJP(this, rx + 10 + sr.getBounds().width + 14, top + 50, `入手したときは${starLabel(s0)}。最大は${starLabel(STAR_MAX)}`, 17, COLORS.text));
-      c.add(textJP(this, rx + 10, top + 84, `覚醒1回ごとに HP +${Math.round(AWAKEN_HP * 100)}%・攻撃力 +${Math.round(AWAKEN_ATK * 100)}%・スキルポイント +1。同じキャラ1体を素材にする${t.rarity === 'SSR' ? '（SSRは覚醒石でも代えられる）' : ''}`, 16, COLORS.dim, { wordWrap: { width: rw - 20, useAdvancedWrap: true } }));
+      c.add(textJP(this, rx + 10, top + 84, `覚醒1回ごとに HP +${Math.round(AWAKEN_HP * 100)}%・攻撃力 +${Math.round(AWAKEN_ATK * 100)}%・スキルポイント +1。同じ英雄の魂を使う${t.rarity === 'SSR' ? '（SSRは覚醒石でも代えられる）' : ''}`, 16, COLORS.dim, { wordWrap: { width: rw - 20, useAdvancedWrap: true } }));
       c.add(sectionTitle(this, rx, top + 150, '赤星で強くなる', rw, 0xff8a7a));
       let ey = top + 190;
       const plan = evolutionPlan(t);
@@ -610,7 +612,7 @@ export class GachaScene extends Phaser.Scene {
     const tut = tutState(save, 'gacha') === 1;
     if (tut) tutFinish(save, 'gacha');
     persist();
-    // 抽選と保存を済ませてから、動画と当選した札を表示する。
+    // 抽選と保存を済ませてから、祭壇と当選した札を表示する。
     this.scene.start('Summon', { results: res, back: { scene: 'Gacha', data: { back: this.back, ...(tut ? { tutDone: true } : {}) } } });
   }
 
@@ -656,7 +658,7 @@ export class GachaScene extends Phaser.Scene {
       const ok = new NeonButton(this, 640, single ? 640 : 668, {
         w: 260,
         h: 58,
-        label: 'OK',
+        label: 'OK', tapHaptic: false,
         font: 'px',
         size: 18,
         accent: COLORS.cyan,
@@ -703,14 +705,15 @@ export class GachaScene extends Phaser.Scene {
       tag = 'NEW!';
       tagCol = COLORS.yellow;
     } else if (r.orbShards) {
-      tag = `育成済み→オーブの欠片+${r.orbShards}`;
+      tag = `魂 → オーブの欠片 +${r.orbShards}`;
       tagCol = COLORS.cyan;
     } else if (r.gear) {
       tag = `${r.owned}個目`;
       tagCol = COLORS.green;
-    } else if (r.owned !== undefined) {
-      tag = `${r.owned}体目（覚醒の素材に）`;
-      tagCol = COLORS.green;
+    } else if (r.soulTotal !== undefined) {
+      tag = `魂 +1　所持 ${r.soulTotal}個`;
+      tagCol = COLORS.cyan;
+      c.add(soulIcon(this, w / 2 - (big ? 40 : 26), -h / 2 + (big ? 56 : 38), big ? 62 : 40));
     } else if (r.limitBreak !== null) {
       tag = `限界突破 +${r.limitBreak}`;
       tagCol = COLORS.green;
@@ -719,7 +722,9 @@ export class GachaScene extends Phaser.Scene {
       tagCol = COLORS.cyan;
     }
     const isPx = /^[\x20-\x7e]+$/.test(tag);
-    c.add((isPx ? textPX : textJP)(this, 0, h / 2 - (big ? 40 : 30), tag, isPx ? (big ? 16 : 12) : big ? 18 : 14, tagCol).setOrigin(0.5, 0));
+    const result = (isPx ? textPX : textJP)(this, 0, h / 2 - (big ? 40 : 30), tag, isPx ? (big ? 16 : 12) : big ? 20 : 16, tagCol).setOrigin(0.5, 0);
+    if (result.width > w - 22) result.setScale((w - 22) / result.width, 1);
+    c.add(result.setName('pull-reward'));
     // 装備：この個体の数値（名前の下に主効果・追加効果の数。レアリティは個体の強さ）
     if (r.gear) {
       c.add(textJP(this, 0, h * 0.14 + (big ? 62 : 44), `Lv${gearLv(r.gear)}  ${mainShort(r.gear)}  ＋${r.gear.opts.length}`, big ? 20 : 15, COLORS.green).setOrigin(0.5, 0));

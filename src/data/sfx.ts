@@ -3,7 +3,7 @@
  * ElevenLabs の Sound Effects で docs/ART_PROMPTS_SFX.md のプロンプトから作り、
  * 頭の無音を切って音量をそろえたもの（DECISIONS 209）。読み込めない音は今までの合成音で鳴らす。
  */
-export const SFX_IDS = [
+export const COMMON_SFX_IDS = [
   'bow', 'magic_cast', 'gun', 'cannon', 'throw', 'holy_cast', 'spear_throw', 'slash',
   'explode_s', 'explode_l', 'hit', 'slash_hit', 'bounce', 'split', 'thunder', 'fire', 'ice', 'poison', 'wall',
   'heal', 'buff', 'link', 'ultimate', 'airstrike', 'revive', 'turret',
@@ -12,6 +12,8 @@ export const SFX_IDS = [
   'chest', 'reveal_r', 'reveal_sr', 'reveal_ssr', 'drop',
 ] as const;
 
+/** 先バレは提供されたステレオ音源をそのまま使い、召喚画面で初めて読み込む。 */
+export const SFX_IDS = [...COMMON_SFX_IDS, 'summon_alert'] as const;
 export type SfxId = (typeof SFX_IDS)[number];
 
 /** 鳴らす大きさ（音源はどれも同じくらいの大きさにそろえてある。何度も鳴る音・画面の音は小さめ） */
@@ -28,6 +30,7 @@ export const SFX_VOL: Partial<Record<SfxId, number>> = {
   charge: 0.35,
   jump: 0.5,
   land: 0.55,
+  summon_alert: 0.45,
 };
 export const SFX_DEFAULT_VOL = 0.7;
 

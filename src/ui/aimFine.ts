@@ -4,7 +4,7 @@
  * - ふつう（大まか）：ボタンの中心から指の向き＝狙う向き（今まで通り）。中心のすぐ近くは向きがぶれるので使わない。
  * - 左のエイムボタンを押すと精密狙いに入る（511。前は指を止めると入った）。
  *   精密狙いの間は、発射ボタンを押した所から指を動かした長さに比例して角度が少しずつ変わる（標準は10px で 1°）。指をどこへ動かしても、
- *   狙いの矢印が回る向き（角度が上がる向き）に沿った分だけ効くので、ボタンの中心からの距離に関係なく同じ細かさ。
+ *   照準が回る向き（角度が上がる向き）に沿った分だけ効くので、ボタンの中心からの距離に関係なく同じ細かさ。
  */
 import { ANGLE_MAX, ANGLE_MIN } from '../data/balance';
 
@@ -12,6 +12,8 @@ export type AimSensitivity = 'slow' | 'normal' | 'fast';
 export type AimFeedback = 'off' | 'major' | 'all';
 
 export const AIM_FINE = {
+  /** 「遠見」等を含めて通常見える弾道に対する、精密狙い時の表示距離。 */
+  guideScale: 1.5,
   /** 精密狙いの間、押した所からこれ以上動いたら「なぞった」（離すと撃つ）。これより短ければタップ（px） */
   fineTapPx: 6,
   /** 微調整の細かさ：指 1px あたりの角度（°） */
@@ -22,13 +24,39 @@ export const AIM_FINE = {
   coarseDeadPx: 20,
 } as const;
 
+type Point = { x: number; y: number };
+
+/** 通常の範囲は従来のまま。速度の変化に左右されないよう、精密時は曲線に沿った長さで延ばす。 */
+export function aimGuidePath(path: readonly Point[], guideMult: number, fine: boolean): readonly Point[] {
+  const n = Math.max(8, Math.floor(path.length * Math.min(1, 0.3 * guideMult)));
+  if (n >= path.length) return path;
+  if (!fine) return path.slice(0, n);
+  const distance = (i: number) => Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
+  let length = 0;
+  for (let i = 1; i < n; i++) length += distance(i);
+  let left = (AIM_FINE.guideScale - 1) * length;
+  for (let i = n; i < path.length; i++) {
+    const step = distance(i);
+    if (step > left) {
+      const points = path.slice(0, i);
+      if (left > 0) {
+        const a = path[i - 1], b = path[i], t = left / step;
+        points.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+      }
+      return points;
+    }
+    left -= step;
+  }
+  return path; // 着弾点まで
+}
+
 /**
  * 微調整の角度：指を置いた所（微調整に入った所）から dx, dy（画面の向き。dy は下が正）動かしたときの角度。
- * 角度が上がる向き（矢印の先が回る向き）に沿った成分だけを使う。
+ * 角度が上がる向き（照準が回る向き）に沿った成分だけを使う。
  */
 export function fineAngle(anchorAngle: number, facing: 1 | -1, dx: number, dy: number, degPerPx: number = AIM_FINE.degPerPx, step: number = AIM_FINE.step): number {
   const t = (anchorAngle * Math.PI) / 180;
-  // 角度が増えると矢印の先は (−sin t·向き, −cos t) の方へ動く（画面座標）
+  // 角度が増えると照準は (−sin t·向き, −cos t) の方へ動く（画面座標）
   const along = dx * -Math.sin(t) * facing + dy * -Math.cos(t);
   // 指を置いただけで角度が丸め直されないよう、開始角からの差を刻む。
   const raw = anchorAngle + Math.round((along * degPerPx) / step) * step;

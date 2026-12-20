@@ -224,7 +224,7 @@ export interface TankDef {
   hookRangeMult?: number;
   /** フックの消費（ターン制は使う移動力、リアルタイムはクールタイム）の倍率。小さいほど多く使える */
   hookCostMult?: number;
-  /** 狙っている間に見える予測の矢印の長さの倍率 */
+  /** 狙っている間に見える予測線の長さの倍率 */
   guideMult?: number;
   /** 照準の自動補正：放つ時、この角度（度）の範囲で敵に当たる向きへ寄せる */
   aimAssistDeg?: number;

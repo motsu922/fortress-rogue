@@ -2,7 +2,7 @@ import { mainStep, optStep } from '../src/meta/gear';
 import { describe, expect, it } from 'vitest';
 import { MATERIAL_DROP, MATERIALS } from '../src/data/materials';
 import { addMaterials, materialCount, newSave, sanitizeSave, sellGear } from '../src/meta/collection';
-import { battleMaterials, booksToCap, canEnhanceGear, enhanceGear, useBooks } from '../src/meta/enhance';
+import { battleMaterials, booksToCap, canEnhanceGear, enhanceGear, planBooks, useBooks } from '../src/meta/enhance';
 import { enhanceCost, enhanceSpent, gearMods, mainValue, sanitizeGear } from '../src/meta/gear';
 import { maxLevel, unitLevel, xpForLevel } from '../src/meta/progression';
 
@@ -28,6 +28,21 @@ describe('強化の素材', () => {
 });
 
 describe('英雄の強化（書）', () => {
+  it('おまかせの予告で消費せず、小さい書から上限に届く冊数だけ使う', () => {
+    const s = newSave();
+    const u = s.units[0];
+    const cap = xpForLevel(maxLevel(u));
+    u.xp = cap - 400;
+    s.materials = { book_s: 1, book_l: 4 };
+    const plan = planBooks(s, u);
+    expect(plan).toEqual({ items: [{ book: 'book_s', count: 1 }, { book: 'book_l', count: 1 }], total: 2, xp: 400 });
+    expect(s.materials).toEqual({ book_s: 1, book_l: 4 });
+    expect(u.xp).toBe(cap - 400);
+    for (const { book, count } of plan.items) useBooks(s, u, book, count);
+    expect(u.xp).toBe(cap);
+    expect(materialCount(s, 'book_l')).toBe(3);
+    expect(planBooks(s, u)).toEqual({ items: [], total: 0, xp: 0 });
+  });
   it('書で経験値が入り、最大レベルで止まって余りの書は使わない', () => {
     const s = newSave();
     const u = s.units[0];

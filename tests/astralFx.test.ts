@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ASTRAL, impactArt, waveWidth } from '../src/effects/astralFx';
 import { MELEE } from '../src/meta/melee';
-import { projectArrow } from '../src/rendering/aimArrow';
 import { TEAM_MARK } from '../src/rendering/teamMark';
 
 describe('戦闘の表示', () => {
@@ -26,16 +25,5 @@ describe('戦闘の表示', () => {
     expect(new Set(TEAM_MARK).size).toBe(4);
     expect(new Set(MELEE.colors).size).toBe(4);
     expect(TEAM_MARK).toHaveLength(MELEE.colors.length);
-  });
-
-  it('矢を立体的に傾けても中心と先端は射線からずれない', () => {
-    for (let step = 0; step <= 12; step++) {
-      const { edge, back, top, project } = projectArrow(step / 12);
-      expect(project(0, 0, 0)).toEqual({ x: 0, y: 0 });
-      expect(edge[7]).toEqual({ x: 82, y: 0 });
-      expect(top.length).toBe(edge.length);
-      expect(back[7].y).toBeGreaterThan(0);
-      expect(top[7].y).toBeLessThan(0);
-    }
   });
 });

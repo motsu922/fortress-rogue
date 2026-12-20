@@ -1,4 +1,4 @@
-import { sanitizeSkills, skillPointsLeft } from './progression';
+import { sanitizeSkills, skillPointsLeft, skillPointsSpent, soulValue } from './progression';
 import { activeBonuses, enhanceRefund, enhanceSpent, gearScore, gearSetMods, sumBonuses, gearSlot, rollGear, sanitizeGear, sellPrice } from './gear';
 import { GEAR_MAIN, isUniqueKey } from '../data/gear';
 import { GEAR_SLOTS } from '../data/pilots';
@@ -133,7 +133,7 @@ export function equipBest(save: SaveData, i: number): number {
 }
 
 /**
- * 所持キャラの1体。同じキャラを何体でも持て、それぞれレベル・スキル・覚醒（星）が別（ビルド違い）。
+ * 英雄は種類ごとに1人。2回目以降に手に入れた分は魂として持つ。
  * 星：入手時は R=★3・SR=★4・SSR=★5。★6 の上は赤星1〜6（stars の 7〜12）。融合の決まりは progression.ts。
  */
 export interface HeroUnit {
@@ -169,6 +169,8 @@ export interface SaveData {
   tanks: Partial<Record<TankId, number>>;
   /** 所持キャラ（個体）の一覧 */
   units: HeroUnit[];
+  /** 英雄別の覚醒素材。所持数が0なら省略する。 */
+  souls?: Partial<Record<TankId, number>>;
   /** 練り直し中のキャラの個体（DECISIONS 359）。手持ちには出さずに取っておき、戻したら units へ戻す */
   shelvedUnits?: HeroUnit[];
   /** 次に振る個体ID */
@@ -270,7 +272,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     // 廃止した職業：忍者 → 盗賊、剣士 → 騎士（騎士に統合）
     if (k === 'ninja') k = 'phantom';
     if (k === 'swordsman') k = 'guardian';
-    if (!(k in TANKS)) return null;
+    if (!Object.hasOwn(TANKS, k)) return null;
     const id = RETIRED_TO[k as TankId] ?? (k as TankId);
     return TANKS[id].monster || TANKS[id].retired ? null : id;
   };
@@ -319,7 +321,37 @@ export function sanitizeSave(raw: unknown): SaveData {
       mk(id, num(h.xp, 0), initialStars(id) + Math.min(LIMIT_BREAK_MAX, count - 1), sanitizeSkills(h.skills));
     }
   }
-  if (!units.some((u) => u.tank === 'storm')) mk('storm', 0, initialStars('storm'), {});
+  const souls: NonNullable<SaveData['souls']> = {};
+  for (const [key, count] of Object.entries(r.souls ?? {})) {
+    const tank = mapId(key);
+    if (tank && num(count, 0) > 0) souls[tank] = (souls[tank] ?? 0) + num(count, 0);
+  }
+  // 旧データの同名は最高の星と最高の経験値を一人に集める。残りの星は旧素材の人数に換算。
+  const rawTeam = Array.isArray(r.team) ? r.team : [];
+  const aliases = new Map<string, string>();
+  const groups = new Map<TankId, HeroUnit[]>();
+  for (const u of units) {
+    const list = groups.get(u.tank) ?? [];
+    list.push(u);
+    groups.set(u.tank, list);
+  }
+  units.length = 0;
+  for (const [tank, group] of groups) {
+    const [best, ...rest] = group.sort((a, b) => b.stars - a.stars || b.xp - a.xp || skillPointsSpent(b) - skillPointsSpent(a));
+    if (rest.length) {
+      const active = rawTeam.map(s => group.find(u => u.uid === s?.unit)).find(u => u !== undefined);
+      const keep = active ?? best;
+      const skills = skillPointsSpent(keep) ? keep.skills : group.find(u => skillPointsSpent(u))?.skills ?? {};
+      for (const u of group) aliases.set(u.uid, keep.uid);
+      souls[tank] = rest.reduce((sum, u) => sum + soulValue(u), souls[tank] ?? 0);
+      units.push({ ...keep, stars: best.stars, xp: group.reduce((xp, u) => Math.max(xp, u.xp), 0), skills });
+    } else units.push(best);
+  }
+  // 旧版に1種類しかいなくても、同じキャラを複製せずに3枠を埋める。
+  for (const id of STARTER_TEAM) {
+    if (id !== 'storm' && units.length >= TEAM_SIZE) break;
+    if (!units.some(u => u.tank === id)) mk(id, 0, initialStars(id), {});
+  }
   // 装備品：個体の一覧。古いデータ（種類ごとの所持数・限界突破）は1つずつの個体へ（限界突破は数値の良さに）
   let nextGearUid = Math.max(1, num(r.nextGearUid, 1));
   const gear: GearItem[] = [];
@@ -361,24 +393,20 @@ export function sanitizeSave(raw: unknown): SaveData {
   const selectedTank = selRaw && units.some((u) => u.tank === selRaw) ? selRaw : 'storm';
   const selectedPilot = r.selectedPilot && pilots[r.selectedPilot] ? r.selectedPilot : 'hal';
   const usedGear = new Set<string>();
-  // 編成：個体IDで。旧データ（職業だけ）はその職業の空いている個体を当て、足りなければ複製（同じ育ち具合・星1）
-  const rawTeam = Array.isArray(r.team) ? r.team : [{ tank: selectedTank, pilot: selectedPilot }];
+  // 旧版で重複していた枠だけを補う。後ろの枠で使用中の英雄は先に確保する。
   const team: TeamSlot[] = [];
+  const requested = rawTeam.length ? rawTeam : [{ tank: selectedTank, pilot: selectedPilot }];
+  const wanted = requested.slice(0, TEAM_SIZE).map(s => {
+    const uid = s?.unit && (aliases.get(s.unit) ?? s.unit);
+    const tank = s?.tank && mapId(s.tank);
+    return units.find(u => u.uid === uid) ?? units.find(u => u.tank === tank);
+  });
   const usedUnits = new Set<string>();
   for (let i = 0; i < TEAM_SIZE; i++) {
-    const s = (rawTeam[i] ?? {}) as Partial<TeamSlot>;
-    let u = s.unit ? units.find((x) => x.uid === s.unit && !usedUnits.has(x.uid)) : undefined;
-    if (!u) {
-      const mapped = s.tank ? mapId(s.tank) : null;
-      const tank = mapped && units.some((x) => x.tank === mapped) ? mapped : 'storm';
-      u = units.find((x) => x.tank === tank && !usedUnits.has(x.uid));
-      // 外したキャラがいた枠などは、空いている別の個体で埋める（DECISIONS 359）
-      if (!u && s.unit) u = units.find((x) => !usedUnits.has(x.uid));
-      if (!u) {
-        const src = units.find((x) => x.tank === tank)!;
-        u = mk(tank, src.xp, initialStars(tank), { ...src.skills });
-      }
-    }
+    const s = requested[i] ?? {};
+    const desired = wanted[i];
+    const u = desired && !usedUnits.has(desired.uid) ? desired
+      : units.find(other => !usedUnits.has(other.uid) && !wanted.includes(other))!;
     usedUnits.add(u.uid);
     // 装備：個体ID。古いデータは種類から、まだ使っていないその種類の個体を当てる。部位の違う物は付けない
     // リセットしたときは、1人目にはじめの装備3つを付ける
@@ -397,6 +425,10 @@ export function sanitizeSave(raw: unknown): SaveData {
     };
     team.push({ tank: u.tank, pilot: g ? g.id : null, unit: u.uid, gear: g ? g.uid : null, weapon: part(want('weapon', s.weapon), 'weapon'), armor: part(want('armor', s.armor), 'armor') });
   }
+  const run = sanitizeRun(r.run);
+  for (const member of run?.party ?? []) {
+    if (member.unitUid) member.unitUid = aliases.get(member.unitUid) ?? member.unitUid;
+  }
   // 決まりの変更でスキルポイントが足りなくなった個体は、振り直し（ポイントを全部戻す）
   for (const u of units) if (skillPointsLeft(u) < 0) u.skills = {};
   return {
@@ -407,19 +439,20 @@ export function sanitizeSave(raw: unknown): SaveData {
     gems: 'gems' in r ? num(r.gems, 0) : num(r.coins, base.gems),
     tanks: ownedCounts(units),
     units,
+    ...(Object.keys(souls).length ? { souls } : {}),
     ...(shelvedUnits.length ? { shelvedUnits } : {}),
     starRule: 2,
     gear,
     nextGearUid: Math.max(nextGearUid, ...gear.map((g) => (/^g(\d+)$/.test(g.uid) ? Number(g.uid.slice(1)) + 1 : 1))),
-    nextUid: Math.max(nextUid, ...[...units, ...shelvedUnits].map((u) => (/^u(\d+)$/.test(u.uid) ? Number(u.uid.slice(1)) + 1 : 1))),
+    nextUid: Math.max(nextUid, ...[...seen].map(uid => /^u\d+$/.test(uid) ? Number(uid.slice(1)) + 1 : 1)),
     pilots,
     pity: { pilot: num(r.pity?.pilot, 0), tank: num(r.pity?.tank, 0) },
     pickup: typeof r.pickup === 'string' && HERO_LIST.some((t) => t.id === r.pickup) ? (r.pickup as TankId) : undefined,
-    autoUnits: Array.isArray(r.autoUnits) ? [...new Set((r.autoUnits as unknown[]).filter((u): u is string => typeof u === 'string' && units.some((h) => h.uid === u)))] : undefined,
+    autoUnits: Array.isArray(r.autoUnits) ? [...new Set((r.autoUnits as unknown[]).filter((u): u is string => typeof u === 'string').map(uid => aliases.get(uid) ?? uid).filter(uid => units.some(h => h.uid === uid)))] : undefined,
     selectedTank,
     selectedPilot,
     totalPulls: num(r.totalPulls, 0),
-    run: sanitizeRun(r.run),
+    run,
     expeditionsCleared: num(r.expeditionsCleared, 0),
     expeditionRewards: sanitizeRewardState(r.expeditionRewards),
     tutorial: sanitizeTutorial(r.tutorial),
@@ -531,12 +564,22 @@ export function sellGear(save: SaveData, uid: string): number {
   return price;
 }
 
-/** 新しい個体を加える（星1・Lv1） */
+export function soulCount(save: SaveData, tank: TankId): number {
+  return save.souls?.[tank] ?? 0;
+}
+
+/** 初回だけ仲間入り。2回目以降は魂を1つ加え、本人を返す。 */
 export function addUnit(save: SaveData, tank: TankId): HeroUnit {
+  const hero = save.units.find(u => u.tank === tank);
+  if (hero) {
+    save.souls ??= {};
+    save.souls[tank] = soulCount(save, tank) + 1;
+    return hero;
+  }
   // nextUid は読み込み時に既存の番号より大きくしてあるので重ならない
   const u: HeroUnit = { uid: `u${save.nextUid++}`, tank, xp: 0, stars: initialStars(tank), skills: {} };
   save.units.push(u);
-  save.tanks[tank] = (save.tanks[tank] ?? 0) + 1;
+  save.tanks[tank] = 1;
   return u;
 }
 
@@ -563,6 +606,17 @@ export function unitOfSlot(save: SaveData, slot: TeamSlot): HeroUnit {
 /** 編成に入っている個体か */
 export function inTeam(save: SaveData, uid: string): number {
   return save.team.findIndex((s) => s.unit === uid);
+}
+
+/** 装備は枠に残し、編成済みの個体なら元の枠と交換する。手動・オートは個体ごとの設定。 */
+export function assignHero(save: SaveData, uid: string, index: number): boolean {
+  const unit = unitById(save, uid);
+  const prev = save.team[index];
+  if (!unit || !prev || prev.unit === uid) return false;
+  const from = inTeam(save, uid);
+  if (from >= 0) save.team[from] = { ...save.team[from], unit: prev.unit, tank: prev.tank };
+  save.team[index] = { ...prev, unit: uid, tank: unit.tank };
+  return true;
 }
 
 /** すべてのキャラクターを所持状態にする（持っていない職業だけ1体加える） */

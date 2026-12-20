@@ -6,7 +6,7 @@ import { ORB } from '../data/orb';
 import type { OrbState } from '../data/orb';
 import { TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
-import { STAR_MAX, inTeam, initialStars, syncOwned } from './collection';
+import { STAR_MAX, soulCount } from './collection';
 import type { HeroUnit, SaveData } from './collection';
 import { rerollGearContent } from './gear';
 import type { GearItem } from './gear';
@@ -39,30 +39,23 @@ export function addShards(save: SaveData, n: number): void {
   if (n > 0) orbOf(save).shards += n;
 }
 
-/** 手を付けていない個体（入手したときの星・経験値0・スキル未振り・編成に入っていない） */
-function untouched(save: SaveData, u: HeroUnit): boolean {
-  return u.stars === initialStars(u.tank) && u.xp === 0 && Object.keys(u.skills).length === 0 && inTeam(save, u.uid) < 0;
-}
-
-/**
- * 前からいた溢れたキャラを一度だけ欠片に変える（起動時）。
- * 育て切ったキャラの、手を付けていない同名だけ。育てた個体・編成中の個体は残す。
- * @returns 変えた体数と欠片（変える物が無ければ null）
- */
+/** 旧版の初回変換をまだ行っていない場合だけ、赤★6の余りを設定に従って欠片へ。 */
 export function convertSpares(save: SaveData): { units: number; shards: number } | null {
   const s = orbOf(save);
   if (s.migrated) return null;
   s.migrated = true;
-  if (s.off) return null;
-  const gone = save.units.filter((u) => isMaxed(save, u.tank) && untouched(save, u));
-  if (!gone.length) return null;
-  const ids = new Set(gone.map((u) => u.uid));
-  const shards = gone.reduce((a, u) => a + (ORB.shards[TANKS[u.tank].rarity] ?? 0), 0);
-  save.units = save.units.filter((u) => !ids.has(u.uid));
-  if (save.autoUnits) save.autoUnits = save.autoUnits.filter((uid) => !ids.has(uid));
-  syncOwned(save);
+  if (s.off || !save.souls) return null;
+  let units = 0, shards = 0;
+  for (const u of save.units) {
+    const count = soulCount(save, u.tank);
+    if (u.stars < STAR_MAX || !count) continue;
+    shards += count * ORB.shards[TANKS[u.tank].rarity];
+    units += count;
+    delete save.souls[u.tank];
+  }
+  if (!units) return null;
   s.shards += shards;
-  s.notice = { units: gone.length, shards };
+  s.notice = { units, shards };
   return s.notice;
 }
 
@@ -99,7 +92,7 @@ export function canAwakenWithStone(save: SaveData, u: HeroUnit): boolean {
   return TANKS[u.tank].rarity === 'SSR' && u.stars < STAR_MAX && (save.orb?.awaken ?? 0) > 0;
 }
 
-/** 覚醒石を同名1体の代わりにして覚醒する */
+/** 覚醒石を魂1個の代わりにして覚醒する */
 export function awakenWithStone(save: SaveData, uid: string): boolean {
   const u = save.units.find((x) => x.uid === uid);
   if (!u || !canAwakenWithStone(save, u)) return false;

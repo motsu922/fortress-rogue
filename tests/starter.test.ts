@@ -48,7 +48,8 @@ describe('スターターパック（DECISIONS 421）', () => {
       expect(r.rarity).toBe('SSR');
       expect(s.gems).toBe(gems);
       expect(s.pity.tank).toBe(pity);
-      expect(s.units.length).toBe(n + 1);
+      expect(s.units.length).toBe(n + (r.isNew ? 1 : 0));
+      if (!r.isNew) expect(r.soulTotal).toBeGreaterThan(0);
       expect(s.ssrTickets).toBeUndefined();
     }
   });

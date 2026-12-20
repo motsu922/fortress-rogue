@@ -1,4 +1,3 @@
-import { AimArrow } from '../rendering/aimArrow';
 import { teamMark } from '../rendering/teamMark';
 import { MELEE } from '../meta/melee';
 import { CONQUEST } from '../data/conquest';
@@ -11,7 +10,7 @@ import { STAMINA } from '../data/turns';
 import { REALTIME } from '../data/realtime';
 import { REACT_COLOR, REACT_TEXT } from '../data/reactions';
 import { awakening, unitLevel } from '../meta/progression';
-import { crossedPower } from './aimFine';
+import { aimGuidePath, crossedPower } from './aimFine';
 import { haptic } from '../platform/haptics';
 import Phaser from 'phaser';
 import { blend } from '../rendering/blend';
@@ -196,7 +195,7 @@ export class BattleScene extends Phaser.Scene {
   startedAt = 0;
   endedAt = 0;
   showPrediction = true;
-  private aimArrow!: AimArrow;
+  private preview: { fine: boolean; guideMult: number; paths: ReturnType<typeof aimGuidePath>[] } | null = null;
   private predictionKey = '';
   private predictionPaths: { x: number; y: number }[][] = [];
   /** 狙いの線が通り抜けて連鎖する味方 */
@@ -261,6 +260,7 @@ export class BattleScene extends Phaser.Scene {
     this.popups.length = 0;
     this.impactHold = null;
     this.killChain = { n: 0, at: -1e9 };
+    this.preview = null;
     this.predictionKey = '';
     this.predictionPaths = [];
     this.predictionLinks = [];
@@ -459,7 +459,6 @@ export class BattleScene extends Phaser.Scene {
       if (this.textures.exists(key)) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
     }
     this.guide = this.add.graphics().setDepth(45);
-    this.aimArrow = new AimArrow(this);
     this.aimShade = this.add.rectangle(0, 0, 1, 1, 0x070c24).setDepth(16).setAlpha(0);
 
     const cam = this.cameras.main;
@@ -862,7 +861,7 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  // ---------- セミリアルタイムの照準（DECISIONS 229）：角度は弧と矢印、強さは下の POWER バーを押して溜め、離して放つ ----------
+  // ---------- セミリアルタイムの照準（DECISIONS 229）：角度は弧と弾道、強さは下の POWER バーを押して溜め、離して放つ ----------
   /** 角度の弧＋POWER バーで狙う（セミリアルタイムのとき） */
   get fortressAim(): boolean {
     return this.battle.atb && !AUTO_PLAYER;
@@ -978,7 +977,7 @@ export class BattleScene extends Phaser.Scene {
     return Math.max(58 / this.cameras.main.zoom, this.battle.defOf(a).hitbox.h * 0.9);
   }
 
-  /** 弧と矢印：キャラのまわりに角度の範囲、今の角度に矢印、前に放った角度に印 */
+  /** キャラのまわりに角度の範囲、今の角度と前に放った角度に印 */
   private drawAimArc(g: Phaser.GameObjects.Graphics, a: TankState) {
     const px = 1 / this.cameras.main.zoom;
     const geo = barrelGeometry(a);
@@ -1055,6 +1054,13 @@ export class BattleScene extends Phaser.Scene {
       const p1 = pt(last.angle, r + 8 * px * 2);
       g.lineStyle(3 * px, 0xffffff, 0.85);
       g.lineBetween(p0.x, p0.y, p1.x, p1.y);
+    }
+    // 操作していない間も、弧の内側だけで角度を読めるようにする。
+    if (!this.aiming && this.aimFine === null && !(this.config.mode === 'practice' && this.showPrediction)) {
+      const from = pt(a.angle, r * 0.48), to = pt(a.angle, r);
+      g.lineStyle(5 * px, 0x22142b, 0.8).lineBetween(from.x, from.y, to.x, to.y);
+      g.lineStyle(2.5 * px, accent).lineBetween(from.x, from.y, to.x, to.y);
+      g.fillStyle(0xfff9dd).fillCircle(to.x, to.y, 3.5 * px);
     }
     if (this.aimFine !== null) this.drawFineDial(g, a, pt, r, px, last && last.facing === f ? last.angle : null);
   }
@@ -1137,7 +1143,7 @@ export class BattleScene extends Phaser.Scene {
       g.lineStyle(3 * px, 0xffffff, 0.9);
       g.lineBetween(p0.x, p0.y, p1.x, p1.y);
     }
-    // 精密位置は目盛りを横切る水色の線。矢じりは発射方向の1本だけ。
+    // 精密位置は目盛りを横切る水色の線。
     const nv = vis(a.angle);
     const outer = pt(nv, rv + 16 * px), inner = pt(nv, rv - 12 * px);
     g.lineStyle(7 * px, 0x0a1824).lineBetween(outer.x, outer.y, inner.x, inner.y);
@@ -1945,7 +1951,7 @@ export class BattleScene extends Phaser.Scene {
     this.views.forEach((v, i) => {
       const t = this.battle.tanks[i];
       v.aiming = this.aiming;
-      // 矢印が真上に来ても重ならず、角度を変えてもゲージが動かない高さ。
+      // 真上を狙っても目盛りに重ならず、角度を変えてもゲージが動かない高さ。
       v.aimTop = t === active && this.fortressAim && this.aimable && !this.hookAim
         ? barrelGeometry(t).pivotY - TANKS[t.defId].barrel.length - this.aimRadius(t) - 38 / cam.zoom - 3
         : Infinity;
@@ -2267,7 +2273,6 @@ export class BattleScene extends Phaser.Scene {
   private drawGuide() {
     const g = this.guide;
     g.clear();
-    this.aimArrow.hide();
     // 行動ゲージは下の操作盤の一覧に出す（DECISIONS 243）。足元のゲージは一覧の無い自動操作のときだけ
     if (this.battle.atb && !this.fortressAim) this.drawAtbGauges(g);
     if (this.battle.bases.length) this.drawBases(g);
@@ -2359,15 +2364,12 @@ export class BattleScene extends Phaser.Scene {
       g.strokeRect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0);
       return;
     }
-    // 発射点から現在の角度へ。弾道の終端や発射ボタンに矢を重ねない。
-    if (this.aimable && !this.hookMode && (this.fortressAim || this.aiming || full)) {
-      this.aimArrow.show(geo.muzzleX, geo.muzzleY, a.angle, a.facing, px, (a.power - POWER_MIN) / (POWER_MAX - POWER_MIN), this.aimFine !== null);
-    }
     // 予測線は操作中と練習のときだけ。
     if (!this.aiming && !full && this.aimFine === null) return;
     const key = `${a.x.toFixed(1)}|${a.y}|${a.angle}|${a.power}|${a.weaponId}|${a.facing}|${this.battle.wind}|${this.terrainVersion}`;
     if (key !== this.predictionKey) {
       this.predictionKey = key;
+      this.preview = null;
       this.predictionLinks = [];
       if (sw.leap) {
         this.predictionPaths = [simulateLeap(this.battle.terrain, a, sw, a.angle, a.power, a.facing).path];
@@ -2421,12 +2423,21 @@ export class BattleScene extends Phaser.Scene {
       }
     }
     if (!sw.leap && isStraightShot(sw) && a.power < POWER_MAX) this.drawStraightRange(g, a, sw, geo.muzzleX, geo.muzzleY, px);
-    for (const path of this.predictionPaths.slice(0, full ? undefined : 1)) {
-      // 見える長さ：ふだんは出だしの3割、装備（遠見）で長くなる
-      const frac = Math.min(1, 0.3 * (this.battle.defOf(a).guideMult ?? 1));
-      const n = full ? path.length : Math.min(path.length, Math.max(8, Math.floor(path.length * frac)));
+    // 角度を変えずに精密に切り替えたときも表示だけを更新。静止中は距離を測り直さない。
+    const fine = this.aimFine !== null;
+    const guideMult = this.battle.defOf(a).guideMult ?? 1;
+    let paths: readonly ReturnType<typeof aimGuidePath>[] = this.predictionPaths;
+    if (!full) {
+      if (!this.preview || this.preview.fine !== fine || this.preview.guideMult !== guideMult) {
+        const first = this.predictionPaths[0] ?? [];
+        this.preview = { fine, guideMult, paths: [aimGuidePath(first, guideMult, fine)] };
+      }
+      paths = this.preview.paths;
+    }
+    for (const path of paths) {
+      const n = path.length;
       if (n < 2) continue;
-      // 矢の下に滑らかな光の筋。予測範囲は以前のまま。先端を薄くして先へ続くことを示す。
+      // 金色の実線。精密時は水色にして、予測の終わりは薄くする。
       const color = this.aimFine !== null ? 0x8ff0ff : 0xffde58;
       const start = full ? n - 1 : Math.floor((n - 1) * 0.76);
       const stroke = (w: number, tint: number, alpha: number) => {
@@ -3077,6 +3088,11 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'prop':
         this.propViews?.handle(e);
+        if (e.state === 'blown' && e.kind === 'barrel') {
+          const cx = e.x + e.w / 2;
+          this.astral('blast', cx, e.y, 124);
+          this.astral('wave', cx, e.y + e.h * 0.5, 165, 0xffbc65);
+        }
         break;
       case 'keg': {
         if (e.state === 'placed') {

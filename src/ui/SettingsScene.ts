@@ -61,7 +61,7 @@ export class SettingsScene extends Phaser.Scene {
       ['精密狙いで指を離すと', () => (settings.fineReleaseFire !== false ? '発射する' : '発射しない'), () => (settings.fineReleaseFire = settings.fineReleaseFire === false)],
       ['性能表示（FPS）', () => (settings.showFps ? 'ON' : 'OFF'), () => (settings.showFps = !settings.showFps)],
       // 赤★6まで育てたキャラが召喚で出たとき（DECISIONS 419）。所持データに入れる
-      ['育て切ったキャラ', () => (orbAutoOn(save) ? 'オーブの欠片に変える' : '手持ちに増やす'), () => {
+      ['赤★6の再召喚', () => (orbAutoOn(save) ? 'オーブの欠片に変える' : '魂として持つ'), () => {
         setOrbAuto(save, !orbAutoOn(save));
         persist();
       }],
