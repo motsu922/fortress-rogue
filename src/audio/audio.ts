@@ -256,8 +256,13 @@ class AudioEngine {
     this.tone('triangle', 1100, 1100, 0.015, 0.03);
   }
   /** 弓弦の音（弦が弾ける音＋風切り）。heavy は大技（低い魔力のうなり） */
-  shot(heavy: number, kind?: SfxId) {
+  shot(heavy: number, kind?: SfxId, launch?: import('../effects/shotFx').LaunchKind) {
     if (!this.ok) return;
+    if (launch === 'bow') this.noise(0.16, 2500, 0.07, 1.6, 5700, 'bandpass', 0.025);
+    if (launch === 'cannon') this.tone('sine', 118, 43, 0.26, 0.19);
+    if (launch === 'gun') this.tone('triangle', 1900, 700, 0.045, 0.045, 0.085);
+    if (launch === 'thunder') this.noise(0.12, 5400, 0.11, 1.2, 480, 'bandpass');
+    if (launch === 'ice') this.tone('sine', 1880, 2390, 0.18, 0.07);
     if (kind && this.sample(kind, 1, this.jitter())) {
       if (heavy) this.tone('sine', 140, 70, 0.5, 0.3);
       return;
@@ -285,8 +290,12 @@ class AudioEngine {
     if (this.sample('hit', 1, this.jitter())) return;
     this.tone('square', 300, 120, 0.15, 0.15);
   }
-  perfect() {
+  nearMiss() {
+    if (this.ok) this.noise(0.18, 4100, 0.11, 2.5, 790, 'bandpass');
+  }
+  perfect(sharp = false) {
     if (!this.ok) return;
+    if (sharp) this.tone('triangle', 2470, 1110, 0.085, 0.13);
     if (this.sample('ultimate')) return;
     const notes = [880, 1108.7, 1318.5, 1760];
     notes.forEach((f, i) => this.tone('square', f, f, 0.16, 0.1, i * 0.06));

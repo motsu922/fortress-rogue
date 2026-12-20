@@ -1,3 +1,5 @@
+import { FineAimTracker, type AimFeedback, type AimSensitivity } from './aimFine';
+import { AimFeedbackPlayer } from './aimFeedback';
 import { menuBg } from './menuBg';
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
@@ -55,7 +57,7 @@ export class SettingsScene extends Phaser.Scene {
         settings.haptics = !settings.haptics;
         if (settings.haptics) haptic('medium');
       }],
-      // 精密狙い：指を止めて細かく狙ったあと、離すと撃つか（DECISIONS 507）
+      // 精密狙い：離すと撃つか（DECISIONS 507）
       ['精密狙いで指を離すと', () => (settings.fineReleaseFire !== false ? '発射する' : '発射しない'), () => (settings.fineReleaseFire = settings.fineReleaseFire === false)],
       ['性能表示（FPS）', () => (settings.showFps ? 'ON' : 'OFF'), () => (settings.showFps = !settings.showFps)],
       // 赤★6まで育てたキャラが召喚で出たとき（DECISIONS 419）。所持データに入れる
@@ -82,6 +84,10 @@ export class SettingsScene extends Phaser.Scene {
         },
       });
     });
+    new NeonButton(this, 146, 146, {
+      w: 246, h: 88, label: '狙いの調整', sub: '感度・目盛りの音と振動', size: 25, subSize: 16, accent: COLORS.yellow,
+      onPress: () => this.aimOptions(),
+    }).setName('settings-aim');
     // データをリセット（DECISIONS 435）：取り消せないので、注意の画面と最後の確認の2段階
     new NeonButton(this, 800, 584, { w: 300, h: 50, label: 'データをリセット', size: 18, accent: COLORS.red, onPress: () => this.confirmReset() }).setName('settings-reset');
     textJP(this, 360, 584, 'データ', 24, COLORS.text).setOrigin(0, 0.5);
@@ -101,6 +107,80 @@ export class SettingsScene extends Phaser.Scene {
     const leave = () => this.scene.start(this.back.scene, this.back.data);
     new NeonButton(this, 640, 660, { w: 260, h: 56, label: '戻る', size: 24, accent: COLORS.magenta, onPress: leave }).setName('settings-back');
     this.input.keyboard?.on('keydown-ESC', leave);
+  }
+
+  /** 調整した値で、その場で精密狙いを試す。 */
+  private aimOptions() {
+    const m = openModal(this, '狙いの調整', { w: 940, h: 592 });
+    const refresh: (() => void)[] = [];
+    const saveAim = () => {
+      saveSettings();
+      refresh.forEach((fn) => fn());
+    };
+    const row = <T extends string>(y: number, label: string, key: string, opts: [T, string][], read: () => T, write: (v: T) => void) => {
+      m.c.add(textJP(this, 222, y, label, 22, COLORS.text).setOrigin(0, 0.5));
+      opts.forEach(([id, text], i) => {
+        const btn = new NeonButton(this, 553 + i * 199, y, {
+          w: 182, h: 53, label: text, size: 22, accent: COLORS.cyan,
+          onPress: () => { write(id); saveAim(); },
+        }).setName('aim-' + key + '-' + id);
+        m.c.add(btn);
+        refresh.push(() => btn.setSelected(read() === id));
+      });
+    };
+    const sensitivity: [AimSensitivity, string][] = [['slow', 'ゆっくり'], ['normal', '標準'], ['fast', '速い']];
+    const feedback: [AimFeedback, string][] = [['off', 'なし'], ['major', '5°ごと'], ['all', '1°ごと']];
+    row(164, '通常の感度', 'normal', sensitivity, () => settings.aimSensitivity ?? 'normal', v => settings.aimSensitivity = v);
+    row(231, '精密狙いの感度', 'fine', sensitivity, () => settings.fineSensitivity ?? 'normal', v => settings.fineSensitivity = v);
+    row(298, '精密の目盛り音', 'sound', feedback, () => settings.fineSound ?? 'all', v => settings.fineSound = v);
+    row(365, '精密の目盛り振動', 'vibration', feedback, () => settings.fineVibration ?? 'all', v => settings.fineVibration = v);
+    refresh.forEach((fn) => fn());
+
+    const pad = this.add.rectangle(640, 487, 826, 152, 0x0f1731).setStrokeStyle(2, 0x645a81).setInteractive().setName('aim-preview');
+    const gauge = this.add.graphics();
+    const value = textJP(this, 972, 487, '', 32, COLORS.cyan).setOrigin(0.5).setName('aim-preview-angle');
+    m.c.add([pad, gauge, value,
+      textJP(this, 260, 460, '精密狙いを試す', 24, COLORS.yellow),
+      textJP(this, 260, 496, 'ここを上下になぞる', 19, COLORS.text)]);
+    const draw = (angle: number) => {
+      value.setText(angle.toFixed(1) + '°');
+      gauge.clear().lineStyle(2, 0x637192).lineBetween(524, 487, 866, 487);
+      for (let i = -4; i <= 4; i++) {
+        const a = i * Math.PI / 36;
+        gauge.lineStyle(2, 0xc6cced, 0.8).lineBetween(610 + 178 * Math.cos(a), 487 + 178 * Math.sin(a), 610 + 188 * Math.cos(a), 487 + 188 * Math.sin(a));
+      }
+      const a = angle * Math.PI / 180;
+      const radius = Math.min(223, 68 / Math.abs(Math.sin(a))) - 14;
+      const x = 610 + radius * Math.cos(a), y = 487 - radius * Math.sin(a);
+      gauge.fillStyle(COLORS.cyan).fillCircle(610, 487, 7).lineStyle(4, COLORS.cyan).lineBetween(610, 487, x, y);
+      gauge.fillTriangle(x + 14 * Math.cos(a), y - 14 * Math.sin(a), x - 8 * Math.sin(a), y - 8 * Math.cos(a), x + 8 * Math.sin(a), y + 8 * Math.cos(a));
+    };
+    draw(0);
+    let drag: { id: number; tracker: FineAimTracker; sound: AimFeedbackPlayer } | undefined;
+    pad.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      audio.resume();
+      drag = { id: p.id, tracker: new FineAimTracker(p.x, p.y, { angle: 0, facing: 1 }, 14, settings.fineSensitivity), sound: new AimFeedbackPlayer(0) };
+      draw(0);
+    });
+    pad.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (!p.isDown || !drag || p.id !== drag.id) return;
+      const angle = drag.tracker.fineAngleAt(p.x, p.y)!;
+      drag.sound.move(angle, this.time.now);
+      draw(angle);
+    });
+    pad.on('pointerup', () => { drag = undefined; });
+    pad.on('pointerout', () => { drag = undefined; });
+    const note = !settings.haptics || !settings.sfx ? '音・振動は全体設定のOFFが優先されます' : '通常の感度はゆっくりなぞるときに効きます';
+    m.c.add(textJP(this, 230, 604, note, 18, COLORS.dim).setOrigin(0, 0.5));
+    m.c.add(new NeonButton(this, 926, 604, {
+      w: 236, h: 52, label: '狙いを標準に戻す', size: 20, accent: COLORS.yellow,
+      onPress: () => {
+        settings.aimSensitivity = settings.fineSensitivity = 'normal';
+        settings.fineSound = settings.fineVibration = 'all';
+        saveAim();
+        draw(0);
+      },
+    }).setName('aim-default'));
   }
 
   /** リセットの1段階目：何が消えるかを見せる */

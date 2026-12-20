@@ -32,8 +32,7 @@ export class EventHubScene extends Phaser.Scene {
 
   create() {
     fadeIn(this);
-    services.bg?.setTheme('twilightHighland');
-    menuBg(this, 'dusk');
+    if (!menuBg(this, 'dusk')) services.bg?.setTheme('twilightHighland');
     const veil = this.add.graphics();
     veil.fillStyle(0x10081a, 0.45);
     veil.fillRect(-640, -360, 2560, 1440);

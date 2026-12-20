@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
 import { PILOT_LIST } from '../data/pilots';
 import type { ItemIconDef } from '../data/pilots';
-import { UNIT_LIST, UNIT_SIZE } from '../data/tanks';
+import { TANKS, UNIT_LIST, UNIT_SIZE } from '../data/tanks';
 import type { TankDef, TankId } from '../data/tanks';
 import { drawDowned, drawProjectile, drawRaider, drawUnit, drawWeapon, RES, weaponOriginX } from './characters';
-import { pendingSheet, sheetFor } from './spriteSheets';
+import { frameAt, pendingSheet, sheetFor } from './spriteSheets';
 import { requestSheets } from './sheetLoader';
 import { OUTLINE, TEAM_PALETTES } from './palette';
 import type { TeamPalette } from './palette';
@@ -18,10 +18,36 @@ export const PORTRAIT_SCALE = UNIT_SCALE / UNIT_SIZE;
  * procScale はコード描画の絵に使う倍率（素材のときは同じ高さに見えるよう換算する）。
  */
 export function unitImage(scene: Phaser.Scene, x: number, y: number, id: TankId, team: number, procScale: number): Phaser.GameObjects.Image {
-  const img = scene.add.image(x, y, tankTextureKey(id, team, 0)).setOrigin(0.5, 1).setScale(procScale);
+  const img = scene.add.image(x, y, sheetFor(id)?.key ?? tankTextureKey(id, team, 0)).setOrigin(0.5, 1).setScale(procScale);
   setUnitTexture(img, id, team, procScale);
   return img;
 }
+/** ホームと編成用。攻撃は一度だけ、その後は本人の待機モーションを繰り返す。 */
+export function menuHero(scene: Phaser.Scene, x: number, y: number, id: TankId, size: number, attack = false) {
+  const img = unitImage(scene, x, y, id, 0, size * PORTRAIT_SCALE);
+  const play = () => {
+    const sheet = sheetFor(id);
+    if (!img.active || !sheet || img.texture.key !== sheet.key) return;
+    const shot = sheet.anims.attack;
+    const intro = attack && shot.frames > 1 ? shot.frames / shot.fps : 0;
+    const start = scene.time.now;
+    let frame = -1;
+    const update = () => {
+      const time = (scene.time.now - start) / 1000;
+      const { index } = time < intro ? frameAt(sheet, 'attack', time) : frameAt(sheet, 'idle', time - intro);
+      if (frame !== index) {
+        frame = index;
+        img.setFrame(index);
+      }
+    };
+    scene.events.on(Phaser.Scenes.Events.UPDATE, update);
+    img.once('destroy', () => scene.events.off(Phaser.Scenes.Events.UPDATE, update));
+  };
+  if (pendingSheet(id)) requestSheets(scene, [id], play);
+  else play();
+  return img;
+}
+
 /** 既存の画像の見た目をそのユニットに差し替える */
 export function setUnitTexture(img: Phaser.GameObjects.Image, id: TankId, team: number, procScale = UNIT_SCALE) {
   void team;
@@ -115,31 +141,29 @@ class PixelCanvas {
 
 
 export function tankTextureKey(id: TankId, team: number, frame: number | 'wreck') {
-  ensureUnitTextures(id);
-  return `tank_${id}_${team}_${frame}`;
+  const key = `tank_${id}_${team}_${frame}`;
+  const tm = lazyTextures;
+  if (tm && !tm.exists(key) && TANKS[id]) {
+    const pal = team === 0 && TANKS[id].palette ? TANKS[id].palette : TEAM_PALETTES[team];
+    const art = frame === 'wreck' ? drawDowned(id, pal) : drawUnit(id, pal, frame === 1 ? 1 : 0);
+    tm.addCanvas(key, art.toCanvas());
+  }
+  return key;
 }
 export function barrelTextureKey(id: TankId, team: number) {
-  ensureUnitTextures(id);
-  return `barrel_${id}_${team}`;
+  const key = `barrel_${id}_${team}`;
+  const tm = lazyTextures;
+  if (tm && !tm.exists(key) && TANKS[id]) {
+    const pal = team === 0 && TANKS[id].palette ? TANKS[id].palette : TEAM_PALETTES[team];
+    tm.addCanvas(key, drawWeapon(TANKS[id], pal).toCanvas());
+  }
+  return key;
 }
 
-/**
- * コード描画のキャラの絵は、使うときに初めて作る（DECISIONS 493）。
- * 以前は起動時に全キャラ×3陣営×4枚（約1300枚・約100MB）を作っていて、起動が遅く、スマホのメモリを圧迫していた。
- * 画像素材のあるキャラは、ほとんどの場面でこの絵を使わない。
- */
+/** 素材のないときだけ、必要な陣営の1コマを作る（DECISIONS 493・523）。 */
 let lazyTextures: Phaser.Textures.TextureManager | null = null;
-const madeUnits = new Set<TankId>();
 export function installLazyUnitTextures(tm: Phaser.Textures.TextureManager): void {
   lazyTextures = tm;
-}
-export function ensureUnitTextures(id: TankId): void {
-  const tm = lazyTextures;
-  if (!tm || madeUnits.has(id)) return;
-  const def = UNIT_LIST.find((d) => d.id === id);
-  if (!def) return;
-  madeUnits.add(id);
-  for (const t of unitTextures(def)) if (!tm.exists(t.key)) tm.addCanvas(t.key, t.canvas);
 }
 function unitTextures(def: TankDef): GeneratedTexture[] {
   const out: GeneratedTexture[] = [];
@@ -158,7 +182,7 @@ export interface GeneratedTexture {
   canvas: HTMLCanvasElement;
 }
 
-/** キャラクター・モンスター（チーム色 × 歩行2フレーム＋戦闘不能）と手持ち武器のテクスチャ（RES倍の解像度）。全員分（テスト・道具用。ゲームは ensureUnitTextures で必要な分だけ） */
+/** キャラクター・モンスター（チーム色 × 歩行2フレーム＋戦闘不能）と手持ち武器のテクスチャ（RES倍の解像度）。全員分（テスト・道具用。ゲームでは必要なコマだけ） */
 export function generateTankTextures(): GeneratedTexture[] {
   return UNIT_LIST.flatMap((def) => unitTextures(def));
 }

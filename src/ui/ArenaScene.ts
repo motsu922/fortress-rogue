@@ -43,9 +43,9 @@ export class ArenaScene extends Phaser.Scene {
 
   create(data?: { keep?: boolean }) {
     fadeIn(this);
-    services.bg?.setTheme('sunsetCanyon');
     // 闘技場の背景と曲（DECISIONS 468）。絵が無ければ今までの夕暮れの背景
     const bg = arenaBg(this) ?? menuBg(this, 'dusk');
+    if (!bg) services.bg?.setTheme('sunsetCanyon');
     audio.playBgm('title', 'arena');
     // 対戦の外（ホーム・強化など）へ移ったら、いつものタイトルの曲に戻す
     this.events.once('shutdown', () => {

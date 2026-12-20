@@ -27,7 +27,8 @@ const EXPEDITION_POOL: { depth: number; pool: BackgroundThemeId[] }[] = [
 ];
 const ALL: BackgroundThemeId[] = ['nightMeadow', 'rainCanyon', 'snowHighland', 'dawnRuins', 'mistLair', 'duskMeadow', 'snowField', 'volcano', 'graveyard', 'desertRuins'];
 
-const pick = (seed: number, n: number) => (((seed >>> 0) * 2654435761) >>> 0) % n;
+// 通常の掛け算では大きなシードで下位ビットが丸められ、自由戦闘がほぼ常に元の背景になっていた。
+const pick = (seed: number, n: number) => (Math.imul(seed, 2654435761) >>> 0) % n;
 
 export function battleTheme(base: BackgroundThemeId, ctx: { storyId?: string; expeditionDepth?: number; free?: boolean; seed: number }): BackgroundThemeId {
   if (ctx.storyId) {

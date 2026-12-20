@@ -1,3 +1,4 @@
+import { teamMark } from '../rendering/teamMark';
 /**
  * 混戦（4陣営のバトルロイヤル。DECISIONS 495）：自分の3人＋相手3組（他のプレイヤーの守り。居なければライバルのAI）。
  * 全滅した順に4位〜1位。順位で混戦のポイントが増減する（対戦のランクとは別）。対戦の画面から入る。
@@ -37,8 +38,8 @@ export class MeleeScene extends Phaser.Scene {
 
   create(data?: { keep?: boolean }) {
     fadeIn(this);
-    services.bg?.setTheme('sunsetCanyon');
     const bg = arenaBg(this) ?? menuBg(this, 'dusk');
+    if (!bg) services.bg?.setTheme('sunsetCanyon');
     audio.playBgm('title', 'arena');
     const veil = this.add.graphics();
     veil.fillStyle(0x1a0e06, bg ? 0.4 : 0.45);
@@ -156,7 +157,7 @@ export class MeleeScene extends Phaser.Scene {
       const x = 350 + i * 302;
       const g = this.add.graphics();
       drawCard(g, x, 80, 290, 330, o.tier === 2 ? 'SSR' : o.tier === 1 ? 'SR' : 'R');
-      g.fillStyle(MELEE.colors[i + 1], 0.9).fillRoundedRect(x + 12, 92, 10, 40, 4);
+      teamMark(g, i + 1, x + 16, 109, 11);
       textJP(this, x + 32, 90, o.uid ? `陣営${i + 1}・プレイヤー` : `陣営${i + 1}・ライバル`, 15, MELEE.colors[i + 1]).setStroke('#1a0e06', 4).setName(o.uid ? `melee-player-${i}` : '');
       const nm = textJP(this, x + 32, 112, o.name, 20, COLORS.text);
       if (nm.width > 246) nm.setScale(246 / nm.width);

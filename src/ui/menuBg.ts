@@ -1,10 +1,10 @@
 /**
  * メニュー画面の背景（1枚絵。DECISIONS 276）。public/ui/menu_bg_{ID}.webp（原本は art/source/menu_bg/）。
  * 画面全体を覆う大きさで、いちばん奥に敷く。横長の絵なので、切れる左右の量は focusX（0＝左端を見せる〜1＝右端）で決める。
- * 戦闘の背景（#bg のドット絵）はその後ろで動き続けるが、この絵で見えなくなる。
+ * この絵が画面を覆う間、裏の戦闘背景の描画を休む。
  */
 import Phaser from 'phaser';
-import { LOGICAL_H, LOGICAL_W } from './services';
+import { LOGICAL_H, LOGICAL_W, services } from './services';
 
 export type MenuBgId = 'guild' | 'camp' | 'dusk' | 'day';
 export const MENU_BG_IDS: MenuBgId[] = ['guild', 'camp', 'dusk', 'day'];
@@ -27,5 +27,13 @@ export function menuBg(scene: Phaser.Scene, id: MenuBgId): Phaser.GameObjects.Im
   // 左右にはみ出す分を、見せたい側へ寄せる
   const spare = img.width * s - sw;
   img.x += (0.5 - FOCUS_X[id]) * spare;
+  pauseCoveredBackdrop(scene);
   return img;
+}
+
+export function pauseCoveredBackdrop(scene: Phaser.Scene) {
+  const bg = services.bg;
+  if (!bg?.pause) return;
+  bg.pause();
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => bg.start());
 }

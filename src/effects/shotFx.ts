@@ -187,3 +187,86 @@ export function shotImpact(fx: Effects, s: HeroShot, x: number, y: number, r: nu
 function randomIndex4() {
   return Math.floor(Math.random() * 4);
 }
+
+/** 発射の瞬間。弾の軌跡は従来どおり英雄別。 */
+export type LaunchKind = 'bow' | 'gun' | 'cannon' | 'magic' | 'ice' | 'thunder' | 'throw';
+
+export function launchKind(sound: string, hero?: HeroShot): LaunchKind {
+  if (hero?.fx === 'thunder' || hero?.fx === 'ice') return hero.fx;
+  if (sound === 'cannon' || sound === 'bow' || sound === 'gun') return sound;
+  if (hero?.fx === 'gunfire') return 'gun';
+  if (sound === 'throw' || sound === 'spear_throw') return 'throw';
+  return 'magic';
+}
+
+export function launchFx(fx: Pick<Effects, 'emit' | 'streak' | 'muzzleFlash' | 'lightning'>, kind: LaunchKind, x: number, y: number, angle: number, power: number, color: number) {
+  const u = Math.cos(angle), v = Math.sin(angle);
+  const ring = (size: number, life: number) => fx.emit({ tex: 'fx_ring', x, y, life, scale: [0.08, size], alpha: [0.95, 0], color, additive: true, depth: 35 });
+  if (kind === 'cannon' || kind === 'gun') {
+    fx.muzzleFlash(x, y, angle, color, power);
+    if (kind === 'gun') {
+      fx.emit({ tex: 'fx_px', x: x - u * 9, y, vx: -80 * u, vy: -100, gravity: 540, life: 0.46,
+        rotV: 19, scale: [1.4, 0.55], alpha: [1, 0], color: 0xffd479, depth: 33 });
+      fx.streak(x, y, x + u * 26, y + v * 26, 0xfff5ba, 3, 0.09);
+    } else {
+      ring(0.95, 0.25);
+      for (const side of [-1, 1]) fx.emit({ tex: 'fx_smoke', x, y, vx: -u * 32 - side * v * 75, vy: -v * 32 + side * u * 75 - 24,
+        drag: 2, life: 0.65, color: 0xeacda6, scale: [0.22, 1.1], alpha: [0.65, 0] });
+    }
+    return;
+  }
+  if (kind === 'bow' || kind === 'throw') {
+    // 弦がしなって戻る位置から、飛ぶ向きへ細い風を引く。
+    for (const s of [-1, 1]) {
+      fx.streak(x - u * 9, y - v * 9, x - s * v * 11, y + s * u * 11, 0xffedb2, 1.4, 0.12);
+      fx.streak(x - s * v * 6, y + s * u * 6, x + 22 * u - s * v * 2, y + 22 * v + s * u * 2, 0xfffceb, 1.3, 0.18);
+    }
+    return;
+  }
+  ring(0.72, 0.36);
+  fx.emit({ tex: 'fx_glow', x, y, life: 0.23, scale: [0.8, 0.1], alpha: [1, 0], color, additive: true });
+  if (kind === 'thunder') {
+    for (const s of [-1, 1]) fx.lightning(x - v * s * 14, y + u * s * 14, x + u * 24, y + v * 24, color);
+    return;
+  }
+  // 六方向の氷晶と、集まって消える魔法陣。
+  const ice = kind === 'ice';
+  const point = (a: number) => ({ x: x + Math.cos(a) * 16, y: y + Math.sin(a) * 16 });
+  for (let i = 0; i < 6; i++) {
+    const a = angle + i * Math.PI / 3;
+    const p = point(a), q = ice ? { x, y } : point(a + Math.PI * 2 / 3);
+    fx.streak(p.x, p.y, q.x, q.y, color, ice ? 2 : 1.2, 0.26);
+    fx.emit({ tex: ice ? 'fx_px' : 'fx_spark', x: p.x, y: p.y, vx: (p.x - x) * (ice ? 4 : -3), vy: (p.y - y) * (ice ? 4 : -3),
+      gravity: ice ? 130 : 0, rotV: 5, life: ice ? 0.45 : 0.32, scale: [1.1, 0.15], alpha: [1, 0], color: [0xffffff, color], additive: true });
+  }
+}
+
+/** 直撃の輪。頭への一撃には斜めに交わる光を添える。 */
+export function strikeFx(fx: Pick<Effects, 'emit' | 'streak'>, x: number, y: number, critical: boolean) {
+  fx.emit({ tex: 'fx_ring', x, y, life: 0.24, scale: [0.08, critical ? 1.1 : 0.72], alpha: [1, 0], color: 0xffefbf, additive: true, depth: 59 });
+  if (!critical) return;
+  for (const side of [-1, 1]) {
+    const span = side > 0 ? 30 : 19;
+    fx.streak(x - span, y + span * side * 0.72, x + span, y - span * side * 0.72, 0xffefa4, 4, 0.2);
+  }
+}
+
+/** 敵が消えた位置から光の粒が舞い上がる。 */
+export function defeatFx(fx: Pick<Effects, 'emit' | 'intensity'>, x: number, y: number) {
+  for (let i = 0; i < 22 * fx.intensity; i++) {
+    fx.emit({ tex: i % 3 ? 'fx_px' : 'fx_spark', x: x + rand(-10, 10), y: y - rand(0, 24),
+      vx: rand(-45, 45), vy: rand(-105, -34), gravity: 42, life: rand(0.5, 1), drag: 0.8, rotV: rand(-4, 4),
+      scale: [rand(0.7, 1.5), 0.1], alpha: [1, 0], color: [0xfffbdb, 0xffbb42], additive: true, depth: 54 });
+  }
+}
+
+/** 実際の軌跡が相手の中心線を横切ったときの、頭上（正）・足元（負）のずれ。 */
+export function passGap(a: { x: number; y: number }, b: { x: number; y: number }, target: { x: number; y: number }, height: number): number | null {
+  if (a.x === b.x) return null;
+  const k = (target.x - a.x) / (b.x - a.x);
+  if (k <= 0 || k > 1) return null;
+  const y = a.y + (b.y - a.y) * k;
+  if (y < target.y - height) return target.y - height - y;
+  if (y > target.y) return target.y - y;
+  return null;
+}

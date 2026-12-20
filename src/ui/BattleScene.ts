@@ -1,3 +1,5 @@
+import { AimArrow } from '../rendering/aimArrow';
+import { teamMark } from '../rendering/teamMark';
 import { MELEE } from '../meta/melee';
 import { CONQUEST } from '../data/conquest';
 import { storyStage } from '../data/story';
@@ -9,6 +11,7 @@ import { STAMINA } from '../data/turns';
 import { REALTIME } from '../data/realtime';
 import { REACT_COLOR, REACT_TEXT } from '../data/reactions';
 import { awakening, unitLevel } from '../meta/progression';
+import { crossedPower } from './aimFine';
 import { haptic } from '../platform/haptics';
 import Phaser from 'phaser';
 import { blend } from '../rendering/blend';
@@ -43,7 +46,8 @@ import type { WeaponDef, WeaponId } from '../data/weapons';
 import { Effects } from '../effects/effects';
 import { TerrainPainter } from '../rendering/terrainRenderer';
 import { loadImage, pixelsOf } from '../rendering/artLoader';
-import { BG_ART, groundOf, GROUND_TILE, groundUrl } from '../data/backgroundArt';
+import { StageAir } from '../background/stageAir';
+import { groundOf, GROUND_TILE, groundUrl } from '../data/backgroundArt';
 import { battleTheme } from '../data/stageThemes';
 import { FX_ATLAS, UNIT_SCALE } from '../rendering/sprites';
 import { releaseSheets, requestSheets } from '../rendering/sheetLoader';
@@ -55,7 +59,8 @@ import type { AllyOrder } from './realtimeAi';
 import { effectSheet, familiarAnimKey, familiarSheet, projectileImage } from '../rendering/spriteSheets';
 import { heroShot, heroShotArtKey } from '../data/heroShots';
 import { KEG_ART_KEY, KEG_FUSE_TIP, KEG_W } from '../rendering/kegArt';
-import { shotImpact, shotTrail } from '../effects/shotFx';
+import { ASTRAL, impactArt, waveWidth, type AstralBurst } from '../effects/astralFx';
+import { defeatFx, launchFx, launchKind, passGap, shotImpact, shotTrail, strikeFx } from '../effects/shotFx';
 import type { FamiliarAnim } from '../rendering/spriteSheets';
 import { TankView } from '../rendering/tankView';
 import { Material } from '../terrain/terrain';
@@ -153,7 +158,9 @@ export class BattleScene extends Phaser.Scene {
   private terrainTex!: Phaser.Textures.CanvasTexture;
   private views: TankView[] = [];
   /** 再生中の着弾エフェクト（画像素材） */
-  private fxSprites: { img: Phaser.GameObjects.Image; t: number; fps: number; frames: number }[] = [];
+  private fxSprites: { img: Phaser.GameObjects.Image; t: number; fps: number; frames: number; start?: number }[] = [];
+  private astralKey = '';
+  private astralLive = 0;
   /** 置かれた爆薬樽の絵 */
   private kegViews = new Map<number, Phaser.GameObjects.Image>();
   /** 戦場の仕掛けの見た目（DECISIONS 477） */
@@ -161,7 +168,7 @@ export class BattleScene extends Phaser.Scene {
   /** からくり砲台（DECISIONS 195）：本体と、HPの帯 */
   /** 使い魔の見た目：本体（コンテナ）・HPの帯・絵（シートがあれば。DECISIONS 265）・左右の倍率・HPの帯の高さ */
   private turretViews = new Map<number, { body: Phaser.GameObjects.Container; bar: Phaser.GameObjects.Graphics; maxHp: number; sprite?: Phaser.GameObjects.Sprite; kind: 'cannon' | 'soldier' | 'knight' | 'shadow'; base: number; top: number }>();
-  private projViews = new Map<number, { core: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; lx: number; ly: number; look?: string; held?: boolean; heroArt?: boolean }>();
+  private projViews = new Map<number, { core: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; comet?: Phaser.GameObjects.Image; lx: number; ly: number; look?: string; held?: boolean; heroArt?: boolean }>();
   /** クリティカル／撃破時のズーム演出 */
   cinematic: { x: number; y: number; until: number; zoom: number } | null = null;
   private slowSpeed = 0.3;
@@ -189,6 +196,7 @@ export class BattleScene extends Phaser.Scene {
   startedAt = 0;
   endedAt = 0;
   showPrediction = true;
+  private aimArrow!: AimArrow;
   private predictionKey = '';
   private predictionPaths: { x: number; y: number }[][] = [];
   /** 狙いの線が通り抜けて連鎖する味方 */
@@ -215,9 +223,17 @@ export class BattleScene extends Phaser.Scene {
     this.swarmKills = 0;
     this.views = [];
     this.fxSprites = [];
+    this.astralLive = 0;
     this.projViews = new Map();
     // 戦闘ごとに作り直す（シーンは使い回されるので、前の戦闘の軌道・場・樽の表示が残らないように）
     this.lastShots.clear();
+    this.pass = null;
+    this.finishAt = -Infinity;
+    this.lastAim.clear();
+    this.aiming = false;
+    this.aimFine = null;
+    this.aimFocus = 0;
+    this.powerCharge = null;
     this.atbFrames.clear();
     this.zoneViews.clear();
     this.gateViews.clear();
@@ -262,6 +278,16 @@ export class BattleScene extends Phaser.Scene {
    * （やり直しのときは前の HUD がまだ消えきっていないので、すぐには捨てない）。
    */
   preload() {
+    const side = settings.quality === 'high' && !powerSaveMaxOn() ? 176 : 96;
+    this.astralKey = 'astral_' + side;
+    const oldKey = side === 176 ? 'astral_96' : 'astral_176';
+    if (this.textures.exists(oldKey)) this.textures.remove(oldKey);
+    if (!this.textures.exists(this.astralKey)) {
+      this.load.spritesheet(this.astralKey, 'fields/' + this.astralKey + '.webp', { frameWidth: side, frameHeight: side });
+    }
+    for (const id of ['victory', 'clash']) {
+      if (!this.textures.exists('banner_' + id)) this.load.image('banner_' + id, 'fields/banner_' + id + '.webp');
+    }
     const built = this.buildSetup();
     this.built = built;
     requestSheets(this, built.setup.units.map((u) => u.tankId), undefined, true);
@@ -417,17 +443,24 @@ export class BattleScene extends Phaser.Scene {
     if (this.textures.exists(key)) this.textures.remove(key);
     this.painter = new TerrainPainter(this.battle.terrain);
     this.terrainTex = this.textures.addCanvas(key, this.painter.canvas)!;
+    // 地形と同じテクスチャで、崩れた断面や橋の下にも影を落とす。
+    if (!powerSaveMaxOn()) this.add.image(1, 3, key).setOrigin(0, 0).setTint(0x090724).setAlpha(0.36).setDepth(9);
     this.add.image(0, 0, key).setOrigin(0, 0).setDepth(10);
     this.battle.terrain.dirty = null;
     this.applyGroundArt(theme);
-    this.startWeather(BG_ART[theme]?.weather);
 
-    this.battle.tanks.forEach((t) => this.views.push(new TankView(this, t, Math.min(2, t.team))));
+    this.battle.tanks.forEach((t) => this.views.push(new TankView(this, t, Math.min(2, t.team), !!this.battle.setup.ffa)));
     // 省電力「強」は、画質「低」と同じだけ演出の粒を減らす（DECISIONS 445）
     const richFx = settings.quality === 'high' && !powerSaveMaxOn();
+    this.air = new StageAir(this, theme, richFx, powerSaveMaxOn());
     this.effects = new Effects(this, richFx ? 1100 : 450);
     this.effects.intensity = richFx ? 1 : 0.55;
+    for (const key of [this.astralKey, 'banner_clash', 'banner_victory']) {
+      if (this.textures.exists(key)) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
+    }
     this.guide = this.add.graphics().setDepth(45);
+    this.aimArrow = new AimArrow(this);
+    this.aimShade = this.add.rectangle(0, 0, 1, 1, 0x070c24).setDepth(16).setAlpha(0);
 
     const cam = this.cameras.main;
     // 群れ：大群が見えるように少し引いて始める（DECISIONS 338）
@@ -823,6 +856,7 @@ export class BattleScene extends Phaser.Scene {
     if (facing !== a.facing) this.battle.apply({ type: 'face', facing });
     if (angle !== a.angle) this.battle.apply({ type: 'aim', angle });
     if (power !== a.power) {
+      if (crossedPower(a.power, power, this.lastAim.get(a.id)?.power)) haptic('light');
       this.battle.apply({ type: 'power', power });
       audio.charge(power);
     }
@@ -865,19 +899,14 @@ export class BattleScene extends Phaser.Scene {
     if (angle !== a.angle) this.battle.apply({ type: 'aim', angle });
     this.aiming = true;
   }
-  /** 発射ボタンを倒した向き（画面の向き。dy は下が正）へ、向きと角度を合わせる。中心から minLen より近い指は使わない */
-  aimDir(dx: number, dy: number, minLen = 4) {
-    const a = this.battle.active;
-    if (!a || !this.isPlayerTurn || !this.aimable || Math.hypot(dx, dy) < minLen) return;
-    const facing: 1 | -1 = Math.abs(dx) < 4 ? a.facing : dx > 0 ? 1 : -1;
-    const angle = Math.round(Phaser.Math.Clamp((Math.atan2(-dy, Math.abs(dx)) * 180) / Math.PI, ANGLE_MIN, ANGLE_MAX));
-    if (facing !== a.facing) this.battle.apply({ type: 'face', facing });
-    if (angle !== a.angle) this.battle.apply({ type: 'aim', angle });
+  /** 射撃を操作中だけ背景を落とす。演出用の濃さは入力や弾道に使わない。 */
+  private aimShade!: Phaser.GameObjects.Rectangle;
+  aimFocus = 0;
+  get focusing(): boolean {
+    return this.fortressAim && this.aimable && !this.hookAim && (this.aiming || !!this.powerCharge || this.aimFine !== null);
   }
-  /**
-   * 微調整（発射ボタンを押したまま指を止めると入る。DECISIONS 502）：入ったときの角度。null なら大まかな狙い。
-   * 弧の外に、入った角度を中心にした拡大の目盛りを出す。
-   */
+
+  /** 精密目盛りの中心。通常の狙いでは null。 */
   aimFine: number | null = null;
   /** 角度をそのまま合わせる（微調整）。変わったら true */
   aimSet(angle: number): boolean {
@@ -911,6 +940,7 @@ export class BattleScene extends Phaser.Scene {
     if (!c) return;
     if (!a || !this.isPlayerTurn) {
       this.powerCharge = null;
+      this.aiming = false;
       audio.charge(null);
       return;
     }
@@ -944,18 +974,61 @@ export class BattleScene extends Phaser.Scene {
     this.applyAimAssist();
     this.cmdFire();
   }
+  private aimRadius(a: TankState) {
+    return Math.max(58 / this.cameras.main.zoom, this.battle.defOf(a).hitbox.h * 0.9);
+  }
+
   /** 弧と矢印：キャラのまわりに角度の範囲、今の角度に矢印、前に放った角度に印 */
   private drawAimArc(g: Phaser.GameObjects.Graphics, a: TankState) {
     const px = 1 / this.cameras.main.zoom;
     const geo = barrelGeometry(a);
-    const cx = a.x;
-    const cy = geo.muzzleY;
-    const r = Math.max(34, this.battle.defOf(a).hitbox.h * 0.9);
+    const cx = geo.pivotX;
+    const cy = geo.pivotY;
+    const r = this.aimRadius(a);
+    const accent = this.aimFine !== null ? 0x8ff0ff : 0xffdf78;
+    const power = (a.power - POWER_MIN) / (POWER_MAX - POWER_MIN);
     const f = a.facing;
     const pt = (deg: number, rr: number) => {
       const t = (deg * Math.PI) / 180;
       return { x: cx + Math.cos(t) * rr * f, y: cy - Math.sin(t) * rr };
     };
+    if (this.focusing) {
+      // 照準の背面で下から上へ満たす。発射方向には重ねない。
+      const at = (k: number, rad = r) => pt(235 - 110 * k, rad);
+      const arc = (k: number, width: number, color: number, alpha: number) => {
+        if (k <= 0) return;
+        const start = at(0);
+        g.lineStyle(width * px, color, alpha).beginPath().moveTo(start.x, start.y);
+        for (let i = 1; i <= 32; i++) {
+          const p = at(k * i / 32);
+          g.lineTo(p.x, p.y);
+        }
+        g.strokePath();
+      };
+      arc(1, 12, 0x080e22, 0.88);
+      arc(1, 7, 0x54627a, 0.65);
+      arc(power, 8, accent, 0.9);
+      arc(power, 3, 0xffffff, 0.55);
+      for (let i = 0; i <= 10; i++) {
+        const a0 = at(i / 10, r - 7 * px);
+        const a1 = at(i / 10, r - (i % 5 ? 10 : 14) * px);
+        g.lineStyle(2 * px, 0xf5f2dc, 0.85).lineBetween(a0.x, a0.y, a1.x, a1.y);
+      }
+      const last = this.lastAim.get(a.id);
+      if (last) {
+        const k = (last.power - POWER_MIN) / (POWER_MAX - POWER_MIN);
+        const p = at(k, r + 13 * px);
+        const q = at(k, r + 4 * px);
+        g.lineStyle(3 * px, 0xffffff).lineBetween(p.x, p.y, q.x, q.y);
+        g.fillStyle(0xffffff).fillCircle(p.x, p.y, 3 * px);
+      }
+      const head = at(power);
+      g.fillStyle(accent, 0.25).fillCircle(head.x, head.y, 11 * px);
+      g.fillStyle(0xffffff).fillCircle(head.x, head.y, 4 * px);
+      const glow = (5 + power * 7 + Math.sin(this.time.now / 110)) * px;
+      g.fillStyle(accent, 0.16 + power * 0.18).fillCircle(geo.muzzleX, geo.muzzleY, glow);
+      g.fillStyle(0xffffff, 0.6 + power * 0.4).fillCircle(geo.muzzleX, geo.muzzleY, 2.5 * px);
+    }
     // 弧（下 -45° 〜 真上 90°）：外側の太い帯
     const steps = 27;
     for (let i = 0; i < steps; i++) {
@@ -965,7 +1038,7 @@ export class BattleScene extends Phaser.Scene {
       const p1 = pt(d1, r);
       g.lineStyle(7 * px, 0x10141c, 0.45);
       g.lineBetween(p0.x, p0.y, p1.x, p1.y);
-      g.lineStyle(3.5 * px, d0 >= 0 ? 0x9ad8ff : 0x7a8ab0, 0.75);
+      g.lineStyle(3.5 * px, d0 >= 0 ? accent : 0x9baac4, 0.82);
       g.lineBetween(p0.x, p0.y, p1.x, p1.y);
     }
     // 15° ごとの刻み
@@ -980,31 +1053,14 @@ export class BattleScene extends Phaser.Scene {
     if (last && last.facing === f) {
       const p0 = pt(last.angle, r - 6 * px * 2);
       const p1 = pt(last.angle, r + 8 * px * 2);
-      g.lineStyle(3 * px, 0xffd34a, 0.8);
+      g.lineStyle(3 * px, 0xffffff, 0.85);
       g.lineBetween(p0.x, p0.y, p1.x, p1.y);
     }
-    // 今の角度：中心から弧の外まで伸びる矢印
-    const tip = pt(a.angle, r + 14 * px * 2);
-    const base = pt(a.angle, 10 * px * 2);
-    const t = (a.angle * Math.PI) / 180;
-    const ux = Math.cos(t) * f;
-    const uy = -Math.sin(t);
-    const hw = 6 * px * 2;
-    const hl = 10 * px * 2;
-    g.lineStyle(7 * px, 0x10141c, 0.6);
-    g.lineBetween(base.x, base.y, tip.x - ux * hl * 0.5, tip.y - uy * hl * 0.5);
-    g.lineStyle(4 * px, this.aimFine !== null ? 0x8ff0ff : 0xffe27a, 1);
-    g.lineBetween(base.x, base.y, tip.x - ux * hl * 0.5, tip.y - uy * hl * 0.5);
-    g.fillStyle(0x10141c, 0.6);
-    g.fillTriangle(tip.x + ux * 2 * px, tip.y + uy * 2 * px, tip.x - ux * hl - uy * (hw + px), tip.y - uy * hl + ux * (hw + px), tip.x - ux * hl + uy * (hw + px), tip.y - uy * hl - ux * (hw + px));
-    const arrowCol = this.aimFine !== null ? 0x8ff0ff : 0xffe27a;
-    g.fillStyle(arrowCol, 1);
-    g.fillTriangle(tip.x, tip.y, tip.x - ux * hl - uy * hw, tip.y - uy * hl + ux * hw, tip.x - ux * hl + uy * hw, tip.y - uy * hl - ux * hw);
     if (this.aimFine !== null) this.drawFineDial(g, a, pt, r, px, last && last.facing === f ? last.angle : null);
   }
 
   /**
-   * 真っ直ぐな弾の届く距離（DECISIONS 503）：撃つ向きに沿って、届く所まで細い点線と、届く所に横棒。
+   * 真っ直ぐな弾の届く距離（DECISIONS 503）：撃つ向きに沿って、届く所まで薄い実線と、届く所に横棒。
    * 地形や敵は見ない（当たるかどうかは今まで通り狙いの線と腕前で）。強さを上げると横棒が遠くへ動く。
    */
   private drawStraightRange(g: Phaser.GameObjects.Graphics, a: TankState, sw: WeaponDef, mx: number, my: number, px: number) {
@@ -1016,10 +1072,10 @@ export class BattleScene extends Phaser.Scene {
     let vx = v.vx;
     let vy = v.vy;
     let d = 0;
-    let lx = x;
-    let ly = y;
     const dt = 1 / 240;
-    let dash = 0;
+    const color = this.aimFine === null ? 0xffe08a : 0x8ff0ff;
+    let step = 0;
+    g.lineStyle(2 * px, color, 0.32).beginPath().moveTo(x, y);
     while (d < range) {
       vy += ay * dt;
       const nx = x + vx * dt;
@@ -1027,17 +1083,9 @@ export class BattleScene extends Phaser.Scene {
       d += Math.hypot(nx - x, ny - y);
       x = nx;
       y = ny;
-      dash += 1;
-      // 4 コマ描いて 4 コマ空ける
-      if (dash % 8 === 4) {
-        g.lineStyle(2 * px, 0xffe08a, 0.35);
-        g.lineBetween(lx, ly, x, y);
-      }
-      if (dash % 4 === 0) {
-        lx = x;
-        ly = y;
-      }
+      if (++step % 8 === 0) g.lineTo(x, y);
     }
+    g.lineTo(x, y).strokePath();
     // 届く所：向きに直角な横棒（金、暗い縁どり）
     const sp = Math.hypot(vx, vy) || 1;
     const nxu = -vy / sp;
@@ -1045,13 +1093,13 @@ export class BattleScene extends Phaser.Scene {
     const h = 9 * px * 2;
     g.lineStyle(6 * px, 0x1a0e08, 0.6);
     g.lineBetween(x - nxu * h, y - nyu * h, x + nxu * h, y + nyu * h);
-    g.lineStyle(3 * px, 0xffe08a, 0.95);
+    g.lineStyle(3 * px, color, 0.95);
     g.lineBetween(x - nxu * h, y - nyu * h, x + nxu * h, y + nyu * h);
   }
 
   /**
    * 微調整の目盛り（DECISIONS 502）：弧の外に、今の角度のまわり ±FINE_SPAN° を FINE_MAG 倍に広げた目盛り。
-   * 1° ごとの刻み（5° ごとに長く）と、今の角度の水色の針。前に放った角度は金の刻み。指を少し動かすと針が大きく動いて見える。
+   * 1° ごとの刻み（5° ごとに長く）と、今の角度の水色の針。前に放った角度は白の刻み。指を少し動かすと針が大きく動いて見える。
    */
   private drawFineDial(g: Phaser.GameObjects.Graphics, a: TankState, pt: (deg: number, rr: number) => { x: number; y: number }, r: number, px: number, lastAngle: number | null) {
     const SPAN = 6;
@@ -1086,20 +1134,15 @@ export class BattleScene extends Phaser.Scene {
     if (lastAngle !== null && lastAngle >= lo && lastAngle <= hi) {
       const p0 = pt(vis(lastAngle), rv - 8 * px * 2);
       const p1 = pt(vis(lastAngle), rv + 10 * px * 2);
-      g.lineStyle(3 * px, 0xffd34a, 0.95);
+      g.lineStyle(3 * px, 0xffffff, 0.9);
       g.lineBetween(p0.x, p0.y, p1.x, p1.y);
     }
-    // 今の角度の針（外から内へ向いた三角）
+    // 精密位置は目盛りを横切る水色の線。矢じりは発射方向の1本だけ。
     const nv = vis(a.angle);
-    const tipP = pt(nv, rv - 2 * px * 2);
-    const bl = pt(nv - 3.2, rv + 13 * px * 2);
-    const br = pt(nv + 3.2, rv + 13 * px * 2);
-    g.fillStyle(0x0a1824, 0.8);
-    g.fillTriangle(tipP.x, tipP.y, bl.x, bl.y, br.x, br.y);
-    const bl2 = pt(nv - 2.4, rv + 11 * px * 2);
-    const br2 = pt(nv + 2.4, rv + 11 * px * 2);
-    g.fillStyle(0x8ff0ff, 1);
-    g.fillTriangle(pt(nv, rv).x, pt(nv, rv).y, bl2.x, bl2.y, br2.x, br2.y);
+    const outer = pt(nv, rv + 16 * px), inner = pt(nv, rv - 12 * px);
+    g.lineStyle(7 * px, 0x0a1824).lineBetween(outer.x, outer.y, inner.x, inner.y);
+    g.lineStyle(3 * px, 0x8ff0ff).lineBetween(outer.x, outer.y, inner.x, inner.y);
+    g.fillStyle(0xd5ffff).fillCircle(outer.x, outer.y, 4 * px);
   }
 
   /** 引っぱり始める前の狙い（取り消したら元に戻す） */
@@ -1250,15 +1293,32 @@ export class BattleScene extends Phaser.Scene {
     this.fxSprites.push({ img, t: 0, fps: fx.def.fps, frames: fx.def.frames });
   }
 
+  /** 新しい光は同時に高画質で8枚・低負荷で4枚まで。弾と当たり判定は従来どおり。 */
+  private astral(kind: AstralBurst, x: number, y: number, width: number, tint = 0xffffff, angle = 0) {
+    if (this.astralLive >= (this.effects.intensity < 1 ? 4 : 8) || !this.textures.exists(this.astralKey)) return;
+    const view = this.cameras.main.worldView, r = width / 2;
+    if (x + r < view.left || x - r > view.right || y + r < view.top || y - r > view.bottom) return;
+    const start = ASTRAL[kind];
+    const img = this.add.image(x, y, this.astralKey, start).setName('astral-' + kind).setRotation(angle);
+    img.setScale(width / img.width).setTint(tint).setDepth(kind === 'blast' ? 57 : 61);
+    if (kind !== 'blast') img.setBlendMode(blend.glow);
+    img.setAlpha(kind === 'wave' ? 0.78 : 0.94);
+    const fps = kind === 'gate' ? 32 : kind === 'wings' ? 19 : kind === 'wave' ? 23 : 21;
+    this.astralLive++;
+    this.fxSprites.push({ img, t: 0, fps, frames: 12, start });
+  }
+
   private updateFxSprites(dt: number) {
     for (let i = this.fxSprites.length - 1; i >= 0; i--) {
       const f = this.fxSprites[i];
+      const previous = Math.floor(f.t * f.fps);
       f.t += dt;
       const n = Math.floor(f.t * f.fps);
       if (n >= f.frames) {
+        if (f.start !== undefined) this.astralLive--;
         f.img.destroy();
         this.fxSprites.splice(i, 1);
-      } else f.img.setFrame(n);
+      } else if (previous !== n) f.img.setFrame((f.start ?? 0) + n);
     }
   }
 
@@ -1376,6 +1436,34 @@ export class BattleScene extends Phaser.Scene {
   }
 
   // ---------- 前回の軌道と着弾点（狙いの手がかり） ----------
+  private finishAt = -Infinity;
+  private pass: { owner: number; proj: number; gap: number; target?: TankState; ended: boolean } | null = null;
+
+  /** 着弾後に同じ射撃のダメージが出た場合は、外れの案内を出さない。 */
+  private checkPass(id: number, from: { x: number; y: number }, to: { x: number; y: number }) {
+    const pass = this.pass;
+    if (!pass || pass.proj !== id) return;
+    for (const t of this.battle.tanks) {
+      if (!t.alive || t.dormant || t.team === PLAYER_TEAM || t.mob) continue;
+      const gap = passGap(from, to, t, this.battle.defOf(t).hitbox.h);
+      if (gap === null || Math.abs(gap) >= Math.abs(pass.gap)) continue;
+      pass.gap = gap;
+      pass.target = t;
+      if (gap > 0 && gap <= 10) audio.nearMiss();
+    }
+  }
+
+  private showPass() {
+    const pass = this.pass;
+    if (!pass?.ended || this.battle.projectiles.some((p) => p.ownerId === pass.owner)) return;
+    this.pass = null;
+    const t = pass.target;
+    if (this.config.mode !== 'practice' || !t?.alive || this.battle.phase === 'over') return;
+    const dist = Math.max(1, Math.round(Math.abs(pass.gap)));
+    const text = (pass.gap > 0 ? '上に' : '下に') + dist;
+    this.popup({ x: t.x, y: t.y - this.battle.defOf(t).hitbox.h - 16, text, color: 0xffe3a1 });
+  }
+
   /** ユニットごとの前回の射撃：実際に飛んだ道と着弾点 */
   private lastShots = new Map<number, { projId: number; path: { x: number; y: number }[]; impact: { x: number; y: number } | null; weaponId: WeaponId }>();
   /** 撃った直後：その一番目の弾を記録し始める（人が操作するユニットだけ） */
@@ -1385,6 +1473,7 @@ export class BattleScene extends Phaser.Scene {
     const mine = this.battle.projectiles.filter((p) => p.ownerId === unitId && p.generation === 0);
     if (mine.length === 0) return;
     const p = mine.reduce((x, y) => (x.id < y.id ? x : y));
+    this.pass = { owner: unitId, proj: p.id, gap: Infinity, ended: false };
     this.lastShots.set(unitId, { projId: p.id, path: [{ x: t.x, y: t.y - 14 }, { x: p.x, y: p.y }], impact: null, weaponId });
   }
   /** 毎フレーム：記録中の弾の位置を足していく（6px ごと） */
@@ -1394,13 +1483,19 @@ export class BattleScene extends Phaser.Scene {
       const p = this.battle.projectiles.find((q) => q.id === rec.projId);
       if (!p) continue;
       const last = rec.path[rec.path.length - 1];
-      if (Math.hypot(p.x - last.x, p.y - last.y) >= 6) rec.path.push({ x: p.x, y: p.y });
+      if (Math.hypot(p.x - last.x, p.y - last.y) >= 6) {
+        this.checkPass(rec.projId, last, p);
+        rec.path.push({ x: p.x, y: p.y });
+      }
     }
+    this.showPass();
   }
   /** 弾が着いた・消えた所 */
   private endShot(projId: number, x: number, y: number) {
     for (const rec of this.lastShots.values()) {
       if (rec.projId !== projId || rec.impact) continue;
+      this.checkPass(projId, rec.path[rec.path.length - 1], { x, y });
+      if (this.pass?.proj === projId) this.pass.ended = true;
       rec.path.push({ x, y });
       rec.impact = { x, y };
     }
@@ -1410,20 +1505,15 @@ export class BattleScene extends Phaser.Scene {
     const rec = this.lastShots.get(a.id);
     if (!rec || rec.path.length < 2) return;
     const px = 1 / this.cameras.main.zoom;
-    const col = 0xbfe0ff;
-    // 点の破線（2点おき）
-    for (let i = 1; i < rec.path.length; i++) {
-      if (i % 3 === 0) continue;
-      const p0 = rec.path[i - 1];
-      const p1 = rec.path[i];
-      g.lineStyle(3 * px, 0x10141c, 0.22);
-      g.lineBetween(p0.x, p0.y, p1.x, p1.y);
-      g.lineStyle(2 * px, col, 0.5);
-      g.lineBetween(p0.x, p0.y, p1.x, p1.y);
-    }
+    const col = 0xc4daff;
+    // 前回の射撃は細く薄く残す。
+    g.lineStyle(1.6 * px, col, 0.46).beginPath().moveTo(rec.path[0].x, rec.path[0].y);
+    for (let i = 1; i < rec.path.length; i++) g.lineTo(rec.path[i].x, rec.path[i].y);
+    g.strokePath();
     const im = rec.impact ?? rec.path[rec.path.length - 1];
     const k = 6 * px * 1.6;
-    g.lineStyle(2.6 * px, col, 0.75);
+    g.fillStyle(0x0b1633, 0.52).fillCircle(im.x, im.y, k * 1.8);
+    g.lineStyle(2.6 * px, col, 0.92);
     g.lineBetween(im.x - k, im.y - k, im.x + k, im.y + k);
     g.lineBetween(im.x - k, im.y + k, im.x + k, im.y - k);
     g.lineStyle(1.4 * px, col, 0.35);
@@ -1438,6 +1528,7 @@ export class BattleScene extends Phaser.Scene {
   private stormCloudY = 30;
   /** 雷雲を呼んだ時刻（呼んだ直後の雷は、固有スキルの帯が消えてから見せる） */
   private stormPlacedAt = -1e9;
+  private air!: StageAir;
   private stageTheme: import('../data/stages').BackgroundThemeId = 'skyRuins';
   private addZoneView(id: number, kind: ZoneKind, x: number, y: number, r: number) {
     const color = kind === 'fire' ? 0xff6020 : kind === 'heal' ? 0xffa0d0 : kind === 'ice' ? 0xd8f6ff : kind === 'miasma' ? 0x90d050 : kind === 'magnet' ? 0xff5070 : 0xa0e8ff;
@@ -1768,37 +1859,6 @@ export class BattleScene extends Phaser.Scene {
   private lastWall = 0;
 
   /** 生成した絵の地面が届いているテーマは、読み込めたら地形を描き直す（DECISIONS 197） */
-  /** 天気（DECISIONS 479）：映っている範囲の上から、雪・雨・灰を降らせる。霧は横に流れる */
-  private startWeather(kind: 'snow' | 'rain' | 'ash' | 'mist' | undefined) {
-    if (!kind) return;
-    const rich = settings.quality === 'high' && !powerSaveMaxOn();
-    const every = kind === 'rain' ? (rich ? 30 : 70) : kind === 'mist' ? 900 : rich ? 90 : 200;
-    this.time.addEvent({
-      delay: every,
-      loop: true,
-      callback: () => {
-        const wv = this.cameras.main.worldView;
-        if (kind === 'mist') {
-          const y = wv.y + wv.height * (0.4 + Math.random() * 0.5);
-          const m = this.add.ellipse(wv.x - 160, y, 320 + Math.random() * 200, 40 + Math.random() * 30, 0xc8e8d8, 0.07).setDepth(58);
-          this.tweens.add({ targets: m, x: wv.right + 200, duration: 14000 + Math.random() * 6000, onComplete: () => m.destroy() });
-          return;
-        }
-        const x = wv.x + Math.random() * (wv.width + 120) - 60;
-        const y = wv.y - 10;
-        const fall = wv.height + 40;
-        if (kind === 'rain') {
-          const d = this.add.rectangle(x, y, 1.2, 9, 0xbcd8ff, 0.5).setDepth(58).setAngle(12);
-          this.tweens.add({ targets: d, x: x - fall * 0.2, y: y + fall, duration: 520 + Math.random() * 200, onComplete: () => d.destroy() });
-        } else {
-          const ash = kind === 'ash';
-          const p = this.add.rectangle(x, y, ash ? 1.6 : 2, ash ? 1.6 : 2, ash ? (Math.random() < 0.4 ? 0xff9040 : 0x9a8a80) : 0xffffff, ash ? 0.8 : 0.85).setDepth(58);
-          this.tweens.add({ targets: p, x: x + (Math.random() - 0.5) * 80, y: y + fall, duration: (ash ? 5200 : 4200) + Math.random() * 2400, onComplete: () => p.destroy() });
-        }
-      },
-    });
-  }
-
   private applyGroundArt(theme: import('../data/stages').BackgroundThemeId) {
     // 借りた背景は、借りた先の地面の絵（DECISIONS 479）
     const art = groundOf(theme);
@@ -1877,9 +1937,19 @@ export class BattleScene extends Phaser.Scene {
       this.terrainVersion++;
     }
     const active = this.battle.active;
+    this.aimFocus = Phaser.Math.Clamp(this.aimFocus + realDt * (this.focusing ? 7 : -5), 0, 1);
+    const cam = this.cameras.main;
+    this.air.draw(cam, deltaMs / 1000, this.battle.wind, this.aimFocus);
+    this.aimShade.setAlpha(this.aimFocus * 0.26);
+    if (this.aimFocus) this.aimShade.setPosition(cam.midPoint.x, cam.midPoint.y).setDisplaySize(cam.width * 2 / cam.zoom, cam.height * 2 / cam.zoom);
     this.views.forEach((v, i) => {
       const t = this.battle.tanks[i];
       v.aiming = this.aiming;
+      // 矢印が真上に来ても重ならず、角度を変えてもゲージが動かない高さ。
+      v.aimTop = t === active && this.fortressAim && this.aimable && !this.hookAim
+        ? barrelGeometry(t).pivotY - TANKS[t.defId].barrel.length - this.aimRadius(t) - 38 / cam.zoom - 3
+        : Infinity;
+      v.aimHighlight = t.team !== PLAYER_TEAM || active?.id === t.id ? this.aimFocus : 0;
       v.auto = t.team === PLAYER_TEAM && !AUTO_PLAYER && this.isAuto(t.id);
       v.stamina = this.battle.realtime || !t.alive ? -1 : this.battle.staminaLeft(t) / STAMINA.max;
       const isActive = (this.battle.phase === 'aiming' || (this.battle.phase === 'live' && !AUTO_PLAYER)) && active?.id === t.id;
@@ -1896,7 +1966,9 @@ export class BattleScene extends Phaser.Scene {
     this.trackShots();
     this.updatePowerCharge();
     this.drawGuide();
-    this.effects.update(realDt);
+    // 決着後は物理が止まるため、最後の一撃の粒子だけを短くスローにする。
+    const finishing = this.battle.result === 'victory' && this.endedAt - this.finishAt < 900 && this.time.now - this.endedAt < 360 / SIM_SPEED;
+    this.effects.update(realDt * (finishing ? 0.35 : 1));
     this.updateCamera(realDt);
     this.updateCalm(t0);
     this.perf.frameMs = performance.now() - t0;
@@ -1931,7 +2003,9 @@ export class BattleScene extends Phaser.Scene {
   /** 置いた爆薬樽の導火線の先で、火花がぱちぱち飛ぶ（DECISIONS 481） */
   private kegSparks() {
     if (this.hitStop > 0) return;
+    const view = this.cameras.main.worldView;
     for (const g of this.kegViews.values()) {
+      if (g.x < view.left - 64 || g.x > view.right + 64 || g.y < view.top - 64 || g.y > view.bottom + 64) continue;
       const k = g.scaleX / (KEG_W / Math.max(1, g.width));
       const x = g.x + KEG_FUSE_TIP.x * k;
       const y = g.y + KEG_FUSE_TIP.y * k;
@@ -1984,12 +2058,25 @@ export class BattleScene extends Phaser.Scene {
           v.core.setScale(hs.len / Math.max(1, v.core.width));
           v.heroArt = true;
         }
+        if (!p.generation && this.effects.intensity === 1 && this.projViews.size < 6 && this.textures.exists(this.astralKey)) {
+          v.comet = this.add.image(p.x, p.y, this.astralKey, ASTRAL.comet).setName('astral-comet')
+            .setOrigin(0.86, 0.5).setTint(hs?.colors[0] ?? w.fx.trailColor).setDepth(30).setBlendMode(blend.glow);
+        }
         this.projViews.set(p.id, v);
       }
       // 連射の2発目以降：撃つまでは見せない（DECISIONS 238）
       const held = (p.hold ?? 0) > 0;
       v.core.setVisible(!held);
       v.glow.setVisible(!held);
+      if (v.comet) {
+        const speed = Math.hypot(p.vx, p.vy);
+        v.comet.setVisible(!held && speed > 50);
+        if (v.comet.visible) {
+          const len = Math.min(92, 24 + speed * 0.13, Math.max(0, p.t * speed));
+          v.comet.setPosition(p.x, p.y).setRotation(Math.atan2(p.vy, p.vx)).setFrame(ASTRAL.comet + (Math.floor(p.t * 24) % 4))
+            .setDisplaySize(len, 39).setAlpha(0.86);
+        }
+      }
       if (held) {
         v.lx = p.x;
         v.ly = p.y;
@@ -2032,6 +2119,7 @@ export class BattleScene extends Phaser.Scene {
           v.core.clearTint().setTexture(linkLookKey(look.proj)).setOrigin(0.5);
           const h = p.generation ? 11 : 17;
           v.core.setScale(h / v.core.height);
+          v.comet?.setTint(look.color);
           v.glow.setTint(look.color).setScale(p.generation ? 0.5 : 0.8);
           if (p.generation === 0) this.effects.splitBurst(p.x, p.y, look.color);
         }
@@ -2075,6 +2163,7 @@ export class BattleScene extends Phaser.Scene {
       if (!live.has(id)) {
         v.core.destroy();
         v.glow.destroy();
+        v.comet?.destroy();
         this.projViews.delete(id);
       }
     }
@@ -2147,7 +2236,7 @@ export class BattleScene extends Phaser.Scene {
   private drawBases(g: Phaser.GameObjects.Graphics) {
     const r = CONQUEST.radius;
     this.battle.bases.forEach((b, i) => {
-      const col = b.owner === null ? 0x9a92a8 : b.owner === PLAYER_TEAM ? 0x58c8ff : (MELEE.colors[b.owner] ?? 0xff6a5a);
+      const col = b.owner === null ? 0x9a92a8 : MELEE.colors[b.owner];
       const pulse = 0.25 + Math.sin(this.time.now / 300 + i) * 0.08;
       g.fillStyle(col, pulse);
       g.fillRect(b.x - r, b.y - CONQUEST.height, r * 2, CONQUEST.height);
@@ -2163,18 +2252,22 @@ export class BattleScene extends Phaser.Scene {
       g.fillTriangle(b.x + 1.5, b.y - 58, b.x + 1.5, b.y - 38, b.x + 28, b.y - 48 + wave);
       g.lineStyle(1, 0x1a0e06, 0.8);
       g.strokeTriangle(b.x + 1.5, b.y - 58, b.x + 1.5, b.y - 38, b.x + 28, b.y - 48 + wave);
+      if (b.owner !== null) teamMark(g, b.owner, b.x + 9, b.y - 48 + wave * 0.25, 4.5);
       let t = this.baseLabels[i];
       if (!t) {
         t = textJP(this, b.x, b.y - 72, '拠点' + 'ABC'[i], 13, 0xffffff).setOrigin(0.5).setStroke('#1a0e06', 4).setDepth(40).setName(`base-${i}`);
         this.baseLabels[i] = t;
       }
-      t.setPosition(b.x, b.y - 72).setColor('#' + col.toString(16).padStart(6, '0'));
+      t.setPosition(b.x, b.y - 72);
+      const color = '#' + col.toString(16).padStart(6, '0');
+      if (t.style.color !== color) t.setColor(color);
     });
   }
 
   private drawGuide() {
     const g = this.guide;
     g.clear();
+    this.aimArrow.hide();
     // 行動ゲージは下の操作盤の一覧に出す（DECISIONS 243）。足元のゲージは一覧の無い自動操作のときだけ
     if (this.battle.atb && !this.fortressAim) this.drawAtbGauges(g);
     if (this.battle.bases.length) this.drawBases(g);
@@ -2230,18 +2323,12 @@ export class BattleScene extends Phaser.Scene {
       const px = 1 / this.cameras.main.zoom;
       const c = this.battle.hookCast(a, a.x + this.hookAim.ux * 100, a.y - this.battle.defOf(a).hitbox.h * 0.6 + this.hookAim.uy * 100);
       const col = c.hit ? 0x8ae860 : 0xff7060;
-      // 届く距離いっぱいの薄い線、刺さる所までは太い破線
+      // 届く距離いっぱいの薄い線、刺さる所までは太いロープ
       g.lineStyle(1.5 * px, 0xd8c8a0, 0.35);
       const full = hookRange(this.battle.defOf(a));
       g.lineBetween(c.ox, c.oy, c.ox + c.dx * full, c.oy + c.dy * full);
-      const len = Math.hypot(c.ax - c.ox, c.ay - c.oy);
-      for (let d = 0; d < len; d += 8 * px * 2) {
-        const e = Math.min(len, d + 5 * px * 2);
-        g.lineStyle(5 * px, 0x1a0e08, 0.6);
-        g.lineBetween(c.ox + c.dx * d, c.oy + c.dy * d, c.ox + c.dx * e, c.oy + c.dy * e);
-        g.lineStyle(2.5 * px, col, 1);
-        g.lineBetween(c.ox + c.dx * d, c.oy + c.dy * d, c.ox + c.dx * e, c.oy + c.dy * e);
-      }
+      g.lineStyle(5 * px, 0x1a0e08, 0.6).lineBetween(c.ox, c.oy, c.ax, c.ay);
+      g.lineStyle(2.5 * px, col).lineBetween(c.ox, c.oy, c.ax, c.ay);
       // 先：刺さるなら爪（輪と十字）、届かないなら ×
       if (c.hit) {
         g.lineStyle(2.5 * px, col, 1);
@@ -2256,7 +2343,7 @@ export class BattleScene extends Phaser.Scene {
       }
       return;
     }
-    if (this.fortressAim && this.aimable) this.drawAimArc(g, a);
+    if (this.fortressAim && this.aimable && !this.hookMode) this.drawAimArc(g, a);
     const geo = barrelGeometry(a);
     const sw = this.battle.weaponFor(a, a.weaponId);
     // 跳躍は自分が飛ぶ軌跡なので着地点まで全部見せる
@@ -2272,8 +2359,12 @@ export class BattleScene extends Phaser.Scene {
       g.strokeRect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0);
       return;
     }
-    // 待機中は何も描かない（狙いの線は引っぱっている間だけ）
-    if (!this.aiming && !full) return;
+    // 発射点から現在の角度へ。弾道の終端や発射ボタンに矢を重ねない。
+    if (this.aimable && !this.hookMode && (this.fortressAim || this.aiming || full)) {
+      this.aimArrow.show(geo.muzzleX, geo.muzzleY, a.angle, a.facing, px, (a.power - POWER_MIN) / (POWER_MAX - POWER_MIN), this.aimFine !== null);
+    }
+    // 予測線は操作中と練習のときだけ。
+    if (!this.aiming && !full && this.aimFine === null) return;
     const key = `${a.x.toFixed(1)}|${a.y}|${a.angle}|${a.power}|${a.weaponId}|${a.facing}|${this.battle.wind}|${this.terrainVersion}`;
     if (key !== this.predictionKey) {
       this.predictionKey = key;
@@ -2331,52 +2422,25 @@ export class BattleScene extends Phaser.Scene {
     }
     if (!sw.leap && isStraightShot(sw) && a.power < POWER_MAX) this.drawStraightRange(g, a, sw, geo.muzzleX, geo.muzzleY, px);
     for (const path of this.predictionPaths.slice(0, full ? undefined : 1)) {
-      // 引っぱり中は出だしだけ（約3割）。暗い縁どりの上に、くっきりした金の破線
       // 見える長さ：ふだんは出だしの3割、装備（遠見）で長くなる
       const frac = Math.min(1, 0.3 * (this.battle.defOf(a).guideMult ?? 1));
       const n = full ? path.length : Math.min(path.length, Math.max(8, Math.floor(path.length * frac)));
       if (n < 2) continue;
-      const dash = 6;
-      const gap = 3;
-      const drawPass = (width: number, color: number, alphaOf: (i: number) => number) => {
-        // 軌跡に沿って一定の長さの破線を描く（点の間隔に関係なく均一に）
-        let acc = 0;
-        for (let i = 1; i < n; i++) {
-          const p0 = path[i - 1];
-          const p1 = path[i];
-          const seg = Math.hypot(p1.x - p0.x, p1.y - p0.y);
-          if (seg <= 0) continue;
-          g.lineStyle(width, color, alphaOf(i));
-          let t = 0;
-          while (t < seg) {
-            const phase = acc % (dash + gap);
-            const run = phase < dash ? Math.min(dash - phase, seg - t) : Math.min(dash + gap - phase, seg - t);
-            if (phase < dash) {
-              const a0 = t / seg;
-              const a1 = (t + run) / seg;
-              g.lineBetween(p0.x + (p1.x - p0.x) * a0, p0.y + (p1.y - p0.y) * a0, p0.x + (p1.x - p0.x) * a1, p0.y + (p1.y - p0.y) * a1);
-            }
-            t += run;
-            acc += run;
-          }
+      // 矢の下に滑らかな光の筋。予測範囲は以前のまま。先端を薄くして先へ続くことを示す。
+      const color = this.aimFine !== null ? 0x8ff0ff : 0xffde58;
+      const start = full ? n - 1 : Math.floor((n - 1) * 0.76);
+      const stroke = (w: number, tint: number, alpha: number) => {
+        g.lineStyle(w * px, tint, alpha).beginPath().moveTo(path[0].x, path[0].y);
+        for (let i = 1; i <= start; i++) g.lineTo(path[i].x, path[i].y);
+        g.strokePath();
+        for (let i = start + 1; i < n; i++) {
+          const fade = (n - i) / (n - start);
+          g.lineStyle(w * px, tint, alpha * fade).lineBetween(path[i - 1].x, path[i - 1].y, path[i].x, path[i].y);
         }
       };
-      // 先端の2割だけ少し薄くして「この先へ続く」ことを示す
-      const fade = (i: number) => (full ? 1 : i < n * 0.8 ? 1 : 1 - ((i - n * 0.8) / (n * 0.2)) * 0.6);
-      drawPass(6 * px, 0x1a0e08, (i) => 0.6 * fade(i));
-      drawPass(3 * px, 0xffe08a, (i) => fade(i));
-      // 先端の矢じり（向き）
-      const e1 = path[n - 1];
-      const e0 = path[Math.max(0, n - 4)];
-      const ang = Math.atan2(e1.y - e0.y, e1.x - e0.x);
-      const L = 7 * px * 2;
-      const tip = (k: number) => ({ x: e1.x + Math.cos(ang + k) * L, y: e1.y + Math.sin(ang + k) * L });
-      const l = tip(Math.PI * 0.8);
-      const r = tip(-Math.PI * 0.8);
-      g.fillStyle(0x1a0e08, 0.7);
-      g.fillTriangle(e1.x + Math.cos(ang) * 2 * px, e1.y + Math.sin(ang) * 2 * px, l.x, l.y, r.x, r.y);
-      g.fillStyle(0xffe08a, 1);
-      g.fillTriangle(e1.x, e1.y, tip(Math.PI * 0.82).x * 0.85 + e1.x * 0.15, tip(Math.PI * 0.82).y * 0.85 + e1.y * 0.15, tip(-Math.PI * 0.82).x * 0.85 + e1.x * 0.15, tip(-Math.PI * 0.82).y * 0.85 + e1.y * 0.15);
+      stroke(6, 0x28142c, 0.55);
+      stroke(3.6, color, 0.96);
+      stroke(1.4, 0xfffdec, 0.9);
       const end = path[path.length - 1];
       if (full && end) {
         g.lineStyle(2.5 * px, 0xd8484a, 1);
@@ -2882,19 +2946,23 @@ export class BattleScene extends Phaser.Scene {
       case 'fire': {
         const w = WEAPONS[e.weaponId];
         const ang = Math.atan2(-Math.sin((e.angle * Math.PI) / 180), Math.cos((e.angle * Math.PI) / 180) * e.facing);
-        this.effects.muzzleFlash(e.x, e.y, ang, w.fx.color, e.power);
-        this.views[e.unitId].fire(e.weaponId !== this.battle.defOf(this.tank(e.unitId)).weapons[0]);
+        const sd = this.battle.defOf(this.tank(e.unitId));
+        const sound = shotSfx(sd.projectile, sd.chassis);
+        const hero = heroShot(this.tank(e.unitId).defId);
+        const style = launchKind(sound, hero);
+        const force = style === 'cannon' ? 1.9 : style === 'gun' ? 1.35 : style === 'bow' ? 0.65 : 0.85;
+        launchFx(this.effects, style, e.x, e.y, ang, e.power, hero?.colors[0] ?? w.fx.color);
+        const gate = e.weaponId !== sd.weapons[0] ? 90 : 65;
+        this.astral('gate', e.x + 12 * Math.cos(ang), e.y + 12 * Math.sin(ang), gate, hero?.colors[0] ?? w.fx.color, ang);
+        this.views[e.unitId].fire(e.weaponId !== sd.weapons[0], force);
         this.lastShooterDef = this.tank(e.unitId).defId;
         if (this.tank(e.unitId).controller === 'human') haptic('light');
         this.lastShooterId = e.unitId;
         this.recordShot(e.unitId, e.weaponId);
-        this.shake(2 + e.power * 0.02, 120);
+        this.shake((2 + e.power * 0.02) * force, 120);
         this.bgFlash(0.25);
         audio.moveHum(false);
-        {
-          const sd = this.battle.defOf(this.tank(e.unitId));
-          audio.shot(w.id === 'terrain' ? 1 : 0, shotSfx(sd.projectile, sd.chassis));
-        }
+        audio.shot(w.id === 'terrain' ? 1 : 0, sound, style);
         break;
       }
       case 'projectileLost':
@@ -2939,6 +3007,12 @@ export class BattleScene extends Phaser.Scene {
           const odef = this.battle.tanks[oid]?.defId;
           const ohs = odef ? heroShot(odef) : undefined;
           if (ohs) shotImpact(this.effects, ohs, e.x, e.y, r, e.generation > 0);
+          const child = e.generation > 0;
+          const element = fxName === 'fire' && r >= 32 ? 'blast' : impactArt(fxName, ohs?.fx);
+          const size = waveWidth(r, child);
+          const tint = element === 'blast' ? 0xffcf76 : ohs?.colors[0] ?? w.fx.color;
+          if (!child || this.effects.intensity === 1) this.astral('wave', e.x, e.y, size, tint);
+          if (!child && element) this.astral(element, e.x, e.y - size * 0.07, size * 0.84, element === 'star' ? tint : 0xffffff);
         }
         // 闇の渦・黄金の盾は描いた絵を一瞬出す（DECISIONS 303）
         if (w.warhead.pull && w.warhead.pull.radius <= 160) this.flashArt('fx_vortex', e.x, e.y, w.warhead.pull.radius * 1.5, 'vortex');
@@ -3021,6 +3095,8 @@ export class BattleScene extends Phaser.Scene {
           this.kegViews.delete(e.id);
           this.popup({ x: e.x, y: e.y - 40, text: '大爆発！', color: 0xff6020, big: true });
           // 爆薬樽の大爆発は特別に派手に（DECISIONS 446）：火柱・二重の衝撃波・二段目の炸裂、画面が一瞬オレンジに光る
+          this.astral('blast', e.x, e.y - 8, 162);
+          this.astral('wave', e.x, e.y, 236, 0xffac4d);
           this.effects.kegBlast(e.x, e.y, WEAPONS.powder_keg.warhead.keg?.blastRadius ?? 66);
           if (this.evMine) {
             this.cameras.main.flash(160, 255, 150, 60, true);
@@ -3607,6 +3683,7 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'damage': {
         const t = this.tank(e.unitId);
+        if (this.pass?.owner === e.sourceId && t.team !== PLAYER_TEAM) this.pass = null;
         this.views[e.unitId].hit();
         if (t.mob) {
           // 雑魚への命中は数字だけ（大群で画面が文字で埋まらないように）。合計の数え上げはしない
@@ -3623,7 +3700,11 @@ export class BattleScene extends Phaser.Scene {
         else if (e.range && e.range >= 1.3 && e.hitType !== 'weak') this.tag({ x: t.x, y: t.y - 40, text: `遠射 ×${e.range.toFixed(1)}`, color: 0xffe060 });
         // 着弾の間：直撃・クリティカル・重い一撃だけ（毒や場の小さな削りでは止めない）
         if (e.hitType === 'direct' || e.hitType === 'weak' || e.hitType === 'counter' || weight >= 0.12) this.impactBeat(t.x, t.y - 10, e.hitType === 'weak' ? Math.max(0.35, weight) : weight);
-        if (e.hitType === 'weak') this.views[e.unitId].hit(2.6);
+        if (e.hitType === 'direct' || e.hitType === 'weak') strikeFx(this.effects, e.x, e.y, e.hitType === 'weak');
+        if (e.hitType === 'weak') {
+          this.views[e.unitId].hit(2.6);
+          this.astral('wings', e.x, e.y - 9, 144);
+        }
         if (e.hpAfter === 0 && e.hitType === 'weak' && (WEAPONS[this.tank(e.sourceId)?.weaponId ?? 'normal']?.warhead.executeOnWeak || this.battle.defOf(this.tank(e.sourceId)).headshotKill)) this.popup({ x: t.x, y: t.y - 56, text: '一撃必殺!', color: 0xff5040, big: true });
         audio.hit();
         // 振動：頭への命中は強く、味方（操作側）が受けた時は中くらい
@@ -3638,8 +3719,7 @@ export class BattleScene extends Phaser.Scene {
           this.stopFor(120);
           this.shake(8, 220);
           this.effects.perfect(e.x, e.y);
-          this.effects.perfect(t.x, t.y - 8);
-          audio.perfect();
+          audio.perfect(true);
           this.events.emit('perfect', e);
         }
         break;
@@ -3667,13 +3747,12 @@ export class BattleScene extends Phaser.Scene {
           break;
         }
         if (e.cause === 'hp') {
-          this.effects.explosion(t.x, t.y - 8, 46, 0xffa040, [0x3a3a48, 0x6c6c80, 0xffd24d], 120);
-          this.effects.explosion(t.x + 8, t.y - 14, 30, 0xff6030, [0x6c6c80], 40);
-          this.shake(14, 450);
-          this.bgFlash(1.6);
-          this.stopFor(120);
-          this.effects.bigImpact(t.x, t.y - 6, 50, 0xffa040, [0x3a3a48, 0x6c6c80, 0xffd24d], 1.6);
-          this.startCinematic(t.x, t.y - 12, 3, 1000, 0.25);
+          defeatFx(this.effects, t.x, t.y);
+          this.shake(7, 190);
+          this.bgFlash(0.65);
+          this.stopFor(80);
+          // 通常撃破ではズームしない。復活や次の波があるときは決着の演出を出さない。
+          if (t.team !== PLAYER_TEAM) this.finishAt = this.time.now;
         } else {
           audio.fall();
         }
@@ -3740,14 +3819,17 @@ export class BattleScene extends Phaser.Scene {
         haptic(e.result === 'victory' ? 'success' : 'failure');
         const win = e.result === 'victory';
         if (win) {
-          // 勝利の見せ場（DECISIONS 477）：生き残った味方へカメラが寄り、みんなで跳ねる。HUD は「VICTORY」と紙吹雪
+          // 勝利の見せ場（DECISIONS 477）：生き残った味方へカメラが寄り、みんなで跳ねる。HUD は勝利の紋章と紙吹雪
           const alive = this.battle.tanks.filter((t) => t.team === PLAYER_TEAM && t.alive);
           alive.forEach((t, i) => this.views[t.id]?.cheer(0.5 + i * 0.12));
           if (alive.length) {
             const cx = alive.reduce((a, t) => a + t.x, 0) / alive.length;
             const cy = Math.min(...alive.map((t) => t.y)) - 30;
             this.evMine = true;
-            this.startCinematic(cx, cy, Math.min(2.4, Math.max(1.4, this.zoomLevel * 1.35)), 2800, 0.6);
+            const finish = this.time.now - this.finishAt < 900;
+            const cheer = () => this.startCinematic(cx, cy, Math.min(2.4, Math.max(1.4, this.zoomLevel * 1.35)), 2800, 0.6);
+            if (finish) this.time.delayedCall(360 / SIM_SPEED, cheer);
+            else cheer();
           }
         }
         // 味方が全滅：画面がゆっくり白黒になる（DECISIONS 505）。絵を足さず、ブラウザの色の効果だけ（軽い）。結果の画面へ移るときに戻す

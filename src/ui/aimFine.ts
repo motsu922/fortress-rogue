@@ -3,18 +3,21 @@
  *
  * - ふつう（大まか）：ボタンの中心から指の向き＝狙う向き（今まで通り）。中心のすぐ近くは向きがぶれるので使わない。
  * - 左のエイムボタンを押すと精密狙いに入る（511。前は指を止めると入った）。
- *   精密狙いの間は、発射ボタンを押した所から指を動かした長さに比例して角度が少しずつ変わる（10px で 1°）。指をどこへ動かしても、
+ *   精密狙いの間は、発射ボタンを押した所から指を動かした長さに比例して角度が少しずつ変わる（標準は10px で 1°）。指をどこへ動かしても、
  *   狙いの矢印が回る向き（角度が上がる向き）に沿った分だけ効くので、ボタンの中心からの距離に関係なく同じ細かさ。
  */
 import { ANGLE_MAX, ANGLE_MIN } from '../data/balance';
+
+export type AimSensitivity = 'slow' | 'normal' | 'fast';
+export type AimFeedback = 'off' | 'major' | 'all';
 
 export const AIM_FINE = {
   /** 精密狙いの間、押した所からこれ以上動いたら「なぞった」（離すと撃つ）。これより短ければタップ（px） */
   fineTapPx: 6,
   /** 微調整の細かさ：指 1px あたりの角度（°） */
   degPerPx: 0.1,
-  /** 微調整の角度の刻み（°）。戦闘は 0.1° まで持てるが、表示とリプレイが読みやすいよう 0.5° 刻み */
-  step: 0.5,
+  /** 2px ごとに一段。戦闘の 0.1° 単位で記録できる値にする。 */
+  step: 0.2,
   /** 大まかな狙い：ボタンの中心からこれより近い指は向きがぶれるので使わない（px） */
   coarseDeadPx: 20,
 } as const;
@@ -27,9 +30,9 @@ export function fineAngle(anchorAngle: number, facing: 1 | -1, dx: number, dy: n
   const t = (anchorAngle * Math.PI) / 180;
   // 角度が増えると矢印の先は (−sin t·向き, −cos t) の方へ動く（画面座標）
   const along = dx * -Math.sin(t) * facing + dy * -Math.cos(t);
-  const raw = anchorAngle + along * degPerPx;
-  const clamped = Math.max(ANGLE_MIN, Math.min(ANGLE_MAX, raw));
-  return Math.round(clamped / step) * step;
+  // 指を置いただけで角度が丸め直されないよう、開始角からの差を刻む。
+  const raw = anchorAngle + Math.round((along * degPerPx) / step) * step;
+  return Math.round(Math.max(ANGLE_MIN, Math.min(ANGLE_MAX, raw)) * 10) / 10;
 }
 
 /**
@@ -49,9 +52,38 @@ export class FineAimTracker {
     /** 精密狙いなら、押したときの角度と向き */
     fine: { angle: number; facing: 1 | -1 } | null = null,
     readonly dragPx = 14,
+    private readonly sensitivity: AimSensitivity = 'normal',
   ) {
     this.fine = !!fine;
     this.anchor = fine ? { x: sx, y: sy, angle: fine.angle, facing: fine.facing } : null;
+  }
+
+  private prev?: { dx: number; dy: number; ms: number; raw: number; angle: number; facing: 1 | -1 };
+
+  /** 最初の方向・大きな切り返しは直接合わせる。低速時は差分だけを弱め、止めた後の追従はしない。 */
+  coarseAt(dx: number, dy: number, ms: number, facing: 1 | -1) {
+    if (Math.hypot(dx, dy) < AIM_FINE.coarseDeadPx) {
+      this.prev = undefined;
+      return null;
+    }
+    const dir = Math.abs(dx) < 4 ? facing : dx > 0 ? 1 : -1;
+    const raw = Math.max(ANGLE_MIN, Math.min(ANGLE_MAX, Math.atan2(-dy, Math.abs(dx)) * 180 / Math.PI));
+    const p = this.prev;
+    let angle = raw;
+    if (p && dir === p.facing) {
+      const dist = Math.hypot(dx - p.dx, dy - p.dy);
+      if (dist < 1.5) return null;
+      const speed = dist / Math.max(1, ms - p.ms);
+      const fast = Math.min(1, Math.max(0, (speed - 0.12) / 0.68));
+      if (dist < 18 && Math.abs(raw - p.raw) < 16) {
+        const gain = this.sensitivity === 'slow' ? 0.2 : this.sensitivity === 'fast' ? 0.75 : 0.36;
+        const adjusted = p.angle + (raw - p.raw) * (gain + (1 - gain) * fast);
+        const limit = 4 * (1 - fast);
+        angle = Math.max(raw - limit, Math.min(raw + limit, adjusted));
+      }
+    }
+    this.prev = { dx, dy, ms, raw, angle, facing: dir };
+    return { angle: Math.round(angle * 2) / 2, facing: dir };
   }
 
   /** 指が動いた。大まかに狙うなら 'coarse'、精密なら 'fine'、まだタップかもしれないなら 'none' */
@@ -67,13 +99,30 @@ export class FineAimTracker {
   fineAngleAt(x: number, y: number): number | null {
     const a = this.anchor;
     if (!a) return null;
-    return fineAngle(a.angle, a.facing, x - a.x, y - a.y);
+    const scale = this.sensitivity === 'slow' ? 0.6 : this.sensitivity === 'fast' ? 1.6 : 1;
+    return fineAngle(a.angle, a.facing, x - a.x, y - a.y, AIM_FINE.degPerPx * scale);
   }
 
   /** 離したときにタップとして扱うか（ほとんど動かさなかった） */
   get isTap(): boolean {
     return !this.dragged;
   }
+}
+
+/** 目盛りをまたいだときの強さ。速く動かして途中の目盛りを飛ばしても一回だけ鳴らす。 */
+export function aimTick(from: number, to: number): 'tap' | 'light' | null {
+  if (Math.floor(from / 5) !== Math.floor(to / 5)) return 'light';
+  return Math.floor(from) !== Math.floor(to) ? 'tap' : null;
+}
+
+/** 5°の節目は強い目盛り。音・振動それぞれで間引ける。 */
+export function tickEnabled(mode: AimFeedback | undefined, tick: 'tap' | 'light'): boolean {
+  return mode !== 'off' && (mode !== 'major' || tick === 'light');
+}
+
+/** 充電中に前回値へ到達・通過した瞬間だけ反応する。 */
+export function crossedPower(from: number, to: number, mark: number | undefined): boolean {
+  return mark !== undefined && ((from < mark && to >= mark) || (from > mark && to <= mark));
 }
 
 /**

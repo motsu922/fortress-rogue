@@ -6,6 +6,13 @@ import Phaser from 'phaser';
 import type { StoryArt } from '../data/story';
 import { coverScreen } from './services';
 
+/** 章の札はストーリーだけで、地図と枠は遠征でも使う。 */
+export function loadStageFrames(scene: Phaser.Scene, story: boolean) {
+  const ids = ['stage_frame', 'stage_frame_boss', 'parchment_map'];
+  if (story) ids.push('stage_medallion', 'stamp_clear', 'padlock', 'next_marker', 'difficulty_0', 'difficulty_1', 'difficulty_2', 'reward_tile', 'chapter_tab', 'scene_window');
+  for (const id of ids) if (!scene.textures.exists('ui_' + id)) scene.load.image('ui_' + id, `ui/${id}.webp`);
+}
+
 /** ストーリーには出ず、遠征だけで使う一枚絵（DECISIONS 469） */
 export type ExtraArt = 'ev_merchant' | 'ev_treasure' | 'ev_relic_altar';
 

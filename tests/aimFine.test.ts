@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AIM_FINE, FineAimTracker, fineAngle, fireReleaseAction } from '../src/ui/aimFine';
+import { AIM_FINE, FineAimTracker, aimTick, crossedPower, fineAngle, fireReleaseAction, tickEnabled } from '../src/ui/aimFine';
 import { simulateShot, spawnShot } from '../src/combat/shot';
 import { FIXED_DT, STRAIGHT_RANGE } from '../src/data/balance';
 import { WEAPONS } from '../src/data/weapons';
@@ -18,12 +18,15 @@ describe('狙いの微調整（DECISIONS 502）', () => {
     expect(fineAngle(80, 1, -10, 0)).toBeGreaterThan(80);
     expect(fineAngle(80, -1, 10, 0)).toBeGreaterThan(80);
   });
-  it('0.5° 刻みで、角度の範囲を越えない', () => {
-    expect(fineAngle(10, 1, 0, -13) % 0.5).toBe(0);
+  it('0.2° 刻みで、開始時にずれず角度の範囲を越えない', () => {
+    expect(fineAngle(10, 1, 0, -13)).toBe(11.2);
+    expect(fineAngle(21.5, 1, 0, 0)).toBe(21.5);
+    expect(fineAngle(0, 1, 0, -2)).toBe(0.2);
+    expect(fineAngle(0, -1, 0, 2)).toBe(-0.2);
     expect(fineAngle(89, 1, -200, -200)).toBe(90);
     expect(fineAngle(-44, 1, 0, 300)).toBe(-45);
   });
-  it('大まかの 10 倍以上細かい：ボタンの半径 60px の所で 6px 動かすと大まかなら約 5.7°、微調整なら 0.5°', () => {
+  it('大まかの 10 倍以上細かい：ボタンの半径 60px の所で 6px 動かすと大まかなら約 5.7°、微調整なら 0.6°', () => {
     const coarse = (Math.atan2(6, 60) * 180) / Math.PI;
     const fine = Math.abs(fineAngle(30, 1, 0, -6) - 30);
     expect(coarse).toBeGreaterThan(5);
@@ -52,6 +55,68 @@ describe('狙いの微調整（DECISIONS 502）', () => {
     expect(tr.move(30, -30)).toBe('coarse');
     expect(tr.isTap).toBe(false);
     expect(tr.fineAngleAt(30, -30)).toBeNull();
+  });
+});
+
+describe('狙いの感度・目盛り（DECISIONS 518）', () => {
+  it('同じ幅でも速く動かせば直接合わせ、ゆっくりなら小さく動く', () => {
+    const swipe = (dt: number) => {
+      const t = new FineAimTracker(0, 0);
+      t.coarseAt(80, 0, 0, 1);
+      return t.coarseAt(80, -8, dt, 1)!.angle;
+    };
+    expect(swipe(8)).toBe(5.5);
+    expect(swipe(100)).toBe(2);
+  });
+  it('小さな揺れ、停止中、中心付近では変えず、反転したら左に合わせる', () => {
+    const t = new FineAimTracker(0, 0);
+    expect(t.coarseAt(60, -60, 0, 1)).toEqual({ angle: 45, facing: 1 });
+    expect(t.coarseAt(60, -61, 20, 1)).toBeNull();
+    expect(t.coarseAt(60, -60, 500, 1)).toBeNull();
+    expect(t.coarseAt(2, -1, 510, 1)).toBeNull();
+    expect(t.coarseAt(-50, -50, 530, 1)).toEqual({ angle: 45, facing: -1 });
+    expect(t.coarseAt(1, -60, 560, -1)?.facing).toBe(-1);
+  });
+  it('5°を通ると強い振動、1°で弱い振動、同じ目盛りなら鳴らない', () => {
+    expect(aimTick(4.8, 5)).toBe('light');
+    expect(aimTick(6, 4)).toBe('light');
+    expect(aimTick(-1.2, -1)).toBe('tap');
+    expect(aimTick(8.1, 8.9)).toBeNull();
+  });
+  it('前回の力に到達したときだけ反応し、戻りや飛び越しにも対応する', () => {
+    expect(crossedPower(59, 60, 60)).toBe(true);
+    expect(crossedPower(60, 61, 60)).toBe(false);
+    expect(crossedPower(62, 59, 60)).toBe(true);
+    expect(crossedPower(55, 61, undefined)).toBe(false);
+  });
+});
+
+describe('狙いの調整（DECISIONS 522）', () => {
+  it('精密はゆっくり・標準・速いの順に増え、左右どちらを向いても上に動かせる', () => {
+    for (const facing of [1, -1] as const) {
+      const moves = (['slow', 'normal', 'fast'] as const).map((speed) =>
+        new FineAimTracker(25, 20, { angle: 0, facing }, 14, speed).fineAngleAt(25, 0));
+      expect(moves).toEqual([1.2, 2, 3.2]);
+    }
+  });
+
+  it('通常の感度は小さな動きにだけ効き、素早く振ったときは同じ角度になる', () => {
+    const moves = (ms: number) => (['slow', 'normal', 'fast'] as const).map((speed) => {
+      const t = new FineAimTracker(0, 0, null, 14, speed);
+      t.coarseAt(80, 0, 0, 1);
+      return t.coarseAt(80, -6, ms, 1)?.angle;
+    });
+    expect(moves(90)).toEqual([1, 1.5, 3]);
+    expect(moves(6)).toEqual([4.5, 4.5, 4.5]);
+  });
+
+  it('音・振動の目盛りは旧設定なら全て、5°のみや無効にもできる', () => {
+    for (const tick of ['tap', 'light'] as const) {
+      expect(tickEnabled(undefined, tick)).toBe(true);
+      expect(tickEnabled('all', tick)).toBe(true);
+      expect(tickEnabled('major', tick)).toBe(tick === 'light');
+      expect(tickEnabled('off', tick)).toBe(false);
+    }
   });
 });
 

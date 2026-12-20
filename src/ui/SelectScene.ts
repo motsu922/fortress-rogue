@@ -33,7 +33,8 @@ import { betterFreeGear, bestWouldChange, compareRows, previewSlot, rowTrend, st
 import { persist, save } from '../meta/store';
 import { playerName } from '../meta/pvp';
 import { showVsCurtain } from './vsCurtain';
-import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
+import { PORTRAIT_SCALE, menuHero, unitImage } from '../rendering/sprites';
+import { releaseSheets } from '../rendering/sheetLoader';
 import { menuBg } from './menuBg';
 import { services } from './services';
 import type { AllyControl, BattleConfig, EnemyFormation } from './services';
@@ -133,8 +134,7 @@ export class SelectScene extends Phaser.Scene {
 
   create() {
     fadeIn(this);
-    services.bg?.setTheme('skyRuins');
-    menuBg(this, 'guild');
+    if (!menuBg(this, 'guild')) services.bg?.setTheme('skyRuins');
     const veil = this.add.graphics();
     veil.fillStyle(0x1a0e06, 0.45);
     veil.fillRect(-640, -360, 2560, 1440);
@@ -154,9 +154,17 @@ export class SelectScene extends Phaser.Scene {
 
     // ページ送り
     const turn = (d: number) => {
+      const previous = this.pages[this.page];
       this.page = (this.page + d + this.pages.length) % this.pages.length;
       audio.select();
       this.drawGrid();
+      // 一覧を閉じてから、編成中と往復しやすい2ページ分だけを残す。詳細画面の絵には触れない。
+      if (!this.modal && !this.vsShowing) {
+        const keep = new Set<string>(save.team.map(s => s.tank));
+        for (const hero of previous) keep.add(hero.tank);
+        for (const hero of this.pages[this.page]) keep.add(hero.tank);
+        releaseSheets(this.textures, keep);
+      }
     };
     new NeonButton(this, 74, 250, { w: 100, h: 50, label: '◀', size: 24, accent: COLORS.dim, onPress: () => turn(-1) }).setName('page-prev');
     new NeonButton(this, 1206, 250, { w: 100, h: 50, label: '▶', size: 24, accent: COLORS.dim, onPress: () => turn(1) }).setName('page-next');
@@ -189,7 +197,7 @@ export class SelectScene extends Phaser.Scene {
       // 戦いには出ない：出陣の代わりに「決定」でメインメニューへ戻る（編成はその場で保存済み）
       new NeonButton(this, 1130, 676, { w: 260, h: 66, label: '決定', sub: 'メインメニューへ', size: 28, accent: COLORS.green, onPress: back }).setName('edit-done');
     } else {
-      new NeonButton(this, 1130, 676, { w: 260, h: 66, label: '出陣', sub: 'いざ冒険へ', size: 28, accent: COLORS.red, icon: menuIconKey('gate'), onPress: () => this.start() }).setName('sortie');
+      new NeonButton(this, 1130, 676, { w: 260, h: 66, label: '出陣', sub: 'いざ冒険へ', primary: true, size: 28, accent: COLORS.red, icon: menuIconKey('gate'), onPress: () => this.start() }).setName('sortie');
     }
 
     const kb = this.input.keyboard;
@@ -422,7 +430,16 @@ export class SelectScene extends Phaser.Scene {
       const g = this.add.graphics();
       drawCard(g, x, y, w, h, tank.rarity, { selected: sel, dim: !active, pedestal: { x: x + 70, y: y + h - 10, w: 110 } });
       c.add(g);
-      if (tank.rarity === 'SSR' && active) sparkles(this, c, x, y, w, h);
+      if (tank.rarity === 'SSR' && active) {
+        const cx = x + 70, cy = y + h - 13;
+        g.lineStyle(2, COLORS.yellow, 0.85).strokeEllipse(cx, cy, 114, 24);
+        g.lineStyle(1, 0xffebaf, 0.8).strokeEllipse(cx, cy, 98, 18);
+        for (let j = 0; j < 6; j++) {
+          const a = j * Math.PI / 3, b = a + 2 * Math.PI / 3;
+          g.lineBetween(cx + Math.cos(a) * 50, cy + Math.sin(a) * 9, cx + Math.cos(b) * 50, cy + Math.sin(b) * 9);
+        }
+        sparkles(this, c, x, y, w, h);
+      }
       const zone = this.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => {
         audio.resume();
@@ -436,7 +453,9 @@ export class SelectScene extends Phaser.Scene {
       zone.setName(`slot-${i}`);
       c.add(zone);
       c.add(textJP(this, x + 12, y + 8, i === 0 ? 'リーダー' : `仲間${i}`, 16, sel ? COLORS.cyan : COLORS.dim));
-      c.add(unitImage(this, x + 70, y + h - 10, s.tank, 0, 3.2 * PORTRAIT_SCALE));
+      const hero = sel ? menuHero(this, x + 70, y + h - 12, s.tank, 4.25) :
+        unitImage(this, x + 70, y + h - 10, s.tank, 0, 3.65 * PORTRAIT_SCALE);
+      c.add(hero);
       if (tank.epithet) c.add(textJP(this, x + 140, y + 6, tank.epithet, 13, COLORS.dim));
       c.add(textJP(this, x + 140, y + (tank.epithet ? 22 : 16), tank.name, 24, RARITY_COLOR[tank.rarity], { wordWrap: { width: w - 150, useAdvancedWrap: true } }));
       c.add(textJP(this, x + 140, y + 52, `Lv${unitLevel(unit)}`, 18, COLORS.text));
@@ -521,8 +540,10 @@ export class SelectScene extends Phaser.Scene {
       drawCard(g, x, y, CARD.w, CARD.h, def.rarity, { selected: sel, pedestal: { x: x + 62, y: y + CARD.h - 10, w: 100 } });
       c.add(g);
       if (def.rarity === 'SSR' || u.stars >= 6) sparkles(this, c, x, y, CARD.w, CARD.h, 0xffe8a8, 2);
-      c.add(unitImage(this, x + 62, y + CARD.h - 10, id, 0, 2.9 * PORTRAIT_SCALE));
-      c.add(textPX(this, x + 10, y + 8, def.rarity, 11, col));
+      const hero = unitImage(this, x + 62, y + CARD.h - 12, id, 0, (sel ? 3.85 : 3.4) * PORTRAIT_SCALE);
+      c.add(hero);
+      if (sel) this.tweens.add({ targets: hero, y: hero.y - 6, duration: 200, ease: 'Quad.out' });
+      c.add(textPX(this, x + 17, y + 10, def.rarity, 13, col));
       if (def.limited) c.add(textJP(this, x + CARD.w - 10, y + 6, '限定', 15, COLORS.yellow).setOrigin(1, 0));
       if (def.epithet) c.add(textJP(this, x + 122, y + 16, def.epithet, 12, COLORS.dim));
       c.add(textJP(this, x + 122, y + 34, def.name, 20, COLORS.text, { wordWrap: { width: CARD.w - 128, useAdvancedWrap: true } }));
@@ -600,13 +621,13 @@ export class SelectScene extends Phaser.Scene {
     drawCard(pg, lx - 10, y + 84, 340, 250, tank.rarity, art ? {} : { pedestal: { x: lx + 160, y: y + 316, w: 180 } });
     c.add(pg);
     if (art) {
-      portraitInBox(this, c, id, lx - 7, y + 87, 334, 244, { focusY: 0.04, onTap: () => showPortraitFull(this, id) }).setName('hero-portrait');
-      c.add(unitImage(this, lx + 290, y + 326, id, 0, 2.6 * PORTRAIT_SCALE));
-    } else c.add(unitImage(this, lx + 160, y + 316, id, 0, 5.4 * PORTRAIT_SCALE));
+      portraitInBox(this, c, id, lx - 7, y + 87, 334, 244, { focusY: 0.04, zoom: 1.12, onTap: () => showPortraitFull(this, id) }).setName('hero-portrait');
+      c.add(menuHero(this, lx + 275, y + 326, id, 3.45, true));
+    } else c.add(menuHero(this, lx + 160, y + 316, id, 6, true));
     if (tank.rarity === 'SSR') sparkles(this, c, lx - 10, y + 84, 340, 250);
     c.add(textPX(this, lx + 4, y + 94, tank.rarity, 18, col).setStroke('#1a0e06', 4));
     c.add(textJP(this, lx + 322, y + 92, tank.role, 20, COLORS.text).setOrigin(1, 0).setStroke('#1a0e06', 4));
-    c.add(starRow(this, lx + 4, y + 124, u.stars, 26));
+    c.add(starRow(this, lx + 4, y + 295, u.stars, 24));
     // 主な性能（大きく4つ。残りは「くわしく」）
     const big: [string, string, boolean][] = [
       ['HP', `${eff.maxHp}`, eff.maxHp > tank.maxHp],

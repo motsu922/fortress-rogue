@@ -23,6 +23,7 @@ import { RARITY_COLOR } from './SelectScene';
 import { gearIcon } from './gearIcon';
 import { effectText, mainShort, gearLv } from '../meta/gear';
 import { GEAR_KEY, GEAR_MAIN } from '../data/gear';
+import { powerSaveMaxOn } from './settings';
 import { menuBg } from './menuBg';
 import { services } from './services';
 import { COLORS, NeonButton, drawCard, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn, linkIconRow, zoomArea } from './widgets';
@@ -84,8 +85,7 @@ export class GachaScene extends Phaser.Scene {
 
   create() {
     fadeIn(this);
-    services.bg?.setTheme('twilightHighland');
-    menuBg(this, 'guild');
+    if (!menuBg(this, 'guild')) services.bg?.setTheme('twilightHighland');
     const veil = this.add.graphics();
     veil.fillStyle(0x1a0e06, 0.4);
     veil.fillRect(-640, -360, 2560, 1440);
@@ -152,8 +152,15 @@ export class GachaScene extends Phaser.Scene {
     const accent = b === 'pilot' ? COLORS.magenta : COLORS.cyan;
     // 天井まで（見出しの行に）
     const left = GACHA.pity - save.pity[b];
-    u.add(textJP(this, 40, 100, `SSR確定まで あと ${left} 回`, 24, COLORS.yellow).setOrigin(0, 0.5).setStroke('#1a0e06', 5));
-    u.add(textJP(this, 330, 102, '目玉の3体は SSR の半分', 16, COLORS.dim).setOrigin(0, 0.5));
+    const pity = this.add.graphics();
+    pity.fillStyle(0x100e29, 0.9).fillRoundedRect(30, 70, 480, 58, 9);
+    pity.fillStyle(0x514259, 1).fillRoundedRect(47, 112, 446, 7, 3);
+    const progress = 446 * Phaser.Math.Clamp(save.pity[b] / GACHA.pity, 0, 1);
+    if (progress) pity.fillGradientStyle(0xffac56, 0xffe799, 0xe36740, 0xe6a73d).fillRect(47, 112, progress, 7);
+    for (let j = 1; j < 6; j++) pity.fillStyle(0x100e29, 0.8).fillRect(47 + j * 446 / 6, 112, 2, 7);
+    u.add(pity);
+    u.add(textJP(this, 46, 91, `SSR確定まで あと ${left} 回`, 22, COLORS.yellow).setOrigin(0, 0.5));
+    u.add(textJP(this, 310, 92, '目玉の3体は SSR の半分', 16, COLORS.dim).setOrigin(0, 0.5));
     // 自分で選ぶピックアップ（DECISIONS 329）：選んだキャラと同じレアリティが出たら半分の確率でそのキャラ
     const pk = save.pickup ? TANKS[save.pickup] : null;
     u.add(
@@ -244,6 +251,43 @@ export class GachaScene extends Phaser.Scene {
     const g = this.add.graphics();
     drawCard(g, x0, top, cw, ch, 'SSR');
     u.add(g);
+    // 立ち絵の透明な所に色違いの星図を敷く。1枚の小さな絵を使い回す。
+    const skyKey = 'featured-star-chart';
+    if (!this.textures.exists(skyKey)) {
+      const cv = document.createElement('canvas');
+      cv.width = 388;
+      cv.height = 262;
+      const ctx = cv.getContext('2d')!;
+      const sky = ctx.createRadialGradient(194, 142, 10, 194, 142, 215);
+      sky.addColorStop(0, '#fffdeb');
+      sky.addColorStop(0.57, '#9baacf');
+      sky.addColorStop(1, '#202441');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, 388, 262);
+      ctx.translate(194, 145);
+      ctx.strokeStyle = 'rgba(255,255,255,0.54)';
+      for (const radius of [108, 118, 123, 160]) {
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#ffface';
+      for (let j = 0; j < 48; j++) {
+        ctx.fillRect(-1, 109, 2, j % 4 ? 3 : 8);
+        if (j % 4 === 0) {
+          ctx.beginPath();
+          ctx.moveTo(0, 124);
+          ctx.lineTo(9, 133);
+          ctx.lineTo(0, 155);
+          ctx.lineTo(-9, 133);
+          ctx.closePath();
+          ctx.stroke();
+        }
+        ctx.rotate(Math.PI / 24);
+      }
+      this.textures.addCanvas(skyKey, cv);
+    }
+    u.add(this.add.image(cx, top + 135, skyKey).setTint([0x70bcff, 0xf798d8, 0xbd9bff][i % 3]));
     // 立ち絵（押すと全画面）。絵の無いキャラはドット絵を大きく
     const ph = 262;
     if (hasPortrait(id)) portraitInBox(this, u, id, x0 + 4, top + 4, cw - 8, ph, { focusY: 0.03, onTap: () => showPortraitFull(this, id) }).setName(`featured-art-${i}`);
@@ -252,8 +296,11 @@ export class GachaScene extends Phaser.Scene {
     const shade = this.add.graphics();
     shade.fillGradientStyle(0x0c0814, 0x0c0814, 0x0c0814, 0x0c0814, 0, 0, 0.92, 0.92);
     shade.fillRect(x0 + 4, top + ph - 70, cw - 8, 70);
+    shade.fillStyle(0x151329, 1).fillRect(x0 + 4, top + ph, cw - 8, ch - ph - 5);
+    shade.lineStyle(2, 0xf4c979).lineBetween(x0 + 6, top + ph, x0 + cw - 6, top + ph);
+    shade.fillStyle(0x30223d, 1).fillRoundedRect(x0 + 11, top + ch - 59, cw - 22, 46, 7);
     u.add(shade);
-    sparkles(this, u, x0, top, cw, ph, 0xffe8a8, 3);
+    if (!powerSaveMaxOn()) sparkles(this, u, x0, top, cw, ph, 0xffe8a8, 3);
     // 札の上：PICK UP・SSR・入手済み
     const tag = this.add.graphics();
     tag.fillStyle(0xc02848, 1).fillRoundedRect(x0 + 10, top + 10, 104, 28, 6);
@@ -266,12 +313,12 @@ export class GachaScene extends Phaser.Scene {
     u.add(textJP(this, x0 + 16, top + ph - 40, t.name, 30, RARITY_COLOR.SSR).setStroke('#1a0e06', 6));
     u.add(textJP(this, x0 + cw - 14, top + ph - 30, t.role, 16, COLORS.text).setOrigin(1, 0).setStroke('#1a0e06', 4));
     // 特徴だけ（ステータス・わざの数値は「詳しく」に。DECISIONS 420）
-    const sy = top + ph + 14;
-    u.add(textJP(this, x0 + 16, sy, t.description, 16, COLORS.text, { wordWrap: { width: cw - 32, useAdvancedWrap: true }, lineSpacing: 4 }).setMaxLines(4).setName(`featured-desc-${i}`));
+    const sy = top + ph + 16;
+    u.add(textJP(this, x0 + 16, sy, t.description, 17, COLORS.text, { wordWrap: { width: cw - 32, useAdvancedWrap: true }, lineSpacing: 3 }).setMaxLines(5).setName(`featured-desc-${i}`));
     // 押すだけの固有スキルがあればそれ、無ければ★のわざ（名前だけ）
     const sig = t.weapons.find((wid) => WEAPONS[wid].instant) ?? (t.signature && t.weapons.includes(t.signature) ? t.signature : t.weapons[t.weapons.length - 1]);
-    u.add(textJP(this, x0 + 16, top + ch - 44, `★ ${weaponLabel(t, sig, WEAPONS[sig].name)}`, 18, COLORS.yellow));
-    u.add(textJP(this, x0 + cw - 16, top + ch - 42, '詳しく ▶', 16, COLORS.cyan).setOrigin(1, 0));
+    u.add(textJP(this, x0 + 24, top + ch - 48, `★ ${weaponLabel(t, sig, WEAPONS[sig].name)}`, 18, COLORS.yellow));
+    u.add(textJP(this, x0 + cw - 24, top + ch - 46, '詳しく ▶', 16, COLORS.cyan).setOrigin(1, 0));
     // 札の下半分を押すと詳細（立ち絵は全画面）
     const z = this.add.zone(cx, top + ph + (ch - ph) / 2, cw, ch - ph).setInteractive({ useHandCursor: true }).setName(`pickup-${i}`);
     z.on('pointerdown', () => this.openItem('tank', id));
@@ -563,7 +610,7 @@ export class GachaScene extends Phaser.Scene {
     const tut = tutState(save, 'gacha') === 1;
     if (tut) tutFinish(save, 'gacha');
     persist();
-    // 専用の戦場での召喚演出へ（終わると一覧を持ってここへ戻る）
+    // 抽選と保存を済ませてから、動画と当選した札を表示する。
     this.scene.start('Summon', { results: res, back: { scene: 'Gacha', data: { back: this.back, ...(tut ? { tutDone: true } : {}) } } });
   }
 
@@ -589,7 +636,7 @@ export class GachaScene extends Phaser.Scene {
     results.forEach((r, i) => {
       const x = single ? 640 : 172 + (i % 5) * 234;
       const y = single ? 330 : 190 + Math.floor(i / 5) * 268;
-      const c = this.makeCard(r, cw, ch);
+      const c = this.makeCard(r, cw, ch).setName('summary-' + i).setData('resultId', r.id);
       c.setPosition(x, y).setScale(0, 1);
       o.add(c);
       cards.push(c);

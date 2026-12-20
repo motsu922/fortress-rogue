@@ -14,7 +14,7 @@ export interface BackgroundArt {
   grade?: { color: string; alpha: number; op: 'multiply' | 'screen' | 'overlay' | 'source-over' };
   /** 空に星をちりばめる（満天の星） */
   stars?: boolean;
-  /** 天気（DECISIONS 479）：戦闘の画面の手前に降らせる（雪・雨・火の粉の灰・霧） */
+  /** 天気（DECISIONS 479）：地形の奥に重ねる（雪・雨・火の粉・霧。DECISIONS 522） */
   weather?: 'snow' | 'rain' | 'ash' | 'mist';
   ground?: { grassTop: number };
 }

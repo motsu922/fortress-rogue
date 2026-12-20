@@ -1,3 +1,5 @@
+import { MELEE } from '../meta/melee';
+import { teamMark } from './teamMark';
 import Phaser from 'phaser';
 import { barrelGeometry } from '../core/battle';
 import type { TankState } from '../core/types';
@@ -48,6 +50,10 @@ export class TankView {
   moving = false;
   /** 構え中（プレイヤーが引っぱっている）か。BattleScene が設定する */
   aiming = false;
+  /** 操作中は照準の弧と矢印より上にゲージを置く。 */
+  aimTop = Infinity;
+  aimHighlight = 0;
+  private aimRim?: Phaser.GameObjects.Image;
   /** 味方のオート中か（頭上に小さく「AUTO」）。BattleScene が設定する（DECISIONS 403） */
   auto = false;
   /** 行動中のスタミナ（0〜1）。負なら出さない（DECISIONS 407） */
@@ -63,7 +69,7 @@ export class TankView {
   private statusIcons: Phaser.GameObjects.Image[] = [];
   private readonly scene: Phaser.Scene;
 
-  constructor(scene: Phaser.Scene, state: TankState, colorIndex: number) {
+  constructor(scene: Phaser.Scene, state: TankState, colorIndex: number, private readonly melee = false) {
     this.scene = scene;
     this.state = state;
     this.colorIndex = colorIndex;
@@ -71,7 +77,7 @@ export class TankView {
     this.shownHp = state.hp;
     const def = TANKS[state.defId];
     this.sheet = sheetFor(state.defId, state.pilotId);
-    this.barrel = scene.add.image(0, 0, barrelTextureKey(state.defId, colorIndex)).setDepth(19);
+    this.barrel = scene.add.image(0, 0, this.sheet && !this.sheet.def.weaponLayer ? '__WHITE' : barrelTextureKey(state.defId, colorIndex)).setDepth(19);
     this.barrel.setOrigin(weaponOrigin(def), 0.5).setScale(UNIT_SCALE);
     if (this.sheet) {
       const sd = this.sheet.def;
@@ -83,15 +89,8 @@ export class TankView {
       this.body = scene.add.image(0, 0, tankTextureKey(state.defId, colorIndex, 0)).setOrigin(0.5, 1).setDepth(20).setScale(UNIT_SCALE);
     }
     this.hud = scene.add.graphics().setDepth(40);
-    // 操作中のキャラの足元の光（体より奥）と頭上の「操作中」
+    // 操作中のキャラの足元の光（体より奥）
     this.under = scene.add.graphics().setDepth(18);
-    this.label = scene.add
-      .text(0, 0, '操作中', { fontFamily: '"DotGothic16", monospace', fontSize: '10px', color: '#ffe8a8' })
-      .setOrigin(0.5, 1)
-      .setDepth(41)
-      .setResolution(4)
-      .setStroke('#1a0e06', 3)
-      .setVisible(false);
     this.autoTag = scene.add
       .text(0, 0, 'AUTO', { fontFamily: '"DotGothic16", monospace', fontSize: '8px', color: '#7fe8ff' })
       .setOrigin(0.5, 1)
@@ -142,9 +141,9 @@ export class TankView {
     sh.setTint(c).setAlpha((0.22 + 0.22 * pulse + 0.45 * glint) * b.alpha);
   }
 
-  fire(special = false) {
-    this.recoil = 4;
-    this.kick = 0.6;
+  fire(special = false, force = 1) {
+    this.recoil = 4 * force;
+    this.kick = 0.6 * force;
     const hasCast = !!this.sheet && this.sheet.anims.cast.frames > 1;
     this.oneShot = { anim: special && hasCast ? 'cast' : 'attack', t: 0 };
   }
@@ -162,7 +161,6 @@ export class TankView {
   }
 
   private under: Phaser.GameObjects.Graphics;
-  private label: Phaser.GameObjects.Text;
 
   /** active：いま行動中。mine：プレイヤーが操作しているキャラ（大きな目印を出す） */
   sync(dt: number, active: boolean, mine = false) {
@@ -204,7 +202,7 @@ export class TankView {
     // 復活の祈りで起きた：倒れた演出を戻す
     if (s.alive && this.deathT >= 0) {
       this.deathT = -1;
-      this.barrel.setVisible(true);
+      this.barrel.setVisible(!this.sheet || !!this.sheet.def.weaponLayer);
       this.body.setRotation(0);
     }
     if (this.deathT >= 0) this.deathT += dt;
@@ -313,12 +311,20 @@ export class TankView {
       this.barrel.setFlipY(s.facing < 0);
     }
     this.syncShine();
+    // 今のコマをわずかに大きくして後ろに重ねる。レア敵の光・状態異常の色はそのまま。
+    const b = this.body;
+    if (this.aimHighlight > 0 && b.visible && s.alive && !s.dormant) {
+      const rim = this.aimRim ??= this.scene.add.image(0, 0, b.texture.key).setDepth(19.25);
+      rim.setTexture(b.texture.key, b.frame.name).setFlipX(b.flipX).setOrigin(b.originX, b.originY)
+        .setPosition(b.x, b.y + 0.8).setRotation(b.rotation).setScale(b.scaleX * 1.09, b.scaleY * 1.06)
+        .setTint(mine ? 0xffdf75 : 0xff8568).setTintMode(Phaser.TintModes.FILL)
+        .setAlpha(this.aimHighlight * 0.85 * b.alpha).setVisible(true);
+    } else this.aimRim?.setVisible(false);
     // 頭上のミニHPバーと行動中マーカー
     this.shownHp += (s.hp - this.shownHp) * Math.min(1, dt * 6);
     const g = this.hud;
     g.clear();
     this.under.clear();
-    this.label.setVisible(false);
     this.autoTag.setVisible(false);
     this.stText.setVisible(false);
     if (!s.alive) {
@@ -326,16 +332,21 @@ export class TankView {
       return;
     }
     // 陣営の色：味方＝若草、敵＝紅、第三勢力＝紫（HUDと同じ）
-    const hpCol = [0x8ad860, 0xe05a4a, 0xb070e0][this.colorIndex] ?? 0xe05a4a;
+    const hpCol = this.melee ? MELEE.colors[s.team] : [0x8ad860, 0xe05a4a, 0xb070e0][this.colorIndex] ?? 0xe05a4a;
     const w = def.boss ? 60 : 24;
     const x = Math.round(s.x - w / 2);
-    const y = Math.round(s.y - def.hitbox.h - 9);
+    const y = Math.round(Math.min(s.y - def.hitbox.h - 9, this.aimTop));
     g.fillStyle(0x1a0e08, 0.9);
     g.fillRect(x - 1, y - 1, w + 2, 4);
     g.fillStyle(0xf0e0b0, 1);
     g.fillRect(x, y, Math.round((w * this.shownHp) / s.maxHp), 2);
     g.fillStyle(hpCol, 1);
     g.fillRect(x, y, Math.round((w * s.hp) / s.maxHp), 2);
+    if (this.melee) {
+      teamMark(g, s.team, x - 7, y + 1, 5);
+      this.under.fillStyle(hpCol, 0.32).fillEllipse(s.x, s.y, 32, 8);
+      this.under.lineStyle(1.4, hpCol).strokeEllipse(s.x, s.y, 32, 8);
+    }
     // スタミナ：行動中のキャラの真上（HP の帯の上）に、区切りのある大きめのゲージ（DECISIONS 407・408）
     const showSt = this.stamina >= 0 && active;
     const stLift = showSt ? 9 : 0;
@@ -358,7 +369,9 @@ export class TankView {
       for (let i = 1; i < 10; i++) g.fillRect(sx + Math.round((sw * i) / 10), sy, 1, 4);
       const n = String(Math.floor(k * 100));
       if (this.stText.text !== n) this.stText.setText(n);
-      this.stText.setColor(k >= 0.4 ? '#ffe070' : '#ffa050').setPosition(sx + sw + 4, sy + 2).setVisible(true);
+      const tint = k >= 0.4 ? '#ffe070' : '#ffa050';
+      if (this.stText.style.color !== tint) this.stText.setColor(tint);
+      this.stText.setPosition(sx + sw + 4, sy + 2).setVisible(true);
     }
     // 状態の印：頭上の HP の帯の右に、アイコンの絵を並べる（DECISIONS 482。絵が無ければ色の点）
     const marks = statusMarks(s);
@@ -389,7 +402,6 @@ export class TankView {
       g.lineStyle(1, 0xff60c0, 1);
       g.strokeCircle(mx, my, 4);
       g.fillStyle(0xff60c0, 1);
-    for (const im of this.statusIcons) im.destroy();
       g.fillRect(mx - 7, my - 0.5, 3, 1);
       g.fillRect(mx + 4, my - 0.5, 3, 1);
       g.fillRect(mx - 0.5, my - 7, 1, 3);
@@ -397,7 +409,7 @@ export class TankView {
     }
     if (this.auto && !(active && mine)) this.autoTag.setPosition(s.x, y - 2).setVisible(true);
     if (active && mine) {
-      // 操作中：足元に広がる金の輪・光の柱、頭上に大きくはねる矢印と「操作中」
+      // 操作中：足元に広がる金の輪・光の柱
       const now = Date.now();
       const t = (now % 1000) / 1000;
       const rw = Math.max(16, def.hitbox.w * 1.3);
@@ -412,21 +424,10 @@ export class TankView {
       const k = t;
       u.lineStyle(1.5, 0xffd870, 0.8 * (1 - k));
       u.strokeEllipse(s.x, s.y, rw * 2 * (1 + k * 0.8), rw * 0.55 * (1 + k * 0.8));
-      const yy = y - 9 - stLift - Math.round(Math.abs(Math.sin(t * Math.PI * 2)) * 4);
-      g.fillStyle(0x3a1e08, 1);
-      g.fillTriangle(s.x - 8, yy - 8, s.x + 8, yy - 8, s.x, yy + 3);
-      g.fillStyle(0xffd870, 1);
-      g.fillTriangle(s.x - 6, yy - 7, s.x + 6, yy - 7, s.x, yy + 1);
-      g.fillStyle(0xffffff, 0.7);
-      g.fillTriangle(s.x - 4, yy - 6, s.x - 1, yy - 6, s.x - 1, yy - 2);
-      this.label.setPosition(s.x, yy - 9).setVisible(true);
     } else if (active) {
-      const t = (Date.now() % 800) / 800;
-      const yy = y - 6 - stLift - Math.round(Math.sin(t * Math.PI * 2) * 2);
-      g.fillStyle(0x3a1e08, 1);
-      g.fillTriangle(s.x - 4, yy - 4, s.x + 4, yy - 4, s.x, yy + 2);
-      g.fillStyle(s.team === 0 ? 0xf0c860 : 0xff7060, 1);
-      g.fillTriangle(s.x - 3, yy - 3, s.x + 3, yy - 3, s.x, yy + 1);
+      const yy = y - 9 - stLift;
+      g.fillStyle(0x28162c).fillCircle(s.x, yy, 4);
+      g.fillStyle(this.melee ? hpCol : s.team === 0 ? 0xf0c860 : 0xff7060).fillCircle(s.x, yy, 3);
     }
   }
 
@@ -436,9 +437,10 @@ export class TankView {
     this.barrel.destroy();
     this.hud.destroy();
     this.under.destroy();
-    this.label.destroy();
+    this.aimRim?.destroy();
     this.autoTag.destroy();
     this.stText.destroy();
+    for (const im of this.statusIcons) im.destroy();
     this.aura?.destroy();
   }
 }

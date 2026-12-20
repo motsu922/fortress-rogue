@@ -20,6 +20,7 @@ import { PILOTS } from '../data/pilots';
 import { slotGearBonuses, slotGearMods, unitGearMods } from '../meta/collection';
 import { bonusSummary } from '../meta/gear';
 import { eventArt, framedArt, hasNodeIcon, loadExpeditionIcons, modalBackdrop, nodeArt, nodeIcon, relicIcon } from './expeditionArt';
+import { loadStageFrames } from './storyArt';
 import { parchmentKey } from './parchment';
 import { CHEST_COLOR, CHEST_NAME, CHEST_TIERS, EXPEDITION_REWARDS } from '../data/expeditionRewards';
 import type { ChestContents } from '../data/expeditionRewards';
@@ -60,6 +61,7 @@ export class ExpeditionScene extends Phaser.Scene {
   }
 
   preload() {
+    loadStageFrames(this, false);
     loadExpeditionIcons(this);
   }
 
@@ -81,8 +83,7 @@ export class ExpeditionScene extends Phaser.Scene {
 
   create() {
     fadeIn(this);
-    services.bg?.setTheme('twilightHighland');
-    menuBg(this, 'camp');
+    if (!menuBg(this, 'camp')) services.bg?.setTheme('twilightHighland');
     if (!save.run) {
       const seed = Math.floor(Math.random() * 1e9) >>> 0;
       this.run = newRun(seed, save.team.map((t) => ({ tankId: t.tank, pilotId: t.pilot, unitUid: t.unit, gearMods: slotGearMods(save, t) })), 1 + (save.expeditionsCleared ?? 0));

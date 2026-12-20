@@ -14,13 +14,10 @@ import { KEG_ART_KEY, drawPowderKeg } from '../rendering/kegArt';
 import { effectLoads, familiarAnimKey, projectileLoads, registerEffect, registerFamiliar, registerProjectile, deferSheet, registerSheet, sheetLoads } from '../rendering/spriteSheets';
 import type { FamiliarAnim, SpriteManifest } from '../rendering/spriteSheets';
 import { RAID_SHEET } from './airRaid';
-import { TANKS } from '../data/tanks';
-import type { TankId } from '../data/tanks';
+import { save } from '../meta/store';
 
 const MANIFEST_KEY = 'sprite-manifest';
 import { FX_ATLAS, generateFxTextures, generateMiscTextures, generatePilotTextures, generateProjectileTextures, installLazyUnitTextures } from '../rendering/sprites';
-
-const STORY_UI_IDS = ['stage_frame', 'stage_frame_boss', 'stage_medallion', 'stamp_clear', 'padlock', 'next_marker', 'difficulty_0', 'difficulty_1', 'difficulty_2', 'reward_tile', 'chapter_tab', 'scene_window', 'parchment_map'];
 
 /** 起動：ドット絵・エフェクト用テクスチャを生成 */
 const SKILL_ICONS_KEY = 'skill_icons';
@@ -34,8 +31,6 @@ export class BootScene extends Phaser.Scene {
     this.load.json(MANIFEST_KEY, 'sprites/manifest.json');
     // タイトルのロゴは先に読む（タイトル画面で読み始めると、遅い回線で文字の代わりのまま残ることがあった）
     this.load.image('title_logo', 'ui/title_logo.webp');
-    // ストーリー画面の飾り絵（DECISIONS 296）
-    for (const id of STORY_UI_IDS) this.load.image(`ui_${id}`, `ui/${id}.webp`);
     // メニュー画面の背景（DECISIONS 276）
     for (const id of MENU_BG_IDS) this.load.image(menuBgKey(id), menuBgUrl(id));
     // わざ・連鎖のアイコンは1枚の絵にまとめてある（公開先のファイル数の上限のため。DECISIONS 374）。create で1つずつに切り分ける
@@ -131,10 +126,15 @@ export class BootScene extends Phaser.Scene {
       this.scene.start('Title');
       return;
     }
-    // 魔物のシートは後から読む（戦闘の前・表示する画面で。DECISIONS 493）。空襲の竜はどの戦闘でも出るので先に読む
+    // 起動時はホームに立つ英雄、空襲の竜、特殊なシートだけ。ほかは表示時に読む。
+    const party = new Set<string>(save.team.map(s => s.tank));
     for (const l of loads) {
-      if (!l.lookup.includes('@') && TANKS[l.lookup as TankId]?.monster && l.lookup !== RAID_SHEET) deferSheet(l);
-      else this.load.spritesheet(l.key, `sprites/${l.file}`, { frameWidth: l.frameWidth, frameHeight: l.frameHeight });
+      if (!l.lookup.includes('@') && !l.lookup.includes(':') && l.lookup !== RAID_SHEET) {
+        // 起動時の3人も編成から外れたら解放・再読込できるようにする。
+        deferSheet(l);
+        if (!party.has(l.lookup)) continue;
+      }
+      this.load.spritesheet(l.key, `sprites/${l.file}`, { frameWidth: l.frameWidth, frameHeight: l.frameHeight });
     }
     for (const p of projs) this.load.image(p.key, `sprites/${p.file}`);
     for (const f of fx) this.load.spritesheet(f.key, `sprites/${f.def.file}`, { frameWidth: f.def.frameWidth, frameHeight: f.def.frameHeight });

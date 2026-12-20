@@ -1,21 +1,13 @@
-import type { BackgroundThemeId } from './stages';
+import type { Rarity } from './tanks';
 
-/**
- * 召喚の演出の空（DECISIONS 156）。抽選は済んでいるので、結果に合わせて空を選ぶ（演出用の乱数を渡す）。
- * - ふつう：明るい昼の3種からランダム（SSR がいても 20% は昼のまま＝昼でも SSR の可能性は残る）
- * - 夕焼け：SSR が期待できる（SSR がいれば 35%、いなくても 12% の「はずれの夕焼け」）
- * - 満天の星：SSR 確定（SSR がいるときの 45%。SSR がいないときは出ない）
- */
-export const SUMMON_DAY_SKIES: BackgroundThemeId[] = ['dayMeadow', 'dayCanyon', 'dayPeaks'];
-export const STARRY_WITH_SSR = 0.45;
-export const SUNSET_WITH_SSR = 0.35;
-export const SUNSET_TEASE = 0.12;
+/** 動画は抽選済みの札にだけ依存する。単発・10連・召喚券で共通。 */
+export const SUMMON_FILMS = {
+  R:   { src: 'summon/astral_r.mp4', name: '星降りの泉', color: 0x6abfff, tone: 0 },
+  SR:  { src: 'summon/astral_sr.mp4', name: '双星の共鳴', color: 0xdb82ff, tone: 1 },
+  SSR: { src: 'summon/astral_ssr.mp4', name: '天界の翼', color: 0xffdb73, tone: 2 },
+} as const;
 
-export function summonSky(hasSsr: boolean, rand: () => number): BackgroundThemeId {
-  const a = rand();
-  if (hasSsr) {
-    if (a < STARRY_WITH_SSR) return 'starryNight';
-    if (a < STARRY_WITH_SSR + SUNSET_WITH_SSR) return 'goldenSunset';
-  } else if (a < SUNSET_TEASE) return 'goldenSunset';
-  return SUMMON_DAY_SKIES[Math.floor(rand() * SUMMON_DAY_SKIES.length) % SUMMON_DAY_SKIES.length];
+export function summonTier(results: readonly { rarity: Rarity }[]): Rarity {
+  if (results.some(r => r.rarity === 'SSR')) return 'SSR';
+  return results.some(r => r.rarity === 'SR') ? 'SR' : 'R';
 }

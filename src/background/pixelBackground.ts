@@ -292,7 +292,7 @@ interface Built {
   layers: { cv: HTMLCanvasElement; par: number; drift: number; y: number }[];
 }
 
-function buildTheme(id: BackgroundThemeId): Built {
+function buildTheme(id: BackgroundThemeId, skyOnly = false): Built {
   const th = THEMES[baseTheme(id)];
   const r = prng(id.length * 977 + 13);
   // 空（段階的な帯＋境目にディザ）
@@ -308,6 +308,7 @@ function buildTheme(id: BackgroundThemeId): Built {
     }
   }
   const skyCv = sky.toCanvas();
+  if (skyOnly) return { sky: skyCv, layers: [] };
   const layers: Built['layers'] = [];
 
   // 天体（星・月・太陽）は最奥の層
@@ -547,6 +548,8 @@ export interface Backdrop {
   flash(strength: number): void;
   setTheme(id: BackgroundThemeId): void;
   start(): void;
+  /** 不透明なメニューが全面を覆う間は描画を止める。 */
+  pause?(): void;
   /** 1秒に描く回数の上限（0 = 画面の速さのまま。省電力。DECISIONS 321） */
   setMaxFps?(fps: number): void;
 }
@@ -561,7 +564,7 @@ export class PixelBackground implements Backdrop {
   private flashLevel = 0;
   private time = 0;
   private last = performance.now();
-  private running = false;
+  private raf: number | null = null;
   private pw = 640;
   lastRenderMs = 0;
   private minInterval = 0;
@@ -604,38 +607,46 @@ export class PixelBackground implements Backdrop {
 
   setTheme(id: BackgroundThemeId) {
     this.theme = id;
-    let b = this.cache.get(id);
-    if (!b) {
-      b = buildTheme(id);
-      this.cache.set(id, b);
-      // 生成した絵が届いているテーマは、読み込めたら差し替える（それまではプログラムの絵）
-      const meta = BG_ART[id];
-      if (meta?.layers) {
-        const src = meta.from ?? id;
-        void Promise.all([loadImage(bgLayerUrl(src, 'far')), loadImage(bgLayerUrl(src, 'mid'))]).then(([far, mid]) => {
-          if (!far) return;
-          const art = buildFromImages(far, mid, meta);
-          this.cache.set(id, art);
-          if (this.theme === id) this.built = art;
-        });
-      }
+    const cached = this.cache.get(id);
+    if (cached) {
+      // よく行き来する戦場だけ残す。
+      this.cache.delete(id);
+      this.cache.set(id, cached);
+      this.built = cached;
+      return;
     }
+    const meta = BG_ART[id];
+    // 完成した絵がある場合、読み込み中は空だけ。山や島を丸ごと生成するのは読み込み失敗時だけ。
+    const b = buildTheme(id, !!meta?.layers);
+    this.cache.set(id, b);
+    if (this.cache.size > 4) this.cache.delete(this.cache.keys().next().value!);
     this.built = b;
+    if (!meta?.layers) return;
+    const src = meta.from ?? id;
+    void Promise.all([loadImage(bgLayerUrl(src, 'far')), loadImage(bgLayerUrl(src, 'mid'))]).then(([far, mid]) => {
+      if (this.cache.get(id) !== b) return;
+      const art = far ? buildFromImages(far, mid, meta) : buildTheme(id);
+      this.cache.set(id, art);
+      if (this.theme === id) this.built = art;
+    });
+  }
+
+  pause() {
+    if (this.raf !== null) cancelAnimationFrame(this.raf);
+    this.raf = null;
+    this.flashLevel = 0;
   }
 
   start() {
-    if (this.running) return;
-    this.running = true;
+    if (this.raf !== null) return;
     const loop = () => {
-      if (!this.running) return;
-      requestAnimationFrame(loop);
+      this.raf = requestAnimationFrame(loop);
       const now = performance.now();
-      // 省電力：上限より早ければ描かない（少しの揺れで飛ばしすぎないよう 3ms の余裕）
       if (this.minInterval && now - this.lastDraw < this.minInterval - 3) return;
       this.lastDraw = now;
       this.frame();
     };
-    requestAnimationFrame(loop);
+    this.raf = requestAnimationFrame(loop);
   }
 
   private frame() {

@@ -1,3 +1,4 @@
+import type { AimFeedback, AimSensitivity } from './aimFine';
 import { notifyStored } from '../platform/storageHook';
 
 export interface Settings {
@@ -17,7 +18,12 @@ export interface Settings {
   powerSave?: boolean;
   /** 省電力「強」（DECISIONS 445）：戦闘もずっと 30コマ・敵や味方オートの考える計算を軽く・演出を控えめ。自分で選んだときだけ */
   powerSaveMax?: boolean;
-  /** 精密狙い（発射ボタンを押したまま指を止める。DECISIONS 502）で、指を離したら撃つ（既定 ON）。OFF なら離しても撃たない（今まで通り）（DECISIONS 507） */
+  /** 未設定ならどちらも標準、目盛りは1°ごと（DECISIONS 522） */
+  aimSensitivity?: AimSensitivity;
+  fineSensitivity?: AimSensitivity;
+  fineVibration?: AimFeedback;
+  fineSound?: AimFeedback;
+  /** 精密狙い（左のボタンで切り替える。DECISIONS 511）で、指を離したら撃つ（既定 ON）。OFF なら離しても撃たない（今まで通り）（DECISIONS 507） */
   fineReleaseFire?: boolean;
 }
 

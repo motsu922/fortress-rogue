@@ -31,8 +31,7 @@ export class DailyScene extends Phaser.Scene {
 
   create() {
     fadeIn(this);
-    services.bg?.setTheme('twilightHighland');
-    menuBg(this, 'guild');
+    if (!menuBg(this, 'guild')) services.bg?.setTheme('twilightHighland');
     this.add.graphics().fillStyle(0x140a1c, 0.45).fillRect(-640, -360, 2560, 1440);
     headerBar(this, 'ミッション', '毎日0時に新しくなる');
     menuDock(this);

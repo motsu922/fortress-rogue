@@ -10,6 +10,8 @@ export function loadImage(url: string): Promise<HTMLImageElement | null> {
       img.onerror = () => resolve(null);
       img.src = url;
     });
+    // 遠景・中景・地面を3組まで。背景キャンバスに転写した元画像を全テーマ分保持しない。
+    if (images.size >= 9) images.delete(images.keys().next().value!);
     images.set(url, p);
   }
   return p;

@@ -1,8 +1,12 @@
 import Phaser from 'phaser';
+import { requestSheets, releaseSheets } from '../rendering/sheetLoader';
 import { audio } from '../audio/audio';
 import { persist, save } from '../meta/store';
 import { orbIcon } from './materialIcon';
-import { menuBg } from './menuBg';
+import { menuBg, menuBgKey } from './menuBg';
+import { arenaKey } from './arenaLook';
+import { menuHero } from '../rendering/sprites';
+import { powerSaveMaxOn } from './settings';
 import { services } from './services';
 import { COLORS, NeonButton, openModal, textJP, fadeIn } from './widgets';
 import { walletBar } from './currency';
@@ -13,7 +17,8 @@ import { eventLeft, eventOf } from '../meta/events';
 import { codexReadyCount } from '../meta/codex';
 import { menuDock, menuIconKey, uiIconKey } from './menuDock';
 import { dailyEventLeft } from '../meta/dailyEvents';
-import { eventPoster } from './eventPoster';
+import { eventPoster, posterKey } from './eventPoster';
+import { SHARD_KEY } from './storyArt';
 import { todayDailyPoster } from './EventHubScene';
 import { isNativeApp } from '../platform/native';
 
@@ -32,18 +37,50 @@ const MENU_X = 940;
 const MENU_W = 470;
 const MENU_H = 82;
 /** ロゴ（左）：中心と幅 */
-const LOGO = { x: 352, y: 246, w: 640 };
+const LOGO = { x: 352, y: 165, w: 600 };
 
 export class TitleScene extends Phaser.Scene {
   constructor() {
     super('Title');
   }
 
+  preload() {
+    const party = new Set<string>(save.team.map(s => s.tank));
+    releaseSheets(this.textures, party);
+    for (const key of ['astral_176', 'astral_96', 'banner_clash', 'banner_victory']) {
+      if (this.textures.exists(key)) this.textures.remove(key);
+    }
+    // 前の画面を閉じた時点で、後から読み直せる大きな絵だけを登録の古い順に整理する。
+    const keys = this.textures.getTextureKeys();
+    const today = posterKey(todayDailyPoster().poster);
+    const trim = (prefix: string, keep: number) => {
+      const loaded = keys.filter(k => k.startsWith(prefix) && k !== SHARD_KEY && k !== today);
+      for (const key of loaded.slice(0, -keep)) this.textures.remove(key);
+    };
+    trim('portrait_', 6);
+    trim('story_', 2);
+    trim('poster_', 2);
+    trim('thumb_', 8);
+    requestSheets(this, party, undefined, true);
+  }
+
   create() {
     fadeIn(this);
-    services.bg?.setTheme('dayMeadow');
-    menuBg(this, 'day');
-    // 下半分に夕暮れの影（メニューを読みやすく）
+    if (!menuBg(this, 'day')) services.bg?.setTheme('dayMeadow');
+    this.homeParty();
+    if (!powerSaveMaxOn()) {
+      // 薄い雲が城の上空を通る。草原には風に流れる小さな葉。
+      for (let i = 0; i < 3; i++) {
+        const cloud = this.add.graphics().setDepth(-8).setPosition(i * 261 - 90, 46 + (i % 2) * 114);
+        for (let j = 0; j < 6; j++) cloud.fillStyle(0xfff9ec, 0.065).fillEllipse(j * 26, 0, 126, 16 + (j % 3) * 10);
+        this.tweens.add({ targets: cloud, x: cloud.x + 146, duration: 19000 + 3200 * i, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      }
+      for (let i = 0; i < 7; i++) {
+        const leaf = this.add.ellipse(-42, 430 + i * 40, 9, 4, 0xcde96b).setDepth(-1);
+        this.tweens.add({ targets: leaf, x: 720, angle: 410, y: leaf.y + 76, duration: 6700 + i * 460, delay: 1200 * i, repeat: -1 });
+      }
+    }
+    // 下半分に薄い影（メニューを読みやすく）
     const veil = this.add.graphics();
     veil.fillGradientStyle(0x10204a, 0x10204a, 0x10204a, 0x10204a, 0.0, 0.0, 0.45, 0.45);
     veil.fillRect(-640, 420, 2560, 660);
@@ -92,18 +129,16 @@ export class TitleScene extends Phaser.Scene {
       ['図鑑', '集めた英雄・装備・倒した魔物', () => this.scene.start('Collection'), menuIconKey('story')],
       ['編成', '英雄の強化・装備・3人の並び', () => this.scene.start('Select', { mode: 'vsAi', edit: true }), menuIconKey('party')],
     ];
-    const accents = [COLORS.yellow, 0xd060ff, COLORS.cyan, 0xff7a5a, 0x9ae07a, 0x7ab8ff];
+    const art = [menuBgKey('day'), menuBgKey('camp'), arenaKey('arena_bg'), menuBgKey('dusk'), menuBgKey('guild')];
     // いちばん押してほしいストーリーを大きく目立たせ、ほかは少し小さく（位置はそのまま。DECISIONS 477）
     const glowG = this.add.graphics().setDepth(19).setBlendMode(Phaser.BlendModes.ADD);
-    const glow = { k: 0 };
-    this.tweens.add({ targets: glow, k: 1, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.inOut', onUpdate: () => {
-      glowG.clear();
-      glowG.lineStyle(10, COLORS.yellow, 0.12 + glow.k * 0.22);
-      glowG.strokeRoundedRect(MENU_X - (MENU_W + 34) / 2 - 4, MENU_Y - (MENU_H + 16) / 2 - 4, MENU_W + 42, MENU_H + 24, 14);
-    } });
+    glowG.lineStyle(7, COLORS.yellow, 1);
+    glowG.strokeRoundedRect(MENU_X - (MENU_W + 34) / 2 - 3, MENU_Y - (MENU_H + 16) / 2 - 3, MENU_W + 40, MENU_H + 22, 14);
+    glowG.setAlpha(0.12);
+    if (!powerSaveMaxOn()) this.tweens.add({ targets: glowG, alpha: 0.3, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     items.forEach(([label, sub, fn, icon], i) => {
       const main = i === 0;
-      new NeonButton(this, MENU_X, MENU_Y + i * MENU_STEP, {
+      const button = new NeonButton(this, MENU_X, MENU_Y + i * MENU_STEP, {
         w: main ? MENU_W + 34 : MENU_W,
         h: main ? MENU_H + 16 : MENU_H - 10,
         label,
@@ -111,7 +146,8 @@ export class TitleScene extends Phaser.Scene {
         icon,
         size: main ? 40 : 30,
         subSize: main ? 18 : 15,
-        accent: accents[i],
+        primary: main,
+        accent: 0xeab968,
         onPress: () => {
           audio.resume();
           audio.select();
@@ -120,10 +156,16 @@ export class TitleScene extends Phaser.Scene {
       })
         .setName(`menu-${i}`)
         .setDepth(20);
+      if (i < art.length) this.destination(button, art[i], main);
+      else {
+        button.label.setOrigin(0, 0.5).setX(-MENU_W / 2 + 86);
+        button.sub?.setOrigin(0, 0.5).setX(-MENU_W / 2 + 86);
+        save.team.slice(0, 3).forEach((s, j) => button.add(menuHero(this, 108 + j * 43, 26, s.tank, 1.95)));
+      }
     });
     // はじめての人への道しるべ・受け取れる物の札（ボタンの右上に貼る）
     const badge = (i: number, text: string) => {
-      const y = MENU_Y + i * MENU_STEP - MENU_H / 2;
+      const y = MENU_Y + i * MENU_STEP - MENU_H / 2 - (i === 0 ? 15 : 0);
       const t = textJP(this, 0, 0, text, 18, 0x2a1606).setOrigin(0.5);
       const x = MENU_X + MENU_W / 2 - t.width / 2 - 24;
       const b = this.add.container(x, y).setDepth(21);
@@ -141,7 +183,7 @@ export class TitleScene extends Phaser.Scene {
     // 今日の収集イベントのポスター（ロゴの下）。タップで入場（DECISIONS 470）
     const today = todayDailyPoster();
     const dleft = dailyEventLeft(save);
-    eventPoster(this, LOGO.x, 568, 500, 180, {
+    eventPoster(this, LOGO.x, 586, 504, 162, {
       poster: today.poster,
       title: today.title,
       tag: '今日の収集イベント',
@@ -153,10 +195,8 @@ export class TitleScene extends Phaser.Scene {
       .setName('title-daily-poster');
     if (codexReadyCount(save) > 0) badge(4, `報酬 ×${codexReadyCount(save)}`);
     menuDock(this, { backing: true });
-    textJP(this, 1270, 712, 'Phase 1 試作版 v0.3', 13, COLORS.text).setOrigin(1, 1).setStroke('#10204a', 4);
     walletBar(this, 1262, 8, { size: 18, stroke: '#10204a' });
     textJP(this, 1262, 38, 'ダイヤ：召喚　金貨：強化', 13, 0xffffff).setOrigin(1, 0).setStroke('#10204a', 4);
-    textJP(this, 10, 712, '戦場のどこでも引っぱって離すと放つ・2本指で視点 ／ PC: ←→歩く ↑↓角度 Q/E強さ 1-3わざ Space放つ', 15, COLORS.text).setOrigin(0, 1).setStroke('#10204a', 4);
 
     // iPhone アプリはタップを待たずに音を始められる（Capacitor が WebView の自動再生を許している）ので、
     // タイトルが出たらすぐ BGM を鳴らす。断られたら下のタップで鳴る（DECISIONS 504）。ブラウザはタップを待つ
@@ -174,6 +214,70 @@ export class TitleScene extends Phaser.Scene {
     });
     this.input.keyboard?.on('keydown-ENTER', () => this.scene.start('Select', { mode: 'vsAi' }));
     this.orbNotice();
+  }
+
+  /** 既存の背景画の中央を行き先の小窓に。ボタンの中に置くので押し込みも一緒に動く。 */
+  private destination(btn: NeonButton, key: string, main: boolean) {
+    if (!this.textures.exists(key)) return;
+    const w = main ? 204 : 166;
+    const h = main ? MENU_H : MENU_H - 26;
+    const texture = 'destination-' + key;
+    if (!this.textures.exists(texture)) {
+      const tile = this.textures.createCanvas(texture, w, h);
+      if (!tile) return;
+      const ctx = tile.context;
+      const img = this.textures.get(key).getSourceImage() as HTMLImageElement;
+      const scale = Math.max(w / img.width, h / img.height);
+      ctx.drawImage(img, (w - img.width * scale) / 2, (h - img.height * scale) * 0.45, img.width * scale, img.height * scale);
+      const fade = ctx.createLinearGradient(0, 0, w, 0);
+      fade.addColorStop(0, 'transparent');
+      fade.addColorStop(0.68, 'white');
+      fade.addColorStop(1, 'white');
+      ctx.globalCompositeOperation = 'destination-in';
+      ctx.fillStyle = fade;
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalCompositeOperation = 'source-over';
+      tile.refresh();
+    }
+    const right = (main ? MENU_W + 34 : MENU_W) / 2;
+    const art = this.add.image(right - 9, 0, texture).setOrigin(1, 0.5).setAlpha(0.9);
+    btn.addAt(art, 1);
+    const tx = -right + (main ? 108 : 86);
+    btn.label.setOrigin(0, 0.5).setX(tx).setColor(main ? '#fff2bf' : '#fff7e5');
+    if (btn.sub) {
+      btn.sub.setOrigin(0, 0.5).setX(tx).setColor(main ? '#ffdfbd' : '#dddaf1').setStroke('#17142e', 3);
+      btn.sub.setScale(Math.min(1, (right - tx - w * 0.54) / btn.sub.width));
+    }
+  }
+
+  /** 編成の3人を実際の待機モーションで並べる。中央がリーダー。 */
+  private homeParty() {
+    const cx = LOGO.x;
+    const floor = this.add.graphics();
+    floor.fillStyle(0x0a1029, 0.44).fillEllipse(cx, 451, 476, 57);
+    floor.fillStyle(0x19132d, 0.98).fillEllipse(cx, 442, 458, 64);
+    floor.lineStyle(3, 0xbf8744, 1).strokeEllipse(cx, 442, 458, 64);
+    floor.fillStyle(0x263055, 0.98).fillEllipse(cx, 433, 458, 64);
+    floor.lineStyle(3, 0xffdfa0, 1).strokeEllipse(cx, 433, 458, 64);
+    floor.lineStyle(1.5, 0xc2b2ff, 0.72).strokeEllipse(cx, 433, 420, 54);
+    for (let i = 0; i < 36; i++) {
+      const a = i * Math.PI / 18;
+      floor.fillStyle(0xffeab8, 0.85).fillCircle(cx + Math.cos(a) * 218, 433 + Math.sin(a) * 29, i % 3 ? 1 : 2.4);
+    }
+    for (const i of [1, 2, 0]) {
+      const slot = save.team[i];
+      if (!slot) continue;
+      const x = cx + [0, -134, 134][i], y = i ? 428 : 448;
+      floor.fillStyle(0x080a1c, 0.82).fillEllipse(x, y, 98, 15);
+      floor.lineStyle(1.5, i ? 0x93eaff : 0xffda78, 0.8).strokeEllipse(x, y, 104, 17);
+      menuHero(this, x, y - 2, slot.tank, i ? 5.2 : 6.2).setFlipX(i === 2).setName('home-unit-' + i);
+    }
+    if (powerSaveMaxOn()) return;
+    for (let i = 0; i < 20; i++) {
+      const mote = this.add.star(86 + i * 28, 432 - (i * 47) % 120, 4, 1, i % 3 ? 3 : 6, 0xffdf79).setAlpha(0);
+      this.tweens.add({ targets: mote, alpha: 0.95, y: mote.y - 45, x: mote.x + 13, duration: 1400 + (i % 5) * 300,
+        delay: (i * 97) % 1400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    }
   }
 
   /** 前からいた溢れたキャラを欠片に変えたお知らせ（一度だけ。DECISIONS 419） */
@@ -202,7 +306,4 @@ export class TitleScene extends Phaser.Scene {
     );
   }
 
-  update(time: number) {
-    services.bg?.setView(0.5 + Math.sin(time / 6000) * 0.35, 0.45, 1.5);
-  }
 }

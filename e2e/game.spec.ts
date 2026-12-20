@@ -37,7 +37,7 @@ async function toSelect(page: Page, mode: 'vsAi' | 'practice' = 'vsAi') {
   await tapLogical(page, 940, 360); // 対戦（メニュー3段目）
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Arena'));
   await page.waitForTimeout(200);
-  await tapLogical(page, mode === 'vsAi' ? 790 : 1080, 676);
+  await tapNamedIn(page, 'Arena', mode === 'vsAi' ? 'arena-free' : 'arena-practice');
 }
 
 async function startBattle(page: Page, mode: 'vsAi' | 'practice', query = '') {
@@ -185,20 +185,27 @@ test('ガチャ：英雄召喚の10連で仲間が増え、ダイヤが減り、
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 716, 25); // 召喚（上の帯のアイコン）
+  await tapNamedIn(page, 'Title', 'dock-summon'); // 召喚（上の帯のアイコン）
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Gacha'));
   await page.screenshot({ path: 'e2e/screenshots/gacha.png' });
-  await tapLogical(page, 810, 652); // 10連
-  // 専用の戦場での召喚演出 → スキップで一覧へ
+  await tapNamedIn(page, 'Gacha', 'pull-10');
+  // 抽選済みの10枚を、動画をスキップした後の一覧と照合する
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Summon'));
-  await page.waitForTimeout(800);
-  await page.screenshot({ path: 'e2e/screenshots/summon-stage.png' });
-  await tapLogical(page, 1186, 40);
+  await page.waitForFunction(() => !!document.querySelector('#summon-movie'));
+  const ids = await page.evaluate(() => (window as unknown as { __summon: { results: { id: string }[] } }).__summon.results.map(r => r.id));
+  expect(ids).toHaveLength(10);
+  await tapNamedIn(page, 'Summon', 'summon-skip');
   await page.waitForFunction(() => (window as unknown as { __gacha?: any }).__gacha?.overlay?.getByName('gacha-ok'), null, { timeout: 120_000 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'e2e/screenshots/gacha-result.png' });
   const s = await saveData(page);
-  expect(s.gems).toBe(GACHA.freePulls ? 1500 : 600); // テスト用の無料召喚ならダイヤは減らない（DECISIONS 304）
+  expect(await page.locator('#summon-movie').count()).toBe(0);
+  const shown = await page.evaluate(() => {
+    const overlay = (window as unknown as { __gacha: { overlay: import('phaser').GameObjects.Container } }).__gacha.overlay;
+    return overlay.list.filter(o => o.name.startsWith('summary-')).map(o => o.getData('resultId'));
+  });
+  expect(shown).toEqual(ids);
+  expect(s.gems).toBe(GACHA.startGems - (GACHA.freePulls ? 0 : GACHA.costTen)); // テスト用の無料召喚ならダイヤは減らない（DECISIONS 304）
   expect(s.totalPulls).toBe(10);
   // はじめの手持ち（全キャラ解放なら召喚に出る全員、DECISIONS 406。そうでなければ3人）+ 10連（召喚は英雄だけ。装備は敵のドロップ）
   expect(s.units).toHaveLength((GACHA.unlockAllHeroes ? HERO_LIST.length : 3) + 10);
@@ -583,7 +590,65 @@ test('画像素材：manifest にスプライトシートを書くと、その�
   await expect.poll(async () => (await view()).anim, { timeout: 5_000 }).toBe('attack');
 });
 
-test('セミリアルタイム：ゲージが満ちたキャラから動き、動いている間はゲージが止まる。戦場をなぞって角度、右下の発射ボタンをなぞって角度、押すとパワーが動き出し、もう一度押して止めると放つ', async ({ page }) => {
+test.describe('タッチでの射撃', () => {
+  test.use({ hasTouch: true });
+  test('精密狙い：2本指で切り替え・取り消し・離して発射（DECISIONS 518）', async ({ page, context }) => {
+    await startBattle(page, 'practice');
+    await page.waitForFunction(() => {
+      const s = (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene;
+      return s.aimable && s.battle.active?.grounded && s.scene.isActive('Hud');
+    });
+    const hud = () => page.evaluate(() => {
+      const h = (window as unknown as { __game: import('phaser').Game }).__game.scene.getScene('Hud');
+      const label = h.children.getByName('aim-readout') as import('phaser').GameObjects.Text;
+      const zone = h.children.getByName('aim-fine');
+      const b = (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene;
+      const arrows = b.children.list.filter(o => o.name === 'aim-arrow' && (o as Phaser.GameObjects.Graphics).visible);
+      const arrow = arrows[0] as Phaser.GameObjects.Graphics | undefined;
+      return { arrows: arrows.length, direction: arrow ? -arrow.angle * Math.sign(arrow.scaleX) : null,
+        visible: label.visible, text: label.text, ready: zone?.input?.enabled, zoom: b.zoomLevel,
+        fine: b.aimFine !== null, angle: b.battle.active?.angle, shots: b.lastAim.size };
+    });
+    const airAlpha = () => page.evaluate(() => {
+      const b = (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene;
+      return (b.children.getByName('stage-air') as import('phaser').GameObjects.Graphics).alpha;
+    });
+    expect(await airAlpha()).toBe(1);
+    const cdp = await context.newCDPSession(page);
+    const fire = { x: 1192, y: 630, id: 1 };
+    const aim = { x: 1252, y: 570, id: 1 };
+    const fine = { x: 290, y: 266, id: 2 };
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...touchPoints: typeof aim[]) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    for (const cancel of [true, false]) {
+      await touch('touchStart', fire);
+      await page.waitForFunction(() => {
+        const h = (window as unknown as { __game: import('phaser').Game }).__game.scene.getScene('Hud');
+        return h.children.getByName('aim-fine')?.input?.enabled;
+      }, null, { timeout: 5000 });
+      await touch('touchMove', aim);
+      await expect.poll(hud).toMatchObject({ ready: true, angle: 45, visible: true, arrows: 1, direction: expect.closeTo(45) });
+      await expect.poll(airAlpha).toBeCloseTo(0.28);
+      const { zoom } = await hud();
+      await touch('touchStart', aim, fine);
+      await expect.poll(hud).toMatchObject({ fine: true });
+      await touch('touchMove', { ...aim, y: 550 }, fine);
+      await expect.poll(hud).toMatchObject({ fine: true, angle: 46.4, zoom, arrows: 1, direction: expect.closeTo(46.4), text: expect.stringContaining('46.4°') });
+      if (cancel) {
+        await page.screenshot({ path: 'e2e/screenshots/arch528-precision.png' });
+        await touch('touchMove', { ...aim, x: 300, y: 272 }, fine);
+      }
+      await touch('touchEnd');
+      await expect.poll(hud).toMatchObject({ fine: false, visible: false, shots: cancel ? 0 : 1 });
+      if (cancel) {
+        expect((await hud()).angle).toBe(45);
+        await expect.poll(async () => (await hud()).ready).toBe(false);
+      }
+    }
+  });
+});
+
+test('セミリアルタイム：ゲージが満ちたキャラから動き、動いている間はゲージが止まる。戦場をなぞって視点移動、右下の発射ボタンをなぞって角度、押すとパワーが動き出し、もう一度押して止めると放つ', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false })));
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -874,7 +939,31 @@ test('一枚絵：騎士の詳細に一枚絵が出て、押すと全画面で�
   await expect.poll(() => page.evaluate(() => !!(window as unknown as { __game: any }).__game.scene.getScene('Select').children.getByName('portrait-full'))).toBe(false);
 });
 
-test('召喚の演出：宝箱へ投げる→揺れの途中で昇格→光の柱→札をまとめてめくる（SSR は大きなカード）→一覧', async ({ page }) => {
+for (const fail of [false, true]) {
+  test('召喚の演出：単発の' + (fail ? '読込失敗でも当選者を表示' : 'タップ早送りで当選者を表示'), async ({ page }) => {
+    await lowQuality(page);
+    if (fail) await page.route('**/astral_sr.mp4', r => r.abort());
+    await page.goto('/');
+    await page.waitForFunction(() => (window as unknown as { __game?: import('phaser').Game }).__game?.scene.isActive('Title'));
+    await page.evaluate(() => {
+      const game = (window as unknown as { __game: import('phaser').Game }).__game;
+      game.scene.getScene('Title').scene.start('Summon', { results: [
+        { banner: 'tank', id: 'frost_witch', rarity: 'SR', isNew: false, limitBreak: null, refund: 0, pity: false, owned: 2 },
+      ] });
+    });
+    if (!fail) {
+      await page.waitForFunction(() => (document.querySelector<HTMLVideoElement>('#summon-movie')?.currentTime ?? 0) > 0.1, null, { timeout: 12_000 });
+      await tapLogical(page, 640, 410);
+    }
+    await expect.poll(() => page.evaluate(() => {
+      const sc = (window as unknown as { __game: import('phaser').Game }).__game.scene.getScene('Summon');
+      return sc.children.list.filter(o => o.name === 'summon-card').map(o => o.getData('resultId'));
+    })).toEqual(['frost_witch']);
+    await expect(page.locator('#summon-movie')).toHaveCount(0);
+  });
+}
+
+test('召喚の演出：最高レア度の動画→順に札をめくる→SSRの詳細→一覧', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -887,18 +976,24 @@ test('召喚の演出：宝箱へ投げる→揺れの途中で昇格→光の�
     ];
     g.scene.getScenes(true)[0].scene.start('Summon', { results, back: { scene: 'Gacha' } });
   });
-  const s = () => (window as unknown as { __summon: any }).__summon;
-  await page.waitForFunction(() => (window as unknown as { __summon?: any }).__summon?.phase === 'ready', null, { timeout: 30_000 });
-  await page.screenshot({ path: 'e2e/screenshots/summon-pillars.png' });
-  // 複数：札がまとめて並び、順にめくれる（DECISIONS 423）
-  await tapLogical(page, 640, 660);
+  await page.waitForFunction(() => {
+    const v = document.querySelector<HTMLVideoElement>('#summon-movie');
+    return v && v.currentSrc.endsWith('/astral_ssr.mp4') && v.currentTime > 0.5 && v.playsInline && v.muted;
+  }, null, { timeout: 15_000 });
+  expect(await page.evaluate(() => (window as unknown as { __game: import('phaser').Game }).__game.textures.exists('sheet_star_princess'))).toBe(true);
+  await page.screenshot({ path: 'e2e/screenshots/summon-stage.png' });
+  // 動画の終了から自動で札に移る
   await page.waitForFunction(() => !!(window as unknown as { __summon: any }).__summon.children.getByName('summon-grid'));
   await page.waitForFunction(() => (window as unknown as { __game: any }).__game.textures.exists('portrait_guardian'));
   // SSR は札がためてからめくれ、大きなカードで見せる
   await page.waitForFunction(() => !!(window as unknown as { __summon: any }).__summon.children.getByName('summon-card'), null, { timeout: 20_000 });
   await page.waitForTimeout(1200);
   await page.screenshot({ path: 'e2e/screenshots/summon-ssr.png' });
-  void s;
+  expect(await page.locator('#summon-movie').count()).toBe(0);
+  expect(await page.evaluate(() => {
+    const sc = (window as unknown as { __game: import('phaser').Game }).__game.scene.getScene('Summon');
+    return sc.children.getByName('summon-card')?.getData('resultId');
+  })).toBe('star_princess');
   // 戻って残りをめくり、札の外をタップで一覧へ
   await expect
     .poll(async () => {
@@ -1018,11 +1113,11 @@ test('ストーリー：会話→編成→戦闘→★とダイヤ→戦闘の�
   await tapLogical(page, 245, 260); // 1-1
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'e2e/screenshots/story-stage.png' });
-  await tapLogical(page, 820, 610); // 出陣（ステージの詳細）
+  await tapNamedIn(page, 'Story', 'story-go'); // 出陣（ステージの詳細）
   await page.waitForTimeout(300);
   await tapLogical(page, 640, 300); // 会話を1つ進める
   await page.screenshot({ path: 'e2e/screenshots/story-dialogue.png' });
-  await tapLogical(page, 1170, 40); // スキップ
+  await tapNamedIn(page, 'Story', 'dialogue-skip'); // スキップ
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   await tapLogical(page, 1130, 676);
   await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
@@ -1054,7 +1149,7 @@ test('ストーリー：会話→編成→戦闘→★とダイヤ→戦闘の�
   await tapLogical(page, 640, 570); // 物語の続きへ
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Story'));
   await page.waitForTimeout(300);
-  await tapLogical(page, 1170, 40); // 戦闘の後の会話をスキップ
+  await tapNamedIn(page, 'Story', 'dialogue-skip'); // 戦闘の後の会話をスキップ
   await page.waitForTimeout(500);
   const s = await saveData(page);
   expect(s.story.stars['1-1']).toBeGreaterThanOrEqual(1);
@@ -1399,7 +1494,7 @@ test('はじめての案内：1-2 の前にキャラ強化（書をもらって�
   await page.waitForTimeout(300);
   await tapNamedIn(page, 'Story', 'stage-1-2');
   await tapNamedIn(page, 'Story', 'story-go');
-  await tapLogical(page, 1170, 40); // 会話をスキップ
+  await tapNamedIn(page, 'Story', 'dialogue-skip'); // 会話をスキップ
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'e2e/screenshots/tutorial-levelup-card.png' });
@@ -1454,7 +1549,7 @@ test('はじめての案内：1-1 の戦闘（セミリアルタイム）で操�
   await page.waitForTimeout(300);
   await tapNamedIn(page, 'Story', 'stage-1-1');
   await tapNamedIn(page, 'Story', 'story-go');
-  await tapLogical(page, 1170, 40);
+  await tapNamedIn(page, 'Story', 'dialogue-skip');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   await tapLogical(page, 1130, 676);
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.getScene('Hud')?.coachStep >= 0, null, { timeout: 30_000 });
@@ -1479,7 +1574,7 @@ async function storyToSelect(page: Page, sv: object, stageId: string) {
   await page.waitForTimeout(300);
   await tapNamedIn(page, 'Story', `stage-${stageId}`);
   await tapNamedIn(page, 'Story', 'story-go');
-  await tapLogical(page, 1170, 40);
+  await tapNamedIn(page, 'Story', 'dialogue-skip');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   await page.waitForTimeout(500);
   await tapNamedIn(page, 'Select', 'guide-ok');
@@ -1572,11 +1667,60 @@ test('メニューのアイコン：どの画面でも上の帯から開ける�
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Collection'));
 });
 
+test('狙いの調整：感度・目盛り音と振動を個別に保存し、狙いだけ標準に戻せる', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: import('phaser').Game }).__game?.scene.isActive('Title'));
+  await tapNamedIn(page, 'Title', 'dock-settings');
+  const tap = (id: string) => tapNamedIn(page, 'Settings', id);
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('fortress-rogue.settings.v1')!));
+  await tap('settings-aim');
+  await tap('aim-normal-fast');
+  await tap('aim-fine-slow');
+  await tap('aim-sound-off');
+  await tap('aim-vibration-major');
+  await tap('modal-close');
+  expect(await saved()).toMatchObject({ aimSensitivity: 'fast', fineSensitivity: 'slow', fineSound: 'off', fineVibration: 'major' });
+  await tap('settings-aim');
+  const previewAngle = () => page.evaluate(() => {
+    const s = (window as unknown as { __game: import('phaser').Game }).__game.scene.getScene('Settings');
+    const pending = [...s.children.list];
+    while (pending.length) {
+      const o = pending.pop()!;
+      if (o.name === 'aim-preview-angle') return (o as import('phaser').GameObjects.Text).text;
+      if ('list' in o && Array.isArray(o.list)) pending.push(...o.list);
+    }
+    return null;
+  });
+  await page.mouse.move(380, 535);
+  await page.mouse.down();
+  await page.mouse.move(380, 435, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(previewAngle).toBe('6.0°');
+  await page.screenshot({ path: 'e2e/screenshots/arch522-aim.png' });
+  await tap('aim-default');
+  expect(await previewAngle()).toBe('0.0°');
+  expect(await saved()).toMatchObject({ aimSensitivity: 'normal', fineSensitivity: 'normal', fineSound: 'all', fineVibration: 'all', quality: 'low', bgm: false });
+});
+
 test('メインメニューの「編成」：戦わずに編成だけでき、決定でメインメニューへ戻る', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await page.waitForTimeout(400);
+  const homeUnits = () => page.evaluate(() => {
+    const title = (window as unknown as { __game: import('phaser').Game }).__game.scene.getScene('Title');
+    return title.children.list.filter((o) => o.name.startsWith('home-unit-')).length;
+  });
+  const sheetKeys = () => page.evaluate(() => {
+    const game = (window as unknown as { __game: import('phaser').Game }).__game;
+    return game.textures.getTextureKeys().filter(k => k.startsWith('sheet_')).sort();
+  });
+  expect(await homeUnits()).toBe(3);
+  const initial = await sheetKeys();
+  expect(initial.length).toBeGreaterThanOrEqual(3);
+  expect(initial).not.toContain('sheet_star_princess');
+  await page.screenshot({ path: 'e2e/screenshots/arch519-title.png' });
   await tapNamedIn(page, 'Title', 'menu-5');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   await page.waitForTimeout(500);
@@ -1585,9 +1729,45 @@ test('メインメニューの「編成」：戦わずに編成だけでき、�
     return ['edit-done', 'sortie', 'battle-settings'].map((n) => !!s.children.getByName(n));
   });
   expect(names).toEqual([true, false, false]);
+  await expect.poll(async () => (await sheetKeys()).length).toBeGreaterThan(initial.length);
   await page.screenshot({ path: 'e2e/screenshots/team-edit.png' });
+  // 初期セーブで見られる英雄を全ページ確認。編成中の3体と直近の2ページ（1ページ10体）まで。
+  const pages = await page.evaluate(() => {
+    const scene = (window as unknown as { __game: import('phaser').Game }).__game.scene.getScene('Select');
+    return (scene as unknown as { pages: unknown[] }).pages.length;
+  });
+  for (let i = 0; i < pages; i++) {
+    await tapNamedIn(page, 'Select', 'page-next');
+    await page.waitForFunction(() => !(window as unknown as { __game: import('phaser').Game }).__game.scene.getScene('Select').load.isLoading());
+    const keys = await sheetKeys();
+    expect(keys.length).toBeLessThanOrEqual(initial.length + 20);
+    expect(keys).toEqual(expect.arrayContaining(initial));
+  }
   await tapNamedIn(page, 'Select', 'edit-done');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await expect.poll(homeUnits).toBe(3);
+  await expect.poll(sheetKeys).toEqual(initial);
+});
+
+test('ホームの読み込み：地図を初めて開く時に章の枠と地図を読み、再訪でも表示できる', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/');
+  const scene = (name: string) => page.waitForFunction(n =>
+    (window as unknown as { __game?: import('phaser').Game }).__game?.scene.isActive(n), name, { timeout: 30_000 });
+  const art = () => page.evaluate(() => {
+    const tex = (window as unknown as { __game: import('phaser').Game }).__game.textures;
+    return ['story_shard', 'ui_parchment_map', 'ui_stage_frame', 'ui_chapter_tab'].map(k => tex.exists(k));
+  });
+  await scene('Title');
+  expect(await art()).toEqual([true, false, false, false]);
+  for (let visit = 0; visit < 2; visit++) {
+    await tapNamedIn(page, 'Title', 'menu-0');
+    await scene('Story');
+    await expect.poll(art).toEqual([true, true, true, true]);
+    await page.waitForTimeout(350);
+    await tapLogical(page, 110, 676);
+    await scene('Title');
+  }
 });
 
 test('装備の3部位：編成の枠の「武器」から武器のタブが開き、装備すると武器の欄に入る（DECISIONS 306）', async ({ page }) => {
@@ -1664,7 +1844,7 @@ test('対戦（プレイヤーどうし）：守りを置き、他の人の守�
 });
 
 test('混戦：対戦の画面から入り、4組で戦って順位でポイントが付く（?pvp=memory）', async ({ page }) => {
-  await lowQuality(page);
+  await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, sfx: false })));
   await page.goto('/?pvp=memory');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await tapLogical(page, 940, 360); // 対戦
@@ -1680,7 +1860,13 @@ test('混戦：対戦の画面から入り、4組で戦って順位でポイン�
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   await tapLogical(page, 1130, 676);
   await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
-  await page.waitForTimeout(800);
+  const hud = (key: string) => (window as unknown as { __game: Phaser.Game }).__game.scene.getScene('Hud').children.getByName(key) != null;
+  await page.waitForFunction(hud, 'battle-opening', { timeout: 6000 });
+  await page.waitForTimeout(640);
+  await page.screenshot({ path: 'e2e/screenshots/arch526-opening.png' });
+  await page.waitForFunction(() => !(window as unknown as { __game: Phaser.Game }).__game.scene.getScene('Hud').children.getByName('battle-opening'));
+  for (let i = 0; i < 4; i++) expect(await page.evaluate(hud, 'conquest-score-' + i)).toBe(true);
+  await page.waitForTimeout(390);
   const info = await page.evaluate(() => {
     const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
     return { ffa: b.setup.ffa, teams: [...new Set(b.tanks.filter((t: any) => !t.mob).map((t: any) => t.team))].sort(), n: b.tanks.filter((t: any) => !t.mob).length };
@@ -1695,6 +1881,14 @@ test('混戦：対戦の画面から入り、4組で戦って順位でポイン�
     for (const tm of [2, 3, 1]) for (let i = 0; i < 5 && b.tanks.some((t: any) => t.team === tm && t.alive); i++) for (const t of b.tanks) if (t.team === tm && t.alive) b.destroy(t, 'hp');
     b.checkEnd();
   });
+  await page.waitForFunction(hud, 'melee-champion', { timeout: 6000 });
+  await page.waitForTimeout(940);
+  expect(await page.evaluate(() => {
+    const h = (window as unknown as { __game: Phaser.Game }).__game.scene.getScene('Hud');
+    const button = h.children.getByName('fire-btn');
+    return button && (button.cameraFilter & h.cameras.main.id) !== 0;
+  })).toBe(true);
+  await page.screenshot({ path: 'e2e/screenshots/arch527-champ.png' });
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Result'), null, { timeout: 20_000 });
   await page.waitForTimeout(400);
   const r = await page.evaluate(() => (window as unknown as { __result: any }).__result.melee);
@@ -1706,7 +1900,7 @@ test('混戦：対戦の画面から入り、4組で戦って順位でポイン�
 });
 
 test('混戦の陣取り：拠点が3つ出て、手番の上限で点の多い順に順位が付く', async ({ page }) => {
-  await lowQuality(page);
+  await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, sfx: false })));
   await page.goto('/?pvp=memory');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await page.evaluate(() => {

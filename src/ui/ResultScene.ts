@@ -1,3 +1,4 @@
+import { TEAM_MARK } from '../rendering/teamMark';
 import { battleXp, giveXp, unitLevel } from '../meta/progression';
 import { unitById } from '../meta/collection';
 import { TANKS } from '../data/tanks';
@@ -10,7 +11,7 @@ import { judgeStars, recordStory } from '../meta/story';
 import { noteDaily } from '../meta/daily';
 import { ARENA, gateReady, rankIndex, rankOf, recordArena, recordGate } from '../meta/arena';
 import { rankEmblem } from './rankEmblem';
-import { recordMelee } from '../meta/melee';
+import { MELEE, recordMelee } from '../meta/melee';
 import { playerName } from '../meta/pvp';
 import { pvpBackend } from '../net/pvpBackend';
 import { rewardText } from './rewardRow';
@@ -62,9 +63,16 @@ export class ResultScene extends Phaser.Scene {
     veil.fillStyle(0x1a0e06, 0.6);
     veil.fillRect(-640, -360, 2560, 1440);
     panel(this, 90, 24, 1100, 676, color, 0.94);
-    const rib = this.add.graphics();
-    drawRibbon(rib, 640, 82, 420, 86, color);
-    const title = textJP(this, 640, 82, place ? `${place}位${place === 1 ? '!' : ''}` : win ? '勝利!' : '敗北…', 58, color).setOrigin(0.5).setStroke('#1a0e06', 10);
+    const rib = this.add.container(640, 82);
+    if (win && this.textures.exists('banner_victory')) {
+      rib.add(this.add.image(0, 0, 'banner_victory').setDisplaySize(place === 1 ? 496 : 450, 106));
+    } else {
+      const plate = this.add.graphics();
+      drawRibbon(plate, 0, 0, 420, 86, color);
+      rib.add(plate);
+    }
+    const title = textJP(this, 640, 82, place === 1 ? '優勝' : place ? `${place}位` : win ? '勝利' : '敗北…', win ? 42 : 58, win ? 0xffef99 : color)
+      .setOrigin(0.5).setStroke('#1a0e06', win ? 6 : 10);
     title.setShadow(0, 4, '#000000', 8, true, true);
     rib.setScale(0.1, 1);
     title.setScale(1.8).setAlpha(0);
@@ -154,8 +162,16 @@ export class ResultScene extends Phaser.Scene {
       subLine.setText(`${place}位　${meleeRec.delta >= 0 ? '+' : ''}${meleeRec.delta}pt　混戦 ${rk.name} ${meleeRec.points}pt${meleeRec.rankUp ? '　ランクアップ！' : ''}`).setColor(meleeRec.rankUp ? '#ffd84d' : '#ffffff').setName('melee-delta');
       if (meleeRec.rankUp) rankEmblem(this, 640 - subLine.width / 2 - 44, 140, rankIndex(meleeRec.points), 64).setName('melee-rankup-emblem');
       // 陣営ごとの順位（右上）
-      const rows = Object.entries(battle.placements).sort((a, b) => a[1] - b[1]).map(([tm, pl]) => `${pl}位 ${Number(tm) === PLAYER_TEAM ? 'あなた' : (config.melee?.names[Number(tm) - 1] ?? `陣営${tm}`)}${battle.setup.conquest ? `　${battle.scores[Number(tm)] ?? 0}点` : ''}`);
-      textJP(this, 1170, 46, rows.join('\n'), 15, COLORS.text).setOrigin(1, 0).setAlign('right').setStroke('#1a0e06', 4).setName('melee-placements');
+      const rows = this.add.container(1170, 42).setName('melee-placements');
+      Object.entries(battle.placements).sort((a, b) => a[1] - b[1]).forEach(([tm, pl], i) => {
+        const id = Number(tm);
+        const name = id === PLAYER_TEAM ? 'あなた' : (config.melee?.names[id - 1] ?? `陣営${tm}`);
+        const points = battle.setup.conquest ? `　${battle.scores[id] ?? 0}点` : '';
+        const row = textJP(this, 0, 20 * i, `${pl}位 ${TEAM_MARK[id]} ${name}${points}`, 16, MELEE.colors[id])
+          .setOrigin(1, 0).setStroke('#1a0e06', 3);
+        if (row.width > 244) row.setScale(244 / row.width, 1);
+        rows.add(row);
+      });
     }
     if (eventRec && config.event) {
       // イベント：その週の初クリアの報酬（3段そろえばボーナスも）

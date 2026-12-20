@@ -1,28 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { SUMMON_DAY_SKIES, summonSky } from '../src/data/summon';
-import { Rng } from '../src/core/rng';
+import { readFileSync } from 'node:fs';
+import { SUMMON_FILMS, summonTier } from '../src/data/summon';
 
-describe('召喚の空', () => {
-  it('星空は SSR 確定のときだけ。夕焼けは SSR が期待できる（SSR がいなくても少しだけ出る）。ふつうは明るい昼で、昼でも SSR の可能性はある', () => {
-    const rng = new Rng(7);
-    const r = () => rng.next();
-    const count = (ssr: boolean) => {
-      const c: Record<string, number> = {};
-      for (let i = 0; i < 4000; i++) {
-        const s = summonSky(ssr, r);
-        c[s] = (c[s] ?? 0) + 1;
-      }
-      return c;
-    };
-    const no = count(false);
-    expect(no.starryNight ?? 0).toBe(0);
-    expect(no.goldenSunset / 4000).toBeGreaterThan(0.08);
-    expect(no.goldenSunset / 4000).toBeLessThan(0.16);
-    for (const d of SUMMON_DAY_SKIES) expect(no[d] / 4000, d).toBeGreaterThan(0.25); // 昼の3種がまんべんなく
-    const yes = count(true);
-    expect(yes.starryNight).toBeGreaterThan(yes.goldenSunset);
-    const day = SUMMON_DAY_SKIES.reduce((n, d) => n + (yes[d] ?? 0), 0) / 4000;
-    expect(day).toBeGreaterThan(0.15); // 昼でも SSR がいることがある
-    expect(day).toBeLessThan(0.25);
+describe('星の召喚動画', () => {
+  it.each(['R', 'SR', 'SSR'] as const)('単発 %s の動画はアプリに同梱できる H.264 MP4', rarity => {
+    const tier = summonTier([{ rarity }]);
+    expect(tier).toBe(rarity);
+    const data = readFileSync('public/' + SUMMON_FILMS[tier].src);
+    expect(data.toString('ascii', 4, 8)).toBe('ftyp');
+    expect(data.includes('avc1')).toBe(true);
+    expect(data.indexOf('moov')).toBeLessThan(data.indexOf('mdat'));
+  });
+
+  it('10連は最高レア度を採用し、順番も重複も変更しない', () => {
+    const results = Array.from({length: 10}, (_, i) => ({ id: i, rarity: i === 5 ? 'SR' as const : 'R' as const }));
+    expect(summonTier(results)).toBe('SR');
+    const ssr = { id: 3, rarity: 'SSR' as const };
+    const mixed = Object.freeze([results[0], ssr, ...results.slice(2, 9), ssr]);
+    expect(summonTier(mixed)).toBe('SSR');
+    expect(mixed[1]).toBe(mixed[9]);
+    expect(new Set(Object.values(SUMMON_FILMS).map(f => f.src)).size).toBe(3);
   });
 });

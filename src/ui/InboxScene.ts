@@ -38,8 +38,7 @@ abstract class InboxBase<T extends { id: string; date: string; title: string; bo
 
   create() {
     fadeIn(this);
-    services.bg?.setTheme('twilightHighland');
-    menuBg(this, 'guild');
+    if (!menuBg(this, 'guild')) services.bg?.setTheme('twilightHighland');
     this.add.graphics().fillStyle(0x140a1c, 0.45).fillRect(-640, -360, 2560, 1440);
     const [t, sub] = this.title();
     headerBar(this, t, sub);

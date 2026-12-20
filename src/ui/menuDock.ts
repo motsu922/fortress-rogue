@@ -151,8 +151,9 @@ export function menuDock(scene: Phaser.Scene, opts: { backing?: boolean; depth?:
   const x0 = DOCK.right - (n - 1) * DOCK.step;
   if (opts.backing) {
     const g = scene.add.graphics();
-    g.fillStyle(0x10204a, 0.55);
-    g.fillRoundedRect(x0 - DOCK.step / 2, 0, n * DOCK.step, 58, 12);
+    const x = x0 - DOCK.step / 2 - 4;
+    g.fillStyle(0x101834, 0.84).fillRoundedRect(x, -12, n * DOCK.step + 8, 75, 14);
+    g.lineStyle(2, GOLD, 0.9).strokeRoundedRect(x, -12, n * DOCK.step + 8, 75, 14);
     c.add(g);
   }
   MENU.forEach((d, i) => {
@@ -161,8 +162,9 @@ export function menuDock(scene: Phaser.Scene, opts: { backing?: boolean; depth?:
     const current = d.scene === here;
     if (current) {
       const glow = scene.add.graphics();
-      glow.fillStyle(0xffe8a8, 0.35);
-      glow.fillCircle(0, 0, DOCK.size / 2 + 7);
+      glow.fillGradientStyle(0xf1ac4a, 0xf1ac4a, 0xf1ac4a, 0xf1ac4a, 0.03, 0.03, 0.35, 0.35);
+      glow.fillRect(-29, -25, 58, 57);
+      glow.fillStyle(0xffeb95).fillRect(-29, 31, 58, 3);
       item.add(glow);
     }
     const key = menuIconKey(d.id);
@@ -173,14 +175,14 @@ export function menuDock(scene: Phaser.Scene, opts: { backing?: boolean; depth?:
     item.add(label);
     const b = badgeOf(d.id);
     if (b !== 0) {
-      const bx = DOCK.size / 2 - 3;
-      const by = -DOCK.size / 2 + 4;
+      const bx = DOCK.size / 2 - 2;
+      const by = -DOCK.size / 2 + 8;
       const bg = scene.add.graphics();
-      bg.fillStyle(0xe8303a, 1);
-      bg.fillCircle(bx, by, 9);
-      bg.lineStyle(2, 0xffffff, 1);
-      bg.strokeCircle(bx, by, 9);
-      item.add([bg, textJP(scene, bx, by, b < 0 ? '!' : String(Math.min(b, 99)), 13, 0xffffff).setOrigin(0.5)]);
+      const width = b > 9 ? 28 : 21;
+      bg.fillStyle(0x4c142a).fillRoundedRect(bx - width / 2 - 1, by - 11, width + 2, 23, 10);
+      bg.fillStyle(0xc42a3e).fillRoundedRect(bx - width / 2, by - 10, width, 20, 10);
+      bg.lineStyle(1.5, 0xffdfa2).strokeRoundedRect(bx - width / 2, by - 10, width, 20, 10);
+      item.add([bg, textJP(scene, bx, by, b < 0 ? '!' : String(Math.min(b, 99)), 14, 0xffffff).setOrigin(0.5)]);
     }
     const hit = scene.add.zone(0, 4, DOCK.step - 4, 58).setInteractive({ useHandCursor: true });
     item.add(hit);

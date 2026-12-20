@@ -3,6 +3,7 @@
  * 絵は public/ui/arena/*.webp（有輝さんの画像生成。原本は arch-chronicle/arena_ui）。読めない時は今までの見た目のまま
  */
 import Phaser from 'phaser';
+import { pauseCoveredBackdrop } from './menuBg';
 import { LOGICAL_H, LOGICAL_W } from './services';
 
 const ART = ['arena_bg', 'arena_card', 'arena_card_gate', 'arena_banner', 'arena_vs', 'arena_plinth'] as const;
@@ -24,6 +25,7 @@ export function arenaBg(scene: Phaser.Scene): Phaser.GameObjects.Image | null {
   const sw = Math.max(scene.scale.width, LOGICAL_W);
   const sh = Math.max(scene.scale.height, LOGICAL_H);
   img.setScale(Math.max(sw / img.width, sh / img.height));
+  pauseCoveredBackdrop(scene);
   return img;
 }
 
