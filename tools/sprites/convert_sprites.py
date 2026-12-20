@@ -1885,18 +1885,19 @@ MONSTER_SHEETS = [
         'rows': [('idle', [4]), ('walk', [4]), ('attack', [6]), ('cast', [6]), ('hit', [3]), ('death', [4])],
     },
     {
-        # 紅月のくノ一 シノ（DECISIONS 550）。有輝さんが送ってくれた4行×4列の原画（透明背景・約2.5頭身）に差し替え。
-        # 1行目＝待機2・まばたき・居合いの構え｜2行目＝走り4｜3行目＝柄に手・抜き・斬り・振り上げ｜4行目＝煙玉を投げる・被弾・ひざをつく・倒れる
-        # 動作が行をまたぐので pick は（行, コマ）の並びで指定する
-        'file': 'shino_v2.png',
+        # 紅月のくノ一 シノ（DECISIONS 595）。元のちびキャラの待機絵（DECISIONS 550 の shino.png の1コマ目）を最初のコマにして、
+        # PixelLab で動きだけ作った5本を 160px の升目に並べたもの（各行の0コマ目＝元の待機絵）。
+        # 1行目＝待機9｜2行目＝走り9（0・1は走り出し）｜3行目＝居合い9（4〜6は刀が後ろへ伸びるので使わない）｜4行目＝煙玉9｜5行目＝被弾から倒れる9
+        'file': 'shino_pl_v2.png',
         'layout': 'indexed',
+        'cell': (160, 40),
         'no_norm': True,
         'units': [{
-            'key': 'shino', 'file': 'shino.png', 'name': '紅月のくノ一 シノ', 'target': {'h': 35}, 'min_fw': 120,  # 走りは髪が後ろへ長くなびくので余白を広く
-            'rows': [4, 4, 4, 4],
-            'pick': {'idle': [(0, 0), (0, 1), (0, 2), (0, 1)], 'walk': (1, [0, 1, 2, 3]), 'aim': [(0, 0), (0, 3), (2, 0)],
-                     'attack': [(2, 0), (2, 1), (2, 2), (2, 2), (2, 3), (0, 0)], 'hit': [(3, 1), (3, 1)],
-                     'death': [(3, 1), (3, 2), (3, 2), (3, 3), (3, 3)], 'cast': [(0, 3), (3, 0), (3, 0), (0, 0)]},
+            'key': 'shino', 'file': 'shino.png', 'name': '紅月のくノ一 シノ', 'target': {'h': 35}, 'min_fw': 120, 'native': True,
+            'rows': [9, 9, 9, 9, 9],
+            'pick': {'idle': (0, [0, 1, 2, 3, 4, 5, 6, 7, 8]), 'walk': (1, [2, 3, 4, 5, 6, 7, 8]), 'aim': [(0, 0), (2, 2), (2, 3)],
+                     'attack': [(2, 2), (2, 3), (2, 7), (2, 7), (2, 8), (0, 0)], 'hit': [(4, 1), (4, 2)],
+                     'death': [(4, 4), (4, 5), (4, 6), (4, 7), (4, 8)], 'cast': [(3, 3), (3, 4), (3, 5), (3, 6), (3, 7), (0, 0)]},
         }],
     },
 ]
@@ -1996,7 +1997,19 @@ def convert_monsters(write: bool, only_unit: str | None = None) -> dict:
             bands = sh.get('bands') or [(a, b + 1) for a, b in runs(op.sum(1) > 0, 6) if b - a >= 20]
             if len(bands) != len(u['rows']):
                 raise SystemExit(f"{sh['file']}: 行が {len(bands)} 本見つかりました（{len(u['rows'])} 本のはず）")
-            rows_frames = [cut(y0, y1, 0, im.shape[1], n) for (y0, y1), n in zip(bands, u['rows'])]
+            if sh.get('cell'):
+                # 決まった升目に1コマずつ並んだシート（PixelLab の書き出しを並べたもの）。離れた部品（投げた煙玉・斬撃）も同じコマに残す
+                cw, gap = sh['cell']
+                rows_frames = []
+                for ri, n in enumerate(u['rows']):
+                    y0 = ri * (cw + gap)
+                    fs = []
+                    for i in range(n):
+                        x0 = i * (cw + gap)
+                        fs.append(im[y0:y0 + cw, x0:x0 + cw].copy())  # 升目ごと切る（位置は原画でそろえてあるので、足元合わせは待機の1コマ目に固定する）
+                    rows_frames.append(fs)
+            else:
+                rows_frames = [cut(y0, y1, 0, im.shape[1], n) for (y0, y1), n in zip(bands, u['rows'])]
             for anim, pk in u['pick'].items():
                 # (行, [コマ…]) か、行をまたぐときは [(行, コマ), …]
                 pairs = [(pk[0], i) for i in pk[1]] if isinstance(pk, tuple) else pk
@@ -2047,7 +2060,11 @@ def convert_monsters(write: bool, only_unit: str | None = None) -> dict:
             else:
                 xs = np.where((idle0[..., 3] > 0).any(0))[0]
                 f = (t['w'] / scale) / (xs.max() - xs.min() + 1)
-            if PIXELIZE_IF <= f <= 1.0:
+            if u.get('native'):
+                # 元からドット絵（PixelLab）：描き直さずそのまま使い、表示倍率で身長を合わせる
+                scale *= f
+                frames = {a: [clean(fr) for fr in fs] for a, fs in raw[ui].items()}
+            elif PIXELIZE_IF <= f <= 1.0:
                 # 原画が小さい（ぼやけている）：ドット絵として描き直す（1ドットを PIXELIZE_K 倍の大きさに）
                 scale *= PIXELIZE_K
                 f /= PIXELIZE_K
@@ -2062,10 +2079,13 @@ def convert_monsters(write: bool, only_unit: str | None = None) -> dict:
                 if u.get('crisp'):
                     frames = {a: [rim(fr) for fr in fs] for a, fs in frames.items()}
             # コマの大きさ（この体の全コマが入る大きさ）と、足元合わせ
+            # 升目のシート（cell）は全コマ同じ位置に描いてあるので、待機1コマ目の足元を全コマに使う（斬撃の弧などで足元がずれないように）
+            fixed = feet(frames['idle'][0]) if sh.get('cell') and frames.get('idle') else None
+            foot = (lambda fr: fixed) if fixed else feet
             l = r = tp = 0
             for fs in frames.values():
                 for fr in fs:
-                    b, cx = feet(fr)
+                    b, cx = foot(fr)
                     ys, xs2 = np.where(fr[..., 3] > 0)
                     l, r, tp = max(l, cx - xs2.min()), max(r, xs2.max() - cx), max(tp, b - ys.min())
             fw = max(int(np.ceil((2 * max(l, r) + 4) / 8) * 8), u.get('min_fw', 0))  # min_fw：がたつき取り（stabilize.py）で横へずらす余白
@@ -2079,7 +2099,7 @@ def convert_monsters(write: bool, only_unit: str | None = None) -> dict:
                     anim_defs[a] = {'row': 0, 'frames': 1, 'fps': 1, 'loop': a in ('idle', 'walk')}
                     continue
                 for i, fr in enumerate(fs):
-                    b, cx = feet(fr)
+                    b, cx = foot(fr)
                     ox = int(round(fw / 2 - cx)) + i * fw
                     oy = fh - 2 - b + row * fh
                     h, w = fr.shape[:2]
