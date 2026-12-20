@@ -102,8 +102,8 @@ Sound Effects v3・prompt_influence 0.7・2本ずつ。採用はどれも1本目
 
 | ID | 長さ | 場面 | プロンプト |
 |---|---|---|---|
-| `sfx_ssr_dark` | 1.6秒 | 暗く開く大技（深淵の騎士・マリオネッタ・嵐の竜騎士・ザカール・ライフメイジ・星の姫） | `Dark magic power surge, deep reversed whoosh sucking in, then a heavy sub-bass impact boom with a low rumbling tail, fantasy game sound effect, no music, no voice` |
-| `sfx_ssr_light` | 1.6秒 | 白く開く大技（ハルモニア・旗の隊長・オルガ・セラフの騎士） | `Radiant holy light burst, bright rising shimmering swell ending in a powerful glowing bell chime impact with sparkling tail, fantasy game sound effect, no music, no voice` |
+| `sfx_ssr_dark` | 1.6秒 | 暗く開く大技（abyss_knight・marionetta・storm_dragoon・zakar・life_mage・star_princess） | `Dark magic power surge, deep reversed whoosh sucking in, then a heavy sub-bass impact boom with a low rumbling tail, fantasy game sound effect, no music, no voice` |
+| `sfx_ssr_light` | 1.6秒 | 白く開く大技（harmonia・flag_captain・olga・seraph_knight） | `Radiant holy light burst, bright rising shimmering swell ending in a powerful glowing bell chime impact with sparkling tail, fantasy game sound effect, no music, no voice` |
 | `sfx_bloom` | 1.6秒 | フローラの開花 | `Magical flower blooming, soft rising harp glissando with sparkling crystal chimes and gentle petal rustle, fantasy game sound effect, no voice` |
 | `sfx_firework_launch` | 1.2秒 | ヒバナの夜空の花火（打ち上げ） | `Firework shell launching upward, rising whistle with fizzing sparks trail` |
 | `sfx_firework_burst` | 2.2秒 | ヒバナの夜空の花火（破裂） | `Large firework exploding high in the night sky, deep booming blast followed by crackling glittering sparks fading out` |
