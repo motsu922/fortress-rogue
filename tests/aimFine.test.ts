@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AIM_FINE, FineAimTracker, aimGuidePath, aimTick, crossedPower, fineAngle, fireReleaseAction, tickEnabled } from '../src/ui/aimFine';
+import { AIM_FINE, FineAimTracker, aimGuidePath, aimTick, crossedPower, fineAngle, fireHoldProgress, tickEnabled } from '../src/ui/aimFine';
 import { simulateShot, spawnShot } from '../src/combat/shot';
 import { FIXED_DT, STRAIGHT_RANGE } from '../src/data/balance';
 import { WEAPONS } from '../src/data/weapons';
@@ -68,15 +68,14 @@ describe('指を止めて精密狙い（DECISIONS 572）', () => {
     expect(t.holdProgress(50, -50, 2500, 'off')).toBe(0);
   });
 
-  it('切替時の角度を保ち、手ぶれや半径方向の動きでは発射を許可しない', () => {
+  it('引く向きの反対へ微調整し、半径方向や上限では角度を保つ', () => {
     const t = new FineAimTracker(40, 30, { angle: 45, facing: -1 });
-    expect(t.fineAngleAt(40, 30)).toBe(45);
-    expect(t.confirmedFine(42, 27)).toBe(false);
-    expect(t.confirmedFine(60, 50)).toBe(false);
-    expect(t.confirmedFine(60, 10)).toBe(true);
+    expect(t.pullAngleAt(40, 30)).toBe(45);
+    expect(t.pullAngleAt(60, 50)).toBe(45);
+    expect(t.pullAngleAt(60, 10)).toBe(42.2);
     const limit = new FineAimTracker(0, 0, { angle: 90, facing: 1 });
-    expect(limit.confirmedFine(-40, 0)).toBe(false);
-    expect(limit.confirmedFine(40, 0)).toBe(true);
+    expect(limit.pullAngleAt(40, 0)).toBe(90);
+    expect(limit.pullAngleAt(-40, 0)).toBe(86);
   });
 });
 
@@ -194,16 +193,9 @@ describe('狙いの調整（DECISIONS 522）', () => {
   });
 });
 
-describe('「離したら発射」と出ている間は、離すと必ず撃つ（DECISIONS 516）', () => {
-  const base = { releaseFires: true, overCancel: false, dragged: true, fineOn: true };
-  it('なぞって離すと撃つ', () => expect(fireReleaseAction(base)).toBe('fire'));
-  it('ほとんど動かさずに離しても撃つ（前はパワーが動き出すだけだった）', () => expect(fireReleaseAction({ ...base, dragged: false })).toBe('fire'));
-  it('取り消しボタンの上でなぞって離したら取り消し', () => expect(fireReleaseAction({ ...base, overCancel: true })).toBe('cancel'));
-  it('「離したら発射」が出ていない（設定が「発射しない」など）ときは今まで通り：タップはパワー、なぞりは何もしない', () => {
-    expect(fireReleaseAction({ ...base, releaseFires: false, dragged: false })).toBe('tap');
-    expect(fireReleaseAction({ ...base, releaseFires: false })).toBe('none');
-    expect(fireReleaseAction({ releaseFires: false, overCancel: false, dragged: true, fineOn: false })).toBe('none');
-  });
+describe('発射ボタンの長押し（DECISIONS 595）', () => {
+  it.each([[-1, 0], [0, 0], [250, .5], [499, .998], [500, 1], [1300, 1]])(
+    '%d ms での進み具合は %d', (ms, fraction) => expect(fireHoldProgress(ms)).toBe(fraction));
   it('押していた指を精密に切り替えても、なぞっていたなら「なぞった」のまま', () => {
     const t = new FineAimTracker(100, 100, { angle: 30, facing: 1 });
     t.dragged = true;

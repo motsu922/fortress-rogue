@@ -176,11 +176,38 @@ test.describe('スマートフォン横画面', () => {
     });
     await page.touchscreen.tap(box.x + wp.x * box.width, box.y + wp.y * box.height);
     expect((await snap(page))!.weapon).not.toBe(before.weapon);
-    // 放つ：戦場を引いて離す（「放つ」ボタンは無い）
-    await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.firePress());
+    await page.evaluate(() => (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene.firePress());
     await expect.poll(async () => (await snap(page))?.phase).not.toBe('aiming');
     await page.waitForTimeout(600);
     await page.screenshot({ path: 'e2e/screenshots/mobile.png' });
+  });
+
+  test('発射ボタンの長押しで左右の余白からも引ける', async ({ page, context }) => {
+    await startBattle(page, 'practice', '', 'meadow');
+    await page.waitForFunction(() => {
+      const s = (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene;
+      return s.fortressAim && s.aimable && s.battle.active?.grounded && s.scene.isActive('Hud');
+    });
+    const box = (await page.locator('#game canvas').boundingBox())!;
+    const fire = await page.evaluate(() => {
+      const g = (window as unknown as { __game: Phaser.Game }).__game;
+      const h = g.scene.getScene('Hud'), cam = h.cameras.main;
+      const o = h.children.getByName('fire-btn') as Phaser.GameObjects.Zone;
+      return { x: ((o.x - cam.worldView.x) * cam.zoom + cam.x) / g.scale.width, y: ((o.y - cam.worldView.y) * cam.zoom + cam.y) / g.scale.height };
+    });
+    const cdp = await context.newCDPSession(page);
+    const hold = { x: box.x + fire.x * box.width, y: box.y + fire.y * box.height, id: 1 };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [hold] });
+    await page.waitForFunction(() => (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene.aiming);
+    // 1280×720の枠の外からでも引ける。
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [hold, { x: 35, y: 162, id: 2 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [hold, { x: 119, y: 204, id: 2 }] });
+    await expect.poll(async () => (await snap(page))?.angle).toBe(26.5);
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: 'e2e/screenshots/mobile-hold.png' });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(() => page.evaluate(() =>
+      (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene.lastAim.size)).toBe(1);
   });
 });
 
@@ -619,9 +646,33 @@ test('画像素材：manifest にスプライトシートを書くと、その�
   await expect.poll(async () => (await view()).anim, { timeout: 5_000 }).toBe('attack');
 });
 
+/** TouchEvent の changedTouches を使って、片方だけを離す順序まで再現する。 */
+function fireTouches(page: Page) {
+  const points = new Map<number, { identifier: number; clientX: number; clientY: number }>();
+  return async (type: 'touchstart' | 'touchmove' | 'touchend' | 'touchcancel', identifier: number, x = 1192, y = 630) => {
+    const pos = { identifier, clientX: x, clientY: y, pageX: x, pageY: y };
+    const up = type === 'touchend' || type === 'touchcancel';
+    const changed = up ? points.get(identifier)! : pos;
+    if (up) points.delete(identifier);
+    else points.set(identifier, pos);
+    await page.evaluate(({ type, changed, active }) => {
+      const target = document.querySelector('#game canvas')!;
+      const touches = active.map(p => new Touch({ target, ...p }));
+      target.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches,
+        targetTouches: touches, changedTouches: [new Touch({ target, ...changed })] }));
+    }, { type, changed, active: [...points.values()] });
+  };
+}
+
+async function holdFire(page: Page) {
+  await page.mouse.move(1192, 630);
+  await page.mouse.down();
+  await page.waitForFunction(() => (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene.aiming, null, { timeout: 3000 });
+}
+
 test.describe('タッチでの射撃', () => {
   test.use({ hasTouch: true });
-  test('精密狙い：1本指で止めて微調整。切り替えだけでは撃たず、帯が出たら離して撃つ', async ({ page, context }) => {
+  test('精密狙い：1本指で長押しして引き、止めて微調整、発射ボタンを離して撃つ', async ({ page, context }) => {
     await startBattle(page, 'practice', '', 'meadow');
     await page.waitForFunction(() => {
       const b = (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene;
@@ -632,33 +683,19 @@ test.describe('タッチでの射撃', () => {
       cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
     const read = () => page.evaluate(() => {
       const b = (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene;
-      const banner = b.scene.get('Hud').children.getByName('fine-banner') as import('phaser').GameObjects.Text;
-      return { fine: b.aimFine !== null, angle: b.battle.active?.angle, shots: b.lastAim.size,
-        banner: banner.visible ? banner.text : '', charge: !!b.powerCharge };
+      return { aim: b.aiming, fine: b.aimFine !== null, angle: b.battle.active?.angle, shots: b.lastAim.size };
     });
     await touch('touchStart');
-    await page.waitForTimeout(550);
-    expect(await read()).toMatchObject({ fine: false, shots: 0, charge: false });
-    for (const action of ['hold', 'cancel', 'fire']) {
-      if (action !== 'hold') await touch('touchStart');
-      await touch('touchMove', 1252, 570);
-      await expect.poll(read).toMatchObject({ fine: true, angle: 45, shots: 0, banner: expect.stringContaining('微調整') });
-      if (action === 'hold') {
-        await page.screenshot({ path: 'e2e/screenshots/fine-hold.png' });
-        await touch('touchMove', 1252, 567);
-        await expect.poll(read).toMatchObject({ fine: true, angle: 45.2, banner: expect.stringContaining('微調整') });
-      } else {
-        await touch('touchMove', 1252, 550);
-        await expect.poll(read).toMatchObject({ fine: true, angle: 46.4, banner: '離したら発射' });
-        if (action === 'cancel') await touch('touchMove', 300, 272);
-      }
-      await touch('touchEnd');
-      await expect.poll(read).toMatchObject({ fine: false, charge: false, shots: action === 'fire' ? 1 : 0 });
-      if (action === 'cancel') expect((await read()).angle).toBe(45);
-    }
+    await expect.poll(read).toMatchObject({ aim: true, fine: false, shots: 0 });
+    await touch('touchMove', 1132, 690);
+    await expect.poll(read).toMatchObject({ fine: true, angle: 45, shots: 0 });
+    await touch('touchMove', 1132, 710);
+    await expect.poll(read).toMatchObject({ fine: true, angle: 46.4, shots: 0 });
+    await touch('touchEnd');
+    await expect.poll(read).toMatchObject({ aim: false, fine: false, shots: 1 });
   });
 
-  test('精密狙い：2本指で切り替え・取り消し・離して発射（DECISIONS 518）', async ({ page, context }) => {
+  test('精密狙い：2本指で切り替え・取り消し・離して発射（DECISIONS 595）', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ fineHold: 'off' })));
     // 障害物のすぐ手前では着弾までしか表示できない。距離の倍率は射線の開けた草原で測る。
     await startBattle(page, 'practice', '', 'meadow');
@@ -673,7 +710,7 @@ test.describe('タッチでの射撃', () => {
     const hud = () => page.evaluate(() => {
       const h = (window as unknown as { __game: import('phaser').Game }).__game.scene.getScene('Hud');
       const label = h.children.getByName('aim-readout') as import('phaser').GameObjects.Text;
-      const zone = h.children.getByName('aim-fine');
+      const zone = h.children.getByName('aim-pull');
       const b = (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene;
       const { preview } = b as unknown as { preview: { paths: { x: number; y: number }[][] } | null };
       const distance = preview?.paths[0].reduce((sum, p, i, path) =>
@@ -687,52 +724,38 @@ test.describe('タッチでの射撃', () => {
       return (b.children.getByName('stage-air') as import('phaser').GameObjects.Graphics).alpha;
     });
     expect(await airAlpha()).toBe(1);
-    const cdp = await context.newCDPSession(page);
-    const fire = { x: 1192, y: 630, id: 1 };
-    const aim = { x: 1252, y: 570, id: 1 };
-    const fine = { x: 290, y: 266, id: 2 };
-    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...touchPoints: typeof aim[]) =>
-      cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
-    // タップだけ、なぞり終えた後、ボタン跡を押した時には入れない。
-    await expect.poll(hud).toMatchObject({ ready: false, fine: false });
-    await touch('touchStart', fire);
-    await page.waitForTimeout(160);
-    expect((await hud()).ready).toBe(false);
-    await touch('touchMove', aim);
-    await expect.poll(hud).toMatchObject({ ready: true });
-    await page.waitForTimeout(850);
-    expect(await hud()).toMatchObject({ ready: true, fine: false, shots: 0 });
-    await touch('touchEnd');
-    await expect.poll(hud, { timeout: 1000 }).toMatchObject({ ready: false, fine: false });
-    await touch('touchStart', fine);
-    await touch('touchEnd');
-    await expect.poll(hud).toMatchObject({ ready: false, fine: false, shots: 0 });
+    const touch = fireTouches(page);
+    const initial = await hud();
     for (const cancel of [true, false]) {
-      await touch('touchStart', fire);
-      await touch('touchMove', aim);
-      await expect.poll(hud).toMatchObject({ ready: true, angle: 45, visible: true, arrow: false });
+      await touch('touchstart', 1);
+      await expect.poll(hud).toMatchObject({ ready: true, visible: true, fine: false });
+      await touch('touchstart', 2, 760, 320);
+      await touch('touchmove', 2, 630, 450);
+      await touch('touchend', 2);
+      await expect.poll(hud).toMatchObject({ angle: 45, visible: true, arrow: false, shots: 0, text: '45.0°\n力 95' });
       await expect.poll(airAlpha).toBeCloseTo(0.28);
       await expect.poll(async () => (await hud()).distance).toBeGreaterThan(0);
       const { zoom, distance } = await hud();
-      await touch('touchStart', aim, fine);
+      await touch('touchstart', 2, 480, 270);
+      await touch('touchend', 2);
       await expect.poll(hud).toMatchObject({ fine: true, distance: expect.closeTo(distance * 1.5, 5) });
-      await touch('touchMove', { ...aim, y: 550 }, fine);
+      await touch('touchstart', 2, 700, 400);
+      await touch('touchmove', 2, 700, 420);
       await expect.poll(hud).toMatchObject({ fine: true, angle: 46.4, zoom, arrow: false, text: expect.stringContaining('46.4°') });
+      await page.screenshot({ path: 'e2e/screenshots/arch532-precision.png' });
+      await touch('touchend', 2);
       if (cancel) {
-        await page.screenshot({ path: 'e2e/screenshots/arch532-precision.png' });
-        await touch('touchMove', { ...aim, x: 300, y: 272 }, fine);
+        await touch('touchstart', 2, 290, 270);
+        await touch('touchend', 2);
       }
-      await touch('touchEnd');
-      await expect.poll(hud).toMatchObject({ fine: false, visible: false, shots: cancel ? 0 : 1 });
-      if (cancel) {
-        expect((await hud()).angle).toBe(45);
-        await expect.poll(async () => (await hud()).ready).toBe(false);
-      }
+      await touch('touchend', 1);
+      await expect.poll(hud).toMatchObject({ ready: false, fine: false, visible: false, shots: cancel ? 0 : 1 });
+      if (cancel) expect((await hud()).angle).toBe(initial.angle);
     }
   });
 });
 
-test('セミリアルタイム：ゲージが満ちたキャラから動き、動いている間はゲージが止まる。戦場をなぞって視点移動、右下の発射ボタンをなぞって角度、押すとパワーが動き出し、もう一度押して止めると放つ', async ({ page }) => {
+test('セミリアルタイム：ゲージが満ちたキャラから動き、動いている間はゲージが止まる。戦場をなぞって視点移動、長押しして引いて放つ', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false })));
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -772,23 +795,15 @@ test('セミリアルタイム：ゲージが満ちたキャラから動き、�
   expect(after.angle).toBe(before.angle);
   expect(after.facing).toBe(before.facing);
   expect(after.sx).not.toBe(before.sx);
-  // 右下の丸い発射ボタンをなぞると角度（左上へ倒す → 左向き・上向き）
-  await page.mouse.move(box.x + 1188 * sx, box.y + 626 * sx);
-  await page.mouse.down();
-  await page.mouse.move(box.x + 1130 * sx, box.y + 560 * sx, { steps: 8 });
-  await page.mouse.up();
-  const aim2 = await page.evaluate(() => { const a = (window as unknown as { __battleScene: any }).__battleScene.battle.active; return { angle: a.angle, facing: a.facing }; });
-  expect(aim2.facing).toBe(-1);
-  expect(aim2.angle).toBeGreaterThan(30);
-  // 発射ボタンを押すとパワーが動き出し（離しても動き続ける）、もう一度押して止めると放つ
-  await page.mouse.click(box.x + 1188 * sx, box.y + 626 * sx);
-  await page.waitForTimeout(600);
-  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.phase)).toBe('aiming');
-  expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.active.power)).toBeGreaterThan(20);
-  expect(await page.evaluate(() => (window as unknown as { __game: Phaser.Game }).__game.scene.getScene('Hud').children.getByName('aim-fine')?.input?.enabled)).toBe(false);
+  await holdFire(page);
+  await page.mouse.move(1132, 690, { steps: 4 });
+  const aim2 = await page.evaluate(() => {
+    const a = (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene.battle.active!;
+    return { angle: a.angle, facing: a.facing, power: a.power };
+  });
+  expect(aim2).toEqual({ facing: 1, angle: 45, power: 43.5 });
   await page.screenshot({ path: 'e2e/screenshots/atb.png' });
-  await page.mouse.click(box.x + 1188 * sx, box.y + 626 * sx);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.phase)).not.toBe('aiming');
+  await page.mouse.up();
   // 前回の角度・強さが残る（次の番で印が出る）
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.lastAim.size)).toBe(1);
   // 撃った後はゲージが溜まる間に時計が進む。ゲージが同時に満ちていた味方の番がすぐ来たら（時計は止まったまま）、その番は待機して先へ
@@ -1257,7 +1272,7 @@ async function startNinjaPractice(page: Page, id: 'shino' | 'phantom' | 'cat_bla
     return { ready: s.isPlayerTurn && !s.battle.actionUsed(t) && t.grounded, id: t.defId, weapon: t.weaponId, shots: t.stats.shots,
       damage: t.stats.damageDealt, charge: !!s.powerCharge, power: t.power, x: t.x, fine: s.aimFine !== null,
       leaps: s.battle.eventLog.filter(e => e.type === 'leap' && e.unitId === t.id).length,
-      cancel: hud.children.getByName('aim-cancel')?.input?.enabled, precise: hud.children.getByName('aim-fine')?.input?.enabled };
+      cancel: hud.children.getByName('aim-cancel')?.input?.enabled, aiming: s.aiming };
   });
   await expect.poll(async () => (await state()).ready).toBe(true);
   await page.waitForTimeout(900);
@@ -1266,57 +1281,30 @@ async function startNinjaPractice(page: Page, id: 'shino' | 'phantom' | 'cat_bla
 
 test.describe('忍者の誤発防止', () => {
   test.use({ hasTouch: true });
-  test('シノは1本指の精密狙いで微調整して離しても斬らずに待つ', async ({ page, context }) => {
-    const state = await startNinjaPractice(page, 'shino');
-    const { x } = await state();
-    const cdp = await context.newCDPSession(page);
-    const at = (x: number, y: number) => [{ x, y, id: 1 }];
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(1192, 630) });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(1252, 570) });
-    await expect.poll(state).toMatchObject({ fine: true, cancel: true, shots: 0 });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(1252, 540) });
-    await page.waitForTimeout(180);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await page.waitForTimeout(250);
-    expect(await state()).toMatchObject({ charge: false, shots: 0, x });
-    await tapNamedIn(page, 'Hud', 'fire-btn');
-    await expect.poll(state).toMatchObject({ charge: true, shots: 0, x });
-    await tapNamedIn(page, 'Hud', 'fire-btn');
-    await expect.poll(state).toMatchObject({ charge: false, shots: 1 });
-  });
-
-  test('レンは精密狙いで離しても構えたまま。下のゲージから2回目で発動', async ({ page, context }) => {
-    const state = await startNinjaPractice(page, 'phantom');
-    const { power, x } = await state();
-    await tapNamedIn(page, 'Hud', 'power-bar');
-    await expect.poll(state).toMatchObject({ charge: true, cancel: true, shots: 0, power, x });
-    const cdp = await context.newCDPSession(page);
-    const aim = { x: 1252, y: 570, id: 1 };
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 1192, y: 630, id: 1 }] });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [aim] });
-    await expect.poll(state).toMatchObject({ precise: true, cancel: false });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [aim, { x: 290, y: 266, id: 2 }] });
-    await expect.poll(state).toMatchObject({ fine: true });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await page.waitForTimeout(250);
-    expect(await state()).toMatchObject({ charge: true, shots: 0, power, x });
-    await tapNamedIn(page, 'Hud', 'power-bar');
-    await expect.poll(state).toMatchObject({ charge: false, shots: 1 });
-  });
-
-  test('ミャオは1回目で力が動き、2回目で猫跳び', async ({ page }) => {
-    const state = await startNinjaPractice(page, 'cat_blades');
-    await tapNamedIn(page, 'Hud', 'fire-btn');
-    await expect.poll(state).toMatchObject({ charge: true, leaps: 0 });
-    const power = (await state()).power;
-    await expect.poll(async () => (await state()).power).not.toBe(power);
-    await tapNamedIn(page, 'Hud', 'fire-btn');
-    // 猫跳びは射撃数に含まれない。跳躍イベントで発動回数を確認。
-    await expect.poll(state).toMatchObject({ charge: false, leaps: 1 });
-  });
+  for (const id of ['shino', 'phantom', 'cat_blades'] as const) {
+    test(id + ' は短いタップで発動せず、長押しで引いて発射の指を離すと発動', async ({ page }) => {
+      const state = await startNinjaPractice(page, id);
+      const { power, x } = await state();
+      await tapNamedIn(page, 'Hud', 'fire-btn');
+      await tapNamedIn(page, 'Hud', 'fire-btn');
+      expect(await state()).toMatchObject({ aiming: false, shots: 0, charge: false, power, x });
+      const touch = fireTouches(page);
+      await touch('touchstart', 1);
+      await expect.poll(state).toMatchObject({ aiming: true, cancel: true });
+      await touch('touchstart', 2, 710, 390);
+      await touch('touchmove', 2, 580, 460);
+      await expect.poll(state).toMatchObject({ fine: true });
+      await touch('touchmove', 2, 580, 490);
+      await touch('touchend', 2);
+      const cat = id === 'cat_blades';
+      expect(await state()).toMatchObject({ shots: 0, leaps: 0, aiming: true, power: cat ? 75.5 : power, x });
+      await touch('touchend', 1);
+      await expect.poll(state).toMatchObject({ shots: cat ? 0 : 1, charge: false, leaps: cat ? 1 : 0 });
+    });
+  }
 });
 
-test('シノ：構え直し・取り消し・2回目で発動、煙幕・紅月一閃の単体攻撃と暗転', async ({ page }) => {
+test('シノ：構え直し・取り消し・離して発動、煙幕・紅月一閃の単体攻撃と暗転', async ({ page }) => {
   type Scene = import('../src/ui/BattleScene').BattleScene;
   const state = await startNinjaPractice(page, 'shino');
   expect(await state()).toMatchObject({ id: 'shino', weapon: 'iai' });
@@ -1327,23 +1315,21 @@ test('シノ：構え直し・取り消し・2回目で発動、煙幕・紅月�
   expect(scale).toBeCloseTo(0.5 * 1.091, 4);
   await page.screenshot({ path: 'e2e/screenshots/shino-aim.png' });
   const { power, x } = await state();
-  await dragLogical(page, 1188, 626, 26, -25);
-  expect(await state()).toMatchObject({ charge: false, shots: 0, power, x });
-  await tapNamedIn(page, 'Hud', 'fire-btn');
-  await expect.poll(state).toMatchObject({ charge: true, cancel: true, shots: 0, power, x });
+  await holdFire(page);
+  await expect.poll(state).toMatchObject({ aiming: true, cancel: true, shots: 0, power, x });
   await page.screenshot({ path: 'e2e/screenshots/shino-ready.png' });
-  await tapNamedIn(page, 'Hud', 'aim-cancel');
-  await expect.poll(state).toMatchObject({ charge: false, cancel: false, shots: 0, power, x });
-  await tapNamedIn(page, 'Hud', 'fire-btn');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect.poll(state).toMatchObject({ aiming: false, cancel: false, shots: 0, power, x });
   await tapNamedIn(page, 'Hud', 'weapon-1');
   await expect.poll(state).toMatchObject({ charge: false, shots: 0, weapon: 'smoke_step' });
-  await tapNamedIn(page, 'Hud', 'fire-btn');
-  await expect.poll(state).toMatchObject({ charge: true, shots: 0 });
+  await holdFire(page);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
   await tapNamedIn(page, 'Hud', 'weapon-0');
   await expect.poll(state).toMatchObject({ charge: false, shots: 0, weapon: 'iai' });
-  await tapNamedIn(page, 'Hud', 'fire-btn');
-  await expect.poll(state).toMatchObject({ charge: true, shots: 0 });
-  await tapNamedIn(page, 'Hud', 'fire-btn');
+  await holdFire(page);
+  await page.mouse.up();
   await expect.poll(async () => (await state()).shots).toBe(1);
   expect((await state()).charge).toBe(false);
   await expect.poll(async () => (await state()).ready, { timeout: 15_000 }).toBe(true);
@@ -2355,12 +2341,12 @@ test('はじめての案内：1-1 の初回は実際に角度、パワー、発�
   await page.waitForTimeout(400);
   const step = () => page.evaluate(() => ((window as unknown as { __game: Phaser.Game }).__game.scene.getScene('Hud') as unknown as { coachStep: number }).coachStep);
   await page.screenshot({ path: 'e2e/screenshots/tutorial-battle-0.png' });
-  await dragLogical(page, 1188, 626, 54, -65);
+  await holdFire(page);
   await expect.poll(step).toBe(1);
-  await tapNamedIn(page, 'Hud', 'fire-btn');
+  await page.mouse.move(1082, 690);
   await expect.poll(step).toBe(2);
   await page.screenshot({ path: 'e2e/screenshots/tutorial-battle-2.png' });
-  await tapNamedIn(page, 'Hud', 'fire-btn');
+  await page.mouse.up();
   await expect.poll(async () => (await saveData(page)).tutorial.battle).toBe(2);
 });
 
@@ -2499,6 +2485,11 @@ test('狙いの調整：感度・目盛り音と振動を個別に保存し、�
   await page.mouse.move(380, 535);
   await page.mouse.down();
   await page.mouse.move(380, 435, { steps: 6 });
+  await page.mouse.up();
+  // 引く向きの反対を狙う。下へ引くと上向きになる。
+  await expect.poll(previewAngle).toBe('-6.0°');
+  await page.mouse.down();
+  await page.mouse.move(380, 535, { steps: 6 });
   await page.mouse.up();
   await expect.poll(previewAngle).toBe('6.0°');
   await page.screenshot({ path: 'e2e/screenshots/arch522-aim.png' });
@@ -3056,62 +3047,74 @@ for (const [id, weapon, film] of [['storm','split','flare'], ['phantom_mirage','
   });
 }
 
-test.describe('操作キャラから引く狙い', () => {
+test.describe('発射ボタンの長押し', () => {
   test.use({ hasTouch: true });
-  for (const iai of [false, true]) {
-    test(iai ? '引っ張ってシノの向きを決めても確定までは斬らない' : '空白は視点、本人から引いた長さは強さ、中心で取り消し、離すと逆向きに発射', async ({page, context}) => {
-      if (iai) await startNinjaPractice(page, 'shino');
-      else await startBattle(page, 'practice', '', 'meadow');
+  for (const fireFirst of [true, false]) {
+    test(fireFirst ? '発射の指を先に離して撃つ。キャラの上からは視点移動' : '別の指で引き直し、取り消しと中断、発射の指を最後に離して撃つ', async ({ page }) => {
+      await startBattle(page, 'practice', '', 'meadow');
       await page.waitForFunction(() => {
         const s = (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene;
         return s.aimable && s.fortressAim && s.battle.active?.grounded && s.scene.isActive('Hud');
       });
-      const cdp = await context.newCDPSession(page);
-      const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', x = 0, y = 0) =>
-        cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchStart' || type === 'touchMove' ? [{x, y, id: 1}] : []});
+      const touch = fireTouches(page);
       const read = () => page.evaluate(() => {
         const s = (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene;
         const a = s.battle.tanks[0], cam = s.cameras.main;
         return { x: Math.round((a.x - cam.worldView.x) * cam.zoom),
           y: Math.round((a.y - s.battle.defOf(a).hitbox.h / 2 - cam.worldView.y) * cam.zoom),
-          angle: a.angle, facing: a.facing, power: a.power, drawing: !!s.draw, charge: !!s.powerCharge,
-          shots: s.lastAim.size, shot: s.lastAim.get(a.id), pan: s.manualPan?.x, user: s.isPlayerTurn };
+          angle: a.angle, facing: a.facing, power: a.power, drawing: !!s.draw, aim: s.aiming, charge: !!s.powerCharge,
+          shots: s.lastAim.size, shot: s.lastAim.get(a.id), pan: s.manualPan?.x, view: cam.scrollX,
+          weapon: a.weaponId, unitX: a.x, count: a.stats.shots };
       });
-      await page.waitForTimeout(850);
+      await page.waitForTimeout(1100);
       const init = await read();
-      await touch('touchStart', 851, 230);
-      await touch('touchMove', 811, 230);
-      await touch('touchEnd');
-      await expect.poll(read).toMatchObject({drawing: false, shots: 0, angle: init.angle, pan: expect.any(Number)});
-      await page.waitForTimeout(750);
-      for (const mode of ['戻す', '中断', 'ピンチ', '放つ']) {
-        const {x,y} = await read();
-        const dir = x < 285 ? 1 : -1;
-        await touch('touchStart', x, y);
-        await touch('touchMove', x + 70 * dir, y + 35);
-        await expect.poll(read).toMatchObject({drawing: true, facing: -dir, shots: 0});
-        const half = await read();
-        await touch('touchMove', x + 140 * dir, y + 70);
-        await expect.poll(read).toMatchObject({angle: 26.5, power: iai ? init.power : 80.5});
-        if (!iai) expect(half.power).toBeLessThan((await read()).power);
-        if (mode === 'ピンチ') {
-          await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [
-            {x: x + 140 * dir, y: y + 70, id: 1}, {x: 886, y: 252, id: 2},
-          ]});
-          await expect.poll(read).toMatchObject({ drawing: false, shots: 0, charge: false });
+      const unchanged = { aim: false, drawing: false, charge: false, shots: 0, angle: init.angle, power: init.power, facing: init.facing };
+      await touch('touchstart', 1);
+      await page.waitForTimeout(220);
+      expect(await read()).toMatchObject(unchanged);
+      await touch('touchend', 1);
+      expect(await read()).toMatchObject(unchanged);
+      await touch('touchstart', 1, init.x, init.y);
+      await touch('touchmove', 1, init.x - 50, init.y + 10);
+      expect(await read()).toMatchObject(unchanged);
+      await touch('touchend', 1);
+      await touch('touchstart', 1, 851, 320);
+      await touch('touchmove', 1, 551, 320);
+      await touch('touchend', 1);
+      await page.waitForTimeout(450);
+      const panned = await read();
+      expect(panned.pan).toEqual(expect.any(Number));
+      for (const mode of fireFirst ? ['放つ'] : ['戻す', '中断', '取り消し', '放つ']) {
+        await touch('touchstart', 1);
+        await expect.poll(read, { intervals: [50] }).toMatchObject({ aim: true, drawing: false, shots: 0 });
+        expect((await read()).pan).not.toBe(panned.pan);
+        // 歩行パッドの中から引いても、キャラを歩かせない。
+        await touch('touchstart', 2, 205, 480);
+        await touch('touchmove', 2, 135, 515);
+        await expect.poll(read).toMatchObject({ drawing: true, facing: 1, angle: 26.5, power: 40, shots: 0 });
+        if (fireFirst) await expect.poll(async () => (await read()).view).not.toBe(panned.view);
+        await touch('touchend', 2);
+        expect(await read()).toMatchObject({ aim: true, drawing: true, shots: 0, unitX: init.unitX });
+        // 技ボタンの上から逆向きに引き直し。元の指をわずかにずらしても上書きしない。
+        await touch('touchstart', 2, 1120, 360);
+        await touch('touchmove', 2, 1260, 430);
+        await touch('touchmove', 1, 1180, 632);
+        const shot = { angle: 26.5, facing: -1, power: 80.5 };
+        await expect.poll(read).toMatchObject({ ...shot, shots: 0, weapon: init.weapon });
+        if (mode === '戻す') await touch('touchmove', 2, 1120, 360);
+        if (mode === '放つ') await page.screenshot({ path: 'e2e/screenshots/hold-fire.png' });
+        if (fireFirst) await touch('touchend', 1);
+        await touch(mode === '中断' ? 'touchcancel' : 'touchend', 2);
+        if (mode === '取り消し') {
+          await touch('touchstart', 2, 290, 270);
+          await touch('touchend', 2);
         }
-        if (mode === '戻す') await touch('touchMove', x, y);
-        if (mode === '放つ') await page.screenshot({path: 'e2e/screenshots/' + (iai ? 'pull-iai' : 'pull-shot') + '.png'});
-        await touch(mode === '中断' ? 'touchCancel' : 'touchEnd');
-        if (mode !== '放つ') {
-          await expect.poll(read).toMatchObject({drawing: false, shots: 0, charge: false, user: true, angle: init.angle, power: init.power, facing: init.facing});
-        } else {
-          if (iai) {
-            await expect.poll(read).toMatchObject({drawing: false, charge: true, shots: 0, power: init.power});
-            await tapNamedIn(page, 'Hud', 'fire-btn');
-          }
-          await expect.poll(read).toMatchObject({shots: 1, shot: {angle: 26.5, facing: -dir, power: iai ? init.power : 80.5}});
+        if (!fireFirst) {
+          expect((await read()).shots).toBe(0);
+          await touch('touchend', 1);
         }
+        if (mode === '放つ') await expect.poll(read).toMatchObject({ aim: false, shots: 1, count: 1, shot });
+        else await expect.poll(read).toMatchObject(unchanged);
       }
     });
   }
@@ -3131,16 +3134,16 @@ for (const id of ['glen', 'setsuna'] as const) {
     });
     await page.waitForTimeout(400);
     await tapNamedIn(page, 'Hud', 'weapon-0');
-    await tapNamedIn(page, 'Hud', 'fire-btn');
-    expect(await state()).toMatchObject({ weapon: 'normal', x, shots: 0, charge: true });
+    await holdFire(page);
+    expect(await state()).toMatchObject({ weapon: 'normal', x, shots: 0, aiming: true });
     await page.screenshot({ path: 'e2e/screenshots/form-attack-' + id + '.png' });
-    await tapNamedIn(page, 'Hud', 'fire-btn');
+    await page.mouse.up();
     // ガルドと同じく、跳躍回数は射撃の統計とは別。
     await expect.poll(state).toMatchObject({ shots: id === 'glen' ? 0 : 1, charge: false, leaps: id === 'glen' ? 1 : 0 });
     expect(await page.evaluate(() => {
       const b = (window as unknown as Win).__battleScene.battle;
       return b.eventLog.some(e => e.type === 'iai' && e.unitId === 0);
     })).toBe(id === 'setsuna');
-    expect((await state()).x).not.toBe(x);
+    await expect.poll(async () => (await state()).x).not.toBe(x);
   });
 }

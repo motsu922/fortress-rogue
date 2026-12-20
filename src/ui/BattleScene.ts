@@ -72,7 +72,7 @@ import { TankView } from '../rendering/tankView';
 import { Material } from '../terrain/terrain';
 import { setAiLight } from '../ai/ai';
 import { AiController } from './aiController';
-import { services, uiOffset } from './services';
+import { safeInsetX, services, uiOffset } from './services';
 import type { BattleConfig } from './services';
 import { battleModeNow, powerSaveMaxOn, powerSaveOn, saveSettings, settings } from './settings';
 import { setBattleCalm } from './power';
@@ -289,6 +289,7 @@ export class BattleScene extends Phaser.Scene {
     this.predictionPaths = [];
     this.predictionLinks = [];
     this.draw = null;
+    this.aimBefore = null;
     this.cinematic = null;
     this.slowSpeed = 0.3;
     // 前の戦闘でタップして決めた狙いの相手（番号は戦闘ごとに振り直すので、残ると別の敵を狙う）
@@ -900,17 +901,19 @@ export class BattleScene extends Phaser.Scene {
 
   drawStart(x: number, y: number) {
     if (!this.isPlayerTurn || !this.battle.active?.grounded) return false;
-    // キャラに触れた位置と引きの中心が離れないよう、引いている間は視点を変えない。
+    // 発射ボタンのある戦闘では、長押しが成立した時点で既に視点を合わせている。
     if (!this.fortressAim) this.frameTarget();
     this.cmdMove(0);
     const a = this.battle.active!;
     this.draw = { sx: x, sy: y, x, y };
-    this.aimBefore = { unit: a.id, turn: this.battle.turn, angle: a.angle, power: a.power, facing: a.facing };
+    // 押したまま何度引き直しても、取り消しの基準は最初に引く前。
+    this.aimBefore ??= { unit: a.id, turn: this.battle.turn, angle: a.angle, power: a.power, facing: a.facing };
     this.aiming = true;
     return true;
   }
 
-  drawMove(x: number, y: number, pxPerPower: number = BattleScene.DRAW_PX_PER_POWER) {
+  drawMove(x: number, y: number, pxPerPower: number = BattleScene.DRAW_PX_PER_POWER,
+    aim?: { angle: number; facing: 1 | -1 } | null) {
     const d = this.draw;
     const a = this.battle.active;
     if (!d || !a || !this.isPlayerTurn) return;
@@ -920,8 +923,9 @@ export class BattleScene extends Phaser.Scene {
     const vy = d.sy - y;
     const len = Math.hypot(vx, vy);
     if (len < 8) return;
-    const facing: 1 | -1 = Math.abs(vx) < 3 ? a.facing : vx > 0 ? 1 : -1;
-    const angle = Math.round(Phaser.Math.Clamp((Math.atan2(-vy, Math.abs(vx)) * 180) / Math.PI, ANGLE_MIN, ANGLE_MAX) * 2) / 2;
+    // 引きの感度を反映した照準があれば使う。null は指ぶれの範囲なので角度を保つ。
+    const facing = aim === undefined ? (Math.abs(vx) < 3 ? a.facing : vx > 0 ? 1 : -1) : aim?.facing ?? a.facing;
+    const angle = aim === undefined ? Math.round(Phaser.Math.Clamp((Math.atan2(-vy, Math.abs(vx)) * 180) / Math.PI, ANGLE_MIN, ANGLE_MAX) * 2) / 2 : aim?.angle ?? a.angle;
     const power = Math.round(Phaser.Math.Clamp(len / pxPerPower, POWER_MIN, POWER_MAX) * 2) / 2;
     if (facing !== a.facing) this.battle.apply({ type: 'face', facing });
     if (angle !== a.angle) this.battle.apply({ type: 'aim', angle });
@@ -946,7 +950,7 @@ export class BattleScene extends Phaser.Scene {
   }
   /** 前に放ったときの角度と強さ（キャラごと。弧とバーに印を出す） */
   readonly lastAim = new Map<number, { angle: number; power: number; facing: 1 | -1 }>();
-  /** 斬り抜けは距離固定。投擲と同じ2段階で、強さは変えずに構える。 */
+  /** 斬り抜けは距離固定。引く向きだけを使う。 */
   get iaiBodies(): number | undefined {
     const a = this.battle.active;
     return a && this.battle.weaponFor(a, a.weaponId).iaiBodies;
@@ -1249,9 +1253,7 @@ export class BattleScene extends Phaser.Scene {
     this.aimBefore = null;
     if (fire && this.isPlayerTurn && Math.hypot(d.sx - d.x, d.sy - d.y) >= BattleScene.DRAW_CANCEL_PX) {
       if (this.fortressAim) {
-        // 斬り抜けだけは方向を決めて構える。発動は「斬る！」で確定。
-        if (this.iaiBodies) this.powerHold();
-        else this.fireAimed();
+        this.fireAimed();
       } else {
         this.applyAimAssist();
         this.cmdFire();
@@ -1446,19 +1448,6 @@ export class BattleScene extends Phaser.Scene {
   /** 敵をタップして指定したターゲット（無ければ null） */
   targetId: number | null = null;
 
-  /** 戦場の指が手番の本人に触れたか。拡大率によらず最低限の指幅を確保する。 */
-  touchesActiveHero(screenX: number, screenY: number): boolean {
-    const a = this.battle.active;
-    if (!a) return false;
-    const cam = this.cameras.main;
-    const p = cam.getWorldPoint(screenX, screenY);
-    const h = this.battle.defOf(a).hitbox;
-    const dx = (p.x - a.x) * cam.zoom, dy = (p.y - a.y + h.h / 2) * cam.zoom;
-    const rx = Math.max(38, h.w * cam.zoom / 2 + 14);
-    const ry = Math.max(44, h.h * cam.zoom / 2 + 14);
-    return (dx / rx) ** 2 + (dy / ry) ** 2 <= 1;
-  }
-
   /** 画面をタップした場所に敵がいればターゲットにする（同じ敵をもう一度タップで解除）。戻り値：敵に当たったか */
   tapTarget(screenX: number, screenY: number): boolean {
     const b = this.battle;
@@ -1503,8 +1492,11 @@ export class BattleScene extends Phaser.Scene {
     // 上の帯・下のわざの札にかからない「見える所」に2体を収める。
     // 画面の横いっぱい（横長の画面では広がった分も）を使う。引きの輪は半透明なので、その下の敵も見える
     const ox = uiOffset(this).x;
-    const SAFE = { ...BattleScene.AIM_SAFE, x0: BattleScene.AIM_SAFE.x0 - ox, x1: BattleScene.AIM_SAFE.x1 + ox };
-    // 放射は技を選んだ時点で、敵の方へ最大まで伸ばした扇を収める。引いている間は視点を固定。
+    // 発射ボタンがあるときは右端のわざの列と下の行動順の内側に収める。
+    const edge = ox - safeInsetX(this);
+    const SAFE = this.fortressAim ? { x0: 80 - edge, x1: 1060 + edge, y0: 115, y1: 530 } :
+      { ...BattleScene.AIM_SAFE, x0: BattleScene.AIM_SAFE.x0 - ox, x1: BattleScene.AIM_SAFE.x1 + ox };
+    // 放射は技を選んだ時点で、敵の方へ最大まで伸ばした扇を収める。
     const spec = b.weaponOf(a).breath;
     if (spec) {
       const angle = Math.atan2(tg.y - a.y, tg.x - a.x);
@@ -2734,7 +2726,6 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private updateCamera(dt: number) {
-    if (this.fortressAim && this.draw && !this.cinematic) return;
     const b = this.battle;
     let tx: number;
     let ty: number;

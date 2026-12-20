@@ -61,8 +61,6 @@ export class SettingsScene extends Phaser.Scene {
         settings.haptics = !settings.haptics;
         if (settings.haptics) haptic('medium');
       }],
-      // 精密狙い：離すと撃つか（DECISIONS 507）
-      ['精密狙いで指を離すと', () => (settings.fineReleaseFire !== false ? '発射する' : '発射しない'), () => (settings.fineReleaseFire = settings.fineReleaseFire === false)],
       ['性能表示（FPS）', () => (settings.showFps ? 'ON' : 'OFF'), () => (settings.showFps = !settings.showFps)],
       // 赤★6まで育てたキャラが召喚で出たとき（DECISIONS 419）。所持データに入れる
       ['赤★6の再召喚', () => (orbAutoOn(save) ? 'オーブの欠片に変える' : '魂として持つ'), () => {
@@ -170,7 +168,7 @@ export class SettingsScene extends Phaser.Scene {
     });
     pad.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (!p.isDown || !drag || p.id !== drag.id) return;
-      const angle = drag.tracker.fineAngleAt(p.x, p.y)!;
+      const angle = drag.tracker.pullAngleAt(p.x, p.y)!;
       drag.sound.move(angle, this.time.now);
       draw(angle);
     });

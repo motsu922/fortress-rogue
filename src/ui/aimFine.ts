@@ -1,15 +1,14 @@
-/**
- * 発射ボタンをなぞる狙いの「精密狙い」（DECISIONS 502・511）。Phaser に依存しない純粋な計算（Vitest で確かめる）。
- *
- * - ふつう（大まか）：ボタンの中心から指の向き＝狙う向き（今まで通り）。中心のすぐ近くは向きがぶれるので使わない。
- * - 発射ボタンをなぞって指を少し止めるか、もう一方の指で左のエイムボタンを押すと精密狙いに入る。
- *   精密狙いの間は、発射ボタンを押した所から指を動かした長さに比例して角度が少しずつ変わる（標準は10px で 1°）。指をどこへ動かしても、
- *   照準が回る向き（角度が上がる向き）に沿った分だけ効くので、ボタンの中心からの距離に関係なく同じ細かさ。
- */
+/** 引く向きと反対に狙う。精密狙いでは同じ向きに細かく回す（DECISIONS 595）。 */
 import { ANGLE_MAX, ANGLE_MIN } from '../data/balance';
 
 export type AimSensitivity = 'slow' | 'normal' | 'fast';
 export type AimFeedback = 'off' | 'major' | 'all';
+
+/** 狙いに入る長押しと、精密に切り替える静止時間は別々に測る。 */
+export const FIRE_HOLD_MS = 500;
+export function fireHoldProgress(elapsedMs: number): number {
+  return Math.max(0, Math.min(1, elapsedMs / FIRE_HOLD_MS));
+}
 
 export const FINE_HOLD_MS = { normal: 400, slow: 700, off: 0 } as const;
 export type FineHold = keyof typeof FINE_HOLD_MS;
@@ -17,11 +16,9 @@ export type FineHold = keyof typeof FINE_HOLD_MS;
 export const AIM_FINE = {
   /** なぞった後の指ぶれを許す半径。移動を続ければ、ゆっくりでも計り直す。 */
   holdRadius: 6,
-  /** 自動移行直後は、照準を回す方向にこれだけ動かすまで離しても撃たない。 */
-  confirmPx: 8,
   /** 「遠見」等を含めて通常見える弾道に対する、精密狙い時の表示距離。 */
   guideScale: 1.5,
-  /** 精密狙いの間、押した所からこれ以上動いたら「なぞった」（離すと撃つ）。これより短ければタップ（px） */
+  /** 精密狙いの間、押した所からこれ以上動いたら「なぞった」。これより短ければタップ（px） */
   fineTapPx: 6,
   /** 微調整の細かさ：指 1px あたりの角度（°） */
   degPerPx: 0.1,
@@ -74,7 +71,7 @@ function aimProjection(angle: number, facing: 1 | -1, dx: number, dy: number): n
 }
 
 /**
- * 発射ボタンを押している指の状態（時刻は外から渡す）。
+ * 狙いを調整する指の状態（時刻は外から渡す）。
  * 精密狙いの最中に押したら fine=true で始め、押した所からの動きを細かく効かせる。
  */
 export class FineAimTracker {
@@ -104,7 +101,7 @@ export class FineAimTracker {
     this.still = undefined;
   }
 
-  /** 発射ボタン中心からの相対座標で計る。静止中も毎フレーム呼び出す。 */
+  /** 引き始めた点からの相対座標で計る。静止中も毎フレーム呼び出す。 */
   holdProgress(dx: number, dy: number, now: number, mode: FineHold = 'normal'): number {
     const duration = FINE_HOLD_MS[mode];
     if (!duration || !this.dragged || this.fine || !this.prev || Math.hypot(dx, dy) < AIM_FINE.coarseDeadPx) {
@@ -117,11 +114,9 @@ export class FineAimTracker {
     return Math.min(1, (now - this.still.since) / duration);
   }
 
-  /** 半径方向の移動や角度上限での空振りは微調整とみなさない。 */
-  confirmedFine(x: number, y: number): boolean {
-    const a = this.anchor;
-    return !!a && Math.abs(aimProjection(a.angle, a.facing, x - a.x, y - a.y)) >= AIM_FINE.confirmPx &&
-      this.fineAngleAt(x, y) !== a.angle;
+  /** 引く指は弾と逆に動くので、通常と同じ向きに精密狙いを回す。 */
+  pullAngleAt(x: number, y: number): number | null {
+    return this.fineAngleAt(2 * this.sx - x, 2 * this.sy - y);
   }
 
   /** 最初の方向・大きな切り返しは直接合わせる。低速時は差分だけを弱め、止めた後の追従はしない。 */
@@ -188,24 +183,4 @@ export function tickEnabled(mode: AimFeedback | undefined, tick: 'tap' | 'light'
 /** 充電中に前回値へ到達・通過した瞬間だけ反応する。 */
 export function crossedPower(from: number, to: number, mark: number | undefined): boolean {
   return mark !== undefined && ((from < mark && to >= mark) || (from > mark && to <= mark));
-}
-
-/**
- * 発射ボタンを離したときにすること（DECISIONS 516）。
- * 「離したら発射」と出ている間（精密狙い・設定が「発射する」・撃てる）は、タップでもなぞりでも必ず撃つ
- * （取り消しボタンの上で離したときだけ取り消し）。表示と動きをいつもそろえる。
- */
-export function fireReleaseAction(o: {
-  /** 「離したら発射」と出ている（精密狙いの最中・設定が「発射する」・自分の番で撃てる） */
-  releaseFires: boolean;
-  /** 取り消しボタンの上で離した */
-  overCancel: boolean;
-  /** なぞった（ほとんど動かさなかったら false） */
-  dragged: boolean;
-  /** 精密狙いの最中 */
-  fineOn: boolean;
-}): 'fire' | 'cancel' | 'tap' | 'none' {
-  if (o.fineOn && o.overCancel && o.dragged) return 'cancel';
-  if (o.releaseFires) return 'fire';
-  return o.dragged ? 'none' : 'tap';
 }

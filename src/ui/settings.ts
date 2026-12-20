@@ -23,10 +23,8 @@ export interface Settings {
   fineSensitivity?: AimSensitivity;
   fineVibration?: AimFeedback;
   fineSound?: AimFeedback;
-  /** 発射をなぞって指を止めたら精密狙いに入る。未設定なら標準。 */
+  /** 引いた指を止めたら精密狙いに入る。未設定なら標準。 */
   fineHold?: FineHold;
-  /** 精密狙いで「離したら発射」と表示中に撃つ（既定 ON）。 */
-  fineReleaseFire?: boolean;
 }
 
 const KEY = 'fortress-rogue.settings.v1';
