@@ -112,6 +112,8 @@ export function pairHint(first: TankId, second: TankId): PartyHint | undefined {
   const pair = [first, second];
   const other = (who: TankId) => first === who ? second : first;
   const has = (who: TankId) => pair.includes(who);
+  if (has('glen') && has('powder_alchemist')) return { title: '変身', text: 'ボルカの火の海でもグレンが火竜に変身。火竜の巣の炎でボルカの攻撃も強化' };
+  if (has('setsuna') && has('frost_witch')) return { title: '変身', text: 'フリージアが凍らせた地面を白狼で駆け、そばの仲間をかばう' };
   if (has('flower_fairy')) {
     const friend = other('flower_fairy');
     if (friend === 'smoke_alchemist') return { title: '毒の雲', text: '雲の毒を広げると、開花で多くの敵に追加ダメージ' };

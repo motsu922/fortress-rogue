@@ -13,14 +13,14 @@ export const EYE: Partial<Record<TankId, readonly [number, number]>> = {
   harmonia: [3, 41], marionetta: [13, 40], life_mage: [-2, 43],
   magnet_tinker: [2, 39], firework_maker: [9, 43], flag_captain: [-1, 39], gambler: [-2, 39],
   porter: [6, 50], clock_tinker: [1, 40], zakar: [-2, 48],
-  drax_hunter: [0, 48], baldo: [1, 49], olga: [2, 46], shino: [1, 40],
+  drax_hunter: [0, 48], baldo: [1, 49], olga: [2, 46], shino: [1, 40], glen: [0, 44], setsuna: [2, 43],
 };
 
 /** 既存の画像に追従。装備効果ごとの最小〜最大を 0〜1 とした値で、光の広さ・強さ・周期を変える。 */
 export function insightEye(body: Phaser.GameObjects.Image, id: TankId, q?: number, show = () => true) {
   if (q === undefined) return;
   const scene = body.scene;
-  const [dx, dy] = EYE[id] ?? [1, 41];
+  const base = EYE[id] ?? [1, 41];
   const glow = scene.add.graphics().setName('insight-eye').setDepth(body.depth + 0.1);
   body.parentContainer?.add(glow);
   const warm = q >= 0.85;
@@ -33,6 +33,8 @@ export function insightEye(body: Phaser.GameObjects.Image, id: TankId, q?: numbe
   const follow = () => {
     glow.setVisible(body.visible && body.active && show());
     if (!glow.visible) return;
+    const [dx, dy] = body.texture.key === 'sheet_form:glen_drake' ? [6, 49]
+      : body.texture.key === 'sheet_form:setsuna_wolf' ? [10, 49] : base;
     const x = dx * body.scaleX * (body.flipX ? -1 : 1), y = -dy * body.scaleY;
     const c = Math.cos(body.rotation), s = Math.sin(body.rotation);
     const pulse = (1 + Math.sin(scene.time.now * (0.003 + q * 0.004))) / 2;

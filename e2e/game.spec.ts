@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { HERO_LIST, TANKS } from '../src/data/tanks';
 import { GACHA } from '../src/data/gacha';
+import { xpForLevel } from '../src/meta/progression';
 import { mainValue } from '../src/meta/gear';
 
 /** ゲーム内の論理座標(1280x720)を画面座標に変換してクリック */
@@ -919,7 +920,7 @@ test('フローラの開花：種と効果、回復量を選んだわざに合�
   await tapNamedIn(page, 'Hud', 'weapon-2');
   await page.waitForFunction(() => {
     const s = (window as unknown as WindowBattle).__battleScene;
-    return (s.battle.bloomProgress ?? 0) > 0.58 && !!s.children.getByName('hero-special');
+    return (s.battle.bloomProgress ?? 0) > 0.58 && !!(s.children.getByName('hero-special') as Phaser.GameObjects.Container)?.getByName('skill-film-flower');
   });
   expect(await page.evaluate(() => (window as unknown as WindowBattle).__battleScene.battle.tanks[1].hp)).toBe(hp);
   await expectSpecialBehindUnits(page, ['hero-special'], true);
@@ -927,6 +928,150 @@ test('フローラの開花：種と効果、回復量を選んだわざに合�
   await page.waitForFunction(() => !(window as unknown as WindowBattle).__battleScene.children.getByName('hero-special'));
   expect(await page.evaluate(() => (window as unknown as WindowBattle).__battleScene.battle.tanks[1].hp)).toBeLessThan(hp);
 });
+
+for (const [id, form, motif] of [['glen', 'glen_drake', 'drake'], ['setsuna', 'setsuna_wolf', 'wolf']] as const) {
+  test('場で変身して大技を放つ ' + id, async ({ page }) => {
+    type Win = { __battleScene: import('../src/ui/BattleScene').BattleScene };
+    const errors: string[] = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('response', r => { if (r.status() >= 400 && r.url().includes('/sprites/')) errors.push(r.url()); });
+    await lowQuality(page);
+    await page.goto('/');
+    await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
+    await page.evaluate(tankId => {
+      const g = (window as unknown as { __game: Phaser.Game }).__game;
+      g.scene.stop('Title');
+      g.scene.start('Battle', { config: { mode: 'practice', team: [{ tankId, pilotId: null }], allyControl: 'all',
+        difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'fortress', seed: 11 } });
+    }, id);
+    const ownsTurn = () => page.waitForFunction(() => (window as unknown as Win).__battleScene?.isPlayerTurn);
+    const texture = () => page.evaluate(() =>
+      (window as unknown as { __battleScene: { views: { body: Phaser.GameObjects.Image }[] } }).__battleScene.views[0].body.texture.key);
+    await ownsTurn();
+    await page.waitForTimeout(650);
+    expect(await texture()).toBe('sheet_' + id);
+    await page.evaluate(() => {
+      const s = (window as unknown as Win).__battleScene;
+      s.setZoom(2, true);
+      s.cmdWeapon(1);
+      s.cmdFire();
+    });
+    await expect.poll(texture, { timeout: 3500 }).toBe('sheet_form:' + form);
+    await page.waitForTimeout(320);
+    await page.screenshot({ path: 'e2e/screenshots/form-' + id + '.png' });
+    await page.waitForFunction(() => {
+      const s = (window as unknown as Win).__battleScene;
+      return !s.battle.projectiles.length && s.isPlayerTurn;
+    }, null, { timeout: 18000 });
+    await page.evaluate(() => {
+      const s = (window as unknown as Win).__battleScene, t = s.battle.active!;
+      if (!s.battle.canAfford(t, s.battle.defOf(t).weapons[2])) s.cmdEndTurn();
+    });
+    await ownsTurn();
+    expect(await texture()).toBe('sheet_form:' + form);
+    await page.evaluate(() => {
+      const s = (window as unknown as Win).__battleScene;
+      s.cmdWeapon(2);
+      s.cmdFire();
+    });
+    await page.waitForFunction(key => {
+      const s = (window as unknown as Win).__battleScene;
+      const fx = s.children.getByName('hero-special') as Phaser.GameObjects.Container | null;
+      const spirit = fx?.getByName(key) as Phaser.GameObjects.Image | null;
+      const movie = fx?.getByName(key.replace('signature-', 'skill-film-')) as Phaser.GameObjects.Image | null;
+      return Number(spirit?.frame.name) === 2 && !!movie && Number(movie.frame.name) >= 10;
+    }, 'signature-' + motif, { timeout: 5000 });
+    await page.waitForTimeout(215);
+    await expectSpecialBehindUnits(page, ['hero-special']);
+    await page.screenshot({ path: 'e2e/screenshots/roar-' + id + '.png' });
+    await page.waitForFunction(() => {
+      const s = (window as unknown as Win).__battleScene;
+      return !s.children.getByName('hero-special') && !s.cinematic && s.specialHudAlpha === 1;
+    });
+    await page.evaluate(() => { (window as unknown as Win).__battleScene.battle.zones.length = 0; });
+    await expect.poll(texture).toBe('sheet_' + id);
+    expect(errors).toEqual([]);
+  });
+}
+
+// 全10人を同じ地形で実際に発動し、代表技と絵の取り違えや演出の残りを検知する。
+for (const [hero, weapon, motif] of [
+  ['abyss_knight', 'abyss_call', 'abyss'],
+  ['marionetta', 'grand_finale', 'curtain'],
+  ['harmonia', 'encore', 'lyre'],
+  ['flag_captain', 'banner_call', 'banner'],
+  ['storm_dragoon', 'thunder_spear', 'spear'],
+  ['zakar', 'meteor', 'skull'],
+  ['life_mage', 'life_flame', 'phoenix'],
+  ['star_princess', 'star_gate', 'stars'],
+  ['olga', 'rally', 'tome'],
+  ['seraph_knight', 'sanctuary', 'wings'],
+] as const) {
+  test('SSR専用演出 ' + hero + ' の ' + weapon, async ({ page }) => {
+    type WindowBattle = { __battleScene: import('../src/ui/BattleScene').BattleScene };
+    const errors: string[] = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await lowQuality(page);
+    await page.goto('/');
+    await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
+    await page.evaluate(id => {
+      const g = (window as unknown as { __game: Phaser.Game }).__game;
+      g.scene.stop('Title');
+      const team = [id, ...(id === 'harmonia' || id === 'flag_captain' ? ['storm'] : [])].map(tankId => ({ tankId, pilotId: null }));
+      g.scene.start('Battle', { config: { mode: team.length > 1 ? 'vsAi' : 'practice', team, allyControl: 'all',
+        difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'fortress', seed: 11 } });
+    }, hero);
+    await page.waitForFunction(id => {
+      const s = (window as unknown as WindowBattle).__battleScene;
+      if (!s?.isPlayerTurn) return false;
+      if (s.battle.active?.defId === id) return true;
+      s.cmdEndTurn(); // 味方が先に動く場合は待機して発動者の番まで進める。
+      return false;
+    }, hero, { timeout: 25000 });
+    await page.waitForTimeout(700);
+    const info = await page.evaluate(id => {
+      const s = (window as unknown as WindowBattle).__battleScene;
+      const b = s.battle, a = b.active!;
+      const ally = b.tanks.find(t => t.team === a.team && t !== a);
+      if (ally) {
+        ally.lastActSeq = 1;
+        ally.x = a.x + 50;
+        ally.y = a.y;
+      }
+      s.setZoom(1.5, true);
+      if (id === 'thunder_spear' || id === 'banner_call') {
+        for (let i = 0; i < 3 && s.atbSpeed !== 3; i++) s.cycleAtbSpeed();
+      }
+      const index = b.defOf(a).weapons.indexOf(id);
+      if (index >= 0) {
+        s.cmdWeapon(index);
+        s.cmdFire();
+      }
+      return { hero: a.defId, index };
+    }, weapon);
+    expect(info.hero).toBe(hero);
+    expect(info.index).toBeGreaterThanOrEqual(0);
+    await page.waitForFunction(key => {
+      const s = (window as unknown as WindowBattle).__battleScene;
+      const root = s.children.getByName('hero-special') as Phaser.GameObjects.Container | null;
+      const movie = root?.getByName(key) as Phaser.GameObjects.Image | null;
+      return movie && movie.texture.key === key && movie.alpha > .8 && Number(movie.frame.name) >= 10;
+    }, 'skill-film-' + motif, { timeout: 4000 });
+    await expectSpecialBehindUnits(page, ['hero-special']);
+    const covered = () => page.evaluate(() => {
+      const scene = (window as unknown as WindowBattle).__battleScene;
+      return scene.scene.get('Hud').children.getByName('special-cover')?.input?.enabled;
+    });
+    expect(await covered()).toBe(true);
+    await page.screenshot({ path: 'e2e/screenshots/ssr-' + motif + '.png' });
+    await page.waitForFunction(() => {
+      const s = (window as unknown as WindowBattle).__battleScene;
+      return !s.children.getByName('hero-special') && !s.cinematic && s.specialHudAlpha === 1;
+    }, null, { timeout: 6000 });
+    await expect.poll(covered).toBe(false);
+    expect(errors).toEqual([]);
+  });
+}
 
 test('SSRの大技：セラフィナは聖域を張ると白く光り、開始前の倍率に戻る', async ({ page }) => {
   type WindowBattle = { __battleScene: import('../src/ui/BattleScene').BattleScene };
@@ -982,7 +1127,11 @@ test('ヒバナの夜空の千輪：3つ目のわざで花火が開き、演出�
     s.cmdFire();
   });
   await page.waitForFunction(() => !!(window as unknown as WindowBattle).__battleScene.children.getByName('hero-special'), null, { timeout: 12000 });
-  await page.waitForTimeout(805);
+  await page.waitForFunction(() => {
+    const root = (window as unknown as WindowBattle).__battleScene.children.getByName('hero-special') as Phaser.GameObjects.Container;
+    const night = root?.getByName('skill-film-night') as Phaser.GameObjects.Image;
+    return night && Number(night.frame.name) >= 13;
+  });
   await expectSpecialBehindUnits(page, ['hero-special'], true);
   await page.screenshot({ path: 'e2e/screenshots/hibana-night.png' });
   await page.waitForFunction(() => {
@@ -1181,7 +1330,7 @@ test('シノ：構え直し・取り消し・2回目で発動、煙幕・紅月�
   });
   await page.waitForFunction(() => {
     const s = (window as unknown as { __battleScene: Scene }).__battleScene;
-    return (s.battle.flashProgress ?? 0) >= 0.45 && s.children.getByName('shino-cut');
+    return (s.battle.flashProgress ?? 0) >= 0.45 && s.children.getByName('shino-cut') && s.children.getByName('skill-film-moon');
   }, null, { timeout: 8000 });
   expect(await flashState()).toEqual({ hp: hpBefore, damage: damageBefore, cut: true });
   await expectSpecialBehindUnits(page, ['shino-veil', 'shino-cut']);
@@ -2772,7 +2921,7 @@ test('放置訓練：ホームと編成から入場し、3日分の成長・閃�
   await page.screenshot({ path: 'e2e/screenshots/training-first.png' });
   await tap('insight-ok');
   const first = await saveData(page);
-  expect(first.units[0].xp).toBe(Math.round(20 * 29 ** 1.6));
+  expect(first.units[0].xp).toBe(xpForLevel(30));
   expect(first.training.heroes[0].insight).toBeTruthy();
   expect(first.training.heroes[1].insight).toBeUndefined();
   await page.screenshot({ path: 'e2e/screenshots/training-board.png' });
@@ -2837,3 +2986,33 @@ test('訓練場の初期状態は1枠。解放条件と閃きの説明を表示�
   await tapNamedIn(page, 'Training', 'modal-close');
   await tapNamedIn(page, 'Training', 'training-back');
 });
+
+for (const [id, weapon, film] of [['storm','split','flare'], ['phantom_mirage','duel_shot','prism']] as const) {
+  test('レア別の強技 ' + film + ' は代表技だけで発動し操作を止めない', async ({ page }) => {
+    type Win = { __battleScene: import('../src/ui/BattleScene').BattleScene };
+    await lowQuality(page);
+    await page.goto('/');
+    await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
+    await page.evaluate(tankId => {
+      const g = (window as unknown as { __game: Phaser.Game }).__game;
+      g.scene.stop('Title');
+      g.scene.start('Battle', { config: { mode: 'practice', team: [{ tankId, pilotId: null }], allyControl: 'all',
+        difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'fortress', seed: 11 } });
+    }, id);
+    await page.waitForFunction(() => (window as unknown as Win).__battleScene?.isPlayerTurn);
+    await page.waitForTimeout(700);
+    await page.evaluate(w => {
+      const s = (window as unknown as Win).__battleScene;
+      s.cmdWeapon(s.battle.defOf(s.battle.active!).weapons.indexOf(w));
+      s.cmdFire();
+    }, weapon);
+    await page.waitForFunction(f => {
+      const s = (window as unknown as Win).__battleScene;
+      const root = s.children.getByName('hero-special') as Phaser.GameObjects.Container | null;
+      const fx = root?.getByName('skill-film-' + f) as Phaser.GameObjects.Image | null;
+      return fx && Number(fx.frame.name) >= 7 && s.specialHudAlpha === 1;
+    }, film, { timeout: 5000 });
+    await page.screenshot({ path: 'e2e/screenshots/shared-' + film + '.png' });
+    await page.waitForFunction(() => !(window as unknown as Win).__battleScene.children.getByName('hero-special'));
+  });
+}

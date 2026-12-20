@@ -25,7 +25,7 @@ export const HEAD_FIT: Record<string, LocalRect[]> = {
   storm: HERO, phantom: HERO, vulcan_titan: HERO, medic: HERO, commander: HERO, vulcan: HERO, phantom_mirage: HERO,
   crimson_sword: HERO, dragonblood: HERO, abyss_knight: HERO, seraph_knight: HERO, elf_archer: HERO, shadow_hunter: HERO,
   moon_witch: HERO, smoke_alchemist: HERO, anemone: HERO, iron_gunner: HERO, cat_blades: HERO, shadow_assassin: HERO,
-  hood_sword: HERO, shino: HERO, sakura_miko: HERO, twilight_priest: HERO, flower_fairy: HERO, powder_alchemist: HERO,
+  hood_sword: HERO, shino: HERO, glen: HERO, setsuna: HERO, sakura_miko: HERO, twilight_priest: HERO, flower_fairy: HERO, powder_alchemist: HERO,
   quick_gunner: HERO, magic_marksman: HERO, acrobat: HERO, harmonia: HERO, marionetta: HERO, gambler: HERO,
   shadow_guard: HERO, drax: HERO, abyss_summoner: HERO,
   drax_hunter: HERO, zakar: HERO, baldo: HERO, olga: HERO,

@@ -13,7 +13,7 @@ import { PLAYER_TEAM, barrelGeometry } from '../core/battle';
 import { MELEE } from '../meta/melee';
 import type { BattleEvent, TankState } from '../core/types';
 import { POWER_MAX, POWER_MIN, WIND_MAX } from '../data/balance';
-import { TANKS, weaponLabel } from '../data/tanks';
+import { TANKS, weaponDescription, weaponLabel } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import type { WeaponId } from '../data/weapons';
 import { EVO_MARK, evoName, evolutionText, signatureOf } from '../data/evolutions';
@@ -413,6 +413,9 @@ export class HudScene extends Phaser.Scene {
     });
     // 2本指のピンチで拡大率（狙い中なら取り消す）
     this.input.addPointer(1);
+    // 操作盤が消えた間だけ新しいタップを受け止める。既に触れていた指の解放は通常通り扱う。
+    this.specialCover = this.add.zone(640, 360, 4096, 2160).setDepth(10000).setInteractive().setName('special-cover');
+    this.specialCover.input!.enabled = false;
 
     this.g = this.add.graphics();
     this.dyn = this.add.graphics().setDepth(5);
@@ -1524,7 +1527,7 @@ export class HudScene extends Phaser.Scene {
     const title = textJP(this, -W / 2 + 22, 0, `${sig ? '★' : ''}${evoName(weaponLabel(def, wid, WEAPONS[wid].name), b.evoTier(t, wid))}`, 27, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 4);
     const lvT = textJP(this, W / 2 - 22, 4, `${b.starSkillMult(t) > 1 ? `赤星×${b.starSkillMult(t).toFixed(2)}　` : ''}スキルLv ${lv}/${PROGRESSION.skillMax}`, 20, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
     const tier = b.evoTier(t, wid);
-    const desc = textJP(this, -W / 2 + 22, 40, rtText((statSkillText(def.statSkill, wid) ? `${statSkillText(def.statSkill, wid)}\n` : '') + (tier ? `${w.description}\n【${EVO_MARK[tier]}】${evolutionText(wid, tier)}` : w.description), this.bs.realtime), 21, COLORS.text, { wordWrap: { width: W - 44, useAdvancedWrap: true }, lineSpacing: 4 });
+    const desc = textJP(this, -W / 2 + 22, 40, rtText((statSkillText(def.statSkill, wid) ? `${statSkillText(def.statSkill, wid)}\n` : '') + (tier ? `${weaponDescription(def, w)}\n【${EVO_MARK[tier]}】${evolutionText(wid, tier)}` : weaponDescription(def, w)), this.bs.realtime), 21, COLORS.text, { wordWrap: { width: W - 44, useAdvancedWrap: true }, lineSpacing: 4 });
     const st = textJP(this, -W / 2 + 22, 50 + desc.height, stats.join('　'), 21, COLORS.yellow, { wordWrap: { width: W - 44, useAdvancedWrap: true } });
     const H = 82 + desc.height + st.height;
     for (const o of [title, lvT, desc, st]) o.y -= H - 14;
@@ -2457,10 +2460,12 @@ export class HudScene extends Phaser.Scene {
   private cancelBtnText!: Phaser.GameObjects.Text;
   private cancelBtn!: Phaser.GameObjects.Zone;
 
+  private specialCover!: Phaser.GameObjects.Zone;
   private endBtn?: NeonButton;
   update(_t: number, deltaMs: number) {
     const alpha = this.pauseLayer || this.bs.battle.result ? 1 : this.bs.specialHudAlpha;
     this.cameras.main.setAlpha(alpha);
+    this.specialCover.input!.enabled = alpha < 0.5;
     if (this.bs.fortressAim && this.coachBox) this.updateShotCoach();
     if (this.bs.battle.result === 'victory') {
       this.updateFloats(Math.min(50, deltaMs) / 1000);

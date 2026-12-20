@@ -662,3 +662,30 @@ describe('キャラ固有スキル', () => {
   });
 });
 
+
+describe('下位SRの得意技（DECISIONS 584）', () => {
+  it('黄昏の吸命はHP割合が低い仲間を選び、回復封じ中の仲間には渡さない', () => {
+    const b = new Battle(setup(['twilight_priest', 'guardian', 'storm'], ['orc_warrior']));
+    const [eld, first, other, foe] = b.tanks;
+    first.hp = 80;
+    other.hp = 170;
+    expect(b.drainGift(eld, 100, .3)?.ally).toBe(first);
+    first.healBlock = 2;
+    const dealt = foe.hp;
+    detonate(b, eld.id, 'life_drain', foe.x, foe.y - 10, foe.id);
+    expect(first.hp).toBe(80);
+    expect(other.hp - 170).toBe(Math.round((dealt - foe.hp) * .3 * 1.15));
+    expect(other.hp).toBeGreaterThan(170);
+    expect(eld.hp).toBe(eld.maxHp);
+  });
+  it('決闘は移動を封じ、弱点の印で別の仲間を助ける', () => {
+    const b = new Battle(setup(['phantom_mirage', 'storm'], ['orc_warrior']));
+    const [lotte, ally, foe] = b.tanks;
+    foe.hp = foe.maxHp = 10000;
+    detonate(b, lotte.id, 'duel_shot', foe.x, foe.y - 10, foe.id);
+    expect(foe.rooted).toBe(true);
+    expect(foe.duel?.withId).toBe(lotte.id);
+    expect(b.markMult(ally, foe)).toBe(1.3);
+    expect(b.markMult(lotte, foe)).toBe(1);
+  });
+});

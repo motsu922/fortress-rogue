@@ -22,7 +22,7 @@ export const REACTIONS = {
 };
 
 /** 攻撃がすべて火になるキャラ */
-export const FIRE_USERS: readonly TankId[] = ['crimson_sword', 'powder_alchemist'];
+export const FIRE_USERS: readonly TankId[] = ['crimson_sword', 'powder_alchemist', 'glen'];
 /** 火の攻撃になるわざ */
 export const FIRE_WEAPONS: readonly WeaponId[] = ['meteor', 'fire_field', 'flame_wave', 'rekindle'];
 

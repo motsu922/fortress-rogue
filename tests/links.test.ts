@@ -145,8 +145,9 @@ describe('連鎖（味方の弾が体を通り抜けると、その味方の効�
     });
 
     it('追尾：銃弾は連鎖で追尾が乗っても曲がらない（真っ直ぐ。DECISIONS 254）', async () => {
-      const miss = await trace(null, 6);
-      const homing = await trace('moon_huntress', 6);
+      // ロッテの弾が4px太くなったため、味方を通過して敵をかすめずに飛び越す角度にする。
+      const miss = await trace(null, 8);
+      const homing = await trace('moon_huntress', 8);
       expect(miss.tr.impacts.some((im) => im.tankId === 2)).toBe(false);
       expect(homing.tr.links.length).toBe(1);
       expect(homing.tr.impacts.some((im) => im.tankId === 2)).toBe(false);

@@ -51,6 +51,7 @@ export type LimitedId =
   | 'dragonblood'
   | 'hood_sword'
   | 'shino'
+  | 'glen' | 'setsuna'
   | 'shadow_guard'
   | 'drax'
   | 'shadow_hunter'
@@ -264,6 +265,7 @@ export interface TankDef {
   projectile?: ProjectileStyle;
   /** 職業ごとの技の名前（未指定は武器の既定名） */
   weaponNames?: Partial<Record<WeaponId, string>>;
+  weaponDescriptions?: Partial<Record<WeaponId, string>>;
   /** ジャンプ力の倍率（既定1） */
   jumpMult?: number;
   /** 役割の分類（既定 attacker） */
@@ -279,6 +281,12 @@ export interface TankDef {
   buffTweak?: { attack?: number; haste?: number };
   /** 子守歌（ハルモニア。DECISIONS 462）：自分が眠らせた敵を起こす一撃 ×この値 */
   lullaby?: number;
+  /** 対応する場にいる間だけ変身。設置技は着弾点とは別に発射地点にも場を残す。 */
+  fieldForm?: {
+    element: 'fire' | 'ice'; name: string; sheet: string;
+    attack: number; taken: number;
+    cast: WeaponId; radius: number; turns: number; amount: number;
+  };
   /** 火薬師（ボルカ。DECISIONS 462）：味方の火の海の中にいる敵への自分の攻撃 ×この値 */
   pyro?: number;
   /** 秘宝「導きの指輪」：味方の弾がこの体を通ったとみなす幅に足す（px。DECISIONS 463） */
@@ -1033,7 +1041,7 @@ const LIMITED: TankDef[] = [
   // ── 騎士 ──
   limited('guardian', { id: 'crimson_sword', statSkill: { weapon: 'leap', kind: 'defense', mult: 0.5 }, rarity: 'SR', name: 'カイエン', epithet: '紅蓮の剣士', nameEn: 'KAIEN', role: '近接・突撃',
     description: '熱血の突撃隊長。考えるより先に剣が出る。傷つくほど燃え上がり、倒れそうになっても一度は踏みとどまる。',
-    maxHp: 1790, firepower: 0.95, moveRange: 130, weapons: ['leap', 'crimson_slash', 'flame_wave'], weaponNames: { crimson_slash: '紅蓮の剣閃', leap: '紅蓮突撃', flame_wave: '紅蓮の薙ぎ払い' },
+    maxHp: 1790, firepower: 1.08, moveRange: 150, weapons: ['leap', 'crimson_slash', 'flame_wave'], weaponNames: { crimson_slash: '紅蓮の剣閃', leap: '紅蓮突撃', flame_wave: '紅蓮の薙ぎ払い' },
     trait: { name: '背水', text: '減ったHPが多いほど攻撃と素早さが上がる（HPが0に近いほど攻撃 最大×1.3・素早さ 最大×1.3）・1戦に1回、倒れる一撃をHP1で耐える' },
     lastStand: { attack: 0.3, speed: 0.3 } }),
   limited('guardian', { id: 'dragonblood', statSkill: { weapon: 'wrath_burst', kind: 'missingHp', mult: 0.1 }, rarity: 'SR', name: 'ガルド', epithet: '竜血の戦士', nameEn: 'GARD', role: '近接・破壊',
@@ -1097,7 +1105,7 @@ const LIMITED: TankDef[] = [
     weaponNames: { normal: '薬瓶', poison: '毒煙の瓶', miasma_cloud: '瘴気の雲' } }),
   limited('vulcan_titan', { id: 'anemone', statSkill: { weapon: 'puppet_turret', kind: 'summonHp', mult: 0.2 }, rarity: 'SR', name: 'アネモネ', epithet: 'からくり人形使い', nameEn: 'ANEMONE', role: '設置・使い魔',
     description: '糸の指輪で木の人形を操る少女。自分では戦わず、からくりの使い魔を戦場に置いて戦わせる。危なくなったら糸の盾で身を守る。',
-    maxHp: 1150, firepower: 1.08, weapons: ['puppet_turret', 'puppet_guard'], signature: 'puppet_turret',
+    maxHp: 1210, firepower: 1.08, initiative: 16, weapons: ['puppet_turret', 'puppet_guard'], signature: 'puppet_turret',
     trait: { name: '人形使い', text: '攻撃は使い魔だけ・使い魔は置いた手番から味方の手番の終わりに撃ち、敵の攻撃を引きつける' } }),
   // ── 銃士 ──
   limited('phantom_mirage', { id: 'iron_gunner', rarity: 'SR', name: 'グレイヴ', epithet: '黒鉄の銃士', nameEn: 'GRAVE', role: '貫通・狙撃',
@@ -1128,9 +1136,9 @@ const LIMITED: TankDef[] = [
     trait: { name: '祓い返し', text: '自分の近くの仲間の毒・スロウ・凍結・移動封じ・眠りを祓い、着弾点にいちばん近い敵へそのまま移す' },
     weaponNames: { normal: '桜弾', sakura_field: '桜の結界', purge_return: '祓い返し' } }),
   limited('medic', { id: 'twilight_priest', statSkill: { weapon: 'life_drain', kind: 'targetHp', mult: 0.15 }, rarity: 'SR', name: 'エルド', epithet: '黄昏の司祭', nameEn: 'ELD', role: '回復・鼓舞',
-    description: '老いた司祭。傷の深い者ほど手厚く癒やす。',
-    maxHp: 1045, healCurse: 2, healCutAura: 1, healInvertAura: 0.5, weapons: ['life_drain', 'repair', 'rally'], lowHpHealMult: 1.15, delayMult: 1.0, buffTweak: { attack: 1.2, haste: 20 }, lowHpBuff: 1.5,
-    trait: { name: '黄昏の祈り', text: 'HPが半分以下の仲間を回復すると、回復量が1.15倍・祈りの鐘は攻撃 1.2倍、HPが半分以下の仲間には 1.3倍・手番を早める量は控えめ・吸命が当たった敵は手番2回のあいだ回復を受けない・いるだけで敵の回復は半分になり、その回復量の半分がダメージになる' },
+    description: '黄昏の光で敵の命を吸い、いちばん弱った仲間にも分け与える。',
+    maxHp: 1230, healCurse: 2, healCutAura: 1, healInvertAura: 0.5, weapons: ['life_drain', 'repair', 'rally'], lowHpHealMult: 1.15, delayMult: 1.0, buffTweak: { attack: 1.2, haste: 20 }, lowHpBuff: 1.5,
+    trait: { name: '黄昏の祈り', text: '吸命で自分と仲間1人を癒し、敵の回復を2手番封じる・HP半分以下の仲間には回復×1.15・祈りの鐘は攻撃×1.2、HP半分以下なら×1.3・敵の回復量を半減し、半分をダメージに変える' },
     weaponNames: { life_drain: '黄昏の吸命', repair: '黄昏の癒し', rally: '祈りの鐘' } }),
   limited('medic', { id: 'flower_fairy', rarity: 'SSR', name: 'フローラ', epithet: '花舞の妖精姫', nameEn: 'FLORA', role: '眠り・開花',
     description: '花畑の妖精の姫。花粉で毒と眠りを与え、開花で敵全員を攻撃する。弱体を重ねるほど花が強く咲く。',
@@ -1282,6 +1290,32 @@ const LIMITED: TankDef[] = [
     ratings: { hp: 1, power: 5, mobility: 5, delay: 5 },
     statSkill: undefined, stabEffect: undefined, hitRefundMove: undefined,
     trait: { name: '忍び足', text: '跳ぶときの移動力消費がなく、フックの消費は半分。煙幕で敵の間へ飛び込める。' } }),
+  limited('vulcan', { id: 'glen', rarity: 'SSR', name: 'グレン', epithet: '火竜の拳士', nameEn: 'GLEN', role: '変身・火力',
+    description: '火山の火口で竜の拳を授かった戦士。火の海に踏み込むと黒い鱗が全身を覆い、火竜の姿で豪炎を吐く。',
+    maxHp: 1260, firepower: 1.16, defense: 52, initiative: 24, moveRange: 115, moveSpeed: 48, jumpMult: 1, craterMult: 1,
+    weapons: ['normal', 'fire_field', 'flame_wave'], signature: 'flame_wave', homing: undefined,
+    weaponNames: { normal: '火拳', fire_field: '火竜の巣', flame_wave: '竜炎の咆哮' },
+    weaponDescriptions: {
+      normal: '炎をまとった拳から火球を放つ。毒の敵に引火し、凍った敵には溶解を起こす。',
+      fire_field: '発射時に足元に火の海を作って火竜化。着いた所にも火の海が残る。どちらも自分の手番3回ぶん。炎を出ると元に戻る。',
+      flame_wave: '火竜の咆哮で炎の衝撃波を放ち、近くの敵をまとめて吹き飛ばす。遠くへは届きにくい。',
+    },
+    fieldForm: { element: 'fire', name: '火竜', sheet: 'form:glen_drake', attack: 1.65, taken: 1, cast: 'fire_field', radius: 72, turns: 3, amount: 60 },
+    ratings: { hp: 3, power: 5, mobility: 4, delay: 3 },
+    trait: { name: '火竜化', text: '火竜の巣で足元にも火の海。敵味方の火の海にいる間は火竜に変身し攻撃1.65倍。火の海の害を受けず、全攻撃が火属性' } }),
+  limited('guardian', { id: 'setsuna', rarity: 'SSR', name: 'セツナ', epithet: '白狼の守り手', nameEn: 'SETSUNA', role: '変身・守護',
+    description: '雪原の道を守る盾の騎士。氷の上で白狼に変わり、吹雪の中でも迷わず仲間の前に立つ。',
+    maxHp: 1700, firepower: 1.06, defense: 145, moveRange: 120, intercept: 100, projectile: 'orb', barrelStyle: 'staff',
+    weapons: ['normal', 'frozen_ground', 'blizzard'], signature: 'blizzard',
+    weaponNames: { normal: '氷牙', frozen_ground: '白狼の庭', blizzard: '雪嵐の遠吠え' },
+    weaponDescriptions: {
+      normal: '氷の牙を放物線で飛ばす。白狼の姿ならさらに強力。',
+      frozen_ground: '発射時に足元を凍らせて白狼化。着いた所にも凍る大地を残す。自分の手番3回ぶん。敵は凍結し、仲間も氷の坂では滑る。',
+      blizzard: '着弾点に吹雪を呼ぶ。中で手番を迎えた敵にダメージを与え、歩ける距離を半分にする。自分の手番2回ぶん。吹雪の中でも白狼化。',
+    },
+    fieldForm: { element: 'ice', name: '白狼', sheet: 'form:setsuna_wolf', attack: 1.2, taken: 0.65, cast: 'frozen_ground', radius: 80, turns: 3, amount: 0 },
+    ratings: { hp: 5, power: 3, mobility: 4, delay: 3 },
+    trait: { name: '白狼化', text: '白狼の庭で足元も凍る。敵味方の凍る大地・吹雪で白狼に変身し攻撃1.2倍、被ダメージ35%減。氷で滑らず場の害を受けない。近くの仲間をかばう' } }),
   // ── 計画の枠の外（残しているキャラ） ──
   limited('guardian', { id: 'shadow_guard', enemyOnly: true, rarity: 'SR', name: '影盾の騎士', nameEn: 'SHADOW GUARD', role: '防御・壁役',
     description: '影の大盾を構える騎士。守りの壁を築き、そばの仲間への攻撃を和らげる。',
@@ -1787,11 +1821,15 @@ TANKS.vulcan_titan = {
 TANKS.phantom_mirage = {
   ...TANKS.phantom_mirage,
   firepower: 2.0,
-  maxHp: 1250,
+  maxHp: 1350,
+  initiative: 12,
+  delayMult: 0.85,
+  shotHitPad: 4,
+  markOnHit: { bonus: 0.3 },
   role: '決闘',
-  description: '長銃の名手。決闘の一弾を当てた敵を決闘の相手に指名する。相手への銃撃は2倍。相手は、ロッテ以外へのダメージが 0.35倍になる。強い敵を1体引き受けて仲間を守る。',
+  description: '長銃の名手。薄い壁を撃ち抜き、決闘の一弾を当てた敵の足を止める。相手への銃撃は2倍。相手は、ロッテ以外へのダメージが 0.35倍になる。強い敵を1体引き受けて仲間を守る。',
   weapons: ['bullet', 'duel_shot', 'rail'],
-  trait: { name: '決闘', text: '決闘の一弾を当てた敵と、自分の手番3回のあいだ決闘・相手への一撃 ×2・相手からロッテ以外へは ×0.35・銃弾は真っ直ぐ飛ぶ' },
+  trait: { name: '決闘', text: '決闘の一弾で移動を封じ、自分の手番3回のあいだ決闘・相手への一撃 ×2・相手からロッテ以外へは ×0.35・どの銃弾も命中で弱点の印を付け、仲間の次の一撃×1.3' },
   signature: 'duel_shot',
   weaponNames: { bullet: '銃撃', duel_shot: '決闘の一弾', rail: '狙撃' },
 };
@@ -1831,6 +1869,11 @@ export const SUPPORT_TANKS: TankDef[] = [TANKS.guardian, TANKS.medic, TANKS.comm
 /** 職業ごとの技の名前 */
 export function weaponLabel(def: TankDef, id: WeaponId, fallback: string): string {
   return def.weaponNames?.[id] ?? fallback;
+}
+
+/** 共通のわざでも足元の場など英雄固有の使い方を案内する。 */
+export function weaponDescription(def: TankDef, weapon: { id: WeaponId; description: string }): string {
+  return def.weaponDescriptions?.[weapon.id] ?? weapon.description;
 }
 
 /** 竜狩り（DECISIONS 479）の「大物」：ボスと、体の大きな魔物（当たり判定の面積がこの値以上。拡大後の画素） */

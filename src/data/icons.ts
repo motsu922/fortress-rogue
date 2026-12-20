@@ -5,7 +5,8 @@
 import type { TankDef } from './tanks';
 import type { WeaponId } from './weapons';
 
-export const ICON_IDS = ['bloom', 'purge_return', 'frozen_ground', 'miasma_cloud', 'drill_shot', 'abyss_call', 'knock_strike', 'wrath_burst', 'soul_chain', 'wing_rescue', 'crimson_slash', 'puppet_thread', 'star_gate', 'jump', 'hook', 'fire', 'end', 'swap', 'normal_archer', 'normal_mage', 'normal_alchemist', 'normal_gunner', 'normal_spear', 'normal_blade', 'double', 'split', 'rail', 'howitzer', 'meteor', 'airstrike', 'quake', 'terrain', 'piercer', 'bullet', 'bullet_pierce', 'island', 'rally', 'repair', 'holy', 'poison', 'snare', 'bulwark', 'guard', 'leap', 'stab', 'normal_cleric', 'thunder', 'ambush',
+export const FORM_ICONS = ['glen_fist', 'glen_nest', 'glen_roar', 'setsuna_fang', 'setsuna_garden', 'setsuna_howl'] as const;
+export const ICON_IDS = [...FORM_ICONS, 'bloom', 'purge_return', 'frozen_ground', 'miasma_cloud', 'drill_shot', 'abyss_call', 'knock_strike', 'wrath_burst', 'soul_chain', 'wing_rescue', 'crimson_slash', 'puppet_thread', 'star_gate', 'jump', 'hook', 'fire', 'end', 'swap', 'normal_archer', 'normal_mage', 'normal_alchemist', 'normal_gunner', 'normal_spear', 'normal_blade', 'double', 'split', 'rail', 'howitzer', 'meteor', 'airstrike', 'quake', 'terrain', 'piercer', 'bullet', 'bullet_pierce', 'island', 'rally', 'repair', 'holy', 'poison', 'snare', 'bulwark', 'guard', 'leap', 'stab', 'normal_cleric', 'thunder', 'ambush',
   // 固有スキル（docs/ART_PROMPTS_SKILL_ICONS.md）
   'moon_night', 'storm_cloud', 'sanctuary', 'dragon_leap', 'seraph_leap', 'root_arrow', 'thunder_spear', 'frost_bolt', 'moon_thunder', 'decoy', 'crimson_dash',
   'sakura_bless', 'sleep_pollen', 'moon_triple', 'powder_keg', 'time_sand', 'gold_flask', 'triple_shot', 'ricochet',
@@ -42,6 +43,8 @@ const ICON_ALIAS: Partial<Record<string, string>> = {};
 
 /** 共通のわざを作り変えて使うキャラ（ストーリーの専用キャラ。DECISIONS 479）の専用の絵（DECISIONS 497） */
 const HERO_ICON: Partial<Record<string, Partial<Record<string, string>>>> = {
+  glen: { normal: 'glen_fist', fire_field: 'glen_nest', flame_wave: 'glen_roar' },
+  setsuna: { normal: 'setsuna_fang', frozen_ground: 'setsuna_garden', blizzard: 'setsuna_howl' },
   zakar: { meteor: 'zakar_gate', airstrike: 'zakar_dragons' },
   drax_hunter: { terrain: 'drax_net', bulwark: 'drax_wall' },
   baldo: { knock_strike: 'baldo_repulse', bulwark: 'baldo_gate_shield' },
@@ -54,7 +57,7 @@ export function weaponIcon(def: TankDef, wid: WeaponId): string | undefined {
   const label = def.weaponNames?.[wid] ?? '';
   const normal = /槍|銛/.test(label) ? 'normal_spear' : /剣|刃|手裏剣|クナイ|短剣/.test(label) ? 'normal_blade' : NORMAL_BY_BASE[def.base ?? def.id];
   const own = HERO_ICON[def.id]?.[wid];
-  const id = wid === 'normal' ? normal : own && HAVE.has(own) ? own : HAVE.has(wid) ? wid : ICON_ALIAS[wid];
+  const id = own && HAVE.has(own) ? own : wid === 'normal' ? normal : HAVE.has(wid) ? wid : ICON_ALIAS[wid];
   return id && HAVE.has(id) ? iconKey(id) : undefined;
 }
 /** 操作ボタンのアイコン（跳ぶ・フック・放つ・待機・交代） */

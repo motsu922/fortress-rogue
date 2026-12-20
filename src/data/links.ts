@@ -163,6 +163,8 @@ export const LINK_BY_ID: Record<string, LinkDef> = {
   iron_gunner: { name: '徹甲の加工', kind: 'pierce', value: 2, also: [{ kind: 'power', value: 0.2 }], look: { proj: 'iron_gunner', color: 0xff7040 } },
   cat_blades: { name: '猫の気まぐれ', kind: 'knockback', value: 160, also: [{ kind: 'homing', value: 140 }], look: { proj: 'cat_blades', color: 0xe8e0ff } },
   shadow_assassin: { name: '影の貫き', kind: 'pierce', value: 2, also: [{ kind: 'vuln', value: 0.3 }] , awaken: { kind: 'execute', name: '影の処刑', color: 0xa040ff } },
+  glen: { name: '竜の残り火', kind: 'fire', value: 80, also: [{ kind: 'blast', value: 16 }], awaken: { kind: 'dragonBreath', name: '竜炎の息吹', color: 0xff6e27 } },
+  setsuna: { name: '白狼の吐息', kind: 'frost', value: 60, also: [{ kind: 'snare', value: 70 }], awaken: { kind: 'timeStop', name: '氷の静寂', color: 0x74eaff } },
   shino: { name: '抜刀', kind: 'pierce', value: 2, also: [{ kind: 'power', value: 0.25 }], awaken: { kind: 'crimsonSlash', name: '紅月一閃', color: 0xff3355 } },
   hood_sword: { name: '紅い執念', kind: 'drain', value: 0.3, also: [{ kind: 'power', value: 0.25 }] , awaken: { kind: 'crimsonSlash', name: '紅の斬閃', color: 0xff3040 } },
   sakura_miko: { name: '桜の加護', kind: 'heal', value: 90, also: [{ kind: 'scatter', value: 3 }], look: { proj: 'sakura_miko', color: 0xff9ac8, spin: true } },

@@ -14,6 +14,7 @@ import { effectLoads, familiarAnimKey, projectileLoads, registerEffect, register
 import type { FamiliarAnim, SpriteManifest } from '../rendering/spriteSheets';
 import { RAID_SHEET } from './airRaid';
 import { save } from '../meta/store';
+import { FORM_ICONS } from '../data/icons';
 
 const MANIFEST_KEY = 'sprite-manifest';
 import { FX_ATLAS, generateFxTextures, generateMiscTextures, generatePilotTextures, generateProjectileTextures, installLazyUnitTextures } from '../rendering/sprites';
@@ -35,7 +36,7 @@ export class BootScene extends Phaser.Scene {
     loadMenuBg(this, 'day');
     this.load.spritesheet(DESTINATIONS, 'ui/destinations.webp', { frameWidth: 204, frameHeight: 82 });
     // わざ・連鎖のアイコンは1枚の絵にまとめてある（公開先のファイル数の上限のため。DECISIONS 374）。create で1つずつに切り分ける
-    for (const id of ['iai', 'smoke_step', 'smoke_flash', 'night_fireworks']) this.load.image(`icon_${id}`, `sprites/icons/icon_${id}.webp`);
+    for (const id of ['iai', 'smoke_step', 'smoke_flash', 'night_fireworks', ...FORM_ICONS]) this.load.image(`icon_${id}`, `sprites/icons/icon_${id}.webp`);
     this.load.image(SKILL_ICONS_KEY, 'sprites/icons/skill_icons.png');
     this.load.json(SKILL_ICONS_KEY, 'sprites/icons/skill_icons.json');
     // メニューのアイコン（上の帯。DECISIONS 267）
@@ -130,7 +131,7 @@ export class BootScene extends Phaser.Scene {
     // 起動時はホームに立つ英雄、空襲の竜、特殊なシートだけ。ほかは表示時に読む。
     const party = new Set<string>(save.team.map(s => s.tank));
     for (const l of loads) {
-      if (!l.lookup.includes('@') && !l.lookup.includes(':') && l.lookup !== RAID_SHEET) {
+      if (l.lookup.startsWith('form:') || (!l.lookup.includes('@') && !l.lookup.includes(':') && l.lookup !== RAID_SHEET)) {
         // 起動時の3人も編成から外れたら解放・再読込できるようにする。
         deferSheet(l);
         if (!party.has(l.lookup)) continue;

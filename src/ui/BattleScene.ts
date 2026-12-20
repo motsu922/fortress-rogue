@@ -1,6 +1,7 @@
 import { teamMark } from '../rendering/teamMark';
 import { flowerHint } from './flowerHint';
-import { HeroSpecial, signatureAccent, SPECIAL_BACKDROP_DEPTH } from './heroSpecial';
+import { HeroSpecial, signatureAccent, SPECIAL_BACKDROP_DEPTH, BLOOM_SPEED, FLASH_SPEED, NIGHT_MS, castBeat } from './heroSpecial';
+import { requestSkillFilms, filmSprite, filmFrame } from './signatureArt';
 import { MELEE } from '../meta/melee';
 import { CONQUEST } from '../data/conquest';
 import { storyStage } from '../data/story';
@@ -95,6 +96,12 @@ const DEBRIS: Record<number, number[]> = {
 const HUD_TOP = 64;
 /** 場（火の海・結界・吹雪）の絵の濃さ。中のキャラが透けて見えるように（DECISIONS 353） */
 const ZONE_ART_ALPHA = 0.45;
+/** 変身先と大技のシートは本人が出場するときだけ読む。 */
+function battleSheetKeys({ tankId }: { tankId: TankId }) {
+  const form = TANKS[tankId].fieldForm;
+  return form ? [tankId, form.sheet, form.sheet + '_roar'] : [tankId];
+}
+
 /** 対戦の釣り合いの表を1人分の設定に（DECISIONS 352） */
 function pvpSetup(id: TankId): { hpMult: number; firepowerMult: number; noExecute?: boolean } {
   const t = pvpTune(id);
@@ -180,6 +187,8 @@ export class BattleScene extends Phaser.Scene {
   private acc = 0;
   private hitStop = 0;
   private special?: HeroSpecial;
+  /** 溜めの間、同じ手の発射・効果・数字をまとめて待たせる。 */
+  private castEvents?: BattleEvent[];
   private flashCues: ((progress: number) => void)[] = [];
   private lastSpecial = -Infinity;
   /** 直前の連鎖の時刻（続けて起きた連鎖は画面を止めない） */
@@ -261,6 +270,7 @@ export class BattleScene extends Phaser.Scene {
     this.hitStop = 0;
     this.special = undefined;
     this.flashCues = [];
+    this.castEvents = undefined;
     this.lastSpecial = -Infinity;
     this.lastLinkAt = -1e9;
     this.turretShow = null;
@@ -303,7 +313,8 @@ export class BattleScene extends Phaser.Scene {
     }
     const built = this.buildSetup();
     this.built = built;
-    requestSheets(this, built.setup.units.map((u) => u.tankId), undefined, true);
+    requestSkillFilms(this, built.setup.units);
+    requestSheets(this, built.setup.units.flatMap(battleSheetKeys), undefined, true);
   }
 
   /** 戦闘の設定（敵味方の構成・戦場）を作る。 */
@@ -443,7 +454,7 @@ export class BattleScene extends Phaser.Scene {
       cfg.dailyEvent = { kind, tier, paid: true };
       persist();
     }
-    const keep = new Set<string>(setup.units.map((u) => u.tankId));
+    const keep = new Set<string>(setup.units.flatMap(battleSheetKeys));
     this.time.delayedCall(1000, () => releaseSheets(this.textures, keep));
     this.battle = new Battle(setup);
     this.ai = new AiController(this.battle);
@@ -1265,7 +1276,7 @@ export class BattleScene extends Phaser.Scene {
       let dist = Infinity;
       for (const im of r.impacts) {
         for (const f of foes) {
-          dmg += b.hitFor(a, f, im.x, im.y, im.tankId, im.warhead, w.id, { dir: im.dir })?.damage ?? 0;
+          dmg += b.hitFor(a, f, im.x, im.y, im.tankId, im.warhead, w.id, { dir: im.dir, preview: true })?.damage ?? 0;
           dist = Math.min(dist, Math.hypot(im.x - f.x, im.y - (f.y - b.defOf(f).hitbox.h / 2)));
         }
       }
@@ -1623,7 +1634,7 @@ export class BattleScene extends Phaser.Scene {
       g.setAlpha(0.45);
       const w = r * look.widthMul;
       for (let i = 0; i < 2; i++) {
-        const im = this.add.image(x, y + r * 0.12, look.key).setOrigin(0.5, look.originY).setDepth(26).setAlpha(0).setFlipX(i === 1);
+        const im = this.add.image(x, y + r * 0.12, look.key).setOrigin(0.5, look.originY).setDepth(17).setAlpha(0).setFlipX(i === 1);
         const sc = w / im.width;
         im.setScale(sc * 0.6);
         art.push(im);
@@ -1677,7 +1688,7 @@ export class BattleScene extends Phaser.Scene {
       },
     });
     const name = kind === 'fire' ? '火の海' : kind === 'heal' ? '結界' : kind === 'ice' ? '凍る大地' : kind === 'miasma' ? '瘴気の雲' : kind === 'magnet' ? '大磁石' : '吹雪';
-    const label = this.add.text(x, y + r * 0.35 + 3, name, { fontFamily: FONT_JP, fontSize: '10px', color: css(color) }).setOrigin(0.5, 0).setResolution(4).setStroke('#120a10', 3).setDepth(35).setAlpha(0.85);
+    const label = this.add.text(x, y + r * 0.35 + 3, name, { fontFamily: FONT_JP, fontSize: '10px', color: css(color) }).setOrigin(0.5, 0).setResolution(4).setStroke('#120a10', 3).setDepth(17.2).setAlpha(0.85);
     const prev = this.zoneViews.get(id);
     if (prev) {
       prev.timer.remove();
@@ -1830,7 +1841,7 @@ export class BattleScene extends Phaser.Scene {
     // 日替わりの収集イベントは週替わりイベントの段と同じ装備レベル。上級のミミックは伝説の装備も落とす（DECISIONS 470）
     const ctx = { difficulty: c.difficulty, story: c.story, expeditionDepth: c.expedition?.depth, event: c.event ?? (c.dailyEvent ? { tier: c.dailyEvent.tier } : undefined) };
     const lv = dropLevel(ctx, boss);
-    const d = rollDrop(c.seed ?? 0, t.id, c.difficulty, boss || treasure, x, y, lv, legendChance(ctx, boss || (treasure && !!c.dailyEvent)));
+    const d = rollDrop(c.seed ?? 0, t.id, c.difficulty, boss || treasure, x, y, lv, legendChance(ctx, boss || (treasure && !!c.dailyEvent)), c.story?.stageId);
     if (!d) return;
     this.drops.push(d);
     this.time.delayedCall(650, () => this.spawnPillar(d));
@@ -1961,6 +1972,11 @@ export class BattleScene extends Phaser.Scene {
     this.ai.thinkBudgetMs = Math.max(10, Math.min(40, deltaMs * 0.6)); // DECISIONS 433：0.5→0.6
     if (this.hitStop > 0) {
       this.hitStop -= deltaMs;
+      if (this.hitStop <= 0 && this.castEvents) {
+        const events = this.castEvents;
+        this.castEvents = undefined;
+        this.feedEvents(events);
+      }
     } else {
       let speed = 1;
       if (this.slowMo > 0) {
@@ -1972,8 +1988,10 @@ export class BattleScene extends Phaser.Scene {
       // セミリアルタイム：戦闘速度（1〜3倍）。人が狙っている間は等倍。同じ固定ステップを多く回すだけ
       const fast = this.battle.atb && this.battle.phase !== 'aiming' ? this.atbSpeed : 1;
       // 倍速でも大技の間を保つ。紅月一閃は戦闘の刻みを進め、キャラと粒子だけをゆっくり動かす。
-      if (this.battle.flashProgress !== null) speed = 1 / SIM_SPEED;
-      else if (this.battle.bloomProgress !== null || this.special?.kind === 'night') speed = 1;
+      if (this.battle.flashProgress !== null) speed = FLASH_SPEED / SIM_SPEED;
+      else if (this.battle.bloomProgress !== null) speed = BLOOM_SPEED / SIM_SPEED;
+      else if (this.special?.kind === 'night') speed = 1460 / NIGHT_MS / SIM_SPEED;
+      else if (this.special && !this.special.shared) speed /= SIM_SPEED;
       else speed *= fast;
       this.acc += realDt * speed;
       let steps = 0;
@@ -2024,6 +2042,15 @@ export class BattleScene extends Phaser.Scene {
     if (this.aimFocus) this.aimShade.setPosition(cam.midPoint.x, cam.midPoint.y).setDisplaySize(cam.width * 2 / cam.zoom, cam.height * 2 / cam.zoom);
     this.views.forEach((v, i) => {
       const t = this.battle.tanks[i];
+      if (TANKS[t.defId].fieldForm) {
+        const form = this.battle.fieldFormOf(t);
+        if (v.setFieldForm(!!form) && form && !t.hidden) {
+          const fire = form.element === 'fire';
+          this.popup({ x: t.x, y: t.y - 48, text: form.name + '化！', color: fire ? 0xffa142 : 0x87ecff, big: true });
+          this.playFx(fire ? 'fire' : 'frost', t.x, t.y - 18, 84, SPECIAL_BACKDROP_DEPTH);
+          audio.buff();
+        }
+      }
       v.aiming = this.aiming;
       // 真上を狙っても目盛りに重ならず、角度を変えてもゲージが動かない高さ。
       v.aimTop = t === active && this.fortressAim && this.aimable && !this.hookAim
@@ -2803,6 +2830,20 @@ export class BattleScene extends Phaser.Scene {
 
   /** 戦闘の出来事を受け取る。使い魔の射撃があれば、そこから先は見せ場として1発ずつ順に出す（ターン制のみ） */
   private feedEvents(events: BattleEvent[]) {
+    // skillUsed は成功した操作の末尾。演出だけを先に開始し、発射や効果が出るコマまで次の物理ステップを止める。
+    // 遠距離は実際の着弾を待つ。開花・煙幕・花火はそれぞれの戦闘イベントに同期する。
+    const cast = events.find(e => e.type === 'skillUsed');
+    if (!this.battle.realtime && cast?.type === 'skillUsed' && !this.castEvents) {
+      const d = this.battle.defOf(this.tank(cast.unitId));
+      const a = d.rarity === 'SSR' && signatureAccent(d, cast.weaponId);
+      if (a && this.time.now - this.lastSpecial >= 850) {
+        this.handleEvent(cast);
+        this.castEvents = events.filter(e => e !== cast);
+        this.acc = 0;
+        this.holdFor(a.duration * castBeat(a.motif));
+        return;
+      }
+    }
     // 本当に飛んでいく使い魔の弾（aimed）は、見せ場の作り物の弾を出さない（DECISIONS 441）
     const isShot = (e: BattleEvent) => (e.type === 'turret' && e.state === 'shot' && !e.aimed && e.tx !== undefined && e.ty !== undefined) || this.isStormPulse(e) || e.type === 'turnEffect';
     const k = this.battle.realtime ? -1 : events.findIndex(isShot);
@@ -3075,7 +3116,9 @@ export class BattleScene extends Phaser.Scene {
   private smokeFlash(id: number, at: { x: number; y: number }, hit: boolean) {
     const terrain = this.battle.terrain;
     const veil = this.add.rectangle(terrain.width / 2, terrain.height / 2, terrain.width + 2200, terrain.height + 1800, 0x060214, 0.9).setDepth(SPECIAL_BACKDROP_DEPTH).setName('shino-veil');
-    this.startCinematic(at.x, at.y, Math.min(3.4, this.zoomLevel * 1.3 + 0.15), 1020, 0.3);
+    this.startCinematic(at.x, at.y, Math.min(3.4, this.zoomLevel * 1.3 + 0.15), 1440, 0.3);
+    const moon = filmSprite(this, 'moon')?.setPosition(at.x, at.y).setDepth(SPECIAL_BACKDROP_DEPTH + .05);
+    audio.heroChord([196, 147, 98]);
     // 近距離で投げると発射時の光が残ったままスローになる。暗幕の奥で消す。
     for (const fx of this.fxSprites) if (fx.start === ASTRAL.gate) fx.img.setDepth(SPECIAL_BACKDROP_DEPTH - 0.1);
     this.acc = 0; // 倍速で残ったシミュレーション時間を暗転直後にまとめて使わない。
@@ -3093,6 +3136,8 @@ export class BattleScene extends Phaser.Scene {
       return cut;
     };
     this.flashCues.push(progress => {
+      const width = 1240 / this.cameras.main.zoom;
+      moon?.setFrame(filmFrame(progress)).setDisplaySize(width, width * 9 / 16).setAlpha(Math.min(1, progress * 7));
       if (progress < 0.3) return;
       const line = cut ??= drawCut();
       const sweep = Math.min(1, (progress - 0.3) / 0.15);
@@ -3100,7 +3145,8 @@ export class BattleScene extends Phaser.Scene {
       line.setScale(1 - (1 - sweep) ** 3, 1 - 0.93 * fade).setAlpha(1 - 0.65 * fade);
       if (progress < 1) return;
       line.destroy();
-      this.tweens.add({ targets: veil, alpha: 0, duration: 210, onComplete: () => veil.destroy() });
+      if (hit) audio.impactBass(82);
+      this.tweens.add({ targets: moon ? [veil, moon] : veil, alpha: 0, duration: 280, onComplete: () => { veil.destroy(); moon?.destroy(); } });
       if (!hit) this.popup({ x: at.x, y: at.y - 30, text: '範囲外', color: 0xcdb4ff });
     });
   }
@@ -3109,9 +3155,9 @@ export class BattleScene extends Phaser.Scene {
     return this.special?.hudAlpha ?? 1;
   }
 
-  private showSpecial(kind: ConstructorParameters<typeof HeroSpecial>[1]) {
+  private showSpecial(kind: ConstructorParameters<typeof HeroSpecial>[1], caster?: TankState) {
     this.special?.destroy();
-    this.special = new HeroSpecial(this, kind, this.effects.intensity < 1);
+    this.special = new HeroSpecial(this, kind, caster);
     this.lastSpecial = this.time.now;
   }
 
@@ -3123,15 +3169,30 @@ export class BattleScene extends Phaser.Scene {
           this.views[t.id]?.fire(true);
           this.showSpecial('flower');
           const frame = this.specialFrame();
-          this.startCinematic(frame.x, frame.y, frame.zoom, 960, 1);
+          this.startCinematic(frame.x, frame.y, frame.zoom, 1450, 1);
           this.manualPan = null;
           if (this.cinematic) this.setZoom(this.userZoom, false, true);
           break;
         }
         const accent = signatureAccent(this.battle.defOf(t), e.weaponId);
-        if (!accent || !this.evMine || this.time.now - this.lastSpecial < 850) break;
-        this.showSpecial(accent);
-        this.startCinematic(t.x, t.y - 30, Math.min(3.4, this.zoomLevel * 1.25 + 0.22), 340, 0.58);
+        if (!accent || !this.evMine) break;
+        if (this.battle.defOf(t).rarity !== 'SSR') {
+          // R・SRは発動の手応えだけ。操作・カメラ・物理を止めない。
+          if (!this.special) this.special = new HeroSpecial(this, accent, t);
+          break;
+        }
+        if (this.time.now - this.lastSpecial < 850) break;
+        this.showSpecial(accent, t);
+        let zoom = Math.min(3.4, this.zoomLevel * accent.zoom + 0.15);
+        let y = t.y - 30;
+        // 深淵の軍勢は段差の下に出た影の騎士まで見えるよう、上下の余白を取る。
+        if (accent.motif === 'abyss') {
+          const ys = [y, ...this.battle.turrets.filter(q => q.kind === 'shadow' && q.ownerId === t.id).map(q => q.y - 22)];
+          const top = Math.min(...ys), bottom = Math.max(...ys);
+          y = (top + bottom) / 2;
+          zoom = Math.max(BattleScene.ZOOM_MIN, Math.min(zoom, 460 / (bottom - top + 72)));
+        }
+        this.startCinematic(t.x, y, zoom, Math.round(accent.duration * 0.66), accent.slow);
         break;
       }
       case 'turnStart': {
@@ -3193,8 +3254,8 @@ export class BattleScene extends Phaser.Scene {
           if (this.special?.kind !== 'night') {
             this.showSpecial('night');
             const frame = this.specialFrame(e);
-            this.startCinematic(frame.x, frame.y, frame.zoom, 1170, 1);
-            this.stopFor(440);
+            this.startCinematic(frame.x, frame.y, frame.zoom, 1630, 1);
+            this.stopFor(NIGHT_MS * castBeat('night'));
           }
         } else if (e.weaponId === 'airstrike') {
           // 信号弾：発煙と、上空を横切る爆撃機
@@ -3208,6 +3269,7 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
       case 'explosion': {
+        this.special?.impact(e.ownerId, e.weaponId);
         this.endShot(e.projId, e.x, e.y);
         const w = WEAPONS[e.weaponId];
         const colors: number[] = [];

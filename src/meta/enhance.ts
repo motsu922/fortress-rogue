@@ -4,6 +4,7 @@
  */
 import { noteDaily } from './daily';
 import { Rng } from '../core/rng';
+import { chapterOf } from '../data/story';
 import type { Difficulty } from '../core/types';
 import { BOOKS, MATERIALS, MATERIAL_DROP, MATERIAL_LIST } from '../data/materials';
 import type { MaterialId } from '../data/materials';
@@ -22,6 +23,7 @@ export interface BattleLoot {
   /** ライバル冒険者入りの強敵 */
   elite?: boolean;
   boss?: boolean;
+  storyId?: string;
 }
 
 function addBag(out: MaterialBag, add: MaterialBag, times = 1): void {
@@ -31,12 +33,23 @@ function addBag(out: MaterialBag, add: MaterialBag, times = 1): void {
 /** 戦闘で手に入る素材（同じ戦闘なら同じ物） */
 export function battleMaterials(seed: number, loot: BattleLoot): MaterialBag {
   const out: MaterialBag = {};
+  const part = loot.storyId ? chapterOf(loot.storyId)?.part : undefined;
+  const books = part ? MATERIAL_DROP.storyBooks[part - 1] : undefined;
   addBag(out, loot.win ? MATERIAL_DROP.win[loot.difficulty] : MATERIAL_DROP.lose);
-  if (loot.win && loot.elite) addBag(out, MATERIAL_DROP.elite);
   if (loot.win && loot.boss) addBag(out, MATERIAL_DROP.boss);
+  if (loot.win && books) {
+    for (const id of BOOKS) delete out[id];
+    addBag(out, books.win);
+    if (loot.boss) addBag(out, books.boss);
+  }
+  if (loot.win && loot.elite) addBag(out, MATERIAL_DROP.elite);
   const rng = new Rng(((seed >>> 0) ^ 0x5bd1e995) >>> 0);
   for (let i = 0; i < loot.kills; i++) {
-    for (const [k, p] of Object.entries(MATERIAL_DROP.perKill) as [MaterialId, number][]) if (rng.next() < p) out[k] = (out[k] ?? 0) + 1;
+    // 確率が0でも抽選の順序は変えず、同じ種の石の内訳を保つ。
+    for (const [k, p] of Object.entries(MATERIAL_DROP.perKill) as [MaterialId, number][]) {
+      const chance = books && k === 'book_m' ? books.perKillM : p;
+      if (rng.next() < chance) out[k] = (out[k] ?? 0) + 1;
+    }
   }
   // 表示の順（素材の一覧の順）にそろえる
   const sorted: MaterialBag = {};

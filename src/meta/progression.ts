@@ -12,9 +12,11 @@ export const PROGRESSION = {
   /** ★5までの最大レベル。★6で35、その上は星1つごとに +1（赤★6で41） */
   maxLevelBase: 30,
   maxLevelStar6: 35,
-  /** レベル L に必要な累計経験値 = xpBase × (L-1)^xpExp */
+  /** Lv5までは旧カーブ。その後は伸びを緩やかにする（DECISIONS 585、仮） */
   xpBase: 20,
   xpExp: 1.6,
+  xpKnee: 5,
+  xpExtra: 8,
   /** このレベルごとにスキルポイント +1 */
   levelsPerPoint: 5,
   skillMax: 5,
@@ -31,8 +33,23 @@ export function maxLevelFor(stars: number): number {
 export function maxLevel(u: HeroUnit): number {
   return maxLevelFor(u.stars);
 }
-export function xpForLevel(level: number): number {
+function baseXp(level: number): number {
   return Math.round(PROGRESSION.xpBase * Math.max(0, level - 1) ** PROGRESSION.xpExp);
+}
+
+export function xpForLevel(level: number): number {
+  return baseXp(level) + PROGRESSION.xpExtra * Math.max(0, level - PROGRESSION.xpKnee) ** 2;
+}
+
+/** 旧セーブを一度だけ変換。レベルと次のレベルまでの進み具合を保つ。 */
+export function migrateLegacyXp(xp: number): number {
+  const cap = maxLevelFor(STAR_MAX);
+  let level = 1;
+  while (level < cap && xp >= baseXp(level + 1)) level++;
+  if (level === cap) return xpForLevel(cap);
+  const progress = (xp - baseXp(level)) / (baseXp(level + 1) - baseXp(level));
+  const start = xpForLevel(level);
+  return start + Math.round(progress * (xpForLevel(level + 1) - start));
 }
 export function levelFromXp(xp: number, cap: number = maxLevelFor(STAR_MAX)): number {
   let l = 1;

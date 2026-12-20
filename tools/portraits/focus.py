@@ -12,6 +12,7 @@ from PIL import Image
 MIN_W = 34
 BAND = 150
 OVERRIDE: dict[str, tuple[int, int]] = {
+    'glen': (183, 18), 'setsuna': (279, 17),
     'abyss_knight': (238, 135),  # 兜の角の上から
     'dragonblood': (224, 62),  # 髪が上で切れないように
     'flag_captain': (232, 205),  # 旗と槍先ではなく顔の上から（レオナ。DECISIONS 480）

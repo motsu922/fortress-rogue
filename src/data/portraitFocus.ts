@@ -24,6 +24,7 @@ export const PORTRAIT_FOCUS: Partial<Record<TankId, readonly [number, number]>> 
   guardian: [255, 79],
   harmonia: [244, 36],
   shino: [283, 45],
+  glen: [183, 18], setsuna: [279, 17],
   hood_sword: [224, 334],
   iron_gunner: [254, 249],
   magic_marksman: [255, 197],

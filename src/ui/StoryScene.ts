@@ -6,6 +6,7 @@ import Phaser from 'phaser';
 import { menuDock, menuIconKey } from './menuDock';
 import { audio } from '../audio/audio';
 import { REWARDS } from '../data/gacha';
+import { storyGearRates } from '../meta/drops';
 import { PART_NAME, STORY, STORY_PARTS, STORY_REWARD, chapterOf, partOf, storyStage } from '../data/story';
 import type { StoryChapter, StoryStage } from '../data/story';
 import { TANKS } from '../data/tanks';
@@ -521,6 +522,13 @@ export class StoryScene extends Phaser.Scene {
         c.add(st);
       }
     });
+    const rates = storyGearRates(s.id);
+    if (rates) {
+      const pct = (p: number) => Math.round(p * 1000) / 10 + '%';
+      const line = `通常の装備　R ${pct(1 - rates.SR - rates.SSR)}　SR ${pct(rates.SR)}　SSR ${pct(rates.SSR)}`;
+      c.add(this.add.graphics().fillStyle(0x40260e, .9).fillRoundedRect(x + 520, y + 445, 440, 32, 9));
+      c.add(textJP(this, x + 740, y + 461, line, 18, 0xffedb6).setOrigin(0.5));
+    }
     if (stars > 0) {
       c.add(
         new NeonButton(this, x + 200, y + 520, {

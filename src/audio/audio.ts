@@ -1,7 +1,7 @@
 import { BGM, TITLE_BGM, bgmUrl } from '../data/bgm';
 import type { BgmId } from '../data/bgm';
 import { settings } from '../ui/settings';
-import { COMMON_SFX_IDS, SFX_DEFAULT_VOL, SFX_VOL, sfxUrl } from '../data/sfx';
+import { COMMON_SFX_IDS, SFX_BASS, SFX_DEFAULT_VOL, SFX_VOL, sfxUrl } from '../data/sfx';
 import type { SfxId } from '../data/sfx';
 import { fetchAudioData } from './fetchAudio';
 
@@ -53,7 +53,15 @@ class AudioEngine {
       this.master.connect(limiter);
       limiter.connect(this.ctx.destination);
       this.sfxBus = this.ctx.createGain();
-      this.sfxBus.connect(this.master);
+      // 効果音だけ。端末で鳴らしにくい超低音を抑え、低音とその倍音に厚みを出す。
+      const rumble = this.ctx.createBiquadFilter();
+      rumble.type = 'highpass';
+      rumble.frequency.value = 36;
+      const body = this.ctx.createBiquadFilter();
+      body.type = 'lowshelf';
+      body.frequency.value = 235;
+      body.gain.value = 3.5;
+      this.sfxBus.connect(rumble).connect(body).connect(this.master);
       this.bgmBus = this.ctx.createGain();
       this.bgmBus.gain.value = 0.32;
       this.bgmBus.connect(this.master);
@@ -146,6 +154,8 @@ class AudioEngine {
     this.stopJingle();
     this.stopBgm();
     this.ctx = null;
+    this.bassWave = undefined;
+    this.lastBass.clear();
     this.master = this.sfxBus = this.bgmBus = null;
     this.stalled = false;
     this.gestureTries = 0;
@@ -188,7 +198,37 @@ class AudioEngine {
     return this.sampleAt(id, this.ctx.currentTime + when, vol, rate);
   }
 
+  /** 低音に2・3倍の周波数を少し混ぜ、小さなスピーカーでも音程を残す。 */
+  private bassWave?: PeriodicWave;
+  private lastBass = new Map<SfxId, number>();
+  private bassAt(id: SfxId, at: number, vol = 1) {
+    const ctx = this.ctx, bus = this.sfxBus;
+    if (!ctx || !bus || !settings.sfx || vol <= 0) return;
+    // 範囲攻撃の同時ヒットで同じ低音が重なるのを避ける。虹の2音は200ms間隔。
+    const last = this.lastBass.get(id);
+    if (last !== undefined && Math.abs(at - last) < .045) return;
+    this.lastBass.set(id, at);
+    const [from, to, sec, level, tail] = SFX_BASS[id];
+    const wave = this.bassWave ??= ctx.createPeriodicWave([0, 0, 0, 0], [0, 1, .44, .19]);
+    const play = (t: number, hz: number, end: number, dur: number, gain: number) => {
+      const osc = ctx.createOscillator(), amp = ctx.createGain();
+      osc.setPeriodicWave(wave);
+      osc.frequency.setValueAtTime(hz, t);
+      osc.frequency.exponentialRampToValueAtTime(end, t + dur * .64);
+      amp.gain.setValueAtTime(0, t);
+      amp.gain.linearRampToValueAtTime(gain, t + .006);
+      amp.gain.linearRampToValueAtTime(gain * .62, t + dur * .23);
+      amp.gain.exponentialRampToValueAtTime(.0001, t + dur);
+      osc.connect(amp).connect(bus);
+      osc.start(t);
+      osc.stop(t + dur + .01);
+    };
+    play(at, from, to, sec, level * vol);
+    if (tail) play(at + sec * .42, tail, tail, sec * .88, level * vol * .62);
+  }
+
   private sampleAt(id: SfxId, startAt: number, vol = 1, rate = 1): AudioBufferSourceNode | null {
+    this.bassAt(id, startAt, vol);
     const buf = this.sfxBufs.get(id);
     if (!buf || !this.ctx || !this.sfxBus) return null;
     const src = this.ctx.createBufferSource();
@@ -247,6 +287,7 @@ class AudioEngine {
   crystalChord(high: boolean) {
     if (!this.ok) return;
     const base = high ? 554.37 : 369.99;
+    this.tone('triangle', base / 4, base / 4, .66, .097);
     for (const [i, ratio] of [1, 1.5, 2, 3].entries()) {
       this.tone('sine', base * ratio, base * ratio, 1.1, 0.086 / ratio, i * 0.075);
     }
@@ -303,6 +344,7 @@ class AudioEngine {
   }
   tick() {
     if (!this.ok) return;
+    this.tone('sine', 196, 147, .047, .031);
     this.tone('triangle', 1100, 1100, 0.015, 0.03);
   }
   /** 弓弦の音（弦が弾ける音＋風切り）。heavy は大技（低い魔力のうなり） */
@@ -346,7 +388,9 @@ class AudioEngine {
     this.tone('square', 300, 120, 0.15, 0.15);
   }
   nearMiss() {
-    if (this.ok) this.noise(0.18, 4100, 0.11, 2.5, 790, 'bandpass');
+    if (!this.ok) return;
+    this.tone('sine', 175, 87, .21, .069);
+    this.noise(0.18, 4100, 0.11, 2.5, 790, 'bandpass');
   }
   perfect(sharp = false) {
     if (!this.ok) return;
@@ -403,10 +447,31 @@ class AudioEngine {
     this.tone('sawtooth', 120, 400, 0.25, 0.12);
     this.noise(0.2, 3000, 0.15, 1, 800, 'bandpass');
   }
+  /** 筋の通った低音＋小型スピーカーにも残る倍音。連続ヒットでも最初の一撃だけ。 */
+  impactBass(note: number, power = 1) {
+    if (!this.ok) return;
+    const root = note / 2 ** Math.floor(Math.log2(note / 62));
+    this.tone('sine', root * 1.75, root * .72, .44, .24 * power);
+    this.tone('triangle', root * 3, root * 2, .24, .105 * power, .018);
+    this.tone('sine', root * 1.5, root, .25, .085 * power, .16);
+  }
+  /** SSRの登場音。既存の発射音と当たり音を残し、短い和音を重ねる。 */
+  heroChord(notes: readonly number[]) {
+    if (!this.ok) return;
+    if (notes[0] >= 250) {
+      const low = notes[0] / 2 ** Math.floor(Math.log2(notes[0] / 92));
+      this.tone('triangle', low, low, .56, .119);
+    }
+    for (const [i, hz] of notes.entries()) {
+      const bass = hz < 250;
+      this.tone(bass ? 'triangle' : 'sine', hz * (bass ? 1.4 : 0.99), hz, 0.38, bass ? 0.13 : 0.065, .055 + i * .075);
+    }
+  }
   /** 花びらを開く上行の和音。 */
   bloomChime() {
     if (!this.ok) return;
     if (this.sample('bloom')) return;
+    this.tone('triangle', 131, 131, .63, .114);
     for (const [i, hz] of [523, 659, 784, 988, 1047, 1568].entries()) {
       this.tone('sine', hz, hz * 1.005, 0.42, 0.095, i * 0.095);
     }
@@ -415,6 +480,7 @@ class AudioEngine {
   fireworkWhistle() {
     if (!this.ok) return;
     if (this.sample('firework_launch')) return;
+    this.tone('triangle', 82, 164, .33, .116);
     this.tone('sine', 650, 1820, 0.35, 0.1);
     this.noise(0.34, 700, 0.13, 1.6, 3500, 'bandpass');
   }
@@ -541,6 +607,7 @@ class AudioEngine {
     }
     if (!settings.sfx) return;
     if (!this.chargeOsc) {
+      this.bassAt('charge', this.ctx.currentTime);
       const buf = this.sfxBufs.get('charge');
       const gain = this.ctx.createGain();
       if (buf) {

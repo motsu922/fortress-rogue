@@ -13,7 +13,7 @@ import { speedOf } from '../data/turns';
 import type { BannerId } from '../data/gacha';
 import { PILOTS } from '../data/pilots';
 import type { PilotId } from '../data/pilots';
-import { HERO_LIST, TANKS, weaponLabel } from '../data/tanks';
+import { HERO_LIST, TANKS, weaponDescription, weaponLabel } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
 import { Effects } from '../effects/effects';
 import { pull, pullCost, pullWithTicket, setPickup } from '../meta/gacha';
@@ -553,7 +553,7 @@ export class GachaScene extends Phaser.Scene {
         c.add(textJP(this, rx + inset + 14, ry + 12, `${isSig ? '★ ' : ''}${weaponLabel(t, wid, WEAPONS[wid].name)}`, 21, isSig ? COLORS.yellow : COLORS.text).setName(`hero-info-skill-${n}`));
         if (w.instant) c.add(textJP(this, rx + rw - 14, ry + 14, '押すだけで発動', 14, COLORS.cyan).setOrigin(1, 0));
         const lines = Math.max(1, Math.floor((rowH - 84) / 20));
-        c.add(textJP(this, rx + inset + 14, ry + 42, (statSkillText(t.statSkill, wid) ? `${statSkillText(t.statSkill, wid)}\n` : '') + w.description, 15, COLORS.text, { wordWrap: { width: rw - inset - 28, useAdvancedWrap: true }, lineSpacing: 2 }).setMaxLines(lines));
+        c.add(textJP(this, rx + inset + 14, ry + 42, (statSkillText(t.statSkill, wid) ? `${statSkillText(t.statSkill, wid)}\n` : '') + weaponDescription(t, w), 15, COLORS.text, { wordWrap: { width: rw - inset - 28, useAdvancedWrap: true }, lineSpacing: 2 }).setMaxLines(lines));
         const st = skillStats(w, { firepower: t.firepower, lv: 1, turnCd: cooldownTurns(w, DEFAULT_DELAYS), defense: t.defense }).join('　');
         c.add(textJP(this, rx + inset + 14, ry + rowH - 34, st, 15, COLORS.green, { wordWrap: { width: rw - inset - 28, useAdvancedWrap: true } }).setMaxLines(1));
       });
@@ -563,7 +563,7 @@ export class GachaScene extends Phaser.Scene {
         body: t.weapons
           .map((wid) => {
             const w = ws[wid] ?? WEAPONS[wid];
-            return `${sig === wid ? '★' : '・'}${weaponLabel(t, wid, WEAPONS[wid].name)}\n${statSkillText(t.statSkill, wid) ? `${statSkillText(t.statSkill, wid)}\n` : ''}${w.description}\n${skillStats(w, { firepower: t.firepower, lv: 1, turnCd: cooldownTurns(w, DEFAULT_DELAYS), defense: t.defense }).join('　')}`;
+            return `${sig === wid ? '★' : '・'}${weaponLabel(t, wid, WEAPONS[wid].name)}\n${statSkillText(t.statSkill, wid) ? `${statSkillText(t.statSkill, wid)}\n` : ''}${weaponDescription(t, w)}\n${skillStats(w, { firepower: t.firepower, lv: 1, turnCd: cooldownTurns(w, DEFAULT_DELAYS), defense: t.defense }).join('　')}`;
           })
           .join('\n\n'),
       }), 'zoom-hero-info-skills');

@@ -55,6 +55,9 @@ class FakeCtx {
   createGain() {
     return this.node();
   }
+  createBiquadFilter() {
+    return { ...this.node(), type: 'lowpass', frequency: { value: 350 } };
+  }
   createDynamicsCompressor() {
     return this.node();
   }

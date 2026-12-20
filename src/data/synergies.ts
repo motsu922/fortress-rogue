@@ -36,6 +36,8 @@ export const TEAM_EXAMPLES: readonly { members: readonly [TankId, TankId, TankId
   { members: ['elf_archer', 'storm', 'guardian'], text: '足場と盾を作り、弓の射線を確保' },
   { members: ['anemone', 'clock_tinker', 'marionetta'], text: 'からくりを一斉に強化' },
   { members: ['sakura_miko', 'firework_maker', 'star_princess'], text: '桜の加護で花火と星を散らす' },
+  { members: ['glen', 'powder_alchemist', 'smoke_alchemist'], text: '火の海で火竜化、毒をまいた敵に引火' },
+  { members: ['setsuna', 'frost_witch', 'flower_fairy'], text: '凍る大地で白狼化、凍結とスロウに開花' },
   { members: ['powder_alchemist', 'smoke_alchemist', 'frost_witch'], text: '毒には引火、凍結には溶解' },
   { members: ['gambler', 'olga', 'harmonia'], text: '師の教えと再行動で大当たりを狙う' },
   { members: ['porter', 'crimson_sword', 'seraph_knight'], text: '仲間投げで前線へ送り、羽で守る' },

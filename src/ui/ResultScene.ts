@@ -216,7 +216,7 @@ export class ResultScene extends Phaser.Scene {
     // 強化の素材（書・強化石・輝石）：練習・自動観戦は無し。勝つと多く、強敵・ボスで増える
     const mats =
       config.mode === 'vsAi' && !auto
-        ? battleMaterials(config.seed ?? 0, { win, difficulty: config.difficulty, kills: s.kills, elite: !!config.rivals?.length || !!config.arena || !!config.melee, boss: config.formation === 'boss' || !!(config.story && storyStage(config.story.stageId)?.boss) })
+        ? battleMaterials(config.seed ?? 0, { win, difficulty: config.difficulty, storyId: config.story?.stageId, kills: s.kills, elite: !!config.rivals?.length || !!config.arena || !!config.melee, boss: config.formation === 'boss' || !!(config.story && storyStage(config.story.stageId)?.boss) })
         : {};
     // レア敵（DECISIONS 478）：倒した分の経験の書などを足す（逃げられた分は無し）
     if (config.mode === 'vsAi' && !auto && (!config.dailyEvent || config.dailyEvent.paid)) {

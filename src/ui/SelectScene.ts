@@ -16,7 +16,7 @@ import type { GearSlot } from '../data/pilots';
 import { EASY_STAGES, NORMAL_STAGES, STAGES } from '../data/stages';
 import { linkFor, linkNoteText, linkText } from '../data/links';
 import { cooldownTurns, speedOf } from '../data/turns';
-import { TANKS, TANK_LIST, weaponLabel } from '../data/tanks';
+import { TANKS, TANK_LIST, weaponDescription, weaponLabel } from '../data/tanks';
 import type { Rarity, TankDef, TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import type { WeaponId } from '../data/weapons';
@@ -1151,7 +1151,7 @@ export class SelectScene extends Phaser.Scene {
     const sw = WEAPONS[sig];
     let ry = Math.max(y + 250, tt.y + tt.height + 14);
     c.add(sectionTitle(this, rx, ry, `固有スキル【${evoName(weaponLabel(tank, sig, sw.name), tiers[sig])}】`, RW));
-    const st = textJP(this, rx, ry + 40, sw.description, 19, COLORS.text, { wordWrap: { width: RW, useAdvancedWrap: true }, lineSpacing: 5 });
+    const st = textJP(this, rx, ry + 40, weaponDescription(tank, sw), 19, COLORS.text, { wordWrap: { width: RW, useAdvancedWrap: true }, lineSpacing: 5 });
     c.add(st);
     ry = st.y + st.height + 14;
     const lk = linkFor(tank.id, tank.base);
@@ -1166,7 +1166,7 @@ export class SelectScene extends Phaser.Scene {
     c.add(textJP(this, rx + RW, y + 640, '押すと大きく読める', 16, COLORS.dim).setOrigin(1, 1));
     zoomArea(this, c, rx - 6, y + 116, RW + 12, Math.min(y + 620, ry) - (y + 116), () => ({
       title: `${tank.name}の特性とわざ`,
-      body: [`特性【${tank.trait.name}】`, tank.trait.text, '', `固有スキル【${evoName(weaponLabel(tank, sig, sw.name), tiers[sig])}】`, sw.description, ...(lk ? ['', `連鎖【${lk.name}】`, linkText(lk)] : [])].join('\n'),
+      body: [`特性【${tank.trait.name}】`, tank.trait.text, '', `固有スキル【${evoName(weaponLabel(tank, sig, sw.name), tiers[sig])}】`, weaponDescription(tank, sw), ...(lk ? ['', `連鎖【${lk.name}】`, linkText(lk)] : [])].join('\n'),
     }), 'zoom-hero-trait');
   }
 
@@ -1287,7 +1287,7 @@ export class SelectScene extends Phaser.Scene {
     const x = 640 - W / 2;
     const title = textJP(this, x + 34, 0, `${sig ? '★' : ''}${evoName(weaponLabel(tank, wid, WEAPONS[wid].name), tier)}`, 30, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 5);
     const lvT = textJP(this, x + W - 34, 6, `${redStarSkillMult(u.stars) > 1 ? `赤星×${redStarSkillMult(u.stars).toFixed(2)}　` : ''}スキルLv ${lv}/${PROGRESSION.skillMax}`, 22, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
-    const desc = textJP(this, x + 34, 52, (statSkillText(tank.statSkill, wid) ? `${statSkillText(tank.statSkill, wid)}\n` : '') + (tier ? `${w.description}\n【${EVO_MARK[tier]}】${evolutionText(wid, tier)}` : w.description), 24, COLORS.text, { wordWrap: { width: W - 68, useAdvancedWrap: true }, lineSpacing: 6 });
+    const desc = textJP(this, x + 34, 52, (statSkillText(tank.statSkill, wid) ? `${statSkillText(tank.statSkill, wid)}\n` : '') + (tier ? `${weaponDescription(tank, w)}\n【${EVO_MARK[tier]}】${evolutionText(wid, tier)}` : weaponDescription(tank, w)), 24, COLORS.text, { wordWrap: { width: W - 68, useAdvancedWrap: true }, lineSpacing: 6 });
     const starMult = redStarSkillMult(u.stars);
     const now = skillStats(w, { firepower, lv, turnCd, starMult, defense: tank.defense });
     let yy = 66 + desc.height;

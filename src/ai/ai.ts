@@ -394,6 +394,11 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       const zx = z.kind === 'miasma' && !battle.realtime ? im.x + (battle.wind * MIASMA.driftPerTurn * Math.min(6, tanks.filter((q) => q.alive).length)) / 2 : im.x;
       for (const t of tanks) {
         if (!t.alive || Math.hypot(t.x - zx, t.y - 8 - im.y) > z.radius) continue;
+        const element = battle.defOf(t).fieldForm?.element;
+        if (element === z.kind || (element === 'ice' && z.kind === 'frost')) {
+          if (!battle.fieldFormOf(t) && t !== shooter) statusValue += t.team === shooter.team ? 110 : -110;
+          continue; // 対応する場では凍結・滑落・継続ダメージを見込まない
+        }
         if (z.kind === 'heal') {
           // 結界：数手番の回復（減ったHPの分まで）＋守りの羽
           if (t.team === shooter.team) statusValue += Math.min(t.maxHp - t.hp, z.amount * z.turns) * 0.9 + 90;
@@ -416,13 +421,13 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
     if (im.passMult !== undefined) {
       // 敵を貫いた当たり：その敵にだけ直撃
       const t = tanks[im.tankId!];
-      const r = t?.alive ? battle.hitFor(shooter, t, im.x, im.y, im.tankId, im.warhead, weaponId, { dir: im.dir }) : null;
+      const r = t?.alive ? battle.hitFor(shooter, t, im.x, im.y, im.tankId, im.warhead, weaponId, { dir: im.dir, preview: true }) : null;
       if (r) dmgByTank.set(t.id, (dmgByTank.get(t.id) ?? 0) + Math.round(r.damage * im.passMult));
       continue;
     }
     for (const t of tanks) {
       if (!t.alive) continue;
-      const r = battle.hitFor(shooter, t, im.x, im.y, im.tankId, im.warhead, weaponId, { dir: im.dir });
+      const r = battle.hitFor(shooter, t, im.x, im.y, im.tankId, im.warhead, weaponId, { dir: im.dir, preview: true });
       if (!r) continue;
       dmgByTank.set(t.id, (dmgByTank.get(t.id) ?? 0) + r.damage);
       if (t.team !== shooter.team && r.damage < t.hp) {
@@ -469,6 +474,11 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       if (d >= t.hp) killBonus += 500;
     }
   }
+  // 当たる場合だけ、次の一撃の強化と守れるHPも考慮。変身中は場の再設置を急がない。
+  const form = battle.defOf(shooter).fieldForm;
+  if (form && weaponId === form.cast && enemyDmg > 0 && !battle.fieldFormOf(shooter)) {
+    statusValue += enemyDmg * (form.attack - 1) * .5 + shooter.hp * (1 - form.taken) * .6;
+  }
   // 大輪の花火（ヒバナ。DECISIONS 480）：1発で敵を何体も巻き込むほど強くなる分（戦闘と同じ倍率を、見込みのダメージに掛ける）
   const cb = battle.defOf(shooter).crowdBlast;
   if (cb) {
@@ -487,8 +497,11 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
   // 支援の価値：回復量（瀕死の味方ほど重視）と攻撃強化
   let support = 0;
   // 吸命：自分の減ったHPを、与えるダメージの一部で取り戻す
-  const drain = impacts.find((im) => im.warhead.drain)?.warhead.drain ?? 0;
-  if (drain) support += Math.min(shooter.maxHp - shooter.hp, enemyDmg * drain) * 0.9;
+  const drain = impacts.find((im) => im.warhead.drain)?.warhead;
+  if (drain?.drain) {
+    support += Math.min(shooter.maxHp - shooter.hp, enemyDmg * drain.drain) * 0.9;
+    if (drain.allyDrain) support += (battle.drainGift(shooter, enemyDmg, drain.allyDrain)?.amount ?? 0) * 0.9;
+  }
   for (const im of impacts) {
     const wh = im.warhead;
     // 盾：まだ盾の無い仲間に
@@ -512,7 +525,7 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
         if (Math.hypot(t.x - im.x, t.y - 8 - im.y) <= wh.ammoMod.radius) support += 170 * battle.defOf(t).firepower;
       }
     }
-    // 決闘（ロッテ。DECISIONS 396）：直撃した敵（決闘していない）を相手にする。相手の他への攻撃が半分になる
+    // 決闘（ロッテ。DECISIONS 396）：直撃した敵（決闘していない）を相手にする。相手の移動を封じ、ほかの仲間への攻撃を軽減する
     if (wh.duel && im.kind === 'tank' && im.tankId !== undefined) {
       const f = tanks[im.tankId];
       if (f?.alive && f.team !== shooter.team && !f.duel && !f.mob) support += 90 + 110 * battle.defOf(f).firepower;

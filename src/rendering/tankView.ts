@@ -43,6 +43,26 @@ export class TankView {
   private shownHp: number;
   private sheet: LoadedSheet | null;
   private baseScale: number;
+  private transformed = false;
+  private formEffectTime = -1;
+  /** 本体だけを交換。手番、HP、装備、攻撃中のコマは引き継ぐ。 */
+  setFieldForm(on: boolean) {
+    if (on === this.transformed) return false;
+    const s = this.state, def = TANKS[s.defId];
+    this.transformed = on;
+    const next = on && def.fieldForm ? sheetFor(def.fieldForm.sheet) : sheetFor(s.defId, s.pilotId);
+    if (next) {
+      this.sheet = next;
+      this.body.setOrigin(.5, next.def.anchorY ?? 1);
+      this.baseScale = next.def.scale ?? (def.hitbox.h * 1.6) / next.def.frameHeight;
+      this.barrel.setVisible(!!next.def.weaponLayer);
+    }
+    // 範囲の境界を行き来しても連続で光らせない。
+    if (!on || this.time - this.formEffectTime < .85) return false;
+    this.formEffectTime = this.time;
+    this.flash = .09;
+    return true;
+  }
   /** 一度きりの動作（発動・被弾）と、その経過時間 */
   private oneShot: { anim: 'attack' | 'hit' | 'cast'; t: number } | null = null;
   private anim: AnimName = 'idle';
@@ -284,7 +304,8 @@ export class TankView {
     }
     // 燃え上がる命：体の形のまま、ひと回り大きく赤橙に光る影を後ろに重ね、揺らめかせる。体も少し赤みを帯びる
     const burning = !!s.flameAura && !!s.buff && s.alive;
-    if (burning) {
+    const iceForm = this.transformed && def.fieldForm?.element === 'ice';
+    if (burning || this.transformed) {
       if (!this.aura) this.aura = this.body.scene.add.image(0, 0, this.body.texture.key).setDepth(19.5).setBlendMode(blend.glow);
       const flick = 1.13 + Math.sin(this.time * 17) * 0.025 + Math.sin(this.time * 7.3) * 0.02;
       this.aura
@@ -294,11 +315,11 @@ export class TankView {
         .setRotation(rot)
         .setScale(sx * flick, sy * (flick + 0.04))
         .setFlipX(this.body.flipX)
-        .setTint(0xff5a18)
+        .setTint(iceForm ? 0x55dfff : 0xff5a18)
         .setTintMode(Phaser.TintModes.FILL)
         .setAlpha(0.55 + Math.sin(this.time * 11) * 0.15)
         .setVisible(this.body.visible);
-      if (this.flash <= 0) this.body.setTint(0xffd8c0).setTintMode(Phaser.TintModes.MULTIPLY);
+      if (this.flash <= 0 && burning) this.body.setTint(0xffd8c0).setTintMode(Phaser.TintModes.MULTIPLY);
     } else if (this.aura) {
       this.aura.destroy();
       this.aura = null;

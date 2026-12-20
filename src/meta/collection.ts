@@ -1,4 +1,4 @@
-import { sanitizeSkills, skillPointsLeft, skillPointsSpent, soulValue } from './progression';
+import { migrateLegacyXp, sanitizeSkills, skillPointsLeft, skillPointsSpent, soulValue } from './progression';
 import { sanitizeTraining, traineeOf } from './training';
 import type { TrainingState } from './training';
 import { gearSetBonuses, enhanceRefund, enhanceSpent, gearScore, gearSetMods, gearSlot, rollGear, sanitizeGear, sellPrice } from './gear';
@@ -190,6 +190,8 @@ export interface SaveData {
   nextUid: number;
   /** 星の決まりの版（2＝レアリティで初期星・赤星あり） */
   starRule?: number;
+  /** 2から累計経験値にLv5以降の加算あり */
+  xpRule?: number;
   /** 所持している装備品（1つずつ数値・追加効果が違う） */
   gear: GearItem[];
   nextGearUid: number;
@@ -261,6 +263,7 @@ export function newSave(): SaveData {
     units,
     nextUid: 4,
     starRule: 2,
+    xpRule: 2,
     gear: [starterGear('hal', 'g1')],
     nextGearUid: 2,
     pilots: { hal: 1 },
@@ -341,6 +344,10 @@ export function sanitizeSave(raw: unknown): SaveData {
   }
   // 旧データの同名は最高の星と最高の経験値を一人に集める。残りの星は旧素材の人数に換算。
   const rawTeam = Array.isArray(r.team) ? r.team : [];
+  // スキルポイントを検査する前に変換。再登場を待つ英雄も同じ版で保存する。
+  if ((r.xpRule ?? 1) < 2) {
+    for (const u of [...units, ...shelvedUnits]) u.xp = migrateLegacyXp(u.xp);
+  }
   const aliases = new Map<string, string>();
   const groups = new Map<TankId, HeroUnit[]>();
   for (const u of units) {
@@ -457,6 +464,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     ...(Object.keys(souls).length ? { souls } : {}),
     ...(shelvedUnits.length ? { shelvedUnits } : {}),
     starRule: 2,
+    xpRule: 2,
     gear,
     nextGearUid: Math.max(nextGearUid, ...gear.map((g) => (/^g(\d+)$/.test(g.uid) ? Number(g.uid.slice(1)) + 1 : 1))),
     nextUid: Math.max(nextUid, ...[...seen].map(uid => /^u\d+$/.test(uid) ? Number(uid.slice(1)) + 1 : 1)),

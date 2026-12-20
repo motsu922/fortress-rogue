@@ -37,6 +37,12 @@ export const MATERIAL_DROP = {
     normal: { book_s: 2, book_m: 1, stone: 3 },
     hard: { book_s: 1, book_m: 2, stone: 4, gem: 1 },
   } as Record<Difficulty, Partial<Record<MaterialId, number>>>,
+  /** 物語の書だけ部ごとに調整。第4部以降は通常どおり。石の数は難易度どおり（仮） */
+  storyBooks: [
+    { win: { book_s: 1 }, boss: { book_m: 1 }, perKillM: 0 },
+    { win: { book_s: 2 }, boss: { book_m: 2 }, perKillM: 0.04 },
+    { win: { book_s: 1, book_m: 1 }, boss: { book_l: 1 }, perKillM: 0.08 },
+  ] satisfies { win: Partial<Record<MaterialId, number>>; boss: Partial<Record<MaterialId, number>>; perKillM: number }[],
   /** 負けたとき（少しだけ） */
   lose: { book_s: 1, stone: 1 } as Partial<Record<MaterialId, number>>,
   /** 敵を1体倒すごとの確率 */

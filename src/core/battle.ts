@@ -26,7 +26,7 @@ import type { MobDef } from '../data/swarm';
 import type { StatSkill, StatSkillKind, TankDef, TankId } from '../data/tanks';
 import { ABYSS_ARMY, FIELD_PULSE, SANCTUARY_SAVE, WEAPONS, isSwordMove, scaleWeaponArea } from '../data/weapons';
 import { GEAR_CAP, GEAR_LOW_HP, HEAD_STREAK_MAX } from '../data/gear';
-import { evolvedWeapons } from '../data/evolutions';
+import { evolvedWeapons, signatureOf } from '../data/evolutions';
 import { applyBossKit } from '../data/storyBosses';
 import type { TurretKind, WarheadDef, WeaponDef, WeaponId } from '../data/weapons';
 import type { Collision, GateView, HitboxView, PhysicsEnv, Projectile } from '../physics/projectile';
@@ -328,7 +328,7 @@ export class Battle {
   private gateSeq = 1;
   /** 蔓の壁のセル → 置いた人（味方の弾は通り抜ける。DECISIONS 462） */
   vineCells = new Map<number, number>();
-  zones: { id: number; ownerId: number; team: number; kind: 'fire' | 'heal' | 'frost' | 'ice' | 'miasma' | 'magnet'; x: number; y: number; radius: number; amount: number; turnsLeft: number }[] = [];
+  zones: { id: number; ownerId: number; team: number; kind: 'fire' | 'heal' | 'frost' | 'ice' | 'miasma' | 'magnet'; x: number; y: number; radius: number; amount: number; turnsLeft: number; home?: boolean }[] = [];
   /** 押すだけの固有スキルの場（DECISIONS 161）：置いた本人の手番の始めに残りを1減らす */
   fields: { id: number; ownerId: number; team: number; kind: 'night' | 'storm' | 'sanctuary'; x: number; y: number; radius: number; turnsLeft: number }[] = [];
   private fieldSeq = 1;
@@ -1098,14 +1098,43 @@ export class Battle {
     if (endsAction(this.weaponFor(t, id))) t.actSpent = Math.max(t.actSpent, STAMINA.max);
   }
 
+  /** 場が消えたり吹き飛ばされた瞬間に戻る。変身を別のタイマーやセーブに持たない。 */
+  fieldFormOf(t: TankState) {
+    if (!t.alive || !this.zones.length) return undefined;
+    const form = this.defOf(t).fieldForm;
+    if (!form) return undefined;
+    return this.zones.some(z => z.turnsLeft > 0 &&
+      (z.kind === form.element || (form.element === 'ice' && z.kind === 'frost')) &&
+      Math.hypot(t.x - z.x, t.y - 8 - z.y) <= z.radius) ? form : undefined;
+  }
+
+  /** 設置技を実際に放った時だけ足元にも場を作る。重ね撃ちでは自分の足元の場を更新する。 */
+  private castHomeZone(t: TankState, weapon: WeaponId) {
+    const form = this.defOf(t).fieldForm;
+    if (!form || form.cast !== weapon) return;
+    const z = { id: this.zoneSeq++, ownerId: t.id, team: t.team, kind: form.element,
+      x: t.x, y: t.y, radius: form.radius, amount: form.amount, turnsLeft: form.turns, home: true };
+    const old = this.zones.find(q => q.home && q.ownerId === t.id);
+    if (old) {
+      this.zones.splice(this.zones.indexOf(old), 1);
+      this.emit({ type: 'zone', tick: this.tick, id: old.id, ownerId: old.ownerId, kind: old.kind,
+        x: old.x, y: old.y, radius: old.radius, turns: 0, state: 'gone' });
+    }
+    this.zones.push(z);
+    this.emit({ type: 'zone', tick: this.tick, id: z.id, ownerId: z.ownerId, kind: z.kind,
+      x: z.x, y: z.y, radius: z.radius, turns: z.turnsLeft, state: 'placed' });
+  }
+
   /** 攻撃者の実効火力（闘志：HP半分以下で上昇） */
-  firepowerOf(owner: TankState): number {
+  firepowerOf(owner: TankState, previewCast?: WeaponId): number {
     const d = this.defOf(owner);
     const moon = d.moonCycle ? 1 + (owner.moon ?? 0) * d.moonCycle.step : 1;
     const charge = d.chargeMagic ? 1 + (owner.charge ?? 0) * d.chargeMagic.step : 1;
     const stand = d.lastStand ? 1 + d.lastStand.attack * this.lostHpRate(owner) : 1;
     const blessing = this.fields.length && this.inSanctuary(owner) ? TEAM_PLAY.wing.attack : 1;
-    return d.firepower * blessing * (d.berserk && owner.hp <= owner.maxHp / 2 ? d.berserk : 1) * (owner.buff?.attack ?? 1) * moon * charge * stand;
+    // 設置技は発射時に変身済み。狙い中も同じ倍率を1回だけ使う。実弾は着弾時の位置で判定。
+    const form = d.fieldForm && (previewCast === d.fieldForm.cast ? d.fieldForm : this.fieldFormOf(owner));
+    return d.firepower * (form?.attack ?? 1) * blessing * (d.berserk && owner.hp <= owner.maxHp / 2 ? d.berserk : 1) * (owner.buff?.attack ?? 1) * moon * charge * stand;
   }
 
   /** スキルレベルによる威力・効果の倍率（Lv1 = 1、1段ごとに +SKILL_STEP） */
@@ -1164,7 +1193,7 @@ export class Battle {
    * 1つの着弾が1両に与えるダメージ（副作用なし）。戦闘本体とAIの評価が共通で使う。
    * 命中区分 → 攻撃者の火力・弱点補正 → 被弾側の特性（重装甲など）の順に適用。
    */
-  hitFor(owner: TankState, target: TankState, x: number, y: number, directTankId: number | undefined, wh: WarheadDef, weaponId?: WeaponId, shot?: { dist?: number; linked?: boolean; prey?: boolean; familiar?: boolean; dir?: { x: number; y: number } }): HitResult | null {
+  hitFor(owner: TankState, target: TankState, x: number, y: number, directTankId: number | undefined, wh: WarheadDef, weaponId?: WeaponId, shot?: { dist?: number; linked?: boolean; prey?: boolean; familiar?: boolean; preview?: boolean; dir?: { x: number; y: number } }): HitResult | null {
     // 身を隠している（闇討ちの後）：攻撃を受けない
     if ((target.hidden ?? 0) > 0) return null;
     // 味方の攻撃は当たらない（撃った本人の自爆は従来どおり）
@@ -1175,7 +1204,7 @@ export class Battle {
     // 雷（連鎖する雷のわざ）と使い魔（置いた使い魔・骸の弾）は、頭に当たってもクリティカルにしない（DECISIONS 509）。
     // 雷はわざの元の定義で見る（仲間を通って雷が乗った矢などは、矢のままクリティカルになる）
     const noHead = !!shot?.familiar || !!(weaponId ? this.weaponFor(owner, weaponId).warhead.chain : wh.chain);
-    const r = computeHit({ id: target.id, x: target.x, y: target.y, facing: target.facing, def: tdef }, { x, y, directTankId, dir: shot?.dir, noHead }, wh, this.firepowerOf(owner), this.hitTableFor(owner));
+    const r = computeHit({ id: target.id, x: target.x, y: target.y, facing: target.facing, def: tdef }, { x, y, directTankId, dir: shot?.dir, noHead }, wh, this.firepowerOf(owner, shot?.preview ? weaponId : undefined), this.hitTableFor(owner));
     if (!r) return null;
     const taken = (r.hitType === 'direct' || r.hitType === 'weak' ? (tdef.directTakenMult ?? 1) : (tdef.blastTakenMult ?? 1)) * this.guardFactor(target) * this.guardingFactor(target);
     // 弓使い（headshotKill）は矢の全部が、銃弾（executeOnWeak：狙撃・銃撃など）は、頭に当てれば一撃必殺（ボスは除く）
@@ -1421,7 +1450,9 @@ export class Battle {
         this.settleTicks = MIN_SETTLE_TICKS;
         break;
     }
-    if (cmd.type === 'fire' && def.rarity === 'SSR') this.emit({ type: 'skillUsed', tick: this.tick, unitId: t.id, weaponId: t.weaponId });
+    if (cmd.type === 'fire' && (def.rarity === 'SSR' || (!def.enemyOnly && !def.shelved && signatureOf(def) === t.weaponId))) {
+      this.emit({ type: 'skillUsed', tick: this.tick, unitId: t.id, weaponId: t.weaponId });
+    }
     this.commandLog.push({ tick: this.tick, unitId: t.id, cmd });
     return true;
   }
@@ -1508,7 +1539,9 @@ export class Battle {
       case 'endTurn':
         return false;
     }
-    if (cmd.type === 'fire' && def.rarity === 'SSR') this.emit({ type: 'skillUsed', tick: this.tick, unitId: t.id, weaponId: t.weaponId });
+    if (cmd.type === 'fire' && (def.rarity === 'SSR' || (!def.enemyOnly && !def.shelved && signatureOf(def) === t.weaponId))) {
+      this.emit({ type: 'skillUsed', tick: this.tick, unitId: t.id, weaponId: t.weaponId });
+    }
     this.commandLog.push({ tick: this.tick, unitId: t.id, cmd });
     return true;
   }
@@ -1852,7 +1885,7 @@ export class Battle {
 
   /** 凍る大地の上にいるか（DECISIONS 367）。ボス・飛ぶもの・ぶら下がり中は滑らない */
   onIce(t: TankState): boolean {
-    if (!t.grounded || t.hook || this.defOf(t).boss || this.defOf(t).flying) return false;
+    if (!t.grounded || t.hook || this.defOf(t).boss || this.defOf(t).flying || this.defOf(t).fieldForm?.element === 'ice') return false;
     return this.zones.some((z) => z.kind === 'ice' && Math.abs(t.x - z.x) <= z.radius && Math.abs(t.y - z.y) <= z.radius);
   }
 
@@ -2032,6 +2065,7 @@ export class Battle {
 
   private fireRealtime(t: TankState): void {
     const weapon = this.weaponOf(t);
+    this.castHomeZone(t, weapon.id);
     const g = barrelGeometry(t, this.defOf(t));
     const shots = spawnShot(weapon, g.muzzleX, g.muzzleY, t.angle, t.power, t.facing, t.id, this.defOf(t).windScale ?? 1, () => this.projSeq++);
     for (const s of shots) {
@@ -2151,6 +2185,7 @@ export class Battle {
 
   private fire(t: TankState): void {
     const weapon = this.weaponOf(t);
+    this.castHomeZone(t, weapon.id);
     const g = barrelGeometry(t);
     const shots = spawnShot(weapon, g.muzzleX, g.muzzleY, t.angle, t.power, t.facing, t.id, this.defOf(t).windScale ?? 1, () => this.projSeq++);
     for (const s of shots) {
@@ -2925,6 +2960,10 @@ export class Battle {
     // 吸命：敵に与えたダメージの一部で回復
     if (wh.drain && owner.alive && dealtToFoes > 0) {
       this.healUnit(owner, owner, dealtToFoes * wh.drain);
+      if (wh.allyDrain) {
+        const gift = this.drainGift(owner, dealtToFoes, wh.allyDrain);
+        if (gift) this.healUnit(gift.ally, owner, gift.amount);
+      }
       this.emit({ type: 'status', tick: this.tick, unitId: owner.id, sourceId: owner.id, kind: 'drain', value: Math.round(dealtToFoes * wh.drain), x: owner.x, y: owner.y });
     }
     // 燃え上がる命の真（イグニス。DECISIONS 480）：強化の間に与えたダメージで回復
@@ -3905,11 +3944,20 @@ export class Battle {
     return this.tanks.filter((o) => o.alive && o.team !== t.team && !this.defOf(o).boss && Math.hypot(o.x - t.x, o.y - t.y) <= r);
   }
 
-  /** 天翼の救援で降りる先：HPの割合がいちばん低い仲間（自分以外・群れの雑魚以外） */
-  rescueTarget(t: TankState): TankState | null {
+  /** 黄昏の吸命。回復できる仲間だけを候補にし、予測と実戦で同じ相手と回復量を使う。 */
+  drainGift(owner: TankState, damage: number, ratio: number) {
+    const ally = this.rescueTarget(owner, true);
+    if (!ally || damage <= 0) return;
+    const low = ally.hp <= ally.maxHp / 2 ? this.defOf(owner).lowHpHealMult ?? 1 : 1;
+    return { ally, amount: Math.min(ally.maxHp - ally.hp, damage * ratio * low) };
+  }
+
+  /** HP割合がいちばん低い仲間。天翼の救援はHP満タン・回復封じでも着地点にできる。 */
+  rescueTarget(t: TankState, healableOnly = false): TankState | null {
     let best: TankState | null = null;
     for (const o of this.tanks) {
       if (!o.alive || o.team !== t.team || o.id === t.id || o.mob) continue;
+      if (healableOnly && (o.hp >= o.maxHp || (o.healBlock ?? 0) > 0)) continue;
       if (!best || o.hp / o.maxHp < best.hp / best.maxHp) best = o;
     }
     return best;
@@ -4152,7 +4200,7 @@ export class Battle {
   }
   incomingMult(owner: TankState, target: TankState): number {
     if (target.team === owner.team) return 1;
-    let m = 1;
+    let m = this.fieldFormOf(target)?.taken ?? 1;
     // レア敵の殻（DECISIONS 478）：頭以外はほとんど効かない（頭への直撃は hitFor で殻を外す）
     const shell = target.mob ? MOBS[target.mob.kind].rare?.shell : undefined;
     if (shell) m *= shell;
@@ -5240,6 +5288,9 @@ export class Battle {
           continue;
         }
         if (Math.hypot(t.x - z.x, t.y - 8 - z.y) > z.radius) continue;
+        // 変身できる属性の場からは害を受けない。着弾そのもののダメージは受ける。
+        const element = this.defOf(t).fieldForm?.element;
+        if (element === z.kind || (element === 'ice' && z.kind === 'frost')) continue;
         if (z.kind === 'miasma') {
           // 瘴気の雲（DECISIONS 372）：雲の中で手番を始めた敵は毒（ミアズマの毒＝腐食で仲間からのダメージ +15%）
           const src = this.tanks[z.ownerId];

@@ -117,6 +117,8 @@ export interface WarheadDef {
   rekindle?: number;
   /** 吸命：敵に与えたダメージの drain 倍だけ、撃った本人が回復する */
   drain?: number;
+  /** 吸命時にHP割合が最低の仲間1人にも分ける、敵への与ダメージの割合 */
+  allyDrain?: number;
 }
 
 export interface SplitDef {
@@ -909,10 +911,10 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   },
   crimson_slash: {
     id: 'crimson_slash', name: '紅蓮の剣閃', short: 'BLAZE',
-    description: '炎の剣を構えて低く駆け抜ける特攻。通った敵を斬り、駆け抜けた地面を2手番燃やす（上に立った敵は手番の始めに焼ける）。',
+    description: '炎の剣で敵をすり抜け、途中の敵全員を1回ずつ斬る。駆け抜けた地面を2手番燃やす（上に立った敵は手番の始めに焼ける）。',
     delayKey: 'bounceShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
     warhead: NO_WARHEAD,
-    leap: { speed: 500, cooldown: 1.8, damage: 220, fireTrail: { radius: 34, amount: 50, turns: 2, step: 56 } },
+    leap: { speed: 600, cooldown: 1.8, damage: 295, passThrough: true, fireTrail: { radius: 34, amount: 50, turns: 2, step: 56 } },
     cooldownTurns: 2,
     fx: { color: 0xff6030, trailColor: 0xffa040, explosionScale: 0, shake: 4 },
   },
@@ -1009,9 +1011,9 @@ const MECHANICS: Record<MechanicId, WeaponDef> = {
   // 決闘（ロッテ。DECISIONS 396）
   duel_shot: {
     id: 'duel_shot', name: '決闘の一弾', short: 'DUEL',
-    description: '当てた敵を決闘の相手にする（自分の手番3回のあいだ）。相手への銃撃は2倍。相手は、ロッテ以外へのダメージが 0.35倍になる。',
-    delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 1150, mass: 1, gravityScale: 0.06, windFactor: 0,
-    warhead: { damage: 200, blastRadius: 20, craterRadius: 10, craterShape: 'circle', rockPower: 0.3, duel: { mult: 2, others: 0.35, turns: 3 } },
+    description: '薄い壁を撃ち抜き、当てた敵の移動を封じる。自分の手番3回のあいだ決闘する。相手への銃撃は2倍。相手は、ロッテ以外へのダメージが 0.35倍になる。',
+    delayKey: 'normalShot', behavior: 'pierce', pierce: 85, muzzleSpeed: 1150, mass: 1, gravityScale: 0.06, windFactor: 0,
+    warhead: { damage: 305, blastRadius: 28, craterRadius: 10, craterShape: 'drill', rockPower: 0.3, root: true, duel: { mult: 2, others: 0.35, turns: 3 } },
     cooldownTurns: 1,
     fx: { color: 0xff6070, trailColor: 0xffffff, explosionScale: 0.6, shake: 4 },
   },
@@ -1083,9 +1085,9 @@ const MECHANICS: Record<MechanicId, WeaponDef> = {
   },
   life_drain: {
     id: 'life_drain', name: '吸命の光', short: 'DRAIN',
-    description: '黄昏の光で敵の命を吸う。与えたダメージの4割だけ自分のHPが回復する。',
+    description: '黄昏の光で敵の命を吸う。与えたダメージの4割で自分を、3割でHPの割合がいちばん低い仲間1人を回復する。',
     delayKey: 'pierceShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 0.8,
-    warhead: { damage: 230, blastRadius: 30, craterRadius: 10, craterShape: 'circle', rockPower: 0.3, drain: 0.4 },
+    warhead: { damage: 230, blastRadius: 30, craterRadius: 10, craterShape: 'circle', rockPower: 0.3, drain: 0.4, allyDrain: 0.3 },
     fx: { color: 0xd080ff, trailColor: 0x8040c0, explosionScale: 0.9, shake: 4 },
   },
 };
@@ -1127,7 +1129,7 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
     id: 'puppet_turret', name: 'からくりの使い魔', short: 'TURRET',
     description: '落ちた所にからくりの使い魔を置く。毎ターン置ける。使い魔は置いたその手番の終わりから、自分の手番3回が終わるまで、味方の手番の終わりに、いちばん近い敵へ山なりに撃つ（弾には自分の連鎖が乗る）。敵の爆風で壊れる。敵は使い魔を優先して狙う。スキルLvで攻撃とHPが伸びる。置けるのは1体、覚醒すると2体まで。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
-    warhead: { ...NO_WARHEAD, turret: { hp: 700, turns: 3, damage: 120, range: 650 } },
+    warhead: { ...NO_WARHEAD, turret: { hp: 700, turns: 3, damage: 130, range: 650 } },
     cooldownTurns: 0,
     fx: { color: 0xe0a060, trailColor: 0xffe0b0, explosionScale: 0, shake: 2 },
   },
