@@ -4169,3 +4169,13 @@ docs/ART_PROMPTS_STORY4.md のプロンプトでユーザーが作った絵（9�
   - 縮める前の縁を立てる処理（`sharpen`）は、元の画像が要るのでかけていない。
 - 二重にかけると黒くなりすぎるので、かけた後のファイルのハッシュを `tools/sprites/crisp_done.json` に記録し、同じなら飛ばす。切り出し直してファイルが変わったら、もう一度 `python3 tools/sprites/crisp_sheets.py` を実行する。
 - コマの大きさ・足元・当たり判定・表示の倍率は変わらない。
+
+## 578. SSR の大技の効果音を生成音に差し替え
+
+- 依頼：「SSRの大技の演出を入れた。効果音がチープだから作って当て嵌めて」。569〜575 の演出は合成音（花の和音・花火の笛と破裂）だけで、アクセント付きの10人は無音だった。
+- ElevenLabs Sound Effects v3 で6種を2本ずつ作り（計34クレジット）、209 の手順で頭と尻の無音を切り、平均 −18 dBFS・最大 −1 dBFS 以下にそろえて `public/audio/sfx/` に置いた。プロンプトは `docs/ART_PROMPTS_SFX.md` の G。
+  - `ssr_dark`／`ssr_light`：アクセントの `whiteOpen` で選ぶ。`HeroSpecial` の生成時に `audio.specialOpen(white)`。
+  - `bloom`：フローラの `bloomChime`。
+  - `firework_launch`／`firework_burst`：ヒバナの `fireworkWhistle`／`fireworkBoom`。破裂は一瞬が大きく平均が低いので音量 0.9。
+  - `shino_flash`：シノの紅月一閃の一筋が走る瞬間に `audio.iaiDraw(hit)`（当たれば `slash_hit` を重ねる）。
+- 音源が読めないときは今までの合成音に戻る。

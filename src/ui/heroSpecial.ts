@@ -92,6 +92,7 @@ export class HeroSpecial {
       this.root.add(this.petals);
       audio.bloomChime();
     } else if (kind === 'night') audio.fireworkWhistle();
+    else audio.specialOpen(kind[3]);
     this.root.add([this.halo, this.light]);
   }
 

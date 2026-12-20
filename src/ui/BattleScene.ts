@@ -3082,7 +3082,7 @@ export class BattleScene extends Phaser.Scene {
     let cut: Phaser.GameObjects.Graphics | undefined;
     const drawCut = () => {
       this.views[id]?.fire(false);
-      audio.slash(hit);
+      audio.iaiDraw(hit);
       const cut = this.add.graphics().setPosition(at.x, at.y).setDepth(SPECIAL_BACKDROP_DEPTH + 0.2).setRotation(-0.24).setName('shino-cut');
       const span = 600 / this.cameras.main.zoom;
       for (const [width, color, alpha] of [[32, 0x8e28ff, 0.18], [13, 0xff387a, 0.5], [5, 0xffbe66, 1], [1.8, 0xffffff, 1]]) {

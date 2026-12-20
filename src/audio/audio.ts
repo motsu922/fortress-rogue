@@ -401,6 +401,7 @@ class AudioEngine {
   /** 花びらを開く上行の和音。 */
   bloomChime() {
     if (!this.ok) return;
+    if (this.sample('bloom')) return;
     for (const [i, hz] of [523, 659, 784, 988, 1047, 1568].entries()) {
       this.tone('sine', hz, hz * 1.005, 0.42, 0.095, i * 0.095);
     }
@@ -408,14 +409,32 @@ class AudioEngine {
   }
   fireworkWhistle() {
     if (!this.ok) return;
+    if (this.sample('firework_launch')) return;
     this.tone('sine', 650, 1820, 0.35, 0.1);
     this.noise(0.34, 700, 0.13, 1.6, 3500, 'bandpass');
   }
   fireworkBoom() {
     if (!this.ok) return;
+    if (this.sample('firework_burst')) return;
     this.tone('sine', 114, 35, 0.57, 0.55);
     this.noise(0.56, 2400, 0.36, 0.7, 110);
     for (let i = 0; i < 8; i++) this.noise(0.055, 5200, 0.105, 0.7, 2400, 'bandpass', i * 0.06 + 0.1);
+  }
+  /** SSR の大技の幕開け。白く開く技は聖なる響き、暗く開く技は重い低音。 */
+  specialOpen(white: boolean) {
+    if (!this.ok) return;
+    if (this.sample(white ? 'ssr_light' : 'ssr_dark')) return;
+    if (white) for (const [i, hz] of [784, 988, 1175, 1568].entries()) this.tone('sine', hz, hz, 0.5, 0.08, i * 0.06);
+    else {
+      this.tone('sine', 90, 32, 0.8, 0.5);
+      this.noise(0.7, 900, 0.25, 0.6, 120);
+    }
+  }
+  /** シノの紅月一閃：抜刀の金属音（当たれば斬った手応えを重ねる）。 */
+  iaiDraw(hit: boolean) {
+    if (!this.ok) return;
+    if (!this.sample('shino_flash')) return this.slash(hit);
+    if (hit) this.sample('slash_hit', 0.8, 1, 0.08);
   }
   airstrike() {
     if (!this.ok) return;

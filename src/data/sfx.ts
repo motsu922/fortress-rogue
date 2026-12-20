@@ -10,6 +10,8 @@ export const COMMON_SFX_IDS = [
   'step', 'jump', 'land', 'fall', 'defeat', 'charge',
   'click', 'select', 'cancel', 'turn_mine', 'turn_enemy', 'reward', 'levelup',
   'chest', 'reveal_r', 'reveal_sr', 'reveal_ssr', 'drop',
+  // SSR の大技の演出（DECISIONS 578）
+  'ssr_dark', 'ssr_light', 'bloom', 'firework_launch', 'firework_burst', 'shino_flash',
 ] as const;
 
 /** 先バレは提供されたステレオ音源をそのまま使い、召喚画面で初めて読み込む。 */
@@ -31,6 +33,7 @@ export const SFX_VOL: Partial<Record<SfxId, number>> = {
   jump: 0.5,
   land: 0.55,
   summon_alert: 0.45,
+  firework_burst: 0.9, // 破裂の一瞬が大きく、平均の大きさは控えめ
 };
 export const SFX_DEFAULT_VOL = 0.7;
 
