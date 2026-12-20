@@ -16,6 +16,7 @@ OVERRIDE: dict[str, tuple[int, int]] = {
     'dragonblood': (224, 62),  # 髪が上で切れないように
     'flag_captain': (232, 205),  # 旗と槍先ではなく顔の上から（レオナ。DECISIONS 480）
     'cannon_princess': (190, 240),  # 大砲ではなく顔（左下）に合わせる
+    'firework_maker': (240, 50),  # 花火筒・花火ではなく顔の上から（ヒバナ作り直し）
 }
 
 
