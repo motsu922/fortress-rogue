@@ -4,7 +4,7 @@
 
 | 用途 | ゲーム内のファイル | 大きさ |
 | --- | --- | --- |
-| 戦闘・小さなキャラ | [shino.png](../public/sprites/shino.png) | 120×80 のコマ、6列7行 |
+| 戦闘・小さなキャラ | [shino.png](../public/sprites/shino.png) | 120×80 のコマ、6列7行。2026-12-20 に有輝さんの原画（art/source/shino_v2.png）に差し替え（DECISIONS 550）。下の「戦闘用の2.5頭身シート」の指示は前の絵のもの |
 | 立ち絵 | [shino.webp](../public/portraits/shino.webp) | 480×640 |
 | 居合い斬り | [icon_iai.webp](../public/sprites/icons/icon_iai.webp) | 192×192 |
 | 影渡り | [icon_smoke_step.webp](../public/sprites/icons/icon_smoke_step.webp) | 192×192 |

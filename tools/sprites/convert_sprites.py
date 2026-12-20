@@ -1846,6 +1846,21 @@ MONSTER_SHEETS = [
         'units': [{'key': 'old:shadow_assassin', 'name': '影走りの暗殺者（前の盗賊の専用シート・旧）', 'target': {'h': 35}}],
         'rows': [('idle', [4]), ('walk', [4]), ('attack', [6]), ('cast', [6]), ('hit', [3]), ('death', [4])],
     },
+    {
+        # 紅月のくノ一 シノ（DECISIONS 550）。有輝さんが送ってくれた4行×4列の原画（透明背景・約2.5頭身）に差し替え。
+        # 1行目＝待機2・まばたき・居合いの構え｜2行目＝走り4｜3行目＝柄に手・抜き・斬り・振り上げ｜4行目＝煙玉を投げる・被弾・ひざをつく・倒れる
+        # 動作が行をまたぐので pick は（行, コマ）の並びで指定する
+        'file': 'shino_v2.png',
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'shino', 'file': 'shino.png', 'name': '紅月のくノ一 シノ', 'target': {'h': 35}, 'min_fw': 120,  # 走りは髪が後ろへ長くなびくので余白を広く
+            'rows': [4, 4, 4, 4],
+            'pick': {'idle': [(0, 0), (0, 1), (0, 2), (0, 1)], 'walk': (1, [0, 1, 2, 3]), 'aim': [(0, 0), (0, 3), (2, 0)],
+                     'attack': [(2, 0), (2, 1), (2, 2), (2, 2), (2, 3), (0, 0)], 'hit': [(3, 1), (3, 1)],
+                     'death': [(3, 1), (3, 2), (3, 2), (3, 3), (3, 3)], 'cast': [(0, 3), (3, 0), (3, 0), (0, 0)]},
+        }],
+    },
 ]
 # モンスターのシートは「特殊（cast）」の行を7行目に持つ
 M_ANIMS = ['idle', 'walk', 'aim', 'attack', 'hit', 'death', 'cast']
@@ -1894,12 +1909,14 @@ def split_row(op: np.ndarray, total: int) -> list[np.ndarray]:
     return [owner == i for i in range(total)]
 
 
-def convert_monsters(write: bool) -> dict:
+def convert_monsters(write: bool, only_unit: str | None = None) -> dict:
     report: dict = {'units': {}, 'warnings': []}
     manifest_path = OUT / 'manifest.json'
     manifest = json.loads(manifest_path.read_text(encoding='utf-8')) if manifest_path.exists() else {}
     previews = []
     for sh in MONSTER_SHEETS:
+        if only_unit and not any(u['key'] == only_unit for u in sh['units']):
+            continue
         im = load(SRC / sh['file'])
         op = im[..., 3] >= ALPHA_CUT
         top, left = sh.get('skip_top', 0), sh.get('skip_left', 0)
@@ -1942,16 +1959,18 @@ def convert_monsters(write: bool) -> dict:
             if len(bands) != len(u['rows']):
                 raise SystemExit(f"{sh['file']}: 行が {len(bands)} 本見つかりました（{len(u['rows'])} 本のはず）")
             rows_frames = [cut(y0, y1, 0, im.shape[1], n) for (y0, y1), n in zip(bands, u['rows'])]
-            for anim, (ri, idxs) in u['pick'].items():
-                raw[0][anim] = [rows_frames[ri][i] for i in idxs]
+            for anim, pk in u['pick'].items():
+                # (行, [コマ…]) か、行をまたぐときは [(行, コマ), …]
+                pairs = [(pk[0], i) for i in pk[1]] if isinstance(pk, tuple) else pk
+                raw[0][anim] = [rows_frames[ri][i] for ri, i in pairs]
                 if u.get('flip'):  # 原画が左向き：コマごとに左右反転して右向きにそろえる（ゲームは右向きの絵を前提に反転する）
                     raw[0][anim] = [f[:, ::-1].copy() for f in raw[0][anim]]
             # 行ごとに描かれた大きさが違う：その行の立ち姿（scale_rows の動作の1コマ目）の身長を待機にそろえる
             for ri, ref in u.get('scale_rows', {}).items():
                 k = solid_height(raw[0]['idle'][0]) / solid_height(raw[0][ref][0])
                 report['warnings'].append(f"{u['name']}：{ri + 1}行目を {k:.2f} 倍にそろえました")
-                for anim, (r2, _) in u['pick'].items():
-                    if r2 == ri:
+                for anim, pk in u['pick'].items():
+                    if isinstance(pk, tuple) and pk[0] == ri:
                         raw[0][anim] = [upscale(f, k) for f in raw[0][anim]]
         # 体ごとに縦の範囲を切り出してから、行（動作）とコマを探す（体ごとに行の高さがずれていてもよい）
         for ui, u in (enumerate(sh['units']) if sh.get('layout') not in ('pairs', 'indexed') else []):
@@ -2007,7 +2026,7 @@ def convert_monsters(write: bool) -> dict:
                     b, cx = feet(fr)
                     ys, xs2 = np.where(fr[..., 3] > 0)
                     l, r, tp = max(l, cx - xs2.min()), max(r, xs2.max() - cx), max(tp, b - ys.min())
-            fw = int(np.ceil((2 * max(l, r) + 4) / 8) * 8)
+            fw = max(int(np.ceil((2 * max(l, r) + 4) / 8) * 8), u.get('min_fw', 0))  # min_fw：がたつき取り（stabilize.py）で横へずらす余白
             fh = int(np.ceil((tp + 4) / 8) * 8)
             cols = max(len(fs) for fs in frames.values())
             sheet = np.zeros((fh * len(M_ANIMS), fw * cols, 4), dtype=np.uint8)
@@ -2031,7 +2050,7 @@ def convert_monsters(write: bool) -> dict:
             if key.startswith('old:'):
                 continue  # 新しい絵に差し替え済み（旧絵の原画は残すが書き出さない）
             fname = u.get('file', key.split(':')[-1] + '.png')
-            entry = {'file': fname, 'frameWidth': fw, 'frameHeight': fh, 'anchorY': round((fh - 2) / fh, 4), 'scale': scale, 'animations': anim_defs, 'missing': ['aim']}
+            entry = {'file': fname, 'frameWidth': fw, 'frameHeight': fh, 'anchorY': round((fh - 2) / fh, 4), 'scale': scale, 'animations': anim_defs, 'missing': [a for a in M_ANIMS if not frames.get(a)]}
             report['units'][key] = {'name': u['name'], 'frame': [fw, fh], 'scale_from_source': round(f, 3), 'frames': {a: len(v) for a, v in frames.items()}}
             if write:
                 Image.fromarray(sheet, 'RGBA').save(OUT / fname, optimize=True)
@@ -2065,7 +2084,7 @@ def convert_monsters(write: bool) -> dict:
         for l in lines:
             out.paste(l, (0, y))
             y += l.height + 10
-        out.save(PREVIEW / 'monsters.png')
+        out.save(PREVIEW / (f'monsters_{only_unit}.png' if only_unit else 'monsters.png'))
     return report
 
 
@@ -2267,12 +2286,13 @@ def main() -> None:
     ap.add_argument('--check', action='store_true', help='書き出さずに検査だけ行う')
     ap.add_argument('--source', choices=['grid3', 'grid2', 'grid', 'single'], default='grid3', help='grid3=第3版の一覧シート（party_sheet_v3.png、既定）, grid2=第2版（party_sheet_v2.png）, grid=前の一覧シート（party_sheet.png）, single=1職業1枚の原画')
     ap.add_argument('--only', choices=['all', 'classes', 'monsters', 'effects', 'projectiles'], default='all', help='変換する対象')
+    ap.add_argument('--unit', help='--only monsters と一緒に：この1体（manifest の ID）だけ書き出す（例：shino）')
     args = ap.parse_args()
     report = {}
     if args.only in ('all', 'classes'):
         report['classes'] = convert(write=not args.check, source=args.source)
     if args.only in ('all', 'monsters'):
-        report['monsters'] = convert_monsters(write=not args.check)
+        report['monsters'] = convert_monsters(write=not args.check, only_unit=args.unit)
     if args.only in ('all', 'effects'):
         report['effects'] = convert_effects(write=not args.check)
     if args.only in ('all', 'projectiles'):
