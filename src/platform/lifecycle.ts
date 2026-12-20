@@ -1,3 +1,4 @@
+import { syncTraining } from './trainingClock';
 import { audio } from '../audio/audio';
 import { persist } from '../meta/store';
 import { flushNativeStorage, isNativeApp } from './native';
@@ -13,7 +14,9 @@ export function installLifecycle(): void {
     void flushNativeStorage();
     audio.suspend();
   };
-  const show = () => audio.wake();
+  syncTraining();
+  window.setInterval(syncTraining, 60_000);
+  const show = () => { syncTraining(); audio.wake(); };
   document.addEventListener('visibilitychange', () => (document.hidden ? hide() : show()));
   // 戻ったあと音が止まったままなら、次に画面に触れた時に鳴らし直す（iPhone は操作の中でないと再開を断ることがある。DECISIONS 500）
   const unlock = () => audio.unlock();

@@ -1,5 +1,7 @@
 import { sanitizeSkills, skillPointsLeft, skillPointsSpent, soulValue } from './progression';
-import { activeBonuses, enhanceRefund, enhanceSpent, gearScore, gearSetMods, sumBonuses, gearSlot, rollGear, sanitizeGear, sellPrice } from './gear';
+import { sanitizeTraining, traineeOf } from './training';
+import type { TrainingState } from './training';
+import { gearSetBonuses, enhanceRefund, enhanceSpent, gearScore, gearSetMods, gearSlot, rollGear, sanitizeGear, sellPrice } from './gear';
 import { GEAR_MAIN, isUniqueKey } from '../data/gear';
 import { GEAR_SLOTS } from '../data/pilots';
 import { Rng, hashSeed } from '../core/rng';
@@ -179,6 +181,7 @@ export interface SaveData {
   tanks: Partial<Record<TankId, number>>;
   /** 所持キャラ（個体）の一覧 */
   units: HeroUnit[];
+  training?: TrainingState;
   /** 英雄別の覚醒素材。所持数が0なら省略する。 */
   souls?: Partial<Record<TankId, number>>;
   /** 練り直し中のキャラの個体（DECISIONS 359）。手持ちには出さずに取っておき、戻したら units へ戻す */
@@ -436,6 +439,8 @@ export function sanitizeSave(raw: unknown): SaveData {
     team.push({ tank: u.tank, pilot: g ? g.id : null, unit: u.uid, gear: g ? g.uid : null, weapon: part(want('weapon', s.weapon), 'weapon'), armor: part(want('armor', s.armor), 'armor') });
   }
   const run = sanitizeRun(r.run);
+  const story = sanitizeStory(r.story);
+  const training = sanitizeTraining(r.training, units, story);
   for (const member of run?.party ?? []) {
     if (member.unitUid) member.unitUid = aliases.get(member.unitUid) ?? member.unitUid;
   }
@@ -469,7 +474,8 @@ export function sanitizeSave(raw: unknown): SaveData {
     battlesWon: num(r.battlesWon, 0),
     materials: withRefund(sanitizeMaterials(r.materials), refund),
     gearRule: GEAR_RULE,
-    story: sanitizeStory(r.story),
+    story,
+    ...(training && { training }),
     arena: sanitizeArena(r.arena),
     melee: sanitizeMelee(r.melee),
     pvp: sanitizePvp(r.pvp),
@@ -548,11 +554,11 @@ export function gearById(save: SaveData, uid: string | null | undefined): GearIt
 /** 編成の枠の装備（武器・防具・装飾品）の補正をまとめた物（何も付けていなければ undefined） */
 export function slotGearMods(save: SaveData, slot: TeamSlot): PilotMods | undefined {
   const list = [slot.weapon, slot.armor, slot.gear].map((uid) => gearById(save, uid)).filter((g): g is GearItem => !!g);
-  return gearSetMods(list);
+  return gearSetMods(list, traineeOf(save, slot.unit)?.insight);
 }
 /** 編成の枠の装備の効果の合計（表示用） */
 export function slotGearBonuses(save: SaveData, slot: TeamSlot): GearBonuses {
-  return sumBonuses(activeBonuses([slot.weapon, slot.armor, slot.gear].map((uid) => gearById(save, uid)).filter((g): g is GearItem => !!g)));
+  return gearSetBonuses([slot.weapon, slot.armor, slot.gear].map((uid) => gearById(save, uid)).filter((g): g is GearItem => !!g), traineeOf(save, slot.unit)?.insight);
 }
 /** その個体が今付けている装備の補正（編成に入っていなければ undefined） */
 export function unitGearMods(save: SaveData, unitUid: string | undefined): PilotMods | undefined {

@@ -65,18 +65,18 @@ describe('組み合わせの4人：召喚と性能', () => {
     expect(pool.find((p) => p.id === 'firework_maker')?.rarity).toBe('SSR');
     expect(pool.find((p) => p.id === 'magnet_tinker')?.rarity).toBe('SR');
     expect(pool.find((p) => p.id === 'flag_captain')?.rarity).toBe('SSR');
-    expect(TANKS.life_mage.twinTurn?.self).toBe(0.07);
+    expect(TANKS.life_mage.twinTurn?.self).toBe(0.05);
   });
 });
 
 describe('イグニス：命の灯火', () => {
-  it('手番が来ると2回続けて動き、1回目のはじめだけHPを7%失う', () => {
+  it('手番が来ると2回続けて動き、1回目のはじめだけHPを5%失う', () => {
     const b = new Battle(setup(['life_mage'], ['orc_warrior']));
     place(b, 0, 300); place(b, 1, 1100);
     const me = b.tanks[0];
     const hp0 = me.hp;
     first(b, 0);
-    expect(me.hp).toBe(hp0 - Math.round(me.maxHp * 0.07));
+    expect(me.hp).toBe(hp0 - Math.round(me.maxHp * 0.05));
     const hp1 = me.hp;
     endTurn(b);
     expect(b.activeId).toBe(0);
@@ -92,7 +92,7 @@ describe('イグニス：命の灯火', () => {
     expect(me.hp).toBe(1);
     expect(me.alive).toBe(true);
   });
-  it('燃え上がる命：HPを14%燃やし、次の2回の攻撃 1.6倍。わざの1回に数えない', () => {
+  it('燃え上がる命：HPを10%燃やし、次の2回の攻撃 1.6倍。わざの1回に数えない', () => {
     const b = new Battle(setup(['life_mage'], ['orc_warrior']));
     place(b, 0, 300); place(b, 1, 1100);
     const me = b.tanks[0];
@@ -101,7 +101,7 @@ describe('イグニス：命の灯火', () => {
     b.apply({ type: 'weapon', weaponId: 'life_flame' });
     expect(b.apply({ type: 'fire' })).toBe(true);
     for (let i = 0; i < 600 && b.phase !== 'aiming'; i++) b.step();
-    expect(me.hp).toBe(hp - Math.round(me.maxHp * 0.14));
+    expect(me.hp).toBe(hp - Math.round(me.maxHp * 0.10));
     expect(me.buff).toMatchObject({ attack: 1.6, actions: 2 });
     expect(b.activeId).toBe(0);
     expect(b.canAfford(me, 'flame_bolt')).toBe(true);

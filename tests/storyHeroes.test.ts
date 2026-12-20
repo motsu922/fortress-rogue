@@ -102,7 +102,7 @@ describe('バルド・オルガ（DECISIONS 479）', () => {
       { tankId: 'guardian', team: 1, controller: 'ai', name: 'E' },
     ] });
     const w = b.weaponFor(b.tanks[0], 'rally');
-    expect(w.warhead.buff?.cdCut).toBe(1);
+    expect(w.warhead.buff?.cdCut).toBe(2);
     expect(w.cooldownTurns).toBe(1);
   });
 });

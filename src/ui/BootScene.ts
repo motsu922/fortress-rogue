@@ -29,6 +29,7 @@ export class BootScene extends Phaser.Scene {
     // 画像素材の一覧（無くても動く。読み込み失敗は無視）
     this.load.json(MANIFEST_KEY, 'sprites/manifest.json');
     // タイトルのロゴは先に読む（タイトル画面で読み始めると、遅い回線で文字の代わりのまま残ることがあった）
+    this.load.image('training', 'ui/training.webp');
     this.load.image('title_logo', 'ui/title_logo.webp');
     // メニュー画面の背景（DECISIONS 276）
     loadMenuBg(this, 'day');

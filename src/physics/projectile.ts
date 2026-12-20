@@ -66,6 +66,7 @@ export function pitTarget(env: PhysicsEnv, p: Projectile, x: number, y: number):
 export interface Projectile {
   /** 紅月一閃を投げた時点で消費した影渡りの倍率 */
   smokeBoost?: number;
+  rekindleLoss?: number;
   id: number;
   ownerId: number;
   weaponId: WeaponDef['id'];

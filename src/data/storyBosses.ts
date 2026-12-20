@@ -133,7 +133,7 @@ export const BOSS_KITS: Record<BossKitId, BossKit> = {
   hero_olga: {
     label: 'オルガ（仲間）',
     weapons: {
-      rally: (w) => desc(wh(w, { buff: { radius: 90, attack: 1.35, actions: 1, haste: 40, cdCut: 1 } }), '着弾点から90以内の仲間に師の教え。次の1回の攻撃が1.35倍になり、手番が早まり、わざの待ちが自分の手番1回ぶん縮む。', 1),
+      rally: (w) => desc(wh(w, { buff: { radius: 140, attack: 1.5, actions: 1, haste: 40, cdCut: 2, blast: 1.25 } }), '着弾点から140以内の仲間の次の攻撃が1.5倍、爆発半径が1.25倍。手番が早まり、わざの待ちが2手番ぶん縮む。', 1),
     },
   },
   hero_drax: {

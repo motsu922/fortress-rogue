@@ -62,7 +62,7 @@ describe('フローラの開花・凍結', () => {
     foe.poison = { turns: 3, damage: 40, sourceId: 1 };
     const hp = foe.hp;
     bloomAt(b, me, foe);
-    expect(foe.hp).toBe(hp - 120);
+    expect(foe.hp).toBe(hp - 120 - b.bloomDamage(me, foe));
     expect(foe.asleep).toBe(true);
   });
 
@@ -102,11 +102,12 @@ describe('フローラの開花・凍結', () => {
     expect(b2.foe.asleep).toBe(false);
   });
 
-  it('状態異常の無い敵・味方には何も起きない', () => {
+  it('状態異常の無い敵には基本威力のみ。味方は傷つかない', () => {
     const { b, me, foe } = mk();
     const hp = foe.hp;
     bloomAt(b, me, foe);
-    expect(foe.hp).toBe(hp);
+    expect(foe.hp).toBe(hp - b.bloomDamage(me, foe));
+    expect(me.hp).toBe(me.maxHp);
     expect(foe.statue).toBeFalsy();
   });
 

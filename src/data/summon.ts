@@ -6,6 +6,8 @@ export const SUMMON_COLORS = { R: 0x6abfff, SR: 0xdb82ff, SSR: 0xffdb73 } as con
 export const RITUAL_MS = 4600;
 export const ALERT_START = 1050;
 export const ALERT_END = 3450;
+/** SSRが2個以上のとき、祭壇が開く前に1回だけ長く振動する。 */
+export const SUMMON_VIBRATION_MS = 900;
 /** SSRを含む召喚1回あたりの先バレ確率。複数当選でも抽選は1回。 */
 const SSR_ALERT_RATE = 0.75;
 /** SSR2個以上の全召喚に占める虹の割合。赤と虹を合わせて上の75%。 */

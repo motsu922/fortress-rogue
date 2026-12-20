@@ -41,6 +41,7 @@ import { PROPS } from '../data/props';
 import type { GustBand, PropRect } from '../physics/projectile';
 import { forecast, pickNext } from '../turn/delayQueue';
 import type { ForecastEntry } from '../turn/delayQueue';
+import { NINJAS, TEAM_PLAY } from '../data/synergies';
 import { FIRE_USERS, REACT, REACTIONS, isFireHit } from '../data/reactions';
 import { MAGNET } from '../data/combo';
 import { Rng } from './rng';
@@ -663,7 +664,8 @@ export class Battle {
   }
   /** 個体のわざの定義（赤星で進化していれば進化後） */
   weaponFor(t: TankState, id: WeaponId): WeaponDef {
-    return this.unitW[t.id]?.[id] ?? WEAPONS[id];
+    const w = this.unitW[t.id]?.[id] ?? WEAPONS[id];
+    return t.taughtBlast && w.warhead.damage > 0 ? scaleWeaponArea(w, t.taughtBlast, 1) : w;
   }
   /** わざの進化の段階（無ければ null） */
   evoTier(t: TankState, id: WeaponId): 'kai' | 'shin' | null {
@@ -1031,6 +1033,10 @@ export class Battle {
     return ls ? Math.round(base * (1 + ls.speed * this.lostHpRate(t))) : base;
   }
   /** 失ったHPの割合（0〜1） */
+  rekindleLoss(t: TankState): number {
+    return Math.max(this.lostHpRate(t), t.rekindleLoss ?? 0);
+  }
+
   private lostHpRate(t: TankState): number {
     return t.maxHp > 0 ? Math.max(0, Math.min(1, 1 - t.hp / t.maxHp)) : 0;
   }
@@ -1098,7 +1104,8 @@ export class Battle {
     const moon = d.moonCycle ? 1 + (owner.moon ?? 0) * d.moonCycle.step : 1;
     const charge = d.chargeMagic ? 1 + (owner.charge ?? 0) * d.chargeMagic.step : 1;
     const stand = d.lastStand ? 1 + d.lastStand.attack * this.lostHpRate(owner) : 1;
-    return d.firepower * (d.berserk && owner.hp <= owner.maxHp / 2 ? d.berserk : 1) * (owner.buff?.attack ?? 1) * moon * charge * stand;
+    const blessing = this.fields.length && this.inSanctuary(owner) ? TEAM_PLAY.wing.attack : 1;
+    return d.firepower * blessing * (d.berserk && owner.hp <= owner.maxHp / 2 ? d.berserk : 1) * (owner.buff?.attack ?? 1) * moon * charge * stand;
   }
 
   /** スキルレベルによる威力・効果の倍率（Lv1 = 1、1段ごとに +SKILL_STEP） */
@@ -1539,6 +1546,7 @@ export class Battle {
     watch('root', !!t.rooted, R.DISABLE_SECONDS, () => (t.rooted = false));
     watch('sleep', !!t.asleep, R.DISABLE_SECONDS, () => {
       t.asleep = false;
+      this.flowerWake(t);
       this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'wake', value: 0, x: t.x, y: t.y });
     });
     watch('vuln', !!t.vuln, R.ONE_HIT_SECONDS, () => (t.vuln = undefined));
@@ -1716,6 +1724,7 @@ export class Battle {
             this.destroy(o, 'hp');
           } else {
             if (fx) this.stabEffect(t, o, fx);
+            this.assistHit(t, o);
             // 突き飛ばし（DECISIONS 378）：大きく後ろへ吹き飛ばす
             if (w.melee.knock && this.canShove(o)) this.shove(o, t.facing, KNOCK_UP, w.melee.knock);
           }
@@ -1918,6 +1927,7 @@ export class Battle {
         if (Math.abs(o.x - t.x) > (od.hitbox.w + def.hitbox.w) / 2 + 6 || !(t.y >= o.y - od.hitbox.h - 10 && t.y - def.hitbox.h <= o.y + 4)) continue;
         t.charging.push(o.id);
         o.ward = w.leap.ward;
+        o.wingBy = t.id;
         this.emit({ type: 'status', tick: this.tick, unitId: o.id, sourceId: t.id, kind: 'ward', value: Math.round((1 - w.leap.ward) * 100), x: o.x, y: o.y });
       }
     }
@@ -1998,7 +2008,7 @@ export class Battle {
         this.onKill(t);
         this.destroy(o, 'hp');
         if (!route && !this.realtime) this.checkEnd();
-      }
+      } else this.assistHit(t, o, pounce);
     }
     // 使い魔・召喚した兵も跳び掛かりで斬れる（レン。summonBreaker。DECISIONS 431）
     if (def.summonBreaker && w.leap?.once && this.turrets.length) {
@@ -2026,6 +2036,11 @@ export class Battle {
       s.ox = g.muzzleX;
       s.oy = g.muzzleY;
     }
+    if (weapon.warhead.rekindle) {
+      for (const s of shots) s.rekindleLoss = this.rekindleLoss(t);
+      t.rekindleLoss = undefined;
+    }
+    if (weapon.warhead.damage > 0) t.taughtBlast = undefined;
     if (!weapon.smoke) this.useAmmoMod(t, shots);
     else if ('damage' in weapon.smoke) {
       shots[0].smokeBoost = t.smokeBoost;
@@ -2140,6 +2155,11 @@ export class Battle {
       s.ox = g.muzzleX;
       s.oy = g.muzzleY;
     }
+    if (weapon.warhead.rekindle) {
+      for (const s of shots) s.rekindleLoss = this.rekindleLoss(t);
+      t.rekindleLoss = undefined;
+    }
+    if (weapon.warhead.damage > 0) t.taughtBlast = undefined;
     if (!weapon.smoke) this.useAmmoMod(t, shots);
     else if ('damage' in weapon.smoke) {
       shots[0].smokeBoost = t.smokeBoost;
@@ -2523,7 +2543,7 @@ export class Battle {
     if (t.hp <= 0) {
       this.onKill(owner);
       this.destroy(t, 'hp');
-    }
+    } else if (!p.familiar) this.assistHit(owner, t);
   }
 
   private teleport(t: TankState, at: { x: number; y: number }): void {
@@ -2563,7 +2583,7 @@ export class Battle {
     if (o.hp <= 0) {
       this.onKill(t);
       this.destroy(o, 'hp');
-    }
+    } else this.assistHit(t, o, true);
   }
 
   private resolveImpact(p: Projectile, col: Collision): void {
@@ -2691,7 +2711,7 @@ export class Battle {
       removedByMaterial: [...carve.removedByMaterial],
       directTankId,
     });
-    const hits: { t: TankState; damage: number; hitType: HitResult['hitType']; healBack?: number; range?: number }[] = [];
+    const hits: { t: TankState; damage: number; hitType: HitResult['hitType']; healBack?: number; reflected?: boolean; range?: number }[] = [];
     let dealtToFoes = 0;
     const rangeBonus = this.rangeBonusOf(p, col.x, col.y);
     const shot = this.shotInfo(p, col.x, col.y);
@@ -2749,7 +2769,7 @@ export class Battle {
     }
     // 再燃（イグニス。DECISIONS 506）：撃った本人の減ったHPの割合で、敵へのダメージが上がる
     if (wh.rekindle) {
-      const rm = 1 + wh.rekindle * this.lostHpRate(owner);
+      const rm = 1 + wh.rekindle * (p.rekindleLoss ?? this.rekindleLoss(owner));
       const foes = hits.filter((r) => r.t.team !== owner.team && r.damage > 0);
       if (rm > 1.001 && foes.length > 0) {
         for (const r of foes) r.damage = Math.round(r.damage * rm);
@@ -2766,6 +2786,7 @@ export class Battle {
       const saved = Math.max(0, Math.min(r.damage, r.t.hp) - moved);
       this.emit({ type: 'intercept', tick: this.tick, unitId: r.t.id, guardId: g.id, x: g.x, y: g.y, saved });
       r.t = g;
+      r.reflected = g.defId === 'seraph_knight' && g.team !== owner.team;
       r.damage = moved;
       // 守護天使：肩代わりで受けたダメージの一部を回復
       const ih = this.defOf(g).interceptHeal ?? 0;
@@ -2803,6 +2824,7 @@ export class Battle {
         }
       }
       this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount: r.damage, hitType: r.hitType, x: col.x, y: col.y, hpAfter: t.hp, range: r.range });
+      if (r.reflected) this.counterHit(t, owner, Math.round(r.damage * TEAM_PLAY.wing.reflect));
       if (r.healBack && t.hp > 0) this.healUnit(t, t, r.healBack);
       if (t.hp > 0 && t.team !== owner.team && r.hitType !== 'chain' && r.hitType !== 'poison') this.markPrey(owner, t);
       // 反撃の構え：攻撃してきた敵へ、受けたダメージの一部を返す
@@ -2810,6 +2832,7 @@ export class Battle {
       if (t.hp <= 0) {
         if (t.team !== owner.team) this.onKill(owner);
         this.destroy(t, 'hp');
+        if (wh.rekindle && !t.alive && t.team !== owner.team) this.healUnit(owner, owner, owner.maxHp * TEAM_PLAY.rekindleHeal);
         continue;
       }
       // 状態異常（敵にだけ）
@@ -2849,6 +2872,13 @@ export class Battle {
           const dir: 1 | -1 = t.x === col.x ? owner.facing : t.x > col.x ? 1 : -1;
           this.shove(t, dir, 120, wh.knockback);
         }
+      }
+    }
+    for (const r of hits) {
+      if (!p.familiar && !wh.bloom && r.damage > 0 && r.hitType !== 'poison') this.assistHit(owner, r.t);
+      else if (r.t.wakeSeed) {
+        r.t.wakeSeed = false;
+        this.flowerWake(r.t);
       }
     }
     // 操り糸（DECISIONS 385）：当たった敵へ、本人のからくり騎士がすぐ追撃する（騎士が2体なら2回）
@@ -3143,6 +3173,95 @@ export class Battle {
     }
   }
 
+  /** 同じ攻撃の多段ヒット・散弾・反撃からの再発動を防ぐ。リアルタイムは1秒区切り。 */
+  private readonly assisted = new Map<number, number>();
+  private readyAssist(a: TankState): boolean {
+    if (!a.alive || a.asleep || a.sleepSkip || a.statue || (a.stun ?? 0) > 0 || a.hp <= 0) return false;
+    const window = this.realtime ? Math.floor(this.tick * FIXED_DT) : this.turn;
+    if (this.assisted.get(a.id) === window) return false;
+    this.assisted.set(a.id, window);
+    return true;
+  }
+
+  /** 追撃・花の種は追加の1ヒット。盾で防げる。再度の追撃・頭判定・地形破壊は起こさない。 */
+  private teamHit(a: TankState, enemy: TankState, raw: number, effect: number): void {
+    if (!a.alive || !enemy.alive || a.team === enemy.team || enemy.hp <= 0) return;
+    const shield = Math.min(enemy.shield ?? 0, raw);
+    if (shield > 0) {
+      enemy.shield = (enemy.shield ?? 0) - shield;
+      this.emit({ type: 'status', tick: this.tick, unitId: enemy.id, sourceId: a.id, kind: 'shield', value: -shield, x: enemy.x, y: enemy.y });
+    }
+    const amount = Math.min(enemy.hp, raw - shield);
+    if (amount <= 0) return;
+    this.emitReact(enemy, a, effect);
+    enemy.hp -= amount;
+    enemy.stats.damageTaken += amount;
+    a.stats.damageDealt += amount;
+    this.emit({ type: 'damage', tick: this.tick, unitId: enemy.id, sourceId: a.id, amount, hitType: 'counter', x: enemy.x, y: enemy.y - 10, hpAfter: enemy.hp });
+    if (enemy.hp <= 0) {
+      this.onKill(a);
+      this.destroy(enemy, 'hp');
+    }
+  }
+
+  private teamAttack(a: TankState, enemy: TankState, base: number): number {
+    return Math.max(1, Math.round(base * this.firepowerOf(a) * this.defOf(enemy).armor * this.guardFactor(enemy) * this.guardingFactor(enemy) * this.incomingMult(a, enemy)));
+  }
+
+  private assistHit(owner: TankState, enemy: TankState, ninja = false): void {
+    if (enemy.wakeSeed) {
+      enemy.wakeSeed = false;
+      this.flowerWake(enemy);
+    }
+    if (enemy.team === owner.team || !enemy.alive || !owner.alive || enemy.hp <= 0) return;
+    const wing = owner.ward && owner.wingBy !== undefined ? this.tanks[owner.wingBy] : undefined;
+    if (wing && wing.team === owner.team && wing !== owner && this.readyAssist(wing)) {
+      this.teamHit(wing, enemy, this.teamAttack(wing, enemy, TEAM_PLAY.wing.assist), REACT.wing);
+    }
+    if (ninja && NINJAS.includes(owner.defId)) {
+      for (const a of this.tanks) {
+        if (!enemy.alive) return;
+        if (a !== owner && a.team === owner.team && NINJAS.includes(a.defId) && this.readyAssist(a)) {
+          this.emit({ type: 'slash', tick: this.tick, unitId: a.id, weaponId: a.defId === 'shino' ? 'iai' : 'stab', x: enemy.x, y: enemy.y, facing: a.facing, hits: 1, backstabs: 0 });
+          this.teamHit(a, enemy, this.teamAttack(a, enemy, TEAM_PLAY.ninja.assist), REACT.ninja);
+        }
+      }
+    }
+    const mark = enemy.soulMark;
+    if (!enemy.alive || !mark || mark.sourceId === owner.id) return;
+    const lord = this.tanks[mark.sourceId];
+    if (!lord?.alive || lord.team !== owner.team) return;
+    const q = this.turrets.find((q) => q.kind === 'shadow' && q.ownerId === lord.id && q.hp > 0);
+    if (q && this.readyAssist(lord)) {
+      this.emitReact(enemy, lord, REACT.shadow);
+      this.turretShoot(q, TEAM_PLAY.shadow.assist, enemy);
+    }
+  }
+
+  private recordFlowerSeed(e: Extract<BattleEvent, { type: 'status' }>): void {
+    const t = this.tanks[e.unitId];
+    if (!t?.alive) return;
+    if (e.kind === 'cleanse') t.flowerSeeds = undefined;
+    if (!['sleep', 'poison', 'burn', 'freeze', 'snare', 'mark', 'vuln', 'root'].includes(e.kind)) return;
+    const a = this.tanks[e.sourceId];
+    if (!a || a.team === t.team || !this.tanks.some((f) => f.alive && f.team === a.team && f.defId === 'flower_fairy')) return;
+    const seeds = t.flowerSeeds ??= {};
+    seeds[a.team] = Math.min(TEAM_PLAY.flower.maxSeeds, (seeds[a.team] ?? 0) + 1);
+  }
+
+  private flowerWake(t: TankState): void {
+    const f = t.sleptBy === undefined ? undefined : this.tanks[t.sleptBy];
+    if (!f?.alive || f.defId !== 'flower_fairy' || !t.flowerSeeds?.[f.team]) return;
+    t.flowerSeeds[f.team]--;
+    this.teamHit(f, t, this.teamAttack(f, t, TEAM_PLAY.flower.wake), REACT.bloom);
+  }
+
+  bloomDamage(a: TankState, t: TankState, plan = this.bloomPlan(t)): number {
+    const f = TEAM_PLAY.flower;
+    const base = f.damage * (plan.statue || plan.crucify || plan.nightmare ? f.combo : 1);
+    return this.teamAttack(a, t, (base + f.perSeed * (t.flowerSeeds?.[a.team] ?? 0)) * this.skillPower(a, 'bloom'));
+  }
+
   /**
    * 開花で何が咲くか（副作用なし。AI の見積もりと共通。DECISIONS 362）。
    * 組み合わせ（悪夢・氷像・磔）が1つでもあればそれだけ咲く。無ければ、ついている状態異常が倍の長さになる（grow）。
@@ -3169,6 +3288,10 @@ export class Battle {
     for (const t of this.tanks) {
       if (!t.alive || t.team === owner.team || Math.hypot(t.x - x, t.y - 8 - y) > radius) continue;
       const plan = this.bloomPlan(t);
+      const damage = this.bloomDamage(owner, t, plan);
+      if (t.flowerSeeds) delete t.flowerSeeds[owner.team];
+      this.teamHit(owner, t, damage, REACT.bloom);
+      if (!t.alive) continue;
       if (plan.crucify) {
         // 磔：次に受ける一撃が ×2（脆弱として付く。誰の一撃でも）
         t.vuln = Math.max(t.vuln ?? 0, BLOOM.crucifyVuln);
@@ -3320,7 +3443,9 @@ export class Battle {
         const hcut = this.tanks.some((u) => u.alive && u.team !== t.team && this.defOf(u).healCutAura) ? 0.5 : 1;
         // 仲間の最大HPで回復が増える（ノエル。DECISIONS 439）
         const hs = this.statSkillFor(owner, weaponId, 'targetMaxHp');
-        const healBase = wh.heal.amount + (hs ? this.statSkillFlat(owner, hs, t) : 0);
+        const seeds = owner.defId === 'flower_fairy' ? this.tanks.reduce((n, foe) => n + (foe.alive ? foe.flowerSeeds?.[owner.team] ?? 0 : 0), 0) : 0;
+        const bonus = Math.min(seeds, TEAM_PLAY.flower.maxSeeds) * TEAM_PLAY.flower.healPerStatus;
+        const healBase = wh.heal.amount * (1 + bonus) + (hs ? this.statSkillFlat(owner, hs, t) : 0);
         if ((t.healBlock ?? 0) <= 0 && t.hp < t.maxHp) this.healInvert(t, Math.min(t.maxHp - t.hp, healBase * k * low));
         const amount = Math.min(t.maxHp - t.hp, Math.round(healBase * k * low * hcut));
         if (amount <= 0) continue;
@@ -3359,9 +3484,12 @@ export class Battle {
         // 次の手番を早める（自分以外の、手番を待っている味方）
         if (wh.buff.haste && t.id !== owner.id) this.hasteAlly(t, owner, wh.buff.haste * k);
         // 師の教え（オルガ。DECISIONS 479）：仲間のわざの待ちを縮める
-        if (wh.buff.cdCut && t.id !== owner.id && t.cooldowns) {
+        if (wh.buff.blast) t.taughtBlast = wh.buff.blast;
+        if (wh.buff.cdCut && t.id !== owner.id) {
           const cut = wh.buff.cdCut;
-          t.cooldowns = Object.fromEntries(Object.entries(t.cooldowns).map(([id, v]) => [id, Math.max(0, (v ?? 0) - cut)]));
+          for (const cds of [t.turnCd, t.cooldowns]) {
+            if (cds) for (const id of Object.keys(cds) as WeaponId[]) cds[id] = Math.max(0, (cds[id] ?? 0) - cut);
+          }
         }
       }
     }
@@ -3465,6 +3593,7 @@ export class Battle {
     if (w.cast === 'rescue') {
       const a = this.rescueTarget(t);
       if (!a) return false;
+      this.healUnit(a, t, a.maxHp * TEAM_PLAY.wing.rescue);
       const from = { x: t.x, y: t.y };
       const near = this.tanks.filter((o) => o.alive && o.team !== t.team);
       const foeSide = near.length ? Math.sign(near.reduce((s2, o) => s2 + (o.x - a.x), 0)) || 1 : 1;
@@ -3483,7 +3612,7 @@ export class Battle {
     // 深淵の号令（ヴァルゼス）：自分の影の兵が一斉に撃ち、撃ち終えた影は爆ぜる（DECISIONS 377）
     if (w.cast === 'abyss') {
       const mine = this.turrets.filter((q) => q.ownerId === t.id && q.kind === 'shadow');
-      // 深淵の軍勢（DECISIONS 480）：影がいなければ、深淵から影の騎士を呼ぶ（そばに2体。撃たずに手番が終わる）
+      // 深淵の軍勢（DECISIONS 480）：影がいなければ、深淵から影の騎士を呼ぶ（そばに2体。この手番の終了時から撃つ）
       if (!mine.length) {
         const r = this.defOf(t).soulReap;
         if (!r) return false;
@@ -3493,6 +3622,12 @@ export class Battle {
           const dx = (i % 2 ? 1 : -1) * ABYSS_ARMY.spread * (1 + Math.floor(i / 2));
           const x = Math.max(10, Math.min(this.terrain.width - 10, t.x + dx));
           this.placeShadow(t, x, t.y, ABYSS_ARMY.src, Math.round(t.maxHp * ABYSS_ARMY.hpRate), this.shadowDamage(sd, t));
+        }
+        // 最初の号令から味方の攻撃で追撃を狙えるように。別陣営の印は奪わない。
+        const target = this.turretTarget({ team: t.team, x: t.x, y: t.y, range: SHADOW.range });
+        if (target && !target.soulMark && !this.defOf(target).boss) {
+          target.soulMark = { sourceId: t.id, turnsLeft: r.turns };
+          this.emit({ type: 'status', tick: this.tick, unitId: target.id, sourceId: t.id, kind: 'soulMark', value: r.turns, x: target.x, y: target.y });
         }
         return true;
       }
@@ -3548,6 +3683,8 @@ export class Battle {
       if (!ours.length) return false;
       this.turretBoosts = this.turretBoosts.filter((b) => b.ownerId !== t.id);
       this.turretBoosts.push({ ownerId: t.id, team: t.team, mult: lvBonus(w.familiarBoost.mult, this.skillLevel(t, w.id), this.starSkillMult(t)), turnsLeft: w.familiarBoost.turns });
+      // 号令の初撃は影も含めた全軍。通常の手番終了射撃とは別に低倍率で1発。
+      for (const q of ours) if (this.turrets.includes(q) && this.tanks[q.ownerId]?.alive) this.turretShoot(q, TEAM_PLAY.shadow.volley);
       for (const q of ours) this.emit({ type: 'turret', tick: this.tick, id: q.id, ownerId: q.ownerId, x: q.x, y: q.y, state: 'tuned', hp: q.hp, maxHp: q.maxHp, kind: q.kind });
       return true;
     }
@@ -3628,6 +3765,10 @@ export class Battle {
     const gone = this.turrets.filter(pred);
     if (!gone.length) return;
     this.turrets = this.turrets.filter((q) => !gone.includes(q));
+    // 撃破のみ。自爆・置き換え・時間切れ・主人の戦闘不能では回復させない。
+    for (const q of gone) if (q.hp <= 0) {
+      for (const a of this.tanks) if (a.alive && a.team === q.team && this.defOf(a).soulReap) this.healUnit(a, a, a.maxHp * TEAM_PLAY.shadow.heal);
+    }
     for (const q of gone) this.emit({ type: 'turret', tick: this.tick, id: q.id, ownerId: q.ownerId, x: q.x, y: q.y, state: 'gone' });
   }
 
@@ -4009,6 +4150,7 @@ export class Battle {
     // レア敵の殻（DECISIONS 478）：頭以外はほとんど効かない（頭への直撃は hitFor で殻を外す）
     const shell = target.mob ? MOBS[target.mob.kind].rare?.shell : undefined;
     if (shell) m *= shell;
+    if (target.soulMark?.sourceId === owner.id) m *= TEAM_PLAY.shadow.mark;
     if (target.vuln) m *= 1 + target.vuln;
     if (target.ward) m *= target.ward;
     // 子守歌（ハルモニア。DECISIONS 462）：眠らせた本人が子守歌持ちなら、起こす一撃は誰のでも ×lullaby
@@ -4053,6 +4195,8 @@ export class Battle {
     if (corrode > 0 && ps!.team === owner.team) f.push({ id: ps!.id, m: 1 + corrode });
     if (target.ward) f.push({ id: c.sourceOf(target.id, 'ward'), m: target.ward });
     const sanc = this.fields.find((x) => x.kind === 'sanctuary' && x.team === target.team && Math.abs(target.x - x.x) <= x.radius && Math.abs(target.y - x.y) <= x.radius);
+    const attackZone = this.fields.find((x) => x.kind === 'sanctuary' && x.team === owner.team && Math.abs(owner.x - x.x) <= x.radius && Math.abs(owner.y - x.y) <= x.radius);
+    if (attackZone) f.push({ id: attackZone.ownerId, m: TEAM_PLAY.wing.attack });
     if (sanc) f.push({ id: sanc.ownerId, m: 0.75 });
     const aura = this.guardAuraOf(target);
     if (aura) f.push({ id: aura.id, m: this.defOf(aura).auraGuard!.mult });
@@ -4073,8 +4217,10 @@ export class Battle {
     if (target.team === owner.team) return;
     target.vuln = undefined;
     target.ward = undefined;
+    target.wingBy = undefined;
     if (target.asleep) {
       target.asleep = false;
+      target.wakeSeed = !!target.flowerSeeds;
       this.emit({ type: 'status', tick: this.tick, unitId: target.id, sourceId: owner.id, kind: 'wake', value: 0, x: target.x, y: target.y });
     }
   }
@@ -4307,6 +4453,11 @@ export class Battle {
       t.undyingBy = undefined;
       t.hp = 1;
       this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'endure', value: 1, x: t.x, y: t.y });
+      const caster = this.tanks[by ?? this.fields.find((f) => f.kind === 'sanctuary' && f.team === t.team && Math.abs(f.x - t.x) <= f.radius && Math.abs(f.y - t.y) <= f.radius)?.ownerId ?? -1];
+      t.shield = Math.max(t.shield ?? 0, Math.round(t.maxHp * TEAM_PLAY.wing.shield));
+      t.shieldTurns = Math.max(t.shieldTurns ?? 0, 2);
+      this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: caster?.id ?? t.id, kind: 'shield', value: t.shield, x: t.x, y: t.y });
+      if (caster && caster !== t) this.healUnit(caster, caster, caster.maxHp * TEAM_PLAY.wing.selfHeal);
       this.sanctuaryBurst(t, by);
       return;
     }
@@ -4317,6 +4468,10 @@ export class Battle {
       this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'endure', value: 1, x: t.x, y: t.y });
       return;
     }
+    t.flowerSeeds = undefined;
+    t.wakeSeed = false;
+    t.rekindleLoss = undefined;
+    t.taughtBlast = undefined;
     t.alive = false;
     t.deathCause = cause;
     // 骸骨戦士・竜骨兵と群れの骸骨兵は倒れたまま手番を待つ。全滅判定では通常の戦闘不能と同じ。
@@ -4934,6 +5089,7 @@ export class Battle {
     // 開花で延びた眠り：次の手番も眠ったまま（攻撃を受ければ起きる）
     if ((t.sleepMore ?? 0) > 0 && t.asleep) t.sleepMore = (t.sleepMore ?? 0) - 1;
     else {
+      if (t.asleep) this.flowerWake(t);
       t.asleep = false;
       t.sleepMore = 0;
     }
@@ -5117,6 +5273,7 @@ export class Battle {
             // 守りの羽（次に受けるダメージ -30%）
             if (!t.ward || t.ward > 0.7) {
               t.ward = 0.7;
+              t.wingBy = undefined;
               this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: z.ownerId, kind: 'ward', value: 30, x: t.x, y: t.y });
             }
           }
@@ -5198,6 +5355,14 @@ export class Battle {
     this.eventLog.push(e);
     this.pending.push(e);
     this.contrib.onEvent(e, this.tanks);
+    // 回復の全経路で実際に戻ったHPだけを参照。吸命・自己回復では更新しない。
+    if (e.type === 'heal' && e.sourceId !== e.unitId && e.amount > 0) {
+      const t = this.tanks[e.unitId];
+      if (t?.defId === 'life_mage' && this.tanks[e.sourceId]?.team === t.team) {
+        t.rekindleLoss = Math.max(t.rekindleLoss ?? 0, 1 - (e.hpAfter - e.amount) / t.maxHp);
+      }
+    }
+    if (e.type === 'status') this.recordFlowerSeed(e);
     if (e.type === 'damage' && e.amount > 0) this.storeWrath(e.unitId, e.amount);
   }
 

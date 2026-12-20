@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
 import { requestSheets } from '../rendering/sheetLoader';
 import { audio } from '../audio/audio';
-import { planRitual, RITUAL_MS, SUMMON_COLORS } from '../data/summon';
+import { planRitual, RITUAL_MS, SUMMON_COLORS, SUMMON_VIBRATION_MS } from '../data/summon';
 import type { RitualPlan } from '../data/summon';
 import { SummonAltar } from '../rendering/summonAltar';
-import { haptic } from '../platform/haptics';
+import { vibrateFor } from '../platform/haptics';
 import { pauseCoveredBackdrop } from './menuBg';
 import { PILOTS } from '../data/pilots';
 import type { PilotId } from '../data/pilots';
@@ -69,6 +69,7 @@ export class SummonScene extends Phaser.Scene {
   private puppets: Puppet[] = [];
   private altar?: SummonAltar;
   private ritual!: RitualPlan;
+  private stopVibration?: () => void;
   private elapsed = 0;
   phase: 'stage' | 'grid' | 'card' | 'done' = 'stage';
   /** 10連の札（DECISIONS 423） */
@@ -156,11 +157,13 @@ export class SummonScene extends Phaser.Scene {
       this.cameras.main.flash(160, 255, 255, 255);
       audio.summonAlert(alertColor);
     }
-    if (crossed(vibrateAt)) haptic('heavy');
+    if (crossed(vibrateAt)) this.stopVibration = vibrateFor(SUMMON_VIBRATION_MS);
     if (this.elapsed >= RITUAL_MS) this.unseal();
   }
 
   private stopRitual() {
+    this.stopVibration?.();
+    this.stopVibration = undefined;
     this.altar?.root.destroy(true);
     this.altar = undefined;
     audio.charge(null);

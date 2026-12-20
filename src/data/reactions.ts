@@ -27,9 +27,9 @@ export const FIRE_USERS: readonly TankId[] = ['crimson_sword', 'powder_alchemist
 export const FIRE_WEAPONS: readonly WeaponId[] = ['meteor', 'fire_field', 'flame_wave', 'rekindle'];
 
 /** 反応の種類（status イベントの value に入れる） */
-export const REACT = { ignite: 1, melt: 2, shock: 3, ambush: 4 } as const;
-export const REACT_TEXT: Record<number, string> = { 1: '引火！', 2: '溶解！', 3: '感電！', 4: '寝込みを襲う！' };
-export const REACT_COLOR: Record<number, number> = { 1: 0xff8040, 2: 0x80e0ff, 3: 0xfff060, 4: 0xc090ff };
+export const REACT = { ignite: 1, melt: 2, shock: 3, ambush: 4, ninja: 5, wing: 6, shadow: 7, bloom: 8 } as const;
+export const REACT_TEXT: Record<number, string> = { 1: '引火！', 2: '溶解！', 3: '感電！', 4: '寝込みを襲う！', 5: '忍びの追撃！', 6: '光の追撃！', 7: '影の追撃！', 8: '開花！' };
+export const REACT_COLOR: Record<number, number> = { 1: 0xff8040, 2: 0x80e0ff, 3: 0xfff060, 4: 0xc090ff, 5: 0xff789a, 6: 0xffec92, 7: 0xac8aff, 8: 0xff99d6 };
 
 export function isFireHit(ownerId: TankId, wh: WarheadDef, weaponId: WeaponId | undefined): boolean {
   if (!REACTIONS.on) return false;

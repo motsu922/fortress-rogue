@@ -27,6 +27,8 @@ const STATUS_FALLBACK: Record<StatusMark, number> = {
  * 上下動・のけぞり・踏み込み・倒れ込みなどの動きで同じ状態を表現する。
  */
 export class TankView {
+  /** 動きの大きなコマでは目の位置が変わるので光を隠す。 */
+  get atRest() { return this.anim === 'idle' || this.anim === 'aim'; }
   readonly body: Phaser.GameObjects.Image;
   readonly barrel: Phaser.GameObjects.Image;
   private hud: Phaser.GameObjects.Graphics;

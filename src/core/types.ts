@@ -198,6 +198,13 @@ export interface TankState extends TankBody {
   stats: UnitStats;
   /** 攻撃力の一時強化（鼓舞・号令）：残り actions 回の射撃まで attack 倍 */
   buff?: { attack: number; actions: number };
+  /** 師の教えの半径拡大は次の1回だけ。ほかの攻撃力上昇の持続とは別。 */
+  taughtBlast?: number;
+  rekindleLoss?: number;
+  /** 敵についた花の種の数（混戦では陣営ごとに管理） */
+  flowerSeeds?: Record<number, number>;
+  wingBy?: number;
+  wakeSeed?: boolean;
   /** 毒（残り手番数・1回のダメージ） */
   poison?: { turns: number; damage: number; sourceId: number; burn?: boolean };
   // ── キャラ固有スキルの状態（docs/CHARACTER_PLAN.md） ──

@@ -39,3 +39,27 @@ export function haptic(kind: HapticKind): void {
     }
   }
 }
+
+/** 単発の衝撃とは別に、指定した長さで一度だけ振動する。終了時に呼ぶ関数を返す。 */
+export function vibrateFor(duration: number): (() => void) | undefined {
+  if (settings.haptics === false || duration <= 0) return;
+  if (isNativeApp()) {
+    let cancelled = false;
+    mod ??= import('@capacitor/haptics');
+    void mod.then(({ Haptics }) => {
+      if (!cancelled && settings.haptics !== false) return Haptics.vibrate({ duration });
+    }).catch(() => {});
+    // iOSでは開始済みの振動を止めるAPIがない。読み込み中のスキップを反映する。
+    return () => { cancelled = true; };
+  }
+  if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+  try {
+    const until = performance.now() + duration;
+    if (!navigator.vibrate(duration)) return;
+    return () => {
+      if (performance.now() < until) {
+        try { navigator.vibrate(0); } catch { /* 非対応端末 */ }
+      }
+    };
+  } catch { /* 非対応端末 */ }
+}

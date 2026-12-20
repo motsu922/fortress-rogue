@@ -35,6 +35,10 @@ import { materialIcon, orbIcon } from './materialIcon';
 import { awakenWithStone, canAwakenWithStone, rerollCost, rerollGear } from '../meta/orb';
 import type { HeroUnit, TeamSlot } from '../meta/collection';
 import { betterFreeGear, bestWouldChange, compareRows, rowTrend, strengthFrac, trendArrows } from '../meta/gearCompare';
+import { insightEye } from '../rendering/insightEye';
+import { syncTraining } from '../platform/trainingClock';
+import { insightText, gearSetMods } from '../meta/gear';
+import { traineeOf, trainingNotice } from '../meta/training';
 import { persist, save } from '../meta/store';
 import { playerName } from '../meta/pvp';
 import { loadArenaArt } from './arenaLook';
@@ -45,7 +49,8 @@ import { loadMenuBg, menuBg } from './menuBg';
 import { services } from './services';
 import type { AllyControl, BattleConfig, EnemyFormation } from './services';
 import { gearIcon, optIcon, uiGearIcon, UI_GEAR, UI_GEAR_SHEET_KEY } from './gearIcon';
-import { teamSynergy } from '../meta/synergy';
+import { pairHint, partyHints, teamSynergy } from '../meta/synergy';
+import { TEAM_EXAMPLES } from '../data/synergies';
 import { hasPortrait } from '../data/portraits';
 import { portraitInBox, showPortraitFull } from './portrait';
 import { COLORS, NeonButton, drawBar, drawCard, drawFrame, drawRibbon, headerBar, linkIconRow, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn, zoomArea } from './widgets';
@@ -161,6 +166,7 @@ export class SelectScene extends Phaser.Scene {
   }
 
   create() {
+    syncTraining();
     fadeIn(this);
     if (!menuBg(this, 'guild')) services.bg?.setTheme('skyRuins');
     const veil = this.add.graphics();
@@ -211,7 +217,7 @@ export class SelectScene extends Phaser.Scene {
     }).setName('equip-selected');
     this.pageText = textJP(this, 676, 245, '', 20, COLORS.text).setOrigin(0.5).setStroke('#1b1022', 4);
     // 連鎖の相性（編成の3人で、誰の弾が誰を通ると何が起きるか）
-    this.synergyBtn = new NeonButton(this, 1000, 250, { w: 300, h: 50, label: '連鎖の相性', size: 19, accent: COLORS.green, onPress: () => this.openSynergy() }).setName('synergy');
+    this.synergyBtn = new NeonButton(this, 1000, 250, { w: 300, h: 50, label: '仲間との相性', size: 20, accent: COLORS.green, onPress: () => this.openSynergy() }).setName('synergy');
 
     // 下段：戻る・戦闘の設定・ガチャ・出陣
     const back = () => (this.launch ? this.scene.start(this.launch.back.scene, this.launch.back.data) : this.scene.start('Title'));
@@ -222,6 +228,12 @@ export class SelectScene extends Phaser.Scene {
       drawCard(lg, 230, 646, 380, 62, 'SR');
       textJP(this, 420, 662, this.launch.title, 20, COLORS.yellow).setOrigin(0.5, 0.5).setName('launch-title');
       textJP(this, 420, 690, this.launch.sub, 14, COLORS.text).setOrigin(0.5, 0.5);
+    } else if (this.editOnly) {
+      new NeonButton(this, 420, 676, {
+        w: 334, h: 62, label: '訓練', sub: trainingNotice(save) ? '新しい閃きがあります' : '放置でレベルアップ・閃き',
+        size: 22, accent: COLORS.green, icon: 'training',
+        onPress: () => this.scene.start('Training', { back: this.returnData() }),
+      }).setName('select-training');
     } else if (this.mode === 'vsAi' && !this.editOnly) {
       this.settingsBtn = new NeonButton(this, 420, 676, { w: 380, h: 62, label: '戦闘の設定', sub: ' ', size: 22, accent: COLORS.cyan, onPress: () => this.openSettings() }).setName('battle-settings');
     }
@@ -313,7 +325,7 @@ export class SelectScene extends Phaser.Scene {
             { text: '「仲間2に編成」を押そう', target: 'hero-pick' },
           ],
           done: () => save.team.some((t) => t.tank === TUT_MAGE),
-          onDone: finish('team', `${mage}が編成に入りました！\n戦闘に出るのは編成の3人。敵に合わせて入れ替えよう。\n（下の「連鎖の相性」で、並びの相性も見られます）`),
+          onDone: finish('team', `${mage}が編成に入りました！\n戦闘に出るのは編成の3人。敵に合わせて入れ替えよう。\n（「仲間との相性」で連携や弾の通し方も見られます）`),
           onSkip: skip('team'),
         });
       guideCard(this, {
@@ -403,21 +415,82 @@ export class SelectScene extends Phaser.Scene {
     const vs = this.mode !== 'practice';
     this.synergyBtn.setVisible(vs);
     if (!vs) return;
-    const { stars } = teamSynergy(save.team.map((t) => t.tank));
-    this.synergyBtn.label.setText(`連鎖の相性 ${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}`);
+    const count = partyHints(save.team.map(t => t.tank)).length;
+    this.synergyBtn.label.setText(count ? '仲間との相性　' + count + '組' : '仲間との相性');
   }
 
-  /** 連鎖の相性の札：撃つ人 → 通す味方 → 乗る効果（よい順） */
-  private openSynergy() {
+  private openSynergy(links = false, page = 0) {
     audio.select();
     const team = save.team.map((t) => t.tank);
     const { stars, pairs } = teamSynergy(team);
-    const m = this.openModal(`連鎖の相性 ${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}`);
-    const { c, x, y } = m;
-    c.add(textJP(this, x + 40, y + 64, '撃つ人の弾が味方の体を通ると、その味方の連鎖が乗ります（1発に2人まで・2人目で威力+25%）。まっすぐ飛ぶ銃は通しやすく、山なりの弓や魔法は少し難しく、剣はほとんど撃ちません。', 17, COLORS.dim, { wordWrap: { width: 1080, useAdvancedWrap: true }, lineSpacing: 3 }));
+    const { c, x, y } = this.openModal(links ? '弾の連鎖　' + '★'.repeat(stars) + '☆'.repeat(5 - stars) : '仲間との相性');
+    c.add(new NeonButton(this, x + 156, y + 45, {
+      w: 254, h: 52, label: links ? '◀ 仲間との相性' : '弾の連鎖を見る ▶', size: 20,
+      accent: COLORS.cyan, onPress: () => this.openSynergy(!links),
+    }).setName('synergy-tab'));
+    if (!links) {
+      const current = partyHints(team);
+      const focus = team[this.slot];
+      const owned = new Set(save.units.map(u => u.tank));
+      const picks = [...owned].filter(id => !team.includes(id) && pairHint(focus, id));
+      const example = TEAM_EXAMPLES.find(ex => ex.members.includes(focus));
+      const row = (a: TankId, b: TankId, yy: number, ready: boolean) => {
+        const hint = pairHint(a, b)!;
+        const g = this.add.graphics();
+        drawCard(g, x + 40, yy, 1120, 62, ready ? 'SR' : 'R');
+        c.add(g);
+        const color = ready ? COLORS.green : COLORS.cyan;
+        c.add(textJP(this, x + 103, yy + 31, hint.title, 22, color).setOrigin(0.5));
+        const names = textJP(this, x + 185, yy + 31, TANKS[a].name + ' × ' + TANKS[b].name, 19, COLORS.yellow).setOrigin(0, 0.5);
+        if (names.width > 265) names.setScale(265 / names.width, 1);
+        c.add(names);
+        const help = textJP(this, x + 472, yy + 31, hint.text, 18, COLORS.text).setOrigin(0, 0.5);
+        if (help.width > 660) help.setScale(660 / help.width, 1);
+        c.add(help.setName('pair-' + a + '-' + b));
+        if (!ready) {
+          const zone = this.add.zone(x + 600, yy + 31, 1120, 62).setInteractive({ useHandCursor: true });
+          zone.on('pointerup', () => {
+            const target = this.pages.findIndex(list => list.some(u => u.tank === b));
+            if (target < 0) return;
+            this.closeModal();
+            this.turnRoster(target - this.page);
+            const tile = this.grid.getByName('tank-' + b) as Phaser.GameObjects.Zone | null;
+            if (!tile) return;
+            const frame = this.add.graphics();
+            frame.lineStyle(4, COLORS.green).strokeRoundedRect(tile.x - CARD.w / 2 + 3, tile.y - CARD.h / 2 + 3, CARD.w - 6, CARD.h - 6, 11);
+            this.grid.add(frame);
+            this.tweens.add({ targets: frame, alpha: 0, duration: 950, delay: 650, onComplete: () => frame.destroy() });
+          });
+          c.add(zone.setName('show-candidate-' + b));
+        }
+      };
+      c.add(textJP(this, x + 48, y + 88, 'いまの編成で使える連携', 22, COLORS.green));
+      current.forEach(({ a, b }, i) => row(a, b, y + 124 + 68 * i, true));
+      if (!current.length) c.add(textJP(this, x + 52, y + 139, '緑の札が付いた仲間と組むと、ここで連携の使い方を確認できます。', 20, COLORS.text));
+      const top = y + 138 + 68 * Math.max(1, current.length);
+      c.add(textJP(this, x + 48, top, TANKS[focus].name + 'と相性のよい控え', 22, COLORS.cyan));
+      const capacity = 5 - Math.max(1, current.length);
+      if (picks.length) c.add(textJP(this, x + 660, top + 4, 'タップで一覧へ', 18, COLORS.dim));
+      if (picks.length > capacity) {
+        const pages = Math.ceil(picks.length / capacity);
+        c.add(new NeonButton(this, x + 1024, top + 12, {
+          w: 232, h: 42, label: 'ほかの控え　' + (page + 1) + ' / ' + pages + ' ▶', size: 17, accent: COLORS.cyan,
+          onPress: () => this.openSynergy(false, (page + 1) % pages),
+        }).setName('next-candidates'));
+      }
+      picks.slice(page * capacity, (page + 1) * capacity).forEach((id, i) => row(focus, id, top + 36 + 68 * i, false));
+      if (!picks.length) c.add(textJP(this, x + 52, top + 46, 'ほかの仲間を選ぶと、その仲間の相性を確認できます。', 19, COLORS.dim));
+      if (example) {
+        const line = textJP(this, x + 48, y + 568, '編成例　' + example.members.map(id => TANKS[id].name).join(' ＋ '), 21, COLORS.yellow);
+        c.add(line.setName('synergy-example'));
+        c.add(textJP(this, x + 48, y + 604, example.text, 19, COLORS.text));
+      }
+      return;
+    }
+    c.add(textJP(this, x + 40, y + 83, '撃つ人の弾が味方の体を通ると、その味方の連鎖が乗ります（1発に2人まで・2人目で威力+25%）。まっすぐ飛ぶ銃は通しやすく、山なりの弓や魔法は少し難しく、剣はほとんど撃ちません。', 17, COLORS.dim, { wordWrap: { width: 1080, useAdvancedWrap: true }, lineSpacing: 3 }));
     const name = (id: TankId) => TANKS[id].name;
     pairs.slice(0, 6).forEach((p, i) => {
-      const yy = y + 130 + i * 62;
+      const yy = y + 152 + i * 62;
       const col = RARITY_COLOR[p.tier];
       const g = this.add.graphics();
       drawCard(g, x + 36, yy, 1090, 54, p.tier);
@@ -430,7 +503,7 @@ export class SelectScene extends Phaser.Scene {
       c.add(textJP(this, x + 540, yy + 15, p.text, 16, COLORS.text, { wordWrap: { width: 570, useAdvancedWrap: true } }));
     });
     if (!pairs.length) c.add(textJP(this, x + 40, y + 140, 'この編成では連鎖がほとんど起きません（撃つわざを持つ仲間を入れましょう）', 20, COLORS.dim));
-    else c.add(textJP(this, x + 40, y + 520, 'コツ：撃つ人を後ろに、SR・SSR の仲間をその前に並べると、弾の見た目や動きが変わったり、着弾で大技が起きたりします。', 17, COLORS.green, { wordWrap: { width: 1080, useAdvancedWrap: true } }));
+    else c.add(textJP(this, x + 40, y + 550, '撃つ人を後ろに、SR・SSR の仲間をその前に並べると、弾の見た目や動きが変わったり、着弾で大技が起きたりします。', 17, COLORS.green, { wordWrap: { width: 1080, useAdvancedWrap: true } }));
   }
 
   private wallet?: Phaser.GameObjects.Container;
@@ -571,6 +644,7 @@ export class SelectScene extends Phaser.Scene {
       const hero = sel ? menuHero(this, x + 70, y + h - 12, s.tank, 4.25) :
         unitImage(this, x + 70, y + h - 10, s.tank, 0, 3.65 * PORTRAIT_SCALE);
       c.add(hero);
+      insightEye(hero, unit.tank, traineeOf(save, unit.uid)?.insight?.q);
       if (tank.epithet) c.add(textJP(this, x + 140, y + 6, tank.epithet, 13, COLORS.dim));
       c.add(textJP(this, x + 140, y + (tank.epithet ? 22 : 16), tank.name, 24, RARITY_COLOR[tank.rarity], { wordWrap: { width: w - 150, useAdvancedWrap: true } }));
       c.add(textJP(this, x + 140, y + 52, `Lv${unitLevel(unit)}`, 18, COLORS.text));
@@ -681,7 +755,13 @@ export class SelectScene extends Phaser.Scene {
       }
       c.add(textJP(this, x + 122, y + 34, def.name, 20, COLORS.text, { wordWrap: { width: CARD.w - 128, useAdvancedWrap: true } }));
       c.add(starRow(this, x + 116, y + CARD.h - 60, u.stars, 18));
-      c.add(textJP(this, x + 122, y + CARD.h - 32, `Lv${unitLevel(u)}`, 17, COLORS.dim));
+      c.add(textJP(this, x + 117, y + CARD.h - 32, `Lv${unitLevel(u)}`, 16, COLORS.dim));
+      const hint = slotNo < 0 && this.mode !== 'practice' ? pairHint(save.team[this.slot].tank, id) : undefined;
+      if (hint) {
+        g.fillStyle(0x10392a, 0.98).fillRoundedRect(x + 166, y + 110, 62, 26, 9);
+        g.lineStyle(1.5, COLORS.green).strokeRoundedRect(x + 166, y + 110, 62, 26, 9);
+        c.add(textJP(this, x + 197, y + 123, hint.title, 16, COLORS.green).setOrigin(0.5).setName('match-' + id));
+      }
       if (slotNo >= 0) c.add(textJP(this, x + CARD.w - 10, y + CARD.h - 32, slotNo === 0 ? 'リーダー' : `仲間${slotNo}`, 15, COLORS.cyan).setOrigin(1, 0));
       const zone = this.add.zone(x + CARD.w / 2, y + CARD.h / 2, CARD.w, CARD.h).setInteractive({ useHandCursor: true });
       this.bindHero(zone, g, u, null, () => {
@@ -702,6 +782,11 @@ export class SelectScene extends Phaser.Scene {
       dots.fillStyle(this.page === i ? COLORS.yellow : 0xd2c2d8, 0.95).fillRoundedRect(x - width / 2, 266, width, 5, 2);
     }
     c.add(dots);
+    if (this.mode !== 'practice') {
+      const name = TANKS[save.team[this.slot].tank].name;
+      c.add(textJP(this, 640, 613, '緑の札は' + name + 'との連携　｜　「仲間との相性」で使い方を確認', 18, COLORS.green)
+        .setOrigin(0.5).setStroke('#17122b', 4).setName('synergy-focus'));
+    }
   }
 
   // ---------- モーダル ----------
@@ -801,7 +886,8 @@ export class SelectScene extends Phaser.Scene {
     // 一覧を開いた時に選んでいた交代先と、この英雄が今いる枠は別。
     const owner = inTeam(save, uid);
     const equipped = owner >= 0 ? save.team[owner] : undefined;
-    const mods = equipped ? slotGearMods(save, equipped) : undefined;
+    const insight = traineeOf(save, uid)?.insight;
+    const mods = equipped ? slotGearMods(save, equipped) : gearSetMods([], insight);
     const eff = applyLevel(effectiveTankDef(id, equipped?.pilot ?? undefined, awakening(u), 0, mods), unitLevel(u));
     this.heroNav(c, uid, tab);
     // 左：絵・星・主な性能
@@ -812,8 +898,10 @@ export class SelectScene extends Phaser.Scene {
     c.add(pg);
     if (art) {
       portraitInBox(this, c, id, lx - 7, y + 87, 334, 244, { focusY: 0.04, zoom: 1.12, onTap: () => showPortraitFull(this, id) }).setName('hero-portrait');
-      c.add(menuHero(this, lx + 275, y + 326, id, 3.45, true));
-    } else c.add(menuHero(this, lx + 160, y + 316, id, 6, true));
+    }
+    const model = menuHero(this, lx + (art ? 275 : 160), y + (art ? 326 : 316), id, art ? 3.45 : 6, !insight);
+    c.add(model);
+    insightEye(model, id, insight?.q);
     if (tank.rarity === 'SSR') sparkles(this, c, lx - 10, y + 84, 340, 250);
     c.add(textPX(this, lx + 4, y + 94, tank.rarity, 18, col).setStroke('#1a0e06', 4));
     c.add(textJP(this, lx + 322, y + 92, tank.role, 20, COLORS.text).setOrigin(1, 0).setStroke('#1a0e06', 4));
@@ -837,6 +925,11 @@ export class SelectScene extends Phaser.Scene {
     });
     const gearNote = equipped ? `${owner === 0 ? 'リーダー' : '仲間' + owner}の装備を含む能力値` : '控えのため装備なしの能力値';
     c.add(textJP(this, lx, y + (tab === 'grow' ? 432 : 352), gearNote, 18, COLORS.dim).setName('hero-gear-note'));
+    if (insight) {
+      const effect = textJP(this, lx, y + (tab === 'grow' ? 474 : 394), '閃き　' + insightText(insight), 20, COLORS.cyan);
+      if (effect.width > 330) effect.setScale(330 / effect.width);
+      c.add(effect);
+    }
     // 編成（左下）
     const here = owner === this.slot;
     const slotName = this.slot === 0 ? 'リーダー' : `仲間${this.slot}`;
@@ -1124,6 +1217,7 @@ export class SelectScene extends Phaser.Scene {
       if (countLabel.width > 108) countLabel.setScale(108 / countLabel.width, 1);
       c.add(countLabel);
       const use = (n: number) => {
+        syncTraining();
         const r = useBooks(save, u, bid, n);
         if (r.used) done(r.to > r.from ? `Lv ${r.from} → ${r.to}` : `経験値 +${r.xp}`);
       };
@@ -1152,6 +1246,7 @@ export class SelectScene extends Phaser.Scene {
       accent: COLORS.green,
       fill: 0x1e4a2a,
       onPress: () => {
+        syncTraining();
         const from = unitLevel(u);
         let used = 0;
         for (const { book, count } of items) used += useBooks(save, u, book, count).used;
@@ -1267,6 +1362,7 @@ export class SelectScene extends Phaser.Scene {
       accent: COLORS.yellow,
       fill: 0x5a4018,
       onPress: () => {
+        syncTraining();
         if (!(byStone ? awakenWithStone(save, uid) : fuse(save, uid))) return;
         persist();
         audio.select();

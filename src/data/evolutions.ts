@@ -146,7 +146,7 @@ export const EVOLUTIONS: Partial<Record<WeaponId, Evolution>> = {
   // 組み合わせで活きる新しい4人（DECISIONS 480）：赤★2＝1つ目のわざの改・赤★4＝固有スキルの改・赤★6＝固有スキルの真
   flame_bolt: { kai: { text: '当てたダメージの12%で回復', apply: wh(() => ({ drain: 0.12 })) } },
   life_flame: {
-    kai: { text: '燃やすHPが10%に・強化 1.7倍', apply: (w) => (w.lifeFlame ? { ...w, lifeFlame: { ...w.lifeFlame, self: 0.1, attack: 1.7 } } : w) },
+    kai: { text: '燃やすHPが7%に・強化 1.7倍', apply: (w) => (w.lifeFlame ? { ...w, lifeFlame: { ...w.lifeFlame, self: 0.07, attack: 1.7 } } : w) },
     shin: { text: '燃えている間、与えたダメージの25%で回復', apply: (w) => (w.lifeFlame ? { ...w, lifeFlame: { ...w.lifeFlame, drain: 0.25 } } : w) },
   },
   rekindle: { kai: { text: '減ったHPでの上がり方が ×1.5 → ×2 に', apply: wh(() => ({ rekindle: 2 })) } },

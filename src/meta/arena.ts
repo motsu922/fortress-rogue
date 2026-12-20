@@ -34,7 +34,7 @@ import { GEAR_MAX_LV } from '../data/gear';
 import { GEAR_SLOTS, LEGEND_LIST, gearKindsOf } from '../data/pilots';
 import type { PilotMods } from '../data/pilots';
 import { gearSetMods, rollGear } from './gear';
-import type { GearItem } from './gear';
+import type { GearItem, GearOpt } from './gear';
 
 export interface ArenaHero {
   tankId: TankId;
@@ -42,6 +42,7 @@ export interface ArenaHero {
   stars: number;
   /** 相手の装備（武器・防具・装飾品。ランクに合った装備レベル・レアリティ。DECISIONS 308） */
   gear?: GearItem[];
+  insight?: GearOpt;
 }
 export interface ArenaOpponent {
   name: string;
@@ -252,7 +253,7 @@ export function arenaGear(rng: Rng, rank: number, tier: number): GearItem[] {
 }
 /** 相手の英雄の装備の補正（戦闘に渡す形） */
 export function arenaHeroMods(h: ArenaHero): PilotMods | undefined {
-  return h.gear?.length ? gearSetMods(h.gear) : undefined;
+  return gearSetMods(h.gear ?? [], h.insight);
 }
 
 /** 相手を入れ替える */

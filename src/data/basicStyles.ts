@@ -141,6 +141,12 @@ function scaleDamage(w: WeaponDef, f: number): WeaponDef {
 export function styledWeapons(def: Pick<TankDef, 'id' | 'weapons' | 'signature' | 'buffTweak' | 'kit'>, evo: Partial<Record<WeaponId, WeaponDef>>, base: Record<WeaponId, WeaponDef>): Partial<Record<WeaponId, WeaponDef>> {
   const s = basicStyleOf(def.id);
   const out = { ...evo };
+  // ハルモニアと共有する花粉をフローラだけ強化する。
+  if (def.id === 'flower_fairy') {
+    const w = out.sleep_pollen ?? base.sleep_pollen;
+    out.sleep_pollen = { ...w, warhead: { ...w.warhead, damage: w.warhead.damage + 60 },
+      description: w.description + '起きたとき、花の種が1つ弾ける。' };
+  }
   if (s) for (const wid of BASIC_WEAPON_IDS) if (def.weapons.includes(wid)) out[wid] = styleWeapon(evo[wid] ?? base[wid], s);
   // 跳び掛かりの育成・装備は共通。斬り抜け方だけ本人のものに変える。
   if (def.weapons.includes('stab')) {

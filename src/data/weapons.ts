@@ -74,7 +74,7 @@ export interface WarheadDef {
   /** 強化：半径内の味方の攻撃を attack 倍（actions 回）。haste があれば、まだ行動していない味方の次の手番がその分早まる（ターン制） */
   /** cdCut（オルガ。DECISIONS 479）：鼓舞した仲間（本人以外）のわざの待ちを、手番 cdCut 回ぶん縮める */
   /** shield（レオナ。DECISIONS 497）：鼓舞した仲間に、その仲間の最大HPの shield 倍の盾（自分の手番2回） */
-  buff?: { radius: number; attack: number; actions: number; haste?: number; cdCut?: number; shield?: number };
+  buff?: { radius: number; attack: number; actions: number; haste?: number; cdCut?: number; blast?: number; shield?: number };
   /** 防壁：着弾点に幅 w・高さ h の壁を建てる */
   wall?: { w: number; h: number };
   /** 毒：当たった敵は turns 回の手番の開始時に damage を受ける（毒ではHP1未満にならない） */
@@ -834,7 +834,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   },
   bloom: {
     id: 'bloom', name: '開花', short: 'BLOOM',
-    description: '花の種を投げる。着弾点から80以内の敵の状態異常を、組み合わせで咲かせる。眠り＋毒＝悪夢（毒3回分を今すぐ・眠りは続く）、スロウ＋凍結＝氷像（次の手番を飛ばす）、移動封じ＋弱点の印＝磔（次の一撃 ×2）。組み合わせが無ければ、ついている状態異常が倍の長さになる。ダメージは無い。',
+    description: '花の種を投げる。着弾点から80以内の敵の状態異常を、組み合わせで咲かせる。眠り＋毒＝悪夢（毒3回分を今すぐ・眠りは続く）、スロウ＋凍結＝氷像（次の手番を飛ばす）、移動封じ＋弱点の印＝磔（次の一撃 ×2）。組み合わせが無ければ、ついている状態異常が倍の長さになる。範囲に威力150＋花の種の追加ダメージ。組み合わせ成立で基本威力が2倍。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 500, mass: 0.8, gravityScale: 1, windFactor: 1,
     warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, bloom: { radius: 80 } },
     cooldownTurns: 2,
@@ -900,7 +900,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   },
   wing_rescue: {
     id: 'wing_rescue', name: '天翼の救援', short: 'RESCUE',
-    description: '狙わずに押すだけ。HPの割合がいちばん低い仲間のそばへ飛んで降り、着地で周りの敵にダメージを与えて押し返す。仲間がいないと使えない。',
+    description: '狙わずに押すだけ。HPの割合がいちばん低い仲間のそばへ飛んで降り、その仲間のHPを20%回復。着地で周りの敵にダメージを与えて押し返す。仲間がいないと使えない。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
     warhead: { damage: 120, blastRadius: 90, craterRadius: 0, craterShape: 'circle', rockPower: 0, knockback: 160 },
     cast: 'rescue', cooldownTurns: 2,
@@ -936,7 +936,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   // ヴァルゼス（DECISIONS 377）：影の兵が今すぐ一斉に撃ち、撃ち終えた影は爆ぜる。warhead は影1体の爆発
   abyss_call: {
     id: 'abyss_call', name: '深淵の号令', short: 'ABYSS',
-    description: '狙わずに押すだけ。影の兵がいれば、今すぐ一斉に1発ずつ撃ち、撃ち終えた影は爆ぜて周りの敵に闇のダメージを与える。爆発で倒れた敵も影の兵になる。影の兵がいなければ、深淵から影の騎士を2体呼ぶ。',
+    description: '狙わずに押すだけ。影の兵がいれば、今すぐ一斉に1発ずつ撃ち、撃ち終えた影は爆ぜて周りの敵に闇のダメージを与える。爆発で倒れた敵も影の兵になる。影の兵がいなければ、深淵から影の騎士を2体呼ぶ。呼んだとき、近くの敵1体に魂の刻印を付ける（ボスを除く）。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
     warhead: { damage: 170, blastRadius: 80, craterRadius: 10, craterShape: 'circle', rockPower: 0.3 },
     cast: 'abyss', cooldownTurns: 3,
@@ -965,7 +965,7 @@ const INSTANT = (id: 'moon_night' | 'storm_cloud' | 'sanctuary', name: string, s
 const MECHANICS: Record<MechanicId, WeaponDef> = {
   moon_night: INSTANT('moon_night', '月夜', 'NIGHT', '狙わずに押すだけ。2ターン、戦場を月夜にする。その間、仲間の弾の威力が上がり、連鎖が乗った弾はさらに上がる。', 'night', 0xc0a0ff),
   storm_cloud: INSTANT('storm_cloud', '雷雲', 'STORM', '狙わずに押すだけ。戦場に雷雲を呼ぶ。すぐに敵2体へ雷が落ち、そのあと自分の手番2回のあいだ、誰の手番でも手番の始めに敵2体へ雷が落ちる。', 'storm', 0x6ac8ff),
-  sanctuary: INSTANT('sanctuary', '聖域', 'SANCTUARY', '狙わずに押すだけ。自分のまわりに、自分の手番2回のあいだ続く聖域を作る。中の仲間は受けるダメージが25%減り、誰の手番でも手番の始めに回復する。中にいる敵は聖なる光に焼かれる。張ったとき中にいた仲間には「不死の加護」がつき、聖域が消えたあとも、倒れる一撃を1回だけHP1で耐える（1戦に1回）。耐えたとき光の羽が爆ぜて周りの敵を焼く。', 'sanctuary', 0xfff0b0),
+  sanctuary: INSTANT('sanctuary', '聖域', 'SANCTUARY', '狙わずに押すだけ。自分のまわりに、自分の手番2回のあいだ続く聖域を作る。中の仲間は攻撃が1.2倍、受けるダメージが25%減り、誰の手番でも手番の始めに回復する。中にいる敵は聖なる光に焼かれる。張ったとき中にいた仲間には「不死の加護」がつき、聖域が消えたあとも、倒れる一撃を1回だけHP1で耐える（1戦に1回）。耐えると最大HP20%の盾が付き、光の羽が周りを焼く。術者もHP15%回復。', 'sanctuary', 0xfff0b0),
   wind_arrow: {
     id: 'wind_arrow', name: '疾風の矢', short: 'GALE',
     description: '風をまとった矢。当たった敵を大きく吹き飛ばす。崖の近くの敵は落ちることも。',
@@ -1117,7 +1117,7 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
   },
   grand_finale: {
     id: 'grand_finale', name: '千の糸の号令', short: 'FINALE',
-    description: '狙わずに押すだけ。千の糸で味方全員の使い魔を、誰が置いたものでも操り、自分の手番2回のあいだ使い魔の攻撃を上げる。使い魔がいないと使えない。',
+    description: '狙わずに押すだけ。千の糸で味方全員の使い魔を、誰が置いたものでも操り、すぐに一斉射撃。自分の手番2回のあいだ使い魔の攻撃を上げる。使い魔がいないと使えない。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
     warhead: NO_WARHEAD, cast: 'familiarBoost', familiarBoost: { mult: 1.5, turns: 2 }, volleyMult: 1.5, cooldownTurns: 2,
     fx: { color: 0xffc0ff, trailColor: 0xffc0ff, explosionScale: 0, shake: 0 },
@@ -1174,14 +1174,14 @@ const COMBO_4: Record<ComboWeaponId, WeaponDef> = {
   },
   life_flame: {
     id: 'life_flame', name: '燃え上がる命', short: 'BLAZE',
-    description: '狙わずに押すだけ。わざの1回に数えない。最大HPの14%を燃やし、次の2回の攻撃が1.6倍になる（HPは1より下にならない）。',
+    description: '狙わずに押すだけ。わざの1回に数えない。最大HPの10%を燃やし、次の2回の攻撃が1.6倍になる（HPは1より下にならない）。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
-    warhead: NO_WARHEAD, cast: 'lifeFlame', freeAction: true, lifeFlame: { self: 0.14, attack: 1.6 }, cooldownTurns: 5,
+    warhead: NO_WARHEAD, cast: 'lifeFlame', freeAction: true, lifeFlame: { self: 0.1, attack: 1.6 }, cooldownTurns: 5,
     fx: { color: 0xff4020, trailColor: 0xff4020, explosionScale: 0, shake: 0 },
   },
   rekindle: {
     id: 'rekindle', name: '再燃', short: 'REKINDLE',
-    description: '燃え尽きかけた命から、大きな火の玉を放つ。自分の減ったHPが多いほど威力が上がる（HPが半分なら1.75倍、残り1割なら2.35倍）。',
+    description: '燃え尽きかけた命から、大きな火の玉を放つ。自分の減ったHPが多いほど威力が上がる（HPが半分なら1.75倍、残り1割なら2.35倍）。仲間から回復を受けると次の再燃に回復前の威力を残す。撃破でHP15%回復。',
     delayKey: 'howitzerShot', behavior: 'standard', muzzleSpeed: 540, mass: 1.5, gravityScale: 1, windFactor: 0.8,
     warhead: { damage: 280, blastRadius: 48, craterRadius: 24, craterShape: 'circle', rockPower: 0.6, rekindle: 1.5 },
     cooldownTurns: 3,

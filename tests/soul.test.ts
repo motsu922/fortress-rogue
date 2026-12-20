@@ -50,7 +50,7 @@ describe('ヴァルゼス（魂喰らい）', () => {
     expect(foe.soulMark).toBeUndefined();
   });
 
-  it('刻印のある敵が倒れると影の兵が立つ（最大HPの60%・味方の陣営）。仲間が倒しても立つ', () => {
+  it('刻印のある敵が倒れると影の兵が立つ（最大HPの80%・味方の陣営）。仲間が倒しても立つ', () => {
     const b = new Battle(setup(['abyss_knight', 'guardian'], ['orc_warrior', 'orc_warrior']));
     const [me, ally, foe] = b.tanks;
     chargeInto(b, me, foe);
@@ -61,7 +61,7 @@ describe('ヴァルゼス（魂喰らい）', () => {
     expect(sh).toHaveLength(1);
     expect(sh[0].ownerId).toBe(me.id);
     expect(sh[0].team).toBe(me.team);
-    expect(sh[0].maxHp).toBe(Math.round(foe.maxHp * 0.6));
+    expect(sh[0].maxHp).toBe(Math.round(foe.maxHp * 0.8));
     expect(sh[0].src).toBe('orc_warrior');
   });
 

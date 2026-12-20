@@ -31,6 +31,8 @@ import { STORY_ENEMY_DAMAGE } from '../data/storyDesign';
 import { ENEMY_DAMAGE } from '../data/difficulty';
 import { initialStars, isAutoUnit, setAutoUnit, unitById } from '../meta/collection';
 import { tutState } from '../meta/tutorial';
+import { traineeOf } from '../meta/training';
+import { insightEye } from '../rendering/insightEye';
 import { persist, save } from '../meta/store';
 import { dailyEventKinds, spendDailyEvent } from '../meta/dailyEvents';
 import { DROP_COLOR, LEGEND_COLOR, dropLevel, legendChance, rollDrop } from '../meta/drops';
@@ -455,7 +457,12 @@ export class BattleScene extends Phaser.Scene {
     this.battle.terrain.dirty = null;
     this.applyGroundArt(theme);
 
-    this.battle.tanks.forEach((t) => this.views.push(new TankView(this, t, Math.min(2, t.team), !!this.battle.setup.ffa)));
+    this.battle.tanks.forEach((t, i) => {
+      const view = new TankView(this, t, Math.min(2, t.team), !!this.battle.setup.ffa);
+      this.views.push(view);
+      const insight = traineeOf(save, this.unitUids[i])?.insight;
+      if (insight) insightEye(view.body, t.defId, insight.q, () => t.alive && view.atRest);
+    });
     // 省電力「強」は、画質「低」と同じだけ演出の粒を減らす（DECISIONS 445）
     const richFx = settings.quality === 'high' && !powerSaveMaxOn();
     this.air = new StageAir(this, theme, richFx, powerSaveMaxOn());
@@ -817,7 +824,9 @@ export class BattleScene extends Phaser.Scene {
     const a = this.battle.active;
     if (!this.isPlayerTurn || !a) return;
     const id = this.battle.defOf(a).weapons[i];
-    if (id) this.battle.apply({ type: 'weapon', weaponId: id });
+    if (!id) return;
+    if (id !== a.weaponId) this.powerRelease(false);
+    this.battle.apply({ type: 'weapon', weaponId: id });
   }
   /**
    * 引っぱり照準（UI側の状態）。画面を後ろへ引っぱると、引いた向きの反対へ・引いた長さの強さで狙い、離すと放つ。
@@ -881,14 +890,21 @@ export class BattleScene extends Phaser.Scene {
   }
   /** 前に放ったときの角度と強さ（キャラごと。弧とバーに印を出す） */
   readonly lastAim = new Map<number, { angle: number; power: number; facing: 1 | -1 }>();
-  /** POWER を溜めている間（押した時刻） */
-  powerCharge: { t0: number } | null = null;
+  /** 斬り抜けは距離固定。投擲と同じ2段階で、強さは変えずに構える。 */
+  get iaiBodies(): number | undefined {
+    const a = this.battle.active;
+    return a && this.battle.weaponFor(a, a.weaponId).iaiBodies;
+  }
+  /** 1回目のタップを別の手番・わざの確定に使わない。 */
+  powerCharge: { t0: number; turn: number; unitId: number; weaponId: WeaponId } | null = null;
+  private chargeMatches(a: TankState): boolean {
+    const c = this.powerCharge;
+    return !!c && c.turn === this.battle.turn && c.unitId === a.id && c.weaponId === a.weaponId;
+  }
   /** POWER が 0 → 最大まで動く秒数（最大で止まらず戻ってくる）。1.3 → 1.8 秒（DECISIONS 515） */
   static readonly POWER_FILL_SEC = 1.8;
   /** POWER バーを押した：1回目で動き出し、2回目でその強さに止めて放つ（タイミングで止める） */
   powerTap() {
-    const a = this.battle.active;
-    if (a && this.battle.weaponFor(a, a.weaponId).iaiBodies) return this.fireAimed();
     if (this.powerCharge) this.powerRelease();
     else this.powerHold();
   }
@@ -936,8 +952,12 @@ export class BattleScene extends Phaser.Scene {
     if (!a || !this.isPlayerTurn || !this.aimable || !a.grounded || this.powerCharge) return;
     this.cmdMove(0);
     this.frameTarget();
-    this.powerCharge = { t0: this.time.now };
+    this.powerCharge = { t0: this.time.now, turn: this.battle.turn, unitId: a.id, weaponId: a.weaponId };
     this.aiming = true;
+    if (this.iaiBodies) {
+      haptic('light');
+      return;
+    }
     this.battle.apply({ type: 'power', power: POWER_MIN });
   }
   /** 溜めている間の POWER（最大まで行ったら戻る） */
@@ -945,12 +965,11 @@ export class BattleScene extends Phaser.Scene {
     const c = this.powerCharge;
     const a = this.battle.active;
     if (!c) return;
-    if (!a || !this.isPlayerTurn) {
-      this.powerCharge = null;
-      this.aiming = false;
-      audio.charge(null);
+    if (!a || !this.isPlayerTurn || !this.chargeMatches(a) || !a.grounded || this.hookMode || this.jumpMode) {
+      this.powerRelease(false);
       return;
     }
+    if (this.iaiBodies) return;
     const k = (this.time.now - c.t0) / 1000 / BattleScene.POWER_FILL_SEC;
     const tri = k % 2 < 1 ? k % 2 : 2 - (k % 2);
     const power = Math.round(POWER_MIN + (POWER_MAX - POWER_MIN) * tri);
@@ -972,11 +991,12 @@ export class BattleScene extends Phaser.Scene {
   /** POWER バーを離した：放つ */
   powerRelease(fire = true) {
     if (!this.powerCharge) return;
+    const a = this.battle.active;
+    const ready = a && this.chargeMatches(a);
     this.powerCharge = null;
     this.aiming = false;
     audio.charge(null);
-    const a = this.battle.active;
-    if (!fire || !a || !this.isPlayerTurn) return;
+    if (!fire || !ready || !a?.grounded || !this.isPlayerTurn || this.hookMode || this.jumpMode) return;
     this.lastAim.set(a.id, { angle: a.angle, power: a.power, facing: a.facing });
     this.applyAimAssist();
     this.cmdFire();
@@ -1232,7 +1252,7 @@ export class BattleScene extends Phaser.Scene {
     return best.dmg > 0 ? 'hit' : bestAngle !== a.angle ? 'near' : 'none';
   }
 
-  /** 「放つ」ボタン・Spaceキー：今の狙いのまま放つ（セミリアルタイムは押している間 POWER を溜め、離すと放つ） */
+  /** 「放つ」ボタン・Spaceキー。行動ゲージ制では1回目で構え、2回目で放つ。 */
   firePress() {
     if (this.fortressAim) return void this.powerTap();
     this.cmdFire();

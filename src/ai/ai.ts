@@ -482,7 +482,7 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
   }
   // 再燃（イグニス。DECISIONS 506）：自分の減ったHPの割合で威力が上がる分
   const rk = impacts.find((im) => im.warhead.rekindle)?.warhead.rekindle;
-  if (rk && shooter.maxHp > 0) enemyDmg *= 1 + rk * Math.max(0, Math.min(1, 1 - shooter.hp / shooter.maxHp));
+  if (rk && shooter.maxHp > 0) enemyDmg *= 1 + rk * battle.rekindleLoss(shooter);
   // 支援の価値：回復量（瀕死の味方ほど重視）と攻撃強化
   let support = 0;
   // 吸命：自分の減ったHPを、与えるダメージの一部で取り戻す
@@ -500,8 +500,11 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
     // 開花（DECISIONS 362）：咲く組み合わせの価値
     if (wh.bloom) {
       for (const t of tanks) {
-        if (!t.alive || t.team === shooter.team || Math.hypot(t.x - im.x, t.y - 8 - im.y) > wh.bloom.radius) continue;
+        if (!t.alive || t.team === shooter.team || Math.hypot(t.x - im.x, t.y - 8 - im.y) > wh.bloom.radius * battle.skillPower(shooter, 'bloom')) continue;
         const p = battle.bloomPlan(t);
+        const flower = battle.bloomDamage(shooter, t, p);
+        enemyDmg += Math.min(t.hp, flower);
+        if (flower >= t.hp) killBonus += 250;
         if (p.nightmare && t.poison) support += Math.min(t.hp, t.poison.damage * BLOOM.nightmareTicks) * 1.1;
         if (p.statue) support += 240;
         if (p.crucify) support += 160;
@@ -539,6 +542,10 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       }
       // 号令などの強化：次の数回の攻撃の上乗せ分＋手番が早まる分（DECISIONS 259：以前は一律70で、ほとんど使われなかった）
       if (wh.buff && dist <= wh.buff.radius && !(t.buff && t.buff.attack >= wh.buff.attack)) {
+        // 師の教えを自分だけに使い続けず、味方の大技と再使用を優先。
+        if (wh.buff.blast && t.id === shooter.id) continue;
+        if (wh.buff.cdCut) support += 90 * Math.min(wh.buff.cdCut, Math.max(0, ...Object.values(t.turnCd ?? {})));
+        if (wh.buff.blast) support += 160;
         const acts = wh.buff.actions + (battle.defOf(shooter).buffActionsAdd ?? 0);
         support += 180 * battle.defOf(t).firepower * (wh.buff.attack - 1) * acts + (wh.buff.haste ?? 0);
       }

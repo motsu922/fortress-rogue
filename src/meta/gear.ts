@@ -4,6 +4,7 @@
  * 数値はすべて「Lv1 の幅 × 装備レベルの倍率 × 強化の倍率」。レアリティは保存せず、強さの点数（値×係数の合計）から決める。
  * 戦闘には3部位の効果を足し算でまとめ、上限をかけてから PilotMods にして渡す（UnitSetup.gearMods）。
  */
+import { TRAINING } from '../data/training';
 import { GEAR_BASE, GEAR_CAP, GEAR_DEF_POINTS, GEAR_KEY, GEAR_LV_MULT, GEAR_MAIN, isUniqueKey, GEAR_MAX_LV, GEAR_OPT, GEAR_OPT_COUNT, GEAR_RARITY_MIN, GEAR_SELL, GEAR_SLOT_INDEX, mainCoef, optCoef } from '../data/gear';
 import type { GearKey, GearOptKey } from '../data/gear';
 import { Rng } from '../core/rng';
@@ -11,6 +12,8 @@ import { GEAR_ENHANCE } from '../data/materials';
 import { PILOTS } from '../data/pilots';
 import type { GearFx, GearSlot, PilotId, PilotMods } from '../data/pilots';
 import type { Rarity, TankId } from '../data/tanks';
+import { TANKS } from '../data/tanks';
+import { WEAPONS } from '../data/weapons';
 import { gearKeyActive } from '../combat/loadout';
 
 export { GEAR_RARITY_MIN };
@@ -304,10 +307,42 @@ export function bonusesToMods(b: GearBonuses): PilotMods {
 export function gearMods(g: GearItem): PilotMods {
   return bonusesToMods(gearBonuses(g));
 }
-/** 3部位の装備をまとめた補正（無ければ undefined） */
-export function gearSetMods(items: readonly GearItem[]): PilotMods | undefined {
-  if (items.length === 0) return undefined;
-  return bonusesToMods(sumBonuses(activeBonuses(items)));
+/** 閃きは装備の追加効果から本人に有効なものを抽選。装備の入れ替えに影響されない。 */
+export function insightKeys(tank: TankId): GearOptKey[] {
+  const skills = TANKS[tank].weapons.map(id => WEAPONS[id]);
+  const shots = skills.filter(w => w.muzzleSpeed > 0 && !w.melee && !w.instant && !w.guard && !w.leap && !w.revive);
+  return (Object.keys(GEAR_OPT) as GearOptKey[]).filter(k => {
+    switch (k) {
+      case 'support': return skills.some(w => w.warhead.heal || w.warhead.buff || w.warhead.zone?.kind === 'heal');
+      case 'dot': return skills.some(w => w.warhead.poison || w.warhead.zone?.kind === 'fire' || w.warhead.zone?.kind === 'miasma');
+      case 'area': return skills.some(w => w.warhead.zone || w.warhead.pull);
+      case 'blast': return shots.some(w => w.warhead.blastRadius > 0 && w.warhead.damage > 0);
+      case 'crater': return shots.some(w => w.warhead.craterRadius > 0);
+      case 'wind': return shots.some(w => w.windFactor > 0);
+      case 'weak':
+      case 'chainDmg':
+      case 'far': return shots.some(w => w.warhead.damage > 0);
+      default: return gearKeyActive(k, tank);
+    }
+  });
+}
+export function sanitizeInsight(raw: unknown, tank: TankId): GearOpt | undefined {
+  const o = raw as Partial<GearOpt> | undefined;
+  return o?.k && insightKeys(tank).includes(o.k) && typeof o.q === 'number' && o.q >= 0 && o.q <= 1
+    ? { k: o.k, q: o.q } : undefined;
+}
+export function insightText(o: GearOpt): string {
+  return effectText(o.k, optValue(o, TRAINING.optionLevel));
+}
+export function gearSetBonuses(items: readonly GearItem[], insight?: GearOpt): GearBonuses {
+  const bs = activeBonuses(items);
+  if (insight) bs.push({ [insight.k]: optValue(insight, TRAINING.optionLevel) });
+  return sumBonuses(bs);
+}
+/** 3部位と閃きの合計に既存の上限を適用。 */
+export function gearSetMods(items: readonly GearItem[], insight?: GearOpt): PilotMods | undefined {
+  if (!items.length && !insight) return undefined;
+  return bonusesToMods(gearSetBonuses(items, insight));
 }
 /**
  * 部位ごとの効果。固有効果（伝説の装備）は1人1つまで：武器 → 防具 → 装飾品の順で最初の1つだけ効く（DECISIONS 316）。

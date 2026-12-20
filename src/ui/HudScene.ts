@@ -380,7 +380,7 @@ export class HudScene extends Phaser.Scene {
     });
     // 画面の外で指を離した・触れが打ち切られたときも、発射ボタンの指は離したことにする（DECISIONS 516）
     this.input.on('pointerupoutside', (p: Phaser.Input.Pointer) => {
-      if (p.id === this.firePtr) this.fireUp(p);
+      if (p.id === this.firePtr) this.fireUp(p, true);
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
       if (p.id === this.firePtr) return this.fireUp(p);
@@ -601,7 +601,7 @@ export class HudScene extends Phaser.Scene {
         .setDepth(6)
         .on('pointerdown', (p: Phaser.Input.Pointer) => {
           audio.resume();
-          if (!this.bs.aimable) return;
+          if (!this.bs.aimable || this.firePtr !== -1) return;
           void p;
           this.bs.powerTap();
         });
@@ -946,7 +946,8 @@ export class HudScene extends Phaser.Scene {
   }
   /** 「離したら発射」と出す・離したら撃つ（精密狙いの最中・設定が「発射する」・撃てる。DECISIONS 516） */
   private get releaseFires(): boolean {
-    return this.fineCancelable && settings.fineReleaseFire !== false && this.canFine;
+    // 距離固定の斬撃は精密狙いの指を離しても、タップで確定するまで待つ。
+    return this.fineCancelable && !this.bs.iaiBodies && settings.fineReleaseFire !== false && this.canFine;
   }
   /** 精密狙いを終える（撃った・手番が替わった） */
   private exitFine() {
@@ -1054,13 +1055,14 @@ export class HudScene extends Phaser.Scene {
   private aimBtnPos() {
     return { x: CANCEL_ZONE.x + CANCEL_ZONE.w / 2, y: CANCEL_ZONE.y + CANCEL_ZONE.h / 2 - 4, r: 40 };
   }
-  private fireUp(raw?: Phaser.Input.Pointer) {
+  private fireUp(raw?: Phaser.Input.Pointer, outside = false) {
     const s = this.fireStart;
     if (s?.dragged && this.coachBox) this.adjusted = true;
     if (this.aimBtnZone?.input) this.aimBtnZone.input.enabled = false;
     this.firePtr = -1;
     this.fireStart = null;
     if (!s) return;
+    if (outside && this.bs.iaiBodies) return this.cancelAim();
     // 「離したら発射」と出ている間は必ず撃つ（タップでも）。取り消しボタンの上でなぞって離したときだけ取り消し（DECISIONS 507・511・516）
     const p = raw && this.local(raw);
     const act = fireReleaseAction({ releaseFires: this.releaseFires, overCancel: !!p && this.inCancelZone(p.x, p.y), dragged: !s.isTap, fineOn: this.fineOn });
@@ -1126,7 +1128,7 @@ export class HudScene extends Phaser.Scene {
     }
     // 精密狙いで離すと撃つ設定なら「離したら発射」（DECISIONS 512）
     const fineFire = this.releaseFires;
-    this.fireLabel?.setText(!mine ? '発射' : fineFire ? '離したら\n発射' : live ? '止める！' : bs.aimable ? '発射' : '発動').setAlpha(mine ? 1 : 0.5);
+    this.fireLabel?.setText(!mine ? '発射' : fineFire ? '離したら\n発射' : live ? (bs.iaiBodies ? '斬る！' : '止める！') : bs.aimable ? '発射' : '発動').setAlpha(mine ? 1 : 0.5);
     const fs = `${fineFire && mine ? 21 : live ? 23 : 28}px`;
     if (this.fireLabel && this.fireLabel.style.fontSize !== fs) this.fireLabel.setFontSize(fs).setAlign('center');
   }
@@ -1298,7 +1300,7 @@ export class HudScene extends Phaser.Scene {
     const bs = this.bs;
     const a = bs.battle.active;
     const on = bs.aimable;
-    const iai = a && bs.battle.weaponFor(a, a.weaponId).iaiBodies;
+    const iai = bs.iaiBodies;
     const { x, y, w, h } = POWER_BAR;
     const k = iai ? 1 : a && on ? (a.power - POWER_MIN) / (POWER_MAX - POWER_MIN) : 0;
     const art = this.art.powerFrame && this.art.powerFill;
@@ -1339,14 +1341,14 @@ export class HudScene extends Phaser.Scene {
       g.lineStyle(2, on ? GOLD : 0x6a5a48, on ? 0.9 : 0.6);
       g.strokeRoundedRect(x, y, w, h, 8);
     }
-    if (on && bs.powerCharge) {
+    if (on && bs.powerCharge && !iai) {
       const tip = x + w * k;
       g.lineStyle(7, 0xffe18a, 0.55).lineBetween(tip, y + 2, tip, y + h - 2);
       g.lineStyle(3, 0xffffff).lineBetween(tip, y + 2, tip, y + h - 2);
     }
     // 前に放った強さの印
     const last = a ? bs.lastAim.get(a.id) : undefined;
-    if (last && on) {
+    if (last && on && !iai) {
       const lx = x + (w * (last.power - POWER_MIN)) / (POWER_MAX - POWER_MIN);
       g.lineStyle(2, 0xffffff, 0.9);
       g.lineBetween(lx, y + 2, lx, y + h - 2);
@@ -1356,7 +1358,7 @@ export class HudScene extends Phaser.Scene {
       this.drawAimReadout(g, a);
       const txt = !a || !bs.isPlayerTurn ? 'パワー' : iai ? `${a.weaponId === 'iai' ? '居合い' : '影斬り'}　${a.angle.toFixed(1)}°　${iai}体分` : on ? `角度 ${a.angle.toFixed(1)}°　力 ${Math.round(a.power)}` : 'このわざは狙わない';
       if (this.powerText.text !== txt) this.powerText.setText(txt);
-      const hint = !bs.isPlayerTurn ? '' : iai ? 'なぞって方向を決め、タップで斬り抜ける' : !on ? '発射ボタンで発動' :
+      const hint = !bs.isPlayerTurn ? '' : iai ? (bs.powerCharge ? 'もう一度タップで斬る・左で取り消し' : 'なぞって方向を決め、タップで構える') : !on ? '発射ボタンで発動' :
         last ? `前回　角度 ${last.angle.toFixed(1)}°　力 ${Math.round(last.power)}` :
         bs.battle.turn <= 3 && !bs.focusing ? '発射をなぞって角度・タップでためて、もう一度で発射' : '';
       this.powerHint?.setText(hint);
@@ -1394,7 +1396,7 @@ export class HudScene extends Phaser.Scene {
     const tint = css(col);
     if (label.style.color !== tint) label.setColor(tint);
     label.setPosition(x, y).setVisible(true);
-    const value = a.angle.toFixed(1) + '°\n力 ' + Math.round(a.power);
+    const value = a.angle.toFixed(1) + '°\n' + (bs.iaiBodies ? `${bs.iaiBodies}体分` : `力 ${Math.round(a.power)}`);
     if (label.text !== value) label.setText(value);
   }
 
@@ -1587,6 +1589,12 @@ export class HudScene extends Phaser.Scene {
       this.bs.cmdFire();
       return;
     }
+    if (a && a.weaponId !== wid) {
+      this.fireStart = null;
+      this.firePtr = -1;
+      this.exitFine();
+      this.bs.aiming = false;
+    }
     this.bs.cmdWeapon(i);
     if (noAim) this.flash(w.instant || w.cast ? 'もう一度押すと発動' : w.guard ? 'もう一度押すと構える' : w.melee?.backstab ? 'もう一度押すと刺す' : 'もう一度押すと斬る');
   }
@@ -1744,12 +1752,11 @@ export class HudScene extends Phaser.Scene {
     const charge = !!this.bs.powerCharge;
     this.coachStep = charge || this.releaseFires ? 2 : this.adjusted ? 1 : 0;
     const step = this.coachStep;
-    const active = this.bs.battle.active;
-    const iai = active && this.bs.battle.weaponFor(active, active.weaponId).iaiBodies;
+    const iai = this.bs.iaiBodies;
     const title = iai ? '斬り抜けを試そう' : ['1 / 3　敵を狙おう', '2 / 3　強さを決めよう', '3 / 3　最初の一射'][step];
     const hint = !this.bs.aimable ? '右の札で、狙って撃てるわざを選ぼう'
       : this.releaseFires ? '精密狙い中。発射ボタンから指を離すと発射！'
-      : iai ? '「発射」をなぞって敵に合わせ、指を離してタップ！'
+      : iai ? (charge ? 'もう一度「斬る！」をタップ。左のボタンで取り消せるよ' : '「発射」をなぞって敵に合わせ、タップで構えよう')
       : charge ? '下のゲージを見て、もう一度「発射」をタップ！'
       : this.fireStart?.dragged ? '軌道を見て、角度が決まったら指を離そう'
       : this.adjusted ? '「発射」をタップするとゲージが動くよ'
@@ -1948,6 +1955,13 @@ export class HudScene extends Phaser.Scene {
       this.pauseLayer = null;
       this.scene.resume('Battle');
       return;
+    }
+    if (this.bs.iaiBodies) {
+      this.firePtr = -1;
+      this.fireStart = null;
+      this.exitFine();
+      this.bs.powerRelease(false);
+      this.bs.aiming = false;
     }
     this.scene.pause('Battle');
     const speedIn = this.bs.fortressAim && this.bs.battle.atb;
@@ -2211,7 +2225,7 @@ export class HudScene extends Phaser.Scene {
   }
   /** 取り消しボタン：放たずに狙いをやめる（スキル・ジャンプ・フックの狙い） */
   cancelAim() {
-    if (this.fineCancelable) return this.cancelFine();
+    if (this.fineCancelable || (this.bs.iaiBodies && this.bs.powerCharge && !this.aimingNow)) return this.cancelFine();
     if (!this.aimingNow) return;
     audio.fx('cancel');
     if (this.padAction) {
@@ -2376,7 +2390,8 @@ export class HudScene extends Phaser.Scene {
 
   /** 狙っている間：引きの輪の上に強さと取り消し方を出す */
   private drawCancelZone(g: Phaser.GameObjects.Graphics) {
-    const fine = this.fineCancelable;
+    // 構え中も左から取り消せる。なぞり直す間は同じ位置の精密ボタンを優先。
+    const fine = this.fineCancelable || (!!this.bs.iaiBodies && !!this.bs.powerCharge && this.firePtr === -1 && !this.aimingNow);
     const show = this.aimingNow || fine;
     this.cancelText.setVisible(show && !fine);
     this.cancelBtnText.setVisible(show);

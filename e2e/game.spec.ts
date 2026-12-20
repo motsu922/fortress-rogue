@@ -875,27 +875,91 @@ test('ターゲット：狙う時に自分と敵が見える視野へ（指定�
 });
 
 
-test('シノ：居合いの照準と1タップ発動、煙幕・紅月一閃の単体攻撃と暗転', async ({ page }) => {
+async function startNinjaPractice(page: Page, id: 'shino' | 'phantom' | 'cat_blades') {
   await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false })));
-  await page.goto('/?trial=shino');
+  await page.goto('/?trial=' + id);
   await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
-  await page.evaluate(() => {
+  await page.evaluate(tankId => {
     const g = (window as unknown as { __game: Phaser.Game }).__game;
     g.scene.stop('Title');
-    g.scene.start('Battle', { config: { mode: 'practice', team: [{ tankId: 'shino', pilotId: null }], allyControl: 'all', difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'meadow', seed: 11 } });
-  });
+    g.scene.start('Battle', { config: { mode: 'practice', team: [{ tankId, pilotId: null }], allyControl: 'all', difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'meadow', seed: 11 } });
+  }, id);
   await page.waitForFunction(() => (window as unknown as { __battleScene?: import('../src/ui/BattleScene').BattleScene }).__battleScene?.battle);
   type Scene = import('../src/ui/BattleScene').BattleScene;
   const state = () => page.evaluate(() => {
     const s = (window as unknown as { __battleScene: Scene }).__battleScene;
     const t = s.battle.tanks[0];
-    return { ready: s.isPlayerTurn && !s.battle.actionUsed(t) && t.grounded, id: t.defId, weapon: t.weaponId, shots: t.stats.shots, damage: t.stats.damageDealt, charge: !!s.powerCharge };
+    const hud = s.scene.get('Hud');
+    return { ready: s.isPlayerTurn && !s.battle.actionUsed(t) && t.grounded, id: t.defId, weapon: t.weaponId, shots: t.stats.shots,
+      damage: t.stats.damageDealt, charge: !!s.powerCharge, power: t.power, x: t.x, fine: s.aimFine !== null,
+      leaps: s.battle.eventLog.filter(e => e.type === 'leap' && e.unitId === t.id).length,
+      cancel: hud.children.getByName('aim-cancel')?.input?.enabled, precise: hud.children.getByName('aim-fine')?.input?.enabled };
   });
   await expect.poll(async () => (await state()).ready).toBe(true);
   await page.waitForTimeout(900);
+  return state;
+}
+
+test.describe('忍者の誤発防止', () => {
+  test.use({ hasTouch: true });
+  test('レンは精密狙いで離しても構えたまま。下のゲージから2回目で発動', async ({ page, context }) => {
+    const state = await startNinjaPractice(page, 'phantom');
+    const { power, x } = await state();
+    await tapNamedIn(page, 'Hud', 'power-bar');
+    await expect.poll(state).toMatchObject({ charge: true, cancel: true, shots: 0, power, x });
+    const cdp = await context.newCDPSession(page);
+    const aim = { x: 1252, y: 570, id: 1 };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 1192, y: 630, id: 1 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [aim] });
+    await expect.poll(state).toMatchObject({ precise: true, cancel: false });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [aim, { x: 290, y: 266, id: 2 }] });
+    await expect.poll(state).toMatchObject({ fine: true });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(250);
+    expect(await state()).toMatchObject({ charge: true, shots: 0, power, x });
+    await tapNamedIn(page, 'Hud', 'power-bar');
+    await expect.poll(state).toMatchObject({ charge: false, shots: 1 });
+  });
+
+  test('ミャオは1回目で力が動き、2回目で猫跳び', async ({ page }) => {
+    const state = await startNinjaPractice(page, 'cat_blades');
+    await tapNamedIn(page, 'Hud', 'fire-btn');
+    await expect.poll(state).toMatchObject({ charge: true, leaps: 0 });
+    const power = (await state()).power;
+    await expect.poll(async () => (await state()).power).not.toBe(power);
+    await tapNamedIn(page, 'Hud', 'fire-btn');
+    // 猫跳びは射撃数に含まれない。跳躍イベントで発動回数を確認。
+    await expect.poll(state).toMatchObject({ charge: false, leaps: 1 });
+  });
+});
+
+test('シノ：構え直し・取り消し・2回目で発動、煙幕・紅月一閃の単体攻撃と暗転', async ({ page }) => {
+  type Scene = import('../src/ui/BattleScene').BattleScene;
+  const state = await startNinjaPractice(page, 'shino');
   expect(await state()).toMatchObject({ id: 'shino', weapon: 'iai' });
+  const scale = await page.evaluate(() => {
+    const scene = (window as unknown as { __battleScene: { views: { body: { scaleY: number } }[] } }).__battleScene;
+    return scene.views[0].body.scaleY;
+  });
+  expect(scale).toBeCloseTo(0.5 * 1.091, 4);
   await page.screenshot({ path: 'e2e/screenshots/shino-aim.png' });
+  const { power, x } = await state();
   await dragLogical(page, 1188, 626, 26, -25);
+  expect(await state()).toMatchObject({ charge: false, shots: 0, power, x });
+  await tapNamedIn(page, 'Hud', 'fire-btn');
+  await expect.poll(state).toMatchObject({ charge: true, cancel: true, shots: 0, power, x });
+  await page.screenshot({ path: 'e2e/screenshots/shino-ready.png' });
+  await tapNamedIn(page, 'Hud', 'aim-cancel');
+  await expect.poll(state).toMatchObject({ charge: false, cancel: false, shots: 0, power, x });
+  await tapNamedIn(page, 'Hud', 'fire-btn');
+  await tapNamedIn(page, 'Hud', 'weapon-1');
+  await expect.poll(state).toMatchObject({ charge: false, shots: 0, weapon: 'smoke_step' });
+  await tapNamedIn(page, 'Hud', 'fire-btn');
+  await expect.poll(state).toMatchObject({ charge: true, shots: 0 });
+  await tapNamedIn(page, 'Hud', 'weapon-0');
+  await expect.poll(state).toMatchObject({ charge: false, shots: 0, weapon: 'iai' });
+  await tapNamedIn(page, 'Hud', 'fire-btn');
+  await expect.poll(state).toMatchObject({ charge: true, shots: 0 });
   await tapNamedIn(page, 'Hud', 'fire-btn');
   await expect.poll(async () => (await state()).shots).toBe(1);
   expect((await state()).charge).toBe(false);
@@ -1083,7 +1147,7 @@ for (const skip of [true, false]) {
 
 for (const color of ['red', 'rainbow'] as const) {
   const lightId = color === 'rainbow' ? 'summon-rainbow' : 'summon-alert';
-  test(`召喚の演出：${color === 'red' ? '赤は1音' : '虹は0.2秒差で2音'}、SSR2個で白フラッシュと振動は各1回`, async ({ page }) => {
+  test(`召喚の演出：${color === 'red' ? '赤は1音' : '虹は0.2秒差で2音'}、SSR2個で白フラッシュと0.9秒の振動は各1回`, async ({ page }) => {
     await lowQuality(page);
     let alertRequests = 0;
     page.on('request', r => { if (r.url().endsWith('/sfx_summon_alert.mp3')) alertRequests++; });
@@ -1132,7 +1196,7 @@ for (const color of ['red', 'rainbow'] as const) {
     }, lightId, { timeout: 15_000 });
     await page.waitForTimeout(470);
     await page.screenshot({ path: `e2e/screenshots/${lightId}.png` });
-    expect(await page.evaluate(() => (window as unknown as { pulses: number[] }).pulses)).toEqual([35]);
+    expect(await page.evaluate(() => (window as unknown as { pulses: number[] }).pulses)).toEqual([900]);
     expect(alertRequests).toBe(1);
     const result = await page.evaluate(() => {
       const w = window as unknown as { alertSounds: AlertSound[]; flashes: number[][]; __summon: Phaser.Scene };
@@ -2390,4 +2454,167 @@ test('日替わりの収集イベント：タイトルのポスターから入�
   const s = await saveData(page);
   expect(s.dailyEvent.used).toBe(2);
   await page.screenshot({ path: 'e2e/screenshots/daily_event_result.png' });
+});
+
+test('仲間との相性：スロットに応じて札を替え、連携と弾の連鎖を往復できる', async ({ page }) => {
+  await lowQuality(page);
+  await page.addInitScript(() => {
+    const units = ['flower_fairy', 'smoke_alchemist', 'frost_witch'].map((tank, i) =>
+      ({ tank, uid: 'u' + (i + 1), stars: 3, xp: 0, skills: {} }));
+    const team = units.map(u => ({ tank: u.tank, unit: u.uid }));
+    localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({ version: 1, units, team, starRule: 2, tutorial: { battle: true } }));
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
+  await toSelect(page);
+  const labels = () => page.evaluate(() => {
+    const scene = (window as unknown as { __game: Phaser.Game }).__game.scene.getScene('Select');
+    const out: Record<string, string> = {};
+    const visit = (list: Phaser.GameObjects.GameObject[]) => {
+      for (const obj of list) {
+        if ('text' in obj && obj.name) out[obj.name] = String(obj.text);
+        if ('list' in obj && Array.isArray(obj.list)) visit(obj.list);
+      }
+    };
+    visit(scene.children.list);
+    return out;
+  });
+  await expect.poll(async () => (await labels())['synergy-focus']).toContain('フローラ');
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: 'e2e/screenshots/synergy-party.png' });
+  await tapNamedIn(page, 'Select', 'synergy');
+  expect((await labels())['pair-flower_fairy-smoke_alchemist']).toContain('毒');
+  expect((await labels())['pair-flower_fairy-frost_witch']).toContain('凍結');
+  await page.screenshot({ path: 'e2e/screenshots/synergy-detail.png' });
+  await tapNamedIn(page, 'Select', 'synergy-tab');
+  expect((await labels())['synergy-example']).toBeUndefined();
+  await tapNamedIn(page, 'Select', 'synergy-tab');
+  expect((await labels())['synergy-example']).toContain('フローラ');
+  const before = (await saveData(page)).team;
+  await tapNamedIn(page, 'Select', 'show-candidate-shadow_hunter');
+  expect((await labels())['match-shadow_hunter']).toBe('足止め');
+  expect((await saveData(page)).team).toEqual(before);
+  await tapNamedIn(page, 'Select', 'slot-1');
+  expect((await labels())['synergy-focus']).toContain('ミアズマ');
+});
+
+test('放置訓練：ホームと編成から入場し、3日分の成長・閃きの保留と交代が残る', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await lowQuality(page);
+  await page.addInitScript(() => {
+    const key = 'fortress-rogue.save.v1';
+    const aged = sessionStorage.getItem('training-offline');
+    if (aged) {
+      localStorage.setItem(key, aged);
+      sessionStorage.removeItem('training-offline');
+    }
+    if (localStorage.getItem(key)) return;
+    const units = ['shino', 'storm', 'medic'].map((tank, i) =>
+      ({ uid: 'u' + (i + 1), tank, xp: 0, stars: i ? 3 : 5, skills: {} }));
+    const team = units.map(u => ({ tank: u.tank, unit: u.uid, pilot: null }));
+    localStorage.setItem(key, JSON.stringify({ version: 1, starRule: 2, units, team, story: { stars: { '1-6': 1, '3-6': 1 } } }));
+  });
+  const wait = async (name: string) => {
+    await page.waitForFunction(key => (window as unknown as { __game: Phaser.Game }).__game?.scene.isActive(key), name);
+    await page.waitForTimeout(600);
+  };
+  const tap = (name: string) => tapNamedIn(page, 'Training', name);
+  const enter = async () => {
+    await wait('Title');
+    await tapNamedIn(page, 'Title', 'title-training');
+    await wait('Training');
+  };
+  await page.goto('/');
+  await wait('Title');
+  await page.screenshot({ path: 'e2e/screenshots/training-title.png' });
+  await enter();
+  await tap('training-add-0');
+  await page.screenshot({ path: 'e2e/screenshots/training-pick.png' });
+  await tap('training-pick-shino');
+  await tap('training-add-1');
+  await tap('training-pick-storm');
+  await tap('training-add-2');
+  await tap('training-pick-medic');
+  expect((await saveData(page)).training.slots).toEqual(['u1', 'u2', 'u3']);
+  await tap('training-back');
+  await wait('Title');
+  // 更新時刻をずらして、オフラインでの成長と抽選を再現。
+  await page.evaluate(() => {
+    const key = 'fortress-rogue.save.v1', s = JSON.parse(localStorage.getItem(key)!);
+    s.training.heroes.forEach((h: { updatedAt: number; waitMs: number }, i: number) => {
+      h.updatedAt -= [73, 30, 5][i] * 3600000;
+      h.waitMs = 3600000;
+    });
+    sessionStorage.setItem('training-offline', JSON.stringify(s));
+  });
+  await page.reload();
+  await enter();
+  await page.screenshot({ path: 'e2e/screenshots/training-first.png' });
+  await tap('insight-ok');
+  const first = await saveData(page);
+  expect(first.units[0].xp).toBe(Math.round(20 * 29 ** 1.6));
+  expect(first.training.heroes[0].insight).toBeTruthy();
+  expect(first.training.heroes[1].insight).toBeUndefined();
+  await page.screenshot({ path: 'e2e/screenshots/training-board.png' });
+  await tap('training-back');
+  await wait('Title');
+  await page.evaluate(() => {
+    const key = 'fortress-rogue.save.v1', s = JSON.parse(localStorage.getItem(key)!);
+    const hero = s.training.heroes[0];
+    hero.updatedAt -= hero.waitMs;
+    hero.insight = { k: 'atk', q: 0.15 };
+    hero.pending = { k: 'hp', q: 0.97 };
+    sessionStorage.setItem('training-offline', JSON.stringify(s));
+  });
+  await page.reload();
+  await enter();
+  await page.screenshot({ path: 'e2e/screenshots/training-compare.png' });
+  await tap('modal-close');
+  await tap('training-remove-0');
+  expect((await saveData(page)).training.heroes[0].pending.q).toBe(0.97);
+  await tap('training-notice');
+  await tap('insight-replace');
+  const result = await saveData(page);
+  expect(result.training.heroes[0].insight).toEqual({ k: 'hp', q: 0.97 });
+  expect(result.training.heroes[0].pending).toBeUndefined();
+  expect(result.training.slots).toEqual([null, 'u2', 'u3']);
+  await tap('training-back');
+  await wait('Title');
+  await tapNamedIn(page, 'Title', 'menu-5');
+  await wait('Select');
+  await tapNamedIn(page, 'Select', 'select-training');
+  await wait('Training');
+  await tap('training-back');
+  await wait('Select');
+  await startBattle(page, 'practice');
+  const battle = await page.evaluate(() => {
+    const s = (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene;
+    return { mods: s.battle.setup.units[0].gearMods, eye: !!s.children.getByName('insight-eye') };
+  });
+  expect(battle.mods?.hpMult).toBeCloseTo(1 + (0.03 + 0.03 * 0.97) * 1.3);
+  expect(battle.eye).toBe(true);
+  await page.screenshot({ path: 'e2e/screenshots/training-battle.png' });
+  expect(errors).toEqual([]);
+});
+
+test('訓練場の初期状態は1枠。解放条件と閃きの説明を表示する', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game: Phaser.Game }).__game?.scene.isActive('Title'));
+  await tapNamedIn(page, 'Title', 'title-training');
+  await page.waitForFunction(() => (window as unknown as { __game: Phaser.Game }).__game?.scene.isActive('Training'));
+  await page.waitForTimeout(700);
+  const labels = await page.evaluate(() => {
+    const s = (window as unknown as { __game: Phaser.Game }).__game.scene.getScene('Training');
+    return s.children.list.flatMap(item => 'list' in item
+      ? (item as Phaser.GameObjects.Container).list.flatMap(o => 'text' in o ? [o.text] : []) : []);
+  });
+  expect(labels).toContain('ストーリー 1-6 クリアで解放');
+  expect(labels).toContain('ストーリー 3-6 クリアで解放');
+  await page.screenshot({ path: 'e2e/screenshots/training-initial.png' });
+  await tapNamedIn(page, 'Training', 'training-help');
+  await page.screenshot({ path: 'e2e/screenshots/training-help.png' });
+  await tapNamedIn(page, 'Training', 'modal-close');
+  await tapNamedIn(page, 'Training', 'training-back');
 });

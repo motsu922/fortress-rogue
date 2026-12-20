@@ -26,7 +26,7 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / 'public/sprites/manifest.json'
 OUT = ROOT / 'src/rendering/unitHeights.ts'
-IDS = (Path(__file__).parent / 'hero_ids.txt').read_text().split()
+IDS = (Path(__file__).parent / 'hero_ids.txt').read_text(encoding='utf-8').split()
 TARGET_HEIGHT = 70
 CLAMP = (0.8, 1.25)
 
@@ -35,12 +35,16 @@ EYE = {
     'guardian': 12.5, 'storm': 13.5, 'vulcan': 12.5, 'vulcan_titan': 12, 'phantom_mirage': 12.5,
     'phantom': 12, 'medic': 13, 'crimson_sword': 13, 'dragonblood': 12.5, 'seraph_knight': 13.5,
     'elf_archer': 13, 'shadow_hunter': 11.5, 'storm_dragoon': 11, 'dusk_mage': 11.5, 'frost_witch': 12,
-    'moon_witch': 12, 'star_princess': 13, 'anemone': 11.5, 'iron_gunner': 11.5, 'cat_blades': 13.2,
-    'shadow_assassin': 12.5, 'hood_sword': 12.2, 'sakura_miko': 13.5, 'twilight_priest': 12,
+    'moon_witch': 12, 'star_princess': 13, 'anemone': 11.5, 'iron_gunner': 11.5, 'cat_blades': 12.5,
+    'shadow_assassin': 12.5, 'shino': 11, 'hood_sword': 12.2, 'sakura_miko': 13, 'twilight_priest': 12,
     'flower_fairy': 13, 'moon_huntress': 11.5, 'powder_alchemist': 12.5, 'time_alchemist': 11.7,
     'gold_alchemist': 12.3, 'quick_gunner': 11, 'magic_marksman': 10.5, 'cannon_princess': 12,
     'acrobat': 11, 'saint': 13, 'harmonia': 12, 'marionetta': 11.5, 'rookie_guard': 11.5,
     'gambler': 12, 'apprentice_mage': 11.5, 'porter': 22, 'clock_tinker': 11.5,
+    # DECISIONS 558：シノは結い髪の先ではなく顔の幅をレンと比較。ミャオは耳、サクヤは髪飾りを除く。
+    # 最近の8人も対象に含める。顔幅を合わせたときに元の倍率が合う英雄は12相当。
+    'life_mage': 12, 'magnet_tinker': 12, 'firework_maker': 12, 'flag_captain': 12,
+    'zakar': 12, 'drax_hunter': 11.5, 'baldo': 12, 'olga': 12,
     # abyss_knight・smoke_alchemist は兜・仮面で目が見えないので身長でそろえる
 }
 
@@ -62,7 +66,7 @@ def content_height(fr: np.ndarray) -> int:
 
 
 def main():
-    m = json.loads(MANIFEST.read_text())['units']
+    m = json.loads(MANIFEST.read_text(encoding='utf-8'))['units']
     frames = {u: idle_frame(m[u]) for u in IDS if u in m}
     height = {u: content_height(f) for u, f in frames.items()}
     hk = {u: TARGET_HEIGHT / h for u, h in height.items()}
@@ -78,7 +82,7 @@ def main():
         " * 英雄ごとの表示倍率の補正（顔の大きさ＝両目の間隔をそろえる）。\n"
         " * tools/sprites/measure_heights.py が書き出す。手で直さない。DECISIONS 277・281。\n"
         " */\n"
-        "export const UNIT_SCALE_NORM: Record<string, number> = {\n" + "\n".join(lines) + "\n};\n"
+        "export const UNIT_SCALE_NORM: Record<string, number> = {\n" + "\n".join(lines) + "\n};\n", encoding="utf-8"
     )
     print(f'{len(norm)} heroes ->', OUT.relative_to(ROOT), f'(目の間隔の目標 {target:.1f}px)')
     if '--sheet' in sys.argv:

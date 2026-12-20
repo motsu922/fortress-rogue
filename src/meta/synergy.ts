@@ -7,6 +7,8 @@ import { linkFor, linkShort, LINK_TIER_NAME } from '../data/links';
 import type { LinkDef, LinkTier } from '../data/links';
 import { TANKS } from '../data/tanks';
 import type { TankDef, TankId } from '../data/tanks';
+import { NINJAS } from '../data/synergies';
+import { FIRE_USERS, FIRE_WEAPONS } from '../data/reactions';
 import { WEAPONS } from '../data/weapons';
 
 /** 撃つ人の向き不向き（0〜1） */
@@ -59,4 +61,75 @@ export function teamSynergy(team: TankId[]): { stars: number; score: number; pai
   }
   const stars = Math.max(1, Math.min(5, Math.round(score / 2.2)));
   return { stars, score, pairs };
+}
+
+export interface PartyHint {
+  title: string;
+  text: string;
+}
+
+/** 2人でできること。特定の3人組を持っていなくても表示する。 */
+export function pairHint(first: TankId, second: TankId): PartyHint | undefined {
+  if (first === second) return;
+  if (NINJAS.includes(first) && NINJAS.includes(second)) {
+    return { title: '追撃', text: '居合い・一閃・跳び掛かりに、動ける忍者が各手番1回まで追撃' };
+  }
+  const pair = [first, second];
+  const other = (who: TankId) => first === who ? second : first;
+  const has = (who: TankId) => pair.includes(who);
+  if (has('flower_fairy')) {
+    const friend = other('flower_fairy');
+    if (friend === 'smoke_alchemist') return { title: '悪夢', text: '毒を付けてから眠らせて開花。眠りを保ち、毒3回分も与える' };
+    if (friend === 'frost_witch') return { title: '氷像', text: '凍結とスロウに開花を重ねると、ボス以外の手番を1回飛ばす' };
+    if (friend === 'shadow_hunter' || friend === 'drax_hunter') return { title: '足止め', text: '移動封じを開花で延長。弱点の印もあると次の一撃が2倍' };
+    if (friend === 'harmonia') return { title: '眠り', text: '子守歌で眠らせて開花。眠りを延ばすか毒と合わせて悪夢に' };
+  }
+  const summon = (id: TankId) => ['abyss_knight', 'marionetta', 'anemone', 'clock_tinker', 'zakar'].includes(id);
+  if (pair.every(summon)) {
+    if (has('clock_tinker')) return { title: '整備', text: 'ネジが味方の使い魔の攻撃を35%強化。整備で影の兵も全回復' };
+    if (has('marionetta')) return { title: '総攻撃', text: '千の糸の号令で影の兵を含む味方の使い魔が一斉射撃' };
+    if (has('abyss_knight')) return { title: '魂喰い', text: '味方の召喚物が倒されるとヴァルゼスのHPが10%戻る' };
+  }
+  if (has('magnet_tinker') && (has('firework_maker') || has('star_princess') || has('powder_alchemist'))) {
+    return { title: '集敵', text: '大磁石で敵を集めてまとめて爆破。磁力の印で威力アップ' };
+  }
+  if (has('life_mage')) {
+    if (has('flag_captain')) return { title: '連続', text: '旗でもらった手番なら、命の灯火のHPを払わずにもう1回動ける' };
+    if (['seraph_knight', 'medic', 'twilight_priest', 'flower_fairy', 'sakura_miko'].includes(other('life_mage'))) {
+      return { title: '再燃', text: '味方がイグニスを回復しても、次の再燃に回復前の威力が残る' };
+    }
+  }
+  if (has('seraph_knight')) {
+    if (has('crimson_sword')) return { title: '背水', text: '不死の加護でHP1に踏みとどまり、盾で守られたまま背水の一撃' };
+    if (NINJAS.includes(other('seraph_knight')) || has('storm_dragoon')) return { title: '光翼', text: '天翔の加護で羽をもらって突撃。羽が残っていれば光が追撃' };
+  }
+  if (has('smoke_alchemist') && (has('olga') || has('storm_dragoon') || has('vulcan'))) {
+    return { title: '感電', text: '弱点の印を付けると雷が優先して跳び、連鎖の威力が1.5倍' };
+  }
+  const fire = pair.find(id => FIRE_USERS.includes(id) || TANKS[id].weapons.some(w => FIRE_WEAPONS.includes(w)));
+  if (fire && has('frost_witch')) return { title: '溶解', text: '凍った敵に炎の攻撃を当てると、凍結を解いて威力1.5倍' };
+  if (fire && has('smoke_alchemist')) return { title: '引火', text: '毒を付けた敵に炎の攻撃を当てて、残った毒をまとめて与える' };
+  if (has('olga') && TANKS[other('olga')].weapons.some(w => WEAPONS[w].warhead.blastRadius >= 30 && WEAPONS[w].warhead.damage > 0)) {
+    return { title: '大爆発', text: '師の教えで次の攻撃が1.5倍、爆発半径が1.25倍。技の待ちも短縮' };
+  }
+  if (has('shino') && (has('flag_captain') || has('harmonia'))) return { title: '連続', text: '追加の手番で、煙幕の直後に強化された一閃を狙える' };
+  if (has('abyss_knight') && NINJAS.includes(other('abyss_knight'))) return { title: '影討ち', text: '魂の刻印がある敵を斬ると、影の兵が1体追撃' };
+  if (has('smoke_alchemist') && has('drax_hunter')) return { title: '弱点', text: '薬瓶で弱点の印を付けてから、竜狩りの銛を狙う' };
+  if (has('vulcan_titan') && shooterFactor(TANKS[other('vulcan_titan')]) >= 0.7) {
+    return { title: '改造', text: '改造薬で味方の次の一発に分裂や追尾を付ける' };
+  }
+  if (has('dragonblood') && has('medic')) return { title: '逆鱗', text: '受けたダメージをためたまま回復して、逆鱗を解放' };
+  if (has('guardian') && (has('storm') || has('vulcan'))) return { title: '守護', text: '後ろからアルトを通して撃つと、連鎖で威力が上がる' };
+  if (has('elf_archer') && has('storm')) return { title: '追尾', text: 'ミントの矢をリーフェに通して、敵へ曲がる矢に' };
+  if (has('shadow_hunter') && has('phantom_mirage')) return { title: '狙撃', text: '影縫いの矢で敵を足止めして、頭を狙う' };
+  if (has('sakura_miko') && (has('firework_maker') || has('star_princess'))) return { title: '散弾', text: 'サクヤを通して撃つと桜の加護で弾が分かれる' };
+  if (has('porter') && (has('crimson_sword') || has('seraph_knight'))) return { title: '突撃', text: '仲間投げで敵の近くへ。着地後は近接攻撃を狙おう' };
+  if (has('harmonia') && has('gambler')) return { title: '再挑戦', text: 'アンコールでもう一度サイコロを振る' };
+}
+
+export function partyHints(team: readonly TankId[]) {
+  return team.flatMap((a, i) => team.slice(i + 1).flatMap(b => {
+    const hint = pairHint(a, b);
+    return hint ? [{ a, b, ...hint }] : [];
+  }));
 }

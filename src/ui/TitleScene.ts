@@ -1,5 +1,8 @@
 import Phaser from 'phaser';
 import { requestSheets, releaseSheets } from '../rendering/sheetLoader';
+import { insightEye } from '../rendering/insightEye';
+import { syncTraining } from '../platform/trainingClock';
+import { traineeOf, trainingNotice, trainingSlots } from '../meta/training';
 import { audio } from '../audio/audio';
 import { persist, save } from '../meta/store';
 import { orbIcon } from './materialIcon';
@@ -69,6 +72,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create() {
+    syncTraining();
     fadeIn(this);
     if (!menuBg(this, 'day')) services.bg?.setTheme('dayMeadow');
     this.homeParty();
@@ -186,7 +190,7 @@ export class TitleScene extends Phaser.Scene {
     // 今日の収集イベントのポスター（ロゴの下）。タップで入場（DECISIONS 470）
     const today = todayDailyPoster();
     const dleft = dailyEventLeft(save);
-    eventPoster(this, LOGO.x, 586, 504, 162, {
+    eventPoster(this, 242, 586, 400, 162, {
       poster: today.poster,
       title: today.title,
       tag: '今日の収集イベント',
@@ -196,6 +200,20 @@ export class TitleScene extends Phaser.Scene {
     })
       .setDepth(15)
       .setName('title-daily-poster');
+    const train = new NeonButton(this, 564, 586, {
+      w: 212, h: 162, label: '訓練', sub: ' ', size: 26, subSize: 18, accent: COLORS.cyan, fill: 0x14364b,
+      onPress: () => this.scene.start('Training', {}),
+    }).setName('title-training').setDepth(15);
+    train.add(this.add.image(0, -33, 'training').setDisplaySize(92, 92));
+    train.label.setY(20);
+    train.sub!.setY(52);
+    const updateTraining = () => {
+      const n = trainingNotice(save), active = save.training?.slots.filter(Boolean).length ?? 0;
+      train.sub!.setText(n ? '閃きあり  ×' + n : active ? '訓練中  ' + active + ' / ' + trainingSlots(save) : '放置でレベルUP')
+        .setColor(n ? '#ffdf74' : '#b7efff');
+    };
+    updateTraining();
+    this.time.addEvent({ delay: 2000, loop: true, callback: updateTraining });
     if (codexReadyCount(save) > 0) badge(4, `報酬 ×${codexReadyCount(save)}`);
     menuDock(this, { backing: true });
     walletBar(this, 1262, 8, { size: 18, stroke: '#10204a' });
@@ -254,7 +272,8 @@ export class TitleScene extends Phaser.Scene {
       const x = cx + [0, -134, 134][i], y = i ? 428 : 448;
       floor.fillStyle(0x080a1c, 0.82).fillEllipse(x, y, 98, 15);
       floor.lineStyle(1.5, i ? 0x93eaff : 0xffda78, 0.8).strokeEllipse(x, y, 104, 17);
-      menuHero(this, x, y - 2, slot.tank, i ? 5.2 : 6.2).setFlipX(i === 2).setName('home-unit-' + i);
+      const hero = menuHero(this, x, y - 2, slot.tank, i ? 5.2 : 6.2).setFlipX(i === 2).setName('home-unit-' + i);
+      insightEye(hero, slot.tank, traineeOf(save, slot.unit)?.insight?.q);
     }
     if (powerSaveMaxOn()) return;
     for (let i = 0; i < 20; i++) {

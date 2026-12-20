@@ -10,7 +10,8 @@ import type { WeaponId } from '../data/weapons';
 import type { PilotMods } from '../data/pilots';
 import { STAR_MAX, gearById, initialStars, unitById } from './collection';
 import type { SaveData } from './collection';
-import { gearSetMods, sanitizeGear } from './gear';
+import { traineeOf } from './training';
+import { gearSetMods, sanitizeGear, sanitizeInsight } from './gear';
 import type { GearItem } from './gear';
 import { PROGRESSION, maxLevelFor, unitLevel } from './progression';
 import { arenaOf, heroPower, holdAtGate, rankIndex } from './arena';
@@ -112,7 +113,8 @@ export function buildDefense(save: SaveData): Defense | null {
     const u = unitById(save, slot.unit);
     if (!u) continue;
     const gear = [slot.weapon, slot.armor, slot.gear].map((g) => gearById(save, g)).filter((g): g is GearItem => !!g);
-    heroes.push({ tankId: u.tank, level: unitLevel(u), stars: u.stars, skills: { ...u.skills }, gear: gear.map((g) => ({ ...g, opts: g.opts.map((o) => ({ ...o })) })) });
+    const insight = traineeOf(save, u.uid)?.insight;
+    heroes.push({ tankId: u.tank, ...(insight && { insight: { ...insight } }), level: unitLevel(u), stars: u.stars, skills: { ...u.skills }, gear: gear.map((g) => ({ ...g, opts: g.opts.map((o) => ({ ...o })) })) });
   }
   if (heroes.length !== 3) return null;
   return { v: 1, name: playerName(save), points: arenaOf(save).points, power: heroes.reduce((a, h) => a + heroPower(h), 0), heroes };
@@ -151,7 +153,8 @@ export function sanitizeDefense(raw: unknown): Defense | null {
         const s = sanitizeGear(g);
         if (s) gear.push(s);
       }
-    heroes.push({ tankId: def.id, level, stars, skills, gear });
+    const insight = sanitizeInsight(h.insight, def.id);
+    heroes.push({ tankId: def.id, level, stars, skills, gear, ...(insight && { insight }) });
   }
   return { v: 1, name, points, power: heroes.reduce((a, h) => a + heroPower(h), 0), heroes };
 }
@@ -180,7 +183,7 @@ export function pvpDay(ms: number): number {
 
 /** 守りの英雄の装備の補正 */
 export function defenseHeroMods(h: DefenseHero): PilotMods | undefined {
-  return h.gear.length ? gearSetMods(h.gear) : undefined;
+  return gearSetMods(h.gear, h.insight);
 }
 
 /** 対戦相手の札（プレイヤーの守りなら uid つき） */
@@ -203,7 +206,7 @@ export function pickOpponents(list: readonly RemoteDefense[], myUid: string | nu
     if (!pool.length) return fb;
     const d = pool[rng.int(0, pool.length - 1)];
     taken.add(d.uid);
-    return { name: d.name, tier, power: d.power, uid: d.uid, heroes: d.heroes.map((h) => ({ tankId: h.tankId, level: h.level, stars: h.stars, gear: h.gear, skills: h.skills })) };
+    return { name: d.name, tier, power: d.power, uid: d.uid, heroes: d.heroes.map((h) => ({ tankId: h.tankId, level: h.level, stars: h.stars, gear: h.gear, ...(h.insight && { insight: h.insight }), skills: h.skills })) };
   });
 }
 

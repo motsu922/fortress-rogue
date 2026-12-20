@@ -1,3 +1,4 @@
+import { syncTraining } from '../platform/trainingClock';
 import { TEAM_MARK } from '../rendering/teamMark';
 import { battleXp, giveXp, unitLevel } from '../meta/progression';
 import { equipGear, equippedBy, gearById, slotEquip, slotGearMods, unitById } from '../meta/collection';
@@ -104,6 +105,7 @@ export class ResultScene extends Phaser.Scene {
     const xpOf = new Map<number, { amount: number; up: boolean; level: number }>();
     const giveExp = config.mode === 'vsAi' && !auto;
     if (giveExp) {
+      syncTraining();
       // 味方は編成の順に並ぶ：同じ順の個体へ経験値
       team.forEach((t, i) => {
         const m = config.team[i];
