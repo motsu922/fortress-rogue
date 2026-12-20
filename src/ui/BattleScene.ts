@@ -3148,10 +3148,15 @@ export class BattleScene extends Phaser.Scene {
         audio.heal();
         break;
       }
+      case 'duo': {
+        const ally = this.tank(e.unitId);
+        this.tag({ x: ally.x, y: ally.y - 78, text: '◆ ' + e.title, color: 0xffde71 });
+        break;
+      }
       case 'buff': {
         const t = this.tank(e.unitId);
         this.effects.buff(t.x, t.y - 8);
-        this.tag({ x: t.x, y: t.y - 42, text: `攻撃 ×${e.attack.toFixed(1)}`, color: 0xffb030 });
+        this.tag({ x: t.x, y: t.y - 42, text: `攻撃 ×${Number(e.attack.toFixed(2))}`, color: 0xffb030 });
         audio.buff();
         break;
       }

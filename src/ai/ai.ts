@@ -1,3 +1,4 @@
+import { TEAM_PLAY } from '../data/synergies';
 import { CONQUEST } from '../data/conquest';
 import { flashTarget, smokeLanding } from '../combat/iai';
 import { simulateShot, spawnShot } from '../combat/shot';
@@ -36,6 +37,32 @@ export interface AiProfile {
 
 /** わざの散らし：直前と同じわざの倍率・基本のわざ以外の倍率（DECISIONS 259） */
 export const AI_VARIETY = { repeat: 0.88, special: 1.12 };
+
+/** 実際に相棒へ届く分だけを評価する。初回は連携を使いやすく、再発動は控えめに。 */
+export function duoValue(battle: Battle, me: TankState, skill: WeaponId): number {
+  let score = 0;
+  for (const { duo, ally, first, amount } of battle.duoOptions(me, skill)) {
+    const value = duo.effect === 'haste' ? amount * 3
+      : duo.effect === 'attack' ? amount * 800 * battle.defOf(ally).firepower
+      : duo.effect === 'shield' ? amount * 0.65 : amount;
+    score += Math.min(200, value) * (first ? 1 : 0.6);
+  }
+  return Math.min(240, score);
+}
+
+/** 当てられない技・自滅する射撃に連携だけで点を付けない。同じ技の弾道には共通の点を使う。 */
+function preferDuos(battle: Battle, me: TankState, candidates: ShotCandidate[]): void {
+  const bonuses = new Map<WeaponId, number>();
+  for (const c of candidates) {
+    if (c.score <= 0 || c.selfDamage >= me.hp) continue;
+    let bonus = bonuses.get(c.weaponId);
+    if (bonus === undefined) {
+      bonus = duoValue(battle, me, c.weaponId);
+      bonuses.set(c.weaponId, bonus);
+    }
+    c.score += Math.min(c.score * 0.6, bonus);
+  }
+}
 
 /** 難易度ごとのAI設定（データ駆動で調整可能） */
 export const AI_PROFILES: Record<Difficulty, AiProfile> = {
@@ -747,6 +774,7 @@ function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile,
       else if (c.weaponId !== def.weapons[0]) c.score *= AI_VARIETY.special;
     }
   }
+  preferDuos(battle, shooter, top);
   top.sort((a, b) => b.score - a.score);
   return top.map(({ impacts: _i, ...rest }) => rest);
 }
@@ -826,7 +854,9 @@ export function castValue(battle: Battle, me: TankState, cast: CastKind): number
   }
   if (cast === 'tune') {
     // からくり整備：減ったHPと、もう1ターン撃てる分（狙える敵がいる使い魔だけ高め）。1ターンに pulseRate 回撃つ
-    let v = 0;
+    if (!battle.turrets.some(q => q.team === me.team)) return 0;
+    const ally = battle.rescueTarget(me) ?? me;
+    let v = Math.max(0, Math.round(ally.maxHp * TEAM_PLAY.tuneShield) - (ally.shield ?? 0)) * 0.6;
     for (const q of battle.turrets) {
       if (q.team !== me.team) continue;
       v += (q.maxHp - q.hp) * 0.4 + q.damage * battle.turretPulseRate(q.team) * (battle.turretTarget(q) ? 0.45 : 0.15);
@@ -1213,6 +1243,7 @@ export class ShotSearch {
       }
       c.score = sum / offs.length;
     }
+    preferDuos(this.battle, this.me, this.best);
     this.best.sort((a, b) => b.score - a.score);
     if (this.best[0].score <= 0) return;
     const pool = this.best.slice(0, Math.max(1, this.profile.pickFromTop)).filter((c) => c.score > 0);

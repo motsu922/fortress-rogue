@@ -1,3 +1,4 @@
+import { TEAM_PLAY } from './synergies';
 import type { DelayKey } from './delays';
 import type { LinkKind } from './links';
 
@@ -1096,13 +1097,13 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
     id: 'tin_soldier', name: 'ぜんまい兵', short: 'SOLDIER',
     description: '落ちた所に小さなぜんまい兵を置く。毎ターン置ける。置いたその手番の終わりから、自分の手番3回が終わるまで、味方の手番の終わりに近くの敵へ撃つ（弾には自分の連鎖が乗る）。敵は使い魔を優先して狙う。スキルLvで攻撃とHPが伸びる。置けるのは1体、覚醒すると2体まで。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 520, mass: 1.5, gravityScale: 1, windFactor: 0.5,
-    warhead: { ...NO_WARHEAD, turret: { hp: 600, turns: 3, damage: 90, range: 480, kind: 'soldier' } },
+    warhead: { ...NO_WARHEAD, turret: { hp: 750, turns: 3, damage: 135, range: 680, kind: 'soldier' } },
     cooldownTurns: 0,
     fx: { color: 0x8ab0d8, trailColor: 0xd0e0ff, explosionScale: 0, shake: 2 },
   },
   tune_up: {
     id: 'tune_up', name: 'からくり整備', short: 'TUNE',
-    description: '狙わずに押すだけ。味方全員の使い魔のHPを、誰が置いたものでも全回復し、残りを1ターン延ばす。使い魔の攻撃も上がる。使い魔がいないと使えない。',
+    description: '味方の使い魔すべてのHPを全回復し、残りを1ターン延ばして攻撃を強化。残りHPの割合が最低の仲間1人に最大HPの' + Math.round(TEAM_PLAY.tuneShield * 100) + '%の盾を張る。仲間がいなければ自分を守る。使い魔が必要。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
     warhead: NO_WARHEAD, cast: 'tune', cooldownTurns: 2,
     fx: { color: 0xd8b050, trailColor: 0xd8b050, explosionScale: 0, shake: 0 },

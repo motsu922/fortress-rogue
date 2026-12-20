@@ -1,4 +1,5 @@
 /** わざの効果の数値（戦闘中の長押し・編成画面のスキル詳細で共通） */
+import { TEAM_PLAY } from '../data/synergies';
 import { GATE, NIGHT, SKILL_STEP, THROW_BUFF, TUNE_BOOST, TURRET, WRATH_BURST_MULT, lvBonus } from '../core/battle';
 import { ABYSS_ARMY, FIELD_PULSE } from '../data/weapons';
 import { GATE_METEOR } from '../physics/projectile';
@@ -100,12 +101,13 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
   } else if (wh.gate) {
     out.push(`門を通った流星 ×${(bonus(GATE_METEOR.damage) + (w.gateBoost ?? 0)).toFixed(2)}`, `${GATE.turns}手番`);
   } else if (w.cast === 'tune') {
-    out.push('使い魔のHP全快・1手番のびる', `使い魔の攻撃 ×${bonus(TUNE_BOOST).toFixed(2)}`);
+    out.push('全修理・1手番延長', '盾 HP' + Math.round(TEAM_PLAY.tuneShield * 100) + '%', `使い魔の攻撃 ×${bonus(TUNE_BOOST).toFixed(2)}`);
   } else if (w.carry) {
     out.push(`投げた仲間の攻撃 ×${bonus(THROW_BUFF).toFixed(2)} 1回`);
   } else if (wh.turret) {
     const k = o.lv - 1;
     out.push(`使い魔 HP ${Math.round(wh.turret.hp * (1 + TURRET.lvHp * k))}`, `攻撃 ${Math.round(wh.turret.damage * (1 + TURRET.lvDamage * k) * fp * (o.starMult ?? 1))}`);
+    if (wh.turret.kind === 'soldier') out.push('射程 ' + wh.turret.range);
   } else if (w.airstrike) {
     out.push(`威力 ${Array(w.airstrike.bombs).fill(Math.round(w.airstrike.bomb.damage * fp * sp)).join(' ')}`);
   } else {

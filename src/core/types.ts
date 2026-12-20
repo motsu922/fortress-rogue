@@ -394,6 +394,7 @@ export type BattleEvent =
   /** 復活の祈りで倒れた仲間が起きた */
   | { type: 'revive'; tick: number; unitId: number; sourceId: number; hp: number; x: number; y: number }
   | { type: 'heal'; tick: number; unitId: number; sourceId: number; amount: number; hpAfter: number; x: number; y: number }
+  | { type: 'duo'; tick: number; unitId: number; sourceId: number; title: string }
   | { type: 'buff'; tick: number; unitId: number; sourceId: number; attack: number; actions: number }
   | { type: 'wall'; tick: number; x: number; y: number; w: number; h: number; cells: number }
   | { type: 'jump'; tick: number; unitId: number; x: number; y: number; facing: 1 | -1 }

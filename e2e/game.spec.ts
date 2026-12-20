@@ -2483,6 +2483,8 @@ test('仲間との相性：スロットに応じて札を替え、連携と弾�
   await page.waitForTimeout(600);
   await page.screenshot({ path: 'e2e/screenshots/synergy-party.png' });
   await tapNamedIn(page, 'Select', 'synergy');
+  expect((await labels())['synergy-count']).toContain('全11人（固有3人）');
+  expect((await labels())['pair-flower_fairy-crimson_sword']).toContain('開花');
   expect((await labels())['pair-flower_fairy-smoke_alchemist']).toContain('毒');
   expect((await labels())['pair-flower_fairy-frost_witch']).toContain('凍結');
   await page.screenshot({ path: 'e2e/screenshots/synergy-detail.png' });
@@ -2491,11 +2493,19 @@ test('仲間との相性：スロットに応じて札を替え、連携と弾�
   await tapNamedIn(page, 'Select', 'synergy-tab');
   expect((await labels())['synergy-example']).toContain('フローラ');
   const before = (await saveData(page)).team;
+  // 先頭は固有連携。続きの一覧から通常の相性も選べる。
+  for (let i = 0; i < 5 && !(await labels())['pair-flower_fairy-shadow_hunter']; i++) {
+    await tapNamedIn(page, 'Select', 'next-candidates');
+  }
   await tapNamedIn(page, 'Select', 'show-candidate-shadow_hunter');
   expect((await labels())['match-shadow_hunter']).toBe('足止め');
   expect((await saveData(page)).team).toEqual(before);
   await tapNamedIn(page, 'Select', 'slot-1');
   expect((await labels())['synergy-focus']).toContain('ミアズマ');
+  await tapNamedIn(page, 'Select', 'synergy');
+  await expect.poll(async () => (await labels())['opener-smoke_alchemist-clock_tinker']).toContain('ぜんまい兵');
+  expect((await labels())['pair-smoke_alchemist-clock_tinker']).toContain('からくり整備');
+  await page.screenshot({ path: 'e2e/screenshots/synergy-opener.png' });
 });
 
 test('放置訓練：ホームと編成から入場し、3日分の成長・閃きの保留と交代が残る', async ({ page }) => {

@@ -1243,8 +1243,8 @@ const LIMITED: TankDef[] = [
   // ── からくり系（DECISIONS 264）：R のネジは味方全員の使い魔を強くし、SSR のマリオネッタは味方全員の使い魔に一斉に撃たせる ──
   filler('vulcan_titan', { id: 'clock_tinker', rarity: 'R', name: 'ネジ', epithet: '見習いからくり技師', nameEn: 'NEJI', role: '使い魔強化',
     description: '工具箱を背負った見習いのからくり技師。自分のぜんまい兵だけでなく、仲間の使い魔もねじを巻いて強くする。',
-    maxHp: 1250, firepower: 1.0, weapons: ['tin_soldier', 'tune_up'], signature: 'tin_soldier', turretAura: 0.35,
-    trait: { name: 'からくり整備', text: '攻撃は使い魔だけ・いるだけで、誰が置いたものでも味方全員の使い魔の攻撃 +35%' } }),
+    maxHp: 1400, firepower: 1.1, initiative: 10, delayMult: 0.84, weapons: ['tin_soldier', 'tune_up'], signature: 'tin_soldier', turretAura: 0.35,
+    trait: { name: 'からくり整備', text: '味方全員の使い魔の攻撃 +35%。整備で傷ついた仲間を盾で守る' } }),
   // ── ストーリーの専用キャラ（DECISIONS 479）：絵は敵の冥府の召喚士・ドラクスと同じ。わざは storyBosses の組を下敷きにした仲間用 ──
   limited('vulcan', { id: 'zakar', rarity: 'SSR', name: 'ザカール', epithet: '冥府の召喚士', nameEn: 'ZAKAR', role: '召喚・魔法',
     description: '娘を取り戻すため冥府の門を開き続けた、紋章を守る一族の元の長。門を自ら閉じたいまは、冥府の兵と竜を呼んで一行に力を貸す。',

@@ -5,7 +5,8 @@
  */
 import { linkFor, linkShort, LINK_TIER_NAME } from '../data/links';
 import type { LinkDef, LinkTier } from '../data/links';
-import { TANKS } from '../data/tanks';
+import { HERO_LIST, TANKS, weaponLabel } from '../data/tanks';
+import { duoFor } from '../data/duos';
 import type { TankDef, TankId } from '../data/tanks';
 import { NINJAS } from '../data/synergies';
 import { FIRE_USERS, FIRE_WEAPONS } from '../data/reactions';
@@ -63,14 +64,47 @@ export function teamSynergy(team: TankId[]): { stars: number; score: number; pai
   return { stars, score, pairs };
 }
 
-export interface PartyHint {
+interface Hint {
   title: string;
   text: string;
 }
 
-/** 2人でできること。特定の3人組を持っていなくても表示する。 */
+export interface PartyHint extends Hint {
+  unique: boolean;
+  openingText?: string;
+}
+
+/** 固有連携の発動条件・数値は戦闘と同じ定義を使う。元々ある技の組み合わせは別枠。 */
 export function pairHint(first: TankId, second: TankId): PartyHint | undefined {
   if (first === second) return;
+  const d = duoFor(first, second);
+  if (d) {
+    const from = TANKS[d.from], to = TANKS[d.to];
+    const skill = weaponLabel(from, d.skill, WEAPONS[d.skill].name);
+    const effects = {
+      shield: 'に最大HPの' + d.value + '%の盾',
+      heal: 'のHPを最大HPの' + d.value + '%回復',
+      attack: 'の次の攻撃力が' + d.value + '%上昇',
+      haste: 'の次の手番が早まる',
+    };
+    const openingText = d.opener
+      ? '初回は「' + weaponLabel(from, d.opener, WEAPONS[d.opener].name) + '」でも発動' + (d.reinforce ? '・既存の盾に加算' : '')
+      : undefined;
+    return { unique: true, title: d.title, text: from.name + 'の「' + skill + '」で' + to.name + effects[d.effect], openingText };
+  }
+  const hint = comboHint(first, second);
+  if (hint) return { ...hint, unique: false };
+}
+
+/** 未所持を含む相手の一覧。編成候補では固有連携を先に見せる。 */
+export function partnersOf(id: TankId) {
+  return HERO_LIST.flatMap(hero => {
+    const hint = pairHint(id, hero.id);
+    return hint ? [{ id: hero.id, ...hint }] : [];
+  }).sort((a, b) => Number(b.unique) - Number(a.unique));
+}
+
+function comboHint(first: TankId, second: TankId): Hint | undefined {
   if (NINJAS.includes(first) && NINJAS.includes(second)) {
     return { title: '追撃', text: '居合い・一閃・跳び掛かりに、動ける忍者が各手番1回まで追撃' };
   }
@@ -86,7 +120,7 @@ export function pairHint(first: TankId, second: TankId): PartyHint | undefined {
   }
   const summon = (id: TankId) => ['abyss_knight', 'marionetta', 'anemone', 'clock_tinker', 'zakar'].includes(id);
   if (pair.every(summon)) {
-    if (has('clock_tinker')) return { title: '整備', text: 'ネジが味方の使い魔の攻撃を35%強化。整備で影の兵も全回復' };
+    if (has('clock_tinker')) return { title: '整備', text: 'ネジが味方の使い魔の攻撃を35%強化。整備で全修理し、仲間1人に盾' };
     if (has('marionetta')) return { title: '総攻撃', text: '千の糸の号令で影の兵を含む味方の使い魔が一斉射撃' };
     if (has('abyss_knight')) return { title: '魂喰い', text: '味方の召喚物が倒されるとヴァルゼスのHPが10%戻る' };
   }

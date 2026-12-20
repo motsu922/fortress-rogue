@@ -49,7 +49,7 @@ import { loadMenuBg, menuBg } from './menuBg';
 import { services } from './services';
 import type { AllyControl, BattleConfig, EnemyFormation } from './services';
 import { gearIcon, optIcon, uiGearIcon, UI_GEAR, UI_GEAR_SHEET_KEY } from './gearIcon';
-import { pairHint, partyHints, teamSynergy } from '../meta/synergy';
+import { pairHint, partnersOf, partyHints, teamSynergy } from '../meta/synergy';
 import { TEAM_EXAMPLES } from '../data/synergies';
 import { hasPortrait } from '../data/portraits';
 import { portraitInBox, showPortraitFull } from './portrait';
@@ -432,21 +432,30 @@ export class SelectScene extends Phaser.Scene {
       const current = partyHints(team);
       const focus = team[this.slot];
       const owned = new Set(save.units.map(u => u.tank));
-      const picks = [...owned].filter(id => !team.includes(id) && pairHint(focus, id));
+      const partners = partnersOf(focus);
+      const picks = partners.map(p => p.id).filter(id => owned.has(id) && !team.includes(id));
+      const counts = TANKS[focus].name + 'の連携相手　全' + partners.length + '人（固有' + partners.filter(p => p.unique).length + '人）';
+      c.add(textJP(this, x + 531, y + 90, counts, 20, COLORS.yellow).setName('synergy-count'));
       const example = TEAM_EXAMPLES.find(ex => ex.members.includes(focus));
       const row = (a: TankId, b: TankId, yy: number, ready: boolean) => {
         const hint = pairHint(a, b)!;
         const g = this.add.graphics();
         drawCard(g, x + 40, yy, 1120, 62, ready ? 'SR' : 'R');
         c.add(g);
-        const color = ready ? COLORS.green : COLORS.cyan;
-        c.add(textJP(this, x + 103, yy + 31, hint.title, 22, color).setOrigin(0.5));
+        const color = hint.unique ? COLORS.yellow : ready ? COLORS.green : COLORS.cyan;
+        c.add(textJP(this, x + 106, yy + 16, hint.unique ? '固有' : '相性', 15, color).setOrigin(0.5));
+        c.add(textJP(this, x + 106, yy + 40, hint.title, 21, color).setOrigin(0.5));
         const names = textJP(this, x + 185, yy + 31, TANKS[a].name + ' × ' + TANKS[b].name, 19, COLORS.yellow).setOrigin(0, 0.5);
         if (names.width > 265) names.setScale(265 / names.width, 1);
         c.add(names);
-        const help = textJP(this, x + 472, yy + 31, hint.text, 18, COLORS.text).setOrigin(0, 0.5);
+        const help = textJP(this, x + 472, yy + (hint.openingText ? 19 : 31), hint.text, 18, COLORS.text).setOrigin(0, 0.5);
         if (help.width > 660) help.setScale(660 / help.width, 1);
         c.add(help.setName('pair-' + a + '-' + b));
+        if (hint.openingText) {
+          const note = textJP(this, x + 472, yy + 44, hint.openingText, 17, COLORS.yellow).setOrigin(0, 0.5);
+          if (note.width > 660) note.setScale(660 / note.width, 1);
+          c.add(note.setName('opener-' + a + '-' + b));
+        }
         if (!ready) {
           const zone = this.add.zone(x + 600, yy + 31, 1120, 62).setInteractive({ useHandCursor: true });
           zone.on('pointerup', () => {
@@ -466,7 +475,7 @@ export class SelectScene extends Phaser.Scene {
       };
       c.add(textJP(this, x + 48, y + 88, 'いまの編成で使える連携', 22, COLORS.green));
       current.forEach(({ a, b }, i) => row(a, b, y + 124 + 68 * i, true));
-      if (!current.length) c.add(textJP(this, x + 52, y + 139, '緑の札が付いた仲間と組むと、ここで連携の使い方を確認できます。', 20, COLORS.text));
+      if (!current.length) c.add(textJP(this, x + 52, y + 139, '札の付いた仲間を選ぶと、ここで連携の使い方を確認できます。', 20, COLORS.text));
       const top = y + 138 + 68 * Math.max(1, current.length);
       c.add(textJP(this, x + 48, top, TANKS[focus].name + 'と相性のよい控え', 22, COLORS.cyan));
       const capacity = 5 - Math.max(1, current.length);
@@ -758,9 +767,11 @@ export class SelectScene extends Phaser.Scene {
       c.add(textJP(this, x + 117, y + CARD.h - 32, `Lv${unitLevel(u)}`, 16, COLORS.dim));
       const hint = slotNo < 0 && this.mode !== 'practice' ? pairHint(save.team[this.slot].tank, id) : undefined;
       if (hint) {
-        g.fillStyle(0x10392a, 0.98).fillRoundedRect(x + 166, y + 110, 62, 26, 9);
-        g.lineStyle(1.5, COLORS.green).strokeRoundedRect(x + 166, y + 110, 62, 26, 9);
-        c.add(textJP(this, x + 197, y + 123, hint.title, 16, COLORS.green).setOrigin(0.5).setName('match-' + id));
+        const color = hint.unique ? COLORS.yellow : COLORS.green;
+        const width = Math.max(62, hint.title.length * 16 + 12);
+        g.fillStyle(hint.unique ? 0x493009 : 0x10392a, 0.98).fillRoundedRect(x + 228 - width, y + 110, width, 26, 9);
+        g.lineStyle(1.5, color).strokeRoundedRect(x + 228 - width, y + 110, width, 26, 9);
+        c.add(textJP(this, x + 228 - width / 2, y + 123, hint.title, 16, color).setOrigin(0.5).setName('match-' + id));
       }
       if (slotNo >= 0) c.add(textJP(this, x + CARD.w - 10, y + CARD.h - 32, slotNo === 0 ? 'リーダー' : `仲間${slotNo}`, 15, COLORS.cyan).setOrigin(1, 0));
       const zone = this.add.zone(x + CARD.w / 2, y + CARD.h / 2, CARD.w, CARD.h).setInteractive({ useHandCursor: true });
@@ -784,7 +795,7 @@ export class SelectScene extends Phaser.Scene {
     c.add(dots);
     if (this.mode !== 'practice') {
       const name = TANKS[save.team[this.slot].tank].name;
-      c.add(textJP(this, 640, 613, '緑の札は' + name + 'との連携　｜　「仲間との相性」で使い方を確認', 18, COLORS.green)
+      c.add(textJP(this, 640, 613, name + 'との連携　｜　金の札は固有連携・緑の札は技の相性', 18, COLORS.green)
         .setOrigin(0.5).setStroke('#17122b', 4).setName('synergy-focus'));
     }
   }

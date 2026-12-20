@@ -1,4 +1,4 @@
-import { planAiActionGen, simulateMove } from '../ai/ai';
+import { duoValue, planAiActionGen, simulateMove } from '../ai/ai';
 import type { AiPlan } from '../ai/ai';
 import { isSwordUnit, planSwordStep, swordWalkLeft } from '../ai/swordAi';
 import { wantsFlap } from '../ai/traverse';
@@ -118,8 +118,11 @@ export class AiController {
 
   private afterSwordPlan(plan: AiPlan) {
     // 壁を建てるわざは当たらなくても意味がある（射手との間に建てる。DECISIONS 259）
-    if (plan.shot && (plan.shot.expectedDamage > 0 || (WEAPONS[plan.shot.weaponId].warhead.wall && plan.shot.score > 0))) {
-      this.target = plan.shot;
+    // 煙幕・影渡りはダメージがなくても、安全な着地と仲間への強化が両立する。
+    const shot = plan.shot;
+    const smokeAssist = shot?.weaponId === 'smoke_step' && duoValue(this.battle, this.battle.tanks[this.unitId], shot.weaponId) > 0;
+    if (shot && (shot.expectedDamage > 0 || (shot.score > 0 && (WEAPONS[shot.weaponId].warhead.wall || smokeAssist)))) {
+      this.target = shot;
       this.beginAim();
       return;
     }
