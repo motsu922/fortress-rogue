@@ -125,6 +125,7 @@ export function mobTankDef(look: TankDef, m: MobDef, scale = 1): TankDef {
     ratings: look.ratings,
     delayTrait: look.delayTrait,
     reviveOnce: m.reviveOnce,
+    reviveTurns: m.reviveTurns,
     flying: m.fly !== undefined ? true : undefined,
     hoverHeight: m.fly,
     selfDestruct: m.bomb ? { damage: m.bomb.damage, blastRadius: m.bomb.radius, craterRadius: 10, craterShape: 'circle', rockPower: 0.3 } : undefined,

@@ -11,7 +11,7 @@ import { aliveMembers, applyBattleResult, applyRest, applyTreasure, bankedGems, 
 import type { MapNode, NodeKind, RunState } from '../meta/expedition';
 import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
-import { menuBg } from './menuBg';
+import { loadMenuBg, menuBg } from './menuBg';
 import { services } from './services';
 import type { BattleConfig } from './services';
 import { COLORS, GOLD, NeonButton, diamond, drawBar, drawCard, headerBar, openModal, panel, sectionTitle, textJP, textPX, fadeIn } from './widgets';
@@ -61,6 +61,7 @@ export class ExpeditionScene extends Phaser.Scene {
   }
 
   preload() {
+    loadMenuBg(this, 'camp');
     loadStageFrames(this, false);
     loadExpeditionIcons(this);
   }
@@ -104,8 +105,10 @@ export class ExpeditionScene extends Phaser.Scene {
     if (!run.over) this.drawFeaturedBadge();
     // 直前の知らせ（地図の上の巻物）
     const lg = this.add.graphics();
-    drawCard(lg, 330, 70, 930, 50, 'plain');
-    textJP(this, 795, 95, run.log, 19, COLORS.text).setOrigin(0.5).setName('log');
+    const logWidth = run.over ? 930 : 580;
+    drawCard(lg, 330, 70, logWidth, 50, 'plain');
+    const log = textJP(this, 330 + logWidth / 2, 95, run.log, 19, COLORS.text).setOrigin(0.5).setName('log');
+    if (log.width > logWidth - 24) log.setScale((logWidth - 24) / log.width, 1);
 
     this.drawParty();
     this.drawMap();
@@ -118,11 +121,8 @@ export class ExpeditionScene extends Phaser.Scene {
       sub: '金貨の半分・ダイヤ少し',
       size: 20,
       accent: COLORS.magenta,
-      onPress: () => {
-        if (this.run.over) return;
-        this.run = { ...this.run, over: 'defeat', pending: null, log: '遠征を切り上げて引き返した。' };
-        this.scene.restart();
-      },
+      commitOnUp: true,
+      onPress: () => this.confirmRetreat(),
     }).setName('exp-retreat');
 
     if (run.relicPick) this.showRelicChoices(run.relicPick.choices, !!run.relicPick.bought);
@@ -132,6 +132,22 @@ export class ExpeditionScene extends Phaser.Scene {
     else if (run.over) this.showEnd();
     else if (run.current === null && !run.briefed) this.showDeparture();
     audio.playTitleBgm();
+  }
+
+  private confirmRetreat() {
+    if (this.run.over || this.modal) return;
+    const m = this.modal = openModal(this, '遠征を切り上げますか？', {
+      w: 750, h: 346, onClose: () => (this.modal = null),
+    });
+    m.c.add(textJP(this, 640, 298, `持ち帰る報酬　金貨 ${bankedGold(this.run)}　ダイヤ ${bankedGems(this.run)}`, 25, COLORS.yellow).setOrigin(0.5));
+    m.c.add(textJP(this, 640, 363, 'この遠征と連続踏破が終了します。\nあとで続けるには「タイトルへ」を選んでください。', 20, COLORS.text, { align: 'center', lineSpacing: 6 }).setOrigin(0.5));
+    m.c.add(new NeonButton(this, 477, 462, { w: 288, h: 70, label: '地図に戻る', size: 23,
+      onPress: () => m.close() }).setName('retreat-cancel'));
+    m.c.add(new NeonButton(this, 803, 462, { w: 288, h: 70, label: '撤退して帰還', size: 23, accent: COLORS.magenta, commitOnUp: true,
+      onPress: () => {
+        this.run = { ...this.run, over: 'defeat', pending: null, log: '遠征を切り上げて引き返した。' };
+        this.scene.restart();
+      } }).setName('retreat-confirm'));
   }
 
   private drawParty() {
@@ -643,13 +659,13 @@ export class ExpeditionScene extends Phaser.Scene {
     const lo = legendOdds(this.rewardState);
     const g = this.add.graphics();
     g.fillStyle(0x2a1208, 0.92);
-    g.fillRoundedRect(806, 5, 340, 48, 10);
+    g.fillRoundedRect(920, 70, 340, 50, 10);
     g.lineStyle(2, 0xff7a40, 1);
-    g.strokeRoundedRect(806, 5, 340, 48, 10);
-    gearIcon(this, 832, 29, id, 42, 'SSR');
-    textJP(this, 858, 8, `目玉：${PILOTS[id].name}`, 17, 0xffb070);
-    textJP(this, 858, 30, lo.guaranteed ? '踏破で必ず手に入る！' : `踏破で ${pct(lo.chance)}`, 15, COLORS.yellow);
-    this.add.zone(976, 29, 340, 48).setInteractive({ useHandCursor: true }).setName('exp-featured').on('pointerdown', () => {
+    g.strokeRoundedRect(920, 70, 340, 50, 10);
+    gearIcon(this, 946, 95, id, 42, 'SSR');
+    textJP(this, 972, 72, `目玉：${PILOTS[id].name}`, 17, 0xffb070);
+    textJP(this, 972, 94, lo.guaranteed ? '踏破で必ず手に入る！' : `踏破で ${pct(lo.chance)}`, 15, COLORS.yellow);
+    this.add.zone(1090, 95, 340, 50).setInteractive({ useHandCursor: true }).setName('exp-featured').on('pointerdown', () => {
       if (!this.modal) this.showDeparture(true);
     });
   }

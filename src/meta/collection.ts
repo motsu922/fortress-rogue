@@ -95,8 +95,17 @@ export function bestGearPlan(save: SaveData, i: number): Record<GearSlot, string
     return j < 0 || j === i;
   });
   const uniq = (g: GearItem) => isUniqueKey(GEAR_MAIN[g.id].key);
-  const top = (part: GearSlot, unique: boolean) =>
-    free.filter((g) => gearSlot(g) === part && uniq(g) === unique).sort((a, b) => gearScore(b) - gearScore(a))[0] ?? null;
+  const slot = save.team[i];
+  const tops = new Map<string, { item: GearItem; score: number }>();
+  for (const item of free) {
+    const part = gearSlot(item);
+    const key = part + uniq(item);
+    const score = gearScore(item, slot.tank);
+    const prev = tops.get(key);
+    if (!prev || score > prev.score || (score === prev.score && item.uid === slotEquip(slot, part))) {
+      tops.set(key, { item, score });
+    }
+  }
   let best: Record<GearSlot, GearItem | null> | null = null;
   let bestScore = -Infinity;
   // 固有効果の装備を「どの部位にも付けない」か「1つの部位だけに付ける」かを全部くらべる
@@ -105,10 +114,11 @@ export function bestGearPlan(save: SaveData, i: number): Record<GearSlot, string
     let score = 0;
     let ok = true;
     for (const part of GEAR_SLOTS) {
-      const g = part === uPart ? top(part, true) : top(part, false);
+      const top = tops.get(part + (part === uPart));
+      const g = top?.item ?? null;
       if (part === uPart && !g) ok = false;
       pick[part] = g;
-      score += g ? gearScore(g) : 0;
+      score += top?.score ?? 0;
     }
     if (ok && score > bestScore) {
       best = pick;

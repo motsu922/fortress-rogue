@@ -117,6 +117,7 @@ export function totalDamage(w: WeaponDef): number {
   if (w.split) d += w.split.child.damage * w.split.count * 0.4 * (1 + (n - 1) * k);
   if (w.airstrike) d += w.airstrike.bomb.damage * w.airstrike.bombs * 0.4;
   if (w.melee) d += w.melee.damage;
+  if (w.smoke && 'damage' in w.smoke) d += w.smoke.damage;
   if (w.leap?.damage) d += w.leap.damage;
   return d;
 }
@@ -126,6 +127,7 @@ function scaleDamage(w: WeaponDef, f: number): WeaponDef {
   const out: WeaponDef = { ...w, warhead: { ...w.warhead, damage: Math.ceil(w.warhead.damage * f) } };
   if (w.split) out.split = { ...w.split, child: { ...w.split.child, damage: Math.ceil(w.split.child.damage * f) } };
   if (w.airstrike) out.airstrike = { ...w.airstrike, bomb: { ...w.airstrike.bomb, damage: Math.ceil(w.airstrike.bomb.damage * f) } };
+  if (w.smoke && 'damage' in w.smoke) out.smoke = { ...w.smoke, damage: Math.ceil(w.smoke.damage * f) };
   if (w.melee) out.melee = { ...w.melee, damage: Math.ceil(w.melee.damage * f) };
   if (w.leap?.damage) out.leap = { ...w.leap, damage: Math.ceil(w.leap.damage * f) };
   return out;
@@ -140,6 +142,20 @@ export function styledWeapons(def: Pick<TankDef, 'id' | 'weapons' | 'signature' 
   const s = basicStyleOf(def.id);
   const out = { ...evo };
   if (s) for (const wid of BASIC_WEAPON_IDS) if (def.weapons.includes(wid)) out[wid] = styleWeapon(evo[wid] ?? base[wid], s);
+  // 跳び掛かりの育成・装備は共通。斬り抜け方だけ本人のものに変える。
+  if (def.weapons.includes('stab')) {
+    const w = out.stab ?? base.stab;
+    if (def.id === 'phantom') out.stab = {
+      ...w, iaiBodies: 6,
+      description: '狙った方向に6体分瞬間移動し、通り道の敵全員を斬る。背後からなら2倍。使い魔や召喚兵も斬れる。',
+      fx: { ...w.fx, color: 0x9e66ff },
+    };
+    if (def.id === 'cat_blades' && w.leap) out.stab = {
+      ...w, leap: { ...w.leap, passThrough: true },
+      description: '角度と強さを決めて放物線を描いて跳び、通り道の敵全員を一度ずつ斬ってスロウにする。高い場所から飛び込むほど強い。',
+      fx: { ...w.fx, color: 0xff9bcf },
+    };
+  }
   // 強化わざのキャラごとの調整（例：エルドの祈りの鐘は攻撃 1.2倍・早める量 20。DECISIONS 293）
   const bt = def.buffTweak;
   if (bt) for (const wid of def.weapons) {

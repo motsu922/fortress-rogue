@@ -12,7 +12,7 @@
  */
 import { STORE_PRODUCT_IDS } from '../data/shop';
 import { MONETIZE, storeProductId } from '../data/monetizeConfig';
-import { setMonetizeProvider } from './monetize';
+import { monetizeProvider, setMonetizeProvider } from './monetize';
 import type { GrantHandler } from './monetize';
 import { isNativeApp } from './native';
 
@@ -79,7 +79,9 @@ export async function installNativeMonetize(onGrant: GrantHandler): Promise<void
   try {
     await NativePurchases.configure({ autoFinishTransactions: false });
   } catch {
-    /* 古いプラグインでは自動で終わる（受け取りはその場で行うので大きな問題はない） */
+    // 自動終了を止められない環境では、保存前に決済が確定しないよう購入を開始しない。
+    setMonetizeProvider({ name: 'AdMob', rewardedAd, hasPrivacyOptions, showPrivacyOptions, purchase: async () => false });
+    return;
   }
   const finish = async (transactionId: string) => {
     try {
@@ -96,7 +98,7 @@ export async function installNativeMonetize(onGrant: GrantHandler): Promise<void
       try {
         const t = await NativePurchases.purchaseProduct({ productIdentifier: storeProductId(productId), productType: PURCHASE_TYPE.INAPP, quantity: 1, isConsumable: true });
         if (!t?.transactionId) return false;
-        grant(productId, t.transactionId);
+        if (!await grant(productId, t.transactionId)) return false;
         await finish(t.transactionId);
         return true;
       } catch {
@@ -110,7 +112,7 @@ export async function installNativeMonetize(onGrant: GrantHandler): Promise<void
         for (const t of transactions) {
           const id = gameIdOf(t.productIdentifier);
           if (!id || !t.transactionId) continue;
-          grant(id, t.transactionId);
+          if (!await grant(id, t.transactionId)) continue;
           await finish(t.transactionId);
           n++;
         }
@@ -136,10 +138,5 @@ export async function installNativeMonetize(onGrant: GrantHandler): Promise<void
     showPrivacyOptions,
   });
   // 前回の起動で支払い済みのまま受け取っていない購入
-  void monetizeRecover(onGrant);
-}
-
-async function monetizeRecover(onGrant: GrantHandler) {
-  const { monetizeProvider } = await import('./monetize');
-  await monetizeProvider()?.recover?.(onGrant);
+  void monetizeProvider()?.recover?.(onGrant);
 }

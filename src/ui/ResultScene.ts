@@ -1,6 +1,9 @@
 import { TEAM_MARK } from '../rendering/teamMark';
 import { battleXp, giveXp, unitLevel } from '../meta/progression';
-import { unitById } from '../meta/collection';
+import { equipGear, equippedBy, gearById, slotEquip, slotGearMods, unitById } from '../meta/collection';
+import { GEAR_SLOT_LABEL, PILOTS } from '../data/pilots';
+import { gearPreview, STAT_NAMES } from './gearPreview';
+import type { SelectLaunch } from './SelectScene';
 import { TANKS } from '../data/tanks';
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
@@ -23,12 +26,14 @@ import { EVENT_TIERS } from '../data/events';
 import { CURRENCY_COLOR, currencyIcon } from './currency';
 import { persist, save } from '../meta/store';
 import type { BattleConfig } from './services';
-import { COLORS, NeonButton, drawCard, drawRibbon, panel, sparkles, textJP, fadeIn } from './widgets';
+import { COLORS, NeonButton, drawCard, drawRibbon, openModal, panel, sparkles, textJP, fadeIn } from './widgets';
 import { FX_ATLAS, PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { blend } from '../rendering/blend';
 import { claimDrops, DROP_COLOR } from '../meta/drops';
 import type { GearDrop } from '../meta/drops';
-import { gearRarity } from '../meta/gear';
+import { gearLv, gearRarity, gearSlot, mainText, optText, plusLabel, uniqueInactive } from '../meta/gear';
+import type { GearItem } from '../meta/gear';
+import { gearKeyActive } from '../combat/loadout';
 import { gearIcon } from './gearIcon';
 import { battleMaterials } from '../meta/enhance';
 import { addMaterials } from '../meta/collection';
@@ -50,8 +55,10 @@ export class ResultScene extends Phaser.Scene {
     this.data0 = data;
   }
   private lvSound = false;
+  private comparing = false;
   create() {
     this.lvSound = false;
+    this.comparing = false;
     fadeIn(this);
     const { battle, config, durationMs } = this.data0;
     const win = battle.result === 'victory';
@@ -231,7 +238,7 @@ export class ResultScene extends Phaser.Scene {
       }
     } else textJP(this, 474, 375, exp ? '遠征の地図で受け取る' : config.mode === 'practice' ? '練習は報酬なし' : '報酬なし', 18, COLORS.dim).setOrigin(1, 0.5);
     drawCard(g, 500, 340, 650, 70, 'plain');
-    textJP(this, 518, 362, '戦利品', 20, COLORS.yellow);
+    textJP(this, 518, this.data0.drops?.length ? 349 : 362, '戦利品', 20, COLORS.yellow);
     let lx = 618;
     // 倒した敵が落とした装備（勝ち負けに関わらず拾える）
     const drops = this.data0.drops ?? [];
@@ -239,9 +246,14 @@ export class ResultScene extends Phaser.Scene {
       const items = claimDrops(save, config.seed ?? 0, drops);
       persist();
       const shown = items.slice(0, 5);
+      textJP(this, 518, 377, '比較 ▶', 16, COLORS.cyan);
+      this.add.zone(547, 375, 80, 70).setInteractive({ useHandCursor: true }).setName('loot-compare')
+        .on('pointerdown', () => this.showLoot(items, 0));
       shown.forEach((it, i) => {
         const r = gearRarity(it);
         const ix = lx + i * 56;
+        this.add.zone(ix, 375, 56, 70).setInteractive({ useHandCursor: true }).setName(`loot-gear-${i}`)
+          .on('pointerdown', () => this.showLoot(items, i));
         const glow = this.add.image(ix, 375, FX_ATLAS, 'fx_glow').setTint(DROP_COLOR[r]).setBlendMode(blend.glow).setScale(0.5).setAlpha(0.8);
         this.tweens.add({ targets: glow, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
         const ic = gearIcon(this, ix, 375, it.id, 50, r).setScale(0.2);
@@ -290,7 +302,7 @@ export class ResultScene extends Phaser.Scene {
       const hp = team.map((t, i) => ({ member: exp.members[i], ratio: t.alive ? t.hp / t.maxHp : 0 }));
       const back = () => this.scene.start('Expedition', { result: { nodeId: exp.nodeId, win, hp } });
       new NeonButton(this, 640, 600, { w: 420, h: 100, label: win ? '遠征の地図へ' : '遠征の結果へ', sub: 'HPを持ったまま戻る', size: 30, accent: COLORS.yellow, onPress: back }).setName('to-expedition');
-      this.input.keyboard?.on('keydown-ENTER', back);
+      this.input.keyboard?.on('keydown-ENTER', () => !this.comparing && back());
       audio.playTitleBgm();
       (window as unknown as { __result?: unknown }).__result = { result: battle.result, stats: s, turns: battle.turn, reward: 0, gems: 0, materials: mats, record: battle.record() };
       return;
@@ -301,26 +313,118 @@ export class ResultScene extends Phaser.Scene {
       const dk = config.dailyEvent;
       const back = st ? () => this.scene.start('Story', { after: { stageId: st.stageId, win } }) : dk ? () => this.scene.start('DailyEvent', { kind: dk.kind }) : config.event ? () => this.scene.start('Event') : config.melee ? () => this.scene.start('Melee') : () => this.scene.start('Arena');
       new NeonButton(this, 640, 570, { w: 420, h: 80, label: st ? (win ? '物語の続きへ' : 'ストーリーへ') : config.event || dk ? 'イベントへ' : config.melee ? '混戦へ' : '対戦へ', size: 28, accent: COLORS.yellow, onPress: back }).setName('to-mode');
-      if ((st || config.event) && !win) new NeonButton(this, 330, 650, { w: 260, h: 60, label: 'もう一度', size: 22, onPress: () => this.scene.start('Battle', { config: { ...config, seed: undefined } }) }).setName('retry');
+      const canRetry = st || config.event || (dk && dailyEventLeft(save) > 0);
+      if (canRetry && !win) {
+        new NeonButton(this, 274, 570, {
+          w: 282, h: 78, label: '編成を直して再挑戦', size: 21, accent: COLORS.green,
+          sub: dk ? '出陣で1回使用' : '仲間・装備を見直す', subSize: 16, commitOnUp: true,
+          onPress: () => this.reform(),
+        }).setName('retry-team');
+      }
+      if ((st || config.event) && !win) new NeonButton(this, 330, 650, { w: 260, h: 60, label: 'もう一度', size: 22, onPress: () => this.retry() }).setName('retry');
       // 日替わりの収集イベント：回数が残っていれば、勝っても負けてももう一度（入場でまた1回使う）
       const dLeft = dk ? dailyEventLeft(save) : 0;
-      if (dk && dLeft > 0) new NeonButton(this, 330, 650, { w: 260, h: 60, label: 'もう一度', sub: `今日あと${dLeft}回`, size: 22, subSize: 14, onPress: () => this.scene.start('Battle', { config: { ...config, dailyEvent: { kind: dk.kind, tier: dk.tier }, seed: undefined } }) }).setName('retry');
+      if (dk && dLeft > 0) new NeonButton(this, 330, 650, { w: 260, h: 60, label: '1回使って再挑戦', commitOnUp: true, sub: `残り ${dLeft} 回`, size: 22, subSize: 14, onPress: () => this.retry() }).setName('retry');
       new NeonButton(this, 640, 650, { w: 260, h: 60, label: '召喚', size: 22, accent: 0xffd84d, onPress: () => this.scene.start('Gacha', { back: { scene: 'Title' } }) }).setName('to-gacha');
       new NeonButton(this, 950, 650, { w: 260, h: 60, label: 'タイトルへ', size: 22, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
       audio.playTitleBgm();
-      this.input.keyboard?.on('keydown-ENTER', back);
+      this.input.keyboard?.on('keydown-ENTER', () => !this.comparing && back());
       (window as unknown as { __result?: unknown }).__result = { result: battle.result, stats: s, turns: battle.turn, reward, gems, materials: mats, story, arena: arenaRec, melee: meleeRec ? { ...meleeRec, place, placements: battle.placements } : null, event: eventRec, dailyEvent: dailyRec, dailyKills, record: battle.record() };
       if (live && win) this.adDoubleButton(reward, mats);
       return;
     }
-    new NeonButton(this, 640, 570, { w: 380, h: 70, label: 'リトライ', sub: 'もう一度戦う', size: 28, accent: COLORS.yellow, onPress: () => this.scene.start('Battle', { config: { ...config, seed: undefined } }) }).setName('retry');
-    new NeonButton(this, 330, 650, { w: 260, h: 60, label: '編成へ', size: 22, onPress: () => this.scene.start('Select', { config }) });
+    new NeonButton(this, 640, 570, { w: 380, h: 70, label: 'リトライ', sub: 'もう一度戦う', size: 28, accent: COLORS.yellow, onPress: () => this.retry() }).setName('retry');
+    new NeonButton(this, 330, 650, { w: 260, h: 60, label: win ? '編成へ' : '編成を直して再挑戦', size: 21, onPress: () => this.scene.start('Select', { config }) }).setName('retry-team');
     new NeonButton(this, 640, 650, { w: 260, h: 60, label: '召喚', size: 22, accent: 0xffd84d, onPress: () => this.scene.start('Gacha', { back: { scene: 'Title' } }) }).setName('to-gacha');
     new NeonButton(this, 950, 650, { w: 260, h: 60, label: 'タイトルへ', size: 22, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
     audio.playTitleBgm();
-    this.input.keyboard?.on('keydown-ENTER', () => this.scene.start('Battle', { config: { ...config, seed: undefined } }));
+    this.input.keyboard?.on('keydown-ENTER', () => !this.comparing && this.retry());
     (window as unknown as { __result?: unknown }).__result = { result: battle.result, stats: s, turns: battle.turn, reward, gems, materials: mats, record: battle.record() };
     if (live && win) this.adDoubleButton(reward, mats);
+  }
+
+  private retry() {
+    const config = this.data0.config;
+    // 比較画面で付け替えた装備を、今のパーティでそのまま使う。
+    const team = config.team.map(member => {
+      const slot = save.team.find(s => s.unit === member.unitUid && s.tank === member.tankId);
+      return slot ? { ...member, gearMods: slotGearMods(save, slot), pilotId: slot.pilot } : member;
+    });
+    this.scene.start('Battle', { config: { ...config, team, seed: undefined } });
+  }
+
+  private reform() {
+    // 元の味方と乱数は持ち込まず、ステージの敵・地形・風を引き継ぐ。
+    const { team: _team, seed: _seed, ...config } = this.data0.config;
+    const { story, dailyEvent: daily, event } = config;
+    if (daily) config.dailyEvent = { kind: daily.kind, tier: daily.tier };
+    const launch: SelectLaunch = {
+      title: story ? `ストーリー ${story.stageId}` : daily ? DAILY_EVENTS[daily.kind].name : '週替わりイベント',
+      sub: story ? storyStage(story.stageId)?.name ?? '' : daily ? `残り ${dailyEventLeft(save)} 回・出陣で1回使用` : EVENT_TIERS[event?.tier ?? 0].label,
+      back: story ? { scene: 'Story', data: { after: { stageId: story.stageId, win: false } } }
+        : daily ? { scene: 'DailyEvent', data: { kind: daily.kind } } : { scene: 'Event' },
+      config,
+    };
+    this.scene.start('Select', { mode: config.mode, launch });
+  }
+
+  /** 取得済みの装備を比べる。結果シーンを作り直さず、報酬処理を繰り返さない。 */
+  private showLoot(items: GearItem[], index: number) {
+    this.comparing = true;
+    const item = items[index];
+    const part = gearSlot(item);
+    const owner = equippedBy(save, item.uid);
+    const m = openModal(this, `戦利品の比較　${index + 1} / ${items.length}`, {
+      w: 1120, h: 628, instant: true, onClose: () => (this.comparing = false),
+    });
+    const { c } = m;
+    const redraw = (i: number) => {
+      m.close();
+      this.showLoot(items, i);
+    };
+    const color = DROP_COLOR[gearRarity(item)];
+    c.add(gearIcon(this, 201, 175, item.id, 100, gearRarity(item)));
+    c.add(textJP(this, 285, 116, `${GEAR_SLOT_LABEL[part]}　Lv${gearLv(item)}　${PILOTS[item.id].name}`, 26, color));
+    c.add(textJP(this, 285, 163, mainText(item), 22, COLORS.yellow));
+    const opts = textJP(this, 285, 203, item.opts.map(o => optText(item, o)).join('　'), 18, COLORS.text);
+    if (opts.width > 850) opts.setScale(850 / opts.width);
+    c.add(opts);
+    save.team.forEach((slot, i) => {
+      const x = 115 + i * 355;
+      const worn = gearById(save, slotEquip(slot, part));
+      const { now, next } = gearPreview(save, slot, part, item.uid);
+      const frame = this.add.graphics();
+      drawCard(frame, x, 249, 340, 321, owner === i ? 'SSR' : 'plain');
+      c.add(frame);
+      c.add(textJP(this, x + 170, 279, TANKS[slot.tank].name, 23, COLORS.yellow).setOrigin(0.5));
+      c.add(textJP(this, x + 170, 313, worn ? `装備中　${PILOTS[worn.id].name}${plusLabel(worn)}` : '装備なし', 17, COLORS.dim).setOrigin(0.5));
+      STAT_NAMES.forEach((name, j) => {
+        const d = next[j] - now[j];
+        const y = 344 + j * 26;
+        c.add(textJP(this, x + 25, y, name, 18, COLORS.text).setOrigin(0, 0.5));
+        c.add(textJP(this, x + 314, y, `${now[j]} → ${next[j]}`, 19, d > 0 ? COLORS.green : d < 0 ? COLORS.red : COLORS.dim).setOrigin(1, 0.5));
+      });
+      const other = [slot.weapon, slot.armor, slot.gear].map(uid => gearById(save, uid)).filter((g): g is GearItem => !!g && gearSlot(g) !== part);
+      const invalid = item.opts.filter(o => !gearKeyActive(o.k, slot.tank)).length;
+      const note = uniqueInactive(item, [...other, item]) ? '固有効果が重複します' : invalid ? `職業効果 ${invalid} 個は無効` : '';
+      c.add(textJP(this, x + 170, 475, note, 16, COLORS.yellow).setOrigin(0.5));
+      c.add(new NeonButton(this, x + 170, 527, {
+        w: 288, h: 60, label: owner === i ? '装備中' : owner >= 0 ? '他の仲間が装備中' : 'この英雄に装備',
+        size: 20, accent: COLORS.green, commitOnUp: true,
+        onPress: () => {
+          if (equippedBy(save, item.uid) !== -1) return;
+          equipGear(save, i, part, item.uid);
+          persist();
+          redraw(index);
+        },
+      }).setName(`loot-equip-${i}`).setEnabled(owner < 0));
+    });
+    if (items.length > 1) for (const dir of [-1, 1]) {
+      c.add(new NeonButton(this, 640 + dir * 236, 618, {
+        w: 230, h: 60, label: dir < 0 ? '◀ 前の装備' : '次の装備 ▶', size: 21,
+        onPress: () => redraw((index + dir + items.length) % items.length),
+      }).setName(dir < 0 ? 'loot-prev' : 'loot-next'));
+    }
   }
 
   /** 勝ったあと：広告を最後まで見ると、この戦闘の金貨と素材をもう一度もらえる（1日 AD_DOUBLE.perDay 回まで。DECISIONS 416） */

@@ -9,10 +9,11 @@ export function setStorageHook(h: Hook | null): void {
   hook = h;
 }
 
-export function notifyStored(key: string, value: string): void {
+export function notifyStored(key: string, value: string): boolean {
   try {
     hook?.(key, value);
+    return true;
   } catch {
-    /* 写し先が失敗してもプレイは続ける */
+    return false;
   }
 }

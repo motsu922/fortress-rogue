@@ -122,7 +122,7 @@ export interface UnitStats {
 export interface TankState extends TankBody {
   /** 群れの雑魚（DECISIONS 337）：殴りの残り秒・歩けていない秒 */
   mob?: { kind: MobKind; cd: number; stuck: number; hop?: number; /** 飛ぶ雑魚：ふさがれて抜け出す向き（DECISIONS 354） */ esc?: -1 | 1 };
-  /** 骸骨兵：このターン（battle.turn）になったら起き上がる（倒れている間） */
+  /** 骸骨戦士・骸骨兵：このターン（battle.turn）になったら起き上がる（倒れている間） */
   reviveTurn?: number;
   /** 陣取り：この手番になったら出撃位置へ戻る（DECISIONS 496） */
   backTurn?: number;
@@ -243,6 +243,8 @@ export interface TankState extends TankBody {
   reviveUsed?: boolean;
   /** 軽業：フックで着いた直後（次の刺突が強い） */
   hookStrikeReady?: boolean;
+  /** 影渡りで蓄えた次の斬撃の倍率。移動や待機では消費しない */
+  smokeBoost?: number;
   /** 直前の射撃（HUDの前回マーカー用） */
   lastShot?: { angle: number; power: number };
   /** リアルタイム：移動入力（-1/0/1） */
@@ -394,6 +396,8 @@ export type BattleEvent =
   | { type: 'hide'; tick: number; unitId: number; x: number; y: number; reveal?: boolean }
   | { type: 'intercept'; tick: number; unitId: number; guardId: number; x: number; y: number; saved?: number }
   | { type: 'island'; tick: number; x: number; y: number; w: number; cells: number }
+  | { type: 'iai'; tick: number; unitId: number; weaponId: WeaponId; fromX: number; fromY: number; x: number; y: number; targets: { x: number; y: number }[] }
+  | { type: 'smoke'; tick: number; unitId: number; fromX: number; fromY: number; x: number; y: number; boost?: number; target?: { x: number; y: number } }
   | { type: 'slash'; tick: number; unitId: number; weaponId: WeaponId; x: number; y: number; facing: 1 | -1; hits: number; backstabs: number }
   | { type: 'land'; tick: number; unitId: number; x: number; y: number; impact: number }
   | { type: 'bounce'; tick: number; projId: number; x: number; y: number; weaponId: WeaponId }

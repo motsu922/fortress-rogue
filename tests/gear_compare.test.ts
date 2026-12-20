@@ -11,6 +11,18 @@ import { betterFreeGear, bestWouldChange, compareRows, gearEffects, previewSlot,
 describe('装備の比較', () => {
   const item = (uid: string, id: PilotId, lv: number, plus = 0, opts: GearItem['opts'] = []): GearItem => ({ uid, id, lv, q: 0.5, opts, plus });
 
+  it('おまかせで本人の職業に効かないオプションを点数に含めない', () => {
+    const s = newSave();
+    const regular = { ...item('g1', 'hal', 1), q: 0.84 };
+    const knight = { ...item('g2', 'hal', 1, 0, [{ k: 'c_guard', q: 0.8 }]), q: 0.62 };
+    s.gear = [regular, knight];
+    expect(gearScore(regular, 'storm')).toBeGreaterThan(gearScore(knight, 'storm'));
+    expect(gearScore(regular, 'guardian')).toBeLessThan(gearScore(knight, 'guardian'));
+    equipGear(s, 0, 'accessory', regular.uid);
+    expect(bestWouldChange(s, 0)).toBe(false);
+    expect(equipBest(s, 0)).toBe(0);
+  });
+
   it('効果は基礎・主効果・オプションを種類ごとにまとめる', () => {
     const g = item('w1', 'w_sword', 3, 2, [{ k: 'boss', q: 0.5 }]);
     const m = gearEffects(g);

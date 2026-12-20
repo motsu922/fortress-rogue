@@ -3,6 +3,7 @@ import { computeHit } from '../combat/damage';
 import type { HitResult } from '../combat/damage';
 import { effectiveTankDef } from '../combat/loadout';
 import { advanceProjectiles, simulateShot, spawnShot } from '../combat/shot';
+import { flashTarget, iaiHits, iaiRoute, smokeLanding, type SlashRoute } from '../combat/iai';
 import { inSlash, slashBox, startLeap } from '../combat/melee';
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, rangeBonusFor, RANGE_BONUS, JUMP_COST_PX, JUMP_VX, JUMP_VY, POWER_MAX, POWER_MIN, WIND_MAX, WIND_MAX_CHANGE } from '../data/balance';
 import { applyBlessings } from '../data/blessings';
@@ -30,7 +31,7 @@ import { applyBossKit } from '../data/storyBosses';
 import type { TurretKind, WarheadDef, WeaponDef, WeaponId } from '../data/weapons';
 import type { Collision, GateView, HitboxView, PhysicsEnv, Projectile } from '../physics/projectile';
 import { GATE_METEOR, applyLinkToProjectile } from '../physics/projectile';
-import { bodyBlocked, dropToGround, groundAt, hoverMove, hoverStep, iceSlideStep, moveStep, settleStep, startJump } from '../physics/tankBody';
+import { bodyBlocked, hasSupport, dropToGround, groundAt, hoverMove, hoverStep, iceSlideStep, moveStep, settleStep, startJump } from '../physics/tankBody';
 import { HOOK, REALTIME } from '../data/realtime';
 import { ATB, ATB_RATE } from '../data/atb';
 import { generateTerrain } from '../terrain/generate';
@@ -927,13 +928,16 @@ export class Battle {
       this.checkEnd();
     }
   }
-  /** 骸骨兵：倒れてから決まったターンがたったら、その場で起き上がる */
-  private reviveMobs(): void {
+  /** 群れの有無に関係なく、全体の手番が進んだ時だけ復活させる。 */
+  private reviveFallen(now: number): void {
     for (const t of this.tanks) {
       if (t.reviveTurn === undefined || t.alive || this.turn < t.reviveTurn) continue;
       t.reviveTurn = undefined;
       if (t.fellOut) continue;
       t.alive = true;
+      t.deathCause = undefined;
+      // 倒れている間の行動をためず、開始済みの手番にも割り込まない。
+      if (!t.mob) t.nextTime = Math.max(now, t.nextTime);
       t.hp = Math.max(1, Math.round(t.maxHp * (this.defOf(t).reviveOnce ?? 0.5)));
       t.poison = undefined;
       this.emit({ type: 'revive', tick: this.tick, unitId: t.id, sourceId: t.id, hp: t.hp, x: t.x, y: t.y });
@@ -1073,7 +1077,7 @@ export class Battle {
       if (!w.guard || this.turnCdLeft(t, id) > 0) return false;
       // 影分身は分身が残っていない時、復活の祈りは起こせる仲間がいる時だけ
       if (w.decoy && t.decoy) return false;
-      if (w.revive !== undefined) return !t.reviveUsed && this.tanks.some((o) => !o.alive && o.team === t.team && o.deathCause === 'hp');
+      if (w.revive !== undefined) return !t.reviveUsed && this.tanks.some((o) => !o.alive && o.team === t.team && o.deathCause === 'hp' && o.reviveTurn === undefined);
       return true;
     });
   }
@@ -1598,10 +1602,11 @@ export class Battle {
     if (!this.realtime && w.leap?.hide && t.hiddenUsed) return false;
     // 隠れ身・影分身などクールダウンのあるわざ（ターン制。DECISIONS 287）
     if (!this.realtime && this.turnCdLeft(t, w.id) > 0) return false;
-    if (w.leap && (!t.grounded || t.hook)) return false;
+    if ((w.leap || w.iaiBodies) && (!t.grounded || t.hook)) return false;
     // スタミナが足りれば何度でも振れる（DECISIONS 407）
     if (!this.canAfford(t, w.id)) return false;
     this.spend(t, w.id);
+    if (!w.guard) this.actionHitEnemy = false;
     if (!this.realtime && !w.guard) this.attackedThisTurn = true;
     if (!this.realtime && w.guard) this.guardedThisTurn = true;
     // 隠れている間に攻撃すると姿を現す（構えは攻撃ではない）
@@ -1611,7 +1616,22 @@ export class Battle {
     }
     if (w.leap?.hide) t.hiddenUsed = true;
     if (!this.realtime && w.cooldownTurns) t.turnCd = { ...t.turnCd, [w.id]: w.cooldownTurns + 1 };
-    if (w.leap) {
+    if (w.iaiBodies) {
+      const def = this.defOf(t);
+      const route = iaiRoute(this.terrain, t, def, t.angle, t.facing, w.iaiBodies);
+      const targets = this.tanks.filter((o) => o.alive && o.team !== t.team && !o.hidden && iaiHits(route, def, o, this.defOf(o)));
+      this.teleport(t, route);
+      this.emit({ type: 'iai', tick: this.tick, unitId: t.id, weaponId: w.id, ...route, targets: targets.map((o) => ({ x: o.x, y: o.y - this.defOf(o).hitbox.h / 2 })) });
+      t.stats.shots++;
+      if (w.leap) {
+        // レンは跳び掛かりの固有効果・装備・使い魔への特効を残す。
+        this.chargeHits(t, w, [], route, targets);
+      } else if (w.melee) {
+        const base = w.melee.damage * (t.smokeBoost ?? 1);
+        t.smokeBoost = undefined;
+        for (const o of targets) this.iaiStrike(t, o, w.id, base);
+      }
+    } else if (w.leap) {
       if (this.realtime) t.moveDir = 0;
       else this.moveInput = 0;
       startLeap(t, w, t.angle, t.power, t.facing);
@@ -1625,7 +1645,7 @@ export class Battle {
       this.emit({ type: 'leap', tick: this.tick, unitId: t.id, x: t.x, y: t.y, facing: t.facing });
     } else if (w.revive) {
       // 復活の祈り：倒れた仲間（落下以外）を起こす。1戦に1回
-      const fallen = this.tanks.find((o) => !o.alive && o.team === t.team && o.id !== t.id && o.deathCause === 'hp');
+      const fallen = this.tanks.find((o) => !o.alive && o.team === t.team && o.id !== t.id && o.deathCause === 'hp' && o.reviveTurn === undefined);
       if (!fallen || t.reviveUsed) return false;
       t.reviveUsed = true;
       fallen.alive = true;
@@ -1873,7 +1893,9 @@ export class Battle {
     if (!t.charging || !t.alive) return;
     if (t.grounded || t.fellOut) {
       // 竜爪の大地割り：着地の衝撃で前の地面を大きく割る
-      const lw = this.weaponFor(t, t.chargeWeapon ?? 'leap').leap;
+      const landed = this.weaponFor(t, t.chargeWeapon ?? 'leap');
+      const lw = landed.leap;
+      if (lw?.passThrough && t.grounded) this.chargeHits(t, landed, t.charging);
       if (lw?.landCrater && t.grounded) this.landCrater(t, lw.landCrater);
       if (lw?.fireTrail && t.leapFromX !== undefined) this.fireTrail(t, t.leapFromX, lw.fireTrail);
       t.charging = null;
@@ -1899,17 +1921,25 @@ export class Battle {
         this.emit({ type: 'status', tick: this.tick, unitId: o.id, sourceId: t.id, kind: 'ward', value: Math.round((1 - w.leap.ward) * 100), x: o.x, y: o.y });
       }
     }
-    for (const o of this.tanks) {
-      if (!o.alive || o.team === t.team || t.charging.includes(o.id) || (o.hidden ?? 0) > 0) continue;
+    this.chargeHits(t, w, t.charging);
+  }
+
+  /** 跳躍は現在の接触、直線移動はすでに軌道上に絞った相手に同じ追加効果を適用する。 */
+  private chargeHits(t: TankState, w: WeaponDef, hit: number[], route?: SlashRoute, targets = this.tanks): void {
+    const def = this.defOf(t);
+    for (const o of targets) {
+      if (!o.alive || o.team === t.team || hit.includes(o.id) || (o.hidden ?? 0) > 0) continue;
       const od = this.defOf(o);
-      const overlapX = Math.abs(o.x - t.x) <= (od.hitbox.w + def.hitbox.w) / 2;
-      const overlapY = t.y >= o.y - od.hitbox.h && t.y - def.hitbox.h <= o.y;
-      if (!overlapX || !overlapY) continue;
-      t.charging.push(o.id);
+      if (!route) {
+        const overlapX = Math.abs(o.x - t.x) <= (od.hitbox.w + def.hitbox.w) / 2;
+        const overlapY = t.y >= o.y - od.hitbox.h && t.y - def.hitbox.h <= o.y;
+        if (!overlapX || !overlapY) continue;
+      }
+      hit.push(o.id);
       if (this.dodgeByDecoy(t, o)) continue;
       // 跳び掛かり（盗賊。DECISIONS 287）：背中から当てると倍率・フック強襲の上乗せ・キャラごとの追加効果
       const pounce = !!w.leap!.once;
-      const backFacing = o.facing === t.facing && (o.x - t.x) * t.facing >= 0;
+      const backFacing = o.facing === t.facing && (o.x - (route?.fromX ?? t.x)) * t.facing >= 0;
       // 眠りの不意打ち（状態の反応）：眠っている敵への跳び掛かりは背中から当たった扱い
       const sleepAmbush = pounce && REACTIONS.on && !!o.asleep && !def.alwaysBehind && !backFacing;
       const behind = pounce && (!!def.alwaysBehind || backFacing || sleepAmbush);
@@ -1946,10 +1976,12 @@ export class Battle {
       }
       // ぶつかって勢いが止まる。上へ昇っている途中でも、それ以上は昇らずに少し後ろへ下がって降りる
       // （近くで特攻すると、斬ったあと真上へ飛び上がっていた。DECISIONS 245）
-      t.vx = -t.facing * CHARGE_RECOIL;
-      if (t.vy < 0) t.vy = 0;
+      if (!route && !w.leap?.passThrough) {
+        t.vx = -t.facing * CHARGE_RECOIL;
+        if (t.vy < 0) t.vy = 0;
+      }
       this.emit({ type: 'damage', tick: this.tick, unitId: o.id, sourceId: t.id, amount: damage, hitType: 'direct', x: o.x, y: o.y - od.hitbox.h / 2, hpAfter: o.hp });
-      this.emit({ type: 'slash', tick: this.tick, unitId: t.id, weaponId: w.id, x: t.x, y: t.y, facing: t.facing, hits: 1, backstabs: behind ? 1 : 0 });
+      this.emit({ type: 'slash', tick: this.tick, unitId: t.id, weaponId: w.id, x: route ? o.x : t.x, y: route ? o.y : t.y, facing: t.facing, hits: 1, backstabs: behind ? 1 : 0 });
       if (fx && o.hp > 0) this.stabEffect(t, o, fx);
       // 烈火の突撃：特攻が当たった敵を炎上
       const burn = def.burnOnLeap;
@@ -1965,16 +1997,17 @@ export class Battle {
       if (o.hp <= 0) {
         this.onKill(t);
         this.destroy(o, 'hp');
-        if (!this.realtime) this.checkEnd();
+        if (!route && !this.realtime) this.checkEnd();
       }
     }
     // 使い魔・召喚した兵も跳び掛かりで斬れる（レン。summonBreaker。DECISIONS 431）
     if (def.summonBreaker && w.leap?.once && this.turrets.length) {
       for (const tur of this.turrets) {
         const key = -1000 - tur.id;
-        if (tur.team === t.team || t.charging.includes(key)) continue;
-        if (Math.abs(tur.x - t.x) > def.hitbox.w / 2 + 10 || !(t.y >= tur.y - 24 && t.y - def.hitbox.h <= tur.y)) continue;
-        t.charging.push(key);
+        if (tur.team === t.team || hit.includes(key)) continue;
+        if (route ? !iaiHits(route, def, tur, { hitbox: { w: 20, h: 24 } })
+          : Math.abs(tur.x - t.x) > def.hitbox.w / 2 + 10 || !(t.y >= tur.y - 24 && t.y - def.hitbox.h <= tur.y)) continue;
+        hit.push(key);
         const dmg = Math.round((w.leap.damage ?? 0) * def.summonBreaker * this.firepowerOf(t) * this.skillPower(t, w.id));
         tur.hp = Math.max(0, tur.hp - dmg);
         t.stats.damageDealt += Math.min(dmg, tur.hp + dmg);
@@ -1993,7 +2026,11 @@ export class Battle {
       s.ox = g.muzzleX;
       s.oy = g.muzzleY;
     }
-    this.useAmmoMod(t, shots);
+    if (!weapon.smoke) this.useAmmoMod(t, shots);
+    else if ('damage' in weapon.smoke) {
+      shots[0].smokeBoost = t.smokeBoost;
+      t.smokeBoost = undefined;
+    }
     this.projectiles.push(...shots);
     t.stats.shots++;
     t.lastShot = { angle: t.angle, power: t.power };
@@ -2103,7 +2140,11 @@ export class Battle {
       s.ox = g.muzzleX;
       s.oy = g.muzzleY;
     }
-    this.useAmmoMod(t, shots);
+    if (!weapon.smoke) this.useAmmoMod(t, shots);
+    else if ('damage' in weapon.smoke) {
+      shots[0].smokeBoost = t.smokeBoost;
+      t.smokeBoost = undefined;
+    }
     this.projectiles.push(...shots);
     const p = shots[0];
     t.stats.shots++;
@@ -2485,6 +2526,46 @@ export class Battle {
     }
   }
 
+  private teleport(t: TankState, at: { x: number; y: number }): void {
+    t.x = at.x;
+    t.y = at.y;
+    t.vx = t.vy = 0;
+    t.hook = null;
+    t.moveDir = 0;
+    if (!this.realtime) this.moveInput = 0;
+    t.grounded = hasSupport(this.terrain, t.x, t.y, t.halfSpan);
+  }
+
+  /** 居合い・一閃は直接斬る。爆風、地形破壊、頭への判定は発生しない。 */
+  private iaiStrike(t: TankState, o: TankState, id: WeaponId, base: number): void {
+    if (this.dodgeByDecoy(t, o)) return;
+    const def = this.defOf(o);
+    let amount = Math.max(1, Math.round(base * this.firepowerOf(t) * this.skillPower(t, id) * def.armor *
+      this.guardFactor(o) * this.guardingFactor(o) * this.markMult(t, o) * this.incomingMult(t, o)));
+    this.noteFactors(t, o);
+    if (o.shield) {
+      const absorb = Math.min(o.shield, amount);
+      o.shield -= absorb;
+      amount -= absorb;
+      this.emit({ type: 'status', tick: this.tick, unitId: o.id, sourceId: t.id, kind: 'shield', value: -absorb, x: o.x, y: o.y });
+    }
+    if (amount <= 0) return;
+    this.consumeOnHit(t, o);
+    this.gearOnHit(t, false);
+    o.hp = Math.max(0, o.hp - amount);
+    o.stats.damageTaken += amount;
+    t.stats.damageDealt += amount;
+    if (!this.actionHitEnemy) {
+      this.actionHitEnemy = true;
+      t.stats.hits++;
+    }
+    this.emit({ type: 'damage', tick: this.tick, unitId: o.id, sourceId: t.id, amount, hitType: 'direct', x: o.x, y: o.y - def.hitbox.h / 2, hpAfter: o.hp });
+    if (o.hp <= 0) {
+      this.onKill(t);
+      this.destroy(o, 'hp');
+    }
+  }
+
   private resolveImpact(p: Projectile, col: Collision): void {
     if (col.kind === 'out') {
       this.emit({ type: 'projectileLost', tick: this.tick, projId: p.id, x: col.x, y: col.y, ...(col.spent ? { spent: true } : {}) });
@@ -2492,6 +2573,26 @@ export class Battle {
     }
     const owner = this.tanks[p.ownerId];
     const ownerDef = this.defOf(owner);
+    const smoke = (p.weapon ?? WEAPONS[p.weaponId]).smoke;
+    if (smoke) {
+      this.emit({ type: 'projectileLost', tick: this.tick, projId: p.id, x: col.x, y: col.y });
+      if (p.generation !== 0 || !owner.alive) return;
+      const at = smokeLanding(this.terrain, owner, col);
+      if (!at) return;
+      const from = { fromX: owner.x, fromY: owner.y };
+      this.teleport(owner, at);
+      const event = { tick: this.tick, unitId: owner.id, ...from, ...at };
+      if ('boost' in smoke) {
+        owner.smokeBoost = lvBonus(smoke.boost, this.skillLevel(owner, p.weaponId), this.starSkillMult(owner));
+        this.emit({ type: 'smoke', ...event, boost: owner.smokeBoost });
+      } else {
+        const o = flashTarget(at, owner, this.tanks, smoke.radius, (t) => this.defOf(t));
+        const target = o && { x: o.x, y: o.y - this.defOf(o).hitbox.h / 2 };
+        this.emit({ type: 'smoke', ...event, target });
+        if (o) this.iaiStrike(owner, o, p.weaponId, smoke.damage * (p.smokeBoost ?? 1));
+      }
+      return;
+    }
     // 月夜：仲間の弾は威力 +15%、連鎖の乗った弾は +40%（DECISIONS 266）
     const night = this.fields.length ? this.nightMult(owner.team, !!p.links?.length) : 1;
     const wh = night !== 1 && p.warhead.damage > 0 ? { ...p.warhead, damage: Math.round(p.warhead.damage * night) } : p.warhead;
@@ -4199,18 +4300,6 @@ export class Battle {
   private destroy(t: TankState, cause: 'hp' | 'fall'): void {
     if (!t.alive) return;
     if (t.duel) this.endDuel(t);
-    // 不死（骸骨戦士）：1回だけ、HPで倒れても起き上がる（落下では起きない）
-    const ro = this.defOf(t).reviveOnce;
-    // 骸骨兵（群れ）：すぐには起きず、倒れたまま数ターンたってから起き上がる（DECISIONS 340）
-    const rt = t.mob ? MOBS[t.mob.kind].reviveTurns : undefined;
-    if (ro && rt && cause === 'hp' && !t.revivedOnce) {
-      t.revivedOnce = true;
-      t.alive = false;
-      t.deathCause = 'hp';
-      t.reviveTurn = this.turn + rt;
-      this.emit({ type: 'destroyed', tick: this.tick, unitId: t.id, cause, x: t.x, y: t.y });
-      return;
-    }
     // 不死の聖域（セラフィナ。DECISIONS 480）：不死の加護を受けた仲間（または聖域の中の仲間）は1戦に1回、倒れる一撃を HP1 で耐え、光の羽が爆ぜて周りの敵を焼く（落下では耐えない）
     if (cause === 'hp' && !t.sanctuarySaved && !t.mob && (t.undyingBy !== undefined || (this.fields.length && this.inSanctuary(t)))) {
       const by = t.undyingBy;
@@ -4228,15 +4317,17 @@ export class Battle {
       this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'endure', value: 1, x: t.x, y: t.y });
       return;
     }
-    if (ro && cause === 'hp' && !t.revivedOnce) {
-      t.revivedOnce = true;
-      t.hp = Math.max(1, Math.round(t.maxHp * ro));
-      t.poison = undefined;
-      this.emit({ type: 'revive', tick: this.tick, unitId: t.id, sourceId: t.id, hp: t.hp, x: t.x, y: t.y });
-      return;
-    }
     t.alive = false;
     t.deathCause = cause;
+    // 骸骨戦士・竜骨兵と群れの骸骨兵は倒れたまま手番を待つ。全滅判定では通常の戦闘不能と同じ。
+    const def = this.defOf(t);
+    if (cause === 'hp' && def.reviveOnce && def.reviveTurns && !t.revivedOnce) {
+      t.revivedOnce = true;
+      t.hp = 0;
+      t.reviveTurn = this.turn + def.reviveTurns;
+      this.emit({ type: 'destroyed', tick: this.tick, unitId: t.id, cause, x: t.x, y: t.y });
+      return;
+    }
     // 陣取り：倒れても（落ちても）決まった手番のあと出撃位置へ戻る（DECISIONS 496）
     if (this.setup.conquest && !t.mob) {
       t.backTurn = this.turn + CONQUEST.respawnTurns;
@@ -4755,7 +4846,7 @@ export class Battle {
     if (!next) return;
     this.activeId = next.id;
     this.turn++;
-    if (this.hasMobs) this.reviveMobs();
+    this.reviveFallen(this.atb ? this.clock : next.nextTime);
     // 最初の手番は数えない（出撃しただけで拠点を取らないように）
     if (this.setup.conquest && !first) this.conquestTick();
     if (!first) {

@@ -3,8 +3,8 @@ import { requestSheets, releaseSheets } from '../rendering/sheetLoader';
 import { audio } from '../audio/audio';
 import { persist, save } from '../meta/store';
 import { orbIcon } from './materialIcon';
-import { menuBg, menuBgKey } from './menuBg';
-import { arenaKey } from './arenaLook';
+import { DESTINATIONS, MENU_BG_IDS, menuBg, menuBgKey } from './menuBg';
+import { releaseArenaArt } from './arenaLook';
 import { menuHero } from '../rendering/sprites';
 import { powerSaveMaxOn } from './settings';
 import { services } from './services';
@@ -45,6 +45,10 @@ export class TitleScene extends Phaser.Scene {
   }
 
   preload() {
+    releaseArenaArt(this);
+    for (const id of MENU_BG_IDS) {
+      if (id !== 'day' && this.textures.exists(menuBgKey(id))) this.textures.remove(menuBgKey(id));
+    }
     const party = new Set<string>(save.team.map(s => s.tank));
     releaseSheets(this.textures, party);
     for (const key of ['astral_176', 'astral_96', 'banner_clash', 'banner_victory']) {
@@ -129,7 +133,6 @@ export class TitleScene extends Phaser.Scene {
       ['図鑑', '集めた英雄・装備・倒した魔物', () => this.scene.start('Collection'), menuIconKey('story')],
       ['編成', '英雄の強化・装備・3人の並び', () => this.scene.start('Select', { mode: 'vsAi', edit: true }), menuIconKey('party')],
     ];
-    const art = [menuBgKey('day'), menuBgKey('camp'), arenaKey('arena_bg'), menuBgKey('dusk'), menuBgKey('guild')];
     // いちばん押してほしいストーリーを大きく目立たせ、ほかは少し小さく（位置はそのまま。DECISIONS 477）
     const glowG = this.add.graphics().setDepth(19).setBlendMode(Phaser.BlendModes.ADD);
     glowG.lineStyle(7, COLORS.yellow, 1);
@@ -156,7 +159,7 @@ export class TitleScene extends Phaser.Scene {
       })
         .setName(`menu-${i}`)
         .setDepth(20);
-      if (i < art.length) this.destination(button, art[i], main);
+      if (i < 5) this.destination(button, i, main);
       else {
         button.label.setOrigin(0, 0.5).setX(-MENU_W / 2 + 86);
         button.sub?.setOrigin(0, 0.5).setX(-MENU_W / 2 + 86);
@@ -217,30 +220,11 @@ export class TitleScene extends Phaser.Scene {
   }
 
   /** 既存の背景画の中央を行き先の小窓に。ボタンの中に置くので押し込みも一緒に動く。 */
-  private destination(btn: NeonButton, key: string, main: boolean) {
-    if (!this.textures.exists(key)) return;
+  private destination(btn: NeonButton, frame: number, main: boolean) {
+    if (!this.textures.exists(DESTINATIONS)) return;
     const w = main ? 204 : 166;
-    const h = main ? MENU_H : MENU_H - 26;
-    const texture = 'destination-' + key;
-    if (!this.textures.exists(texture)) {
-      const tile = this.textures.createCanvas(texture, w, h);
-      if (!tile) return;
-      const ctx = tile.context;
-      const img = this.textures.get(key).getSourceImage() as HTMLImageElement;
-      const scale = Math.max(w / img.width, h / img.height);
-      ctx.drawImage(img, (w - img.width * scale) / 2, (h - img.height * scale) * 0.45, img.width * scale, img.height * scale);
-      const fade = ctx.createLinearGradient(0, 0, w, 0);
-      fade.addColorStop(0, 'transparent');
-      fade.addColorStop(0.68, 'white');
-      fade.addColorStop(1, 'white');
-      ctx.globalCompositeOperation = 'destination-in';
-      ctx.fillStyle = fade;
-      ctx.fillRect(0, 0, w, h);
-      ctx.globalCompositeOperation = 'source-over';
-      tile.refresh();
-    }
     const right = (main ? MENU_W + 34 : MENU_W) / 2;
-    const art = this.add.image(right - 9, 0, texture).setOrigin(1, 0.5).setAlpha(0.9);
+    const art = this.add.image(right - 9, 0, DESTINATIONS, frame).setOrigin(1, 0.5).setAlpha(0.9);
     btn.addAt(art, 1);
     const tx = -right + (main ? 108 : 86);
     btn.label.setOrigin(0, 0.5).setX(tx).setColor(main ? '#fff2bf' : '#fff7e5');

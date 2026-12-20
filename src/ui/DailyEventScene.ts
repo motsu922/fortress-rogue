@@ -147,7 +147,7 @@ export class DailyEventScene extends Phaser.Scene {
       w: 280,
       h: 62,
       label: left > 0 ? '挑む' : '今日は終わり',
-      sub: left > 0 ? `今日あと${left}回` : undefined,
+      sub: left > 0 ? `1回使用・残り ${left} 回` : undefined,
       subSize: 15,
       size: 26,
       accent: TIER_COLOR[i],

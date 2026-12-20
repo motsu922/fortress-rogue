@@ -1,3 +1,4 @@
+import { gearPreview, STAT_NAMES } from './gearPreview';
 import { soulIcon } from './soulIcon';
 import { upgradeSeal, upgradeFlash } from './upgradeArt';
 import { bindCard, TEAM_SLOT as SLOT, teamDrop } from './cardInput';
@@ -33,13 +34,14 @@ import { booksToCap, canEnhanceGear, canUseBook, enhanceGear, planBooks, useBook
 import { materialIcon, orbIcon } from './materialIcon';
 import { awakenWithStone, canAwakenWithStone, rerollCost, rerollGear } from '../meta/orb';
 import type { HeroUnit, TeamSlot } from '../meta/collection';
-import { betterFreeGear, bestWouldChange, compareRows, previewSlot, rowTrend, strengthFrac, trendArrows } from '../meta/gearCompare';
+import { betterFreeGear, bestWouldChange, compareRows, rowTrend, strengthFrac, trendArrows } from '../meta/gearCompare';
 import { persist, save } from '../meta/store';
 import { playerName } from '../meta/pvp';
+import { loadArenaArt } from './arenaLook';
 import { showVsCurtain } from './vsCurtain';
 import { PORTRAIT_SCALE, menuHero, unitImage } from '../rendering/sprites';
 import { releaseSheets } from '../rendering/sheetLoader';
-import { menuBg } from './menuBg';
+import { loadMenuBg, menuBg } from './menuBg';
 import { services } from './services';
 import type { AllyControl, BattleConfig, EnemyFormation } from './services';
 import { gearIcon, optIcon, uiGearIcon, UI_GEAR, UI_GEAR_SHEET_KEY } from './gearIcon';
@@ -86,6 +88,16 @@ export interface SelectLaunch {
   config: Partial<BattleConfig>;
 }
 
+export interface SelectEntry {
+  mode?: BattleMode;
+  config?: Pick<BattleConfig, 'mode' | 'difficulty' | 'formation' | 'allyControl' | 'stageId'>;
+  launch?: SelectLaunch;
+  edit?: boolean;
+  slot?: number;
+  page?: number;
+  hero?: { uid: string; action: 'grow' | 'team' | 'fusion' };
+}
+
 /**
  * 出陣準備：3人パーティを編成する。
  * スマホで読めるよう、画面には大きな枠とキャラのカードだけを置き、
@@ -117,7 +129,16 @@ export class SelectScene extends Phaser.Scene {
   /** メインメニューの「編成」から来たとき：戦いには出ず、英雄の強化・装備・編成だけをする（DECISIONS 305） */
   private editOnly = false;
 
-  init(data: { mode?: BattleMode; config?: BattleConfig; launch?: SelectLaunch; edit?: boolean }) {
+  private entry: SelectEntry = {};
+
+  private returnData(): SelectEntry {
+    const { mode, difficulty, formation, allyControl, stageId, slot, page } = this;
+    return { mode, slot, page, edit: this.editOnly, launch: this.launch ?? undefined,
+      config: { mode, difficulty, formation, allyControl, stageId } };
+  }
+
+  init(data: SelectEntry) {
+    this.entry = data;
     this.launch = data.launch ?? null;
     this.vsShowing = false;
     this.editOnly = !!data.edit && !this.launch;
@@ -126,12 +147,17 @@ export class SelectScene extends Phaser.Scene {
     this.mode = data.mode ?? data.config?.mode ?? 'vsAi';
     if (data.config) {
       this.difficulty = data.config.difficulty;
-      this.formation = data.config.formation ?? '3';
+      this.formation = data.config.formation === '1' ? '3' : data.config.formation;
       this.allyControl = data.config.allyControl ?? 'all';
       this.stageId = data.config.stageId;
     }
-    this.slot = 0;
+    this.slot = Phaser.Math.Clamp(data.slot ?? 0, 0, this.mode === 'practice' ? 0 : save.team.length - 1);
     this.modal = null;
+  }
+
+  preload() {
+    loadMenuBg(this, 'guild');
+    if (this.launch?.config.arena) loadArenaArt(this, ['arena_vs']);
   }
 
   create() {
@@ -145,11 +171,14 @@ export class SelectScene extends Phaser.Scene {
       this.mode === 'vsAi' ? '編成' : '編成（練習）',
       this.mode === 'vsAi' ? '上の枠へドラッグで交代・左右に払って並べ替え' : 'リーダーの枠へドラッグして練習',
     );
-    menuDock(this);
+    menuDock(this, { returnData: () => this.returnData() });
     this.drawWallet();
 
     this.buildPages();
-    this.page = Math.max(0, this.pages.findIndex((list) => list.some((u) => u.uid === save.team[this.slot]?.unit)));
+    const hero = this.entry.hero;
+    const focus = hero?.uid ?? save.team[this.slot]?.unit;
+    const home = this.pages.findIndex(list => list.some(u => u.uid === focus));
+    this.page = Phaser.Math.Clamp(hero ? home : this.entry.page ?? home, 0, this.pages.length - 1);
 
     this.slots = this.add.container(0, 0);
     this.grid = this.add.container(0, 0);
@@ -173,11 +202,11 @@ export class SelectScene extends Phaser.Scene {
     new NeonButton(this, 1206, 250, { w: 100, h: 50, label: '▶', size: 24, accent: COLORS.dim, onPress: () => turn(1) }).setName('page-next');
     const selectedUid = () => unitOfSlot(save, save.team[this.slot]).uid;
     new NeonButton(this, 226, 250, {
-      w: 182, h: 56, label: 'キャラ強化', size: 21, accent: COLORS.green, fill: 0x19392d, icon: menuIconKey('forge'),
+      w: 182, h: 56, hitHeight: 64, label: 'キャラ強化', size: 21, accent: COLORS.green, fill: 0x19392d, icon: menuIconKey('forge'),
       onPress: () => this.openHero(selectedUid(), 'grow'),
     }).setName('grow-selected');
     new NeonButton(this, 421, 250, {
-      w: 182, h: 56, label: '装備変更', size: 21, accent: COLORS.cyan, fill: 0x11344a, icon: menuIconKey('shield'),
+      w: 182, h: 56, hitHeight: 64, label: '装備変更', size: 21, accent: COLORS.cyan, fill: 0x11344a, icon: menuIconKey('shield'),
       onPress: () => this.gearForHero(selectedUid()),
     }).setName('equip-selected');
     this.pageText = textJP(this, 676, 245, '', 20, COLORS.text).setOrigin(0.5).setStroke('#1b1022', 4);
@@ -203,20 +232,26 @@ export class SelectScene extends Phaser.Scene {
       sub: '新しい仲間',
       size: 22,
       accent: COLORS.yellow,
-      onPress: () => this.scene.start('Gacha', { back: { scene: 'Select', data: { mode: this.mode, launch: this.launch ?? undefined, edit: this.editOnly || undefined } } }),
+      onPress: () => this.scene.start('Gacha', { back: { scene: 'Select', data: this.returnData() } }),
     });
     if (this.editOnly) {
       // 戦いには出ない：出陣の代わりに「決定」でメインメニューへ戻る（編成はその場で保存済み）
       new NeonButton(this, 1130, 676, { w: 260, h: 66, label: '決定', sub: 'メインメニューへ', size: 28, accent: COLORS.green, onPress: back }).setName('edit-done');
     } else {
-      new NeonButton(this, 1130, 676, { w: 260, h: 66, label: '出陣', sub: 'いざ冒険へ', primary: true, size: 28, accent: COLORS.red, icon: menuIconKey('gate'), onPress: () => this.start() }).setName('sortie');
+      new NeonButton(this, 1130, 676, { w: 260, h: 66, label: '出陣', commitOnUp: true, sub: this.launch?.config.dailyEvent ? '挑戦回数を1回使用' : 'いざ冒険へ', primary: true, size: 28, accent: COLORS.red, icon: menuIconKey('gate'), onPress: () => this.start() }).setName('sortie');
     }
 
     const kb = this.input.keyboard;
     kb?.on('keydown-ENTER', () => !this.modal && (this.editOnly ? back() : this.start()));
     kb?.on('keydown-ESC', () => (this.modal ? this.closeModal() : back()));
     this.refresh();
-    this.startTutorial();
+    const unit = hero && unitById(save, hero.uid);
+    if (hero && unit) {
+      this.heroTab = 'grow';
+      if (hero.action === 'fusion' && unit.stars < STAR_MAX) this.openFusion(unit.uid);
+      else if (hero.action === 'team' && inTeam(save, unit.uid) < 0) this.chooseSlot(unit.uid, false);
+      else this.openHero(unit.uid, 'grow');
+    } else this.startTutorial();
   }
 
   // ---------- はじめての案内（ストーリー1章。DECISIONS 260） ----------
@@ -547,7 +582,7 @@ export class SelectScene extends Phaser.Scene {
         c.add(
           new NeonButton(this, x + w - 54, y + 29, {
             w: 96,
-            h: 46,
+            h: 46, hitHeight: 58,
             commitOnUp: true,
             label: auto ? 'オート' : '手動',
             size: 16,
@@ -691,31 +726,7 @@ export class SelectScene extends Phaser.Scene {
     const u = unitById(save, uid);
     if (!u) return;
     const owner = inTeam(save, uid);
-    if (owner < 0) {
-      const { c, x, y } = this.openModal(`${TANKS[u.tank].name}の装備変更`);
-      c.add(textJP(this, 640, y + 104, '装備は編成の枠に付きます。交代する相手を選んでください。', 23, COLORS.text).setOrigin(0.5));
-      save.team.forEach((slot, i) => {
-        const cx = x + 224 + i * 376;
-        const plate = this.add.graphics();
-        drawCard(plate, cx - 172, y + 163, 344, 334, TANKS[slot.tank].rarity, { selected: i === this.slot });
-        c.add(plate);
-        c.add(textJP(this, cx, y + 199, i === 0 ? 'リーダー' : `仲間 ${i}`, 23, COLORS.yellow).setOrigin(0.5));
-        c.add(unitImage(this, cx, y + 341, slot.tank, 0, 4 * PORTRAIT_SCALE));
-        c.add(textJP(this, cx, y + 368, TANKS[slot.tank].name, 23, COLORS.text).setOrigin(0.5));
-        c.add(new NeonButton(this, cx, y + 443, {
-          w: 302, h: 70, label: '交代して装備へ', size: 23, accent: COLORS.cyan, commitOnUp: true,
-          onPress: () => {
-            if (!assignHero(save, uid, i)) return;
-            persist();
-            this.gearForHero(uid);
-          },
-        }).setName(`equip-assign-${i}`));
-      });
-      c.add(new NeonButton(this, 640, y + 575, {
-        w: 344, h: 62, label: '交代せずに戻る', size: 22, onPress: () => this.openHero(uid, 'grow'),
-      }).setName('equip-assign-cancel'));
-      return;
-    }
+    if (owner < 0) return this.chooseSlot(uid, true);
     this.slot = owner;
     this.refresh();
     const resume = this.gearOwner === uid;
@@ -725,18 +736,51 @@ export class SelectScene extends Phaser.Scene {
     this.openEquip(part);
   }
 
+  private chooseSlot(uid: string, equip: boolean) {
+    const u = unitById(save, uid);
+    if (!u) return;
+    const name = TANKS[u.tank].name;
+    const { c, x, y } = this.openModal(equip ? `${name}の装備変更` : `${name}を編成`);
+    c.add(textJP(this, 640, y + 104, '装備は枠に残ります。交代する相手を選んでください。', 23, COLORS.text).setOrigin(0.5));
+    save.team.forEach((slot, i) => {
+      const cx = x + 224 + i * 376;
+      const plate = this.add.graphics();
+      drawCard(plate, cx - 172, y + 163, 344, 334, TANKS[slot.tank].rarity, { selected: i === this.slot });
+      c.add(plate);
+      c.add(textJP(this, cx, y + 199, i === 0 ? 'リーダー' : `仲間 ${i}`, 23, COLORS.yellow).setOrigin(0.5));
+      c.add(unitImage(this, cx, y + 341, slot.tank, 0, 4 * PORTRAIT_SCALE));
+      c.add(textJP(this, cx, y + 368, TANKS[slot.tank].name, 23, COLORS.text).setOrigin(0.5));
+      c.add(new NeonButton(this, cx, y + 443, {
+        w: 302, h: 70, label: equip ? '交代して装備へ' : `${name}と交代`, size: 22, accent: COLORS.cyan, commitOnUp: true,
+        onPress: () => {
+          if (!assignHero(save, uid, i)) return;
+          persist();
+          this.slot = i;
+          if (equip) this.gearForHero(uid);
+          else {
+            this.closeModal();
+            this.refresh();
+          }
+        },
+      }).setName(`equip-assign-${i}`));
+    });
+    c.add(new NeonButton(this, 640, y + 575, {
+      w: 344, h: 62, label: '交代せずに戻る', size: 22, onPress: () => this.openHero(uid, 'grow'),
+    }).setName('equip-assign-cancel'));
+  }
+
   /** 強化・装備・詳細で位置と色をそろえ、開いている本人のまま切り替える。 */
   private heroNav(c: Phaser.GameObjects.Container, uid: string, active: 'grow' | 'gear' | 'info' | 'detail') {
     const grow = new NeonButton(this, 152, 66, {
-      w: 177, h: 50, label: 'キャラ強化', size: 20, icon: menuIconKey('forge'),
+      w: 177, h: 50, hitHeight: 64, label: 'キャラ強化', size: 20, icon: menuIconKey('forge'),
       accent: COLORS.green, fill: 0x19392d, onPress: () => active !== 'grow' && this.openHero(uid, 'grow'),
     }).setName('hero-tab-grow').setSelected(active === 'grow');
     const gear = new NeonButton(this, 340, 66, {
-      w: 177, h: 50, label: '装備変更', size: 20, icon: menuIconKey('shield'),
+      w: 177, h: 50, hitHeight: 64, label: '装備変更', size: 20, icon: menuIconKey('shield'),
       accent: COLORS.cyan, fill: 0x11344a, onPress: () => active !== 'gear' && this.gearForHero(uid),
     }).setName('hero-tab-gear').setSelected(active === 'gear');
     const info = new NeonButton(this, 1004, 66, {
-      w: 172, h: 50, label: 'キャラ詳細', size: 20, accent: COLORS.dim,
+      w: 172, h: 50, hitHeight: 64, label: 'キャラ詳細', size: 20, accent: COLORS.dim,
       onPress: () => active !== 'info' && this.openHero(uid, 'info'),
     }).setName('hero-tab-info').setSelected(active === 'info');
     c.add([grow, gear, info]);
@@ -1276,7 +1320,7 @@ export class SelectScene extends Phaser.Scene {
     const keys = (Object.keys(GEAR_KEY) as GearKey[]).filter((k) => partAll.some((g) => has(g, k)));
     if (this.gearFilter && !keys.includes(this.gearFilter)) this.gearFilter = null;
     const list = partAll.filter((g) => !this.gearFilter || has(g, this.gearFilter)).sort((a, b) =>
-      this.gearSort === 'grade' ? gearScore(b) - gearScore(a) || order.get(a.id)! - order.get(b.id)! : order.get(a.id)! - order.get(b.id)! || gearScore(b) - gearScore(a),
+      this.gearSort === 'grade' ? gearScore(b, slot.tank) - gearScore(a, slot.tank) || order.get(a.id)! - order.get(b.id)! : order.get(a.id)! - order.get(b.id)! || gearScore(b, slot.tank) - gearScore(a, slot.tank),
     );
     // 一覧は 3列×3段（右の「比べる」欄を広くするため。DECISIONS 478）
     const PER = 9;
@@ -1315,10 +1359,10 @@ export class SelectScene extends Phaser.Scene {
     // 強さのゲージ：この部位の持ち物で一番強い物を満タンにする同じものさし（DECISIONS 478）
     const strengthBar = (bx: number, by: number, w: number, h: number, g: GearItem, mark?: GearItem) => {
       const sg = this.add.graphics();
-      drawBar(sg, bx, by, w, h, strengthFrac(g, save.gear), RARITY_COLOR[gearRarity(g)]);
+      drawBar(sg, bx, by, w, h, strengthFrac(g, save.gear, slot.tank), RARITY_COLOR[gearRarity(g)]);
       if (mark && mark.uid !== g.uid) {
         // 今付けている物の強さの位置に白い印
-        const mx = bx + 2 + strengthFrac(mark, save.gear) * (w - 4);
+        const mx = bx + 2 + strengthFrac(mark, save.gear, slot.tank) * (w - 4);
         sg.fillStyle(0xffffff, 0.95).fillRect(mx - 1.5, by - 3, 3, h + 6);
       }
       return sg;
@@ -1436,7 +1480,7 @@ export class SelectScene extends Phaser.Scene {
       if (gearPlus(gi) > 0) c.add(textPX(this, cx + cw - 10, cy + 10, `+${gearPlus(gi)}`, 24, COLORS.yellow).setOrigin(1, 0).setStroke('#1a0e06', 5));
       // 今付けている物より強いか（矢印。はっきり強い・弱い時は2本）
       c.add(textJP(this, cx + 99, cy + 81, rar, 16, RARITY_COLOR[rar]).setOrigin(0, 0.5));
-      const t = trendArrows(gi, worn);
+      const t = trendArrows(gi, worn, slot.tank);
       for (let a = 0; a < Math.abs(t); a++) c.add(arrow(cx + cw - 22 - a * 22, cy + 48, t > 0, 24));
       // 付けている人は小さな顔
       if (usedBy >= 0) {
@@ -1510,7 +1554,7 @@ export class SelectScene extends Phaser.Scene {
       box(rx + 14, worn, '装備中', COLORS.cyan, false);
       box(rx + 330, f, 'えらんだ物', COLORS.yellow, true);
       // 真ん中の大きな矢印：強くなるなら緑の上向き、弱くなるなら赤の下向き
-      const t = worn ? trendArrows(f, worn) : 1;
+      const t = worn ? trendArrows(f, worn, slot.tank) : 1;
       const mid = this.add.container(rx + 290, y + 141).setName('gear-compare');
       mid.add(textJP(this, 0, -26, '▶', 30, COLORS.text).setOrigin(0.5));
       if (t !== 0) for (let a = 0; a < Math.abs(t); a++) mid.add(arrow((a - (Math.abs(t) - 1) / 2) * 26, 18, t > 0, 30));
@@ -1678,12 +1722,7 @@ export class SelectScene extends Phaser.Scene {
     const u = unitOfSlot(save, slot);
     if (!u) return;
     const id = u.tank;
-    const stat = (s: TeamSlot) => {
-      const eff = applyLevel(effectiveTankDef(id, s.pilot ?? undefined, awakening(u), 0, slotGearMods(save, s)), unitLevel(u));
-      return [eff.maxHp, atkValue(eff.firepower), eff.defense ?? 0, speedOf(eff)];
-    };
-    const now = stat(slot);
-    const next = nextUid ? stat(previewSlot(save, slot, part, nextUid)) : now;
+    const { now, next } = gearPreview(save, slot, part, nextUid);
     const g0 = this.add.graphics();
     g0.fillStyle(0x0e0814, 0.45).fillRoundedRect(rx + 10, top, 560, 92, 8);
     c.add(g0);
@@ -1691,18 +1730,17 @@ export class SelectScene extends Phaser.Scene {
     if (face.displayHeight > 78) face.setScale(face.scaleX * (78 / face.displayHeight));
     c.add(face);
     const KEYS: GearKey[] = ['hp', 'atk', 'def', 'spd'];
-    const NAMES = ['HP', '攻撃', '防御', '素早さ'];
     KEYS.forEach((k, i) => {
       const cx = rx + 96 + (i % 2) * 238;
       const cy = top + 24 + Math.floor(i / 2) * 44;
       const ic = optIcon(this, cx + 12, cy, k, 24);
       if (ic) c.add(ic);
-      else c.add(textJP(this, cx, cy, NAMES[i], 14, COLORS.dim).setOrigin(0, 0.5));
+      c.add(textJP(this, cx + 27, cy, STAT_NAMES[i], 16, COLORS.dim).setOrigin(0, 0.5));
       const a = now[i];
       const b = next[i];
       const scale = Math.max(1, a, b) * 1.15;
-      const bx = cx + 30;
-      const bw = 80;
+      const bx = cx + 81;
+      const bw = 38;
       const bg = this.add.graphics();
       drawBar(bg, bx, cy - 7, bw, 14, 0, COLORS.text);
       const iw = bw - 4;
@@ -1714,7 +1752,7 @@ export class SelectScene extends Phaser.Scene {
       const vt = textJP(this, bx + bw + 6, cy, `${b}`, 17, d > 0 ? COLORS.green : d < 0 ? COLORS.red : COLORS.text).setOrigin(0, 0.5).setStroke('#0e0814', 4).setName(`gear-hero-${k}`);
       c.add(vt);
       if (d !== 0) {
-        const change = textJP(this, bx + bw + 12 + vt.width, cy, `${d > 0 ? '+' : ''}${Math.round(d * 10) / 10}`, 15, d > 0 ? COLORS.green : COLORS.red).setOrigin(0, 0.5).setStroke('#0e0814', 3);
+        const change = textJP(this, bx + bw + 12 + vt.width, cy, `(${d > 0 ? '+' : ''}${Math.round(d * 10) / 10})`, 15, d > 0 ? COLORS.green : COLORS.red).setOrigin(0, 0.5).setStroke('#0e0814', 3);
         const space = Math.max(24, cx + 230 - change.x);
         if (change.width > space) change.setScale(space / change.width, 1);
         c.add(change);

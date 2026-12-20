@@ -26,6 +26,7 @@ export const UNIT_SCALE_NORM: Record<string, number> = {
   iron_gunner: 1.043,
   cat_blades: 0.909,
   shadow_assassin: 0.96,
+  shino: 1,
   hood_sword: 0.984,
   sakura_miko: 0.889,
   twilight_priest: 1.0,

@@ -10,7 +10,7 @@ import { persist, save } from '../meta/store';
 import { walletBar } from './currency';
 import { menuDock } from './menuDock';
 import { rewardRow, rewardText } from './rewardRow';
-import { menuBg } from './menuBg';
+import { loadMenuBg, menuBg } from './menuBg';
 import { services } from './services';
 import { COLORS, NeonButton, drawCard, fadeIn, headerBar, textJP } from './widgets';
 
@@ -35,6 +35,10 @@ abstract class InboxBase<T extends { id: string; date: string; title: string; bo
   protected abstract drawDetail(it: T): void;
   protected onOpen(_it: T): void {}
   protected extraButtons(): void {}
+
+  preload() {
+    loadMenuBg(this, 'guild');
+  }
 
   create() {
     fadeIn(this);

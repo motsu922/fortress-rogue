@@ -32,7 +32,7 @@ import { ENEMY_DAMAGE } from '../data/difficulty';
 import { initialStars, isAutoUnit, setAutoUnit, unitById } from '../meta/collection';
 import { tutState } from '../meta/tutorial';
 import { persist, save } from '../meta/store';
-import { spendDailyEvent } from '../meta/dailyEvents';
+import { dailyEventKinds, spendDailyEvent } from '../meta/dailyEvents';
 import { DROP_COLOR, LEGEND_COLOR, dropLevel, legendChance, rollDrop } from '../meta/drops';
 import type { GearDrop } from '../meta/drops';
 import { PILOTS } from '../data/pilots';
@@ -40,6 +40,7 @@ import { DROP_LEGEND_KEY, gearIcon } from './gearIcon';
 import { FONT_JP, css, textJP } from './widgets';
 import type { TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
+import { flashTarget, iaiHits, iaiRoute, smokeLanding } from '../combat/iai';
 import { simulateLeap, slashBox } from '../combat/melee';
 import type { WeaponDef, WeaponId } from '../data/weapons';
 import { Effects } from '../effects/effects';
@@ -293,16 +294,11 @@ export class BattleScene extends Phaser.Scene {
     requestSheets(this, built.setup.units.map((u) => u.tankId), undefined, true);
   }
 
-  /** 戦闘の設定（敵味方の構成・戦場）を作る。日替わりの回数もここで使う */
+  /** 戦闘の設定（敵味方の構成・戦場）を作る。 */
   private buildSetup(): { setup: BattleSetup; stageId: string; seed: number } {
     const cfg = this.config;
     const seed = cfg.seed ?? (Math.floor(Math.random() * 1e9) >>> 0);
     cfg.seed = seed;
-    // 日替わりの収集イベント：入場で回数を1つ使う（使い切っていたら報酬なしの戦闘。DECISIONS 470）
-    if (cfg.dailyEvent && cfg.mode === 'vsAi' && !AUTO_PLAYER) {
-      cfg.dailyEvent = { ...cfg.dailyEvent, paid: spendDailyEvent(save) };
-      persist();
-    }
     const stageId = cfg.formation === 'boss' && cfg.mode !== 'practice' ? BOSS_STAGE.id : cfg.stageId === 'random' ? STAGES[seed % STAGES.length].id : cfg.stageId;
     // 敵の構成（モンスター）：攻撃役を主力に、3体目は支援（壁・回復・鼓舞）、4体目はグリフィンか攻撃役
     const roll = (i: number, n: number) => ((seed >>> (i % 10)) + i * 7) % n;
@@ -425,6 +421,16 @@ export class BattleScene extends Phaser.Scene {
     const cfg = this.config;
     const { setup, stageId, seed } = this.built ?? this.buildSetup();
     this.built = null;
+    // 読み込み完了後に一度だけ消費。日をまたいだ古い編成や残り0回からの入場も防ぐ。
+    if (cfg.dailyEvent && cfg.mode === 'vsAi' && !AUTO_PLAYER) {
+      const { kind, tier } = cfg.dailyEvent;
+      if (!dailyEventKinds().includes(kind) || !spendDailyEvent(save)) {
+        this.scene.start('DailyEvent', { kind });
+        return;
+      }
+      cfg.dailyEvent = { kind, tier, paid: true };
+      persist();
+    }
     const keep = new Set<string>(setup.units.map((u) => u.tankId));
     this.time.delayedCall(1000, () => releaseSheets(this.textures, keep));
     this.battle = new Battle(setup);
@@ -871,7 +877,7 @@ export class BattleScene extends Phaser.Scene {
     const a = this.battle.active;
     if (!a || !this.isPlayerTurn) return false;
     const w = this.battle.weaponFor(a, a.weaponId);
-    return !(w.guard || w.melee || w.instant || w.cast);
+    return !(w.guard || (w.melee && !w.iaiBodies) || w.instant || w.cast);
   }
   /** 前に放ったときの角度と強さ（キャラごと。弧とバーに印を出す） */
   readonly lastAim = new Map<number, { angle: number; power: number; facing: 1 | -1 }>();
@@ -881,6 +887,8 @@ export class BattleScene extends Phaser.Scene {
   static readonly POWER_FILL_SEC = 1.8;
   /** POWER バーを押した：1回目で動き出し、2回目でその強さに止めて放つ（タイミングで止める） */
   powerTap() {
+    const a = this.battle.active;
+    if (a && this.battle.weaponFor(a, a.weaponId).iaiBodies) return this.fireAimed();
     if (this.powerCharge) this.powerRelease();
     else this.powerHold();
   }
@@ -1748,6 +1756,8 @@ export class BattleScene extends Phaser.Scene {
   /** この戦闘で落ちた装備（結果画面で所持品に加える） */
   drops: GearDrop[] = [];
   private tryDrop(t: TankState) {
+    // 復活前後で装備を二重に落とさない。全滅して復活しなかった場合も最初の撃破分は残す。
+    if (this.drops.some((d) => d.unitId === t.id)) return;
     // AI戦のみ（練習・自動観戦は無し）
     if (this.config.mode !== 'vsAi' || AUTO_PLAYER) return;
     const terrain = this.battle.terrain;
@@ -1960,6 +1970,11 @@ export class BattleScene extends Phaser.Scene {
       v.stamina = this.battle.realtime || !t.alive ? -1 : this.battle.staminaLeft(t) / STAMINA.max;
       const isActive = (this.battle.phase === 'aiming' || (this.battle.phase === 'live' && !AUTO_PLAYER)) && active?.id === t.id;
       v.sync(realDt, isActive, isActive && t.team === PLAYER_TEAM && t.controller === 'human' && !AUTO_PLAYER);
+      if (t.alive && t.charging && t.chargeWeapon && this.battle.weaponFor(t, t.chargeWeapon).leap?.passThrough) {
+        const x = t.x, y = t.y - this.battle.defOf(t).hitbox.h / 2;
+        // 双剣の軌跡は現在の速度に沿わせ、放物線の頂点から着地まで追う。
+        for (const dy of [-4, 4]) this.effects.streak(x - (t.vx ?? 0) * 0.07, y - t.vy * 0.07 + dy, x, y + dy, dy > 0 ? 0xff77c8 : 0xfff1de, 2, 0.5);
+      }
       if (t.alive && t.flameAura && t.buff) this.effects.flameAura(t.x, t.y, this.battle.defOf(t).hitbox.h * 1.3); // 燃え上がる命（DECISIONS 480）
       if (t.alive && this.battle.defOf(t).flying) this.effects.thruster(t.x - t.facing * 12, t.y - 4);
       else if (v.moving && t.grounded) this.effects.dust(t.x, t.y, t.facing);
@@ -2356,6 +2371,21 @@ export class BattleScene extends Phaser.Scene {
     // 線の太さは画面上で一定に見えるよう、拡大率で割る
     const px = 1 / this.cameras.main.zoom;
     if (sw.guard) return; // 盾を構える：狙いは無い
+    if (sw.iaiBodies) {
+      if (!this.aiming && !full && this.aimFine === null) return;
+      const def = this.battle.defOf(a);
+      const r = iaiRoute(this.battle.terrain, a, def, a.angle, a.facing, sw.iaiBodies);
+      const h = def.hitbox.h / 2;
+      g.lineStyle(5 * px, sw.fx.color, 0.65).lineBetween(a.x, a.y - h, r.x, r.y - h);
+      g.lineStyle(2 * px, 0xffefe5, 1).lineBetween(a.x, a.y - h, r.x, r.y - h);
+      g.lineStyle(2 * px, sw.fx.color, 1).strokeEllipse(r.x, r.y, 30, 9);
+      for (const o of this.battle.tanks) {
+        if (!o.alive || o.hidden || o.team === a.team) continue;
+        const od = this.battle.defOf(o);
+        if (iaiHits(r, def, o, od)) g.lineStyle(2 * px, sw.fx.color, 0.95).strokeEllipse(o.x, o.y - od.hitbox.h / 2, od.hitbox.w + 14, od.hitbox.h + 10);
+      }
+      return;
+    }
     if (sw.melee) {
       // 斬撃：狙いは不要。引っぱっている間だけ届く範囲を薄く示す（待機中は何も出さない）
       if (!this.aiming) return;
@@ -2438,7 +2468,7 @@ export class BattleScene extends Phaser.Scene {
       const n = path.length;
       if (n < 2) continue;
       // 金色の実線。精密時は水色にして、予測の終わりは薄くする。
-      const color = this.aimFine !== null ? 0x8ff0ff : 0xffde58;
+      const color = this.aimFine !== null ? 0x8ff0ff : sw.leap?.passThrough ? sw.fx.color : 0xffde58;
       const start = full ? n - 1 : Math.floor((n - 1) * 0.76);
       const stroke = (w: number, tint: number, alpha: number) => {
         g.lineStyle(w * px, tint, alpha).beginPath().moveTo(path[0].x, path[0].y);
@@ -2453,7 +2483,21 @@ export class BattleScene extends Phaser.Scene {
       stroke(3.6, color, 0.96);
       stroke(1.4, 0xfffdec, 0.9);
       const end = path[path.length - 1];
-      if (full && end) {
+      if (sw.smoke && end && (full || path.length === this.predictionPaths[0]?.length)) {
+        const at = smokeLanding(this.battle.terrain, a, end);
+        if (!at) continue;
+        const color = 'boost' in sw.smoke ? 0x61ffcf : 0xc69aff;
+        g.lineStyle(2 * px, color, 1).strokeEllipse(at.x, at.y, 30, 9);
+        if ('radius' in sw.smoke) {
+          const cy = at.y - this.battle.defOf(a).hitbox.h / 2;
+          g.lineStyle(1.5 * px, color, 0.65).strokeCircle(at.x, cy, sw.smoke.radius);
+          const o = flashTarget(at, a, this.battle.tanks, sw.smoke.radius, (t) => this.battle.defOf(t));
+          if (o) {
+            const h = this.battle.defOf(o).hitbox.h;
+            g.lineStyle(2 * px, 0xffc557, 1).strokeEllipse(o.x, o.y - h / 2, h + 5, h + 10);
+          }
+        }
+      } else if (full && end) {
         g.lineStyle(2.5 * px, 0xd8484a, 1);
         g.strokeCircle(end.x, end.y, 5);
       }
@@ -2936,6 +2980,29 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  /** 紅月一閃。ワールドを覆ってから一筋だけ走らせ、操作レイヤーとダメージ表記は残す。 */
+  private smokeFlash(id: number, at: { x: number; y: number }, hit: boolean) {
+    const terrain = this.battle.terrain;
+    const veil = this.add.rectangle(terrain.width / 2, terrain.height / 2, terrain.width + 2200, terrain.height + 1800, 0x060214, 0.9).setDepth(55).setName('shino-veil');
+    this.tweens.add({ targets: veil, delay: 155, alpha: 0, duration: 285, onComplete: () => veil.destroy() });
+    this.stopFor(145);
+    this.time.delayedCall(85, () => {
+      this.views[id]?.fire(false);
+      audio.slash(hit);
+      const cut = this.add.graphics().setPosition(at.x, at.y).setDepth(64).setRotation(-0.24).setName('shino-cut');
+      const span = 600 / this.cameras.main.zoom;
+      for (const [width, color, alpha] of [[32, 0x8e28ff, 0.18], [13, 0xff387a, 0.5], [5, 0xffbe66, 1], [1.8, 0xffffff, 1]]) {
+        cut.fillStyle(color, alpha).fillTriangle(-span, 0, 0, -width, span, 0).fillTriangle(-span, 0, 0, width, span, 0);
+      }
+      cut.fillStyle(0xfff2c2).fillTriangle(-4, 0, 0, -54, 4, 0).fillTriangle(-4, 0, 0, 54, 4, 0);
+      this.tweens.add({ targets: cut, scaleY: 0.01, alpha: 0, duration: 295, ease: 'Quad.easeIn', onComplete: () => cut.destroy() });
+      if (hit) {
+        this.playFx('slash', at.x, at.y, 100);
+        this.shake(7, 165);
+      } else this.popup({ x: at.x, y: at.y - 30, text: '範囲外', color: 0xcdb4ff });
+    });
+  }
+
   private handleEventInner(e: BattleEvent) {
     switch (e.type) {
       case 'turnStart': {
@@ -2967,7 +3034,10 @@ export class BattleScene extends Phaser.Scene {
         this.astral('gate', e.x + 12 * Math.cos(ang), e.y + 12 * Math.sin(ang), gate, hero?.colors[0] ?? w.fx.color, ang);
         this.views[e.unitId].fire(e.weaponId !== sd.weapons[0], force);
         this.lastShooterDef = this.tank(e.unitId).defId;
-        if (this.tank(e.unitId).controller === 'human') haptic('light');
+        if (this.tank(e.unitId).controller === 'human') {
+          haptic('light');
+          this.events.emit('playerShot');
+        }
         this.lastShooterId = e.unitId;
         this.recordShot(e.unitId, e.weaponId);
         this.shake((2 + e.power * 0.02) * force, 120);
@@ -3256,8 +3326,44 @@ export class BattleScene extends Phaser.Scene {
         audio.jump();
         break;
       }
+      case 'iai': {
+        const t = this.tank(e.unitId);
+        const h = this.battle.defOf(t).hitbox.h / 2;
+        if (t.controller === 'human') {
+          this.events.emit('playerShot');
+          haptic('light');
+        }
+        this.recordShot(t.id, e.weaponId);
+        this.views[t.id].fire(false);
+        this.effects.jumpBurst(e.fromX, e.fromY);
+        this.effects.streak(e.fromX, e.fromY - h, e.x, e.y - h, this.battle.weaponFor(t, e.weaponId).fx.color, 9, 0.6);
+        this.effects.streak(e.fromX, e.fromY - h, e.x, e.y - h, 0xfff4ee, 2.5, 1);
+        audio.slash(!!e.targets.length);
+        for (const pt of e.targets) this.playFx('slash', pt.x, pt.y, 55);
+        if (e.targets.length) {
+          this.shake(4, 110);
+          this.stopFor(65);
+        }
+        break;
+      }
+      case 'smoke': {
+        const accent = e.boost ? 0x61ffcf : 0xbf76ff;
+        for (const [x, y] of [[e.fromX, e.fromY], [e.x, e.y]]) {
+          for (let i = 0; i < 12; i++) {
+            const angle = i * Math.PI / 6;
+            this.effects.emit({ tex: 'fx_smoke', x, y: y - 10, vx: Math.cos(angle) * 82, vy: Math.sin(angle) * 55 - 30, life: 0.55, drag: 2, scale: [0.6, 1.3], alpha: [0.82, 0], color: [accent, 0x352743], rotV: i % 2 ? 1 : -1, depth: 52 });
+          }
+        }
+        if (e.boost) {
+          this.effects.buff(e.x, e.y);
+          this.popup({ x: e.x, y: e.y - 52, text: `次の斬撃 ×${Number(e.boost.toFixed(2))}`, color: accent, big: true });
+        } else {
+          this.smokeFlash(e.unitId, e.target ?? { x: e.x, y: e.y - 16 }, !!e.target);
+        }
+        break;
+      }
       case 'leap': {
-        this.effects.jumpBurst(e.x, e.y);
+        if (this.tank(e.unitId).controller === 'human') this.events.emit('playerShot');
         this.effects.jumpBurst(e.x, e.y);
         this.views[e.unitId].fire(true);
         audio.jump();
@@ -3272,6 +3378,12 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'slash': {
         const t = this.tank(e.unitId);
+        if (this.battle.weaponFor(t, e.weaponId).iaiBodies) {
+          // 影斬りの剣閃・音は軌道全体で1回、背後攻撃の印は当たった敵ごと。
+          if (e.backstabs) this.popup({ x: e.x, y: e.y - 52, text: '背後から！', color: 0xffa3c3, big: true });
+          break;
+        }
+        if (t.controller === 'human') this.events.emit('playerShot');
         this.views[e.unitId].fire(false);
         this.effects.slash(t.x, t.y, e.facing, WEAPONS[e.weaponId].melee?.reach ?? 40, e.hits > 0);
         if (e.hits > 0) this.playFx('slash', t.x + e.facing * 18, t.y - 14, 48);
@@ -3783,7 +3895,7 @@ export class BattleScene extends Phaser.Scene {
             kc.n = now - kc.at < 4000 ? kc.n + 1 : 1;
             kc.at = now;
           }
-          const text = e.cause === 'fall' ? '転落!' : foe && kc.n >= 2 ? `${kc.n}連続討伐!` : foe ? '討伐!' : '倒れた…';
+          const text = t.reviveTurn !== undefined && this.battle.phase !== 'over' ? `復活まで${t.reviveTurn - this.battle.turn}手番` : e.cause === 'fall' ? '転落!' : foe && kc.n >= 2 ? `${kc.n}連続討伐!` : foe ? '討伐!' : '倒れた…';
           this.popup({ x: t.x, y: Math.min(t.y, this.battle.terrain.height) - 50, text, color: foe ? (kc.n >= 2 ? 0xffc040 : 0xff4d6a) : 0x9aa0b8, big: true, kind: foe ? 'stamp' : undefined });
         }
         if (this.evMine) this.focus = { x: t.x, y: Math.min(t.y, this.battle.terrain.height - 40) - 30, until: this.time.now + 1200 };

@@ -11,11 +11,17 @@ export type ArenaArt = (typeof ART)[number];
 export const arenaKey = (id: ArenaArt) => `ui_${id}`;
 export const hasArena = (scene: Phaser.Scene, id: ArenaArt) => scene.textures.exists(arenaKey(id));
 
-export function loadArenaArt(scene: Phaser.Scene) {
-  for (const id of ART) scene.load.image(arenaKey(id), `ui/arena/${id}.webp`);
-  scene.load.on(Phaser.Loader.Events.FILE_COMPLETE, (k: string) => {
-    if (k.startsWith('ui_arena_') && scene.textures.exists(k)) scene.textures.get(k).setFilter(Phaser.Textures.FilterMode.LINEAR);
-  });
+export function loadArenaArt(scene: Phaser.Scene, ids: readonly ArenaArt[] = ART.filter(id => id !== 'arena_vs')) {
+  for (const id of ids) {
+    if (hasArena(scene, id)) continue;
+    const key = arenaKey(id);
+    scene.load.image(key, `ui/arena/${id}.webp`);
+    scene.load.once('filecomplete-image-' + key, () => scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR));
+  }
+}
+
+export function releaseArenaArt(scene: Phaser.Scene) {
+  for (const id of ART) if (hasArena(scene, id)) scene.textures.remove(arenaKey(id));
 }
 
 /** 闘技場の背景を画面いっぱいに敷く（無ければ null） */

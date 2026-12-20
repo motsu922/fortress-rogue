@@ -192,7 +192,7 @@ export class AiController {
         }
         // 復活の祈り：倒れた仲間がいれば先に起こす（手番は終わらない）
         const md = b.defOf(me);
-        if (md.weapons.includes('revive') && !me.reviveUsed && b.tanks.some((o) => !o.alive && o.team === me.team && o.deathCause === 'hp')) {
+        if (md.weapons.includes('revive') && !me.reviveUsed && b.tanks.some((o) => !o.alive && o.team === me.team && o.deathCause === 'hp' && o.reviveTurn === undefined)) {
           this.cmd({ type: 'weapon', weaponId: 'revive' });
           this.cmd({ type: 'fire' });
         }

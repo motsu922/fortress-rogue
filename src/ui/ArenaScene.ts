@@ -23,7 +23,7 @@ import { services } from './services';
 import { COLORS, NeonButton, drawCard, fadeIn, headerBar, openModal, sectionTitle, sparkles, textJP, textPX } from './widgets';
 import { rewardRow } from './rewardRow';
 import { rankEmblem } from './rankEmblem';
-import { arenaBg, arenaImage, hasArena } from './arenaLook';
+import { loadArenaArt, arenaBg, arenaImage, hasArena } from './arenaLook';
 import { loadPortrait } from './portrait';
 
 const TIER_COLOR = [COLORS.green, COLORS.cyan, COLORS.red];
@@ -40,6 +40,10 @@ export class ArenaScene extends Phaser.Scene {
   private net: NetState = 'off';
   private cards: Phaser.GameObjects.GameObject[] = [];
   private netText?: Phaser.GameObjects.Text;
+
+  preload() {
+    loadArenaArt(this);
+  }
 
   create(data?: { keep?: boolean }) {
     fadeIn(this);

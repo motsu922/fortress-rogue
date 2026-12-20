@@ -10,7 +10,8 @@ import { Rng } from '../core/rng';
 import { GEAR_ENHANCE } from '../data/materials';
 import { PILOTS } from '../data/pilots';
 import type { GearFx, GearSlot, PilotId, PilotMods } from '../data/pilots';
-import type { Rarity } from '../data/tanks';
+import type { Rarity, TankId } from '../data/tanks';
+import { gearKeyActive } from '../combat/loadout';
 
 export { GEAR_RARITY_MIN };
 
@@ -175,11 +176,14 @@ export function gearRarity(g: Pick<GearItem, 'id' | 'q' | 'opts'>): Rarity {
   return s >= GEAR_RARITY_MIN.SSR ? 'SSR' : s >= GEAR_RARITY_MIN.SR ? 'SR' : 'R';
 }
 /** 並べ替え用の強さ：強さの点数 × 装備レベルの倍率 ＋ 強化で足した量の点数 */
-export function gearScore(g: GearItem): number {
-  const p = gearPlus(g);
-  let add = mainStep(g.id) * mainCoef(g.id);
-  for (const o of g.opts) add += optStep(o.k) * optCoef(o.k);
-  return gearPower(g) * lvMult(gearLv(g)) + add * p;
+export function gearScore(g: GearItem, tank?: TankId): number {
+  // レアリティは個体に固定。編成で使う点数だけ、本人に効かない職業効果を外す。
+  const lv = gearLv(g), plus = gearPlus(g);
+  const m = GEAR_MAIN[g.id];
+  const active = (k: GearKey) => !tank || gearKeyActive(k, tank);
+  let score = active(m.key) ? ((m.min + (m.max - m.min) * g.q) * lvMult(lv) + mainStep(g.id) * plus) * mainCoef(g.id) : 0;
+  for (const o of g.opts) if (active(o.k)) score += optValue(o, lv, plus) * optCoef(o.k);
+  return score;
 }
 
 /** その部位のオプションのくじの表（主効果と同じ種類は出ない） */

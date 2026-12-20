@@ -1,7 +1,7 @@
 import type { DelayKey } from './delays';
 import type { LinkKind } from './links';
 
-export type WeaponId = 'normal' | 'split' | 'terrain' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double' | 'bulwark' | 'repair' | 'rally' | 'airstrike' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy'
+export type WeaponId = 'normal' | 'split' | 'terrain' | 'iai' | 'smoke_step' | 'smoke_flash' | 'howitzer' | 'piercer' | 'bouncer' | 'quake' | 'rail' | 'thunder' | 'meteor' | 'double' | 'bulwark' | 'repair' | 'rally' | 'airstrike' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy'
   // キャラ固有のわざ（docs/CHARACTER_PLAN.md）
   | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'miasma_cloud' | 'drill_shot' | 'abyss_call'
   // 構えの代わり（DECISIONS 378）
@@ -169,7 +169,7 @@ export interface WeaponDef {
   airstrike?: { bombs: number; spacing: number; bomb: WarheadDef };
   /** 跳躍（剣士）：弾の代わりに自分が飛ぶ。強さ100で初速 speed px/s。ターン制では攻撃なので1手番に1回（DECISIONS 400） */
   /** fireTrail：駆け抜けた地面を燃やす（step ごとに火の場。紅蓮の剣閃。DECISIONS 378） */
-  leap?: { speed: number; cooldown: number; damage?: number; hide?: boolean; landCrater?: number; ward?: number; once?: boolean; backstab?: number; fireTrail?: { radius: number; amount: number; turns: number; step: number } };
+  leap?: { speed: number; cooldown: number; passThrough?: boolean; damage?: number; hide?: boolean; landCrater?: number; ward?: number; once?: boolean; backstab?: number; fireTrail?: { radius: number; amount: number; turns: number; step: number } };
   /** 隠れ身（押すだけ）：次の自分の手番まで攻撃を受けない（攻撃すると姿を現す）。手番は終わらない */
   hideSelf?: boolean;
   /** 隠れ身の進化：隠れると歩ける距離が全部戻る */
@@ -188,6 +188,10 @@ export interface WeaponDef {
   swap?: boolean;
   /** 影渡り：撃った本人が着弾点へ移る */
   blink?: boolean;
+  /** 一瞬で斬り抜ける距離（自身の身長単位） */
+  iaiBodies?: number;
+  /** 煙玉は着弾自体では爆発しない。着地後に強化か単体斬撃を行う */
+  smoke?: { boost: number } | { radius: number; damage: number };
   /** 盾を構える（騎士）：次の自分の手番まで受けるダメージを mult 倍 */
   guard?: { mult: number; cooldown: number; seconds: number; counter?: number };
   /** 押すだけで発動（狙わない）。戦場に2ターン続く場を作る（DECISIONS 161） */
@@ -284,7 +288,7 @@ const CORE: Record<'normal' | 'split' | 'terrain', WeaponDef> = {
 };
 
 // ---------- 機体ごとの専用武器 ----------
-const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'miasma_cloud' | 'drill_shot' | 'abyss_call' | 'knock_strike' | 'wrath_burst' | 'soul_chain' | 'wing_rescue' | 'crimson_slash' | 'star_gate' | 'puppet_thread' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId | 'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard' | 'oath_shield' | ComboWeaponId>, WeaponDef> = {
+const SIGNATURE: Record<Exclude<WeaponId, 'normal' | 'split' | 'terrain' | 'iai' | 'smoke_step' | 'smoke_flash' | 'poison' | 'snare' | 'leap' | 'slash' | 'stab' | 'guard' | 'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy' | 'dragon_leap' | 'seraph_leap' | 'root_arrow' | 'thunder_spear' | 'frost_bolt' | 'moon_thunder' | 'decoy' | 'crimson_dash' | 'sakura_bless' | 'sleep_pollen' | 'bloom' | 'purge_return' | 'frozen_ground' | 'miasma_cloud' | 'drill_shot' | 'abyss_call' | 'knock_strike' | 'wrath_burst' | 'soul_chain' | 'wing_rescue' | 'crimson_slash' | 'star_gate' | 'puppet_thread' | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive' | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet' | MechanicId | 'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_soldier' | 'tune_up' | 'puppet_knight' | 'grand_finale' | 'puppet_guard' | 'oath_shield' | ComboWeaponId>, WeaponDef> = {
   howitzer: {
     id: 'howitzer',
     name: '火球',
@@ -496,7 +500,28 @@ const STATUS: Record<'poison' | 'snare', WeaponDef> = {
 
 /** 剣士のわざ（弾を撃たない）。弾の項目は使わないが型をそろえるために持つ */
 const NO_WARHEAD: WarheadDef = { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0 };
-const SWORD: Record<'leap' | 'slash' | 'stab' | 'guard', WeaponDef> = {
+const SWORD: Record<'leap' | 'slash' | 'stab' | 'guard' | 'iai' | 'smoke_step' | 'smoke_flash', WeaponDef> = {
+  iai: {
+    id: 'iai', name: '居合い斬り', short: 'IAI',
+    description: '狙った方向に自分の身長6体分だけ瞬間移動し、通り道の敵全員を斬る。強さの調整は不要。',
+    delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
+    cooldownTurns: 0, iaiBodies: 6, melee: { reach: 0, damage: 255, cooldown: 1.1 }, warhead: NO_WARHEAD,
+    fx: { color: 0xff3355, trailColor: 0xffc4d2, explosionScale: 0, shake: 4 },
+  },
+  smoke_step: {
+    id: 'smoke_step', name: '煙幕・影渡り', short: 'VEIL',
+    description: '煙玉の着弾点に瞬間移動。次の居合い斬りか紅月一閃の威力が1.5倍になる。',
+    delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 1,
+    cooldownTurns: 2, smoke: { boost: 1.5 }, warhead: NO_WARHEAD,
+    fx: { color: 0x65ffdf, trailColor: 0x27adac, explosionScale: 0, shake: 1 },
+  },
+  smoke_flash: {
+    id: 'smoke_flash', name: '煙幕・紅月一閃', short: 'FLASH',
+    description: '煙玉の着弾点に瞬間移動。周囲で最も近い敵1体に、暗闇を切り裂く一閃で大ダメージ。',
+    delayKey: 'pierceShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 1,
+    cooldownTurns: 3, smoke: { radius: 104, damage: 530 }, warhead: NO_WARHEAD,
+    fx: { color: 0xffc65c, trailColor: 0xa264dc, explosionScale: 0, shake: 7 },
+  },
   leap: {
     id: 'leap',
     name: '特攻',

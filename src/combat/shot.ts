@@ -242,7 +242,8 @@ export function spawnShot(
       t: 0,
       prevVy: v.vy,
       warhead: weapon.warhead,
-      ...(weapon !== WEAPONS[weapon.id] ? { weapon } : {}),
+      // 煙玉は味方を通過しても分裂・貫通せず、最初の着弾点に1回だけ移動する。
+      ...(weapon.smoke || weapon !== WEAPONS[weapon.id] ? { weapon } : {}),
       alive: true,
       windScale,
       pierceLeft: weapon.pierce,

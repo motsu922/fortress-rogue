@@ -144,7 +144,7 @@ function placeholderIcon(scene: Phaser.Scene, d: MenuDef, s: number): Phaser.Gam
  * 画面の上の帯にメニューのアイコンを並べる。今いる画面のアイコンは光らせて、押しても何もしない。
  * 戻り先は今の画面（開いたときのデータごと）。backing：帯の無い画面（タイトル）用の下地。
  */
-export function menuDock(scene: Phaser.Scene, opts: { backing?: boolean; depth?: number } = {}): Phaser.GameObjects.Container {
+export function menuDock(scene: Phaser.Scene, opts: { backing?: boolean; depth?: number; returnData?: () => object } = {}): Phaser.GameObjects.Container {
   const c = scene.add.container(0, 0).setDepth(opts.depth ?? 90).setName('menu-dock');
   const here = scene.scene.key;
   const n = MENU.length;
@@ -192,7 +192,7 @@ export function menuDock(scene: Phaser.Scene, opts: { backing?: boolean; depth?:
       audio.resume();
       audio.select();
       // 戻り先：今の画面（開いたときのデータごと）
-      const back = { scene: here, data: scene.sys.settings.data as object | undefined };
+      const back = { scene: here, data: opts.returnData?.() ?? scene.sys.settings.data as object | undefined };
       scene.scene.start(d.scene, { back });
     });
     c.add(item);

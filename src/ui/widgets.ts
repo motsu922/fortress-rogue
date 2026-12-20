@@ -140,6 +140,8 @@ export interface ButtonOptions {
   repeat?: boolean;
   /** 消費操作は同じ指をボタン内で離して確定。外へ滑らせたら取り消す。 */
   commitOnUp?: boolean;
+  /** 見た目はそのまま、上下の余白も押せるようにする */
+  hitHeight?: number;
   onPress: () => void;
   onRelease?: () => void;
   silent?: boolean;
@@ -233,7 +235,7 @@ export class NeonButton extends Phaser.GameObjects.Container {
       this.label.setStroke('#1a0e06', 5);
       this.sub?.setStroke('#1a0e06', 4);
     }
-    this.setSize(opts.w, opts.h);
+    this.setSize(opts.w, opts.hitHeight ?? opts.h);
     this.setInteractive({ useHandCursor: true });
     if (opts.commitOnUp) {
       this.on('pointerdown', (p: Phaser.Input.Pointer) => {

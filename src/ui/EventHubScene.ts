@@ -9,7 +9,7 @@ import { eventDaysLeft, eventLeft, eventOf } from '../meta/events';
 import { save } from '../meta/store';
 import { walletBar } from './currency';
 import { eventPoster } from './eventPoster';
-import { menuBg } from './menuBg';
+import { loadMenuBg, menuBg } from './menuBg';
 import { menuDock } from './menuDock';
 import { services } from './services';
 import { storyArtKey } from './storyArt';
@@ -28,6 +28,10 @@ export function todayDailyPoster(d: Date = new Date()): { poster: string; title:
 export class EventHubScene extends Phaser.Scene {
   constructor() {
     super('EventHub');
+  }
+
+  preload() {
+    loadMenuBg(this, 'dusk');
   }
 
   create() {

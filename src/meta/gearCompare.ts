@@ -75,17 +75,17 @@ export function previewSlot(save: SaveData, slot: TeamSlot, part: GearSlot, uid:
 }
 
 /** 強さのゲージの長さ（0〜1）：この部位の持ち物で一番強い物を 1 にする。並べたどの札も同じものさし */
-export function strengthFrac(g: GearItem | undefined, all: readonly GearItem[]): number {
+export function strengthFrac(g: GearItem | undefined, all: readonly GearItem[], tank?: TankId): number {
   if (!g) return 0;
-  const top = Math.max(1e-9, ...all.filter((x) => gearSlot(x) === gearSlot(g)).map(gearScore));
-  return Math.max(0, Math.min(1, gearScore(g) / top));
+  const top = Math.max(1e-9, ...all.filter((x) => gearSlot(x) === gearSlot(g)).map((x) => gearScore(x, tank)));
+  return Math.max(0, Math.min(1, gearScore(g, tank) / top));
 }
 
 /** 札に出す矢印の数（上は＋、下は−）。差が小さければ 0、はっきり違えば2本 */
-export function trendArrows(g: GearItem, worn: GearItem | undefined): number {
+export function trendArrows(g: GearItem, worn: GearItem | undefined, tank?: TankId): number {
   if (!worn || worn.uid === g.uid) return 0;
-  const a = gearScore(worn);
-  const b = gearScore(g);
+  const a = gearScore(worn, tank);
+  const b = gearScore(g, tank);
   const d = b - a;
   if (Math.abs(d) < 0.5) return 0;
   const big = Math.abs(d) >= Math.max(a, b) * 0.25;
@@ -95,8 +95,9 @@ export function trendArrows(g: GearItem, worn: GearItem | undefined): number {
 /** 編成の枠 i のその部位に、だれも付けていない、今の物より強い装備があるか（何も付けていなければ、余りがあれば true） */
 export function betterFreeGear(save: SaveData, i: number, part: GearSlot): boolean {
   const worn = gearById(save, slotEquip(save.team[i], part));
-  const cur = worn ? gearScore(worn) : -Infinity;
-  return save.gear.some((g) => gearSlot(g) === part && equippedBy(save, g.uid) < 0 && gearScore(g) > cur + 0.5);
+  const tank = save.team[i].tank;
+  const cur = worn ? gearScore(worn, tank) : -Infinity;
+  return save.gear.some((g) => gearSlot(g) === part && equippedBy(save, g.uid) < 0 && gearScore(g, tank) > cur + 0.5);
 }
 
 /** 「最強」を押すと、この枠の装備が1つでも替わるか */

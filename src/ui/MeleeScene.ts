@@ -16,7 +16,7 @@ import type { PvpOpponent, RemoteDefense } from '../meta/pvp';
 import { persist, save } from '../meta/store';
 import { pvpBackend } from '../net/pvpBackend';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
-import { arenaBg } from './arenaLook';
+import { loadArenaArt, arenaBg } from './arenaLook';
 import { currencyIcon, walletBar } from './currency';
 import { menuBg } from './menuBg';
 import { menuDock } from './menuDock';
@@ -35,6 +35,10 @@ export class MeleeScene extends Phaser.Scene {
   }
   private cards: Phaser.GameObjects.GameObject[] = [];
   private netText?: Phaser.GameObjects.Text;
+
+  preload() {
+    loadArenaArt(this, ['arena_bg']);
+  }
 
   create(data?: { keep?: boolean }) {
     fadeIn(this);

@@ -5,6 +5,7 @@
 import type { Battle } from '../core/battle';
 import type { Rng } from '../core/rng';
 import type { Difficulty, TankState } from '../core/types';
+import { iaiHits, iaiRoute } from '../combat/iai';
 import { inSlash, simulateLeap, slashBox } from '../combat/melee';
 import { WEAPONS } from '../data/weapons';
 import type { WeaponDef, WeaponId } from '../data/weapons';
@@ -27,7 +28,7 @@ export type SwordStep =
 
 /** 近接のわざ（刺突）を持つユニット */
 export const meleeWeapon = (b: Battle, t: TankState): WeaponDef | null => {
-  const id = b.defOf(t).weapons.find((w) => WEAPONS[w].melee);
+  const id = b.defOf(t).weapons.find((w) => WEAPONS[w].melee && !WEAPONS[w].iaiBodies);
   return id ? WEAPONS[id] : null;
 };
 /** 近接職（刺突・特攻・盾のどれかを持つ。復活の祈りは盾の仕組みを借りているだけなので数えない） */
@@ -94,6 +95,33 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
     }
   }
   if (!me.grounded) return { kind: 'end' };
+  const dash = b.weaponFor(me, def.weapons[0]);
+  if (dash.iaiBodies) {
+    const ready = (id: WeaponId) => def.weapons.includes(id) && b.usable(me, id) && b.cooldownLeft(me, id) <= 0;
+    let best: SwordStep | undefined;
+    let hits = 0;
+    if (ready(dash.id)) {
+      const bodies = dash.iaiBodies;
+      for (const facing of [1, -1] as const) {
+        for (let angle = 0; angle <= 90; angle += 5) {
+          for (const a of angle > 0 && angle <= 45 ? [angle, -angle] : [angle]) {
+            const route = iaiRoute(b.terrain, me, def, a, facing, bodies);
+            if (b.terrain.firstSolidBelow(Math.floor(route.x), Math.floor(route.y)) < 0) continue;
+            const n = foes.filter((o) => !o.hidden && iaiHits(route, def, o, b.defOf(o))).length
+              + (def.summonBreaker ? b.turrets.filter(q => q.team !== me.team && iaiHits(route, def, q, { hitbox: { w: 20, h: 24 } })).length : 0);
+            if (n > hits) {
+              best = { kind: 'leap', weaponId: dash.id, facing, angle: a, power: 100 };
+              hits = n;
+            }
+          }
+        }
+      }
+    }
+    if (best && (hits > 1 || !ready('smoke_flash'))) return best;
+    if (ready('smoke_flash') || (!me.smokeBoost && ready('smoke_step'))) return { kind: 'shoot' };
+    if (best) return best;
+    if (pounced && !hideW) return { kind: 'end' };
+  }
   // 1a) 影分身：弱ってきて敵が近いなら、分身を残して次の一撃をかわす（DECISIONS 259：以前は届かない時しか使わなかった）
   // 跳び掛かりが残っているうちは使わない（跳び掛かったあとでも使えるので、先に使うと一撃を捨てることになる。DECISIONS 298）
   if (decoyReady && !b.realtime && (pounced || !leapW) && me.hp < me.maxHp * 0.6 && foes.some((o) => Math.hypot(o.x - me.x, o.y - me.y) < 220)) {
@@ -119,7 +147,7 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   // 2) 特攻：軌跡が敵の体を通る跳び方を探す（当たる敵が多いほど、着地が安全なほど良い）
   // 闇討ちは1手番に1回・クールタイム中は使えない
   const ready = (w: WeaponDef) => !(w.leap?.hide && me.hiddenUsed && !b.realtime) && !pounced && b.cooldownLeft(me, w.id) <= 0 && (b.realtime || b.usable(me, w.id));
-  const leaps = def.weapons.map((w) => WEAPONS[w]).filter((w) => w.leap && ready(w));
+  const leaps = def.weapons.map((w) => b.weaponFor(me, w)).filter((w) => w.leap && !w.iaiBodies && ready(w));
   // 固有の跳躍（竜爪・天翔・紅の連斬など）は効果が上乗せされるので、当たるなら優先する
   for (const lw of [...leaps].sort((x, y) => Number(x.id === 'leap') - Number(y.id === 'leap'))) {
     let best: { angle: number; power: number; score: number; facing: 1 | -1 } | null = null;

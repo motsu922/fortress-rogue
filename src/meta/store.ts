@@ -9,13 +9,15 @@ import { convertSpares } from './orb';
 const KEY = 'fortress-rogue.save.v1';
 const BEFORE_SOULS = KEY + '.before-souls';
 let needsSave = false;
+let revision = 0;
 
 /** 所持データの保存先（ブラウザの localStorage。使えない環境ではメモリ上のみ） */
 function load(): SaveData {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const old = JSON.parse(raw) as Partial<SaveData>;
+      const old = JSON.parse(raw) as Partial<SaveData> & { revision?: number };
+      if (typeof old?.revision === 'number' && Number.isSafeInteger(old.revision)) revision = Math.max(0, old.revision);
       const loaded = sanitizeSave(old);
       // 旧版で同じ英雄を複数育てた場合の振り分けを端末内に一度だけ控える。
       if (Array.isArray(old?.units) && new Set(old.units.map(u => u?.tank)).size < old.units.length) {
@@ -57,15 +59,18 @@ TRIAL.forEach((id, i) => {
   assignHero(save, u.uid, i);
 });
 
-export function persist(): void {
+export function persist(): boolean {
   try {
     // 試遊で加えた練り直し中のキャラは保存しない（編成に入れていたら外す）
     const units = save.units.filter((u) => !TANKS[u.tank]?.shelved && !TRIAL_ADDED.has(u.uid));
-    const json = JSON.stringify(units.length === save.units.length ? save : { ...save, units, team: TEAM_BEFORE_TRIAL ?? save.team });
+    const data = units.length === save.units.length ? save : { ...save, units, team: TEAM_BEFORE_TRIAL ?? save.team };
+    const json = JSON.stringify({ ...data, revision: ++revision });
+    // 片方の容量不足でももう片方には書く。購入処理は両方の成功を確認する。
+    const queued = notifyStored(KEY, json);
     localStorage.setItem(KEY, json);
-    notifyStored(KEY, json);
+    return queued;
   } catch {
-    /* 保存不可でもプレイは継続 */
+    return false;
   }
 }
 

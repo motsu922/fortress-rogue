@@ -201,6 +201,8 @@ test('ガチャ：英雄召喚の10連で初回の仲間と重複の魂が保存
   await tapNamedIn(page, 'Title', 'dock-summon'); // 召喚（上の帯のアイコン）
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Gacha'));
   await page.screenshot({ path: 'e2e/screenshots/gacha.png' });
+  await dragLogical(page, 810, 652, 0, -130);
+  expect((await saveData(page))?.totalPulls ?? 0).toBe(0);
   await tapNamedIn(page, 'Gacha', 'pull-10');
   // 抽選済みの10枚を、演出をスキップした後の一覧と照合する
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Summon'));
@@ -235,10 +237,17 @@ test('ガチャ：英雄召喚の10連で初回の仲間と重複の魂が保存
       ((o as Phaser.GameObjects.Container).getByName('pull-reward') as Phaser.GameObjects.Text).text);
   });
   expect(rewards.filter(t => t.includes('魂 +1'))).toHaveLength(10 - (unique.size - initial.length));
+  await tapNamedIn(page, 'Gacha', 'pick-result-9');
+  const selected = await page.evaluate(() => {
+    const overlay = (window as unknown as { __gacha: { overlay: Phaser.GameObjects.Container } }).__gacha.overlay;
+    const actions = overlay.list.find(o => 'getByName' in o && (o as Phaser.GameObjects.Container).getByName('chosen-hero')) as Phaser.GameObjects.Container;
+    return (actions.getByName('chosen-hero') as Phaser.GameObjects.Text).text;
+  });
+  expect(selected).toBe(TANKS[ids[9] as keyof typeof TANKS].name);
   // OK（表示直後のフレームでは反応しないことがあるため、閉じるまで再タップ）
   await expect
     .poll(async () => {
-      await tapLogical(page, 640, 668);
+      await tapNamedIn(page, 'Gacha', 'gacha-ok');
       await page.waitForTimeout(300);
       return page.evaluate(() => !!(window as unknown as { __gacha: any }).__gacha.overlay);
     }, { timeout: 20_000 })
@@ -643,12 +652,20 @@ test.describe('タッチでの射撃', () => {
     const fine = { x: 290, y: 266, id: 2 };
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...touchPoints: typeof aim[]) =>
       cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    // タップだけ、なぞり終えた後、ボタン跡を押した時には入れない。
+    await expect.poll(hud).toMatchObject({ ready: false, fine: false });
+    await touch('touchStart', fire);
+    await page.waitForTimeout(160);
+    expect((await hud()).ready).toBe(false);
+    await touch('touchMove', aim);
+    await expect.poll(hud).toMatchObject({ ready: true });
+    await touch('touchEnd');
+    await expect.poll(hud, { timeout: 1000 }).toMatchObject({ ready: false, fine: false });
+    await touch('touchStart', fine);
+    await touch('touchEnd');
+    await expect.poll(hud).toMatchObject({ ready: false, fine: false, shots: 0 });
     for (const cancel of [true, false]) {
       await touch('touchStart', fire);
-      await page.waitForFunction(() => {
-        const h = (window as unknown as { __game: import('phaser').Game }).__game.scene.getScene('Hud');
-        return h.children.getByName('aim-fine')?.input?.enabled;
-      }, null, { timeout: 5000 });
       await touch('touchMove', aim);
       await expect.poll(hud).toMatchObject({ ready: true, angle: 45, visible: true, arrow: false });
       await expect.poll(airAlpha).toBeCloseTo(0.28);
@@ -725,6 +742,7 @@ test('セミリアルタイム：ゲージが満ちたキャラから動き、�
   await page.waitForTimeout(600);
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.phase)).toBe('aiming');
   expect(await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.active.power)).toBeGreaterThan(20);
+  expect(await page.evaluate(() => (window as unknown as { __game: Phaser.Game }).__game.scene.getScene('Hud').children.getByName('aim-fine')?.input?.enabled)).toBe(false);
   await page.screenshot({ path: 'e2e/screenshots/atb.png' });
   await page.mouse.click(box.x + 1188 * sx, box.y + 626 * sx);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.phase)).not.toBe('aiming');
@@ -757,6 +775,11 @@ test('遠征：地図のマスを選ぶと戦闘、勝つとHPを持ったまま
   await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('fortress-rogue.save.v1') ?? '{}').run?.briefed)).toBe(true);
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'e2e/screenshots/expedition-map.png' });
+  await tapNamedIn(page, 'Expedition', 'exp-featured');
+  await tapNamedIn(page, 'Expedition', 'modal-close');
+  await tapNamedIn(page, 'Expedition', 'exp-retreat');
+  await tapNamedIn(page, 'Expedition', 'retreat-cancel');
+  expect((await saveData(page)).run?.briefed).toBe(true);
   // 最初に行けるマス（1階の上のマス）
   const pos = await page.evaluate(() => {
     const sc = (window as unknown as { __game: any }).__game.scene.getScene('Expedition');
@@ -766,7 +789,7 @@ test('遠征：地図のマスを選ぶと戦闘、勝つとHPを持ったまま
   await tapLogical(page, pos.x, pos.y); // マスの説明が開く
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'e2e/screenshots/expedition-node.png' });
-  await tapLogical(page, 640, 510); // 進む
+  await tapNamedIn(page, 'Expedition', 'node-go'); // 進む（絵の有無で位置が違う）
   await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle?.setup?.units);
   // 敵を全員倒したことにして勝つ（味方は少し傷を負う）
   await page.waitForTimeout(500);
@@ -851,6 +874,75 @@ test('ターゲット：狙う時に自分と敵が見える視野へ（指定�
   await page.mouse.up();
 });
 
+
+test('シノ：居合いの照準と1タップ発動、煙幕・紅月一閃の単体攻撃と暗転', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false })));
+  await page.goto('/?trial=shino');
+  await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
+  await page.evaluate(() => {
+    const g = (window as unknown as { __game: Phaser.Game }).__game;
+    g.scene.stop('Title');
+    g.scene.start('Battle', { config: { mode: 'practice', team: [{ tankId: 'shino', pilotId: null }], allyControl: 'all', difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'meadow', seed: 11 } });
+  });
+  await page.waitForFunction(() => (window as unknown as { __battleScene?: import('../src/ui/BattleScene').BattleScene }).__battleScene?.battle);
+  type Scene = import('../src/ui/BattleScene').BattleScene;
+  const state = () => page.evaluate(() => {
+    const s = (window as unknown as { __battleScene: Scene }).__battleScene;
+    const t = s.battle.tanks[0];
+    return { ready: s.isPlayerTurn && !s.battle.actionUsed(t) && t.grounded, id: t.defId, weapon: t.weaponId, shots: t.stats.shots, damage: t.stats.damageDealt, charge: !!s.powerCharge };
+  });
+  await expect.poll(async () => (await state()).ready).toBe(true);
+  await page.waitForTimeout(900);
+  expect(await state()).toMatchObject({ id: 'shino', weapon: 'iai' });
+  await page.screenshot({ path: 'e2e/screenshots/shino-aim.png' });
+  await dragLogical(page, 1188, 626, 26, -25);
+  await tapNamedIn(page, 'Hud', 'fire-btn');
+  await expect.poll(async () => (await state()).shots).toBe(1);
+  expect((await state()).charge).toBe(false);
+  await expect.poll(async () => (await state()).ready, { timeout: 15_000 }).toBe(true);
+  await page.waitForTimeout(400);
+  await tapNamedIn(page, 'Hud', 'weapon-2');
+  expect((await state()).weapon).toBe('smoke_flash');
+  await page.evaluate(() => {
+    const s = (window as unknown as { __battleScene: Scene }).__battleScene;
+    const b = s.battle, t = b.tanks[0];
+    const enemy = b.tanks.find(o => o.team !== t.team)!;
+    Object.assign(enemy, { x: t.x + 52, y: t.y });
+    b.apply({ type: 'face', facing: 1 });
+    b.apply({ type: 'aim', angle: 0 });
+    b.apply({ type: 'power', power: 90 });
+    s.cmdFire();
+  });
+  await page.waitForFunction(() => !!(window as unknown as { __battleScene: Scene }).__battleScene.children.getByName('shino-cut'), null, { timeout: 8000 });
+  await page.screenshot({ path: 'e2e/screenshots/shino-flash.png' });
+  expect((await state()).damage).toBeGreaterThan(0);
+  await page.waitForFunction(() => !(window as unknown as { __battleScene: Scene }).__battleScene.children.getByName('shino-veil'));
+});
+
+test('戦利品の比較で装備してから編成に戻っても報酬は一度だけ', async ({ page }) => {
+  await lowQuality(page);
+  await startBattle(page, 'vsAi');
+  await page.waitForTimeout(1100);
+  await page.evaluate(() => {
+    const s = (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene;
+    s.drops.push({ id: 'w_sword', rarity: 'SR', lv: 3, unitId: 4, x: 0, y: 0 });
+    const b = s.battle as unknown as { tanks: { team: number; alive: boolean }[]; destroy(t: object, cause: string): void; checkEnd(): boolean };
+    for (const t of b.tanks) if (t.team === 0 && t.alive) b.destroy(t, 'hp');
+    b.checkEnd();
+  });
+  await page.waitForFunction(() => (window as unknown as { __game: Phaser.Game }).__game.scene.isActive('Result'));
+  await page.waitForTimeout(600);
+  const first = await saveData(page);
+  await tapNamedIn(page, 'Result', 'loot-gear-0');
+  await page.screenshot({ path: 'e2e/screenshots/loot-comparison.png' });
+  await tapNamedIn(page, 'Result', 'loot-equip-0');
+  await tapNamedIn(page, 'Result', 'modal-close');
+  await tapNamedIn(page, 'Result', 'retry-team');
+  await page.waitForFunction(() => (window as unknown as { __game: Phaser.Game }).__game.scene.isActive('Select'));
+  const after = await saveData(page);
+  expect(after.gear.length).toBe(first.gear.length);
+  expect(after.team[0].weapon).toBe(first.gear.at(-1).uid);
+});
 
 test('戦闘を始め直すと、前の戦闘の軌道・落ちた装備・場が残らない', async ({ page }) => {
   await lowQuality(page);
@@ -989,53 +1081,75 @@ for (const skip of [true, false]) {
   });
 }
 
-test('召喚の演出：SSRが2個のときに赤い光と同時に先バレ音源と振動が1回ずつ発生する', async ({ page }) => {
-  await lowQuality(page);
-  let alertRequests = 0;
-  page.on('request', r => { if (r.url().endsWith('/sfx_summon_alert.mp3')) alertRequests++; });
-  await page.goto('/');
-  await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
-  expect(alertRequests).toBe(0);
-  await tapNamedIn(page, 'Title', 'dock-summon');
-  await page.waitForFunction(() => (window as unknown as { __game: Phaser.Game }).__game.scene.isActive('Gacha'));
-  await expect.poll(() => alertRequests).toBe(1);
-  await page.evaluate(() => {
-    const seen: number[] = [];
-    const played: { red: boolean; rate: number }[] = [];
-    Object.assign(window, { alertSounds: played });
-    const start = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (...args) {
-      const buf = this.buffer;
-      if (buf && buf.numberOfChannels === 2 && Math.abs(buf.duration - 4) < 0.05) {
-        const s = (window as unknown as { __summon?: Phaser.Scene }).__summon;
-        const altar = s?.children.getByName('summon-altar') as Phaser.GameObjects.Container | undefined;
-        const light = altar?.getByName('summon-alert') as Phaser.GameObjects.Graphics | undefined;
-        played.push({ red: !!light?.visible, rate: this.playbackRate.value });
-      }
-      start.apply(this, args);
-    };
-    Object.defineProperty(navigator, 'vibrate', { configurable: true, writable: true, value: (ms: number) => { seen.push(ms); return true; } });
-    Object.assign(window, { pulses: seen });
-    const g = (window as unknown as { __game: Phaser.Game }).__game;
-    const ssr = { banner: 'tank', id: 'star_princess', rarity: 'SSR', isNew: false, soulTotal: 1 };
-    const sc = g.scene.getScene('Summon');
-    // 発生時刻だけ固定し、画面更新をまたいでも1回しか発火しないことを確認する。
-    sc.events.once('create', () => Object.assign(sc, { ritual: { tint: 'violet', alertAt: 1612, vibrateAt: 1612 } }));
-    g.scene.getScene('Gacha').scene.start('Summon', { results: [ssr, ssr] });
+for (const color of ['red', 'rainbow'] as const) {
+  const lightId = color === 'rainbow' ? 'summon-rainbow' : 'summon-alert';
+  test(`召喚の演出：${color === 'red' ? '赤は1音' : '虹は0.2秒差で2音'}、SSR2個で白フラッシュと振動は各1回`, async ({ page }) => {
+    await lowQuality(page);
+    let alertRequests = 0;
+    page.on('request', r => { if (r.url().endsWith('/sfx_summon_alert.mp3')) alertRequests++; });
+    await page.goto('/');
+    await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
+    expect(alertRequests).toBe(0);
+    await tapNamedIn(page, 'Title', 'dock-summon');
+    await page.waitForFunction(() => (window as unknown as { __game: Phaser.Game }).__game.scene.isActive('Gacha'));
+    await expect.poll(() => alertRequests).toBe(1);
+    type AlertSound = { lit: boolean; rate: number; at: number; flashing: boolean };
+    await page.evaluate(({ color, lightId }) => {
+      const seen: number[] = [];
+      const played: AlertSound[] = [];
+      const flashes: number[][] = [];
+      Object.assign(window, { alertSounds: played, flashes });
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        const buf = this.buffer;
+        if (buf && buf.numberOfChannels === 2 && Math.abs(buf.duration - 4) < 0.05) {
+          const s = (window as unknown as { __summon?: Phaser.Scene }).__summon;
+          const altar = s?.children.getByName('summon-altar') as Phaser.GameObjects.Container | undefined;
+          const light = altar?.getByName(lightId) as Phaser.GameObjects.Graphics | undefined;
+          played.push({ lit: !!light?.visible, rate: this.playbackRate.value, at: args[0] ?? 0,
+            flashing: !!s?.cameras.main.flashEffect.isRunning });
+        }
+        start.apply(this, args);
+      };
+      Object.defineProperty(navigator, 'vibrate', { configurable: true, writable: true, value: (ms: number) => { seen.push(ms); return true; } });
+      Object.assign(window, { pulses: seen });
+      const g = (window as unknown as { __game: Phaser.Game }).__game;
+      const ssr = { banner: 'tank', id: 'star_princess', rarity: 'SSR', isNew: false, soulTotal: 1 };
+      const sc = g.scene.getScene('Summon');
+      // 色と発生時刻を固定。効果音と同じタイミングでカメラ全体が白くなることを確認する。
+      sc.events.once('create', () => {
+        Object.assign(sc, { ritual: { tint: 'violet', alertColor: color, alertAt: 1612, vibrateAt: 1612 } });
+        sc.cameras.main.on('cameraflashstart', (_camera: unknown, _fx: unknown, _ms: number, r: number, g: number, b: number) => {
+          flashes.push([r, g, b]);
+        });
+      });
+      g.scene.getScene('Gacha').scene.start('Summon', { results: [ssr, ssr] });
+    }, { color, lightId });
+    await page.waitForFunction(lightId => {
+      const sc = (window as unknown as { __summon?: Phaser.Scene }).__summon;
+      const altar = sc?.children.getByName('summon-altar') as Phaser.GameObjects.Container | undefined;
+      return (altar?.getByName(lightId) as Phaser.GameObjects.Graphics | undefined)?.visible;
+    }, lightId, { timeout: 15_000 });
+    await page.waitForTimeout(470);
+    await page.screenshot({ path: `e2e/screenshots/${lightId}.png` });
+    expect(await page.evaluate(() => (window as unknown as { pulses: number[] }).pulses)).toEqual([35]);
+    expect(alertRequests).toBe(1);
+    const result = await page.evaluate(() => {
+      const w = window as unknown as { alertSounds: AlertSound[]; flashes: number[][]; __summon: Phaser.Scene };
+      return { played: w.alertSounds, flashes: w.flashes, flashing: w.__summon.cameras.main.flashEffect.isRunning };
+    });
+    expect(result.flashes).toEqual([[255, 255, 255]]);
+    expect(result.flashing).toBe(false);
+    expect(result.played).toHaveLength(color === 'rainbow' ? 2 : 1);
+    expect(result.played[0]).toMatchObject({ lit: true, rate: 1, flashing: true });
+    if (color === 'rainbow') {
+      expect(result.played[1].rate).toBe(1);
+      expect(result.played[1].at - result.played[0].at).toBeCloseTo(0.2, 6);
+    }
+    await tapNamedIn(page, 'Summon', 'summon-skip');
+    await page.waitForFunction(() => (window as unknown as { __game: Phaser.Game }).__game.scene.isActive('Gacha'));
   });
-  await page.waitForFunction(() => {
-    const sc = (window as unknown as { __summon?: Phaser.Scene }).__summon;
-    const altar = sc?.children.getByName('summon-altar') as Phaser.GameObjects.Container | undefined;
-    return (altar?.getByName('summon-alert') as Phaser.GameObjects.Graphics | undefined)?.visible;
-  }, null, { timeout: 15_000 });
-  await page.waitForTimeout(470);
-  await page.screenshot({ path: 'e2e/screenshots/summon-alert.png' });
-  expect(await page.evaluate(() => (window as unknown as { pulses: number[] }).pulses)).toEqual([35]);
-  expect(alertRequests).toBe(1);
-  expect(await page.evaluate(() => (window as unknown as { alertSounds: unknown[] }).alertSounds)).toEqual([{ red: true, rate: 1 }]);
-  await tapNamedIn(page, 'Summon', 'summon-skip');
-  await page.waitForFunction(() => (window as unknown as { __game: Phaser.Game }).__game.scene.isActive('Gacha'));
-});
+}
 
 test('召喚の演出：祭壇→順に札をめくる→SSRの詳細→一覧', async ({ page }) => {
   await lowQuality(page);
@@ -1756,7 +1870,7 @@ test('はじめての案内：1-5 の後にストーリー画面で召喚の案�
   expect(g.gems).toBe(GACHA.freePulls ? 1600 : 1500);
 });
 
-test('はじめての案内：1-1 の戦闘（セミリアルタイム）で操作の説明が出て、ゲージ・わざ・発射ボタンを指す', async ({ page }) => {
+test('はじめての案内：1-1 の初回は実際に角度、パワー、発射を操作して案内を終える', async ({ page }) => {
   await page.addInitScript((sv) => {
     localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false }));
     localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({ ...sv, tutorial: {} }));
@@ -1770,14 +1884,22 @@ test('はじめての案内：1-1 の戦闘（セミリアルタイム）で操�
   await tapNamedIn(page, 'Story', 'story-go');
   await tapNamedIn(page, 'Story', 'dialogue-skip');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
+  await tapNamedIn(page, 'Select', 'dock-summon');
+  await tapNamedIn(page, 'Gacha', 'gacha-select');
+  await tapNamedIn(page, 'Select', 'dock-settings');
+  await tapNamedIn(page, 'Settings', 'settings-back');
   await tapLogical(page, 1130, 676);
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.getScene('Hud')?.coachStep >= 0, null, { timeout: 30_000 });
   await page.waitForTimeout(400);
-  for (let i = 0; i < 6; i++) {
-    await page.screenshot({ path: `e2e/screenshots/tutorial-battle-${i}.png` });
-    await tapNamedIn(page, 'Hud', 'coach-next');
-  }
-  expect((await saveData(page)).tutorial.battle).toBe(2);
+  const step = () => page.evaluate(() => ((window as unknown as { __game: Phaser.Game }).__game.scene.getScene('Hud') as unknown as { coachStep: number }).coachStep);
+  await page.screenshot({ path: 'e2e/screenshots/tutorial-battle-0.png' });
+  await dragLogical(page, 1188, 626, 54, -65);
+  await expect.poll(step).toBe(1);
+  await tapNamedIn(page, 'Hud', 'fire-btn');
+  await expect.poll(step).toBe(2);
+  await page.screenshot({ path: 'e2e/screenshots/tutorial-battle-2.png' });
+  await tapNamedIn(page, 'Hud', 'fire-btn');
+  await expect.poll(async () => (await saveData(page)).tutorial.battle).toBe(2);
 });
 
 /** ストーリーのステージから編成画面へ（初めて挑む：会話はスキップ） */
@@ -2215,7 +2337,7 @@ test('戦場の味方をタップすると、そのキャラの手動／オー�
   await toggleTo(before);
 });
 
-test('日替わりの収集イベント：タイトルのポスターから入り、全部倒すと報酬・回数が1つ減る（DECISIONS 470）', async ({ page }) => {
+test('日替わりの収集イベント：タイトルのポスターから入り、再挑戦で残り1回を使い切り、全部倒すと報酬（DECISIONS 470）', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -2239,11 +2361,23 @@ test('日替わりの収集イベント：タイトルのポスターから入�
   await tapLogical(page, 1130, 676);
   await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
   await page.waitForTimeout(500);
+  expect((await saveData(page)).dailyEvent.used).toBe(1);
+  await tapNamedIn(page, 'Hud', 'menu');
+  await page.screenshot({ path: 'e2e/screenshots/daily-retry.png' });
+  await tapNamedIn(page, 'Hud', 'pause-retry');
+  await expect.poll(async () => (await saveData(page)).dailyEvent.used).toBe(2);
+  await page.waitForTimeout(600);
+  await tapNamedIn(page, 'Hud', 'menu');
+  await tapNamedIn(page, 'Hud', 'pause-retry');
+  expect((await saveData(page)).dailyEvent.used).toBe(2);
+  await tapLogical(page, 640, 280);
   // 波ごとに出てくる魔物を倒し続ける
   for (let i = 0; i < 12; i++) {
     const over = await page.evaluate(() => {
       const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
       for (const t of b.tanks) if (t.team !== 0 && t.alive) b.destroy(t, 'hp');
+      // テストでは手番中の時間が止まるため、雑魚更新の最後と同じ判定を呼ぶ。
+      b.spawnWaveIfClear();
       b.checkEnd();
       return b.phase === 'over';
     });
@@ -2254,6 +2388,6 @@ test('日替わりの収集イベント：タイトルのポスターから入�
   const r = await page.evaluate(() => (window as unknown as { __result: any }).__result);
   expect(r.dailyEvent).toBeTruthy();
   const s = await saveData(page);
-  expect(s.dailyEvent.used).toBe(1);
+  expect(s.dailyEvent.used).toBe(2);
   await page.screenshot({ path: 'e2e/screenshots/daily_event_result.png' });
 });

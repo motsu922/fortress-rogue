@@ -70,6 +70,7 @@ export const HERO_SHOTS: Partial<Record<TankId, HeroShot>> = {
   // 影の残像
   shadow_hunter: { thing: '影の矢', fx: 'shadow', len: 24, ghost: true, colors: [0x9a5aff, 0x2a1a40] },
   abyss_knight: { thing: '黒い魔剣の刃', fx: 'shadow', len: 22, ghost: true, colors: [0xb040ff, 0x200a30] },
+  shino: { thing: '煙玉', fx: 'shadow', len: 14, ghost: true, colors: [0xa980ff, 0x433359] },
   phantom: { thing: 'クナイ', fx: 'shadow', len: 16, ghost: true, colors: [0xff4a5a, 0x2a1a30] },
   cat_blades: { thing: '肉球の手裏剣', fx: 'shadow', len: 13, spin: 'fast', ghost: true, colors: [0xff9ad0, 0x40203a] },
   // 聖なる光

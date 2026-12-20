@@ -11,6 +11,12 @@ export const MENU_BG_IDS: MenuBgId[] = ['guild', 'camp', 'dusk', 'day'];
 export const menuBgKey = (id: MenuBgId) => `menu_bg_${id}`;
 export const menuBgUrl = (id: MenuBgId) => `ui/menu_bg_${id}.webp`;
 
+export const DESTINATIONS = 'home-destinations';
+
+export function loadMenuBg(scene: Phaser.Scene, id: MenuBgId) {
+  if (!scene.textures.exists(menuBgKey(id))) scene.load.image(menuBgKey(id), menuBgUrl(id));
+}
+
 /** 見せたい所（横）：ギルドは暖炉と掲示板、野営地はたき火、夕暮れは浮遊城、昼は橋と城 */
 const FOCUS_X: Record<MenuBgId, number> = { guild: 0.3, camp: 0.3, dusk: 0.3, day: 0.4 };
 

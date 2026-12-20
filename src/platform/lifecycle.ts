@@ -10,7 +10,7 @@ import { flushNativeStorage, isNativeApp } from './native';
 export function installLifecycle(): void {
   const hide = () => {
     persist();
-    flushNativeStorage();
+    void flushNativeStorage();
     audio.suspend();
   };
   const show = () => audio.wake();

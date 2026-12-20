@@ -30,7 +30,7 @@ export const MISSIONS: readonly MissionDef[] = [
   { id: 'm_win3', name: '戦闘で3回勝つ', kind: 'win', need: 3, reward: { gems: 300 } },
   { id: 'm_pull', name: '英雄召喚を1回する', kind: 'pull', need: 1, reward: { stone: 5 } },
   { id: 'm_enhance', name: '英雄か装備を1回強化する', kind: 'enhance', need: 1, reward: { book_m: 2 } },
-  { id: 'm_ad', name: 'ショップで広告を1回見る', kind: 'ad', need: 1, reward: { gems: 200 } },
+  { id: 'm_ad', name: '報酬の広告を1回見る', kind: 'ad', need: 1, reward: { gems: 200 } },
 ];
 /** 全部受け取ると、さらにもらえる */
 export const MISSION_ALL_BONUS: ShopBag = { gems: 500 };

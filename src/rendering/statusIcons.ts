@@ -60,6 +60,7 @@ export function statusMarks(s: {
   soulMark?: unknown;
   regenBuff?: unknown;
   buff?: unknown;
+  smokeBoost?: number;
 }): StatusMark[] {
   const out: StatusMark[] = [];
   if (s.poison) out.push(s.poison.burn ? 'burn' : 'poison');
@@ -72,6 +73,6 @@ export function statusMarks(s: {
   if (s.vuln) out.push('vuln');
   if (s.soulMark) out.push('soul');
   if (s.regenBuff) out.push('regen');
-  if (s.buff) out.push('buff');
+  if (s.buff || s.smokeBoost) out.push('buff');
   return out;
 }

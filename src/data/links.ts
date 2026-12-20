@@ -163,6 +163,7 @@ export const LINK_BY_ID: Record<string, LinkDef> = {
   iron_gunner: { name: '徹甲の加工', kind: 'pierce', value: 2, also: [{ kind: 'power', value: 0.2 }], look: { proj: 'iron_gunner', color: 0xff7040 } },
   cat_blades: { name: '猫の気まぐれ', kind: 'knockback', value: 160, also: [{ kind: 'homing', value: 140 }], look: { proj: 'cat_blades', color: 0xe8e0ff } },
   shadow_assassin: { name: '影の貫き', kind: 'pierce', value: 2, also: [{ kind: 'vuln', value: 0.3 }] , awaken: { kind: 'execute', name: '影の処刑', color: 0xa040ff } },
+  shino: { name: '抜刀', kind: 'pierce', value: 2, also: [{ kind: 'power', value: 0.25 }], awaken: { kind: 'crimsonSlash', name: '紅月一閃', color: 0xff3355 } },
   hood_sword: { name: '紅い執念', kind: 'drain', value: 0.3, also: [{ kind: 'power', value: 0.25 }] , awaken: { kind: 'crimsonSlash', name: '紅の斬閃', color: 0xff3040 } },
   sakura_miko: { name: '桜の加護', kind: 'heal', value: 90, also: [{ kind: 'scatter', value: 3 }], look: { proj: 'sakura_miko', color: 0xff9ac8, spin: true } },
   twilight_priest: { name: '黄昏の吸命', kind: 'drain', value: 0.5, also: [{ kind: 'homing', value: 140 }], look: { proj: 'twilight_priest', color: 0xffa060, spin: true } },

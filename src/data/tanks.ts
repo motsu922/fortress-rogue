@@ -50,6 +50,7 @@ export type LimitedId =
   | 'sakura_miko'
   | 'dragonblood'
   | 'hood_sword'
+  | 'shino'
   | 'shadow_guard'
   | 'drax'
   | 'shadow_hunter'
@@ -308,6 +309,8 @@ export interface TankDef {
   regen?: number;
   /** 不死：1回だけ、倒れても最大HPのこの割合で起き上がる（骸骨戦士。DECISIONS 163） */
   reviveOnce?: number;
+  /** HPで倒れてから起き上がるまでの全体の手番数 */
+  reviveTurns?: number;
   /** 号令：自分の手番開始時、radius 内の味方に攻撃 attack 倍（1回の攻撃） */
   rallyAura?: { radius: number; attack: number };
   /** ガチャ限定キャラ */
@@ -908,7 +911,7 @@ const HEROES: TankDef[] = [
     epithet: '赤襟巻の盗賊',
     nameEn: 'REN',
     role: '闇討ち',
-    description: '影に紛れる盗賊。打たれ弱いが身軽で、跳ぶのに移動力を使わず、跳び掛かりが当たると移動力が戻るので「跳び掛かって離れる」が得意。スロウの罠で敵の動きを遅くし、隠れ身で身を隠す。背中から跳び掛かると2倍。',
+    description: '影に紛れる盗賊。6体分を一瞬で斬り抜け、背中から斬ると威力が2倍になる。スロウの罠と隠れ身で敵を翻弄する。',
     maxHp: 980,
     summonBreaker: 3,
     antiSummonAura: 0.5,
@@ -922,7 +925,7 @@ const HEROES: TankDef[] = [
     delayMult: 0.9,
     initiative: 0,
     weapons: ['stab', 'snare', 'ambush'],
-    trait: { name: '影走り', text: '跳び掛かりは背中から当てると2倍・跳ぶのに移動力を使わない・フックの消費が半分・跳び掛かりが当たると移動力が40戻り、跳び掛かって離れる・跳び掛かりで敵の使い魔・召喚した兵も斬れる（3倍）・いるだけで敵の使い魔・召喚した兵の攻撃が半分' },
+    trait: { name: '影走り', text: '背後から斬ると威力2倍・跳ぶときの移動力消費なし・フックの消費半分・命中で移動力が40戻る・使い魔と召喚兵には威力3倍、受ける攻撃は半分' },
     stabEffect: { kind: 'backstab', mult: 2 },
     freeJump: true,
     hookCostMult: 0.5,
@@ -938,7 +941,7 @@ const HEROES: TankDef[] = [
     ratings: { hp: 1, power: 3, mobility: 5, delay: 5 },
     delayTrait: '俊敏 ×0.90',
     projectile: 'blade',
-    weaponNames: { stab: '跳び掛かり', snare: 'スロウの罠', ambush: '隠れ身' },
+    weaponNames: { stab: '影斬り', snare: 'スロウの罠', ambush: '隠れ身' },
   },
   {
     id: 'medic',
@@ -1104,7 +1107,7 @@ const LIMITED: TankDef[] = [
     weaponNames: { bullet_pierce: '徹甲弾', drill_shot: '掘削弾', rail: '狙撃弾' } }),
   // ── 盗賊 ──
   limited('phantom', { id: 'cat_blades', rarity: 'SR', name: 'ミャオ', epithet: '猫耳の双剣士', nameEn: 'MYAO', role: '近接・奇襲',
-    description: '気まぐれな猫族の双剣使い。猫の爪で引っかかれた敵は、しばらく動きが鈍る。',
+    description: '気まぐれな猫族の双剣使い。弧を描いて跳び、触れた敵を次々と斬り抜ける。猫の爪で斬られた敵はしばらく動きが鈍る。',
     maxHp: 1140, antiAir: 3, groundAura: 1, airAmbush: 3, rangedHunt: 1.8, weapons: ['stab', 'swap_blade', 'ambush'], stabEffect: { kind: 'slow', amount: 90 }, signature: 'swap_blade', catLanding: { fullDrop: 200, max: 2 },
     trait: { name: '猫の着地', text: '高い所から跳び掛かるほど強い（跳んだ所から200下で最大×2）・当たった敵にスロウ・跳ぶのに移動力不要・当てると移動力が戻る・近接でない敵（後衛）への跳び掛かりは1.8倍・空を飛ぶ・宙にいる敵への跳び掛かりは3倍・いるだけで敵は羽ばたき・肩代わりができない・空から近くに降りてきた敵を斬り返す' },
     weaponNames: { stab: '猫跳び', swap_blade: '猫だまし', ambush: '猫隠れ' } }),
@@ -1270,6 +1273,14 @@ const LIMITED: TankDef[] = [
     trait: { name: '師の教え', text: '師の教えを受けた仲間は、次の攻撃が1.35倍・わざの待ちが自分の手番1回ぶん縮む・魔弾は敵の近くで敵へ曲がる' },
     barrelStyle: 'staff', projectile: 'orb',
     weaponNames: { normal: '魔弾', thunder: '雷の教え', rally: '師の教え' } }),
+  limited('phantom', { id: 'shino', rarity: 'SSR', name: 'シノ', epithet: '紅月のくノ一', nameEn: 'SHINO', role: '居合い・瞬間移動',
+    description: '抜いた刃が見える頃には、もう敵の背後。煙幕で間合いを詰め、並んだ敵を居合いで斬り抜ける。強敵には渾身の一閃を放つ。',
+    maxHp: 990, firepower: 1.4, defense: 22, delayMult: 0.85, delayTrait: '俊敏 ×0.85',
+    projectile: 'bomb', weapons: ['iai', 'smoke_step', 'smoke_flash'], signature: 'smoke_flash',
+    weaponNames: { iai: '居合い斬り', smoke_step: '煙幕・影渡り', smoke_flash: '煙幕・紅月一閃' },
+    ratings: { hp: 1, power: 5, mobility: 5, delay: 5 },
+    statSkill: undefined, stabEffect: undefined, hitRefundMove: undefined,
+    trait: { name: '忍び足', text: '跳ぶときの移動力消費がなく、フックの消費は半分。煙幕で敵の間へ飛び込める。' } }),
   // ── 計画の枠の外（残しているキャラ） ──
   limited('guardian', { id: 'shadow_guard', enemyOnly: true, rarity: 'SR', name: '影盾の騎士', nameEn: 'SHADOW GUARD', role: '防御・壁役',
     description: '影の大盾を構える騎士。守りの壁を築き、そばの仲間への攻撃を和らげる。',
@@ -1543,8 +1554,8 @@ const MONSTERS: TankDef[] = [
   variant('vulcan', {
     id: 'skeleton_warrior', monster: true, name: '骸骨戦士', nameEn: 'SKELETON WARRIOR', rarity: 'R', role: '不死',
     description: '古戦場から起き上がった骸骨の戦士。錆びた剣を投げつける。一度倒しても、骨を鳴らして起き上がる。',
-    maxHp: 900, moveRange: 90, reviveOnce: 0.4, weapons: ['normal', 'double', 'snare'],
-    trait: { name: '不死', text: '1回だけ、倒れても HP 40% で起き上がる' },
+    maxHp: 900, moveRange: 90, reviveOnce: 0.4, reviveTurns: 3, weapons: ['normal', 'double', 'snare'],
+    trait: { name: '不死', text: '1回だけ、倒れてから3手番後にHP40%で復活する。全滅すると復活しない。' },
     barrelStyle: 'axe', hitbox: { w: 12, h: 24 }, weakPoints: head(-3, -24), barrel: { pivotX: 5, pivotY: -12, length: 12 }, projectile: 'blade',
     weaponNames: { normal: '錆びた剣', double: '二連投げ', snare: '骨の鎖' },
   }),

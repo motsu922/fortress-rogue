@@ -182,8 +182,13 @@ class AudioEngine {
       .catch(() => undefined)
       .finally(() => this.loadingSfx.delete(id));
   }
-  /** 音源を鳴らす。読み込めていなければ false（呼び出し側が合成音で鳴らす） */
+  /** 音源を鳴らす。読み込めていなければ null（呼び出し側が合成音で鳴らす） */
   private sample(id: SfxId, vol = 1, rate = 1, when = 0): AudioBufferSourceNode | null {
+    if (!this.ctx) return null;
+    return this.sampleAt(id, this.ctx.currentTime + when, vol, rate);
+  }
+
+  private sampleAt(id: SfxId, startAt: number, vol = 1, rate = 1): AudioBufferSourceNode | null {
     const buf = this.sfxBufs.get(id);
     if (!buf || !this.ctx || !this.sfxBus) return null;
     const src = this.ctx.createBufferSource();
@@ -192,7 +197,7 @@ class AudioEngine {
     const g = this.ctx.createGain();
     g.gain.value = vol * (SFX_VOL[id] ?? SFX_DEFAULT_VOL);
     src.connect(g).connect(this.sfxBus);
-    src.start(this.ctx.currentTime + when);
+    src.start(startAt);
     return src;
   }
   /** 同じ音が続けて鳴ると機械的に聞こえるので、高さを少しだけ揺らす */
@@ -247,14 +252,25 @@ class AudioEngine {
     }
   }
 
-  /** 赤い光と同時に原音を等速で鳴らす。音源が使えない時だけ従来の合成音で補う。 */
-  summonAlert() {
-    if (!this.ok || !this.ctx || this.sample('summon_alert')) return;
-    this.tone('sine', 960, 325, 0.115, 0.28);
-    this.tone('triangle', 1650, 720, 0.055, 0.095);
-    const ctx = this.ctx;
+  /** 虹の2音は同じ音声時計から予約し、描画の遅れに左右されないようにする。 */
+  summonAlert(color: 'red' | 'rainbow') {
+    if (!this.ok || !this.ctx) return;
+    const start = this.ctx.currentTime;
+    const repeatSec = 0.2;
+    if (this.sampleAt('summon_alert', start)) {
+      if (color === 'rainbow') this.sampleAt('summon_alert', start + repeatSec);
+      return;
+    }
+    this.synthAlert(this.ctx, 0);
+    if (color === 'rainbow') this.synthAlert(this.ctx, repeatSec);
+  }
+
+  /** 原音がまだ使えない時も赤と虹で回数を分ける。 */
+  private synthAlert(ctx: AudioContext, when: number) {
+    this.tone('sine', 960, 325, 0.115, 0.28, when);
+    this.tone('triangle', 1650, 720, 0.055, 0.095, when);
     for (const [ratio, delay, volume] of [[1, 0, 0.17], [1.009, 0.009, 0.084], [2, 0, 0.034], [1, 0.155, 0.04]]) {
-      const start = ctx.currentTime + 0.086 + delay;
+      const start = ctx.currentTime + when + 0.086 + delay;
       const osc = ctx.createOscillator(), gain = ctx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(520 * ratio, start);

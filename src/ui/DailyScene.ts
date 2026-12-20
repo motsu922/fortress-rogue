@@ -12,7 +12,7 @@ import { todayKey } from '../meta/shop';
 import { persist, save } from '../meta/store';
 import { currencyIcon, walletBar } from './currency';
 import { materialIcon } from './materialIcon';
-import { menuBg } from './menuBg';
+import { loadMenuBg, menuBg } from './menuBg';
 import { services } from './services';
 import { COLORS, NeonButton, drawCard, fadeIn, headerBar, textJP } from './widgets';
 
@@ -27,6 +27,10 @@ export class DailyScene extends Phaser.Scene {
   init(data: { back?: { scene: string; data?: object } }) {
     if (data?.back) this.back = data.back;
     this.day = todayKey();
+  }
+
+  preload() {
+    loadMenuBg(this, 'guild');
   }
 
   create() {

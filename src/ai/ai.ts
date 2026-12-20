@@ -1,4 +1,5 @@
 import { CONQUEST } from '../data/conquest';
+import { flashTarget, smokeLanding } from '../combat/iai';
 import { simulateShot, spawnShot } from '../combat/shot';
 import type { TracedImpact } from '../combat/shot';
 import { BLOOM, MIASMA, barrelGeometry, hitboxOf, TURRET, WRATH_BURST_MULT } from '../core/battle';
@@ -262,6 +263,20 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       v += safe * 60;
     }
     return { score: v, expectedDamage: 0, selfDamage: 0, impacts };
+  }
+  if (weapon?.smoke) {
+    const impact = impacts.find((i) => i.kind !== 'out');
+    const at = impact && smokeLanding(battle.terrain, shooter, impact);
+    const miss = { score: -200, expectedDamage: 0, selfDamage: 0, impacts };
+    if (!at) return miss;
+    if ('boost' in weapon.smoke) {
+      const d = Math.min(...tanks.filter((o) => o.alive && o.team !== shooter.team && !o.hidden).map((o) => Math.hypot(o.x - at.x, o.y - at.y)));
+      return { ...miss, score: shooter.smokeBoost ? 0 : Math.max(0, 240 - d * 0.65) };
+    }
+    const o = flashTarget(at, shooter, tanks, weapon.smoke.radius, (t) => battle.defOf(t));
+    if (!o) return miss;
+    const expectedDamage = weapon.smoke.damage * battle.defOf(shooter).firepower * battle.defOf(o).armor * (shooter.smokeBoost ?? 1);
+    return { ...miss, score: expectedDamage - Math.hypot(o.x - at.x, o.y - at.y), expectedDamage };
   }
   // 影渡り：撃った本人が着弾点へ移る。高い所・安全な所へ、弱っていれば敵から離れる所へ
   if (weapon?.blink) {

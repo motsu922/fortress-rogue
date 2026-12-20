@@ -107,6 +107,7 @@ export function pullWithTicket(save: SaveData, rng: Rng): PullResult | null {
   if ((save.ssrTickets ?? 0) <= 0) return null;
   save.ssrTickets = (save.ssrTickets ?? 0) - 1;
   if (save.ssrTickets <= 0) delete save.ssrTickets;
+  noteDaily(save, 'pull');
   return rollOne(save, 'tank', 'SSR', false, rng, false);
 }
 

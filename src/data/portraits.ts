@@ -17,7 +17,7 @@ export const PORTRAITS: readonly TankId[] = [
   // 銃士
   'gambler', 'phantom_mirage', 'iron_gunner', 'quick_gunner', 'magic_marksman', 'cannon_princess',
   // 盗賊
-  'phantom', 'cat_blades', 'acrobat', 'shadow_assassin', 'hood_sword',
+  'phantom', 'cat_blades', 'acrobat', 'shadow_assassin', 'hood_sword', 'shino',
   // 聖職者
   'medic', 'sakura_miko', 'twilight_priest', 'flower_fairy', 'saint', 'harmonia',
 ];

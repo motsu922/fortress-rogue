@@ -1,6 +1,6 @@
 import { FineAimTracker, type AimFeedback, type AimSensitivity } from './aimFine';
 import { AimFeedbackPlayer } from './aimFeedback';
-import { menuBg } from './menuBg';
+import { loadMenuBg, menuBg } from './menuBg';
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { persist, resetSave, save } from '../meta/store';
@@ -24,6 +24,10 @@ export class SettingsScene extends Phaser.Scene {
 
   init(data: { back?: { scene: string; data?: object } }) {
     this.back = data?.back ?? { scene: 'Title' };
+  }
+
+  preload() {
+    loadMenuBg(this, 'guild');
   }
 
   create() {

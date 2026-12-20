@@ -64,6 +64,8 @@ export function pitTarget(env: PhysicsEnv, p: Projectile, x: number, y: number):
 }
 
 export interface Projectile {
+  /** 紅月一閃を投げた時点で消費した影渡りの倍率 */
+  smokeBoost?: number;
   id: number;
   ownerId: number;
   weaponId: WeaponDef['id'];
@@ -466,7 +468,7 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
       if (p.familiar && tank.id === p.ownerId) continue; // 使い魔の弾は置いた本人に当たらない（DECISIONS 449）
       // 味方（撃った本人以外の同じ陣営）の体はすり抜ける。通り抜けた味方の連鎖が弾に乗る（1発に LINK_MAX 人まで）
       if (tank.id !== p.ownerId && tank.team !== undefined && tank.team === ownerTeam) {
-        if (tank.link && !p.carryId && (p.links?.length ?? 0) < LINK_MAX && !p.links?.includes(tank.id) && pointInHitbox(tank, sx, sy, LINK_PAD + (tank.linkPad ?? 0))) {
+        if (tank.link && !p.carryId && !p.weapon?.smoke && (p.links?.length ?? 0) < LINK_MAX && !p.links?.includes(tank.id) && pointInHitbox(tank, sx, sy, LINK_PAD + (tank.linkPad ?? 0))) {
           p.links = [...(p.links ?? []), tank.id];
           p.linkDefs = [...(p.linkDefs ?? []), tank.link];
           applyLinkToProjectile(p, tank.link);
@@ -564,7 +566,7 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
       if (vineId !== undefined && ownerTeam !== undefined) {
         const vt = env.tanks.find((t) => t.id === vineId);
         if (vt && vt.alive && vt.team === ownerTeam) {
-          if (vt.id !== p.ownerId && vt.link && !p.carryId && (p.links?.length ?? 0) < LINK_MAX && !p.links?.includes(vt.id)) {
+          if (vt.id !== p.ownerId && vt.link && !p.carryId && !p.weapon?.smoke && (p.links?.length ?? 0) < LINK_MAX && !p.links?.includes(vt.id)) {
             p.links = [...(p.links ?? []), vt.id];
             p.linkDefs = [...(p.linkDefs ?? []), vt.link];
             applyLinkToProjectile(p, vt.link);

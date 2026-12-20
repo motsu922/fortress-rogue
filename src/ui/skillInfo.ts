@@ -51,12 +51,16 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
   const pct = (base: number) => Math.round((bonus(base) - 1) * 100);
   const out: string[] = [];
   const wh = w.warhead;
-  if (w.melee) {
-    out.push(`威力 ${Math.round(w.melee.damage * fp * sp)}`, `届く距離 ${w.melee.reach}`);
+  if (w.smoke) {
+    if ('boost' in w.smoke) out.push(`次の斬撃 +${pct(w.smoke.boost)}%`);
+    else out.push(`威力 ${Math.round(w.smoke.damage * fp * sp)}`, `半径 ${w.smoke.radius}・敵1体`);
+  } else if (w.melee) {
+    out.push(`威力 ${Math.round(w.melee.damage * fp * sp)}`, w.iaiBodies ? `距離 ${w.iaiBodies}体分` : `届く距離 ${w.melee.reach}`);
     if (w.melee.backstab) out.push(`背後 ×${w.melee.backstab}`);
     if (w.melee.knock) out.push('突き飛ばす');
   } else if (w.leap) {
-    if (w.leap.damage) out.push(`体当たり ${Math.round(w.leap.damage * fp * sp)}`);
+    if (w.leap.damage) out.push(`${w.iaiBodies || w.leap.passThrough ? '威力' : '体当たり'} ${Math.round(w.leap.damage * fp * sp)}`);
+    if (w.iaiBodies) out.push(`距離 ${w.iaiBodies}体分`);
     if (w.leap.fireTrail) out.push(`通った地面が燃える ${Math.round(w.leap.fireTrail.amount * sp)}×${w.leap.fireTrail.turns}手番`);
     if (w.leap.hide) out.push('着地で隠れる');
   } else if (w.guard) {

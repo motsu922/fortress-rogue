@@ -7,7 +7,7 @@ import { GACHA } from '../src/data/gacha';
 import { PILOTS } from '../src/data/pilots';
 import { TANKS } from '../src/data/tanks';
 import { newSave, sanitizeSave } from '../src/meta/collection';
-import { pull } from '../src/meta/gacha';
+import { pull, pullWithTicket } from '../src/meta/gacha';
 import { battleReward } from '../src/meta/rewards';
 
 function rich() {
@@ -17,6 +17,13 @@ function rich() {
 }
 
 describe('gacha', () => {
+  it('確定券でも召喚任務が進み、残り0枚なら進まない', () => {
+    const s = rich();
+    s.ssrTickets = 1;
+    expect(pullWithTicket(s, new Rng(5))).toBeTruthy();
+    expect(pullWithTicket(s, new Rng(5))).toBeNull();
+    expect(s.daily?.counts.pull).toBe(1);
+  });
   it('starts with Storm + Hal and enough diamonds for one 10-pull', () => {
     const s = newSave();
     // はじめの3人は弓使い・魔法使い・聖職者（3枠に1体ずつ）

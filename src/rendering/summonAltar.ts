@@ -17,6 +17,14 @@ function mix(a: number, b: number, k: number) {
   return (channel(16) << 16) | (channel(8) << 8) | channel(0);
 }
 
+/** 虹の先バレだけに使う。連続した色を輪・柱・結晶の各面に渡す。 */
+const SPECTRUM = [0xff214b, 0xff8414, 0xffea24, 0x22ff88, 0x12eaff, 0x4e6aff, 0xb44aff, 0xff37cc];
+function rainbow(turn: number) {
+  const f = (turn - Math.floor(turn)) * SPECTRUM.length;
+  const i = Math.floor(f);
+  return mix(SPECTRUM[i], SPECTRUM[(i + 1) % SPECTRUM.length], f - i);
+}
+
 function star(g: Ink, x: number, y: number, r: number, color: number, alpha = 1) {
   g.fillStyle(color, alpha);
   g.fillTriangle(x - r * 0.25, y, x, y - r * 1.5, x + r * 0.25, y);
@@ -100,7 +108,7 @@ function pedestal(g: Ink) {
 type Vertex = { x: number; y: number; z: number };
 
 /** 八角の水晶を縦軸の周りに回転。面ごとの奥行きと光源への向きで反射を変える。 */
-function jewel(g: Ink, angle: number, color: number) {
+function jewel(g: Ink, angle: number, color: number, prism: number | null) {
   const vertex = (i: number, radius: number, height: number): Vertex => {
     const a = angle + i * TAU / 8;
     const x = Math.sin(a) * radius, z = Math.cos(a) * radius;
@@ -115,7 +123,9 @@ function jewel(g: Ink, angle: number, color: number) {
   const base = mix(0x130825, color, 0.22);
   const face = (a: Vertex, b: Vertex, c: Vertex, v: number) => {
     if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) <= 0) return;
-    const fill = v <= 1 ? mix(base, color, v) : mix(color, 0xffffff, Math.min(1, v - 1));
+    const hue = prism === null ? color : rainbow(prism + (a.x + b.x + c.x) / 760 + (a.y + b.y + c.y) / 1080);
+    const shade = prism === null ? base : mix(0x160932, hue, 0.41);
+    const fill = v <= 1 ? mix(shade, hue, v) : mix(hue, 0xffffff, Math.min(1, v - 1));
     g.fillStyle(fill).fillTriangle(a.x, a.y, b.x, b.y, c.x, c.y);
     g.lineStyle(1.4, 0xffffff, 0.4).strokeTriangle(a.x, a.y, b.x, b.y, c.x, c.y);
   };
@@ -141,7 +151,7 @@ export class SummonAltar {
   private readonly halo: Phaser.GameObjects.Image;
   private readonly core: Phaser.GameObjects.Image;
   private readonly lamps: Phaser.GameObjects.Image[] = [];
-  private readonly red: Ink;
+  private readonly illumination: Ink;
 
   constructor(scene: Phaser.Scene) {
     const root = this.root = scene.add.container(640, 330).setName('summon-altar');
@@ -164,7 +174,7 @@ export class SummonAltar {
       this.lamps.push(glow(s * 347, -4, 203), glow(s * 535, 19, 168));
     }
     this.lamps.push(glow(0, 187, 610, 128));
-    this.red = layer().setVisible(false).setName('summon-alert');
+    this.illumination = layer().setVisible(false).setName('summon-alert');
     this.gem = layer().setName('summon-crystal');
     this.core = glow(0, 0, 220);
     this.lights = layer();
@@ -181,13 +191,15 @@ export class SummonAltar {
     const flash = alarm ? Math.max(0, 1 - elapsed / 400) : 0;
     const first = mix(ICE, 0x41adff, smooth((ms - 700) / 620));
     const color = mix(first, tint[plan.tint], smooth((ms - 1730) / 850));
-    const light = alarm ? 0xff193e : color;
+    // 虹色は発動した瞬間から。初めに色や動きで結果を知らせない。
+    const prism = alarm && plan.alertColor === 'rainbow' ? elapsed / 3200 : null;
+    const light = prism !== null ? rainbow(prism + 0.59) : alarm ? 0xff193e : color;
     this.halo.setTint(light).setAlpha(0.33 + 0.18 * pulse + charge * 0.26 + flash * 0.21);
     this.wheel.setRotation(0.11 * t + 0.68 * charge);
     const rays = this.beams.clear();
     for (let i = 0; i < 36; i++) {
       const a = i * TAU / 36 - t * 0.065, r = (i % 3 ? 340 : 690) * (0.76 + charge * 0.38 + pulse * 0.11);
-      rays.fillStyle(light, (i % 3 ? 0.055 : 0.1) + 0.08 * charge).fillTriangle(0, 0, Math.cos(a) * r, Math.sin(a) * r, Math.cos(a + 0.048) * r, Math.sin(a + 0.048) * r);
+      rays.fillStyle(prism === null ? light : rainbow(i / 36 - prism), (i % 3 ? 0.055 : 0.1) + 0.08 * charge).fillTriangle(0, 0, Math.cos(a) * r, Math.sin(a) * r, Math.cos(a + 0.048) * r, Math.sin(a + 0.048) * r);
     }
     for (let i = 0; i < 55; i++) {
       const x = (i * 739 % 1733) - 866, y = 295 - ((i * 89 + t * (22 + i % 9 * 8) + charge * 110) % 650);
@@ -195,44 +207,56 @@ export class SummonAltar {
     }
     const g = this.lights.clear();
     for (const lamp of this.lamps) {
-      lamp.setTint(light).setAlpha(0.66 + 0.26 * pulse);
+      const lampHue = prism === null ? light : rainbow(lamp.x / 1400 + prism);
+      lamp.setTint(lampHue).setAlpha(0.66 + 0.26 * pulse);
       if (lamp.x === 0) continue;
       const { x, y } = lamp;
       const dy = y + Math.sin(t * 3 + x) * 4;
-      g.fillStyle(light).fillTriangle(x, dy - 40, x + 16, dy, x, dy + 24);
-      g.fillStyle(mix(light, 0xffffff, 0.7)).fillTriangle(x, dy - 40, x - 16, dy, x, dy + 24);
+      g.fillStyle(lampHue).fillTriangle(x, dy - 40, x + 16, dy, x, dy + 24);
+      g.fillStyle(mix(lampHue, 0xffffff, 0.7)).fillTriangle(x, dy - 40, x - 16, dy, x, dy + 24);
       star(g, x, dy, 12, 0xffffff);
     }
     for (let i = 0; i < 3; i++) {
       const k = (t * 0.64 + i / 3) % 1, w = 100 + k * 383;
-      g.lineStyle(3, light, 1 - k).strokeEllipse(0, 188, w, w * 0.182);
+      g.lineStyle(3, prism === null ? light : rainbow(prism + k), 1 - k).strokeEllipse(0, 188, w, w * 0.182);
     }
-    // 先バレの赤は通常の色替えと独立。輪と両脇の照明を一斉点灯してから光を走らせる。
-    this.red.setVisible(alarm);
+    // 先バレで輪と両脇の照明を一斉点灯。虹の時は輪に沿って七色の光を流す。
+    const ring = this.illumination.setVisible(alarm);
     if (alarm) {
-      const red = this.red.clear();
-      red.lineStyle(10, 0x9d0629, 0.92).strokeCircle(0, 0, 251);
-      red.lineStyle(3, 0xffbdac).strokeCircle(0, 0, 250);
+      ring.clear().setName(prism === null ? 'summon-alert' : 'summon-rainbow');
+      ring.lineStyle(10, prism === null ? 0x9d0629 : 0x6950cc, 0.92).strokeCircle(0, 0, 251);
+      ring.lineStyle(3, prism === null ? 0xffbdac : 0xfff9da).strokeCircle(0, 0, 250);
       for (let i = 0; i < 48; i++) {
         const a = TAU * i / 48, x = 258 * Math.cos(a), y = 258 * Math.sin(a);
         const k = 0.5 + Math.cos(a * 4 - elapsed * 0.009) * 0.5;
-        red.fillStyle(0xff0029, 0.32 + k * 0.28).fillCircle(x, y, 12 + k * 5);
-        red.fillStyle(0xff2740).fillCircle(x, y, 8);
-        red.fillStyle(0xffebc8, 0.5 + k * 0.5).fillCircle(x, y, 3 + k * 2);
+        const hue = prism === null ? 0xff2740 : rainbow(i / 48 - prism);
+        ring.fillStyle(prism === null ? 0xff0029 : hue, 0.32 + k * 0.28).fillCircle(x, y, 12 + k * 5);
+        ring.fillStyle(hue).fillCircle(x, y, 8);
+        ring.fillStyle(0xffebc8, 0.5 + k * 0.5).fillCircle(x, y, 3 + k * 2);
+        if (prism !== null) {
+          const b = a + TAU / 48;
+          ring.lineStyle(6, hue).lineBetween(x, y, 258 * Math.cos(b), 258 * Math.sin(b));
+          if (i % 4 === 0) {
+            const r = 1.105 + k * 0.04;
+            star(ring, x * r, y * r, 5 + k * 9, hue);
+            star(ring, x * r, y * r, 3 + k * 5, 0xffffff);
+          }
+        }
       }
       for (const s of [-1, 1]) {
         for (let j = 0; j < 4; j++) {
           const x = s * (340 + j * 84), end = s * (185 + j * 230);
-          red.fillStyle(0xff0826, 0.17 + flash * 0.3).fillTriangle(x, 155, end - 65, -390, end + 65, -390);
-          red.lineStyle(4, 0xff2443, 0.85).lineBetween(x, 155, end, -390);
+          const hue = prism === null ? 0xff0826 : rainbow(prism + s * (j + 0.5) / 8);
+          ring.fillStyle(hue, 0.17 + flash * 0.3).fillTriangle(x, 155, end - 65, -390, end + 65, -390);
+          ring.lineStyle(4, prism === null ? 0xff2443 : hue, 0.85).lineBetween(x, 155, end, -390);
         }
       }
-      red.lineStyle(6, 0xff4864, 0.85).strokeEllipse(0, 190, 509, 102);
+      ring.lineStyle(6, prism === null ? 0xff4864 : rainbow(prism), 0.85).strokeEllipse(0, 190, 509, 102);
     }
     const y = (1 - rise) * 98 + Math.sin(t * 3.8) * 9 - charge * 9;
     const scale = (0.48 + rise * 0.52) * (1 - 0.11 * charge + 0.62 * burst);
     this.gem.clear().setPosition(0, y).setScale(scale);
-    jewel(this.gem, 0.52 + t * 0.77 + charge * 3.4 + burst, mix(color, 0xffffff, burst));
+    jewel(this.gem, 0.52 + t * 0.77 + charge * 3.4 + burst, mix(color, 0xffffff, burst), prism);
     this.core.setPosition(0, y).setTint(0xfffaff).setAlpha(0.28 + pulse * 0.22 + flash * 0.5 + charge * 0.3);
     // 屈折光は結晶の回転に合わせて表面を横切る。
     for (let i = 0; i < 6; i++) {

@@ -15,7 +15,7 @@ import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { walletBar } from './currency';
 import { gearIcon } from './gearIcon';
 import { rewardRow, rewardText } from './rewardRow';
-import { menuBg } from './menuBg';
+import { loadMenuBg, menuBg } from './menuBg';
 import { services } from './services';
 import { COLORS, NeonButton, drawCard, fadeIn, headerBar, textJP, textPX } from './widgets';
 
@@ -37,6 +37,10 @@ export class CollectionScene extends Phaser.Scene {
   init(data: { kind?: CodexKind; toast?: string }) {
     this.kind = data?.kind ?? 'hero';
     this.toastText = data?.toast ?? null;
+  }
+
+  preload() {
+    loadMenuBg(this, 'guild');
   }
 
   create() {

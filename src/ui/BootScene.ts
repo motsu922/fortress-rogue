@@ -1,11 +1,10 @@
 import Phaser from 'phaser';
-import { MENU_BG_IDS, menuBgKey, menuBgUrl } from './menuBg';
+import { DESTINATIONS, loadMenuBg } from './menuBg';
 import { MENU_ART_IDS, MENU_ICON_IDS, UI_ICON_IDS, menuIconKey, uiIconKey } from './menuDock';
 import { LINK_LOOK_IDS, linkLookKey } from '../data/links';
 import { loadGearImages } from './gearIcon';
 import { loadMaterialImages, loadOrbImages } from './materialIcon';
 import { loadRankEmblems } from './rankEmblem';
-import { loadArenaArt } from './arenaLook';
 import { loadFieldArt } from './fieldArt';
 import { loadCurrencyImages } from './currency';
 import { loadShardImage } from './storyArt';
@@ -32,8 +31,10 @@ export class BootScene extends Phaser.Scene {
     // タイトルのロゴは先に読む（タイトル画面で読み始めると、遅い回線で文字の代わりのまま残ることがあった）
     this.load.image('title_logo', 'ui/title_logo.webp');
     // メニュー画面の背景（DECISIONS 276）
-    for (const id of MENU_BG_IDS) this.load.image(menuBgKey(id), menuBgUrl(id));
+    loadMenuBg(this, 'day');
+    this.load.spritesheet(DESTINATIONS, 'ui/destinations.webp', { frameWidth: 204, frameHeight: 82 });
     // わざ・連鎖のアイコンは1枚の絵にまとめてある（公開先のファイル数の上限のため。DECISIONS 374）。create で1つずつに切り分ける
+    for (const id of ['iai', 'smoke_step', 'smoke_flash']) this.load.image(`icon_${id}`, `sprites/icons/icon_${id}.webp`);
     this.load.image(SKILL_ICONS_KEY, 'sprites/icons/skill_icons.png');
     this.load.json(SKILL_ICONS_KEY, 'sprites/icons/skill_icons.json');
     // メニューのアイコン（上の帯。DECISIONS 267）
@@ -58,7 +59,6 @@ export class BootScene extends Phaser.Scene {
     loadMaterialImages(this);
     loadOrbImages(this);
     loadRankEmblems(this);
-    loadArenaArt(this);
     loadCurrencyImages(this);
     loadShardImage(this);
     this.load.on('loaderror', () => {

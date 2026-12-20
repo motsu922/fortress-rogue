@@ -24,7 +24,7 @@ export interface MonetizeProvider {
 }
 
 /** 支払い済みの購入を受け取る（ゲームの商品 ID・ストアの取引 ID）。同じ取引 ID は二度受け取らない */
-export type GrantHandler = (productId: string, txId: string) => void;
+export type GrantHandler = (productId: string, txId: string) => Promise<boolean>;
 
 let provider: MonetizeProvider | null = null;
 export function setMonetizeProvider(p: MonetizeProvider | null): void {

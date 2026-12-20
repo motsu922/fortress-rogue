@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { weaponIcon } from '../data/icons';
 import { menuDock } from './menuDock';
 import { Guide, guideCard } from './guide';
 import { tutFinish, tutState } from '../meta/tutorial';
@@ -20,11 +21,13 @@ import type { PullResult } from '../meta/gacha';
 import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { RARITY_COLOR } from './SelectScene';
+import type { SelectEntry } from './SelectScene';
+import { fusionCost } from '../meta/progression';
 import { gearIcon } from './gearIcon';
 import { effectText, mainShort, gearLv } from '../meta/gear';
 import { GEAR_KEY, GEAR_MAIN } from '../data/gear';
 import { powerSaveMaxOn } from './settings';
-import { menuBg } from './menuBg';
+import { loadMenuBg, menuBg } from './menuBg';
 import { services } from './services';
 import { COLORS, NeonButton, drawCard, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn, linkIconRow, zoomArea } from './widgets';
 import { atkValue, skillStats, statSkillText } from './skillInfo';
@@ -36,7 +39,7 @@ import { evoName, evolutionPlan, evolutionText, evolvedWeapons, signatureOf } fr
 import { AWAKEN_ATK, AWAKEN_HP } from '../combat/loadout';
 import { walletBar } from './currency';
 import { soulIcon } from './soulIcon';
-import { STAR_MAX, initialStars, soulCount, starLabel } from '../meta/collection';
+import { inTeam, STAR_MAX, initialStars, soulCount, starLabel } from '../meta/collection';
 import type { Modal } from './widgets';
 import { WEAPONS } from '../data/weapons';
 
@@ -63,6 +66,7 @@ export class GachaScene extends Phaser.Scene {
   private overlay: Phaser.GameObjects.Container | null = null;
   private fx!: Effects;
   private rng = gachaRng();
+  private drawing = false;
   private skip: (() => void) | null = null;
 
   constructor() {
@@ -76,12 +80,17 @@ export class GachaScene extends Phaser.Scene {
   private tutDone = false;
 
   init(data: { back?: { scene: string; data?: object }; banner?: BannerId; summary?: PullResult[]; tutDone?: boolean }) {
-    if (data.back) this.back = data.back;
+    this.back = data.back ?? { scene: 'Title' };
+    this.drawing = false;
     this.tutDone = !!data.tutDone;
     this.overlay = null;
     this.modal = null;
     this.skip = null;
     this.summary = data.summary ?? null;
+  }
+
+  preload() {
+    loadMenuBg(this, 'guild');
   }
 
   create() {
@@ -137,6 +146,11 @@ export class GachaScene extends Phaser.Scene {
     this.scene.start(this.back.scene, this.back.data);
   }
 
+  private toSelect(hero?: SelectEntry['hero']) {
+    const data: SelectEntry = this.back.scene === 'Select' ? this.back.data ?? {} : { mode: 'vsAi' };
+    this.scene.start('Select', { ...data, hero });
+  }
+
   private drawUi() {
     const u = this.ui;
     u.removeAll(true);
@@ -189,7 +203,7 @@ export class GachaScene extends Phaser.Scene {
     const one = new NeonButton(this, oneX, 652, {
       w: bw,
       h: 80,
-      label: '1回 引く', tapHaptic: false,
+      label: '1回 引く', tapHaptic: false, commitOnUp: true,
       sub: GACHA.freePulls ? '無料（テスト）' : `ダイヤ ${GACHA.costSingle}`,
       size: 26,
       accent,
@@ -198,8 +212,10 @@ export class GachaScene extends Phaser.Scene {
     const ten = new NeonButton(this, tenX, 652, {
       w: bw,
       h: 80,
-      label: '10連 引く', tapHaptic: false,
-      sub: GACHA.freePulls ? '無料（テスト）・SR以上1枠確定' : tickets ? `ダイヤ ${GACHA.costTen}・SR以上確定` : `ダイヤ ${GACHA.costTen}・SR以上1枠確定`,
+      label: '10連 引く', tapHaptic: false, commitOnUp: true,
+      sub: GACHA.freePulls ? '無料（テスト）・SR以上1枠確定' : save.gems >= pullCost(10)
+        ? `ダイヤ ${save.gems} → ${save.gems - pullCost(10)}・SR以上確定`
+        : `ダイヤ ${GACHA.costTen}・SR以上確定`,
       size: 26,
       accent: COLORS.yellow,
       fill: 0x5a4018,
@@ -222,7 +238,7 @@ export class GachaScene extends Phaser.Scene {
       const tk = new NeonButton(this, 975, 652, {
         w: 230,
         h: 80,
-        label: 'SSR確定召喚', tapHaptic: false,
+        label: 'SSR確定召喚', tapHaptic: false, commitOnUp: true,
         sub: `確定券 ${tickets}枚`,
         size: 22,
         accent: RARITY_COLOR.SSR,
@@ -238,8 +254,8 @@ export class GachaScene extends Phaser.Scene {
         label: '編成へ',
         size: 22,
         accent: COLORS.cyan,
-        onPress: () => this.scene.start('Select', { mode: 'vsAi' }),
-      }),
+        onPress: () => this.toSelect(),
+      }).setName('gacha-select'),
     );
   }
 
@@ -531,12 +547,15 @@ export class GachaScene extends Phaser.Scene {
         bg.fillStyle(0x000000, 0.3).fillRoundedRect(rx, ry + 4, rw, rowH - 10, 8);
         c.add(bg);
         const isSig = sig === wid;
-        c.add(textJP(this, rx + 14, ry + 12, `${isSig ? '★ ' : ''}${weaponLabel(t, wid, WEAPONS[wid].name)}`, 21, isSig ? COLORS.yellow : COLORS.text).setName(`hero-info-skill-${n}`));
+        const icon = weaponIcon(t, wid);
+        const inset = icon && this.textures.exists(icon) ? 104 : 0;
+        if (inset && icon) c.add(this.add.image(rx + 58, ry + rowH / 2, icon).setDisplaySize(90, 90).setName(`hero-info-icon-${n}`));
+        c.add(textJP(this, rx + inset + 14, ry + 12, `${isSig ? '★ ' : ''}${weaponLabel(t, wid, WEAPONS[wid].name)}`, 21, isSig ? COLORS.yellow : COLORS.text).setName(`hero-info-skill-${n}`));
         if (w.instant) c.add(textJP(this, rx + rw - 14, ry + 14, '押すだけで発動', 14, COLORS.cyan).setOrigin(1, 0));
         const lines = Math.max(1, Math.floor((rowH - 84) / 20));
-        c.add(textJP(this, rx + 14, ry + 42, (statSkillText(t.statSkill, wid) ? `${statSkillText(t.statSkill, wid)}\n` : '') + w.description, 15, COLORS.text, { wordWrap: { width: rw - 28, useAdvancedWrap: true }, lineSpacing: 2 }).setMaxLines(lines));
+        c.add(textJP(this, rx + inset + 14, ry + 42, (statSkillText(t.statSkill, wid) ? `${statSkillText(t.statSkill, wid)}\n` : '') + w.description, 15, COLORS.text, { wordWrap: { width: rw - inset - 28, useAdvancedWrap: true }, lineSpacing: 2 }).setMaxLines(lines));
         const st = skillStats(w, { firepower: t.firepower, lv: 1, turnCd: cooldownTurns(w, DEFAULT_DELAYS), defense: t.defense }).join('　');
-        c.add(textJP(this, rx + 14, ry + rowH - 34, st, 15, COLORS.green, { wordWrap: { width: rw - 28, useAdvancedWrap: true } }).setMaxLines(1));
+        c.add(textJP(this, rx + inset + 14, ry + rowH - 34, st, 15, COLORS.green, { wordWrap: { width: rw - inset - 28, useAdvancedWrap: true } }).setMaxLines(1));
       });
       // 全部はタップで大きく読める
       zoomArea(this, c, rx, top, rw, bottom - top, () => ({
@@ -596,19 +615,21 @@ export class GachaScene extends Phaser.Scene {
 
   /** SSR確定召喚券で1回（DECISIONS 421） */
   private doTicketPull() {
-    if (this.overlay) return;
+    if (this.overlay || this.drawing) return;
     audio.resume();
     const r = pullWithTicket(save, this.rng);
     if (!r) return;
+    this.drawing = true;
     persist();
     this.scene.start('Summon', { results: [r], back: { scene: 'Gacha', data: { back: this.back } } });
   }
 
   private doPull(count: 1 | 10) {
-    if (this.overlay) return;
+    if (this.overlay || this.drawing) return;
     audio.resume();
     const res = pull(save, this.banner, count, this.rng);
     if (!res) return;
+    this.drawing = true;
     const tut = tutState(save, 'gacha') === 1;
     if (tut) tutFinish(save, 'gacha');
     persist();
@@ -616,11 +637,11 @@ export class GachaScene extends Phaser.Scene {
     this.scene.start('Summon', { results: res, back: { scene: 'Gacha', data: { back: this.back, ...(tut ? { tutDone: true } : {}) } } });
   }
 
-  /** 結果の一覧（召喚の演出のあと）。カードは押すと一枚絵 */
+  /** 結果の一覧（召喚の演出のあと）。カードを押すと操作する英雄が替わる */
   private showSummary(results: PullResult[]) {
     const o = this.add.container(0, 0).setDepth(100);
     this.overlay = o;
-    o.add(this.add.rectangle(640, 360, 2560, 1440, 0x0e0804, 0.88));
+    o.add(this.add.rectangle(640, 360, 2560, 1440, 0x0e0804, 0.88).setInteractive());
     const cards: Phaser.GameObjects.Container[] = [];
     this.ui.each((c: Phaser.GameObjects.GameObject) => c.input && c.disableInteractive());
     this.skip = () => cards.forEach((c) => c.getData('flip')?.());
@@ -635,6 +656,7 @@ export class GachaScene extends Phaser.Scene {
     const single = results.length === 1;
     const cw = single ? 300 : 220;
     const ch = single ? 360 : 250;
+    if (!single) o.add(textJP(this, 640, 30, '英雄の札をタップして編成・強化・覚醒へ', 21, COLORS.yellow).setOrigin(0.5));
     results.forEach((r, i) => {
       const x = single ? 640 : 172 + (i % 5) * 234;
       const y = single ? 330 : 190 + Math.floor(i / 5) * 268;
@@ -655,9 +677,49 @@ export class GachaScene extends Phaser.Scene {
       this.time.delayedCall(single ? 100 : 140 * i + 80, flip);
     });
     this.time.delayedCall(single ? 500 : 140 * results.length + 400, () => {
-      const ok = new NeonButton(this, 640, single ? 640 : 668, {
-        w: 260,
-        h: 58,
+      const focus = this.add.graphics();
+      const actions = this.add.container();
+      o.add([focus, actions]);
+      const choose = (index: number) => {
+        const r = results[index];
+        const u = save.units.find(unit => unit.tank === r.id);
+        if (r.banner !== 'tank' || !u) return;
+        const card = cards[index];
+        focus.clear().lineStyle(4, 0xffed97).strokeRoundedRect(card.x - cw / 2 - 4, card.y - ch / 2 - 4, cw + 8, ch + 8, 13);
+        actions.removeAll(true);
+        const title = textJP(this, 60, 652, TANKS[u.tank].name, 24, RARITY_COLOR[r.rarity]).setOrigin(0, 0.5).setName('chosen-hero');
+        if (title.width > 240) title.setScale(240 / title.width);
+        actions.add(title);
+        const owned = inTeam(save, u.uid) >= 0;
+        const max = u.stars >= STAR_MAX;
+        const souls = soulCount(save, u.tank);
+        const go = (action: NonNullable<SelectEntry['hero']>['action']) => this.toSelect({ uid: u.uid, action });
+        actions.add(new NeonButton(this, 419, 652, {
+          w: 206, h: 72, size: 22, label: owned ? '編成中' : '編成する', accent: COLORS.cyan,
+          commitOnUp: true, onPress: () => go('team'),
+        }).setName('pull-team').setEnabled(!owned));
+        actions.add(new NeonButton(this, 644, 652, {
+          w: 206, h: 72, size: 22, label: 'キャラ強化', accent: COLORS.green,
+          commitOnUp: true, onPress: () => go('grow'),
+        }).setName('pull-grow'));
+        actions.add(new NeonButton(this, 876, 652, {
+          w: 222, h: 72, size: 22, label: max ? '覚醒は最大' : '覚醒へ', accent: COLORS.yellow,
+          sub: max ? `魂 ${souls}個` : `魂 ${souls} / ${fusionCost(u)}個`, subSize: 17,
+          commitOnUp: true, onPress: () => go('fusion'),
+        }).setName('pull-fusion').setEnabled(!max));
+      };
+      // 全員を見せてから選択を出す。抽選前や演出中にレア度や新規加入を知らせない。
+      const first = results.findIndex(r => r.isNew);
+      choose(first < 0 ? 0 : first);
+      cards.forEach((card, i) => {
+        o.add(this.add.zone(card.x, card.y, cw, ch).setInteractive({ useHandCursor: true })
+          .setName(`pick-result-${i}`).on('pointerup', (p: Phaser.Input.Pointer) => {
+            if (!p.wasCanceled && p.getDistance() < 18) choose(i);
+          }));
+      });
+      const ok = new NeonButton(this, 1124, 652, {
+        w: 200,
+        h: 72, commitOnUp: true,
         label: 'OK', tapHaptic: false,
         font: 'px',
         size: 18,
@@ -688,8 +750,8 @@ export class GachaScene extends Phaser.Scene {
     const sub = isPilot ? GEAR_KEY[GEAR_MAIN[r.id as PilotId].key].label : TANKS[r.id as TankId].epithet ?? TANKS[r.id as TankId].role;
     if (isPilot) c.add(gearIcon(this, 0, -h * 0.2, r.id, big ? 150 : 104, r.rarity));
     else if (hasPortrait(r.id as TankId)) {
-      // 一枚絵のあるキャラ（単発・10連とも）：札の上半分に一枚絵（押すと全画面）
-      portraitInBox(this, c, r.id as TankId, -w / 2 + 6, -h / 2 + 6, w - 12, h * (big ? 0.52 : 0.5), { focusY: 0.03, onTap: () => showPortraitFull(this, r.id as TankId) });
+      // 一覧の札は下の操作対象を選ぶ。一枚絵はキャラ強化から拡大できる。
+      portraitInBox(this, c, r.id as TankId, -w / 2 + 6, -h / 2 + 6, w - 12, h * (big ? 0.52 : 0.5), { focusY: 0.03 });
     } else c.add(unitImage(this, 0, -h * 0.06, r.id as TankId, 0, (big ? 5 : 3) * PORTRAIT_SCALE));
     c.add(textPX(this, -w / 2 + 12, -h / 2 + 10, RARITY_LABEL[r.rarity], big ? 18 : 13, col).setStroke('#1a0e06', 4));
     c.add(textJP(this, 0, h * 0.14, name, big ? 26 : 17, col).setOrigin(0.5, 0));

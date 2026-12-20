@@ -148,10 +148,14 @@ export class SummonScene extends Phaser.Scene {
     const previous = this.elapsed;
     this.elapsed += Math.min(dms, 150);
     const crossed = (at: number | null) => at !== null && previous < at && this.elapsed >= at;
-    const { alertAt, vibrateAt } = this.ritual;
+    const { alertAt, alertColor, vibrateAt } = this.ritual;
     this.altar.draw(this.elapsed, this.ritual);
     if (crossed(1710) && (alertAt === null || alertAt > 1710 || 1710 - alertAt > 500)) audio.crystalChord(true);
-    if (crossed(alertAt)) audio.summonAlert();
+    if (alertColor && crossed(alertAt)) {
+      // 赤・虹とも最初の音にだけ合わせて全面を白くし、虹の2音目までに色を見せる。
+      this.cameras.main.flash(160, 255, 255, 255);
+      audio.summonAlert(alertColor);
+    }
     if (crossed(vibrateAt)) haptic('heavy');
     if (this.elapsed >= RITUAL_MS) this.unseal();
   }
