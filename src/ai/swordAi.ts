@@ -32,7 +32,7 @@ export const meleeWeapon = (b: Battle, t: TankState): WeaponDef | null => {
   return id ? WEAPONS[id] : null;
 };
 /** 近接職（刺突・特攻・盾のどれかを持つ。復活の祈りは盾の仕組みを借りているだけなので数えない） */
-export const isSwordUnit = (b: Battle, t: TankState) => b.defOf(t).weapons.some((w) => !!(WEAPONS[w].melee || WEAPONS[w].leap || (WEAPONS[w].guard && !WEAPONS[w].revive)));
+export const isSwordUnit = (b: Battle, t: TankState) => !!b.fieldFormOf(t) || b.defOf(t).weapons.some((w) => !!(WEAPONS[w].melee || WEAPONS[w].leap || (WEAPONS[w].guard && !WEAPONS[w].revive)));
 
 /** 特攻の軌跡が敵の体を通るか（戦闘本体と同じ当たりの形：体の矩形どうしの重なり） */
 function chargeHits(b: Battle, me: TankState, path: { x: number; y: number }[], foe: TankState): boolean {
@@ -82,7 +82,7 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   }
   // 0b) 押すだけのわざ（深淵の号令など。DECISIONS 377）：見積もりが十分なら使う
   for (const wid of def.weapons) {
-    const w = WEAPONS[wid];
+    const w = b.weaponFor(me, wid);
     if (!w.cast) continue;
     if (b.realtime ? b.cooldownLeft(me, wid) > 0 : b.turnCdLeft(me, wid) > 0) continue;
     if (castValue(b, me, w.cast) >= SWORD_CAST_MIN) return { kind: 'guard', weaponId: wid };
@@ -179,6 +179,8 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   // 間合いを詰める跳躍：クールタイムのいちばん短い跳躍を使う（跳ぶとこの手番の攻撃を使う。DECISIONS 400）
   const leap = leaps.length ? leaps.reduce((x, y) => ((x.leap?.cooldown ?? 0) <= (y.leap?.cooldown ?? 0) ? x : y)) : null;
   const leapReady = !!leap;
+  // 飛び込み・斬り抜けが届かないときは、変身の場を出てしまう前に残る2つの技を評価。
+  if (b.fieldFormOf(me) && def.weapons.slice(1).some(w => b.realtime ? b.cooldownLeft(me, w) <= 0 : b.usable(me, w))) return { kind: 'shoot' };
   // 3) 歩いて近づく（ターン制は歩ける距離が残っているときだけ）
   // 飛び道具（障壁を建てるだけのわざは攻撃にならないので数えない）
   const ranged = def.weapons.some((w) => !(WEAPONS[w].melee || WEAPONS[w].leap || WEAPONS[w].guard || WEAPONS[w].warhead.wall));

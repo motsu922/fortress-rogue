@@ -2,7 +2,7 @@ import { signatureOf } from './evolutions';
 import { TEAM_PLAY } from './synergies';
 import { BOSS_KITS } from './storyBosses';
 import type { TankDef } from './tanks';
-import type { WeaponDef, WeaponId } from './weapons';
+import { HAIL, type WeaponDef, type WeaponId } from './weapons';
 
 /**
  * 通常攻撃の型（キャラの特徴に合わせて、同じ「通常攻撃」でも飛び方・当たり方を変える。DECISIONS 238）
@@ -142,6 +142,25 @@ function scaleDamage(w: WeaponDef, f: number): WeaponDef {
 export function styledWeapons(def: Pick<TankDef, 'id' | 'weapons' | 'signature' | 'buffTweak' | 'kit'>, evo: Partial<Record<WeaponId, WeaponDef>>, base: Record<WeaponId, WeaponDef>): Partial<Record<WeaponId, WeaponDef>> {
   const s = basicStyleOf(def.id);
   const out = { ...evo };
+  // カイエンと技の育成枠は共通。グレンだけは狙った角度へ広がる火竜のブレス。
+  if (def.id === 'glen') {
+    const w = out.flame_wave ?? base.flame_wave;
+    const spread = w.warhead.blastRadius / base.flame_wave.warhead.blastRadius;
+    out.flame_wave = {
+      ...w, gravityScale: 0, windFactor: 0,
+      breath: { minRange: 110, maxRange: 450, halfDeg: 15 * spread, duration: .52 },
+      warhead: { ...w.warhead, directOnly: true, blastRadius: 0, craterRadius: 0 },
+    };
+  }
+  if (def.id === 'setsuna') {
+    const w = out.blizzard ?? base.blizzard;
+    const zone = w.warhead.zone!;
+    const radius = Math.round(HAIL.radius * zone.radius / base.blizzard.warhead.zone!.radius);
+    out.blizzard = {
+      ...w, cast: 'hail', muzzleSpeed: 0,
+      warhead: { ...w.warhead, directOnly: true, damage: HAIL.damage, blastRadius: 0, craterRadius: 0, zone: { ...zone, radius } },
+    };
+  }
   // ハルモニアと共有する花粉をフローラだけ強化する。
   if (def.id === 'flower_fairy') {
     const w = out.sleep_pollen ?? base.sleep_pollen;

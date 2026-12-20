@@ -27,8 +27,8 @@ export const UNIT_SCALE_NORM: Record<string, number> = {
   cat_blades: 0.96,
   shadow_assassin: 0.96,
   shino: 1.091,
-  glen: 1.0,
-  setsuna: 1.0,
+  glen: 1.12,
+  setsuna: 1.12,
   hood_sword: 0.984,
   sakura_miko: 0.923,
   twilight_priest: 1.0,
@@ -57,4 +57,6 @@ export const UNIT_SCALE_NORM: Record<string, number> = {
   drax_hunter: 1.043,
   baldo: 1.0,
   olga: 1.0,
+  'form:glen_drake': 1.1,
+  'form:setsuna_wolf': 1.16,
 };

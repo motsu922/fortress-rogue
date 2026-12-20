@@ -30,13 +30,16 @@ export type WeaponId = 'normal' | 'split' | 'terrain' | 'iai' | 'smoke_step' | '
 /** 使い魔の種類（見た目と既定の強さ）：アネモネの砲台・ネジのぜんまい兵・マリオネッタのからくり騎士 */
 export type TurretKind = 'cannon' | 'soldier' | 'knight' | 'shadow';
 /** 押すだけのわざ：volley＝自分の使い魔が撃つ、grandVolley＝味方全員の使い魔が撃つ、tune＝味方全員の使い魔を整備、encore＝アンコール */
-export type CastKind = 'bloom' | 'volley' | 'grandVolley' | 'tune' | 'encore' | 'selfShield' | 'teamShield' | 'familiarBoost' | 'abyss' | 'wrathBurst' | 'soulChain' | 'rescue' | 'lifeFlame' | 'banner';
+export const HAIL = { waves: 3, interval: .23, radius: 210, damage: 225 } as const;
+export type CastKind = 'hail' | 'bloom' | 'volley' | 'grandVolley' | 'tune' | 'encore' | 'selfShield' | 'teamShield' | 'familiarBoost' | 'abyss' | 'wrathBurst' | 'soulChain' | 'rescue' | 'lifeFlame' | 'banner';
 /** 破壊力形状。新しい形状は terrain/terrain.ts の carve に追加する。 */
 export type CraterShape = 'circle' | 'drill' | 'wide';
 /** 弾の振る舞い。新武器（貫通・跳弾・重力弾など）は combat/weaponBehaviors.ts に登録して追加する。 */
 export type BehaviorId = 'standard' | 'split' | 'bounce' | 'pierce' | 'meteor' | 'airstrike' | 'apex';
 
 export interface WarheadDef {
+  /** 放射は接触した体にだけ1回。頭・かすり・爆風の判定を重ねない。 */
+  directOnly?: boolean;
   damage: number;
   /** 操り糸（DECISIONS 385）：当たった敵へ、撃った本人のからくり騎士がすぐ追撃する（騎士の攻撃の倍率） */
   puppetChase?: number;
@@ -159,6 +162,8 @@ export interface WeaponDef {
   drill?: { radius: number };
   /** 敵の体も貫く：最大 max 体まで、当たった敵に (直撃ダメージ×damageMult) を与えて飛び続ける */
   pierceUnits?: { max: number; damageMult: number };
+  /** 風で曲がらず、指定した時間で扇の端まで広がる放射攻撃。 */
+  breath?: { minRange: number; maxRange: number; halfDeg: number; duration: number };
   /** ターン制のクールダウン（自分の手番の回数）。無ければわざの重さから決める（data/turns.ts） */
   cooldownTurns?: number;
   /** 1回に使うスタミナ（DECISIONS 407）。無ければ通常攻撃 STAMINA.attack・スキル STAMINA.skill */
@@ -1286,6 +1291,7 @@ export function scaleWeaponArea(w: WeaponDef, blast: number, area: number): Weap
   return {
     ...w,
     warhead: wh(w.warhead),
+    ...(w.breath ? { breath: { ...w.breath, halfDeg: Math.min(35, w.breath.halfDeg * blast) } } : {}),
     ...(w.split ? { split: { ...w.split, child: wh(w.split.child) } } : {}),
     ...(w.airstrike ? { airstrike: { ...w.airstrike, bomb: wh(w.airstrike.bomb) } } : {}),
   };

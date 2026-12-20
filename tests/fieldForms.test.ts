@@ -39,7 +39,7 @@ for (const [hero, skill, element, power, taken, partner] of [
     expect(d.rarity).toBe('SSR');
     expect(existsSync('public/portraits/' + hero + '.webp')).toBe(true);
     const units: Record<string, { file: string }> = JSON.parse(readFileSync('public/sprites/manifest.json', 'utf8')).units;
-    for (const s of [d.id, d.fieldForm!.sheet, d.fieldForm!.sheet + '_roar']) {
+    for (const s of [d.id, d.fieldForm!.sheet]) {
       expect(existsSync('public/sprites/' + units[s].file)).toBe(true);
     }
     const icons = d.weapons.map(w => weaponIcon(d, w));

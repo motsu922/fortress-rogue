@@ -24,9 +24,9 @@ import { TANKS, isBigPrey } from '../data/tanks';
 import { MOBS, SWARM, mobTankDef } from '../data/swarm';
 import type { MobDef } from '../data/swarm';
 import type { StatSkill, StatSkillKind, TankDef, TankId } from '../data/tanks';
-import { ABYSS_ARMY, FIELD_PULSE, SANCTUARY_SAVE, WEAPONS, isSwordMove, scaleWeaponArea } from '../data/weapons';
+import { ABYSS_ARMY, HAIL, FIELD_PULSE, SANCTUARY_SAVE, WEAPONS, isSwordMove, scaleWeaponArea } from '../data/weapons';
 import { GEAR_CAP, GEAR_LOW_HP, HEAD_STREAK_MAX } from '../data/gear';
-import { evolvedWeapons, signatureOf } from '../data/evolutions';
+import { evolveWeapon, evolvedWeapons, signatureOf } from '../data/evolutions';
 import { applyBossKit } from '../data/storyBosses';
 import type { TurretKind, WarheadDef, WeaponDef, WeaponId } from '../data/weapons';
 import type { Collision, GateView, HitboxView, PhysicsEnv, Projectile } from '../physics/projectile';
@@ -66,6 +66,7 @@ export const ICE_FREEZE_SLOW = 90;
 /** 瘴気の雲（DECISIONS 372）：毒の手番数・風1あたりの流れ（ターン制は誰かの手番の始めごと px、リアルタイムは毎秒 px） */
 export const MIASMA = { turns: 2, driftPerTurn: 4, driftPerSec: 3 };
 const BLOOM_TICKS = Math.round(0.88 / FIXED_DT);
+const HAIL_INTERVAL = Math.round(HAIL.interval / FIXED_DT);
 const FLASH_TICKS = Math.round(0.8 / FIXED_DT);
 
 const MIN_SETTLE_TICKS = Math.round(0.45 / FIXED_DT);
@@ -310,6 +311,7 @@ export class Battle {
   readonly evoW: Partial<Record<WeaponId, WeaponDef>>[] = [];
   /** 実際に使うわざ（進化の上に、通常攻撃の型を重ねたもの。DECISIONS 238） */
   readonly unitW: Partial<Record<WeaponId, WeaponDef>>[] = [];
+  private readonly formNormals = new Map<number, WeaponDef>();
   /** 赤星ボーナスの倍率（個体ごと） */
   readonly starMult: number[] = [];
   /** 覚醒の回数（使い魔の数などに使う） */
@@ -446,6 +448,16 @@ export class Battle {
       const ga = 1 + (def.gearFx?.area ?? 0);
       if (gb !== 1 || ga !== 1) for (const wid of def.weapons) styled[wid] = scaleWeaponArea(styled[wid] ?? WEAPONS[wid], gb, ga);
       this.unitW.push(styled);
+      // 変身中の1枠目。スキルLv・消費・コマンドは通常攻撃と共通。赤星は変化先の技を進化させる。
+      const normal = def.fieldForm?.normal;
+      if (normal) {
+        const tier = this.evoTier({ id: i }, 'normal');
+        const move = WEAPONS[normal.move];
+        this.formNormals.set(i, {
+          ...(tier ? evolveWeapon(move, tier) : move), id: 'normal', name: normal.name, description: normal.description,
+          ...(normal.move === 'iai' ? { fx: { ...move.fx, color: 0x7deaff, trailColor: 0xd5fbff } } : {}),
+        });
+      }
       this.defs.push(def);
       let x = mobDef ? this.mobSpawnX() : coreX(slotOf.get(i) ?? 0);
       if (!auto && !mobDef) x += this.rng.int(-16, 16);
@@ -664,11 +676,12 @@ export class Battle {
   }
   /** 個体のわざの定義（赤星で進化していれば進化後） */
   weaponFor(t: TankState, id: WeaponId): WeaponDef {
+    if (id === 'normal' && this.formNormals.has(t.id) && this.fieldFormOf(t)) return this.formNormals.get(t.id)!;
     const w = this.unitW[t.id]?.[id] ?? WEAPONS[id];
     return t.taughtBlast && w.warhead.damage > 0 ? scaleWeaponArea(w, t.taughtBlast, 1) : w;
   }
   /** わざの進化の段階（無ければ null） */
-  evoTier(t: TankState, id: WeaponId): 'kai' | 'shin' | null {
+  evoTier(t: Pick<TankState, 'id'>, id: WeaponId): 'kai' | 'shin' | null {
     const w = this.evoW[t.id]?.[id];
     return w ? (w.name.endsWith('真') ? 'shin' : 'kai') : null;
   }
@@ -1098,11 +1111,12 @@ export class Battle {
     if (endsAction(this.weaponFor(t, id))) t.actSpent = Math.max(t.actSpent, STAMINA.max);
   }
 
-  /** 場が消えたり吹き飛ばされた瞬間に戻る。変身を別のタイマーやセーブに持たない。 */
+  /** 場から出ると戻る。火竜の体当たりだけは跳んだときの姿と攻撃を着地まで保つ。 */
   fieldFormOf(t: TankState) {
-    if (!t.alive || !this.zones.length) return undefined;
+    if (!t.alive) return undefined;
     const form = this.defOf(t).fieldForm;
     if (!form) return undefined;
+    if (form.normal.move === 'dragon_leap' && t.charging && t.chargeWeapon === 'normal') return form;
     return this.zones.some(z => z.turnsLeft > 0 &&
       (z.kind === form.element || (form.element === 'ice' && z.kind === 'frost')) &&
       Math.hypot(t.x - z.x, t.y - 8 - z.y) <= z.radius) ? form : undefined;
@@ -1663,6 +1677,8 @@ export class Battle {
       const def = this.defOf(t);
       const route = iaiRoute(this.terrain, t, def, t.angle, t.facing, w.iaiBodies);
       const targets = this.tanks.filter((o) => o.alive && o.team !== t.team && !o.hidden && iaiHits(route, def, o, this.defOf(o)));
+      // 白狼が斬り抜けて氷を出ても、踏み切った時の攻撃倍率を使う。
+      const power = def.fieldForm ? this.firepowerOf(t) : undefined;
       this.teleport(t, route);
       this.emit({ type: 'iai', tick: this.tick, unitId: t.id, weaponId: w.id, ...route, targets: targets.map((o) => ({ x: o.x, y: o.y - this.defOf(o).hitbox.h / 2 })) });
       t.stats.shots++;
@@ -1672,7 +1688,7 @@ export class Battle {
       } else if (w.melee) {
         const base = w.melee.damage * (t.smokeBoost ?? 1);
         t.smokeBoost = undefined;
-        for (const o of targets) this.iaiStrike(t, o, w.id, base);
+        for (const o of targets) this.iaiStrike(t, o, w.id, base, power);
       }
     } else if (w.leap) {
       if (this.realtime) t.moveDir = 0;
@@ -2077,8 +2093,8 @@ export class Battle {
       t.rekindleLoss = undefined;
     }
     if (weapon.warhead.damage > 0) t.taughtBlast = undefined;
-    if (!weapon.smoke) this.useAmmoMod(t, shots);
-    else if ('damage' in weapon.smoke) {
+    if (!weapon.smoke && !weapon.breath) this.useAmmoMod(t, shots);
+    else if (weapon.smoke && 'damage' in weapon.smoke) {
       shots[0].smokeBoost = t.smokeBoost;
       t.smokeBoost = undefined;
     }
@@ -2197,8 +2213,8 @@ export class Battle {
       t.rekindleLoss = undefined;
     }
     if (weapon.warhead.damage > 0) t.taughtBlast = undefined;
-    if (!weapon.smoke) this.useAmmoMod(t, shots);
-    else if ('damage' in weapon.smoke) {
+    if (!weapon.smoke && !weapon.breath) this.useAmmoMod(t, shots);
+    else if (weapon.smoke && 'damage' in weapon.smoke) {
       shots[0].smokeBoost = t.smokeBoost;
       t.smokeBoost = undefined;
     }
@@ -2256,6 +2272,16 @@ export class Battle {
           if (h.owner.alive && h.target.alive) this.iaiStrike(h.owner, h.target, h.weapon, h.damage);
         }
         this.flashHits.length = 0;
+      }
+      return;
+    }
+    if (this.hail) {
+      this.tick++;
+      const storm = this.hail;
+      if (++storm.ticks % HAIL_INTERVAL === 0) {
+        const last = storm.ticks === HAIL.waves * HAIL_INTERVAL;
+        this.dropHail(storm.owner, storm.weapon, last);
+        if (last) this.hail = undefined;
       }
       return;
     }
@@ -2620,10 +2646,10 @@ export class Battle {
   }
 
   /** 居合い・一閃は直接斬る。爆風、地形破壊、頭への判定は発生しない。 */
-  private iaiStrike(t: TankState, o: TankState, id: WeaponId, base: number): void {
+  private iaiStrike(t: TankState, o: TankState, id: WeaponId, base: number, power = this.firepowerOf(t)): void {
     if (this.dodgeByDecoy(t, o)) return;
     const def = this.defOf(o);
-    let amount = Math.max(1, Math.round(base * this.firepowerOf(t) * this.skillPower(t, id) * def.armor *
+    let amount = Math.max(1, Math.round(base * power * this.skillPower(t, id) * def.armor *
       this.guardFactor(o) * this.guardingFactor(o) * this.markMult(t, o) * this.incomingMult(t, o)));
     this.noteFactors(t, o);
     if (o.shield) {
@@ -2744,7 +2770,7 @@ export class Battle {
       }
     }
     // 戦場の仕掛け（DECISIONS 477）：樽は大爆発、岩棚は崩れる
-    if (this.props.length && (wh.damage > 0 || wh.craterRadius > 0)) this.hitProps(owner, col, wh);
+    if (!wh.directOnly && this.props.length && (wh.damage > 0 || wh.craterRadius > 0)) this.hitProps(owner, col, wh);
     // 時の砂：範囲の仲間の手番を早め、敵を遅らせる
     if (wh.timeWarp && !this.realtime) {
       for (const t of this.tanks) {
@@ -2933,7 +2959,7 @@ export class Battle {
         if (wh.freeze && t.slow) this.freezeUnit(t, owner.id);
         // 吹き飛ばし：着弾点から外へ跳ね飛ばす（飛行・ボスは動かない）
         if (wh.knockback && this.canShove(t)) {
-          const dir: 1 | -1 = t.x === col.x ? owner.facing : t.x > col.x ? 1 : -1;
+          const dir: 1 | -1 = p.breath ? (p.vx < 0 ? -1 : 1) : t.x === col.x ? owner.facing : t.x > col.x ? 1 : -1;
           this.shove(t, dir, 120, wh.knockback);
         }
       }
@@ -3014,12 +3040,7 @@ export class Battle {
       this.emit({ type: 'status', tick: this.tick, unitId: owner.id, sourceId: owner.id, kind: 'blink', value: Math.round(Math.hypot(owner.x - from.x, owner.y - from.y)), x: from.x, y: from.y });
     }
     // 残る場：着弾点に置く
-    if (wh.zone) {
-      const k = this.skillPower(owner, p.weaponId) * (wh.zone.kind === 'heal' ? this.defOf(owner).supportMult ?? 1 : 1);
-      const z = { id: this.zoneSeq++, ownerId: owner.id, team: owner.team, kind: wh.zone.kind, x: col.x, y: col.y, radius: wh.zone.kind === 'ice' ? Math.round(wh.zone.radius * k) : wh.zone.radius, amount: Math.round(wh.zone.amount * k), turnsLeft: this.gearTurns(owner, owner, wh.zone.turns, false) };
-      this.zones.push(z);
-      this.emit({ type: 'zone', tick: this.tick, id: z.id, ownerId: owner.id, kind: z.kind, x: z.x, y: z.y, radius: z.radius, turns: z.turnsLeft, state: 'placed' });
-    }
+    if (wh.zone) this.placeZone(owner, p.weaponId, wh.zone, col.x, col.y);
     // 小花火（ヒバナ。DECISIONS 480）：まわりの地面に小さな爆発
     if (wh.cluster && p.id > 0) this.clusterBurst(owner, wh.cluster, col.x, p.weaponId);
     this.applySupport(owner, wh, col.x, col.y, p.weaponId);
@@ -3363,6 +3384,40 @@ export class Battle {
     return this.tanks.filter(t => t.alive && t.team !== owner.team && !t.dormant && (t.hidden ?? 0) <= 0);
   }
 
+  private placeZone(owner: TankState, weaponId: WeaponId, zone: NonNullable<WarheadDef['zone']>, x: number, y: number) {
+    const k = this.skillPower(owner, weaponId) * (zone.kind === 'heal' ? this.defOf(owner).supportMult ?? 1 : 1);
+    const z = { id: this.zoneSeq++, ownerId: owner.id, team: owner.team, kind: zone.kind, x, y,
+      radius: zone.kind === 'ice' ? Math.round(zone.radius * k) : zone.radius,
+      amount: Math.round(zone.amount * k), turnsLeft: this.gearTurns(owner, owner, zone.turns, false) };
+    this.zones.push(z);
+    this.emit({ type: 'zone', tick: this.tick, id: z.id, ownerId: owner.id, kind: z.kind, x, y, radius: z.radius, turns: z.turnsLeft, state: 'placed' });
+  }
+
+  private hail?: { owner: TankState; weapon: WeaponDef; ticks: number };
+  get hailSeconds(): number | null { return this.hail ? this.hail.ticks * FIXED_DT : null; }
+
+  /** 表示・AI・実際の降ひょうで同じ足元の円を使う。 */
+  hailTargets(owner: TankState, w = this.weaponFor(owner, 'blizzard')) {
+    const radius = w.warhead.zone!.radius;
+    return this.tanks.filter(o => o.alive && !o.dormant && !o.hidden && o.team !== owner.team &&
+      Math.hypot(o.x - owner.x, o.y - owner.y) <= radius);
+  }
+
+  /** 氷片の数は演出だけ。3回の落下ごとに各敵へ1回、最後に進化効果と吹雪を一度だけ適用。 */
+  private dropHail(owner: TankState, w: WeaponDef, last: boolean) {
+    const h = w.warhead;
+    const per = Math.floor(h.damage / HAIL.waves);
+    const warhead = { ...h, damage: last ? h.damage - (HAIL.waves - 1) * per : per, zone: undefined,
+      root: last ? h.root : undefined, vuln: last ? h.vuln : undefined };
+    for (const t of this.hailTargets(owner, w)) {
+      const x = t.x, y = t.y - this.defOf(t).hitbox.h / 2;
+      const p: Projectile = { id: this.projSeq++, ownerId: owner.id, weaponId: w.id, weapon: w, warhead, generation: 0,
+        x, y, vx: 0, vy: 1, prevVy: 1, t: 0, alive: false };
+      this.resolveImpact(p, { kind: 'tank', tankId: t.id, x, y });
+    }
+    if (last) this.placeZone(owner, w.id, h.zone!, owner.x, owner.y - 8);
+  }
+
   private openingFlower?: { id: number; left: number };
   /** 演出は戦闘の進み具合を読むだけ。手番のゲージを動かさず、開き切った次の刻みにダメージ。 */
   get bloomProgress(): number | null {
@@ -3564,6 +3619,11 @@ export class Battle {
 
   /** 狙わずに押すわざ（DECISIONS 195）。使えない時（砲台が無い・直前に動いた仲間がいない）は false */
   private castSkill(t: TankState, w: WeaponDef): boolean {
+    if (w.cast === 'hail') {
+      if (this.hail) return false;
+      this.hail = { owner: t, weapon: w, ticks: 0 };
+      return true;
+    }
     if (w.cast === 'bloom') {
       if (this.openingFlower || !this.bloomTargets(t).length) return false;
       this.openingFlower = { id: t.id, left: BLOOM_TICKS };

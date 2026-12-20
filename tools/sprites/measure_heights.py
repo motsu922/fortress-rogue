@@ -50,7 +50,9 @@ EYE = {
 
 # 手で決めた倍率（上の決まりより優先。0.8〜1.25 の制限もかけない）。
 # ヴァルゼスは角と大きな体のぶん身長でそろえると顔（兜）がほかより小さかった。兜の幅がほかの顔の幅と同じになる 1.3（DECISIONS 443）
-FIXED = {'abyss_knight': 1.3}
+# 細身の2人は待機時の顔と胴が小さい。通常時はシノと並ぶ約77px、変身時は約80px。
+FIXED = {'abyss_knight': 1.3, 'glen': 1.12, 'setsuna': 1.12}
+FORMS = {'form:glen_drake': 1.10, 'form:setsuna_wolf': 1.16}
 
 
 def idle_frame(d) -> np.ndarray:
@@ -77,6 +79,7 @@ def main():
         k = target / EYE[u] if u in EYE else hk[u]
         norm[u] = FIXED[u] if u in FIXED else round(min(max(k, hk[u] * CLAMP[0]), hk[u] * CLAMP[1]), 3)
     lines = [f"  {k}: {v}," for k, v in norm.items()]
+    lines += [f"  '{k}': {v}," for k, v in FORMS.items() if k in m]
     OUT.write_text(
         "/**\n"
         " * 英雄ごとの表示倍率の補正（顔の大きさ＝両目の間隔をそろえる）。\n"

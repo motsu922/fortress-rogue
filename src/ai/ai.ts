@@ -649,7 +649,8 @@ function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile,
   const below = enemies.some((e) => e.y > me.y + 30);
   const angleFrom = below ? -40 : 8;
   for (const weaponId of def.weapons) {
-    if (isSwordMove(WEAPONS[weaponId]) || WEAPONS[weaponId].instant || WEAPONS[weaponId].cast) continue;
+    const actual = battle.weaponFor(me, weaponId);
+    if (isSwordMove(actual) || actual.instant || actual.cast) continue;
     // クールダウン中のわざは使えない（ターン制）
     if (!battle.realtime && battle.turnCdLeft(shooter, weaponId) > 0) continue;
     // スタミナが足りないわざは使えない（DECISIONS 407。二度撃ち・星門の2発目は使わない）
@@ -659,11 +660,11 @@ function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile,
     if (battle.mustShoot && WEAPONS[weaponId].warhead.gate) continue;
     // 回復・強化弾は後ろの味方にも撃てるよう、両方向を探索する
     const wh = WEAPONS[weaponId].warhead;
-    const facings: (1 | -1)[] = wh.heal || wh.buff || wh.ammoMod || wh.shield || wh.zone?.kind === 'heal' ? [1, -1] : [facing];
+    const facings: (1 | -1)[] = actual.breath || wh.heal || wh.buff || wh.ammoMod || wh.shield || wh.zone?.kind === 'heal' ? [1, -1] : [facing];
     // 真っ直ぐな弾は強さに関係なく全速で飛ぶ（DECISIONS 254）。強さは届く距離だけに効き、100 ならどこまでも届く（DECISIONS 503）ので 100 だけ調べる（DECISIONS 322）
-    const pFrom = isStraightShot(battle.weaponFor(me, weaponId)) ? 100 : 25;
+    const pFrom = isStraightShot(actual) ? 100 : 25;
     for (const fc of facings)
-    for (let angle = angleFrom + angleJitter; angle <= 88; angle += aStep) {
+    for (let angle = (actual.breath ? -40 : angleFrom) + angleJitter; angle <= 88; angle += aStep) {
       for (let power = pFrom; power <= 100; power += pStep) {
         if (!aiShotOk(angle, power, weaponId)) continue;
         const tr = simulateShot(env, makeProjectile(battle, me, weaponId, angle, power, fc, ws));
@@ -736,7 +737,7 @@ function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile,
     const w = battle.weaponFor(shooter, wid);
     if (!w.cast || (!battle.realtime && !battle.usable(shooter, wid))) continue;
     const v = castValue(battle, shooter, w.cast) * (battle.realtime ? 1 : 1 - 0.06 * battle.turnCooldown(w));
-    if (v > 0) top.push({ weaponId: wid, facing, angle: shooter.angle, power: shooter.power, score: v, expectedDamage: 0, selfDamage: 0, fallKill: false, impacts: [] });
+    if (v > 0) top.push({ weaponId: wid, facing, angle: shooter.angle, power: shooter.power, score: v, expectedDamage: w.cast === 'hail' ? v : 0, selfDamage: 0, fallKill: false, impacts: [] });
   }
   // わざの散らし（DECISIONS 259）：直前に使ったわざは少し下げ、基本のわざ以外は少し上げる。
   // 点が近ければ（8割くらいまで）固有のわざも使う。大きく劣るわざは選ばない
@@ -753,6 +754,14 @@ function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile,
 
 /** 一斉射撃・アンコールの見積もり（点はダメージと同じくらいの大きさ） */
 export function castValue(battle: Battle, me: TankState, cast: CastKind): number {
+  if (cast === 'hail') {
+    const w = battle.weaponFor(me, 'blizzard');
+    return battle.hailTargets(me, w).reduce((sum, o) => {
+      const hit = battle.hitFor(me, o, o.x, o.y - 8, o.id, w.warhead, w.id, { preview: true });
+      const damage = Math.max(0, (hit?.damage ?? 0) - (o.shield ?? 0));
+      return sum + Math.min(damage, o.hp) + (damage >= o.hp ? 250 : 0) + w.warhead.zone!.amount * .5;
+    }, 0);
+  }
   if (cast === 'bloom') {
     let value = 0, seeds = 0;
     for (const t of battle.bloomTargets(me)) {
@@ -1113,7 +1122,10 @@ export function* planAiActionGen(battle: Battle, unitId: number, difficulty: Dif
   if (best.shots.length > 0) {
     const pool = best.shots.slice(0, Math.max(1, profile.pickFromTop));
     shot = pool[Math.floor(rng.next() * pool.length)];
-    const canRefine = (c: ShotCandidate) => !WEAPONS[c.weaponId].instant && !WEAPONS[c.weaponId].cast;
+    const canRefine = (c: ShotCandidate) => {
+      const w = battle.weaponFor(me, c.weaponId);
+      return !w.instant && !w.cast && !isSwordMove(w);
+    };
     if (bestX === null && mult > 1 && profile.pickFromTop <= 1) {
       // 粗く調べたとき（DECISIONS 433）：上位いくつかを細かく調べ直し、伸びた分を足して一番よいものを選ぶ（粗い刻みで取りこぼした当たりを拾う）
       let pick = shot;
@@ -1181,13 +1193,19 @@ export class ShotSearch {
     const pStep = this.profile.powerStep * 1.5;
     const jitter = rng.range(0, aStep);
     for (const weaponId of weapons) {
-      if (isSwordMove(WEAPONS[weaponId]) || WEAPONS[weaponId].instant || WEAPONS[weaponId].cast) continue;
-      if (WEAPONS[weaponId].carry && !carryAlly(this.me, this.tanks)) continue;
+      const actual = battle.weaponFor(shooter, weaponId);
+      if (actual.cast === 'hail') {
+        const score = castValue(battle, shooter, actual.cast);
+        if (score > 0) this.best.push({ weaponId, facing, angle: shooter.angle, power: shooter.power, score,
+          expectedDamage: score, selfDamage: 0, fallKill: false, impacts: [] });
+      }
+      if (isSwordMove(actual) || actual.instant || actual.cast) continue;
+      if (actual.carry && !carryAlly(this.me, this.tanks)) continue;
       const wh = WEAPONS[weaponId].warhead;
-      const facings: (1 | -1)[] = wh.heal || wh.buff || wh.ammoMod || wh.shield || wh.zone?.kind === 'heal' ? [1, -1] : [facing];
-      const pFrom = isStraightShot(battle.weaponFor(shooter, weaponId)) ? 100 : 25; // 真っ直ぐな弾は強さで弾道が変わらない（DECISIONS 322）
+      const facings: (1 | -1)[] = actual.breath || wh.heal || wh.buff || wh.ammoMod || wh.shield || wh.zone?.kind === 'heal' ? [1, -1] : [facing];
+      const pFrom = isStraightShot(actual) ? 100 : 25; // 真っ直ぐな弾は強さで弾道が変わらない（DECISIONS 322）
       for (const fc of facings)
-        for (let angle = (below ? -40 : (WEAPONS[weaponId].gravityScale ?? 1) < 0.5 ? -10 : 8) + jitter; angle <= 88; angle += aStep)
+        for (let angle = (actual.breath || below ? -40 : (WEAPONS[weaponId].gravityScale ?? 1) < 0.5 ? -10 : 8) + jitter; angle <= 88; angle += aStep)
           for (let power = pFrom; power <= 100; power += pStep) if (aiShotOk(angle, power, weaponId)) this.queue.push({ weaponId, facing: fc, angle, power });
     }
   }
@@ -1217,6 +1235,7 @@ export class ShotSearch {
     const e = this.profile;
     const offs: [number, number][] = [[0, 0], [e.aimErrorAngle, 0], [-e.aimErrorAngle, 0], [0, e.aimErrorPower], [0, -e.aimErrorPower]];
     for (const c of this.best.slice(0, 8)) {
+      if (this.battle.weaponFor(this.me, c.weaponId).cast) continue;
       let sum = 0;
       for (const [da, dp] of offs) {
         const tr = simulateShot(this.env, makeProjectile(this.battle, this.me, c.weaponId, c.angle + da, Math.max(5, Math.min(100, c.power + dp)), c.facing, this.ws));

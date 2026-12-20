@@ -4,6 +4,7 @@ import type { WarheadDef } from '../data/weapons';
 import { isStraightShot, launchVelocity, stepProjectile, straightRange } from '../physics/projectile';
 import type { WeaponDef } from '../data/weapons';
 import type { Collision, PhysicsEnv, Projectile } from '../physics/projectile';
+import { breathCone, breathContact, breathFront } from '../physics/breath';
 import { BEHAVIORS } from './weaponBehaviors';
 import { applyLinkToProjectile } from '../physics/projectile';
 
@@ -39,6 +40,25 @@ export function advanceProjectiles(
   for (const p of list) {
     if (!p.alive) continue;
     const weapon = p.weapon ?? WEAPONS[p.weaponId];
+    if (p.breath) {
+      // 先頭の1体で止めず、広がる扇に触れた敵を1体ずつ直撃扱いにする。
+      const c = p.breath;
+      p.t = Math.min(c.duration, p.t + dt);
+      const r = breathFront(c, p.t);
+      p.x = c.x + Math.cos(c.angle) * r;
+      p.y = c.y + Math.sin(c.angle) * r;
+      const team = env.tanks.find(t => t.id === p.ownerId)?.team;
+      for (const t of env.tanks) {
+        if (!t.alive || t.id === p.ownerId || (team !== undefined && t.team === team) || p.passed?.includes(t.id)) continue;
+        const hit = breathContact(c, t, r);
+        if (!hit) continue;
+        p.passed = [...(p.passed ?? []), t.id];
+        result.impacts.push({ projectile: p, collision: { kind: 'tank', tankId: t.id, ...hit } });
+      }
+      if (p.t < c.duration) next.push(p);
+      else p.alive = false;
+      continue;
+    }
     const col = stepProjectile(p, weapon, env, dt);
     if (p.passHits?.length) {
       for (const h of p.passHits) result.passes.push({ projectile: p, ...h });
@@ -249,7 +269,8 @@ export function spawnShot(
       pierceLeft: weapon.pierce,
       bouncesLeft: weapon.bounce?.count,
       // 真っ直ぐな弾は、強さで届く距離が決まる（DECISIONS 503）
-      ...(isStraightShot(weapon) && pw < POWER_MAX ? { range: straightRange(pw) } : {}),
+      ...(weapon.breath ? { breath: breathCone(weapon.breath, muzzleX, muzzleY, a, pw, facing) }
+        : isStraightShot(weapon) && pw < POWER_MAX ? { range: straightRange(pw) } : {}),
       ...(vo?.gap && i > 0 ? { hold: vo.gap * i } : {}),
     });
   }

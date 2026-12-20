@@ -78,7 +78,7 @@ export function computeHit(
   if (impact.directTankId === target.id) {
     const padBelow = table.weakPadBelow ?? table.weakPointPadding;
     // noHead：雷・使い魔の攻撃は頭に当たってもクリティカルにしない（DECISIONS 509）
-    const head = impact.noHead
+    const head = impact.noHead || warhead.directOnly
       ? false
       : impact.dir
         ? rayHitsWeakPoint(target, impact.x, impact.y, impact.dir, table.headReach ?? 0, table.weakPointPadding, padBelow)
@@ -91,6 +91,7 @@ export function computeHit(
       multiplier = table.direct;
     }
   } else {
+    if (warhead.directOnly) return null;
     distance = distanceToHitbox(target, impact.x, impact.y);
     if (distance <= table.nearMissRange) {
       hitType = 'near';

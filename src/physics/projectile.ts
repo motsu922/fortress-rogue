@@ -64,6 +64,8 @@ export function pitTarget(env: PhysicsEnv, p: Projectile, x: number, y: number):
 }
 
 export interface Projectile {
+  /** 放射の起点と範囲は発射時に確定。 */
+  breath?: import('./breath').BreathCone;
   /** 紅月一閃を投げた時点で消費した影渡りの倍率 */
   smokeBoost?: number;
   rekindleLoss?: number;

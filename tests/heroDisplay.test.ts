@@ -13,6 +13,14 @@ describe('英雄の表示サイズ（DECISIONS 558）', () => {
       expect(UNIT_SCALE_NORM[id], id).toBeGreaterThan(0);
     }
   });
+  it('グレン・セツナは並べたときにシノと同じ身長。変身後は一回り大きく、大技の素材には倍率をかけない', () => {
+    for (const [id, key, height] of [['glen', 'form:glen_drake', 74], ['setsuna', 'form:setsuna_wolf', 69]] as const) {
+      const h = heightNorm(id) * 69;
+      expect(Math.abs(h - heightNorm('shino') * 70)).toBeLessThan(2);
+      expect(heightNorm(key) * height).toBeGreaterThan(h);
+      expect(heightNorm(key + '_roar')).toBe(1);
+    }
+  });
   it('シノの補正はスキンにも適用し、移動距離は6体分のまま', () => {
     expect(heightNorm('shino')).toBeCloseTo(12 / 11, 3);
     expect(heightNorm('shino@skin')).toBe(heightNorm('shino'));

@@ -285,6 +285,7 @@ export interface TankDef {
   fieldForm?: {
     element: 'fire' | 'ice'; name: string; sheet: string;
     attack: number; taken: number;
+    normal: { move: 'dragon_leap' | 'iai'; name: string; description: string };
     cast: WeaponId; radius: number; turns: number; amount: number;
   };
   /** 火薬師（ボルカ。DECISIONS 462）：味方の火の海の中にいる敵への自分の攻撃 ×この値 */
@@ -1296,11 +1297,13 @@ const LIMITED: TankDef[] = [
     weapons: ['normal', 'fire_field', 'flame_wave'], signature: 'flame_wave', homing: undefined,
     weaponNames: { normal: '火拳', fire_field: '火竜の巣', flame_wave: '竜炎の咆哮' },
     weaponDescriptions: {
-      normal: '炎をまとった拳から火球を放つ。毒の敵に引火し、凍った敵には溶解を起こす。',
+      normal: '炎の拳から火球を放つ。毒に引火、氷に溶解。火竜の姿では跳び込んで体当たりし、着地で地面を割る。',
       fire_field: '発射時に足元に火の海を作って火竜化。着いた所にも火の海が残る。どちらも自分の手番3回ぶん。炎を出ると元に戻る。',
-      flame_wave: '火竜の咆哮で炎の衝撃波を放ち、近くの敵をまとめて吹き飛ばす。遠くへは届きにくい。',
+      flame_wave: '狙った方向に炎を扇状に吐き、範囲内の敵全員を吹き飛ばす。力が強いほど遠くまで届く。',
     },
-    fieldForm: { element: 'fire', name: '火竜', sheet: 'form:glen_drake', attack: 1.65, taken: 1, cast: 'fire_field', radius: 72, turns: 3, amount: 60 },
+    fieldForm: { element: 'fire', name: '火竜', sheet: 'form:glen_drake', attack: 1.65, taken: 1,
+      normal: { move: 'dragon_leap', name: '火竜の爪', description: '跳び込んで敵に体当たりし、着地で地面を割る。着地までは火竜の姿を保つ。' },
+      cast: 'fire_field', radius: 72, turns: 3, amount: 60 },
     ratings: { hp: 3, power: 5, mobility: 4, delay: 3 },
     trait: { name: '火竜化', text: '火竜の巣で足元にも火の海。敵味方の火の海にいる間は火竜に変身し攻撃1.65倍。火の海の害を受けず、全攻撃が火属性' } }),
   limited('guardian', { id: 'setsuna', rarity: 'SSR', name: 'セツナ', epithet: '白狼の守り手', nameEn: 'SETSUNA', role: '変身・守護',
@@ -1309,11 +1312,13 @@ const LIMITED: TankDef[] = [
     weapons: ['normal', 'frozen_ground', 'blizzard'], signature: 'blizzard',
     weaponNames: { normal: '氷牙', frozen_ground: '白狼の庭', blizzard: '雪嵐の遠吠え' },
     weaponDescriptions: {
-      normal: '氷の牙を放物線で飛ばす。白狼の姿ならさらに強力。',
+      normal: '氷の牙を放物線で飛ばす。白狼の姿では狙った方向に6体分瞬間移動し、通り道の敵をすべて斬る。',
       frozen_ground: '発射時に足元を凍らせて白狼化。着いた所にも凍る大地を残す。自分の手番3回ぶん。敵は凍結し、仲間も氷の坂では滑る。',
-      blizzard: '着弾点に吹雪を呼ぶ。中で手番を迎えた敵にダメージを与え、歩ける距離を半分にする。自分の手番2回ぶん。吹雪の中でも白狼化。',
+      blizzard: '自分の周りに無数のひょうを降らせ、範囲内の敵全員を3回攻撃。吹雪が2手番残り、白狼に変身。中で手番を迎えた敵にダメージを与え、歩ける距離を半分にする。',
     },
-    fieldForm: { element: 'ice', name: '白狼', sheet: 'form:setsuna_wolf', attack: 1.2, taken: 0.65, cast: 'frozen_ground', radius: 80, turns: 3, amount: 0 },
+    fieldForm: { element: 'ice', name: '白狼', sheet: 'form:setsuna_wolf', attack: 1.2, taken: 0.65,
+      normal: { move: 'iai', name: '白狼一閃', description: '狙った方向に6体分瞬間移動し、通り道の敵をすべて斬る。強さの調整は不要。' },
+      cast: 'frozen_ground', radius: 80, turns: 3, amount: 0 },
     ratings: { hp: 5, power: 3, mobility: 4, delay: 3 },
     trait: { name: '白狼化', text: '白狼の庭で足元も凍る。敵味方の凍る大地・吹雪で白狼に変身し攻撃1.2倍、被ダメージ35%減。氷で滑らず場の害を受けない。近くの仲間をかばう' } }),
   // ── 計画の枠の外（残しているキャラ） ──

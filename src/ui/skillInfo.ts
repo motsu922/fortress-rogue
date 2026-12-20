@@ -1,7 +1,7 @@
 /** わざの効果の数値（戦闘中の長押し・編成画面のスキル詳細で共通） */
 import { TEAM_PLAY } from '../data/synergies';
 import { GATE, NIGHT, SKILL_STEP, THROW_BUFF, TUNE_BOOST, TURRET, WRATH_BURST_MULT, lvBonus } from '../core/battle';
-import { ABYSS_ARMY, FIELD_PULSE } from '../data/weapons';
+import { ABYSS_ARMY, FIELD_PULSE, HAIL } from '../data/weapons';
 import { GATE_METEOR } from '../physics/projectile';
 import type { WeaponDef, WeaponId } from '../data/weapons';
 import type { StatSkill } from '../data/tanks';
@@ -114,7 +114,9 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     out.push(`威力 ${Array(w.airstrike.bombs).fill(Math.round(w.airstrike.bomb.damage * fp * sp)).join(' ')}`);
   } else {
     // 何発も撃つわざ（連射・散弾）は、1発ずつの威力を発の数だけ並べる（例：威力 109 109 109）
-    if (wh.damage > 0) out.push(`威力 ${Array(w.volley?.count ?? 1).fill(Math.round(wh.damage * fp * sp)).join(' ')}`);
+    if (w.cast === 'hail') out.push(`威力 ${Math.round(wh.damage * fp * sp / HAIL.waves)} × ${HAIL.waves}回`, `半径 ${wh.zone!.radius}`);
+    else if (wh.damage > 0) out.push(`威力 ${Array(w.volley?.count ?? 1).fill(Math.round(wh.damage * fp * sp)).join(' ')}`);
+    if (w.breath) out.push(`扇の角度 ${Math.round(w.breath.halfDeg * 2)}°`, `射程 ${w.breath.minRange}〜${w.breath.maxRange}`);
     if (wh.blastRadius > 0) out.push(`範囲 ${wh.blastRadius}`);
     if (wh.heal) out.push(`回復 ${Math.round(wh.heal.amount * sp)}`);
     if (wh.ammoMod) out.push(`次の一発を改造 範囲 ${Math.round(wh.ammoMod.radius * sp)}`);

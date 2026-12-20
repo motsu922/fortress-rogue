@@ -20,6 +20,7 @@ import { blend } from '../rendering/blend';
 import { audio } from '../audio/audio';
 import { IMPACT_SFX, launchSfx, shotSfx } from '../data/sfx';
 import { simulateShot, spawnShot } from '../combat/shot';
+import { breathCone, breathContact, breathFront, type BreathCone } from '../physics/breath';
 import { accelerationOf, isStraightShot, launchVelocity, straightRange } from '../physics/projectile';
 import { Battle, GATE, PLAYER_TEAM, barrelGeometry, hookRange, hookTurnCost } from '../core/battle';
 import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/types';
@@ -96,10 +97,10 @@ const DEBRIS: Record<number, number[]> = {
 const HUD_TOP = 64;
 /** 場（火の海・結界・吹雪）の絵の濃さ。中のキャラが透けて見えるように（DECISIONS 353） */
 const ZONE_ART_ALPHA = 0.45;
-/** 変身先と大技のシートは本人が出場するときだけ読む。 */
+/** 出場者の通常・変身シートだけ読む。大技は背景の連番を使う。 */
 function battleSheetKeys({ tankId }: { tankId: TankId }) {
   const form = TANKS[tankId].fieldForm;
-  return form ? [tankId, form.sheet, form.sheet + '_roar'] : [tankId];
+  return form ? [tankId, form.sheet] : [tankId];
 }
 
 /** 対戦の釣り合いの表を1人分の設定に（DECISIONS 352） */
@@ -848,14 +849,22 @@ export class BattleScene extends Phaser.Scene {
     if (!id) return;
     if (id !== a.weaponId) this.powerRelease(false);
     const switching = id !== a.weaponId;
-    const wasBloom = a.weaponId === 'bloom';
+    const old = this.battle.weaponOf(a);
+    const resetFocus = old.cast === 'bloom' || old.breath || old.cast === 'hail';
     if (!this.battle.apply({ type: 'weapon', weaponId: id }) || !switching) return;
     if (id === 'bloom') {
       const frame = this.specialFrame();
       this.setZoom(frame.zoom, false, true);
       this.focus = null;
       this.lookAt(frame.x, frame.y);
-    } else if (wasBloom) {
+    } else if (this.battle.weaponOf(a).cast === 'hail') {
+      const radius = this.battle.weaponOf(a).warhead.zone!.radius;
+      this.setZoom(Math.min(this.userZoom, 255 / radius), false, true);
+      this.focus = null;
+      this.lookAt(a.x, a.y - 8);
+    } else if (this.battle.weaponOf(a).breath) {
+      this.frameTarget();
+    } else if (resetFocus) {
       this.manualPan = null;
       this.setZoom(this.userZoom, false, true);
     }
@@ -891,11 +900,12 @@ export class BattleScene extends Phaser.Scene {
 
   drawStart(x: number, y: number) {
     if (!this.isPlayerTurn || !this.battle.active?.grounded) return false;
-    this.frameTarget();
+    // キャラに触れた位置と引きの中心が離れないよう、引いている間は視点を変えない。
+    if (!this.fortressAim) this.frameTarget();
     this.cmdMove(0);
     const a = this.battle.active!;
     this.draw = { sx: x, sy: y, x, y };
-    this.aimBefore = { angle: a.angle, power: a.power, facing: a.facing };
+    this.aimBefore = { unit: a.id, turn: this.battle.turn, angle: a.angle, power: a.power, facing: a.facing };
     this.aiming = true;
     return true;
   }
@@ -915,7 +925,7 @@ export class BattleScene extends Phaser.Scene {
     const power = Math.round(Phaser.Math.Clamp(len / pxPerPower, POWER_MIN, POWER_MAX) * 2) / 2;
     if (facing !== a.facing) this.battle.apply({ type: 'face', facing });
     if (angle !== a.angle) this.battle.apply({ type: 'aim', angle });
-    if (power !== a.power) {
+    if (!this.iaiBodies && power !== a.power) {
       if (crossedPower(a.power, power, this.lastAim.get(a.id)?.power)) haptic('light');
       this.battle.apply({ type: 'power', power });
       audio.charge(power);
@@ -1226,7 +1236,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** 引っぱり始める前の狙い（取り消したら元に戻す） */
-  private aimBefore: { angle: number; power: number; facing: 1 | -1 } | null = null;
+  private aimBefore: { unit: number; turn: number; angle: number; power: number; facing: 1 | -1 } | null = null;
 
   /** 指を離した：十分に引いていれば放つ。fire=false または短い引きなら取り消して、狙いを引く前に戻す */
   drawEnd(fire = true, silent = false) {
@@ -1238,13 +1248,19 @@ export class BattleScene extends Phaser.Scene {
     const before = this.aimBefore;
     this.aimBefore = null;
     if (fire && this.isPlayerTurn && Math.hypot(d.sx - d.x, d.sy - d.y) >= BattleScene.DRAW_CANCEL_PX) {
-      this.applyAimAssist();
-      this.cmdFire();
+      if (this.fortressAim) {
+        // 斬り抜けだけは方向を決めて構える。発動は「斬る！」で確定。
+        if (this.iaiBodies) this.powerHold();
+        else this.fireAimed();
+      } else {
+        this.applyAimAssist();
+        this.cmdFire();
+      }
       return;
     }
     // 取り消し：向き・角度・強さを引っぱる前に戻す
     const a = this.battle.active;
-    if (before && a && this.isPlayerTurn) {
+    if (before && a && a.id === before.unit && this.battle.turn === before.turn && this.isPlayerTurn) {
       if (a.facing !== before.facing) this.battle.apply({ type: 'face', facing: before.facing });
       if (a.angle !== before.angle) this.battle.apply({ type: 'aim', angle: before.angle });
       if (a.power !== before.power) this.battle.apply({ type: 'power', power: before.power });
@@ -1263,7 +1279,7 @@ export class BattleScene extends Phaser.Scene {
     const def = b.defOf(a);
     const deg = def.aimAssistDeg ?? 0;
     const w = this.battle.weaponFor(a, a.weaponId);
-    if (deg <= 0 || w.melee || w.leap || w.guard) return 'none';
+    if (deg <= 0 || w.melee || w.leap || w.guard || w.breath || w.cast || w.instant) return 'none';
     const foes = b.tanks.filter((t) => t.alive && t.team !== a.team);
     if (foes.length === 0) return 'none';
     const geo = barrelGeometry(a);
@@ -1430,6 +1446,19 @@ export class BattleScene extends Phaser.Scene {
   /** 敵をタップして指定したターゲット（無ければ null） */
   targetId: number | null = null;
 
+  /** 戦場の指が手番の本人に触れたか。拡大率によらず最低限の指幅を確保する。 */
+  touchesActiveHero(screenX: number, screenY: number): boolean {
+    const a = this.battle.active;
+    if (!a) return false;
+    const cam = this.cameras.main;
+    const p = cam.getWorldPoint(screenX, screenY);
+    const h = this.battle.defOf(a).hitbox;
+    const dx = (p.x - a.x) * cam.zoom, dy = (p.y - a.y + h.h / 2) * cam.zoom;
+    const rx = Math.max(38, h.w * cam.zoom / 2 + 14);
+    const ry = Math.max(44, h.h * cam.zoom / 2 + 14);
+    return (dx / rx) ** 2 + (dy / ry) ** 2 <= 1;
+  }
+
   /** 画面をタップした場所に敵がいればターゲットにする（同じ敵をもう一度タップで解除）。戻り値：敵に当たったか */
   tapTarget(screenX: number, screenY: number): boolean {
     const b = this.battle;
@@ -1475,6 +1504,20 @@ export class BattleScene extends Phaser.Scene {
     // 画面の横いっぱい（横長の画面では広がった分も）を使う。引きの輪は半透明なので、その下の敵も見える
     const ox = uiOffset(this).x;
     const SAFE = { ...BattleScene.AIM_SAFE, x0: BattleScene.AIM_SAFE.x0 - ox, x1: BattleScene.AIM_SAFE.x1 + ox };
+    // 放射は技を選んだ時点で、敵の方へ最大まで伸ばした扇を収める。引いている間は視点を固定。
+    const spec = b.weaponOf(a).breath;
+    if (spec) {
+      const angle = Math.atan2(tg.y - a.y, tg.x - a.x);
+      const dx = Math.cos(angle), dy = Math.sin(angle), r = spec.maxRange;
+      const h = r * Math.sin(spec.halfDeg * Math.PI / 180);
+      const width = (r + 70) * Math.abs(dx) + 2 * h * Math.abs(dy);
+      const height = (r + 70) * Math.abs(dy) + 2 * h * Math.abs(dx);
+      const zoom = Math.min(this.userZoom, Math.max(.98, Math.min(932 / width, 430 / height)));
+      this.setZoom(zoom, false, true);
+      this.focus = null;
+      this.lookAt(a.x + dx * r * .46, a.y - 18 + dy * r * .59);
+      return;
+    }
     // 2体が入る最低限の範囲（左右は体の幅＋少し、上は頭の上の HP の帯まで、下は足もと）。余白を取りすぎると引きすぎる
     const minX = Math.min(a.x, tg.x) - 28;
     const maxX = Math.max(a.x, tg.x) + 28;
@@ -1991,6 +2034,7 @@ export class BattleScene extends Phaser.Scene {
       if (this.battle.flashProgress !== null) speed = FLASH_SPEED / SIM_SPEED;
       else if (this.battle.bloomProgress !== null) speed = BLOOM_SPEED / SIM_SPEED;
       else if (this.special?.kind === 'night') speed = 1460 / NIGHT_MS / SIM_SPEED;
+      else if (this.special?.breathShot?.alive || this.battle.hailSeconds !== null) speed = 1 / SIM_SPEED;
       else if (this.special && !this.special.shared) speed /= SIM_SPEED;
       else speed *= fast;
       this.acc += realDt * speed;
@@ -2082,7 +2126,7 @@ export class BattleScene extends Phaser.Scene {
     const finishing = this.battle.result === 'victory' && this.endedAt - this.finishAt < 900 && this.time.now - this.endedAt < 360 / SIM_SPEED;
     this.effects.update(motionDt * (finishing ? 0.35 : 1));
     this.updateCamera(realDt);
-    if (this.special && !this.special.update(cam, deltaMs, this.battle.bloomProgress)) {
+    if (this.special && !this.special.update(cam, deltaMs, this.battle.bloomProgress, this.battle.hailSeconds)) {
       this.special.destroy();
       this.special = undefined;
     }
@@ -2139,6 +2183,7 @@ export class BattleScene extends Phaser.Scene {
   private syncProjectiles() {
     const live = new Set<number>();
     for (const p of this.battle.projectiles) {
+      if (p.breath) continue;
       live.add(p.id);
       let v = this.projViews.get(p.id);
       const w = WEAPONS[p.weaponId];
@@ -2399,9 +2444,31 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  /** 扇の縁と円弧。構えた時と専用演出が出ない時の両方に使う。 */
+  private drawBreath(g: Phaser.GameObjects.Graphics, c: BreathCone, radius: number, preview: boolean) {
+    if (radius <= 0) return;
+    const px = 1 / this.cameras.main.zoom;
+    const start = c.angle - c.half, end = c.angle + c.half;
+    g.fillStyle(0xff6420, preview ? .19 : .5).lineStyle(2 * px, 0xffad40, .93);
+    g.beginPath().moveTo(c.x, c.y).lineTo(c.x + Math.cos(start) * radius, c.y + Math.sin(start) * radius)
+      .arc(c.x, c.y, radius, start, end).closePath().fillPath().strokePath();
+    g.lineStyle(3 * px, 0xffeda2, .95).beginPath().arc(c.x, c.y, radius, start, end).strokePath();
+    if (!preview) return;
+    const a = this.battle.active!;
+    for (const t of this.battle.tanks) {
+      if (!t.alive || t.team === a.team || t.hidden) continue;
+      const h = this.battle.defOf(t).hitbox;
+      if (!breathContact(c, { x: t.x, y: t.y, w: h.w, h: h.h })) continue;
+      g.lineStyle(2 * px, 0xffdb6e, 1).strokeEllipse(t.x, t.y - h.h / 2, h.w + 12 * px, h.h + 10 * px);
+    }
+  }
+
   private drawGuide() {
     const g = this.guide;
     g.clear();
+    for (const p of this.battle.projectiles) {
+      if (p.breath && p !== this.special?.breathShot) this.drawBreath(g, p.breath, breathFront(p.breath, p.t), false);
+    }
     // 行動ゲージは下の操作盤の一覧に出す（DECISIONS 243）。足元のゲージは一覧の無い自動操作のときだけ
     if (this.battle.atb && !this.fortressAim) this.drawAtbGauges(g);
     if (this.battle.bases.length) this.drawBases(g);
@@ -2453,9 +2520,18 @@ export class BattleScene extends Phaser.Scene {
     if (a.defId === 'flower_fairy' && !this.hookAim && !this.hookMode) this.showFlowerHints(a);
     // 前回の軌道と着弾点（飛び道具で狙っている間・構えている間）
     const cur = this.battle.weaponFor(a, a.weaponId);
+    if (cur.cast === 'hail' && !this.hookAim && !this.hookMode) {
+      const r = cur.warhead.zone!.radius, px = 1 / this.cameras.main.zoom;
+      g.fillStyle(0x57d9ff, .15).fillCircle(a.x, a.y - 8, r);
+      g.lineStyle(2 * px, 0xbafaff, .95).strokeCircle(a.x, a.y - 8, r);
+      for (const o of this.battle.hailTargets(a, cur)) {
+        const h = this.battle.defOf(o).hitbox;
+        g.strokeEllipse(o.x, o.y - h.h / 2, h.w + 12 * px, h.h + 10 * px);
+      }
+    }
     // 練習場でも狙いのない技の静止した弾を追跡しない。
     if (!this.hookAim && (cur.cast || cur.instant)) return;
-    if (!this.hookAim && !cur.melee && !cur.guard && !cur.leap) this.drawLastShot(g, a);
+    if (!this.hookAim && !cur.melee && !cur.guard && !cur.leap && !cur.breath) this.drawLastShot(g, a);
     // フックを戦場の引きで狙っている間：ロープの行き先（届く距離・刺さる所）を見せる
     if (this.hookAim) {
       const px = 1 / this.cameras.main.zoom;
@@ -2488,6 +2564,13 @@ export class BattleScene extends Phaser.Scene {
     const full = (this.config.mode === 'practice' && this.showPrediction) || (!!sw.leap && this.aiming);
     // 線の太さは画面上で一定に見えるよう、拡大率で割る
     const px = 1 / this.cameras.main.zoom;
+    if (sw.breath) {
+      if (this.aiming || full || this.aimFine !== null) {
+        const cone = breathCone(sw.breath, geo.muzzleX, geo.muzzleY, a.angle, a.power, a.facing);
+        this.drawBreath(g, cone, cone.reach, true);
+      }
+      return;
+    }
     if (sw.guard) return; // 盾を構える：狙いは無い
     if (sw.iaiBodies) {
       if (!this.aiming && !full && this.aimFine === null) return;
@@ -2651,6 +2734,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private updateCamera(dt: number) {
+    if (this.fortressAim && this.draw && !this.cinematic) return;
     const b = this.battle;
     let tx: number;
     let ty: number;
@@ -3157,7 +3241,11 @@ export class BattleScene extends Phaser.Scene {
 
   private showSpecial(kind: ConstructorParameters<typeof HeroSpecial>[1], caster?: TankState) {
     this.special?.destroy();
-    this.special = new HeroSpecial(this, kind, caster);
+    const shot = typeof kind === 'object' && kind.motif === 'drake'
+      ? this.battle.projectiles.find(p => p.ownerId === caster?.id && p.breath) : undefined;
+    const hailRadius = caster && typeof kind === 'object' && kind.motif === 'wolf'
+      ? this.battle.weaponFor(caster, 'blizzard').warhead.zone?.radius : undefined;
+    this.special = new HeroSpecial(this, kind, caster, shot, hailRadius);
     this.lastSpecial = this.time.now;
   }
 
@@ -3184,6 +3272,23 @@ export class BattleScene extends Phaser.Scene {
         if (this.time.now - this.lastSpecial < 850) break;
         this.showSpecial(accent, t);
         let zoom = Math.min(3.4, this.zoomLevel * accent.zoom + 0.15);
+        if (accent.motif === 'wolf') {
+          const radius = this.battle.weaponFor(t, e.weaponId).warhead.zone!.radius;
+          this.views[t.id]?.fire(true);
+          this.startCinematic(t.x, t.y - 30, Math.min(2.45, 492 / radius), accent.duration * .88, 1);
+          break;
+        }
+        const cone = this.special?.breathShot?.breath;
+        if (cone) {
+          // 横撃ちも真上撃ちも、口と扇の先が同じ画面に収まる距離にする。
+          const reach = cone.reach, dx = Math.cos(cone.angle), dy = Math.sin(cone.angle);
+          const span = reach * Math.sin(cone.half);
+          zoom = Math.min(zoom, 905 / (reach * Math.abs(dx) + 2 * span * Math.abs(dy)),
+            542 / (reach * Math.abs(dy) + 2 * span * Math.abs(dx)));
+          this.startCinematic(cone.x + dx * reach * .39, cone.y + dy * reach * .42,
+            Math.max(BattleScene.ZOOM_MIN, zoom), accent.duration * .85, 1);
+          break;
+        }
         let y = t.y - 30;
         // 深淵の軍勢は段差の下に出た影の騎士まで見えるよう、上下の余白を取る。
         if (accent.motif === 'abyss') {
@@ -3229,7 +3334,7 @@ export class BattleScene extends Phaser.Scene {
           this.events.emit('playerShot');
         }
         this.lastShooterId = e.unitId;
-        this.recordShot(e.unitId, e.weaponId);
+        if (!this.battle.weaponFor(this.tank(e.unitId), e.weaponId).breath) this.recordShot(e.unitId, e.weaponId);
         this.shake((2 + e.power * 0.02) * force, 120);
         this.bgFlash(0.25);
         audio.moveHum(false);
@@ -3270,6 +3375,19 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'explosion': {
         this.special?.impact(e.ownerId, e.weaponId);
+        const owner = this.battle.tanks[e.ownerId];
+        const skill = e.generation === 0 && owner ? this.battle.weaponFor(owner, e.weaponId) : undefined;
+        if (skill?.cast === 'hail') {
+          this.astral('wave', e.x, e.y, 68, 0x8bfaff);
+          this.playFx('ice', e.x, e.y, 56);
+          break;
+        }
+        if (skill?.breath) {
+          // 炎は貫通する。接触した場所だけに火花を出し、敵ごとの大爆発やカメラ移動を避ける。
+          this.astral('wave', e.x, e.y, 70, 0xff9429);
+          audio.impact('hit_flame', .5);
+          break;
+        }
         this.endShot(e.projId, e.x, e.y);
         const w = WEAPONS[e.weaponId];
         const colors: number[] = [];
@@ -3540,7 +3658,8 @@ export class BattleScene extends Phaser.Scene {
         this.recordShot(t.id, e.weaponId);
         this.views[t.id].fire(false);
         this.effects.jumpBurst(e.fromX, e.fromY);
-        this.effects.streak(e.fromX, e.fromY - h, e.x, e.y - h, this.battle.weaponFor(t, e.weaponId).fx.color, 9, 0.6);
+        const ice = this.battle.defOf(t).fieldForm?.normal.move === 'iai';
+        this.effects.streak(e.fromX, e.fromY - h, e.x, e.y - h, ice ? 0x7deaff : this.battle.weaponFor(t, e.weaponId).fx.color, 9, 0.6);
         this.effects.streak(e.fromX, e.fromY - h, e.x, e.y - h, 0xfff4ee, 2.5, 1);
         audio.slash(!!e.targets.length);
         for (const pt of e.targets) this.playFx('slash', pt.x, pt.y, 55);

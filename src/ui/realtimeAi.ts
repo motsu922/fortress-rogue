@@ -143,7 +143,7 @@ export class RealtimeAi {
           if (order === 'attack') br.next -= SWORD_THINK * 0.3;
           return;
         }
-        const ready = b.defOf(due).weapons.filter((w: WeaponId) => b.cooldownLeft(due, w) <= 0 && !isSwordMove(WEAPONS[w]));
+        const ready = b.defOf(due).weapons.filter((w: WeaponId) => b.cooldownLeft(due, w) <= 0 && !isSwordMove(b.weaponFor(due, w)));
         // 敵が遠すぎる：人なら歩いて間合いを詰めてから撃つ（遠撃ちはほぼ外れる）
         if (order === 'attack') br.next = this.time + THINK[diff] * 0.7 * (0.8 + b.aiRng.next() * 0.4);
         if (order !== 'defend' && this.tooFar(due.id, order === 'attack' ? FAR_ATTACK : FAR) && (order === 'attack' || b.aiRng.next() < 0.7)) {
@@ -280,7 +280,7 @@ export class RealtimeAi {
       br.stuck = 0;
       br.next = this.time + 0.9;
     } else if (step.kind === 'shoot') {
-      const ready = b.defOf(t).weapons.filter((w: WeaponId) => b.cooldownLeft(t, w) <= 0 && !isSwordMove(WEAPONS[w]));
+      const ready = b.defOf(t).weapons.filter((w: WeaponId) => b.cooldownLeft(t, w) <= 0 && !isSwordMove(b.weaponFor(t, w)));
       if (ready.length > 0 && !this.search) this.search = new ShotSearch(b, id, diff, b.aiRng, ready);
     }
   }

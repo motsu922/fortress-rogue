@@ -175,78 +175,110 @@ def burst(m, center, t, radius, col, count=126, fall=0, seed=9):
 
 
 def drake(m, t):
-    # Fire curls around the jet in continuous helices, advecting from the dragon's jaw.
+    # 16×9画角。口を (-5.7, 0) に置き、遠端は半径12・全角30度の円弧にする。
+    # heroSpecial.ts と同じ発動時刻、0.52秒で炎の先端を最大射程まで進める。
     rng = random.Random(132)
-    origin = Vector((-1.1, 1.51, 0))
-    p = sat((t-.27)/.7)
+    origin = Vector((-5.7, 0, 0))
+    half_angle = pi/12
+    p = sat((t-.29)*1.69/.52)
     for i in range(4):
         a = i*pi/2+7*t
         m.arc(origin, .26+1.25*(1-ease(t/.32))+.46*p, .1, GOLD, .4, a, a, 1.4, 25)
     m.star(origin, .4+1.4*sin(pi*sat(t/.53)), GOLD)
-    reach = 11*ease(p*2.2)
-    for i in range(48):
+    if p <= 0:
+        return
+    reach = 12*p
+    # 立体の渦の帯。放射角を基準にし、縁では炎を円弧に沿って切りそろえる。
+    for i in range(64):
         phase = rng.uniform(0,tau)
         speed = rng.uniform(13,24)
-        thick = rng.uniform(.13,.48)
-        radius = rng.uniform(.3,1.23) if i<39 else rng.uniform(.01,.28)
-        col = [RED, (1.45,.088,.005), GOLD, (1.7,.93,.25)][i//13]
+        thick = rng.uniform(.035,.103)
+        radius = rng.uniform(.31,.95) if i<51 else rng.uniform(.01,.29)
+        col = [RED, (1.45,.088,.005), GOLD, (1.7,.93,.25)][i//16]
         strip = []
         for k in range(46):
             u = k/45
             x = reach*u
             theta = phase+1.28*x+.38*sin(3*x-12*t+phase)-speed*t
-            r = (.24+.205*x)*radius*(1-u**9)
-            z = r*sin(theta)
-            y = r*cos(theta)-.08*x+.1*sin(2*x-t*32)
-            point = origin + Vector((x,y,z))
-            w = thick*(.3+.18*x)*(.74+.36*sin(2.5*x-34*t+phase))*(1-u**8)
-            strip.append((point-Vector((0,w,0)),point+Vector((0,w,0))))
-        m.strip(strip, lambda q: scale(col, .56+.41*sin(phase+q*23-speed*t)))
+            a = radius*cos(theta)
+            z = (.15+.15*x)*radius*sin(theta)
+            w = thick*(.86+.3*sin(2.5*x-34*t+phase))*(1-u**13)
+            def pt(f):
+                angle = max(-1,min(1,f))*half_angle
+                # 奥行きによる投影のずれを相殺し、炎の先端の半径を合わせる。
+                point = origin + axis(angle,x) + Vector((0,.08*cos(theta),0))
+                return Vector((point.x*(1-z/24),point.y*(1-z/24),z))
+            strip.append((pt(a-w),pt(a+w)))
+        m.strip(strip, lambda q: scale(col, .58+.41*sin(phase+q*23-speed*t)))
     for i in range(4):
-        q = (p*2.5-i*.25)%1
-        if 10*q > reach:
+        q = (t*2.5-i*.25)%1
+        if q > p or q < .02:
             continue
-        center = origin+Vector((q*10,-.8*q,0))
-        m.arc(center, .18+q*3, .09, GOLD, 1.18, pi/2, t*13+i, 5.1)
-    for i in range(200):
-        q = (p*1.8+rng.random())%1
-        a = rng.random()*tau
-        y = sin(a)*(.36+q*4.3)
-        tip = origin + Vector((reach*q,y-.07*reach*q,4*cos(a)))
-        m.blade(tip-Vector((q*.9,y*.08,0)),tip,rng.uniform(.009,.06),GOLD if i%2 else RED,3,.76)
-
+        m.arc(origin, q*12, .034+.055*q, GOLD, 0, 0, -half_angle*.97, half_angle*1.94, 38)
+    for i in range(195):
+        q = (t*1.8+rng.random())%1
+        a = rng.uniform(-half_angle,half_angle)
+        tip = origin+axis(a,reach*q)
+        m.blade(tip-axis(a,min(reach*q,q*.84)),tip,rng.uniform(.009,.058),GOLD if i%2 else RED,3,.76)
 
 def wolf(m, t):
+    # 口上、氷晶の雨を3波、砕けた氷の余韻。1波 0.23秒（HAIL.interval）。
     rng = random.Random(324)
-    p = ease((t-.09)/.57)
-    core = Vector((3.15,.83,-1))
-    # Branching frost lattice, each arm is cut from hexagonal crystal.
+    core = Vector((0, 2.52, -1.5))
+    p = ease((t+.02)/.24)
+    cold = (.12, 1.15, 1.76)
     for i in range(6):
-        a = tau*i/6+.22*t+pi/2
+        a = tau*i/6+.63*t+pi/2
         n = axis(a)
-        tip = core + n*3.16*p
-        m.blade(core,tip,.18*p,ICE,6,.42,2*t)
-        m.star(tip,.26*p,WHITE)
-        for sign in [-1,1]:
-            for k in (1,2,3):
-                base = core+n*.74*k*p
-                m.blade(base, base+axis(a+sign*.91)*p*(1.25-k*.14),.127*p,MINT if k==1 else ICE,5,.26,2*t)
-            m.blade(core+n*.97*p, core+axis(a+sign*pi/6)*1.64*p,.068,WHITE)
-    m.arc(core,2.87*p,.04,ICE,.22,t)
-    for i in range(36):
-        x = rng.uniform(-9,9)
-        z = rng.uniform(-3.4,3.1)
-        h = rng.uniform(1.4,4.4)*(1+.15*abs(x))
-        q = ease((t-.28-abs(x+1.5)*.028)/.28)
-        start = Vector((x,-5.3,z))
-        end = start+Vector((x*.16,h*q,-.45*q))
-        m.blade(start,end,(.15+.116*h)*q,ICE if i%3 else (.05,.24,1.26),6,.31,rng.random()*4)
-        if i%4 == 0:
-            m.star(end,.28*q,WHITE)
-    for i in range(3):
-        u = sat((t-.24-i*.08)*1.84)
-        m.arc(Vector((-.42,1.1,0)), 7.8*u, .106*(1-u), (.12,.77,1.18),.77,pi/2)
-    burst(m,core,(t-.32)*1.36,6,ICE,170,1.6)
+        tip = core + n*1.94*p
+        m.blade(core, tip, .125*p, ICE, 6, .42, 2*t)
+        m.star(tip, .17*p, WHITE)
+        for sign in (-1, 1):
+            for k in (1,2):
+                start = core+n*.61*k*p
+                m.blade(start, start+axis(a+sign*.91)*p*(.76-k*.10), .085*p, cold, 5, .26, 2*t)
+            m.blade(core+n*.6*p, core+axis(a+sign*pi/6)*1.03*p, .05, WHITE)
+    m.arc(core,1.7*p,.032,ICE,.22,t)
+    for k in range(3):
+        arrival = .27 + (k+1)*.23/1.73
+        wave = (t-arrival)/.17
+        if -.08 < wave < 1:
+            q = ease(wave+.08)
+            m.arc(Vector((0,-.36,-.8)), 6.45*q, .14*(1-q), cold, 1.14)
+        for i in range(74):
+            x = rng.uniform(-6.42,6.42)
+            z = rng.uniform(-3,3)
+            y = rng.uniform(-1.9,1.55) * sqrt(1-(x/6.5)**2) - .38
+            s = rng.uniform(.085,.29)
+            u = (t-arrival+rng.uniform(-.038,.042))/.217
+            # 自由落下。大小の雹を少しずつずらし、尾と砕けた破片まで立体で作る。
+            lean = rng.uniform(-.11,.045) - .08
+            col = (cold,ICE,(.12,.24,1.34),(.46,1.11,1.77))[i%4]
+            ground = Vector((x,y,z))
+            if -1 < u < 0:
+                d = 7.7 * (1-(1+u)**2)
+                pos = ground + Vector((-lean*d,d,0))
+                n = Vector((-lean,1,.11))
+                # 上端に四角い切れ目が見えないよう、画角内で尾を伸ばす。
+                space = max(0, 4.24*(1-(z+.32)/EYE.z)-pos.y)
+                emerge = ease(space/1.42)
+                s *= emerge
+                col = scale(col, emerge)
+                m.blade(pos-n*s, pos+n*(1.6*s), s, col, 6,.41, i+u*4)
+                m.blade(pos, pos+n*min(space, .58+s*5), s*.42, col, 4, .05)
+                m.blade(pos-n*s, pos+n*s, .43*s, scale(WHITE, emerge))
+            elif 0 <= u < .81:
+                r = u/.81
+                for j in range(3):
+                    a = .18+j*1.31+.37*sin(i)
+                    frag = ground + axis(a)*r*(1.15+s*5)-Vector((0,r*r*2,0))
+                    m.blade(frag, frag+axis(a+r*6)*s*2, s*.55*(1-r), col)
+                if r < .43:
+                    m.star(ground, s*2*(1-r*2), WHITE)
+    # 雹の終わりに残る冷気の渦。
+    for i in range(5):
+        u = sat((t-.26-i*.08)*2.18)
+        m.arc(Vector((0,-.64+u*1.28,0)), 6.55*u, .10*(1-u), cold, 1.12, .09*cos(5*t), t*9+i, 3.8)
 
 
 EFFECTS = {'drake': drake, 'wolf': wolf}
@@ -667,7 +699,7 @@ EFFECTS.update({'phoenix': phoenix, 'wings': wings, 'skull': skull, 'abyss': aby
 
 
 def transparent(frame):
-    # 加算だけに頼らず、Canvasでも背後の守護獣や地形が透けるよう光量をアルファに分ける。
+    # 加算だけに頼らず、Canvasでも背後の地形が透けるよう光量をアルファに分ける。
     rgb = np.asarray(frame, dtype=np.float32)
     alpha = rgb.max(axis=2, keepdims=True)
     alpha[alpha < 5] = 0

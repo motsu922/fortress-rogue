@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
+import { HAIL } from '../data/weapons';
+import type { Projectile } from '../physics/projectile';
 import { filmFrame, filmSprite } from './signatureArt';
 import { filmOf, type Film } from '../data/skillFilms';
-import { sheetFor } from '../rendering/spriteSheets';
 import { blend } from '../rendering/blend';
 import { FX_ATLAS } from '../rendering/sprites';
 import { audio } from '../audio/audio';
@@ -13,7 +14,6 @@ import type { WeaponId } from '../data/weapons';
 export const SPECIAL_BACKDROP_DEPTH = 17.5;
 
 const unit = (x: number) => Math.max(0, Math.min(1, x));
-const ease = (x: number) => 1 - (1 - unit(x)) ** 3;
 type Graphics = Phaser.GameObjects.Graphics;
 interface Accent {
   motif: Film;
@@ -67,21 +67,21 @@ export const castBeat = (motif: Film) => ({
 
 type Caster = { id: number; x: number; y: number; facing: number; defId: TankId };
 
-/** 一人の大技で使うのは連番1枚と発光、守護獣。演出は本体や操作盤より後ろ。 */
+/** 一人の大技で使うのは技の連番1枚と発光。演出は本体や操作盤より後ろ。 */
 export class HeroSpecial {
   private readonly root: Phaser.GameObjects.Container;
   private readonly shade: Graphics;
   private readonly halo: Phaser.GameObjects.Image;
   private readonly film?: Phaser.GameObjects.Image;
-  private beast?: Phaser.GameObjects.Image;
   private elapsed = 0;
   private release = 0;
   private sound = false;
+  private landed = 0;
   private impactAt?: number;
   readonly motif: Film;
   readonly shared: boolean;
 
-  constructor(scene: Phaser.Scene, readonly kind: SkillCue, private readonly caster?: Caster) {
+  constructor(scene: Phaser.Scene, readonly kind: SkillCue, private readonly caster?: Caster, readonly breathShot?: Projectile, private readonly hailRadius?: number) {
     this.motif = typeof kind === 'string' ? kind : kind.motif;
     this.shared = this.motif === 'prism' || this.motif === 'flare';
     this.root = scene.add.container(0, 0).setDepth(SPECIAL_BACKDROP_DEPTH).setScrollFactor(0).setName('hero-special');
@@ -89,14 +89,6 @@ export class HeroSpecial {
     this.halo = scene.add.image(0, 0, FX_ATLAS, 'fx_glow').setBlendMode(blend.glow);
     this.root.add([this.shade, this.halo]);
     if (typeof kind === 'object') {
-      if (caster && (kind.motif === 'drake' || kind.motif === 'wolf')) {
-        const form = TANKS[caster.defId].fieldForm;
-        const key = form && sheetFor(form.sheet + '_roar')?.key;
-        if (key && scene.textures.exists(key)) {
-          this.beast = scene.add.image(0, 0, key, 0).setName('signature-' + kind.motif);
-          this.root.add(this.beast);
-        }
-      }
       if (!this.shared) audio.specialOpen(['lyre', 'banner', 'tome', 'wings', 'wolf'].includes(kind.motif));
       audio.heroChord(kind.chord);
     } else if (kind === 'flower') audio.bloomChime();
@@ -121,33 +113,57 @@ export class HeroSpecial {
     this.impactAt = this.elapsed;
   }
 
-  update(cam: Phaser.Cameras.Scene2D.Camera, delta: number, bloom: number | null): boolean {
+  update(cam: Phaser.Cameras.Scene2D.Camera, delta: number, bloom: number | null, hailSeconds: number | null = null): boolean {
     this.elapsed += delta;
     const accent = typeof this.kind === 'object' ? this.kind : undefined;
     const night = this.kind === 'night';
     const flower = this.kind === 'flower';
     if (flower && bloom === null) this.release += delta;
     // 開花と一閃の時刻は固定刻みの戦闘が基準。端末の速度設定に依存しない。
-    const t = flower ? .72 * (bloom ?? 1) + .28 * unit(this.release / 460)
-      : unit(this.elapsed / (accent?.duration ?? NIGHT_MS));
+    const cone = this.breathShot?.breath;
+    const beat = castBeat(this.motif);
+    const duration = accent?.duration ?? NIGHT_MS;
+    let t = flower ? .72 * (bloom ?? 1) + .28 * unit(this.release / 460) : unit(this.elapsed / duration);
+    if (cone && this.breathShot) {
+      // 放射中は固定刻みの戦闘の先端に合わせる。同時行動では溜めを省く。
+      const shot = this.breathShot;
+      const progress = beat + shot.t * 1000 / duration;
+      t = shot.alive ? (shot.t ? progress : Math.min(t, beat)) : Math.max(t, progress);
+      this.elapsed = t * duration;
+    }
+    if (this.hailRadius && hailSeconds !== null) {
+      t = hailSeconds ? beat + hailSeconds * 1000 / duration : Math.min(t, beat);
+      this.elapsed = t * duration;
+    }
     const alpha = unit(t * 9) * (1 - unit((t - .72) / .28) ** 1.6);
     const color = accent?.color ?? (night ? 0xff8947 : 0xff649c);
     const sky = accent?.sky ?? (night ? 0x030519 : 0x180625);
-    const dir = this.caster?.facing ?? 1;
-    const focus = this.shared ? 370 : this.beast ? 208 : 100;
+    const focus = this.shared ? 370 : 100;
     let dx = 0, dy = 0;
     if (this.caster && this.motif !== 'curtain') {
       dx = Math.max(-focus, Math.min(focus, (this.caster.x - cam.scrollX - cam.width / 2) * cam.zoom));
       dy = Math.max(-106, Math.min(106, (this.caster.y - 30 - cam.scrollY - cam.height / 2) * cam.zoom));
     }
+    if (this.hailRadius && this.caster) {
+      dx = (this.caster.x - cam.scrollX - cam.width / 2) * cam.zoom;
+      dy = (this.caster.y - 8 - cam.scrollY - cam.height / 2) * cam.zoom;
+    }
+    if (cone) {
+      dx = (cone.x - cam.scrollX - cam.width / 2) * cam.zoom;
+      dy = (cone.y - cam.scrollY - cam.height / 2) * cam.zoom;
+    }
     this.root.setPosition(cam.width / 2 + dx / cam.zoom, cam.height / 2 + dy / cam.zoom).setScale(1 / cam.zoom);
-    const beat = castBeat(this.motif);
     if (!this.sound && t >= beat) {
       this.sound = true;
       if (night) audio.fireworkBoom();
-      else if (this.beast) audio.fx(this.motif === 'drake' ? 'fire' : 'ice');
+      else if (this.motif === 'drake' || this.motif === 'wolf') audio.fx(this.motif === 'drake' ? 'fire' : 'ice');
       else if (flower) audio.impactBass(98);
       else if (accent) audio.impactBass(accent.chord[0], this.shared ? .58 : 1);
+    }
+    if (this.hailRadius && this.landed < HAIL.waves && t >= beat + (this.landed + 1) * HAIL.interval * 1000 / duration) {
+      this.landed++;
+      audio.impact('hit_ice', this.landed === HAIL.waves ? .95 : .55);
+      this.impactAt = this.elapsed;
     }
     const kick = this.impactAt === undefined ? 0 : unit(1 - (this.elapsed - this.impactAt) / 200);
     const pulse = Math.max(kick, unit(1 - Math.abs(t - beat) * 10));
@@ -158,15 +174,22 @@ export class HeroSpecial {
     }
     const r = this.shared ? 245 : 460;
     this.halo.setTint(color).setDisplaySize(r * (1 + pulse),r * (.85 + pulse)).setAlpha((.29 + .46 * pulse) * alpha);
-    if (this.beast) {
-      const fire = this.motif === 'drake';
-      this.beast.setFrame(t < .14 ? 0 : t < beat ? 1 : t < .8 ? 2 : 3).setAlpha(alpha)
-        .setPosition(dir * (fire ? -218 : -159), (fire ? -29 : -80) + 165 * (1 - ease(t / beat)))
-        .setScale(fire ? 1.93 : 1.85).setFlipX(dir < 0);
+    if (cone) {
+      // Blenderの16×9画角で口は左から2.3、半径12、半角15°。口を軸に回転させる。
+      const width = cone.reach * cam.zoom * 16 / 12;
+      const angle = cone.angle;
+      const frame = filmFrame(t);
+      // 素材は24コマ。火が伸びる途中は1コマの間も実際の射程に合わせる。
+      const front = unit((t - beat) * duration / (1000 * cone.duration));
+      const rendered = unit(((frame + .5) / 24 - beat) * duration / (1000 * cone.duration));
+      const length = width * (rendered > 0 && front < 1 ? front / rendered : 1);
+      this.film?.setFrame(frame).setOrigin(2.3 / 16, .5).setRotation(angle)
+        .setDisplaySize(length, length * 9 / 16 * Math.tan(cone.half) / Math.tan(Math.PI / 12)).setAlpha(alpha);
+      return t < 1;
     }
-    const width = this.shared ? (this.motif === 'prism' ? 624 : 520) : 1280;
-    this.film?.setFrame(filmFrame(t)).setDisplaySize(width, width * 9 / 16)
-      .setFlipX(!!this.beast && dir < 0).setAlpha(alpha);
+    const width = this.hailRadius ? this.hailRadius * cam.zoom * 16 / 6.5
+      : this.shared ? (this.motif === 'prism' ? 624 : 520) : 1280;
+    this.film?.setFrame(filmFrame(t)).setDisplaySize(width, width * 9 / 16).setAlpha(alpha);
     return t < 1;
   }
 }

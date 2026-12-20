@@ -9,7 +9,9 @@ import { mainValue } from '../src/meta/gear';
 async function tapLogical(page: Page, x: number, y: number) {
   const box = await page.locator('#game canvas').boundingBox();
   if (!box) throw new Error('canvas not found');
-  await page.mouse.click(box.x + (x / 1280) * box.width, box.y + (y / 720) * box.height);
+  // Phaser.Scale.EXPAND では左右の余白が増える。中央の操作盤は縦横同じ倍率。
+  const scale = Math.min(box.width / 1280, box.height / 720);
+  await page.mouse.click(box.x + box.width / 2 + (x - 640) * scale, box.y + box.height / 2 + (y - 360) * scale);
 }
 
 async function dragLogical(page: Page, x: number, y: number, dx: number, dy: number) {
@@ -969,18 +971,54 @@ for (const [id, form, motif] of [['glen', 'glen_drake', 'drake'], ['setsuna', 's
     });
     await ownsTurn();
     expect(await texture()).toBe('sheet_form:' + form);
-    await page.evaluate(() => {
+    await page.evaluate(hero => {
       const s = (window as unknown as Win).__battleScene;
-      s.cmdWeapon(2);
-      s.cmdFire();
-    });
+      const [me, foe] = s.battle.tanks;
+      if (hero === 'glen') {
+        // 右上の足場。扇の途中で命中する距離に置く。
+        foe.x = me.x + 340;
+        foe.y = s.battle.terrain.firstSolidBelow(foe.x, 0);
+      } else {
+        foe.x = me.x + 120;
+        foe.y = s.battle.terrain.firstSolidBelow(foe.x, me.y - 70);
+      }
+    }, id);
+    await tapNamedIn(page, 'Hud', 'weapon-2');
+    await page.evaluate(hero => {
+      const s = (window as unknown as Win).__battleScene;
+      if (hero === 'glen') {
+        s.aiming = true;
+        s.aimSet(29);
+        s.cmdSetPower(100);
+      }
+    }, id);
+    await page.waitForTimeout(1350);
+    await page.screenshot({ path: 'e2e/screenshots/' + motif + '-guide.png' });
+    const before = await page.evaluate(() => (window as unknown as Win).__battleScene.battle.tanks[1].hp);
+    if (id === 'setsuna') {
+      await tapNamedIn(page, 'Hud', 'weapon-2');
+    } else {
+      await page.evaluate(() => (window as unknown as Win).__battleScene.cmdFire());
+      const angle = await page.waitForFunction(() => {
+        const s = (window as unknown as Win).__battleScene;
+        const fx = s.children.getByName('hero-special') as Phaser.GameObjects.Container | null;
+        const film = fx?.getByName('skill-film-drake') as Phaser.GameObjects.Image | null;
+        return film && Number(film.frame.name) >= 2 && film.rotation;
+      });
+      expect(await angle.jsonValue()).toBeCloseTo(-29 * Math.PI / 180);
+      expect(await page.evaluate(() => (window as unknown as Win).__battleScene.battle.tanks[1].hp)).toBe(before);
+    }
     await page.waitForFunction(key => {
       const s = (window as unknown as Win).__battleScene;
       const fx = s.children.getByName('hero-special') as Phaser.GameObjects.Container | null;
-      const spirit = fx?.getByName(key) as Phaser.GameObjects.Image | null;
-      const movie = fx?.getByName(key.replace('signature-', 'skill-film-')) as Phaser.GameObjects.Image | null;
-      return Number(spirit?.frame.name) === 2 && !!movie && Number(movie.frame.name) >= 10;
-    }, 'signature-' + motif, { timeout: 5000 });
+      const movie = fx?.getByName('skill-film-' + key) as Phaser.GameObjects.Image | null;
+      return !!movie && Number(movie.frame.name) >= 10;
+    }, motif, { timeout: 5000 });
+    expect(await page.evaluate(([key, shape]) => {
+      const s = (window as unknown as Win).__battleScene;
+      const fx = s.children.getByName('hero-special') as Phaser.GameObjects.Container;
+      return !!fx.getByName('signature-' + key) || s.textures.exists('sheet_form:' + shape + '_roar');
+    }, [motif, form])).toBe(false);
     await page.waitForTimeout(215);
     await expectSpecialBehindUnits(page, ['hero-special']);
     await page.screenshot({ path: 'e2e/screenshots/roar-' + id + '.png' });
@@ -988,6 +1026,7 @@ for (const [id, form, motif] of [['glen', 'glen_drake', 'drake'], ['setsuna', 's
       const s = (window as unknown as Win).__battleScene;
       return !s.children.getByName('hero-special') && !s.cinematic && s.specialHudAlpha === 1;
     });
+    expect(await page.evaluate(() => (window as unknown as Win).__battleScene.battle.tanks[1].hp)).toBeLessThan(before);
     await page.evaluate(() => { (window as unknown as Win).__battleScene.battle.zones.length = 0; });
     await expect.poll(texture).toBe('sheet_' + id);
     expect(errors).toEqual([]);
@@ -1200,7 +1239,7 @@ test('ターゲット：狙う時に自分と敵が見える視野へ（指定�
 });
 
 
-async function startNinjaPractice(page: Page, id: 'shino' | 'phantom' | 'cat_blades') {
+async function startNinjaPractice(page: Page, id: 'shino' | 'phantom' | 'cat_blades' | 'setsuna' | 'glen') {
   await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false })));
   await page.goto('/?trial=' + id);
   await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
@@ -3014,5 +3053,94 @@ for (const [id, weapon, film] of [['storm','split','flare'], ['phantom_mirage','
     }, film, { timeout: 5000 });
     await page.screenshot({ path: 'e2e/screenshots/shared-' + film + '.png' });
     await page.waitForFunction(() => !(window as unknown as Win).__battleScene.children.getByName('hero-special'));
+  });
+}
+
+test.describe('操作キャラから引く狙い', () => {
+  test.use({ hasTouch: true });
+  for (const iai of [false, true]) {
+    test(iai ? '引っ張ってシノの向きを決めても確定までは斬らない' : '空白は視点、本人から引いた長さは強さ、中心で取り消し、離すと逆向きに発射', async ({page, context}) => {
+      if (iai) await startNinjaPractice(page, 'shino');
+      else await startBattle(page, 'practice', '', 'meadow');
+      await page.waitForFunction(() => {
+        const s = (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene;
+        return s.aimable && s.fortressAim && s.battle.active?.grounded && s.scene.isActive('Hud');
+      });
+      const cdp = await context.newCDPSession(page);
+      const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', x = 0, y = 0) =>
+        cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchStart' || type === 'touchMove' ? [{x, y, id: 1}] : []});
+      const read = () => page.evaluate(() => {
+        const s = (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene;
+        const a = s.battle.tanks[0], cam = s.cameras.main;
+        return { x: Math.round((a.x - cam.worldView.x) * cam.zoom),
+          y: Math.round((a.y - s.battle.defOf(a).hitbox.h / 2 - cam.worldView.y) * cam.zoom),
+          angle: a.angle, facing: a.facing, power: a.power, drawing: !!s.draw, charge: !!s.powerCharge,
+          shots: s.lastAim.size, shot: s.lastAim.get(a.id), pan: s.manualPan?.x, user: s.isPlayerTurn };
+      });
+      await page.waitForTimeout(850);
+      const init = await read();
+      await touch('touchStart', 851, 230);
+      await touch('touchMove', 811, 230);
+      await touch('touchEnd');
+      await expect.poll(read).toMatchObject({drawing: false, shots: 0, angle: init.angle, pan: expect.any(Number)});
+      await page.waitForTimeout(750);
+      for (const mode of ['戻す', '中断', 'ピンチ', '放つ']) {
+        const {x,y} = await read();
+        const dir = x < 285 ? 1 : -1;
+        await touch('touchStart', x, y);
+        await touch('touchMove', x + 70 * dir, y + 35);
+        await expect.poll(read).toMatchObject({drawing: true, facing: -dir, shots: 0});
+        const half = await read();
+        await touch('touchMove', x + 140 * dir, y + 70);
+        await expect.poll(read).toMatchObject({angle: 26.5, power: iai ? init.power : 80.5});
+        if (!iai) expect(half.power).toBeLessThan((await read()).power);
+        if (mode === 'ピンチ') {
+          await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [
+            {x: x + 140 * dir, y: y + 70, id: 1}, {x: 886, y: 252, id: 2},
+          ]});
+          await expect.poll(read).toMatchObject({ drawing: false, shots: 0, charge: false });
+        }
+        if (mode === '戻す') await touch('touchMove', x, y);
+        if (mode === '放つ') await page.screenshot({path: 'e2e/screenshots/' + (iai ? 'pull-iai' : 'pull-shot') + '.png'});
+        await touch(mode === '中断' ? 'touchCancel' : 'touchEnd');
+        if (mode !== '放つ') {
+          await expect.poll(read).toMatchObject({drawing: false, shots: 0, charge: false, user: true, angle: init.angle, power: init.power, facing: init.facing});
+        } else {
+          if (iai) {
+            await expect.poll(read).toMatchObject({drawing: false, charge: true, shots: 0, power: init.power});
+            await tapNamedIn(page, 'Hud', 'fire-btn');
+          }
+          await expect.poll(read).toMatchObject({shots: 1, shot: {angle: 26.5, facing: -dir, power: iai ? init.power : 80.5}});
+        }
+      }
+    });
+  }
+});
+
+for (const id of ['glen', 'setsuna'] as const) {
+  test('変身中の通常攻撃を操作する ' + id, async ({ page }) => {
+    const state = await startNinjaPractice(page, id);
+    type Win = { __battleScene: import('../src/ui/BattleScene').BattleScene };
+    const x = (await state()).x;
+    await page.evaluate(() => {
+      const s = (window as unknown as Win).__battleScene;
+      const me = s.battle.active!, form = s.battle.defOf(me).fieldForm!;
+      s.battle.zones.push({ kind: form.element, id: 300, ownerId: me.id, team: me.team,
+        x: me.x, y: me.y - 8, radius: 55, turnsLeft: 3, amount: 0 });
+      s.aimSet(20);
+    });
+    await page.waitForTimeout(400);
+    await tapNamedIn(page, 'Hud', 'weapon-0');
+    await tapNamedIn(page, 'Hud', 'fire-btn');
+    expect(await state()).toMatchObject({ weapon: 'normal', x, shots: 0, charge: true });
+    await page.screenshot({ path: 'e2e/screenshots/form-attack-' + id + '.png' });
+    await tapNamedIn(page, 'Hud', 'fire-btn');
+    // ガルドと同じく、跳躍回数は射撃の統計とは別。
+    await expect.poll(state).toMatchObject({ shots: id === 'glen' ? 0 : 1, charge: false, leaps: id === 'glen' ? 1 : 0 });
+    expect(await page.evaluate(() => {
+      const b = (window as unknown as Win).__battleScene.battle;
+      return b.eventLog.some(e => e.type === 'iai' && e.unitId === 0);
+    })).toBe(id === 'setsuna');
+    expect((await state()).x).not.toBe(x);
   });
 }
