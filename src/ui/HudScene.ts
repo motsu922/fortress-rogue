@@ -564,7 +564,7 @@ export class HudScene extends Phaser.Scene {
       const { x, y, r } = this.aimBtnPos();
       this.aimBtnG = this.add.graphics().setDepth(30);
       // 「離したら発射」の帯（精密狙いの間・設定が「発射する」のとき。DECISIONS 512）
-      this.aimBtnText = textJP(this, 640, 150, '離したら発射', 22, 0xd8f6ff).setOrigin(0.5).setDepth(31).setStroke('#06121a', 5).setVisible(false);
+      this.aimBtnText = textJP(this, 640, 150, '離したら発射', 22, 0xd8f6ff).setOrigin(0.5).setDepth(31).setStroke('#06121a', 5).setVisible(false).setName('fine-banner');
       this.aimBtnZone = this.add
         .zone(x, y, r * 2 + 16, r * 2 + 16)
         .setInteractive()
@@ -572,8 +572,7 @@ export class HudScene extends Phaser.Scene {
         .setDepth(31)
         .on('pointerdown', () => this.enterFine());
       this.aimBtnZone.input!.enabled = false;
-      this.fineOn = false;
-      this.fineBefore = null;
+      this.exitFine();
     }
     this.moveText = textJP(this, 0, 0, '', 12, COLORS.dim).setVisible(false);
     // わざ（行動中のキャラクターの3つの技）
@@ -905,10 +904,13 @@ export class HudScene extends Phaser.Scene {
   private firePtr = -1;
   private fireStart: FineAimTracker | null = null;
   /**
-   * 精密狙い（DECISIONS 511）：左のエイムボタンで入る。撃つ・取り消す・手番が終わるまで続く。
+   * 精密狙い（DECISIONS 511・572）：指を止めるか、左のエイムボタンで入る。
    * fineBefore は入ったときの狙い（取り消したら戻す）。
    */
   private fineOn = false;
+  private holdProgress = 0;
+  /** 自動で精密に入った直後は、意図して動かすまで離しても撃たない。 */
+  private finePending = false;
   private fineBefore: { angle: number; facing: 1 | -1 } | null = null;
   /** エイムボタンを出せるか（自分の番で、角度と強さで狙うわざ・立っている） */
   private get canFine(): boolean {
@@ -925,12 +927,14 @@ export class HudScene extends Phaser.Scene {
       this.fineOn || this.aimingNow || this.pad.dir !== 0 || this.pauseLayer || this.cine) return;
     return this.input.manager.pointers.find(p => p.id === this.firePtr && p.isDown);
   }
-  /** エイムボタン：精密狙いに入る */
-  private enterFine() {
+  /** 通常と同じ角度から切り替え、指を置き直さずに調整を続ける。 */
+  private enterFine(automatic = false) {
     const a = this.bs.battle.active;
     const p = this.fineEntryPointer();
     if (!a || !p) return;
     this.fineOn = true;
+    this.holdProgress = 0;
+    this.finePending = automatic;
     this.fineBefore = { angle: a.angle, facing: a.facing };
     this.fineFeedback = new AimFeedbackPlayer(a.angle);
     this.fineEntered = this.time.now;
@@ -947,11 +951,13 @@ export class HudScene extends Phaser.Scene {
   /** 「離したら発射」と出す・離したら撃つ（精密狙いの最中・設定が「発射する」・撃てる。DECISIONS 516） */
   private get releaseFires(): boolean {
     // 距離固定の斬撃は精密狙いの指を離しても、タップで確定するまで待つ。
-    return this.fineCancelable && !this.bs.iaiBodies && settings.fineReleaseFire !== false && this.canFine;
+    return this.fineCancelable && !this.finePending && !this.bs.iaiBodies && settings.fineReleaseFire !== false && this.canFine;
   }
   /** 精密狙いを終える（撃った・手番が替わった） */
   private exitFine() {
     this.fineOn = false;
+    this.finePending = false;
+    this.holdProgress = 0;
     this.fineBefore = null;
     this.bs.aimFine = null;
   }
@@ -1004,6 +1010,24 @@ export class HudScene extends Phaser.Scene {
       this.exitFine();
       this.bs.aiming = false;
     }
+    this.holdProgress = 0;
+    const s = this.fireStart;
+    if (s && !this.fineOn) {
+      const p = !this.bs.powerCharge && this.fineEntryPointer();
+      const q = p && this.local(p);
+      if (!q || this.inCancelZone(q.x, q.y)) s.resetHold();
+      else {
+        this.holdProgress = s.holdProgress(q.x - FIRE_BTN.x, q.y - FIRE_BTN.y, this.time.now, settings.fineHold);
+        if (this.holdProgress >= 1) this.enterFine(true);
+      }
+    } else if (s && this.finePending && !this.pauseLayer && !this.cine) {
+      // このコマで帯を出すまでは発射を許可しない。小さなぶれでは角度だけが変わる。
+      const p = this.input.manager.pointers.find(q => q.id === this.firePtr && q.isDown);
+      if (p) {
+        const q = this.local(p);
+        if (!this.inCancelZone(q.x, q.y) && s.confirmedFine(q.x, q.y)) this.finePending = false;
+      }
+    }
     if (this.fineOn) this.bs.aimFine ??= this.bs.battle.active?.angle ?? null;
     this.drawAimBtn();
   }
@@ -1016,10 +1040,12 @@ export class HudScene extends Phaser.Scene {
     if (!g || !this.aimBtnZone || !this.aimBtnText) return;
     g.clear();
     // 精密狙いで離すと撃つ設定：画面の上の方に「離したら発射」の帯（指の下に隠れないように）
-    const banner = this.releaseFires;
-    this.aimBtnText.setVisible(banner);
+    const banner = this.releaseFires ? '離したら発射' : this.finePending && this.fineCancelable
+      ? (this.bs.iaiBodies || settings.fineReleaseFire === false ? '精密狙い　離して角度を決定' : '精密狙い　指を動かして微調整') : '';
+    this.aimBtnText.setVisible(!!banner);
     if (banner) {
       const t = this.aimBtnText;
+      if (t.text !== banner) t.setText(banner);
       const w = t.width + 36;
       const h = t.height + 12;
       g.fillStyle(0x06121a, 0.78);
@@ -1074,6 +1100,7 @@ export class HudScene extends Phaser.Scene {
     }
     // なぞった：離しても放たない
     if (act === 'none') {
+      if (this.finePending) this.exitFine();
       if (!this.bs.powerCharge) this.bs.aiming = false;
       return;
     }
@@ -1356,9 +1383,11 @@ export class HudScene extends Phaser.Scene {
     }
     if (this.powerText) {
       this.drawAimReadout(g, a);
-      const txt = !a || !bs.isPlayerTurn ? 'パワー' : iai ? `${a.weaponId === 'iai' ? '居合い' : '影斬り'}　${a.angle.toFixed(1)}°　${iai}体分` : on ? `角度 ${a.angle.toFixed(1)}°　力 ${Math.round(a.power)}` : 'このわざは狙わない';
+      const txt = !a || !bs.isPlayerTurn ? 'パワー' : iai ? `${a.weaponId === 'iai' ? '居合い' : '影斬り'}　${a.angle.toFixed(1)}°　${iai}体分` : on ? `角度 ${a.angle.toFixed(1)}°　力 ${Math.round(a.power)}` : a.weaponId === 'bloom' ? '敵全員に開花' : 'このわざは狙わない';
       if (this.powerText.text !== txt) this.powerText.setText(txt);
-      const hint = !bs.isPlayerTurn ? '' : iai ? (bs.powerCharge ? 'もう一度タップで斬る・左で取り消し' : 'なぞって方向を決め、タップで構える') : !on ? '発射ボタンで発動' :
+      const hint = !bs.isPlayerTurn ? '' : this.holdProgress > 0 ? '指を少し止めると精密狙い' :
+        this.fineOn && !bs.powerCharge ? (this.releaseFires ? '左の赤い枠で取り消し' : 'なぞって微調整・左で取り消し') :
+        a?.weaponId === 'bloom' ? '弱体の数で威力アップ・タップで発動' : iai ? (bs.powerCharge ? 'もう一度タップで斬る・左で取り消し' : 'なぞって方向を決め、タップで構える') : !on ? '発射ボタンで発動' :
         last ? `前回　角度 ${last.angle.toFixed(1)}°　力 ${Math.round(last.power)}` :
         bs.battle.turn <= 3 && !bs.focusing ? '発射をなぞって角度・タップでためて、もう一度で発射' : '';
       this.powerHint?.setText(hint);
@@ -1393,6 +1422,10 @@ export class HudScene extends Phaser.Scene {
     g.fillStyle(0x090e22, 0.9).fillRoundedRect(x - 53, y - 35, 106, 70, 12);
     g.lineStyle(2, col, 0.9).strokeRoundedRect(x - 53, y - 35, 106, 70, 12);
     g.lineStyle(1, col, 0.4).lineBetween(x - 39, y, x + 39, y);
+    if (this.holdProgress > 0) {
+      // 指から離れた角度表示の下で、切り替わりまでを示す。
+      g.fillStyle(0x8ff0ff, 1).fillRoundedRect(x - 45, y + 32, Math.max(4, 90 * this.holdProgress), 5, 2);
+    }
     const tint = css(col);
     if (label.style.color !== tint) label.setColor(tint);
     label.setPosition(x, y).setVisible(true);
@@ -1756,6 +1789,8 @@ export class HudScene extends Phaser.Scene {
     const title = iai ? '斬り抜けを試そう' : ['1 / 3　敵を狙おう', '2 / 3　強さを決めよう', '3 / 3　最初の一射'][step];
     const hint = !this.bs.aimable ? '右の札で、狙って撃てるわざを選ぼう'
       : this.releaseFires ? '精密狙い中。発射ボタンから指を離すと発射！'
+      : this.finePending ? 'そのまま指を動かすと、角度を少しずつ変えられるよ'
+      : this.holdProgress > 0 ? '指を少し止めると精密狙い。離すと角度が決まるよ'
       : iai ? (charge ? 'もう一度「斬る！」をタップ。左のボタンで取り消せるよ' : '「発射」をなぞって敵に合わせ、タップで構えよう')
       : charge ? '下のゲージを見て、もう一度「発射」をタップ！'
       : this.fireStart?.dragged ? '軌道を見て、角度が決まったら指を離そう'
@@ -2424,6 +2459,8 @@ export class HudScene extends Phaser.Scene {
 
   private endBtn?: NeonButton;
   update(_t: number, deltaMs: number) {
+    const alpha = this.pauseLayer || this.bs.battle.result ? 1 : this.bs.specialHudAlpha;
+    this.cameras.main.setAlpha(alpha);
     if (this.bs.fortressAim && this.coachBox) this.updateShotCoach();
     if (this.bs.battle.result === 'victory') {
       this.updateFloats(Math.min(50, deltaMs) / 1000);
@@ -2448,6 +2485,8 @@ export class HudScene extends Phaser.Scene {
     this.updatePinch();
     this.updateJog(Math.min(50, deltaMs) / 1000);
     this.drawSticks();
+    // 左の照準と取り消しが、切り替えたフレームから同じ状態を参照する。
+    if (this.bs.fortressAim) this.updateFineAim();
     this.drawCancelZone(this.padG);
     this.drawZoomBar();
     const dt = Math.min(50, deltaMs) / 1000;
@@ -2455,7 +2494,6 @@ export class HudScene extends Phaser.Scene {
     g.clear();
     if (this.allySlots.length) this.drawAllySlots(g);
     if (this.bs.fortressAim) {
-      this.updateFineAim();
       this.drawPowerBar(g);
       this.drawAtbList(g);
       this.drawFireBtn(g);
@@ -2650,7 +2688,7 @@ export class HudScene extends Phaser.Scene {
     }
 
     this.drawMinimap(g);
-    if (this.cine) {
+    if (this.cine && alpha === 1) {
       // 集中線（毎フレームちらつかせる）
       const sl = this.speedLines;
       sl.clear();

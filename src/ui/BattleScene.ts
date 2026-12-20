@@ -1,4 +1,6 @@
 import { teamMark } from '../rendering/teamMark';
+import { flowerHint } from './flowerHint';
+import { HeroSpecial, signatureAccent, SPECIAL_BACKDROP_DEPTH } from './heroSpecial';
 import { MELEE } from '../meta/melee';
 import { CONQUEST } from '../data/conquest';
 import { storyStage } from '../data/story';
@@ -177,6 +179,9 @@ export class BattleScene extends Phaser.Scene {
   private guide!: Phaser.GameObjects.Graphics;
   private acc = 0;
   private hitStop = 0;
+  private special?: HeroSpecial;
+  private flashCues: ((progress: number) => void)[] = [];
+  private lastSpecial = -Infinity;
   /** 直前の連鎖の時刻（続けて起きた連鎖は画面を止めない） */
   private lastLinkAt = -1e9;
   /**
@@ -207,6 +212,7 @@ export class BattleScene extends Phaser.Scene {
   private linkMarks = new Map<number, Phaser.GameObjects.Image>();
   /** 連鎖する味方の頭の上の名前とひとこと */
   private linkLabels = new Map<number, Phaser.GameObjects.Text>();
+  private flowerLabels = new Map<number, Phaser.GameObjects.Text>();
   terrainVersion = 0;
   /** HUDへ渡す演出イベント */
   readonly popups: Popup[] = [];
@@ -247,11 +253,15 @@ export class BattleScene extends Phaser.Scene {
     this.counterShownAt.clear();
     this.linkMarks.clear();
     this.linkLabels.clear();
+    this.flowerLabels.clear();
     // 落ちた装備も戦闘ごと（新しい配列にする。前の戦闘の分を結果画面がもう一度受け取らないように）
     this.drops = [];
     this.acc = 0;
     this.lastWall = 0;
     this.hitStop = 0;
+    this.special = undefined;
+    this.flashCues = [];
+    this.lastSpecial = -Infinity;
     this.lastLinkAt = -1e9;
     this.turretShow = null;
     this.projOwner.clear();
@@ -826,8 +836,33 @@ export class BattleScene extends Phaser.Scene {
     const id = this.battle.defOf(a).weapons[i];
     if (!id) return;
     if (id !== a.weaponId) this.powerRelease(false);
-    this.battle.apply({ type: 'weapon', weaponId: id });
+    const switching = id !== a.weaponId;
+    const wasBloom = a.weaponId === 'bloom';
+    if (!this.battle.apply({ type: 'weapon', weaponId: id }) || !switching) return;
+    if (id === 'bloom') {
+      const frame = this.specialFrame();
+      this.setZoom(frame.zoom, false, true);
+      this.focus = null;
+      this.lookAt(frame.x, frame.y);
+    } else if (wasBloom) {
+      this.manualPan = null;
+      this.setZoom(this.userZoom, false, true);
+    }
   }
+
+  /** 開花と夜空は敵味方の位置を保ったまま全体を映す。花火は合図の地点も入れる。 */
+  private specialFrame(flare?: { x: number; y: number }) {
+    const actors = this.battle.tanks.filter(t => t.alive && !t.dormant);
+    const xs = actors.map(u => u.x), ys = actors.map(u => u.y - 32);
+    if (flare) {
+      xs.push(flare.x);
+      ys.push(flare.y - 65);
+    }
+    const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
+    const z = Math.min(this.userZoom, 1.6, 954 / (right - left + 88), 396 / (bottom - top + 90));
+    return { x: (left + right) / 2, y: (top + bottom) / 2, zoom: Math.max(BattleScene.ZOOM_MIN, z) };
+  }
+
   /**
    * 引っぱり照準（UI側の状態）。画面を後ろへ引っぱると、引いた向きの反対へ・引いた長さの強さで狙い、離すと放つ。
    * 角度・強さ・向きは通常のコマンド（aim / power / face）として記録されるので、リプレイ・AIと同じ扱いになる。
@@ -1318,10 +1353,10 @@ export class BattleScene extends Phaser.Scene {
    * 着弾エフェクトの画像素材を再生する（素材が無ければ何もしない＝コード描画のエフェクトだけ）。
    * width は戦闘座標での絵の幅。地面から立ち上がるもの（土煙・氷・毒・聖なる光）は絵の下端を (x, y) に置く。
    */
-  playFx(name: string, x: number, y: number, width: number) {
+  playFx(name: string, x: number, y: number, width: number, depth = 60) {
     const fx = effectSheet(name);
     if (!fx) return;
-    const img = this.add.image(x, y, fx.key, 0).setOrigin(0.5, fx.def.anchorY).setDepth(60);
+    const img = this.add.image(x, y, fx.key, 0).setOrigin(0.5, fx.def.anchorY).setDepth(depth);
     img.setScale(Math.max(18, width) / fx.def.contentWidth);
     if (Math.random() < 0.5) img.setFlipX(true);
     this.fxSprites.push({ img, t: 0, fps: fx.def.fps, frames: fx.def.frames });
@@ -1364,7 +1399,7 @@ export class BattleScene extends Phaser.Scene {
     const unique: Partial<Record<WeaponId, string>> = {
       meteor: 'meteor', airstrike: 'meteor', powder_keg: 'keg', cannon: 'cannon', ricochet: 'spark', triple_shot: 'spark', dice_shot: 'dice',
       thunder: 'lightning', thunder_spear: 'lightning', moon_thunder: 'moon', frost_bolt: 'frost', gold_flask: 'gold', root_arrow: 'shadow_bind',
-      sleep_pollen: 'sleep', dragon_leap: 'crack', quake: 'crack', time_sand: 'time', sakura_bless: 'sakura',
+      sleep_pollen: 'sleep', night_fireworks: 'meteor', dragon_leap: 'crack', quake: 'crack', time_sand: 'time', sakura_bless: 'sakura',
       // 新しい仕組みのわざ（DECISIONS 134）
       wind_arrow: 'spark', vine_wall: 'spark', vine_bridge: 'spark', mod_scatter: 'spark', mod_homing: 'spark', duel_shot: 'slash', flame_wave: 'burn', dark_vortex: 'shadow_bind', swap_blade: 'slash', shadow_step: 'shadow_bind',
       gold_shield: 'gold', fire_field: 'burn', sakura_field: 'sakura', blizzard: 'frost', frozen_ground: 'frost', drill_shot: 'crack', abyss_call: 'shadow_bind', soul_chain: 'shadow_bind', wrath_burst: 'burn', crimson_slash: 'burn', life_drain: 'regen',
@@ -1936,7 +1971,10 @@ export class BattleScene extends Phaser.Scene {
       if (this.battle.realtime && this.draw) speed *= 0.35;
       // セミリアルタイム：戦闘速度（1〜3倍）。人が狙っている間は等倍。同じ固定ステップを多く回すだけ
       const fast = this.battle.atb && this.battle.phase !== 'aiming' ? this.atbSpeed : 1;
-      speed *= fast;
+      // 倍速でも大技の間を保つ。紅月一閃は戦闘の刻みを進め、キャラと粒子だけをゆっくり動かす。
+      if (this.battle.flashProgress !== null) speed = 1 / SIM_SPEED;
+      else if (this.battle.bloomProgress !== null || this.special?.kind === 'night') speed = 1;
+      else speed *= fast;
       this.acc += realDt * speed;
       let steps = 0;
       const s0 = performance.now();
@@ -1976,6 +2014,12 @@ export class BattleScene extends Phaser.Scene {
     this.aimFocus = Phaser.Math.Clamp(this.aimFocus + realDt * (this.focusing ? 7 : -5), 0, 1);
     const cam = this.cameras.main;
     this.air.draw(cam, deltaMs / 1000, this.battle.wind, this.aimFocus);
+    const flash = this.battle.flashProgress;
+    if (this.flashCues.length) {
+      for (const update of this.flashCues) update(flash ?? 1);
+      if (flash === null) this.flashCues.length = 0;
+    }
+    const motionDt = flash === null ? realDt : 0.3 * deltaMs / 1000;
     this.aimShade.setAlpha(this.aimFocus * 0.26);
     if (this.aimFocus) this.aimShade.setPosition(cam.midPoint.x, cam.midPoint.y).setDisplaySize(cam.width * 2 / cam.zoom, cam.height * 2 / cam.zoom);
     this.views.forEach((v, i) => {
@@ -1989,7 +2033,7 @@ export class BattleScene extends Phaser.Scene {
       v.auto = t.team === PLAYER_TEAM && !AUTO_PLAYER && this.isAuto(t.id);
       v.stamina = this.battle.realtime || !t.alive ? -1 : this.battle.staminaLeft(t) / STAMINA.max;
       const isActive = (this.battle.phase === 'aiming' || (this.battle.phase === 'live' && !AUTO_PLAYER)) && active?.id === t.id;
-      v.sync(realDt, isActive, isActive && t.team === PLAYER_TEAM && t.controller === 'human' && !AUTO_PLAYER);
+      v.sync(motionDt, isActive, isActive && t.team === PLAYER_TEAM && t.controller === 'human' && !AUTO_PLAYER);
       if (t.alive && t.charging && t.chargeWeapon && this.battle.weaponFor(t, t.chargeWeapon).leap?.passThrough) {
         const x = t.x, y = t.y - this.battle.defOf(t).hitbox.h / 2;
         // 双剣の軌跡は現在の速度に沿わせ、放物線の頂点から着地まで追う。
@@ -2000,7 +2044,7 @@ export class BattleScene extends Phaser.Scene {
       else if (v.moving && t.grounded) this.effects.dust(t.x, t.y, t.facing);
       if (!t.alive && !t.fellOut && !t.mob && !t.dormant) this.effects.wreckSmoke(t.x, t.y);
     });
-    this.updateFxSprites(realDt);
+    this.updateFxSprites(motionDt);
     this.flushKillBurst();
     this.syncProjectiles();
     this.kegSparks();
@@ -2009,8 +2053,12 @@ export class BattleScene extends Phaser.Scene {
     this.drawGuide();
     // 決着後は物理が止まるため、最後の一撃の粒子だけを短くスローにする。
     const finishing = this.battle.result === 'victory' && this.endedAt - this.finishAt < 900 && this.time.now - this.endedAt < 360 / SIM_SPEED;
-    this.effects.update(realDt * (finishing ? 0.35 : 1));
+    this.effects.update(motionDt * (finishing ? 0.35 : 1));
     this.updateCamera(realDt);
+    if (this.special && !this.special.update(cam, deltaMs, this.battle.bloomProgress)) {
+      this.special.destroy();
+      this.special = undefined;
+    }
     this.updateCalm(t0);
     this.perf.frameMs = performance.now() - t0;
   }
@@ -2031,6 +2079,7 @@ export class BattleScene extends Phaser.Scene {
       !!this.draw ||
       !!this.hookAim ||
       !!this.turretShow ||
+      !!this.special ||
       this.slowMo > 0 ||
       this.hitStop > 0 ||
       this.input.manager.pointers.some((p) => p.isDown) ||
@@ -2305,6 +2354,24 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
+  /** 手動のフローラだけ。カメラを引いても種の数と開花の効果を読める大きさに保つ。 */
+  private showFlowerHints(a: TankState) {
+    const px = 1 / this.cameras.main.zoom;
+    for (const t of this.battle.tanks) {
+      const label = flowerHint(this.battle, a, t);
+      if (!label) continue;
+      let text = this.flowerLabels.get(t.id);
+      if (!text) {
+        text = this.add.text(0, 0, '', { fontFamily: FONT_JP, fontSize: '19px', fontStyle: 'bold' })
+          .setName('flower-hint').setResolution(2).setOrigin(0.5, 1).setDepth(58).setStroke('#260f2d', 5);
+        this.flowerLabels.set(t.id, text);
+      }
+      if (text.text !== label) text.setText(label).setColor(t === a ? '#8affbd' : '#ffcede');
+      const top = Math.min(t.y - this.battle.defOf(t).hitbox.h - 9, this.views[t.id]?.aimTop ?? Infinity);
+      text.setScale(px).setPosition(t.x, top - (t === a ? 12 : 5) - 3 * px).setVisible(true);
+    }
+  }
+
   private drawGuide() {
     const g = this.guide;
     g.clear();
@@ -2353,10 +2420,14 @@ export class BattleScene extends Phaser.Scene {
     // 連鎖の印はいったん隠す（狙いの線を描くときに、連鎖する味方の分だけまた出す）
     for (const m of this.linkMarks.values()) m.setVisible(false);
     for (const l of this.linkLabels.values()) l.setVisible(false);
+    for (const l of this.flowerLabels.values()) l.setVisible(false);
     const a = this.battle.active;
     if (!a || !this.isPlayerTurn) return;
+    if (a.defId === 'flower_fairy' && !this.hookAim && !this.hookMode) this.showFlowerHints(a);
     // 前回の軌道と着弾点（飛び道具で狙っている間・構えている間）
     const cur = this.battle.weaponFor(a, a.weaponId);
+    // 練習場でも狙いのない技の静止した弾を追跡しない。
+    if (!this.hookAim && (cur.cast || cur.instant)) return;
     if (!this.hookAim && !cur.melee && !cur.guard && !cur.leap) this.drawLastShot(g, a);
     // フックを戦場の引きで狙っている間：ロープの行き先（届く距離・刺さる所）を見せる
     if (this.hookAim) {
@@ -3000,31 +3071,69 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  /** 紅月一閃。ワールドを覆ってから一筋だけ走らせ、操作レイヤーとダメージ表記は残す。 */
+  /** 紅月一閃。戦闘の進行に合わせて一筋が走り、細い残光を残してからダメージが入る。 */
   private smokeFlash(id: number, at: { x: number; y: number }, hit: boolean) {
     const terrain = this.battle.terrain;
-    const veil = this.add.rectangle(terrain.width / 2, terrain.height / 2, terrain.width + 2200, terrain.height + 1800, 0x060214, 0.9).setDepth(55).setName('shino-veil');
-    this.tweens.add({ targets: veil, delay: 155, alpha: 0, duration: 285, onComplete: () => veil.destroy() });
-    this.stopFor(145);
-    this.time.delayedCall(85, () => {
+    const veil = this.add.rectangle(terrain.width / 2, terrain.height / 2, terrain.width + 2200, terrain.height + 1800, 0x060214, 0.9).setDepth(SPECIAL_BACKDROP_DEPTH).setName('shino-veil');
+    this.startCinematic(at.x, at.y, Math.min(3.4, this.zoomLevel * 1.3 + 0.15), 1020, 0.3);
+    // 近距離で投げると発射時の光が残ったままスローになる。暗幕の奥で消す。
+    for (const fx of this.fxSprites) if (fx.start === ASTRAL.gate) fx.img.setDepth(SPECIAL_BACKDROP_DEPTH - 0.1);
+    this.acc = 0; // 倍速で残ったシミュレーション時間を暗転直後にまとめて使わない。
+    let cut: Phaser.GameObjects.Graphics | undefined;
+    const drawCut = () => {
       this.views[id]?.fire(false);
       audio.slash(hit);
-      const cut = this.add.graphics().setPosition(at.x, at.y).setDepth(64).setRotation(-0.24).setName('shino-cut');
+      const cut = this.add.graphics().setPosition(at.x, at.y).setDepth(SPECIAL_BACKDROP_DEPTH + 0.2).setRotation(-0.24).setName('shino-cut');
       const span = 600 / this.cameras.main.zoom;
       for (const [width, color, alpha] of [[32, 0x8e28ff, 0.18], [13, 0xff387a, 0.5], [5, 0xffbe66, 1], [1.8, 0xffffff, 1]]) {
         cut.fillStyle(color, alpha).fillTriangle(-span, 0, 0, -width, span, 0).fillTriangle(-span, 0, 0, width, span, 0);
       }
       cut.fillStyle(0xfff2c2).fillTriangle(-4, 0, 0, -54, 4, 0).fillTriangle(-4, 0, 0, 54, 4, 0);
-      this.tweens.add({ targets: cut, scaleY: 0.01, alpha: 0, duration: 295, ease: 'Quad.easeIn', onComplete: () => cut.destroy() });
-      if (hit) {
-        this.playFx('slash', at.x, at.y, 100);
-        this.shake(7, 165);
-      } else this.popup({ x: at.x, y: at.y - 30, text: '範囲外', color: 0xcdb4ff });
+      if (hit) this.playFx('slash', at.x, at.y, 100, SPECIAL_BACKDROP_DEPTH + 0.1);
+      return cut;
+    };
+    this.flashCues.push(progress => {
+      if (progress < 0.3) return;
+      const line = cut ??= drawCut();
+      const sweep = Math.min(1, (progress - 0.3) / 0.15);
+      const fade = Math.max(0, (progress - 0.53) / 0.47);
+      line.setScale(1 - (1 - sweep) ** 3, 1 - 0.93 * fade).setAlpha(1 - 0.65 * fade);
+      if (progress < 1) return;
+      line.destroy();
+      this.tweens.add({ targets: veil, alpha: 0, duration: 210, onComplete: () => veil.destroy() });
+      if (!hit) this.popup({ x: at.x, y: at.y - 30, text: '範囲外', color: 0xcdb4ff });
     });
+  }
+
+  get specialHudAlpha(): number {
+    return this.special?.hudAlpha ?? 1;
+  }
+
+  private showSpecial(kind: ConstructorParameters<typeof HeroSpecial>[1]) {
+    this.special?.destroy();
+    this.special = new HeroSpecial(this, kind, this.effects.intensity < 1);
+    this.lastSpecial = this.time.now;
   }
 
   private handleEventInner(e: BattleEvent) {
     switch (e.type) {
+      case 'skillUsed': {
+        const t = this.tank(e.unitId);
+        if (e.weaponId === 'bloom') {
+          this.views[t.id]?.fire(true);
+          this.showSpecial('flower');
+          const frame = this.specialFrame();
+          this.startCinematic(frame.x, frame.y, frame.zoom, 960, 1);
+          this.manualPan = null;
+          if (this.cinematic) this.setZoom(this.userZoom, false, true);
+          break;
+        }
+        const accent = signatureAccent(this.battle.defOf(t), e.weaponId);
+        if (!accent || !this.evMine || this.time.now - this.lastSpecial < 850) break;
+        this.showSpecial(accent);
+        this.startCinematic(t.x, t.y - 30, Math.min(3.4, this.zoomLevel * 1.25 + 0.22), 340, 0.58);
+        break;
+      }
       case 'turnStart': {
         const t = this.tank(e.unitId);
         // 手番の途中で手動にしたキャラは、この手番から手動（DECISIONS 335）
@@ -3080,7 +3189,14 @@ export class BattleScene extends Phaser.Scene {
         }
         break;
       case 'split': {
-        if (e.weaponId === 'airstrike') {
+        if (e.weaponId === 'night_fireworks') {
+          if (this.special?.kind !== 'night') {
+            this.showSpecial('night');
+            const frame = this.specialFrame(e);
+            this.startCinematic(frame.x, frame.y, frame.zoom, 1170, 1);
+            this.stopFor(440);
+          }
+        } else if (e.weaponId === 'airstrike') {
           // 信号弾：発煙と、上空を横切る爆撃機
           this.effects.flare(e.x, e.y);
           this.flyBomber(e.x);
@@ -3136,7 +3252,8 @@ export class BattleScene extends Phaser.Scene {
         this.battle.terrain.markDirty({ x: Math.floor(e.x - e.craterRadius - 6), y: Math.floor(e.y - e.craterRadius - 6), w: Math.ceil(e.craterRadius * 2 + 12), h: Math.ceil(e.craterRadius * 3 + 12) });
         this.shake(w.fx.shake * (e.generation ? 0.6 : 1) + e.removed * 0.004, 260);
         this.bgFlash(e.generation ? 0.35 : 0.9);
-        audio.explosion(Math.min(1, r / 45));
+        // 千輪は開いた時に1回だけ鳴らす。落ちる7〜9発の音は重ねない。
+        if (w.id !== 'night_fireworks') audio.explosion(Math.min(1, r / 45));
         if (e.generation === 0 && r > 30) this.stopFor(45);
         this.focus = { x: e.x, y: e.y - 20, until: this.time.now + 700 };
         break;
@@ -3371,7 +3488,7 @@ export class BattleScene extends Phaser.Scene {
         for (const [x, y] of [[e.fromX, e.fromY], [e.x, e.y]]) {
           for (let i = 0; i < 12; i++) {
             const angle = i * Math.PI / 6;
-            this.effects.emit({ tex: 'fx_smoke', x, y: y - 10, vx: Math.cos(angle) * 82, vy: Math.sin(angle) * 55 - 30, life: 0.55, drag: 2, scale: [0.6, 1.3], alpha: [0.82, 0], color: [accent, 0x352743], rotV: i % 2 ? 1 : -1, depth: 52 });
+            this.effects.emit({ tex: 'fx_smoke', x, y: y - 10, vx: Math.cos(angle) * 82, vy: Math.sin(angle) * 55 - 30, life: 0.55, drag: 2, scale: [0.6, 1.3], alpha: [0.82, 0], color: [accent, 0x352743], rotV: i % 2 ? 1 : -1, depth: e.boost ? 52 : SPECIAL_BACKDROP_DEPTH + 0.1 });
           }
         }
         if (e.boost) {
@@ -3680,18 +3797,6 @@ export class BattleScene extends Phaser.Scene {
           const c = REACT_COLOR[e.value] ?? 0xffffff;
           this.tag({ x: t.x, y: t.y - 78, text: REACT_TEXT[e.value] ?? '', color: c, big: true });
           this.effects.splitBurst(t.x, t.y - 14, c);
-        } else if (e.kind === 'nightmare') {
-          this.tag({ x: t.x, y: t.y - 66, text: '悪夢', color: 0xc070ff, big: true });
-          this.playFx('sleep', t.x, t.y - 16, 50);
-          this.effects.splitBurst(t.x, t.y - 14, 0xc070ff);
-        } else if (e.kind === 'statue') {
-          this.tag({ x: t.x, y: t.y - 66, text: this.battle.realtime ? `氷像（${REALTIME.DISABLE_SECONDS}秒）` : '氷像（手番を飛ばす）', color: 0xb0f0ff, big: true });
-          this.playFx('frost', t.x, t.y, 50);
-          this.effects.splitBurst(t.x, t.y - 14, 0xb0f0ff);
-        } else if (e.kind === 'crucify') {
-          this.tag({ x: t.x, y: t.y - 66, text: '磔（次の一撃×2）', color: 0xff80c0, big: true });
-          this.playFx('shadow_bind', t.x, t.y, 50);
-          this.effects.splitBurst(t.x, t.y - 14, 0xff80c0);
         } else if (e.kind === 'purge') {
           this.tag({ x: t.x, y: t.y - 62, text: '祓い', color: 0xffc0e0 });
           this.playFx('sakura', t.x, t.y, 44);
@@ -3735,9 +3840,6 @@ export class BattleScene extends Phaser.Scene {
           this.effects.splitBurst(t.x, t.y - 14, 0xff5a3a);
         } else if (e.kind === 'catDrop') {
           this.tag({ x: t.x, y: t.y - 66, text: `猫の着地 ×${(e.value / 100).toFixed(1)}`, color: 0xffd080, big: e.value >= 150 });
-        } else if (e.kind === 'bloomUp') {
-          this.tag({ x: t.x, y: t.y - 66, text: '開花（効果が倍の長さ）', color: 0xff9fd0 });
-          this.effects.splitBurst(t.x, t.y - 14, 0xff9fd0);
         } else if (e.kind === 'twin') {
           // 命の灯火（DECISIONS 480）：2回行動の「×2」と、2回目の「2」
           this.tag({ x: t.x, y: t.y - 74, text: e.value === 2 ? '2回目！' : '×2', color: 0xff7a3a, big: true });

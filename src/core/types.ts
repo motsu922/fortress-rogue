@@ -221,13 +221,8 @@ export interface TankState extends TankBody {
   asleep?: boolean;
   /** 眠らせた人（子守歌の倍率用。DECISIONS 462） */
   sleptBy?: number;
-  /** 凍結（DECISIONS 362）：スロウと一緒に付く。スロウが消えると消える。フローラの開花「氷像」の材料 */
+  /** スロウと一緒に付く凍結。 */
   frozen?: boolean;
-  /** 氷像（開花）：次の手番を飛ばす。攻撃を受けても解けない */
-  statue?: boolean;
-  /** 開花で延びた眠り・移動封じ（あと何回の手番ぶん続くか） */
-  sleepMore?: number;
-  rootMore?: number;
   sleepSkip?: boolean;
   /** 花の再生：turns 回の手番の始めに最大HPの pct 回復 */
   regenBuff?: { turns: number; pct: number };
@@ -348,6 +343,7 @@ export type BattleResult = 'victory' | 'defeat';
 export type TurnEffectKind = 'keg' | 'sanctuary' | 'healZone' | 'fireZone' | 'frostZone' | 'poison' | 'bloom' | 'regen' | 'rally';
 
 export type BattleEvent =
+  | { type: 'skillUsed'; tick: number; unitId: number; weaponId: WeaponId }
   | { type: 'turnStart'; tick: number; unitId: number; wind: number; turn: number }
   | {
       type: 'fire';
@@ -410,7 +406,7 @@ export type BattleEvent =
   | { type: 'bounce'; tick: number; projId: number; x: number; y: number; weaponId: WeaponId }
   | { type: 'chain'; tick: number; sourceId: number; targetId: number; x: number; y: number; tx: number; ty: number }
   | { type: 'hook'; tick: number; unitId: number; x: number; y: number; ax: number; ay: number; hit: boolean }
-  | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare' | 'mark' | 'haste' | 'dice' | 'charge' | 'thrown' | 'selfDestruct' | 'burn' | 'root' | 'vuln' | 'sleep' | 'wake' | 'ward' | 'decoy' | 'regen' | 'cleanse' | 'shield' | 'counter' | 'swap' | 'blink' | 'drain' | 'chill' | 'encore' | 'guardEnd' | 'cdCut' | 'streak' | 'split' | 'shieldBlock' | 'freeze' | 'nightmare' | 'statue' | 'crucify' | 'bloomUp' | 'purge' | 'purgeHit' | 'catDrop' | 'wrath' | 'prey' | 'soulMark' | 'shadowRise' | 'wrathBurst' | 'rescue' | 'endure' | 'flight' | 'ammoMod' | 'ammoUsed' | 'duel' | 'duelEnd' | 'react' | 'flee' | 'twin' | 'flag' | 'lifeFlame' | 'crowd' | 'magnet' | 'banner' | 'magnetCrush' | 'rekindle'; value: number; x: number; y: number }
+  | { type: 'status'; tick: number; unitId: number; sourceId: number; kind: 'poison' | 'snare' | 'mark' | 'haste' | 'dice' | 'charge' | 'thrown' | 'selfDestruct' | 'burn' | 'root' | 'vuln' | 'sleep' | 'wake' | 'ward' | 'decoy' | 'regen' | 'cleanse' | 'shield' | 'counter' | 'swap' | 'blink' | 'drain' | 'chill' | 'encore' | 'guardEnd' | 'cdCut' | 'streak' | 'split' | 'shieldBlock' | 'freeze' | 'purge' | 'purgeHit' | 'catDrop' | 'wrath' | 'prey' | 'soulMark' | 'shadowRise' | 'wrathBurst' | 'rescue' | 'endure' | 'flight' | 'ammoMod' | 'ammoUsed' | 'duel' | 'duelEnd' | 'react' | 'flee' | 'twin' | 'flag' | 'lifeFlame' | 'crowd' | 'magnet' | 'banner' | 'magnetCrush' | 'rekindle'; value: number; x: number; y: number }
   /** 残る場（火の海・桜の結界・吹雪）：置いた／消えた */
   | { type: 'gate'; tick: number; id: number; ownerId: number; state: 'opened' | 'linked' | 'gone' | 'pass'; ax: number; ay: number; bx?: number; by?: number; turns: number; unitId?: number }
   | { type: 'zone'; tick: number; id: number; ownerId: number; kind: 'fire' | 'heal' | 'frost' | 'ice' | 'miasma' | 'magnet'; x: number; y: number; radius: number; turns: number; state: 'placed' | 'gone' | 'move' }

@@ -114,10 +114,10 @@ export function pairHint(first: TankId, second: TankId): PartyHint | undefined {
   const has = (who: TankId) => pair.includes(who);
   if (has('flower_fairy')) {
     const friend = other('flower_fairy');
-    if (friend === 'smoke_alchemist') return { title: '悪夢', text: '毒を付けてから眠らせて開花。眠りを保ち、毒3回分も与える' };
-    if (friend === 'frost_witch') return { title: '氷像', text: '凍結とスロウに開花を重ねると、ボス以外の手番を1回飛ばす' };
-    if (friend === 'shadow_hunter' || friend === 'drax_hunter') return { title: '足止め', text: '移動封じを開花で延長。弱点の印もあると次の一撃が2倍' };
-    if (friend === 'harmonia') return { title: '眠り', text: '子守歌で眠らせて開花。眠りを延ばすか毒と合わせて悪夢に' };
+    if (friend === 'smoke_alchemist') return { title: '毒の雲', text: '雲の毒を広げると、開花で多くの敵に追加ダメージ' };
+    if (friend === 'frost_witch') return { title: '凍結', text: '凍結とスロウを重ね、開花の威力を上げる' };
+    if (friend === 'shadow_hunter' || friend === 'drax_hunter') return { title: '足止め', text: '移動封じも弱点の印も、開花の威力を上げる' };
+    if (friend === 'harmonia') return { title: '眠り', text: '子守歌で眠らせて開花。眠りを解かずに全員を攻撃' };
   }
   const summon = (id: TankId) => ['abyss_knight', 'marionetta', 'anemone', 'clock_tinker', 'zakar'].includes(id);
   if (pair.every(summon)) {

@@ -1,4 +1,4 @@
-import type { AimFeedback, AimSensitivity } from './aimFine';
+import type { AimFeedback, AimSensitivity, FineHold } from './aimFine';
 import { notifyStored } from '../platform/storageHook';
 
 export interface Settings {
@@ -23,7 +23,9 @@ export interface Settings {
   fineSensitivity?: AimSensitivity;
   fineVibration?: AimFeedback;
   fineSound?: AimFeedback;
-  /** 精密狙い（左のボタンで切り替える。DECISIONS 511）で、指を離したら撃つ（既定 ON）。OFF なら離しても撃たない（今まで通り）（DECISIONS 507） */
+  /** 発射をなぞって指を止めたら精密狙いに入る。未設定なら標準。 */
+  fineHold?: FineHold;
+  /** 精密狙いで「離したら発射」と表示中に撃つ（既定 ON）。 */
   fineReleaseFire?: boolean;
 }
 

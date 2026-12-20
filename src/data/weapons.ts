@@ -24,13 +24,13 @@ export type WeaponId = 'normal' | 'split' | 'terrain' | 'iai' | 'smoke_step' | '
   // アルト（DECISIONS 438）
   | 'oath_shield'
   // 組み合わせで活きる新しい4人（DECISIONS 480）：イグニス・マグナ・ヒバナ・レオナ
-  | 'flame_bolt' | 'life_flame' | 'magnet_shot' | 'big_magnet' | 'firework' | 'starmine' | 'flag_throw' | 'banner_call'
+  | 'flame_bolt' | 'life_flame' | 'magnet_shot' | 'big_magnet' | 'firework' | 'starmine' | 'night_fireworks' | 'flag_throw' | 'banner_call'
   // 3つ目のわざ（DECISIONS 497）：マグナの磁力崩し・レオナの陽光の旗印
   | 'magnet_crush' | 'sun_banner' | 'rekindle';
 /** 使い魔の種類（見た目と既定の強さ）：アネモネの砲台・ネジのぜんまい兵・マリオネッタのからくり騎士 */
 export type TurretKind = 'cannon' | 'soldier' | 'knight' | 'shadow';
 /** 押すだけのわざ：volley＝自分の使い魔が撃つ、grandVolley＝味方全員の使い魔が撃つ、tune＝味方全員の使い魔を整備、encore＝アンコール */
-export type CastKind = 'volley' | 'grandVolley' | 'tune' | 'encore' | 'selfShield' | 'teamShield' | 'familiarBoost' | 'abyss' | 'wrathBurst' | 'soulChain' | 'rescue' | 'lifeFlame' | 'banner';
+export type CastKind = 'bloom' | 'volley' | 'grandVolley' | 'tune' | 'encore' | 'selfShield' | 'teamShield' | 'familiarBoost' | 'abyss' | 'wrathBurst' | 'soulChain' | 'rescue' | 'lifeFlame' | 'banner';
 /** 破壊力形状。新しい形状は terrain/terrain.ts の carve に追加する。 */
 export type CraterShape = 'circle' | 'drill' | 'wide';
 /** 弾の振る舞い。新武器（貫通・跳弾・重力弾など）は combat/weaponBehaviors.ts に登録して追加する。 */
@@ -55,8 +55,8 @@ export interface WarheadDef {
   sleep?: boolean;
   /** 凍結：当たった敵に凍結を付ける（スロウと一緒。DECISIONS 362） */
   freeze?: boolean;
-  /** 開花（フローラ。DECISIONS 362）：着弾点から radius 内の敵の状態異常を組み合わせで咲かせる */
-  bloom?: { radius: number };
+  /** 開花の基本威力と弱体1つあたりの加算。 */
+  bloom?: { damage: number; perDebuff: number };
   /** 祓い返し（サクヤ。DECISIONS 364）：撃った人から radius 内の仲間の毒・スロウ・凍結・移動封じ・眠りを祓い、着弾点にいちばん近い敵へ移す */
   purgeReturn?: { radius: number; heal?: number };
   /** 浄化：回復した仲間の毒・スロウ・移動封じ・眠りを消す */
@@ -518,7 +518,7 @@ const SWORD: Record<'leap' | 'slash' | 'stab' | 'guard' | 'iai' | 'smoke_step' |
   },
   smoke_flash: {
     id: 'smoke_flash', name: '煙幕・紅月一閃', short: 'FLASH',
-    description: '煙玉の着弾点に瞬間移動。周囲で最も近い敵1体に、暗闇を切り裂く一閃で大ダメージ。',
+    description: '煙玉の着弾点に瞬間移動。最も近い敵1体を一閃で斬り、一拍おいて大ダメージ。',
     delayKey: 'pierceShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 1,
     cooldownTurns: 3, smoke: { radius: 104, damage: 530 }, warhead: NO_WARHEAD,
     fx: { color: 0xffc65c, trailColor: 0xa264dc, explosionScale: 0, shake: 7 },
@@ -835,10 +835,10 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   },
   bloom: {
     id: 'bloom', name: '開花', short: 'BLOOM',
-    description: '花の種を投げる。着弾点から80以内の敵の状態異常を、組み合わせで咲かせる。眠り＋毒＝悪夢（毒3回分を今すぐ・眠りは続く）、スロウ＋凍結＝氷像（次の手番を飛ばす）、移動封じ＋弱点の印＝磔（次の一撃 ×2）。組み合わせが無ければ、ついている状態異常が倍の長さになる。範囲に威力150＋花の種の追加ダメージ。組み合わせ成立で基本威力が2倍。',
-    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 500, mass: 0.8, gravityScale: 1, windFactor: 1,
-    warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, bloom: { radius: 80 } },
-    cooldownTurns: 2,
+    description: '狙わず敵全員を攻撃。敵ごとに今かかっている弱体の数だけ威力が上がる。種類は問わない。弱体は消えず、眠りも続く。使った種1個につき自分のHPを5%回復（合計で最大15%）。',
+    delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 0, windFactor: 0,
+    warhead: { ...NO_WARHEAD, bloom: { damage: 150, perDebuff: 120 } },
+    cast: 'bloom', cooldownTurns: 2,
     fx: { color: 0xff9fd0, trailColor: 0xff70b8, explosionScale: 0.8, shake: 0 },
   },
   purge_return: {
@@ -1163,7 +1163,7 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
 };
 
 /** 組み合わせで活きる新しい4人のわざ（DECISIONS 480。数値は仮） */
-type ComboWeaponId = 'flame_bolt' | 'life_flame' | 'magnet_shot' | 'big_magnet' | 'firework' | 'starmine' | 'flag_throw' | 'banner_call' | 'magnet_crush' | 'sun_banner' | 'rekindle';
+type ComboWeaponId = 'flame_bolt' | 'life_flame' | 'magnet_shot' | 'big_magnet' | 'firework' | 'starmine' | 'night_fireworks' | 'flag_throw' | 'banner_call' | 'magnet_crush' | 'sun_banner' | 'rekindle';
 const COMBO_4: Record<ComboWeaponId, WeaponDef> = {
   flame_bolt: {
     id: 'flame_bolt', name: '命の火弾', short: 'FLAME',
@@ -1219,6 +1219,15 @@ const COMBO_4: Record<ComboWeaponId, WeaponDef> = {
     warhead: { damage: 260, blastRadius: 70, craterRadius: 30, craterShape: 'circle', rockPower: 0.7, cluster: { count: 5, spread: 80, damage: 110, blastRadius: 30, craterRadius: 10 } },
     cooldownTurns: 3,
     fx: { color: 0xffd040, trailColor: 0xff60a0, explosionScale: 1.8, shake: 10 },
+  },
+  night_fireworks: {
+    id: 'night_fireworks', name: '夜空の千輪', short: 'HANABI',
+    description: '合図の玉を投げ、夜空に大輪の花火を咲かせる。落ちた場所を中心に、横一列に火の星が降り注ぐ。屋根の上からでも狙えるが、屋根の下には届きにくい。',
+    delayKey: 'airstrikeShot', behavior: 'airstrike', muzzleSpeed: 520, mass: 1.2, gravityScale: 1, windFactor: 0.8,
+    warhead: { ...NO_WARHEAD },
+    airstrike: { bombs: 7, spacing: 34, bomb: { damage: 132, blastRadius: 40, craterRadius: 8, craterShape: 'circle', rockPower: 0.3 } },
+    cooldownTurns: 4,
+    fx: { color: 0xffbc48, trailColor: 0xff5596, explosionScale: 1.05, shake: 3 },
   },
   flag_throw: {
     id: 'flag_throw', name: '投げ旗', short: 'FLAG',

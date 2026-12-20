@@ -2,7 +2,7 @@
  * 発射ボタンをなぞる狙いの「精密狙い」（DECISIONS 502・511）。Phaser に依存しない純粋な計算（Vitest で確かめる）。
  *
  * - ふつう（大まか）：ボタンの中心から指の向き＝狙う向き（今まで通り）。中心のすぐ近くは向きがぶれるので使わない。
- * - 発射ボタンをなぞっている間に、もう一方の指で左のエイムボタンを押すと精密狙いに入る。
+ * - 発射ボタンをなぞって指を少し止めるか、もう一方の指で左のエイムボタンを押すと精密狙いに入る。
  *   精密狙いの間は、発射ボタンを押した所から指を動かした長さに比例して角度が少しずつ変わる（標準は10px で 1°）。指をどこへ動かしても、
  *   照準が回る向き（角度が上がる向き）に沿った分だけ効くので、ボタンの中心からの距離に関係なく同じ細かさ。
  */
@@ -11,7 +11,14 @@ import { ANGLE_MAX, ANGLE_MIN } from '../data/balance';
 export type AimSensitivity = 'slow' | 'normal' | 'fast';
 export type AimFeedback = 'off' | 'major' | 'all';
 
+export const FINE_HOLD_MS = { normal: 400, slow: 700, off: 0 } as const;
+export type FineHold = keyof typeof FINE_HOLD_MS;
+
 export const AIM_FINE = {
+  /** なぞった後の指ぶれを許す半径。移動を続ければ、ゆっくりでも計り直す。 */
+  holdRadius: 6,
+  /** 自動移行直後は、照準を回す方向にこれだけ動かすまで離しても撃たない。 */
+  confirmPx: 8,
   /** 「遠見」等を含めて通常見える弾道に対する、精密狙い時の表示距離。 */
   guideScale: 1.5,
   /** 精密狙いの間、押した所からこれ以上動いたら「なぞった」（離すと撃つ）。これより短ければタップ（px） */
@@ -55,17 +62,20 @@ export function aimGuidePath(path: readonly Point[], guideMult: number, fine: bo
  * 角度が上がる向き（照準が回る向き）に沿った成分だけを使う。
  */
 export function fineAngle(anchorAngle: number, facing: 1 | -1, dx: number, dy: number, degPerPx: number = AIM_FINE.degPerPx, step: number = AIM_FINE.step): number {
-  const t = (anchorAngle * Math.PI) / 180;
-  // 角度が増えると照準は (−sin t·向き, −cos t) の方へ動く（画面座標）
-  const along = dx * -Math.sin(t) * facing + dy * -Math.cos(t);
+  const along = aimProjection(anchorAngle, facing, dx, dy);
   // 指を置いただけで角度が丸め直されないよう、開始角からの差を刻む。
   const raw = anchorAngle + Math.round((along * degPerPx) / step) * step;
   return Math.round(Math.max(ANGLE_MIN, Math.min(ANGLE_MAX, raw)) * 10) / 10;
 }
 
+function aimProjection(angle: number, facing: 1 | -1, dx: number, dy: number): number {
+  const t = angle * Math.PI / 180;
+  return dx * -Math.sin(t) * facing + dy * -Math.cos(t);
+}
+
 /**
  * 発射ボタンを押している指の状態（時刻は外から渡す）。
- * 精密狙い（左のエイムボタンで入る。DECISIONS 511）の最中に押したら fine=true で始め、押した所からの動きを細かく効かせる。
+ * 精密狙いの最中に押したら fine=true で始め、押した所からの動きを細かく効かせる。
  */
 export class FineAimTracker {
   /** 押した所から dragPx 以上動いた（＝タップではない） */
@@ -88,9 +98,36 @@ export class FineAimTracker {
 
   private prev?: { dx: number; dy: number; ms: number; raw: number; angle: number; facing: 1 | -1 };
 
+  private still?: Point & { since: number };
+
+  resetHold() {
+    this.still = undefined;
+  }
+
+  /** 発射ボタン中心からの相対座標で計る。静止中も毎フレーム呼び出す。 */
+  holdProgress(dx: number, dy: number, now: number, mode: FineHold = 'normal'): number {
+    const duration = FINE_HOLD_MS[mode];
+    if (!duration || !this.dragged || this.fine || !this.prev || Math.hypot(dx, dy) < AIM_FINE.coarseDeadPx) {
+      this.resetHold();
+      return 0;
+    }
+    if (!this.still || Math.hypot(dx - this.still.x, dy - this.still.y) > AIM_FINE.holdRadius) {
+      this.still = { x: dx, y: dy, since: now };
+    }
+    return Math.min(1, (now - this.still.since) / duration);
+  }
+
+  /** 半径方向の移動や角度上限での空振りは微調整とみなさない。 */
+  confirmedFine(x: number, y: number): boolean {
+    const a = this.anchor;
+    return !!a && Math.abs(aimProjection(a.angle, a.facing, x - a.x, y - a.y)) >= AIM_FINE.confirmPx &&
+      this.fineAngleAt(x, y) !== a.angle;
+  }
+
   /** 最初の方向・大きな切り返しは直接合わせる。低速時は差分だけを弱め、止めた後の追従はしない。 */
   coarseAt(dx: number, dy: number, ms: number, facing: 1 | -1) {
     if (Math.hypot(dx, dy) < AIM_FINE.coarseDeadPx) {
+      this.resetHold();
       this.prev = undefined;
       return null;
     }

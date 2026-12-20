@@ -1,4 +1,4 @@
-import { FineAimTracker, type AimFeedback, type AimSensitivity } from './aimFine';
+import { FineAimTracker, FINE_HOLD_MS, type AimFeedback, type AimSensitivity, type FineHold } from './aimFine';
 import { AimFeedbackPlayer } from './aimFeedback';
 import { loadMenuBg, menuBg } from './menuBg';
 import Phaser from 'phaser';
@@ -125,7 +125,7 @@ export class SettingsScene extends Phaser.Scene {
       m.c.add(textJP(this, 222, y, label, 22, COLORS.text).setOrigin(0, 0.5));
       opts.forEach(([id, text], i) => {
         const btn = new NeonButton(this, 553 + i * 199, y, {
-          w: 182, h: 53, label: text, size: 22, accent: COLORS.cyan,
+          w: 182, h: 47, label: text, size: 22, accent: COLORS.cyan,
           onPress: () => { write(id); saveAim(); },
         }).setName('aim-' + key + '-' + id);
         m.c.add(btn);
@@ -134,10 +134,12 @@ export class SettingsScene extends Phaser.Scene {
     };
     const sensitivity: [AimSensitivity, string][] = [['slow', 'ゆっくり'], ['normal', '標準'], ['fast', '速い']];
     const feedback: [AimFeedback, string][] = [['off', 'なし'], ['major', '5°ごと'], ['all', '1°ごと']];
-    row(164, '通常の感度', 'normal', sensitivity, () => settings.aimSensitivity ?? 'normal', v => settings.aimSensitivity = v);
-    row(231, '精密狙いの感度', 'fine', sensitivity, () => settings.fineSensitivity ?? 'normal', v => settings.fineSensitivity = v);
-    row(298, '精密の目盛り音', 'sound', feedback, () => settings.fineSound ?? 'all', v => settings.fineSound = v);
-    row(365, '精密の目盛り振動', 'vibration', feedback, () => settings.fineVibration ?? 'all', v => settings.fineVibration = v);
+    const hold: [FineHold, string][] = [['normal', `${FINE_HOLD_MS.normal / 1000}秒`], ['slow', `${FINE_HOLD_MS.slow / 1000}秒`], ['off', '手動のみ']];
+    row(162, '通常の感度', 'normal', sensitivity, () => settings.aimSensitivity ?? 'normal', v => settings.aimSensitivity = v);
+    row(216, '精密狙いの感度', 'fine', sensitivity, () => settings.fineSensitivity ?? 'normal', v => settings.fineSensitivity = v);
+    row(270, '指を止めて精密へ', 'hold', hold, () => settings.fineHold ?? 'normal', v => settings.fineHold = v);
+    row(324, '精密の目盛り音', 'sound', feedback, () => settings.fineSound ?? 'all', v => settings.fineSound = v);
+    row(378, '精密の目盛り振動', 'vibration', feedback, () => settings.fineVibration ?? 'all', v => settings.fineVibration = v);
     refresh.forEach((fn) => fn());
 
     const pad = this.add.rectangle(640, 487, 826, 152, 0x0f1731).setStrokeStyle(2, 0x645a81).setInteractive().setName('aim-preview');
@@ -180,6 +182,7 @@ export class SettingsScene extends Phaser.Scene {
       w: 236, h: 52, label: '狙いを標準に戻す', size: 20, accent: COLORS.yellow,
       onPress: () => {
         settings.aimSensitivity = settings.fineSensitivity = 'normal';
+        settings.fineHold = 'normal';
         settings.fineSound = settings.fineVibration = 'all';
         saveAim();
         draw(0);

@@ -20,7 +20,7 @@ export const ICON_IDS = ['bloom', 'purge_return', 'frozen_ground', 'miasma_cloud
   // 組み合わせの4人のわざ（DECISIONS 480・497）
   'flame_bolt', 'life_flame', 'magnet_shot', 'big_magnet', 'magnet_crush', 'firework', 'starmine', 'flag_throw', 'banner_call', 'sun_banner',
   // 再燃（イグニス。DECISIONS 506）
-  'rekindle', 'iai', 'smoke_step', 'smoke_flash',
+  'rekindle', 'iai', 'smoke_step', 'smoke_flash', 'night_fireworks',
   // ストーリーの専用キャラのわざ（DECISIONS 479・497。わざの元は共通のわざなので HERO_ICON で付け替える）
   'zakar_gate', 'zakar_dragons', 'drax_net', 'drax_wall', 'baldo_repulse', 'baldo_gate_shield', 'olga_thunder', 'olga_teaching'] as const;
 const HAVE = new Set<string>(ICON_IDS);

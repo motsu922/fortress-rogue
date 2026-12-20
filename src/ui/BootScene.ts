@@ -35,7 +35,7 @@ export class BootScene extends Phaser.Scene {
     loadMenuBg(this, 'day');
     this.load.spritesheet(DESTINATIONS, 'ui/destinations.webp', { frameWidth: 204, frameHeight: 82 });
     // わざ・連鎖のアイコンは1枚の絵にまとめてある（公開先のファイル数の上限のため。DECISIONS 374）。create で1つずつに切り分ける
-    for (const id of ['iai', 'smoke_step', 'smoke_flash']) this.load.image(`icon_${id}`, `sprites/icons/icon_${id}.webp`);
+    for (const id of ['iai', 'smoke_step', 'smoke_flash', 'night_fireworks']) this.load.image(`icon_${id}`, `sprites/icons/icon_${id}.webp`);
     this.load.image(SKILL_ICONS_KEY, 'sprites/icons/skill_icons.png');
     this.load.json(SKILL_ICONS_KEY, 'sprites/icons/skill_icons.json');
     // メニューのアイコン（上の帯。DECISIONS 267）

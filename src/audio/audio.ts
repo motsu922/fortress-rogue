@@ -398,6 +398,25 @@ class AudioEngine {
     this.tone('sawtooth', 120, 400, 0.25, 0.12);
     this.noise(0.2, 3000, 0.15, 1, 800, 'bandpass');
   }
+  /** 花びらを開く上行の和音。 */
+  bloomChime() {
+    if (!this.ok) return;
+    for (const [i, hz] of [523, 659, 784, 988, 1047, 1568].entries()) {
+      this.tone('sine', hz, hz * 1.005, 0.42, 0.095, i * 0.095);
+    }
+    this.noise(0.62, 460, 0.08, 1, 5200, 'bandpass');
+  }
+  fireworkWhistle() {
+    if (!this.ok) return;
+    this.tone('sine', 650, 1820, 0.35, 0.1);
+    this.noise(0.34, 700, 0.13, 1.6, 3500, 'bandpass');
+  }
+  fireworkBoom() {
+    if (!this.ok) return;
+    this.tone('sine', 114, 35, 0.57, 0.55);
+    this.noise(0.56, 2400, 0.36, 0.7, 110);
+    for (let i = 0; i < 8; i++) this.noise(0.055, 5200, 0.105, 0.7, 2400, 'bandpass', i * 0.06 + 0.1);
+  }
   airstrike() {
     if (!this.ok) return;
     if (this.sample('airstrike')) return;

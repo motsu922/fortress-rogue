@@ -2,7 +2,10 @@ import type { TankId } from './tanks';
 
 // DECISIONS 556。連携の値は実機確認まで仮。追撃は追撃を呼ばない。
 export const TEAM_PLAY = {
-  flower: { damage: 150, combo: 2, perSeed: 65, maxSeeds: 3, healPerStatus: 0.12, wake: 100 },
+  flower: {
+    maxSeeds: 3, healPerStatus: 0.12, wake: 100, pollenPoison: { turns: 2, damage: 30 },
+    pollenSeeds: 2, pollenRadiusMult: 1.2, healPerSeed: 0.05, // フローラ自身の花粉と開花（仮）
+  },
   shadow: { mark: 1.25, assist: 0.65, heal: 0.1, volley: 0.65 },
   wing: { shield: 0.2, reflect: 0.4, rescue: 0.2, selfHeal: 0.15, attack: 1.2, assist: 165 },
   ninja: { assist: 125 },
@@ -15,7 +18,7 @@ export const NINJAS: readonly TankId[] = ['shino', 'phantom', 'cat_blades'];
 // おすすめ例。効果の判定に編成名や3人の一致は使わない。
 // 順番はティア測定時に各英雄で比較枠と異なる最初の組を選ぶため固定。
 export const TEAM_EXAMPLES: readonly { members: readonly [TankId, TankId, TankId]; text: string }[] = [
-  { members: ['flower_fairy', 'smoke_alchemist', 'frost_witch'], text: '毒と眠りで悪夢、凍結とスロウで氷像' },
+  { members: ['flower_fairy', 'smoke_alchemist', 'frost_witch'], text: '毒・眠り・凍結などを重ね、開花で敵全員を攻撃' },
   { members: ['abyss_knight', 'clock_tinker', 'marionetta'], text: '影や使い魔を整備して一斉射撃' },
   { members: ['seraph_knight', 'crimson_sword', 'storm_dragoon'], text: '守りの羽をもらって前線へ飛び込む' },
   { members: ['olga', 'firework_maker', 'magnet_tinker'], text: '敵を集め、師の教えで花火を大きく' },

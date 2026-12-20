@@ -27,6 +27,59 @@ describe('精密狙いの予測線', () => {
   });
 });
 
+describe('指を止めて精密狙い（DECISIONS 572）', () => {
+  function start() {
+    const t = new FineAimTracker(0, 0);
+    t.move(50, -50);
+    t.coarseAt(50, -50, 0, 1);
+    return t;
+  }
+
+  it('押しただけ・中心付近・精密中は時間を数えない', () => {
+    const t = new FineAimTracker(0, 0);
+    expect(t.holdProgress(40, 0, 0)).toBe(0);
+    expect(t.holdProgress(40, 0, 900)).toBe(0);
+    t.move(15, 0);
+    expect(t.holdProgress(15, 0, 1600)).toBe(0);
+    const fine = new FineAimTracker(0, 0, { angle: 45, facing: 1 });
+    fine.move(50, 0);
+    expect(fine.holdProgress(50, 0, 0)).toBe(0);
+    expect(fine.holdProgress(50, 0, 900)).toBe(0);
+  });
+
+  it('手ぶれは許し、少しずつ動かすと最初の位置からの距離で計り直す', () => {
+    const t = start();
+    expect(t.holdProgress(50, -50, 0)).toBe(0);
+    expect(t.holdProgress(53, -49, 200)).toBe(0.5);
+    expect(t.holdProgress(57, -49, 390)).toBe(0);
+    expect(t.holdProgress(58, -49, 789)).toBeLessThan(1);
+    expect(t.holdProgress(58, -49, 790)).toBe(1);
+    t.resetHold();
+    expect(t.holdProgress(58, -49, 1000)).toBe(0);
+  });
+
+  it('中心へ戻すとリセットし、待ち時間と手動のみの設定を守る', () => {
+    const t = start();
+    t.holdProgress(50, -50, 0);
+    expect(t.holdProgress(2, -4, 390)).toBe(0);
+    expect(t.holdProgress(50, -50, 400, 'slow')).toBe(0);
+    expect(t.holdProgress(50, -50, 800, 'slow')).toBeLessThan(1);
+    expect(t.holdProgress(50, -50, 1100, 'slow')).toBe(1);
+    expect(t.holdProgress(50, -50, 2500, 'off')).toBe(0);
+  });
+
+  it('切替時の角度を保ち、手ぶれや半径方向の動きでは発射を許可しない', () => {
+    const t = new FineAimTracker(40, 30, { angle: 45, facing: -1 });
+    expect(t.fineAngleAt(40, 30)).toBe(45);
+    expect(t.confirmedFine(42, 27)).toBe(false);
+    expect(t.confirmedFine(60, 50)).toBe(false);
+    expect(t.confirmedFine(60, 10)).toBe(true);
+    const limit = new FineAimTracker(0, 0, { angle: 90, facing: 1 });
+    expect(limit.confirmedFine(-40, 0)).toBe(false);
+    expect(limit.confirmedFine(40, 0)).toBe(true);
+  });
+});
+
 describe('狙いの微調整（DECISIONS 502）', () => {
   it('右向き・水平：指を上へ 10px で 1° 上がる', () => {
     expect(fineAngle(20, 1, 0, -10)).toBeCloseTo(21, 5);

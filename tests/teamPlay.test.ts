@@ -123,10 +123,11 @@ describe('仲間との連携', () => {
     for (let i = 0; i < 5; i++) api.resolveImpact({ id: 10 + i, ownerId: 1, weaponId: w.id, generation: 0, x, y, vx: 0, vy: 1, t: 1, warhead: w.warhead, alive: false }, { kind: 'terrain', x, y, prevX: x, prevY: y - 1 });
     expect(foe.flowerSeeds[0]).toBe(3);
     const hp = foe.hp, raw = b.bloomDamage(me, foe);
-    api.applySupport(me, b.weaponFor(me, 'bloom').warhead, x, y, 'bloom');
+    expect(api.castSkill(me, b.weaponFor(me, 'bloom'))).toBe(true);
+    for (let i = 0; b.bloomProgress !== null && i < 500; i++) b.step();
     expect(foe.hp).toBe(hp - raw);
     expect(foe.flowerSeeds).toEqual({ 2: 1 });
-    expect(b.bloomDamage(me, foe)).toBeLessThan(raw);
+    expect(b.bloomDamage(me, foe)).toBe(raw); // 種は回復用で、毒は残る
   });
 });
 
@@ -158,8 +159,8 @@ describe('編成と測定条件', () => {
   });
 
   it('仲間2人の順序によらず候補を出す', () => {
-    expect(pairHint('flower_fairy', 'smoke_alchemist')?.title).toBe('悪夢');
-    expect(pairHint('frost_witch', 'flower_fairy')?.title).toBe('氷像');
+    expect(pairHint('flower_fairy', 'smoke_alchemist')?.title).toBe('毒の雲');
+    expect(pairHint('frost_witch', 'flower_fairy')?.title).toBe('凍結');
     expect(pairHint('shadow_hunter', 'flower_fairy')?.title).toBe('足止め');
     expect(partyHints(['shino', 'phantom', 'cat_blades'])).toHaveLength(3);
     expect(pairHint('shino', 'shino')).toBeUndefined();

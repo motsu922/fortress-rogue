@@ -1,4 +1,5 @@
 import { signatureOf } from './evolutions';
+import { TEAM_PLAY } from './synergies';
 import { BOSS_KITS } from './storyBosses';
 import type { TankDef } from './tanks';
 import type { WeaponDef, WeaponId } from './weapons';
@@ -144,8 +145,9 @@ export function styledWeapons(def: Pick<TankDef, 'id' | 'weapons' | 'signature' 
   // ハルモニアと共有する花粉をフローラだけ強化する。
   if (def.id === 'flower_fairy') {
     const w = out.sleep_pollen ?? base.sleep_pollen;
-    out.sleep_pollen = { ...w, warhead: { ...w.warhead, damage: w.warhead.damage + 60 },
-      description: w.description + '起きたとき、花の種が1つ弾ける。' };
+    const f = TEAM_PLAY.flower;
+    out.sleep_pollen = { ...w, warhead: { ...w.warhead, damage: w.warhead.damage + 60, poison: w.warhead.poison ?? f.pollenPoison, blastRadius: Math.round(w.warhead.blastRadius * f.pollenRadiusMult) },
+      description: `範囲に毒と眠りを与え、次の手番を飛ばす。眠らないボスにも種を最低${f.pollenSeeds}個残す。攻撃でも目覚め、起きると種が1個弾ける。残りは開花で使える。` };
   }
   if (s) for (const wid of BASIC_WEAPON_IDS) if (def.weapons.includes(wid)) out[wid] = styleWeapon(evo[wid] ?? base[wid], s);
   // 跳び掛かりの育成・装備は共通。斬り抜け方だけ本人のものに変える。

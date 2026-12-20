@@ -618,7 +618,45 @@ test('画像素材：manifest にスプライトシートを書くと、その�
 
 test.describe('タッチでの射撃', () => {
   test.use({ hasTouch: true });
+  test('精密狙い：1本指で止めて微調整。切り替えだけでは撃たず、帯が出たら離して撃つ', async ({ page, context }) => {
+    await startBattle(page, 'practice', '', 'meadow');
+    await page.waitForFunction(() => {
+      const b = (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene;
+      return b.aimable && b.battle.active?.grounded && b.scene.isActive('Hud');
+    });
+    const cdp = await context.newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 1192, y = 630) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+    const read = () => page.evaluate(() => {
+      const b = (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene;
+      const banner = b.scene.get('Hud').children.getByName('fine-banner') as import('phaser').GameObjects.Text;
+      return { fine: b.aimFine !== null, angle: b.battle.active?.angle, shots: b.lastAim.size,
+        banner: banner.visible ? banner.text : '', charge: !!b.powerCharge };
+    });
+    await touch('touchStart');
+    await page.waitForTimeout(550);
+    expect(await read()).toMatchObject({ fine: false, shots: 0, charge: false });
+    for (const action of ['hold', 'cancel', 'fire']) {
+      if (action !== 'hold') await touch('touchStart');
+      await touch('touchMove', 1252, 570);
+      await expect.poll(read).toMatchObject({ fine: true, angle: 45, shots: 0, banner: expect.stringContaining('微調整') });
+      if (action === 'hold') {
+        await page.screenshot({ path: 'e2e/screenshots/fine-hold.png' });
+        await touch('touchMove', 1252, 567);
+        await expect.poll(read).toMatchObject({ fine: true, angle: 45.2, banner: expect.stringContaining('微調整') });
+      } else {
+        await touch('touchMove', 1252, 550);
+        await expect.poll(read).toMatchObject({ fine: true, angle: 46.4, banner: '離したら発射' });
+        if (action === 'cancel') await touch('touchMove', 300, 272);
+      }
+      await touch('touchEnd');
+      await expect.poll(read).toMatchObject({ fine: false, charge: false, shots: action === 'fire' ? 1 : 0 });
+      if (action === 'cancel') expect((await read()).angle).toBe(45);
+    }
+  });
+
   test('精密狙い：2本指で切り替え・取り消し・離して発射（DECISIONS 518）', async ({ page, context }) => {
+    await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ fineHold: 'off' })));
     // 障害物のすぐ手前では着弾までしか表示できない。距離の倍率は射線の開けた草原で測る。
     await startBattle(page, 'practice', '', 'meadow');
     await page.waitForFunction(() => {
@@ -659,6 +697,8 @@ test.describe('タッチでの射撃', () => {
     expect((await hud()).ready).toBe(false);
     await touch('touchMove', aim);
     await expect.poll(hud).toMatchObject({ ready: true });
+    await page.waitForTimeout(850);
+    expect(await hud()).toMatchObject({ ready: true, fine: false, shots: 0 });
     await touch('touchEnd');
     await expect.poll(hud, { timeout: 1000 }).toMatchObject({ ready: false, fine: false });
     await touch('touchStart', fine);
@@ -815,6 +855,142 @@ test('遠征：地図のマスを選ぶと戦闘、勝つとHPを持ったまま
   expect((await saved()).pending).toBeNull();
 });
 
+/** 敵と味方の実際のスプライトが、武器も含めて幕より手前に残る。 */
+async function expectSpecialBehindUnits(page: Page, effects: string[], wide = false) {
+  const actors = await page.evaluate(names => {
+    type BattleView = {
+      children: Phaser.GameObjects.DisplayList;
+      cameras: Phaser.Cameras.Scene2D.CameraManager;
+      views: { body: Phaser.GameObjects.Image; barrel: Phaser.GameObjects.Image }[];
+    };
+    const b = (window as unknown as { __battleScene: BattleView }).__battleScene;
+    const layers = names.map(name => (b.children.getByName(name) as Phaser.GameObjects.Container | null)?.depth ?? Infinity);
+    return b.views.map(({ body, barrel }) => ({
+      above: layers.every(z => z < body.depth && z < barrel.depth),
+      visible: body.visible && body.alpha === 1,
+      inFrame: b.cameras.main.worldView.contains(body.x, body.y - body.displayHeight / 2),
+    }));
+  }, effects);
+  expect(actors.length).toBeGreaterThanOrEqual(2);
+  for (const actor of actors) {
+    expect(actor.above).toBe(true);
+    if (wide) expect(actor).toMatchObject({ visible: true, inFrame: true });
+  }
+}
+
+test('フローラの開花：種と効果、回復量を選んだわざに合わせて切り替える', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false }));
+    localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({ version: 1, tutorial: { battle: 2 } }));
+  });
+  await page.goto('/?speed=2');
+  await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
+  await page.evaluate(() => {
+    const g = (window as unknown as { __game: Phaser.Game }).__game;
+    g.scene.stop('Title');
+    g.scene.start('Battle', { config: { mode: 'practice', team: [{ tankId: 'flower_fairy', pilotId: null }], allyControl: 'all', difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'fortress', seed: 11 } });
+  });
+  await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 60_000 }).toBe(true);
+  type WindowBattle = { __battleScene: import('../src/ui/BattleScene').BattleScene };
+  const hints = () => page.evaluate(() => (window as unknown as WindowBattle).__battleScene.children.list
+    .filter((o): o is Phaser.GameObjects.Text => o.name === 'flower-hint' && (o as Phaser.GameObjects.Text).visible).map(o => o.text));
+  const select = (i: number) => page.evaluate(index => (window as unknown as WindowBattle).__battleScene.cmdWeapon(index), i);
+  await page.evaluate(() => {
+    const s = (window as unknown as WindowBattle).__battleScene;
+    const foe = s.battle.tanks[1];
+    foe.flowerSeeds = { 0: 2, 2: 1 };
+    foe.asleep = true;
+    foe.poison = { damage: 40, turns: 2, sourceId: 0 };
+  });
+  await select(0);
+  await expect.poll(hints).toEqual(['種×2']);
+  await select(2);
+  await expect.poll(hints).toEqual(['弱体×2']);
+  await page.waitForTimeout(650);
+  await page.screenshot({ path: 'e2e/screenshots/flower-bloom.png' });
+  await select(1);
+  await expect.poll(hints).toEqual(['回復＋24%']);
+  await page.screenshot({ path: 'e2e/screenshots/flower-heal.png' });
+  await page.evaluate(() => { (window as unknown as WindowBattle).__battleScene.battle.tanks[1].flowerSeeds = {}; });
+  await expect.poll(hints).toEqual([]);
+  await tapNamedIn(page, 'Hud', 'weapon-2');
+  await expect.poll(hints).toEqual(['弱体×2']);
+  const hp = await page.evaluate(() => (window as unknown as WindowBattle).__battleScene.battle.tanks[1].hp);
+  await tapNamedIn(page, 'Hud', 'weapon-2');
+  await page.waitForFunction(() => {
+    const s = (window as unknown as WindowBattle).__battleScene;
+    return (s.battle.bloomProgress ?? 0) > 0.58 && !!s.children.getByName('hero-special');
+  });
+  expect(await page.evaluate(() => (window as unknown as WindowBattle).__battleScene.battle.tanks[1].hp)).toBe(hp);
+  await expectSpecialBehindUnits(page, ['hero-special'], true);
+  await page.screenshot({ path: 'e2e/screenshots/flower-open.png' });
+  await page.waitForFunction(() => !(window as unknown as WindowBattle).__battleScene.children.getByName('hero-special'));
+  expect(await page.evaluate(() => (window as unknown as WindowBattle).__battleScene.battle.tanks[1].hp)).toBeLessThan(hp);
+});
+
+test('SSRの大技：セラフィナは聖域を張ると白く光り、開始前の倍率に戻る', async ({ page }) => {
+  type WindowBattle = { __battleScene: import('../src/ui/BattleScene').BattleScene };
+  await lowQuality(page);
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
+  await page.evaluate(() => {
+    const g = (window as unknown as { __game: Phaser.Game }).__game;
+    g.scene.stop('Title');
+    g.scene.start('Battle', { config: { mode: 'practice', team: [{ tankId: 'seraph_knight', pilotId: null }], allyControl: 'all', difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'fortress', seed: 11 } });
+  });
+  await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 60_000 }).toBe(true);
+  await page.waitForTimeout(850);
+  await page.evaluate(() => {
+    const s = (window as unknown as WindowBattle).__battleScene;
+    s.setZoom(1.5, true);
+    s.cmdWeapon(2);
+    s.cmdFire();
+  });
+  await page.waitForFunction(() => {
+    const s = (window as unknown as WindowBattle).__battleScene;
+    return s.children.getByName('hero-special') && s.cameras.main.zoom > 1.6;
+  }, null, { timeout: 6000 });
+  await expectSpecialBehindUnits(page, ['hero-special']);
+  await page.screenshot({ path: 'e2e/screenshots/seraph-special.png' });
+  await page.waitForFunction(() => {
+    const s = (window as unknown as WindowBattle).__battleScene;
+    return !s.children.getByName('hero-special') && !s.cinematic && Math.abs(s.cameras.main.zoom - 1.5) < 0.02;
+  }, null, { timeout: 6000 });
+});
+
+test('ヒバナの夜空の千輪：3つ目のわざで花火が開き、演出とカメラが元に戻る', async ({ page }) => {
+  type WindowBattle = { __battleScene: import('../src/ui/BattleScene').BattleScene };
+  await lowQuality(page);
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
+  await page.evaluate(() => {
+    const g = (window as unknown as { __game: Phaser.Game }).__game;
+    g.scene.stop('Title');
+    g.scene.start('Battle', { config: { mode: 'practice', team: [{ tankId: 'firework_maker', pilotId: null }], allyControl: 'all', difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'fortress', seed: 11 } });
+  });
+  await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 60_000 }).toBe(true);
+  await page.waitForTimeout(850);
+  await tapNamedIn(page, 'Hud', 'weapon-2');
+  await expect.poll(async () => (await snap(page))?.weapon).toBe('night_fireworks');
+  expect(await page.evaluate(() => (window as unknown as WindowBattle).__battleScene.textures.exists('icon_night_fireworks'))).toBe(true);
+  await page.screenshot({ path: 'e2e/screenshots/hibana-skills.png' });
+  await page.evaluate(() => {
+    const s = (window as unknown as WindowBattle).__battleScene;
+    s.setZoom(2, true);
+    s.battle.apply({ type: 'aim', angle: 45 });
+    s.battle.apply({ type: 'power', power: 60 });
+    s.cmdFire();
+  });
+  await page.waitForFunction(() => !!(window as unknown as WindowBattle).__battleScene.children.getByName('hero-special'), null, { timeout: 12000 });
+  await page.waitForTimeout(805);
+  await expectSpecialBehindUnits(page, ['hero-special'], true);
+  await page.screenshot({ path: 'e2e/screenshots/hibana-night.png' });
+  await page.waitForFunction(() => {
+    const s = (window as unknown as WindowBattle).__battleScene;
+    return !s.children.getByName('hero-special') && !s.cinematic && Math.abs(s.cameras.main.zoom - s.userZoom) < 0.02;
+  }, null, { timeout: 10000 });
+});
+
 test('ターゲット：狙う時に自分と敵が見える視野へ（指定しなければいちばん近い敵、タップで指定した敵を優先）', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/?speed=2');
@@ -902,6 +1078,25 @@ async function startNinjaPractice(page: Page, id: 'shino' | 'phantom' | 'cat_bla
 
 test.describe('忍者の誤発防止', () => {
   test.use({ hasTouch: true });
+  test('シノは1本指の精密狙いで微調整して離しても斬らずに待つ', async ({ page, context }) => {
+    const state = await startNinjaPractice(page, 'shino');
+    const { x } = await state();
+    const cdp = await context.newCDPSession(page);
+    const at = (x: number, y: number) => [{ x, y, id: 1 }];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(1192, 630) });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(1252, 570) });
+    await expect.poll(state).toMatchObject({ fine: true, cancel: true, shots: 0 });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(1252, 540) });
+    await page.waitForTimeout(180);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(250);
+    expect(await state()).toMatchObject({ charge: false, shots: 0, x });
+    await tapNamedIn(page, 'Hud', 'fire-btn');
+    await expect.poll(state).toMatchObject({ charge: true, shots: 0, x });
+    await tapNamedIn(page, 'Hud', 'fire-btn');
+    await expect.poll(state).toMatchObject({ charge: false, shots: 1 });
+  });
+
   test('レンは精密狙いで離しても構えたまま。下のゲージから2回目で発動', async ({ page, context }) => {
     const state = await startNinjaPractice(page, 'phantom');
     const { power, x } = await state();
@@ -967,7 +1162,8 @@ test('シノ：構え直し・取り消し・2回目で発動、煙幕・紅月�
   await page.waitForTimeout(400);
   await tapNamedIn(page, 'Hud', 'weapon-2');
   expect((await state()).weapon).toBe('smoke_flash');
-  await page.evaluate(() => {
+  const damageBefore = (await state()).damage;
+  const hpBefore = await page.evaluate(() => {
     const s = (window as unknown as { __battleScene: Scene }).__battleScene;
     const b = s.battle, t = b.tanks[0];
     const enemy = b.tanks.find(o => o.team !== t.team)!;
@@ -976,10 +1172,24 @@ test('シノ：構え直し・取り消し・2回目で発動、煙幕・紅月�
     b.apply({ type: 'aim', angle: 0 });
     b.apply({ type: 'power', power: 90 });
     s.cmdFire();
+    return enemy.hp;
   });
-  await page.waitForFunction(() => !!(window as unknown as { __battleScene: Scene }).__battleScene.children.getByName('shino-cut'), null, { timeout: 8000 });
+  const flashState = () => page.evaluate(() => {
+    const s = (window as unknown as { __battleScene: Scene }).__battleScene;
+    const b = s.battle;
+    return { hp: b.tanks[1].hp, damage: b.tanks[0].stats.damageDealt, cut: !!s.children.getByName('shino-cut') };
+  });
+  await page.waitForFunction(() => {
+    const s = (window as unknown as { __battleScene: Scene }).__battleScene;
+    return (s.battle.flashProgress ?? 0) >= 0.45 && s.children.getByName('shino-cut');
+  }, null, { timeout: 8000 });
+  expect(await flashState()).toEqual({ hp: hpBefore, damage: damageBefore, cut: true });
+  await expectSpecialBehindUnits(page, ['shino-veil', 'shino-cut']);
   await page.screenshot({ path: 'e2e/screenshots/shino-flash.png' });
-  expect((await state()).damage).toBeGreaterThan(0);
+  await expect.poll(async () => (await flashState()).damage).toBeGreaterThan(damageBefore);
+  const after = await flashState();
+  expect(after.cut).toBe(false);
+  expect(after.hp).toBeLessThan(hpBefore);
   await page.waitForFunction(() => !(window as unknown as { __battleScene: Scene }).__battleScene.children.getByName('shino-veil'));
 });
 
@@ -2082,10 +2292,11 @@ test('狙いの調整：感度・目盛り音と振動を個別に保存し、�
   await tap('settings-aim');
   await tap('aim-normal-fast');
   await tap('aim-fine-slow');
+  await tap('aim-hold-off');
   await tap('aim-sound-off');
   await tap('aim-vibration-major');
   await tap('modal-close');
-  expect(await saved()).toMatchObject({ aimSensitivity: 'fast', fineSensitivity: 'slow', fineSound: 'off', fineVibration: 'major' });
+  expect(await saved()).toMatchObject({ aimSensitivity: 'fast', fineSensitivity: 'slow', fineHold: 'off', fineSound: 'off', fineVibration: 'major' });
   await tap('settings-aim');
   const previewAngle = () => page.evaluate(() => {
     const s = (window as unknown as { __game: import('phaser').Game }).__game.scene.getScene('Settings');
@@ -2105,7 +2316,7 @@ test('狙いの調整：感度・目盛り音と振動を個別に保存し、�
   await page.screenshot({ path: 'e2e/screenshots/arch522-aim.png' });
   await tap('aim-default');
   expect(await previewAngle()).toBe('0.0°');
-  expect(await saved()).toMatchObject({ aimSensitivity: 'normal', fineSensitivity: 'normal', fineSound: 'all', fineVibration: 'all', quality: 'low', bgm: false });
+  expect(await saved()).toMatchObject({ aimSensitivity: 'normal', fineSensitivity: 'normal', fineHold: 'normal', fineSound: 'all', fineVibration: 'all', quality: 'low', bgm: false });
 });
 
 test('メインメニューの「編成」：戦わずに編成だけでき、決定でメインメニューへ戻る', async ({ page }) => {

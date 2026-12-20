@@ -3,7 +3,7 @@ import { CONQUEST } from '../data/conquest';
 import { flashTarget, smokeLanding } from '../combat/iai';
 import { simulateShot, spawnShot } from '../combat/shot';
 import type { TracedImpact } from '../combat/shot';
-import { BLOOM, MIASMA, barrelGeometry, hitboxOf, TURRET, WRATH_BURST_MULT } from '../core/battle';
+import { MIASMA, barrelGeometry, hitboxOf, TURRET, WRATH_BURST_MULT } from '../core/battle';
 import type { Battle } from '../core/battle';
 import type { Rng } from '../core/rng';
 import type { Difficulty, TankState } from '../core/types';
@@ -498,20 +498,6 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
         if (Math.hypot(t.x - im.x, t.y - 8 - im.y) <= wh.shield.radius) support += wh.shield.amount * (t.hp < t.maxHp * 0.4 ? 1.2 : t.hp < t.maxHp * 0.7 ? 0.9 : 0.5);
       }
     }
-    // 開花（DECISIONS 362）：咲く組み合わせの価値
-    if (wh.bloom) {
-      for (const t of tanks) {
-        if (!t.alive || t.team === shooter.team || Math.hypot(t.x - im.x, t.y - 8 - im.y) > wh.bloom.radius * battle.skillPower(shooter, 'bloom')) continue;
-        const p = battle.bloomPlan(t);
-        const flower = battle.bloomDamage(shooter, t, p);
-        enemyDmg += Math.min(t.hp, flower);
-        if (flower >= t.hp) killBonus += 250;
-        if (p.nightmare && t.poison) support += Math.min(t.hp, t.poison.damage * BLOOM.nightmareTicks) * 1.1;
-        if (p.statue) support += 240;
-        if (p.crucify) support += 160;
-        for (const g of p.grow) support += g === 'sleep' ? 200 : g === 'poison' && t.poison ? t.poison.turns * t.poison.damage * 0.6 : g === 'slow' ? 70 : g === 'root' ? 50 : 30;
-      }
-    }
     // 祓い返し（DECISIONS 364）：祓える仲間の状態の重さ（移した先の敵にも同じだけ効く）
     if (wh.purgeReturn) {
       for (const a of battle.purgeable(shooter, wh.purgeReturn.radius)) {
@@ -754,6 +740,15 @@ function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile,
 
 /** 一斉射撃・アンコールの見積もり（点はダメージと同じくらいの大きさ） */
 export function castValue(battle: Battle, me: TankState, cast: CastKind): number {
+  if (cast === 'bloom') {
+    let value = 0, seeds = 0;
+    for (const t of battle.bloomTargets(me)) {
+      const hit = Math.max(0, battle.bloomDamage(me, t) - (t.shield ?? 0));
+      value += Math.min(t.hp, hit) + (hit >= t.hp ? 250 : 0);
+      seeds += t.flowerSeeds?.[me.team] ?? 0;
+    }
+    return value + Math.min(me.maxHp - me.hp, battle.bloomRecovery(me, seeds)) * 0.9;
+  }
   if (cast === 'volley' || cast === 'grandVolley') {
     // 狙える敵がいる使い魔の数×1発のダメージ（大一斉射撃は味方全員の使い魔・1.3倍。DECISIONS 264）
     const k = cast === 'grandVolley' ? (WEAPONS.grand_finale.volleyMult ?? 1) : 1;

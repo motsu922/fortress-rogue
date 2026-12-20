@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Battle } from '../src/core/battle';
+import { flowerHint } from '../src/ui/flowerHint';
 import type { BattleSetup, TankState } from '../src/core/types';
 import type { TankId } from '../src/data/tanks';
 import { WEAPONS } from '../src/data/weapons';
@@ -42,7 +43,41 @@ describe('フローラの開花・凍結', () => {
     const [me, , foe] = b.tanks;
     return { b, me, foe };
   };
-  const bloomAt = (b: Battle, me: TankState, t: TankState) => detonate(b, me.id, 'bloom', t.x, t.y - 10);
+  it('開花の表示は種の数と弱体の数を区別し、効果を消費しない', () => {
+    const { b, me, foe } = mk();
+    foe.flowerSeeds = { 0: 2, 2: 3 };
+    me.weaponId = 'sleep_pollen';
+    expect(flowerHint(b, me, foe)).toBe('種×2');
+    me.weaponId = 'bloom';
+    expect(flowerHint(b, me, foe)).toBe('弱体×0');
+    foe.poison = { turns: 2, damage: 30, sourceId: 1 };
+    foe.asleep = true;
+    expect(flowerHint(b, me, foe)).toBe('弱体×2');
+    expect(foe.poison.turns).toBe(2);
+    expect(foe.flowerSeeds).toEqual({ 0: 2, 2: 3 });
+    expect(flowerHint(b, me, b.tanks[1])).toBe('');
+    expect(flowerHint(b, b.tanks[1], foe)).toBe('');
+    foe.alive = false;
+    expect(flowerHint(b, me, foe)).toBe('');
+  });
+
+  it('癒しの花の案内は生きた敵についている種を合算し、回復と同じ3個分で止まる', () => {
+    const { b, me, foe } = mk();
+    me.weaponId = 'repair';
+    foe.flowerSeeds = { 2: 3 };
+    expect(flowerHint(b, me, me)).toBe('');
+    foe.flowerSeeds[0] = 2;
+    expect(flowerHint(b, me, me)).toBe('回復＋24%');
+    b.tanks[3].flowerSeeds = { 0: 2 };
+    expect(flowerHint(b, me, me)).toBe('回復＋36%');
+    expect(flowerHint(b, me, foe)).toBe('');
+    expect(b.flowerHealBonus(b.tanks[1])).toBe(0);
+    me.hp = 100;
+    detonate(b, me.id, 'repair', me.x, me.y - 8);
+    expect(me.hp).toBe(100 + Math.round(WEAPONS.repair.warhead.heal!.amount * 1.36 * b.skillPower(me, 'repair')));
+    foe.alive = false;
+    expect(flowerHint(b, me, me)).toBe('回復＋24%');
+  });
 
   it('氷結の魔弾はスロウと一緒に凍結を付け、スロウが消えると凍結も消える', () => {
     const b = new Battle(setup(['frost_witch'], ['orc_warrior']));
@@ -56,67 +91,93 @@ describe('フローラの開花・凍結', () => {
     expect(foe.frozen).toBeUndefined();
   });
 
-  it('眠り＋毒＝悪夢：毒3回分を今すぐ与え、眠りは続く', () => {
+  it('弱体1つの加算は種類を問わず一定。残りターン・重複・強化を数えない', () => {
     const { b, me, foe } = mk();
+    const effects: Partial<TankState>[] = [
+      { poison: { turns: 2, damage: 30, sourceId: 0, burn: true } }, { asleep: true },
+      { slow: { rate: 0.3, turns: 2, sec: 0 } }, { frozen: true }, { rooted: true, rootedTurn: true },
+      { mark: { bonus: 0.3, sourceId: 0, team: 0 } }, { vuln: 0.5 }, { stun: 1 }, { magnet: 2 },
+      { soulMark: { sourceId: 1, turnsLeft: 1 } }, { wingCut: 1 }, { healBlock: 2 },
+    ];
+    const base = b.bloomDamage(me, foe);
+    for (const state of effects) {
+      const t = { ...foe, ...state };
+      expect(b.bloomDebuffs(t)).toBe(1);
+      expect(b.bloomDamage(me, t)).toBeGreaterThan(base);
+      // 脆弱は全攻撃の被ダメージ倍率が別に掛かる。
+      const one = b.bloomDamage(me, { ...foe, asleep: true });
+      expect(b.bloomDamage(me, t)).toBe(Math.round(one * (1 + (state.vuln ?? 0))));
+    }
+    Object.assign(foe, ...effects);
+    me.preyId = foe.id;
+    expect(b.bloomDebuffs(foe)).toBe(effects.length + 1);
+    expect(b.bloomDebuffs({ ...b.tanks[3], shield: 100, healBlock: 0, magnet: 0, regenBuff: { pct: 0.1, turns: 2 } })).toBe(0);
+  });
+
+  it('発動時点で攻撃せず、全開時に遠くの敵も含め一斉に敵ごとの威力で攻撃。回復は合計15%まで', () => {
+    const { b, me, foe } = mk();
+    turnOf(b, me);
+    const [, ally, , far] = b.tanks;
+    far.x = me.x + 900;
     foe.asleep = true;
-    foe.poison = { turns: 3, damage: 40, sourceId: 1 };
-    const hp = foe.hp;
-    bloomAt(b, me, foe);
-    expect(foe.hp).toBe(hp - 120 - b.bloomDamage(me, foe));
+    foe.poison = { turns: 2, damage: 40, sourceId: 1 };
+    foe.flowerSeeds = { 0: 3 };
+    far.flowerSeeds = { 0: 3, 2: 1 };
+    me.hp = 100;
+    const weak = b.bloomDamage(me, foe), normal = b.bloomDamage(me, far);
+    expect(weak).toBeGreaterThan(normal);
+    expect(b.apply({ type: 'weapon', weaponId: 'bloom' })).toBe(true);
+    expect(b.apply({ type: 'fire' })).toBe(true);
+    const events = b.drainEvents();
+    expect(events.filter(e => e.type === 'skillUsed')).toHaveLength(1);
+    expect(b.projectiles).toHaveLength(0);
+    expect(b.bloomProgress).toBe(0);
+    for (let i = 0; b.bloomProgress !== null && i < 500; i++) {
+      expect(foe.hp).toBe(foe.maxHp);
+      expect(far.hp).toBe(far.maxHp);
+      b.step();
+    }
+    expect(b.bloomProgress).toBeNull();
+    expect(foe.hp).toBe(foe.maxHp - weak);
+    expect(far.hp).toBe(far.maxHp - normal);
     expect(foe.asleep).toBe(true);
+    expect(foe.poison.turns).toBe(2);
+    expect(far.flowerSeeds).toEqual({ 2: 1 });
+    expect(ally.hp).toBe(ally.maxHp);
+    expect(me.hp).toBe(100 + Math.round(me.maxHp * 0.15));
+    expect(b.turnCdLeft(me, 'bloom')).toBeGreaterThan(0);
+    const hits = b.drainEvents().filter(e => e.type === 'damage');
+    expect(hits).toHaveLength(2);
+    expect(hits[0].tick).toBe(hits[1].tick);
   });
 
-  it('スロウ＋凍結＝氷像：次の手番を飛ばし、攻撃を受けても解けない', () => {
-    const { b, me, foe } = mk();
-    foe.slow = { rate: 0.3, turns: 2, sec: 0 };
-    foe.frozen = true;
-    bloomAt(b, me, foe);
-    expect(foe.statue).toBe(true);
-    detonate(b, 1, 'normal', foe.x, foe.y - 10, foe.id);
-    expect(foe.statue).toBe(true);
-    turnOf(b, foe);
-    b.step();
-    expect(b.phase).not.toBe('aiming');
+  it('一人でも最初の花粉で毒・眠りと種を用意できる。ハルモニアの花粉には波及しない', () => {
+    const b = new Battle(setup(['flower_fairy'], ['orc_warrior']));
+    const [me, t] = b.tanks;
+    const w = b.weaponFor(me, 'sleep_pollen');
+    const x = t.x, y = t.y - 8;
+    I(b).resolveImpact({ id: 981, ownerId: me.id, weaponId: w.id, generation: 0, x, y, vx: 0, vy: 1, t: 1, warhead: w.warhead, alive: true },
+      { kind: 'tank', x, y, tankId: t.id });
+    expect(b.bloomDebuffs(t)).toBe(2);
+    expect(t.flowerSeeds?.[0]).toBe(2);
+    turnOf(b, t);
+    expect(t.flowerSeeds?.[0]).toBe(1);
+    expect(t.poison).toBeDefined();
+    const other = new Battle(setup(['harmonia'], ['orc_warrior']));
+    expect(other.weaponFor(other.tanks[0], w.id).warhead.poison).toBeUndefined();
   });
 
-  it('移動封じ＋弱点の印＝磔：次の一撃 ×2', () => {
+  it('混戦では他の全陣営が対象。出現前・撃破済み・隠れている敵は除く', () => {
     const { b, me, foe } = mk();
-    foe.rooted = true;
-    foe.mark = { bonus: 0.3, sourceId: 1, team: 0 };
-    bloomAt(b, me, foe);
-    expect(foe.vuln).toBe(1);
-  });
-
-  it('状態異常が1つだけなら倍の長さになる（毒・眠り）', () => {
-    const { b, me, foe } = mk();
-    foe.poison = { turns: 3, damage: 40, sourceId: 1 };
-    bloomAt(b, me, foe);
-    expect(foe.poison.turns).toBe(6);
-    const b2 = mk();
-    b2.foe.asleep = true;
-    bloomAt(b2.b, b2.me, b2.foe);
-    turnOf(b2.b, b2.foe);
-    expect(b2.foe.asleep).toBe(true);
-    b2.b.step();
-    turnOf(b2.b, b2.foe);
-    expect(b2.foe.asleep).toBe(false);
-  });
-
-  it('状態異常の無い敵には基本威力のみ。味方は傷つかない', () => {
-    const { b, me, foe } = mk();
-    const hp = foe.hp;
-    bloomAt(b, me, foe);
-    expect(foe.hp).toBe(hp - b.bloomDamage(me, foe));
-    expect(me.hp).toBe(me.maxHp);
-    expect(foe.statue).toBeFalsy();
-  });
-
-  it('貢献度：氷像で飛ばした手番はフローラの奪った手番になる', () => {
-    const { b, me, foe } = mk();
-    foe.slow = { rate: 0.3, turns: 2, sec: 0 };
-    foe.frozen = true;
-    bloomAt(b, me, foe);
-    expect(b.contrib.sourceOf(foe.id, 'sleep')).toBe(me.id);
+    const far = b.tanks[3];
+    far.team = 2;
+    expect(b.bloomTargets(me)).toEqual([foe, far]);
+    far.dormant = true;
+    foe.hidden = 1;
+    expect(b.bloomTargets(me)).toEqual([]);
+    foe.hidden = 0;
+    foe.alive = false;
+    expect(b.bloomTargets(me)).toEqual([]);
   });
 });
 

@@ -127,7 +127,10 @@ export const EVOLUTIONS: Partial<Record<WeaponId, Evolution>> = {
   abyss_call: { kai: { text: '早く使える（クールダウン -1）', apply: cdDown }, shin: { text: '影の爆発が大きく強い', apply: (w) => ({ ...w, warhead: { ...w.warhead, damage: Math.round(w.warhead.damage * 1.4), blastRadius: Math.round(w.warhead.blastRadius * 1.25) } }) } },
   drill_shot: { kai: { text: '深く掘り進む', apply: (w) => ({ ...w, pierce: (w.pierce ?? 0) + 60 }) }, shin: { text: '穴が太く、爆発も大きい', apply: (w) => ({ ...w, drill: w.drill ? { radius: w.drill.radius + 4 } : w.drill, warhead: { ...w.warhead, blastRadius: Math.round(w.warhead.blastRadius * 1.3), craterRadius: Math.round(w.warhead.craterRadius * 1.3) } }) } },
   frozen_ground: { kai: { text: '凍る所が広がる', apply: wh((h) => (h.zone ? { zone: { ...h.zone, radius: Math.round(h.zone.radius * 1.25) } } : {})) }, shin: { text: 'さらに広く、1手番長く凍る', apply: wh((h) => (h.zone ? { zone: { ...h.zone, radius: Math.round(h.zone.radius * 1.4), turns: h.zone.turns + 1 } } : {})) } },
-  bloom: { kai: { text: '広く咲く', apply: (w) => ({ ...w, warhead: { ...w.warhead, bloom: { radius: Math.round(w.warhead.bloom!.radius * 1.25) } } }) }, shin: { text: 'さらに広く咲き、すぐ次が使える', apply: (w) => ({ ...w, cooldownTurns: 1, warhead: { ...w.warhead, bloom: { radius: Math.round(w.warhead.bloom!.radius * 1.5) } } }) } },
+  bloom: {
+    kai: { text: '弱体1つあたりの加算が150に', apply: wh((h) => h.bloom ? { bloom: { ...h.bloom, perDebuff: 150 } } : {}) },
+    shin: { text: 'すぐ次が使える（クールダウン -1）', apply: cdDown },
+  },
   sleep_pollen: { kai: { text: '毒の花粉', apply: wh(poison(2, 60)) }, shin: { text: '広く舞い、守りを下げる', apply: wh((h) => ({ ...blast(1.4)(h), ...vuln(0.3)(h) })) } },
   moon_triple: { kai: { text: '5本同時に放つ', apply: volley(2) } },
   fire_field: { kai: { text: '炎でスロウ', apply: wh(snare(60)) } },
@@ -156,6 +159,9 @@ export const EVOLUTIONS: Partial<Record<WeaponId, Evolution>> = {
     shin: { text: '引き寄せた敵を移動封じにする', apply: wh(() => ({ pullRoot: true })) },
   },
   firework: { kai: { text: '爆発が20%広い', apply: wh(blast(1.2)) } },
+  night_fireworks: {
+    kai: { text: '両端に火の星が増えて9発に', apply: (w) => w.airstrike ? { ...w, airstrike: { ...w.airstrike, bombs: w.airstrike.bombs + 2 } } : w },
+  },
   starmine: {
     kai: { text: '小花火が2発多い', apply: wh((h) => (h.cluster ? { cluster: { ...h.cluster, count: h.cluster.count + 2 } } : {})) },
     shin: { text: '敵を4体以上巻き込むと、次の手番が早く来る', apply: wh(() => ({ crowdHaste: 100 })) },

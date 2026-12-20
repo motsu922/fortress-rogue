@@ -73,6 +73,8 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     else if (w.instant.kind === 'storm') out.push(`雷 ${Math.round(FIELD_PULSE.stormDamage * fp * sp)} ×${FIELD_PULSE.stormTargets}体`);
     else out.push(`回復 ${Math.round(FIELD_PULSE.sanctuaryHeal * sp)}`, `光 ${Math.round(FIELD_PULSE.sanctuarySmite * fp * sp)}`);
     out.push(`${w.instant.turns}ターン`);
+  } else if (w.cast === 'bloom' && w.warhead.bloom) {
+    out.push(`敵全員　威力 ${Math.round(w.warhead.bloom.damage * fp * sp)} ＋ 弱体1つにつき ${Math.round(w.warhead.bloom.perDebuff * fp * sp)}`);
   } else if (w.cast === 'selfShield') {
     out.push(`盾 ${Math.round((w.selfShield ?? 0) * sp)}`);
   } else if (w.cast === 'teamShield' && w.teamShield) {
@@ -131,7 +133,6 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     if (wh.shield) out.push(`盾 ${Math.round(wh.shield.amount * sp)}`);
     if (wh.timeWarp) out.push(`仲間を早める ${Math.round(wh.timeWarp.haste * sp)}`);
     if (wh.snare) out.push(`スロウ ${Math.round(slowRate(wh.snare.delay) * 100)}%`);
-    if (wh.bloom) out.push(`開花の範囲 ${Math.round(wh.bloom.radius * sp)}`);
     if (wh.purgeReturn) out.push(`祓う範囲 ${Math.round(wh.purgeReturn.radius * sp)}`);
   }
   if (o.cooldown !== undefined) out.push(`クールタイム ${o.cooldown.toFixed(1)}秒`);
