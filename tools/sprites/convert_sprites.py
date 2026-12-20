@@ -45,6 +45,7 @@ SCALE = 0.5  # 表示倍率（ズーム2倍で1ドット＝画面1px）
 # 小さく・ぼやけた原画（ゲームの大きさより原画のほうが小さい／ほぼ同じ）は、ドット絵として描き直す：1ドットを1.5倍の大きさにして（表示倍率 ×1.5）、
 # 多数決の縮小と輪郭で、くっきりさせる。大きくくっきりした原画は、従来どおり（なめらかに縮小して減色）の細かいドット
 PIXELIZE_K = 1.5
+RIM_DARK = 0.38  # くっきりの輪郭：外側の1ドットの明るさ（元の色に掛ける）
 PIXELIZE_IF = 0.6  # 従来の倍率で、原画を 0.6〜1.0 倍で使う（＝原画が小さくぼやけている）ときに描き直す。拡大が要る大きな絵（ボス）は従来どおり
 
 # 職業ID（ゲーム内部ID）→ 素材。strip は横一列の原画（frames コマ）
@@ -653,6 +654,32 @@ def pixelize(im: np.ndarray, f: float, pal: Image.Image, cols: np.ndarray, outli
     return out
 
 
+def sharpen(im: np.ndarray) -> np.ndarray:
+    """縮めた絵の縁を立てる（くっきり。'crisp' の指定）。透明度はそのまま"""
+    out = np.array(Image.fromarray(im, 'RGBA').filter(ImageFilter.UnsharpMask(radius=1.0, percent=120, threshold=2)))
+    out[..., 3] = im[..., 3]
+    return out
+
+
+def rim(im: np.ndarray, k: float = RIM_DARK) -> np.ndarray:
+    """いちばん外側の1ドット（透明と上下左右で接するドット）を、その色を暗くした線にする（くっきり。'crisp' の指定）。
+    黒一色ではなく元の色を暗くするので、髪は濃い橙・服は濃い紫の線になる。外へ足さないので大きさは変わらない"""
+    o = im[..., 3] > 0
+    edge = np.zeros_like(o)
+    pad = np.pad(o, 1)
+    edge |= ~pad[:-2, 1:-1]
+    edge |= ~pad[2:, 1:-1]
+    edge |= ~pad[1:-1, :-2]
+    edge |= ~pad[1:-1, 2:]
+    edge &= o
+    # 幅1ドットの細い所（操り糸・髪の先など）は暗くしない：線ごと暗くなって色が消えるため
+    thin = (~pad[1:-1, :-2] & ~pad[1:-1, 2:]) | (~pad[:-2, 1:-1] & ~pad[2:, 1:-1])
+    edge &= ~thin
+    out = im.copy()
+    out[edge, :3] = (out[edge, :3].astype(float) * k).astype(np.uint8)
+    return out
+
+
 def anchor_x(f: np.ndarray) -> float:
     return f.shape[1] / 2 if ANCHOR == 'center' else feet(f)[1]
 
@@ -1123,7 +1150,7 @@ MONSTER_SHEETS = [
         'layout': 'indexed',
         'no_norm': True,
         'units': [{
-            'key': 'marionetta', 'file': 'marionetta.png', 'name': '人形劇の女王 マリオネッタ', 'target': {'h': 35},
+            'key': 'marionetta', 'file': 'marionetta.png', 'name': '人形劇の女王 マリオネッタ', 'target': {'h': 35}, 'crisp': True,
             'rows': [4, 6, 4, 7, 2, 5, 4],
             'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (6, [0, 1, 2, 3]),
                      'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1]), 'death': (5, [0, 1, 2, 3, 4])},
@@ -1134,7 +1161,7 @@ MONSTER_SHEETS = [
         'layout': 'indexed',
         'no_norm': True,
         'units': [{
-            'key': 'firework_maker', 'file': 'firework_maker.png', 'name': '花火職人 ヒバナ', 'target': {'h': 35}, 'palette': 'octree',  # 橙が多く、メディアンカットでは法被の紫が消える
+            'key': 'firework_maker', 'file': 'firework_maker.png', 'name': '花火職人 ヒバナ', 'target': {'h': 35}, 'palette': 'octree', 'crisp': True,  # 橙が多く、メディアンカットでは法被の紫が消える
             'rows': [4, 6, 4, 7, 2, 5, 4],
             'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (6, [0, 1, 2, 3]),
                      'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1]), 'death': (5, [0, 1, 2, 3, 4])},
@@ -2028,8 +2055,12 @@ def convert_monsters(write: bool, only_unit: str | None = None) -> dict:
                 frames = {a: [clean(pixelize(fr, f, pal, cols)) for fr in fs] for a, fs in raw[ui].items()}
             else:
                 scaled = {a: [upscale(fr, f) for fr in fs] for a, fs in raw[ui].items()}
+                if u.get('crisp'):
+                    scaled = {a: [sharpen(fr) for fr in fs] for a, fs in scaled.items()}
                 pal = build_palette([fr for fs in scaled.values() for fr in fs], u.get('palette', 'median'))
                 frames = {a: [clean(posterize(fr, pal)) for fr in fs] for a, fs in scaled.items()}
+                if u.get('crisp'):
+                    frames = {a: [rim(fr) for fr in fs] for a, fs in frames.items()}
             # コマの大きさ（この体の全コマが入る大きさ）と、足元合わせ
             l = r = tp = 0
             for fs in frames.values():
