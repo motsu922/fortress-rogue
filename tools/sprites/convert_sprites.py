@@ -1130,6 +1130,17 @@ MONSTER_SHEETS = [
         }],
     },
     {
+        'file': 'firework_maker_v1.png',  # ヒバナ専用（それまではカノンの絵を借りていた）。7行目が特殊（cast）
+        'layout': 'indexed',
+        'no_norm': True,
+        'units': [{
+            'key': 'firework_maker', 'file': 'firework_maker.png', 'name': '花火職人 ヒバナ', 'target': {'h': 35}, 'palette': 'octree',  # 橙が多く、メディアンカットでは法被の紫が消える
+            'rows': [4, 6, 4, 7, 2, 5, 4],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (6, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1]), 'death': (5, [0, 1, 2, 3, 4])},
+        }],
+    },
+    {
         'file': 'clock_tinker_v2.png',
         'layout': 'indexed',
         'no_norm': True,

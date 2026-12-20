@@ -29,9 +29,9 @@ export const HEAD_FIT: Record<string, LocalRect[]> = {
   quick_gunner: HERO, magic_marksman: HERO, acrobat: HERO, harmonia: HERO, marionetta: HERO, gambler: HERO,
   shadow_guard: HERO, drax: HERO, abyss_summoner: HERO,
   drax_hunter: HERO, zakar: HERO, baldo: HERO, olga: HERO,
-  // 組み合わせで活きる新しい4人（DECISIONS 480）：イグニス・レオナは専用の絵、ヒバナはカノン・マグナはクロノアの絵（練り直し中で使っていない絵）
+  // 組み合わせで活きる新しい4人（DECISIONS 480）：イグニス・レオナは専用の絵、マグナはクロノアの絵（練り直し中で使っていない絵）
   life_mage: HERO, flag_captain: HERO,
-  firework_maker: r(-6, -28, 12, 13),
+  firework_maker: HERO, // 専用の絵に作り直した（DECISIONS 568）
   magnet_tinker: r(-6, -29, 12, 13),
   // 英雄（絵の頭の位置が違う人）
   guardian: r(-5, -31, 12, 13), // 兜の中の顔がやや前

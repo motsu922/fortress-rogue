@@ -5,7 +5,7 @@
 | 用途 | ファイル | 状況 |
 | --- | --- | --- |
 | 立ち絵 | `public/portraits/firework_maker.webp`（原画 `art/source/firework_maker_portrait_raw.png`） | 済み |
-| ドット絵 | `public/sprites/firework_maker.png`（予定） | 待ち（今はカノンの `cannon_princess.png`） |
+| ドット絵 | `public/sprites/firework_maker.png`（原画 `art/source/firework_maker_v1.png`） | 済み |
 
 ## ① 立ち絵
 

@@ -4697,10 +4697,10 @@
       ]
     },
     "firework_maker": {
-      "file": "cannon_princess.png",
-      "frameWidth": 104,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
+      "file": "firework_maker.png",
+      "frameWidth": 128,
+      "frameHeight": 80,
+      "anchorY": 0.975,
       "scale": 0.5,
       "animations": {
         "idle": {
@@ -4746,9 +4746,7 @@
           "loop": false
         }
       },
-      "missing": [
-        "aim"
-      ]
+      "missing": []
     },
     "flag_captain": {
       "file": "flag_captain.png",

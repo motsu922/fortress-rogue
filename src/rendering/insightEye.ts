@@ -10,8 +10,8 @@ export const EYE: Partial<Record<TankId, readonly [number, number]>> = {
   frost_witch: [2, 36], star_princess: [3, 41], smoke_alchemist: [6, 43], anemone: [-6, 41],
   iron_gunner: [6, 43], cat_blades: [-2, 39], sakura_miko: [-3, 42],
   twilight_priest: [-2, 46], flower_fairy: [-7, 42], powder_alchemist: [2, 45], quick_gunner: [0, 38],
-  harmonia: [3, 41], marionetta: [4, 37], life_mage: [-2, 43],
-  magnet_tinker: [2, 39], firework_maker: [-2, 37], flag_captain: [-1, 39], gambler: [-2, 39],
+  harmonia: [3, 41], marionetta: [13, 40], life_mage: [-2, 43],
+  magnet_tinker: [2, 39], firework_maker: [9, 43], flag_captain: [-1, 39], gambler: [-2, 39],
   porter: [6, 50], clock_tinker: [1, 40], zakar: [-2, 48],
   drax_hunter: [0, 48], baldo: [1, 49], olga: [2, 46], shino: [1, 40],
 };
