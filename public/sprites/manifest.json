@@ -3349,7 +3349,7 @@
     },
     "marionetta": {
       "file": "marionetta.png",
-      "frameWidth": 144,
+      "frameWidth": 96,
       "frameHeight": 80,
       "anchorY": 0.975,
       "scale": 0.5,
@@ -3397,9 +3397,7 @@
           "loop": false
         }
       },
-      "missing": [
-        "aim"
-      ]
+      "missing": []
     },
     "wolf": {
       "file": "wolf.png",

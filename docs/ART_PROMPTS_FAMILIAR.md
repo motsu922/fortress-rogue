@@ -113,6 +113,20 @@ Facing right. Fully transparent background. No text, no glow, no magic effects, 
 6) 6 frames defeat (spinning, kneeling, falling, lying on the ground with the crossbar dropped and threads loose)
 ```
 
+## 5b. マリオネッタのドット絵シート（作り直し・2026-12-20）→ `art/source/marionetta_v3.png`
+
+添付：1〜3 にレン・ミャオ・ルージュのシート（絵柄のお手本）、4 にマリオネッタの立ち絵（デザインのお手本）。
+
+```
+Style-transfer pixel sprite sheet. Use images 1, 2 and 3 as the EXACT art direction of the game (fine ornate JRPG pixel sprites, soft clustered shading with subtle highlights, delicate 1-pixel dark outlines, large expressive anime eyes, warm light, no thick outlines, no blur). Use image 4 ONLY as the character design reference and match its outfit and colors closely.
+Single original character MARIONETTA, the puppet-theater queen. Chibi about 2.5 heads tall with a big cute head like image 1, the same height as the characters in images 1-3. Confident sly smile, glowing magenta eyes, face clearly visible.
+Silver-lavender wavy hair in a high side ponytail that is kept COMPACT (it must not be wider than her body). Small tilted black top hat with a gold crown and a bright purple rose.
+Outfit in violet, gold and crimson: deep VIOLET ringmaster tailcoat with gold trim and gold epaulettes, white frilly cravat, short black ruffled skirt, white gloves, black knee-high boots, crimson velvet stage-curtain cape lined with gold and small gold tassels.
+Prop: a cross-shaped marionette control bar in dark wood with GOLD end caps, held in her right hand; several fine glowing LILAC-WHITE puppet threads hang from it.
+All frames same scale, side view facing RIGHT, feet on the same baseline, transparent margin around every sprite. No text, scenery, borders, floor, shadows or extra effects. True transparent alpha background.
+EXACTLY 7 rows: Row 1 (4) idle; Row 2 (6) walk; Row 3 (4) ready, lifting the control bar, threads taut; Row 4 (7) attack, sweeping the bar forward like a conductor, then back to ready; Row 5 (2) hurt; Row 6 (5) defeat, lying face down with the bar dropped; Row 7 (4) grand command, raising the bar high, cape spread wide.
+```
+
 ## 6. ぜんまい兵（ネジの使い魔）のシート
 
 上の「1. 使い魔のドット絵シート」と同じ6行の並びです。

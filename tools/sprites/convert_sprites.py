@@ -1119,14 +1119,14 @@ MONSTER_SHEETS = [
     },
     # からくり系（DECISIONS 264）。背景の白は remove_checker.py で抜く（元は *_v1_raw.png）
     {
-        'file': 'marionetta_v2.png',
+        'file': 'marionetta_v3.png',  # 作り直し（DECISIONS 561）。7行目が号令（cast）
         'layout': 'indexed',
         'no_norm': True,
         'units': [{
             'key': 'marionetta', 'file': 'marionetta.png', 'name': '人形劇の女王 マリオネッタ', 'target': {'h': 35},
-            'rows': [3, 6, 4, 7, 4, 6],
-            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (2, [0, 1, 2, 3]),
-                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [1, 2]), 'death': (5, [1, 2, 3, 4, 5])},
+            'rows': [4, 6, 4, 7, 2, 5, 4],
+            'pick': {'idle': (0, [0, 1, 2, 1]), 'walk': (1, [0, 1, 2, 3, 4, 5]), 'aim': (2, [0, 1, 2, 3]), 'cast': (6, [0, 1, 2, 3]),
+                     'attack': (3, [0, 1, 2, 3, 4, 5, 6]), 'hit': (4, [0, 1]), 'death': (5, [0, 1, 2, 3, 4])},
         }],
     },
     {
