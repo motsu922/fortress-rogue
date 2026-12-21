@@ -1217,8 +1217,8 @@ export class SelectScene extends Phaser.Scene {
     const rx = x + 790;
     const RW = 370;
     c.add(sectionTitle(this, rx, y + 84, `特性【${tank.trait.name}】`, RW));
-    const guard = tank.auraGuard;
-    const traitText = guard?.criticalMult ? tank.trait.text + `\n近くの味方の被ダメージ－${Math.round((1 - guard.mult) * 100)}%。HP半分以下は－25%。` : tank.trait.text;
+    const traitText = heroTypeOf(tank.id) === 'guard' && tank.intercept && !/肩代わり|かばう/.test(tank.trait.text)
+      ? tank.trait.text + '\n近くの味方への攻撃を自分が代わりに受ける。' : tank.trait.text;
     const tt = textJP(this, rx, y + 124, traitText, 19, COLORS.text, { wordWrap: { width: RW, useAdvancedWrap: true }, lineSpacing: 5 });
     c.add(tt);
     const sw = WEAPONS[sig];

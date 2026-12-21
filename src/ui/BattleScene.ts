@@ -2137,6 +2137,12 @@ export class BattleScene extends Phaser.Scene {
       v.stamina = this.battle.realtime || !t.alive ? -1 : this.battle.staminaLeft(t) / STAMINA.max;
       const isActive = (this.battle.phase === 'aiming' || (this.battle.phase === 'live' && !AUTO_PLAYER)) && active?.id === t.id;
       v.sync(motionDt, isActive, isActive && t.team === PLAYER_TEAM && t.controller === 'human' && !AUTO_PLAYER);
+      if (isActive && this.isPlayerTurn && !AUTO_PLAYER && !this.aiming && !this.draw &&
+          (this.heldDir || (this.battle.realtime ? t.moveDir : this.battle.moveInput) || t.hook || !t.grounded && v.moving)) {
+        const radius = this.battle.coverRadius(t);
+        if (radius) v.showCoverRange(radius, this.battle.tanks.filter(a =>
+          a.alive && !a.dormant && !a.decoy && a.team === t.team && this.battle.interceptorFor(a) === t));
+      }
       if (t.alive && t.charging && t.chargeWeapon && this.battle.weaponFor(t, t.chargeWeapon).leap?.passThrough) {
         const x = t.x, y = t.y - this.battle.defOf(t).hitbox.h / 2;
         // 双剣の軌跡は現在の速度に沿わせ、放物線の頂点から着地まで追う。
@@ -3513,9 +3519,7 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
       case 'intercept': {
-        const g = this.tank(e.guardId);
-        this.popup({ x: g.x, y: g.y - 60, text: 'かばった!', color: 0x8ab8ff, big: true });
-        this.effects.splitBurst(g.x + g.facing * 10, g.y - 18, 0x8ab8ff);
+        this.views[e.guardId]?.cover(this.tank(e.unitId), e.fromX);
         break;
       }
       case 'prop':

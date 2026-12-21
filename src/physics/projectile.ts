@@ -105,6 +105,8 @@ export interface Projectile {
   dived?: boolean;
   /** 敵を貫く弾：もう貫いた敵（同じ敵には1回だけ） */
   passed?: number[];
+  /** 扇状攻撃がすでに当たった受け手。 */
+  areaRecipients?: number[];
   /** このステップで貫いた敵（advanceProjectiles が取り出して空にする） */
   /** vx・vy：当たった時の弾の速さ（跳ね返る前。頭の判定に使う。DECISIONS 508） */
   passHits?: { x: number; y: number; tankId: number; vx?: number; vy?: number }[];
@@ -214,6 +216,7 @@ export interface HitboxView {
 }
 
 export interface PhysicsEnv {
+  stopsPierce?: (id: number, ownerId: number) => boolean;
   terrain: Terrain;
   tanks: readonly HitboxView[];
   wind: number;
@@ -527,7 +530,7 @@ export function stepProjectile(p: Projectile, weapon: WeaponDef, env: PhysicsEnv
         }
         // 敵を貫く弾：まだ貫ける数が残っていれば、当たりを記録して飛び続ける
         const pierceMax = (weapon.pierceUnits ? weapon.pierceUnits.max + (ownerView?.pierceMaxAdd ?? 0) : 0) + (p.linkPierce ?? 0);
-        if (pierceMax > 0 && tank.id !== p.ownerId && (p.passed?.length ?? 0) < pierceMax) {
+        if (pierceMax > 0 && tank.id !== p.ownerId && (p.passed?.length ?? 0) < pierceMax && !env.stopsPierce?.(tank.id, p.ownerId)) {
           p.passed = [...(p.passed ?? []), tank.id];
           (p.passHits ??= []).push({ x: sx, y: sy, tankId: tank.id, vx: p.vx, vy: p.vy });
           continue;

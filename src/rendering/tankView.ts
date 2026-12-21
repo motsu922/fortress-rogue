@@ -38,6 +38,17 @@ export class TankView {
   private frameTimer = 0;
   private lastX: number;
   private recoil = 0;
+  private block?: { x: number; y: number; dir: number; time: number };
+  private shieldFx?: Phaser.GameObjects.Graphics;
+
+  cover(ally: TankState, fromX: number) {
+    if (this.block && this.block.time < .12) return;
+    const dir = fromX < ally.x ? -1 : 1;
+    this.block = { x: ally.x + dir * 21, y: ally.y, dir, time: 0 };
+    this.shieldFx ??= this.body.scene.add.graphics().setDepth(22);
+    this.body.setDepth(21);
+  }
+
   private kick = 0;
   private flash = 0;
   private shownHp: number;
@@ -185,6 +196,18 @@ export class TankView {
 
   private under: Phaser.GameObjects.Graphics;
 
+  showCoverRange(radius: number, allies: TankState[]) {
+    const { x, y } = this.state;
+    const g = this.under;
+    g.fillStyle(0x59dbff, .10).fillCircle(x, y, radius);
+    g.lineStyle(3, 0x15385a, .55).strokeCircle(x, y, radius);
+    g.lineStyle(1.5, 0x93eeff, .95).strokeCircle(x, y, radius);
+    for (const a of allies) {
+      g.fillStyle(0x4cfaff, .45).fillEllipse(a.x, a.y, 36, 10);
+      g.lineStyle(2, 0xcbffff).strokeEllipse(a.x, a.y, 36, 10);
+    }
+  }
+
   /** active：いま行動中。mine：プレイヤーが操作しているキャラ（大きな目印を出す） */
   sync(dt: number, active: boolean, mine = false) {
     const s = this.state;
@@ -238,7 +261,7 @@ export class TankView {
     let oy = 0;
     let rot = s.grounded ? 0 : Phaser.Math.Clamp(-s.vy / 700, -0.3, 0.3) * -s.facing * 0.5;
     let sx = this.baseScale;
-    const sy = this.baseScale;
+    let sy = this.baseScale;
     // 画像素材でも、その動作のコマが1枚しか無ければ（素材未収録）コード描画と同じ「動き」で表す
     const single = !this.sheet || this.sheet.anims[this.anim].frames <= 1;
     if (this.sheet) {
@@ -287,10 +310,35 @@ export class TankView {
         else this.cheerT = null;
       }
     }
+    // 判定位置は固定し、仲間の前へ飛び込む → 盾で踏ん張る → 元の位置へ。
+    const block = this.block;
+    if (block && this.shieldFx) {
+      const g = this.shieldFx.clear();
+      const t = block.time += dt;
+      const f = Math.max(0, Math.min(1, t / .10, (.54 - t) / .20));
+      const k = f * (2 - f);
+      const brace = Math.max(0, 1 - Math.abs(t - .16) / .10);
+      ox = Math.round((block.x - s.x) * k - block.dir * brace * 4);
+      oy = Math.round((block.y - s.y) * k - 32 * k * (1 - k));
+      rot = block.dir * (.12 * k - .25 * brace);
+      sy *= 1 - .14 * brace;
+      const x = s.x + ox + block.dir * 16, y = s.y + oy - 22;
+      g.fillStyle(0x51caff, .40 * k).fillEllipse(x, y, 13, 46);
+      g.lineStyle(3, 0xffdb76, k).strokeEllipse(x, y, 13, 46);
+      g.lineStyle(1.5, 0xffffff, k).strokeEllipse(x, y, 9, 42);
+      for (let i = -2; i <= 2; i++) {
+        g.lineStyle(2, 0xffefac, brace).lineBetween(x + block.dir * 7, y + i * 5,
+          x + block.dir * (22 - Math.abs(i) * 3), y + i * 12);
+      }
+      if (t >= .54) {
+        this.block = undefined;
+        this.body.setDepth(20);
+      }
+    }
     this.body.setPosition(Math.round(s.x) + ox, Math.round(s.y) + oy);
     this.body.setRotation(rot);
     this.body.setScale(sx, sy);
-    this.body.setFlipX(s.facing < 0);
+    this.body.setFlipX((this.block?.dir ?? s.facing) < 0);
     // 身を隠している（闇討ちの後）：半透明。群れの雑魚は倒れたら消えていく・まだ出ていない波は見せない（DECISIONS 338）
     const gone = s.dormant ? 0 : s.mob && !s.alive && s.reviveTurn === undefined ? Math.max(0, 1 - Math.max(0, this.deathT - 0.15) / 0.35) : 1;
     this.body.setAlpha(((s.hidden ?? 0) > 0 ? 0.35 : 1) * gone);
@@ -459,6 +507,7 @@ export class TankView {
   }
 
   destroy() {
+    this.shieldFx?.destroy();
     this.shine?.destroy();
     this.body.destroy();
     this.barrel.destroy();

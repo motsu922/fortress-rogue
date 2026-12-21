@@ -702,8 +702,13 @@ export class Battle {
     const w = this.evoW[t.id]?.[id];
     return w ? (w.name.endsWith('真') ? 'shin' : 'kai') : null;
   }
-  env(): PhysicsEnv {
-    return { terrain: this.terrain, tanks: this.tanks.map((t) => hitboxOf(t, this.defOf(t))), wind: this.wind, gates: this.gateViews(), vines: this.vineCells.size ? this.vineCells : undefined, ...this.propEnv() };
+  env(tanks: readonly TankState[] = this.tanks): PhysicsEnv {
+    const stopsPierce = (id: number, ownerId: number) => {
+      const t = tanks[id];
+      return !!t && t.team !== tanks[ownerId]?.team && !t.decoy && (!!this.interceptorFor(t, tanks) || (!!this.coverRadius(t, tanks) &&
+        tanks.some(u => u.alive && !u.dormant && !u.decoy && u.team === t.team && this.interceptorFor(u, tanks) === t)));
+    };
+    return { stopsPierce, terrain: this.terrain, tanks: tanks.map((t) => hitboxOf(t, this.defOf(t))), wind: this.wind, gates: this.gateViews(), vines: this.vineCells.size ? this.vineCells : undefined, ...this.propEnv() };
   }
 
   /** 戦場の仕掛けのうち、弾の飛び方に効く物（DECISIONS 477。AIの予測も同じ物を使う） */
@@ -941,6 +946,10 @@ export class Battle {
     if (this.dodgeByDecoy(m, target)) return;
     let amount = Math.round(base * this.firepowerOf(m) * this.incomingMult(m, target) * this.guardFactor(target) * this.guardingFactor(target));
     if (amount <= 0) return;
+    const actual = this.coverHit(m, target, amount, true);
+    const covered = actual.recipient !== target;
+    target = actual.recipient;
+    amount = actual.damage;
     this.noteFactors(m, target);
     if ((target.shield ?? 0) > 0) {
       const absorb = Math.min(target.shield ?? 0, amount);
@@ -954,6 +963,7 @@ export class Battle {
     m.stats.damageDealt += amount;
     if (!ranged) this.emit({ type: 'mobHit', tick: this.tick, unitId: m.id, targetId: target.id, amount, x: m.x, y: m.y });
     this.emit({ type: 'damage', tick: this.tick, unitId: target.id, sourceId: m.id, amount, hitType: 'direct', x: target.x, y: target.y - 10, hpAfter: target.hp });
+    if (covered) this.afterCover(m, target, amount);
     if (target.hp <= 0) {
       this.onKill(m);
       this.destroy(target, 'hp');
@@ -1213,26 +1223,59 @@ export class Battle {
     for (const u of this.tanks) if (u.alive && u.team === team) v = Math.max(v, this.defOf(u)[field] ?? 0);
     return v;
   }
-  /** 肩代わりしてくれる騎士（近くにいる、自分以外の味方。構えの廃止で常に働く。DECISIONS 378） */
-  interceptorFor(target: TankState): TankState | null {
-    for (const g of this.tanks) {
-      const r = this.defOf(g).intercept ?? 0;
-      if (!r || !g.alive || g.id === target.id || g.team !== target.team || (g.wingCut ?? 0) > 0) continue;
-      if (this.tanks.some((u) => u.alive && u.team !== g.team && this.defOf(u).groundAura)) continue;
-      if (Math.abs(g.x - target.x) <= r && Math.abs(g.y - target.y) <= r) return g;
-    }
-    return null;
+  coverRadius(g: TankState, units: readonly TankState[] = this.tanks): number {
+    const r = this.defOf(g).intercept;
+    if (!r || !g.alive || g.hp <= 0 || g.dormant || (g.wingCut ?? 0) > 0) return 0;
+    return units.some(u => u.alive && !u.dormant && u.team !== g.team && this.defOf(u).groundAura) ? 0 : r;
   }
 
-  /** 守護：近くに味方の騎士がいれば被ダメージを軽減（自分自身は対象外） */
+  /** 一撃ごとに最も近い守護が一人だけ引き受ける。同距離なら配置順。 */
+  interceptorFor(target: TankState, units: readonly TankState[] = this.tanks): TankState | null {
+    let best: TankState | null = null;
+    let distance = Infinity;
+    for (const g of units) {
+      if (g.id === target.id || g.team !== target.team) continue;
+      const r = this.coverRadius(g, units);
+      if (!r) continue;
+      const dx = Math.abs(g.x - target.x), dy = Math.abs(g.y - target.y);
+      if (dx * dx + dy * dy > r * r || dx * dx + dy * dy >= distance) continue;
+      best = g;
+      distance = dx * dx + dy * dy;
+    }
+    return best;
+  }
+
+  /** 攻撃の当たり判定後、HPを引く直前に受け手を確定。反撃・継続ダメージには使わない。 */
+  private coverHit(owner: TankState, target: TankState, damage: number, handlesShield = false, wave?: number[], area = !!wave) {
+    const guard = damage > 0 && !(area && this.defOf(target).intercept) && target.alive && !target.decoy && owner.team !== target.team ? this.interceptorFor(target) : null;
+    const recipient = guard ?? target;
+    const duplicate = wave?.includes(recipient.id);
+    if (!duplicate) wave?.push(recipient.id);
+    if (!guard) return { recipient, damage: duplicate ? 0 : damage, duplicate };
+    const defense = (t: TankState) => this.defOf(t).armor * this.guardingFactor(t) * this.incomingMult(owner, t);
+    const saved = Math.min(target.hp, Math.max(0, damage - (target.shield ?? 0)));
+    this.emit({ type: 'intercept', tick: this.tick, fromX: owner.x, unitId: target.id, guardId: guard.id, x: guard.x, y: guard.y, saved });
+    if (duplicate) return { recipient, damage: 0, duplicate };
+    let moved = Math.max(1, Math.round(damage * defense(guard) / Math.max(.01, defense(target))));
+    if (!handlesShield && guard.shield) {
+      const absorbed = Math.min(moved, guard.shield);
+      guard.shield -= absorbed;
+      moved -= absorbed;
+      this.emit({ type: 'status', tick: this.tick, unitId: guard.id, sourceId: owner.id, kind: 'shield', value: -absorbed, x: guard.x, y: guard.y });
+    }
+    return { recipient: guard, damage: moved, duplicate };
+  }
+
+  private afterCover(owner: TankState, guard: TankState, damage: number) {
+    if (guard.defId === 'seraph_knight' && owner.alive) this.counterHit(guard, owner, Math.round(damage * TEAM_PLAY.wing.reflect));
+    const heal = this.defOf(guard).interceptHeal;
+    if (heal && guard.hp > 0) this.healUnit(guard, guard, Math.round(damage * heal));
+  }
+
+  /** 肩代わりとは別の軽減特性（聖女・魔物など）。 */
   guardFactor(target: TankState): number {
     const g = this.guardAuraOf(target);
-    return g ? this.coverMult(g, target) : 1;
-  }
-
-  private coverMult(g: TankState, target: TankState): number {
-    const aura = this.defOf(g).auraGuard!;
-    return target.hp * 2 <= target.maxHp ? Math.min(aura.mult, aura.criticalMult ?? 1) : aura.mult;
+    return g ? this.defOf(g).auraGuard!.mult : 1;
   }
   /** 守護の騎士（近くにいる、自分以外の味方） */
   guardAuraOf(target: TankState): TankState | null {
@@ -1241,7 +1284,7 @@ export class Battle {
       const gd = this.defOf(g).auraGuard;
       if (!gd || !g.alive || g.dormant || g.id === target.id || g.team !== target.team) continue;
       if (Math.abs(g.x - target.x) <= gd.radius && Math.abs(g.y - target.y) <= gd.radius &&
-          (!best || this.coverMult(g, target) < this.coverMult(best, target))) best = g;
+          (!best || gd.mult < this.defOf(best).auraGuard!.mult)) best = g;
     }
     return best;
   }
@@ -1785,7 +1828,7 @@ export class Battle {
       const box = slashBox(t.x, t.y, t.facing, def, w);
       let hits = 0;
       let backstabs = 0;
-      for (const o of this.tanks) {
+      for (let o of this.tanks) {
         if (!o.alive || o.team === t.team || (o.hidden ?? 0) > 0) continue;
         const odef = this.defOf(o);
         if (!inSlash(box, o.x, o.y, odef)) continue;
@@ -1808,6 +1851,11 @@ export class Battle {
           if (REACTIONS.on && FIRE_USERS.includes(def.id)) damage += this.fireReact(t, o, damage);
           // 暗殺：弱った敵を背後から刺すと一撃
           if (behind && def.assassinate && !odef.boss && o.hp <= o.maxHp * def.assassinate) damage = o.hp;
+          const actual = this.coverHit(t, o, damage);
+          if (!actual.damage) { hits++; continue; }
+          const covered = actual.recipient !== o;
+          o = actual.recipient;
+          damage = actual.damage;
           this.consumeOnHit(t, o);
           o.hp = Math.max(0, o.hp - damage);
           o.stats.damageTaken += damage;
@@ -1817,6 +1865,7 @@ export class Battle {
             t.stats.hits++;
           }
           this.emit({ type: 'damage', tick: this.tick, unitId: o.id, sourceId: t.id, amount: damage, hitType: 'direct', x: o.x, y: o.y - odef.hitbox.h / 2, hpAfter: o.hp });
+          if (covered) this.afterCover(t, o, damage);
           if (o.hp <= 0) {
             this.onKill(t);
             this.destroy(o, 'hp');
@@ -2036,7 +2085,7 @@ export class Battle {
   /** 跳躍は現在の接触、直線移動はすでに軌道上に絞った相手に同じ追加効果を適用する。 */
   private chargeHits(t: TankState, w: WeaponDef, hit: number[], route?: SlashRoute, targets = this.tanks): void {
     const def = this.defOf(t);
-    for (const o of targets) {
+    for (let o of targets) {
       if (!o.alive || o.team === t.team || hit.includes(o.id) || (o.hidden ?? 0) > 0) continue;
       const od = this.defOf(o);
       if (!route) {
@@ -2075,6 +2124,11 @@ export class Battle {
         // 刺して離れる：当たると移動力が戻る（ターン制）
         if (def.hitRefundMove && !this.realtime && !this.actionHitEnemy) t.moveUsed = Math.max(0, t.moveUsed - def.hitRefundMove);
       }
+      const actual = this.coverHit(t, o, damage);
+      if (!actual.damage) { continue; }
+      const covered = actual.recipient !== o;
+      o = actual.recipient;
+      damage = actual.damage;
       this.consumeOnHit(t, o);
       o.hp = Math.max(0, o.hp - damage);
       o.stats.damageTaken += damage;
@@ -2090,6 +2144,7 @@ export class Battle {
         if (t.vy < 0) t.vy = 0;
       }
       this.emit({ type: 'damage', tick: this.tick, unitId: o.id, sourceId: t.id, amount: damage, hitType: 'direct', x: o.x, y: o.y - od.hitbox.h / 2, hpAfter: o.hp });
+      if (covered) this.afterCover(t, o, damage);
       this.emit({ type: 'slash', tick: this.tick, unitId: t.id, weaponId: w.id, x: route ? o.x : t.x, y: route ? o.y : t.y, facing: t.facing, hits: 1, backstabs: behind ? 1 : 0 });
       if (fx && o.hp > 0) this.stabEffect(t, o, fx);
       // 烈火の突撃：特攻が当たった敵を炎上
@@ -2656,7 +2711,7 @@ export class Battle {
   /** 敵を貫く弾が敵の体を通り抜けた：その敵にだけ直撃ダメージ（爆発・地形の穴なし） */
   private resolvePass(p: Projectile, x: number, y: number, tankId: number, vx = p.vx, vy = p.vy): void {
     const owner = this.tanks[p.ownerId];
-    const t = this.tanks[tankId];
+    let t = this.tanks[tankId];
     if (!owner || !t || !t.alive) return;
     const r = this.hitFor(owner, t, x, y, tankId, p.warhead, p.weaponId, { ...this.shotInfo(p, x, y), dir: { x: vx, y: vy } });
     this.emit({ type: 'bounce', tick: this.tick, projId: p.id, x, y, weaponId: p.weaponId });
@@ -2665,7 +2720,11 @@ export class Battle {
     if (r.shielded) this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'shieldBlock', value: 1, x: t.x, y: t.y });
     // 連鎖で貫通になった弾は 0.85 倍
     const rb = r.damage < t.hp ? this.rangeBonusOf(p, x, y) : 1;
-    const damage = Math.max(1, Math.round(r.damage * rb * (((p.weapon ?? WEAPONS[p.weaponId]).pierceUnits?.damageMult ?? 0.85) + (this.defOf(owner).pierceBonus ?? 0))));
+    const raw = Math.max(1, Math.round(r.damage * rb * (((p.weapon ?? WEAPONS[p.weaponId]).pierceUnits?.damageMult ?? 0.85) + (this.defOf(owner).pierceBonus ?? 0))));
+    const { recipient, damage } = this.coverHit(owner, t, raw);
+    if (!damage) return;
+    const covered = recipient !== t;
+    t = recipient;
     this.consumeOnHit(owner, t);
     t.hp = Math.max(0, t.hp - damage);
     t.stats.damageTaken += damage;
@@ -2677,6 +2736,7 @@ export class Battle {
     }
     this.gearOnHit(owner, r.hitType === 'weak');
     this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount: damage, hitType: r.hitType, x, y, hpAfter: t.hp, range: rb > 1.001 ? rb : undefined, linkedBy: p.links });
+    if (covered) this.afterCover(owner, t, damage);
     if (t.hp <= 0) {
       this.onKill(owner);
       this.destroy(t, 'hp');
@@ -2699,6 +2759,10 @@ export class Battle {
     const def = this.defOf(o);
     let amount = Math.max(1, Math.round(base * power * this.skillPower(t, id) * def.armor *
       this.guardFactor(o) * this.guardingFactor(o) * this.markMult(t, o) * this.incomingMult(t, o)));
+    const actual = this.coverHit(t, o, amount, true);
+    const covered = actual.recipient !== o;
+    o = actual.recipient;
+    amount = actual.damage;
     this.noteFactors(t, o);
     if (o.shield) {
       const absorb = Math.min(o.shield, amount);
@@ -2716,7 +2780,8 @@ export class Battle {
       this.actionHitEnemy = true;
       t.stats.hits++;
     }
-    this.emit({ type: 'damage', tick: this.tick, unitId: o.id, sourceId: t.id, amount, hitType: 'direct', x: o.x, y: o.y - def.hitbox.h / 2, hpAfter: o.hp });
+    this.emit({ type: 'damage', tick: this.tick, unitId: o.id, sourceId: t.id, amount, hitType: 'direct', x: o.x, y: o.y - this.defOf(o).hitbox.h / 2, hpAfter: o.hp });
+    if (covered) this.afterCover(t, o, amount);
     if (o.hp <= 0) {
       this.onKill(t);
       this.destroy(o, 'hp');
@@ -2826,12 +2891,15 @@ export class Battle {
     if (!wh.directOnly && this.props.length && (wh.damage > 0 || wh.craterRadius > 0)) this.hitProps(owner, col, wh);
     // 時の砂：範囲の仲間の手番を早め、敵を遅らせる
     if (wh.timeWarp && !this.realtime) {
+      const slowed = new Set<number>();
       for (const t of this.tanks) {
         if (!t.alive || Math.hypot(t.x - col.x, t.y - 10 - col.y) > wh.timeWarp.radius) continue;
         if (t.team === owner.team) {
           if (t.id !== owner.id) this.hasteAlly(t, owner, wh.timeWarp.haste * this.skillPower(owner, p.weaponId));
         } else {
-          this.applySlow(t, wh.timeWarp.slow, owner);
+          const receiver = this.defOf(t).intercept ? t : this.interceptorFor(t) ?? t;
+          if (!slowed.has(receiver.id)) this.applySlow(receiver, wh.timeWarp.slow, owner);
+          slowed.add(receiver.id);
         }
       }
     }
@@ -2854,7 +2922,7 @@ export class Battle {
       removedByMaterial: [...carve.removedByMaterial],
       directTankId,
     });
-    const hits: { t: TankState; damage: number; hitType: HitResult['hitType']; healBack?: number; reflected?: boolean; range?: number }[] = [];
+    const hits: { t: TankState; damage: number; hitType: HitResult['hitType']; range?: number; covered?: boolean }[] = [];
     let dealtToFoes = 0;
     const rangeBonus = this.rangeBonusOf(p, col.x, col.y);
     const shot = this.shotInfo(p, col.x, col.y);
@@ -2879,6 +2947,29 @@ export class Battle {
       hits.push({ t: ct, damage: Math.round(this.chainDamage(owner, ct, wh) * this.skillPower(owner, p.weaponId) * (shock ? REACTIONS.shock + (this.defOf(owner).reactBoost ?? 0) : 1)), hitType: 'chain' });
       cx0 = ct.x;
       cy0 = ct.y - 8;
+    }
+    // 爆風内の全員の受け手を先に確定。守護に重なった分は最も強い一発だけ残す。
+    const redirects = new Map<number, TankState>();
+    const wave = p.breath ? (p.areaRecipients ??= []) : p.areaRecipients;
+    const area = !!wave || hits.length > 1;
+    for (const r of [...hits]) {
+      const actual = this.coverHit(owner, r.t, r.damage, true, wave, area);
+      if (actual.recipient !== r.t) {
+        redirects.set(r.t.id, actual.recipient);
+        r.covered = true;
+        r.t = actual.recipient;
+        r.damage = actual.damage;
+      }
+      if (actual.duplicate) hits.splice(hits.indexOf(r), 1);
+    }
+    if (redirects.size) {
+      for (const guard of new Set(redirects.values())) {
+        const group = hits.filter(h => h.t === guard);
+        if (!group.length) continue;
+        const best = group.reduce((a, b) => a.damage >= b.damage ? a : b);
+        best.covered = true;
+        for (const other of group) if (other !== best) hits.splice(hits.indexOf(other), 1);
+      }
     }
     // 状態の反応（DECISIONS 462）：火の攻撃が毒の敵に当たると引火、凍った敵に当たると溶解。ボルカの火薬師
     const fire = isFireHit(this.defOf(owner).id, wh, p.weaponId);
@@ -2919,25 +3010,9 @@ export class Battle {
         this.emit({ type: 'status', tick: this.tick, unitId: owner.id, sourceId: owner.id, kind: 'rekindle', value: Math.round(rm * 100), x: col.x, y: col.y });
       }
     }
-    // 騎士の肩代わり：盾を構えた騎士の近くの仲間への攻撃は、騎士が代わりに受ける
     for (const r of hits) {
-      const g = this.interceptorFor(r.t);
-      if (!g) continue;
-      const ratio = (this.defOf(g).armor / Math.max(0.01, this.defOf(r.t).armor)) * this.guardingFactor(g);
-      const moved = Math.max(1, Math.round(r.damage * ratio));
-      // 貢献度：仲間が受けるはずだった分（その HP まで）− 騎士が受けた分を、騎士が防いだ
-      const saved = Math.max(0, Math.min(r.damage, r.t.hp) - moved);
-      this.emit({ type: 'intercept', tick: this.tick, unitId: r.t.id, guardId: g.id, x: g.x, y: g.y, saved });
-      r.t = g;
-      r.reflected = g.defId === 'seraph_knight' && g.team !== owner.team;
-      r.damage = moved;
-      // 守護天使：肩代わりで受けたダメージの一部を回復
-      const ih = this.defOf(g).interceptHeal ?? 0;
-      if (ih > 0) r.healBack = Math.round(r.damage * ih);
-    }
-    for (const r of hits) {
-      const t = r.t;
-      if (!t.alive) continue;
+      if (!r.t.alive) continue;
+      const { t, covered } = r;
       if (this.dodgeByDecoy(owner, t)) continue;
       if (r.hitType !== 'chain' && r.hitType !== 'poison' && r.damage > 0) r.damage += this.takeWrath(owner, t);
       // 黄金の盾：先に盾が肩代わりする
@@ -2967,8 +3042,7 @@ export class Battle {
         }
       }
       this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount: r.damage, hitType: r.hitType, x: col.x, y: col.y, hpAfter: t.hp, range: r.range, linkedBy });
-      if (r.reflected) this.counterHit(t, owner, Math.round(r.damage * TEAM_PLAY.wing.reflect));
-      if (r.healBack && t.hp > 0) this.healUnit(t, t, r.healBack);
+      if (covered) this.afterCover(owner, t, r.damage);
       if (t.hp > 0 && t.team !== owner.team && r.hitType !== 'chain' && r.hitType !== 'poison') this.markPrey(owner, t);
       // 反撃の構え：攻撃してきた敵へ、受けたダメージの一部を返す
       if (t.team !== owner.team && (t.guarding ?? 0) > 0 && t.counter && owner.alive && r.hitType !== 'chain') this.counterHit(t, owner, Math.round(r.damage * t.counter));
@@ -3032,7 +3106,7 @@ export class Battle {
     }
     // 操り糸（DECISIONS 385）：当たった敵へ、本人のからくり騎士がすぐ追撃する（騎士が2体なら2回）
     if (wh.puppetChase && p.generation === 0 && owner.alive) {
-      const direct = directTankId !== undefined ? this.tanks[directTankId] : undefined;
+      const direct = directTankId !== undefined ? redirects.get(directTankId) ?? this.tanks[directTankId] : undefined;
       const tg = direct?.alive && direct.team !== owner.team ? direct : hits.find((h) => h.t.alive && h.t.team !== owner.team && h.damage > 0)?.t;
       if (tg) for (const q of this.turrets.filter((u) => u.ownerId === owner.id && u.kind === 'knight')) if (tg.alive) this.turretShoot(q, wh.puppetChase, tg);
     }
@@ -3052,11 +3126,15 @@ export class Battle {
     }
     // 引き寄せ：周りの敵を着弾点の方へ。磁力の印の敵は2倍の距離から届く（DECISIONS 480）
     if (wh.pull) {
-      for (const t of this.tanks) {
-        if (!t.alive || t.team === owner.team || !this.canShove(t)) continue;
+      const pulled = new Set<number>();
+      for (const target of this.tanks) {
+        if (!target.alive || target.team === owner.team) continue;
+        const reach = wh.pull.radius * (target.magnet ? MAGNET.pullMult : 1);
+        if (Math.hypot(col.x - target.x, target.y - 8 - col.y) > reach) continue;
+        const t = redirects.get(target.id) ?? (this.defOf(target).intercept ? target : this.interceptorFor(target) ?? target);
         const dx = col.x - t.x;
-        const reach = wh.pull.radius * (t.magnet ? MAGNET.pullMult : 1);
-        if (Math.hypot(dx, t.y - 8 - col.y) > reach || Math.abs(dx) < 8) continue;
+        if (!t.alive || !this.canShove(t) || Math.abs(dx) < 8 || pulled.has(t.id)) continue;
+        pulled.add(t.id);
         this.shove(t, dx > 0 ? 1 : -1, 100, Math.min(wh.pull.strength * (t.magnet ? 1.3 : 1), Math.max(30, Math.abs(dx) * 1.1)));
         if (wh.magnetize) this.magnetize(t, owner, wh.magnetize);
         if (wh.pullRoot) {
@@ -3068,7 +3146,7 @@ export class Battle {
     const wdef = p.weapon ?? WEAPONS[p.weaponId];
     // 入れ替わり：直撃した敵と居場所を入れ替える
     if (wdef?.swap && p.generation === 0 && directTankId !== undefined && owner.alive) {
-      const tg = this.tanks[directTankId];
+      const tg = redirects.get(directTankId) ?? this.tanks[directTankId];
       if (tg?.alive && tg.team !== owner.team && this.canShove(tg)) {
         const [ox, oy] = [owner.x, owner.y];
         owner.x = tg.x;
@@ -3332,8 +3410,12 @@ export class Battle {
   }
 
   /** 追撃・花の種は追加の1ヒット。盾で防げる。再度の追撃・頭判定・地形破壊は起こさない。 */
-  private teamHit(a: TankState, enemy: TankState, raw: number, effect: number): void {
+  private teamHit(a: TankState, enemy: TankState, raw: number, effect: number, wave?: number[]): void {
     if (!a.alive || !enemy.alive || a.team === enemy.team || enemy.hp <= 0) return;
+    const actual = this.coverHit(a, enemy, raw, true, wave);
+    const covered = actual.recipient !== enemy;
+    enemy = actual.recipient;
+    raw = actual.damage;
     const shield = Math.min(enemy.shield ?? 0, raw);
     if (shield > 0) {
       enemy.shield = (enemy.shield ?? 0) - shield;
@@ -3346,6 +3428,7 @@ export class Battle {
     enemy.stats.damageTaken += amount;
     a.stats.damageDealt += amount;
     this.emit({ type: 'damage', tick: this.tick, unitId: enemy.id, sourceId: a.id, amount, hitType: 'counter', x: enemy.x, y: enemy.y - 10, hpAfter: enemy.hp });
+    if (covered) this.afterCover(a, enemy, amount);
     if (enemy.hp <= 0) {
       this.onKill(a);
       this.destroy(enemy, 'hp');
@@ -3462,9 +3545,10 @@ export class Battle {
     const per = Math.floor(h.damage / HAIL.waves);
     const warhead = { ...h, damage: last ? h.damage - (HAIL.waves - 1) * per : per, zone: undefined,
       root: last ? h.root : undefined, vuln: last ? h.vuln : undefined };
+    const areaRecipients: number[] = [];
     for (const t of this.hailTargets(owner, w)) {
       const x = t.x, y = t.y - this.defOf(t).hitbox.h / 2;
-      const p: Projectile = { id: this.projSeq++, ownerId: owner.id, weaponId: w.id, weapon: w, warhead, generation: 0,
+      const p: Projectile = { id: this.projSeq++, ownerId: owner.id, weaponId: w.id, weapon: w, warhead, generation: 0, areaRecipients,
         x, y, vx: 0, vy: 1, prevVy: 1, t: 0, alive: false };
       this.resolveImpact(p, { kind: 'tank', tankId: t.id, x, y });
     }
@@ -3481,10 +3565,11 @@ export class Battle {
     let used = 0;
     // 撃破や増援で後の敵の条件が変わらないよう、全員分を先に決める。
     const hits = this.bloomTargets(owner).map(t => ({ t, damage: this.bloomDamage(owner, t) }));
-    for (const { t, damage } of hits) {
+    const wave: number[] = [];
+    for (const { t, damage } of hits.sort((a,b) => b.damage - a.damage)) {
       used += t.flowerSeeds?.[owner.team] ?? 0;
       if (t.flowerSeeds) delete t.flowerSeeds[owner.team];
-      this.teamHit(owner, t, damage, REACT.bloom);
+      this.teamHit(owner, t, damage, REACT.bloom, wave);
     }
     const recover = this.bloomRecovery(owner, used);
     if (recover > 0 && owner.hp < owner.maxHp) this.healUnit(owner, owner, recover);
@@ -4390,7 +4475,7 @@ export class Battle {
     if (attackZone) f.push({ id: attackZone.ownerId, m: TEAM_PLAY.wing.attack });
     if (sanc) f.push({ id: sanc.ownerId, m: 0.75 });
     const aura = this.guardAuraOf(target);
-    if (aura) f.push({ id: aura.id, m: this.coverMult(aura, target) });
+    if (aura) f.push({ id: aura.id, m: this.defOf(aura).auraGuard!.mult });
     // 弾の改造（DECISIONS 396）：改造した弾の一撃は、改造した人に 1/3 の取り分（×1.5 と見る）
     if (this.curModBy !== undefined && this.tanks[this.curModBy]?.team === owner.team && this.curModBy !== owner.id) f.push({ id: this.curModBy, m: MOD_CREDIT });
     // 決闘（DECISIONS 396）：決闘の相手がほかの人へ撃った一撃が半分になった分は、仕掛けた本人が防いだ
@@ -4520,26 +4605,34 @@ export class Battle {
   }
 
   /** 竜騎の跳躍：跳んで着地した衝撃で、周りの敵にダメージ */
+  private blastHit(owner: TankState, target: TankState, raw: number, wave: number[], consume = false): void {
+    const { recipient: t, damage } = this.coverHit(owner, target, raw, false, wave);
+    if (!damage) return;
+    if (consume) this.consumeOnHit(owner, t);
+    t.hp = Math.max(0, t.hp - damage);
+    t.stats.damageTaken += damage;
+    owner.stats.damageDealt += damage;
+    this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount: damage, hitType: 'blast', x: t.x, y: t.y - this.defOf(t).hitbox.h / 2, hpAfter: t.hp });
+    if (t !== target) this.afterCover(owner, t, damage);
+    if (t.hp <= 0) {
+      this.onKill(owner);
+      this.destroy(t, 'hp');
+    }
+  }
+
   private landShock(t: TankState): void {
     t.shockArmed = false;
     const s = this.defOf(t).landShock;
     if (!s || !t.alive) return;
     this.emit({ type: 'bounce', tick: this.tick, projId: -1, x: t.x, y: t.y - 2, weaponId: 'thunder_spear' });
+    const wave: number[] = [];
     for (const o of this.tanks) {
       if (!o.alive || o.team === t.team || (o.hidden ?? 0) > 0) continue;
       if (Math.abs(o.x - t.x) > s.radius || Math.abs(o.y - t.y) > s.radius) continue;
       if (this.dodgeByDecoy(t, o)) continue;
       const od = this.defOf(o);
       const damage = Math.max(1, Math.round(s.damage * this.firepowerOf(t) * od.armor * this.guardFactor(o) * this.guardingFactor(o) * this.incomingMult(t, o)));
-      this.consumeOnHit(t, o);
-      o.hp = Math.max(0, o.hp - damage);
-      o.stats.damageTaken += damage;
-      t.stats.damageDealt += damage;
-      this.emit({ type: 'damage', tick: this.tick, unitId: o.id, sourceId: t.id, amount: damage, hitType: 'blast', x: o.x, y: o.y - od.hitbox.h / 2, hpAfter: o.hp });
-      if (o.hp <= 0) {
-        this.onKill(t);
-        this.destroy(o, 'hp');
-      }
+      this.blastHit(t, o, damage, wave, true);
     }
   }
 
@@ -4548,20 +4641,14 @@ export class Battle {
     const f = this.fields.find((x) => x.kind === 'sanctuary' && x.team === saved.team && Math.abs(saved.x - x.x) <= x.radius && Math.abs(saved.y - x.y) <= x.radius);
     const owner = (by !== undefined ? this.tanks[by] : f ? this.tanks[f.ownerId] : undefined) ?? saved;
     this.emit({ type: 'bounce', tick: this.tick, projId: -1, x: saved.x, y: saved.y - 10, weaponId: 'sanctuary' });
+    const wave: number[] = [];
     for (const o of [...this.tanks]) {
       if (!o.alive || o.team === saved.team || (o.hidden ?? 0) > 0) continue;
       const od = this.defOf(o);
       const cy = o.y - od.hitbox.h / 2;
       if (Math.hypot(o.x - saved.x, cy - (saved.y - 10)) > SANCTUARY_SAVE.radius + od.hitbox.w / 2) continue;
       const damage = Math.max(1, Math.round(SANCTUARY_SAVE.damage * this.firepowerOf(owner) * this.skillPower(owner, 'sanctuary') * od.armor * this.guardFactor(o) * this.guardingFactor(o) * this.incomingMult(owner, o)));
-      o.hp = Math.max(0, o.hp - damage);
-      o.stats.damageTaken += damage;
-      owner.stats.damageDealt += damage;
-      this.emit({ type: 'damage', tick: this.tick, unitId: o.id, sourceId: owner.id, amount: damage, hitType: 'blast', x: o.x, y: cy, hpAfter: o.hp });
-      if (o.hp <= 0) {
-        this.onKill(owner);
-        this.destroy(o, 'hp');
-      }
+      this.blastHit(owner, o, damage, wave);
     }
   }
 
@@ -5331,20 +5418,14 @@ export class Battle {
       const fb = owner?.alive ? this.defOf(owner).familiarBurst : undefined;
       if (!owner || !fb) continue;
       this.emit({ type: 'bounce', tick: this.tick, projId: -1, x: q.x, y: q.y - 6, weaponId: 'meteor' });
+      const wave: number[] = [];
       for (const o of this.tanks) {
         if (!o.alive || o.team === owner.team || (o.hidden ?? 0) > 0) continue;
         const od = this.defOf(o);
         const cy = o.y - od.hitbox.h / 2;
         if (Math.hypot(o.x - q.x, cy - (q.y - 6)) > fb.radius + od.hitbox.w / 2) continue;
         const damage = Math.max(1, Math.round(fb.damage * this.firepowerOf(owner) * od.armor * this.guardFactor(o) * this.guardingFactor(o) * this.incomingMult(owner, o)));
-        o.hp = Math.max(0, o.hp - damage);
-        o.stats.damageTaken += damage;
-        owner.stats.damageDealt += damage;
-        this.emit({ type: 'damage', tick: this.tick, unitId: o.id, sourceId: owner.id, amount: damage, hitType: 'blast', x: o.x, y: cy, hpAfter: o.hp });
-        if (o.hp <= 0) {
-          this.onKill(owner);
-          this.destroy(o, 'hp');
-        }
+        this.blastHit(owner, o, damage, wave);
       }
     }
   }

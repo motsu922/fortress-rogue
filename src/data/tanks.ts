@@ -274,7 +274,7 @@ export interface TankDef {
   /** 飛行ユニット：地形から hoverHeight 上を浮遊し、落下しない */
   flying?: boolean;
   hoverHeight?: number;
-  /** 肩代わり：盾を構えている間、radius 内の味方（自分以外）への攻撃を代わりに受ける */
+  /** 肩代わり：範囲内の味方（自分以外）への攻撃を代わりに受ける */
   intercept?: number;
   /** 固有スキル（わざID。既定は最後のわざ） */
   signature?: WeaponId;
@@ -300,7 +300,7 @@ export interface TankDef {
   /** 開幕の使い魔：戦闘の始めに、このわざの使い魔を自分の前に置いた状態で始まる（DECISIONS 289） */
   openingFamiliar?: WeaponId;
   /** 守護：radius 内の味方（自分以外）が受けるダメージを mult 倍 */
-  auraGuard?: { radius: number; mult: number; criticalMult?: number };
+  auraGuard?: { radius: number; mult: number };
   /** わざの組（DECISIONS 479）：ストーリーの重要な敵のわざの作り変え（data/storyBosses.ts）を、このキャラにはいつも当てる */
   kit?: BossKitId;
   /** 冥府の契約（ザカール。DECISIONS 479）：自分の使い魔が時間切れで消えるとき、その場で爆ぜて radius 内の敵に damage（攻撃力が掛かる） */
@@ -1059,9 +1059,9 @@ const LIMITED: TankDef[] = [
     soulReap: { turns: 3, hpRate: 0.8, max: 3 } }),
   limited('guardian', { id: 'seraph_knight', rarity: 'SSR', name: 'セラフィナ', epithet: '天翼の聖騎士', nameEn: 'SERAPHINA', role: '近接・守護',
     description: '天から降りた守り手。ただ一人、空を飛べる。羽ばたいて高所へ舞い上がり、そこから仲間の盾になる。崖から落ちても翼で舞い戻る。',
-    maxHp: 1500, firepower: 1.2, delayMult: 1.0, weapons: ['seraph_leap', 'wing_rescue', 'sanctuary'], jumpMult: 1.2, intercept: 200, interceptHeal: 0.08,
+    maxHp: 1500, firepower: 1.2, delayMult: 1.0, weapons: ['seraph_leap', 'wing_rescue', 'sanctuary'], jumpMult: 1.2, intercept: 110, interceptHeal: 0.08,
     flight: { glide: 70, flaps: 2 },
-    trait: { name: '飛翔', text: '空中でもあと2回跳べる（羽ばたき）・空中はゆっくり降り、歩く入力で空を進める・場外へ落ちても最後に立っていた所へ舞い戻る・肩代わりの範囲が2倍。肩代わりで受けたダメージの40%を返し、守りの羽を持つ仲間の攻撃に光で追撃' },
+    trait: { name: '飛翔', text: '空中でもあと2回跳べる（羽ばたき）・空中はゆっくり降り、歩く入力で空を進める・場外へ落ちても最後に立っていた所へ舞い戻る・肩代わりの範囲が広い。肩代わりで受けたダメージの40%を返し、守りの羽を持つ仲間の攻撃に光で追撃' },
     weaponNames: { wing_rescue: '天翼の救援', seraph_leap: '天翔の加護', sanctuary: '天翼の聖域' } }),
   // ── 弓使い ──
   limited('storm', { id: 'elf_archer', rarity: 'SR', name: 'リーフェ', epithet: '森の射手', nameEn: 'LIEFE', role: '精密射撃',
@@ -1275,7 +1275,7 @@ const LIMITED: TankDef[] = [
     description: '十年のあいだ、冥府の門をひとりで押さえ続けた騎士。アルトの父。門を閉じた今は、仲間の前に立つ大盾となる。',
     maxHp: 1850, firepower: 0.85, armor: 0.85, moveRange: 75, weapons: ['normal', 'knock_strike', 'bulwark'], signature: 'bulwark', kit: 'hero_baldo',
     auraGuard: { radius: 90, mult: 0.8 }, lowHpGuard: 0.8,
-    trait: { name: '十年の門番', text: '近くにいるほかの仲間が受けるダメージ -20%・自分のHPが半分以下のとき受けるダメージ -20%・門の大盾は近くの仲間に盾を張る・門前払いで近くの敵を斬って突き飛ばす' },
+    trait: { name: '十年の門番', text: '近くの仲間への攻撃を肩代わり・自分のHPが半分以下のとき受けるダメージ -20%・門の大盾は近くの仲間に盾を張る・門前払いで近くの敵を斬って突き飛ばす' },
     barrelStyle: 'sword', projectile: 'blade',
     weaponNames: { normal: '剣投げ', knock_strike: '門前払い', bulwark: '門の大盾' } }),
   limited('vulcan', { id: 'olga', rarity: 'SSR', name: 'オルガ', epithet: '門の研究者', nameEn: 'OLGA', role: '支援・魔法',
@@ -1852,15 +1852,13 @@ export const TANK_LIST: TankDef[] = Object.values(TANKS).filter((t) => !t.monste
 /** 手に入る英雄（敵専用・練り直し中を除く。召喚・遠征の仲間・図鑑・お試しの全解放。DECISIONS 328・359） */
 export const HERO_LIST: TankDef[] = TANK_LIST.filter((t) => !t.enemyOnly && !t.shelved);
 
-// 守護タイプは本人以外を守る。既存の強い守護は維持し、軽減は重複させない。
-export const GUARD_COVER = { radius: 165, mult: 0.85, criticalMult: 0.75 };
+// 守護タイプは近くの味方への攻撃を肩代わりする。セラフィナのみ広め。
+export const GUARD_COVER_RADIUS = 85;
 for (const hero of HERO_LIST) {
   if (heroTypeOf(hero.id) !== 'guard') continue;
-  hero.auraGuard = {
-    radius: Math.max(hero.auraGuard?.radius ?? 0, GUARD_COVER.radius),
-    mult: Math.min(hero.auraGuard?.mult ?? 1, GUARD_COVER.mult),
-    criticalMult: GUARD_COVER.criticalMult,
-  };
+  hero.intercept = hero.id === 'seraph_knight' ? 110 : GUARD_COVER_RADIUS;
+  delete hero.auraGuard;
+  if (hero.trait.name === '守護') hero.trait = { ...hero.trait, text: '近くの仲間をかばう。貫通弾を止め、爆風は自分だけで受ける。' };
 }
 /** 敵専用のモンスター */
 export const MONSTER_LIST: TankDef[] = MONSTERS.filter((m) => !m.swarmOnly).map((m) => TANKS[m.id]);

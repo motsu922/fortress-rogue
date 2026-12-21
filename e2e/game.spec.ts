@@ -3631,3 +3631,52 @@ test('対戦で敗北した時も両陣営の戦績を確認し、ランク結�
   await page.waitForFunction(() => (window as unknown as App).__game.scene.isActive('Arena'));
   expect((await saveData(page)).arena.points).toBe(first.arena.points);
 });
+
+test('守護の移動中だけ範囲と仲間を示し、肩代わり後は元の位置に戻る', async ({ page }) => {
+  type View = import('../src/rendering/tankView').TankView;
+  type Win = { __battleScene: {
+    battle: import('../src/core/battle').Battle;
+    isPlayerTurn: boolean; views: View[]; cmdMove(dir: 0 | 1): void;
+    handleEvents(events: import('../src/core/types').BattleEvent[]): void;
+  } };
+  await lowQuality(page);
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
+  await page.evaluate(() => {
+    const g = (window as unknown as { __game: Phaser.Game }).__game;
+    g.scene.stop('Title');
+    g.scene.start('Battle', { config: { mode: 'vsAi', enemies: [{ tankId: 'orc_warrior' }], team: ['guardian', 'storm'].map(tankId => ({ tankId, pilotId: null })),
+      allyControl: 'all', difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'fortress', seed: 11 } });
+  });
+  await page.waitForFunction(() => (window as unknown as Win).__battleScene?.isPlayerTurn);
+  const result = await page.evaluate(async () => {
+    const s = (window as unknown as Win).__battleScene;
+    const b = s.battle;
+    const [g, a, enemy] = b.tanks;
+    b.activeId = g.id;
+    const v = s.views[0];
+    const ranges: number[][] = [];
+    const show = v.showCoverRange.bind(v);
+    v.showCoverRange = (r, allies) => { ranges.push([r, ...allies.map(u => u.id)]); show(r, allies); };
+    Object.assign(a, { x: g.x + 46, y: g.y });
+    s.cmdMove(1);
+    await new Promise(resolve => setTimeout(resolve, 300));
+    s.cmdMove(0);
+    await new Promise(resolve => setTimeout(resolve, 150));
+    const count = ranges.length;
+    Object.assign(a, { x: g.x + 46, y: g.y });
+    (b as unknown as { iaiStrike(t: typeof g, o: typeof g, w: string, base: number): void }).iaiStrike(enemy, a, 'iai', 100);
+    s.handleEvents(b.drainEvents());
+    v.sync(.16, true);
+    const dash = v.body.x - g.x;
+    v.sync(.45, true);
+    const back = Math.abs(v.body.x - g.x);
+    await new Promise(resolve => setTimeout(resolve, 150));
+    return { active: b.active?.defId, ranges, stopped: ranges.length === count, dash, back };
+  });
+  expect(result.active).toBe('guardian');
+  expect(result.ranges).toContainEqual([85, 1]);
+  expect(result.stopped).toBe(true);
+  expect(result.dash).toBeGreaterThan(15);
+  expect(result.back).toBeLessThan(2);
+});

@@ -70,22 +70,82 @@ describe('support roles', () => {
     expect(ally.buff?.actions).toBe(2);
   });
 
-  it('守護全員が近くの味方を守る。瀕死の味方を優先し、本人・敵・範囲外には効かない', () => {
+  it('守護は全員、近くの味方への一撃を軽減せずに代わりに受ける', () => {
     for (const hero of HERO_LIST.filter(h => heroTypeOf(h.id) === 'guard')) {
       const b = new Battle(setup([hero.id, 'storm'], ['storm']));
       const [g, ally, foe] = b.tanks;
-      Object.assign(ally, { x: g.x + 150, y: g.y });
-      expect(b.guardFactor(g)).toBe(1);
-      expect(b.guardFactor(foe)).toBe(1);
-      expect(b.guardFactor(ally)).toBeLessThanOrEqual(.85);
-      ally.hp = ally.maxHp / 2;
-      expect(b.guardFactor(ally)).toBeLessThanOrEqual(.75);
-      ally.x += 100;
+      Object.assign(ally, { x: g.x + 80, y: g.y + 80 });
+      expect(b.interceptorFor(ally)).toBeNull();
+      ally.y = g.y;
+      ally.x = g.x + (hero.id === 'seraph_knight' ? 110 : 85);
       expect(b.guardFactor(ally)).toBe(1);
+      expect(b.interceptorFor(ally)).toBe(g);
+      expect(b.interceptorFor(g)).toBeNull();
+      expect(b.interceptorFor(foe)).toBeNull();
+      ally.hp = 100;
+      const api = b as unknown as { iaiStrike(a: typeof g, o: typeof g, w: string, base: number): void };
+      api.iaiStrike(foe, ally, 'iai', 200);
+      expect(ally.hp).toBe(100);
+      expect(g.hp).toBeLessThan(g.maxHp);
+      expect(b.contrib.totals().get(g.id)?.prevented).toBe(100);
+      ally.x += 100;
+      expect(b.interceptorFor(ally)).toBeNull();
       ally.x = g.x;
       g.alive = false;
-      expect(b.guardFactor(ally)).toBe(1);
+      expect(b.interceptorFor(ally)).toBeNull();
     }
+  });
+
+  it('守護のそばでは貫通弾が味方で止まり、離れると貫通する', () => {
+    const b = new Battle(setup(['storm'], ['storm', 'guardian', 'storm']));
+    const [, ally, g, rear] = b.tanks;
+    Object.assign(ally, { x: 400, y: 130 });
+    Object.assign(g, { x: 400, y: 65 });
+    Object.assign(rear, { x: 440, y: 130 });
+    const shoot = () => simulateShot(b.env(), { id: 1, ownerId: 0, weaponId: 'bullet_pierce', generation: 0,
+      x: 345, y: 118, vx: 1150, vy: 0, t: 1, prevVy: 0, warhead: WEAPONS.bullet_pierce.warhead,
+      alive: true, pierceLeft: WEAPONS.bullet_pierce.pierce }).impacts;
+    expect(shoot().map(i => i.tankId)).toEqual([ally.id]);
+    g.y = 40;
+    expect(shoot().filter(i => i.passMult !== undefined).map(i => i.tankId)).toEqual([ally.id, rear.id]);
+  });
+
+  it('同じ爆風のダメージと足止めは守護だけが一度受け、遠い味方には当たる', () => {
+    const b = new Battle(setup(['guardian', 'storm', 'storm'], ['storm']));
+    const [g, ally, far, enemy] = b.tanks;
+    b.tanks.forEach((u, i) => Object.assign(u, { x: [200, 240, 300, 600][i], y: 300 }));
+    const api = b as unknown as { resolveImpact(p: unknown, c: unknown): void };
+    api.resolveImpact({ id: 2, ownerId: enemy.id, weaponId: 'normal', generation: 0,
+      warhead: { ...WEAPONS.normal.warhead, blastRadius: 140, root: true }, x: 240, y: 288 },
+      { kind: 'tank', x: 240, y: 288, tankId: ally.id });
+    expect(b.eventLog.filter(e => e.type === 'damage' && e.unitId === g.id)).toHaveLength(1);
+    expect(ally.hp).toBe(ally.maxHp);
+    expect(ally.rooted).toBeFalsy();
+    expect(g.rooted).toBe(true);
+    expect(far.hp).toBeLessThan(far.maxHp);
+  });
+
+  it('守護が複数でも近い1人の盾とHPだけで受ける。倒れたあとの攻撃は消さない', () => {
+    const b = new Battle(setup(['guardian', 'baldo', 'storm'], ['storm']));
+    const [far, near, ally, enemy] = b.tanks;
+    b.tanks.forEach((u, i) => Object.assign(u, { x: [250, 270, 330, 600][i], y: 300 }));
+    near.shield = 500;
+    const api = b as unknown as { resolveImpact(p: unknown, c: unknown): void };
+    const shoot = () => api.resolveImpact(
+      { id: 1, ownerId: enemy.id, weaponId: 'normal', generation: 0, warhead: { ...WEAPONS.normal.warhead, blastRadius: 0, directOnly: true }, x: ally.x, y: ally.y - 10 },
+      { kind: 'tank', x: ally.x, y: ally.y - 10, tankId: ally.id });
+    shoot();
+    expect(near.shield ?? 0).toBeLessThan(500);
+    expect(ally.hp).toBe(ally.maxHp);
+    expect(far.hp).toBe(far.maxHp);
+    expect(b.eventLog.filter(e => e.type === 'intercept')).toHaveLength(1);
+    near.shield = 0;
+    near.hp = 1;
+    far.x = 50;
+    shoot();
+    expect(near.alive).toBe(false);
+    shoot();
+    expect(ally.hp).toBeLessThan(ally.maxHp);
   });
 
   it('a guard aura reduces damage to nearby allies but not to itself', () => {

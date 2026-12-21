@@ -397,7 +397,7 @@ export type BattleEvent =
   | { type: 'leap'; tick: number; unitId: number; x: number; y: number; facing: 1 | -1 }
   | { type: 'guard'; tick: number; unitId: number; x: number; y: number }
   | { type: 'hide'; tick: number; unitId: number; x: number; y: number; reveal?: boolean }
-  | { type: 'intercept'; tick: number; unitId: number; guardId: number; x: number; y: number; saved?: number }
+  | { type: 'intercept'; tick: number; fromX: number; unitId: number; guardId: number; x: number; y: number; saved?: number }
   | { type: 'island'; tick: number; x: number; y: number; w: number; cells: number }
   | { type: 'iai'; tick: number; unitId: number; weaponId: WeaponId; fromX: number; fromY: number; x: number; y: number; targets: { x: number; y: number }[] }
   | { type: 'smoke'; tick: number; unitId: number; fromX: number; fromY: number; x: number; y: number; boost?: number; target?: { x: number; y: number } }
