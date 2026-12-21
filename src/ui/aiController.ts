@@ -4,7 +4,6 @@ import { isSwordUnit, planSwordStep, swordWalkLeft } from '../ai/swordAi';
 import { wantsFlap } from '../ai/traverse';
 import type { ShotCandidate } from '../ai/ai';
 import type { Battle } from '../core/battle';
-import { WEAPONS } from '../data/weapons';
 import type { BattleCommand } from '../core/types';
 
 type Stage = 'wait' | 'move' | 'aim' | 'fire' | 'sword' | 'done';
@@ -117,9 +116,12 @@ export class AiController {
   }
 
   private afterSwordPlan(plan: AiPlan) {
-    // 壁を建てるわざは当たらなくても意味がある（射手との間に建てる。DECISIONS 259）
-    if (plan.shot && (plan.shot.expectedDamage > 0 || (WEAPONS[plan.shot.weaponId].warhead.wall && plan.shot.score > 0))) {
-      this.target = plan.shot;
+    // 壁と影渡りは直接ダメージがなくても、有効な設置先・着地点なら使う。
+    const shot = plan.shot;
+    const w = shot && this.battle.weaponFor(this.battle.tanks[this.unitId], shot.weaponId);
+    const setup = w && (w.warhead.wall || (w.smoke && 'boost' in w.smoke));
+    if (shot && (shot.expectedDamage > 0 || (setup && shot.score > 0))) {
+      this.target = shot;
       this.beginAim();
       return;
     }

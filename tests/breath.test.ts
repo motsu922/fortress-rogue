@@ -72,6 +72,7 @@ describe('グレンの竜炎の咆哮', () => {
     b.terrain.cells.fill(0);
     b.terrain.cells.fill(1, y * b.terrain.width);
     b.tanks.forEach((t, i) => Object.assign(t, { x: [200, 280, 620, 360, 90][i], y, slope: 0, grounded: true }));
+    b.zones.push({ kind: 'fire', ownerId: 0, id: 300, team: 0, x: 200, y, radius: 40, turnsLeft: 3, amount: 0 });
     readySkill(b.tanks[0], 'flame_wave');
     expect(b.apply({ type: 'weapon', weaponId: 'flame_wave' })).toBe(true);
     b.apply({ type: 'aim', angle: 0 });
@@ -96,6 +97,10 @@ describe('グレンの竜炎の咆哮', () => {
     for (const realtime of [false, true]) {
       const initial = { ...setup().record().setup, realtime };
       const b = new Battle(initial);
+      waitForSkill(b, 'fire_field', 0);
+      expect(b.apply({ type: 'weapon', weaponId: 'fire_field' }, 0)).toBe(true);
+      expect(b.apply({ type: 'fire' }, 0)).toBe(true);
+      for (let i = 0; i < 500 && b.projectiles.length; i++) b.step();
       waitForSkill(b, 'flame_wave', 0);
       expect(b.apply({ type: 'weapon', weaponId: 'flame_wave' }, 0)).toBe(true);
       b.apply({ type: 'aim', angle: 10 }, 0);

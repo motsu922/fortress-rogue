@@ -520,7 +520,7 @@ const SWORD: Record<'leap' | 'slash' | 'stab' | 'guard' | 'iai' | 'smoke_step' |
   },
   smoke_step: {
     id: 'smoke_step', name: '煙幕・影渡り', short: 'VEIL',
-    description: '煙玉の着弾点に瞬間移動。次の居合い斬りか紅月一閃の威力が1.5倍になる。',
+    description: '煙玉の着弾点に瞬間移動。分身が次の一撃を防ぎ、次の手番までの待ち時間が半分。次の居合い斬りか紅月一閃を強化する。',
     delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 520, mass: 1, gravityScale: 1, windFactor: 1,
     cooldownTurns: 2, smoke: { boost: 1.5 }, warhead: NO_WARHEAD,
     fx: { color: 0x65ffdf, trailColor: 0x27adac, explosionScale: 0, shake: 1 },

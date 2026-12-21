@@ -654,7 +654,7 @@ function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile,
     const actual = battle.weaponFor(me, weaponId);
     if (isSwordMove(actual) || actual.instant || actual.cast) continue;
     // クールダウン中のわざは使えない（ターン制）
-    if (!battle.realtime && battle.turnCdLeft(shooter, weaponId) > 0) continue;
+    if (battle.fieldLock(shooter, weaponId) || (!battle.realtime && battle.turnCdLeft(shooter, weaponId) > 0)) continue;
     // スタミナが足りないわざは使えない（DECISIONS 407。二度撃ち・星門の2発目は使わない）
     if (!battle.mustShoot && !battle.canAfford(shooter, weaponId)) continue;
     if (WEAPONS[weaponId].carry && !carryAlly(me, tanks)) continue;
@@ -757,6 +757,7 @@ function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile,
 /** 一斉射撃・アンコールの見積もり（点はダメージと同じくらいの大きさ） */
 export function castValue(battle: Battle, me: TankState, cast: CastKind): number {
   if (cast === 'hail') {
+    if (battle.fieldLock(me, 'blizzard')) return 0;
     const w = battle.weaponFor(me, 'blizzard');
     return battle.hailTargets(me, w).reduce((sum, o) => {
       const hit = battle.hitFor(me, o, o.x, o.y - 8, o.id, w.warhead, w.id, { preview: true });
@@ -1204,6 +1205,7 @@ export class ShotSearch {
     const pStep = this.profile.powerStep * 1.5;
     const jitter = rng.range(0, aStep);
     for (const weaponId of weapons) {
+      if (battle.fieldLock(shooter, weaponId)) continue;
       const actual = battle.weaponFor(shooter, weaponId);
       if (actual.cast === 'hail') {
         const score = castValue(battle, shooter, actual.cast);

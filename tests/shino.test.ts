@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AiController } from '../src/ui/aiController';
 import { Battle } from '../src/core/battle';
 import { readySkill } from './skillSetup';
 import { FIXED_DT } from '../src/data/balance';
@@ -79,6 +80,18 @@ describe('盗賊の斬り抜け', () => {
 });
 
 describe('シノ', () => {
+  it('オートは居合いが届かない相手へ、直接ダメージのない影渡りで接近する', () => {
+    const b = stage(), me = b.tanks[0];
+    readySkill(me, 'smoke_step');
+    for (const enemy of b.tanks.filter(t => t.team !== me.team)) enemy.x = me.x + 410;
+    const ai = new AiController(b);
+    ai.begin(me.id);
+    for (let i = 0; i < 2000 && b.phase === 'aiming'; i++) {
+      ai.update(FIXED_DT);
+      b.step();
+    }
+    expect(me.lastWeaponId).toBe('smoke_step');
+  });
   it('召喚に参加し、3つのわざの絵と立ち絵、戦闘の絵が揃う', () => {
     const d = TANKS.shino;
     expect(HERO_LIST).toContain(d);
@@ -124,8 +137,10 @@ describe('シノ', () => {
     throwAt(b, 'smoke_step', 230);
     expect(t.x).toBe(230);
     expect(t.smokeBoost).toBeCloseTo(1.5);
+    expect(t.decoy).toBe(true);
     expect(b.drainEvents().some(e => e.type === 'damage')).toBe(false);
     nextTurn(b);
+    expect(t.decoy).toBe(false);
     b.apply({ type: 'weapon', weaponId: 'iai' });
     b.apply({ type: 'aim', angle: 0 });
     expect(b.apply({ type: 'fire' })).toBe(true);
@@ -133,6 +148,21 @@ describe('シノ', () => {
     expect(hits).toHaveLength(2);
     expect(hits[0].amount).toBe(hits[1].amount);
     expect(t.smokeBoost).toBeUndefined();
+  });
+
+  it('影渡りで次の手番までの待ち時間が半分になり、分身は最初の一撃だけを防ぐ', () => {
+    const b = stage(), [t, foe] = b.tanks;
+    const start = t.nextTime;
+    const wait = b.delayFor(t, true);
+    throwAt(b, 'smoke_step', 230);
+    const api = b as unknown as { iaiStrike(a: typeof t, o: typeof t, id: WeaponId, base: number): void };
+    const hit = () => api.iaiStrike(foe, t, 'iai', 50);
+    hit();
+    expect(t.hp).toBe(t.maxHp);
+    hit();
+    expect(t.hp).toBeLessThan(t.maxHp);
+    for (let i = 0; i < 500 && t.nextTime === start; i++) b.step();
+    expect(t.nextTime - start).toBe(Math.round(wait / 2));
   });
 
   it('一閃は強化を消費し、近くの味方と2番目の敵に当てない。範囲外では移動のみ', () => {

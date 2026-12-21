@@ -1,4 +1,5 @@
-import { TANKS } from '../src/data/tanks';
+import { heroTypeOf } from '../src/data/heroTypes';
+import { HERO_LIST, TANKS } from '../src/data/tanks';
 import type { TankDef } from '../src/data/tanks';
 import { describe, expect, it } from 'vitest';
 import { planAiAction } from '../src/ai/ai';
@@ -67,6 +68,24 @@ describe('support roles', () => {
     detonate(b, 0, 'rally', 300, ally.y - 4);
     expect(b.firepowerOf(ally)).toBeCloseTo(base * 1.3);
     expect(ally.buff?.actions).toBe(2);
+  });
+
+  it('守護全員が近くの味方を守る。瀕死の味方を優先し、本人・敵・範囲外には効かない', () => {
+    for (const hero of HERO_LIST.filter(h => heroTypeOf(h.id) === 'guard')) {
+      const b = new Battle(setup([hero.id, 'storm'], ['storm']));
+      const [g, ally, foe] = b.tanks;
+      Object.assign(ally, { x: g.x + 150, y: g.y });
+      expect(b.guardFactor(g)).toBe(1);
+      expect(b.guardFactor(foe)).toBe(1);
+      expect(b.guardFactor(ally)).toBeLessThanOrEqual(.85);
+      ally.hp = ally.maxHp / 2;
+      expect(b.guardFactor(ally)).toBeLessThanOrEqual(.75);
+      ally.x += 100;
+      expect(b.guardFactor(ally)).toBe(1);
+      ally.x = g.x;
+      g.alive = false;
+      expect(b.guardFactor(ally)).toBe(1);
+    }
   });
 
   it('a guard aura reduces damage to nearby allies but not to itself', () => {

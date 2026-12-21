@@ -22,6 +22,9 @@ export function masterSkill(id: TankId, w: WeaponDef, delays = DEFAULT_DELAYS): 
     if (cd === 0) return bonus('HP割合が低い味方に最大HP8%の盾', {}, 'shield');
     if (cd >= 2) return bonus('HP割合が低い味方の次の攻撃＋20%', {}, 'inspire');
   }
+  if ((id === 'glen' && w.id === 'fire_field') || (id === 'setsuna' && w.id === 'frozen_ground'))
+    return bonus('初手から設置・変身可能', {}, 'opening');
+  if (id === 'glen' && w.id === 'flame_wave') return bonus('火の海で毎手番使える', { cooldownTurns: 0 });
   if (w.cast === 'hail') return bonus('雹の半径＋20%', scaleWeaponArea(w, 1, 1.2));
   if (cd === 1 || (cd > 0 && w.id === 'smoke_step')) {
     return bonus('初手から使用可能', {}, 'opening');

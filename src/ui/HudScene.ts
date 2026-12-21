@@ -898,7 +898,7 @@ export class HudScene extends Phaser.Scene {
     const list = t ? this.bs.battle.defOf(t).weapons : [];
     const i = t ? list.indexOf(t.weaponId) : -1;
     const btn = this.weaponBtns[i];
-    if (!t || i < 0 || !btn || !btn.visible || this.bs.battle.turnCdLeft(t, t.weaponId) > 0) return void glow.setVisible(false);
+    if (!t || i < 0 || !btn || !btn.visible || this.bs.battle.fieldLock(t, t.weaponId) || this.bs.battle.turnCdLeft(t, t.weaponId) > 0) return void glow.setVisible(false);
     // 枠はアイコンの絵に合わせる（ボタンの中心は名前の分だけ下にあるので、そこに置くとずれる）
     const ic = btn.iconImg;
     const sl = skillSlot(i, list.length);
@@ -932,7 +932,7 @@ export class HudScene extends Phaser.Scene {
     if (!a || !bs.isPlayerTurn || this.fireHold || this.pauseLayer || this.cine ||
         this.jog.pointerId !== -1 || this.pad.pointerId !== -1 || this.pinch || this.zoomBarId !== -1 ||
         bs.jumpMode || bs.hookMode || p.rightButtonDown()) return false;
-    if (b.turnCdLeft(a, a.weaponId) > 0 || (bs.aimable && (!a.grounded || b.phase !== 'aiming' || !b.canAfford(a, a.weaponId)))) return false;
+    if (b.fieldLock(a, a.weaponId) || b.turnCdLeft(a, a.weaponId) > 0 || (bs.aimable && (!a.grounded || b.phase !== 'aiming' || !b.canAfford(a, a.weaponId)))) return false;
     if (bs.powerCharge) bs.powerRelease(false);
     this.fireHold = { pointer: p, since: performance.now(), mode: bs.aimable ? 'pending' : 'tap',
       unit: a.id, turn: b.turn, weapon: a.weaponId };
@@ -948,7 +948,7 @@ export class HudScene extends Phaser.Scene {
     if (!a || !bs.isPlayerTurn || a.id !== h.unit || b.turn !== h.turn || a.weaponId !== h.weapon ||
         this.pauseLayer || this.cine || bs.jumpMode || bs.hookMode || bs.powerCharge ||
         (h.mode === 'tap' ? bs.aimable : !bs.aimable || !a.grounded || b.phase !== 'aiming' ||
-          !b.canAfford(a, a.weaponId) || b.turnCdLeft(a, a.weaponId) > 0)) return this.releaseAim();
+          !b.canAfford(a, a.weaponId) || b.fieldLock(a, a.weaponId) || b.turnCdLeft(a, a.weaponId) > 0)) return this.releaseAim();
     if (h.mode !== 'pending' || fireHoldProgress(performance.now() - h.since) < 1) return;
     h.mode = 'aim';
     bs.beginHeldAim();
@@ -1588,6 +1588,8 @@ export class HudScene extends Phaser.Scene {
     if (this.fireHold) this.releaseAim();
     const a = this.bs.battle.active;
     const w = a ? this.bs.battle.weaponFor(a, wid) : WEAPONS[wid];
+    const lock = a && this.bs.battle.fieldLock(a, wid);
+    if (lock) return this.flash(lock);
     // 押している間の構えは、押した瞬間・離した瞬間に扱う
     if (this.bs.realtime && isHoldGuard(w)) return;
     // わざはこの手番にもう使った（DECISIONS 427）
@@ -2681,13 +2683,14 @@ export class HudScene extends Phaser.Scene {
       this.weaponBtns.forEach((btn, i) => {
         const wid = hdef.weapons[i];
         const left = b.turnCdLeft(shown, wid);
-        const selected = !left && wid === shown.weaponId;
-        btn.setEnabled(mine && (b.realtime || b.usable(shown, wid))).setSelected(selected);
+        const field = b.fieldLock(shown, wid);
+        const selected = !field && !left && wid === shown.weaponId;
+        btn.setEnabled(mine && !field && (b.realtime || b.usable(shown, wid))).setSelected(selected);
         if (btn.iconImg) btn.iconImg.setAlpha(selected ? 1 : 1 - this.bs.aimFocus * 0.65);
         btn.sub?.setAlpha(selected ? 1 : 1 - this.bs.aimFocus * 0.55);
         const lock = this.skillLocks[i];
         if (!lock) return;
-        const want = left > 0 ? `あと${left}ターン` : mine && !b.canAfford(shown, wid) ? '使用済み' : '';
+        const want = left > 0 ? `あと${left}ターン` : field ?? (mine && !b.canAfford(shown, wid) ? '使用済み' : '');
         if (lock.text !== want) lock.setText(want);
         lock.setVisible(!!want && btn.visible).setAlpha(mine ? 1 : 0.65);
       });

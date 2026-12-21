@@ -383,6 +383,7 @@ export class Battle {
   private settleTicks = 0;
   private windTimer = 0;
   private actionFired = false;
+  private smokeLanded = false;
   /** 星門（DECISIONS 382）：1つ目の門を開いた弾が着いたら、手番を終えずに狙いへ戻る */
   private gateResume = false;
   /** スタミナ制（DECISIONS 407）：この手番を終える指示が出た（続けて動かない） */
@@ -1118,7 +1119,7 @@ export class Battle {
   }
   /** いま使えるか（クールダウンが明けていて、スタミナが足りる） */
   usable(t: TankState, id: WeaponId): boolean {
-    return this.turnCdLeft(t, id) === 0 && this.canAfford(t, id);
+    return !this.fieldLock(t, id) && this.turnCdLeft(t, id) === 0 && this.canAfford(t, id);
   }
   /** スタミナを使う。わざ（構え・隠れ身・影分身を除く）は手番の行動を使い切る（移動＋わざ1回。DECISIONS 427） */
   private spend(t: TankState, id: WeaponId): void {
@@ -1140,9 +1141,21 @@ export class Battle {
     const form = this.defOf(t).fieldForm;
     if (!form) return undefined;
     if (form.normal.move === 'dragon_leap' && t.charging && t.chargeWeapon === 'normal') return form;
+    return this.onFormField(t, form.element) ? form : undefined;
+  }
+
+  /** 着地まで続く変身演出とは別に、足元に有効な場があるかを調べる。 */
+  fieldLock(t: TankState, id: WeaponId): string | undefined {
+    const d = this.defOf(t);
+    if (!d.fieldForm || id !== d.weapons[2]) return;
+    const element = d.fieldForm.element;
+    if (!t.alive || !this.onFormField(t, element)) return element === 'fire' ? '火の海で使用' : '氷の上で使用';
+  }
+
+  private onFormField(t: TankState, element: 'fire' | 'ice'): boolean {
     return this.zones.some(z => z.turnsLeft > 0 &&
-      (z.kind === form.element || (form.element === 'ice' && z.kind === 'frost')) &&
-      Math.hypot(t.x - z.x, t.y - 8 - z.y) <= z.radius) ? form : undefined;
+      (z.kind === element || (element === 'ice' && z.kind === 'frost')) &&
+      Math.hypot(t.x - z.x, t.y - 8 - z.y) <= z.radius);
   }
 
   /** 設置技を実際に放った時だけ足元にも場を作る。重ね撃ちでは自分の足元の場を更新する。 */
@@ -1214,16 +1227,23 @@ export class Battle {
   /** 守護：近くに味方の騎士がいれば被ダメージを軽減（自分自身は対象外） */
   guardFactor(target: TankState): number {
     const g = this.guardAuraOf(target);
-    return g ? this.defOf(g).auraGuard!.mult : 1;
+    return g ? this.coverMult(g, target) : 1;
+  }
+
+  private coverMult(g: TankState, target: TankState): number {
+    const aura = this.defOf(g).auraGuard!;
+    return target.hp * 2 <= target.maxHp ? Math.min(aura.mult, aura.criticalMult ?? 1) : aura.mult;
   }
   /** 守護の騎士（近くにいる、自分以外の味方） */
   guardAuraOf(target: TankState): TankState | null {
+    let best: TankState | null = null;
     for (const g of this.tanks) {
       const gd = this.defOf(g).auraGuard;
-      if (!gd || !g.alive || g.id === target.id || g.team !== target.team) continue;
-      if (Math.abs(g.x - target.x) <= gd.radius && Math.abs(g.y - target.y) <= gd.radius) return g;
+      if (!gd || !g.alive || g.dormant || g.id === target.id || g.team !== target.team) continue;
+      if (Math.abs(g.x - target.x) <= gd.radius && Math.abs(g.y - target.y) <= gd.radius &&
+          (!best || this.coverMult(g, target) < this.coverMult(best, target))) best = g;
     }
-    return null;
+    return best;
   }
 
   /**
@@ -1383,7 +1403,7 @@ export class Battle {
         t.power = Math.round(Math.max(POWER_MIN, Math.min(POWER_MAX, cmd.power)) * 10) / 10;
         break;
       case 'weapon':
-        if (!def.weapons.includes(cmd.weaponId)) return false;
+        if (!def.weapons.includes(cmd.weaponId) || this.fieldLock(t, cmd.weaponId)) return false;
         // クールダウン中のわざは選べない
         if (this.turnCdLeft(t, cmd.weaponId) > 0) return false;
         if (this.mustShoot && !this.canForceShot(t, cmd.weaponId)) return false;
@@ -1413,6 +1433,7 @@ export class Battle {
         break;
       }
       case 'fire': {
+        if (this.fieldLock(t, t.weaponId)) return false;
         const w = this.weaponOf(t);
         if (this.mustShoot && !this.canForceShot(t, w.id)) return false;
         if (w.melee || w.leap || w.guard) {
@@ -1509,7 +1530,7 @@ export class Battle {
         t.power = Math.round(Math.max(POWER_MIN, Math.min(POWER_MAX, cmd.power)) * 10) / 10;
         break;
       case 'weapon':
-        if (!def.weapons.includes(cmd.weaponId)) return false;
+        if (!def.weapons.includes(cmd.weaponId) || this.fieldLock(t, cmd.weaponId)) return false;
         t.weaponId = cmd.weaponId;
         break;
       case 'face':
@@ -1531,6 +1552,7 @@ export class Battle {
         break;
       }
       case 'fire': {
+        if (this.fieldLock(t, t.weaponId)) return false;
         const w = this.weaponOf(t);
         if (stunned || this.cooldownLeft(t, t.weaponId) > 0) return false;
         // 構えたまま別のわざを使うと、構えは解ける
@@ -2719,6 +2741,9 @@ export class Battle {
       this.teleport(owner, at);
       const event = { tick: this.tick, unitId: owner.id, ...from, ...at };
       if ('boost' in smoke) {
+        if (!this.realtime) this.smokeLanded = true;
+        owner.decoy = true;
+        this.emit({ type: 'status', tick: this.tick, unitId: owner.id, sourceId: owner.id, kind: 'decoy', value: 1, x: owner.x, y: owner.y });
         owner.smokeBoost = lvBonus(smoke.boost, this.skillLevel(owner, p.weaponId), this.starSkillMult(owner));
         this.emit({ type: 'smoke', ...event, boost: owner.smokeBoost });
       } else {
@@ -3987,7 +4012,7 @@ export class Battle {
     if (w.melee || w.leap || w.guard || w.instant || w.cast) return false;
     if (w.warhead.gate) return false;
     if (w.carry && !this.carryTarget(t)) return false;
-    return this.turnCdLeft(t, weaponId) <= 0;
+    return !this.fieldLock(t, weaponId) && this.turnCdLeft(t, weaponId) <= 0;
   }
 
   private closeGate(g: Battle['gates'][number]): void {
@@ -4365,7 +4390,7 @@ export class Battle {
     if (attackZone) f.push({ id: attackZone.ownerId, m: TEAM_PLAY.wing.attack });
     if (sanc) f.push({ id: sanc.ownerId, m: 0.75 });
     const aura = this.guardAuraOf(target);
-    if (aura) f.push({ id: aura.id, m: this.defOf(aura).auraGuard!.mult });
+    if (aura) f.push({ id: aura.id, m: this.coverMult(aura, target) });
     // 弾の改造（DECISIONS 396）：改造した弾の一撃は、改造した人に 1/3 の取り分（×1.5 と見る）
     if (this.curModBy !== undefined && this.tanks[this.curModBy]?.team === owner.team && this.curModBy !== owner.id) f.push({ id: this.curModBy, m: MOD_CREDIT });
     // 決闘（DECISIONS 396）：決闘の相手がほかの人へ撃った一撃が半分になった分は、仕掛けた本人が防いだ
@@ -4787,6 +4812,7 @@ export class Battle {
     const t = this.active;
     if (t) {
       let delay = this.delayFor(t, this.actionFired);
+      if (this.smokeLanded) delay = Math.round(delay / 2);
       // スロウ：次のゲージも遅く溜まる
       if (!this.realtime && t.slow && t.slow.turns > 0) {
         const slowed = Math.round(delay / (1 - t.slow.rate));
@@ -5201,7 +5227,9 @@ export class Battle {
       if (t.lastActSeq > 0) {
         for (const k of Object.keys(t.turnCd) as WeaponId[]) t.turnCd[k] = Math.max(0, (t.turnCd[k] ?? 0) - 1);
       }
-      if (this.turnCdLeft(t, t.weaponId) > 0) t.weaponId = this.defOf(t).weapons.find((w) => this.turnCdLeft(t, w) === 0) ?? t.weaponId;
+    }
+    if (this.turnCdLeft(t, t.weaponId) > 0 || this.fieldLock(t, t.weaponId)) {
+      t.weaponId = this.defOf(t).weapons.find(w => !this.fieldLock(t, w) && this.turnCdLeft(t, w) === 0) ?? t.weaponId;
     }
     t.cooldowns = {};
     // 盾の構え・隠れ身は自分の次の手番で解ける
@@ -5243,6 +5271,7 @@ export class Battle {
     if (t.flameDrain && !t.buff) t.flameDrain = undefined;
     if (t.flameAura && !t.buff) t.flameAura = undefined;
     // 固有スキルの状態：分身は自分の手番で消える。月は満ちる（大技の後は新月へ）
+    this.smokeLanded = false;
     t.decoy = false;
     const mc = this.defOf(t).moonCycle;
     if (mc) {

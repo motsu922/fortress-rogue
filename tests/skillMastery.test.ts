@@ -85,9 +85,10 @@ describe('スキルLv5', () => {
     const before = stage('shino', { smoke_step: 4 });
     expect(before.turnCdLeft(before.tanks[0], 'smoke_step')).toBe(2);
   });
-  it('グレンの咆哮は初手に、セツナの雹は広範囲に', () => {
+  it('グレンの咆哮は炎上で毎手番、セツナの雹は広範囲に', () => {
     const g = stage('glen', { flame_wave: 5 });
-    expect(g.turnCdLeft(g.tanks[0], 'flame_wave')).toBe(0);
+    expect(g.turnCooldown(g.weaponFor(g.tanks[0], 'flame_wave'))).toBe(0);
+    expect(g.usable(g.tanks[0], 'flame_wave')).toBe(false);
     expect(g.turnCdLeft(g.tanks[1], 'flame_wave')).toBe(1);
     const s = stage('setsuna', { blizzard: 5 });
     const radius = (i: number) => s.weaponFor(s.tanks[i], 'blizzard').warhead.zone!.radius;

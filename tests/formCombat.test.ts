@@ -29,6 +29,33 @@ function transform(b: Battle) {
   b.zones.push({ kind: form.element, ownerId: 0, id: 300, team: 0, x: t.x, y: t.y - 8, radius: 42, turnsLeft: 3, amount: 0 });
 }
 
+describe('変身技の足元判定', () => {
+  for (const hero of ['glen', 'setsuna'] as const) it(hero + 'は場の中でだけ選択・発動できる', () => {
+    const b = floor(hero), me = b.tanks[0], id = b.defOf(me).weapons[2];
+    readySkill(me, id);
+    expect(b.usable(me, id)).toBe(false);
+    expect(b.apply({ type: 'weapon', weaponId: id })).toBe(false);
+    const search = new ShotSearch(b, me.id, 'hard', b.aiRng, [id]);
+    search.run(100);
+    expect(search.result).toBeFalsy();
+    transform(b);
+    const zone = b.zones[0];
+    zone.team = 1;
+    if (hero === 'setsuna') zone.kind = 'frost';
+    expect(b.usable(me, id)).toBe(true);
+    expect(b.apply({ type: 'weapon', weaponId: id })).toBe(true);
+    me.x += zone.radius + 1;
+    expect(b.apply({ type: 'fire' })).toBe(false);
+    expect(b.turnCdLeft(me, id)).toBe(0);
+    expect(b.actionUsed(me)).toBe(false);
+    me.x = zone.x;
+    zone.turnsLeft = 0;
+    expect(b.apply({ type: 'fire' })).toBe(false);
+    zone.turnsLeft = 1;
+    expect(b.apply({ type: 'fire' })).toBe(true);
+  });
+});
+
 describe('変身時の1枠目', () => {
   it('場を出入りすると通常攻撃だけが切り替わる。赤星は移動技の進化になる', () => {
     for (const hero of ['glen', 'setsuna'] as const) {
@@ -92,6 +119,8 @@ describe('セツナの雪嵐の遠吠え', () => {
     left.x = me.x - HAIL.radius;
     far.x = me.x + HAIL.radius + 1;
     expect(b.hailTargets(me)).toEqual([left, right]);
+    expect(castValue(b, me, 'hail')).toBe(0);
+    transform(b);
     expect(castValue(b, me, 'hail')).toBeGreaterThan(0);
     readySkill(me, 'blizzard');
     const search = new ShotSearch(b, me.id, 'hard', b.aiRng, ['blizzard']);
@@ -106,25 +135,28 @@ describe('セツナの雪嵐の遠吠え', () => {
       const hp = right.hp;
       for (let i = 1; i < interval; i++) b.step();
       expect(right.hp).toBe(hp);
-      expect(b.zones).toHaveLength(0);
+      expect(b.zones).toHaveLength(1);
       b.step();
       expect(right.hp).toBeLessThan(hp);
     }
     expect(b.hailSeconds).toBeNull();
     expect(b.eventLog.filter(e => e.type === 'damage').map(e => e.unitId)).toEqual([2, 3, 2, 3, 2, 3]);
     for (const o of [me, friend, far]) expect(o.hp).toBe(o.maxHp);
-    expect(b.zones).toHaveLength(1);
-    expect(b.zones[0]).toMatchObject({ x: me.x, y: me.y - 8, kind: 'frost', radius: HAIL.radius, turnsLeft: 2 });
+    expect(b.zones).toHaveLength(2);
+    expect(b.zones[1]).toMatchObject({ x: me.x, y: me.y - 8, kind: 'frost', radius: HAIL.radius, turnsLeft: 2 });
     expect(b.fieldFormOf(me)?.element).toBe('ice');
   });
   it('赤星の吹雪の拡大・延長を引き継ぎ、同時行動でも再生できる', () => {
     const initial = { ...floor('setsuna', 12).record().setup, realtime: true };
     const b = new Battle(initial);
-    b.apply({ type: 'weapon', weaponId: 'blizzard' }, 0);
+    expect(b.apply({ type: 'weapon', weaponId: 'frozen_ground' }, 0)).toBe(true);
+    expect(b.apply({ type: 'fire' }, 0)).toBe(true);
+    expect(b.apply({ type: 'weapon', weaponId: 'blizzard' }, 0)).toBe(true);
     expect(b.apply({ type: 'fire' }, 0)).toBe(true);
     for (let i = 0; i < 200 && b.hailSeconds !== null; i++) b.step();
-    expect(b.zones[0].radius).toBeGreaterThan(HAIL.radius);
-    expect(b.zones[0].turnsLeft).toBe(3);
+    const frost = b.zones.find(z => z.kind === 'frost')!;
+    expect(frost.radius).toBeGreaterThan(HAIL.radius);
+    expect(frost.turnsLeft).toBe(3);
     const replay = Battle.replay(initial, b.commandLog, b.tick);
     expect(replay.stateHash()).toBe(b.stateHash());
     expect(replay.zones).toEqual(b.zones);

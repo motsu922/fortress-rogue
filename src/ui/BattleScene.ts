@@ -974,7 +974,7 @@ export class BattleScene extends Phaser.Scene {
   /** いまのわざが角度と強さで狙うものか（構え・斬撃・押すだけのわざは狙わない） */
   get aimable(): boolean {
     const a = this.battle.active;
-    if (!a || !this.isPlayerTurn || this.battle.turnCdLeft(a, a.weaponId) > 0) return false;
+    if (!a || !this.isPlayerTurn || this.battle.fieldLock(a, a.weaponId) || this.battle.turnCdLeft(a, a.weaponId) > 0) return false;
     const w = this.battle.weaponFor(a, a.weaponId);
     return !(w.guard || (w.melee && !w.iaiBodies) || w.instant || w.cast);
   }
@@ -2556,7 +2556,7 @@ export class BattleScene extends Phaser.Scene {
     const a = this.battle.active;
     if (!a || !this.isPlayerTurn) return;
     // 練習場の全軌道も、準備中のわざでは表示しない。移動用のフックは独立。
-    if (!this.hookAim && this.battle.turnCdLeft(a, a.weaponId) > 0) return;
+    if (!this.hookAim && (this.battle.fieldLock(a, a.weaponId) || this.battle.turnCdLeft(a, a.weaponId) > 0)) return;
     if (a.defId === 'flower_fairy' && !this.hookAim && !this.hookMode) this.showFlowerHints(a);
     // 前回の軌道と着弾点（飛び道具で狙っている間・構えている間）
     const cur = this.battle.weaponFor(a, a.weaponId);

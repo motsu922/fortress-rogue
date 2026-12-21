@@ -1,3 +1,4 @@
+import { heroTypeOf } from './heroTypes';
 import type { WeaponId } from './weapons';
 import { HEAD_FIT } from './heads';
 import type { BossKitId } from './storyBosses';
@@ -299,7 +300,7 @@ export interface TankDef {
   /** 開幕の使い魔：戦闘の始めに、このわざの使い魔を自分の前に置いた状態で始まる（DECISIONS 289） */
   openingFamiliar?: WeaponId;
   /** 守護：radius 内の味方（自分以外）が受けるダメージを mult 倍 */
-  auraGuard?: { radius: number; mult: number };
+  auraGuard?: { radius: number; mult: number; criticalMult?: number };
   /** わざの組（DECISIONS 479）：ストーリーの重要な敵のわざの作り変え（data/storyBosses.ts）を、このキャラにはいつも当てる */
   kit?: BossKitId;
   /** 冥府の契約（ザカール。DECISIONS 479）：自分の使い魔が時間切れで消えるとき、その場で爆ぜて radius 内の敵に damage（攻撃力が掛かる） */
@@ -1290,7 +1291,7 @@ const LIMITED: TankDef[] = [
     weaponNames: { iai: '居合い斬り', smoke_step: '煙幕・影渡り', smoke_flash: '煙幕・紅月一閃' },
     ratings: { hp: 1, power: 5, mobility: 5, delay: 5 },
     statSkill: undefined, stabEffect: undefined, hitRefundMove: undefined,
-    trait: { name: '忍び足', text: '跳ぶときの移動力消費がなく、フックの消費は半分。煙幕で敵の間へ飛び込める。' } }),
+    trait: { name: '忍び足', text: '跳ぶときの移動力消費がなく、フックの消費は半分。影渡りで次の手番まで分身が一撃を防ぎ、次の手番までの待ち時間が半分。' } }),
   limited('vulcan', { id: 'glen', rarity: 'SSR', name: 'グレン', epithet: '火竜の拳士', nameEn: 'GLEN', role: '変身・火力',
     description: '火山の火口で竜の拳を授かった戦士。火の海に踏み込むと黒い鱗が全身を覆い、火竜の姿で豪炎を吐く。',
     maxHp: 1260, firepower: 1.16, defense: 52, initiative: 24, moveRange: 115, moveSpeed: 48, jumpMult: 1, craterMult: 1,
@@ -1299,7 +1300,7 @@ const LIMITED: TankDef[] = [
     weaponDescriptions: {
       normal: '炎の拳から火球を放つ。毒に引火、氷に溶解。火竜の姿では跳び込んで体当たりし、着地で地面を割る。',
       fire_field: '発射時に足元に火の海を作って火竜化。着いた所にも火の海が残る。どちらも自分の手番3回ぶん。炎を出ると元に戻る。',
-      flame_wave: '狙った方向に炎を扇状に吐き、範囲内の敵全員を吹き飛ばす。力が強いほど遠くまで届く。',
+      flame_wave: '火の海にいる間だけ使用可能。狙った方向に炎を扇状に吐き、範囲内の敵全員を吹き飛ばす。力が強いほど遠くまで届く。',
     },
     fieldForm: { element: 'fire', name: '火竜', sheet: 'form:glen_drake', attack: 1.65, taken: 1,
       normal: { move: 'dragon_leap', name: '火竜の爪', description: '跳び込んで敵に体当たりし、着地で地面を割る。着地までは火竜の姿を保つ。' },
@@ -1314,7 +1315,7 @@ const LIMITED: TankDef[] = [
     weaponDescriptions: {
       normal: '氷の牙を放物線で飛ばす。白狼の姿では狙った方向に6体分瞬間移動し、通り道の敵をすべて斬る。',
       frozen_ground: '発射時に足元を凍らせて白狼化。着いた所にも凍る大地を残す。自分の手番3回ぶん。敵は凍結し、仲間も氷の坂では滑る。',
-      blizzard: '自分の周りに無数のひょうを降らせ、範囲内の敵全員を3回攻撃。吹雪が2手番残り、白狼に変身。中で手番を迎えた敵にダメージを与え、歩ける距離を半分にする。',
+      blizzard: '凍る大地か吹雪の中でのみ使用可能。自分の周りに無数のひょうを降らせ、範囲内の敵全員を3回攻撃。吹雪が2手番残る。中で手番を迎えた敵にダメージを与え、歩ける距離を半分にする。',
     },
     fieldForm: { element: 'ice', name: '白狼', sheet: 'form:setsuna_wolf', attack: 1.2, taken: 0.65,
       normal: { move: 'iai', name: '白狼一閃', description: '狙った方向に6体分瞬間移動し、通り道の敵をすべて斬る。強さの調整は不要。' },
@@ -1850,6 +1851,17 @@ for (const id of Object.keys(TANKS) as TankId[]) {
 export const TANK_LIST: TankDef[] = Object.values(TANKS).filter((t) => !t.monster && !t.retired);
 /** 手に入る英雄（敵専用・練り直し中を除く。召喚・遠征の仲間・図鑑・お試しの全解放。DECISIONS 328・359） */
 export const HERO_LIST: TankDef[] = TANK_LIST.filter((t) => !t.enemyOnly && !t.shelved);
+
+// 守護タイプは本人以外を守る。既存の強い守護は維持し、軽減は重複させない。
+export const GUARD_COVER = { radius: 165, mult: 0.85, criticalMult: 0.75 };
+for (const hero of HERO_LIST) {
+  if (heroTypeOf(hero.id) !== 'guard') continue;
+  hero.auraGuard = {
+    radius: Math.max(hero.auraGuard?.radius ?? 0, GUARD_COVER.radius),
+    mult: Math.min(hero.auraGuard?.mult ?? 1, GUARD_COVER.mult),
+    criticalMult: GUARD_COVER.criticalMult,
+  };
+}
 /** 敵専用のモンスター */
 export const MONSTER_LIST: TankDef[] = MONSTERS.filter((m) => !m.swarmOnly).map((m) => TANKS[m.id]);
 /** すべてのユニット（テクスチャ生成用） */

@@ -1217,7 +1217,9 @@ export class SelectScene extends Phaser.Scene {
     const rx = x + 790;
     const RW = 370;
     c.add(sectionTitle(this, rx, y + 84, `特性【${tank.trait.name}】`, RW));
-    const tt = textJP(this, rx, y + 124, tank.trait.text, 19, COLORS.text, { wordWrap: { width: RW, useAdvancedWrap: true }, lineSpacing: 5 });
+    const guard = tank.auraGuard;
+    const traitText = guard?.criticalMult ? tank.trait.text + `\n近くの味方の被ダメージ－${Math.round((1 - guard.mult) * 100)}%。HP半分以下は－25%。` : tank.trait.text;
+    const tt = textJP(this, rx, y + 124, traitText, 19, COLORS.text, { wordWrap: { width: RW, useAdvancedWrap: true }, lineSpacing: 5 });
     c.add(tt);
     const sw = WEAPONS[sig];
     let ry = Math.max(y + 250, tt.y + tt.height + 14);
@@ -1237,7 +1239,7 @@ export class SelectScene extends Phaser.Scene {
     c.add(textJP(this, rx + RW, y + 640, '押すと大きく読める', 16, COLORS.dim).setOrigin(1, 1));
     zoomArea(this, c, rx - 6, y + 116, RW + 12, Math.min(y + 620, ry) - (y + 116), () => ({
       title: `${tank.name}の特性とわざ`,
-      body: [`特性【${tank.trait.name}】`, tank.trait.text, '', `固有スキル【${evoName(weaponLabel(tank, sig, sw.name), tiers[sig])}】`, weaponDescription(tank, sw), ...(lk ? ['', `連鎖【${lk.name}】`, linkText(lk)] : [])].join('\n'),
+      body: [`特性【${tank.trait.name}】`, traitText, '', `固有スキル【${evoName(weaponLabel(tank, sig, sw.name), tiers[sig])}】`, weaponDescription(tank, sw), ...(lk ? ['', `連鎖【${lk.name}】`, linkText(lk)] : [])].join('\n'),
     }), 'zoom-hero-trait');
   }
 

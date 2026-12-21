@@ -1027,6 +1027,11 @@ for (const [id, form, motif] of [['glen', 'glen_drake', 'drake'], ['setsuna', 's
     await waitForOwnSkills(page);
     await page.waitForTimeout(650);
     expect(await texture()).toBe('sheet_' + id);
+    await tapNamedIn(page, 'Hud', 'weapon-2');
+    expect(await page.evaluate(() => {
+      const b = (window as unknown as Win).__battleScene.battle, a = b.active!;
+      return a.weaponId === b.defOf(a).weapons[2];
+    })).toBe(false);
     await page.evaluate(() => {
       const s = (window as unknown as Win).__battleScene;
       s.setZoom(2, true);

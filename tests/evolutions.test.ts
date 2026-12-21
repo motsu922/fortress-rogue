@@ -68,7 +68,12 @@ describe('赤星のわざ進化（DECISIONS 170）', () => {
         ] });
         for (let i = 0; i < 4000 && b.phase !== 'aiming'; i++) b.step();
         b.activeId = 0;
-        readySkill(b.tanks[0], w);
+        const me = b.tanks[0];
+        if (t.fieldForm && w === t.weapons[2]) {
+          b.zones.push({ kind: t.fieldForm.element, ownerId: 0, id: 300, team: 0,
+            x: me.x, y: me.y - 8, radius: 42, turnsLeft: 3, amount: 0 });
+        }
+        readySkill(me, w);
         expect(b.apply({ type: 'weapon', weaponId: w })).toBe(true);
         b.apply({ type: 'aim', angle: 40 });
         b.apply({ type: 'power', power: 70 });
