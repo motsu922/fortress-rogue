@@ -32,8 +32,8 @@ CLAMP = (0.8, 1.25)
 
 # 両目の間隔（元絵のピクセル）。拡大図を見て手で測った値。
 EYE = {
-    'guardian': 12.5, 'storm': 11, 'vulcan': 12.5, 'vulcan_titan': 12, 'phantom_mirage': 12.5,
-    'phantom': 12, 'medic': 13, 'crimson_sword': 13, 'dragonblood': 11, 'seraph_knight': 11,
+    'guardian': 11, 'storm': 11, 'vulcan': 11, 'vulcan_titan': 11, 'phantom_mirage': 11,
+    'phantom': 11, 'medic': 11, 'crimson_sword': 13, 'dragonblood': 11, 'seraph_knight': 11,
     'elf_archer': 13, 'shadow_hunter': 11.5, 'storm_dragoon': 11, 'dusk_mage': 11.5, 'frost_witch': 12,
     'moon_witch': 11, 'star_princess': 11, 'anemone': 11.5, 'iron_gunner': 11.5, 'cat_blades': 12.5,
     'shadow_assassin': 12.5, 'shino': 11, 'glen': 11, 'setsuna': 11, 'hood_sword': 12.2, 'sakura_miko': 13, 'twilight_priest': 12,
@@ -43,7 +43,7 @@ EYE = {
     'gambler': 12, 'apprentice_mage': 11.5, 'porter': 22, 'clock_tinker': 11.5,
     # DECISIONS 558：シノは結い髪の先ではなく顔の幅をレンと比較。ミャオは耳、サクヤは髪飾りを除く。
     # 最近の8人も対象に含める。顔幅を合わせたときに元の倍率が合う英雄は12相当。
-    'life_mage': 11, 'magnet_tinker': 12, 'firework_maker': 12, 'flag_captain': 12,
+    'life_mage': 11, 'magnet_tinker': 12, 'firework_maker': 11, 'flag_captain': 11,
     'zakar': 11, 'drax_hunter': 11.5, 'baldo': 12, 'olga': 11,
     # abyss_knight・smoke_alchemist は兜・仮面で目が見えないので身長でそろえる
 }
