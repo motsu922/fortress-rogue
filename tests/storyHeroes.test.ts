@@ -25,9 +25,14 @@ describe('ストーリーの専用キャラが仲間になる（DECISIONS 479）
   });
   it('絵：戦闘の姿は敵と同じ絵、一枚絵もある', () => {
     const m = JSON.parse(readFileSync('public/sprites/manifest.json', 'utf-8'));
-    expect(m.units.zakar.file).toBe('abyss_summoner.png');
-    expect(m.units.drax_hunter.file).toBe('drax.png');
-    for (const id of ['zakar', 'drax_hunter'] as TankId[]) {
+    // 描き直し後は同じ戦闘絵を別名でも書き出す。画像とコマの定義を両方照合する。
+    for (const [id, enemy] of [['zakar', 'abyss_summoner'], ['drax_hunter', 'drax']] as const) {
+      const { file, ...sheet } = m.units[id];
+      const { file: enemyFile, ...enemySheet } = m.units[enemy];
+      expect(enemyFile).toBe(`${enemy}.png`);
+      expect(sheet).toEqual(enemySheet);
+      const image = readFileSync(`public/sprites/${file}`);
+      expect(image.equals(readFileSync(`public/sprites/${enemyFile}`))).toBe(true);
       expect(hasPortrait(id)).toBe(true);
       expect(existsSync(`public/portraits/${id}.webp`)).toBe(true);
     }
