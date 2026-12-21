@@ -2,6 +2,7 @@
  * 週替わりイベント：今週のイベント（月曜に入れ替わる）の3段（初級・中級・上級）。
  * それぞれ、その週の初めてのクリアで報酬。3段とも勝つとボーナス。DECISIONS 193。
  */
+import { modeOpen } from '../meta/modeUnlock';
 import Phaser from 'phaser';
 import { menuDock } from './menuDock';
 import { audio } from '../audio/audio';
@@ -27,6 +28,7 @@ export class EventScene extends Phaser.Scene {
   }
 
   create() {
+    if (!modeOpen(save, 'イベント')) { this.scene.start('Title'); return; }
     fadeIn(this);
     services.bg?.setTheme('twilightHighland');
     const week = weekIndex();

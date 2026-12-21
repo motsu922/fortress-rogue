@@ -1,3 +1,4 @@
+import { modeOpen, clearMessage } from '../meta/modeUnlock';
 import { syncTraining } from '../platform/trainingClock';
 import { TEAM_MARK } from '../rendering/teamMark';
 import { pauseCoveredBackdrop } from './menuBg';
@@ -225,7 +226,7 @@ export class ResultScene extends Phaser.Scene {
         textJP(this, sx, 140, '★', 26, ok ? COLORS.yellow : 0x4a4058).setOrigin(0.5).setStroke('#1a0e06', 3);
         textJP(this, sx + 16, 140, labels[k], 16, ok ? COLORS.text : COLORS.dim).setOrigin(0, 0.5);
       });
-      if (storyRec?.firstClear) textJP(this, 900, 140, '初クリア！', 18, COLORS.yellow).setOrigin(0, 0.5).setName('story-first');
+      if (storyRec?.firstClear) textJP(this, 900, 140, clearMessage(config.story?.stageId ?? ''), 18, COLORS.yellow).setOrigin(0, 0.5).setName('story-first');
       if (storyRec?.soul) textJP(this, 640, 176, `${TANKS[storyRec.soul].name}の魂 ×1 を手に入れた！`, 21, COLORS.cyan).setOrigin(0.5).setStroke('#1a0e06', 4).setName('story-soul');
       if (storyRec?.joined) textJP(this, 640, 176, `${TANKS[storyRec.joined].name}が仲間に加わった！（編成で一行に入れられる）`, 20, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 4).setName('story-joined');
     } else if (arenaRec) {
@@ -402,7 +403,7 @@ export class ResultScene extends Phaser.Scene {
       // 日替わりの収集イベント：回数が残っていれば、勝っても負けてももう一度（入場でまた1回使う）
       const dLeft = dk ? dailyEventLeft(save) : 0;
       if (dk && dLeft > 0) new NeonButton(this, 330, 650, { w: 260, h: 60, label: '1回使って再挑戦', commitOnUp: true, sub: `残り ${dLeft} 回`, size: 22, subSize: 14, onPress: () => this.retry() }).setName('retry');
-      new NeonButton(this, 640, 650, { w: 260, h: 60, label: '召喚', size: 22, accent: 0xffd84d, onPress: () => this.scene.start('Gacha', { back: { scene: 'Title' } }) }).setName('to-gacha');
+      if (modeOpen(save, '召喚')) new NeonButton(this, 640, 650, { w: 260, h: 60, label: '召喚', size: 22, accent: 0xffd84d, onPress: () => this.scene.start('Gacha', { back: { scene: 'Title' } }) }).setName('to-gacha');
       new NeonButton(this, 950, 650, { w: 260, h: 60, label: 'タイトルへ', size: 22, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
       audio.playTitleBgm();
       this.input.keyboard?.on('keydown-ENTER', () => !this.comparing && back());
@@ -411,7 +412,7 @@ export class ResultScene extends Phaser.Scene {
     }
     new NeonButton(this, 640, 570, { w: 380, h: 70, label: 'リトライ', sub: 'もう一度戦う', size: 28, accent: COLORS.yellow, onPress: () => this.retry() }).setName('retry');
     new NeonButton(this, 330, 650, { w: 260, h: 60, label: win ? '編成へ' : '編成を直して再挑戦', size: 21, onPress: () => this.scene.start('Select', { config }) }).setName('retry-team');
-    new NeonButton(this, 640, 650, { w: 260, h: 60, label: '召喚', size: 22, accent: 0xffd84d, onPress: () => this.scene.start('Gacha', { back: { scene: 'Title' } }) }).setName('to-gacha');
+    if (modeOpen(save, '召喚')) new NeonButton(this, 640, 650, { w: 260, h: 60, label: '召喚', size: 22, accent: 0xffd84d, onPress: () => this.scene.start('Gacha', { back: { scene: 'Title' } }) }).setName('to-gacha');
     new NeonButton(this, 950, 650, { w: 260, h: 60, label: 'タイトルへ', size: 22, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
     audio.playTitleBgm();
     this.input.keyboard?.on('keydown-ENTER', () => !this.comparing && this.retry());

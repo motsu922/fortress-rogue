@@ -2,6 +2,7 @@
  * 対戦モード（ランク戦）：ライバルの冒険者パーティ（英雄3人。AIが操作）を3組から選んで挑む。
  * 勝つとランクポイントとダイヤ、負けるとポイントが減る。自由戦闘（条件を選んで1戦）と練習場もここから。DECISIONS 177。
  */
+import { modeOpen } from '../meta/modeUnlock';
 import Phaser from 'phaser';
 import { heroTypeIcon } from './heroType';
 import { menuDock } from './menuDock';
@@ -47,6 +48,7 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   create(data?: { keep?: boolean }) {
+    if (!modeOpen(save, '対戦')) { this.scene.start('Title'); return; }
     fadeIn(this);
     // 闘技場の背景と曲（DECISIONS 468）。絵が無ければ今までの夕暮れの背景
     const bg = arenaBg(this) ?? menuBg(this, 'dusk');

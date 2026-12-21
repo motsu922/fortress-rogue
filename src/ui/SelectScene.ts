@@ -1,3 +1,4 @@
+import { modeOpen } from '../meta/modeUnlock';
 import { gearPreview, STAT_NAMES } from './gearPreview';
 import { soulIcon } from './soulIcon';
 import { upgradeSeal, upgradeFlash } from './upgradeArt';
@@ -276,7 +277,7 @@ export class SelectScene extends Phaser.Scene {
     } else if (this.mode === 'vsAi' && !this.editOnly) {
       this.settingsBtn = new NeonButton(this, 420, 676, { w: 380, h: 62, label: '戦闘の設定', sub: ' ', size: 22, accent: COLORS.cyan, onPress: () => this.openSettings() }).setName('battle-settings');
     }
-    if (!this.editOnly) new NeonButton(this, 795, 676, {
+    if (!this.editOnly && modeOpen(save, '召喚')) new NeonButton(this, 795, 676, {
       w: 220,
       h: 62,
       label: '召喚',

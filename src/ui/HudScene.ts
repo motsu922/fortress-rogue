@@ -1595,6 +1595,7 @@ export class HudScene extends Phaser.Scene {
     // わざはこの手番にもう使った（DECISIONS 427）
     if (a && !this.bs.realtime && this.bs.battle.turnCdLeft(a, wid) === 0 && !this.bs.battle.canAfford(a, wid)) return this.flash('わざはこの手番に1回');
     const noAim = !!(w.guard || (w.melee && !w.iaiBodies) || w.instant || w.cast);
+    if (this.bs.shotPractice && noAim) return this.flash('試射中は狙って撃てるわざを使おう');
     if (a && noAim && a.weaponId === wid) {
       // 押すだけのわざで、今は使えないもの（砲台が無い・直前に動いた仲間がいない）
       const b = this.bs.battle;
@@ -1741,20 +1742,22 @@ export class HudScene extends Phaser.Scene {
   }
   private shotHint?: Phaser.GameObjects.Text;
   private shotTitle?: Phaser.GameObjects.Text;
+  private practiceDone?: NeonButton;
 
   /** 本番と同じ発射ボタンで練習する。説明を読み進めなくても、実際の操作で次の案内に替わる。 */
   private beginShotCoach() {
+    this.bs.shotPractice = { count: 0, feedback: '' };
     const c = this.coachBox = this.add.container(0, 0).setDepth(120);
     const bg = this.add.graphics();
-    bg.fillStyle(0x10132c, 0.94).fillRoundedRect(287, 84, 706, 92, 16);
-    bg.lineStyle(2, 0xf1c36b).strokeRoundedRect(287, 84, 706, 92, 16);
+    bg.fillStyle(0x10132c, 0.94).fillRoundedRect(247, 77, 786, 116, 16);
+    bg.lineStyle(2, 0xf1c36b).strokeRoundedRect(247, 77, 786, 116, 16);
     const ring = this.add.circle(FIRE_BTN.x, FIRE_BTN.y, FIRE_BTN.r + 6).setStrokeStyle(4, GOLD);
     this.tweens.add({ targets: ring, scale: 1.14, alpha: 0.25, duration: 750, repeat: -1, yoyo: true });
-    this.shotTitle = textJP(this, 312, 96, '', 18, COLORS.yellow);
-    this.shotHint = textJP(this, 312, 127, '', 21, COLORS.text).setName('shot-hint');
-    const skip = new NeonButton(this, 906, 130, {
+    this.shotTitle = textJP(this, 270, 88, '', 19, COLORS.yellow);
+    this.shotHint = textJP(this, 270, 119, '', 21, COLORS.text, { lineSpacing: 4 }).setName('shot-hint');
+    const skip = this.practiceDone = new NeonButton(this, 940, 135, {
       w: 138, h: 62, label: 'とばす', size: 20, accent: COLORS.dim, commitOnUp: true,
-      onPress: () => this.endCoach(),
+      onPress: () => { if (!this.fireHold) this.endCoach(); },
     }).setName('coach-skip');
     c.add([bg, ring, this.shotTitle, this.shotHint, skip]);
     this.updateShotCoach();
@@ -1765,19 +1768,29 @@ export class HudScene extends Phaser.Scene {
     this.coachBox.setVisible(this.bs.isPlayerTurn && !this.cine && !this.pauseLayer);
     if (!this.coachBox.visible) return;
     this.coachStep = this.pullReady ? 2 : this.holdingAim ? 1 : 0;
-    const title = ['1 / 3　狙いモードに入ろう', '2 / 3　引いて狙おう', '3 / 3　最初の一射'][this.coachStep];
+    const trial = this.bs.shotPractice;
+    const tried = !!trial?.count;
+    const done = tried ? '本番へ' : 'とばす';
+    if (this.practiceDone && this.practiceDone.label.text !== done) this.practiceDone.setLabel(done);
+    const title = this.pullReady ? '③ 引いた指を離して試し撃ち' : this.holdingAim ? '② 撃ちたい方向と逆に引こう'
+      : tried ? trial.count + '回目　' + trial.feedback : '① 狙いの練習　何度でも試せます';
     const hint = !this.bs.aimable ? '右の札で、狙って撃てるわざを選ぼう'
-      : !this.holdingAim ? '右下の「発射」を0.5秒長押ししよう'
-      : !this.pullReady ? '「発射」を押したまま、左手で撃つ向きと逆に引こう'
-      : this.twoHandedAim ? '引いた指を離すと発射。「発射」を先に離すと取り消し'
-      : '引いた指を離すと撃つよ。中心に戻すと取り消し';
+      : !this.holdingAim ? tried ? 'もう一度「発射」を長押しして、角度や強さを変えよう。\n練習を終えるときは「本番へ」。'
+        : '右下の「発射」を右の親指で0.5秒押し続けよう。\n練習中は敵のHPも手番も減りません。'
+      : !this.pullReady ? '右指はそのまま。左指で画面を左下に引くと右上へ。\n' +
+        (this.bs.iaiBodies ? '居合いは引く方向だけで狙えるよ。' : '長く引くほど強く、短く引くほど弱く飛ぶよ。')
+      : this.twoHandedAim ? '左指を離すと試射。右指を先に離すと取り消し。\n' +
+        (this.fineOn ? '精密狙い中。左指で少しずつ角度を調整しよう。' : '右指を照準マークまで滑らせると精密狙い。')
+      : '指を離すと試射。引き始めた位置に戻すと取り消し。\n長く引くほど強く、下に引くほど高く飛ぶよ。';
     if (this.shotTitle.text !== title) this.shotTitle.setText(title);
-    if (this.shotHint.text !== hint) this.shotHint.setText(hint).setScale(Math.min(1, 510 / this.shotHint.width));
+    if (this.shotHint.text !== hint) this.shotHint.setText(hint).setScale(Math.min(1, 576 / this.shotHint.width));
   }
 
   private endCoach() {
     this.coachBox?.destroy();
     this.coachBox = null;
+    this.bs.shotPractice = undefined;
+    this.practiceDone = undefined;
     this.shotHint = this.shotTitle = undefined;
     this.coachStep = 99;
     this.bs.manualPan = null;

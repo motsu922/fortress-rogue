@@ -1,3 +1,4 @@
+import { modeHint, modeOpen, type ModeName } from '../meta/modeUnlock';
 import Phaser from 'phaser';
 import { requestSheets, releaseSheets } from '../rendering/sheetLoader';
 import { insightEye } from '../rendering/insightEye';
@@ -128,7 +129,7 @@ export class TitleScene extends Phaser.Scene {
       fetchLogo();
     }
     // 4つの行き先の下にショップ・召喚と編成・訓練を配置。
-    const items: [string, string, () => void, string][] = [
+    const items: [ModeName | 'ストーリー', string, () => void, string][] = [
       ['ストーリー', storySub(), () => this.scene.start('Story', {}), uiIconKey('castle')],
       ['遠征', save.run ? `続きから（深度 ${save.run.depth}）` : '道を選んで進み、ボスを目指す', () => this.scene.start('Expedition'), menuIconKey('expedition')],
       ['対戦', `ランク戦（${rankOf(arenaOf(save).points).name}）・自由戦闘`, () => this.scene.start('Arena'), menuIconKey('battle')],
@@ -142,6 +143,8 @@ export class TitleScene extends Phaser.Scene {
     if (!powerSaveMaxOn()) this.tweens.add({ targets: glowG, alpha: 0.3, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     items.forEach(([label, sub, fn, icon], i) => {
       const main = i === 0;
+      const locked = label !== 'ストーリー' && !modeOpen(save, label);
+      if (locked) sub = modeHint(label);
       const button = new NeonButton(this, MENU_X, MENU_Y + i * MENU_STEP, {
         w: main ? MENU_W + 34 : MENU_W,
         h: main ? MENU_H + 16 : MENU_H - 10,
@@ -161,9 +164,16 @@ export class TitleScene extends Phaser.Scene {
         .setName(`menu-${i}`)
         .setDepth(20);
       this.destination(button, i, main);
+      if (locked) {
+        button.setEnabled(false).setAlpha(.86);
+        button.label.setColor('#ccd2da');
+        button.sub?.setColor('#ffe79a');
+      }
     });
     const commerce = (id: 'shop' | 'summon', x: number, label: string, target: 'Shop' | 'Gacha', fill: number) => {
-      new NeonButton(this, x, MENU_Y + 4 * MENU_STEP, {
+      const locked = id === 'summon' && !modeOpen(save, '召喚');
+      const button = new NeonButton(this, x, MENU_Y + 4 * MENU_STEP, {
+        sub: locked ? modeHint('召喚') : undefined, subSize: 15,
         w: (MENU_W - 14) / 2, h: MENU_H - 10, label, size: 28, icon: menuIconKey(id), fill,
         accent: COLORS.yellow, onPress: () => {
           audio.resume();
@@ -171,6 +181,10 @@ export class TitleScene extends Phaser.Scene {
           this.scene.start(target, { back: { scene: 'Title' } });
         },
       }).setName('menu-' + id).setDepth(20);
+      if (locked) {
+        button.setEnabled(false).setAlpha(.86);
+        button.sub?.setColor('#ffe79a');
+      }
     };
     commerce('shop', MENU_X - 121, 'ショップ', 'Shop', 0x653829);
     commerce('summon', MENU_X + 121, '召喚', 'Gacha', 0x43286d);
@@ -208,8 +222,9 @@ export class TitleScene extends Phaser.Scene {
       this.tweens.add({ targets: b, y: y - 5, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     };
     if (save.battlesWon === 0 && !save.run) badge(0, 'はじめはここから！');
-    if (save.battlesWon > 0 && dailyEventLeft(save) > 0) badge(3, `今日 あと${dailyEventLeft(save)}回`);
-    else if (save.battlesWon > 0 && eventLeft(save) > 0) badge(3, `今週 あと${eventLeft(save)}段`);
+    const events = modeOpen(save, 'イベント');
+    if (events && dailyEventLeft(save) > 0) badge(3, `今日 あと${dailyEventLeft(save)}回`);
+    else if (events && eventLeft(save) > 0) badge(3, `今週 あと${eventLeft(save)}段`);
     // 今日の収集イベントのポスター（ロゴの下）。タップで入場（DECISIONS 470）
     const today = todayDailyPoster();
     const dleft = dailyEventLeft(save);
@@ -218,12 +233,13 @@ export class TitleScene extends Phaser.Scene {
       title: today.title,
       tag: '今日の収集イベント',
       color: today.color,
-      badge: dleft > 0 ? `あと${dleft}回` : undefined,
-      onPress: () => this.scene.start('DailyEvent', today.kind ? { kind: today.kind } : {}),
+      dim: !events,
+      badge: !events ? modeHint('イベント') : dleft > 0 ? `あと${dleft}回` : undefined,
+      onPress: () => events && this.scene.start('DailyEvent', today.kind ? { kind: today.kind } : {}),
     })
       .setDepth(15)
       .setName('title-daily-poster');
-    if (save.totalPulls === 0 && save.battlesWon > 0) badge(4, '初召喚');
+    if (save.totalPulls === 0 && modeOpen(save, '召喚')) badge(4, '初召喚');
     menuDock(this, { backing: true });
     walletBar(this, 1262, 8, { size: 18, stroke: '#10204a' });
     textJP(this, 1262, 38, 'ダイヤ：召喚　金貨：強化', 13, 0xffffff).setOrigin(1, 0).setStroke('#10204a', 4);

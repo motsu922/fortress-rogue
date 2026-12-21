@@ -2,6 +2,7 @@
  * 日替わりの収集イベント（DECISIONS 470）：今日のイベントの3段（初級・中級・上級）を選んで挑む。土日は5つのポスターから選ぶ。
  * 入場は1日 DAILY_EVENT.perDay 回（段・種類で共通。戦闘が始まったときに1回使う）。広告1回で +1 回（1日 adPerDay 回まで）。
  */
+import { modeOpen } from '../meta/modeUnlock';
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { DAILY_EVENT, DAILY_EVENTS, DAILY_EVENT_TIERS } from '../data/dailyEvents';
@@ -41,6 +42,7 @@ export class DailyEventScene extends Phaser.Scene {
   }
 
   create() {
+    if (!modeOpen(save, 'イベント')) { this.scene.start('Title'); return; }
     fadeIn(this);
     services.bg?.setTheme('twilightHighland');
     const kinds = dailyEventKinds();

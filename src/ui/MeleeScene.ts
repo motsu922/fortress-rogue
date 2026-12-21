@@ -1,3 +1,4 @@
+import { modeOpen } from '../meta/modeUnlock';
 import { teamMark } from '../rendering/teamMark';
 /**
  * 混戦（4陣営のバトルロイヤル。DECISIONS 495）：自分の3人＋相手3組（他のプレイヤーの守り。居なければライバルのAI）。
@@ -41,6 +42,7 @@ export class MeleeScene extends Phaser.Scene {
   }
 
   create(data?: { keep?: boolean }) {
+    if (!modeOpen(save, '対戦')) { this.scene.start('Title'); return; }
     fadeIn(this);
     const bg = arenaBg(this) ?? menuBg(this, 'dusk');
     if (!bg) services.bg?.setTheme('sunsetCanyon');

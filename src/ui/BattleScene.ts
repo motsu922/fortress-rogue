@@ -187,6 +187,60 @@ export class BattleScene extends Phaser.Scene {
   cinematic: { x: number; y: number; until: number; zoom: number } | null = null;
   private slowSpeed = 0.3;
   private guide!: Phaser.GameObjects.Graphics;
+  /** 初回だけの試射。戦闘の弾・HP・地形には書き込まない。 */
+  shotPractice?: { count: number; feedback: string };
+  private practiceTrace?: { start: number; paths: { x: number; y: number }[][]; hit: boolean };
+
+  private tryShot(a: TankState) {
+    const practice = this.shotPractice;
+    if (!practice || !this.aimable) return;
+    const b = this.battle, w = b.weaponFor(a, a.weaponId), def = b.defOf(a);
+    let paths: { x: number; y: number }[][];
+    let hit = false;
+    if (w.iaiBodies) {
+      const route = iaiRoute(b.terrain, a, def, a.angle, a.facing, w.iaiBodies);
+      paths = [[{ x: a.x, y: a.y - def.hitbox.h / 2 }, { x: route.x, y: route.y - def.hitbox.h / 2 }]];
+      hit = b.tanks.some(t => t.alive && t.team !== a.team && iaiHits(route, def, t, b.defOf(t)));
+    } else if (w.leap) {
+      paths = [simulateLeap(b.terrain, a, w, a.angle, a.power, a.facing).path];
+    } else {
+      const geo = barrelGeometry(a);
+      let id = 1;
+      const shot = spawnShot(w, geo.muzzleX, geo.muzzleY, a.angle, a.power, a.facing, a.id, def.windScale ?? 1, () => id++);
+      const tr = simulateShot(b.env(), shot, true, 2);
+      paths = tr.paths;
+      hit = tr.impacts.some(im => b.tanks.some(t => t.alive && t.team !== a.team &&
+        (b.hitFor(a, t, im.x, im.y, im.tankId, im.warhead, w.id, { dir: im.dir, preview: true })?.damage ?? 0) > 0));
+    }
+    practice.count++;
+    practice.feedback = (hit ? '命中！' : '試射') + '　角度 ' + a.angle.toFixed(1) + '°' +
+      (w.iaiBodies ? '' : '　強さ ' + Math.round(100 * a.power / POWER_MAX) + '％');
+    this.practiceTrace = { start: this.time.now, paths, hit };
+    haptic('light');
+  }
+
+  private drawTrial(g: Phaser.GameObjects.Graphics) {
+    const trace = this.practiceTrace;
+    if (!trace) return;
+    const age = this.time.now - trace.start;
+    if (!this.shotPractice || this.aiming || age > 1900) { this.practiceTrace = undefined; return; }
+    const px = 1 / this.cameras.main.zoom;
+    const color = trace.hit ? 0x80ffbe : 0xffd37d;
+    const alpha = Math.min(1, (1900 - age) / 500);
+    const progress = Math.min(1, age / 650);
+    for (const path of trace.paths) {
+      if (!path.length) continue;
+      const last = path.length - 1;
+      const i = Math.floor(progress * last), p = path[i], q = path[Math.min(last, i + 1)];
+      const f = progress * last - i;
+      const x = p.x + (q.x - p.x) * f, y = p.y + (q.y - p.y) * f;
+      g.lineStyle(2 * px, color, .8 * alpha).beginPath().moveTo(path[0].x, path[0].y);
+      for (let j = 1; j <= i; j++) g.lineTo(path[j].x, path[j].y);
+      g.lineTo(x, y).strokePath();
+      g.fillStyle(color, alpha).fillCircle(x, y, 5 * px);
+      if (progress === 1) g.lineStyle(3 * px, color, alpha).strokeCircle(x, y, 15 * px);
+    }
+  }
   private acc = 0;
   private hitStop = 0;
   private special?: HeroSpecial;
@@ -287,6 +341,7 @@ export class BattleScene extends Phaser.Scene {
     this.impactHold = null;
     this.killChain = { n: 0, at: -1e9 };
     this.preview = null;
+    this.shotPractice = this.practiceTrace = undefined;
     this.predictionKey = '';
     this.predictionPaths = [];
     this.predictionLinks = [];
@@ -1385,9 +1440,11 @@ export class BattleScene extends Phaser.Scene {
       (this.scene.get('Hud') as unknown as { flash?: (t: string) => void }).flash?.('わざはこの手番に1回・待機で手番を終える');
       return;
     }
+    if (this.shotPractice && a) return this.tryShot(a);
     this.battle.apply({ type: 'fire' });
   }
   cmdEndTurn() {
+    if (this.shotPractice) return;
     if (this.battle.realtime) return this.cmdFocus();
     if (!this.isPlayerTurn) return;
     audio.moveHum(false);
@@ -2510,6 +2567,7 @@ export class BattleScene extends Phaser.Scene {
   private drawGuide() {
     const g = this.guide;
     g.clear();
+    this.drawTrial(g);
     for (const p of this.battle.projectiles) {
       if (p.breath && p !== this.special?.breathShot) this.drawBreath(g, p.breath, breathFront(p.breath, p.t), false);
     }

@@ -3,6 +3,7 @@
  * 戦闘以外の画面の上の帯（所持ダイヤ・金貨のすぐ左）に、アイコンを横一列に並べる。
  * 絵は public/sprites/icons/icon_menu_{ID}.png（tools/sprites/convert_menu_icons.py で切り出す）。読めなかったときは図形で描いた仮のアイコン。
  */
+import { modeOpen } from '../meta/modeUnlock';
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { dailyReadyCount } from '../meta/daily';
@@ -147,7 +148,7 @@ function placeholderIcon(scene: Phaser.Scene, d: MenuDef, s: number): Phaser.Gam
 export function menuDock(scene: Phaser.Scene, opts: { backing?: boolean; depth?: number; returnData?: () => object } = {}): Phaser.GameObjects.Container {
   const c = scene.add.container(0, 0).setDepth(opts.depth ?? 90).setName('menu-dock');
   const here = scene.scene.key;
-  const items = here === 'Title' ? MENU.filter(d => d.id !== 'shop' && d.id !== 'summon') : MENU;
+  const items = MENU.filter(d => d.id === 'summon' ? here !== 'Title' && modeOpen(save, '召喚') : d.id !== 'shop' || here !== 'Title');
   const n = items.length;
   const x0 = DOCK.right - (n - 1) * DOCK.step;
   if (opts.backing) {

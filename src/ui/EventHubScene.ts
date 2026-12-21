@@ -2,6 +2,7 @@
  * イベントの入口（DECISIONS 470）：今週のイベント（週替わり・DECISIONS 193）と、今日の収集イベント（日替わり）のポスターを並べる。
  * ポスターをタップすると、それぞれのイベントの画面へ。
  */
+import { modeOpen } from '../meta/modeUnlock';
 import Phaser from 'phaser';
 import { DAILY_EVENTS, DAILY_WEEKEND_POSTER } from '../data/dailyEvents';
 import { dailyEventKinds, dailyEventLeft } from '../meta/dailyEvents';
@@ -35,6 +36,7 @@ export class EventHubScene extends Phaser.Scene {
   }
 
   create() {
+    if (!modeOpen(save, 'イベント')) { this.scene.start('Title'); return; }
     fadeIn(this);
     if (!menuBg(this, 'dusk')) services.bg?.setTheme('twilightHighland');
     const veil = this.add.graphics();

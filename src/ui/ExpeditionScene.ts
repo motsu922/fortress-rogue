@@ -1,3 +1,4 @@
+import { modeOpen } from '../meta/modeUnlock';
 import Phaser from 'phaser';
 import { heroTypeIcon } from './heroType';
 import { menuDock } from './menuDock';
@@ -84,6 +85,7 @@ export class ExpeditionScene extends Phaser.Scene {
   }
 
   create() {
+    if (!modeOpen(save, '遠征')) { this.scene.start('Title'); return; }
     fadeIn(this);
     if (!menuBg(this, 'camp')) services.bg?.setTheme('twilightHighland');
     if (!save.run) {

@@ -46,8 +46,26 @@ async function lowQuality(page: Page) {
   });
 }
 
+// 既存の編成・戦闘・召喚の検査は、解放済みの進行データから始める。
+async function progressTo(page: Page, stage: string) {
+  if ((await saveData(page))?.story?.stars?.[stage]) return;
+  // 現在のページを閉じる時にも保存が走るため、新しいページの起動直前に進行を足す。
+  await page.addInitScript(id => {
+    const key = 'fortress-rogue.save.v1';
+    const s = JSON.parse(localStorage.getItem(key) ?? '{}');
+    s.version = 1;
+    s.story ??= { stars: {} };
+    s.story.stars[id] = 1;
+    localStorage.setItem(key, JSON.stringify(s));
+  }, stage);
+  await page.reload();
+  await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
+}
+
+/** 旧来の画面テストの入口 */
 /** タイトル → 対戦 → 自由戦闘（vsAi）か練習場（practice）の編成画面 */
 async function toSelect(page: Page, mode: 'vsAi' | 'practice' = 'vsAi') {
+  await progressTo(page, '5-6');
   await tapLogical(page, 940, 360); // 対戦（メニュー3段目）
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Arena'));
   await page.waitForTimeout(200);
@@ -246,6 +264,7 @@ test('ガチャ：英雄召喚の10連で初回の仲間と重複の魂が保存
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await progressTo(page, '1-5');
   await tapNamedIn(page, 'Title', 'menu-summon');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Gacha'));
   await page.screenshot({ path: 'e2e/screenshots/gacha.png' });
@@ -840,6 +859,7 @@ test('遠征：地図のマスを選ぶと戦闘、勝つとHPを持ったまま
   await lowQuality(page);
   await page.goto('/?speed=3');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await progressTo(page, '3-6');
   await tapLogical(page, 940, 264); // 遠征（メニュー2段目）
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Expedition'));
   // 出発前の画面（目玉の伝説の装備・宝箱の確率。DECISIONS 473）→ 出発する
@@ -1693,6 +1713,7 @@ for (const color of ['red', 'rainbow'] as const) {
     await page.goto('/');
     await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
     expect(alertRequests).toBe(0);
+    await progressTo(page, '1-5');
     await tapNamedIn(page, 'Title', 'menu-summon');
     await page.waitForFunction(() => (window as unknown as { __game: Phaser.Game }).__game.scene.isActive('Gacha'));
     await expect.poll(() => alertRequests).toBe(1);
@@ -2137,6 +2158,7 @@ test('対戦：ライバル英雄3人と戦い、勝つとランクポイント�
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await progressTo(page, '5-6');
   await tapLogical(page, 940, 360); // 対戦（メニュー3段目）
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Arena'));
   await page.waitForTimeout(300);
@@ -2277,6 +2299,7 @@ test('イベント：タイトルから開き、初級に勝つと今週の初�
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await page.waitForTimeout(400);
   const gems0 = (await saveData(page))?.gems ?? 0;
+  await progressTo(page, '1-6');
   await tapNamedIn(page, 'Title', 'menu-3');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('EventHub'));
   await page.waitForTimeout(400);
@@ -2321,6 +2344,11 @@ test('ホームのショップ・召喚から直接往復し、編成と訓練�
   await wait('Title');
   expect(await page.evaluate(() => Object.keys((window as unknown as Win).__game.scene.keys))).not.toContain('Collection');
   await page.screenshot({ path: 'e2e/screenshots/menu-628.png' });
+  for (const key of ['menu-summon', 'menu-1', 'menu-2', 'menu-3', 'title-daily-poster']) {
+    await tapNamedIn(page, 'Title', key);
+    expect(await page.evaluate(() => (window as unknown as Win).__game.scene.isActive('Title'))).toBe(true);
+  }
+  await progressTo(page, '1-5');
   for (const [name, scene, back] of [['menu-shop', 'Shop', 'shop-back'], ['menu-summon', 'Gacha', 'gacha-back']]) {
     await tapNamedIn(page, 'Title', name);
     await wait(scene);
@@ -2574,8 +2602,7 @@ test('はじめての案内：1-1 の初回は実際に角度、パワー、発�
   await tapNamedIn(page, 'Story', 'story-go');
   await tapNamedIn(page, 'Story', 'dialogue-skip');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
-  await tapNamedIn(page, 'Select', 'dock-summon');
-  await tapNamedIn(page, 'Gacha', 'gacha-select');
+  // 1-1 では召喚はまだ解放されない。
   await tapNamedIn(page, 'Select', 'dock-settings');
   await tapNamedIn(page, 'Settings', 'settings-back');
   await tapLogical(page, 1130, 676);
@@ -2588,8 +2615,26 @@ test('はじめての案内：1-1 の初回は実際に角度、パワー、発�
   await page.mouse.move(1082, 690);
   await expect.poll(step).toBe(2);
   await page.screenshot({ path: 'e2e/screenshots/tutorial-battle-2.png' });
+  const readTrial = () => page.evaluate(() => {
+    const bs = (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene;
+    return { count: bs.shotPractice?.count, turn: bs.battle.turn, hp: bs.battle.tanks.map(t => t.hp),
+      shots: bs.battle.tanks.map(t => t.stats.shots) };
+  });
+  const before = await readTrial();
   await page.mouse.up();
+  await expect.poll(readTrial).toEqual({ ...before, count: 1 });
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: 'e2e/screenshots/tutorial-trial.png' });
+  await holdFire(page);
+  await page.mouse.move(1050, 675);
+  await page.mouse.up();
+  await expect.poll(readTrial).toEqual({ ...before, count: 2 });
+  await tapNamedIn(page, 'Hud', 'coach-skip');
   await expect.poll(async () => (await saveData(page)).tutorial.battle).toBe(2);
+  await holdFire(page);
+  await page.mouse.move(1082, 690);
+  await page.mouse.up();
+  await expect.poll(async () => (await readTrial()).shots).not.toEqual(before.shots);
 });
 
 /** ストーリーのステージから編成画面へ（初めて挑む：会話はスキップ） */
@@ -2844,6 +2889,7 @@ test('対戦（プレイヤーどうし）：守りを置き、他の人の守�
   await lowQuality(page);
   await page.goto('/?pvp=memory');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await progressTo(page, '5-6');
   await tapLogical(page, 940, 360); // 対戦
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Arena'));
   const arena = () => (window as unknown as { __game: any }).__game.scene.getScene('Arena');
@@ -2860,6 +2906,7 @@ test('対戦（プレイヤーどうし）：守りを置き、他の人の守�
   await page.waitForTimeout(300);
   await page.goto('/?pvp=memory');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await progressTo(page, '5-6');
   await tapLogical(page, 940, 360);
   await page.waitForFunction((f) => (new Function(`return (${f})()`)() as any).children.getByName('arena-net')?.text.startsWith('オンライン'), arena.toString());
   const isPlayer = await page.evaluate((f) => !!(new Function(`return (${f})()`)() as any).children.getByName('arena-player-1'), arena.toString());
@@ -2884,6 +2931,7 @@ test('混戦：対戦の画面から入り、4組で戦って順位でポイン�
   await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, sfx: false })));
   await page.goto('/?pvp=memory');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await progressTo(page, '5-6');
   await tapLogical(page, 940, 360); // 対戦
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Arena'));
   await page.waitForTimeout(300);
@@ -3044,6 +3092,7 @@ test('日替わりの収集イベント：タイトルのポスターから入�
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await page.waitForTimeout(600);
+  await progressTo(page, '1-6');
   await tapNamedIn(page, 'Title', 'title-daily-poster');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('DailyEvent'));
   await page.waitForTimeout(600);

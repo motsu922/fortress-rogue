@@ -1,3 +1,4 @@
+import { modeOpen } from '../meta/modeUnlock';
 import Phaser from 'phaser';
 import { heroTypeIcon } from './heroType';
 import { weaponIcon } from '../data/icons';
@@ -95,6 +96,7 @@ export class GachaScene extends Phaser.Scene {
   }
 
   create() {
+    if (!modeOpen(save, '召喚')) { this.scene.start('Title'); return; }
     audio.preloadSfx('summon_alert');
     fadeIn(this);
     if (!menuBg(this, 'guild')) services.bg?.setTheme('twilightHighland');
