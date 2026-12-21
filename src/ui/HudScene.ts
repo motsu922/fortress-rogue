@@ -12,7 +12,7 @@ import { audio } from '../audio/audio';
 import { PLAYER_TEAM, barrelGeometry } from '../core/battle';
 import { MELEE } from '../meta/melee';
 import type { BattleEvent, TankState } from '../core/types';
-import { POWER_MAX, POWER_MIN, WIND_MAX } from '../data/balance';
+import { POWER_MAX, WIND_MAX } from '../data/balance';
 import { TANKS, weaponDescription, weaponLabel } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import type { WeaponId } from '../data/weapons';
@@ -35,7 +35,7 @@ import { dailyEventLeft } from '../meta/dailyEvents';
 import { persist, save } from '../meta/store';
 import { settings } from './settings';
 import { haptic } from '../platform/haptics';
-import { FineAimTracker, fireHoldProgress } from './aimFine';
+import { AIM_FULL_PX, DRAW_CANCEL_PX, FineAimTracker, fireHoldProgress } from './aimFine';
 import { AimFeedbackPlayer } from './aimFeedback';
 import { edgeMarker } from './edgeMarker';
 import { ORDER_LABEL } from './realtimeAi';
@@ -93,10 +93,6 @@ const STICK_DEAD = 10;
 const STICK_JUMP = 34;
 /** 跳んだあと、これだけ指を下げるともう一度跳べる */
 const STICK_REARM = 14;
-/** 戦場の引き：触れた所からこれだけ引くと強さ100 */
-const AIM_FULL_PX = 195;
-/** これより短い引きで離すと取り消し（BattleScene.DRAW_CANCEL_PX と同じ） */
-const BattleScene_DRAW_CANCEL = 26;
 interface Stick {
   pointerId: number;
   bx: number;
@@ -300,6 +296,7 @@ export class HudScene extends Phaser.Scene {
   create() {
     this.turnTip = null;
     this.fireHold = null;
+    this.blockPinch = false;
     this.pullTracker = null;
     // わざの列と発射ボタンは、横長の画面でも画面の右端に寄せる（1280×720 の枠の外へ。DECISIONS 234）
     // 画面の角の丸み・ノッチにかからないよう、端に寄せる物は安全な範囲の内側まで（DECISIONS 404）。背景の帯は画面の端まで
@@ -908,7 +905,7 @@ export class HudScene extends Phaser.Scene {
   private fireLabel: Phaser.GameObjects.Text | null = null;
   private pullTracker: FineAimTracker | null = null;
   private fineOn = false;
-  private fineFromPull = false;
+  private blockPinch = false;
   private fineFeedback = new AimFeedbackPlayer(0);
   private fineEntered = 0;
   private holdProgress = 0;
@@ -939,9 +936,8 @@ export class HudScene extends Phaser.Scene {
           !b.canAfford(a, a.weaponId) || b.turnCdLeft(a, a.weaponId) > 0)) return this.releaseAim();
     if (h.mode !== 'pending' || fireHoldProgress(performance.now() - h.since) < 1) return;
     h.mode = 'aim';
-    bs.cmdMove(0);
-    bs.aiming = true;
-    bs.frameTarget();
+    bs.beginHeldAim();
+    this.cancelBtn.setDepth(9001); // 全画面の引きより「取り消し」を優先
     haptic('light');
     // 同じ指でも長押し成立時の位置から引ける。長押し中の小さなずれは無視。
     this.stickStart(this.jog, h.pointer);
@@ -957,6 +953,7 @@ export class HudScene extends Phaser.Scene {
   private clearHold() {
     this.fireHold = null;
     if (this.pullZone?.input) this.pullZone.input.enabled = false;
+    this.cancelBtn.setDepth(31);
     this.exitFine();
     this.resetPull();
     this.bs.aiming = false;
@@ -967,12 +964,16 @@ export class HudScene extends Phaser.Scene {
     this.checkHold();
     const h = this.fireHold;
     if (!h) return;
-    if (h.mode === 'aim' && this.jog.pointerId === raw.id) this.stickMove(this.jog, raw);
-    this.clearHold();
     if (h.mode === 'aim') {
-      if (this.bs.draw) this.bs.drawEnd(true);
-      else this.bs.fireAimed(); // 引かなければ今表示している角度と強さで発射
-    } else if (h.mode === 'tap' && Math.hypot(raw.x - raw.downX, raw.y - raw.downY) < 14) {
+      if (this.jog.pointerId === raw.id) this.stickMove(this.jog, raw);
+      if (!this.holdingAim) return; // 最後の移動で中心に戻った
+      if (!this.pullReady || this.overCancel()) return this.cancelAim();
+      this.clearHold();
+      this.bs.drawEnd(true);
+      return;
+    }
+    this.clearHold();
+    if (h.mode === 'tap' && Math.hypot(raw.x - raw.downX, raw.y - raw.downY) < 14) {
       const a = this.bs.battle.active!;
       const i = this.bs.battle.defOf(a).weapons.indexOf(a.weaponId);
       if (i >= 0) this.pressWeapon(i, a.weaponId);
@@ -985,8 +986,9 @@ export class HudScene extends Phaser.Scene {
     this.checkHold();
     if (!this.holdingAim) return;
     this.stickMove(this.jog, raw);
+    if (!this.holdingAim) return;
+    if (this.overCancel() || !this.pullReady) return this.cancelAim();
     const p = this.local(raw);
-    if (this.jogPending && this.inCancelZone(p.x, p.y)) return this.cancelAim();
     const { x, y, r } = this.aimBtnPos();
     const scope = this.jogPending && this.pullReady && Math.hypot(p.x - x, p.y - y) < r + 8;
     this.resetPull();
@@ -994,16 +996,20 @@ export class HudScene extends Phaser.Scene {
     if (scope) this.enterFine();
   }
 
-  private get pullReady() {
-    const d = this.bs.draw;
-    return !!d && Math.hypot(d.sx - d.x, d.sy - d.y) >= BattleScene_DRAW_CANCEL;
+  private get pullReady() { return this.bs.drawReady; }
+
+  /** 「取り消し」に指を置いたまま発射側を先に離す場合も含める。 */
+  private overCancel() {
+    const p = this.input.manager.pointers.find(q => q.id === this.jog.pointerId);
+    if (!p) return false;
+    const { x, y } = this.local(p);
+    return this.inCancelZone(x, y);
   }
 
   private enterFine() {
     const a = this.bs.battle.active;
     if (!a || !this.holdingAim || !this.pullReady) return;
     this.fineOn = true;
-    this.fineFromPull = this.jog.pointerId !== -1;
     this.holdProgress = 0;
     this.fineFeedback = new AimFeedbackPlayer(a.angle);
     this.fineEntered = this.time.now;
@@ -1016,7 +1022,6 @@ export class HudScene extends Phaser.Scene {
 
   private exitFine() {
     this.fineOn = false;
-    this.fineFromPull = false;
     this.holdProgress = 0;
     this.bs.aimFine = null;
   }
@@ -1093,7 +1098,7 @@ export class HudScene extends Phaser.Scene {
         g.strokeCircle(x, y, r - 18);
       }
       // 長押しが成立するまでは残り時間、その後は強さを示す。
-      const k = pressing ? fireHoldProgress(performance.now() - this.fireHold!.since) : (a.power - POWER_MIN) / (POWER_MAX - POWER_MIN);
+      const k = pressing ? fireHoldProgress(performance.now() - this.fireHold!.since) : bs.shownPower / POWER_MAX;
       if (live || k > 0) {
         g.lineStyle(7, live ? 0xffd34a : 0x9ad8ff, live || pressing ? 1 : 0.5);
         g.beginPath();
@@ -1102,7 +1107,7 @@ export class HudScene extends Phaser.Scene {
       }
     }
     const label = !mine ? '発射' : !bs.aimable ? '発動' : this.holdingAim
-      ? (bs.draw && !this.pullReady ? '取り消し' : '離して\n発射') : pressing ? 'そのまま' : '発射\n長押し';
+      ? (this.overCancel() ? '取り消し' : this.pullReady ? '離して\n発射' : '引いて\n狙う') : pressing ? 'そのまま' : '発射\n長押し';
     this.fireLabel?.setText(label).setAlpha(mine ? 1 : 0.5);
     const fs = mine && bs.aimable ? '23px' : '28px';
     if (this.fireLabel && this.fireLabel.style.fontSize !== fs) this.fireLabel.setFontSize(fs).setAlign('center');
@@ -1277,7 +1282,7 @@ export class HudScene extends Phaser.Scene {
     const on = bs.aimable;
     const iai = bs.iaiBodies;
     const { x, y, w, h } = POWER_BAR;
-    const k = iai ? 1 : a && on ? (a.power - POWER_MIN) / (POWER_MAX - POWER_MIN) : 0;
+    const k = a && on ? bs.shownPower / POWER_MAX : 0;
     const art = this.art.powerFrame && this.art.powerFill;
     if (art) {
       // 絵の枠と、光る中身（強さの分だけ左から見せる）
@@ -1316,7 +1321,7 @@ export class HudScene extends Phaser.Scene {
       g.lineStyle(2, on ? GOLD : 0x6a5a48, on ? 0.9 : 0.6);
       g.strokeRoundedRect(x, y, w, h, 8);
     }
-    if (on && bs.powerCharge && !iai) {
+    if (on && (bs.powerCharge || this.pullReady) && !iai) {
       const tip = x + w * k;
       g.lineStyle(7, 0xffe18a, 0.55).lineBetween(tip, y + 2, tip, y + h - 2);
       g.lineStyle(3, 0xffffff).lineBetween(tip, y + 2, tip, y + h - 2);
@@ -1324,7 +1329,7 @@ export class HudScene extends Phaser.Scene {
     // 前に放った強さの印
     const last = a ? bs.lastAim.get(a.id) : undefined;
     if (last && on && !iai) {
-      const lx = x + (w * (last.power - POWER_MIN)) / (POWER_MAX - POWER_MIN);
+      const lx = x + w * last.power / POWER_MAX;
       g.lineStyle(2, 0xffffff, 0.9);
       g.lineBetween(lx, y + 2, lx, y + h - 2);
       g.fillStyle(0xfff2c2).fillCircle(lx, y, 4).fillCircle(lx, y + h, 4);
@@ -1332,10 +1337,10 @@ export class HudScene extends Phaser.Scene {
     if (this.powerText) {
       this.drawAimReadout(g, a);
       const cut = a && iai ? bs.battle.fieldFormOf(a)?.normal.name ?? (a.weaponId === 'iai' ? '居合い' : '影斬り') : '';
-      const txt = !a || !bs.isPlayerTurn ? 'パワー' : iai ? `${cut}　${a.angle.toFixed(1)}°　${iai}体分` : on ? `角度 ${a.angle.toFixed(1)}°　力 ${Math.round(a.power)}` : a.weaponId === 'bloom' ? '敵全員に開花' : bs.battle.weaponOf(a).cast === 'hail' ? '周りの敵にひょうを降らす' : 'このわざは狙わない';
+      const txt = !a || !bs.isPlayerTurn ? 'パワー' : iai ? `${cut}　${a.angle.toFixed(1)}°　${iai}体分` : on ? `角度 ${a.angle.toFixed(1)}°　力 ${bs.shownPower}` : a.weaponId === 'bloom' ? '敵全員に開花' : bs.battle.weaponOf(a).cast === 'hail' ? '周りの敵にひょうを降らす' : 'このわざは狙わない';
       if (this.powerText.text !== txt) this.powerText.setText(txt);
-      const hint = !bs.isPlayerTurn || this.coachBox?.visible ? '' : this.fineOn ? '精密狙い　小さく引いて角度を調整' :
-        this.holdingAim ? (this.pullReady ? '引き直し自由　中心に戻すと取り消し' : 'もう片方の指で好きな場所から引こう') :
+      const hint = !bs.isPlayerTurn || this.coachBox?.visible ? '' : this.fineOn ? (iai ? '精密狙い　向きを微調整' : '精密狙い　引く長さで強さを調整') :
+        this.holdingAim ? (this.pullReady ? '中心に戻すと狙いを終了' : '押したまま、別の指でも引けます') :
         a?.weaponId === 'bloom' ? '弱体の数で威力アップ・タップで発動' : !on ? '発動ボタンをタップ' :
         bs.powerCharge ? 'スペースキーで決定' : '「発射」を0.5秒長押しで狙う';
       this.powerHint?.setText(hint);
@@ -1377,7 +1382,7 @@ export class HudScene extends Phaser.Scene {
     const tint = css(col);
     if (label.style.color !== tint) label.setColor(tint);
     label.setPosition(x, y).setVisible(true);
-    const value = a.angle.toFixed(1) + '°\n' + (bs.iaiBodies ? `${bs.iaiBodies}体分` : `力 ${Math.round(a.power)}`);
+    const value = a.angle.toFixed(1) + '°\n' + (bs.iaiBodies ? `${bs.iaiBodies}体分` : `力 ${bs.shownPower}`);
     if (label.text !== value) label.setText(value);
   }
 
@@ -1738,9 +1743,8 @@ export class HudScene extends Phaser.Scene {
     const title = ['1 / 3　狙いモードに入ろう', '2 / 3　引いて狙おう', '3 / 3　最初の一射'][this.coachStep];
     const hint = !this.bs.aimable ? '右の札で、狙って撃てるわざを選ぼう'
       : !this.holdingAim ? '右下の「発射」を0.5秒長押ししよう'
-      : this.bs.draw && !this.pullReady ? '今離すと取り消し。もう一度引くと狙えるよ'
-      : !this.pullReady ? '押したまま、別の指でどこからでも引けるよ'
-      : '引き直しても大丈夫。「発射」を離すと撃つよ！';
+      : !this.pullReady ? '押したまま、撃ちたい向きと逆に引こう'
+      : '「発射」を離すと撃つよ。中心に戻すと取り消し';
     if (this.shotTitle.text !== title) this.shotTitle.setText(title);
     if (this.shotHint.text !== hint) this.shotHint.setText(hint).setScale(Math.min(1, 510 / this.shotHint.width));
   }
@@ -2039,7 +2043,8 @@ export class HudScene extends Phaser.Scene {
   private updatePinch() {
     const p1 = this.input.pointer1;
     const p2 = this.input.pointer2;
-    if (p1?.isDown && p2?.isDown && this.firePtr === -1 && !this.stickOf(p1.id) && !this.stickOf(p2.id) && p1.id !== this.zoomBarId && p2.id !== this.zoomBarId) {
+    if (!p1?.isDown || !p2?.isDown) this.blockPinch = false;
+    if (!this.blockPinch && p1?.isDown && p2?.isDown && this.firePtr === -1 && !this.stickOf(p1.id) && !this.stickOf(p2.id) && p1.id !== this.zoomBarId && p2.id !== this.zoomBarId) {
       const d = Math.hypot(p1.x - p2.x, p1.y - p2.y);
       const mx = (p1.x + p2.x) / 2;
       const my = (p1.y + p2.y) / 2;
@@ -2082,11 +2087,14 @@ export class HudScene extends Phaser.Scene {
   /** 引いていた指を離したことにする（放たない。2本指の操作へ移るとき） */
   private releaseAim() {
     const quiet = !!this.fireHold;
-    if (this.fireHold) this.clearHold();
-    else this.resetPull();
+    if (this.fireHold) {
+      // 中心に戻した瞬間にモードを抜けても、残った2本の指をピンチとして拾わない。
+      this.blockPinch = !!(this.input.pointer1?.isDown && this.input.pointer2?.isDown);
+      this.clearHold();
+    } else this.resetPull();
     if (this.padAction) this.bs.hookAim = null;
     this.padAction = null;
-    if (this.bs.draw) this.bs.drawEnd(false, quiet);
+    if (quiet || this.bs.draw) this.bs.drawEnd(false, quiet);
   }
 
   private stickStart(st: Stick, raw: Phaser.Input.Pointer) {
@@ -2096,6 +2104,16 @@ export class HudScene extends Phaser.Scene {
     Object.assign(st, newStick(), { pointerId: p.id, bx: p.x, by: p.y, ox: p.x, oy: p.y, kx: p.x, ky: p.y, jumpRef: p.y });
     if (st === this.jog && this.holdingAim) {
       const fine = this.fineOn ? this.bs.battle.active : null;
+      const d = this.bs.draw;
+      if (fine && d) {
+        // 照準をタップして持ち替えたときは、前の弦の長さと向きを指先へ平行移動。
+        st.bx = p.x - (d.x - d.sx);
+        st.by = p.y - (d.y - d.sy);
+        d.sx = st.bx;
+        d.sy = st.by;
+        d.x = p.x;
+        d.y = p.y;
+      }
       this.pullTracker = new FineAimTracker(p.x, p.y, fine ?? null, 12, fine ? settings.fineSensitivity : settings.aimSensitivity);
     } else if (st === this.jog) {
       // 狙っている間の大きな輪（半径 AIM_FULL_PX）が画面の端や下の操作盤からはみ出さないよう、輪の中心だけ内側へ
@@ -2149,13 +2167,15 @@ export class HudScene extends Phaser.Scene {
     }
     if (st === this.jog && this.jogPending) {
       if (Math.hypot(p.x - st.ox, p.y - st.oy) < (this.fineOn ? 2 : 12)) return;
-      // 手動で精密を選んだ後は、前の引きの強さを保ったまま角度だけを動かす。
+      // 精密の持ち替えでは前の引きを続ける。
       if (this.fineOn) this.jogPending = false;
       else this.beginPull();
     }
-    let dx = p.x - st.ox;
-    let dy = p.y - st.oy;
+    const bow = st === this.jog && this.holdingAim;
+    let dx = p.x - (bow ? st.bx : st.ox);
+    let dy = p.y - (bow ? st.by : st.oy);
     const len = Math.hypot(dx, dy);
+    if (bow && len < DRAW_CANCEL_PX && this.pullReady) return this.cancelAim();
     const lim = st === this.jog ? AIM_FULL_PX : STICK_R;
     if (len > lim) {
       dx = (dx / len) * lim;
@@ -2169,21 +2189,18 @@ export class HudScene extends Phaser.Scene {
         if (tracker?.fine) {
           const angle = tracker.pullAngleAt(st.kx, st.ky);
           if (angle !== null && this.bs.aimSet(angle)) this.fineFeedback.move(angle, this.time.now);
-          // 自動で精密に入った後も、元の引きの中心まで戻せば取り消せる。
-          if (this.fineFromPull) {
-            this.bs.draw.x = st.kx;
-            this.bs.draw.y = st.ky;
-          }
+          // 精密で細かくするのは角度だけ。強さは止めた後も弦の長さから決める。
+          this.bs.drawMove(st.kx, st.ky, null);
         } else {
           tracker?.move(st.kx, st.ky);
           const aim = tracker?.coarseAt(-dx, -dy, this.time.now, this.bs.battle.active!.facing);
-          this.bs.drawMove(st.kx, st.ky, AIM_FULL_PX / 100, aim);
+          this.bs.drawMove(st.kx, st.ky, aim);
         }
       }
       // フックの狙い：引いた向きの反対へ。中心に近い間は出さない
       if (this.padAction === 'hook') {
         const { ux, uy, len } = this.padPull();
-        this.bs.hookAim = len >= BattleScene_DRAW_CANCEL ? { ux, uy } : null;
+        this.bs.hookAim = len >= DRAW_CANCEL_PX ? { ux, uy } : null;
       }
       return;
     }
@@ -2267,7 +2284,7 @@ export class HudScene extends Phaser.Scene {
     if (st === this.jog) this.bs.hookAim = null;
     if (st === this.jog && this.padAction) {
       const { ux, uy, len } = this.padPull();
-      if (len >= BattleScene_DRAW_CANCEL) {
+      if (len >= DRAW_CANCEL_PX) {
         if (this.padAction === 'jump') this.bs.cmdJumpAim(this.jumpDir(ux), Math.min(100, (len / AIM_FULL_PX) * 100));
         else this.bs.cmdHookDir(ux, uy);
       }
@@ -2296,21 +2313,34 @@ export class HudScene extends Phaser.Scene {
     // 狙いの輪は、引いている間だけ（触れた所に出る）
     if (this.holdingAim) {
       if (this.jogPending || this.jog.pointerId === -1) return;
-      // 背中側だけに弦を描く。前方は軌道を見せ、輪に引いた強さを載せる。
+      // 中心に戻す範囲と弦を描く。弓の両端は引くほど手前へしなる。
       const j = this.jog;
-      if (j.pointerId === this.firePtr) return; // ボタンの文字は弦で隠さない
+      const single = j.pointerId === this.firePtr;
       const dx = j.kx - j.bx, dy = j.ky - j.by, len = Math.hypot(dx, dy);
-      const ready = len >= BattleScene_DRAW_CANCEL;
-      const ratio = this.bs.iaiBodies && ready ? 1 : len / AIM_FULL_PX;
-      const color = !ready ? 0xecd6b0 : ratio >= .999 ? 0xff9850 : GOLD;
-      const r = BattleScene_DRAW_CANCEL;
-      g.lineStyle(6, 0x1b1018, .64).strokeCircle(j.bx, j.by, r);
-      g.lineStyle(2, color, .8).strokeCircle(j.bx, j.by, r);
-      if (!ready) return;
-      const ax = j.bx + r * dx / len, ay = j.by + r * dy / len;
-      g.lineStyle(8, 0x291722, .8).lineBetween(ax, ay, j.kx, j.ky);
-      g.lineStyle(4, color, .96).lineBetween(ax, ay, j.kx, j.ky);
-      g.lineStyle(5, color, 1).beginPath().arc(j.bx, j.by, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * ratio).strokePath();
+      const ratio = this.bs.shownPower / POWER_MAX;
+      const color = this.overCancel() ? 0xff8378 : ratio >= 1 ? 0xff9850 : this.fineOn ? 0x8ff0ff : GOLD;
+      const r = DRAW_CANCEL_PX;
+      if (!single) {
+        g.lineStyle(6, 0x1b1018, .64).strokeCircle(j.bx, j.by, r);
+        g.lineStyle(2, color, .8).strokeCircle(j.bx, j.by, r);
+      }
+      if (!ratio || !len) return;
+      const ux = dx / len, uy = dy / len;
+      const half = (single ? 38 : 57) - 10 * ratio;
+      const bend = 7 + 13 * ratio;
+      for (const side of [-1, 1]) {
+        const tx = j.bx + bend * ux - side * half * uy;
+        const ty = j.by + bend * uy + side * half * ux;
+        g.lineStyle(5, 0x1b1018, .78).lineBetween(tx, ty, j.kx, j.ky);
+        g.lineStyle(2, 0xfff3cf, .95).lineBetween(tx, ty, j.kx, j.ky);
+        if (!single) {
+          const ax = j.bx - side * r * uy, ay = j.by + side * r * ux;
+          g.lineStyle(8, 0x291722, .88).lineBetween(ax, ay, tx, ty);
+          g.lineStyle(4, color, 1).lineBetween(ax, ay, tx, ty);
+          g.fillStyle(0xfff4da).fillCircle(tx, ty, 3);
+        }
+      }
+      if (!single) g.lineStyle(5, color, 1).beginPath().arc(j.bx, j.by, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * ratio).strokePath();
       g.fillStyle(0x261a27, .94).fillCircle(j.kx, j.ky, 15);
       g.lineStyle(3, color, 1).strokeCircle(j.kx, j.ky, 15);
       g.fillStyle(0xfff4da, 1).fillCircle(j.kx, j.ky, 7);
@@ -2417,8 +2447,7 @@ export class HudScene extends Phaser.Scene {
     if (!show) return;
     // 左のパッドの上に「取り消し」ボタン（引いている指が上に来たら明るく）。精密狙いのときも左手で押せる（DECISIONS 507）
     const z = CANCEL_ZONE;
-    const p = this.input.manager.pointers.find((q) => q.id === this.jog.pointerId);
-    const over = !!p && this.inCancelZone(this.local(p).x, this.local(p).y);
+    const over = this.overCancel();
     g.fillStyle(0x000000, 0.35);
     g.fillRoundedRect(z.x + 3, z.y + 5, z.w, z.h, 14);
     g.fillStyle(over ? 0xd84a3a : 0x8a2a22, over ? 0.95 : 0.85);
@@ -2428,20 +2457,19 @@ export class HudScene extends Phaser.Scene {
     if (charge) return;
     const j = this.jog;
     const len = Math.hypot(j.kx - j.bx, j.ky - j.by);
-    const cancel = len < BattleScene_DRAW_CANCEL;
+    const cancel = len < DRAW_CANCEL_PX;
     if (this.holdingAim) {
       if (this.coachBox?.visible) return;
-      const stop = !!this.bs.draw && !this.pullReady;
-      const msg = stop ? '中心に戻りました　離すと取り消し' : this.fineOn ? '精密狙い　「発射」を離して撃つ'
-        : this.pullReady ? '「発射」を離して撃つ' : '狙い中　画面のどこからでも引けます';
+      const msg = over ? '離すと狙いを終了' : this.fineOn ? '精密狙い　「発射」を離して撃つ'
+        : this.pullReady ? '「発射」を離して撃つ' : this.bs.iaiBodies ? '斬る向きと逆に引く' : '長く引くほど強く飛びます';
       const y = 91;
       this.cancelText.setOrigin(.5).setPosition(640, y).setScale(1.18);
       if (this.cancelText.text !== msg) this.cancelText.setText(msg);
-      const tint = stop ? '#ffc1a4' : '#fff0ba';
+      const tint = over ? '#ffc1a4' : '#fff0ba';
       if (this.cancelText.style.color !== tint) this.cancelText.setColor(tint);
       const w = this.cancelText.displayWidth + 44;
       g.fillStyle(0x100d1b, .9).fillRoundedRect(640 - w / 2, y - 23, w, 46, 23);
-      g.lineStyle(2, stop ? 0xff835a : GOLD, .88).strokeRoundedRect(640 - w / 2, y - 23, w, 46, 23);
+      g.lineStyle(2, over ? 0xff835a : GOLD, .88).strokeRoundedRect(640 - w / 2, y - 23, w, 46, 23);
       return;
     }
     this.cancelText.setScale(1)
@@ -2678,7 +2706,7 @@ export class HudScene extends Phaser.Scene {
       const d = this.bs.draw;
       if (d && mine && !this.holdingAim) {
         const len = Math.hypot(d.sx - d.x, d.sy - d.y);
-        const ok = len >= 26;
+        const ok = len >= DRAW_CANCEL_PX;
         g.lineStyle(6, 0x1a0e08, 0.6);
         g.lineBetween(d.sx, d.sy, d.x, d.y);
         g.lineStyle(3, ok ? GOLD : 0x8a7a60, 1);

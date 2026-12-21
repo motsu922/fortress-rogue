@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { AIM_FINE, FineAimTracker, aimGuidePath, aimTick, crossedPower, fineAngle, fireHoldProgress, tickEnabled } from '../src/ui/aimFine';
+import { AIM_FINE, AIM_FULL_PX, DRAW_CANCEL_PX, FineAimTracker, aimGuidePath, drawPower, aimTick, crossedPower, fineAngle, fireHoldProgress, tickEnabled } from '../src/ui/aimFine';
 import { simulateShot, spawnShot } from '../src/combat/shot';
 import { FIXED_DT, STRAIGHT_RANGE } from '../src/data/balance';
 import { WEAPONS } from '../src/data/weapons';
 import { isStraightShot, stepProjectile, straightRange } from '../src/physics/projectile';
 import { Terrain } from '../src/terrain/terrain';
+
+describe('弓を引く距離と発射の強さ（DECISIONS 600）', () => {
+  it('中心の内側は発射不可。境界からは距離に比例し、引き過ぎても100まで', () => {
+    expect(drawPower(0)).toBe(0);
+    expect(drawPower(DRAW_CANCEL_PX - 0.01)).toBe(0);
+    expect(drawPower(DRAW_CANCEL_PX)).toBeGreaterThan(0);
+    expect([0.25, 0.5, 0.75, 1, 1.5, 0.5].map(k => drawPower(AIM_FULL_PX * k))).toEqual([25, 50, 75, 100, 100, 50]);
+  });
+});
 
 describe('精密狙いの予測線', () => {
   const path = Array.from({ length: 50 }, (_, x) => ({ x, y: x * x / 20 }));

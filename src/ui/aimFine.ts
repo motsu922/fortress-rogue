@@ -1,5 +1,15 @@
 /** 引く向きと反対に狙う。精密狙いでは同じ向きに細かく回す（DECISIONS 596）。 */
-import { ANGLE_MAX, ANGLE_MIN } from '../data/balance';
+import { ANGLE_MAX, ANGLE_MIN, POWER_MAX } from '../data/balance';
+
+/** 弦を引く距離。HUDの座標で測り、カメラの倍率や静止時間は使わない。 */
+export const AIM_FULL_PX = 195;
+export const DRAW_CANCEL_PX = 26;
+
+/** 引き始めの遊びでは発射できない。半分で50、最大で100。 */
+export function drawPower(length: number): number {
+  if (length < DRAW_CANCEL_PX) return 0;
+  return Math.round(Math.min(1, length / AIM_FULL_PX) * POWER_MAX * 2) / 2;
+}
 
 export type AimSensitivity = 'slow' | 'normal' | 'fast';
 export type AimFeedback = 'off' | 'major' | 'all';

@@ -13,7 +13,7 @@ import { STAMINA } from '../data/turns';
 import { REALTIME } from '../data/realtime';
 import { REACT_COLOR, REACT_TEXT } from '../data/reactions';
 import { awakening, unitLevel } from '../meta/progression';
-import { aimGuidePath, crossedPower } from './aimFine';
+import { aimGuidePath, crossedPower, drawPower } from './aimFine';
 import { haptic } from '../platform/haptics';
 import Phaser from 'phaser';
 import { blend } from '../rendering/blend';
@@ -888,15 +888,30 @@ export class BattleScene extends Phaser.Scene {
    * 引っぱり照準（UI側の状態）。画面を後ろへ引っぱると、引いた向きの反対へ・引いた長さの強さで狙い、離すと放つ。
    * 角度・強さ・向きは通常のコマンド（aim / power / face）として記録されるので、リプレイ・AIと同じ扱いになる。
    */
-  draw: { sx: number; sy: number; x: number; y: number } | null = null;
-  /** 引っぱりの長さ（画面px）→ 強さの換算。約240pxで最大 */
-  static readonly DRAW_PX_PER_POWER = 2.4;
-  /** これより短い引っぱりで離すと、放たずに取り消す */
-  static readonly DRAW_CANCEL_PX = 26;
+  draw: { sx: number; sy: number; x: number; y: number; power: number; fullNotified: boolean } | null = null;
+  get drawReady(): boolean {
+    return (this.draw?.power ?? 0) > 0;
+  }
+
+  /** 引く前は前回の強さを表示しない。斬り抜けは距離固定。 */
+  get shownPower(): number {
+    if (this.aimBefore?.view && !this.drawReady) return 0;
+    return this.iaiBodies ? POWER_MAX : this.battle.active?.power ?? 0;
+  }
+
+  /** 長押し成立時、視点を動かす前に一度だけ退避する。 */
+  beginHeldAim() {
+    const a = this.battle.active!;
+    this.cmdMove(0);
+    this.aimBefore = { unit: a.id, turn: this.battle.turn, angle: a.angle, power: a.power, facing: a.facing,
+      view: { pan: this.manualPan, zoom: this.zoomLevel, focus: this.focus } };
+    this.aiming = true;
+    this.frameTarget();
+  }
 
   /** 狙いの取り消し（左のパッドの上の「取り消し」ボタン・Esc・右クリック）：放たずに、狙いを引く前に戻す */
   cancelAim() {
-    if (this.draw) this.drawEnd(false);
+    if (this.aimBefore) this.drawEnd(false);
   }
 
   drawStart(x: number, y: number) {
@@ -905,15 +920,14 @@ export class BattleScene extends Phaser.Scene {
     if (!this.fortressAim) this.frameTarget();
     this.cmdMove(0);
     const a = this.battle.active!;
-    this.draw = { sx: x, sy: y, x, y };
+    this.draw = { sx: x, sy: y, x, y, power: 0, fullNotified: false };
     // 押したまま何度引き直しても、取り消しの基準は最初に引く前。
     this.aimBefore ??= { unit: a.id, turn: this.battle.turn, angle: a.angle, power: a.power, facing: a.facing };
     this.aiming = true;
     return true;
   }
 
-  drawMove(x: number, y: number, pxPerPower: number = BattleScene.DRAW_PX_PER_POWER,
-    aim?: { angle: number; facing: 1 | -1 } | null) {
+  drawMove(x: number, y: number, aim?: { angle: number; facing: 1 | -1 } | null) {
     const d = this.draw;
     const a = this.battle.active;
     if (!d || !a || !this.isPlayerTurn) return;
@@ -921,23 +935,29 @@ export class BattleScene extends Phaser.Scene {
     d.y = y;
     const vx = d.sx - x;
     const vy = d.sy - y;
-    const len = Math.hypot(vx, vy);
-    if (len < 8) return;
+    const previous = d.power;
+    const power = drawPower(Math.hypot(vx, vy));
+    d.power = power;
+    if (!power) return;
     // 引きの感度を反映した照準があれば使う。null は指ぶれの範囲なので角度を保つ。
     const facing = aim === undefined ? (Math.abs(vx) < 3 ? a.facing : vx > 0 ? 1 : -1) : aim?.facing ?? a.facing;
     const angle = aim === undefined ? Math.round(Phaser.Math.Clamp((Math.atan2(-vy, Math.abs(vx)) * 180) / Math.PI, ANGLE_MIN, ANGLE_MAX) * 2) / 2 : aim?.angle ?? a.angle;
-    const power = Math.round(Phaser.Math.Clamp(len / pxPerPower, POWER_MIN, POWER_MAX) * 2) / 2;
     if (facing !== a.facing) this.battle.apply({ type: 'face', facing });
     if (angle !== a.angle) this.battle.apply({ type: 'aim', angle });
-    if (!this.iaiBodies && power !== a.power) {
-      if (crossedPower(a.power, power, this.lastAim.get(a.id)?.power)) haptic('light');
-      this.battle.apply({ type: 'power', power });
+    if (!this.iaiBodies && power !== previous) {
+      // 最大付近で指がぶれても、弦を引き切った合図を繰り返さない。
+      const mark = this.lastAim.get(a.id)?.power;
+      if (power === POWER_MAX && !d.fullNotified) {
+        d.fullNotified = true;
+        haptic('light');
+      } else if (mark !== POWER_MAX && crossedPower(previous, power, mark)) haptic('light');
+      if (power !== a.power) this.battle.apply({ type: 'power', power });
       audio.charge(power);
     }
   }
 
-  // ---------- セミリアルタイムの照準（DECISIONS 229）：角度は弧と弾道、強さは下の POWER バーを押して溜め、離して放つ ----------
-  /** 角度の弧＋POWER バーで狙う（セミリアルタイムのとき） */
+  // ---------- セミリアルタイムの照準（DECISIONS 596・600） ----------
+  /** 長押しの発射ボタンを使う戦闘。キーボードでは従来の時間式も使える。 */
   get fortressAim(): boolean {
     return this.battle.atb && !AUTO_PLAYER;
   }
@@ -1073,7 +1093,7 @@ export class BattleScene extends Phaser.Scene {
     const cy = geo.pivotY;
     const r = this.aimRadius(a);
     const accent = this.aimFine !== null ? 0x8ff0ff : 0xffdf78;
-    const power = (a.power - POWER_MIN) / (POWER_MAX - POWER_MIN);
+    const power = this.shownPower / POWER_MAX;
     const f = a.facing;
     const pt = (deg: number, rr: number) => {
       const t = (deg * Math.PI) / 180;
@@ -1103,7 +1123,7 @@ export class BattleScene extends Phaser.Scene {
       }
       const last = this.lastAim.get(a.id);
       if (last) {
-        const k = (last.power - POWER_MIN) / (POWER_MAX - POWER_MIN);
+        const k = last.power / POWER_MAX;
         const p = at(k, r + 13 * px);
         const q = at(k, r + 4 * px);
         g.lineStyle(3 * px, 0xffffff).lineBetween(p.x, p.y, q.x, q.y);
@@ -1240,18 +1260,21 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** 引っぱり始める前の狙い（取り消したら元に戻す） */
-  private aimBefore: { unit: number; turn: number; angle: number; power: number; facing: 1 | -1 } | null = null;
+  private aimBefore: {
+    unit: number; turn: number; angle: number; power: number; facing: 1 | -1;
+    view?: { pan: BattleScene['manualPan']; zoom: number; focus: BattleScene['focus'] };
+  } | null = null;
 
   /** 指を離した：十分に引いていれば放つ。fire=false または短い引きなら取り消して、狙いを引く前に戻す */
   drawEnd(fire = true, silent = false) {
-    const d = this.draw;
-    if (!d) return;
+    if (!this.draw && !this.aimBefore) return;
+    const ready = this.drawReady;
     this.draw = null;
     this.aiming = false;
     audio.charge(null);
     const before = this.aimBefore;
     this.aimBefore = null;
-    if (fire && this.isPlayerTurn && Math.hypot(d.sx - d.x, d.sy - d.y) >= BattleScene.DRAW_CANCEL_PX) {
+    if (fire && this.isPlayerTurn && ready) {
       if (this.fortressAim) {
         this.fireAimed();
       } else {
@@ -1263,6 +1286,11 @@ export class BattleScene extends Phaser.Scene {
     // 取り消し：向き・角度・強さを引っぱる前に戻す
     const a = this.battle.active;
     if (before && a && a.id === before.unit && this.battle.turn === before.turn && this.isPlayerTurn) {
+      if (before.view) {
+        this.manualPan = before.view.pan;
+        this.focus = before.view.focus;
+        this.setZoom(before.view.zoom, false, true);
+      }
       if (a.facing !== before.facing) this.battle.apply({ type: 'face', facing: before.facing });
       if (a.angle !== before.angle) this.battle.apply({ type: 'aim', angle: before.angle });
       if (a.power !== before.power) this.battle.apply({ type: 'power', power: before.power });
@@ -2550,6 +2578,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     if (this.fortressAim && this.aimable && !this.hookMode) this.drawAimArc(g, a);
+    if (this.aimBefore?.view && !this.drawReady) return;
     const geo = barrelGeometry(a);
     const sw = this.battle.weaponFor(a, a.weaponId);
     // 跳躍は自分が飛ぶ軌跡なので着地点まで全部見せる
