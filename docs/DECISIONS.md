@@ -4636,3 +4636,10 @@ docs/ART_PROMPTS_STORY4.md のプロンプトでユーザーが作った絵（9�
 - src/core/battle.ts で行動可能な2手目から3手ごとに通常行動と入れ替える。src/combat/bossStrike.ts が予告範囲と到達時刻を決め、既存の庇う判定を通す。基礎値165〜340、範囲、周期、演出1.69秒＋時間差は仮。広い地形で空振りしないよう竜の射程は狙った相手まで最低限伸ばす。密集時の難度上昇に注意。
 - tools/art/boss_cinematics.py で Blender の通常・軽量版を作成。BattleScene、signatureArt、HudScene でキャラの後ろに描画し、手番表示との重なりを防ぐ。
 - tests/storyBosses.test.ts で全12章の発動・着弾、e2e/game.spec.ts で6種類の再生・被弾・演出終了を検査。実機で見やすさと難度の確認待ち。
+
+## 633. 初回公開に向けた紹介文と審査メモの更新（2026-12-22）
+
+「そろそろリリースしたい」
+
+- docs/RELEASE.md に廃止済みの図鑑、旧章構成、サーバー通信なしの説明が残っていた。12章、訓練、対戦相手の入れ替え広告、各モードの解放条件、Firebase に保存する対戦情報を反映。tools/site/gen_site.ts と site/arch-chronicle/index.html の図鑑紹介も訓練に変更。
+- git diff --check と掲載文の照合。npm run release:check ではビルド94に模擬課金、テスト広告、全員解放の3項目が残る。App Store Connect では「あアーチクロニクル」を確認。掲載原稿を直してもストアの登録内容は自動更新されない。
