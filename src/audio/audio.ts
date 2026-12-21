@@ -3,6 +3,7 @@ import type { BgmId } from '../data/bgm';
 import { settings } from '../ui/settings';
 import { COMMON_SFX_IDS, SFX_BASS, SFX_DEFAULT_VOL, SFX_VOL, sfxUrl } from '../data/sfx';
 import type { SfxId } from '../data/sfx';
+import { iphoneAudio } from './iphone';
 import { fetchAudioData } from './fetchAudio';
 
 /**
@@ -10,6 +11,8 @@ import { fetchAudioData } from './fetchAudio';
  * ユーザー操作後に resume() を呼んで AudioContext を有効化する。
  */
 class AudioEngine {
+  private readonly iphone = iphoneAudio();
+  private started = false;
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private sfxBus: GainNode | null = null;
@@ -32,6 +35,15 @@ class AudioEngine {
   private wakeTimers: number[] = [];
 
   resume(): void {
+    if (this.iphone) {
+      if (!this.started) {
+        this.started = true;
+        this.applySettings();
+        this.iphone.send({ op: 'resume' });
+        for (const id of COMMON_SFX_IDS) this.preloadSfx(id);
+      }
+      return;
+    }
     if (this.ctx && this.stalled) {
       this.rebuild();
       return;
@@ -82,6 +94,11 @@ class AudioEngine {
 
   /** アプリが裏に回った時：音を止める */
   suspend(): void {
+    if (this.iphone) {
+      this.iphone.charge(null);
+      if (this.started) this.iphone.send({ op: 'suspend' });
+      return;
+    }
     this.clearWakeTimers();
     if (this.ctx && this.ctx.state === 'running') void this.ctx.suspend().catch(() => undefined);
   }
@@ -91,6 +108,7 @@ class AudioEngine {
    * それでも止まったままなら、次に画面に触れた時（unlock）に鳴らし直す（DECISIONS 500）。
    */
   wake(): void {
+    if (this.iphone && this.started) return this.iphone.send({ op: 'resume' });
     const ctx = this.ctx;
     if (!ctx) return;
     this.clearWakeTimers();
@@ -170,12 +188,16 @@ class AudioEngine {
   }
 
   applySettings(): void {
+    if (this.iphone) {
+      if (!settings.sfx) this.iphone.charge(null);
+      return this.iphone.send({ op: 'settings', sfx: settings.sfx, bgm: settings.bgm });
+    }
     if (this.sfxBus) this.sfxBus.gain.value = settings.sfx ? 1 : 0;
     if (this.bgmBus) this.bgmBus.gain.value = settings.bgm ? 0.32 : 0;
   }
 
   private get ok() {
-    return !!this.ctx && settings.sfx;
+    return (this.started || !!this.ctx) && settings.sfx;
   }
 
   // ---------- 効果音の音源 ----------
@@ -183,6 +205,7 @@ class AudioEngine {
   private loadingSfx = new Set<SfxId>();
   /** 画面をまたいで同じ音源を要求しても、読み込み・デコードは一度だけ。 */
   preloadSfx(id: SfxId) {
+    if (this.iphone) return this.iphone.send({ op: 'prepare', id });
     const ctx = this.ctx;
     if (!ctx || this.sfxBufs.has(id) || this.loadingSfx.has(id)) return;
     this.loadingSfx.add(id);
@@ -193,7 +216,11 @@ class AudioEngine {
       .finally(() => this.loadingSfx.delete(id));
   }
   /** 音源を鳴らす。読み込めていなければ null（呼び出し側が合成音で鳴らす） */
-  private sample(id: SfxId, vol = 1, rate = 1, when = 0): AudioBufferSourceNode | null {
+  private sample(id: SfxId, vol = 1, rate = 1, when = 0): AudioBufferSourceNode | true | null {
+    if (this.iphone) {
+      this.iphone.sample(id, vol, rate, when);
+      return true;
+    }
     if (!this.ctx) return null;
     return this.sampleAt(id, this.ctx.currentTime + when, vol, rate);
   }
@@ -250,6 +277,7 @@ class AudioEngine {
   }
 
   private noise(dur: number, filterFreq: number, gain: number, q = 0.7, sweepTo?: number, type: BiquadFilterType = 'lowpass', when = 0) {
+    if (this.iphone) return this.iphone.send({ op: 'synth', shape: type, from: filterFreq, to: sweepTo ?? filterFreq, duration: dur, gain, delay: when, q });
     const ctx = this.ctx!;
     const t = ctx.currentTime + when;
     const src = ctx.createBufferSource();
@@ -268,6 +296,7 @@ class AudioEngine {
   }
 
   private tone(type: OscillatorType, f0: number, f1: number, dur: number, gain: number, when = 0, bus?: GainNode) {
+    if (this.iphone) return this.iphone.send({ op: 'synth', shape: type, from: f0, to: f1, duration: dur, gain, delay: when });
     const ctx = this.ctx!;
     const t = ctx.currentTime + when;
     const o = ctx.createOscillator();
@@ -295,9 +324,15 @@ class AudioEngine {
 
   /** 虹の2音は同じ音声時計から予約し、描画の遅れに左右されないようにする。 */
   summonAlert(color: 'red' | 'rainbow') {
-    if (!this.ok || !this.ctx) return;
-    const start = this.ctx.currentTime;
+    if (!this.ok) return;
     const repeatSec = 0.2;
+    if (this.iphone) {
+      this.iphone.sample('summon_alert');
+      if (color === 'rainbow') this.iphone.sample('summon_alert', 1, 1, repeatSec);
+      return;
+    }
+    if (!this.ctx) return;
+    const start = this.ctx.currentTime;
     if (this.sampleAt('summon_alert', start)) {
       if (color === 'rainbow') this.sampleAt('summon_alert', start + repeatSec);
       return;
@@ -573,6 +608,10 @@ class AudioEngine {
     if (!this.ok) return;
     // 音源の曲が読めていれば、BGM を止めてそれを鳴らす（戦闘の初めに読み込んでおく）
     const id: BgmId = victory ? 'win' : 'lose';
+    if (this.iphone) {
+      this.stopBgm();
+      return this.iphone.send({ op: 'music', song: BGM[id] });
+    }
     const buf = this.bgmReady.get(id);
     if (buf && this.ctx && this.bgmBus) {
       this.stopBgm();
@@ -595,6 +634,7 @@ class AudioEngine {
   private chargeOsc: { osc: OscillatorNode | AudioBufferSourceNode; gain: GainNode } | null = null;
   /** 溜め撃ち：パワーに応じて上昇する音（音源があれば、力をためるうなりをループして高さを上げる） */
   charge(power: number | null) {
+    if (this.iphone) return this.iphone.charge(this.ok ? power : null);
     if (!this.ctx) return;
     if (power === null) {
       if (this.chargeOsc) {
@@ -634,7 +674,7 @@ class AudioEngine {
   }
   /** 歩いている間の足音（土を踏む軽い音を一定間隔で） */
   moveHum(on: boolean) {
-    if (!this.ctx) return;
+    if (!this.ctx && !this.started) return;
     if (on && this.stepTimer === null && settings.sfx) {
       let k = 0;
       const step = () => {
@@ -656,13 +696,17 @@ class AudioEngine {
   // ---------- BGM（簡易チップチューン・シーケンサ） ----------
   /** BGM を鳴らす。file を渡すと音源ファイルの曲（読み込めなければ合成BGM） */
   playBgm(track: 'title' | 'battle' | 'summon', file?: BgmId) {
-    if (!this.ctx) return;
+    if (!this.ctx && !this.started) return;
     if (this.bgmTrack === track && this.bgmFile === (file ?? null)) return;
     this.stopBgm();
     // 戦闘・召喚を始めるときは、勝利・敗北の曲を待たずに止める
     if (track !== 'title') this.stopJingle();
     this.bgmTrack = track;
     this.bgmFile = file ?? null;
+    if (this.iphone) {
+      const id = file ?? (track === 'battle' ? 'grass' : track === 'title' ? TITLE_BGM[0] : 'summon');
+      return this.iphone.send({ op: 'music', song: BGM[id] });
+    }
     if (file) {
       void this.startFile(file);
       return;
@@ -675,7 +719,7 @@ class AudioEngine {
    */
   private titleIdx = -1;
   playTitleBgm(next = false) {
-    if (!this.ctx) return;
+    if (!this.ctx && !this.started) return;
     if (!next && this.bgmTrack === 'title' && this.bgmFile && TITLE_BGM.includes(this.bgmFile)) return;
     this.titleIdx = (this.titleIdx + 1) % TITLE_BGM.length;
     this.playBgm('title', TITLE_BGM[this.titleIdx]);
@@ -687,6 +731,7 @@ class AudioEngine {
     this.bgmTimer = window.setInterval(() => this.scheduleBgm(), 50);
   }
   private stopJingle() {
+    this.iphone?.send({ op: 'stopJingle' });
     this.jingleUntil = 0;
     const s = this.jingleSrc;
     this.jingleSrc = null;
@@ -709,6 +754,7 @@ class AudioEngine {
   /** 読み込み終わった曲（勝利・敗北の曲はすぐ鳴らしたいので、ここから同期で取る） */
   private bgmReady = new Map<BgmId, AudioBuffer>();
   stopBgm() {
+    this.iphone?.send({ op: 'stopMusic' });
     if (this.bgmTimer !== null) window.clearInterval(this.bgmTimer);
     this.bgmTimer = null;
     this.bgmTrack = null;
@@ -746,6 +792,7 @@ class AudioEngine {
   }
   /** 戦闘で使う曲を先に読み込んでおく */
   preloadBgm(id: BgmId) {
+    if (this.iphone) return this.iphone.send({ op: 'prepareMusic', song: BGM[id] });
     if (this.ctx) void this.loadBgm(id);
   }
   private async startFile(id: BgmId) {

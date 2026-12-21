@@ -4543,3 +4543,11 @@ docs/ART_PROMPTS_STORY4.md のプロンプトでユーザーが作った絵（9�
 - `src/core/contrib.ts` の `ContribLedger.performance` に `healed` を追加。実際に戻したHPと仲間を蘇生して戻したHPを加算。自動復活、敵への回復、上限を超えた分は除く。自分の回復や波の合間の回復も本人に入る。`src/core/types.ts` と `battle.ts` の回復通知で花の再生を区別し、付与者の実績に含める。追加手番でも実際に回復したキャラに記録する。ティア測定用の配分は維持。
 - `src/ui/victoryShowcase.ts` の4行目に緑の十字を表示。間隔は44px（仮）。MVPは回復量も1HPで1点（仮）とし、回復の多い長期戦では回復役が選ばれやすくなる。
 - `npm test` 1,078件合格・17件スキップ。`npm run build` 成功。Playwrightで回復620の表示と報酬受け取りを確認。数値のカウント終了を待って検査する。
+
+## 620. iPhoneのBGMと効果音をAVAudioEngineに移行（2026-12-21）
+
+- 有輝さん「プツプツ音は録画だけでなくプレイ時も鳴ってます」「iPhone専用の音声再生機能（AVAudioEngine）へ移行する」。513のバッファ調整後も発生。WebViewの再生経路を切り離して検証する。原因と改善の有無はまだ確定していない。
+- `ios/App/App/GameAudio.swift` にCapacitorプラグインを追加。XcodeのSourcesに登録し、Main.storyboardとSceneDelegateの両方でGameViewControllerを使う。AppDelegateと `src/platform/lifecycle.ts` の録画時のWeb Audio再作成通知を廃止。割り込み・バックグラウンド・音声機器の変更・音声サービス再起動をSwift側で扱う。マナーモードに従う。エンジン再構築時は曲の先頭から再開する。
+- `src/audio/iphone.ts` と `audio.ts` から同時発音をまとめて送る。iPhoneでプラグインがある場合はAudioContextを作らない。ブラウザは従来通り。BGMは前奏・ループの区間をファイルから先行予約、効果音はPCMを再利用。低音、和音、溜め、歩行、勝敗曲、虹の先バレ2音（0.2秒間隔）も移行。
+- 48kHz・25ms希望、内部44.1kHz、効果音24音＋溜め専用、合成音キャッシュ12MB、先バレ予約の余裕35msは仮。重なりすぎた音は新しい分を省く。音色・音量・遅れ・負荷は実機確認待ち。
+- `npm test` 1,081件合格、17件スキップ。うち `tests/iphoneAudio.test.ts` は再生指示の模擬テストと同梱MP3形式の確認。Web本番ビルド成功、Swift 3ファイルの構文とStoryboardのXMLを確認。WindowsのためXcodeでの型チェックと実機再生は未確認。通常プレイ、録画開始・終了、同時ヒット、イヤホン切替、着信・広告からの復帰をTestFlightで確認する。

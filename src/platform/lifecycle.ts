@@ -22,8 +22,6 @@ export function installLifecycle(): void {
   const unlock = () => audio.unlock();
   for (const ev of ['touchend', 'pointerup', 'click'] as const) document.addEventListener(ev, unlock, { capture: true, passive: true });
   window.addEventListener('pagehide', hide);
-  // 画面収録が始まった・終わった時、iPhone 側から頼まれて音の箱を作り直す（録画のノイズ対策。DECISIONS 510）
-  window.addEventListener('nativeaudiorestart', () => audio.restart());
   if (isNativeApp()) {
     void import('@capacitor/app').then(({ App }) => {
       void App.addListener('appStateChange', ({ isActive }) => (isActive ? show() : hide()));
