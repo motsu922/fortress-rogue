@@ -4551,3 +4551,11 @@ docs/ART_PROMPTS_STORY4.md のプロンプトでユーザーが作った絵（9�
 - `src/audio/iphone.ts` と `audio.ts` から同時発音をまとめて送る。iPhoneでプラグインがある場合はAudioContextを作らない。ブラウザは従来通り。BGMは前奏・ループの区間をファイルから先行予約、効果音はPCMを再利用。低音、和音、溜め、歩行、勝敗曲、虹の先バレ2音（0.2秒間隔）も移行。
 - 48kHz・25ms希望、内部44.1kHz、効果音24音＋溜め専用、合成音キャッシュ12MB、先バレ予約の余裕35msは仮。重なりすぎた音は新しい分を省く。音色・音量・遅れ・負荷は実機確認待ち。
 - `npm test` 1,081件合格、17件スキップ。うち `tests/iphoneAudio.test.ts` は再生指示の模擬テストと同梱MP3形式の確認。Web本番ビルド成功、Swift 3ファイルの構文とStoryboardのXMLを確認。WindowsのためXcodeでの型チェックと実機再生は未確認。通常プレイ、録画開始・終了、同時ヒット、イヤホン切替、着信・広告からの復帰をTestFlightで確認する。
+
+## 621. ホーム待機・全員オート・iPhoneの発熱時の描画負荷を下げる（2026-12-21）
+
+- 有輝さん「プレイしているとスマホが熱くなる。負荷下げれない？」。省電力ONでも全員オートでカメラや弾が動くと通常の描画頻度に戻り、高画質では雨などの粒も等量だった。発熱の主因は実機で未計測。
+- `src/ui/power.ts` の `renderBudget` と `BattleScene.updateCalm` で、ホームは操作なし5秒で30→20fps、全員オートは30fps上限。手動の狙い・発射は通常時の設定を維持。背景は通常20fps、全員オートで15fps。PixelBackgroundは更新間隔に合わせて経過時間の上限を調整。StageAirの粒を通常75%、全員オート50%に。勝利画面が戦場を覆う間はResultSceneで背景を停止。
+- `ios/App/App/SceneDelegate.swift` にGameViewControllerを移し、音声とともにThermalMonitorPluginを登録。`src/platform/thermal.ts` でiOSの発熱判定を受け取る。省電力ONと強ではfairから30fps上限、seriousで粒をさらに削減、criticalでは20fps上限で天候を停止。冷めたら段階的に戻す。省電力OFFの選択は尊重。端末の判定は保存・送信しない。
+- 数値はすべて仮。熱い時や全員オートでは動きが粗く、演出の粒が少なくなる。戦闘の固定刻み・AI・スピード設定は変更なし。WindowsでSwift構文確認済み。Xcodeと実機での通知・発熱・電池消費は未確認。
+- `npm run build` 成功。画面テストと並行時にrangeOrdersの1件が5秒を超えたが、単独と全体再実行で合格。最終 `npm test` 1,084件合格、17件スキップ。Playwrightでホーム待機・操作復帰・全員オート、精密照準からの取り消し・発射、勝利から報酬までの3件合格。

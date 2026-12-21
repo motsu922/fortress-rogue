@@ -33,16 +33,21 @@ export class StageAir {
     this.count = Math.round(density[this.kind] * (minimal ? 0.2 : rich ? 1 : 0.5));
   }
 
-  draw(cam: Phaser.Cameras.Scene2D.Camera, dt: number, wind: number, focus: number) {
+  draw(cam: Phaser.Cameras.Scene2D.Camera, dt: number, wind: number, focus: number, amount = 1) {
     const g = this.g;
     const w = cam.width, h = cam.height;
     const k = this.kind;
     const t = this.time += dt;
     const speed = wind / WIND_MAX * (k === 'rain' ? 370 : k === 'dust' ? 154 : 98);
     this.drift += speed * dt;
-    g.clear().setPosition(cam.worldView.x, cam.worldView.y).setScale(1 / cam.zoom).setAlpha(1 - 0.72 * focus);
+    if (!amount) {
+      if (g.visible) g.clear().setVisible(false);
+      return;
+    }
+    g.setVisible(true).clear().setPosition(cam.worldView.x, cam.worldView.y).setScale(1 / cam.zoom).setAlpha(1 - 0.72 * focus);
     // 二層の粒で視差をつける。風が変わっても、既に飛んでいる粒の位置は飛ばさない。
-    for (let i = 0; i < this.count; i++) {
+    const count = Math.ceil(this.count * amount);
+    for (let i = 0; i < count; i++) {
       const near = i % 3 === 0;
       const z = near ? 1 : 0.65;
       const phase = i * 2.4 + t * (0.9 + (i % 5) * 0.13);
@@ -77,7 +82,7 @@ export class StageAir {
     }
     if (k === 'mist' || k === 'dust') {
       const tint = k === 'mist' ? 0xc4ebdf : 0xffc077;
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < Math.ceil(5 * amount); i++) {
         const x = wrap(i * 0.618034 * (w + 840) + this.drift * 0.52 - cam.midPoint.x * 0.26 + Math.sin(t * 0.23 + i) * 44, w + 840) - 420;
         const y = h * (0.42 + i * 0.109) + Math.sin(t * 0.4 + i) * 13;
         for (let j = 1; j <= 4; j++) g.fillStyle(tint, k === 'mist' ? 0.036 : 0.018).fillEllipse(x, y, 260 + j * 134, (14 + j * 17) * (k === 'mist' ? 1 : 0.54), 22);

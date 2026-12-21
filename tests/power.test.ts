@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CALM_FPS, wantedFps } from '../src/ui/power';
+import { CALM_FPS, renderBudget, wantedFps } from '../src/ui/power';
 
 describe('省電力のコマ数（DECISIONS 321）', () => {
   it('省電力 OFF なら上限なし', () => {
@@ -53,5 +53,25 @@ describe('コマ数の上限を変えても、描く輪が2本にならない（
       g.requestAnimationFrame = had.raf;
       vi.useRealTimers();
     }
+  });
+});
+
+describe('発熱を抑える描画設定（621）', () => {
+  const budget = (level: number, home = false, auto = false) => renderBudget(true, false, level, home, auto);
+  it('手動は通常通り、全員オートは30、ホーム待機は20に抑える', () => {
+    expect(budget(0).cap).toBe(0);
+    expect(budget(0, false, true)).toMatchObject({ cap: 30, background: 15 });
+    expect(budget(0, true).cap).toBe(20);
+    expect(budget(0).background).toBe(20);
+  });
+  it('発熱時は段階的に描画を減らし、冷めたら戻す', () => {
+    expect([0, 1, 2, 3, 0].map(level => budget(level).cap)).toEqual([0, 30, 30, 20, 0]);
+    expect(budget(2).particles).toBeLessThan(budget(1).particles);
+    expect(budget(3)).toMatchObject({ background: 10, air: 0 });
+    expect(budget(3, true).cap).toBe(15);
+  });
+  it('省電力OFFは変更せず、強は平常時も上限30を維持', () => {
+    expect(renderBudget(false, false, 3, false, true)).toEqual({ cap: 0, background: 0, air: 1, particles: 1 });
+    expect(renderBudget(true, true, 0, false, false).cap).toBe(30);
   });
 });

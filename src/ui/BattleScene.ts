@@ -77,7 +77,7 @@ import { AiController } from './aiController';
 import { safeInsetX, services, uiOffset } from './services';
 import type { BattleConfig } from './services';
 import { battleModeNow, powerSaveMaxOn, powerSaveOn, saveSettings, settings } from './settings';
-import { setBattleCalm } from './power';
+import { battleDetail, setBattleCalm } from './power';
 import { ATB } from '../data/atb';
 import { PVP, pvpTune } from '../data/pvp';
 import { ATB_GROOVE, hasUi, uiKey } from './uiArt';
@@ -493,7 +493,8 @@ export class BattleScene extends Phaser.Scene {
     const richFx = settings.quality === 'high' && !powerSaveMaxOn();
     this.air = new StageAir(this, theme, richFx, powerSaveMaxOn());
     this.effects = new Effects(this, richFx ? 1100 : 450);
-    this.effects.intensity = richFx ? 1 : 0.55;
+    this.baseIntensity = richFx ? 1 : 0.55;
+    this.effects.intensity = this.baseIntensity;
     for (const key of [this.astralKey, 'banner_clash', 'banner_victory']) {
       if (this.textures.exists(key)) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
     }
@@ -2029,6 +2030,8 @@ export class BattleScene extends Phaser.Scene {
   private seenResume = 0;
   update() {
     const t0 = performance.now();
+    const detail = battleDetail();
+    this.effects.intensity = Math.min(this.baseIntensity, detail.particles);
     // Phaser の delta は平滑化されるため、実時間（壁時計）で進める（低FPS時も実時間どおりに進行）
     const deltaMs = this.lastWall ? Math.min(100, t0 - this.lastWall) : 16.7;
     this.lastWall = t0;
@@ -2104,7 +2107,7 @@ export class BattleScene extends Phaser.Scene {
     const active = this.battle.active;
     this.aimFocus = Phaser.Math.Clamp(this.aimFocus + realDt * (this.focusing ? 7 : -5), 0, 1);
     const cam = this.cameras.main;
-    this.air.draw(cam, deltaMs / 1000, this.battle.wind, this.aimFocus);
+    this.air.draw(cam, deltaMs / 1000, this.battle.wind, this.aimFocus, detail.air);
     const flash = this.battle.flashProgress;
     if (this.flashCues.length) {
       for (const update of this.flashCues) update(flash ?? 1);
@@ -2164,12 +2167,18 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** 省電力（DECISIONS 444）：画面が止まっている間は 1秒に30コマで描く。何か動けばすぐ 60 に戻す */
+  private baseIntensity = 1;
   private calmSig = '';
   private busyUntil = 0;
   private updateCalm(now: number) {
     const b = this.battle;
     const cam = this.cameras.main;
     const a = b.active;
+    // 全員オートなら弾が飛ぶたびに描画上限を戻さない。手動への切替予約も考慮。
+    if (AUTO_PLAYER || (!b.realtime && !b.tanks.some(t => t.alive && t.team === PLAYER_TEAM && !this.isAuto(t.id)))) {
+      setBattleCalm(false, true);
+      return;
+    }
     const sig = `${cam.scrollX.toFixed(1)},${cam.scrollY.toFixed(1)},${cam.zoom.toFixed(3)},${a ? `${a.x.toFixed(1)},${a.y.toFixed(1)},${a.angle.toFixed(1)},${a.power.toFixed(1)},${a.weaponId}` : ''}`;
     const busy =
       b.realtime ||

@@ -3528,3 +3528,23 @@ for (const id of ['glen', 'setsuna'] as const) {
     await expect.poll(async () => (await state()).x).not.toBe(x);
   });
 }
+
+test('省電力でホーム待機と全員オートを軽くし、操作でホームの描画を戻す', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ powerSave: true, bgm: false, sfx: false }));
+  });
+  await page.goto('/?auto=1');
+  await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
+  const cap = () => page.evaluate(() => (window as unknown as { __game: Phaser.Game }).__game.loop.fpsLimit);
+  await expect.poll(cap).toBe(20);
+  await page.mouse.click(10, 10);
+  await expect.poll(cap).toBe(30);
+  await toSelect(page);
+  await page.waitForFunction(() => (window as unknown as { __game: Phaser.Game }).__game.scene.isActive('Select'));
+  await tapLogical(page, 1130, 682);
+  await page.waitForFunction(() => {
+    const scene = (window as unknown as { __battleScene?: { battle?: { tick: number }; effects: { intensity: number } } }).__battleScene;
+    return scene?.battle && scene.battle.tick > 30 && scene.effects.intensity === 0.75;
+  });
+  expect(await cap()).toBe(30);
+});

@@ -3,13 +3,6 @@ import AudioToolbox
 import Capacitor
 import UIKit
 
-final class GameViewController: CAPBridgeViewController {
-    override func capacitorDidLoad() {
-        super.capacitorDidLoad()
-        bridge?.registerPluginInstance(GameAudioPlugin())
-    }
-}
-
 private typealias Options = [String: Any]
 private extension Dictionary where Key == String, Value == Any {
     func number(_ key: String, _ fallback: Double = 0) -> Double {

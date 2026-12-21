@@ -1,5 +1,6 @@
 import { syncTraining } from '../platform/trainingClock';
 import { TEAM_MARK } from '../rendering/teamMark';
+import { pauseCoveredBackdrop } from './menuBg';
 import { showVictory, victoryOrder } from './victoryShowcase';
 import { battleXp, giveXp, unitLevel, maxLevel, xpForLevel } from '../meta/progression';
 import { equipGear, equippedBy, gearById, slotEquip, slotGearMods, unitById } from '../meta/collection';
@@ -64,6 +65,7 @@ export class ResultScene extends Phaser.Scene {
     fadeIn(this);
     const result = this.grantRewards();
     if (!result.win) return this.showRewards(result);
+    pauseCoveredBackdrop(this);
     this.add.rectangle(640, 360, 2560, 1440, 0x100d23);
     showVictory(this, result.displayTeam, result.performance, result.place, result.live, () => this.showRewards(result));
   }

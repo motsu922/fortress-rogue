@@ -651,7 +651,7 @@ export class PixelBackground implements Backdrop {
 
   private frame() {
     const now = performance.now();
-    const dt = Math.min(0.05, (now - this.last) / 1000);
+    const dt = Math.min(Math.max(0.05, (this.minInterval + 20) / 1000), (now - this.last) / 1000);
     this.last = now;
     this.time += dt;
     const b = this.built;

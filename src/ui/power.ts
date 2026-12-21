@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { watchThermalState } from '../platform/thermal';
 import { services } from './services';
 import { powerSaveMaxOn, powerSaveOn } from './settings';
 
@@ -6,7 +7,7 @@ import { powerSaveMaxOn, powerSaveOn } from './settings';
  * 省電力（DECISIONS 321）：スマホの発熱・電池の減りを抑える。
  * - 120Hz などの速い画面でも 1秒に60コマまで（それ以上は見た目がほぼ同じで負荷だけ倍）
  * - 戦闘・召喚の演出以外（メニュー）は 1秒に30コマ
- * - 背景の絵（別のキャンバス）は 1秒に30コマまで
+ * - ホーム放置中と背景は20コマ、全員オートは30コマ。iOSの発熱判定に合わせてさらに軽くする（621）
  * - 戦闘でも、何も動いていない間（狙いを考えている間・敵が考えている間）は 1秒に30コマ。
  *   弾が飛ぶ・カメラが動く・指で触る・キャラが動くと、すぐ 60 に戻る（DECISIONS 444）
  * - 省電力「強」（設定で選んだとき）：戦闘・召喚もずっと 30コマ（DECISIONS 445）
@@ -32,6 +33,29 @@ function measureDisplay(): void {
 /** 2コマに1回きっちり描く上限（30 だと時刻のわずかな揺れで 3コマ空くことがある） */
 export const CALM_FPS = 32;
 let calm = false;
+let auto = false;
+let thermal = 0;
+
+// 画面だけを調整し、戦闘の物理・AI・速度は変えない。
+export function renderBudget(save: boolean, max: boolean, level: number, idleHome: boolean, autoBattle: boolean) {
+  if (!save) return { cap: 0, background: 0, air: 1, particles: 1 };
+  const light = autoBattle || level >= 1;
+  const hot = level >= 2;
+  const critical = level >= 3;
+  let cap = max || light ? 30 : 0;
+  if (critical) cap = 20;
+  if (idleHome) cap = hot || max ? 15 : 20;
+  // 「強」の天候は戦場の作成時点で既に2割に抑えている。
+  const air = max ? 1 : light ? 0.5 : 0.75;
+  return {
+    cap,
+    background: critical ? 10 : hot || max ? 12 : light ? 15 : 20,
+    air: critical ? 0 : hot ? 0.3 : air,
+    particles: critical ? 0.35 : hot || max ? 0.55 : light ? 0.75 : 1,
+  };
+}
+let budget = renderBudget(false, false, 0, false, false);
+export function battleDetail() { return budget; }
 let applyNow: (() => void) | null = null;
 let applyQueued = false;
 /**
@@ -39,9 +63,14 @@ let applyQueued = false;
  * コマ数の上限は、そのコマの処理が終わってから変える（DECISIONS 458）。Phaser のコマの処理の中で
  * setFPSLimit を呼ぶと、描く輪（requestAnimationFrame）が2本になり、1コマに2回ずつ描いてしまう。
  */
-export function setBattleCalm(c: boolean): void {
-  if (c === calm) return;
+export function setBattleCalm(c: boolean, allAuto = false): void {
+  if (c === calm && auto === allAuto) return;
   calm = c;
+  auto = allAuto;
+  queueApply();
+}
+
+function queueApply(): void {
   if (!applyNow || applyQueued) return;
   applyQueued = true;
   setTimeout(() => {
@@ -60,18 +89,36 @@ export function wantedFps(save: boolean, smooth: boolean, fast: boolean, still =
 export function installPowerSave(game: Phaser.Game): void {
   measureDisplay();
   let cur = -1;
+  let lastInput = performance.now();
+  let home = false;
+  const touch = () => {
+    lastInput = performance.now();
+    if (home && cur < 30) queueApply();
+  };
+  window.addEventListener?.('pointerdown', touch, { passive: true, capture: true });
+  window.addEventListener?.('keydown', touch, { capture: true });
   const apply = () => {
     const save = powerSaveOn();
     const smooth = SMOOTH_SCENES.some((k) => game.scene.isActive(k));
     const still = calm && game.scene.isActive('Battle') && !game.scene.isActive('Summon');
-    const fps = wantedFps(save, smooth, fastDisplay, still, powerSaveMaxOn());
-    services.bg?.setMaxFps?.(save ? 30 : 0);
+    const title = game.scene.isActive('Title') && !smooth;
+    if (title && !home) lastInput = performance.now();
+    home = title;
+    const max = powerSaveMaxOn();
+    const idle = home && performance.now() - lastInput >= 5000;
+    budget = renderBudget(save, max, thermal, idle, auto && game.scene.isActive('Battle'));
+    const fps = budget.cap || wantedFps(save, smooth, fastDisplay, still, max);
+    services.bg?.setMaxFps?.(budget.background);
     if (fps === cur) return;
     cur = fps;
     const loop = game.loop as unknown as { setFPSLimit?: (n: number) => void };
     loop.setFPSLimit?.(fps);
   };
   applyNow = apply;
+  watchThermalState(level => {
+    thermal = level;
+    queueApply();
+  });
   window.setInterval(apply, 400);
   apply();
 }
