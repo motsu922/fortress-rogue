@@ -33,7 +33,7 @@ export const UNIT_SCALE_NORM: Record<string, number> = {
   sakura_miko: 1.091,
   twilight_priest: 1.091,
   flower_fairy: 1.091,
-  moon_huntress: 1.043,
+  moon_huntress: 1.091,
   powder_alchemist: 1.091,
   time_alchemist: 1.026,
   gold_alchemist: 1.091,

@@ -37,7 +37,7 @@ EYE = {
     'elf_archer': 11, 'shadow_hunter': 11, 'storm_dragoon': 11, 'dusk_mage': 11, 'frost_witch': 11,
     'moon_witch': 11, 'star_princess': 11, 'anemone': 11, 'iron_gunner': 11, 'cat_blades': 11,
     'shadow_assassin': 11, 'shino': 11, 'glen': 11, 'setsuna': 11, 'hood_sword': 11, 'sakura_miko': 11, 'twilight_priest': 11,
-    'flower_fairy': 11, 'moon_huntress': 11.5, 'powder_alchemist': 11, 'time_alchemist': 11.7,
+    'flower_fairy': 11, 'moon_huntress': 11, 'powder_alchemist': 11, 'time_alchemist': 11.7,
     'gold_alchemist': 11, 'quick_gunner': 11, 'magic_marksman': 11, 'cannon_princess': 11,
     'acrobat': 11, 'saint': 11, 'harmonia': 11, 'marionetta': 11, 'rookie_guard': 11,
     'gambler': 11, 'apprentice_mage': 11, 'porter': 11, 'clock_tinker': 11,

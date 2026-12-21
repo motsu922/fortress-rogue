@@ -2301,32 +2301,32 @@
     },
     "moon_huntress": {
       "file": "moon_huntress.png",
-      "frameWidth": 112,
-      "frameHeight": 80,
-      "anchorY": 0.975,
+      "frameWidth": 136,
+      "frameHeight": 88,
+      "anchorY": 0.9773,
       "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 9,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 6,
+          "frames": 8,
           "fps": 10,
           "loop": true
         },
         "aim": {
           "row": 2,
-          "frames": 4,
+          "frames": 3,
           "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 7,
+          "frames": 6,
           "fps": 18,
           "loop": false
         },
@@ -2344,14 +2344,12 @@
         },
         "cast": {
           "row": 6,
-          "frames": 4,
+          "frames": 7,
           "fps": 14,
           "loop": false
         }
       },
-      "missing": [
-        "aim"
-      ]
+      "missing": []
     },
     "powder_alchemist": {
       "file": "powder_alchemist.png",
