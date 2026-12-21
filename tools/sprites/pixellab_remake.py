@@ -29,15 +29,17 @@ PL_DIR = ROOT / 'art' / 'source' / 'pixellab'
 ROWS = ['idle', 'run', 'attack', 'cast', 'hurt_death']
 GAP = 40
 # 9コマ（0＝元の待機絵＋作った8コマ）の行から、ゲームの動作に使うコマ。キャラごとに json で直す
+# DECISIONS 600：シノで選んだコマを全員の初期値にする（気になるキャラだけ json で直す）
 DEFAULT_PICK = {
     'idle': [[0, i] for i in range(9)],
-    'walk': [[1, i] for i in range(2, 9)],
-    'aim': [[0, 0], [2, 2], [2, 3]],
-    'attack': [[2, 2], [2, 3], [2, 5], [2, 6], [2, 7], [0, 0]],
-    'hit': [[4, 1], [4, 2]],
+    'walk': [[1, i] for i in range(1, 9)],
+    'aim': [[0, 0], [2, 1], [2, 2]],
+    'attack': [[2, 3], [2, 4], [2, 5], [2, 6], [2, 7], [0, 0]],
+    'hit': [[4, 1], [4, 3]],
     'death': [[4, 4], [4, 5], [4, 6], [4, 7], [4, 8]],
-    'cast': [[3, 2], [3, 3], [3, 4], [3, 5], [3, 6], [3, 7], [0, 0]],
+    'cast': [[3, 1], [3, 3], [3, 4], [3, 5], [3, 6], [3, 7], [0, 0]],
 }
+HERO_IDS = set((Path(__file__).parent / 'hero_ids.txt').read_text(encoding='utf-8').split())
 
 
 def bbox(a: np.ndarray) -> tuple[int, int, int, int]:
@@ -108,31 +110,53 @@ def cmd_start(key: str, neck: int | None = None, head_k: float = 1.0, body_k: fl
     if neck is not None:
         f = reproportion(f, neck, head_k, body_k, cols)
     h, w = f.shape[:2]
-    size = max(112, int(np.ceil(max(h, w) * 1.6 / 8) * 8))  # 動きの余白。pixminimax は 8コマなら大きさに関係なく1回分
+    size = min(256, max(112, int(np.ceil(max(h, w) * 1.6 / 8) * 8)))  # animate_character の開始コマは 256 まで  # 動きの余白。pixminimax は 8コマなら大きさに関係なく1回分
     canvas = np.zeros((size, size, 4), np.uint8)
     ox, oy = size // 2 - w // 2 - size // 16, size - 10 - h  # 足元は下から10px、少し左寄せ（前方の斬撃・投げ物の余白）
     canvas[oy:oy + h, ox:ox + w] = f
     PL_DIR.mkdir(parents=True, exist_ok=True)
-    out = PL_DIR / f'{key}_start.png'
+    out = PL_DIR / f"{key.replace(':', '_')}_start.png"
     Image.fromarray(canvas).save(out)
     print(f'{out.relative_to(ROOT)}  {size}x{size}（体 {w}x{h}）')
 
 
+def _crop(a: np.ndarray) -> np.ndarray:
+    x0, y0, x1, y1 = bbox(a)
+    return a[y0:y1 + 1, x0:x1 + 1]
+
+
 def load_frames(zpath: Path, key: str) -> dict[str, list[Image.Image]]:
-    """ZIP の Idle/animations/<key>_<動き>/<向き>/frame_NNN.png を読む（展開せずにメモリ上で）"""
+    """ZIP の Idle/animations/<key>_<動き>[-<group>]/<向き>/frame_NNN.png を読む（展開せずにメモリ上で）。
+    同じ名前の動きが2つ以上あるとき（作り直し。後ろに -<group> が付く）は、0コマ目が今の開始コマ
+    （art/source/pixellab/<key>_start.png）と同じものを使う（DECISIONS 600）"""
     z = zipfile.ZipFile(zpath)
-    pat = re.compile(rf'^[^/]+/animations/{re.escape(key)}_([a-z_]+)/[a-z-]+/frame_(\d{{3}})\.png$')
-    found: dict[str, dict[int, Image.Image]] = {}
+    pat = re.compile(rf'^[^/]+/animations/({re.escape(key.replace(':', '_'))}_([a-z_]+?)(?:-[0-9a-f]{{8}})?)/[a-z-]+/frame_(\d{{3}})\.png$')
+    found: dict[str, dict[str, dict[int, Image.Image]]] = {}
     for n in z.namelist():
         if n.startswith('/') or '..' in n.split('/'):
             raise SystemExit(f'ZIP の中に危ないパス：{n}')
         m = pat.match(n)
-        if m and m.group(1) in ROWS:
-            found.setdefault(m.group(1), {})[int(m.group(2))] = Image.open(io.BytesIO(z.read(n))).convert('RGBA')
+        if m and m.group(2) in ROWS:
+            found.setdefault(m.group(2), {}).setdefault(m.group(1), {})[int(m.group(3))] = Image.open(io.BytesIO(z.read(n))).convert('RGBA')
     missing = [r for r in ROWS if r not in found]
     if missing:
         raise SystemExit(f'ZIP に {key}_{missing} がありません（animation_name を確かめる）')
-    return {r: [found[r][i] for i in sorted(found[r])] for r in ROWS}
+    sp = PL_DIR / f"{key.replace(':', '_')}_start.png"
+    start = _crop(np.array(Image.open(sp).convert('RGBA'))) if sp.exists() else None
+    out = {}
+    for r in ROWS:
+        cands = found[r]
+        if len(cands) > 1 and start is not None:
+            def score(name: str) -> float:
+                f0 = _crop(np.array(cands[name][0]))
+                if f0.shape != start.shape:
+                    return 1e9
+                return float(np.abs(f0.astype(int) - start.astype(int)).mean())
+            name = min(cands, key=score)
+        else:
+            name = sorted(cands)[0]
+        out[r] = [cands[name][i] for i in sorted(cands[name])]
+    return out
 
 
 def cmd_sheet(key: str, zpath: Path, name: str) -> None:
@@ -153,21 +177,33 @@ def cmd_sheet(key: str, zpath: Path, name: str) -> None:
             c.alpha_composite(f, (ox, oy))
             sheet.alpha_composite(c, (i * (cell + GAP), ri * (cell + GAP)))
     PL_DIR.mkdir(parents=True, exist_ok=True)
-    sheet.save(PL_DIR / f'{key}.png', optimize=True)
-    jpath = PL_DIR / f'{key}.json'
+    sheet.save(PL_DIR / f"{key.replace(':', '_')}.png", optimize=True)
+    jpath = PL_DIR / f"{key.replace(':', '_')}.json"
     d = json.loads(jpath.read_text(encoding='utf-8')) if jpath.exists() else {
         'key': key, 'name': name or key, 'out': f'{key}.png', 'scale': 0.5, 'min_fw': 0, 'pick': DEFAULT_PICK,
     }
     man = json.loads((SPRITES / 'manifest.json').read_text(encoding='utf-8'))['units'].get(key)
     if man and not jpath.exists():
-        d['out'], d['scale'] = man['file'], man['scale']
-    d.update({'sheet': f'{key}.png', 'cell': cell, 'gap': GAP, 'rows': [len(rows[r]) for r in ROWS], 'row_names': ROWS})
+        # DECISIONS 600：ほかのキャラと共有の画像（スライムとキングスライムなど）は別名にして、共有相手を壊さない
+        units = json.loads((SPRITES / 'manifest.json').read_text(encoding='utf-8'))['units']
+        shared = sum(1 for u in units.values() if u.get('file') == man['file']) > 1
+        d['out'] = f"{key.replace(':', '_')}.png" if shared else man['file']
+        if key in HERO_IDS:
+            d['scale'] = 0.5  # 英雄は顔の大きさで measure_heights がそろえる
+        else:  # 魔物などは画面での高さを今と同じにする
+            old = np.array(Image.open(SPRITES / man['file']).convert('RGBA'))
+            row = man['animations']['idle']['row']
+            of = old[row * man['frameHeight']:(row + 1) * man['frameHeight'], 0:man['frameWidth']]
+            oh = bbox(of)[3] - bbox(of)[1] + 1
+            nb = bbox(np.array(rows['idle'][0]))
+            d['scale'] = round(man['scale'] * oh / (nb[3] - nb[1] + 1), 3)
+    d.update({'sheet': f"{key.replace(':', '_')}.png", 'cell': cell, 'gap': GAP, 'rows': [len(rows[r]) for r in ROWS], 'row_names': ROWS})
     jpath.write_text(json.dumps(d, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    print(f'{(PL_DIR / f"{key}.png").relative_to(ROOT)}  升目 {cell}px × {ncol}列 × {len(ROWS)}行 / {jpath.relative_to(ROOT)}')
+    print(f'{(PL_DIR / d["sheet"]).relative_to(ROOT)}  升目 {cell}px × {ncol}列 × {len(ROWS)}行 / {jpath.relative_to(ROOT)}')
 
 
 def cmd_preview(key: str, out: Path) -> None:
-    d = json.loads((PL_DIR / f'{key}.json').read_text(encoding='utf-8'))
+    d = json.loads((PL_DIR / f"{key.replace(':', '_')}.json").read_text(encoding='utf-8'))
     im = Image.open(PL_DIR / d['sheet']).convert('RGBA')
     bg = Image.new('RGBA', im.size, (80, 80, 100, 255))
     bg.alpha_composite(im)

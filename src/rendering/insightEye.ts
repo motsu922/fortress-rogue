@@ -3,17 +3,17 @@ import type { TankId } from '../data/tanks';
 
 /** 待機絵で見える片目。元シートの横中央・足元からの距離（px）。眼鏡や兜はレンズ・目の隙間。 */
 export const EYE: Partial<Record<TankId, readonly [number, number]>> = {
-  guardian: [6, 39], storm: [3, 39], vulcan: [5, 39], vulcan_titan: [2, 40],
+  guardian: [6, 39], storm: [-1, 41], vulcan: [5, 39], vulcan_titan: [2, 40],
   phantom_mirage: [3, 40], phantom: [5, 39], medic: [-3, 43],
-  crimson_sword: [1, 40], dragonblood: [-4, 44], abyss_knight: [7, 45], seraph_knight: [-3, 45],
-  elf_archer: [0, 42], shadow_hunter: [0, 39], storm_dragoon: [-1, 38], moon_witch: [2, 43],
-  frost_witch: [2, 36], star_princess: [0, 45], smoke_alchemist: [6, 43], anemone: [-6, 41],
+  crimson_sword: [1, 40], dragonblood: [12, 41], abyss_knight: [-9, 45], seraph_knight: [-4, 42],
+  elf_archer: [0, 42], shadow_hunter: [0, 39], storm_dragoon: [0, 41], moon_witch: [2, 43],
+  frost_witch: [2, 36], star_princess: [1, 41], smoke_alchemist: [6, 43], anemone: [-6, 41],
   iron_gunner: [6, 43], cat_blades: [-2, 39], sakura_miko: [-3, 42],
-  twilight_priest: [-2, 46], flower_fairy: [-7, 42], powder_alchemist: [2, 45], quick_gunner: [0, 38],
+  twilight_priest: [-2, 46], flower_fairy: [9, 42], powder_alchemist: [2, 45], quick_gunner: [0, 38],
   harmonia: [3, 41], marionetta: [13, 40], life_mage: [-2, 43],
   magnet_tinker: [2, 39], firework_maker: [9, 43], flag_captain: [-1, 39], gambler: [-2, 39],
   porter: [6, 50], clock_tinker: [1, 40], zakar: [-2, 48],
-  drax_hunter: [0, 48], baldo: [1, 49], olga: [2, 46], shino: [-1, 41], glen: [0, 44], setsuna: [2, 43],
+  drax_hunter: [0, 48], baldo: [1, 49], olga: [2, 46], shino: [-1, 41], glen: [3, 42], setsuna: [2, 43],
 };
 
 /** 既存の画像に追従。装備効果ごとの最小〜最大を 0〜1 とした値で、光の広さ・強さ・周期を変える。 */

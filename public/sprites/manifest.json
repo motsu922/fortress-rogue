@@ -3,38 +3,38 @@
   "units": {
     "storm": {
       "file": "archer.png",
-      "frameWidth": 88,
-      "frameHeight": 80,
-      "anchorY": 0.975,
+      "frameWidth": 128,
+      "frameHeight": 96,
+      "anchorY": 0.9792,
       "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 9,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 6,
+          "frames": 8,
           "fps": 10,
           "loop": true
         },
         "aim": {
           "row": 2,
-          "frames": 4,
+          "frames": 3,
           "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 8,
+          "frames": 6,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 3,
+          "frames": 2,
           "fps": 12,
           "loop": false
         },
@@ -46,14 +46,12 @@
         },
         "cast": {
           "row": 6,
-          "frames": 4,
+          "frames": 7,
           "fps": 14,
           "loop": false
         }
       },
-      "missing": [
-        "aim"
-      ]
+      "missing": []
     },
     "phantom": {
       "file": "thief.png",
@@ -975,9 +973,9 @@
     },
     "seraph_knight": {
       "file": "seraph_knight.png",
-      "frameWidth": 152,
-      "frameHeight": 136,
-      "anchorY": 0.9853,
+      "frameWidth": 136,
+      "frameHeight": 120,
+      "anchorY": 0.9833,
       "scale": 0.5,
       "animations": {
         "idle": {
@@ -1079,63 +1077,9 @@
     },
     "flower_fairy": {
       "file": "flower_fairy.png",
-      "frameWidth": 104,
-      "frameHeight": 80,
-      "anchorY": 0.975,
-      "scale": 0.5,
-      "animations": {
-        "idle": {
-          "row": 0,
-          "frames": 3,
-          "fps": 6,
-          "loop": true
-        },
-        "walk": {
-          "row": 1,
-          "frames": 6,
-          "fps": 10,
-          "loop": true
-        },
-        "aim": {
-          "row": 2,
-          "frames": 4,
-          "fps": 10,
-          "loop": false
-        },
-        "attack": {
-          "row": 3,
-          "frames": 7,
-          "fps": 18,
-          "loop": false
-        },
-        "hit": {
-          "row": 4,
-          "frames": 3,
-          "fps": 12,
-          "loop": false
-        },
-        "death": {
-          "row": 5,
-          "frames": 5,
-          "fps": 8,
-          "loop": false
-        },
-        "cast": {
-          "row": 6,
-          "frames": 4,
-          "fps": 14,
-          "loop": false
-        }
-      },
-      "missing": [
-        "aim"
-      ]
-    },
-    "star_princess": {
-      "file": "star_princess.png",
-      "frameWidth": 192,
-      "frameHeight": 136,
-      "anchorY": 0.9853,
+      "frameWidth": 120,
+      "frameHeight": 88,
+      "anchorY": 0.9773,
       "scale": 0.5,
       "animations": {
         "idle": {
@@ -1183,9 +1127,9 @@
       },
       "missing": []
     },
-    "abyss_knight": {
-      "file": "abyss_knight.png",
-      "frameWidth": 120,
+    "star_princess": {
+      "file": "star_princess.png",
+      "frameWidth": 136,
       "frameHeight": 96,
       "anchorY": 0.9792,
       "scale": 0.5,
@@ -1235,11 +1179,63 @@
       },
       "missing": []
     },
-    "storm_dragoon": {
-      "file": "storm_dragoon.png",
+    "abyss_knight": {
+      "file": "abyss_knight.png",
       "frameWidth": 128,
       "frameHeight": 104,
       "anchorY": 0.9808,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 9,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 6,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "storm_dragoon": {
+      "file": "storm_dragoon.png",
+      "frameWidth": 152,
+      "frameHeight": 112,
+      "anchorY": 0.9821,
       "scale": 0.5,
       "animations": {
         "idle": {
@@ -1559,32 +1555,32 @@
     },
     "dragonblood": {
       "file": "dragonblood.png",
-      "frameWidth": 112,
+      "frameWidth": 128,
       "frameHeight": 80,
       "anchorY": 0.975,
       "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 9,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 6,
+          "frames": 8,
           "fps": 10,
           "loop": true
         },
         "aim": {
           "row": 2,
-          "frames": 4,
+          "frames": 3,
           "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 7,
+          "frames": 6,
           "fps": 18,
           "loop": false
         },
@@ -1602,14 +1598,12 @@
         },
         "cast": {
           "row": 6,
-          "frames": 4,
+          "frames": 7,
           "fps": 14,
           "loop": false
         }
       },
-      "missing": [
-        "aim"
-      ]
+      "missing": []
     },
     "hood_sword": {
       "file": "hood_sword.png",
@@ -1667,20 +1661,20 @@
     },
     "glen": {
       "file": "glen.png",
-      "frameWidth": 124,
-      "frameHeight": 86,
-      "anchorY": 0.9767441860465116,
+      "frameWidth": 104,
+      "frameHeight": 96,
+      "anchorY": 0.9792,
       "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 9,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 4,
+          "frames": 8,
           "fps": 10,
           "loop": true
         },
@@ -1710,7 +1704,7 @@
         },
         "cast": {
           "row": 6,
-          "frames": 4,
+          "frames": 7,
           "fps": 14,
           "loop": false
         }

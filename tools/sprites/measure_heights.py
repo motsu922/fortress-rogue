@@ -32,12 +32,12 @@ CLAMP = (0.8, 1.25)
 
 # 両目の間隔（元絵のピクセル）。拡大図を見て手で測った値。
 EYE = {
-    'guardian': 12.5, 'storm': 13.5, 'vulcan': 12.5, 'vulcan_titan': 12, 'phantom_mirage': 12.5,
-    'phantom': 12, 'medic': 13, 'crimson_sword': 13, 'dragonblood': 12.5, 'seraph_knight': 13.5,
+    'guardian': 12.5, 'storm': 11, 'vulcan': 12.5, 'vulcan_titan': 12, 'phantom_mirage': 12.5,
+    'phantom': 12, 'medic': 13, 'crimson_sword': 13, 'dragonblood': 11, 'seraph_knight': 11,
     'elf_archer': 13, 'shadow_hunter': 11.5, 'storm_dragoon': 11, 'dusk_mage': 11.5, 'frost_witch': 12,
-    'moon_witch': 12, 'star_princess': 13, 'anemone': 11.5, 'iron_gunner': 11.5, 'cat_blades': 12.5,
-    'shadow_assassin': 12.5, 'shino': 11, 'glen': 12, 'setsuna': 12, 'hood_sword': 12.2, 'sakura_miko': 13, 'twilight_priest': 12,
-    'flower_fairy': 13, 'moon_huntress': 11.5, 'powder_alchemist': 12.5, 'time_alchemist': 11.7,
+    'moon_witch': 12, 'star_princess': 11, 'anemone': 11.5, 'iron_gunner': 11.5, 'cat_blades': 12.5,
+    'shadow_assassin': 12.5, 'shino': 11, 'glen': 11, 'setsuna': 12, 'hood_sword': 12.2, 'sakura_miko': 13, 'twilight_priest': 12,
+    'flower_fairy': 11, 'moon_huntress': 11.5, 'powder_alchemist': 12.5, 'time_alchemist': 11.7,
     'gold_alchemist': 12.3, 'quick_gunner': 11, 'magic_marksman': 10.5, 'cannon_princess': 12,
     'acrobat': 11, 'saint': 13, 'harmonia': 12, 'marionetta': 11.5, 'rookie_guard': 11.5,
     'gambler': 12, 'apprentice_mage': 11.5, 'porter': 22, 'clock_tinker': 11.5,
@@ -52,7 +52,7 @@ EYE = {
 # ヴァルゼスは角と大きな体のぶん身長でそろえると顔（兜）がほかより小さかった。兜の幅がほかの顔の幅と同じになる 1.3（DECISIONS 443）
 # DECISIONS 599：PixelLab の作り直しで兜を1.3倍にしてシノの頭と同じ大きさにしたので、ヴァルゼスは 1.0。
 # 細身の2人は待機時の顔と胴が小さい。通常時はシノと並ぶ約77px、変身時は約80px。
-FIXED = {'abyss_knight': 1.0, 'glen': 1.12, 'setsuna': 1.12}
+FIXED = {'abyss_knight': 1.091, 'glen': 1.12, 'setsuna': 1.12}
 FORMS = {'form:glen_drake': 1.10, 'form:setsuna_wolf': 1.16}
 
 
@@ -74,7 +74,8 @@ def main():
     height = {u: content_height(f) for u, f in frames.items()}
     hk = {u: TARGET_HEIGHT / h for u, h in height.items()}
     eye_after = [EYE[u] * hk[u] for u in frames if u in EYE]
-    target = statistics.median(eye_after)
+    # DECISIONS 600：描き直しの途中で中央値が動くと、描き直していない英雄の大きさまで変わるので 12 に固定（これまでの中央値）
+    target = 12.0  # statistics.median(eye_after)
     norm = {}
     for u in frames:
         k = target / EYE[u] if u in EYE else hk[u]
