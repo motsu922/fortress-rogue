@@ -5,9 +5,9 @@ import type { TankId } from '../data/tanks';
 export const EYE: Partial<Record<TankId, readonly [number, number]>> = {
   guardian: [6, 39], storm: [3, 39], vulcan: [5, 39], vulcan_titan: [2, 40],
   phantom_mirage: [3, 40], phantom: [5, 39], medic: [-3, 43],
-  crimson_sword: [1, 40], dragonblood: [-4, 44], abyss_knight: [6, 46], seraph_knight: [-4, 47],
-  elf_archer: [0, 42], shadow_hunter: [0, 39], storm_dragoon: [-3, 35],
-  frost_witch: [2, 36], star_princess: [3, 41], smoke_alchemist: [6, 43], anemone: [-6, 41],
+  crimson_sword: [1, 40], dragonblood: [-4, 44], abyss_knight: [7, 45], seraph_knight: [-3, 45],
+  elf_archer: [0, 42], shadow_hunter: [0, 39], storm_dragoon: [-1, 38], moon_witch: [2, 43],
+  frost_witch: [2, 36], star_princess: [0, 45], smoke_alchemist: [6, 43], anemone: [-6, 41],
   iron_gunner: [6, 43], cat_blades: [-2, 39], sakura_miko: [-3, 42],
   twilight_priest: [-2, 46], flower_fairy: [-7, 42], powder_alchemist: [2, 45], quick_gunner: [0, 38],
   harmonia: [3, 41], marionetta: [13, 40], life_mage: [-2, 43],

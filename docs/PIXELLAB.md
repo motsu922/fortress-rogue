@@ -4,6 +4,8 @@
 
 この一括更新は準備のみ。別途開発版で更新されたシノ（595）の新しいシートを集計に含めた。シノは長押し照準との組み合わせを確認する見本に使える。
 
+実際に1人ずつ作り直す手順はスキル `.claude/skills/pixellab-sprite-remake/SKILL.md`（DECISIONS 599）。
+
 ## 手元で台帳を開く
 
 リポジトリのルートで `node tools/sprites/pixellab/prepare.mjs` を実行する。出力先は標準で `test-results/pixellab`。Playwrightで消えない場所に保存するときは、コマンドの末尾に出力先のフォルダーを指定する。Nodeと既存のViteを使う。外部APIや鍵は不要。

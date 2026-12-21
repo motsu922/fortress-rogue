@@ -975,38 +975,38 @@
     },
     "seraph_knight": {
       "file": "seraph_knight.png",
-      "frameWidth": 144,
-      "frameHeight": 88,
-      "anchorY": 0.9773,
+      "frameWidth": 152,
+      "frameHeight": 136,
+      "anchorY": 0.9853,
       "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 9,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 6,
+          "frames": 8,
           "fps": 10,
           "loop": true
         },
         "aim": {
           "row": 2,
-          "frames": 4,
+          "frames": 3,
           "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 7,
+          "frames": 6,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 3,
+          "frames": 2,
           "fps": 12,
           "loop": false
         },
@@ -1018,49 +1018,47 @@
         },
         "cast": {
           "row": 6,
-          "frames": 4,
+          "frames": 7,
           "fps": 14,
           "loop": false
         }
       },
-      "missing": [
-        "aim"
-      ]
+      "missing": []
     },
     "moon_witch": {
       "file": "moon_witch.png",
-      "frameWidth": 144,
-      "frameHeight": 80,
-      "anchorY": 0.975,
+      "frameWidth": 160,
+      "frameHeight": 120,
+      "anchorY": 0.9833,
       "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 3,
+          "frames": 9,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 6,
+          "frames": 8,
           "fps": 10,
           "loop": true
         },
         "aim": {
           "row": 2,
-          "frames": 4,
+          "frames": 3,
           "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 7,
+          "frames": 6,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 3,
+          "frames": 2,
           "fps": 12,
           "loop": false
         },
@@ -1072,14 +1070,12 @@
         },
         "cast": {
           "row": 6,
-          "frames": 4,
+          "frames": 7,
           "fps": 14,
           "loop": false
         }
       },
-      "missing": [
-        "aim"
-      ]
+      "missing": []
     },
     "flower_fairy": {
       "file": "flower_fairy.png",
@@ -1137,38 +1133,38 @@
     },
     "star_princess": {
       "file": "star_princess.png",
-      "frameWidth": 136,
-      "frameHeight": 88,
-      "anchorY": 0.9773,
+      "frameWidth": 192,
+      "frameHeight": 136,
+      "anchorY": 0.9853,
       "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 3,
+          "frames": 9,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 6,
+          "frames": 8,
           "fps": 10,
           "loop": true
         },
         "aim": {
           "row": 2,
-          "frames": 4,
+          "frames": 3,
           "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 7,
+          "frames": 6,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 3,
+          "frames": 2,
           "fps": 12,
           "loop": false
         },
@@ -1180,43 +1176,41 @@
         },
         "cast": {
           "row": 6,
-          "frames": 4,
+          "frames": 7,
           "fps": 14,
           "loop": false
         }
       },
-      "missing": [
-        "aim"
-      ]
+      "missing": []
     },
     "abyss_knight": {
       "file": "abyss_knight.png",
-      "frameWidth": 136,
-      "frameHeight": 80,
-      "anchorY": 0.975,
+      "frameWidth": 120,
+      "frameHeight": 96,
+      "anchorY": 0.9792,
       "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 9,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 6,
+          "frames": 8,
           "fps": 10,
           "loop": true
         },
         "aim": {
           "row": 2,
-          "frames": 4,
+          "frames": 3,
           "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 7,
+          "frames": 6,
           "fps": 18,
           "loop": false
         },
@@ -1234,43 +1228,41 @@
         },
         "cast": {
           "row": 6,
-          "frames": 4,
+          "frames": 7,
           "fps": 14,
           "loop": false
         }
       },
-      "missing": [
-        "aim"
-      ]
+      "missing": []
     },
     "storm_dragoon": {
       "file": "storm_dragoon.png",
-      "frameWidth": 144,
-      "frameHeight": 80,
-      "anchorY": 0.975,
+      "frameWidth": 128,
+      "frameHeight": 104,
+      "anchorY": 0.9808,
       "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 9,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 6,
+          "frames": 8,
           "fps": 10,
           "loop": true
         },
         "aim": {
           "row": 2,
-          "frames": 4,
+          "frames": 3,
           "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 7,
+          "frames": 6,
           "fps": 18,
           "loop": false
         },
@@ -1288,14 +1280,12 @@
         },
         "cast": {
           "row": 6,
-          "frames": 4,
+          "frames": 7,
           "fps": 14,
           "loop": false
         }
       },
-      "missing": [
-        "aim"
-      ]
+      "missing": []
     },
     "crimson_sword": {
       "file": "crimson_sword.png",

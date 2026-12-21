@@ -1,0 +1,23 @@
+{
+  "key": "shino",
+  "name": "紅月のくノ一 シノ",
+  "out": "shino.png",
+  "scale": 0.5,
+  "min_fw": 120,
+  "note": "DECISIONS 595。居合いの4〜6コマ目は刀が後ろへ伸びるので使わない",
+  "pick": {
+    "idle": [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [0, 6], [0, 7], [0, 8]],
+    "walk": [[1, 2], [1, 3], [1, 4], [1, 5], [1, 6], [1, 7], [1, 8]],
+    "aim": [[0, 0], [2, 2], [2, 3]],
+    "attack": [[2, 2], [2, 3], [2, 7], [2, 7], [2, 8], [0, 0]],
+    "hit": [[4, 1], [4, 2]],
+    "death": [[4, 4], [4, 5], [4, 6], [4, 7], [4, 8]],
+    "cast": [[3, 3], [3, 4], [3, 5], [3, 6], [3, 7], [0, 0]]
+  },
+  "sheet": "shino.png",
+  "cell": 160,
+  "gap": 40,
+  "rows": [9, 9, 9, 9, 9],
+  "row_names": ["idle", "run", "attack", "cast", "hurt_death"],
+  "pixellab": {"host_character": "467598e6-fe2f-4d5c-8bcc-8adacb879d94", "animations": ["chibi_idle", "chibi_run", "chibi_iai", "chibi_throw", "chibi_hurt_death"]}
+}

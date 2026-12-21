@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""PixelLab で戦闘用ドット絵の動きを作り直すための道具（DECISIONS 595・596）。
+
+手順は .claude/skills/pixellab-sprite-remake/SKILL.md。
+  start <キャラ>            今のシートの待機1コマ目を、PixelLab に渡す最初のコマ（正方形）にする
+  sheet <キャラ> <zip>      PixelLab の書き出し（ZIP）から <キャラ>_* の動き5本を升目に並べ、
+                            art/source/pixellab/<キャラ>.png と .json（変換の設定）を作る
+  preview <キャラ> <png>    元シート（升目）に行・コマ番号を書いた確認用の画像を作る
+
+ZIP は外から来たものなので、展開先の外へ出るパスは拒む（python3 -I で動かす）。
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import re
+import sys
+import zipfile
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+ROOT = Path(__file__).resolve().parents[2]
+SPRITES = ROOT / 'public' / 'sprites'
+PL_DIR = ROOT / 'art' / 'source' / 'pixellab'
+# 行の並び（PixelLab で作る動き5本）。名前は animate_character の animation_name の「<キャラ>_」の後ろ
+ROWS = ['idle', 'run', 'attack', 'cast', 'hurt_death']
+GAP = 40
+# 9コマ（0＝元の待機絵＋作った8コマ）の行から、ゲームの動作に使うコマ。キャラごとに json で直す
+DEFAULT_PICK = {
+    'idle': [[0, i] for i in range(9)],
+    'walk': [[1, i] for i in range(2, 9)],
+    'aim': [[0, 0], [2, 2], [2, 3]],
+    'attack': [[2, 2], [2, 3], [2, 5], [2, 6], [2, 7], [0, 0]],
+    'hit': [[4, 1], [4, 2]],
+    'death': [[4, 4], [4, 5], [4, 6], [4, 7], [4, 8]],
+    'cast': [[3, 2], [3, 3], [3, 4], [3, 5], [3, 6], [3, 7], [0, 0]],
+}
+
+
+def bbox(a: np.ndarray) -> tuple[int, int, int, int]:
+    ys, xs = np.where(a[..., 3] > 0)
+    return int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())
+
+
+def scale2x(a: np.ndarray) -> np.ndarray:
+    """ドット絵向けの2倍拡大（EPX）。輪郭の段差を保ったまま滑らかにする"""
+    p = np.pad(a, ((1, 1), (1, 1), (0, 0)), mode='edge')
+    P = p[1:-1, 1:-1]
+    A, B, C, D = p[:-2, 1:-1], p[1:-1, 2:], p[1:-1, :-2], p[2:, 1:-1]
+    eq = lambda x, y: (x == y).all(-1)
+    out = np.zeros((a.shape[0] * 2, a.shape[1] * 2, 4), np.uint8)
+    for (dy, dx), (s1, s2, o1, o2) in {(0, 0): (C, A, D, B), (0, 1): (A, B, C, D), (1, 0): (D, C, B, A), (1, 1): (B, D, A, C)}.items():
+        m = (eq(s1, s2) & ~eq(s1, o1) & ~eq(s2, o2))[..., None]
+        out[dy::2, dx::2] = np.where(m, s1, P)
+    return out
+
+
+def resize_pixel(a: np.ndarray, w: int, h: int) -> np.ndarray:
+    """大きくするときは EPX で2倍・4倍にしてから最近傍で縮める（にじみ無し・半透明無し）"""
+    src = a
+    while src.shape[1] < w * 2 or src.shape[0] < h * 2:
+        src = scale2x(src)
+    return np.array(Image.fromarray(src).resize((w, h), Image.NEAREST))
+
+
+def reproportion(f: np.ndarray, neck: int, head_k: float, body_k: float, cols: tuple[int, int] | None = None) -> np.ndarray:
+    """頭身をそろえる（DECISIONS 599）。あごの行 neck より上の頭（cols の列だけ。肩当てなどを外すため）を head_k 倍、
+    残り（体）を縦だけ body_k 倍にして、頭を体の上に重ねる（髪や兜は肩にかぶるので）。頭の横中央とあごの位置は動かさない"""
+    c0, c1 = cols or (0, f.shape[1])
+    head = f[:neck, c0:c1].copy()
+    rest = f.copy()
+    rest[:neck, c0:c1] = 0
+    hb = bbox(head)
+    head = head[hb[1]:hb[3] + 1, hb[0]:hb[2] + 1]
+    hx, htop = c0 + hb[0], hb[1]
+    nh = resize_pixel(head, round(head.shape[1] * head_k), round(head.shape[0] * head_k)) if head_k != 1 else head
+    nr = np.array(Image.fromarray(rest).resize((rest.shape[1], round(rest.shape[0] * body_k)), Image.NEAREST)) if body_k != 1 else rest
+    chin = round((htop + head.shape[0]) * body_k)  # 拡大後の頭の下端を置く行
+    left = round(hx + head.shape[1] / 2 - nh.shape[1] / 2)
+    top = chin - nh.shape[0]
+    pad = max(0, -top), max(0, -left)
+    W = max(nr.shape[1], left + nh.shape[1]) + pad[1]
+    H = max(nr.shape[0], chin) + pad[0]
+    out = np.zeros((H, W, 4), np.uint8)
+    out[pad[0]:pad[0] + nr.shape[0], pad[1]:pad[1] + nr.shape[1]] = nr
+    region = out[pad[0] + top:pad[0] + chin, pad[1] + left:pad[1] + left + nh.shape[1]]
+    m = nh[..., 3] > 0
+    region[m] = nh[m]
+    x0, y0, x1, y1 = bbox(out)
+    return out[y0:y1 + 1, x0:x1 + 1]
+
+
+def cmd_start(key: str, neck: int | None = None, head_k: float = 1.0, body_k: float = 1.0, cols: tuple[int, int] | None = None) -> None:
+    man = json.loads((SPRITES / 'manifest.json').read_text(encoding='utf-8'))['units'][key]
+    im = np.array(Image.open(SPRITES / man['file']).convert('RGBA'))
+    row = man['animations']['idle']['row']
+    fw, fh = man['frameWidth'], man['frameHeight']
+    f = im[row * fh:(row + 1) * fh, 0:fw]
+    x0, y0, x1, y1 = bbox(f)
+    f = f[y0:y1 + 1, x0:x1 + 1]
+    if neck is not None:
+        f = reproportion(f, neck, head_k, body_k, cols)
+    h, w = f.shape[:2]
+    size = max(112, int(np.ceil(max(h, w) * 1.6 / 8) * 8))  # 動きの余白。pixminimax は 8コマなら大きさに関係なく1回分
+    canvas = np.zeros((size, size, 4), np.uint8)
+    ox, oy = size // 2 - w // 2 - size // 16, size - 10 - h  # 足元は下から10px、少し左寄せ（前方の斬撃・投げ物の余白）
+    canvas[oy:oy + h, ox:ox + w] = f
+    PL_DIR.mkdir(parents=True, exist_ok=True)
+    out = PL_DIR / f'{key}_start.png'
+    Image.fromarray(canvas).save(out)
+    print(f'{out.relative_to(ROOT)}  {size}x{size}（体 {w}x{h}）')
+
+
+def load_frames(zpath: Path, key: str) -> dict[str, list[Image.Image]]:
+    """ZIP の Idle/animations/<key>_<動き>/<向き>/frame_NNN.png を読む（展開せずにメモリ上で）"""
+    z = zipfile.ZipFile(zpath)
+    pat = re.compile(rf'^[^/]+/animations/{re.escape(key)}_([a-z_]+)/[a-z-]+/frame_(\d{{3}})\.png$')
+    found: dict[str, dict[int, Image.Image]] = {}
+    for n in z.namelist():
+        if n.startswith('/') or '..' in n.split('/'):
+            raise SystemExit(f'ZIP の中に危ないパス：{n}')
+        m = pat.match(n)
+        if m and m.group(1) in ROWS:
+            found.setdefault(m.group(1), {})[int(m.group(2))] = Image.open(io.BytesIO(z.read(n))).convert('RGBA')
+    missing = [r for r in ROWS if r not in found]
+    if missing:
+        raise SystemExit(f'ZIP に {key}_{missing} がありません（animation_name を確かめる）')
+    return {r: [found[r][i] for i in sorted(found[r])] for r in ROWS}
+
+
+def cmd_sheet(key: str, zpath: Path, name: str) -> None:
+    rows = load_frames(zpath, key)
+    # 各動きの0コマ目（＝元の待機絵）の左端と足元が、全行で同じ位置に来るようにずらす
+    anchors = {r: bbox(np.array(fs[0])) for r, fs in rows.items()}
+    ax = max(a[0] for a in anchors.values()) + 8
+    ay = max(a[3] for a in anchors.values()) + 8
+    offs = {r: (ax - a[0], ay - a[3]) for r, a in anchors.items()}
+    cell = max(max(ox + f.width, oy + f.height) for r, (ox, oy) in offs.items() for f in rows[r])
+    cell = int(np.ceil((cell + 8) / 8) * 8)
+    ncol = max(len(fs) for fs in rows.values())
+    sheet = Image.new('RGBA', (ncol * (cell + GAP) - GAP, len(ROWS) * (cell + GAP) - GAP))
+    for ri, r in enumerate(ROWS):
+        ox, oy = offs[r]
+        for i, f in enumerate(rows[r]):
+            c = Image.new('RGBA', (cell, cell))
+            c.alpha_composite(f, (ox, oy))
+            sheet.alpha_composite(c, (i * (cell + GAP), ri * (cell + GAP)))
+    PL_DIR.mkdir(parents=True, exist_ok=True)
+    sheet.save(PL_DIR / f'{key}.png', optimize=True)
+    jpath = PL_DIR / f'{key}.json'
+    d = json.loads(jpath.read_text(encoding='utf-8')) if jpath.exists() else {
+        'key': key, 'name': name or key, 'out': f'{key}.png', 'scale': 0.5, 'min_fw': 0, 'pick': DEFAULT_PICK,
+    }
+    man = json.loads((SPRITES / 'manifest.json').read_text(encoding='utf-8'))['units'].get(key)
+    if man and not jpath.exists():
+        d['out'], d['scale'] = man['file'], man['scale']
+    d.update({'sheet': f'{key}.png', 'cell': cell, 'gap': GAP, 'rows': [len(rows[r]) for r in ROWS], 'row_names': ROWS})
+    jpath.write_text(json.dumps(d, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    print(f'{(PL_DIR / f"{key}.png").relative_to(ROOT)}  升目 {cell}px × {ncol}列 × {len(ROWS)}行 / {jpath.relative_to(ROOT)}')
+
+
+def cmd_preview(key: str, out: Path) -> None:
+    d = json.loads((PL_DIR / f'{key}.json').read_text(encoding='utf-8'))
+    im = Image.open(PL_DIR / d['sheet']).convert('RGBA')
+    bg = Image.new('RGBA', im.size, (80, 80, 100, 255))
+    bg.alpha_composite(im)
+    dr = ImageDraw.Draw(bg)
+    c, g = d['cell'], d['gap']
+    for ri, n in enumerate(d['rows']):
+        for i in range(n):
+            dr.text((i * (c + g) + 2, ri * (c + g) + 2), f'{ri},{i}', fill=(255, 255, 0, 255))
+    bg.save(out)
+    print(out)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    s = sub.add_parser('start')
+    s.add_argument('key')
+    s.add_argument('--neck', type=int, help='頭身を直すとき：待機絵（余白を除いた）のあごの行')
+    s.add_argument('--head', type=float, default=1.0, help='頭の倍率')
+    s.add_argument('--body', type=float, default=1.0, help='体（あごより下）の縦の倍率')
+    s.add_argument('--cols', type=lambda v: tuple(int(x) for x in v.split(',')), help='頭の列の範囲 x0,x1（肩当てなどを外す）')
+    s = sub.add_parser('sheet')
+    s.add_argument('key')
+    s.add_argument('zip', type=Path)
+    s.add_argument('--name', default='')
+    s = sub.add_parser('preview')
+    s.add_argument('key')
+    s.add_argument('out', type=Path)
+    a = ap.parse_args()
+    if a.cmd == 'start':
+        cmd_start(a.key, a.neck, a.head, a.body, a.cols)
+    elif a.cmd == 'sheet':
+        cmd_sheet(a.key, a.zip, a.name)
+    else:
+        cmd_preview(a.key, a.out)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1884,23 +1884,40 @@ MONSTER_SHEETS = [
         'units': [{'key': 'old:shadow_assassin', 'name': '影走りの暗殺者（前の盗賊の専用シート・旧）', 'target': {'h': 35}}],
         'rows': [('idle', [4]), ('walk', [4]), ('attack', [6]), ('cast', [6]), ('hit', [3]), ('death', [4])],
     },
-    {
-        # 紅月のくノ一 シノ（DECISIONS 595）。元のちびキャラの待機絵（DECISIONS 550 の shino.png の1コマ目）を最初のコマにして、
-        # PixelLab で動きだけ作った5本を 160px の升目に並べたもの（各行の0コマ目＝元の待機絵）。
-        # 1行目＝待機9｜2行目＝走り9（0・1は走り出し）｜3行目＝居合い9（4〜6は刀が後ろへ伸びるので使わない）｜4行目＝煙玉9｜5行目＝被弾から倒れる9
-        'file': 'shino_pl_v2.png',
-        'layout': 'indexed',
-        'cell': (160, 40),
-        'no_norm': True,
-        'units': [{
-            'key': 'shino', 'file': 'shino.png', 'name': '紅月のくノ一 シノ', 'target': {'h': 35}, 'min_fw': 120, 'native': True,
-            'rows': [9, 9, 9, 9, 9],
-            'pick': {'idle': (0, [0, 1, 2, 3, 4, 5, 6, 7, 8]), 'walk': (1, [2, 3, 4, 5, 6, 7, 8]), 'aim': [(0, 0), (2, 2), (2, 3)],
-                     'attack': [(2, 2), (2, 3), (2, 7), (2, 7), (2, 8), (0, 0)], 'hit': [(4, 1), (4, 2)],
-                     'death': [(4, 4), (4, 5), (4, 6), (4, 7), (4, 8)], 'cast': [(3, 3), (3, 4), (3, 5), (3, 6), (3, 7), (0, 0)]},
-        }],
-    },
 ]
+
+# ---------- PixelLab で動きを作り直したキャラ（DECISIONS 595・596） ----------
+# art/source/pixellab/<キャラ>.json と <キャラ>.png（tools/sprites/pixellab_remake.py が作る）から読み込む。
+# 元の待機絵（0コマ目）をそのまま使うドット絵なので、描き直さず倍率だけ指定する。同じキャラの古いシートは書き出さない（old: に替える）。
+PIXELLAB_DIR = SRC / 'pixellab'
+
+
+def pixellab_sheets() -> list[dict]:
+    sheets = []
+    for p in sorted(PIXELLAB_DIR.glob('*.json')):
+        d = json.loads(p.read_text(encoding='utf-8'))
+        sheets.append({
+            'file': f"pixellab/{d['sheet']}",
+            'layout': 'indexed',
+            'cell': (d['cell'], d['gap']),
+            'no_norm': True,
+            'units': [{
+                'key': d['key'], 'file': d['out'], 'name': d['name'], 'target': {'h': 35}, 'native': True,
+                'native_scale': d.get('scale', 0.5), 'min_fw': d.get('min_fw', 0), 'pixellab': True,
+                'rows': d['rows'], 'pick': {a: [tuple(x) for x in v] for a, v in d['pick'].items()},
+            }],
+        })
+    return sheets
+
+
+_PL = pixellab_sheets()
+_PL_KEYS = {sh['units'][0]['key'] for sh in _PL}
+for _sh in MONSTER_SHEETS:
+    for _u in _sh['units']:
+        if _u['key'] in _PL_KEYS:
+            _u['key'] = 'old:' + _u['key']
+MONSTER_SHEETS += _PL
+
 # モンスターのシートは「特殊（cast）」の行を7行目に持つ
 M_ANIMS = ['idle', 'walk', 'aim', 'attack', 'hit', 'death', 'cast']
 M_FPS = {**DEFAULT_FPS, 'cast': 14}
@@ -1995,7 +2012,7 @@ def convert_monsters(write: bool, only_unit: str | None = None) -> dict:
         if sh.get('layout') == 'indexed':
             u = sh['units'][0]
             bands = sh.get('bands') or [(a, b + 1) for a, b in runs(op.sum(1) > 0, 6) if b - a >= 20]
-            if len(bands) != len(u['rows']):
+            if len(bands) != len(u['rows']) and not sh.get('cell'):
                 raise SystemExit(f"{sh['file']}: 行が {len(bands)} 本見つかりました（{len(u['rows'])} 本のはず）")
             if sh.get('cell'):
                 # 決まった升目に1コマずつ並んだシート（PixelLab の書き出しを並べたもの）。離れた部品（投げた煙玉・斬撃）も同じコマに残す
@@ -2062,7 +2079,7 @@ def convert_monsters(write: bool, only_unit: str | None = None) -> dict:
                 f = (t['w'] / scale) / (xs.max() - xs.min() + 1)
             if u.get('native'):
                 # 元からドット絵（PixelLab）：描き直さずそのまま使い、表示倍率で身長を合わせる
-                scale *= f
+                scale = u['native_scale'] if 'native_scale' in u else scale * f  # native_scale：元の待機絵と同じ表示倍率
                 frames = {a: [clean(fr) for fr in fs] for a, fs in raw[ui].items()}
             elif PIXELIZE_IF <= f <= 1.0:
                 # 原画が小さい（ぼやけている）：ドット絵として描き直す（1ドットを PIXELIZE_K 倍の大きさに）
