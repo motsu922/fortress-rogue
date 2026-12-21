@@ -5522,9 +5522,9 @@
   "familiars": {
     "cannon": {
       "file": "familiar_cannon.png",
-      "frameWidth": 84,
-      "frameHeight": 69,
-      "scale": 0.5,
+      "frameWidth": 142,
+      "frameHeight": 85,
+      "scale": 0.465,
       "animations": {
         "appear": {
           "row": 0,
@@ -5560,9 +5560,9 @@
     },
     "soldier": {
       "file": "familiar_soldier.png",
-      "frameWidth": 111,
-      "frameHeight": 64,
-      "scale": 0.5,
+      "frameWidth": 136,
+      "frameHeight": 84,
+      "scale": 0.333,
       "animations": {
         "appear": {
           "row": 0,
@@ -5598,9 +5598,9 @@
     },
     "knight": {
       "file": "familiar_knight.png",
-      "frameWidth": 170,
-      "frameHeight": 81,
-      "scale": 0.5,
+      "frameWidth": 150,
+      "frameHeight": 107,
+      "scale": 0.519,
       "animations": {
         "appear": {
           "row": 0,
@@ -5636,9 +5636,9 @@
     },
     "shadow": {
       "file": "familiar_shadow.png",
-      "frameWidth": 193,
-      "frameHeight": 82,
-      "scale": 0.5,
+      "frameWidth": 140,
+      "frameHeight": 108,
+      "scale": 0.551,
       "animations": {
         "appear": {
           "row": 0,
