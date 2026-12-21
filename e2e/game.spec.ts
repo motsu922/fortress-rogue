@@ -2211,7 +2211,7 @@ async function revealRewards(page: Page) {
   await page.waitForFunction(() => {
     const scene = (window as unknown as { __game: Phaser.Game }).__game.scene.getScene('Result');
     const group = scene.children.getByName('victory-team') as Phaser.GameObjects.Container;
-    return group.alpha < .34 && !scene.children.getByName('victory-next');
+    return group.alpha < 1 && !scene.tweens.isTweening(group) && !scene.children.getByName('victory-next');
   });
 }
 

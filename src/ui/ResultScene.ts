@@ -1,6 +1,6 @@
 import { syncTraining } from '../platform/trainingClock';
 import { TEAM_MARK } from '../rendering/teamMark';
-import { showVictory, victoryOrder } from './victoryShowcase';
+import { showVictory, victoryOrder, victoryPalette } from './victoryShowcase';
 import { battleXp, giveXp, unitLevel, maxLevel, xpForLevel } from '../meta/progression';
 import { equipGear, equippedBy, gearById, slotEquip, slotGearMods, unitById } from '../meta/collection';
 import { GEAR_SLOT_LABEL, PILOTS } from '../data/pilots';
@@ -167,11 +167,12 @@ export class ResultScene extends Phaser.Scene {
     const color = place === 2 ? COLORS.cyan : COLORS.red;
     if (win) {
       const shade = this.add.graphics();
-      shade.fillGradientStyle(0x100d23, 0x100d23, 0x100d23, 0x100d23, .98, .98, .06, .06);
+      shade.fillGradientStyle(0x171355, 0x380f60, 0x190c42, 0x190c42, .88, .88, .04, .04);
       shade.fillRect(-640, 0, 2560, 196);
-      shade.fillGradientStyle(0x100d23, 0x100d23, 0x100d23, 0x100d23, 0, 0, .84, .84);
+      shade.fillGradientStyle(0x190c42, 0x190c42, 0x141044, 0x280d48, 0, 0, .85, .85);
       shade.fillRect(-640, 222, 2560, 136);
-      shade.fillStyle(0x100d23, .84).fillRect(-640, 358, 2560, 722);
+      shade.fillGradientStyle(0x141044, 0x280d48, 0x0e0b2a, 0x0e0b2a, .85, .85, .98, .98);
+      shade.fillRect(-640, 358, 2560, 722);
     } else {
       this.add.rectangle(640, 360, 2560, 1440, 0x1a0e06, .6);
       panel(this, 90, 24, 1100, 676, color, .94);
@@ -328,9 +329,11 @@ export class ResultScene extends Phaser.Scene {
       const def = TANKS[t.defId];
       const xp = xpOf.get(t.id);
       const up = xp && xp.level > xp.from;
+      const accent = win ? victoryPalette(result.performance.some(r => r.id === t.id && r.mvp), i).accent
+        : up || xp?.max ? COLORS.yellow : 0x79dfcd;
       drawCard(g, x, y, 330, 96, up ? 'SSR' : def.rarity, { pedestal: { x: x + 48, y: y + 90, w: 76 } });
       unitImage(this, x + 48, y + 90, t.defId, 0, 2.2 * PORTRAIT_SCALE).setAlpha(t.alive ? 1 : .5);
-      const name = textJP(this, x + 94, y + 10, def.name, 21, COLORS.text);
+      const name = textJP(this, x + 94, y + 10, def.name, 21, win ? accent : COLORS.text);
       if (up && name.width > 139) name.setScale(139 / name.width, 1);
       if (xp) {
         const lv = up ? `Lv.${xp.from} → ${xp.level}` : `Lv.${xp.level}`;
@@ -338,7 +341,7 @@ export class ResultScene extends Phaser.Scene {
         const gain = xp.max && xp.amount === 0 ? 'レベル上限' : `経験値 +${xp.amount}`;
         textJP(this, x + 314, y + 45, gain, 17, COLORS.dim).setOrigin(1, 0);
         g.fillStyle(0x0b0717).fillRoundedRect(x + 94, y + 74, 220, 8, 4);
-        const fill = this.add.rectangle(x + 94, y + 75, 220 * xp.progress, 6, up || xp.max ? COLORS.yellow : 0x79dfcd).setOrigin(0).setScale(0, 1);
+        const fill = this.add.rectangle(x + 94, y + 75, 220 * xp.progress, 6, accent).setOrigin(0).setScale(0, 1);
         this.tweens.add({ targets: fill, scaleX: 1, duration: 510, delay: 140 + i * 80, ease: 'Cubic.out' });
       } else textJP(this, x + 94, y + 46, '経験値なし', 18, COLORS.dim);
       if (up) {
