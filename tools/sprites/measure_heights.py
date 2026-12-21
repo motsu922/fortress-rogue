@@ -34,18 +34,19 @@ CLAMP = (0.8, 1.25)
 EYE = {
     'guardian': 11, 'storm': 11, 'vulcan': 11, 'vulcan_titan': 11, 'phantom_mirage': 11,
     'phantom': 11, 'medic': 11, 'crimson_sword': 11, 'dragonblood': 11, 'seraph_knight': 11,
-    'elf_archer': 11, 'shadow_hunter': 11, 'storm_dragoon': 11, 'dusk_mage': 11.5, 'frost_witch': 11,
+    'elf_archer': 11, 'shadow_hunter': 11, 'storm_dragoon': 11, 'dusk_mage': 11, 'frost_witch': 11,
     'moon_witch': 11, 'star_princess': 11, 'anemone': 11, 'iron_gunner': 11, 'cat_blades': 11,
-    'shadow_assassin': 12.5, 'shino': 11, 'glen': 11, 'setsuna': 11, 'hood_sword': 12.2, 'sakura_miko': 11, 'twilight_priest': 11,
+    'shadow_assassin': 11, 'shino': 11, 'glen': 11, 'setsuna': 11, 'hood_sword': 11, 'sakura_miko': 11, 'twilight_priest': 11,
     'flower_fairy': 11, 'moon_huntress': 11.5, 'powder_alchemist': 11, 'time_alchemist': 11.7,
-    'gold_alchemist': 12.3, 'quick_gunner': 11, 'magic_marksman': 10.5, 'cannon_princess': 12,
-    'acrobat': 11, 'saint': 13, 'harmonia': 11, 'marionetta': 11, 'rookie_guard': 11.5,
-    'gambler': 11, 'apprentice_mage': 11.5, 'porter': 11, 'clock_tinker': 11,
+    'gold_alchemist': 11, 'quick_gunner': 11, 'magic_marksman': 11, 'cannon_princess': 11,
+    'acrobat': 11, 'saint': 11, 'harmonia': 11, 'marionetta': 11, 'rookie_guard': 11,
+    'gambler': 11, 'apprentice_mage': 11, 'porter': 11, 'clock_tinker': 11,
     # DECISIONS 558：シノは結い髪の先ではなく顔の幅をレンと比較。ミャオは耳、サクヤは髪飾りを除く。
     # 最近の8人も対象に含める。顔幅を合わせたときに元の倍率が合う英雄は12相当。
     'life_mage': 11, 'magnet_tinker': 11, 'firework_maker': 11, 'flag_captain': 11,
     'zakar': 11, 'drax_hunter': 11, 'baldo': 11, 'olga': 11,
     # abyss_knight・smoke_alchemist は兜・仮面で目が見えないので身長でそろえる
+    'commander': 11,
 }
 
 # 手で決めた倍率（上の決まりより優先。0.8〜1.25 の制限もかけない）。

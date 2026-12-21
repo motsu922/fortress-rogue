@@ -14,6 +14,15 @@ export const EYE: Partial<Record<TankId, readonly [number, number]>> = {
   magnet_tinker: [-1, 46], firework_maker: [-1, 41], flag_captain: [-3, 42], gambler: [0, 42],
   porter: [1, 43], clock_tinker: [1, 42], zakar: [2, 40],
   drax_hunter: [-2, 42], baldo: [5, 44], olga: [3, 42], shino: [-1, 41], glen: [3, 42], setsuna: [4, 43],
+  hood_sword: [-2, 41], dusk_mage: [-2, 41], rookie_guard: [2, 41],
+  shadow_assassin: [-2, 41],
+  gold_alchemist: [-2, 42],
+  magic_marksman: [-1, 44],
+  cannon_princess: [-3, 38],
+  acrobat: [0, 40],
+  saint: [-2, 42],
+  apprentice_mage: [0, 38],
+  commander: [1, 42],
 };
 
 /** 既存の画像に追従。装備効果ごとの最小〜最大を 0〜1 とした値で、光の広さ・強さ・周期を変える。 */
