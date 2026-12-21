@@ -47,7 +47,7 @@ import { persist, save } from '../meta/store';
 import { playerName } from '../meta/pvp';
 import { loadArenaArt } from './arenaLook';
 import { showVsCurtain } from './vsCurtain';
-import { PORTRAIT_SCALE, menuHero, unitImage } from '../rendering/sprites';
+import { PORTRAIT_SCALE, fitHeroInBox, menuHero, unitImage } from '../rendering/sprites';
 import { releaseSheets } from '../rendering/sheetLoader';
 import { loadMenuBg, menuBg } from './menuBg';
 import { services } from './services';
@@ -694,6 +694,8 @@ export class SelectScene extends Phaser.Scene {
       c.add(textJP(this, x + 88, y + 20, i === 0 ? 'リーダー' : `仲間 ${i}`, 17, sel ? 0x32142b : COLORS.text).setOrigin(0.5));
       const hero = sel ? menuHero(this, x + 70, y + h - 12, s.tank, 4.25) :
         unitImage(this, x + 70, y + h - 10, s.tank, 0, 3.65 * PORTRAIT_SCALE);
+      // マントや翼で横に広い絵がカードの左端や装備欄にはみ出さないように（612）
+      fitHeroInBox(hero, x + 10, x + 136, y + 6);
       c.add(hero);
       insightEye(hero, unit.tank, traineeOf(save, unit.uid)?.insight?.q);
       if (tank.epithet) c.add(textJP(this, x + 140, y + 6, tank.epithet, 13, COLORS.dim));

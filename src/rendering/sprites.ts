@@ -72,6 +72,58 @@ export function setUnitTexture(img: Phaser.GameObjects.Image, id: TankId, team: 
   }
   return img;
 }
+const visibleBoxes = new Map<string, { l: number; r: number; t: number } | null>();
+/** 今のコマの絵のある範囲（コマの左上からのドット数）。読めなければ null */
+function visibleBox(img: Phaser.GameObjects.Image) {
+  const fr = img.frame;
+  const id = `${img.texture.key}#${fr.name}`;
+  if (visibleBoxes.has(id)) return visibleBoxes.get(id)!;
+  let box: { l: number; r: number; t: number } | null = null;
+  const src = fr.source.image as CanvasImageSource | undefined;
+  const w = fr.cutWidth, h = fr.cutHeight;
+  if (src && w > 0 && h > 0 && typeof document !== 'undefined') {
+    const cv = document.createElement('canvas');
+    cv.width = w;
+    cv.height = h;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    if (ctx) {
+      ctx.drawImage(src, fr.cutX, fr.cutY, w, h, 0, 0, w, h);
+      const a = ctx.getImageData(0, 0, w, h).data;
+      let l = w, r = -1, t = h;
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++)
+          if (a[(y * w + x) * 4 + 3] > 0) {
+            if (x < l) l = x;
+            if (x > r) r = x;
+            if (y < t) t = y;
+          }
+      if (r >= 0) box = { l, r: r + 1, t };
+    }
+  }
+  visibleBoxes.set(id, box);
+  return box;
+}
+/**
+ * カードの絵の枠（left〜right、上は top まで）に体が収まるようにする。
+ * 体の見えている範囲を台座の中心にそろえ（足元のずれは maxShift まで）、それでもはみ出す分は横にずらし、入らなければ縮める。
+ * 待機の1コマ目で測る（マントや翼で左右に広い絵がカードの端や装備欄にはみ出さないように）。
+ */
+export function fitHeroInBox(img: Phaser.GameObjects.Image, left: number, right: number, top: number, maxShift = 28) {
+  const box = visibleBox(img);
+  if (!box) return img;
+  const fw = img.frame.width, fh = img.frame.height;
+  const ox = img.originX * fw, oy = img.originY * fh;
+  const span = (box.r - box.l), height = oy - box.t;
+  const k = Math.min(1, (right - left) / (span * img.scaleX), (img.y - top) / (height * img.scaleY));
+  if (k < 1) img.setScale(img.scaleX * k, img.scaleY * k);
+  // 体の見えている範囲の真ん中を台座の中心（元の x）にそろえる。足元のずれは台座の半径の半分まで
+  const shift = (ox - (box.l + box.r) / 2) * img.scaleX;
+  img.x += Math.max(-maxShift, Math.min(maxShift, shift));
+  const l = img.x + (box.l - ox) * img.scaleX, r = img.x + (box.r - ox) * img.scaleX;
+  if (l < left) img.x += left - l;
+  else if (r > right) img.x -= r - right;
+  return img;
+}
 /** キャラクター画像を枠（maxW×maxH）に収まる倍率で表示する（キャンバスの余白分を見込んで少し大きめ） */
 export function fitIcon(img: { frame: { width: number; height: number }; setScale(s: number): unknown }, maxW: number, maxH: number) {
   img.setScale(Math.min(UNIT_SCALE, (maxW * 1.35) / img.frame.width, (maxH * 1.2) / img.frame.height));
