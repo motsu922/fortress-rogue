@@ -3,14 +3,17 @@
 公開先のファイル数の上限（DECISIONS 374）があるので、別のファイルにせず、スライムの絵の下に7段を足す。
   python3 tools/art/king_slime_crown.py public/sprites/slime.png
 もとのスライムの7段だけを読み（下に足した段は読み直さない）、上7段＝スライム・下7段＝キングスライムで書き戻す。
-manifest.json の king_slime は行番号を +7 した animations を持つ。
+manifest.json の king_slime は行番号を +7 した animations を持つ（このスクリプトが slime の項目から作り直す。表示倍率は slime の1.6倍）。
 """
+import json
 import sys
 import numpy as np
 from PIL import Image
 
 src = sys.argv[1]
-FW, FH = 72, 56
+# コマの大きさは manifest の slime から読む（602 で描き直して 96×64 になった）
+_m = json.load(open('public/sprites/manifest.json'))['units']['slime']
+FW, FH = _m['frameWidth'], _m['frameHeight']
 ROWS = 7
 im = Image.open(src).convert('RGBA')
 base = np.array(im)[: ROWS * FH].copy()
@@ -44,14 +47,19 @@ for r in range(rows):
         op = fr[:, :, 3] > 40
         if op.sum() < 20:
             continue
-        ys, xs = np.nonzero(op)
-        top = ys.min()
-        h = ys.max() - top
-        # 頭のてっぺん（上から3行）の真ん中
-        nub = xs[ys <= top + 2]
-        cx = int(round(nub.mean()))
-        # 平たいコマ（倒れる・潰れる）は王冠を体の上にのせるだけ、ふつうはてっぺんの突起を王冠で隠す
-        bottom = top + (4 if h < 12 else 8)
+        # 体のてっぺん＝いちばん幅の広い行の4割以上の幅が、下へ4行続く最初の行
+        # （頭の芽や、上に離れた細い効果の線では決めない。602）
+        cnt = op.sum(axis=1)
+        w = cnt >= max(8, cnt.max() * 0.4)
+        wide = [y for y in range(len(w) - 4) if w[y:y + 5].all()]
+        if not wide:
+            continue
+        top = int(wide[0])
+        h = int(np.nonzero(op.any(axis=1))[0].max()) - top
+        xs = np.nonzero(op[top:top + 4].any(axis=0))[0]
+        cx = int(round((xs.min() + xs.max()) / 2))
+        # 王冠の下の縁を体に3点めり込ませて、頭の芽を隠す。平たいコマ（倒れる・潰れる）は浅め
+        bottom = top + (2 if h < 12 else 3)
         x0 = cx - cw // 2
         y0 = bottom - ch + 1
         for py, line in enumerate(PAT):
@@ -62,4 +70,12 @@ for r in range(rows):
                 if 0 <= X < FW and 0 <= Yy < FH:
                     fr[Yy, X] = COL[ch_]
 Image.fromarray(np.concatenate([base, a], axis=0)).save(src, optimize=True)
+mp = 'public/sprites/manifest.json'
+man = json.load(open(mp))
+k = json.loads(json.dumps(man['units']['slime']))
+k['scale'] = round(k['scale'] * 1.6, 3)
+for an in k['animations'].values():
+    an['row'] += ROWS
+man['units']['king_slime'] = k
+open(mp, 'w').write(json.dumps(man, ensure_ascii=False, indent=2) + '\n')
 print('ok', rows, cols)
