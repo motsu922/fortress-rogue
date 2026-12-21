@@ -17,6 +17,7 @@ import { TANKS, weaponDescription, weaponLabel } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import type { WeaponId } from '../data/weapons';
 import { EVO_MARK, evoName, evolutionText, signatureOf } from '../data/evolutions';
+import { masteryDescription } from '../data/skillMastery';
 import { skillStats, statSkillText } from './skillInfo';
 import { actionIcon, weaponIcon } from '../data/icons';
 import { PROGRESSION } from '../meta/progression';
@@ -1494,11 +1495,12 @@ export class HudScene extends Phaser.Scene {
     const def = b.defOf(t);
     const w = b.weaponFor(t, wid);
     const move = wid === 'normal' ? b.fieldFormOf(t)?.normal.move : undefined;
-    const detail = move ? w.description : weaponDescription(def, w);
+    const detail = masteryDescription(move ? w.description : weaponDescription(def, w), w);
     const lv = b.skillLevel(t, wid);
     const fp = b.firepowerOf(t);
     const sig = signatureOf(def) === wid;
     const stats = skillStats(w, { firepower: fp, lv, starMult: b.starSkillMult(t), ...(this.bs.realtime ? { cooldown: b.weaponCooldown(t, w) } : { turnCd: b.turnCooldown(w) }) });
+    if (w.mastery) stats.push('★ Lv5　' + w.mastery.label);
     // 字は大きめ（DECISIONS 356）
     const W = 580;
     const c = this.add.container(SKILL_COL.x - SKILL_COL.w / 2 - 16 - W / 2, 0).setDepth(150);

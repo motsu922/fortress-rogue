@@ -1,6 +1,7 @@
 /** わざの効果の数値（戦闘中の長押し・編成画面のスキル詳細で共通） */
 import { TEAM_PLAY } from '../data/synergies';
 import { CONTROL } from '../data/control';
+import { coverHeal, revivalRate } from '../data/skillLevels';
 import { GATE, NIGHT, SKILL_STEP, THROW_BUFF, TUNE_BOOST, TURRET, WRATH_BURST_MULT, lvBonus } from '../core/battle';
 import { ABYSS_ARMY, FIELD_PULSE, HAIL } from '../data/weapons';
 import { GATE_METEOR } from '../physics/projectile';
@@ -65,6 +66,11 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     if (w.iaiBodies) out.push(`距離 ${w.iaiBodies}体分`);
     if (w.leap.fireTrail) out.push(`通った地面が燃える ${Math.round(w.leap.fireTrail.amount * sp)}×${w.leap.fireTrail.turns}手番`);
     if (w.leap.hide) out.push('着地で隠れる');
+  } else if (w.revive) {
+    out.push(`HP${Math.round((o.turnCd === undefined || w.mastery ? w.revive : revivalRate(w.revive, o.lv)) * 100)}%で復活`, '1戦に1回');
+  } else if (w.decoy || w.hideSelf) {
+    out.push(w.decoy ? '攻撃を1回防ぐ' : '隠れ身', '手番は終わらない');
+    if (o.turnCd !== undefined && o.lv > 1) out.push(`初回にHP${Math.round(coverHeal(o.lv) * 100)}%回復`);
   } else if (w.guard) {
     // 戦闘側（Battle.guardingFactor）と同じ式
     out.push(`受けるダメージ ×${Math.max(0.3, w.guard.mult - 0.05 * (o.lv - 1)).toFixed(2)}`, '手番は終わらない');

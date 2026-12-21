@@ -29,7 +29,7 @@ export type SwordStep =
 /** 近接のわざ（刺突）を持つユニット */
 export const meleeWeapon = (b: Battle, t: TankState): WeaponDef | null => {
   const id = b.defOf(t).weapons.find((w) => WEAPONS[w].melee && !WEAPONS[w].iaiBodies);
-  return id ? WEAPONS[id] : null;
+  return id ? b.weaponFor(t, id) : null;
 };
 /** 近接職（刺突・特攻・盾のどれかを持つ。復活の祈りは盾の仕組みを借りているだけなので数えない） */
 export const isSwordUnit = (b: Battle, t: TankState) => !!b.fieldFormOf(t) || b.defOf(t).weapons.some((w) => !!(WEAPONS[w].melee || WEAPONS[w].leap || (WEAPONS[w].guard && !WEAPONS[w].revive)));

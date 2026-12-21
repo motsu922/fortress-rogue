@@ -3,6 +3,7 @@
  * わざ（基本・2つ目・固有スキル）のスキルレベルを好きに上げる。スキルレベルは威力・効果を高める（戦闘側は Battle.skillPower）。
  * 覚醒＝星が1つ増えること：その英雄の魂を使う。覚醒1回ごとにスキルポイント +1・HP と攻撃力が上がる（DECISIONS 248）。
  */
+import { MAX_SKILL_LEVEL } from '../data/skillLevels';
 import { TANKS } from '../data/tanks';
 import type { WeaponId } from '../data/weapons';
 import { STAR_MAX, initialStars, soulCount } from './collection';
@@ -19,7 +20,7 @@ export const PROGRESSION = {
   xpExtra: 8,
   /** このレベルごとにスキルポイント +1 */
   levelsPerPoint: 5,
-  skillMax: 5,
+  skillMax: MAX_SKILL_LEVEL,
   /** 覚醒（星）1つごとのスキルポイント */
   pointsPerAwakening: 1,
   xp: { win: 50, lose: 20, perKill: 12 },

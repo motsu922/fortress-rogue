@@ -854,8 +854,8 @@ export function castValue(battle: Battle, me: TankState, cast: CastKind): number
       v += (q.maxHp - q.hp) * 0.4 + q.damage * battle.turretPulseRate(q.team) * (battle.turretTarget(q) ? 0.45 : 0.15);
     }
     const boost = lvBonus(TUNE_BOOST, battle.skillLevel(me, 'tune_up'), battle.starSkillMult(me));
-    const { shooters, mult } = battle.commandVolley(me, battle.weaponFor(me, 'tune_up'));
-    return v + shooters.reduce((sum, q) => sum + q.damage, 0) * mult * (1 + battle.turretAura(me.team)) * Math.max(boost, battle.turretBoost(me.team));
+    const { shooters, mult, extra } = battle.commandVolley(me, battle.weaponFor(me, 'tune_up'));
+    return v + shooters.reduce((sum, q) => sum + q.damage, 0) * (mult + extra) * (1 + battle.turretAura(me.team)) * Math.max(boost, battle.turretBoost(me.team));
   }
   if (cast === 'familiarBoost') {
     // 号令そのものの初撃と、後の通常射撃で増える分を分けて評価する。
@@ -866,11 +866,11 @@ export function castValue(battle: Battle, me: TankState, cast: CastKind): number
     const aura = 1 + battle.turretAura(me.team);
     const before = battle.turretBoost(me.team);
     const boost = Math.max(before, lvBonus(fb.mult, battle.skillLevel(me, w.id), battle.starSkillMult(me)));
-    const { shooters, mult } = battle.commandVolley(me, w);
+    const { shooters, mult, extra } = battle.commandVolley(me, w);
     let v = 0;
     for (const q of shooters) {
       const rate = q.kind === 'shadow' ? 1 : battle.turretPulseRate(me.team);
-      v += q.damage * aura * (boost * mult + (boost - before) * Math.min(fb.turns, q.turnsLeft) * rate * 0.5);
+      v += q.damage * aura * (boost * (mult + extra) + (boost - before) * Math.min(fb.turns, q.turnsLeft) * rate * 0.5);
     }
     return v;
   }
@@ -892,8 +892,8 @@ export function castValue(battle: Battle, me: TankState, cast: CastKind): number
     const near = battle.tanks.filter((t) => t.alive && t.team !== me.team && Math.abs(t.x - me.x) < 420).length;
     const hurt = 1 - me.hp / me.maxHp;
     const w = battle.weaponFor(me, 'puppet_guard');
-    const { shooters, mult } = battle.commandVolley(me, w);
-    const shot = shooters.reduce((sum, q) => sum + q.damage, 0) * mult * (1 + battle.turretAura(me.team)) * battle.turretBoost(me.team);
+    const { shooters, mult, extra } = battle.commandVolley(me, w);
+    const shot = shooters.reduce((sum, q) => sum + q.damage, 0) * (mult + extra) * (1 + battle.turretAura(me.team)) * battle.turretBoost(me.team);
     return shot + (w.selfShield ?? 0) * (0.25 + hurt * 0.9 + near * 0.12);
   }
   if (cast === 'lifeFlame') {

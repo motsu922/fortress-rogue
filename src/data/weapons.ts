@@ -143,6 +143,7 @@ export interface WeaponFx {
 }
 
 export interface WeaponDef {
+  mastery?: { label: string; effect?: 'opening' | 'recover' | 'extraShot' | 'shield' | 'inspire' };
   id: WeaponId;
   name: string;
   short: string;
@@ -811,7 +812,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   },
   revive: {
     id: 'revive', name: '復活の祈り', short: 'REVIVE',
-    description: '倒れた仲間をHP30%で起こす。1戦に1回。落下で倒れた仲間は起こせない。手番は終わらない。',
+    description: '倒れた仲間を起こす。1戦に1回。落下で倒れた仲間は起こせない。手番は終わらない。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
     warhead: NO_WARHEAD,
     guard: { mult: 1, cooldown: 0.5, seconds: 1 },

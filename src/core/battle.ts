@@ -14,6 +14,8 @@ import { DEFAULT_HIT } from '../data/hit';
 import type { HitTable } from '../data/hit';
 import { MONSTER_LINK_SCALE, linkFor, monsterLinkScaled } from '../data/links';
 import type { AwakenDef, LinkDef } from '../data/links';
+import { MAX_SKILL_LEVEL, coverHeal, revivalRate } from '../data/skillLevels';
+import { masterSkill } from '../data/skillMastery';
 import { SLOW, STAMINA, TURN, cooldownTurns, slowRate, speedOf } from '../data/turns';
 import { attackStamina, endsAction, isMeleeDef, moveLeftPx, staminaLeft as staminaOf } from '../combat/stamina';
 import { getStage, scaleStage } from '../data/stages';
@@ -185,11 +187,11 @@ export function applyLevel<T extends { maxHp: number; firepower: number }>(def: 
  * 狙いのぶれ（errAngle・errPower）は AI の「ふつう」と同じ。giveUp：一番近くても着弾がこれより遠ければ撃たない
  */
 export const TURRET_SHOT = { blastRadius: 34, craterRadius: 8, rockPower: 0.15, angles: [20, 35, 50, 65, 78], steps: 9, muzzleY: 16, errAngle: 3.2, errPower: 4.5, giveUp: 120, maxAngle: 80, steepAngle: 70, steepMaxPower: 85 };
-export const SKILL_STEP = 0.08;
+export const SKILL_STEP = 0.10;
 /** アネモネの使い魔（からくり砲台）：スキルLv 1段ごとの伸び（攻撃・HP）と、置ける数（覚醒すると2体） */
 /** taunt：敵のAIが使い魔を狙う重み（使い魔に与えるダメージ×taunt＋壊せば tauntKill。DECISIONS 288） */
 /** shadowTaunt：影の兵（ヴァルゼス）を狙う重みの倍率（DECISIONS 480。狙われにくい） */
-export const TURRET = { lvDamage: 0.15, lvHp: 0.2, max: 1, maxAwakened: 2, taunt: 1.6, tauntKill: 350, shadowTaunt: 0.3 };
+export const TURRET = { lvDamage: 0.18, lvHp: 0.23, max: 1, maxAwakened: 2, taunt: 1.6, tauntKill: 350, shadowTaunt: 0.3 };
 /** 影の兵（ヴァルゼス。DECISIONS 377）：元の敵の通常攻撃の威力（下限・上限）と射程 */
 /** 構えの代わり（DECISIONS 378）：突き飛ばしの上向きの勢い・逆鱗解放の倍率・天翼の救援で仲間の隣に降りる距離 */
 export const KNOCK_UP = 170;
@@ -201,7 +203,7 @@ export const SHADOW = { minDamage: 70, maxDamage: 240, fallbackDamage: 110, rang
 /** 月夜の威力の倍率（仲間の弾すべて・連鎖が乗った弾） */
 export const NIGHT = { all: 1.15, linked: 1.4 };
 /** 上乗せの割合（月夜の +15% など）がスキルLv 1段ごとに伸びる割合（DECISIONS 355） */
-export const BONUS_STEP = 0.15;
+export const BONUS_STEP = 0.18;
 /** スキルLvで伸びる上乗せ：1 + (base - 1) × (1 + BONUS_STEP × (Lv - 1)) × 赤星の倍率 */
 export function lvBonus(base: number, lv: number, starMult = 1): number {
   return 1 + (base - 1) * (1 + BONUS_STEP * (lv - 1)) * starMult;
@@ -448,16 +450,21 @@ export class Battle {
       const gb = 1 + (def.gearFx?.blast ?? 0);
       const ga = 1 + (def.gearFx?.area ?? 0);
       if (gb !== 1 || ga !== 1) for (const wid of def.weapons) styled[wid] = scaleWeaponArea(styled[wid] ?? WEAPONS[wid], gb, ga);
+      const trained = (w: WeaponDef) => !this.realtime && (u.skillLevels?.[w.id] ?? 1) >= MAX_SKILL_LEVEL
+        ? masterSkill(def.id, w, this.delays) : w;
+      for (const wid of def.weapons) {
+        if (u.skillLevels?.[wid]) styled[wid] = trained(styled[wid] ?? WEAPONS[wid]);
+      }
       this.unitW.push(styled);
       // 変身中の1枠目。スキルLv・消費・コマンドは通常攻撃と共通。赤星は変化先の技を進化させる。
       const normal = def.fieldForm?.normal;
       if (normal) {
         const tier = this.evoTier({ id: i }, 'normal');
         const move = WEAPONS[normal.move];
-        this.formNormals.set(i, {
+        this.formNormals.set(i, trained({
           ...(tier ? evolveWeapon(move, tier) : move), id: 'normal', name: normal.name, description: normal.description,
           ...(normal.move === 'iai' ? { fx: { ...move.fx, color: 0x7deaff, trailColor: 0xd5fbff } } : {}),
-        });
+        }));
       }
       this.defs.push(def);
       let x = mobDef ? this.mobSpawnX() : coreX(slotOf.get(i) ?? 0);
@@ -540,7 +547,8 @@ export class Battle {
       // 各自の初手は通常の待ち時間から開始。進化やボス専用の技、戦闘ごとのディレイも反映する。
       if (!this.realtime && !t.mob) {
         for (const id of def.weapons) {
-          const cd = this.turnCooldown(this.weaponFor(t, id));
+          const w = this.weaponFor(t, id);
+          const cd = w.mastery?.effect === 'opening' ? 0 : this.turnCooldown(w);
           if (cd > 0) (t.turnCd ??= {})[id] = cd;
         }
       }
@@ -1116,7 +1124,14 @@ export class Battle {
   private spend(t: TankState, id: WeaponId): void {
     if (this.realtime) return;
     t.actSpent = (t.actSpent ?? 0) + this.attackCost(t, id);
-    if (endsAction(this.weaponFor(t, id))) t.actSpent = Math.max(t.actSpent, STAMINA.max);
+    const w = this.weaponFor(t, id);
+    const effect = w.mastery?.effect;
+    if (effect === 'shield' || effect === 'inspire') {
+      const ally = this.rescueTarget(t) ?? t;
+      if (effect === 'shield') this.giveShield(ally, t, Math.round(ally.maxHp * .08));
+      else this.giveBuff(ally, t, 1.2, ally === t ? 2 : 1);
+    }
+    if (endsAction(w)) t.actSpent = Math.max(t.actSpent, STAMINA.max);
   }
 
   /** 場から出ると戻る。火竜の体当たりだけは跳んだときの姿と攻撃を着地まで保つ。 */
@@ -1673,6 +1688,7 @@ export class Battle {
     this.spend(t, w.id);
     if (!w.guard) this.actionHitEnemy = false;
     if (!this.realtime && !w.guard) this.attackedThisTurn = true;
+    const recover = !this.guardedThisTurn && (w.hideSelf || w.decoy || w.mastery?.effect === 'recover');
     if (!this.realtime && w.guard) this.guardedThisTurn = true;
     // 隠れている間に攻撃すると姿を現す（構えは攻撃ではない）
     if (!w.guard && (t.hidden ?? 0) > 0) {
@@ -1717,7 +1733,8 @@ export class Battle {
       t.reviveUsed = true;
       fallen.alive = true;
       fallen.deathCause = undefined;
-      fallen.hp = Math.max(1, Math.round(fallen.maxHp * w.revive));
+      const rate = this.realtime || w.mastery ? w.revive : revivalRate(w.revive, this.skillLevel(t, w.id));
+      fallen.hp = Math.max(1, Math.round(fallen.maxHp * rate));
       fallen.poison = undefined;
       fallen.nextTime = Math.max(fallen.nextTime, t.nextTime) + 40;
       dropToGround(fallen, this.terrain);
@@ -1797,6 +1814,7 @@ export class Battle {
       this.emit({ type: 'slash', tick: this.tick, unitId: t.id, weaponId: w.id, x: t.x, y: t.y, facing: t.facing, hits, backstabs });
     }
     if (!this.realtime) {
+      if (recover && t.hp < t.maxHp && this.skillLevel(t, w.id) > 1) this.healUnit(t, t, t.maxHp * coverHeal(this.skillLevel(t, w.id)));
       this.actionFired = true;
       t.cooldowns = { ...t.cooldowns, [w.id]: this.weaponCooldown(t, w) };
       // 斬って敵がいなくなったら決着
@@ -3847,7 +3865,7 @@ export class Battle {
     return (this.awakenCount[owner.id] ?? 0) > 0 ? TURRET.maxAwakened : TURRET.max;
   }
 
-  /** 置いたときの使い魔の HP・攻撃（スキルLvで伸びる）。攻撃は当たるときに skillPower（+8%/Lv）も掛かるので、その分を割っておく */
+  /** 置いたときの使い魔の HP・攻撃（スキルLvで伸びる）。攻撃は当たるときに skillPower（+10%/Lv）も掛かるので、その分を割っておく */
   turretStats(owner: TankState, d: { hp: number; damage: number }, weaponId: WeaponId = 'puppet_turret'): { hp: number; damage: number } {
     const lv = this.skillLevel(owner, weaponId) - 1;
     // 自分の最大HPで使い魔が硬い（アネモネ。DECISIONS 439）
@@ -4074,13 +4092,18 @@ export class Battle {
     // 号令は2体で最大倍率。3体以上では2体分の追加威力を全員で分ける。
     const base = TEAM_PLAY.shadow.volley;
     const mult = !team ? peak : shooters.length < 2 ? base : base + (peak - base) * 2 / shooters.length;
-    return { shooters, mult };
+    const extra = w.mastery?.effect === 'extraShot' ? mult * .5 : 0;
+    return { shooters, mult, extra };
   }
 
   private fireCommandVolley(t: TankState, w: WeaponDef): void {
     if (!w.volleyMult) return;
-    const { shooters, mult } = this.commandVolley(t, w);
-    for (const q of shooters) if (this.turrets.includes(q) && this.tanks[q.ownerId]?.alive) this.turretShoot(q, mult);
+    const { shooters, mult, extra } = this.commandVolley(t, w);
+    for (const q of shooters) {
+      if (!this.turrets.includes(q) || !this.tanks[q.ownerId]?.alive) continue;
+      this.turretShoot(q, mult);
+      if (extra) this.turretShoot(q, extra);
+    }
   }
 
   /** 千の糸の号令（マリオネッタ）：使い魔の攻撃の倍率（陣営ごと・いちばん高いもの） */

@@ -1905,6 +1905,28 @@ test.describe('編成のタッチ操作', () => {
   });
 });
 
+test('スキルLv5の特典を確認して解放し、振り直せる', async ({ page }) => {
+  await lowQuality(page);
+  await page.addInitScript(xp => localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({
+    version: 1, starRule: 2, gearRule: 2, units: [{ uid: 'u1', tank: 'storm', xp, stars: 3, skills: { normal: 4 } }],
+    team: [{ tank: 'storm', unit: 'u1' }], tutorial: { battle: true },
+  })), xpForLevel(25));
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
+  await toSelect(page);
+  const press = (name: string) => tapNamedIn(page, 'Select', name);
+  await press('grow-selected');
+  await press('skill-info-0');
+  await page.screenshot({ path: 'e2e/screenshots/skill-detail.png' });
+  await press('skill-detail-close');
+  await press('skill-0');
+  const level = async () => (await saveData(page)).units.find((u: { uid: string }) => u.uid === 'u1').skills.normal ?? 1;
+  await expect.poll(level).toBe(5);
+  await page.screenshot({ path: 'e2e/screenshots/skill-bonus.png' });
+  await press('skill-reset');
+  await expect.poll(level).toBe(1);
+});
+
 test('編成から強化と装備変更を往復し、控えは交代を選ぶまで編成を変えない', async ({ page }) => {
   await lowQuality(page);
   await ownEverything(page);
