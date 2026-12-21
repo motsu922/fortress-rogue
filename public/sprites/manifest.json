@@ -683,7 +683,7 @@
     },
     "dragon": {
       "file": "dragon.png",
-      "frameWidth": 264,
+      "frameWidth": 296,
       "frameHeight": 240,
       "anchorY": 0.9917,
       "scale": 0.906,
@@ -789,7 +789,7 @@
     },
     "cyclops": {
       "file": "cyclops.png",
-      "frameWidth": 440,
+      "frameWidth": 288,
       "frameHeight": 240,
       "anchorY": 0.9917,
       "scale": 0.794,
@@ -841,7 +841,7 @@
     },
     "golem": {
       "file": "golem.png",
-      "frameWidth": 416,
+      "frameWidth": 296,
       "frameHeight": 200,
       "anchorY": 0.99,
       "scale": 0.74,
@@ -893,7 +893,7 @@
     },
     "hydra": {
       "file": "hydra.png",
-      "frameWidth": 312,
+      "frameWidth": 280,
       "frameHeight": 192,
       "anchorY": 0.9896,
       "scale": 1.286,
@@ -4161,7 +4161,7 @@
     },
     "dragonblood_giant": {
       "file": "dragonblood_giant.png",
-      "frameWidth": 424,
+      "frameWidth": 280,
       "frameHeight": 248,
       "anchorY": 0.9919,
       "scale": 0.783,
@@ -4213,7 +4213,7 @@
     },
     "dragonblood_hydra": {
       "file": "dragonblood_hydra.png",
-      "frameWidth": 312,
+      "frameWidth": 296,
       "frameHeight": 240,
       "anchorY": 0.9917,
       "scale": 1.212,

@@ -196,5 +196,6 @@
     "attack",
     "cast",
     "hurt_death"
-  ]
+  ],
+  "anchor": "bbox"
 }

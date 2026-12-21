@@ -1368,7 +1368,7 @@ const MONSTERS: TankDef[] = [
     blastTakenMult: 0.7,
     jumpMult: 0,
     barrelStyle: 'talon',
-    hitbox: { w: 113, h: 99 },
+    hitbox: { w: 107, h: 107 }, // 大きく描き直した絵に合わせた（DECISIONS 605）。頭は data/heads.ts
     weakPoints: [{ x: 20, y: -97, w: 37, h: 30, label: '竜の頭' }],
     barrel: { pivotX: 54, pivotY: -21, length: 8 },
     ratings: { hp: 5, power: 5, mobility: 1, delay: 3 },
@@ -1401,7 +1401,7 @@ const MONSTERS: TankDef[] = [
     directTakenMult: 0.85,
     jumpMult: 0,
     barrelStyle: 'club',
-    hitbox: { w: 50, h: 70 },
+    hitbox: { w: 80, h: 93 }, // 大きく描き直した絵に合わせた（DECISIONS 605）。目は data/heads.ts
     weakPoints: [{ x: 0, y: -59, w: 12, h: 11, label: '目' }],
     barrel: { pivotX: 20, pivotY: -45, length: 8 },
     ratings: { hp: 5, power: 5, mobility: 1, delay: 3 },
@@ -1434,7 +1434,7 @@ const MONSTERS: TankDef[] = [
     blastTakenMult: 0.7,
     jumpMult: 0,
     barrelStyle: 'club',
-    hitbox: { w: 60, h: 62 },
+    hitbox: { w: 80, h: 87 }, // 大きく描き直した絵に合わせた（DECISIONS 605）。頭は data/heads.ts
     weakPoints: [{ x: -3, y: -53, w: 18, h: 13, label: '頭' }],
     barrel: { pivotX: 22, pivotY: -40, length: 8 },
     ratings: { hp: 5, power: 5, mobility: 1, delay: 3 },
@@ -1469,7 +1469,7 @@ const MONSTERS: TankDef[] = [
     
     jumpMult: 0,
     barrelStyle: 'talon',
-    hitbox: { w: 130, h: 118 },
+    hitbox: { w: 147, h: 147 }, // 大きく描き直した絵に合わせた（DECISIONS 605）。首は data/heads.ts
     weakPoints: [
       { x: 13, y: -117, w: 27, h: 23, label: '首' },
       { x: 27, y: -93, w: 37, h: 20, label: '首' },

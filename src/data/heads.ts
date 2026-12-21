@@ -8,7 +8,7 @@ import type { LocalRect } from './tanks';
  *   帽子の先・羽根飾り・長い髪・杖の先は入れない。
  * - 体の当たり判定（hitbox）の中に収める（はみ出すと、頭だけに当たる弾が素通りする）。
  *   頭が体の当たり判定の外まで出ている魔物（灰色狼・ハーピー・地竜・雷の子竜など）は、当たり判定の中の頭の側だけにした。
- * - ここに無いキャラ（ボス・絵の無い旧職業）は tanks.ts の weakPoints のまま。
+ * - ここに無いキャラ（絵の無い旧職業）は tanks.ts の weakPoints のまま。
  * - 仮の数字：有輝さんの確認待ち。
  */
 const r = (x: number, y: number, w: number, h: number, label = '頭'): LocalRect[] => [{ x, y, w, h, label }];
@@ -74,10 +74,20 @@ export const HEAD_FIT: Record<string, LocalRect[]> = {
   dragonblood_chief: r(-3, -40, 16, 15),
   // 第四部の3体の専用の絵（DECISIONS 482。それまでは元の魔物の色違い）
   dragon_soulfire: r(1, -18, 8, 11), // 竜の頭の形の炎。顔は前（当たり判定の前の端まで）
-  dragonblood_giant: r(16, -100, 20, 22), // 角のある頭。前かがみで頭が前
+  // ボス（DECISIONS 605）：大きく凶悪に描き直した絵（約1.3倍で表示）に合わせた。体の当たりは tanks.ts の hitbox
+  dragon: r(42, -124, 38, 38, '竜の頭'), // 頭は前。当たり判定の前の端まで
+  cyclops: r(-6, -130, 20, 18, '目'),
+  golem: r(-14, -118, 30, 28), // 目の光る顔
+  hydra: [
+    { x: 32, y: -222, w: 50, h: 40, label: '首' },
+    { x: 60, y: -167, w: 50, h: 32, label: '首' },
+    { x: 60, y: -112, w: 50, h: 35, label: '首' },
+    { x: -6, y: -164, w: 36, h: 28, label: '首' },
+  ],
+  dragonblood_giant: r(-6, -138, 40, 40), // 角のある頭
   dragonblood_hydra: [
-    { x: 5, y: -160, w: 40, h: 28, label: '頭' },
-    { x: 40, y: -128, w: 48, h: 28, label: '頭' },
-    { x: -15, y: -146, w: 40, h: 28, label: '頭' },
+    { x: 28, y: -205, w: 50, h: 42, label: '頭' },
+    { x: 55, y: -145, w: 52, h: 34, label: '頭' },
+    { x: 60, y: -108, w: 50, h: 34, label: '頭' },
   ],
 };

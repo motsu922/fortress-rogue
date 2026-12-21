@@ -1904,6 +1904,7 @@ def pixellab_sheets() -> list[dict]:
             'units': [{
                 'key': d['key'], 'file': d['out'], 'name': d['name'], 'target': {'h': 35}, 'native': True,
                 'native_scale': d.get('scale', 0.5), 'min_fw': d.get('min_fw', 0), 'pixellab': True,
+                'anchor': d.get('anchor', 'feet'),
                 'rows': d['rows'], 'pick': {a: [tuple(x) for x in v] for a, v in d['pick'].items()},
             }],
         })
@@ -2098,6 +2099,11 @@ def convert_monsters(write: bool, only_unit: str | None = None) -> dict:
             # コマの大きさ（この体の全コマが入る大きさ）と、足元合わせ
             # 升目のシート（cell）は全コマ同じ位置に描いてあるので、待機1コマ目の足元を全コマに使う（斬撃の弧などで足元がずれないように）
             fixed = feet(frames['idle'][0]) if sh.get('cell') and frames.get('idle') else None
+            if fixed and u.get('anchor') == 'bbox':
+                # 足を広げた大きな魔物（ボス）：足元の中心が体の端に寄るので、待機1コマ目の体の左右の真ん中を立ち位置にする
+                # （当たり判定は立ち位置を中心に左右対称なので、絵の真ん中と合わせる。DECISIONS 605）
+                _xs = np.where(frames['idle'][0][..., 3] > 0)[1]
+                fixed = (fixed[0], (float(_xs.min()) + float(_xs.max()) + 1) / 2)
             foot = (lambda fr: fixed) if fixed else feet
             l = r = tp = 0
             for fs in frames.values():
