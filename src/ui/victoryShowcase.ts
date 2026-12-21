@@ -13,7 +13,7 @@ import { COLORS, sparkles, textJP } from './widgets';
 type Hero = PerformanceRow & Pick<TankState, 'defId'>;
 type Ctx = CanvasRenderingContext2D;
 const TYPE = '"Hiragino Sans", "Yu Gothic", Meiryo, sans-serif';
-const METRICS = [
+export const METRICS = [
   ['dealt', '与えたダメージ', '#ffab80'],
   ['prevented', '守ったダメージ', '#85e5ff'],
   ['chain', '連鎖ダメージ', '#dfb0ff'],
@@ -217,7 +217,7 @@ function statX(cuts: number[], i: number) {
 }
 
 /** 結果を表示するまで入力を1か所で受け、2回目以降のタップでは報酬を描き直さない。 */
-export function showVictory(scene: Phaser.Scene, team: TankState[], rows: PerformanceRow[], place: number, hasRewards: boolean, next: () => void) {
+export function showVictory(scene: Phaser.Scene, team: TankState[], rows: PerformanceRow[], place: number, hasRewards: boolean, next: () => void, blocked: () => boolean) {
   const heroes = team.map(t => ({ ...rows.find(r => r.id === t.id)!, defId: t.defId }));
   const cuts = heroes.length === 3 ? [0, 410, 870, 1280] : heroes.map((_, i) => 1280 * i / heroes.length).concat(1280);
   const root = scene.add.container(0, 0).setName('victory-team');
@@ -293,7 +293,7 @@ export function showVictory(scene: Phaser.Scene, team: TankState[], rows: Perfor
   const pulse = scene.tweens.add({ targets: cue, alpha: .58, duration: 880, yoyo: true, repeat: -1 });
   const zone = scene.add.zone(640, 360, 2560, 1440).setName('victory-next').setInteractive({ useHandCursor: true });
   const advance = () => {
-    if (!zone.active) return;
+    if (!zone.active || blocked()) return;
     zone.destroy();
     scene.input.keyboard?.off('keydown-ENTER', advance);
     pulse.stop();
@@ -303,5 +303,5 @@ export function showVictory(scene: Phaser.Scene, team: TankState[], rows: Perfor
     next();
   };
   zone.once('pointerdown', () => zone.once('pointerup', advance));
-  scene.input.keyboard?.once('keydown-ENTER', advance);
+  scene.input.keyboard?.on('keydown-ENTER', advance);
 }

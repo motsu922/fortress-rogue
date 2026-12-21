@@ -1,6 +1,7 @@
 import { syncTraining } from '../platform/trainingClock';
 import { TEAM_MARK } from '../rendering/teamMark';
 import { pauseCoveredBackdrop } from './menuBg';
+import { combatantName, matchOpponents, showMatchStats } from './matchStats';
 import { showVictory, victoryOrder } from './victoryShowcase';
 import { battleXp, giveXp, unitLevel, maxLevel, xpForLevel } from '../meta/progression';
 import { equipGear, equippedBy, gearById, slotEquip, slotGearMods, unitById } from '../meta/collection';
@@ -64,10 +65,33 @@ export class ResultScene extends Phaser.Scene {
     this.comparing = false;
     fadeIn(this);
     const result = this.grantRewards();
-    if (!result.win) return this.showRewards(result);
+    const { battle, config } = this.data0;
+    const opponents = matchOpponents(config, battle);
+    const statsButton = (intro: boolean) => {
+      if (!opponents.length) return;
+      const enemyMvp = opponents.length === 1 ? opponents[0].rows.find(row => row.mvp) : undefined;
+      return new NeonButton(this, intro ? 1020 : 272, intro ? 675 : 570, {
+        w: 268, h: intro ? 58 : 72, accent: COLORS.cyan, label: '敵味方の戦績', size: 23,
+        sub: !intro && enemyMvp ? '敵MVP　' + combatantName(battle, enemyMvp.id) : undefined, subSize: 16,
+        commitOnUp: true, onPress: () => {
+          if (this.comparing) return;
+          this.comparing = true;
+          showMatchStats(this, battle, result.performance, opponents, () => { this.comparing = false; });
+        },
+      }).setName('match-stats');
+    };
+    const rewards = () => {
+      this.showRewards(result);
+      statsButton(false);
+    };
+    if (!result.win) return rewards();
     pauseCoveredBackdrop(this);
     this.add.rectangle(640, 360, 2560, 1440, 0x100d23);
-    showVictory(this, result.displayTeam, result.performance, result.place, result.live, () => this.showRewards(result));
+    showVictory(this, result.displayTeam, result.performance, result.place, result.live, () => {
+      button?.destroy();
+      rewards();
+    }, () => this.comparing);
+    const button = statsButton(true);
   }
 
   // 勝利画面を開いた時点で保存。演出のスキップや装備の比較で二重に受け取らない。

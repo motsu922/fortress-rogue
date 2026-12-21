@@ -1464,6 +1464,7 @@ test('勝利の主役：分割立ち絵とMVPを見てから経験値とドロ�
     }
     ledger.onEvent({ type: 'intercept', guardId: 2, saved: 720 }, units);
     ledger.onEvent({ type: 'heal', sourceId: 1, unitId: 0, amount: 620 }, units);
+    ledger.onEvent({ type: 'heal', sourceId: 3, unitId: 3, amount: 385 }, units);
     s.drops.push({ id: 'w_sword', rarity: 'SR', lv: 3, unitId: 4, x: 0, y: 0 });
     const end = b as unknown as { destroy(t: object, cause: string): void; checkEnd(): boolean };
     for (const t of b.tanks) if (t.team !== 0 && t.alive) end.destroy(t, 'hp');
@@ -1492,6 +1493,16 @@ test('勝利の主役：分割立ち絵とMVPを見てから経験値とドロ�
   expect(first.gear.some((g: { id: string }) => g.id === 'w_sword')).toBe(true);
   expect(first.units.find((u: { tank: string }) => u.tank === 'shino').xp).toBeGreaterThan(0);
   await page.screenshot({ path: 'e2e/screenshots/victory-mvp.png' });
+  await tapNamedIn(page, 'Result', 'match-stats');
+  expect(await page.evaluate(() => {
+    const scene = (window as unknown as App).__game.scene.getScene('Result');
+    const table = scene.children.getByName('match-modal') as Phaser.GameObjects.Container;
+    const find = (c: Phaser.GameObjects.Container): string[] => c.list.flatMap(o =>
+      'list' in o ? find(o as Phaser.GameObjects.Container) : o.name.startsWith('match-') ? [o.name + ':' + (o as Phaser.GameObjects.Text).text] : []);
+    return find(table);
+  })).toEqual(expect.arrayContaining(['match-3-healed:385', 'match-mvp-3:MVP', 'match-0-dealt:2,350']));
+  await page.screenshot({ path: 'e2e/screenshots/match-stats.png' });
+  await tapNamedIn(page, 'Result', 'modal-close');
   await revealRewards(page);
   await page.waitForTimeout(800);
   await page.screenshot({ path: 'e2e/screenshots/victory-rewards.png' });
@@ -2896,6 +2907,11 @@ test('混戦：対戦の画面から入り、4組で戦って順位でポイン�
   expect(r.delta).toBe(30);
   await page.screenshot({ path: 'e2e/screenshots/melee-result.png' });
   await revealRewards(page);
+  await tapNamedIn(page, 'Result', 'match-stats');
+  await tapNamedIn(page, 'Result', 'match-tab-2');
+  await tapNamedIn(page, 'Result', 'match-tab-1');
+  await page.screenshot({ path: 'e2e/screenshots/match-melee.png' });
+  await tapNamedIn(page, 'Result', 'modal-close');
   await tapLogical(page, 640, 570); // 混戦へ
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Melee'));
 });
@@ -3547,4 +3563,44 @@ test('省電力でホーム待機と全員オートを軽くし、操作でホ�
     return scene?.battle && scene.battle.tick > 30 && scene.effects.intensity === 0.75;
   });
   expect(await cap()).toBe(30);
+});
+
+test('対戦で敗北した時も両陣営の戦績を確認し、ランク結果を変えずに戻れる', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/');
+  type App = { __game: Phaser.Game; __battleScene?: import('../src/ui/BattleScene').BattleScene };
+  await page.waitForFunction(() => (window as unknown as App).__game?.scene.isActive('Title'));
+  await page.evaluate(() => {
+    const g = (window as unknown as App).__game;
+    g.scene.stop('Title');
+    g.scene.start('Battle', { config: {
+      mode: 'vsAi', team: ['shino', 'elf_archer', 'guardian'].map(tankId => ({ tankId, pilotId: null })),
+      enemies: ['guardian', 'shino', 'elf_archer'].map(tankId => ({ tankId, level: 3, stars: 3 })),
+      arena: { name: '月影の騎士団', tier: 1 }, allyControl: 'all', difficulty: 'normal',
+      formation: '3', enemyCount: 3, stageId: 'meadow', seed: 11,
+    } });
+  });
+  await page.waitForFunction(() => (window as unknown as App).__battleScene?.battle);
+  await page.evaluate(() => {
+    const b = (window as unknown as App).__battleScene!.battle;
+    const end = b as unknown as { destroy(t: object, cause: string): void; checkEnd(): boolean };
+    const units = b.tanks;
+    for (const [sourceId, unitId, amount, linkedBy] of [[0, 3, 935, [1]], [1, 4, 410, []], [2, 4, 249, []],
+      [3, 0, 512, [5]], [4, 1, 1420, [3]], [5, 2, 627, []]] as const) {
+      b.contrib.onEvent({ type: 'damage', unitId, sourceId, amount, hpAfter: 800, linkedBy }, units);
+    }
+    for (const guardId of [2, 3]) b.contrib.onEvent({ type: 'intercept', guardId, saved: 438 }, units);
+    for (const sourceId of [1, 5]) b.contrib.onEvent({ type: 'heal', sourceId, unitId: sourceId, amount: 360 }, units);
+    for (const t of units) if (t.team === 0 && t.alive) end.destroy(t, 'hp');
+    end.checkEnd();
+  });
+  await page.waitForFunction(() => (window as unknown as App).__game.scene.getScene('Result').children.getByName('match-stats'));
+  const first = await saveData(page);
+  await tapNamedIn(page, 'Result', 'match-stats');
+  await page.waitForFunction(() => (window as unknown as App).__game.scene.getScene('Result').children.getByName('match-modal'));
+  await page.screenshot({ path: 'e2e/screenshots/match-defeat.png' });
+  await tapNamedIn(page, 'Result', 'modal-close');
+  await tapNamedIn(page, 'Result', 'to-mode');
+  await page.waitForFunction(() => (window as unknown as App).__game.scene.isActive('Arena'));
+  expect((await saveData(page)).arena.points).toBe(first.arena.points);
 });
