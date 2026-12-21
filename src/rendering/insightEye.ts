@@ -3,7 +3,7 @@ import type { TankId } from '../data/tanks';
 
 /** 待機絵で見える片目。元シートの横中央・足元からの距離（px）。眼鏡や兜はレンズ・目の隙間。 */
 export const EYE: Partial<Record<TankId, readonly [number, number]>> = {
-  moon_huntress: [0, 42], guardian: [-1, 42], storm: [-1, 41], vulcan: [1, 38], vulcan_titan: [-3, 40],
+  moon_huntress: [0, 42], time_alchemist: [1, 44], guardian: [-1, 42], storm: [-1, 41], vulcan: [1, 38], vulcan_titan: [-3, 40],
   phantom_mirage: [0, 40], phantom: [0, 40], medic: [-2, 42],
   crimson_sword: [-1, 44], dragonblood: [12, 41], abyss_knight: [-9, 45], seraph_knight: [-4, 42],
   elf_archer: [1, 41], shadow_hunter: [0, 42], storm_dragoon: [0, 41], moon_witch: [-3, 42],
