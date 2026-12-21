@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Battle, GATE } from '../src/core/battle';
+import { readySkill } from './skillSetup';
 import type { BattleSetup, TankState } from '../src/core/types';
 import type { TankId } from '../src/data/tanks';
 import { TANKS } from '../src/data/tanks';
@@ -135,6 +136,7 @@ describe('アストレア：星門（DECISIONS 380）', () => {
     (b as unknown as { activeId: number; startTurn: (f: boolean) => void }).activeId = -1;
     (b as unknown as { startTurn: (f: boolean) => void }).startTurn(false);
     expect(b.activeId).toBe(me.id);
+    readySkill(me, 'star_gate');
     const shoot = (w: WeaponId, angle: number, power: number) => {
       b.apply({ type: 'weapon', weaponId: w });
       b.apply({ type: 'face', facing: 1 });
@@ -164,7 +166,8 @@ describe('アストレア：星門（DECISIONS 380）', () => {
     for (const o of b.tanks) o.nextTime = o.id === me.id ? -1000 : 10_000;
     (b as unknown as { activeId: number }).activeId = -1;
     (b as unknown as { startTurn: (f: boolean) => void }).startTurn(false);
-    b.apply({ type: 'weapon', weaponId: 'star_gate' });
+    readySkill(me, 'star_gate');
+    expect(b.apply({ type: 'weapon', weaponId: 'star_gate' })).toBe(true);
     b.apply({ type: 'face', facing: 1 });
     b.apply({ type: 'aim', angle: 45 });
     b.apply({ type: 'power', power: 35 });

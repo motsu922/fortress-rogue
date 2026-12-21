@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Battle } from '../src/core/battle';
+import { readySkill } from './skillSetup';
 import { HAIL, WEAPONS } from '../src/data/weapons';
 import { FIXED_DT } from '../src/data/balance';
 import { planSwordStep, isSwordUnit } from '../src/ai/swordAi';
@@ -92,6 +93,7 @@ describe('セツナの雪嵐の遠吠え', () => {
     far.x = me.x + HAIL.radius + 1;
     expect(b.hailTargets(me)).toEqual([left, right]);
     expect(castValue(b, me, 'hail')).toBeGreaterThan(0);
+    readySkill(me, 'blizzard');
     const search = new ShotSearch(b, me.id, 'hard', b.aiRng, ['blizzard']);
     search.run(100);
     expect(search.result?.weaponId).toBe('blizzard');

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { planAiAction } from '../src/ai/ai';
 import { Battle } from '../src/core/battle';
+import { readySkill } from './skillSetup';
 import { Rng } from '../src/core/rng';
 import { EVOLUTIONS, evolutionPlan, evolvedTiers, evolveWeapon, signatureOf } from '../src/data/evolutions';
 import { TANK_LIST } from '../src/data/tanks';
@@ -67,7 +68,8 @@ describe('赤星のわざ進化（DECISIONS 170）', () => {
         ] });
         for (let i = 0; i < 4000 && b.phase !== 'aiming'; i++) b.step();
         b.activeId = 0;
-        b.apply({ type: 'weapon', weaponId: w });
+        readySkill(b.tanks[0], w);
+        expect(b.apply({ type: 'weapon', weaponId: w })).toBe(true);
         b.apply({ type: 'aim', angle: 40 });
         b.apply({ type: 'power', power: 70 });
         b.apply({ type: 'fire' });

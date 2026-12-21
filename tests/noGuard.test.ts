@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Battle, WRATH_BURST_MULT } from '../src/core/battle';
+import { readySkill } from './skillSetup';
 import type { BattleSetup, TankState } from '../src/core/types';
 import type { TankId } from '../src/data/tanks';
 import { TANK_LIST } from '../src/data/tanks';
@@ -133,7 +134,8 @@ describe('盾を構えるわざの廃止（DECISIONS 378）', () => {
     me.facing = 1;
     const before = b.zones.length;
     const x0 = me.x;
-    b.apply({ type: 'weapon', weaponId: 'crimson_slash' });
+    readySkill(me, 'crimson_slash');
+    expect(b.apply({ type: 'weapon', weaponId: 'crimson_slash' })).toBe(true);
     b.apply({ type: 'aim', angle: 45 });
     b.apply({ type: 'power', power: 100 });
     expect(b.apply({ type: 'fire' })).toBe(true);

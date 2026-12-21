@@ -3,7 +3,6 @@ import { getStage } from '../data/stages';
 import { TEAM_MARK, teamMark } from '../rendering/teamMark';
 import { STAMINA } from '../data/turns';
 import Phaser from 'phaser';
-import { heroTypeIcon } from './heroType';
 import { ATB_RATE } from '../data/atb';
 import { MEDAL_HOLE, POWER_GROOVE, hasUi, loadUiArt, uiKey } from './uiArt';
 import { isHoldGuard } from '../core/battle';
@@ -226,6 +225,7 @@ export class HudScene extends Phaser.Scene {
   } = {};
   private controls: NeonButton[] = [];
   private weaponBtns: NeonButton[] = [];
+  private skillLocks: Phaser.GameObjects.Text[] = [];
   private floats: FloatText[] = [];
   private miniTex!: Phaser.Textures.CanvasTexture;
   private miniVersion = -1;
@@ -254,6 +254,7 @@ export class HudScene extends Phaser.Scene {
     this.swarmWave = undefined;
     this.controls = [];
     this.weaponBtns = [];
+    this.skillLocks = [];
     this.floats = [];
     this.linkInfo = null;
     this.miniVersion = -1;
@@ -896,7 +897,7 @@ export class HudScene extends Phaser.Scene {
     const list = t ? this.bs.battle.defOf(t).weapons : [];
     const i = t ? list.indexOf(t.weaponId) : -1;
     const btn = this.weaponBtns[i];
-    if (!t || i < 0 || !btn || !btn.visible) return void glow.setVisible(false);
+    if (!t || i < 0 || !btn || !btn.visible || this.bs.battle.turnCdLeft(t, t.weaponId) > 0) return void glow.setVisible(false);
     // 枠はアイコンの絵に合わせる（ボタンの中心は名前の分だけ下にあるので、そこに置くとずれる）
     const ic = btn.iconImg;
     const sl = skillSlot(i, list.length);
@@ -930,7 +931,7 @@ export class HudScene extends Phaser.Scene {
     if (!a || !bs.isPlayerTurn || this.fireHold || this.pauseLayer || this.cine ||
         this.jog.pointerId !== -1 || this.pad.pointerId !== -1 || this.pinch || this.zoomBarId !== -1 ||
         bs.jumpMode || bs.hookMode || p.rightButtonDown()) return false;
-    if (bs.aimable && (!a.grounded || b.phase !== 'aiming' || !b.canAfford(a, a.weaponId) || b.turnCdLeft(a, a.weaponId) > 0)) return false;
+    if (b.turnCdLeft(a, a.weaponId) > 0 || (bs.aimable && (!a.grounded || b.phase !== 'aiming' || !b.canAfford(a, a.weaponId)))) return false;
     if (bs.powerCharge) bs.powerRelease(false);
     this.fireHold = { pointer: p, since: performance.now(), mode: bs.aimable ? 'pending' : 'tap',
       unit: a.id, turn: b.turn, weapon: a.weaponId };
@@ -1074,7 +1075,8 @@ export class HudScene extends Phaser.Scene {
   private drawFireBtn(g: Phaser.GameObjects.Graphics) {
     const bs = this.bs;
     const a = bs.battle.active;
-    const mine = bs.isPlayerTurn;
+    const waiting = bs.waitingForSkills;
+    const mine = bs.isPlayerTurn && !waiting;
     const { x, y, r } = FIRE_BTN;
     const live = this.holdingAim || !!bs.powerCharge;
     const pressing = this.fireHold?.mode === 'pending';
@@ -1111,10 +1113,10 @@ export class HudScene extends Phaser.Scene {
         g.strokePath();
       }
     }
-    const label = !mine ? '発射' : !bs.aimable ? '発動' : this.holdingAim
+    const label = waiting ? '準備中' : !mine ? '発射' : !bs.aimable ? '発動' : this.holdingAim
       ? this.twoHandedAim ? '離すと\n取消' : this.overCancel() ? '取り消し' : this.pullReady ? '離して\n発射' : '引いて\n狙う'
       : pressing ? 'そのまま' : '発射\n長押し';
-    this.fireLabel?.setText(label).setAlpha(mine ? 1 : 0.5);
+    this.fireLabel?.setText(label).setAlpha(mine || waiting ? 1 : 0.5);
     const fs = mine && bs.aimable ? '23px' : '28px';
     if (this.fireLabel && this.fireLabel.style.fontSize !== fs) this.fireLabel.setFontSize(fs).setAlign('center');
   }
@@ -1167,9 +1169,9 @@ export class HudScene extends Phaser.Scene {
     this.swarmCount.setText(`残り ${left}体`);
     this.swarmWave?.setText(b.waves > 1 ? `波 ${b.waveNow + 1} / ${b.waves}` : '');
   }
-  private atbRows: { unitId: number; symbol?: Phaser.GameObjects.Image; name: Phaser.GameObjects.Text; hp?: Phaser.GameObjects.Text; auto?: Phaser.GameObjects.Text; zone?: Phaser.GameObjects.Zone; x: number; y: number; w: number; barX: number; barW: number; h: number }[] = [];
+  private atbRows: { unitId: number; name: Phaser.GameObjects.Text; hp?: Phaser.GameObjects.Text; auto?: Phaser.GameObjects.Text; zone?: Phaser.GameObjects.Zone; x: number; y: number; w: number; barX: number; barW: number; h: number }[] = [];
   private buildAtbList() {
-    this.atbRows.forEach((r) => (r.name.destroy(), r.symbol?.destroy(), r.hp?.destroy(), r.auto?.destroy(), r.zone?.destroy()));
+    this.atbRows.forEach((r) => (r.name.destroy(), r.hp?.destroy(), r.auto?.destroy(), r.zone?.destroy()));
     this.atbRows = [];
     const b = this.bs.battle;
     const allies = b.tanks.filter((t) => t.team === PLAYER_TEAM);
@@ -1183,9 +1185,7 @@ export class HudScene extends Phaser.Scene {
         const y = L.y + L.h - rh * (list.length - i);
         const def = b.defOf(t);
         const ty = y + rh / 2 - (rh >= 30 ? 3 : 0);
-        const size = Math.min(28, Math.floor(rh) - (rh >= 30 ? 12 : 2));
-        const symbol = size >= 14 ? heroTypeIcon(this, t.defId, x + 10 + size / 2, ty, size)?.setDepth(6) : undefined;
-        const name = textJP(this, x + 10 + (symbol ? size + 2 : 0), ty, b.setup.ffa ? TEAM_MARK[t.team] + def.name : def.name, fs, b.setup.ffa ? MELEE.colors[t.team] : ally ? COLORS.text : 0xffc0b0).setOrigin(0, 0.5).setDepth(6).setStroke('#1a0e06', 3);
+        const name = textJP(this, x + 10, ty, b.setup.ffa ? TEAM_MARK[t.team] + def.name : def.name, fs, b.setup.ffa ? MELEE.colors[t.team] : ally ? COLORS.text : 0xffc0b0).setOrigin(0, 0.5).setDepth(6).setStroke('#1a0e06', 3);
         const barW = 66;
         const barX = x + w - barW - 6;
         // HP の数字は敵にも出す（上の札を出さなくなったので、ここだけで分かるように。DECISIONS 477）
@@ -1212,7 +1212,7 @@ export class HudScene extends Phaser.Scene {
               if (!p.wasCanceled && p.getDistance() < 20) this.bs.cmdToggleAuto(t.id);
             });
         }
-        this.atbRows.push({ unitId: t.id, symbol, name, hp, auto, zone, x, y, w, barX, barW, h: rh });
+        this.atbRows.push({ unitId: t.id, name, hp, auto, zone, x, y, w, barX, barW, h: rh });
       });
     };
     col(allies, L.x, aw, true);
@@ -1235,7 +1235,6 @@ export class HudScene extends Phaser.Scene {
     for (const r of this.atbRows) {
       const t = b.tanks[r.unitId];
       r.name.setVisible(!t.dormant);
-      r.symbol?.setVisible(!t.dormant).setAlpha(t.alive ? 1 : 0.4);
       r.hp?.setVisible(!t.dormant);
       if (t.dormant) r.auto?.setVisible(false);
       if (t.dormant) continue;
@@ -1348,14 +1347,17 @@ export class HudScene extends Phaser.Scene {
     if (this.powerText) {
       this.drawAimReadout(g, a);
       const cut = a && iai ? bs.battle.fieldFormOf(a)?.normal.name ?? (a.weaponId === 'iai' ? '居合い' : '影斬り') : '';
-      const txt = !a || !bs.isPlayerTurn ? 'パワー' : iai ? `${cut}　${a.angle.toFixed(1)}°　${iai}体分` : on ? `角度 ${a.angle.toFixed(1)}°　力 ${bs.shownPower}` : a.weaponId === 'bloom' ? '敵全員に開花' : bs.battle.weaponOf(a).cast === 'hail' ? '周りの敵にひょうを降らす' : 'このわざは狙わない';
+      const waiting = bs.waitingForSkills;
+      const txt = !a || !bs.isPlayerTurn ? 'パワー' : waiting ? 'すべての技が準備中' : iai ? `${cut}　${a.angle.toFixed(1)}°　${iai}体分` : on ? `角度 ${a.angle.toFixed(1)}°　力 ${bs.shownPower}` : a.weaponId === 'bloom' ? '敵全員に開花' : bs.battle.weaponOf(a).cast === 'hail' ? '周りの敵にひょうを降らす' : 'このわざは狙わない';
       if (this.powerText.text !== txt) this.powerText.setText(txt);
       const hint = !bs.isPlayerTurn || this.coachBox?.visible ? '' :
+        waiting ? '移動したら「待機」で次の手番へ' :
         this.twoHandedAim && this.pullReady && !this.fineOn ? '右指を照準マークへ滑らせると精密狙い' :
         this.twoHandedAim ? '「発射」を先に離すと取り消し' :
         this.fineOn ? (iai ? '精密狙い　向きを微調整' : '精密狙い　引く長さで強さを調整') :
         this.holdingAim ? (this.pullReady ? '中心に戻すと狙いを終了' : '押したまま、左手で弦を引こう') :
-        a?.weaponId === 'bloom' ? '弱体の数で威力アップ・タップで発動' : !on ? '発動ボタンをタップ' :
+        a?.weaponId === 'bloom' ? '弱体2個目・3個目で威力大アップ' :
+        a?.weaponId === 'grand_finale' ? '撃てる使い魔が2体以上で初撃強化' : !on ? '発動ボタンをタップ' :
         bs.powerCharge ? 'スペースキーで決定' : '「発射」を0.5秒長押しで狙う';
       this.powerHint?.setText(hint);
     }
@@ -1429,6 +1431,8 @@ export class HudScene extends Phaser.Scene {
       old.destroy();
     }
     this.weaponBtns = [];
+    for (const lock of this.skillLocks) lock.destroy();
+    this.skillLocks = [];
     const list = b.defOf(t).weapons;
     this.formMove = b.fieldFormOf(t)?.normal.move;
     list.forEach((wid, i) => {
@@ -1450,6 +1454,9 @@ export class HudScene extends Phaser.Scene {
         bare: true,
       });
       btn.setName(`weapon-${i}`);
+      // 絵付きのボタンは副題がない。残りは絵の上に重ね、ボタンの薄さに影響されないようにする。
+      if (!b.realtime) this.skillLocks.push(textJP(this, sl.x, sl.y - 11, '', 18, 0xffefb4)
+        .setOrigin(0.5).setDepth(7).setStroke('#160f22', 5).setVisible(false).setName('skill-wait-' + i));
       // 長押し：スキルの効果を表示（離すと消える）
       let timer: Phaser.Time.TimerEvent | null = null;
       btn.on('destroy', () => timer?.remove());
@@ -1708,7 +1715,7 @@ export class HudScene extends Phaser.Scene {
         show: () => (this.bs.manualPan = null),
       },
       {
-        text: '右の札でわざを選ぶ。強いわざは使うと「クールダウン」の間（自分の手番○回）使えない。\n手番の回ってくる速さは「素早さ」で決まる。左上の「行動順」で次に誰が動くかがわかる。',
+        text: '右の札でわざを選ぶ。クールダウンのあるわざは、開幕と使用後に自分の手番を待つよ。\n手番の回ってくる速さは「素早さ」で決まる。左上の「行動順」で次に誰が動くかがわかる。',
         point: { x: SKILL_COL.x, y: skillSlot(0, 3).y, r: 64 },
       },
       {
@@ -1720,7 +1727,7 @@ export class HudScene extends Phaser.Scene {
   }
   /** 案内を始める（もう見た・リアルタイム・練習では出さない）。始めたら true */
   private startCoach(): boolean {
-    if (this.coachStep >= 0 || tutState(save, 'battle') >= 2 || this.bs.realtime || this.bs.config.mode !== 'vsAi') return false;
+    if (this.bs.waitingForSkills || this.coachStep >= 0 || tutState(save, 'battle') >= 2 || this.bs.realtime || this.bs.config.mode !== 'vsAi') return false;
     // セミリアルタイムはストーリー1章の戦い（1-1 から）で案内する
     if (this.bs.battle.atb && !(this.bs.config.story?.stageId ?? '').startsWith('1-')) return false;
     this.coachStep = 0;
@@ -2657,7 +2664,7 @@ export class HudScene extends Phaser.Scene {
     });
 
     // 操作盤
-    for (const c of this.controls) c.setEnabled(mine);
+    for (const c of this.controls) if (!this.weaponBtns.includes(c)) c.setEnabled(mine);
     this.hookBtn.setEnabled(mine && this.bs.canHook).setSelected(this.bs.hookMode);
     if (a) {
       const human = b.tanks.find((t) => t.team === PLAYER_TEAM)!;
@@ -2668,27 +2675,20 @@ export class HudScene extends Phaser.Scene {
         this.buildWeaponButtons(shown);
       }
       this.moveText.setText('');
-      const hdef = TANKS[shown.defId];
+      const hdef = b.defOf(shown);
       this.weaponBtns.forEach((btn, i) => {
-        const selected = hdef.weapons[i] === shown.weaponId;
-        btn.setSelected(selected);
+        const wid = hdef.weapons[i];
+        const left = b.turnCdLeft(shown, wid);
+        const selected = !left && wid === shown.weaponId;
+        btn.setEnabled(mine && (b.realtime || b.usable(shown, wid))).setSelected(selected);
         if (btn.iconImg) btn.iconImg.setAlpha(selected ? 1 : 1 - this.bs.aimFocus * 0.65);
         btn.sub?.setAlpha(selected ? 1 : 1 - this.bs.aimFocus * 0.55);
+        const lock = this.skillLocks[i];
+        if (!lock) return;
+        const want = left > 0 ? `あと${left}ターン` : mine && !b.canAfford(shown, wid) ? '使用済み' : '';
+        if (lock.text !== want) lock.setText(want);
+        lock.setVisible(!!want && btn.visible).setAlpha(mine ? 1 : 0.65);
       });
-      // ターン制：クールダウン中のわざは押せず、残りの手番数を出す
-      if (!this.bs.realtime) {
-        hdef.weapons.forEach((wid, i) => {
-          const btn = this.weaponBtns[i];
-          if (!btn?.sub) return;
-          const left = b.turnCdLeft(shown, wid);
-          const base = (btn.getData('sub0') as string | undefined) ?? btn.sub.text;
-          if (btn.getData('sub0') === undefined) btn.setData('sub0', base);
-          const poor = left === 0 && !b.canAfford(shown, wid);
-          const want = left > 0 ? `あと${left}ターン` : poor ? '使用済み' : base;
-          if (btn.sub.text !== want) btn.sub.setText(want);
-          if (left > 0 || poor) btn.setEnabled(false);
-        });
-      }
       // リアルタイム：わざの札にクールタイムの影
       if (this.bs.realtime && mine) {
         hdef.weapons.forEach((w, i) => {

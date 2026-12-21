@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Battle, SKILL_STEP, TURRET, TURRET_SHOT } from '../src/core/battle';
+import { readySkill } from './skillSetup';
 import type { BattleSetup, TankState, UnitSetup } from '../src/core/types';
 import type { TankId } from '../src/data/tanks';
 import { TANKS } from '../src/data/tanks';
@@ -198,7 +199,8 @@ describe('アネモネ：からくり砲台', () => {
     const [me, foe] = b.tanks;
     turnOf(b, me);
     expect(castValue(b, me, 'selfShield')).toBeGreaterThan(0);
-    b.apply({ type: 'weapon', weaponId: 'puppet_guard' });
+    readySkill(me, 'puppet_guard');
+    expect(b.apply({ type: 'weapon', weaponId: 'puppet_guard' })).toBe(true);
     expect(b.apply({ type: 'fire' })).toBe(true);
     expect(me.shield).toBeGreaterThanOrEqual(400);
     expect(castValue(b, me, 'selfShield')).toBe(0);
@@ -304,7 +306,8 @@ describe('からくり系：ネジ（R）とマリオネッタ（SSR）。DECISI
     const [me, ane, neji, foe] = b.tanks;
     b.turrets.length = 0; // 開幕の騎士（DECISIONS 289）は除いて調べる
     turnOf(b, me);
-    b.apply({ type: 'weapon', weaponId: 'grand_finale' });
+    readySkill(me, 'grand_finale');
+    expect(b.apply({ type: 'weapon', weaponId: 'grand_finale' })).toBe(true);
     expect(b.apply({ type: 'fire' })).toBe(false);
     expect(castValue(b, me, 'familiarBoost')).toBe(0);
     const x = openSpot(b, foe.id);
@@ -335,7 +338,8 @@ describe('からくり系：ネジ（R）とマリオネッタ（SSR）。DECISI
     const q = b.turrets[0];
     q.hp = 50;
     turnOf(b, b.tanks[0]);
-    b.apply({ type: 'weapon', weaponId: 'tune_up' });
+    readySkill(b.tanks[0], 'tune_up');
+    expect(b.apply({ type: 'weapon', weaponId: 'tune_up' })).toBe(true);
     expect(b.apply({ type: 'fire' })).toBe(true);
     expect(q.hp).toBe(q.maxHp);
     expect(q.turnsLeft).toBe(4);
@@ -354,7 +358,8 @@ describe('ハルモニア：アンコール', () => {
     for (let i = 0; i < 4; i++) place(b, i, 200 + i * 120);
     const [me, archer, knight] = b.tanks;
     turnOf(b, me);
-    b.apply({ type: 'weapon', weaponId: 'encore' });
+    readySkill(me, 'encore');
+    expect(b.apply({ type: 'weapon', weaponId: 'encore' })).toBe(true);
     expect(b.apply({ type: 'fire' })).toBe(false);
     // 弓使いが直前に動いた（騎士はその前）
     knight.lastActSeq = 3;
@@ -442,6 +447,7 @@ describe('ネジの整備', () => {
     const b = new Battle(setup(['clock_tinker', 'smoke_alchemist'], ['orc_warrior']));
     b.activeId = 0;
     expect(castValue(b, b.tanks[0], 'tune')).toBe(0);
+    readySkill(b.tanks[0], 'tune_up');
     expect(b.apply({ type: 'weapon', weaponId: 'tune_up' })).toBe(true);
     expect(b.apply({ type: 'fire' })).toBe(false);
     expect(b.tanks[1].shield).toBeUndefined();
@@ -460,6 +466,7 @@ describe('ネジの整備', () => {
       q.hp = 1;
       const turns = q.turnsLeft;
       expect(castValue(b, me, 'tune')).toBeGreaterThan(0);
+      readySkill(me, 'tune_up');
       expect(b.apply({ type: 'weapon', weaponId: 'tune_up' })).toBe(true);
       expect(b.apply({ type: 'fire' })).toBe(true);
       const protectedUnit = solo ? me : knight;

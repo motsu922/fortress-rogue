@@ -1,5 +1,6 @@
 /** わざの効果の数値（戦闘中の長押し・編成画面のスキル詳細で共通） */
 import { TEAM_PLAY } from '../data/synergies';
+import { CONTROL } from '../data/control';
 import { GATE, NIGHT, SKILL_STEP, THROW_BUFF, TUNE_BOOST, TURRET, WRATH_BURST_MULT, lvBonus } from '../core/battle';
 import { ABYSS_ARMY, FIELD_PULSE, HAIL } from '../data/weapons';
 import { GATE_METEOR } from '../physics/projectile';
@@ -74,7 +75,8 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     else out.push(`回復 ${Math.round(FIELD_PULSE.sanctuaryHeal * sp)}`, `光 ${Math.round(FIELD_PULSE.sanctuarySmite * fp * sp)}`);
     out.push(`${w.instant.turns}ターン`);
   } else if (w.cast === 'bloom' && w.warhead.bloom) {
-    out.push(`敵全員　威力 ${Math.round(w.warhead.bloom.damage * fp * sp)} ＋ 弱体1つにつき ${Math.round(w.warhead.bloom.perDebuff * fp * sp)}`);
+    out.push(`敵全員　威力 ${Math.round(w.warhead.bloom.damage * fp * sp)} ＋ 弱体1つにつき ${Math.round(w.warhead.bloom.perDebuff * fp * sp)}`,
+      `2個目・3個目はそれぞれさらに ＋${Math.round(CONTROL.bloomExtra * fp * sp)}`);
   } else if (w.cast === 'selfShield') {
     out.push(`盾 ${Math.round((w.selfShield ?? 0) * sp)}`);
   } else if (w.cast === 'teamShield' && w.teamShield) {
@@ -90,6 +92,7 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     if (w.encoreBuff) out.push(`攻撃 ×${bonus(w.encoreBuff).toFixed(2)}`);
   } else if (w.cast === 'familiarBoost' && w.familiarBoost) {
     out.push(`使い魔の攻撃 ×${bonus(w.familiarBoost.mult).toFixed(2)} ${w.familiarBoost.turns}回`);
+    out.push(`初撃は1体で×${TEAM_PLAY.shadow.volley}、2体で×${w.volleyMult}、3体以上は上乗せを分配`);
   } else if (w.cast === 'wrathBurst') {
     out.push(`溜めた逆鱗 ×${(WRATH_BURST_MULT * sp).toFixed(2)}`, `範囲 ${wh.blastRadius}`);
   } else if (w.cast === 'soulChain') {
@@ -123,11 +126,11 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     if (wh.buff) out.push(`攻撃 ×${(1 + (wh.buff.attack - 1) * sp).toFixed(2)} ${wh.buff.actions}回`);
     if (wh.buff?.shield) out.push(`盾 最大HPの${Math.round(wh.buff.shield * sp * 100)}%`);
     if (wh.rekindle) out.push(`減ったHPが多いほど威力アップ・最大 ×${(1 + wh.rekindle).toFixed(1)}`);
-    if (wh.magnetCrush) out.push(`磁力の印1体ごとに +${Math.round(wh.magnetCrush.perMark * 100)}%・${wh.magnetCrush.max}体まで`);
+    if (wh.magnetCrush) out.push(`磁力の印1体ごとに +${Math.round(wh.magnetCrush.perMark * 100)}%・${wh.magnetCrush.max}体まで、2体以上でさらに +${CONTROL.magnetExtra * 100}%`);
     if (wh.poison) out.push(`毒 ${wh.poison.damage}×${wh.poison.turns}`);
     if (wh.chain) out.push(`連鎖 ${Math.round(wh.chain.damage * fp)}`);
     if (wh.island) out.push(`浮島の幅 ${Math.round(wh.island.w * sp)}`);
-    if (wh.keg) out.push(`樽の爆発 ${Math.round(wh.keg.damage * fp * sp)}`);
+    if (wh.keg) out.push(`樽の爆発 ${Math.round(wh.keg.damage * fp * sp)}・味方の起爆で×${CONTROL.kegMult}`);
     if (wh.zone?.kind === 'ice') out.push(`凍る範囲 ${Math.round(wh.zone.radius * sp)} ${wh.zone.turns}ターン`);
     else if (wh.zone?.kind === 'miasma') out.push(`雲の毒 ${Math.round(wh.zone.amount * sp)}×2 ${wh.zone.turns}ターン`);
     else if (wh.zone) out.push(`${wh.zone.kind === 'heal' ? '場の回復' : '場のダメージ'} ${Math.round(wh.zone.amount * sp)} ${wh.zone.turns}ターン`);
@@ -137,6 +140,7 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     if (wh.snare) out.push(`スロウ ${Math.round(slowRate(wh.snare.delay) * 100)}%`);
     if (wh.purgeReturn) out.push(`祓う範囲 ${Math.round(wh.purgeReturn.radius * sp)}`);
   }
+  if ((w.cast === 'selfShield' || w.cast === 'tune') && w.volleyMult) out.push(`自分の使い魔が即射撃 ×${w.volleyMult}`);
   if (o.cooldown !== undefined) out.push(`クールタイム ${o.cooldown.toFixed(1)}秒`);
   else if (o.turnCd !== undefined) {
     // クールダウン（「使うと手番が終わる」の説明は出さない。DECISIONS 430）

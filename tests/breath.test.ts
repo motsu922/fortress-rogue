@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Battle } from '../src/core/battle';
+import { readySkill, waitForSkill } from './skillSetup';
 import { FIXED_DT, POWER_MAX, POWER_MIN } from '../src/data/balance';
 import { scaleWeaponArea } from '../src/data/weapons';
 import { breathCone, breathContact, breathFront } from '../src/physics/breath';
@@ -71,7 +72,8 @@ describe('グレンの竜炎の咆哮', () => {
     b.terrain.cells.fill(0);
     b.terrain.cells.fill(1, y * b.terrain.width);
     b.tanks.forEach((t, i) => Object.assign(t, { x: [200, 280, 620, 360, 90][i], y, slope: 0, grounded: true }));
-    b.apply({ type: 'weapon', weaponId: 'flame_wave' });
+    readySkill(b.tanks[0], 'flame_wave');
+    expect(b.apply({ type: 'weapon', weaponId: 'flame_wave' })).toBe(true);
     b.apply({ type: 'aim', angle: 0 });
     b.apply({ type: 'face', facing: 1 });
     b.apply({ type: 'power', power: 100 });
@@ -94,7 +96,8 @@ describe('グレンの竜炎の咆哮', () => {
     for (const realtime of [false, true]) {
       const initial = { ...setup().record().setup, realtime };
       const b = new Battle(initial);
-      b.apply({ type: 'weapon', weaponId: 'flame_wave' }, 0);
+      waitForSkill(b, 'flame_wave', 0);
+      expect(b.apply({ type: 'weapon', weaponId: 'flame_wave' }, 0)).toBe(true);
       b.apply({ type: 'aim', angle: 10 }, 0);
       expect(b.apply({ type: 'fire' }, 0)).toBe(true);
       expect(b.projectiles[0].breath).toBeDefined();

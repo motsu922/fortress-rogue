@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { simulateLeap } from '../src/combat/melee';
 import { Battle } from '../src/core/battle';
+import { waitForSkill } from './skillSetup';
 import type { BattleSetup } from '../src/core/types';
 import { FIXED_DT } from '../src/data/balance';
 import { TANKS, TANK_LIST } from '../src/data/tanks';
@@ -259,6 +260,7 @@ describe('盗賊（近接）', () => {
   it('跳び掛かりは1手番に1回。そのあと隠れ身は使え、使うと手番が終わる（DECISIONS 427）', () => {
     const b = new Battle(setup('phantom'));
     myTurn(b);
+    waitForSkill(b, 'ambush');
     nextTo(b, 1, 0, 70);
     b.tanks[0].facing = 1;
     expect(pounce(b)).toBe(true);
@@ -272,14 +274,16 @@ describe('盗賊（近接）', () => {
     b.apply({ type: 'weapon', weaponId: 'ambush' });
     expect(b.apply({ type: 'fire' })).toBe(true);
     expect(b.tanks[0].hidden).toBeGreaterThan(0);
+    const turn = b.turn;
     settle(b, 3);
-    expect(b.activeId).not.toBe(0);
+    expect(b.turn).toBe(turn + 1); // 素早さ次第で続けて本人の番になる
   });
 
   it('隠れ身は押すだけで身を隠し、2手番に1回（DECISIONS 287）', () => {
     const b = new Battle(setup('phantom'));
     myTurn(b);
-    b.apply({ type: 'weapon', weaponId: 'ambush' });
+    waitForSkill(b, 'ambush');
+    expect(b.apply({ type: 'weapon', weaponId: 'ambush' })).toBe(true);
     expect(b.apply({ type: 'fire' })).toBe(true);
     expect(b.tanks[0].hidden).toBeGreaterThan(0);
     expect(b.eventLog.some((e) => e.type === 'hide' && e.unitId === 0 && !e.reveal)).toBe(true);
@@ -299,6 +303,7 @@ describe('盗賊（近接）', () => {
   it('AI：届く敵には跳び掛かる。跳び掛かったあとは隠れ身', () => {
     const b = new Battle(setup('phantom'));
     myTurn(b);
+    waitForSkill(b, 'ambush');
     nextTo(b, 1, 0, 70);
     const step = planSwordStep(b, 0, 'normal', new Rng(1));
     expect(step.kind).toBe('leap');

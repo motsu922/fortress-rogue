@@ -69,6 +69,7 @@ import { ASTRAL, impactArt, waveWidth, type AstralBurst } from '../effects/astra
 import { defeatFx, launchFx, launchKind, passGap, shotImpact, shotTrail, strikeFx } from '../effects/shotFx';
 import type { FamiliarAnim } from '../rendering/spriteSheets';
 import { TankView } from '../rendering/tankView';
+import { heroTypeIcon } from './heroType';
 import { Material } from '../terrain/terrain';
 import { setAiLight } from '../ai/ai';
 import { AiController } from './aiController';
@@ -481,7 +482,8 @@ export class BattleScene extends Phaser.Scene {
     this.applyGroundArt(theme);
 
     this.battle.tanks.forEach((t, i) => {
-      const view = new TankView(this, t, Math.min(2, t.team), !!this.battle.setup.ffa);
+      const symbol = heroTypeIcon(this, t.defId, 0, 0, 12)?.setDepth(40);
+      const view = new TankView(this, t, Math.min(2, t.team), !!this.battle.setup.ffa, symbol);
       this.views.push(view);
       const insight = traineeOf(save, this.unitUids[i])?.insight;
       if (insight) insightEye(view.body, t.defId, insight.q, () => t.alive && view.atRest);
@@ -961,10 +963,16 @@ export class BattleScene extends Phaser.Scene {
   get fortressAim(): boolean {
     return this.battle.atb && !AUTO_PLAYER;
   }
+  /** 全技が準備中のときも、移動と待機はできる。 */
+  get waitingForSkills(): boolean {
+    const a = this.battle.active;
+    return !!a && !this.realtime && this.isPlayerTurn && this.battle.turnCdLeft(a, a.weaponId) > 0
+      && this.battle.defOf(a).weapons.every(id => this.battle.turnCdLeft(a, id) > 0);
+  }
   /** いまのわざが角度と強さで狙うものか（構え・斬撃・押すだけのわざは狙わない） */
   get aimable(): boolean {
     const a = this.battle.active;
-    if (!a || !this.isPlayerTurn) return false;
+    if (!a || !this.isPlayerTurn || this.battle.turnCdLeft(a, a.weaponId) > 0) return false;
     const w = this.battle.weaponFor(a, a.weaponId);
     return !(w.guard || (w.melee && !w.iaiBodies) || w.instant || w.cast);
   }
@@ -2537,6 +2545,8 @@ export class BattleScene extends Phaser.Scene {
     for (const l of this.flowerLabels.values()) l.setVisible(false);
     const a = this.battle.active;
     if (!a || !this.isPlayerTurn) return;
+    // 練習場の全軌道も、準備中のわざでは表示しない。移動用のフックは独立。
+    if (!this.hookAim && this.battle.turnCdLeft(a, a.weaponId) > 0) return;
     if (a.defId === 'flower_fairy' && !this.hookAim && !this.hookMode) this.showFlowerHints(a);
     // 前回の軌道と着弾点（飛び道具で狙っている間・構えている間）
     const cur = this.battle.weaponFor(a, a.weaponId);

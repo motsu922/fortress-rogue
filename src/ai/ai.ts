@@ -1,9 +1,10 @@
 import { TEAM_PLAY } from '../data/synergies';
+import { crushMult, triggeredKeg } from '../data/control';
 import { CONQUEST } from '../data/conquest';
 import { flashTarget, smokeLanding } from '../combat/iai';
 import { simulateShot, spawnShot } from '../combat/shot';
 import type { TracedImpact } from '../combat/shot';
-import { MIASMA, barrelGeometry, hitboxOf, TURRET, WRATH_BURST_MULT } from '../core/battle';
+import { MIASMA, barrelGeometry, hitboxOf, TURRET, TUNE_BOOST, WRATH_BURST_MULT, lvBonus } from '../core/battle';
 import type { Battle } from '../core/battle';
 import type { Rng } from '../core/rng';
 import type { Difficulty, TankState } from '../core/types';
@@ -361,9 +362,10 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
       for (const k of kegs) {
         if (Math.hypot(k.x - im.x, k.y - 6 - im.y) > im.warhead.blastRadius + 12) continue;
         const kOwner = tanks[k.ownerId] ?? shooter;
+        const blast = triggeredKeg(k.blast, kOwner.team === shooter.team);
         for (const t of tanks) {
           if (!t.alive) continue;
-          const r = battle.hitFor(kOwner, t, k.x, k.y - 4, undefined, k.blast);
+          const r = battle.hitFor(kOwner, t, k.x, k.y - 4, undefined, blast, 'powder_keg');
           if (r) dmgByTank.set(t.id, (dmgByTank.get(t.id) ?? 0) + r.damage);
         }
       }
@@ -489,7 +491,7 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
   const mc = impacts.find((im) => im.warhead.magnetCrush)?.warhead.magnetCrush;
   if (mc) {
     const marked = [...dmgByTank.entries()].filter(([id, d]) => d > 0 && tanks[id]?.team !== shooter.team && tanks[id]?.magnet).length;
-    if (marked > 0) enemyDmg *= 1 + mc.perMark * Math.min(marked, mc.max);
+    if (marked > 0) enemyDmg *= crushMult(mc, marked);
   }
   // 再燃（イグニス。DECISIONS 506）：自分の減ったHPの割合で威力が上がる分
   const rk = impacts.find((im) => im.warhead.rekindle)?.warhead.rekindle;
@@ -851,18 +853,24 @@ export function castValue(battle: Battle, me: TankState, cast: CastKind): number
       if (q.team !== me.team) continue;
       v += (q.maxHp - q.hp) * 0.4 + q.damage * battle.turretPulseRate(q.team) * (battle.turretTarget(q) ? 0.45 : 0.15);
     }
-    return v;
+    const boost = lvBonus(TUNE_BOOST, battle.skillLevel(me, 'tune_up'), battle.starSkillMult(me));
+    const { shooters, mult } = battle.commandVolley(me, battle.weaponFor(me, 'tune_up'));
+    return v + shooters.reduce((sum, q) => sum + q.damage, 0) * mult * (1 + battle.turretAura(me.team)) * Math.max(boost, battle.turretBoost(me.team));
   }
   if (cast === 'familiarBoost') {
-    // 千の糸の号令：使い魔の攻撃の上乗せ × 号令が続くあいだに撃つ回数（もう号令中なら低い）
-    const fb = WEAPONS.grand_finale.familiarBoost!;
+    // 号令そのものの初撃と、後の通常射撃で増える分を分けて評価する。
+    const w = battle.weaponFor(me, 'grand_finale');
+    const fb = w.familiarBoost!;
     const already = battle.turretBoosts.some((b) => b.ownerId === me.id);
     if (already) return 0;
     const aura = 1 + battle.turretAura(me.team);
+    const before = battle.turretBoost(me.team);
+    const boost = Math.max(before, lvBonus(fb.mult, battle.skillLevel(me, w.id), battle.starSkillMult(me)));
+    const { shooters, mult } = battle.commandVolley(me, w);
     let v = 0;
-    for (const q of battle.turrets) {
-      if (q.team !== me.team || !battle.turretTarget(q)) continue;
-      v += q.damage * aura * (fb.mult - battle.turretBoost(me.team)) * Math.min(fb.turns, q.turnsLeft) * battle.turretPulseRate(me.team) * 0.5;
+    for (const q of shooters) {
+      const rate = q.kind === 'shadow' ? 1 : battle.turretPulseRate(me.team);
+      v += q.damage * aura * (boost * mult + (boost - before) * Math.min(fb.turns, q.turnsLeft) * rate * 0.5);
     }
     return v;
   }
@@ -883,7 +891,10 @@ export function castValue(battle: Battle, me: TankState, cast: CastKind): number
     if ((me.shield ?? 0) > 0) return 0;
     const near = battle.tanks.filter((t) => t.alive && t.team !== me.team && Math.abs(t.x - me.x) < 420).length;
     const hurt = 1 - me.hp / me.maxHp;
-    return (WEAPONS.puppet_guard.selfShield ?? 0) * (0.25 + hurt * 0.9 + near * 0.12);
+    const w = battle.weaponFor(me, 'puppet_guard');
+    const { shooters, mult } = battle.commandVolley(me, w);
+    const shot = shooters.reduce((sum, q) => sum + q.damage, 0) * mult * (1 + battle.turretAura(me.team)) * battle.turretBoost(me.team);
+    return shot + (w.selfShield ?? 0) * (0.25 + hurt * 0.9 + near * 0.12);
   }
   if (cast === 'lifeFlame') {
     // 燃え上がる命（イグニス。DECISIONS 480）：もう強化中か、HPが少ない（燃やすと危ない）なら使わない。

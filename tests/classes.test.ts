@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Battle, hookRange, hookTurnCost } from '../src/core/battle';
+import { readySkill } from './skillSetup';
 import type { BattleSetup } from '../src/core/types';
 import { FIXED_DT } from '../src/data/balance';
 import { AWAKEN_ATK, AWAKEN_HP, effectiveTankDef } from '../src/combat/loadout';
@@ -76,7 +77,8 @@ describe('職業の個性', () => {
       b.step();
     }
     const me = b.tanks[0];
-    b.apply({ type: 'weapon', weaponId: 'island' });
+    readySkill(me, 'island');
+    expect(b.apply({ type: 'weapon', weaponId: 'island' })).toBe(true);
     b.apply({ type: 'aim', angle: 60 });
     b.apply({ type: 'power', power: 60 });
     b.apply({ type: 'fire' });
@@ -126,7 +128,8 @@ describe('職業の個性', () => {
     const [me, foe] = b.tanks;
     me.facing = 1;
     // 隠れ身：押すだけ。手番は終わらない
-    b.apply({ type: 'weapon', weaponId: 'ambush' });
+    readySkill(me, 'ambush');
+    expect(b.apply({ type: 'weapon', weaponId: 'ambush' })).toBe(true);
     expect(b.apply({ type: 'fire' })).toBe(true);
     expect(me.hidden).toBe(1);
     expect(b.hitFor(foe, me, me.x, me.y - 10, me.id, WEAPONS.normal.warhead)).toBeNull();

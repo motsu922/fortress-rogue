@@ -2,7 +2,7 @@
  * 手番の速さとわざのクールダウン（ターン制）。「待ち時間」の代わり（DECISIONS 146）。
  *  - 素早さ（speed）：高いほど手番が早く回ってくる。1回の行動で次の手番までの間が ACTION_COST × 100 / 素早さ だけ空く
  *    （どのわざを使っても、撃たずに手番を終えても同じ。DECISIONS 399）。
- *  - クールダウン：強いわざは、使ったあと自分の手番 N 回のあいだ使えない（基本の攻撃は 0＝毎回使える）。
+ *  - クールダウン：強いわざは、開幕時と使ったあとに自分の手番 N 回のあいだ使えない（基本の攻撃は 0＝毎回使える）。
  */
 import type { TankDef } from './tanks';
 import type { WeaponDef } from './weapons';
@@ -28,7 +28,7 @@ export function speedOf(def: Pick<TankDef, 'delayMult' | 'weaponDelayMult'>): nu
 
 /**
  * わざのクールダウン（自分の手番の回数）。weapon.cooldownTurns があればそれ。
- * 無ければ、わざの重さ（delays.json の値）から：200以下＝0、280以下＝1、340以下＝2、それより重い＝3。
+ * 無ければ、わざの重さ（delays.json の値）から：210以下＝0、280以下＝1、340以下＝2、それより重い＝3。
  * 剣のわざ（斬る・跳び込む・構える）は1手番に1回なので 0（DECISIONS 400）。
  */
 export function cooldownTurns(w: WeaponDef, delays: DelayTable): number {

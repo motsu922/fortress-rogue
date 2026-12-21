@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Battle } from '../src/core/battle';
+import { readySkill } from './skillSetup';
 import type { BattleSetup } from '../src/core/types';
 import type { TankId } from '../src/data/tanks';
 import { HERO_LIST, TANKS } from '../src/data/tanks';
@@ -32,7 +33,8 @@ describe('テオ：弾の改造', () => {
   it('改造薬を浴びた仲間（自分以外）に、次の一発の改造が付く', () => {
     const b = new Battle(setup(['vulcan_titan', 'storm'], ['orc_warrior']));
     begin(b, 0, [[0, 270], [1, 300], [2, 1200]]);
-    b.apply({ type: 'weapon', weaponId: 'mod_scatter' });
+    readySkill(b.tanks[0], 'mod_scatter');
+    expect(b.apply({ type: 'weapon', weaponId: 'mod_scatter' })).toBe(true);
     b.apply({ type: 'face', facing: 1 });
     b.apply({ type: 'aim', angle: 85 });
     b.apply({ type: 'power', power: 35 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Battle } from '../src/core/battle';
+import { readySkill } from './skillSetup';
 import type { BattleSetup } from '../src/core/types';
 import type { TankId } from '../src/data/tanks';
 import { TANKS } from '../src/data/tanks';
@@ -98,7 +99,8 @@ describe('イグニス：命の灯火', () => {
     const me = b.tanks[0];
     first(b, 0);
     const hp = me.hp;
-    b.apply({ type: 'weapon', weaponId: 'life_flame' });
+    readySkill(me, 'life_flame');
+    expect(b.apply({ type: 'weapon', weaponId: 'life_flame' })).toBe(true);
     expect(b.apply({ type: 'fire' })).toBe(true);
     for (let i = 0; i < 600 && b.phase !== 'aiming'; i++) b.step();
     expect(me.hp).toBe(hp - Math.round(me.maxHp * 0.10));
@@ -150,7 +152,8 @@ describe('レオナ：隊長の旗', () => {
     first(b, 0);
     b.tanks[1].nextTime = 200;
     b.tanks[2].nextTime = 210;
-    b.apply({ type: 'weapon', weaponId: 'banner_call' });
+    readySkill(b.tanks[0], 'banner_call');
+    expect(b.apply({ type: 'weapon', weaponId: 'banner_call' })).toBe(true);
     expect(b.apply({ type: 'fire' })).toBe(true);
     for (let i = 0; i < 600 && b.phase !== 'aiming'; i++) b.step();
     endTurn(b);
@@ -191,7 +194,7 @@ describe('マグナとヒバナ：集めてドカン', () => {
 });
 
 describe('3つ目のわざ（DECISIONS 497）', () => {
-  it('磁力崩し：巻き込んだ磁力の印の敵1体ごとに威力 +35%、印は消える', () => {
+  it('磁力崩し：印1体で +50%、2体で +150%。印は消える', () => {
     const run = (marks: number) => {
       const b = new Battle(setup(['magnet_tinker'], ['orc_warrior', 'orc_warrior']));
       place(b, 0, 200); place(b, 1, 800); place(b, 2, 812);
@@ -204,9 +207,11 @@ describe('3つ目のわざ（DECISIONS 497）', () => {
       return { lost: hp - b.tanks[1].hp, b };
     };
     const none = run(0);
+    const one = run(1);
     const two = run(2);
-    // 印2体：×2（磁力の印の ×1.2 も掛かる）
-    expect(two.lost / none.lost).toBeCloseTo(2 * MAGNET.blastMult, 1);
+    // どちらも複数体を巻き込む爆風のため、印への ×1.2 も掛かる。
+    expect(one.lost / none.lost).toBeCloseTo(1.5 * MAGNET.blastMult, 1);
+    expect(two.lost / none.lost).toBeCloseTo(2.5 * MAGNET.blastMult, 1);
     expect(two.b.tanks[1].magnet).toBeUndefined();
   });
   it('陽光の旗印：まわりの仲間の攻撃が上がり、最大HPの15%の盾が付く', () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Battle } from '../src/core/battle';
+import { readySkill } from './skillSetup';
 import { flowerHint } from '../src/ui/flowerHint';
 import type { BattleSetup, TankState } from '../src/core/types';
 import type { TankId } from '../src/data/tanks';
@@ -126,6 +127,7 @@ describe('フローラの開花・凍結', () => {
     me.hp = 100;
     const weak = b.bloomDamage(me, foe), normal = b.bloomDamage(me, far);
     expect(weak).toBeGreaterThan(normal);
+    readySkill(me, 'bloom');
     expect(b.apply({ type: 'weapon', weaponId: 'bloom' })).toBe(true);
     expect(b.apply({ type: 'fire' })).toBe(true);
     const events = b.drainEvents();

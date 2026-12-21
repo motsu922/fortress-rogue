@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { heroTypeBadge, heroTypeIcon } from './heroType';
+import { heroTypeIcon } from './heroType';
 import { TRAINING } from '../data/training';
 import { TANKS } from '../data/tanks';
 import { unitById } from '../meta/collection';
@@ -136,7 +136,7 @@ export class TrainingScene extends Phaser.Scene {
       }
       const actor = menuHero(this, x, 362, u.tank, 6.2);
       c.add(actor);
-      heroTypeBadge(this, c, u.tank, x - 172, 346, 32);
+      heroTypeIcon(this, u.tank, x - 96, 206, 48, c);
       insightEye(actor, u.tank, h.insight?.q);
       const lv = unitLevel(u), cap = maxLevel(u), full = lv >= cap;
       const next = xpForLevel(lv + 1), cur = xpForLevel(lv);
@@ -189,8 +189,7 @@ export class TrainingScene extends Phaser.Scene {
       b.setEnabled(!busy);
       const img = unitImage(this, -80, 45, u.tank, 0, 3.1 * PORTRAIT_SCALE);
       b.add(img);
-      const symbol = heroTypeIcon(this, u.tank, -110, -40, 36);
-      if (symbol) b.add(symbol);
+      heroTypeIcon(this, u.tank, -110, -40, 36, b);
       insightEye(img, u.tank, h?.insight?.q);
       this.label(b, 46, -28, TANKS[u.tank].name, 21, COLORS.text, 160);
       this.label(b, 46, 4, 'Lv' + unitLevel(u) + ' / ' + maxLevel(u), 20, COLORS.yellow);

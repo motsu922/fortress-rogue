@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Battle, NIGHT } from '../src/core/battle';
+import { readySkill } from './skillSetup';
 import type { TankId } from '../src/data/tanks';
 import { TANKS } from '../src/data/tanks';
 import { WEAPONS } from '../src/data/weapons';
@@ -23,6 +24,7 @@ function setup(caster: TankId) {
   return b;
 }
 const cast = (b: Battle, wid: 'moon_night' | 'storm_cloud' | 'sanctuary') => {
+  readySkill(b.tanks[0], wid);
   expect(b.apply({ type: 'weapon', weaponId: wid })).toBe(true);
   expect(b.apply({ type: 'fire' })).toBe(true);
 };

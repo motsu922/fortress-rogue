@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Battle } from '../src/core/battle';
+import { waitForSkill } from './skillSetup';
 import { HERO_LIST, TANKS } from '../src/data/tanks';
 import { pairHint } from '../src/meta/synergy';
 import { existsSync, readFileSync } from 'node:fs';
@@ -71,6 +72,7 @@ for (const [hero, skill, element, power, taken, partner] of [
   });
   it('選択だけでは変身しない。設置技を撃つと足元で変身して、3手番後に元に戻る', () => {
     const b = stage(hero), t = b.tanks[0];
+    waitForSkill(b, skill);
     expect(b.apply({ type: 'weapon', weaponId: skill })).toBe(true);
     expect(b.zones).toHaveLength(0);
     const enemy = b.tanks[1], wh = b.weaponFor(t, skill).warhead;
@@ -95,6 +97,7 @@ for (const [hero, skill, element, power, taken, partner] of [
     for (const realtime of [false, true]) {
       const setup = { ...stage(hero).record().setup, realtime };
       const b = new Battle(setup);
+      waitForSkill(b, skill, 0);
       expect(b.apply({ type: 'weapon', weaponId: skill }, 0)).toBe(true);
       expect(b.apply({ type: 'fire' }, 0)).toBe(true);
       for (let i = 0; i < 500 && b.projectiles.length; i++) b.step();

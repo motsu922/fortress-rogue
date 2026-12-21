@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { planAiAction } from '../src/ai/ai';
 import { Battle } from '../src/core/battle';
+import { waitForSkill } from './skillSetup';
 import { WEAPONS } from '../src/data/weapons';
 import type { BattleSetup } from '../src/core/types';
 import { Rng } from '../src/core/rng';
@@ -105,7 +106,8 @@ describe('Battle', () => {
     const heavy = new Battle(setup(5));
     const a = light.active!;
     const b = heavy.active!;
-    heavy.apply({ type: 'weapon', weaponId: 'split' });
+    waitForSkill(heavy, 'split');
+    expect(heavy.apply({ type: 'weapon', weaponId: 'split' })).toBe(true);
     expect(heavy.delayFor(b, true)).toBe(light.delayFor(a, true));
     // 撃たずに手番を終えても、撃ったときと同じ間（DECISIONS 399）
     expect(heavy.delayFor(b, false)).toBe(heavy.delayFor(b, true));
@@ -120,7 +122,8 @@ describe('Battle', () => {
   it('クールダウン：使ったわざは自分の次の手番から N 回使えず、選んでいれば使えるわざに戻る', () => {
     const b = new Battle(setup(5));
     const me = b.active!;
-    b.apply({ type: 'weapon', weaponId: 'split' });
+    waitForSkill(b, 'split');
+    expect(b.apply({ type: 'weapon', weaponId: 'split' })).toBe(true);
     b.apply({ type: 'fire' });
     runUntilAiming(b);
     // わざを使うと手番が終わる（DECISIONS 427）

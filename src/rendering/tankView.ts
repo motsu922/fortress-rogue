@@ -91,7 +91,8 @@ export class TankView {
   private statusIcons: Phaser.GameObjects.Image[] = [];
   private readonly scene: Phaser.Scene;
 
-  constructor(scene: Phaser.Scene, state: TankState, colorIndex: number, private readonly melee = false) {
+  constructor(scene: Phaser.Scene, state: TankState, colorIndex: number, private readonly melee = false,
+    private readonly typeIcon?: Phaser.GameObjects.Image) {
     this.scene = scene;
     this.state = state;
     this.colorIndex = colorIndex;
@@ -350,6 +351,7 @@ export class TankView {
     this.under.clear();
     this.autoTag.setVisible(false);
     this.stText.setVisible(false);
+    this.typeIcon?.setVisible(s.alive && !s.hidden && !s.dormant && this.body.visible);
     if (!s.alive) {
       for (const im of this.statusIcons) im.setVisible(false);
       return;
@@ -359,6 +361,8 @@ export class TankView {
     const w = def.boss ? 60 : 24;
     const x = Math.round(s.x - w / 2);
     const y = Math.round(Math.min(s.y - def.hitbox.h - 9, this.aimTop));
+    // 混戦ではチーム印をHPの隣に残し、タイプはその左に置く。
+    this.typeIcon?.setPosition(x - (this.melee ? 20 : 9), y + 2);
     g.fillStyle(0x1a0e08, 0.9);
     g.fillRect(x - 1, y - 1, w + 2, 4);
     g.fillStyle(0xf0e0b0, 1);
@@ -462,6 +466,7 @@ export class TankView {
     this.under.destroy();
     this.aimRim?.destroy();
     this.autoTag.destroy();
+    this.typeIcon?.destroy();
     this.stText.destroy();
     for (const im of this.statusIcons) im.destroy();
     this.aura?.destroy();

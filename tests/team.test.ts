@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { planAiAction } from '../src/ai/ai';
 import { Battle } from '../src/core/battle';
+import { waitForSkill } from './skillSetup';
 import { Rng } from '../src/core/rng';
 import type { BattleSetup, UnitSetup } from '../src/core/types';
 import { STAGES } from '../src/data/stages';
@@ -46,6 +47,7 @@ describe('team battles', () => {
   it('a 3-team melee: AI targets any other team and avoids friendly fire', () => {
     const b = new Battle(teamSetup(5, 'highland', [3, 3]));
     const me = b.active!;
+    waitForSkill(b, 'snare');
     const plan = planAiAction(b, me.id, 'hard', new Rng(1), false);
     expect(plan.shot).not.toBeNull();
     expect(plan.shot!.selfDamage).toBe(0);

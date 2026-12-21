@@ -18,8 +18,9 @@ import { linkFor, linkNoteText, linkText } from '../data/links';
 import { cooldownTurns, speedOf } from '../data/turns';
 import { TANKS, TANK_LIST, weaponDescription, weaponLabel } from '../data/tanks';
 import { HERO_TYPES, HERO_TYPE_LABEL, heroTypeOf, type HeroType } from '../data/heroTypes';
+import { DAMAGE_STYLE_NAME, damageHint, damageStyleOf } from '../data/control';
 import { HERO_TYPE_SHEET } from './heroTypeSymbols';
-import { TYPE_COLOR, heroTypeBadge } from './heroType';
+import { TYPE_COLOR, heroTypeIcon } from './heroType';
 import type { Rarity, TankDef, TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import type { WeaponId } from '../data/weapons';
@@ -689,8 +690,8 @@ export class SelectScene extends Phaser.Scene {
       });
       zone.setName(`slot-${i}`);
       c.add(zone);
-      g.fillStyle(sel ? 0xffd673 : 0x17132c, 0.96).fillRoundedRect(x + 9, y + 7, 116, 27, 8);
-      c.add(textJP(this, x + 67, y + 20, i === 0 ? 'リーダー' : `仲間 ${i}`, 17, sel ? 0x32142b : COLORS.text).setOrigin(0.5));
+      g.fillStyle(sel ? 0xffd673 : 0x17132c, 0.96).fillRoundedRect(x + 46, y + 7, 84, 27, 8);
+      c.add(textJP(this, x + 88, y + 20, i === 0 ? 'リーダー' : `仲間 ${i}`, 17, sel ? 0x32142b : COLORS.text).setOrigin(0.5));
       const hero = sel ? menuHero(this, x + 70, y + h - 12, s.tank, 4.25) :
         unitImage(this, x + 70, y + h - 10, s.tank, 0, 3.65 * PORTRAIT_SCALE);
       c.add(hero);
@@ -698,8 +699,8 @@ export class SelectScene extends Phaser.Scene {
       if (tank.epithet) c.add(textJP(this, x + 140, y + 6, tank.epithet, 13, COLORS.dim));
       c.add(textJP(this, x + 140, y + (tank.epithet ? 22 : 16), tank.name, 24, RARITY_COLOR[tank.rarity], { wordWrap: { width: w - 150, useAdvancedWrap: true } }));
       c.add(textJP(this, x + 140, y + 52, `Lv${unitLevel(unit)}`, 18, COLORS.text));
-      c.add(starRow(this, x + 188, y + 54, unit.stars, 20));
-      heroTypeBadge(this, c, s.tank, x + 317, y + 68, 27);
+      c.add(starRow(this, x + 196, y + 52, unit.stars, 22));
+      heroTypeIcon(this, s.tank, x + 25, y + 24, 38, c);
       if (!active) c.add(textJP(this, x + w - 12, y + 10, '練習では出ない', 15, COLORS.dim).setOrigin(1, 0));
       // 手動／オート（キャラごと。周回はオート、ボスは手動など。戦闘中も下の一覧を押すと切り替えられる。DECISIONS 335）
       else {
@@ -795,19 +796,19 @@ export class SelectScene extends Phaser.Scene {
         c.add([bg, soulIcon(this, x + 19, y + 124, 25), label.setName(`souls-${id}`)]);
       }
       if (sel) this.tweens.add({ targets: hero, y: hero.y - 6, duration: 200, ease: 'Quad.out' });
-      g.fillStyle(0x160f26, 0.95).fillRoundedRect(x + 8, y + 7, 54, 26, 8);
-      g.lineStyle(1.5, col).strokeRoundedRect(x + 8, y + 7, 54, 26, 8);
-      c.add(textJP(this, x + 35, y + 20, def.rarity, 17, col).setOrigin(0.5));
-      if (def.limited) c.add(textJP(this, x + 67, y + 11, '限定', 14, COLORS.yellow));
+      g.fillStyle(0x160f26, 0.95).fillRoundedRect(x + 45, y + 7, 45, 26, 8);
+      g.lineStyle(1.5, col).strokeRoundedRect(x + 45, y + 7, 45, 26, 8);
+      c.add(textJP(this, x + 67, y + 20, def.rarity, 16, col).setOrigin(0.5));
+      if (def.limited) c.add(textJP(this, x + 94, y + 11, '限定', 13, COLORS.yellow));
       if (def.epithet) {
-        const title = textJP(this, x + 117, y + 11, def.epithet, 14, COLORS.dim);
-        if (title.width > 111) title.setScale(111 / title.width, 1);
+        const title = textJP(this, x + 126, y + 12, def.epithet, 14, COLORS.dim);
+        if (title.width > 102) title.setScale(102 / title.width, 1);
         c.add(title);
       }
-      const name = textJP(this, x + 117, y + 29, def.name, 20, COLORS.text);
+      const name = textJP(this, x + 117, y + 43, def.name, 21, COLORS.text);
       if (name.width > 111) name.setScale(111 / name.width, 1);
       c.add(name);
-      heroTypeBadge(this, c, id, x + 118, y + 69, 28);
+      heroTypeIcon(this, id, x + 24, y + 23, 36, c);
       c.add(starRow(this, x + 116, y + CARD.h - 60, u.stars, 18));
       c.add(textJP(this, x + 117, y + CARD.h - 32, `Lv${unitLevel(u)}`, 16, COLORS.dim));
       const hint = slotNo < 0 && this.mode !== 'practice' ? pairHint(save.team[this.slot].tank, id) : undefined;
@@ -959,9 +960,9 @@ export class SelectScene extends Phaser.Scene {
     c.add(model);
     insightEye(model, id, insight?.q);
     if (tank.rarity === 'SSR') sparkles(this, c, lx - 10, y + 84, 340, 250);
-    c.add(textPX(this, lx + 4, y + 94, tank.rarity, 18, col).setStroke('#1a0e06', 4));
+    c.add(textPX(this, lx + 46, y + 97, tank.rarity, 18, col).setStroke('#1a0e06', 4));
     c.add(textJP(this, lx + 322, y + 92, tank.role, 17, COLORS.text).setOrigin(1, 0).setStroke('#1a0e06', 4));
-    heroTypeBadge(this, c, id, lx + 1, y + 140, 34);
+    heroTypeIcon(this, id, lx + 20, y + 112, 42, c);
     c.add(starRow(this, lx + 4, y + 295, u.stars, 24));
     // 主な性能（大きく4つ。残りは「くわしく」）
     const big: [string, string, boolean][] = [
@@ -986,6 +987,14 @@ export class SelectScene extends Phaser.Scene {
       const effect = textJP(this, lx, y + (tab === 'grow' ? 474 : 394), '閃き　' + insightText(insight), 20, COLORS.cyan);
       if (effect.width > 330) effect.setScale(330 / effect.width);
       c.add(effect);
+    }
+    if (tab === 'info') {
+      const style = damageStyleOf(id);
+      const color = style === 'control' ? COLORS.cyan : COLORS.yellow;
+      c.add(textJP(this, lx, y + 437, '火力の型　' + DAMAGE_STYLE_NAME[style], 22, color).setName('hero-damage-style'));
+      c.add(textJP(this, lx, y + 476, damageHint(id), 19, COLORS.text, {
+        wordWrap: { width: 330, useAdvancedWrap: true }, lineSpacing: 4,
+      }).setName('hero-damage-hint'));
     }
     // 編成（左下）
     const here = owner === this.slot;

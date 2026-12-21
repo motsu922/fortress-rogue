@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AutoTraverse, wantsFlap } from '../src/ai/traverse';
 import { FIXED_DT } from '../src/data/balance';
 import { Battle } from '../src/core/battle';
+import { readySkill } from './skillSetup';
 import type { BattleSetup } from '../src/core/types';
 import type { TankId } from '../src/data/tanks';
 import { TANKS } from '../src/data/tanks';
@@ -92,6 +93,7 @@ describe('リーフェ：戦闘で撃つと地形が増える', () => {
     return b;
   };
   const shoot = (b: Battle, w: 'vine_wall' | 'vine_bridge', angle: number, power: number) => {
+    readySkill(b.tanks[0], w);
     expect(b.apply({ type: 'weapon', weaponId: w })).toBe(true);
     b.apply({ type: 'face', facing: 1 });
     b.apply({ type: 'aim', angle });

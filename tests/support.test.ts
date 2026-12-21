@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { planAiAction } from '../src/ai/ai';
 import { simulateShot, spawnShot } from '../src/combat/shot';
 import { Battle } from '../src/core/battle';
+import { readySkill } from './skillSetup';
 import { Rng } from '../src/core/rng';
 import type { BattleSetup, UnitSetup } from '../src/core/types';
 import { FIXED_DT } from '../src/data/balance';
@@ -154,6 +155,7 @@ describe('support roles', () => {
     const ally = b.tanks.find((t) => t.team === medic.team && t.id !== medic.id)!;
     ally.hp = Math.round(ally.maxHp * 0.15);
     (b as unknown as { activeId: number }).activeId = medic.id;
+    readySkill(medic, 'repair');
     const plan = planAiAction(b, medic.id, 'hard', new Rng(1), false);
     expect(plan.shot?.weaponId).toBe('repair');
   }, 30000);

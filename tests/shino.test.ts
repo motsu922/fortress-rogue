@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Battle } from '../src/core/battle';
+import { readySkill } from './skillSetup';
 import { FIXED_DT } from '../src/data/balance';
 import { planSwordStep } from '../src/ai/swordAi';
 import { simulateLeap } from '../src/combat/melee';
@@ -24,6 +25,7 @@ function stage(hero: 'shino' | 'phantom' | 'cat_blades' = 'shino') {
 }
 
 function throwAt(b: Battle, weaponId: WeaponId, x: number) {
+  readySkill(b.tanks[0], weaponId);
   expect(b.apply({ type: 'weapon', weaponId })).toBe(true);
   expect(b.apply({ type: 'fire' })).toBe(true);
   // 着弾点を固定し、発射時の強化消費も含めて検査。

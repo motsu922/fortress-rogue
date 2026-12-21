@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Battle } from '../src/core/battle';
+import { readySkill } from './skillSetup';
 import type { BattleSetup } from '../src/core/types';
 import type { TankId } from '../src/data/tanks';
 import { TANKS } from '../src/data/tanks';
@@ -91,7 +92,8 @@ describe('リリィ：二度撃ち', () => {
   });
   it('ほかの銃士は1発で手番が終わる', () => {
     const { b } = begin('gambler');
-    b.apply({ type: 'weapon', weaponId: 'bouncer' });
+    readySkill(b.tanks[0], 'bouncer');
+    expect(b.apply({ type: 'weapon', weaponId: 'bouncer' })).toBe(true);
     shoot(b);
     expect(b.phase).not.toBe('aiming');
   });

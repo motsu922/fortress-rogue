@@ -1,6 +1,7 @@
 import { slowRate } from '../src/data/turns';
 import { describe, expect, it } from 'vitest';
 import { Battle } from '../src/core/battle';
+import { readySkill } from './skillSetup';
 import type { BattleSetup, TankState } from '../src/core/types';
 import { TANKS } from '../src/data/tanks';
 import type { TankId } from '../src/data/tanks';
@@ -316,6 +317,23 @@ describe('キャラ固有スキル', () => {
     expect(foe.hp).toBeLessThan(foe.maxHp - 150);
   });
 
+  it('ボルカ：自分か味方が起爆した樽だけ、敵が起爆したときの1.5倍', () => {
+    function blast(source: number) {
+      const b = new Battle(setup(['powder_alchemist', 'storm'], ['orc_warrior', 'storm']));
+      const foe = b.tanks[2];
+      detonate(b, 0, 'powder_keg', foe.x + 10, foe.y);
+      b.drainEvents();
+      detonate(b, source, 'normal', foe.x + 36, foe.y - 6);
+      const hits = b.drainEvents().filter(e => e.type === 'damage' && e.sourceId === 0 && e.unitId === foe.id);
+      const first = hits[0];
+      if (first?.type !== 'damage') throw new Error('爆薬樽が当たらなかった');
+      return first.amount;
+    }
+    const enemy = blast(3);
+    expect(blast(1) / enemy).toBeCloseTo(1.5, 2);
+    expect(blast(0) / enemy).toBeCloseTo(1.5, 2);
+  });
+
   it('ボルカ：起爆されなかった樽は、置いた本人の次の手番の始めに自分で爆発する（DECISIONS 266）', () => {
     const b = new Battle(setup(['powder_alchemist', 'storm'], ['orc_warrior']));
     const [me, , foe] = b.tanks;
@@ -365,7 +383,8 @@ describe('キャラ固有スキル', () => {
     const me = b.tanks[0];
     turnOf(b, me);
     me.facing = 1;
-    b.apply({ type: 'weapon', weaponId: 'cannon' });
+    readySkill(me, 'cannon');
+    expect(b.apply({ type: 'weapon', weaponId: 'cannon' })).toBe(true);
     b.apply({ type: 'fire' });
     expect(me.grounded).toBe(false);
     expect(me.vx).toBeLessThan(0);
@@ -454,7 +473,8 @@ describe('キャラ固有スキル', () => {
     place(b, 0, 300); place(b, 1, 320);
     turnOf(b, me);
     me.facing = 1;
-    b.apply({ type: 'weapon', weaponId: 'ally_throw' });
+    readySkill(me, 'ally_throw');
+    expect(b.apply({ type: 'weapon', weaponId: 'ally_throw' })).toBe(true);
     b.apply({ type: 'aim', angle: 45 });
     b.apply({ type: 'power', power: 70 });
     expect(b.apply({ type: 'fire' })).toBe(true);
@@ -464,7 +484,8 @@ describe('キャラ固有スキル', () => {
     const b2 = new Battle(setup(['porter', 'phantom'], ['orc_warrior']));
     place(b2, 0, 300); place(b2, 1, 500);
     turnOf(b2, b2.tanks[0]);
-    b2.apply({ type: 'weapon', weaponId: 'ally_throw' });
+    readySkill(b2.tanks[0], 'ally_throw');
+    expect(b2.apply({ type: 'weapon', weaponId: 'ally_throw' })).toBe(true);
     expect(b2.apply({ type: 'fire' })).toBe(false);
   });
 
@@ -495,6 +516,7 @@ describe('キャラ固有スキル', () => {
       const [me] = b.tanks;
       place(b, 0, 260); place(b, 1, 300); place(b, 2, 700);
       turnOf(b, me);
+      readySkill(me, 'ally_throw');
       const plan = planAiAction(b, me.id, 'hard', new Rng(1), false);
       expect(plan.shot?.weaponId).toBe('ally_throw');
     });
@@ -504,6 +526,7 @@ describe('キャラ固有スキル', () => {
       const [me] = b.tanks;
       place(b, 0, 300); place(b, 1, 420); place(b, 2, 450); place(b, 3, 900);
       turnOf(b, me);
+      readySkill(me, 'time_sand');
       const plan = planAiAction(b, me.id, 'hard', new Rng(1), false);
       expect(plan.shot).not.toBeNull();
       // 号令も正しく見積もるようになり、固まった魔法使い2人を強化する手も選ばれうる（DECISIONS 259）

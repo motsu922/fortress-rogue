@@ -1,3 +1,4 @@
+import { CONTROL } from './control';
 import { TEAM_PLAY } from './synergies';
 import type { DelayKey } from './delays';
 import type { LinkKind } from './links';
@@ -765,7 +766,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   },
   powder_keg: {
     id: 'powder_keg', name: '爆薬樽', short: 'POWDER KEG',
-    description: '着いた所に爆薬樽を置く。その場では爆発せず、次の手番が早く来る。樽が爆風に巻き込まれると大爆発。仲間の攻撃でも起爆できる。起爆されなくても、自分の次の手番の始めに爆発する。',
+    description: '着いた所に爆薬樽を置き、次の手番が早く来る。自分か味方の爆風で起爆すると威力1.5倍。敵の爆風や自分の次の手番でも爆発する。',
     delayKey: 'moveOnly', behavior: 'standard', muzzleSpeed: 500, mass: 1.6, gravityScale: 1, windFactor: 0.7,
     warhead: { damage: 0, blastRadius: 0, craterRadius: 0, craterShape: 'circle', rockPower: 0, keg: { damage: 480, blastRadius: 66, craterRadius: 30, craterShape: 'circle', rockPower: 0.8 } },
     fx: { color: 0xff9040, trailColor: 0xff6020, explosionScale: 2, shake: 16 },
@@ -842,7 +843,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   },
   bloom: {
     id: 'bloom', name: '開花', short: 'BLOOM',
-    description: '狙わず敵全員を攻撃。敵ごとに今かかっている弱体の数だけ威力が上がる。種類は問わない。弱体は消えず、眠りも続く。使った種1個につき自分のHPを5%回復（合計で最大15%）。',
+    description: '狙わず敵全員を攻撃。敵ごとに弱体の数で威力が上がり、2個目と3個目で大きく伸びる。弱体や眠りは残る。種1個につき自分のHPを5%回復（最大15%）。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 0, windFactor: 0,
     warhead: { ...NO_WARHEAD, bloom: { damage: 150, perDebuff: 120 } },
     cast: 'bloom', cooldownTurns: 2,
@@ -1110,9 +1111,9 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
   },
   tune_up: {
     id: 'tune_up', name: 'からくり整備', short: 'TUNE',
-    description: '味方の使い魔すべてのHPを全回復し、残りを1ターン延ばして攻撃を強化。残りHPの割合が最低の仲間1人に最大HPの' + Math.round(TEAM_PLAY.tuneShield * 100) + '%の盾を張る。仲間がいなければ自分を守る。使い魔が必要。',
+    description: '味方の使い魔を全回復・1ターン延長し、攻撃を強化。自分の兵はすぐに威力2倍で1発撃つ。HPの割合が最低の仲間に最大HPの' + Math.round(TEAM_PLAY.tuneShield * 100) + '%の盾を張る。仲間がいなければ自分を守る。使い魔が必要。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
-    warhead: NO_WARHEAD, cast: 'tune', cooldownTurns: 2,
+    warhead: NO_WARHEAD, cast: 'tune', volleyMult: CONTROL.ownVolley, cooldownTurns: 2,
     fx: { color: 0xd8b050, trailColor: 0xd8b050, explosionScale: 0, shake: 0 },
   },
   puppet_knight: {
@@ -1125,7 +1126,7 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
   },
   grand_finale: {
     id: 'grand_finale', name: '千の糸の号令', short: 'FINALE',
-    description: '狙わずに押すだけ。千の糸で味方全員の使い魔を、誰が置いたものでも操り、すぐに一斉射撃。自分の手番2回のあいだ使い魔の攻撃を上げる。使い魔がいないと使えない。',
+    description: '狙わずに押すだけ。味方の使い魔が一斉射撃。撃てる使い魔が2体以上で初撃強化。自分の手番2回のあいだ全員の使い魔の攻撃が上がる。使い魔が必要。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
     warhead: NO_WARHEAD, cast: 'familiarBoost', familiarBoost: { mult: 1.5, turns: 2 }, volleyMult: 1.5, cooldownTurns: 2,
     fx: { color: 0xffc0ff, trailColor: 0xffc0ff, explosionScale: 0, shake: 0 },
@@ -1140,9 +1141,9 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
   },
   puppet_guard: {
     id: 'puppet_guard', name: '糸の守り', short: 'GUARD',
-    description: '狙わずに押すだけ。糸を編んだ盾で自分を守る。ダメージを肩代わりし、自分の手番2回で消える。',
+    description: '狙わずに押すだけ。自分の手番2回のあいだ盾で身を守る。自分の使い魔がいれば、すぐに威力2倍で1発撃つ。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
-    warhead: NO_WARHEAD, cast: 'selfShield', selfShield: 400, cooldownTurns: 2,
+    warhead: NO_WARHEAD, cast: 'selfShield', volleyMult: CONTROL.ownVolley, selfShield: 400, cooldownTurns: 2,
     fx: { color: 0xffe0c0, trailColor: 0xffe0c0, explosionScale: 0, shake: 0 },
   },
   // アルト（DECISIONS 438）：防御力がそのまま盾の厚さになる
@@ -1246,7 +1247,7 @@ const COMBO_4: Record<ComboWeaponId, WeaponDef> = {
   },
   magnet_crush: {
     id: 'magnet_crush', name: '磁力崩し', short: 'CRUSH',
-    description: '歯車の磁力爆弾。巻き込んだ「磁力の印」の敵1体ごとに威力 +50%（4体まで）。爆ぜると印は消える。大磁石で集めた敵にとどめを刺すわざ。',
+    description: '歯車の磁力爆弾。巻き込んだ「磁力の印」の敵1体ごとに威力 +50%（4体まで）。2体以上ならさらに +50%。爆ぜると印は消える。',
     delayKey: 'bounceShot', behavior: 'standard', muzzleSpeed: 500, mass: 1.1, gravityScale: 1, windFactor: 0.7,
     warhead: { damage: 260, blastRadius: 56, craterRadius: 18, craterShape: 'circle', rockPower: 0.6, magnetCrush: { perMark: 0.5, max: 4 } },
     cooldownTurns: 2,

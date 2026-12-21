@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { HERO_LIST, TANKS } from '../src/data/tanks';
-import { HERO_TYPES, HERO_TYPE_LABEL, heroTypeOf } from '../src/data/heroTypes';
+import { HERO_TYPES, heroTypeOf } from '../src/data/heroTypes';
 import { GACHA } from '../src/data/gacha';
 import { CODEX_MILESTONES } from '../src/data/codex';
 import { xpForLevel } from '../src/meta/progression';
@@ -83,6 +83,20 @@ test('タイトル→機体選択→戦闘画面が表示され、3D背景と戦
   await page.screenshot({ path: 'e2e/screenshots/battle.png' });
 });
 
+/** 今の英雄の手番が戻って全技が使えるまで、実際の待機コマンドを送る。 */
+async function waitForOwnSkills(page: Page) {
+  type Win = { __battleScene: import('../src/ui/BattleScene').BattleScene };
+  const myId = await page.evaluate(() => (window as unknown as Win).__battleScene.battle.activeId);
+  await page.waitForFunction(unit => {
+    const s = (window as unknown as Win).__battleScene;
+    if (!s.isPlayerTurn) return false;
+    const b = s.battle, a = b.active!;
+    if (a.id === unit && b.defOf(a).weapons.every(id => b.turnCdLeft(a, id) === 0)) return true;
+    s.cmdEndTurn();
+    return false;
+  }, myId, { timeout: 45000, polling: 100 });
+}
+
 test('プレイヤー操作：角度・強さ・わざを変えて放つと地形が壊れターンが進む', async ({ page }) => {
   await lowQuality(page);
   // 敵は地上の魔物だけにする。空を飛ぶ敵（ハーピー）に空中で当たると地面が削れず、地形の確かめができないため
@@ -90,6 +104,7 @@ test('プレイヤー操作：角度・強さ・わざを変えて放つと地�
   await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 90_000 }).toBe(true);
   // 手番の英雄が決まってから測る（決まる前は1人目の英雄を見てしまい、角度が合わない）
   await expect.poll(() => page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.active?.team === 0), { timeout: 30_000 }).toBe(true);
+  await waitForOwnSkills(page);
   const before = (await snap(page))!;
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
@@ -176,6 +191,7 @@ test.describe('スマートフォン横画面', () => {
       const cam = h.cameras.main;
       return { x: ((o.x - cam.worldView.x) * cam.zoom + cam.x) / g.scale.width, y: ((o.y - cam.worldView.y) * cam.zoom + cam.y) / g.scale.height };
     });
+    await waitForOwnSkills(page);
     await page.touchscreen.tap(box.x + wp.x * box.width, box.y + wp.y * box.height);
     expect((await snap(page))!.weapon).not.toBe(before.weapon);
     await page.evaluate(() => (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene.firePress());
@@ -896,6 +912,47 @@ async function expectSpecialBehindUnits(page: Page, effects: string[], wide = fa
   }
 }
 
+test('開幕のクールタイム：発射も技の選択もできず、待機すると順に解禁される', async ({ page }) => {
+  type Win = { __battleScene: import('../src/ui/BattleScene').BattleScene };
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
+  await page.evaluate(() => {
+    const g = (window as unknown as { __game: Phaser.Game }).__game;
+    g.scene.stop('Title');
+    g.scene.start('Battle', { config: { mode: 'practice', team: [{ tankId: 'flower_fairy', pilotId: null }], allyControl: 'all',
+      difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'fortress', seed: 11 } });
+  });
+  const state = () => page.evaluate(() => {
+    const s = (window as unknown as Win).__battleScene;
+    if (!s?.isPlayerTurn) return null;
+    const hud = s.scene.get('Hud');
+    const waits = [0, 1, 2].map(i => {
+      const t = hud.children.getByName('skill-wait-' + i) as Phaser.GameObjects.Text;
+      return t?.visible ? t.text : '';
+    });
+    return { waits, waiting: s.waitingForSkills, weapon: s.battle.active!.weaponId, shots: s.battle.active!.stats.shots };
+  });
+  const first = { waits: ['あと2ターン', 'あと1ターン', 'あと2ターン'], waiting: true, weapon: 'sleep_pollen', shots: 0 };
+  await expect.poll(state).toEqual(first);
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => {
+    const s = (window as unknown as Win).__battleScene;
+    const icon = s.children.getByName('type-special') as Phaser.GameObjects.Image;
+    const me = s.battle.active!;
+    return icon.visible && icon.x < me.x && icon.y < me.y - s.battle.defOf(me).hitbox.h;
+  })).toBe(true);
+  await page.screenshot({ path: 'e2e/screenshots/skill-wait.png' });
+  await tapNamedIn(page, 'Hud', 'weapon-2');
+  await tapLogical(page, 1192, 630);
+  expect(await state()).toEqual(first);
+  await tapNamedIn(page, 'Hud', 'end-turn');
+  await expect.poll(state).toEqual({ waits: ['あと1ターン', '', 'あと1ターン'], waiting: false, weapon: 'repair', shots: 0 });
+  await tapNamedIn(page, 'Hud', 'end-turn');
+  await expect.poll(async () => (await state())?.waits).toEqual(['', '', '']);
+  await tapNamedIn(page, 'Hud', 'weapon-2');
+  expect((await state())?.weapon).toBe('bloom');
+});
+
 test('フローラの開花：種と効果、回復量を選んだわざに合わせて切り替える', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false }));
@@ -909,6 +966,7 @@ test('フローラの開花：種と効果、回復量を選んだわざに合�
     g.scene.start('Battle', { config: { mode: 'practice', team: [{ tankId: 'flower_fairy', pilotId: null }], allyControl: 'all', difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'fortress', seed: 11 } });
   });
   await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 60_000 }).toBe(true);
+  await waitForOwnSkills(page);
   type WindowBattle = { __battleScene: import('../src/ui/BattleScene').BattleScene };
   const hints = () => page.evaluate(() => (window as unknown as WindowBattle).__battleScene.children.list
     .filter((o): o is Phaser.GameObjects.Text => o.name === 'flower-hint' && (o as Phaser.GameObjects.Text).visible).map(o => o.text));
@@ -965,6 +1023,7 @@ for (const [id, form, motif] of [['glen', 'glen_drake', 'drake'], ['setsuna', 's
     const texture = () => page.evaluate(() =>
       (window as unknown as { __battleScene: { views: { body: Phaser.GameObjects.Image }[] } }).__battleScene.views[0].body.texture.key);
     await ownsTurn();
+    await waitForOwnSkills(page);
     await page.waitForTimeout(650);
     expect(await texture()).toBe('sheet_' + id);
     await page.evaluate(() => {
@@ -1086,6 +1145,7 @@ for (const [hero, weapon, motif] of [
     const info = await page.evaluate(id => {
       const s = (window as unknown as WindowBattle).__battleScene;
       const b = s.battle, a = b.active!;
+      a.turnCd = {}; // 専用演出の検証用。発動者・位置と合わせて技の準備も固定する。
       const ally = b.tanks.find(t => t.team === a.team && t !== a);
       if (ally) {
         ally.lastActSeq = 1;
@@ -1138,6 +1198,7 @@ test('SSRの大技：セラフィナは聖域を張ると白く光り、開始�
     g.scene.start('Battle', { config: { mode: 'practice', team: [{ tankId: 'seraph_knight', pilotId: null }], allyControl: 'all', difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'fortress', seed: 11 } });
   });
   await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 60_000 }).toBe(true);
+  await waitForOwnSkills(page);
   await page.waitForTimeout(850);
   await page.evaluate(() => {
     const s = (window as unknown as WindowBattle).__battleScene;
@@ -1168,6 +1229,7 @@ test('ヒバナの夜空の千輪：3つ目のわざで花火が開き、演出�
     g.scene.start('Battle', { config: { mode: 'practice', team: [{ tankId: 'firework_maker', pilotId: null }], allyControl: 'all', difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'fortress', seed: 11 } });
   });
   await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 60_000 }).toBe(true);
+  await waitForOwnSkills(page);
   await page.waitForTimeout(850);
   await tapNamedIn(page, 'Hud', 'weapon-2');
   await expect.poll(async () => (await snap(page))?.weapon).toBe('night_fireworks');
@@ -1308,6 +1370,7 @@ test.describe('忍者の誤発防止', () => {
 test('シノ：構え直し・取り消し・離して発動、煙幕・紅月一閃の単体攻撃と暗転', async ({ page }) => {
   type Scene = import('../src/ui/BattleScene').BattleScene;
   const state = await startNinjaPractice(page, 'shino');
+  await waitForOwnSkills(page);
   expect(await state()).toMatchObject({ id: 'shino', weapon: 'iai' });
   const scale = await page.evaluate(() => {
     const scene = (window as unknown as { __battleScene: { views: { body: { scaleY: number } }[] } }).__battleScene;
@@ -2153,6 +2216,7 @@ test('新キャラ：アネモネの使い魔が戦場に出て撃ち（カメ�
     const s = (window as unknown as { __battleScene: any }).__battleScene;
     const b = s.battle;
     const me = b.tanks.find((t: any) => t.defId === 'anemone');
+    me.turnCd = {}; // 手番・砲台と合わせて糸の守りの準備を固定
     const foe = b.tanks.find((t: any) => t.team !== 0);
     for (const o of b.tanks) o.nextTime = o.id === me.id ? -1000 : 10_000;
     b.activeId = -1;
@@ -2200,6 +2264,7 @@ test('新キャラ：アネモネの使い魔が戦場に出て撃ち（カメ�
     const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
     const h = b.tanks.find((t: any) => t.defId === 'harmonia');
     const a = b.tanks.find((t: any) => t.defId === 'anemone');
+    h.turnCd = {}; // アンコールの演出を確認する手番
     for (const o of b.tanks) o.nextTime = o.id === h.id ? -1000 : 10_000;
     b.activeId = -1;
     b.startTurn(false);
@@ -2864,10 +2929,16 @@ test('英雄タイプ：4種類の札で絞り込み、ページをまたいで�
   const roster = () => page.evaluate(() => {
     const scene = (window as unknown as { __game: Phaser.Game }).__game.scene.getScene('Select');
     const { grid } = scene as unknown as { grid: Phaser.GameObjects.Container };
+    const tiles = grid.list.filter(o => o.name.startsWith('tank-')) as Phaser.GameObjects.Zone[];
+    const symbols = grid.list.filter(o => o.name.startsWith('type-')) as Phaser.GameObjects.Image[];
     return {
-      ids: grid.list.filter(o => o.name.startsWith('tank-')).map(o => o.name.slice(5)),
-      labels: grid.list.filter(o => o.name.startsWith('hero-type-')).map(o => (o as Phaser.GameObjects.Text).text),
-      icons: grid.list.filter(o => o.name.startsWith('type-')).map(o => (o as Phaser.GameObjects.Image).frame.name),
+      ids: tiles.map(o => o.name.slice(5)),
+      labels: grid.list.filter(o => o.name.startsWith('hero-type-')).length,
+      icons: symbols.map(o => o.frame.name),
+      topLeft: symbols.every((icon, i) => {
+        const tile = tiles[i];
+        return tile && icon.x < tile.x - tile.width / 4 && icon.y < tile.y - tile.height / 4;
+      }),
     };
   });
   await page.waitForFunction(() => (window as unknown as { __game: Phaser.Game }).__game.scene.isActive('Select'));
@@ -2880,7 +2951,8 @@ test('英雄タイプ：4種類の札で絞り込み、ページをまたいで�
     for (let i = 0; i < Math.ceil(ids.length / 10); i++) {
       if (i) await tapNamedIn(page, 'Select', 'page-next');
       const cards = await roster();
-      expect(cards.labels).toEqual(cards.ids.map(() => HERO_TYPE_LABEL[type]));
+      expect(cards.labels).toBe(0);
+      expect(cards.topLeft).toBe(true);
       expect(cards.icons.map(Number)).toEqual(cards.ids.map(() => HERO_TYPES.indexOf(type)));
       found.push(...cards.ids);
     }
@@ -2891,6 +2963,41 @@ test('英雄タイプ：4種類の札で絞り込み、ページをまたいで�
   expect(await roster()).toEqual(first);
   expect((await saveData(page)).team).toEqual(before);
   await page.screenshot({ path: 'e2e/screenshots/type-party.png' });
+});
+
+test('火力の型は詳細で確認でき、コントロール系には準備の条件を表示する', async ({ page }) => {
+  await lowQuality(page);
+  await page.addInitScript(() => {
+    const units = ['shino', 'flower_fairy', 'marionetta'].map((tank, i) => ({ tank, uid: 'u' + i, stars: 3, xp: 0, skills: {} }));
+    const team = units.map(u => ({ tank: u.tank, unit: u.uid }));
+    localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({ version: 1, units, team, starRule: 2, tutorial: { battle: true } }));
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
+  await toSelect(page);
+  await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Select'));
+  for (const [id, style, hint] of [
+    ['shino', 'アグロ系', '直接'],
+    ['flower_fairy', 'コントロール系', '弱体'],
+    ['marionetta', 'コントロール系', '2体以上'],
+  ]) {
+    const info = await page.evaluate(id => {
+      const sc = (window as unknown as { __game: Phaser.Game }).__game.scene.getScene('Select');
+      const menu = sc as unknown as {
+        pages: { uid: string; tank: string }[][]; openHero(uid: string, tab: string): void;
+        modal: { c: Phaser.GameObjects.Container };
+      };
+      menu.openHero(menu.pages.flat().find(u => u.tank === id)!.uid, 'info');
+      const find = (name: string) => menu.modal.c.getByName(name) as Phaser.GameObjects.Text;
+      const hint = find('hero-damage-hint');
+      return { style: find('hero-damage-style').text, hint: hint.text, fits: hint.y + hint.height < find('hero-pick').y - 36 };
+    }, id);
+    expect(info.style).toContain(style);
+    expect(info.hint).toContain(hint);
+    expect(info.fits).toBe(true);
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: 'e2e/screenshots/style-' + id + '.png' });
+  }
 });
 
 test('仲間との相性：スロットに応じて札を替え、連携と弾の連鎖を往復できる', async ({ page }) => {
@@ -3078,6 +3185,7 @@ for (const [id, weapon, film] of [['storm','split','flare'], ['phantom_mirage','
         difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'fortress', seed: 11 } });
     }, id);
     await page.waitForFunction(() => (window as unknown as Win).__battleScene?.isPlayerTurn);
+    await waitForOwnSkills(page);
     await page.waitForTimeout(700);
     await page.evaluate(w => {
       const s = (window as unknown as Win).__battleScene;

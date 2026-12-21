@@ -42,6 +42,7 @@ import type { GustBand, PropRect } from '../physics/projectile';
 import { forecast, pickNext } from '../turn/delayQueue';
 import type { ForecastEntry } from '../turn/delayQueue';
 import { NINJAS, TEAM_PLAY } from '../data/synergies';
+import { bloomPower, crushMult, triggeredKeg } from '../data/control';
 import { FIRE_USERS, REACT, REACTIONS, isFireHit } from '../data/reactions';
 import { MAGNET } from '../data/combo';
 import { Rng } from './rng';
@@ -535,6 +536,13 @@ export class Battle {
       if (def.flying) {
         t.y = Math.max(30, t.y - (def.hoverHeight ?? 60));
         t.grounded = true;
+      }
+      // 各自の初手は通常の待ち時間から開始。進化やボス専用の技、戦闘ごとのディレイも反映する。
+      if (!this.realtime && !t.mob) {
+        for (const id of def.weapons) {
+          const cd = this.turnCooldown(this.weaponFor(t, id));
+          if (cd > 0) (t.turnCd ??= {})[id] = cd;
+        }
       }
       this.tanks.push(t);
     });
@@ -2764,7 +2772,8 @@ export class Battle {
         this.kegs = this.kegs.filter((k) => !hitKegs.includes(k));
         for (const k of hitKegs) {
           this.emit({ type: 'keg', tick: this.tick, id: k.id, x: k.x, y: k.y, ownerId: k.ownerId, state: 'blown' });
-          const kp: Projectile = { id: -k.id, ownerId: k.ownerId, weaponId: 'powder_keg', generation: 1, x: k.x, y: k.y - 4, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: k.blast, alive: false };
+          const blast = triggeredKeg(k.blast, this.tanks[k.ownerId].team === owner.team);
+          const kp: Projectile = { id: -k.id, ownerId: k.ownerId, weaponId: 'powder_keg', generation: 1, x: k.x, y: k.y - 4, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: blast, alive: false };
           this.resolveImpact(kp, { kind: 'terrain', x: k.x, y: k.y - 4, prevX: k.x, prevY: k.y - 5 });
         }
       }
@@ -2850,7 +2859,7 @@ export class Battle {
       if (wh.magnetCrush) {
         const marked = [...new Map(caught.filter((r) => r.t.magnet).map((r) => [r.t.id, r.t])).values()];
         if (marked.length > 0) {
-          const m = 1 + wh.magnetCrush.perMark * Math.min(marked.length, wh.magnetCrush.max);
+          const m = crushMult(wh.magnetCrush, marked.length);
           for (const r of caught) r.damage = Math.round(r.damage * m);
           for (const t of marked) t.magnet = undefined;
           this.emit({ type: 'status', tick: this.tick, unitId: owner.id, sourceId: owner.id, kind: 'magnetCrush', value: Math.round(m * 100), x: col.x, y: col.y });
@@ -3377,7 +3386,7 @@ export class Battle {
 
   bloomDamage(a: TankState, t: TankState): number {
     const f = this.weaponFor(a, 'bloom').warhead.bloom!;
-    return this.teamAttack(a, t, (f.damage + this.bloomDebuffs(t) * f.perDebuff) * this.skillPower(a, 'bloom'));
+    return this.teamAttack(a, t, bloomPower(f, this.bloomDebuffs(t)) * this.skillPower(a, 'bloom'));
   }
 
   bloomTargets(owner: TankState): TankState[] {
@@ -3766,6 +3775,7 @@ export class Battle {
       t.shield = Math.max(t.shield ?? 0, Math.round((w.selfShield ?? 0) * k));
       t.shieldTurns = this.gearTurns(t, t, 2, false);
       this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'shield', value: t.shield, x: t.x, y: t.y });
+      this.fireCommandVolley(t, w);
       return true;
     }
     // 誓いの盾（アルト。DECISIONS 438）：味方全員に、自分の防御力（装備込み）× わざの強さ の盾（その味方の手番2回で消える）
@@ -3786,8 +3796,7 @@ export class Battle {
       if (!ours.length) return false;
       this.turretBoosts = this.turretBoosts.filter((b) => b.ownerId !== t.id);
       this.turretBoosts.push({ ownerId: t.id, team: t.team, mult: lvBonus(w.familiarBoost.mult, this.skillLevel(t, w.id), this.starSkillMult(t)), turnsLeft: w.familiarBoost.turns });
-      // 号令の初撃は影も含めた全軍。通常の手番終了射撃とは別に低倍率で1発。
-      for (const q of ours) if (this.turrets.includes(q) && this.tanks[q.ownerId]?.alive) this.turretShoot(q, TEAM_PLAY.shadow.volley);
+      this.fireCommandVolley(t, w);
       for (const q of ours) this.emit({ type: 'turret', tick: this.tick, id: q.id, ownerId: q.ownerId, x: q.x, y: q.y, state: 'tuned', hp: q.hp, maxHp: q.maxHp, kind: q.kind });
       return true;
     }
@@ -3804,6 +3813,7 @@ export class Battle {
       this.giveShield(guarded, t, Math.round(guarded.maxHp * TEAM_PLAY.tuneShield));
       // 整備した使い魔は、自分の手番1回のあいだ攻撃が上がる（スキルLvで伸びる。DECISIONS 355）
       this.turretBoosts.push({ ownerId: t.id, team: t.team, mult: lvBonus(TUNE_BOOST, this.skillLevel(t, w.id), this.starSkillMult(t)), turnsLeft: 1 });
+      this.fireCommandVolley(t, w);
       return true;
     }
     const ally = this.encoreTarget(t);
@@ -4052,6 +4062,24 @@ export class Battle {
       bd = d;
     }
     return best;
+  }
+
+  /** 発動時の一斉射撃。射程内に敵がいる味方だけを数え、手番終了時の通常射撃には上乗せしない。 */
+  commandVolley(t: TankState, w: WeaponDef) {
+    const team = w.cast === 'familiarBoost';
+    const shooters = this.turrets.filter(q => (team ? q.team === t.team : q.ownerId === t.id)
+      && q.hp > 0 && q.turnsLeft > 0 && this.tanks[q.ownerId]?.alive && this.turretTarget(q));
+    const peak = w.volleyMult ?? 1;
+    // 号令は2体で最大倍率。3体以上では2体分の追加威力を全員で分ける。
+    const base = TEAM_PLAY.shadow.volley;
+    const mult = !team ? peak : shooters.length < 2 ? base : base + (peak - base) * 2 / shooters.length;
+    return { shooters, mult };
+  }
+
+  private fireCommandVolley(t: TankState, w: WeaponDef): void {
+    if (!w.volleyMult) return;
+    const { shooters, mult } = this.commandVolley(t, w);
+    for (const q of shooters) if (this.turrets.includes(q) && this.tanks[q.ownerId]?.alive) this.turretShoot(q, mult);
   }
 
   /** 千の糸の号令（マリオネッタ）：使い魔の攻撃の倍率（陣営ごと・いちばん高いもの） */
@@ -5145,7 +5173,10 @@ export class Battle {
     t.moveUsed = 0;
     // クールダウンを1つ進める。選んでいたわざがまだ使えなければ、使えるわざ（基本の攻撃）へ
     if (t.turnCd) {
-      for (const k of Object.keys(t.turnCd) as WeaponId[]) t.turnCd[k] = Math.max(0, (t.turnCd[k] ?? 0) - 1);
+      // まだ一度も手番を終えていない本人は、初手の開始時に1回分を引かない。
+      if (t.lastActSeq > 0) {
+        for (const k of Object.keys(t.turnCd) as WeaponId[]) t.turnCd[k] = Math.max(0, (t.turnCd[k] ?? 0) - 1);
+      }
       if (this.turnCdLeft(t, t.weaponId) > 0) t.weaponId = this.defOf(t).weapons.find((w) => this.turnCdLeft(t, w) === 0) ?? t.weaponId;
     }
     t.cooldowns = {};
