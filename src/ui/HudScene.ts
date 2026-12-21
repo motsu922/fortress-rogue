@@ -73,7 +73,7 @@ const SKILL_COL_X = 1192;
 const SKILL_COL = { x: SKILL_COL_X, w: 168, y0: 172, y1: 708, gap: 8 };
 /** わざの列の下端（セミリアルタイムは発射ボタンの上） */
 let skillColBottom = SKILL_COL.y1;
-/** 長押しで狙いに入り、離して発射（DECISIONS 596） */
+/** 長押しで構え、引いた指を離して発射（DECISIONS 604） */
 const FIRE_BTN_X = 1192;
 const FIRE_BTN = { x: FIRE_BTN_X, y: 630, r: 78 };
 /** わざのボタン i 番目（n 個中）の中心と高さ */
@@ -368,6 +368,11 @@ export class HudScene extends Phaser.Scene {
       if (p.id === this.firePtr) {
         this.checkHold();
         if (this.holdingAim && this.jog.pointerId === p.id) this.stickMove(this.jog, p);
+        else if (this.twoHandedAim && this.pullReady && !this.fineOn) {
+          const finger = this.local(p);
+          const { x, y, r } = this.aimBtnPos();
+          if (Math.hypot(finger.x - x, finger.y - y) <= r + 10) this.enterFine();
+        }
         return;
       }
       if (p.id === this.zoomBarId) return this.zoomBarSet(p);
@@ -384,8 +389,7 @@ export class HudScene extends Phaser.Scene {
       pan = tap = hookTap = null;
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
-      if (p.id === this.firePtr) return this.fireUp(p);
-      if (this.holdingAim && p.id === this.jog.pointerId) return this.finishPull(p);
+      if (p.id === this.firePtr || (this.holdingAim && p.id === this.jog.pointerId)) return this.fireUp(p);
       if (hookTap && hookTap.id === p.id) {
         const h = hookTap;
         hookTap = null;
@@ -590,10 +594,14 @@ export class HudScene extends Phaser.Scene {
         .on('pointerdown', (p: Phaser.Input.Pointer) => {
           this.checkHold();
           if (!this.holdingAim || p.id === this.firePtr) return;
-          // 発射の指より、別の指の引きを優先。持ち替えた後は発射の指ぶれを無視する。
+          // 先に発射側の指がずれても、持ち替えた指が新しく引いた距離だけを使う。
           if (this.jog.pointerId === this.firePtr) {
             this.resetPull();
             this.exitFine();
+            if (this.bs.draw) {
+              this.bs.draw = null;
+              audio.charge(null);
+            }
           }
           if (this.jog.pointerId === -1) this.stickStart(this.jog, p);
         });
@@ -896,10 +904,11 @@ export class HudScene extends Phaser.Scene {
     const d = ic ? ic.displayWidth * btn.scaleX * SKILL_GLOW_K : Math.min(sl.w, sl.h) * 1.25;
     glow.setVisible(true).setPosition(cx, cy).setDisplaySize(d, d).setAlpha(0.75 + Math.sin(this.time.now / 180) * 0.25);
   }
-  /** 発射の指を固定し、後から触れた指は何度離しても確定しない。 */
+  /** 発射ボタンを押した指で構える。弦を引く指は jog が追跡する。 */
   private fireHold: {
     pointer: Phaser.Input.Pointer; since: number; mode: 'tap' | 'pending' | 'aim';
     unit: number; turn: number; weapon: WeaponId;
+    releasedAt?: number;
   } | null = null;
   private pullZone?: Phaser.GameObjects.Zone;
   private fireLabel: Phaser.GameObjects.Text | null = null;
@@ -911,6 +920,9 @@ export class HudScene extends Phaser.Scene {
   private holdProgress = 0;
   private get firePtr() { return this.fireHold?.pointer.id ?? -1; }
   private get holdingAim() { return this.fireHold?.mode === 'aim'; }
+  private get twoHandedAim() {
+    return this.holdingAim && this.jog.pointerId !== -1 && this.jog.pointerId !== this.firePtr;
+  }
 
   private startFire(p: Phaser.Input.Pointer): boolean {
     const bs = this.bs, b = bs.battle, a = b.active;
@@ -965,9 +977,16 @@ export class HudScene extends Phaser.Scene {
     const h = this.fireHold;
     if (!h) return;
     if (h.mode === 'aim') {
-      if (this.jog.pointerId === raw.id) this.stickMove(this.jog, raw);
+      if (raw.id !== this.jog.pointerId) {
+        // 両指を同時に離しても、同じ時刻の touchend が2回に分かれる場合がある。
+        // 次の描画までに同じ時刻の引く指が届かなければ取り消す。
+        h.releasedAt = raw.upTime;
+        return;
+      }
+      if (h.releasedAt !== undefined && h.releasedAt !== raw.upTime) return this.cancelAim();
+      this.stickMove(this.jog, raw);
       if (!this.holdingAim) return; // 最後の移動で中心に戻った
-      if (!this.pullReady || this.overCancel()) return this.cancelAim();
+      if (this.jogPending || !this.pullReady || this.overCancel()) return this.cancelAim();
       this.clearHold();
       this.bs.drawEnd(true);
       return;
@@ -978,22 +997,6 @@ export class HudScene extends Phaser.Scene {
       const i = this.bs.battle.defOf(a).weapons.indexOf(a.weaponId);
       if (i >= 0) this.pressWeapon(i, a.weaponId);
     }
-  }
-
-  /** 引く指だけが離れた。最後の向き・強さを保ち、次に触れた場所から引き直せる。 */
-  private finishPull(raw: Phaser.Input.Pointer) {
-    if (raw.wasCanceled) return this.releaseAim();
-    this.checkHold();
-    if (!this.holdingAim) return;
-    this.stickMove(this.jog, raw);
-    if (!this.holdingAim) return;
-    if (this.overCancel() || !this.pullReady) return this.cancelAim();
-    const p = this.local(raw);
-    const { x, y, r } = this.aimBtnPos();
-    const scope = this.jogPending && this.pullReady && Math.hypot(p.x - x, p.y - y) < r + 8;
-    this.resetPull();
-    this.exitFine();
-    if (scope) this.enterFine();
   }
 
   private get pullReady() { return this.bs.drawReady; }
@@ -1036,11 +1039,11 @@ export class HudScene extends Phaser.Scene {
     this.drawAimBtn();
   }
 
-  /** 引く指を一度離したあと、照準をタップすると次のひと引きで角度だけを微調整できる。 */
+  /** 引いた指を離さず、構えている指を発射ボタンから照準まで滑らせて精密に入れる。 */
   private aimBtnG!: Phaser.GameObjects.Graphics;
   private drawAimBtn() {
     const g = this.aimBtnG.clear();
-    if (!this.holdingAim || !this.pullReady || (!this.jogPending && this.jog.pointerId !== -1)) return;
+    if (!this.twoHandedAim || !this.pullReady || this.fineOn) return;
     const { x, y, r } = this.aimBtnPos();
     g.fillStyle(0x000000, 0.4);
     g.fillCircle(x + 2, y + 4, r + 2);
@@ -1063,7 +1066,8 @@ export class HudScene extends Phaser.Scene {
     g.fillCircle(x, cy, 3);
   }
   private aimBtnPos() {
-    return { x: CANCEL_ZONE.x + CANCEL_ZONE.w + 60, y: CANCEL_ZONE.y + CANCEL_ZONE.h / 2, r: 36 };
+    // 敵を収める領域の下端と待機ボタンの間。横長の画面でも発射ボタンの左上に置く。
+    return { x: FIRE_BTN.x - 132, y: FIRE_BTN.y - 68, r: 36 };
   }
   /** 発射ボタン：外の輪に今の角度の印、パワーが動いている間は輪が光る */
   private drawFireBtn(g: Phaser.GameObjects.Graphics) {
@@ -1107,7 +1111,8 @@ export class HudScene extends Phaser.Scene {
       }
     }
     const label = !mine ? '発射' : !bs.aimable ? '発動' : this.holdingAim
-      ? (this.overCancel() ? '取り消し' : this.pullReady ? '離して\n発射' : '引いて\n狙う') : pressing ? 'そのまま' : '発射\n長押し';
+      ? this.twoHandedAim ? '離すと\n取消' : this.overCancel() ? '取り消し' : this.pullReady ? '離して\n発射' : '引いて\n狙う'
+      : pressing ? 'そのまま' : '発射\n長押し';
     this.fireLabel?.setText(label).setAlpha(mine ? 1 : 0.5);
     const fs = mine && bs.aimable ? '23px' : '28px';
     if (this.fireLabel && this.fireLabel.style.fontSize !== fs) this.fireLabel.setFontSize(fs).setAlign('center');
@@ -1339,8 +1344,11 @@ export class HudScene extends Phaser.Scene {
       const cut = a && iai ? bs.battle.fieldFormOf(a)?.normal.name ?? (a.weaponId === 'iai' ? '居合い' : '影斬り') : '';
       const txt = !a || !bs.isPlayerTurn ? 'パワー' : iai ? `${cut}　${a.angle.toFixed(1)}°　${iai}体分` : on ? `角度 ${a.angle.toFixed(1)}°　力 ${bs.shownPower}` : a.weaponId === 'bloom' ? '敵全員に開花' : bs.battle.weaponOf(a).cast === 'hail' ? '周りの敵にひょうを降らす' : 'このわざは狙わない';
       if (this.powerText.text !== txt) this.powerText.setText(txt);
-      const hint = !bs.isPlayerTurn || this.coachBox?.visible ? '' : this.fineOn ? (iai ? '精密狙い　向きを微調整' : '精密狙い　引く長さで強さを調整') :
-        this.holdingAim ? (this.pullReady ? '中心に戻すと狙いを終了' : '押したまま、別の指でも引けます') :
+      const hint = !bs.isPlayerTurn || this.coachBox?.visible ? '' :
+        this.twoHandedAim && this.pullReady && !this.fineOn ? '右指を照準マークへ滑らせると精密狙い' :
+        this.twoHandedAim ? '「発射」を先に離すと取り消し' :
+        this.fineOn ? (iai ? '精密狙い　向きを微調整' : '精密狙い　引く長さで強さを調整') :
+        this.holdingAim ? (this.pullReady ? '中心に戻すと狙いを終了' : '押したまま、左手で弦を引こう') :
         a?.weaponId === 'bloom' ? '弱体の数で威力アップ・タップで発動' : !on ? '発動ボタンをタップ' :
         bs.powerCharge ? 'スペースキーで決定' : '「発射」を0.5秒長押しで狙う';
       this.powerHint?.setText(hint);
@@ -1743,8 +1751,9 @@ export class HudScene extends Phaser.Scene {
     const title = ['1 / 3　狙いモードに入ろう', '2 / 3　引いて狙おう', '3 / 3　最初の一射'][this.coachStep];
     const hint = !this.bs.aimable ? '右の札で、狙って撃てるわざを選ぼう'
       : !this.holdingAim ? '右下の「発射」を0.5秒長押ししよう'
-      : !this.pullReady ? '押したまま、撃ちたい向きと逆に引こう'
-      : '「発射」を離すと撃つよ。中心に戻すと取り消し';
+      : !this.pullReady ? '「発射」を押したまま、左手で撃つ向きと逆に引こう'
+      : this.twoHandedAim ? '引いた指を離すと発射。「発射」を先に離すと取り消し'
+      : '引いた指を離すと撃つよ。中心に戻すと取り消し';
     if (this.shotTitle.text !== title) this.shotTitle.setText(title);
     if (this.shotHint.text !== hint) this.shotHint.setText(hint).setScale(Math.min(1, 510 / this.shotHint.width));
   }
@@ -2103,18 +2112,7 @@ export class HudScene extends Phaser.Scene {
     if (st.pointerId !== -1) return;
     Object.assign(st, newStick(), { pointerId: p.id, bx: p.x, by: p.y, ox: p.x, oy: p.y, kx: p.x, ky: p.y, jumpRef: p.y });
     if (st === this.jog && this.holdingAim) {
-      const fine = this.fineOn ? this.bs.battle.active : null;
-      const d = this.bs.draw;
-      if (fine && d) {
-        // 照準をタップして持ち替えたときは、前の弦の長さと向きを指先へ平行移動。
-        st.bx = p.x - (d.x - d.sx);
-        st.by = p.y - (d.y - d.sy);
-        d.sx = st.bx;
-        d.sy = st.by;
-        d.x = p.x;
-        d.y = p.y;
-      }
-      this.pullTracker = new FineAimTracker(p.x, p.y, fine ?? null, 12, fine ? settings.fineSensitivity : settings.aimSensitivity);
+      this.pullTracker = new FineAimTracker(p.x, p.y, null, 12, settings.aimSensitivity);
     } else if (st === this.jog) {
       // 狙っている間の大きな輪（半径 AIM_FULL_PX）が画面の端や下の操作盤からはみ出さないよう、輪の中心だけ内側へ
       const m = AIM_FULL_PX + 10;
@@ -2166,14 +2164,12 @@ export class HudScene extends Phaser.Scene {
       if (!this.holdingAim) return;
     }
     if (st === this.jog && this.jogPending) {
-      if (Math.hypot(p.x - st.ox, p.y - st.oy) < (this.fineOn ? 2 : 12)) return;
-      // 精密の持ち替えでは前の引きを続ける。
-      if (this.fineOn) this.jogPending = false;
-      else this.beginPull();
+      if (Math.hypot(p.x - st.ox, p.y - st.oy) < 12) return;
+      this.beginPull();
     }
     const bow = st === this.jog && this.holdingAim;
-    let dx = p.x - (bow ? st.bx : st.ox);
-    let dy = p.y - (bow ? st.by : st.oy);
+    let dx = p.x - st.ox;
+    let dy = p.y - st.oy;
     const len = Math.hypot(dx, dy);
     if (bow && len < DRAW_CANCEL_PX && this.pullReady) return this.cancelAim();
     const lim = st === this.jog ? AIM_FULL_PX : STICK_R;
@@ -2460,8 +2456,8 @@ export class HudScene extends Phaser.Scene {
     const cancel = len < DRAW_CANCEL_PX;
     if (this.holdingAim) {
       if (this.coachBox?.visible) return;
-      const msg = over ? '離すと狙いを終了' : this.fineOn ? '精密狙い　「発射」を離して撃つ'
-        : this.pullReady ? '「発射」を離して撃つ' : this.bs.iaiBodies ? '斬る向きと逆に引く' : '長く引くほど強く飛びます';
+      const msg = over ? '離すと狙いを終了' : this.fineOn ? '精密狙い　引いた指を離して撃つ'
+        : this.pullReady ? '引いた指を離して撃つ' : this.bs.iaiBodies ? '斬る向きと逆に引く' : '長く引くほど強く飛びます';
       const y = 91;
       this.cancelText.setOrigin(.5).setPosition(640, y).setScale(1.18);
       if (this.cancelText.text !== msg) this.cancelText.setText(msg);
@@ -2490,7 +2486,8 @@ export class HudScene extends Phaser.Scene {
     this.cameras.main.setAlpha(alpha);
     this.specialCover.input!.enabled = alpha < 0.5;
     if (this.bs.fortressAim) {
-      this.checkHold();
+      if (this.fireHold?.releasedAt !== undefined) this.cancelAim();
+      else this.checkHold();
       if (this.coachBox) this.updateShotCoach();
     }
     if (this.bs.battle.result === 'victory') {

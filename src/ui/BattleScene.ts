@@ -921,7 +921,7 @@ export class BattleScene extends Phaser.Scene {
     this.cmdMove(0);
     const a = this.battle.active!;
     this.draw = { sx: x, sy: y, x, y, power: 0, fullNotified: false };
-    // 押したまま何度引き直しても、取り消しの基準は最初に引く前。
+    // 長押しから別の指へ持ち替えても、取り消しの基準は構える前。
     this.aimBefore ??= { unit: a.id, turn: this.battle.turn, angle: a.angle, power: a.power, facing: a.facing };
     this.aiming = true;
     return true;
