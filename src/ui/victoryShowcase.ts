@@ -14,9 +14,9 @@ type Hero = PerformanceRow & Pick<TankState, 'defId'>;
 type Ctx = CanvasRenderingContext2D;
 const TYPE = '"Hiragino Sans", "Yu Gothic", Meiryo, sans-serif';
 const METRICS = [
-  ['dealt', '与えたダメージ', '#ff9062'],
-  ['prevented', '守ったダメージ', '#3cf5ff'],
-  ['chain', '連鎖ダメージ', '#fc82ff'],
+  ['dealt', '与えたダメージ', '#ffab80'],
+  ['prevented', '守ったダメージ', '#85e5ff'],
+  ['chain', '連鎖ダメージ', '#dfb0ff'],
 ] as const;
 
 // 3人のときは中央がMVP。左右の2人の順は変えず、1〜2人なら空の枠は作らない。
@@ -61,74 +61,12 @@ function emblem(c: Ctx, x: number, y: number, i: number, color: string) {
   c.restore();
 }
 
-// 同じ色を背光、名前の帯、戦績の下地に使い、MVPの位置が変わっても金色を引き継ぐ。
-const PALETTE = {
-  gold: { light: '#fff86c', glow: '#ffad00', edge: '#ff335b', ink: '#591247', stripe: '#ff5a0a', accent: 0xffd332 },
-  blue: { light: '#73fff9', glow: '#00d9ff', edge: '#104bff', ink: '#073580', stripe: '#0062ee', accent: 0x22ebff },
-  pink: { light: '#ffb6ff', glow: '#f22af9', edge: '#7420ff', ink: '#500f84', stripe: '#ad16e7', accent: 0xfc64ff },
-};
-
-export function victoryPalette(mvp: boolean, index: number) {
-  return mvp ? PALETTE.gold : index === 0 ? PALETTE.blue : PALETTE.pink;
-}
-
-/** 離れた位置の点ほど大きくし、顔の周りはすっきり残す。 */
-function burst(c: Ctx, x: number, extent: number) {
-  c.save();
-  c.translate(x, 218);
-  const rayLength = Math.hypot(extent, 218);
-  c.fillStyle = '#ffffff52';
-  for (let k = 0; k < 36; k++) {
-    c.rotate(Math.PI / 18);
-    c.beginPath();
-    c.moveTo(0, 0);
-    c.lineTo(rayLength, 0);
-    c.lineTo(rayLength, rayLength * (k % 3 ? .032 : .11));
-    c.fill();
-  }
-  c.fillStyle = '#30109238';
-  c.beginPath();
-  for (let y = -216; y < 200; y += 12) {
-    for (let dx = -extent + (y % 24 ? 6 : 0); dx < extent; dx += 12) {
-      const r = Math.min(3.6, (Math.hypot(dx, y) - 164) * .026);
-      if (r < .7) continue;
-      c.moveTo(dx + r, y);
-      c.arc(dx, y, r, 0, Math.PI * 2);
-    }
-  }
-  c.fill();
-  c.restore();
-}
-
-function nameBand(c: Ctx, x: number, extent: number, palette: typeof PALETTE.gold) {
-  const { glow, stripe, light } = palette;
-  const ribbon = c.createLinearGradient(x - 200, 0, x + 200, 0);
-  ribbon.addColorStop(0, glow);
-  ribbon.addColorStop(.46, stripe);
-  ribbon.addColorStop(.63, stripe);
-  ribbon.addColorStop(1, glow);
-  c.save();
-  c.translate(0, 430);
-  c.transform(1, -.034, 0, 1, 0, x * .034);
-  c.fillStyle = ribbon;
-  c.fillRect(x - extent, -26, extent * 2, 52);
-  line(c, x - extent, -26, x + extent, -26, '#fffde5', 3);
-  line(c, x - extent, 27, x + extent, 27, light, 2);
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 4; i++) {
-      const dx = x + side * (120 + i * 21);
-      line(c, dx + 15, -24, dx - 15, 24, '#ffffff3d', 4 + i * 3);
-    }
-  }
-  c.restore();
-}
-
 /** 目の位置を揃えて斜めに切る。立ち絵が届いたときだけ描き直す。 */
 function paintPanel(c: Ctx, hero: Hero, src: CanvasImageSource | undefined, i: number, cuts: number[], extra: number) {
   const left = cuts[i], right = cuts[i + 1], x = (left + right) / 2;
   const first = !i, last = i === cuts.length - 2;
-  const palette = victoryPalette(hero.mvp, i);
-  const { light, glow, edge, ink } = palette;
+  const [light, mid, dark] = hero.mvp ? ['#fff7ae', '#e58222', '#661632']
+    : first ? ['#c1feff', '#228ec0', '#202351'] : ['#ffe2ff', '#9a4ec5', '#38205f'];
   const tilt = 64;
   const xl = first ? -extra : left, xr = last ? 1280 + extra : right;
   const sl = first ? 0 : tilt, sr = last ? 0 : tilt;
@@ -140,14 +78,30 @@ function paintPanel(c: Ctx, hero: Hero, src: CanvasImageSource | undefined, i: n
   c.lineTo(xl - sl, 720);
   c.closePath();
   c.clip();
-  const extent = Math.max(x - xl, xr - x) + tilt;
-  const bg = c.createRadialGradient(x, 218, 40, x, 218, 340);
+  const bg = c.createRadialGradient(x, 245, 24, x, 245, 410);
   bg.addColorStop(0, light);
-  bg.addColorStop(.49, glow);
-  bg.addColorStop(1, edge);
+  bg.addColorStop(.55, mid);
+  bg.addColorStop(1, dark);
   c.fillStyle = bg;
-  c.fillRect(x - extent, 0, 2 * extent, 720);
-  burst(c, x, extent);
+  c.fillRect(xl - tilt, 0, xr - xl + 2 * tilt, 720);
+  c.save();
+  c.translate(x, 245);
+  for (let k = 0; k < 36; k++) {
+    c.rotate(Math.PI / 18);
+    c.fillStyle = k % 2 ? '#fff9dd21' : '#ffffff12';
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(720, 0);
+    c.lineTo(720, k % 3 ? 22 : 60);
+    c.fill();
+  }
+  c.strokeStyle = '#fff1c572';
+  for (const r of [162, 167, 209]) {
+    c.beginPath();
+    c.arc(0, 0, r, 0, 2 * Math.PI);
+    c.stroke();
+  }
+  c.restore();
   if (src) {
     const [fx, fy] = PORTRAIT_FOCUS[hero.defId] ?? [240, 160];
     const zoom = hero.mvp ? 2.26 : 1.96;
@@ -157,59 +111,36 @@ function paintPanel(c: Ctx, hero: Hero, src: CanvasImageSource | undefined, i: n
     c.scale(last && !first ? -zoom : zoom, zoom);
     c.imageSmoothingEnabled = true;
     c.imageSmoothingQuality = 'high';
-    c.shadowColor = '#ffffff';
-    c.shadowBlur = 10;
-    c.filter = 'saturate(125%) contrast(104%)';
     c.drawImage(src, -fx, -fy, PORTRAIT_W, PORTRAIT_H);
     c.restore();
   }
   const shade = c.createLinearGradient(0, 0, 0, 675);
-  shade.addColorStop(0, '#21096736');
-  shade.addColorStop(.18, '#13083500');
-  shade.addColorStop(.47, '#13083500');
-  shade.addColorStop(.62, ink + '8a');
-  shade.addColorStop(.68, ink);
-  shade.addColorStop(.87, '#140b40');
-  shade.addColorStop(.99, '#10082c');
+  shade.addColorStop(0, '#0d0920bc');
+  shade.addColorStop(.2, '#100b2100');
+  shade.addColorStop(.42, '#100b2100');
+  shade.addColorStop(.62, hero.mvp ? '#271125da' : '#0e0c21df');
+  shade.addColorStop(.94, '#0c0a20fe');
   c.fillStyle = shade;
   c.fillRect(xl - tilt, 0, xr - xl + 2 * tilt, 720);
-  if (hero.mvp) {
-    // 金色の光は紋章の後ろだけ。顔や下の戦績にはかけない。
-    c.save();
-    c.translate(x, 356);
-    c.scale(1, .32);
-    const halo = c.createRadialGradient(0, 0, 0, 0, 0, 220);
-    halo.addColorStop(0, '#fff48c');
-    halo.addColorStop(.62, '#ffb000a8');
-    halo.addColorStop(1, '#ff5a0000');
-    c.fillStyle = halo;
-    c.fillRect(-220, -220, 440, 440);
-    c.restore();
-  }
-  const flecks = [light, '#ffffff', '#fff055', glow];
-  for (let j = 0; j < 27; j++) {
-    const px = xl + ((j * .618 + i * .27) % 1) * (xr - xl);
-    const py = 9 + ((j * 83 + i * 97) % 373);
-    if (Math.abs(px - x - 24) < 144 && py < 310) continue;
+  for (let j = 0; j < 33; j++) {
+    const px = xl + (j * 163.63) % (xr - xl), py = (j * 83.5) % 430;
+    if (Math.abs(px - x) < 124 && py < 300) continue;
     c.save();
     c.translate(px, py);
-    c.rotate(j * .72);
-    c.fillStyle = flecks[j % flecks.length];
-    if (j % 4 === 0) {
-      c.fill(new Path2D('M0 -14 Q1 -2 10 0 Q1 2 0 14 Q-1 2 -10 0 Q-1 -2 0 -14Z'));
-    } else c.fillRect(-3, -5, 4 + j % 3, 8 + j % 5);
+    c.rotate(Math.PI / 4);
+    c.fillStyle = j % 3 ? light : '#ffffffb0';
+    c.fillRect(-2, -2, j % 3 + 2, j % 5 + 3);
     c.restore();
   }
-  nameBand(c, x, extent, palette);
   c.restore();
 }
 
 function paintFrame(c: Ctx, heroes: Hero[], cuts: number[], place: number) {
   const gold = c.createLinearGradient(0, 0, 0, 652);
-  gold.addColorStop(0, '#fff882');
+  gold.addColorStop(0, '#aa623b');
   gold.addColorStop(.26, '#fffdd5');
-  gold.addColorStop(.62, '#fff37c');
-  gold.addColorStop(1, '#ff5dcd00');
+  gold.addColorStop(.62, '#ffca58');
+  gold.addColorStop(1, '#af603100');
   for (const x of cuts.slice(1, -1)) {
     line(c, x + 64, 0, x - 64, 720, '#100820', 10);
     line(c, x + 64, 0, x - 64, 720, gold, 5);
@@ -218,23 +149,19 @@ function paintFrame(c: Ctx, heroes: Hero[], cuts: number[], place: number) {
   c.save();
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  c.shadowColor = '#5a084e';
+  c.shadowColor = '#160817';
   c.shadowBlur = 9;
   c.shadowOffsetY = 3;
   c.font = '900 56px "Hiragino Mincho ProN", "Yu Mincho", serif';
-  c.strokeStyle = '#490a55';
-  c.lineWidth = 12;
+  c.strokeStyle = '#3b1614';
+  c.lineWidth = 6;
   c.lineJoin = 'round';
   const title = place === 1 ? '優 勝' : '勝 利';
   c.strokeText(title, 640, 47);
-  c.shadowColor = 'transparent';
-  c.strokeStyle = '#cc2142';
-  c.lineWidth = 6;
-  c.strokeText(title, 640, 47);
   const foil = c.createLinearGradient(0, 24, 0, 74);
   foil.addColorStop(0, '#fffde1');
-  foil.addColorStop(.52, '#fffc4f');
-  foil.addColorStop(1, '#ff9500');
+  foil.addColorStop(.52, '#fff19a');
+  foil.addColorStop(1, '#ffb238');
   c.fillStyle = foil;
   c.fillText(title, 640, 47);
   for (const side of [-1, 1]) {
@@ -256,27 +183,24 @@ function paintFrame(c: Ctx, heroes: Hero[], cuts: number[], place: number) {
     c.save();
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    const nameX = (cuts[i] + cuts[i + 1]) / 2;
-    const name = TANKS[hero.defId].name;
-    c.font = `900 ${hero.mvp ? 39 : 34}px ${TYPE}`;
-    c.save();
-    c.translate(nameX, 430);
-    c.rotate(-.034);
-    c.lineJoin = 'round';
-    c.strokeStyle = hero.mvp ? '#8f1b08' : '#22105e';
-    c.lineWidth = 6;
-    c.strokeText(name, 0, 0, 310);
-    c.fillStyle = '#ffffff';
-    c.fillText(name, 0, 0, 310);
-    c.restore();
+    c.fillStyle = hero.mvp ? '#ffed9b' : '#fff8f0';
+    c.shadowColor = '#10061b';
+    c.shadowBlur = 7;
+    c.font = `bold ${hero.mvp ? 39 : 34}px ${TYPE}`;
+    c.fillText(TANKS[hero.defId].name, (cuts[i] + cuts[i + 1]) / 2, 430, 320);
+    const edge = c.createLinearGradient(x - 166, 0, x + 166, 0);
+    edge.addColorStop(0, '#ffd78900');
+    edge.addColorStop(.5, '#ffe195');
+    edge.addColorStop(1, '#ffd78900');
+    line(c, x - 166, 458, x + 166, 458, edge, 2);
     c.textAlign = 'left';
     c.font = `bold 21px ${TYPE}`;
-    c.fillStyle = '#ffffff';
+    c.fillStyle = '#f5f1fc';
     METRICS.forEach(([, label, color], j) => {
       const y = 491 + j * 52;
       emblem(c, x - 141, y, j, color);
       c.fillText(label, x - 118, y);
-      if (j < 2) line(c, x - 154, y + 26, x + 154, y + 26, '#cbdbff48');
+      if (j < 2) line(c, x - 154, y + 26, x + 154, y + 26, '#f7deff2a');
     });
     c.restore();
   });
@@ -333,7 +257,7 @@ export function showVictory(scene: Phaser.Scene, team: TankState[], rows: Perfor
       counters.push({ text, value: hero[field] });
     });
     if (!hero.mvp) return;
-    const medal = scene.add.container((cuts[i] + cuts[i + 1]) / 2, 351).setName('victory-mvp').setScale(1.6).setAlpha(0);
+    const medal = scene.add.container(x + (heroes.length === 3 ? 28 : 14), 358).setName('victory-mvp').setScale(1.6).setAlpha(0);
     root.add(medal);
     if (scene.textures.exists('banner_victory')) medal.add(scene.add.image(0, 0, 'banner_victory').setDisplaySize(355, 104));
     medal.add(textJP(scene, 0, 1, 'MVP', 42, 0xffec90, {
@@ -357,10 +281,10 @@ export function showVictory(scene: Phaser.Scene, team: TankState[], rows: Perfor
       }
     },
   });
-  const cue = textJP(scene, 640, 664, hasRewards ? 'タップで報酬へ  ▶' : 'タップで結果へ  ▶', 24, 0xffef6e,
+  const cue = textJP(scene, 640, 664, hasRewards ? 'タップで報酬へ  ▶' : 'タップで結果へ  ▶', 24, 0xffe297,
     { fontFamily: TYPE, fontStyle: 'bold' }).setOrigin(.5);
   root.add(cue);
-  const pulse = scene.tweens.add({ targets: cue, alpha: .76, duration: 880, yoyo: true, repeat: -1 });
+  const pulse = scene.tweens.add({ targets: cue, alpha: .58, duration: 880, yoyo: true, repeat: -1 });
   const zone = scene.add.zone(640, 360, 2560, 1440).setName('victory-next').setInteractive({ useHandCursor: true });
   const advance = () => {
     if (!zone.active) return;
@@ -369,7 +293,7 @@ export function showVictory(scene: Phaser.Scene, team: TankState[], rows: Perfor
     pulse.stop();
     cue.setVisible(false);
     audio.select();
-    scene.tweens.add({ targets: root, alpha: .4, duration: 240, ease: 'Quad.out' });
+    scene.tweens.add({ targets: root, alpha: .32, duration: 240, ease: 'Quad.out' });
     next();
   };
   zone.once('pointerdown', () => zone.once('pointerup', advance));
