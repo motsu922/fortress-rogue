@@ -70,7 +70,7 @@ describe('support roles', () => {
     expect(ally.buff?.actions).toBe(2);
   });
 
-  it('守護は全員、近くの味方への一撃を軽減せずに代わりに受ける', () => {
+  it('守護は全員、近くの味方への一撃を代わりに受ける', () => {
     for (const hero of HERO_LIST.filter(h => heroTypeOf(h.id) === 'guard')) {
       const b = new Battle(setup([hero.id, 'storm'], ['storm']));
       const [g, ally, foe] = b.tanks;
@@ -94,6 +94,40 @@ describe('support roles', () => {
       g.alive = false;
       expect(b.interceptorFor(ally)).toBeNull();
     }
+  });
+
+  it('かばった時だけ25％軽減し、盾は軽減後に消費する', () => {
+    const b = new Battle(setup(['guardian', 'storm'], ['storm']));
+    const [g, ally, foe] = b.tanks;
+    Object.assign(ally, { x: g.x + 40, y: g.y });
+    const api = b as unknown as { teamHit(a: typeof g, t: typeof g, raw: number, effect: number): void };
+    api.teamHit(foe, g, 200, 1);
+    expect(g.maxHp - g.hp).toBe(200);
+    const hp = g.hp;
+    g.shield = 50;
+    const raw = Math.round(200 * b.defOf(ally).armor / b.defOf(g).armor);
+    api.teamHit(foe, ally, raw, 1);
+    expect(hp - g.hp).toBe(100);
+    expect(ally.hp).toBe(ally.maxHp);
+    expect(g.shield ?? 0).toBe(0);
+  });
+
+  it('爆風に守護も巻き込まれた時は一発分だけを25％軽減する', () => {
+    const damage = (distance: number) => {
+      const b = new Battle(setup(['guardian', 'storm'], ['storm']));
+      const [g, ally, foe] = b.tanks;
+      Object.assign(g, { x: 200, y: 300 });
+      Object.assign(ally, { x: 200 + distance, y: 300 });
+      const api = b as unknown as { resolveImpact(p: unknown, c: unknown): void };
+      api.resolveImpact({ id: 9, ownerId: foe.id, weaponId: 'normal', generation: 0,
+        warhead: { ...WEAPONS.normal.warhead, blastRadius: 100 }, x: 200, y: 290 },
+        { kind: 'tank', x: 200, y: 290, tankId: g.id });
+      expect(ally.hp).toBe(ally.maxHp);
+      return g.maxHp - g.hp;
+    };
+    const direct = damage(160);
+    expect(direct).toBeGreaterThan(0);
+    expect(damage(45)).toBe(Math.round(direct * .75));
   });
 
   it('守護のそばでは貫通弾が味方で止まり、離れると貫通する', () => {

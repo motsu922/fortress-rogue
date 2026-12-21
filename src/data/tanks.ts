@@ -1854,6 +1854,7 @@ export const HERO_LIST: TankDef[] = TANK_LIST.filter((t) => !t.enemyOnly && !t.s
 
 // 守護タイプは近くの味方への攻撃を肩代わりする。セラフィナのみ広め。
 export const GUARD_COVER_RADIUS = 85;
+export const COVER_REDUCTION = 0.25;
 for (const hero of HERO_LIST) {
   if (heroTypeOf(hero.id) !== 'guard') continue;
   hero.intercept = hero.id === 'seraph_knight' ? 110 : GUARD_COVER_RADIUS;

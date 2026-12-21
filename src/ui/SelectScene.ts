@@ -16,7 +16,7 @@ import type { GearSlot } from '../data/pilots';
 import { EASY_STAGES, NORMAL_STAGES, STAGES } from '../data/stages';
 import { linkFor, linkNoteText, linkText } from '../data/links';
 import { cooldownTurns, speedOf } from '../data/turns';
-import { TANKS, TANK_LIST, weaponDescription, weaponLabel } from '../data/tanks';
+import { COVER_REDUCTION, TANKS, TANK_LIST, weaponDescription, weaponLabel } from '../data/tanks';
 import { HERO_TYPES, HERO_TYPE_LABEL, heroTypeOf, type HeroType } from '../data/heroTypes';
 import { DAMAGE_STYLE_NAME, damageHint, damageStyleOf } from '../data/control';
 import { HERO_TYPE_SHEET } from './heroTypeSymbols';
@@ -1217,8 +1217,8 @@ export class SelectScene extends Phaser.Scene {
     const rx = x + 790;
     const RW = 370;
     c.add(sectionTitle(this, rx, y + 84, `特性【${tank.trait.name}】`, RW));
-    const traitText = heroTypeOf(tank.id) === 'guard' && tank.intercept && !/肩代わり|かばう/.test(tank.trait.text)
-      ? tank.trait.text + '\n近くの味方への攻撃を自分が代わりに受ける。' : tank.trait.text;
+    const traitText = heroTypeOf(tank.id) === 'guard' && tank.intercept
+      ? tank.trait.text + '\n近くの味方をかばう時、受けるダメージを' + Math.round(COVER_REDUCTION * 100) + '％軽減。' : tank.trait.text;
     const tt = textJP(this, rx, y + 124, traitText, 19, COLORS.text, { wordWrap: { width: RW, useAdvancedWrap: true }, lineSpacing: 5 });
     c.add(tt);
     const sw = WEAPONS[sig];

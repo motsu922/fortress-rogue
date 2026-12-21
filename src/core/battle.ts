@@ -22,7 +22,7 @@ import { getStage, scaleStage } from '../data/stages';
 import { withField } from '../terrain/field';
 import { varyStage } from '../terrain/vary';
 import type { StageDef } from '../data/stages';
-import { TANKS, isBigPrey } from '../data/tanks';
+import { COVER_REDUCTION, TANKS, isBigPrey } from '../data/tanks';
 import { MOBS, SWARM, mobTankDef } from '../data/swarm';
 import type { MobDef } from '../data/swarm';
 import type { StatSkill, StatSkillKind, TankDef, TankId } from '../data/tanks';
@@ -946,7 +946,7 @@ export class Battle {
     if (this.dodgeByDecoy(m, target)) return;
     let amount = Math.round(base * this.firepowerOf(m) * this.incomingMult(m, target) * this.guardFactor(target) * this.guardingFactor(target));
     if (amount <= 0) return;
-    const actual = this.coverHit(m, target, amount, true);
+    const actual = this.coverHit(m, target, amount, 'external');
     const covered = actual.recipient !== target;
     target = actual.recipient;
     amount = actual.damage;
@@ -1245,8 +1245,12 @@ export class Battle {
     return best;
   }
 
+  private coveredDamage(damage: number): number {
+    return damage > 0 ? Math.max(1, Math.round(damage * (1 - COVER_REDUCTION))) : 0;
+  }
+
   /** 攻撃の当たり判定後、HPを引く直前に受け手を確定。反撃・継続ダメージには使わない。 */
-  private coverHit(owner: TankState, target: TankState, damage: number, handlesShield = false, wave?: number[], area = !!wave) {
+  private coverHit(owner: TankState, target: TankState, damage: number, shield: 'internal' | 'external' | 'projectile' = 'internal', wave?: number[], area = !!wave) {
     const guard = damage > 0 && !(area && this.defOf(target).intercept) && target.alive && !target.decoy && owner.team !== target.team ? this.interceptorFor(target) : null;
     const recipient = guard ?? target;
     const duplicate = wave?.includes(recipient.id);
@@ -1257,7 +1261,9 @@ export class Battle {
     this.emit({ type: 'intercept', tick: this.tick, fromX: owner.x, unitId: target.id, guardId: guard.id, x: guard.x, y: guard.y, saved });
     if (duplicate) return { recipient, damage: 0, duplicate };
     let moved = Math.max(1, Math.round(damage * defense(guard) / Math.max(.01, defense(target))));
-    if (!handlesShield && guard.shield) {
+    // 弾は爆風の重複をまとめ、追加ダメージを足した後に一度だけ軽減する。
+    if (shield !== 'projectile') moved = this.coveredDamage(moved);
+    if (shield === 'internal' && guard.shield) {
       const absorbed = Math.min(moved, guard.shield);
       guard.shield -= absorbed;
       moved -= absorbed;
@@ -2759,7 +2765,7 @@ export class Battle {
     const def = this.defOf(o);
     let amount = Math.max(1, Math.round(base * power * this.skillPower(t, id) * def.armor *
       this.guardFactor(o) * this.guardingFactor(o) * this.markMult(t, o) * this.incomingMult(t, o)));
-    const actual = this.coverHit(t, o, amount, true);
+    const actual = this.coverHit(t, o, amount, 'external');
     const covered = actual.recipient !== o;
     o = actual.recipient;
     amount = actual.damage;
@@ -2953,7 +2959,7 @@ export class Battle {
     const wave = p.breath ? (p.areaRecipients ??= []) : p.areaRecipients;
     const area = !!wave || hits.length > 1;
     for (const r of [...hits]) {
-      const actual = this.coverHit(owner, r.t, r.damage, true, wave, area);
+      const actual = this.coverHit(owner, r.t, r.damage, 'projectile', wave, area);
       if (actual.recipient !== r.t) {
         redirects.set(r.t.id, actual.recipient);
         r.covered = true;
@@ -3015,6 +3021,7 @@ export class Battle {
       const { t, covered } = r;
       if (this.dodgeByDecoy(owner, t)) continue;
       if (r.hitType !== 'chain' && r.hitType !== 'poison' && r.damage > 0) r.damage += this.takeWrath(owner, t);
+      if (covered) r.damage = this.coveredDamage(r.damage);
       // 黄金の盾：先に盾が肩代わりする
       if (t.shield && t.team !== owner.team && r.damage > 0) {
         const ab = Math.min(t.shield, r.damage);
@@ -3412,7 +3419,7 @@ export class Battle {
   /** 追撃・花の種は追加の1ヒット。盾で防げる。再度の追撃・頭判定・地形破壊は起こさない。 */
   private teamHit(a: TankState, enemy: TankState, raw: number, effect: number, wave?: number[]): void {
     if (!a.alive || !enemy.alive || a.team === enemy.team || enemy.hp <= 0) return;
-    const actual = this.coverHit(a, enemy, raw, true, wave);
+    const actual = this.coverHit(a, enemy, raw, 'external', wave);
     const covered = actual.recipient !== enemy;
     enemy = actual.recipient;
     raw = actual.damage;
@@ -4606,7 +4613,7 @@ export class Battle {
 
   /** 竜騎の跳躍：跳んで着地した衝撃で、周りの敵にダメージ */
   private blastHit(owner: TankState, target: TankState, raw: number, wave: number[], consume = false): void {
-    const { recipient: t, damage } = this.coverHit(owner, target, raw, false, wave);
+    const { recipient: t, damage } = this.coverHit(owner, target, raw, 'internal', wave);
     if (!damage) return;
     if (consume) this.consumeOnHit(owner, t);
     t.hp = Math.max(0, t.hp - damage);

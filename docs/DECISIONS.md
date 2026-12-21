@@ -4596,3 +4596,9 @@ docs/ART_PROMPTS_STORY4.md のプロンプトでユーザーが作った絵（9�
 - 625の一律軽減では守護のHPを使わず、四角い判定の角まで届いた。src/data/tanks.ts の GUARD_COVER_RADIUS を85（標準の当たり判定の高さ約2.4体分）、セラフィナは110に設定。いずれも仮。src/core/battle.ts の coverRadius・interceptorFor が足元の直線距離と妨害を判定し、最も近い1人を選ぶ。coverHit で守護の防御・盾を使用し、仲間が失わずに済んだHPを守った戦績に加算。反撃・既に付いた毒や地形の継続ダメージは対象外。
 - src/physics/projectile.ts と src/ai/ai.ts で貫通停止の予測と実戦を共通化。同じ爆風の重複分は強い1回を残して状態異常も守護へ。別々の弾・雹の波は各回判定。密集すると守護に負担が集中し、離れると範囲攻撃に弱くなる。
 - src/core/types.ts、ui/BattleScene.ts、rendering/tankView.ts で攻撃側に踏み込み盾を構えて戻る（仮0.54秒、判定位置は不変）。移動中は足元の円と対象の光を表示。ui/SelectScene.ts に特性を補足。tests/support.test.ts・unique.test.ts で境界、距離、貫通、爆風と足止め、盾、戦績を確認。e2e/game.spec.ts で移動時の範囲表示と踏み込み・復帰を確認。実機の見え方と再測定は未確認。
+
+## 627. かばった攻撃のダメージを軽減（2026-12-22）
+
+- 有輝さん「庇う時はダメージ軽減してね」。626では守護自身の防御と盾だけで受けるため、攻撃が集中すると倒れやすかった。
+- src/data/tanks.ts の COVER_REDUCTION を仮に25％とした。src/core/battle.ts の coverHit・coveredDamage で、守護の防御を反映してから盾を消費する前に軽減。弾は同じ爆風の重複を除き、追加ダメージ込みで一度だけ軽減。本人だけが狙われた攻撃と継続ダメージは変更せず。味方が失わずに済んだHPの集計も維持。src/ui/SelectScene.ts の特性に軽減率を表示。
+- tests/support.test.ts に直接攻撃との比較、盾の消費順、守護と味方を同時に巻き込む爆風の検査を追加。守護の生存時間が延びて密集編成が強くなる可能性あり。実機と対戦バランスは未確認。
