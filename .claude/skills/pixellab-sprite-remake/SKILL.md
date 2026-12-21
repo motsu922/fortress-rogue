@@ -99,3 +99,15 @@ description: 英雄の戦闘用ドット絵（スプライトシート）を Pix
 2. Playwright の練習場（`mode: 'practice'`、その英雄を先頭）で、足元・向き・大きさを見る。
 3. `docs/DECISIONS.md`（番号は最新＋1。有輝さんの言葉、頭身の直し方、使った回数、仮の値）と `docs/PROGRESS.md` に書く。
 4. 未追跡のファイルを残さずにコミットして push。TestFlight へは OK をもらってから。
+
+## 8. 魔物・ボス・使い魔（DECISIONS 602・605）
+
+- **魔物の立ち姿**：「Chibi-style fantasy creature pixel sprite, cute compact rounded proportions, oversized head, short stubby limbs. Creature: …, full figure, three-quarter view facing right, calm standing idle pose.」＋絵柄の文。96px（大きい物は 128px）、seed 11、style_image はシノ。
+- **ボス**：「Fearsome boss monster pixel sprite, huge and menacing, heavy powerful build, the creature fills the whole canvas. …」192px。style_image の usage は「技法だけまねる（頭身・かわいさ・色はまねない）」にする。画面では今までの約1.3倍。
+- **表示倍率**：魔物など英雄以外は、`pixellab_remake.py sheet` が今の画面上の高さを保つ倍率を自動で入れる。
+- **立ち位置**：足を広げた大きな魔物は `art/source/pixellab/<キャラ>.json` に `"anchor": "bbox"`（待機1コマ目の体の左右の真ん中を立ち位置にする）。
+- **当たり判定**：絵のためだけに体の当たり判定は変えない（ボスは利用者の希望で合わせた。605）。頭の範囲（`src/data/heads.ts`）は新しい絵に重ねて確かめ、顔がずれたものだけ直す。
+- **キングスライム**：スライムを変換したあと `python3 tools/art/king_slime_crown.py public/sprites/slime.png`（王冠の7段と manifest の king_slime を作り直す）。
+- **使い魔**：キーは `fam_<種類>`（cannon・soldier・knight・shadow）。5動作を作って `pixellab_remake.py sheet fam_<種類>` → `python3 tools/sprites/convert_familiar.py`。6行への当て方は `PL_PICK`／種類ごとの `pl_pick`。
+- **待つ**：`wait_for_jobs` は `timeout_seconds` 50 以下（長いと裏に回る）。一度に 8〜10 本まで出してよい。
+- **作り直し**：同じ名前の動きを作り直すときは、先に古い方を `delete_animation(animation_group_id=…)` で消す（同じ開始コマだと、どちらを使うか決められない）。
