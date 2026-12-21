@@ -2126,8 +2126,10 @@ def convert_monsters(write: bool, only_unit: str | None = None) -> dict:
                     ox = int(round(fw / 2 - cx)) + i * fw
                     oy = fh - 2 - b + row * fh
                     h, w = fr.shape[:2]
-                    region = sheet[max(0, oy) : oy + h, max(0, ox) : ox + w]
-                    src = fr[max(0, -oy) : max(0, -oy) + region.shape[0], max(0, -ox) : max(0, -ox) + region.shape[1]]
+                    # 足元より下にはみ出した分（倒れた体・翼の先など）は次の行に入らないよう、この行の中で切る（611）
+                    y0 = max(row * fh, oy)
+                    region = sheet[y0 : min(oy + h, (row + 1) * fh), max(0, ox) : ox + w]
+                    src = fr[y0 - oy : y0 - oy + region.shape[0], max(0, -ox) : max(0, -ox) + region.shape[1]]
                     m = src[..., 3] > 0
                     region[m] = src[m]
                 anim_defs[a] = {'row': row, 'frames': len(fs), 'fps': M_FPS[a] if len(fs) > 1 else 1, 'loop': a in ('idle', 'walk')}

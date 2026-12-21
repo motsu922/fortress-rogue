@@ -42,8 +42,8 @@ export function insightEye(body: Phaser.GameObjects.Image, id: TankId, q?: numbe
   const follow = () => {
     glow.setVisible(body.visible && body.active && show());
     if (!glow.visible) return;
-    const [dx, dy] = body.texture.key === 'sheet_form:glen_drake' ? [14, 91]
-      : body.texture.key === 'sheet_form:setsuna_wolf' ? [15, 37] : base;
+    const [dx, dy] = body.texture.key === 'sheet_form:glen_drake' ? [4, 52]
+      : body.texture.key === 'sheet_form:setsuna_wolf' ? [21, 28] : base;
     const x = dx * body.scaleX * (body.flipX ? -1 : 1), y = -dy * body.scaleY;
     const c = Math.cos(body.rotation), s = Math.sin(body.rotation);
     const pulse = (1 + Math.sin(scene.time.now * (0.003 + q * 0.004))) / 2;

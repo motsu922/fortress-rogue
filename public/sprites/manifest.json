@@ -1719,10 +1719,10 @@
     },
     "form:glen_drake": {
       "file": "glen_drake.png",
-      "frameWidth": 224,
-      "frameHeight": 168,
-      "anchorY": 0.9881,
-      "scale": 0.383,
+      "frameWidth": 144,
+      "frameHeight": 112,
+      "anchorY": 0.9821,
+      "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
@@ -1771,10 +1771,10 @@
     },
     "form:setsuna_wolf": {
       "file": "setsuna_wolf.png",
-      "frameWidth": 216,
-      "frameHeight": 192,
-      "anchorY": 0.9896,
-      "scale": 0.45,
+      "frameWidth": 128,
+      "frameHeight": 120,
+      "anchorY": 0.9833,
+      "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,

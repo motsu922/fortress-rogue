@@ -14,7 +14,8 @@ describe('英雄の表示サイズ（DECISIONS 558）', () => {
     }
   });
   it('グレン・セツナは並べたときにシノと同じ身長。変身後は一回り大きく、大技の素材には倍率をかけない', () => {
-    for (const [id, key, height] of [['glen', 'form:glen_drake', 74], ['setsuna', 'form:setsuna_wolf', 69]] as const) {
+    // 変身後の大きさは立ち絵の縦（グレンの竜人）か、四つ足なら体長（セツナの狼）で比べる（611）
+    for (const [id, key, height] of [['glen', 'form:glen_drake', 77], ['setsuna', 'form:setsuna_wolf', 81]] as const) {
       const h = heightNorm(id) * 69;
       expect(Math.abs(h - heightNorm('shino') * 70)).toBeLessThan(2);
       expect(heightNorm(key) * height).toBeGreaterThan(h);

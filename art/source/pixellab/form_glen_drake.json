@@ -2,7 +2,7 @@
   "key": "form:glen_drake",
   "name": "グレン（火竜）",
   "out": "glen_drake.png",
-  "scale": 0.383,
+  "scale": 0.5,
   "min_fw": 0,
   "pick": {
     "idle": [
@@ -181,7 +181,7 @@
     ]
   },
   "sheet": "form_glen_drake.png",
-  "cell": 272,
+  "cell": 192,
   "gap": 40,
   "rows": [
     9,

@@ -2,7 +2,7 @@
   "key": "form:setsuna_wolf",
   "name": "セツナ（白狼）",
   "out": "setsuna_wolf.png",
-  "scale": 0.45,
+  "scale": 0.5,
   "min_fw": 0,
   "pick": {
     "idle": [
@@ -124,7 +124,7 @@
       ],
       [
         4,
-        3
+        4
       ]
     ],
     "death": [
@@ -181,7 +181,7 @@
     ]
   },
   "sheet": "form_setsuna_wolf.png",
-  "cell": 272,
+  "cell": 184,
   "gap": 40,
   "rows": [
     9,
