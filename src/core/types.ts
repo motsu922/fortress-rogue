@@ -389,7 +389,7 @@ export type BattleEvent =
   | { type: 'turret'; tick: number; id: number; ownerId: number; x: number; y: number; state: 'placed' | 'shot' | 'hit' | 'gone' | 'tuned'; tx?: number; ty?: number; hp?: number; maxHp?: number; kind?: 'cannon' | 'soldier' | 'knight' | 'shadow'; src?: string; srcUnit?: number; /** 本物の弾を撃った（飛んで当たる。DECISIONS 441） */ aimed?: boolean }
   /** 復活の祈りで倒れた仲間が起きた */
   | { type: 'revive'; tick: number; unitId: number; sourceId: number; hp: number; x: number; y: number }
-  | { type: 'heal'; tick: number; unitId: number; sourceId: number; amount: number; hpAfter: number; x: number; y: number }
+  | { type: 'heal'; tick: number; unitId: number; sourceId: number; regen?: boolean; amount: number; hpAfter: number; x: number; y: number }
   | { type: 'buff'; tick: number; unitId: number; sourceId: number; attack: number; actions: number }
   | { type: 'wall'; tick: number; x: number; y: number; w: number; h: number; cells: number }
   | { type: 'jump'; tick: number; unitId: number; x: number; y: number; facing: 1 | -1 }

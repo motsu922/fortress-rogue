@@ -1463,6 +1463,7 @@ test('勝利の主役：分割立ち絵とMVPを見てから経験値とドロ�
       Object.assign(b.tanks[sourceId].stats, { damageDealt: amount, hits: 1, shots: 1 });
     }
     ledger.onEvent({ type: 'intercept', guardId: 2, saved: 720 }, units);
+    ledger.onEvent({ type: 'heal', sourceId: 1, unitId: 0, amount: 620 }, units);
     s.drops.push({ id: 'w_sword', rarity: 'SR', lv: 3, unitId: 4, x: 0, y: 0 });
     const end = b as unknown as { destroy(t: object, cause: string): void; checkEnd(): boolean };
     for (const t of b.tanks) if (t.team !== 0 && t.alive) end.destroy(t, 'hp');
@@ -1470,18 +1471,23 @@ test('勝利の主役：分割立ち絵とMVPを見てから経験値とドロ�
   });
   await page.waitForFunction(() => (window as unknown as App).__game.scene.isActive('Result'));
   await page.waitForFunction(() => ['shino', 'elf_archer', 'guardian'].every(k => (window as unknown as App).__game.textures.exists('portrait_' + k)));
-  await page.waitForTimeout(1350);
+  // 低速な描画環境でも数値のカウントアップが終わってから表示を検査する。
+  await page.waitForFunction(() => {
+    const scene = (window as unknown as App).__game.scene.getScene('Result');
+    const group = scene.children.getByName('victory-team') as Phaser.GameObjects.Container;
+    return (group.getByName('victory-0-dealt') as Phaser.GameObjects.Text)?.text === '2,350';
+  });
   const info = await page.evaluate(() => {
     const w = window as unknown as App;
     const scene = w.__game.scene.getScene('Result');
     const group = scene.children.getByName('victory-team') as Phaser.GameObjects.Container;
     return {
       mvp: w.__result.performance.filter(row => row.mvp).map(row => row.id),
-      scores: ['0-dealt', '2-prevented', '1-chain'].map(k => (group.getByName('victory-' + k) as Phaser.GameObjects.Text).text),
+      scores: ['0-dealt', '2-prevented', '1-chain', '1-healed'].map(k => (group.getByName('victory-' + k) as Phaser.GameObjects.Text).text),
       loot: !!scene.children.getByName('loot-gear-0'),
     };
   });
-  expect(info).toEqual({ mvp: [0], scores: ['2,350', '720', '553'], loot: false });
+  expect(info).toEqual({ mvp: [0], scores: ['2,350', '720', '553', '620'], loot: false });
   const first = await saveData(page);
   expect(first.gear.some((g: { id: string }) => g.id === 'w_sword')).toBe(true);
   expect(first.units.find((u: { tank: string }) => u.tank === 'shino').xp).toBeGreaterThan(0);

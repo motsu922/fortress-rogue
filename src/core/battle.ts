@@ -5473,7 +5473,7 @@ export class Battle {
       if (amount > 0) {
         this.turnEffect('bloom', t, t.id);
         t.hp += amount;
-        this.emit({ type: 'heal', tick: this.tick, unitId: t.id, sourceId: t.id, amount, hpAfter: t.hp, x: t.x, y: t.y });
+        this.emit({ type: 'heal', tick: this.tick, unitId: t.id, sourceId: t.id, regen: true, amount, hpAfter: t.hp, x: t.x, y: t.y });
       }
       if (--t.regenBuff.turns <= 0) t.regenBuff = undefined;
     }

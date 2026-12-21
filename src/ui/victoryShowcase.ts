@@ -17,7 +17,11 @@ const METRICS = [
   ['dealt', '与えたダメージ', '#ffab80'],
   ['prevented', '守ったダメージ', '#85e5ff'],
   ['chain', '連鎖ダメージ', '#dfb0ff'],
+  ['healed', '回復したHP', '#85f4ae'],
 ] as const;
+
+const ROW_GAP = 44;
+const metricY = (i: number) => 485 + i * ROW_GAP;
 
 // 3人のときは中央がMVP。左右の2人の順は変えず、1〜2人なら空の枠は作らない。
 export function victoryOrder(rows: readonly PerformanceRow[]): number[] {
@@ -50,6 +54,8 @@ function emblem(c: Ctx, x: number, y: number, i: number, color: string) {
   } else if (i === 1) {
     c.stroke(new Path2D('M0 -11 L10 -7 Q10 6 0 12 Q-10 6 -10 -7 Z'));
     c.fill(new Path2D('M0 -7 L6 -4 Q6 3 0 8 Z'));
+  } else if (i === 3) {
+    c.fill(new Path2D('M-4 -11 H4 V-4 H11 V4 H4 V11 H-4 V4 H-11 V-4 H-4 Z'));
   } else {
     c.rotate(Math.PI / 4);
     for (const dy of [-6, 6]) {
@@ -197,10 +203,10 @@ function paintFrame(c: Ctx, heroes: Hero[], cuts: number[], place: number) {
     c.font = `bold 21px ${TYPE}`;
     c.fillStyle = '#f5f1fc';
     METRICS.forEach(([, label, color], j) => {
-      const y = 491 + j * 52;
+      const y = metricY(j);
       emblem(c, x - 141, y, j, color);
       c.fillText(label, x - 118, y);
-      if (j < 2) line(c, x - 154, y + 26, x + 154, y + 26, '#f7deff2a');
+      if (j < METRICS.length - 1) line(c, x - 154, y + ROW_GAP / 2, x + 154, y + ROW_GAP / 2, '#f7deff2a');
     });
     c.restore();
   });
@@ -251,7 +257,7 @@ export function showVictory(scene: Phaser.Scene, team: TankState[], rows: Perfor
       });
     }
     METRICS.forEach(([field, , color], j) => {
-      const text = textJP(scene, x + 149, 491 + j * 52, '0', 34, COLORS.text,
+      const text = textJP(scene, x + 149, metricY(j), '0', 34, COLORS.text,
         { fontFamily: 'Arial, sans-serif', fontStyle: 'bold italic', color, padding: { right: 5 } }).setOrigin(1, .5);
       root.add(text.setName(`victory-${hero.id}-${field}`));
       counters.push({ text, value: hero[field] });
@@ -281,7 +287,7 @@ export function showVictory(scene: Phaser.Scene, team: TankState[], rows: Perfor
       }
     },
   });
-  const cue = textJP(scene, 640, 664, hasRewards ? 'タップで報酬へ  ▶' : 'タップで結果へ  ▶', 24, 0xffe297,
+  const cue = textJP(scene, 640, 673, hasRewards ? 'タップで報酬へ  ▶' : 'タップで結果へ  ▶', 24, 0xffe297,
     { fontFamily: TYPE, fontStyle: 'bold' }).setOrigin(.5);
   root.add(cue);
   const pulse = scene.tweens.add({ targets: cue, alpha: .58, duration: 880, yoyo: true, repeat: -1 });

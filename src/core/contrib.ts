@@ -43,6 +43,7 @@ export interface PerformanceRow {
   dealt: number;
   prevented: number;
   chain: number;
+  healed: number;
   mvp: boolean;
 }
 
@@ -59,6 +60,12 @@ export class ContribLedger {
   /** 1手番あたりの平均与ダメージを出すため：本人が出した与ダメージ（取り分を分ける前）と手番の数 */
   private rawDealt = new Map<number, number>();
   private chain = new Map<number, number>();
+  // リザルトでは追加手番でも、回復を行った本人に実際の回復量を記録する。
+  private rawHealed = new Map<number, number>();
+
+  private recordHealing(id: number, hp: number) {
+    if (hp > 0) this.rawHealed.set(id, (this.rawHealed.get(id) ?? 0) + hp);
+  }
   private turns = new Map<number, number>();
   private skipped = new Map<number, number>();
   /** 奪った手番（あとで HP に換算する） */
@@ -115,13 +122,20 @@ export class ContribLedger {
         this.onDamage(e as unknown as Damage);
         break;
       case 'heal': {
-        const h = e as unknown as { unitId: number; sourceId: number; amount: number };
-        if (this.team.get(h.unitId) === this.team.get(h.sourceId)) this.add(h.sourceId, 'healed', h.amount);
+        const h = e as unknown as { unitId: number; sourceId: number; amount: number; regen?: boolean };
+        if (this.team.get(h.unitId) === this.team.get(h.sourceId)) {
+          this.add(h.sourceId, 'healed', h.amount);
+          const caster = h.regen ? this.sourceOf(h.unitId, 'regen') : h.sourceId;
+          this.recordHealing(caster >= 0 ? caster : h.sourceId, h.amount);
+        }
         break;
       }
       case 'revive': {
         const r = e as unknown as { unitId: number; sourceId: number; hp: number };
-        if (r.sourceId !== r.unitId) this.add(r.sourceId, 'healed', r.hp);
+        if (r.sourceId !== r.unitId) {
+          this.add(r.sourceId, 'healed', r.hp);
+          if (this.team.get(r.sourceId) === this.team.get(r.unitId)) this.recordHealing(r.sourceId, r.hp);
+        }
         break;
       }
       case 'buff': {
@@ -201,6 +215,7 @@ export class ContribLedger {
         // 凍結は移動封じも付く（DECISIONS 370）
         this.setSrc(s.unitId, 'root', s.sourceId);
         break;
+      case 'regen':
       case 'snare':
       case 'root':
       case 'vuln':
@@ -265,9 +280,9 @@ export class ContribLedger {
   performance(ids: readonly number[]): PerformanceRow[] {
     const rows = ids.map((id) => ({
       id, dealt: this.rawDealt.get(id) ?? 0, prevented: Math.round(this.rows.get(id)?.prevented ?? 0),
-      chain: this.chain.get(id) ?? 0, mvp: false,
+      chain: this.chain.get(id) ?? 0, healed: this.rawHealed.get(id) ?? 0, mvp: false,
     }));
-    const score = (r: PerformanceRow) => r.dealt + r.prevented + r.chain;
+    const score = (r: PerformanceRow) => r.dealt + r.prevented + r.chain + r.healed;
     // 同点は与ダメージ、さらに同点は編成順。
     if (rows.length) {
       const best = rows.reduce((a, b) => score(b) > score(a) || (score(b) === score(a) && b.dealt > a.dealt) ? b : a);

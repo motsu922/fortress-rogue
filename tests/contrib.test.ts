@@ -93,9 +93,9 @@ describe('勝利画面の活躍とMVP', () => {
     ledger.onEvent({ type: 'status', kind: 'wake', unitId: 2 }, party);
     ledger.onEvent({ type: 'damage', sourceId: 0, unitId: 2, amount: 500, hpAfter: 0, linkedBy: [0, 1, 2, 3] }, party);
     expect(ledger.performance([0, 1, 3])).toEqual([
-      { id: 0, dealt: 101, prevented: 0, chain: 0, mvp: true },
-      { id: 1, dealt: 0, prevented: 0, chain: 51, mvp: false },
-      { id: 3, dealt: 0, prevented: 0, chain: 50, mvp: false },
+      { id: 0, dealt: 101, prevented: 0, chain: 0, healed: 0, mvp: true },
+      { id: 1, dealt: 0, prevented: 0, chain: 51, healed: 0, mvp: false },
+      { id: 3, dealt: 0, prevented: 0, chain: 50, healed: 0, mvp: false },
     ]);
     expect(ledger.performance([2])[0].chain).toBe(0);
   });
@@ -108,9 +108,29 @@ describe('勝利画面の活躍とMVP', () => {
     ledger.onEvent({ type: 'damage', sourceId: 0, unitId: 1, amount: 60, hpAfter: 40, linkedBy: [1] }, units([100, 40, 100]));
     ledger.onEvent({ type: 'damage', sourceId: 0, unitId: 2, amount: 40, hpAfter: 60 }, units([100, 40, 60]));
     expect(ledger.performance([0, 1])).toEqual([
-      { id: 0, dealt: 40, prevented: 0, chain: 0, mvp: false },
-      { id: 1, dealt: 0, prevented: 41, chain: 0, mvp: true },
+      { id: 0, dealt: 40, prevented: 0, chain: 0, healed: 0, mvp: false },
+      { id: 1, dealt: 0, prevented: 41, chain: 0, healed: 0, mvp: true },
     ]);
+  });
+
+  it('回復を使った人に再生と蘇生も加算し、自動復活と敵の回復は除く', () => {
+    const c = new ContribLedger();
+    const party = units([50, 50, 100]);
+    const event = (e: { type: string; [key: string]: unknown }) => c.onEvent(e, party);
+    event({ type: 'status', kind: 'encore', sourceId: 0, unitId: 1, value: 1 });
+    event({ type: 'turnStart', unitId: 1 });
+    event({ type: 'heal', unitId: 0, sourceId: 1, amount: 20 });
+    event({ type: 'turnEnd', unitId: 1 });
+    event({ type: 'status', kind: 'regen', unitId: 0, sourceId: 1, value: 2 });
+    event({ type: 'heal', unitId: 0, sourceId: 0, amount: 8, regen: true });
+    event({ type: 'heal', unitId: 0, sourceId: 0, amount: 5 });
+    event({ type: 'heal', unitId: 2, sourceId: 0, amount: 90 });
+    event({ type: 'revive', unitId: 0, sourceId: 0, hp: 100 });
+    event({ type: 'revive', unitId: 0, sourceId: 1, hp: 30 });
+    const rows = c.performance([0, 1]);
+    expect(rows.map(r => r.healed)).toEqual([5, 58]);
+    expect(rows[1].mvp).toBe(true);
+    expect(c.totals().get(0)?.granted).toBe(20);
   });
 
   it('同点と1人編成でMVPは1人。結果を何度読んでも変わらない', () => {
