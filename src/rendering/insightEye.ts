@@ -5,15 +5,15 @@ import type { TankId } from '../data/tanks';
 export const EYE: Partial<Record<TankId, readonly [number, number]>> = {
   guardian: [-1, 42], storm: [-1, 41], vulcan: [1, 38], vulcan_titan: [-3, 40],
   phantom_mirage: [0, 40], phantom: [0, 40], medic: [-2, 42],
-  crimson_sword: [1, 40], dragonblood: [12, 41], abyss_knight: [-9, 45], seraph_knight: [-4, 42],
-  elf_archer: [0, 42], shadow_hunter: [0, 39], storm_dragoon: [0, 41], moon_witch: [-3, 42],
-  frost_witch: [2, 36], star_princess: [1, 41], smoke_alchemist: [6, 43], anemone: [-6, 41],
-  iron_gunner: [6, 43], cat_blades: [-2, 39], sakura_miko: [-3, 42],
-  twilight_priest: [-2, 46], flower_fairy: [9, 42], powder_alchemist: [2, 45], quick_gunner: [0, 38],
+  crimson_sword: [-1, 44], dragonblood: [12, 41], abyss_knight: [-9, 45], seraph_knight: [-4, 42],
+  elf_archer: [1, 41], shadow_hunter: [0, 42], storm_dragoon: [0, 41], moon_witch: [-3, 42],
+  frost_witch: [4, 40], star_princess: [1, 41], smoke_alchemist: [3, 44], anemone: [-2, 41],
+  iron_gunner: [-3, 44], cat_blades: [4, 39], sakura_miko: [-1, 41],
+  twilight_priest: [-1, 43], flower_fairy: [9, 42], powder_alchemist: [-2, 40], quick_gunner: [-2, 42],
   harmonia: [3, 42], marionetta: [-2, 41], life_mage: [-1, 40],
-  magnet_tinker: [2, 39], firework_maker: [-1, 41], flag_captain: [-3, 42], gambler: [-2, 39],
-  porter: [6, 50], clock_tinker: [1, 40], zakar: [2, 40],
-  drax_hunter: [0, 48], baldo: [1, 49], olga: [3, 42], shino: [-1, 41], glen: [3, 42], setsuna: [4, 43],
+  magnet_tinker: [-1, 46], firework_maker: [-1, 41], flag_captain: [-3, 42], gambler: [0, 42],
+  porter: [1, 43], clock_tinker: [1, 42], zakar: [2, 40],
+  drax_hunter: [-2, 42], baldo: [5, 44], olga: [3, 42], shino: [-1, 41], glen: [3, 42], setsuna: [4, 43],
 };
 
 /** 既存の画像に追従。装備効果ごとの最小〜最大を 0〜1 とした値で、光の広さ・強さ・周期を変える。 */
