@@ -1,17 +1,18 @@
 /**
  * 対戦モード（ランク戦）：ライバルの冒険者パーティ（英雄3人。AIが操作）を3組から選んで挑む。
- * 勝つとランクポイントとダイヤ、負けるとポイントが減る。自由戦闘（条件を選んで1戦）と練習場もここから。DECISIONS 177。
+ * 勝つとランクポイントとダイヤ、負けるとポイントが減る。DECISIONS 177。
  */
 import { modeOpen } from '../meta/modeUnlock';
 import Phaser from 'phaser';
 import { heroTypeIcon } from './heroType';
-import { menuDock } from './menuDock';
+import { monetizeProvider } from '../platform/monetize';
+import { isNativeApp } from '../platform/native';
+import { noteDaily } from '../meta/daily';
 import { audio } from '../audio/audio';
 import { TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
-import { ARENA, arenaHeroMods, arenaOf, arenaOpponents, ensureSeason, gateOpponent, gateReady, nextRank, rankIndex, rankOf, rerollArena, seasonDaysLeft, seasonName, teamStrength } from '../meta/arena';
+import { ARENA, arenaHeroMods, arenaOf, arenaOpponents, ensureSeason, gateOpponent, gateReady, nextRank, rankIndex, rankOf, freeArenaReroll, rerollArena, seasonDaysLeft, seasonName, teamStrength } from '../meta/arena';
 import { PVP } from '../data/pvp';
-import { meleeOf } from '../meta/melee';
 import { applyDefenseLogs, buildDefense, cycleName, pickOpponents, playerName, pvpOf } from '../meta/pvp';
 import type { PvpOpponent, RemoteDefense } from '../meta/pvp';
 import { pvpBackend } from '../net/pvpBackend';
@@ -68,30 +69,43 @@ export class ArenaScene extends Phaser.Scene {
     ensureSeason(save);
     persist();
     this.drawHeader();
-    menuDock(this);
     walletBar(this, 1256, 6, { size: 16 });
     this.drawRank();
     this.netText = textJP(this, 1252, 59, '', 13, COLORS.dim).setOrigin(1, 0).setName('arena-net');
     this.drawOpponents();
-    // 下の段：戻る・入れ替え・混戦（DECISIONS 495）・守り・自由戦闘・練習場
-    new NeonButton(this, 100, 676, { w: 170, h: 62, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
-    new NeonButton(this, 295, 676, {
-      w: 190,
-      h: 62,
-      label: '相手を入れ替える',
-      size: 16,
-      accent: COLORS.dim,
-      onPress: () => {
-        rerollArena(save);
-        persist();
-        audio.select();
-        this.scene.restart({ keep: true });
+    new NeonButton(this, 174, 676, { w: 290, h: 62, label: '戻る', size: 24, accent: COLORS.magenta,
+      onPress: () => this.scene.start('Title') }).setName('arena-back');
+    new NeonButton(this, 560, 676, { w: 394, h: 62, label: '守り編成', size: 24, accent: COLORS.green,
+      onPress: () => this.showDefense() }).setName('arena-defense');
+    const cost = () => freeArenaReroll(save) ? '本日1回目は無料' : '広告を見て変更';
+    let busy = false;
+    const change = new NeonButton(this, 1018, 676, {
+      w: 406, h: 62, label: '入れ替え', sub: cost(), subSize: 16, size: 23, accent: COLORS.yellow,
+      onPress: async () => {
+        if (busy) return;
+        busy = true;
+        const ad = !freeArenaReroll(save);
+        change.setEnabled(false);
+        const ok = !ad || await this.watchRerollAd().catch(() => false);
+        if (!change.active || !this.sys.isActive()) return;
+        if (ok && rerollArena(save, ad)) {
+          if (ad) noteDaily(save, 'ad');
+          persist();
+          audio.select();
+          this.drawOpponents();
+        } else {
+          const t = textJP(this, 640, 355, '広告が完了しなかったため、対戦相手はそのままです', 22, COLORS.text)
+            .setOrigin(.5).setStroke('#151026', 8).setDepth(7000);
+          this.time.delayedCall(2000, () => t.destroy());
+        }
+        change.setEnabled(true);
+        change.sub!.setText(cost());
+        busy = false;
       },
     }).setName('arena-reroll');
-    new NeonButton(this, 500, 676, { w: 200, h: 62, label: '混戦', sub: `4組バトル・${rankOf(meleeOf(save).points).name}`, size: 22, subSize: 13, accent: COLORS.red, onPress: () => this.scene.start('Melee') }).setName('arena-melee');
-    new NeonButton(this, 705, 676, { w: 190, h: 62, label: '守りの編成', sub: '名前・守りの記録', size: 17, accent: COLORS.green, onPress: () => this.showDefense() }).setName('arena-defense');
-    new NeonButton(this, 910, 676, { w: 190, h: 62, label: '自由戦闘', sub: '敵・ステージを選ぶ', size: 17, accent: COLORS.cyan, onPress: () => this.scene.start('Select', { mode: 'vsAi' }) }).setName('arena-free');
-    new NeonButton(this, 1115, 676, { w: 190, h: 62, label: '練習場', sub: 'かかしで狙いを磨く', size: 17, accent: COLORS.yellow, onPress: () => this.scene.start('Select', { mode: 'practice' }) }).setName('arena-practice');
+    this.time.addEvent({ delay: 1000, loop: true, callback: () => {
+      if (!busy && change.sub!.text !== cost()) change.sub!.setText(cost());
+    } });
     this.connect(!!data?.keep);
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start('Title'));
     // 前のシーズンの結果を一度だけ知らせる
@@ -101,6 +115,28 @@ export class ArenaScene extends Phaser.Scene {
       persist();
       this.showSeasonEnd(last);
     }
+  }
+
+  private async watchRerollAd(): Promise<boolean> {
+    const provider = monetizeProvider();
+    if (provider) return provider.rewardedAd('arenaReroll');
+    if (isNativeApp()) return false;
+    // ブラウザでの動作確認用。実機では広告SDKからの完了通知のみを使う。
+    return new Promise(resolve => {
+      const root = this.add.container(0, 0).setDepth(6500);
+      const dim = this.add.rectangle(640, 360, 2560, 1440, 0x050308, .94).setInteractive();
+      const label = textJP(this, 640, 300, '広告（テスト）', 32, COLORS.text).setOrigin(.5);
+      const close = new NeonButton(this, 640, 430, {
+        w: 300, h: 68, label: '途中で閉じる', size: 24, accent: COLORS.yellow,
+        onPress: () => { timer.remove(); root.destroy(true); resolve(finished); },
+      }).setName('arena-ad-close');
+      root.add([dim, label, close]);
+      let finished = false;
+      const timer = this.time.delayedCall(3000, () => {
+        finished = true;
+        close.setLabel('相手を入れ替える');
+      });
+    });
   }
 
   /** 相手の札3つ（プレイヤーの守りが届いていれば、それを段ごとに。足りない段はAIのライバル） */
@@ -414,7 +450,8 @@ export class ArenaScene extends Phaser.Scene {
     const w = rewardRow(this, ARENA.seasonRewards[best], 0, 0, 22, row, 14);
     row.setPosition(174 - w / 2, 576);
     if (w > 270) row.setScale(270 / w).setX(174 - 135);
-    new NeonButton(this, 174, 612, { w: 240, h: 38, label: '報酬の一覧', size: 16, accent: COLORS.yellow, onPress: () => this.showSeasonTable() }).setName('arena-season-table');
+    textJP(this, 174, 610, 'シーズン報酬を見る  ›', 17, COLORS.yellow).setOrigin(.5)
+      .setPadding(26, 10).setInteractive({ useHandCursor: true }).on('pointerup', () => this.showSeasonTable());
   }
 
   /** 相手の札：強さの段・名前・英雄3人（Lv・星）・戦力・勝ち負けのポイント・挑む。闘技場の絵があれば鉄の札（昇格戦は金の札）に載せる（DECISIONS 468） */

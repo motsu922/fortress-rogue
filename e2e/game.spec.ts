@@ -62,14 +62,13 @@ async function progressTo(page: Page, stage: string) {
   await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
 }
 
-/** 旧来の画面テストの入口 */
-/** タイトル → 対戦 → 自由戦闘（vsAi）か練習場（practice）の編成画面 */
+/** ホームから外した自由戦闘・練習場を、戦闘単体の検査でのみ直接起動。 */
 async function toSelect(page: Page, mode: 'vsAi' | 'practice' = 'vsAi') {
-  await progressTo(page, '5-6');
-  await tapLogical(page, 940, 360); // 対戦（メニュー3段目）
-  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Arena'));
-  await page.waitForTimeout(200);
-  await tapNamedIn(page, 'Arena', mode === 'vsAi' ? 'arena-free' : 'arena-practice');
+  await page.evaluate(m => {
+    const game = (window as unknown as { __game: Phaser.Game }).__game;
+    game.scene.stop('Title');
+    game.scene.start('Select', { mode: m });
+  }, mode);
 }
 
 async function startBattle(page: Page, mode: 'vsAi' | 'practice', query = '', stageId?: string) {
@@ -2163,6 +2162,7 @@ test('対戦：ライバル英雄3人と戦い、勝つとランクポイント�
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Arena'));
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'e2e/screenshots/arena.png' });
+  const gems = (await saveData(page)).gems;
   await tapLogical(page, 790, 590); // 互角の相手に挑む
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   await tapLogical(page, 1130, 676);
@@ -2180,6 +2180,7 @@ test('対戦：ライバル英雄3人と戦い、勝つとランクポイント�
   const s = await saveData(page);
   expect(s.arena.points).toBe(20);
   expect(s.arena.wins).toBe(1);
+  expect(s.gems).toBe(gems + 300);
   await revealRewards(page);
   await tapLogical(page, 640, 570); // 対戦へ
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Arena'));
@@ -2927,7 +2928,7 @@ test('対戦（プレイヤーどうし）：守りを置き、他の人の守�
   expect(logs).toBe(isPlayer ? 1 : 0);
 });
 
-test('混戦：対戦の画面から入り、4組で戦って順位でポイントが付く（?pvp=memory）', async ({ page }) => {
+test('混戦：非表示中のモードを直接開き、4組で戦って順位でポイントが付く（?pvp=memory）', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false, sfx: false })));
   await page.goto('/?pvp=memory');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
@@ -2935,7 +2936,11 @@ test('混戦：対戦の画面から入り、4組で戦って順位でポイン�
   await tapLogical(page, 940, 360); // 対戦
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Arena'));
   await page.waitForTimeout(300);
-  await tapLogical(page, 500, 676); // 混戦
+  await page.evaluate(() => {
+    const game = (window as unknown as { __game: Phaser.Game }).__game;
+    game.scene.stop('Arena');
+    game.scene.start('Melee');
+  });
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Melee'));
   const melee = () => (window as unknown as { __game: any }).__game.scene.getScene('Melee');
   await page.waitForFunction((f) => (new Function(`return (${f})()`)() as any).children.getByName('melee-net')?.text.startsWith('オンライン'), melee.toString());
@@ -3731,4 +3736,37 @@ test('守護の移動中だけ範囲と仲間を示し、肩代わり後は元�
   expect(result.stopped).toBe(true);
   expect(result.dash).toBeGreaterThan(15);
   expect(result.back).toBeLessThan(2);
+});
+
+test('対戦の入れ替えは毎日初回無料、再入場後も広告完了でだけ更新', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/');
+  type App = { __game: Phaser.Game };
+  const wait = (name: string) => page.waitForFunction(n => (window as unknown as App).__game?.scene.isActive(n), name);
+  await wait('Title');
+  await progressTo(page, '5-6');
+  await tapNamedIn(page, 'Title', 'menu-2');
+  await wait('Arena');
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: 'e2e/screenshots/arena-631.png' });
+  expect(await page.evaluate(() => {
+    const a = (window as unknown as App).__game.scene.getScene('Arena');
+    return ['arena-free', 'arena-practice', 'arena-melee', 'menu-dock'].some(k => !!a.children.getByName(k));
+  })).toBe(false);
+  const tap = (name: string) => tapNamedIn(page, 'Arena', name);
+  const seed = async () => (await saveData(page)).arena.seed;
+  const first = await seed();
+  await tap('arena-reroll');
+  expect(await seed()).toBe(first + 1);
+  await tap('arena-back');
+  await wait('Title');
+  await tapNamedIn(page, 'Title', 'menu-2');
+  await wait('Arena');
+  await tap('arena-reroll');
+  await tap('arena-ad-close');
+  expect(await seed()).toBe(first + 1);
+  await tap('arena-reroll');
+  await page.waitForTimeout(3500);
+  await tap('arena-ad-close');
+  expect(await seed()).toBe(first + 2);
 });

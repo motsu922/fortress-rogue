@@ -9,7 +9,7 @@ import type { Rarity, TankId } from '../data/tanks';
 import { STAR_MAX, initialStars, unitById } from './collection';
 import type { SaveData } from './collection';
 import { awakening, unitLevel } from './progression';
-import { giveBag } from './shop';
+import { giveBag, todayKey } from './shop';
 import type { ShopBag } from '../data/shop';
 
 export interface ArenaState {
@@ -19,6 +19,8 @@ export interface ArenaState {
   losses: number;
   /** 相手の顔ぶれの種（戦うたび・入れ替えるたびに +1） */
   seed: number;
+  /** 無料の手動入れ替えを使用した端末の日付。戦闘後の自動更新とは別。 */
+  freeRerollDay?: string;
   /** シーズン（月ごと。'2026-12' の形）。DECISIONS 192 */
   season?: string;
   /** 今シーズンの最高ポイント（シーズン終了の報酬はこのランクで決まる） */
@@ -70,7 +72,7 @@ export const ARENA = {
     { label: '格上', levelOff: 4, awakeOff: 1, win: 32, lose: -12, difficulty: 'hard' as Difficulty },
   ],
   /** 勝ったときのダイヤ：base + ランクの段 × perRank */
-  gems: { base: 30, perRank: 10 },
+  gems: { base: 300, perRank: 100 },
   /** 相手のレア度：SSR は ssrBase + ランクの段 × ssrPerRank、SR は sr、残りは R */
   rarity: { ssrBase: 0.1, ssrPerRank: 0.08, sr: 0.45 },
   /** シーズン終了の報酬（そのシーズンの最高ランク）。DECISIONS 192 */
@@ -109,6 +111,7 @@ export function sanitizeArena(raw: unknown): ArenaState {
   const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
   const points = n(r.points);
   const out: ArenaState = { points, best: Math.max(points, n(r.best)), wins: n(r.wins), losses: n(r.losses), seed: n(r.seed) };
+  if (typeof r.freeRerollDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.freeRerollDay)) out.freeRerollDay = r.freeRerollDay;
   if (typeof r.season === 'string' && /^\d{4}-\d{2}$/.test(r.season)) {
     out.season = r.season;
     out.seasonBest = Math.max(points, n(r.seasonBest));
@@ -256,9 +259,16 @@ export function arenaHeroMods(h: ArenaHero): PilotMods | undefined {
   return gearSetMods(h.gear ?? [], h.insight);
 }
 
-/** 相手を入れ替える */
-export function rerollArena(save: SaveData): void {
-  arenaOf(save).seed++;
+export function freeArenaReroll(save: SaveData, day = todayKey()): boolean {
+  return save.arena?.freeRerollDay !== day;
+}
+
+export function rerollArena(save: SaveData, watched = false, day = todayKey()): boolean {
+  const st = arenaOf(save);
+  if (!watched && !freeArenaReroll(save, day)) return false;
+  if (!watched) st.freeRerollDay = day;
+  st.seed++;
+  return true;
 }
 
 /** 結果を記録：ポイントの増減とダイヤ。相手は入れ替わる */

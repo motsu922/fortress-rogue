@@ -150,7 +150,7 @@ export class GachaScene extends Phaser.Scene {
   }
 
   private toSelect(hero?: SelectEntry['hero']) {
-    const data: SelectEntry = this.back.scene === 'Select' ? this.back.data ?? {} : { mode: 'vsAi' };
+    const data: SelectEntry = this.back.scene === 'Select' ? this.back.data ?? {} : { mode: 'vsAi', edit: true };
     this.scene.start('Select', { ...data, hero });
   }
 

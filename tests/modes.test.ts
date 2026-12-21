@@ -92,12 +92,24 @@ describe('対戦（ランク戦）', () => {
     rerollArena(s);
     expect(arenaOpponents(s)).not.toEqual(a);
   });
+  it('無料の入れ替え回数は保存され、広告完了か翌日まで増えない', () => {
+    const s = newSave();
+    expect(rerollArena(s, false, '2026-12-22')).toBe(true);
+    s.arena = sanitizeArena(s.arena);
+    const seed = s.arena!.seed;
+    expect(rerollArena(s, false, '2026-12-22')).toBe(false);
+    expect(s.arena!.seed).toBe(seed);
+    expect(rerollArena(s, true, '2026-12-22')).toBe(true);
+    expect(rerollArena(s, false, '2026-12-22')).toBe(false);
+    expect(rerollArena(s, false, '2026-12-23')).toBe(true);
+    expect(s.arena!.seed).toBe(seed + 2);
+  });
   it('勝つとポイントとダイヤ、負けると減る（0未満にはならない）。ランクが上がる', () => {
     const s = newSave();
     const g0 = s.gems;
     const w = recordArena(s, 2, true);
     expect(w.delta).toBe(ARENA.tiers[2].win);
-    expect(w.gems).toBe(ARENA.gems.base);
+    expect(w.gems).toBe(300);
     expect(s.gems).toBe(g0 + ARENA.gems.base);
     const l = recordArena(s, 1, false);
     expect(l.delta).toBe(ARENA.tiers[1].lose);
