@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { heroTypeBadge, heroTypeIcon } from './heroType';
 import { weaponIcon } from '../data/icons';
 import { menuDock } from './menuDock';
 import { Guide, guideCard } from './guide';
@@ -326,6 +327,7 @@ export class GachaScene extends Phaser.Scene {
     u.add(textPX(this, x0 + 62, top + 24, 'PICK UP', 12, 0xffffff).setOrigin(0.5));
     u.add(textPX(this, x0 + cw - 12, top + 14, 'SSR', 18, RARITY_COLOR.SSR).setOrigin(1, 0).setStroke('#1a0e06', 5));
     if (save.tanks[id]) u.add(textJP(this, x0 + cw - 12, top + 40, `魂 ${soulCount(save, id)}個`, 15, COLORS.green).setOrigin(1, 0).setStroke('#1a0e06', 4));
+    heroTypeBadge(this, u, id, x0 + 10, top + 61, 32);
     // 名前（立ち絵の下端に重ねる）
     if (t.epithet) u.add(textJP(this, x0 + 16, top + ph - 62, t.epithet, 16, COLORS.text).setStroke('#1a0e06', 4));
     u.add(textJP(this, x0 + 16, top + ph - 40, t.name, 30, RARITY_COLOR.SSR).setStroke('#1a0e06', 6));
@@ -382,6 +384,8 @@ export class GachaScene extends Phaser.Scene {
         if (ep.width > tw - 8) ep.setScale((tw - 8) / ep.width);
         c.add(ep);
       }
+      const symbol = heroTypeIcon(this, t.id, tx + 17, ty + 39, 28);
+      if (symbol) c.add(symbol);
       c.add(textPX(this, tx + 6, ty + 5, t.rarity, 13, col).setStroke('#0a0610', 4));
       const frame = this.add.graphics();
       frame.lineStyle(on ? 4 : 2, on ? COLORS.yellow : col, on ? 1 : 0.8).strokeRoundedRect(tx, ty, tw, th, 8);
@@ -464,7 +468,8 @@ export class GachaScene extends Phaser.Scene {
       c.add(textJP(this, rx, y + 280, `「${p.quote}」`, 19, COLORS.dim, { wordWrap: { width: 520, useAdvancedWrap: true }, lineSpacing: 4 }));
     } else {
       const t = TANKS[id as TankId];
-      c.add(textJP(this, rx, y + 80, t.role, 20, COLORS.dim));
+      heroTypeBadge(this, c, t.id, rx, y + 92, 34);
+      c.add(textJP(this, rx + 104, y + 80, t.role, 20, COLORS.dim));
       c.add(textJP(this, rx, y + 120, t.description, 19, COLORS.text, { wordWrap: { width: 520, useAdvancedWrap: true }, lineSpacing: 4 }));
       c.add(sectionTitle(this, rx, y + 260, 'わざ', 520));
       t.weapons.forEach((w, k) => {
@@ -498,6 +503,7 @@ export class GachaScene extends Phaser.Scene {
     if (t.rarity === 'SSR') sparkles(this, c, lx, y + 58, aw, ah, 0xffe8a8, 4);
     c.add(textPX(this, lx + 12, y + 70, t.rarity, 18, RARITY_COLOR[t.rarity]).setStroke('#1a0e06', 5));
     c.add(textJP(this, lx + aw - 12, y + 70, t.role, 17, COLORS.text).setOrigin(1, 0).setStroke('#1a0e06', 4));
+    heroTypeBadge(this, c, id, lx + 12, y + 145, 34);
     c.add(starRow(this, lx + 12, y + 98, initialStars(id), 20));
     // ステータス（召喚画面の札と同じ数字）
     const stats: [string, string][] = [
@@ -756,6 +762,8 @@ export class GachaScene extends Phaser.Scene {
     c.add(textPX(this, -w / 2 + 12, -h / 2 + 10, RARITY_LABEL[r.rarity], big ? 18 : 13, col).setStroke('#1a0e06', 4));
     c.add(textJP(this, 0, h * 0.14, name, big ? 26 : 17, col).setOrigin(0.5, 0));
     if (!isPilot) {
+      const symbol = heroTypeIcon(this, r.id as TankId, w / 2 - (big ? 38 : 24), -h / 2 + (big ? 38 : 24), big ? 54 : 34);
+      if (symbol) c.add(symbol);
       const sr = starRow(this, 0, h * 0.14 - (big ? 34 : 26), initialStars(r.id as TankId), big ? 22 : 15);
       sr.x = -sr.getBounds().width / 2;
       c.add(sr);

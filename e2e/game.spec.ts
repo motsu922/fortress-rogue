@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { HERO_LIST, TANKS } from '../src/data/tanks';
+import { HERO_TYPES, HERO_TYPE_LABEL, heroTypeOf } from '../src/data/heroTypes';
 import { GACHA } from '../src/data/gacha';
+import { CODEX_MILESTONES } from '../src/data/codex';
 import { xpForLevel } from '../src/meta/progression';
 import { mainValue } from '../src/meta/gear';
 
@@ -2127,7 +2129,7 @@ test('図鑑：英雄が5人そろうと節目の報酬を受け取れる', asyn
   await tapNamedIn(page, 'Collection', 'codex-claim-hero-0');
   await page.waitForTimeout(600);
   const s = await saveData(page);
-  expect(s.gems).toBe(50);
+  expect(s.gems).toBe(CODEX_MILESTONES.hero[0].reward.gems);
   expect(s.codex.claimed).toEqual(['hero:5']);
   await tapNamedIn(page, 'Collection', 'codex-tab-monster');
   await page.waitForTimeout(300);
@@ -2849,6 +2851,48 @@ test('日替わりの収集イベント：タイトルのポスターから入�
   await page.screenshot({ path: 'e2e/screenshots/daily_event_result.png' });
 });
 
+test('英雄タイプ：4種類の札で絞り込み、ページをまたいでも全員を選べる', async ({ page }) => {
+  await lowQuality(page);
+  await page.addInitScript(ids => {
+    const units = ids.map((tank, i) => ({ tank, uid: 'u' + (i + 1), stars: 3, xp: 0, skills: {} }));
+    const team = units.slice(0, 3).map(u => ({ tank: u.tank, unit: u.uid }));
+    localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({ version: 1, units, team, starRule: 2, tutorial: { battle: true } }));
+  }, HERO_LIST.map(t => t.id));
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
+  await toSelect(page);
+  const roster = () => page.evaluate(() => {
+    const scene = (window as unknown as { __game: Phaser.Game }).__game.scene.getScene('Select');
+    const { grid } = scene as unknown as { grid: Phaser.GameObjects.Container };
+    return {
+      ids: grid.list.filter(o => o.name.startsWith('tank-')).map(o => o.name.slice(5)),
+      labels: grid.list.filter(o => o.name.startsWith('hero-type-')).map(o => (o as Phaser.GameObjects.Text).text),
+      icons: grid.list.filter(o => o.name.startsWith('type-')).map(o => (o as Phaser.GameObjects.Image).frame.name),
+    };
+  });
+  await page.waitForFunction(() => (window as unknown as { __game: Phaser.Game }).__game.scene.isActive('Select'));
+  const first = await roster();
+  const before = (await saveData(page)).team;
+  for (const type of HERO_TYPES) {
+    await tapNamedIn(page, 'Select', 'filter-' + type);
+    const ids = HERO_LIST.filter(t => heroTypeOf(t.id) === type).map(t => t.id);
+    const found: string[] = [];
+    for (let i = 0; i < Math.ceil(ids.length / 10); i++) {
+      if (i) await tapNamedIn(page, 'Select', 'page-next');
+      const cards = await roster();
+      expect(cards.labels).toEqual(cards.ids.map(() => HERO_TYPE_LABEL[type]));
+      expect(cards.icons.map(Number)).toEqual(cards.ids.map(() => HERO_TYPES.indexOf(type)));
+      found.push(...cards.ids);
+    }
+    expect(found.sort()).toEqual(ids.sort());
+    if (type === 'guard') await page.screenshot({ path: 'e2e/screenshots/type-guard.png' });
+  }
+  await tapNamedIn(page, 'Select', 'filter-all');
+  expect(await roster()).toEqual(first);
+  expect((await saveData(page)).team).toEqual(before);
+  await page.screenshot({ path: 'e2e/screenshots/type-party.png' });
+});
+
 test('仲間との相性：スロットに応じて札を替え、連携と弾の連鎖を往復できる', async ({ page }) => {
   await lowQuality(page);
   await page.addInitScript(() => {
@@ -2875,6 +2919,7 @@ test('仲間との相性：スロットに応じて札を替え、連携と弾�
   await expect.poll(async () => (await labels())['synergy-focus']).toContain('フローラ');
   await page.waitForTimeout(600);
   await page.screenshot({ path: 'e2e/screenshots/synergy-party.png' });
+  await tapNamedIn(page, 'Select', 'filter-special'); // 別タイプの候補を選ぶと絞り込みを解除
   await tapNamedIn(page, 'Select', 'synergy');
   expect((await labels())['synergy-count']).toMatch(/^フローラと相性のよい仲間　全\d+人$/);
   expect((await labels())['pair-flower_fairy-guardian']).toContain('肩代わり');

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { registerHeroTypeSymbols } from './heroTypeSymbols';
 import { DESTINATIONS, loadMenuBg } from './menuBg';
 import { MENU_ART_IDS, MENU_ICON_IDS, UI_ICON_IDS, menuIconKey, uiIconKey } from './menuDock';
 import { LINK_LOOK_IDS, linkLookKey } from '../data/links';
@@ -89,6 +90,7 @@ export class BootScene extends Phaser.Scene {
   create() {
     registerBlendModes(this.game);
     this.sliceSkillIcons();
+    registerHeroTypeSymbols(this);
     // キャラのコード描画の絵は使うときに作る（DECISIONS 493）
     installLazyUnitTextures(this.textures);
     for (const t of [...generatePilotTextures(), ...generateMiscTextures(), ...generateProjectileTextures()]) this.textures.addCanvas(t.key, t.canvas);

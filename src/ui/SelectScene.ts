@@ -17,6 +17,9 @@ import { EASY_STAGES, NORMAL_STAGES, STAGES } from '../data/stages';
 import { linkFor, linkNoteText, linkText } from '../data/links';
 import { cooldownTurns, speedOf } from '../data/turns';
 import { TANKS, TANK_LIST, weaponDescription, weaponLabel } from '../data/tanks';
+import { HERO_TYPES, HERO_TYPE_LABEL, heroTypeOf, type HeroType } from '../data/heroTypes';
+import { HERO_TYPE_SHEET } from './heroTypeSymbols';
+import { TYPE_COLOR, heroTypeBadge } from './heroType';
 import type { Rarity, TankDef, TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import type { WeaponId } from '../data/weapons';
@@ -100,6 +103,8 @@ export interface SelectEntry {
   edit?: boolean;
   slot?: number;
   page?: number;
+  typeFilter?: HeroType;
+  unfilteredPage?: number;
   hero?: { uid: string; action: 'grow' | 'team' | 'fusion' };
 }
 
@@ -120,6 +125,9 @@ export class SelectScene extends Phaser.Scene {
   private modal: Modal | null = null;
   private page = 0;
   private pages: HeroUnit[][] = [];
+  private typeFilter?: HeroType;
+  private unfilteredPage = 0;
+  private filters = new Map<HeroType | undefined, NeonButton>();
   private pageText!: Phaser.GameObjects.Text;
   private turnRoster!: (delta: number) => void;
   private gearOwner?: string;
@@ -138,12 +146,15 @@ export class SelectScene extends Phaser.Scene {
 
   private returnData(): SelectEntry {
     const { mode, difficulty, formation, allyControl, stageId, slot, page } = this;
-    return { mode, slot, page, edit: this.editOnly, launch: this.launch ?? undefined,
+    return { mode, slot, page, typeFilter: this.typeFilter, unfilteredPage: this.unfilteredPage, edit: this.editOnly, launch: this.launch ?? undefined,
       config: { mode, difficulty, formation, allyControl, stageId } };
   }
 
   init(data: SelectEntry) {
     this.entry = data;
+    this.typeFilter = data.hero ? undefined : data.typeFilter;
+    this.unfilteredPage = data.unfilteredPage ?? 0;
+    this.filters.clear();
     this.launch = data.launch ?? null;
     this.vsShowing = false;
     this.editOnly = !!data.edit && !this.launch;
@@ -180,14 +191,38 @@ export class SelectScene extends Phaser.Scene {
     menuDock(this, { returnData: () => this.returnData() });
     this.drawWallet();
 
+    this.slots = this.add.container(0, 0);
+    this.grid = this.add.container(0, 0);
+
+    // タイプの凡例を兼ねた絞り込み。編成中の3枠は常に表示する。
+    [undefined, ...HERO_TYPES].forEach((type, i) => {
+      const btn = new NeonButton(this, type ? 224 + (i - 1) * 158 : 81, 617, {
+        w: type ? 150 : 114, h: 44, size: 19, label: type ? HERO_TYPE_LABEL[type] : 'すべて',
+        accent: type ? TYPE_COLOR[type] : COLORS.yellow,
+        icon: type ? HERO_TYPE_SHEET : undefined, iconFrame: i - 1,
+        commitOnUp: true,
+        onPress: () => {
+          if (this.typeFilter === type || this.modal || this.vsShowing) return;
+          if (!this.typeFilter) this.unfilteredPage = this.page;
+          this.typeFilter = type;
+          this.page = type ? 0 : this.unfilteredPage;
+          this.buildPages();
+          this.drawGrid();
+          releaseSheets(this.textures, new Set([...save.team, ...this.pages[0]].map(u => u.tank)));
+        },
+      }).setName('filter-' + (type ?? 'all'));
+      if (btn.iconImg) {
+        btn.iconImg.x = -28;
+        btn.label.x = 18;
+      }
+      this.filters.set(type, btn);
+    });
+
     this.buildPages();
     const hero = this.entry.hero;
     const focus = hero?.uid ?? save.team[this.slot]?.unit;
     const home = this.pages.findIndex(list => list.some(u => u.uid === focus));
     this.page = Phaser.Math.Clamp(hero ? home : this.entry.page ?? home, 0, this.pages.length - 1);
-
-    this.slots = this.add.container(0, 0);
-    this.grid = this.add.container(0, 0);
 
     // ページ送り
     const turn = this.turnRoster = (d: number) => {
@@ -403,8 +438,14 @@ export class SelectScene extends Phaser.Scene {
     const order = [...TANK_LIST].sort((a, b) => tier(a.rarity) - tier(b.rarity)).map((d) => d.id);
     const rank = new Map(order.map((id, i) => [id, i]));
     const list = save.units.filter((u) => rank.has(u.tank)).sort((a, b) => rank.get(a.tank)! - rank.get(b.tank)!);
+    const available = new Set(list.map(u => heroTypeOf(u.tank)));
+    if (this.typeFilter && !available.has(this.typeFilter)) this.typeFilter = undefined;
+    for (const [type, btn] of this.filters) {
+      btn.setEnabled(!type || available.has(type)).setSelected(type === this.typeFilter);
+    }
+    const visible = this.typeFilter ? list.filter(u => heroTypeOf(u.tank) === this.typeFilter) : list;
     this.pages = [];
-    for (let k = 0; k < list.length; k += PER_PAGE) this.pages.push(list.slice(k, k + PER_PAGE));
+    for (let k = 0; k < visible.length; k += PER_PAGE) this.pages.push(visible.slice(k, k + PER_PAGE));
     if (this.pages.length === 0) this.pages.push([]);
     this.page = Math.min(this.page, this.pages.length - 1);
   }
@@ -453,10 +494,16 @@ export class SelectScene extends Phaser.Scene {
         if (!ready) {
           const zone = this.add.zone(x + 600, yy + 31, 1120, 62).setInteractive({ useHandCursor: true });
           zone.on('pointerup', () => {
+            // 相性から指名された仲間が別タイプなら、絞り込みを外してその札へ移る。
+            if (this.typeFilter && this.typeFilter !== heroTypeOf(b)) {
+              this.typeFilter = undefined;
+              this.buildPages();
+            }
             const target = this.pages.findIndex(list => list.some(u => u.tank === b));
             if (target < 0) return;
             this.closeModal();
-            this.turnRoster(target - this.page);
+            if (this.pages.length === 1) this.drawGrid();
+            else this.turnRoster(target - this.page);
             const tile = this.grid.getByName('tank-' + b) as Phaser.GameObjects.Zone | null;
             if (!tile) return;
             const frame = this.add.graphics();
@@ -651,7 +698,8 @@ export class SelectScene extends Phaser.Scene {
       if (tank.epithet) c.add(textJP(this, x + 140, y + 6, tank.epithet, 13, COLORS.dim));
       c.add(textJP(this, x + 140, y + (tank.epithet ? 22 : 16), tank.name, 24, RARITY_COLOR[tank.rarity], { wordWrap: { width: w - 150, useAdvancedWrap: true } }));
       c.add(textJP(this, x + 140, y + 52, `Lv${unitLevel(unit)}`, 18, COLORS.text));
-      c.add(starRow(this, x + 196, y + 52, unit.stars, 22));
+      c.add(starRow(this, x + 188, y + 54, unit.stars, 20));
+      heroTypeBadge(this, c, s.tank, x + 317, y + 68, 27);
       if (!active) c.add(textJP(this, x + w - 12, y + 10, '練習では出ない', 15, COLORS.dim).setOrigin(1, 0));
       // 手動／オート（キャラごと。周回はオート、ボスは手動など。戦闘中も下の一覧を押すと切り替えられる。DECISIONS 335）
       else {
@@ -756,7 +804,10 @@ export class SelectScene extends Phaser.Scene {
         if (title.width > 111) title.setScale(111 / title.width, 1);
         c.add(title);
       }
-      c.add(textJP(this, x + 122, y + 34, def.name, 20, COLORS.text, { wordWrap: { width: CARD.w - 128, useAdvancedWrap: true } }));
+      const name = textJP(this, x + 117, y + 29, def.name, 20, COLORS.text);
+      if (name.width > 111) name.setScale(111 / name.width, 1);
+      c.add(name);
+      heroTypeBadge(this, c, id, x + 118, y + 69, 28);
       c.add(starRow(this, x + 116, y + CARD.h - 60, u.stars, 18));
       c.add(textJP(this, x + 117, y + CARD.h - 32, `Lv${unitLevel(u)}`, 16, COLORS.dim));
       const hint = slotNo < 0 && this.mode !== 'practice' ? pairHint(save.team[this.slot].tank, id) : undefined;
@@ -776,8 +827,9 @@ export class SelectScene extends Phaser.Scene {
       zone.setName(`tank-${id}`);
       c.add(zone);
     });
-    const total = save.units.length;
-    this.pageText.setText(`所持キャラ ${total}人　${this.page + 1} / ${this.pages.length}`);
+    const total = this.pages.reduce((n, p) => n + p.length, 0);
+    const title = this.typeFilter ? HERO_TYPE_LABEL[this.typeFilter] : '所持キャラ';
+    this.pageText.setText(`${title} ${total}人　${this.page + 1} / ${this.pages.length}`);
     const dots = this.add.graphics();
     const gap = Math.min(25, 310 / this.pages.length);
     for (let i = 0; i < this.pages.length; i++) {
@@ -788,7 +840,7 @@ export class SelectScene extends Phaser.Scene {
     c.add(dots);
     if (this.mode !== 'practice') {
       const name = TANKS[save.team[this.slot].tank].name;
-      c.add(textJP(this, 640, 613, '緑の札は' + name + 'と相性のよい仲間　｜　「仲間との相性」で使い方を確認', 18, COLORS.green)
+      c.add(textJP(this, 1020, 617, '緑の札は' + name + 'と相性のよい仲間', 18, COLORS.green)
         .setOrigin(0.5).setStroke('#17122b', 4).setName('synergy-focus'));
     }
   }
@@ -908,7 +960,8 @@ export class SelectScene extends Phaser.Scene {
     insightEye(model, id, insight?.q);
     if (tank.rarity === 'SSR') sparkles(this, c, lx - 10, y + 84, 340, 250);
     c.add(textPX(this, lx + 4, y + 94, tank.rarity, 18, col).setStroke('#1a0e06', 4));
-    c.add(textJP(this, lx + 322, y + 92, tank.role, 20, COLORS.text).setOrigin(1, 0).setStroke('#1a0e06', 4));
+    c.add(textJP(this, lx + 322, y + 92, tank.role, 17, COLORS.text).setOrigin(1, 0).setStroke('#1a0e06', 4));
+    heroTypeBadge(this, c, id, lx + 1, y + 140, 34);
     c.add(starRow(this, lx + 4, y + 295, u.stars, 24));
     // 主な性能（大きく4つ。残りは「くわしく」）
     const big: [string, string, boolean][] = [

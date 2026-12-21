@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { heroTypeBadge } from './heroType';
 import { PORTRAIT_H, PORTRAIT_W, hasPortrait, portraitKey, portraitUrl, storyFaceKey, storyFaceUrl, type StoryFace } from '../data/portraits';
 import { TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
@@ -124,6 +125,7 @@ export function showPortraitFull(scene: Phaser.Scene, id: TankId) {
     const role = textJP(scene, name.x, name.y + name.height + 10, t.role, 18, COLORS.text).setStroke('#1a0e06', 4);
     const hint = textJP(scene, 640, 712, 'タップで閉じる', 15, COLORS.dim).setOrigin(0.5, 1);
     root.add([dim, frame, img, name, role, hint]);
+    heroTypeBadge(scene, root, id, name.x, name.y - 34, 40);
     root.setName('portrait-full');
     scene.tweens.add({ targets: img, alpha: 1, scale: s, duration: 220, ease: 'Quad.out' });
     dim.on('pointerdown', () => root.destroy(true));

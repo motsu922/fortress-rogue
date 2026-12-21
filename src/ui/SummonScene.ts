@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { heroTypeBadge } from './heroType';
 import { requestSheets } from '../rendering/sheetLoader';
 import { audio } from '../audio/audio';
 import { planRitual, RITUAL_MS, SUMMON_COLORS, SUMMON_VIBRATION_MS } from '../data/summon';
@@ -448,6 +449,7 @@ export class SummonScene extends Phaser.Scene {
     o.add(textJP(this, rx, 222, name, 48, col).setStroke('#1a0e06', 7));
     if (t) {
       o.add(starRow(this, rx + 4, 294, initialStars(t.id), 30));
+      heroTypeBadge(this, o, t.id, rx + 334, 309, 46);
       o.add(textJP(this, rx, 338, t.role, 22, COLORS.yellow).setStroke('#1a0e06', 4));
       const desc = textJP(this, rx, 376, t.description, 19, COLORS.text, { wordWrap: { width: 470, useAdvancedWrap: true }, lineSpacing: 4 }).setStroke('#1a0e06', 3);
       if (desc.height > 115) desc.setScale(115 / desc.height);

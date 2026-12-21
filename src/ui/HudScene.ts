@@ -3,6 +3,7 @@ import { getStage } from '../data/stages';
 import { TEAM_MARK, teamMark } from '../rendering/teamMark';
 import { STAMINA } from '../data/turns';
 import Phaser from 'phaser';
+import { heroTypeIcon } from './heroType';
 import { ATB_RATE } from '../data/atb';
 import { MEDAL_HOLE, POWER_GROOVE, hasUi, loadUiArt, uiKey } from './uiArt';
 import { isHoldGuard } from '../core/battle';
@@ -1166,9 +1167,9 @@ export class HudScene extends Phaser.Scene {
     this.swarmCount.setText(`残り ${left}体`);
     this.swarmWave?.setText(b.waves > 1 ? `波 ${b.waveNow + 1} / ${b.waves}` : '');
   }
-  private atbRows: { unitId: number; name: Phaser.GameObjects.Text; hp?: Phaser.GameObjects.Text; auto?: Phaser.GameObjects.Text; zone?: Phaser.GameObjects.Zone; x: number; y: number; w: number; barX: number; barW: number; h: number }[] = [];
+  private atbRows: { unitId: number; symbol?: Phaser.GameObjects.Image; name: Phaser.GameObjects.Text; hp?: Phaser.GameObjects.Text; auto?: Phaser.GameObjects.Text; zone?: Phaser.GameObjects.Zone; x: number; y: number; w: number; barX: number; barW: number; h: number }[] = [];
   private buildAtbList() {
-    this.atbRows.forEach((r) => (r.name.destroy(), r.hp?.destroy(), r.auto?.destroy(), r.zone?.destroy()));
+    this.atbRows.forEach((r) => (r.name.destroy(), r.symbol?.destroy(), r.hp?.destroy(), r.auto?.destroy(), r.zone?.destroy()));
     this.atbRows = [];
     const b = this.bs.battle;
     const allies = b.tanks.filter((t) => t.team === PLAYER_TEAM);
@@ -1182,13 +1183,15 @@ export class HudScene extends Phaser.Scene {
         const y = L.y + L.h - rh * (list.length - i);
         const def = b.defOf(t);
         const ty = y + rh / 2 - (rh >= 30 ? 3 : 0);
-        const name = textJP(this, x + 10, ty, b.setup.ffa ? TEAM_MARK[t.team] + def.name : def.name, fs, b.setup.ffa ? MELEE.colors[t.team] : ally ? COLORS.text : 0xffc0b0).setOrigin(0, 0.5).setDepth(6).setStroke('#1a0e06', 3);
+        const size = Math.min(28, Math.floor(rh) - (rh >= 30 ? 12 : 2));
+        const symbol = size >= 14 ? heroTypeIcon(this, t.defId, x + 10 + size / 2, ty, size)?.setDepth(6) : undefined;
+        const name = textJP(this, x + 10 + (symbol ? size + 2 : 0), ty, b.setup.ffa ? TEAM_MARK[t.team] + def.name : def.name, fs, b.setup.ffa ? MELEE.colors[t.team] : ally ? COLORS.text : 0xffc0b0).setOrigin(0, 0.5).setDepth(6).setStroke('#1a0e06', 3);
         const barW = 66;
         const barX = x + w - barW - 6;
         // HP の数字は敵にも出す（上の札を出さなくなったので、ここだけで分かるように。DECISIONS 477）
         const hp = textJP(this, barX - 9, ty, '', fs, COLORS.text).setOrigin(1, 0.5).setDepth(6).setStroke('#1a0e06', 3);
         // 名前が長いときは縮める（HP の数字・ゲージに重ねない）
-        const room = barX - 64 - (x + 8);
+        const room = barX - 64 - name.x;
         if (name.width > room) name.setScale(room / name.width, 1);
         if (rh < fs + 1) name.scaleY = hp.scaleY = rh / (fs + 1);
         // 味方の行：押すと手動／オートを切り替え。オートのときはゲージの上に「AUTO」（DECISIONS 335）
@@ -1209,7 +1212,7 @@ export class HudScene extends Phaser.Scene {
               if (!p.wasCanceled && p.getDistance() < 20) this.bs.cmdToggleAuto(t.id);
             });
         }
-        this.atbRows.push({ unitId: t.id, name, hp, auto, zone, x, y, w, barX, barW, h: rh });
+        this.atbRows.push({ unitId: t.id, symbol, name, hp, auto, zone, x, y, w, barX, barW, h: rh });
       });
     };
     col(allies, L.x, aw, true);
@@ -1232,6 +1235,7 @@ export class HudScene extends Phaser.Scene {
     for (const r of this.atbRows) {
       const t = b.tanks[r.unitId];
       r.name.setVisible(!t.dormant);
+      r.symbol?.setVisible(!t.dormant).setAlpha(t.alive ? 1 : 0.4);
       r.hp?.setVisible(!t.dormant);
       if (t.dormant) r.auto?.setVisible(false);
       if (t.dormant) continue;
@@ -1260,6 +1264,8 @@ export class HudScene extends Phaser.Scene {
         if (r.hp.text !== value) {
           r.hp.setText(value);
           r.hp.scaleX = Math.min(1, 54 / r.hp.width);
+          // 短いHP表示の余白は長い名前に戻す。戦闘不能・復活待ちにも追従する。
+          r.name.scaleX = Math.min(1, (r.hp.x - r.hp.displayWidth - 4 - r.name.x) / r.name.width);
         }
         r.hp.setAlpha(out ? 0.6 : 1);
       }

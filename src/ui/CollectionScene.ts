@@ -3,12 +3,13 @@
  * 集めた数の節目で報酬を受け取れる。DECISIONS 194。
  */
 import Phaser from 'phaser';
+import { heroTypeIcon } from './heroType';
 import { menuDock } from './menuDock';
 import { audio } from '../audio/audio';
 import { CODEX_KINDS, CODEX_MILESTONES } from '../data/codex';
 import type { CodexKind } from '../data/codex';
 import { PILOT_LIST } from '../data/pilots';
-import { HERO_LIST, MONSTER_LIST } from '../data/tanks';
+import { HERO_LIST, MONSTER_LIST, type TankId } from '../data/tanks';
 import { claimMilestone, codexCount, codexOf, codexTotal, milestoneNeed, milestoneStatus } from '../meta/codex';
 import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
@@ -79,13 +80,13 @@ export class CollectionScene extends Phaser.Scene {
   /** 左：一覧（8列）。まだのものは影と「？？？」 */
   private drawGrid() {
     const c = codexOf(save);
-    type Cell = { id: string; name: string; rarity: 'R' | 'SR' | 'SSR' | 'plain'; known: boolean; note?: string; draw: (x: number, y: number, known: boolean) => Phaser.GameObjects.GameObject };
+    type Cell = { id: string; hero?: TankId; name: string; rarity: 'R' | 'SR' | 'SSR' | 'plain'; known: boolean; note?: string; draw: (x: number, y: number, known: boolean) => Phaser.GameObjects.GameObject };
     let cells: Cell[];
     if (this.kind === 'hero') {
       const seen = new Set(c.heroes);
       cells = [...HERO_LIST]
         .sort((a, b) => RARITY_ORDER[a.rarity] - RARITY_ORDER[b.rarity])
-        .map((t) => ({ id: t.id, name: t.name, rarity: t.rarity, known: seen.has(t.id), draw: (x, y) => unitImage(this, x, y, t.id, 0, 1.4 * PORTRAIT_SCALE) }));
+        .map((t) => ({ id: t.id, hero: t.id, name: t.name, rarity: t.rarity, known: seen.has(t.id), draw: (x, y) => unitImage(this, x, y, t.id, 0, 1.4 * PORTRAIT_SCALE) }));
     } else if (this.kind === 'gear') {
       const seen = new Set(c.gear);
       // 装備は1つずつレアリティが違う（強さの点数で決まる）ので、図鑑は種類だけ：枠の色なし（DECISIONS 308）
@@ -114,6 +115,7 @@ export class CollectionScene extends Phaser.Scene {
       }
       const nm = textJP(this, cx, y + 60, cell.known ? cell.name : '？？？', 12, cell.known ? COLORS.text : COLORS.dim).setOrigin(0.5, 0).setStroke('#1a0e06', 3);
       if (nm.width > CELL_W - 14) nm.setScale((CELL_W - 14) / nm.width);
+      if (cell.hero && cell.known) heroTypeIcon(this, cell.hero, x + 16, y + 16, 26);
       if (cell.note) textJP(this, x + CELL_W - 14, y + 6, cell.note, 11, COLORS.yellow).setOrigin(1, 0).setStroke('#1a0e06', 3);
     });
   }

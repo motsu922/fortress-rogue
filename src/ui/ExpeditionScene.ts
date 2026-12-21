@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { heroTypeBadge, heroTypeIcon } from './heroType';
 import { menuDock } from './menuDock';
 import { CURRENCY_COLOR, currencyIcon } from './currency';
 import { audio } from '../audio/audio';
@@ -161,6 +162,7 @@ export class ExpeditionScene extends Phaser.Scene {
       drawCard(g, 24, y, 276, 118, m.hp > 0 ? def.rarity : 'plain', { dim: m.hp <= 0, pedestal: { x: 74, y: y + 108, w: 80 } });
       const img = unitImage(this, 74, y + 108, m.tankId, 0, 2 * PORTRAIT_SCALE);
       if (m.hp <= 0) img.setTint(0x403848).setAlpha(0.6);
+      heroTypeIcon(this, def.id, 46, y + 23, 34);
       textJP(this, 126, y + 14, def.name, 19, m.hp > 0 ? COLORS.text : COLORS.dim);
       const bar = this.add.graphics();
       drawBar(bar, 126, y + 50, 160, 18, m.hp, m.hp > 0.5 ? COLORS.green : m.hp > 0.2 ? COLORS.yellow : COLORS.red);
@@ -197,7 +199,8 @@ export class ExpeditionScene extends Phaser.Scene {
     c.add(g);
     c.add(unitImage(this, x + 190, y + 400, m.tankId, 0, 5.5 * PORTRAIT_SCALE));
     const rx = x + 380;
-    c.add(textJP(this, rx, y + 76, def.role, 20, COLORS.dim));
+    heroTypeBadge(this, c, def.id, rx, y + 87, 34);
+    c.add(textJP(this, rx + 104, y + 76, def.role, 20, COLORS.dim));
     const bar = this.add.graphics();
     drawBar(bar, rx, y + 130, 460, 30, m.hp, m.hp > 0.5 ? COLORS.green : m.hp > 0.2 ? COLORS.yellow : COLORS.red);
     c.add(bar);
@@ -537,6 +540,7 @@ export class ExpeditionScene extends Phaser.Scene {
       const g = this.add.graphics();
       drawCard(g, x - 145, 170, 290, 200, ok ? def.rarity : 'plain', { dim: !ok, pedestal: { x, y: 350, w: 100 } });
       c.add(g);
+      heroTypeBadge(this, c, def.id, x - 131, 200, 32);
       const img = unitImage(this, x, 350, pm.tankId, 0, 3 * PORTRAIT_SCALE);
       if (!ok || pm.hp <= 0) img.setTint(0x605870);
       c.add(img);

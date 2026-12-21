@@ -3,6 +3,7 @@
  * 勝つとランクポイントとダイヤ、負けるとポイントが減る。自由戦闘（条件を選んで1戦）と練習場もここから。DECISIONS 177。
  */
 import Phaser from 'phaser';
+import { heroTypeIcon } from './heroType';
 import { menuDock } from './menuDock';
 import { audio } from '../audio/audio';
 import { TANKS } from '../data/tanks';
@@ -452,6 +453,7 @@ export class ArenaScene extends Phaser.Scene {
       drawCard(hg, x + L.heroX, hy, L.heroW, L.heroH, TANKS[h.tankId].rarity);
       unitImage(this, x + L.unitX, hy + L.heroH - 6, h.tankId, 1, L.unitScale * PORTRAIT_SCALE).setFlipX(true);
       const d = TANKS[h.tankId];
+      heroTypeIcon(this, d.id, x + L.heroX + 16, hy + 16, 26);
       const nm = textJP(this, x + L.textX, hy + (frame ? 8 : 10), d.name, frame ? 16 : 18, COLORS.text);
       if (nm.width > L.textMax) nm.setScale(L.textMax / nm.width);
       textJP(this, x + L.textX, hy + (frame ? 30 : 38), d.role, frame ? 12 : 13, COLORS.dim);
