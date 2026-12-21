@@ -1885,7 +1885,7 @@
     },
     "shino": {
       "file": "shino.png",
-      "frameWidth": 136,
+      "frameWidth": 120,
       "frameHeight": 80,
       "anchorY": 0.975,
       "scale": 0.5,
@@ -1898,7 +1898,7 @@
         },
         "walk": {
           "row": 1,
-          "frames": 7,
+          "frames": 8,
           "fps": 10,
           "loop": true
         },
@@ -1928,7 +1928,7 @@
         },
         "cast": {
           "row": 6,
-          "frames": 6,
+          "frames": 7,
           "fps": 14,
           "loop": false
         }

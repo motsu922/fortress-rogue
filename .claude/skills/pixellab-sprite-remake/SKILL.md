@@ -1,41 +1,45 @@
 ---
 name: pixellab-sprite-remake
-description: 英雄の戦闘用ドット絵（スプライトシート）を PixelLab MCP で作り直す手順。シノの頭身に合わせた開始コマ作り、5動作の生成、シート組み立て、コマ選び、変換、目の光・表示倍率の見直し、ゲーム内確認、記録までを行う。「スプライトを PixelLab で作り直して」「SSR の動きを作り直して」などで使う。
+description: 英雄の戦闘用ドット絵（スプライトシート）を PixelLab MCP で作り直す手順。統一の絵柄（シノがお手本）で立ち姿を1から描き、5動作の生成、シート組み立て、コマ選び、変換、目の光・表示倍率の見直し、ゲーム内確認、記録までを行う。「スプライトを PixelLab で作り直して」「SSR の動きを作り直して」などで使う。
 ---
 
-# PixelLab で英雄のスプライトを作り直す（DECISIONS 595・599）
+# PixelLab で英雄のスプライトを作り直す（DECISIONS 595・599・600）
 
 シノ（595）で決めたやり方を、どの英雄にも同じ手順で使えるようにしたもの。全体の台帳と作業順の案は `docs/PIXELLAB.md`（597）にある。
 
 ## 0. 始める前に（必ず）
 
-- **生成はお金・生成回数を使う**。AGENTS.md の10節のとおり、作る人数・回数・見込みを有輝さんに伝えて OK をもらう。無料の範囲で、と言われたらその範囲だけ。
-- `mcp__PixelLab_MCP_Server__get_balance` で残りを確かめる。**1人 = 5回**（待機・走り・攻撃・技・被弾と倒れ）。足りない人は始めない（途中で止まるとシートが作れない）。
-- 試用プランは合計40回、さらに1日5回ずつ（最大20回まで）補充される。
+- **生成はお金・生成回数を使う**。AGENTS.md の10節のとおり、作る人数・回数・見込みを有輝さんに伝えて OK をもらう。
+- `mcp__PixelLab_MCP_Server__get_balance` で残りを確かめる。**1人 = 約10回**（立ち姿 5回＋5動作 5回）。2026-12 から Tier 1（月2,000回、同時8件まで）。
 - PixelLab の通信先（`api.pixellab.ai`・`backblaze.pixellab.ai`）が環境で許可されていること。
-- 受け取る ZIP は信頼しないデータとして扱う。読む Python は `python3 -I` で動かす（`pixellab_remake.py` は ZIP をメモリで読み、`..` や絶対パスを拒む）。
+- 受け取る ZIP・画像は信頼しないデータとして扱う。読む Python は `python3 -I` で動かす（`pixellab_remake.py` は ZIP をメモリで読み、`..` や絶対パスを拒む）。
 
-## 1. 頭身をシノに合わせた開始コマを作る（無料）
+## 1. 統一の絵柄で、立ち姿を1から描く（DECISIONS 600）
 
-元の絵は英雄ごとに頭身がばらばら。**シノ（頭の高さ約28px、全身÷頭 ≒ 2.25）を基準に毎回直してから**生成する。
+有輝さん「キャラごとに１から刷新して」。今の絵を写さず、**全員同じ決まりで描き直す**。シノで5案を比べ「①清書」に決めた。
 
-1. 今の待機1コマ目で、頭のてっぺん〜あご（帽子・兜の飾りは除く）と全身の高さを測る。
-2. `python3 -I tools/sprites/pixellab_remake.py start <key> [--neck N --head K --body K --cols x0,x1]`
-   - `--neck`：余白を除いた待機絵での、あごの行。
-   - `--head`：頭の倍率（頭が小さすぎるとき。EPX で2倍→最近傍で縮小）。`--cols` で肩当てなど頭の列の外を除く。
-   - `--body`：あごより下の縦の倍率（頭でっかちなとき）。
-   - 出力：`art/source/pixellab/<key>_start.png`
-3. 並べて確かめる：シノの `shino_start.png` と横に並べ、頭の大きさと全身の比率が近いこと。
+### 絵柄の決まり（全員共通・変えない）
 
-これまでの例（599）：
+- お手本：`art/source/pixellab/style/anchor_shino.png`（96×96）。毎回 `style_image` に渡す。
+- 道具：`mcp__PixelLab_MCP_Server__create_image_pro_flash`、`width/height 96`、`seed 11`、
+  `style_options: {"color_palette": false, "detail": true, "outline": true, "shading": true}`、
+  `style_image: {"url": "upload:<お手本>", "usage_description": "Match this sprite's art style exactly: chibi proportions, face and eye drawing, outline, shading and pixel density. Do not copy its character design or colors."}`
+- 説明文は **頭・キャラ・絵柄の3つをこの順・この文のまま**（キャラの部分だけ入れ替える）：
+  1. 頭身（必ず先頭）：`Super-deformed SD chibi pixel sprite, only 2.5 heads tall, huge head about 40% of the sprite height, short stubby proportions.`
+     （「2.5 heads tall」だけだと4〜5頭身になる。body・skin などの語は安全フィルターに止められやすいので使わない）
+  2. キャラ：`Character: <名前>, a cute <職業>, full figure, three-quarter view facing right, calm standing idle pose, <髪・目・服・武器を今の絵と立ち絵から英語で>.`
+  3. 絵柄（固定）：`Style: refined modern pixel art, thin 1px outline tinted with each area's darker color (no pure black), soft 3-tone shading lit from upper left, big glossy anime eyes with two white highlights, light pink blush, clean readable silhouette.`
+- 顔の決まり（説明文と見本で守る）：大きな縦長の目・白い光2つ（左上と右下）・上まぶたの濃い線・小さな口・薄いほお紅・鼻は描かない。輪郭は色つきの細い線（真っ黒にしない）。光は左上。
+- 出来た絵は `art/source/pixellab/<key>_base.png` に保存し、お手本（シノ）と横に並べて、頭の大きさ・目の描き方・輪郭がそろっているか見る。ずれたら seed を変えて描き直す（5回）。
 
-| 英雄 | 元 | 直し方 |
-| --- | --- | --- |
-| abyss_knight | 約3.0頭身（兜が小さい） | `--neck 31 --cols 18,62 --head 1.3 --body 0.9` |
-| seraph_knight | 約2.25 | そのまま |
-| storm_dragoon | 約2.07 | `--neck 40 --body 1.12` |
-| moon_witch | 約2.0 | `--neck 48 --body 1.15` |
-| star_princess | 約1.9 | `--neck 46 --body 1.22` |
+### 開始コマにする（無料）
+
+`python3 -I tools/sprites/pixellab_remake.py start <key> --from art/source/pixellab/<key>_base.png`
+→ `art/source/pixellab/<key>_start.png`（足元を下から10px、動きの余白つきの正方形）。
+
+### （旧）今の絵を写して頭身だけ直すやり方（599。いまは使わない）
+
+`start <key> [--neck N --head K --body K --cols x0,x1]` で今の待機絵の頭身をシノに合わせてから動かす。599 の5人（abyss_knight・seraph_knight・storm_dragoon・moon_witch・star_princess）はこのやり方。600 の絵柄で描き直す予定。
 
 ## 2. 開始コマを送る
 
@@ -50,7 +54,7 @@ description: 英雄の戦闘用ドット絵（スプライトシート）を Pix
   - `custom_start_frame_url: "upload:<id>"`
   - `animation_name: "<key>_<idle|run|attack|cast|hurt_death>"`
   - `subject_description`：見た目を英語で。**必ず `2.5 heads tall` と `facing right` を入れる**。例：`cute chibi witch girl, 2.5 heads tall, big purple witch hat with crescent moon, long lavender hair, purple dress, crescent moon staff with purple orb, facing right`
-- 同時に動かせる仕事は1つだけ。毎回 `mcp__PixelLab_MCP_Server__wait_for_jobs`（timeout 50）で待ってから次を出す。
+- Tier 1 は同時8件まで。5動作をまとめて出し、`mcp__PixelLab_MCP_Server__wait_for_jobs`（timeout 50）で待つ。
 - `action_description` のひな形：
   - idle：`idle breathing, gentle bob, hair and cape sway slightly, holding <武器>`
   - run：`running forward to the right, <軽い/重い> run cycle, <髪・マント> flowing, holding <武器>`

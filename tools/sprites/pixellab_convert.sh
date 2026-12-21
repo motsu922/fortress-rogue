@@ -7,8 +7,8 @@ cd "$(dirname "$0")/../.."
 KEY="$1"; PREVIEW="${2:-}"
 python3 tools/sprites/convert_sprites.py --only monsters --unit "$KEY" >/dev/null
 KEEP=$(for j in art/source/pixellab/*.json; do python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['out'])" "$j"; done | sed 's/\./\\./g' | paste -sd'|')
-git diff --name-only public/sprites | grep -vE "/(${KEEP}|manifest\.json)$" | xargs -r git checkout --
-git ls-files --others --exclude-standard art/preview | grep "/monsters_" | xargs -r rm -f
+git diff --name-only public/sprites | { grep -vE "/(${KEEP}|manifest\.json)$" || true; } | xargs -r git checkout --
+git ls-files --others --exclude-standard art/preview | { grep "/monsters_" || true; } | xargs -r rm -f
 python3 - "$KEY" "$PREVIEW" <<'PY'
 import json, sys
 from PIL import Image
