@@ -41,9 +41,10 @@ import { awakenWithStone, canAwakenWithStone, rerollCost, rerollGear } from '../
 import type { HeroUnit, TeamSlot } from '../meta/collection';
 import { betterFreeGear, bestWouldChange, compareRows, rowTrend, strengthFrac, trendArrows } from '../meta/gearCompare';
 import { insightEye } from '../rendering/insightEye';
+import { partyTabs } from './partyTabs';
 import { syncTraining } from '../platform/trainingClock';
 import { insightText, gearSetMods } from '../meta/gear';
-import { traineeOf, trainingNotice } from '../meta/training';
+import { traineeOf, trainingNotice, trainingSlots } from '../meta/training';
 import { persist, save } from '../meta/store';
 import { playerName } from '../meta/pvp';
 import { loadArenaArt } from './arenaLook';
@@ -185,7 +186,8 @@ export class SelectScene extends Phaser.Scene {
     const veil = this.add.graphics();
     veil.fillStyle(0x1a0e06, 0.45);
     veil.fillRect(-640, -360, 2560, 1440);
-    headerBar(
+    if (this.editOnly) partyTabs(this, 'Select', () => this.scene.start('Training', { back: this.returnData() }));
+    else headerBar(
       this,
       this.mode === 'vsAi' ? '編成' : '編成（練習）',
       this.mode === 'vsAi' ? '上の枠へドラッグで交代・左右に払って並べ替え' : 'リーダーの枠へドラッグして練習',
@@ -266,15 +268,15 @@ export class SelectScene extends Phaser.Scene {
       textJP(this, 420, 662, this.launch.title, 20, COLORS.yellow).setOrigin(0.5, 0.5).setName('launch-title');
       textJP(this, 420, 690, this.launch.sub, 14, COLORS.text).setOrigin(0.5, 0.5);
     } else if (this.editOnly) {
-      new NeonButton(this, 420, 676, {
-        w: 334, h: 62, label: '訓練', sub: trainingNotice(save) ? '新しい閃きがあります' : '放置でレベルアップ・閃き',
-        size: 22, accent: COLORS.green, icon: 'training',
-        onPress: () => this.scene.start('Training', { back: this.returnData() }),
-      }).setName('select-training');
+      const n = trainingNotice(save);
+      const active = save.training?.slots.filter(Boolean).length ?? 0;
+      this.add.image(292, 676, 'training').setDisplaySize(60, 60);
+      textJP(this, 338, 676, n ? '新しい閃き ×' + n + '　上の「訓練」で確認' :
+        '訓練中 ' + active + ' / ' + trainingSlots(save) + '　訓練中の仲間も出撃できます', 20, n ? COLORS.yellow : COLORS.text).setOrigin(0, .5);
     } else if (this.mode === 'vsAi' && !this.editOnly) {
       this.settingsBtn = new NeonButton(this, 420, 676, { w: 380, h: 62, label: '戦闘の設定', sub: ' ', size: 22, accent: COLORS.cyan, onPress: () => this.openSettings() }).setName('battle-settings');
     }
-    new NeonButton(this, 795, 676, {
+    if (!this.editOnly) new NeonButton(this, 795, 676, {
       w: 220,
       h: 62,
       label: '召喚',

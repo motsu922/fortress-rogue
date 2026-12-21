@@ -147,7 +147,8 @@ function placeholderIcon(scene: Phaser.Scene, d: MenuDef, s: number): Phaser.Gam
 export function menuDock(scene: Phaser.Scene, opts: { backing?: boolean; depth?: number; returnData?: () => object } = {}): Phaser.GameObjects.Container {
   const c = scene.add.container(0, 0).setDepth(opts.depth ?? 90).setName('menu-dock');
   const here = scene.scene.key;
-  const n = MENU.length;
+  const items = here === 'Title' ? MENU.filter(d => d.id !== 'shop' && d.id !== 'summon') : MENU;
+  const n = items.length;
   const x0 = DOCK.right - (n - 1) * DOCK.step;
   if (opts.backing) {
     const g = scene.add.graphics();
@@ -156,7 +157,7 @@ export function menuDock(scene: Phaser.Scene, opts: { backing?: boolean; depth?:
     g.lineStyle(2, GOLD, 0.9).strokeRoundedRect(x, -12, n * DOCK.step + 8, 75, 14);
     c.add(g);
   }
-  MENU.forEach((d, i) => {
+  items.forEach((d, i) => {
     const x = x0 + i * DOCK.step;
     const item = scene.add.container(x, DOCK.y).setName(`dock-${d.id}`);
     const current = d.scene === here;

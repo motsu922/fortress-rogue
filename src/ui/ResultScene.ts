@@ -25,7 +25,6 @@ import { rewardText } from './rewardRow';
 import { recordEvent } from '../meta/events';
 import { dailyEventKills, dailyEventLeft, recordDailyEvent } from '../meta/dailyEvents';
 import { DAILY_EVENTS, DAILY_EVENT_TIERS } from '../data/dailyEvents';
-import { noteKills } from '../meta/codex';
 import { EVENT_TIERS } from '../data/events';
 import { CURRENCY_COLOR, currencyIcon } from './currency';
 import { persist, save } from '../meta/store';
@@ -146,8 +145,6 @@ export class ResultScene extends Phaser.Scene {
     // プレイヤーの守りに挑んだ結果を、相手の守りの記録に残す（DECISIONS 352）。混戦は相手の対戦のポイントを動かさないので残さない
     const defUid = config.arena?.uid;
     if (live && defUid) void pvpBackend()?.reportAttack(defUid, playerName(save), win).catch(() => undefined);
-    // 図鑑：倒した魔物を記録（DECISIONS 194）
-    if (live) noteKills(save, battle.tanks.filter((t) => t.team !== PLAYER_TEAM && !t.alive).map((t) => t.defId));
     const eventRec = live && config.event ? recordEvent(save, config.event.week, config.event.tier, win) : null;
     // 日替わりの収集イベント：勝てば満額、負けても倒した割合だけ（入場の回数を払った戦闘だけ。DECISIONS 470）
     const daily = live ? config.dailyEvent : undefined;

@@ -17,7 +17,6 @@ import { STORY_STAGES, storyStage } from '../data/story';
 import { nextStoryStage, storyStars } from '../meta/story';
 import { arenaOf, rankOf } from '../meta/arena';
 import { eventLeft, eventOf } from '../meta/events';
-import { codexReadyCount } from '../meta/codex';
 import { menuDock, menuIconKey, uiIconKey } from './menuDock';
 import { dailyEventLeft } from '../meta/dailyEvents';
 import { eventPoster, posterKey } from './eventPoster';
@@ -128,14 +127,12 @@ export class TitleScene extends Phaser.Scene {
       };
       fetchLogo();
     }
-    // 冒険の行き先だけを大きく並べる。召喚・ショップ・ミッション・メール・お知らせ・設定は上のアイコンから（DECISIONS 267）
+    // 4つの行き先の下にショップ・召喚と編成・訓練を配置。
     const items: [string, string, () => void, string][] = [
       ['ストーリー', storySub(), () => this.scene.start('Story', {}), uiIconKey('castle')],
       ['遠征', save.run ? `続きから（深度 ${save.run.depth}）` : '道を選んで進み、ボスを目指す', () => this.scene.start('Expedition'), menuIconKey('expedition')],
       ['対戦', `ランク戦（${rankOf(arenaOf(save).points).name}）・自由戦闘`, () => this.scene.start('Arena'), menuIconKey('battle')],
       ['イベント', `今日：${todayDailyPoster().title}・今週：${eventOf().name}`, () => this.scene.start('EventHub'), menuIconKey('event')],
-      ['図鑑', '集めた英雄・装備・倒した魔物', () => this.scene.start('Collection'), menuIconKey('story')],
-      ['編成', '英雄の強化・装備・3人の並び', () => this.scene.start('Select', { mode: 'vsAi', edit: true }), menuIconKey('party')],
     ];
     // いちばん押してほしいストーリーを大きく目立たせ、ほかは少し小さく（位置はそのまま。DECISIONS 477）
     const glowG = this.add.graphics().setDepth(19).setBlendMode(Phaser.BlendModes.ADD);
@@ -163,13 +160,39 @@ export class TitleScene extends Phaser.Scene {
       })
         .setName(`menu-${i}`)
         .setDepth(20);
-      if (i < 5) this.destination(button, i, main);
-      else {
-        button.label.setOrigin(0, 0.5).setX(-MENU_W / 2 + 86);
-        button.sub?.setOrigin(0, 0.5).setX(-MENU_W / 2 + 86);
-        save.team.slice(0, 3).forEach((s, j) => button.add(menuHero(this, 108 + j * 43, 26, s.tank, 1.95)));
-      }
+      this.destination(button, i, main);
     });
+    const commerce = (id: 'shop' | 'summon', x: number, label: string, target: 'Shop' | 'Gacha', fill: number) => {
+      new NeonButton(this, x, MENU_Y + 4 * MENU_STEP, {
+        w: (MENU_W - 14) / 2, h: MENU_H - 10, label, size: 28, icon: menuIconKey(id), fill,
+        accent: COLORS.yellow, onPress: () => {
+          audio.resume();
+          audio.select();
+          this.scene.start(target, { back: { scene: 'Title' } });
+        },
+      }).setName('menu-' + id).setDepth(20);
+    };
+    commerce('shop', MENU_X - 121, 'ショップ', 'Shop', 0x653829);
+    commerce('summon', MENU_X + 121, '召喚', 'Gacha', 0x43286d);
+    const party = new NeonButton(this, MENU_X, MENU_Y + 5 * MENU_STEP, {
+      w: MENU_W, h: MENU_H - 10, label: '編成・訓練', sub: ' ', size: 29, subSize: 16,
+      icon: menuIconKey('party'), accent: 0xeab968,
+      onPress: () => {
+        audio.resume();
+        audio.select();
+        this.scene.start('Select', { mode: 'vsAi', edit: true });
+      },
+    }).setName('menu-5').setDepth(20);
+    party.label.setOrigin(0, 0.5).setX(-MENU_W / 2 + 86);
+    party.sub!.setOrigin(0, 0.5).setX(-MENU_W / 2 + 86);
+    save.team.slice(0, 3).forEach((s, j) => party.add(menuHero(this, 108 + j * 43, 26, s.tank, 1.95)));
+    const updateTraining = () => {
+      const n = trainingNotice(save), active = save.training?.slots.filter(Boolean).length ?? 0;
+      party.sub!.setText(n ? '新しい閃き ×' + n : '強化・装備　訓練 ' + active + ' / ' + trainingSlots(save))
+        .setColor(n ? '#ffdf74' : '#b7efff');
+    };
+    updateTraining();
+    this.time.addEvent({ delay: 2000, loop: true, callback: updateTraining });
     // はじめての人への道しるべ・受け取れる物の札（ボタンの右上に貼る）
     const badge = (i: number, text: string) => {
       const y = MENU_Y + i * MENU_STEP - MENU_H / 2 - (i === 0 ? 15 : 0);
@@ -190,7 +213,7 @@ export class TitleScene extends Phaser.Scene {
     // 今日の収集イベントのポスター（ロゴの下）。タップで入場（DECISIONS 470）
     const today = todayDailyPoster();
     const dleft = dailyEventLeft(save);
-    eventPoster(this, 242, 586, 400, 162, {
+    eventPoster(this, 356, 586, 628, 162, {
       poster: today.poster,
       title: today.title,
       tag: '今日の収集イベント',
@@ -200,21 +223,7 @@ export class TitleScene extends Phaser.Scene {
     })
       .setDepth(15)
       .setName('title-daily-poster');
-    const train = new NeonButton(this, 564, 586, {
-      w: 212, h: 162, label: '訓練', sub: ' ', size: 26, subSize: 18, accent: COLORS.cyan, fill: 0x14364b,
-      onPress: () => this.scene.start('Training', {}),
-    }).setName('title-training').setDepth(15);
-    train.add(this.add.image(0, -33, 'training').setDisplaySize(92, 92));
-    train.label.setY(20);
-    train.sub!.setY(52);
-    const updateTraining = () => {
-      const n = trainingNotice(save), active = save.training?.slots.filter(Boolean).length ?? 0;
-      train.sub!.setText(n ? '閃きあり  ×' + n : active ? '訓練中  ' + active + ' / ' + trainingSlots(save) : '放置でレベルUP')
-        .setColor(n ? '#ffdf74' : '#b7efff');
-    };
-    updateTraining();
-    this.time.addEvent({ delay: 2000, loop: true, callback: updateTraining });
-    if (codexReadyCount(save) > 0) badge(4, `報酬 ×${codexReadyCount(save)}`);
+    if (save.totalPulls === 0 && save.battlesWon > 0) badge(4, '初召喚');
     menuDock(this, { backing: true });
     walletBar(this, 1262, 8, { size: 18, stroke: '#10204a' });
     textJP(this, 1262, 38, 'ダイヤ：召喚　金貨：強化', 13, 0xffffff).setOrigin(1, 0).setStroke('#10204a', 4);

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { partyTabs } from './partyTabs';
 import { heroTypeIcon } from './heroType';
 import { TRAINING } from '../data/training';
 import { TANKS } from '../data/tanks';
@@ -15,7 +16,7 @@ import { requestSheets } from '../rendering/sheetLoader';
 import { menuHero, PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { pauseCoveredBackdrop } from './menuBg';
 import { powerSaveMaxOn } from './settings';
-import { COLORS, NeonButton, drawBar, drawFrame, fadeIn, headerBar, openModal, textJP } from './widgets';
+import { COLORS, NeonButton, drawBar, drawFrame, fadeIn, openModal, textJP } from './widgets';
 import type { Modal } from './widgets';
 
 const BLUE = 0x86edff;
@@ -52,7 +53,7 @@ export class TrainingScene extends Phaser.Scene {
       pauseCoveredBackdrop(this);
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.textures.remove('training_yard'));
     }
-    headerBar(this, '訓練場', 'アプリを閉じても成長　Lv1 から 3日で Lv30');
+    partyTabs(this, 'Training', () => this.scene.start('Select', data?.back ?? { mode: 'vsAi', edit: true }));
     textJP(this, 1242, 28, '訓練中も出撃できます', 20, COLORS.yellow).setOrigin(1, 0.5);
     const footer = this.add.graphics();
     footer.fillStyle(0x101023, 0.92).fillRect(-640, 630, 2560, 480);
@@ -62,7 +63,7 @@ export class TrainingScene extends Phaser.Scene {
     textJP(this, 328, 689, '装備の追加効果を1つ習得。次からは残す効果を選べます。', 19, COLORS.text).setOrigin(0, 0.5);
     new NeonButton(this, 116, 675, {
       w: 184, h: 62, label: '戻る', size: 24, accent: COLORS.magenta,
-      onPress: () => data?.back ? this.scene.start('Select', data.back) : this.scene.start('Title'),
+      onPress: () => this.scene.start('Title'),
     }).setName('training-back');
     new NeonButton(this, 1146, 675, {
       w: 210, h: 62, label: '閃きとは？', size: 23, accent: BLUE, onPress: () => this.explain(),
