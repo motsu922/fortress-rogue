@@ -2636,7 +2636,7 @@ export class Battle {
       owner.stats.hits++;
     }
     this.gearOnHit(owner, r.hitType === 'weak');
-    this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount: damage, hitType: r.hitType, x, y, hpAfter: t.hp, range: rb > 1.001 ? rb : undefined });
+    this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount: damage, hitType: r.hitType, x, y, hpAfter: t.hp, range: rb > 1.001 ? rb : undefined, linkedBy: p.links });
     if (t.hp <= 0) {
       this.onKill(owner);
       this.destroy(t, 'hp');
@@ -2683,7 +2683,8 @@ export class Battle {
     } else this.assistHit(t, o, true);
   }
 
-  private resolveImpact(p: Projectile, col: Collision): void {
+  // 覚醒の追撃は連鎖した本人に記録。追撃そのものの弾の性能は変えない。
+  private resolveImpact(p: Projectile, col: Collision, linkedBy: readonly number[] | undefined = p.links): void {
     if (col.kind === 'out') {
       this.emit({ type: 'projectileLost', tick: this.tick, projId: p.id, x: col.x, y: col.y, ...(col.spent ? { spent: true } : {}) });
       return;
@@ -2922,7 +2923,7 @@ export class Battle {
           owner.stats.hits++;
         }
       }
-      this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount: r.damage, hitType: r.hitType, x: col.x, y: col.y, hpAfter: t.hp, range: r.range });
+      this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount: r.damage, hitType: r.hitType, x: col.x, y: col.y, hpAfter: t.hp, range: r.range, linkedBy });
       if (r.reflected) this.counterHit(t, owner, Math.round(r.damage * TEAM_PLAY.wing.reflect));
       if (r.healBack && t.hp > 0) this.healUnit(t, t, r.healBack);
       if (t.hp > 0 && t.team !== owner.team && r.hitType !== 'chain' && r.hitType !== 'poison') this.markPrey(owner, t);
@@ -3162,7 +3163,7 @@ export class Battle {
     const boom = (w: WarheadDef, weaponId: WeaponId, px: number, py: number, tankId?: number) => {
       points.push({ x: px, y: py });
       const kp: Projectile = { id: -(100000 + this.awakenSeq++), ownerId: owner.id, weaponId, generation: 1, x: px, y: py, vx: 0, vy: 0, t: 1, prevVy: 0, warhead: w, alive: false };
-      this.resolveImpact(kp, tankId !== undefined ? { kind: 'tank', x: px, y: py, tankId } : { kind: 'terrain', x: px, y: py, prevX: px, prevY: py - 1 });
+      this.resolveImpact(kp, tankId !== undefined ? { kind: 'tank', x: px, y: py, tankId } : { kind: 'terrain', x: px, y: py, prevX: px, prevY: py - 1 }, [ssrId]);
     };
     const status = (t: TankState, kind: 'vuln' | 'sleep', value: number) => this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind, value, x: t.x, y: t.y });
     const hit = (t: TankState) => ({ x: t.x, y: t.y - (this.defOf(t).hitbox.h ?? 14) / 2 });
@@ -3230,7 +3231,7 @@ export class Battle {
           t.hp = 0;
           t.stats.damageTaken += dmg;
           owner.stats.damageDealt += dmg;
-          this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount: dmg, hitType: 'weak', x: t.x, y: t.y - 10, hpAfter: 0 });
+          this.emit({ type: 'damage', tick: this.tick, unitId: t.id, sourceId: owner.id, amount: dmg, hitType: 'weak', x: t.x, y: t.y - 10, hpAfter: 0, linkedBy: [ssrId] });
           this.onKill(owner);
           this.destroy(t, 'hp');
         }

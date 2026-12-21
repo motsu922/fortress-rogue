@@ -53,13 +53,18 @@ describe('連鎖（味方の弾が体を通り抜けると、その味方の効�
 
   it('騎士を通り抜けた銃弾は威力が上がり、連鎖の知らせが出る', () => {
     const plain = shoot(lineUp(null));
-    const linked = shoot(lineUp('guardian'));
+    const party = lineUp('guardian');
+    const linked = shoot(party);
     expect(plain.links.length).toBe(0);
     expect(linked.links.length).toBe(1);
     expect(linked.links[0]).toMatchObject({ unitId: 1, sourceId: 0, name: LINK_BY_BASE.guardian.name });
     expect(plain.dealt).toBeGreaterThan(0);
     expect(linked.dealt).toBeGreaterThan(plain.dealt * 1.2);
     expect(linked.g.stats.links).toBe(1);
+    const [shooter, ally] = party.contrib.performance([0, 1]);
+    expect(shooter.dealt).toBe(linked.dealt);
+    expect(shooter.chain).toBe(0);
+    expect(ally.chain).toBe(linked.dealt);
   });
 
   it('魔物にも連鎖がある：ボスは覚醒つき・どれも威力の上乗せつき（DECISIONS 180・181）', async () => {

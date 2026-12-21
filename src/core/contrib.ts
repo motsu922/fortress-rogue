@@ -36,6 +36,15 @@ interface UnitView {
 
 /** 記録に使う出来事の形（BattleEvent の一部だけを読む） */
 type Ev = { type: string; [k: string]: unknown };
+type Damage = { unitId: number; sourceId: number; amount: number; hpAfter: number; linkedBy?: readonly number[] };
+
+export interface PerformanceRow {
+  id: number;
+  dealt: number;
+  prevented: number;
+  chain: number;
+  mvp: boolean;
+}
 
 const zero = (): ContribRow => ({ dealt: 0, healed: 0, prevented: 0, denied: 0, buff: 0, granted: 0, total: 0 });
 
@@ -49,6 +58,7 @@ export class ContribLedger {
   private lastHit = new Map<number, number>();
   /** 1手番あたりの平均与ダメージを出すため：本人が出した与ダメージ（取り分を分ける前）と手番の数 */
   private rawDealt = new Map<number, number>();
+  private chain = new Map<number, number>();
   private turns = new Map<number, number>();
   private skipped = new Map<number, number>();
   /** 奪った手番（あとで HP に換算する） */
@@ -102,7 +112,7 @@ export class ContribLedger {
     for (const u of units) if (!this.team.has(u.id)) this.team.set(u.id, u.team);
     switch (e.type) {
       case 'damage':
-        this.onDamage(e as unknown as { unitId: number; sourceId: number; amount: number; hpAfter: number });
+        this.onDamage(e as unknown as Damage);
         break;
       case 'heal': {
         const h = e as unknown as { unitId: number; sourceId: number; amount: number };
@@ -155,7 +165,10 @@ export class ContribLedger {
         break;
       }
     }
-    for (const u of units) this.hp.set(u.id, u.hp);
+    // HP を引いてから damage より先に演出（反撃、目覚めなど）が届いても、被弾前の値を残す。
+    for (const u of units) {
+      if (u.hp >= (this.hp.get(u.id) ?? 0) || (e.unitId === u.id && (e.type === 'damage' || e.type === 'destroyed'))) this.hp.set(u.id, u.hp);
+    }
   }
 
   private onStatus(s: { unitId: number; sourceId: number; kind: string; value: number }): void {
@@ -200,16 +213,24 @@ export class ContribLedger {
     }
   }
 
-  private onDamage(d: { unitId: number; sourceId: number; amount: number; hpAfter: number }): void {
+  private onDamage(d: Damage): void {
     const f = this.factors.get(d.unitId) ?? [];
     this.factors.delete(d.unitId);
     const st = this.team.get(d.sourceId);
     const tt = this.team.get(d.unitId);
     if (st === undefined || st === tt) return;
     const before = this.hp.get(d.unitId) ?? d.hpAfter + d.amount;
-    const actual = Math.max(0, Math.min(d.amount, before - d.hpAfter));
+    const actual = Math.max(0, Math.min(d.amount, before - Math.max(0, d.hpAfter)));
     this.lastHit.set(d.unitId, d.sourceId);
     this.rawDealt.set(d.sourceId, (this.rawDealt.get(d.sourceId) ?? 0) + actual);
+    // 連鎖させた味方への実績。発射者自身の使い魔・自動付与は除く。2人なら端数は先に通った人へ。
+    if (actual && d.linkedBy?.length) {
+      const helpers = d.linkedBy.filter((id) => id !== d.sourceId && this.team.get(id) === st);
+      helpers.forEach((id, i) => {
+        const share = Math.floor(actual / helpers.length) + (i < actual % helpers.length ? 1 : 0);
+        this.chain.set(id, (this.chain.get(id) ?? 0) + share);
+      });
+    }
     // 強化の取り分：掛かった順に分ける
     const ups = f.filter((x) => x.m > 1 && x.id >= 0 && x.id !== d.sourceId);
     let own = actual;
@@ -238,6 +259,21 @@ export class ContribLedger {
         run *= x.m;
       }
     }
+  }
+
+  /** 勝利画面用。発射者の与ダメージと、仲間の連鎖による支援を別々に称える。ティア測定の配分は変えない。 */
+  performance(ids: readonly number[]): PerformanceRow[] {
+    const rows = ids.map((id) => ({
+      id, dealt: this.rawDealt.get(id) ?? 0, prevented: Math.round(this.rows.get(id)?.prevented ?? 0),
+      chain: this.chain.get(id) ?? 0, mvp: false,
+    }));
+    const score = (r: PerformanceRow) => r.dealt + r.prevented + r.chain;
+    // 同点は与ダメージ、さらに同点は編成順。
+    if (rows.length) {
+      const best = rows.reduce((a, b) => score(b) > score(a) || (score(b) === score(a) && b.dealt > a.dealt) ? b : a);
+      best.mvp = true;
+    }
+    return rows;
   }
 
   /** 戦闘の終わりにまとめる：奪った手番を HP に換算して、合計を出す */

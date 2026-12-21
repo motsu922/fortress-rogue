@@ -875,7 +875,8 @@ test('遠征：地図のマスを選ぶと戦闘、勝つとHPを持ったまま
     b.checkEnd();
   });
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Result'), null, { timeout: 20_000 });
-  await tapLogical(page, 640, 560); // 遠征の地図へ
+  await revealRewards(page);
+  await tapNamedIn(page, 'Result', 'to-expedition');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Expedition'));
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('fortress-rogue.save.v1') ?? '{}').run);
   const r1 = await saved();
@@ -1433,6 +1434,70 @@ test('シノ：構え直し・取り消し・離して発動、煙幕・紅月�
   expect(after.cut).toBe(false);
   expect(after.hp).toBeLessThan(hpBefore);
   await page.waitForFunction(() => !(window as unknown as { __battleScene: Scene }).__battleScene.children.getByName('shino-veil'));
+});
+
+test('勝利の主役：分割立ち絵とMVPを見てから経験値とドロップを開き、二重に受け取らない', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/?speed=2');
+  type App = { __game: Phaser.Game; __battleScene: import('../src/ui/BattleScene').BattleScene; __result: { performance: import('../src/core/contrib').PerformanceRow[] } };
+  await page.waitForFunction(() => (window as unknown as App).__game?.scene.isActive('Title'));
+  await page.evaluate(() => {
+    const g = (window as unknown as App).__game;
+    g.scene.stop('Title');
+    const team = ['shino', 'elf_archer', 'guardian'].map(tankId => ({ tankId, pilotId: null }));
+    g.scene.start('Battle', { config: { mode: 'vsAi', team, allyControl: 'all', difficulty: 'normal', formation: '1', enemyCount: 1, stageId: 'meadow', seed: 11 } });
+  });
+  await page.waitForFunction(() => (window as unknown as App).__battleScene?.battle);
+  await page.waitForTimeout(750);
+  await page.evaluate(() => {
+    const s = (window as unknown as App).__battleScene;
+    const b = s.battle;
+    // テスト用に戦績を固定。戦闘の計算から連鎖が記録されることは links.test で検証。
+    const enemy = { id: 99, hp: 8000, team: 1 };
+    const units = [...b.tanks, enemy];
+    const ledger = b.contrib;
+    ledger.onEvent({ type: 'turnStart', unitId: 0 }, units);
+    for (const [sourceId, amount, linkedBy] of [[0, 2350, []], [1, 940, [2]], [2, 553, [1]]] as const) {
+      enemy.hp -= amount;
+      ledger.onEvent({ type: 'damage', unitId: 99, sourceId, amount, hpAfter: enemy.hp, linkedBy }, units);
+      Object.assign(b.tanks[sourceId].stats, { damageDealt: amount, hits: 1, shots: 1 });
+    }
+    ledger.onEvent({ type: 'intercept', guardId: 2, saved: 720 }, units);
+    s.drops.push({ id: 'w_sword', rarity: 'SR', lv: 3, unitId: 4, x: 0, y: 0 });
+    const end = b as unknown as { destroy(t: object, cause: string): void; checkEnd(): boolean };
+    for (const t of b.tanks) if (t.team !== 0 && t.alive) end.destroy(t, 'hp');
+    end.checkEnd();
+  });
+  await page.waitForFunction(() => (window as unknown as App).__game.scene.isActive('Result'));
+  await page.waitForFunction(() => ['shino', 'elf_archer', 'guardian'].every(k => (window as unknown as App).__game.textures.exists('portrait_' + k)));
+  await page.waitForTimeout(1350);
+  const info = await page.evaluate(() => {
+    const w = window as unknown as App;
+    const scene = w.__game.scene.getScene('Result');
+    const group = scene.children.getByName('victory-team') as Phaser.GameObjects.Container;
+    return {
+      mvp: w.__result.performance.filter(row => row.mvp).map(row => row.id),
+      scores: ['0-dealt', '2-prevented', '1-chain'].map(k => (group.getByName('victory-' + k) as Phaser.GameObjects.Text).text),
+      loot: !!scene.children.getByName('loot-gear-0'),
+    };
+  });
+  expect(info).toEqual({ mvp: [0], scores: ['2,350', '720', '553'], loot: false });
+  const first = await saveData(page);
+  expect(first.gear.some((g: { id: string }) => g.id === 'w_sword')).toBe(true);
+  expect(first.units.find((u: { tank: string }) => u.tank === 'shino').xp).toBeGreaterThan(0);
+  await page.screenshot({ path: 'e2e/screenshots/victory-mvp.png' });
+  await revealRewards(page);
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: 'e2e/screenshots/victory-rewards.png' });
+  const after = await saveData(page);
+  expect(after.coins).toBe(first.coins);
+  expect(after.units).toEqual(first.units);
+  expect(after.gear).toEqual(first.gear);
+  await tapNamedIn(page, 'Result', 'loot-gear-0');
+  await tapNamedIn(page, 'Result', 'modal-close');
+  await tapNamedIn(page, 'Result', 'retry-team');
+  await page.waitForFunction(() => (window as unknown as App).__game.scene.isActive('Select'));
+  expect(await page.evaluate(() => (window as unknown as App).__game.textures.exists('result-victory'))).toBe(false);
 });
 
 test('戦利品の比較で装備してから編成に戻っても報酬は一度だけ', async ({ page }) => {
@@ -2002,6 +2067,7 @@ test('ストーリー：会話→編成→戦闘→★とダイヤ→戦闘の�
   expect(r.story.stars).toBeGreaterThanOrEqual(1);
   expect(r.gems).toBeGreaterThanOrEqual(50);
   await page.waitForTimeout(400);
+  await revealRewards(page);
   // 勝ったあとの広告で報酬2倍（DECISIONS 416）：テストの仮の広告を最後まで見ると、金貨と素材をもう一度
   const before = await saveData(page);
   await page.screenshot({ path: 'e2e/screenshots/result-ad-double.png' });
@@ -2048,6 +2114,7 @@ test('対戦：ライバル英雄3人と戦い、勝つとランクポイント�
   const s = await saveData(page);
   expect(s.arena.points).toBe(20);
   expect(s.arena.wins).toBe(1);
+  await revealRewards(page);
   await tapLogical(page, 640, 570); // 対戦へ
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Arena'));
 });
@@ -2137,6 +2204,16 @@ test('ミッション：タイトルから開き、ログインボーナスと�
   expect(s.daily.claimed).toEqual(['m_login']);
   await page.screenshot({ path: 'e2e/screenshots/daily.png' });
 });
+
+async function revealRewards(page: Page) {
+  await tapNamedIn(page, 'Result', 'victory-next');
+  // ソフトウェア描画では初回の立ち絵の転送だけで400msを超える場合がある。
+  await page.waitForFunction(() => {
+    const scene = (window as unknown as { __game: Phaser.Game }).__game.scene.getScene('Result');
+    const group = scene.children.getByName('victory-team') as Phaser.GameObjects.Container;
+    return group.alpha < .34 && !scene.children.getByName('victory-next');
+  });
+}
 
 /** 名前の付いたボタンを、画面上の位置を調べて押す */
 const tapNamedIn = async (page: Page, scene: string, name: string) => {
@@ -2812,6 +2889,7 @@ test('混戦：対戦の画面から入り、4組で戦って順位でポイン�
   expect(r.place).toBe(1);
   expect(r.delta).toBe(30);
   await page.screenshot({ path: 'e2e/screenshots/melee-result.png' });
+  await revealRewards(page);
   await tapLogical(page, 640, 570); // 混戦へ
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Melee'));
 });
@@ -2965,6 +3043,7 @@ test('日替わりの収集イベント：タイトルのポスターから入�
   expect(r.dailyEvent).toBeTruthy();
   const s = await saveData(page);
   expect(s.dailyEvent.used).toBe(2);
+  await revealRewards(page);
   await page.screenshot({ path: 'e2e/screenshots/daily_event_result.png' });
 });
 

@@ -44,6 +44,7 @@ import type { GearDrop } from '../meta/drops';
 import { PILOTS } from '../data/pilots';
 import { DROP_LEGEND_KEY, gearIcon } from './gearIcon';
 import { FONT_JP, css, textJP } from './widgets';
+import { loadPortrait } from './portrait';
 import type { TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import { flashTarget, iaiHits, iaiRoute, smokeLanding } from '../combat/iai';
@@ -4285,6 +4286,8 @@ export class BattleScene extends Phaser.Scene {
         haptic(e.result === 'victory' ? 'success' : 'failure');
         const win = e.result === 'victory';
         if (win) {
+          // 勝利が決まってから、紙吹雪の間に今回の仲間だけを読み込む。
+          for (const t of this.battle.tanks) if (t.team === PLAYER_TEAM) loadPortrait(this, t.defId, () => {});
           // 勝利の見せ場（DECISIONS 477）：生き残った味方へカメラが寄り、みんなで跳ねる。HUD は勝利の紋章と紙吹雪
           const alive = this.battle.tanks.filter((t) => t.team === PLAYER_TEAM && t.alive);
           alive.forEach((t, i) => this.views[t.id]?.cheer(0.5 + i * 0.12));
