@@ -30,6 +30,7 @@ export interface UnitSetup {
   noExecute?: boolean;
   /** ストーリーの重要な敵のわざ（DECISIONS 476）：数値は変えず、わざを作り変える */
   bossKit?: BossKitId;
+  bossStage?: string;
   /** 連鎖を弱める（ストーリーの雑魚の魔物。英雄とボスはそのまま。DECISIONS 434・436）：none＝連鎖なし、easy・normal＝その難しさの魔物の連鎖 */
   mobLink?: MobLinkLevel;
   /** 遠征：開始時のHP（最大HPに対する割合。省略時は満タン） */
@@ -343,6 +344,7 @@ export type BattleResult = 'victory' | 'defeat';
 export type TurnEffectKind = 'keg' | 'sanctuary' | 'healZone' | 'fireZone' | 'frostZone' | 'poison' | 'bloom' | 'regen' | 'rally';
 
 export type BattleEvent =
+  | { type: 'bossStrike'; tick: number; unitId: number; stage: string; x: number; y: number }
   | { type: 'skillUsed'; tick: number; unitId: number; weaponId: WeaponId }
   | { type: 'turnStart'; tick: number; unitId: number; wind: number; turn: number }
   | {

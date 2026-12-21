@@ -29,6 +29,8 @@ import type { StatSkill, StatSkillKind, TankDef, TankId } from '../data/tanks';
 import { ABYSS_ARMY, HAIL, FIELD_PULSE, SANCTUARY_SAVE, WEAPONS, isSwordMove, scaleWeaponArea } from '../data/weapons';
 import { GEAR_CAP, GEAR_LOW_HP, HEAD_STREAK_MAX } from '../data/gear';
 import { evolveWeapon, evolvedWeapons, signatureOf } from '../data/evolutions';
+import { bossArt, BOSS_ARTS } from '../data/bossArts';
+import { strikeAt, strikeZones, type StrikeZone } from '../combat/bossStrike';
 import { applyBossKit } from '../data/storyBosses';
 import type { TurretKind, WarheadDef, WeaponDef, WeaponId } from '../data/weapons';
 import type { Collision, GateView, HitboxView, PhysicsEnv, Projectile } from '../physics/projectile';
@@ -2371,9 +2373,52 @@ export class Battle {
     return this.flashLeft > 0 ? 1 - this.flashLeft / FLASH_TICKS : null;
   }
 
+  private bossTurns = new Map<number, number>();
+  bossStrike?: { stage: string; zones: StrikeZone[]; ticks: number; owner: TankState; wave: number[]; hits: { target: TankState; tick: number }[] };
+
+  private startBossStrike(owner: TankState) {
+    const stage = this.setup.units[owner.id]?.bossStage;
+    if (!stage || !bossArt(stage, owner.defId) || owner.controller !== 'ai' || !owner.alive || owner.sleepSkip || this.phase !== 'aiming') return;
+    const n = (this.bossTurns.get(owner.id) ?? 0) + 1;
+    this.bossTurns.set(owner.id, n);
+    if (n % 3 !== 2) return;
+    const enemies = this.tanks.filter(t => t.alive && !t.dormant && !t.hidden && t.team !== owner.team);
+    const center = (t: TankState) => ({ x: t.x, y: t.y - this.defOf(t).hitbox.h / 2 });
+    const options = enemies.map(t => {
+      const aim = center(t);
+      const zones = strikeZones(stage, center(owner), aim);
+      const hits = enemies.map(target => {
+        const box = hitboxOf(target, this.defOf(target));
+        const seconds = Math.min(...zones.map(z => strikeAt(stage, z, box)));
+        return { target, tick: Math.ceil(seconds / FIXED_DT) };
+      }).filter(h => Number.isFinite(h.tick));
+      return { aim, zones, hits };
+    });
+    const best = options.sort((a,b) => b.hits.length - a.hits.length)[0];
+    if (!best?.hits.length) return;
+    owner.facing = best.aim.x < owner.x ? -1 : 1;
+    this.bossStrike = { stage, zones: best.zones, ticks: 0, owner, wave: [], hits: best.hits };
+    this.phase = 'settling';
+    this.actionFired = this.endRequested = true;
+    this.settleTicks = 0;
+    owner.stats.shots++;
+    this.emit({ type: 'bossStrike', stage, tick: this.tick, unitId: owner.id, ...best.aim });
+  }
+
   // ---------- 進行 ----------
   step(): void {
     if (this.phase === 'over') return;
+    if (this.bossStrike) {
+      const s = this.bossStrike;
+      this.tick++;
+      s.ticks++;
+      for (const { target, tick } of s.hits) {
+        if (tick !== s.ticks || !target.alive || !s.owner.alive || this.dodgeByDecoy(s.owner, target)) continue;
+        this.blastHit(s.owner, target, this.teamAttack(s.owner, target, BOSS_ARTS[s.stage].base), s.wave, true);
+      }
+      if (s.ticks * FIXED_DT >= 1.69 + Math.max(...s.zones.map(z => z.delay))) this.bossStrike = undefined;
+      return;
+    }
     if (this.flashLeft > 0) {
       this.tick++;
       if (--this.flashLeft === 0) {
@@ -5394,6 +5439,7 @@ export class Battle {
     if (this.hasMobs && t.team === PLAYER_TEAM && !first) this.rareTick();
     this.pulseEffects(t);
     this.emit({ type: 'turnStart', tick: this.tick, unitId: t.id, wind: this.wind, turn: this.turn });
+    this.startBossStrike(t);
   }
 
   /** 手番の開始時（リアルタイムでは一定間隔）に働く効果：毒・祈り（回復）・号令 */

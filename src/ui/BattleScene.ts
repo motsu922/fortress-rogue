@@ -27,6 +27,7 @@ import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/typ
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
 import { BOSS_STAGE, STAGES, battleStageScale, getStage } from '../data/stages';
 import { bgmForStage } from '../data/bgm';
+import { bossArt, BOSS_ARTS } from '../data/bossArts';
 import { storyBossKit } from '../data/storyBosses';
 import { LINK_STACK_POWER, LINK_TIER_COLOR, LINK_TIER_NAME, linkFor, linkIconKey, linkLookKey, linkShort, lookOf, STORY_MOB_LINK } from '../data/links';
 import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS, TANKS, weaponLabel } from '../data/tanks';
@@ -325,6 +326,7 @@ export class BattleScene extends Phaser.Scene {
     this.acc = 0;
     this.lastWall = 0;
     this.hitStop = 0;
+    this.bossFx = undefined;
     this.special = undefined;
     this.flashCues = [];
     this.castEvents = undefined;
@@ -431,6 +433,7 @@ export class BattleScene extends Phaser.Scene {
           firepowerMult: (cfg.arena?.uid || cfg.melee ? 1 : ENEMY_DAMAGE[cfg.difficulty]) * (cfg.swarm && !e.mob ? STORY_SWARM.eliteDamage : cfg.story && !cfg.swarm ? STORY_ENEMY_DAMAGE : 1),
           // ストーリーの敵は頭に当てても一撃必殺にしない（DECISIONS 346）
           ...(cfg.story ? { noExecute: true } : {}),
+          ...(cfg.story && bossArt(cfg.story.stageId, e.tankId) ? { bossStage: cfg.story.stageId } : {}),
           // ストーリーの重要な敵のわざ（DECISIONS 476）
           ...(cfg.story && storyBossKit(cfg.story.stageId, e.tankId) ? { bossKit: storyBossKit(cfg.story.stageId, e.tankId) } : {}),
           // ストーリーの雑魚の魔物は連鎖を弱める。英雄の敵とボスはそのまま（DECISIONS 434・436）
@@ -2120,7 +2123,8 @@ export class BattleScene extends Phaser.Scene {
       // セミリアルタイム：戦闘速度（1〜3倍）。人が狙っている間は等倍。同じ固定ステップを多く回すだけ
       const fast = this.battle.atb && this.battle.phase !== 'aiming' ? this.atbSpeed : 1;
       // 倍速でも大技の間を保つ。紅月一閃は戦闘の刻みを進め、キャラと粒子だけをゆっくり動かす。
-      if (this.battle.flashProgress !== null) speed = FLASH_SPEED / SIM_SPEED;
+      if (this.battle.bossStrike) speed = Math.min(1.6, fast) / SIM_SPEED;
+      else if (this.battle.flashProgress !== null) speed = FLASH_SPEED / SIM_SPEED;
       else if (this.battle.bloomProgress !== null) speed = BLOOM_SPEED / SIM_SPEED;
       else if (this.special?.kind === 'night') speed = 1460 / NIGHT_MS / SIM_SPEED;
       else if (this.special?.breathShot?.alive || this.battle.hailSeconds !== null) speed = 1 / SIM_SPEED;
@@ -2221,6 +2225,7 @@ export class BattleScene extends Phaser.Scene {
     const finishing = this.battle.result === 'victory' && this.endedAt - this.finishAt < 900 && this.time.now - this.endedAt < 360 / SIM_SPEED;
     this.effects.update(motionDt * (finishing ? 0.35 : 1));
     this.updateCamera(realDt);
+    this.drawBossArt();
     if (this.special && !this.special.update(cam, deltaMs, this.battle.bloomProgress, this.battle.hailSeconds)) {
       this.special.destroy();
       this.special = undefined;
@@ -2562,6 +2567,70 @@ export class BattleScene extends Phaser.Scene {
       if (!breathContact(c, { x: t.x, y: t.y, w: h.w, h: h.h })) continue;
       g.lineStyle(2 * px, 0xffdb6e, 1).strokeEllipse(t.x, t.y - h.h / 2, h.w + 12 * px, h.h + 10 * px);
     }
+  }
+
+  private bossFx?: { layer: Phaser.GameObjects.Container; marks: Phaser.GameObjects.Graphics; films: (Phaser.GameObjects.Image | undefined)[]; fired: boolean };
+
+  private drawBossArt() {
+    const strike = this.battle.bossStrike;
+    if (!strike) {
+      if (this.bossFx) {
+        this.bossFx.layer.destroy(true);
+        this.bossFx = undefined;
+        this.focus = null;
+        this.setZoom(this.userZoom, false, true);
+      }
+      return;
+    }
+    const film = BOSS_ARTS[strike.stage].film;
+    if (!this.bossFx) {
+      const layer = this.add.container(0, 0).setDepth(SPECIAL_BACKDROP_DEPTH).setName('boss-art');
+      const marks = this.add.graphics();
+      layer.add(marks);
+      const films = strike.zones.map(() => {
+        const im = filmSprite(this, film);
+        if (im) layer.add(im);
+        return im;
+      });
+      this.bossFx = { layer, marks, films, fired: false };
+    }
+    const fx = this.bossFx, elapsed = strike.ticks * FIXED_DT;
+    const g = fx.marks.clear();
+    const intensity = Math.max(0, Math.min(1, elapsed * 5, (1.69 + strike.zones.at(-1)!.delay - elapsed) * 4));
+    g.fillStyle(0x0b061f, .66 * intensity).fillRect(-2000, -2000, 6000, 5000);
+    if (!fx.fired && elapsed >= (film === 'amethyst' ? .49 : film === 'cleave' ? .37 : .62)) {
+      fx.fired = true;
+      this.views[strike.owner.id]?.fire(true);
+      this.shake(6, 230);
+      audio.impactBass(95);
+      audio.impact(film === 'shatter' ? 'hit_ice' : 'hit_flame', .8);
+    }
+    strike.zones.forEach((z, i) => {
+      const t = (elapsed - z.delay) / 1.69;
+      const im = fx.films[i];
+      im?.setVisible(t >= 0 && t < 1);
+      if (t < 0 || t >= 1) return;
+      const frame = filmFrame(t);
+      const alpha = Math.min(1, t * 10, (1-t)*4);
+      im?.setPosition(z.x, z.y).setFrame(frame).setAlpha(alpha);
+      g.lineStyle(2, 0xffc664, alpha * .85).fillStyle(0xff4433, .12 * alpha);
+      if (z.cone) {
+        const c = z.cone;
+        g.beginPath().moveTo(c.x,c.y).arc(c.x,c.y,c.reach,c.angle-c.half,c.angle+c.half).closePath().fillPath().strokePath();
+        const front = (u: number) => Math.min(1, Math.max(0, (u-.29)*1.69/.52));
+        const baked = front((frame+.5)/24);
+        const width = c.reach * 16/12 * (baked ? front(t)/baked : 1);
+        im?.setOrigin(2.3/16,.5).setRotation(c.angle).setDisplaySize(width,width*9/16);
+      } else if (film === 'venom' || film === 'shatter') {
+        g.fillCircle(z.x,z.y,z.rx).strokeCircle(z.x,z.y,z.rx);
+        im?.setDisplaySize(z.rx*4,z.rx*2.25);
+      } else {
+        g.fillRect(z.x-z.rx,z.y-z.ry,z.rx*2,z.ry*2).strokeRect(z.x-z.rx,z.y-z.ry,z.rx*2,z.ry*2);
+        if (film === 'eclipse') im?.setDisplaySize(z.rx*9,z.ry*2.25);
+        else if (film === 'quake') im?.setOrigin(.5,.34).setDisplaySize(z.rx*2.15,z.ry*3);
+        else im?.setDisplaySize(z.rx*2.46,z.ry*3);
+      }
+    });
   }
 
   private drawGuide() {
@@ -3404,6 +3473,18 @@ export class BattleScene extends Phaser.Scene {
         this.startCinematic(t.x, y, zoom, Math.round(accent.duration * 0.66), accent.slow);
         break;
       }
+      case 'bossStrike': {
+        const boss = this.tank(e.unitId);
+        const art = BOSS_ARTS[e.stage];
+        const cone = art.film === 'amethyst';
+        const x = cone ? (boss.x + e.x) / 2 : e.x;
+        const y = cone ? (boss.y + e.y) / 2 : e.y;
+        this.focus = { x, y, until: this.time.now + 2200 };
+        this.setZoom(Math.min(1.65, 1100 / (Math.abs(e.x - x) * 2 + 280)), false, true);
+        this.popup({ x, y: y - 100, text: art.name, color: 0xffda89, big: true });
+        audio.impactBass(70);
+        break;
+      }
       case 'turnStart': {
         const t = this.tank(e.unitId);
         // 手番の途中で手動にしたキャラは、この手番から手動（DECISIONS 335）
@@ -3416,7 +3497,7 @@ export class BattleScene extends Phaser.Scene {
         this.hookMode = false;
         this.jumpMode = false;
         audio.turn(t.controller === 'human');
-        if (t.controller !== 'human') this.ai.begin(t.id);
+        if (t.controller !== 'human' && !this.battle.bossStrike) this.ai.begin(t.id);
         this.events.emit('turnStart', e);
         break;
       }

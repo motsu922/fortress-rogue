@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { Battle } from '../src/core/battle';
 import type { UnitSetup } from '../src/core/types';
 import { BOSS_KITS, STORY_BOSS_KITS, storyBossKit } from '../src/data/storyBosses';
+import { BOSS_ARTS } from '../src/data/bossArts';
+import { strikeAt, strikeZones } from '../src/combat/bossStrike';
 import { STORY } from '../src/data/story';
 import { TANKS } from '../src/data/tanks';
 import type { TankId } from '../src/data/tanks';
@@ -45,5 +47,44 @@ describe('ストーリーの重要な敵のわざ（DECISIONS 476）', () => {
     expect(first.weaponFor(first.tanks[1], 'meteor').warhead.turret?.kind).toBe('shadow');
     expect(first.weaponFor(first.tanks[1], 'airstrike').airstrike?.bombs).toBe(5);
     expect(later.weaponFor(later.tanks[1], 'airstrike').airstrike?.bombs).toBe(7);
+  });
+});
+
+describe('章ボスの広範囲攻撃', () => {
+  const stages = STORY.flatMap(c => c.stages).filter(s => s.boss);
+  it('全ボスと専用の大技が対応する', () => {
+    expect(stages.map(s => s.id)).toEqual(Object.keys(BOSS_ARTS));
+    for (const s of stages) expect(s.enemies.some(e => e.id === BOSS_ARTS[s.id].owner)).toBe(true);
+  });
+  for (const s of stages) it(s.id + ' は2手目に予告してから一度命中し、次の手番に進む', () => {
+    const art = BOSS_ARTS[s.id];
+    const team = units(art.owner, false);
+    team[1].bossStage = s.id;
+    const b = new Battle({ seed: 19, stageId: s.stageId, mode: 'vsAi', units: team, playerFirst: true, atb: true });
+    const [ally, enemy] = b.tanks;
+    const hp = ally.hp;
+    for (let i=0; i<15000 && !b.bossStrike; i++) {
+      if (b.phase === 'aiming') b.apply({ type: 'endTurn' });
+      b.step();
+    }
+    expect(b.bossStrike?.owner).toBe(enemy);
+    expect(b.eventLog.filter(e => e.type === 'turnStart' && e.unitId === enemy.id)).toHaveLength(2);
+    for (let i=0; i<30; i++) b.step();
+    expect(ally.hp).toBe(hp);
+    for (let i=0; i<300; i++) b.step();
+    expect(ally.hp).toBeLessThan(hp);
+    expect(b.bossStrike).toBeUndefined();
+    expect(b.eventLog.filter(e => e.type === 'damage' && e.unitId === ally.id)).toHaveLength(1);
+    expect(b.phase).not.toBe('settling');
+  });
+  it('地割れは高所に届かず、冥府の柱の隙間は安全。扇は背後に当たらない', () => {
+    const at = (stage: string, x: number, y: number) =>
+      Math.min(...strikeZones(stage, { x: 0, y: 200 }, { x: 300, y: 200 })
+        .map(z => strikeAt(stage, z, { x, y, w: 16, h: 30 })));
+    expect(at('5-6',300,50)).toBe(Infinity);
+    expect(at('8-6',300,50)).toBeLessThan(1);
+    expect(at('8-6',400,200)).toBe(Infinity);
+    expect(at('3-6',-100,200)).toBe(Infinity);
+    expect(at('3-6',100,200)).toBeLessThan(at('3-6',500,200));
   });
 });

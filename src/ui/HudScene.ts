@@ -1665,7 +1665,8 @@ export class HudScene extends Phaser.Scene {
 
   private onTurnStart(e: Extract<BattleEvent, { type: 'turnStart' }>) {
     const t = this.bs.battle.tanks[e.unitId];
-    if (!t) return;
+    // ボスの大技名と手番バナーを重ねない。
+    if (!t || this.bs.battle.bossStrike) return;
     if (this.bs.realtime) {
       // リアルタイム：開始の合図と操作の説明だけ
       if (t.team === PLAYER_TEAM && this.weaponsFor !== t.id) this.buildWeaponButtons(t);

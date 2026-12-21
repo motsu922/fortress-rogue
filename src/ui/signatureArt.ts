@@ -1,11 +1,16 @@
 import type Phaser from 'phaser';
+import { bossArt, type BossFilm } from '../data/bossArts';
 import type { TankId } from '../data/tanks';
 import { filmOf, type Film } from '../data/skillFilms';
 import { blend } from '../rendering/blend';
 
 const prefix = 'skill-film-';
-export function requestSkillFilms(scene: Phaser.Scene, units: readonly { tankId: TankId }[]) {
-  const films = new Set(units.map(u => filmOf(u.tankId)).filter((v): v is Film => !!v));
+export function requestSkillFilms(scene: Phaser.Scene, units: readonly { tankId: TankId; bossStage?: string }[]) {
+  const films = new Set<Film | BossFilm>();
+  for (const u of units) {
+    const name = u.bossStage ? bossArt(u.bossStage, u.tankId)?.film : filmOf(u.tankId);
+    if (name) films.add(name);
+  }
   const big = [...films].filter(f => f !== 'flare' && f !== 'prism').length;
   // 通常は高精細版。SSRが4種類以上同時に出る場合は1本約3.4MiBに抑える。
   const keep = new Set<string>();
@@ -26,7 +31,7 @@ export function requestSkillFilms(scene: Phaser.Scene, units: readonly { tankId:
   }
 }
 
-export function filmSprite(scene: Phaser.Scene, film: Film) {
+export function filmSprite(scene: Phaser.Scene, film: Film | BossFilm) {
   const key = prefix + film;
   if (!scene.textures.exists(key)) return;
   const sprite = scene.add.image(0, 0, key, 0).setName(key).setBlendMode(blend.glow);

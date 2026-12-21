@@ -3770,3 +3770,49 @@ test('対戦の入れ替えは毎日初回無料、再入場後も広告完了�
   await tap('arena-ad-close');
   expect(await seed()).toBe(first + 2);
 });
+
+for (const [stage, tankId, film] of [
+  ['1-6','orc_chief','cleave'], ['2-6','hydra','venom'], ['3-6','dragon','amethyst'],
+  ['4-6','golem','shatter'], ['5-6','cyclops','quake'], ['8-6','abyss_summoner','eclipse'],
+]) test('章ボス演出 ' + film, async ({ page }) => {
+  type App = { __game: Phaser.Game; __battleScene: import('../src/ui/BattleScene').BattleScene };
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false }));
+    localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({
+      version: 1, starRule: 2, units: [{ uid: 'u0', tank: 'storm', stars: 3, xp: 0, skills: {} }],
+      team: [{ unit: 'u0', tank: 'storm' }], tutorial: { battle: true }, story: { stars: { '1-5': 1 } },
+    }));
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as App).__game?.scene.isActive('Title'));
+  await page.evaluate(([id, boss]) => {
+    const g = (window as unknown as App).__game;
+    g.scene.stop('Title');
+    g.scene.start('Battle', { config: { mode: 'vsAi', story: { stageId: id }, team: [{ tankId: 'storm', pilotId: null }],
+      enemies: [{ tankId: boss }], allyControl: 'all', difficulty: 'normal', formation: '1',
+      enemyCount: 1, stageId: 'lair', seed: 12 } });
+  }, [stage,tankId]);
+  await page.waitForFunction(() => (window as unknown as App).__battleScene?.isPlayerTurn);
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => {
+    const b = (window as unknown as App).__battleScene.battle;
+    for (let i = 0; i < 10000 && !b.bossStrike; i++) {
+      if (b.phase === 'aiming') b.apply({ type: 'endTurn' });
+      b.step();
+    }
+    if (!b.bossStrike) throw Error('大技未発動');
+  });
+  await page.waitForFunction(key => {
+    const s = (window as unknown as App).__battleScene;
+    const c = s.children.getByName('boss-art') as Phaser.GameObjects.Container;
+    return c?.getByName('skill-film-' + key) && (s.battle.bossStrike?.ticks ?? 0) >= 98;
+  }, film, { timeout: 10000 });
+  await page.screenshot({ path: 'e2e/screenshots/boss-' + film + '.png' });
+  await page.waitForFunction(() => {
+    const s = (window as unknown as App).__battleScene;
+    return !s.children.getByName('boss-art') && !s.battle.bossStrike && s.battle.tanks[0].stats.damageTaken > 0;
+  }, null, { timeout: 10000 });
+  expect(errors).toEqual([]);
+});
