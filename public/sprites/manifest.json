@@ -419,38 +419,38 @@
     },
     "goblin_archer": {
       "file": "goblin_archer.png",
-      "frameWidth": 104,
-      "frameHeight": 64,
-      "anchorY": 0.9688,
-      "scale": 0.5,
+      "frameWidth": 120,
+      "frameHeight": 80,
+      "anchorY": 0.975,
+      "scale": 0.418,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 9,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 6,
+          "frames": 8,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 7,
+          "frames": 6,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 3,
+          "frames": 2,
           "fps": 12,
           "loop": false
         },
@@ -467,44 +467,42 @@
           "loop": false
         }
       },
-      "missing": [
-        "aim"
-      ]
+      "missing": []
     },
     "goblin_bomber": {
       "file": "goblin_bomber.png",
-      "frameWidth": 128,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
-      "scale": 0.5,
+      "frameWidth": 136,
+      "frameHeight": 80,
+      "anchorY": 0.975,
+      "scale": 0.431,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 9,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 6,
+          "frames": 8,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 7,
+          "frames": 6,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 3,
+          "frames": 2,
           "fps": 12,
           "loop": false
         },
@@ -516,49 +514,47 @@
         },
         "cast": {
           "row": 6,
-          "frames": 8,
+          "frames": 7,
           "fps": 14,
           "loop": false
         }
       },
-      "missing": [
-        "aim"
-      ]
+      "missing": []
     },
     "goblin_shaman": {
       "file": "goblin_shaman.png",
-      "frameWidth": 104,
-      "frameHeight": 64,
-      "anchorY": 0.9688,
-      "scale": 0.5,
+      "frameWidth": 128,
+      "frameHeight": 88,
+      "anchorY": 0.9773,
+      "scale": 0.365,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 3,
+          "frames": 9,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 6,
+          "frames": 8,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 8,
+          "frames": 6,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 3,
+          "frames": 2,
           "fps": 12,
           "loop": false
         },
@@ -570,14 +566,12 @@
         },
         "cast": {
           "row": 6,
-          "frames": 8,
+          "frames": 7,
           "fps": 14,
           "loop": false
         }
       },
-      "missing": [
-        "aim"
-      ]
+      "missing": []
     },
     "orc_warrior": {
       "file": "orc_warrior.png",
@@ -689,32 +683,32 @@
     },
     "dragon": {
       "file": "dragon.png",
-      "frameWidth": 160,
-      "frameHeight": 104,
-      "anchorY": 0.9808,
-      "scale": 1.5,
+      "frameWidth": 264,
+      "frameHeight": 240,
+      "anchorY": 0.9917,
+      "scale": 0.906,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 9,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 4,
+          "frames": 8,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 7,
+          "frames": 6,
           "fps": 18,
           "loop": false
         },
@@ -737,9 +731,7 @@
           "loop": false
         }
       },
-      "missing": [
-        "aim"
-      ]
+      "missing": []
     },
     "necromancer": {
       "file": "necromancer.png",
@@ -797,32 +789,32 @@
     },
     "cyclops": {
       "file": "cyclops.png",
-      "frameWidth": 168,
-      "frameHeight": 152,
-      "anchorY": 0.9868,
-      "scale": 1.0,
+      "frameWidth": 440,
+      "frameHeight": 240,
+      "anchorY": 0.9917,
+      "scale": 0.794,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 9,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 4,
+          "frames": 8,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 7,
+          "frames": 6,
           "fps": 18,
           "loop": false
         },
@@ -834,49 +826,47 @@
         },
         "death": {
           "row": 5,
-          "frames": 3,
+          "frames": 5,
           "fps": 8,
           "loop": false
         },
         "cast": {
           "row": 6,
-          "frames": 5,
+          "frames": 7,
           "fps": 14,
           "loop": false
         }
       },
-      "missing": [
-        "aim"
-      ]
+      "missing": []
     },
     "golem": {
       "file": "golem.png",
-      "frameWidth": 104,
-      "frameHeight": 88,
-      "anchorY": 0.9773,
-      "scale": 1.5,
+      "frameWidth": 416,
+      "frameHeight": 200,
+      "anchorY": 0.99,
+      "scale": 0.74,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 9,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 4,
+          "frames": 8,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 7,
+          "frames": 6,
           "fps": 18,
           "loop": false
         },
@@ -899,38 +889,36 @@
           "loop": false
         }
       },
-      "missing": [
-        "aim"
-      ]
+      "missing": []
     },
     "hydra": {
       "file": "hydra.png",
-      "frameWidth": 336,
-      "frameHeight": 200,
-      "anchorY": 0.99,
-      "scale": 1.0,
+      "frameWidth": 312,
+      "frameHeight": 192,
+      "anchorY": 0.9896,
+      "scale": 1.286,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 9,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 4,
+          "frames": 8,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 7,
+          "frames": 6,
           "fps": 18,
           "loop": false
         },
@@ -942,7 +930,7 @@
         },
         "death": {
           "row": 5,
-          "frames": 3,
+          "frames": 5,
           "fps": 8,
           "loop": false
         },
@@ -953,9 +941,7 @@
           "loop": false
         }
       },
-      "missing": [
-        "aim"
-      ]
+      "missing": []
     },
     "seraph_knight": {
       "file": "seraph_knight.png",
@@ -1905,32 +1891,32 @@
     },
     "shadow_guard": {
       "file": "shadow_guard.png",
-      "frameWidth": 112,
-      "frameHeight": 80,
-      "anchorY": 0.975,
-      "scale": 0.5,
+      "frameWidth": 128,
+      "frameHeight": 96,
+      "anchorY": 0.9792,
+      "scale": 0.507,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 9,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 6,
+          "frames": 8,
           "fps": 10,
           "loop": true
         },
         "aim": {
           "row": 2,
-          "frames": 4,
+          "frames": 3,
           "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 7,
+          "frames": 6,
           "fps": 18,
           "loop": false
         },
@@ -1948,14 +1934,12 @@
         },
         "cast": {
           "row": 6,
-          "frames": 4,
+          "frames": 7,
           "fps": 14,
           "loop": false
         }
       },
-      "missing": [
-        "aim"
-      ]
+      "missing": []
     },
     "shadow_hunter": {
       "file": "shadow_hunter.png",
@@ -3111,38 +3095,38 @@
     },
     "dark_elf_sniper": {
       "file": "dark_elf_sniper.png",
-      "frameWidth": 144,
+      "frameWidth": 128,
       "frameHeight": 80,
       "anchorY": 0.975,
-      "scale": 0.6,
+      "scale": 0.643,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 9,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 6,
+          "frames": 8,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 7,
+          "frames": 6,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 3,
+          "frames": 2,
           "fps": 12,
           "loop": false
         },
@@ -3159,9 +3143,7 @@
           "loop": false
         }
       },
-      "missing": [
-        "aim"
-      ]
+      "missing": []
     },
     "troll": {
       "file": "troll.png",
@@ -3806,35 +3788,35 @@
       "frameWidth": 128,
       "frameHeight": 80,
       "anchorY": 0.975,
-      "scale": 0.5,
+      "scale": 0.522,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 9,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 6,
+          "frames": 8,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 7,
+          "frames": 6,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 3,
+          "frames": 2,
           "fps": 12,
           "loop": false
         },
@@ -3846,14 +3828,12 @@
         },
         "cast": {
           "row": 6,
-          "frames": 8,
+          "frames": 7,
           "fps": 14,
           "loop": false
         }
       },
-      "missing": [
-        "aim"
-      ]
+      "missing": []
     },
     "dragonblood_shaman": {
       "file": "dragonblood_shaman.png",
@@ -4181,38 +4161,38 @@
     },
     "dragonblood_giant": {
       "file": "dragonblood_giant.png",
-      "frameWidth": 168,
-      "frameHeight": 104,
-      "anchorY": 0.9808,
-      "scale": 1.5,
+      "frameWidth": 424,
+      "frameHeight": 248,
+      "anchorY": 0.9919,
+      "scale": 0.783,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 9,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 6,
+          "frames": 8,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 7,
+          "frames": 6,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 3,
+          "frames": 2,
           "fps": 12,
           "loop": false
         },
@@ -4229,44 +4209,42 @@
           "loop": false
         }
       },
-      "missing": [
-        "aim"
-      ]
+      "missing": []
     },
     "dragonblood_hydra": {
       "file": "dragonblood_hydra.png",
-      "frameWidth": 304,
-      "frameHeight": 208,
-      "anchorY": 0.9904,
-      "scale": 1.0,
+      "frameWidth": 312,
+      "frameHeight": 240,
+      "anchorY": 0.9917,
+      "scale": 1.212,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 4,
+          "frames": 9,
           "fps": 6,
           "loop": true
         },
         "walk": {
           "row": 1,
-          "frames": 6,
+          "frames": 8,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
           "loop": false
         },
         "attack": {
           "row": 3,
-          "frames": 7,
+          "frames": 6,
           "fps": 18,
           "loop": false
         },
         "hit": {
           "row": 4,
-          "frames": 3,
+          "frames": 2,
           "fps": 12,
           "loop": false
         },
@@ -4283,9 +4261,7 @@
           "loop": false
         }
       },
-      "missing": [
-        "aim"
-      ]
+      "missing": []
     },
     "dragon_soulfire": {
       "file": "dragon_soulfire.png",
