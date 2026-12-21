@@ -35,16 +35,16 @@ EYE = {
     'guardian': 12.5, 'storm': 11, 'vulcan': 12.5, 'vulcan_titan': 12, 'phantom_mirage': 12.5,
     'phantom': 12, 'medic': 13, 'crimson_sword': 13, 'dragonblood': 11, 'seraph_knight': 11,
     'elf_archer': 13, 'shadow_hunter': 11.5, 'storm_dragoon': 11, 'dusk_mage': 11.5, 'frost_witch': 12,
-    'moon_witch': 12, 'star_princess': 11, 'anemone': 11.5, 'iron_gunner': 11.5, 'cat_blades': 12.5,
-    'shadow_assassin': 12.5, 'shino': 11, 'glen': 11, 'setsuna': 12, 'hood_sword': 12.2, 'sakura_miko': 13, 'twilight_priest': 12,
+    'moon_witch': 11, 'star_princess': 11, 'anemone': 11.5, 'iron_gunner': 11.5, 'cat_blades': 12.5,
+    'shadow_assassin': 12.5, 'shino': 11, 'glen': 11, 'setsuna': 11, 'hood_sword': 12.2, 'sakura_miko': 13, 'twilight_priest': 12,
     'flower_fairy': 11, 'moon_huntress': 11.5, 'powder_alchemist': 12.5, 'time_alchemist': 11.7,
     'gold_alchemist': 12.3, 'quick_gunner': 11, 'magic_marksman': 10.5, 'cannon_princess': 12,
-    'acrobat': 11, 'saint': 13, 'harmonia': 12, 'marionetta': 11.5, 'rookie_guard': 11.5,
+    'acrobat': 11, 'saint': 13, 'harmonia': 11, 'marionetta': 11, 'rookie_guard': 11.5,
     'gambler': 12, 'apprentice_mage': 11.5, 'porter': 22, 'clock_tinker': 11.5,
     # DECISIONS 558：シノは結い髪の先ではなく顔の幅をレンと比較。ミャオは耳、サクヤは髪飾りを除く。
     # 最近の8人も対象に含める。顔幅を合わせたときに元の倍率が合う英雄は12相当。
-    'life_mage': 12, 'magnet_tinker': 12, 'firework_maker': 12, 'flag_captain': 12,
-    'zakar': 12, 'drax_hunter': 11.5, 'baldo': 12, 'olga': 12,
+    'life_mage': 11, 'magnet_tinker': 12, 'firework_maker': 12, 'flag_captain': 12,
+    'zakar': 11, 'drax_hunter': 11.5, 'baldo': 12, 'olga': 11,
     # abyss_knight・smoke_alchemist は兜・仮面で目が見えないので身長でそろえる
 }
 
