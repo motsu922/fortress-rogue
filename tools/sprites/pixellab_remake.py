@@ -93,12 +93,16 @@ def reproportion(f: np.ndarray, neck: int, head_k: float, body_k: float, cols: t
     return out[y0:y1 + 1, x0:x1 + 1]
 
 
-def cmd_start(key: str, neck: int | None = None, head_k: float = 1.0, body_k: float = 1.0, cols: tuple[int, int] | None = None) -> None:
-    man = json.loads((SPRITES / 'manifest.json').read_text(encoding='utf-8'))['units'][key]
-    im = np.array(Image.open(SPRITES / man['file']).convert('RGBA'))
-    row = man['animations']['idle']['row']
-    fw, fh = man['frameWidth'], man['frameHeight']
-    f = im[row * fh:(row + 1) * fh, 0:fw]
+def cmd_start(key: str, neck: int | None = None, head_k: float = 1.0, body_k: float = 1.0, cols: tuple[int, int] | None = None,
+              src: Path | None = None) -> None:
+    if src is not None:  # 1から描き直した立ち姿（DECISIONS 600。art/source/pixellab/<key>_base.png）
+        f = np.array(Image.open(src).convert('RGBA'))
+    else:
+        man = json.loads((SPRITES / 'manifest.json').read_text(encoding='utf-8'))['units'][key]
+        im = np.array(Image.open(SPRITES / man['file']).convert('RGBA'))
+        row = man['animations']['idle']['row']
+        fw, fh = man['frameWidth'], man['frameHeight']
+        f = im[row * fh:(row + 1) * fh, 0:fw]
     x0, y0, x1, y1 = bbox(f)
     f = f[y0:y1 + 1, x0:x1 + 1]
     if neck is not None:
@@ -185,6 +189,7 @@ def main() -> None:
     s.add_argument('--head', type=float, default=1.0, help='頭の倍率')
     s.add_argument('--body', type=float, default=1.0, help='体（あごより下）の縦の倍率')
     s.add_argument('--cols', type=lambda v: tuple(int(x) for x in v.split(',')), help='頭の列の範囲 x0,x1（肩当てなどを外す）')
+    s.add_argument('--from', dest='src', type=Path, help='今の待機絵の代わりに使う立ち姿の PNG（1から描き直した絵）')
     s = sub.add_parser('sheet')
     s.add_argument('key')
     s.add_argument('zip', type=Path)
@@ -194,7 +199,7 @@ def main() -> None:
     s.add_argument('out', type=Path)
     a = ap.parse_args()
     if a.cmd == 'start':
-        cmd_start(a.key, a.neck, a.head, a.body, a.cols)
+        cmd_start(a.key, a.neck, a.head, a.body, a.cols, a.src)
     elif a.cmd == 'sheet':
         cmd_sheet(a.key, a.zip, a.name)
     else:

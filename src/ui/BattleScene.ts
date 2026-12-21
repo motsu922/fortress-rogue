@@ -956,7 +956,7 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  // ---------- セミリアルタイムの照準（DECISIONS 596・600） ----------
+  // ---------- セミリアルタイムの照準（DECISIONS 596・601） ----------
   /** 長押しの発射ボタンを使う戦闘。キーボードでは従来の時間式も使える。 */
   get fortressAim(): boolean {
     return this.battle.atb && !AUTO_PLAYER;

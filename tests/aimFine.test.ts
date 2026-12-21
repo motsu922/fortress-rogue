@@ -6,7 +6,7 @@ import { WEAPONS } from '../src/data/weapons';
 import { isStraightShot, stepProjectile, straightRange } from '../src/physics/projectile';
 import { Terrain } from '../src/terrain/terrain';
 
-describe('弓を引く距離と発射の強さ（DECISIONS 600）', () => {
+describe('弓を引く距離と発射の強さ（DECISIONS 601）', () => {
   it('中心の内側は発射不可。境界からは距離に比例し、引き過ぎても100まで', () => {
     expect(drawPower(0)).toBe(0);
     expect(drawPower(DRAW_CANCEL_PX - 0.01)).toBe(0);
