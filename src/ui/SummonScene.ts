@@ -12,7 +12,7 @@ import type { PilotId } from '../data/pilots';
 import { TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
 import { PORTRAIT_H, hasPortrait, portraitKey } from '../data/portraits';
-import { PORTRAIT_FOCUS } from '../data/portraitFocus';
+import { portraitCrop } from '../data/portraitFocus';
 import { Effects } from '../effects/effects';
 import { soulIcon } from './soulIcon';
 import { initialStars } from '../meta/collection';
@@ -332,10 +332,7 @@ export class SummonScene extends Phaser.Scene {
         const sc = (picH * 2.3) / src.height;
         const cw = Math.min(src.width, (GRID_W - 12) / sc);
         const ch = picH / sc;
-        // キャラごとの顔のあたり（DECISIONS 425）。無ければ上の端・横の真ん中
-        const [fx, fy] = PORTRAIT_FOCUS[t.id] ?? [src.width / 2, 12];
-        const x0 = Phaser.Math.Clamp(fx - cw / 2, 0, src.width - cw);
-        const y0 = Phaser.Math.Clamp(fy - 12, 0, src.height - ch);
+        const { x: x0, y: y0 } = portraitCrop(t.id, cw, ch);
         const img = this.add.image(0, 0, key).setOrigin(0, 0).setScale(sc);
         img.setCrop(x0, y0, cw, ch);
         img.setPosition(-(x0 + cw / 2) * sc, -GRID_H / 2 + 6 - y0 * sc);

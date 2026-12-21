@@ -1965,7 +1965,25 @@ test('ストーリー：会話→編成→戦闘→★とダイヤ→戦闘の�
   await tapNamedIn(page, 'Story', 'story-go'); // 出陣（ステージの詳細）
   await page.waitForTimeout(300);
   await tapLogical(page, 640, 300); // 会話を1つ進める
+  // 章の絵への切り替えが完了してから確認する。
+  await page.waitForFunction(() => {
+    const game = (window as unknown as { __game: Phaser.Game }).__game;
+    const root = game.scene.getScene('Story').children.getByName('dialogue') as Phaser.GameObjects.Container;
+    const bg = root.getByName('dialogue-art') as Phaser.GameObjects.Container;
+    if (bg.list.length !== 1) return false;
+    const img = (bg.list[0] as Phaser.GameObjects.Container).list[0] as Phaser.GameObjects.Image | undefined;
+    return img?.texture.key === 'story_ch1' && img.alpha === 1 && bg.alpha === 1;
+  });
   await page.screenshot({ path: 'e2e/screenshots/story-dialogue.png' });
+  await tapLogical(page, 640, 300);
+  await page.waitForFunction(() => {
+    const game = (window as unknown as { __game: Phaser.Game }).__game;
+    const root = game.scene.getScene('Story').children.getByName('dialogue') as Phaser.GameObjects.Container;
+    const bg = root.getByName('dialogue-art') as Phaser.GameObjects.Container;
+    return game.textures.exists('portrait_storm') && bg.alpha < 1;
+  });
+  await page.waitForTimeout(280);
+  await page.screenshot({ path: 'e2e/screenshots/story-speaker.png' });
   await tapNamedIn(page, 'Story', 'dialogue-skip'); // スキップ
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   await tapLogical(page, 1130, 676);
@@ -2328,6 +2346,40 @@ const ch1Save = (stars: Record<string, number>, mage: boolean) => ({
   materials: {},
   story: { stars },
   tutorial: { battle: 2 },
+});
+
+test('ストーリーの敵も発言時だけ会話用の立ち絵を読み込む', async ({ page }) => {
+  await page.addInitScript((v) => {
+    localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({ quality: 'low', bgm: false }));
+    localStorage.setItem('fortress-rogue.save.v1', JSON.stringify(v));
+  }, ch1Save({ '1-1': 1 }, true));
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: import('phaser').Game }).__game?.scene.isActive('Title'));
+  await tapLogical(page, 940, 168);
+  await page.waitForFunction(() => (window as unknown as { __game?: import('phaser').Game }).__game?.scene.isActive('Story'));
+  await page.waitForTimeout(300);
+  await tapNamedIn(page, 'Story', 'stage-1-2');
+  await tapNamedIn(page, 'Story', 'story-go');
+  const portraitKeys = () => page.evaluate(() => {
+    const game = (window as unknown as { __game: import('phaser').Game }).__game;
+    const dialogue = game.scene.getScene('Story').children.getByName('dialogue') as import('phaser').GameObjects.Container | null;
+    const keys: string[] = [];
+    for (const layer of dialogue?.list ?? []) {
+      if (layer.type !== 'Container') continue;
+      for (const child of (layer as import('phaser').GameObjects.Container).list) {
+        if (child.type === 'Image') keys.push((child as import('phaser').GameObjects.Image).texture.key);
+      }
+    }
+    return keys;
+  });
+  await expect.poll(portraitKeys).toContain('portrait_guardian');
+  const key = 'portrait_story_goblin_bomber';
+  expect(await page.evaluate((k) => (window as unknown as { __game: import('phaser').Game }).__game.textures.exists(k), key)).toBe(false);
+  await tapLogical(page, 600, 400);
+  await expect.poll(portraitKeys).toContain(key);
+  await page.waitForTimeout(280);
+  await page.screenshot({ path: 'e2e/screenshots/story-enemy-dialogue.png' });
+  await tapNamedIn(page, 'Story', 'dialogue-skip');
 });
 
 test('はじめての案内：1-2 の前にキャラ強化（書をもらって使う）', async ({ page }) => {

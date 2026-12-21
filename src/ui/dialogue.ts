@@ -5,6 +5,7 @@
  */
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
+import { PORTRAIT_FOCUS } from '../data/portraitFocus';
 import { talkFit, type StoryFace } from '../data/portraits';
 import type { StoryLine } from '../data/story';
 import { TANKS } from '../data/tanks';
@@ -31,7 +32,7 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
   const dim = scene.add.rectangle(640, 360, 2560, 1440, 0x08060c, 0.8).setInteractive();
   root.add(dim);
   // 一枚絵の背景（行の cg で切り替え。'none' で消す）
-  const cgLayer = scene.add.container(0, 0);
+  const cgLayer = scene.add.container(0, 0).setName('dialogue-art');
   root.add(cgLayer);
   let cgNow = '';
   const setCg = (id: StoryLine['cg']) => {
@@ -62,7 +63,7 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
   root.add([name, body, next]);
   // 左右に立つ人：入れ替わったときだけ描き直す
   const side: Record<'l' | 'r', { who: string; obj: Phaser.GameObjects.GameObject | null }> = { l: { who: '', obj: null }, r: { who: '', obj: null } };
-  // face：ストーリーにだけ出る人の立ち絵（キャラの絵より優先。DECISIONS 432）
+  // 会話専用の立ち絵があるときはそちらを優先する。
   const place = (k: 'l' | 'r', who: TankId | null, face?: StoryFace) => {
     const s = side[k];
     const tag = face ? `face:${face}` : (who ?? '');
@@ -76,7 +77,8 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
       load((key) => {
         if (!root.active || side[k].who !== tag) return;
         // 絵ごとの余白の違いをならして、大きさ・頭の高さ・横の位置をそろえる（DECISIONS 430）
-        const fit = talkFit(portraitBox(scene, key), k === 'r');
+        const id = face ?? who;
+        const fit = talkFit(portraitBox(scene, key), k === 'r', id ? PORTRAIT_FOCUS[id]?.[1] : undefined);
         const img = scene.add.image(x, fit.footY, key).setOrigin(fit.originX, fit.originY).setScale(fit.scale).setFlipX(k === 'r');
         stage.add(img);
         side[k].obj = img;
@@ -105,6 +107,11 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
     i++;
     if (i >= lines.length) return finish();
     const l = lines[i];
+    // 場面が切り替わる語りは一枚絵だけを見せ、話し始めたら立ち絵に視線を移す。
+    if (l.cg && l.cg !== cgNow) {
+      place('l', null);
+      place('r', null);
+    }
     setCg(l.cg);
     if (l.who !== 'narr' || l.face) {
       const k = l.right ? 'r' : 'l';
@@ -112,6 +119,7 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
       speaking = k;
     } else speaking = null;
     tint();
+    cgLayer.setAlpha(side.l.who || side.r.who ? 0.3 : 1);
     const n = speakerName(l);
     name.setText(n);
     plate.clear();

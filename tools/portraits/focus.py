@@ -1,6 +1,7 @@
-"""一枚絵の「顔のあたり」を探して、召喚の札の切り出し位置の表（src/data/portraitFocus.ts）を作る（DECISIONS 425）。
+"""旧版の立ち絵で頭の上端を推測するための資料用ツール（DECISIONS 425）。
+現行版の src/data/portraitFocus.ts は両目の位置を手で指定する（DECISIONS 613）。この出力で上書きしない。
 
-使い方: python3 -I tools/portraits/focus.py public/portraits src/data/portraitFocus.ts
+旧版の調査例  python3 -I tools/portraits/focus.py public/portraits oldFocus.ts
 - 上から見て、不透明な画素が MIN_W 以上ある最初の行を頭の上とみる（杖の先・弓の端のような細い物は飛ばす）。
 - 横の中心は、頭の上から BAND 行ぶんの不透明な画素の平均の位置。
 - 手で直したい所は OVERRIDE に書く。

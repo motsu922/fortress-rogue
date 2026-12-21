@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { heroTypeIcon } from './heroType';
 import { PORTRAIT_H, PORTRAIT_W, hasPortrait, portraitKey, portraitUrl, storyFaceKey, storyFaceUrl, type StoryFace } from '../data/portraits';
+import { portraitCrop } from '../data/portraitFocus';
 import { TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
 import { COLORS, textJP } from './widgets';
@@ -56,9 +57,6 @@ export function portraitBox(scene: Phaser.Scene, key: string): PortraitBox {
   BOX.set(key, box);
   return box;
 }
-function contentTop(scene: Phaser.Scene, key: string): number {
-  return (portraitBox(scene, key).top * scene.textures.get(key).getSourceImage().height) / PORTRAIT_H;
-}
 
 /** 一枚絵を必要になったときに読み込む（起動を重くしない）。読み込めたら cb。失敗したら何もしない */
 export function loadPortrait(scene: Phaser.Scene, id: TankId, cb: (key: string) => void) {
@@ -66,7 +64,7 @@ export function loadPortrait(scene: Phaser.Scene, id: TankId, cb: (key: string) 
   loadPortraitFile(scene, portraitKey(id), portraitUrl(id), cb);
 }
 
-/** ストーリーにだけ出る人の立ち絵を読み込む（DECISIONS 432） */
+/** 会話用の人物・魔物を登場時に読み込む（DECISIONS 432・613） */
 export function loadStoryFace(scene: Phaser.Scene, id: StoryFace, cb: (key: string) => void) {
   loadPortraitFile(scene, storyFaceKey(id), storyFaceUrl(id), cb);
 }
@@ -97,13 +95,8 @@ export function portraitInBox(scene: Phaser.Scene, container: Phaser.GameObjects
     if (!hit.active) return;
     // zoom：枠いっぱいに収めたうえでさらに拡大（上半身のアップなど）
     const s = Math.max(w / PORTRAIT_W, h / PORTRAIT_H) * (opts.zoom ?? 1);
-    const img = scene.add.image(x + w / 2, y + h / 2, key).setScale(s);
-    // はみ出す分は上下で切る。絵は台紙の下にそろえてあるので、絵の上端（頭）から少し上を見せる（focusY は上端の上の余白の割合）
-    const dh = PORTRAIT_H * s - h;
-    const top = contentTop(scene, key);
-    const cropY = Math.max(0, Math.min(dh / s, top - (opts.focusY ?? 0.05) * PORTRAIT_H));
-    img.y = y + h / 2 + dh / 2 - cropY * s;
-    const cropX = (PORTRAIT_W * s - w) / 2 / s;
+    const { x: cropX, y: cropY } = portraitCrop(id, w / s, h / s, 0.3 + (opts.focusY ?? 0.04));
+    const img = scene.add.image(x - cropX * s, y - cropY * s, key).setOrigin(0).setScale(s);
     img.setCrop(cropX, cropY, w / s, h / s);
     container.addAt(img, container.getIndex(hit));
   });

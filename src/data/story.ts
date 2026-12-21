@@ -17,7 +17,7 @@ export interface StoryLine {
   right?: boolean;
   /** 名前の表示を変える（「？？？」など） */
   name?: string;
-  /** ストーリーにだけ出る人の立ち絵を出す（バルド・オルガ・ザカール・ドラクス。キャラの絵より優先。DECISIONS 432） */
+  /** 会話用の立ち絵をキャラの絵より優先する（DECISIONS 432・613） */
   face?: StoryFace;
   /** この行から後ろに一枚絵の背景を出す（'none' で消す）。public/story/<id>.webp。DECISIONS 178 */
   cg?: StoryArt | 'none';
@@ -110,7 +110,7 @@ export const STORY: StoryChapter[] = [
         enemies: [{ id: 'goblin_archer' }, { id: 'goblin_bomber' }, { id: 'goblin_shield' }],
         before: [
           { who: K, text: '川沿いの土手……いかにも待ち伏せされそうな場所だな。' },
-          { who: 'goblin_bomber', text: 'ギギッ！ ニンゲン、ドカンするー！', right: true },
+          { who: 'goblin_bomber', face: 'goblin_bomber', text: 'ギギッ！ ニンゲン、ドカンするー！', right: true },
           { who: A, text: '爆弾持ちがいる！ 盾の後ろから投げてくるよ、高く撃って越えよう！' },
         ],
         after: [
@@ -127,7 +127,7 @@ export const STORY: StoryChapter[] = [
         id: '1-3', no: 3, name: '丘の呪術師', stageId: 'hills', difficulty: 'easy', turnGoal: 7,
         enemies: [{ id: 'goblin_shaman' }, { id: 'goblin_archer' }, { id: 'goblin_bomber' }],
         before: [
-          { who: 'goblin_shaman', text: 'カケラ、カエセ……カケラ、ワレラノ チカラ……', right: true },
+          { who: 'goblin_shaman', face: 'goblin_shaman', text: 'カケラ、カエセ……カケラ、ワレラノ チカラ……', right: true },
           { who: A, text: '呪術師が仲間を強くしてる。先にあいつを狙おう！' },
           { who: K, text: '突っ込んで道を開く。援護は頼んだ！' },
         ],
@@ -142,7 +142,7 @@ export const STORY: StoryChapter[] = [
         enemies: [{ id: 'orc_warrior' }, { id: 'orc_warrior' }, { id: 'goblin_shaman' }],
         before: [
           { who: 'narr', text: '赤く染まる渓谷。崖の上から、重い足音が近づいてくる。' },
-          { who: 'orc_warrior', text: 'グオオ！ 小さき者ども、ここは通さん！', right: true },
+          { who: 'orc_warrior', face: 'orc_warrior', text: 'グオオ！ 小さき者ども、ここは通さん！', right: true },
           { who: M, text: 'オーク……！ 足場ごと吹き飛ばしてやるわ。' },
         ],
         after: [
@@ -155,7 +155,7 @@ export const STORY: StoryChapter[] = [
         enemies: [{ id: 'orc_warrior' }, { id: 'goblin_bomber' }, { id: 'harpy' }, { id: 'goblin_shield' }],
         before: [
           { who: A, text: '橋の向こうに砦が見える！ でも、空からも来るよ！' },
-          { who: 'harpy', text: 'キィィ！ 落ちろ、落ちろ！', right: true },
+          { who: 'harpy', face: 'harpy', text: 'キィィ！ 落ちろ、落ちろ！', right: true },
           { who: C, text: '足もとに気をつけて。橋が崩れたら谷底です！' },
         ],
         after: [
@@ -166,13 +166,13 @@ export const STORY: StoryChapter[] = [
         id: '1-6', no: 6, name: '断崖の族長', stageId: 'fortress', difficulty: 'normal', turnGoal: 10, boss: true,
         enemies: [{ id: 'orc_chief' }, { id: 'troll' }, { id: 'orc_warrior' }],
         before: [
-          { who: 'orc_chief', text: 'かけらは俺のものだ。この力で、草原も村も、ぜんぶ俺の国にしてやる！', right: true },
+          { who: 'orc_chief', face: 'orc_chief', text: 'かけらは俺のものだ。この力で、草原も村も、ぜんぶ俺の国にしてやる！', right: true },
           { who: A, text: 'そんなこと、させない！' },
           { who: M, text: 'トロルまで連れてるなんて……でも、負ける気はしないわ。' },
           { who: C, text: '三人なら、大丈夫です。行きましょう！' },
         ],
         after: [
-          { who: 'orc_chief', text: 'ぐ……かけらは、まだ……空の、上に……', right: true },
+          { who: 'orc_chief', face: 'orc_chief', text: 'ぐ……かけらは、まだ……空の、上に……', right: true },
           { who: A, text: '空の上？ かけらが、まだたくさんあるってこと？' },
           { who: C, text: '黄昏の高原を越えた先に、浮遊島への道があると聞いたことがあります。' },
           { who: 'narr', text: '一行は、かけらの残りを求めて高原へ向かう。第1章 完。' },
@@ -219,11 +219,11 @@ export const STORY: StoryChapter[] = [
         id: '2-3', no: 3, name: '鬼火の谷', stageId: 'canyon', difficulty: 'normal', turnGoal: 9,
         enemies: [{ id: 'wisp' }, { id: 'skeleton_warrior' }, { id: 'dark_elf_sniper' }],
         before: [
-          { who: 'dark_elf_sniper', text: '光の側の者か。主の邪魔はさせない。', right: true },
+          { who: 'dark_elf_sniper', face: 'dark_elf_sniper', text: '光の側の者か。主の邪魔はさせない。', right: true },
           { who: A, text: '闇エルフの狙撃手……遠くから狙ってくる。撃ち合いなら負けないよ！' },
         ],
         after: [
-          { who: 'dark_elf_sniper', text: '……主は、冥府の門を開く。お前たちは、もう間に合わない。', right: true },
+          { who: 'dark_elf_sniper', face: 'dark_elf_sniper', text: '……主は、冥府の門を開く。お前たちは、もう間に合わない。', right: true },
           { who: C, text: '冥府の門……！ 急ぎましょう。' },
         ],
       },
@@ -231,11 +231,11 @@ export const STORY: StoryChapter[] = [
         id: '2-4', no: 4, name: '死霊の砦', stageId: 'fortress', difficulty: 'normal', turnGoal: 10,
         enemies: [{ id: 'necromancer' }, { id: 'skeleton_warrior' }, { id: 'goblin_shaman' }],
         before: [
-          { who: 'necromancer', text: 'くくく……かけらの力で、死者の軍勢はいくらでも増える。', right: true },
+          { who: 'necromancer', face: 'necromancer', text: 'くくく……かけらの力で、死者の軍勢はいくらでも増える。', right: true },
           { who: M, text: 'あなたが骸骨を操っていたのね。まとめて燃やしてあげる！' },
         ],
         after: [
-          { who: 'necromancer', text: 'わしは……ただの……下僕……真の主は、空に……', right: true },
+          { who: 'necromancer', face: 'necromancer', text: 'わしは……ただの……下僕……真の主は、空に……', right: true },
           { who: A, text: 'また「空」……やっぱり、浮遊島に何かあるんだ。' },
         ],
       },
@@ -255,7 +255,7 @@ export const STORY: StoryChapter[] = [
         id: '2-6', no: 6, name: 'ヒュドラの沼', stageId: 'lair', difficulty: 'normal', turnGoal: 12, boss: true,
         enemies: [{ id: 'hydra' }, { id: 'skeleton_warrior' }, { id: 'wisp' }],
         before: [
-          { who: 'hydra', text: 'シャアアア……！', right: true, name: 'ヒュドラ' },
+          { who: 'hydra', face: 'hydra', text: 'シャアアア……！', right: true, name: 'ヒュドラ' },
           { who: A, text: '首が……いくつもある！' },
           { who: M, text: '胴体に大きいのを叩き込めば、全部まとめて止まるはずよ！' },
           { who: C, text: '毒に気をつけて。すぐに癒やします！' },
@@ -342,7 +342,7 @@ export const STORY: StoryChapter[] = [
         id: '3-6', no: 6, name: '紫晶竜', stageId: 'lair', difficulty: 'hard', turnGoal: 14, boss: true,
         enemies: [{ id: 'dragon' }, { id: 'harpy' }, { id: 'wisp' }],
         before: [
-          { who: 'dragon', text: 'グォォォォ……！', right: true, name: '紫晶竜' },
+          { who: 'dragon', face: 'dragon', text: 'グォォォォ……！', right: true, name: '紫晶竜' },
           { who: 'narr', text: '紫の水晶をまとった巨竜が、天を裂いて咆哮する。' },
           { who: C, text: 'みなさん、最後まで、私が支えます！' },
           { who: M, text: 'ありったけの魔力、ぶつけてあげる！' },
@@ -442,7 +442,7 @@ export const STORY: StoryChapter[] = [
         enemies: [{ id: 'golem' }, { id: 'dark_elf_sniper' }, { id: 'troll' }],
         before: [
           { who: 'narr', text: '星の泉。かつて光があふれていた湖は干上がり、底で水晶の巨人が目を覚ました。' },
-          { who: 'golem', text: 'ゴゴゴゴ……', right: true, name: '水晶ゴーレム' },
+          { who: 'golem', face: 'golem', text: 'ゴゴゴゴ……', right: true, name: '水晶ゴーレム' },
           { who: 'star_princess', text: 'あの胸の水晶……集められた星の光です！', right: true },
           { who: A, text: '星を返してもらうよ！' },
         ],
@@ -536,7 +536,7 @@ export const STORY: StoryChapter[] = [
         id: '5-6', no: 6, name: '鎖を断つ巨人', stageId: 'lair', difficulty: 'hard', turnGoal: 14, boss: true,
         enemies: [{ id: 'cyclops' }, { id: 'orc_chief' }, { id: 'troll' }],
         before: [
-          { who: 'cyclops', text: 'オオオオ……！', right: true, name: '単眼の巨人' },
+          { who: 'cyclops', face: 'cyclops', text: 'オオオオ……！', right: true, name: '単眼の巨人' },
           { who: 'cannon_princess', text: '砦の地下に、こんなものが……！ 弟は私が連れて逃げる！', right: true },
           { who: C, text: 'カノンさんたちが逃げるまで、ここで食い止めます！' },
           { who: A, text: '大きな目……あそこを狙えば！' },
@@ -631,7 +631,7 @@ export const STORY: StoryChapter[] = [
         id: '6-6', no: 6, name: '影の紫晶竜', stageId: 'lair', difficulty: 'hard', turnGoal: 15, boss: true,
         enemies: [{ id: 'dragon' }, { id: 'necromancer' }, { id: 'dark_elf_sniper' }, { id: 'wisp' }],
         before: [
-          { who: 'dragon', text: 'グォォォォ……！', right: true, name: '影の紫晶竜' },
+          { who: 'dragon', face: 'shadow_dragon', text: 'グォォォォ……！', right: true, name: '影の紫晶竜' },
           { who: 'star_princess', text: '竜の胸に、影の紋章の核があります！ そこを射抜けば！', right: true },
           { who: 'hood_sword', text: '……行きなさい。私の影は、もう私にも止められない。', right: true },
           { who: A, text: 'みんな、これが最後だよ。行こう！' },
@@ -677,7 +677,7 @@ export const STORY: StoryChapter[] = [
         enemies: [{ id: 'necromancer' }, { id: 'wisp' }, { id: 'goblin_shaman' }],
         before: [
           { who: 'narr', text: '真夜中、誰もいない教会の鐘が鳴った。' },
-          { who: 'necromancer', text: '門のすき間から、死者はいくらでも湧いてくる。主の帰りを待つまでもないわ。', right: true },
+          { who: 'necromancer', face: 'necromancer', text: '門のすき間から、死者はいくらでも湧いてくる。主の帰りを待つまでもないわ。', right: true },
           { who: M, text: 'また死者を操る気？ 今度は村の中で好きにはさせない！' },
         ],
         after: [
@@ -983,7 +983,7 @@ export const STORY: StoryChapter[] = [
         enemies: [{ id: 'dragonblood_shaman' }, { id: 'goblin_bomber' }, { id: 'dragon_hunter_archer' }, { id: 'dragonblood_soldier' }, { id: 'earth_drake' }],
         before: [
           { who: 'narr', text: '川辺の市場で、竜血の呪術師とゴブリンたちが、赤い薬を売りさばいていた。' },
-          { who: 'dragonblood_shaman', text: '竜の血の薬だよ！ ひと口で、竜みたいに強くなれる！', right: true },
+          { who: 'dragonblood_shaman', face: 'dragonblood_shaman', text: '竜の血の薬だよ！ ひと口で、竜みたいに強くなれる！', right: true },
           { who: KA, text: 'さっきの魔物も、これを飲まされたんだな。' },
           { who: LI, text: '飲んだ人は、正気を失っていました。売らせるわけにはいきません！' },
         ],
