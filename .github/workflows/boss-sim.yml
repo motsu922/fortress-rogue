@@ -1,0 +1,41 @@
+# 使い捨て：骸骨戦士の不死と1-6の大技をやめる前後の比較とテスト（claude/boss-sim ブランチだけ）
+name: Boss sim
+on:
+  push:
+    branches: [claude/boss-sim]
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit
+      - run: npx vitest run --maxWorkers=4 2>&1 | tail -60
+      - run: npm run build 2>&1 | tail -15
+  sim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [before, after]
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 5 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - if: matrix.side == 'before'
+        run: git checkout 73c6ee695a2440d600c185483a3b3d4fb9ef52fa -- src
+      - name: 測る
+        run: |
+          mkdir -p out
+          BOSS_SIM=1 BOSS_KIT=1 STORY_N=12 STORY_IDS=1-6,2-2,2-4,3-4,5-5,7-1,7-2,8-1,9-4 STORY_OUT=$PWD/out/sim_${{ matrix.side }}.txt npx vitest run tests/zz_story_boss.sim.test.ts || true
+          cat out/sim_${{ matrix.side }}.txt* || true
+      - uses: actions/upload-artifact@v4
+        with: { name: sim_${{ matrix.side }}, path: out/ }

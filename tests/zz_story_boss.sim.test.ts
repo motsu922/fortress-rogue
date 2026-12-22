@@ -12,6 +12,7 @@ import { TANKS } from '../src/data/tanks';
 import type { TankId } from '../src/data/tanks';
 import { initialStars } from '../src/meta/collection';
 import { storyBossKit } from '../src/data/storyBosses';
+import { bossArt } from '../src/data/bossArts';
 
 /**
  * ストーリーの攻略のかぎ（DECISIONS 426）の検証。STORY_SIM=1 のときのみ実行。
@@ -61,7 +62,7 @@ run('story boss', () => {
         const bossStage = st.boss && TANKS[st.enemies[0].id]?.boss;
         const stageId = bossStage ? 'lair' : st.stageId;
         const sb = storyBattle(st.id, stageId, st.enemies)!;
-        const foes: UnitSetup[] = sb.foes.map((e, i) => ({ ...e, team: 1, controller: 'ai', difficulty: st.difficulty, firepowerMult: ENEMY_DAMAGE[st.difficulty] * Number(process.env.STORY_DMG ?? STORY_ENEMY_DAMAGE), noExecute: true, ...(process.env.STORY_LINK !== '1' && TANKS[e.tankId].monster && !TANKS[e.tankId].boss ? { mobLink: (process.env.STORY_MOBLINK ?? STORY_MOB_LINK.level) as MobLinkLevel } : {}), name: `E${i}`, ...(process.env.BOSS_KIT === '1' && storyBossKit(st.id, e.tankId) ? { bossKit: storyBossKit(st.id, e.tankId) } : {}), ...(e.stars ? { tankLimitBreak: Math.max(0, e.stars - initialStars(e.tankId)) } : {}) }));
+        const foes: UnitSetup[] = sb.foes.map((e, i) => ({ ...e, team: 1, controller: 'ai', difficulty: st.difficulty, firepowerMult: ENEMY_DAMAGE[st.difficulty] * Number(process.env.STORY_DMG ?? STORY_ENEMY_DAMAGE), noExecute: true, ...(process.env.STORY_LINK !== '1' && TANKS[e.tankId].monster && !TANKS[e.tankId].boss ? { mobLink: (process.env.STORY_MOBLINK ?? STORY_MOB_LINK.level) as MobLinkLevel } : {}), name: `E${i}`, ...(bossArt(st.id, e.tankId) ? { bossStage: st.id } : {}), ...(process.env.BOSS_KIT === '1' && storyBossKit(st.id, e.tankId) ? { bossKit: storyBossKit(st.id, e.tankId) } : {}), ...(e.stars ? { tankLimitBreak: Math.max(0, e.stars - initialStars(e.tankId)) } : {}) }));
         const mk = (ids: TankId[]): UnitSetup[] => ids.map((id, i) => ({ tankId: id, team: 0, controller: 'ai', difficulty: 'normal', name: `P${i}`, level: lv, stars: initialStars(id) }));
         const res = (ids: TankId[]) => {
           const rs = Array.from({ length: N }, (_, s) => play([...mk(ids), ...foes], 8100 + s * 13, stageId, sb));
