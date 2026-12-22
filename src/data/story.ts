@@ -208,7 +208,7 @@ export const STORY: StoryChapter[] = [
         enemies: [{ id: 'skeleton_warrior' }, { id: 'skeleton_warrior' }, { id: 'wisp' }],
         before: [
           { who: 'narr', text: '崩れた段々の砦跡。カタカタと骨の鳴る音が響く。' },
-          { who: C, text: '骸骨は何度でも起き上がります。光でしっかり眠らせてあげないと。' },
+          { who: C, text: '骸骨は骨の鎖で足を止めてきます。光でしっかり眠らせてあげないと。' },
           { who: A, text: '鬼火が骸骨を支えてる。あの火を先に消そう！' },
         ],
         after: [

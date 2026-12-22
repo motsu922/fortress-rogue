@@ -233,7 +233,7 @@ export const STAGE_DESIGN: Record<string, StageDesign> = {
     foes: [f('dragon'), f('necromancer', 830, H), f('dark_elf_sniper', 866, H)],
   },
   // ---- 第7章 ----
-  '7-1': { keys: ['guard'], must: true, hint: '骸骨は何度も起き上がる。耐えながらネクロマンサーを先に', foes: [f('wisp'), f('skeleton_warrior'), f('skeleton_warrior'), f('necromancer'), f('skeleton_warrior'), f('skeleton_warrior')] },
+  '7-1': { keys: ['guard'], must: true, hint: '骸骨の数に押される。耐えながらネクロマンサーを先に', foes: [f('wisp'), f('skeleton_warrior'), f('skeleton_warrior'), f('necromancer'), f('skeleton_warrior'), f('skeleton_warrior')] },
   '7-2': {
     keys: ['above'], must: true, hint: '鐘楼の高い岩の壁の内側に術者がいる。上から落とそう',
     parts: [{ t: 'wall', x: 830, w: 14, h: 70 }],
