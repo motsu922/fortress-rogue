@@ -469,7 +469,8 @@ export class Battle {
           ...(normal.move === 'iai' ? { fx: { ...move.fx, color: 0x7deaff, trailColor: 0xd5fbff } } : {}),
         }));
       }
-      this.defs.push(def);
+      const boss = u.bossStage && bossArt(u.bossStage, u.tankId);
+      this.defs.push(boss ? { ...def, name: boss.title } : def);
       let x = mobDef ? this.mobSpawnX() : coreX(slotOf.get(i) ?? 0);
       if (!auto && !mobDef) x += this.rng.int(-16, 16);
       // 決められた出撃位置（DECISIONS 426）：乱数は上と同じだけ使う
@@ -2381,7 +2382,8 @@ export class Battle {
     if (!stage || !bossArt(stage, owner.defId) || owner.controller !== 'ai' || !owner.alive || owner.sleepSkip || this.phase !== 'aiming') return;
     const n = (this.bossTurns.get(owner.id) ?? 0) + 1;
     this.bossTurns.set(owner.id, n);
-    if (n % 3 !== 2) return;
+    const art = BOSS_ARTS[stage];
+    if ((n - 2) % art.interval !== 0) return;
     const enemies = this.tanks.filter(t => t.alive && !t.dormant && !t.hidden && t.team !== owner.team);
     const center = (t: TankState) => ({ x: t.x, y: t.y - this.defOf(t).hitbox.h / 2 });
     const options = enemies.map(t => {
@@ -2392,9 +2394,12 @@ export class Battle {
         const seconds = Math.min(...zones.map(z => strikeAt(stage, z, box)));
         return { target, tick: Math.ceil(seconds / FIXED_DT) };
       }).filter(h => Number.isFinite(h.tick));
-      return { aim, zones, hits };
+      const distance = Math.hypot(t.x - owner.x, t.y - owner.y);
+      const priority = art.aim === 'nearest' ? -distance : art.aim === 'farthest' ? distance
+        : art.aim === 'highest' ? -t.y : art.aim === 'weakest' ? -t.hp / t.maxHp : 0;
+      return { aim, zones, hits, priority };
     });
-    const best = options.sort((a,b) => b.hits.length - a.hits.length)[0];
+    const best = options.sort((a,b) => b.priority - a.priority || b.hits.length - a.hits.length)[0];
     if (!best?.hits.length) return;
     owner.facing = best.aim.x < owner.x ? -1 : 1;
     this.bossStrike = { stage, zones: best.zones, ticks: 0, owner, wave: [], hits: best.hits };

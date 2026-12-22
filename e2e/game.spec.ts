@@ -3797,7 +3797,9 @@ test('対戦の入れ替えは毎日初回無料、再入場後も広告完了�
 for (const [stage, tankId, film] of [
   ['1-6','orc_chief','cleave'], ['2-6','hydra','venom'], ['3-6','dragon','amethyst'],
   ['4-6','golem','shatter'], ['5-6','cyclops','quake'], ['8-6','abyss_summoner','eclipse'],
-]) test('章ボス演出 ' + film, async ({ page }) => {
+  ['6-6','dragon','amethyst'], ['7-6','hydra','cleave'], ['9-6','abyss_summoner','eclipse'],
+  ['10-6','dragonblood_giant','quake'], ['11-6','dragonblood_hydra','venom'], ['12-6','dragon','amethyst'],
+]) test('章ボス演出 ' + stage + ' ' + film, async ({ page }, testInfo) => {
   type App = { __game: Phaser.Game; __battleScene: import('../src/ui/BattleScene').BattleScene };
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -3832,7 +3834,7 @@ for (const [stage, tankId, film] of [
     const c = s.children.getByName('boss-art') as Phaser.GameObjects.Container;
     return c?.getByName('skill-film-' + key) && (s.battle.bossStrike?.ticks ?? 0) >= 98;
   }, film, { timeout: 10000 });
-  await page.screenshot({ path: 'e2e/screenshots/boss-' + film + '.png' });
+  await page.screenshot({ path: testInfo.outputPath('boss-' + stage + '.png') });
   await page.waitForFunction(() => {
     const s = (window as unknown as App).__battleScene;
     return !s.children.getByName('boss-art') && !s.battle.bossStrike && s.battle.tanks[0].stats.damageTaken > 0;

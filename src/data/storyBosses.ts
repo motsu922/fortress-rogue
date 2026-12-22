@@ -6,7 +6,7 @@
 import type { TankDef, TankId } from './tanks';
 import type { WarheadDef, WeaponDef, WeaponId } from './weapons';
 
-export type BossKitId = 'chief' | 'hydra' | 'dragon' | 'golem' | 'giant' | 'zakar' | 'zakar_first' | 'drax' | 'baldo' | 'hero_zakar' | 'hero_drax' | 'hero_baldo' | 'hero_olga';
+export type BossKitId = 'shadow_dragon' | 'gate_hound' | 'zakar_final' | 'blood_giant' | 'blood_hydra' | 'bone_dragon' | 'chief' | 'hydra' | 'dragon' | 'golem' | 'giant' | 'zakar' | 'zakar_first' | 'drax' | 'baldo' | 'hero_zakar' | 'hero_drax' | 'hero_baldo' | 'hero_olga';
 
 export interface BossKit {
   /** 一覧・記録用の呼び名 */
@@ -117,6 +117,58 @@ export const BOSS_KITS: Record<BossKitId, BossKit> = {
     },
     weaponNames: { terrain: '影の鎖', bulwark: '門の大盾' },
   },
+  shadow_dragon: {
+    label: '影の紫晶竜',
+    weaponNames: { normal: '影縫い', meteor: '影の紋章' },
+    weapons: {
+      normal: w => desc(wh(w, { root: true }), '影を縫い付け、次の手番の移動を封じる。'),
+      meteor: w => desc(wh(w, { zone: { kind: 'magnet', radius: 95, amount: 55, turns: 2 } }), '影の核を落とし、周囲の敵を引き寄せる。', 2),
+    },
+  },
+  gate_hound: {
+    label: '冥府の番犬',
+    weaponNames: { normal: '鎖の牙', poison: '冥府の鎖', split: '三首の追撃' },
+    weapons: {
+      normal: w => desc(wh(w, { root: true }), '牙で捕まえて次の手番の歩行を封じる。'),
+      poison: w => desc({ ...wh(w, { poison: undefined, ...NET }), fx: { ...w.fx, color: 0xa79aff, trailColor: 0x855cee } }, '鎖で歩行を封じ、手番を遅らせる。', 2),
+      split: w => desc(child(w.split ? { ...w, split: { ...w.split, count: 3 } } : w, { vuln: .2 }), '三つの牙で次の一撃を1.2倍にする。'),
+    },
+  },
+  zakar_final: {
+    label: '冥門のザカール',
+    weaponNames: { normal: '魂の刻印', meteor: '魂の牢獄', airstrike: '冥門の封印' },
+    weapons: {
+      normal: w => desc(wh(w, { vuln: .25 }), '魂に傷を刻み、次に受ける一撃を1.25倍にする。'),
+      meteor: w => desc(wh(w, { root: true, snare: { delay: 60 } }), '魂を縛り、移動を封じて手番を遅らせる。', 2),
+      airstrike: w => desc(w.airstrike ? { ...w, airstrike: { ...w.airstrike, bombs: 4, bomb: { ...w.airstrike.bomb, root: true } } } : w, '四つの封印で移動を封じる。'),
+    },
+  },
+  blood_giant: {
+    label: '竜血の巨人',
+    weaponNames: { normal: '溶岩弾', quake: '煮えたぎる大地', rally: '竜鱗の鎧' },
+    weapons: {
+      normal: w => desc(wh(w, { knockback: 95 }), '溶岩の塊をぶつけて吹き飛ばす。'),
+      quake: w => desc(wh(w, { zone: { kind: 'fire', radius: 98, amount: 105, turns: 2 } }), '砕いた大地を2手番の間燃やす。', 2),
+      rally: w => desc(wh(w, { buff: undefined, shield: { radius: 175, amount: 230 } }), '周囲の仲間を竜鱗の盾で守る。', 3),
+    },
+  },
+  blood_hydra: {
+    label: '竜血のヒュドラ',
+    weaponNames: { poison: '腐食の猛毒', split: '竜血散弾' },
+    weapons: {
+      poison: w => desc(wh(w, { poison: { turns: 2, damage: 90 }, vuln: .25 }), '猛毒で防御を崩し、次に受ける一撃を1.25倍にする。', 2),
+      split: w => desc(child(w, { snare: { delay: 45 } }), '粘つく竜血で手番を遅らせる。'),
+    },
+  },
+  bone_dragon: {
+    label: '目覚めた亡骸',
+    weaponNames: { normal: '骨の槍', meteor: '墓標落とし', split: '骨翼の欠片' },
+    weapons: {
+      normal: w => desc({ ...w, pierceUnits: { max: 3, damageMult: .75 } }, '三人まで貫く骨の槍を放つ。'),
+      meteor: w => desc(wh(w, { craterRadius: 48, knockback: 120 }), '骨の塊を落として足場を掘り抜き、吹き飛ばす。', 2),
+      split: w => desc(child(w, { vuln: .15 }), '砕け散る骨が刺さり、次に受ける一撃が1.15倍になる。'),
+    },
+  },
   hero_zakar: {
     label: 'ザカール（仲間）',
     weapons: {
@@ -154,18 +206,18 @@ export const STORY_BOSS_KITS: Record<string, Partial<Record<TankId, BossKitId>>>
   '4-6': { golem: 'golem' },
   '5-6': { cyclops: 'giant' },
   '6-3': { abyss_summoner: 'zakar' },
-  '6-6': { dragon: 'dragon' },
-  '7-6': { hydra: 'hydra' },
+  '6-6': { dragon: 'shadow_dragon' },
+  '7-6': { hydra: 'gate_hound' },
   '8-6': { abyss_summoner: 'zakar' },
   '9-5': { shadow_guard: 'baldo' },
-  '9-6': { abyss_summoner: 'zakar', dragon: 'dragon' },
-  '10-6': { dragonblood_giant: 'giant' },
+  '9-6': { abyss_summoner: 'zakar_final', dragon: 'dragon' },
+  '10-6': { dragonblood_giant: 'blood_giant' },
   '11-4': { dragonblood_chief: 'chief' },
   '11-5': { drax: 'drax' },
-  '11-6': { dragonblood_hydra: 'hydra' },
+  '11-6': { dragonblood_hydra: 'blood_hydra' },
   '12-3': { dragonblood_chief: 'chief' },
   '12-5': { drax: 'drax' },
-  '12-6': { dragon: 'dragon' },
+  '12-6': { dragon: 'bone_dragon' },
 };
 
 /** ストーリーのそのステージでの、この敵のわざの組（無ければ undefined） */

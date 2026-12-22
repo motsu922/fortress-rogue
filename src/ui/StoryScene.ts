@@ -3,6 +3,7 @@
  * 会話 → 編成 → 戦闘。勝つと戦闘の後の会話が流れて、ここへ戻る。DECISIONS 176。
  */
 import Phaser from 'phaser';
+import { bossArt, BOSS_ARTS } from '../data/bossArts';
 import { menuDock, menuIconKey } from './menuDock';
 import { audio } from '../audio/audio';
 import { REWARDS } from '../data/gacha';
@@ -434,7 +435,7 @@ export class StoryScene extends Phaser.Scene {
       c.add(sh);
       c.add(unitImage(this, ex, foot, e.id, 1, (d.boss ? 1.8 : 3.4) * PORTRAIT_SCALE).setFlipX(true));
       // 名前の札
-      const t = textJP(this, ex, nameY, d.name, 14, d.monster ? COLORS.text : COLORS.yellow).setOrigin(0.5).setStroke('#0a0610', 3);
+      const t = textJP(this, ex, nameY, bossArt(s.id, e.id)?.title ?? d.name, 14, d.monster ? COLORS.text : COLORS.yellow).setOrigin(0.5).setStroke('#0a0610', 3);
       if (t.width > gap - 14) t.setScale((gap - 14) / t.width);
       const pill = this.add.graphics();
       const pw = Math.min(gap - 6, t.displayWidth + 20);
@@ -458,6 +459,7 @@ export class StoryScene extends Phaser.Scene {
     const goal = s.turnGoal;
     c.add(textJP(this, PX + PW - 16, PY + PH + 32, `敵 ${s.enemies.length}体・目標 ${goal}ターン`, 16, 0xd8c098).setOrigin(1, 0.5));
     // 攻略のかぎ（DECISIONS 426）：どのわざで解くか・ひとこと・手持ちで合うキャラ
+    const art = BOSS_ARTS[s.id];
     const dz = s.design;
     if (dz && (dz.keys.length || dz.hint)) {
       const KY = PY + PH + 58;
@@ -472,7 +474,8 @@ export class StoryScene extends Phaser.Scene {
       const fits = [...new Set(dz.keys.flatMap((k) => STORY_KEYS[k].heroes))].filter((id) => save.units.some((u) => u.tank === id)).slice(0, 4);
       const fitText = fits.length ? `向いている仲間：${fits.map((id) => TANKS[id].name).join('・')}` : '';
       // 2回目からは「会話を見る」のボタンがあるので短く（向いている仲間だけ）
-      const body = stars > 0 ? fitText || dz.hint : [dz.hint, fitText].filter(Boolean).join('\n');
+      const note = art ? `${art.name}（2手目から${art.interval}手ごと）` : '';
+      const body = stars > 0 ? art?.hint || fitText || dz.hint : [note, art?.hint || dz.hint, fitText].filter(Boolean).join('\n');
       c.add(textJP(this, PX + 14, KY + 30, body, 13, COLORS.text, { wordWrap: { width: PW - 28 } }).setOrigin(0, 0));
     }
     // ★の条件：一つずつ台に載せる（取った★は金色）

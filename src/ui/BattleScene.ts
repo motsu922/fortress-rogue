@@ -28,6 +28,7 @@ import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/typ
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
 import { BOSS_STAGE, STAGES, battleStageScale, getStage } from '../data/stages';
 import { bgmForStage } from '../data/bgm';
+import { bossMotif } from './bossMotifs';
 import { bossArt, BOSS_ARTS } from '../data/bossArts';
 import { storyBossKit } from '../data/storyBosses';
 import { LINK_STACK_POWER, LINK_TIER_COLOR, LINK_TIER_NAME, linkFor, linkIconKey, linkLookKey, linkShort, lookOf, STORY_MOB_LINK } from '../data/links';
@@ -2588,8 +2589,13 @@ export class BattleScene extends Phaser.Scene {
       const layer = this.add.container(0, 0).setDepth(SPECIAL_BACKDROP_DEPTH).setName('boss-art');
       const marks = this.add.graphics();
       layer.add(marks);
-      const films = strike.zones.map(() => {
-        const im = filmSprite(this, film);
+      const films = strike.zones.map(z => {
+        const im = filmSprite(this, z.film ?? film);
+        const pattern = BOSS_ARTS[strike.stage].pattern;
+        if (pattern === 'vortex') im?.setTint(0xff4879);
+        if (pattern === 'mirror') im?.setTint(0x994aff);
+        if (pattern === 'fangs') im?.setTint(0xdc80ff);
+        if (pattern === 'extinction') im?.setTint(0xffc090);
         if (im) layer.add(im);
         return im;
       });
@@ -2597,7 +2603,7 @@ export class BattleScene extends Phaser.Scene {
     }
     const fx = this.bossFx, elapsed = strike.ticks * FIXED_DT;
     const g = fx.marks.clear();
-    const intensity = Math.max(0, Math.min(1, elapsed * 5, (1.69 + strike.zones.at(-1)!.delay - elapsed) * 4));
+    const intensity = Math.max(0, Math.min(1, elapsed * 5, (1.69 + Math.max(...strike.zones.map(z => z.delay)) - elapsed) * 4));
     g.fillStyle(0x0b061f, .66 * intensity).fillRect(-2000, -2000, 6000, 5000);
     if (!fx.fired && elapsed >= (film === 'amethyst' ? .49 : film === 'cleave' ? .37 : .62)) {
       fx.fired = true;
@@ -2607,6 +2613,7 @@ export class BattleScene extends Phaser.Scene {
       audio.impact(film === 'shatter' ? 'hit_ice' : 'hit_flame', .8);
     }
     strike.zones.forEach((z, i) => {
+      const film = z.film ?? BOSS_ARTS[strike.stage].film;
       const t = (elapsed - z.delay) / 1.69;
       const im = fx.films[i];
       im?.setVisible(t >= 0 && t < 1);
@@ -2631,6 +2638,7 @@ export class BattleScene extends Phaser.Scene {
         else if (film === 'quake') im?.setOrigin(.5,.34).setDisplaySize(z.rx*2.15,z.ry*3);
         else im?.setDisplaySize(z.rx*2.46,z.ry*3);
       }
+      bossMotif(g, strike.stage, z, t, alpha);
     });
   }
 

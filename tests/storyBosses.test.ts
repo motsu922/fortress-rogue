@@ -4,6 +4,7 @@ import type { UnitSetup } from '../src/core/types';
 import { BOSS_KITS, STORY_BOSS_KITS, storyBossKit } from '../src/data/storyBosses';
 import { BOSS_ARTS } from '../src/data/bossArts';
 import { strikeAt, strikeZones } from '../src/combat/bossStrike';
+import { WEAPONS } from '../src/data/weapons';
 import { STORY } from '../src/data/story';
 import { TANKS } from '../src/data/tanks';
 import type { TankId } from '../src/data/tanks';
@@ -56,6 +57,26 @@ describe('章ボスの広範囲攻撃', () => {
     expect(stages.map(s => s.id)).toEqual(Object.keys(BOSS_ARTS));
     for (const s of stages) expect(s.enemies.some(e => e.id === BOSS_ARTS[s.id].owner)).toBe(true);
   });
+  it('12章すべて異なる技構成で、取り巻きや遠征には適用しない', () => {
+    expect(new Set(stages.map(s => BOSS_ARTS[s.id].pattern)).size).toBe(12);
+    expect(new Set(stages.map(s => storyBossKit(s.id, BOSS_ARTS[s.id].owner))).size).toBe(12);
+    expect(storyBossKit('7-6', 'necromancer')).toBeUndefined();
+    expect(storyBossKit('7-5', 'hydra')).toBeUndefined();
+    expect(BOSS_KITS.gate_hound.weapons.poison!(WEAPONS.poison).warhead.poison).toBeUndefined();
+    expect(WEAPONS.poison.warhead.poison).toBeDefined();
+  });
+  it('後続の衝撃波は予告順に届き、十字の斜めは安全', () => {
+    const zones = (stage: string) => strikeZones(stage, { x: 850, y: 200 }, { x: 600, y: 200 });
+    const at = (stage: string, x: number, y: number) => Math.min(...zones(stage).map(z => strikeAt(stage, z, { x, y, w: 18, h: 32 })));
+    expect(at('10-6', 600, 200)).toBeLessThan(at('10-6', 410, 200));
+    expect(at('10-6', 410, 200)).toBeLessThan(at('10-6', 230, 200));
+    expect(at('10-6', 790, 200)).toBe(Infinity);
+    expect(at('9-6', 420, 200)).toBeLessThan(Infinity);
+    expect(at('9-6', 420, 80)).toBe(Infinity);
+    expect(at('11-6', 435, 200)).toBeLessThan(at('11-6', 600, 200));
+    expect(zones('6-6')[1].cone!.x).toBeLessThan(600);
+    expect(zones('12-6').filter(z => z.film === 'eclipse')).toHaveLength(3);
+  });
   for (const s of stages) it(s.id + ' は2手目に予告してから一度命中し、次の手番に進む', () => {
     const art = BOSS_ARTS[s.id];
     const team = units(art.owner, false);
@@ -76,6 +97,14 @@ describe('章ボスの広範囲攻撃', () => {
     expect(b.bossStrike).toBeUndefined();
     expect(b.eventLog.filter(e => e.type === 'damage' && e.unitId === ally.id)).toHaveLength(1);
     expect(b.phase).not.toBe('settling');
+    for (let i=0; i<20000 && !b.bossStrike; i++) {
+      if (b.phase === 'aiming') b.apply({ type: 'endTurn' });
+      b.step();
+    }
+    expect(b.bossStrike?.stage).toBe(s.id);
+    expect(b.eventLog.filter(e => e.type === 'turnStart' && e.unitId === enemy.id)).toHaveLength(2 + art.interval);
+    const replay = Battle.replay(b.setup, b.commandLog, b.tick);
+    expect(replay.eventLog).toEqual(b.eventLog);
   });
   it('地割れは高所に届かず、冥府の柱の隙間は安全。扇は背後に当たらない', () => {
     const at = (stage: string, x: number, y: number) =>

@@ -254,7 +254,7 @@ export const STAGE_DESIGN: Record<string, StageDesign> = {
     foes: [f('dark_elf_sniper', 1000), f('shadow_hunter', 1060, false, 46), f('skeleton_warrior', 562, H), f('troll', 610, H), f('orc_warrior', 656, H)],
   },
   '7-6': {
-    keys: ['bounce', 'guard'], hint: '術者たちは岩の屋根の下。跳ねる弾で屋根の下へ。番犬の毒は回復で',
+    keys: ['bounce', 'guard'], hint: '術者たちは岩の屋根の下。跳ねる弾で屋根の下へ。番犬の牙は守護役で受けよう',
     parts: [{ t: 'roof', x: 800, w: 96, clear: 48 }],
     foes: [f('hydra'), f('necromancer', 830, H), f('dark_elf_sniper', 866, H), f('wisp', 720), f('skeleton_warrior', 760)],
   },
@@ -314,7 +314,7 @@ export const STAGE_DESIGN: Record<string, StageDesign> = {
     foes: [f('shadow_guard', 900, false, 50), f('skeleton_warrior', 860), f('skeleton_warrior', 960), f('necromancer', 1084, H), f('dark_elf_sniper', 1122, H)],
   },
   '9-6': {
-    keys: ['break', 'above', 'guard'], hint: 'ザカールは竜の前の土の砦の中。砦を崩し、竜の大技は回復で耐えよう',
+    keys: ['break', 'above', 'guard'], hint: '竜の前の土の砦を崩し、ザカールを上から狙おう',
     parts: [{ t: 'fort', x: 820, w: 96, h: 46 }],
     foes: [f('abyss_summoner', 852, H, 50), f('dragon'), f('necromancer', 890, H)], // DECISIONS 457
   },
