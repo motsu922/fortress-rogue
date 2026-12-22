@@ -1,4 +1,4 @@
-import { deleteUser, signInAnonymously } from 'firebase/auth';
+import { browserLocalPersistence, browserSessionPersistence, indexedDBLocalPersistence, initializeAuth, deleteUser, signInAnonymously } from 'firebase/auth';
 import {
   Timestamp,
   collection,
@@ -12,10 +12,15 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore/lite';
-import { auth, db } from './opsFirebase';
+import { opsFirebase } from './opsFirebase';
 import { applyGift, type Gift } from '../meta/liveOps';
 import { persist, save } from '../meta/store';
 import { flushNativeStorage } from '../platform/native';
+
+// 受信箱は匿名認証だけ。iOSでGoogle用の認証iframeを先読みすると、回線によっては初期化が進まない。
+const { auth, db } = opsFirebase(app => initializeAuth(app, {
+  persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
+}));
 
 export interface Letter extends Gift {
   id: string;
@@ -30,7 +35,11 @@ export async function identity() {
   await auth.authStateReady();
   return auth.currentUser?.uid;
 }
-export async function register() {
+let registering: Promise<string> | undefined;
+export function register() {
+  return registering ??= createInbox().finally(() => { registering = undefined; });
+}
+async function createInbox() {
   const uid = (await identity()) ?? (await signInAnonymously(auth)).user.uid;
   const ref = profile(uid);
   await runTransaction(db, async (tx) => {

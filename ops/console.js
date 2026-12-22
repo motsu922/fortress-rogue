@@ -1,4 +1,4 @@
-import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, getRedirectResult, signOut } from 'firebase/auth';
+import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, getRedirectResult, signOut } from 'firebase/auth';
 import {
   collection,
   doc,
@@ -8,10 +8,11 @@ import {
   serverTimestamp,
   Timestamp,
 } from 'firebase/firestore/lite';
-import { db, auth } from '../src/net/opsFirebase';
+import { opsFirebase } from '../src/net/opsFirebase';
 import { campaignValid, conflict } from '../src/meta/liveOps';
 import { EVENTS } from '../src/data/events';
 
+const { db, auth } = opsFirebase(getAuth);
 const $ = (id) => document.getElementById(id);
 const jst = (ms) => new Date(ms + 32400000).toISOString().slice(0, 16);
 const ms = (s) => Date.parse(s + ':00+09:00');

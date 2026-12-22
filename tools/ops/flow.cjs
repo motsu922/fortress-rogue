@@ -1,4 +1,4 @@
-const { chromium } = require('playwright'),
+const { chromium, devices } = require('playwright'),
   assert = require('node:assert/strict');
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM });
@@ -38,7 +38,12 @@ const { chromium } = require('playwright'),
     await a.locator('#app').waitFor();
     console.log('operator OK');
 
-    const p = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const p = await browser.newPage({ viewport: { width: 1280, height: 720 }, userAgent: devices['iPhone 13'].userAgent, hasTouch: true });
+    const googleRequests = [];
+    p.on('request', req => {
+      const u = new URL(req.url());
+      if (u.hostname === 'apis.google.com' || u.pathname.endsWith('/auth/iframe')) googleRequests.push(u.pathname);
+    });
     p.setDefaultTimeout(22000);
     p.on('pageerror', (e) => console.log('game', e.message));
     await p.goto('http://127.0.0.1:6318/');
@@ -52,7 +57,8 @@ const { chromium } = require('playwright'),
     await p.waitForFunction(() => window.__game?.scene.isActive('Mail'));
     await p.waitForTimeout(500);
     await p.mouse.click(371, 676);
-    await p.getByText('受信箱を作る').click();
+    await p.getByText('受信箱を作る').tap();
+    assert.deepEqual(googleRequests, []);
     await p.getByText(/届いているメールはありません/).waitFor();
     await p.getByText('IDをコピー').waitFor();
     const pid = await p.locator('#arch-inbox article p').first().innerText();
@@ -74,9 +80,12 @@ const { chromium } = require('playwright'),
     const getGems = () => p.evaluate(() => JSON.parse(localStorage.getItem('fortress-rogue.save.v1')).gems);
     const g = await getGems();
     const clock = '**/documents:batchGet';
-    await p.route(clock, route => route.abort());
+    let stalled;
+    await p.route(clock, route => { stalled = route; });
     await p.getByText('運営メール', { exact: true }).click();
     await p.getByText('再読み込み').waitFor();
+    await p.getByText(/メールの読み込みに時間がかかっています/).waitFor();
+    await stalled.abort();
     await p.unroute(clock);
     await p.getByText('再読み込み').click();
     await p.getByText('確認テスト',{exact:true}).waitFor();
