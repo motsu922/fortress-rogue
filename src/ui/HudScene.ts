@@ -47,6 +47,7 @@ import type { AllyOrder } from './realtimeAi';
 import { BOSS_ARTS } from '../data/bossArts';
 import { BattleLogModel, type LogContext, type LogKind } from './battleLog';
 import { statusIconKey, statusMarks, type StatusMark } from '../rendering/statusIcons';
+import { statusInfos } from './statusInfo';
 import { COLORS, GOLD, NeonButton, css, diamond, drawBar, drawFrame, drawPill, drawRibbon, gradientRect, linkIconRow, openModal, panel, textJP, textPX } from './widgets';
 
 const PANEL_Y = 590;
@@ -598,6 +599,8 @@ export class HudScene extends Phaser.Scene {
         .on('pointerdown', (p: Phaser.Input.Pointer) => {
           this.checkHold();
           if (!this.holdingAim || p.id === this.firePtr) return;
+          // 発射ボタンの上からは引き始めない（有輝さん「発射ボタン上は引っ張れないようにして欲しい」DECISIONS 657）
+          if (this.onFireBtn(p)) return;
           // 先に発射側の指がずれても、持ち替えた指が新しく引いた距離だけを使う。
           if (this.jog.pointerId === this.firePtr) {
             this.resetPull();
@@ -713,6 +716,8 @@ export class HudScene extends Phaser.Scene {
       if (this.bs.fortressAim && this.coachBox) this.endCoach();
     });
     this.onBattle('turnStart', (e: Extract<BattleEvent, { type: 'turnStart' }>) => this.onTurnStart(e));
+    this.onBattle('unitInfo', (id: number) => this.showUnitInfo(id));
+    this.unitCard = null;
     // キャラごとの手動／オートを切り替えたとき（DECISIONS 335）
     // 群れ：次の波（DECISIONS 338）
     this.onBattle('wave', (wave: number, waves: number) => {
@@ -949,8 +954,13 @@ export class HudScene extends Phaser.Scene {
     h.mode = 'aim';
     bs.beginHeldAim();
     haptic('light');
-    // 同じ指でも長押し成立時の位置から引ける。長押し中の小さなずれは無視。
-    this.stickStart(this.jog, h.pointer);
+    // 発射ボタンを押している指は構えるだけで、弦は引かない（DECISIONS 657。以前は同じ指で引けた：596）。引くのはもう一方の指
+  }
+
+  /** 発射ボタンの上（絵の円の範囲）か */
+  private onFireBtn(p: Phaser.Input.Pointer) {
+    const { x, y } = this.local(p);
+    return Math.hypot(x - FIRE_BTN.x, y - FIRE_BTN.y) <= FIRE_BTN.r * 1.22;
   }
 
   private resetPull() {
@@ -1196,7 +1206,8 @@ export class HudScene extends Phaser.Scene {
             .on('pointerup', (p: Phaser.Input.Pointer) => {
               if (owner !== p.id) return;
               owner = -1;
-              if (!p.wasCanceled && p.getDistance() < 20) this.bs.cmdToggleAuto(t.id);
+              // 押すと効果の説明の札（オートの切り替えは札のボタンで確かめてから。DECISIONS 657）
+              if (!p.wasCanceled && p.getDistance() < 20) this.showUnitInfo(t.id);
             });
         }
         // かかっているバフ・デバフ（頭上の印と同じアイコン。DECISIONS 648）。HP の数字のすぐ左に並べる
@@ -1657,7 +1668,7 @@ export class HudScene extends Phaser.Scene {
         .zone(x + w / 2, y + h / 2, w, h)
         .setInteractive({ useHandCursor: true })
         .setName(`auto-${t.id}`)
-        .on('pointerdown', () => this.bs.cmdToggleAuto(t.id));
+        .on('pointerdown', () => this.showUnitInfo(t.id));
     }
     // リアルタイム：味方のカードを押すとそのキャラクターに切り替え
     if (this.bs.realtime && t.team === PLAYER_TEAM) {
@@ -1936,6 +1947,72 @@ export class HudScene extends Phaser.Scene {
   }
 
   /** 短い知らせ（画面上部に一瞬） */
+  // ---------- キャラの効果の説明の札（DECISIONS 657） ----------
+  private unitCard: Phaser.GameObjects.Container | null = null;
+
+  private closeUnitInfo() {
+    this.unitCard?.destroy(true);
+    this.unitCard = null;
+  }
+
+  /** キャラ（またはHP一覧の行）を押したとき：かかっているバフ・デバフの説明。味方はオートの切り替えもここで確かめてから */
+  showUnitInfo(id: number) {
+    const bs = this.bs, b = bs.battle;
+    const t = b.tanks[id];
+    this.closeUnitInfo();
+    if (!t || !t.alive || this.fireHold || bs.aiming || bs.draw || bs.powerCharge || this.pauseLayer || this.cine) return;
+    const def = b.defOf(t);
+    const ally = t.team === PLAYER_TEAM;
+    const infos = statusInfos(t);
+    const canAuto = ally && !bs.realtime && t.controller !== 'dummy';
+    const W = 600, rowH = 46, x0 = 640 - W / 2, top = 104;
+    const rows = Math.max(1, infos.length);
+    const H = 78 + rows * rowH + (canAuto ? 76 : 0) + 30;
+    const c = this.add.container(0, 0).setDepth(60);
+    // 札の外を押すと閉じる（そのタップはほかの操作に使わない）
+    const block = this.add.zone(640, 360, 4096, 2160).setInteractive().setName('unit-info-close')
+      .on('pointerdown', () => this.closeUnitInfo());
+    const g = this.add.graphics();
+    g.fillStyle(0x000000, 0.35).fillRoundedRect(x0 + 3, top + 5, W, H, 16);
+    g.fillStyle(0x0d0b18, 0.94).fillRoundedRect(x0, top, W, H, 16);
+    g.fillStyle(ally ? 0x58c8ff : 0xff8270, 0.9).fillRoundedRect(x0 + 14, top + 18, 5, 40, 2);
+    const cardZone = this.add.zone(640, top + H / 2, W, H).setInteractive().setName('unit-info');
+    const name = textJP(this, x0 + 30, top + 20, (b.setup.ffa ? TEAM_MARK[t.team] : '') + def.name, 24, COLORS.text).setOrigin(0, 0).setStroke('#08060e', 4);
+    const side = textJP(this, name.x + name.width + 12, top + 26, ally ? '味方' : '敵', 16, ally ? 0x8fdcff : 0xffa08a).setOrigin(0, 0);
+    const hp = textJP(this, x0 + W - 20, top + 24, `HP ${Math.max(0, Math.round(t.hp))} / ${Math.round(t.maxHp)}`, 18, COLORS.text).setOrigin(1, 0);
+    c.add([block, g, cardZone, name, side, hp]);
+    let y = top + 72;
+    if (!infos.length) {
+      c.add(textJP(this, x0 + 30, y + 12, 'かかっている効果はありません', 18, COLORS.dim).setOrigin(0, 0));
+    }
+    for (const info of infos) {
+      const key = info.mark ? statusIconKey(this, info.mark) : null;
+      if (key) c.add(this.add.image(x0 + 44, y + rowH / 2, key).setDisplaySize(30, 30));
+      else g.fillStyle(info.good ? 0x7aff9a : 0xff6a8a, 0.95).fillCircle(x0 + 44, y + rowH / 2, 9);
+      c.add(textJP(this, x0 + 72, y + 4, info.title, 18, info.good ? 0x9cffb4 : 0xffa0a0).setOrigin(0, 0).setStroke('#08060e', 3));
+      const desc = textJP(this, x0 + 72, y + 26, info.desc, 15, COLORS.text).setOrigin(0, 0);
+      if (desc.width > W - 92) desc.setScale((W - 92) / desc.width, 1);
+      c.add(desc);
+      y += rowH;
+    }
+    if (canAuto) {
+      const auto = bs.isAuto(t.id);
+      y += 10;
+      const btn = new NeonButton(this, 640, y + 28, {
+        w: 260, h: 56, label: auto ? '手動に戻す' : 'オートにする', size: 20, accent: auto ? COLORS.yellow : COLORS.cyan,
+        onPress: () => {
+          this.closeUnitInfo();
+          bs.cmdToggleAuto(t.id);
+          this.flash(bs.isAuto(t.id) ? `${def.name}をオートにしました` : `${def.name}を手動に戻します`);
+        },
+      }).setName('unit-info-auto');
+      c.add(btn);
+      y += 66;
+    }
+    c.add(textJP(this, 640, top + H - 22, '札の外をタップで閉じる', 13, COLORS.dim).setOrigin(0.5, 0));
+    this.unitCard = c;
+  }
+
   flash(text: string) {
     const t = textJP(this, 640, 160, text, 18, COLORS.dim).setOrigin(0.5).setDepth(100).setStroke('#1a0e06', 5);
     this.tweens.add({ targets: t, alpha: 0, y: 150, delay: 700, duration: 400, onComplete: () => t.destroy() });

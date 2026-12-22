@@ -1589,20 +1589,23 @@ export class BattleScene extends Phaser.Scene {
       const h = b.defOf(t).hitbox;
       return Math.abs(p.x - t.x) <= h.w / 2 + pad && p.y <= t.y + pad && p.y >= t.y - h.h - pad;
     });
+    // 狙っている間（発射を押している・引いている・溜めている）はタップで説明を出さない（有輝さん「発射ボタンを押している時は無効」DECISIONS 657）
+    const quiet = this.aiming || !!this.draw || !!this.powerCharge;
     if (!hit) {
-      // 味方をタップ：そのキャラの手動／オートを切り替える（DECISIONS 403）。連鎖の説明は札の鎖の印から
+      // 味方をタップ：かかっている効果の説明の札を出す。手動／オートの切り替えは札のボタンで確かめてから（DECISIONS 657。以前はタップですぐ切り替え：403）
       const ally = b.tanks.find((t) => {
         if (!t.alive || t.team !== myTeam) return false;
         const h = b.defOf(t).hitbox;
         return Math.abs(p.x - t.x) <= h.w / 2 + pad && p.y <= t.y + pad && p.y >= t.y - h.h - pad;
       });
-      if (ally && ally.controller !== 'dummy') {
-        this.cmdToggleAuto(ally.id);
+      if (ally && !quiet) {
+        this.events.emit('unitInfo', ally.id);
         audio.select();
       }
       return false;
     }
     this.targetId = this.targetId === hit.id ? null : hit.id;
+    if (!quiet) this.events.emit('unitInfo', hit.id);
     audio.select();
     return true;
   }

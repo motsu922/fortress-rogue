@@ -712,7 +712,7 @@ async function holdFire(page: Page) {
 
 test.describe('タッチでの射撃', () => {
   test.use({ hasTouch: true });
-  test('精密狙い：1本指で長押しして引き、止めて微調整、発射ボタンを離して撃つ', async ({ page, context }) => {
+  test('発射ボタンを押している指では弦を引かない。1本指だけでは撃たない（DECISIONS 657）', async ({ page, context }) => {
     await startBattle(page, 'practice', '', 'meadow');
     await page.waitForFunction(() => {
       const b = (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene;
@@ -727,12 +727,13 @@ test.describe('タッチでの射撃', () => {
     });
     await touch('touchStart');
     await expect.poll(read).toMatchObject({ aim: true, fine: false, shots: 0 });
+    const before = await read();
     await touch('touchMove', 1132, 690);
-    await expect.poll(read).toMatchObject({ fine: true, angle: 45, power: 43.5, shots: 0 });
     await touch('touchMove', 1132, 710);
-    await expect.poll(read).toMatchObject({ fine: true, angle: 46.4, power: 51.5, shots: 0 });
+    await page.waitForTimeout(600);
+    expect(await read()).toMatchObject({ aim: true, fine: false, power: 0, angle: before.angle, shots: 0 });
     await touch('touchEnd');
-    await expect.poll(read).toMatchObject({ aim: false, fine: false, shots: 1, shot: 51.5 });
+    await expect.poll(read).toMatchObject({ aim: false, fine: false, shots: 0 });
   });
 
   test('精密狙い：右指で照準に滑らせ、右を離すと取り消し、左を離すと発射（DECISIONS 604）', async ({ page }) => {
@@ -3579,9 +3580,10 @@ test.describe('発射ボタンの長押し', () => {
         expect((await read()).pan).not.toBe(panned.pan);
         const restored = { ...unchanged, pan: panned.pan };
         if (mode === '取り消し' || mode === '持ち替え') {
-          // 右の指だけで引いていた後に左で取り消す、または左を置いただけなら撃たない。
+          // 右の指（発射ボタン）を動かしても弦は引かない（DECISIONS 657）。左を置いただけでも撃たない。
           await touch('touchmove', 1, 1092, 680);
-          await expect.poll(read).toMatchObject({ aim: true, drawing: true, shots: 0 });
+          await page.waitForTimeout(100);
+          expect(await read()).toMatchObject({ aim: true, drawing: false, shots: 0 });
           await touch('touchstart', 2, mode === '取り消し' ? 290 : 600, 270);
           if (mode === '取り消し') await expect.poll(read).toMatchObject(restored);
           await touch('touchend', 2);
