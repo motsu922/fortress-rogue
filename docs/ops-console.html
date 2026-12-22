@@ -4,8 +4,8 @@
 @media(max-width:760px){.grid{display:block}main,.bar{padding:13px 14px}.bar strong{font-size:13px}.dates{grid-template-columns:1fr;gap:0}section{padding:16px}h1{font-size:23px}nav{gap:16px}aside{position:static}footer{position:static;background:#f4f5ef;padding-bottom:max(12px,env(safe-area-inset-bottom))}main{padding-bottom:40px}}
 </style>
 <header><div class="bar"><strong>♜　ARCH CHRONICLE</strong><span class="tag">試作・配信なし</span></div></header>
-<main><h1>運営コンソール</h1><div class="muted">日本時間（JST）　·　この画面でのみ動作します</div>
-<nav><button aria-selected="true" id="edit">企画を作成</button><button id="list">開催予定・履歴</button></nav><div id="status" role="status"></div>
+<style>nav a{color:var(--green);font-weight:bold;text-decoration:none;font-size:14px}button:disabled{opacity:.45}nav{flex-wrap:wrap} @media(max-width:440px){nav{gap:8px}}</style><main><h1>運営コンソール</h1><div class="muted">日本時間（JST）　·　この画面でのみ動作します</div>
+<nav><button aria-selected="true" id="edit">企画を作成</button><button id="list">開催予定・履歴</button><a href="ops-mail.html">運営メール</a></nav><div id="status" role="status"></div>
 <div id="queue" hidden></div>
 <form id="editor"><div class="row" style="margin:0 0 14px;justify-content:flex-start;flex-wrap:wrap"><button type="button" id="notice">告知のみ</button><button type="button" id="weekend">次の週末</button><button type="button" id="day">24時間</button></div><div class="grid"><div>
 <section><h2>01　開催内容</h2><label for="event">イベント</label><select id="event"><option value="">通常の週替わりを維持</option><option>ゴブリン大行進</option><option>骸骨の夜</option><option>錬金術師の腕比べ</option><option>巨人の谷</option><option>星降る夜の試練</option><option>紫晶竜の巣</option></select>
