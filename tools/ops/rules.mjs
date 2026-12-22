@@ -106,6 +106,32 @@ try {
   await assertSucceeds(deleteDoc(doc(a, receipt)));
   await assertSucceeds(setDoc(doc(a, profile), { joined: serverTimestamp() }));
   await assertFails(setDoc(doc(a, receipt), claim));
+  const broadcast = 'opsDispatch/all/letters/gift';
+  const gift = profile + '/receipts/gift';
+  const take = { ...claim, audience: 'all' };
+  await assertSucceeds(setDoc(doc(op, broadcast), data));
+  await assertSucceeds(setDoc(doc(op, broadcast + 'note'), { ...data, gems: 0 }));
+  await assertSucceeds(setDoc(doc(a, gift), take));
+  await assertFails(setDoc(doc(a, gift), take));
+  const fresh = 'opsRecipients/bob';
+  await assertFails(setDoc(doc(db('bob'), fresh + '/receipts/gift'), take));
+  await assertSucceeds(setDoc(doc(db('bob'), fresh), { joined: serverTimestamp() }));
+  await assertSucceeds(setDoc(doc(db('bob'), fresh + '/receipts/gift'), take));
+  await assertSucceeds(deleteDoc(doc(a, profile)));
+  await assertSucceeds(deleteDoc(doc(a, gift)));
+  await assertSucceeds(setDoc(doc(a, profile), { joined: serverTimestamp() }));
+  await assertFails(setDoc(doc(a, receipt), claim));
+  await assertFails(setDoc(doc(a, gift + 'note'), take));
+  await assertSucceeds(setDoc(doc(a, gift), take));
+  await assertFails(setDoc(doc(a, gift), take));
+  await env.withSecurityRulesDisabled(async (ctx) =>
+    setDoc(doc(ctx.firestore(), broadcast + 'expired'), { ...data, at: Timestamp.fromMillis(0), expiry: Timestamp.now() }),
+  );
+  await assertFails(setDoc(doc(a, gift + 'expired'), take));
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    for (const suffix of ['', 'note', 'expired']) await deleteDoc(doc(db, broadcast + suffix));
+  });
   console.log('Firestore rules passed');
 } finally {
   await env.cleanup();

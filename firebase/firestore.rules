@@ -65,8 +65,10 @@ service cloud.firestore {
       match /receipts/{id} {
         function eligible(audience) {
           let mail = get(/databases/$(database)/documents/opsDispatch/$(audience)/letters/$(id)).data;
+          let player = get(/databases/$(database)/documents/opsRecipients/$(uid)).data;
           return mail.at <= request.time && mail.expiry > request.time
-            && get(/databases/$(database)/documents/opsRecipients/$(uid)).data.joined <= mail.at;
+            && (player.joined <= mail.at || (audience == 'all'
+              && (mail.gems > 0 || mail.coins > 0 || mail.stone > 0)));
         }
         allow read: if own(uid);
         allow delete: if own(uid) && !exists(/databases/$(database)/documents/opsRecipients/$(uid));

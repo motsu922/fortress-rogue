@@ -11,7 +11,7 @@ export function verifyStamp(actual: string | null, expected: string | null) {
 }
 export function encodeBackup(data: SaveData) {
   // 生年月と他プレイヤーの対戦ログは端末にだけ置く。認証情報・端末の保存番号も含めない。
-  const { revision, cloud, ...game } = data as SaveData & { revision?: number; cloud?: CloudLink };
+  const { revision, cloud, mailResetPending, ...game } = data as SaveData & { revision?: number; cloud?: CloudLink; mailResetPending?: boolean };
   const payload = JSON.stringify({
     ...game,
     shop: game.shop && { ...game.shop, birth: undefined },

@@ -158,6 +158,7 @@ const { chromium, devices } = require('playwright'),
     await a.check('#now');
     await a.fill('#title', '全員向け');
     await a.fill('#body', '全体メール');
+    await a.fill('#gems', '123');
     await a.click('#form button.primary');
     await a.locator('#review[open]').waitFor({ timeout: 6000 });
     await a.locator('#review #check').check();
@@ -167,7 +168,30 @@ const { chromium, devices } = require('playwright'),
     await waitMail('全員向け');
     await waitMail('全体メール');
     if (process.env.MAIL_PREVIEW) await p.screenshot({ path: process.env.MAIL_PREVIEW + '-note.jpg' });
+    await tap('Mail', 'mail-claim');
+    await waitMail('受け取り済み');
+    assert.equal(await getGems(), g + 321 + 123);
     console.log('broadcast OK');
+
+    await p.reload();
+    await p.waitForFunction(() => window.__game?.scene.isActive('Title'));
+    await tap('Title', 'dock-settings');
+    await tap('Settings', 'settings-reset');
+    if (process.env.MAIL_PREVIEW) await p.screenshot({ path: process.env.MAIL_PREVIEW + '-reset.jpg' });
+    await tap('Settings', 'reset-next');
+    await tap('Settings', 'reset-final-ok');
+    await p.waitForFunction(() => window.__game.scene.isActive('Title'));
+    await p.waitForFunction(() => !JSON.parse(localStorage.getItem('fortress-rogue.save.v1')).mailResetPending);
+    const fresh = await p.evaluate(async () => (await import('/src/net/mail.ts')).identity());
+    assert(fresh && fresh !== pid);
+    const beforeGift = await getGems();
+    await tap('Title', 'dock-mail');
+    await waitMail('全員向け');
+    assert.equal(await p.evaluate(() => window.__game.scene.getScene('Mail').children.list.some(o => o.text?.includes('確認テスト'))), false);
+    await tap('Mail', 'mail-claim');
+    await waitMail('受け取り済み');
+    assert.equal(await getGems(), beforeGift + 123);
+    console.log('new ID, no old private letters, repeat broadcast OK');
 
     await a.click('#campaign');
     await a.click('#weekend');

@@ -1,4 +1,4 @@
-import { save } from '../meta/store';
+import { mailGeneration, mailResetPending, save } from '../meta/store';
 import { enabledOps } from './ops';
 import { isNativeApp } from '../platform/native';
 import { mailDone, mailItems, type Delivery } from '../meta/mailView';
@@ -33,21 +33,23 @@ export function deliveryCount() {
 }
 export async function mailboxId() {
   const api = await import('./mail');
+  if (mailResetPending && !allowed) return;
   const known = await api.identity();
-  if (!allowed || !started() || (registered && known)) return known;
+  if (!mailResetPending && (!allowed || !started() || (registered && known))) return known;
   const uid = await api.register();
   registered = true;
   return uid;
 }
-let preparing = false;
+let preparing: number | undefined;
 export function prepareInbox(home = false) {
-  if (!allowed || !started() || preparing) return;
-  preparing = true;
+  const generation = mailGeneration;
+  if (!allowed || (!started() && !mailResetPending) || preparing === generation) return;
+  preparing = generation;
   void mailboxId()
     .then(async (uid) => {
       if (!uid || !home || Date.now() - lastCheck < 300000) return;
       const letters = await (await import('./mail')).inbox(uid);
-      if (registered) {
+      if (registered && generation === mailGeneration) {
         rememberLetters(letters);
         window.dispatchEvent(new Event('arch-mail-ready'));
       }
@@ -56,6 +58,6 @@ export function prepareInbox(home = false) {
       /* オフラインでも案内を進め、次のホーム・メール画面で再試行 */
     })
     .finally(() => {
-      preparing = false;
+      if (preparing === generation) preparing = undefined;
     });
 }

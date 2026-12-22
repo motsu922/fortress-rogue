@@ -1,4 +1,4 @@
-import { browserLocalPersistence, browserSessionPersistence, indexedDBLocalPersistence, initializeAuth, deleteUser, signInAnonymously } from 'firebase/auth';
+import { browserLocalPersistence, browserSessionPersistence, indexedDBLocalPersistence, initializeAuth, deleteUser, signInAnonymously, signOut } from 'firebase/auth';
 import {
   Timestamp,
   collection,
@@ -14,7 +14,7 @@ import {
 } from 'firebase/firestore/lite';
 import { opsFirebase } from './opsFirebase';
 import { applyGift, type Gift } from '../meta/liveOps';
-import { persist, save } from '../meta/store';
+import { finishMailReset, mailGeneration, mailResetPending, persist, save } from '../meta/store';
 import { flushNativeStorage } from '../platform/native';
 
 // 受信箱は匿名認証だけ。iOSでGoogle用の認証iframeを先読みすると、回線によっては初期化が進まない。
@@ -36,18 +36,31 @@ export async function identity() {
   return auth.currentUser?.uid;
 }
 let registering: Promise<string> | undefined;
-export function register() {
+export async function register() {
+  const generation = mailGeneration;
+  if (registering && mailResetPending) await registering.catch(() => undefined);
+  if (generation !== mailGeneration) throw Error('データが変更されました');
   return registering ??= createInbox().finally(() => { registering = undefined; });
 }
 async function createInbox() {
+  const generation = mailGeneration;
+  if (mailResetPending) {
+    await auth.authStateReady();
+    await eraseInbox();
+    if (generation !== mailGeneration) throw Error('データが変更されました');
+  }
   const uid = (await identity()) ?? (await signInAnonymously(auth)).user.uid;
   const ref = profile(uid);
   await runTransaction(db, async (tx) => {
     if (!(await tx.get(ref)).exists()) tx.set(ref, { joined: serverTimestamp() });
   });
+  if (generation !== mailGeneration) throw Error('データが変更されました');
+  if (mailResetPending) finishMailReset();
   return uid;
 }
 export async function inbox(uid: string) {
+  const generation = mailGeneration;
+  if (mailResetPending || uid !== (await identity())) return [];
   // 端末の時計が進んでいても予約中のメールを問い合わせない。
   const user = profile(uid);
   let snapshot = await getDoc(user);
@@ -71,10 +84,13 @@ export async function inbox(uid: string) {
   const groups = await Promise.all(
     ['all', uid].map(async (audience) => {
       const letters = collection(db, 'opsDispatch', audience, 'letters');
-      const rows = await getDocs(query(letters, where('at', '>=', joined), where('at', '<=', checked)));
-      return rows.docs.map((r) => ({ ...r.data(), id: r.id, audience }) as Letter);
+      const sent = where('at', '<=', checked);
+      const rows = await getDocs(audience === 'all' ? query(letters, sent) : query(letters, where('at', '>=', joined), sent));
+      return rows.docs.map((r) => ({ ...r.data(), id: r.id, audience }) as Letter)
+        .filter(l => l.at.toMillis() >= joined.toMillis() || (audience === 'all' && (l.gems > 0 || l.coins > 0 || l.stone > 0)));
     }),
   );
+  if (generation !== mailGeneration) return [];
   const all = groups.flat();
   for (const l of all) {
     if (localStorage.getItem(pendingKey(uid, l.id))) {
@@ -88,7 +104,8 @@ export async function inbox(uid: string) {
 
 const pendingKey = (uid: string, id: string) => 'arch.mail.pending.' + uid + '.' + id;
 export async function claim(uid: string, mail: Letter) {
-  if (uid !== (await identity())) return;
+  const generation = mailGeneration;
+  if (mailResetPending || uid !== (await identity())) return;
   const key = pendingKey(uid, mail.id);
   const nonce = localStorage.getItem(key) ?? crypto.randomUUID();
   localStorage.setItem(key, nonce);
@@ -101,6 +118,7 @@ export async function claim(uid: string, mail: Letter) {
     if (!prior.exists()) tx.set(receipt, { audience: mail.audience, nonce, at: serverTimestamp() });
     return letter.data() as Gift;
   });
+  if (generation !== mailGeneration || auth.currentUser?.uid !== uid) return;
   applyGift(save, mail.id, reward);
   const stored = persist();
   if (!(await flushNativeStorage()) || !stored) throw Error('保存失敗');
@@ -117,5 +135,13 @@ export async function eraseInbox() {
     for (const r of receipts.docs.slice(i, i + 400)) batch.delete(r.ref);
     await batch.commit();
   }
-  await deleteUser(user);
+  try {
+    await deleteUser(user);
+  } catch (error) {
+    // 古い匿名ログインでは、再認証が必要でもリセット後の再発行を止めない。
+    if (!mailResetPending || (error as { code?: string }).code !== 'auth/requires-recent-login') throw error;
+    await signOut(auth);
+  }
+  const prefix = 'arch.mail.pending.' + user.uid + '.';
+  for (const key of Object.keys(localStorage)) if (key.startsWith(prefix)) localStorage.removeItem(key);
 }

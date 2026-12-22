@@ -262,7 +262,8 @@ $('form').onsubmit = async (e) => {
     let estimate = '';
     if (mode === 'mail') {
       const count = r.target === 'all' ? (await getCount(collection(db, 'opsRecipients'))).data().count : 1;
-      if (!count) throw Error('現在、受信箱を登録したプレイヤーがいません。');
+      const openGift = r.target === 'all' && (r.gems > 0 || r.coins > 0 || r.stone > 0);
+      if (!count && !openGift) throw Error('現在、配信できるプレイヤーがいません。');
       if (r.target !== 'all' && !(await getDoc(doc(db, 'opsRecipients', r.target))).exists())
         throw Error('登録のない宛先です。');
       estimate =
@@ -273,7 +274,8 @@ $('form').onsubmit = async (e) => {
         ' ／ 金貨 ' +
         (count * r.coins).toLocaleString() +
         ' ／ 強化石 ' +
-        (count * r.stone).toLocaleString();
+        (count * r.stone).toLocaleString() +
+        (openGift ? '\n期限内に新しく始めた人やリセットした人も受け取れるため、総数は変動します。' : '');
     }
     pending = { ...r, id: crypto.randomUUID() };
     $('detail').textContent = describe(pending) + estimate;

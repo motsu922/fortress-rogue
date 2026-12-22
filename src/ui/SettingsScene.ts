@@ -253,7 +253,9 @@ export class SettingsScene extends Phaser.Scene {
       '・英雄・装備・素材・コイン・ダイヤ',
       '・ストーリー・遠征・対戦などの進み具合',
       '・お金で買ったダイヤやアイテムも消えます（払い戻しはありません）',
-      'クラウドの保存は残り、自動保存は停止します。音や画質の設定は残ります。',
+      'プレイヤーIDが変わり、以前の個別メールは読めなくなります。',
+      '期限内の全員向けプレゼントは再び受け取れます。',
+      'クラウドのデータと音・画質の設定は残り、自動保存は止まります。',
     ].join('\n');
     m.c.add(textJP(this, m.x + 50, m.y + 80, body, 20, COLORS.text, { lineSpacing: 10, wordWrap: { width: m.w - 100, useAdvancedWrap: true } }).setName('reset-warning'));
     m.c.add(new NeonButton(this, 640 - 150, m.y + m.h - 60, { w: 240, h: 56, label: 'やめる', size: 22, accent: COLORS.cyan, onPress: () => m.close() }).setName('reset-cancel'));
@@ -268,6 +270,7 @@ export class SettingsScene extends Phaser.Scene {
     m.c.add(new NeonButton(this, 640 + 140, m.y + m.h - 64, {
       w: 230, h: 56, label: '消す', size: 22, accent: COLORS.red,
       onPress: () => {
+        forgetLetters();
         resetSave();
         haptic('medium');
         this.scene.start('Title');

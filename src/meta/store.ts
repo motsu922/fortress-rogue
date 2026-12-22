@@ -12,6 +12,13 @@ const KEY = 'fortress-rogue.save.v1';
 const BEFORE_SOULS = KEY + '.before-souls';
 let needsSave = false;
 let revision = 0;
+// 端末専用。通信前に終了しても旧IDを再利用しない。クラウドの進行とは独立。
+export let mailResetPending = false;
+export let mailGeneration = 0;
+export function finishMailReset() {
+  mailResetPending = false;
+  persist();
+}
 export let cloudLink: CloudLink | undefined;
 let onSaved: (() => void) | undefined;
 export function observeSaves(fn: () => void) { onSaved = fn; }
@@ -27,6 +34,7 @@ function load(): SaveData {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const old = JSON.parse(raw) as Partial<SaveData> & { revision?: number; cloud?: CloudLink };
+      mailResetPending = (old as { mailResetPending?: boolean })?.mailResetPending === true;
       if (typeof old?.revision === 'number' && Number.isSafeInteger(old.revision)) revision = Math.max(0, old.revision);
       const loaded = sanitizeSave(old);
       // 旧版で同じ英雄を複数育てた場合の振り分けを端末内に一度だけ控える。
@@ -75,7 +83,7 @@ export function persist(): boolean {
     // 試遊で加えた練り直し中のキャラは保存しない（編成に入れていたら外す）
     const units = save.units.filter((u) => !TANKS[u.tank]?.shelved && !TRIAL_ADDED.has(u.uid));
     const data = units.length === save.units.length ? save : { ...save, units, team: TEAM_BEFORE_TRIAL ?? save.team };
-    const json = JSON.stringify({ ...data, cloud: cloudLink, revision: ++revision });
+    const json = JSON.stringify({ ...data, cloud: cloudLink, revision: ++revision, mailResetPending: mailResetPending || undefined });
     // 片方の容量不足でももう片方には書く。購入処理は両方の成功を確認する。
     const queued = notifyStored(KEY, json);
     localStorage.setItem(KEY, json);
@@ -108,6 +116,8 @@ export function changeCloud(link?: CloudLink, restored?: SaveData): boolean {
  * はじめての特典は一度きりのため。音や画質の設定は残す。
  */
 export function resetSave(): void {
+  mailGeneration++;
+  mailResetPending = true;
   cloudLink = undefined;
   try { localStorage.removeItem(BEFORE_SOULS); } catch { /* 保存不可 */ }
   const shop = save.shop;
