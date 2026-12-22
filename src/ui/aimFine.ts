@@ -11,6 +11,30 @@ export function drawPower(length: number): number {
   return Math.round(Math.min(1, length / AIM_FULL_PX) * POWER_MAX * 2) / 2;
 }
 
+/**
+ * 指を離す瞬間のぶれ（DECISIONS 648）：引いた指を持ち上げると、最後の数コマで指先が少し転がり、
+ * 角度・強さが見ていた予測線から少しずれたまま放たれる。離す直前 RELEASE_STEADY.ms の間の小さな変化だけを戻す。
+ * 大きく動かした（意図した）変化はそのまま。数値は仮。
+ */
+export const RELEASE_STEADY = { ms: 90, keepMs: 400, angle: 3, power: 6 } as const;
+export interface AimSample { t: number; angle: number; power: number; facing: 1 | -1 }
+
+/** 離した時刻 now の狙い current を、ぶれる前の狙いに戻すなら、その値。戻さないなら null */
+export function steadyReleaseAim(trail: readonly AimSample[], now: number, current: Omit<AimSample, 't'>): { angle: number; power: number } | null {
+  let past: AimSample | undefined;
+  for (let i = trail.length - 1; i >= 0; i--) {
+    if (now - trail[i].t >= RELEASE_STEADY.ms) {
+      past = trail[i];
+      break;
+    }
+  }
+  if (!past || past.facing !== current.facing) return null;
+  const da = Math.abs(past.angle - current.angle);
+  const dp = Math.abs(past.power - current.power);
+  if ((da === 0 && dp === 0) || da > RELEASE_STEADY.angle || dp > RELEASE_STEADY.power || past.power <= 0) return null;
+  return { angle: past.angle, power: past.power };
+}
+
 export type AimSensitivity = 'slow' | 'normal' | 'fast';
 export type AimFeedback = 'off' | 'major' | 'all';
 

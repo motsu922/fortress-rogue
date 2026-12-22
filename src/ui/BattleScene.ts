@@ -13,7 +13,7 @@ import { STAMINA } from '../data/turns';
 import { REALTIME } from '../data/realtime';
 import { REACT_COLOR, REACT_TEXT } from '../data/reactions';
 import { awakening, unitLevel } from '../meta/progression';
-import { aimGuidePath, crossedPower, drawPower } from './aimFine';
+import { aimGuidePath, crossedPower, drawPower, RELEASE_STEADY, steadyReleaseAim, type AimSample } from './aimFine';
 import { haptic } from '../platform/haptics';
 import Phaser from 'phaser';
 import { liveOps } from '../net/ops';
@@ -976,7 +976,7 @@ export class BattleScene extends Phaser.Scene {
     this.frameTarget();
   }
 
-  /** 狙いの取り消し（左のパッドの上の「取り消し」ボタン・Esc・右クリック）：放たずに、狙いを引く前に戻す */
+  /** 狙いの取り消し（中心へ戻す・発射側の指を先に離す・Esc・右クリック。ボタンは DECISIONS 647 でやめた）：放たずに、狙いを引く前に戻す */
   cancelAim() {
     if (this.aimBefore) this.drawEnd(false);
   }
@@ -1130,6 +1130,31 @@ export class BattleScene extends Phaser.Scene {
       this.battle.apply({ type: 'power', power });
       audio.charge(power);
     }
+  }
+  /** 狙っている間の角度・強さの記録（離す直前のぶれを戻すため。DECISIONS 648） */
+  private aimTrail: AimSample[] = [];
+  private recordAimTrail(now: number) {
+    const a = this.battle.active;
+    if (!this.aiming || !a || !this.isPlayerTurn) {
+      if (this.aimTrail.length) this.aimTrail = [];
+      return;
+    }
+    const last = this.aimTrail[this.aimTrail.length - 1];
+    if (!last || last.angle !== a.angle || last.power !== a.power || last.facing !== a.facing) {
+      this.aimTrail.push({ t: now, angle: a.angle, power: a.power, facing: a.facing });
+    }
+    while (this.aimTrail.length > 1 && now - this.aimTrail[1].t > RELEASE_STEADY.keepMs) this.aimTrail.shift();
+  }
+  /** 引いた指を持ち上げる瞬間の小さなぶれを戻し、離す直前まで見ていた予測線どおりに放つ（DECISIONS 648） */
+  private steadyRelease() {
+    const a = this.battle.active;
+    if (!a) return;
+    const now = performance.now();
+    const back = steadyReleaseAim(this.aimTrail, now, { angle: a.angle, power: a.power, facing: a.facing });
+    this.aimTrail = [];
+    if (!back) return;
+    if (back.angle !== a.angle) this.battle.apply({ type: 'aim', angle: back.angle });
+    if (back.power !== a.power) this.battle.apply({ type: 'power', power: back.power });
   }
   /** 今の角度・強さのまま放つ（精密狙いで指を離したとき。DECISIONS 507） */
   fireAimed() {
@@ -1349,6 +1374,7 @@ export class BattleScene extends Phaser.Scene {
     this.aimBefore = null;
     if (fire && this.isPlayerTurn && ready) {
       if (this.fortressAim) {
+        this.steadyRelease();
         this.fireAimed();
       } else {
         this.applyAimAssist();
@@ -2101,6 +2127,7 @@ export class BattleScene extends Phaser.Scene {
     const deltaMs = this.lastWall ? Math.min(100, t0 - this.lastWall) : 16.7;
     this.lastWall = t0;
     const realDt = (deltaMs / 1000) * SIM_SPEED;
+    this.recordAimTrail(t0);
     // 星門の1つ目が開いた：同じ手番でもう1発（必ず撃つ。DECISIONS 383）
     if (this.battle.resumeSeq !== this.seenResume) {
       this.seenResume = this.battle.resumeSeq;
@@ -3387,6 +3414,8 @@ export class BattleScene extends Phaser.Scene {
 
   private handleEvent(e: BattleEvent) {
     this.evMine = this.isMine(e);
+    // 左下の戦闘ログへ（演出と同じ順・同じ時に。DECISIONS 647）
+    this.events.emit('battleLog', e);
     try {
       this.handleEventInner(e);
     } finally {

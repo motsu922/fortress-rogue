@@ -15,6 +15,8 @@ import type { StatusMark } from './statusIcons';
 
 /** 状態の印の大きさ（戦場のドット） */
 const STATUS_SIZE = 11;
+/** 庇う範囲の円の盾の印の大きさ（戦場の座標。DECISIONS 648、仮） */
+const COVER_ICON = 22;
 /** 絵が無いときの印の色 */
 const STATUS_FALLBACK: Record<StatusMark, number> = {
   poison: 0x8aff5a, burn: 0xff7040, guard: 0x8ab8ff, ward: 0xfff0b0, decoy: 0xc090ff, sleep: 0xf0b0ff,
@@ -200,14 +202,20 @@ export class TankView {
   showCoverRange(radius: number, allies: TankState[]) {
     const { x, y } = this.state;
     const g = this.under;
-    g.fillStyle(0x59dbff, .10).fillCircle(x, y, radius);
-    g.lineStyle(3, 0x15385a, .55).strokeCircle(x, y, radius);
-    g.lineStyle(1.5, 0x93eeff, .95).strokeCircle(x, y, radius);
-    for (const a of allies) {
-      g.fillStyle(0x4cfaff, .45).fillEllipse(a.x, a.y, 36, 10);
-      g.lineStyle(2, 0xcbffff).strokeEllipse(a.x, a.y, 36, 10);
+    // 枠線は引かず、薄い塗りだけで範囲を見せる（有輝さん「庇う範囲の円も枠線を外して」DECISIONS 648）。
+    // 縁の近くを少し濃くして、線が無くても円の大きさが分かるようにする
+    g.fillStyle(0x59dbff, .16).fillCircle(x, y, radius);
+    g.fillStyle(0x0a1830, .07).fillCircle(x, y, Math.max(0, radius - 10));
+    for (const a of allies) g.fillStyle(0x4cfaff, .5).fillEllipse(a.x, a.y, 36, 10);
+    // 何の円か分かるように、上の縁に盾の印（頭上の「守り」と同じアイコン）
+    const key = statusIconKey(this.scene, 'guard');
+    if (key) {
+      if (!this.coverIcon) this.coverIcon = this.scene.add.image(0, 0, key).setDepth(18.5);
+      this.coverIcon.setDisplaySize(COVER_ICON, COVER_ICON).setPosition(x, y - radius + COVER_ICON * 0.7).setAlpha(.92).setVisible(true);
     }
   }
+  /** 庇う範囲の盾の印（showCoverRange を呼んだコマだけ出す） */
+  private coverIcon?: Phaser.GameObjects.Image;
 
   /** active：いま行動中。mine：プレイヤーが操作しているキャラ（大きな目印を出す） */
   sync(dt: number, active: boolean, mine = false) {
@@ -398,6 +406,7 @@ export class TankView {
     const g = this.hud;
     g.clear();
     this.under.clear();
+    this.coverIcon?.setVisible(false);
     this.autoTag.setVisible(false);
     this.stText.setVisible(false);
     this.typeIcon?.setVisible(s.alive && !s.hidden && !s.dormant && this.body.visible);
@@ -514,6 +523,7 @@ export class TankView {
     this.barrel.destroy();
     this.hud.destroy();
     this.under.destroy();
+    this.coverIcon?.destroy();
     this.aimRim?.destroy();
     this.autoTag.destroy();
     this.typeIcon?.destroy();
