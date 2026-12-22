@@ -9,12 +9,12 @@
 - 端末設定、生年月、対戦・運営メールの匿名ID、未受取の個別メールは移らない。旧端末で先に受け取る。取得した報酬、受領済みの記録、ゲーム内のランクは進行に含まれる。
 - サインアウトまたは端末のリセットで自動更新を止める。クラウドを消すには「アカウント削除」からAppleで再認証。連携専用のFirebaseアカウントと保存を削除する。端末や他サービスのデータは別途管理する。
 
-## 初回の本番設定（未適用）
+## 本番設定（2026-12-22、DECISIONS 643）
 
-1. Apple DeveloperのIdentifiersで既存の jp.motsu.archchronicle に Sign in with Apple を設定する。App/App.entitlements と一致する配布用プロファイルを再生成し、CIの署名で選択されることを確認。旧プロファイルのままビルドしない。
-2. Firebase arch-chronicle で同じバンドルIDのiOSアプリを登録（2026-12-22の照会時は未登録）。Authentication のAppleプロバイダを有効化し、アカウント削除時の認可取り消しにも必要なServices ID、Team ID、Key ID、Sign in with Apple用の秘密鍵を設定する。Services IDは同じApp IDに関連付け、戻り先はFirebaseが示すURLを登録。秘密鍵をリポジトリ、チャットやゲームに置かない。既存の匿名・Google認証は維持する。
-3. 本番の既存ルールに差分がないか照合し、firebase/firestore.rules の cloudSaves 追加分を含めて firebase deploy --project arch-chronicle --only firestore:rules で反映する。運営画面の配信は不要。
-4. 実機のテスト用アカウントで初回、キャンセル、再起動、圏外からの復帰、別端末での復元、旧端末の更新拒否、Apple再認証・削除・再登録を確認。購入はテスト環境で確認する。プライバシー申告と公開サイトの案内も更新する。
+1. 既存の jp.motsu.archchronicle に Sign in with Apple を有効化。GitHub Actions の設定作業 51048147758 で配布用プロファイルを発行し権限を確認。CIでもアップロード直前にプロファイルと署名済み実行ファイルの両方を検査する。
+2. Firebase arch-chronicle に同じバンドルIDのiOSアプリを登録。Authentication の Apple プロバイダは iOS ネイティブ用に有効化。Google と匿名認証は変更なし。Firestore は既存ルールとの一致を照合して cloudSaves を追加し、本番反映後の内容も照合済み。
+3. 有輝さんの指定でAppleの自動解除用のキーは発行せず、VITE_APPLE_REVOKE_ENABLED は未設定。ゲームから削除するのはクラウドセーブと連携用Firebaseアカウント。Apple側の解除はiPhoneの設定に案内する。将来自動解除にする場合だけFirebaseのServices ID・OAuthコードフローに専用キーを安全に設定してからフラグを有効にして検証する。
+4. 実機のテスト用アカウントで初回、キャンセル、再起動、圏外からの復帰、別端末での復元、旧端末の更新拒否、Apple再認証・削除・再登録を確認。購入はテスト環境で確認する。公開前にプライバシー申告と公開サイトの案内も更新する。
 
 [Firebase公式のApple連携と解除手順](https://firebase.google.com/docs/auth/ios/apple)
 

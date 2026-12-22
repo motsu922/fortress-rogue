@@ -1,4 +1,4 @@
-import { registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { initializeApp } from 'firebase/app';
 import {
   initializeAuth,
@@ -32,9 +32,10 @@ if (import.meta.env.DEV && projectId === 'demo-arch') {
   connectAuthEmulator(auth, 'http://127.0.0.1:9297');
   connectFirestoreEmulator(db, '127.0.0.1', 8197);
 }
-const apple = registerPlugin<{ authorize(): Promise<{ idToken: string; rawNonce: string; code: string }> }>(
-  'AppleAccount',
-);
+const apple = registerPlugin<{
+  status(options: { user: string }): Promise<{ authorized: boolean }>;
+  authorize(): Promise<{ idToken: string; rawNonce: string; code: string }>;
+}>('AppleAccount');
 const ref = (uid: string) => doc(db, 'cloudSaves', uid);
 const credential = (result: { idToken: string; rawNonce: string }) =>
   new OAuthProvider('apple.com').credential({ idToken: result.idToken, rawNonce: result.rawNonce });
@@ -46,8 +47,28 @@ export async function login() {
     schedule();
   }
 }
+let checkedUid = '';
+let checking: Promise<void> | undefined;
+async function checkApple() {
+  const user = auth.currentUser;
+  if (!user || Capacitor.getPlatform() !== 'ios' || checkedUid === user.uid) return;
+  const subject = user.providerData.find((p) => p.providerId === 'apple.com')?.uid;
+  if (!subject) throw new SaveError('Appleでサインインし直してください。');
+  const result = await apple.status({ user: subject });
+  if (auth.currentUser !== user) return;
+  if (result.authorized) {
+    checkedUid = user.uid;
+    return;
+  }
+  await signOut(auth);
+  warn('Appleの連携が解除されました。再度サインインしてください。');
+}
 export async function current() {
   await auth.authStateReady();
+  checking ??= checkApple().finally(() => {
+    checking = undefined;
+  });
+  await checking;
   return auth.currentUser?.uid;
 }
 export async function inspect() {
@@ -144,24 +165,28 @@ export function transfer(remote: Remote) {
 export function disconnect(remove = false) {
   return serial(async () => {
     const user = auth.currentUser;
+    let manualRevoke = false;
     if (remove) {
       if (!user) throw new SaveError('サインインし直してください。');
       const result = await apple.authorize();
       await reauthenticateWithCredential(user, credential(result));
-      const r = await fetch(
-        'https://identitytoolkit.googleapis.com/v2/accounts:revokeToken?key=' + encodeURIComponent(apiKey),
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            providerId: 'apple.com',
-            tokenType: '3',
-            token: result.code,
-            idToken: await user.getIdToken(),
-          }),
-        },
-      );
-      if (!r.ok) throw new SaveError('Apple連携を取り消せませんでした。時間をおいてお試しください。');
+      const r =
+        import.meta.env.VITE_APPLE_REVOKE_ENABLED === 'true' &&
+        (await fetch(
+          'https://identitytoolkit.googleapis.com/v2/accounts:revokeToken?key=' + encodeURIComponent(apiKey),
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              providerId: 'apple.com',
+              tokenType: '3',
+              token: result.code,
+              idToken: await user.getIdToken(),
+            }),
+          },
+        ));
+      // Apple側の認可取消ができない場合にもゲーム内のアカウント削除は完了させる。
+      manualRevoke = !r || !r.ok;
       await runTransaction(db, async (tx) => {
         const target = ref(user.uid);
         await tx.get(target);
@@ -176,6 +201,8 @@ export function disconnect(remove = false) {
     lastPayload = '';
     warn('');
     paused = false;
+    checkedUid = '';
+    return manualRevoke;
   });
 }
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -203,6 +230,10 @@ export function installCloud() {
       clearTimeout(timer);
       timer = undefined;
       schedule(0);
-    } else schedule();
+    } else {
+      checkedUid = '';
+      void current().catch(() => warn('Appleの連携状態を確認できません。'));
+      schedule();
+    }
   });
 }

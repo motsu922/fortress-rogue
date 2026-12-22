@@ -162,6 +162,24 @@ jobs:
         if: steps.signing.outputs.enabled == 'true'
         run: |
           IPA=$(find build/ios/ipa -name "*.ipa" | head -1)
+          # プロファイルと署名済みアプリの両方に Apple 連携の権限がある場合だけ配信する。
+          VERIFY=$(mktemp -d)
+          unzip -q "$IPA" 'Payload/*.app/embedded.mobileprovision' 'Payload/*.app/App' 'Payload/*.app/Info.plist' -d "$VERIFY"
+          APP=$(find "$VERIFY/Payload" -maxdepth 1 -name '*.app' -type d | head -1)
+          security cms -D -i "$APP/embedded.mobileprovision" > "$VERIFY/profile.plist"
+          codesign -d --entitlements :- "$APP/App" > "$VERIFY/signed.plist"
+          python3 - "$VERIFY" <<'PY'
+          import pathlib, plistlib, sys
+          root = pathlib.Path(sys.argv[1])
+          profile = plistlib.loads((root / 'profile.plist').read_bytes())['Entitlements']
+          signed = plistlib.loads((root / 'signed.plist').read_bytes())
+          for item in (profile, signed):
+              if 'Default' not in item.get('com.apple.developer.applesignin', []):
+                  raise SystemExit('Apple sign-in entitlement missing')
+              if not item.get('application-identifier','').endswith('.jp.motsu.archchronicle'):
+                  raise SystemExit('Unexpected App ID')
+          print('Apple sign-in verified in IPA and profile')
+          PY
           echo "上げる ipa：$IPA"
           app-store-connect publish --path "$IPA" --private-key=@file:"$ASC_KEY_FILE"
 

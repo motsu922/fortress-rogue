@@ -34,9 +34,9 @@ const { chromium } = require('playwright'),
     await p.waitForTimeout(900);
     if (process.env.CLOUD_PREVIEW) await p.screenshot({ path: process.env.CLOUD_PREVIEW + '-home.jpg' });
     await p.mouse.click(380, 35);
-    await p.getByText(/Appleでサインイン/).waitFor();
+    await p.getByRole('button', { name: /Appleでサインイン/ }).waitFor();
     if (process.env.CLOUD_PREVIEW) await p.screenshot({ path: process.env.CLOUD_PREVIEW + '-login.jpg' });
-    await p.getByText(/Appleでサインイン/).click();
+    await p.getByRole('button', { name: /Appleでサインイン/ }).click();
     await p.waitForFunction(() => document.querySelector('#cloud-save header span')?.textContent === '');
     const text = await p.locator('#cloud-save section').innerText();
     console.log(text.slice(-165));
@@ -80,10 +80,18 @@ const { chromium } = require('playwright'),
     await b.mouse.click(380, 35);
     await b.getByText('サインアウト', { exact: true }).click();
     await b.getByText('サインアウト', { exact: true }).click();
-    await b.getByText(/Appleでサインイン/).waitFor();
+    await b.getByRole('button', { name: /Appleでサインイン/ }).waitFor();
     assert.equal(await gems(b), 6789);
     assert.equal(await b.evaluate(async () => !!(await window.testModule('meta/store')).cloudLink), false);
     console.log('two devices, cancel, restore, stale save rejection, autosave and logout OK');
+    await b.getByRole('button', { name: /Appleでサインイン/ }).click();
+    await b.getByText('アカウント削除', { exact: true }).click();
+    await b.getByText('再認証して削除', { exact: true }).click();
+    await b.getByText(/クラウドと連携用IDを削除しました/).waitFor();
+    assert.equal(await gems(b), 6789);
+    await b.getByRole('button', { name: /Appleでサインイン/ }).click();
+    await b.getByText('クラウドに保存はありません', { exact: true }).waitFor();
+    console.log('delete and new registration OK');
   } finally {
     await browser.close();
   }

@@ -192,8 +192,12 @@ export function openCloud(scene: Phaser.Scene) {
               'Appleで再認証するとクラウドセーブと連携用IDを完全に削除します。取り消せません。この端末の進行、対戦とメールの匿名IDは残ります。',
               '再認証して削除',
               async () => {
-                await cloud.disconnect(true);
-                await show('クラウドを削除しました。');
+                const manual = await cloud.disconnect(true);
+                await show(
+                  manual
+                    ? 'クラウドと連携用IDを削除しました。Apple側の連携を解除するには、iPhoneの「設定」→ ご自分の名前 →「Appleでサインイン」→ このゲームの「削除」を選んでください。'
+                    : 'クラウドと連携用IDを削除しました。',
+                );
               },
             ),
           '#603643',

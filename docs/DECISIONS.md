@@ -4709,3 +4709,10 @@ npm test 1128件成功、17件スキップ。npm run build、npm run ops:build �
 - TitleScene、SettingsScene、cloudDialog で比較・確認・再起動・サインアウト・削除。src/data/legal.ts と公開用HTMLに送信内容と削除方法を追記。端末設定と生年月、対戦・運営メールの匿名アカウントは別管理。最後の保存以降の進行は移らず、購入のサーバー検証は含まない。
 - npm test -- --maxWorkers=4（FFA_LOGを指定）1133件成功、17件スキップ。npm run build、npm run release:legal、tools/ops/rules.mjs と cloud.cjs 成功。Apple応答を模したブラウザ2台で保存、取消、復元、旧端末の拒否、自動保存、サインアウトを確認。
 - 本番への適用、Xcodeと実機のApple認証・削除は未実施。FirebaseのiOS登録、Appleの設定、配布プロファイル、ルール反映の手順は docs/APPLE_CLOUD.md。
+
+## 643. Apple認証とクラウド保存を本番接続（2026-12-22）
+
+「本番環境の接続設定を進めて、終わったらまとめて送ってTestFlightにビルドして」「今回はゲーム内のデータとアカウントを削除し、Apple側の解除はiPhoneの設定へ案内してビルド」。
+FirebaseのiOSアプリとApple認証が未登録だったため追加。運営・対戦の既存ルールを照合して firestore.rules を反映し、公開内容との一致を確認した。設定専用の一時ブランチからAppleの既存App IDのAPPLE_ID_AUTHを有効化。既存の配布用の鍵と一致する証明書でプロファイルを作成し権限を検査（Actions 51048147758）。作業後にリモートの一時ブランチを削除。
+ios-testflight.yml で配信前に署名済みアプリとプロファイルのApple権限を検査。SceneDelegate.swift と src/net/cloud.ts でApple側の連携状態を確認。再認証してクラウド保存と専用IDを削除後、cloudDialog.ts・legal.ts にApple側の解除方法を表示。専用キーは未発行、VITE_APPLE_REVOKE_ENABLED は未設定。端末の進行は残る。仮数値なし。
+tools/ops/rules.mjs、cloud.cjs で2台相当の保存・復元、競合、削除、再登録を確認。npm test -- --maxWorkers=4 は1133件成功、17件スキップ、npm run build 成功。前回の混雑を避けるため今回もIntelを指定。Appleの認証応答は実機で確認が必要。

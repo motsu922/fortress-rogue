@@ -65,7 +65,23 @@ public final class AppleAccountPlugin: CAPPlugin, CAPBridgedPlugin,
     ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
     public let identifier = "AppleAccountPlugin"
     public let jsName = "AppleAccount"
-    public let pluginMethods = [CAPPluginMethod(name: "authorize", returnType: CAPPluginReturnPromise)]
+    public let pluginMethods = [
+        CAPPluginMethod(name: "authorize", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise)
+    ]
+
+    @objc func status(_ call: CAPPluginCall) {
+        guard let user = call.getString("user"), !user.isEmpty else {
+            call.reject("Appleの連携先がありません"); return
+        }
+        ASAuthorizationAppleIDProvider().getCredentialState(forUserID: user) { state, error in
+            if error != nil {
+                call.reject("Appleの連携状態を確認できません"); return
+            }
+            call.resolve(["authorized": state == .authorized])
+        }
+    }
+
     private var pending: CAPPluginCall?
     private var anchor: UIWindow?
     private var controller: ASAuthorizationController?
