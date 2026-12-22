@@ -12,7 +12,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
+        with:
+          node-version: 22
+          cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npx tsc --noEmit
       - run: npx vitest run --maxWorkers=4 2>&1 | tail -60
@@ -26,9 +28,12 @@ jobs:
         side: [before, after]
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 5 }
+        with:
+          fetch-depth: 5
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
+        with:
+          node-version: 22
+          cache: npm
       - run: npm ci --no-audit --no-fund
       - if: matrix.side == 'before'
         run: git checkout 73c6ee695a2440d600c185483a3b3d4fb9ef52fa -- src
@@ -38,4 +43,6 @@ jobs:
           BOSS_SIM=1 BOSS_KIT=1 STORY_N=12 STORY_IDS=1-6,2-2,2-4,3-4,5-5,7-1,7-2,8-1,9-4 STORY_OUT=$PWD/out/sim_${{ matrix.side }}.txt npx vitest run tests/zz_story_boss.sim.test.ts || true
           cat out/sim_${{ matrix.side }}.txt* || true
       - uses: actions/upload-artifact@v4
-        with: { name: sim_${{ matrix.side }}, path: out/ }
+        with:
+          name: sim_${{ matrix.side }}
+          path: out/
