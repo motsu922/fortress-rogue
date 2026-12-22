@@ -4925,3 +4925,12 @@ e2e/meadow.spec.ts で揺れ設定オンの実射と弱点命中を確認（2件
 - src/background/pixelScenery.ts と pixelBackground.ts で元絵のドット位置に合わせ、夕日と鳥、滝と流れる雲、月・星・結晶の明滅を描く。土手と丘は風車と橋の配置を調整。src/ui/BattleScene.ts から背景の種類を渡し、src/rendering/stageEffects.ts と terrainRenderer.ts で光、地面の縁、飛び散る葉や小石の色を合わせた。素材の再生成なし。元絵の寸法変更時には座標の再調整が必要。
 - 背景更新10段階/秒・光量・配置は仮。iPhoneの発熱、長時間の滑らかさは未確認。通常8面のブラウザ画面を art/preview/stage-pixels/ に保存。直近の112・110で成功したIntel Macを今回も使用する。
 - npm test 1155件成功、17件スキップ、npm run build 成功。統合した章ボス演出・HP欄のPlaywright 12件、実射・弱点時の画面揺れと地形更新の2件成功。
+## 670. 起き上がる敵をなくす（竜骨兵・群れの骸骨兵）（2026-12-23）
+
+- 有輝さん「起き上がりは基本廃止で」（656 で骸骨戦士だけやめた後）。
+- `src/data/tanks.ts`：竜骨兵（`dragonbone_warrior`）をふつうの `reskin` に戻し、`reviveOnce`・`reviveTurns`・特性「不死」を外した（骸骨戦士と同じ「骨の戦士」になる）。説明文の起き上がる一文を削除。
+- `src/data/swarm.ts`：群れの骸骨兵（`MOBS.skeleton`）の `reviveOnce`・`reviveTurns` を外した。HP・攻撃・速さは変えていない。
+- これで不死（倒れても自分で起き上がる）を持つ敵はいない。仕組み（`battle.ts` の `reviveOnce` の処理、HUD の「復活まで○手番」）はコードに残すが、使う敵はいない。仲間のわざ（エルシアの「復活の祈り」、聖域・不死身の守り、ヴァルゼスの「骸」）は「起き上がり」ではない仲間の技なので変えていない。
+- 文言：12-1 のヒント「竜骨兵は何度も起き上がる」→「竜骨兵の鎖に足を取られる」。
+- テスト：`tests/new_monsters.test.ts`（骸骨戦士・竜骨兵は起き上がらない、魔物と群れの雑魚に不死を持つものはない）、`tests/swarm.test.ts`（骸骨兵は起き上がらない）、`tests/storyPart4.test.ts`（竜骨兵は骸骨戦士と同じ性能に戻る）。
+- 難しさ：骸骨兵・竜骨兵が出る面（第2〜3部の墓・砦、第12章）が少し易しくなる。測り直しはしていない。

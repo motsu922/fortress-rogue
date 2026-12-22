@@ -892,7 +892,7 @@ test('遠征：地図のマスを選ぶと戦闘、勝つとHPを持ったまま
   await page.evaluate(() => {
     const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
     b.tanks[0].hp = Math.round(b.tanks[0].maxHp * 0.5);
-    // 骸骨戦士は一度だけ起き上がる（reviveOnce）ので、全員が倒れるまで繰り返す
+    // 念のため、全員が倒れるまで繰り返す（起き上がる敵は DECISIONS 670 でいなくなった）
     for (let k = 0; k < 3 && b.tanks.some((t: any) => t.team !== 0 && t.alive); k++) for (const t of b.tanks) if (t.team !== 0 && t.alive) b.destroy(t, 'hp');
     b.checkEnd();
   });
