@@ -49,7 +49,8 @@ export interface DefenseLog {
 }
 /** 対戦の通信まわりの保存（端末だけ） */
 export interface PvpSave {
-  /** 名前（組み合わせの番号） */
+  nickname?: string;
+  /** 初期候補と旧セーブの組み合わせ番号 */
   nameA?: number;
   nameB?: number;
   /** 最後に守りを送った時刻（ミリ秒） */
@@ -72,6 +73,7 @@ export function sanitizePvp(raw: unknown): PvpSave {
   const r = (raw && typeof raw === 'object' ? raw : {}) as PvpSave;
   const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined);
   const out: PvpSave = {};
+  if (typeof r.nickname === 'string' && validName(r.nickname)) out.nickname = r.nickname;
   const a = n(r.nameA);
   const b = n(r.nameB);
   if (a !== undefined) out.nameA = a % PVP.nameA.length;
@@ -90,6 +92,7 @@ export function sanitizePvp(raw: unknown): PvpSave {
 /** 自分の名前（はじめは種から決める） */
 export function playerName(save: SaveData): string {
   const p = pvpOf(save);
+  if (p.nickname && validName(p.nickname)) return p.nickname;
   if (p.nameA === undefined || p.nameB === undefined) {
     const rng = new Rng((0x5eed ^ Math.imul(save.nextUid + 7, 0x9e3779b1) ^ save.totalPulls) >>> 0);
     p.nameA = rng.int(0, PVP.nameA.length - 1);
@@ -160,7 +163,8 @@ export function sanitizeDefense(raw: unknown): Defense | null {
 }
 /** 名前は組み合わせのどれか（自由な文字は受け取らない） */
 export function validName(s: string): boolean {
-  return PVP.nameA.some((a) => s.startsWith(a) && PVP.nameB.includes(s.slice(a.length)));
+  return /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々A-Za-z0-9Ａ-Ｚａ-ｚ０-９・_]{1,10}$/u.test(s)
+    && !/^[・_]+$/.test(s) && !/(運営|公式|管理者|admin|official)/i.test(s.normalize('NFKC'));
 }
 export function sanitizeLog(raw: unknown): DefenseLog | null {
   if (!raw || typeof raw !== 'object') return null;

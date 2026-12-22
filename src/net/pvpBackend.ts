@@ -16,7 +16,7 @@ export interface PvpBackend {
   /** 守りの編成を置く（上書き） */
   putDefense(d: Defense): Promise<void>;
   /** ポイントの近い守りを集める */
-  findDefenses(lo: number, hi: number, limit: number): Promise<RemoteDefense[]>;
+  findDefenses(lo: number, hi: number, limit: number, descending?: boolean): Promise<RemoteDefense[]>;
   /** 相手の守りに挑んだ結果を残す */
   reportAttack(defenderUid: string, attackerName: string, attackerWon: boolean): Promise<void>;
   /** 自分の守りの記録（since より後） */
@@ -142,7 +142,7 @@ export class FirebaseBackend implements PvpBackend {
     }, a.idToken);
   }
 
-  async findDefenses(lo: number, hi: number, limit: number): Promise<RemoteDefense[]> {
+  async findDefenses(lo: number, hi: number, limit: number, descending = false): Promise<RemoteDefense[]> {
     const a = await this.session();
     const rows = (await this.call(`${this.docs}:runQuery`, 'POST', {
       structuredQuery: {
@@ -156,7 +156,7 @@ export class FirebaseBackend implements PvpBackend {
             ],
           },
         },
-        orderBy: [{ field: { fieldPath: 'points' }, direction: 'ASCENDING' }],
+        orderBy: [{ field: { fieldPath: 'points' }, direction: descending ? 'DESCENDING' : 'ASCENDING' }],
         limit,
       },
     }, a.idToken)) as { document?: { name?: string; fields?: FsFields } }[];
@@ -242,9 +242,10 @@ export class MemoryBackend implements PvpBackend {
   async putDefense(d: Defense) {
     this.defenses.set(this.me, JSON.parse(JSON.stringify(d)));
   }
-  async findDefenses(lo: number, hi: number, limit: number) {
+  async findDefenses(lo: number, hi: number, limit: number, descending = false) {
     return [...this.defenses.entries()]
       .filter(([, d]) => d.points >= lo && d.points <= hi)
+      .sort(([, a], [, b]) => descending ? b.points - a.points : a.points - b.points)
       .slice(0, limit)
       .map(([uid, d]) => {
         const s = sanitizeDefense(d);

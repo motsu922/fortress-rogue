@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import {canUseCloud, openCloud} from './cloudDialog';
 import { requestSheets, releaseSheets } from '../rendering/sheetLoader';
 import { insightEye } from '../rendering/insightEye';
+import { nameDialog } from './nameDialog';
 import { prepareInbox } from '../net/mailbox';
 import { enabledOps } from '../net/ops';
 import { hasNews, openOps } from './opsInbox';
@@ -252,6 +253,9 @@ export class TitleScene extends Phaser.Scene {
     window.addEventListener('arch-mail-ready', refreshMail);
     this.events.once('shutdown', () => window.removeEventListener('arch-mail-ready', refreshMail));
     prepareInbox(true);
+    if (!save.pvp?.nickname && (isNativeApp() || new URLSearchParams(location.search).has('nameSetup'))) {
+      nameDialog(this);
+    }
     walletBar(this, 1262, 8, { size: 18, stroke: '#10204a' });
     textJP(this, 1262, 38, 'ダイヤ：召喚　金貨：強化', 13, 0xffffff).setOrigin(1, 0).setStroke('#10204a', 4);
 

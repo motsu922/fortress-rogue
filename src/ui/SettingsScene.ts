@@ -1,3 +1,5 @@
+import { nameDialog } from './nameDialog';
+import { playerName } from '../meta/pvp';
 import { FineAimTracker, FINE_HOLD_MS, type AimFeedback, type AimSensitivity, type FineHold } from './aimFine';
 import { AimFeedbackPlayer } from './aimFeedback';
 import { loadMenuBg, menuBg } from './menuBg';
@@ -102,6 +104,10 @@ export class SettingsScene extends Phaser.Scene {
       w: 246, h: 88, label: 'プレイヤーID', sub: '確認・コピー', size: 23, subSize: 16, accent: COLORS.cyan,
       onPress: () => void this.mailSettings(),
     }).setName('settings-mail');
+    new NeonButton(this, 146, 464, {
+      w: 246, h: 88, label: 'プレイヤー名', sub: playerName(save), size: 23, subSize: 16, accent: COLORS.yellow,
+      onPress: () => nameDialog(this, () => this.scene.restart({ back: this.back })),
+    }).setName('settings-name');
     // データをリセット（DECISIONS 435）：取り消せないので、注意の画面と最後の確認の2段階
     new NeonButton(this, 800, 584, { w: 300, h: 50, label: 'データをリセット', size: 18, accent: COLORS.red, onPress: () => this.confirmReset() }).setName('settings-reset');
     textJP(this, 360, 584, 'データ', 24, COLORS.text).setOrigin(0, 0.5);

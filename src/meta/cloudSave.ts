@@ -15,7 +15,7 @@ export function encodeBackup(data: SaveData) {
   const payload = JSON.stringify({
     ...game,
     shop: game.shop && { ...game.shop, birth: undefined },
-    pvp: game.pvp && { nameA: game.pvp.nameA, nameB: game.pvp.nameB, optOut: game.pvp.optOut },
+    pvp: game.pvp && { nickname: game.pvp.nickname, nameA: game.pvp.nameA, nameB: game.pvp.nameB, optOut: game.pvp.optOut },
   });
   if (new TextEncoder().encode(payload).length > 800000)
     throw new SaveError('セーブの容量が大きいため送れません。端末のデータを残してお問い合わせください。');

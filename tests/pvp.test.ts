@@ -19,7 +19,7 @@ describe('対戦（プレイヤーどうし）：守りの編成', () => {
     expect(back.power).toBe(d.power);
   });
 
-  it('ありえない守りは受け取らない（モンスター・同じキャラ2人・自由な名前・人数違い）', () => {
+  it('ありえない守りは受け取らない（モンスター・同じキャラ2人・改行を含む名前・人数違い）', () => {
     const d = buildDefense(newSave())!;
     const j = () => JSON.parse(JSON.stringify(d));
     const monster = j();
@@ -29,7 +29,7 @@ describe('対戦（プレイヤーどうし）：守りの編成', () => {
     dup.heroes[1].tankId = dup.heroes[0].tankId;
     expect(sanitizeDefense(dup)).toBeNull();
     const name = j();
-    name.name = 'ひどい名前';
+    name.name = '名前\n偽装';
     expect(sanitizeDefense(name)).toBeNull();
     const two = j();
     two.heroes.pop();
@@ -43,6 +43,14 @@ describe('対戦（プレイヤーどうし）：守りの編成', () => {
     expect(ok.heroes[0].level).toBeLessThan(200);
     expect(Object.keys(ok.heroes[0].skills)).toHaveLength(0);
     expect(ok.power).toBeLessThan(1000);
+  });
+
+  it('入力した名前を保存し、守りにも反映する', () => {
+    const s = newSave();
+    pvpOf(s).nickname = 'シノ丸77';
+    expect(playerName(sanitizeSave(JSON.parse(JSON.stringify(s))))).toBe('シノ丸77');
+    expect(sanitizeDefense(buildDefense(s))?.name).toBe('シノ丸77');
+    for (const bad of ['公式', 'ＡＤＭＩＮ', 'あ'.repeat(11), '', 'a@b', 'a\u202eb']) expect(validName(bad)).toBe(false);
   });
 
   it('名前は組み合わせから選び、保存データに残る', () => {

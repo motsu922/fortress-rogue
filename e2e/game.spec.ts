@@ -2886,6 +2886,29 @@ test('装備の3部位：編成の枠の「武器」から武器のタブが開�
   expect(s.team[0].armor ?? null).toBeNull();
 });
 
+test('プレイヤー名を決定して再起動し、対戦とランキングに表示する', async ({ page }) => {
+  await lowQuality(page);
+  await page.goto('/?pvp=memory&nameSetup=1');
+  const input = page.locator('#nickname');
+  await input.fill('公式');
+  await page.locator('#player-name button[type=submit]').click();
+  await expect(input).toBeVisible();
+  await input.fill('シノ丸77');
+  await page.locator('#player-name button[type=submit]').click();
+  await progressTo(page, '5-6');
+  await expect(input).toHaveCount(0);
+  await tapLogical(page, 940, 360);
+  await page.waitForFunction(() => (window as unknown as { __pvp?: { defenses: Map<string, {name:string}> } }).__pvp?.defenses.get('me')?.name === 'シノ丸77');
+  await page.waitForTimeout(400);
+  await tapLogical(page, 680, 36);
+  await page.waitForFunction(() => {
+    type Node = { name?: string; text?: string; list?: Node[] };
+    const game = (window as unknown as { __game: Phaser.Game }).__game;
+    const found = (o: Node): boolean => (o.name === 'ranking-player' && o.text === 'シノ丸77') || !!o.list?.some(found);
+    return game.scene.getScene('Arena').children.list.some(found);
+  });
+});
+
 test('対戦（プレイヤーどうし）：守りを置き、他の人の守りに挑むと相手の記録に残る（?pvp=memory）', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/?pvp=memory');

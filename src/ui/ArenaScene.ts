@@ -13,7 +13,8 @@ import { TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
 import { ARENA, arenaHeroMods, arenaOf, arenaOpponents, ensureSeason, gateOpponent, gateReady, nextRank, rankIndex, rankOf, freeArenaReroll, rerollArena, seasonDaysLeft, seasonName, teamStrength } from '../meta/arena';
 import { PVP } from '../data/pvp';
-import { applyDefenseLogs, buildDefense, cycleName, pickOpponents, playerName, pvpOf } from '../meta/pvp';
+import { nameDialog } from './nameDialog';
+import { applyDefenseLogs, buildDefense, pickOpponents, playerName, pvpOf } from '../meta/pvp';
 import type { PvpOpponent, RemoteDefense } from '../meta/pvp';
 import { pvpBackend } from '../net/pvpBackend';
 import { starLabel, unitById } from '../meta/collection';
@@ -42,6 +43,8 @@ export class ArenaScene extends Phaser.Scene {
 
   private net: NetState = 'off';
   private cards: Phaser.GameObjects.GameObject[] = [];
+  private connecting?: Promise<void>;
+  private myName?: Phaser.GameObjects.Text;
   private netText?: Phaser.GameObjects.Text;
 
   preload() {
@@ -69,6 +72,10 @@ export class ArenaScene extends Phaser.Scene {
     ensureSeason(save);
     persist();
     this.drawHeader();
+    new NeonButton(this, 680, 36, {
+      w: 210, h: 50, label: 'ランキング', size: 20, accent: COLORS.yellow,
+      onPress: () => this.showRanking(),
+    }).setName('arena-ranking');
     walletBar(this, 1256, 6, { size: 16 });
     this.drawRank();
     this.netText = textJP(this, 1252, 59, '', 13, COLORS.dim).setOrigin(1, 0).setName('arena-net');
@@ -181,7 +188,7 @@ export class ArenaScene extends Phaser.Scene {
     this.net = 'loading';
     this.showNet();
     const st = arenaOf(save);
-    void (async () => {
+    this.connecting = (async () => {
       const uid = await be.uid();
       const logs = await be.myLogs(pvpOf(save).logSeen ?? 0, PVP.logKeep);
       const got = applyDefenseLogs(save, logs);
@@ -218,7 +225,7 @@ export class ArenaScene extends Phaser.Scene {
     m.c.add(textJP(this, cx, m.y + 230, `守り切ると +${PVP.defendWin}pt、破られると ${PVP.defendLose}pt`, 16, COLORS.dim).setOrigin(0.5));
   }
 
-  /** 守りの編成：今の編成がそのまま守りになる。名前（組み合わせから選ぶ）と、守りの記録 */
+  /** 守りの編成：今の編成がそのまま守りになる。名前の変更と、守りの記録 */
   private showDefense() {
     const m = openModal(this, '守りの編成', { w: 1000, h: 600 });
     const x0 = m.x + 40;
@@ -226,23 +233,16 @@ export class ArenaScene extends Phaser.Scene {
     const name = textJP(this, x0 + 120, m.y + 136, playerName(save), 26, COLORS.yellow).setOrigin(0, 0.5).setName('defense-name');
     m.c.add(textJP(this, x0, m.y + 136, '名前', 18, COLORS.dim).setOrigin(0, 0.5));
     m.c.add(name);
-    const cyc = (part: 'a' | 'b', x: number, label: string) =>
-      m.c.add(
-        new NeonButton(this, x, m.y + 136, {
-          w: 130,
-          h: 40,
-          label,
-          size: 15,
-          accent: COLORS.cyan,
-          onPress: () => {
-            name.setText(cycleName(save, part));
-            persist();
-            audio.select();
-          },
-        }),
-      );
-    cyc('a', m.x + m.w - 250, '前を変える');
-    cyc('b', m.x + m.w - 110, '後ろを変える');
+    m.c.add(new NeonButton(this, m.x + m.w - 150, m.y + 136, {
+      w: 200, h: 48, label: '名前を変更', size: 18, accent: COLORS.cyan,
+      onPress: () => nameDialog(this, () => {
+        name.setText(playerName(save));
+        this.myName?.setText(playerName(save));
+        if (this.net === 'loading') {
+          void this.connecting?.then(() => { if (this.scene.isActive()) this.connect(false); });
+        } else this.connect(false);
+      }),
+    }).setName('defense-rename'));
     const d = buildDefense(save);
     if (!d) m.c.add(textJP(this, x0, m.y + 200, '3人の編成を組むと、守りに登録されます', 18, COLORS.red));
     d?.heroes.forEach((h, k) => {
@@ -407,16 +407,46 @@ export class ArenaScene extends Phaser.Scene {
     });
   }
 
+  private showRanking() {
+    const m = openModal(this, '対戦ランキング', { w: 760, h: 620 });
+    const be = pvpBackend();
+    const label = textJP(this, 640, m.y + 90, '読み込み中…', 17, COLORS.dim).setOrigin(.5);
+    m.c.add(label);
+    m.c.add(textJP(this, 640, m.y + 572, `あなた　${playerName(save)}　${arenaOf(save).points} pt`, 22, COLORS.yellow).setOrigin(.5));
+    if (!be || pvpOf(save).optOut) {
+      label.setText('オンライン対戦に参加すると表示されます');
+      return;
+    }
+    const ready = this.net === 'loading' ? this.connecting : undefined;
+    void Promise.resolve(ready).then(async () => {
+      if (!m.c.active || pvpOf(save).optOut) return;
+      const [uid, rows] = await Promise.all([be.uid(), be.findDefenses(0, 100000, 10, true)]);
+      if (!m.c.active) return;
+      label.setText(rows.length ? '公開中の守り編成　上位10人' : '公開中の守り編成はありません');
+      let rank = 0;
+      rows.forEach((row, i) => {
+        if (row.points !== rows[i - 1]?.points) rank = i + 1;
+        const y = m.y + 135 + i * 42;
+        const color = row.uid === uid ? COLORS.yellow : COLORS.text;
+        m.c.add(textJP(this, m.x + 96, y, rank + '位', 20, color).setOrigin(1, .5));
+        m.c.add(textJP(this, m.x + 142, y, row.name, 21, color).setOrigin(0, .5).setName('ranking-player'));
+        m.c.add(textJP(this, m.x + 678, y, row.points + ' pt', 20, color).setOrigin(1, .5));
+      });
+    }).catch(() => {
+      if (m.c.active) label.setText('通信できませんでした。時間をおいてもう一度お試しください');
+    });
+  }
+
   /** 見出し：赤い旗に「闘技場」（絵が無ければ今までの見出し） */
   private drawHeader() {
     if (!hasArena(this, 'arena_banner')) {
-      headerBar(this, '闘技場', '他のプレイヤーの守り・ライバルとランク戦');
+      headerBar(this, '闘技場', 'ランク戦');
       return;
     }
     headerBar(this, '');
     arenaImage(this, 'arena_banner', 150, 34, 252, 84);
     textJP(this, 150, 47, '闘技場', 26, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 6).setName('arena-title');
-    textJP(this, 292, 18, '他のプレイヤーの守り・ライバルとランク戦', 18, COLORS.text);
+    textJP(this, 292, 18, 'ランク戦', 18, COLORS.text);
   }
 
   /** 左：今のランク・ポイント・戦績・自分の戦力 */
@@ -427,7 +457,7 @@ export class ArenaScene extends Phaser.Scene {
     drawCard(g, 24, 76, 300, 560, rankIndex(st.points) >= 3 ? 'SSR' : 'SR');
     // ランクの紋章（DECISIONS 466）。台座の絵があれば、たいまつの台に載せる（DECISIONS 468）
     const plinth = arenaImage(this, 'arena_plinth', 174, 262, 190, 95);
-    textJP(this, 174, plinth ? 88 : 100, 'いまのランク', 18, COLORS.dim).setOrigin(0.5, 0);
+    this.myName = textJP(this, 174, plinth ? 88 : 100, playerName(save), 21, COLORS.yellow).setOrigin(0.5, 0).setName('arena-name');
     if (plinth) rankEmblem(this, 174, 184, rankIndex(st.points), 124).setName('arena-emblem');
     else rankEmblem(this, 174, 202, rankIndex(st.points), 150).setName('arena-emblem');
     if (rankIndex(st.points) >= 4) sparkles(this, this.add.container(0, 0), 104, 118, 140, 140, 0xffffff, 3);
