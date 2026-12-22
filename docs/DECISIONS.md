@@ -4696,3 +4696,7 @@ docs/ART_PROMPTS_STORY4.md のプロンプトでユーザーが作った絵（9�
 「初期状態が欠落しているため、リクエストを処理できません。」従来は別ドメインの認証画面を別窓で開いていた。端末で原因は未確定だが、ブラウザの保存領域が分かれると認証状態を失う可能性がある。ops/console.js と ops/index.html で未ログインのスマホを既存の認証ドメインの /ops/ へ転送し、signInWithRedirect と getRedirectResult で同じタブに戻す。保存制限時は通常タブ用のURLを案内。従来URLのPC版はポップアップを維持。
 ops/vite.config.mjs、package.json、tools/ops/build-login.mjs、firebase.ops.json で2サイト分を生成。既定サイトが未使用であることを確認して順に公開。今後は両サイトの更新が必要。権限とルールの変更なし。仮数値なし。
 npm test 1128件成功、17件スキップ。npm run build、npm run ops:build 成功。tools/ops/login.cjs でスマホ相当の転送・認証先・保存制限時の案内を検証。公開後にEdgeでGoogle認証と配信履歴の読み取りを確認してログアウト。iPhone実機は未確認。
+
+## 641. TestFlight の Mac 混雑時に Intel を選択（2026-12-22）
+
+「まとめて送ってTestFlightにビルドして」。ビルド96は GitHub の arm64 ランナー不足で3回とも開始前に終了。.github/workflows/ios-testflight.yml の runs-on だけを変更。push の先頭コミットに [macos-intel] がある時だけ macos-15-intel を使い、通常と手動実行は macos-26 を維持する。Xcode 26、署名、配信手順、ゲーム内容は維持。仮数値なし。Intel では Xcode の小バージョンや処理速度が異なり得る。npm test、npm run build と GitHub Actions で検証する。

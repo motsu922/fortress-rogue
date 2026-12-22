@@ -16,7 +16,8 @@ concurrency:
 
 jobs:
   ios:
-    runs-on: macos-26
+    # arm64 の空きがない場合だけ、送る先頭コミットに [macos-intel] を付けて標準の Intel Mac を選ぶ。
+    runs-on: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[macos-intel]') && 'macos-15-intel' || 'macos-26' }}
     timeout-minutes: 60
     env:
       APP_STORE_CONNECT_ISSUER_ID: ${{ vars.APP_STORE_CONNECT_ISSUER_ID }}
