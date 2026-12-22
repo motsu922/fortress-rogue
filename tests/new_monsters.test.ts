@@ -18,12 +18,12 @@ describe('new monsters (DECISIONS 163)', () => {
     }
   });
 
-  it.each([true, false])('骸骨戦士は3手番後に1回だけHP40%で復活（ATB %s・群れなし）', (atb) => {
+  it.each([true, false])('竜骨兵は3手番後に1回だけHP40%で復活（ATB %s・群れなし）', (atb) => {
     const b = new Battle({
       seed: 3, stageId: 'canyon', mode: 'vsAi', atb, playerFirst: true,
       units: [
         { tankId: 'storm', team: 0, controller: 'human', name: 'P' },
-        { tankId: 'skeleton_warrior', team: 1, controller: 'ai', name: 'S' },
+        { tankId: 'dragonbone_warrior', team: 1, controller: 'ai', name: 'S' },
         { tankId: 'orc_warrior', team: 1, controller: 'ai', name: 'O' },
       ],
     });
@@ -54,11 +54,33 @@ describe('new monsters (DECISIONS 163)', () => {
     expect(s.reviveTurn).toBeUndefined();
   });
 
-  it('骸骨戦士が最後の敵なら復活を待たずに勝利。落下では不死を発動しない', () => {
+  it('骸骨戦士は倒れたら起き上がらない（有輝さん。DECISIONS 648）', () => {
+    expect(TANKS.skeleton_warrior.reviveOnce).toBeUndefined();
+    const b = new Battle({ seed: 3, stageId: 'canyon', mode: 'vsAi', playerFirst: true, units: [
+      { tankId: 'storm', team: 0, controller: 'human', name: 'P' },
+      { tankId: 'skeleton_warrior', team: 1, controller: 'ai', name: 'S' },
+      { tankId: 'orc_warrior', team: 1, controller: 'ai', name: 'O' },
+    ] });
+    for (let i = 0; i < 5000 && b.phase !== 'aiming'; i++) b.step();
+    const s = b.tanks[1];
+    s.hp = 0;
+    (b as unknown as { destroy(t: unknown, c: string): void }).destroy(s, 'hp');
+    expect(s.alive).toBe(false);
+    expect(s.reviveTurn).toBeUndefined();
+    const due = b.turn + 4;
+    for (let i = 0; i < 20000 && b.turn < due && b.phase !== 'over'; i++) {
+      if (b.phase === 'aiming') b.apply({ type: 'endTurn' });
+      b.step();
+    }
+    expect(s.alive).toBe(false);
+    expect(b.eventLog.some(e => e.type === 'revive' && e.unitId === s.id)).toBe(false);
+  });
+
+  it('竜骨兵が最後の敵なら復活を待たずに勝利。落下では不死を発動しない', () => {
     for (const cause of ['hp', 'fall'] as const) {
       const b = new Battle({ seed: 4, stageId: 'meadow', mode: 'vsAi', units: [
         { tankId: 'storm', team: 0, controller: 'human', name: 'P' },
-        { tankId: 'skeleton_warrior', team: 1, controller: 'ai', name: 'S' },
+        { tankId: 'dragonbone_warrior', team: 1, controller: 'ai', name: 'S' },
       ] });
       const api = b as unknown as { destroy(t: unknown, c: string): void; checkEnd(): boolean };
       api.destroy(b.tanks[1], cause);

@@ -3776,7 +3776,7 @@ test('対戦の入れ替えは毎日初回無料、再入場後も広告完了�
 });
 
 for (const [stage, tankId, film] of [
-  ['1-6','orc_chief','cleave'], ['2-6','hydra','venom'], ['3-6','dragon','amethyst'],
+  ['2-6','hydra','venom'], ['3-6','dragon','amethyst'], // 1-6 は大技をやめた（DECISIONS 648）
   ['4-6','golem','shatter'], ['5-6','cyclops','quake'], ['8-6','abyss_summoner','eclipse'],
 ]) test('章ボス演出 ' + film, async ({ page }) => {
   type App = { __game: Phaser.Game; __battleScene: import('../src/ui/BattleScene').BattleScene };
