@@ -38,7 +38,5 @@ export const MEDAL_HOLE: Record<'medal_ally' | 'medal_enemy' | 'medal_now', { cy
   medal_enemy: { cy: 0.5, d: 0.5 },
   medal_now: { cy: 0.572, d: 0.545 },
 };
-/** パワーバーの枠：中の溝の位置（枠の大きさに対する割合） */
-export const POWER_GROOVE = { x0: 0.1076, x1: 0.9003, y0: 0.322, y1: 0.728 };
 /** 足元の行動ゲージの枠：中の溝 */
 export const ATB_GROOVE = { x0: 0.18, x1: 0.82, y0: 0.31, y1: 0.69 };
