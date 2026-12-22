@@ -9,3 +9,8 @@ __pycache__/
 # 対戦のサーバーの設定（DECISIONS 352）
 .env.local
 .env.*.local
+
+firebase-debug*.log
+firestore-debug*.log
+.firebase/
+.ops-build/

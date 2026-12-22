@@ -107,9 +107,9 @@ export function storyGearRates(stageId: string) {
 }
 
 /** 倒した敵が装備を落とすか（落とさなければ null） */
-export function rollDrop(battleSeed: number, unitId: number, difficulty: Difficulty, boss: boolean, x: number, y: number, lv: number = DROP_LV.difficulty[difficulty], legend = 0, storyId?: string): GearDrop | null {
+export function rollDrop(battleSeed: number, unitId: number, difficulty: Difficulty, boss: boolean, x: number, y: number, lv: number = DROP_LV.difficulty[difficulty], legend = 0, storyId?: string, multiplier = 1): GearDrop | null {
   const rng = new Rng(((battleSeed >>> 0) ^ Math.imul(unitId + 1, 0x9e3779b1) ^ 0xd209) >>> 0);
-  if (!boss && rng.next() >= GEAR_DROP.chance[difficulty]) return null;
+  if (!boss && rng.next() >= Math.min(1, GEAR_DROP.chance[difficulty] * multiplier)) return null;
   const r = rng.next();
   const rates = storyId ? storyGearRates(storyId) : undefined;
   let rarity: Rarity;

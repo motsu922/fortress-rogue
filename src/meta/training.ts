@@ -1,3 +1,4 @@
+import { segments, type Campaign } from './liveOps';
 import { Rng } from '../core/rng';
 import { TRAINING } from '../data/training';
 import type { HeroUnit, SaveData } from './collection';
@@ -12,6 +13,8 @@ export interface Trainee {
   fraction: number;
   seed: number;
   waitMs: number;
+  boostSeed?: number;
+  tenths?: number;
   insight?: GearOpt;
   pending?: GearOpt;
   fresh?: boolean;
@@ -45,22 +48,42 @@ export function trainingTimeLeft(u: HeroUnit, h: Trainee, level = maxLevel(u)): 
 }
 
 /** 更新時刻を戻さない。上限までに使った時間は閃きの抽選に含めない。 */
-function settle(u: HeroUnit, h: Trainee, now: number): void {
+function settle(u: HeroUnit, h: Trainee, now: number, xp: number, chance: number): void {
   if (now <= h.updatedAt) return;
   let ms = now - h.updatedAt;
   h.updatedAt = now;
-  const growthMs = Math.min(ms, trainingTimeLeft(u, h));
+  const rate = Math.round(xp * 10);
+  const growthMs = Math.min(ms, Math.ceil((trainingTimeLeft(u, h) * 10 - (h.tenths ?? 0)) / rate));
   if (growthMs) {
-    const n = growthMs * xpForLevel(30) + h.fraction;
+    const scaled = growthMs * rate + (h.tenths ?? 0);
+    const n = Math.floor(scaled / 10) * xpForLevel(30) + h.fraction;
+    h.tenths = scaled % 10;
     giveXp(u, Math.floor(n / TRAINING.toLevel30Ms));
     h.fraction = n % TRAINING.toLevel30Ms;
     ms -= growthMs;
   }
   if (u.xp < xpForLevel(maxLevel(u))) return;
   h.fraction = 0;
+  h.tenths = 0;
   // 初回は自動で習得。次の候補が来たら、選ぶまで抽選を止める。長期放置でも最大2回。
-  while (!h.pending && ms >= h.waitMs) {
-    ms -= h.waitMs;
+  while (!h.pending && ms > 0) {
+    // 通常時は当選まで飛ばす。倍率中は最大レベルでの訓練1時間ごとに補正する。
+    const step = chance === 1 ? h.waitMs : h.waitMs % TRAINING.intervalMs || TRAINING.intervalMs;
+    if (ms < step) break;
+    ms -= step;
+    h.waitMs -= step;
+    if (chance !== 1) {
+      const extra = new Rng(h.boostSeed ?? (h.seed ^ 0xa0c15a));
+      const roll = extra.next();
+      h.boostSeed = extra.state;
+      if (h.waitMs > 0 && roll >= TRAINING.chance * (chance - 1) / (1 - TRAINING.chance)) continue;
+      if (h.waitMs === 0 && roll >= chance) {
+        const next = new Rng(h.seed);
+        h.waitMs = waitForInsight(next);
+        h.seed = next.state;
+        continue;
+      }
+    }
     const rng = new Rng(h.seed);
     const roll = { k: rng.pick(insightKeys(u.tank)), q: rng.next() };
     if (h.insight) h.pending = roll;
@@ -74,7 +97,7 @@ function settle(u: HeroUnit, h: Trainee, now: number): void {
   if (!h.pending) h.waitMs -= ms;
 }
 
-export function advanceTraining(save: SaveData, now: number): boolean {
+export function advanceTraining(save: SaveData, now: number, ops: readonly Campaign[] = []): boolean {
   if (!save.training || !Number.isSafeInteger(now) || now < 0) return false;
   let changed = false;
   for (const uid of save.training.slots.slice(0, trainingSlots(save))) {
@@ -83,18 +106,18 @@ export function advanceTraining(save: SaveData, now: number): boolean {
     const h = traineeOf(save, uid);
     if (!u || !h) continue;
     const wasNew = h.fresh, hadChoice = h.pending, xp = u.xp;
-    settle(u, h, now);
+    if (now > h.updatedAt) for (const s of segments(ops, h.updatedAt, now)) settle(u, h, s.end, s.xp, s.insight);
     if (u.xp !== xp || h.fresh !== wasNew || h.pending !== hadChoice) changed = true;
   }
   return changed;
 }
 
 /** null で終了。交代前に前の英雄の分を精算する。抽選の種は初回だけ使う。 */
-export function setTraining(save: SaveData, slot: number, uid: string | null, now: number, seed: number): boolean {
+export function setTraining(save: SaveData, slot: number, uid: string | null, now: number, seed: number, ops: readonly Campaign[] = []): boolean {
   if (!Number.isInteger(slot) || slot < 0 || slot >= trainingSlots(save) || !Number.isSafeInteger(now) || now < 0) return false;
   if (uid !== null && (!save.units.some(u => u.uid === uid) || save.training?.slots.includes(uid))) return false;
   if (!uid && !save.training?.slots[slot]) return false;
-  advanceTraining(save, now);
+  advanceTraining(save, now, ops);
   const state = save.training ??= { slots: TRAINING.unlock.map(() => null), heroes: [] };
   state.slots[slot] = uid;
   if (uid) {
@@ -108,10 +131,10 @@ export function setTraining(save: SaveData, slot: number, uid: string | null, no
   return true;
 }
 
-export function decideInsight(save: SaveData, uid: string, replace: boolean, now: number): boolean {
+export function decideInsight(save: SaveData, uid: string, replace: boolean, now: number, ops: readonly Campaign[] = []): boolean {
   const h = traineeOf(save, uid);
   if (!h?.pending || !Number.isSafeInteger(now) || now < 0) return false;
-  advanceTraining(save, now);
+  advanceTraining(save, now, ops);
   if (replace) h.insight = h.pending;
   delete h.pending;
   delete h.fresh;
@@ -132,6 +155,8 @@ export function sanitizeTraining(raw: unknown, units: HeroUnit[], story: SaveDat
     heroes.push({
       uid: u.uid, updatedAt: v.updatedAt, seed: v.seed >>> 0,
       fraction: Number.isSafeInteger(v.fraction) && v.fraction >= 0 && v.fraction < TRAINING.toLevel30Ms ? v.fraction : 0,
+      ...(Number.isSafeInteger(v.boostSeed) ? { boostSeed: v.boostSeed! >>> 0 } : {}),
+      ...(Number.isInteger(v.tenths) && v.tenths! > 0 && v.tenths! < 10 ? { tenths: v.tenths } : {}),
       waitMs: Number.isSafeInteger(v.waitMs) && v.waitMs > 0 ? v.waitMs : waitForInsight(new Rng(v.seed)),
       ...(insight && { insight }), ...(pending && { pending }), ...(insight && v.fresh === true && { fresh: true }),
     });

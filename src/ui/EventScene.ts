@@ -6,7 +6,8 @@ import { modeOpen } from '../meta/modeUnlock';
 import Phaser from 'phaser';
 import { menuDock } from './menuDock';
 import { audio } from '../audio/audio';
-import { EVENT_ALL_BONUS, EVENT_TIERS } from '../data/events';
+import { liveOps } from '../net/ops';
+import { EVENTS, EVENT_ALL_BONUS, EVENT_TIERS } from '../data/events';
 import { TANKS } from '../data/tanks';
 import { eventDaysLeft, eventOf, eventState, weekIndex } from '../meta/events';
 import { starLabel } from '../meta/collection';
@@ -27,18 +28,21 @@ export class EventScene extends Phaser.Scene {
     super('Event');
   }
 
-  create() {
+  private special?: ReturnType<typeof liveOps>['event'];
+  create(data?: {limited?: string}) {
+    this.special = data?.limited ? liveOps().event : undefined;
+    if (data?.limited && data.limited !== this.special?.id) { this.scene.start('EventHub'); return; }
     if (!modeOpen(save, 'イベント')) { this.scene.start('Title'); return; }
     fadeIn(this);
     services.bg?.setTheme('twilightHighland');
     const week = weekIndex();
-    const ev = eventOf(week);
-    const st = eventState(save, week);
+    const ev = EVENTS.find(e => e.id === this.special?.event) ?? eventOf(week);
+    const st = eventState(save, week, this.special?.id);
     storyBackdrop(this, ev.art);
     const veil = this.add.graphics();
     veil.fillStyle(0x10081a, 0.55);
     veil.fillRect(-640, -360, 2560, 1440);
-    headerBar(this, 'イベント', `今週のイベント・あと${eventDaysLeft()}日で入れ替わり`);
+    headerBar(this, 'イベント', this.special ? '期間限定・' + new Date(this.special.end).toLocaleString('ja-JP') + 'まで' : `今週のイベント・あと${eventDaysLeft()}日で入れ替わり`);
     menuDock(this);
     walletBar(this, 1256, 6, { size: 16 });
 
@@ -58,16 +62,16 @@ export class EventScene extends Phaser.Scene {
 
     EVENT_TIERS.forEach((_, i) => this.drawTier(i, 40 + i * 408));
     new NeonButton(this, 110, 676, { w: 180, h: 62, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.scene.start('EventHub') }).setName('event-back');
-    textJP(this, 1250, 676, '報酬は週に1回（段ごと）。何度でも挑めて、金貨と素材はいつももらえる', 15, COLORS.dim).setOrigin(1, 0.5);
+    textJP(this, 1250, 676, '報酬は各開催中に1回（段ごと）。何度でも挑めて、金貨と素材はいつももらえる', 15, COLORS.dim).setOrigin(1, 0.5);
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start('EventHub'));
   }
 
   private drawTier(i: number, x: number) {
     const week = weekIndex();
-    const ev = eventOf(week);
+    const ev = EVENTS.find(e => e.id === this.special?.event) ?? eventOf(week);
     const t = EVENT_TIERS[i];
     const tier = ev.tiers[i];
-    const done = eventState(save, week).cleared.includes(i);
+    const done = eventState(save, week, this.special?.id).cleared.includes(i);
     const g = this.add.graphics();
     const w = 384;
     drawCard(g, x, 204, w, 436, TIER_CARD[i]);
@@ -87,7 +91,7 @@ export class EventScene extends Phaser.Scene {
       if (e.level) textJP(this, ex, 442 + (n > 3 && k % 2 ? 16 : 0), `Lv${e.level} ${starLabel(e.stars ?? 3)}`, 12, COLORS.yellow).setOrigin(0.5, 0);
     });
     // 今週の初クリアの報酬
-    textJP(this, mid, 476, done ? '今週の報酬：受け取り済み' : '今週の初クリアの報酬', 15, done ? COLORS.green : COLORS.dim).setOrigin(0.5, 0);
+    textJP(this, mid, 476, done ? '初回報酬：受け取り済み' : '初クリアの報酬', 15, done ? COLORS.green : COLORS.dim).setOrigin(0.5, 0);
     const row = this.add.container(0, 0);
     const rw = rewardRow(this, t.reward, 0, 0, 28, row, 17);
     row.setPosition(mid - Math.min(rw, w - 30) / 2, 520);
@@ -105,8 +109,8 @@ export class EventScene extends Phaser.Scene {
         const boss = !!TANKS[tier.enemies[0].id]?.boss;
         const launch: SelectLaunch = {
           title: `イベント：${ev.name}`,
-          sub: `${t.label}${done ? '' : '・今週の初クリアで報酬'}`,
-          back: { scene: 'Event' },
+          sub: `${t.label}${done ? '' : '・初クリアで報酬'}`,
+          back: { scene: 'Event', data: { limited: this.special?.id } },
           config: {
             mode: 'vsAi',
             difficulty: t.difficulty,
@@ -114,7 +118,7 @@ export class EventScene extends Phaser.Scene {
             enemyCount: tier.enemies.length,
             stageId: ev.stageId,
             enemies: tier.enemies.map((e) => ({ tankId: e.id, level: e.level, stars: e.stars })),
-            event: { week, tier: i },
+            event: { week, tier: i, limited: this.special?.id },
             rivals: undefined,
           },
         };

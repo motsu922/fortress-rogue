@@ -6,6 +6,7 @@ import { modeOpen } from '../meta/modeUnlock';
 import Phaser from 'phaser';
 import { DAILY_EVENTS, DAILY_WEEKEND_POSTER } from '../data/dailyEvents';
 import { dailyEventKinds, dailyEventLeft } from '../meta/dailyEvents';
+import { liveOps } from '../net/ops';
 import { eventDaysLeft, eventLeft, eventOf } from '../meta/events';
 import { save } from '../meta/store';
 import { walletBar } from './currency';
@@ -78,6 +79,8 @@ export class EventHubScene extends Phaser.Scene {
     }).setName('hub-weekly');
     textJP(this, 940, Y + H / 2 + 18, `あと${eventDaysLeft()}日で入れ替わり・段ごとに週1回の報酬`, 16, COLORS.dim).setOrigin(0.5, 0);
 
+    const limited = liveOps().event;
+    if (limited) new NeonButton(this, 695, 676, { w: 500, h: 62, label: '期間限定　' + limited.title.slice(0,14), size: 21, accent: COLORS.yellow, onPress: () => this.scene.start('Event', { limited: limited.id }) }).setName('limited-event');
     new NeonButton(this, 110, 676, { w: 180, h: 62, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.scene.start('Title') }).setName('hub-back');
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start('Title'));
   }

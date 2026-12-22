@@ -227,6 +227,8 @@ export interface SaveData {
   daily?: DailyState;
   /** 週替わりイベント（DECISIONS 193） */
   event?: EventState;
+  limited?: Record<string, EventState>;
+  mailReceipts?: string[];
   /** 日替わりの収集イベントの回数（DECISIONS 470） */
   dailyEvent?: DailyEventState;
   /** 図鑑（DECISIONS 194） */
@@ -490,6 +492,8 @@ export function sanitizeSave(raw: unknown): SaveData {
     shop: sanitizeShop(r.shop),
     daily: sanitizeDaily(r.daily),
     event: sanitizeEvent(r.event),
+    ...(r.limited ? { limited: Object.fromEntries(Object.entries(r.limited).filter(([id,v]) => /^[a-f0-9-]{36}$/.test(id) && sanitizeEvent(v)).map(([id,v]) => [id,sanitizeEvent(v)!])) } : {}),
+    ...(Array.isArray(r.mailReceipts) ? { mailReceipts: r.mailReceipts.filter(id => typeof id === 'string') } : {}),
     dailyEvent: sanitizeDailyEvent(r.dailyEvent),
     codex: sanitizeCodex(r.codex),
     inbox: sanitizeInbox(r.inbox),

@@ -38,7 +38,8 @@ export function sanitizeEvent(raw: unknown): EventState | undefined {
   return { week: Math.floor(r.week), cleared, bonus: r.bonus === true };
 }
 /** 今週の記録（週が変わっていれば新しくする） */
-export function eventState(save: SaveData, week: number = weekIndex()): EventState {
+export function eventState(save: SaveData, week: number = weekIndex(), limited?: string): EventState {
+  if (limited) return (save.limited ??= {})[limited] ??= { week, cleared: [], bonus: false };
   if (!save.event || save.event.week !== week) save.event = { week, cleared: [], bonus: false };
   return save.event;
 }
@@ -53,9 +54,9 @@ export function eventLeft(save: SaveData, week: number = weekIndex()): number {
  * 結果を記録：その週の初めての勝利なら段の報酬、3段そろえばボーナスも。
  * 戦っている間に週が変わった（week が今週でない）ときは何も渡さない。
  */
-export function recordEvent(save: SaveData, week: number, tier: number, win: boolean, now: number = weekIndex()): { reward: ShopBag | null; bonus: ShopBag | null } {
-  if (!win || week !== now || !EVENT_TIERS[tier]) return { reward: null, bonus: null };
-  const st = eventState(save, now);
+export function recordEvent(save: SaveData, week: number, tier: number, win: boolean, now: number = weekIndex(), limited?: string): { reward: ShopBag | null; bonus: ShopBag | null } {
+  if (!win || (!limited && week !== now) || !EVENT_TIERS[tier]) return { reward: null, bonus: null };
+  const st = eventState(save, now, limited);
   if (st.cleared.includes(tier)) return { reward: null, bonus: null };
   st.cleared = [...st.cleared, tier].sort();
   const reward = { ...EVENT_TIERS[tier].reward };

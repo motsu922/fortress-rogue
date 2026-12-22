@@ -16,6 +16,7 @@ import { awakening, unitLevel } from '../meta/progression';
 import { aimGuidePath, crossedPower, drawPower } from './aimFine';
 import { haptic } from '../platform/haptics';
 import Phaser from 'phaser';
+import { liveOps } from '../net/ops';
 import { blend } from '../rendering/blend';
 import { audio } from '../audio/audio';
 import { IMPACT_SFX, launchSfx, shotSfx } from '../data/sfx';
@@ -293,7 +294,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   init(data: { config: BattleConfig }) {
-    this.config = data.config;
+    this.config = { ...data.config, dropMultiplier: liveOps().drop };
     this.killBurst = { n: 0, at: 0, x: 0, y: 0 };
     this.swarmKills = 0;
     this.views = [];
@@ -1974,7 +1975,7 @@ export class BattleScene extends Phaser.Scene {
     // 日替わりの収集イベントは週替わりイベントの段と同じ装備レベル。上級のミミックは伝説の装備も落とす（DECISIONS 470）
     const ctx = { difficulty: c.difficulty, story: c.story, expeditionDepth: c.expedition?.depth, event: c.event ?? (c.dailyEvent ? { tier: c.dailyEvent.tier } : undefined) };
     const lv = dropLevel(ctx, boss);
-    const d = rollDrop(c.seed ?? 0, t.id, c.difficulty, boss || treasure, x, y, lv, legendChance(ctx, boss || (treasure && !!c.dailyEvent)), c.story?.stageId);
+    const d = rollDrop(c.seed ?? 0, t.id, c.difficulty, boss || treasure, x, y, lv, legendChance(ctx, boss || (treasure && !!c.dailyEvent)), c.story?.stageId, c.dropMultiplier);
     if (!d) return;
     this.drops.push(d);
     this.time.delayedCall(650, () => this.spawnPillar(d));

@@ -43,6 +43,7 @@ import type { HeroUnit, TeamSlot } from '../meta/collection';
 import { betterFreeGear, bestWouldChange, compareRows, rowTrend, strengthFrac, trendArrows } from '../meta/gearCompare';
 import { insightEye } from '../rendering/insightEye';
 import { partyTabs } from './partyTabs';
+import { liveOps } from '../net/ops';
 import { syncTraining } from '../platform/trainingClock';
 import { insightText, gearSetMods } from '../meta/gear';
 import { traineeOf, trainingNotice, trainingSlots } from '../meta/training';
@@ -2210,6 +2211,10 @@ export class SelectScene extends Phaser.Scene {
         .slice(0, 3)
         .map((u) => u.tank);
       showVsCurtain(this, { myIds, myName: playerName(save), opIds: (config.enemies ?? []).map((e) => e.tankId), opName: arena.name, gate: arena.gate !== undefined }, () => this.scene.start('Battle', { config }));
+      return;
+    }
+    if (config.event?.limited && liveOps().event?.id !== config.event.limited) {
+      this.scene.start('EventHub');
       return;
     }
     this.scene.start('Battle', { config });

@@ -47,7 +47,8 @@ export interface BattleConfig {
   /** 混戦（4陣営。DECISIONS 495）：相手3組（陣営1〜3）の名前と、プレイヤーの守りなら uid。敵は enemies の team で陣営を分ける */
   melee?: { names: string[]; uids: (string | null)[]; /** 陣取り（拠点の奪い合い。DECISIONS 496） */ conquest?: boolean };
   /** 週替わりイベント：週の番号と段（DECISIONS 193） */
-  event?: { week: number; tier: number };
+  event?: { week: number; tier: number; limited?: string };
+  dropMultiplier?: number;
   /** 日替わりの収集イベント：種類と段。paid は入場の回数を払ったか（戦闘の始まりで決まる。DECISIONS 470） */
   dailyEvent?: { kind: DailyEventKind; tier: number; paid?: boolean };
 }

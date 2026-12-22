@@ -13,6 +13,51 @@ service cloud.firestore {
         && request.resource.data.name is string && request.resource.data.name.size() <= 24
         && request.resource.data.updatedAt == request.time;
     }
+    // 運営権限の登録はプロジェクト管理者だけがコンソールから行う。
+    function operator() {
+      return request.auth != null && request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'google.com'
+        && request.auth.token.get('email_verified', false) == true
+        && exists(/databases/$(database)/documents/opsAdmins/$(request.auth.uid));
+    }
+    function own(uid) { return request.auth != null && request.auth.uid == uid; }
+    match /opsAdmins/{uid} { allow get: if own(uid); }
+    match /opsPrivate/{board} { allow read, write: if operator(); }
+    match /opsPublic/live {
+      allow get: if true;
+      allow write: if operator();
+    }
+    match /opsAudit/{id} {
+      allow read: if operator();
+      allow create: if operator() && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
+    }
+    match /opsDispatch/{audience}/letters/{id} {
+      allow read: if operator() || (request.auth != null && (audience == 'all' || own(audience))
+        && resource.data.at <= request.time);
+      allow create: if operator() && request.resource.data.at >= request.time
+        && request.resource.data.expiry > request.resource.data.at
+        && request.resource.data.gems is int && request.resource.data.gems >= 0 && request.resource.data.gems <= 10000
+        && request.resource.data.coins is int && request.resource.data.coins >= 0 && request.resource.data.coins <= 100000
+        && request.resource.data.stone is int && request.resource.data.stone >= 0 && request.resource.data.stone <= 1000;
+      allow delete: if operator() && resource.data.at > request.time;
+    }
+    match /opsRecipients/{uid} {
+      allow get: if own(uid) || operator();
+      allow list: if operator();
+      allow create: if own(uid) && request.resource.data.keys().hasOnly(['joined']) && request.resource.data.joined == request.time;
+      allow delete: if own(uid);
+      match /receipts/{id} {
+        function eligible(audience) {
+          let mail = get(/databases/$(database)/documents/opsDispatch/$(audience)/letters/$(id)).data;
+          return mail.at <= request.time && mail.expiry > request.time
+            && get(/databases/$(database)/documents/opsRecipients/$(uid)).data.joined <= mail.at;
+        }
+        allow read: if own(uid);
+        allow delete: if own(uid) && !exists(/databases/$(database)/documents/opsRecipients/$(uid));
+        allow create: if own(uid) && request.resource.data.keys().hasOnly(['audience','at','nonce'])
+          && request.resource.data.at == request.time && request.resource.data.nonce is string
+          && request.resource.data.audience in ['all',uid] && eligible(request.resource.data.audience);
+      }
+    }
     match /defenses/{uid} {
       allow read: if request.auth != null;
       allow create: if valid(uid);

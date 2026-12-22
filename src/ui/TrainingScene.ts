@@ -9,6 +9,7 @@ import { insightText } from '../meta/gear';
 import type { GearOpt } from '../meta/gear';
 import { maxLevel, unitLevel, xpForLevel } from '../meta/progression';
 import { save, persist } from '../meta/store';
+import { campaigns, liveOps } from '../net/ops';
 import { decideInsight, setTraining, traineeOf, trainingNotice, trainingSlots, trainingTimeLeft } from '../meta/training';
 import { syncTraining } from '../platform/trainingClock';
 import { insightEye } from '../rendering/insightEye';
@@ -144,9 +145,9 @@ export class TrainingScene extends Phaser.Scene {
       this.label(c, x, 425, TANKS[u.tank].name + '　Lv' + lv + ' / ' + cap, 25, COLORS.yellow).setName('training-level-' + i);
       drawBar(g, x - 161, 451, 322, 12, full ? 1 : (u.xp - cur) / (next - cur), full ? BLUE : COLORS.green);
       this.label(c, x, 485, h.pending ? '新しい閃きがあります' : full ? '最大レベル　閃きを待っています' :
-        'Lv' + (lv + 1) + ' まで あと ' + duration(trainingTimeLeft(u, h, lv + 1)), 20, full ? BLUE : COLORS.text);
+        'Lv' + (lv + 1) + ' まで あと ' + duration(trainingTimeLeft(u, h, lv + 1) / liveOps().xp) + (liveOps().xp !== 1 ? '（目安）' : ''), 20, full ? BLUE : COLORS.text);
       if (h.insight) this.label(c, x, 517, '閃き　' + insightText(h.insight), 18, BLUE);
-      else if (!full) this.label(c, x, 517, 'Lv' + cap + ' まで あと ' + duration(trainingTimeLeft(u, h)), 18, COLORS.dim);
+      else if (!full) this.label(c, x, 517, 'Lv' + cap + ' まで あと ' + duration(trainingTimeLeft(u, h) / liveOps().xp), 18, COLORS.dim);
       c.add(new NeonButton(this, x - 95, 567, {
         w: 148, h: 58, label: '外す', size: 20, accent: COLORS.dim, onPress: () => this.change(i, null),
       }).setName('training-remove-' + i));
@@ -158,7 +159,7 @@ export class TrainingScene extends Phaser.Scene {
   }
 
   private change(i: number, uid: string | null) {
-    if (!setTraining(save, i, uid, Date.now(), crypto.getRandomValues(new Uint32Array(1))[0])) return;
+    if (!setTraining(save, i, uid, Date.now(), crypto.getRandomValues(new Uint32Array(1))[0], campaigns())) return;
     persist();
     if (this.modal) this.modal.close();
     else this.drawBoard();
@@ -248,7 +249,7 @@ export class TrainingScene extends Phaser.Scene {
       for (const replace of [false, true]) c.add(new NeonButton(this, replace ? 880 : 400, 584, {
         w: 330, h: 72, label: replace ? '新しい効果に替える' : '今の効果を残す', size: 22,
         accent: replace ? BLUE : COLORS.yellow, onPress: () => {
-          if (decideInsight(save, uid, replace, Date.now())) persist();
+          if (decideInsight(save, uid, replace, Date.now(), campaigns())) persist();
           this.modal?.close();
         },
       }).setName(replace ? 'insight-replace' : 'insight-keep'));
@@ -271,7 +272,7 @@ export class TrainingScene extends Phaser.Scene {
     c.add(this.add.image(640, 221, 'insight').setDisplaySize(156, 104));
     const lines = [
       '英雄を置くと自動で成長。覚醒後は Lv30 を超えて上限まで育ちます。',
-      '最大レベルの訓練中は、1時間ごとに ' + (TRAINING.chance * 100) + '％ の確率で閃きます。',
+      '最大レベルの訓練中は、1時間ごとに ' + (TRAINING.chance * 100 * liveOps().insight) + '％ の確率で閃きます。',
       '効果と数値はランダム。同じ効果なら高い数値ほど片目が強く光ります。',
       '効果は英雄本人に残り、装備と合わせて上限まで有効です。',
       '次の閃きではどちらかを選べます。閉じても候補は消えません。',

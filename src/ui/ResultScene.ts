@@ -1,4 +1,5 @@
 import { modeOpen, clearMessage } from '../meta/modeUnlock';
+import { liveOps } from '../net/ops';
 import { syncTraining } from '../platform/trainingClock';
 import { TEAM_MARK } from '../rendering/teamMark';
 import { pauseCoveredBackdrop } from './menuBg';
@@ -146,7 +147,7 @@ export class ResultScene extends Phaser.Scene {
     // プレイヤーの守りに挑んだ結果を、相手の守りの記録に残す（DECISIONS 352）。混戦は相手の対戦のポイントを動かさないので残さない
     const defUid = config.arena?.uid;
     if (live && defUid) void pvpBackend()?.reportAttack(defUid, playerName(save), win).catch(() => undefined);
-    const eventRec = live && config.event ? recordEvent(save, config.event.week, config.event.tier, win) : null;
+    const eventRec = live && config.event ? recordEvent(save, config.event.week, config.event.tier, win, undefined, config.event.limited) : null;
     // 日替わりの収集イベント：勝てば満額、負けても倒した割合だけ（入場の回数を払った戦闘だけ。DECISIONS 470）
     const daily = live ? config.dailyEvent : undefined;
     const dailyKills = daily ? dailyEventKills(battle.tanks) : null;
@@ -257,7 +258,7 @@ export class ResultScene extends Phaser.Scene {
     if (eventRec && config.event) {
       // イベント：その週の初クリアの報酬（3段そろえばボーナスも）
       const label = EVENT_TIERS[config.event.tier]?.label ?? '';
-      const got = eventRec.reward ? `${label}クリアの報酬：${rewardText(eventRec.reward)}` : win ? `${label}の今週の報酬は受け取り済み` : '';
+      const got = eventRec.reward ? `${label}クリアの報酬：${rewardText(eventRec.reward)}` : win ? `${label}の初回報酬は受け取り済み` : '';
       if (got) subLine.setText(got).setFontSize(18).setColor(eventRec.reward ? '#ffd84d' : '#ffffff').setName('event-reward');
       if (eventRec.bonus) textJP(this, 1170, 46, `3段クリアのボーナス\n${rewardText(eventRec.bonus)}`, 16, COLORS.yellow).setOrigin(1, 0).setAlign('right').setStroke('#1a0e06', 4).setName('event-bonus');
     }
@@ -389,7 +390,7 @@ export class ResultScene extends Phaser.Scene {
       // ストーリー：勝てば戦闘の後の会話へ。対戦：相手は入れ替わるので、対戦の画面へ戻る。イベント：イベントの画面へ
       const st = config.story;
       const dk = config.dailyEvent;
-      const back = st ? () => this.scene.start('Story', { after: { stageId: st.stageId, win } }) : dk ? () => this.scene.start('DailyEvent', { kind: dk.kind }) : config.event ? () => this.scene.start('Event') : config.melee ? () => this.scene.start('Melee') : () => this.scene.start('Arena');
+      const back = st ? () => this.scene.start('Story', { after: { stageId: st.stageId, win } }) : dk ? () => this.scene.start('DailyEvent', { kind: dk.kind }) : config.event ? () => this.scene.start('Event', { limited: config.event?.limited }) : config.melee ? () => this.scene.start('Melee') : () => this.scene.start('Arena');
       new NeonButton(this, 640, 570, { w: 420, h: 80, label: st ? (win ? '物語の続きへ' : 'ストーリーへ') : config.event || dk ? 'イベントへ' : config.melee ? '混戦へ' : '対戦へ', size: 28, accent: COLORS.yellow, onPress: back }).setName('to-mode');
       const canRetry = st || config.event || (dk && dailyEventLeft(save) > 0);
       if (canRetry && !win) {
@@ -421,6 +422,7 @@ export class ResultScene extends Phaser.Scene {
 
   private retry() {
     const config = this.data0.config;
+    if (config.event?.limited && config.event.limited !== liveOps().event?.id) { this.scene.start('EventHub'); return; }
     // 比較画面で付け替えた装備を、今のパーティでそのまま使う。
     const team = config.team.map(member => {
       const slot = save.team.find(s => s.unit === member.unitUid && s.tank === member.tankId);
@@ -435,10 +437,10 @@ export class ResultScene extends Phaser.Scene {
     const { story, dailyEvent: daily, event } = config;
     if (daily) config.dailyEvent = { kind: daily.kind, tier: daily.tier };
     const launch: SelectLaunch = {
-      title: story ? `ストーリー ${story.stageId}` : daily ? DAILY_EVENTS[daily.kind].name : '週替わりイベント',
+      title: story ? `ストーリー ${story.stageId}` : daily ? DAILY_EVENTS[daily.kind].name : event?.limited ? '期間限定イベント' : '週替わりイベント',
       sub: story ? storyStage(story.stageId)?.name ?? '' : daily ? `残り ${dailyEventLeft(save)} 回・出陣で1回使用` : EVENT_TIERS[event?.tier ?? 0].label,
       back: story ? { scene: 'Story', data: { after: { stageId: story.stageId, win: false } } }
-        : daily ? { scene: 'DailyEvent', data: { kind: daily.kind } } : { scene: 'Event' },
+        : daily ? { scene: 'DailyEvent', data: { kind: daily.kind } } : { scene: 'Event', data: { limited: event?.limited } },
       config,
     };
     this.scene.start('Select', { mode: config.mode, launch });

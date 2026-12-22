@@ -1,4 +1,9 @@
 {
+  "hosting": {
+    "site": "arch-chronicle-ops",
+    "public": ".ops-build",
+    "headers": [{ "source": "**", "headers": [{ "key": "X-Frame-Options", "value": "DENY" }, { "key": "Cache-Control", "value": "no-store" }] }]
+  },
   "firestore": {
     "rules": "firebase/firestore.rules"
   }
