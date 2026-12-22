@@ -378,7 +378,7 @@ test('編成：入手済みの職業と装備で出陣でき、補正が戦闘�
   expect(info.width).toBe(1200); // チーム戦は標準の幅（3体以下はさらに狭い。DECISIONS 240）
 });
 
-test('戦場の引き：戦場のどこでも引くと向き・角度・強さが決まり、離すと放つ。狙っている間は左のパッドの上に取り消しボタン', async ({ page }) => {
+test('戦場の引き：戦場のどこでも引くと向き・角度・強さが決まり、離すと放つ。取り消しボタンは出さない（DECISIONS 647）', async ({ page }) => {
   await lowQuality(page);
   await startBattle(page, 'practice', '?speed=3');
   await expect.poll(async () => (await snap(page))?.isPlayerTurn, { timeout: 60_000 }).toBe(true);
@@ -410,14 +410,15 @@ test('戦場の引き：戦場のどこでも引くと向き・角度・強さ�
   expect((await scene()).drawing).toBe(false);
   await page.mouse.up();
   expect((await scene()).phase).toBe('aiming');
-  // 引いたまま、指を左のパッドの上の「取り消し」ボタンまで動かして離す → 放たない・狙いは元に戻る
+  // 「取り消し」ボタンは無い。引いたまま引き始めた所へ戻して離すと、放たず狙いは元に戻る（DECISIONS 647）
+  expect(await page.evaluate(() => !!(window as unknown as { __game: any }).__game.scene.getScene('Hud').children.getByName('aim-cancel'))).toBe(false);
   const before = await scene();
   await page.mouse.move(...at(800, 390));
   await page.mouse.down();
   await page.mouse.move(...at(880, 450), { steps: 6 });
-  expect(await page.evaluate(() => (window as unknown as { __hud: any }).__hud?.aimingNow ?? true)).toBe(true);
-  await page.mouse.move(...at(170, 278), { steps: 12 });
+  expect((await scene()).drawing).toBe(true);
   await page.screenshot({ path: 'e2e/screenshots/aim-cancel.png' });
+  await page.mouse.move(...at(802, 392), { steps: 8 });
   await page.mouse.up();
   await page.waitForTimeout(300);
   const cancelled = await scene();
@@ -748,14 +749,15 @@ test.describe('タッチでの射撃', () => {
     });
     const hud = () => page.evaluate(() => {
       const h = (window as unknown as { __game: import('phaser').Game }).__game.scene.getScene('Hud');
-      const label = h.children.getByName('aim-readout') as import('phaser').GameObjects.Text;
       const zone = h.children.getByName('aim-pull');
       const b = (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene;
       const { preview } = b as unknown as { preview: { paths: { x: number; y: number }[][] } | null };
       const distance = preview?.paths[0].reduce((sum, p, i, path) =>
         i === 0 ? sum : sum + Math.hypot(p.x - path[i - 1].x, p.y - path[i - 1].y), 0) ?? 0;
       return { arrow: !!b.children.getByName('aim-arrow'), distance,
-        visible: label.visible, text: label.text, ready: zone?.input?.enabled, zoom: b.zoomLevel,
+        // 角度・力の札は DECISIONS 647 でやめた。同じ値を戦闘から読む
+        visible: b.focusing, text: (b.battle.active?.angle ?? 0).toFixed(1) + '°\n力 ' + b.shownPower,
+        readout: !!h.children.getByName('aim-readout'), ready: zone?.input?.enabled, zoom: b.zoomLevel,
         fine: b.aimFine !== null, angle: b.battle.active?.angle, shots: b.lastAim.size };
     });
     const airAlpha = () => page.evaluate(() => {
@@ -767,7 +769,7 @@ test.describe('タッチでの射撃', () => {
     const initial = await hud();
     for (const cancel of [true, false]) {
       await touch('touchstart', 1);
-      await expect.poll(hud).toMatchObject({ ready: true, visible: true, fine: false });
+      await expect.poll(hud).toMatchObject({ ready: true, visible: true, fine: false, readout: false });
       await touch('touchstart', 2, 760, 320);
       await touch('touchmove', 2, 630, 450);
       await expect.poll(hud).toMatchObject({ angle: 45, visible: true, arrow: false, shots: 0, text: '45.0°\n力 94.5' });
@@ -1359,7 +1361,8 @@ async function startNinjaPractice(page: Page, id: 'shino' | 'phantom' | 'cat_bla
     return { ready: s.isPlayerTurn && !s.battle.actionUsed(t) && t.grounded, id: t.defId, weapon: t.weaponId, shots: t.stats.shots,
       damage: t.stats.damageDealt, charge: !!s.powerCharge, power: t.power, x: t.x, fine: s.aimFine !== null,
       leaps: s.battle.eventLog.filter(e => e.type === 'leap' && e.unitId === t.id).length,
-      cancel: hud.children.getByName('aim-cancel')?.input?.enabled, aiming: s.aiming };
+      // 取り消しボタンは DECISIONS 647 でやめた（常に無い）
+      cancel: !!hud.children.getByName('aim-cancel'), aiming: s.aiming };
   });
   await expect.poll(async () => (await state()).ready).toBe(true);
   await page.waitForTimeout(900);
@@ -1377,7 +1380,7 @@ test.describe('忍者の誤発防止', () => {
       expect(await state()).toMatchObject({ aiming: false, shots: 0, charge: false, power, x });
       const touch = fireTouches(page);
       await touch('touchstart', 1);
-      await expect.poll(state).toMatchObject({ aiming: true, cancel: true });
+      await expect.poll(state).toMatchObject({ aiming: true, cancel: false });
       await touch('touchstart', 2, 710, 390);
       await touch('touchmove', 2, 580, 460);
       await expect.poll(state).toMatchObject({ fine: true });
@@ -1405,7 +1408,7 @@ test('シノ：構え直し・取り消し・離して発動、煙幕・紅月�
   await page.screenshot({ path: 'e2e/screenshots/shino-aim.png' });
   const { power, x } = await state();
   await holdFire(page);
-  await expect.poll(state).toMatchObject({ aiming: true, cancel: true, shots: 0, power, x });
+  await expect.poll(state).toMatchObject({ aiming: true, cancel: false, shots: 0, power, x });
   await page.screenshot({ path: 'e2e/screenshots/shino-ready.png' });
   await page.keyboard.press('Escape');
   await page.mouse.up();
@@ -3442,7 +3445,7 @@ for (const [id, weapon, film] of [['storm','split','flare'], ['phantom_mirage','
 
 test.describe('発射ボタンの長押し', () => {
   test.use({ hasTouch: true });
-  test('弓の強さは精密中も引いた距離に連動し、中心・取り消し枠・引かずに離す操作で狙いを終了', async ({ page }) => {
+  test('弓の強さは精密中も引いた距離に連動し、中心・発射側を先に離す・引かずに離す操作で狙いを終了（取り消し枠は DECISIONS 647 でやめた）', async ({ page }) => {
     await startBattle(page, 'practice', '', 'meadow');
     await page.waitForFunction(() => {
       const s = (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene;
@@ -3458,7 +3461,7 @@ test.describe('発射ボタンの長押し', () => {
         input: hud.children.getByName('aim-pull')?.input?.enabled, pan: s.manualPan };
     });
     const before = await read();
-    for (const action of ['引かない', '弱すぎる', '中心', '枠で引く指を離す', '枠で発射を離す', '発射']) {
+    for (const action of ['引かない', '弱すぎる', '中心', '枠で発射を離す', '発射']) {
       await touch('touchstart', 1);
       await expect.poll(read).toMatchObject({ mode: true, input: true, shown: 0, ready: false, shots: 0 });
       if (action === '引かない') {
@@ -3545,7 +3548,8 @@ test.describe('発射ボタンの長押し', () => {
       const panned = await read();
       expect(panned.pan).toEqual(expect.any(Number));
       const separate = release === '引いた指を先に離す';
-      const modes = separate ? ['取り消し', '持ち替え', '戻す', '中断', '右を離す', '放つ'] : ['放つ'];
+      // 取り消しボタンは DECISIONS 647 でやめた（左を置いただけ＝持ち替えは撃たない）
+      const modes = separate ? ['持ち替え', '戻す', '中断', '右を離す', '放つ'] : ['放つ'];
       for (const mode of modes) {
         await touch('touchstart', 1);
         await expect.poll(read, { intervals: [50] }).toMatchObject({ aim: true, drawing: false, shots: 0 });

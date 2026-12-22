@@ -4,7 +4,7 @@ import { TEAM_MARK, teamMark } from '../rendering/teamMark';
 import { STAMINA } from '../data/turns';
 import Phaser from 'phaser';
 import { ATB_RATE } from '../data/atb';
-import { MEDAL_HOLE, POWER_GROOVE, hasUi, loadUiArt, uiKey } from './uiArt';
+import { MEDAL_HOLE, hasUi, loadUiArt, uiKey } from './uiArt';
 import { isHoldGuard } from '../core/battle';
 import { rtText } from '../data/realtimeText';
 import { blend } from '../rendering/blend';
@@ -43,20 +43,14 @@ import { ORDER_LABEL } from './realtimeAi';
 import { boundsOf, findNamed } from './guide';
 import { tutFinish, tutState } from '../meta/tutorial';
 import type { AllyOrder } from './realtimeAi';
+import { BattleLogModel, type LogContext, type LogKind } from './battleLog';
 import { COLORS, GOLD, NeonButton, css, diamond, drawBar, drawFrame, drawPill, drawRibbon, gradientRect, linkIconRow, openModal, panel, textJP, textPX } from './widgets';
 
 const PANEL_Y = 590;
 /** 開始の演出の長さ（このあいだ戦闘の時間は止まる。DECISIONS 477） */
 const INTRO_MS = 1250;
-/** セミリアルタイムの POWER バーの枠（下の操作盤の左。絵の枠：public/ui/power_frame.webp） */
+/** 下の操作盤の左の枠（以前は POWER バー。DECISIONS 647 でメーターをやめ、今は下の案内の位置だけに使う） */
 const POWER_FRAME = { x: 10, y: 604, w: 720, h: 112 };
-/** その中の溝（強さが溜まる所）。押すと動き出し、もう一度押して止めると放つ */
-const POWER_BAR = {
-  x: Math.round(POWER_FRAME.x + POWER_FRAME.w * POWER_GROOVE.x0),
-  y: Math.round(POWER_FRAME.y + POWER_FRAME.h * POWER_GROOVE.y0),
-  w: Math.round(POWER_FRAME.w * (POWER_GROOVE.x1 - POWER_GROOVE.x0)),
-  h: Math.round(POWER_FRAME.h * (POWER_GROOVE.y1 - POWER_GROOVE.y0)),
-};
 const TOP_H = 64;
 /** セミリアルタイム：下の操作盤の行動ゲージの一覧（名前・HP・ゲージ。DECISIONS 243）。POWER バーはその左に縮める */
 /** 待機ボタン（発射ボタンのすぐ左）と、その左の行動ゲージの一覧（味方・敵は同じ幅）。DECISIONS 251 */
@@ -64,6 +58,12 @@ const ATB_END_W = 130;
 const ATB_COL_W = 224;
 const ATB_LIST = { x: 524, w: ATB_COL_W * 2 + 6, y: PANEL_Y - 34, h: 150 };
 const ATB_END = { x: 1027, w: ATB_END_W };
+/** 戦闘ログの枠（左下、行動ゲージの一覧の左。DECISIONS 647）：top は PANEL_Y から、bottom は画面の座標。数値は仮 */
+const LOG_BOX = { top: 10, bottom: 714, gap: 10, pad: 6, line: 21, font: 15 };
+/** ログの行の色（種類ごと） */
+const LOG_COLORS: Record<LogKind, number> = {
+  turn: 0xffe08a, skill: 0xdfe8ff, hit: 0xffffff, hurt: 0xff9a8a, heal: 0x8ff0a8, down: 0xffc060, status: 0xc8b8ff, system: 0xffe08a,
+};
 const MINI_W = 220;
 const MINI_H = 80;
 /** 画面上のスティックの受け付け範囲（戦場の左下＝歩く、右下＝視点） */
@@ -109,9 +109,6 @@ interface Stick {
   jumpRef: number;
 }
 const newStick = (): Stick => ({ pointerId: -1, bx: 0, by: 0, ox: 0, oy: 0, kx: 0, ky: 0, dir: 0, jumped: false, jumpRef: 0 });
-/** 狙いの取り消し枠（画面上部の中央。引っぱったままここで離すと放たない） */
-/** 狙っている間だけ、左のパッドの上に出る「取り消し」ボタン */
-const CANCEL_ZONE = { x: 160, y: 236, w: 260, h: 68 };
 /** フックのボタン：左の歩くパッドの上（左の親指で押す）（DECISIONS 220） */
 const HOOK_BTN = { x: 74, y: 250, w: 128, h: 116 };
 /** 拡大率のつまみ（左側。狙いながらもう片方の指で左右にすべらせる）（DECISIONS 213） */
@@ -123,9 +120,9 @@ const ZOOM_BAR = { x0: 170, x1: 400, y: 200, hitH: 48, labelDy: -34 };
 const ZOOM_BAR_TOP = { x0: 50, x1: 366, y: 32, hitH: 58, labelDy: 32 };
 /** 左側の操作の元の位置（1280×720 の枠の中）。横長の画面では画面の左端までずらす（DECISIONS 235） */
 const LEFT_BASE = {
-  pad: PAD_ZONE.x, cancel: CANCEL_ZONE.x, hook: HOOK_BTN.x,
+  pad: PAD_ZONE.x, hook: HOOK_BTN.x,
   zoom: [ZOOM_BAR.x0, ZOOM_BAR.x1], zoomTop: [ZOOM_BAR_TOP.x0, ZOOM_BAR_TOP.x1],
-  power: POWER_FRAME.x, powerBar: POWER_BAR.x,
+  power: POWER_FRAME.x,
 };
 /** 横長の画面で、左側の操作を左へずらした量（行動順の札など create の外で使う） */
 let leftShift = 0;
@@ -220,8 +217,6 @@ export class HudScene extends Phaser.Scene {
   /** UI の絵（読み込めたら作る。DECISIONS 233） */
   private art: {
     fire?: Phaser.GameObjects.Image;
-    powerFrame?: Phaser.GameObjects.Image;
-    powerFill?: Phaser.GameObjects.Image;
     skillGlow?: Phaser.GameObjects.Image;
   } = {};
   private controls: NeonButton[] = [];
@@ -307,10 +302,9 @@ export class HudScene extends Phaser.Scene {
     const edge = full - safeInsetX(this);
     SKILL_COL.x = SKILL_COL_X + edge;
     FIRE_BTN.x = FIRE_BTN_X + edge;
-    // 左側（歩くスティック・フック・拡大率のつまみ・取り消し・パワーバー・行動順）も同じく画面の左端へ（DECISIONS 235）
+    // 左側（歩くスティック・フック・拡大率のつまみ・行動順）も同じく画面の左端へ（DECISIONS 235）
     leftShift = edge;
     PAD_ZONE.x = LEFT_BASE.pad - edge;
-    CANCEL_ZONE.x = LEFT_BASE.cancel - edge;
     HOOK_BTN.x = LEFT_BASE.hook - edge;
     [ZOOM_BAR.x0, ZOOM_BAR.x1] = [LEFT_BASE.zoom[0] - edge, LEFT_BASE.zoom[1] - edge];
     [ZOOM_BAR_TOP.x0, ZOOM_BAR_TOP.x1] = [LEFT_BASE.zoomTop[0] - edge, LEFT_BASE.zoomTop[1] - edge];
@@ -320,8 +314,6 @@ export class HudScene extends Phaser.Scene {
     ATB_END.x = Math.round(fireLeft - 6 - ATB_END_W / 2);
     ATB_LIST.x = Math.round(ATB_END.x - ATB_END_W / 2 - 10 - ATB_LIST.w);
     POWER_FRAME.w = this.bs.fortressAim ? ATB_LIST.x - 8 - POWER_FRAME.x : 720;
-    POWER_BAR.x = Math.round(POWER_FRAME.x + POWER_FRAME.w * POWER_GROOVE.x0);
-    POWER_BAR.w = Math.round(POWER_FRAME.w * (POWER_GROOVE.x1 - POWER_GROOVE.x0));
     // シーンは使い回されるので、前の戦闘の状態を消す（DECISIONS 190・191）。とどめの演出中に戦闘が終わると集中線が残った
     this.cine = false;
     // 前の戦闘で触ったまま終わった指（スティック）は、新しい戦闘では離したことにする（残ると次の指を受け付けず、歩けない・狙えない）
@@ -368,6 +360,7 @@ export class HudScene extends Phaser.Scene {
     this.input.mouse?.disableContextMenu();
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (!p.isDown) return;
+      if (this.logDrag && p.id === this.logDrag.id) return this.dragBattleLog(p);
       if (p.id === this.firePtr) {
         this.checkHold();
         if (this.holdingAim && this.jog.pointerId === p.id) this.stickMove(this.jog, p);
@@ -388,10 +381,12 @@ export class HudScene extends Phaser.Scene {
     });
     // 画面外・OS が中断したタッチは確定に使わない。
     this.input.on('pointerupoutside', (p: Phaser.Input.Pointer) => {
+      if (this.logDrag && p.id === this.logDrag.id) return void (this.logDrag = null);
       if (p.id === this.firePtr || p.id === this.jog.pointerId) this.releaseAim();
       pan = tap = hookTap = null;
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (this.logDrag && p.id === this.logDrag.id) return this.endBattleLogDrag(p);
       if (p.id === this.firePtr || (this.holdingAim && p.id === this.jog.pointerId)) return this.fireUp(p);
       if (hookTap && hookTap.id === p.id) {
         const h = hookTap;
@@ -416,6 +411,7 @@ export class HudScene extends Phaser.Scene {
     });
     // マウスホイールで角度の微調整
     this.input.on('wheel', (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
+      if (this.overBattleLog(p)) return this.scrollBattleLog(dy < 0 ? 1 : -1);
       // Ctrl（トラックパッドのピンチ）＋ホイールで拡大率、ホイールだけなら角度
       if ((p.event as WheelEvent | undefined)?.ctrlKey) this.bs.setZoom(this.bs.zoomLevel * (dy > 0 ? 0.92 : 1.08));
       else this.bs.cmdAngle(dy > 0 ? -1 : 1);
@@ -480,7 +476,7 @@ export class HudScene extends Phaser.Scene {
     this.windText = textJP(this, 640, slimTop ? 14 : 26, '', slimTop ? 22 : 17, COLORS.text).setOrigin(0.5, 0);
     if (slimTop) this.windText.setStroke('#1a0e06', 5);
     this.statusText = textJP(this, 640, 76, '', 22, COLORS.yellow).setOrigin(0.5, 0).setStroke('#1a0e06', 5).setDepth(6);
-    this.cancelText = textJP(this, 640, CANCEL_ZONE.y + CANCEL_ZONE.h / 2, '', 17, COLORS.text, { align: 'center' }).setOrigin(0.5).setDepth(21).setVisible(false);
+    this.cancelText = textJP(this, 640, 270, '', 17, COLORS.text, { align: 'center' }).setOrigin(0.5).setDepth(21).setVisible(false);
 
     // 行動順（メダル）
     const rt = this.bs.realtime;
@@ -562,15 +558,7 @@ export class HudScene extends Phaser.Scene {
           this.stickStart(st(), p);
         });
     stickZone(PAD_ZONE, 'pad', () => this.pad);
-    // 狙いの取り消しボタン（狙っている間だけ。右手で引いたまま左手で押す。引いている指をここまで動かして離しても取り消し）
-    this.cancelBtnText = textJP(this, CANCEL_ZONE.x + CANCEL_ZONE.w / 2, CANCEL_ZONE.y + CANCEL_ZONE.h / 2, '✕ 取り消し', 24, 0xffe8e0).setOrigin(0.5).setDepth(31).setStroke('#2a0806', 5).setVisible(false);
-    this.cancelBtn = this.add
-      .zone(CANCEL_ZONE.x + CANCEL_ZONE.w / 2, CANCEL_ZONE.y + CANCEL_ZONE.h / 2, CANCEL_ZONE.w, CANCEL_ZONE.h)
-      .setInteractive()
-      .setName('aim-cancel')
-      .setDepth(31)
-      .on('pointerdown', () => this.cancelAim());
-    this.cancelBtn.input!.enabled = false;
+    // 狙いの「取り消し」ボタンは出さない（DECISIONS 647）。中心へ戻す・発射側の指を先に離す・Esc・右クリックで取り消す
     this.aimBtnG = this.add.graphics().setDepth(30);
     this.exitFine();
     this.moveText = textJP(this, 0, 0, '', 12, COLORS.dim).setVisible(false);
@@ -586,12 +574,10 @@ export class HudScene extends Phaser.Scene {
     const atbList = this.bs.fortressAim;
     if (atbList) this.buildAtbList();
     this.endBtn = mkBtn(atbList ? ATB_END.x : 881, by, atbList ? ATB_END_W : 294, 100, rt ? '交代' : '待機', () => this.bs.cmdEndTurn(), { size: 22, sub: atbList ? undefined : rt ? '仲間に切り替え' : 'ターンを終える', accent: COLORS.dim, icon: actionIcon(rt ? 'swap' : 'end'), ...(atbList ? { bare: true, bareAlpha: 1 } : {}) }).setName('end-turn');
-    // POWER バーは引いた強さを表示する。タップでは撃たない。
     if (this.bs.fortressAim) {
-      this.aimReadout = textJP(this, 0, 0, '', 22, 0xffe7a0, { align: 'center' })
-        .setLineSpacing(8).setOrigin(0.5).setDepth(8).setVisible(false).setName('aim-readout');
-      this.powerText = textJP(this, POWER_BAR.x + 14, POWER_BAR.y + POWER_BAR.h / 2, '', 20, COLORS.yellow).setOrigin(0, 0.5).setDepth(6).setStroke('#1a0e06', 4);
+      // 角度・力の数字（下のメーターとキャラ横の札）は出さない。空いた左下は戦闘ログ（DECISIONS 647）
       this.powerHint = textJP(this, POWER_FRAME.x + 14, PANEL_Y - 4, '', 15, COLORS.text).setOrigin(0, 1).setDepth(6).setStroke('#1a0e06', 4);
+      this.buildBattleLog();
       // 狙い中は左右の余白、操作盤やスキルの上も引き始めに使う。下のボタンは動かさない。
       this.pullZone = this.add.zone(640, 360, 4096, 2160).setDepth(9000).setInteractive().setName('aim-pull')
         .on('pointerdown', (p: Phaser.Input.Pointer) => {
@@ -868,8 +854,6 @@ export class HudScene extends Phaser.Scene {
   }
 
   /** 仲間ボタンの絵（毎フレーム）：HP・いまの指示・操作中の印 */
-  private powerText: Phaser.GameObjects.Text | null = null;
-  private aimReadout!: Phaser.GameObjects.Text;
   private powerHint: Phaser.GameObjects.Text | null = null;
   /** UI の絵を読み込めた：下の操作盤・パワーバー・発射ボタン・選んだわざの光る枠を絵に（DECISIONS 233） */
   private buildArt(bottomPanel: Phaser.GameObjects.Graphics) {
@@ -878,10 +862,7 @@ export class HudScene extends Phaser.Scene {
       bottomPanel.setVisible(false);
     }
     if (this.bs.fortressAim) {
-      if (hasUi(this, 'power_frame') && hasUi(this, 'power_fill')) {
-        this.art.powerFill = this.add.image(POWER_BAR.x, POWER_BAR.y, uiKey('power_fill')).setOrigin(0, 0).setDisplaySize(POWER_BAR.w, POWER_BAR.h).setDepth(4.8);
-        this.art.powerFrame = this.add.image(POWER_FRAME.x, POWER_FRAME.y, uiKey('power_frame')).setOrigin(0, 0).setDisplaySize(POWER_FRAME.w, POWER_FRAME.h).setDepth(4.9);
-      }
+      // 下のパワーメーターの絵は出さない。強さはキャラのまわりの弧で見る（DECISIONS 647）
       if (hasUi(this, 'fire_btn_0')) {
         const d = FIRE_BTN.r * 2 * 1.22;
         this.art.fire = this.add.image(FIRE_BTN.x, FIRE_BTN.y, uiKey('fire_btn_0')).setDisplaySize(d, d).setDepth(4.9);
@@ -952,7 +933,6 @@ export class HudScene extends Phaser.Scene {
     if (h.mode !== 'pending' || fireHoldProgress(performance.now() - h.since) < 1) return;
     h.mode = 'aim';
     bs.beginHeldAim();
-    this.cancelBtn.setDepth(9001); // 全画面の引きより「取り消し」を優先
     haptic('light');
     // 同じ指でも長押し成立時の位置から引ける。長押し中の小さなずれは無視。
     this.stickStart(this.jog, h.pointer);
@@ -968,7 +948,6 @@ export class HudScene extends Phaser.Scene {
   private clearHold() {
     this.fireHold = null;
     if (this.pullZone?.input) this.pullZone.input.enabled = false;
-    this.cancelBtn.setDepth(31);
     this.exitFine();
     this.resetPull();
     this.bs.aiming = false;
@@ -989,7 +968,7 @@ export class HudScene extends Phaser.Scene {
       if (h.releasedAt !== undefined && h.releasedAt !== raw.upTime) return this.cancelAim();
       this.stickMove(this.jog, raw);
       if (!this.holdingAim) return; // 最後の移動で中心に戻った
-      if (this.jogPending || !this.pullReady || this.overCancel()) return this.cancelAim();
+      if (this.jogPending || !this.pullReady) return this.cancelAim();
       this.clearHold();
       this.bs.drawEnd(true);
       return;
@@ -1003,14 +982,6 @@ export class HudScene extends Phaser.Scene {
   }
 
   private get pullReady() { return this.bs.drawReady; }
-
-  /** 「取り消し」に指を置いたまま発射側を先に離す場合も含める。 */
-  private overCancel() {
-    const p = this.input.manager.pointers.find(q => q.id === this.jog.pointerId);
-    if (!p) return false;
-    const { x, y } = this.local(p);
-    return this.inCancelZone(x, y);
-  }
 
   private enterFine() {
     const a = this.bs.battle.active;
@@ -1115,7 +1086,7 @@ export class HudScene extends Phaser.Scene {
       }
     }
     const label = waiting ? '準備中' : !mine ? '発射' : !bs.aimable ? '発動' : this.holdingAim
-      ? this.twoHandedAim ? '離すと\n取消' : this.overCancel() ? '取り消し' : this.pullReady ? '離して\n発射' : '引いて\n狙う'
+      ? this.twoHandedAim ? '離すと\n取消' : this.pullReady ? '離して\n発射' : '引いて\n狙う'
       : pressing ? 'そのまま' : '発射\n長押し';
     this.fireLabel?.setText(label).setAlpha(mine || waiting ? 1 : 0.5);
     const fs = mine && bs.aimable ? '23px' : '28px';
@@ -1286,121 +1257,161 @@ export class HudScene extends Phaser.Scene {
       g.strokeRoundedRect(r.barX - 1, by - 1, r.barW + 2, bh + 2, 4);
     }
   }
-  /** セミリアルタイムの POWER バー：今の強さ・前に放った強さの印・目盛り */
-  private drawPowerBar(g: Phaser.GameObjects.Graphics) {
+  // ---------- 戦闘ログ（左下。DECISIONS 647） ----------
+  private logModel = new BattleLogModel();
+  private logTexts: Phaser.GameObjects.Text[] = [];
+  private logMore: Phaser.GameObjects.Text | null = null;
+  private logBox = { x: 0, y: 0, w: 0, h: 0 };
+  /** 下（最新）から何行さかのぼって見ているか */
+  private logScroll = 0;
+  private logDrag: { id: number; y: number; scroll: number; moved: boolean } | null = null;
+  private logShown = '';
+
+  /** 左下の透けた枠に、起きた出来事を文字で流す。指で上下になぞるとさかのぼれる */
+  private buildBattleLog() {
+    this.logModel = new BattleLogModel();
+    this.logScroll = 0;
+    this.logDrag = null;
+    this.logShown = '';
+    const x = POWER_FRAME.x;
+    const y = PANEL_Y + LOG_BOX.top;
+    this.logBox = { x, y, w: Math.max(200, ATB_LIST.x - LOG_BOX.gap - x), h: LOG_BOX.bottom - y };
+    const rows = this.logRows();
+    this.logTexts = [];
+    for (let i = 0; i < rows; i++) {
+      this.logTexts.push(textJP(this, x + LOG_BOX.pad, 0, '', LOG_BOX.font, COLORS.text).setOrigin(0, 1).setDepth(6).setStroke('#08060e', 3).setVisible(false));
+    }
+    this.logMore = textJP(this, x + this.logBox.w - 8, y + this.logBox.h - 4, '▼', 14, COLORS.yellow).setOrigin(1, 1).setDepth(6).setVisible(false);
+    this.add.zone(x + this.logBox.w / 2, y + this.logBox.h / 2, this.logBox.w, this.logBox.h)
+      .setInteractive().setName('battle-log').setDepth(6)
+      .on('pointerdown', (p: Phaser.Input.Pointer) => {
+        this.logDrag = { id: p.id, y: this.local(p).y, scroll: this.logScroll, moved: false };
+      });
+    const ctx: LogContext = {
+      name: (id) => {
+        const b = this.bs.battle;
+        const t = b.tanks[id];
+        return t ? (b.setup.ffa ? TEAM_MARK[t.team] : '') + b.defOf(t).name : '？';
+      },
+      ally: (id) => this.bs.battle.tanks[id]?.team === PLAYER_TEAM,
+      mob: (id) => !!this.bs.battle.tanks[id]?.mob,
+      weaponName: (id, wid) => {
+        const b = this.bs.battle;
+        const t = b.tanks[id];
+        const fallback = WEAPONS[wid]?.name ?? '攻撃';
+        return t ? weaponLabel(b.defOf(t), wid, fallback) : fallback;
+      },
+    };
+    this.onBattle('battleLog', (e: BattleEvent) => this.logModel.push(e, ctx));
+  }
+
+  private logRows() {
+    return Math.max(1, Math.floor((this.logBox.h - LOG_BOX.pad * 2 + 2) / LOG_BOX.line));
+  }
+
+  private overBattleLog(p: Phaser.Input.Pointer) {
+    if (!this.logTexts.length) return false;
+    const { x, y } = this.local(p);
+    const b = this.logBox;
+    return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+  }
+
+  private scrollBattleLog(lines: number) {
+    const max = Math.max(0, this.logModel.lines.length - this.logRows());
+    this.logScroll = Phaser.Math.Clamp(this.logScroll + lines, 0, max);
+  }
+
+  /** 下へなぞると古い行へ（紙を下に引く向き） */
+  private dragBattleLog(p: Phaser.Input.Pointer) {
+    const d = this.logDrag!;
+    const dy = this.local(p).y - d.y;
+    if (Math.abs(dy) > 6) d.moved = true;
+    const max = Math.max(0, this.logModel.lines.length - this.logRows());
+    this.logScroll = Phaser.Math.Clamp(d.scroll + Math.round(dy / LOG_BOX.line), 0, max);
+  }
+
+  /** なぞらずに触れて離した：さかのぼっていたら最新へ戻る */
+  private endBattleLogDrag(_p: Phaser.Input.Pointer) {
+    if (this.logDrag && !this.logDrag.moved) this.logScroll = 0;
+    this.logDrag = null;
+  }
+
+  private drawBattleLog(g: Phaser.GameObjects.Graphics) {
+    if (!this.logTexts.length) return;
+    const m = this.logModel;
+    const box = this.logBox;
+    // 狙っている間はさらに薄く（戦場を見やすく）
+    const faint = this.bs.focusing || this.holdingAim;
+    g.fillStyle(0x05060f, faint ? 0.16 : 0.3).fillRoundedRect(box.x, box.y, box.w, box.h, 10);
+    const rows = this.logTexts.length;
+    const max = Math.max(0, m.lines.length - rows);
+    if (this.logScroll > max) this.logScroll = max;
+    const key = `${m.version}:${this.logScroll}:${faint}`;
+    if (key === this.logShown) return;
+    this.logShown = key;
+    const end = m.lines.length - this.logScroll;
+    const room = box.w - LOG_BOX.pad * 2 - 14;
+    for (let i = 0; i < rows; i++) {
+      const t = this.logTexts[i];
+      const line = m.lines[end - 1 - i];
+      if (!line) {
+        t.setVisible(false);
+        continue;
+      }
+      if (t.text !== line.text) t.setText(line.text).setScale(1);
+      t.setScale(t.width > room ? room / t.width : 1, 1);
+      const tint = css(LOG_COLORS[line.kind]);
+      if (t.style.color !== tint) t.setColor(tint);
+      t.setPosition(box.x + LOG_BOX.pad, box.y + box.h - LOG_BOX.pad - i * LOG_BOX.line)
+        .setAlpha((faint ? 0.55 : 0.92) * (i === rows - 1 && end - rows > 0 ? 0.55 : 1))
+        .setVisible(true);
+    }
+    this.logMore?.setVisible(this.logScroll > 0);
+  }
+
+  /**
+   * セミリアルタイムの狙いの案内（DECISIONS 647）。下のパワーメーターと角度・力の数字はやめ、
+   * 強さはキャラのまわりの弧（BattleScene.drawAimArc）で見る。ここでは下の一行の案内と、
+   * 精密狙いへ切り替わるまでの進み具合・切り替わった瞬間の輪をキャラのまわりに描く。
+   */
+  private drawAimHint(g: Phaser.GameObjects.Graphics) {
     const bs = this.bs;
     const a = bs.battle.active;
     const on = bs.aimable;
     const iai = bs.iaiBodies;
-    const { x, y, w, h } = POWER_BAR;
-    const k = a && on ? bs.shownPower / POWER_MAX : 0;
-    const art = this.art.powerFrame && this.art.powerFill;
-    if (art) {
-      // 絵の枠と、光る中身（強さの分だけ左から見せる）
-      const fill = this.art.powerFill!;
-      fill.setCrop(0, 0, fill.frame.width * k, fill.frame.height).setAlpha(bs.powerCharge ? 1 : 0.7);
-      this.art.powerFrame!.setAlpha(on ? 1 : 0.6);
-    } else {
-      g.fillStyle(0x000000, 0.55);
-      g.fillRoundedRect(x - 4, y - 4, w + 8, h + 8, 10);
-      g.fillStyle(0x161022, 1);
-      g.fillRoundedRect(x, y, w, h, 8);
-    }
-    if (k > 0 && !art) {
-      // 低い所は緑 → 黄 → 赤
-      const segs = 24;
-      for (let i = 0; i < segs; i++) {
-        const s0 = i / segs;
-        if (s0 >= k) break;
-        const s1 = Math.min(k, (i + 1) / segs);
-        const col = Phaser.Display.Color.Interpolate.ColorWithColor(
-          Phaser.Display.Color.ValueToColor(s0 < 0.5 ? 0x5ad05a : 0xffd34a),
-          Phaser.Display.Color.ValueToColor(s0 < 0.5 ? 0xffd34a : 0xff5a3a),
-          100,
-          ((s0 % 0.5) / 0.5) * 100,
-        );
-        g.fillStyle(Phaser.Display.Color.GetColor(col.r, col.g, col.b), bs.powerCharge ? 1 : 0.55);
-        g.fillRect(x + 3 + (w - 6) * s0, y + 4, (w - 6) * (s1 - s0) + 0.5, h - 8);
-      }
-    }
-    // 目盛り（10 ごと）
-    if (!art) {
-      for (let i = 1; i < 10; i++) {
-        g.lineStyle(i === 5 ? 2 : 1, 0xffffff, i === 5 ? 0.5 : 0.25);
-        g.lineBetween(x + (w * i) / 10, y + (i === 5 ? 2 : h * 0.55), x + (w * i) / 10, y + h - 2);
-      }
-      g.lineStyle(2, on ? GOLD : 0x6a5a48, on ? 0.9 : 0.6);
-      g.strokeRoundedRect(x, y, w, h, 8);
-    }
-    if (on && (bs.powerCharge || this.pullReady) && !iai) {
-      const tip = x + w * k;
-      g.lineStyle(7, 0xffe18a, 0.55).lineBetween(tip, y + 2, tip, y + h - 2);
-      g.lineStyle(3, 0xffffff).lineBetween(tip, y + 2, tip, y + h - 2);
-    }
-    // 前に放った強さの印
-    const last = a ? bs.lastAim.get(a.id) : undefined;
-    if (last && on && !iai) {
-      const lx = x + w * last.power / POWER_MAX;
-      g.lineStyle(2, 0xffffff, 0.9);
-      g.lineBetween(lx, y + 2, lx, y + h - 2);
-      g.fillStyle(0xfff2c2).fillCircle(lx, y, 4).fillCircle(lx, y + h, 4);
-    }
-    if (this.powerText) {
-      this.drawAimReadout(g, a);
-      const cut = a && iai ? bs.battle.fieldFormOf(a)?.normal.name ?? (a.weaponId === 'iai' ? '居合い' : '影斬り') : '';
-      const waiting = bs.waitingForSkills;
-      const txt = !a || !bs.isPlayerTurn ? 'パワー' : waiting ? 'すべての技が準備中' : iai ? `${cut}　${a.angle.toFixed(1)}°　${iai}体分` : on ? `角度 ${a.angle.toFixed(1)}°　力 ${bs.shownPower}` : a.weaponId === 'bloom' ? '敵全員に開花' : bs.battle.weaponOf(a).cast === 'hail' ? '周りの敵にひょうを降らす' : 'このわざは狙わない';
-      if (this.powerText.text !== txt) this.powerText.setText(txt);
-      const hint = !bs.isPlayerTurn || this.coachBox?.visible ? '' :
-        waiting ? '移動したら「待機」で次の手番へ' :
-        this.twoHandedAim && this.pullReady && !this.fineOn ? '右指を照準マークへ滑らせると精密狙い' :
-        this.twoHandedAim ? '「発射」を先に離すと取り消し' :
-        this.fineOn ? (iai ? '精密狙い　向きを微調整' : '精密狙い　引く長さで強さを調整') :
-        this.holdingAim ? (this.pullReady ? '中心に戻すと狙いを終了' : '押したまま、左手で弦を引こう') :
-        a?.weaponId === 'bloom' ? '弱体2個目・3個目で威力大アップ' :
-        a?.weaponId === 'grand_finale' ? '撃てる使い魔が2体以上で初撃強化' : !on ? '発動ボタンをタップ' :
-        bs.powerCharge ? 'スペースキーで決定' : '「発射」を0.5秒長押しで狙う';
-      this.powerHint?.setText(hint);
-    }
+    this.drawFineRing(g, a);
+    if (!this.powerHint) return;
+    const waiting = bs.waitingForSkills;
+    const hint = !bs.isPlayerTurn || this.coachBox?.visible ? '' :
+      waiting ? '移動したら「待機」で次の手番へ' :
+      this.twoHandedAim && this.pullReady && !this.fineOn ? '右指を照準マークへ滑らせると精密狙い' :
+      this.twoHandedAim ? '「発射」を先に離すと取り消し' :
+      this.fineOn ? (iai ? '精密狙い　向きを微調整' : '精密狙い　引く長さで強さを調整') :
+      this.holdingAim ? (this.pullReady ? '中心に戻すと狙いを終了' : '押したまま、左手で弦を引こう') :
+      a?.weaponId === 'bloom' ? '弱体2個目・3個目で威力大アップ' :
+      a?.weaponId === 'grand_finale' ? '撃てる使い魔が2体以上で初撃強化' : !on ? '発動ボタンをタップ' :
+      bs.powerCharge ? 'スペースキーで決定' : '「発射」を0.5秒長押しで狙う';
+    if (this.powerHint.text !== hint) this.powerHint.setText(hint);
   }
 
-  /** 照準の背後に数値をまとめる。視点を動かしても発射方向・左右の操作ボタンを避ける。 */
-  private drawAimReadout(g: Phaser.GameObjects.Graphics, a: TankState | undefined) {
+  /** 精密狙いへ切り替わるまでの進み具合（キャラを囲む水色の輪が満ちる）と、切り替わった瞬間の広がる輪 */
+  private drawFineRing(g: Phaser.GameObjects.Graphics, a: TankState | undefined) {
     const bs = this.bs;
-    const label = this.aimReadout;
-    label.setVisible(false);
     if (!bs.focusing || !a) return;
     if (this.turnBanner?.active) this.turnBanner.setVisible(false);
     const pos = this.worldToScreen(a.x, barrelGeometry(a).muzzleY);
     const zoom = bs.cameras.main.zoom;
     const radius = Math.max(58, bs.battle.defOf(a).hitbox.h * 0.9 * zoom);
-    const left = 65 - leftShift;
-    const right = SKILL_COL.x - SKILL_COL.w / 2 - 65;
-    const bx = pos.x - a.facing * (radius + 76);
-    // 画面端で背後に置けない場合は、弾道を横切らないよう下か斜め上へ逃がす。
-    const x = Math.round(Phaser.Math.Clamp(bx, left, right));
-    let y = pos.y;
-    if (Math.abs(x - pos.x) < radius + 60) {
-      y += (pos.y < 425 ? 1 : -1) * (radius + 52);
-    }
-    if (x < 478 - leftShift && y < 350) y = 350;
-    y = Math.round(Phaser.Math.Clamp(y, 215, PANEL_Y - 60));
-    const fine = this.fineOn;
-    const col = fine ? 0x8ff0ff : 0xffdf78;
-    const flash = fine ? Math.max(0, 1 - (this.time.now - this.fineEntered) / 260) : 0;
+    const col = 0x8ff0ff;
+    const flash = this.fineOn ? Math.max(0, 1 - (this.time.now - this.fineEntered) / 260) : 0;
     if (flash > 0) g.lineStyle(3, col, flash).strokeCircle(pos.x, pos.y, radius + (1 - flash) * 36);
-    g.fillStyle(0x090e22, 0.9).fillRoundedRect(x - 53, y - 35, 106, 70, 12);
-    g.lineStyle(2, col, 0.9).strokeRoundedRect(x - 53, y - 35, 106, 70, 12);
-    g.lineStyle(1, col, 0.4).lineBetween(x - 39, y, x + 39, y);
     if (this.holdProgress > 0) {
-      // 指から離れた角度表示の下で、切り替わりまでを示す。
-      g.fillStyle(0x8ff0ff, 1).fillRoundedRect(x - 45, y + 32, Math.max(4, 90 * this.holdProgress), 5, 2);
+      const r = radius + 14;
+      g.lineStyle(7, 0x090e22, 0.7).strokeCircle(pos.x, pos.y, r);
+      g.lineStyle(4, col, 1).beginPath();
+      g.arc(pos.x, pos.y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, this.holdProgress), false);
+      g.strokePath();
     }
-    const tint = css(col);
-    if (label.style.color !== tint) label.setColor(tint);
-    label.setPosition(x, y).setVisible(true);
-    const value = a.angle.toFixed(1) + '°\n' + (bs.iaiBodies ? `${bs.iaiBodies}体分` : `力 ${bs.shownPower}`);
-    if (label.text !== value) label.setText(value);
   }
 
   private drawAllySlots(g: Phaser.GameObjects.Graphics) {
@@ -1671,7 +1682,7 @@ export class HudScene extends Phaser.Scene {
       // リアルタイム：開始の合図と操作の説明だけ
       if (t.team === PLAYER_TEAM && this.weaponsFor !== t.id) this.buildWeaponButtons(t);
       this.banner('戦闘開始！', COLORS.yellow, false);
-      const tip = '左下のパッドで歩く・上へはじいて跳ぶ／戦場のどこでも引っぱって離すと放つ（左上の取り消しでやめる）／2本指（マウスは右ボタン）で視点';
+      const tip = '左下のパッドで歩く・上へはじいて跳ぶ／戦場のどこでも引っぱって離すと放つ（引き始めた所へ戻すとやめる）／2本指（マウスは右ボタン）で視点';
       const hint = textJP(this, 640, 170, tip, 18, COLORS.text).setOrigin(0.5).setDepth(100).setStroke('#1a0e06', 5);
       this.tweens.add({ targets: hint, alpha: 0, delay: 4200, duration: 600, onComplete: () => hint.destroy() });
       return;
@@ -1686,7 +1697,7 @@ export class HudScene extends Phaser.Scene {
         : this.banner(allies > 1 ? `${n}（${t.name}）の番` : `${n}の番`, COLORS.yellow, false);
       if (t.controller === 'human' && this.startCoach()) return;
       if (e.turn <= 3 && t.controller === 'human' && !this.bs.fortressAim) {
-        const tip = 'わざを選んで戦場のどこでも引っぱり、離すと発動（やめるときは左の「取り消し」）／敵をタップでターゲット／2本指（マウスは右ボタン）で視点';
+        const tip = 'わざを選んで戦場のどこでも引っぱり、離すと発動（やめるときは引き始めた所へ戻す）／敵をタップでターゲット／2本指（マウスは右ボタン）で視点';
         // 前の番の案内が消えきっていなければ消す（重なって読めなくなる）
         this.turnTip?.destroy();
         const hint = this.add.container(640, 172).setDepth(100);
@@ -1717,7 +1728,7 @@ export class HudScene extends Phaser.Scene {
         show: () => near && this.bs.lookAt(near.x, near.y - 40),
       },
       {
-        text: '戦場のどこでも、指で引っぱると点線で弾の飛ぶ向きが出る。\n引いた向きの反対へ飛び、引く長さが強さ。離すと放つ（やめるときは左上の「取り消し」）。視点は2本指でずらす。',
+        text: '戦場のどこでも、指で引っぱると点線で弾の飛ぶ向きが出る。\n引いた向きの反対へ飛び、引く長さが強さ。離すと放つ（やめるときは引き始めた所へ戻す）。視点は2本指でずらす。',
         show: () => (this.bs.manualPan = null),
       },
       {
@@ -2261,11 +2272,11 @@ export class HudScene extends Phaser.Scene {
     }
   }
 
-  /** 狙っている最中か（取り消しボタンを出す） */
+  /** 狙っている最中か */
   private get aimingNow() {
     return (!!this.bs.draw || !!this.padAction) && this.bs.isPlayerTurn && this.jog.pointerId !== -1;
   }
-  /** 取り消しボタン：放たずに狙いをやめる（スキル・ジャンプ・フックの狙い） */
+  /** 狙いの取り消し（Esc・右クリック・発射側の指を先に離す等）：放たずに狙いをやめる（スキル・ジャンプ・フックの狙い） */
   cancelAim() {
     if (this.fireHold || this.bs.powerCharge) {
       audio.fx('cancel');
@@ -2288,8 +2299,6 @@ export class HudScene extends Phaser.Scene {
 
   private stickEnd(st: Stick, raw?: Phaser.Input.Pointer) {
     const p = raw && this.local(raw);
-    // 引いている指を取り消しボタンの上まで動かして離した：取り消し
-    if (st === this.jog && p && this.aimingNow && this.inCancelZone(p.x, p.y) && !this.inCancelZone(st.ox, st.oy)) return this.cancelAim();
     // 動かさずに離した＝タップ：フックの狙い待ちならその場所へ撃つ。そうでなければ、その下の敵をターゲットに
     if (st === this.jog && this.jogPending) {
       this.jogPending = false;
@@ -2345,7 +2354,7 @@ export class HudScene extends Phaser.Scene {
       const single = j.pointerId === this.firePtr;
       const dx = j.kx - j.bx, dy = j.ky - j.by, len = Math.hypot(dx, dy);
       const ratio = this.bs.shownPower / POWER_MAX;
-      const color = this.overCancel() ? 0xff8378 : ratio >= 1 ? 0xff9850 : this.fineOn ? 0x8ff0ff : GOLD;
+      const color = ratio >= 1 ? 0xff9850 : this.fineOn ? 0x8ff0ff : GOLD;
       const r = DRAW_CANCEL_PX;
       if (!single) {
         g.lineStyle(6, 0x1b1018, .64).strokeCircle(j.bx, j.by, r);
@@ -2458,57 +2467,38 @@ export class HudScene extends Phaser.Scene {
   }
   private padLabels: Phaser.GameObjects.Text[] = [];
 
-  /** 取り消し枠の上か */
-  private inCancelZone(x: number, y: number) {
-    const z = CANCEL_ZONE;
-    return x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h;
-  }
-
-  /** 狙っている間：引きの輪の上に強さと取り消し方を出す */
+  /** 狙っている間：上に撃ち方の案内を出す（取り消しボタンは DECISIONS 647 でやめた） */
   private drawCancelZone(g: Phaser.GameObjects.Graphics) {
     const charge = !!this.bs.powerCharge && !this.aimingNow;
     const show = this.holdingAim || this.aimingNow || charge;
     this.cancelText.setVisible(show && !charge && !this.coachBox?.visible);
-    this.cancelBtnText.setVisible(show);
-    this.cancelBtn.input!.enabled = show;
-    if (!show) return;
-    // 左のパッドの上に「取り消し」ボタン（引いている指が上に来たら明るく）。精密狙いのときも左手で押せる（DECISIONS 507）
-    const z = CANCEL_ZONE;
-    const over = this.overCancel();
-    g.fillStyle(0x000000, 0.35);
-    g.fillRoundedRect(z.x + 3, z.y + 5, z.w, z.h, 14);
-    g.fillStyle(over ? 0xd84a3a : 0x8a2a22, over ? 0.95 : 0.85);
-    g.fillRoundedRect(z.x, z.y, z.w, z.h, 14);
-    g.lineStyle(3, over ? 0xffe0a0 : 0xff9a80, 1);
-    g.strokeRoundedRect(z.x, z.y, z.w, z.h, 14);
-    if (charge) return;
+    if (!show || charge) return;
+    // 「取り消し」ボタンは出さない（DECISIONS 647）。狙いは中心へ戻すか、発射側の指を先に離すとやめられる
     const j = this.jog;
     const len = Math.hypot(j.kx - j.bx, j.ky - j.by);
     const cancel = len < DRAW_CANCEL_PX;
     if (this.holdingAim) {
       if (this.coachBox?.visible) return;
-      const msg = over ? '離すと狙いを終了' : this.fineOn ? '精密狙い　引いた指を離して撃つ'
+      const msg = this.fineOn ? '精密狙い　引いた指を離して撃つ'
         : this.pullReady ? '引いた指を離して撃つ' : this.bs.iaiBodies ? '斬る向きと逆に引く' : '長く引くほど強く飛びます';
       const y = 91;
       this.cancelText.setOrigin(.5).setPosition(640, y).setScale(1.18);
       if (this.cancelText.text !== msg) this.cancelText.setText(msg);
-      const tint = over ? '#ffc1a4' : '#fff0ba';
+      const tint = '#fff0ba';
       if (this.cancelText.style.color !== tint) this.cancelText.setColor(tint);
       const w = this.cancelText.displayWidth + 44;
       g.fillStyle(0x100d1b, .9).fillRoundedRect(640 - w / 2, y - 23, w, 46, 23);
-      g.lineStyle(2, over ? 0xff835a : GOLD, .88).strokeRoundedRect(640 - w / 2, y - 23, w, 46, 23);
+      g.lineStyle(2, GOLD, .88).strokeRoundedRect(640 - w / 2, y - 23, w, 46, 23);
       return;
     }
     this.cancelText.setScale(1)
       .setOrigin(1, 0.5)
       .setPosition(Math.max(200, j.bx - AIM_FULL_PX - 18), j.by)
-      .setText(over ? '離すと取り消し' : cancel ? 'もっと引いて狙う' : this.padAction === 'jump' ? '離すとジャンプ！' : this.padAction === 'hook' ? '離すとフックを撃つ！' : '離すと発動！');
+      .setText(cancel ? 'もっと引いて狙う' : this.padAction === 'jump' ? '離すとジャンプ！' : this.padAction === 'hook' ? '離すとフックを撃つ！' : '離すと発動！');
     const tint = cancel ? '#ffd0c8' : '#ffe8a8';
     if (this.cancelText.style.color !== tint) this.cancelText.setColor(tint);
   }
   private cancelText!: Phaser.GameObjects.Text;
-  private cancelBtnText!: Phaser.GameObjects.Text;
-  private cancelBtn!: Phaser.GameObjects.Zone;
 
   private specialCover!: Phaser.GameObjects.Zone;
   private endBtn?: NeonButton;
@@ -2553,7 +2543,8 @@ export class HudScene extends Phaser.Scene {
     g.clear();
     if (this.allySlots.length) this.drawAllySlots(g);
     if (this.bs.fortressAim) {
-      this.drawPowerBar(g);
+      this.drawAimHint(g);
+      this.drawBattleLog(g);
       this.drawAtbList(g);
       this.drawFireBtn(g);
     }
@@ -2738,7 +2729,7 @@ export class HudScene extends Phaser.Scene {
         g.fillStyle(ok ? COLORS.yellow : 0x8a7a60, 1);
         g.fillCircle(d.x, d.y, 6);
         this.aimText
-          .setVisible(!this.inCancelZone(d.x, d.y))
+          .setVisible(true)
           .setPosition(Phaser.Math.Clamp(d.x, 90, 1190), Phaser.Math.Clamp(d.y - 16, 100, PANEL_Y - 10))
           .setText(ok ? `${a.angle}°  強さ ${Math.round(a.power)}` : 'もっと引いて狙う');
       } else this.aimText.setVisible(false);

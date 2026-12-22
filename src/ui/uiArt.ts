@@ -8,8 +8,6 @@ export const UI_ART = [
   'fire_btn_0',
   'fire_btn_1',
   'fire_btn_2',
-  'power_frame',
-  'power_fill',
   'skill_frame_1',
   'medal_ally',
   'medal_enemy',

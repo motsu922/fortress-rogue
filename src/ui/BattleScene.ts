@@ -972,7 +972,7 @@ export class BattleScene extends Phaser.Scene {
     this.frameTarget();
   }
 
-  /** 狙いの取り消し（左のパッドの上の「取り消し」ボタン・Esc・右クリック）：放たずに、狙いを引く前に戻す */
+  /** 狙いの取り消し（中心へ戻す・発射側の指を先に離す・Esc・右クリック。ボタンは DECISIONS 647 でやめた）：放たずに、狙いを引く前に戻す */
   cancelAim() {
     if (this.aimBefore) this.drawEnd(false);
   }
@@ -3363,6 +3363,8 @@ export class BattleScene extends Phaser.Scene {
 
   private handleEvent(e: BattleEvent) {
     this.evMine = this.isMine(e);
+    // 左下の戦闘ログへ（演出と同じ順・同じ時に。DECISIONS 647）
+    this.events.emit('battleLog', e);
     try {
       this.handleEventInner(e);
     } finally {
