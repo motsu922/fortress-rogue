@@ -65,7 +65,7 @@ public final class AppleAccountPlugin: CAPPlugin, CAPBridgedPlugin,
     ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
     public let identifier = "AppleAccountPlugin"
     public let jsName = "AppleAccount"
-    public let pluginMethods = [
+    public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "authorize", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise)
     ]

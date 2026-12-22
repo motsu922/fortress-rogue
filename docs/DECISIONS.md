@@ -4716,3 +4716,7 @@ npm test 1128件成功、17件スキップ。npm run build、npm run ops:build �
 FirebaseのiOSアプリとApple認証が未登録だったため追加。運営・対戦の既存ルールを照合して firestore.rules を反映し、公開内容との一致を確認した。設定専用の一時ブランチからAppleの既存App IDのAPPLE_ID_AUTHを有効化。既存の配布用の鍵と一致する証明書でプロファイルを作成し権限を検査（Actions 51048147758）。作業後にリモートの一時ブランチを削除。
 ios-testflight.yml で配信前に署名済みアプリとプロファイルのApple権限を検査。SceneDelegate.swift と src/net/cloud.ts でApple側の連携状態を確認。再認証してクラウド保存と専用IDを削除後、cloudDialog.ts・legal.ts にApple側の解除方法を表示。専用キーは未発行、VITE_APPLE_REVOKE_ENABLED は未設定。端末の進行は残る。仮数値なし。
 tools/ops/rules.mjs、cloud.cjs で2台相当の保存・復元、競合、削除、再登録を確認。npm test -- --maxWorkers=4 は1133件成功、17件スキップ、npm run build 成功。前回の混雑を避けるため今回もIntelを指定。Appleの認証応答は実機で確認が必要。
+
+## 644. Apple認証プラグインの公開メソッド型を修正（2026-12-22）
+
+「終わったらまとめて送ってTestFlightにビルドして」。ビルド98のXcodeログでAppleAccountPluginが CAPBridgedPlugin に準拠しないと判明。SceneDelegate.swift で pluginMethods が [CAPPluginMethod?] と推論されたため、GameAudioPluginと同じ [CAPPluginMethod] を明示。認証・データ処理の変更、仮数値なし。npm test 1133件成功・17件スキップ、npm run build 成功。Swiftは次のクラウドビルドで確認する。
