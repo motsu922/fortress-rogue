@@ -4700,3 +4700,12 @@ npm test 1128件成功、17件スキップ。npm run build、npm run ops:build �
 ## 641. TestFlight の Mac 混雑時に Intel を選択（2026-12-22）
 
 「まとめて送ってTestFlightにビルドして」。ビルド96は GitHub の arm64 ランナー不足で3回とも開始前に終了。.github/workflows/ios-testflight.yml の runs-on だけを変更。push の先頭コミットに [macos-intel] がある時だけ macos-15-intel を使い、通常と手動実行は macos-26 を維持する。Xcode 26、署名、配信手順、ゲーム内容は維持。仮数値なし。Intel では Xcode の小バージョンや処理速度が異なり得る。npm test、npm run build と GitHub Actions で検証する。
+
+## 642. Appleでサインインとクラウドセーブ・機種変更（2026-12-22）
+
+「Appleでサインインとクラウドセーブ、機種変更時のデータ引き継ぎを実装して」。これまでは localStorage と端末の Preferences の二重保存だけで端末を失うと復旧できなかった。
+- SceneDelegate.swift の AppleAccountPlugin、App.entitlements と Xcode 設定でネイティブの認証を追加。氏名とメールは求めない。src/net/cloud.ts は専用の Firebase Auth を使用。Firestore の cloudSaves は Apple 認証の本人だけが参照でき、前の世代が一致した場合だけ更新。削除は再認証後に認可を取り消し、セーブと連携IDを削除。
+- src/meta/store.ts、cloudSave.ts、platform/lifecycle.ts で進行と世代を一緒に記録。変更から12秒でまとめて送信、通信失敗時は60秒後に再試行、上限800,000バイト、削除の再認証は5分以内、読込待ち15秒（すべて仮）。初回保存は明示選択、復元時も世代を更新し旧端末からの上書きを防止。端末だけの取引がある場合は復元を拒否。
+- TitleScene、SettingsScene、cloudDialog で比較・確認・再起動・サインアウト・削除。src/data/legal.ts と公開用HTMLに送信内容と削除方法を追記。端末設定と生年月、対戦・運営メールの匿名アカウントは別管理。最後の保存以降の進行は移らず、購入のサーバー検証は含まない。
+- npm test -- --maxWorkers=4（FFA_LOGを指定）1133件成功、17件スキップ。npm run build、npm run release:legal、tools/ops/rules.mjs と cloud.cjs 成功。Apple応答を模したブラウザ2台で保存、取消、復元、旧端末の拒否、自動保存、サインアウトを確認。
+- 本番への適用、Xcodeと実機のApple認証・削除は未実施。FirebaseのiOS登録、Appleの設定、配布プロファイル、ルール反映の手順は docs/APPLE_CLOUD.md。

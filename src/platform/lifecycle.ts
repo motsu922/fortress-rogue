@@ -1,7 +1,7 @@
 import { syncOps } from '../net/ops';
 import { syncTraining } from './trainingClock';
 import { audio } from '../audio/audio';
-import { persist } from '../meta/store';
+import { cloudLink, persist } from '../meta/store';
 import { flushNativeStorage, isNativeApp } from './native';
 
 /**
@@ -10,6 +10,7 @@ import { flushNativeStorage, isNativeApp } from './native';
  * - 戻る：音を再開する（ゲームの進行は Phaser が自動で止めて再開する）。断られたら次に触れた時に鳴らし直す
  */
 export function installLifecycle(): void {
+  if (cloudLink) void import('../net/cloud').then(m => m.installCloud()).catch(() => undefined);
   const hide = () => {
     persist();
     void flushNativeStorage();

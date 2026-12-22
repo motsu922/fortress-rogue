@@ -1,5 +1,7 @@
 import UIKit
 import Capacitor
+import AuthenticationServices
+import CryptoKit
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
@@ -29,6 +31,7 @@ final class GameViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(GameAudioPlugin())
+        bridge?.registerPluginInstance(AppleAccountPlugin())
         bridge?.registerPluginInstance(ThermalMonitorPlugin())
     }
 }
@@ -53,5 +56,65 @@ public final class ThermalMonitorPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async { [weak self] in
             self?.notifyListeners("thermal", data: ["level": ProcessInfo.processInfo.thermalState.rawValue], retainUntilConsumed: true)
         }
+    }
+}
+
+// Apple の画面は現在のゲームのウィンドウからだけ開く。氏名・メールのスコープは要求しない。
+@objc(AppleAccountPlugin)
+public final class AppleAccountPlugin: CAPPlugin, CAPBridgedPlugin,
+    ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+    public let identifier = "AppleAccountPlugin"
+    public let jsName = "AppleAccount"
+    public let pluginMethods = [CAPPluginMethod(name: "authorize", returnType: CAPPluginReturnPromise)]
+    private var pending: CAPPluginCall?
+    private var anchor: UIWindow?
+    private var controller: ASAuthorizationController?
+    private var nonce = ""
+
+    @objc func authorize(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard self.pending == nil, let window = self.bridge?.viewController?.view.window else {
+                call.reject("Appleの画面を開けません"); return
+            }
+            self.pending = call
+            self.anchor = window
+            self.nonce = UUID().uuidString + UUID().uuidString
+            let request = ASAuthorizationAppleIDProvider().createRequest()
+            request.nonce = SHA256.hash(data: Data(self.nonce.utf8)).map { String(format: "%02x", $0) }.joined()
+            let controller = ASAuthorizationController(authorizationRequests: [request])
+            controller.delegate = self
+            controller.presentationContextProvider = self
+            self.controller = controller
+            controller.performRequests()
+        }
+    }
+
+    public func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        anchor ?? ASPresentationAnchor()
+    }
+
+    private func clear() {
+        pending = nil
+        nonce = ""
+        anchor = nil
+        controller = nil
+    }
+
+    public func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization result: ASAuthorization) {
+        guard controller === self.controller else { return }
+        defer { clear() }
+        guard let apple = result.credential as? ASAuthorizationAppleIDCredential,
+              let data = apple.identityToken, let token = String(data: data, encoding: .utf8),
+              let code = apple.authorizationCode, let authCode = String(data: code, encoding: .utf8) else {
+            pending?.reject("認証情報がありません"); return
+        }
+        pending?.resolve(["idToken": token, "rawNonce": nonce, "code": authCode])
+    }
+
+    public func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+        guard controller === self.controller else { return }
+        defer { clear() }
+        let cancelled = (error as? ASAuthorizationError)?.code == .canceled
+        pending?.reject("Apple認証を完了できません", cancelled ? "cancelled" : "apple-error")
     }
 }

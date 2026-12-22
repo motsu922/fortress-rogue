@@ -2,6 +2,7 @@ import { FineAimTracker, FINE_HOLD_MS, type AimFeedback, type AimSensitivity, ty
 import { AimFeedbackPlayer } from './aimFeedback';
 import { loadMenuBg, menuBg } from './menuBg';
 import Phaser from 'phaser';
+import {canUseCloud, openCloud} from './cloudDialog';
 import { audio } from '../audio/audio';
 import { persist, resetSave, save } from '../meta/store';
 import { orbAutoOn, setOrbAuto } from '../meta/orb';
@@ -90,6 +91,10 @@ export class SettingsScene extends Phaser.Scene {
       w: 246, h: 88, label: '狙いの調整', sub: '感度・目盛りの音と振動', size: 25, subSize: 16, accent: COLORS.yellow,
       onPress: () => this.aimOptions(),
     }).setName('settings-aim');
+    if (canUseCloud) new NeonButton(this, 146, 252, {
+      w: 246, h: 88, label: 'クラウドセーブ', sub: 'Apple連携・引き継ぎ', size: 23, subSize: 16, accent: COLORS.cyan,
+      onPress: () => openCloud(this),
+    }).setName('settings-cloud');
     // データをリセット（DECISIONS 435）：取り消せないので、注意の画面と最後の確認の2段階
     new NeonButton(this, 800, 584, { w: 300, h: 50, label: 'データをリセット', size: 18, accent: COLORS.red, onPress: () => this.confirmReset() }).setName('settings-reset');
     textJP(this, 360, 584, 'データ', 24, COLORS.text).setOrigin(0, 0.5);
@@ -196,7 +201,7 @@ export class SettingsScene extends Phaser.Scene {
       '・英雄・装備・素材・コイン・ダイヤ',
       '・ストーリー・遠征・対戦などの進み具合',
       '・お金で買ったダイヤやアイテムも消えます（払い戻しはありません）',
-      '元に戻すことはできません。音や画質の設定はそのまま残ります。',
+      'クラウドの保存は残り、自動保存は停止します。音や画質の設定は残ります。',
     ].join('\n');
     m.c.add(textJP(this, m.x + 50, m.y + 80, body, 20, COLORS.text, { lineSpacing: 10, wordWrap: { width: m.w - 100, useAdvancedWrap: true } }).setName('reset-warning'));
     m.c.add(new NeonButton(this, 640 - 150, m.y + m.h - 60, { w: 240, h: 56, label: 'やめる', size: 22, accent: COLORS.cyan, onPress: () => m.close() }).setName('reset-cancel'));

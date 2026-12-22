@@ -28,6 +28,27 @@ try {
   const op = env
     .authenticatedContext('operator', { email_verified: true, firebase: { sign_in_provider: 'google.com' } })
     .firestore();
+  const apple = (id, auth_time=Math.floor(Date.now()/1000))=>env.authenticatedContext(id,{auth_time,firebase:{sign_in_provider:'apple.com'}}).firestore();
+  const cloud = 'cloudSaves/alice';
+  const owner = doc(apple('alice'),cloud);
+  const v1={format:1,payload:'{}',savedAt:serverTimestamp(),stamp:'1'.repeat(36),previous:null};
+  await assertFails(setDoc(doc(a,cloud),v1));
+  await assertSucceeds(setDoc(owner,v1));
+  await assertSucceeds(getDoc(owner));
+  for(const client of [op,a,apple('bob'),env.unauthenticatedContext().firestore()]){
+    await assertFails(getDoc(doc(client,cloud)));
+    await assertFails(deleteDoc(doc(client,cloud)));
+    await assertFails(setDoc(doc(client,cloud),{...v1,previous:v1.stamp,stamp:'2'.repeat(36)}));
+  }
+  await assertFails(getDocs(collection(apple('alice'),'cloudSaves')));
+  const v2={...v1,previous:v1.stamp,stamp:'2'.repeat(36)};
+  await assertFails(setDoc(owner,{...v2,format:2}));
+  await assertFails(setDoc(owner,{...v2,stamp:v1.stamp}));
+  await assertSucceeds(setDoc(owner,v2));
+  await assertFails(setDoc(owner,{...v2,stamp:'3'.repeat(36)}));
+  await assertFails(deleteDoc(doc(apple('alice',1),cloud)));
+  await assertSucceeds(deleteDoc(owner));
+  console.log('Cloud owner, stale saves and reauthentication OK');
   const publicDoc = 'opsPublic/live',
     privateDoc = 'opsPrivate/schedule';
   await assertFails(setDoc(doc(op, publicDoc), { payload: '[]' }));

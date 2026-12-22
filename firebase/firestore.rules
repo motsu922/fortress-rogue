@@ -20,6 +20,23 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/opsAdmins/$(request.auth.uid));
     }
     function own(uid) { return request.auth != null && request.auth.uid == uid; }
+    match /cloudSaves/{uid} {
+      function appleOwner() {
+        return own(uid) && request.auth.token.firebase.sign_in_provider == 'apple.com';
+      }
+      function validSave() {
+        let s = request.resource.data;
+        return appleOwner() && s.keys().hasOnly(['format','payload','stamp','previous','savedAt'])
+          && s.format == 1 && s.savedAt == request.time
+          && s.payload is string && s.payload.size() > 0 && s.payload.size() <= 800000
+          && s.stamp is string && s.stamp.size() == 36;
+      }
+      allow get: if appleOwner();
+      allow create: if validSave() && request.resource.data.previous == null;
+      allow update: if validSave() && request.resource.data.previous == resource.data.stamp
+        && request.resource.data.stamp != resource.data.stamp;
+      allow delete: if appleOwner() && request.auth.token.auth_time > request.time.toMillis() / 1000 - 300;
+    }
     match /opsAdmins/{uid} { allow get: if own(uid); }
     match /opsPrivate/{board} { allow read, write: if operator(); }
     match /opsPublic/live {

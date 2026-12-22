@@ -6,17 +6,27 @@ import type { SaveData } from './collection';
 import { notifyStored } from '../platform/storageHook';
 import { convertSpares } from './orb';
 
+import type { CloudLink } from './cloudSave';
+
 const KEY = 'fortress-rogue.save.v1';
 const BEFORE_SOULS = KEY + '.before-souls';
 let needsSave = false;
 let revision = 0;
+export let cloudLink: CloudLink | undefined;
+let onSaved: (() => void) | undefined;
+export function observeSaves(fn: () => void) { onSaved = fn; }
+export function storedGame(): SaveData {
+  const raw = localStorage.getItem(KEY);
+  if (!raw) throw Error('保存なし');
+  return JSON.parse(raw) as SaveData;
+}
 
 /** 所持データの保存先（ブラウザの localStorage。使えない環境ではメモリ上のみ） */
 function load(): SaveData {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const old = JSON.parse(raw) as Partial<SaveData> & { revision?: number };
+      const old = JSON.parse(raw) as Partial<SaveData> & { revision?: number; cloud?: CloudLink };
       if (typeof old?.revision === 'number' && Number.isSafeInteger(old.revision)) revision = Math.max(0, old.revision);
       const loaded = sanitizeSave(old);
       // 旧版で同じ英雄を複数育てた場合の振り分けを端末内に一度だけ控える。
@@ -26,6 +36,7 @@ function load(): SaveData {
           if (!localStorage.getItem(BEFORE_SOULS)) localStorage.setItem(BEFORE_SOULS, JSON.stringify({ units: old.units, team: old.team, autoUnits: old.autoUnits }));
         } catch { /* 控えを保存できなくても、読み込んだデータはそのまま使う */ }
       }
+      if (typeof old.cloud?.uid === 'string' && typeof old.cloud.stamp === 'string') cloudLink = old.cloud;
       return loaded;
     }
   } catch {
@@ -64,14 +75,31 @@ export function persist(): boolean {
     // 試遊で加えた練り直し中のキャラは保存しない（編成に入れていたら外す）
     const units = save.units.filter((u) => !TANKS[u.tank]?.shelved && !TRIAL_ADDED.has(u.uid));
     const data = units.length === save.units.length ? save : { ...save, units, team: TEAM_BEFORE_TRIAL ?? save.team };
-    const json = JSON.stringify({ ...data, revision: ++revision });
+    const json = JSON.stringify({ ...data, cloud: cloudLink, revision: ++revision });
     // 片方の容量不足でももう片方には書く。購入処理は両方の成功を確認する。
     const queued = notifyStored(KEY, json);
     localStorage.setItem(KEY, json);
+    if (cloudLink && queued) onSaved?.();
     return queued;
   } catch {
     return false;
   }
+}
+
+/** 進行とクラウドの世代を同じ保存に書き、失敗したら元の進行に戻す。 */
+export function changeCloud(link?: CloudLink, restored?: SaveData): boolean {
+  const before = { ...save }, old = cloudLink;
+  const replace = (next: SaveData) => {
+    for (const k of Object.keys(save)) Reflect.deleteProperty(save, k);
+    Object.assign(save, next);
+  };
+  if (restored) replace(restored);
+  cloudLink = link;
+  if (persist()) return true;
+  cloudLink = old;
+  replace(before);
+  persist();
+  return false;
 }
 
 /**
@@ -80,6 +108,7 @@ export function persist(): boolean {
  * はじめての特典は一度きりのため。音や画質の設定は残す。
  */
 export function resetSave(): void {
+  cloudLink = undefined;
   try { localStorage.removeItem(BEFORE_SOULS); } catch { /* 保存不可 */ }
   const shop = save.shop;
   // 前の保存にだけあった項目（ストーリー・ショップなど）も残さないように、いったん全部消してから入れ直す

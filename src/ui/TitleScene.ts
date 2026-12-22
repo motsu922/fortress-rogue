@@ -1,5 +1,6 @@
 import { modeHint, modeOpen, type ModeName } from '../meta/modeUnlock';
 import Phaser from 'phaser';
+import {canUseCloud, openCloud} from './cloudDialog';
 import { requestSheets, releaseSheets } from '../rendering/sheetLoader';
 import { insightEye } from '../rendering/insightEye';
 import { enabledOps } from '../net/ops';
@@ -7,7 +8,7 @@ import { hasNews, openOps } from './opsInbox';
 import { syncTraining } from '../platform/trainingClock';
 import { traineeOf, trainingNotice, trainingSlots } from '../meta/training';
 import { audio } from '../audio/audio';
-import { persist, save } from '../meta/store';
+import { cloudLink, persist, save } from '../meta/store';
 import { orbIcon } from './materialIcon';
 import { DESTINATIONS, MENU_BG_IDS, menuBg, menuBgKey } from './menuBg';
 import { releaseArenaArt } from './arenaLook';
@@ -261,6 +262,18 @@ export class TitleScene extends Phaser.Scene {
       audio.playTitleBgm();
     });
     this.input.keyboard?.on('keydown-ENTER', () => this.scene.start('Select', { mode: 'vsAi', edit: true }));
+    if (canUseCloud) {
+      const button = new NeonButton(this, 380, 35, {
+        w: 202, h: 50, label: 'データ引き継ぎ', size: 20, accent: COLORS.cyan, onPress: () => openCloud(this),
+      }).setDepth(60).setName('title-cloud');
+      const update = (warning: string) => {
+        if (button.active) button.setLabel(warning ? '⚠ 保存を確認' : 'データ引き継ぎ');
+      };
+      const listener = (e: Event) => update((e as CustomEvent<string>).detail);
+      window.addEventListener('arch-cloud-warning', listener);
+      this.events.once('shutdown', () => window.removeEventListener('arch-cloud-warning', listener));
+      if (cloudLink) void import('../net/cloud').then(m => update(m.warning)).catch(() => update('offline'));
+    }
     if (enabledOps) {
       const inbox = new NeonButton(this, 154, 35, { w: 218, h: 50, label: 'お知らせ・メール', size: 20, accent: COLORS.yellow, onPress: () => openOps(this) }).setDepth(60).setName('ops-inbox');
       const dot = this.add.circle(inbox.x+101,14,9,0xff4433).setDepth(61).setVisible(hasNews());
