@@ -1,0 +1,32 @@
+# 使い捨て：章ボスの大技の画面プレビュー（claude/boss-shots ブランチだけ）
+name: UI shots
+on:
+  push:
+    branches: [claude/boss-shots]
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit
+      - run: npx vitest run --maxWorkers=4 2>&1 | tail -30
+      - run: npx playwright install --with-deps chromium
+      - name: 撮る
+        run: |
+          mkdir -p shots/boss
+          npx playwright test e2e/zz_boss_preview.spec.ts || true
+          rm -f shots/boss/*.png.bak
+          ls -la shots/boss
+      - name: 送る
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git rm -rq --cached shots || true; git add -f shots && git commit -m "boss preview shots [skip ci]" && git push origin HEAD:claude/boss-shots
