@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "ops:build": "vite build --config ops/vite.config.mjs",
+    "ops:build": "vite build --config ops/vite.config.mjs && node tools/ops/build-login.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",

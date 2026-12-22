@@ -1,4 +1,4 @@
-import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, getRedirectResult, signOut } from 'firebase/auth';
 import {
   collection,
   doc,
@@ -36,18 +36,71 @@ function add(el, tag, text) {
   el.append(child);
   return child;
 }
-$('login').onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(failure);
+// Firebase の認証ハンドラーと同じオリジンで、認証前後のブラウザ状態を維持する。
+const url = new URL($('loginUrl').href);
+const sameOrigin = location.origin === url.origin;
+const mobile = /Android|iPhone|iPod|iPad|Mobile/i.test(navigator.userAgent)
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const useRedirect = import.meta.env.PROD && sameOrigin;
+let loginError = '';
+function loginFailure(err) {
+  loginError = 'ログインできませんでした。SafariかChromeの通常タブで、下のURLからやり直してください。'
+    + (err?.code ? '（' + err.code + '）' : '');
+  status(loginError);
+  $('loginHelp').hidden = false;
+  $('login').disabled = false;
+}
+$('copyUrl').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(url.href);
+    $('copyUrl').textContent = 'コピーしました';
+  } catch {
+    $('copyUrl').textContent = 'URLを長押ししてコピーしてください';
+  }
+};
+$('login').onclick = async () => {
+  $('login').disabled = true;
+  loginError = '';
+  try {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({prompt:'select_account'});
+    if (useRedirect) {
+      sessionStorage.setItem('ac.ops.redirect', '1');
+      status('このタブでGoogleログインを続けます。');
+      await signInWithRedirect(auth, provider);
+    } else {
+      await signInWithPopup(auth, provider);
+    }
+  } catch (err) {
+    loginFailure(err);
+  } finally {
+    $('login').disabled = false;
+  }
+};
+const redirectReady = useRedirect ? getRedirectResult(auth).then(result => {
+  const started = sessionStorage.getItem('ac.ops.redirect');
+  sessionStorage.removeItem('ac.ops.redirect');
+  if (started && !result && !auth.currentUser) loginFailure();
+}).catch(loginFailure) : Promise.resolve();
 $('logout').onclick = () =>
   signOut(auth)
     .then(() => location.reload())
     .catch(failure);
 onAuthStateChanged(auth, async (user) => {
+  await redirectReady;
+  if (auth.currentUser !== user) return;
+  if (!user && import.meta.env.PROD && !sameOrigin && (mobile || location.hostname === 'arch-chronicle.web.app')) {
+    location.replace(url.href);
+    return;
+  }
+  $('loginHelp').hidden = !!user || !import.meta.env.PROD;
+  $('login').disabled = false;
   $('login').hidden = !!user;
   $('logout').hidden = !user;
   $('app').hidden = true;
   if (import.meta.env.DEV && import.meta.env.VITE_FIREBASE_PROJECT_ID === 'demo-arch')
     document.querySelector('header strong').textContent = 'ARCH CHRONICLE ／ ローカル検証';
-  if (!user) return status('運営アカウントでログインしてください。');
+  if (!user) return status(loginError || '運営アカウントでログインしてください。');
   try {
     if (user.isAnonymous || !(await getDoc(doc(db, 'opsAdmins', user.uid))).exists())
       return status('管理者登録が必要です。あなたの運営UID　' + user.uid);

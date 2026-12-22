@@ -2,12 +2,12 @@
 
 ## 構成と初回公開
 
-運営画面は ops/ から単独ビルドする。docs/ops-console.html と docs/ops-mail.html は引き続き配信しない試作。運営画面は https://arch-chronicle-ops.web.app 。2026-12-22 に本番の専用サイトと Firestore ルールを公開し、空の公開予定を確認。同日にGoogle認証を有効化。設定用の一時権限を解除した後に、登録した運営管理者1人のログインと配信履歴の取得を確認済み。
+運営画面は ops/ から単独ビルドする。docs/ops-console.html と docs/ops-mail.html は引き続き配信しない試作。運営画面は https://arch-chronicle.firebaseapp.com/ops/ 。スマホではSafariかChromeの通常タブで開き、同じタブでGoogleログインを完了する。従来の https://arch-chronicle-ops.web.app は未ログインのスマホを新URLに転送し、PCではポップアップを維持する。2026-12-22 に本番の専用サイトと Firestore ルールを公開し、空の公開予定を確認。同日にGoogle認証を有効化。設定用の一時権限を解除した後に、登録した運営管理者1人のログインと配信履歴の取得を確認済み。
 
 1. Firebase CLI で `firebase login --interactive`。ブラウザでプロジェクト arch-chronicle を管理できる Google アカウントを選ぶ。パスワード・ログインコード・サービスアカウントの鍵をリポジトリに入れない。
 2. `firebase projects:list` と `firebase hosting:sites:list --project arch-chronicle` で対象を確認。専用サイトが未作成なら `firebase hosting:sites:create arch-chronicle-ops --project arch-chronicle`。別用途で使われているサイトは上書きしない。名前が取れないときは未使用の専用名を選び firebase.json の hosting.site も変更する。
 3. Authentication で既存の匿名認証を維持し Google を有効にする。運営サイトのドメインが承認済みか確認する。Firestore の現行ルールを控え、firebase/firestore.rules の対戦部分と差分があれば統合してから公開する。
-4. `npm ci`、`npm test`、`npm run build`、`npm run ops:build`。管理画面の成果物は .ops-build のみ。作業ツリーの .env.production が対象プロジェクトを指すことを確認し、`firebase deploy --only firestore:rules,hosting --project arch-chronicle`。アプリの配布は別途許可後に行う。
+4. `npm ci`、`npm test`、`npm run build`、`npm run ops:build`。`node tools/ops/login.cjs` でスマホの遷移を検査。作業ツリーの .env.production が対象を指すことを確認。Hosting はサイト全体を置き換えるので、既定サイトに /ops/ 以外のコンテンツが追加された場合は必ず統合する。まず `firebase deploy --config firebase.ops.json --only hosting --project arch-chronicle` で .ops-login を既定サイトに反映し、上記URLで画面を確認。次に `firebase deploy --only hosting --project arch-chronicle` で .ops-build を従来サイトに反映。ルール初回公開・更新時のみ `firebase deploy --only firestore:rules --project arch-chronicle`。アプリの配布は別途許可後に行う。
 5. 運営画面の Google ログイン後、表示された UID と Firebase Authentication の自分のメール・UID が一致することを確認。Firestore コンソールで opsAdmins コレクションに自分の UID をドキュメントIDとする文書を1件作る。例として role フィールドに admin を入れる。権限は文書の存在で決まる。アプリや運営画面から自分に権限を付与することはできない。権限を取り消すときは文書を削除する。ログインし直して表示を確認。
 6. 端末の「お知らせ・メール」→「運営メール」→「受信箱を作る」で取得したテスト用IDに限り、許可を得た上で個別配信を検証する。本番の全員配信やボーナス変更は実ユーザーに反映される。試験目的ではエミュレーターを使う。
 

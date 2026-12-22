@@ -14,3 +14,4 @@ firebase-debug*.log
 firestore-debug*.log
 .firebase/
 .ops-build/
+.ops-login/

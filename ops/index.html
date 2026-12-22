@@ -141,7 +141,13 @@
   <header><strong>♜　ARCH CHRONICLE　／　本番</strong><button id="logout" hidden>ログアウト</button></header>
   <main>
     <div id="status" role="status"></div>
-    <button id="login">Googleでログイン</button>
+    <button id="login" disabled>Googleでログイン</button>
+    <section id="loginHelp" hidden>
+      <strong>ログイン画面でエラーが出るとき</strong>
+      <p>メールアプリ内で開いている場合は、下のURLをコピーしてSafariかChromeの通常タブで開いてください。ログインが終わるまで同じタブを使ってください。</p>
+      <a id="loginUrl" href="https://arch-chronicle.firebaseapp.com/ops/">https://arch-chronicle.firebaseapp.com/ops/</a>
+      <button id="copyUrl" type="button">URLをコピー</button>
+    </section>
     <div id="app" hidden>
       <nav>
         <button id="campaign">企画・告知</button><button id="mail">運営メール</button
