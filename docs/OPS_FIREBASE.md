@@ -2,7 +2,7 @@
 
 ## 構成と初回公開
 
-運営画面は ops/ から単独ビルドする。docs/ops-console.html と docs/ops-mail.html は引き続き配信しない試作。運営画面の配信先候補は arch-chronicle-ops.web.app。専用サイトの作成とデプロイ完了を確認するまで公開済みと案内しない。
+運営画面は ops/ から単独ビルドする。docs/ops-console.html と docs/ops-mail.html は引き続き配信しない試作。運営画面は https://arch-chronicle-ops.web.app 。2026-12-22 に本番の専用サイトと Firestore ルールを公開し、空の公開予定を確認。認証プロバイダと運営者の権限設定は別途必要。
 
 1. Firebase CLI で `firebase login --interactive`。ブラウザでプロジェクト arch-chronicle を管理できる Google アカウントを選ぶ。パスワード・ログインコード・サービスアカウントの鍵をリポジトリに入れない。
 2. `firebase projects:list` と `firebase hosting:sites:list --project arch-chronicle` で対象を確認。専用サイトが未作成なら `firebase hosting:sites:create arch-chronicle-ops --project arch-chronicle`。別用途で使われているサイトは上書きしない。名前が取れないときは未使用の専用名を選び firebase.json の hosting.site も変更する。

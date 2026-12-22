@@ -4675,3 +4675,11 @@ docs/ART_PROMPTS_STORY4.md のプロンプトでユーザーが作った絵（9�
 - src/net/ops.ts と src/meta/liveOps.ts、drops.ts、training.ts、events.ts、各シーンで装備・訓練・閃き倍率、告知、期間限定イベントを読み込む。確定枠・召喚は維持し、限定枠と週替わりの報酬を別管理。同期は成功後5分、失敗後1分、起動時の待ちは最大1.8秒の仮設定。オフラインは取得済み期間に限定。端末時計のずれ、未取得の企画、途中停止の反映遅れに注意。
 - src/ui/opsInbox.ts と src/net/mail.ts に受信箱を追加し、対戦と別の匿名IDで希望者が登録する。受取時はFirestoreで期限・宛先を確認、受取記録を作成し、セーブへ受取IDと無償報酬を一緒に保存する。既存の端末別保存を維持。再インストール後の復旧は対象外。src/data/legal.ts と公開用のプライバシー原稿を更新。
 - 倍率と添付上限は635・636の仮値。テストは npm test 1128件合格、npm run build、npm run ops:build、tools/ops/rules.mjs と flow.cjs。Firebaseのローカル環境で権限拒否、運営ログイン、個別送信、再起動後の受取済み、全員配信、予約と企画反映を確認。実プロジェクトの認証とデプロイは未完了。運用手順は docs/OPS_FIREBASE.md。
+
+## 638. Firebase 本番に運営専用サイトと配信ルールを公開（2026-12-22）
+
+「Firebaseに接続して実際に運営できるようにして」「ログインしました」
+
+- Firebase CLI で arch-chronicle へ接続。既存の対戦ルールと配信部分を除いたローカルの定義が一致することを確認し、firebase/firestore.rules を公開した。既存の Hosting と別に arch-chronicle-ops を作成、専用ドメインを認証許可リストに追加。firebase.json の指定で .ops-build を配信。
+- opsPublic/live は未作成を確認後、空の一覧で新規作成。既存プレイヤーへの配信は行っていない。公開予定とサーバー時刻の取得は HTTP 200、未ログインでの非公開予定の取得は403、HostingのJSと公開ルールはローカルと一致。仮の倍率変更なし。
+- Hosting の公開のみでは運営権限は生じない。Googleログインの有効化、運営UIDの登録、ゲーム側の更新を別途確認する。
