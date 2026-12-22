@@ -61,7 +61,9 @@ const TOP_H = 64;
 const ATB_END_W = 130;
 /** 一覧の1列の幅。DECISIONS 648 で状態のアイコン5つ分（ATB_ICON_AREA）だけ広げた（224→308） */
 const ATB_ICON_AREA = 84;
-const ATB_COL_W = 224 + ATB_ICON_AREA;
+/** 行の左のキャラの姿の分（DECISIONS 658。丸い枠は付けない） */
+const ATB_MEDAL_AREA = 36;
+const ATB_COL_W = 224 + ATB_ICON_AREA + ATB_MEDAL_AREA;
 /** 1行に並べる状態のアイコンの数（多いときは最後の1つの代わりに「+N」） */
 const ATB_ICON_MAX = 5;
 const ATB_LIST = { x: 524, w: ATB_COL_W * 2 + 6, y: PANEL_Y - 34, h: 150 };
@@ -1166,9 +1168,9 @@ export class HudScene extends Phaser.Scene {
     this.swarmCount.setText(`残り ${left}体`);
     this.swarmWave?.setText(b.waves > 1 ? `波 ${b.waveNow + 1} / ${b.waves}` : '');
   }
-  private atbRows: { unitId: number; name: Phaser.GameObjects.Text; hp?: Phaser.GameObjects.Text; auto?: Phaser.GameObjects.Text; zone?: Phaser.GameObjects.Zone; icons: Phaser.GameObjects.Image[]; more: Phaser.GameObjects.Text; x: number; y: number; w: number; barX: number; barW: number; h: number }[] = [];
+  private atbRows: { unitId: number; name: Phaser.GameObjects.Text; hp?: Phaser.GameObjects.Text; auto?: Phaser.GameObjects.Text; zone?: Phaser.GameObjects.Zone; icons: Phaser.GameObjects.Image[]; more: Phaser.GameObjects.Text; face: Phaser.GameObjects.Image; mx: number; md: number; x: number; y: number; w: number; barX: number; barW: number; h: number }[] = [];
   private buildAtbList() {
-    this.atbRows.forEach((r) => (r.name.destroy(), r.hp?.destroy(), r.auto?.destroy(), r.zone?.destroy(), r.icons.forEach((i) => i.destroy()), r.more.destroy()));
+    this.atbRows.forEach((r) => (r.name.destroy(), r.hp?.destroy(), r.auto?.destroy(), r.zone?.destroy(), r.icons.forEach((i) => i.destroy()), r.more.destroy(), r.face.destroy()));
     this.atbRows = [];
     const b = this.bs.battle;
     const allies = b.tanks.filter((t) => t.team === PLAYER_TEAM);
@@ -1182,9 +1184,17 @@ export class HudScene extends Phaser.Scene {
         const y = L.y + L.h - rh * (list.length - i);
         const def = b.defOf(t);
         const ty = y + rh / 2 - (rh >= 30 ? 3 : 0);
-        const name = textJP(this, x + 10, ty, b.setup.ffa ? TEAM_MARK[t.team] + def.name : def.name, fs, b.setup.ffa ? MELEE.colors[t.team] : ally ? COLORS.text : 0xffc0b0).setOrigin(0, 0.5).setDepth(6).setStroke('#1a0e06', 3);
-        const barW = 66;
-        const barX = x + w - barW - 6;
+        // 行の左：そのキャラの姿。丸い枠は付けず、その分大きく（有輝さん「キャラアイコンは丸いフレーム要らないのでその分大きくして」DECISIONS 658）
+        const md = Math.min(ATB_MEDAL_AREA, rh - 2);
+        const mx = x + 4 + ATB_MEDAL_AREA / 2;
+        const face = setUnitTexture(this.add.image(mx, y + rh / 2, '__DEFAULT').setDepth(6.1), t.defId, Math.min(2, t.team)).setFlipX(!ally);
+        // シートのコマは武器の分だけ横に余白があるので、高さを基準に大きめに（横は少しはみ出しても透明）
+        face.setScale(Math.min((rh - 3) * 1.3 / face.frame.height, (ATB_MEDAL_AREA + 4) * 1.9 / face.frame.width));
+        face.setY(y + rh - 2);
+        const name = textJP(this, x + 10 + ATB_MEDAL_AREA, ty, b.setup.ffa ? TEAM_MARK[t.team] + def.name : def.name, fs, b.setup.ffa ? MELEE.colors[t.team] : ally ? COLORS.text : 0xffc0b0).setOrigin(0, 0.5).setDepth(6).setStroke('#1a0e06', 3);
+        const barW = 60;
+        const barX = x + w - barW - 8;
+
         // HP の数字は敵にも出す（上の札を出さなくなったので、ここだけで分かるように。DECISIONS 477）
         const hp = textJP(this, barX - 9, ty, '', fs, COLORS.text).setOrigin(1, 0.5).setDepth(6).setStroke('#1a0e06', 3);
         // 名前が長いときは縮める（HP の数字・ゲージに重ねない）
@@ -1213,7 +1223,7 @@ export class HudScene extends Phaser.Scene {
         // かかっているバフ・デバフ（頭上の印と同じアイコン。DECISIONS 648）。HP の数字のすぐ左に並べる
         const icons = Array.from({ length: ATB_ICON_MAX }, () => this.add.image(0, ty, '__DEFAULT').setDepth(6).setVisible(false));
         const more = textJP(this, 0, ty, '', Math.max(11, fs - 4), COLORS.text).setOrigin(1, 0.5).setDepth(6).setStroke('#1a0e06', 3).setVisible(false);
-        this.atbRows.push({ unitId: t.id, name, hp, auto, zone, icons, more, x, y, w, barX, barW, h: rh });
+        this.atbRows.push({ unitId: t.id, name, hp, auto, zone, icons, more, face, mx, md, x, y, w, barX, barW, h: rh });
       });
     };
     col(allies, L.x, aw, true);
@@ -1249,44 +1259,65 @@ export class HudScene extends Phaser.Scene {
       g.fillStyle(STATUS_DOT[m], 0.95).fillCircle(startX + i * (size + gap) + size / 2, cy, size * 0.32);
     });
   }
+  /** 一覧の地（列の板・手番の光）。行動ゲージの金の枠の絵より奥に描く */
+  private atbBg: Phaser.GameObjects.Graphics | null = null;
   private drawAtbList(g: Phaser.GameObjects.Graphics) {
     const b = this.bs.battle;
     const L = ATB_LIST;
     const aw = ATB_COL_W;
     const bottom = L.y + L.h;
+    if (!this.atbBg || !this.atbBg.active) this.atbBg = this.add.graphics().setDepth(4.8);
+    const bg = this.atbBg.clear();
     for (const x of [L.x, L.x + aw + 4]) {
       const first = this.atbRows.find((row) => row.x === x);
       if (!first) continue;
       const own = x === L.x;
-      // 枠線は引かない（有輝さん「チープに見えるから枠線はなくして」DECISIONS 648）。味方は青み、敵は赤みの地の色で分ける
-      g.fillStyle(own ? 0x0c1b35 : 0x28142b, 0.94).fillRoundedRect(x, first.y - 2, first.w, bottom - first.y + 4, 9);
+      const top = first.y - 3, h = bottom - first.y + 6, w = first.w;
+      // 枠線は引かない（DECISIONS 648）。ほかの UI の紫の石板に合わせ、上から下へ暗くなる板と影、上の淡い光（DECISIONS 658）
+      bg.fillStyle(0x000000, 0.35).fillRoundedRect(x + 2, top + 4, w, h, 12);
+      gradientRect(bg, x, top, w, h, own ? 0x2b2350 : 0x40203a, own ? 0x120d24 : 0x1c0a18, 0.9, 12);
+      bg.fillStyle(0xffffff, 0.05).fillRoundedRect(x + 4, top + 2, w - 8, 6, 3);
     }
     for (const r of this.atbRows) {
       const t = b.tanks[r.unitId];
-      r.name.setVisible(!t.dormant);
-      r.hp?.setVisible(!t.dormant);
-      if (t.dormant) r.auto?.setVisible(false);
-      if (t.dormant) continue;
+      const hidden = !!t.dormant;
+      r.name.setVisible(!hidden);
+      r.hp?.setVisible(!hidden);
+      r.face.setVisible(!hidden);
+      if (hidden) {
+        r.auto?.setVisible(false);
+        r.icons.forEach((i) => i.setVisible(false));
+        r.more.setVisible(false);
+        continue;
+      }
       const out = !t.alive;
       const active = b.activeId === t.id && b.phase !== 'charging';
       const team = b.setup.ffa ? MELEE.colors[t.team] : t.team === PLAYER_TEAM ? 0x58c8ff : 0xff8270;
-      g.fillStyle(active ? 0xffdc60 : team, out ? 0.15 : 0.94).fillRoundedRect(r.x + 3, r.y + 3, 4, r.h - 6, 2);
+      if (active) {
+        // 手番のキャラ：行の地を左から右へ薄れる金色で脈打たせる（枠は引かない）
+        const pulse = 0.26 + Math.sin(this.time.now / 150) * 0.08;
+        bg.fillGradientStyle(0xffd34a, 0xffd34a, 0xffd34a, 0xffd34a, pulse, 0, pulse, 0).fillRect(r.x + 2, r.y + 1, r.w - 4, r.h - 2);
+      }
+      // キャラの姿：足元にチームの色の淡い光（手番は金）。戦闘不能は暗く
+      bg.fillStyle(active ? 0xffd34a : team, out ? 0.04 : active ? 0.3 : 0.16).fillEllipse(r.mx, r.y + r.h - 4, r.md * 0.95, 8);
+      r.face.setAlpha(out ? 0.35 : 1).setTint(out ? 0x777788 : 0xffffff);
+      // HP の帯：名前の下に、溝と、つやのある中身（多い：緑、半分：黄、少ない：赤）
       if (r.h >= 30) {
         const life = Phaser.Math.Clamp(t.hp / t.maxHp, 0, 1);
-        const w = r.barX - 20 - r.x;
-        const y = r.y + r.h - 8;
-        g.fillStyle(0x070717, 0.94).fillRoundedRect(r.x + 11, y, w, 5, 2);
-        if (life && !out) g.fillStyle(life < 0.25 ? 0xff5c4e : 0x84eca5).fillRoundedRect(r.x + 11, y, w * life, 5, 2);
-      }
-      if (active) {
-        // 手番のキャラ：枠ではなく、行の地をほんのり金色に光らせ、左の帯を金色にする
-        g.fillStyle(0xffd34a, 0.2 + Math.sin(this.time.now / 150) * 0.08);
-        g.fillRoundedRect(r.x + 3, r.y + 1, r.w - 6, r.h - 2, 5);
+        const x0 = r.name.x;
+        const w = r.barX - 14 - x0;
+        const y = r.y + r.h - 10;
+        g.fillStyle(0x05040c, 0.9).fillRoundedRect(x0, y, w, 6, 3);
+        if (life && !out) {
+          const col = life < 0.25 ? 0xff5c4e : life < 0.5 ? 0xffd34a : 0x7fe08a;
+          g.fillStyle(col, 1).fillRoundedRect(x0, y, Math.max(4, w * life), 6, 3);
+          g.fillStyle(0xffffff, 0.35).fillRect(x0 + 2, y + 1, Math.max(0, w * life - 4), 1.5);
+        }
       }
       r.name.setAlpha(out ? 0.4 : 1);
       r.auto?.setVisible(this.bs.isAuto(t.id)).setAlpha(out ? 0.4 : 0.85 + Math.sin(this.time.now / 260) * 0.15);
       if (r.hp) {
-        const tint = t.hp / t.maxHp < 0.25 ? '#ff8a6a' : '#f2e8f6';
+        const tint = out ? '#c08a80' : t.hp / t.maxHp < 0.25 ? '#ff8a6a' : active ? '#ffe9a8' : '#f2e8f6';
         if (r.hp.style.color !== tint) r.hp.setColor(tint);
         const value = out && t.reviveTurn !== undefined && b.phase !== 'over' ? `復活${t.reviveTurn - b.turn}` : out ? (t.respawnIn ?? 0) > 0 ? '復帰中' : '戦闘不能' : `${Math.max(0, Math.round(t.hp))}`;
         if (r.hp.text !== value) {
@@ -1295,24 +1326,23 @@ export class HudScene extends Phaser.Scene {
           // 短いHP表示の余白は長い名前に戻す。戦闘不能・復活待ちにも追従する。
           r.name.scaleX = Math.min(1, (r.hp.x - r.hp.displayWidth - 6 - ATB_ICON_AREA - r.name.x) / r.name.width);
         }
-        r.hp.setAlpha(out ? 0.6 : 1);
+        r.hp.setAlpha(out ? 0.7 : 1);
       }
       this.drawAtbIcons(g, r, out ? [] : statusMarks(t));
-      // ゲージ：満ちたら金色に光る。手番のキャラは満ちたまま
+      // 行動ゲージ：満ちたら金色に光る。手番のキャラは満ちたまま
       const k = out ? 0 : b.gauge(t);
       const bh = Math.min(12, r.h * 0.42);
       const by = r.y + r.h / 2 - bh / 2;
-      g.fillStyle(0x000000, 0.7);
-      g.fillRoundedRect(r.barX - 2, by - 2, r.barW + 4, bh + 4, 4);
+      // 溝（暗い地）と、つやのある中身。縁取りの線は引かない
+      g.fillStyle(0x05040c, 0.85).fillRoundedRect(r.barX - 2, by - 2, r.barW + 4, bh + 4, (bh + 4) / 2);
       const ready = k >= 1;
-      g.fillStyle(ready ? 0xffd34a : team, out ? 0.3 : 1);
-      if (k > 0) g.fillRoundedRect(r.barX, by, r.barW * k, bh, 3);
-      if (ready && !out) {
-        g.fillStyle(0xffffff, 0.3 + Math.sin(this.time.now / 120) * 0.2);
-        g.fillRect(r.barX + 2, by + 1, r.barW - 4, bh * 0.4);
+      if (k > 0) {
+        g.fillStyle(ready ? 0xffd34a : team, out ? 0.3 : 1).fillRoundedRect(r.barX, by, Math.max(bh, r.barW * k), bh, bh / 2);
+        g.fillStyle(0xffffff, ready && !out ? 0.3 + Math.sin(this.time.now / 120) * 0.2 : 0.22).fillRoundedRect(r.barX + 2, by + 1, Math.max(0, r.barW * k - 4), bh * 0.35, bh * 0.17);
       }
     }
   }
+
   // ---------- 戦闘ログ（左下。DECISIONS 647） ----------
   private logModel = new BattleLogModel();
   private logTexts: Phaser.GameObjects.Text[] = [];
