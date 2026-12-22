@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AIM_FINE, AIM_FULL_PX, DRAW_CANCEL_PX, FineAimTracker, aimGuidePath, drawPower, aimTick, crossedPower, fineAngle, fireHoldProgress, tickEnabled } from '../src/ui/aimFine';
+import { AIM_FINE, AIM_FULL_PX, DRAW_CANCEL_PX, FineAimTracker, aimGuidePath, drawPower, aimTick, crossedPower, fineAngle, fireHoldProgress, steadyReleaseAim, tickEnabled } from '../src/ui/aimFine';
 import { simulateShot, spawnShot } from '../src/combat/shot';
 import { FIXED_DT, STRAIGHT_RANGE } from '../src/data/balance';
 import { WEAPONS } from '../src/data/weapons';
@@ -257,5 +257,24 @@ describe('真っ直ぐな弾の届く距離（DECISIONS 503）', () => {
     let id = 1;
     const p = spawnShot(WEAPONS.normal, 0, 0, 45, 30, 1, 1, 1, () => id++)[0];
     expect(p.range).toBeUndefined();
+  });
+});
+
+// DECISIONS 648：引いた指を持ち上げる瞬間のぶれを戻す
+describe('steadyReleaseAim', () => {
+  const trail = [
+    { t: 0, angle: 30, power: 60, facing: 1 as const },
+    { t: 500, angle: 40, power: 70, facing: 1 as const },
+    { t: 960, angle: 41.5, power: 72, facing: 1 as const },
+  ];
+  it('離す直前（90ms以内）の小さな変化は、その前の狙いに戻す', () => {
+    expect(steadyReleaseAim(trail, 1000, { angle: 41.5, power: 72, facing: 1 })).toEqual({ angle: 40, power: 70 });
+  });
+  it('止まっていた・大きく動かした・向きが変わったときは戻さない', () => {
+    expect(steadyReleaseAim(trail, 1100, { angle: 41.5, power: 72, facing: 1 })).toBeNull();
+    expect(steadyReleaseAim(trail, 1000, { angle: 48, power: 72, facing: 1 })).toBeNull();
+    expect(steadyReleaseAim(trail, 1000, { angle: 41.5, power: 80, facing: 1 })).toBeNull();
+    expect(steadyReleaseAim(trail, 1000, { angle: 41.5, power: 72, facing: -1 })).toBeNull();
+    expect(steadyReleaseAim([], 1000, { angle: 41.5, power: 72, facing: 1 })).toBeNull();
   });
 });

@@ -44,6 +44,7 @@ import { boundsOf, findNamed } from './guide';
 import { tutFinish, tutState } from '../meta/tutorial';
 import type { AllyOrder } from './realtimeAi';
 import { BattleLogModel, type LogContext, type LogKind } from './battleLog';
+import { statusIconKey, statusMarks, type StatusMark } from '../rendering/statusIcons';
 import { COLORS, GOLD, NeonButton, css, diamond, drawBar, drawFrame, drawPill, drawRibbon, gradientRect, linkIconRow, openModal, panel, textJP, textPX } from './widgets';
 
 const PANEL_Y = 590;
@@ -55,11 +56,20 @@ const TOP_H = 64;
 /** セミリアルタイム：下の操作盤の行動ゲージの一覧（名前・HP・ゲージ。DECISIONS 243）。POWER バーはその左に縮める */
 /** 待機ボタン（発射ボタンのすぐ左）と、その左の行動ゲージの一覧（味方・敵は同じ幅）。DECISIONS 251 */
 const ATB_END_W = 130;
-const ATB_COL_W = 224;
+/** 一覧の1列の幅。DECISIONS 648 で状態のアイコン5つ分（ATB_ICON_AREA）だけ広げた（224→308） */
+const ATB_ICON_AREA = 84;
+const ATB_COL_W = 224 + ATB_ICON_AREA;
+/** 1行に並べる状態のアイコンの数（多いときは最後の1つの代わりに「+N」） */
+const ATB_ICON_MAX = 5;
 const ATB_LIST = { x: 524, w: ATB_COL_W * 2 + 6, y: PANEL_Y - 34, h: 150 };
 const ATB_END = { x: 1027, w: ATB_END_W };
 /** 戦闘ログの枠（左下、行動ゲージの一覧の左。DECISIONS 647）：top は PANEL_Y から、bottom は画面の座標。数値は仮 */
-const LOG_BOX = { top: 10, bottom: 714, gap: 10, pad: 6, line: 21, font: 15 };
+const LOG_BOX = { top: 10, bottom: 714, gap: 10, pad: 6, line: 21, font: 15, bigTop: 300 };
+/** 状態のアイコンの絵が無いときの点の色（バフは緑・青系、デバフは赤・紫系） */
+const STATUS_DOT: Record<StatusMark, number> = {
+  poison: 0x9be05a, burn: 0xff7a3a, guard: 0x8fd0ff, ward: 0xfff0a0, decoy: 0xd8c0ff, sleep: 0xb0a0ff,
+  root: 0xc08a50, slow: 0xa0c8ff, vuln: 0xff6a8a, soul: 0xb070ff, regen: 0x7aff9a, buff: 0xffd34a,
+};
 /** ログの行の色（種類ごと） */
 const LOG_COLORS: Record<LogKind, number> = {
   turn: 0xffe08a, skill: 0xdfe8ff, hit: 0xffffff, hurt: 0xff9a8a, heal: 0x8ff0a8, down: 0xffc060, status: 0xc8b8ff, system: 0xffe08a,
@@ -1141,9 +1151,9 @@ export class HudScene extends Phaser.Scene {
     this.swarmCount.setText(`残り ${left}体`);
     this.swarmWave?.setText(b.waves > 1 ? `波 ${b.waveNow + 1} / ${b.waves}` : '');
   }
-  private atbRows: { unitId: number; name: Phaser.GameObjects.Text; hp?: Phaser.GameObjects.Text; auto?: Phaser.GameObjects.Text; zone?: Phaser.GameObjects.Zone; x: number; y: number; w: number; barX: number; barW: number; h: number }[] = [];
+  private atbRows: { unitId: number; name: Phaser.GameObjects.Text; hp?: Phaser.GameObjects.Text; auto?: Phaser.GameObjects.Text; zone?: Phaser.GameObjects.Zone; icons: Phaser.GameObjects.Image[]; more: Phaser.GameObjects.Text; x: number; y: number; w: number; barX: number; barW: number; h: number }[] = [];
   private buildAtbList() {
-    this.atbRows.forEach((r) => (r.name.destroy(), r.hp?.destroy(), r.auto?.destroy(), r.zone?.destroy()));
+    this.atbRows.forEach((r) => (r.name.destroy(), r.hp?.destroy(), r.auto?.destroy(), r.zone?.destroy(), r.icons.forEach((i) => i.destroy()), r.more.destroy()));
     this.atbRows = [];
     const b = this.bs.battle;
     const allies = b.tanks.filter((t) => t.team === PLAYER_TEAM);
@@ -1163,7 +1173,7 @@ export class HudScene extends Phaser.Scene {
         // HP の数字は敵にも出す（上の札を出さなくなったので、ここだけで分かるように。DECISIONS 477）
         const hp = textJP(this, barX - 9, ty, '', fs, COLORS.text).setOrigin(1, 0.5).setDepth(6).setStroke('#1a0e06', 3);
         // 名前が長いときは縮める（HP の数字・ゲージに重ねない）
-        const room = barX - 64 - name.x;
+        const room = barX - 64 - ATB_ICON_AREA - name.x;
         if (name.width > room) name.setScale(room / name.width, 1);
         if (rh < fs + 1) name.scaleY = hp.scaleY = rh / (fs + 1);
         // 味方の行：押すと手動／オートを切り替え。オートのときはゲージの上に「AUTO」（DECISIONS 335）
@@ -1184,13 +1194,44 @@ export class HudScene extends Phaser.Scene {
               if (!p.wasCanceled && p.getDistance() < 20) this.bs.cmdToggleAuto(t.id);
             });
         }
-        this.atbRows.push({ unitId: t.id, name, hp, auto, zone, x, y, w, barX, barW, h: rh });
+        // かかっているバフ・デバフ（頭上の印と同じアイコン。DECISIONS 648）。HP の数字のすぐ左に並べる
+        const icons = Array.from({ length: ATB_ICON_MAX }, () => this.add.image(0, ty, '__DEFAULT').setDepth(6).setVisible(false));
+        const more = textJP(this, 0, ty, '', Math.max(11, fs - 4), COLORS.text).setOrigin(1, 0.5).setDepth(6).setStroke('#1a0e06', 3).setVisible(false);
+        this.atbRows.push({ unitId: t.id, name, hp, auto, zone, icons, more, x, y, w, barX, barW, h: rh });
       });
     };
     col(allies, L.x, aw, true);
     col(foes, L.x + aw + 4, L.w - aw - 4, false);
     // 案内で指すための目印（押せない）
     if (!findNamed(this, 'atb-list')) this.add.zone(L.x + L.w / 2, L.y + L.h / 2, L.w, L.h).setName('atb-list');
+  }
+  /** 一覧の行に、かかっているバフ・デバフのアイコンを並べる（HP の数字の左。絵が無ければ色の点） */
+  private drawAtbIcons(g: Phaser.GameObjects.Graphics, r: HudScene['atbRows'][number], marks: StatusMark[]) {
+    const size = Math.min(15, Math.max(9, r.h - 18));
+    const gap = 2;
+    const right = (r.hp ? r.hp.x - r.hp.displayWidth : r.barX - 9) - 6;
+    const cy = r.hp ? r.hp.y : r.y + r.h / 2;
+    const extra = marks.length > ATB_ICON_MAX ? marks.length - (ATB_ICON_MAX - 1) : 0;
+    const shown = extra ? marks.slice(0, ATB_ICON_MAX - 1) : marks;
+    let x = right;
+    if (extra) {
+      r.more.setText(`+${extra}`).setPosition(x, cy).setVisible(true);
+      x -= r.more.displayWidth + gap;
+    } else r.more.setVisible(false);
+    // HP の数字の左に、左から順に並べる
+    const keys = shown.map((m) => statusIconKey(this, m));
+    const startX = x - shown.length * (size + gap) + gap;
+    r.icons.forEach((img, i) => {
+      const key = keys[i];
+      if (i >= shown.length || !key) return void img.setVisible(false);
+      if (img.texture.key !== key) img.setTexture(key);
+      img.setDisplaySize(size, size).setPosition(startX + i * (size + gap) + size / 2, cy).setVisible(true);
+    });
+    // 絵が無い印は色の点
+    shown.forEach((m, i) => {
+      if (keys[i]) return;
+      g.fillStyle(STATUS_DOT[m], 0.95).fillCircle(startX + i * (size + gap) + size / 2, cy, size * 0.32);
+    });
   }
   private drawAtbList(g: Phaser.GameObjects.Graphics) {
     const b = this.bs.battle;
@@ -1201,8 +1242,8 @@ export class HudScene extends Phaser.Scene {
       const first = this.atbRows.find((row) => row.x === x);
       if (!first) continue;
       const own = x === L.x;
+      // 枠線は引かない（有輝さん「チープに見えるから枠線はなくして」DECISIONS 648）。味方は青み、敵は赤みの地の色で分ける
       g.fillStyle(own ? 0x0c1b35 : 0x28142b, 0.94).fillRoundedRect(x, first.y - 2, first.w, bottom - first.y + 4, 9);
-      g.lineStyle(1.6, own ? 0x79dfff : 0xff9972, 0.94).strokeRoundedRect(x, first.y - 2, first.w, bottom - first.y + 4, 9);
     }
     for (const r of this.atbRows) {
       const t = b.tanks[r.unitId];
@@ -1222,7 +1263,7 @@ export class HudScene extends Phaser.Scene {
         if (life && !out) g.fillStyle(life < 0.25 ? 0xff5c4e : 0x84eca5).fillRoundedRect(r.x + 11, y, w * life, 5, 2);
       }
       if (active) {
-        g.lineStyle(1.4, 0xffdb72).strokeRoundedRect(r.x + 2, r.y + 1, r.w - 4, r.h - 2, 6);
+        // 手番のキャラ：枠ではなく、行の地をほんのり金色に光らせ、左の帯を金色にする
         g.fillStyle(0xffd34a, 0.2 + Math.sin(this.time.now / 150) * 0.08);
         g.fillRoundedRect(r.x + 3, r.y + 1, r.w - 6, r.h - 2, 5);
       }
@@ -1236,10 +1277,11 @@ export class HudScene extends Phaser.Scene {
           r.hp.setText(value);
           r.hp.scaleX = Math.min(1, 54 / r.hp.width);
           // 短いHP表示の余白は長い名前に戻す。戦闘不能・復活待ちにも追従する。
-          r.name.scaleX = Math.min(1, (r.hp.x - r.hp.displayWidth - 4 - r.name.x) / r.name.width);
+          r.name.scaleX = Math.min(1, (r.hp.x - r.hp.displayWidth - 6 - ATB_ICON_AREA - r.name.x) / r.name.width);
         }
         r.hp.setAlpha(out ? 0.6 : 1);
       }
+      this.drawAtbIcons(g, r, out ? [] : statusMarks(t));
       // ゲージ：満ちたら金色に光る。手番のキャラは満ちたまま
       const k = out ? 0 : b.gauge(t);
       const bh = Math.min(12, r.h * 0.42);
@@ -1253,8 +1295,6 @@ export class HudScene extends Phaser.Scene {
         g.fillStyle(0xffffff, 0.3 + Math.sin(this.time.now / 120) * 0.2);
         g.fillRect(r.barX + 2, by + 1, r.barW - 4, bh * 0.4);
       }
-      g.lineStyle(1, 0xf0e0b0, 0.8);
-      g.strokeRoundedRect(r.barX - 1, by - 1, r.barW + 2, bh + 2, 4);
     }
   }
   // ---------- 戦闘ログ（左下。DECISIONS 647） ----------
@@ -1262,10 +1302,16 @@ export class HudScene extends Phaser.Scene {
   private logTexts: Phaser.GameObjects.Text[] = [];
   private logMore: Phaser.GameObjects.Text | null = null;
   private logBox = { x: 0, y: 0, w: 0, h: 0 };
+  private logSmall = { x: 0, y: 0, w: 0, h: 0 };
+  private logBig = { x: 0, y: 0, w: 0, h: 0 };
+  /** タップで広げた大きな表示か（DECISIONS 648） */
+  private logExpanded = false;
+  private logZone: Phaser.GameObjects.Zone | null = null;
   /** 下（最新）から何行さかのぼって見ているか */
   private logScroll = 0;
   private logDrag: { id: number; y: number; scroll: number; moved: boolean } | null = null;
   private logShown = '';
+  private logBg!: Phaser.GameObjects.Graphics;
 
   /** 左下の透けた枠に、起きた出来事を文字で流す。指で上下になぞるとさかのぼれる */
   private buildBattleLog() {
@@ -1275,14 +1321,21 @@ export class HudScene extends Phaser.Scene {
     this.logShown = '';
     const x = POWER_FRAME.x;
     const y = PANEL_Y + LOG_BOX.top;
-    this.logBox = { x, y, w: Math.max(200, ATB_LIST.x - LOG_BOX.gap - x), h: LOG_BOX.bottom - y };
+    const w = Math.max(200, ATB_LIST.x - LOG_BOX.gap - x);
+    this.logSmall = { x, y, w, h: LOG_BOX.bottom - y };
+    this.logBig = { x, y: LOG_BOX.bigTop, w, h: LOG_BOX.bottom - LOG_BOX.bigTop };
+    this.logExpanded = false;
+    this.logBox = this.logBig;
     const rows = this.logRows();
+    this.logBox = this.logSmall;
     this.logTexts = [];
     for (let i = 0; i < rows; i++) {
       this.logTexts.push(textJP(this, x + LOG_BOX.pad, 0, '', LOG_BOX.font, COLORS.text).setOrigin(0, 1).setDepth(6).setStroke('#08060e', 3).setVisible(false));
     }
+    // 広げた表示の背景（ほかの HUD より手前に出す）
+    this.logBg = this.add.graphics().setDepth(29);
     this.logMore = textJP(this, x + this.logBox.w - 8, y + this.logBox.h - 4, '▼', 14, COLORS.yellow).setOrigin(1, 1).setDepth(6).setVisible(false);
-    this.add.zone(x + this.logBox.w / 2, y + this.logBox.h / 2, this.logBox.w, this.logBox.h)
+    this.logZone = this.add.zone(x + this.logBox.w / 2, y + this.logBox.h / 2, this.logBox.w, this.logBox.h)
       .setInteractive().setName('battle-log').setDepth(6)
       .on('pointerdown', (p: Phaser.Input.Pointer) => {
         this.logDrag = { id: p.id, y: this.local(p).y, scroll: this.logScroll, moved: false };
@@ -1330,10 +1383,22 @@ export class HudScene extends Phaser.Scene {
     this.logScroll = Phaser.Math.Clamp(d.scroll + Math.round(dy / LOG_BOX.line), 0, max);
   }
 
-  /** なぞらずに触れて離した：さかのぼっていたら最新へ戻る */
+  /** なぞらずに触れて離した：大きく広げる／広げていたら閉じる。どちらも最新の行に戻る（DECISIONS 648） */
   private endBattleLogDrag(_p: Phaser.Input.Pointer) {
-    if (this.logDrag && !this.logDrag.moved) this.logScroll = 0;
+    if (this.logDrag && !this.logDrag.moved) this.setLogExpanded(!this.logExpanded);
     this.logDrag = null;
+  }
+
+  private setLogExpanded(on: boolean) {
+    this.logScroll = 0;
+    this.logShown = '';
+    if (this.logExpanded === on) return;
+    this.logExpanded = on;
+    this.logBox = on ? this.logBig : this.logSmall;
+    const b = this.logBox;
+    this.logZone?.setPosition(b.x + b.w / 2, b.y + b.h / 2).setSize(b.w, b.h).setDepth(on ? 30 : 6);
+    this.logTexts.forEach((t) => t.setDepth(on ? 31 : 6));
+    this.logMore?.setPosition(b.x + b.w - 8, b.y + b.h - 4).setDepth(on ? 31 : 6);
   }
 
   private drawBattleLog(g: Phaser.GameObjects.Graphics) {
@@ -1342,8 +1407,16 @@ export class HudScene extends Phaser.Scene {
     const box = this.logBox;
     // 狙っている間はさらに薄く（戦場を見やすく）
     const faint = this.bs.focusing || this.holdingAim;
-    g.fillStyle(0x05060f, faint ? 0.16 : 0.3).fillRoundedRect(box.x, box.y, box.w, box.h, 10);
-    const rows = this.logTexts.length;
+    // 狙い始めたら、広げた表示は閉じる（戦場とパッドを隠さない）
+    if (faint && this.logExpanded) this.setLogExpanded(false);
+    if (this.logExpanded) {
+      this.logBg.clear().fillStyle(0x05060f, 0.6).fillRoundedRect(box.x, box.y, box.w, box.h, 10)
+        .lineStyle(1.5, 0xffe08a, 0.5).strokeRoundedRect(box.x, box.y, box.w, box.h, 10);
+    } else {
+      this.logBg.clear();
+      g.fillStyle(0x05060f, faint ? 0.16 : 0.3).fillRoundedRect(box.x, box.y, box.w, box.h, 10);
+    }
+    const rows = this.logRows();
     const max = Math.max(0, m.lines.length - rows);
     if (this.logScroll > max) this.logScroll = max;
     const key = `${m.version}:${this.logScroll}:${faint}`;
@@ -1351,9 +1424,9 @@ export class HudScene extends Phaser.Scene {
     this.logShown = key;
     const end = m.lines.length - this.logScroll;
     const room = box.w - LOG_BOX.pad * 2 - 14;
-    for (let i = 0; i < rows; i++) {
+    for (let i = 0; i < this.logTexts.length; i++) {
       const t = this.logTexts[i];
-      const line = m.lines[end - 1 - i];
+      const line = i < rows ? m.lines[end - 1 - i] : undefined;
       if (!line) {
         t.setVisible(false);
         continue;
