@@ -54,7 +54,7 @@ export const EVENTS: readonly EventDef[] = [
   {
     id: 'undead_night',
     name: '骸骨の夜',
-    sub: '倒しても起き上がる骸骨と、死霊を操る者',
+    sub: '骨を鳴らして迫る骸骨と、死霊を操る者',
     stageId: 'terraces',
     art: 'ev_hydra',
     tiers: [

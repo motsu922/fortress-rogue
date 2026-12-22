@@ -51,7 +51,23 @@ describe('ストーリーの重要な敵のわざ（DECISIONS 476）', () => {
 });
 
 describe('章ボスの広範囲攻撃', () => {
-  const stages = STORY.flatMap(c => c.stages).filter(s => s.boss);
+  // 1-6 オーク族長は大技をやめた（DECISIONS 649）
+  const NO_ART = ['1-6'];
+  const stages = STORY.flatMap(c => c.stages).filter(s => s.boss && !NO_ART.includes(s.id));
+  it('1-6 のボスは大技を使わない', () => {
+    expect(BOSS_ARTS['1-6']).toBeUndefined();
+    const team = units('orc_chief', false);
+    team[1].bossStage = '1-6';
+    const b = new Battle({ seed: 19, stageId: 'fortress', mode: 'vsAi', units: team, playerFirst: true, atb: true });
+    const enemy = b.tanks[1];
+    for (let i = 0; i < 30000 && b.eventLog.filter(e => e.type === 'turnStart' && e.unitId === enemy.id).length < 6 && b.phase !== 'over'; i++) {
+      expect(b.bossStrike).toBeUndefined();
+      if (b.phase === 'aiming') b.apply({ type: 'endTurn' });
+      b.step();
+    }
+    expect(b.eventLog.filter(e => e.type === 'turnStart' && e.unitId === enemy.id).length).toBeGreaterThanOrEqual(6);
+    expect(b.eventLog.some(e => e.type === 'bossStrike')).toBe(false);
+  });
   it('全ボスと専用の大技が対応する', () => {
     expect(stages.map(s => s.id)).toEqual(Object.keys(BOSS_ARTS));
     for (const s of stages) expect(s.enemies.some(e => e.id === BOSS_ARTS[s.id].owner)).toBe(true);
