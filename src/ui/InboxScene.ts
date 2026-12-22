@@ -9,6 +9,8 @@ import { claimAllMail, claimMail, isClaimed, isRead, mailList, markRead, newsLis
 import { persist, save } from '../meta/store';
 import { walletBar } from './currency';
 import { menuDock } from './menuDock';
+import { enabledOps } from '../net/ops';
+import { openOps } from './opsInbox';
 import { rewardRow, rewardText } from './rewardRow';
 import { loadMenuBg, menuBg } from './menuBg';
 import { services } from './services';
@@ -149,7 +151,7 @@ export class MailScene extends InboxBase<MailDef> {
     return mailList(save);
   }
   protected title(): [string, string] {
-    return ['メール', 'プレゼントを受け取れる'];
+    return ['メール', 'ゲーム内プレゼント'];
   }
   protected fresh(it: MailDef) {
     return !isClaimed(save, it.id);
@@ -182,6 +184,12 @@ export class MailScene extends InboxBase<MailDef> {
     b.setEnabled(!got);
   }
   protected extraButtons() {
+    if (enabledOps) {
+      new NeonButton(this, 371, 676, {
+        w: 268, h: 62, label: '運営メール', sub: '受信箱を開く・登録する', size: 23, subSize: 15, accent: COLORS.cyan,
+        onPress: () => openOps(this, 'mail'),
+      }).setName('mail-ops');
+    }
     const n = mailList(save).filter((m) => !isClaimed(save, m.id)).length;
     const b = new NeonButton(this, 1110, 676, {
       w: 280,

@@ -4720,3 +4720,9 @@ tools/ops/rules.mjs、cloud.cjs で2台相当の保存・復元、競合、削�
 ## 644. Apple認証プラグインの公開メソッド型を修正（2026-12-22）
 
 「終わったらまとめて送ってTestFlightにビルドして」。ビルド98のXcodeログでAppleAccountPluginが CAPBridgedPlugin に準拠しないと判明。SceneDelegate.swift で pluginMethods が [CAPPluginMethod?] と推論されたため、GameAudioPluginと同じ [CAPPluginMethod] を明示。認証・データ処理の変更、仮数値なし。npm test 1133件成功・17件スキップ、npm run build 成功。Swiftは次のクラウドビルドで確認する。
+
+## 645. メール画面からも運営の受信箱を開く（2026-12-22）
+
+「メールが見れません」。端末での原因は未確定。ビルド99は右上がゲーム内プレゼントの MailScene、左上が運営の受信箱で、右上から運営メールを開けなかった。本番の受信箱登録と全員向け配信は確認時点でともに0件。登録前の配信は対象外。
+src/ui/InboxScene.ts に「運営メール」を追加し、opsInbox.ts のメールタブを直接開く。選択中のタブと空の理由を表示し、届いた本文はIDより先に表示する。通信失敗時は再読み込みできる。匿名IDの登録同意、既存の贈り物、配信条件は維持。仮数値なし。右上の件数は従来どおりゲーム内プレゼントのみ。
+tools/ops/flow.cjs でローカルの両入口、登録、通信失敗と再読み込み、個別・全員配信、報酬の重複防止を確認。npm test は1133件成功・17件スキップ、npm run build 成功。端末は未確認。本番配信は行っていない。
