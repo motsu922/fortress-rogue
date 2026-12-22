@@ -38,9 +38,13 @@ const { chromium, devices } = require('playwright'),
     await a.locator('#app').waitFor();
     console.log('operator OK');
 
-    const p = await browser.newPage({ viewport: { width: 1280, height: 720 }, userAgent: devices['iPhone 13'].userAgent, hasTouch: true });
+    const p = await browser.newPage({
+      viewport: { width: 1280, height: 720 },
+      userAgent: devices['iPhone 13'].userAgent,
+      hasTouch: true,
+    });
     const googleRequests = [];
-    p.on('request', req => {
+    p.on('request', (req) => {
       const u = new URL(req.url());
       if (u.hostname === 'apis.google.com' || u.pathname.endsWith('/auth/iframe')) googleRequests.push(u.pathname);
     });
@@ -49,21 +53,68 @@ const { chromium, devices } = require('playwright'),
     await p.goto('http://127.0.0.1:6318/');
     await p.waitForFunction(() => window.__game?.scene.isActive('Title'));
     await p.waitForTimeout(1500);
+    const tap = async (sn, n) => {
+      const handle = await p.waitForFunction(
+        ([sn, n]) => {
+          const sc = window.__game.scene.getScene(sn);
+          if (!sc?.sys.isActive()) return;
+          const find = (list) => {
+            for (const o of list) {
+              if (o.name === n) return o;
+              if (o.list) {
+                const r = find(o.list);
+                if (r) return r;
+              }
+            }
+          };
+          const m = find(sc.children.list)?.getWorldTransformMatrix();
+          if (m) return [m.tx, m.ty];
+        },
+        [sn, n],
+      );
+      await p.waitForTimeout(280);
+      await p.touchscreen.tap(...(await handle.jsonValue()));
+      await p.waitForTimeout(440);
+    };
+    const waitMail = (s) =>
+      p.waitForFunction(
+        (s) =>
+          window.__game.scene.getScene('Mail')?.children.list.some((o) => o.text?.includes(s) || o.label?.text === s),
+        s,
+      );
     const clickInbox = async () => {
       await p.mouse.click(154, 35);
-      await p.getByText('運営メール', { exact: true }).click();
+      await p.getByText('メール', { exact: true }).click();
     };
-    await p.mouse.click(908, 25);
-    await p.waitForFunction(() => window.__game?.scene.isActive('Mail'));
-    await p.waitForTimeout(500);
-    await p.mouse.click(371, 676);
-    await p.getByText('受信箱を作る').tap();
+    await p.touchscreen.tap(940, 168);
+    await tap('Story', 'stage-1-1');
+    await tap('Story', 'story-go');
+    await tap('Story', 'dialogue-skip');
+    await p.waitForFunction(() => window.__game.scene.isActive('Select'));
+    await p.waitForTimeout(600);
+    await p.touchscreen.tap(1130, 676);
+    await p.waitForFunction(() => window.__game.scene.getScene('Hud')?.coachStep >= 0);
+    const envMail = await initializeTestEnvironment({
+      projectId: 'demo-arch',
+      firestore: { host: '127.0.0.1', port: 8197 },
+    });
+    let pid;
+    await envMail.withSecurityRulesDisabled(async (ctx) => {
+      for (let i = 0; i < 25; i++) {
+        const rows = await ctx.firestore().collection('opsRecipients').get();
+        pid = rows.docs.find((d) => d.id.length >= 20)?.id;
+        if (pid) break;
+        await p.waitForTimeout(400);
+      }
+    });
+    await envMail.cleanup();
+    assert(pid && pid.length >= 20);
     assert.deepEqual(googleRequests, []);
-    await p.getByText(/届いているメールはありません/).waitFor();
-    await p.getByText('IDをコピー').waitFor();
-    const pid = await p.locator('#arch-inbox article p').first().innerText();
-    assert(pid.length >= 20);
-    console.log('registered');
+    console.log('tutorial registration OK');
+    await p.reload();
+    await p.waitForFunction(() => window.__game?.scene.isActive('Title'));
+    await tap('Title', 'dock-mail');
+    await waitMail('更新');
     await a.click('#mail');
     await a.selectOption('#target', 'one');
     await a.fill('#uid', pid);
@@ -72,7 +123,7 @@ const { chromium, devices } = require('playwright'),
     await a.fill('#body', 'テストの贈り物');
     await a.fill('#gems', '321');
     await a.click('#form button.primary');
-    await a.locator('#review[open]').waitFor({timeout:6000});
+    await a.locator('#review[open]').waitFor({ timeout: 6000 });
     await a.locator('#review #check').check();
     await a.click('#publish');
     await a.waitForTimeout(1000);
@@ -81,23 +132,26 @@ const { chromium, devices } = require('playwright'),
     const g = await getGems();
     const clock = '**/documents:batchGet';
     let stalled;
-    await p.route(clock, route => { stalled = route; });
-    await p.getByText('運営メール', { exact: true }).click();
-    await p.getByText('再読み込み').waitFor();
-    await p.getByText(/メールの読み込みに時間がかかっています/).waitFor();
+    await p.route(clock, (route) => {
+      stalled = route;
+    });
+    await tap('Mail', 'mail-refresh');
+    await waitMail('再読み込み');
     await stalled.abort();
     await p.unroute(clock);
-    await p.getByText('再読み込み').click();
-    await p.getByText('確認テスト',{exact:true}).waitFor();
-    console.log('dock to inbox and retry OK');
-    await p.getByText('受け取る', { exact: true }).click({ timeout: 3000 });
-    await p.getByText('受取済み').waitFor({ timeout: 3500 });
+    await tap('Mail', 'mail-refresh');
+    await waitMail('確認テスト');
+    await waitMail('冒険の支度金');
+    console.log('combined inbox and retry OK');
+    if (process.env.MAIL_PREVIEW) await p.screenshot({ path: process.env.MAIL_PREVIEW + '-mail.jpg' });
+    await tap('Mail', 'mail-claim');
+    await waitMail('受け取り済み');
     assert.equal(await getGems(), g + 321);
     await p.reload();
     await p.waitForFunction(() => window.__game?.scene.isActive('Title'));
     await p.waitForTimeout(1300);
     await clickInbox();
-    await p.getByText('受取済み').waitFor({ timeout: 3500 });
+    await waitMail('受け取り済み');
     assert.equal(await getGems(), g + 321);
     console.log('receipt OK');
     await a.click('#mail');
@@ -105,12 +159,14 @@ const { chromium, devices } = require('playwright'),
     await a.fill('#title', '全員向け');
     await a.fill('#body', '全体メール');
     await a.click('#form button.primary');
-    await a.locator('#review[open]').waitFor({timeout:6000});
+    await a.locator('#review[open]').waitFor({ timeout: 6000 });
     await a.locator('#review #check').check();
     await a.click('#publish');
     await a.locator('#history article').first().waitFor();
-    await p.getByText('運営メール', { exact: true }).click();
-    await p.getByText('全員向け', { exact: true }).waitFor({ timeout: 5000 });
+    await tap('Mail', 'mail-refresh');
+    await waitMail('全員向け');
+    await waitMail('全体メール');
+    if (process.env.MAIL_PREVIEW) await p.screenshot({ path: process.env.MAIL_PREVIEW + '-note.jpg' });
     console.log('broadcast OK');
 
     await a.click('#campaign');
@@ -119,7 +175,7 @@ const { chromium, devices } = require('playwright'),
     await a.selectOption('#event', 'dragon_lair');
     await a.fill('#xp', '2');
     await a.click('#form button.primary');
-    await a.locator('#review[open]').waitFor({timeout:6000});
+    await a.locator('#review[open]').waitFor({ timeout: 6000 });
     await a.locator('#review #check').check();
     await a.click('#publish');
     await a.waitForTimeout(1100);

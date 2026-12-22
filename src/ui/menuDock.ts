@@ -6,6 +6,7 @@
 import { modeOpen } from '../meta/modeUnlock';
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
+import { deliveryCount } from '../net/mailbox';
 import { dailyReadyCount } from '../meta/daily';
 import { unclaimedMailCount, unreadNewsCount } from '../meta/inbox';
 import { save } from '../meta/store';
@@ -53,7 +54,7 @@ function badgeOf(id: MenuId): number {
     case 'mission':
       return dailyReadyCount(save);
     case 'mail':
-      return unclaimedMailCount(save);
+      return unclaimedMailCount(save) + deliveryCount();
     case 'news':
       return unreadNewsCount(save);
     default:

@@ -41,6 +41,7 @@ import { AimFeedbackPlayer } from './aimFeedback';
 import { edgeMarker } from './edgeMarker';
 import { ORDER_LABEL } from './realtimeAi';
 import { boundsOf, findNamed } from './guide';
+import { prepareInbox } from '../net/mailbox';
 import { tutFinish, tutState } from '../meta/tutorial';
 import type { AllyOrder } from './realtimeAi';
 import { COLORS, GOLD, NeonButton, css, diamond, drawBar, drawFrame, drawPill, drawRibbon, gradientRect, linkIconRow, openModal, panel, textJP, textPX } from './widgets';
@@ -1737,6 +1738,11 @@ export class HudScene extends Phaser.Scene {
     // セミリアルタイムはストーリー1章の戦い（1-1 から）で案内する
     if (this.bs.battle.atb && !(this.bs.config.story?.stageId ?? '').startsWith('1-')) return false;
     this.coachStep = 0;
+    if (!save.tutorial?.battle) {
+      save.tutorial = { ...save.tutorial, battle: 1 };
+      persist();
+    }
+    prepareInbox();
     if (this.bs.fortressAim) this.beginShotCoach();
     else this.showCoach();
     return true;

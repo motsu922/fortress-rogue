@@ -15,6 +15,9 @@ import { menuDock } from './menuDock';
 import { haptic } from '../platform/haptics';
 import { monetizeProvider } from '../platform/monetize';
 import { openLegal } from './legal';
+import { enabledOps } from '../net/ops';
+import { mailboxId, forgetLetters, started } from '../net/mailbox';
+import { waitForInbox } from './opsInbox';
 import { APP_VERSION } from '../data/version';
 
 export class SettingsScene extends Phaser.Scene {
@@ -95,6 +98,10 @@ export class SettingsScene extends Phaser.Scene {
       w: 246, h: 88, label: 'クラウドセーブ', sub: 'Apple連携・引き継ぎ', size: 23, subSize: 16, accent: COLORS.cyan,
       onPress: () => openCloud(this),
     }).setName('settings-cloud');
+    if (enabledOps) new NeonButton(this, 146, 358, {
+      w: 246, h: 88, label: 'プレイヤーID', sub: '確認・コピー', size: 23, subSize: 16, accent: COLORS.cyan,
+      onPress: () => void this.mailSettings(),
+    }).setName('settings-mail');
     // データをリセット（DECISIONS 435）：取り消せないので、注意の画面と最後の確認の2段階
     new NeonButton(this, 800, 584, { w: 300, h: 50, label: 'データをリセット', size: 18, accent: COLORS.red, onPress: () => this.confirmReset() }).setName('settings-reset');
     textJP(this, 360, 584, 'データ', 24, COLORS.text).setOrigin(0, 0.5);
@@ -114,6 +121,45 @@ export class SettingsScene extends Phaser.Scene {
     const leave = () => this.scene.start(this.back.scene, this.back.data);
     new NeonButton(this, 640, 660, { w: 260, h: 56, label: '戻る', size: 24, accent: COLORS.magenta, onPress: leave }).setName('settings-back');
     this.input.keyboard?.on('keydown-ESC', leave);
+  }
+
+  private async mailSettings() {
+    const modal = openModal(this, 'プレイヤーID', { w: 800, h: 360 });
+    const line = textJP(this, 640, 330, '確認中…', 22, COLORS.text, { align: 'center', lineSpacing: 9 }).setOrigin(0.5);
+    modal.c.add(line);
+    try {
+      const uid = await waitForInbox(mailboxId(), 'メールの確認');
+      if (!line.active) return;
+      if (!uid) {
+        line.setText(started() ? '運営メールを利用できません。' : '最初の戦闘の案内が始まると、運営メールが届くようになります。');
+        return;
+      }
+      line.setName('mail-player-id').setText('お問い合わせや個別のプレゼント配布に使うIDです。\n' + uid);
+      modal.c.add(new NeonButton(this, 474, 454, {
+        w: 240, h: 58, label: 'IDをコピー', size: 21, accent: COLORS.cyan,
+        onPress: async () => {
+          try { await navigator.clipboard.writeText(uid); if (line.active) line.setText('コピーしました\n' + uid); }
+          catch { if (line.active) line.setText('コピーできませんでした\n' + uid); }
+        },
+      }));
+      const remove = new NeonButton(this, 784, 454, {
+        w: 320, h: 58, label: 'メールデータを削除', size: 18, accent: COLORS.red,
+        onPress: async () => {
+          if (!window.confirm('IDと運営メールの受取記録を削除します。以前のメールは読めなくなり、次回は新しいIDが発行されます。削除しますか？')) return;
+          remove.setEnabled(false);
+          try {
+            await (await import('../net/mail')).eraseInbox();
+            forgetLetters();
+            if (line.active) { modal.close(); this.scene.restart(); }
+          } catch {
+            if (line.active) { line.setText('削除できませんでした。もう一度お試しください。'); remove.setEnabled(true); }
+          }
+        },
+      }).setName('mail-delete');
+      modal.c.add(remove);
+    } catch {
+      if (line.active) line.setText('メールを確認できませんでした。通信を確認してください。');
+    }
   }
 
   /** 調整した値で、その場で精密狙いを試す。 */
