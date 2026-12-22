@@ -5,7 +5,7 @@
  */
 export const MONETIZE = {
   /** 本物に切り替える（アカウントの準備ができたら true） */
-  enabled: false,
+  enabled: true,
   /** 広告だけ先に本物（AdMob）にする。課金は enabled が true になるまでテストのまま（DECISIONS 416） */
   ads: true,
   admob: {

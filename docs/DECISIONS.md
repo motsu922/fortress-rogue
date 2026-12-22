@@ -4643,3 +4643,11 @@ docs/ART_PROMPTS_STORY4.md のプロンプトでユーザーが作った絵（9�
 
 - docs/RELEASE.md に廃止済みの図鑑、旧章構成、サーバー通信なしの説明が残っていた。12章、訓練、対戦相手の入れ替え広告、各モードの解放条件、Firebase に保存する対戦情報を反映。tools/site/gen_site.ts と site/arch-chronicle/index.html の図鑑紹介も訓練に変更。
 - git diff --check と掲載文の照合。npm run release:check ではビルド94に模擬課金、テスト広告、全員解放の3項目が残る。App Store Connect では「あアーチクロニクル」を確認。掲載原稿を直してもストアの登録内容は自動更新されない。
+
+## 634. 初期3人とストア課金でTestFlightを確認（2026-12-22）
+
+「全キャラ解放を解除して課金をストア接続に変更、広告はテストのままでTestFlightにビルドして」
+
+- src/data/gacha.ts の GACHA.unlockAllHeroes を false に変更。新規は STARTER_TEAM の3人。旧ビルドで付与されたキャラは通常入手分と区別できず、育成結果を守るため保存済みデータは変更しない。
+- src/data/monetizeConfig.ts の MONETIZE.enabled を true に変更し、admob.testing は true のまま。src/ui/ShopScene.ts で iPhone のストア初期化中や失敗時に仮購入へ進むことを防止。ブラウザでは引き続き模擬購入。
+- tests/nativeStore.test.ts で初期人数と、プラグインを模した購入・付与・取引完了の順序、広告設定の引き渡しを確認。release:check の未達は意図したテスト広告のみ。ストアの商品登録・実機での価格取得や購入は別途確認する。

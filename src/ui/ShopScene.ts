@@ -17,6 +17,8 @@ import { buyDaily, buyPack, claimAdGems, dailyLineup, grantGemProduct, packLeft,
 import { persist, save } from '../meta/store';
 import { noteDaily } from '../meta/daily';
 import { monetizeProvider } from '../platform/monetize';
+import { MONETIZE } from '../data/monetizeConfig';
+import { isNativeApp } from '../platform/native';
 import { grantPurchase, onGemsGranted } from './purchases';
 import { openLegal } from './legal';
 import { drawSpendMeter, lockIcon, overLimit, spendGate } from './spendLimitUi';
@@ -414,7 +416,7 @@ export class ShopScene extends Phaser.Scene {
     });
     // 年齢ごとの月の課金上限：今月のこり（びんとメーター。上限のある年齢だけ）
     drawSpendMeter(this, this.day, 450, 608, 380);
-    if (!monetizeProvider()?.purchase) textJP(this, 1250, 636, 'テスト版：購入しても実際の支払いは発生しません', 15, COLORS.dim).setOrigin(1, 0.5);
+    if (!(MONETIZE.enabled && isNativeApp()) && !monetizeProvider()?.purchase) textJP(this, 1250, 636, 'テスト版：購入しても実際の支払いは発生しません', 15, COLORS.dim).setOrigin(1, 0.5);
     // 有償・無償の内訳と、法律で決まった表示（資金決済法・特定商取引法。DECISIONS 299）
     const paid = paidGems(save);
     textJP(this, 245, 620, `有償 ${paid.toLocaleString('ja-JP')} ／ 無償 ${(save.gems - paid).toLocaleString('ja-JP')}`, 17, COLORS.dim).setOrigin(0.5).setName('shop-paid');
@@ -501,6 +503,12 @@ export class ShopScene extends Phaser.Scene {
         () => (this.busy = false),
         () => (this.busy = false),
       );
+      return;
+    }
+    // ストア初期化中・接続失敗時に仮購入でダイヤを付与しない。
+    if (MONETIZE.enabled && isNativeApp()) {
+      this.busy = false;
+      this.toast('ストアに接続できません。少し待ってからお試しください。', 0xffdd88);
       return;
     }
     const done = (ok: boolean) => {
