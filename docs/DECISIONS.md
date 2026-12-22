@@ -4762,3 +4762,8 @@ npm test 1136件成功、17件スキップ、npm run build 成功。tests/storyB
 同じ魔物IDで絵が重なり、発動時に位置が決まるため動いても避けられなかった。public/bosses に内蔵生成24枚を変換して格納。rendering/chapterBoss.ts、sprites.ts、tankView.ts、ui/StoryScene.ts、dialogue.ts、portrait.ts、HudScene.ts と data/story.ts で章別に表示。戦闘は単一ポーズに既存の動作を適用。通常敵・仲間は変更なし。
 data/bossArts.ts の bossAimMode と core/battle.ts、ui/BattleScene.ts、HudScene.ts で予告範囲と対処を表示。4・7・11章は同じ標的を追い、9章は分身・隠密でも回避できない十字。本人の盾と守護は有効。ほか8章は範囲を固定。予告後にボスがダメージを受けると基礎威力を50%にする（仮）。継続ダメージでも弱まるため難易度低下の可能性。表示倍率も実機確認まで仮。
 npm test 1140件成功・17件スキップ、npm run build 成功。tests/storyBosses.test.ts で回避・追尾・半減・盾・素材重複とリプレイ、Playwright で12章の会話と戦闘を確認。7章のステージ詳細は表示枠に合わせて修正後再確認。
+
+## 652. 章ボスの攻撃範囲は予告中だけ表示（2026-12-23）
+
+「予告中は残して、発動中のオレンジの枠と塗りつぶしは消して」。src/ui/BattleScene.ts の drawBossArt で発動時に重ねていた扇・円・矩形の線と塗りを削除。予告の色、専用演出、命中判定は維持。
+攻撃中は技そのものが見やすくなり、正確な境界を確認できるのは予告中だけになる。npm test 1140件成功、17件スキップ、npm run build 成功。Playwright 全12章で予告と発動を確認。

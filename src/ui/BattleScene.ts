@@ -2641,19 +2641,15 @@ export class BattleScene extends Phaser.Scene {
       const frame = filmFrame(t);
       const alpha = Math.min(1, t * 10, (1-t)*4);
       im?.setPosition(z.x, z.y).setFrame(frame).setAlpha(alpha);
-      g.lineStyle(2, 0xffc664, alpha * .85).fillStyle(0xff4433, .12 * alpha);
       if (z.cone) {
         const c = z.cone;
-        g.beginPath().moveTo(c.x,c.y).arc(c.x,c.y,c.reach,c.angle-c.half,c.angle+c.half).closePath().fillPath().strokePath();
         const front = (u: number) => Math.min(1, Math.max(0, (u-.29)*1.69/.52));
         const baked = front((frame+.5)/24);
         const width = c.reach * 16/12 * (baked ? front(t)/baked : 1);
         im?.setOrigin(2.3/16,.5).setRotation(c.angle).setDisplaySize(width,width*9/16);
       } else if (film === 'venom' || film === 'shatter') {
-        g.fillCircle(z.x,z.y,z.rx).strokeCircle(z.x,z.y,z.rx);
         im?.setDisplaySize(z.rx*4,z.rx*2.25);
       } else {
-        g.fillRect(z.x-z.rx,z.y-z.ry,z.rx*2,z.ry*2).strokeRect(z.x-z.rx,z.y-z.ry,z.rx*2,z.ry*2);
         if (film === 'eclipse') im?.setDisplaySize(z.rx*9,z.ry*2.25);
         else if (film === 'quake') im?.setOrigin(.5,.34).setDisplaySize(z.rx*2.15,z.ry*3);
         else im?.setDisplaySize(z.rx*2.46,z.ry*3);
