@@ -29,7 +29,7 @@ import type { StatSkill, StatSkillKind, TankDef, TankId } from '../data/tanks';
 import { ABYSS_ARMY, HAIL, FIELD_PULSE, SANCTUARY_SAVE, WEAPONS, isSwordMove, scaleWeaponArea } from '../data/weapons';
 import { GEAR_CAP, GEAR_LOW_HP, HEAD_STREAK_MAX } from '../data/gear';
 import { evolveWeapon, evolvedWeapons, signatureOf } from '../data/evolutions';
-import { bossArt, BOSS_ARTS } from '../data/bossArts';
+import { bossAimMode, bossArt, BOSS_ARTS } from '../data/bossArts';
 import { strikeAt, strikeZones, type StrikeZone } from '../combat/bossStrike';
 import { applyBossKit } from '../data/storyBosses';
 import type { TurretKind, WarheadDef, WeaponDef, WeaponId } from '../data/weapons';
@@ -2375,39 +2375,68 @@ export class Battle {
   }
 
   private bossTurns = new Map<number, number>();
-  bossStrike?: { stage: string; zones: StrikeZone[]; ticks: number; owner: TankState; wave: number[]; hits: { target: TankState; tick: number }[] };
+  private warning?: { stage: string; owner: TankState; target: TankState; aim: { x: number; y: number }; zones: StrikeZone[]; taken: number; ready: boolean };
+
+  get bossWarning() {
+    const w = this.warning;
+    if (!w?.owner.alive || this.result) return;
+    const mode = bossAimMode(w.stage);
+    const tracking = mode !== '固定' && w.target.alive && (!w.target.hidden || mode === '必中');
+    const center = (t: TankState) => ({ x: t.x, y: t.y - this.defOf(t).hitbox.h / 2 });
+    const aim = tracking ? center(w.target) : w.aim;
+    const zones = tracking ? strikeZones(w.stage, center(w.owner), aim) : w.zones;
+    return { ...w, aim, zones, mode, weakened: w.owner.stats.damageTaken > w.taken };
+  }
+
+  bossStrike?: { stage: string; power: number; zones: StrikeZone[]; ticks: number; owner: TankState; wave: number[]; hits: { target: TankState; tick: number }[] };
 
   private startBossStrike(owner: TankState) {
+    if (this.warning && owner.team !== this.warning.owner.team && !owner.sleepSkip && this.phase === 'aiming') {
+      this.warning.ready = true;
+    }
     const stage = this.setup.units[owner.id]?.bossStage;
     if (!stage || !bossArt(stage, owner.defId) || owner.controller !== 'ai' || !owner.alive || owner.sleepSkip || this.phase !== 'aiming') return;
     const n = (this.bossTurns.get(owner.id) ?? 0) + 1;
     this.bossTurns.set(owner.id, n);
     const art = BOSS_ARTS[stage];
-    if ((n - 2) % art.interval !== 0) return;
+    const warning = this.bossWarning;
+    if (warning && !warning.ready) {
+      this.bossTurns.set(owner.id, n - 1);
+      return;
+    }
+    if (!warning && (n - 1) % art.interval !== 0) return;
     const enemies = this.tanks.filter(t => t.alive && !t.dormant && !t.hidden && t.team !== owner.team);
-    const center = (t: TankState) => ({ x: t.x, y: t.y - this.defOf(t).hitbox.h / 2 });
-    const options = enemies.map(t => {
-      const aim = center(t);
-      const zones = strikeZones(stage, center(owner), aim);
-      const hits = enemies.map(target => {
-        const box = hitboxOf(target, this.defOf(target));
-        const seconds = Math.min(...zones.map(z => strikeAt(stage, z, box)));
-        return { target, tick: Math.ceil(seconds / FIXED_DT) };
-      }).filter(h => Number.isFinite(h.tick));
-      const distance = Math.hypot(t.x - owner.x, t.y - owner.y);
-      const priority = art.aim === 'nearest' ? -distance : art.aim === 'farthest' ? distance
-        : art.aim === 'highest' ? -t.y : art.aim === 'weakest' ? -t.hp / t.maxHp : 0;
-      return { aim, zones, hits, priority };
-    });
-    const best = options.sort((a,b) => b.priority - a.priority || b.hits.length - a.hits.length)[0];
-    if (!best?.hits.length) return;
-    owner.facing = best.aim.x < owner.x ? -1 : 1;
-    this.bossStrike = { stage, zones: best.zones, ticks: 0, owner, wave: [], hits: best.hits };
+    const hitsFor = (zones: StrikeZone[]) => enemies.map(target => {
+      const box = hitboxOf(target, this.defOf(target));
+      const seconds = Math.min(...zones.map(z => strikeAt(stage, z, box)));
+      return { target, tick: Math.ceil(seconds / FIXED_DT) };
+    }).filter(h => Number.isFinite(h.tick));
+    if (!warning) {
+      const center = (t: TankState) => ({ x: t.x, y: t.y - this.defOf(t).hitbox.h / 2 });
+      const options = enemies.map(t => {
+        const aim = center(t);
+        const zones = strikeZones(stage, center(owner), aim);
+        const distance = Math.hypot(t.x - owner.x, t.y - owner.y);
+        const priority = art.aim === 'nearest' ? -distance : art.aim === 'farthest' ? distance
+          : art.aim === 'highest' ? -t.y : art.aim === 'weakest' ? -t.hp / t.maxHp : 0;
+        return { target: t, aim, zones, count: hitsFor(zones).length, priority };
+      });
+      const best = options.sort((a,b) => b.priority - a.priority || b.count - a.count)[0];
+      if (best) this.warning = { ...best, owner, stage, taken: owner.stats.damageTaken, ready: false };
+      else this.bossTurns.set(owner.id, n - 1);
+      return;
+    }
+    this.warning = undefined;
+    // 全員が逃げ切った場合も予告位置に空振りする。新たな標的は探さない。
+    if (warning.mode === '必中' && warning.target.alive && !enemies.includes(warning.target)) enemies.push(warning.target);
+    owner.facing = warning.aim.x < owner.x ? -1 : 1;
+    const power = Math.round(art.base * (warning.weakened ? .5 : 1));
+    this.bossStrike = { stage, power, zones: warning.zones, ticks: 0, owner, wave: [], hits: hitsFor(warning.zones) };
     this.phase = 'settling';
     this.actionFired = this.endRequested = true;
     this.settleTicks = 0;
     owner.stats.shots++;
-    this.emit({ type: 'bossStrike', stage, tick: this.tick, unitId: owner.id, ...best.aim });
+    this.emit({ type: 'bossStrike', stage, tick: this.tick, unitId: owner.id, ...warning.aim });
   }
 
   // ---------- 進行 ----------
@@ -2418,8 +2447,8 @@ export class Battle {
       this.tick++;
       s.ticks++;
       for (const { target, tick } of s.hits) {
-        if (tick !== s.ticks || !target.alive || !s.owner.alive || this.dodgeByDecoy(s.owner, target)) continue;
-        this.blastHit(s.owner, target, this.teamAttack(s.owner, target, BOSS_ARTS[s.stage].base), s.wave, true);
+        if (tick !== s.ticks || !target.alive || !s.owner.alive || (bossAimMode(s.stage) !== '必中' && this.dodgeByDecoy(s.owner, target))) continue;
+        this.blastHit(s.owner, target, this.teamAttack(s.owner, target, s.power), s.wave, true);
       }
       if (s.ticks * FIXED_DT >= 1.69 + Math.max(...s.zones.map(z => z.delay))) this.bossStrike = undefined;
       return;
@@ -4663,7 +4692,16 @@ export class Battle {
 
   /** 竜騎の跳躍：跳んで着地した衝撃で、周りの敵にダメージ */
   private blastHit(owner: TankState, target: TankState, raw: number, wave: number[], consume = false): void {
-    const { recipient: t, damage } = this.coverHit(owner, target, raw, 'internal', wave);
+    const hit = this.coverHit(owner, target, raw, 'internal', wave);
+    const t = hit.recipient;
+    let damage = hit.damage;
+    // 守護役の肩代わり分は coverHit 内で吸収済み。大技の直撃にも本人の盾を適用する。
+    if (this.bossStrike && damage && t === target && t.shield) {
+      const absorbed = Math.min(damage, t.shield);
+      t.shield -= absorbed;
+      damage -= absorbed;
+      this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: owner.id, kind: 'shield', value: -absorbed, x: t.x, y: t.y });
+    }
     if (!damage) return;
     if (consume) this.consumeOnHit(owner, t);
     t.hp = Math.max(0, t.hp - damage);

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Battle } from '../src/core/battle';
 import type { UnitSetup } from '../src/core/types';
@@ -53,6 +54,15 @@ describe('ストーリーの重要な敵のわざ（DECISIONS 476）', () => {
 
 describe('章ボスの広範囲攻撃', () => {
   const stages = STORY.flatMap(c => c.stages).filter(s => s.boss);
+  it('全章に専用の立ち絵と戦闘絵、登場台詞がある', () => {
+    for (const ext of ['png', 'webp']) {
+      const files = stages.map(stage => {
+        expect(stage.before.some(l => l.who === BOSS_ARTS[stage.id].owner)).toBe(true);
+        return readFileSync('public/bosses/' + stage.id + '.' + ext).toString('base64');
+      });
+      expect(new Set(files).size).toBe(12);
+    }
+  });
   it('全ボスと専用の大技が対応する', () => {
     expect(stages.map(s => s.id)).toEqual(Object.keys(BOSS_ARTS));
     for (const s of stages) expect(s.enemies.some(e => e.id === BOSS_ARTS[s.id].owner)).toBe(true);
@@ -77,7 +87,40 @@ describe('章ボスの広範囲攻撃', () => {
     expect(zones('6-6')[1].cone!.x).toBeLessThan(600);
     expect(zones('12-6').filter(z => z.film === 'eclipse')).toHaveLength(3);
   });
-  for (const s of stages) it(s.id + ' は2手目に予告してから一度命中し、次の手番に進む', () => {
+  for (const [stage, mode] of [['1-6','固定'], ['7-6','追尾'], ['9-6','必中']]) {
+    it(stage + ' の予告後の移動と威力半減', () => {
+      const art = BOSS_ARTS[stage];
+      const team = units(art.owner, false);
+      team[1].bossStage = stage;
+      const b = new Battle({ seed: 19, stageId: 'fortress', mode: 'vsAi', units: team, playerFirst: true, atb: true });
+      const [ally, enemy] = b.tanks;
+      for (let i=0; i<15000 && !b.bossWarning?.ready; i++) {
+        if (b.phase === 'aiming') b.apply({ type: 'endTurn' });
+        b.step();
+      }
+      const w = b.bossWarning!;
+      expect(w.mode).toBe(mode);
+      ally.x += 300;
+      enemy.stats.damageTaken++;
+      expect(b.bossWarning?.aim.x).toBe(mode === '固定' ? w.aim.x : ally.x);
+      expect(b.bossWarning?.weakened).toBe(true);
+      for (let i=0; i<15000 && !b.bossStrike; i++) {
+        if (b.phase === 'aiming') b.apply({ type: 'endTurn' });
+        b.step();
+      }
+      expect(b.bossStrike?.power).toBe(Math.round(art.base / 2));
+      expect(b.bossStrike?.hits.length).toBe(mode === '固定' ? 0 : 1);
+      expect(b.bossWarning).toBeUndefined();
+      if (mode === '必中') {
+        const hp = ally.hp;
+        ally.shield = 1000;
+        for (let i = 0; i < 300 && b.bossStrike; i++) b.step();
+        expect(ally.hp).toBe(hp);
+        expect(ally.shield).toBeLessThan(1000);
+      }
+    });
+  }
+  for (const s of stages) it(s.id + ' は予告後に味方の手番を挟んで一度命中し、次の手番に進む', () => {
     const art = BOSS_ARTS[s.id];
     const team = units(art.owner, false);
     team[1].bossStage = s.id;
@@ -89,7 +132,11 @@ describe('章ボスの広範囲攻撃', () => {
       b.step();
     }
     expect(b.bossStrike?.owner).toBe(enemy);
-    expect(b.eventLog.filter(e => e.type === 'turnStart' && e.unitId === enemy.id)).toHaveLength(2);
+    const turns = b.eventLog.filter(e => e.type === 'turnStart').map(e => e.unitId);
+    const first = turns.indexOf(enemy.id);
+    expect(turns.slice(first + 1, -1)).toContain(ally.id);
+    const count = turns.filter(id => id === enemy.id).length;
+    expect(count).toBeGreaterThanOrEqual(2);
     for (let i=0; i<30; i++) b.step();
     expect(ally.hp).toBe(hp);
     for (let i=0; i<300; i++) b.step();
@@ -102,7 +149,7 @@ describe('章ボスの広範囲攻撃', () => {
       b.step();
     }
     expect(b.bossStrike?.stage).toBe(s.id);
-    expect(b.eventLog.filter(e => e.type === 'turnStart' && e.unitId === enemy.id)).toHaveLength(2 + art.interval);
+    expect(b.eventLog.filter(e => e.type === 'turnStart' && e.unitId === enemy.id).length).toBeGreaterThanOrEqual(count + art.interval);
     const replay = Battle.replay(b.setup, b.commandLog, b.tick);
     expect(replay.eventLog).toEqual(b.eventLog);
   });

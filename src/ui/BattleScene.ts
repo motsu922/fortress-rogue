@@ -28,6 +28,7 @@ import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/typ
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
 import { BOSS_STAGE, STAGES, battleStageScale, getStage } from '../data/stages';
 import { bgmForStage } from '../data/bgm';
+import { loadChapterBoss } from '../rendering/chapterBoss';
 import { bossMotif } from './bossMotifs';
 import { bossArt, BOSS_ARTS } from '../data/bossArts';
 import { storyBossKit } from '../data/storyBosses';
@@ -329,6 +330,7 @@ export class BattleScene extends Phaser.Scene {
     this.lastWall = 0;
     this.hitStop = 0;
     this.bossFx = undefined;
+    this.danger = undefined;
     this.special = undefined;
     this.flashCues = [];
     this.castEvents = undefined;
@@ -376,6 +378,7 @@ export class BattleScene extends Phaser.Scene {
     }
     const built = this.buildSetup();
     this.built = built;
+    for (const u of built.setup.units) if (u.bossStage) loadChapterBoss(this, u.bossStage);
     requestSkillFilms(this, built.setup.units);
     requestSheets(this, built.setup.units.flatMap(battleSheetKeys), undefined, true);
   }
@@ -544,7 +547,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.battle.tanks.forEach((t, i) => {
       const symbol = heroTypeIcon(this, t.defId, 0, 0, 12)?.setDepth(40);
-      const view = new TankView(this, t, Math.min(2, t.team), !!this.battle.setup.ffa, symbol);
+      const view = new TankView(this, t, Math.min(2, t.team), !!this.battle.setup.ffa, symbol, this.battle.setup.units[t.id]?.bossStage);
       this.views.push(view);
       const insight = traineeOf(save, this.unitUids[i])?.insight;
       if (insight) insightEye(view.body, t.defId, insight.q, () => t.alive && view.atRest);
@@ -2573,7 +2576,24 @@ export class BattleScene extends Phaser.Scene {
 
   private bossFx?: { layer: Phaser.GameObjects.Container; marks: Phaser.GameObjects.Graphics; films: (Phaser.GameObjects.Image | undefined)[]; fired: boolean };
 
+  private danger?: Phaser.GameObjects.Graphics;
   private drawBossArt() {
+    const warning = this.battle.bossWarning;
+    if (!warning) {
+      this.danger?.clear().setVisible(false);
+    } else {
+      const g = (this.danger ??= this.add.graphics().setDepth(17).setName('boss-danger')).clear().setVisible(true);
+      const color = warning.weakened ? 0xffb44d : 0xff4357;
+      g.lineStyle(2, color, .95).fillStyle(color, .19);
+      for (const z of warning.zones) {
+        const f = z.film ?? BOSS_ARTS[warning.stage].film;
+        const c = z.cone;
+        if (c) g.beginPath().moveTo(c.x,c.y).arc(c.x,c.y,c.reach,c.angle-c.half,c.angle+c.half).closePath().fillPath().strokePath();
+        else if (f === 'venom' || f === 'shatter') g.fillCircle(z.x,z.y,z.rx).strokeCircle(z.x,z.y,z.rx);
+        else g.fillRect(z.x-z.rx,z.y-z.ry,z.rx*2,z.ry*2).strokeRect(z.x-z.rx,z.y-z.ry,z.rx*2,z.ry*2);
+      }
+      g.lineStyle(2, 0xffebba, 1).strokeCircle(warning.aim.x, warning.aim.y, 20);
+    }
     const strike = this.battle.bossStrike;
     if (!strike) {
       if (this.bossFx) {

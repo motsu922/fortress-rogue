@@ -6,6 +6,7 @@ import type { TankState } from '../core/types';
 import { TANKS } from '../data/tanks';
 import { isFlyerLook } from './characters';
 import { frameAt, sheetFor } from './spriteSheets';
+import { chapterSheet } from './chapterBoss';
 import type { AnimName, LoadedSheet } from './spriteSheets';
 import { blend } from './blend';
 import { barrelTextureKey, tankTextureKey, UNIT_SCALE, weaponOrigin } from './sprites';
@@ -103,14 +104,14 @@ export class TankView {
   private readonly scene: Phaser.Scene;
 
   constructor(scene: Phaser.Scene, state: TankState, colorIndex: number, private readonly melee = false,
-    private readonly typeIcon?: Phaser.GameObjects.Image) {
+    private readonly typeIcon?: Phaser.GameObjects.Image, bossStage?: string) {
     this.scene = scene;
     this.state = state;
     this.colorIndex = colorIndex;
     this.lastX = state.x;
     this.shownHp = state.hp;
     const def = TANKS[state.defId];
-    this.sheet = sheetFor(state.defId, state.pilotId);
+    this.sheet = chapterSheet(state.defId, bossStage) ?? sheetFor(state.defId, state.pilotId);
     this.barrel = scene.add.image(0, 0, this.sheet && !this.sheet.def.weaponLayer ? '__WHITE' : barrelTextureKey(state.defId, colorIndex)).setDepth(19);
     this.barrel.setOrigin(weaponOrigin(def), 0.5).setScale(UNIT_SCALE);
     if (this.sheet) {

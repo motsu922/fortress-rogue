@@ -3,7 +3,8 @@
  * 会話 → 編成 → 戦闘。勝つと戦闘の後の会話が流れて、ここへ戻る。DECISIONS 176。
  */
 import Phaser from 'phaser';
-import { bossArt, BOSS_ARTS } from '../data/bossArts';
+import { loadChapterBoss } from '../rendering/chapterBoss';
+import { bossAimMode, bossArt, BOSS_ARTS } from '../data/bossArts';
 import { menuDock, menuIconKey } from './menuDock';
 import { audio } from '../audio/audio';
 import { REWARDS } from '../data/gacha';
@@ -87,6 +88,8 @@ export class StoryScene extends Phaser.Scene {
   }
 
   preload() {
+    const stage = this.chapter + '-6';
+    if (storyUnlocked(save, stage)) loadChapterBoss(this, stage);
     loadStageFrames(this, true);
   }
 
@@ -125,7 +128,7 @@ export class StoryScene extends Phaser.Scene {
     this.after = null;
     if (after?.win) {
       const st = storyStage(after.stageId);
-      if (st) playDialogue(this, st.after, () => this.scene.restart({ chapter: this.chapter }));
+      if (st) playDialogue(this, st.after, () => this.scene.restart({ chapter: this.chapter }), st.id);
     } else this.gachaTutorial();
     (window as unknown as { __story?: StoryScene }).__story = this;
   }
@@ -308,7 +311,8 @@ export class StoryScene extends Phaser.Scene {
           const ex = p.x + 50 + k * 70;
           const fy = Math.min(p.y + 178, I.y + I.h - 6);
           sg.fillStyle(0x000000, 0.45).fillEllipse(ex, fy, big ? 70 : 44, 9);
-          unitImage(this, ex, fy, e.id, 1, (big ? 1.2 : 2.2) * PORTRAIT_SCALE).setFlipX(true).setAlpha(open ? 1 : 0.3);
+          const icon = unitImage(this, ex, fy, e.id, 1, (big ? 1.2 : 2.2) * PORTRAIT_SCALE, s.id).setFlipX(true);
+          if (bossArt(s.id, e.id)) icon.setScale(64 / icon.height);
         });
         if (s.enemies.length > 4) textPX(this, p.x + 52 + 4 * 66 - 20, p.y + 170, `+${s.enemies.length - 4}`, 14, COLORS.text).setStroke('#1a0e06', 4);
         // ★の台（右下）
@@ -422,7 +426,7 @@ export class StoryScene extends Phaser.Scene {
       ov.lineStyle(3, s.boss ? 0xffd84d : 0x7a6496, 1).strokeRoundedRect(PX + 1, PY + 1, PW - 2, PH - 2, 9);
       ov.lineStyle(1, 0xfff0c0, 0.35).strokeRoundedRect(PX + 6, PY + 6, PW - 12, PH - 12, 6);
     }
-    const gap = Math.min(104, (PW - 60) / Math.max(1, s.enemies.length - 1));
+    const gap = Math.min(104, (PW - (s.boss ? 110 : 60)) / Math.max(1, s.enemies.length - 1));
     const x0 = PX + PW / 2 - (gap * (s.enemies.length - 1)) / 2;
     // 額縁の絵には石の台があるので、敵はその上に立つ
     const foot = framed ? FR.y + FR.h * 0.775 : PY + PH - 44;
@@ -433,7 +437,10 @@ export class StoryScene extends Phaser.Scene {
       const sh = this.add.graphics();
       sh.fillStyle(0x000000, 0.5).fillEllipse(ex, foot, d.boss ? 110 : 64, 12);
       c.add(sh);
-      c.add(unitImage(this, ex, foot, e.id, 1, (d.boss ? 1.8 : 3.4) * PORTRAIT_SCALE).setFlipX(true));
+      const icon = unitImage(this, ex, foot, e.id, 1, (d.boss ? 1.8 : 3.4) * PORTRAIT_SCALE, s.id).setFlipX(true);
+      if (bossArt(s.id, e.id)) icon.setScale(Math.min(gap + 8, foot - I.y - 34) / icon.height);
+      else if (d.boss && icon.displayHeight > 92) icon.setScale(92 / icon.height);
+      c.add(icon);
       // 名前の札
       const t = textJP(this, ex, nameY, bossArt(s.id, e.id)?.title ?? d.name, 14, d.monster ? COLORS.text : COLORS.yellow).setOrigin(0.5).setStroke('#0a0610', 3);
       if (t.width > gap - 14) t.setScale((gap - 14) / t.width);
@@ -474,7 +481,7 @@ export class StoryScene extends Phaser.Scene {
       const fits = [...new Set(dz.keys.flatMap((k) => STORY_KEYS[k].heroes))].filter((id) => save.units.some((u) => u.tank === id)).slice(0, 4);
       const fitText = fits.length ? `向いている仲間：${fits.map((id) => TANKS[id].name).join('・')}` : '';
       // 2回目からは「会話を見る」のボタンがあるので短く（向いている仲間だけ）
-      const note = art ? `${art.name}（2手目から${art.interval}手ごと）` : '';
+      const note = art ? `${art.name}【${bossAimMode(s.id)}】予告中に一撃で威力半減` : '';
       const body = stars > 0 ? art?.hint || fitText || dz.hint : [note, art?.hint || dz.hint, fitText].filter(Boolean).join('\n');
       c.add(textJP(this, PX + 14, KY + 30, body, 13, COLORS.text, { wordWrap: { width: PW - 28 } }).setOrigin(0, 0));
     }
@@ -542,7 +549,7 @@ export class StoryScene extends Phaser.Scene {
           accent: COLORS.dim,
           onPress: () => {
             this.closeModal();
-            playDialogue(this, [...s.before, ...s.after], () => undefined);
+            playDialogue(this, [...s.before, ...s.after], () => undefined, s.id);
           },
         }).setName('story-replay'),
       );
@@ -584,7 +591,7 @@ export class StoryScene extends Phaser.Scene {
       this.scene.start('Select', { mode: 'vsAi', launch });
     };
     // 初めて挑むときだけ会話（2回目からは「会話を見る」で）
-    if (storyStars(save, s.id) === 0) playDialogue(this, s.before, toSelect);
+    if (storyStars(save, s.id) === 0) playDialogue(this, s.before, toSelect, s.id);
     else toSelect();
   }
 }

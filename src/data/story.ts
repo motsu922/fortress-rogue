@@ -738,6 +738,7 @@ export const STORY: StoryChapter[] = [
         before: [
           { who: 'narr', text: '崖の上に、黒い門が口を開けていた。その前で、いくつもの首を持つ番犬が吠える。', cg: 'ev_gate' },
           { who: 'hood_sword', text: '冥府の番犬よ。門に近づく者は、生者も死者もかみ砕く。', right: true },
+          { who: 'hydra', face: 'hydra', name: '冥府の番犬', text: 'グルルル……ガウッ！', right: true },
           { who: A, text: '門の向こうにアルトのお父さんがいるなら、ここで止まれない！' },
         ],
         after: [
@@ -1057,6 +1058,7 @@ export const STORY: StoryChapter[] = [
         enemies: [{ id: 'dragonblood_giant' }, { id: 'goblin_bomber' }, { id: 'dragonblood_soldier' }, { id: 'earth_drake' }],
         before: [
           { who: 'narr', text: '谷の入口の洞窟に、竜の血を飲まされた巨人がうずくまっていた。' },
+          { who: 'dragonblood_giant', face: 'cyclops', name: '竜血の巨人', text: 'グ、ガァァッ……！', right: true },
           { who: FR, text: '体じゅうに、鱗が生えてる……。' },
           { who: KA, text: 'ガルドの足跡は、この奥へ続いてる。押し通る！' },
         ],
@@ -1166,6 +1168,7 @@ export const STORY: StoryChapter[] = [
         before: [
           { who: 'narr', text: '竜の墓場の入口。竜の血を飲まされたヒュドラが、道をふさいでいた。' },
           { who: 'storm_dragoon', text: '俺とセラフィナで、空の竜血兵を引きつける。お前らは首を落とせ！', right: true },
+          { who: 'dragonblood_hydra', face: 'hydra', name: '竜血のヒュドラ', text: 'シュルル……シャアアッ！', right: true },
           { who: KA, text: '任せろ！' },
         ],
         after: [
@@ -1278,6 +1281,7 @@ export const STORY: StoryChapter[] = [
           { who: 'narr', text: '紫の鱗を半分失った竜が、骨の翼を広げた。' },
           { who: 'narr', text: '影でも光でもない、ただ怒りだけの目をしていた。' },
           { who: 'narr', name: DRAGON_VOICE, text: '紫の子は、眠りを奪われて苦しんでいる。……眠らせてやってくれ。' },
+          { who: 'dragon', face: 'dragon', name: '目覚めた亡骸', text: 'グォォ……ォォォ……！', right: true },
           { who: GA, text: '俺の血が、あいつの痛みを感じる。……今度は、俺が止める番だ。' },
           { who: KA, text: '行くぞ！ 誰も欠けずに、帰る！' },
         ],

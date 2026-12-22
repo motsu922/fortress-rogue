@@ -1,3 +1,4 @@
+import { chapterSheet } from './chapterBoss';
 import Phaser from 'phaser';
 import { PILOT_LIST } from '../data/pilots';
 import type { ItemIconDef } from '../data/pilots';
@@ -17,9 +18,9 @@ export const PORTRAIT_SCALE = UNIT_SCALE / UNIT_SIZE;
  * 一覧・HUD用のキャラクター画像。画像素材（スプライトシート）があれば待機の1コマ目、無ければコード描画の絵。
  * procScale はコード描画の絵に使う倍率（素材のときは同じ高さに見えるよう換算する）。
  */
-export function unitImage(scene: Phaser.Scene, x: number, y: number, id: TankId, team: number, procScale: number): Phaser.GameObjects.Image {
+export function unitImage(scene: Phaser.Scene, x: number, y: number, id: TankId, team: number, procScale: number, stage?: string): Phaser.GameObjects.Image {
   const img = scene.add.image(x, y, sheetFor(id)?.key ?? tankTextureKey(id, team, 0)).setOrigin(0.5, 1).setScale(procScale);
-  setUnitTexture(img, id, team, procScale);
+  setUnitTexture(img, id, team, procScale, stage);
   return img;
 }
 /** ホームと編成用。攻撃は一度だけ、その後は本人の待機モーションを繰り返す。 */
@@ -49,9 +50,9 @@ export function menuHero(scene: Phaser.Scene, x: number, y: number, id: TankId, 
 }
 
 /** 既存の画像の見た目をそのユニットに差し替える */
-export function setUnitTexture(img: Phaser.GameObjects.Image, id: TankId, team: number, procScale = UNIT_SCALE) {
+export function setUnitTexture(img: Phaser.GameObjects.Image, id: TankId, team: number, procScale = UNIT_SCALE, stage?: string) {
   void team;
-  const sh = sheetFor(id);
+  const sh = chapterSheet(id, stage) ?? sheetFor(id);
   if (sh) {
     // 画像素材は陣営の色違いを持たない（必要なら別シートを用意する）
     img.setTexture(sh.key, sh.anims.idle.row * sh.cols).setOrigin(0.5, sh.def.anchorY ?? 1);

@@ -6,7 +6,7 @@ type Art = {
   owner: TankId; title: string; name: string; film: BossFilm; base: number; size: number;
   pattern: Pattern; aim: 'group' | 'nearest' | 'farthest' | 'weakest' | 'highest'; interval: number; hint: string;
 };
-// 初撃はボスの2手目。間隔は敵全体の行動数ではなく本人の手番で数える。
+// 初撃は最短でボスの2手目。味方に手番が来なければ延期。間隔は敵全体の行動数ではなく本人の手番で数える。
 export const BOSS_ARTS: Record<string, Art> = {
   '1-6': { owner: 'orc_chief', title: '断崖の族長', name: '断崖の大薙ぎ', film: 'cleave', base: 165, size: 190,
     pattern: 'sweep', aim: 'nearest', interval: 3, hint: '一番近い味方を横に薙ぐ。高低差をつけよう。' },
@@ -37,4 +37,13 @@ export const BOSS_ARTS: Record<string, Art> = {
 export function bossArt(stage: string, id: TankId) {
   const art = BOSS_ARTS[stage];
   return art?.owner === id ? art : undefined;
+}
+
+/** 固定は予告時の地形座標、追尾と必中は予告した本人だけを追う。 */
+export function bossAimMode(stage: string) {
+  switch (BOSS_ARTS[stage].pattern) {
+    case 'judgement': return '必中';
+    case 'nova': case 'fangs': case 'vortex': return '追尾';
+    default: return '固定';
+  }
 }

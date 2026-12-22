@@ -12,7 +12,8 @@ import { TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
 import { hasPortrait } from '../data/portraits';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
-import { loadPortrait, loadStoryFace, portraitBox } from './portrait';
+import { bossArt } from '../data/bossArts';
+import { loadPortraitFile, loadPortrait, loadStoryFace, portraitBox } from './portrait';
 import { storyBackdrop } from './storyArt';
 import { COLORS, NeonButton, drawCard, textJP } from './widgets';
 
@@ -26,7 +27,7 @@ export function speakerName(l: StoryLine): string {
 }
 
 /** 会話を流す。終わったら onDone（スキップでも） */
-export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], onDone: () => void): Phaser.GameObjects.Container {
+export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], onDone: () => void, stageId?: string): Phaser.GameObjects.Container {
   const root = scene.add.container(0, 0).setDepth(6000).setName('dialogue');
   // 後ろの画面（章のカードなど）が透けてごちゃつかないよう、しっかり暗くする（DECISIONS 477。前は 0.55）
   const dim = scene.add.rectangle(640, 360, 2560, 1440, 0x08060c, 0.8).setInteractive();
@@ -66,18 +67,20 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
   // 会話専用の立ち絵があるときはそちらを優先する。
   const place = (k: 'l' | 'r', who: TankId | null, face?: StoryFace) => {
     const s = side[k];
-    const tag = face ? `face:${face}` : (who ?? '');
+    const boss = stageId && who && bossArt(stageId, who);
+    const tag = boss ? 'portrait-boss-' + stageId : face ? `face:${face}` : (who ?? '');
     if (s.who === tag) return;
     s.obj?.destroy();
     s.who = tag;
     s.obj = null;
     const x = k === 'l' ? 250 : 1030;
-    const load = face ? (cb: (key: string) => void) => loadStoryFace(scene, face, cb) : who && hasPortrait(who) ? (cb: (key: string) => void) => loadPortrait(scene, who, cb) : null;
+    const load = boss ? (cb: (key: string) => void) => loadPortraitFile(scene, tag, 'bosses/' + stageId + '.webp', cb)
+      : face ? (cb: (key: string) => void) => loadStoryFace(scene, face, cb) : who && hasPortrait(who) ? (cb: (key: string) => void) => loadPortrait(scene, who, cb) : null;
     if (load) {
       load((key) => {
         if (!root.active || side[k].who !== tag) return;
         // 絵ごとの余白の違いをならして、大きさ・頭の高さ・横の位置をそろえる（DECISIONS 430）
-        const id = face ?? who;
+        const id = boss ? undefined : face ?? who;
         const fit = talkFit(portraitBox(scene, key), k === 'r', id ? PORTRAIT_FOCUS[id]?.[1] : undefined);
         const img = scene.add.image(x, fit.footY, key).setOrigin(fit.originX, fit.originY).setScale(fit.scale).setFlipX(k === 'r');
         stage.add(img);

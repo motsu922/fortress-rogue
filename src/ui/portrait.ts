@@ -69,7 +69,7 @@ export function loadStoryFace(scene: Phaser.Scene, id: StoryFace, cb: (key: stri
   loadPortraitFile(scene, storyFaceKey(id), storyFaceUrl(id), cb);
 }
 
-function loadPortraitFile(scene: Phaser.Scene, key: string, url: string, cb: (key: string) => void) {
+export function loadPortraitFile(scene: Phaser.Scene, key: string, url: string, cb: (key: string) => void) {
   if (scene.textures.exists(key)) return cb(key);
   const done = (k: string) => {
     if (k !== key) return;

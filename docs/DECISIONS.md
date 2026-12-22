@@ -4755,3 +4755,10 @@ tools/ops/rules.mjsで新規・未登録・期限切れ・二重受取、flow.cj
 「各章のボスの使い回しをやめて、イラストを作ってほしい。攻撃パターンもボスごとに特徴に合わせたものにして」。全12章で攻撃の形と狙いを分けた。専用イラストは生成枚数の承認待ち。
 従来は大技6種を全員が同じ間隔で発動。src/data/bossArts.ts の BOSS_ARTS、combat/bossStrike.ts、core/battle.ts で標的、範囲、時間差を設定。ボス自身の2手目から3〜4手ごと。重なっても最初の接触で1回だけダメージ。data/storyBosses.ts の STORY_BOSS_KITS で後半の通常技も変更。内部IDは維持。ui/BattleScene.ts、bossMotifs.ts、signatureArt.ts で既存映像に牙や骨などを足し、StoryScene.ts と storyDesign.ts で攻略を案内。範囲、間隔、効果量は仮。弱った仲間を狙う章では戦闘不能が続きやすい。
 npm test 1136件成功、17件スキップ、npm run build 成功。tests/storyBosses.test.ts で発動と再現性、e2e/game.spec.ts で12章の演出・被弾・解除を確認。7章は初回に表示待ちがタイムアウトし、単独再試行で3回連続成功。実機負荷・難易度は未確認。
+
+## 651. 章専用の立ち絵・戦闘絵と大技の予告、回避・追尾・必中（2026-12-23）
+
+「24枚生成して進めて」「対策のできる大技にしてほしい。」「中には追尾や避けられないものもあっていい」。12章に会話用と戦闘用を各1枚作り、予告後に味方が行動してから大技を放つようにした。
+同じ魔物IDで絵が重なり、発動時に位置が決まるため動いても避けられなかった。public/bosses に内蔵生成24枚を変換して格納。rendering/chapterBoss.ts、sprites.ts、tankView.ts、ui/StoryScene.ts、dialogue.ts、portrait.ts、HudScene.ts と data/story.ts で章別に表示。戦闘は単一ポーズに既存の動作を適用。通常敵・仲間は変更なし。
+data/bossArts.ts の bossAimMode と core/battle.ts、ui/BattleScene.ts、HudScene.ts で予告範囲と対処を表示。4・7・11章は同じ標的を追い、9章は分身・隠密でも回避できない十字。本人の盾と守護は有効。ほか8章は範囲を固定。予告後にボスがダメージを受けると基礎威力を50%にする（仮）。継続ダメージでも弱まるため難易度低下の可能性。表示倍率も実機確認まで仮。
+npm test 1140件成功・17件スキップ、npm run build 成功。tests/storyBosses.test.ts で回避・追尾・半減・盾・素材重複とリプレイ、Playwright で12章の会話と戦闘を確認。7章のステージ詳細は表示枠に合わせて修正後再確認。

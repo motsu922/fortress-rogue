@@ -3823,6 +3823,20 @@ for (const [stage, tankId, film] of [
   await page.waitForTimeout(1000);
   await page.evaluate(() => {
     const b = (window as unknown as App).__battleScene.battle;
+    for (let i = 0; i < 20000 && !b.bossWarning?.ready; i++) {
+      if (b.phase === 'aiming') b.apply({ type: 'endTurn' });
+      b.step();
+    }
+    if (!b.bossWarning?.ready) throw Error('予告後の手番なし');
+  });
+  await page.waitForFunction(id => {
+    const s = (window as unknown as App).__battleScene;
+    const boss = s.children.list.some(o => 'texture' in o && (o as Phaser.GameObjects.Image).texture.key === 'chapter-boss-' + id);
+    return boss && s.children.getByName('boss-danger') && s.scene.get('Hud').children.getByName('boss-warning');
+  }, stage, { timeout: 10000 });
+  await page.screenshot({ path: testInfo.outputPath('warning-' + stage + '.png') });
+  await page.evaluate(() => {
+    const b = (window as unknown as App).__battleScene.battle;
     for (let i = 0; i < 10000 && !b.bossStrike; i++) {
       if (b.phase === 'aiming') b.apply({ type: 'endTurn' });
       b.step();

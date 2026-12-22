@@ -44,6 +44,7 @@ import { boundsOf, findNamed } from './guide';
 import { prepareInbox } from '../net/mailbox';
 import { tutFinish, tutState } from '../meta/tutorial';
 import type { AllyOrder } from './realtimeAi';
+import { BOSS_ARTS } from '../data/bossArts';
 import { COLORS, GOLD, NeonButton, css, diamond, drawBar, drawFrame, drawPill, drawRibbon, gradientRect, linkIconRow, openModal, panel, textJP, textPX } from './widgets';
 
 const PANEL_Y = 590;
@@ -297,7 +298,10 @@ export class HudScene extends Phaser.Scene {
   /** 番のはじめの操作の案内（1つだけ出す） */
   private turnTip: Phaser.GameObjects.Container | null = null;
 
+  private dangerLabel?: Phaser.GameObjects.Text;
+
   create() {
+    this.dangerLabel = undefined;
     this.turnTip = null;
     this.fireHold = null;
     this.blockPinch = false;
@@ -1532,11 +1536,11 @@ export class HudScene extends Phaser.Scene {
   /** ターン制の味方の札の「AUTO」の印 */
   private autoTags: { tag: Phaser.GameObjects.Text; id: number }[] = [];
   private addCard(t: TankState, x: number, y: number, w: number, h = 52) {
-    const def = TANKS[t.defId];
+    const def = this.bs.battle.defOf(t);
     const pilot = t.pilotId ? PILOTS[t.pilotId] : null;
     const ci = Math.min(2, t.team);
     const big = h > 30;
-    const icon = unitImage(this, x + (big ? 22 : 12), y + h / 2 + (big ? 8 : 5), t.defId, ci, UNIT_SCALE);
+    const icon = unitImage(this, x + (big ? 22 : 12), y + h / 2 + (big ? 8 : 5), t.defId, ci, UNIT_SCALE, this.bs.battle.setup.units[t.id]?.bossStage);
     fitIcon(icon, big ? 40 : 22, big ? 40 : 20);
     // 表示はキャラクター（職業）名。装備品は名前の後ろに小さく
     const label = big ? `${t.name}  ${def.name}${pilot ? `（${pilot.name}）` : ''}` : `${t.name} ${def.name}`;
@@ -2519,6 +2523,14 @@ export class HudScene extends Phaser.Scene {
   private specialCover!: Phaser.GameObjects.Zone;
   private endBtn?: NeonButton;
   update(_t: number, deltaMs: number) {
+    const warning = this.bs.battle.bossWarning;
+    if (!warning) this.dangerLabel?.setVisible(false);
+    else {
+      const label = this.dangerLabel ??= textJP(this, 640, 146, '', 17, 0xfff3d3)
+        .setOrigin(.5, 0).setBackgroundColor('#481422').setPadding(10, 4).setDepth(9).setName('boss-warning');
+      const advice = warning.mode === '固定' ? '赤い範囲から出よう' : warning.mode === '追尾' ? '仲間と離れよう' : '回復・盾で備えよう';
+      label.setVisible(!this.pauseLayer).setText(`${warning.ready ? '次のボス手番' : '大技予告'}　${BOSS_ARTS[warning.stage].name}【${warning.mode}】${warning.weakened ? '威力半減中' : advice + ' ／ ボスに一撃で威力半減'}`);
+    }
     const alpha = this.pauseLayer || this.bs.battle.result ? 1 : this.bs.specialHudAlpha;
     this.cameras.main.setAlpha(alpha);
     this.specialCover.input!.enabled = alpha < 0.5;
@@ -2679,7 +2691,7 @@ export class HudScene extends Phaser.Scene {
         g.lineStyle(1, 0xffffff, 0.2);
         g.strokeCircle(cx, 96, 19);
       }
-      setUnitTexture(o.icon.setVisible(true), t.defId, ci).setFlipX(t.team !== PLAYER_TEAM);
+      setUnitTexture(o.icon.setVisible(true), t.defId, ci, UNIT_SCALE, b.setup.units[t.id]?.bossStage).setFlipX(t.team !== PLAYER_TEAM);
       fitIcon(o.icon, 40, 36);
       // 「待ち」の数字は出さない（順番だけ）：今・次・3番目…
       o.label.setText(k === 0 ? '今' : k === 1 ? '次' : `${k + 1}`);
@@ -3124,7 +3136,7 @@ export class HudScene extends Phaser.Scene {
     } else {
       // 一枚絵の無い魔物：ドット絵を大きく（右向きの絵なので、帯の右へ向かせる）
       const big = !!def.boss;
-      const img = unitImage(this, 80 + pw / 2 - 260, bandH / 2 - 6, def.id, 0, (big ? 1.6 : 3.2) * PORTRAIT_SCALE).setOrigin(0.5, 1);
+      const img = unitImage(this, 80 + pw / 2 - 260, bandH / 2 - 6, def.id, 0, (big ? 1.6 : 3.2) * PORTRAIT_SCALE, this.bs.battle.setup.units[t.id]?.bossStage).setOrigin(0.5, 1);
       const hh = img.displayHeight;
       if (hh > bandH - 8) img.setScale((img.scaleX * (bandH - 8)) / hh);
       band.add(img);
