@@ -1,0 +1,87 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>アーチクロニクル ｜ 運営コンソール</title>
+<style>
+*{box-sizing:border-box}body{--ink:#192e38;--green:#126758;--dim:#566e73;--rule:#dbe2de;margin:0;background:#f4f5ef;color:var(--ink);font:15px/1.6 system-ui,sans-serif}header{background:#102e36;color:#faf1d6}main,.bar{max-width:1080px;margin:auto;padding:18px 24px}.bar,.row,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}.bar strong{font:600 16px Georgia;letter-spacing:1.6px}.tag{color:#73511b;background:#ffefc8;border-radius:6px;font:bold 12px/26px system-ui;padding:0 10px}h1{font-size:26px;margin:16px 0 4px}h2{font-size:17px;margin:0 0 16px}p{margin:5px 0 12px}small,.muted{color:var(--dim);font-size:13px}nav{justify-content:flex-start;border-bottom:1px solid var(--rule);margin:10px 0 20px}button,input,textarea,select{font:inherit;color:inherit;border-radius:10px;padding:11px;background:white;border:1px solid #becfc9;min-width:0;max-width:100%}button{font-weight:650;cursor:pointer;min-height:44px}button:hover{filter:brightness(.94)}nav button{background:none;border:none;border-radius:0;font-size:14px;padding:12px 6px}nav [aria-selected=true]{box-shadow:0 3px var(--green);color:var(--green)}.grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:20px;align-items:start}section{background:white;border:1px solid var(--rule);border-radius:16px;padding:20px;margin-bottom:14px;box-shadow:0 3px 6px #14373704}label{display:block;font-weight:650;font-size:14px;margin:14px 0 6px}input,textarea,select{width:100%;font-size:16px}input[type=range]{padding:0;accent-color:var(--green);height:28px;margin:4px 0}.dates{display:grid;grid-template-columns:1fr 1fr;gap:12px}.dates>*{min-width:0}input[type=datetime-local]{appearance:none;min-height:46px;padding:8px}input[type=checkbox]{width:19px;height:19px;vertical-align:middle;accent-color:var(--green)}.boost{border-top:1px solid var(--rule);padding:13px 0}.boost:last-child{padding-bottom:0}.boost label{margin:0}.num{font:bold 20px Georgia;color:var(--green);background:#e5f4e9;padding:3px 12px;border-radius:7px;white-space:nowrap}.game{background:radial-gradient(ellipse at top right,#31505f,transparent 60%),#142e38;color:#f8f1db;border:4px double #cba35e;border-radius:14px;padding:22px;overflow-wrap:anywhere}.game h2{font:700 21px/1.45 serif;margin:12px 0 5px}.game small{color:#e8c886}.game p{white-space:pre-line}.game div{border-top:1px solid #ffffff30;margin-top:14px;padding-top:12px;color:#ffda89;font-weight:bold}.game div:empty{display:none}aside{position:sticky;top:14px}footer{padding:10px 0}footer button{flex:1}.primary{background:var(--green);color:white;border-color:transparent}.error{color:#aa3824}dialog{max-width:min(480px,94vw);color:inherit;border:0;border-radius:18px;padding:22px}dialog::backdrop{background:#14272faf}#queue section button{margin:5px;font-size:14px}#queue p{overflow-wrap:anywhere}#status{font-weight:bold;color:var(--green)}[hidden]{display:none!important}
+@media(max-width:760px){.grid{display:block}main,.bar{padding:13px 14px}.bar strong{font-size:13px}.dates{grid-template-columns:1fr;gap:0}section{padding:16px}h1{font-size:23px}nav{gap:16px}aside{position:static}footer{position:static;background:#f4f5ef;padding-bottom:max(12px,env(safe-area-inset-bottom))}main{padding-bottom:40px}}
+</style>
+<header><div class="bar"><strong>♜　ARCH CHRONICLE</strong><span class="tag">試作・配信なし</span></div></header>
+<main><h1>運営コンソール</h1><div class="muted">日本時間（JST）　·　この画面でのみ動作します</div>
+<nav><button aria-selected="true" id="edit">企画を作成</button><button id="list">開催予定・履歴</button></nav><div id="status" role="status"></div>
+<div id="queue" hidden></div>
+<form id="editor"><div class="row" style="margin:0 0 14px;justify-content:flex-start;flex-wrap:wrap"><button type="button" id="notice">告知のみ</button><button type="button" id="weekend">次の週末</button><button type="button" id="day">24時間</button></div><div class="grid"><div>
+<section><h2>01　開催内容</h2><label for="event">イベント</label><select id="event"><option value="">通常の週替わりを維持</option><option>ゴブリン大行進</option><option>骸骨の夜</option><option>錬金術師の腕比べ</option><option>巨人の谷</option><option>星降る夜の試練</option><option>紫晶竜の巣</option></select>
+<div class="dates"><div><label for="start">開始</label><input id="start" type="datetime-local" required></div><div><label for="end">終了・通常に戻る</label><input id="end" type="datetime-local" required></div></div>
+<p id="span" class="muted"></p>
+</section>
+<section><div class="row"><h2>02　期間限定ボーナス</h2><button type="button" id="equalize">全て等倍</button></div>
+<div id="boosts"></div></section>
+<section><h2>03　ゲーム内のお知らせ</h2>
+<label><input type="checkbox" id="send" checked>　開催中にホームで告知する</label>
+<label for="title">企画名・告知タイトル</label><input id="title" required maxlength="42" value="仲間の育成応援祭">
+<div id="copy"><label for="body">本文</label><textarea id="body" rows="3" maxlength="400">仲間を訓練に送り出そう！ 自分に合った装備を探すチャンスも。</textarea><small>期間と効果は設定から自動で入ります。</small></div></section>
+</div>
+<aside><section><h2>プレイヤー画面のプレビュー</h2><div class="game"><small id="kind"></small><h2 id="headline"></h2><small id="when"></small><p id="message"></p><div id="effects" style="white-space:pre-line"></div></div>
+<p class="muted">全プレイヤー対象。限定イベントへの参加は1章クリア後。訓練は開催中の経過分だけに適用します。</p></section>
+<p id="error" class="error" role="alert"></p>
+<footer><button id="draft" type="button">下書き保存</button><button class="primary">予約内容を確認</button></footer>
+<small>保存先はこの端末のブラウザです。実際のゲームや通知には影響しません。</small>
+</aside></div></form></main>
+<dialog id="review"><h2>配信予約の確認</h2><div style="white-space:pre-line;overflow-wrap:anywhere" id="summary"></div><p class="muted">試作のため、実際には送信されません。</p><footer><button id="back">戻る</button><button id="confirm" class="primary">仮予約する</button></footer></dialog>
+<script>
+const $=id=>document.getElementById(id), key='arch-console-demo-v1', labels=['装備ドロップ率','閃き確率','訓練経験値'], ids=['drop','insight','xp'];
+let rows=[],editing=null;
+try{rows=JSON.parse(localStorage.getItem(key)||'[]')}catch{}
+function save(){try{localStorage.setItem(key,JSON.stringify(rows))}catch{$('status').textContent='端末保存が使えないため、この画面を閉じるまで有効です。'}}
+const japan=t=>new Date(t+32400000).toISOString().slice(0,16),time=s=>Date.parse(s+':00+09:00'),pretty=s=>s.replace('T',' ').replaceAll('-','/');
+ids.forEach((id,i)=>{$('boosts').insertAdjacentHTML('beforeend','<div class="boost"><div class="row"><label for="'+id+'">'+labels[i]+'</label><output class="num" id="'+id+'n"></output></div><input type="range" id="'+id+'" min="'+(i?0.5:1)+'" max="'+(i===1?5:3)+'" step=".1" value="'+[2,2,1.5][i]+'"><small id="'+id+'h"></small></div>')});
+function dates(){const t=Math.ceil((Date.now()+60000)/3600000)*3600000;$('start').value=japan(t);$('end').value=japan(t+48*3600000)}
+function read(){return Object.fromEntries(['title','body','start','end','event','send',...ids].map(k=>[k,k==='send'?$(k).checked:$(k).value]))}
+const pct=x=>+Math.min(100,x).toFixed(1)+'%';
+function update(){
+ const a=read(),h=(time(a.end)-time(a.start))/3600000;
+ $('span').textContent=h>0?'開催時間　'+Math.floor(h)+'時間 '+Math.round(h*60%60)+'分':'開始より後に終了を設定してください';
+ $('copy').hidden=!a.send;
+ const info=['通常 35% → '+pct(35*a.drop)+'　｜　易 '+pct(30*a.drop)+' ・ 難 '+pct(45*a.drop)+'。上限100%。ボス・ミミックは確定。レア度の割合は同じです。','最大レベルで1時間につき 1% → '+pct(a.insight),'Lv.1 → 30 の目安　72時間 → '+ +(72/a.xp).toFixed(1)+'時間（全期間適用時）'];
+ const lines=[];
+ if(a.event)lines.push('限定開催　'+a.event);
+ ids.forEach((k,i)=>{$(k+'n').textContent='× '+Number(a[k]).toFixed(1);$(k+'h').textContent=info[i];if(+a[k]!==1)lines.push(labels[i]+'　'+a[k]+'倍')});
+ $('kind').textContent=a.send?'◆　お知らせ　／　期間限定':'告知なし・運営用の確認';
+ $('headline').textContent=a.title;$('message').textContent=a.send?a.body:'';$('effects').textContent=lines.join('\n');
+ $('when').textContent=pretty(a.start)+' 〜 '+pretty(a.end)+' JST';
+ const conflict=rows.find(r=>r.state==='予約'&&r.start<a.end&&a.start<r.end&&['event',...ids].some(k=>k==='event'?r.event&&a.event:+r[k]!==1&&+a[k]!==1));
+ $('error').textContent=!a.title.trim()?'企画名を入力してください。':!(h>0)?'終了日時を確認してください。':time(a.start)<=Date.now()?'開始は未来の時刻にしてください。':!lines.length&&!a.send?'告知か開催内容を設定してください。':conflict?'「'+conflict.title+'」と同じ効果またはイベントが重なっています。':'';
+}
+function view(list){
+ $('editor').hidden=list;$('queue').hidden=!list;
+ $('edit').setAttribute('aria-selected',!list);$('list').setAttribute('aria-selected',list);
+ if(list)showRows();else update();scrollTo(0,0)
+}
+function showRows(){
+ $('queue').textContent=rows.length?'':'予定はありません。「企画を作成」から始めましょう。';
+ for(const a of [...rows].sort((a,b)=>a.start.localeCompare(b.start))){
+ const card=document.createElement('section'),now=japan(Date.now());
+ const state=a.state!=='予約'?a.state:a.end<=now?'終了':a.start<=now?'開催中':'予約済み';
+ function el(tag,s,fn){const b=document.createElement(tag);b.textContent=s;if(fn)b.onclick=fn;card.append(b)}
+ el('small',state+'　・　'+(a.send?'告知あり':'告知なし'));el('h2',a.title);el('p',pretty(a.start)+' 〜 '+pretty(a.end));el('p',[a.event,...ids.map((id,i)=>+a[id]!==1?labels[i]+' ×'+a[id]:'')].filter(Boolean).join('　'));
+ el('button',state==='下書き'?'編集':'複製',()=>{editing=state==='下書き'?a.id:null;for(const k of Object.keys(read()))$(k)[k==='send'?'checked':'value']=a[k];if(!editing)dates();$('status').textContent='';view(false)});
+ if(['開催中','予約済み','下書き'].includes(state))el('button',state==='開催中'?'停止':state==='下書き'?'削除':'予約取消',()=>{if(!window.confirm('「'+a.title+'」の操作を確定しますか？'))return;if(state==='下書き')rows=rows.filter(x=>x!==a);else a.state=state==='開催中'?'停止済み':'取消済み';save();showRows()});
+ $('queue').append(card)
+ }}
+function record(state){rows=rows.filter(r=>r.id!==editing);rows.push({...read(),state,id:Date.now()});$('status').textContent=state==='予約'?'仮予約しました。実際の配信はありません。':'下書きを保存しました。';save();editing=null;$('editor').reset();dates();view(true)}
+$('notice').onclick=()=>{
+ if(!window.confirm('イベントと倍率を通常に戻して、告知のみ作成しますか？'))return;
+ $('equalize').click();$('event').value='';$('send').checked=true;update();$('title').focus()
+};
+$('weekend').onclick=()=>{
+ const d=new Date(Date.now()+32400000),days=(6-d.getUTCDay()+7)%7||7;
+ const t=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()+days)-32400000;
+ $('start').value=japan(t);$('end').value=japan(t+48*3600000);update()
+};
+$('day').onclick=()=>{if(!$('start').value)dates();$('end').value=japan(time($('start').value)+86400000);update()};
+$('editor').oninput=update;$('edit').onclick=()=>{$('status').textContent='';view(false)};$('list').onclick=()=>view(true);
+$('equalize').onclick=()=>{ids.forEach(k=>$(k).value=1);update()};
+$('draft').onclick=()=>{if(!$('title').value.trim())return $('title').focus();record('下書き')};
+$('editor').onsubmit=e=>{e.preventDefault();update();if($('error').textContent)return;$('summary').textContent=['kind','headline','when','message','effects'].map(k=>$(k).textContent).join('\n');$('review').showModal()};
+$('back').onclick=()=>$('review').close();$('confirm').onclick=()=>{$('review').close();update();if(!$('error').textContent)record('予約')};
+dates();update();
+setInterval(()=>{if(!$('queue').hidden)showRows()},60000);
+</script></html>
