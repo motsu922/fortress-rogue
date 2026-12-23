@@ -154,7 +154,7 @@ export function heightNorm(lookup: string): number {
  * 狙っている間に止めるコマ（構えの行の何コマ目まで再生するか）。
  * 構えの行の最後のコマが、もう斬っている・撃っている絵になっている者だけ、その手前の構えで止める
  * （有輝さん「狙ってる時に、もう剣を振りかざしてるアニメーションになってて、なんかちょっとおかしい」DECISIONS 663）。
- * 素材を取り込み直すと manifest の値は戻るので、ここで上書きする。
+ * 素材を取り込み直すと manifest の値は戻るので、manifest ではなくここで上書きする。
  */
 export const AIM_HOLD_FRAMES: Record<string, number> = {
   guardian: 2, // アルト：最後のコマが剣の振り抜き（斬撃の弧つき）
