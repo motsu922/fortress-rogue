@@ -2273,11 +2273,11 @@ export class Battle {
   }
 
   private startHook(t: TankState, tx: number, ty: number): boolean {
-    const { ox, oy, ax, ay, dx, hit } = this.hookCast(t, tx, ty);
+    const { ox, oy, ax, ay, dx, dy, hit } = this.hookCast(t, tx, ty);
     if (Math.abs(dx) > 0.05) t.facing = dx > 0 ? 1 : -1;
     this.emit({ type: 'hook', tick: this.tick, unitId: t.id, x: ox, y: oy, ax, ay, hit });
     if (!hit) return false;
-    t.hook = { ax, ay };
+    t.hook = { ax, ay, dir: Math.abs(dx) > 0.05 ? (dx > 0 ? 1 : -1) : t.facing, down: dy > 0.2 };
     if (this.defOf(t).hookStrike) t.hookStrikeReady = true;
     t.grounded = false;
     t.vy = 0;
@@ -2287,17 +2287,111 @@ export class Battle {
     return true;
   }
 
-  /** フックで引き寄せる（体の中心を刺さった点へ）。着いたら縁へよじ登る */
+  /**
+   * フックが刺さった点から、立てる上の面を探す（DECISIONS 672）。純粋（状態を変えない）。
+   * 見つかれば足の位置（x, y）と、刺さった点から縁を回ってそこへ着くまでの通り道 path（足の位置）。
+   * down：下向きに撃った（地面に刺した）ときは刺さった点のすぐ近くに立つ。それ以外は縁から少し内側に立つ。
+   * edge：上の面の縁の外側の x（その外は MARK_MIN_RISE 以上の段差か）。印を出すかの判定に使う
+   */
+  hookLanding(t: TankState, ax: number, ay: number, dir: -1 | 1, down: boolean): { x: number; y: number; path: { x: number; y: number }[]; ledge: boolean } | null {
+    const tr = this.terrain;
+    const half = t.halfSpan;
+    const h = t.bodyH ?? 20;
+    const cy = this.defOf(t).hitbox.h * 0.6;
+    const solid = (x: number, y: number) => tr.isSolid(Math.floor(x), Math.floor(y));
+    const iay = Math.floor(ay);
+    const lim = iay - HOOK.LAND_UP;
+    /** 列 x で、刺さった点の高さの近くから上の、最初の面（一番上の地面の行）。無ければ null */
+    const topAt = (x: number): number | null => {
+      let y = iay + 4;
+      if (!solid(x, y)) {
+        let d = 0;
+        while (d < 8 && !solid(x, y + d)) d++;
+        if (d < 8) y += d;
+        else {
+          while (y > lim && !solid(x, y)) y--;
+          if (y <= lim) return null;
+        }
+      }
+      while (y > lim && solid(x, y - 1)) y--;
+      return y > lim ? y : null;
+    };
+    const offs: number[] = [];
+    if (down) for (let k = 0; k <= 24; k += 3) offs.push(k, -k);
+    else {
+      for (let k = half + 3; k <= half + 11; k += 4) offs.push(k);
+      for (let k = half; k >= 0; k -= 3) offs.push(k);
+      for (let k = half + 15; k <= 44; k += 4) offs.push(k);
+      for (let k = 3; k <= 15; k += 3) offs.push(-k);
+    }
+    for (const o of offs) {
+      const x = Math.round(ax + dir * o);
+      const y = topAt(x);
+      if (y === null || bodyBlocked(tr, x, y, half, h) || !hasSupport(tr, x, y, half)) continue;
+      // 縁：上の面のすぐ下の行を、手前（-dir）へたどって最初の空き
+      let edge: number | null = null;
+      for (let k = 0; k <= 90; k++) {
+        const cx = x - dir * k;
+        if (!solid(cx, y + 2) && !solid(cx, y + 6)) {
+          edge = cx;
+          break;
+        }
+      }
+      const feetY = ay + cy;
+      let path: { x: number; y: number }[] = [{ x, y }];
+      if (!down && edge !== null) {
+        const ox = edge - dir * (half + 2);
+        path = [{ x: ox, y: feetY }, { x: ox, y: Math.min(feetY, y - 2) }, { x, y }];
+      }
+      // 段差か（縁の外が MARK_MIN_RISE 以上下まで空いている）
+      let ledge = false;
+      if (edge !== null && Math.abs(edge - x) <= 60) {
+        let free = 0;
+        while (free < HOOK.MARK_MIN_RISE && !solid(edge - dir * 2, y + 1 + free)) free++;
+        ledge = free >= HOOK.MARK_MIN_RISE;
+      }
+      return { x, y, path, ledge };
+    }
+    return null;
+  }
+
+  /** フックで引き寄せる（体の中心を刺さった点へ）。着いたら上の面を探して縁を回ってよじ登り、必ず立つ（DECISIONS 672）。無ければ従来の飛び上がり */
   private stepHook(t: TankState): void {
     const h = t.hook!;
     const def = this.defOf(t);
     const cy = def.hitbox.h * 0.6;
-    const dx = h.ax - t.x;
-    const dy = h.ay - (t.y - cy);
-    const dist = Math.hypot(dx, dy);
     const step = HOOK.SPEED * FIXED_DT;
     t.grounded = false;
     t.vy = 0;
+    t.vx = 0;
+    if (h.path) {
+      // よじ登りの途中：通り道を順にたどる（足の位置）
+      let left = step;
+      while (left > 0 && h.path.length) {
+        const p = h.path[0];
+        const dx = p.x - t.x;
+        const dy = p.y - t.y;
+        const d = Math.hypot(dx, dy);
+        if (d > left) {
+          t.x += (dx / d) * left;
+          t.y += (dy / d) * left;
+          return;
+        }
+        t.x = p.x;
+        t.y = p.y;
+        left -= d;
+        h.path = h.path.slice(1);
+      }
+      if (h.path.length) return;
+      t.hook = null;
+      t.grounded = true;
+      t.vx = 0;
+      t.vy = 0;
+      return;
+    }
+    const dx = h.ax - t.x;
+    const dy = h.ay - (t.y - cy);
+    const dist = Math.hypot(dx, dy);
     if (dist > step) {
       t.x += (dx / dist) * step;
       t.y += (dy / dist) * step;
@@ -2305,6 +2399,11 @@ export class Battle {
     }
     t.x = h.ax;
     t.y = h.ay + cy;
+    const land = this.hookLanding(t, h.ax, h.ay, h.dir ?? t.facing, !!h.down);
+    if (land) {
+      h.path = land.path;
+      return;
+    }
     t.hook = null;
     // 足が地形に埋まっていたら、体が入る高さまで持ち上げる
     for (let k = 0; k < 60 && (this.terrain.isSolid(Math.floor(t.x), Math.floor(t.y) - 1) || bodyBlocked(this.terrain, t.x, t.y, t.halfSpan, t.bodyH ?? 20)); k++) t.y -= 1;

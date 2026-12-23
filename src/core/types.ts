@@ -264,7 +264,8 @@ export interface TankState extends TankBody {
   /** フックの残りクールタイム（秒、リアルタイム） */
   hookCd?: number;
   /** フックで引き寄せられている先 */
-  hook?: { ax: number; ay: number } | null;
+  /** フック：刺さった点（ax, ay）。path があれば、刺さったあと縁を回って上の面へよじ登る途中（足の位置の通り道。DECISIONS 672） */
+  hook?: { ax: number; ay: number; dir?: -1 | 1; down?: boolean; path?: { x: number; y: number }[] } | null;
   /** 動けない残り時間（秒、リアルタイム） */
   stun?: number;
   /** スロウ：行動ゲージの溜まり（リアルタイムはクールタイムの戻りと歩く速さ）が rate だけ遅い。ターン制は残り turns 回の待ち時間、リアルタイムは残り sec 秒（DECISIONS 261） */
