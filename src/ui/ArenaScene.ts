@@ -14,7 +14,7 @@ import type { TankId } from '../data/tanks';
 import { ARENA, arenaHeroMods, arenaOf, arenaOpponents, ensureSeason, gateOpponent, gateReady, nextRank, rankIndex, rankOf, freeArenaReroll, rerollArena, seasonDaysLeft, seasonName, teamStrength } from '../meta/arena';
 import { PVP } from '../data/pvp';
 import { nameDialog } from './nameDialog';
-import { applyDefenseLogs, buildDefense, pickOpponents, playerName, pvpOf } from '../meta/pvp';
+import { applyDefenseLogs, buildDefense, markPvpErased, pickOpponents, playerName, pvpOf } from '../meta/pvp';
 import type { PvpOpponent, RemoteDefense } from '../meta/pvp';
 import { pvpBackend } from '../net/pvpBackend';
 import { starLabel, unitById } from '../meta/collection';
@@ -334,12 +334,7 @@ export class ArenaScene extends Phaser.Scene {
           msg.setText('消しています…').setColor('#a89cb8');
           be.erase().then(
             () => {
-              const p = pvpOf(save);
-              p.optOut = true;
-              delete p.sentAt;
-              delete p.logSeen;
-              delete p.logs;
-              delete p.counted;
+              markPvpErased(save);
               persist();
               remote = null;
               if (!this.scene.isActive()) return;

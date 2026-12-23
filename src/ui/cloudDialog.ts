@@ -189,7 +189,7 @@ export function openCloud(scene: Phaser.Scene) {
           () =>
             confirmAction(
               'クラウド用アカウントを削除',
-              'Appleで再認証するとクラウドセーブと連携用IDを完全に削除します。取り消せません。この端末の進行、対戦とメールの匿名IDは残ります。',
+              'Appleで再認証するとクラウドセーブと連携用IDを完全に削除します。取り消せません。この端末の進行、対戦とメールの匿名IDは残ります（まとめて消すときは設定の「アカウントを削除」）。',
               '再認証して削除',
               async () => {
                 const manual = await cloud.disconnect(true);
