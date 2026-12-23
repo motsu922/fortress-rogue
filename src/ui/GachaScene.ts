@@ -160,7 +160,7 @@ export class GachaScene extends Phaser.Scene {
     u.add(headerBar(this, '英雄召喚', '新しい仲間を呼ぶ'));
     u.add(walletBar(this, 1256, 6, { kinds: ['gems'] }));
     u.add(menuDock(this));
-    u.add(textJP(this, 1256, 34, '所持ダイヤ', 14, COLORS.dim).setOrigin(1, 0));
+    u.add(textJP(this, 1256, 34, '所持ダイヤ', 16, COLORS.dim).setOrigin(1, 0));
 
     // 召喚は英雄だけ（装備は敵を倒すと落とす。DECISIONS 130）
     u.add(
@@ -328,7 +328,7 @@ export class GachaScene extends Phaser.Scene {
     u.add(tag);
     u.add(textPX(this, x0 + 110, top + 26, 'PICK UP', 12, 0xffffff).setOrigin(0.5));
     u.add(textPX(this, x0 + cw - 12, top + 14, 'SSR', 18, RARITY_COLOR.SSR).setOrigin(1, 0).setStroke('#1a0e06', 5));
-    if (save.tanks[id]) u.add(textJP(this, x0 + cw - 12, top + 40, `魂 ${soulCount(save, id)}個`, 15, COLORS.green).setOrigin(1, 0).setStroke('#1a0e06', 4));
+    if (save.tanks[id]) u.add(textJP(this, x0 + cw - 12, top + 40, `魂 ${soulCount(save, id)}個`, 16, COLORS.green).setOrigin(1, 0).setStroke('#1a0e06', 4));
     heroTypeIcon(this, id, x0 + 31, top + 30, 44, u);
     // 名前（立ち絵の下端に重ねる）
     if (t.epithet) u.add(textJP(this, x0 + 16, top + ph - 62, t.epithet, 16, COLORS.text).setStroke('#1a0e06', 4));
@@ -378,11 +378,11 @@ export class GachaScene extends Phaser.Scene {
       shade.fillGradientStyle(0x0c0814, 0x0c0814, 0x0c0814, 0x0c0814, 0, 0, 0.9, 0.9);
       shade.fillRect(tx + 3, ty + ah - 22, tw - 6, 22);
       c.add(shade);
-      const nm = textJP(this, tx + tw / 2, ty + ah + 4, t.name, 15, col).setOrigin(0.5, 0).setStroke('#0a0610', 4);
+      const nm = textJP(this, tx + tw / 2, ty + ah + 4, t.name, 16, col).setOrigin(0.5, 0).setStroke('#0a0610', 4);
       if (nm.width > tw - 6) nm.setScale((tw - 6) / nm.width);
       c.add(nm);
       if (t.epithet) {
-        const ep = textJP(this, tx + tw / 2, ty + ah - 3, t.epithet, 11, COLORS.text).setOrigin(0.5, 1).setStroke('#0a0610', 3);
+        const ep = textJP(this, tx + tw / 2, ty + ah - 3, t.epithet, 16, COLORS.text).setOrigin(0.5, 1).setStroke('#0a0610', 3);
         if (ep.width > tw - 8) ep.setScale((tw - 8) / ep.width);
         c.add(ep);
       }
@@ -391,7 +391,7 @@ export class GachaScene extends Phaser.Scene {
       const frame = this.add.graphics();
       frame.lineStyle(on ? 4 : 2, on ? COLORS.yellow : col, on ? 1 : 0.8).strokeRoundedRect(tx, ty, tw, th, 8);
       c.add(frame);
-      if (on) c.add(textJP(this, tx + tw - 5, ty + 5, '選択中', 12, COLORS.yellow).setOrigin(1, 0).setStroke('#0a0610', 4));
+      if (on) c.add(textJP(this, tx + tw - 5, ty + 5, '選択中', 16, COLORS.yellow).setOrigin(1, 0).setStroke('#0a0610', 4));
       const hit = this.add
         .rectangle(tx + tw / 2, ty + th / 2, tw, th, 0x000000, 0)
         .setInteractive({ useHandCursor: true })
@@ -407,7 +407,7 @@ export class GachaScene extends Phaser.Scene {
         });
       c.add(hit);
     });
-    if (save.pickup) c.add(textJP(this, x + 40, y + 618, '選択中のキャラをもう一度押すと、ピックアップを外します。', 15, COLORS.dim));
+    if (save.pickup) c.add(textJP(this, x + 40, y + 618, '選択中のキャラをもう一度押すと、ピックアップを外します。', 16, COLORS.dim));
   }
 
   /** 提供割合・天井・重複の説明（大きな文字で） */
@@ -499,7 +499,7 @@ export class GachaScene extends Phaser.Scene {
     if (hasPortrait(id)) {
       portraitInBox(this, c, id, lx + 3, y + 61, aw - 6, ah - 6, { focusY: 0.03, onTap: () => showPortraitFull(this, id) }).setName('hero-info-art');
       c.add(unitImage(this, lx + aw - 50, y + 58 + ah - 12, id, 0, 2.6 * PORTRAIT_SCALE));
-      c.add(textJP(this, lx + 8, y + 58 + ah - 8, '押すと拡大', 13, COLORS.text).setOrigin(0, 1).setStroke('#1a0e06', 4));
+      c.add(textJP(this, lx + 8, y + 58 + ah - 8, '押すと拡大', 16, COLORS.text).setOrigin(0, 1).setStroke('#1a0e06', 4));
     } else c.add(unitImage(this, lx + aw / 2, y + 58 + ah - 30, id, 0, 6 * PORTRAIT_SCALE));
     if (t.rarity === 'SSR') sparkles(this, c, lx, y + 58, aw, ah, 0xffe8a8, 4);
     c.add(textPX(this, lx + 59, y + 76, t.rarity, 18, RARITY_COLOR[t.rarity]).setStroke('#1a0e06', 5));
@@ -520,7 +520,7 @@ export class GachaScene extends Phaser.Scene {
       const bg = this.add.graphics();
       bg.fillStyle(0x000000, 0.4).fillRoundedRect(bx + 2, y + 440, sw - 4, 58, 6);
       c.add(bg);
-      c.add(textJP(this, bx + sw / 2, y + 444, k, 14, COLORS.dim).setOrigin(0.5, 0));
+      c.add(textJP(this, bx + sw / 2, y + 442, k, 16, COLORS.dim).setOrigin(0.5, 0));
       c.add(textJP(this, bx + sw / 2, y + 464, v, 22, COLORS.text).setOrigin(0.5, 0).setName(`hero-info-stat-${n}`));
     });
     c.add(textJP(this, lx, y + 512, t.description, 15, COLORS.text, { wordWrap: { width: aw, useAdvancedWrap: true }, lineSpacing: 3 }).setMaxLines(5));
@@ -558,11 +558,11 @@ export class GachaScene extends Phaser.Scene {
         const inset = icon && this.textures.exists(icon) ? 104 : 0;
         if (inset && icon) c.add(this.add.image(rx + 58, ry + rowH / 2, icon).setDisplaySize(90, 90).setName(`hero-info-icon-${n}`));
         c.add(textJP(this, rx + inset + 14, ry + 12, `${isSig ? '★ ' : ''}${weaponLabel(t, wid, WEAPONS[wid].name)}`, 21, isSig ? COLORS.yellow : COLORS.text).setName(`hero-info-skill-${n}`));
-        if (w.instant) c.add(textJP(this, rx + rw - 14, ry + 14, '押すだけで発動', 14, COLORS.cyan).setOrigin(1, 0));
+        if (w.instant) c.add(textJP(this, rx + rw - 14, ry + 14, '押すだけで発動', 16, COLORS.cyan).setOrigin(1, 0));
         const lines = Math.max(1, Math.floor((rowH - 84) / 20));
         c.add(textJP(this, rx + inset + 14, ry + 42, (statSkillText(t.statSkill, wid) ? `${statSkillText(t.statSkill, wid)}\n` : '') + weaponDescription(t, w), 15, COLORS.text, { wordWrap: { width: rw - inset - 28, useAdvancedWrap: true }, lineSpacing: 2 }).setMaxLines(lines));
         const st = skillStats(w, { firepower: t.firepower, lv: 1, turnCd: cooldownTurns(w, DEFAULT_DELAYS), defense: t.defense }).join('　');
-        c.add(textJP(this, rx + inset + 14, ry + rowH - 34, st, 15, COLORS.green, { wordWrap: { width: rw - inset - 28, useAdvancedWrap: true } }).setMaxLines(1));
+        c.add(textJP(this, rx + inset + 14, ry + rowH - 34, st, 16, COLORS.green, { wordWrap: { width: rw - inset - 28, useAdvancedWrap: true } }).setMaxLines(1));
       });
       // 全部はタップで大きく読める
       zoomArea(this, c, rx, top, rw, bottom - top, () => ({
@@ -768,7 +768,9 @@ export class GachaScene extends Phaser.Scene {
       sr.x = -sr.getBounds().width / 2;
       c.add(sr);
     }
-    c.add(textJP(this, 0, h * 0.14 + (big ? 36 : 26), sub, big ? 15 : 12, COLORS.dim).setOrigin(0.5, 0));
+    const subT = textJP(this, 0, h * 0.14 + (big ? 36 : 26), sub, big || !r.gear ? 16 : 15, COLORS.dim).setOrigin(0.5, 0);
+    if (subT.width > w - 22) subT.setScale((w - 22) / subT.width);
+    c.add(subT);
     let tag = '';
     let tagCol: number = COLORS.text;
     if (r.isNew) {
@@ -799,7 +801,7 @@ export class GachaScene extends Phaser.Scene {
     if (r.gear) {
       c.add(textJP(this, 0, h * 0.14 + (big ? 62 : 44), `Lv${gearLv(r.gear)}  ${mainShort(r.gear)}  ＋${r.gear.opts.length}`, big ? 20 : 15, COLORS.green).setOrigin(0.5, 0));
     }
-    if (r.pity) c.add(textPX(this, w / 2 - 10, -h / 2 + 12, 'PITY', 9, COLORS.yellow).setOrigin(1, 0));
+    if (r.pity) c.add(textPX(this, w / 2 - 10, -h / 2 + 12, 'PITY', 12, COLORS.yellow).setOrigin(1, 0));
     return c;
   }
 }
