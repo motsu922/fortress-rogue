@@ -67,12 +67,12 @@ describe('状態の反応', () => {
 });
 
 describe('4人の個性', () => {
-  it('ハルモニアの子守歌：眠らせた敵への仲間の一撃 ×1.5', () => {
+  it('ハルモニアの子守歌：眠らせた敵への仲間の一撃 ×1.7（DECISIONS 691）', () => {
     const b = new Battle(setup(['harmonia', 'storm'], ['guardian']));
     const foe = b.tanks[2];
     detonate(b, 0, 'sleep_pollen', foe.x, foe.y - 10, foe.id);
     expect(foe.asleep).toBe(true);
-    expect(I(b).incomingMult(b.tanks[1], foe)).toBeCloseTo(1.5);
+    expect(I(b).incomingMult(b.tanks[1], foe)).toBeCloseTo(1.7);
   });
   it('エルドの祈りの鐘：HPが半分以下の仲間は攻撃アップが大きい', () => {
     const b = new Battle(setup(['twilight_priest', 'storm'], ['guardian']));

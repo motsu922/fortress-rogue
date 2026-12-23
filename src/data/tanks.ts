@@ -188,6 +188,8 @@ export interface TankDef {
   airAmbush?: number;
   /** 後衛狩り（ミャオ。DECISIONS 437）：近接でない敵への跳び掛かりの倍率（ターン制では手番の最初の跳び掛かりだけ。DECISIONS 687） */
   rangedHunt?: number;
+  /** 隠れ身はその手番の行動（ターン制。攻撃した手番には使えず、使うと手番が終わる。ミャオ。DECISIONS 691） */
+  hideEndsTurn?: boolean;
   /** わざごとの頭の倍率の上乗せ（グレイヴの狙撃など。DECISIONS 687） */
   weaponHeadAdd?: Partial<Record<WeaponId, number>>;
   /** ステータスで効くわざ（DECISIONS 439）：weapon のわざに、kind のステータス × mult が効く */
@@ -1098,7 +1100,7 @@ const LIMITED: TankDef[] = [
     weaponNames: { normal: '月光弾', moon_thunder: '月雷', moon_night: '満月の夜' } }),
   limited('vulcan', { id: 'star_princess', rarity: 'SSR', name: 'アストレア', epithet: '星詠みの皇女', nameEn: 'ASTRAEA', role: '空間・流星',
     description: '星の門を開く亡国の皇女。安全な場所から撃ち、敵の背後に開いた門から流星を落とす。',
-    firepower: 1.22, weapons: ['normal', 'star_gate', 'airstrike'], signature: 'star_gate', homing: { range: 90, turnDeg: 110, head: true },
+    firepower: 1.45, weapons: ['normal', 'star_gate', 'airstrike'], signature: 'star_gate', homing: { range: 90, turnDeg: 110, head: true },
     trait: { name: '流星', text: '星弾は敵の頭へ曲がる・自分の門を通った弾は流星になり、威力 +50%・爆発が広い' },
     weaponNames: { normal: '星弾', star_gate: '星門', airstrike: '流星群' } }),
   // ── 錬金術師 ──
@@ -1120,9 +1122,10 @@ const LIMITED: TankDef[] = [
   // ── 盗賊 ──
   limited('phantom', { id: 'cat_blades', rarity: 'SR', name: 'ミャオ', epithet: '猫耳の双剣士', nameEn: 'MYAO', role: '近接・奇襲',
     description: '気まぐれな猫族の双剣使い。弧を描いて跳び、触れた敵を次々と斬り抜ける。猫の爪で斬られた敵はしばらく動きが鈍る。',
-    maxHp: 1140, antiAir: 3, groundAura: 1, airAmbush: 3, rangedHunt: 1.8, weapons: ['stab', 'swap_blade', 'ambush'], stabEffect: { kind: 'slow', amount: 90 }, signature: 'swap_blade', catLanding: { fullDrop: 200, max: 2 },
+    maxHp: 1140, antiAir: 3, groundAura: 1, airAmbush: 3, rangedHunt: 1.8, hideEndsTurn: true, weapons: ['stab', 'swap_blade', 'ambush'], stabEffect: { kind: 'slow', amount: 90 }, signature: 'swap_blade', catLanding: { fullDrop: 200, max: 2 },
     trait: { name: '猫の着地', text: '高い所から跳び掛かるほど強い（跳んだ所から200下で最大×2）・当たった敵にスロウ・跳ぶのに移動力不要・当てると移動力が戻る・手番の最初の跳び掛かりは近接でない敵（後衛）に1.8倍・空を飛ぶ・宙にいる敵への跳び掛かりは3倍・いるだけで敵は羽ばたき・肩代わりができない・空から近くに降りてきた敵を斬り返す' },
-    weaponNames: { stab: '猫跳び', swap_blade: '猫だまし', ambush: '猫隠れ' } }),
+    weaponNames: { stab: '猫跳び', swap_blade: '猫だまし', ambush: '猫隠れ' },
+    weaponDescriptions: { ambush: '狙わずに押すだけ。その場で身を隠し、次の自分の手番まで攻撃を受けない。攻撃すると姿を現す。攻撃した手番には使えず、使うとその手番は終わる。2手番に1回使える。' } }),
   limited('phantom', { id: 'shadow_assassin', rarity: 'SSR', name: 'シェイド', epithet: '影走りの暗殺者', nameEn: 'SHADE', role: '近接・暗殺',
     description: '名も顔も捨てた暗殺者。毒を塗った刃で刺し、影に分身を残して攻撃をかわし、弱った敵を背後から一撃で仕留める。',
     maxHp: 1300, firepower: 1.5, delayMult: 0.75, weapons: ['stab', 'snare', 'decoy'], assassinate: 0.3, backstab: 1.25, alwaysBehind: true, stabEffect: { kind: 'poison', turns: 3, damage: 100 },
@@ -1146,7 +1149,7 @@ const LIMITED: TankDef[] = [
     weaponNames: { life_drain: '黄昏の吸命', repair: '黄昏の癒し', rally: '祈りの鐘' } }),
   limited('medic', { id: 'flower_fairy', rarity: 'SSR', name: 'フローラ', epithet: '花舞の妖精姫', nameEn: 'FLORA', role: '眠り・開花',
     description: '花畑の妖精の姫。花粉で毒と眠りを与え、開花で敵全員を攻撃する。弱体を重ねるほど花が強く咲く。',
-    maxHp: 1250, firepower: 1.15, initiative: 8, delayMult: 0.8,
+    maxHp: 1550, firepower: 1.28, initiative: 8, delayMult: 0.8,
     weapons: ['sleep_pollen', 'repair', 'bloom'], signature: 'bloom', regen: undefined, healRegen: { turns: 3, pct: 0.05 },
     trait: { name: '花の加護', text: '開花は敵ごとに弱体の数で威力が上がる。花粉で種を最低2個まく。味方の状態異常でも増える（敵ごとに3個まで）。開花で種を使い、1個につき自分のHPを5%回復（最大15%）。種が多いほど癒しの花も強まり、癒した仲間に毎手番5%の再生' },
     weaponNames: { sleep_pollen: '眠りの花粉', repair: '癒しの花', bloom: '開花' } }),
@@ -1199,8 +1202,8 @@ const LIMITED: TankDef[] = [
     weaponNames: { normal: '光弾', repair: '癒しの祈り', revive: '復活の祈り' } }),
   limited('medic', { id: 'harmonia', rarity: 'SSR', name: 'ハルモニア', epithet: '星詠みの歌姫', nameEn: 'HARMONIA', role: '手番・支援',
     description: '星の竪琴を奏でる歌姫。歌声で仲間をもう一度舞台に立たせ、子守歌で敵を眠らせる。',
-    maxHp: 950, firepower: 1, weapons: ['normal', 'encore', 'sleep_pollen'], signature: 'encore', lullaby: 1.5,
-    trait: { name: '星の子守歌', text: 'アンコールで仲間の手番をすぐもう一度・子守歌で眠らせた敵を起こす一撃は、誰が当てても1.5倍' },
+    maxHp: 1200, firepower: 1.32, weapons: ['normal', 'encore', 'sleep_pollen'], signature: 'encore', lullaby: 1.7,
+    trait: { name: '星の子守歌', text: 'アンコールで仲間の手番をすぐもう一度・子守歌で眠らせた敵を起こす一撃は、誰が当てても1.7倍' },
     weaponNames: { normal: '音符の弾', sleep_pollen: '子守歌' } }),
   limited('vulcan_titan', { id: 'marionetta', rarity: 'SSR', name: 'マリオネッタ', epithet: '人形劇の女王', nameEn: 'MARIONETTA', role: '使い魔・号令',
     description: '千の糸を操る人形劇団の座長。幕が上がるときにはもう、からくり騎士が舞台に立っている。糸で絡め取った敵へ、騎士がすかさず斬りかかる。号令ひとつで、味方の使い魔すべてが勢いづく。',
@@ -1221,7 +1224,7 @@ const LIMITED: TankDef[] = [
     trait: { name: 'くっつき', text: '大磁石は自分の次の手番まで残り、そばで手番を始めた敵をもう一度引き寄せる・磁力の印の敵は引き寄せが2倍の距離から届き、2体以上を巻き込む爆発で受けるダメージが1.2倍' } }),
   limited('vulcan', { id: 'firework_maker', rarity: 'SSR', name: 'ヒバナ', epithet: '花火職人', nameEn: 'HIBANA', role: '範囲・爆発',
     description: '大きな花火筒を担いだ花火職人の娘。巻き込む敵が多いほど、花火は大きく咲く。磁石使いと組めば、戦場に大輪が咲く。',
-    maxHp: 1000, firepower: 1.15, weapons: ['firework', 'starmine', 'night_fireworks'], signature: 'starmine', crowdBlast: [1.25, 1.5, 1.75],
+    maxHp: 1080, firepower: 1.24, weapons: ['firework', 'starmine', 'night_fireworks'], signature: 'starmine', crowdBlast: [1.25, 1.5, 1.75],
     barrelStyle: 'bomb', projectile: 'bomb',
     palette: { dark: '#2a0a20', mid: '#6a1a4a', light: '#ff7040', hi: '#fff0a0', accent: '#ff60c0', neon: 0xffb040 },
     trait: { name: '大輪の花火', text: '1つの爆発で巻き込んだ敵の数で威力が上がる：2体 ×1.25・3体 ×1.5・4体以上 ×1.75' } }),
@@ -1296,7 +1299,7 @@ const LIMITED: TankDef[] = [
     trait: { name: '忍び足', text: '跳ぶときの移動力消費がなく、フックの消費は半分。影渡りで次の手番まで分身が一撃を防ぎ、次の手番までの待ち時間が半分。' } }),
   limited('vulcan', { id: 'glen', rarity: 'SSR', name: 'グレン', epithet: '火竜の拳士', nameEn: 'GLEN', role: '変身・火力',
     description: '火山の火口で竜の拳を授かった戦士。火の海に踏み込むと黒い鱗が全身を覆い、火竜の姿で豪炎を吐く。',
-    maxHp: 1260, firepower: 1.16, defense: 52, initiative: 24, moveRange: 115, moveSpeed: 48, jumpMult: 1, craterMult: 1,
+    maxHp: 1420, firepower: 1.36, defense: 52, initiative: 24, moveRange: 115, moveSpeed: 48, jumpMult: 1, craterMult: 1,
     weapons: ['normal', 'fire_field', 'flame_wave'], signature: 'flame_wave', homing: undefined,
     weaponNames: { normal: '火拳', fire_field: '火竜の巣', flame_wave: '竜炎の咆哮' },
     weaponDescriptions: {
