@@ -1,0 +1,859 @@
+{
+ "frames": [
+  {
+   "filename": "fx-burst-pillar 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 1.png",
+   "frame": {
+    "x": 216,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 2.png",
+   "frame": {
+    "x": 432,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 3.png",
+   "frame": {
+    "x": 648,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 4.png",
+   "frame": {
+    "x": 864,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 5.png",
+   "frame": {
+    "x": 1080,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 6.png",
+   "frame": {
+    "x": 0,
+    "y": 204,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 7.png",
+   "frame": {
+    "x": 216,
+    "y": 204,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 8.png",
+   "frame": {
+    "x": 432,
+    "y": 204,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 9.png",
+   "frame": {
+    "x": 648,
+    "y": 204,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 10.png",
+   "frame": {
+    "x": 864,
+    "y": 204,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 11.png",
+   "frame": {
+    "x": 1080,
+    "y": 204,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 12.png",
+   "frame": {
+    "x": 0,
+    "y": 408,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 13.png",
+   "frame": {
+    "x": 216,
+    "y": 408,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 14.png",
+   "frame": {
+    "x": 432,
+    "y": 408,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 15.png",
+   "frame": {
+    "x": 648,
+    "y": 408,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 16.png",
+   "frame": {
+    "x": 864,
+    "y": 408,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 17.png",
+   "frame": {
+    "x": 1080,
+    "y": 408,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 18.png",
+   "frame": {
+    "x": 0,
+    "y": 612,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 19.png",
+   "frame": {
+    "x": 216,
+    "y": 612,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 20.png",
+   "frame": {
+    "x": 432,
+    "y": 612,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 21.png",
+   "frame": {
+    "x": 648,
+    "y": 612,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 22.png",
+   "frame": {
+    "x": 864,
+    "y": 612,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 23.png",
+   "frame": {
+    "x": 1080,
+    "y": 612,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 24.png",
+   "frame": {
+    "x": 0,
+    "y": 816,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 25.png",
+   "frame": {
+    "x": 216,
+    "y": 816,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 26.png",
+   "frame": {
+    "x": 432,
+    "y": 816,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 27.png",
+   "frame": {
+    "x": 648,
+    "y": 816,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 28.png",
+   "frame": {
+    "x": 864,
+    "y": 816,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 29.png",
+   "frame": {
+    "x": 1080,
+    "y": 816,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 30.png",
+   "frame": {
+    "x": 0,
+    "y": 1020,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-pillar 31.png",
+   "frame": {
+    "x": 216,
+    "y": 1020,
+    "w": 216,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 204
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.9117647058823529
+   },
+   "duration": 111
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fx-burst-pillar.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1296,
+   "h": 1224
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 108,
+   "y": 186
+  },
+  "frameTags": [
+   {
+    "name": "fx-burst-pillar",
+    "from": 0,
+    "to": 31,
+    "direction": "forward"
+   }
+  ]
+ }
+}

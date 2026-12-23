@@ -1,0 +1,859 @@
+{
+ "frames": [
+  {
+   "filename": "fx-burst-frost 0.png",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 1.png",
+   "frame": {
+    "x": 144,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 2.png",
+   "frame": {
+    "x": 288,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 3.png",
+   "frame": {
+    "x": 432,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 4.png",
+   "frame": {
+    "x": 576,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 5.png",
+   "frame": {
+    "x": 720,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 6.png",
+   "frame": {
+    "x": 0,
+    "y": 72,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 7.png",
+   "frame": {
+    "x": 144,
+    "y": 72,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 8.png",
+   "frame": {
+    "x": 288,
+    "y": 72,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 9.png",
+   "frame": {
+    "x": 432,
+    "y": 72,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 10.png",
+   "frame": {
+    "x": 576,
+    "y": 72,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 11.png",
+   "frame": {
+    "x": 720,
+    "y": 72,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 12.png",
+   "frame": {
+    "x": 0,
+    "y": 144,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 13.png",
+   "frame": {
+    "x": 144,
+    "y": 144,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 14.png",
+   "frame": {
+    "x": 288,
+    "y": 144,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 15.png",
+   "frame": {
+    "x": 432,
+    "y": 144,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 16.png",
+   "frame": {
+    "x": 576,
+    "y": 144,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 17.png",
+   "frame": {
+    "x": 720,
+    "y": 144,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 18.png",
+   "frame": {
+    "x": 0,
+    "y": 216,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 19.png",
+   "frame": {
+    "x": 144,
+    "y": 216,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 20.png",
+   "frame": {
+    "x": 288,
+    "y": 216,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 21.png",
+   "frame": {
+    "x": 432,
+    "y": 216,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 22.png",
+   "frame": {
+    "x": 576,
+    "y": 216,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 23.png",
+   "frame": {
+    "x": 720,
+    "y": 216,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 24.png",
+   "frame": {
+    "x": 0,
+    "y": 288,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 25.png",
+   "frame": {
+    "x": 144,
+    "y": 288,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 26.png",
+   "frame": {
+    "x": 288,
+    "y": 288,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 27.png",
+   "frame": {
+    "x": 432,
+    "y": 288,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 28.png",
+   "frame": {
+    "x": 576,
+    "y": 288,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 29.png",
+   "frame": {
+    "x": 720,
+    "y": 288,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 30.png",
+   "frame": {
+    "x": 0,
+    "y": 360,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  },
+  {
+   "filename": "fx-burst-frost 31.png",
+   "frame": {
+    "x": 144,
+    "y": 360,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 144,
+    "h": 72
+   },
+   "pivot": {
+    "x": 0.5,
+    "y": 0.7777777777777778
+   },
+   "duration": 111
+  }
+ ],
+ "meta": {
+  "app": "PixelLab VFX Creator",
+  "image": "fx-burst-frost.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 864,
+   "h": 432
+  },
+  "scale": "1",
+  "anchor": {
+   "kind": "origin",
+   "x": 72,
+   "y": 56
+  },
+  "frameTags": [
+   {
+    "name": "fx-burst-frost",
+    "from": 0,
+    "to": 31,
+    "direction": "forward"
+   }
+  ]
+ }
+}
