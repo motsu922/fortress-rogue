@@ -940,6 +940,8 @@ export class HudScene extends Phaser.Scene {
     this.fireHold = { pointer: p, since: performance.now(), mode: bs.aimable ? 'pending' : 'tap',
       unit: a.id, turn: b.turn, weapon: a.weaponId };
     this.pullZone!.input!.enabled = true;
+    // 押した瞬間に狙いモードへ（DECISIONS 671）。次の描画を待たない
+    this.checkHold();
     return true;
   }
 
@@ -1114,7 +1116,7 @@ export class HudScene extends Phaser.Scene {
     }
     const label = waiting ? '準備中' : !mine ? '発射' : !bs.aimable ? '発動' : this.holdingAim
       ? this.twoHandedAim ? '離すと\n取消' : this.pullReady ? '離して\n発射' : '引いて\n狙う'
-      : pressing ? 'そのまま' : '発射\n長押し';
+      : pressing ? 'そのまま' : '押して\n狙う';
     this.fireLabel?.setText(label).setAlpha(mine || waiting ? 1 : 0.5);
     const fs = mine && bs.aimable ? '23px' : '28px';
     if (this.fireLabel && this.fireLabel.style.fontSize !== fs) this.fireLabel.setFontSize(fs).setAlign('center');
@@ -1512,7 +1514,7 @@ export class HudScene extends Phaser.Scene {
       this.holdingAim ? (this.pullReady ? '中心に戻すと狙いを終了' : '押したまま、左手で弦を引こう') :
       a?.weaponId === 'bloom' ? '弱体2個目・3個目で威力大アップ' :
       a?.weaponId === 'grand_finale' ? '撃てる使い魔が2体以上で初撃強化' : !on ? '発動ボタンをタップ' :
-      bs.powerCharge ? 'スペースキーで決定' : '「発射」を0.5秒長押しで狙う';
+      bs.powerCharge ? 'スペースキーで決定' : '「発射」を押したまま、もう一方の指で引く';
     if (this.powerHint.text !== hint) this.powerHint.setText(hint);
   }
 
@@ -1914,8 +1916,8 @@ export class HudScene extends Phaser.Scene {
     const title = this.pullReady ? '③ 引いた指を離して試し撃ち' : this.holdingAim ? '② 撃ちたい方向と逆に引こう'
       : tried ? trial.count + '回目　' + trial.feedback : '① 狙いの練習　何度でも試せます';
     const hint = !this.bs.aimable ? '右の札で、狙って撃てるわざを選ぼう'
-      : !this.holdingAim ? tried ? 'もう一度「発射」を長押しして、角度や強さを変えよう。\n練習を終えるときは「本番へ」。'
-        : '右下の「発射」を右の親指で0.5秒押し続けよう。\n練習中は敵のHPも手番も減りません。'
+      : !this.holdingAim ? tried ? 'もう一度「発射」を押して、角度や強さを変えよう。\n練習を終えるときは「本番へ」。'
+        : '右下の「発射」を右の親指で押したままにしよう。\n練習中は敵のHPも手番も減りません。'
       : !this.pullReady ? '右指はそのまま。左指で画面を左下に引くと右上へ。\n' +
         (this.bs.iaiBodies ? '居合いは引く方向だけで狙えるよ。' : '長く引くほど強く、短く引くほど弱く飛ぶよ。')
       : this.twoHandedAim ? '左指を離すと試射。右指を先に離すと取り消し。\n' +

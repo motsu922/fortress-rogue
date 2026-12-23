@@ -38,9 +38,13 @@ export function steadyReleaseAim(trail: readonly AimSample[], now: number, curre
 export type AimSensitivity = 'slow' | 'normal' | 'fast';
 export type AimFeedback = 'off' | 'major' | 'all';
 
-/** 狙いに入る長押しと、精密に切り替える静止時間は別々に測る。 */
-export const FIRE_HOLD_MS = 500;
+/**
+ * 狙いに入るまでの押す時間。0 なら押した瞬間に狙いモード（有輝さん「長押しなしで、押したらすぐに狙いモードに移行」DECISIONS 671。以前は 500ms：596）。
+ * 精密に切り替える静止時間とは別に測る。
+ */
+export const FIRE_HOLD_MS = 0;
 export function fireHoldProgress(elapsedMs: number): number {
+  if (FIRE_HOLD_MS <= 0) return 1;
   return Math.max(0, Math.min(1, elapsedMs / FIRE_HOLD_MS));
 }
 

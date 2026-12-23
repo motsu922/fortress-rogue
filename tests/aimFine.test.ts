@@ -202,8 +202,8 @@ describe('狙いの調整（DECISIONS 522）', () => {
   });
 });
 
-describe('発射ボタンの長押し（DECISIONS 596）', () => {
-  it.each([[-1, 0], [0, 0], [250, .5], [499, .998], [500, 1], [1300, 1]])(
+describe('発射ボタンは押した瞬間に狙いモード（DECISIONS 671。以前は 500ms の長押し：596）', () => {
+  it.each([[0, 1], [1, 1], [250, 1], [1300, 1]])(
     '%d ms での進み具合は %d', (ms, fraction) => expect(fireHoldProgress(ms)).toBe(fraction));
   it('押していた指を精密に切り替えても、なぞっていたなら「なぞった」のまま', () => {
     const t = new FineAimTracker(100, 100, { angle: 30, facing: 1 });
