@@ -78,7 +78,6 @@ export class TankView {
     return true;
   }
   /** 一度きりの動作（発動・被弾）と、その経過時間 */
-  private idleLoop = false;
   private oneShot: { anim: 'attack' | 'hit' | 'cast'; t: number } | null = null;
   private anim: AnimName = 'idle';
   private animT = 0;
@@ -114,9 +113,7 @@ export class TankView {
     this.lastX = state.x;
     this.shownHp = state.hp;
     const def = TANKS[state.defId];
-    const boss = chapterSheet(state.defId, bossStage);
-    this.idleLoop = !!boss; // 章ボスだけ待機も動かす（DECISIONS 661。ほかは1コマ目で止める決まり、49）
-    this.sheet = boss ?? sheetFor(state.defId, state.pilotId);
+    this.sheet = chapterSheet(state.defId, bossStage) ?? sheetFor(state.defId, state.pilotId);
     this.barrel = scene.add.image(0, 0, this.sheet && !this.sheet.def.weaponLayer ? '__WHITE' : barrelTextureKey(state.defId, colorIndex)).setDepth(19);
     this.barrel.setOrigin(weaponOrigin(def), 0.5).setScale(UNIT_SCALE);
     if (this.sheet) {
@@ -278,8 +275,8 @@ export class TankView {
     const single = !this.sheet || this.sheet.anims[this.anim].frames <= 1;
     if (this.sheet) {
       // 画像素材：コマを再生（撃破は最後のコマで止める）
-      // 待機中は動かさない（待機の1コマ目で止める）
-      const { index } = frameAt(this.sheet, this.anim, this.anim === 'idle' ? (this.idleLoop ? this.animT : 0) : this.anim === 'death' ? this.deathT : this.anim === 'attack' || this.anim === 'hit' || this.anim === 'cast' ? shotT : this.animT);
+      // 待機も本人の待機モーションを繰り返す（DECISIONS 662。前は1コマ目で止めていた、49）
+      const { index } = frameAt(this.sheet, this.anim, this.anim === 'death' ? this.deathT : this.anim === 'attack' || this.anim === 'hit' || this.anim === 'cast' ? shotT : this.animT);
       this.body.setTexture(this.sheet.key, index);
       if (this.anim === 'death' && !single) rot = 0;
     }
