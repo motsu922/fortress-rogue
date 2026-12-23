@@ -154,6 +154,8 @@ export interface ButtonOptions {
   bare?: boolean;
   /** 枠なしのとき、触っていない間の濃さ（既定 0.5。戦場に重ならない所に置くボタンは 1） */
   bareAlpha?: number;
+  /** 補助操作用。金具を省き、選択時だけ縁を強める。 */
+  simple?: boolean;
   /** 板を絵にする（テクスチャキー。読み込めていなければ今までの板） */
   plate?: string;
   /** 主な行き先・出陣を深紅と金の装飾で示す。 */
@@ -341,6 +343,13 @@ export class NeonButton extends Phaser.GameObjects.Container {
       this.setScale(this.pressed ? 0.96 : 1);
       // 戦場の上に重なるので半透明（後ろの敵が見える）。選んでいる・押している間だけ濃く
       this.setAlpha(!this.enabledFlag ? 0.2 : this.pressed ? 0.9 : this.selectedFlag ? 0.68 : (this.opts.bareAlpha ?? 0.5));
+      return;
+    }
+    if (this.opts.simple) {
+      const edge = hot ? GOLD : accent;
+      g.fillStyle(fill, hot ? 1 : 0.88).fillRoundedRect(-w / 2, -h / 2, w, h, 12);
+      g.lineStyle(hot ? 3 : 1.5, edge, hot ? 1 : 0.48).strokeRoundedRect(-w / 2, -h / 2, w, h, 12);
+      this.label.setColor(css(this.selectedFlag ? COLORS.yellow : COLORS.text));
       return;
     }
     if (this.plateImg) {

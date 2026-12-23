@@ -2039,14 +2039,14 @@ test('編成から強化と装備変更を往復し、控えは交代を選ぶ�
 
 test('編成と装備：横送りは詳細を開かず、表示中の品を選ぶ', async ({ page }) => {
   await lowQuality(page);
-  await page.addInitScript(() => {
+  await page.addInitScript((ids: string[]) => {
     const gear = Array.from({ length: 10 }, (_, i) => ({ uid: `g${i + 1}`, id: 'hal', lv: 1, q: 0.5, opts: [] }));
     localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({
       version: 1, gearRule: 2, starRule: 2, gear, tutorial: { battle: true },
-      units: [{ uid: 'u1', tank: 'storm', xp: 0, stars: 3, skills: {} }],
+      units: ids.map((tank, i) => ({ uid: 'u' + (i + 1), tank, xp: 0, stars: 3, skills: {} })),
       team: [{ tank: 'storm', unit: 'u1', gear: 'g1', pilot: 'hal' }],
     }));
-  });
+  }, ['storm', ...HERO_LIST.filter(h => h.id !== 'storm').slice(0, 10).map(h => h.id)]);
   const state = () => page.evaluate(() => {
     const scene = (window as unknown as { __game: Phaser.Game }).__game.scene.getScene('Select');
     const s = scene as unknown as { page: number; pages: unknown[]; gearPage: number; gearFocus: string | null; modal: unknown };
@@ -2058,6 +2058,10 @@ test('編成と装備：横送りは詳細を開かず、表示中の品を選�
   await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Select'));
   const start = await state();
   expect(start.pages).toBeGreaterThan(1);
+  expect(await page.evaluate(() => {
+    const scene = (window as unknown as { __game: Phaser.Game }).__game.scene.getScene('Select');
+    return (scene.children.getByName('page-next') as Phaser.GameObjects.Container).visible;
+  })).toBe(true);
   await dragLogical(page, 720, 352, -370, 0);
   expect(await state()).toMatchObject({ page: (start.page + 1) % start.pages, modal: false });
   await tapNamedIn(page, 'Select', 'equip-0');

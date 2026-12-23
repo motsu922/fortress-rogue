@@ -28,7 +28,6 @@ import { fusionCost } from '../meta/progression';
 import { gearIcon } from './gearIcon';
 import { effectText, mainShort, gearLv } from '../meta/gear';
 import { GEAR_KEY, GEAR_MAIN } from '../data/gear';
-import { powerSaveMaxOn } from './settings';
 import { loadMenuBg, menuBg } from './menuBg';
 import { services } from './services';
 import { COLORS, NeonButton, drawCard, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn, linkIconRow, zoomArea } from './widgets';
@@ -164,7 +163,7 @@ export class GachaScene extends Phaser.Scene {
 
     // 召喚は英雄だけ（装備は敵を倒すと落とす。DECISIONS 130）
     u.add(
-      new NeonButton(this, 1090, 100, { w: 260, h: 62, label: '提供割合・天井', size: 20, accent: COLORS.dim, onPress: () => this.openRates() }).setName('gacha-rates'),
+      new NeonButton(this, 1090, 100, { w: 260, h: 62, simple: true, label: '提供割合・天井', size: 20, accent: COLORS.dim, onPress: () => this.openRates() }).setName('gacha-rates'),
     );
 
     const b = this.banner;
@@ -186,7 +185,7 @@ export class GachaScene extends Phaser.Scene {
       new NeonButton(this, 680, 98, {
         w: 300,
         h: 56,
-        label: pk ? `ピックアップ：${pk.name}` : 'ピックアップを選ぶ',
+        simple: true, label: pk ? `ピックアップ：${pk.name}` : 'ピックアップを選ぶ',
         sub: pk ? `${pk.rarity} が出たら ${Math.round(GACHA.pickupShare * 100)}% でこのキャラ` : '好きなキャラを出やすく',
         size: pk && pk.name.length > 6 ? 17 : 20,
         accent: pk ? RARITY_COLOR[pk.rarity] : COLORS.green,
@@ -236,7 +235,7 @@ export class GachaScene extends Phaser.Scene {
       this.tweens.add({ targets: halo, alpha: 0.1, duration: 900, yoyo: true, repeat: -1 });
     }
     if (save.gems < pullCost(1)) u.add(textJP(this, 640, 700, 'ダイヤが足りません。遠征を踏破すると多く手に入ります。', 16, COLORS.red).setOrigin(0.5, 0));
-    u.add(new NeonButton(this, 120, 652, { w: 190, h: 62, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.leave() }).setName('gacha-back'));
+    u.add(new NeonButton(this, 120, 652, { w: 190, h: 62, simple: true, label: '戻る', size: 24, accent: COLORS.magenta, onPress: () => this.leave() }).setName('gacha-back'));
     if (tickets) {
       const tk = new NeonButton(this, 975, 652, {
         w: 230,
@@ -254,7 +253,7 @@ export class GachaScene extends Phaser.Scene {
       new NeonButton(this, tickets ? 1180 : 1160, 652, {
         w: tickets ? 150 : 190,
         h: 62,
-        label: '編成へ',
+        simple: true, label: '編成へ',
         size: 22,
         accent: COLORS.cyan,
         onPress: () => this.toSelect(),
@@ -308,9 +307,9 @@ export class GachaScene extends Phaser.Scene {
       }
       this.textures.addCanvas(skyKey, cv);
     }
-    u.add(this.add.image(cx, top + 135, skyKey).setTint([0x70bcff, 0xf798d8, 0xbd9bff][i % 3]));
+    const ph = ch - 84;
+    u.add(this.add.image(cx, top + 4 + ph / 2, skyKey).setDisplaySize(cw - 8, ph).setTint([0x70bcff, 0xf798d8, 0xbd9bff][i % 3]));
     // 立ち絵（押すと全画面）。絵の無いキャラはドット絵を大きく
-    const ph = 262;
     if (hasPortrait(id)) portraitInBox(this, u, id, x0 + 4, top + 4, cw - 8, ph, { focusY: 0.03, onTap: () => showPortraitFull(this, id) }).setName(`featured-art-${i}`);
     else u.add(unitImage(this, cx, top + ph - 10, id, 0, 5 * PORTRAIT_SCALE));
     // 立ち絵の下を暗くして文字を読みやすく
@@ -319,14 +318,8 @@ export class GachaScene extends Phaser.Scene {
     shade.fillRect(x0 + 4, top + ph - 70, cw - 8, 70);
     shade.fillStyle(0x151329, 1).fillRect(x0 + 4, top + ph, cw - 8, ch - ph - 5);
     shade.lineStyle(2, 0xf4c979).lineBetween(x0 + 6, top + ph, x0 + cw - 6, top + ph);
-    shade.fillStyle(0x30223d, 1).fillRoundedRect(x0 + 11, top + ch - 59, cw - 22, 46, 7);
     u.add(shade);
-    if (!powerSaveMaxOn()) sparkles(this, u, x0, top, cw, ph, 0xffe8a8, 3);
-    // 札の上：PICK UP・SSR・入手済み
-    const tag = this.add.graphics();
-    tag.fillStyle(0xc02848, 1).fillRoundedRect(x0 + 58, top + 12, 104, 28, 6);
-    u.add(tag);
-    u.add(textPX(this, x0 + 110, top + 26, 'PICK UP', 12, 0xffffff).setOrigin(0.5));
+    // 自分で指定するピックアップと区別する
     u.add(textPX(this, x0 + cw - 12, top + 14, 'SSR', 18, RARITY_COLOR.SSR).setOrigin(1, 0).setStroke('#1a0e06', 5));
     if (save.tanks[id]) u.add(textJP(this, x0 + cw - 12, top + 40, `魂 ${soulCount(save, id)}個`, 15, COLORS.green).setOrigin(1, 0).setStroke('#1a0e06', 4));
     heroTypeIcon(this, id, x0 + 31, top + 30, 44, u);
@@ -334,14 +327,12 @@ export class GachaScene extends Phaser.Scene {
     if (t.epithet) u.add(textJP(this, x0 + 16, top + ph - 62, t.epithet, 16, COLORS.text).setStroke('#1a0e06', 4));
     u.add(textJP(this, x0 + 16, top + ph - 40, t.name, 30, RARITY_COLOR.SSR).setStroke('#1a0e06', 6));
     u.add(textJP(this, x0 + cw - 14, top + ph - 30, t.role, 16, COLORS.text).setOrigin(1, 0).setStroke('#1a0e06', 4));
-    // 特徴だけ（ステータス・わざの数値は「詳しく」に。DECISIONS 420）
-    const sy = top + ph + 16;
-    u.add(textJP(this, x0 + 16, sy, t.description, 17, COLORS.text, { wordWrap: { width: cw - 32, useAdvancedWrap: true }, lineSpacing: 3 }).setMaxLines(5).setName(`featured-desc-${i}`));
+    // 長い紹介文は詳細画面で読む。
     // 押すだけの固有スキルがあればそれ、無ければ★のわざ（名前だけ）
     const sig = t.weapons.find((wid) => WEAPONS[wid].instant) ?? (t.signature && t.weapons.includes(t.signature) ? t.signature : t.weapons[t.weapons.length - 1]);
-    u.add(textJP(this, x0 + 24, top + ch - 48, `★ ${weaponLabel(t, sig, WEAPONS[sig].name)}`, 18, COLORS.yellow));
-    u.add(textJP(this, x0 + cw - 24, top + ch - 46, '詳しく ▶', 16, COLORS.cyan).setOrigin(1, 0));
-    // 札の下半分を押すと詳細（立ち絵は全画面）
+    u.add(textJP(this, x0 + 24, top + ch - 51, `★ ${weaponLabel(t, sig, WEAPONS[sig].name)}`, 18, COLORS.yellow));
+    u.add(textJP(this, x0 + cw - 24, top + ch - 51, '詳しく ▶', 19, COLORS.cyan).setOrigin(1, 0));
+    // 札の下端を押すと詳細（立ち絵は全画面）
     const z = this.add.zone(cx, top + ph + (ch - ph) / 2, cw, ch - ph).setInteractive({ useHandCursor: true }).setName(`pickup-${i}`);
     z.on('pointerdown', () => this.openItem('tank', id));
     u.add(z);

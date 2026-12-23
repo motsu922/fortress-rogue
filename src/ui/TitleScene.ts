@@ -136,16 +136,11 @@ export class TitleScene extends Phaser.Scene {
     // 4つの行き先の下にショップ・召喚と編成・訓練を配置。
     const items: [ModeName | 'ストーリー', string, () => void, string][] = [
       ['ストーリー', storySub(), () => this.scene.start('Story', {}), uiIconKey('castle')],
-      ['遠征', save.run ? `続きから（深度 ${save.run.depth}）` : '道を選んで進み、ボスを目指す', () => this.scene.start('Expedition'), menuIconKey('expedition')],
-      ['対戦', `ランク戦（${rankOf(arenaOf(save).points).name}）・守り編成`, () => this.scene.start('Arena'), menuIconKey('battle')],
-      ['イベント', `今日：${todayDailyPoster().title}・今週：${eventOf().name}`, () => this.scene.start('EventHub'), menuIconKey('event')],
+      ['遠征', save.run ? `続きから（深度 ${save.run.depth}）` : '', () => this.scene.start('Expedition'), menuIconKey('expedition')],
+      ['対戦', `ランク戦　${rankOf(arenaOf(save).points).name}`, () => this.scene.start('Arena'), menuIconKey('battle')],
+      ['イベント', `今週　${eventOf().name}`, () => this.scene.start('EventHub'), menuIconKey('event')],
     ];
     // いちばん押してほしいストーリーを大きく目立たせ、ほかは少し小さく（位置はそのまま。DECISIONS 477）
-    const glowG = this.add.graphics().setDepth(19).setBlendMode(Phaser.BlendModes.ADD);
-    glowG.lineStyle(7, COLORS.yellow, 1);
-    glowG.strokeRoundedRect(MENU_X - (MENU_W + 34) / 2 - 3, MENU_Y - (MENU_H + 16) / 2 - 3, MENU_W + 40, MENU_H + 22, 14);
-    glowG.setAlpha(0.12);
-    if (!powerSaveMaxOn()) this.tweens.add({ targets: glowG, alpha: 0.3, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     items.forEach(([label, sub, fn, icon], i) => {
       const main = i === 0;
       const locked = label !== 'ストーリー' && !modeOpen(save, label);
@@ -154,7 +149,8 @@ export class TitleScene extends Phaser.Scene {
         w: main ? MENU_W + 34 : MENU_W,
         h: main ? MENU_H + 16 : MENU_H - 10,
         label,
-        sub,
+        sub: sub || undefined,
+        simple: !main,
         icon,
         size: main ? 40 : 30,
         subSize: main ? 18 : 15,
@@ -178,7 +174,7 @@ export class TitleScene extends Phaser.Scene {
     const commerce = (id: 'shop' | 'summon', x: number, label: string, target: 'Shop' | 'Gacha', fill: number) => {
       const locked = id === 'summon' && !modeOpen(save, '召喚');
       const button = new NeonButton(this, x, MENU_Y + 4 * MENU_STEP, {
-        sub: locked ? modeHint('召喚') : undefined, subSize: 15,
+        simple: true, sub: locked ? modeHint('召喚') : undefined, subSize: 15,
         w: (MENU_W - 14) / 2, h: MENU_H - 10, label, size: 28, icon: menuIconKey(id), fill,
         accent: COLORS.yellow, onPress: () => {
           audio.resume();
@@ -194,7 +190,7 @@ export class TitleScene extends Phaser.Scene {
     commerce('shop', MENU_X - 121, 'ショップ', 'Shop', 0x653829);
     commerce('summon', MENU_X + 121, '召喚', 'Gacha', 0x43286d);
     const party = new NeonButton(this, MENU_X, MENU_Y + 5 * MENU_STEP, {
-      w: MENU_W, h: MENU_H - 10, label: '編成・訓練', sub: ' ', size: 29, subSize: 16,
+      w: MENU_W, h: MENU_H - 10, label: '編成・訓練', simple: true, sub: ' ', size: 29, subSize: 16,
       icon: menuIconKey('party'), accent: 0xeab968,
       onPress: () => {
         audio.resume();
@@ -204,10 +200,9 @@ export class TitleScene extends Phaser.Scene {
     }).setName('menu-5').setDepth(20);
     party.label.setOrigin(0, 0.5).setX(-MENU_W / 2 + 86);
     party.sub!.setOrigin(0, 0.5).setX(-MENU_W / 2 + 86);
-    save.team.slice(0, 3).forEach((s, j) => party.add(menuHero(this, 108 + j * 43, 26, s.tank, 1.95)));
     const updateTraining = () => {
       const n = trainingNotice(save), active = save.training?.slots.filter(Boolean).length ?? 0;
-      party.sub!.setText(n ? '新しい閃き ×' + n : '強化・装備　訓練 ' + active + ' / ' + trainingSlots(save))
+      party.sub!.setText(n ? '新しい閃き ×' + n : '訓練 ' + active + ' / ' + trainingSlots(save))
         .setColor(n ? '#ffdf74' : '#b7efff');
     };
     updateTraining();
@@ -228,8 +223,7 @@ export class TitleScene extends Phaser.Scene {
     };
     if (save.battlesWon === 0 && !save.run) badge(0, 'はじめはここから！');
     const events = modeOpen(save, 'イベント');
-    if (events && dailyEventLeft(save) > 0) badge(3, `今日 あと${dailyEventLeft(save)}回`);
-    else if (events && eventLeft(save) > 0) badge(3, `今週 あと${eventLeft(save)}段`);
+    if (events && dailyEventLeft(save) === 0 && eventLeft(save) > 0) badge(3, `今週 あと${eventLeft(save)}段`);
     // 今日の収集イベントのポスター（ロゴの下）。タップで入場（DECISIONS 470）
     const today = todayDailyPoster();
     const dleft = dailyEventLeft(save);
@@ -287,7 +281,7 @@ export class TitleScene extends Phaser.Scene {
       if (cloudLink) void import('../net/cloud').then(m => update(m.warning)).catch(() => update('offline'));
     }
     if (enabledOps) {
-      const inbox = new NeonButton(this, 154, 35, { w: 218, h: 50, label: 'お知らせ・メール', size: 20, accent: COLORS.yellow, onPress: () => openOps(this) }).setDepth(60).setName('ops-inbox');
+      const inbox = new NeonButton(this, 154, 35, { w: 218, h: 50, simple: true, label: 'お知らせ・メール', size: 20, accent: COLORS.yellow, onPress: () => openOps(this) }).setDepth(60).setName('ops-inbox');
       const dot = this.add.circle(inbox.x+101,14,9,0xff4433).setDepth(61).setVisible(hasNews());
       this.time.addEvent({delay:10000,loop:true,callback:()=>dot.setVisible(hasNews())});
     }
@@ -319,17 +313,13 @@ export class TitleScene extends Phaser.Scene {
     floor.fillStyle(0x263055, 0.98).fillEllipse(cx, 433, 458, 64);
     floor.lineStyle(3, 0xffdfa0, 1).strokeEllipse(cx, 433, 458, 64);
     floor.lineStyle(1.5, 0xc2b2ff, 0.72).strokeEllipse(cx, 433, 420, 54);
-    for (let i = 0; i < 36; i++) {
-      const a = i * Math.PI / 18;
-      floor.fillStyle(0xffeab8, 0.85).fillCircle(cx + Math.cos(a) * 218, 433 + Math.sin(a) * 29, i % 3 ? 1 : 2.4);
-    }
     for (const i of [1, 2, 0]) {
       const slot = save.team[i];
       if (!slot) continue;
       const x = cx + [0, -134, 134][i], y = i ? 428 : 448;
       floor.fillStyle(0x080a1c, 0.82).fillEllipse(x, y, 98, 15);
       floor.lineStyle(1.5, i ? 0x93eaff : 0xffda78, 0.8).strokeEllipse(x, y, 104, 17);
-      const hero = menuHero(this, x, y - 2, slot.tank, i ? 5.2 : 6.2).setFlipX(i === 2).setName('home-unit-' + i);
+      const hero = menuHero(this, x, y - 2, slot.tank, i ? 5.8 : 6.8).setFlipX(i === 2).setName('home-unit-' + i);
       insightEye(hero, slot.tank, traineeOf(save, slot.unit)?.insight?.q);
     }
     if (powerSaveMaxOn()) return;
