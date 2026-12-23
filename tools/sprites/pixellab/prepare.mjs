@@ -67,17 +67,19 @@ for (const [id, sheet] of [
   const order = familiar ? ['appear','idle','aim','shoot','hit','break'] : ['idle','walk','aim','attack','hit','death','cast'];
   const actions = order.map((key, row) => {
     const a = animations[key];
-    if (!a || !motions[key] || a.frames > width / w || a.row >= height / h || a.row < 0 ||
+    // 1コマ目の通し番号：空きマスを詰めたシート（DECISIONS 682）は start、無ければ row の頭
+    const cols = width / w, first = x => x.start ?? x.row * cols;
+    if (!a || !motions[key] || first(a) + a.frames > cols * (height / h) || first(a) < 0 ||
         a.frames < 1 || !(a.fps > 0)) throw Error(id + ' ' + key);
     const missing = sheet.missing?.includes(key) ?? false;
     // 待機の1コマを借りていた狙いは、専用の構えにする。ほかの速度は現状を引き継ぐ。
-    const needsAim = key === 'aim' && a.row === animations.idle.row;
+    const needsAim = key === 'aim' && first(a) === first(animations.idle);
     const frames = needsAim ? 4 : a.frames;
     const generate = Math.max(4, Math.ceil(frames / 2) * 2);
     if (generate > 16) throw Error(id + ' 必要なコマ数が上限超過');
     const loop = a.loop ?? (key === 'idle');
     const action = motions[key] + '. Face right throughout. Fixed camera, stay centered in the cell. Keep costume, proportions, contact line and colors consistent. Entire silhouette visible. No text, projectile trails, scenery, detached targets or camera shake.';
-    return { key, label: labels[key], current: { row: a.row, frames: a.frames, fps: a.fps, missing, borrowed: needsAim },
+    return { key, label: labels[key], current: { row: a.row, start: first(a), frames: a.frames, fps: a.fps, missing, borrowed: needsAim },
       row, frames, fps: needsAim ? 10 : a.fps, loop, generate, action };
   });
   // 見本は待機行の先頭。キングスライムは共有PNGの下半分から読む。
@@ -107,7 +109,7 @@ for (const file of readdirSync(join(source,'fields/skills')).filter(s => s.endsW
 for (const file of ['fields/fx_particles.webp', 'fields/astral_96.webp', 'fields/astral_176.webp', 'sprites/fx/drop_legend.png'])
   other('戦場・報酬演出', file);
 for (const file of ['ui/destinations.webp', 'sprites/icons/ui_gear_sheet.png', 'sprites/gear/legend_sheet.png',
-  'sprites/icons/opt_sheet.png', 'sprites/icons/skill_icons.png']) other('UI・アイコン集', file);
+  'sprites/icons/opt_sheet.png', 'sprites/icons/skill_icons.webp']) other('UI・アイコン集', file);
 const sum = (rows, get) => rows.reduce((n,r) => n + get(r), 0);
 function totals(rows) {
   const actions = rows.flatMap(p => p.actions);

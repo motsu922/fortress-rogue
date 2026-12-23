@@ -1,5 +1,5 @@
 /**
- * ボタンのアイコン（art/icons_cut/icon_{ID}.png を public/sprites/icons/skill_icons.png にまとめた物）。届いた物だけ ICON_IDS に書く。
+ * ボタンのアイコン（art/icons_cut/icon_{ID}.png を public/sprites/icons/skill_icons.webp にまとめた物）。届いた物だけ ICON_IDS に書く。
  * 無いわざ・操作は今までどおり文字のボタン。
  */
 import type { TankDef } from './tanks';

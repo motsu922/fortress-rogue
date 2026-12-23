@@ -10,7 +10,7 @@ export const LINK_KINDS = ['power', 'blast', 'poison', 'snare', 'vuln', 'knockba
 export type LinkKind = (typeof LINK_KINDS)[number];
 /** アイコンのある効果（2026-12-11：全種類。size・homing・scatter・pierce も link_icons_sheet2 の本番の絵。DECISIONS 389） */
 export const LINK_ICON_KINDS: readonly LinkKind[] = LINK_KINDS;
-/** 効果ごとのアイコンのテクスチャキー（art/icons_cut/icon_link_{kind}.png。skill_icons.png にまとめてある） */
+/** 効果ごとのアイコンのテクスチャキー（art/icons_cut/icon_link_{kind}.png。skill_icons.webp にまとめてある） */
 export const linkIconKey = (k: LinkKind) => `icon_link_${k}`;
 
 export interface LinkDef {
@@ -39,7 +39,7 @@ export interface AwakenDef {
 
 /**
  * 着弾の大技（もとの「覚醒」）も、ほかの効果と同じくアイコン＋短い札で見せる（別の名前・「覚醒」の言葉は出さない。DECISIONS 390）。
- * アイコンは固有スキルの絵を借りる（skill_icons.png の icon_<id>）
+ * アイコンは固有スキルの絵を借りる（skill_icons.webp の icon_<id>）
  */
 export const AWAKEN_ICON: Record<AwakenKind, string> = {
   starfall: 'meteor', moonArrows: 'moon_triple', barrage: 'airstrike', abyssRift: 'abyss_call', goldPlatform: 'island',

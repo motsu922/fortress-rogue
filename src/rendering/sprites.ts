@@ -5,7 +5,7 @@ import type { ItemIconDef } from '../data/pilots';
 import { TANKS, UNIT_LIST, UNIT_SIZE } from '../data/tanks';
 import type { TankDef, TankId } from '../data/tanks';
 import { drawDowned, drawProjectile, drawRaider, drawUnit, drawWeapon, RES, weaponOriginX } from './characters';
-import { frameAt, pendingSheet, sheetFor } from './spriteSheets';
+import { animStart, frameAt, pendingSheet, sheetFor } from './spriteSheets';
 import { requestSheets } from './sheetLoader';
 import { OUTLINE, TEAM_PALETTES } from './palette';
 import type { TeamPalette } from './palette';
@@ -55,7 +55,7 @@ export function setUnitTexture(img: Phaser.GameObjects.Image, id: TankId, team: 
   const sh = chapterSheet(id, stage) ?? sheetFor(id);
   if (sh) {
     // 画像素材は陣営の色違いを持たない（必要なら別シートを用意する）
-    img.setTexture(sh.key, sh.anims.idle.row * sh.cols).setOrigin(0.5, sh.def.anchorY ?? 1);
+    img.setTexture(sh.key, animStart(sh, 'idle')).setOrigin(0.5, sh.def.anchorY ?? 1);
     // 戦闘と同じ比率（コード描画の倍率 UNIT_SCALE に対する、シートの表示倍率）で表示する
     img.setScale((procScale * (sh.def.scale ?? UNIT_SCALE)) / UNIT_SCALE);
     if (sh.def.tint !== undefined) img.setTint(sh.def.tint);

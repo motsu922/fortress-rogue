@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { clearSheets, DEFAULT_ANIMS, frameAt, projectileImage, projectileLoads, registerProjectile, registerSheet, sheetFor, sheetLoads } from '../src/rendering/spriteSheets';
+import { animStart, clearSheets, DEFAULT_ANIMS, frameAt, projectileImage, projectileLoads, registerProjectile, registerSheet, sheetFor, sheetLoads } from '../src/rendering/spriteSheets';
 
 describe('sprite sheet manifest', () => {
   afterEach(() => clearSheets());
@@ -36,6 +36,19 @@ describe('sprite sheet manifest', () => {
     expect(frameAt(sh, 'walk', 1 / DEFAULT_ANIMS.walk.fps).index).toBe(8 + 1);
     expect(frameAt(sh, 'attack', 10)).toEqual({ index: 3 * 8 + 5, done: true });
     expect(frameAt(sh, 'death', 10).index).toBe(5 * 8 + 3);
+  });
+
+  it('空きマスを詰めたシート（start あり）は行の途中から始まり、続きのコマは次の行へ折り返す（DECISIONS 682）', () => {
+    registerSheet('storm', 'sheet_storm', {
+      file: 'a.png', frameWidth: 64, frameHeight: 64,
+      animations: { idle: { row: 0, start: 0, frames: 5, fps: 6, loop: true }, walk: { row: 0, start: 5, frames: 6, fps: 10, loop: true } },
+    }, 7 * 64);
+    const sh = sheetFor('storm')!;
+    expect(animStart(sh, 'idle')).toBe(0);
+    expect(animStart(sh, 'walk')).toBe(5);
+    expect(frameAt(sh, 'walk', 3 / 10).index).toBe(8); // 2行目の2コマ目
+    // start の無い動作は今までどおり row × 横のマス数
+    expect(animStart(sh, 'attack')).toBe(3 * 7);
   });
 });
 

@@ -31,7 +31,8 @@ import { bgmForStage } from '../data/bgm';
 import { chapterBossKey, loadChapterBoss } from '../rendering/chapterBoss';
 import { bossMotif } from './bossMotifs';
 import { bossArt, BOSS_ARTS } from '../data/bossArts';
-import { storyBossKit } from '../data/storyBosses';
+import { BOSS_KITS, storyBossKit } from '../data/storyBosses';
+import type { BossKitId } from '../data/storyBosses';
 import { LINK_STACK_POWER, LINK_TIER_COLOR, LINK_TIER_NAME, linkFor, linkIconKey, linkLookKey, linkShort, lookOf, STORY_MOB_LINK } from '../data/links';
 import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS, TANKS, weaponLabel } from '../data/tanks';
 import { STORY_SWARM, SWARM } from '../data/swarm';
@@ -63,13 +64,13 @@ import { battleTheme } from '../data/stageThemes';
 import { StageEffects } from '../rendering/stageEffects';
 import { sceneryTheme } from '../background/pixelScenery';
 import { FX_ATLAS, UNIT_SCALE } from '../rendering/sprites';
-import { releaseSheets, requestSheets } from '../rendering/sheetLoader';
+import { releaseFamiliars, releaseSheets, requestFamiliars, requestSheets } from '../rendering/sheetLoader';
 import { RealtimeAi } from './realtimeAi';
 import { AutoTraverse, hookSpots } from '../ai/traverse';
 import type { HookSpot } from '../ai/traverse';
 import { actionIcon } from '../data/icons';
 import type { AllyOrder } from './realtimeAi';
-import { effectSheet, familiarAnimKey, familiarSheet, projectileImage } from '../rendering/spriteSheets';
+import { animStart, effectSheet, familiarAnimKey, familiarSheet, projectileImage } from '../rendering/spriteSheets';
 import { heroShot, heroShotArtKey } from '../data/heroShots';
 import { KEG_ART_KEY, KEG_FUSE_TIP, KEG_W } from '../rendering/kegArt';
 import { ASTRAL, impactArt, waveWidth, type AstralBurst } from '../effects/astralFx';
@@ -88,7 +89,7 @@ import { ATB } from '../data/atb';
 import { PVP, pvpTune } from '../data/pvp';
 import { ATB_GROOVE, hasUi, uiKey } from './uiArt';
 import { ZONE_PARTICLE, fieldArtKey, hasFieldArt, particleArt, zoneArtLook } from './fieldArt';
-import { flyRaid, raidLook } from './airRaid';
+import { ABYSS_RAID_SHEET, flyRaid, raidLook } from './airRaid';
 import { sheetFor as unitSheet } from '../rendering/spriteSheets';
 import { drawMeteor } from '../rendering/meteorArt';
 import type { ZoneKind } from './fieldArt';
@@ -105,10 +106,18 @@ const DEBRIS: Record<number, number[]> = {
 const HUD_TOP = 64;
 /** 場（火の海・結界・吹雪）の絵の濃さ。中のキャラが透けて見えるように（DECISIONS 353） */
 const ZONE_ART_ALPHA = 0.45;
-/** 出場者の通常・変身シートだけ読む。大技は背景の連番を使う。 */
-function battleSheetKeys({ tankId }: { tankId: TankId }) {
-  const form = TANKS[tankId].fieldForm;
-  return form ? [tankId, form.sheet] : [tankId];
+/**
+ * 出場者の通常・変身シートだけ読む。大技は背景の連番を使う。
+ * 空爆が「冥」の名前の者（ザカールなど）がいれば冥竜の群れの絵も読む（起動時には読まない。DECISIONS 682）。
+ * 名前はストーリーのわざの作り変え（bossKit）を優先する。読めていなければ飛竜の絵を紫に染めて出す（airRaid.ts）。
+ */
+function battleSheetKeys({ tankId, bossKit }: { tankId: TankId; bossKit?: BossKitId }) {
+  const def = TANKS[tankId];
+  const form = def.fieldForm;
+  const keys: string[] = form ? [tankId, form.sheet] : [tankId];
+  const raidName = (bossKit ? BOSS_KITS[bossKit]?.weaponNames?.airstrike : undefined) ?? def.weaponNames?.airstrike;
+  if (def.weapons.includes('airstrike') && raidLook(raidName) === 'abyss') keys.push(ABYSS_RAID_SHEET);
+  return keys;
 }
 
 /** 対戦の釣り合いの表を1人分の設定に（DECISIONS 352） */
@@ -386,6 +395,23 @@ export class BattleScene extends Phaser.Scene {
     requestSheets(this, built.setup.units.flatMap(battleSheetKeys), undefined, true);
   }
 
+  /**
+   * この戦闘で呼べる使い魔の絵のシートを読む（起動時には読まない。DECISIONS 682）。
+   * わざ（ストーリーの作り変え・進化・装備を通した後）の使い魔の種類を集める。読み終わる前に呼ばれた使い魔は、コード描画の絵で出る。
+   * 前の戦闘で読んだ種類のうち、この戦闘で使わないものは始まって1秒後に捨てる。
+   */
+  private requestBattleFamiliars() {
+    const kinds = new Set<string>();
+    for (const t of this.battle.tanks) {
+      for (const wid of this.battle.defOf(t).weapons) {
+        const tur = this.battle.weaponFor(t, wid)?.warhead?.turret;
+        if (tur) kinds.add(tur.kind ?? 'cannon');
+      }
+    }
+    requestFamiliars(this, kinds);
+    this.time.delayedCall(1000, () => releaseFamiliars(this, kinds));
+  }
+
   /** 戦闘の設定（敵味方の構成・戦場）を作る。 */
   private buildSetup(): { setup: BattleSetup; stageId: string; seed: number } {
     const cfg = this.config;
@@ -527,6 +553,7 @@ export class BattleScene extends Phaser.Scene {
     const keep = new Set<string>([...setup.units.flatMap(battleSheetKeys), ...setup.units.flatMap(u => u.bossStage ? [chapterBossKey(u.bossStage)] : [])]);
     this.time.delayedCall(1000, () => releaseSheets(this.textures, keep));
     this.battle = new Battle(setup);
+    this.requestBattleFamiliars();
     this.ai = new AiController(this.battle);
     this.ai.thinkBudgetMs = 8; // 考えるのを数フレームに分けて、画面を止めない（DECISIONS 322。毎フレーム update で合わせる）
     setAiLight(powerSaveMaxOn()); // 省電力「強」：考える計算を軽く（DECISIONS 445）
@@ -3792,7 +3819,7 @@ export class BattleScene extends Phaser.Scene {
             // 冥府の兵（ザカールの冥府の門など、元になる倒れた敵がいないとき）：骸骨戦士の絵を影の色に染めて立たせる（DECISIONS 482）
             const ss = shadowStandIn()!;
             const aura = this.add.ellipse(0, -2, 46, 12, 0x6020a0, 0.45);
-            const img = this.add.image(0, 0, ss.key, ss.anims.idle.row * ss.cols).setOrigin(0.5, ss.def.anchorY ?? 1).setScale(ss.def.scale ?? 0.5).setTint(0x2a0a40).setAlpha(0.92);
+            const img = this.add.image(0, 0, ss.key, animStart(ss, 'idle')).setOrigin(0.5, ss.def.anchorY ?? 1).setScale(ss.def.scale ?? 0.5).setTint(0x2a0a40).setAlpha(0.92);
             const eyes = this.add.image(img.displayWidth * 0.03, -img.displayHeight * 0.68, FX_ATLAS, 'fx_glow').setTint(0xc080ff).setBlendMode(blend.glow).setScale(0.22);
             view.body.add([aura, img, eyes]);
             view.base = 1;

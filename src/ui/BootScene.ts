@@ -11,17 +11,17 @@ import { loadCurrencyImages } from './currency';
 import { loadShardImage } from './storyArt';
 import { registerBlendModes } from '../rendering/blend';
 import { KEG_ART_KEY, drawPowderKeg } from '../rendering/kegArt';
-import { effectLoads, familiarAnimKey, projectileLoads, registerEffect, registerFamiliar, registerProjectile, deferSheet, registerSheet, sheetLoads } from '../rendering/spriteSheets';
-import type { FamiliarAnim, SpriteManifest } from '../rendering/spriteSheets';
+import { deferFamiliar, effectLoads, projectileLoads, registerEffect, registerProjectile, deferSheet, registerSheet, sheetLoads } from '../rendering/spriteSheets';
+import type { SpriteManifest } from '../rendering/spriteSheets';
 import { RAID_SHEET } from './airRaid';
 import { save } from '../meta/store';
 import { FORM_ICONS } from '../data/icons';
+import { registerIconAtlas, SKILL_ICONS_KEY, type IconSheetMap } from '../rendering/iconAtlas';
 
 const MANIFEST_KEY = 'sprite-manifest';
 import { FX_ATLAS, generateFxTextures, generateMiscTextures, generatePilotTextures, generateProjectileTextures, installLazyUnitTextures } from '../rendering/sprites';
 
 /** 起動：ドット絵・エフェクト用テクスチャを生成 */
-const SKILL_ICONS_KEY = 'skill_icons';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -36,9 +36,10 @@ export class BootScene extends Phaser.Scene {
     // メニュー画面の背景（DECISIONS 276）
     loadMenuBg(this, 'day');
     this.load.spritesheet(DESTINATIONS, 'ui/destinations.webp', { frameWidth: 204, frameHeight: 82 });
-    // わざ・連鎖のアイコンは1枚の絵にまとめてある（公開先のファイル数の上限のため。DECISIONS 374）。create で1つずつに切り分ける
+    // わざ・連鎖のアイコンは1枚の絵にまとめてある（公開先のファイル数の上限のため。DECISIONS 374）。
+    // 1枚のテクスチャのまま、create でアイコンごとのコマと icon_{ID} の別名を置く（DECISIONS 682）
     for (const id of ['iai', 'smoke_step', 'smoke_flash', 'night_fireworks', ...FORM_ICONS]) this.load.image(`icon_${id}`, `sprites/icons/icon_${id}.webp`);
-    this.load.image(SKILL_ICONS_KEY, 'sprites/icons/skill_icons.png');
+    this.load.image(SKILL_ICONS_KEY, 'sprites/icons/skill_icons.webp');
     this.load.json(SKILL_ICONS_KEY, 'sprites/icons/skill_icons.json');
     // メニューのアイコン（上の帯。DECISIONS 267）
     for (const id of [...MENU_ICON_IDS, ...MENU_ART_IDS]) this.load.image(menuIconKey(id), `sprites/icons/icon_menu_${id}.png`);
@@ -69,22 +70,12 @@ export class BootScene extends Phaser.Scene {
     });
   }
 
-  /** まとめたアイコンの絵を、icon_{ID} のテクスチャに1つずつ切り分ける（呼ぶ側は今までどおりのキーで使える） */
+  /**
+   * まとめたアイコンの絵に、icon_{ID} のコマと別名を置く（呼ぶ側は今までどおりのキーで使える）。
+   * 以前は 134 個のキャンバスに写して元の1枚を捨てていた（約 40MB）。いまは1枚のまま（約 20.6MB。DECISIONS 682）
+   */
   private sliceSkillIcons() {
-    const map = this.cache.json.get(SKILL_ICONS_KEY) as { size: number; cols: number; ids: string[] } | undefined;
-    if (!map || !this.textures.exists(SKILL_ICONS_KEY)) return;
-    const src = this.textures.get(SKILL_ICONS_KEY).getSourceImage() as CanvasImageSource;
-    const { size, cols, ids } = map;
-    ids.forEach((id, i) => {
-      const key = `icon_${id}`;
-      if (this.textures.exists(key)) return;
-      const c = this.textures.createCanvas(key, size, size);
-      if (!c) return;
-      c.context.drawImage(src, (i % cols) * size, Math.floor(i / cols) * size, size, size, 0, 0, size, size);
-      c.refresh();
-    });
-    // 切り分けたら元の大きな1枚（1920×2304・約18MB）は捨てる（DECISIONS 493）
-    this.textures.remove(SKILL_ICONS_KEY);
+    registerIconAtlas(this.textures, this.cache.json.get(SKILL_ICONS_KEY) as IconSheetMap | undefined);
   }
 
   create() {
@@ -124,16 +115,18 @@ export class BootScene extends Phaser.Scene {
     const fx = effectLoads(m);
     const fams = Object.entries(m?.familiars ?? {}).filter(([, d]) => d && typeof d.file === 'string' && d.frameWidth > 0);
     const shot = m?.familiarShot;
-    for (const [kind, d] of fams) this.load.spritesheet(`fam_sheet_${kind}`, `sprites/${d.file}`, { frameWidth: d.frameWidth, frameHeight: d.frameHeight });
+    // 使い魔のシートは起動時に読まない。使い魔を呼べる者がいる戦闘で読む（DECISIONS 682。BattleScene → requestFamiliars）
+    for (const [kind, d] of fams) deferFamiliar(kind, d);
     if (shot) this.load.spritesheet('fam_shot', `sprites/${shot.file}`, { frameWidth: shot.frameWidth, frameHeight: shot.frameHeight });
     if (loads.length === 0 && projs.length === 0 && fx.length === 0 && !fams.length) {
       this.scene.start('Title');
       return;
     }
     // 起動時はホームに立つ英雄、空襲の竜、特殊なシートだけ。ほかは表示時に読む。
+    // 冥竜の群れ（raid:abyss_wyvern）も、それを使う者（ザカールなど）がいる戦闘で読む（DECISIONS 682。BattleScene の battleSheetKeys）
     const party = new Set<string>(save.team.map(s => s.tank));
     for (const l of loads) {
-      if (l.lookup.startsWith('form:') || (!l.lookup.includes('@') && !l.lookup.includes(':') && l.lookup !== RAID_SHEET)) {
+      if (l.lookup.startsWith('form:') || l.lookup.startsWith('raid:') || (!l.lookup.includes('@') && !l.lookup.includes(':') && l.lookup !== RAID_SHEET)) {
         // 起動時の3人も編成から外れたら解放・再読込できるようにする。
         deferSheet(l);
         if (!party.has(l.lookup)) continue;
@@ -154,20 +147,6 @@ export class BootScene extends Phaser.Scene {
       if (!this.textures.exists(KEG_ART_KEY)) this.textures.addCanvas(KEG_ART_KEY, drawPowderKeg());
       registerProjectile('powder_keg', KEG_ART_KEY, 16 / this.textures.get(KEG_ART_KEY).getSourceImage().width);
       for (const f of fx) if (this.textures.exists(f.key)) registerEffect(f.name, f.key, f.def);
-      // 使い魔（DECISIONS 265）：行ごとの動きをアニメーションとして作る
-      for (const [kind, d] of fams) {
-        const key = `fam_sheet_${kind}`;
-        if (!this.textures.exists(key)) continue;
-        const width = (this.textures.get(key).getSourceImage() as { width: number }).width;
-        this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
-        registerFamiliar(kind, key, d, width);
-        const cols = Math.max(1, Math.floor(width / d.frameWidth));
-        for (const [a, an] of Object.entries(d.animations) as [FamiliarAnim, { row: number; frames: number; fps: number }][]) {
-          const k = familiarAnimKey(kind, a);
-          if (this.anims.exists(k)) continue;
-          this.anims.create({ key: k, frames: this.anims.generateFrameNumbers(key, { start: an.row * cols, end: an.row * cols + an.frames - 1 }), frameRate: an.fps, repeat: a === 'idle' ? -1 : 0 });
-        }
-      }
       if (shot && this.textures.exists('fam_shot') && !this.anims.exists('fam_shot_spin')) {
         this.textures.get('fam_shot').setFilter(Phaser.Textures.FilterMode.NEAREST);
         this.anims.create({ key: 'fam_shot_spin', frames: this.anims.generateFrameNumbers('fam_shot', { start: 0, end: shot.frames - 1 }), frameRate: shot.fps, repeat: -1 });

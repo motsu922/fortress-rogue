@@ -23,7 +23,9 @@ describe('imported sprite sheets', () => {
       expect(w, id).toBeLessThanOrEqual(4096); // 端末の画像の大きさの上限。長い動きは次の行へ折り返す
       const cols = w / d.frameWidth;
       for (const a of Object.values<any>(d.animations ?? {})) {
-        expect((a.row + Math.ceil(a.frames / cols)) * d.frameHeight <= h, id).toBe(true);
+        // 1コマ目は start（空きマスを詰めたシート。DECISIONS 682）、無ければ row の頭。最後のコマまでシートの中
+        const first = a.start ?? a.row * cols;
+        expect(first + Math.max(1, a.frames) <= cols * (h / d.frameHeight), id).toBe(true);
       }
     }
   });

@@ -35,9 +35,19 @@ describe('rough art fixes', () => {
     const k = m.units.king_slime;
     const s = m.units.slime;
     expect(k.file).toBe(s.file);
-    for (const [n, a] of Object.entries<{ row: number }>(s.animations)) expect(k.animations[n].row, n).toBe(a.row + 7);
-    // PNG の高さ（IHDR）が 14 段ぶんあること
+    // 空きマスを詰めたシート（DECISIONS 682）では、動作の1コマ目は start（無ければ row × 横のマス数）
     const png = fs.readFileSync(`public/sprites/${s.file}`);
-    expect(png.readUInt32BE(20)).toBe(s.frameHeight * 14);
+    const cols = png.readUInt32BE(16) / s.frameWidth;
+    const cells = cols * (png.readUInt32BE(20) / s.frameHeight);
+    type A = { row: number; start?: number; frames: number };
+    const first = (a: A) => a.start ?? a.row * cols;
+    const slimeEnd = Math.max(...Object.values<A>(s.animations).map((a) => first(a) + a.frames));
+    for (const [n, a] of Object.entries<A>(s.animations)) {
+      const ka: A = k.animations[n];
+      expect(ka.frames, n).toBe(a.frames);
+      // キングスライムのコマはスライムのコマの後ろ（元の下の段）にあり、シートの中に収まる
+      expect(first(ka), n).toBeGreaterThanOrEqual(slimeEnd);
+      expect(first(ka) + ka.frames, n).toBeLessThanOrEqual(cells);
+    }
   });
 });

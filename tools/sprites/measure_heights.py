@@ -60,8 +60,11 @@ FORMS = {'form:glen_drake': 1.10, 'form:setsuna_wolf': 1.16}
 def idle_frame(d) -> np.ndarray:
     im = Image.open(ROOT / 'public/sprites' / d['file']).convert('RGBA')
     fw, fh = d['frameWidth'], d['frameHeight']
-    row = d.get('animations', {}).get('idle', {}).get('row', 0)
-    return np.asarray(im.crop((0, row * fh, fw, (row + 1) * fh)))
+    idle = d.get('animations', {}).get('idle', {})
+    cols = im.width // fw
+    i = idle.get('start', idle.get('row', 0) * cols)  # 空きマスを詰めたシートは start（DECISIONS 682）
+    x, y = (i % cols) * fw, (i // cols) * fh
+    return np.asarray(im.crop((x, y, x + fw, y + fh)))
 
 
 def content_height(fr: np.ndarray) -> int:

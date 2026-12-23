@@ -13,6 +13,9 @@ from PIL import Image
 src = sys.argv[1]
 # コマの大きさは manifest の slime から読む（602 で描き直して 96×64 になった）
 _m = json.load(open('public/sprites/manifest.json'))['units']['slime']
+# 空きマスを詰めたシート（tools/sprites/repack_sheets.py。DECISIONS 682）は行の並びではないので、そのままでは使えない
+if any('start' in a for a in _m.get('animations', {}).values()):
+    sys.exit('slime.png は空きマスを詰めてある。行の並びの絵（取り込み直したもの）にかけてから repack_sheets.py を流すこと')
 FW, FH = _m['frameWidth'], _m['frameHeight']
 ROWS = 7
 im = Image.open(src).convert('RGBA')
