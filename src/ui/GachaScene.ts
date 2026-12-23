@@ -1,3 +1,4 @@
+import { passiveOf } from '../data/passives';
 import { modeOpen } from '../meta/modeUnlock';
 import Phaser from 'phaser';
 import { heroTypeIcon } from './heroType';
@@ -474,7 +475,7 @@ export class GachaScene extends Phaser.Scene {
     c.add(textJP(this, rx, y + 470, owned ? '入手済み' : 'まだ持っていない', 22, owned ? COLORS.green : COLORS.dim));
   }
 
-  /** 英雄の詳細（DECISIONS 420）：左に全身絵とステータス、右は「わざ」「特性・連鎖」「覚醒」のタブ */
+  /** 英雄の詳細（DECISIONS 420）：左に全身絵とステータス、右は「わざ」「パッシブ・連鎖」「覚醒」のタブ */
   private openHeroInfo(id: TankId, tab: 'skills' | 'trait' | 'awaken' = 'skills') {
     const t = TANKS[id];
     this.modal?.root.destroy(true);
@@ -521,9 +522,10 @@ export class GachaScene extends Phaser.Scene {
     // 右：タブ
     const rx = x + 420;
     const rw = 790;
+    const passive = passiveOf(t);
     const tabs: ['skills' | 'trait' | 'awaken', string][] = [
       ['skills', 'わざ'],
-      ['trait', '特性・連鎖'],
+      ['trait', passive ? 'パッシブ・連鎖' : '連鎖'],
       ['awaken', '覚醒'],
     ];
     tabs.forEach(([k, label], n) => {
@@ -567,10 +569,12 @@ export class GachaScene extends Phaser.Scene {
           .join('\n\n'),
       }), 'zoom-hero-info-skills');
     } else if (tab === 'trait') {
-      c.add(sectionTitle(this, rx, top + 10, `特性【${t.trait.name}】`, rw, COLORS.yellow));
-      c.add(textJP(this, rx + 10, top + 52, t.trait.text, 19, COLORS.text, { wordWrap: { width: rw - 20, useAdvancedWrap: true }, lineSpacing: 4 }).setName('hero-info-trait'));
+      if (passive) {
+        c.add(sectionTitle(this, rx, top + 10, passive.title, rw, COLORS.yellow));
+        c.add(textJP(this, rx + 10, top + 52, passive.text, 19, COLORS.text, { wordWrap: { width: rw - 20, useAdvancedWrap: true }, lineSpacing: 4 }).setName('hero-info-trait'));
+      }
       const l = LINK_BY_ID[id];
-      const ly = top + 170;
+      const ly = top + (passive ? 170 : 10);
       if (l) {
         const tier = l.awaken ? 'SSR' : l.look ? 'SR' : 'R';
         c.add(sectionTitle(this, rx, ly, `連鎖・${LINK_TIER_NAME[tier]}【${l.name}】`, rw, 0xc0a0ff));

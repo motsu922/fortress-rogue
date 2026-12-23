@@ -1,3 +1,4 @@
+import { passiveOf } from '../data/passives';
 /**
  * 対戦（プレイヤーどうしの3対3・非同期）：守りの編成の写し、相手さがし、守りの記録。DECISIONS 352。
  * 通信は net/pvpBackend.ts。ここは保存データと、届いたデータの検め（他人のデータは信用しない）だけ。
@@ -19,7 +20,7 @@ import type { ArenaHero, ArenaOpponent } from './arena';
 
 /** 守りの英雄1人の写し */
 export interface DefenseHero extends ArenaHero {
-  skills: Partial<Record<WeaponId, number>>;
+  skills: Partial<Record<WeaponId | 'passive', number>>;
   gear: GearItem[];
 }
 /** 守りの編成（サーバーに置く形） */
@@ -153,11 +154,12 @@ export function sanitizeDefense(raw: unknown): Defense | null {
     const stars = num(h.stars, initialStars(def.id), STAR_MAX);
     const level = num(h.level, 1, maxLevelFor(stars ?? STAR_MAX));
     if (stars === null || level === null) return null;
-    const skills: Partial<Record<WeaponId, number>> = {};
+    const skills: Partial<Record<WeaponId | 'passive', number>> = {};
     if (h.skills && typeof h.skills === 'object')
       for (const [w, l] of Object.entries(h.skills)) {
         const lv = num(l, 1, PROGRESSION.skillMax);
-        if (def.weapons.includes(w as WeaponId) && lv !== null) skills[w as WeaponId] = lv;
+        if (w === 'passive' && passiveOf(def) && lv !== null) skills.passive = lv;
+        else if (def.weapons.includes(w as WeaponId) && lv !== null) skills[w as WeaponId] = lv;
       }
     const gear: GearItem[] = [];
     if (Array.isArray(h.gear))
@@ -202,7 +204,7 @@ export function defenseHeroMods(h: DefenseHero): PilotMods | undefined {
 /** 対戦相手の札（プレイヤーの守りなら uid つき） */
 export interface PvpOpponent extends ArenaOpponent {
   uid?: string;
-  heroes: (ArenaHero & { skills?: Partial<Record<WeaponId, number>> })[];
+  heroes: (ArenaHero & { skills?: Partial<Record<WeaponId | 'passive', number>> })[];
 }
 
 /**

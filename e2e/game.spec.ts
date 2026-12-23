@@ -1826,6 +1826,7 @@ test('召喚の演出：祭壇→順に札をめくる→SSRの詳細→一覧',
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
+  await progressTo(page, '1-5');
   await page.evaluate(() => {
     const g = (window as unknown as { __game: any }).__game;
     const results = [
@@ -1882,7 +1883,7 @@ test('細かい文字はタップで大きく読める・攻撃力は数値（DE
   await tapLogical(page, pos.x, pos.y);
   await expect
     .poll(() => page.evaluate(() => { const z = (window as unknown as { __game: any }).__game.scene.getScene('Select').children.getByName('zoom-text'); return z ? z.list.filter((o: any) => o.type === 'Text').map((o: any) => o.text).join('|') : ''; }))
-    .toContain('特性【');
+    .toContain('パッシブ【');
   const stat = await page.evaluate(() => {
     const sc = (window as unknown as { __game: any }).__game.scene.getScene('Select');
     const all: string[] = [];
@@ -1996,8 +1997,12 @@ test('スキルLv5の特典を確認して解放し、振り直せる', async ({
   const level = async () => (await saveData(page)).units.find((u: { uid: string }) => u.uid === 'u1').skills.normal ?? 1;
   await expect.poll(level).toBe(5);
   await page.screenshot({ path: 'e2e/screenshots/skill-bonus.png' });
+  await press('skill-passive');
+  const passive = async () => (await saveData(page)).units.find((u: { uid: string }) => u.uid === 'u1').skills.passive ?? 1;
+  await expect.poll(passive).toBe(2);
   await press('skill-reset');
   await expect.poll(level).toBe(1);
+  await expect.poll(passive).toBe(1);
 });
 
 test('編成から強化と装備変更を往復し、控えは交代を選ぶまで編成を変えない', async ({ page }) => {

@@ -33,7 +33,7 @@ export interface BattleConfig {
   /** 敵に混じるライバルの冒険者（英雄）。敵チームの先頭から入る（遠征の強敵。DECISIONS 172） */
   rivals?: { tankId: TankId; level: number; stars: number }[];
   /** 敵をはっきり決める（ストーリー・対戦）。あれば formation の代わりにこの並びで敵チームを作る。英雄はレベル・星つき */
-  enemies?: { tankId: TankId; level?: number; stars?: number; gearMods?: PilotMods; skillLevels?: Partial<Record<WeaponId, number>>; mob?: MobKind; wave?: number; mobScale?: number; splitFrom?: number; x?: number; hold?: boolean; dropFrom?: number; /** 陣営（混戦の相手1〜3。無ければ 1） */ team?: number }[];
+  enemies?: { tankId: TankId; level?: number; stars?: number; gearMods?: PilotMods; skillLevels?: Partial<Record<WeaponId | 'passive', number>>; mob?: MobKind; wave?: number; mobScale?: number; splitFrom?: number; x?: number; hold?: boolean; dropFrom?: number; /** 陣営（混戦の相手1〜3。無ければ 1） */ team?: number }[];
   /** ストーリーのステージに足す地形と、固定の風（DECISIONS 426） */
   field?: FieldPiece[];
   wind?: number;

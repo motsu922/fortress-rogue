@@ -1,3 +1,4 @@
+import { passiveOf } from '../data/passives';
 import { PILOTS } from '../data/pilots';
 import { MOVE_RANGE_SCALE } from '../data/turns';
 import { defenseMult } from '../data/balance';
@@ -24,8 +25,9 @@ export const RARITY_BONUS: Record<string, { hp: number; power: number }> = {
   SSR: { hp: 1.18, power: 1.16 },
 };
 
-export function effectiveTankDef(tankId: TankId, pilotId?: PilotId, tankLimitBreak = 0, pilotLimitBreak = 0, gearMods?: PilotMods): TankDef {
-  const base = TANKS[tankId];
+export function effectiveTankDef(tankId: TankId, pilotId?: PilotId, tankLimitBreak = 0, pilotLimitBreak = 0, gearMods?: PilotMods, passiveLevel = 1): TankDef {
+  const raw = TANKS[tankId];
+  const base = passiveLevel > 1 ? { ...raw, ...passiveOf(raw, passiveLevel)?.bonus } : raw;
   const m = gearMods ?? (pilotId ? PILOTS[pilotId].mods : {});
   // 覚醒の回数（tankLimitBreak）ぶん HP・攻撃力が上がる
   const aw = Math.max(0, tankLimitBreak);

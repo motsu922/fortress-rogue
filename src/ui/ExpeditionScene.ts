@@ -1,3 +1,4 @@
+import { passiveOf } from '../data/passives';
 import { modeOpen } from '../meta/modeUnlock';
 import Phaser from 'phaser';
 import { heroTypeIcon } from './heroType';
@@ -215,8 +216,12 @@ export class ExpeditionScene extends Phaser.Scene {
     const p = m.pilotId ? PILOTS[m.pilotId] : null;
     const eff = slot ? bonusSummary(slotGearBonuses(save, slot)) : p ? [p.skillText] : [];
     c.add(textJP(this, rx + 10, y + 276, eff.length ? eff.join('・') : 'なし', 17, eff.length ? COLORS.green : COLORS.dim, { wordWrap: { width: 450, useAdvancedWrap: true } }));
-    c.add(sectionTitle(this, rx, y + 340, `特性【${def.trait.name}】`, 460));
-    c.add(textJP(this, rx + 10, y + 384, def.trait.text, 18, COLORS.text, { wordWrap: { width: 450, useAdvancedWrap: true } }));
+    const hero = save.units.find(u => u.uid === m.unitUid) ?? save.units.find(u => u.tank === m.tankId);
+    const passive = passiveOf(def, hero?.skills.passive);
+    if (passive) {
+      c.add(sectionTitle(this, rx, y + 340, passive.title, 460));
+      c.add(textJP(this, rx + 10, y + 384, passive.text, 18, COLORS.text, { wordWrap: { width: 450, useAdvancedWrap: true } }));
+    }
     if (relics.length) {
       c.add(sectionTitle(this, x + 40, y + 470, '秘宝', 820));
       relics.forEach((id, k) => {

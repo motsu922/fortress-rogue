@@ -1,3 +1,4 @@
+import { passiveOf } from '../data/passives';
 import { migrateLegacyXp, sanitizeSkills, skillPointsLeft, skillPointsSpent, soulValue } from './progression';
 import { sanitizeTraining, traineeOf } from './training';
 import type { TrainingState } from './training';
@@ -154,7 +155,7 @@ export interface HeroUnit {
   tank: TankId;
   xp: number;
   stars: number;
-  skills: Partial<Record<WeaponId, number>>;
+  skills: Partial<Record<WeaponId | 'passive', number>>;
 }
 /** 星の上限（★6 の上に赤星1〜6 → 6+6） */
 export const STAR_MAX = 12;
@@ -456,7 +457,10 @@ export function sanitizeSave(raw: unknown): SaveData {
     if (member.unitUid) member.unitUid = aliases.get(member.unitUid) ?? member.unitUid;
   }
   // 決まりの変更でスキルポイントが足りなくなった個体は、振り直し（ポイントを全部戻す）
-  for (const u of units) if (skillPointsLeft(u) < 0) u.skills = {};
+  for (const u of units) {
+    if (u.skills.passive && !passiveOf(TANKS[u.tank])) delete u.skills.passive;
+    if (skillPointsLeft(u) < 0) u.skills = {};
+  }
   return {
     version: 1,
     team,

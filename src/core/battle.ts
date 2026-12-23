@@ -435,7 +435,7 @@ export class Battle {
     this.mobSide = mineXs.length && mineXs.reduce((a, b) => a + b, 0) / mineXs.length > W / 2 ? -1 : 1;
     setup.units.forEach((u, i) => {
       const mobDef = u.mob ? MOBS[u.mob] : undefined;
-      const base = mobDef ? mobTankDef(TANKS[mobDef.look], mobDef, u.mobScale) : effectiveTankDef(u.tankId, u.pilotId, u.tankLimitBreak ?? 0, u.pilotLimitBreak ?? 0, u.gearMods);
+      const base = mobDef ? mobTankDef(TANKS[mobDef.look], mobDef, u.mobScale) : effectiveTankDef(u.tankId, u.pilotId, u.tankLimitBreak ?? 0, u.pilotLimitBreak ?? 0, u.gearMods, u.skillLevels?.passive);
       const fired = u.firepowerMult && u.firepowerMult !== 1 ? { ...base, firepower: base.firepower * u.firepowerMult } : base;
       // 対戦の釣り合いの表（DECISIONS 352）：最大HPの倍率
       const powered = u.hpMult && u.hpMult !== 1 ? { ...fired, maxHp: Math.round(fired.maxHp * u.hpMult) } : fired;

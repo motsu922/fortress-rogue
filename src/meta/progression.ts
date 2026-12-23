@@ -1,3 +1,4 @@
+import { passiveOf } from '../data/passives';
 /**
  * 英雄の成長：所持キャラ（個体）ごとに、レベル（戦闘の経験値）と覚醒（星）でスキルポイントを得て、
  * わざ（基本・2つ目・固有スキル）のスキルレベルを好きに上げる。スキルレベルは威力・効果を高める（戦闘側は Battle.skillPower）。
@@ -74,14 +75,14 @@ export function skillPointsSpent(u: HeroUnit): number {
 export function skillPointsLeft(u: HeroUnit): number {
   return skillPointsTotal(u) - skillPointsSpent(u);
 }
-export function skillLevelOf(u: HeroUnit, w: WeaponId): number {
+export function skillLevelOf(u: HeroUnit, w: WeaponId | 'passive'): number {
   return u.skills[w] ?? 1;
 }
 
-export function canRaise(u: HeroUnit, w: WeaponId): boolean {
-  return TANKS[u.tank].weapons.includes(w) && skillLevelOf(u, w) < PROGRESSION.skillMax && skillPointsLeft(u) > 0;
+export function canRaise(u: HeroUnit, w: WeaponId | 'passive'): boolean {
+  return (w === 'passive' ? !!passiveOf(TANKS[u.tank]) : TANKS[u.tank].weapons.includes(w)) && skillLevelOf(u, w) < PROGRESSION.skillMax && skillPointsLeft(u) > 0;
 }
-export function raiseSkill(u: HeroUnit, w: WeaponId): boolean {
+export function raiseSkill(u: HeroUnit, w: WeaponId | 'passive'): boolean {
   if (!canRaise(u, w)) return false;
   u.skills = { ...u.skills, [w]: skillLevelOf(u, w) + 1 };
   return true;
@@ -133,8 +134,8 @@ export function fuse(save: SaveData, uid: string): boolean {
 }
 
 /** 保存データの読み戻し：壊れたスキルレベルを捨てる */
-export function sanitizeSkills(raw: unknown): Partial<Record<WeaponId, number>> {
-  const skills: Partial<Record<WeaponId, number>> = {};
+export function sanitizeSkills(raw: unknown): Partial<Record<WeaponId | 'passive', number>> {
+  const skills: Partial<Record<WeaponId | 'passive', number>> = {};
   if (!raw || typeof raw !== 'object') return skills;
   for (const [w, l] of Object.entries(raw as Record<string, unknown>)) if (typeof l === 'number' && l >= 1) skills[w as WeaponId] = Math.min(PROGRESSION.skillMax, Math.floor(l));
   return skills;

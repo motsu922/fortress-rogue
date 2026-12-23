@@ -1,3 +1,4 @@
+import { passiveOf } from '../data/passives';
 import { modeOpen } from '../meta/modeUnlock';
 import { gearPreview, STAT_NAMES } from './gearPreview';
 import { soulIcon } from './soulIcon';
@@ -17,7 +18,7 @@ import type { GearSlot } from '../data/pilots';
 import { EASY_STAGES, NORMAL_STAGES, STAGES } from '../data/stages';
 import { linkFor, linkNoteText, linkText } from '../data/links';
 import { cooldownTurns, speedOf } from '../data/turns';
-import { COVER_REDUCTION, TANKS, TANK_LIST, weaponDescription, weaponLabel } from '../data/tanks';
+import { TANKS, TANK_LIST, weaponDescription, weaponLabel } from '../data/tanks';
 import { HERO_TYPES, HERO_TYPE_LABEL, heroTypeOf, type HeroType } from '../data/heroTypes';
 import { DAMAGE_STYLE_NAME, damageHint, damageStyleOf } from '../data/control';
 import { HERO_TYPE_SHEET } from './heroTypeSymbols';
@@ -1117,7 +1118,7 @@ export class SelectScene extends Phaser.Scene {
     const equipped = owner >= 0 ? save.team[owner] : undefined;
     const insight = traineeOf(save, uid)?.insight;
     const mods = equipped ? slotGearMods(save, equipped) : gearSetMods([], insight);
-    const eff = applyLevel(effectiveTankDef(id, equipped?.pilot ?? undefined, awakening(u), 0, mods), unitLevel(u));
+    const eff = applyLevel(effectiveTankDef(id, equipped?.pilot ?? undefined, awakening(u), 0, mods, u.skills.passive), unitLevel(u));
     this.heroNav(c, uid, tab);
     // 左：絵・星・主な性能
     const lx = x + 40;
@@ -1233,7 +1234,10 @@ export class SelectScene extends Phaser.Scene {
     const left = skillPointsLeft(u);
     const sy0 = y + 208;
     const rows = tank.weapons.length;
-    card(sy0, 66 + rows * 72);
+    const passive = passiveOf(tank, u.skills.passive);
+    const step = passive ? 66 : 72;
+    const height = 66 + rows * step + (passive ? 56 : 0);
+    card(sy0, height);
     c.add(textJP(this, rx + 20, sy0 + 12, 'スキル', 20, COLORS.dim));
     c.add(textJP(this, rx + 96, sy0 + 8, `ポイント 残り ${left}`, 24, left > 0 ? COLORS.yellow : COLORS.text).setName('hero-sp'));
     c.add(textJP(this, rx + W - 20, sy0 + 14, '名前を押すと説明', 17, COLORS.dim).setOrigin(1, 0));
@@ -1258,7 +1262,7 @@ export class SelectScene extends Phaser.Scene {
     const styled = styledWeapons(tank, evolvedWeapons(tank, u.stars), WEAPONS);
     tank.weapons.forEach((wid, k) => {
       const w = WEAPONS[wid];
-      const ry = sy0 + 58 + k * 72;
+      const ry = sy0 + 58 + k * step;
       const sl = skillLevelOf(u, wid);
       const bg = this.add.graphics();
       drawCard(bg, rx + 12, ry, W - 24, 64, wid === sig ? 'SSR' : 'plain');
@@ -1318,8 +1322,31 @@ export class SelectScene extends Phaser.Scene {
       btn.setEnabled(canRaise(u, wid));
       c.add(btn);
     });
+    if (passive) {
+      const cy = sy0 + height - 36;
+      const next = passive.lv < PROGRESSION.skillMax ? passiveOf(tank, passive.lv + 1) : null;
+      const title = textJP(this, rx + 28, cy, passive.title, 22, COLORS.cyan).setOrigin(0, .5);
+      if (title.width > 410) title.setScale(410 / title.width);
+      c.add(title);
+      c.add(textJP(this, rx + 450, cy, next ? '次 Lv' + next.lv : '最大', 20, COLORS.green).setOrigin(0, .5));
+      const info = this.add.zone(rx + 12 + (W - 140) / 2, cy, W - 140, 52).setInteractive().setName('skill-info-passive');
+      info.on('pointerdown', () => openZoomText(this, passive.title,
+        [passive.text, ...(next ? ['', next.title, next.text] : []),
+          ...(next && next.lv < PROGRESSION.skillMax ? ['', 'Lv5で最大', passiveOf(tank, PROGRESSION.skillMax)!.text] : [])].join('\n')));
+      c.add(info);
+      const plus = new NeonButton(this, rx + W - 70, cy, {
+        w: 96, h: 50, label: '＋', size: 30, accent: COLORS.cyan, commitOnUp: true,
+        onPress: () => {
+          if (!raiseSkill(u, 'passive')) return;
+          persist();
+          this.openHero(uid);
+        },
+      }).setName('skill-passive');
+      plus.setEnabled(canRaise(u, 'passive'));
+      c.add(plus);
+    }
     // ③ 覚醒（星が増える）
-    const ay = sy0 + 66 + rows * 72 + 12;
+    const ay = sy0 + height + 12;
     const ah = y + 640 - ay;
     card(ay, ah);
     c.add(textJP(this, rx + 20, ay + 12, '覚醒', 20, COLORS.dim));
@@ -1352,7 +1379,7 @@ export class SelectScene extends Phaser.Scene {
     c.add(fz);
   }
 
-  /** 「くわしく」タブ：全部の性能・説明・特性・固有スキル・連鎖・赤星の進化（押すと大きく読める） */
+  /** 「くわしく」タブ：全部の性能・説明・パッシブ・固有スキル・連鎖・赤星の進化（押すと大きく読める） */
   private drawHeroInfo(c: Phaser.GameObjects.Container, x: number, y: number, u: HeroUnit, eff: TankDef) {
     const tank = TANKS[u.tank];
     const tiers = evolvedTiers(tank, u.stars);
@@ -1401,16 +1428,18 @@ export class SelectScene extends Phaser.Scene {
       title: `${tank.name}`,
       body: [tank.description, '', '赤星でわざが進化', ...plan.map((p) => `赤★${p.red} ${evoName(weaponLabel(tank, p.weapon, WEAPONS[p.weapon].name), p.tier)}：${evolutionText(p.weapon, p.tier, plan.some((q) => q.weapon === p.weapon && q.red < p.red))}`)].join('\n'),
     }), 'zoom-hero-desc');
-    // 右：特性・固有スキル・連鎖
+    // 右：パッシブ・固有スキル・連鎖
     const rx = x + 790;
     const RW = 370;
-    c.add(sectionTitle(this, rx, y + 84, `特性【${tank.trait.name}】`, RW));
-    const traitText = heroTypeOf(tank.id) === 'guard' && tank.intercept
-      ? tank.trait.text + '\n近くの味方をかばう時、受けるダメージを' + Math.round(COVER_REDUCTION * 100) + '％軽減。' : tank.trait.text;
-    const tt = textJP(this, rx, y + 124, traitText, 19, COLORS.text, { wordWrap: { width: RW, useAdvancedWrap: true }, lineSpacing: 5 });
-    c.add(tt);
+    const passive = passiveOf(tank, u.skills.passive);
+    let ry = y + 84;
+    if (passive) {
+      c.add(sectionTitle(this, rx, ry, passive.title, RW));
+      const tt = textJP(this, rx, ry + 40, passive.text, 19, COLORS.text, { wordWrap: { width: RW, useAdvancedWrap: true }, lineSpacing: 5 });
+      c.add(tt);
+      ry = Math.max(y + 250, tt.y + tt.height + 14);
+    }
     const sw = WEAPONS[sig];
-    let ry = Math.max(y + 250, tt.y + tt.height + 14);
     c.add(sectionTitle(this, rx, ry, `固有スキル【${evoName(weaponLabel(tank, sig, sw.name), tiers[sig])}】`, RW));
     const st = textJP(this, rx, ry + 40, weaponDescription(tank, sw), 19, COLORS.text, { wordWrap: { width: RW, useAdvancedWrap: true }, lineSpacing: 5 });
     c.add(st);
@@ -1426,8 +1455,8 @@ export class SelectScene extends Phaser.Scene {
     }
     c.add(textJP(this, rx + RW, y + 640, '押すと大きく読める', 16, COLORS.dim).setOrigin(1, 1));
     zoomArea(this, c, rx - 6, y + 116, RW + 12, Math.min(y + 620, ry) - (y + 116), () => ({
-      title: `${tank.name}の特性とわざ`,
-      body: [`特性【${tank.trait.name}】`, traitText, '', `固有スキル【${evoName(weaponLabel(tank, sig, sw.name), tiers[sig])}】`, weaponDescription(tank, sw), ...(lk ? ['', `連鎖【${lk.name}】`, linkText(lk)] : [])].join('\n'),
+      title: tank.name + (passive ? 'のパッシブとわざ' : 'のわざ'),
+      body: [...(passive ? [passive.title, passive.text, ''] : []), `固有スキル【${evoName(weaponLabel(tank, sig, sw.name), tiers[sig])}】`, weaponDescription(tank, sw), ...(lk ? ['', `連鎖【${lk.name}】`, linkText(lk)] : [])].join('\n'),
     }), 'zoom-hero-trait');
   }
 
@@ -1469,7 +1498,7 @@ export class SelectScene extends Phaser.Scene {
       if (unitLevel(u) > lv) {
         const slot = save.team.find(s => s.unit === uid);
         const mods = slot ? slotGearMods(save, slot) : gearSetMods([], traineeOf(save, uid)?.insight);
-        const base = effectiveTankDef(u.tank, slot?.pilot ?? undefined, awakening(u), 0, mods);
+        const base = effectiveTankDef(u.tank, slot?.pilot ?? undefined, awakening(u), 0, mods, u.skills.passive);
         const from = applyLevel(base, lv), to = applyLevel(base, unitLevel(u));
         const gain = textJP(this, x+220, y+260, `HP +${to.maxHp-from.maxHp}　攻撃力 +${atkValue(to.firepower)-atkValue(from.firepower)}`, 23, COLORS.green)
           .setOrigin(.5).setStroke('#071828',6).setName('level-gain');
