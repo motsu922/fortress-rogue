@@ -60,6 +60,7 @@ import { loadImage, pixelsOf } from '../rendering/artLoader';
 import { StageAir } from '../background/stageAir';
 import { groundOf, GROUND_TILE, groundUrl } from '../data/backgroundArt';
 import { battleTheme } from '../data/stageThemes';
+import { MeadowEffects } from '../rendering/meadowEffects';
 import { FX_ATLAS, UNIT_SCALE } from '../rendering/sprites';
 import { releaseSheets, requestSheets } from '../rendering/sheetLoader';
 import { RealtimeAi } from './realtimeAi';
@@ -175,6 +176,7 @@ export class BattleScene extends Phaser.Scene {
   private painter!: TerrainPainter;
   private terrainTex!: Phaser.Textures.CanvasTexture;
   private views: TankView[] = [];
+  private meadow?: MeadowEffects;
   /** 再生中の着弾エフェクト（画像素材） */
   private fxSprites: { img: Phaser.GameObjects.Image; t: number; fps: number; frames: number; start?: number }[] = [];
   private astralKey = '';
@@ -537,7 +539,10 @@ export class BattleScene extends Phaser.Scene {
     // 地形（ピクセルマスク → キャンバステクスチャ）
     const key = 'terrain';
     if (this.textures.exists(key)) this.textures.remove(key);
-    this.painter = new TerrainPainter(this.battle.terrain);
+    if (stageId === 'meadow' && theme === 'dayMeadow' && !powerSaveMaxOn()) {
+      this.meadow = new MeadowEffects(this);
+    }
+    this.painter = new TerrainPainter(this.battle.terrain, undefined, !!this.meadow);
     this.terrainTex = this.textures.addCanvas(key, this.painter.canvas)!;
     // 地形と同じテクスチャで、崩れた断面や橋の下にも影を落とす。
     if (!powerSaveMaxOn()) this.add.image(1, 3, key).setOrigin(0, 0).setTint(0x090724).setAlpha(0.36).setDepth(9);
@@ -655,6 +660,8 @@ export class BattleScene extends Phaser.Scene {
     audio.preloadBgm('win');
     audio.preloadBgm('lose');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      if (this.meadow) services.bg?.setMeadowWind?.(null);
+      this.meadow = undefined;
       setDefeatGray(false);
       setBattleCalm(false);
       audio.moveHum(false);
@@ -2249,6 +2256,11 @@ export class BattleScene extends Phaser.Scene {
       else if (v.moving && t.grounded) this.effects.dust(t.x, t.y, t.facing);
       if (!t.alive && !t.fellOut && !t.mob && !t.dormant) this.effects.wreckSmoke(t.x, t.y);
     });
+    if (this.meadow) {
+      const daylight = !this.battle.fields.some(f => f.kind === 'night') && detail.air > 0 && !powerSaveMaxOn();
+      services.bg?.setMeadowWind?.(daylight ? this.battle.wind : null);
+      this.meadow.draw(this.battle, this.views, motionDt, this.aimFocus, daylight, detail.air);
+    }
     this.updateFxSprites(motionDt);
     this.flushKillBurst();
     this.syncProjectiles();
@@ -3570,6 +3582,7 @@ export class BattleScene extends Phaser.Scene {
         const gate = e.weaponId !== sd.weapons[0] ? 90 : 65;
         this.astral('gate', e.x + 12 * Math.cos(ang), e.y + 12 * Math.sin(ang), gate, hero?.colors[0] ?? w.fx.color, ang);
         this.views[e.unitId].fire(e.weaponId !== sd.weapons[0], force);
+        this.meadow?.launch(e.x, e.y, ang, force, hero?.colors[0] ?? w.fx.color);
         this.lastShooterDef = this.tank(e.unitId).defId;
         if (this.tank(e.unitId).controller === 'human') {
           haptic('light');
@@ -3671,6 +3684,7 @@ export class BattleScene extends Phaser.Scene {
           this.playFx(fxName, e.x, e.y + 2, size);
         }
         this.painter.addScorch(e.x, e.y, e.craterRadius);
+        if (e.removed > 0) this.meadow?.blast(e.x, e.y, e.craterRadius);
         this.battle.terrain.markDirty({ x: Math.floor(e.x - e.craterRadius - 6), y: Math.floor(e.y - e.craterRadius - 6), w: Math.ceil(e.craterRadius * 2 + 12), h: Math.ceil(e.craterRadius * 3 + 12) });
         this.shake(w.fx.shake * (e.generation ? 0.6 : 1) + e.removed * 0.004, 260);
         this.bgFlash(e.generation ? 0.35 : 0.9);

@@ -4,6 +4,7 @@ import { BG_ART, bgLayerUrl } from '../data/backgroundArt';
 import type { BackgroundArt } from '../data/backgroundArt';
 import { loadImage } from '../rendering/artLoader';
 import { Shape } from '../rendering/pixelArt';
+import { MeadowBreeze } from './meadowBreeze';
 
 /**
  * 2Dドット絵の多層スクロール背景。
@@ -543,6 +544,7 @@ function buildFromImages(far: HTMLImageElement, mid: HTMLImageElement | null, ar
 /** 背景の共通インターフェース（シーン側から使う） */
 export interface Backdrop {
   lastRenderMs: number;
+  setMeadowWind?(wind: number | null): void;
   setQuality(q: 'high' | 'low'): void;
   setView(nx: number, ny: number, zoom: number): void;
   flash(strength: number): void;
@@ -562,6 +564,12 @@ export class PixelBackground implements Backdrop {
   private view = { nx: 0.5, ny: 0.5, zoom: 2 };
   private smooth = { nx: 0.5, ny: 0.5 };
   private flashLevel = 0;
+  private meadowWind: number | null = null;
+  private breeze?: MeadowBreeze;
+  setMeadowWind(wind: number | null) {
+    this.meadowWind = wind;
+    if (wind === null) this.breeze = undefined;
+  }
   private time = 0;
   private last = performance.now();
   private raf: number | null = null;
@@ -663,9 +671,12 @@ export class PixelBackground implements Backdrop {
     this.smooth.ny += (this.view.ny - this.smooth.ny) * k;
     // カメラが右へ動くほど層が左へ（奥ほど小さく）
     const travel = 1400;
+    const mid = b.layers[1]?.cv;
+    const meadow = this.theme === 'dayMeadow' && this.meadowWind !== null && mid?.width === 620 && mid.height === 211;
+    const step = meadow ? Math.floor(now / 100) : 0;
     const pos: number[] = [];
     for (const l of b.layers) {
-      const off = this.smooth.nx * travel * l.par + this.time * l.drift;
+      const off = this.smooth.nx * travel * l.par + this.time * l.drift + (meadow && l === b.layers[0] ? step * .18 : 0);
       const y = l.y + Math.round(Math.max(0, 0.5 - this.smooth.ny) * 40 * l.par);
       const lw = l.cv.width; // 生成した絵の層は LW と違う幅で繰り返す
       pos.push(-Math.round(((off % lw) + lw) % lw), y);
@@ -673,16 +684,22 @@ export class PixelBackground implements Backdrop {
     // 省電力（DECISIONS 444）：前に描いた絵とまったく同じになるときは描き直さない（カメラが止まっている間など）
     const flashing = this.flashLevel > 0.02;
     const sig = `${this.pw}|${pos.join(',')}|${flashing ? this.flashLevel.toFixed(3) : ''}`;
-    if (b === this.drawnBuilt && sig === this.drawnSig) {
+    const key = meadow ? sig + '/' + step : sig;
+    if (b === this.drawnBuilt && key === this.drawnSig) {
       this.flashLevel *= Math.exp(-dt * 5);
       return;
     }
     this.drawnBuilt = b;
-    this.drawnSig = sig;
+    this.drawnSig = key;
     ctx.drawImage(b.sky, 0, 0, this.pw, PH);
     b.layers.forEach((l, i) => {
       const x = pos[i * 2];
       const y = pos[i * 2 + 1];
+      if (meadow && i === 1) {
+        this.breeze ??= new MeadowBreeze(l.cv);
+        this.breeze.draw(ctx, this.pw, x, step, this.meadowWind ?? 0);
+        return;
+      }
       const lw = l.cv.width;
       for (let px = x; px < this.pw; px += lw) ctx.drawImage(l.cv, px, y);
     });
