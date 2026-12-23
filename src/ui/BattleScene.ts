@@ -3094,24 +3094,14 @@ export class BattleScene extends Phaser.Scene {
   private impactHold: { x: number; y: number; until: number } | null = null;
   /** 続けて討伐した数（大きな敵。雑魚は killBurst） */
   private killChain = { n: 0, at: -1e9 };
-  /** 着弾の間：当たった所へカメラを止め、重さに応じて一瞬止めて揺らし、少し寄る */
+  /** 着弾点を映す間は、揺れや急なズームを加えず命中の重さだけを停止時間に反映する。 */
   private impactBeat(x: number, y: number, weight: number) {
     if (!this.evMine) return;
     const now = this.time.now;
     const ms = 500 + Math.min(1, weight) * 450;
     if (!this.impactHold || this.impactHold.until < now + ms) this.impactHold = { x, y: y - 10, until: now + ms };
-    // 重いほど長く止めて強く揺らす（軽い当たりは止めない）
+    // 軽い当たりは止めない。
     if (weight >= 0.06) this.stopFor(Math.min(110, 30 + weight * 160));
-    this.shake(Math.min(10, 2 + weight * 22), 130 + Math.min(1, weight) * 120);
-    // 少しだけ寄る（演出中は寄らない）
-    if (!this.cinematic && weight >= 0.04) {
-      const cam = this.cameras.main;
-      const base = this.zoomLevel;
-      cam.zoomTo(base * (1.06 + Math.min(0.08, weight * 0.2)), 90, 'Quad.easeOut', true);
-      this.time.delayedCall(260, () => {
-        if (!this.cinematic) cam.zoomTo(this.zoomLevel, 320, 'Cubic.easeInOut', true);
-      });
-    }
   }
 
   /** 群れ（DECISIONS 338）：続けて倒した雑魚の数（少し間が空くと区切る）と、この戦闘で倒した数 */
@@ -3125,7 +3115,6 @@ export class BattleScene extends Phaser.Scene {
     kb.x = kb.n === 1 ? t.x : kb.x + (t.x - kb.x) / kb.n;
     kb.y = kb.n === 1 ? t.y : kb.y + (t.y - kb.y) / kb.n;
     if (cause === 'hp') this.effects.mobPop(t.x, t.y - 10, -t.facing, kb.n >= 3);
-    this.shake(Math.min(12, 3 + kb.n * 1.5), 160);
     if (kb.n <= 6 || kb.n % 3 === 0) audio.destroyed();
     if (this.evMine) haptic(kb.n >= 3 ? 'heavy' : 'light');
     this.events.emit('mobKill', this.swarmKills, kb.n);
@@ -3263,7 +3252,6 @@ export class BattleScene extends Phaser.Scene {
             ball.destroy();
             // 4) 当たり：その1発ぶんの出来事（ダメージ・倒れた・壊れた など）をここで出す
             this.effects.splitBurst(tx, ty, 0xffc070);
-            this.shake(3, 110);
             if (this.focus) {
               this.focus.x = tx;
               this.focus.y = ty - 10;
@@ -3338,7 +3326,7 @@ export class BattleScene extends Phaser.Scene {
     return e.type === 'field' && e.kind === 'storm' && e.state === 'pulse' && !!e.points?.length;
   }
 
-  /** 雷1本：雷雲から太い雷が落ち、光の柱が少し残って、揺れる（DECISIONS 280） */
+  /** 雷1本：雷雲から太い雷が落ち、光の柱が少し残る（DECISIONS 280） */
   private stormStrike(x: number, y: number) {
     const top = Math.min(this.stormCloudY, y - 60);
     this.effects.lightning(x + 14, top, x, y, 0x9ad8ff);
@@ -3350,7 +3338,6 @@ export class BattleScene extends Phaser.Scene {
     const flash = this.add.circle(x, y, 34, 0xe8f6ff, 0.9).setDepth(71).setBlendMode(blend.glow);
     this.tweens.add({ targets: flash, scale: 2.2, alpha: 0, duration: 320, onComplete: () => flash.destroy() });
     this.bgFlash(0.5);
-    this.shake(4, 140);
     audio.split();
   }
 
@@ -3429,6 +3416,11 @@ export class BattleScene extends Phaser.Scene {
 
   private handleEvent(e: BattleEvent) {
     this.evMine = this.isMine(e);
+    // 近距離では発射の反動が着弾まで残ることがある（DECISIONS 667）。
+    if (this.evMine && (e.type === 'explosion' || e.type === 'bounce' || e.type === 'damage' ||
+        e.type === 'wall' || e.type === 'island' || (e.type === 'keg' && e.state === 'blown'))) {
+      this.cameras.main.shakeEffect.reset();
+    }
     // 左下の戦闘ログへ（演出と同じ順・同じ時に。DECISIONS 647）
     this.events.emit('battleLog', e);
     try {
@@ -3671,11 +3663,6 @@ export class BattleScene extends Phaser.Scene {
         else if (w.warhead.shield) this.flashArt('fx_gold_shield', e.x, e.y + 10, w.warhead.shield.radius * 2.2, 'shield');
         const power = (e.generation ? 0.3 : 1) * w.fx.explosionScale;
         if (power >= 0.5 && !sprite) this.effects.bigImpact(e.x, e.y, r, w.fx.color, colors, power);
-        // 大きな爆発はカメラを一瞬押し込む
-        if (!this.cinematic && power >= 0.9) {
-          const cam = this.cameras.main;
-          this.tweens.add({ targets: cam, zoom: this.zoomLevel * (1 + 0.05 * power), duration: 70, yoyo: true, ease: 'Quad.out' });
-        }
         // 画像素材の着弾エフェクト（爆発の半径に合わせた大きさ。支援わざは効果範囲に合わせる）
         {
           const wh = w.warhead;
@@ -3686,7 +3673,6 @@ export class BattleScene extends Phaser.Scene {
         this.painter.addScorch(e.x, e.y, e.craterRadius);
         if (e.removed > 0) this.meadow?.blast(e.x, e.y, e.craterRadius);
         this.battle.terrain.markDirty({ x: Math.floor(e.x - e.craterRadius - 6), y: Math.floor(e.y - e.craterRadius - 6), w: Math.ceil(e.craterRadius * 2 + 12), h: Math.ceil(e.craterRadius * 3 + 12) });
-        this.shake(w.fx.shake * (e.generation ? 0.6 : 1) + e.removed * 0.004, 260);
         this.bgFlash(e.generation ? 0.35 : 0.9);
         // 千輪は開いた時に1回だけ鳴らす。落ちる7〜9発の音は重ねない。
         if (w.id !== 'night_fireworks') {
@@ -3718,7 +3704,6 @@ export class BattleScene extends Phaser.Scene {
           this.playFx('magic', e.x, e.y, e.w * 1.6);
           this.effects.splitBurst(e.x, e.y, 0x8aff5a);
           audio.wall();
-          this.shake(2, 100);
         }
         break;
       }
@@ -3764,7 +3749,6 @@ export class BattleScene extends Phaser.Scene {
             this.cameras.main.flash(160, 255, 150, 60, true);
             services.bg?.flash(0.7);
           }
-          this.shake(10, 320);
         }
         break;
       }
@@ -3893,7 +3877,6 @@ export class BattleScene extends Phaser.Scene {
           this.effects.wallUp(e.x, e.y, e.h);
           this.playFx('ice', e.x, e.y + 2, e.w * 2.6); // 壁が立ち上がるときの結晶
           audio.wall();
-          this.shake(3, 140);
         }
         break;
       }
@@ -4014,7 +3997,6 @@ export class BattleScene extends Phaser.Scene {
           this.startCinematic(t.x, t.y - h / 2, two ? 3.6 : 3, (two ? 1100 : 850) * big, two ? 0.12 : 0.18);
           this.bgFlash(two ? 1.2 : 0.8);
         }
-        this.shake(e.count > 1 ? 6 : 3, 120);
         break;
       }
       case 'field': {
@@ -4140,7 +4122,6 @@ export class BattleScene extends Phaser.Scene {
         this.effects.bounce(e.x, e.y, WEAPONS[e.weaponId].fx.color);
         this.playFx('spark', e.x, e.y + 4, 30);
         audio.fx('bounce');
-        this.shake(3, 100);
         break;
       }
       case 'status': {
@@ -4407,7 +4388,6 @@ export class BattleScene extends Phaser.Scene {
           // 精密命中：短いヒットストップ・専用SE・強調エフェクト・PERFECT HIT表示。
           // スローとズームはくどいのでやめた（DECISIONS 240。前は 0.26 秒止めて、4倍に寄って 1.3 秒スロー）
           this.stopFor(120);
-          this.shake(8, 220);
           this.effects.perfect(e.x, e.y);
           audio.perfect(true);
           this.events.emit('perfect', e);
@@ -4422,7 +4402,6 @@ export class BattleScene extends Phaser.Scene {
           this.effects.kegBlast(t.x, t.y, 70);
           for (let i = 0; i < 30; i++) this.effects.emit({ tex: 'fx_glow', x: t.x, y: t.y - 16, vx: (Math.random() - 0.5) * 360, vy: -Math.random() * 360, life: 1.1, gravity: 260, scale: [0.5, 0.1], alpha: [1, 0], color: [0xfff4a0, 0xffb020], additive: true, depth: 74 });
           this.cameras.main.flash(260, 255, 230, 120, true);
-          this.shake(10, 350);
           this.popup({ x: t.x, y: t.y - 70, text: `${this.battle.defOf(t).name}を倒した！`, color: 0xffe060, big: true });
           this.time.delayedCall(600, () => this.popup({ x: t.x, y: t.y - 44, text: '経験の書がどっさり！', color: 0xffd040, big: true }));
           audio.destroyed();
@@ -4438,7 +4417,6 @@ export class BattleScene extends Phaser.Scene {
         }
         if (e.cause === 'hp') {
           defeatFx(this.effects, t.x, t.y);
-          this.shake(7, 190);
           this.bgFlash(0.65);
           this.stopFor(80);
           // 通常撃破ではズームしない。復活や次の波があるときは決着の演出を出さない。

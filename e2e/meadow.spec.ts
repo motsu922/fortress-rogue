@@ -16,7 +16,7 @@ for (const maximum of [false, true]) {
           powerSaveMax,
           bgm: false,
           sfx: false,
-          shake: false,
+          shake: true,
         }),
       );
       localStorage.setItem(
@@ -73,6 +73,10 @@ for (const maximum of [false, true]) {
     const solid = await page.evaluate(() => {
       const s = (window as GameWindow).__battleScene;
       const n = s.battle.terrain.countSolid();
+      const cam = s.cameras.main;
+      cam.shakeEffect.reset();
+      s.data.set('shakeStarts', 0);
+      cam.on('camerashakestart', () => s.data.set('shakeStarts', s.data.get('shakeStarts') + 1));
       s.beginHeldAim();
       s.aimSet(18);
       s.battle.apply({ type: 'power', power: 40 });
@@ -83,6 +87,19 @@ for (const maximum of [false, true]) {
       const t = (window as GameWindow).__battleScene.battle.terrain;
       return !t.dirty && t.countSolid() < n;
     }, solid);
+    // 発射の1回だけ。近距離で反動が残る状態からの弱点命中も検査。
+    const impact = await page.evaluate(() => {
+      const s = (window as GameWindow).__battleScene;
+      const cam = s.cameras.main;
+      const starts = s.data.get('shakeStarts');
+      const active = cam.shakeEffect.isRunning;
+      cam.shake(120, .005);
+      const t = s.battle.tanks[1];
+      s['handleEvent']({ type: 'damage', sourceId: 0, unitId: t.id, tick: s.battle.tick,
+        amount: 30, hpAfter: t.hp - 30, hitType: 'weak', x: t.x, y: t.y });
+      return [starts, active, cam.shakeEffect.isRunning, s.data.get('shakeStarts')];
+    });
+    expect(impact).toEqual([1, false, false, 2]);
     if (!maximum) {
       const matches = await page.evaluate(() => {
         const s = (window as GameWindow).__battleScene;
