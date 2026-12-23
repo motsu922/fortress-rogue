@@ -120,6 +120,14 @@ function battleSheetKeys({ tankId, bossKit }: { tankId: TankId; bossKit?: BossKi
   return keys;
 }
 
+/** 出場者のわざで呼べる使い魔の種類（preload で読むため。装備などで後から増えた分は create の後に読む。DECISIONS 686） */
+function battleFamiliarKinds({ tankId }: { tankId: TankId }): string[] {
+  return TANKS[tankId].weapons.flatMap((wid) => {
+    const tur = WEAPONS[wid]?.warhead?.turret;
+    return tur ? [tur.kind ?? 'cannon'] : [];
+  });
+}
+
 /** 対戦の釣り合いの表を1人分の設定に（DECISIONS 352） */
 function pvpSetup(id: TankId): { hpMult: number; firepowerMult: number; noExecute?: boolean } {
   const t = pvpTune(id);
@@ -393,6 +401,9 @@ export class BattleScene extends Phaser.Scene {
     for (const u of built.setup.units) if (u.bossStage) loadChapterBoss(this, u.bossStage);
     requestSkillFilms(this, built.setup.units);
     requestSheets(this, built.setup.units.flatMap(battleSheetKeys), undefined, true);
+    // 使い魔の絵も create の前に読む。マリオネッタのからくり騎士のように戦闘の始めに置かれる使い魔が、
+    // 読み終わる前に置かれてコード描画のままになっていた（DECISIONS 686）
+    requestFamiliars(this, built.setup.units.flatMap(battleFamiliarKinds), true);
   }
 
   /**

@@ -5143,3 +5143,10 @@ e2e/meadow.spec.ts で揺れ設定オンの実射と弱点命中を確認（2件
 - e2e/game.spec.ts の横送りは全員解放終了後も所持1人で複数ページを期待していたため、テストデータを11人に修正。Playwrightでホーム往復、訓練、編成・装備、横送り、初回案内を含む5件成功。1ページでの矢印非表示と召喚詳細、装備前後も確認。比較は art/preview/hud671/ に保存。
 - npm run build 成功。npm test 1155件成功、17件スキップ。
 - 「まとめて送ってTestFlightにビルドして」。7127318までの開発版と統合。開発版の670〜683を保持し、ローカルの670・671を684・685に振り直した。HudScene.tsで常時の案内だけ省き、押した瞬間に構える操作と練習の説明は維持。統合後はnpm test 1183件成功・18件スキップ、npm run build と射撃・編成・装備・ホーム往復のPlaywright 7件成功。先行の116がmacos-26待ちのためIntel Macを指定。
+
+## 686. 戦闘の始めに置かれる使い魔が灰色の仮の絵になる（682 の直し）（2026-12-23）
+
+- 有輝さん（ビルド116の戦闘のスクショ）「これはなに」：マリオネッタのからくり騎士が、絵ではなくコード描画の灰色の人形で立っていた。
+- 原因：682 で使い魔のシートを起動時に読まず、戦闘の create の後に読むようにした。マリオネッタは戦闘の始めに騎士を置く（`openingFamiliar`）ので、読み終わる前に置かれてコード描画のまま、その後も絵に替わらなかった。
+- 直し方：`BattleScene.preload` で出場者のわざ（`TANKS[id].weapons` の `warhead.turret.kind`）から使い魔の種類を集め、`requestFamiliars(this, kinds, true)` で create の前に読む（`battleFamiliarKinds`）。`requestFamiliars` に `inPreload` を足し、preload の中では自分で読み始めない（Phaser が preload の後に読んで、終わってから create に進む）。装備などで後から増えた分は今まで通り create の後に読む。
+- テスト：npm test（既知の zz_ffa_len 以外成功）、npm run build 成功。端末ではまだ確かめていない。

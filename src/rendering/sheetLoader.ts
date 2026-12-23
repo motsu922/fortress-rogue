@@ -101,7 +101,7 @@ const famWaiting = new Set<string>();
  * 使い魔のシートを読む（起動時には読まない。DECISIONS 682）。戦闘が始まったら、その戦闘で呼べる使い魔の種類だけ頼む。
  * 読み終わる前に呼ばれた使い魔は、今までどおりコード描画の絵で出る。
  */
-export function requestFamiliars(scene: Phaser.Scene, kinds: Iterable<string>) {
+export function requestFamiliars(scene: Phaser.Scene, kinds: Iterable<string>, inPreload = false) {
   let queued = false;
   for (const kind of new Set(kinds)) {
     const def = pendingFamiliar(kind);
@@ -132,7 +132,8 @@ export function requestFamiliars(scene: Phaser.Scene, kinds: Iterable<string>) {
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, off);
     scene.load.spritesheet(key, `sprites/${def.file}`, { frameWidth: def.frameWidth, frameHeight: def.frameHeight });
   }
-  if (queued && !scene.load.isLoading()) scene.load.start();
+  // preload の中なら Phaser が preload の後に読み始め、読み終わってから create に進む
+  if (queued && !inPreload && !scene.load.isLoading()) scene.load.start();
 }
 
 /** 使い魔のシートのうち keep に無いものを捨てる（アニメーションも。作り直すときに古いコマを指さないように） */
