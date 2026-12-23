@@ -1593,7 +1593,7 @@ const MONSTERS: TankDef[] = [
   }),
   // ── 新しい魔物（DECISIONS 163）：絵が届くまでは既存の魔物の絵を色違いで使う（manifest.json の tint） ──
   variant('vulcan', {
-    // 有輝さん「骸骨戦士は復活させないでほしい」：不死（reviveOnce）をやめた。竜骨兵は下で今までどおり（DECISIONS 656）
+    // 有輝さん「骸骨戦士は復活させないでほしい」「起き上がりは基本廃止で」：不死（reviveOnce）をやめた（DECISIONS 656・670）
     id: 'skeleton_warrior', monster: true, name: '骸骨戦士', nameEn: 'SKELETON WARRIOR', rarity: 'R', role: '投擲・足止め',
     description: '古戦場から起き上がった骸骨の戦士。錆びた剣を投げつけ、骨の鎖で足を止める。',
     maxHp: 900, moveRange: 90, weapons: ['normal', 'double', 'snare'],
@@ -1725,16 +1725,12 @@ MONSTERS.push(
     description: 'ドラクスに雇われた竜狩り。重い弩で、返しのついた銛矢を遠くからまっすぐ撃ち込む。',
     weaponNames: { bullet: '銛矢', rail: '貫く銛', hex_bullet: '竜殺しの毒矢' },
   }),
-  // 竜骨兵は骸骨戦士の不死をやめた後も、今までどおり1回だけ起き上がる（DECISIONS 656）
-  {
-    ...reskin('skeleton_warrior', {
-      id: 'dragonbone_warrior', name: '竜骨兵', nameEn: 'DRAGONBONE WARRIOR',
-      description: '竜の墓場で起き上がった、竜の骨の戦士。牙の剣を投げつけ、一度倒しても骨を組み直して起き上がる。',
-      weaponNames: { normal: '牙の剣', double: '二連投げ', snare: '骨の鎖' },
-    }),
-    role: '不死', reviveOnce: 0.4, reviveTurns: 3,
-    trait: { name: '不死', text: '1回だけ、倒れてから3手番後にHP40%で復活する。全滅すると復活しない。' },
-  },
+  // 竜骨兵も起き上がらない（有輝さん「起き上がりは基本廃止で」。DECISIONS 670）
+  reskin('skeleton_warrior', {
+    id: 'dragonbone_warrior', name: '竜骨兵', nameEn: 'DRAGONBONE WARRIOR',
+    description: '竜の墓場で起き上がった、竜の骨の戦士。牙の剣を投げつけ、骨の鎖で足を止める。',
+    weaponNames: { normal: '牙の剣', double: '二連投げ', snare: '骨の鎖' },
+  }),
   reskin('goblin_shaman', {
     id: 'dragonblood_shaman', name: '竜血の呪術師', nameEn: 'DRAGONBLOOD SHAMAN',
     description: '竜の血の薬を作る老いた呪術師。竜の頭骨の杖で呪いをかけ、仲間の傷を癒す。',

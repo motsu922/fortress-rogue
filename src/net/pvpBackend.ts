@@ -100,7 +100,17 @@ export class FirebaseBackend implements PvpBackend {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
     const res = await this.http(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-    if (!res.ok) throw new Error(`pvp ${method} ${res.status}`);
+    if (!res.ok) {
+      // 理由（USER_NOT_FOUND など）が読めれば文に入れる。アカウント削除で「もう無い」と見分けるため（DECISIONS 683）
+      let reason = '';
+      try {
+        const m = ((await res.json()) as { error?: { message?: unknown } } | null)?.error?.message;
+        if (typeof m === 'string') reason = ' ' + m.slice(0, 80);
+      } catch {
+        /* 本文なし */
+      }
+      throw new Error(`pvp ${method} ${res.status}${reason}`);
+    }
     return res.json();
   }
 
@@ -187,7 +197,15 @@ export class FirebaseBackend implements PvpBackend {
   async erase(): Promise<void> {
     // 一度もログインしていなければ、サーバーには何も無い
     if (!this.auth && !loadAuth(this.store)) return;
-    const a = await this.session();
+    let a: Auth;
+    try {
+      a = await this.session();
+    } catch (e) {
+      // 前の削除でアカウントまで消えていた（やり直し）：端末のログイン情報を忘れて終わり
+      if (!errorHas(e, 'USER_NOT_FOUND')) throw e;
+      this.forget();
+      return;
+    }
     // 守りの記録（持ち主だけが消せる）→ 守り → 匿名のアカウント の順に消す
     for (let round = 0; round < 10; round++) {
       const rows = (await this.call(`${this.docs}/defenses/${a.uid}:runQuery`, 'POST', {
@@ -199,12 +217,22 @@ export class FirebaseBackend implements PvpBackend {
       if (names.length < 200) break;
     }
     await this.call(`${this.docs}/defenses/${a.uid}`, 'DELETE', undefined, a.idToken);
-    await this.call(`https://identitytoolkit.googleapis.com/v1/accounts:delete?key=${encodeURIComponent(this.cfg.apiKey)}`, 'POST', { idToken: a.idToken });
+    try {
+      await this.call(`https://identitytoolkit.googleapis.com/v1/accounts:delete?key=${encodeURIComponent(this.cfg.apiKey)}`, 'POST', { idToken: a.idToken });
+    } catch (e) {
+      // 匿名ログインが古いと、アカウントの削除だけ「ログインし直し」を求められる（匿名は再認証できない）。
+      // 守りと記録はもう消えていて、残るのは中身の無い匿名ID。端末から忘れて二度と使わない（DECISIONS 683。運営メールと同じ扱い）
+      if (!errorHas(e, 'CREDENTIAL_TOO_OLD_LOGIN_AGAIN') && !errorHas(e, 'USER_NOT_FOUND')) throw e;
+    }
+    this.forget();
+  }
+  private forget(): void {
     this.auth = null;
     this.store.set(AUTH_KEY, '');
   }
 }
 
+const errorHas = (e: unknown, code: string) => e instanceof Error && e.message.includes(code);
 const localStore = {
   get(k: string): string | null {
     try {

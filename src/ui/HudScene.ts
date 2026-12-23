@@ -36,7 +36,7 @@ import { dailyEventLeft } from '../meta/dailyEvents';
 import { persist, save } from '../meta/store';
 import { settings } from './settings';
 import { haptic } from '../platform/haptics';
-import { AIM_FULL_PX, DRAW_CANCEL_PX, FineAimTracker, fireHoldProgress } from './aimFine';
+import { AIM_FULL_PX, DRAW_CANCEL_PX, FineAimTracker, fireHoldProgress, fireReleaseExpired, fireReleaseVerdict } from './aimFine';
 import { AimFeedbackPlayer } from './aimFeedback';
 import { edgeMarker } from './edgeMarker';
 import { ORDER_LABEL } from './realtimeAi';
@@ -601,6 +601,8 @@ export class HudScene extends Phaser.Scene {
         .on('pointerdown', (p: Phaser.Input.Pointer) => {
           this.checkHold();
           if (!this.holdingAim || p.id === this.firePtr) return;
+          // 発射側の指を離した後（猶予の間）に触れた指では引き始めない
+          if (this.fireHold?.releasedAt !== undefined) return;
           // 発射ボタンの上からは引き始めない（有輝さん「発射ボタン上は引っ張れないようにして欲しい」DECISIONS 657）
           if (this.onFireBtn(p)) return;
           // 先に発射側の指がずれても、持ち替えた指が新しく引いた距離だけを使う。
@@ -940,6 +942,8 @@ export class HudScene extends Phaser.Scene {
     this.fireHold = { pointer: p, since: performance.now(), mode: bs.aimable ? 'pending' : 'tap',
       unit: a.id, turn: b.turn, weapon: a.weaponId };
     this.pullZone!.input!.enabled = true;
+    // 押した瞬間に狙いモードへ（DECISIONS 671）。次の描画を待たない
+    this.checkHold();
     return true;
   }
 
@@ -956,6 +960,12 @@ export class HudScene extends Phaser.Scene {
     h.mode = 'aim';
     bs.beginHeldAim();
     haptic('light');
+    // 発射ボタンより先に触れていた指（視点を動かしていた指など）は、今の位置から引く指として拾う
+    if (this.jog.pointerId === -1) {
+      const early = this.input.manager.pointers.find((q) => q.isDown && !q.wasCanceled && q.id !== h.pointer.id &&
+        q.id !== this.pad.pointerId && q.id !== this.zoomBarId && q.id !== this.logDrag?.id && !this.onFireBtn(q));
+      if (early) this.stickStart(this.jog, early);
+    }
     // 発射ボタンを押している指は構えるだけで、弦は引かない（DECISIONS 657。以前は同じ指で引けた：596）。引くのはもう一方の指
   }
 
@@ -987,12 +997,14 @@ export class HudScene extends Phaser.Scene {
     if (!h) return;
     if (h.mode === 'aim') {
       if (raw.id !== this.jog.pointerId) {
-        // 両指を同時に離しても、同じ時刻の touchend が2回に分かれる場合がある。
-        // 次の描画までに同じ時刻の引く指が届かなければ取り消す。
-        h.releasedAt = raw.upTime;
+        // 引く指が無ければ待つものは無い：撃たずに戻す
+        if (this.jog.pointerId === -1) return this.cancelAim();
+        // 両指をほぼ同時に離しても、発射側の touchend が少し先に届くことがある。
+        // FIRE_RELEASE_GRACE_MS の間に引く指が離れれば撃つ。過ぎても引いたままなら取り消す（update）。
+        h.releasedAt = raw.upTime || performance.now();
         return;
       }
-      if (h.releasedAt !== undefined && h.releasedAt !== raw.upTime) return this.cancelAim();
+      if (fireReleaseVerdict(h.releasedAt, raw.upTime || performance.now()) === 'cancel') return this.cancelAim();
       this.stickMove(this.jog, raw);
       if (!this.holdingAim) return; // 最後の移動で中心に戻った
       if (this.jogPending || !this.pullReady) return this.cancelAim();
@@ -1114,7 +1126,7 @@ export class HudScene extends Phaser.Scene {
     }
     const label = waiting ? '準備中' : !mine ? '発射' : !bs.aimable ? '発動' : this.holdingAim
       ? this.twoHandedAim ? '離すと\n取消' : this.pullReady ? '離して\n発射' : '引いて\n狙う'
-      : pressing ? 'そのまま' : '発射\n長押し';
+      : pressing ? 'そのまま' : '押して\n狙う';
     this.fireLabel?.setText(label).setAlpha(mine || waiting ? 1 : 0.5);
     const fs = mine && bs.aimable ? '23px' : '28px';
     if (this.fireLabel && this.fireLabel.style.fontSize !== fs) this.fireLabel.setFontSize(fs).setAlign('center');
@@ -1932,8 +1944,8 @@ export class HudScene extends Phaser.Scene {
     const title = this.pullReady ? '③ 引いた指を離して試し撃ち' : this.holdingAim ? '② 撃ちたい方向と逆に引こう'
       : tried ? trial.count + '回目　' + trial.feedback : '① 狙いの練習　何度でも試せます';
     const hint = !this.bs.aimable ? '右の札で、狙って撃てるわざを選ぼう'
-      : !this.holdingAim ? tried ? 'もう一度「発射」を長押しして、角度や強さを変えよう。\n練習を終えるときは「本番へ」。'
-        : '右下の「発射」を右の親指で0.5秒押し続けよう。\n練習中は敵のHPも手番も減りません。'
+      : !this.holdingAim ? tried ? 'もう一度「発射」を押して、角度や強さを変えよう。\n練習を終えるときは「本番へ」。'
+        : '右下の「発射」を右の親指で押したままにしよう。\n練習中は敵のHPも手番も減りません。'
       : !this.pullReady ? '右指はそのまま。左指で画面を左下に引くと右上へ。\n' +
         (this.bs.iaiBodies ? '居合いは引く方向だけで狙えるよ。' : '長く引くほど強く、短く引くほど弱く飛ぶよ。')
       : this.twoHandedAim ? '左指を離すと試射。右指を先に離すと取り消し。\n' +
@@ -2726,7 +2738,7 @@ export class HudScene extends Phaser.Scene {
     this.cameras.main.setAlpha(alpha);
     this.specialCover.input!.enabled = alpha < 0.5;
     if (this.bs.fortressAim) {
-      if (this.fireHold?.releasedAt !== undefined) this.cancelAim();
+      if (fireReleaseExpired(this.fireHold?.releasedAt, performance.now())) this.cancelAim();
       else this.checkHold();
       if (this.coachBox) this.updateShotCoach();
     }

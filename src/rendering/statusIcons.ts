@@ -4,7 +4,7 @@ import type Phaser from 'phaser';
 const LINEAR = 0;
 
 /**
- * 頭上の状態の印（毒・眠り・移動封じなど）を、わざ・連鎖のアイコンの絵（skill_icons.png から切り出した icon_<id>）で出す。
+ * 頭上の状態の印（毒・眠り・移動封じなど）を、わざ・連鎖のアイコンの絵（skill_icons.webp の icon_<id>）で出す。
  * 以前は 6 ドットほどのコード描画の記号で、移動封じと再生が同じ「十」に見えるなど見分けにくかった（DECISIONS 482）。
  * 192 ドットの絵をそのまま 11 ドットに縮めるとギザギザになるので、なめらかに縮めた小さな写しを作って使う。
  */
@@ -40,7 +40,9 @@ export function statusIconKey(scene: Phaser.Scene, m: StatusMark): string | null
   const ctx = c.getContext();
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(scene.textures.get(src).getSourceImage() as CanvasImageSource, 0, 0, COPY, COPY);
+  // アイコンはまとめた1枚の絵の一部（別名のテクスチャ。DECISIONS 682）なので、コマの切り抜きの位置から写す
+  const f = scene.textures.getFrame(src);
+  ctx.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, COPY, COPY);
   c.refresh();
   c.setFilter(LINEAR);
   return key;

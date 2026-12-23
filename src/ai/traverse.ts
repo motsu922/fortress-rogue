@@ -1,5 +1,6 @@
 import type { Battle } from '../core/battle';
 import type { TankState } from '../core/types';
+import { HOOK } from '../data/realtime';
 
 /**
  * 段差・壁を越える手助け（DECISIONS 221）。プレイヤーが歩くパッドを倒したまま、または AI が歩いているときに、
@@ -87,23 +88,34 @@ export function findIslandHook(b: Battle, id: number, dir: -1 | 1): HookSpot | n
 }
 
 /**
- * プレイヤーにフックの印を出す所（DECISIONS 249）：左右の浮島の縁と、目の前の跳んで越えられない高い壁の上。
- * 自動では撃たない。印をタップすると撃つ
+ * プレイヤーにフックの印を出す所（DECISIONS 249・672）：左右へ扇状にフックの行き先を調べ、
+ * 刺さった後に上の面へ必ず立てる所（battle.hookLanding）で、足元より MARK_MIN_RISE 以上高い段差・壁・浮島の上を選ぶ。
+ * 同じ面は1つにまとめ、向きごとに近い順で最大2つ。自動では撃たない。印をタップすると撃つ
  */
 export function hookSpots(b: Battle, id: number): HookSpot[] {
   const t = b.tanks[id];
   if (!t?.alive || !t.grounded || t.hook) return [];
   const out: HookSpot[] = [];
-  const half = b.defOf(t).hitbox.w / 2;
+  const cy = b.defOf(t).hitbox.h * 0.6;
   for (const dir of [-1, 1] as const) {
-    const isl = findIslandHook(b, id, dir);
-    if (isl) out.push(isl);
-    // 目の前に高い壁（跳んで越えられない 56 ドット以上）があれば、その上へ
-    const wx = Math.round(t.x + dir * (half + 10));
-    if (!isl && b.terrain.isSolid(wx, Math.round(t.y - 56)) && b.terrain.isSolid(wx, Math.round(t.y - 20))) {
-      const w = findWallHook(b, id, dir);
-      if (w && t.y - w.ay > 30) out.push(w);
+    const groups: { spot: HookSpot; lx: number; ly: number; climb: number }[] = [];
+    for (let deg = -20; deg <= 86; deg += 3) {
+      const r = (deg * Math.PI) / 180;
+      const x = t.x + dir * Math.cos(r) * 100;
+      const y = t.y - 12 - Math.sin(r) * 100;
+      const c = b.hookCast(t, x, y);
+      if (!c.hit) continue;
+      const land = b.hookLanding(t, c.ax, c.ay, dir, c.dy > 0.2);
+      if (!land || !land.ledge) continue;
+      if (t.y - land.y < HOOK.MARK_MIN_RISE || (land.x - t.x) * dir < 12) continue;
+      const climb = Math.abs(c.ay + cy - land.y);
+      const spot = { x, y, ax: c.ax, ay: c.ay };
+      const g = groups.find((q) => Math.abs(q.ly - land.y) < 10 && Math.abs(q.lx - land.x) < 40);
+      if (!g) groups.push({ spot, lx: land.x, ly: land.y, climb });
+      else if (climb < g.climb) Object.assign(g, { spot, climb });
     }
+    groups.sort((p, q) => (p.lx - t.x) * dir - (q.lx - t.x) * dir);
+    for (const g of groups.slice(0, 2)) out.push(g.spot);
   }
   return out;
 }

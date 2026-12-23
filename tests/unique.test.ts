@@ -420,6 +420,29 @@ describe('キャラ固有スキル', () => {
     expect(b.apply({ type: 'fire' })).toBe(false);
   });
 
+  it('敵のエルシアは復活の祈りを使えない（敵は基本起き上がらない。DECISIONS 670）', () => {
+    const b = new Battle(setup(['storm'], ['saint', 'orc_warrior']));
+    const [, foeSaint, foeAlly] = b.tanks;
+    expect(foeSaint.team).not.toBe(b.tanks[0].team);
+    foeAlly.hp = 0; foeAlly.alive = false; foeAlly.deathCause = 'hp';
+    turnOf(b, foeSaint);
+    expect(b.canRevive(foeSaint)).toBe(false);
+    expect(b.usable(foeSaint, 'revive')).toBe(false);
+    b.apply({ type: 'weapon', weaponId: 'revive' });
+    b.apply({ type: 'fire' });
+    expect(foeAlly.alive).toBe(false);
+    // 癒しの祈り（回復）は今まで通り使える
+    readySkill(foeSaint, 'repair');
+    expect(b.usable(foeSaint, 'repair')).toBe(true);
+    // 味方のエルシアは今まで通り
+    const p = new Battle(setup(['saint', 'storm'], ['orc_warrior']));
+    const [mine, ally] = p.tanks;
+    ally.hp = 0; ally.alive = false; ally.deathCause = 'hp';
+    turnOf(p, mine);
+    expect(p.canRevive(mine)).toBe(true);
+    expect(p.usable(mine, 'revive')).toBe(true);
+  });
+
   // ── ガチャのハズレ枠（R）4体 ──
   it('ハズレ枠は R で、限定ではない。素の性能は基本職より低い', () => {
     for (const id of ['rookie_guard', 'gambler', 'apprentice_mage', 'porter'] as const) {

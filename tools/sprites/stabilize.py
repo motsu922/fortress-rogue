@@ -44,11 +44,19 @@ def stabilize(write: bool = True) -> dict:
         fw, fh = u['frameWidth'], u['frameHeight']
         anims = u['animations']
         idle = anims.get('idle')
+        cols = sheet.shape[1] // fw
+
+        def cell(a: dict, i: int) -> tuple[int, int]:
+            # i コマ目の左上（空きマスを詰めたシートは start から通し番号で数える。DECISIONS 682）
+            n = a.get('start', a['row'] * cols) + i
+            return (n // cols) * fh, (n % cols) * fw
+
         # 基準：待機の上半身の位置（中央値）
         ref = []
         if idle:
             for i in range(idle['frames']):
-                fr = sheet[idle['row'] * fh : (idle['row'] + 1) * fh, i * fw : (i + 1) * fw]
+                y0, x0 = cell(idle, i)
+                fr = sheet[y0 : y0 + fh, x0 : x0 + fw]
                 t = torso_x(fr)
                 if t is not None:
                     ref.append(t)
@@ -59,12 +67,13 @@ def stabilize(write: bool = True) -> dict:
         shifts = {}
         for name in ROWS_TO_FIX:
             a = anims.get(name)
-            if not a or a['frames'] < 2 or a['row'] in done_rows:
+            first = cell(a, 0) if a else None
+            if not a or a['frames'] < 2 or first in done_rows:
                 continue
-            done_rows.add(a['row'])
+            done_rows.add(first)
             row = []
             for i in range(a['frames']):
-                y0, x0 = a['row'] * fh, i * fw
+                y0, x0 = cell(a, i)
                 fr = sheet[y0 : y0 + fh, x0 : x0 + fw].copy()
                 t = torso_x(fr)
                 if t is None:

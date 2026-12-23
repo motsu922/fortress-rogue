@@ -69,6 +69,15 @@ export function pvpOf(save: SaveData): PvpSave {
   save.pvp ??= {};
   return save.pvp;
 }
+/** サーバーの対戦データを消したあと：オンラインをやめ、送った・数えた記録を忘れる（DECISIONS 494・675） */
+export function markPvpErased(save: SaveData): void {
+  const p = pvpOf(save);
+  p.optOut = true;
+  delete p.sentAt;
+  delete p.logSeen;
+  delete p.logs;
+  delete p.counted;
+}
 export function sanitizePvp(raw: unknown): PvpSave {
   const r = (raw && typeof raw === 'object' ? raw : {}) as PvpSave;
   const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined);

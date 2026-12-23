@@ -19,7 +19,7 @@ import { initialStars } from '../meta/collection';
 import type { PullResult } from '../meta/gacha';
 import { blend } from '../rendering/blend';
 import { FX_ATLAS } from '../rendering/sprites';
-import { frameAt, sheetFor } from '../rendering/spriteSheets';
+import { animStart, frameAt, sheetFor } from '../rendering/spriteSheets';
 import type { AnimName, LoadedSheet } from '../rendering/spriteSheets';
 import { gearIcon } from './gearIcon';
 import { loadPortrait } from './portrait';
@@ -40,7 +40,7 @@ class Puppet {
   constructor(scene: Phaser.Scene, x: number, y: number, id: TankId, scale: number) {
     this.sheet = sheetFor(id);
     if (this.sheet) {
-      this.img = scene.add.image(x, y, this.sheet.key, this.sheet.anims.idle.row * this.sheet.cols).setOrigin(0.5, this.sheet.def.anchorY ?? 1).setScale(scale);
+      this.img = scene.add.image(x, y, this.sheet.key, animStart(this.sheet, 'idle')).setOrigin(0.5, this.sheet.def.anchorY ?? 1).setScale(scale);
       if (this.sheet.def.tint !== undefined) this.img.setTint(this.sheet.def.tint);
     } else this.img = scene.add.image(x, y, FX_ATLAS, 'fx_glow').setScale(0.5);
   }

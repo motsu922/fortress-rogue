@@ -12,43 +12,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -64,43 +71,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -116,43 +130,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -168,43 +189,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -220,43 +248,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -272,43 +307,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -324,43 +366,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -376,43 +425,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -428,43 +484,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -480,43 +543,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -532,43 +602,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -584,43 +661,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -636,43 +720,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -688,43 +779,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -740,43 +838,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -792,43 +897,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -844,43 +956,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -896,43 +1015,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -948,43 +1074,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -1000,43 +1133,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -1052,43 +1192,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -1104,43 +1251,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -1156,43 +1310,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -1208,43 +1369,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -1260,43 +1428,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -1312,43 +1487,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -1364,43 +1546,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -1416,43 +1605,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -1468,43 +1664,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -1520,43 +1723,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -1572,43 +1782,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -1624,43 +1841,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -1676,43 +1900,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -1728,43 +1959,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -1780,43 +2018,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -1842,43 +2087,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -1894,43 +2146,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -1946,43 +2205,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -1998,43 +2264,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -2050,43 +2323,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -2102,43 +2382,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -2154,43 +2441,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -2206,43 +2500,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -2258,43 +2559,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -2310,43 +2618,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -2362,43 +2677,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -2414,43 +2736,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -2466,43 +2795,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -2518,43 +2854,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -2570,43 +2913,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -2622,43 +2972,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -2674,43 +3031,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -2726,43 +3090,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -2778,43 +3149,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -2830,43 +3208,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -2882,43 +3267,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -2934,43 +3326,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -2986,43 +3385,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -3038,43 +3444,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -3090,43 +3503,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -3142,43 +3562,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -3194,43 +3621,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -3246,43 +3680,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -3298,43 +3739,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -3350,43 +3798,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -3402,43 +3857,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -3454,43 +3916,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -3506,43 +3975,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -3558,43 +4034,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -3607,46 +4090,53 @@
       "scale": 0.64,
       "animations": {
         "idle": {
-          "row": 7,
+          "row": 5,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 40
         },
         "walk": {
-          "row": 8,
+          "row": 6,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 49
         },
         "aim": {
-          "row": 9,
+          "row": 7,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 57
         },
         "attack": {
-          "row": 10,
+          "row": 7,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 60
         },
         "hit": {
-          "row": 11,
+          "row": 8,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 66
         },
         "death": {
-          "row": 12,
+          "row": 8,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 68
         },
         "cast": {
-          "row": 13,
+          "row": 9,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 73
         }
       },
       "missing": []
@@ -3662,43 +4152,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -3714,43 +4211,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -3766,43 +4270,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -3818,43 +4329,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -3870,43 +4388,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -3922,43 +4447,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -3974,43 +4506,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -4026,43 +4565,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -4078,43 +4624,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -4130,43 +4683,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -4182,43 +4742,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -4234,43 +4801,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -4286,43 +4860,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -4338,43 +4919,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -4390,43 +4978,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -4442,43 +5037,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -4494,43 +5096,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -4546,43 +5155,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -4598,43 +5214,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -4650,43 +5273,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -4702,43 +5332,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -4754,43 +5391,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -4806,43 +5450,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -4858,43 +5509,50 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 9
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 17
         },
         "attack": {
-          "row": 3,
+          "row": 2,
           "frames": 6,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 20
         },
         "hit": {
-          "row": 4,
+          "row": 3,
           "frames": 2,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 26
         },
         "death": {
-          "row": 5,
+          "row": 3,
           "frames": 5,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 28
         },
         "cast": {
-          "row": 6,
+          "row": 4,
           "frames": 7,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 33
         }
       },
       "missing": []
@@ -4910,43 +5568,50 @@
           "row": 0,
           "frames": 16,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
-          "row": 2,
+          "row": 1,
           "frames": 16,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 16
         },
         "aim": {
-          "row": 4,
+          "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 32
         },
         "attack": {
-          "row": 5,
+          "row": 3,
           "frames": 16,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 35
         },
         "hit": {
-          "row": 7,
+          "row": 4,
           "frames": 8,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 51
         },
         "death": {
-          "row": 8,
+          "row": 5,
           "frames": 16,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 59
         },
         "cast": {
-          "row": 10,
+          "row": 6,
           "frames": 10,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 75
         }
       },
       "missing": []
@@ -4962,43 +5627,50 @@
           "row": 0,
           "frames": 16,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
-          "row": 2,
+          "row": 1,
           "frames": 16,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 16
         },
         "aim": {
-          "row": 4,
+          "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 32
         },
         "attack": {
-          "row": 5,
+          "row": 2,
           "frames": 16,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 35
         },
         "hit": {
-          "row": 7,
+          "row": 3,
           "frames": 8,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 51
         },
         "death": {
-          "row": 8,
+          "row": 4,
           "frames": 16,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 59
         },
         "cast": {
-          "row": 10,
+          "row": 5,
           "frames": 16,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 75
         }
       },
       "missing": []
@@ -5014,43 +5686,50 @@
           "row": 0,
           "frames": 16,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
-          "row": 2,
+          "row": 1,
           "frames": 16,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 16
         },
         "aim": {
-          "row": 4,
+          "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 32
         },
         "attack": {
-          "row": 5,
+          "row": 2,
           "frames": 16,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 35
         },
         "hit": {
-          "row": 7,
+          "row": 3,
           "frames": 8,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 51
         },
         "death": {
-          "row": 8,
+          "row": 4,
           "frames": 16,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 59
         },
         "cast": {
-          "row": 10,
+          "row": 5,
           "frames": 16,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 75
         }
       },
       "missing": []
@@ -5066,43 +5745,50 @@
           "row": 0,
           "frames": 16,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
-          "row": 2,
+          "row": 1,
           "frames": 16,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 16
         },
         "aim": {
-          "row": 4,
+          "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 32
         },
         "attack": {
-          "row": 5,
+          "row": 2,
           "frames": 16,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 35
         },
         "hit": {
-          "row": 7,
+          "row": 3,
           "frames": 8,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 51
         },
         "death": {
-          "row": 8,
+          "row": 4,
           "frames": 16,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 59
         },
         "cast": {
-          "row": 10,
+          "row": 5,
           "frames": 16,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 75
         }
       },
       "missing": []
@@ -5118,43 +5804,50 @@
           "row": 0,
           "frames": 16,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
-          "row": 2,
+          "row": 1,
           "frames": 16,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 16
         },
         "aim": {
-          "row": 4,
+          "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 32
         },
         "attack": {
-          "row": 5,
+          "row": 2,
           "frames": 16,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 35
         },
         "hit": {
-          "row": 7,
+          "row": 3,
           "frames": 8,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 51
         },
         "death": {
-          "row": 8,
+          "row": 4,
           "frames": 16,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 59
         },
         "cast": {
-          "row": 10,
+          "row": 5,
           "frames": 16,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 75
         }
       },
       "missing": []
@@ -5170,43 +5863,50 @@
           "row": 0,
           "frames": 16,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
-          "row": 2,
+          "row": 1,
           "frames": 16,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 16
         },
         "aim": {
-          "row": 4,
+          "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 32
         },
         "attack": {
-          "row": 5,
+          "row": 3,
           "frames": 16,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 35
         },
         "hit": {
-          "row": 7,
+          "row": 4,
           "frames": 3,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 51
         },
         "death": {
-          "row": 8,
+          "row": 4,
           "frames": 16,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 54
         },
         "cast": {
-          "row": 10,
+          "row": 6,
           "frames": 16,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 70
         }
       },
       "missing": []
@@ -5222,43 +5922,50 @@
           "row": 0,
           "frames": 16,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
-          "row": 2,
+          "row": 1,
           "frames": 16,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 16
         },
         "aim": {
-          "row": 4,
+          "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 32
         },
         "attack": {
-          "row": 5,
+          "row": 2,
           "frames": 16,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 35
         },
         "hit": {
-          "row": 7,
+          "row": 3,
           "frames": 8,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 51
         },
         "death": {
-          "row": 8,
+          "row": 4,
           "frames": 16,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 59
         },
         "cast": {
-          "row": 10,
+          "row": 5,
           "frames": 16,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 75
         }
       },
       "missing": []
@@ -5274,43 +5981,50 @@
           "row": 0,
           "frames": 16,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
-          "row": 2,
+          "row": 1,
           "frames": 16,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 16
         },
         "aim": {
-          "row": 4,
+          "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 32
         },
         "attack": {
-          "row": 5,
+          "row": 2,
           "frames": 16,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 35
         },
         "hit": {
-          "row": 7,
+          "row": 3,
           "frames": 8,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 51
         },
         "death": {
-          "row": 8,
+          "row": 4,
           "frames": 16,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 59
         },
         "cast": {
-          "row": 10,
+          "row": 5,
           "frames": 16,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 75
         }
       },
       "missing": []
@@ -5326,43 +6040,50 @@
           "row": 0,
           "frames": 16,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
-          "row": 2,
+          "row": 1,
           "frames": 16,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 16
         },
         "aim": {
-          "row": 4,
+          "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 32
         },
         "attack": {
-          "row": 5,
+          "row": 2,
           "frames": 16,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 35
         },
         "hit": {
-          "row": 7,
+          "row": 3,
           "frames": 8,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 51
         },
         "death": {
-          "row": 8,
+          "row": 4,
           "frames": 16,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 59
         },
         "cast": {
-          "row": 10,
+          "row": 5,
           "frames": 16,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 75
         }
       },
       "missing": []
@@ -5378,43 +6099,50 @@
           "row": 0,
           "frames": 16,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
-          "row": 2,
+          "row": 1,
           "frames": 16,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 16
         },
         "aim": {
-          "row": 4,
+          "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 32
         },
         "attack": {
-          "row": 5,
+          "row": 2,
           "frames": 16,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 35
         },
         "hit": {
-          "row": 7,
+          "row": 3,
           "frames": 8,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 51
         },
         "death": {
-          "row": 8,
+          "row": 4,
           "frames": 16,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 59
         },
         "cast": {
-          "row": 10,
+          "row": 5,
           "frames": 16,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 75
         }
       },
       "missing": []
@@ -5430,43 +6158,50 @@
           "row": 0,
           "frames": 16,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
-          "row": 2,
+          "row": 1,
           "frames": 16,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 16
         },
         "aim": {
-          "row": 4,
+          "row": 3,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 32
         },
         "attack": {
-          "row": 5,
+          "row": 3,
           "frames": 16,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 35
         },
         "hit": {
-          "row": 7,
+          "row": 5,
           "frames": 7,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 51
         },
         "death": {
-          "row": 8,
+          "row": 5,
           "frames": 16,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 58
         },
         "cast": {
-          "row": 10,
+          "row": 7,
           "frames": 16,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 74
         }
       },
       "missing": []
@@ -5482,43 +6217,50 @@
           "row": 0,
           "frames": 16,
           "fps": 6,
-          "loop": true
+          "loop": true,
+          "start": 0
         },
         "walk": {
-          "row": 2,
+          "row": 1,
           "frames": 16,
           "fps": 10,
-          "loop": true
+          "loop": true,
+          "start": 16
         },
         "aim": {
-          "row": 4,
+          "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false
+          "loop": false,
+          "start": 32
         },
         "attack": {
-          "row": 5,
+          "row": 3,
           "frames": 16,
           "fps": 18,
-          "loop": false
+          "loop": false,
+          "start": 35
         },
         "hit": {
-          "row": 7,
+          "row": 4,
           "frames": 6,
           "fps": 12,
-          "loop": false
+          "loop": false,
+          "start": 51
         },
         "death": {
-          "row": 8,
+          "row": 5,
           "frames": 13,
           "fps": 8,
-          "loop": false
+          "loop": false,
+          "start": 57
         },
         "cast": {
-          "row": 9,
+          "row": 6,
           "frames": 16,
           "fps": 14,
-          "loop": false
+          "loop": false,
+          "start": 70
         }
       },
       "missing": []

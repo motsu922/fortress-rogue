@@ -217,7 +217,7 @@ test.describe('スマートフォン横画面', () => {
     await page.screenshot({ path: 'e2e/screenshots/mobile.png' });
   });
 
-  test('発射ボタンの長押しで左右の余白からも引ける', async ({ page, context }) => {
+  test('発射ボタンを押すと左右の余白からも引ける', async ({ page, context }) => {
     await startBattle(page, 'practice', '', 'meadow');
     await page.waitForFunction(() => {
       const s = (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene;
@@ -898,7 +898,7 @@ test('遠征：地図のマスを選ぶと戦闘、勝つとHPを持ったまま
   await page.evaluate(() => {
     const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
     b.tanks[0].hp = Math.round(b.tanks[0].maxHp * 0.5);
-    // 骸骨戦士は一度だけ起き上がる（reviveOnce）ので、全員が倒れるまで繰り返す
+    // 念のため、全員が倒れるまで繰り返す（起き上がる敵は DECISIONS 670 でいなくなった）
     for (let k = 0; k < 3 && b.tanks.some((t: any) => t.team !== 0 && t.alive); k++) for (const t of b.tanks) if (t.team !== 0 && t.alive) b.destroy(t, 'hp');
     b.checkEnd();
   });
@@ -1407,7 +1407,7 @@ async function startNinjaPractice(page: Page, id: 'shino' | 'phantom' | 'cat_bla
 test.describe('忍者の誤発防止', () => {
   test.use({ hasTouch: true });
   for (const id of ['shino', 'phantom', 'cat_blades'] as const) {
-    test(id + ' は短いタップで発動せず、長押しで構えて引いた指を離すと発動', async ({ page }) => {
+    test(id + ' は短いタップで発動せず、押して構えて引いた指を離すと発動（DECISIONS 671）', async ({ page }) => {
       const state = await startNinjaPractice(page, id);
       const { power, x } = await state();
       await tapNamedIn(page, 'Hud', 'fire-btn');
@@ -3534,7 +3534,11 @@ test.describe('発射ボタンの長押し', () => {
           await touch('touchmove', 2, 800, 340);
         } else if (action.startsWith('枠')) {
           await touch('touchmove', 2, 290, 270);
-          if (action === '枠で発射を離す') await touch('touchend', 1);
+          if (action === '枠で発射を離す') {
+            await touch('touchend', 1);
+            // 発射側を先に離しても、猶予（FIRE_RELEASE_GRACE_MS）の間は引く指を離せば撃つ。引いたまま猶予を過ぎると取り消し
+            await page.waitForTimeout(300);
+          }
         } else {
           await touch('touchmove', 2, 742, 340);
           await expect.poll(read).toMatchObject({ fine: true, angle: 0, ready: true, shown: 40, power: 40 });
@@ -3594,11 +3598,11 @@ test.describe('発射ボタンの長押し', () => {
       await page.waitForTimeout(1100);
       const init = await read();
       const unchanged = { aim: false, drawing: false, charge: false, shots: 0, angle: init.angle, power: init.power, facing: init.facing };
+      // 押した瞬間に狙いモード（DECISIONS 671）。引かずに離すと撃たずに元へ戻る
       await touch('touchstart', 1);
-      await page.waitForTimeout(220);
-      expect(await read()).toMatchObject(unchanged);
+      await expect.poll(read).toMatchObject({ aim: true, drawing: false, shots: 0 });
       await touch('touchend', 1);
-      expect(await read()).toMatchObject(unchanged);
+      await expect.poll(read).toMatchObject(unchanged);
       await touch('touchstart', 1, init.x, init.y);
       await touch('touchmove', 1, init.x - 50, init.y + 10);
       expect(await read()).toMatchObject(unchanged);

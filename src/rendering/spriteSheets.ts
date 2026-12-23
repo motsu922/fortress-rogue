@@ -10,8 +10,13 @@ export type AnimName = 'idle' | 'walk' | 'aim' | 'attack' | 'hit' | 'death' | 'c
 export const ANIM_NAMES: AnimName[] = ['idle', 'walk', 'aim', 'attack', 'hit', 'death', 'cast'];
 
 export interface AnimDef {
-  /** シートの何行目か（0始まり） */
+  /** シートの何行目か（0始まり）。start が無いときは row × 横のマス数 が1コマ目 */
   row: number;
+  /**
+   * 1コマ目のシート内の通し番号（任意）。空きマスを詰めたシート（tools/sprites/repack_sheets.py。DECISIONS 682）は
+   * 動作が行の途中から始まるので、こちらを書く。あれば row より優先する。
+   */
+  start?: number;
   /** コマ数 */
   frames: number;
   /** 1秒あたりのコマ数 */
@@ -81,6 +86,25 @@ export function registerFamiliar(kind: string, key: string, def: FamiliarDef, te
 /** 使い魔の絵。無ければ null（コード描画） */
 export function familiarSheet(kind: string) {
   return familiars.get(kind) ?? null;
+}
+/**
+ * 使い魔のシートも起動時には読まず、使い魔を呼べる者がいる戦闘で読む（DECISIONS 682）。
+ * manifest の定義だけ覚えておき、読み込み・捨てるのは sheetLoader.ts（requestFamiliars / releaseFamiliars）。
+ */
+const deferredFamiliars = new Map<string, FamiliarDef>();
+export function deferFamiliar(kind: string, def: FamiliarDef) {
+  deferredFamiliars.set(kind, def);
+}
+/** まだ読み込んでいない使い魔のシートの定義。読み込み済み・知らない種類は null */
+export function pendingFamiliar(kind: string): FamiliarDef | null {
+  return familiars.has(kind) ? null : (deferredFamiliars.get(kind) ?? null);
+}
+/** いま読み込まれている使い魔の種類 */
+export function loadedFamiliarKinds(): string[] {
+  return [...familiars.keys()];
+}
+export function unregisterFamiliar(kind: string) {
+  familiars.delete(kind);
 }
 /** 使い魔の動きのアニメーションキー */
 export const familiarAnimKey = (kind: string, a: FamiliarAnim) => `fam_${kind}_${a}`;
@@ -202,6 +226,12 @@ export function projectileImage(style: string): { key: string; scale: number } |
   return projectiles.get(style) ?? null;
 }
 
+/** その動作の1コマ目のシート内の通し番号（start があればそれ、無ければ row × 横のマス数。DECISIONS 682） */
+export function animStart(sheet: LoadedSheet, anim: AnimName): number {
+  const a = sheet.anims[anim];
+  return a.start ?? a.row * sheet.cols;
+}
+
 /** アニメーションの経過時間 → コマ番号（シート内の通し番号） */
 export function frameAt(sheet: LoadedSheet, anim: AnimName, t: number): { index: number; done: boolean } {
   const a = sheet.anims[anim];
@@ -209,7 +239,7 @@ export function frameAt(sheet: LoadedSheet, anim: AnimName, t: number): { index:
   const raw = Math.floor(t * a.fps);
   const done = !a.loop && raw >= n;
   const f = a.loop ? raw % n : Math.min(n - 1, raw);
-  return { index: a.row * sheet.cols + f, done };
+  return { index: animStart(sheet, anim) + f, done };
 }
 
 /**
@@ -236,6 +266,8 @@ export function unregisterSheet(lookup: string) {
 /** テスト用：登録を消す */
 export function clearSheets() {
   deferred.clear();
+  deferredFamiliars.clear();
+  familiars.clear();
   sheets.clear();
   projectiles.clear();
   effects.clear();

@@ -1,12 +1,18 @@
 import { planAiActionGen, simulateMove } from '../ai/ai';
 import type { AiPlan } from '../ai/ai';
 import { isSwordUnit, planSwordStep, swordWalkLeft } from '../ai/swordAi';
+import type { SwordNav } from '../ai/swordAi';
 import { wantsFlap } from '../ai/traverse';
 import type { ShotCandidate } from '../ai/ai';
 import type { Battle } from '../core/battle';
 import type { BattleCommand } from '../core/types';
 
 type Stage = 'wait' | 'move' | 'aim' | 'fire' | 'sword' | 'done';
+
+/** 剣士が歩く・跳ぶで、これより進めなければその向きは壁とみなす（ドット。DECISIONS 673） */
+const SWORD_MIN_PROGRESS = 6;
+/** 歩いている間、地面にいてこれだけ進めなければ止まる（秒。DECISIONS 673） */
+const SWORD_STILL_SEC = 0.15;
 
 /** AI の1つの手番の長さの上限（秒、AI の時間）。考える・歩く・狙う・撃つを足しても普通は数秒（DECISIONS 492） */
 export const AI_TURN_LIMIT = 20;
@@ -56,6 +62,11 @@ export class AiController {
     this.planGen = null;
     this.planFor = null;
     this.turnClock = 0;
+    this.swordHooked = false;
+    this.swordFrom = null;
+    // 越えられなかった壁の覚えは、そのキャラの手番2回分だけ残す（壁が壊れたら、また近づきに行く。DECISIONS 673）
+    const w = this.wallMemo.get(unitId);
+    if (w && --w.turns <= 0) this.wallMemo.delete(unitId);
   }
 
   /** 考えた手が進められないとき：歩くのをやめて手番を終える（DECISIONS 492） */
@@ -192,9 +203,9 @@ export class AiController {
           this.cmd({ type: 'endTurn' });
           return;
         }
-        // 復活の祈り：倒れた仲間がいれば先に起こす（手番は終わらない）
+        // 復活の祈り：倒れた仲間がいれば先に起こす（手番は終わらない）。敵の側は使わない（Battle.canRevive）
         const md = b.defOf(me);
-        if (md.weapons.includes('revive') && !me.reviveUsed && b.tanks.some((o) => !o.alive && o.team === me.team && o.deathCause === 'hp' && o.reviveTurn === undefined)) {
+        if (md.weapons.includes('revive') && b.canRevive(me)) {
           this.cmd({ type: 'weapon', weaponId: 'revive' });
           this.cmd({ type: 'fire' });
         }
@@ -273,6 +284,33 @@ export class AiController {
   private swordClock = 0;
   /** 歩いている向き（跳びながら歩くときは 0：崖の手前で止めない） */
   private swordMoveDir: -1 | 0 | 1 = 0;
+  /** 歩く・跳ぶを始めた位置と向き（進めたかを見る。DECISIONS 673） */
+  private swordFrom: { x: number; dir: -1 | 1 } | null = null;
+  /** 歩いている間の、前のフレームの位置と、進めていない時間 */
+  private swordLastX = 0;
+  private swordStill = 0;
+  /** この手番でフックで登ろうとした */
+  private swordHooked = false;
+  /** キャラごとの、越えられなかった壁（その位置と向き）。手番2回分残す（DECISIONS 673） */
+  private wallMemo = new Map<number, { x: number; dir: -1 | 1; turns: number }>();
+
+  /** いまの位置で、歩いて近づけない向き（覚えた位置から 12 ドット以内なら同じ壁の前） */
+  private swordNav(me: import('../core/types').TankState): SwordNav {
+    const w = this.wallMemo.get(me.id);
+    if (w && Math.abs(me.x - w.x) > 12) this.wallMemo.delete(me.id);
+    const live = this.wallMemo.get(me.id);
+    return { blocked: live ? live.dir : 0, hooked: this.swordHooked };
+  }
+
+  /** 歩く・跳ぶが終わった：ほとんど進めていなければ、その向きは壁とみなして覚える（DECISIONS 673） */
+  private swordSettle(me: import('../core/types').TankState) {
+    const f = this.swordFrom;
+    this.swordFrom = null;
+    if (!f) return;
+    if ((me.x - f.x) * f.dir < SWORD_MIN_PROGRESS) this.wallMemo.set(me.id, { x: me.x, dir: f.dir, turns: 2 });
+    else if (this.wallMemo.get(me.id)?.dir === f.dir) this.wallMemo.delete(me.id);
+  }
+
   private updateSword(dt: number, me: import('../core/types').TankState, difficulty: import('../core/types').Difficulty) {
     const b = this.battle;
     this.swordClock += dt;
@@ -281,10 +319,18 @@ export class AiController {
       const def = b.defOf(me);
       // 歩いている途中で崖の手前に来たら止まる（DECISIONS 256：歩き続けて落ちない）
       const edge = this.swordMoveDir !== 0 && me.grounded && !simulateMove(b.terrain, me, this.swordMoveDir * 6, def).ok;
-      if (!edge && this.swordClock < this.swordMoveUntil && swordWalkLeft(b, me) > 0.01) return;
+      // 地面にいて進めていない（壁・急な坂に押し当てている）なら、時間が残っていても止まる（DECISIONS 673）
+      if (me.grounded && Math.abs(me.x - this.swordLastX) < 0.05) this.swordStill += dt;
+      else this.swordStill = 0;
+      this.swordLastX = me.x;
+      const pressing = this.swordStill > SWORD_STILL_SEC;
+      if (!edge && !pressing && this.swordClock < this.swordMoveUntil && swordWalkLeft(b, me) > 0.01) return;
+      // 跳んでいる途中は止めない（着地してから進めたかを見る）
+      if (!me.grounded && !edge) return;
       this.swordMoveUntil = 0;
       this.cmd({ type: 'move', dir: 0 });
-      this.timer = 0.25;
+      this.swordSettle(me);
+      this.timer = pressing ? 0.1 : 0.25;
     }
     this.timer -= dt;
     // 飛翔（DECISIONS 395）：跳んで越えきれない壁・奈落の上では空中でもう一度羽ばたく
@@ -297,7 +343,7 @@ export class AiController {
       return;
     }
     if (++this.swordSteps > 14) return this.swordEnd();
-    const step = planSwordStep(b, this.unitId, difficulty, b.aiRng);
+    const step = planSwordStep(b, this.unitId, difficulty, b.aiRng, this.swordNav(me));
     switch (step.kind) {
       case 'slash':
         this.cmd({ type: 'weapon', weaponId: step.weaponId });
@@ -322,6 +368,9 @@ export class AiController {
         this.cmd({ type: 'move', dir: step.dir });
         this.swordMoveDir = step.dir;
         this.swordMoveUntil = this.swordClock + 0.6;
+        this.swordFrom = { x: me.x, dir: step.dir };
+        this.swordLastX = me.x;
+        this.swordStill = 0;
         return;
       case 'shoot': {
         this.startPlan('sword', false);
@@ -335,8 +384,12 @@ export class AiController {
         this.cmd({ type: 'jump', dir: step.dir, power: 100 });
         this.swordMoveDir = 0;
         this.swordMoveUntil = this.swordClock + 0.9;
+        this.swordFrom = { x: me.x, dir: step.dir };
+        this.swordLastX = me.x;
+        this.swordStill = 0;
         return;
       case 'hook':
+        this.swordHooked = true;
         this.cmd({ type: 'hook', x: step.x, y: step.y });
         this.timer = 0.5;
         return;

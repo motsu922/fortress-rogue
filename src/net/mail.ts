@@ -124,7 +124,9 @@ export async function claim(uid: string, mail: Letter) {
   if (!(await flushNativeStorage()) || !stored) throw Error('保存失敗');
   localStorage.removeItem(key);
 }
-export async function eraseInbox() {
+/** force：アカウントを削除（DECISIONS 683）。古い匿名ログインで削除だけ断られても、データを消したうえでログアウトして終える */
+export async function eraseInbox(force = false) {
+  await auth.authStateReady();
   const user = auth.currentUser;
   if (!user) return;
   const ref = profile(user.uid);
@@ -139,7 +141,7 @@ export async function eraseInbox() {
     await deleteUser(user);
   } catch (error) {
     // 古い匿名ログインでは、再認証が必要でもリセット後の再発行を止めない。
-    if (!mailResetPending || (error as { code?: string }).code !== 'auth/requires-recent-login') throw error;
+    if (!(mailResetPending || force) || (error as { code?: string }).code !== 'auth/requires-recent-login') throw error;
     await signOut(auth);
   }
   const prefix = 'arch.mail.pending.' + user.uid + '.';

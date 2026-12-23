@@ -121,3 +121,82 @@ describe('フックの印（自動では撃たない。印をタップで撃つ�
     expect(walkUntilSpot(lo, 3)).toEqual([]);
   });
 });
+
+describe('フックの印を押せば必ず上の面に立つ・段差にも印（DECISIONS 672）', () => {
+  /** 印をタップしたのと同じ命令で撃ち、2.5 秒進める */
+  function fire(b: Battle, s: { x: number; y: number }) {
+    b.apply({ type: 'move', dir: 0 }, 0);
+    const ok = b.apply({ type: 'hook', x: s.x, y: s.y }, 0);
+    for (let i = 0; i < Math.round(2.5 / FIXED_DT); i++) {
+      b.step();
+      b.drainEvents();
+    }
+    return ok;
+  }
+  it('いろいろな浮島：出た印はどれを押しても浮島の上に立つ（裏側に刺さっても落ちない）', () => {
+    let shown = 0;
+    for (const top of [90, 130, 170])
+      for (const th of [10, 30, 44])
+        for (const w of [70, 200])
+          for (let ux = 200; ux < 340; ux += 20) {
+            const isl = { x0: 340, x1: 340 + w, top, bottom: top - th };
+            const mk = () => {
+              const b = setup(0, isl);
+              b.tanks[0].x = ux;
+              return b;
+            };
+            for (const s of hookSpots(mk(), 0)) {
+              shown++;
+              const b = mk();
+              expect(fire(b, s)).toBe(true);
+              const t = b.tanks[0];
+              expect(t.grounded).toBe(true);
+              expect(Math.abs(t.y - (420 - top))).toBeLessThan(3);
+              expect(t.x).toBeGreaterThanOrEqual(isl.x0 - 2);
+              expect(t.x).toBeLessThanOrEqual(isl.x1 + 2);
+            }
+          }
+    expect(shown).toBeGreaterThan(50);
+  });
+  it('少し先の段差（跳べる高さでも28ドット以上）にも印が出て、押すと段の上に立つ', () => {
+    for (const h of [32, 45, 90]) {
+      const b = setup(h);
+      const spots = hookSpots(b, 0).filter((s) => s.ax > 240);
+      expect(spots.length).toBeGreaterThan(0);
+      const b2 = setup(h);
+      expect(fire(b2, spots[0])).toBe(true);
+      expect(b2.tanks[0].grounded).toBe(true);
+      expect(Math.abs(b2.tanks[0].y - (420 - h))).toBeLessThan(3);
+    }
+    // 歩いて登れる低い段差には出ない
+    expect(hookSpots(setup(20), 0).filter((s) => s.ax > 240)).toEqual([]);
+  });
+  it('ターン制でも印を押せば浮島に立つ', () => {
+    const isl = { x0: 340, x1: 520, top: 130, bottom: 100 };
+    const b = new Battle({
+      seed: 2,
+      stageId: 'meadow',
+      mode: 'vsAi',
+      units: [
+        { tankId: 'storm', team: 0, controller: 'human', name: 'P' },
+        { tankId: 'storm', team: 1, controller: 'dummy', name: 'E' },
+      ],
+    });
+    const tr = b.terrain;
+    for (let x = 0; x < tr.width; x++) for (let y = 0; y < tr.height; y++) tr.set(x, y, y >= 420 ? 1 : 0);
+    for (let x = isl.x0; x < isl.x1; x++) for (let y = 420 - isl.top; y < 420 - isl.bottom; y++) tr.set(x, y, 1);
+    for (const u of b.tanks) {
+      u.y = 420;
+      u.grounded = true;
+    }
+    b.tanks[1].x = tr.width - 60;
+    const me = b.active!;
+    me.x = 300;
+    const s = hookSpots(b, me.id).find((q) => q.ax > 300);
+    expect(s).toBeTruthy();
+    expect(b.apply({ type: 'hook', x: s!.x, y: s!.y })).toBe(true);
+    for (let i = 0; i < Math.round(2.5 / FIXED_DT); i++) b.step();
+    expect(me.grounded).toBe(true);
+    expect(Math.abs(me.y - (420 - isl.top))).toBeLessThan(3);
+  });
+});

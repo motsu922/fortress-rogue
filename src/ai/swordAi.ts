@@ -13,6 +13,17 @@ import { AI_PROFILES, castValue, instantValue, positionSafety, simulateMove } fr
 import { JUMP_COST_PX } from '../data/balance';
 import { staminaToPx } from '../combat/stamina';
 import { hookTurnCost } from '../core/battle';
+import { findWallHook } from './traverse';
+
+/**
+ * 歩いて近づけない向きの覚え（DECISIONS 673）。オートの剣士が跳んでも越えられない壁へ、手番のあいだ何度も
+ * 跳んでは歩き続けていた。越えられなかった向きを AiController が覚えて渡す。
+ * blocked＝その向きへは歩かない・跳ばない。hooked＝この手番はもうフックで登ろうとした
+ */
+export interface SwordNav {
+  blocked: -1 | 0 | 1;
+  hooked: boolean;
+}
 
 export type SwordStep =
   | { kind: 'slash'; weaponId: WeaponId; facing: 1 | -1 }
@@ -55,7 +66,7 @@ export function swordWalkLeft(b: Battle, me: TankState): number {
   return b.moveLeft(me) - reserve;
 }
 
-export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty, rng: Rng): SwordStep {
+export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty, rng: Rng, nav: SwordNav = { blocked: 0, hooked: false }): SwordStep {
   const me = b.tanks[unitId];
   const def = b.defOf(me);
   const melee = meleeWeapon(b, me);
@@ -201,8 +212,10 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
     if (ranged && !me.hidden && !pounced) return { kind: 'shoot' };
     return { kind: 'end' };
   }
+  // 跳んでも越えられなかった向き（DECISIONS 673）：もう歩かない・跳ばない
+  const wallAhead = nav.blocked === dirTo;
   if (Math.abs(near.x - me.x) > 30) {
-    const canWalk = b.realtime || walkLeft > 4;
+    const canWalk = (b.realtime || walkLeft > 4) && !wallAhead;
     const walk = canWalk ? simulateMove(b.terrain, me, dirTo * 24, def) : null;
     // 崖から落ちる歩き（ok=false）は歩かない（DECISIONS 256：天空の道で騎士が毎手番落ちていた）
     if (walk && walk.ok && walk.moved >= 6) return { kind: 'move', dir: dirTo };
@@ -212,10 +225,15 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
     // 近接で攻撃した手番はもう撃てない（DECISIONS 400）
     if (ranged && !b.realtime && !canCloseByLeap && !pounced) return { kind: 'shoot' };
     if (walk && walk.ok && !def.flying && (b.realtime || b.moveLeft(me) >= JUMP_COST_PX)) return { kind: 'jump', dir: dirTo };
+    // 跳んでも越えられない壁：前の上へフックが刺さり、敵の方へ進めるなら1回だけフックで登る（DECISIONS 673）
+    if (wallAhead && !nav.hooked && !def.flying && !me.hook && !me.rootedTurn && (b.realtime ? (me.hookCd ?? 0) <= 0 : walkLeft >= hookTurnCost(def))) {
+      const h = findWallHook(b, unitId, dirTo);
+      if (h && (h.ax - me.x) * dirTo >= 10) return { kind: 'hook', x: h.x, y: h.y };
+    }
   }
   // 3b) 歩き切っても届かない：特攻の跳躍で間合いを詰める（落ちない・足場の安全な所へ、敵に近づくほど良い）
   // 次の手番で斬り込める距離まで一気に寄る。ターン制だけ（リアルタイムは歩いて寄れる）
-  if (leap && leapReady && !b.realtime && Math.abs(near.x - me.x) > 150) {
+  if (leap && leapReady && !b.realtime && (Math.abs(near.x - me.x) > 150 || wallAhead)) {
     const d0 = Math.hypot(near.x - me.x, near.y - me.y);
     let best: { angle: number; power: number; score: number } | null = null;
     for (let angle = 10; angle <= 70; angle += 10) {

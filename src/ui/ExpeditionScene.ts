@@ -1,7 +1,8 @@
 import { modeOpen } from '../meta/modeUnlock';
 import Phaser from 'phaser';
 import { heroTypeIcon } from './heroType';
-import { menuDock } from './menuDock';
+import { menuDock, uiIconOr } from './menuDock';
+import { NODE_UI_ICON } from './infoVisual';
 import { CURRENCY_COLOR, currencyIcon } from './currency';
 import { audio } from '../audio/audio';
 import { BLESSINGS } from '../data/blessings';
@@ -39,7 +40,6 @@ export interface ExpeditionResult {
   hp: { member: number; ratio: number }[];
 }
 
-const KIND_ICON: Record<NodeKind, string> = { battle: '戦', elite: '強', rest: '休', treasure: '宝', shop: '商', event: '？', boss: '主' };
 const KIND_TEXT: Record<NodeKind, string> = {
   battle: '魔物の群れと戦う。勝つと金貨と、祝福を1つ選べる。HPは次の戦闘へ持ち越す。',
   elite: '強い魔物（4体）と戦う。手ごわいが、金貨が多く、秘宝を1つ選べる。',
@@ -103,8 +103,10 @@ export class ExpeditionScene extends Phaser.Scene {
     const run = this.run;
     headerBar(this, `遠征 ─ 深度 ${run.depth}`);
     menuDock(this);
-    textPX(this, 1256, 6, `${run.gold}`, 18, COLORS.yellow).setOrigin(1, 0);
-    textJP(this, 1256, 34, '遠征の金貨', 14, COLORS.dim).setOrigin(1, 0);
+    // 遠征の金貨：金貨のアイコン＋数（DECISIONS 681）
+    const goldT = textPX(this, 1256, 6, `${run.gold}`, 18, COLORS.yellow).setOrigin(1, 0).setName('exp-gold');
+    currencyIcon(this, goldT.x - goldT.width - 16, 6 + goldT.height / 2, 'coins', 26);
+    textJP(this, 1256, 34, '遠征の金貨', 16, COLORS.dim).setOrigin(1, 0);
     if (!run.over) this.drawFeaturedBadge();
     // 直前の知らせ（地図の上の巻物）
     const lg = this.add.graphics();
@@ -333,16 +335,21 @@ export class ExpeditionScene extends Phaser.Scene {
         ng.fillCircle(x, y - r * 0.2, r * 0.8);
         ng.fillStyle(0xffffff, 0.1);
         ng.fillEllipse(x, y - r * 0.5, r * 1.1, r * 0.5);
-        ng.lineStyle(here ? 5 : 3.5, here ? GOLD : c, visited && !here ? 0.45 : 1);
-        ng.strokeCircle(x, y, r);
-        ng.lineStyle(1, 0xffffff, visited && !here ? 0.1 : 0.3);
-        ng.strokeCircle(x, y, r - 5);
+        // 枠線の代わりに、種類の色の淡い光を下に敷く（色分けはそのまま）
+        ng.fillStyle(here ? GOLD : c, visited && !here ? 0.12 : 0.3);
+        ng.fillCircle(x, y, r + 5);
+        ng.fillStyle(visited ? 0x241e30 : 0x2a2040, 1);
+        ng.fillCircle(x, y, r - 1);
+        ng.fillStyle(c, visited && !here ? 0.06 : 0.2);
+        ng.fillCircle(x, y - r * 0.2, r * 0.75);
         if (here) {
           ng.fillStyle(GOLD, 1);
           diamond(ng, x, y - r - 12, 7);
         }
-        textJP(this, x, y, KIND_ICON[n.kind], n.kind === 'boss' ? 36 : 28, visited && !here ? COLORS.dim : c).setOrigin(0.5).setStroke('#1a0e06', 4);
-        textJP(this, x, y + r + 4, kindLabel(n.kind), 15, COLORS.text).setOrigin(0.5, 0);
+        // 漢字1文字の代わりにアイコン（DECISIONS 681）
+        const ic = uiIconOr(this, NODE_UI_ICON[n.kind], x, y, n.kind === 'boss' ? 60 : 44);
+        if (visited && !here) ic.setAlpha(0.5);
+        textJP(this, x, y + r + 6, kindLabel(n.kind), 16, COLORS.text).setOrigin(0.5, 0).setStroke('#1a0e06', 3);
       }
       if (can) {
         const rr = art ? r + 9 : r + 6;
@@ -363,7 +370,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const art = hasNodeIcon(this, n.kind);
     this.modal = art
       ? openModal(this, kindLabel(n.kind), { w: 960, h: 470, onClose: () => (this.modal = null) })
-      : openModal(this, `${KIND_ICON[n.kind]}  ${kindLabel(n.kind)}`, { w: 820, h: 440, onClose: () => (this.modal = null) });
+      : openModal(this, kindLabel(n.kind), { w: 820, h: 440, onClose: () => (this.modal = null) });
     const { c, x, y } = this.modal;
     const col = KIND_COLOR[n.kind];
     // 文の左端・幅
@@ -378,11 +385,11 @@ export class ExpeditionScene extends Phaser.Scene {
     } else {
       const g = this.add.graphics();
       g.fillStyle(col, 0.18);
-      g.fillCircle(x + 130, y + 190, 80);
-      g.lineStyle(5, col, 1);
-      g.strokeCircle(x + 130, y + 190, 70);
+      g.fillCircle(x + 130, y + 190, 84);
+      g.fillStyle(col, 0.3);
+      g.fillCircle(x + 130, y + 190, 66);
       c.add(g);
-      c.add(textJP(this, x + 130, y + 190, KIND_ICON[n.kind], 64, col).setOrigin(0.5).setStroke('#1a0e06', 6));
+      c.add(uiIconOr(this, NODE_UI_ICON[n.kind], x + 130, y + 190, 100));
     }
     c.add(textJP(this, tx, y + 90, KIND_TEXT[n.kind], 22, COLORS.text, { wordWrap: { width: tw, useAdvancedWrap: true }, lineSpacing: 6 }));
     if (n.kind === 'battle' || n.kind === 'elite' || n.kind === 'boss') {
@@ -664,13 +671,13 @@ export class ExpeditionScene extends Phaser.Scene {
     const id = featuredLegend(this.run.seed);
     const lo = legendOdds(this.rewardState);
     const g = this.add.graphics();
-    g.fillStyle(0x2a1208, 0.92);
-    g.fillRoundedRect(920, 70, 340, 50, 10);
-    g.lineStyle(2, 0xff7a40, 1);
-    g.strokeRoundedRect(920, 70, 340, 50, 10);
+    g.fillStyle(0xff7a40, 0.3);
+    g.fillRoundedRect(918, 68, 344, 54, 12);
+    g.fillStyle(0x2a1208, 0.95);
+    g.fillRoundedRect(921, 71, 338, 48, 10);
     gearIcon(this, 946, 95, id, 42, 'SSR');
     textJP(this, 972, 72, `目玉：${PILOTS[id].name}`, 17, 0xffb070);
-    textJP(this, 972, 94, lo.guaranteed ? '踏破で必ず手に入る！' : `踏破で ${pct(lo.chance)}`, 15, COLORS.yellow);
+    textJP(this, 972, 94, lo.guaranteed ? '踏破で必ず手に入る！' : `踏破で ${pct(lo.chance)}`, 16, COLORS.yellow);
     this.add.zone(1090, 95, 340, 50).setInteractive({ useHandCursor: true }).setName('exp-featured').on('pointerdown', () => {
       if (!this.modal) this.showDeparture(true);
     });
@@ -689,19 +696,19 @@ export class ExpeditionScene extends Phaser.Scene {
     const { c, x, y } = m;
     // 左：目玉の伝説の装備
     const lg = this.add.graphics();
+    lg.fillStyle(0xff7a40, 0.28);
+    lg.fillRoundedRect(x + 26, y + 46, 388, 478, 17);
     lg.fillStyle(0x2a1208, 0.95);
     lg.fillRoundedRect(x + 30, y + 50, 380, 470, 14);
-    lg.lineStyle(3, 0xff7a40, 1);
-    lg.strokeRoundedRect(x + 30, y + 50, 380, 470, 14);
     c.add(lg);
     c.add(textJP(this, x + 220, y + 78, '今回の目玉', 22, 0xffb070).setOrigin(0.5));
     const icon = gearIcon(this, x + 220, y + 190, id, 170, 'SSR');
     c.add(icon);
     this.tweens.add({ targets: icon, scale: 1.06, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     c.add(textJP(this, x + 220, y + 296, `伝説の装備「${def.name}」`, 22, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 5));
-    c.add(textJP(this, x + 220, y + 330, `【${def.skillName}】${def.skillText}`, 15, COLORS.text, { wordWrap: { width: 340, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
+    c.add(textJP(this, x + 220, y + 330, `【${def.skillName}】${def.skillText}`, 16, COLORS.text, { wordWrap: { width: 340, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0));
     c.add(textJP(this, x + 220, y + 430, lo.guaranteed ? '次の踏破で必ず手に入る！' : `踏破で ${pct(lo.chance)}`, lo.guaranteed ? 26 : 32, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 6).setName('exp-legend-chance'));
-    c.add(textJP(this, x + 220, y + 476, lo.guaranteed ? `外れが${L.pity}回続いたので確定` : `外れが${L.pity}回続くと次は確定（いま ${st.legendMiss}回）`, 15, COLORS.dim).setOrigin(0.5));
+    c.add(textJP(this, x + 220, y + 476, lo.guaranteed ? `外れが${L.pity}回続いたので確定` : `外れが${L.pity}回続くと次は確定（いま ${st.legendMiss}回）`, 16, COLORS.dim).setOrigin(0.5));
     // 右：踏破の宝箱の確率と中身
     const rx = x + 440;
     c.add(sectionTitle(this, rx, y + 62, '踏破の宝箱（1つ開ける）', 700));
@@ -722,11 +729,11 @@ export class ExpeditionScene extends Phaser.Scene {
     const s = Math.min(C.streakMax, st.streak);
     const fy = y + 432;
     c.add(textJP(this, rx, fy, `連続踏破 ${st.streak}回`, 20, COLORS.yellow).setName('exp-streak'));
-    c.add(textJP(this, rx + 180, fy + 3, s > 0 ? `金 +${pct(C.perStreak.gold * s)}・虹 +${pct(C.perStreak.rainbow * s)}（${C.streakMax}連まで伸びる。倒れるか撤退すると0）` : `踏破を続けるたびに金と虹が出やすくなる（${C.streakMax}連まで。倒れるか撤退すると0）`, 15, COLORS.text, { wordWrap: { width: 520, useAdvancedWrap: true } }));
+    c.add(textJP(this, rx + 180, fy + 3, s > 0 ? `金 +${pct(C.perStreak.gold * s)}・虹 +${pct(C.perStreak.rainbow * s)}（${C.streakMax}連まで伸びる。倒れるか撤退すると0）` : `踏破を続けるたびに金と虹が出やすくなる（${C.streakMax}連まで。倒れるか撤退すると0）`, 16, COLORS.text, { wordWrap: { width: 520, useAdvancedWrap: true } }));
     const first = st.firstClearDay !== todayKey();
     const F = EXPEDITION_REWARDS.firstClearToday;
     c.add(textJP(this, rx, fy + 52, '今日の初踏破', 20, first ? COLORS.yellow : COLORS.dim));
-    c.add(textJP(this, rx + 180, fy + 55, first ? `ダイヤ +${F.gems}・宝箱は${CHEST_NAME[F.minTier]}以上` : '今日は受け取り済み（明日またもらえる）', 15, first ? COLORS.text : COLORS.dim).setName('exp-first'));
+    c.add(textJP(this, rx + 180, fy + 55, first ? `ダイヤ +${F.gems}・宝箱は${CHEST_NAME[F.minTier]}以上` : '今日は受け取り済み（明日またもらえる）', 16, first ? COLORS.text : COLORS.dim).setName('exp-first'));
     if (peek) return;
     c.add(
       new NeonButton(this, 640, y + 590, {
@@ -748,8 +755,8 @@ export class ExpeditionScene extends Phaser.Scene {
   /** 宝箱の中身を1行で（金貨・ダイヤ・素材のアイコンと、装備のレアリティ・数） */
   private contentsRow(c: Phaser.GameObjects.Container, ct: ChestContents, x: number, y: number, depth: number, size = 24) {
     const bag: ShopBag = { coins: ct.coins, ...(ct.gems ? { gems: ct.gems } : {}), ...ct.materials };
-    const w = rewardRow(this, bag, x, y, size, c, 15);
-    c.add(textJP(this, x + w, y, `${ct.gear.rarity}装備×${ct.gear.count}（Lv${chestGearLv(depth, ct.gear.lvAdd)}）`, 15, ct.gear.rarity === 'SSR' ? 0xffb020 : 0xc070ff).setOrigin(0, 0.5));
+    const w = rewardRow(this, bag, x, y, size, c, 16);
+    c.add(textJP(this, x + w, y, `${ct.gear.rarity}装備×${ct.gear.count}（Lv${chestGearLv(depth, ct.gear.lvAdd)}）`, 16, ct.gear.rarity === 'SSR' ? 0xffb020 : 0xc070ff).setOrigin(0, 0.5));
   }
 
   private showEnd() {
@@ -769,10 +776,10 @@ export class ExpeditionScene extends Phaser.Scene {
     const cy = y + 176;
     c.add(currencyIcon(this, 400, cy, 'coins', 30));
     c.add(textJP(this, 424, cy, `金貨 +${bank}`, 24, COLORS.yellow).setOrigin(0, 0.5));
-    c.add(textJP(this, 424, cy + 28, win ? '遠征で集めた金貨すべて' : '遠征で集めた金貨の半分', 15, COLORS.dim).setOrigin(0, 0.5));
+    c.add(textJP(this, 424, cy + 28, win ? '遠征で集めた金貨すべて' : '遠征で集めた金貨の半分', 16, COLORS.dim).setOrigin(0, 0.5));
     c.add(currencyIcon(this, 680, cy, 'gems', 30));
     c.add(textJP(this, 704, cy, `ダイヤ +${gems}`, 24, CURRENCY_COLOR.gems).setOrigin(0, 0.5).setName('exp-gems'));
-    c.add(textJP(this, 704, cy + 28, win ? `踏破の報酬（深度${run.depth}）` : `進んだ階の分（踏破なら ${clearBonus(run.depth)}）`, 15, COLORS.dim).setOrigin(0, 0.5));
+    c.add(textJP(this, 704, cy + 28, win ? `踏破の報酬（深度${run.depth}）` : `進んだ階の分（踏破なら ${clearBonus(run.depth)}）`, 16, COLORS.dim).setOrigin(0, 0.5));
     if (reward) this.drawClearReward(c, x, y, reward);
     else if (st.streak > 0) c.add(textJP(this, 640, y + 262, `連続踏破（${st.streak}回）が途切れた。次の踏破からまた数え直し。`, 17, COLORS.red).setOrigin(0.5));
     c.add(

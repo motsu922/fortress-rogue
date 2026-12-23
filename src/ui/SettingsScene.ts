@@ -5,6 +5,7 @@ import { AimFeedbackPlayer } from './aimFeedback';
 import { loadMenuBg, menuBg } from './menuBg';
 import Phaser from 'phaser';
 import {canUseCloud, openCloud} from './cloudDialog';
+import { openAccountDelete } from './accountDeleteDialog';
 import { audio } from '../audio/audio';
 import { persist, resetSave, save } from '../meta/store';
 import { orbAutoOn, setOrbAuto } from '../meta/orb';
@@ -108,6 +109,9 @@ export class SettingsScene extends Phaser.Scene {
       w: 246, h: 88, label: 'プレイヤー名', sub: playerName(save), size: 23, subSize: 16, accent: COLORS.yellow,
       onPress: () => nameDialog(this, () => this.scene.restart({ back: this.back })),
     }).setName('settings-name');
+    // アカウントを削除（DECISIONS 683）：対戦・メール・クラウドのサーバーのデータをまとめて消し、端末も初期化する
+    textJP(this, 360, 532, 'アカウント', 24, COLORS.text).setOrigin(0, 0.5);
+    new NeonButton(this, 800, 532, { w: 300, h: 46, label: 'アカウントを削除', size: 18, accent: COLORS.red, onPress: () => openAccountDelete(this) }).setName('settings-account-delete');
     // データをリセット（DECISIONS 435）：取り消せないので、注意の画面と最後の確認の2段階
     new NeonButton(this, 800, 584, { w: 300, h: 50, label: 'データをリセット', size: 18, accent: COLORS.red, onPress: () => this.confirmReset() }).setName('settings-reset');
     textJP(this, 360, 584, 'データ', 24, COLORS.text).setOrigin(0, 0.5);
@@ -247,7 +251,7 @@ export class SettingsScene extends Phaser.Scene {
 
   /** リセットの1段階目：何が消えるかを見せる */
   private confirmReset() {
-    const m = openModal(this, 'データをリセット', { w: 760, h: 440, accent: COLORS.red });
+    const m = openModal(this, 'データをリセット', { w: 760, h: 470, accent: COLORS.red });
     const body = [
       'これまでの進み具合をすべて消して、はじめからやり直します。',
       '・英雄・装備・素材・コイン・ダイヤ',
@@ -256,6 +260,7 @@ export class SettingsScene extends Phaser.Scene {
       'プレイヤーIDが変わり、以前の個別メールは読めなくなります。',
       '期限内の全員向けプレゼントは再び受け取れます。',
       'クラウドのデータと音・画質の設定は残り、自動保存は止まります。',
+      'サーバーのデータも消すときは「アカウントを削除」を使ってください。',
     ].join('\n');
     m.c.add(textJP(this, m.x + 50, m.y + 80, body, 20, COLORS.text, { lineSpacing: 10, wordWrap: { width: m.w - 100, useAdvancedWrap: true } }).setName('reset-warning'));
     m.c.add(new NeonButton(this, 640 - 150, m.y + m.h - 60, { w: 240, h: 56, label: 'やめる', size: 22, accent: COLORS.cyan, onPress: () => m.close() }).setName('reset-cancel'));

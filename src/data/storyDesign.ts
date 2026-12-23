@@ -364,7 +364,7 @@ export const STAGE_DESIGN: Record<string, StageDesign> = {
   },
   '11-6': { keys: ['guard', 'above'], hint: '竜血のヒュドラの毒でじわじわ削られる。回復で耐え、手下は上から', foes: [f('dragonblood_hydra'), f('dragonblood_soldier', 760), f('goblin_bomber', 700), f('thunder_wyvern', 820)] },
   // ---- 第12章 ----
-  '12-1': { keys: ['guard'], hint: '竜骨兵は何度も起き上がる。魂火と子竜から先に', foes: [f('dragonbone_warrior', 900), f('dragonbone_warrior', 960), f('dragon_soulfire', 1040), f('thunder_wyvern', 1100), f('earth_drake', 1000)] },
+  '12-1': { keys: ['guard'], hint: '竜骨兵の鎖に足を取られる。魂火と子竜から先に', foes: [f('dragonbone_warrior', 900), f('dragonbone_warrior', 960), f('dragon_soulfire', 1040), f('thunder_wyvern', 1100), f('earth_drake', 1000)] },
   '12-2': { keys: ['guard'], hint: '墓守の騎士はそばの仲間をかばう。魂火を先に落とそう', foes: [f('shadow_guard', 900, false, 52), f('dragon_soulfire', 1000), f('dragon_soulfire', 1100), f('dragonbone_warrior', 950)] },
   '12-3': {
     keys: ['break'], must: true, hint: '竜血兵の大軍がつり橋をわたってくる。橋ごと落とそう',

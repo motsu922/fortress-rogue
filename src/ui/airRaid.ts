@@ -9,7 +9,7 @@
  */
 import Phaser from 'phaser';
 import { blend } from '../rendering/blend';
-import { sheetFor } from '../rendering/spriteSheets';
+import { animStart, sheetFor } from '../rendering/spriteSheets';
 import { FX_ATLAS, UNIT_SCALE } from '../rendering/sprites';
 import { particleArt } from './fieldArt';
 import type { RaidLook } from '../data/raidLook';
@@ -36,7 +36,7 @@ export function flyRaid(scene: Phaser.Scene, x: number, y: number, look: RaidLoo
     return;
   }
   const walk = sh.anims.walk;
-  const first = walk.row * sh.cols;
+  const first = animStart(sh, 'walk');
   const n = Math.max(1, walk.frames);
   // 冥竜は3体（先頭が大きく、後ろの2体は少し遅れて上下にずれる）。飛竜は1体
   const flock = look === 'abyss' ? [{ dx: 0, dy: 0, s: 1, lag: 0 }, { dx: -70, dy: -26, s: 0.78, lag: 90 }, { dx: -96, dy: 22, s: 0.7, lag: 160 }] : [{ dx: 0, dy: 0, s: 1, lag: 0 }];

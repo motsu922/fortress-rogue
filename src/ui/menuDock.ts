@@ -43,6 +43,13 @@ export type UiIconId = (typeof UI_ICON_IDS)[number];
 export const uiIconKey = (id: UiIconId) => `icon_ui_${id}`;
 export const menuIconKey = (id: MenuId | (typeof MENU_ART_IDS)[number]) => `icon_menu_${id}`;
 
+/** 画面のアイコン集の絵（UI_ICON_IDS、menu: を付けると MENU_ART_IDS）。読めていなければ淡い金の丸 */
+export function uiIconOr(scene: Phaser.Scene, id: string, x: number, y: number, size: number): Phaser.GameObjects.Image | Phaser.GameObjects.Arc {
+  const key = id.startsWith('menu:') ? menuIconKey(id.slice(5) as (typeof MENU_ART_IDS)[number]) : uiIconKey(id as UiIconId);
+  if (scene.textures.exists(key)) return scene.add.image(x, y, key).setDisplaySize(size, size);
+  return scene.add.circle(x, y, size * 0.32, GOLD, 0.7);
+}
+
 /** 並びの右端のアイコンの中心・間隔・アイコンの大きさ */
 export const DOCK = { right: 1036, y: 25, step: 64, size: 42 };
 

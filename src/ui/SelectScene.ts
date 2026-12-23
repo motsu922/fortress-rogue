@@ -61,11 +61,16 @@ import { pairHint, partnersOf, partyHints, teamSynergy } from '../meta/synergy';
 import { TEAM_EXAMPLES } from '../data/synergies';
 import { hasPortrait } from '../data/portraits';
 import { portraitInBox, showPortraitFull } from './portrait';
-import { COLORS, NeonButton, drawBar, drawCard, drawFrame, drawRibbon, headerBar, linkIconRow, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn, zoomArea } from './widgets';
+import { COLORS, NeonButton, drawBar, drawCard, drawFrame, drawRibbon, headerBar, linkIconRow, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn, openZoomText, zoomArea } from './widgets';
 import { currencyIcon, walletBar } from './currency';
 import { Guide, guideCard } from './guide';
 import { TUT_MAGE, tutBegin, tutDue, tutFinish, tutGiftText } from '../meta/tutorial';
 import { Rng } from '../core/rng';
+import { storyStage } from '../data/story';
+import { STORY_KEYS } from '../data/storyDesign';
+import type { StageDesign, StoryKey } from '../data/storyDesign';
+import { heroStoryKeys, storyKeyCheck } from '../meta/storyKeys';
+import { drawCheckMark, drawSoftGlow, storyKeyIcon } from './storyKeyArt';
 import type { Modal } from './widgets';
 
 export const RARITY_COLOR: Record<Rarity, number> = { R: 0x6ab0ff, SR: 0xd77bff, SSR: 0xffd84d };
@@ -92,6 +97,23 @@ const PER_PAGE = 10;
 const CARD = { x: 24, y: 286, w: 236, h: 146, gapX: 12, gapY: 12 };
 
 const sigOf = (id: TankId) => signatureOf(TANKS[id]);
+
+/**
+ * ストーリーの攻略のかぎ（DECISIONS 426）を編成画面に出す（DECISIONS 680）。
+ * 出陣先の札の右にかぎの絵と ○×、出陣ボタンの右上に必須のかぎの印、かぎに合う仲間のカードに光る印。
+ */
+const KEY_UI = {
+  /** 必須のかぎに合う仲間の光（橙） */
+  glow: 0xffa040,
+  /** 出陣先の札（230〜610）の中で、かぎの絵を並べる真ん中・間隔・大きさ */
+  meterX: 528, meterY: 677, step: 50, icon: 44,
+  /** 出陣先の札の名前は、かぎがあるとき左へ寄せる（真ん中・幅） */
+  titleX: 340, titleRoom: 204,
+  /** 出陣ボタン（1000〜1260, 643〜709）の右上の印 */
+  sortieX: 1244, sortieY: 650,
+  /** 一覧のカード・編成の枠の印（カードの左上からの位置・大きさ） */
+  card: { dx: 24, dy: 68, size: 34 }, slot: { dx: 25, dy: 72, size: 36 },
+} as const;
 
 /** 編成画面を「出陣先が決まっている」形で開く（ストーリー・対戦） */
 export interface SelectLaunch {
@@ -137,6 +159,11 @@ export class SelectScene extends Phaser.Scene {
   private turnRoster!: (delta: number) => void;
   private gearOwner?: string;
   private settingsBtn?: NeonButton;
+  /** ストーリーから来たときのステージの作り（攻略のかぎ。DECISIONS 680） */
+  private storyDesign?: StageDesign;
+  private keyMeter?: Phaser.GameObjects.Container;
+  /** かぎの印の光（ひとつの揺れで全部を明滅させる。描き直しのたびに入れ替える） */
+  private keyGlows: { grid: Phaser.GameObjects.Graphics[]; slots: Phaser.GameObjects.Graphics[]; meter: Phaser.GameObjects.Graphics[] } = { grid: [], slots: [], meter: [] };
 
   constructor() {
     super('Select');
@@ -174,6 +201,10 @@ export class SelectScene extends Phaser.Scene {
     }
     this.slot = Phaser.Math.Clamp(data.slot ?? 0, 0, this.mode === 'practice' ? 0 : save.team.length - 1);
     this.modal = null;
+    const storyId = this.launch?.config.story?.stageId;
+    this.storyDesign = storyId ? storyStage(storyId)?.design : undefined;
+    this.keyMeter = undefined;
+    this.keyGlows = { grid: [], slots: [], meter: [] };
   }
 
   preload() {
@@ -267,8 +298,13 @@ export class SelectScene extends Phaser.Scene {
       // 相手は決まっている：設定ボタンの代わりに、どこへ出陣するかを出す
       const lg = this.add.graphics();
       drawCard(lg, 230, 646, 380, 62, 'SR');
-      textJP(this, 420, 662, this.launch.title, 20, COLORS.yellow).setOrigin(0.5, 0.5).setName('launch-title');
-      textJP(this, 420, 690, this.launch.sub, 14, COLORS.text).setOrigin(0.5, 0.5);
+      // 攻略のかぎがあるステージは、名前を左へ寄せて右にかぎの絵を並べる（DECISIONS 680）
+      const keyed = !!this.keyCheck();
+      const tx = keyed ? KEY_UI.titleX : 420;
+      const room = keyed ? KEY_UI.titleRoom : 360;
+      const fit = (t: Phaser.GameObjects.Text) => (t.width > room ? t.setScale(room / t.width) : t);
+      fit(textJP(this, tx, 662, this.launch.title, 20, COLORS.yellow).setOrigin(0.5, 0.5).setName('launch-title'));
+      fit(textJP(this, tx, 690, this.launch.sub, 14, COLORS.text).setOrigin(0.5, 0.5));
     } else if (this.editOnly) {
       const n = trainingNotice(save);
       const active = save.training?.slots.filter(Boolean).length ?? 0;
@@ -292,6 +328,18 @@ export class SelectScene extends Phaser.Scene {
       new NeonButton(this, 1130, 676, { w: 260, h: 66, label: '決定して戻る', size: 28, accent: COLORS.green, onPress: back }).setName('edit-done');
     } else {
       new NeonButton(this, 1130, 676, { w: 260, h: 66, label: '出陣', commitOnUp: true, sub: this.launch?.config.dailyEvent ? '挑戦回数を1回使用' : 'いざ冒険へ', primary: true, size: 28, accent: COLORS.red, icon: menuIconKey('gate'), onPress: () => this.start() }).setName('sortie');
+    }
+    // 攻略のかぎの印（出陣ボタンより上に描く）と、光の明滅（DECISIONS 680）
+    if (this.storyDesign?.keys.length && !this.editOnly) {
+      this.keyMeter = this.add.container(0, 0).setName('key-meter');
+      const phase = { v: 0 };
+      this.tweens.add({
+        targets: phase, v: 1, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.inOut',
+        onUpdate: () => {
+          const a = 0.4 + 0.6 * phase.v;
+          for (const list of [this.keyGlows.grid, this.keyGlows.slots, this.keyGlows.meter]) for (const o of list) o.setAlpha(a);
+        },
+      });
     }
 
     const kb = this.input.keyboard;
@@ -577,6 +625,103 @@ export class SelectScene extends Phaser.Scene {
     this.drawSlots();
     this.drawGrid();
     this.updateSettingsLabel();
+    this.drawKeyMeter();
+  }
+
+  // ---------- 攻略のかぎ（ストーリー。DECISIONS 680） ----------
+
+  /** 今の3人でのかぎのそろい具合（ストーリー以外・かぎの無いステージは null） */
+  private keyCheck() {
+    if (this.editOnly || this.mode === 'practice') return null;
+    return storyKeyCheck(this.storyDesign, save.team.map((t) => t.tank));
+  }
+
+  /** その英雄が使えるこのステージのかぎ（無ければ undefined） */
+  private keyOf(tank: TankId): { key: StoryKey; must: boolean } | undefined {
+    const d = this.storyDesign;
+    if (!d || this.editOnly || this.mode === 'practice') return undefined;
+    const keys = heroStoryKeys(tank, d.keys);
+    return keys.length ? { key: keys[0], must: !!d.must } : undefined;
+  }
+
+  /** カード・枠の左側の印：かぎの絵。必須のかぎは後ろで橙に光る（文字は出さない） */
+  private keyBadge(c: Phaser.GameObjects.Container, x: number, y: number, size: number, fit: { key: StoryKey; must: boolean }, glows: Phaser.GameObjects.Graphics[], name: string) {
+    if (fit.must) {
+      const glow = this.add.graphics();
+      drawSoftGlow(glow, x, y, size * 0.7, KEY_UI.glow, 0.9);
+      c.add(glow);
+      glows.push(glow);
+    }
+    const icon = storyKeyIcon(this, x, y, fit.key, fit.must ? size : size - 4).setName(name);
+    if (!fit.must) icon.setAlpha(0.9);
+    c.add(icon);
+  }
+
+  /** 出陣先の札の右：ステージのかぎの絵と ○×（今の3人で使えるか）。出陣ボタンの右上にも必須のかぎの印 */
+  private drawKeyMeter() {
+    const c = this.keyMeter;
+    if (!c) return;
+    c.removeAll(true);
+    this.keyGlows.meter = [];
+    const chk = this.keyCheck();
+    if (!chk || !this.launch) return;
+    const n = chk.keys.length;
+    const step = Math.min(KEY_UI.step, 150 / n);
+    const { meterX: mx, meterY: my } = KEY_UI;
+    const left = mx - (n * step) / 2 - 4;
+    const w = n * step + 8;
+    if (chk.must) {
+      // 必須：そろえば緑、そろわなければ赤く明滅（出陣はできる。案内だけ）
+      const bg = this.add.graphics();
+      bg.fillStyle(chk.ok ? 0x5ad070 : 0xff5a4a, chk.ok ? 0.24 : 0.4).fillRoundedRect(left, my - 26, w, 52, 14);
+      c.add(bg);
+      if (!chk.ok) this.keyGlows.meter.push(bg);
+    }
+    chk.keys.forEach((k, i) => {
+      const cx = mx + (i - (n - 1) / 2) * step;
+      const has = chk.covered.includes(k);
+      const icon = storyKeyIcon(this, cx, my, k, Math.min(KEY_UI.icon, step - 6)).setName(`key-${k}`);
+      if (!has) {
+        icon.setAlpha(0.42);
+        if (icon instanceof Phaser.GameObjects.Image) icon.setTint(0x8a8a9a);
+      }
+      c.add(icon);
+      // ○：使える仲間がいる。×：必須なのに誰もいない。必須でないかぎは、いなければ印なし（暗いだけ）
+      if (has || !chk.ok) {
+        const m = this.add.graphics().setName(`key-${k}-${has ? 'ok' : 'ng'}`);
+        drawCheckMark(m, cx + 16, my + 16, 10, has);
+        c.add(m);
+      }
+    });
+    if (chk.must) {
+      const key = chk.covered[0] ?? chk.keys[0];
+      const g = this.add.graphics();
+      if (!chk.ok) {
+        drawSoftGlow(g, KEY_UI.sortieX, KEY_UI.sortieY, 26, 0xff5a4a, 0.9);
+        this.keyGlows.meter.push(g);
+      }
+      c.add(g);
+      c.add(storyKeyIcon(this, KEY_UI.sortieX, KEY_UI.sortieY, key, 32).setName('sortie-key'));
+      const m = this.add.graphics().setName(chk.ok ? 'sortie-key-ok' : 'sortie-key-ng');
+      drawCheckMark(m, KEY_UI.sortieX + 13, KEY_UI.sortieY + 12, 9, chk.ok);
+      c.add(m);
+    }
+    // タップでかぎの説明を大きく読む（向いている仲間の名前つき）
+    const z = this.add.zone(left + w / 2, my, w, 56).setInteractive({ useHandCursor: true }).setName('key-meter-zone');
+    z.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (p.getDistance() > 12 || this.modal || this.vsShowing) return;
+      const now = this.keyCheck();
+      if (!now) return;
+      const owned = new Set(save.units.map((u) => u.tank));
+      const lines = now.keys.map((k) => {
+        const mark = now.covered.includes(k) ? '○' : !now.ok ? '×' : '・';
+        const fits = STORY_KEYS[k].heroes.filter((id) => owned.has(id)).map((id) => TANKS[id].name);
+        return `${mark} ${STORY_KEYS[k].name}：${STORY_KEYS[k].text}\n　　向いている仲間：${fits.length ? fits.join('・') : 'まだいない'}`;
+      });
+      const foot = now.must ? 'どれか1つを使える仲間を入れよう（光る印の仲間）' : 'いると楽になります（印のついた仲間）';
+      openZoomText(this, now.must ? '攻略のかぎ（必須）' : '攻略のかぎ', [...lines, '', foot].join('\n'));
+    });
+    c.add(z);
   }
 
   private updateSettingsLabel() {
@@ -660,6 +805,7 @@ export class SelectScene extends Phaser.Scene {
   private drawSlots() {
     const c = this.slots;
     c.removeAll(true);
+    this.keyGlows.slots = [];
     const count = this.mode === 'practice' ? 1 : TEAM_SIZE;
     for (let i = 0; i < TEAM_SIZE; i++) {
       const s = save.team[i];
@@ -709,6 +855,8 @@ export class SelectScene extends Phaser.Scene {
       c.add(textJP(this, x + 140, y + 52, `Lv${unitLevel(unit)}`, 18, COLORS.text));
       c.add(starRow(this, x + 196, y + 52, unit.stars, 22));
       heroTypeIcon(this, s.tank, x + 25, y + 24, 38, c);
+      const fit = active ? this.keyOf(s.tank) : undefined;
+      if (fit) this.keyBadge(c, x + KEY_UI.slot.dx, y + KEY_UI.slot.dy, KEY_UI.slot.size, fit, this.keyGlows.slots, `keyfit-slot-${i}`);
       if (!active) c.add(textJP(this, x + w - 12, y + 10, '練習では出ない', 15, COLORS.dim).setOrigin(1, 0));
       // 手動／オート（キャラごと。周回はオート、ボスは手動など。戦闘中も下の一覧を押すと切り替えられる。DECISIONS 335）
       else {
@@ -779,6 +927,7 @@ export class SelectScene extends Phaser.Scene {
   private drawGrid() {
     const c = this.grid;
     c.removeAll(true);
+    this.keyGlows.grid = [];
     const cur = save.team[this.slot].unit;
     const list = this.pages[this.page];
     list.forEach((u, i) => {
@@ -789,6 +938,15 @@ export class SelectScene extends Phaser.Scene {
       const sel = u.uid === cur;
       const slotNo = inTeam(save, u.uid);
       const col = RARITY_COLOR[def.rarity];
+      const fit = this.keyOf(id);
+      if (fit?.must) {
+        // 必須のかぎに合う仲間：カードの外側がふんわり橙に光る（線の枠ではなく塗り。DECISIONS 680）
+        const halo = this.add.graphics();
+        halo.fillStyle(KEY_UI.glow, 0.16).fillRoundedRect(x - 6, y - 6, CARD.w + 12, CARD.h + 12, 15);
+        halo.fillStyle(KEY_UI.glow, 0.26).fillRoundedRect(x - 3, y - 3, CARD.w + 6, CARD.h + 6, 12);
+        c.add(halo);
+        this.keyGlows.grid.push(halo);
+      }
       const g = this.add.graphics();
       drawCard(g, x, y, CARD.w, CARD.h, def.rarity, { selected: sel, pedestal: { x: x + 62, y: y + CARD.h - 10, w: 100 } });
       c.add(g);
@@ -812,6 +970,7 @@ export class SelectScene extends Phaser.Scene {
       if (name.width > 111) name.setScale(111 / name.width, 1);
       c.add(name);
       heroTypeIcon(this, id, x + 24, y + 23, 36, c);
+      if (fit) this.keyBadge(c, x + KEY_UI.card.dx, y + KEY_UI.card.dy, KEY_UI.card.size, fit, this.keyGlows.grid, `keyfit-${id}`);
       c.add(starRow(this, x + 116, y + CARD.h - 60, u.stars, 18));
       c.add(textJP(this, x + 117, y + CARD.h - 32, `Lv${unitLevel(u)}`, 16, COLORS.dim));
       const hint = slotNo < 0 && this.mode !== 'practice' ? pairHint(save.team[this.slot].tank, id) : undefined;

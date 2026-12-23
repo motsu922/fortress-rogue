@@ -90,7 +90,7 @@ function draw(){
   const p=current, a=action.current;
   if(!image?.naturalWidth)return;
   ctx.clearRect(0,0,p.w,p.h);
-  ctx.drawImage(image,frame*p.w,a.row*p.h,p.w,p.h,0,0,p.w,p.h);
+  const i=(a.start??a.row*p.cols)+frame;ctx.drawImage(image,(i%p.cols)*p.w,Math.floor(i/p.cols)*p.h,p.w,p.h,0,0,p.w,p.h);
   $('counter').textContent=(frame+1)+' / '+a.frames;
   $('step').value=String(frame);
 }

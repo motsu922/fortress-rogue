@@ -106,6 +106,16 @@ def reproportion(f: np.ndarray, neck: int, head_k: float, body_k: float, cols: t
     return out[y0:y1 + 1, x0:x1 + 1]
 
 
+def idle_cell(im: np.ndarray, man: dict) -> np.ndarray:
+    """待機の1コマ目。空きマスを詰めたシート（DECISIONS 682）は start、無ければ row の頭"""
+    fw, fh = man['frameWidth'], man['frameHeight']
+    cols = im.shape[1] // fw
+    idle = man['animations']['idle']
+    i = idle.get('start', idle['row'] * cols)
+    x, y = (i % cols) * fw, (i // cols) * fh
+    return im[y:y + fh, x:x + fw]
+
+
 def cmd_start(key: str, neck: int | None = None, head_k: float = 1.0, body_k: float = 1.0, cols: tuple[int, int] | None = None,
               src: Path | None = None) -> None:
     if src is not None:  # 1から描き直した立ち姿（DECISIONS 600。art/source/pixellab/<key>_base.png）
@@ -113,9 +123,8 @@ def cmd_start(key: str, neck: int | None = None, head_k: float = 1.0, body_k: fl
     else:
         man = json.loads((SPRITES / 'manifest.json').read_text(encoding='utf-8'))['units'][key]
         im = np.array(Image.open(SPRITES / man['file']).convert('RGBA'))
-        row = man['animations']['idle']['row']
         fw, fh = man['frameWidth'], man['frameHeight']
-        f = im[row * fh:(row + 1) * fh, 0:fw]
+        f = idle_cell(im, man)
     x0, y0, x1, y1 = bbox(f)
     f = f[y0:y1 + 1, x0:x1 + 1]
     if neck is not None:
@@ -211,8 +220,7 @@ def cmd_sheet(key: str, zpath: Path, name: str, boss: bool = False) -> None:
             d['scale'] = 0.5  # 英雄は顔の大きさで measure_heights がそろえる
         else:  # 魔物などは画面での高さを今と同じにする
             old = np.array(Image.open(SPRITES / man['file']).convert('RGBA'))
-            row = man['animations']['idle']['row']
-            of = old[row * man['frameHeight']:(row + 1) * man['frameHeight'], 0:man['frameWidth']]
+            of = idle_cell(old, man)
             oh = bbox(of)[3] - bbox(of)[1] + 1
             nb = bbox(np.array(rows['idle'][0]))
             d['scale'] = round(man['scale'] * oh / (nb[3] - nb[1] + 1), 3)

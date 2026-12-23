@@ -38,10 +38,30 @@ export function steadyReleaseAim(trail: readonly AimSample[], now: number, curre
 export type AimSensitivity = 'slow' | 'normal' | 'fast';
 export type AimFeedback = 'off' | 'major' | 'all';
 
-/** 狙いに入る長押しと、精密に切り替える静止時間は別々に測る。 */
-export const FIRE_HOLD_MS = 500;
+/**
+ * 狙いに入るまでの押す時間。0 なら押した瞬間に狙いモード（有輝さん「長押しなしで、押したらすぐに狙いモードに移行」DECISIONS 671。以前は 500ms：596）。
+ * 精密に切り替える静止時間とは別に測る。
+ */
+export const FIRE_HOLD_MS = 0;
 export function fireHoldProgress(elapsedMs: number): number {
+  if (FIRE_HOLD_MS <= 0) return 1;
   return Math.max(0, Math.min(1, elapsedMs / FIRE_HOLD_MS));
+}
+
+/**
+ * 発射ボタンの指を先に離してから、引いている指を離すまでの猶予（ミリ秒・仮）。
+ * 両指をほぼ同時に離したつもりでも、発射側の touchend が少し先に届くことがある。
+ * この間に引く指が離れれば撃つ。過ぎても引く指が残っていれば取り消し（発射側だけ離す＝わざと取り消す）。
+ */
+export const FIRE_RELEASE_GRACE_MS = 120;
+/** 発射側を fireUpAt に離した後、引く指を pullUpAt に離した：撃つか取り消すか。時刻は同じ時計（event.timeStamp / performance.now()）。 */
+export function fireReleaseVerdict(fireUpAt: number | undefined, pullUpAt: number, graceMs: number = FIRE_RELEASE_GRACE_MS): 'fire' | 'cancel' {
+  if (fireUpAt === undefined) return 'fire';
+  return pullUpAt - fireUpAt <= graceMs ? 'fire' : 'cancel';
+}
+/** 発射側を離した後、猶予が過ぎた（まだ引く指が残っている）か */
+export function fireReleaseExpired(fireUpAt: number | undefined, now: number, graceMs: number = FIRE_RELEASE_GRACE_MS): boolean {
+  return fireUpAt !== undefined && now - fireUpAt > graceMs;
 }
 
 export const FINE_HOLD_MS = { normal: 400, slow: 700, off: 0 } as const;

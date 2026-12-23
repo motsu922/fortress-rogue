@@ -47,7 +47,7 @@ export interface MobDef {
 export const MOBS: Record<MobKind, MobDef> = {
   // DECISIONS 349：盾の絵は盾ゴブリンに回し、ふつうのゴブリンは呪術師の絵にした
   goblin: { kind: 'goblin', look: 'goblin_shaman', name: 'ゴブリン', maxHp: 140, attack: 30, every: 1.2, speed: 90 },
-  skeleton: { kind: 'skeleton', look: 'skeleton_warrior', name: '骸骨兵', maxHp: 120, attack: 34, every: 1.4, speed: 75, reviveOnce: 0.5, reviveTurns: 3 },
+  skeleton: { kind: 'skeleton', look: 'skeleton_warrior', name: '骸骨兵', maxHp: 120, attack: 34, every: 1.4, speed: 75 }, // 起き上がりはやめた（有輝さん「起き上がりは基本廃止で」。DECISIONS 670）
   bomber: { kind: 'bomber', look: 'goblin_bomber', name: '爆弾ゴブリン', maxHp: 90, attack: 0, every: 1, speed: 120, bomb: { damage: 110, radius: 44 } },
   orc: { kind: 'orc', look: 'orc_warrior', name: 'オーク', maxHp: 420, attack: 70, every: 1.6, speed: 60 },
   // DECISIONS 341：速い狼（体力は低いが、すぐ届いて小刻みに噛む）・空を飛ぶハーピー（段差も穴も越えてくる）
