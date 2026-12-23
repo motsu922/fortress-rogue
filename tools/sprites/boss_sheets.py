@@ -1,4 +1,4 @@
-"""章ボス12体の戦闘シートを PixelLab の ZIP から作る（DECISIONS 660）。
+"""章ボス12体の戦闘シートを PixelLab の ZIP から作る（DECISIONS 660・661：待機も16コマで動かす）。
 使い方: python3 -I tools/sprites/boss_sheets.py <ZIP> [ボス番号…]
 各ボスで pixellab_remake.py sheet --boss を呼んだあと、コマ選び（崩れたコマを外す）と表示倍率（今の高さのまま）を書く。
 そのあと bash tools/sprites/pixellab_convert.sh chapter_boss_N で public/sprites に変換する。
