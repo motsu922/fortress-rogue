@@ -1,5 +1,3 @@
-import type { LandscapeTheme } from './landscapeTheme';
-import { paintLandscape } from './landscapeSurface';
 import { Material } from '../terrain/terrain';
 import type { Rect, Terrain } from '../terrain/terrain';
 
@@ -84,7 +82,7 @@ export class TerrainPainter {
   private scorch: Uint8Array;
   private tex: GroundTextures | null = null;
 
-  constructor(terrain: Terrain, canvas?: HTMLCanvasElement, private landscape?: LandscapeTheme) {
+  constructor(terrain: Terrain, canvas?: HTMLCanvasElement) {
     this.terrain = terrain;
     this.canvas = canvas ?? document.createElement('canvas');
     this.canvas.width = terrain.width;
@@ -129,11 +127,10 @@ export class TerrainPainter {
     const t = this.terrain;
     const tex = this.tex;
     const blades = tex ? Math.min(BLADE_MAX, tex.grassTop) : 0;
-    const pad = this.landscape ? 16 : 2;
-    const x0 = Math.max(0, r.x - pad);
-    const y0 = this.landscape ? 0 : Math.max(0, r.y - 2 - blades);
-    const x1 = Math.min(t.width, r.x + r.w + pad);
-    const y1 = this.landscape ? t.height : Math.min(t.height, r.y + r.h + 2);
+    const x0 = Math.max(0, r.x - 2);
+    const y0 = Math.max(0, r.y - 2 - blades);
+    const x1 = Math.min(t.width, r.x + r.w + 2);
+    const y1 = Math.min(t.height, r.y + r.h + 2);
     const w = x1 - x0;
     const h = y1 - y0;
     if (w <= 0 || h <= 0) return;
@@ -243,6 +240,5 @@ export class TerrainPainter {
       }
     }
     this.ctx.putImageData(img, x0, y0);
-    if (this.landscape) paintLandscape(this.ctx, t, this.scorch, x0, x1, this.landscape);
   }
 }

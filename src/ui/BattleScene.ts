@@ -60,8 +60,6 @@ import { loadImage, pixelsOf } from '../rendering/artLoader';
 import { StageAir } from '../background/stageAir';
 import { groundOf, GROUND_TILE, groundUrl } from '../data/backgroundArt';
 import { battleTheme } from '../data/stageThemes';
-import { landscapeTheme } from '../rendering/landscapeTheme';
-import { LandscapeLight } from '../rendering/landscapeLight';
 import { FX_ATLAS, UNIT_SCALE } from '../rendering/sprites';
 import { releaseSheets, requestSheets } from '../rendering/sheetLoader';
 import { RealtimeAi } from './realtimeAi';
@@ -177,8 +175,6 @@ export class BattleScene extends Phaser.Scene {
   private painter!: TerrainPainter;
   private terrainTex!: Phaser.Textures.CanvasTexture;
   private views: TankView[] = [];
-  private landscapeWorld?: import('../background/landscape3d').Landscape3D;
-  private landscapeLight?: LandscapeLight;
   /** 再生中の着弾エフェクト（画像素材） */
   private fxSprites: { img: Phaser.GameObjects.Image; t: number; fps: number; frames: number; start?: number }[] = [];
   private astralKey = '';
@@ -541,15 +537,7 @@ export class BattleScene extends Phaser.Scene {
     // 地形（ピクセルマスク → キャンバステクスチャ）
     const key = 'terrain';
     if (this.textures.exists(key)) this.textures.remove(key);
-    const landscape = powerSaveMaxOn() ? undefined : landscapeTheme(theme);
-    if (landscape) {
-      const battle = this.battle;
-      this.landscapeLight = new LandscapeLight(this, landscape);
-      void import('../background/landscape3d').then(({ Landscape3D }) => {
-        if (this.battle === battle && this.sys.isActive()) this.landscapeWorld = new Landscape3D(services.bg, landscape, stageId);
-      }).catch(() => { /* WebGLが使えない端末では従来の背景 */ });
-    }
-    this.painter = new TerrainPainter(this.battle.terrain, undefined, landscape);
+    this.painter = new TerrainPainter(this.battle.terrain);
     this.terrainTex = this.textures.addCanvas(key, this.painter.canvas)!;
     // 地形と同じテクスチャで、崩れた断面や橋の下にも影を落とす。
     if (!powerSaveMaxOn()) this.add.image(1, 3, key).setOrigin(0, 0).setTint(0x090724).setAlpha(0.36).setDepth(9);
@@ -667,9 +655,6 @@ export class BattleScene extends Phaser.Scene {
     audio.preloadBgm('win');
     audio.preloadBgm('lose');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.landscapeWorld?.destroy();
-      this.landscapeWorld = undefined;
-      this.landscapeLight = undefined;
       setDefeatGray(false);
       setBattleCalm(false);
       audio.moveHum(false);
@@ -2219,13 +2204,6 @@ export class BattleScene extends Phaser.Scene {
     this.aimFocus = Phaser.Math.Clamp(this.aimFocus + realDt * (this.focusing ? 7 : -5), 0, 1);
     const cam = this.cameras.main;
     this.air.draw(cam, deltaMs / 1000, this.battle.wind, this.aimFocus, detail.air);
-    if (this.landscapeLight) {
-      const b = this.battle;
-      const day = !b.fields.some(f => f.kind === 'night');
-      const rich = settings.quality === 'high' && !powerSaveOn();
-      this.landscapeWorld?.draw(cam.midPoint.x / b.terrain.width, cam.midPoint.y / b.terrain.height, cam.zoom, b.wind, day && detail.air > 0 && !powerSaveMaxOn(), rich);
-      this.landscapeLight.day = day && detail.air > 0;
-    }
     const flash = this.battle.flashProgress;
     if (this.flashCues.length) {
       for (const update of this.flashCues) update(flash ?? 1);
@@ -2271,7 +2249,6 @@ export class BattleScene extends Phaser.Scene {
       else if (v.moving && t.grounded) this.effects.dust(t.x, t.y, t.facing);
       if (!t.alive && !t.fellOut && !t.mob && !t.dormant) this.effects.wreckSmoke(t.x, t.y);
     });
-    this.landscapeLight?.draw(this.battle.terrain, this.views, motionDt, this.battle.wind, this.aimFocus, detail.air);
     this.updateFxSprites(motionDt);
     this.flushKillBurst();
     this.syncProjectiles();
@@ -3694,7 +3671,6 @@ export class BattleScene extends Phaser.Scene {
           this.playFx(fxName, e.x, e.y + 2, size);
         }
         this.painter.addScorch(e.x, e.y, e.craterRadius);
-        this.landscapeLight?.impact(e.x, e.y, e.craterRadius);
         this.battle.terrain.markDirty({ x: Math.floor(e.x - e.craterRadius - 6), y: Math.floor(e.y - e.craterRadius - 6), w: Math.ceil(e.craterRadius * 2 + 12), h: Math.ceil(e.craterRadius * 3 + 12) });
         this.shake(w.fx.shake * (e.generation ? 0.6 : 1) + e.removed * 0.004, 260);
         this.bgFlash(e.generation ? 0.35 : 0.9);
