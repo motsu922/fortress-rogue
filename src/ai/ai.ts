@@ -197,6 +197,31 @@ export function aiShotClamp(angle: number, power: number, weaponId?: WeaponId): 
   const p = a > AI_LOB_LIMIT.steepAngle ? Math.min(power, AI_LOB_LIMIT.steepMaxPower) : power;
   return { angle: a, power: p };
 }
+/**
+ * 狙いのぶれの上限（DECISIONS 674）：敵（とくに「やさしい」）がときどき明後日の方向に撃つのを止める。外れる手は残す。
+ * - maxSigma：ぶれは標準偏差のこの倍までで切る（やさしい＝角度 ±約11度・強さ ±16 まで。正規分布の裾の 20度超えのぶれが無くなる）
+ * - poolRatio：上位から選ぶとき、いちばん良い手の点のこの割合以上の手だけから選ぶ。
+ *   これまでは当たる見込みの無い手（点が 0 以下。回復・強化のわざの後ろ向きの手も含む）まで選ぶことがあった
+ * - groundGuard：上向き（0度以上）に狙った手は、ぶれでこの角度より下（目の前の地面）へは向けない
+ * どれも仮の数値（有輝さんの実機での確認待ち）
+ */
+export const AI_AIM_NOISE = { maxSigma: 1.6, poolRatio: 0.4, groundGuard: -4 };
+/** 上位から選ぶ候補（AI_AIM_NOISE.poolRatio）。候補は点の高い順に並んでいること */
+export function aiPickPool<T extends { score: number }>(sorted: readonly T[], pickFromTop: number): T[] {
+  const top = sorted.slice(0, Math.max(1, pickFromTop));
+  const best = top[0]?.score ?? 0;
+  if (best <= 0) return top.slice(0, 1);
+  return top.filter((c) => c.score >= best * AI_AIM_NOISE.poolRatio);
+}
+/** 選んだ手に狙いのぶれを足す（ぶれの大きさは AI_AIM_NOISE.maxSigma で切る。乱数は今まで通り2回引く） */
+export function aiAimWithError(angle0: number, power0: number, profile: AiProfile, rng: Rng): { angle: number; power: number } {
+  const cut = (g: number) => Math.max(-AI_AIM_NOISE.maxSigma, Math.min(AI_AIM_NOISE.maxSigma, g));
+  let angle = angle0 + cut(rng.gaussian()) * profile.aimErrorAngle;
+  if (angle0 >= 0) angle = Math.max(angle, Math.min(angle0, AI_AIM_NOISE.groundGuard));
+  angle = Math.round(Math.max(-45, Math.min(90, angle)) * 10) / 10;
+  const power = Math.round(Math.max(5, Math.min(100, power0 + cut(rng.gaussian()) * profile.aimErrorPower)) * 10) / 10;
+  return { angle, power };
+}
 export const AI_SPEED = { step: 6, moveStep: 9, maxSpots: 5, refineTop: 3 };
 const AI_SPEED_NORMAL = { ...AI_SPEED };
 /** 省電力「強」（DECISIONS 445）：弾の角度・強さの刻みを粗くして、考える計算をおよそ3分の1減らす（歩く先の候補を減らす案は軽くならなかった） */
@@ -1132,7 +1157,7 @@ export function* planAiActionGen(battle: Battle, unitId: number, difficulty: Dif
   }
   let shot: ShotCandidate | null = null;
   if (best.shots.length > 0) {
-    const pool = best.shots.slice(0, Math.max(1, profile.pickFromTop));
+    const pool = aiPickPool(best.shots, profile.pickFromTop);
     shot = pool[Math.floor(rng.next() * pool.length)];
     const canRefine = (c: ShotCandidate) => {
       const w = battle.weaponFor(me, c.weaponId);
@@ -1154,8 +1179,7 @@ export function* planAiActionGen(battle: Battle, unitId: number, difficulty: Dif
     } else if (bestX === null && canRefine(shot)) shot = yield* refineGen(battle, me, shot, (profile.angleStep * mult) / 2);
   }
   if (shot) {
-    const angle = Math.round(Math.max(-45, Math.min(90, shot.angle + rng.gaussian() * profile.aimErrorAngle)) * 10) / 10;
-    const power = Math.round(Math.max(5, Math.min(100, shot.power + rng.gaussian() * profile.aimErrorPower)) * 10) / 10;
+    const { angle, power } = aiAimWithError(shot.angle, shot.power, profile, rng);
     // 真っ直ぐな弾は強さが届く距離だけに効く（DECISIONS 503）：強さのぶれは入れない（乱数は今まで通り引く）
     shot = { ...shot, ...aiShotClamp(angle, isStraightShot(battle.weaponFor(me, shot.weaponId)) ? shot.power : power, shot.weaponId) };
   }
@@ -1258,11 +1282,10 @@ export class ShotSearch {
     }
     this.best.sort((a, b) => b.score - a.score);
     if (this.best[0].score <= 0) return;
-    const pool = this.best.slice(0, Math.max(1, this.profile.pickFromTop)).filter((c) => c.score > 0);
+    const pool = aiPickPool(this.best, this.profile.pickFromTop);
     const pick = pool[Math.floor(this.rng.next() * pool.length)];
     const { impacts: _i, ...shot } = pick;
-    const angle = Math.round(Math.max(-45, Math.min(90, shot.angle + this.rng.gaussian() * this.profile.aimErrorAngle)) * 10) / 10;
-    const power = Math.round(Math.max(5, Math.min(100, shot.power + this.rng.gaussian() * this.profile.aimErrorPower)) * 10) / 10;
+    const { angle, power } = aiAimWithError(shot.angle, shot.power, this.profile, this.rng);
     // 真っ直ぐな弾は強さのぶれを入れない（DECISIONS 503）
     this.result = { ...shot, ...aiShotClamp(angle, isStraightShot(this.battle.weaponFor(this.me, shot.weaponId)) ? shot.power : power, shot.weaponId) };
   }
