@@ -1,59 +1,7 @@
 import * as T from 'three';
-
-// 遠景は固定の頂点色で陰影を焼き込み、風車の羽根以外を一度に描く。
-class Scenery {
-  private vertices: number[] = [];
-  private colors: number[] = [];
-  private tint = new T.Color();
-  triangle(a: number[], b: number[], c: number[], color: number, light = 1) {
-    this.vertices.push(...a, ...b, ...c);
-    const v = this.tint.setHex(color).multiplyScalar(light);
-    for (let i = 0; i < 3; i++) this.colors.push(v.r, v.g, v.b);
-  }
-  quad(a: number[], b: number[], c: number[], d: number[], col: number, light = 1) {
-    this.triangle(a, b, c, col, light);
-    this.triangle(a, c, d, col, light);
-  }
-  solid(
-    shape: T.BufferGeometry,
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-    col: number,
-    roll = 0,
-    yaw = 0,
-  ) {
-    const p = shape.getAttribute('position'),
-      idx = shape.index;
-    const m = new T.Matrix4()
-      .makeRotationFromEuler(new T.Euler(0, yaw, roll))
-      .scale(new T.Vector3(w, h, d))
-      .setPosition(x, y, z);
-    const a = new T.Vector3(),
-      b = new T.Vector3(),
-      c = new T.Vector3(),
-      n = new T.Vector3(),
-      e = new T.Vector3();
-    const at = (v: T.Vector3, i: number) => v.fromBufferAttribute(p, idx ? idx.getX(i) : i).applyMatrix4(m);
-    for (let i = 0; i < (idx?.count ?? p.count); i += 3) {
-      at(a, i);
-      at(b, i + 1);
-      at(c, i + 2);
-      n.subVectors(b, a).cross(e.subVectors(c, a)).normalize();
-      const k = 0.55 + 0.15 * n.y + 0.56 * Math.max(0, -0.57 * n.x + 0.76 * n.y + 0.31 * n.z);
-      this.triangle(a.toArray(), b.toArray(), c.toArray(), col, k);
-    }
-  }
-  mesh() {
-    const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.Float32BufferAttribute(this.vertices, 3));
-    g.setAttribute('color', new T.Float32BufferAttribute(this.colors, 3));
-    return new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }));
-  }
-}
+import { Scenery } from './scenery';
+import { horizon, landmarks } from './landmarks';
+import type { LandscapeTheme } from '../rendering/landscapeTheme';
 
 function sky() {
   const cv = document.createElement('canvas');
@@ -100,8 +48,8 @@ function sky() {
   return t;
 }
 
-function village(scene: T.Scene) {
-  let seed = 417;
+function village(scene: T.Scene, stage: string) {
+  let seed = stage === 'riverside' ? 723 : stage === 'hills' ? 999 : 417;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const pick = (list: number[]) => list[Math.floor(rand() * list.length)];
   const s = new Scenery(),
@@ -279,27 +227,39 @@ function village(scene: T.Scene) {
     scene.add(sails);
     rotors.push(sails);
   }
-  mill(-153, -157, 1.12);
+  if (stage !== 'riverside') mill(-153, -157, 1.12);
+  if (stage === 'hills') mill(-76, -240, 0.95);
   mill(169, -204, 0.8);
   scene.add(s.mesh());
   return rotors;
 }
 
-export class Meadow3D {
+export class Landscape3D {
   private scene = new T.Scene();
   private camera = new T.PerspectiveCamera(36, 2, 1, 1400);
-  private sky = sky();
-  private sails = village(this.scene);
+  private sky: T.CanvasTexture;
+  private sails: T.Mesh[];
   private renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
   private last = -Infinity;
   private active = false;
 
-  constructor(private bg: import('./pixelBackground').Backdrop | null) {
+  constructor(
+    private bg: import('./pixelBackground').Backdrop | null,
+    theme: LandscapeTheme,
+    stage: string,
+  ) {
+    this.sky = theme === 'dayMeadow' ? sky() : horizon(theme);
+    this.sails = theme === 'dayMeadow' ? village(this.scene, stage) : landmarks(this.scene, theme, stage);
     this.scene.background = this.sky;
-    this.scene.fog = new T.Fog(0xbfe4fd, 85, 960);
+    this.scene.fog = new T.Fog(
+      { dayMeadow: 0xbfe4fd, twilightHighland: 0x9a67bd, skyRuins: 0xcaeaff, sunsetCanyon: 0xfda476 }[theme],
+      85,
+      960,
+    );
     this.sky.repeat.x = 0.9;
     const canvas = this.renderer.domElement;
-    canvas.id = 'meadow3d';
+    canvas.id = 'landscape3d';
+    canvas.dataset.theme = theme;
     canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:0;display:none';
     document.getElementById('bg')?.after(canvas);
     canvas.addEventListener('webglcontextlost', this.onLoss);
@@ -326,14 +286,28 @@ export class Meadow3D {
     const aspect = innerWidth / Math.max(1, innerHeight);
     const h = Math.max(1, Math.round(Math.min(rich ? 540 : 360, 1440 / aspect)));
     const w = Math.max(1, Math.round(h * aspect));
-    if (r.domElement.width !== w || r.domElement.height !== h) r.setSize(w, h, false);
+    const resized = r.domElement.width !== w || r.domElement.height !== h;
+    if (resized) r.setSize(w, h, false);
     const x = T.MathUtils.clamp((nx - 0.5) * 100, -75, 75);
+    const pitch = -0.125 + T.MathUtils.clamp((0.65 - ny) * 0.2, -0.1, 0.15);
+    const scale = Math.max(1, aspect / 2.35) * (1 + (zoom - 1.25) * 0.06);
+    // 風車がない戦場は視点が止まったら背景の描画を休む。
+    if (
+      this.active &&
+      !this.sails.length &&
+      !resized &&
+      aspect === c.aspect &&
+      Math.abs(c.position.x - x) < 0.1 &&
+      Math.abs(c.rotation.x - pitch) < 0.0002 &&
+      Math.abs(c.zoom - scale) < 0.001
+    )
+      return;
     c.position.set(x, 58, 180);
-    c.rotation.x = -0.125 + T.MathUtils.clamp((0.65 - ny) * 0.2, -0.1, 0.15);
+    c.rotation.x = pitch;
     c.aspect = aspect;
-    c.zoom = Math.max(1, aspect / 2.35) * (1 + (zoom - 1.25) * 0.06);
+    c.zoom = scale;
     c.updateProjectionMatrix();
-    this.sky.offset.x = 0.05 + x * 0.00035 + 0.025 * Math.sin(now * 0.000035);
+    this.sky.offset.x = 0.05 + x * 0.00035 + (this.sails.length ? 0.025 * Math.sin(now * 0.000035) : 0);
     for (const sail of this.sails) sail.rotation.z -= dt * (0.16 + 0.035 * Math.abs(wind));
     r.render(this.scene, c);
     this.show(true);

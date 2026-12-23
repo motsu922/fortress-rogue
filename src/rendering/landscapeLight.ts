@@ -1,15 +1,19 @@
+import type { LandscapeTheme } from './landscapeTheme';
 import type Phaser from 'phaser';
 import type { Terrain } from '../terrain/terrain';
 import type { TankView } from './tankView';
 
-export class MeadowLight {
+export class LandscapeLight {
   private ground: Phaser.GameObjects.Graphics;
   private glow: Phaser.GameObjects.Graphics;
   day = true;
   private clock = 0;
   private drift = 0;
   private hits: { x: number; y: number; r: number; age: number }[] = [];
-  constructor(scene: Phaser.Scene) {
+  constructor(
+    scene: Phaser.Scene,
+    private theme: LandscapeTheme,
+  ) {
     this.ground = scene.add.graphics().setDepth(13);
     this.glow = scene.add.graphics().setDepth(14).setBlendMode('ADD');
   }
@@ -33,19 +37,28 @@ export class MeadowLight {
       g.fillStyle(0x201827, 0.42 * k).fillEllipse(b.x, y, w * 0.6, 3);
     }
     if (this.day) {
+      const night = this.theme === 'twilightHighland';
+      const tint = night
+        ? 0x88ebff
+        : this.theme === 'skyRuins'
+          ? 0xf0fbff
+          : this.theme === 'sunsetCanyon'
+            ? 0xffac54
+            : 0xffe99c;
       const strength = 1 - 0.85 * focus;
       for (let i = 0; i < Math.ceil(54 * air); i++) {
         const x = (((i * 173.7 + this.drift) % t.width) + t.width) % t.width;
         const y = 295 + Math.sin(i * 25.73) * 93 + 8 * Math.cos(this.clock + i);
         light
-          .fillStyle(0xffe99c, strength * (0.3 + 0.26 * Math.sin(i + this.clock * 2)))
+          .fillStyle(tint, strength * (0.3 + 0.26 * Math.sin(i + this.clock * 2)))
           .fillCircle(x, y, i % 3 === 0 ? 1.25 : 0.75);
       }
-      for (let i = 0; i < 4; i++) {
-        const x = i * 310 + 25 + 8 * Math.sin(this.clock * 0.4 + i);
-        light.fillGradientStyle(0xffd98f, 0xffd98f, 0xffd98f, 0xffd98f, 0.07 * strength, 0.07 * strength, 0, 0);
-        light.fillTriangle(x, 170, x + 82, 170, x + 168, 426);
-      }
+      if (!night)
+        for (let i = 0; i < 4; i++) {
+          const x = i * 310 + 25 + 8 * Math.sin(this.clock * 0.4 + i);
+          light.fillGradientStyle(tint, tint, tint, tint, 0.07 * strength, 0.07 * strength, 0, 0);
+          light.fillTriangle(x, 170, x + 82, 170, x + 168, 426);
+        }
     }
     for (let i = this.hits.length - 1; i >= 0; i--) {
       const h = this.hits[i],
@@ -62,7 +75,12 @@ export class MeadowLight {
         const a = j * 2.4,
           u = x + r * Math.cos(a) * (1 + p * 1.6),
           v = y + r * p * (4 * p - 3 - Math.sin(a) * 1.7);
-        g.fillStyle(j % 3 ? 0x74412f : 0xaac630, 1 - p * p).fillRect(u, v, 2 + (j % 3), 2);
+        g.fillStyle(j % 3 ? 0x74412f : this.theme === 'dayMeadow' ? 0xaac630 : 0xc2977e, 1 - p * p).fillRect(
+          u,
+          v,
+          2 + (j % 3),
+          2,
+        );
         if (p < 0.6) light.fillStyle(0xffc953, 0.6 - p).fillCircle(u, v - 1, 1.5);
       }
     }

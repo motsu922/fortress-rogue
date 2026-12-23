@@ -5,8 +5,11 @@ import type { TerrainPainter } from '../src/rendering/terrainRenderer';
 
 type GameWindow = typeof window & { __game: Phaser.Game; __battleScene: BattleScene };
 
-for (const maximum of [false, true]) {
-  test('昼の草原での地形破壊と3D背景の解放・省電力' + (maximum ? '強' : '標準'), async ({ page }) => {
+for (const [stage, theme, maximum] of [
+  ['meadow', 'dayMeadow', false], ['meadow', 'dayMeadow', true],
+  ['canyon', 'sunsetCanyon', false], ['sky', 'skyRuins', false], ['highland', 'twilightHighland', false],
+] as const) {
+  test(stage + 'での地形破壊と3D背景の解放・省電力' + (maximum ? '強' : '標準'), async ({ page }) => {
     await page.addInitScript((powerSaveMax) => {
       localStorage.setItem('fortress-rogue.settings.v1', JSON.stringify({
         quality: 'high', powerSave: true, powerSaveMax, bgm: false, sfx: false, shake: false,
@@ -18,27 +21,36 @@ for (const maximum of [false, true]) {
     }, maximum);
     await page.goto('/');
     await page.waitForFunction(() => (window as GameWindow).__game?.scene.isActive('Title'));
-    await page.evaluate(() => {
+    await page.evaluate((stageId) => {
       const g = (window as GameWindow).__game;
       g.scene.stop('Title');
       g.scene.start('Battle', { config: {
         mode: 'vsAi', story: { stageId: '1-1' }, team: [{ tankId: 'storm', pilotId: null }],
         enemies: [{ tankId: 'goblin_archer' }, { tankId: 'goblin_archer' }], allyControl: 'all',
-        difficulty: 'easy', formation: '1', enemyCount: 2, stageId: 'meadow', seed: 42,
+        difficulty: 'easy', formation: '1', enemyCount: 2, stageId, seed: 42,
       } });
-    });
+    }, stage);
     await page.waitForFunction(() => (window as GameWindow).__battleScene?.isPlayerTurn);
-    const backdrop = page.locator('#meadow3d');
-    if (!maximum) await expect(backdrop).toBeVisible();
-    const solid = await page.evaluate(() => {
+    const backdrop = page.locator('#landscape3d');
+    if (!maximum) {
+      await expect(backdrop).toBeVisible();
+      await expect(backdrop).toHaveAttribute('data-theme', theme);
+    }
+    const solid = await page.evaluate((stage) => {
       const s = (window as GameWindow).__battleScene;
       const n = s.battle.terrain.countSolid();
+      if (stage !== 'meadow') {
+        const x = Math.floor(s.battle.terrain.width / 2);
+        const y = s.battle.terrain.firstSolidBelow(x, 0);
+        s.battle.terrain.carve(x, y, 22);
+        return n;
+      }
       s.beginHeldAim();
       s.aimSet(18);
       s.battle.apply({ type: 'power', power: 40 });
       s.fireAimed();
       return n;
-    });
+    }, stage);
     await page.waitForFunction((n) => {
       const t = (window as GameWindow).__battleScene.battle.terrain;
       return !t.dirty && t.countSolid() < n;
