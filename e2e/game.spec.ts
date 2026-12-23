@@ -234,6 +234,11 @@ test.describe('スマートフォン横画面', () => {
     const hold = { x: box.x + fire.x * box.width, y: box.y + fire.y * box.height, id: 1 };
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [hold] });
     await page.waitForFunction(() => (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene.aiming);
+    const panelsVisible = () => page.evaluate(() => {
+      const hud = (window as unknown as { __game: Phaser.Game }).__game.scene.getScene('Hud');
+      return ['battle-log', 'auto-0'].map(name => (hud.children.getByName(name) as Phaser.GameObjects.Zone | null)?.visible);
+    });
+    await expect.poll(panelsVisible).toEqual([false, false]);
     // 1280×720の枠の外からでも引ける。
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [hold, { x: 35, y: 162, id: 2 }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [hold, { x: 119, y: 204, id: 2 }] });
@@ -243,6 +248,7 @@ test.describe('スマートフォン横画面', () => {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect.poll(() => page.evaluate(() =>
       (window as unknown as { __battleScene: import('../src/ui/BattleScene').BattleScene }).__battleScene.lastAim.size)).toBe(1);
+    await expect.poll(panelsVisible).toEqual([true, true]);
   });
 });
 
