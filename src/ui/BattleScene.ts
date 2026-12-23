@@ -65,6 +65,7 @@ import { StageEffects } from '../rendering/stageEffects';
 import { sceneryTheme } from '../background/pixelScenery';
 import { FX_ATLAS, UNIT_SCALE } from '../rendering/sprites';
 import { releaseFamiliars, releaseSheets, requestFamiliars, requestSheets } from '../rendering/sheetLoader';
+import { familiarKindsOf } from '../meta/familiarKinds';
 import { RealtimeAi } from './realtimeAi';
 import { AutoTraverse, hookSpots } from '../ai/traverse';
 import type { HookSpot } from '../ai/traverse';
@@ -118,14 +119,6 @@ function battleSheetKeys({ tankId, bossKit }: { tankId: TankId; bossKit?: BossKi
   const raidName = (bossKit ? BOSS_KITS[bossKit]?.weaponNames?.airstrike : undefined) ?? def.weaponNames?.airstrike;
   if (def.weapons.includes('airstrike') && raidLook(raidName) === 'abyss') keys.push(ABYSS_RAID_SHEET);
   return keys;
-}
-
-/** 出場者のわざで呼べる使い魔の種類（preload で読むため。装備などで後から増えた分は create の後に読む。DECISIONS 686） */
-function battleFamiliarKinds({ tankId }: { tankId: TankId }): string[] {
-  return TANKS[tankId].weapons.flatMap((wid) => {
-    const tur = WEAPONS[wid]?.warhead?.turret;
-    return tur ? [tur.kind ?? 'cannon'] : [];
-  });
 }
 
 /** 対戦の釣り合いの表を1人分の設定に（DECISIONS 352） */
@@ -403,7 +396,7 @@ export class BattleScene extends Phaser.Scene {
     requestSheets(this, built.setup.units.flatMap(battleSheetKeys), undefined, true);
     // 使い魔の絵も create の前に読む。マリオネッタのからくり騎士のように戦闘の始めに置かれる使い魔が、
     // 読み終わる前に置かれてコード描画のままになっていた（DECISIONS 686）
-    requestFamiliars(this, built.setup.units.flatMap(battleFamiliarKinds), true);
+    requestFamiliars(this, built.setup.units.flatMap((u) => familiarKindsOf(u.tankId)), true);
   }
 
   /**

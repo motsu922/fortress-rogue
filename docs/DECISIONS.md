@@ -5150,3 +5150,4 @@ e2e/meadow.spec.ts で揺れ設定オンの実射と弱点命中を確認（2件
 - 原因：682 で使い魔のシートを起動時に読まず、戦闘の create の後に読むようにした。マリオネッタは戦闘の始めに騎士を置く（`openingFamiliar`）ので、読み終わる前に置かれてコード描画のまま、その後も絵に替わらなかった。
 - 直し方：`BattleScene.preload` で出場者のわざ（`TANKS[id].weapons` の `warhead.turret.kind`）から使い魔の種類を集め、`requestFamiliars(this, kinds, true)` で create の前に読む（`battleFamiliarKinds`）。`requestFamiliars` に `inPreload` を足し、preload の中では自分で読み始めない（Phaser が preload の後に読んで、終わってから create に進む）。装備などで後から増えた分は今まで通り create の後に読む。
 - テスト：npm test（既知の zz_ffa_len 以外成功）、npm run build 成功。端末ではまだ確かめていない。
+- 追記：使い魔の種類を集める関数は `src/meta/familiarKinds.ts` の `familiarKindsOf`（純粋関数）に移し、`tests/familiarKinds.test.ts` で確かめる（マリオネッタ＝騎士・ネジ＝ぜんまい兵・アネモネ＝砲台・アルト＝なし）。ビルド118は arm64 の Mac が空かず始まる前に取り消しになったので、このコミットに [macos-intel] を付けて Intel の Mac で出し直した（641 の手順）。
