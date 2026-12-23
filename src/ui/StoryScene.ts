@@ -21,14 +21,14 @@ import { tutBegin, tutDue, tutFinish, tutGiftText, tutState } from '../meta/tuto
 import { guideCard } from './guide';
 import { Rng } from '../core/rng';
 import { nextStoryStage, storyOpenChapter, storyStars, storyUnlocked } from '../meta/story';
-import { powerSaveOn, settings } from './settings';
-import { menuHero, PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
+import { settings } from './settings';
+import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { currencyIcon, walletBar } from './currency';
 import { playDialogue } from './dialogue';
 import { loadStageFrames, shardIcon, storyBackdrop } from './storyArt';
 import type { SelectLaunch } from './SelectScene';
 import { services } from './services';
-import { COLORS, GOLD, NeonButton, diamond, drawCard, drawRibbon, fadeIn, headerBar, openModal, sectionTitle, textJP, textPX } from './widgets';
+import { COLORS, GOLD, NeonButton, diamond, drawCard, drawRibbon, fadeIn, headerBar, openModal, sectionTitle, sparkles, textJP, textPX } from './widgets';
 import { stageThumb } from './stageThumb';
 import { parchmentKey } from './parchment';
 import { FRAME_WINDOW, windowRect } from './frameWindow';
@@ -93,9 +93,7 @@ export class StoryScene extends Phaser.Scene {
     super('Story');
   }
 
-  private reveal?: string;
-  init(data: { chapter?: number; after?: { stageId: string; win: boolean; first?: boolean }; reveal?: string }) {
-    this.reveal = data.reveal;
+  init(data: { chapter?: number; after?: { stageId: string; win: boolean; first?: boolean } }) {
     // 戦闘の後の会話は、そのステージをクリアしているときだけ（リセット前の古いデータで流さない。DECISIONS 498）
     this.after = data.after && (!data.after.win || storyStars(save, data.after.stageId) > 0) ? data.after : null;
     const focus = this.after?.stageId ?? nextStoryStage(save);
@@ -106,7 +104,7 @@ export class StoryScene extends Phaser.Scene {
 
   preload() {
     const stage = this.chapter + '-6';
-    loadChapterBoss(this, stage);
+    if (storyUnlocked(save, stage)) loadChapterBoss(this, stage);
     loadStageFrames(this, true);
   }
 
@@ -117,7 +115,7 @@ export class StoryScene extends Phaser.Scene {
     // 章の扉絵を背景に（読み込むまでは今までの背景）
     if (ch.art) storyBackdrop(this, ch.art);
     const veil = this.add.graphics();
-    veil.fillStyle(0x0e1129, 0.56);
+    veil.fillStyle(0x0e1129, 0.6);
     veil.fillRect(-640, -360, 2560, 1440);
     headerBar(this, 'ストーリー', ch.subtitle);
     menuDock(this);
@@ -143,15 +141,9 @@ export class StoryScene extends Phaser.Scene {
     // 戦闘から戻った：勝ったら戦闘の後の会話
     const after = this.after;
     this.after = null;
-    if (after?.win) {
+    if (after?.win && !(settings.skipRepeat && after.first === false)) {
       const st = storyStage(after.stageId);
-      if (st) {
-        const next = nextStoryStage(save);
-        const advance = after.first === true && next !== st.id && STORY.flatMap(c => c.stages).find((_,i,all) => all[i-1]?.id === st.id)?.id === next;
-        const resume = () => this.scene.restart({ chapter: advance ? chapterOf(next)?.id : this.chapter, reveal: advance ? next : undefined });
-        if (settings.skipRepeat && after.first === false) this.gachaTutorial();
-        else playDialogue(this, st.after, resume, st.id);
-      }
+      if (st) playDialogue(this, st.after, () => this.scene.restart({ chapter: this.chapter }), st.id);
     } else this.gachaTutorial();
     (window as unknown as { __story?: StoryScene }).__story = this;
   }
@@ -221,102 +213,169 @@ export class StoryScene extends Phaser.Scene {
 
   /** ステージの札：2段×3列。戦場の絵を敷き、金の点線の道でつなぐ（DECISIONS 295） */
   private drawStages(ch: StoryChapter) {
-    const W = 292, H = 162;
-    const points = [[216,274],[608,241],[1020,292],[991,526],[598,475],[206,526]];
-    const fogKey = 'story-fog';
-    if (!this.textures.exists(fogKey)) {
-      // 章全体で共有する半透明の霧。未解放でも地形の色はうっすら残す。
-      const texture = this.textures.createCanvas(fogKey, W - 12, H - 12)!;
-      const ctx = texture.context;
-      ctx.fillStyle = 'rgba(71,88,118,.62)';
-      ctx.fillRect(0, 0, W, H);
-      for (let k = 0; k < 16; k++) {
-        const x = (k * 89) % W, y = 22 + (k * 37) % 91;
-        const cloud = ctx.createRadialGradient(x,y,0,x,y,78);
-        cloud.addColorStop(0,'rgba(218,228,242,.52)');
-        cloud.addColorStop(1,'rgba(166,181,209,0)');
-        ctx.fillStyle = cloud;
-        ctx.fillRect(x-78,y-78,156,156);
-      }
-      texture.refresh();
-    }
+    const W = 350;
+    const H = 200;
     const g = this.add.graphics();
-    const next = nextStoryStage(save);
-    // 蛇行する道。章の扉絵を一つの地図として使う。
+    const pos = (i: number) => ({ x: 70 + (i % 3) * 390, y: 160 + Math.floor(i / 3) * 236 });
+    // 道（前のステージから）：金の点線と、札の間の小さな菱形
     ch.stages.forEach((s, i) => {
-      if (!i) return;
-      const [ax,ay] = points[i-1], [bx,by] = points[i];
-      const open = storyUnlocked(save,s.id);
-      const path = new Phaser.Curves.QuadraticBezier(new Phaser.Math.Vector2(ax,ay),
-        new Phaser.Math.Vector2((ax+bx)/2 + (i===3?180:0),(ay+by)/2+(i%2?55:-40)),new Phaser.Math.Vector2(bx,by));
-      g.lineStyle(17,0x191528,.84);
-      path.draw(g,32);
-      g.lineStyle(10,open?0xb78548:0x61677e,.96);
-      path.draw(g,32);
-      for (const p of path.getSpacedPoints(20)) g.fillStyle(open?0xffec98:0xc2c5d2).fillCircle(p.x,p.y,3);
-    });
-    ch.stages.forEach((s,i)=>{
-      const [cx,cy] = points[i];
-      const open = storyUnlocked(save,s.id), stars = storyStars(save,s.id);
-      const current = s.id === next && open;
-      const x = cx-W/2, y = cy-H/2;
-      const edge = current ? GOLD : s.boss ? 0xe66b57 : open ? 0xb69261 : 0x8798a8;
-      const ov = this.add.graphics();
-      ov.fillStyle(0x0d0c21,.9).fillRoundedRect(x,y+6,W,H,18);
-      ov.fillStyle(0x19172c).fillRoundedRect(x,y,W,H,15);
-      ov.lineStyle(current?5:2,edge).strokeRoundedRect(x,y,W,H,15);
-      stageThumb(this,s.stageId,x+6,y+6,W-12,H-12,{alpha:open?1:.55,focusY:.7});
-      const shade=this.add.graphics();
-      shade.fillGradientStyle(0x0b0d20,0x0b0d20,0x0b0d20,0,.1,1,1).fillRect(x+5,y+58,W-10,H-62);
-      if (!open || this.reveal===s.id) {
-        const fog = this.add.image(cx, cy, fogKey).setName('fog-' + s.id);
-        if(open) this.tweens.add({targets:fog,alpha:0,duration:850,onComplete:()=>fog.destroy()});
-      }
-      if (open && !s.boss) {
-        const foes = s.enemies.slice(0, current ? 2 : 3);
-        foes.forEach((enemy,k) => {
-          const ex = cx + (current ? 62 : 0) + (k-(foes.length-1)/2)*56;
-          shade.fillStyle(0x0f122c,.6).fillEllipse(ex,y+108,46,9);
-          unitImage(this,ex,y+109,enemy.id,1,2.2*PORTRAIT_SCALE,s.id).setFlipX(true);
-        });
-      }
-      if(s.boss) {
-        const enemy=s.enemies.find(e=>bossArt(s.id,e.id)) ?? s.enemies.find(e=>TANKS[e.id]?.boss) ?? s.enemies[0];
-        if(enemy){
-          const icon=unitImage(this,cx+52,y+114,enemy.id,1,1.6*PORTRAIT_SCALE,s.id).setFlipX(true).setName('map-boss');
-          if(bossArt(s.id,enemy.id)) icon.setScale(112/icon.height).setX(cx+26);
-          if(!open) icon.setTint(0x333148);
-        }
-        const ribbon=this.add.graphics();
-        drawRibbon(ribbon,x+W-49,y+18,74,28,0xb9263f);
-        textPX(this,x+W-49,y+18,'BOSS',15,0xfff1cf).setOrigin(.5);
-      }
-      if(current && save.team.length){
-        const leader=save.team[0].tank;
-        const hero=powerSaveOn()?unitImage(this,cx-60,y+112,leader,0,3.5*PORTRAIT_SCALE):menuHero(this,cx-60,y+112,leader,3.5);
-        hero.setName('map-leader');
-        const marker=this.add.graphics();
-        if (this.reveal === s.id) this.tweens.add({targets:hero,alpha:{from:0,to:1},y:{from:y+98,to:y+112},delay:340,duration:470,ease:'Bounce.out'});
-        marker.fillStyle(GOLD).fillTriangle(cx-69,y+8,cx-51,y+8,cx-60,y+19);
-      }
-      const bar=this.add.graphics();
-      bar.fillStyle(0x101225,.89).fillRoundedRect(x+4,y+110,W-8,48,9);
-      bar.fillStyle(0x18172a,.9).fillRoundedRect(x+6,y+6,64,31,8);
-      textPX(this,x+38,y+22,s.id,16,edge).setOrigin(.5);
-      const title=textJP(this,x+15,y+134,s.name,21,open?COLORS.text:0xd0cee0).setOrigin(0,.5);
-      if(title.width>166) title.setScale(166/title.width);
-      if(open) {
-        if(stars) for(let k=0;k<3;k++) drawStar(bar,x+202+k*30,y+134,11,k<stars?GOLD:0x514766,k<stars);
-        else {
-          currencyIcon(this,x+210,y+134,'gems',24);
-          textPX(this,x+229,y+134,String(s.boss?STORY_REWARD.firstClearBoss:STORY_REWARD.firstClear),16,0xbff6ff).setOrigin(0,.5);
-        }
+      if (i === 0) return;
+      const a = pos(i - 1);
+      const b = pos(i);
+      const done = storyStars(save, ch.stages[i - 1].id) > 0;
+      const ay = a.y + H / 2;
+      // 札の裏へ隠れる点は描かない。折り返しは2段の間の道を通る。
+      g.lineStyle(2, done ? GOLD : 0x948aad, done ? 0.9 : 0.52);
+      if (a.y === b.y) {
+        g.lineBetween(a.x + W, ay, b.x, ay);
+        g.fillStyle(done ? GOLD : 0x5a4a6e, 1);
+        diamond(g, a.x + W + 20, ay, 7);
+        g.fillStyle(done ? 0xfff0c0 : 0x2a2038, 1);
+        diamond(g, a.x + W + 20, ay, 3);
       } else {
-        drawLock(bar,x+204,y+133);
-        textJP(this,x+249,y+134,ch.stages[i-1]?.id ?? '前章',17,COLORS.text).setOrigin(.5);
+        const my = (a.y + H + b.y) / 2;
+        g.beginPath().moveTo(a.x + W / 2, a.y + H).lineTo(a.x + W / 2, my)
+          .lineTo(b.x + W / 2, my).lineTo(b.x + W / 2, b.y).strokePath();
       }
-      if (current) diamond(bar.fillStyle(GOLD), x + W/2, y + H, 8);
-      const z = this.add.zone(cx,cy,W,H).setInteractive({ useHandCursor: open }).setName(`stage-${s.id}`);
+      void s;
+    });
+    const next = nextStoryStage(save);
+    ch.stages.forEach((s, i) => {
+      const p = pos(i);
+      const open = storyUnlocked(save, s.id);
+      const stars = storyStars(save, s.id);
+      const isNext = s.id === next && open;
+      const tier = s.boss ? 'SSR' : stars ? 'SR' : 'plain';
+      const edge = s.boss ? 0xffd84d : stars ? 0xd77bff : 0x7a6496;
+      const frameKey = s.boss ? 'ui_stage_frame_boss' : 'ui_stage_frame';
+      const framed = this.textures.exists(frameKey);
+      // 絵の枠があれば、戦場の絵は枠の窓の中だけ（はみ出さない）
+      const I = framed ? windowRect(p.x - 7, p.y - 7, W + 14, H + 14, FRAME_WINDOW[frameKey]) : { x: p.x + 5, y: p.y + 5, w: W - 10, h: H - 10 };
+      if (!framed) drawCard(this.add.graphics(), p.x, p.y, W, H, tier, { selected: isNext, dim: !open });
+      // 戦場の絵（遠景＋中景）
+      stageThumb(this, s.stageId, I.x, I.y, I.w, I.h, { alpha: open ? 1 : 0.66, focusY: 0.7 });
+      const ov = this.add.graphics();
+      // 上と下を暗く（字と敵を読みやすく）
+      ov.fillGradientStyle(0x090e24, 0x090e24, 0x090e24, 0x090e24, 0.88, 0.88, 0, 0).fillRect(I.x, I.y, I.w, 84);
+      ov.fillGradientStyle(0x090e24, 0x090e24, 0x090e24, 0x090e24, 0, 0, 0.56, 0.56).fillRect(I.x, I.y + I.h - 67, I.w, 67);
+      if (!open) ov.fillStyle(0x101431, 0.46).fillRect(I.x, I.y, I.w, I.h);
+      if (s.boss) {
+        ov.fillStyle(0x801020, open ? 0.16 : 0.08);
+        ov.fillRect(I.x, I.y, I.w, I.h);
+      }
+      // 縁（飾り絵があれば絵の枠。DECISIONS 296）
+      if (framed) {
+        this.add.image(p.x + W / 2, p.y + H / 2, frameKey).setDisplaySize(W + 14, H + 14).setTint(open ? 0xffffff : 0x8a7ca0);
+      } else {
+        ov.lineStyle(isNext ? 4 : 3, isNext ? GOLD : edge, open ? 1 : 0.5);
+        ov.strokeRoundedRect(p.x + 1, p.y + 1, W - 2, H - 2, 9);
+        ov.lineStyle(1, 0xfff0c0, open ? 0.35 : 0.15);
+        ov.strokeRoundedRect(p.x + 6, p.y + 6, W - 12, H - 12, 6);
+        ov.fillStyle(isNext ? GOLD : edge, open ? 1 : 0.5);
+        for (const [cx, cy] of [[p.x + 6, p.y + 6], [p.x + W - 6, p.y + 6], [p.x + 6, p.y + H - 6], [p.x + W - 6, p.y + H - 6]]) diamond(ov, cx, cy, 5);
+      }
+      // 次に挑むステージ：脈打つ金の光
+      if (isNext && framed) {
+        // 枠の形のまま明るく光らせる（四角い光が枠からはみ出さないように）
+        const glow = this.add.image(p.x + W / 2, p.y + H / 2, frameKey).setDisplaySize(W + 14, H + 14).setBlendMode(Phaser.BlendModes.ADD);
+        this.tweens.add({ targets: glow, alpha: { from: 0, to: 0.7 }, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      } else if (isNext) {
+        const glow = this.add.graphics();
+        glow.lineStyle(8, GOLD, 0.6);
+        glow.strokeRoundedRect(p.x - 4, p.y - 4, W + 8, H + 8, 13);
+        this.tweens.add({ targets: glow, alpha: { from: 0.25, to: 1 }, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      }
+      if (s.boss && open) sparkles(this, this.add.container(0, 0), p.x, p.y, W, H, 0xffe8a8, 3);
+      // 番号の紋章（左上）と名前
+      if (this.textures.exists('ui_stage_medallion')) {
+        this.add.image(p.x + 38, p.y + 36, 'ui_stage_medallion').setDisplaySize(64, 74).setTint(open ? 0xffffff : 0x8a7ca0);
+      } else {
+        const mg = this.add.graphics();
+        mg.fillStyle(0x000000, 0.4).fillCircle(p.x + 36, p.y + 38, 27);
+        mg.fillStyle(s.boss ? 0x5a1018 : 0x2a1c3e, 1).fillCircle(p.x + 35, p.y + 35, 26);
+        mg.lineStyle(3, open ? GOLD : 0x5a4a6e, 1).strokeCircle(p.x + 35, p.y + 35, 26);
+        mg.lineStyle(1, 0xfff0c0, open ? 0.5 : 0.2).strokeCircle(p.x + 35, p.y + 35, 21);
+      }
+      textPX(this, p.x + 38, p.y + 38, s.id, 16, open ? COLORS.yellow : COLORS.dim).setOrigin(0.5).setStroke('#1a0e06', 4);
+      // ボスの枠は上の真ん中に髑髏があるので、名前を少し下げる
+      const ny = s.boss && this.textures.exists('ui_stage_frame_boss') ? 47 : 20;
+      const nm = textJP(this, p.x + 76, p.y + ny, s.name, 23, open ? COLORS.text : COLORS.dim).setStroke('#1a0e06', 5).setShadow(0, 2, '#000000', 4, false, true);
+      if (nm.width > (s.boss ? 170 : 250)) nm.setScale((s.boss ? 170 : 250) / nm.width);
+      const sub = textJP(this, p.x + 78, p.y + ny + 29, `${DIFF_LABEL[s.difficulty]}・${getStage(s.stageId).name}`, 16, open ? DIFF_COLOR[s.difficulty] : COLORS.dim).setStroke('#1a0e06', 4);
+      if (sub.width > (s.boss ? 170 : 250)) sub.setScale((s.boss ? 170 : 250) / sub.width);
+      if (s.boss) {
+        const rb = this.add.graphics();
+        drawRibbon(rb, p.x + W - 66, p.y + 34, 72, 28, 0xff4a5a);
+        rb.setAlpha(open ? 1 : 0.5);
+        textPX(this, p.x + W - 66, p.y + 34, 'BOSS', 15, 0xffd0d0).setOrigin(0.5).setStroke('#3a0610', 4).setAlpha(open ? 1 : 0.5);
+        if (open) shardIcon(this, p.x + W - 46, p.y + 92, 50, !stars);
+      }
+      if (!open) {
+        // 鍵と解放条件を下の帯に集め、名前と戦場の絵を見せる。
+        const lock = this.add.graphics();
+        lock.fillStyle(0x0c1024, 0.86).fillRoundedRect(p.x + 57, p.y + 116, 236, 40, 8);
+        lock.lineStyle(1, 0xada2cd, 0.54).strokeRoundedRect(p.x + 57, p.y + 116, 236, 40, 8);
+        if (this.textures.exists('ui_padlock')) this.add.image(p.x + 82, p.y + 136, 'ui_padlock').setDisplaySize(27, 35);
+        else drawLock(lock, p.x + 82, p.y + 136);
+        const prior = ch.stages[i - 1];
+        textJP(this, p.x + 191, p.y + 136, prior ? prior.id + ' クリアで解放' : '前の章で解放', 18, COLORS.text).setOrigin(0.5);
+      } else {
+        // 敵の顔ぶれ：解放後だけ絵を読み込む。
+        const sg = this.add.graphics();
+        s.enemies.slice(0, 4).forEach((e, k) => {
+          const big = !!TANKS[e.id]?.boss;
+          const ex = p.x + 50 + k * 70;
+          const fy = Math.min(p.y + 178, I.y + I.h - 6);
+          sg.fillStyle(0x000000, 0.45).fillEllipse(ex, fy, big ? 70 : 44, 9);
+          const icon = unitImage(this, ex, fy, e.id, 1, (big ? 1.2 : 2.2) * PORTRAIT_SCALE, s.id).setFlipX(true);
+          if (bossArt(s.id, e.id)) icon.setScale(64 / icon.height);
+        });
+        if (s.enemies.length > 4) textPX(this, p.x + 52 + 4 * 66 - 20, p.y + 170, `+${s.enemies.length - 4}`, 14, COLORS.text).setStroke('#1a0e06', 4);
+        // ★の台（右下）
+        const pg = this.add.graphics();
+        pg.fillStyle(0x0c0614, 0.8).fillRoundedRect(p.x + W - 118, p.y + H - 46, 106, 34, 17);
+        pg.lineStyle(1.5, stars ? GOLD : 0x5a4a6e, 0.9).strokeRoundedRect(p.x + W - 118, p.y + H - 46, 106, 34, 17);
+        for (let k = 0; k < 3; k++) drawStar(pg, p.x + W - 89 + k * 30, p.y + H - 29, 11, k < stars ? COLORS.yellow : 0x3e3450, k < stars);
+        if (stars) {
+          // クリアの印（右上の名前の下）
+          const st = this.add.container(p.x + W - (s.boss ? 110 : 62), p.y + (s.boss ? 96 : 98)).setAngle(-8);
+          const col = stars >= 3 ? COLORS.yellow : COLORS.green;
+          if (this.textures.exists('ui_stamp_clear')) {
+            st.add(this.add.image(0, 0, 'ui_stamp_clear').setDisplaySize(112, 35).setTint(stars >= 3 ? 0xffe060 : 0xffffff));
+          } else {
+            const sgc = this.add.graphics();
+            sgc.lineStyle(2.5, col, 0.95).strokeRoundedRect(-40, -14, 80, 28, 6);
+            sgc.lineStyle(1, col, 0.6).strokeRoundedRect(-36, -10, 72, 20, 4);
+            st.add(sgc);
+          }
+          st.add(textPX(this, 0, 0, stars >= 3 ? 'PERFECT' : 'CLEAR', stars >= 3 ? 13 : 15, col).setOrigin(0.5).setStroke('#0a0610', 4));
+        } else {
+          // 初回の報酬
+          const n = s.boss ? STORY_REWARD.firstClearBoss : STORY_REWARD.firstClear;
+          const rg = this.add.graphics();
+          rg.fillStyle(0x0c0614, 0.78).fillRoundedRect(p.x + W - 150, p.y + H - 86, 138, 30, 15);
+          rg.lineStyle(1.5, 0x7fe8ff, 0.7).strokeRoundedRect(p.x + W - 150, p.y + H - 86, 138, 30, 15);
+          textJP(this, p.x + W - 140, p.y + H - 71, '初回', 16, 0x7fe8ff).setOrigin(0, 0.5);
+          currencyIcon(this, p.x + W - 88, p.y + H - 71, 'gems', 20);
+          textPX(this, p.x + W - 74, p.y + H - 71, `${n}`, 15, 0xd8f8ff).setOrigin(0, 0.5).setStroke('#0a0610', 3);
+        }
+      }
+      if (isNext) {
+        // 「次へ」の札（上で弾む）
+        const art = this.textures.exists('ui_next_marker');
+        const tag = this.add.container(p.x + W - 54, p.y + 9);
+        if (art) {
+          tag.add([this.add.image(0, 0, 'ui_next_marker').setDisplaySize(100, 54), textJP(this, 0, -6, '次へ', 17, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 4)]);
+        } else {
+          const tg = this.add.graphics();
+          tg.fillStyle(0x5a3a10, 1).fillRoundedRect(-42, -15, 84, 26, 8);
+          tg.lineStyle(2, GOLD, 1).strokeRoundedRect(-42, -15, 84, 26, 8);
+          tg.fillStyle(GOLD, 1).fillTriangle(-8, 11, 8, 11, 0, 20);
+          tag.add([tg, textJP(this, 0, -2, '次へ', 15, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 3)]);
+        }
+        this.tweens.add({ targets: tag, y: tag.y - 6, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      }
+      const z = this.add.zone(p.x + W / 2, p.y + H / 2, W, H).setInteractive({ useHandCursor: open }).setName(`stage-${s.id}`);
       z.on('pointerdown', () => {
         if (!open) return;
         audio.select();

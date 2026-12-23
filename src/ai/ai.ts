@@ -461,7 +461,13 @@ function evaluateImpacts(battle: Battle, shooter: TankState, tanks: TankState[],
         if (im.warhead.poison && !t.poison) statusValue += im.warhead.poison.turns * Math.min(im.warhead.poison.damage, t.hp - r.damage) * 0.6;
         if (im.warhead.snare) statusValue += im.warhead.snare.delay * 1.2;
         // 固有スキルの状態：眠り（手番を1回飛ばす）・移動封じ・脆弱
-        if (im.warhead.sleep && !t.asleep && !battle.defOf(t).boss) statusValue += 220;
+        if (im.warhead.sleep && !t.asleep && !battle.defOf(t).boss) {
+          // 子守歌持ち（ハルモニア）は、眠らせた敵が飛ばす1手番の重さ（その敵の基本の一撃）と、起こす一撃の上乗せで見る。
+          // 一律 220 では通常弾のダメージに負けて、子守歌をほとんど使わなかった（DECISIONS 687）
+          const lb = battle.defOf(shooter).lullaby;
+          const base = WEAPONS.normal.warhead.damage;
+          statusValue += lb ? Math.max(220, base * battle.firepowerOf(t) * battle.defOf(shooter).armor * 0.8 + (lb - 1) * base * battle.firepowerOf(shooter)) : 220;
+        }
         if (im.warhead.root && !t.rooted) statusValue += 60;
         // 凍結：動けなくなり、次の一撃 ×1.3（DECISIONS 370）
         if (im.warhead.freeze && im.warhead.snare && !t.frozen) statusValue += 60 + 40;

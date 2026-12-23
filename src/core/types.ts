@@ -246,6 +246,8 @@ export interface TankState extends TankBody {
   reviveUsed?: boolean;
   /** 軽業：フックで着いた直後（次の刺突が強い） */
   hookStrikeReady?: boolean;
+  /** その手番に跳び掛かった回数（ミャオの後衛狩りは手番の最初だけ。DECISIONS 687） */
+  leapsThisTurn?: number;
   /** 影渡りで蓄えた次の斬撃の倍率。移動や待機では消費しない */
   smokeBoost?: number;
   /** 直前の射撃（HUDの前回マーカー用） */

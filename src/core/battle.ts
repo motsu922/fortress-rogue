@@ -682,9 +682,10 @@ export class Battle {
     return this.defs[t.id] ?? TANKS[t.defId];
   }
   /** 攻撃者の弱点倍率補正を反映した命中テーブル */
-  hitTableFor(attacker: TankState): HitTable {
+  hitTableFor(attacker: TankState, weaponId?: WeaponId): HitTable {
     const def = this.defOf(attacker);
-    const bonus = def.weakPointBonus ?? 0;
+    // わざごとの頭の倍率の上乗せ（グレイヴの狙撃。DECISIONS 687）
+    const bonus = (def.weakPointBonus ?? 0) + (weaponId ? def.weaponHeadAdd?.[weaponId] ?? 0 : 0);
     // 狩人の集中：その手番に歩いていなければ頭の判定がさらに広がる（ターン制）
     const pad = (def.shotHitPad ?? 0) + (def.focusHeadPad && (this.realtime ? attacker.focusShot : attacker.moveUsed < 1) ? def.focusHeadPad : 0);
     if (!bonus && !pad) return this.hit;
@@ -1323,7 +1324,7 @@ export class Battle {
     // 雷（連鎖する雷のわざ）と使い魔（置いた使い魔・骸の弾）は、頭に当たってもクリティカルにしない（DECISIONS 509）。
     // 雷はわざの元の定義で見る（仲間を通って雷が乗った矢などは、矢のままクリティカルになる）
     const noHead = !!shot?.familiar || !!(weaponId ? this.weaponFor(owner, weaponId).warhead.chain : wh.chain);
-    const r = computeHit({ id: target.id, x: target.x, y: target.y, facing: target.facing, def: tdef }, { x, y, directTankId, dir: shot?.dir, noHead }, wh, this.firepowerOf(owner, shot?.preview ? weaponId : undefined), this.hitTableFor(owner));
+    const r = computeHit({ id: target.id, x: target.x, y: target.y, facing: target.facing, def: tdef }, { x, y, directTankId, dir: shot?.dir, noHead }, wh, this.firepowerOf(owner, shot?.preview ? weaponId : undefined), this.hitTableFor(owner, weaponId));
     if (!r) return null;
     const taken = (r.hitType === 'direct' || r.hitType === 'weak' ? (tdef.directTakenMult ?? 1) : (tdef.blastTakenMult ?? 1)) * this.guardFactor(target) * this.guardingFactor(target);
     // 弓使い（headshotKill）は矢の全部が、銃弾（executeOnWeak：狙撃・銃撃など）は、頭に当てれば一撃必殺（ボスは除く）
@@ -1804,6 +1805,7 @@ export class Battle {
       startLeap(t, w, t.angle, t.power, t.facing);
       if (w.leap.damage) {
         t.charging = [];
+        t.leapsThisTurn = (t.leapsThisTurn ?? 0) + 1;
         t.leapFromY = t.y;
         t.leapFromX = t.x;
         t.chargeWeapon = w.id;
@@ -2128,8 +2130,9 @@ export class Battle {
       if (drop > 1.05) this.emit({ type: 'status', tick: this.tick, unitId: t.id, sourceId: t.id, kind: 'catDrop', value: Math.round(drop * 100), x: t.x, y: t.y });
       const air = pounce && def.antiAir && (od.flight || od.flying || !o.grounded || (od.jumpMult ?? 1) >= 1.5) ? def.antiAir : 1;
       if (air > 1) o.wingCut = 2;
-      // 後衛狩り（ミャオ。DECISIONS 437）：近接でない敵への跳び掛かりは倍率
-      const hunt = pounce && def.rangedHunt && !isMeleeDef(od) ? def.rangedHunt : 1;
+      // 後衛狩り（ミャオ。DECISIONS 437）：近接でない敵への跳び掛かりは倍率。
+      // ターン制では手番の最初の跳び掛かりだけ（有輝さん「全部」、DECISIONS 687）
+      const hunt = pounce && def.rangedHunt && !isMeleeDef(od) && (this.realtime || (t.leapsThisTurn ?? 1) <= 1) ? def.rangedHunt : 1;
       // 移動の速さで効く跳び掛かり（レン）・防御力で効く突撃（カイエン）（DECISIONS 439）
       const quick = this.statSkillFor(t, w.id, 'moveSpeed', 'defense');
       const leapBase = (w.leap!.damage ?? 0) + (quick ? this.statSkillFlat(t, quick) / this.firepowerOf(t) : 0);
@@ -5512,6 +5515,7 @@ export class Battle {
       this.turnClock = this.clock;
     }
     t.moveUsed = 0;
+    t.leapsThisTurn = 0;
     // クールダウンを1つ進める。選んでいたわざがまだ使えなければ、使えるわざ（基本の攻撃）へ
     if (t.turnCd) {
       // まだ一度も手番を終えていない本人は、初手の開始時に1回分を引かない。

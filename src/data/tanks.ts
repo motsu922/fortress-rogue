@@ -186,8 +186,10 @@ export interface TankDef {
   healCutAura?: number;
   /** DECISIONS 431：空から降りてきた敵が近く（140）に着地すると斬り返す倍率（跳び掛かり 240 が基準） */
   airAmbush?: number;
-  /** 後衛狩り（ミャオ。DECISIONS 437）：近接でない敵への跳び掛かりの倍率 */
+  /** 後衛狩り（ミャオ。DECISIONS 437）：近接でない敵への跳び掛かりの倍率（ターン制では手番の最初の跳び掛かりだけ。DECISIONS 687） */
   rangedHunt?: number;
+  /** わざごとの頭の倍率の上乗せ（グレイヴの狙撃など。DECISIONS 687） */
+  weaponHeadAdd?: Partial<Record<WeaponId, number>>;
   /** ステータスで効くわざ（DECISIONS 439）：weapon のわざに、kind のステータス × mult が効く */
   statSkill?: StatSkill;
   /** DECISIONS 431：いるだけで、敵の回復量のこの割合がダメージになる */
@@ -1112,14 +1114,14 @@ const LIMITED: TankDef[] = [
   // ── 銃士 ──
   limited('phantom_mirage', { id: 'iron_gunner', rarity: 'SR', name: 'グレイヴ', epithet: '黒鉄の銃士', nameEn: 'GRAVE', role: '貫通・狙撃',
     description: '黒い鎧の傭兵。丘も壁も関係ない。地面ごと掘り抜いて、隠れた敵を撃つ。',
-    weapons: ['bullet_pierce', 'drill_shot', 'rail'], signature: 'drill_shot', pierceMaxAdd: 2,
-    trait: { name: '徹甲', text: '貫通弾が貫ける敵 3→5・掘削弾は地形を150まで掘り抜いてトンネルを残す・銃弾は真っ直ぐ飛び、風を受けない・素早さが高い' },
+    weapons: ['bullet_pierce', 'drill_shot', 'rail'], signature: 'drill_shot', pierceMaxAdd: 2, weaponHeadAdd: { rail: 0.5 },
+    trait: { name: '徹甲', text: '貫通弾が貫ける敵 3→5・掘削弾は地形を150まで掘り抜いてトンネルを残す・狙撃弾は頭に当てると2倍・銃弾は真っ直ぐ飛び、風を受けない・素早さが高い' },
     weaponNames: { bullet_pierce: '徹甲弾', drill_shot: '掘削弾', rail: '狙撃弾' } }),
   // ── 盗賊 ──
   limited('phantom', { id: 'cat_blades', rarity: 'SR', name: 'ミャオ', epithet: '猫耳の双剣士', nameEn: 'MYAO', role: '近接・奇襲',
     description: '気まぐれな猫族の双剣使い。弧を描いて跳び、触れた敵を次々と斬り抜ける。猫の爪で斬られた敵はしばらく動きが鈍る。',
     maxHp: 1140, antiAir: 3, groundAura: 1, airAmbush: 3, rangedHunt: 1.8, weapons: ['stab', 'swap_blade', 'ambush'], stabEffect: { kind: 'slow', amount: 90 }, signature: 'swap_blade', catLanding: { fullDrop: 200, max: 2 },
-    trait: { name: '猫の着地', text: '高い所から跳び掛かるほど強い（跳んだ所から200下で最大×2）・当たった敵にスロウ・跳ぶのに移動力不要・当てると移動力が戻る・近接でない敵（後衛）への跳び掛かりは1.8倍・空を飛ぶ・宙にいる敵への跳び掛かりは3倍・いるだけで敵は羽ばたき・肩代わりができない・空から近くに降りてきた敵を斬り返す' },
+    trait: { name: '猫の着地', text: '高い所から跳び掛かるほど強い（跳んだ所から200下で最大×2）・当たった敵にスロウ・跳ぶのに移動力不要・当てると移動力が戻る・手番の最初の跳び掛かりは近接でない敵（後衛）に1.8倍・空を飛ぶ・宙にいる敵への跳び掛かりは3倍・いるだけで敵は羽ばたき・肩代わりができない・空から近くに降りてきた敵を斬り返す' },
     weaponNames: { stab: '猫跳び', swap_blade: '猫だまし', ambush: '猫隠れ' } }),
   limited('phantom', { id: 'shadow_assassin', rarity: 'SSR', name: 'シェイド', epithet: '影走りの暗殺者', nameEn: 'SHADE', role: '近接・暗殺',
     description: '名も顔も捨てた暗殺者。毒を塗った刃で刺し、影に分身を残して攻撃をかわし、弱った敵を背後から一撃で仕留める。',

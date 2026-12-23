@@ -153,11 +153,11 @@ export const STAGE_DESIGN: Record<string, StageDesign> = {
   '4-1': {
     keys: ['straight', 'bounce'], hint: '強い向かい風。屋根の下の敵には、まっすぐな弾か跳ねる弾',
     wind: -9, parts: [{ t: 'roof', x: 1040, w: 110, clear: 44 }],
-    foes: [f('goblin_archer', 1076, H), f('goblin_shaman', 1116, H), f('wisp', 900), f('harpy', 960), f('goblin_bomber', 850), f('goblin_shield', 980)],
+    foes: [f('goblin_archer', 1076, H), f('goblin_shaman', 1116, H), f('wisp', 900), f('harpy', 960), f('goblin_shield', 980)], // DECISIONS 687
   },
   '4-2': {
     keys: ['leap'], must: true, hint: '星の姫と月の魔女は高い浮島の上。跳んで近づこう',
-    foes: [f('star_princess', 1060, H, 30), f('moon_witch', 952, H, 28), f('harpy', 900), f('harpy', 1000), f('wisp', 1100)],
+    foes: [f('star_princess', 1060, H, 30), f('moon_witch', 952, H, 28), f('wisp', 1100)], // DECISIONS 687
   },
   '4-3': {
     keys: ['bounce'], must: true, hint: '狩人は丘の上の岩の屋根の下。跳ねる弾で屋根の下へ',
@@ -171,7 +171,7 @@ export const STAGE_DESIGN: Record<string, StageDesign> = {
   },
   '4-5': {
     keys: ['guard'], must: true, hint: '毒の霧と呪いが続く。毒を消す・回復できる仲間を連れて行こう',
-    foes: [f('smoke_alchemist', undefined, false, 34), f('necromancer'), f('goblin_shaman'), f('wisp'), f('wisp')],
+    foes: [f('smoke_alchemist', undefined, false, 34), f('necromancer'), f('goblin_shaman'), f('wisp')], // DECISIONS 687
   },
   '4-6': {
     keys: ['pierce', 'above'], hint: '狙撃手はゴーレムの前の岩の壁の陰。壁を貫くか、上から落とそう',
@@ -185,7 +185,7 @@ export const STAGE_DESIGN: Record<string, StageDesign> = {
   },
   '5-2': {
     keys: ['break'], hint: '盾兵とオークはつり橋の上。橋を落とそう。勝つとラッキが仲間に',
-    foes: [f('gold_alchemist', 950, false, 36), f('gambler', 1050, false, 34), f('goblin_shield', 562, H), f('orc_warrior', 600, H), f('goblin_shield', 640, H)],
+    foes: [f('gold_alchemist', 950, false, 36), f('gambler', 1050, false, 34), f('goblin_shield', 562, H), f('orc_warrior', 600, H)], // DECISIONS 687
   },
   '5-3': {
     keys: ['straight'], must: true, hint: '強い向かい風と岩の屋根。屋根の下の魔弾の射手には、まっすぐな弾しか届きにくい',
@@ -197,11 +197,11 @@ export const STAGE_DESIGN: Record<string, StageDesign> = {
     parts: [{ t: 'fort', x: 1050, w: 110, h: 46, slit: 18, thick: 14, material: 'rock' }],
     foes: [f('cannon_princess', 1092, H, 38), f('iron_gunner', 1128, H, 36), f('goblin_shield', 900), f('goblin_bomber', 820), f('troll', 980)],
   },
-  '5-5': { keys: ['guard'], must: true, hint: '刺客2人の奇襲が続く。壁と回復で耐えよう', foes: [f('shadow_assassin', undefined, false, 40), f('shadow_hunter', undefined, false, 38), f('wisp'), f('skeleton_warrior'), f('skeleton_warrior')] },
+  '5-5': { keys: ['guard'], must: true, hint: '刺客2人の奇襲が続く。壁と回復で耐えよう', foes: [f('shadow_assassin', undefined, false, 40), f('shadow_hunter', undefined, false, 38), f('wisp'), f('skeleton_warrior')] }, // DECISIONS 687
   '5-6': {
     keys: ['break', 'straight'], hint: '強い向かい風。族長と呪術師は土の砦の中。砦を崩し、巨人の頭はまっすぐ狙おう',
     wind: -9, parts: [{ t: 'fort', x: 820, w: 96, h: 50 }],
-    foes: [f('cyclops'), f('orc_chief', 850, H), f('goblin_shaman', 888, H), f('troll', 760), f('goblin_archer', 700)],
+    foes: [f('cyclops'), f('orc_chief', 850, H), f('goblin_shaman', 888, H)], // DECISIONS 687
   },
   // ---- 第6章 ----
   '6-1': {
@@ -221,7 +221,7 @@ export const STAGE_DESIGN: Record<string, StageDesign> = {
   },
   '6-4': {
     keys: ['break'], must: true, hint: '門番たちはつり橋の上。橋を落とそう',
-    foes: [f('dragonblood', 600, H, 44), f('shadow_guard', 644, H, 42), f('troll', 560, H), f('dark_elf_sniper', 1000), f('goblin_archer', 1100)],
+    foes: [f('dragonblood', 600, H, 44), f('shadow_guard', 644, H, 42), f('troll', 560, H), f('dark_elf_sniper', 1000)], // DECISIONS 687
   },
   '6-5': {
     keys: ['leap'], must: true, hint: '魔女と刺客は高い浮島の上。跳んで追いかけよう',
@@ -247,7 +247,7 @@ export const STAGE_DESIGN: Record<string, StageDesign> = {
   '7-4': {
     keys: ['break'], must: true, hint: '死者の行列は上の段の土の砦にこもる。砦を崩そう',
     parts: [{ t: 'fort', x: 1026, w: 112, h: 44 }],
-    foes: [f('shadow_guard', 900, false, 46), f('skeleton_warrior', 1054, H), f('skeleton_warrior', 1086, H), f('necromancer', 1118, H), f('wisp', 1160), f('goblin_bomber', 800)],
+    foes: [f('shadow_guard', 900, false, 46), f('skeleton_warrior', 1054, H), f('necromancer', 1118, H)], // DECISIONS 687
   },
   '7-5': {
     keys: ['break'], must: true, hint: '門へ続く橋の上に敵が並ぶ。橋を落とそう',
@@ -272,12 +272,12 @@ export const STAGE_DESIGN: Record<string, StageDesign> = {
   '8-3': {
     keys: ['straight'], must: true, hint: '強い向かい風。屋根の下の狙撃手へは、まっすぐな弾で',
     wind: -10, parts: [{ t: 'roof', x: 1000, w: 110, clear: 46 }],
-    foes: [f('dark_elf_sniper', 1036, H), f('goblin_archer', 1076, H), f('wisp', 860), f('wisp', 940), f('harpy', 1150), f('skeleton_warrior', 900)],
+    foes: [f('dark_elf_sniper', 1036, H), f('goblin_archer', 1076, H), f('wisp', 860), f('wisp', 940), f('harpy', 1150)], // DECISIONS 687
   },
   '8-4': {
     keys: ['break'], must: true, hint: '牢獄の塔は土の砦。崩して師匠を助けよう',
     parts: [{ t: 'fort', x: 1050, w: 100, h: 46 }],
-    foes: [f('necromancer', 1084, H), f('goblin_shield', 1122, H), f('shadow_guard', 900, false, 47), f('skeleton_warrior', 960), f('skeleton_warrior', 860), f('goblin_bomber', 800)],
+    foes: [f('necromancer', 1084, H), f('shadow_guard', 900, false, 47), f('skeleton_warrior', 960)], // DECISIONS 687
   },
   '8-5': {
     keys: ['leap'], must: true, hint: '狙撃手たちは浮島の上。跳んで近づこう',
@@ -292,7 +292,7 @@ export const STAGE_DESIGN: Record<string, StageDesign> = {
   '9-1': {
     keys: ['pierce', 'break'], hint: '影盾の騎士の奥、岩の砦に狙撃手。岩を貫くか、隕石で割ろう',
     parts: [{ t: 'fort', x: 1060, w: 104, h: 44, thick: 14, material: 'rock' }],
-    foes: [f('shadow_guard', 900, false, 48), f('shadow_guard', 980, false, 48), f('dark_elf_sniper', 1100, H), f('goblin_shield', 1136, H), f('wisp', 820)],
+    foes: [f('shadow_guard', 900, false, 48), f('shadow_guard', 980, false, 48), f('dark_elf_sniper', 1100, H)], // DECISIONS 687
   },
   '9-2': {
     keys: ['bounce'], must: true, hint: '術者と狩人は丘の上の岩の屋根の下。跳ねる弾で',
@@ -311,7 +311,7 @@ export const STAGE_DESIGN: Record<string, StageDesign> = {
   '9-5': {
     keys: ['break', 'above'], must: true, hint: '父の陣は土の砦。砦を崩し、上からも落とそう',
     parts: [{ t: 'fort', x: 1050, w: 100, h: 46 }],
-    foes: [f('shadow_guard', 900, false, 50), f('skeleton_warrior', 860), f('skeleton_warrior', 960), f('necromancer', 1084, H), f('dark_elf_sniper', 1122, H)],
+    foes: [f('shadow_guard', 900, false, 50), f('skeleton_warrior', 860), f('necromancer', 1084, H), f('dark_elf_sniper', 1122, H)], // DECISIONS 687
   },
   '9-6': {
     keys: ['break', 'above', 'guard'], hint: '竜の前の土の砦を崩し、ザカールを上から狙おう',
@@ -325,7 +325,7 @@ export const STAGE_DESIGN: Record<string, StageDesign> = {
   '10-2': {
     keys: ['bounce', 'leap'], hint: '呪術師と射手は川辺の岩の屋根の下。跳ねる弾か、跳んで近づこう',
     parts: [{ t: 'roof', x: 1000, w: 110, clear: 46 }],
-    foes: [f('dragonblood_shaman', 1036, H), f('dragon_hunter_archer', 1076, H), f('goblin_bomber', 900), f('dragonblood_soldier', 940), f('earth_drake', 820)],
+    foes: [f('dragonblood_shaman', 1036, H), f('dragon_hunter_archer', 1076, H), f('goblin_bomber', 900), f('dragonblood_soldier', 940), f('earth_drake', 820), f('dragon_soulfire', 1000)], // DECISIONS 687
   },
   '10-3': { keys: ['straight'], hint: '強い向かい風の吹雪。山なりの弾は大きく流される。勝つとフリージアが仲間に', wind: -7, foes: [f('frost_witch', undefined, false, 50), f('thunder_wyvern', 900), f('thunder_wyvern', 1000), f('dragon_hunter_archer', 1080)] },
   '10-4': {
@@ -365,10 +365,10 @@ export const STAGE_DESIGN: Record<string, StageDesign> = {
   '11-6': { keys: ['guard', 'above'], hint: '竜血のヒュドラの毒でじわじわ削られる。回復で耐え、手下は上から', foes: [f('dragonblood_hydra'), f('dragonblood_soldier', 760), f('goblin_bomber', 700), f('thunder_wyvern', 820)] },
   // ---- 第12章 ----
   '12-1': { keys: ['guard'], hint: '竜骨兵の鎖に足を取られる。魂火と子竜から先に', foes: [f('dragonbone_warrior', 900), f('dragonbone_warrior', 960), f('dragon_soulfire', 1040), f('thunder_wyvern', 1100), f('earth_drake', 1000)] },
-  '12-2': { keys: ['guard'], hint: '墓守の騎士はそばの仲間をかばう。魂火を先に落とそう', foes: [f('shadow_guard', 900, false, 52), f('dragon_soulfire', 1000), f('dragon_soulfire', 1100), f('dragonbone_warrior', 950)] },
+  '12-2': { keys: ['guard'], hint: '墓守の騎士はそばの仲間をかばう。魂火を先に落とそう', foes: [f('shadow_guard', 900, false, 52), f('dragon_soulfire', 1000), f('dragon_soulfire', 1100)] }, // DECISIONS 687
   '12-3': {
     keys: ['break'], must: true, hint: '竜血兵の大軍がつり橋をわたってくる。橋ごと落とそう',
-    foes: [f('earth_drake', 562, H), f('dragonblood_chief', 604, H), f('dragonbone_warrior', 646, H), f('dragonbone_warrior', 900), f('dragon_soulfire', 980)],
+    foes: [f('earth_drake', 562, H), f('dragonblood_chief', 604, H), f('dragonbone_warrior', 646, H), f('dragonbone_warrior', 900), f('dragon_soulfire', 980), f('dragonblood_soldier', 1060)], // DECISIONS 687
   },
   '12-4': { keys: ['guard', 'leap'], hint: 'ガルドの一撃は重い。受け止めて、近づいて止めよう', foes: [f('dragonblood', undefined, false, 53), f('dragonblood_soldier', 900), f('dragonblood_soldier', 1000), f('dragon_hunter_archer', 1060), f('earth_drake', 1120)] },
   '12-5': {
