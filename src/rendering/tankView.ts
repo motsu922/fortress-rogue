@@ -275,8 +275,8 @@ export class TankView {
     const single = !this.sheet || this.sheet.anims[this.anim].frames <= 1;
     if (this.sheet) {
       // 画像素材：コマを再生（撃破は最後のコマで止める）
-      // 待機中は動かさない（待機の1コマ目で止める）
-      const { index } = frameAt(this.sheet, this.anim, this.anim === 'idle' ? 0 : this.anim === 'death' ? this.deathT : this.anim === 'attack' || this.anim === 'hit' || this.anim === 'cast' ? shotT : this.animT);
+      // 待機も本人の待機モーションを繰り返す（DECISIONS 662。前は1コマ目で止めていた、49）
+      const { index } = frameAt(this.sheet, this.anim, this.anim === 'death' ? this.deathT : this.anim === 'attack' || this.anim === 'hit' || this.anim === 'cast' ? shotT : this.animT);
       this.body.setTexture(this.sheet.key, index);
       if (this.anim === 'death' && !single) rot = 0;
     }

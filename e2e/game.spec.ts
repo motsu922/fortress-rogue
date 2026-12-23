@@ -1170,6 +1170,18 @@ for (const [hero, weapon, motif] of [
       return false;
     }, hero, { timeout: 25000 });
     await page.waitForTimeout(700);
+    // 着弾（無ければ放つ瞬間）にドットの炸裂が一度出る。短い炸裂もあるので発動前から毎コマ見張る。
+    await page.evaluate(key => {
+      const w = window as unknown as WindowBattle & { __burstSeen?: boolean };
+      w.__burstSeen = false;
+      const until = performance.now() + 15000;
+      const tick = () => {
+        const root = w.__battleScene.children.getByName('hero-special') as Phaser.GameObjects.Container | null;
+        if ((root?.getByName(key) as Phaser.GameObjects.Sprite | null)?.visible) w.__burstSeen = true;
+        else if (performance.now() < until) requestAnimationFrame(tick);
+      };
+      tick();
+    }, 'skill-px-' + motif + '-burst');
     const info = await page.evaluate(id => {
       const s = (window as unknown as WindowBattle).__battleScene;
       const b = s.battle, a = b.active!;
@@ -1193,6 +1205,12 @@ for (const [hero, weapon, motif] of [
     }, weapon);
     expect(info.hero).toBe(hero);
     expect(info.index).toBeGreaterThanOrEqual(0);
+    // 溜めの魔法陣（足元）→ 映像 → 着弾のドット炸裂。どれも同じ演出の箱の中。
+    await page.waitForFunction(key => {
+      const root = (window as unknown as WindowBattle).__battleScene.children.getByName('hero-special') as Phaser.GameObjects.Container | null;
+      const sigil = root?.getByName(key) as Phaser.GameObjects.Sprite | null;
+      return !!sigil?.visible && sigil.alpha > .3;
+    }, 'skill-px-' + motif + '-sigil', { timeout: 4000 });
     await page.waitForFunction(key => {
       const s = (window as unknown as WindowBattle).__battleScene;
       const root = s.children.getByName('hero-special') as Phaser.GameObjects.Container | null;
@@ -1206,11 +1224,21 @@ for (const [hero, weapon, motif] of [
     });
     expect(await covered()).toBe(true);
     await page.screenshot({ path: 'e2e/screenshots/ssr-' + motif + '.png' });
+    await page.waitForFunction(key => {
+      const root = (window as unknown as WindowBattle).__battleScene.children.getByName('hero-special') as Phaser.GameObjects.Container | null;
+      const burst = root?.getByName(key) as Phaser.GameObjects.Sprite | null;
+      if (!burst?.visible || Number(burst.frame.name) < 3) return !root;
+      (window as unknown as { __game: Phaser.Game }).__game.loop.sleep(); // 炸裂の途中で止めて撮る
+      return true;
+    }, 'skill-px-' + motif + '-burst', { timeout: 4000, polling: 'raf' });
+    await page.screenshot({ path: 'e2e/screenshots/ssr-' + motif + '-px.png' });
+    await page.evaluate(() => (window as unknown as { __game: Phaser.Game }).__game.loop.wake());
     await page.waitForFunction(() => {
       const s = (window as unknown as WindowBattle).__battleScene;
       return !s.children.getByName('hero-special') && !s.cinematic && s.specialHudAlpha === 1;
     }, null, { timeout: 6000 });
     await expect.poll(covered).toBe(false);
+    expect(await page.evaluate(() => (window as unknown as { __burstSeen?: boolean }).__burstSeen)).toBe(true);
     expect(errors).toEqual([]);
   });
 }
@@ -3837,10 +3865,11 @@ for (const [stage, tankId, film] of [
   });
   await page.waitForFunction(id => {
     const s = (window as unknown as App).__battleScene;
-    const boss = s.children.list.some(o => 'texture' in o && (o as Phaser.GameObjects.Image).texture.key === 'chapter-boss-' + id);
+    const sheetKey = 'sheet_chapter_boss_' + id.split('-')[0];
+    const boss = s.children.list.some(o => 'texture' in o && (o as Phaser.GameObjects.Image).texture.key === sheetKey);
     const hud = s.scene.get('Hud').children;
     const icon = hud.getByName('boss-hp-icon') as Phaser.GameObjects.Image | null;
-    return boss && icon?.texture.key === 'chapter-boss-' + id && s.children.getByName('boss-danger') && hud.getByName('boss-warning');
+    return boss && icon?.texture.key === sheetKey && s.children.getByName('boss-danger') && hud.getByName('boss-warning');
   }, stage, { timeout: 10000 });
   await page.screenshot({ path: testInfo.outputPath('warning-' + stage + '.png') });
   await page.evaluate(() => {

@@ -38,3 +38,20 @@ describe('sprite sheet manifest', () => {
     expect(frameAt(sh, 'death', 10).index).toBe(5 * 8 + 3);
   });
 });
+
+describe('狙っている間に止めるコマ（DECISIONS 663）', () => {
+  afterEach(() => clearSheets());
+  it('アルトは構えの2コマ目で止まり、振り抜きのコマを見せない', () => {
+    registerSheet('guardian', 'sheet_guardian', { file: 'k.png', frameWidth: 120, frameHeight: 88, animations: { aim: { row: 2, frames: 3, fps: 10 } } }, 1080);
+    const s = sheetFor('guardian')!;
+    expect(s.anims.aim.frames).toBe(2);
+    expect(frameAt(s, 'aim', 10).index).toBe(2 * 9 + 1);
+    // 装備の見た目違いも同じ
+    registerSheet('guardian@rei', 'sheet_guardian@rei', { file: 'k.png', frameWidth: 120, frameHeight: 88, animations: { aim: { row: 2, frames: 3, fps: 10 } } }, 1080);
+    expect(sheetFor('guardian', 'rei')!.anims.aim.frames).toBe(2);
+  });
+  it('表に無い者は構えの行を最後まで再生する', () => {
+    registerSheet('storm', 'sheet_storm', { file: 'a.png', frameWidth: 120, frameHeight: 88, animations: { aim: { row: 2, frames: 3, fps: 10 } } }, 1080);
+    expect(sheetFor('storm')!.anims.aim.frames).toBe(3);
+  });
+});

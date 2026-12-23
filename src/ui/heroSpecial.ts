@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
 import { HAIL } from '../data/weapons';
 import type { Projectile } from '../physics/projectile';
-import { filmFrame, filmSprite } from './signatureArt';
+import { filmFrame, filmSprite, pixelSprite } from './signatureArt';
+import type { PixelSheet } from '../data/skillPixels';
 import { filmOf, type Film } from '../data/skillFilms';
 import { blend } from '../rendering/blend';
 import { FX_ATLAS } from '../rendering/sprites';
@@ -78,6 +79,13 @@ export class HeroSpecial {
   private sound = false;
   private landed = 0;
   private impactAt?: number;
+  private impactPoint?: { x: number; y: number };
+  private readonly sigil?: { sprite: Phaser.GameObjects.Sprite; sheet: PixelSheet };
+  private readonly burst?: { sprite: Phaser.GameObjects.Sprite; sheet: PixelSheet };
+  private burstAt?: number;
+  private burstPoint?: { x: number; y: number };
+  /** 発動者の弾がまだ飛んでいるか。飛んでいる間は炸裂を着弾まで待つ。 */
+  inFlight: () => boolean = () => false;
   readonly motif: Film;
   readonly shared: boolean;
 
@@ -95,6 +103,10 @@ export class HeroSpecial {
     else audio.fireworkWhistle();
     this.film = filmSprite(scene, this.motif);
     if (this.film) this.root.add(this.film);
+    // 映像の上に、同じ色のドット絵を重ねる：溜めの魔法陣（足元）と、着弾の炸裂。
+    if (!this.shared && caster) this.sigil = pixelSprite(scene, this.motif, 'sigil');
+    this.burst = pixelSprite(scene, this.motif, 'burst');
+    for (const p of [this.sigil, this.burst]) if (p) this.root.add(p.sprite);
   }
 
   get hudAlpha() {
@@ -107,10 +119,50 @@ export class HeroSpecial {
   destroy() { this.root.destroy(true); }
 
   /** 分裂・多段で繰り返さず、当該発動者の代表技が初めて着弾したフレームで光らせる。 */
-  impact(owner: number, weapon: WeaponId) {
-    if (this.impactAt !== undefined || !this.caster || this.caster.id !== owner ||
-        signatureOf(TANKS[this.caster.defId]) !== weapon) return;
+  impact(owner: number, weapon: WeaponId, x?: number, y?: number) {
+    if (!this.caster || this.caster.id !== owner) return;
+    // 炸裂は分裂弾・子弾も含め、発動者の弾が最初に落ちた場所。
+    if (!this.impactPoint && x !== undefined && y !== undefined) this.impactPoint = { x, y };
+    if (this.impactAt !== undefined || signatureOf(TANKS[this.caster.defId]) !== weapon) return;
     this.impactAt = this.elapsed;
+  }
+
+  /** ドット絵の段。溜めは発動者の足元で回り、放つ瞬間に消える。炸裂は着弾点（無ければ発動者）で一度だけ。 */
+  private pixels(cam: Phaser.Cameras.Scene2D.Camera, t: number, beat: number, duration: number, dx: number, dy: number) {
+    const local = (p: { x: number; y: number }) => ({
+      x: (p.x - cam.scrollX - cam.width / 2) * cam.zoom - dx,
+      y: (p.y - cam.scrollY - cam.height / 2) * cam.zoom - dy,
+    });
+    if (this.sigil && this.caster) {
+      const { sprite, sheet } = this.sigil;
+      const at = local(this.caster);
+      const grow = unit(t / .07);
+      const fade = unit((beat - t) / .05);
+      // 地面に寝かせた円。放つ直前に一瞬広がって消える。
+      const s = sheet.scale * (.6 + .4 * grow) * (1 + .25 * (1 - fade));
+      sprite.setVisible(fade > 0).setPosition(Math.round(at.x), Math.round(at.y + 4))
+        .setFrame(Math.floor(this.elapsed / (sheet.ms / sheet.frames)) % sheet.frames)
+        .setScale(s, s * .42).setAlpha(grow * fade * .9);
+    }
+    if (!this.burst) return;
+    if (this.burstAt === undefined) {
+      if (this.impactPoint) {
+        this.burstAt = this.elapsed;
+        this.burstPoint = this.impactPoint;
+      } else if (this.impactAt !== undefined) this.burstAt = this.impactAt;
+      // 弾が映像の後半まで落ちない技は、待ちきれない所で発動者の前に出す。
+      else if (t >= beat && !this.breathShot && (!this.inFlight() || t >= .6)) this.burstAt = this.elapsed;
+      if (this.burstAt !== undefined && !this.burstPoint && this.caster) this.burstPoint = { x: this.caster.x, y: this.caster.y - 18 };
+    }
+    const { sprite, sheet } = this.burst;
+    if (this.burstAt === undefined || !this.burstPoint) return;
+    // 映像が終わる前に炸裂も終える（長い素材は速めて収める）。
+    const span = Math.max(240, Math.min(sheet.ms, duration - this.burstAt - 60));
+    const p = (this.elapsed - this.burstAt) / span;
+    const at = local(this.burstPoint);
+    sprite.setVisible(p < 1).setPosition(Math.round(at.x), Math.round(at.y))
+      .setFrame(Math.min(sheet.frames - 1, Math.floor(p * sheet.frames)))
+      .setAlpha(1 - unit((p - .8) / .2));
   }
 
   update(cam: Phaser.Cameras.Scene2D.Camera, delta: number, bloom: number | null, hailSeconds: number | null = null): boolean {
@@ -165,6 +217,7 @@ export class HeroSpecial {
       audio.impact('hit_ice', this.landed === HAIL.waves ? .95 : .55);
       this.impactAt = this.elapsed;
     }
+    this.pixels(cam, t, beat, duration, dx, dy);
     const kick = this.impactAt === undefined ? 0 : unit(1 - (this.elapsed - this.impactAt) / 200);
     const pulse = Math.max(kick, unit(1 - Math.abs(t - beat) * 10));
     this.shade.clear().fillStyle(sky, alpha * (this.shared ? .28 : night ? .95 : .86)).fillRect(-1600, -900, 3200, 1800);

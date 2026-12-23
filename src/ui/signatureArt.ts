@@ -4,6 +4,7 @@ import { bossArt, type BossFilm } from '../data/bossArts';
 import type { TankId } from '../data/tanks';
 import { filmOf, type Film } from '../data/skillFilms';
 import { blend } from '../rendering/blend';
+import { SKILL_BURSTS, SKILL_SIGILS, type PixelSheet } from '../data/skillPixels';
 
 const prefix = 'skill-film-';
 export function requestSkillFilms(scene: Phaser.Scene, units: readonly { tankId: TankId; bossStage?: string }[]) {
@@ -31,9 +32,34 @@ export function requestSkillFilms(scene: Phaser.Scene, units: readonly { tankId:
     scene.load.spritesheet(key, 'fields/skills/' + f + (small ? '-small' : '') + '.webp',
       { frameWidth: width, frameHeight: width * 9 / 16 });
   }
-  for (const key of scene.textures.getTextureKeys()) {
-    if (key.startsWith(prefix) && !keep.has(key)) scene.textures.remove(key);
+  for (const f of films) {
+    for (const [kind, table] of [['burst', SKILL_BURSTS], ['sigil', SKILL_SIGILS]] as const) {
+      const sheet = (table as Partial<Record<string, PixelSheet>>)[f];
+      if (!sheet) continue;
+      const key = pixelKey(f as Film, kind);
+      keep.add(key);
+      if (!scene.textures.exists(key)) {
+        scene.load.spritesheet(key, `fields/skills/px/${f}-${kind}.png`, { frameWidth: sheet.w, frameHeight: sheet.h });
+      }
+    }
   }
+  for (const key of scene.textures.getTextureKeys()) {
+    if ((key.startsWith(prefix) || key.startsWith(pxPrefix)) && !keep.has(key)) scene.textures.remove(key);
+  }
+}
+
+const pxPrefix = 'skill-px-';
+export const pixelKey = (film: Film, kind: 'burst' | 'sigil') => `${pxPrefix}${film}-${kind}`;
+
+/** 大技に重ねるドット絵。加算合成・最近傍で、Blender 映像の光の上に粒を乗せる。 */
+export function pixelSprite(scene: Phaser.Scene, film: Film, kind: 'burst' | 'sigil') {
+  const sheet = (kind === 'burst' ? SKILL_BURSTS : SKILL_SIGILS)[film];
+  const key = pixelKey(film, kind);
+  if (!sheet || !scene.textures.exists(key)) return;
+  const sprite = scene.add.sprite(0, 0, key, 0).setName(key).setBlendMode(blend.glow)
+    .setOrigin(sheet.ox, sheet.oy).setScale(sheet.scale).setVisible(false);
+  sprite.texture.setFilter(1); // Phaser.Textures.FilterMode.NEAREST
+  return { sprite, sheet };
 }
 
 export function filmSprite(scene: Phaser.Scene, film: Film | BossFilm) {

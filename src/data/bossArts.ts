@@ -47,3 +47,6 @@ export function bossAimMode(stage: string) {
     default: return '固定';
   }
 }
+
+/** 章ボス専用の戦闘シート（public/sprites/manifest.json の units のキー。DECISIONS 660） */
+export const chapterBossKey = (stage: string) => 'chapter_boss_' + stage.split('-')[0];

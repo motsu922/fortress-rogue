@@ -39,6 +39,17 @@ DEFAULT_PICK = {
     'death': [[4, 4], [4, 5], [4, 6], [4, 7], [4, 8]],
     'cast': [[3, 1], [3, 3], [3, 4], [3, 5], [3, 6], [3, 7], [0, 0]],
 }
+# 章ボス（DECISIONS 660）：6本（被弾を別に作る）× 17コマ（0＝立ち姿＋作った16コマ）
+BOSS_ROWS = ['idle', 'run', 'attack', 'cast', 'hurt', 'hurt_death']
+BOSS_PICK = {
+    'idle': [[0, i] for i in range(17)],
+    'walk': [[1, i] for i in range(1, 17)],
+    'aim': [[0, 0], [2, 1], [2, 2]],
+    'attack': [[2, i] for i in range(1, 17)],
+    'hit': [[4, i] for i in range(1, 13)],
+    'death': [[5, i] for i in range(1, 17)],
+    'cast': [[3, i] for i in range(1, 17)],
+}
 HERO_IDS = set((Path(__file__).parent / 'hero_ids.txt').read_text(encoding='utf-8').split())
 
 
@@ -130,14 +141,17 @@ def load_frames(zpath: Path, key: str) -> dict[str, list[Image.Image]]:
     同じ名前の動きが2つ以上あるとき（作り直し。後ろに -<group> が付く）は、0コマ目が今の開始コマ
     （art/source/pixellab/<key>_start.png）と同じものを使う（DECISIONS 600）"""
     z = zipfile.ZipFile(zpath)
-    pat = re.compile(rf'^[^/]+/animations/({re.escape(key.replace(':', '_'))}_([a-z_]+?)(?:-[0-9a-f]{{8}})?)/[a-z-]+/frame_(\d{{3}})\.png$')
+    pat = re.compile(rf'^[^/]+/animations/({re.escape(key.replace(':', '_'))}_([a-z_]+?)(2?)(?:-[0-9a-f]{{8}})?)/[a-z-]+/frame_(\d{{3}})\.png$')
     found: dict[str, dict[str, dict[int, Image.Image]]] = {}
+    redo: set[str] = set()
     for n in z.namelist():
         if n.startswith('/') or '..' in n.split('/'):
             raise SystemExit(f'ZIP の中に危ないパス：{n}')
         m = pat.match(n)
         if m and m.group(2) in ROWS:
-            found.setdefault(m.group(2), {}).setdefault(m.group(1), {})[int(m.group(3))] = Image.open(io.BytesIO(z.read(n))).convert('RGBA')
+            found.setdefault(m.group(2), {}).setdefault(m.group(1), {})[int(m.group(4))] = Image.open(io.BytesIO(z.read(n))).convert('RGBA')
+            if m.group(3):  # <動き>2 は作り直し（DECISIONS 660）。あればそちらを使う
+                redo.add(m.group(1))
     missing = [r for r in ROWS if r not in found]
     if missing:
         raise SystemExit(f'ZIP に {key}_{missing} がありません（animation_name を確かめる）')
@@ -146,6 +160,8 @@ def load_frames(zpath: Path, key: str) -> dict[str, list[Image.Image]]:
     out = {}
     for r in ROWS:
         cands = found[r]
+        if any(c in redo for c in cands):
+            cands = {c: v for c, v in cands.items() if c in redo}
         if len(cands) > 1 and start is not None:
             def score(name: str) -> float:
                 f0 = _crop(np.array(cands[name][0]))
@@ -159,7 +175,10 @@ def load_frames(zpath: Path, key: str) -> dict[str, list[Image.Image]]:
     return out
 
 
-def cmd_sheet(key: str, zpath: Path, name: str) -> None:
+def cmd_sheet(key: str, zpath: Path, name: str, boss: bool = False) -> None:
+    global ROWS
+    if boss:
+        ROWS = BOSS_ROWS
     rows = load_frames(zpath, key)
     # 各動きの0コマ目（＝元の待機絵）の左端と足元が、全行で同じ位置に来るようにずらす
     anchors = {r: bbox(np.array(fs[0])) for r, fs in rows.items()}
@@ -180,7 +199,7 @@ def cmd_sheet(key: str, zpath: Path, name: str) -> None:
     sheet.save(PL_DIR / f"{key.replace(':', '_')}.png", optimize=True)
     jpath = PL_DIR / f"{key.replace(':', '_')}.json"
     d = json.loads(jpath.read_text(encoding='utf-8')) if jpath.exists() else {
-        'key': key, 'name': name or key, 'out': f'{key}.png', 'scale': 0.5, 'min_fw': 0, 'pick': DEFAULT_PICK,
+        'key': key, 'name': name or key, 'out': f'{key}.png', 'scale': 0.5, 'min_fw': 0, 'pick': BOSS_PICK if boss else DEFAULT_PICK,
     }
     man = json.loads((SPRITES / 'manifest.json').read_text(encoding='utf-8'))['units'].get(key)
     if man and not jpath.exists():
@@ -230,6 +249,7 @@ def main() -> None:
     s.add_argument('key')
     s.add_argument('zip', type=Path)
     s.add_argument('--name', default='')
+    s.add_argument('--boss', action='store_true', help='章ボス：被弾を含む6本・17コマの行')
     s = sub.add_parser('preview')
     s.add_argument('key')
     s.add_argument('out', type=Path)
@@ -237,7 +257,7 @@ def main() -> None:
     if a.cmd == 'start':
         cmd_start(a.key, a.neck, a.head, a.body, a.cols, a.src)
     elif a.cmd == 'sheet':
-        cmd_sheet(a.key, a.zip, a.name)
+        cmd_sheet(a.key, a.zip, a.name, a.boss)
     else:
         cmd_preview(a.key, a.out)
 

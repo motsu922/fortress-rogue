@@ -15,13 +15,15 @@ describe('imported sprite sheets', () => {
   it('every registered sheet exists, is a whole grid of frames, and names a real unit', () => {
     const all: [string, any][] = [...Object.entries<any>(manifest.units ?? {}), ...Object.entries<any>(manifest.unused ?? {}).map(([k, d]): [string, any] => [`unused:${k}`, d])];
     for (const [id, d] of all) {
-      if (!id.includes(':')) expect(TANKS[id as TankId], id).toBeDefined();
+      // 章ボス専用のシート（chapter_boss_N。DECISIONS 660）は魔物の名前ではなく章の番号
+      if (!id.includes(':') && !/^chapter_boss_([1-9]|1[0-2])$/.test(id)) expect(TANKS[id as TankId], id).toBeDefined();
       const { w, h } = pngSize(`public/sprites/${d.file}`);
       expect(w % d.frameWidth, id).toBe(0);
       expect(h % d.frameHeight, id).toBe(0);
+      expect(w, id).toBeLessThanOrEqual(4096); // 端末の画像の大きさの上限。長い動きは次の行へ折り返す
+      const cols = w / d.frameWidth;
       for (const a of Object.values<any>(d.animations ?? {})) {
-        expect(a.row * d.frameHeight < h, id).toBe(true);
-        expect(a.frames * d.frameWidth <= w, id).toBe(true);
+        expect((a.row + Math.ceil(a.frames / cols)) * d.frameHeight <= h, id).toBe(true);
       }
     }
   });

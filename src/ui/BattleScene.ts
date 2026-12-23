@@ -28,7 +28,7 @@ import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/typ
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
 import { BOSS_STAGE, STAGES, battleStageScale, getStage } from '../data/stages';
 import { bgmForStage } from '../data/bgm';
-import { loadChapterBoss } from '../rendering/chapterBoss';
+import { chapterBossKey, loadChapterBoss } from '../rendering/chapterBoss';
 import { bossMotif } from './bossMotifs';
 import { bossArt, BOSS_ARTS } from '../data/bossArts';
 import { storyBossKit } from '../data/storyBosses';
@@ -523,7 +523,7 @@ export class BattleScene extends Phaser.Scene {
       cfg.dailyEvent = { kind, tier, paid: true };
       persist();
     }
-    const keep = new Set<string>(setup.units.flatMap(battleSheetKeys));
+    const keep = new Set<string>([...setup.units.flatMap(battleSheetKeys), ...setup.units.flatMap(u => u.bossStage ? [chapterBossKey(u.bossStage)] : [])]);
     this.time.delayedCall(1000, () => releaseSheets(this.textures, keep));
     this.battle = new Battle(setup);
     this.ai = new AiController(this.battle);
@@ -3480,6 +3480,7 @@ export class BattleScene extends Phaser.Scene {
     const hailRadius = caster && typeof kind === 'object' && kind.motif === 'wolf'
       ? this.battle.weaponFor(caster, 'blizzard').warhead.zone?.radius : undefined;
     this.special = new HeroSpecial(this, kind, caster, shot, hailRadius);
+    if (caster) this.special.inFlight = () => this.battle.projectiles.some(p => p.ownerId === caster.id);
     this.lastSpecial = this.time.now;
   }
 
@@ -3500,7 +3501,10 @@ export class BattleScene extends Phaser.Scene {
         if (!accent || !this.evMine) break;
         if (this.battle.defOf(t).rarity !== 'SSR') {
           // R・SRは発動の手応えだけ。操作・カメラ・物理を止めない。
-          if (!this.special) this.special = new HeroSpecial(this, accent, t);
+          if (!this.special) {
+            this.special = new HeroSpecial(this, accent, t);
+            this.special.inFlight = () => this.battle.projectiles.some(p => p.ownerId === t.id);
+          }
           break;
         }
         if (this.time.now - this.lastSpecial < 850) break;
@@ -3621,7 +3625,7 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
       case 'explosion': {
-        this.special?.impact(e.ownerId, e.weaponId);
+        this.special?.impact(e.ownerId, e.weaponId, e.x, e.y);
         const owner = this.battle.tanks[e.ownerId];
         const skill = e.generation === 0 && owner ? this.battle.weaponFor(owner, e.weaponId) : undefined;
         if (skill?.cast === 'hail') {

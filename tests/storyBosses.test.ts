@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Battle } from '../src/core/battle';
 import type { UnitSetup } from '../src/core/types';
 import { BOSS_KITS, STORY_BOSS_KITS, storyBossKit } from '../src/data/storyBosses';
-import { BOSS_ARTS } from '../src/data/bossArts';
+import { BOSS_ARTS, chapterBossKey } from '../src/data/bossArts';
 import { strikeAt, strikeZones } from '../src/combat/bossStrike';
 import { WEAPONS } from '../src/data/weapons';
 import { STORY } from '../src/data/story';
@@ -55,12 +55,18 @@ describe('ストーリーの重要な敵のわざ（DECISIONS 476）', () => {
 describe('章ボスの広範囲攻撃', () => {
   const stages = STORY.flatMap(c => c.stages).filter(s => s.boss);
   it('全章に専用の立ち絵と戦闘絵、登場台詞がある', () => {
-    for (const ext of ['png', 'webp']) {
-      const files = stages.map(stage => {
-        expect(stage.before.some(l => l.who === BOSS_ARTS[stage.id].owner)).toBe(true);
-        return readFileSync('public/bosses/' + stage.id + '.' + ext).toString('base64');
-      });
-      expect(new Set(files).size).toBe(12);
+    const files = stages.map(stage => {
+      expect(stage.before.some(l => l.who === BOSS_ARTS[stage.id].owner)).toBe(true);
+      return readFileSync('public/bosses/' + stage.id + '.webp').toString('base64');
+    });
+    expect(new Set(files).size).toBe(12);
+    // 戦闘は PixelLab の6動作のシート（DECISIONS 660）
+    const units = JSON.parse(readFileSync('public/sprites/manifest.json', 'utf8')).units;
+    for (const stage of stages) {
+      const u = units[chapterBossKey(stage.id)];
+      expect(u, stage.id).toBeTruthy();
+      for (const a of ['walk', 'attack', 'cast', 'hit', 'death']) expect(u.animations[a].frames, stage.id + a).toBeGreaterThan(2);
+      expect(readFileSync('public/sprites/' + u.file).length).toBeGreaterThan(0);
     }
   });
   it('全ボスと専用の大技が対応する', () => {
