@@ -1126,12 +1126,22 @@ export class Battle {
       if (!w.guard || this.turnCdLeft(t, id) > 0) return false;
       // 影分身は分身が残っていない時、復活の祈りは起こせる仲間がいる時だけ
       if (w.decoy && t.decoy) return false;
-      if (w.revive !== undefined) return !t.reviveUsed && this.tanks.some((o) => !o.alive && o.team === t.team && o.deathCause === 'hp' && o.reviveTurn === undefined);
+      if (w.revive !== undefined) return this.canRevive(t);
       return true;
     });
   }
+  /**
+   * 復活の祈りを今使えるか（1戦に1回・HPで倒れた仲間がいる）。敵の側（自分の陣営以外）は使えない：
+   * 敵は基本起き上がらない（有輝さん「起き上がりは基本廃止で」DECISIONS 670）。敵のエルシアは光弾と癒しの祈りだけで戦う。
+   */
+  canRevive(t: TankState): boolean {
+    if (t.team !== PLAYER_TEAM || t.reviveUsed) return false;
+    return this.tanks.some((o) => !o.alive && o.team === t.team && o.id !== t.id && o.deathCause === 'hp' && o.reviveTurn === undefined);
+  }
   /** いま使えるか（クールダウンが明けていて、スタミナが足りる） */
   usable(t: TankState, id: WeaponId): boolean {
+    // 復活の祈りは敵の側では使えない（canRevive）
+    if (t.team !== PLAYER_TEAM && this.weaponFor(t, id).revive !== undefined) return false;
     return !this.fieldLock(t, id) && this.turnCdLeft(t, id) === 0 && this.canAfford(t, id);
   }
   /** スタミナを使う。わざ（構え・隠れ身・影分身を除く）は手番の行動を使い切る（移動＋わざ1回。DECISIONS 427） */
@@ -1803,7 +1813,7 @@ export class Battle {
     } else if (w.revive) {
       // 復活の祈り：倒れた仲間（落下以外）を起こす。1戦に1回
       const fallen = this.tanks.find((o) => !o.alive && o.team === t.team && o.id !== t.id && o.deathCause === 'hp' && o.reviveTurn === undefined);
-      if (!fallen || t.reviveUsed) return false;
+      if (!fallen || !this.canRevive(t)) return false;
       t.reviveUsed = true;
       fallen.alive = true;
       fallen.deathCause = undefined;

@@ -3524,7 +3524,11 @@ test.describe('発射ボタンの長押し', () => {
           await touch('touchmove', 2, 800, 340);
         } else if (action.startsWith('枠')) {
           await touch('touchmove', 2, 290, 270);
-          if (action === '枠で発射を離す') await touch('touchend', 1);
+          if (action === '枠で発射を離す') {
+            await touch('touchend', 1);
+            // 発射側を先に離しても、猶予（FIRE_RELEASE_GRACE_MS）の間は引く指を離せば撃つ。引いたまま猶予を過ぎると取り消し
+            await page.waitForTimeout(300);
+          }
         } else {
           await touch('touchmove', 2, 742, 340);
           await expect.poll(read).toMatchObject({ fine: true, angle: 0, ready: true, shown: 40, power: 40 });

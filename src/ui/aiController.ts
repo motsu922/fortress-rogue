@@ -203,9 +203,9 @@ export class AiController {
           this.cmd({ type: 'endTurn' });
           return;
         }
-        // 復活の祈り：倒れた仲間がいれば先に起こす（手番は終わらない）
+        // 復活の祈り：倒れた仲間がいれば先に起こす（手番は終わらない）。敵の側は使わない（Battle.canRevive）
         const md = b.defOf(me);
-        if (md.weapons.includes('revive') && !me.reviveUsed && b.tanks.some((o) => !o.alive && o.team === me.team && o.deathCause === 'hp' && o.reviveTurn === undefined)) {
+        if (md.weapons.includes('revive') && b.canRevive(me)) {
           this.cmd({ type: 'weapon', weaponId: 'revive' });
           this.cmd({ type: 'fire' });
         }

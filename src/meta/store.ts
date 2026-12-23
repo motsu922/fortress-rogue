@@ -112,8 +112,8 @@ export function changeCloud(link?: CloudLink, restored?: SaveData): boolean {
 
 /**
  * 所持データの初期化（設定の「データをリセット」。DECISIONS 435）。進み具合も買ったダイヤ・アイテムもすべて消して始めからにする。
- * 買い物の記録（受け取り済みの取引・はじめての2倍・スターターパック）だけは残す：同じ購入を二重に受け取らないため、
- * はじめての特典は一度きりのため。音や画質の設定は残す。
+ * 買い物の記録（受け取り済みの取引・はじめての2倍・スターターパック・生まれた年と月・今月使った金額）だけは残す：同じ購入を二重に受け取らないため、
+ * はじめての特典は一度きりのため、月の課金上限をリセットで外せないようにするため。音や画質の設定は残す。
  */
 export function resetSave(): void {
   mailGeneration++;
@@ -124,7 +124,9 @@ export function resetSave(): void {
   // 前の保存にだけあった項目（ストーリー・ショップなど）も残さないように、いったん全部消してから入れ直す
   for (const k of Object.keys(save)) delete (save as unknown as Record<string, unknown>)[k];
   Object.assign(save, newSave());
-  if (shop) save.shop = { day: '', adGems: 0, adDouble: 0, grade: 0, bought: [], packs: {}, firstBuy: [...(shop.firstBuy ?? [])], paid: 0, tx: [...(shop.tx ?? [])], ...(shop.starter ? { starter: true } : {}) };
+  // 年齢と今月使った金額も残す：リセットで月の課金上限（DECISIONS 478）を数え直せないように
+  if (shop) save.shop = { day: '', adGems: 0, adDouble: 0, grade: 0, bought: [], packs: {}, firstBuy: [...(shop.firstBuy ?? [])], paid: 0, tx: [...(shop.tx ?? [])], ...(shop.starter ? { starter: true } : {}),
+    ...(shop.birth ? { birth: shop.birth } : {}), ...(shop.spendMonth ? { spendMonth: shop.spendMonth, spent: shop.spent ?? 0 } : {}) };
   // お試し中はすべての英雄を使える（data/gacha.ts の unlockAllHeroes）
   if (GACHA.unlockAllHeroes) unlockAllHeroes(save);
   persist();

@@ -3,6 +3,7 @@ import { Battle, tankLink } from '../src/core/battle';
 import { GACHA } from '../src/data/gacha';
 import { TANKS } from '../src/data/tanks';
 import { resetSave, save } from '../src/meta/store';
+import { checkSpend, spendInfo } from '../src/meta/spendLimit';
 
 describe('ストーリーの雑魚の連鎖（DECISIONS 434・436）', () => {
   it('mobLink none は連鎖なし、normal は弱めた連鎖', () => {
@@ -43,6 +44,26 @@ describe('データをリセット（DECISIONS 435）', () => {
     expect(save.shop?.tx).toEqual(['t1']);
     expect(save.shop?.firstBuy).toEqual(['gems_120']);
     expect(save.shop?.starter).toBe(true);
+  });
+  it('年齢と今月使った金額は残り、リセットしても月の課金上限は戻らない', () => {
+    const day = '2026-12-20';
+    save.shop = { day, adGems: 0, adDouble: 0, grade: 0, bought: [], packs: {}, firstBuy: [], paid: 0, tx: [], birth: '2014-05', spendMonth: '2026-12', spent: 4800 };
+    const before = spendInfo(save, day);
+    expect(before.cap).toBe(5000);
+    expect(before.left).toBe(200);
+    resetSave();
+    expect(save.shop?.birth).toBe('2014-05');
+    expect(save.shop?.spendMonth).toBe('2026-12');
+    expect(save.shop?.spent).toBe(4800);
+    expect(spendInfo(save, day)).toEqual(before);
+    expect(checkSpend(save, day, 610)).toBe('over');
+  });
+  it('年齢を聞く前・課金の無い記録なら、無い項目は増やさない', () => {
+    save.shop = { day: '2026-12-20', adGems: 0, adDouble: 0, grade: 0, bought: [], packs: {}, firstBuy: [], paid: 0, tx: [] };
+    resetSave();
+    expect(save.shop?.birth).toBeUndefined();
+    expect(save.shop?.spendMonth).toBeUndefined();
+    expect(save.shop?.spent).toBeUndefined();
   });
 });
 

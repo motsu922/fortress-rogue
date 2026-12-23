@@ -8,6 +8,7 @@ import { powerSaveMaxOn, powerSaveOn } from './settings';
  * - 120Hz などの速い画面でも 1秒に60コマまで（それ以上は見た目がほぼ同じで負荷だけ倍）
  * - 戦闘・召喚の演出以外（メニュー）は 1秒に30コマ
  * - ホーム放置中と背景は20コマ、全員オートは30コマ。iOSの発熱判定に合わせてさらに軽くする（621）
+ * - iOS が「熱い」（段階2）・「とても熱い」（段階3）と知らせたら、省電力が OFF でも 30・20コマに抑える
  * - 戦闘でも、何も動いていない間（狙いを考えている間・敵が考えている間）は 1秒に30コマ。
  *   弾が飛ぶ・カメラが動く・指で触る・キャラが動くと、すぐ 60 に戻る（DECISIONS 444）
  * - 省電力「強」（設定で選んだとき）：戦闘・召喚もずっと 30コマ（DECISIONS 445）
@@ -36,9 +37,14 @@ let calm = false;
 let auto = false;
 let thermal = 0;
 
+/** 省電力が OFF でも軽くする iOS の発熱の段階（2＝熱い：30コマ、3＝とても熱い：20コマ） */
+export const THERMAL_FORCE_LEVEL = 2;
+
 // 画面だけを調整し、戦闘の物理・AI・速度は変えない。
+// 省電力 OFF：冷えている間は上限なし。iOS が熱いと知らせたら（段階2以上）設定に関係なく ON の時と同じだけ軽くする。
 export function renderBudget(save: boolean, max: boolean, level: number, idleHome: boolean, autoBattle: boolean) {
-  if (!save) return { cap: 0, background: 0, air: 1, particles: 1 };
+  if (!save && level < THERMAL_FORCE_LEVEL) return { cap: 0, background: 0, air: 1, particles: 1 };
+  if (!save) max = autoBattle = false;
   const light = autoBattle || level >= 1;
   const hot = level >= 2;
   const critical = level >= 3;

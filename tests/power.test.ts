@@ -70,8 +70,20 @@ describe('発熱を抑える描画設定（621）', () => {
     expect(budget(3)).toMatchObject({ background: 10, air: 0 });
     expect(budget(3, true).cap).toBe(15);
   });
-  it('省電力OFFは変更せず、強は平常時も上限30を維持', () => {
-    expect(renderBudget(false, false, 3, false, true)).toEqual({ cap: 0, background: 0, air: 1, particles: 1 });
+  it('省電力OFFは冷えている間は変更せず、強は平常時も上限30を維持', () => {
+    const none = { cap: 0, background: 0, air: 1, particles: 1 };
+    expect(renderBudget(false, false, 0, false, true)).toEqual(none);
+    expect(renderBudget(false, false, 1, false, true)).toEqual(none);
+    expect(renderBudget(false, false, 0, true, false)).toEqual(none);
     expect(renderBudget(true, true, 0, false, false).cap).toBe(30);
+  });
+  it('省電力OFFでも、iOSが熱いと知らせたら30・とても熱いなら20に抑える', () => {
+    expect(renderBudget(false, false, 2, false, false)).toEqual(budget(2));
+    expect(renderBudget(false, false, 2, false, false)).toMatchObject({ cap: 30, background: 12, air: 0.3, particles: 0.55 });
+    expect(renderBudget(false, false, 3, false, true)).toEqual(budget(3));
+    expect(renderBudget(false, false, 3, false, false)).toMatchObject({ cap: 20, background: 10, air: 0, particles: 0.35 });
+    expect(renderBudget(false, false, 3, true, false).cap).toBe(15);
+    // 冷めたら元へ
+    expect(renderBudget(false, false, 0, false, false).cap).toBe(0);
   });
 });

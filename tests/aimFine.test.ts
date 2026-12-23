@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AIM_FINE, AIM_FULL_PX, DRAW_CANCEL_PX, FineAimTracker, aimGuidePath, drawPower, aimTick, crossedPower, fineAngle, fireHoldProgress, steadyReleaseAim, tickEnabled } from '../src/ui/aimFine';
+import { AIM_FINE, AIM_FULL_PX, DRAW_CANCEL_PX, FineAimTracker, aimGuidePath, drawPower, aimTick, crossedPower, fineAngle, fireHoldProgress, FIRE_RELEASE_GRACE_MS, fireReleaseExpired, fireReleaseVerdict, steadyReleaseAim, tickEnabled } from '../src/ui/aimFine';
 import { simulateShot, spawnShot } from '../src/combat/shot';
 import { FIXED_DT, STRAIGHT_RANGE } from '../src/data/balance';
 import { WEAPONS } from '../src/data/weapons';
@@ -276,5 +276,20 @@ describe('steadyReleaseAim', () => {
     expect(steadyReleaseAim(trail, 1000, { angle: 41.5, power: 80, facing: 1 })).toBeNull();
     expect(steadyReleaseAim(trail, 1000, { angle: 41.5, power: 72, facing: -1 })).toBeNull();
     expect(steadyReleaseAim([], 1000, { angle: 41.5, power: 72, facing: 1 })).toBeNull();
+  });
+});
+
+describe('2本指の発射：発射側を先に離した時の猶予', () => {
+  it('猶予の間に引く指を離せば撃ち、過ぎてからなら取り消す', () => {
+    expect(FIRE_RELEASE_GRACE_MS).toBeGreaterThan(0);
+    expect(fireReleaseVerdict(undefined, 5000)).toBe('fire');
+    expect(fireReleaseVerdict(1000, 1000)).toBe('fire');
+    expect(fireReleaseVerdict(1000, 1000 + FIRE_RELEASE_GRACE_MS)).toBe('fire');
+    expect(fireReleaseVerdict(1000, 1000 + FIRE_RELEASE_GRACE_MS + 1)).toBe('cancel');
+  });
+  it('引いたままなら猶予が過ぎた時に取り消す（発射側を離していなければ何もしない）', () => {
+    expect(fireReleaseExpired(undefined, 99999)).toBe(false);
+    expect(fireReleaseExpired(1000, 1000 + FIRE_RELEASE_GRACE_MS)).toBe(false);
+    expect(fireReleaseExpired(1000, 1000 + FIRE_RELEASE_GRACE_MS + 1)).toBe(true);
   });
 });
