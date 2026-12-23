@@ -268,6 +268,7 @@ export class HudScene extends Phaser.Scene {
     this.skillLocks = [];
     this.floats = [];
     this.linkInfo = null;
+    this.mapUntil = 0;
     this.miniVersion = -1;
     this.miniLarge = false;
     this.pauseLayer = null;
@@ -393,6 +394,7 @@ export class HudScene extends Phaser.Scene {
       const st = this.stickOf(p.id);
       if (st) return this.stickMove(st, p);
       if (pan) {
+        this.mapUntil = this.time.now + 1500;
         this.bs.pan(p.x - pan.x, p.y - pan.y);
         pan = { x: p.x, y: p.y };
       }
@@ -526,11 +528,13 @@ export class HudScene extends Phaser.Scene {
     const look = (p: Phaser.Input.Pointer) => {
       const t = this.bs.battle.terrain;
       const q = this.local(p);
+      this.mapUntil = this.time.now + 1500;
       const map = this.miniImage;
       this.bs.lookAt(Phaser.Math.Clamp((q.x - map.x) / map.displayWidth, 0, 1) * t.width,
         Phaser.Math.Clamp((q.y - map.y) / map.displayHeight, 0, 1) * t.height);
     };
     mz.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      this.mapUntil = this.time.now + 1800;
       mapFinger = p.id;
       moved = false;
     });
@@ -628,7 +632,7 @@ export class HudScene extends Phaser.Scene {
         this.game.events.off('hidden', interrupt);
       });
       this.fireLabel = textJP(this, FIRE_BTN.x, FIRE_BTN.y, '発射', 28, COLORS.text).setOrigin(0.5).setDepth(8).setStroke('#1a0e06', 5);
-      this.add
+      this.fireZone = this.add
         .zone(FIRE_BTN.x, FIRE_BTN.y, FIRE_BTN.r * 2, FIRE_BTN.r * 2)
         .setInteractive(new Phaser.Geom.Circle(FIRE_BTN.r, FIRE_BTN.r, FIRE_BTN.r + 8), Phaser.Geom.Circle.Contains)
         .setName('fire-btn')
@@ -677,7 +681,7 @@ export class HudScene extends Phaser.Scene {
     const ZB = this.zb;
     this.zoomBarText = textJP(this, 0, ZB.y + ZB.labelDy, '', 14, COLORS.yellow).setOrigin(0.5, 0.5).setDepth(19).setStroke('#1a0e06', 4).setVisible(false);
     this.zoomBarId = -1;
-    this.add
+    this.zoomZone = this.add
       .zone((ZB.x0 + ZB.x1) / 2, ZB.y, ZB.x1 - ZB.x0 + 60, ZB.hitH)
       .setInteractive()
       .setName('zoom-bar')
@@ -769,8 +773,11 @@ export class HudScene extends Phaser.Scene {
       const first = b.tanks.find((t) => t.team === PLAYER_TEAM && t.controller === 'human');
       if (first) this.buildWeaponButtons(first);
       // 開始演出のあいだ戦闘の時間は止める
-      this.bs.holdFor(INTRO_MS);
-      this.playIntro();
+      const story = this.bs.config.story;
+      if (!(settings.skipRepeat && story && save.story?.stars[story.stageId])) {
+        this.bs.holdFor(INTRO_MS);
+        this.playIntro();
+      }
     } else this.onTurnStart({ type: 'turnStart', tick: 0, unitId: b.activeId, wind: b.wind, turn: b.turn });
     this.setupKeyboard();
   }
@@ -1083,12 +1090,22 @@ export class HudScene extends Phaser.Scene {
     return { x: FIRE_BTN.x - 132, y: FIRE_BTN.y - 68, r: 36 };
   }
   /** 発射ボタン：外の輪に今の角度の印、パワーが動いている間は輪が光る */
+  private fireZone?: Phaser.GameObjects.Zone;
+  private get enemyTurn() {
+    const b = this.bs.battle;
+    return this.bs.fortressAim && !b.realtime && !!b.active && b.active.team !== PLAYER_TEAM;
+  }
   private drawFireBtn(g: Phaser.GameObjects.Graphics) {
     const bs = this.bs;
     const a = bs.battle.active;
     const waiting = bs.waitingForSkills;
     const mine = bs.isPlayerTurn && !waiting;
     const { x, y, r } = FIRE_BTN;
+    const show = !this.enemyTurn;
+    this.fireZone?.setVisible(show);
+    this.fireLabel?.setVisible(show);
+    this.art.fire?.setVisible(show);
+    if (!show) return;
     const live = this.holdingAim || !!bs.powerCharge;
     const pressing = this.fireHold?.mode === 'pending';
     const img = this.art.fire;
@@ -2271,6 +2288,8 @@ export class HudScene extends Phaser.Scene {
   private zoomBarG!: Phaser.GameObjects.Graphics;
   private zoomBarText!: Phaser.GameObjects.Text;
   /** つまみを動かしている指（-1＝触れていない） */
+  private mapUntil = 0;
+  private zoomZone!: Phaser.GameObjects.Zone;
   private zoomBarId = -1;
   /** 拡大率 ⇔ つまみの位置（0〜1）。拡大率の比で均等（×0.75→×1.5 と ×1.5→×3 が同じ幅） */
   private static zoomToU(z: number) {
@@ -2283,7 +2302,10 @@ export class HudScene extends Phaser.Scene {
   private drawZoomBar() {
     const g = this.zoomBarG;
     g.clear();
-    if (this.holdingAim) {
+    if (this.pinch || this.zoomBarId !== -1) this.mapUntil = this.time.now + 1500;
+    const show = !this.holdingAim && (!this.bs.fortressAim || this.mapUntil > this.time.now);
+    this.zoomZone.setVisible(show);
+    if (!show) {
       this.zoomBarText.setVisible(false);
       return;
     }
@@ -2567,7 +2589,8 @@ export class HudScene extends Phaser.Scene {
   private drawSticks() {
     const g = this.padG;
     g.clear();
-    this.padLabels[0].setVisible(!this.holdingAim);
+    this.padLabels[0].setVisible(!this.holdingAim && !this.enemyTurn);
+    if (this.enemyTurn) return;
     if (!this.holdingAim) this.drawStick(g, this.pad, PAD_ZONE, true);
     // 狙いの輪は、引いている間だけ（触れた所に出る）
     if (this.holdingAim) {
@@ -2732,6 +2755,7 @@ export class HudScene extends Phaser.Scene {
       const label = this.dangerLabel ??= textJP(this, 640, 146, '', 17, 0xfff3d3)
         .setOrigin(.5, 0).setBackgroundColor('#481422').setPadding(10, 4).setDepth(9).setName('boss-warning');
       const advice = warning.mode === '固定' ? '赤い範囲から出よう' : warning.mode === '追尾' ? '仲間と離れよう' : '回復・盾で備えよう';
+      label.setColor(warning.weakened ? '#adffdf' : '#fff3d3').setBackgroundColor(warning.weakened ? '#143736' : warning.ready ? '#872436' : '#481422');
       label.setVisible(!this.pauseLayer).setText(`${warning.ready ? '次のボス手番' : '大技予告'}　${BOSS_ARTS[warning.stage].name}【${warning.mode}】${warning.weakened ? '威力半減中' : advice + ' ／ ボスに一撃で威力半減'}`);
     }
     const alpha = this.pauseLayer || this.bs.battle.result ? 1 : this.bs.specialHudAlpha;
@@ -2905,7 +2929,8 @@ export class HudScene extends Phaser.Scene {
 
     // 操作盤
     for (const c of this.controls) if (!this.weaponBtns.includes(c)) c.setEnabled(mine);
-    this.hookBtn.setEnabled(mine && this.bs.canHook).setSelected(this.bs.hookMode);
+    this.endBtn?.setVisible(!this.enemyTurn);
+    this.hookBtn.setVisible(!this.enemyTurn).setEnabled(mine && this.bs.canHook).setSelected(this.bs.hookMode);
     if (a) {
       const human = b.tanks.find((t) => t.team === PLAYER_TEAM)!;
       // 札に出しているわざの持ち主（自分の番ならそのキャラ）。クールダウンの表示もこのキャラで見る（DECISIONS 405）
@@ -2925,7 +2950,7 @@ export class HudScene extends Phaser.Scene {
         if (btn.iconImg) btn.iconImg.setAlpha(selected ? 1 : 1 - this.bs.aimFocus * 0.65);
         btn.sub?.setAlpha(selected ? 1 : 1 - this.bs.aimFocus * 0.55);
         // 使用できる技の切り替えは残し、待ち時間中の札だけ退避。
-        if (this.bs.fortressAim) btn.setVisible(!this.clearShotView || selected || (mine && !field && b.usable(shown, wid)));
+        if (this.bs.fortressAim) btn.setVisible(!this.enemyTurn && (!this.clearShotView || selected || (mine && !field && b.usable(shown, wid))));
         const lock = this.skillLocks[i];
         if (!lock) return;
         const want = left > 0 ? `あと${left}ターン` : field ?? (mine && !b.canAfford(shown, wid) ? '使用済み' : '');
@@ -3004,6 +3029,11 @@ export class HudScene extends Phaser.Scene {
   }
 
   private drawMinimap(g: Phaser.GameObjects.Graphics) {
+    const show = !this.bs.fortressAim || this.miniLarge || (!this.holdingAim && this.time.now < this.mapUntil);
+    this.miniZone.setVisible(show);
+    this.miniImage.setVisible(show);
+    this.miniFrame.setVisible(show);
+    if (!show) return;
     const b = this.bs.battle;
     const terr = b.terrain;
     const sx = terr.width / MINI_W;
@@ -3146,9 +3176,13 @@ export class HudScene extends Phaser.Scene {
       }
       const pre = heal ? '+' : '';
       // 頭上に出す（DECISIONS 491）。同じキャラにまだ数字が出ていれば、その上に積んで読めるように
-      const lane = p.unitId === undefined ? 0 : this.floats.filter((f) => f.num && f.unitId === p.unitId && f.life < f.max - 0.3).length;
+      // 爆風で隣り合う別の敵にも同時に当たる。画面上の幅で近い数字を別段にする。
+      const nearby = this.floats.filter(f => f.num && f.life < f.max - .25 &&
+        ((p.unitId !== undefined && f.unitId === p.unitId) ||
+          (Math.abs(f.wx - p.x) * this.bs.cameras.main.zoom < 105 && Math.abs(f.wy - p.y) * this.bs.cameras.main.zoom < 65)));
       const size = p.mini ? 24 : damageSize(w, crit);
-      this.floats.push({ num, g, kind: p.kind, wx: p.x, wy: p.y, sy: -14 - lane * (size * 0.95 + (crit ? 30 : 6)), life: 0, max: p.mini ? 1.3 : crit ? 2.2 : 2.0, dy: 0, size, unitId: p.unitId, amount: p.amount, shown: 0, weight: w, look, mini: p.mini, prefix: pre });
+      const lift = nearby.reduce((v, f) => Math.max(v, -(f.sy ?? -14) + Math.max(size, f.size ?? 24) + (crit || f.kind === 'crit' ? 28 : 8)), 14);
+      this.floats.push({ num, g, kind: p.kind, wx: p.x, wy: p.y, sy: -lift, life: 0, max: p.mini ? 1.3 : crit ? 2.2 : 2.0, dy: 0, size, unitId: p.unitId, amount: p.amount, shown: 0, weight: w, look, mini: p.mini, prefix: pre });
       return;
     }
     if (p.kind === 'tag') {

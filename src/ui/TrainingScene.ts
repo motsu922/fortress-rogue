@@ -1,4 +1,7 @@
 import Phaser from 'phaser';
+import { heroTypeOf } from '../data/heroTypes';
+import { growthBurst } from './growthFx';
+import { powerSaveOn } from './settings';
 import { partyTabs } from './partyTabs';
 import { heroTypeIcon } from './heroType';
 import { TRAINING } from '../data/training';
@@ -82,7 +85,7 @@ export class TrainingScene extends Phaser.Scene {
   }
 
   private signature() {
-    return JSON.stringify([Math.floor(Date.now() / 60000), trainingNotice(save), save.training?.slots.map(id => id && unitById(save, id)?.xp)]);
+    return JSON.stringify([Math.floor(Date.now() / 60000), trainingNotice(save), save.training?.slots.map(id => { const u = id && unitById(save, id); return u && unitLevel(u); })]);
   }
 
   private label(c: Phaser.GameObjects.Container, x: number, y: number, s: string, size: number, color = COLORS.text, width = 350) {
@@ -116,7 +119,6 @@ export class TrainingScene extends Phaser.Scene {
       g.fillStyle(0x271936, 0.68).fillEllipse(x, 360, 252, 48);
       g.lineStyle(3, tint).strokeEllipse(x, 360, 252, 48);
       g.lineStyle(1, tint, 0.92).strokeEllipse(x, 360, 228, 37);
-      drawFrame(g, x - 194, 394, 388, 222, 0.96, locked ? 0x24243b : 0x171c38);
       if (!u || !h) {
         if (locked) {
           g.fillStyle(0x151628, 0.78).fillCircle(x, 296, 46);
@@ -124,26 +126,44 @@ export class TrainingScene extends Phaser.Scene {
           g.fillStyle(tint).fillRoundedRect(x - 25, 288, 50, 34, 6);
           g.fillStyle(0x312542).fillCircle(x, 302, 5).fillRect(x - 2, 302, 4, 11);
         } else {
-          c.add(this.add.image(x, 296, 'training').setDisplaySize(138, 138));
-          c.add(this.add.zone(x, 283, 304, 202).setInteractive().on('pointerdown', () => this.choose(i)));
+          c.add(new NeonButton(this, x, 300, {
+            w: 114, h: 110, simple:true, label:'＋', size:66, fill:0x193d36, accent:COLORS.green, onPress:()=>this.choose(i),
+          }).setName('training-add-' + i));
         }
-        this.label(c, x, 436, '訓練枠 ' + (i + 1), 23, COLORS.yellow);
-        this.label(c, x, 487, locked ? 'ストーリー ' + stage + ' クリアで解放' : '育てたい英雄を選びましょう', 22);
-        if (locked) this.label(c, x, 560, '未解放', 22, COLORS.dim);
-        else c.add(new NeonButton(this, x, 558, {
-          w: 308, h: 72, label: '＋ 英雄を選ぶ', size: 25, accent: COLORS.green, fill: 0x194535,
-          onPress: () => this.choose(i),
-        }).setName('training-add-' + i));
+        g.fillStyle(0x10172b,.82).fillRoundedRect(x-166,400,332,58,18);
+        this.label(c, x, 429, locked ? 'ストーリー ' + stage + ' クリアで解放' : '英雄を選ぶ', 22);
         return;
       }
-      const actor = menuHero(this, x, 362, u.tank, 6.2);
+      drawFrame(g,x-190,393,380,218,.85,0x171c38);
+      let pulse: (() => void) | undefined;
+      const actor = menuHero(this, x, 362, u.tank, 6.2, powerSaveMaxOn() ? false : () => pulse?.());
       c.add(actor);
+      if (!powerSaveMaxOn()) {
+        const role = heroTypeOf(u.tank);
+        const fx = this.add.graphics().setPosition(x + 55, 287).setAlpha(0);
+        if (role === 'guard') {
+          fx.lineStyle(5,BLUE).fillStyle(0x42bffa,.35).beginPath().moveTo(-33,-36).lineTo(33,-36).lineTo(27,8).lineTo(0,36).lineTo(-27,8).closePath().fillPath().strokePath();
+        } else if (role === 'attack') {
+          fx.lineStyle(7,0xffefb0).beginPath().arc(-18,0,64,-1.4,.8).strokePath();
+          fx.lineStyle(2,0xfff9df).beginPath().arc(-18,0,76,-1,.5).strokePath();
+        } else {
+          fx.lineStyle(3,role==='support'?0x76ffb9:0xe3a4ff).strokeCircle(0,0,34).strokeCircle(0,0,27);
+          fx.lineBetween(0,-24,0,24).lineBetween(-24,0,24,0);
+        }
+        c.add(fx);
+        let alternate = false;
+        pulse = () => {
+          alternate = !alternate;
+          if (powerSaveOn() && !alternate) return;
+          if (!this.modal && fx.active) this.tweens.add({targets:fx,alpha:{from:1,to:0},scale:{from:.55,to:1.3},duration:440});
+        };
+      }
       heroTypeIcon(this, u.tank, x - 96, 206, 48, c);
       insightEye(actor, u.tank, h.insight?.q);
       const lv = unitLevel(u), cap = maxLevel(u), full = lv >= cap;
       const next = xpForLevel(lv + 1), cur = xpForLevel(lv);
       this.label(c, x, 425, TANKS[u.tank].name + '　Lv' + lv + ' / ' + cap, 25, COLORS.yellow).setName('training-level-' + i);
-      drawBar(g, x - 161, 451, 322, 12, full ? 1 : (u.xp - cur) / (next - cur), full ? BLUE : COLORS.green);
+      drawBar(g, x - 128, 372, 256, 13, full ? 1 : (u.xp - cur) / (next - cur), full ? BLUE : COLORS.green);
       this.label(c, x, 485, h.pending ? '新しい閃きがあります' : full ? '最大レベル　閃きを待っています' :
         'Lv' + (lv + 1) + ' まで あと ' + duration(trainingTimeLeft(u, h, lv + 1) / liveOps().xp) + (liveOps().xp !== 1 ? '（目安）' : ''), 20, full ? BLUE : COLORS.text);
       if (h.insight) this.label(c, x, 517, '閃き　' + insightText(h.insight), 18, BLUE);
@@ -242,6 +262,7 @@ export class TrainingScene extends Phaser.Scene {
     const c = this.dialog(TANKS[u.tank].name + (choice ? 'の新たな閃き' : 'が閃いた！'), 1020, 610);
     this.label(c, 640, 121, choice ? '選ぶまで今の効果が続き、次の抽選はお休みです' : '新しい効果を習得しました', 20, COLORS.dim, 700);
     this.preview(c, choice ? 400 : 640, u, h.insight);
+    growthBurst(this,c,choice ? 880 : 640,300,true);
     if (h.pending) {
       this.preview(c, 880, u, h.pending);
       this.label(c, 400, 162, '現在', 20, COLORS.text);

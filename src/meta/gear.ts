@@ -24,6 +24,7 @@ export interface GearOpt {
   q: number;
 }
 export interface GearItem {
+  isNew?: boolean;
   uid: string;
   id: PilotId;
   /** 装備レベル 1〜5（数値の倍率。落ちた所で決まる） */
@@ -386,7 +387,7 @@ export function sanitizeGear(raw: unknown): GearItem | null {
     .slice(0, GEAR_OPT_COUNT[1])
     .map((o) => ({ k: o.k, q: q01(o.q) }));
   const plus = typeof r.plus === 'number' && Number.isFinite(r.plus) ? Math.max(0, Math.min(GEAR_ENHANCE.max, Math.floor(r.plus))) : 0;
-  return { uid: r.uid, id: r.id, lv: gearLv(r), q: q01(r.q), opts, ...(r.lock ? { lock: true } : {}), ...(plus > 0 ? { plus } : {}) };
+  return { uid: r.uid, id: r.id, lv: gearLv(r), q: q01(r.q), opts, ...(r.isNew === true ? { isNew: true } : {}), ...(r.lock ? { lock: true } : {}), ...(plus > 0 ? { plus } : {}) };
 }
 
 /** 効果の合計を読める文に（遠征の詳細など）。上限がかかる物は上限の値で */

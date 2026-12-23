@@ -45,6 +45,8 @@ import { addMaterials } from '../meta/collection';
 import { rareLoot } from '../data/rare';
 import { MOBS } from '../data/swarm';
 import { MATERIALS } from '../data/materials';
+import { settings } from './settings';
+import { BOSS_ARTS } from '../data/bossArts';
 import { storyStage } from '../data/story';
 import type { MaterialId } from '../data/materials';
 import { materialIcon } from './materialIcon';
@@ -85,7 +87,7 @@ export class ResultScene extends Phaser.Scene {
       this.showRewards(result);
       statsButton(false);
     };
-    if (!result.win) return rewards();
+    if (!result.win || (settings.skipRepeat && config.story && result.storyRec?.firstClear === false)) return rewards();
     pauseCoveredBackdrop(this);
     this.add.rectangle(640, 360, 2560, 1440, 0x100d23);
     showVictory(this, result.displayTeam, result.performance, result.place, result.live, () => {
@@ -217,12 +219,19 @@ export class ResultScene extends Phaser.Scene {
     title.setScale(1.8).setAlpha(0);
     this.tweens.add({ targets: rib, scaleX: 1, duration: 260, ease: 'Cubic.out' });
     this.tweens.add({ targets: title, scale: 1, alpha: 1, delay: 120, duration: 260, ease: 'Back.out' });
+    const advice = s.shots && acc < 50 ? '照準マークに指を滑らせて\n精密狙いで角度を微調整しよう'
+      : team.some(t => battle.defOf(t).intercept) ? '守護役の移動中に見える輪に\n守りたい仲間を入れよう'
+      : '味方を少し離して配置し\n範囲攻撃の巻き込みを防ごう';
+    if (!win && !story) {
+      textJP(this, 144, 63, advice, 18, COLORS.yellow, {lineSpacing: 4}).setName('defeat-advice');
+    }
     const subLine = textJP(this, 640, 140, place ? (config.melee?.conquest ? '陣取りの結果' : place === 1 ? '最後まで生き残った' : '混戦の結果') : win ? '' : 'パーティが全滅した', 22, COLORS.text).setOrigin(0.5);
     // ストーリー：取った★と条件。対戦：ポイントの増減とランク
     if (story && config.story) {
       const labels = ['勝利', '誰も倒れず', 'ターン内'];
-      subLine.setText('');
-      story.checks.forEach((ok, k) => {
+      const hint = BOSS_ARTS[config.story.stageId]?.hint ?? advice.replace('\n','');
+      subLine.setText(win ? '' : hint).setColor('#ffe099').setName('story-advice');
+      if (win) story.checks.forEach((ok, k) => {
         const sx = 440 + k * 150;
         textJP(this, sx, 140, '★', 26, ok ? COLORS.yellow : 0x4a4058).setOrigin(0.5).setStroke('#1a0e06', 3);
         textJP(this, sx + 16, 140, labels[k], 16, ok ? COLORS.text : COLORS.dim).setOrigin(0, 0.5);
@@ -390,8 +399,8 @@ export class ResultScene extends Phaser.Scene {
       // ストーリー：勝てば戦闘の後の会話へ。対戦：相手は入れ替わるので、対戦の画面へ戻る。イベント：イベントの画面へ
       const st = config.story;
       const dk = config.dailyEvent;
-      const back = st ? () => this.scene.start('Story', { after: { stageId: st.stageId, win } }) : dk ? () => this.scene.start('DailyEvent', { kind: dk.kind }) : config.event ? () => this.scene.start('Event', { limited: config.event?.limited }) : config.melee ? () => this.scene.start('Melee') : () => this.scene.start('Arena');
-      new NeonButton(this, 640, 570, { w: 420, h: 80, label: st ? (win ? '物語の続きへ' : 'ストーリーへ') : config.event || dk ? 'イベントへ' : config.melee ? '混戦へ' : '対戦へ', size: 28, accent: COLORS.yellow, onPress: back }).setName('to-mode');
+      const back = st ? () => this.scene.start('Story', { after: { stageId: st.stageId, win, first: storyRec?.firstClear } }) : dk ? () => this.scene.start('DailyEvent', { kind: dk.kind }) : config.event ? () => this.scene.start('Event', { limited: config.event?.limited }) : config.melee ? () => this.scene.start('Melee') : () => this.scene.start('Arena');
+      new NeonButton(this, 640, 570, { w: 420, h: 80, label: st ? (win && !(settings.skipRepeat && storyRec?.firstClear === false) ? '物語の続きへ' : 'ストーリーへ') : config.event || dk ? 'イベントへ' : config.melee ? '混戦へ' : '対戦へ', size: 28, accent: COLORS.yellow, onPress: back }).setName('to-mode');
       const canRetry = st || config.event || (dk && dailyEventLeft(save) > 0);
       if (canRetry && !win) {
         new NeonButton(this, 274, 570, {

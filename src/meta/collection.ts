@@ -149,6 +149,7 @@ export function equipBest(save: SaveData, i: number): number {
  * 星：入手時は R=★3・SR=★4・SSR=★5。★6 の上は赤星1〜6（stars の 7〜12）。融合の決まりは progression.ts。
  */
 export interface HeroUnit {
+  isNew?: boolean;
   uid: string;
   tank: TankId;
   xp: number;
@@ -324,7 +325,8 @@ export function sanitizeSave(raw: unknown): SaveData {
       }
       // 星の決まりが古い（★1始まり）データは、覚醒の回数を保ったままレアリティの初期星へ
       const st = r.starRule === 2 ? num(u.stars, 1) : initialStars(tank) + Math.max(0, num(u.stars, 1) - 1);
-      mk(tank, num(u.xp, 0), st, sanitizeSkills(u.skills), u.uid);
+      const saved = mk(tank, num(u.xp, 0), st, sanitizeSkills(u.skills), u.uid);
+      if (u.isNew === true) saved.isNew = true;
     }
   } else {
     // 旧データ：職業ごとの所持数（2以上は限界突破）と経験値・スキル → 1体ずつの個体へ（限界突破の段数＝星-1）
@@ -556,6 +558,7 @@ export function gearCounts(gear: GearItem[]): Partial<Record<PilotId, number>> {
 /** 装備品を加える（数値・追加効果はくじ） */
 export function addGear(save: SaveData, id: PilotId, rng: Rng, rarity?: Rarity, lv = 1): GearItem {
   const g = rollGear(id, rng, `g${save.nextGearUid++}`, rarity, lv);
+  g.isNew = true;
   save.gear.push(g);
   save.pilots[id] = (save.pilots[id] ?? 0) + 1;
   return g;
@@ -592,6 +595,16 @@ export function sellGear(save: SaveData, uid: string): number {
   return price;
 }
 
+/** 売却確認の後にも全件を再検査し、対象が変わっていれば何も売らない。 */
+export function sellSelectedGear(save: SaveData, ids: readonly string[]): number {
+  if (!ids.length || new Set(ids).size !== ids.length) return 0;
+  for (const id of ids) {
+    const g = gearById(save, id);
+    if (!g || g.lock || equippedBy(save, id) >= 0) return 0;
+  }
+  return ids.reduce((total, id) => total + sellGear(save, id), 0);
+}
+
 export function soulCount(save: SaveData, tank: TankId): number {
   return save.souls?.[tank] ?? 0;
 }
@@ -605,7 +618,7 @@ export function addUnit(save: SaveData, tank: TankId): HeroUnit {
     return hero;
   }
   // nextUid は読み込み時に既存の番号より大きくしてあるので重ならない
-  const u: HeroUnit = { uid: `u${save.nextUid++}`, tank, xp: 0, stars: initialStars(tank), skills: {} };
+  const u: HeroUnit = { isNew: true, uid: `u${save.nextUid++}`, tank, xp: 0, stars: initialStars(tank), skills: {} };
   save.units.push(u);
   save.tanks[tank] = 1;
   return u;

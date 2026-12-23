@@ -29,6 +29,7 @@ import type { OrbItemId } from './materialIcon';
 import { ORB } from '../data/orb';
 import { makeAwaken, makeOrbs, makeReforge, orbOf } from '../meta/orb';
 import { coverScreen, services } from './services';
+import { confirmGems } from './gemConfirm';
 import { COLORS, NeonButton, drawCard, fadeIn, headerBar, openModal, textJP, textPX } from './widgets';
 
 type Tab = 'daily' | 'packs' | 'gems' | 'orb';
@@ -189,7 +190,9 @@ export class ShopScene extends Phaser.Scene {
         label: bought ? '購入済み' : `${it.price}`,
         size: 22,
         accent: it.currency === 'gems' ? 0x7fe8ff : COLORS.yellow,
-        onPress: () => this.buyDaily(it.slot),
+        onPress: () => it.currency === 'gems'
+          ? confirmGems(this, it.kind === 'gear' ? PILOTS[it.pilot].name : MATERIALS[it.id].name + ' ×' + it.n, it.price, () => this.buyDaily(it.slot))
+          : this.buyDaily(it.slot),
       }).setName(`shop-daily-${it.slot}`);
       if (!bought) b.add(currencyIcon(this, -60 - String(it.price).length * 7, 0, it.currency, 28));
       const afford = (it.currency === 'gems' ? save.gems : save.coins) >= it.price;
@@ -288,7 +291,7 @@ export class ShopScene extends Phaser.Scene {
       textJP(this, x + 330, y + 18, `今日あと${left}回`, 15, left ? COLORS.text : COLORS.dim).setOrigin(1, 0);
       this.icon(p.id === 'pack_coins' ? 'coins' : 'pack', x + 60, y + 108, 84);
       this.bagRow(p.items, x + 112, y + 108, 34);
-      const b = new NeonButton(this, x + 175, y + 174, { w: 300, h: 54, label: left ? `${p.price}` : '今日は売り切れ', size: 22, accent: 0x7fe8ff, onPress: () => this.buyPack(p.id) }).setName(`shop-pack-${p.id}`);
+      const b = new NeonButton(this, x + 175, y + 174, { w: 300, h: 54, label: left ? `${p.price}` : '今日は売り切れ', size: 22, accent: 0x7fe8ff, onPress: () => confirmGems(this,p.name,p.price,()=>this.buyPack(p.id)) }).setName(`shop-pack-${p.id}`);
       if (left) b.add(currencyIcon(this, -60 - String(p.price).length * 7, 0, 'gems', 28));
       b.setEnabled(left > 0 && save.gems >= p.price);
     });

@@ -107,7 +107,8 @@ export function installPowerSave(game: Phaser.Game): void {
     const save = powerSaveOn();
     const smooth = SMOOTH_SCENES.some((k) => game.scene.isActive(k));
     const still = calm && game.scene.isActive('Battle') && !game.scene.isActive('Summon');
-    const title = game.scene.isActive('Title') && !smooth;
+    // 入力待ちの静かな画面でも背景の再描画を抑える。戦闘と召喚は除外。
+    const title = !smooth && ['Title','Select','Training','Story','Shop','Gacha'].some(k => game.scene.isActive(k));
     if (title && !home) lastInput = performance.now();
     home = title;
     const max = powerSaveMaxOn();

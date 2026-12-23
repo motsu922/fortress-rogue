@@ -2,6 +2,7 @@ import type { AimFeedback, AimSensitivity, FineHold } from './aimFine';
 import { notifyStored } from '../platform/storageHook';
 
 export interface Settings {
+  skipRepeat?: boolean;
   quality: 'high' | 'low';
   sfx: boolean;
   bgm: boolean;

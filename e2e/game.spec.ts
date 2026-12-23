@@ -69,6 +69,10 @@ async function toSelect(page: Page, mode: 'vsAi' | 'practice' = 'vsAi') {
     game.scene.stop('Title');
     game.scene.start('Select', { mode: m });
   }, mode);
+  await page.waitForFunction(() => {
+    const game = (window as unknown as { __game: Phaser.Game }).__game;
+    return game.scene.isActive('Select') && !!game.scene.getScene('Select').children.getByName('grow-selected');
+  });
 }
 
 async function startBattle(page: Page, mode: 'vsAi' | 'practice', query = '', stageId?: string) {
@@ -276,6 +280,12 @@ test('ガチャ：英雄召喚の10連で初回の仲間と重複の魂が保存
   await dragLogical(page, 810, 652, 0, -130);
   expect((await saveData(page))?.totalPulls ?? 0).toBe(0);
   await tapNamedIn(page, 'Gacha', 'pull-10');
+  if (!GACHA.freePulls) {
+    await tapNamedIn(page, 'Gacha', 'gem-cancel');
+    expect((await saveData(page))?.totalPulls ?? 0).toBe(0);
+    await tapNamedIn(page, 'Gacha', 'pull-10');
+    await tapNamedIn(page, 'Gacha', 'gem-accept');
+  }
   // 抽選済みの10枚を、演出をスキップした後の一覧と照合する
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Summon'));
   await page.waitForFunction(() => !!(window as unknown as { __summon?: Phaser.Scene }).__summon?.children.getByName('summon-altar'));
@@ -2037,6 +2047,32 @@ test('編成から強化と装備変更を往復し、控えは交代を選ぶ�
   expect((await saveData(page)).team).toEqual(changed);
 });
 
+test('装備の一括売却は確認後に選択分だけ処理し、ロックと使用中は保護する', async ({page}) => {
+  await lowQuality(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('fortress-rogue.save.v1',JSON.stringify({
+      version:1,starRule:2,gearRule:2,tutorial:{battle:true},
+      units:[{uid:'u1',tank:'storm',xp:0,stars:3,skills:{}}],
+      team:[{unit:'u1',tank:'storm',gear:'g1',pilot:'hal'}],
+      gear:['hal','mina','crow','mina'].map((id,i)=>({uid:'g'+(i+1),id,lv:1,q:.5,opts:[],lock:i===3})),
+    }));
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as {__game:Phaser.Game}).__game?.scene.isActive('Title'));
+  await toSelect(page);
+  await page.waitForFunction(() => (window as unknown as {__game:Phaser.Game}).__game.scene.isActive('Select'));
+  const tap = (n:string)=>tapNamedIn(page,'Select',n);
+  await tap('equip-0');
+  await tap('gear-sell-many');
+  for (const id of ['g1','g2','g3','g4']) await tap('sale-'+id);
+  await tap('sale-review');
+  await tap('sale-back');
+  expect((await saveData(page)).gear).toHaveLength(4);
+  await tap('sale-review');
+  await tap('sale-confirm');
+  expect((await saveData(page)).gear.map((g:{uid:string})=>g.uid)).toEqual(['g1','g4']);
+});
+
 test('編成と装備：横送りは詳細を開かず、表示中の品を選ぶ', async ({ page }) => {
   await lowQuality(page);
   await page.addInitScript((ids: string[]) => {
@@ -2263,6 +2299,7 @@ test('ショップ：タイトルから開き、広告でダイヤ・パック�
   // 強化パック：ダイヤで買う
   await tapNamed('Shop', 'shop-tab-packs');
   await tapNamed('Shop', 'shop-pack-pack_coins');
+  await tapNamedIn(page, 'Shop', 'gem-accept');
   s = await saveData(page);
   expect(s.gems).toBe(380);
   // ダイヤ：広告を最後まで見ると設定額を受け取る
@@ -2625,6 +2662,7 @@ test('はじめての案内：1-5 の後にストーリー画面で召喚の案�
   await page.screenshot({ path: 'e2e/screenshots/tutorial-gacha.png' });
   expect((await saveData(page)).gems).toBe(1600);
   await tapNamedIn(page, 'Gacha', 'pull-1');
+  if (!GACHA.freePulls) await tapNamedIn(page, 'Gacha', 'gem-accept');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Summon'));
   const g = await saveData(page);
   expect(g.tutorial.gacha).toBe(2);
@@ -3723,6 +3761,8 @@ test('省電力でホーム待機と全員オートを軽くし、操作でホ�
 test('対戦で敗北した時も両陣営の戦績を確認し、ランク結果を変えずに戻れる', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as {__game:Phaser.Game}).__game?.scene.isActive('Title'));
+  await progressTo(page, '5-6');
   type App = { __game: Phaser.Game; __battleScene?: import('../src/ui/BattleScene').BattleScene };
   await page.waitForFunction(() => (window as unknown as App).__game?.scene.isActive('Title'));
   await page.evaluate(() => {

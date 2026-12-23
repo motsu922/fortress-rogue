@@ -30,7 +30,7 @@ import { DEFAULT_DELAYS } from '../data/delays';
 import { atkValue, skillStats, statSkillText } from './skillInfo';
 import { RED_STAR_SKILL, applyLevel, redStarSkillMult } from '../core/battle';
 import { EVO_MARK, evoName, signatureOf, evolutionPlan, evolutionText, evolvedTiers, evolveWeapon, evolvedWeapons } from '../data/evolutions';
-import { STAR_MAX, TEAM_SIZE, assignHero, soulCount, equipBest, equipGear, equippedBy, gearById, slotEquip, materialCount, inTeam, isAutoUnit, sellGear, setAutoUnit, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
+import { STAR_MAX, TEAM_SIZE, assignHero, soulCount, equipBest, equipGear, equippedBy, gearById, slotEquip, materialCount, inTeam, isAutoUnit, sellGear, sellSelectedGear, setAutoUnit, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
 import { baseBonus, uniqueInactive, effectAmount, effectLabel, gearLv, gearPower, gearSlot, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainText, mainValue, optValue, plusLabel, sellPrice } from '../meta/gear';
 import type { GearItem } from '../meta/gear';
 import { GEAR_MAIN, GEAR_MAX_LV } from '../data/gear';
@@ -60,6 +60,7 @@ import { gearIcon, optIcon, uiGearIcon, UI_GEAR, UI_GEAR_SHEET_KEY } from './gea
 import { pairHint, partnersOf, partyHints, teamSynergy } from '../meta/synergy';
 import { TEAM_EXAMPLES } from '../data/synergies';
 import { hasPortrait } from '../data/portraits';
+import { growthBurst } from './growthFx';
 import { portraitInBox, showPortraitFull } from './portrait';
 import { COLORS, NeonButton, drawBar, drawCard, drawFrame, drawRibbon, headerBar, linkIconRow, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn, openZoomText, zoomArea } from './widgets';
 import { currencyIcon, walletBar } from './currency';
@@ -987,6 +988,7 @@ export class SelectScene extends Phaser.Scene {
         audio.select();
         this.openHero(u.uid);
       });
+      if (u.isNew) c.add(textJP(this,x + CARD.w - 9,y + 8,'NEW',16,COLORS.yellow).setOrigin(1,0).setStroke('#25152b',4).setName('new-'+u.uid));
       zone.setName(`tank-${id}`);
       c.add(zone);
     });
@@ -1100,6 +1102,11 @@ export class SelectScene extends Phaser.Scene {
   private openHero(uid: string, tab: 'grow' | 'info' = this.heroTab) {
     const u = unitById(save, uid);
     if (!u) return;
+    if (u.isNew) {
+      delete u.isNew;
+      persist();
+      this.drawGrid();
+    }
     this.heroTab = tab;
     const id = u.tank;
     const tank = TANKS[id];
@@ -1116,19 +1123,20 @@ export class SelectScene extends Phaser.Scene {
     const lx = x + 40;
     const pg = this.add.graphics();
     const art = hasPortrait(id);
-    drawCard(pg, lx - 10, y + 84, 340, 250, tank.rarity, art ? {} : { pedestal: { x: lx + 160, y: y + 316, w: 180 } });
+    const extra = tab === 'grow' && art ? 66 : 0;
+    drawCard(pg, lx - 10, y + 84, 340, 250 + extra, tank.rarity, art ? {} : { pedestal: { x: lx + 160, y: y + 316, w: 180 } });
     c.add(pg);
     if (art) {
-      portraitInBox(this, c, id, lx - 7, y + 87, 334, 244, { focusY: 0.04, zoom: 1.12, onTap: () => showPortraitFull(this, id) }).setName('hero-portrait');
+      portraitInBox(this, c, id, lx - 7, y + 87, 334, 244 + extra, { focusY: 0.04, zoom: 1.12, onTap: () => showPortraitFull(this, id) }).setName('hero-portrait');
     }
-    const model = menuHero(this, lx + (art ? 275 : 160), y + (art ? 326 : 316), id, art ? 3.45 : 6, !insight);
+    const model = menuHero(this, lx + (art ? 275 : 160), y + extra + (art ? 326 : 316), id, art ? 3.45 : 6, !insight);
     c.add(model);
     insightEye(model, id, insight?.q);
     if (tank.rarity === 'SSR') sparkles(this, c, lx - 10, y + 84, 340, 250);
     c.add(textPX(this, lx + 46, y + 97, tank.rarity, 18, col).setStroke('#1a0e06', 4));
     c.add(textJP(this, lx + 322, y + 92, tank.role, 17, COLORS.text).setOrigin(1, 0).setStroke('#1a0e06', 4));
     heroTypeIcon(this, id, lx + 20, y + 112, 42, c);
-    c.add(starRow(this, lx + 4, y + 295, u.stars, 24));
+    c.add(starRow(this, lx + 4, y + 295 + extra, u.stars, 24));
     // 主な性能（大きく4つ。残りは「くわしく」）
     const big: [string, string, boolean][] = [
       ['HP', `${eff.maxHp}`, eff.maxHp > tank.maxHp],
@@ -1140,16 +1148,16 @@ export class SelectScene extends Phaser.Scene {
     const BIG_ICON: GearKey[] = ['hp', 'atk', 'def', 'spd'];
     if (tab === 'grow') big.forEach(([label, val, up], k) => {
       const sx = lx + (k % 2) * 172;
-      const sy = y + 348 + Math.floor(k / 2) * 40;
+      const sy = y + 348 + extra + Math.floor(k / 2) * 36;
       const bi = optIcon(this, sx + 12, sy + 13, BIG_ICON[k], 24);
       if (bi) c.add(bi);
       c.add(textJP(this, sx + (bi ? 28 : 0), sy + 2, label, bi ? 18 : 21, COLORS.dim));
       c.add(textJP(this, sx + 158, sy - 2, val, 24, up ? COLORS.green : COLORS.text).setOrigin(1, 0));
     });
     const gearNote = equipped ? `${owner === 0 ? 'リーダー' : '仲間' + owner}の装備を含む能力値` : '控えのため装備なしの能力値';
-    c.add(textJP(this, lx, y + (tab === 'grow' ? 432 : 352), gearNote, 18, COLORS.dim).setName('hero-gear-note'));
+    c.add(textJP(this, lx, y + (tab === 'grow' ? 422 + extra : 352), gearNote, 18, COLORS.dim).setName('hero-gear-note'));
     if (insight) {
-      const effect = textJP(this, lx, y + (tab === 'grow' ? 474 : 394), '閃き　' + insightText(insight), 20, COLORS.cyan);
+      const effect = textJP(this, lx, y + (tab === 'grow' ? 454 + extra : 394), '閃き　' + insightText(insight), 20, COLORS.cyan);
       if (effect.width > 330) effect.setScale(330 / effect.width);
       c.add(effect);
     }
@@ -1260,18 +1268,36 @@ export class SelectScene extends Phaser.Scene {
       c.add(name);
       const maxed = sl >= PROGRESSION.skillMax;
       const perk = masterSkill(tank.id, styled[wid] ?? w).mastery;
-      const note = textJP(this, rx + 28, ry + 47, `${maxed ? '★発動中' : 'Lv5'}　${perk.label}`, 18, maxed ? COLORS.yellow : COLORS.dim).setOrigin(0, 0.5);
-      if (note.width > 410) note.setScale(410 / note.width);
+      const emblem = this.add.star(rx + 43, ry + 44, 5, 7, 14, maxed ? COLORS.yellow : 0x49385a)
+        .setStrokeStyle(2, maxed ? 0xfff1b2 : 0xb19973);
+      c.add(emblem);
+      const note = textJP(this, rx + 65, ry + 47, `${maxed ? '発動中' : 'Lv5で解放'}　${perk.label}`, 17, maxed ? COLORS.yellow : COLORS.dim).setOrigin(0, 0.5);
+      if (note.width > 370) note.setScale(370 / note.width, 1);
+      if (!maxed) {
+        const at = (level: number) => {
+          const skill = level === PROGRESSION.skillMax ? masterSkill(tank.id, styled[wid] ?? w) : styled[wid] ?? w;
+          return skillStats(skill, {firepower, lv:level, turnCd:cooldownTurns(skill, DEFAULT_DELAYS), starMult:redStarSkillMult(u.stars), defense:tank.defense});
+        };
+        const now = at(sl), future = at(sl + 1);
+        const change = future.findIndex((v,i) => v !== now[i]);
+        const left = now[change] ?? '追加';
+        const right = future[change] ?? '';
+        const prefix = left.match(/^[^0-9]+/)?.[0] ?? '';
+        const desc = change < 0 ? '次 Lv' + (sl + 1) : left + ' → ' + (right.startsWith(prefix) ? right.slice(prefix.length) : right);
+        const diff = textJP(this, rx + 450, ry + 49, desc, 16, COLORS.green).setOrigin(0,.5);
+        if (diff.width > 172) diff.setScale(172/diff.width,1);
+        c.add(diff);
+      }
       c.add(note);
       // スキルLv：■を並べて一目で（数字も添える）
       const pipX = rx + 450;
       const pg = this.add.graphics();
       for (let i = 0; i < PROGRESSION.skillMax; i++) {
         pg.fillStyle(maxed ? COLORS.yellow : i < sl ? COLORS.green : 0x3a3048, 1);
-        pg.fillRoundedRect(pipX + i * 22, ry + 22, 18, 20, 3);
+        pg.fillRoundedRect(pipX + i * 22, ry + (maxed ? 22 : 12), 18, 18, 3);
       }
       c.add(pg);
-      c.add(textJP(this, pipX + PROGRESSION.skillMax * 22 + 6, ry + 32, `Lv${sl}`, 22, sl > 1 ? COLORS.green : COLORS.dim).setOrigin(0, 0.5));
+      c.add(textJP(this, pipX + PROGRESSION.skillMax * 22 + 6, ry + (maxed ? 32 : 20), `Lv${sl}`, 22, sl > 1 ? COLORS.green : COLORS.dim).setOrigin(0, 0.5));
       const rz = this.add.zone(rx + 12 + (W - 140) / 2, ry + 32, W - 140, 64).setInteractive({ useHandCursor: true }).setName(`skill-info-${k}`);
       rz.on('pointerdown', () => this.openSkillDetail(u, wid, firepower));
       c.add(rz);
@@ -1438,7 +1464,18 @@ export class SelectScene extends Phaser.Scene {
       persist();
       this.refresh();
       this.openTrain(uid);
-      if (this.modal) upgradeFlash(this, this.modal.c, x + 220, y + 200, msg);
+      if (!this.modal) return;
+      upgradeFlash(this, this.modal.c, x + 220, y + 200, msg);
+      if (unitLevel(u) > lv) {
+        const slot = save.team.find(s => s.unit === uid);
+        const mods = slot ? slotGearMods(save, slot) : gearSetMods([], traineeOf(save, uid)?.insight);
+        const base = effectiveTankDef(u.tank, slot?.pilot ?? undefined, awakening(u), 0, mods);
+        const from = applyLevel(base, lv), to = applyLevel(base, unitLevel(u));
+        const gain = textJP(this, x+220, y+260, `HP +${to.maxHp-from.maxHp}　攻撃力 +${atkValue(to.firepower)-atkValue(from.firepower)}`, 23, COLORS.green)
+          .setOrigin(.5).setStroke('#071828',6).setName('level-gain');
+        this.modal.c.add(gain);
+        this.tweens.add({targets:gain, y:gain.y-24, alpha:0, delay:1400, duration:500, onComplete:()=>gain.destroy()});
+      }
     };
     c.add(sectionTitle(this, bx, y + 70, '経験の書を選ぶ', 700));
     c.add(textJP(this, bx + 695, y + 70, 'ボタンの外で離すと取り消し', 17, COLORS.dim).setOrigin(1, 0));
@@ -1616,6 +1653,7 @@ export class SelectScene extends Phaser.Scene {
         this.openHero(uid);
         const ok = this.add.container(640, 300).setDepth(300);
         const rg = this.add.graphics();
+        growthBurst(this, ok, 0, 0);
         drawRibbon(rg, 0, 0, 420, 80, COLORS.yellow);
         ok.add([rg, textJP(this, 0, 0, `覚醒！ ${starLabel(u.stars)}`, 40, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 8)]);
         sparkles(this, ok, -220, -60, 440, 120, 0xffe8a8, 8);
@@ -1640,6 +1678,44 @@ export class SelectScene extends Phaser.Scene {
   /** 装備の選択：部位（武器・防具・装飾品）ごとに持っている装備を並べ、選ぶと右に詳しく。装備・はずす・売る・ロック */
   /** 「おまかせ」を押したあとに1度だけ出す一言 */
   private gearBestNote: string | null = null;
+
+  private openSale(items: GearItem[]) {
+    const selected = new Set<string>();
+    const display = (confirm: boolean) => {
+      const {c} = this.openModal(confirm ? '売却の確認' : 'まとめて売る');
+      const chosen = items.filter(g => selected.has(g.uid));
+      const coins = chosen.reduce((n,g) => n + sellPrice(g), 0);
+      const shown = confirm ? chosen : items;
+      c.add(textJP(this,640,118,confirm ? '売却した装備は元に戻せません' : 'このページで売る装備を選択　装備中・ロック中は対象外',22,confirm ? COLORS.red : COLORS.dim).setOrigin(.5));
+      shown.forEach((g,i)=>{
+        const disabled = !!g.lock || equippedBy(save,g.uid)>=0;
+        const chosen = selected.has(g.uid);
+        const x=270+i%3*370, y=202+Math.floor(i/3)*112;
+        const name = (items.indexOf(g) + 1) + '. ' + PILOTS[g.id].name + plusLabel(g);
+        const b = new NeonButton(this,x,y,{simple:true,w:350,h:98,size:19,label:(chosen?'✓ ':'')+name,
+          sub:disabled ? (g.lock?'ロック中':'装備中') : `${gearRarity(g)}　Lv${gearLv(g)}　${sellPrice(g)}金`,
+          onPress:()=>{
+            if(confirm || disabled) return;
+            if(chosen) selected.delete(g.uid); else selected.add(g.uid);
+            display(false);
+          }}).setName('sale-'+g.uid).setSelected(chosen).setEnabled(!disabled);
+        c.add(b);
+      });
+      c.add(textJP(this,640,522,`${chosen.length}点　合計 ${coins}金`,25,COLORS.yellow).setOrigin(.5).setName('sale-total'));
+      c.add(new NeonButton(this,440,603,{w:260,h:68,label:confirm?'選び直す':'装備へ戻る',onPress:()=>confirm?display(false):this.openEquip()}).setName('sale-back'));
+      c.add(new NeonButton(this,840,603,{w:300,h:68,commitOnUp:true,label:confirm?'売却を確定':'確認へ',primary:confirm,onPress:()=>{
+        if (!confirm) return display(true);
+        if (sellSelectedGear(save,Array.from(selected))) {
+          this.gearBestNote = chosen.length + '点売却　+' + coins + '金';
+          persist();
+          this.gearFocus=null;
+          this.refresh();
+        }
+        this.openEquip();
+      }}).setName(confirm?'sale-confirm':'sale-review').setEnabled(chosen.length>0));
+    };
+    display(false);
+  }
 
   private openEquip(part: GearSlot = this.gearPart, followUid?: string | null) {
     const uid = unitOfSlot(save, save.team[this.slot]).uid;
@@ -1794,9 +1870,13 @@ export class SelectScene extends Phaser.Scene {
       },
     }).setName('gear-best');
     c.add(best);
+    c.add(new NeonButton(this,x+494,y+606,{simple:true,w:170,h:58,label:'まとめて売る',size:19,accent:COLORS.magenta,onPress:()=>this.openSale(pageItems)})
+      .setName('gear-sell-many').setEnabled(pageItems.some(g=>!g.lock && equippedBy(save,g.uid)<0)));
     if (canBest) this.tweens.add({ targets: best, scaleX: 1.05, scaleY: 1.05, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     if (this.gearBestNote) {
-      c.add(textJP(this, x + 230, y + 598, this.gearBestNote, 18, COLORS.green).setOrigin(0, 0.5).setStroke('#0e0814', 4).setName('gear-best-note'));
+      const message = textJP(this, x + 225, y + 598, this.gearBestNote, 17, COLORS.green).setOrigin(0, 0.5).setStroke('#0e0814', 4).setName('gear-best-note');
+      if (message.width > 177) message.setScale(177/message.width);
+      c.add(message);
       this.gearBestNote = null;
     }
     if (this.gearFilter) {
@@ -1843,9 +1923,11 @@ export class SelectScene extends Phaser.Scene {
         const li = uiGearIcon(this, cx + 16, cy + 92, 'lock', 22);
         c.add(li ? li.setName('gear-card-lock') : textJP(this, cx + 8, cy + 84, 'ロック', 14, COLORS.yellow));
       }
+      if (gi.isNew) c.add(textJP(this,cx+cw-7,cy+31,'NEW',15,COLORS.yellow).setOrigin(1,0).setStroke('#0e0814',4).setName('new-'+gi.uid));
       const zone = this.add.zone(cx + cw / 2, cy + ch / 2, cw, ch).setInteractive({ useHandCursor: true });
       bindCard(zone, g, () => {
-        if (this.gearFocus === gi.uid) return;
+        if (gi.isNew) { delete gi.isNew; persist(); }
+        else if (this.gearFocus === gi.uid) return;
         audio.select();
         this.gearFocus = gi.uid;
         this.openEquip();

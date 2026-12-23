@@ -2674,7 +2674,21 @@ export class BattleScene extends Phaser.Scene {
         else if (f === 'venom' || f === 'shatter') g.fillCircle(z.x,z.y,z.rx).strokeCircle(z.x,z.y,z.rx);
         else g.fillRect(z.x-z.rx,z.y-z.ry,z.rx*2,z.ry*2).strokeRect(z.x-z.rx,z.y-z.ry,z.rx*2,z.ry*2);
       }
-      g.lineStyle(2, 0xffebba, 1).strokeCircle(warning.aim.x, warning.aim.y, 20);
+      const { x, y } = warning.aim;
+      const pulse = powerSaveOn() ? 0 : Math.sin(this.time.now / (warning.ready ? 78 : 175));
+      const radius = 21 + pulse * 3;
+      g.lineStyle(warning.ready ? 3 : 2, warning.weakened ? 0x90ffe1 : 0xffebba, 1).strokeCircle(x, y, radius);
+      // 追尾は照準、固定は内向きの印。必中は盾を描く。
+      if (warning.mode === '追尾') {
+        for (const d of [-1, 1]) {
+          g.lineBetween(x + 10*d, y, x + 30*d, y);
+          g.lineBetween(x, y + 10*d, x, y + 30*d);
+        }
+      } else if (warning.mode === '固定') {
+        g.fillStyle(0xfff2ae).fillTriangle(x - 7, y - 36, x + 7, y - 36, x, y - 25);
+      } else {
+        g.beginPath().moveTo(x - 9,y - 9).lineTo(x + 9,y - 9).lineTo(x + 8,y + 4).lineTo(x,y + 12).lineTo(x - 8,y + 4).closePath().strokePath();
+      }
     }
     const strike = this.battle.bossStrike;
     if (!strike) {

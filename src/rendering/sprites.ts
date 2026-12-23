@@ -24,7 +24,7 @@ export function unitImage(scene: Phaser.Scene, x: number, y: number, id: TankId,
   return img;
 }
 /** ホームと編成用。攻撃は一度だけ、その後は本人の待機モーションを繰り返す。 */
-export function menuHero(scene: Phaser.Scene, x: number, y: number, id: TankId, size: number, attack = false) {
+export function menuHero(scene: Phaser.Scene, x: number, y: number, id: TankId, size: number, attack: boolean | (() => void) = false) {
   const img = unitImage(scene, x, y, id, 0, size * PORTRAIT_SCALE);
   const play = () => {
     const sheet = sheetFor(id);
@@ -32,9 +32,17 @@ export function menuHero(scene: Phaser.Scene, x: number, y: number, id: TankId, 
     const shot = sheet.anims.attack;
     const intro = attack && shot.frames > 1 ? shot.frames / shot.fps : 0;
     const start = scene.time.now;
-    let frame = -1;
+    let frame = -1, cycle = -1;
     const update = () => {
-      const time = (scene.time.now - start) / 1000;
+      const elapsed = (scene.time.now - start) / 1000;
+      const drill = typeof attack === 'function';
+      const period = intro + 2.4;
+      const phase = elapsed + x / 600;
+      const time = drill ? phase % period : elapsed;
+      if (drill && time >= intro * .55 && cycle !== Math.floor(phase / period)) {
+        cycle = Math.floor(phase / period);
+        attack();
+      }
       const { index } = time < intro ? frameAt(sheet, 'attack', time) : frameAt(sheet, 'idle', time - intro);
       if (frame !== index) {
         frame = index;

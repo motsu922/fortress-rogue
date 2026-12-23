@@ -68,6 +68,7 @@ export class SettingsScene extends Phaser.Scene {
         settings.haptics = !settings.haptics;
         if (settings.haptics) haptic('medium');
       }],
+      ['クリア済みの演出・会話', () => settings.skipRepeat ? 'スキップ' : '見る', () => (settings.skipRepeat = !settings.skipRepeat)],
       ['性能表示（FPS）', () => (settings.showFps ? 'ON' : 'OFF'), () => (settings.showFps = !settings.showFps)],
       // 赤★6まで育てたキャラが召喚で出たとき（DECISIONS 419）。所持データに入れる
       ['赤★6の再召喚', () => (orbAutoOn(save) ? 'オーブの欠片に変える' : '魂として持つ'), () => {
@@ -76,7 +77,7 @@ export class SettingsScene extends Phaser.Scene {
       }],
     ];
     rows.forEach(([label, value, toggle], i) => {
-      const y = 116 + i * 52;
+      const y = 99 + i * 47;
       textJP(this, 360, y, label, 24, COLORS.text).setOrigin(0, 0.5);
       const b = new NeonButton(this, 800, y, {
         w: 300,

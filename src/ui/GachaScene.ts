@@ -30,6 +30,7 @@ import { effectText, mainShort, gearLv } from '../meta/gear';
 import { GEAR_KEY, GEAR_MAIN } from '../data/gear';
 import { loadMenuBg, menuBg } from './menuBg';
 import { services } from './services';
+import { confirmGems } from './gemConfirm';
 import { COLORS, NeonButton, drawCard, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn, linkIconRow, zoomArea } from './widgets';
 import { atkValue, skillStats, statSkillText } from './skillInfo';
 import { styledWeapons } from '../data/basicStyles';
@@ -209,7 +210,7 @@ export class GachaScene extends Phaser.Scene {
       sub: GACHA.freePulls ? '無料（テスト）' : `ダイヤ ${GACHA.costSingle}`,
       size: 26,
       accent,
-      onPress: () => this.doPull(1),
+      onPress: () => confirmGems(this,'英雄召喚　1回',pullCost(1),()=>this.doPull(1)),
     });
     const ten = new NeonButton(this, tenX, 652, {
       w: bw,
@@ -221,7 +222,7 @@ export class GachaScene extends Phaser.Scene {
       size: 26,
       accent: COLORS.yellow,
       fill: 0x5a4018,
-      onPress: () => this.doPull(10),
+      onPress: () => confirmGems(this,'英雄召喚　10連',pullCost(10),()=>this.doPull(10)),
     });
     one.setEnabled(save.gems >= pullCost(1)).setName('pull-1');
     ten.setEnabled(save.gems >= pullCost(10)).setName('pull-10');
