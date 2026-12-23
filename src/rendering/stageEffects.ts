@@ -1,3 +1,4 @@
+import type { SceneryTheme } from '../background/pixelScenery';
 import Phaser from 'phaser';
 import type { Battle } from '../core/battle';
 import type { TankView } from './tankView';
@@ -16,7 +17,7 @@ type Burst = {
 };
 
 // 物理判定は変えず、接地・発射・地形破壊の発生位置にだけ動きを足す。
-export class MeadowEffects {
+export class StageEffects {
   private ground: Phaser.GameObjects.Graphics;
   private dust: Phaser.GameObjects.Graphics;
   private lights: Phaser.GameObjects.Image[] = [];
@@ -25,7 +26,11 @@ export class MeadowEffects {
   private bursts: Burst[] = [];
   private clock = 0;
   private used = 0;
-  constructor(private scene: Phaser.Scene) {
+  constructor(
+    private scene: Phaser.Scene,
+    private theme: SceneryTheme,
+    readonly stage: string,
+  ) {
     this.ground = scene.add.graphics().setDepth(12);
     this.dust = scene.add.graphics().setDepth(18);
   }
@@ -112,8 +117,13 @@ export class MeadowEffects {
     }
     // 草先を揺らす。爆発後の穴には草を描かない。
     const strength = 1 - focus * 0.85;
+    const moon = this.theme === 'twilightHighland',
+      dusk = this.theme === 'sunsetCanyon',
+      sky = this.theme === 'skyRuins';
+    const light = moon ? 0x83baff : dusk ? 0xff9a39 : sky ? 0xcafaff : 0xffdb67;
+    const plant = moon ? 0x7378cc : dusk ? 0xcb813e : sky ? 0x73bd85 : 0x94bd32;
     for (let x = 18; x < t.width; x += amount < 0.5 ? 19 : 11) {
-      const y = t.firstSolidBelow(x, Math.floor(t.height * 0.55));
+      const y = t.firstSolidBelow(x, this.theme === 'dayMeadow' ? Math.floor(t.height * 0.55) : 0);
       if (y < 0 || t.get(x, y) !== Material.Grass) continue;
       let swing = Math.sin(x * 0.071 + this.clock * 2.3) * 1.5 + Math.sign(b.wind);
       for (const hit of this.bursts) {
@@ -122,8 +132,10 @@ export class MeadowEffects {
         const distance = hit.kind === 'blast' ? hit.r * 2.4 : 17;
         if (Math.abs(y - hit.y) < 30 && Math.abs(dx) < distance) swing += Math.sign(dx) * 6 * (1 - hit.age / 0.48);
       }
-      g.fillStyle(0x94bd32, 0.9).fillTriangle(x - 2, y, x + 1, y, x + Math.round(swing), y - 6 - (x % 5));
-      if (x % 9 === 0 || x % 17 === 0) {
+      g.fillStyle(plant, 0.9).fillTriangle(x - 2, y, x + 1, y, x + Math.round(swing), y - 6 - (x % 5));
+      if ((moon || dusk) && x % 5 === 0) {
+        g.fillStyle(light, 0.9).fillTriangle(x - 2, y, x + 2, y, x + (moon ? 1 : Math.round(swing)), y - 6 - (x % 5));
+      } else if (!moon && !dusk && (x % 9 === 0 || x % 17 === 0)) {
         const tip = x + Math.round(swing * 0.7);
         g.lineStyle(1, 0x47762e).lineBetween(x, y, tip, y - 8);
         g.fillStyle(x % 3 === 0 ? 0xffefd3 : 0xffada3)
@@ -132,14 +144,17 @@ export class MeadowEffects {
         g.fillStyle(0xffbd36).fillRect(tip, y - 9, 1, 2);
       }
       if (day && x % 13 === 0)
-        this.glow(x, y, 72, 22, 0xffdb67, strength * (0.14 + 0.09 * Math.sin(x * 0.24 + this.clock)));
+        this.glow(x, y, 72, 22, light, strength * (0.14 + 0.09 * Math.sin(x * 0.24 + this.clock)));
     }
     if (day) {
       for (let i = 0; i < 3; i++) {
         const x = 130 + i * 330 + 16 * Math.sin(this.clock * 0.47 + i);
-        this.glow(x, 365, 260, 128, 0xffde80, 0.16 * strength);
-        g.fillGradientStyle(0xfff7bc, 0xfff7bc, 0xfff7bc, 0xfff7bc, 0.065 * strength, 0.05 * strength, 0, 0);
-        g.fillTriangle(x - 200, 72, x - 118, 72, x + 34, 412);
+        const floor = t.firstSolidBelow(x, 0);
+        if (floor < 0) continue;
+        this.glow(x, floor - 25, 260, 128, light, 0.16 * strength);
+        if (moon) continue;
+        g.fillGradientStyle(light, light, light, light, 0.065 * strength, 0.05 * strength, 0, 0);
+        g.fillTriangle(x - 200, floor - 328, x - 118, floor - 328, x + 34, floor + 12);
       }
     }
     for (let i = this.bursts.length - 1; i >= 0; i--) {
@@ -167,7 +182,11 @@ export class MeadowEffects {
           const u = x + r * Math.sin(j * 4) * 0.95;
           const v = t.firstSolidBelow(u, y - r * 0.5);
           if (v < 0 || v - y > r * 1.3) continue;
-          d.fillStyle(0x755d55, 0.24 * (1 - p)).fillCircle(u + p * b.wind * 5, v - 32 * p - 5 * j, 4 + 7 * p);
+          d.fillStyle(moon ? 0x766590 : sky ? 0xaabdd3 : 0x755d55, 0.24 * (1 - p)).fillCircle(
+            u + p * b.wind * 5,
+            v - 32 * p - 5 * j,
+            4 + 7 * p,
+          );
           d.fillStyle(j % 2 ? 0xffb133 : 0xff6030, 1 - p).fillRect(u, v - 1, 3, 2);
           d.fillStyle(0xffca61, 1 - p).fillRect(u + p * b.wind * 5, v - 38 * p, 1.5, 2);
         }
@@ -181,7 +200,7 @@ export class MeadowEffects {
         const v = y - r * q * (1 - q) * (3 + Math.sin(j) * 1.4);
         if (t.get(u, v)) continue;
         const leaf = j % 3 !== 0;
-        d.fillStyle(leaf ? (j % 2 ? 0x9bce3c : 0x528832) : 0x966544, 1 - q * q);
+        d.fillStyle(leaf ? (j % 2 ? plant : moon ? 0xa2ceff : dusk ? 0xf9ba59 : 0x528832) : 0x966544, 1 - q * q);
         if (leaf) d.fillTriangle(u, v, u + 4, v + Math.sin(q * 10 + j) * 3, u + 1, v + 2);
         else d.fillRect(u, v, 2, 2);
       }

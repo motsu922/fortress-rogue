@@ -1,3 +1,4 @@
+import type {SceneryTheme} from '../background/pixelScenery';
 import { Material } from '../terrain/terrain';
 import type { Rect, Terrain } from '../terrain/terrain';
 
@@ -82,7 +83,7 @@ export class TerrainPainter {
   private scorch: Uint8Array;
   private tex: GroundTextures | null = null;
 
-  constructor(terrain: Terrain, canvas?: HTMLCanvasElement, private meadow = false) {
+  constructor(terrain: Terrain, canvas?: HTMLCanvasElement, private scenery?: SceneryTheme) {
     this.terrain = terrain;
     this.canvas = canvas ?? document.createElement('canvas');
     this.canvas.width = terrain.width;
@@ -130,7 +131,7 @@ export class TerrainPainter {
     const x0 = Math.max(0, r.x - 2);
     const y0 = Math.max(0, r.y - 2 - blades);
     const x1 = Math.min(t.width, r.x + r.w + 2);
-    const y1 = Math.min(t.height, r.y + r.h + (this.meadow ? 49 : 2));
+    const y1 = Math.min(t.height, r.y + r.h + (this.scenery ? 49 : 2));
     const w = x1 - x0;
     const h = y1 - y0;
     if (w <= 0 || h <= 0) return;
@@ -236,13 +237,14 @@ export class TerrainPainter {
         d[o] = rr * k + sc * 18;
         d[o + 1] = gg * k;
         d[o + 2] = bb * k;
-        if (this.meadow) {
+        if (this.scenery) {
           // 土の上端は日なた、奥は青みのある影。深さは既存の48セルの範囲で算出。
           const deep = up / 48;
           const sun = Math.max(0, 1 - up / 9) * (1 - sc);
-          d[o] = rr * k * (1 - .17 * deep) + sc * 24 + sun * 25;
-          d[o + 1] = gg * k * (1 - .09 * deep) + deep * 3 + sun * 16;
-          d[o + 2] = bb * k + deep * 17 + sun * 2;
+          const dusk = this.scenery==='sunsetCanyon', moon=this.scenery==='twilightHighland', sky=this.scenery==='skyRuins';
+          d[o] = rr * k * (1 - .17 * deep) + sc * 24 + sun * (moon?7:dusk?38:25);
+          d[o + 1] = gg * k * (1 - .09 * deep) + deep * 3 + sun * (sky?31:moon?22:16);
+          d[o + 2] = bb * k + deep * (moon?25:17) + sun * (moon?51:sky?29:2);
         }
         d[o + 3] = 255;
       }

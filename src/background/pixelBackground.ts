@@ -1,3 +1,4 @@
+import { sceneryTheme,sceneryOffset,animateScenery } from './pixelScenery';
 import type { BackgroundThemeId, BaseThemeId } from '../data/stages';
 import { baseTheme } from '../data/stages';
 import { BG_ART, bgLayerUrl } from '../data/backgroundArt';
@@ -544,7 +545,7 @@ function buildFromImages(far: HTMLImageElement, mid: HTMLImageElement | null, ar
 /** 背景の共通インターフェース（シーン側から使う） */
 export interface Backdrop {
   lastRenderMs: number;
-  setMeadowWind?(wind: number | null): void;
+  setStageWind?(wind: number | null, stage?: string): void;
   setQuality(q: 'high' | 'low'): void;
   setView(nx: number, ny: number, zoom: number): void;
   flash(strength: number): void;
@@ -564,10 +565,12 @@ export class PixelBackground implements Backdrop {
   private view = { nx: 0.5, ny: 0.5, zoom: 2 };
   private smooth = { nx: 0.5, ny: 0.5 };
   private flashLevel = 0;
-  private meadowWind: number | null = null;
+  private stageWind: number | null = null;
   private breeze?: MeadowBreeze;
-  setMeadowWind(wind: number | null) {
-    this.meadowWind = wind;
+  private stage = '';
+  setStageWind(wind: number | null, stage = '') {
+    this.stage = stage;
+    this.stageWind = wind;
     if (wind === null) this.breeze = undefined;
   }
   private time = 0;
@@ -672,8 +675,9 @@ export class PixelBackground implements Backdrop {
     // カメラが右へ動くほど層が左へ（奥ほど小さく）
     const travel = 1400;
     const mid = b.layers[1]?.cv;
-    const meadow = this.theme === 'dayMeadow' && this.meadowWind !== null && mid?.width === 620 && mid.height === 211;
-    const step = meadow ? Math.floor(now / 100) : 0;
+    const scenery = this.theme && this.stageWind !== null && mid ? sceneryTheme(this.theme) : undefined;
+    const meadow = scenery === 'dayMeadow' && mid?.width === 620 && mid.height === 211;
+    const step = scenery ? Math.floor(now / 100) : 0;
     const pos: number[] = [];
     for (const l of b.layers) {
       const off = this.smooth.nx * travel * l.par + this.time * l.drift + (meadow && l === b.layers[0] ? step * .18 : 0);
@@ -684,7 +688,7 @@ export class PixelBackground implements Backdrop {
     // 省電力（DECISIONS 444）：前に描いた絵とまったく同じになるときは描き直さない（カメラが止まっている間など）
     const flashing = this.flashLevel > 0.02;
     const sig = `${this.pw}|${pos.join(',')}|${flashing ? this.flashLevel.toFixed(3) : ''}`;
-    const key = meadow ? sig + '/' + step : sig;
+    const key = scenery ? sig + '/' + this.stage + '/' + step : sig;
     if (b === this.drawnBuilt && key === this.drawnSig) {
       this.flashLevel *= Math.exp(-dt * 5);
       return;
@@ -693,15 +697,30 @@ export class PixelBackground implements Backdrop {
     this.drawnSig = key;
     ctx.drawImage(b.sky, 0, 0, this.pw, PH);
     b.layers.forEach((l, i) => {
-      const x = pos[i * 2];
-      const y = pos[i * 2 + 1];
+      const shift = scenery ? sceneryOffset(this.stage, scenery, i === 0) : undefined;
+      const x = pos[i * 2] + (shift?.x ?? 0);
+      const y = pos[i * 2 + 1] + (shift?.y ?? 0);
       if (meadow && i === 1) {
         this.breeze ??= new MeadowBreeze(l.cv);
-        this.breeze.draw(ctx, this.pw, x, step, this.meadowWind ?? 0);
+        this.breeze.draw(ctx, this.pw, x, step, this.stageWind ?? 0);
         return;
       }
+      if (scenery === 'skyRuins' && i === 1) {
+        // 浮島にかからない雲だけを原寸で切り出し、手前の遺跡よりゆっくり流す。
+        ctx.fillStyle = 'rgba(218,237,255,0.09)';
+        ctx.fillRect(0, 0, this.pw, PH);
+        ctx.globalAlpha = .72;
+        const drift = Math.floor(step * .5) + Math.round(x * .45);
+        for (let u = (drift % 540) - 540; u < this.pw; u += 540) {
+          ctx.drawImage(l.cv, 539, 85, 79, 36, u, 168, 79, 36);
+        }
+        ctx.globalAlpha = 1;
+      }
       const lw = l.cv.width;
-      for (let px = x; px < this.pw; px += lw) ctx.drawImage(l.cv, px, y);
+      for (let px = x > 0 ? x - lw : x; px < this.pw; px += lw) {
+        ctx.drawImage(l.cv, px, y);
+        if (scenery && scenery !== 'dayMeadow') animateScenery(ctx, scenery, i === 0, px, y, step);
+      }
     });
     if (flashing) {
       ctx.fillStyle = `rgba(255,210,160,${Math.min(0.45, this.flashLevel * 0.18)})`;

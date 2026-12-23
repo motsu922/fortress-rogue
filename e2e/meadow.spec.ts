@@ -55,7 +55,7 @@ for (const maximum of [false, true]) {
     const backdrop = page.locator('#bg');
     await expect(backdrop).toBeVisible();
     await expect(page.locator('#meadow3d,#landscape3d')).toHaveCount(0);
-    const active = await page.evaluate(() => Boolean((window as GameWindow).__battleScene['meadow']));
+    const active = await page.evaluate(() => Boolean((window as GameWindow).__battleScene['stageEffects']));
     expect(active).toBe(!maximum);
     if (!maximum) {
       // カメラを止めたまま背景の羽根が動くことを確認。
