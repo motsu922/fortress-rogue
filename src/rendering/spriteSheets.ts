@@ -150,11 +150,41 @@ export function heightNorm(lookup: string): number {
   return UNIT_SCALE_NORM[lookup.split('@')[0]] ?? 1;
 }
 
+/**
+ * 狙っている間に止めるコマ（構えの行の何コマ目まで再生するか）。
+ * 構えの行の最後のコマが、もう斬っている・撃っている絵になっている者だけ、その手前の構えで止める
+ * （有輝さん「狙ってる時に、もう剣を振りかざしてるアニメーションになってて、なんかちょっとおかしい」DECISIONS 663）。
+ * 素材を取り込み直すと manifest の値は戻るので、ここで上書きする。
+ */
+export const AIM_HOLD_FRAMES: Record<string, number> = {
+  guardian: 2, // アルト：最後のコマが剣の振り抜き（斬撃の弧つき）
+  gambler: 2, // 斬撃の白い筋
+  acrobat: 2, // 宙返りで飛びかかっている
+  hood_sword: 2, // 突きの姿勢
+  crimson_sword: 2, // 剣を頭の後ろへ振りかざす
+  baldo: 2, // 剣を高く振りかざす
+  olga: 2, // 雷を放っている
+  vulcan: 2, // 魔法の弾を放っている
+  dusk_mage: 2, // 杖の先で炸裂
+  moon_witch: 2, // 杖の先で炸裂
+  star_princess: 2, // 大きな星の炸裂
+  life_mage: 2, // 火の玉が杖を離れている
+  dragonblood_shaman: 2, // 火の玉が杖を離れている
+  gold_alchemist: 2, // 光の粒を投げている
+  firework_maker: 2, // 発射の火花
+  quick_gunner: 2, // 銃口の火花
+  dragon: 2, // 火を吐いている
+  orc_warrior: 2, // 斧を振りかぶる
+  cyclops: 2, // 棍棒を振りかぶる
+};
+
 export function registerSheet(lookup: string, key: string, rawDef: SheetDef, textureWidth: number) {
   const k = heightNorm(lookup);
   const def = k === 1 ? rawDef : { ...rawDef, scale: (rawDef.scale ?? 0.5) * k };
   const anims = { ...DEFAULT_ANIMS };
   for (const n of ANIM_NAMES) if (def.animations?.[n]) anims[n] = { ...DEFAULT_ANIMS[n], ...def.animations[n] };
+  const hold = AIM_HOLD_FRAMES[lookup.split('@')[0]];
+  if (hold && anims.aim.frames > hold) anims.aim = { ...anims.aim, frames: hold };
   sheets.set(lookup, { key, def, anims, cols: Math.max(1, Math.floor(textureWidth / def.frameWidth)) });
 }
 
