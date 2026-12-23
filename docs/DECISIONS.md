@@ -4835,3 +4835,15 @@ npm test 1140件成功・17件スキップ、npm run build 成功。tests/storyB
 - 素材は PixelLab の vfx（無料）で作り、art/source/vfx に元を残す。tools/art/skill_pixels.py が明るさを技の色（空・主色・光・白、ACCENTS と同じ値）の段に置き換え、public/fields/skills/px と src/data/skillPixels.ts を書き出す。暗い所は空の色のまま（下端を0に固定）にし、煙などが濁った塊にならないようにした。
 - 対応：drake 爆発、wolf 氷柱、abyss・skull 黒い穴、curtain・stars・flower 星の瞬き、lyre きらめき、banner・wings 光の柱、spear 落雷、phoenix 地面の爆発、tome 電撃、night 爆発、prism・flare 小さな衝撃。表示倍率は小さい素材3倍、大きい素材2倍。
 - e2e の SSR 専用演出10件で、魔法陣が出ることと炸裂が一度出ることを確かめ、炸裂の途中で止めた画面（ssr-<film>-px.png）を撮る。
+
+## 660. 章ボス12体の戦闘の絵を PixelLab の6動作に作り直す（2026-12-23）
+
+「ボスのデザインをすべてpixellabで作り直して」「ボスのアニメーションは細かく作り込んで欲しい」。章ボス（1-6〜12-6）の戦闘の絵を、1枚絵（public/bosses/*.png、動かない）から、PixelLab で描いた立ち姿（art/source/pixellab/chapter_boss_N_start.png）を元に作った動きのシートに替えた。会話の立ち絵（public/bosses/*.webp）はそのまま。
+
+- 動き：待機・歩き・攻撃・詠唱・被弾・倒れる の6本を、ボスごとに 16コマ（pixminimax、右下向き）で作った。被弾は「倒れる」と別に作る。12体×6本＋作り直し3本＝75本（150回分）。
+- 見直しで外したコマ：1 の詠唱の赤い閃光（3〜8）、2・8 の被弾の赤い光（3）、7 の被弾の後半（色が変わる）、12 の被弾の桃色の光線（3〜5）、6 が煙になって消えた空のコマ。6（影の竜）は歩き・詠唱で黒い影の塊に、被弾で息と花の形の閃光になったので、「紫の鱗のまま」と書いて作り直した（run2・cast2・hurt2。tools/sprites/pixellab_remake.py は <動き>2 があればそちらを使う）。11 は立ち姿だけ暗いので動きの1コマ目で立たせる。
+- 待機は1コマ目で止める決まり（DECISIONS 49）なので1枚だけ入れる。被弾は1コマおき（短く）。ほかは16コマ全部。
+- 表示倍率は前の1枚絵と同じ高さ（67・246・212・147・190・210・236・51・59・192・282・214px）にしたので、当たり判定はそのまま。立ち位置は体の左右の真ん中（anchor bbox、DECISIONS 605）。
+- シートは横 4096px を超えないよう、長い動きを次の行へ折り返す（convert_sprites.py。ゲームは「行×列数＋コマ」で数えるので読み方は同じ）。1体 1.7〜3.4MB、戦闘の前に読み、終われば捨てる（chapter_boss_N を後から読むシートにする。BattleScene の keep に入れる）。
+- 手順：tools/sprites/boss_sheets.py <ZIP> がシートの組み立て・コマ選び・倍率を書き、pixellab_convert.sh chapter_boss_N で変換。src/rendering/chapterBoss.ts は requestSheets で読み、sheetFor('chapter_boss_N') を返す（キーは data/bossArts.ts の chapterBossKey）。
+- 確かめたこと：12体を戦闘画面で、待機・攻撃・詠唱・被弾の途中を撮って、向き・大きさ・足元を見た。e2e の章ボス演出12件が通る（テクスチャのキーを sheet_chapter_boss_N に）。tests/assets.test.ts に横 4096px 以下と折り返しの範囲を足した。

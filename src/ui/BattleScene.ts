@@ -28,7 +28,7 @@ import type { BattleEvent, BattleSetup, TankState, UnitSetup } from '../core/typ
 import { ANGLE_MAX, ANGLE_MIN, FIXED_DT, JUMP_COST_PX, POWER_MAX, POWER_MIN } from '../data/balance';
 import { BOSS_STAGE, STAGES, battleStageScale, getStage } from '../data/stages';
 import { bgmForStage } from '../data/bgm';
-import { loadChapterBoss } from '../rendering/chapterBoss';
+import { chapterBossKey, loadChapterBoss } from '../rendering/chapterBoss';
 import { bossMotif } from './bossMotifs';
 import { bossArt, BOSS_ARTS } from '../data/bossArts';
 import { storyBossKit } from '../data/storyBosses';
@@ -521,7 +521,7 @@ export class BattleScene extends Phaser.Scene {
       cfg.dailyEvent = { kind, tier, paid: true };
       persist();
     }
-    const keep = new Set<string>(setup.units.flatMap(battleSheetKeys));
+    const keep = new Set<string>([...setup.units.flatMap(battleSheetKeys), ...setup.units.flatMap(u => u.bossStage ? [chapterBossKey(u.bossStage)] : [])]);
     this.time.delayedCall(1000, () => releaseSheets(this.textures, keep));
     this.battle = new Battle(setup);
     this.ai = new AiController(this.battle);

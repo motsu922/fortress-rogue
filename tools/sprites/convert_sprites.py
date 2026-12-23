@@ -2114,25 +2114,33 @@ def convert_monsters(write: bool, only_unit: str | None = None) -> dict:
             fw = max(int(np.ceil((2 * max(l, r) + 4) / 8) * 8), u.get('min_fw', 0))  # min_fw：がたつき取り（stabilize.py）で横へずらす余白
             fh = int(np.ceil((tp + 4) / 8) * 8)
             cols = max(len(fs) for fs in frames.values())
-            sheet = np.zeros((fh * len(M_ANIMS), fw * cols, 4), dtype=np.uint8)
+            # 横 4096px を超えるシート（17コマの章ボス）は、動きの途中で次の行へ折り返す（DECISIONS 660）。
+            # ゲームは「row × 列数 + コマ」で数えるので、折り返しても読み方は変わらない
+            cols = min(cols, max(1, 4096 // fw))
+            span = {a: -(-len(frames[a]) // cols) if frames.get(a) else 0 for a in M_ANIMS}
+            sheet = np.zeros((fh * max(1, sum(span.values())), fw * cols, 4), dtype=np.uint8)
             anim_defs = {}
-            for row, a in enumerate(M_ANIMS):
+            row = 0
+            for a in M_ANIMS:
                 fs = frames.get(a)
                 if not fs:
                     anim_defs[a] = {'row': 0, 'frames': 1, 'fps': 1, 'loop': a in ('idle', 'walk')}
                     continue
                 for i, fr in enumerate(fs):
                     b, cx = foot(fr)
-                    ox = int(round(fw / 2 - cx)) + i * fw
-                    oy = fh - 2 - b + row * fh
+                    gr = row + i // cols
+                    ox = int(round(fw / 2 - cx)) + (i % cols) * fw
+                    oy = fh - 2 - b + gr * fh
                     h, w = fr.shape[:2]
                     # 足元より下にはみ出した分（倒れた体・翼の先など）は次の行に入らないよう、この行の中で切る（611）
-                    y0 = max(row * fh, oy)
-                    region = sheet[y0 : min(oy + h, (row + 1) * fh), max(0, ox) : ox + w]
-                    src = fr[y0 - oy : y0 - oy + region.shape[0], max(0, -ox) : max(0, -ox) + region.shape[1]]
+                    y0 = max(gr * fh, oy)
+                    x0 = max((i % cols) * fw, ox)
+                    region = sheet[y0 : min(oy + h, (gr + 1) * fh), x0 : min(ox + w, (i % cols + 1) * fw)]
+                    src = fr[y0 - oy : y0 - oy + region.shape[0], x0 - ox : x0 - ox + region.shape[1]]
                     m = src[..., 3] > 0
                     region[m] = src[m]
                 anim_defs[a] = {'row': row, 'frames': len(fs), 'fps': M_FPS[a] if len(fs) > 1 else 1, 'loop': a in ('idle', 'walk')}
+                row += span[a]
             key = u['key']
             if key.startswith('old:'):
                 continue  # 新しい絵に差し替え済み（旧絵の原画は残すが書き出さない）

@@ -4898,6 +4898,630 @@
         }
       },
       "missing": []
+    },
+    "chapter_boss_1": {
+      "file": "chapter_boss_1.png",
+      "frameWidth": 296,
+      "frameHeight": 248,
+      "anchorY": 0.9919,
+      "scale": 0.354,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 16,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 3,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 4,
+          "frames": 16,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 6,
+          "frames": 8,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 7,
+          "frames": 16,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 9,
+          "frames": 10,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "chapter_boss_2": {
+      "file": "chapter_boss_2.png",
+      "frameWidth": 296,
+      "frameHeight": 200,
+      "anchorY": 0.99,
+      "scale": 1.309,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 16,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 3,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 4,
+          "frames": 16,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 6,
+          "frames": 8,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 7,
+          "frames": 16,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 9,
+          "frames": 16,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "chapter_boss_3": {
+      "file": "chapter_boss_3.png",
+      "frameWidth": 296,
+      "frameHeight": 248,
+      "anchorY": 0.9919,
+      "scale": 1.178,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 16,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 3,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 4,
+          "frames": 16,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 6,
+          "frames": 8,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 7,
+          "frames": 16,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 9,
+          "frames": 16,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "chapter_boss_4": {
+      "file": "chapter_boss_4.png",
+      "frameWidth": 280,
+      "frameHeight": 248,
+      "anchorY": 0.9919,
+      "scale": 0.786,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 16,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 3,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 4,
+          "frames": 16,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 6,
+          "frames": 8,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 7,
+          "frames": 16,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 9,
+          "frames": 16,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "chapter_boss_5": {
+      "file": "chapter_boss_5.png",
+      "frameWidth": 296,
+      "frameHeight": 248,
+      "anchorY": 0.9919,
+      "scale": 1.0,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 16,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 3,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 4,
+          "frames": 16,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 6,
+          "frames": 8,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 7,
+          "frames": 16,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 9,
+          "frames": 16,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "chapter_boss_7": {
+      "file": "chapter_boss_7.png",
+      "frameWidth": 296,
+      "frameHeight": 232,
+      "anchorY": 0.9914,
+      "scale": 1.242,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 16,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 3,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 4,
+          "frames": 16,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 6,
+          "frames": 3,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 7,
+          "frames": 16,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 9,
+          "frames": 16,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "chapter_boss_8": {
+      "file": "chapter_boss_8.png",
+      "frameWidth": 288,
+      "frameHeight": 248,
+      "anchorY": 0.9919,
+      "scale": 0.271,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 16,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 3,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 4,
+          "frames": 16,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 6,
+          "frames": 8,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 7,
+          "frames": 16,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 9,
+          "frames": 16,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "chapter_boss_9": {
+      "file": "chapter_boss_9.png",
+      "frameWidth": 280,
+      "frameHeight": 248,
+      "anchorY": 0.9919,
+      "scale": 0.321,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 16,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 3,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 4,
+          "frames": 16,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 6,
+          "frames": 8,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 7,
+          "frames": 16,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 9,
+          "frames": 16,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "chapter_boss_10": {
+      "file": "chapter_boss_10.png",
+      "frameWidth": 280,
+      "frameHeight": 248,
+      "anchorY": 0.9919,
+      "scale": 1.067,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 16,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 3,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 4,
+          "frames": 16,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 6,
+          "frames": 8,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 7,
+          "frames": 16,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 9,
+          "frames": 16,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "chapter_boss_11": {
+      "file": "chapter_boss_11.png",
+      "frameWidth": 288,
+      "frameHeight": 224,
+      "anchorY": 0.9911,
+      "scale": 1.484,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 16,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 3,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 4,
+          "frames": 16,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 6,
+          "frames": 8,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 7,
+          "frames": 16,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 9,
+          "frames": 16,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "chapter_boss_12": {
+      "file": "chapter_boss_12.png",
+      "frameWidth": 296,
+      "frameHeight": 240,
+      "anchorY": 0.9917,
+      "scale": 1.163,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 16,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 3,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 4,
+          "frames": 16,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 6,
+          "frames": 7,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 7,
+          "frames": 16,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 9,
+          "frames": 16,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "chapter_boss_6": {
+      "file": "chapter_boss_6.png",
+      "frameWidth": 288,
+      "frameHeight": 248,
+      "anchorY": 0.9919,
+      "scale": 1.154,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 1,
+          "fps": 1,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 16,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 3,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 4,
+          "frames": 16,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 6,
+          "frames": 6,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 7,
+          "frames": 13,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 8,
+          "frames": 16,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
     }
   },
   "skins": {},

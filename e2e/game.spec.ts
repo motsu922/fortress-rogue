@@ -3865,7 +3865,7 @@ for (const [stage, tankId, film] of [
   });
   await page.waitForFunction(id => {
     const s = (window as unknown as App).__battleScene;
-    const boss = s.children.list.some(o => 'texture' in o && (o as Phaser.GameObjects.Image).texture.key === 'chapter-boss-' + id);
+    const boss = s.children.list.some(o => 'texture' in o && (o as Phaser.GameObjects.Image).texture.key === 'sheet_chapter_boss_' + id.split('-')[0]);
     return boss && s.children.getByName('boss-danger') && s.scene.get('Hud').children.getByName('boss-warning');
   }, stage, { timeout: 10000 });
   await page.screenshot({ path: testInfo.outputPath('warning-' + stage + '.png') });
