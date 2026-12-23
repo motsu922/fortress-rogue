@@ -1187,9 +1187,12 @@ export class HudScene extends Phaser.Scene {
         // 行の左：そのキャラの姿。丸い枠は付けず、その分大きく（有輝さん「キャラアイコンは丸いフレーム要らないのでその分大きくして」DECISIONS 658）
         const md = Math.min(ATB_MEDAL_AREA, rh - 2);
         const mx = x + 4 + ATB_MEDAL_AREA / 2;
-        const face = setUnitTexture(this.add.image(mx, y + rh / 2, '__DEFAULT').setDepth(6.1), t.defId, Math.min(2, t.team)).setFlipX(!ally);
+        const stage = b.setup.units[t.id]?.bossStage;
+        const face = setUnitTexture(this.add.image(mx, y + rh / 2, '__DEFAULT').setDepth(6.1), t.defId, Math.min(2, t.team), UNIT_SCALE, stage).setFlipX(!ally);
+        if (stage) face.setName('boss-hp-icon');
         // シートのコマは武器の分だけ横に余白があるので、高さを基準に大きめに（横は少しはみ出しても透明）
-        face.setScale(Math.min((rh - 3) * 1.3 / face.frame.height, (ATB_MEDAL_AREA + 4) * 1.9 / face.frame.width));
+        face.setScale(stage ? Math.min(rh - 3, ATB_MEDAL_AREA) / face.frame.height
+          : Math.min((rh - 3) * 1.3 / face.frame.height, (ATB_MEDAL_AREA + 4) * 1.9 / face.frame.width));
         face.setY(y + rh - 2);
         const name = textJP(this, x + 10 + ATB_MEDAL_AREA, ty, b.setup.ffa ? TEAM_MARK[t.team] + def.name : def.name, fs, b.setup.ffa ? MELEE.colors[t.team] : ally ? COLORS.text : 0xffc0b0).setOrigin(0, 0.5).setDepth(6).setStroke('#1a0e06', 3);
         const barW = 60;
