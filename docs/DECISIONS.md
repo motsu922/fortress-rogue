@@ -4847,3 +4847,11 @@ npm test 1140件成功・17件スキップ、npm run build 成功。tests/storyB
 - シートは横 4096px を超えないよう、長い動きを次の行へ折り返す（convert_sprites.py。ゲームは「行×列数＋コマ」で数えるので読み方は同じ）。1体 1.7〜3.4MB、戦闘の前に読み、終われば捨てる（chapter_boss_N を後から読むシートにする。BattleScene の keep に入れる）。
 - 手順：tools/sprites/boss_sheets.py <ZIP> がシートの組み立て・コマ選び・倍率を書き、pixellab_convert.sh chapter_boss_N で変換。src/rendering/chapterBoss.ts は requestSheets で読み、sheetFor('chapter_boss_N') を返す（キーは data/bossArts.ts の chapterBossKey）。
 - 確かめたこと：12体を戦闘画面で、待機・攻撃・詠唱・被弾の途中を撮って、向き・大きさ・足元を見た。e2e の章ボス演出12件が通る（テクスチャのキーを sheet_chapter_boss_N に）。tests/assets.test.ts に横 4096px 以下と折り返しの範囲を足した。
+
+## 661. 章ボスだけ待機も動かす（2026-12-23）
+
+「ボスの待機も動くようにして」。待機は1コマ目で止める決まり（DECISIONS 49）を、章ボス（chapter_boss_N のシート）だけ外した。
+
+- シート：待機の行に PixelLab で作った16コマ（1〜16。0コマ目の立ち姿は輪の継ぎ目で色や形が跳ねるので入れない）を入れ直した（tools/sprites/boss_sheets.py）。毎秒6コマで約2.7秒の呼吸・首や翼の揺れが繰り返す。
+- 表示：TankView は章ボスのシートを使うときだけ、待機の経過時間でコマを進める（idleLoop）。英雄・ほかの魔物・歩兵は今までどおり1コマ目で止まる。図鑑やホームの1枚表示（sprites.ts）は待機の最初のコマ。
+- 確かめたこと：2・7・10・12章の戦闘で、待機中にコマが 0→15 と進み続けることと、見た目を撮って確かめた。

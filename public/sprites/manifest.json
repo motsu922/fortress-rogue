@@ -4908,42 +4908,42 @@
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "frames": 16,
+          "fps": 6,
           "loop": true
         },
         "walk": {
-          "row": 1,
+          "row": 2,
           "frames": 16,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 3,
+          "row": 4,
           "frames": 3,
           "fps": 10,
           "loop": false
         },
         "attack": {
-          "row": 4,
+          "row": 5,
           "frames": 16,
           "fps": 18,
           "loop": false
         },
         "hit": {
-          "row": 6,
+          "row": 7,
           "frames": 8,
           "fps": 12,
           "loop": false
         },
         "death": {
-          "row": 7,
+          "row": 8,
           "frames": 16,
           "fps": 8,
           "loop": false
         },
         "cast": {
-          "row": 9,
+          "row": 10,
           "frames": 10,
           "fps": 14,
           "loop": false
@@ -4960,42 +4960,42 @@
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "frames": 16,
+          "fps": 6,
           "loop": true
         },
         "walk": {
-          "row": 1,
+          "row": 2,
           "frames": 16,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 3,
+          "row": 4,
           "frames": 3,
           "fps": 10,
           "loop": false
         },
         "attack": {
-          "row": 4,
+          "row": 5,
           "frames": 16,
           "fps": 18,
           "loop": false
         },
         "hit": {
-          "row": 6,
+          "row": 7,
           "frames": 8,
           "fps": 12,
           "loop": false
         },
         "death": {
-          "row": 7,
+          "row": 8,
           "frames": 16,
           "fps": 8,
           "loop": false
         },
         "cast": {
-          "row": 9,
+          "row": 10,
           "frames": 16,
           "fps": 14,
           "loop": false
@@ -5012,42 +5012,42 @@
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "frames": 16,
+          "fps": 6,
           "loop": true
         },
         "walk": {
-          "row": 1,
+          "row": 2,
           "frames": 16,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 3,
+          "row": 4,
           "frames": 3,
           "fps": 10,
           "loop": false
         },
         "attack": {
-          "row": 4,
+          "row": 5,
           "frames": 16,
           "fps": 18,
           "loop": false
         },
         "hit": {
-          "row": 6,
+          "row": 7,
           "frames": 8,
           "fps": 12,
           "loop": false
         },
         "death": {
-          "row": 7,
+          "row": 8,
           "frames": 16,
           "fps": 8,
           "loop": false
         },
         "cast": {
-          "row": 9,
+          "row": 10,
           "frames": 16,
           "fps": 14,
           "loop": false
@@ -5064,42 +5064,42 @@
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "frames": 16,
+          "fps": 6,
           "loop": true
         },
         "walk": {
-          "row": 1,
+          "row": 2,
           "frames": 16,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 3,
+          "row": 4,
           "frames": 3,
           "fps": 10,
           "loop": false
         },
         "attack": {
-          "row": 4,
+          "row": 5,
           "frames": 16,
           "fps": 18,
           "loop": false
         },
         "hit": {
-          "row": 6,
+          "row": 7,
           "frames": 8,
           "fps": 12,
           "loop": false
         },
         "death": {
-          "row": 7,
+          "row": 8,
           "frames": 16,
           "fps": 8,
           "loop": false
         },
         "cast": {
-          "row": 9,
+          "row": 10,
           "frames": 16,
           "fps": 14,
           "loop": false
@@ -5109,49 +5109,49 @@
     },
     "chapter_boss_5": {
       "file": "chapter_boss_5.png",
-      "frameWidth": 296,
+      "frameWidth": 288,
       "frameHeight": 248,
       "anchorY": 0.9919,
       "scale": 1.0,
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "frames": 16,
+          "fps": 6,
           "loop": true
         },
         "walk": {
-          "row": 1,
+          "row": 2,
           "frames": 16,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 3,
+          "row": 4,
           "frames": 3,
           "fps": 10,
           "loop": false
         },
         "attack": {
-          "row": 4,
+          "row": 5,
           "frames": 16,
           "fps": 18,
           "loop": false
         },
         "hit": {
-          "row": 6,
+          "row": 7,
           "frames": 8,
           "fps": 12,
           "loop": false
         },
         "death": {
-          "row": 7,
+          "row": 8,
           "frames": 16,
           "fps": 8,
           "loop": false
         },
         "cast": {
-          "row": 9,
+          "row": 10,
           "frames": 16,
           "fps": 14,
           "loop": false
@@ -5168,42 +5168,42 @@
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "frames": 16,
+          "fps": 6,
           "loop": true
         },
         "walk": {
-          "row": 1,
+          "row": 2,
           "frames": 16,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 3,
+          "row": 4,
           "frames": 3,
           "fps": 10,
           "loop": false
         },
         "attack": {
-          "row": 4,
+          "row": 5,
           "frames": 16,
           "fps": 18,
           "loop": false
         },
         "hit": {
-          "row": 6,
+          "row": 7,
           "frames": 3,
           "fps": 12,
           "loop": false
         },
         "death": {
-          "row": 7,
+          "row": 8,
           "frames": 16,
           "fps": 8,
           "loop": false
         },
         "cast": {
-          "row": 9,
+          "row": 10,
           "frames": 16,
           "fps": 14,
           "loop": false
@@ -5220,42 +5220,42 @@
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "frames": 16,
+          "fps": 6,
           "loop": true
         },
         "walk": {
-          "row": 1,
+          "row": 2,
           "frames": 16,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 3,
+          "row": 4,
           "frames": 3,
           "fps": 10,
           "loop": false
         },
         "attack": {
-          "row": 4,
+          "row": 5,
           "frames": 16,
           "fps": 18,
           "loop": false
         },
         "hit": {
-          "row": 6,
+          "row": 7,
           "frames": 8,
           "fps": 12,
           "loop": false
         },
         "death": {
-          "row": 7,
+          "row": 8,
           "frames": 16,
           "fps": 8,
           "loop": false
         },
         "cast": {
-          "row": 9,
+          "row": 10,
           "frames": 16,
           "fps": 14,
           "loop": false
@@ -5272,42 +5272,42 @@
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "frames": 16,
+          "fps": 6,
           "loop": true
         },
         "walk": {
-          "row": 1,
+          "row": 2,
           "frames": 16,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 3,
+          "row": 4,
           "frames": 3,
           "fps": 10,
           "loop": false
         },
         "attack": {
-          "row": 4,
+          "row": 5,
           "frames": 16,
           "fps": 18,
           "loop": false
         },
         "hit": {
-          "row": 6,
+          "row": 7,
           "frames": 8,
           "fps": 12,
           "loop": false
         },
         "death": {
-          "row": 7,
+          "row": 8,
           "frames": 16,
           "fps": 8,
           "loop": false
         },
         "cast": {
-          "row": 9,
+          "row": 10,
           "frames": 16,
           "fps": 14,
           "loop": false
@@ -5324,42 +5324,42 @@
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "frames": 16,
+          "fps": 6,
           "loop": true
         },
         "walk": {
-          "row": 1,
+          "row": 2,
           "frames": 16,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 3,
+          "row": 4,
           "frames": 3,
           "fps": 10,
           "loop": false
         },
         "attack": {
-          "row": 4,
+          "row": 5,
           "frames": 16,
           "fps": 18,
           "loop": false
         },
         "hit": {
-          "row": 6,
+          "row": 7,
           "frames": 8,
           "fps": 12,
           "loop": false
         },
         "death": {
-          "row": 7,
+          "row": 8,
           "frames": 16,
           "fps": 8,
           "loop": false
         },
         "cast": {
-          "row": 9,
+          "row": 10,
           "frames": 16,
           "fps": 14,
           "loop": false
@@ -5376,42 +5376,42 @@
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "frames": 16,
+          "fps": 6,
           "loop": true
         },
         "walk": {
-          "row": 1,
+          "row": 2,
           "frames": 16,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 3,
+          "row": 4,
           "frames": 3,
           "fps": 10,
           "loop": false
         },
         "attack": {
-          "row": 4,
+          "row": 5,
           "frames": 16,
           "fps": 18,
           "loop": false
         },
         "hit": {
-          "row": 6,
+          "row": 7,
           "frames": 8,
           "fps": 12,
           "loop": false
         },
         "death": {
-          "row": 7,
+          "row": 8,
           "frames": 16,
           "fps": 8,
           "loop": false
         },
         "cast": {
-          "row": 9,
+          "row": 10,
           "frames": 16,
           "fps": 14,
           "loop": false
@@ -5428,42 +5428,42 @@
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "frames": 16,
+          "fps": 6,
           "loop": true
         },
         "walk": {
-          "row": 1,
+          "row": 2,
           "frames": 16,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 3,
+          "row": 4,
           "frames": 3,
           "fps": 10,
           "loop": false
         },
         "attack": {
-          "row": 4,
+          "row": 5,
           "frames": 16,
           "fps": 18,
           "loop": false
         },
         "hit": {
-          "row": 6,
+          "row": 7,
           "frames": 7,
           "fps": 12,
           "loop": false
         },
         "death": {
-          "row": 7,
+          "row": 8,
           "frames": 16,
           "fps": 8,
           "loop": false
         },
         "cast": {
-          "row": 9,
+          "row": 10,
           "frames": 16,
           "fps": 14,
           "loop": false
@@ -5480,42 +5480,42 @@
       "animations": {
         "idle": {
           "row": 0,
-          "frames": 1,
-          "fps": 1,
+          "frames": 16,
+          "fps": 6,
           "loop": true
         },
         "walk": {
-          "row": 1,
+          "row": 2,
           "frames": 16,
           "fps": 10,
           "loop": true
         },
         "aim": {
-          "row": 3,
+          "row": 4,
           "frames": 3,
           "fps": 10,
           "loop": false
         },
         "attack": {
-          "row": 4,
+          "row": 5,
           "frames": 16,
           "fps": 18,
           "loop": false
         },
         "hit": {
-          "row": 6,
+          "row": 7,
           "frames": 6,
           "fps": 12,
           "loop": false
         },
         "death": {
-          "row": 7,
+          "row": 8,
           "frames": 13,
           "fps": 8,
           "loop": false
         },
         "cast": {
-          "row": 8,
+          "row": 9,
           "frames": 16,
           "fps": 14,
           "loop": false

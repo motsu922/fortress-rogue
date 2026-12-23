@@ -26,7 +26,6 @@ SKIP = {  # 外すコマ（赤い閃光・関係ない炎など）
     8: {4: [3]},
     12: {4: [3, 4, 5]},
 }
-IDLE_FROM = {11: 1}  # 立ち姿だけ少し暗いボスは、動きのコマ（1コマ目）で立たせる
 
 
 def bbox_h(im: Image.Image) -> int:
@@ -45,7 +44,7 @@ def build(n: int, zpath: Path) -> None:
     skip = SKIP.get(n, {})
     row = lambda r, a: [[r, i] for i in range(a, 17) if i not in skip.get(r, ())]
     d['pick'] = {
-        'idle': row(0, IDLE_FROM.get(n, 0))[:1],  # 待機は1コマ目で止める決まり（DECISIONS 49）なので1枚だけ
+        'idle': row(0, 1),  # 章ボスだけ待機も動かす（DECISIONS 661）。0コマ目（立ち姿）は輪の継ぎ目になるので入れない
         'walk': row(1, 1),
         'aim': [[0, 0], [2, 1], [2, 2]],
         'attack': row(2, 1),
