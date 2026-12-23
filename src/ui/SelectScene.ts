@@ -1325,10 +1325,15 @@ export class SelectScene extends Phaser.Scene {
     if (passive) {
       const cy = sy0 + height - 36;
       const next = passive.lv < PROGRESSION.skillMax ? passiveOf(tank, passive.lv + 1) : null;
-      const title = textJP(this, rx + 28, cy, passive.title, 22, COLORS.cyan).setOrigin(0, .5);
+      const title = textJP(this, rx + 28, cy - 11, passive.title, 20, COLORS.cyan).setOrigin(0, .5);
       if (title.width > 410) title.setScale(410 / title.width);
       c.add(title);
-      c.add(textJP(this, rx + 450, cy, next ? '次 Lv' + next.lv : '最大', 20, COLORS.green).setOrigin(0, .5));
+      c.add(textJP(this, rx + 450, cy - 11, next ? '次 Lv' + next.lv : '最大', 18, next ? COLORS.dim : COLORS.yellow).setOrigin(0, .5));
+      const change = passive.label + '　' + passive.value + (next ? ' → ' + next.value : '');
+      const preview = textJP(this, rx + 28, cy + 13, change, 17, next ? COLORS.green : COLORS.yellow)
+        .setOrigin(0, .5).setName('passive-preview');
+      if (preview.width > W - 160) preview.setScale((W - 160) / preview.width, 1);
+      c.add(preview);
       const info = this.add.zone(rx + 12 + (W - 140) / 2, cy, W - 140, 52).setInteractive().setName('skill-info-passive');
       info.on('pointerdown', () => openZoomText(this, passive.title,
         [passive.text, ...(next ? ['', next.title, next.text] : []),

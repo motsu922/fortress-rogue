@@ -38,10 +38,26 @@ it('Lv1は従来性能で、各段階で説明と実効値が変わる', () => {
     expect(at(1)).toEqual(at());
     if (!passiveOf(d)) continue;
     for (let lv = 2; lv <= 5; lv++) {
+      const p = passiveOf(d, lv)!;
+      expect(p.value, d.id).not.toMatch(/NaN|undefined/);
+      expect(p.value, d.id).not.toBe(passiveOf(d, lv - 1)?.value);
       expect(passiveOf(d, lv)?.text, d.id).not.toBe(passiveOf(d, lv - 1)?.text);
       expect(at(lv), d.id).not.toEqual(at(lv - 1));
     }
   }
+});
+
+it('Lv5の調整値が戦闘性能と強化プレビューに反映される', () => {
+  const at = (id: keyof typeof TANKS, lv = 5) => effectiveTankDef(id, undefined, 0, 0, undefined, lv);
+  expect(at('flag_captain').flagBearer?.radius).toBe(175);
+  expect(passiveOf(TANKS.flag_captain, 5)?.value).toBe('175×105');
+  expect(at('life_mage').twinTurn?.self).toBeCloseTo(.035);
+  expect(at('drax_hunter').hunter?.big).toBeCloseTo(1.45);
+  expect(at('flower_fairy').healRegen?.pct).toBeCloseTo(.08);
+  expect(at('storm').shotHitPad).toBe(at('storm', 4).shotHitPad! + 1);
+  expect(at('shino').moveRange).toBeCloseTo(at('shino', 4).moveRange * 1.1, 0);
+  expect(at('firework_maker').crowdBlast).toEqual([1.5, 1.75, 2]);
+  expect(at('clock_tinker').turretAura).toBeCloseTo(.5);
 });
 
 it('同じ英雄でも戦闘参加者ごとにかばう範囲が変わる', () => {
