@@ -120,7 +120,8 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
   } else if (wh.turret) {
     const k = o.lv - 1;
     out.push(`使い魔 HP ${Math.round(wh.turret.hp * (1 + TURRET.lvHp * k))}`, `攻撃 ${Math.round(wh.turret.damage * (1 + TURRET.lvDamage * k) * fp * (o.starMult ?? 1))}`);
-    if (o.turnCd !== undefined) out.push(`他の仲間の手番終了時は威力${TURRET.allyShot * 100}%`);
+    if (o.turnCd !== undefined) out.push(wh.turret.kind === 'shadow'
+      ? '自分の手番終了時に射撃' : `他の仲間の手番終了時は威力${TURRET.allyShot * 100}%`);
     if (wh.turret.kind === 'soldier') out.push('射程 ' + wh.turret.range);
   } else if (w.airstrike) {
     out.push(`威力 ${Array(w.airstrike.bombs).fill(Math.round(w.airstrike.bomb.damage * fp * sp)).join(' ')}`);

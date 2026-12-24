@@ -193,7 +193,8 @@ export function styledWeapons(def: Pick<TankDef, 'id' | 'weapons' | 'signature' 
   if (def.kit) for (const [wid, make] of Object.entries(BOSS_KITS[def.kit].weapons) as [WeaponId, (w: WeaponDef) => WeaponDef][]) {
     if (def.weapons.includes(wid)) out[wid] = make(out[wid] ?? base[wid]);
   }
-  const kit = !def.kit && HERO_SKILLS[def.id];
+  // 仲間のザカール・オルガは召喚や支援の専用効果に個別の調整を重ねる。敵の技には適用しない。
+  const kit = (!def.kit || def.kit === 'hero_zakar' || def.kit === 'hero_olga') && HERO_SKILLS[def.id];
   if (kit) {
     for (const id of def.weapons) {
       const plan = kit.skills[id];

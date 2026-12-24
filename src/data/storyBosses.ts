@@ -41,7 +41,7 @@ const ZAKAR_GATE = (w: WeaponDef): WeaponDef =>
 const HERO_ZAKAR_GATE = (w: WeaponDef): WeaponDef => {
   const g = ZAKAR_GATE(w);
   return desc({ ...g, warhead: { ...g.warhead, turret: { hp: 500, turns: 3, damage: 100, range: 650, kind: 'shadow' } } },
-    '冥府の門を開き、落ちた所に冥府の兵を呼ぶ。兵は自分の手番3回のあいだ、毎ターン近くの敵を撃つ。時間切れで消えるとき、その場で爆ぜる。', 2);
+    '冥府の門を開き、落ちた所に冥府の兵を呼ぶ。兵は自分の手番終了時に近くの敵を撃つ（3回）。時間切れで消えるとき、その場で爆ぜる。', 2);
 };
 
 export const BOSS_KITS: Record<BossKitId, BossKit> = {

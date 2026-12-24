@@ -104,7 +104,7 @@ export function passiveOf(d: TankDef, level = 1) {
     }
     case 'zakar': {
       const damage = d.familiarBurst!.damage + 15 * n;
-      return effect('爆発威力', damage, `召喚兵の時間切れ時に威力${damage}の爆発。`, { familiarBurst: { ...d.familiarBurst!, damage } });
+      return effect('爆発威力', damage, `開幕に冥府の兵を1体召喚。兵の時間切れ時に威力${damage}の爆発。`, { familiarBurst: { ...d.familiarBurst!, damage } });
     }
     case 'drax_hunter': {
       const big = d.hunter!.big + .03 * n;

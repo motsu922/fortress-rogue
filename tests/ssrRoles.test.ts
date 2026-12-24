@@ -40,3 +40,67 @@ for (const hero of HERO_LIST.filter(t => t.rarity === 'SSR')) {
     expect(check(b.weaponFor(b.tanks[0], id), b.weaponFor(b.tanks[0], hero.weapons[0])), id).toBe(true);
   });
 }
+
+function duel(hero: TankId, skillLevels: Partial<Record<WeaponId, number>> = {}, stars = 0) {
+  return new Battle({ mode:'vsAi', stageId:'highland', seed:697, playerFirst:true, units:[
+    { tankId:hero, team:0, controller:'human', name:'本人', skillLevels, stars },
+    { tankId:'guardian', team:1, controller:'human', name:'相手' },
+  ] });
+}
+
+it('紅月一閃と雷槍はLv5で開幕可能。撃ったら次の本人の手番は使えない', () => {
+  for (const [id, skill] of [['shino','smoke_flash'], ['storm_dragoon','thunder_spear']] as const) {
+    for (const stars of [0,12]) {
+      const waiting = duel(id, {[skill]:4}, stars);
+      expect(waiting.usable(waiting.tanks[0], skill)).toBe(false);
+      const b = duel(id, {[skill]:5}, stars);
+      const me = b.tanks[0];
+      expect(b.usable(me, skill)).toBe(true);
+      expect(b.apply({type:'weapon', weaponId:skill})).toBe(true);
+      expect(b.apply({type:'fire'})).toBe(true);
+      expect(b.turnCdLeft(me,skill)).toBe(2); // 次の手番の開始時に1減る。
+      if (id === 'shino') expect(me.shield).toBe(Math.round(me.maxHp * .12));
+      else expect(b.weaponFor(me,skill).warhead.chain).toMatchObject({ damage:182, range:184 });
+    }
+  }
+});
+
+it('イグニスの燃え上がる命はHPを消費した上で盾を与え、同じ手番に攻撃できる', () => {
+  const b = duel('life_mage', {life_flame:5});
+  const me = b.tanks[0], hp = me.hp;
+  expect(b.apply({type:'weapon', weaponId:'life_flame'})).toBe(true);
+  expect(b.apply({type:'fire'})).toBe(true);
+  expect(me.hp).toBeLessThan(hp);
+  expect(me.shield).toBe(Math.round(me.maxHp * .12));
+  expect(b.usable(me,'flame_bolt')).toBe(true);
+});
+
+it('仲間用の技だけに調整がかかり、門の召喚・竜の弱体・教えの短縮を維持する', () => {
+  const z = duel('zakar'), o = duel('olga');
+  const gate = z.weaponFor(z.tanks[0], 'meteor');
+  expect(z.turrets).toHaveLength(1);
+  expect(z.turrets[0]).toMatchObject({ownerId:0, kind:'shadow', turnsLeft:3});
+  expect(gate.cooldownTurns).toBe(1);
+  expect(gate.warhead.turret?.kind).toBe('shadow');
+  expect(gate.warhead.damage).toBe(0);
+  expect(z.weaponFor(z.tanks[0], 'airstrike').airstrike?.bomb).toMatchObject({damage:171, vuln:.25});
+  expect(o.weaponFor(o.tanks[0], 'thunder').warhead.chain).toMatchObject({damage:146,range:162});
+  expect(o.weaponFor(o.tanks[0], 'rally').warhead.buff).toMatchObject({cdCut:2,attack:1.5});
+});
+
+it('ハルモニアの子守歌はLv5で開幕から使え、味方の再行動は進化後も一手待つ', () => {
+  const b = duel('harmonia', {sleep_pollen:5}, 12);
+  expect(b.usable(b.tanks[0], 'sleep_pollen')).toBe(true);
+  expect(b.turnCdLeft(b.tanks[0], 'encore')).toBe(1);
+  const base = duel('harmonia');
+  expect(base.turnCdLeft(base.tanks[0], 'sleep_pollen')).toBe(1);
+});
+
+it('ヒバナとアストレアの空爆は進化してもそれぞれの範囲と威力を保つ', () => {
+  for (const [id, skill, power, radius] of [['firework_maker','night_fireworks',185,43],['star_princess','airstrike',181,39]] as const) {
+    const b = duel(id,{},12);
+    const shot = b.weaponFor(b.tanks[0],skill).airstrike!;
+    expect(shot.bomb.damage).toBe(power);
+    expect(shot.bomb.blastRadius).toBeGreaterThanOrEqual(radius);
+  }
+});

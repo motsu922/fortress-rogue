@@ -951,7 +951,7 @@ async function expectSpecialBehindUnits(page: Page, effects: string[], wide = fa
   }
 }
 
-test('開幕のクールタイム：発射も技の選択もできず、待機すると順に解禁される', async ({ page }) => {
+test('開幕のクールタイム：フローラは開花だけ使え、全技準備中なら待機で順に解禁される', async ({ page }) => {
   type Win = { __battleScene: import('../src/ui/BattleScene').BattleScene };
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
@@ -970,6 +970,13 @@ test('開幕のクールタイム：発射も技の選択もできず、待機�
       return t?.visible ? t.text : '';
     });
     return { waits, waiting: s.waitingForSkills, weapon: s.battle.active!.weaponId, shots: s.battle.active!.stats.shots };
+  });
+  await expect.poll(state).toEqual({ waits: ['あと1ターン', 'あと1ターン', ''], waiting: false, weapon: 'bloom', shots: 0 });
+  // 全員に初手を用意したので、全技が使用直後の場合も別に作って待機操作を確認する。
+  await page.evaluate(() => {
+    const t = (window as unknown as Win).__battleScene.battle.active!;
+    t.turnCd = { sleep_pollen: 2, repair: 1, bloom: 2 };
+    t.weaponId = 'sleep_pollen';
   });
   const first = { waits: ['あと2ターン', 'あと1ターン', 'あと2ターン'], waiting: true, weapon: 'sleep_pollen', shots: 0 };
   await expect.poll(state).toEqual(first);
@@ -1446,6 +1453,18 @@ test.describe('忍者の誤発防止', () => {
       await expect.poll(state).toMatchObject({ shots: cat ? 0 : 1, charge: false, leaps: cat ? 1 : 0 });
     });
   }
+});
+
+test('シノは紅月一閃Lv5だけで開幕から大技を選べる', async ({ page }) => {
+  await page.addInitScript(xp => localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({
+    version:1, starRule:2, gearRule:2, units:[{uid:'u1',tank:'shino',xp,stars:5,skills:{smoke_flash:5}}],
+    team:[{tank:'shino',unit:'u1'}], tutorial:{battle:2},
+  })), xpForLevel(25));
+  const state = await startNinjaPractice(page, 'shino');
+  await tapNamedIn(page,'Hud','weapon-1');
+  expect((await state()).weapon).toBe('iai');
+  await tapNamedIn(page,'Hud','weapon-2');
+  await expect.poll(state).toMatchObject({weapon:'smoke_flash', shots:0, ready:true});
 });
 
 test.describe('シノの実戦', () => {

@@ -96,13 +96,13 @@ export const HERO_SKILLS: Partial<Record<TankId, Kit>> = {
     normal:shot(270), shadow_step:shot(171,0,{shield:.08}), root_arrow:shot(312,2,{slow:75}),
   }},
   storm_dragoon: {play:'槍で前後を貫き、雷雲から連鎖雷を重ねる', counter:'高さと距離をずらし連鎖先を消す', skills:{
-    normal:shot(226), storm_cloud:{cd:2}, thunder_spear:lightning(295,123,135,2),
+    normal:shot(272), storm_cloud:{cd:1}, thunder_spear:lightning(369,182,184,1),
   }},
   frost_witch: {play:'氷弾で次の一撃を通し、氷の場で移動を封じる', counter:'足場を渡る前に氷の使い手を止める', skills:{
     normal:shot(74), frost_bolt:shot(229,0,{radius:41}), frozen_ground:shot(213,1,{radius:55}),
   }},
   star_princess: {play:'星門で射線を変え、上空から広い列を攻撃', counter:'天井のある足場に移る', skills:{
-    normal:shot(81), star_gate:{shield:.1}, airstrike:raid(163,2,34),
+    normal:shot(86), star_gate:{shield:.18}, airstrike:raid(181,2,39),
   }},
   smoke_alchemist: {play:'毒を広げ、逃げ道に瘴気を置く', counter:'毒を解除して雲から離れる', skills:{
     normal:shot(177), poison:shot(154,1,{radius:60}), miasma_cloud:shot(211,2),
@@ -134,19 +134,19 @@ export const HERO_SKILLS: Partial<Record<TankId, Kit>> = {
     bullet:shot(108), triple_shot:shot(149,1), flash_bomb:shot(330,1,{slow:102}),
   }},
   harmonia: {play:'花粉で敵を休ませ、直前の仲間にもう一手渡す', counter:'再行動させたい攻撃役を先に止める', skills:{
-    normal:shot(64), encore:{}, sleep_pollen:shot(45,2),
+    normal:shot(64), encore:{cd:2}, sleep_pollen:shot(45,1,{radius:58}),
   }},
   marionetta: {play:'騎士の追撃は糸で狙い、使い魔が2体以上なら号令', counter:'騎士を射程外に置くか先に壊す', skills:{
-    puppet_knight:turret(.9), puppet_thread:shot(128,0), grand_finale:{tune(w){w.volleyMult=1.8;}},
+    puppet_knight:turret(1), puppet_thread:shot(140,0), grand_finale:{tune(w){w.volleyMult=1.8;}},
   }},
   life_mage: {play:'余力があれば命を燃やし、追い込まれたら再燃', counter:'HPを少しだけ削って放置せず、一気に倒す', skills:{
-    flame_bolt:shot(299), life_flame:{cd:1}, rekindle:shot(301,2,{radius:56}),
+    flame_bolt:shot(299), life_flame:{cd:1,shield:.12}, rekindle:shot(323,2,{radius:60}),
   }},
   magnet_tinker: {play:'大磁石で集め、印が重なったら磁力崩し', counter:'磁石の範囲に二人で入らない', skills:{
     magnet_shot:shot(248,0,{radius:40}), big_magnet:shot(208,1,{radius:58}), magnet_crush:shot(264,2,{radius:68}),
   }},
   firework_maker: {play:'大玉で足場を削ってから、夜空の千輪で横一列を覆う', counter:'屋根の下へ避難するか縦に分かれる', skills:{
-    firework:shot(284,0,{radius:52}), starmine:shot(280,1), night_fireworks:raid(151,2,37),
+    firework:shot(312,0,{radius:58}), starmine:shot(340,1,{radius:83}), night_fireworks:raid(185,2,43),
   }},
   flag_captain: {play:'投げ旗で加速。陽光の旗印で1人、号令で2人が再行動', counter:'旗のそばから仲間を押し出す', skills:{
     flag_throw:shot(222,0,{tune(w){w.flagHaste=65;}}), sun_banner:area(119,1), banner_call:{},
@@ -160,8 +160,8 @@ export const HERO_SKILLS: Partial<Record<TankId, Kit>> = {
   clock_tinker: {play:'ぜんまい兵を先に置き、整備で兵と仲間を守る', counter:'兵が増える前に本体か兵を集中攻撃する', skills:{
     tin_soldier:turret(.72), tune_up:{},
   }},
-  zakar: {play:'重弾で天井を削り、流星は一点、竜群は横列に落とす', counter:'天井を使い、同じ場所に留まらない', skills:{
-    normal:shot(135), meteor:shot(378,1), airstrike:raid(159,2,34),
+  zakar: {play:'開幕から冥府の兵と攻め、竜群で横一列を弱らせる', counter:'天井を使い、同じ場所に留まらない', skills:{
+    normal:{}, meteor:{cd:1}, airstrike:raid(171,2,36),
   }},
   drax_hunter: {play:'地面を割って敵を止め、障壁で進路を塞ぐ', counter:'段差を使い一か所に集まらない', skills:{
     normal:shot(221), terrain:shot(246,1), bulwark:shot(125,1),
@@ -170,14 +170,16 @@ export const HERO_SKILLS: Partial<Record<TankId, Kit>> = {
     normal:shot(218), knock_strike:{tune(w){if(w.melee) w.melee={...w.melee,reach:58};}}, bulwark:shot(167,1),
   }},
   olga: {play:'教えで味方を強化し、連鎖雷で残った敵を仕留める', counter:'強化役と射手を分断する', skills:{
-    normal:shot(126), thunder:lightning(214,146,162), rally:area(112,1),
+    normal:{}, thunder:lightning(214,146,162), rally:{},
   }},
   shino: {play:'居合いで切り込み、影渡りで次の一閃を強化', counter:'一直線に並ばず、分身を軽い攻撃で消す', skills:{
     iai:{shield:.16,tune(w){if(w.melee) w.melee={...w.melee,damage:Math.round(w.melee.damage*1.11)};}},
-    smoke_step:{cd:1}, smoke_flash:{cd:2,tune(w){if(w.smoke && 'damage' in w.smoke) w.smoke={...w.smoke,damage:Math.round(w.smoke.damage*1.1)};}},
+    smoke_step:{cd:1}, smoke_flash:{cd:1,shield:.12,tune(w){
+      if(w.smoke && 'damage' in w.smoke) w.smoke={...w.smoke, damage:Math.round(w.smoke.damage*1.1), radius:Math.round(w.smoke.radius*1.15)};
+    }},
   }},
   glen: {play:'火竜の巣で変身し、扇の内側に敵を捉えて咆哮', counter:'扇の横へ回るか炎から押し出す', skills:{
-    normal:shot(239), fire_field:shot(202,1), flame_wave:shot(383,1),
+    normal:shot(251), fire_field:shot(237,1,{shield:.15}), flame_wave:shot(461,1),
   }},
   setsuna: {play:'氷に留まり仲間を守り、近づいた敵に雹を降らせる', counter:'氷の外に押し出し、遠くから攻める', skills:{
     normal:shot(173), frozen_ground:shot(105,1), blizzard:shot(260,1),

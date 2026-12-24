@@ -71,19 +71,20 @@ describe('スキルLv5', () => {
       }
     }
   });
-  it('煙幕は初手だけ待ちなし。一閃は開幕も再使用も短縮、相手とLv4には影響しない', () => {
+  it('シノの煙幕2種はLv5で初手から使え、再使用は1手待ち。相手とLv4には影響しない', () => {
     const b = stage('shino', { smoke_step: 5, smoke_flash: 5, iai: 5 });
     const [me, foe] = b.tanks;
     expect(b.weaponFor(me, 'iai').iaiBodies).toBe(7);
     expect(b.weaponFor(foe, 'iai').iaiBodies).toBe(6);
-    expect(b.turnCdLeft(me, 'smoke_flash')).toBe(1);
+    expect(b.turnCdLeft(me, 'smoke_flash')).toBe(0);
     expect(b.turnCooldown(b.weaponFor(me, 'smoke_flash'))).toBe(1);
-    expect(b.turnCdLeft(foe, 'smoke_flash')).toBe(2);
+    expect(b.turnCdLeft(foe, 'smoke_flash')).toBe(1);
     expect(b.turnCdLeft(me, 'smoke_step')).toBe(0);
     expect(b.apply({ type: 'weapon', weaponId: 'smoke_step' })).toBe(true);
     expect(b.apply({ type: 'fire' })).toBe(true);
     expect(b.turnCdLeft(me, 'smoke_step')).toBe(2); // 手番終了時に1引かれる
-    const before = stage('shino', { smoke_step: 4 });
+    const before = stage('shino', { smoke_step: 4, smoke_flash: 4 });
+    expect(before.turnCdLeft(before.tanks[0], 'smoke_flash')).toBe(1);
     expect(before.turnCdLeft(before.tanks[0], 'smoke_step')).toBe(1);
   });
   it('グレンの咆哮は炎上で毎手番、セツナの雹は広範囲に', () => {

@@ -569,7 +569,7 @@ export class Battle {
       }
     }
     for (const t of this.tanks) if (this.defOf(t).perchIslands) this.addPerch(t);
-    // 開幕の使い魔（マリオネッタ）：始めから前に1体立っている（DECISIONS 289）
+    // 開幕の使い魔（マリオネッタ・ザカール）は、本人の育成を反映して1体配置（DECISIONS 289・697）
     for (const t of this.tanks) {
       const wid = this.defOf(t).openingFamiliar;
       const tur = wid ? this.weaponFor(t, wid).warhead.turret : undefined;

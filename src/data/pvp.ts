@@ -27,7 +27,6 @@ export const PVP = {
     gold_alchemist: { dmg: 1.1, hp: 1.1 },
     magic_marksman: { dmg: 1.1, hp: 1.1 },
     vulcan_titan: { dmg: 1.1, hp: 1.1 },
-    marionetta: { dmg: 0.92 },
     crimson_sword: { dmg: 0.92 },
   } as Partial<Record<TankId, PvpTune>>,
   /** 守りの結果：守り切ったら +、破られたら −（そのぶんだけ、相手が攻めたときに反映） */
