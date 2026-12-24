@@ -79,7 +79,8 @@ export class TitleScene extends Phaser.Scene {
   create() {
     syncTraining();
     fadeIn(this);
-    if (!menuBg(this, 'day')) services.bg?.setTheme('dayMeadow');
+    const backdrop = menuBg(this, 'day');
+    if (!backdrop) services.bg?.setTheme('dayMeadow');
     this.homeParty();
     if (!powerSaveMaxOn()) {
       // 薄い雲が城の上空を通る。草原には風に流れる小さな葉。
@@ -224,6 +225,11 @@ export class TitleScene extends Phaser.Scene {
     if (save.battlesWon === 0 && !save.run) badge(0, 'はじめはここから！');
     const events = modeOpen(save, 'イベント');
     if (events && dailyEventLeft(save) === 0 && eventLeft(save) > 0) badge(3, `今週 あと${eventLeft(save)}段`);
+    new NeonButton(this, LOGO.x, 470, {
+      w: 360, h: 56, hitHeight: 66, label: '見下ろし体験　風車の丘', size: 23,
+      icon: uiIconKey('compass'), fill: 0x10505a, accent: COLORS.yellow, commitOnUp: true,
+      onPress: () => void this.tryValley(!backdrop),
+    }).setName('title-valley').setDepth(20);
     // 今日の収集イベントのポスター（ロゴの下）。タップで入場（DECISIONS 470）
     const today = todayDailyPoster();
     const dleft = dailyEventLeft(save);
@@ -286,6 +292,29 @@ export class TitleScene extends Phaser.Scene {
       this.time.addEvent({delay:10000,loop:true,callback:()=>dot.setVisible(hasNews())});
     }
     this.orbNotice();
+  }
+
+  private async tryValley(animatedBg: boolean) {
+    if (this.game.isPaused) return;
+    this.game.pause();
+    this.input.enabled = false;
+    if (this.input.keyboard) this.input.keyboard.enabled = false;
+    if (animatedBg) services.bg?.pause?.();
+    audio.resume();
+    audio.stopBgm();
+    try {
+      const { playValley } = await import('../scroll/trial');
+      await playValley();
+    } catch (error) {
+      console.error(error);
+      openModal(this, '風車の丘を開けませんでした', { w: 650, h: 210 });
+    } finally {
+      this.input.enabled = true;
+      if (this.input.keyboard) this.input.keyboard.enabled = true;
+      if (animatedBg) services.bg?.start();
+      this.game.resume();
+      audio.playTitleBgm();
+    }
   }
 
   /** 既存の背景画の中央を行き先の小窓に。ボタンの中に置くので押し込みも一緒に動く。 */

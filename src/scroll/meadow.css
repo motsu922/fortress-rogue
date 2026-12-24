@@ -1,6 +1,9 @@
 * {box-sizing:border-box;touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 [hidden] {display:none!important}
-body {overflow:hidden;font-family:"Hiragino Kaku Gothic ProN","Yu Gothic UI",Meiryo,sans-serif;font-weight:900}
+body,:host {overflow:hidden;font-family:"Hiragino Kaku Gothic ProN","Yu Gothic UI",Meiryo,sans-serif;font-weight:900}
+:host {position:fixed;inset:0;z-index:1000;display:block;background:#10192c;color:white}
+#loading {position:fixed;inset:44% 0;text-align:center;font:bold 18px sans-serif}
+#trial-back {position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:max(16px,env(safe-area-inset-left));border-radius:24px;font-size:16px;min-height:44px;padding:0 20px}
 #world {position:fixed;inset:0;overflow:hidden}
 #hud,#overlay {position:absolute;top:0;left:0;transform-origin:0 0;width:1280px;pointer-events:none}
 #hud {background:linear-gradient(#121a3e85,transparent 22%,transparent 82%,#160e21a8)}
