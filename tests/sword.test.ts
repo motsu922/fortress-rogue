@@ -212,7 +212,10 @@ describe('騎士（特攻と突き飛ばし）', () => {
     const me = b.tanks[0];
     for (let x = 300; x < 700; x++) for (let y = me.y; y < me.y + 30; y++) b.terrain.set(x, y, 2);
     for (let x = 300; x < 700; x++) for (let y = me.y - 200; y < me.y; y++) b.terrain.set(x, y, 0);
+    // 突進（突き飛ばし。DECISIONS 693）の届く所の敵には突進、その先の敵には特攻
     nextTo(b, 1, 0, 70);
+    expect(planSwordStep(b, 0, 'hard', new Rng(1)).kind).toBe('slash');
+    nextTo(b, 1, 0, 240);
     const step = planSwordStep(b, 0, 'hard', new Rng(1));
     expect(step.kind).toBe('leap');
     place(b, 1, 1150);

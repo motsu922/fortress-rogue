@@ -100,6 +100,18 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   }
   // 1) 目の前の敵を刺す（刺突を持つとき）
   if (melee && stabOk) {
+    // 突進（アルトの突き飛ばし。DECISIONS 693）：前へ駆ける道に敵がいれば。多く巻き込める向きを選ぶ
+    const rush = melee.melee?.rush;
+    if (rush && me.grounded) {
+      let best: { f: 1 | -1; n: number } | null = null;
+      for (const f of [me.facing, -me.facing as 1 | -1]) {
+        const route = iaiRoute(b.terrain, me, def, 0, f, rush);
+        const box = slashBox(me.x, me.y, f, def, melee);
+        const n = foes.filter((o) => !((o.hidden ?? 0) > 0) && (iaiHits(route, def, o, b.defOf(o)) || inSlash(box, o.x, o.y, b.defOf(o)))).length;
+        if (n > (best?.n ?? 0)) best = { f, n };
+      }
+      if (best) return { kind: 'slash', weaponId: melee.id, facing: best.f };
+    }
     for (const f of [me.facing, -me.facing as 1 | -1]) {
       const box = slashBox(me.x, me.y, f, def, melee);
       if (foes.some((o) => inSlash(box, o.x, o.y, b.defOf(o)))) return { kind: 'slash', weaponId: melee.id, facing: f };

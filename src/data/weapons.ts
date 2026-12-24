@@ -226,7 +226,8 @@ export interface WeaponDef {
   bannerCall?: { count: number; attack: number };
   /** 近接（剣士）：目の前（reach px）の敵を斬る。ターン制では1手番に1回、リアルタイムでは cooldown 秒おきに振れる（DECISIONS 400） */
   /** knock：当てた敵を横へ吹き飛ばす強さ（突き飛ばし。DECISIONS 378） */
-  melee?: { damage: number; reach: number; cooldown: number; backstab?: number; once?: boolean; knock?: number };
+  /** rush：前に体 rush 体分だけ突進し、通り道の敵を全員まとめて殴る（アルトの突き飛ばし。DECISIONS 693） */
+  melee?: { damage: number; reach: number; cooldown: number; backstab?: number; once?: boolean; knock?: number; rush?: number };
   /** 一斉射：同時に撃つ弾数と、2発目以降の角度・パワーのずれ */
   volley?: {
     count: number;
@@ -886,10 +887,10 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   // ── 構えの代わり（DECISIONS 378） ──
   knock_strike: {
     id: 'knock_strike', name: '突き飛ばし', short: 'BASH',
-    description: '目の前の敵を盾ごと体当たりで突き飛ばす。当たった敵は大きく後ろへ吹き飛ぶ。崖の近くなら落とせる。',
+    description: '盾を構えて前へ体5体分突進し、通り道の敵をまとめて突き飛ばす。当たった敵は大きく前へ吹き飛ぶ。崖の近くなら落とせる。',
     delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
     warhead: NO_WARHEAD,
-    melee: { damage: 180, reach: 42, cooldown: 1.8, knock: 240 },
+    melee: { damage: 420, reach: 42, cooldown: 1.8, knock: 240, rush: 5 }, // 突進（有輝さん「スキル2を前方に突進して複数敵を巻き込める攻撃に」。威力420は有輝さんが選んだ仮の値、距離も仮。DECISIONS 693）
     fx: { color: 0xb0d0ff, trailColor: 0xffffff, explosionScale: 0, shake: 6 },
   },
   wrath_burst: {

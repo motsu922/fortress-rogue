@@ -1857,12 +1857,28 @@ export class Battle {
     } else if (w.melee) {
       const def = this.defOf(t);
       const box = slashBox(t.x, t.y, t.facing, def, w);
+      // 突進（アルトの突き飛ばし。DECISIONS 693）：前へまっすぐ駆け、通り道の敵を全員まとめて殴って前へ吹き飛ばす。
+      // 一番手前の敵の前で止まる（敵をすり抜けない）。
+      let rushIds: Set<number> | undefined;
+      if (w.melee.rush) {
+        const full = iaiRoute(this.terrain, t, def, 0, t.facing, w.melee.rush);
+        const hit = this.tanks.filter((o) => o.alive && o.team !== t.team && !((o.hidden ?? 0) > 0) && (iaiHits(full, def, o, this.defOf(o)) || inSlash(box, o.x, o.y, this.defOf(o))));
+        rushIds = new Set(hit.map((o) => o.id));
+        let route = full;
+        if (hit.length) {
+          const first = hit.reduce((a, o) => ((o.x - t.x) * t.facing < (a.x - t.x) * t.facing ? o : a));
+          const stop = Math.max(0, (first.x - t.x) * t.facing - (def.hitbox.w + this.defOf(first).hitbox.w) / 2 - 2);
+          route = iaiRoute(this.terrain, t, def, 0, t.facing, stop / def.hitbox.h);
+        }
+        this.teleport(t, route);
+        this.emit({ type: 'iai', tick: this.tick, unitId: t.id, weaponId: w.id, ...route, targets: hit.map((o) => ({ x: o.x, y: o.y - this.defOf(o).hitbox.h / 2 })) });
+      }
       let hits = 0;
       let backstabs = 0;
       for (let o of this.tanks) {
         if (!o.alive || o.team === t.team || (o.hidden ?? 0) > 0) continue;
         const odef = this.defOf(o);
-        if (!inSlash(box, o.x, o.y, odef)) continue;
+        if (rushIds ? !rushIds.has(o.id) : !inSlash(box, o.x, o.y, odef)) continue;
         // 背後から（相手がこちらに背を向けている）：倍率（盗賊は追加効果でさらに上がる）
         const backFacing = o.facing === t.facing && (o.x - t.x) * t.facing >= 0;
         const sleepAmbush = !!w.melee.backstab && REACTIONS.on && !!o.asleep && !backFacing;

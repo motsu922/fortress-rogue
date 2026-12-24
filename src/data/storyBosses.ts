@@ -180,6 +180,8 @@ export const BOSS_KITS: Record<BossKitId, BossKit> = {
     label: 'バルド（仲間）',
     weapons: {
       bulwark: (w) => desc(wh(w, { shield: { radius: 120, amount: 300 } }), '門の大盾を建て、盾の近くの仲間にダメージを肩代わりする守りを張る。', 2),
+      // 門前払いの威力は前のまま（アルトの突進を420にしてもバルドは強くしない。DECISIONS 693）
+      knock_strike: (w) => (w.melee ? { ...w, melee: { ...w.melee, damage: 180 } } : w),
     },
   },
   hero_olga: {
