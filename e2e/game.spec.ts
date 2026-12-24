@@ -3760,8 +3760,9 @@ test.describe('発射ボタンの長押し', () => {
   }
 });
 
-for (const id of ['glen', 'setsuna'] as const) {
-  test('変身中の通常攻撃を操作する ' + id, async ({ page }) => {
+test.describe('変身攻撃のタッチ操作', () => {
+  test.use({ hasTouch: true });
+  for (const id of ['glen', 'setsuna'] as const) test('変身中の通常攻撃を操作する ' + id, async ({ page }) => {
     const state = await startNinjaPractice(page, id);
     type Win = { __battleScene: import('../src/ui/BattleScene').BattleScene };
     const x = (await state()).x;
@@ -3774,20 +3775,24 @@ for (const id of ['glen', 'setsuna'] as const) {
     });
     await page.waitForTimeout(400);
     await tapNamedIn(page, 'Hud', 'weapon-0');
-    await holdFire(page);
-    expect(await state()).toMatchObject({ weapon: 'normal', x, shots: 0, aiming: true });
-    await page.mouse.move(1042, 685);
+    const touch = fireTouches(page);
+    await touch('touchstart', 1);
+    await expect.poll(state).toMatchObject({ weapon: 'normal', x, shots: 0, aiming: true });
+    await touch('touchstart', 2, 710, 390);
+    await touch('touchmove', 2, 560, 445);
+    await expect.poll(state).toMatchObject({ fine: true, shots: 0, leaps: 0, x });
     await page.screenshot({ path: 'e2e/screenshots/form-attack-' + id + '.png' });
-    await page.mouse.up();
+    await touch('touchend', 2);
     // ガルドと同じく、跳躍回数は射撃の統計とは別。
-    await expect.poll(state).toMatchObject({ shots: id === 'glen' ? 0 : 1, charge: false, leaps: id === 'glen' ? 1 : 0 });
+    await expect.poll(state).toMatchObject({ aiming: false, shots: id === 'glen' ? 0 : 1, charge: false, leaps: id === 'glen' ? 1 : 0 });
+    await touch('touchend', 1);
     expect(await page.evaluate(() => {
       const b = (window as unknown as Win).__battleScene.battle;
       return b.eventLog.some(e => e.type === 'iai' && e.unitId === 0);
     })).toBe(id === 'setsuna');
     await expect.poll(async () => (await state()).x).not.toBe(x);
   });
-}
+});
 
 test('省電力でホーム待機と全員オートを軽くし、操作でホームの描画を戻す', async ({ page }) => {
   await page.addInitScript(() => {

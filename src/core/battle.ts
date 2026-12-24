@@ -4347,7 +4347,7 @@ export class Battle {
     }
   }
 
-  soulChainTargets(t: TankState, w: WeaponDef = WEAPONS.soul_chain): TankState[] {
+  soulChainTargets(t: TankState, w: WeaponDef = this.weaponFor(t, 'soul_chain')): TankState[] {
     const r = w.warhead.blastRadius;
     return this.tanks.filter((o) => o.alive && o.team !== t.team && !this.defOf(o).boss && Math.hypot(o.x - t.x, o.y - t.y) <= r);
   }
@@ -5127,6 +5127,10 @@ export class Battle {
     if (t) {
       let delay = this.delayFor(t, this.actionFired);
       if (this.smokeLanded) delay = Math.round(delay / 2);
+      if (this.actionFired && t.lastWeaponId) {
+        const mult = this.weaponFor(t, t.lastWeaponId).nextDelayMult;
+        if (mult !== undefined) delay = Math.round(delay * mult);
+      }
       // スロウ：次のゲージも遅く溜まる
       if (!this.realtime && t.slow && t.slow.turns > 0) {
         const slowed = Math.round(delay / (1 - t.slow.rate));

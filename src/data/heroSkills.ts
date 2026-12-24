@@ -84,7 +84,9 @@ export const HERO_SKILLS: Partial<Record<TankId, Kit>> = {
     dragon_leap:jump(230,510,.08), wrath_burst:{radius:126}, bulwark:shot(138,1),
   }},
   abyss_knight: {play:'突撃から魂をつなぎ、影の兵をまとめて起爆', counter:'兵が密集する前に範囲攻撃で消す', skills:{
-    leap:jump(275,500,.1), soul_chain:shot(105,1), abyss_call:shot(265,3),
+    leap:jump(318,520,.14),
+    soul_chain:shot(172,1,{tune(_,h){h.blastRadius = Math.round(h.blastRadius * 1.2);}}),
+    abyss_call:shot(322,3,{tune(_,h){h.blastRadius = Math.round(h.blastRadius * 1.25);}}),
   }},
   seraph_knight: {play:'味方の上を飛んで守り、救援か聖域で戦線を戻す', counter:'聖域の回復前に一人を集中攻撃する', skills:{
     seraph_leap:jump(325,560,.15), wing_rescue:shot(185,undefined,{radius:112}), sanctuary:{},
@@ -140,7 +142,7 @@ export const HERO_SKILLS: Partial<Record<TankId, Kit>> = {
     puppet_knight:turret(1), puppet_thread:shot(140,0), grand_finale:{tune(w){w.volleyMult=1.8;}},
   }},
   life_mage: {play:'余力があれば命を燃やし、追い込まれたら再燃', counter:'HPを少しだけ削って放置せず、一気に倒す', skills:{
-    flame_bolt:shot(299), life_flame:{cd:1,shield:.12}, rekindle:shot(323,2,{radius:60}),
+    flame_bolt:shot(309), life_flame:{cd:1,shield:.16}, rekindle:shot(331,2,{radius:64}),
   }},
   magnet_tinker: {play:'大磁石で集め、印が重なったら磁力崩し', counter:'磁石の範囲に二人で入らない', skills:{
     magnet_shot:shot(248,0,{radius:40}), big_magnet:shot(208,1,{radius:58}), magnet_crush:shot(264,2,{radius:68}),
@@ -178,8 +180,8 @@ export const HERO_SKILLS: Partial<Record<TankId, Kit>> = {
       if(w.smoke && 'damage' in w.smoke) w.smoke={...w.smoke, damage:Math.round(w.smoke.damage*1.1), radius:Math.round(w.smoke.radius*1.15)};
     }},
   }},
-  glen: {play:'火竜の巣で変身し、扇の内側に敵を捉えて咆哮', counter:'扇の横へ回るか炎から押し出す', skills:{
-    normal:shot(251), fire_field:shot(237,1,{shield:.15}), flame_wave:shot(461,1),
+  glen: {play:'火竜の巣で変身し、早まった次の手番で扇状の咆哮', counter:'扇の横へ回るか炎から押し出す', skills:{
+    normal:shot(273), fire_field:shot(268,1,{shield:.18,tune(w){w.nextDelayMult=.5;}}), flame_wave:shot(461,1),
   }},
   setsuna: {play:'氷に留まり仲間を守り、近づいた敵に雹を降らせる', counter:'氷の外に押し出し、遠くから攻める', skills:{
     normal:shot(173), frozen_ground:shot(105,1), blizzard:shot(260,1),

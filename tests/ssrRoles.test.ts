@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
 import { Battle } from '../src/core/battle';
+import { AI_PROFILES, castValue, searchShots } from '../src/ai/ai';
+import { Rng } from '../src/core/rng';
 import { HERO_LIST, type TankId } from '../src/data/tanks';
 import type { WeaponDef, WeaponId } from '../src/data/weapons';
 
@@ -71,8 +73,68 @@ it('イグニスの燃え上がる命はHPを消費した上で盾を与え、�
   expect(b.apply({type:'weapon', weaponId:'life_flame'})).toBe(true);
   expect(b.apply({type:'fire'})).toBe(true);
   expect(me.hp).toBeLessThan(hp);
-  expect(me.shield).toBe(Math.round(me.maxHp * .12));
+  expect(me.shield).toBe(Math.round(me.maxHp * .16));
   expect(b.usable(me,'flame_bolt')).toBe(true);
+});
+
+it('火竜の巣を撃った手番だけ次の行動が早まり、炎から出れば咆哮は使えない', () => {
+  for (const use of [true,false]) {
+    const b = duel('glen',{fire_field:5,flame_wave:5});
+    const me = b.tanks[0];
+    const start=me.nextTime, delay=b.delayFor(me,use);
+    expect(b.apply({type:'weapon',weaponId:'fire_field'})).toBe(true);
+    expect(b.apply(use ? {type:'fire'} : {type:'endTurn'})).toBe(true);
+    for(let i=0;i<3000 && b.activeId!==1;i++) b.step();
+    expect(b.activeId).toBe(1);
+    expect(me.nextTime-start).toBe(use ? Math.round(delay/2) : delay);
+    expect(b.zones.some(z=>z.home && z.radius===110)).toBe(use);
+    if (use) {
+      expect(b.apply({type:'endTurn'})).toBe(true);
+      for (let i=0;i<3000 && b.activeId!==0;i++) b.step();
+      expect(b.activeId).toBe(0);
+      expect(b.usable(me,'flame_wave')).toBe(true);
+    }
+    const replay=Battle.replay(b.record().setup,b.commandLog,b.tick);
+    expect(replay.stateHash()).toBe(b.stateHash());
+    if (use) {
+      b.zones.length=0;
+      expect(b.usable(me,'flame_wave')).toBe(false);
+    }
+  }
+});
+
+it('イグニスは命に余裕があるときだけ、当たる弾の前に燃え上がる命を選ぶ', () => {
+  const b=duel('life_mage',{life_flame:5});
+  const [me,foe]=b.tanks;
+  for (let x=0;x<b.terrain.width;x++) for (let y=0;y<=310;y++) b.terrain.set(x,y,y<300?0:1);
+  Object.assign(me,{x:160,y:300,grounded:true,facing:1});
+  Object.assign(foe,{x:390,y:300,grounded:true});
+  const plan=()=>searchShots(b,me,AI_PROFILES.hard,new Rng(698));
+  const shots=plan();
+  expect(shots.some(s=>s.expectedDamage>0)).toBe(true);
+  expect(shots[0].weaponId).toBe('life_flame');
+  me.hp=1;
+  expect(plan().some(s=>s.weaponId==='life_flame')).toBe(false);
+});
+
+it('ヴァルゼスの魂の鎖の実効範囲はAIと共通。進化で鎖と爆発の範囲がさらに伸びる', () => {
+  const b=duel('abyss_knight',{soul_chain:5});
+  const [me,foe]=b.tanks;
+  const chain=b.weaponFor(me,'soul_chain');
+  const boom=b.weaponFor(me,'abyss_call');
+  expect(chain.warhead).toMatchObject({damage:172,blastRadius:264});
+  expect(boom.warhead).toMatchObject({damage:322,blastRadius:100});
+  Object.assign(foe,{x:me.x+265,y:me.y});
+  expect(castValue(b,me,'soulChain')).toBe(0);
+  foe.x--;
+  expect(castValue(b,me,'soulChain')).toBeGreaterThan(0);
+  expect(b.apply({type:'weapon',weaponId:'soul_chain'})).toBe(true);
+  expect(b.apply({type:'fire'})).toBe(true);
+  expect(foe.soulMark?.sourceId).toBe(me.id);
+  expect(foe.hp).toBeLessThan(foe.maxHp);
+  const e=duel('abyss_knight',{},12);
+  expect(e.weaponFor(e.tanks[0],'soul_chain').warhead.blastRadius).toBeGreaterThan(264);
+  expect(e.weaponFor(e.tanks[0],'abyss_call').warhead.blastRadius).toBeGreaterThan(100);
 });
 
 it('仲間用の技だけに調整がかかり、門の召喚・竜の弱体・教えの短縮を維持する', () => {

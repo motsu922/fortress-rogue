@@ -55,6 +55,7 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
   const out: string[] = [];
   const wh = w.warhead;
   if (w.flagHaste && o.turnCd !== undefined) out.push(`仲間1人を早める ${w.flagHaste}`);
+  if (w.nextDelayMult && o.turnCd !== undefined) out.push(`次の手番までの待ち時間を${Math.round((1 - w.nextDelayMult) * 100)}%短縮`);
   if (w.entryShield && o.turnCd !== undefined) out.push(`自分に最大HP${Math.round(w.entryShield * 100)}%の盾`);
   if (w.smoke) {
     if ('boost' in w.smoke) out.push(`次の斬撃 +${pct(w.smoke.boost)}%`);

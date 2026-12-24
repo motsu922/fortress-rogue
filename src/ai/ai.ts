@@ -769,7 +769,12 @@ function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile,
   for (const wid of def.weapons) {
     const w = battle.weaponFor(shooter, wid);
     if (!w.cast || (!battle.realtime && !battle.usable(shooter, wid))) continue;
-    const v = castValue(battle, shooter, w.cast) * (battle.realtime ? 1 : 1 - 0.06 * battle.turnCooldown(w));
+    let v = castValue(battle, shooter, w.cast) * (battle.realtime ? 1 : 1 - 0.06 * battle.turnCooldown(w));
+    // 燃え上がる命は攻撃権を使わない。強化後に撃てる弾まで含めて、今すぐ撃つ場合と比べる。
+    if (!battle.realtime && w.cast === 'lifeFlame' && w.freeAction && v > 0) {
+      const shot = top.reduce((best,c) => c.expectedDamage > 0 ? Math.max(best,c.score) : best, 0);
+      if (shot > 0) v += shot;
+    }
     if (v > 0) top.push({ weaponId: wid, facing, angle: shooter.angle, power: shooter.power, score: v, expectedDamage: w.cast === 'hail' ? v : 0, selfDamage: 0, fallKill: false, impacts: [] });
   }
   // わざの散らし（DECISIONS 259）：直前に使ったわざは少し下げ、基本のわざ以外は少し上げる。
@@ -834,9 +839,11 @@ export function castValue(battle: Battle, me: TankState, cast: CastKind): number
   if (cast === 'soulChain') {
     // 魂の鎖（DECISIONS 378）：まだ刻印の無い敵の数。弱った敵（倒れて影になりやすい）ほど高い
     let v = 0;
-    for (const o of battle.soulChainTargets(me)) {
-      if (o.soulMark?.sourceId === me.id) continue;
-      v += 90 + (o.hp < o.maxHp * 0.4 ? 140 : 0);
+    const chain = battle.weaponFor(me, 'soul_chain');
+    const damage = chain.warhead.damage * battle.firepowerOf(me) * battle.skillPower(me, chain.id);
+    for (const o of battle.soulChainTargets(me, chain)) {
+      v += Math.min(o.hp, Math.max(0, damage * battle.defOf(o).armor - (o.shield ?? 0)));
+      if (o.soulMark?.sourceId !== me.id) v += 90 + (o.hp < o.maxHp * 0.4 ? 140 : 0);
     }
     return v;
   }
@@ -852,7 +859,7 @@ export function castValue(battle: Battle, me: TankState, cast: CastKind): number
   }
   if (cast === 'abyss') {
     // 深淵の号令（ヴァルゼス。DECISIONS 377）：影が今撃つ1発＋爆発で巻き込む敵。そのかわり残りの手番で撃てた分を失う
-    const wh = WEAPONS.abyss_call.warhead;
+    const wh = battle.weaponFor(me, 'abyss_call').warhead;
     // 最大HPの上乗せ（ヴァルゼス。DECISIONS 439）
     const as = battle.statSkillFor(me, 'abyss_call', 'maxHp');
     const boom = wh.damage * battle.firepowerOf(me) + (as ? battle.statSkillFlat(me, as) : 0);

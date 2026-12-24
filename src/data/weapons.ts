@@ -145,6 +145,8 @@ export interface WeaponFx {
 export interface WeaponDef {
   /** ターン制で発動者に与える進出時の盾（最大HPに対する割合）。 */
   entryShield?: number;
+  /** ターン制で実際に放った後、次の手番までの待ち時間に掛ける倍率。 */
+  nextDelayMult?: number;
   /** 投げ旗で隣の味方の手番を早める量。 */
   flagHaste?: number;
   mastery?: { label: string; effect?: 'opening' | 'recover' | 'extraShot' | 'shield' | 'inspire' };
@@ -906,7 +908,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
   },
   soul_chain: {
     id: 'soul_chain', name: '魂の鎖', short: 'CHAIN',
-    description: '狙わずに押すだけ。魔剣から鎖を放ち、周り220の敵すべてに魂の刻印を付け、少し傷つける（刻印はボスを除く）。近くに敵がいないと使えない。',
+    description: '狙わずに押すだけ。魔剣から鎖を放ち、範囲内の敵すべてに魂の刻印を付け、ダメージを与える（刻印はボスを除く）。近くに敵がいないと使えない。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
     warhead: { ...NO_WARHEAD, damage: 60, blastRadius: 220 },
     cast: 'soulChain', cooldownTurns: 2,
