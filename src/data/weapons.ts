@@ -180,7 +180,7 @@ export interface WeaponDef {
   /** 跳躍（剣士）：弾の代わりに自分が飛ぶ。強さ100で初速 speed px/s。ターン制では攻撃なので1手番に1回（DECISIONS 400） */
   /** fireTrail：駆け抜けた地面を燃やす（step ごとに火の場。紅蓮の剣閃。DECISIONS 378） */
   leap?: { speed: number; cooldown: number; passThrough?: boolean; damage?: number; hide?: boolean; landCrater?: number; ward?: number; once?: boolean; backstab?: number; fireTrail?: { radius: number; amount: number; turns: number; step: number } };
-  /** 隠れ身（押すだけ）：次の自分の手番まで攻撃を受けない（攻撃すると姿を現す）。手番は終わらない */
+  /** 隠れ身（押すだけ）：次の自分の手番まで攻撃を受けない（攻撃すると姿を現す）。ターン制では攻撃した手番に使えず、使うと手番が終わる（DECISIONS 692） */
   hideSelf?: boolean;
   /** 隠れ身の進化：隠れると歩ける距離が全部戻る */
   hideRefund?: boolean;
@@ -644,7 +644,7 @@ const CLASS_KIT: Record<'bullet' | 'bullet_pierce' | 'island' | 'ambush' | 'holy
     id: 'ambush',
     name: '隠れ身',
     short: 'HIDE',
-    description: '狙わずに押すだけ。その場で身を隠し、次の自分の手番まで攻撃を受けない。攻撃すると姿を現す。手番は終わらない。2手番に1回使える。',
+    description: '狙わずに押すだけ。その場で身を隠し、次の自分の手番まで攻撃を受けない。攻撃すると姿を現す。2手番に1回使える。ターン制では、攻撃した手番には使えず、使うとその手番は終わる。',
     delayKey: 'moveOnly',
     behavior: 'standard',
     muzzleSpeed: 0,

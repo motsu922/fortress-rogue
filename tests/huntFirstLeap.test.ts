@@ -56,20 +56,22 @@ describe('グレイヴの狙撃の頭', () => {
   });
 });
 
-describe('ミャオの隠れ身は使うと手番が終わる（DECISIONS 691）', () => {
-  function hideTurn(hideEndsTurn: boolean) {
+describe('隠れ身はその手番の行動（ミャオ 691 → 隠れ身を持つ全員 692）', () => {
+  function battleOf(id: 'cat_blades' | 'phantom') {
     const b = new Battle({
       stageId: 'highland', mode: 'vsAi', seed: 8, playerFirst: true,
       units: [
-        { tankId: 'cat_blades', team: 0, controller: 'human', name: 'P0' },
+        { tankId: id, team: 0, controller: 'human', name: 'P0' },
         { tankId: 'storm', team: 1, controller: 'human', name: 'E0' },
       ],
     });
     b.activeId = 0;
+    readySkill(b.tanks[0], 'ambush');
+    return b;
+  }
+  function hideTurn(id: 'cat_blades' | 'phantom') {
+    const b = battleOf(id);
     const me = b.tanks[0];
-    const def = b.defOf(me) as { hideEndsTurn?: boolean };
-    def.hideEndsTurn = hideEndsTurn;
-    readySkill(me, 'ambush');
     b.drainEvents();
     expect(b.apply({ type: 'weapon', weaponId: 'ambush' })).toBe(true);
     expect(b.apply({ type: 'fire' })).toBe(true);
@@ -78,30 +80,20 @@ describe('ミャオの隠れ身は使うと手番が終わる（DECISIONS 691）
     for (let i = 0; i < 3000 && !ended; i++) {
       b.step();
       ended = b.drainEvents().some((e) => e.type === 'turnEnd' && e.unitId === 0);
-      if (b.phase === 'aiming' && b.activeId === 0 && i > 200) break;
     }
     return ended;
   }
-  it('ミャオは隠れると手番を終える', () => {
-    expect(TANKS.cat_blades.hideEndsTurn).toBe(true);
-    expect(hideTurn(true)).toBe(true);
+  it('ミャオもレンも、隠れると手番を終える', () => {
+    expect(hideTurn('cat_blades')).toBe(true);
+    expect(hideTurn('phantom')).toBe(true);
   });
-  it('ミャオは攻撃した手番には隠れられない（レンは今まで通り）', () => {
-    for (const [id, expected] of [['cat_blades', false], ['phantom', true]] as const) {
-      const b = new Battle({ stageId: 'highland', mode: 'vsAi', seed: 8, playerFirst: true, units: [
-        { tankId: id, team: 0, controller: 'human', name: 'P0' },
-        { tankId: 'storm', team: 1, controller: 'human', name: 'E0' },
-      ] });
-      b.activeId = 0;
+  it('攻撃した手番には隠れられない（ミャオもレンも）', () => {
+    for (const id of ['cat_blades', 'phantom'] as const) {
+      const b = battleOf(id);
       const me = b.tanks[0];
-      readySkill(me, 'ambush');
       expect(b.usable(me, 'ambush')).toBe(true);
       (b as unknown as { attackedThisTurn: boolean }).attackedThisTurn = true;
-      expect(b.usable(me, 'ambush')).toBe(expected);
+      expect(b.usable(me, 'ambush')).toBe(false);
     }
-  });
-  it('ほかの隠れ身の持ち主（レン）は今まで通り手番が続く', () => {
-    expect(TANKS.phantom.hideEndsTurn).toBeUndefined();
-    expect(hideTurn(false)).toBe(false);
   });
 });

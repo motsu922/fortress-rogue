@@ -116,7 +116,7 @@ describe('職業の個性', () => {
     expect(b.eventLog.some((e) => e.type === 'intercept')).toBe(true);
   });
 
-  it('盗賊：跳び掛かりで体当たりし、隠れ身（押すだけ）で次の自分の手番まで攻撃を受けない。隠れている間に攻撃すると姿を現す（DECISIONS 287）', () => {
+  it('盗賊：跳び掛かりで体当たりし、隠れ身（押すだけ）で次の自分の手番まで攻撃を受けない。隠れると手番が終わり、攻撃した手番は隠れられない（DECISIONS 287・692）', () => {
     const b = new Battle(setup([{ tankId: 'phantom', team: 0, controller: 'human', name: 'P' }, { tankId: 'orc_warrior', team: 1, controller: 'dummy', name: 'E' }]));
     for (let i = 0; i < 2000 && b.activeId !== 0; i++) {
       if (b.phase === 'aiming') b.apply({ type: 'endTurn' });
@@ -127,26 +127,40 @@ describe('職業の個性', () => {
     stand(b, 1, 370, 300);
     const [me, foe] = b.tanks;
     me.facing = 1;
-    // 隠れ身：押すだけ。手番は終わらない
+    // 隠れ身：押すだけ。使うとその手番は終わる（隠れ身を持つ全員。DECISIONS 692）
     readySkill(me, 'ambush');
     expect(b.apply({ type: 'weapon', weaponId: 'ambush' })).toBe(true);
     expect(b.apply({ type: 'fire' })).toBe(true);
     expect(me.hidden).toBe(1);
     expect(b.hitFor(foe, me, me.x, me.y - 10, me.id, WEAPONS.normal.warhead)).toBeNull();
-    expect(b.activeId).toBe(0);
-    // 2手番に1回
-    b.apply({ type: 'weapon', weaponId: 'ambush' });
-    expect(b.apply({ type: 'fire' })).toBe(false);
+    expect(b.phase).toBe('settling');
+    // 攻撃した手番には隠れ身を使えない
+    readySkill(me, 'ambush');
+    (b as unknown as { attackedThisTurn: boolean; phase: string }).attackedThisTurn = true;
+    expect(b.usable(me, 'ambush')).toBe(false);
+    (b as unknown as { attackedThisTurn: boolean }).attackedThisTurn = false;
+    expect(b.usable(me, 'ambush')).toBe(true);
     // 隠れている間に跳び掛かると姿を現す
-    const hp0 = foe.hp;
-    b.apply({ type: 'weapon', weaponId: 'stab' });
-    b.apply({ type: 'aim', angle: 20 });
-    b.apply({ type: 'power', power: 60 });
-    expect(b.apply({ type: 'fire' })).toBe(true);
-    run(b, 3);
-    expect(foe.hp).toBeLessThan(hp0);
-    expect(me.hidden).toBe(0);
-    expect(b.eventLog.some((e) => e.type === 'hide' && e.reveal)).toBe(true);
+    const b2 = new Battle(setup([{ tankId: 'phantom', team: 0, controller: 'human', name: 'P' }, { tankId: 'orc_warrior', team: 1, controller: 'dummy', name: 'E' }]));
+    for (let i = 0; i < 2000 && b2.activeId !== 0; i++) {
+      if (b2.phase === 'aiming') b2.apply({ type: 'endTurn' });
+      b2.step();
+    }
+    flat(b2, 200, 800, 300);
+    stand(b2, 0, 300, 300);
+    stand(b2, 1, 370, 300);
+    const [me2, foe2] = b2.tanks;
+    me2.facing = 1;
+    me2.hidden = 1;
+    const hp0 = foe2.hp;
+    b2.apply({ type: 'weapon', weaponId: 'stab' });
+    b2.apply({ type: 'aim', angle: 20 });
+    b2.apply({ type: 'power', power: 60 });
+    expect(b2.apply({ type: 'fire' })).toBe(true);
+    run(b2, 3);
+    expect(foe2.hp).toBeLessThan(hp0);
+    expect(me2.hidden).toBe(0);
+    expect(b2.eventLog.some((e) => e.type === 'hide' && e.reveal)).toBe(true);
   });
 
   it('聖職者：回復と、中くらいの威力の広い範囲攻撃（聖光）', () => {

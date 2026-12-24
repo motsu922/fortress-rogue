@@ -188,8 +188,6 @@ export interface TankDef {
   airAmbush?: number;
   /** 後衛狩り（ミャオ。DECISIONS 437）：近接でない敵への跳び掛かりの倍率（ターン制では手番の最初の跳び掛かりだけ。DECISIONS 687） */
   rangedHunt?: number;
-  /** 隠れ身はその手番の行動（ターン制。攻撃した手番には使えず、使うと手番が終わる。ミャオ。DECISIONS 691） */
-  hideEndsTurn?: boolean;
   /** わざごとの頭の倍率の上乗せ（グレイヴの狙撃など。DECISIONS 687） */
   weaponHeadAdd?: Partial<Record<WeaponId, number>>;
   /** ステータスで効くわざ（DECISIONS 439）：weapon のわざに、kind のステータス × mult が効く */
@@ -1122,10 +1120,9 @@ const LIMITED: TankDef[] = [
   // ── 盗賊 ──
   limited('phantom', { id: 'cat_blades', rarity: 'SR', name: 'ミャオ', epithet: '猫耳の双剣士', nameEn: 'MYAO', role: '近接・奇襲',
     description: '気まぐれな猫族の双剣使い。弧を描いて跳び、触れた敵を次々と斬り抜ける。猫の爪で斬られた敵はしばらく動きが鈍る。',
-    maxHp: 1140, antiAir: 3, groundAura: 1, airAmbush: 3, rangedHunt: 1.8, hideEndsTurn: true, weapons: ['stab', 'swap_blade', 'ambush'], stabEffect: { kind: 'slow', amount: 90 }, signature: 'swap_blade', catLanding: { fullDrop: 200, max: 2 },
+    maxHp: 1140, antiAir: 3, groundAura: 1, airAmbush: 3, rangedHunt: 1.8, weapons: ['stab', 'swap_blade', 'ambush'], stabEffect: { kind: 'slow', amount: 90 }, signature: 'swap_blade', catLanding: { fullDrop: 200, max: 2 },
     trait: { name: '猫の着地', text: '高い所から跳び掛かるほど強い（跳んだ所から200下で最大×2）・当たった敵にスロウ・跳ぶのに移動力不要・当てると移動力が戻る・手番の最初の跳び掛かりは近接でない敵（後衛）に1.8倍・空を飛ぶ・宙にいる敵への跳び掛かりは3倍・いるだけで敵は羽ばたき・肩代わりができない・空から近くに降りてきた敵を斬り返す' },
-    weaponNames: { stab: '猫跳び', swap_blade: '猫だまし', ambush: '猫隠れ' },
-    weaponDescriptions: { ambush: '狙わずに押すだけ。その場で身を隠し、次の自分の手番まで攻撃を受けない。攻撃すると姿を現す。攻撃した手番には使えず、使うとその手番は終わる。2手番に1回使える。' } }),
+    weaponNames: { stab: '猫跳び', swap_blade: '猫だまし', ambush: '猫隠れ' } }),
   limited('phantom', { id: 'shadow_assassin', rarity: 'SSR', name: 'シェイド', epithet: '影走りの暗殺者', nameEn: 'SHADE', role: '近接・暗殺',
     description: '名も顔も捨てた暗殺者。毒を塗った刃で刺し、影に分身を残して攻撃をかわし、弱った敵を背後から一撃で仕留める。',
     maxHp: 1300, firepower: 1.5, delayMult: 0.75, weapons: ['stab', 'snare', 'decoy'], assassinate: 0.3, backstab: 1.25, alwaysBehind: true, stabEffect: { kind: 'poison', turns: 3, damage: 100 },

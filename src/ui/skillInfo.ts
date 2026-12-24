@@ -69,7 +69,7 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
   } else if (w.revive) {
     out.push(`HP${Math.round((o.turnCd === undefined || w.mastery ? w.revive : revivalRate(w.revive, o.lv)) * 100)}%で復活`, '1戦に1回');
   } else if (w.decoy || w.hideSelf) {
-    out.push(w.decoy ? '攻撃を1回防ぐ' : '隠れ身', '手番は終わらない');
+    out.push(w.decoy ? '攻撃を1回防ぐ' : '隠れ身', w.decoy ? '手番は終わらない' : '使うと手番が終わる');
     if (o.turnCd !== undefined && o.lv > 1) out.push(`初回にHP${Math.round(coverHeal(o.lv) * 100)}%回復`);
   } else if (w.guard) {
     // 戦闘側（Battle.guardingFactor）と同じ式

@@ -1143,8 +1143,8 @@ export class Battle {
   usable(t: TankState, id: WeaponId): boolean {
     // 復活の祈りは敵の側では使えない（canRevive）
     if (t.team !== PLAYER_TEAM && this.weaponFor(t, id).revive !== undefined) return false;
-    // ミャオの隠れ身はその手番の行動：攻撃した手番には使えない（使うと手番が終わる。DECISIONS 691）
-    if (!this.realtime && this.defOf(t).hideEndsTurn && this.weaponFor(t, id).hideSelf && this.attackedThisTurn && this.activeId === t.id) return false;
+    // 隠れ身はその手番の行動：攻撃した手番には使えない（使うと手番が終わる。ミャオ 691 → 隠れ身を持つ全員 692）
+    if (!this.realtime && this.weaponFor(t, id).hideSelf && this.attackedThisTurn && this.activeId === t.id) return false;
     return !this.fieldLock(t, id) && this.turnCdLeft(t, id) === 0 && this.canAfford(t, id);
   }
   /** スタミナを使う。わざ（構え・隠れ身・影分身を除く）は手番の行動を使い切る（移動＋わざ1回。DECISIONS 427） */
@@ -1832,8 +1832,8 @@ export class Battle {
       t.hidden = this.realtime ? REALTIME_HIDE_SECONDS : 1;
       if (this.realtime) t.moveDir = 0;
       else if (w.hideRefund) t.moveUsed = 0;
-      // ミャオ：隠れ身を使うとその手番は終わる（隠れてから跳び掛かれない。有輝さん「1で」、DECISIONS 691）
-      if (!this.realtime && this.defOf(t).hideEndsTurn) {
+      // 隠れ身を使うとその手番は終わる（隠れてから跳び掛かれない。有輝さん「1で」691、「隠れ身キャラは統一してほしい」692）
+      if (!this.realtime) {
         this.moveInput = 0;
         this.endRequested = true;
         this.actionFired = this.attackedThisTurn;
