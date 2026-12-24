@@ -2,18 +2,32 @@ import { clamp, type Body, type Enemy, type Point, type ScrollBattle, type Scrol
 import { PARTY } from '../data/scroll';
 import type { AnimName } from '../rendering/spriteSheets';
 import { type MeadowArt } from './assets';
+import { DamagePopups } from './damagePopups';
 
 const { round, sin, cos, PI } = Math;
 const tau = PI * 2;
 interface Fx extends ScrollEvent { age: number }
 export class MeadowView {
-  private fx: Fx[] = [];
-  private clock = 0;
+  protected fx: Fx[] = [];
+  protected numbers = new DamagePopups();
+  protected clock = 0;
   camera = 0;
   ground = 0;
   constructor(readonly ctx: CanvasRenderingContext2D, readonly art: MeadowArt) {}
 
-  private text(str: string, x: number, y: number, size: number, color = '#fff', edge = '#291b32') {
+  reset() {
+    this.fx.length = 0;
+    this.numbers.reset();
+    this.camera = this.clock = 0;
+  }
+
+  screenToWorld(x: number, y: number): Point { return { x: this.camera + x, z: this.ground - y }; }
+  pick(g: ScrollBattle, x: number, y: number) {
+    const p = this.screenToWorld(x, y);
+    return g.heroes.find(h => h.hp && Math.abs(p.x - h.x) < 51 && Math.abs(p.z - h.z - 37) < 51);
+  }
+
+  protected text(str: string, x: number, y: number, size: number, color = '#fff', edge = '#291b32') {
     const c = this.ctx;
     c.font = '900 ' + size + 'px "Arial Black", "Yu Gothic UI", sans-serif';
     c.lineJoin = 'round';
@@ -86,7 +100,7 @@ export class MeadowView {
     }
   }
 
-  private unit(b: Body, id: string, anim: AnimName, hero: boolean, selected: boolean, boss: boolean, phase: number) {
+  protected unit(b: Body, id: string, anim: AnimName, hero: boolean, selected: boolean, boss: boolean, phase: number) {
     const c = this.ctx, image = this.art.images[id], d = this.art.manifest.units![id];
     const x = round(b.x), y = round(this.ground - b.z);
     if (b.dead > .62 || x < this.camera - 180 || x > this.camera + 1450) return;
@@ -132,14 +146,10 @@ export class MeadowView {
     }
   }
 
-  private effect(f: Fx, g: ScrollBattle) {
+  protected effect(f: Fx, g: ScrollBattle) {
     const c = this.ctx, t = f.age, x = round(f.x), y = round(this.ground - f.z);
     c.save();
-    if (f.kind === 'number') {
-      c.globalAlpha = clamp((.7 - t) * 5, 0, 1);
-      const big = f.color === '#ffe154';
-      this.text(String(f.n), x, y - 12 - t * 101 - 10 * sin(t * 6), (big ? 36 : 26) + Math.max(0, 7 - t * 44), f.color);
-    } else if (f.kind === 'coin') {
+    if (f.kind === 'coin') {
       const a = clamp((t - .24) * 2, 0, 1) ** 2;
       const px = x + (g.hero.x - x) * a, py = y - 23 - sin(Math.min(t * 5, PI)) * 60;
       c.globalAlpha = 1 - a;
@@ -174,18 +184,8 @@ export class MeadowView {
 
   receive(events: ScrollEvent[]) {
     for (const e of events) {
-      if (e.kind === 'number') {
-        // ほぼ同時に刺さる貫通矢は一つの合計に。ヒット数や実際のダメージは変えない。
-        const pile = this.fx.find(f => f.kind === 'number' && f.age < .13 &&
-          Math.abs(f.x - e.x) < 16 && Math.abs(f.z - e.z) < 12 && (f.color === '#ff827e') === (e.color === '#ff827e'));
-        if (pile) {
-          pile.n += e.n;
-          if (e.color === '#ffe154') pile.color = e.color;
-          continue;
-        }
-        for (const f of this.fx) if (f.kind === 'number' && Math.abs(e.x - f.x) < 43 && Math.abs(e.z - f.z) < 24 && f.age < .38) f.z += 32;
-      }
-      this.fx.push({ ...e, age: 0 });
+      if (e.damage) this.numbers.add(e.damage.target, e.n, e.damage.critical);
+      else this.fx.push({ ...e, age: 0 });
     }
   }
 
@@ -239,9 +239,10 @@ export class MeadowView {
       c.fillStyle = '#fff'; c.fillRect(aim.x - 15, y - 2, 30, 4); c.fillRect(aim.x - 2, y - 15, 4, 30);
     }
     c.restore();
+    this.numbers.draw(c, dt, p => ({ x: p.x - this.camera, y: this.ground - p.z }));
     if (g.combo >= 5) this.text(g.combo + ' HIT', 1173, 170, 30, '#ffed90', '#722339');
   }
-  private anim(b: Body | Enemy, aim: boolean): AnimName {
+  protected anim(b: Body | Enemy, aim: boolean): AnimName {
     if (!b.hp) return 'death';
     if (b.swing > 0) return b.casting ? 'cast' : 'attack';
     if (b.hit > 0) return 'hit';

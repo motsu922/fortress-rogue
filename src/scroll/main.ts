@@ -1,9 +1,11 @@
 import './meadow.css';
+import '@fontsource/mochiy-pop-one/latin-400.css';
 import { FIXED_DT } from '../data/balance';
 import { GATES, PARTY, PERKS } from '../data/scroll';
 import { ScrollBattle, clamp, type Point } from '../core/scrollBattle';
 import { loadMeadow, MeadowSound, url, type MeadowArt } from './assets';
 import { MeadowView } from './view';
+import { ValleyView } from './valleyView';
 
 const byId = (id: string) => document.getElementById(id)!;
 const button = (id: string) => byId(id) as HTMLButtonElement;
@@ -15,9 +17,15 @@ const width = (el: Element, ratio: number) => { (el as HTMLElement).style.width 
 const fmt = (s: number) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 
 async function boot(art: MeadowArt) {
+  await document.fonts.load('40px "Mochiy Pop One"', '0123456789+').catch(() => undefined);
   const icons: { ids: string[]; size: number; cols: number } = await (await fetch(url('sprites/icons/skill_icons.json'))).json();
-  let battle = new ScrollBattle();
-  let view = new MeadowView(context, art);
+  const valley = !new URLSearchParams(location.search).has('side') && document.body.dataset.view !== 'side';
+  document.body.classList.toggle('valley', valley);
+  let battle = new ScrollBattle(valley);
+  const view = valley ? new ValleyView(context, art) : new MeadowView(context, art);
+  const stick = byId('stick');
+  let finger: number | undefined;
+  const vertical = new Set<string>();
   const sound = new MeadowSound();
   let paused = false, started = false, previous = 0, rest = 0, icon = -1, screen = '';
   let message = '', until = 0;
@@ -54,6 +62,8 @@ async function boot(art: MeadowArt) {
   }
   function clearControls() {
     left.clear(); right.clear(); hits.clear();
+    vertical.clear(); finger = undefined; battle.depthAxis = 0;
+    stick.firstElementChild!.removeAttribute('style');
     aimTouch = undefined; aim = undefined;
     battle.axis = 0; battle.attacking = false;
     document.querySelectorAll('.press').forEach(el => el.classList.remove('press'));
@@ -67,11 +77,11 @@ async function boot(art: MeadowArt) {
   function select(i: number) {
     if (paused || battle.choosing || battle.state !== 'play' || (i >= 0 && !battle.heroes[i]?.hp)) return;
     start(); clearControls(); battle.select(i); sound.sound('select');
-    announce(i < 0 ? '全員オート' : PARTY[i].name + 'を操作　攻撃は長押し・大技はドラッグで照準', 2.7);
+    announce(i < 0 ? '全員オート' : PARTY[i].name + (valley ? 'を操作　左スティックで移動・大技はドラッグ' : 'を操作　攻撃は長押し・大技はドラッグで照準'), 2.7);
   }
   function restart() {
     clearControls();
-    battle = new ScrollBattle(); view = new MeadowView(context, art);
+    battle = new ScrollBattle(valley); view.reset();
     started = false; paused = false; rest = 0; icon = -1; start(); overlay();
   }
   function pause() {
@@ -91,6 +101,11 @@ async function boot(art: MeadowArt) {
     const buttons: [string, () => void][] = [];
     if (next === 'paused') {
       panel.innerHTML = '<h1>ひとやすみ</h1><p>顔をタップで交代、AUTOで全員おまかせ</p><p>攻撃は長押し。大技は狙って離すか、タップで発動</p><p>下矢印で足場から降りる。回避中は無敵</p><p>1〜3 交代　0 オート　← → 移動　↑ ジャンプ</p><p>Z 攻撃　X 大技　C 回避　Esc 一時停止</p>';
+      if (valley) {
+        const help = panel.querySelectorAll('p');
+        help[2].textContent = '左スティックで前後左右に移動。回避中は無敵';
+        help[3].textContent = '1〜3 交代　0 オート　矢印で移動　空白でジャンプ';
+      }
       buttons.push(['最初から', restart], ['続ける', pause]);
     } else if (next === 'perk') {
       panel.innerHTML = '<h1>断崖の族長を撃破！</h1><p>仲間が復帰し、HPを45%回復</p><p>後半に使う紋章を選ぼう</p><p id="count"></p>';
@@ -158,9 +173,10 @@ async function boot(art: MeadowArt) {
     width(byId('meter').querySelector('i')!, g.xp / g.goal);
     setText(byId('meter').querySelector('b')!, '撃破 ' + g.kills + ' / ' + g.enemies.length);
     const msg = byId('message');
-    msg.hidden = !g.warning && g.time >= until;
+    // 奥側から跳ぶと頭が説明欄に届く。ボス予告は地面の円と併せて残す。
+    msg.hidden = !g.warning && (g.time >= until || (valley && g.heroes.some(h => h.hp && h.z > 64)));
     msg.classList.toggle('warning', !!g.warning);
-    if (!msg.hidden) setText(msg, g.warning ? GATES[g.gate].warning : message);
+    if (!msg.hidden) setText(msg, g.warning ? (valley && g.gate ? '赤い円の外へ逃げよう' : GATES[g.gate].warning) : message);
     if (g.manual) {
       updateIcon();
       const cool = byId('skill').querySelector('strong')!;
@@ -182,15 +198,32 @@ async function boot(art: MeadowArt) {
   button('pause').onclick = pause;
   button('mode').onclick = () => select(battle.manual ? -1 : battle.selected);
   button('sound').onclick = () => { sound.enabled = !sound.enabled; sound.play(started && !paused && battle.state === 'play'); soundIcon(); };
-  const point = (e: PointerEvent) => ({
-    x: view.camera + e.clientX * 1280 / window.innerWidth,
-    z: view.ground - e.clientY * field.height / window.innerHeight,
-  });
+  const point = (e: PointerEvent): [number,number] => [e.clientX * 1280 / window.innerWidth, e.clientY * field.height / window.innerHeight];
   field.onpointerdown = e => {
     if (aimTouch !== undefined) return;
-    const p = point(e);
-    const h = battle.heroes.find(ally => ally.hp && Math.abs(p.x - ally.x) < 51 && Math.abs(p.z - ally.z - 37) < 51);
+    const h = view.pick(battle, ...point(e));
     if (h) select(h.index);
+  };
+
+  function tilt(e: PointerEvent) {
+    if (e.pointerId !== finger) return;
+    const rect = stick.getBoundingClientRect();
+    const x = (e.clientX - rect.left - rect.width / 2) / rect.width * 3.2;
+    const y = (e.clientY - rect.top - rect.height / 2) / rect.height * 3.2;
+    const length = Math.hypot(x,y);
+    const scale = length < .16 ? 0 : 1 / Math.max(1,length);
+    battle.axis = x * scale; battle.depthAxis = -y * scale;
+    (stick.firstElementChild as HTMLElement).style.transform = 'translate(' + battle.axis * 50 + 'px,' + -battle.depthAxis * 50 + 'px)';
+  }
+  stick.onpointerdown = e => {
+    if (finger !== undefined) return;
+    e.preventDefault(); stick.setPointerCapture(e.pointerId); finger = e.pointerId; tilt(e);
+  };
+  stick.onpointermove = tilt;
+  stick.onpointerup = stick.onlostpointercapture = stick.onpointercancel = e => {
+    if (finger !== e.pointerId) return;
+    finger = undefined; stick.firstElementChild!.removeAttribute('style');
+    battle.axis = 0; battle.depthAxis = 0;
   };
 
   function action(key: string, id: number, down: boolean) {
@@ -202,7 +235,7 @@ async function boot(art: MeadowArt) {
       if (down) holds.add(id); else holds.delete(id);
       if (key === 'attack' && down) g.pressAttack();
       byId(key).classList.toggle('press', !!holds.size);
-      g.axis = Number(!!right.size) - Number(!!left.size);
+      if (finger === undefined) g.axis = Number(!!right.size) - Number(!!left.size);
       g.attacking = !!hits.size;
     } else if (down) {
       if (key === 'jump' || key === 'down') {
@@ -227,7 +260,7 @@ async function boot(art: MeadowArt) {
     el.onpointermove = e => {
       if (aimTouch === e.pointerId && key === 'skill') {
         const box = el.getBoundingClientRect();
-        aim = battle.aim(battle.hero, e.clientY < box.top || e.clientX < box.left ? point(e) : undefined);
+        aim = battle.aim(battle.hero, e.clientY < box.top || e.clientX < box.left ? view.screenToWorld(...point(e)) : undefined);
       }
     };
     el.onpointerup = e => action(key, e.pointerId, false);
@@ -238,14 +271,23 @@ async function boot(art: MeadowArt) {
   }
   const keys: Record<string, string> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump', Space: 'jump',
     ArrowDown: 'down', KeyZ: 'attack', KeyX: 'skill', KeyC: 'dash' };
+  function depthKey(code: string, down: boolean) {
+    if (!valley || (code !== 'ArrowUp' && code !== 'ArrowDown')) return false;
+    if (paused || battle.choosing || battle.state !== 'play') return true;
+    if (down && !battle.manual) select(battle.selected);
+    if (down) vertical.add(code); else vertical.delete(code);
+    battle.depthAxis = Number(vertical.has('ArrowUp')) - Number(vertical.has('ArrowDown'));
+    return true;
+  }
   window.onkeydown = e => {
     if (e.repeat) return;
+    if (depthKey(e.code,true)) { e.preventDefault(); return; }
     if (e.code === 'Escape') pause();
     else if (e.code === 'Enter' && !started) start();
     else if (/^Digit[0-3]$/.test(e.code)) select(Number(e.key) - 1);
     else if (keys[e.code]) { e.preventDefault(); action(keys[e.code], -1, true); }
   };
-  window.onkeyup = e => { if (keys[e.code]) action(keys[e.code], -1, false); };
+  window.onkeyup = e => { if (!depthKey(e.code,false) && keys[e.code]) action(keys[e.code], -1, false); };
   window.onblur = () => { if (started && !paused && battle.state === 'play') pause(); };
   document.onvisibilitychange = () => { if (document.hidden && started && !paused && battle.state === 'play') pause(); };
   window.onresize = size;

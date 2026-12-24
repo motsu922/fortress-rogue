@@ -27,6 +27,9 @@ export const PERKS = [
 export interface Shelf { x: number; end: number; z: number }
 export interface Spawn { x: number; z: number; id: Foe }
 
+// 見下ろし版は地面の手前が負、奥が正。z はジャンプの高さにだけ使う。
+export const VALLEY = { front: -171, back: 190, sweep: 375, flame: 93, formation: [0, 123, -99] };
+
 // 高さは地面から。上段から下段へ飛び降りられる、片側通行の床。
 export function meadowRoute() {
   const ledges: Shelf[] = [], foes: Spawn[] = [];

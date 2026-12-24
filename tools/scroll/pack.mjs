@@ -29,5 +29,6 @@ const page = (await readFile('scroll.html', 'utf8')).replace('</head>', () => '<
   .replace(/<script type="module".*?<\/script>/, () => '<script>window.meadowFiles=' + JSON.stringify(files) + ';\n' + js + '</script>');
 const dir = resolve('art/preview/scroll');
 await mkdir(dir, { recursive: true });
-await writeFile(dir + '/Meadow.html', page);
-console.log('横スクロール試作 ' + dir + '/Meadow.html');
+await writeFile(dir + '/Valley.html', page);
+await writeFile(dir + '/Meadow.html', page.replace('<body>', '<body data-view="side">'));
+console.log('見下ろし版 ' + dir + '/Valley.html ・ 横版 Meadow.html');

@@ -1,0 +1,85 @@
+import { expect, it } from 'vitest';
+import { ScrollBattle } from '../src/core/scrollBattle';
+import { FIXED_DT } from '../src/data/balance';
+import { VALLEY } from '../src/data/scroll';
+import { project, unproject } from '../src/scroll/valleyView';
+import { damageStyle } from '../src/scroll/damagePopups';
+
+it('本編のダメージ表示。雑魚は小さい白と黄、通常は最大HP比、会心は専用配色', () => {
+  const g = new ScrollBattle(true);
+  const mob = g.enemies[0], boss = g.enemies.find(e=>e.boss)!;
+  const pop = { target: mob, amount: 44, weak: false, age: 0, elapsed: 0, shown: 0 };
+  expect(damageStyle(pop)).toMatchObject({ palette:'white', height:24 });
+  expect(damageStyle({...pop,weak:true})).toMatchObject({ palette:'yellow', height:24 });
+  expect([.05,.1,.25,.45].map(fraction => damageStyle({...pop,target:boss,amount:boss.maxHp*fraction}).palette))
+    .toEqual(['white','yellow','orange','red']);
+  expect(damageStyle({...pop,target:boss,weak:true})).toMatchObject({ palette:'crit', crit:true });
+});
+
+it('手前も奥も地面を指した場所が着弾点になる', () => {
+  for (const center of [570, 4635, 7700]) for (const depth of [VALLEY.front, 0, VALLEY.back]) {
+    const p = project({ x: center - 170, depth, z: 0 }, center, 393);
+    const at = unproject(p.x,p.y,center,393);
+    expect(at.x).toBeCloseTo(center-170);
+    expect(at.depth).toBeCloseTo(depth);
+  }
+  const far = project({ x: 550, depth: VALLEY.back, z: 0 }, 570,393);
+  const close = project({ x: 550, depth: VALLEY.front, z: 0 }, 570,393);
+  expect(far.k).toBeLessThan(close.k);
+  expect(far.y).toBeLessThan(close.y);
+});
+
+it('奥行き方向の移動・回避とジャンプの高さは独立し、交代時に移動は止まる', () => {
+  const g = new ScrollBattle(true);
+  g.select(0); g.depthAxis = 1; g.jump(); g.dodge();
+  const x = g.hero.x;
+  for (let i=0;i<36;i++) g.step();
+  expect(g.hero.x).toBe(x);
+  expect(g.hero.depth).toBe(VALLEY.back);
+  expect(g.hero.z).toBeGreaterThan(100);
+  g.select(1);
+  expect(g.depthAxis).toBe(0);
+});
+
+it('同じ横位置の敵を奥行きで区別して隕石を落とす', () => {
+  const g = new ScrollBattle(true);
+  g.select(2);
+  for (const h of g.heroes) h.cooldown = h.skill = 10;
+  g.hero.skill = 0;
+  const [a,b] = g.enemies;
+  a.x = b.x = 610;
+  a.depth = VALLEY.back; b.depth = VALLEY.front;
+  g.skill(g.hero, a);
+  for (let i=0;i<60;i++) g.step();
+  expect(a.hp).toBe(0);
+  expect(b.hp).toBe(b.maxHp);
+});
+
+it('竜の予告は発動まで固定され、奥行きだけで円から逃げられる', () => {
+  const g = new ScrollBattle(true);
+  g.gate = 1;
+  const dragon = g.enemies.find(e => e.id === 'dragon')!;
+  for (const e of g.enemies) if (e !== dragon) e.hp = 0;
+  g.select(0);
+  g.hero.x = dragon.x - 300;
+  for (const h of g.heroes) h.cooldown = h.skill = 10;
+  for (let i=0;i<3/FIXED_DT && !g.warning;i++) g.step();
+  expect(g.warning).toBeGreaterThan(0);
+  const x = g.hero.x;
+  g.depthAxis = 1;
+  for(let i=0;i<2/FIXED_DT;i++) g.step();
+  expect(g.marks[0].depth).toBe(0);
+  expect(g.hero.x).toBe(x);
+  expect(g.hero.depth).toBe(VALLEY.back);
+  expect(g.hero.hurt).toBe(0);
+  expect(g.heroes[1].hurt).toBeGreaterThan(0);
+});
+
+it('見下ろし版の自動進行で全員の攻撃が当たり、敵94体を倒して踏破', () => {
+  const g = new ScrollBattle(true);
+  for (let i=0;i<120/FIXED_DT && g.state==='play';i++) g.step();
+  expect(g.state).toBe('won');
+  expect(g.gate).toBe(2);
+  expect(g.kills).toBe(94);
+  expect(g.heroes.every(h => h.damage > 0 && h.skills > 0)).toBe(true);
+});

@@ -47,6 +47,8 @@ button svg {width:55%;fill:currentColor}
 #start,#message {position:absolute;left:50%;bottom:calc(var(--bottom) + 9px);translate:-50% 0;display:grid;justify-items:center;gap:12px;text-shadow:0 2px 2px #142734,0 0 5px #030818;font-size:20px}
 #message {top:101px;bottom:auto;padding:9px 30px;white-space:nowrap;line-height:30px;font-size:22px;background:linear-gradient(90deg,transparent,#19203ade 12%,#19203ade 88%,transparent);color:#fff4c6}
 #message.warning {background:linear-gradient(90deg,transparent,#831832ed 12%,#831832ed 88%,transparent)}
+#stage.danger ~ #message {top:auto;bottom:calc(var(--bottom) + 13px);font-size:19px;padding:6px 19px}
+#stage.danger ~ #message:not([hidden]) ~ #meter :is(span,b) {visibility:hidden}
 .gold {color:#432216;background:linear-gradient(#ffef9e,#ffbd35 55%,#ef8a1b);border:3px solid #fff1bd;border-radius:35px;box-shadow:0 5px #863718,0 8px 0 2px #381c23,inset 0 -4px #e77818;text-shadow:0 1px #fff2a3;font-size:28px;min-width:232px;padding:11px 30px}
 #pad,#actions {position:absolute;bottom:calc(var(--bottom) + 12px);display:flex;align-items:end;gap:10px}
 #pad {left:var(--left);padding-bottom:29px;gap:28px}
@@ -71,4 +73,10 @@ button svg {width:55%;fill:currentColor}
 #panel .result {display:grid;grid-template-columns:90px 120px 180px 130px;align-items:center;text-align:left;font-size:21px;border-bottom:1px solid #eee3cc44}
 .result img {width:75px;height:83px;object-fit:cover;object-position:top}
 #turn {display:none}
+#pad #stick,.valley #pad button:not(#stick) {display:none}
+.valley #pad {padding-bottom:0}
+.valley #pad #stick {width:174px;height:174px;display:grid;place-items:center;background:#16252469;border:3px solid #fff6d290;box-shadow:0 3px 7px #0115,inset 0 0 0 10px #ffffff15}
+#stick i {width:71px;height:71px;pointer-events:none;border-radius:50%;border:3px solid #ffedba;box-shadow:0 6px 14px #0007,inset 0 -6px 7px #2f21138a;background:linear-gradient(#fff9e4,#ceb572)}
+.valley #hud {background:linear-gradient(#19121d6b,transparent 24%,transparent 78%,#13131f9e)}
+.valley #pad,.valley #actions {bottom:var(--bottom)}
 @media(orientation:portrait) {#turn {position:fixed;inset:0;background:#192541;display:grid;place-items:center}}
