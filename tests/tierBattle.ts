@@ -1,5 +1,5 @@
 import { Battle } from '../src/core/battle';
-import type { UnitSetup } from '../src/core/types';
+import type { BattleSetup, UnitSetup } from '../src/core/types';
 import { FIXED_DT } from '../src/data/balance';
 import { ENEMY_DAMAGE } from '../src/data/difficulty';
 import { storyStage } from '../src/data/story';
@@ -36,8 +36,8 @@ function maxed(id: TankId, team: number, name: string, extra: Partial<UnitSetup>
   return { tankId: id, team, controller: 'ai', difficulty: 'hard', name, level: maxLevelFor(STAR_MAX), stars: STAR_MAX, tankLimitBreak: STAR_MAX - initialStars(id), skillLevels, ...extra };
 }
 
-function play(units: UnitSetup[], seed: number, stageId: string) {
-  const b = new Battle({ seed, stageId, mode: 'vsAi', units, atb: true });
+export function play(units: UnitSetup[], seed: number, stageId: string, options: Pick<BattleSetup, 'stageScale' | 'props'> = {}) {
+  const b = new Battle({ seed, stageId, mode: 'vsAi', units, atb: true, ...options });
   const ai = new AiController(b);
   let mine = 0;
   /** チーム全体の与ダメ・被ダメ・回復（デバフ・連鎖・強化の効き目はここに出る） */
