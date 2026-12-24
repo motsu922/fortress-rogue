@@ -1323,12 +1323,17 @@ export class SelectScene extends Phaser.Scene {
       c.add(btn);
     });
     if (passive) {
-      const cy = sy0 + height - 36;
+      const top = sy0 + 58 + rows * step;
+      const cy = top + 29;
+      const bg = this.add.graphics();
+      drawCard(bg, rx + 12, top, W - 24, 58, 'passive');
+      c.add(bg);
+      const accent = 0x91fff0;
       const next = passive.lv < PROGRESSION.skillMax ? passiveOf(tank, passive.lv + 1) : null;
-      const title = textJP(this, rx + 28, cy - 11, passive.title, 20, COLORS.cyan).setOrigin(0, .5);
+      const title = textJP(this, rx + 28, cy - 11, passive.title, 20, accent).setOrigin(0, .5);
       if (title.width > 410) title.setScale(410 / title.width);
       c.add(title);
-      c.add(textJP(this, rx + 450, cy - 11, next ? '次 Lv' + next.lv : '最大', 18, next ? COLORS.dim : COLORS.yellow).setOrigin(0, .5));
+      c.add(textJP(this, rx + 450, cy - 11, next ? '次 Lv' + next.lv : '最大', 18, next ? 0xc0e3e4 : COLORS.yellow).setOrigin(0, .5));
       const change = passive.label + '　' + passive.value + (next ? ' → ' + next.value : '');
       const preview = textJP(this, rx + 28, cy + 13, change, 17, next ? COLORS.green : COLORS.yellow)
         .setOrigin(0, .5).setName('passive-preview');
@@ -1340,7 +1345,7 @@ export class SelectScene extends Phaser.Scene {
           ...(next && next.lv < PROGRESSION.skillMax ? ['', 'Lv5で最大', passiveOf(tank, PROGRESSION.skillMax)!.text] : [])].join('\n')));
       c.add(info);
       const plus = new NeonButton(this, rx + W - 70, cy, {
-        w: 96, h: 50, label: '＋', size: 30, accent: COLORS.cyan, commitOnUp: true,
+        w: 96, h: 50, label: '＋', size: 30, accent, fill: 0x16545d, commitOnUp: true,
         onPress: () => {
           if (!raiseSkill(u, 'passive')) return;
           persist();

@@ -452,12 +452,13 @@ export function drawPill(g: Phaser.GameObjects.Graphics, cx: number, cy: number,
 
 // ---------- リッチな部品（カード・きらめき・見出し・モーダル） ----------
 
-export type CardTier = 'R' | 'SR' | 'SSR' | 'plain';
+export type CardTier = 'R' | 'SR' | 'SSR' | 'plain' | 'passive';
 const TIER: Record<CardTier, { edge: number; top: number; bottom: number; glow: number }> = {
   R: { edge: 0x6ab0ff, top: 0x243958, bottom: 0x11142d, glow: 0 },
   SR: { edge: 0xd77bff, top: 0x45285e, bottom: 0x1c1228, glow: 0.18 },
   SSR: { edge: 0xffdb7e, top: 0x56354c, bottom: 0x120f27, glow: 0.22 },
   plain: { edge: 0x7a6496, top: 0x34284a, bottom: 0x1a1426, glow: 0 },
+  passive: { edge: 0x50d6c7, top: 0x16454e, bottom: 0x0d2031, glow: 0 },
 };
 
 /** レア度で色の変わるカード（上が明るいグラデーション・縁の光・角の宝石） */
