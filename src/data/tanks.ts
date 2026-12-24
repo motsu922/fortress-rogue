@@ -1063,7 +1063,7 @@ const LIMITED: TankDef[] = [
     soulReap: { turns: 3, hpRate: 0.8, max: 3 } }),
   limited('guardian', { id: 'seraph_knight', rarity: 'SSR', name: 'セラフィナ', epithet: '天翼の聖騎士', nameEn: 'SERAPHINA', role: '近接・守護',
     description: '天から降りた守り手。ただ一人、空を飛べる。羽ばたいて高所へ舞い上がり、そこから仲間の盾になる。崖から落ちても翼で舞い戻る。',
-    maxHp: 1500, firepower: 1.2, delayMult: 1.0, weapons: ['seraph_leap', 'wing_rescue', 'sanctuary'], jumpMult: 1.2, intercept: 110, interceptHeal: 0.08,
+    maxHp: 1500, firepower: 1.2, initiative: 17, delayMult: 0.9, weapons: ['seraph_leap', 'wing_rescue', 'sanctuary'], jumpMult: 1.2, intercept: 110, interceptHeal: 0.08,
     flight: { glide: 70, flaps: 2 },
     trait: { name: '飛翔', text: '空中でもあと2回跳べる（羽ばたき）・空中はゆっくり降り、歩く入力で空を進める・場外へ落ちても最後に立っていた所へ舞い戻る・肩代わりの範囲が広い。肩代わりで受けたダメージの40%を返し、守りの羽を持つ仲間の攻撃に光で追撃' },
     weaponNames: { wing_rescue: '天翼の救援', seraph_leap: '天翔の加護', sanctuary: '天翼の聖域' } }),
@@ -1080,7 +1080,7 @@ const LIMITED: TankDef[] = [
     firepower: 1.1, weapons: ['normal', 'shadow_step', 'root_arrow'], weaponNames: { normal: '影矢', shadow_step: '影渡りの矢', root_arrow: '影縫いの矢' } }),
   limited('storm', { id: 'storm_dragoon', rarity: 'SSR', name: 'ジーク', epithet: '蒼雷の竜騎士', nameEn: 'SIEG', role: '投げ槍・雷',
     description: '雷竜と心を通わせた若き竜騎士。真っ直ぐで負けず嫌い。雷をまとった槍を投げ、高く跳んで着地の衝撃で敵を打つ。',
-    maxHp: 1270, firepower: 1.10, initiative: 15, weapons: ['normal', 'storm_cloud', 'thunder_spear'], jumpMult: 1.5, landShock: { radius: 44, damage: 80 },
+    maxHp: 1270, firepower: 1.10, initiative: 11, weapons: ['normal', 'storm_cloud', 'thunder_spear'], jumpMult: 1.5, landShock: { radius: 44, damage: 80 },
     trait: { name: '竜騎の跳躍', text: 'ボス以外は頭に当てると一撃必殺・跳ぶ高さ1.5倍・跳んで着地すると周りの敵に衝撃ダメージ' },
     weaponNames: { normal: '投げ槍', storm_cloud: '蒼雷の雲', thunder_spear: '雷槍' } }),
   // ── 魔法使い ──
@@ -1207,7 +1207,7 @@ const LIMITED: TankDef[] = [
     weaponNames: { normal: '音符の弾', sleep_pollen: '子守歌' } }),
   limited('vulcan_titan', { id: 'marionetta', rarity: 'SSR', name: 'マリオネッタ', epithet: '人形劇の女王', nameEn: 'MARIONETTA', role: '使い魔・号令',
     description: '千の糸を操る人形劇団の座長。幕が上がるときにはもう、からくり騎士が舞台に立っている。糸で絡め取った敵へ、騎士がすかさず斬りかかる。号令ひとつで、味方の使い魔すべてが勢いづく。',
-    maxHp: 1150, firepower: 1.08, weapons: ['puppet_knight', 'puppet_thread', 'grand_finale'], signature: 'grand_finale', openingFamiliar: 'puppet_knight',
+    maxHp: 1150, initiative: 21, firepower: 1.08, weapons: ['puppet_knight', 'puppet_thread', 'grand_finale'], signature: 'grand_finale', openingFamiliar: 'puppet_knight',
     trait: { name: '千の糸', text: '操り糸で当てた敵へ、からくり騎士が追撃する・戦いの始めから、からくり騎士が1体前に立つ・千の糸の号令で、誰が置いたものでも味方全員の使い魔の攻撃が上がる・自分の手番2回' } }),
   // ── 組み合わせで活きる新しい4人（DECISIONS 480。数値は仮・絵は仮：職業の基本の絵） ──
   limited('vulcan', { id: 'life_mage', rarity: 'SSR', name: 'イグニス', epithet: '命燃やしの魔導士', nameEn: 'IGNIS', role: '2回行動・火力',
@@ -1224,7 +1224,7 @@ const LIMITED: TankDef[] = [
     trait: { name: 'くっつき', text: '大磁石は自分の次の手番まで残り、そばで手番を始めた敵をもう一度引き寄せる・磁力の印の敵は引き寄せが2倍の距離から届き、2体以上を巻き込む爆発で受けるダメージが1.2倍' } }),
   limited('vulcan', { id: 'firework_maker', rarity: 'SSR', name: 'ヒバナ', epithet: '花火職人', nameEn: 'HIBANA', role: '範囲・爆発',
     description: '大きな花火筒を担いだ花火職人の娘。巻き込む敵が多いほど、花火は大きく咲く。磁石使いと組めば、戦場に大輪が咲く。',
-    maxHp: 1200, initiative: 21, firepower: 1.24, weapons: ['firework', 'starmine', 'night_fireworks'], signature: 'starmine', crowdBlast: [1.25, 1.5, 1.75],
+    maxHp: 1200, initiative: 14, firepower: 1.24, weapons: ['firework', 'starmine', 'night_fireworks'], signature: 'starmine', crowdBlast: [1.25, 1.5, 1.75],
     barrelStyle: 'bomb', projectile: 'bomb',
     palette: { dark: '#2a0a20', mid: '#6a1a4a', light: '#ff7040', hi: '#fff0a0', accent: '#ff60c0', neon: 0xffb040 },
     trait: { name: '大輪の花火', text: '1つの爆発で巻き込んだ敵の数で威力が上がる：2体 ×1.25・3体 ×1.5・4体以上 ×1.75' } }),
@@ -1258,7 +1258,7 @@ const LIMITED: TankDef[] = [
   // ── からくり系（DECISIONS 264）：R のネジは味方全員の使い魔を強くし、SSR のマリオネッタは味方全員の使い魔に一斉に撃たせる ──
   filler('vulcan_titan', { id: 'clock_tinker', rarity: 'R', name: 'ネジ', epithet: '見習いからくり技師', nameEn: 'NEJI', role: '使い魔強化',
     description: '工具箱を背負った見習いのからくり技師。自分のぜんまい兵だけでなく、仲間の使い魔もねじを巻いて強くする。',
-    maxHp: 1400, firepower: 1.1, initiative: 10, delayMult: 0.84, weapons: ['tin_soldier', 'tune_up'], signature: 'tin_soldier', turretAura: 0.35,
+    maxHp: 1400, firepower: 1.1, initiative: 15, delayMult: 0.95, weapons: ['tin_soldier', 'tune_up'], signature: 'tin_soldier', turretAura: 0.35,
     trait: { name: 'からくり整備', text: '味方全員の使い魔の攻撃 +35%。整備で傷ついた仲間を盾で守る' } }),
   // ── ストーリーの専用キャラ（DECISIONS 479）：絵は敵の冥府の召喚士・ドラクスと同じ。わざは storyBosses の組を下敷きにした仲間用 ──
   limited('vulcan', { id: 'zakar', rarity: 'SSR', name: 'ザカール', epithet: '冥府の召喚士', nameEn: 'ZAKAR', role: '召喚・魔法',
@@ -1299,7 +1299,7 @@ const LIMITED: TankDef[] = [
     trait: { name: '忍び足', text: '跳ぶときの移動力消費がなく、フックの消費は半分。影渡りで次の手番まで分身が一撃を防ぎ、次の手番までの待ち時間が半分。' } }),
   limited('vulcan', { id: 'glen', rarity: 'SSR', name: 'グレン', epithet: '火竜の拳士', nameEn: 'GLEN', role: '変身・火力',
     description: '火山の火口で竜の拳を授かった戦士。火の海に踏み込むと黒い鱗が全身を覆い、火竜の姿で豪炎を吐く。',
-    maxHp: 1550, firepower: 1.36, defense: 52, initiative: 18, moveRange: 115, moveSpeed: 48, jumpMult: 1, craterMult: 1,
+    maxHp: 1550, firepower: 1.36, defense: 52, initiative: 9, moveRange: 115, moveSpeed: 48, jumpMult: 1, craterMult: 1,
     weapons: ['normal', 'fire_field', 'flame_wave'], signature: 'flame_wave', homing: undefined,
     weaponNames: { normal: '火拳', fire_field: '火竜の巣', flame_wave: '竜炎の咆哮' },
     weaponDescriptions: {
@@ -1314,7 +1314,7 @@ const LIMITED: TankDef[] = [
     trait: { name: '火竜化', text: '火竜の巣で足元にも火の海。敵味方の火の海にいる間は火竜に変身し攻撃1.65倍。火の海の害を受けず、全攻撃が火属性' } }),
   limited('guardian', { id: 'setsuna', rarity: 'SSR', name: 'セツナ', epithet: '白狼の守り手', nameEn: 'SETSUNA', role: '変身・守護',
     description: '雪原の道を守る盾の騎士。氷の上で白狼に変わり、吹雪の中でも迷わず仲間の前に立つ。',
-    maxHp: 1700, firepower: 1.06, defense: 145, moveRange: 120, intercept: 100, projectile: 'orb', barrelStyle: 'staff',
+    maxHp: 1700, firepower: 1.06, defense: 145, initiative: 17, moveRange: 120, intercept: 100, projectile: 'orb', barrelStyle: 'staff',
     weapons: ['normal', 'frozen_ground', 'blizzard'], signature: 'blizzard',
     weaponNames: { normal: '氷牙', frozen_ground: '白狼の庭', blizzard: '雪嵐の遠吠え' },
     weaponDescriptions: {

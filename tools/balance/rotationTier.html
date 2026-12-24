@@ -43,7 +43,7 @@ summary{list-style:none;cursor:pointer;min-height:60px;padding:8px 0}summary::-w
 .who{display:flex;align-items:center;gap:9px;text-align:left;font-size:clamp(13px,3.6vw,16px)}
 .who strong{display:block;letter-spacing:-.02em}
 .who small{font-size:11px}.point{font-weight:750;color:var(--rank)}
-summary i{color:#9aacc6;font-size:10px;font-style:normal}
+.point small{font-weight:500;font-size:10px}
 details{border-bottom:1px solid var(--edge);scroll-margin-top:148px}details[open] .who strong:after{content:' −';color:var(--muted)}
 .tray{background:#162137;border-radius:12px;margin-bottom:12px;padding:10px 15px 12px;font-size:14px}
 .tray b{color:var(--aqua)}.tray .change{color:var(--gold)}
@@ -61,7 +61,7 @@ th:first-child,td:first-child{text-align:left;max-width:118px}
 <main>
 <header>ARCH CHRONICLE<span>3対3　／　全{{gameCount}}戦</span></header>
 <h1>全41人のティア表</h1>
-<p class="hint">今回強化した3人の通常編成での勝率です。カードを押すと技ごとの変化を確認できます。</p>
+<p class="hint" id="intro">今回強化した3人の通常編成での勝率です。カードを押すと技ごとの変化を確認できます。</p>
 <div id="featured"></div>
 <button type="button" id="about" aria-expanded="false" aria-controls="method">測定条件とティアの見方</button>
 <div id="method" hidden>
@@ -82,7 +82,7 @@ th:first-child,td:first-child{text-align:left;max-width:118px}
 </nav>
 <div id="list"></div>
 <p id="none" hidden>一致する英雄がいません。</p>
-<footer>今回の対戦条件での測定値です。強化した3人と組んだり対戦したりすることで、ほかの英雄の勝率も変わります。</footer>
+<footer>今回の対戦条件での測定値です。同じ仲間や相手の性能が変わると、調整対象外の英雄の勝率も変わります。</footer>
 </main>
 
 <script>
@@ -91,7 +91,15 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const pct=n=>(n*100).toFixed(1);
 const badge=h=>'<span class="badge" data-tier="'+h.tier+'">'+h.tier+'</span>';
-const cards=['glen','life_mage','abyss_knight'];
+const ssr=heroes.filter(h=>h.rarity==='SSR');
+const updated=!!heroes[0]?.old;
+const cards=updated?[ssr[0].id,ssr.at(-1).id,'clock_tinker']:['glen','life_mage','abyss_knight'];
+if(updated) {
+  const high=t=>['A','S','SS'].includes(t);
+  const count=ssr.filter(h=>high(h.tier)).length;
+  const prev=ssr.filter(h=>high(h.old.tier)).length;
+  $('intro').innerHTML='SSRのA以上　<strong style="color:var(--gold)">'+prev+'人 → '+count+' / '+ssr.length+'人</strong><br>SSRの上位・下位とネジの通常勝率。押すと詳細が開きます。';
+}
 for(const id of cards){
   const h=heroes.find(h=>h.id===id);
   const card=document.createElement('button');
@@ -99,7 +107,7 @@ for(const id of cards){
   card.innerHTML='<span class="pic"><img alt="" src="../../../public/portraits/'+id+'.webp" style="left:'+
     (50-170*h.x/480)+'%;top:'+(43-170*1.22*h.y/480)+'%">'+badge(h)+'</span>'+
     '<strong>'+esc(h.name)+'</strong><span class="rate">'+pct(h.oldWins/48)+'→<b>'+pct(h.wins/48)+'%</b></span>'+
-    '<small>'+h.wins+'勝 '+(48-h.wins)+'敗</small>';
+    '<small>'+(updated?h.old.tier+' → '+h.tier+'　'+(heroes.indexOf(h)+1)+'位':h.wins+'勝 '+(48-h.wins)+'敗')+'</small>';
   card.onclick=()=>{
     $('q').form.reset();
     tier='';
@@ -135,12 +143,12 @@ function render(){
   $('list').innerHTML=shown.map(h=>'<details id="'+h.id+'" data-tier="'+h.tier+'"><summary>'+
     '<span class="who">'+badge(h)+'<span><strong>'+esc(h.name)+'</strong>'+
     '<small>'+(heroes.indexOf(h)+1)+'位　'+h.rarity+'・'+h.role+'</small></span></span>'+
-    '<span class="point">'+h.score.toFixed(2)+'</span><span>'+pct(h.wins/48)+'</span><span>'+pct(h.pairWins/16)+'</span></summary>'+
-    '<div class="tray">'+(h.change?'<p class="change">'+esc(h.change)+'</p>':'')+
+    '<span class="point">'+h.score.toFixed(2)+(h.old?'<small>'+h.old.tier+'→'+h.tier+'</small>':'')+'</span><span>'+pct(h.wins/48)+'</span><span>'+pct(h.pairWins/16)+'</span></summary>'+
+    '<div class="tray">'+(h.old?'<b>前回 '+h.old.tier+'・'+h.old.rank+'位　'+h.old.score.toFixed(2)+'点 → '+h.score.toFixed(2)+'点</b>':'')+(h.change?'<p class="change">'+esc(h.change)+'</p>':'')+
     '<p>'+esc(h.style)+'</p>'+
     '<p><b>通常</b>　'+h.oldWins+'勝 → '+h.wins+'勝 / 48戦　'+pct(h.oldWins/48)+' → '+pct(h.wins/48)+'%</p>'+
     '<small>同じ対戦で負けから勝ちへ '+h.gained+'戦、勝ちから負けへ '+h.lost+'戦</small>'+
-    '<p><b>得意</b>　'+h.pairWins+'勝 / 16戦　'+esc(h.mates)+'と編成</p>'+
+    '<p><b>得意</b>　'+(h.old?h.old.pairWins+'勝 → ':'')+h.pairWins+'勝 / 16戦　'+esc(h.mates)+'と編成</p>'+
     '<table><thead><tr><th>技の使用回数</th><th>前回</th><th>通常</th><th>得意</th></tr></thead><tbody>'+
     h.skills.map(s=>'<tr><td>'+esc(s.name)+'</td><td>'+s.prev+'</td><td>'+s.uses+'</td><td>'+s.pairUses+'</td></tr>').join('')+
     '</tbody></table><small>前回と通常は各48戦、得意は16戦の合計回数。</small>'+

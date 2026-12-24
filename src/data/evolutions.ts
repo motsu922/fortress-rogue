@@ -128,7 +128,7 @@ export const EVOLUTIONS: Partial<Record<WeaponId, Evolution>> = {
   drill_shot: { kai: { text: '深く掘り進む', apply: (w) => ({ ...w, pierce: (w.pierce ?? 0) + 60 }) }, shin: { text: '穴が太く、爆発も大きい', apply: (w) => ({ ...w, drill: w.drill ? { radius: w.drill.radius + 4 } : w.drill, warhead: { ...w.warhead, blastRadius: Math.round(w.warhead.blastRadius * 1.3), craterRadius: Math.round(w.warhead.craterRadius * 1.3) } }) } },
   frozen_ground: { kai: { text: '凍る所が広がる', apply: wh((h) => (h.zone ? { zone: { ...h.zone, radius: Math.round(h.zone.radius * 1.25) } } : {})) }, shin: { text: 'さらに広く、1手番長く凍る', apply: wh((h) => (h.zone ? { zone: { ...h.zone, radius: Math.round(h.zone.radius * 1.4), turns: h.zone.turns + 1 } } : {})) } },
   bloom: {
-    kai: { text: '弱体1つあたりの加算が181に', apply: wh((h) => h.bloom ? { bloom: { ...h.bloom, perDebuff: 181 } } : {}) },
+    kai: { text: '弱体1つあたりの加算が222に', apply: wh((h) => h.bloom ? { bloom: { ...h.bloom, perDebuff: 222 } } : {}) },
     shin: { text: '開花の基礎威力が96に', apply: wh(h => h.bloom ? { bloom: { ...h.bloom, damage: 96 } } : {}) },
   },
   sleep_pollen: { kai: { text: '毒の花粉', apply: wh(poison(2, 60)) }, shin: { text: '広く舞い、守りを下げる', apply: wh((h) => ({ ...blast(1.4)(h), ...vuln(0.3)(h) })) } },

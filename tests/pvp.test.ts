@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { HERO_LIST } from '../src/data/tanks';
+import { effectiveTankDef } from '../src/combat/loadout';
 import { PVP, pvpTune } from '../src/data/pvp';
 import { arenaOf, arenaOpponents } from '../src/meta/arena';
 import { newSave, sanitizeSave } from '../src/meta/collection';
@@ -208,6 +210,25 @@ describe('対戦のデータを消す（DECISIONS 494）', () => {
 });
 
 describe('対戦の釣り合いの表', () => {
+  it('各SSRの対戦補正が両陣営で同じように効き、通常戦闘には残らない', () => {
+    for (const h of HERO_LIST.filter(h => h.rarity === 'SSR')) {
+      const units = [0, 1].map(team => ({ tankId: h.id, team, controller: 'ai' as const, name: h.name }));
+      const setup = { stageId: 'canyon', seed: 699, mode: 'vsAi' as const, units };
+      const { hp, dmg } = pvpTune(h.id);
+      expect(hp).toBeGreaterThan(PVP.hpMult);
+      expect(dmg).toBeGreaterThan(PVP.dmgMult);
+      const pvp = new Battle({...setup, units: units.map(u => ({...u, hpMult: hp, firepowerMult: dmg}))});
+      const regular = new Battle(setup);
+      for (const t of pvp.tanks) {
+        const base = regular.defOf(regular.tanks[t.id]);
+        expect(t.maxHp).toBe(Math.round(base.maxHp * hp));
+        expect(pvp.defOf(t).firepower).toBeCloseTo(base.firepower * dmg);
+        expect(base.firepower).toBeCloseTo(effectiveTankDef(h.id).firepower);
+        expect(base.maxHp).toBe(effectiveTankDef(h.id).maxHp);
+      }
+    }
+  });
+
   it('最大HPの倍率が戦闘に効く', () => {
     const t = pvpTune('storm');
     expect(t.hp).toBeCloseTo(PVP.hpMult);

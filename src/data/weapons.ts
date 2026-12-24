@@ -852,7 +852,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
     id: 'bloom', name: '開花', short: 'BLOOM',
     description: '狙わず敵全員を攻撃。敵ごとに弱体の数で威力が上がり、2個目と3個目で大きく伸びる。弱体や眠りは残る。種1個につき自分のHPを5%回復（最大15%）。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 0, windFactor: 0,
-    warhead: { ...NO_WARHEAD, bloom: { damage: 72, perDebuff: 151 } },
+    warhead: { ...NO_WARHEAD, bloom: { damage: 72, perDebuff: 178 } },
     cast: 'bloom', cooldownTurns: 0,
     fx: { color: 0xff9fd0, trailColor: 0xff70b8, explosionScale: 0.8, shake: 0 },
   },
@@ -1246,7 +1246,7 @@ const COMBO_4: Record<ComboWeaponId, WeaponDef> = {
   },
   flag_throw: {
     id: 'flag_throw', name: '投げ旗', short: 'FLAG',
-    description: '旗竿を投げて攻撃。近くの仲間1人の手番を早める。',
+    description: '旗竿を投げ、足場を崩しながら攻撃。近くの仲間1人の手番を早める。',
     delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 600, mass: 1, gravityScale: 0.8, windFactor: 0.5,
     warhead: { damage: 240, blastRadius: 24, craterRadius: 12, craterShape: 'circle', rockPower: 0.4 },
     cooldownTurns: 0,

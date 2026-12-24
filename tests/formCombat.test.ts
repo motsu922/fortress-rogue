@@ -116,8 +116,10 @@ describe('変身時の1枠目', () => {
 describe('セツナの雪嵐の遠吠え', () => {
   it('自分の周囲だけに3波。範囲の外と味方は無傷で、吹雪を1つ残す', () => {
     const b = floor('setsuna'), [me, friend, left, right, far] = b.tanks;
-    left.x = me.x - HAIL.radius;
-    far.x = me.x + HAIL.radius + 1;
+    const radius = Math.round(HAIL.radius * 1.25);
+    expect(b.weaponFor(me, 'blizzard').warhead.zone?.radius).toBe(radius);
+    left.x = me.x - radius;
+    far.x = me.x + radius + 1;
     expect(b.hailTargets(me)).toEqual([left, right]);
     expect(castValue(b, me, 'hail')).toBe(0);
     transform(b);
@@ -143,7 +145,7 @@ describe('セツナの雪嵐の遠吠え', () => {
     expect(b.eventLog.filter(e => e.type === 'damage').map(e => e.unitId)).toEqual([2, 3, 2, 3, 2, 3]);
     for (const o of [me, friend, far]) expect(o.hp).toBe(o.maxHp);
     expect(b.zones).toHaveLength(2);
-    expect(b.zones[1]).toMatchObject({ x: me.x, y: me.y - 8, kind: 'frost', radius: HAIL.radius, turnsLeft: 2 });
+    expect(b.zones[1]).toMatchObject({ x: me.x, y: me.y - 8, kind: 'frost', radius, turnsLeft: 2 });
     expect(b.fieldFormOf(me)?.element).toBe('ice');
   });
   it('赤星の吹雪の拡大・延長を引き継ぎ、同時行動でも再生できる', () => {

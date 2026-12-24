@@ -56,7 +56,10 @@ describe('スキルLv5', () => {
     const radius = (i: number) => b.weaponFor(b.tanks[i], 'sleep_pollen').warhead.blastRadius;
     expect(radius(0)).toBe(Math.round(radius(1) * 1.2));
     expect(b.turnCdLeft(b.tanks[0], 'bloom')).toBe(0);
-    expect(b.weaponFor(b.tanks[0], 'bloom').warhead.bloom?.perDebuff).toBe(181);
+    expect(b.weaponFor(b.tanks[0], 'bloom').warhead.bloom?.perDebuff).toBe(214);
+    expect(b.weaponFor(b.tanks[1], 'bloom').warhead.bloom?.perDebuff).toBe(178);
+    expect(b.weaponFor(b.tanks[1], 'sleep_pollen').nextDelayMult).toBe(.5);
+    expect(evolvedWeapons(b.defOf(b.tanks[0]),12).bloom?.warhead.bloom?.perDebuff).toBe(222);
   });
   it('全英雄の各技に実効のある特典を付け、進化前後とも元の定義を変えない', () => {
     for (const tank of HERO_LIST) for (const stars of [0, 8]) {

@@ -50,8 +50,8 @@ function duel(hero: TankId, skillLevels: Partial<Record<WeaponId, number>> = {},
   ] });
 }
 
-it('紅月一閃と雷槍はLv5で開幕可能。撃ったら次の本人の手番は使えない', () => {
-  for (const [id, skill] of [['shino','smoke_flash'], ['storm_dragoon','thunder_spear']] as const) {
+it('紅月一閃、雷槍、夜空の千輪はLv5で開幕可能。撃ったら次の本人の手番は使えない', () => {
+  for (const [id, skill] of [['shino','smoke_flash'], ['storm_dragoon','thunder_spear'], ['firework_maker','night_fireworks']] as const) {
     for (const stars of [0,12]) {
       const waiting = duel(id, {[skill]:4}, stars);
       expect(waiting.usable(waiting.tanks[0], skill)).toBe(false);
@@ -61,8 +61,8 @@ it('紅月一閃と雷槍はLv5で開幕可能。撃ったら次の本人の手�
       expect(b.apply({type:'weapon', weaponId:skill})).toBe(true);
       expect(b.apply({type:'fire'})).toBe(true);
       expect(b.turnCdLeft(me,skill)).toBe(2); // 次の手番の開始時に1減る。
-      if (id === 'shino') expect(me.shield).toBe(Math.round(me.maxHp * .12));
-      else expect(b.weaponFor(me,skill).warhead.chain).toMatchObject({ damage:182, range:184 });
+      if (id === 'shino') expect(me.shield).toBe(Math.round(me.maxHp * .17));
+      if (id === 'storm_dragoon') expect(b.weaponFor(me,skill).warhead.chain).toMatchObject({ damage:220, range:235 });
     }
   }
 });
@@ -75,6 +75,54 @@ it('イグニスの燃え上がる命はHPを消費した上で盾を与え、�
   expect(me.hp).toBeLessThan(hp);
   expect(me.shield).toBe(Math.round(me.maxHp * .16));
   expect(b.usable(me,'flame_bolt')).toBe(true);
+});
+
+it('火拳と紅月一閃を放つと次の手番が早まる', () => {
+  for (const [id,skill] of [['glen','normal'],['shino','smoke_flash']] as const) {
+    const b = duel(id,{[skill]:5});
+    const me = b.tanks[0], start = me.nextTime;
+    expect(b.apply({type:'weapon',weaponId:skill})).toBe(true);
+    const delay = b.delayFor(me,true);
+    expect(b.apply({type:'fire'})).toBe(true);
+    for(let i=0;i<3000 && b.activeId!==1;i++) b.step();
+    expect(b.activeId).toBe(1);
+    expect(me.nextTime-start,id).toBe(Math.round(delay*.7));
+  }
+});
+
+it('直前の紅月一閃による短縮を次の居合いに重ねない', () => {
+  const b = duel('shino');
+  const me = b.tanks[0], start = me.nextTime, delay = b.delayFor(me,true);
+  me.lastWeaponId = 'smoke_flash';
+  expect(b.apply({type:'weapon',weaponId:'iai'})).toBe(true);
+  expect(b.apply({type:'fire'})).toBe(true);
+  for(let i=0;i<3000 && b.activeId!==1;i++) b.step();
+  expect(b.activeId).toBe(1);
+  expect(me.nextTime-start).toBe(delay);
+});
+
+it('投げ旗は足場を広く削り、仲間の手番短縮と進化時の弱体を維持する', () => {
+  for (const stars of [0,12]) {
+    const b = duel('flag_captain',{},stars);
+    const w = b.weaponFor(b.tanks[0],'flag_throw');
+    expect(w.flagHaste).toBe(65);
+    expect(w.warhead).toMatchObject({blastRadius:36,craterRadius:24});
+    if (stars) expect(w.warhead.vuln).toBeCloseTo(.15);
+  }
+});
+
+it('白狼の庭で次の行動が早まる。ほかの氷使いの待ち時間は変わらない', () => {
+  const b = duel('setsuna',{frozen_ground:5});
+  const me = b.tanks[0];
+  const start = me.nextTime;
+  expect(b.apply({type:'weapon',weaponId:'frozen_ground'})).toBe(true);
+  const delay = b.delayFor(me,true);
+  expect(b.apply({type:'fire'})).toBe(true);
+  for (let i=0;i<3000 && b.activeId!==1;i++) b.step();
+  expect(b.activeId).toBe(1);
+  expect(me.nextTime-start).toBe(Math.round(delay/2));
+  const f = duel('frost_witch');
+  expect(f.weaponFor(f.tanks[0],'frozen_ground').nextDelayMult).toBeUndefined();
 });
 
 it('火竜の巣を撃った手番だけ次の行動が早まり、炎から出れば咆哮は使えない', () => {

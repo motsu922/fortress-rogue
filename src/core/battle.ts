@@ -385,6 +385,8 @@ export class Battle {
   private settleTicks = 0;
   private windTimer = 0;
   private actionFired = false;
+  // 発動時の技に固定。着地で変身が解けても、前に使った技や通常の姿の補正を引き継がない。
+  private actionDelayMult = 1;
   private smokeLanded = false;
   /** 星門（DECISIONS 382）：1つ目の門を開いた弾が着いたら、手番を終えずに狙いへ戻る */
   private gateResume = false;
@@ -1152,6 +1154,7 @@ export class Battle {
     if (this.realtime) return;
     t.actSpent = (t.actSpent ?? 0) + this.attackCost(t, id);
     const w = this.weaponFor(t, id);
+    this.actionDelayMult = w.nextDelayMult ?? 1;
     const effect = w.mastery?.effect;
     if (w.entryShield) this.giveShield(t, t, Math.round(t.maxHp * w.entryShield));
     if (effect === 'shield' || effect === 'inspire') {
@@ -5127,10 +5130,7 @@ export class Battle {
     if (t) {
       let delay = this.delayFor(t, this.actionFired);
       if (this.smokeLanded) delay = Math.round(delay / 2);
-      if (this.actionFired && t.lastWeaponId) {
-        const mult = this.weaponFor(t, t.lastWeaponId).nextDelayMult;
-        if (mult !== undefined) delay = Math.round(delay * mult);
-      }
+      if (this.actionFired && this.actionDelayMult !== 1) delay = Math.round(delay * this.actionDelayMult);
       // スロウ：次のゲージも遅く溜まる
       if (!this.realtime && t.slow && t.slow.turns > 0) {
         const slowed = Math.round(delay / (1 - t.slow.rate));
@@ -5614,6 +5614,7 @@ export class Battle {
     if (t.duel?.lead && --t.duel.turns <= 0) this.endDuel(t);
     this.moveInput = 0;
     this.actionFired = false;
+    this.actionDelayMult = 1;
     this.phase = 'aiming';
     if (this.props.length) this.propsAtTurnStart(t);
     if (this.hasMobs && t.team === PLAYER_TEAM && !first) this.rareTick();
