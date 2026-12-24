@@ -95,11 +95,11 @@ describe('準備が整ったときのコントロール系の火力', () => {
     const mult = () => b.commandVolley(me, w).mult;
     const three = mult();
     b.turrets[2].team = 1;
-    expect(mult()).toBe(1.5);
+    expect(mult()).toBeCloseTo(1.8);
     const two = castValue(b, me, 'familiarBoost');
     b.turrets[1].range = 1;
     expect(mult()).toBe(0.65);
-    expect(3 * (three - mult())).toBeCloseTo(2 * (1.5 - mult()));
+    expect(3 * (three - mult())).toBeCloseTo(2 * (1.8 - mult()));
     expect(castValue(b, me, 'familiarBoost')).toBeLessThan(two);
     b.turrets[0].hp = 0;
     expect(castValue(b, me, 'familiarBoost')).toBe(0);

@@ -51,6 +51,8 @@ describe('開幕のクールタイム', () => {
     for (const id of ['flower_fairy', 'twilight_priest', 'iron_gunner'] as const) {
       const b = new Battle(setup(id)), a = b.tanks[0];
       expect(b.activeId).toBe(0);
+      // 全員が初手を持つようになったので、待機の検査用に全技を使用直後の状態にする。
+      a.turnCd = Object.fromEntries(b.defOf(a).weapons.map(w => [w, 1]));
       expect(b.apply({ type: 'fire' })).toBe(false);
       expect(b.apply({ type: 'move', dir: 1 })).toBe(true);
       expect(b.apply({ type: 'move', dir: 0 })).toBe(true);

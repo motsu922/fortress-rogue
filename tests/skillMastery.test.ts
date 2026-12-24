@@ -55,7 +55,8 @@ describe('スキルLv5', () => {
     const b = stage('flower_fairy', { sleep_pollen: 5, bloom: 5 });
     const radius = (i: number) => b.weaponFor(b.tanks[i], 'sleep_pollen').warhead.blastRadius;
     expect(radius(0)).toBe(Math.round(radius(1) * 1.2));
-    expect(b.turnCdLeft(b.tanks[0], 'bloom')).toBe(1);
+    expect(b.turnCdLeft(b.tanks[0], 'bloom')).toBe(0);
+    expect(b.weaponFor(b.tanks[0], 'bloom').warhead.bloom?.perDebuff).toBe(181);
   });
   it('全英雄の各技に実効のある特典を付け、進化前後とも元の定義を変えない', () => {
     for (const tank of HERO_LIST) for (const stars of [0, 8]) {
@@ -75,15 +76,15 @@ describe('スキルLv5', () => {
     const [me, foe] = b.tanks;
     expect(b.weaponFor(me, 'iai').iaiBodies).toBe(7);
     expect(b.weaponFor(foe, 'iai').iaiBodies).toBe(6);
-    expect(b.turnCdLeft(me, 'smoke_flash')).toBe(2);
-    expect(b.turnCooldown(b.weaponFor(me, 'smoke_flash'))).toBe(2);
-    expect(b.turnCdLeft(foe, 'smoke_flash')).toBe(3);
+    expect(b.turnCdLeft(me, 'smoke_flash')).toBe(1);
+    expect(b.turnCooldown(b.weaponFor(me, 'smoke_flash'))).toBe(1);
+    expect(b.turnCdLeft(foe, 'smoke_flash')).toBe(2);
     expect(b.turnCdLeft(me, 'smoke_step')).toBe(0);
     expect(b.apply({ type: 'weapon', weaponId: 'smoke_step' })).toBe(true);
     expect(b.apply({ type: 'fire' })).toBe(true);
-    expect(b.turnCdLeft(me, 'smoke_step')).toBe(3); // 手番終了時に1引かれる
+    expect(b.turnCdLeft(me, 'smoke_step')).toBe(2); // 手番終了時に1引かれる
     const before = stage('shino', { smoke_step: 4 });
-    expect(before.turnCdLeft(before.tanks[0], 'smoke_step')).toBe(2);
+    expect(before.turnCdLeft(before.tanks[0], 'smoke_step')).toBe(1);
   });
   it('グレンの咆哮は炎上で毎手番、セツナの雹は広範囲に', () => {
     const g = stage('glen', { flame_wave: 5 });

@@ -116,7 +116,7 @@ export const EVOLUTIONS: Partial<Record<WeaponId, Evolution>> = {
   purge_return: { kai: { text: '祓った仲間を少し癒す', apply: (w) => ({ ...w, warhead: { ...w.warhead, purgeReturn: { ...w.warhead.purgeReturn!, heal: 80 } } }) }, shin: { text: '広く祓う', apply: (w) => ({ ...w, warhead: { ...w.warhead, purgeReturn: { radius: Math.round(w.warhead.purgeReturn!.radius * 1.4) } } }) } },
   miasma_cloud: { kai: { text: '雲が広がる', apply: wh((h) => (h.zone ? { zone: { ...h.zone, radius: Math.round(h.zone.radius * 1.25) } } : {})) }, shin: { text: '毒が濃く、1手番長く残る', apply: wh((h) => (h.zone ? { zone: { ...h.zone, amount: Math.round(h.zone.amount * 1.4), turns: h.zone.turns + 1 } } : {})) } },
   // 構えの代わり（DECISIONS 378）
-  oath_shield: { kai: { text: '盾が厚い（防御力×1.3）', apply: (w) => (w.teamShield ? { ...w, teamShield: { mult: w.teamShield.mult * 1.3 } } : w) } },
+  oath_shield: { kai: { text: '盾の厚さ＋30%', apply: (w) => (w.teamShield ? { ...w, teamShield: { mult: w.teamShield.mult * 1.3 } } : w) } },
   knock_strike: { kai: { text: '強く当たる（威力 +25%）', apply: (w) => (w.melee ? { ...w, melee: { ...w.melee, damage: Math.round(w.melee.damage * 1.25) } } : w) }, shin: { text: 'もっと遠くへ突き飛ばす', apply: (w) => (w.melee ? { ...w, melee: { ...w.melee, knock: Math.round((w.melee.knock ?? 0) * 1.35) } } : w) } },
   wrath_burst: { kai: { text: '早く使える（クールダウン -1）', apply: cdDown }, shin: { text: '衝撃波が広い', apply: (w) => ({ ...w, warhead: { ...w.warhead, blastRadius: Math.round(w.warhead.blastRadius * 1.3) } }) } },
   soul_chain: { kai: { text: '鎖が遠くまで届く', apply: (w) => ({ ...w, warhead: { ...w.warhead, blastRadius: Math.round(w.warhead.blastRadius * 1.3) } }) }, shin: { text: '早く使える（クールダウン -1）', apply: cdDown } },
@@ -128,8 +128,8 @@ export const EVOLUTIONS: Partial<Record<WeaponId, Evolution>> = {
   drill_shot: { kai: { text: '深く掘り進む', apply: (w) => ({ ...w, pierce: (w.pierce ?? 0) + 60 }) }, shin: { text: '穴が太く、爆発も大きい', apply: (w) => ({ ...w, drill: w.drill ? { radius: w.drill.radius + 4 } : w.drill, warhead: { ...w.warhead, blastRadius: Math.round(w.warhead.blastRadius * 1.3), craterRadius: Math.round(w.warhead.craterRadius * 1.3) } }) } },
   frozen_ground: { kai: { text: '凍る所が広がる', apply: wh((h) => (h.zone ? { zone: { ...h.zone, radius: Math.round(h.zone.radius * 1.25) } } : {})) }, shin: { text: 'さらに広く、1手番長く凍る', apply: wh((h) => (h.zone ? { zone: { ...h.zone, radius: Math.round(h.zone.radius * 1.4), turns: h.zone.turns + 1 } } : {})) } },
   bloom: {
-    kai: { text: '弱体1つあたりの加算が150に', apply: wh((h) => h.bloom ? { bloom: { ...h.bloom, perDebuff: 150 } } : {}) },
-    shin: { text: 'すぐ次が使える（クールダウン -1）', apply: cdDown },
+    kai: { text: '弱体1つあたりの加算が181に', apply: wh((h) => h.bloom ? { bloom: { ...h.bloom, perDebuff: 181 } } : {}) },
+    shin: { text: '開花の基礎威力が96に', apply: wh(h => h.bloom ? { bloom: { ...h.bloom, damage: 96 } } : {}) },
   },
   sleep_pollen: { kai: { text: '毒の花粉', apply: wh(poison(2, 60)) }, shin: { text: '広く舞い、守りを下げる', apply: wh((h) => ({ ...blast(1.4)(h), ...vuln(0.3)(h) })) } },
   moon_triple: { kai: { text: '5本同時に放つ', apply: volley(2) } },

@@ -3344,7 +3344,7 @@ test('火力の型は詳細で確認でき、コントロール系には準備�
   await toSelect(page);
   await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Select'));
   for (const [id, style, hint] of [
-    ['shino', 'アグロ系', '直接'],
+    ['shino', 'アグロ系', '居合い'],
     ['flower_fairy', 'コントロール系', '弱体'],
     ['marionetta', 'コントロール系', '2体以上'],
   ]) {

@@ -111,13 +111,25 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
     const ready = (id: WeaponId) => def.weapons.includes(id) && b.usable(me, id) && b.cooldownLeft(me, id) <= 0;
     let best: SwordStep | undefined;
     let hits = 0;
+    // 足場が切れて歩けない場合も、次の手番に届く位置へ斬り抜けておく。
+    let approach: SwordStep | undefined;
+    const distance = (x: number, y: number) => Math.min(...foes.filter(o => !o.hidden).map(o => Math.hypot(o.x-x,o.y-y)));
+    let nearest = distance(me.x, me.y) - 50;
     if (ready(dash.id)) {
       const bodies = dash.iaiBodies;
       for (const facing of [1, -1] as const) {
         for (let angle = 0; angle <= 90; angle += 5) {
           for (const a of angle > 0 && angle <= 45 ? [angle, -angle] : [angle]) {
             const route = iaiRoute(b.terrain, me, def, a, facing, bodies);
-            if (b.terrain.firstSolidBelow(Math.floor(route.x), Math.floor(route.y)) < 0) continue;
+            const ground = b.terrain.firstSolidBelow(Math.floor(route.x), Math.max(0,Math.floor(route.y)));
+            if (ground < 0) continue;
+            if (dash.entryShield && !b.realtime && !me.smokeBoost) {
+              const d = distance(route.x, ground);
+              if (d < nearest && positionSafety(b.terrain,route.x,ground) > 0) {
+                nearest = d;
+                approach = { kind: 'leap', weaponId: dash.id, facing, angle: a, power: 100 };
+              }
+            }
             const n = foes.filter((o) => !o.hidden && iaiHits(route, def, o, b.defOf(o))).length
               + (def.summonBreaker ? b.turrets.filter(q => q.team !== me.team && iaiHits(route, def, q, { hitbox: { w: 20, h: 24 } })).length : 0);
             if (n > hits) {
@@ -131,6 +143,8 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
     if (best && (hits > 1 || !ready('smoke_flash'))) return best;
     if (ready('smoke_flash') || (!me.smokeBoost && ready('smoke_step'))) return { kind: 'shoot' };
     if (best) return best;
+    if (approach?.kind === 'leap' && !ready('snare') &&
+        (walkLeft <= 24 || nav.blocked || !simulateMove(b.terrain, me, approach.facing * 24, def).ok)) return approach;
     if (pounced && !hideW) return { kind: 'end' };
   }
   // 1a) 影分身：弱ってきて敵が近いなら、分身を残して次の一撃をかわす（DECISIONS 259：以前は届かない時しか使わなかった）
@@ -155,6 +169,11 @@ export function planSwordStep(b: Battle, unitId: number, difficulty: Difficulty,
   }
   const near = foes.reduce((a, c) => (Math.abs(a.x - me.x) + Math.abs(a.y - me.y) < Math.abs(c.x - me.x) + Math.abs(c.y - me.y) ? a : c));
   const dirTo: 1 | -1 = near.x >= me.x ? 1 : -1;
+  // 変身後、扇に収まる敵がいるなら炎を離れる前にブレスを狙う。
+  if (!b.realtime && b.fieldFormOf(me) && b.usable(me, def.weapons[2])) {
+    const breath = b.weaponFor(me, def.weapons[2]).breath;
+    if (breath && foes.some(o => !o.hidden && Math.hypot(o.x-me.x,o.y-me.y) <= breath.maxRange)) return {kind:'shoot'};
+  }
   // 2) 特攻：軌跡が敵の体を通る跳び方を探す（当たる敵が多いほど、着地が安全なほど良い）
   // 闇討ちは1手番に1回・クールタイム中は使えない
   const ready = (w: WeaponDef) => !(w.leap?.hide && me.hiddenUsed && !b.realtime) && !pounced && b.cooldownLeft(me, w.id) <= 0 && (b.realtime || b.usable(me, w.id));

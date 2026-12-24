@@ -54,6 +54,8 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
   const pct = (base: number) => Math.round((bonus(base) - 1) * 100);
   const out: string[] = [];
   const wh = w.warhead;
+  if (w.flagHaste && o.turnCd !== undefined) out.push(`仲間1人を早める ${w.flagHaste}`);
+  if (w.entryShield && o.turnCd !== undefined) out.push(`自分に最大HP${Math.round(w.entryShield * 100)}%の盾`);
   if (w.smoke) {
     if ('boost' in w.smoke) out.push(`次の斬撃 +${pct(w.smoke.boost)}%`);
     else out.push(`威力 ${Math.round(w.smoke.damage * fp * sp)}`, `半径 ${w.smoke.radius}・敵1体`);
@@ -118,6 +120,7 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
   } else if (wh.turret) {
     const k = o.lv - 1;
     out.push(`使い魔 HP ${Math.round(wh.turret.hp * (1 + TURRET.lvHp * k))}`, `攻撃 ${Math.round(wh.turret.damage * (1 + TURRET.lvDamage * k) * fp * (o.starMult ?? 1))}`);
+    if (o.turnCd !== undefined) out.push(`他の仲間の手番終了時は威力${TURRET.allyShot * 100}%`);
     if (wh.turret.kind === 'soldier') out.push('射程 ' + wh.turret.range);
   } else if (w.airstrike) {
     out.push(`威力 ${Array(w.airstrike.bombs).fill(Math.round(w.airstrike.bomb.damage * fp * sp)).join(' ')}`);
@@ -143,6 +146,7 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     if (w.drill) out.push(`掘る深さ ${w.pierce ?? 0}`);
     if (wh.shield) out.push(`盾 ${Math.round(wh.shield.amount * sp)}`);
     if (wh.timeWarp) out.push(`仲間を早める ${Math.round(wh.timeWarp.haste * sp)}`);
+    if (wh.vuln) out.push(`次の被ダメージ＋${Math.round(wh.vuln*100)}%`);
     if (wh.snare) out.push(`スロウ ${Math.round(slowRate(wh.snare.delay) * 100)}%`);
     if (wh.purgeReturn) out.push(`祓う範囲 ${Math.round(wh.purgeReturn.radius * sp)}`);
   }

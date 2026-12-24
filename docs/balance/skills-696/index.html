@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>アーチクロニクル｜スキル再設計</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111724;color:#e8edf9;font:15px/1.65 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:780px;margin:auto;padding:26px 14px 60px}h1{font-size:25px;letter-spacing:.04em;margin:4px 0}
+.tag{color:#edc782;letter-spacing:.12em;font-size:12px}.sub,small,.labels{color:#acbed7;font-size:12px}small{display:block;font-weight:400}
+section{display:flex;gap:6px;margin:15px 0}article{flex:1;background:#1d293f;padding:11px 7px;text-align:center;border-radius:9px}
+article strong{font-size:clamp(14px,3.9vw,20px);color:#ffdc9a;white-space:nowrap}
+nav{padding:10px 0 5px;position:sticky;top:0;background:#111724}form{display:flex;gap:6px}
+input,select{min-width:0;background:#1c2639;color:inherit;border:1px solid #44516a;border-radius:7px;padding:8px 5px;font-size:16px}
+input{flex:1;width:90px}select{max-width:34%;font-size:13px}
+summary,.labels{display:grid;grid-template-columns:minmax(0,1fr) 16% 16% 18%;align-items:center;text-align:right}
+summary{cursor:pointer;padding:10px 0;list-style:none;border-top:1px solid #324058}summary::-webkit-details-marker{display:none}
+.labels{margin-top:9px}.labels span:first-child,summary span:first-child{text-align:left}summary b{color:#ffdc9a}
+summary strong{font-size:clamp(13px,3.9vw,17px)}summary strong:before{content:"＋ ";color:#8397b9}details[open] summary strong:before{content:"− "}
+.tray{padding:1px 12px 6px;background:#1d293f;border-radius:10px;margin-bottom:14px;font-size:14px}
+.value{font-size:13px;color:#ffdc9a}.up,.tray b{color:#74dfc9}.down{color:#ffac92}table{width:100%;font-size:13px;border-collapse:collapse;text-align:right}
+td,th{padding:5px 0;border-bottom:1px solid #33435b}td:first-child,th:first-child{text-align:left;max-width:120px}th{font-weight:400;color:#acbed7}
+</style><main>
+<div class="tag">ARCH CHRONICLE　／　3対3</div><h1>41人のスキル再設計</h1>
+<p>変更前後で各328戦。各英雄が左右の3枠に各8回、計48戦ずつ出場。名前をタップすると戦い方・対策・技の使用回数が開きます。</p>
+<section><article><small>勝率のばらつき</small><strong>11.7 → 9.7</strong><small>標準偏差・pt</small></article>
+<article><small>最高と最低の差</small><strong>58.3 → 33.3</strong><small>ポイント</small></article>
+<article><small>平均決着</small><strong>12.7 → 15.1</strong><small>手番</small></article></section>
+<p>延べ1968出場のうち、手番が一度も来なかったのは157 → 114件。手番が来ても技を一度も使わなかったのは59 → 21件でした。</p>
+<p class="sub">双方とも強いAI、★12、Lv41、装備なし。最後の技とパッシブはLv5、他の技はLv4。各試合で編成・配置・地形・シードを固定。1勝は約2.1ポイント。少数の勝敗差は目安です。以前の固定ペア方式とは条件が異なります。</p>
+<p class="sub">技の回数は全48戦の発動コマンド。命中数や追撃数は含みません。使用0回の技はAI戦で効果を評価できていません。初回と再使用は調整後の待ち手番です。変身や味方の配置などの発動条件は別途必要です。</p>
+<nav><form onsubmit="return false"><input type="search" placeholder="名前・レア" aria-label="名前・レア" id="q">
+<select id="role" aria-label="タイプ"><option value="">全タイプ</option><option>攻撃</option><option>守護</option><option>支援</option><option>特殊</option></select>
+<select id="sort" aria-label="並べ替え"><option value="wins">勝率順</option><option value="gain">上昇順</option><option value="loss">低下順</option></select></form>
+<div class="labels"><span>英雄</span><span>前 %</span><span>後 %</span><span>差 pt</span></div></nav>
+<div id="list"><details data-type="支援" data-name="ネジ R" data-diff="-6.25">
+<summary><span><strong>ネジ</strong><small>R　支援</small></span>
+<span>72.9<small>35勝</small></span>
+<b>66.7<small>32勝</small></b>
+<span class="down">-6.3</span></summary>
+<div class="tray"><p><b>戦い方</b>　ぜんまい兵を先に置き、整備で兵と仲間を守る</p><p><b>対策</b>　兵が増える前に本体か兵を集中攻撃する</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>ぜんまい兵</td><td>65</td><td>74</td><td>0／0手番</td></tr><tr><td>からくり整備</td><td>44</td><td>51</td><td>1／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　10 → 9 勝／12戦<br>黄昏の高原　8 → 7 勝／12戦<br>つり橋の峡谷　9 → 9 勝／12戦<br>浮遊島の遺跡　8 → 7 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>ぜんまい兵</b>　落ちた所に小さなぜんまい兵を置く。毎ターン置ける。置いたその手番の終わりから、自分の手番3回が終わるまで、味方の手番の終わりに近くの敵へ撃つ（弾には自分の連鎖が乗る）。敵は使い魔を優先して狙う。スキルLvで攻撃とHPが伸びる。置けるのは1体、覚醒すると2体まで。<br><span class="sub">前　使い魔 HP 750　攻撃 135　射程 680</span><br><span class="value">後　使い魔 HP 750　攻撃 97　他の仲間の手番終了時は威力50%　射程 680</span><br><span class="sub">Lv5　</span><span class="sub">使い魔の活動＋1ターン</span></p><p><b>からくり整備</b>　味方の使い魔を全回復・1ターン延長し、攻撃を強化。自分の兵はすぐに威力2倍で1発撃つ。HPの割合が最低の仲間に最大HPの15%の盾を張る。仲間がいなければ自分を守る。使い魔が必要。<br><span class="sub">全修理・1手番延長　盾 HP15%　使い魔の攻撃 ×1.10　自分の使い魔が即射撃 ×2　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">使い魔ごとに半威力で＋1発</span></p>
+<p class="sub">平均与ダメージ　7013 → 5595<br>手番が来なかった試合　0 → 0<br>手番が来ても技を使わなかった試合　0 → 0</p></div></details>
+<details data-type="守護" data-name="セラフィナ SSR" data-diff="10.416666666666671">
+<summary><span><strong>セラフィナ</strong><small>SSR　守護</small></span>
+<span>56.3<small>27勝</small></span>
+<b>66.7<small>32勝</small></b>
+<span class="up">+10.4</span></summary>
+<div class="tray"><p><b>戦い方</b>　味方の上を飛んで守り、救援か聖域で戦線を戻す</p><p><b>対策</b>　聖域の回復前に一人を集中攻撃する</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>天翔の加護</td><td>52</td><td>81</td><td>0／0手番</td></tr><tr><td>天翼の救援</td><td>7</td><td>12</td><td>1／1手番</td></tr><tr><td>天翼の聖域</td><td>20</td><td>39</td><td>1／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　7 → 8 勝／12戦<br>黄昏の高原　8 → 7 勝／12戦<br>つり橋の峡谷　3 → 7 勝／12戦<br>浮遊島の遺跡　9 → 10 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>天翔の加護</b>　光の翼で跳び込んで体当たりする。飛んだ道の上にいる仲間に「守りの羽」を授け、次に受けるダメージを半分にする。<br><span class="sub">前　体当たり 300</span><br><span class="value">後　自分に最大HP15%の盾　体当たり 325</span><br><span class="sub">Lv5　</span><span class="sub">跳び出す速さ＋10%</span></p><p><b>天翼の救援</b>　狙わずに押すだけ。HPの割合がいちばん低い仲間のそばへ飛んで降り、その仲間のHPを20%回復。着地で周りの敵にダメージを与えて押し返す。仲間がいないと使えない。<br><span class="sub">前　着地 120　範囲 90　押し返す　クールダウン 2</span><br><span class="value">後　着地 185　範囲 112　押し返す　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p><p><b>天翼の聖域</b>　狙わずに押すだけ。自分のまわりに、自分の手番2回のあいだ続く聖域を作る。中の仲間は攻撃が1.2倍、受けるダメージが25%減り、誰の手番でも手番の始めに回復する。中にいる敵は聖なる光に焼かれる。張ったとき中にいた仲間には「不死の加護」がつき、聖域が消えたあとも、倒れる一撃を1回だけHP1で耐える（1戦に1回）。耐えると最大HP20%の盾が付き、光の羽が周りを焼く。術者もHP15%回復。<br><span class="sub">回復 40　光 60　2ターン　クールダウン 3</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p>
+<p class="sub">平均与ダメージ　2216 → 3705<br>手番が来なかった試合　2 → 2<br>手番が来ても技を使わなかった試合　3 → 2</p></div></details>
+<details data-type="支援" data-name="レオナ SSR" data-diff="-22.91666666666667">
+<summary><span><strong>レオナ</strong><small>SSR　支援</small></span>
+<span>87.5<small>42勝</small></span>
+<b>64.6<small>31勝</small></b>
+<span class="down">-22.9</span></summary>
+<div class="tray"><p><b>戦い方</b>　投げ旗で加速。陽光の旗印で1人、号令で2人が再行動</p><p><b>対策</b>　旗のそばから仲間を押し出す</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>投げ旗</td><td>106</td><td>149</td><td>0／0手番</td></tr><tr><td>陽光の旗印</td><td>0</td><td>37</td><td>1／1手番</td></tr><tr><td>軍旗の号令</td><td>2</td><td>5</td><td>2／2手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　8 → 9 勝／12戦<br>黄昏の高原　12 → 6 勝／12戦<br>つり橋の峡谷　12 → 9 勝／12戦<br>浮遊島の遺跡　10 → 7 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>投げ旗</b>　旗竿を投げて攻撃。近くの仲間1人の手番を早める。<br><span class="sub">前　威力 240　範囲 24</span><br><span class="value">後　仲間1人を早める 65　威力 222　範囲 24</span><br><span class="sub">Lv5　</span><span class="sub">HP割合が低い味方に最大HP8%の盾</span></p><p><b>陽光の旗印</b>　太陽の軍旗を仲間のそばに突き立てる。まわりの仲間の攻撃が1.25倍（2回）になり、その仲間の最大HPの15%の盾（自分の手番2回）が付く。<br><span class="sub">前　攻撃 ×1.25 2回　盾 最大HPの15%　クールダウン 3</span><br><span class="value">後　攻撃 ×1.25 2回　盾 最大HPの15%　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">前　HP割合が低い味方の次の攻撃＋20%</span><br><span class="value">後　初手から使用可能</span></p><p><b>軍旗の号令</b>　狙わずに押すだけ。わざの1回に数えない。この手番の終わりの「もう1回」が、隣の仲間2人に広がり、その仲間の次の1回の攻撃が1.2倍になる。<br><span class="sub">もう1回 2人　攻撃 ×1.20 1回　わざの1回に数えない　クールダウン 3</span><br><span class="sub">Lv5　</span><span class="sub">HP割合が低い味方の次の攻撃＋20%</span></p>
+<p class="sub">平均与ダメージ　2647 → 2609<br>手番が来なかった試合　1 → 0<br>手番が来ても技を使わなかった試合　0 → 0</p></div></details>
+<details data-type="守護" data-name="セツナ SSR" data-diff="-14.583333333333343">
+<summary><span><strong>セツナ</strong><small>SSR　守護</small></span>
+<span>79.2<small>38勝</small></span>
+<b>64.6<small>31勝</small></b>
+<span class="down">-14.6</span></summary>
+<div class="tray"><p><b>戦い方</b>　氷に留まり仲間を守り、近づいた敵に雹を降らせる</p><p><b>対策</b>　氷の外に押し出し、遠くから攻める</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>氷牙</td><td>84</td><td>56</td><td>0／0手番</td></tr><tr><td>白狼の庭</td><td>22</td><td>59</td><td>1／1手番</td></tr><tr><td>雪嵐の遠吠え</td><td>8</td><td>19</td><td>1／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　10 → 7 勝／12戦<br>黄昏の高原　10 → 8 勝／12戦<br>つり橋の峡谷　10 → 8 勝／12戦<br>浮遊島の遺跡　8 → 8 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>氷牙</b>　氷の牙を放物線で飛ばす。白狼の姿では狙った方向に6体分瞬間移動し、通り道の敵をすべて斬る。<br><span class="sub">前　威力 260　範囲 34</span><br><span class="value">後　威力 173　範囲 34</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>白狼の庭</b>　発射時に足元を凍らせて白狼化。着いた所にも凍る大地を残す。自分の手番3回ぶん。敵は凍結し、仲間も氷の坂では滑る。<br><span class="sub">前　威力 90　範囲 36　凍る範囲 110 3ターン　スロウ 19%　クールダウン 2</span><br><span class="value">後　威力 105　範囲 36　凍る範囲 110 3ターン　スロウ 19%　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">初手から設置・変身可能</span></p><p><b>雪嵐の遠吠え</b>　凍る大地か吹雪の中でのみ使用可能。自分の周りに無数のひょうを降らせ、範囲内の敵全員を3回攻撃。吹雪が2手番残る。中で手番を迎えた敵にダメージを与え、歩ける距離を半分にする。<br><span class="sub">威力 87 × 3回　半径 210　場のダメージ 100 2ターン　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">雹の半径＋20%</span></p>
+<p class="sub">平均与ダメージ　5088 → 2943<br>手番が来なかった試合　0 → 0<br>手番が来ても技を使わなかった試合　1 → 0</p></div></details>
+<details data-type="守護" data-name="ドラクス SR" data-diff="2.0833333333333286">
+<summary><span><strong>ドラクス</strong><small>SR　守護</small></span>
+<span>62.5<small>30勝</small></span>
+<b>64.6<small>31勝</small></b>
+<span class="up">+2.1</span></summary>
+<div class="tray"><p><b>戦い方</b>　地面を割って敵を止め、障壁で進路を塞ぐ</p><p><b>対策</b>　段差を使い一か所に集まらない</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>竜狩りの銛</td><td>80</td><td>105</td><td>0／0手番</td></tr><tr><td>竜狩りの網</td><td>13</td><td>18</td><td>2／2手番</td></tr><tr><td>竜血の壁</td><td>6</td><td>15</td><td>1／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　8 → 6 勝／12戦<br>黄昏の高原　7 → 8 勝／12戦<br>つり橋の峡谷　7 → 9 勝／12戦<br>浮遊島の遺跡　8 → 8 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>竜狩りの銛</b>　標準的な放物線の攻撃。安定した威力と破壊力。
+【投げ槍】速くまっすぐ飛び、風に強い。敵を1体貫いて、後ろの敵にも当たる。<br><span class="sub">威力 247　範囲 24</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>竜狩りの網</b>　竜狩りの網を投げる。当たった敵は次の手番で歩けず、スロウになる。網にかかった敵には、ドラクスの一撃が1.3倍。<br><span class="sub">威力 248　範囲 50　スロウ 19%　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p><p><b>竜血の壁</b>　竜血の壁を建て、壁の近くの仲間にダメージを肩代わりする盾を張る。<br><span class="sub">威力 70　範囲 18　盾 250　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p>
+<p class="sub">平均与ダメージ　3909 → 4388<br>手番が来なかった試合　2 → 0<br>手番が来ても技を使わなかった試合　0 → 0</p></div></details>
+<details data-type="特殊" data-name="フローラ SSR" data-diff="8.333333333333336">
+<summary><span><strong>フローラ</strong><small>SSR　特殊</small></span>
+<span>54.2<small>26勝</small></span>
+<b>62.5<small>30勝</small></b>
+<span class="up">+8.3</span></summary>
+<div class="tray"><p><b>戦い方</b>　花粉で毒と眠りを入れ、弱体が重なったら全体開花</p><p><b>対策</b>　開花前に弱体を解除する</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>眠りの花粉</td><td>16</td><td>34</td><td>1／1手番</td></tr><tr><td>癒しの花</td><td>49</td><td>8</td><td>1／1手番</td></tr><tr><td>開花</td><td>83</td><td>113</td><td>0／0手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　5 → 5 勝／12戦<br>黄昏の高原　6 → 7 勝／12戦<br>つり橋の峡谷　8 → 11 勝／12戦<br>浮遊島の遺跡　7 → 7 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>眠りの花粉</b>　範囲に毒と眠りを与え、次の手番を飛ばす。眠らないボスにも種を最低2個残す。攻撃でも目覚め、起きると種が1個弾ける。残りは開花で使える。<br><span class="sub">前　威力 100　範囲 55　毒 30×2　クールダウン 2</span><br><span class="value">後　威力 108　範囲 64　毒 30×2　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>癒しの花</b>　着弾点から60以内の味方のHPを回復する。敵には効かない。<br><span class="sub">前　回復 200　クールダウン 1</span><br><span class="value">後　回復 213　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">初手から使用可能</span></p><p><b>開花</b>　狙わず敵全員を攻撃。敵ごとに弱体の数で威力が上がり、2個目と3個目で大きく伸びる。弱体や眠りは残る。種1個につき自分のHPを5%回復（最大15%）。<br><span class="sub">前　敵全員　威力 150 ＋ 弱体1つにつき 120　2個目・3個目はそれぞれさらに ＋180　クールダウン 2</span><br><span class="value">後　敵全員　威力 72 ＋ 弱体1つにつき 151　2個目・3個目はそれぞれさらに ＋180</span><br><span class="sub">Lv5　</span><span class="sub">前　開幕・再使用の待ち時間－1ターン</span><br><span class="value">後　開花の弱体1つごとの加算＋20%</span></p>
+<p class="sub">平均与ダメージ　3744 → 4245<br>手番が来なかった試合　0 → 0<br>手番が来ても技を使わなかった試合　0 → 0</p></div></details>
+<details data-type="守護" data-name="バルド SR" data-diff="10.416666666666664">
+<summary><span><strong>バルド</strong><small>SR　守護</small></span>
+<span>52.1<small>25勝</small></span>
+<b>62.5<small>30勝</small></b>
+<span class="up">+10.4</span></summary>
+<div class="tray"><p><b>戦い方</b>　壁で味方を守り、近づく敵を押し返す</p><p><b>対策</b>　遠くから壁を越えて攻撃する</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>剣投げ</td><td>63</td><td>62</td><td>0／0手番</td></tr><tr><td>門前払い</td><td>21</td><td>21</td><td>0／0手番</td></tr><tr><td>門の大盾</td><td>56</td><td>42</td><td>1／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　7 → 6 勝／12戦<br>黄昏の高原　5 → 7 勝／12戦<br>つり橋の峡谷　7 → 11 勝／12戦<br>浮遊島の遺跡　6 → 6 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>剣投げ</b>　標準的な放物線の攻撃。安定した威力と破壊力。
+【投げ槍】速くまっすぐ飛び、風に強い。敵を1体貫いて、後ろの敵にも当たる。<br><span class="sub">威力 247　範囲 24</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>門前払い</b>　目の前の敵を盾ごと体当たりで突き飛ばす。当たった敵は大きく後ろへ吹き飛ぶ。崖の近くなら落とせる。<br><span class="sub">威力 180　届く距離 42　突き飛ばす</span><br><span class="sub">Lv5　</span><span class="sub">間合い＋20%</span></p><p><b>門の大盾</b>　門の大盾を建て、盾の近くの仲間にダメージを肩代わりする守りを張る。<br><span class="sub">威力 247　範囲 18　盾 300　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p>
+<p class="sub">平均与ダメージ　2892 → 3157<br>手番が来なかった試合　2 → 1<br>手番が来ても技を使わなかった試合　0 → 0</p></div></details>
+<details data-type="特殊" data-name="アネモネ SR" data-diff="-2.0833333333333357">
+<summary><span><strong>アネモネ</strong><small>SR　特殊</small></span>
+<span>62.5<small>30勝</small></span>
+<b>60.4<small>29勝</small></b>
+<span class="down">-2.1</span></summary>
+<div class="tray"><p><b>戦い方</b>　人形を射程内に置き、守りながら追撃する</p><p><b>対策</b>　糸の守りを使う前に人形を壊す</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>からくりの使い魔</td><td>81</td><td>71</td><td>0／0手番</td></tr><tr><td>糸の守り</td><td>10</td><td>35</td><td>1／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　6 → 5 勝／12戦<br>黄昏の高原　7 → 10 勝／12戦<br>つり橋の峡谷　10 → 7 勝／12戦<br>浮遊島の遺跡　7 → 7 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>からくりの使い魔</b>　落ちた所にからくりの使い魔を置く。毎ターン置ける。使い魔は置いたその手番の終わりから、自分の手番3回が終わるまで、味方の手番の終わりに、いちばん近い敵へ山なりに撃つ（弾には自分の連鎖が乗る）。敵の爆風で壊れる。敵は使い魔を優先して狙う。スキルLvで攻撃とHPが伸びる。置けるのは1体、覚醒すると2体まで。<br><span class="sub">前　使い魔 HP 700　攻撃 130</span><br><span class="value">後　使い魔 HP 700　攻撃 104　他の仲間の手番終了時は威力50%</span><br><span class="sub">Lv5　</span><span class="sub">使い魔の活動＋1ターン</span></p><p><b>糸の守り</b>　狙わずに押すだけ。自分の手番2回のあいだ盾で身を守る。自分の使い魔がいれば、すぐに威力2倍で1発撃つ。<br><span class="sub">前　盾 400　自分の使い魔が即射撃 ×2　クールダウン 2</span><br><span class="value">後　盾 400　自分の使い魔が即射撃 ×2　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">使い魔ごとに半威力で＋1発</span></p>
+<p class="sub">平均与ダメージ　4681 → 5106<br>手番が来なかった試合　3 → 1<br>手番が来ても技を使わなかった試合　0 → 0</p></div></details>
+<details data-type="特殊" data-name="ヴァルゼス SSR" data-diff="20.83333333333333">
+<summary><span><strong>ヴァルゼス</strong><small>SSR　特殊</small></span>
+<span>39.6<small>19勝</small></span>
+<b>60.4<small>29勝</small></b>
+<span class="up">+20.8</span></summary>
+<div class="tray"><p><b>戦い方</b>　突撃から魂をつなぎ、影の兵をまとめて起爆</p><p><b>対策</b>　兵が密集する前に範囲攻撃で消す</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>魔剣突撃</td><td>52</td><td>73</td><td>0／0手番</td></tr><tr><td>魂の鎖</td><td>4</td><td>10</td><td>1／1手番</td></tr><tr><td>深淵の号令</td><td>24</td><td>29</td><td>1／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　4 → 7 勝／12戦<br>黄昏の高原　6 → 7 勝／12戦<br>つり橋の峡谷　4 → 7 勝／12戦<br>浮遊島の遺跡　5 → 8 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>魔剣突撃</b>　投げる代わりに自分を飛ばして体当たりする。飛んでいる途中で敵に触れるとダメージ。1回の特攻で同じ敵には1回だけ当たる。当たるとその場に落ちる。<br><span class="sub">前　体当たり 300</span><br><span class="value">後　自分に最大HP10%の盾　体当たり 275</span><br><span class="sub">Lv5　</span><span class="sub">跳び出す速さ＋10%</span></p><p><b>魂の鎖</b>　狙わずに押すだけ。魔剣から鎖を放ち、周り220の敵すべてに魂の刻印を付け、少し傷つける（刻印はボスを除く）。近くに敵がいないと使えない。<br><span class="sub">前　魂の刻印・鎖の傷 60　範囲 220　クールダウン 2</span><br><span class="value">後　魂の刻印・鎖の傷 105　範囲 220　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">前　開幕・再使用の待ち時間－1ターン</span><br><span class="value">後　初手から使用可能</span></p><p><b>深淵の号令</b>　狙わずに押すだけ。影の兵がいれば、今すぐ一斉に1発ずつ撃ち、撃ち終えた影は爆ぜて周りの敵に闇のダメージを与える。爆発で倒れた敵も影の兵になる。影の兵がいなければ、深淵から影の騎士を2体呼ぶ。呼んだとき、近くの敵1体に魂の刻印を付ける（ボスを除く）。<br><span class="sub">前　影の爆発 300　範囲 80　影がいない時は影の騎士を2体呼ぶ　クールダウン 3</span><br><span class="value">後　影の爆発 265　範囲 80　影がいない時は影の騎士を2体呼ぶ　クールダウン 3</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p>
+<p class="sub">平均与ダメージ　1802 → 2680<br>手番が来なかった試合　0 → 0<br>手番が来ても技を使わなかった試合　1 → 0</p></div></details>
+<details data-type="守護" data-name="ガルド SR" data-diff="25">
+<summary><span><strong>ガルド</strong><small>SR　守護</small></span>
+<span>35.4<small>17勝</small></span>
+<b>60.4<small>29勝</small></b>
+<span class="up">+25.0</span></summary>
+<div class="tray"><p><b>戦い方</b>　竜爪で前に出て被弾を逆鱗に変え、近くの敵を一掃</p><p><b>対策</b>　逆鱗が溜まったら距離を取る</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>竜爪の大地割り</td><td>66</td><td>79</td><td>0／0手番</td></tr><tr><td>逆鱗解放</td><td>8</td><td>12</td><td>1／1手番</td></tr><tr><td>竜鱗の壁</td><td>12</td><td>16</td><td>0／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　4 → 8 勝／12戦<br>黄昏の高原　6 → 6 勝／12戦<br>つり橋の峡谷　5 → 10 勝／12戦<br>浮遊島の遺跡　2 → 5 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>竜爪の大地割り</b>　特攻と同じく体当たりし、着地の衝撃で足元の地面を大きく割る。乗っていた敵は落ちる。<br><span class="sub">前　体当たり 200</span><br><span class="value">後　自分に最大HP8%の盾　体当たり 230</span><br><span class="sub">Lv5　</span><span class="sub">跳び出す速さ＋10%</span></p><p><b>逆鱗解放</b>　狙わずに押すだけ。溜めた逆鱗をすべて使い、自分の周りに衝撃波を放つ。威力は溜めた量の1.5倍。逆鱗が溜まっていないと使えない。<br><span class="sub">前　溜めた逆鱗 ×1.50　範囲 110　クールダウン 2</span><br><span class="value">後　溜めた逆鱗 ×1.50　範囲 126　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>竜鱗の壁</b>　着弾点に背丈ほどの光の障壁を建てる。味方の盾にも、敵の射線封じにも。<br><span class="sub">前　威力 200　範囲 18　クールダウン 1</span><br><span class="value">後　威力 138　範囲 18　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">初手から使用可能</span></p>
+<p class="sub">平均与ダメージ　3301 → 4042<br>手番が来なかった試合　0 → 0<br>手番が来ても技を使わなかった試合　2 → 0</p></div></details>
+<details data-type="攻撃" data-name="ミャオ SR" data-diff="18.75">
+<summary><span><strong>ミャオ</strong><small>SR　攻撃</small></span>
+<span>39.6<small>19勝</small></span>
+<b>58.3<small>28勝</small></b>
+<span class="up">+18.8</span></summary>
+<div class="tray"><p><b>戦い方</b>　高所から弧を描いて斬り、入れ替えで孤立させる</p><p><b>対策</b>　上を取らせず、着地先に攻撃を置く</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>猫跳び</td><td>73</td><td>87</td><td>0／0手番</td></tr><tr><td>猫だまし</td><td>1</td><td class="down">0</td><td>1／1手番</td></tr><tr><td>猫隠れ</td><td>2</td><td>4</td><td>0／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　6 → 8 勝／12戦<br>黄昏の高原　4 → 6 勝／12戦<br>つり橋の峡谷　4 → 8 勝／12戦<br>浮遊島の遺跡　5 → 6 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>猫跳び</b>　角度と強さを決めて放物線を描いて跳び、通り道の敵全員を一度ずつ斬ってスロウにする。高い場所から飛び込むほど強い。<br><span class="sub">前　威力 240</span><br><span class="value">後　自分に最大HP12%の盾　威力 240</span><br><span class="sub">Lv5　</span><span class="sub">跳び出す速さ＋10%</span></p><p><b>猫だまし</b>　ほぼ真っ直ぐ飛ぶ短剣。直撃した敵と自分の居場所を入れ替える。ボスとは入れ替われない。<br><span class="sub">前　威力 240　範囲 16　クールダウン 1</span><br><span class="value">後　威力 274　範囲 16　スロウ 18%　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">初手から使用可能</span></p><p><b>猫隠れ</b>　狙わずに押すだけ。その場で身を隠し、次の自分の手番まで攻撃を受けない。攻撃すると姿を現す。攻撃した手番には使えず、使うとその手番は終わる。2手番に1回使える。<br><span class="sub">隠れ身　手番は終わらない　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p>
+<p class="sub">平均与ダメージ　2987 → 4736<br>手番が来なかった試合　0 → 0<br>手番が来ても技を使わなかった試合　1 → 0</p></div></details>
+<details data-type="攻撃" data-name="ノクト SR" data-diff="8.333333333333336">
+<summary><span><strong>ノクト</strong><small>SR　攻撃</small></span>
+<span>47.9<small>23勝</small></span>
+<b>56.3<small>27勝</small></b>
+<span class="up">+8.3</span></summary>
+<div class="tray"><p><b>戦い方</b>　影渡りで横を取り、影縫いで逃げ道を断つ</p><p><b>対策</b>　影渡りの着地点を守り、味方を固めない</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>影矢</td><td>58</td><td>66</td><td>0／0手番</td></tr><tr><td>影渡りの矢</td><td>2</td><td>6</td><td>0／0手番</td></tr><tr><td>影縫いの矢</td><td>27</td><td>33</td><td>1／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　6 → 8 勝／12戦<br>黄昏の高原　8 → 6 勝／12戦<br>つり橋の峡谷　5 → 5 勝／12戦<br>浮遊島の遺跡　4 → 8 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>影矢</b>　標準的な放物線の攻撃。安定した威力と破壊力。
+【狙撃】速く平らに飛ぶ。爆発は小さいが、直撃は重い。<br><span class="sub">前　威力 291　範囲 20</span><br><span class="value">後　威力 270　範囲 20</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>影渡りの矢</b>　影に溶ける矢。着いた所へ自分が一瞬で移る。高台や敵の背後へ回り込める。<br><span class="sub">前　威力 120　範囲 22</span><br><span class="value">後　自分に最大HP8%の盾　威力 171　範囲 22</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>影縫いの矢</b>　影を縫い止める矢。当たった敵は次の手番に歩けず、跳ぶこともフックもできない。少しスロウにもなる。<br><span class="sub">前　威力 291　範囲 24　スロウ 10%　クールダウン 2</span><br><span class="value">後　威力 312　範囲 24　スロウ 17%　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p>
+<p class="sub">平均与ダメージ　4730 → 3356<br>手番が来なかった試合　4 → 2<br>手番が来ても技を使わなかった試合　0 → 0</p></div></details>
+<details data-type="支援" data-name="オルガ SSR" data-diff="-4.166666666666671">
+<summary><span><strong>オルガ</strong><small>SSR　支援</small></span>
+<span>58.3<small>28勝</small></span>
+<b>54.2<small>26勝</small></b>
+<span class="down">-4.2</span></summary>
+<div class="tray"><p><b>戦い方</b>　教えで味方を強化し、連鎖雷で残った敵を仕留める</p><p><b>対策</b>　強化役と射手を分断する</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>魔弾</td><td>58</td><td>59</td><td>0／0手番</td></tr><tr><td>雷の教え</td><td>1</td><td>3</td><td>2／2手番</td></tr><tr><td>師の教え</td><td>7</td><td>12</td><td>0／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　7 → 5 勝／12戦<br>黄昏の高原　9 → 6 勝／12戦<br>つり橋の峡谷　6 → 7 勝／12戦<br>浮遊島の遺跡　6 → 8 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>魔弾</b>　標準的な放物線の攻撃。安定した威力と破壊力。
+【重弾】遅く重い弾が2発続けて同じ所に落ち、広い範囲に2回当たる。地面を深く削る。<br><span class="sub">威力 161 161　範囲 54</span><br><span class="sub">Lv5　</span><span class="sub">HP割合が低い味方に最大HP8%の盾</span></p><p><b>雷の教え</b>　着弾点から110以内で最も近い敵に雷が連鎖する。物陰にも届く。<br><span class="sub">威力 170　範囲 28　連鎖 120　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">HP割合が低い味方の次の攻撃＋20%</span></p><p><b>師の教え</b>　着弾点から140以内の仲間の次の攻撃が1.5倍、爆発半径が1.25倍。手番が早まり、わざの待ちが2手番ぶん縮む。<br><span class="sub">攻撃 ×1.50 1回　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">初手から使用可能</span></p>
+<p class="sub">平均与ダメージ　3257 → 3228<br>手番が来なかった試合　7 → 9<br>手番が来ても技を使わなかった試合　1 → 0</p></div></details>
+<details data-type="攻撃" data-name="ルミナ R" data-diff="-4.166666666666664">
+<summary><span><strong>ルミナ</strong><small>R　攻撃</small></span>
+<span>56.3<small>27勝</small></span>
+<b>52.1<small>25勝</small></b>
+<span class="down">-4.2</span></summary>
+<div class="tray"><p><b>戦い方</b>　重弾で足場を崩し、固まった相手には連鎖雷</p><p><b>対策</b>　味方と間隔を空け、流星を誘う</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>魔弾</td><td>45</td><td>42</td><td>0／0手番</td></tr><tr><td>雷撃</td><td>2</td><td>3</td><td>1／1手番</td></tr><tr><td>隕石</td><td>16</td><td>16</td><td>1／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　7 → 6 勝／12戦<br>黄昏の高原　8 → 5 勝／12戦<br>つり橋の峡谷　5 → 6 勝／12戦<br>浮遊島の遺跡　7 → 8 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>魔弾</b>　標準的な放物線の攻撃。安定した威力と破壊力。
+【重弾】遅く重い弾が2発続けて同じ所に落ち、広い範囲に2回当たる。地面を深く削る。<br><span class="sub">前　威力 161 161　範囲 54</span><br><span class="value">後　威力 135 135　範囲 54</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>雷撃</b>　着弾点から110以内で最も近い敵に雷が連鎖する。物陰にも届く。<br><span class="sub">前　威力 170　範囲 28　連鎖 120　クールダウン 2</span><br><span class="value">後　威力 235　範囲 28　連鎖 165　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">前　開幕・再使用の待ち時間－1ターン</span><br><span class="value">後　初手から使用可能</span></p><p><b>隕石</b>　最高点で、近くの敵へ向けて一直線に落ちる巨大な隕石。敵の頭上へ放てば狙った相手を直撃する。屋根も地面もまとめて砕く。<br><span class="sub">前　威力 298　範囲 100　クールダウン 2</span><br><span class="value">後　威力 355　範囲 100　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p>
+<p class="sub">平均与ダメージ　3108 → 2439<br>手番が来なかった試合　11 → 5<br>手番が来ても技を使わなかった試合　0 → 2</p></div></details>
+<details data-type="攻撃" data-name="カイエン SR" data-diff="0">
+<summary><span><strong>カイエン</strong><small>SR　攻撃</small></span>
+<span>52.1<small>25勝</small></span>
+<b>52.1<small>25勝</small></b>
+<span class="">0.0</span></summary>
+<div class="tray"><p><b>戦い方</b>　特攻で距離を詰め、横一列を炎の剣で抜く</p><p><b>対策</b>　縦に散って炎の通り道を避ける</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>紅蓮突撃</td><td>79</td><td>65</td><td>0／0手番</td></tr><tr><td>紅蓮の剣閃</td><td>20</td><td>44</td><td>1／1手番</td></tr><tr><td>紅蓮の薙ぎ払い</td><td>2</td><td>3</td><td>0／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　5 → 6 勝／12戦<br>黄昏の高原　3 → 3 勝／12戦<br>つり橋の峡谷　9 → 7 勝／12戦<br>浮遊島の遺跡　8 → 9 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>紅蓮突撃</b>　投げる代わりに自分を飛ばして体当たりする。飛んでいる途中で敵に触れるとダメージ。1回の特攻で同じ敵には1回だけ当たる。当たるとその場に落ちる。<br><span class="sub">前　体当たり 300</span><br><span class="value">後　自分に最大HP12%の盾　体当たり 315</span><br><span class="sub">Lv5　</span><span class="sub">跳び出す速さ＋10%</span></p><p><b>紅蓮の剣閃</b>　炎の剣で敵をすり抜け、途中の敵全員を1回ずつ斬る。駆け抜けた地面を2手番燃やす（上に立った敵は手番の始めに焼ける）。<br><span class="sub">前　威力 295　通った地面が燃える 50×2手番　クールダウン 2</span><br><span class="value">後　威力 295　通った地面が燃える 50×2手番　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">前　開幕・再使用の待ち時間－1ターン</span><br><span class="value">後　初手から使用可能</span></p><p><b>紅蓮の薙ぎ払い</b>　剣を振って炎の衝撃波を飛ばす。近くの敵を焼き、まとめて吹き飛ばす。遠くへは届きにくい。<br><span class="sub">前　威力 300　範囲 44　クールダウン 1</span><br><span class="value">後　威力 340　範囲 57　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">初手から使用可能</span></p>
+<p class="sub">平均与ダメージ　2777 → 3516<br>手番が来なかった試合　0 → 0<br>手番が来ても技を使わなかった試合　2 → 0</p></div></details>
+<details data-type="支援" data-name="エルド SR" data-diff="0">
+<summary><span><strong>エルド</strong><small>SR　支援</small></span>
+<span>52.1<small>25勝</small></span>
+<b>52.1<small>25勝</small></b>
+<span class="">0.0</span></summary>
+<div class="tray"><p><b>戦い方</b>　吸命で攻守を両立し、仲間が集まれば鼓舞</p><p><b>対策</b>　回復を封じて仲間から離す</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>黄昏の吸命</td><td>60</td><td>121</td><td>0／0手番</td></tr><tr><td>黄昏の癒し</td><td>17</td><td>3</td><td>1／1手番</td></tr><tr><td>祈りの鐘</td><td>84</td><td>12</td><td>0／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　6 → 6 勝／12戦<br>黄昏の高原　4 → 7 勝／12戦<br>つり橋の峡谷　9 → 7 勝／12戦<br>浮遊島の遺跡　6 → 5 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>黄昏の吸命</b>　黄昏の光で敵の命を吸う。与えたダメージの4割で自分を、3割でHPの割合がいちばん低い仲間1人を回復する。<br><span class="sub">前　威力 230　範囲 30　クールダウン 1</span><br><span class="value">後　威力 245　範囲 30</span><br><span class="sub">Lv5　</span><span class="sub">前　初手から使用可能</span><br><span class="value">後　HP割合が低い味方に最大HP8%の盾</span></p><p><b>黄昏の癒し</b>　着弾点から60以内の味方のHPを回復する。敵には効かない。<br><span class="sub">前　回復 200　クールダウン 1</span><br><span class="value">後　回復 230　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">初手から使用可能</span></p><p><b>祈りの鐘</b>　着弾点から80以内の味方の攻撃力を、次の2回の攻撃まで1.3倍にする。その味方の次の手番も早まる。<br><span class="sub">攻撃 ×1.20 2回　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">初手から使用可能</span></p>
+<p class="sub">平均与ダメージ　1766 → 3700<br>手番が来なかった試合　1 → 0<br>手番が来ても技を使わなかった試合　0 → 0</p></div></details>
+<details data-type="支援" data-name="ハルモニア SSR" data-diff="4.166666666666671">
+<summary><span><strong>ハルモニア</strong><small>SSR　支援</small></span>
+<span>47.9<small>23勝</small></span>
+<b>52.1<small>25勝</small></b>
+<span class="up">+4.2</span></summary>
+<div class="tray"><p><b>戦い方</b>　花粉で敵を休ませ、直前の仲間にもう一手渡す</p><p><b>対策</b>　再行動させたい攻撃役を先に止める</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>音符の弾</td><td>92</td><td>92</td><td>0／0手番</td></tr><tr><td>アンコール</td><td>4</td><td>4</td><td>2／2手番</td></tr><tr><td>子守歌</td><td>14</td><td>16</td><td>2／2手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　6 → 7 勝／12戦<br>黄昏の高原　2 → 5 勝／12戦<br>つり橋の峡谷　8 → 7 勝／12戦<br>浮遊島の遺跡　7 → 6 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>音符の弾</b>　標準的な放物線の攻撃。安定した威力と破壊力。
+【散弾】扇に5粒ばらまく。近い敵ほど多く当たる。<br><span class="sub">前　威力 78 78 78 78 78　範囲 20</span><br><span class="value">後　威力 64 64 64 64 64　範囲 20</span><br><span class="sub">Lv5　</span><span class="sub">HP割合が低い味方に最大HP8%の盾</span></p><p><b>アンコール</b>　狙わずに押すだけ。自分以外で直前に動いた仲間に、今すぐもう一度手番をあげる。歌声でその仲間の次の一撃が強くなる。リアルタイムでは、その仲間のわざの待ち時間をすべて戻す。<br><span class="sub">攻撃 ×1.20　クールダウン 3</span><br><span class="sub">Lv5　</span><span class="sub">HP割合が低い味方の次の攻撃＋20%</span></p><p><b>子守歌</b>　眠りの花粉を撒く。範囲の敵は眠って次の手番を飛ばす。攻撃を受けると起きる。<br><span class="sub">前　威力 40　範囲 46　クールダウン 2</span><br><span class="value">後　威力 45　範囲 46　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">HP割合が低い味方の次の攻撃＋20%</span></p>
+<p class="sub">平均与ダメージ　4595 → 3430<br>手番が来なかった試合　1 → 1<br>手番が来ても技を使わなかった試合　0 → 0</p></div></details>
+<details data-type="特殊" data-name="ザカール SSR" data-diff="6.25">
+<summary><span><strong>ザカール</strong><small>SSR　特殊</small></span>
+<span>45.8<small>22勝</small></span>
+<b>52.1<small>25勝</small></b>
+<span class="up">+6.3</span></summary>
+<div class="tray"><p><b>戦い方</b>　重弾で天井を削り、流星は一点、竜群は横列に落とす</p><p><b>対策</b>　天井を使い、同じ場所に留まらない</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>冥弾</td><td>54</td><td>77</td><td>0／0手番</td></tr><tr><td>冥府の門</td><td>1</td><td>1</td><td>2／2手番</td></tr><tr><td>冥竜の群れ</td><td>6</td><td>8</td><td>2／2手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　4 → 7 勝／12戦<br>黄昏の高原　5 → 4 勝／12戦<br>つり橋の峡谷　4 → 6 勝／12戦<br>浮遊島の遺跡　9 → 8 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>冥弾</b>　標準的な放物線の攻撃。安定した威力と破壊力。
+【重弾】遅く重い弾が2発続けて同じ所に落ち、広い範囲に2回当たる。地面を深く削る。<br><span class="sub">威力 161 161　範囲 54</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>冥府の門</b>　冥府の門を開き、落ちた所に冥府の兵を呼ぶ。兵は自分の手番3回のあいだ、毎ターン近くの敵を撃つ。時間切れで消えるとき、その場で爆ぜる。<br><span class="sub">前　使い魔 HP 500　攻撃 100　クールダウン 2</span><br><span class="value">後　使い魔 HP 500　攻撃 100　他の仲間の手番終了時は威力50%　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p><p><b>冥竜の群れ</b>　合図の着弾点に冥府の竜を呼び、上空から火の玉を一列に落とす。当たった敵は、次に受ける一撃が1.25倍になる。<br><span class="sub">威力 150 150 150 150 150　クールダウン 3</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p>
+<p class="sub">平均与ダメージ　3041 → 3867<br>手番が来なかった試合　11 → 5<br>手番が来ても技を使わなかった試合　1 → 2</p></div></details>
+<details data-type="支援" data-name="フリージア SR" data-diff="14.583333333333336">
+<summary><span><strong>フリージア</strong><small>SR　支援</small></span>
+<span>37.5<small>18勝</small></span>
+<b>52.1<small>25勝</small></b>
+<span class="up">+14.6</span></summary>
+<div class="tray"><p><b>戦い方</b>　氷弾で次の一撃を通し、氷の場で移動を封じる</p><p><b>対策</b>　足場を渡る前に氷の使い手を止める</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>氷弾</td><td>36</td><td>25</td><td>0／0手番</td></tr><tr><td>氷結の魔弾</td><td>30</td><td>54</td><td>0／0手番</td></tr><tr><td>凍る大地</td><td>10</td><td>45</td><td>0／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　4 → 2 勝／12戦<br>黄昏の高原　3 → 6 勝／12戦<br>つり橋の峡谷　4 → 9 勝／12戦<br>浮遊島の遺跡　7 → 8 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>氷弾</b>　標準的な放物線の攻撃。安定した威力と破壊力。
+【散弾】扇に5粒ばらまく。近い敵ほど多く当たる。<br><span class="sub">前　威力 78 78 78 78 78　範囲 20</span><br><span class="value">後　威力 74 74 74 74 74　範囲 20</span><br><span class="sub">Lv5　</span><span class="sub">HP割合が低い味方に最大HP8%の盾</span></p><p><b>氷結の魔弾</b>　凍てつく魔弾。当たった敵を凍らせる。凍った敵はスロウになり、次の手番は動けず（攻撃はできる）、次に受ける一撃が1.3倍。<br><span class="sub">前　威力 210　範囲 30　スロウ 19%</span><br><span class="value">後　威力 229　範囲 41　次の被ダメージ＋30%　スロウ 19%</span><br><span class="sub">Lv5　</span><span class="sub">HP割合が低い味方に最大HP8%の盾</span></p><p><b>凍る大地</b>　冷気の塊を放つ。当たった敵は凍結（スロウ・次の手番は動けない・次の一撃 ×1.3）。着いた所から110以内の地面が3手番のあいだ凍り、そこで手番を始めた敵も凍結する。凍った坂の上では敵も味方も下へ滑り、崖の縁から落ちることもある（ボスは滑らず、凍結もしない）。<br><span class="sub">前　威力 234　範囲 36　凍る範囲 110 3ターン　スロウ 19%　クールダウン 2</span><br><span class="value">後　威力 213　範囲 55　凍る範囲 110 3ターン　スロウ 19%　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">前　HP割合が低い味方の次の攻撃＋20%</span><br><span class="value">後　初手から使用可能</span></p>
+<p class="sub">平均与ダメージ　2802 → 2986<br>手番が来なかった試合　9 → 8<br>手番が来ても技を使わなかった試合　2 → 1</p></div></details>
+<details data-type="特殊" data-name="マリオネッタ SSR" data-diff="4.166666666666664">
+<summary><span><strong>マリオネッタ</strong><small>SSR　特殊</small></span>
+<span>45.8<small>22勝</small></span>
+<b>50.0<small>24勝</small></b>
+<span class="up">+4.2</span></summary>
+<div class="tray"><p><b>戦い方</b>　騎士の追撃は糸で狙い、使い魔が2体以上なら号令</p><p><b>対策</b>　騎士を射程外に置くか先に壊す</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>からくり騎士</td><td>8</td><td>9</td><td>0／0手番</td></tr><tr><td>操り糸</td><td>55</td><td>69</td><td>0／0手番</td></tr><tr><td>千の糸の号令</td><td>16</td><td>16</td><td>1／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　7 → 7 勝／12戦<br>黄昏の高原　7 → 4 勝／12戦<br>つり橋の峡谷　4 → 6 勝／12戦<br>浮遊島の遺跡　4 → 7 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>からくり騎士</b>　落ちた所に大きなからくり騎士を置く。置いたその手番の終わりから、自分の手番3回が終わるまで、味方の手番の終わりに近くの敵へ撃つ（弾には自分の連鎖が乗る）。毎ターン置ける。敵は使い魔を優先して狙う。スキルLvで攻撃とHPが伸びる。置けるのは1体、覚醒すると2体まで。<br><span class="sub">前　使い魔 HP 1000　攻撃 75</span><br><span class="value">後　使い魔 HP 1000　攻撃 68　他の仲間の手番終了時は威力50%</span><br><span class="sub">Lv5　</span><span class="sub">使い魔の活動＋1ターン</span></p><p><b>操り糸</b>　真っ直ぐ伸びる糸の一撃。当たった敵へ、自分のからくり騎士がすぐに追撃する（騎士の攻撃 ×2。騎士が2体なら2回）。騎士がいなければ糸の一撃だけ。風の影響を受けない。<br><span class="sub">前　威力 150　騎士の追撃 ×2.0</span><br><span class="value">後　威力 128　騎士の追撃 ×2.0</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>千の糸の号令</b>　狙わずに押すだけ。味方の使い魔が一斉射撃。撃てる使い魔が2体以上で初撃強化。自分の手番2回のあいだ全員の使い魔の攻撃が上がる。使い魔が必要。<br><span class="sub">前　使い魔の攻撃 ×1.50 2回　初撃は1体で×0.65、2体で×1.5、3体以上は上乗せを分配　クールダウン 2</span><br><span class="value">後　使い魔の攻撃 ×1.50 2回　初撃は1体で×0.65、2体で×1.8、3体以上は上乗せを分配　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">使い魔ごとに半威力で＋1発</span></p>
+<p class="sub">平均与ダメージ　4487 → 4804<br>手番が来なかった試合　4 → 4<br>手番が来ても技を使わなかった試合　1 → 1</p></div></details>
+<details data-type="守護" data-name="アルト R" data-diff="6.25">
+<summary><span><strong>アルト</strong><small>R　守護</small></span>
+<span>43.8<small>21勝</small></span>
+<b>50.0<small>24勝</small></b>
+<span class="up">+6.3</span></summary>
+<div class="tray"><p><b>戦い方</b>　盾を張って飛び込み、仲間のそばから敵を押し出す</p><p><b>対策</b>　高低差を付け、押し出す先に崖を作らせない</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>特攻</td><td>63</td><td>51</td><td>0／0手番</td></tr><tr><td>突き飛ばし</td><td>6</td><td>8</td><td>0／0手番</td></tr><tr><td>誓いの盾</td><td>14</td><td>95</td><td>0／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　4 → 8 勝／12戦<br>黄昏の高原　4 → 6 勝／12戦<br>つり橋の峡谷　8 → 5 勝／12戦<br>浮遊島の遺跡　5 → 5 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>特攻</b>　投げる代わりに自分を飛ばして体当たりする。飛んでいる途中で敵に触れるとダメージ。1回の特攻で同じ敵には1回だけ当たる。当たるとその場に落ちる。<br><span class="sub">前　体当たり 300</span><br><span class="value">後　自分に最大HP16%の盾　体当たり 310</span><br><span class="sub">Lv5　</span><span class="sub">跳び出す速さ＋10%</span></p><p><b>突き飛ばし</b>　目の前の敵を盾ごと体当たりで突き飛ばす。当たった敵は大きく後ろへ吹き飛ぶ。崖の近くなら落とせる。<br><span class="sub">前　威力 300　届く距離 42　突き飛ばす</span><br><span class="value">後　威力 252　届く距離 49　突き飛ばす</span><br><span class="sub">Lv5　</span><span class="sub">間合い＋20%</span></p><p><b>誓いの盾</b>　狙わずに押すだけ。味方全員（自分も）に、自分の防御力に応じた盾を張る。盾はダメージを肩代わりし、その味方の手番2回で消える。<br><span class="sub">前　味方全員に盾 200（防御力×1.00）　クールダウン 3</span><br><span class="value">後　味方全員に盾 400（防御力×2.00）　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">前　開幕・再使用の待ち時間－1ターン</span><br><span class="value">後　初手から使用可能</span></p>
+<p class="sub">平均与ダメージ　1140 → 1122<br>手番が来なかった試合　2 → 2<br>手番が来ても技を使わなかった試合　1 → 0</p></div></details>
+<details data-type="攻撃" data-name="レン R" data-diff="12.5">
+<summary><span><strong>レン</strong><small>R　攻撃</small></span>
+<span>37.5<small>18勝</small></span>
+<b>50.0<small>24勝</small></b>
+<span class="up">+12.5</span></summary>
+<div class="tray"><p><b>戦い方</b>　遠くでは短剣で足を止め、近づいたら背後へ抜ける</p><p><b>対策</b>　背中を壁に向け、隠れ身が切れた所を狙う</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>影斬り</td><td>54</td><td>73</td><td>0／0手番</td></tr><tr><td>スロウの罠</td><td>22</td><td>91</td><td>0／0手番</td></tr><tr><td>隠れ身</td><td>47</td><td>82</td><td>0／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　7 → 8 勝／12戦<br>黄昏の高原　6 → 5 勝／12戦<br>つり橋の峡谷　1 → 6 勝／12戦<br>浮遊島の遺跡　4 → 5 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>影斬り</b>　狙った方向に6体分瞬間移動し、通り道の敵全員を斬る。背後からなら2倍。使い魔や召喚兵も斬れる。<br><span class="sub">前　威力 240　距離 6体分</span><br><span class="value">後　自分に最大HP13%の盾　威力 283　距離 6体分</span><br><span class="sub">Lv5　</span><span class="sub">斬り抜ける距離＋1体分</span></p><p><b>スロウの罠</b>　鎖つきの短剣。当たった敵をスロウにする。<br><span class="sub">前　威力 140　範囲 30　スロウ 23%　クールダウン 1</span><br><span class="value">後　威力 205　範囲 42　スロウ 25%</span><br><span class="sub">Lv5　</span><span class="sub">前　初手から使用可能</span><br><span class="value">後　効果半径＋20%</span></p><p><b>隠れ身</b>　狙わずに押すだけ。その場で身を隠し、次の自分の手番まで攻撃を受けない。攻撃すると姿を現す。手番は終わらない。2手番に1回使える。<br><span class="sub">隠れ身　手番は終わらない　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p>
+<p class="sub">平均与ダメージ　2459 → 4935<br>手番が来なかった試合　0 → 0<br>手番が来ても技を使わなかった試合　12 → 4</p></div></details>
+<details data-type="攻撃" data-name="グレン SSR" data-diff="-14.583333333333336">
+<summary><span><strong>グレン</strong><small>SSR　攻撃</small></span>
+<span>62.5<small>30勝</small></span>
+<b>47.9<small>23勝</small></b>
+<span class="down">-14.6</span></summary>
+<div class="tray"><p><b>戦い方</b>　火竜の巣で変身し、扇の内側に敵を捉えて咆哮</p><p><b>対策</b>　扇の横へ回るか炎から押し出す</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>火拳</td><td>69</td><td>49</td><td>0／0手番</td></tr><tr><td>火竜の巣</td><td>9</td><td>34</td><td>1／1手番</td></tr><tr><td>竜炎の咆哮</td><td>7</td><td>8</td><td>0／0手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　7 → 8 勝／12戦<br>黄昏の高原　8 → 7 勝／12戦<br>つり橋の峡谷　6 → 4 勝／12戦<br>浮遊島の遺跡　9 → 4 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>火拳</b>　炎の拳から火球を放つ。毒に引火、氷に溶解。火竜の姿では跳び込んで体当たりし、着地で地面を割る。<br><span class="sub">前　威力 260　範囲 34</span><br><span class="value">後　威力 239　範囲 34</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>火竜の巣</b>　発射時に足元に火の海を作って火竜化。着いた所にも火の海が残る。どちらも自分の手番3回ぶん。炎を出ると元に戻る。<br><span class="sub">前　威力 150　範囲 48　場のダメージ 140 3ターン　クールダウン 2</span><br><span class="value">後　威力 202　範囲 48　場のダメージ 140 3ターン　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">初手から設置・変身可能</span></p><p><b>竜炎の咆哮</b>　火の海にいる間だけ使用可能。狙った方向に炎を扇状に吐き、範囲内の敵全員を吹き飛ばす。力が強いほど遠くまで届く。<br><span class="sub">前　威力 260　扇の角度 30°　射程 110〜450　クールダウン 1</span><br><span class="value">後　威力 383　扇の角度 30°　射程 110〜450　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">火の海で毎手番使える</span></p>
+<p class="sub">平均与ダメージ　5610 → 4128<br>手番が来なかった試合　3 → 0<br>手番が来ても技を使わなかった試合　2 → 1</p></div></details>
+<details data-type="支援" data-name="ゴンザ R" data-diff="-4.166666666666671">
+<summary><span><strong>ゴンザ</strong><small>R　支援</small></span>
+<span>52.1<small>25勝</small></span>
+<b>47.9<small>23勝</small></b>
+<span class="down">-4.2</span></summary>
+<div class="tray"><p><b>戦い方</b>　味方を鼓舞し、接近したい仲間を敵のそばへ運ぶ</p><p><b>対策</b>　着地先に炎や氷の場を置く</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>石ころ</td><td>94</td><td>93</td><td>0／0手番</td></tr><tr><td>弁当</td><td>17</td><td>20</td><td>1／1手番</td></tr><tr><td>仲間投げ</td><td>1</td><td class="down">0</td><td>0／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　8 → 6 勝／12戦<br>黄昏の高原　5 → 8 勝／12戦<br>つり橋の峡谷　7 → 5 勝／12戦<br>浮遊島の遺跡　5 → 4 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>石ころ</b>　標準的な放物線の攻撃。安定した威力と破壊力。
+【跳弾】地面で1回跳ねてから爆ぜる。物陰の敵にも届く。<br><span class="sub">前　威力 265　範囲 34</span><br><span class="value">後　威力 249　範囲 34</span><br><span class="sub">Lv5　</span><span class="sub">HP割合が低い味方に最大HP8%の盾</span></p><p><b>弁当</b>　着弾点から80以内の味方の攻撃力を、次の2回の攻撃まで1.3倍にする。その味方の次の手番も早まる。<br><span class="sub">攻撃 ×1.30 2回　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">初手から使用可能</span></p><p><b>仲間投げ</b>　すぐそばの仲間を担いで投げる。仲間は着いた所へ移り、着地のダメージは無い。投げられた仲間は次の一撃が強くなる。そばに仲間がいないと使えない。<br><span class="sub">前　投げた仲間の攻撃 ×1.10 1回　クールダウン 1</span><br><span class="value">後　自分に最大HP12%の盾　投げた仲間の攻撃 ×1.10 1回　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">初手から使用可能</span></p>
+<p class="sub">平均与ダメージ　2365 → 1320<br>手番が来なかった試合　1 → 1<br>手番が来ても技を使わなかった試合　0 → 0</p></div></details>
+<details data-type="攻撃" data-name="ロッテ SR" data-diff="0">
+<summary><span><strong>ロッテ</strong><small>SR　攻撃</small></span>
+<span>47.9<small>23勝</small></span>
+<b>47.9<small>23勝</small></b>
+<span class="">0.0</span></summary>
+<div class="tray"><p><b>戦い方</b>　決闘で狙う敵を固定し、次の狙撃で倒す</p><p><b>対策</b>　決闘の相手を守護役でかばう</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>銃撃</td><td>50</td><td>52</td><td>0／0手番</td></tr><tr><td>決闘の一弾</td><td>28</td><td>42</td><td>1／1手番</td></tr><tr><td>狙撃</td><td>46</td><td>70</td><td>1／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　8 → 9 勝／12戦<br>黄昏の高原　6 → 5 勝／12戦<br>つり橋の峡谷　6 → 4 勝／12戦<br>浮遊島の遺跡　3 → 5 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>銃撃</b>　相手に向かってほぼ真っ直ぐ飛ぶ銃弾。風の影響を受けない。ボス以外は頭に当てると一撃で倒す。見晴らしの良い場所で強い。<br><span class="sub">前　威力 250　範囲 22</span><br><span class="value">後　威力 258　範囲 22</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>決闘の一弾</b>　薄い壁を撃ち抜き、当てた敵の移動を封じる。自分の手番3回のあいだ決闘する。相手への銃撃は2倍。相手は、ロッテ以外へのダメージが 0.35倍になる。<br><span class="sub">前　威力 325　範囲 28　クールダウン 1</span><br><span class="value">後　威力 290　範囲 28　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">初手から使用可能</span></p><p><b>狙撃</b>　超高速でほぼ一直線に飛ぶ。風の影響を受けない精密狙撃。ボス以外は頭に当てると一撃で倒す。<br><span class="sub">前　威力 325　範囲 18　クールダウン 2</span><br><span class="value">後　威力 370　範囲 18　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p>
+<p class="sub">平均与ダメージ　2578 → 3794<br>手番が来なかった試合　1 → 1<br>手番が来ても技を使わなかった試合　0 → 0</p></div></details>
+<details data-type="攻撃" data-name="グレイヴ SR" data-diff="2.0833333333333357">
+<summary><span><strong>グレイヴ</strong><small>SR　攻撃</small></span>
+<span>43.8<small>21勝</small></span>
+<b>45.8<small>22勝</small></b>
+<span class="up">+2.1</span></summary>
+<div class="tray"><p><b>戦い方</b>　初手から貫通弾。壁には掘削、孤立した敵には狙撃</p><p><b>対策</b>　一直線を避け、別々の足場に立つ</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>徹甲弾</td><td>10</td><td>52</td><td>0／0手番</td></tr><tr><td>掘削弾</td><td>22</td><td>18</td><td>1／1手番</td></tr><tr><td>狙撃弾</td><td>43</td><td>39</td><td>1／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　5 → 6 勝／12戦<br>黄昏の高原　6 → 7 勝／12戦<br>つり橋の峡谷　6 → 4 勝／12戦<br>浮遊島の遺跡　4 → 5 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>徹甲弾</b>　真っ直ぐ飛び、壁を深く撃ち抜く銃弾。敵の体も貫いて、一直線に並んだ敵3体までに当たる。最後は地面で炸裂。風の影響を受けない。<br><span class="sub">前　威力 280　範囲 26　クールダウン 1</span><br><span class="value">後　威力 310　範囲 26</span><br><span class="sub">Lv5　</span><span class="sub">前　初手から使用可能</span><br><span class="value">後　効果半径＋20%</span></p><p><b>掘削弾</b>　地面の中を掘り進む銃弾。真っ直ぐ飛び、地形を150まで掘り抜いてトンネルを残す。抜けた先の敵に当たるか、掘り切った所で大きく炸裂する。風の影響を受けない。<br><span class="sub">前　威力 325　範囲 52　掘る深さ 150　クールダウン 2</span><br><span class="value">後　威力 365　範囲 64　掘る深さ 150　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">前　開幕・再使用の待ち時間－1ターン</span><br><span class="value">後　初手から使用可能</span></p><p><b>狙撃弾</b>　超高速でほぼ一直線に飛ぶ。風の影響を受けない精密狙撃。ボス以外は頭に当てると一撃で倒す。<br><span class="sub">前　威力 325　範囲 18　クールダウン 2</span><br><span class="value">後　威力 402　範囲 18　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p>
+<p class="sub">平均与ダメージ　2300 → 3305<br>手番が来なかった試合　3 → 3<br>手番が来ても技を使わなかった試合　9 → 0</p></div></details>
+<details data-type="攻撃" data-name="イグニス SSR" data-diff="6.25">
+<summary><span><strong>イグニス</strong><small>SSR　攻撃</small></span>
+<span>39.6<small>19勝</small></span>
+<b>45.8<small>22勝</small></b>
+<span class="up">+6.3</span></summary>
+<div class="tray"><p><b>戦い方</b>　余力があれば命を燃やし、追い込まれたら再燃</p><p><b>対策</b>　HPを少しだけ削って放置せず、一気に倒す</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>命の火弾</td><td>97</td><td>83</td><td>0／0手番</td></tr><tr><td>燃え上がる命</td><td>0</td><td>2</td><td>1／1手番</td></tr><tr><td>再燃</td><td>29</td><td>80</td><td>1／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　5 → 3 勝／12戦<br>黄昏の高原　4 → 9 勝／12戦<br>つり橋の峡谷　3 → 5 勝／12戦<br>浮遊島の遺跡　7 → 5 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>命の火弾</b>　命の炎を込めた火の弾。山なりに飛んで弾ける。<br><span class="sub">前　威力 260　範囲 32</span><br><span class="value">後　威力 299　範囲 32</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>燃え上がる命</b>　狙わずに押すだけ。わざの1回に数えない。最大HPの10%を燃やし、次の2回の攻撃が1.6倍になる（HPは1より下にならない）。<br><span class="sub">前　HP -10%　攻撃 ×1.60 2回　わざの1回に数えない　クールダウン 5</span><br><span class="value">後　HP -10%　攻撃 ×1.60 2回　わざの1回に数えない　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">前　開幕・再使用の待ち時間－1ターン</span><br><span class="value">後　初手から使用可能</span></p><p><b>再燃</b>　燃え尽きかけた命から、大きな火の玉を放つ。自分の減ったHPが多いほど威力が上がる（HPが半分なら1.75倍、残り1割なら2.35倍）。仲間から回復を受けると次の再燃に回復前の威力を残す。撃破でHP15%回復。<br><span class="sub">前　威力 280　範囲 48　減ったHPが多いほど威力アップ・最大 ×2.5　クールダウン 3</span><br><span class="value">後　威力 301　範囲 56　減ったHPが多いほど威力アップ・最大 ×2.5　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p>
+<p class="sub">平均与ダメージ　2969 → 5473<br>手番が来なかった試合　14 → 8<br>手番が来ても技を使わなかった試合　0 → 0</p></div></details>
+<details data-type="支援" data-name="テオ SR" data-diff="-12.5">
+<summary><span><strong>テオ</strong><small>SR　支援</small></span>
+<span>56.3<small>27勝</small></span>
+<b>43.8<small>21勝</small></b>
+<span class="down">-12.5</span></summary>
+<div class="tray"><p><b>戦い方</b>　味方が並べば分裂、遠い敵には追尾を渡す</p><p><b>対策</b>　強化弾を撃つ前に射手を止める</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>薬瓶</td><td>86</td><td>92</td><td>0／0手番</td></tr><tr><td>分裂の改造薬</td><td>2</td><td>1</td><td>1／1手番</td></tr><tr><td>追尾の改造薬</td><td>0</td><td>10</td><td>0／0手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　8 → 6 勝／12戦<br>黄昏の高原　8 → 7 勝／12戦<br>つり橋の峡谷　7 → 5 勝／12戦<br>浮遊島の遺跡　4 → 3 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>薬瓶</b>　標準的な放物線の攻撃。安定した威力と破壊力。
+【薬瓶】高く山なりに投げる。広く飛び散るが、地面はあまり削らない。<br><span class="sub">前　威力 229　範囲 54</span><br><span class="value">後　威力 203　範囲 54</span><br><span class="sub">Lv5　</span><span class="sub">HP割合が低い味方に最大HP8%の盾</span></p><p><b>分裂の改造薬</b>　着弾点の近くの仲間の、次に撃つ弾を作り変える。弾が3つに分かれて飛び、威力も上がる。自分には効かない。<br><span class="sub">前　次の一発を改造 範囲 90　クールダウン 1</span><br><span class="value">後　次の一発を改造 範囲 115　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">初手から使用可能</span></p><p><b>追尾の改造薬</b>　着弾点の近くの仲間の、次に撃つ弾を作り変える。弾が近くの敵へ曲がって飛び、威力も上がる。自分には効かない。<br><span class="sub">前　次の一発を改造 範囲 90　クールダウン 1</span><br><span class="value">後　次の一発を改造 範囲 125</span><br><span class="sub">Lv5　</span><span class="sub">前　初手から使用可能</span><br><span class="value">後　HP割合が低い味方に最大HP8%の盾</span></p>
+<p class="sub">平均与ダメージ　4559 → 2751<br>手番が来なかった試合　6 → 3<br>手番が来ても技を使わなかった試合　0 → 0</p></div></details>
+<details data-type="支援" data-name="ミアズマ SR" data-diff="-2.0833333333333357">
+<summary><span><strong>ミアズマ</strong><small>SR　支援</small></span>
+<span>45.8<small>22勝</small></span>
+<b>43.8<small>21勝</small></b>
+<span class="down">-2.1</span></summary>
+<div class="tray"><p><b>戦い方</b>　毒を広げ、逃げ道に瘴気を置く</p><p><b>対策</b>　毒を解除して雲から離れる</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>薬瓶</td><td>76</td><td>62</td><td>0／0手番</td></tr><tr><td>毒煙の瓶</td><td>2</td><td>26</td><td>1／1手番</td></tr><tr><td>瘴気の雲</td><td>16</td><td>17</td><td>2／2手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　6 → 4 勝／12戦<br>黄昏の高原　3 → 5 勝／12戦<br>つり橋の峡谷　7 → 4 勝／12戦<br>浮遊島の遺跡　6 → 8 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>薬瓶</b>　標準的な放物線の攻撃。安定した威力と破壊力。
+【薬瓶】高く山なりに投げる。広く飛び散るが、地面はあまり削らない。<br><span class="sub">前　威力 229　範囲 54</span><br><span class="value">後　威力 177　範囲 54</span><br><span class="sub">Lv5　</span><span class="sub">HP割合が低い味方に最大HP8%の盾</span></p><p><b>毒煙の瓶</b>　割れると毒の霧が広がる薬瓶。当たった敵は3回の手番のあいだ毒を受ける。<br><span class="sub">前　威力 120　範囲 52　毒 70×3　クールダウン 2</span><br><span class="value">後　威力 154　範囲 60　毒 70×3　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">前　HP割合が低い味方の次の攻撃＋20%</span><br><span class="value">後　初手から使用可能</span></p><p><b>瘴気の雲</b>　瘴気の瓶を割る。着いた所に毒の雲が3手番のあいだ残り、風に流されて動く。雲の中で手番を始めた敵は毒（70×2回）を受け、毒の間は仲間から受けるダメージ +15%。<br><span class="sub">前　威力 229　範囲 36　雲の毒 70×2 3ターン　クールダウン 2</span><br><span class="value">後　威力 211　範囲 36　雲の毒 70×2 3ターン　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">HP割合が低い味方の次の攻撃＋20%</span></p>
+<p class="sub">平均与ダメージ　4107 → 2301<br>手番が来なかった試合　7 → 5<br>手番が来ても技を使わなかった試合　1 → 0</p></div></details>
+<details data-type="特殊" data-name="マグナ SR" data-diff="4.166666666666664">
+<summary><span><strong>マグナ</strong><small>SR　特殊</small></span>
+<span>39.6<small>19勝</small></span>
+<b>43.8<small>21勝</small></b>
+<span class="up">+4.2</span></summary>
+<div class="tray"><p><b>戦い方</b>　大磁石で集め、印が重なったら磁力崩し</p><p><b>対策</b>　磁石の範囲に二人で入らない</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>磁石弾</td><td>53</td><td>47</td><td>0／0手番</td></tr><tr><td>大磁石</td><td>14</td><td>22</td><td>1／1手番</td></tr><tr><td>磁力崩し</td><td>31</td><td>42</td><td>1／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　3 → 3 勝／12戦<br>黄昏の高原　5 → 7 勝／12戦<br>つり橋の峡谷　6 → 5 勝／12戦<br>浮遊島の遺跡　5 → 6 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>磁石弾</b>　磁石の弾。当たった敵に「磁力の印」が付く（その敵の手番1回）。印の敵は引き寄せが2倍の距離から届き、2体以上を巻き込む爆発で受けるダメージが1.2倍。<br><span class="sub">前　威力 230　範囲 30</span><br><span class="value">後　威力 248　範囲 40</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>大磁石</b>　大きな磁石を地面に置く。置いた瞬間にまわりの敵を強く引き寄せ、自分の次の手番まで、磁石のそばで手番を始めた敵をもう一度引き寄せる。引き寄せた敵に磁力の印。<br><span class="sub">前　威力 260　範囲 40　場のダメージ 150 1ターン　クールダウン 2</span><br><span class="value">後　威力 208　範囲 58　場のダメージ 150 1ターン　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>磁力崩し</b>　歯車の磁力爆弾。巻き込んだ「磁力の印」の敵1体ごとに威力 +50%（4体まで）。2体以上ならさらに +50%。爆ぜると印は消える。<br><span class="sub">前　威力 260　範囲 56　磁力の印1体ごとに +50%・4体まで、2体以上でさらに +50%　クールダウン 2</span><br><span class="value">後　威力 264　範囲 68　磁力の印1体ごとに +50%・4体まで、2体以上でさらに +50%　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p>
+<p class="sub">平均与ダメージ　2872 → 3396<br>手番が来なかった試合　7 → 3<br>手番が来ても技を使わなかった試合　1 → 0</p></div></details>
+<details data-type="攻撃" data-name="ヒバナ SSR" data-diff="8.333333333333336">
+<summary><span><strong>ヒバナ</strong><small>SSR　攻撃</small></span>
+<span>35.4<small>17勝</small></span>
+<b>43.8<small>21勝</small></b>
+<span class="up">+8.3</span></summary>
+<div class="tray"><p><b>戦い方</b>　大玉で足場を削ってから、夜空の千輪で横一列を覆う</p><p><b>対策</b>　屋根の下へ避難するか縦に分かれる</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>打ち上げ玉</td><td>55</td><td>39</td><td>0／0手番</td></tr><tr><td>大玉スターマイン</td><td>2</td><td>11</td><td>1／1手番</td></tr><tr><td>夜空の千輪</td><td>3</td><td>20</td><td>1／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　3 → 4 勝／12戦<br>黄昏の高原　3 → 7 勝／12戦<br>つり橋の峡谷　7 → 7 勝／12戦<br>浮遊島の遺跡　4 → 3 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>打ち上げ玉</b>　大きく弾ける花火玉。巻き込んだ敵が多いほど威力が上がる（大輪の花火）。<br><span class="sub">前　威力 250　範囲 46</span><br><span class="value">後　威力 284　範囲 52</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>大玉スターマイン</b>　特大の花火玉。大きく弾けたあと、まわりに小さな花火が5発咲く。巻き込んだ敵が多いほど威力が上がる。<br><span class="sub">前　威力 370　範囲 70　クールダウン 3</span><br><span class="value">後　威力 280　範囲 70　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">前　開幕・再使用の待ち時間－1ターン</span><br><span class="value">後　初手から使用可能</span></p><p><b>夜空の千輪</b>　合図の玉を投げ、夜空に大輪の花火を咲かせる。落ちた場所を中心に、横一列に火の星が降り注ぐ。屋根の上からでも狙えるが、屋根の下には届きにくい。<br><span class="sub">前　威力 132 132 132 132 132 132 132　クールダウン 4</span><br><span class="value">後　威力 151 151 151 151 151 151 151　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p>
+<p class="sub">平均与ダメージ　2209 → 3049<br>手番が来なかった試合　14 → 9<br>手番が来ても技を使わなかった試合　0 → 0</p></div></details>
+<details data-type="特殊" data-name="アストレア SSR" data-diff="-12.5">
+<summary><span><strong>アストレア</strong><small>SSR　特殊</small></span>
+<span>54.2<small>26勝</small></span>
+<b>41.7<small>20勝</small></b>
+<span class="down">-12.5</span></summary>
+<div class="tray"><p><b>戦い方</b>　星門で射線を変え、上空から広い列を攻撃</p><p><b>対策</b>　天井のある足場に移る</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>星弾</td><td>66</td><td>48</td><td>0／0手番</td></tr><tr><td>星門</td><td>16</td><td>8</td><td>1／1手番</td></tr><tr><td>流星群</td><td>8</td><td>28</td><td>1／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　7 → 6 勝／12戦<br>黄昏の高原　7 → 6 勝／12戦<br>つり橋の峡谷　6 → 2 勝／12戦<br>浮遊島の遺跡　6 → 6 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>星弾</b>　標準的な放物線の攻撃。安定した威力と破壊力。
+【散弾】扇に5粒ばらまく。近い敵ほど多く当たる。<br><span class="sub">前　威力 78 78 78 78 78　範囲 20</span><br><span class="value">後　威力 81 81 81 81 81　範囲 20</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>星門</b>　星の門を開く。この弾が着いた所に1つ目の門が開き、同じ手番で必ずもう1発撃つ（手番を終えることはできない）。その弾が着いた所に2つ目の門が開き、1ターンでつながる。門に入った弾とユニット（敵も）は、もう一方の門から同じ向き・速さで出る。自分の手番3回のあいだ続く。門は1組だけ。ボスは通れない。<br><span class="sub">前　門を通った流星 ×1.50　3手番　クールダウン 2</span><br><span class="value">後　自分に最大HP10%の盾　門を通った流星 ×1.50　3手番　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p><p><b>流星群</b>　合図の着弾点に竜の群れを呼び、上空から火の玉を5つ一列に落とす。屋根の下には届きにくい。<br><span class="sub">前　威力 150 150 150 150 150　クールダウン 3</span><br><span class="value">後　威力 163 163 163 163 163　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p>
+<p class="sub">平均与ダメージ　3689 → 4824<br>手番が来なかった試合　8 → 10<br>手番が来ても技を使わなかった試合　0 → 0</p></div></details>
+<details data-type="攻撃" data-name="リリィ SR" data-diff="-8.333333333333336">
+<summary><span><strong>リリィ</strong><small>SR　攻撃</small></span>
+<span>50.0<small>24勝</small></span>
+<b>41.7<small>20勝</small></b>
+<span class="down">-8.3</span></summary>
+<div class="tray"><p><b>戦い方</b>　閃光で遅らせて近くから連射を重ねる</p><p><b>対策</b>　高低差で弾を散らす</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>早撃ち</td><td>104</td><td>110</td><td>0／0手番</td></tr><tr><td>連射</td><td>41</td><td>47</td><td>1／1手番</td></tr><tr><td>目くらまし</td><td>62</td><td>65</td><td>0／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　5 → 4 勝／12戦<br>黄昏の高原　5 → 8 勝／12戦<br>つり橋の峡谷　8 → 5 勝／12戦<br>浮遊島の遺跡　6 → 3 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>早撃ち</b>　相手に向かってほぼ真っ直ぐ飛ぶ銃弾。風の影響を受けない。ボス以外は頭に当てると一撃で倒す。見晴らしの良い場所で強い。
+【連射】少し間をあけて3発続けて撃つ（1発は軽い）。全部当たれば通常より強い。<br><span class="sub">前　威力 105 105 105　範囲 15</span><br><span class="value">後　威力 108 108 108　範囲 15</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>連射</b>　同じ狙いで銃弾を3発、わずかにずらして撃つ。風の影響を受けない。<br><span class="sub">前　威力 150 150 150　範囲 18　クールダウン 1</span><br><span class="value">後　威力 149 149 149　範囲 18　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">初手から使用可能</span></p><p><b>目くらまし</b>　山なりに投げる閃光弾。弾けた光で範囲の敵の目をくらませ、スロウにする。威力は低い。<br><span class="sub">前　威力 405　範囲 46　スロウ 16%　クールダウン 1</span><br><span class="value">後　威力 330　範囲 46　スロウ 21%　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">初手から使用可能</span></p>
+<p class="sub">平均与ダメージ　3681 → 2667<br>手番が来なかった試合　6 → 7<br>手番が来ても技を使わなかった試合　0 → 0</p></div></details>
+<details data-type="攻撃" data-name="シノ SSR" data-diff="0">
+<summary><span><strong>シノ</strong><small>SSR　攻撃</small></span>
+<span>41.7<small>20勝</small></span>
+<b>41.7<small>20勝</small></b>
+<span class="">0.0</span></summary>
+<div class="tray"><p><b>戦い方</b>　居合いで切り込み、影渡りで次の一閃を強化</p><p><b>対策</b>　一直線に並ばず、分身を軽い攻撃で消す</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>居合い斬り</td><td>32</td><td>29</td><td>0／0手番</td></tr><tr><td>煙幕・影渡り</td><td>3</td><td>6</td><td>1／1手番</td></tr><tr><td>煙幕・紅月一閃</td><td>10</td><td>32</td><td>1／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　6 → 4 勝／12戦<br>黄昏の高原　6 → 7 勝／12戦<br>つり橋の峡谷　3 → 4 勝／12戦<br>浮遊島の遺跡　5 → 5 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>居合い斬り</b>　狙った方向に自分の身長6体分だけ瞬間移動し、通り道の敵全員を斬る。強さの調整は不要。<br><span class="sub">前　威力 255　距離 6体分</span><br><span class="value">後　自分に最大HP16%の盾　威力 283　距離 6体分</span><br><span class="sub">Lv5　</span><span class="sub">斬り抜ける距離＋1体分</span></p><p><b>煙幕・影渡り</b>　煙玉の着弾点に瞬間移動。分身が次の一撃を防ぎ、次の手番までの待ち時間が半分。次の居合い斬りか紅月一閃を強化する。<br><span class="sub">前　次の斬撃 +50%　クールダウン 2</span><br><span class="value">後　次の斬撃 +50%　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">初手から使用可能</span></p><p><b>煙幕・紅月一閃</b>　煙玉の着弾点に瞬間移動。最も近い敵1体を一閃で斬り、一拍おいて大ダメージ。<br><span class="sub">前　威力 530　半径 104・敵1体　クールダウン 3</span><br><span class="value">後　威力 583　半径 104・敵1体　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p>
+<p class="sub">平均与ダメージ　2503 → 4835<br>手番が来なかった試合　0 → 0<br>手番が来ても技を使わなかった試合　17 → 7</p></div></details>
+<details data-type="支援" data-name="ノエル R" data-diff="0">
+<summary><span><strong>ノエル</strong><small>R　支援</small></span>
+<span>39.6<small>19勝</small></span>
+<b>39.6<small>19勝</small></b>
+<span class="">0.0</span></summary>
+<div class="tray"><p><b>戦い方</b>　範囲回復で立て直し、聖光で敵を弱らせる</p><p><b>対策</b>　回復範囲に入れないよう味方を分断する</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>光弾</td><td>94</td><td>93</td><td>0／0手番</td></tr><tr><td>癒しの光</td><td>3</td><td>10</td><td>1／1手番</td></tr><tr><td>聖光</td><td>16</td><td>21</td><td>2／2手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　3 → 6 勝／12戦<br>黄昏の高原　5 → 4 勝／12戦<br>つり橋の峡谷　4 → 4 勝／12戦<br>浮遊島の遺跡　7 → 5 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>光弾</b>　標準的な放物線の攻撃。安定した威力と破壊力。
+【散弾】扇に5粒ばらまく。近い敵ほど多く当たる。<br><span class="sub">前　威力 78 78 78 78 78　範囲 20</span><br><span class="value">後　威力 74 74 74 74 74　範囲 20</span><br><span class="sub">Lv5　</span><span class="sub">HP割合が低い味方に最大HP8%の盾</span></p><p><b>癒しの光</b>　着弾点から60以内の味方のHPを回復する。敵には効かない。<br><span class="sub">前　回復 200　クールダウン 1</span><br><span class="value">後　回復 275　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">初手から使用可能</span></p><p><b>聖光</b>　聖なる光の玉。中くらいの威力で広い範囲を焼く。地形はほとんど壊さない。<br><span class="sub">前　威力 234　範囲 78　クールダウン 2</span><br><span class="value">後　威力 290　範囲 78　次の被ダメージ＋18%　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">HP割合が低い味方の次の攻撃＋20%</span></p>
+<p class="sub">平均与ダメージ　3219 → 2746<br>手番が来なかった試合　2 → 3<br>手番が来ても技を使わなかった試合　0 → 0</p></div></details>
+<details data-type="攻撃" data-name="ジーク SSR" data-diff="-20.833333333333336">
+<summary><span><strong>ジーク</strong><small>SSR　攻撃</small></span>
+<span>58.3<small>28勝</small></span>
+<b>37.5<small>18勝</small></b>
+<span class="down">-20.8</span></summary>
+<div class="tray"><p><b>戦い方</b>　槍で前後を貫き、雷雲から連鎖雷を重ねる</p><p><b>対策</b>　高さと距離をずらし連鎖先を消す</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>投げ槍</td><td>69</td><td>60</td><td>0／0手番</td></tr><tr><td>蒼雷の雲</td><td>0</td><td>1</td><td>2／2手番</td></tr><tr><td>雷槍</td><td>27</td><td>31</td><td>1／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　5 → 5 勝／12戦<br>黄昏の高原　8 → 5 勝／12戦<br>つり橋の峡谷　9 → 3 勝／12戦<br>浮遊島の遺跡　6 → 5 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>投げ槍</b>　標準的な放物線の攻撃。安定した威力と破壊力。
+【投げ槍】速くまっすぐ飛び、風に強い。敵を1体貫いて、後ろの敵にも当たる。<br><span class="sub">前　威力 247　範囲 24</span><br><span class="value">後　威力 226　範囲 24</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>蒼雷の雲</b>　狙わずに押すだけ。戦場に雷雲を呼ぶ。すぐに敵2体へ雷が落ち、そのあと自分の手番2回のあいだ、誰の手番でも手番の始めに敵2体へ雷が落ちる。<br><span class="sub">前　雷 50 ×2体　2ターン　クールダウン 3</span><br><span class="value">後　雷 50 ×2体　2ターン　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p><p><b>雷槍</b>　雷をまとった投げ槍。着弾すると近くの敵2体へ雷が連鎖する。<br><span class="sub">前　威力 247　範囲 28　連鎖 110　クールダウン 2</span><br><span class="value">後　威力 295　範囲 28　連鎖 123　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p>
+<p class="sub">平均与ダメージ　4603 → 2833<br>手番が来なかった試合　0 → 1<br>手番が来ても技を使わなかった試合　1 → 1</p></div></details>
+<details data-type="特殊" data-name="ラッキ R" data-diff="-10.416666666666664">
+<summary><span><strong>ラッキ</strong><small>R　特殊</small></span>
+<span>47.9<small>23勝</small></span>
+<b>37.5<small>18勝</small></b>
+<span class="down">-10.4</span></summary>
+<div class="tray"><p><b>戦い方</b>　サイコロで勝負し、壁際は跳弾、開けた所は狙撃</p><p><b>対策</b>　壁に背を付けず射線を切る</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>運命のサイコロ</td><td>40</td><td>45</td><td>0／0手番</td></tr><tr><td>気まぐれ弾</td><td>37</td><td>46</td><td>1／1手番</td></tr><tr><td>大穴狙い</td><td>16</td><td>29</td><td>1／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　8 → 5 勝／12戦<br>黄昏の高原　7 → 3 勝／12戦<br>つり橋の峡谷　3 → 6 勝／12戦<br>浮遊島の遺跡　5 → 4 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>運命のサイコロ</b>　撃つたびにサイコロを振る。大きい目ほどダメージが大きく、1の目は外れ。6の目なら次の手番がすぐ来る。<br><span class="sub">前　威力 240　範囲 22</span><br><span class="value">後　威力 254　範囲 22</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>気まぐれ弾</b>　壁・地面・敵の体で3回まで跳ね返り、最後に炸裂。敵に当たると跳ね返りながらダメージ。固まった敵へは跳ね移り、穴や壁際の敵には何度も当たる。<br><span class="sub">前　威力 250　範囲 32　クールダウン 1</span><br><span class="value">後　威力 241　範囲 32　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">初手から使用可能</span></p><p><b>大穴狙い</b>　超高速でほぼ一直線に飛ぶ。風の影響を受けない精密狙撃。ボス以外は頭に当てると一撃で倒す。<br><span class="sub">前　威力 325　範囲 18　クールダウン 2</span><br><span class="value">後　威力 352　範囲 18　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p>
+<p class="sub">平均与ダメージ　2841 → 3102<br>手番が来なかった試合　8 → 5<br>手番が来ても技を使わなかった試合　0 → 0</p></div></details>
+<details data-type="支援" data-name="サクヤ SR" data-diff="6.2499999999999964">
+<summary><span><strong>サクヤ</strong><small>SR　支援</small></span>
+<span>29.2<small>14勝</small></span>
+<b>35.4<small>17勝</small></b>
+<span class="up">+6.2</span></summary>
+<div class="tray"><p><b>戦い方</b>　桜の結界で仲間を癒し、盾を張りながら弱体を返す</p><p><b>対策</b>　結界外へ押し出し、直接攻撃する</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>桜弾</td><td>66</td><td>31</td><td>0／0手番</td></tr><tr><td>桜の結界</td><td>6</td><td>18</td><td>1／1手番</td></tr><tr><td>祓い返し</td><td>5</td><td>64</td><td>0／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　3 → 5 勝／12戦<br>黄昏の高原　5 → 5 勝／12戦<br>つり橋の峡谷　3 → 1 勝／12戦<br>浮遊島の遺跡　3 → 6 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>桜弾</b>　標準的な放物線の攻撃。安定した威力と破壊力。
+【散弾】扇に5粒ばらまく。近い敵ほど多く当たる。<br><span class="sub">前　威力 78 78 78 78 78　範囲 20</span><br><span class="value">後　威力 79 79 79 79 79　範囲 20</span><br><span class="sub">Lv5　</span><span class="sub">HP割合が低い味方に最大HP8%の盾</span></p><p><b>桜の結界</b>　桜の結界を張る。3手番のあいだ、その中で手番を始めた仲間はHPが少し回復し、次に受けるダメージを減らす守りの羽を得る。<br><span class="sub">前　場の回復 70 3ターン　クールダウン 1</span><br><span class="value">後　場の回復 140 3ターン　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">初手から使用可能</span></p><p><b>祓い返し</b>　祓いの札を放つ。自分から160以内の仲間の毒・スロウ・凍結・移動封じ・眠りを祓い、着弾点にいちばん近い敵へそのまま移す。<br><span class="sub">前　威力 235　範囲 30　祓う範囲 160　クールダウン 2</span><br><span class="value">後　自分に最大HP14%の盾　威力 300　範囲 46　祓う範囲 160　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">前　HP割合が低い味方の次の攻撃＋20%</span><br><span class="value">後　初手から使用可能</span></p>
+<p class="sub">平均与ダメージ　2253 → 2290<br>手番が来なかった試合　2 → 2<br>手番が来ても技を使わなかった試合　0 → 0</p></div></details>
+<details data-type="特殊" data-name="ボルカ SR" data-diff="-20.83333333333333">
+<summary><span><strong>ボルカ</strong><small>SR　特殊</small></span>
+<span>54.2<small>26勝</small></span>
+<b>33.3<small>16勝</small></b>
+<span class="down">-20.8</span></summary>
+<div class="tray"><p><b>戦い方</b>　樽を置き、次の爆風や仲間の攻撃で着火</p><p><b>対策</b>　爆薬樽を先に壊し、自分から離す</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>火薬瓶</td><td>77</td><td>46</td><td>0／0手番</td></tr><tr><td>火の海</td><td>5</td><td>35</td><td>1／1手番</td></tr><tr><td>爆薬樽</td><td>3</td><td>24</td><td>0／0手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　9 → 4 勝／12戦<br>黄昏の高原　6 → 5 勝／12戦<br>つり橋の峡谷　5 → 3 勝／12戦<br>浮遊島の遺跡　6 → 4 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>火薬瓶</b>　標準的な放物線の攻撃。安定した威力と破壊力。
+【薬瓶】高く山なりに投げる。広く飛び散るが、地面はあまり削らない。<br><span class="sub">前　威力 229　範囲 54</span><br><span class="value">後　威力 195　範囲 54</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>火の海</b>　燃える油をまく。着いた所が3手番のあいだ燃え続け、その中で手番を始めた敵は焼かれる。<br><span class="sub">前　威力 150　範囲 48　場のダメージ 140 3ターン　クールダウン 2</span><br><span class="value">後　威力 185　範囲 48　場のダメージ 140 3ターン　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>爆薬樽</b>　着いた所に爆薬樽を置き、次の手番が早く来る。自分か味方の爆風で起爆すると威力1.5倍。敵の爆風や自分の次の手番でも爆発する。<br><span class="sub">樽の爆発 480・味方の起爆で×1.5</span><br><span class="sub">Lv5　</span><span class="sub">樽の爆発半径＋20%</span></p>
+<p class="sub">平均与ダメージ　3774 → 3411<br>手番が来なかった試合　10 → 4<br>手番が来ても技を使わなかった試合　0 → 0</p></div></details>
+<details data-type="守護" data-name="リーフェ SR" data-diff="-10.416666666666664">
+<summary><span><strong>リーフェ</strong><small>SR　守護</small></span>
+<span>43.8<small>21勝</small></span>
+<b>33.3<small>16勝</small></b>
+<span class="down">-10.4</span></summary>
+<div class="tray"><p><b>戦い方</b>　蔓の壁で直線を遮り、橋で射線を通す</p><p><b>対策</b>　壁の上から投げ込むか足元を削る</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>矢</td><td>63</td><td>75</td><td>0／0手番</td></tr><tr><td>蔓の壁</td><td>24</td><td>16</td><td>1／1手番</td></tr><tr><td>蔓の橋</td><td>0</td><td>8</td><td>0／0手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　5 → 5 勝／12戦<br>黄昏の高原　5 → 1 勝／12戦<br>つり橋の峡谷　3 → 6 勝／12戦<br>浮遊島の遺跡　8 → 4 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>矢</b>　標準的な放物線の攻撃。安定した威力と破壊力。
+【狙撃】速く平らに飛ぶ。爆発は小さいが、直撃は重い。<br><span class="sub">前　威力 291　範囲 20</span><br><span class="value">後　威力 257　範囲 20</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>蔓の壁</b>　刺さった所から蔓が上へ伸び、背の高い壁になる。壁は弾を止め、上に立てる。爆発で壊せる。<br><span class="sub">前　威力 291　範囲 24　クールダウン 1</span><br><span class="value">後　威力 203　範囲 24　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">初手から使用可能</span></p><p><b>蔓の橋</b>　飛んだ道に蔓が残り、刺さる前の一続きが橋になる。谷を渡る足場や、空中の足場に。<br><span class="sub">前　威力 110　範囲 20　クールダウン 1</span><br><span class="value">後　威力 142　範囲 20</span><br><span class="sub">Lv5　</span><span class="sub">前　初手から使用可能</span><br><span class="value">後　効果半径＋20%</span></p>
+<p class="sub">平均与ダメージ　4279 → 2504<br>手番が来なかった試合　2 → 3<br>手番が来ても技を使わなかった試合　0 → 0</p></div></details>
+<details data-type="攻撃" data-name="ミント R" data-diff="-8.333333333333329">
+<summary><span><strong>ミント</strong><small>R　攻撃</small></span>
+<span>41.7<small>20勝</small></span>
+<b>33.3<small>16勝</small></b>
+<span class="down">-8.3</span></summary>
+<div class="tray"><p><b>戦い方</b>　連射で削り、密集したら上空から拡散</p><p><b>対策</b>　天井の下か横に広がって受ける</p>
+<table><thead><tr><th>技の使用回数</th><th>前</th><th>後</th><th>初回／再使用</th></tr></thead>
+<tbody><tr><td>矢</td><td>51</td><td>43</td><td>0／0手番</td></tr><tr><td>跳ね矢</td><td>26</td><td>27</td><td>1／1手番</td></tr><tr><td>拡散矢</td><td>31</td><td>34</td><td>1／1手番</td></tr></tbody></table>
+<p class="sub">地形別の勝数（前 → 後）<br>夕焼けの渓谷　4 → 5 勝／12戦<br>黄昏の高原　6 → 4 勝／12戦<br>つり橋の峡谷　5 → 2 勝／12戦<br>浮遊島の遺跡　5 → 5 勝／12戦</p>
+<div class="sub">進化前の基準値（技Lv1・攻撃100）とLv5特典<br>表示が変わった項目は前後を併記</div>
+<p><b>矢</b>　標準的な放物線の攻撃。安定した威力と破壊力。
+【連射】少し間をあけて3発続けて撃つ（1発は軽い）。全部当たれば通常より強い。<br><span class="sub">前　威力 109 109 109　範囲 24</span><br><span class="value">後　威力 95 95 95　範囲 24</span><br><span class="sub">Lv5　</span><span class="sub">効果半径＋20%</span></p><p><b>跳ね矢</b>　壁・地面・敵の体で3回まで跳ね返り、最後に炸裂。敵に当たると跳ね返りながらダメージ。固まった敵へは跳ね移り、穴や壁際の敵には何度も当たる。<br><span class="sub">前　威力 250　範囲 32　クールダウン 1</span><br><span class="value">後　威力 235　範囲 36　クールダウン 1</span><br><span class="sub">Lv5　</span><span class="sub">初手から使用可能</span></p><p><b>拡散矢</b>　最高点で5つに分かれて広範囲を攻撃。風の影響を受けやすい。<br><span class="sub">威力 90　範囲 22　クールダウン 2</span><br><span class="sub">Lv5　</span><span class="sub">開幕・再使用の待ち時間－1ターン</span></p>
+<p class="sub">平均与ダメージ　4164 → 3657<br>手番が来なかった試合　3 → 6<br>手番が来ても技を使わなかった試合　0 → 0</p></div></details></div><p hidden id="none">一致する英雄がいません。</p></main>
+<script>
+const el=id=>document.getElementById(id), all=Array.from(document.querySelectorAll('details'));
+function update(){
+ const q=el('q').value.trim().toUpperCase().normalize('NFKC'),role=el('role').value,sort=el('sort').value;
+ const ordered=all.slice();
+ if(sort!=='wins')ordered.sort((a,b)=>(sort==='gain'?1:-1)*(Number(b.dataset.diff)-Number(a.dataset.diff)));
+ for(const d of ordered){d.hidden=!d.dataset.name.includes(q)||!!role&&d.dataset.type!==role;el('list').appendChild(d)}
+ el('none').hidden=all.some(d=>!d.hidden);
+}
+document.querySelector('form').addEventListener('input',update);
+</script></html>

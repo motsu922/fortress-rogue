@@ -100,7 +100,7 @@ export function passiveOf(d: TankDef, level = 1) {
     }
     case 'flag_captain': {
       const radius = d.flagBearer!.radius + 5 * n;
-      return effect('旗の範囲（横×縦）', `${radius}×${radius * .6}`, `手番終了時、横${radius}・高さ${radius * .6}以内の仲間1人が再行動。`, { flagBearer: { radius } });
+      return effect('旗の範囲（横×縦）', `${radius}×${radius * .6}`, `横${radius}・高さ${radius * .6}以内の仲間1人を投げ旗で加速。陽光の旗印か待機で再行動、号令なら最大2人。`, { flagBearer: { radius } });
     }
     case 'zakar': {
       const damage = d.familiarBurst!.damage + 15 * n;

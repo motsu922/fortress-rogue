@@ -165,7 +165,7 @@ describe('騎士（特攻と突き飛ばし）', () => {
     b.apply({ type: 'weapon', weaponId: 'leap' });
     b.apply({ type: 'aim', angle: 45 });
     b.apply({ type: 'power', power: 60 });
-    const pred = simulateLeap(b.terrain, me, WEAPONS.leap, 45, 60, 1);
+    const pred = simulateLeap(b.terrain, me, b.weaponFor(me, 'leap'), 45, 60, 1);
     const hp0 = b.tanks[1].hp;
     b.apply({ type: 'fire' });
     settle(b, 4);

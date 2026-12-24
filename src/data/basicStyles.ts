@@ -1,4 +1,5 @@
 import { signatureOf } from './evolutions';
+import { HERO_SKILLS, applyPlan } from './heroSkills';
 import { TEAM_PLAY } from './synergies';
 import { BOSS_KITS } from './storyBosses';
 import type { TankDef } from './tanks';
@@ -135,9 +136,7 @@ function scaleDamage(w: WeaponDef, f: number): WeaponDef {
 }
 
 /**
- * キャラの実際のわざ（進化後のわざ evo の上に、通常攻撃の型を重ね、固有スキルの底上げをしたもの）。
- * 固有スキルは、そのキャラの他の攻撃わざ（型の付いた通常攻撃を含む）より合計の威力が低くならないよう引き上げる（DECISIONS 239）。
- * 威力の無い固有スキル（回復・構え・場・召喚など）はそのまま
+ * 進化・型に本人の技の設計を重ねる。敵専用など旧データだけ従来の威力下限を使う。
  */
 export function styledWeapons(def: Pick<TankDef, 'id' | 'weapons' | 'signature' | 'buffTweak' | 'kit'>, evo: Partial<Record<WeaponId, WeaponDef>>, base: Record<WeaponId, WeaponDef>): Partial<Record<WeaponId, WeaponDef>> {
   const s = basicStyleOf(def.id);
@@ -193,6 +192,16 @@ export function styledWeapons(def: Pick<TankDef, 'id' | 'weapons' | 'signature' 
   // わざの組を持つキャラ（ストーリーの専用キャラ。DECISIONS 479）：作り変えたわざをいつも使う
   if (def.kit) for (const [wid, make] of Object.entries(BOSS_KITS[def.kit].weapons) as [WeaponId, (w: WeaponDef) => WeaponDef][]) {
     if (def.weapons.includes(wid)) out[wid] = make(out[wid] ?? base[wid]);
+  }
+  const kit = !def.kit && HERO_SKILLS[def.id];
+  if (kit) {
+    for (const id of def.weapons) {
+      const plan = kit.skills[id];
+      if (!plan) continue;
+      const w = applyPlan(out[id] ?? base[id], plan, base[id], evo[id]);
+      if (w !== base[id]) out[id] = w;
+    }
+    return out;
   }
   const sig = signatureOf(def);
   const sw = out[sig] ?? base[sig];

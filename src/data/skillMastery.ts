@@ -15,6 +15,9 @@ export function masterSkill(id: TankId, w: WeaponDef, delays = DEFAULT_DELAYS): 
   if (w.revive) return bonus(`HP${Math.round(revivalRate(w.revive, MAX_SKILL_LEVEL) * 100)}%で復活`, { revive: revivalRate(w.revive, MAX_SKILL_LEVEL) });
   // ネジは支援タイプでも使い魔を軸に戦う。条件を整える技を先に判定する。
   if (damageStyleOf(id) === 'control') {
+    if (h.bloom) return bonus('開花の弱体1つごとの加算＋20%', {
+      warhead: {...h, bloom: {...h.bloom, perDebuff: Math.round(h.bloom.perDebuff * 1.2)}},
+    });
     if (w.volleyMult) return bonus('使い魔ごとに半威力で＋1発', {}, 'extraShot');
     if (w.id === 'sleep_pollen' || w.id === 'big_magnet' || w.id === 'fire_field' || w.id === 'wrath_burst')
       return bonus('効果半径＋20%', scaleWeaponArea(w, 1.2, 1.2));

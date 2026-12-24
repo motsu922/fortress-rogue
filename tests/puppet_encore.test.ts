@@ -85,6 +85,22 @@ describe('アネモネ：からくり砲台', () => {
     expect(b.turrets[0].turnsLeft).toBe(2);
   });
 
+  it('仲間の手番で放つ援護射撃は本人の手番の半威力。設置のAI評価も同じ重みで数える', () => {
+    function shot(slot: number) {
+      const b = new Battle(setup(['anemone','storm'], ['orc_warrior']));
+      place(b,0,200);
+      place(b,1,150);
+      const x = openSpot(b,2);
+      detonate(b,0,'puppet_turret',x,ground(b,x));
+      expect(b.turretPulseRate(0)).toBe(1.5);
+      (b as unknown as {turretsAtTurnEnd(t: TankState): void}).turretsAtTurnEnd(b.tanks[slot]);
+      const p = b.projectiles.find(p=>p.familiar)!;
+      expect(p.warhead.damage).toBeGreaterThan(0);
+      return p.warhead.damage;
+    }
+    expect(Math.abs(shot(1)*2 - shot(0))).toBeLessThanOrEqual(1);
+  });
+
   it('使い魔の弾は必中ではなく、キャラと同じように飛んでいき、着いてから当たる（DECISIONS 441）', () => {
     const b = new Battle(setup(['anemone'], ['orc_warrior']));
     place(b, 0, 200);

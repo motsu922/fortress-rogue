@@ -19,6 +19,7 @@ import { EASY_STAGES, NORMAL_STAGES, STAGES } from '../data/stages';
 import { linkFor, linkNoteText, linkText } from '../data/links';
 import { cooldownTurns, speedOf } from '../data/turns';
 import { TANKS, TANK_LIST, weaponDescription, weaponLabel } from '../data/tanks';
+import { HERO_SKILLS } from '../data/heroSkills';
 import { HERO_TYPES, HERO_TYPE_LABEL, heroTypeOf, type HeroType } from '../data/heroTypes';
 import { DAMAGE_STYLE_NAME, damageHint, damageStyleOf } from '../data/control';
 import { HERO_TYPE_SHEET } from './heroTypeSymbols';
@@ -1466,7 +1467,8 @@ export class SelectScene extends Phaser.Scene {
     c.add(textJP(this, rx + RW, y + 640, '押すと大きく読める', 16, COLORS.dim).setOrigin(1, 1));
     zoomArea(this, c, rx - 6, y + 116, RW + 12, Math.min(y + 620, ry) - (y + 116), () => ({
       title: tank.name + (passive ? 'のパッシブとわざ' : 'のわざ'),
-      body: [...(passive ? [passive.title, passive.text, ''] : []), `固有スキル【${evoName(weaponLabel(tank, sig, sw.name), tiers[sig])}】`, weaponDescription(tank, sw), ...(lk ? ['', `連鎖【${lk.name}】`, linkText(lk)] : [])].join('\n'),
+      body: [...(HERO_SKILLS[tank.id] ? ['戦い方　' + damageHint(tank.id), '対策　' + HERO_SKILLS[tank.id]?.counter, ''] : []),
+        ...(passive ? [passive.title, passive.text, ''] : []), `固有スキル【${evoName(weaponLabel(tank, sig, sw.name), tiers[sig])}】`, weaponDescription(tank, sw), ...(lk ? ['', `連鎖【${lk.name}】`, linkText(lk)] : [])].join('\n'),
     }), 'zoom-hero-trait');
   }
 

@@ -148,7 +148,7 @@ describe('フローラの開花・凍結', () => {
     expect(far.flowerSeeds).toEqual({ 2: 1 });
     expect(ally.hp).toBe(ally.maxHp);
     expect(me.hp).toBe(100 + Math.round(me.maxHp * 0.15));
-    expect(b.turnCdLeft(me, 'bloom')).toBeGreaterThan(0);
+    expect(b.turnCdLeft(me, 'bloom')).toBe(0);
     const hits = b.drainEvents().filter(e => e.type === 'damage');
     expect(hits).toHaveLength(2);
     expect(hits[0].tick).toBe(hits[1].tick);

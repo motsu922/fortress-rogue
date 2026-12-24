@@ -692,7 +692,7 @@ function* searchShotsGen(battle: Battle, shooter: TankState, profile: AiProfile,
     // 星門の2発目：門の弾はもう撃てない（DECISIONS 383）
     if (battle.mustShoot && WEAPONS[weaponId].warhead.gate) continue;
     // 回復・強化弾は後ろの味方にも撃てるよう、両方向を探索する
-    const wh = WEAPONS[weaponId].warhead;
+    const wh = actual.warhead;
     const facings: (1 | -1)[] = actual.breath || wh.heal || wh.buff || wh.ammoMod || wh.shield || wh.zone?.kind === 'heal' ? [1, -1] : [facing];
     // 真っ直ぐな弾は強さに関係なく全速で飛ぶ（DECISIONS 254）。強さは届く距離だけに効き、100 ならどこまでも届く（DECISIONS 503）ので 100 だけ調べる（DECISIONS 322）
     const pFrom = isStraightShot(actual) ? 100 : 25;
@@ -1244,7 +1244,7 @@ export class ShotSearch {
       }
       if (isSwordMove(actual) || actual.instant || actual.cast) continue;
       if (actual.carry && !carryAlly(this.me, this.tanks)) continue;
-      const wh = WEAPONS[weaponId].warhead;
+      const wh = actual.warhead;
       const facings: (1 | -1)[] = actual.breath || wh.heal || wh.buff || wh.ammoMod || wh.shield || wh.zone?.kind === 'heal' ? [1, -1] : [facing];
       const pFrom = isStraightShot(actual) ? 100 : 25; // 真っ直ぐな弾は強さで弾道が変わらない（DECISIONS 322）
       for (const fc of facings)

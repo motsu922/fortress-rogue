@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { simulateShot, spawnShot } from '../src/combat/shot';
 import { Battle } from '../src/core/battle';
 import { BASIC_STYLE_OF, styleWeapon, styledWeapons, totalDamage } from '../src/data/basicStyles';
-import { signatureOf } from '../src/data/evolutions';
+import { evolvedWeapons } from '../src/data/evolutions';
 import { UNIT_LIST } from '../src/data/tanks';
 import { WEAPONS } from '../src/data/weapons';
 import { FIXED_DT } from '../src/data/balance';
@@ -78,14 +78,12 @@ describe('通常攻撃の型', () => {
     expect(b.evoTier(b.tanks[0], 'normal')).toBe(null);
   });
 
-  it('固有スキルは、そのキャラの他のわざより威力の目安が低くない（威力のある固有スキルだけ）', () => {
-    for (const d of UNIT_LIST) {
-      if (d.monster) continue;
-      const w = styledWeapons(d, {}, WEAPONS);
-      const sig = signatureOf(d);
-      const mine = totalDamage(w[sig] ?? WEAPONS[sig]);
-      if (mine <= 0) continue;
-      for (const o of d.weapons) if (o !== sig) expect(mine, `${d.name} ${sig} vs ${o}`).toBeGreaterThanOrEqual(totalDamage(w[o] ?? WEAPONS[o]) - 1e-6);
-    }
+  it('通常弾の進化で壁の威力は増えず、射撃は総威力を伸ばす', () => {
+    const archer = UNIT_LIST.find(d => d.id === 'elf_archer')!;
+    const base = styledWeapons(archer, {}, WEAPONS);
+    const evo = styledWeapons(archer, evolvedWeapons(archer, 8), WEAPONS);
+    expect(evo.vine_wall!.warhead.damage).toBe(base.vine_wall!.warhead.damage);
+    expect(totalDamage(evo.normal!)).toBeGreaterThan(totalDamage(base.normal!));
+    expect(totalDamage(evo.normal!)).toBeLessThan(totalDamage(base.normal!) * 1.3);
   });
 });

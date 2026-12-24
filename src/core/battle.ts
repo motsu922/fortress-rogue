@@ -193,7 +193,7 @@ export const SKILL_STEP = 0.10;
 /** アネモネの使い魔（からくり砲台）：スキルLv 1段ごとの伸び（攻撃・HP）と、置ける数（覚醒すると2体） */
 /** taunt：敵のAIが使い魔を狙う重み（使い魔に与えるダメージ×taunt＋壊せば tauntKill。DECISIONS 288） */
 /** shadowTaunt：影の兵（ヴァルゼス）を狙う重みの倍率（DECISIONS 480。狙われにくい） */
-export const TURRET = { lvDamage: 0.18, lvHp: 0.23, max: 1, maxAwakened: 2, taunt: 1.6, tauntKill: 350, shadowTaunt: 0.3 };
+export const TURRET = { allyShot: .5, lvDamage: 0.18, lvHp: 0.23, max: 1, maxAwakened: 2, taunt: 1.6, tauntKill: 350, shadowTaunt: 0.3 };
 /** 影の兵（ヴァルゼス。DECISIONS 377）：元の敵の通常攻撃の威力（下限・上限）と射程 */
 /** 構えの代わり（DECISIONS 378）：突き飛ばしの上向きの勢い・逆鱗解放の倍率・天翼の救援で仲間の隣に降りる距離 */
 export const KNOCK_UP = 170;
@@ -572,7 +572,7 @@ export class Battle {
     // 開幕の使い魔（マリオネッタ）：始めから前に1体立っている（DECISIONS 289）
     for (const t of this.tanks) {
       const wid = this.defOf(t).openingFamiliar;
-      const tur = wid ? WEAPONS[wid]?.warhead?.turret : undefined;
+      const tur = wid ? this.weaponFor(t, wid).warhead.turret : undefined;
       if (wid && tur) this.placeTurret(t, t.x + t.facing * 60, t.y, tur, wid);
     }
     this.placeProps(setup.props);
@@ -1153,6 +1153,7 @@ export class Battle {
     t.actSpent = (t.actSpent ?? 0) + this.attackCost(t, id);
     const w = this.weaponFor(t, id);
     const effect = w.mastery?.effect;
+    if (w.entryShield) this.giveShield(t, t, Math.round(t.maxHp * w.entryShield));
     if (effect === 'shield' || effect === 'inspire') {
       const ally = this.rescueTarget(t) ?? t;
       if (effect === 'shield') this.giveShield(ally, t, Math.round(ally.maxHp * .08));
@@ -4436,9 +4437,11 @@ export class Battle {
    * 使い魔・場が、置いた本人の1手番のあいだに働く回数の目安（AI の見積もり用。DECISIONS 284）。
    * ターン制は誰の手番でも働くので生きている人数、リアルタイムは本人の脈だけ（そのぶん1回が強い）
    */
-  /** 使い魔が置いた本人の1手番のあいだに撃つ回数の目安：味方の手番の終わりだけ撃つので、生きている味方の数（DECISIONS 440） */
+  /** 使い魔の自動射撃を本人の1手番あたりの通常弾数に換算。味方の手番分は半威力（DECISIONS 696）。 */
   turretPulseRate(team: number): number {
-    return this.realtime ? REALTIME.PULSE_SHARE : Math.max(1, this.tanks.filter((t) => t.alive && t.team === team && !t.mob).length);
+    if (this.realtime) return REALTIME.PULSE_SHARE;
+    const count = this.tanks.filter(t => t.alive && t.team === team && !t.mob && !t.dormant).length;
+    return 1 + Math.max(0, count - 1) * TURRET.allyShot;
   }
   pulseRate(): number {
     return this.realtime ? REALTIME.PULSE_SHARE : this.tanks.filter((t) => t.alive).length;
@@ -4554,9 +4557,8 @@ export class Battle {
   }
 
   /** 仲間の次の手番を amount 早める（ターン制のみ。今の時刻より前にはしない） */
-  private hasteAlly(t: TankState, owner: TankState, amount: number): void {
+  private hasteAlly(t: TankState, owner: TankState, amount: number, now = owner.nextTime): void {
     if (this.realtime) return this.hasteRealtime(t, owner, amount);
-    const now = owner.nextTime; // 今の手番の時刻（撃った本人はまだディレイが足されていない）
     const cut = Math.min(Math.round(amount), Math.max(0, t.nextTime - now));
     if (cut <= 0) return;
     t.nextTime -= cut;
@@ -5068,7 +5070,7 @@ export class Battle {
    * 手番の終わりの「もう1回」（DECISIONS 480）。
    *  - 隊長の旗でもらった手番なら、本来の順番（もらう前の時刻）に戻す
    *  - 命の灯火（イグニス）：2回の組の1回目なら、すぐ2回目
-   *  - 隊長の旗（レオナ）：すぐ隣の仲間（軍旗の号令なら最大 count 人）が、すぐにもう1回手番を得る
+   *  - 隊長の旗（レオナ）：投げ旗はゲージ加速。支援・待機ならすぐ隣の仲間（軍旗の号令なら最大 count 人）が、すぐにもう1回手番を得る
    */
   private comboTurnEnd(t: TankState): void {
     if (t.selfHaste) {
@@ -5076,6 +5078,7 @@ export class Battle {
       t.selfHaste = undefined;
     }
     const def = this.defOf(t);
+    const receivedFlag = t.flagRestore !== undefined;
     if (t.flagRestore !== undefined) {
       t.nextTime = t.flagRestore;
       t.flagRestore = undefined;
@@ -5091,9 +5094,16 @@ export class Battle {
     if (!fb || !t.alive) return;
     const bc = t.bannerCall;
     t.bannerCall = undefined;
+    // 旗で得た追加手番からは別の旗を起動しない。
+    if (receivedFlag) return;
     const count = bc?.count ?? 1;
     const near = this.flagTargets(t);
     const base = this.atb ? this.turnClock : t.nextTime - this.delayFor(t, true);
+    // 投げ旗は攻撃と加速。追加手番は支援か待機を選んだときだけ。
+    if (!bc && this.actionFired && t.lastWeaponId === 'flag_throw') {
+      if (near[0]) this.hasteAlly(near[0], t, this.weaponFor(t, 'flag_throw').flagHaste ?? 0, base);
+      return;
+    }
     near.slice(0, count).forEach((a, i) => {
       a.flagRestore = a.nextTime;
       a.nextTime = base - 2 - (count - i);
@@ -5619,7 +5629,10 @@ export class Battle {
     for (const q of [...this.turrets]) {
       if (!this.turrets.includes(q)) continue;
       // 影の兵（ヴァルゼス）は自分の手番の終わりにだけ撃つ（DECISIONS 377）
-      if (this.tanks[q.ownerId]?.alive && (q.kind === 'shadow' ? q.ownerId === t.id : q.team === t.team)) this.turretShoot(q);
+      if (this.tanks[q.ownerId]?.alive && q.team === t.team) {
+        if (q.ownerId === t.id) this.turretShoot(q);
+        else if (q.kind !== 'shadow') this.turretShoot(q, TURRET.allyShot);
+      }
       if (q.ownerId === t.id) q.turnsLeft--;
     }
     this.burstExpiredFamiliars();

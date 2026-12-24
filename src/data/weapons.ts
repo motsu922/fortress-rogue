@@ -143,6 +143,10 @@ export interface WeaponFx {
 }
 
 export interface WeaponDef {
+  /** ターン制で発動者に与える進出時の盾（最大HPに対する割合）。 */
+  entryShield?: number;
+  /** 投げ旗で隣の味方の手番を早める量。 */
+  flagHaste?: number;
   mastery?: { label: string; effect?: 'opening' | 'recover' | 'extraShot' | 'shield' | 'inspire' };
   id: WeaponId;
   name: string;
@@ -846,8 +850,8 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
     id: 'bloom', name: '開花', short: 'BLOOM',
     description: '狙わず敵全員を攻撃。敵ごとに弱体の数で威力が上がり、2個目と3個目で大きく伸びる。弱体や眠りは残る。種1個につき自分のHPを5%回復（最大15%）。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 0, windFactor: 0,
-    warhead: { ...NO_WARHEAD, bloom: { damage: 150, perDebuff: 120 } },
-    cast: 'bloom', cooldownTurns: 2,
+    warhead: { ...NO_WARHEAD, bloom: { damage: 72, perDebuff: 151 } },
+    cast: 'bloom', cooldownTurns: 0,
     fx: { color: 0xff9fd0, trailColor: 0xff70b8, explosionScale: 0.8, shake: 0 },
   },
   purge_return: {
@@ -1150,7 +1154,7 @@ const NEW_2026_12: Record<'puppet_turret' | 'puppet_volley' | 'encore' | 'tin_so
   // アルト（DECISIONS 438）：防御力がそのまま盾の厚さになる
   oath_shield: {
     id: 'oath_shield', name: '誓いの盾', short: 'OATH',
-    description: '狙わずに押すだけ。味方全員（自分も）に、自分の防御力と同じだけの盾を張る。盾はダメージを肩代わりし、その味方の手番2回で消える。',
+    description: '狙わずに押すだけ。味方全員（自分も）に、自分の防御力に応じた盾を張る。盾はダメージを肩代わりし、その味方の手番2回で消える。',
     delayKey: 'supportShot', behavior: 'standard', muzzleSpeed: 0, mass: 1, gravityScale: 1, windFactor: 0,
     warhead: NO_WARHEAD, cast: 'teamShield', teamShield: { mult: 1 }, cooldownTurns: 3,
     fx: { color: 0xffe8a0, trailColor: 0xffe8a0, explosionScale: 0, shake: 0 },
@@ -1240,7 +1244,7 @@ const COMBO_4: Record<ComboWeaponId, WeaponDef> = {
   },
   flag_throw: {
     id: 'flag_throw', name: '投げ旗', short: 'FLAG',
-    description: '旗竿を投げる。まっすぐ気味に飛ぶ。',
+    description: '旗竿を投げて攻撃。近くの仲間1人の手番を早める。',
     delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 600, mass: 1, gravityScale: 0.8, windFactor: 0.5,
     warhead: { damage: 240, blastRadius: 24, craterRadius: 12, craterShape: 'circle', rockPower: 0.4 },
     cooldownTurns: 0,

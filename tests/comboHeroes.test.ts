@@ -112,6 +112,21 @@ describe('イグニス：命の灯火', () => {
 });
 
 describe('レオナ：隊長の旗', () => {
+  it('投げ旗は加速だけで、支援のような追加手番は渡さない', () => {
+    const b = new Battle(setup(['flag_captain', 'storm'], ['orc_warrior']));
+    place(b, 0, flatX(b)); placeBeside(b, 1, 0, -40); place(b, 2, 1100);
+    first(b, 0);
+    const [me, ally, enemy] = b.tanks;
+    ally.nextTime = 200;
+    enemy.nextTime = 100;
+    me.facing = 1;
+    expect(b.apply({ type:'weapon', weaponId:'flag_throw' })).toBe(true);
+    expect(b.apply({ type:'fire' })).toBe(true);
+    for (let i = 0; i < 3000 && b.activeId === 0; i++) b.step();
+    expect(ally.flagRestore).toBeUndefined();
+    expect(ally.nextTime).toBe(135);
+    expect(b.activeId).toBe(2);
+  });
   it('手番の終わりに、すぐ隣の仲間がすぐもう1回動き、その仲間の本来の順番はずれない', () => {
     const b = new Battle(setup(['flag_captain', 'storm'], ['orc_warrior']));
     place(b, 0, flatX(b)); placeBeside(b, 1, 0, 40); place(b, 2, 1100);

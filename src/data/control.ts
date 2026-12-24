@@ -1,3 +1,4 @@
+import { HERO_SKILLS } from './heroSkills';
 import type { TankId } from './tanks';
 import type { WarheadDef } from './weapons';
 
@@ -20,7 +21,7 @@ export function damageStyleOf(id: TankId): DamageStyle {
 }
 
 export function damageHint(id: TankId): string {
-  return SETUP[id] ?? '下準備なしで直接ダメージを与える';
+  return HERO_SKILLS[id]?.play ?? SETUP[id] ?? '下準備なしで直接ダメージを与える';
 }
 
 // DECISIONS 609。条件を満たした一撃だけに加算する。実機での調整前の仮値。
