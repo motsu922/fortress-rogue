@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <title>風車の丘 ｜ アーチクロニクル</title>
+  <link rel="icon" href="data:,">
+  <style>body{margin:0;background:#10192c;color:white}#loading{position:fixed;inset:44% 0;text-align:center;font:bold 18px sans-serif}</style>
+</head>
+<body>
+  <div id="loading">風車の丘を読み込み中…</div>
+  <main id="world" hidden>
+    <canvas id="field" width="1280" height="720" aria-label="風車の丘の戦場"></canvas>
+    <div id="hud">
+      <div id="party"></div>
+      <div id="stage">
+        <div id="place">風車の丘</div>
+        <div id="route"><i></i><b></b><b></b><span></span></div>
+      </div>
+      <div id="tools">
+        <button id="mode">AUTO</button>
+        <button id="sound" aria-label="音を切り替える"></button>
+        <button id="pause" aria-label="一時停止"><svg viewBox="0 0 32 32"><path d="M7 5h6v22H7zm12 0h6v22h-6z"/></svg></button>
+      </div>
+      <div id="loot"><i></i><span>0</span></div>
+      <div id="message" hidden></div>
+      <div id="meter"><span></span><i></i><b></b></div>
+      <div id="pad" hidden>
+        <button id="left" aria-label="左へ">◀</button><button id="right" aria-label="右へ">▶</button>
+        <button id="down" aria-label="飛び降りる">▼</button>
+      </div>
+      <div id="actions" hidden>
+        <button id="dash" aria-label="回避"><svg viewBox="0 0 32 32"><path d="M1 5h8l11 11L9 27H1l11-11zm13 0h7l11 11-11 11h-7l11-11z"/></svg><small>回避</small></button>
+        <button id="jump" aria-label="ジャンプ"><svg viewBox="0 0 32 32"><path d="M1 17 16 2l15 15-5 5-6-6v14h-8V16l-6 6z"/></svg></button>
+        <button id="attack" aria-label="攻撃"><img alt=""></button>
+        <button id="skill" aria-label="大技"><canvas width="96" height="96"></canvas><strong></strong><small></small></button>
+      </div>
+      <div id="start"><div>仲間の顔をタップで手動操作</div><button class="gold" id="go">出 撃　▶</button></div>
+    </div>
+    <div id="overlay" hidden><section id="panel"></section></div>
+  </main>
+  <div id="turn">横向きでプレイしてください</div>
+  <script type="module" src="/src/scroll/main.ts"></script>
+</body>
+</html>

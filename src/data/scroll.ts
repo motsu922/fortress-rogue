@@ -1,0 +1,51 @@
+// 横スクロール試作専用。既存のセーブや対戦補正には触れない。
+export const PARTY = [
+  { id: 'shino', name: 'シノ', hp: 830, power: 43, reach: 124, interval: .42, skill: '紅月一閃', cd: 6, color: '#ff6485' },
+  { id: 'storm', name: 'ミント', hp: 560, power: 39, reach: 475, interval: .55, skill: '疾風連矢', cd: 7, color: '#60efbc' },
+  { id: 'vulcan', name: 'ルミナ', hp: 510, power: 46, reach: 406, interval: .85, skill: '隕石落とし', cd: 8, color: '#c998ff' },
+] as const;
+
+export const FOES = {
+  slime:          { hp: 88, power: 12, speed: 80, reach: 48, radius: 21, exp: 8 },
+  wolf:           { hp: 118, power: 18, speed: 185, reach: 59, radius: 29, exp: 11 },
+  goblin_archer:  { hp: 98, power: 15, speed: 94, reach: 380, radius: 27, exp: 12 },
+  goblin_bomber:  { hp: 124, power: 24, speed: 76, reach: 330, radius: 28, exp: 15 },
+  orc_warrior:    { hp: 193, power: 30, speed: 98, reach: 67, radius: 35, exp: 19 },
+  chapter_boss_1: { hp: 3200, power: 48, speed: 53, reach: 128, radius: 78, exp: 120 },
+  dragon:         { hp: 5800, power: 63, speed: 48, reach: 143, radius: 91, exp: 240 },
+} as const;
+export type Foe = keyof typeof FOES;
+export const GATES = [
+  { x: 3570, id: 'chapter_boss_1', name: '断崖の族長', warning: '大薙ぎをジャンプでかわそう' },
+  { x: 7950, id: 'dragon', name: '紫晶竜', warning: '赤い帯の外へ逃げよう' },
+] as const;
+export const PERKS = [
+  { name: '剣の紋章', info: '通常攻撃 ＋40%' },
+  { name: '星の紋章', info: '大技の待ち時間 −40%' },
+  { name: '盾の紋章', info: '受けるダメージ −40%' },
+] as const;
+export interface Shelf { x: number; end: number; z: number }
+export interface Spawn { x: number; z: number; id: Foe }
+
+// 高さは地面から。上段から下段へ飛び降りられる、片側通行の床。
+export function meadowRoute() {
+  const ledges: Shelf[] = [], foes: Spawn[] = [];
+  const packs: Foe[][] = [
+    ['slime', 'slime', 'wolf', 'slime', 'slime', 'goblin_archer'],
+    ['wolf', 'wolf', 'slime', 'orc_warrior', 'slime', 'goblin_archer'],
+    ['slime', 'orc_warrior', 'wolf', 'goblin_bomber', 'orc_warrior', 'goblin_archer'],
+  ];
+  for (const [i, x] of [575, 1370, 2220, 4100, 4910, 5730, 6570].entries()) {
+    const floor = i % 2 ? x - 95 : x + 70;
+    ledges.push({ x: floor, end: floor + 335, z: 139 }, { x: floor + 388, end: floor + 653, z: 244 });
+    const pack = packs[Math.min(i, 2)];
+    for (let j = 0; j < (i < 3 ? 7 : 9); j++) {
+      foes.push({ x: x + j * 79, z: 0, id: pack[j % pack.length] });
+    }
+    for (let j = 0; j < 3; j++) foes.push({ x: floor + 64 + j * 102, z: 139, id: j === 1 ? 'goblin_archer' : 'slime' });
+    foes.push({ x: floor + 450, z: 244, id: 'goblin_archer' }, { x: floor + 570, z: 244, id: i > 1 ? 'goblin_bomber' : 'slime' });
+  }
+  ledges.push({ x: 2890, end: 3170, z: 139 }, { x: 7280, end: 7520, z: 139 });
+  for (const gate of GATES) foes.push({ x: gate.x, z: 0, id: gate.id });
+  return { ledges, foes: foes.sort((a, b) => a.x - b.x) };
+}
