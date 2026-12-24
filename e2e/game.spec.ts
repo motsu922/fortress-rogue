@@ -1101,6 +1101,12 @@ for (const [id, form, motif] of [['glen', 'glen_drake', 'drake'], ['setsuna', 's
         foe.y = s.battle.terrain.firstSolidBelow(foe.x, me.y - 70);
       }
     }, id);
+    // 次の手番で操作ボタンの作り直しが済んでから、大技を選ぶ。
+    await page.waitForFunction(() => {
+      const s = (window as unknown as Win).__battleScene;
+      const button = s.scene.get('Hud').children.getByName('weapon-2') as Phaser.GameObjects.Container | null;
+      return button && button.alpha > .3;
+    }, null, { timeout: 5000 });
     await tapNamedIn(page, 'Hud', 'weapon-2');
     await page.evaluate(hero => {
       const s = (window as unknown as Win).__battleScene;
@@ -1222,11 +1228,13 @@ for (const [hero, weapon, motif] of [
     expect(info.hero).toBe(hero);
     expect(info.index).toBeGreaterThanOrEqual(0);
     // 溜めの魔法陣（足元）→ 映像 → 着弾のドット炸裂。どれも同じ演出の箱の中。
-    await page.waitForFunction(key => {
+    await page.waitForFunction(([key, caster]) => {
       const root = (window as unknown as WindowBattle).__battleScene.children.getByName('hero-special') as Phaser.GameObjects.Container | null;
       const sigil = root?.getByName(key) as Phaser.GameObjects.Sprite | null;
-      return !!sigil?.visible && sigil.alpha > .3;
-    }, 'skill-px-' + motif + '-sigil', { timeout: 4000 });
+      const band = (window as unknown as WindowBattle).__battleScene.children.getByName('ssr-portrait-strike') as Phaser.GameObjects.Container | null;
+      const face = band?.getByName('strike-face') as Phaser.GameObjects.Image | null;
+      return !!sigil?.visible && sigil.alpha > .3 && face?.texture.key === 'portrait_' + caster;
+    }, ['skill-px-' + motif + '-sigil', hero], { timeout: 4000 });
     await page.waitForFunction(key => {
       const s = (window as unknown as WindowBattle).__battleScene;
       const root = s.children.getByName('hero-special') as Phaser.GameObjects.Container | null;
@@ -1440,6 +1448,8 @@ test.describe('忍者の誤発防止', () => {
   }
 });
 
+test.describe('シノの実戦', () => {
+test.use({ hasTouch: true });
 test('シノ：構え直し・取り消し・離して発動、煙幕・紅月一閃の単体攻撃と暗転', async ({ page }) => {
   type Scene = import('../src/ui/BattleScene').BattleScene;
   const state = await startNinjaPractice(page, 'shino');
@@ -1468,9 +1478,13 @@ test('シノ：構え直し・取り消し・離して発動、煙幕・紅月�
   await holdFire(page);
   await page.mouse.up();
   await expect.poll(state).toMatchObject({ shots: 0, aiming: false, cancel: false });
-  await holdFire(page);
-  await page.mouse.move(1092, 630);
-  await page.mouse.up();
+  const touch = fireTouches(page);
+  await touch('touchstart', 1);
+  await expect.poll(state).toMatchObject({ aiming: true });
+  await touch('touchstart', 2, 710, 390);
+  await touch('touchmove', 2, 580, 460);
+  await touch('touchend', 2);
+  await touch('touchend', 1);
   await expect.poll(async () => (await state()).shots).toBe(1);
   expect((await state()).charge).toBe(false);
   await expect.poll(async () => (await state()).ready, { timeout: 15_000 }).toBe(true);
@@ -1506,6 +1520,7 @@ test('シノ：構え直し・取り消し・離して発動、煙幕・紅月�
   expect(after.cut).toBe(false);
   expect(after.hp).toBeLessThan(hpBefore);
   await page.waitForFunction(() => !(window as unknown as { __battleScene: Scene }).__battleScene.children.getByName('shino-veil'));
+});
 });
 
 test('勝利の主役：分割立ち絵とMVPを見てから経験値とドロップを開き、二重に受け取らない', async ({ page }) => {
@@ -3552,7 +3567,8 @@ for (const [id, weapon, film] of [['storm','split','flare'], ['phantom_mirage','
       const s = (window as unknown as Win).__battleScene;
       const root = s.children.getByName('hero-special') as Phaser.GameObjects.Container | null;
       const fx = root?.getByName('skill-film-' + f) as Phaser.GameObjects.Image | null;
-      return fx && Number(fx.frame.name) >= 7 && s.specialHudAlpha === 1;
+      const mark = root?.getByName(f === 'flare' ? 'hero-mark-fan' : 'hero-mark-duel') as Phaser.GameObjects.Graphics | null;
+      return fx && mark && mark.alpha > .3 && Number(fx.frame.name) >= 7 && s.specialHudAlpha === 1;
     }, film, { timeout: 5000 });
     await page.screenshot({ path: 'e2e/screenshots/shared-' + film + '.png' });
     await page.waitForFunction(() => !(window as unknown as Win).__battleScene.children.getByName('hero-special'));

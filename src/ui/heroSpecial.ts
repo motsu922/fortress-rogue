@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { HAIL } from '../data/weapons';
 import type { Projectile } from '../physics/projectile';
 import { filmFrame, filmSprite, pixelSprite } from './signatureArt';
+import { heroMark, drawHeroMark } from './heroMarks';
 import type { PixelSheet } from '../data/skillPixels';
 import { filmOf, type Film } from '../data/skillFilms';
 import { blend } from '../rendering/blend';
@@ -25,6 +26,7 @@ interface Accent {
   zoom: number;
   slow: number;
   chord: readonly number[];
+  mark?: ReturnType<typeof heroMark>;
 }
 
 /** 発射の技では弾を見失わないよう、寄る時間と倍率を控えめにする。 */
@@ -48,8 +50,11 @@ export function signatureAccent(def: TankDef, weapon: WeaponId): Accent | undefi
   if (!motif || signatureOf(def) !== weapon) return;
   if (motif === 'flare' || motif === 'prism') {
     const sr = motif === 'prism';
-    return { motif, color: sr ? 0xc26aff : 0xffaa27, light: sr ? 0xffccff : 0xffefa0, sky: 0x150c29,
-      duration: sr ? 920 : 660, zoom: 1, slow: 1, chord: sr ? [220, 330, 440] : [294, 440] };
+    const mark = heroMark(def.id);
+    if (!mark) return;
+    const [, color, light, note] = mark;
+    return { motif, mark, color, light, sky: 0x090923,
+      duration: sr ? 1140 : 940, zoom: 1, slow: 1, chord: sr ? [note, note*1.5, note*2] : [note, note*1.5] };
   }
   const accent = ACCENTS[def.id];
   return accent && { ...accent, motif };
@@ -74,6 +79,7 @@ export class HeroSpecial {
   private readonly shade: Graphics;
   private readonly halo: Phaser.GameObjects.Image;
   private readonly film?: Phaser.GameObjects.Image;
+  private readonly markLayer?: Graphics;
   private elapsed = 0;
   private release = 0;
   private sound = false;
@@ -103,6 +109,10 @@ export class HeroSpecial {
     else audio.fireworkWhistle();
     this.film = filmSprite(scene, this.motif);
     if (this.film) this.root.add(this.film);
+    if (typeof kind === 'object' && kind.mark) {
+      this.markLayer = scene.add.graphics().setName('hero-mark-' + kind.mark[0]);
+      this.root.add(this.markLayer);
+    }
     // 映像の上に、同じ色のドット絵を重ねる：溜めの魔法陣（足元）と、着弾の炸裂。
     if (!this.shared && caster) this.sigil = pixelSprite(scene, this.motif, 'sigil');
     this.burst = pixelSprite(scene, this.motif, 'burst');
@@ -242,6 +252,17 @@ export class HeroSpecial {
     }
     const width = this.hailRadius ? this.hailRadius * cam.zoom * 16 / 6.5
       : this.shared ? (this.motif === 'prism' ? 624 : 520) : 1280;
+    if (accent?.mark && this.markLayer && this.caster) {
+      const x = (this.caster.x - cam.scrollX - cam.width / 2) * cam.zoom - dx;
+      const y = (this.caster.y - cam.scrollY - cam.height / 2) * cam.zoom - dy;
+      this.markLayer.setPosition(x, y - 14).setScale(this.caster.facing < 0 ? -1.22 : 1.22, 1.22);
+      drawHeroMark(this.markLayer, accent.mark, t, beat);
+      this.halo.setPosition(x, y - 88);
+      // 既存の小型映像は、本人の図案を引き立てる背景光だけに使う。
+      this.film?.setTint(color).setPosition(x, y - 70).setFrame(filmFrame(t))
+        .setDisplaySize(width, width * 9 / 16).setAlpha(alpha * .32);
+      return t < 1;
+    }
     this.film?.setFrame(filmFrame(t)).setDisplaySize(width, width * 9 / 16).setAlpha(alpha);
     return t < 1;
   }

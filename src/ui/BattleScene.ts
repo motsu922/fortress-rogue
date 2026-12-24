@@ -50,6 +50,9 @@ import { PILOTS } from '../data/pilots';
 import { DROP_LEGEND_KEY, gearIcon } from './gearIcon';
 import { FONT_JP, css, textJP } from './widgets';
 import { loadPortrait } from './portrait';
+import { PortraitStrike } from './portraitStrike';
+import { portraitKey, portraitUrl, hasPortrait } from '../data/portraits';
+import { SSR_FILMS } from '../data/skillFilms';
 import type { TankId } from '../data/tanks';
 import { WEAPONS } from '../data/weapons';
 import { flashTarget, iaiHits, iaiRoute, smokeLanding } from '../combat/iai';
@@ -261,6 +264,7 @@ export class BattleScene extends Phaser.Scene {
   private acc = 0;
   private hitStop = 0;
   private special?: HeroSpecial;
+  private portraitStrike?: PortraitStrike;
   /** 溜めの間、同じ手の発射・効果・数字をまとめて待たせる。 */
   private castEvents?: BattleEvent[];
   private flashCues: ((progress: number) => void)[] = [];
@@ -345,6 +349,7 @@ export class BattleScene extends Phaser.Scene {
     this.bossFx = undefined;
     this.danger = undefined;
     this.special = undefined;
+    this.portraitStrike = undefined;
     this.flashCues = [];
     this.castEvents = undefined;
     this.lastSpecial = -Infinity;
@@ -393,6 +398,11 @@ export class BattleScene extends Phaser.Scene {
     this.built = built;
     for (const u of built.setup.units) if (u.bossStage) loadChapterBoss(this, u.bossStage);
     requestSkillFilms(this, built.setup.units);
+    for (const id of new Set(built.setup.units.map(u => u.tankId))) {
+      if (Object.hasOwn(SSR_FILMS, id) && hasPortrait(id) && !this.textures.exists(portraitKey(id))) {
+        this.load.image(portraitKey(id), portraitUrl(id));
+      }
+    }
     requestSheets(this, built.setup.units.flatMap(battleSheetKeys), undefined, true);
     // 使い魔の絵も create の前に読む。マリオネッタのからくり騎士のように戦闘の始めに置かれる使い魔が、
     // 読み終わる前に置かれてコード描画のままになっていた（DECISIONS 686）
@@ -2306,6 +2316,10 @@ export class BattleScene extends Phaser.Scene {
     this.effects.update(motionDt * (finishing ? 0.35 : 1));
     this.updateCamera(realDt);
     this.drawBossArt();
+    if (this.portraitStrike && !this.portraitStrike.update(cam, deltaMs)) {
+      this.portraitStrike.destroy();
+      this.portraitStrike = undefined;
+    }
     if (this.special && !this.special.update(cam, deltaMs, this.battle.bloomProgress, this.battle.hailSeconds)) {
       this.special.destroy();
       this.special = undefined;
@@ -3517,7 +3531,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   get specialHudAlpha(): number {
-    return this.special?.hudAlpha ?? 1;
+    return this.portraitStrike ? 0 : this.special?.hudAlpha ?? 1;
   }
 
   private showSpecial(kind: ConstructorParameters<typeof HeroSpecial>[1], caster?: TankState) {
@@ -3535,6 +3549,17 @@ export class BattleScene extends Phaser.Scene {
     switch (e.type) {
       case 'skillUsed': {
         const t = this.tank(e.unitId);
+        const def = this.battle.defOf(t);
+        const accent = signatureAccent(def, e.weaponId);
+        // 開花・花火・一閃の本演出は発射後の別イベント。カットインは発射時に一度だけ。
+        const separate = e.weaponId === 'bloom' || e.weaponId === 'night_fireworks' || e.weaponId === 'smoke_flash';
+        if (this.evMine && def.rarity === 'SSR' && Object.hasOwn(SSR_FILMS, def.id) &&
+            (separate || (accent && this.time.now - this.lastSpecial >= 850)) && this.textures.exists(portraitKey(def.id))) {
+          const ms = accent ? Math.min(690, accent.duration * castBeat(accent.motif)) : 610;
+          this.portraitStrike?.destroy();
+          this.portraitStrike = new PortraitStrike(this, def, weaponLabel(def, e.weaponId, WEAPONS[e.weaponId].name),
+            accent?.color ?? 0xb43866, accent?.light ?? 0xffdf9e, ms);
+        }
         if (e.weaponId === 'bloom') {
           this.views[t.id]?.fire(true);
           this.showSpecial('flower');
@@ -3544,11 +3569,11 @@ export class BattleScene extends Phaser.Scene {
           if (this.cinematic) this.setZoom(this.userZoom, false, true);
           break;
         }
-        const accent = signatureAccent(this.battle.defOf(t), e.weaponId);
         if (!accent || !this.evMine) break;
         if (this.battle.defOf(t).rarity !== 'SSR') {
-          // R・SRは発動の手応えだけ。操作・カメラ・物理を止めない。
-          if (!this.special) {
+          // R・SRの発動は操作・カメラ・物理を止めない。連続した場合は次の技に譲る。
+          if (!this.special || this.special.shared) {
+            this.special?.destroy();
             this.special = new HeroSpecial(this, accent, t);
             this.special.inFlight = () => this.battle.projectiles.some(p => p.ownerId === t.id);
           }
