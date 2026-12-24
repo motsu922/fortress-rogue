@@ -107,7 +107,8 @@ describe('フローラの開花・凍結', () => {
       expect(b.bloomDamage(me, t)).toBeGreaterThan(base);
       // 脆弱は全攻撃の被ダメージ倍率が別に掛かる。
       const one = b.bloomDamage(me, { ...foe, asleep: true });
-      expect(b.bloomDamage(me, t)).toBe(Math.round(one * (1 + (state.vuln ?? 0))));
+      // 丸めの順で1だけずれることがある（攻撃力の数値しだい。DECISIONS 691）
+      expect(Math.abs(b.bloomDamage(me, t) - Math.round(one * (1 + (state.vuln ?? 0))))).toBeLessThanOrEqual(1);
     }
     Object.assign(foe, ...effects);
     me.preyId = foe.id;
