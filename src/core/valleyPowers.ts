@@ -181,7 +181,7 @@ export class ValleyPowers extends ValleyEffects {
     const charged=full && h.def.id==='vulcan' && w.id==='meteor' ? QUIRK.meteor : 1;
     const boost=this.begin(h,m,i)*charged, power=m.power*boost;
     h.skills++;
-    this.g.events.push({kind:'cast',...to,n:this.price(h,i),color:m.color,from,helper:h.index});
+    this.g.events.push({kind:'cast',...to,n:this.price(h,i),color:m.color,from,helper:h.index,skillName:m.name});
     const mates=this.live();
     const emit=()=>this.fx(m,to,radiusFor(m)*2,from);
     const others=mates.filter(t=>t!==h).sort((a,b)=>b.fx.last-a.fx.last);

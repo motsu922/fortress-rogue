@@ -151,6 +151,6 @@ it('技を使うと、カメラ用に使った英雄・費用・着弾する所�
   const cost = g.powers.price(g.heroes[1], 2);
   for (let t = 0; t < 10 / FIXED_DT && g.heroes[1].order; t++) { g.step(); casts.push(...g.events.filter(e => e.kind === 'cast')); g.events.length = 0; }
   expect(casts).toHaveLength(1);
-  expect(casts[0]).toMatchObject({ helper: 1, n: cost });
+  expect(casts[0]).toMatchObject({ helper: 1, n: cost, skillName: g.heroes[1].def.kit!.moves[2].name });
   expect(casts[0].from!.x).toBeCloseTo(g.heroes[1].x, -2);
 });

@@ -93,6 +93,8 @@ export interface ScrollEvent extends Point {
   heroArt?: ValleySkill;
   technique?:import('../data/weapons').WeaponId;
   cone?:number; flower?:boolean; quiet?: boolean;
+  /** 使った技の名前（kind 'cast'） */
+  skillName?: string;
   linkName?: string; linkCount?: number; helper?: number;
   bossArt?: { pattern: NonNullable<ValleyStage['pattern']>; marks: readonly Point[] };
   damage?: { target: Hero | Enemy; critical: boolean };

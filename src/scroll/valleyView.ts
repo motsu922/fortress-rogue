@@ -55,6 +55,8 @@ const breathFrames:Record<string,readonly number[]> = {
 };
 
 // 斜め上から投影した地面・ビルボード・照準はすべて同じカメラを使う。
+/** 技名の吹き出しを出す秒数 */
+const SHOUT = 1.5;
 /** 技のカメラが寄る強さと、見る所の横位置・画面での高さ */
 interface Look { k: number; x: number; up: number }
 /** 技のカメラ（秒・仮の値）。寄る→着弾する所へ動く→当たってから少し見せる→戻る。big は大きく寄る費用（DECISIONS 723） */
@@ -94,6 +96,36 @@ export class ValleyView extends MeadowView {
   /** 技のカメラ。使った英雄に寄り、着弾する所へ動き、戻る */
   private shot: { hero: number; to: Point; cost: number; t: number; hitAt?: number; was?: Look } | undefined;
   private look: Look | undefined;
+  /** 頭上の技名の吹き出し（英雄の番号ごと） */
+  private shouts = new Map<number, { name: string; color: string; t: number }>();
+  private drawShouts(g: ScrollBattle, dt: number) {
+    const c = this.ctx;
+    for (const [i, s] of this.shouts) {
+      s.t += dt;
+      const h = g.heroes[i];
+      if (s.t >= SHOUT || !h?.hp) { this.shouts.delete(i); continue; }
+      const p = this.surface(h), pop = s.t < .12 ? .6 + s.t / .12 * .5 : s.t < .2 ? 1.1 - (s.t - .12) / .08 * .1 : 1;
+      c.save();
+      c.font = this.face.replace('$', '24'); c.textAlign = 'center'; c.textBaseline = 'middle';
+      const w = round(c.measureText(s.name).width / 2) + 14, H = 19, foot = p.y - 92 * p.k;
+      // 画面の端と上の表示にかからない所へ。しっぽだけは本人を指す。
+      const x = clamp(round(p.x), 100 + w, 1270 - w), y = Math.max(166, round(foot - H - 11));
+      c.globalAlpha = clamp((SHOUT - s.t) / .2, 0, 1);
+      c.translate(x, y); c.scale(pop, pop);
+      const tail = clamp(round(p.x) - x, 16 - w, w - 16);
+      const shape = (g: number) => {
+        c.beginPath();
+        c.moveTo(-w - g + 5, -H - g); c.lineTo(w + g - 5, -H - g); c.lineTo(w + g, -H - g + 5); c.lineTo(w + g, H + g - 5); c.lineTo(w + g - 5, H + g);
+        c.lineTo(tail + 8 + g, H + g); c.lineTo(tail, H + 12 + g * 1.5); c.lineTo(tail - 8 - g, H + g);
+        c.lineTo(-w - g + 5, H + g); c.lineTo(-w - g, H + g - 5); c.lineTo(-w - g, -H - g + 5); c.closePath(); c.fill();
+      };
+      c.fillStyle = '#1e0f14'; shape(5);
+      c.fillStyle = s.color; shape(3);
+      c.fillStyle = '#fff6d8'; shape(0);
+      c.fillStyle = '#3a1830'; c.fillText(s.name, 0, 1);
+      c.restore();
+    }
+  }
   /** 技のカメラを除いた、ふだんの見る所 */
   private base = 572;
   /** 技を追う。前の技の着弾を見せている途中なら、費用が上の技だけ割り込む */
@@ -160,6 +192,7 @@ export class ValleyView extends MeadowView {
   dispose() { this.field?.dispose(); }
 
   override receive(events: ScrollEvent[]) {
+    for (const e of events) if (e.kind === 'cast' && e.helper !== undefined && e.skillName) this.shouts.set(e.helper, { name: e.skillName, color: e.color, t: 0 });
     const shot = this.shot;
     if (shot && shot.hitAt === undefined && shot.t >= SHOT.lean && events.some(e => e.damage && 'stats' in e.damage.target && Math.hypot(e.x - shot.to.x, (e.depth ?? 0) - (shot.to.depth ?? 0)) < 170)) shot.hitAt = shot.t;
     // 新しい種類（DECISIONS 717）は既存の小さな演出に置き換える。合図だけのものは描かない。
@@ -173,6 +206,7 @@ export class ValleyView extends MeadowView {
     this.approach=0;
     this.focus = this.base = 572;
     this.shot = this.look = undefined;
+    this.shouts.clear();
     this.finale = undefined;
     this.wonAt = undefined;
     this.punch.t = 0;
@@ -700,6 +734,7 @@ export class ValleyView extends MeadowView {
       c.translate(round((Math.random()*2-1) * a), round((Math.random()*2-1) * a * .7));
     } else this.shakePower = 0;
     this.drawScene(g, dt, aim, swell, look);
+    this.drawShouts(g, realDt);
     c.restore();
   }
 
