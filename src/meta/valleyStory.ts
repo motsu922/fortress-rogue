@@ -5,7 +5,7 @@ import type { ScrollBattle } from '../core/scrollBattle';
 import { dropLevel, legendChance, rollDrop, type GearDrop } from './drops';
 import { BOSS_ARTS } from '../data/bossArts';
 import { weaponIcon } from '../data/icons';
-import { FOES, type BasicKind, type Foe, type Spawn, type ValleyHero, type ValleySkill, type ValleyStage, type ValleyLand, type ValleyBackdrop } from '../data/scroll';
+import { FIELD_FOES, FOES, type BasicKind, type Foe, type Spawn, type ValleyHero, type ValleySkill, type ValleyStage, type ValleyLand, type ValleyBackdrop } from '../data/scroll';
 import { storyStage } from '../data/story';
 import { TANKS, type TankId } from '../data/tanks';
 import { slotGearMods, unitById, type SaveData, type TeamSlot } from './collection';
@@ -119,7 +119,8 @@ export function makeValleyStage(save: SaveData, stageId: string, seed: number): 
     const scale = growth * (boss ? 1 : 1 + Math.max(0,rank-9)*.016);
     const damageScale = scale * (1 + Math.max(0,rank-6)*(boss ? .004 : .010));
     for(let i=0;i<extra;i++) {
-      const id: Foe = (i+k+chapter)%3 ? 'slime' : 'wolf';
+      const local = FIELD_FOES[stage.stageId];
+      const id: Foe = local ? local[(i+k)%local.length] : (i+k+chapter)%3 ? 'slime' : 'wolf';
       const f = FOES[id];
       foes.push({ id,x:x-300+i*59,z:0,stats:{...f,hp:Math.round(f.hp*scale),power:Math.round(f.power*damageScale),exp:0} });
     }

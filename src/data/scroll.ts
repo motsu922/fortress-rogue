@@ -31,10 +31,17 @@ export const FOES = {
   goblin_archer:  { hp: 98, power: 15, speed: 94, reach: 380, radius: 27, exp: 12 },
   goblin_bomber:  { hp: 124, power: 24, speed: 76, reach: 330, radius: 28, exp: 15 },
   orc_warrior:    { hp: 193, power: 30, speed: 98, reach: 67, radius: 35, exp: 19 },
+  // フィールドごとの雑魚（DECISIONS 711。数値は仮）。キノコ坊は速くて脆い、ダンゴムシ騎士は遅くて硬い
+  mob_kinoko:     { hp: 76, power: 12, speed: 138, reach: 50, radius: 22, exp: 8 },
+  mob_dango:      { hp: 168, power: 15, speed: 66, reach: 54, radius: 27, exp: 11 },
   chapter_boss_1: { hp: 3200, power: 48, speed: 53, reach: 128, radius: 78, exp: 120 },
   dragon:         { hp: 5800, power: 63, speed: 48, reach: 143, radius: 91, exp: 240 },
 } as const;
 export type Foe = keyof typeof FOES;
+/** 見下ろしの本編で、その場所に出る取り巻き（無い所はスライムと狼。DECISIONS 711） */
+export const FIELD_FOES: Partial<Record<string, Foe[]>> = {
+  meadow: ['mob_kinoko', 'mob_dango', 'mob_kinoko'],
+};
 export const GATES = [
   { x: 3570, id: 'chapter_boss_1', name: '断崖の族長', warning: '大薙ぎをジャンプでかわそう' },
   { x: 7950, id: 'dragon', name: '紫晶竜', warning: '赤い帯の外へ逃げよう' },

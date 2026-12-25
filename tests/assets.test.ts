@@ -16,7 +16,8 @@ describe('imported sprite sheets', () => {
     const all: [string, any][] = [...Object.entries<any>(manifest.units ?? {}), ...Object.entries<any>(manifest.unused ?? {}).map(([k, d]): [string, any] => [`unused:${k}`, d])];
     for (const [id, d] of all) {
       // 章ボス専用のシート（chapter_boss_N。DECISIONS 660）は魔物の名前ではなく章の番号
-      if (!id.includes(':') && !/^chapter_boss_([1-9]|1[0-2])$/.test(id)) expect(TANKS[id as TankId], id).toBeDefined();
+      // 見下ろしの本編だけの雑魚（mob_*。DECISIONS 711）も魔物の一覧には入れない
+      if (!id.includes(':') && !/^chapter_boss_([1-9]|1[0-2])$/.test(id) && !/^mob_[a-z]+$/.test(id)) expect(TANKS[id as TankId], id).toBeDefined();
       const { w, h } = pngSize(`public/sprites/${d.file}`);
       expect(w % d.frameWidth, id).toBe(0);
       expect(h % d.frameHeight, id).toBe(0);

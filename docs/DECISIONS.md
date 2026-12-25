@@ -5370,3 +5370,13 @@ e2e/meadow.spec.ts で揺れ設定オンの実射と弱点命中を確認（2件
 - src/scroll/valleyView.ts、battleParticles.ts、runtime.ts に連鎖の予告、仲間の名前付き効果、光る軌跡を追加。結果は src/core/battleResult.ts、src/ui/ResultScene.ts、victoryShowcase.ts で各人の連鎖ダメージをMVP判定と表示に戻した。実際に減らしたHPを協力者で割り、余りは先に通した人へ。全体の大技回数は残す。
 - src/scroll/meadow.css と runtime.ts で左上の丸枠と背景を外し、PORTRAIT_FOCUS の目の位置で透過立ち絵の上半身をそろえる。拡大率0.36、目の位置52・39は仮。タップ範囲、レベル・名前・HP・大技の印は維持し、選択時はHPと名前を金色にした。新規画像生成なし。
 - tests/valleyLinks.test.ts で全英雄の連鎖、2人重ね、貫通、追加効果、戦績とリプレイを確認。既存の予約テストで発射待ちにシノが射線に入って追撃したため、tests/drawnAttack.test.ts ではシノを後ろに移し、待機中の通過判定を別に検査。npm test は1,277件成功・18件スキップ。npm run build、単体版作成、Playwright 4件成功。全身絵56枠の切り抜き、844×390の3-6で切り替え、草原で2連鎖の予告と発動を確認。iPhoneの見やすさ、発熱、戦闘バランスは実機確認待ち。
+
+## 711. 草原の新しい雑魚2体（キノコ坊・ダンゴムシ騎士）を試作（2026-12-25）
+
+「敵の種類をもっと増やしたい。各フィールドにあったキャラを複数作って。個性的でコミカルな感じで」。10か所（草原・川辺・丘・渓谷・橋・砦・雪の高原・段々畑・魔物の巣・空の遺跡）に2体ずつ、計20体の案を出し、まず草原の2体で絵柄とコミカルさを見てもらうことになった（利用者の選択）。
+- 調べたこと：ターン制ストーリーの群れは今は止めてある（STORY_SWARM.enabled false）。雑魚が実際に出るのは見下ろしの本編で、取り巻きはどこでもスライムと狼だけだった。
+- 絵：PixelLab で立ち姿（create_image_pro_flash 96px・seed 11・お手本シノ、魔物の文）と5動作（pixminimax 8コマ、south-east）。キノコ坊＝赤い水玉の傘に葉っぱ、出っ歯のにやけ顔。跳ねて歩き、傘で頭突き、胞子をぽふっ、目を回してひっくり返る。ダンゴムシ騎士＝小さすぎる兜に赤い羽根、小枝の剣、得意顔。行進、丸まって転がり体当たり、小枝で決めポーズ、兜が飛んで丸まり転がる。使った回数は立ち姿5×2＋動き5×2＝20回（1回は同時8件の上限で断られ、数えられていない）。残り629回。
+- art/source/pixellab/mob_kinoko・mob_dango（.png・.json・_base・_start）、public/sprites/mob_kinoko.png・mob_dango.png と manifest。コマ選びは json の pick（崩れたコマ、ダンゴムシの倒れの4,3は外した）。表示倍率は0.5。
+- src/data/scroll.ts の FOES に mob_kinoko（HP76・攻撃12・速さ138）と mob_dango（HP168・攻撃15・速さ66）、FIELD_FOES（場所ごとの取り巻き。今は meadow だけ）。src/meta/valleyStory.ts で FIELD_FOES がある場所はスライム・狼の代わりにそれを出す。数値は仮。報酬・経験値は取り巻きなので今までどおり0。
+- 見下ろしの本編だけの雑魚なので TANKS（図鑑・ターン制）には入れていない。tests/assets.test.ts で mob_* を「魔物の名前」の確認から外した。
+- 1-1 の見下ろし戦闘で、右側から2体が味方の方を向いて出てくること、大きさが英雄と釣り合うことを確認。npx tsc、assets・valley・valleyStory のテスト23件成功。
