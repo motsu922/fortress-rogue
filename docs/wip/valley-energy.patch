@@ -1,5 +1,123 @@
+diff --git a/e2e/valley.spec.ts b/e2e/valley.spec.ts
+index 121ecbf..21b2dff 100644
+--- a/e2e/valley.spec.ts
++++ b/e2e/valley.spec.ts
+@@ -13,46 +13,47 @@ async function home(page: Page) {
+ const launch = (page: Page) => page.touchscreen.tap(266, 255);
+ const save = (page: Page) => page.evaluate(() => localStorage.getItem('fortress-rogue.save.v1'));
+ 
+-test('オート中も手動中も通常攻撃を引いて調整でき、指戻し・中断で照準を解除する', async ({ page }) => {
++test('戦いはオート。作戦と技を札で指示でき、一時停止・次の戦闘でも作戦を覚えている', async ({ page }) => {
+   await home(page);
+   await launch(page);
++  await expect(page.locator('#command')).toBeHidden();
+   await page.locator('#go').tap();
+-  const gauge = page.locator('#message.drawing');
+-  await page.mouse.move(617,202);
++  await expect(page.locator('.command')).toHaveCount(3);
++  await expect(page.locator('#mode')).toHaveText('技 指示');
++  // 作戦：1人だけ変える → 全員を変える
++  await page.getByRole('button',{ name:'ミントの作戦　バランス' }).tap();
++  await expect(page.locator('.choice')).toHaveCount(6);
++  await page.getByRole('button',{ name:'作戦　守る', exact:true }).tap();
++  await expect(page.locator('#picker')).toBeHidden();
++  await expect(page.locator('.command .style b')).toHaveText(['バランス','守る','バランス']);
++  await page.getByRole('button',{ name:'全員の作戦を選ぶ' }).tap();
++  await page.getByRole('button',{ name:'作戦　遠くから', exact:true }).tap();
++  await expect(page.locator('.command .style b')).toHaveText(['遠くから','遠くから','遠くから']);
++  // 技：待ち時間中に押すと予約、もう一度で取消。長押しは説明だけ
++  const skill = page.locator('.command .order.cool').last();
++  const handle = (await skill.elementHandle())!;
++  await handle.tap();
++  await expect.poll(() => handle.evaluate(e => e.classList.contains('queued'))).toBe(true);
++  await handle.tap();
++  await expect.poll(() => handle.evaluate(e => e.classList.contains('queued'))).toBe(false);
++  const b = (await handle.boundingBox())!;
++  await page.mouse.move(b.x+b.width/2,b.y+b.height/2);
+   await page.mouse.down();
+-  await page.mouse.move(529,202,{ steps:3 });
+-  await expect(gauge).toContainText('シノ');
++  await expect(page.locator('#detail')).toBeVisible();
+   await page.mouse.up();
+-  await expect(gauge).toHaveCount(0);
+-  await expect(page.locator('#mode')).toHaveText('AUTO');
+-  for (const name of ['シノ','ミント','ルミナ']) {
+-    await page.getByRole('button',{ name:name+'を操作' }).tap();
+-    await expect(page.locator('#attack')).toBeVisible();
+-    await expect(page.locator('.member.selected')).toHaveAccessibleName(name+'を操作');
+-    const b = (await page.locator('#attack').boundingBox())!;
+-    const x = b.x+b.width/2, y = b.y+b.height/2;
+-    await page.mouse.move(x,y);
+-    await page.mouse.down();
+-    await page.mouse.move(x-44,y,{ steps:3 });
+-    await expect(gauge).toContainText(name);
+-    await expect(gauge).toContainText('強さ 34%');
+-    await page.mouse.move(x-142,y);
+-    await expect(gauge).toContainText('強さ 100%');
+-    if (name==='シノ') {
+-      await page.mouse.move(x-2,y);
+-      await expect(gauge).toHaveCount(0);
+-    }
+-    if (name==='ミント') await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+-    await page.mouse.up();
+-    if (name==='ミント') await page.getByRole('button',{ name:'続ける' }).tap();
+-    await expect(gauge).toHaveCount(0);
+-  }
++  await expect(page.locator('#detail')).toBeHidden();
++  expect(await handle.evaluate(e => e.classList.contains('queued'))).toBe(false);
++  await page.locator('#mode').tap();
++  await expect(page.locator('#mode')).toHaveText('技 おまかせ');
+   await page.locator('#pause').tap();
+   await page.getByRole('button',{ name:'ホームへ' }).tap();
+-  await expect(page.locator('#valley-trial')).toHaveCount(0);
++  await launch(page);
++  await page.locator('#go').tap();
++  await expect(page.locator('.command .style b')).toHaveText(['遠くから','遠くから','遠くから']);
++  await expect(page.locator('#mode')).toHaveText('技 おまかせ');
+ });
+ 
+-test('ホームから見下ろし版を試遊し、手動操作・再開・終了後に本編を操作できる', async ({ page }) => {
++test('ホームから見下ろし版を試遊し、作戦の一覧・再開・終了後に本編を操作できる', async ({ page }) => {
+   const errors: string[] = [];
+   page.on('pageerror', error => errors.push(error.message));
+   await home(page);
+@@ -64,13 +65,10 @@ test('ホームから見下ろし版を試遊し、手動操作・再開・終
+   await expect(page.locator('#valley-trial')).toHaveCount(0);
+   await launch(page);
+   await page.locator('#go').tap();
+-  await page.getByRole('button', { name: 'シノを操作' }).tap();
+-  await expect(page.locator('#stick')).toBeVisible();
+-  await expect(page.locator('#left')).toBeHidden();
+-  await page.locator('#attack').tap();
+-  await page.locator('#mode').tap();
+-  await expect(page.locator('#stick')).toBeHidden();
++  await page.locator('.member').first().tap();
++  await expect(page.locator('#picker')).toBeVisible();
+   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
++  await expect(page.locator('#picker')).toBeHidden();
+   await page.getByRole('button', { name: '続ける' }).tap();
+   await page.locator('#pause').tap();
+   await page.getByRole('button', { name: 'ホームへ' }).tap();
+diff --git a/e2e/valleyStory.spec.ts b/e2e/valleyStory.spec.ts
+index d963d06..ea4d0b2 100644
+--- a/e2e/valleyStory.spec.ts
++++ b/e2e/valleyStory.spec.ts
+@@ -54,12 +54,7 @@ test('ストーリーの会話→編成→途中離脱→見下ろしで勝利
+   await expect(page.locator('.member small')).toHaveText(['Lv.1','Lv.1','Lv.1']);
+   const initial = await read(page);
+   await page.locator('#go').tap();
+-  await page.getByRole('button',{ name:'アルトを操作' }).tap();
+-  await expect(page.locator('#attack small')).toHaveText('特攻');
+-  await expect(page.locator('#skill2 small')).toHaveText('突き飛ばし');
+-  await expect(page.locator('#skill small')).toHaveText('誓いの盾');
+-  const meter=(await page.locator('#meter').boundingBox())!;
+-  expect(meter.x+meter.width).toBeLessThan((await page.locator('#jump').boundingBox())!.x);
++  await expect(page.locator('.command .order small')).toHaveText(['跳ね矢','拡散矢','突き飛ばし','誓いの盾','癒しの光','聖光']);
+   await page.locator('#pause').tap();
+   await expect(page.getByText('パッシブ【かばう】Lv1')).toBeVisible();
+   await page.getByRole('button',{ name:'編成に戻る' }).tap();
 diff --git a/scroll.html b/scroll.html
-index a3fdd58..0049205 100644
+index a3fdd58..1281836 100644
 --- a/scroll.html
 +++ b/scroll.html
 @@ -27,7 +27,6 @@
@@ -22,12 +140,12 @@ index a3fdd58..0049205 100644
        <div id="cutin" hidden><img alt=""><b></b><small></small></div>
        <div id="banner" hidden><b></b><small></small></div>
 -      <div id="start"><div>仲間の顔をタップで手動操作</div><button class="gold" id="go">出 撃　▶</button></div>
-+      <div id="start"><div>戦いはオート。カードを切って技を出そう</div><button class="gold" id="go">出 撃　▶</button></div>
++      <div id="start"><div>戦いはオート。作戦と技を指示しよう</div><button class="gold" id="go">出 撃　▶</button></div>
      </div>
      <div id="overlay" hidden><section id="panel"></section></div>
    </main>
 diff --git a/src/core/scrollBattle.ts b/src/core/scrollBattle.ts
-index 2cad30e..7ad170e 100644
+index 2cad30e..04bf40d 100644
 --- a/src/core/scrollBattle.ts
 +++ b/src/core/scrollBattle.ts
 @@ -4,11 +4,14 @@ import { GEAR_LOW_HP } from '../data/gear';
@@ -37,79 +155,125 @@ index 2cad30e..7ad170e 100644
 -import { heroState, enemyState, kind as basicKind, unit, type HeroState, type EnemyState } from './valleyEffects';
 +import { heroState, enemyState, kind as basicKind, normal, unit, type HeroState, type EnemyState } from './valleyEffects';
  import { ValleyPowers } from './valleyPowers';
-+import { ValleyCards } from './valleyCards';
-+import { CARDS } from '../data/valleyCards';
  import { Rng } from './rng';
  import { inSlash, isArc, planBasic, powerFor, type DrawnAttack } from './drawnAttack';
  import { EMPTY_TERRAIN, liftAt, lineBlocked, pushOut, steer, wallAt } from './valleyTerrain';
++import { ARMOR, throughArmor } from '../data/foeArmor';
++import { ENERGY, RHYTHMS, rhythmOf } from '../data/valleyEnergy';
 +import { STYLES, STYLE_FX, type BattleStyle } from '../data/battleStyles';
  import { BOSS_GAP, BOSS_MOVE, bossRotation, type BossMove } from '../data/bossMoves';
  
  export interface Point { x: number; z: number; depth?: number }
-@@ -18,6 +21,11 @@ type ValleyInput =
+@@ -18,6 +21,12 @@ type ValleyInput =
    | { kind:'draw'; shot:DrawnAttack }
    /** 発射ボタン・引く指で狙っている英雄（-1で解除）。狙う間は足を止める（DECISIONS 717） */
    | { kind:'hold'; index:number }
-+  /** 作戦の指示、カードを使う戦闘の開始・カードを切る・引き直し、技をおまかせにするか（DECISIONS 720） */
++  /** 作戦の指示、技の指示（待っている同じ技をもう一度で取消）、技をおまかせにするか（DECISIONS 720） */
 +  | { kind:'style'; index:number; style:BattleStyle }
-+  | { kind:'cards' | 'redraw' }
-+  | { kind:'card'; id:number; at?:Point }
++  | { kind:'order'; index:number; slot:number; at?:Point }
 +  | { kind:'skillAuto'; on:boolean }
++  /** 共有エネルギーの戦闘にする（始まりに1回） */
++  | { kind:'energy' }
    | { kind:'skill'; at?:Point; slot?:number }
    | { kind:'move'; x:number; depth:number; attack:boolean };
  
-@@ -33,6 +41,8 @@ export interface Body extends Point {
+@@ -33,6 +42,8 @@ export interface Body extends Point {
    swing: number; casting: boolean; cooldown: number; dead: number;
  }
  export interface Hero extends Body {
-+  /** 作戦と、切ったカードの順番待ち（DECISIONS 720） */
-+  style: BattleStyle; orders: { slot: number; at?: Point; cost: number; wait: number }[]; styleWait: number;
++  /** 作戦と、指示されて待っている技（DECISIONS 720） */
++  style: BattleStyle; order?: { slot: number; at?: Point; turn: number }; styleWait: number;
    fx:HeroState; form:boolean; wait:number[]; dashTime:number;
    def: ValleyHero; healed: number; prevented: number; shield: number; buff: number;
    pending?: DrawnAttack;
-@@ -113,6 +123,9 @@ export class ScrollBattle {
+@@ -49,6 +60,8 @@ export interface Hero extends Body {
+ export interface Enemy extends Body {
+   fx:EnemyState; slow: number; slowTime: number; vuln: number;
+   stats: FoeStats; sprite: string; rewardIndex?: number; frozen: number;
++  /** 甲殻の敵が、英雄ごとに最後に削られた時刻 */
++  shellHit: number[];
+   id: Foe; killer?: number; boss: boolean; awake: boolean; knock: number; tell: number; aim: Point;
+   /** 空を飛ぶ高さ（飛ばない敵は0） */
+   air: number;
+@@ -113,6 +126,12 @@ export class ScrollBattle {
    holding = -1;
    /** 今の一撃が手動か。手動の一撃と技だけが連鎖する（DECISIONS 717） */
    manualNow = false;
-+  /** 技をおまかせにするか。カードの戦闘では、おまかせがカードを切る（DECISIONS 720） */
++  /** 英雄が自分の判断で技を使うか。false なら指示された技だけ使う（DECISIONS 720） */
 +  skillAuto = true;
-+  cards?: ValleyCards;
++  /** 3人で共有するエネルギー。undefined なら技ごとの待ち時間で使う従来の決まり */
++  energy?: number;
++  private orderTurn = 0;
++  private mendWait = 0;
    /** 直進・近接の一撃がどちら側から来たか。盾持ちの正面判定に使う */
    private guardFrom?: number;
    /** ボスの今の技と予告の長さ。怒り（HP半分以下）で技が増え、間が短くなる */
-@@ -164,7 +177,7 @@ export class ScrollBattle {
+@@ -164,7 +183,7 @@ export class ScrollBattle {
        ...makeValleyHero(effectiveTankDef(p.id)),hp:p.hp,color:p.color,
      })) : PARTY);
      this.heroes = party.map((p, index) => ({
 -      fx:heroState(),form:false,wait:[],dashTime:0,
-+      fx:heroState(),form:false,wait:[],dashTime:0,style:'balance' as BattleStyle,styleWait:0,orders:[] as Hero['orders'],
++      fx:heroState(),form:false,wait:[],dashTime:0,style:'balance' as BattleStyle,styleWait:0,
        ...body(386 - 114 * index, 0, p.hp, 1), index, def:p, vz:0, grounded:true, skill:index*1.4,
        damage:0, links:0, chainDamage:0, encore:false, recover:0, mvx:0, mvd:0, hurt:0, kills:0, healed:0, prevented:0, shield:0, buff:0,
        evade:0, dash:0, skills:0, dashX:0, dashDepth:0,
-@@ -237,6 +250,11 @@ export class ScrollBattle {
+@@ -176,7 +195,7 @@ export class ScrollBattle {
+       const stats = f.stats ?? FOES[f.id];
+       return {
+         ...body(f.x, f.z, stats.hp, -1), id:f.id, sprite:f.sprite ?? FOE_SPRITE[f.id] ?? f.id, stats, rewardIndex:f.rewardIndex,
+-        boss:f.boss ?? GATES.some(g=>g.id===f.id), fx:enemyState(), awake:false, knock:0, slow:0, slowTime:0, vuln:0, tell:0, frozen:0, aim:{ x:0,z:0 },
++        boss:f.boss ?? GATES.some(g=>g.id===f.id), fx:enemyState(), shellHit:[], awake:false, knock:0, slow:0, slowTime:0, vuln:0, tell:0, frozen:0, aim:{ x:0,z:0 },
+         air:valley && (stats as FoeStats).ai === 'flier' ? 72 : 0, rush:0, rushTell:0, rushX:0, rushDepth:0, rammed:0, vx:0, vd:0,
+       };
+     });
+@@ -237,6 +256,21 @@ export class ScrollBattle {
        case 'dodge': this.dodge(); break;
        case 'skill': this.manualNow = true; this.skill(this.hero,action.at,action.slot); this.manualNow = false; break;
        case 'hold': this.holding = this.valley && this.heroes[action.index]?.hp ? action.index : -1; break;
 +      case 'style': { const h=this.heroes[action.index]; if (h) h.style = action.style; break; }
++      case 'energy':
++        if (this.energy !== undefined) break;
++        this.energy = ENERGY.start;
++        for (const h of this.heroes) {
++          h.skill = 0; h.wait.fill(0);
++          if (h.def.kit?.moves.some((m, i) => i && m.w.mastery?.effect === 'opening')) this.energy = Math.min(ENERGY.max, this.energy + ENERGY.opening);
++        }
++        break;
 +      case 'skillAuto': this.skillAuto = action.on; break;
-+      case 'cards': this.cards ??= new ValleyCards(this); break;
-+      case 'card': this.cards?.play(action.id, action.at); break;
-+      case 'redraw': this.cards?.redraw(); break;
++      case 'order': {
++        const h=this.heroes[action.index], { slot, at }=action;
++        if (h && alive(h) && slot >= 1 && slot < (h.def.kit?.moves.length ?? 0)) h.order = !at && h.order?.slot === slot ? undefined : { slot, at, turn:this.orderTurn++ };
++        break;
++      }
        case 'draw': {
          // 離した瞬間の立ち位置から、引いた向きと強さで撃ち直す（狙う間も時間は少しずつ進むため）。
          const s=action.shot, h=this.heroes[s.owner];
-@@ -320,12 +338,24 @@ export class ScrollBattle {
+@@ -315,17 +349,37 @@ export class ScrollBattle {
+     }
+   }
+ 
+-  target(h: Hero, ranged: boolean) {
++  /** blow：これから出す攻撃1回の威力のめやす。防御に合う相手を選ぶのに使う */
++  target(h: Hero, ranged: boolean, blow = h.def.power) {
+     let score = Infinity, target: Enemy | undefined;
      for (const e of this.enemies) {
        if (!alive(e) || !e.awake) continue;
        const d = near(h, e) + (e.x + 36 < h.x ? 100 : 0)
 -        + (!ranged && e.z > h.z + 85 ? 360 : 0) - (ranged && e.z > 0 ? 122 : 0);
 +        + (!ranged && e.z > h.z + 85 ? 360 : 0) - (ranged && e.z > 0 ? 122 : 0)
-+        + this.styleBias(h, e);
++        + this.styleBias(h, e) + this.armorBias(e, blow);
        if (d < score) { score = d; target = e; }
      }
      return target;
    }
  
++  /** 弾かれる重装は後回し、貫けるなら先に。甲殻に大技を使うのは避ける（DECISIONS 720） */
++  private armorBias(e: Enemy, blow: number) {
++    const a = e.stats.armor;
++    if (a?.kind === 'plate') return blow > a.value ? -220 : 400;
++    return a?.kind === 'shell' && blow > 200 ? 260 : 0;
++  }
++
 +  /** 作戦ごとの狙う相手の好み（小さいほど狙う） */
 +  private styleBias(h: Hero, e: Enemy) {
 +    switch (h.style) {
@@ -124,7 +288,7 @@ index 2cad30e..7ad170e 100644
    damageEvent(target: Hero | Enemy, n: number, critical: boolean) {
      this.events.push({ kind: 'number', n, color: '', ...raised(target, 0), damage: { target, critical } });
    }
-@@ -335,6 +365,7 @@ export class ScrollBattle {
+@@ -335,11 +389,24 @@ export class ScrollBattle {
      if (!alive(e) || this.state!=='play' || this.choosing) return;
      raw=this.powers.damageFor(h,e,raw,move,head);
      if(raw<=0) return;
@@ -132,7 +296,25 @@ index 2cad30e..7ad170e 100644
      const crit = this.random.next() < .13;
      const gear = h.def.gear;
      const bonus = (by?.length ? gear?.chainDmg ?? 0 : 0) + (e.boss ? gear?.boss ?? 0 : 0) + (h.hp <= h.maxHp*GEAR_LOW_HP ? gear?.lowAtk ?? 0 : 0)
-@@ -353,6 +384,7 @@ export class ScrollBattle {
+       + (distance(h,e) > 300 ? gear?.far ?? 0 : distance(h,e) < 135 ? gear?.near ?? 0 : 0);
+-    const amount = Math.round(raw * (1+e.vuln) * (1+bonus) * (1 + (this.level - 1) * .085) * (crit ? 1.6 : 1));
++    const full = Math.round(raw * (1+e.vuln) * (1+bonus) * (1 + (this.level - 1) * .085) * (crit ? 1.6 : 1));
++    if (e.stats.armor?.kind === 'shell') {
++      // 散弾のように同じ瞬間に当たる弾は、何発でも1回と数える。
++      if (this.time - (e.shellHit[h.index] ?? -1) < ARMOR.sameHit) return;
++      e.shellHit[h.index] = this.time;
++    }
++    const amount = throughArmor(e.stats.armor, full, this.energy !== undefined && move && move !== normal(h) ? RHYTHMS[rhythmOf(h.def.id)].hits : 1);
++    if (!amount) {
++      // 重装に弾かれた：弱体の印は使わずに残す（DECISIONS 720）。
++      e.hit = .05;
++      this.damageEvent(e, 0, false);
++      return;
++    }
+     if(!move?.w.warhead.bloom) e.vuln=0;
+     const actual=Math.min(e.hp, amount);
+     h.damage += actual;
+@@ -353,6 +420,7 @@ export class ScrollBattle {
      this.chain = 2;
      this.best = Math.max(this.best, ++this.combo);
      this.damageEvent(e, amount, crit||head);
@@ -140,7 +322,7 @@ index 2cad30e..7ad170e 100644
      if (alive(e)) return;
      e.tell = 0;
      this.powers.slain(e,h);
-@@ -395,13 +427,26 @@ export class ScrollBattle {
+@@ -395,13 +463,26 @@ export class ScrollBattle {
      }
    }
  
@@ -168,15 +350,16 @@ index 2cad30e..7ad170e 100644
      const guard = this.heroes.find(ally => alive(ally) && ally.shield > 0 && distance(ally,h) <= 290);
      const covered = guard ? Math.round(incoming*.55) : 0;
      if (guard) guard.prevented += covered;
-@@ -415,6 +460,7 @@ export class ScrollBattle {
+@@ -414,7 +495,7 @@ export class ScrollBattle {
+     h.hurt += amount;
      h.hp -= amount;
      if (!h.hp) {
-       h.pending = undefined;
-+      h.orders.length = 0;
+-      h.pending = undefined;
++      h.pending = undefined; h.order = undefined;
        if (this.holding === h.index) this.holding = -1;
        h.downBy = h.lastHit;
        if (h.downBy) this.events.push({ kind:'down', x:h.x, depth:h.depth, z:0, n:0, color:'#fff', down:{ hero:h.index, by:h.downBy } });
-@@ -658,6 +704,7 @@ export class ScrollBattle {
+@@ -658,6 +739,7 @@ export class ScrollBattle {
      h.shield = Math.max(0,h.shield-DT);
      h.buff = Math.max(0,h.buff-DT);
      h.recover = Math.max(0,h.recover-DT);
@@ -184,7 +367,7 @@ index 2cad30e..7ad170e 100644
      if (h.pending) {
        // 発射まで足元を動かさない。オートの行動で引いた一撃を上書きしない。
        this.land(h);
-@@ -675,6 +722,9 @@ export class ScrollBattle {
+@@ -675,6 +757,9 @@ export class ScrollBattle {
      const cfg = h.def;
      const range = target ? distance(target, h) - target.stats.radius : Infinity;
      const inRange = target && range < (h.form?145:cfg.reach) && (basicKind(h) !== 'slash' || Math.abs(middle(target) - h.z - 37) < 60 + target.stats.radius);
@@ -194,7 +377,7 @@ index 2cad30e..7ad170e 100644
      let move = 0;
      if (controlled) {
        move = this.axis;
-@@ -687,15 +737,15 @@ export class ScrollBattle {
+@@ -687,15 +772,15 @@ export class ScrollBattle {
        }
      } else {
        // 戦列だけを入れ替え、操作ボタン・経験値は編成順に固定する。
@@ -209,11 +392,11 @@ index 2cad30e..7ad170e 100644
        const needsHeal = cfg.art==='heal' && this.heroes.some(a=>alive(a) && a.hp < a.maxHp*.83);
        const group = () => this.enemies.filter(e => e.awake && alive(e) && Math.abs(e.x - target!.x) < 250).length >= (this.stage ? 2 : 3);
 -      if (h.def.kit ? this.powers.auto(h,target,range) : h.skill <= 0 && h.swing <= 0 && (needsHeal ||
-+      if (h.def.kit ? !this.cards && this.skillAuto && this.powers.auto(h,target,range) : this.skillAuto && h.skill <= 0 && h.swing <= 0 && (needsHeal ||
++      if (h.def.kit ? this.skillAuto && this.powers.auto(h,target,range) : this.skillAuto && h.skill <= 0 && h.swing <= 0 && (needsHeal ||
           (target && cfg.art!=='heal' && range < (cfg.basic==='slash' ? 254 : cfg.art==='burst' ? 310 : 454) &&
            (target.boss || group() || (this.stage && this.kills+1===this.enemies.length))))) {
          if(!h.def.kit) this.skill(h);
-@@ -717,11 +767,17 @@ export class ScrollBattle {
+@@ -717,11 +802,17 @@ export class ScrollBattle {
      if (move && h.swing === 0 && !dashing) h.face = Math.sign(move);
      const speed = (controlled ? 290 : h.x < lead - 260 ? 282 : 194) * (cfg.speed ?? 1)*(this.powers.inside(h,'bridge')?1.4:1);
      if (this.valley) {
@@ -232,30 +415,30 @@ index 2cad30e..7ad170e 100644
        // オートの味方はボスの予告円から外へ歩く（薙ぎ払いの大円はジャンプに任せる）。
        if (!controlled && !dashing && this.warning > 0 && !this.sweep) {
          const r = this.flameRadius + 26;
-@@ -755,6 +811,67 @@ export class ScrollBattle {
+@@ -755,6 +846,67 @@ export class ScrollBattle {
      this.land(h);
    }
  
-+  /** 切ったカードの技を順に出す。届かない間は寄る相手を返す（DECISIONS 720）。 */
++  gainEnergy(n: number) { if (this.energy !== undefined) this.energy = Math.min(ENERGY.max, this.energy + n); }
++
++  /** 指示された技を、使えるようになり次第出す。届かない間は寄る相手を返す（DECISIONS 720）。 */
 +  private runOrder(h: Hero): Enemy | undefined {
-+    const o = h.orders[0];
-+    if (!o || h.swing > 0) return;
-+    if (this.powers.reason(h, o.slot, false)) {
-+      // 切った後で条件が外れた札は、少し待ってエナジーを返す。
-+      if ((o.wait += DT) > CARDS.giveUp) { h.orders.shift(); this.cards?.gain(o.cost); }
-+      return;
++    const o = h.order;
++    if (!o || h.swing > 0 || this.powers.reason(h, o.slot)) return;
++    if (this.energy !== undefined) {
++      // 先に指示された技の分は残しておく（後から押した安い技に使われ続けないように）。
++      const kept = this.heroes.reduce((n, a) => n + (a !== h && a.order && a.order.turn < o.turn && !this.powers.reason(a, a.order.slot) ? this.powers.price(a, a.order.slot) : 0), 0);
++      if (this.energy < this.powers.price(h, o.slot) + kept) return;
 +    }
 +    let at = o.at;
 +    const reach = this.powers.reachOf(h, o.slot);
 +    if (!at && reach !== Infinity) {
-+      const target = this.target(h, true);
++      const target = this.target(h, true, this.powers.blow(h, o.slot));
 +      if (!target) return;
 +      if (distance(target, h) - target.stats.radius > reach) return target;
 +      at = raised(target, 34);
 +    }
-+    h.orders.shift();
-+    // カードはエナジーで払うので、技ごとの待ち時間は使わない。
-+    h.skill = 0; h.wait[o.slot] = 0;
++    h.order = undefined;
 +    this.manualNow = true;
 +    this.skill(h, at, o.slot);
 +    this.manualNow = false;
@@ -300,7 +483,16 @@ index 2cad30e..7ad170e 100644
    /** 予告開始時に固定する。予告とダメージで同じ円の集合を使い、重なっても一度だけ当たる。 */
    private bossMarks(e: Enemy): Point[] {
      const team = this.heroes.filter(alive);
-@@ -906,7 +1023,7 @@ export class ScrollBattle {
+@@ -858,7 +1010,7 @@ export class ScrollBattle {
+     for (const side of [-1, 1]) {
+       const x = clamp(e.x - 90, 36, this.edge), depth = clamp(e.depth + side * 120, VALLEY.front, VALLEY.back);
+       this.enemies.push({
+-        ...body(x, 0, stats.hp, -1), depth, id, sprite:template?.sprite ?? id, stats, boss:false, awake:true, knock:0, fx:enemyState(),
++        ...body(x, 0, stats.hp, -1), depth, id, sprite:template?.sprite ?? id, stats, boss:false, awake:true, knock:0, fx:enemyState(), shellHit:[],
+         slow:0, slowTime:0, vuln:0, tell:0, frozen:0, aim:{ x:0, z:0 }, air:stats.ai === 'flier' ? 72 : 0,
+         rush:0, rushTell:0, rushX:0, rushDepth:0, rammed:0, vx:0, vd:0,
+       });
+@@ -906,7 +1058,7 @@ export class ScrollBattle {
        const low = e.rushTell > 0 || e.rush > 0 || e.tell > 0 || e.swing > 0;
        e.air += ((low ? 16 : 72) - e.air) * Math.min(1, DT * 9);
      }
@@ -309,146 +501,39 @@ index 2cad30e..7ad170e 100644
      if (!target) return;
      if (e.slowTime>0 && (e.slowTime-=DT)<=0) e.slow=0;
      if(e.fx.sleep>0) return;
-@@ -1120,6 +1237,7 @@ export class ScrollBattle {
+@@ -1120,6 +1272,12 @@ export class ScrollBattle {
        return;
      }
      if(this.valley) {
-+      this.cards?.tick();
++      this.mendWait += DT;
++      if (this.mendWait >= ARMOR.mend) {
++        this.mendWait = 0;
++        for (const e of this.enemies) if (alive(e) && e.awake && e.stats.armor?.kind === 'shell') e.hp = Math.min(e.maxHp, e.hp + 1);
++      }
++      if (this.energy !== undefined) this.gainEnergy(DT / ENERGY.sec * (this.perk === 1 ? ENERGY.star : 1));
        this.powers.tick();
        if(this.choosing || this.state!=='play') return;
        this.links.tick();
-diff --git a/src/core/valleyCards.ts b/src/core/valleyCards.ts
-new file mode 100644
-index 0000000..08de724
---- /dev/null
-+++ b/src/core/valleyCards.ts
-@@ -0,0 +1,108 @@
-+import { FIXED_DT as DT } from '../data/balance';
-+import { CARDS, cardCost, cardKind } from '../data/valleyCards';
-+import { onField } from './valleyEffects';
-+import { Rng } from './rng';
-+import type { Point, ScrollBattle } from './scrollBattle';
-+
-+export interface Card { id: number; hero: number; slot: number; cost: number }
-+
-+/** 山札・手札・捨札とエナジー。戦闘と同じ固定ステップで進むので、入力の記録から再計算できる（DECISIONS 720）。 */
-+export class ValleyCards {
-+  energy: number = CARDS.energyStart;
-+  readonly hand: Card[] = [];
-+  deck: Card[] = [];
-+  discard: Card[] = [];
-+  private drawWait = CARDS.drawSec;
-+  private autoWait = .8;
-+  private readonly rng: Rng;
-+
-+  constructor(private readonly g: ScrollBattle) {
-+    this.rng = new Rng((g.stage?.seed ?? 700) ^ 0x5ca1ab1e);
-+    let id = 0;
-+    for (const h of g.heroes) h.def.kit?.moves.forEach((m, slot) => {
-+      if (slot) for (let i = 0; i < CARDS.copies; i++) this.deck.push({ id: id++, hero: h.index, slot, cost: cardCost(m, slot) });
-+    });
-+    this.shuffle();
-+    // 「開幕から使える」技は、最初の手札に必ず1枚入る。
-+    for (const h of g.heroes) h.def.kit?.moves.forEach((m, slot) => {
-+      const i = m.w.mastery?.effect === 'opening' ? this.deck.findIndex(c => c.hero === h.index && c.slot === slot) : -1;
-+      if (slot && i >= 0) this.deck.push(...this.deck.splice(i, 1));
-+    });
-+    while (this.hand.length < CARDS.hand && this.draw());
-+  }
-+
-+  private shuffle() {
-+    for (let i = this.deck.length - 1; i > 0; i--) {
-+      const j = this.rng.int(0, i);
-+      [this.deck[i], this.deck[j]] = [this.deck[j], this.deck[i]];
-+    }
-+  }
-+  private draw() {
-+    if (!this.deck.length) { this.deck = this.discard; this.discard = []; this.shuffle(); }
-+    const c = this.deck.pop();
-+    if (c) this.hand.push(c);
-+    return !!c;
-+  }
-+
-+  move(c: Card) { return this.g.heroes[c.hero].def.kit!.moves[c.slot]; }
-+  gain(n: number) { this.energy = Math.min(CARDS.energyMax, this.energy + n); }
-+
-+  /** 切れない理由。切れるなら空 */
-+  reason(c: Card) {
-+    const h = this.g.heroes[c.hero];
-+    if (!h.hp) return '使用不可';
-+    return this.g.powers.reason(h, c.slot, false) || (this.energy < c.cost ? 'エナジー不足' : '');
-+  }
-+
-+  play(id: number, at?: Point) {
-+    const i = this.hand.findIndex(c => c.id === id), c = this.hand[i];
-+    if (!c || this.reason(c)) return false;
-+    this.energy -= c.cost;
-+    this.hand.splice(i, 1);
-+    this.discard.push(c);
-+    this.g.heroes[c.hero].orders.push({ slot: c.slot, at, cost: c.cost, wait: 0 });
-+    return true;
-+  }
-+
-+  redraw() {
-+    if (this.energy < CARDS.redraw || !(this.deck.length + this.discard.length)) return false;
-+    this.energy -= CARDS.redraw;
-+    const old = this.hand.splice(0);
-+    while (this.hand.length < CARDS.hand && (this.deck.length || this.discard.length)) this.draw();
-+    this.discard.push(...old);
-+    // 山札が足りなければ、今捨てた札からも引く。
-+    while (this.hand.length < CARDS.hand && this.draw());
-+    this.drawWait = CARDS.drawSec;
-+    return true;
-+  }
-+
-+  tick() {
-+    this.gain(DT / CARDS.energySec);
-+    // 倒れた英雄の札は抜ける。
-+    const live = (c: Card) => this.g.heroes[c.hero].hp > 0;
-+    if (!this.hand.every(live)) this.hand.splice(0, this.hand.length, ...this.hand.filter(live));
-+    if (this.g.heroes.some(h => !h.hp)) { this.deck = this.deck.filter(live); this.discard = this.discard.filter(live); }
-+    if (this.hand.length >= CARDS.hand) this.drawWait = CARDS.drawSec;
-+    else if ((this.drawWait -= DT) <= 0) { this.drawWait = CARDS.drawSec; this.draw(); }
-+    if (this.g.skillAuto && (this.autoWait -= DT) <= 0) { this.autoWait = .6; this.auto(); }
-+  }
-+
-+  /** おまかせ：傷ついていれば回復、敵がいれば作戦に合う札・強い札から切る。 */
-+  private auto() {
-+    const g = this.g;
-+    if (!g.enemies.some(onField)) return;
-+    const hurt = g.heroes.some(h => h.hp && h.hp < h.maxHp * .75);
-+    let best: Card | undefined, score = 0;
-+    for (const c of this.hand) {
-+      const h = g.heroes[c.hero], m = this.move(c);
-+      if (g.powers.reason(h, c.slot, false) || h.orders.length) continue;
-+      const kind = cardKind(m);
-+      if (kind === 'heal' && !hurt) continue;
-+      if (m.w.warhead.turret && g.powers.pets.some(p => p.h === h)) continue;
-+      const n = c.cost + (kind === 'heal' ? 8 : 0) + (g.powers.suits(h, m) ? 2 : 0);
-+      if (n > score) { score = n; best = c; }
-+    }
-+    if (best) this.play(best.id);
-+    else if (this.energy > CARDS.energyMax - 1) this.redraw();
-+  }
-+}
 diff --git a/src/core/valleyEffects.ts b/src/core/valleyEffects.ts
-index d5862f3..abe3bdd 100644
+index d5862f3..7032060 100644
 --- a/src/core/valleyEffects.ts
 +++ b/src/core/valleyEffects.ts
 @@ -2,6 +2,8 @@ import { FIXED_DT as DT } from '../data/balance';
  import { TEAM_PLAY } from '../data/synergies';
  import { FIELD_PULSE, SANCTUARY_SAVE } from '../data/weapons';
  import { triggeredKeg } from '../data/control';
-+import { CARDS } from '../data/valleyCards';
++import { ENERGY } from '../data/valleyEnergy';
 +import { STYLES } from '../data/battleStyles';
  import { COVER_REDUCTION } from '../data/tanks';
  import { VALLEY } from '../data/scroll';
  import { ACTION_SEC as TURN, type ValleyMove } from '../data/valleyKit';
-@@ -48,7 +50,11 @@ export class ValleyEffects {
+@@ -48,7 +50,13 @@ export class ValleyEffects {
    readonly fields:Field[]=[];
    private readonly tasks:{wait:number; run:()=>void}[]=[];
    constructor(protected readonly g:ScrollBattle) {}
 -  protected later(wait:number,run:()=>void) { this.tasks.push({wait,run}); }
++  /** 出している最中の技の、払ったエネルギーに応じた倍率（技の回復に掛ける。出していなければ0） */
++  protected casting=0;
 +  protected later(wait:number,run:()=>void) {
 +    // 指示した技は、少し遅れて飛ぶ弾も連鎖する（DECISIONS 720）。
 +    const manual=this.g.manualNow;
@@ -457,26 +542,26 @@ index d5862f3..abe3bdd 100644
    clear() { this.fields.length=0; this.pets.length=0; this.tasks.length=0; }
    protected live() { return this.g.heroes.filter(a=>a.hp>0); }
    protected foes(at:Point,r:number) {
-@@ -78,6 +84,8 @@ export class ValleyEffects {
+@@ -78,6 +86,8 @@ export class ValleyEffects {
      h.fx.actions=Math.max(h.fx.actions,actions);
    }
    protected hasten(h:Hero,amount:number) {
-+    // カードの戦闘では、技の待ち時間が縮む分をエナジーで渡す（3人で分け合うので1/3）。
-+    this.g.cards?.gain(amount/CARDS.energySec/3);
++    // 技の待ち時間が縮む効果は、共有エネルギーで渡す（3人で分け合うので1/3）。
++    this.g.gainEnergy(amount/ENERGY.sec/3);
      h.cooldown=Math.max(0,h.cooldown-amount);
      h.skill=Math.max(0,h.skill-amount);
      h.wait=h.wait.map(n=>Math.max(0,n-amount));
-@@ -90,7 +98,8 @@ export class ValleyEffects {
+@@ -90,7 +100,8 @@ export class ValleyEffects {
      if(!a.hp || a.hp>=a.maxHp) return;
      const d=unit(h);
      const bonus=!regen ? (d?.supportMult??1)*(a.hp<=a.maxHp/2 ? d?.lowHpHealMult??1 : 1) : 1;
 -    const n=Math.min(a.maxHp-a.hp,Math.round(value*bonus*(1+(a.def.gear?.healRecv??0))));
-+    const card=this.g.cards && this.g.manualNow && !regen ? CARDS.power : 1;
-+    const n=Math.min(a.maxHp-a.hp,Math.round(value*bonus*card*(1+(a.def.gear?.healRecv??0))));
++    const paid=this.casting && !regen ? this.casting : 1;
++    const n=Math.min(a.maxHp-a.hp,Math.round(value*bonus*paid*(1+(a.def.gear?.healRecv??0))));
      if(n<=0) return;
      if(a!==h && a.def.id==='life_mage') a.fx.storedLoss=Math.max(a.fx.storedLoss,1-a.hp/a.maxHp);
      h.healed+=n; a.hp+=n;
-@@ -122,7 +131,7 @@ export class ValleyEffects {
+@@ -122,7 +133,7 @@ export class ValleyEffects {
        const rival=source && this.g.heroes.find(t=>t.hp && t.fx.duel?.e===source);
        const duel=rival && rival!==h ? rival.fx.duel!.others:1;
        const sanctuary=this.fields.find(z=>z.kind==='sanctuary' && gap2(z,h)<=z.radius);
@@ -485,6 +570,16 @@ index d5862f3..abe3bdd 100644
          (this.g.perk===2 ? .6:1));
        const block=Math.min(n,f.barrier);
        f.barrier-=block; h.prevented+=block;
+@@ -187,7 +198,8 @@ export class ValleyEffects {
+     if(wh.magnetize) f.magnet=Math.min(4,f.magnet+wh.magnetize);
+     if(!e.boss && d.soulReap && (w.leap || w.cast==='soulChain' || w.cast==='abyss')) f.soul={owner:h.index,time:d.soulReap.turns*TURN};
+     if(head) {
+-      if(d.headshotKill && !e.boss) return Math.max(raw,e.hp);
++      // 自動の狙いは頭に当たりやすいので、共有エネルギーの戦闘では弱った敵へのとどめだけにする（DECISIONS 720）。
++      if(d.headshotKill && !e.boss && (this.g.energy===undefined || e.hp<=e.maxHp*ENERGY.finish)) return Math.max(raw,e.hp);
+       raw*=1.5+(d.weaponHeadAdd?.[w.id]??0)+(d.weakPointBonus??0);
+     }
+     return raw;
 diff --git a/src/core/valleyLinks.ts b/src/core/valleyLinks.ts
 index 64e26a1..5328638 100644
 --- a/src/core/valleyLinks.ts
@@ -503,38 +598,33 @@ index 64e26a1..5328638 100644
  
    pull(e:Enemy,at:Point,strength:number) {
 diff --git a/src/core/valleyPowers.ts b/src/core/valleyPowers.ts
-index 3847317..d25a6c1 100644
+index 3847317..07e1369 100644
 --- a/src/core/valleyPowers.ts
 +++ b/src/core/valleyPowers.ts
 @@ -1,6 +1,7 @@
  import { ACTION_SEC as TURN, SKILL_SCALE, type ValleyMove } from '../data/valleyKit';
  import { TEAM_PLAY } from '../data/synergies';
  import { FIELD_PULSE, HAIL } from '../data/weapons';
-+import { CARDS } from '../data/valleyCards';
++import { ENERGY, RHYTHMS, energyOf, rhythmOf } from '../data/valleyEnergy';
  import { bloomPower } from '../data/control';
  import { coverHeal } from '../data/skillLevels';
  import { VALLEY } from '../data/scroll';
-@@ -33,12 +34,13 @@ export class ValleyPowers extends ValleyEffects {
-       if(summon) this.addPet(h,summon,{...pos(h),x:h.x+65});
-     }
+@@ -46,6 +47,10 @@ export class ValleyPowers extends ValleyEffects {
+     if(w.warhead.bloom && !this.g.enemies.some(onField)) return '敵が必要';
+     return '';
    }
--  reason(h:Hero,i:number):string {
-+  /** 使えない理由。cooling=false なら待ち時間を見ない（カードはエナジーで払う） */
-+  reason(h:Hero,i:number,cooling=true):string {
-     const m=h.def.kit?.moves[i];
-     if(!m || !h.hp) return '使用不可';
-     const w=m.w,d=unit(h)!;
-     if(i===2 && d.fieldForm && !h.form) return d.fieldForm.element==='fire'?'炎の上で':'氷の上で';
--    if(waitFor(h,i)>0) return Math.ceil(waitFor(h,i))+'秒';
-+    if(cooling && waitFor(h,i)>0) return Math.ceil(waitFor(h,i))+'秒';
-     if(w.cast==='wrathBurst' && !h.fx.wrath) return '被弾後';
-     if(w.volleyMult && !w.selfShield && !this.pets.some(p=>p.hp>0 && p.h.hp)) return '召喚後';
-     if(w.carry && !this.live().some(a=>a!==h && gap2(a,h)<=155)) return '仲間の近くで';
-@@ -57,12 +59,22 @@ export class ValleyPowers extends ValleyEffects {
++  /** 技のエネルギー。技ごとの待ち時間の戦闘では0 */
++  price(h:Hero,i:number) { return this.g.energy===undefined ? 0 : energyOf(h.def.id,h.def.kit!.moves[i]).cost; }
++  /** 技1回の威力のめやす（防御に合う相手を選ぶため） */
++  blow(h:Hero,i:number) { const m=h.def.kit!.moves[i]; return m.power*(this.g.energy===undefined ? 1 : energyOf(h.def.id,m).power); }
+   aim(h:Hero,i:number,at?:Point) {
+     const m=h.def.kit!.moves[i], w=m.w;
+     if(w.cast==='rescue') return pos(lowest(this.live().filter(t=>t!==h))??h);
+@@ -57,16 +62,29 @@ export class ValleyPowers extends ValleyEffects {
      return { x:cap(h.x+(target.x-h.x)*fraction,36,this.g.edge+85),
        depth:cap(h.depth+((target.depth??0)-h.depth)*fraction,VALLEY.front,VALLEY.back),z:34 };
    }
-+  /** 切ったカードの技がオートの狙いで届く距離。相手が要らない技は Infinity（DECISIONS 720） */
++  /** 指示された技がオートの狙いで届く距離。相手が要らない技は Infinity（DECISIONS 720） */
 +  reachOf(h:Hero,i:number) {
 +    const m=h.def.kit!.moves[i],w=m.w,a=w.warhead;
 +    if(w.cast==='hail') return radiusFor(m);
@@ -550,11 +640,19 @@ index 3847317..d25a6c1 100644
      const moves=h.def.kit!.moves;
      const ally=lowest(this.live());
 -    const need=ally.hp/ally.maxHp<.85;
++    const e=this.g.energy;
++    // 共有エネルギー：指示された技を優先し、ふだんは強い技の分までためる。
++    if(e!==undefined && (this.g.heroes.some(a=>a.order) || e<ENERGY.autoSave && ally.hp/ally.maxHp>.55)) return false;
 +    const need=ally.hp/ally.maxHp<(h.style==='heal'?.95:.85);
      // 優先順位は状況で変わる。準備技を使った直後に条件を満たした大技を選べる。
      let choice=-1, score=0;
      for(let i=1;i<moves.length;i++) {
-@@ -88,15 +100,28 @@ export class ValleyPowers extends ValleyEffects {
+-      if(this.reason(h,i)) continue;
++      if(this.reason(h,i) || this.price(h,i)>(e??0)) continue;
+       const m=moves[i], w=m.w, a=w.warhead;
+       let priority=i+1;
+       if(a.heal||a.zone?.kind==='heal') {if(!need) continue; priority=12;}
+@@ -88,15 +106,28 @@ export class ValleyPowers extends ValleyEffects {
        if(w.warhead.turret && this.pets.some(p=>p.h===h)) continue;
        if(unit(h)?.fieldForm?.cast===w.id && h.form) continue;
        if(w.cast==='wrathBurst') priority=8;
@@ -565,7 +663,7 @@ index 3847317..d25a6c1 100644
      return this.cast(h,choice);
    }
 +  /** 技をおまかせにしたとき、作戦に合う技を先に選ぶ */
-+  suits(h:Hero,m:ValleyMove) {
++  private suits(h:Hero,m:ValleyMove) {
 +    const w=m.w,a=w.warhead;
 +    switch(h.style) {
 +      case 'guard': return !!(w.teamShield||w.selfShield||w.entryShield||a.wall||a.vineWall||a.shield||a.buff?.shield||w.instant?.kind==='sanctuary');
@@ -579,13 +677,35 @@ index 3847317..d25a6c1 100644
      const w=m.w,f=h.fx,d=unit(h)!;
      let power=(h.form ? d.fieldForm!.attack : 1)*(h.buff||h.encore?1.3:1)*
        (this.g.perk===0?1.4:1)*(f.actions?f.boost:1);
-+    if(this.g.cards && i) power*=CARDS.power;
++    if(this.g.energy!==undefined && i) power*=energyOf(h.def.id,m).power;
      if(f.actions>0 && !w.lifeFlame && !w.hideSelf && --f.actions===0) f.boost=1;
      if(w.warhead.rekindle) {
        power*=1+Math.max(f.storedLoss,1-h.hp/h.maxHp)*w.warhead.rekindle;
+@@ -126,6 +157,11 @@ export class ValleyPowers extends ValleyEffects {
+   }
+   cast(h:Hero,i:number,at?:Point) {
+     if(i<1||this.g.state!=='play'||this.g.choosing||this.reason(h,i)) return false;
++    if(this.g.energy!==undefined) {
++      if(this.g.energy<this.price(h,i)) return false;
++      this.g.energy-=this.price(h,i);
++    }
++    this.casting=this.g.energy===undefined ? 0 : energyOf(h.def.id,h.def.kit!.moves[i]).power;
+     const m=h.def.kit!.moves[i], w=m.w, a=w.warhead, d=unit(h)!;
+     const to=this.aim(h,i,at),from=pos(h,36);
+     h.face=Math.sign(to.x-h.x)||h.face;
+@@ -332,7 +368,8 @@ export class ValleyPowers extends ValleyEffects {
+       });
+     }
+     // 自分にも掛かる待ち時間短縮で、今使った技自身を連打できないようにする。
+-    const cd=m.reuse*(this.g.perk===1 ? .6:1);
++    this.casting=0;
++    const cd=this.g.energy===undefined ? m.reuse*(this.g.perk===1 ? .6:1) : RHYTHMS[rhythmOf(h.def.id)].recast;
+     if(i===h.def.kit!.moves.length-1) h.skill=cd;
+     else h.wait[i]=cd;
+     return true;
 diff --git a/src/data/battleStyles.ts b/src/data/battleStyles.ts
 new file mode 100644
-index 0000000..f403b8a
+index 0000000..4984ceb
 --- /dev/null
 +++ b/src/data/battleStyles.ts
 @@ -0,0 +1,26 @@
@@ -594,15 +714,15 @@ index 0000000..f403b8a
 + * deal＝与えるダメージ、take＝受けるダメージ、rank＝隊列の前後（小さいほど前）、aggro＝敵から見た近さの補正（負なら狙われやすい）。
 + */
 +export type BattleStyle = 'balance' | 'attack' | 'guard' | 'heal' | 'range' | 'ailment';
-+export interface StyleDef { name: string; mark: string; info: string; color: string; deal: number; take: number; rank: number; aggro: number }
++export interface StyleDef { name: string; info: string; color: string; deal: number; take: number; rank: number; aggro: number }
 +
 +export const STYLES: Record<BattleStyle, StyleDef> = {
-+  balance: { name: 'バランス', mark: '衡', info: '状況を見てふつうに戦う', color: '#d9c48c', deal: 1, take: 1, rank: 0, aggro: 0 },
-+  attack: { name: '攻める', mark: '攻', info: '前に出て弱った敵から倒す。受けるダメージも増える', color: '#ff7a55', deal: 1.2, take: 1.25, rank: -4, aggro: -30 },
-+  guard: { name: '守る', mark: '守', info: '先頭で敵を引きつけ、受けるダメージを減らす', color: '#6db6ff', deal: .75, take: .65, rank: -10, aggro: -170 },
-+  heal: { name: '回復', mark: '癒', info: '通常攻撃が当たると、一番弱った仲間が回復', color: '#79e08e', deal: .6, take: 1, rank: 6, aggro: 30 },
-+  range: { name: '遠くから', mark: '遠', info: '敵から離れて戦い、危ない攻撃は回避する', color: '#8fe3e6', deal: .9, take: 1, rank: 10, aggro: 90 },
-+  ailment: { name: '状態異常', mark: '毒', info: '通常攻撃で毒と鈍足。かかっていない敵を狙う', color: '#c891ff', deal: .95, take: 1, rank: 0, aggro: 0 },
++  balance: { name: 'バランス', info: '状況を見てふつうに戦う', color: '#d9c48c', deal: 1, take: 1, rank: 0, aggro: 0 },
++  attack: { name: '攻める', info: '前に出て弱った敵から倒す。受けるダメージも増える', color: '#ff7a55', deal: 1.2, take: 1.25, rank: -4, aggro: -30 },
++  guard: { name: '守る', info: '先頭で敵を引きつけ、受けるダメージを減らす', color: '#6db6ff', deal: .75, take: .65, rank: -10, aggro: -170 },
++  heal: { name: '回復', info: '通常攻撃が当たると、一番弱った仲間が回復', color: '#79e08e', deal: .6, take: 1, rank: 6, aggro: 30 },
++  range: { name: '遠くから', info: '敵から離れて戦い、危ない攻撃は回避する', color: '#8fe3e6', deal: .9, take: 1, rank: 10, aggro: 90 },
++  ailment: { name: '状態異常', info: '通常攻撃で毒と鈍足。かかっていない敵を狙う', color: '#c891ff', deal: .95, take: 1, rank: 0, aggro: 0 },
 +};
 +export const STYLE_IDS = Object.keys(STYLES) as BattleStyle[];
 +export const isStyle = (v: unknown): v is BattleStyle => typeof v === 'string' && Object.hasOwn(STYLES, v);
@@ -616,7 +736,7 @@ index 0000000..f403b8a
 +  range: { ranged: 230, melee: 175, dodge: 3 },
 +} as const;
 diff --git a/src/data/bossMoves.ts b/src/data/bossMoves.ts
-index b4bfaf4..3bf97a5 100644
+index b4bfaf4..39cd7bb 100644
 --- a/src/data/bossMoves.ts
 +++ b/src/data/bossMoves.ts
 @@ -11,11 +11,11 @@
@@ -628,56 +748,181 @@ index b4bfaf4..3bf97a5 100644
 -  sweep: { windup: 1.3, name: '薙ぎ払い', hint: 'ジャンプか円の外へ', color: '#ffd64a', power: 2.6 },
 -  volley: { windup: 1.2, name: '落石', hint: '足元の円から出よう', color: '#c58cff', power: 2.1 },
 -  summon: { windup: 1.1, name: '呼び出し', hint: '手下が来る', color: '#74e6ff', power: 0 },
-+  sig: { windup: 1.55, name: '', hint: '守りと回復のカードを残そう', color: '#ff4a3a', power: 3 },
++  sig: { windup: 1.55, name: '', hint: '守りと回復の技を準備', color: '#ff4a3a', power: 3 },
 +  charge: { windup: 1.05, name: '突進', hint: '「遠くから」はよけやすい', color: '#ff9a2e', power: 2.6 },
 +  sweep: { windup: 1.3, name: '薙ぎ払い', hint: '「遠くから」で離れよう', color: '#ffd64a', power: 2.6 },
-+  volley: { windup: 1.2, name: '落石', hint: '回復のカードを残そう', color: '#c58cff', power: 2.1 },
-+  summon: { windup: 1.1, name: '呼び出し', hint: '手下が来る。範囲のカードを残そう', color: '#74e6ff', power: 0 },
++  volley: { windup: 1.2, name: '落石', hint: '回復の技を準備', color: '#c58cff', power: 2.1 },
++  summon: { windup: 1.1, name: '呼び出し', hint: '手下が来る。範囲の技を準備', color: '#74e6ff', power: 0 },
  };
  
  /** 技の順番。sweep が得意技のボスは薙ぎ払いを重ねない。 */
-diff --git a/src/data/valleyCards.ts b/src/data/valleyCards.ts
+diff --git a/src/data/foeArmor.ts b/src/data/foeArmor.ts
 new file mode 100644
-index 0000000..068fade
+index 0000000..f4e93d7
 --- /dev/null
-+++ b/src/data/valleyCards.ts
-@@ -0,0 +1,25 @@
-+import type { ValleyMove } from './valleyKit';
-+
-+/** 見下ろし戦闘のカード（DECISIONS 720、数値はすべて仮）。山札は編成した英雄の技、1技につき copies 枚。 */
-+export const CARDS = {
-+  copies: 2, hand: 5,
-+  energyMax: 6, energyStart: 3,
-+  /** エナジーが1たまる秒数、減った手札に1枚入るまでの秒数、引き直しの代金 */
-+  energySec: 1.5, drawSec: 1.1, redraw: 1,
-+  /** 1枚の重み：待ち時間で打つより回数が減る分、威力と回復を上げる */
-+  power: 1.5,
-+  /** 打てない状況になった予約を戻すまでの秒数 */
-+  giveUp: 5,
++++ b/src/data/foeArmor.ts
+@@ -0,0 +1,41 @@
++/**
++ * 見下ろし戦闘の敵の防御（DECISIONS 720、数値は仮）。編成で答えを変えさせるための3種類。
++ *  shell（甲殻）：何を当てても1ずつ（技は型ごとの手数ぶん）。HPは「当てる回数」で、放っておくと戻る。軽技の英雄が得意
++ *  plate（重装）：value 以下のダメージを弾く。大技の一撃で貫く
++ *  hide（厚皮）：1回ごとに value を引く（最低1）
++ */
++export type ArmorKind = 'shell' | 'plate' | 'hide';
++export interface Armor { kind: ArmorKind; value: number }
++export const ARMORS: Record<ArmorKind, { name: string; color: string; tip: string; good: string }> = {
++  shell: { name: '甲殻', color: '#7fe3ff', tip: '1ずつしか通らず、殻が戻る。手数で削ろう', good: '軽技' },
++  plate: { name: '重装', color: '#ffb35c', tip: '弱い攻撃を弾く。大技で貫こう', good: '大技' },
++  hide: { name: '厚皮', color: '#c9e07a', tip: '1回ごとにダメージが減る。軽い連打は不利', good: '標準・大技' },
++};
++const SHELL = /^(mob_dango|mob_crab|mob_scarab|mob_hermit)$/;
++const PLATE = /^(mob_frost|golem|cyclops|abyss_knight|shadow_guard|drax|dragonblood|dragonblood_giant|guardian)$/;
++const HIDE = /^(mob_cactus|mob_ram|orc_warrior|orc_chief|troll|dragonblood_soldier|dragonbone_warrior|earth_drake|crystal_king)$/;
++export const ARMOR = {
++  /** この順番のステージから出る（0 = 1-1）。重装は、大技を持つルミナが加わった後 */
++  from: { shell: 1, plate: 6, hide: 6 },
++  /** 甲殻のHP（当てる回数）。取り巻き・主な敵 */
++  hits: [10, 22], hitsPerRank: .06,
++  /** 甲殻が1戻るまでの秒数。手数が足りないと倒しきれない */
++  mend: 1.5,
++  /** この秒数の間に同じ英雄が当てた弾は1回と数える */
++  sameHit: .12,
++  /** 重装が弾くダメージの上限と、ステージが進むごとの伸び。弾くのでHPは少なめ */
++  limit: 200, limitPerRank: 2, plateHp: .8,
++  hide: 14, hidePerRank: .35,
 +} as const;
 +
-+/** 強い技ほど高い。待ち時間（reuse）が元。 */
-+export function cardCost(m: ValleyMove, slot: number) {
-+  return Math.min(3, Math.max(1, Math.round(m.reuse / 3.6) - (slot === 1 ? 1 : 0)));
++export function armorOf(id: string, rank: number): Armor | undefined {
++  const kind: ArmorKind | undefined = SHELL.test(id) ? 'shell' : PLATE.test(id) ? 'plate' : HIDE.test(id) ? 'hide' : undefined;
++  if (!kind || rank < ARMOR.from[kind]) return;
++  return { kind, value: kind === 'plate' ? Math.round((ARMOR.limit + rank * ARMOR.limitPerRank) / 10) * 10 : kind === 'hide' ? Math.round(ARMOR.hide + rank * ARMOR.hidePerRank) : 1 };
 +}
-+export type CardKind = 'attack' | 'heal' | 'guard' | 'support';
-+export const CARD_KIND: Record<CardKind, { name: string; color: string }> = {
-+  attack: { name: '攻撃', color: '#e0593f' }, heal: { name: '回復', color: '#43ad62' },
-+  guard: { name: '守り', color: '#3e84d6' }, support: { name: '補助', color: '#a565d8' },
-+};
-+export const cardKind = (m: ValleyMove): CardKind =>
-+  m.art === 'heal' ? 'heal' : m.art === 'shield' ? 'guard' : m.art === 'rally' ? 'support' : 'attack';
-diff --git a/src/scroll/cardHand.ts b/src/scroll/cardHand.ts
++/** 防御に合わせたHP。hp は防御が無いときの値、main は報酬を持つ主な敵 */
++export const armoredHp = (a: Armor | undefined, hp: number, rank: number, main: boolean) =>
++  a?.kind === 'shell' ? Math.round(ARMOR.hits[main ? 1 : 0] * (1 + rank * ARMOR.hitsPerRank * .5)) : a?.kind === 'plate' ? Math.round(hp * ARMOR.plateHp) : hp;
++/** 実際に通るダメージ。0 は弾かれた */
++export const throughArmor = (a: Armor | undefined, n: number, hits = 1) =>
++  !a ? n : a.kind === 'shell' ? Math.min(hits, n) : a.kind === 'plate' ? (n <= a.value ? 0 : n) : Math.max(1, n - a.value);
+diff --git a/src/data/scroll.ts b/src/data/scroll.ts
+index c784051..9237622 100644
+--- a/src/data/scroll.ts
++++ b/src/data/scroll.ts
+@@ -21,7 +21,8 @@ export interface ValleyRunMods {
+ /** 見下ろしの敵の動き（DECISIONS 717）。charger＝予告線のあと突進、archer＝距離をとって山なりに撃つ、
+  * bomber＝着弾円つきの投げ弾、shield＝正面の直進攻撃を防ぐ、flier＝空を飛ぶ（山なりの爆発が届かない） */
+ export type FoeAi = 'melee' | 'charger' | 'archer' | 'bomber' | 'shield' | 'flier';
+-export interface FoeStats { hp: number; power: number; speed: number; reach: number; radius: number; exp: number; ai?: FoeAi }
++import type { Armor } from './foeArmor';
++export interface FoeStats { hp: number; power: number; speed: number; reach: number; radius: number; exp: number; ai?: FoeAi; armor?: Armor }
+ export type ValleyLand = 'meadow' | 'autumn' | 'ruins' | 'ice' | 'ash';
+ export type ValleyBackdrop = 'dayMeadow' | 'sunsetCanyon' | 'skyRuins' | 'snowField' | 'graveyard'
+   | 'twilightHighland' | 'desertRuins' | 'monsterLair' | 'volcano';
+diff --git a/src/data/valleyEnergy.ts b/src/data/valleyEnergy.ts
 new file mode 100644
-index 0000000..f56601e
+index 0000000..da8027c
 --- /dev/null
-+++ b/src/scroll/cardHand.ts
-@@ -0,0 +1,191 @@
++++ b/src/data/valleyEnergy.ts
+@@ -0,0 +1,59 @@
++import type { ValleyMove } from './valleyKit';
++
++/** 見下ろし戦闘の、3人で共有するエネルギー（DECISIONS 720、数値はすべて仮）。時間でたまり、技のコストに払う。 */
++export const ENERGY = {
++  max: 10, start: 4,
++  /** 1たまるまでの秒数 */
++  sec: .6,
++  /** 待ち時間で使うより技の回数が減る分、1回の威力と回復を上げる */
++  power: 1.5,
++  /** 習熟「開幕から使える」技の英雄1人につき、始まりのエネルギーに足す量 */
++  opening: 2,
++  /** 星の紋章で、エネルギーのたまる速さに掛ける倍率 */
++  star: 1.25,
++  /** 弓使いの「頭に当てると即死」が効く、敵の残りHPの割合 */
++  finish: .35,
++  /** おまかせは、ここまでためてから使う（仲間が危ない時の回復はすぐ） */
++  autoSave: 7,
++} as const;
++
++/** 技の型。cost：コストの倍率、gain：1エネルギーあたりの強さ、recast：同じ技を続けて出せるまでの秒数、
++ * hits：甲殻の敵に1回当てたときに削れる数（手数）。 */
++export type Rhythm = 'quick' | 'steady' | 'heavy';
++export const RHYTHMS: Record<Rhythm, { name: string; info: string; cost: number; gain: number; recast: number; hits: number }> = {
++  // 威力がコストに比例するので、1エネルギーあたりはどの型もほぼ同じ。違いは手数・一撃・出しやすさ。
++  quick: { name: '軽技', info: '安い技を続けて出せる', cost: .6, gain: 1.08, recast: 1.8, hits: 3 },
++  steady: { name: '標準', info: '扱いやすい', cost: 1, gain: 1, recast: 3, hits: 2 },
++  heavy: { name: '大技', info: 'ためて大きな一撃', cost: 1.55, gain: 1, recast: 5, hits: 1 },
++};
++const QUICK = ['storm', 'phantom', 'shadow_hunter', 'cat_blades', 'hood_sword', 'quick_gunner', 'acrobat', 'shadow_assassin',
++  'frost_witch', 'marionetta', 'moon_huntress', 'crimson_sword', 'harmonia', 'smoke_alchemist', 'baldo', 'sakura_miko', 'setsuna'];
++const HEAVY = ['vulcan', 'phantom_mirage', 'iron_gunner', 'magic_marksman', 'cannon_princess', 'moon_witch', 'commander', 'abyss_knight',
++  'dragonblood', 'star_princess', 'firework_maker', 'glen', 'zakar', 'storm_dragoon', 'life_mage', 'apprentice_mage', 'powder_alchemist',
++  'shino', 'seraph_knight'];
++const TYPE = new Map<string, Rhythm>([...QUICK.map(id => [id, 'quick'] as const), ...HEAVY.map(id => [id, 'heavy'] as const)]);
++export const rhythmOf = (hero: string): Rhythm => TYPE.get(hero) ?? 'steady';
++
++/** 測った1エネルギーあたりの強さが外れていた技だけ、威力に掛ける補正（DECISIONS 720 の測定） */
++const TUNE: Record<string, number> = {
++  // 敵が固まると全弾が当たる範囲技
++  'firework_maker:starmine': .5, 'firework_maker:night_fireworks': .55, 'star_princess:airstrike': .55, 'zakar:airstrike': .7,
++  'glen:fire_field': .6, 'glen:flame_wave': .62, 'iron_gunner:drill_shot': .85, 'crimson_sword:crimson_slash': .85, 'marionetta:puppet_thread': .85,
++  // 弾が散る・効果が控えめで、コストに見合わなかった技
++  'storm:split': 2.5, 'storm:bouncer': 1.2, 'gambler:rail': 1.5, 'gambler:bouncer': 1.15, 'vulcan:thunder': 1.3, 'medic:holy': 1.2,
++  'quick_gunner:triple_shot': 1.35, 'quick_gunner:flash_bomb': 1.2, 'olga:thunder': 1.3, 'abyss_knight:abyss_call': 1.25,
++  'shadow_hunter:root_arrow': 1.2, 'drax_hunter:terrain': 1.4, 'cat_blades:swap_blade': 1.15, 'baldo:knock_strike': 1.15,
++};
++/** 威力が型で変わらない技のうち、標準のコストでは安すぎた技 */
++const COST: Record<string, number> = { 'powder_alchemist:powder_keg': 4 };
++
++/** 効果が威力で決まる技か。守り・補助・設置は効果の大きさが変わらないので、型に関係なく標準のコストにする。 */
++export const scales = (m: ValleyMove) => m.art !== 'shield' && m.art !== 'rally' && (m.power > 0 || !!m.w.warhead.heal);
++
++/** 技のコスト（2〜9）と、その分の威力の倍率。威力はコストに比例させ、費用対効果を揃える。 */
++export function energyOf(hero: string, m: ValleyMove) {
++  const r = RHYTHMS[rhythmOf(hero)], base = Math.min(8, Math.max(2, m.reuse / 1.8));
++  if (!scales(m)) return { cost: COST[hero + ':' + m.w.id] ?? Math.round(base), power: ENERGY.power };
++  const cost = Math.min(9, Math.max(2, Math.round(base * r.cost)));
++  return { cost, power: ENERGY.power * r.gain * cost / base * (TUNE[hero + ':' + m.w.id] ?? 1) };
++}
+diff --git a/src/meta/valleyStory.ts b/src/meta/valleyStory.ts
+index 9365297..8435b2b 100644
+--- a/src/meta/valleyStory.ts
++++ b/src/meta/valleyStory.ts
+@@ -6,6 +6,7 @@ import { dropLevel, legendChance, rollDrop, type GearDrop } from './drops';
+ import { BOSS_ARTS } from '../data/bossArts';
+ import { makeValleyHero } from '../data/valleyKit';
+ import { FIELD_FOES, FOES, PACE, type FoeAi, type FoeStats, type Foe, type Spawn, type ValleyHero, type ValleyStage, type ValleyLand, type ValleyBackdrop } from '../data/scroll';
++import { armorOf, armoredHp } from '../data/foeArmor';
+ import { storyStage } from '../data/story';
+ import { TANKS, type TankDef } from '../data/tanks';
+ import { slotGearMods, unitById, type SaveData, type TeamSlot } from './collection';
+@@ -92,12 +93,14 @@ export function makeValleyStage(save: SaveData, stageId: string, seed: number):
+       // 2組目からは空を飛ぶ取り巻きも混ぜる（山なりの爆発が届かず、直進の弾で落とす相手）。
+       const flier = rank >= 2 && i === extra-1 && k % 2 === 1;
+       const id: Foe = flier ? 'mob_harpy' : local ? local[(i+k)%local.length] : (i+k+chapter)%3 ? 'slime' : 'wolf';
+-      const f = FOES[id];
+-      foes.push({ id,x:x-300+i*59,z:0,stats:{...f,hp:Math.round(f.hp*scale*PACE.foeHp),power:Math.round(f.power*damageScale*PACE.foePower),exp:0} });
++      const f = FOES[id], armor = armorOf(id,rank);
++      foes.push({ id,x:x-300+i*59,z:0,stats:{...f,armor,hp:armoredHp(armor,Math.round(f.hp*scale*PACE.foeHp),rank,false),power:Math.round(f.power*damageScale*PACE.foePower),exp:0} });
+     }
++    const armor = big ? undefined : armorOf(enemy.id,rank);
+     foes.push({
+       id:type, sprite:big ? 'chapter_boss_'+chapter : enemy.id, x,z:0, boss:big, rewardIndex:enemy.i,
+-      stats:{ ...base, ...(ai === 'flier' ? { reach:60, speed:Math.max(base.speed,150) } : {}), ai, exp:0, hp:Math.round((big ? 3400*PACE.bossHp : (260+Math.min(220,def.maxHp*.09))*PACE.foeHp)*scale),
++      stats:{ ...base, ...(ai === 'flier' ? { reach:60, speed:Math.max(base.speed,150) } : {}), ai, armor, exp:0,
++        hp:armoredHp(armor,Math.round((big ? 3400*PACE.bossHp : (260+Math.min(220,def.maxHp*.09))*PACE.foeHp)*scale),rank,true),
+         power:Math.round((big ? 70 : base.power*1.8)*damageScale*PACE.foePower),radius:big ? 83 : 33 },
+     });
+   }
+diff --git a/src/scroll/commandBar.ts b/src/scroll/commandBar.ts
+new file mode 100644
+index 0000000..b70324c
+--- /dev/null
++++ b/src/scroll/commandBar.ts
+@@ -0,0 +1,198 @@
 +import { STYLES, STYLE_IDS, type BattleStyle } from '../data/battleStyles';
-+import { CARDS, CARD_KIND, cardKind } from '../data/valleyCards';
-+import type { Card } from '../core/valleyCards';
 +import type { Point, ScrollBattle } from '../core/scrollBattle';
 +import type { ValleyMove } from '../data/valleyKit';
++import { ENERGY, RHYTHMS, rhythmOf } from '../data/valleyEnergy';
++import { waitFor } from '../core/valleyPowers';
 +
 +interface Options {
 +  root: HTMLElement;
@@ -689,116 +934,112 @@ index 0000000..f56601e
 +  /** 画面の指の位置を戦場の場所へ */
 +  ground: (e: PointerEvent) => Point;
 +  style: (index: number, style: BattleStyle) => void;
-+  play: (card: Card, at?: Point) => void;
-+  redraw: () => void;
-+  /** 切れない札に触れたときの説明 */
-+  refuse: (reason: string) => void;
++  order: (index: number, slot: number, at?: Point) => void;
 +  sound: () => void;
 +}
-+interface View { card: Card; el: HTMLButtonElement; why: HTMLElement }
-+interface Drag { view: View; pointer: number; x: number; y: number; since: number; out: boolean }
++interface Skill { el: HTMLButtonElement; cool: HTMLElement; slot: number; cost: number }
++interface Hold { hero: number; slot: number; el: HTMLElement; pointer: number; x: number; y: number; since: number; out: boolean }
 +const text = (el: Element, value: string) => { if (el.textContent !== value) el.textContent = value; };
-+const make = (tag: string, cls = '', value = '') => {
-+  const el = document.createElement(tag); el.className = cls; el.textContent = value; return el;
-+};
-+/** 手札から戦場へ出したとみなす、指の上への移動（画面の高さに対する割合） */
-+const OUT = .13;
++const make = (tag: string, value = '') => { const el = document.createElement(tag); el.textContent = value; return el; };
++/** 説明文の「技の待ち時間」「手番」を、エネルギーの言い方へ */
++const energyText = (s: string) => s.replace(/\n/g, '　')
++  .replace(/次の手番(?:を|も)早める/g, 'エネルギーも少したまる').replace(/(?:次の)?手番(?:が|も)早まる/g, 'エネルギーが少したまる').replace(/手番を早め/g, 'エネルギーを少しため');
++/** 技ボタンから戦場へ引っ張ったとみなす、指の上への移動（画面の高さに対する割合）と、説明を出す長押しの長さ */
++const OUT = .15, LONG = 350;
 +
-+/** 手札・エナジー・引き直しと、作戦の一覧（DECISIONS 720）。 */
-+export class CardHand {
++/** 戦闘中の指示の札：1人ごとに作戦と技。作戦の札を押すと一覧が開く（DECISIONS 720）。 */
++export class CommandBar {
 +  /** 作戦の一覧を開いている相手。-1 は全員 */
 +  picking?: number;
-+  /** 引っ張っている札の狙い先 */
++  /** 引っ張っている技の狙い先 */
 +  aim?: Point;
-+  private drag?: Drag;
-+  private views: View[] = [];
-+  private readonly energy = make('div', 'energy');
-+  private readonly row = make('div', 'hand');
-+  private readonly again: HTMLButtonElement;
-+  private readonly detail = make('div');
++  private hold?: Hold;
 +  private readonly picker = make('div');
++  private readonly detail = make('div');
++  private readonly energy = make('div');
++  private readonly pips: HTMLElement[] = [];
++  private readonly cards: { box: HTMLElement; style: HTMLButtonElement; skills: Skill[] }[];
 +
 +  constructor(private readonly o: Options) {
-+    this.energy.append(make('b'), make('small', '', 'エナジー'));
-+    this.again = this.button('again', '手札を引き直す', () => { if (o.ready()) o.redraw(); });
-+    this.again.append(make('b', '', '引き直し'), make('small', 'cost', String(CARDS.redraw)), make('small', 'pile'));
-+    this.detail.id = 'detail'; this.picker.id = 'picker';
-+    this.detail.hidden = this.picker.hidden = true;
-+    o.root.replaceChildren(this.energy, this.row, this.again, this.detail, this.picker);
++    o.root.replaceChildren();
++    const all = this.button('all', '全員の作戦を選ぶ', () => this.open(-1));
++    all.append(make('b', '全員'), make('small', '作戦'));
++    o.root.append(all);
++    this.cards = o.battle().heroes.map((h, i) => {
++      const box = make('div');
++      box.className = 'command';
++      box.dataset.hero = h.def.id;
++      const style = this.button('style', '', () => this.open(i));
++      style.append(o.face(i), make('b'));
++      box.append(style);
++      const skills = (h.def.kit?.moves ?? []).slice(1).map((move, k) => this.skill(box, i, k + 1, move));
++      o.root.append(box);
++      return { box, style, skills };
++    });
++    this.picker.id = 'picker'; this.detail.id = 'detail';
++    this.picker.hidden = this.detail.hidden = true;
++    this.energy.id = 'energy';
++    this.energy.append(make('small', 'エネルギー'));
++    for (let i = 0; i < ENERGY.max; i++) { const pip = make('i'); this.pips.push(pip); this.energy.append(pip); }
++    this.energy.append(make('b'));
++    o.root.append(this.energy, this.picker, this.detail);
 +  }
 +
-+  /** 指で札を持っているか（この間は戦いをゆっくりにする） */
-+  get holding() { return !!this.drag; }
-+  get dragged() { return this.drag?.out ? this.drag.view.card : undefined; }
++  /** 技ボタンを押さえているか（この間は戦いをゆっくりにする） */
++  get holding() { return !!this.hold; }
++  get dragged() { return this.hold?.out ? this.hold : undefined; }
 +
 +  private button(kind: string, label: string, run?: () => void) {
 +    const el = document.createElement('button');
 +    el.className = kind;
-+    el.setAttribute('aria-label', label);
++    if (label) el.setAttribute('aria-label', label);
 +    if (run) el.onclick = run;
 +    return el;
 +  }
 +
-+  private build(card: Card): View {
-+    const g = this.o.battle(), h = g.heroes[card.hero], m = g.cards!.move(card), kind = CARD_KIND[cardKind(m)];
-+    const el = this.button('card', h.def.name + 'のカード　' + m.name + '　エナジー' + card.cost);
-+    el.style.setProperty('--ink', kind.color);
++  private skill(box: HTMLElement, hero: number, slot: number, move: ValleyMove): Skill {
++    const h = () => this.o.battle().heroes[hero];
++    const cost = this.o.battle().powers.price(h(), slot);
++    const el = this.button('order', h().def.name + 'に' + move.name + 'を指示　エネルギー' + cost);
 +    const canvas = document.createElement('canvas');
 +    canvas.width = canvas.height = 96;
-+    this.o.icon(canvas, m);
-+    const face = make('span', 'face'); face.append(this.o.face(card.hero));
-+    const why = make('strong');
-+    const name = make('b', m.name.length > 5 ? 'long' : '', m.name);
-+    el.append(canvas, name, make('em', '', kind.name), face, make('i', '', String(card.cost)), why);
-+    const view = { card, el, why };
++    this.o.icon(canvas, move);
++    const cool = make('strong'), name = make('small', move.name);
++    name.classList.toggle('long', move.name.length > 5);
++    el.append(canvas, cool, name, make('i', String(cost)));
 +    el.onpointerdown = e => {
-+      if (!this.o.ready() || this.drag) return;
++      if (!this.o.ready() || this.hold || !h().hp) return;
 +      e.preventDefault(); el.setPointerCapture(e.pointerId);
 +      this.close();
-+      this.drag = { view, pointer: e.pointerId, x: e.clientX, y: e.clientY, since: e.timeStamp, out: false };
-+      el.classList.add('held');
-+      this.show(card);
-+      this.o.sound();
++      this.hold = { hero, slot, el, pointer: e.pointerId, x: e.clientX, y: e.clientY, since: performance.now(), out: false };
++      el.classList.add('press');
 +    };
 +    el.onpointermove = e => {
-+      const d = this.drag;
++      const d = this.hold;
 +      if (d?.pointer !== e.pointerId) return;
-+      d.out = d.y - e.clientY > window.innerHeight * OUT;
-+      const scale = 1280 / window.innerWidth;
-+      el.style.transform = 'translate(' + (e.clientX - d.x) * scale + 'px,' + (Math.min(0, e.clientY - d.y) * scale - 26) + 'px)' + (d.out ? ' scale(.6)' : '');
-+      el.classList.toggle('out', d.out);
-+      this.aim = d.out ? g.powers.aim(h, card.slot, this.o.ground(e)) : undefined;
-+      this.detail.hidden = d.out;
++      // 場所を狙えるのは今すぐ使える技だけ。予約の間に敵も味方も動くため。
++      d.out = d.y - e.clientY > window.innerHeight * OUT && !this.o.battle().powers.reason(h(), slot) && (this.o.battle().energy ?? 0) >= cost;
++      this.aim = d.out ? this.o.battle().powers.aim(h(), slot, this.o.ground(e)) : undefined;
 +    };
 +    el.onpointerup = e => {
-+      const d = this.drag;
++      const d = this.hold;
 +      if (d?.pointer !== e.pointerId) return;
 +      const at = d.out ? this.o.ground(e) : undefined;
-+      // 短く触れば自動で狙って切る。長く押して離すと、説明を読むだけで切らない。
-+      const tap = !d.out && e.timeStamp - d.since < 350 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 24;
++      // 短く押せば指示。長く押して離すと、説明を読むだけで使わない。
++      const tap = !d.out && performance.now() - d.since < LONG && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 24;
 +      this.drop();
-+      if ((at || tap) && this.o.ready()) this.use(card, at);
++      if ((at || tap) && this.o.ready()) this.o.order(hero, slot, at);
 +    };
-+    el.onpointercancel = el.onlostpointercapture = e => { if (this.drag?.pointer === e.pointerId) this.drop(); };
++    el.onpointercancel = el.onlostpointercapture = e => { if (this.hold?.pointer === e.pointerId) this.drop(); };
 +    // 読み上げ・キーボードでは click だけが届く。
-+    el.onclick = e => { if (e.detail === 0 && this.o.ready()) this.use(card); };
-+    return view;
-+  }
-+  private use(card: Card, at?: Point) {
-+    const reason = this.o.battle().cards!.reason(card);
-+    if (reason) this.o.refuse(reason); else this.o.play(card, at);
-+  }
-+  private show(card: Card) {
-+    const g = this.o.battle(), h = g.heroes[card.hero], m = g.cards!.move(card);
-+    this.detail.replaceChildren(make('b', '', h.def.name + '　' + m.name + ' Lv' + m.level),
-+      make('p', '', m.w.description.replace(/\n/g, '　')), make('small', '', 'タップで切る　・　戦場へ引っ張ると場所を狙える'));
-+    this.detail.hidden = false;
++    el.onclick = e => { if (e.detail === 0 && this.o.ready()) this.o.order(hero, slot); };
++    box.append(el);
++    return { el, cool, slot, cost };
 +  }
 +  private drop() {
-+    const el = this.drag?.view.el;
-+    this.drag = undefined; this.aim = undefined;
++    this.hold?.el.classList.remove('press');
++    this.hold = undefined; this.aim = undefined;
 +    this.detail.hidden = true;
-+    if (el) { el.classList.remove('held', 'out'); el.style.transform = ''; }
 +  }
 +
 +  /** 仲間の作戦の一覧を開く。同じ相手をもう一度押すと閉じる */
@@ -809,63 +1050,112 @@ index 0000000..f56601e
 +    if (index >= 0 && !g.heroes[index]?.hp) return;
 +    this.drop();
 +    this.picking = index;
-+    const title = make('p', '', (index < 0 ? '全員' : g.heroes[index].def.name) + 'の作戦');
-+    if (index >= 0) {
-+      const all = this.button('all', '全員の作戦を選ぶ', () => this.open(-1));
-+      all.textContent = '全員まとめて';
-+      title.append(all);
-+    }
-+    this.picker.replaceChildren(title, ...STYLE_IDS.map(id => {
++    this.picker.replaceChildren(make('p', (index < 0 ? '全員' : g.heroes[index].def.name) + 'の作戦'), ...STYLE_IDS.map(id => {
 +      const s = STYLES[id];
 +      const el = this.button('choice', '作戦　' + s.name, () => {
 +        if (!this.o.ready()) return;
-+        for (const h of g.heroes) if (index < 0 || h.index === index) this.o.style(h.index, id);
++        for (const h of this.o.battle().heroes) if (index < 0 || h.index === index) this.o.style(h.index, id);
 +        this.close();
 +      });
 +      el.style.setProperty('--ink', s.color);
 +      el.classList.toggle('on', index < 0 ? g.heroes.every(h => h.style === id) : g.heroes[index].style === id);
-+      el.append(make('b', '', s.name), make('small', '', s.info));
++      el.append(make('b', s.name), make('small', s.info));
 +      return el;
 +    }));
 +    this.picker.hidden = false;
 +    this.o.sound();
 +  }
 +  close() { this.picking = undefined; this.picker.hidden = true; }
-+  /** 一時停止・画面回転・再戦で、持っている札を戻す */
++  /** 一時停止・画面回転・再戦で、押さえている技と一覧を戻す */
 +  cancel() { this.drop(); this.close(); }
 +
-+  /** 左から n 番目の札を切る（キーボード用） */
-+  press(n: number) { const v = this.views[n]; if (v && this.o.ready()) this.use(v.card); }
++  /** 左から n 番目の技を指示（キーボード用） */
++  press(n: number) {
++    const all = this.cards.flatMap((c, hero) => c.skills.map(s => ({ hero, slot: s.slot })));
++    if (all[n] && this.o.ready()) this.o.order(all[n].hero, all[n].slot);
++  }
 +
 +  update() {
-+    const g = this.o.battle(), cards = g.cards;
-+    if (!cards) return;
++    const g = this.o.battle();
 +    if (this.picking !== undefined && this.picking >= 0 && !g.heroes[this.picking].hp) this.close();
-+    // 札の並びが変わった分だけ作り直す。
-+    const old = this.views;
-+    if (old.length !== cards.hand.length || old.some((v, i) => v.card !== cards.hand[i])) {
-+      if (this.drag && !cards.hand.includes(this.drag.view.card)) this.drop();
-+      this.views = cards.hand.map(c => old.find(v => v.card === c) ?? this.build(c));
-+      for (const v of old) if (!this.views.includes(v)) v.el.remove();
-+      this.views.forEach((v, i) => { if (this.row.children[i] !== v.el) this.row.insertBefore(v.el, this.row.children[i] ?? null); });
++    if (this.hold && !g.heroes[this.hold.hero].hp) this.drop();
++    const d = this.hold, reading = !!d && !d.out && performance.now() - d.since >= LONG;
++    if (reading && this.detail.hidden) {
++      const h = g.heroes[d.hero], m = h.def.kit!.moves[d.slot], r = RHYTHMS[rhythmOf(h.def.id)];
++      this.detail.replaceChildren(make('b', h.def.name + '　' + m.name + ' Lv' + m.level), make('em', 'エネルギー ' + g.powers.price(h, d.slot) + '　' + r.name + '：' + r.info),
++        make('p', energyText(m.w.description)),
++        make('small', '短く押すと指示　・　戦場へ引っ張ると場所を狙える'));
 +    }
-+    for (const v of this.views) {
-+      const reason = cards.reason(v.card), poor = reason === 'エナジー不足';
-+      v.el.classList.toggle('ready', !reason);
-+      v.el.classList.toggle('poor', poor);
-+      v.why.hidden = !reason || poor;
-+      text(v.why, reason);
-+    }
-+    text(this.energy.firstElementChild!, Math.floor(cards.energy) + '/' + CARDS.energyMax);
-+    const full = cards.energy >= CARDS.energyMax;
-+    this.energy.style.setProperty('--fill', Math.round((full ? 1 : cards.energy % 1) * 100) + '%');
-+    this.energy.classList.toggle('full', full);
-+    this.again.classList.toggle('cool', cards.energy < CARDS.redraw);
-+    text(this.again.lastElementChild!, '山' + cards.deck.length + '　捨' + cards.discard.length);
++    this.detail.hidden = !reading;
++    const energy = g.energy ?? 0;
++    this.pips.forEach((pip, i) => pip.style.setProperty('--fill', Math.round(Math.max(0, Math.min(1, energy - i)) * 100) + '%'));
++    this.energy.classList.toggle('full', energy >= ENERGY.max);
++    text(this.energy.lastElementChild!, String(Math.floor(energy)));
++    this.cards.forEach((c, i) => {
++      const h = g.heroes[i], s = STYLES[h.style];
++      c.box.classList.toggle('down', !h.hp);
++      c.style.disabled = !h.hp;
++      text(c.style.querySelector('b')!, s.name);
++      c.style.style.setProperty('--ink', s.color);
++      const label = h.def.name + 'の作戦　' + s.name;
++      if (c.style.getAttribute('aria-label') !== label) c.style.setAttribute('aria-label', label);
++      for (const k of c.skills) {
++        const seconds = waitFor(h, k.slot);
++        const reason = !h.hp ? '' : seconds > 0 ? String(Math.ceil(seconds)) : g.powers.reason(h, k.slot);
++        const queued = h.order?.slot === k.slot;
++        const poor = energy < k.cost;
++        k.el.disabled = !h.hp;
++        k.el.classList.toggle('poor', !reason && poor);
++        k.el.classList.toggle('queued', queued);
++        k.el.classList.toggle('cool', !!reason);
++        k.el.classList.toggle('ready', !reason && !poor && !queued && !!h.hp);
++        k.cool.hidden = !reason;
++        k.cool.classList.toggle('condition', !!reason && seconds <= 0);
++        text(k.cool, reason);
++      }
++    });
 +  }
 +}
+diff --git a/src/scroll/damagePopups.ts b/src/scroll/damagePopups.ts
+index 05c43d2..b2c9bee 100644
+--- a/src/scroll/damagePopups.ts
++++ b/src/scroll/damagePopups.ts
+@@ -67,9 +67,13 @@ function burst(c: Ctx, radius: number, age: number) {
+ 
+ export class DamagePopups {
+   private entries: Popup[] = [];
+-  reset() { this.entries.length = 0; }
++  reset() { this.entries.length = 0; this.blocked.clear(); }
++
++  /** 重装に弾かれた印。連続しても1つだけ出す */
++  private blocked = new Map<Target, number>();
+ 
+   add(target: Target, amount: number, weak: boolean) {
++    if (!amount) { if (!(this.blocked.get(target)! < .35)) this.blocked.set(target, 0); return; }
+     const prev = this.entries.find(p => p.target === target);
+     // リアルタイムの連打で1回の会心表示が戦闘中ずっと残らないよう、合計の窓は初撃から測る。
+     if (prev && prev.elapsed < .75) {
+@@ -85,6 +89,18 @@ export class DamagePopups {
+   draw(c: Ctx, dt: number, project: (at: Point) => { x: number; y: number }, bossLead = 0) {
+     const occupied: { x: number; y: number; h: number }[] = [];
+     c.save(); c.imageSmoothingEnabled = true;
++    for (const [b, age] of this.blocked) {
++      const t = age + dt;
++      if (t > .8 || b.hp <= 0) { this.blocked.delete(b); continue; }
++      this.blocked.set(b, t);
++      const pos = project({ x:b.x, z:b.z + ('index' in b ? 80 : b.stats.radius * 2 + 12), depth:b.depth });
++      if (pos.x < -42 || pos.x > 1322 || pos.y < 20) continue;
++      c.save(); c.globalAlpha = Math.min(1, (.8 - t) / .25);
++      c.font = 'bold 20px sans-serif'; c.textAlign = 'center'; c.lineWidth = 5; c.lineJoin = 'round';
++      c.strokeStyle = '#2b2434'; c.fillStyle = '#d8deea';
++      c.strokeText('弾かれた', pos.x, pos.y - 14 - t * 18); c.fillText('弾かれた', pos.x, pos.y - 14 - t * 18);
++      c.restore();
++    }
+     for (const p of this.entries) {
+       const t = p.age += dt;
+       p.elapsed += dt;
 diff --git a/src/scroll/meadow.css b/src/scroll/meadow.css
-index 9a8b5f2..8efd786 100644
+index 9a8b5f2..b3d24b1 100644
 --- a/src/scroll/meadow.css
 +++ b/src/scroll/meadow.css
 @@ -53,9 +53,6 @@ button svg {width:55%;fill:currentColor}
@@ -930,48 +1220,47 @@ index 9a8b5f2..8efd786 100644
  #tools #view {display:none}
  .valley #tools #view {display:block;font:bold 24px Arial;color:#c9f3ff}
  .valley #tools #view.wide {color:#ffe592;border-color:#ffda77}
-@@ -131,3 +101,52 @@ button svg {width:55%;fill:currentColor}
+@@ -131,3 +101,51 @@ button svg {width:55%;fill:currentColor}
  #banner.rage b {font-size:46px;color:#ff8a7a;text-shadow:0 4px 0 #5a1212,0 0 18px #ff3b30}
  #banner small {font-size:24px;color:#fff4c6;white-space:pre-line;text-align:center;line-height:34px}
  @keyframes banner {from {transform:scaleY(0);opacity:0} to {transform:scaleY(1);opacity:1}}
 +
-+/* DECISIONS 720：手札・エナジー・作戦。戦いの進み具合は上の道のりの下へ移す */
-+#command {position:absolute;left:var(--left);right:var(--right);bottom:calc(var(--bottom) - 6px);display:flex;justify-content:center;align-items:end;gap:22px}
-+.energy {width:104px;height:104px;margin-bottom:14px;border-radius:50%;display:grid;place-content:center;text-align:center;border:4px solid #ffe9a8;background:linear-gradient(#0000 calc(100% - var(--fill)),#ffcf5a55 0),radial-gradient(circle at 50% 30%,#e8894a,#7a2440 75%);box-shadow:0 5px 0 #2a1630,0 0 18px #ffb54a77}
-+.energy b {font:bold 36px Arial;text-shadow:0 3px 3px #3a1020}
-+.energy small {font-size:14px}
-+.energy.full {box-shadow:0 5px 0 #2a1630,0 0 30px #ffe07a}
-+.hand {display:flex;align-items:end;min-width:660px;height:172px;justify-content:center;gap:10px}
-+.card {position:relative;width:124px;height:168px;border-radius:13px;border:3px solid var(--ink);background:linear-gradient(#2c3a63,#151b36);overflow:visible;display:block;transition:transform .12s;animation:deal .25s ease-out}
-+.card canvas {position:absolute;left:8px;right:8px;top:9px;width:102px;height:92px;border-radius:9px;object-fit:cover;pointer-events:none}
-+.card b {position:absolute;left:0;right:0;top:103px;height:28px;line-height:28px;text-align:center;font-size:19px;white-space:nowrap;background:var(--ink);text-shadow:0 2px 2px #1a1430}
-+.card b.long {font-size:14px}
-+.card em {position:absolute;right:9px;bottom:5px;font-style:normal;font-size:16px;color:#dfe6ff}
-+.card .face {position:absolute;left:5px;bottom:3px;width:42px;height:32px;overflow:hidden;border-radius:7px;pointer-events:none}
-+.card .face .crop {position:absolute;left:0;top:0;width:104px;height:102px;overflow:hidden;transform:scale(.52);transform-origin:14px 12px}
-+.card .face img {position:absolute;height:auto;max-width:none}
-+.card i {position:absolute;left:-12px;top:-14px;width:42px;height:42px;border-radius:50%;border:3px solid #ffe9a8;background:radial-gradient(circle at 50% 30%,#e8894a,#7a2440 75%);font:bold 25px/36px Arial;text-align:center}
-+.card strong {position:absolute;inset:0;display:grid;place-items:center;border-radius:10px;background:#0d1228b8;font-size:18px}
-+.card.ready {translate:0 -10px;box-shadow:0 0 16px #ffd76a,0 5px #1420399e}
-+.card.poor {filter:brightness(.6) saturate(.6)}
-+.card.poor i {color:#ff9c8e}
-+.card.held {z-index:3;transform:translateY(-26px);transition:none}
-+.card.out {opacity:.75}
-+@keyframes deal {from {opacity:0;translate:90px 30px}}
-+.again {position:relative;width:104px;height:80px;margin-bottom:22px;border-radius:16px;align-content:center;gap:4px}
-+.again b {font-size:19px}
-+.again .pile {font-size:15px;color:#cfd9f5}
-+.again .cost {position:absolute;left:-10px;top:-12px;width:32px;height:32px;border-radius:50%;border:2px solid #ffe9a8;background:#8e3143;font:bold 19px/27px Arial;text-align:center}
-+.again.cool {filter:brightness(.6)}
-+#detail {position:absolute;bottom:212px;left:50%;translate:-50% 0;width:760px;padding:12px 22px;border:2px solid #ffdf99;border-radius:16px;background:#17213ff0;text-align:center;pointer-events:none}
++/* DECISIONS 720：作戦と技の指示。戦いの進み具合は上の道のりの下へ移す */
++#command {position:absolute;left:var(--left);right:var(--right);bottom:var(--bottom);display:flex;justify-content:center;align-items:end;gap:20px}
++#command .all {width:78px;height:92px;border-radius:18px;align-content:center;gap:2px;font-size:22px;color:#ffe9b0}
++#command .all small {font-size:17px}
++.command {display:flex;align-items:end;gap:9px;padding:8px 10px 14px;border-radius:22px;background:#101a33a6;border:2px solid #f5ecd34d}
++.command.down {filter:grayscale(1);opacity:.5}
++.command .style {position:relative;width:108px;height:92px;border-radius:16px;border-color:var(--ink);overflow:hidden}
++.command .style .crop {position:absolute;inset:-4px 4px 18px;overflow:hidden;pointer-events:none}
++.command .style img {position:absolute;height:auto;max-width:none}
++.command .style b {position:absolute;left:0;right:0;bottom:0;font-size:19px;line-height:29px;text-align:center;color:#1b1730;background:var(--ink);text-shadow:none;white-space:nowrap}
++.command .style b:after {content:' ▴';font-size:14px}
++.command .order {position:relative;width:92px;height:92px;border-radius:50%;border:4px solid #b9c4dc;overflow:visible}
++.command .order canvas {display:block;width:100%;border-radius:50%;pointer-events:none}
++.command .order strong {position:absolute;inset:0;display:grid;place-items:center;border-radius:50%;background:#121632a8;font:bold 34px Arial}
++.command .order strong.condition {font-size:16px;white-space:nowrap}
++.command .order small {position:absolute;bottom:-12px;left:50%;translate:-50% 0;padding:1px 7px;border-radius:9px;background:#15162eee;color:#fff7dd;font-size:16px;white-space:nowrap}
++.command .order small.long {font-size:13px}
++.command .order.ready {border-color:#ffe57f;box-shadow:0 0 15px #ffb33d}
++.command .order.cool canvas {filter:saturate(.4)}
++.command .order.queued {border-color:#7df0ff;box-shadow:0 0 0 4px #7df0ff66,0 0 18px #49d5ff}
++.command .order.queued:before {content:'予約';position:absolute;top:-16px;left:50%;translate:-50% 0;z-index:1;padding:0 9px;border-radius:9px;background:#7df0ff;color:#10203c;font-size:16px;white-space:nowrap;text-shadow:none}
++#energy {position:absolute;bottom:138px;left:50%;translate:-50% 0;display:flex;align-items:center;gap:5px;padding:5px 14px;border:2px solid #f5ecd34d;border-radius:19px;background:#101a33c9;pointer-events:none}
++#energy small {margin-right:5px;font-size:17px;color:#ffe9b0}
++#energy i {width:42px;height:17px;border-radius:5px;border:2px solid #6d5a86;background:linear-gradient(90deg,#ffd75c var(--fill),#2a2140 0)}
++#energy b {width:36px;text-align:right;font:bold 28px/28px Arial;color:#ffe57f;text-shadow:0 2px 2px #3a1020}
++#energy.full {border-color:#ffe57f;box-shadow:0 0 18px #ffc545}
++.command .order i {position:absolute;left:-9px;top:-9px;width:34px;height:34px;border-radius:50%;border:2px solid #fff0b8;background:#b5561d;font:bold 22px/30px Arial;text-align:center;color:#fff}
++.command .order.poor canvas {filter:brightness(.5) saturate(.6)}
++.command .order.poor i {background:#5b4350;color:#ffb0a2}
++#detail em {display:block;font-style:normal;font-size:18px;color:#ffcf6b}
++#detail {position:absolute;bottom:184px;left:50%;translate:-50% 0;width:760px;padding:12px 22px;border:2px solid #ffdf99;border-radius:16px;background:#17213ff0;text-align:center;pointer-events:none}
 +#detail b {font-size:23px;color:#ffe593}
 +#detail p {margin:5px 0;font-size:18px;line-height:25px}
 +#detail small {font-size:16px;color:#bfe6ff}
-+.member em {position:absolute;left:50%;top:-14px;translate:-50% 0;padding:0 8px;border-radius:9px;background:var(--ink);color:#1b1730;font-style:normal;font-size:15px;line-height:22px;white-space:nowrap}
-+.valley .member {margin-top:8px}
-+#picker {position:absolute;bottom:200px;left:50%;translate:-50% 0;width:900px;display:grid;grid-template-columns:repeat(3,1fr);gap:11px;padding:12px 18px 18px;border:3px solid #ffdf99;border-radius:22px;background:#17213ff2;pointer-events:auto}
++#picker {position:absolute;bottom:184px;left:50%;translate:-50% 0;width:900px;display:grid;grid-template-columns:repeat(3,1fr);gap:11px;padding:12px 18px 18px;border:3px solid #ffdf99;border-radius:22px;background:#17213ff2;pointer-events:auto}
 +#picker p {grid-column:1/-1;margin:0;text-align:center;font-size:23px;color:#ffe593}
-+#picker .all {position:absolute;right:16px;top:9px;width:150px;height:38px;border-radius:19px;font-size:17px}
 +#picker .choice {display:block;min-height:92px;padding:8px 12px;border-radius:14px;border-color:var(--ink);text-align:left}
 +#picker .choice b {display:block;font-size:24px;color:var(--ink)}
 +#picker .choice small {display:block;margin-top:3px;font-size:16px;line-height:21px}
@@ -984,7 +1273,7 @@ index 9a8b5f2..8efd786 100644
 +.valley #stage.danger ~ #message {top:146px;bottom:auto;font-size:22px;padding:9px 30px}
 +.valley #stage.danger ~ #message:not([hidden]) ~ #meter :is(span,b) {visibility:visible}
 diff --git a/src/scroll/runtime.ts b/src/scroll/runtime.ts
-index 4cf4326..9637a5e 100644
+index 4cf4326..555c337 100644
 --- a/src/scroll/runtime.ts
 +++ b/src/scroll/runtime.ts
 @@ -1,7 +1,5 @@
@@ -1000,8 +1289,8 @@ index 4cf4326..9637a5e 100644
  import { MeadowView } from './view';
  import { ValleyView } from './valleyView';
 -import { drawPower, fireReleaseVerdict } from '../ui/aimFine';
-+import { CardHand } from './cardHand';
-+import { CARDS } from '../data/valleyCards';
++import { CommandBar } from './commandBar';
++import { ENERGY } from '../data/valleyEnergy';
 +import { STYLES, type BattleStyle } from '../data/battleStyles';
  
  const setText = (el: Element, text: string) => { if (el.textContent !== text) el.textContent = text; };
@@ -1032,7 +1321,7 @@ index 4cf4326..9637a5e 100644
 -  const stick = byId('stick');
 -  let finger: number | undefined;
 -  const vertical = new Set<string>();
-+  let bar: CardHand | undefined;
++  let bar: CommandBar | undefined;
    let paused = false, started = false, previous = 0, rest = 0, icon = -1, screen = '';
    let message = '', until = 0;
    let aim: Point | undefined;
@@ -1053,11 +1342,9 @@ index 4cf4326..9637a5e 100644
      el.innerHTML = '<span class="crop"></span><span class="hp"><i></i></span><b>' + p.name + '</b>';
      if (p.level) { const level=document.createElement('small'); level.textContent='Lv.'+p.level; el.append(level); }
      const portrait = art.images['face' + p.id].cloneNode() as HTMLImageElement;
-@@ -81,13 +80,14 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
-     portrait.style.top = 39 - y * zoom + 'px';
+@@ -82,12 +81,12 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
      portrait.alt = '';
      el.querySelector('.crop')!.append(portrait);
-+    if (valley) el.append(document.createElement('em'));
      byId('party').append(el);
 -    el.onclick = () => select(i);
 +    el.onclick = () => { if (bar) { start(); bar.open(i); } else select(i); };
@@ -1070,7 +1357,7 @@ index 4cf4326..9637a5e 100644
      const factor = window.innerWidth / 1280;
      const height = Math.round(window.innerHeight / factor);
      field.height = clamp(height, 570, 870);
-@@ -113,10 +113,10 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+@@ -113,10 +112,10 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
    function downText(by: Downed) {
      const who = foeName(by.sprite, by.boss);
      switch (by.how) {
@@ -1081,11 +1368,11 @@ index 4cf4326..9637a5e 100644
 +      case 'melee': return [who + 'の攻撃', '「守る」の仲間に引きつけてもらおう'];
 +      case 'rush': return [who + 'の突進', '「遠くから」なら横へよけられる'];
 +      case 'lob': return [who + 'の投げ弾', '「遠くから」なら着弾前によけられる'];
-+      case 'shot': return [who + 'の飛び道具', '早めに回復か守りのカードを切ろう'];
++      case 'shot': return [who + 'の飛び道具', '早めに回復か守りの技を指示しよう'];
        case 'sig': return [who + 'の' + (stage?.warning ?? '大技'), BOSS_MOVE.sig.hint];
        default: return [who + 'の' + BOSS_MOVE[by.how].name, BOSS_MOVE[by.how].hint];
      }
-@@ -146,11 +146,9 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+@@ -146,11 +145,9 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
      haptic(feel);
    }
    function clearControls() {
@@ -1099,20 +1386,21 @@ index 4cf4326..9637a5e 100644
      battle.axis = 0; battle.attacking = false;
      root.querySelectorAll('.press').forEach(el => el.classList.remove('press'));
    }
-@@ -159,16 +157,38 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+@@ -159,16 +156,34 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
      started = true;
      if (home) byId('trial-back').hidden = true;
      sound.play(true);
 -    announce(valley ? '右の発射ボタンを押しながら、別の指で引いて離すと発射！' : '顔をタップして操作を切り替えよう', 3.4);
-+    announce(valley ? '戦いはオート。カードを切って技を出そう！' : '顔をタップして操作を切り替えよう', 3.4);
++    announce(valley ? 'エネルギーをためて、誰の技を使うか決めよう！' : '顔をタップして操作を切り替えよう', 3.4);
 +  }
 +  /** 覚えておいた作戦を戦闘の始まりに伝える（入力として記録し、再計算でも同じになる） */
 +  function applyOrders() {
 +    if (!valley) return;
-+    battle.input({ kind:'cards' });
++    battle.input({ kind:'energy' });
 +    battle.input({ kind:'skillAuto', on:orders.skillAuto });
 +    for (const h of battle.heroes) battle.input({ kind:'style', index:h.index, style:orders.styles[h.def.id] ?? 'balance' });
-+  }
+   }
++  const perkInfo = (i: number) => valley && i === 1 ? '技のエネルギーがたまる速さ ＋' + Math.round((ENERGY.star - 1) * 100) + '%' : PERKS[i].info;
 +  function toggleSkills() {
 +    if (!playing()) return;
 +    start();
@@ -1120,13 +1408,8 @@ index 4cf4326..9637a5e 100644
 +    battle.input({ kind:'skillAuto', on:orders.skillAuto });
 +    orders.save?.();
 +    sound.sound('select');
-+    announce(orders.skillAuto ? 'カードもおまかせ。自分で切ってもよい' : 'カードは自分で切る', 2.2);
++    announce(orders.skillAuto ? '技もおまかせ。指示した技は先に使う' : '技は指示した時だけ使う', 2.2);
 +  }
-+  function redraw() {
-+    if (!battle.cards || battle.cards.energy < CARDS.redraw) { announce('エナジーが足りない', 1.4); return; }
-+    battle.input({ kind:'redraw' });
-+    sound.sound('select');
-   }
 +  const playing = () => !paused && !battle.choosing && battle.state === 'play';
    function select(i: number) {
      if (paused || battle.choosing || battle.state !== 'play' || (i >= 0 && !battle.heroes[i]?.hp)) return;
@@ -1141,7 +1424,7 @@ index 4cf4326..9637a5e 100644
      slowFor = stopFor = finale = 0; downs.length = 0; guardTold = false;
      byId('banner').hidden = byId('cutin').hidden = true;
      started = false; paused = false; rest = 0; icon = -1; start(); overlay();
-@@ -189,23 +209,18 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+@@ -189,28 +204,23 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
      if (next === 'play') return;
      const buttons: [string, () => void][] = [];
      if (next === 'paused') {
@@ -1163,11 +1446,11 @@ index 4cf4326..9637a5e 100644
 -          panel.append(passive);
 -        }
 +      panel.innerHTML = '<h1>ひとやすみ</h1>' + (valley
-+        ? '<p>戦いはオート。エナジーを払ってカードを切ると、その仲間が技を出す</p>' +
-+          '<p>カードはタップで自動の狙い、戦場へ引っ張ると場所を狙える。長押しで説明</p>' +
-+          '<p>左上の仲間を押すと「作戦」を選べる。技が仲間を通ると連鎖</p>'
++        ? '<p>戦いはオート。仲間ごとの「作戦」と「技」を下の札で指示</p>' +
++          '<p>技は3人共有のエネルギーを使う。強い技ほど高い。足りない時に押すと予約、もう一度で取消</p>' +
++          '<p>技は長押しで説明、戦場へ引っ張ると場所を狙える。技が仲間を通ると連鎖</p>'
 +        : '<p>左上の仲間をタップで交代。「手動」を押すと全員オート</p><p>攻撃は長押し。技は狙って離すか、タップで発動</p><p>下矢印で足場から降りる。回避中は無敵</p>') +
-+        (home ? '' : valley ? '<p>1〜5 カードを切る　R 引き直し　Esc 一時停止</p>'
++        (home ? '' : valley ? '<p>1〜6 技の指示　Esc 一時停止</p>'
 +          : '<p>1〜3 交代　0 オート　← → 移動　↑ ジャンプ</p><p>Z 攻撃　X 大技　C 回避　Esc 一時停止</p>');
 +      if (valley) for (const h of g.heroes) if (h.def.kit?.passive) {
 +        const line = document.createElement('p');
@@ -1177,7 +1460,13 @@ index 4cf4326..9637a5e 100644
        }
        buttons.push(['最初から', restart], ['続ける', pause]);
      } else if (next === 'perk') {
-@@ -238,40 +253,18 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+       panel.innerHTML = '<h1>断崖の族長を撃破！</h1><p>仲間が復帰し、HPを45%回復</p><p>後半に使う紋章を選ぼう</p><p id="count"></p>';
+-      PERKS.forEach((p, i) => buttons.push([p.name + '<small>' + p.info + '</small>', () => { g.choose(i); overlay(); }]));
++      PERKS.forEach((p, i) => buttons.push([p.name + '<small>' + perkInfo(i) + '</small>', () => { g.choose(i); overlay(); }]));
+     } else {
+       sound.play(false);
+       if (finish) { finish(g); return; }
+@@ -238,40 +248,18 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
      panel.append(footer);
    }
  
@@ -1229,7 +1518,7 @@ index 4cf4326..9637a5e 100644
      const c = byId('skill').querySelector('canvas')!.getContext('2d')!;
      c.clearRect(0, 0, 96, 96);
      const special = art.images['art'+party[i].id] ?? (party[i].id === 'shino' ? art.images.iai : undefined);
-@@ -288,18 +281,23 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+@@ -288,18 +276,19 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
      byId('start').hidden = started;
      byId('meter').hidden = !started;
      byId('pad').hidden = byId('actions').hidden = !g.manual;
@@ -1243,8 +1532,8 @@ index 4cf4326..9637a5e 100644
 -    byId('mode').setAttribute('aria-label', g.manual ? '全員をオートにする' : '手動操作にする');
 +    const own = valley ? !g.skillAuto : g.manual;
 +    byId('mode').classList.toggle('manual', own);
-+    setText(byId('mode'), valley ? own ? '自分で切る' : 'おまかせ' : own ? '手動' : 'AUTO');
-+    byId('mode').setAttribute('aria-label', valley ? own ? 'カードをおまかせにする' : 'カードを自分で切る' : own ? '全員をオートにする' : '手動操作にする');
++    setText(byId('mode'), valley ? own ? '技 指示' : '技 おまかせ' : own ? '手動' : 'AUTO');
++    byId('mode').setAttribute('aria-label', valley ? own ? '技をおまかせにする' : '技を自分で指示する' : own ? '全員をオートにする' : '手動操作にする');
 +    bar?.update();
      members.forEach((el, i) => {
        const h = g.heroes[i];
@@ -1252,14 +1541,10 @@ index 4cf4326..9637a5e 100644
        el.classList.toggle('selected', g.manual && i === g.selected);
 -      el.classList.toggle('ready',h.def.kit ? !g.powers.reason(h,h.def.kit.moves.length-1) : !h.skill);
 +      el.classList.toggle('ready', !valley && !h.skill);
-+      if (valley) {
-+        const chip = el.querySelector('em')!, style = STYLES[h.style];
-+        setText(chip, style.name); chip.style.setProperty('--ink', style.color);
-+      }
        width(el.querySelector('i')!, h.hp / h.maxHp);
      });
      byId('stage').classList.toggle('danger', !!g.boss);
-@@ -313,34 +311,16 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+@@ -313,34 +302,16 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
      setText(byId('meter').querySelector('b')!, '撃破 ' + g.kills + ' / ' + g.enemies.length);
      const msg = byId('message');
      // 奥側から跳ぶと頭が説明欄に届く。ボス予告は地面の円と併せて残す。
@@ -1301,7 +1586,7 @@ index 4cf4326..9637a5e 100644
        byId('dash').classList.toggle('cool', g.hero.dash > 0);
      }
      overlay();
-@@ -354,95 +334,16 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+@@ -354,95 +325,16 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
  
    button('go').onclick = start;
    button('pause').onclick = pause;
@@ -1405,7 +1690,7 @@ index 4cf4326..9637a5e 100644
    };
    button('view').onclick = () => {
      if (!(view instanceof ValleyView)) return;
-@@ -450,32 +351,9 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+@@ -450,32 +342,9 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
      button('view').classList.toggle('wide', view.wide);
      setText(button('view'), view.wide ? '広' : '近');
    };
@@ -1438,7 +1723,7 @@ index 4cf4326..9637a5e 100644
      if (down && !battle.manual) select(battle.selected);
      const g = battle;
      const holds = key === 'left' ? left : key === 'right' ? right : key === 'attack' ? hits : null;
-@@ -483,40 +361,33 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+@@ -483,40 +352,33 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
        if (down) holds.add(id); else holds.delete(id);
        if (key === 'attack' && down) g.input({kind:'attack'});
        byId(key).classList.toggle('press', !!holds.size);
@@ -1489,7 +1774,7 @@ index 4cf4326..9637a5e 100644
        }
      };
      el.onpointerup = e => action(key, e.pointerId, false);
-@@ -526,25 +397,17 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+@@ -526,25 +388,17 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
      };
    }
    const keys: Record<string, string> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump', Space: 'jump',
@@ -1508,7 +1793,7 @@ index 4cf4326..9637a5e 100644
 -    if (depthKey(e.code,true)) { e.preventDefault(); return; }
      if (e.code === 'Escape') pause();
      else if (e.code === 'Enter' && !started) start();
-+    else if (valley) { if (/^Digit[1-5]$/.test(e.code)) bar?.press(Number(e.code.slice(-1)) - 1); else if (e.code === 'KeyR' && playing()) redraw(); }
++    else if (valley) { if (/^Digit[1-6]$/.test(e.code)) bar?.press(Number(e.code.slice(-1)) - 1); }
      else if (/^Digit[0-3]$/.test(e.code)) select(Number(e.key) - 1);
      else if (keys[e.code]) { e.preventDefault(); action(keys[e.code], -1, true); }
    }, { signal });
@@ -1518,7 +1803,7 @@ index 4cf4326..9637a5e 100644
    }, { signal });
    const autoPause = () => { if (started && !paused && battle.state === 'play') pause(); };
    window.addEventListener('blur', autoPause, { signal });
-@@ -590,7 +453,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+@@ -590,7 +444,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
            announce(line + 'でダウン　' + tip, 2.6);
            haptic('failure');
          } break;
@@ -1527,12 +1812,21 @@ index 4cf4326..9637a5e 100644
          case 'number':
            if (e.damage && 'stats' in e.damage.target) {
              const t = e.damage.target, heavy = e.damage.critical || e.n >= t.maxHp*.12 || t.hp <= 0;
-@@ -634,20 +497,45 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+@@ -598,7 +452,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+           } else if (e.damage) hit(4, 0, 'light');
+           break;
+         case 'boss': sound.sound('charge'); announce(battle.bossName + ' が現れた！', 1.8); break;
+-        case 'perk': sound.sound('buff'); announce(PERKS[e.n].name + '　' + PERKS[e.n].info); break;
++        case 'perk': sound.sound('buff'); announce(PERKS[e.n].name + '　' + perkInfo(e.n)); break;
+         case 'level': sound.sound('levelup'); announce('LEVEL UP!　Lv. ' + e.n + '　攻撃力アップ・HP回復', 1.6); break;
+       }
+     }
+@@ -634,20 +488,44 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
        overlay(); return;
      }
      if (!paused) {
 -      // 狙う間は止めずにスロー。連鎖の発動は少しスロー、当たった瞬間はごく短く止める。
-+      // 作戦や札を選ぶ間は止めずにスロー。連鎖の発動は少しスロー、当たった瞬間はごく短く止める。
++      // 作戦や技を選ぶ間は止めずにスロー。連鎖の発動は少しスロー、当たった瞬間はごく短く止める。
        slowFor = Math.max(0, slowFor - dt);
 -      const aiming = battle.sight || battle.holding >= 0;
 -      let scale = aim ? .24 : aiming ? PACE.aimSlow : slowFor > 0 ? .35 : 1;
@@ -1544,15 +1838,15 @@ index 4cf4326..9637a5e 100644
        }
 -      if (view instanceof ValleyView) { view.aimSlot = aimSlot; view.draw(battle, dt * scale, aim, dt); }
 +      if (view instanceof ValleyView) {
-+        const card = bar?.dragged;
-+        view.aimHero = card?.hero; view.aimSlot = card?.slot;
++        const held = bar?.dragged;
++        view.aimHero = held?.hero; view.aimSlot = held?.slot;
 +        view.draw(battle, dt * scale, bar?.aim, dt);
 +      }
        else view.draw(battle, dt * scale, aim);
        hud();
      }
    }
-+  if (valley) bar = new CardHand({
++  if (valley) bar = new CommandBar({
 +    root: byId('command'), battle: () => battle, ready: playing,
 +    face: i => members[i].querySelector('.crop')!.cloneNode(true) as HTMLElement,
 +    icon: (canvas, move) => drawIcon(canvas, move.icon),
@@ -1564,13 +1858,12 @@ index 4cf4326..9637a5e 100644
 +      announce(party[index].name + '　' + STYLES[style].name + '：' + STYLES[style].info, 2.2);
 +    },
 +    ground: e => view.screenToWorld(...point(e)),
-+    play: (card, at) => {
-+      battle.input({ kind:'card', id:card.id, at });
-+      sound.sound('charge');
-+      haptic('medium');
++    order: (index, slot, at) => {
++      battle.input({ kind:'order', index, slot, at });
++      const on = battle.heroes[index].order?.slot === slot;
++      sound.sound(on ? 'charge' : 'select');
++      haptic(on ? 'medium' : 'light');
 +    },
-+    redraw,
-+    refuse: reason => { sound.sound('select'); announce(reason === 'エナジー不足' ? 'エナジーが足りない' : 'まだ使えない：' + reason, 1.4); },
 +    sound: () => sound.sound('select'),
 +  });
 +  applyOrders();
@@ -1578,7 +1871,7 @@ index 4cf4326..9637a5e 100644
    byId('loading').hidden = true;
    byId('world').hidden = false;
 diff --git a/src/scroll/trial.ts b/src/scroll/trial.ts
-index ab1ee58..f3a9a1d 100644
+index ab1ee58..ce8e4f3 100644
 --- a/src/scroll/trial.ts
 +++ b/src/scroll/trial.ts
 @@ -1,14 +1,26 @@
@@ -1615,7 +1908,7 @@ index ab1ee58..f3a9a1d 100644
    back.textContent = '‹ '+backLabel;
    root.append(style, ...page.body.children, back);
 -  if (!stage) root.querySelector('#start div')!.textContent = '顔をタップで手動操作　・　体験版の報酬は本編に引き継がれません';
-+  if (!stage) root.querySelector('#start div')!.textContent = '戦いはオート。カードを切って技を出そう　・　体験版の報酬は本編に引き継がれません';
++  if (!stage) root.querySelector('#start div')!.textContent = '戦いはオート。作戦と技を指示しよう　・　体験版の報酬は本編に引き継がれません';
    if (!settings.bgm && !settings.sfx) root.getElementById('sound')!.hidden = true;
    document.body.append(host);
  
@@ -1638,7 +1931,7 @@ index ab1ee58..f3a9a1d 100644
            finish: (battle) => {
              // 止まった戦場の絵は残す（次の戦闘を始めるか、閉じるまで）
 diff --git a/src/scroll/valleyView.ts b/src/scroll/valleyView.ts
-index 15b3552..d92d1a1 100644
+index 15b3552..df4d1dd 100644
 --- a/src/scroll/valleyView.ts
 +++ b/src/scroll/valleyView.ts
 @@ -54,7 +54,8 @@ const breathFrames:Record<string,readonly number[]> = {
@@ -1646,7 +1939,7 @@ index 15b3552..d92d1a1 100644
  // 斜め上から投影した地面・ビルボード・照準はすべて同じカメラを使う。
  export class ValleyView extends MeadowView {
 -  aimSlot?:number;
-+  /** 引っ張っているカードの英雄と技 */
++  /** 引っ張っている技ボタンの英雄と技 */
 +  aimSlot?:number; aimHero?:number;
    private readonly field?:ThreeField;
    private readonly magic: ValleyMagic;
@@ -1677,15 +1970,137 @@ index 15b3552..d92d1a1 100644
        c.beginPath(); c.moveTo(start.x,start.y); c.lineTo(p.x,p.y); c.stroke();
        c.fillStyle='#fff'; c.fillRect(p.x-12,p.y-2,24,4); c.fillRect(p.x-2,p.y-12,4,24);
 diff --git a/src/ui/settings.ts b/src/ui/settings.ts
-index f0ba5d6..da49d7e 100644
+index f0ba5d6..659ed5b 100644
 --- a/src/ui/settings.ts
 +++ b/src/ui/settings.ts
 @@ -26,6 +26,8 @@ export interface Settings {
    fineSound?: AimFeedback;
    /** 引いた指を止めたら精密狙いに入る。未設定なら標準。 */
    fineHold?: FineHold;
-+  /** 見下ろし戦闘で選んだ作戦（英雄IDごと）と、カードをおまかせにするか（DECISIONS 720） */
++  /** 見下ろし戦闘で選んだ作戦（英雄IDごと）と、技をおまかせにするか（DECISIONS 720） */
 +  valleyOrders?: { styles: Partial<Record<string, import('../data/battleStyles').BattleStyle>>; skillAuto: boolean };
  }
  
  const KEY = 'fortress-rogue.settings.v1';
+diff --git a/tests/valleyOrders.test.ts b/tests/valleyOrders.test.ts
+new file mode 100644
+index 0000000..8060423
+--- /dev/null
++++ b/tests/valleyOrders.test.ts
+@@ -0,0 +1,116 @@
++import { expect, it } from 'vitest';
++import { ScrollBattle } from '../src/core/scrollBattle';
++import { replayValley } from '../src/core/valleyReplay';
++import { STYLES } from '../src/data/battleStyles';
++import { FIXED_DT } from '../src/data/balance';
++import { newSave } from '../src/meta/collection';
++import { makeValleyStage } from '../src/meta/valleyStory';
++
++// 作戦と技の指示（DECISIONS 720）。初期編成は 0 ミント（弓）・1 アルト（近接）・2 ノエル（回復）。
++function start(id = '1-1') {
++  const g = new ScrollBattle(true, makeValleyStage(newSave(), id, 123));
++  g.input({ kind: 'skillAuto', on: false });
++  return g;
++}
++function run(g: ScrollBattle, seconds: number, until = () => false) {
++  for (let t = 0; t < seconds / FIXED_DT && g.state === 'play' && !until(); t++) { g.step(); g.events.length = 0; }
++}
++
++it('技をおまかせにしなければ、指示した技だけを使う。1-1 は指示なしでも勝てる', () => {
++  const g = start();
++  run(g, 200);
++  expect(g.heroes.map(h => h.skills)).toEqual([0, 0, 0]);
++  expect(g.state).toBe('won');
++  const auto = start();
++  auto.input({ kind: 'skillAuto', on: true });
++  run(auto, 200);
++  expect(auto.heroes.some(h => h.skills > 0)).toBe(true);
++});
++
++it('待ち時間中の指示は予約になり、使えるようになると1回だけ出る。もう一度の指示で取り消す', () => {
++  const g = start(), h = g.heroes[0];
++  expect(g.powers.reason(h, 1)).not.toBe('');
++  g.input({ kind: 'order', index: 0, slot: 1 });
++  expect(h.order?.slot).toBe(1);
++  g.input({ kind: 'order', index: 0, slot: 1 });
++  expect(h.order).toBeUndefined();
++  g.input({ kind: 'order', index: 0, slot: 1 });
++  run(g, 60, () => h.skills > 0);
++  expect(h.skills).toBe(1);
++  expect(h.order).toBeUndefined();
++  run(g, 5);
++  expect(h.skills).toBe(1);
++});
++
++it('無い技・倒れた英雄への指示は無視し、倒れると予約も消える', () => {
++  const g = start(), h = g.heroes[0];
++  g.input({ kind: 'order', index: 0, slot: 0 });
++  g.input({ kind: 'order', index: 0, slot: 9 });
++  g.input({ kind: 'order', index: 9, slot: 1 });
++  expect(h.order).toBeUndefined();
++  g.input({ kind: 'order', index: 0, slot: 1 });
++  g.loseHp(h, 1e6);
++  expect(h.order).toBeUndefined();
++  g.input({ kind: 'order', index: 0, slot: 1 });
++  expect(h.order).toBeUndefined();
++});
++
++it('指示した技は連鎖の対象になる（おまかせの技はならない）', () => {
++  const links = (order: boolean) => {
++    const g = start('1-4');
++    if (!order) g.input({ kind: 'skillAuto', on: true });
++    for (let t = 0; t < 90 / FIXED_DT && g.state === 'play'; t++) {
++      if (order && t % 60 === 0) for (const h of g.heroes) if (!h.order) g.input({ kind: 'order', index: h.index, slot: 1 + (t / 60) % 2 });
++      g.step(); g.events.length = 0;
++    }
++    return g.heroes.reduce((n, h) => n + h.links, 0);
++  };
++  expect(links(true)).toBeGreaterThan(0);
++  expect(links(false)).toBe(0);
++});
++
++it('守る：受けるダメージが減り、敵を引きつける。攻める：与えるダメージが増える', () => {
++  const taken = (style: 'balance' | 'guard') => {
++    const g = start(), h = g.heroes[1];
++    g.input({ kind: 'style', index: 1, style });
++    const before = h.hp;
++    g.powers.damage([h], 100);
++    return before - h.hp;
++  };
++  expect(taken('guard') / taken('balance')).toBeCloseTo(STYLES.guard.take, 1);
++  const dealt = (style: 'balance' | 'attack') => {
++    const g = start(), e = g.enemies[0];
++    e.awake = true;
++    g.input({ kind: 'style', index: 1, style });
++    const before = e.hp;
++    g.strike(e, g.heroes[1], 50);
++    return before - e.hp;
++  };
++  expect(dealt('attack') / dealt('balance')).toBeCloseTo(STYLES.attack.deal, 1);
++});
++
++it('回復：通常攻撃で弱った仲間が回復する。状態異常：通常攻撃で毒と鈍足が付く', () => {
++  const g = start();
++  g.input({ kind: 'style', index: 0, style: 'heal' });
++  run(g, 60, () => g.heroes[0].healed > 0);
++  expect(g.heroes[0].healed).toBeGreaterThan(0);
++  const p = start();
++  p.input({ kind: 'style', index: 0, style: 'ailment' });
++  const sick = () => p.enemies.some(e => e.hp > 0 && p.links.poisoned(e) && e.slow > 0);
++  run(p, 60, sick);
++  expect(sick()).toBe(true);
++});
++
++it('作戦・技の指示・おまかせの切り替えを記録から同じ結果に再計算できる', () => {
++  const g = start('1-2');
++  g.input({ kind: 'style', index: 1, style: 'guard' });
++  g.input({ kind: 'style', index: 0, style: 'range' });
++  for (let t = 0; t < 40 / FIXED_DT && g.state === 'play'; t++) {
++    if (t % 400 === 0) g.input({ kind: 'order', index: t / 400 % 3, slot: 1 });
++    if (t === 2400) g.input({ kind: 'skillAuto', on: true });
++    g.step(); g.events.length = 0;
++  }
++  const r = replayValley(g.record()!);
++  const state = (b: ScrollBattle) => ({ time: b.time, heroes: b.heroes.map(h => [h.hp, h.x, h.damage, h.skills, h.style]), foes: b.enemies.map(e => e.hp) });
++  expect(state(r)).toEqual(state(g));
++});
