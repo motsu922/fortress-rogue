@@ -1,4 +1,5 @@
 import { ACTION_SEC as TURN, SKILL_SCALE, type ValleyMove } from '../data/valleyKit';
+import { liftAt } from './valleyTerrain';
 import { TEAM_PLAY } from '../data/synergies';
 import { FIELD_PULSE, HAIL } from '../data/weapons';
 import { bloomPower } from '../data/control';
@@ -435,6 +436,7 @@ export class ValleyPowers extends ValleyEffects {
       for(let j=0;j<count;j++) {
         const dd=(j-(count-1)/2)*(w.volley?.angleStep??0)*.15;
         const orb={...draw,to:{...draw.to,depth:cap(draw.to.depth+dd*30,VALLEY.front,VALLEY.back)}};
+        orb.to.z=liftAt(this.g.terrain,orb.to);
         const flight=this.g.links.flight(h,from,power,draw.radius+w.warhead.blastRadius*.25,m);
         if(ammo) this.g.links.modify(flight,ammo);
         const launch=()=>this.g.impacts.push({...orb.to,owner:h.index,delay:orb.duration,power,radius:orb.radius,orb,flight});

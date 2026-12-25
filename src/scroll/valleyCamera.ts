@@ -1,3 +1,5 @@
+import { VALLEY, type ValleyTerrain } from '../data/scroll';
+import { surfaceHeight } from '../core/valleyTerrain';
 import { Matrix4 } from 'three';
 import { clamp, type Point } from '../core/scrollBattle';
 
@@ -17,6 +19,33 @@ export function project(p: Point, cx: number, ground: number) {
 export function unproject(x: number, y: number, cx: number, ground: number): Point {
   const depth = depthAt(ground - y);
   return { x: cx + (x - 640) / scaleAt(depth), z: 0, depth };
+}
+
+/** 画面上の同じ横位置を通る視線と、歩ける地面の交点を探す。 */
+export function unprojectTerrain(x:number,y:number,cx:number,ground:number,t:ValleyTerrain):Point {
+  if(!t.slope) return unproject(x,y,cx,ground);
+  let lo=VALLEY.front,hi=VALLEY.back;
+  for(let i=0;i<16;i++) {
+    const d=(lo+hi)/2,k=scaleAt(d),wx=cx+(x-640)/k;
+    const sy=ground-(TILT*d+surfaceHeight(t,wx,d))*k;
+    if(sy>y) lo=d;
+    else hi=d;
+  }
+  const depth=(lo+hi)/2;
+  return {x:cx+(x-640)/scaleAt(depth),depth,z:0};
+}
+
+/** 手前の谷底でも足元を画面に残し、奥の風景はゆっくり追従させる。 */
+export function groundLine(t:ValleyTerrain,focus:number,height:number,approach:number) {
+  const base=height*.49+69+approach*62;
+  if(!t.slope) return round(base);
+  const k=scaleAt(VALLEY.front);
+  let low=Infinity;
+  for(let dx=-640;dx<=640;dx+=128) {
+    low=Math.min(low,surfaceHeight(t,focus+dx/k,VALLEY.front));
+  }
+  const limit=height-32+(TILT*VALLEY.front+low)*k;
+  return round(Math.min(limit,base+surfaceHeight(t,focus,0)*.42));
 }
 
 // 横長の遠景の中央に見せ場を保ち、画面全幅を一枚で覆う。端の反転・継ぎ目を避ける。
