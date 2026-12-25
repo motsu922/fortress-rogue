@@ -2,6 +2,7 @@ import { clamp, type Point, type ScrollBattle, type Shot } from '../core/scrollB
 import { VALLEY, type ValleyLand, type ValleyStage, type ValleyBackdrop } from '../data/scroll';
 import { basicPoint, inSlash, type DrawnAttack } from '../core/drawnAttack';
 import { MeadowView } from './view';
+import { BANK_DEPTH, drawBank, makeBank } from './valleyLayers';
 import { ValleyMagic } from './valleyMagic';
 import { meadowProps, NEAR, PERIOD, UNIT, valleyGround, type Prop } from './valleyArt';
 
@@ -66,6 +67,10 @@ export class ValleyView extends MeadowView {
   private readonly theme: ValleyBackdrop;
   private readonly end: number;
   private readonly focalY: number;
+  private readonly middleBank;
+  private readonly nearBank;
+  private readonly front:Ctx;
+  private readonly opening:HTMLCanvasElement;
   private readonly light;
   private approach=0;
   constructor(ctx: Ctx, art: MeadowView['art'], land: ValleyLand = 'meadow', stage?: ValleyStage) {
@@ -84,6 +89,17 @@ export class ValleyView extends MeadowView {
     const arena = stage?.bossName ? stage.end : undefined;
     this.groundArt = valleyGround(land, arena ? arena-224 : undefined);
     this.village = meadowProps(land,this.theme,arena);
+    this.middleBank=makeBank(land,false);
+    this.nearBank=makeBank(land,true);
+    const front=document.createElement('canvas');
+    front.width=1280;front.height=192;
+    this.front=front.getContext('2d')!;
+    this.opening=document.createElement('canvas');
+    this.opening.width=this.opening.height=120;
+    const mask=this.opening.getContext('2d')!;
+    const fade=mask.createRadialGradient(60,60,0,60,60,60);
+    fade.addColorStop(0,'white'); fade.addColorStop(.6,'#ffffffee'); fade.addColorStop(1,'#fff0');
+    mask.fillStyle=fade; mask.fillRect(0,0,120,120);
   }
   private silhouettes = new Map<HTMLCanvasElement, HTMLCanvasElement>();
   private focus = 572;
@@ -145,7 +161,7 @@ export class ValleyView extends MeadowView {
     const p = project({ x:obj.x, depth:obj.depth, z:0 },this.focus,this.ground);
     const w = round(img.width * scale * p.k), h = round(img.height * scale * p.k);
     const x = round(p.x), y = round(p.y);
-    if (x < -w || x > 1280+w || y < 0 || y-h > c.canvas.height) return;
+    if (x < -w || x > 1280+w || y < 0 || y-h > this.ctx.canvas.height+192) return;
     if (shadow) {
       let mask = this.silhouettes.get(img);
       if (!mask) {
@@ -160,7 +176,7 @@ export class ValleyView extends MeadowView {
       c.restore();
       return;
     }
-    if (obj.depth < -225 || obj.depth > 718) {
+    if (obj.depth < -225) {
       let soft = this.blurred.get(img);
       if (!soft) {
         soft = document.createElement('canvas'); soft.width = img.width; soft.height = img.height;
@@ -178,18 +194,16 @@ export class ValleyView extends MeadowView {
     }
   }
 
-  private scenery(c: Ctx, front: boolean) {
+  private middle(c: Ctx) {
     const h = c.canvas.height;
-    if (!front) this.floor(c);
-    const visible = this.village.props.filter(o => (front ? o.depth < 0 : o.depth > 0) && Math.abs(o.x-this.focus) < 1350);
-    if (front) {
-      // 画面下の植え込みが最前列の足元を隠さないよう、手前の帯だけを下げる。
-      c.save();
-      c.translate(0,Math.max(0, (724-h)*.26)-this.approach*30);
-    }
+    this.floor(c);
+    // 道の向こう岸。木や建物と同じ奥行きに接地させてから、上に影を落とす。
+    const visible=this.village.props.filter(o=>o.depth>0 && Math.abs(o.x-this.focus)<875);
+    c.globalAlpha=.91;
+    drawBank(c,this.middleBank,this.focus,scaleAt(BANK_DEPTH.middle),this.ground-104,1.32);
+    c.globalAlpha=1;
     for (const obj of visible) this.prop(c,obj,true);
     for (const obj of visible) this.prop(c,obj,false);
-    if (front) { c.restore(); return; }
     const light = c.createLinearGradient(0,0,0,h);
     light.addColorStop(0,this.light.sky); light.addColorStop(.21,'#ffffff06');
     light.addColorStop(.42,'#f7fbdb00'); light.addColorStop(.72,'#1e523c0a'); light.addColorStop(1,'#09253395');
@@ -204,6 +218,37 @@ export class ValleyView extends MeadowView {
       c.fillStyle=shade; c.fillRect(x,0,750,h);
     }
     c.restore();
+  }
+
+  private foreground(c:Ctx,g:ScrollBattle,aim?:Point) {
+    const near=this.front, h=c.canvas.height, top=h-near.canvas.height;
+    near.clearRect(0,0,1280,near.canvas.height);
+    near.save();
+    near.imageSmoothingEnabled=false;
+    near.translate(0,-top);
+    // 手前の枝葉は横長画面でも同じ高さまでに留める。
+    near.save();
+    near.translate(0,h-this.ground-236);
+    for (const o of this.village.props) {
+      if (o.depth<0 && Math.abs(o.x-this.focus)<635) this.prop(near,o,false);
+    }
+    near.restore();
+    drawBank(near,this.nearBank,this.focus,scaleAt(BANK_DEPTH.front),h,1.83);
+    // 下端だけの小さな描画面で、足元・予告・狙いに重なる部分を局所的に透かす。
+    near.globalCompositeOperation='destination-out';
+    const clear=(at:Point,r:number)=>{
+      const p=project(at,this.focus,this.ground);
+      const width=r*p.k, height=.66*width;
+      if (p.y+height<top || p.x+width<0 || p.x-width>1280) return;
+      near.drawImage(this.opening,p.x-width,p.y-height,width*2,height*2);
+    };
+    for (const b of g.heroes) if (b.hp) clear(b,99);
+    for (const e of g.enemies) if (e.awake && e.hp) clear(e,e.boss ? 177 : 76);
+    if (g.warning) for (const m of g.marks) clear(m,(g.sweep ? VALLEY.sweep : VALLEY.flame)*1.6);
+    if (g.sight) clear(g.sight.to,124);
+    if (aim) clear(aim,125);
+    near.restore();
+    c.drawImage(near.canvas,0,top);
   }
 
   private ring(at: Point, r: number, color: string, stroke: string, weight: number) {
@@ -357,7 +402,7 @@ export class ValleyView extends MeadowView {
     this.focus += (center-this.approach*74-this.focus)*(1-Math.exp(-dt*6));
     this.camera = this.focus-640;
     c.imageSmoothingEnabled = false;
-    this.scenery(c,false);
+    this.middle(c);
     if (g.stage) { c.globalAlpha=.5; c.fillStyle=g.stage.tint; c.fillRect(0,0,1280,c.canvas.height); c.globalAlpha=1; }
     this.magic.draw(g,this.fx);
     this.actors(g);
@@ -392,7 +437,7 @@ export class ValleyView extends MeadowView {
       f.age+=dt;
     }
     this.fx=this.fx.filter(f=>f.age<.76);
-    this.scenery(c,true);
+    this.foreground(c,g,aim);
     if (aim) {
       const start = project({...g.hero,z:g.hero.z+35},this.focus,this.ground);
       const p = project({...aim,z:0},this.focus,this.ground);

@@ -371,7 +371,11 @@ export function meadowProps(land: ValleyLand = 'meadow', theme: ValleyBackdrop =
   const props: Prop[] = [];
   const stones = [stone(rng),stone(rng),stone(rng)];
   let mill: HTMLCanvasElement | undefined;
-  const add = (img: HTMLCanvasElement, x: number, depth: number, scale: number) => props.push({ img, x, depth, scale, mill: img === mill });
+  const add = (img: HTMLCanvasElement, x: number, depth: number, scale: number) => {
+    // 奥の木や家は土手の上に接地。もとの遠近の順番は保つ。
+    const foot=depth>0 ? 228+(depth-221)*.16 : depth;
+    props.push({ img, x, depth:foot, scale, mill:img===mill });
+  };
   const banner = sentinel(land,true), broken = sentinel(land,false);
   if (land !== 'meadow') {
     const gems = [crystals(land,theme==='graveyard',false),crystals(land,theme==='graveyard',true)];

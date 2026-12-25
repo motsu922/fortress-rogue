@@ -3,6 +3,7 @@ import { ScrollBattle } from '../src/core/scrollBattle';
 import { FIXED_DT } from '../src/data/balance';
 import { VALLEY } from '../src/data/scroll';
 import { bossFraming, panoramaFrame, project, unproject } from '../src/scroll/valleyView';
+import { bankOffset, BANK_DEPTH } from '../src/scroll/valleyLayers';
 import { damageStyle } from '../src/scroll/damagePopups';
 
 it('本編のダメージ表示。雑魚は小さい白と黄、通常は最大HP比、会心は専用配色', () => {
@@ -47,6 +48,28 @@ it('横長の遠景は画角と距離が変わっても画像内を一方向へ�
       prev=f.x;
     }
     expect(prev).toBeGreaterThan(0);
+  }
+});
+
+it('視差は後景・中景・足元・前景の順に大きくなり、逆走しても境界で飛ばない', () => {
+  const camera=(depth:number)=>project({x:0,z:0,depth},0,360).k;
+  const far=(focus:number)=>panoramaFrame(2172,724,270,focus,2130,.38);
+  const back=(far(700).x-far(600).x)*1280/far(600).w;
+  const middle=camera(BANK_DEPTH.middle), front=camera(BANK_DEPTH.front);
+  expect(back).toBeGreaterThan(0);
+  expect(back).toBeLessThan(100*middle);
+  expect(middle).toBeLessThan(camera(0));
+  expect(camera(0)).toBeLessThan(front);
+  for (const k of [middle,front]) {
+    const width=1352;
+    for (const x of [-1200,0,465,640/k,1352/k,7950]) {
+      const pos=bankOffset(x,k,width);
+      expect(pos).toBeGreaterThanOrEqual(-width);
+      expect(pos).toBeLessThanOrEqual(0);
+      const step=(pos-bankOffset(x+1,k,width)+width)%width;
+      expect(step).toBeLessThanOrEqual(Math.ceil(k));
+      expect(bankOffset(x+width/k,k,width)).toBe(pos);
+    }
   }
 });
 
