@@ -82,7 +82,7 @@ export class DamagePopups {
     }
   }
 
-  draw(c: Ctx, dt: number, project: (at: Point) => { x: number; y: number }) {
+  draw(c: Ctx, dt: number, project: (at: Point) => { x: number; y: number }, bossLead = 0) {
     const occupied: { x: number; y: number; h: number }[] = [];
     c.save(); c.imageSmoothingEnabled = true;
     for (const p of this.entries) {
@@ -95,7 +95,7 @@ export class DamagePopups {
       const pos = project({ x:b.x, z, depth:b.depth });
       if (pos.x < -42 || pos.x > 1322 || pos.y < 20) continue;
       const boss = 'boss' in b && b.boss;
-      const x = boss ? Math.min(991,pos.x) : pos.x, y = pos.y;
+      const x = boss ? Math.max(90,Math.min(991,pos.x+b.face*bossLead)) : pos.x, y = pos.y;
       p.shown += (p.amount - p.shown) * Math.min(1,dt*16);
       if (p.amount-p.shown < 1) p.shown = p.amount;
       const scale = t < .07 ? .3 + t/.07*1.5 : t < .2 ? 1.8-(t-.07)/.13*.92 : t < .3 ? .88+(t-.2)/.1*.12 : 1;

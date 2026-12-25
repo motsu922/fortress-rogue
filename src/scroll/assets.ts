@@ -15,6 +15,11 @@ type Sound = typeof sounds[number];
 
 export function sources(m: SpriteManifest, stage?: ValleyStage) {
   const files: Record<string, string> = { ...paths };
+  if (stage) {
+    files.far = 'backgrounds/'+stage.backdrop+'_far.png';
+    files.near = 'backgrounds/'+stage.backdrop+'_mid.png';
+    delete files.soil; // 横版専用の足場
+  }
   const party = stage?.party ?? PARTY;
   for (const p of party) files['face' + p.id] = 'portraits/' + p.id + '.webp';
   for (const p of stage?.party ?? []) {

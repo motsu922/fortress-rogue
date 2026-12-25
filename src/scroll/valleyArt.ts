@@ -1,4 +1,5 @@
-import type { ValleyLand } from '../data/scroll';
+import { paving } from './valleyPaving';
+import type { ValleyLand, ValleyBackdrop } from '../data/scroll';
 import { Rng } from '../core/rng';
 import { clamp } from '../core/scrollBattle';
 
@@ -43,17 +44,17 @@ const landColors = {
   ice: ['294162','426584','688aa8','89aabe','a4c4d5','b2d5e0','c3e0ed','dbedf2','f5feff'],
   ash: ['190f21','251829','342232','422c3d','56364a','734552','96564d','c26844','f89e53'],
 };
-export function valleyGround(land: ValleyLand = 'meadow') {
+export function valleyGround(land: ValleyLand = 'meadow', arena?: number) {
   const w = PERIOD / UNIT, h = 1024;
   const ctx = surface(w, h), pixels = ctx.createImageData(w, h);
   const grass = landColors[land].map(colour);
   const stone = land === 'ruins' || land === 'ash' || land === 'ice';
   const earth = ['74583b','886440','996e41','a97c47','bb8f51','cba15c','d9b06d','e8c282','f0d595'].map(colour);
-  const landColorsRoad = (land === 'ice' ? landColors.ruins : land === 'ash' ? landColors.autumn : landColors.ice).map(colour);
+  const landColorsRoad = (land === 'ash' ? landColors.ash : land === 'ice' ? landColors.ice : landColors.ruins).map(colour);
   const water = ['163d49','175363','1d6a72','24858a','38a398','50bab0','63d0b9','8cd9bd','b4edd2'].map(colour);
   for (let i = 0; i < w; i++) {
     const x = i * UNIT, path = road(x), river = bank(x);
-    for (let j = 0; j < h; j++) {
+    for (let j = 0; j < h && NEAR+j*UNIT<480; j++) {
       const d = NEAR + j * UNIT;
       const broad = noise(x, d, 128);
       const mottled = noise(x, d, 32);
@@ -68,7 +69,7 @@ export function valleyGround(land: ValleyLand = 'meadow') {
         if (toWater < 7 || hash(floor(i / 7), j) > .982) brightness += 3;
       } else if (toSand < 81 || toWater > -15) {
         palette = stone ? landColorsRoad : earth;
-        brightness = n * 12 - .72 - abs(toSand - 31) / 28;
+        brightness = stone ? n * 7 + .55 : n * 12 - .72 - abs(toSand - 31) / 28;
         if (abs(abs(d - path) - 41) < 7) brightness -= 1;
       } else if (toSand < 101) brightness -= .8;
       const tone = palette[clamp(floor(brightness), 0, palette.length - 1)];
@@ -89,9 +90,9 @@ export function valleyGround(land: ValleyLand = 'meadow') {
       if (rng.next() > .17) continue;
       const size = rng.pick([2, 3, 3, 4, 5, 8, 12]);
       ctx.fillStyle = '#5a40296b'; ctx.fillRect(x - 1, y - 2, size + 2, floor(size / 2) + 2);
-      ctx.fillStyle = stone ? '#dcdde466' : rng.pick(['#c49d6c','#f2ce88','#d4af74','#ac8a56']);
+      ctx.fillStyle = stone ? '#dcdde424' : rng.pick(['#c49d6c','#f2ce88','#d4af74','#ac8a56']);
       ctx.fillRect(x, y - 1, size, floor(size / 2) + 1);
-      ctx.fillStyle = '#ffe5a8bb'; ctx.fillRect(x + 1, y + floor(size / 2), size - 1, 1);
+      ctx.fillStyle = stone ? '#e6faff24' : '#ffe5a8bb'; ctx.fillRect(x + 1, y + floor(size / 2), size - 1, 1);
       continue;
     }
     if (stone) {
@@ -108,11 +109,17 @@ export function valleyGround(land: ValleyLand = 'meadow') {
       ctx.fillRect(x, y + h, 4, 2); ctx.fillRect(x + 1, y + h - 1, 2, 4);
     }
   }
+  paving(ctx,land,UNIT,NEAR,arena);
   // 透視投影で遠くの草が点滅しないよう、高周波成分だけを抑える。
   const small = surface(w/2, h/2);
   small.drawImage(ctx.canvas,0,0,w/2,h/2);
   ctx.globalAlpha=.42;
   ctx.drawImage(small.canvas,0,0,w,h);
+  // 道の奥を遠景になじませる。フレームごとのグラデーション作成を避ける。
+  ctx.globalCompositeOperation='destination-in'; ctx.globalAlpha=1;
+  const fade = ctx.createLinearGradient(0,(312-NEAR)/UNIT,0,(475-NEAR)/UNIT);
+  fade.addColorStop(0,'white'); fade.addColorStop(1,'transparent');
+  ctx.fillStyle=fade; ctx.fillRect(0,0,w,h);
   return ctx.canvas;
 }
 
@@ -288,24 +295,119 @@ function sails() {
   return c.canvas;
 }
 
+// 先端・明るい面・反射光を描き分けた鉱脈。各群を使い回す。
+function crystals(land: ValleyLand, green: boolean, mirror: boolean) {
+  const c = surface(100,112);
+  const [shadow,side,face,shine,tip] = land === 'ash'
+    ? ['#331535','#9f264b','#ff6235','#ffba52','#fff3a8']
+    : land === 'ice' ? ['#1a4075','#388cc3','#73e6ef','#b4f9ff','#fcffff']
+    : green ? ['#0d2330','#13586a','#32ae99','#9de6b0','#edffe0']
+    : ['#221737','#462283','#8a49df','#e38aff','#baffff'];
+  if (mirror) { c.translate(100,0); c.scale(-1,1); }
+  const shard = (x:number,y:number,angle:number,size:number) => {
+    c.save(); c.translate(x,y); c.rotate(angle); c.scale(size,size);
+    poly(c,shadow, -14,1,-18,-60,-2,-93,13,-68,17,-5,8,1);
+    poly(c,side, -14,0,-16,-59,-6,-51,2,-1);
+    poly(c,face, -6,-51,11,-67,15,-12,2,-1);
+    poly(c,shine, -16,-59,-2,-90,-6,-51);
+    poly(c,tip, -2,-90,11,-67,-6,-51);
+    poly(c,side, -2,-88,11,-67,2,-70);
+    line(c,shine,2,-6,-50,1,-5); line(c,tip,1,-16,-59,-12,-22);
+    poly(c,shine, -3,-24,13,-44,13,-36,-3,-18);
+    c.restore();
+  };
+  blob(c,shadow,49,102,42,8);
+  shard(63,103,.38,.79); shard(52,104,-.14,1.04);
+  shard(39,106,-.57,.66); shard(64,106,.74,.41); shard(48,109,.17,.51);
+  for (let i=0;i<14;i++) {
+    const x=12+((i*23)%72), y=101+(i*11)%8;
+    c.fillStyle=shadow; c.fillRect(x,y,9,5);
+    c.fillStyle=i%3===0 ? face : side; c.fillRect(x,y,5,2);
+  }
+  return c.canvas;
+}
+
+// 風に流れる裂け旗を付けた、石造りの標柱。
+function sentinel(land: ValleyLand, banner: boolean) {
+  const c=surface(106,142);
+  const ash = land==='ash', sand = land==='autumn';
+  const [deep,shade,wall,sun]=sand ? ['#371e31','#753e36','#bb6c43','#f5b968'] :
+    ash ? ['#170f22','#2f1c35','#5a3345','#d27658'] :
+    land==='ice' ? ['#263157','#52678e','#91b3d0','#e7fafb'] :
+    ['#15132c','#292344','#4f4677','#a297c5'];
+  const block=(x:number,y:number,w:number,h:number) => {
+    c.fillStyle=deep; c.fillRect(x-1,y-1,w+2,h+2);
+    c.fillStyle=shade; c.fillRect(x,y,w,h);
+    c.fillStyle=wall; c.fillRect(x,y,Math.round(w*.66),h-1);
+    c.fillStyle=sun; c.fillRect(x,y,w,2); c.fillRect(x,y,2,h-1);
+  };
+  if (banner) {
+    line(c,deep,5,32,19,97,19);
+    line(c,'#cca865',2,32,17,94,17);
+    poly(c,'#311626',45,18,89,18,89,87,81,80,78,100,69,101,66,90,62,106,45,86);
+    poly(c,'#932843',47,19,87,19,87,79,78,74,77,92,71,93,66,83,60,99,47,84);
+    poly(c,'#d74543',48,21,59,21,57,90,48,83);
+    c.fillStyle='#f4b65d'; c.fillRect(50,19,2,62); c.fillRect(83,19,2,52);
+    poly(c,'#ffce68',55,47,64,43,67,30,71,43,81,47,70,53,67,70,63,53);
+    poly(c,'#6f223e',64,47,67,40,71,47,67,56);
+  }
+  block(4,129,56,10); block(8,120,48,9); block(11,111,42,9);
+  for (let i=0;i<(banner ? 5 : 3);i++) {
+    const y=92-i*19;
+    block(16,y,32,18);
+    c.fillStyle=shade; c.fillRect(24,y+2,3,16); c.fillRect(31,y+2,3,16);
+    if (i%2===0) line(c,deep,1,42,y+1,35,y+9);
+  }
+  const y=banner ? 4 : 42;
+  block(12,y+4,40,7); block(7,y,50,6);
+  if (banner) { c.fillStyle='#e9b664'; c.fillRect(14,16,36,2); }
+  else poly(c,wall,10,41,15,28,27,37,31,26,50,41);
+  return c.canvas;
+}
+
 export interface Prop { img: HTMLCanvasElement; x: number; depth: number; scale: number; mill?: boolean }
-export function meadowProps(land: ValleyLand = 'meadow') {
+export function meadowProps(land: ValleyLand = 'meadow', theme: ValleyBackdrop = 'dayMeadow', end?:number) {
   const rng = new Rng(157);
+  const props: Prop[] = [];
+  const stones = [stone(rng),stone(rng),stone(rng)];
+  let mill: HTMLCanvasElement | undefined;
+  const add = (img: HTMLCanvasElement, x: number, depth: number, scale: number) => props.push({ img, x, depth, scale, mill: img === mill });
+  const banner = sentinel(land,true), broken = sentinel(land,false);
+  if (land !== 'meadow') {
+    const gems = [crystals(land,theme==='graveyard',false),crystals(land,theme==='graveyard',true)];
+    const frosty = theme==='snowField';
+    const amber = land==='autumn';
+    const oakTree = amber ? oak(rng,2) : undefined;
+    const pineTree = frosty ? pine(rng) : undefined;
+    for (let x=-260;x<9400;x+=127) {
+      const base = rng.range(248,310);
+      const withinArena = end && Math.abs(x-(end-224)) < 627;
+      if (!withinArena && x%4===2) add(broken,x,base+28,rng.range(.9,1.45));
+      if (oakTree && x%4===1 && !withinArena) add(oakTree,x,base+67,1.23);
+      if (pineTree && x%4===1) add(pineTree,x,base+81,1.25);
+      if (!amber && x%3!==0 && rng.next()<(withinArena ? .32 : .55)) add(rng.pick(gems),x+41,base,rng.range(.46,1));
+      if (!withinArena && x%7===1) add(banner,x-48,base+8,1.17);
+      if (rng.next()<.48) add(rng.pick(stones),x-4,base-7,rng.range(.43,.84));
+      if (x%3===0) add(amber ? broken : rng.pick(gems),x+50,rng.range(-385,-332),rng.range(.65,1.12));
+      if (x%4!==0) add(rng.pick(stones),x,rng.range(-319,-285),rng.range(.75,1.55));
+    }
+    if (end) for (const side of [-1,1]) {
+      const x=end-224+side*516;
+      add(banner,x,277,1.46);
+      add(amber ? broken : gems[0],x+side*86,261,1.08);
+      add(amber ? broken : gems[1],x-side*49,241,.56);
+    }
+    return { props:props.sort((a,b)=>b.depth-a.depth), sails:sails() };
+  }
+
   const trees = [oak(rng,0),oak(rng,1),pine(rng),pine(rng),oak(rng,2)];
   const bushes = [oak(rng,0,true),oak(rng,1,true)];
-  const stones = [stone(rng),stone(rng),stone(rng)];
-  const rail = fence(), house = cottage(rng, false), mill = cottage(rng, true);
-  const props: Prop[] = [];
-  const add = (img: HTMLCanvasElement, x: number, depth: number, scale: number) => props.push({ img, x, depth, scale, mill: img === mill });
-  // 丘の対岸。森の切れ間に小さな集落を置く。
-  for (let x = -1550; x < 9900; x += 77) {
-    add(rng.pick(trees), x, rng.range(880,1130), rng.range(1.6,2.8));
-    if (rng.next() < .38) add(house, x, rng.range(784,860), rng.range(1.05,1.5));
-    else add(rng.pick(trees), x, rng.range(785,890), rng.range(.8,1.48));
-  }
+  const rail = fence(), house = cottage(rng, false);
+  mill = cottage(rng, true);
+  for (let x=750;x<9400;x+=1530) add(banner,x,255,1.06);
   for (let x = -1400; x < 9460; x += 52) {
-    add(rng.pick(stones), x, bank(x) + rng.range(-9,25), rng.range(.48,1.6));
-    if (rng.next() < .59 && (x < 390 || x > 860)) add(rng.pick(bushes), x, bank(x)-34, rng.range(.35,1.05));
+    if (rng.next() < .63) add(rng.pick(stones), x, rng.range(326,363), rng.range(.35,.72));
+    if (rng.next() < .48 && (x < 390 || x > 860)) add(rng.pick(bushes), x,rng.range(300,338), rng.range(.35,.93));
   }
   for (let x = -1100; x < 9300; x += 188) {
     if (x>150 && x<890) continue;
@@ -335,19 +437,6 @@ export function meadowProps(land: ValleyLand = 'meadow') {
     add(rng.pick(bushes),x,rng.range(-339,-270),rng.range(.66,1.4));
     if (rng.next()<.58) add(rng.pick(stones),x-31,rng.range(-314,-247),rng.range(.65,1.83));
     if (rng.next()<.27) add(rng.pick(trees),x,rng.range(-490,-448),rng.range(.74,1.3));
-  }
-  if (land !== 'meadow') {
-    const rock = land === 'ash' || land === 'ruins';
-    for (const prop of props) {
-      if (prop.img === mill || prop.img === house || prop.img === rail) {
-        prop.img = rock ? rng.pick(stones) : trees[2];
-        prop.scale *= rock ? 2.5 : 1;
-        prop.mill = false;
-      } else if (rock && (trees.includes(prop.img) || bushes.includes(prop.img))) {
-        prop.img = rng.pick(stones);
-        prop.scale *= 1.55;
-      } else if (trees.includes(prop.img)) prop.img = land === 'ice' ? trees[3] : trees[4];
-    }
   }
   return { props: props.sort((a,b) => b.depth-a.depth), sails: sails() };
 }

@@ -37,7 +37,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
   if (signal.aborted) return;
   byId('world').classList.toggle('valley', valley);
   let battle = new ScrollBattle(valley,stage);
-  const view = valley ? new ValleyView(context, art, stage?.land) : new MeadowView(context, art);
+  const view = valley ? new ValleyView(context, art, stage?.land, stage) : new MeadowView(context, art);
   const stick = byId('stick');
   let finger: number | undefined;
   const vertical = new Set<string>();

@@ -79,6 +79,7 @@ it('全72面が進行し、12章のボスを区別。取り巻きは撃破経験
   const save = newSave();
   const snapshot = structuredClone(save);
   const patterns = new Set<string>();
+  const arenas = new Set<string>();
   for (const s of STORY_STAGES) {
     const g = run(save,s.id);
     const result = valleyResult(g);
@@ -88,10 +89,12 @@ it('全72面が進行し、12章のボスを区別。取り巻きは撃破経験
     expect(g.enemies.filter(e=>e.rewardIndex!==undefined)).toHaveLength(s.enemies.length);
     if (s.no===6) {
       patterns.add(g.stage!.pattern!);
+      arenas.add(g.stage!.backdrop);
       expect(g.enemies.at(-1)?.sprite).toBe('chapter_boss_'+s.id.split('-')[0]);
     }
   }
   expect(patterns.size).toBe(12);
+  expect(arenas.size).toBeGreaterThanOrEqual(7);
   expect(save).toEqual(snapshot);
 },30000);
 

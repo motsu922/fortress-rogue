@@ -11,8 +11,10 @@ export interface ValleyHero {
 }
 export interface FoeStats { hp: number; power: number; speed: number; reach: number; radius: number; exp: number }
 export type ValleyLand = 'meadow' | 'autumn' | 'ruins' | 'ice' | 'ash';
+export type ValleyBackdrop = 'dayMeadow' | 'sunsetCanyon' | 'skyRuins' | 'snowField' | 'graveyard'
+  | 'twilightHighland' | 'desertRuins' | 'monsterLair' | 'volcano';
 export interface ValleyStage {
-  land: ValleyLand;
+  land: ValleyLand; backdrop: ValleyBackdrop;
   name: string; party: ValleyHero[]; foes: Spawn[]; seed: number; goal: number; end: number;
   bossName?: string; warning?: string; pattern?: (typeof BOSS_ARTS)[string]['pattern']; tint: string;
 }

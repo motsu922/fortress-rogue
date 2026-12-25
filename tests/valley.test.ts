@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { ScrollBattle } from '../src/core/scrollBattle';
 import { FIXED_DT } from '../src/data/balance';
 import { VALLEY } from '../src/data/scroll';
-import { project, unproject } from '../src/scroll/valleyView';
+import { bossFraming, project, unproject } from '../src/scroll/valleyView';
 import { damageStyle } from '../src/scroll/damagePopups';
 
 it('本編のダメージ表示。雑魚は小さい白と黄、通常は最大HP比、会心は専用配色', () => {
@@ -14,6 +14,23 @@ it('本編のダメージ表示。雑魚は小さい白と黄、通常は最大H
   expect([.05,.1,.25,.45].map(fraction => damageStyle({...pop,target:boss,amount:boss.maxHp*fraction}).palette))
     .toEqual(['white','yellow','orange','red']);
   expect(damageStyle({...pop,target:boss,weak:true})).toMatchObject({ palette:'crit', crit:true });
+});
+
+it('見下ろしボスは足元基準で拡大し、横長画面でも奥に移動したときに頭が切れない', () => {
+  for (const height of [570,592,720,870]) {
+    const ground = Math.round(height*.49+69+62);
+    for (const depth of [VALLEY.front,0,VALLEY.back]) {
+      const pos = project({x:847,depth,z:0},600,ground);
+      for (const h of [200,224,248]) {
+        const a = bossFraming(pos,296,h,-1,height);
+        const b = bossFraming(pos,296,h,1,height);
+        expect(pos.y-h*a.scale*pos.k).toBeGreaterThan(11);
+        expect(296*a.scale*pos.k).toBeLessThanOrEqual(554);
+        expect(b.offset).toBe(-a.offset);
+        if (depth===0) expect(a.scale).toBeGreaterThan(1.34);
+      }
+    }
+  }
 });
 
 it('手前も奥も地面を指した場所が着弾点になる', () => {

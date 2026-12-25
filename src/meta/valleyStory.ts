@@ -5,7 +5,7 @@ import type { ScrollBattle } from '../core/scrollBattle';
 import { dropLevel, legendChance, rollDrop, type GearDrop } from './drops';
 import { BOSS_ARTS } from '../data/bossArts';
 import { weaponIcon } from '../data/icons';
-import { FOES, type BasicKind, type Foe, type Spawn, type ValleyHero, type ValleySkill, type ValleyStage, type ValleyLand } from '../data/scroll';
+import { FOES, type BasicKind, type Foe, type Spawn, type ValleyHero, type ValleySkill, type ValleyStage, type ValleyLand, type ValleyBackdrop } from '../data/scroll';
 import { storyStage } from '../data/story';
 import { TANKS, type TankId } from '../data/tanks';
 import { slotGearMods, unitById, type SaveData, type TeamSlot } from './collection';
@@ -60,8 +60,18 @@ export function valleyHero(save: SaveData, slot: TeamSlot): ValleyHero {
   };
 }
 
-const LANDS: Record<string,ValleyLand> = {
-  canyon:'autumn', bridge:'autumn', fortress:'ruins', lair:'ash', sky:'ice', highland:'ice',
+// 足元と遠景の組み合わせを面ごとに選ぶ。各章の決戦にはボスの住処を使う。
+const LOCATIONS: Record<string,ValleyBackdrop> = {
+  canyon:'sunsetCanyon', bridge:'desertRuins', fortress:'twilightHighland', lair:'monsterLair',
+  sky:'skyRuins', highland:'snowField',
+};
+const ARENAS: Record<number,ValleyBackdrop> = {
+  1:'sunsetCanyon', 2:'graveyard', 3:'twilightHighland', 4:'skyRuins', 5:'desertRuins', 6:'twilightHighland',
+  7:'monsterLair', 8:'graveyard', 9:'graveyard', 10:'volcano', 11:'volcano', 12:'monsterLair',
+};
+const LANDS: Record<ValleyBackdrop,ValleyLand> = {
+  dayMeadow:'meadow', sunsetCanyon:'autumn', desertRuins:'autumn', snowField:'ice', skyRuins:'ice',
+  twilightHighland:'ruins', graveyard:'ruins', monsterLair:'ash', volcano:'ash',
 };
 
 const TINT: Record<string,string> = {
@@ -119,7 +129,8 @@ export function makeValleyStage(save: SaveData, stageId: string, seed: number): 
         power:Math.round((big ? 70 : base.power*1.8)*damageScale),radius:big ? 83 : 33 },
     });
   }
+  const backdrop = (boss && ARENAS[chapter]) || LOCATIONS[stage.stageId] || 'dayMeadow';
   return { name:stageId+'　'+stage.name,party,foes,seed,end,goal:valleyGoal(stage.turnGoal),
-    land:boss ? (chapter>=10 ? 'ash' : 'ruins') : LANDS[stage.stageId] ?? 'meadow',
+    backdrop, land:LANDS[backdrop],
     bossName:boss?.title,warning:boss?.name,pattern:boss?.pattern,tint:TINT[stage.stageId] ?? '#0000' };
 }

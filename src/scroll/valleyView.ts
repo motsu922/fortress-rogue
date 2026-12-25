@@ -1,8 +1,8 @@
 import { clamp, type Point, type ScrollBattle, type Shot } from '../core/scrollBattle';
-import { VALLEY, type ValleyLand } from '../data/scroll';
+import { VALLEY, type ValleyLand, type ValleyStage, type ValleyBackdrop } from '../data/scroll';
 import { basicPoint, inSlash, type DrawnAttack } from '../core/drawnAttack';
 import { MeadowView } from './view';
-import { bank, meadowProps, NEAR, PERIOD, UNIT, valleyGround, type Prop } from './valleyArt';
+import { meadowProps, NEAR, PERIOD, UNIT, valleyGround, type Prop } from './valleyArt';
 
 const { PI, sin, cos, round } = Math;
 const TAU = 2 * PI;
@@ -25,14 +25,34 @@ function spot(c: Ctx, x: number, y: number, r: number, ink: string) {
   c.fillStyle = a; c.fillRect(x-r, y-r, r*2, r*2);
 }
 
+// 横画面で頭を切らず、拡大しても手前の味方に被りにくいように足元の前側を基準にする。
+export function bossFraming(p: { y:number; k:number }, width:number, height:number, face:number, canvasHeight:number) {
+  const scale = Math.min(1.53, (p.y-12)/(height*p.k), canvasHeight*.72/(height*p.k), 553/(width*p.k));
+  return { scale, offset: -face*width*.37*(scale-1) };
+}
+
+const atmosphere = {
+  meadow:{ haze:'#fcdd8c9e', sky:'#ffdfa440', glow:'#ffcd7e66', beam:'#ffdfa318', speck:'#ffeb9b' },
+  autumn:{ haze:'#ffc872b8', sky:'#ffab6329', glow:'#ff984959', beam:'#ffdc981e', speck:'#ffd379' },
+  ruins:{ haze:'#7065dca8', sky:'#30276438', glow:'#8055ee55', beam:'#8bbfff18', speck:'#8fe5ff' },
+  ice:{ haze:'#d5f7ffb8', sky:'#bde8ff36', glow:'#95e8ff5c', beam:'#d6ffff29', speck:'#e1ffff' },
+  ash:{ haze:'#e2624ba1', sky:'#270e2826', glow:'#ff422044', beam:'#ff792313', speck:'#ff9149' },
+};
+
 // 斜め上から投影した地面・ビルボード・照準はすべて同じカメラを使う。
 export class ValleyView extends MeadowView {
   private readonly groundArt;
   private readonly village;
-  constructor(ctx: Ctx, art: MeadowView['art'], land: ValleyLand = 'meadow') {
+  private readonly theme: ValleyBackdrop;
+  private readonly light;
+  private approach=0;
+  constructor(ctx: Ctx, art: MeadowView['art'], land: ValleyLand = 'meadow', stage?: ValleyStage) {
     super(ctx, art);
-    this.groundArt = valleyGround(land);
-    this.village = meadowProps(land);
+    this.theme = stage?.backdrop ?? 'dayMeadow';
+    this.light=atmosphere[land];
+    const arena = stage?.bossName ? stage.end : undefined;
+    this.groundArt = valleyGround(land, arena ? arena-224 : undefined);
+    this.village = meadowProps(land,this.theme,arena);
   }
   private silhouettes = new Map<HTMLCanvasElement, HTMLCanvasElement>();
   private focus = 572;
@@ -40,6 +60,7 @@ export class ValleyView extends MeadowView {
 
   override reset() {
     super.reset();
+    this.approach=0;
     this.focus = 572;
   }
 
@@ -54,11 +75,43 @@ export class ValleyView extends MeadowView {
     });
   }
 
+  // 遠景と中景を別の速さで動かし、タイルの端は鏡写しにつなぐ。
+  private horizon(c: Ctx) {
+    const { far, near } = this.art.images;
+    const h = this.ground-145;
+    const night = this.theme==='twilightHighland' || this.theme==='graveyard';
+    const top = this.theme==='dayMeadow' ? 265 : night ? 13 : this.theme==='monsterLair' ? 129 : 174;
+    const band = (img: HTMLImageElement, start: number, rows: number, scale:number, speed:number, y:number) => {
+      const w=round(img.width*scale), height=round(rows*scale);
+      const u=round((this.focus-535)*speed);
+      for (let k=Math.floor(u/w); k*w-u<1280; k++) {
+        c.save();
+        const flip = Math.abs(k)%2;
+        c.translate((k+flip)*w-u,round(y));
+        if (flip) c.scale(-1,1);
+        c.drawImage(img,0,start,img.width,rows,0,0,w,height);
+        c.restore();
+      }
+    };
+    const scale = Math.max(2.25,(h+8)/(far.height-top));
+    if (night) {
+      // 月だけが二つ並ばないように夜空は一枚で覆う。
+      const drift = clamp(106+this.focus*.032,0,240);
+      c.drawImage(far,0,top,far.width,far.height-top,-round(drift),0,1520,round((far.height-top)*1520/far.width));
+    } else band(far,top,far.height-top,scale,.085,0);
+    const middle = Math.min((h+10)/near.height,1.46);
+    band(near,0,near.height,middle,.32,h-near.height*middle+8);
+    const mist=c.createLinearGradient(0,h-100,0,h);
+    mist.addColorStop(0,'#ffffff00');
+    mist.addColorStop(1,this.light.haze);
+    c.fillStyle=mist; c.fillRect(0,h-100,1280,104);
+  }
+
   private floor(c: Ctx) {
     const w = c.canvas.width, h = c.canvas.height;
-    c.fillStyle = '#829270'; c.fillRect(0,0,w,h);
+    this.horizon(c);
     // 同じ奥行きの一列を横に貼る。遠景ほど1行あたりの地面が広くなる。
-    for (let i = 0; i < h; i += 2) {
+    for (let i = Math.max(0, this.ground-229); i < h; i += 2) {
       const depth = depthAt(this.ground-i);
       const y = Math.floor((depth-NEAR)/UNIT);
       if (y >= this.groundArt.height || y < 0) continue;
@@ -71,16 +124,6 @@ export class ValleyView extends MeadowView {
       c.drawImage(this.groundArt,u,y,width,rows,0,i,span,2);
       if (span < w) c.drawImage(this.groundArt,0,y,Math.ceil((w-span)/k/UNIT),rows,span,i,w-span,2);
     }
-    c.save(); c.globalCompositeOperation = 'screen';
-    for (let j = Math.floor(this.focus/12)-100; j < this.focus/12+100; j++) {
-      const x = j*12 + 14*sin(this.clock*.49+j*3.8);
-      const depth = bank(x)+35+114*(1+sin(j*14))/2;
-      const p = project({x, depth, z:0},this.focus,this.ground);
-      c.fillStyle = 'rgba(255,249,187,' + (.42+.4*sin(this.clock*2.9+j)) + ')';
-      c.fillRect(round(p.x),round(p.y),round(9+6*cos(j)),2);
-      if (j%7===0) c.fillRect(round(p.x)+4,round(p.y)-3,2,8);
-    }
-    c.restore();
   }
 
   private prop(c: Ctx, obj: Prop, shadow: boolean) {
@@ -128,13 +171,13 @@ export class ValleyView extends MeadowView {
     if (front) {
       // 画面下の植え込みが最前列の足元を隠さないよう、手前の帯だけを下げる。
       c.save();
-      c.translate(0,Math.max(0, (724-h)*.26));
+      c.translate(0,Math.max(0, (724-h)*.26)-this.approach*30);
     }
     for (const obj of visible) this.prop(c,obj,true);
     for (const obj of visible) this.prop(c,obj,false);
     if (front) { c.restore(); return; }
     const light = c.createLinearGradient(0,0,0,h);
-    light.addColorStop(0,'#ffe2b69e'); light.addColorStop(.21,'#ffeabd35');
+    light.addColorStop(0,this.light.sky); light.addColorStop(.21,'#ffffff06');
     light.addColorStop(.42,'#f7fbdb00'); light.addColorStop(.72,'#1e523c0a'); light.addColorStop(1,'#09253395');
     c.fillStyle = light; c.fillRect(0,0,1280,h);
     // 林の切れ間から道を横切る木陰。
@@ -194,11 +237,14 @@ export class ValleyView extends MeadowView {
 
   private actors(g: ScrollBattle) {
     const c = this.ctx;
+    // 奥の英雄を大きな翼で隠さない。足元の位置と予告範囲は元の座標を使う。
+    const layer = (b: ScrollBattle['hero'] | ScrollBattle['enemies'][number]) =>
+      'boss' in b && b.boss ? VALLEY.back+1 : b.depth;
     const list = [...g.heroes, ...g.enemies].filter(b => b.dead < .62 && Math.abs(b.x-this.focus)<890)
-      .sort((a,b) => b.depth-a.depth);
+      .sort((a,b) => layer(b)-layer(a));
     for (const b of list) {
       const p = project({ ...b,z:0 },this.focus,this.ground);
-      const boss = 'boss' in b && b.boss, r = p.k*(boss ? 99 : 42);
+      const boss = 'boss' in b && b.boss, r = p.k*(boss ? 139 : 42);
       c.save(); c.translate(p.x,p.y); c.rotate(.31); c.scale(1,.35);
       spot(c,r*.37,0,r*1.27,'#0b151ed6'); c.restore();
       if ('index' in b && b.hp) {
@@ -229,7 +275,13 @@ export class ValleyView extends MeadowView {
       const hero = 'index' in b;
       if (!hero && b.frozen && b.hp) this.ring(b,45,'#7be1ff88','#d9ffff',3);
       const p = project({...b,z:0},this.focus,this.ground);
-      c.save(); c.translate(round(p.x),round(p.y)); c.scale(p.k,p.k); c.translate(-round(b.x),-this.ground);
+      c.save(); c.translate(round(p.x),round(p.y)); c.scale(p.k,p.k);
+      if (!hero && b.boss) {
+        const frame = this.art.manifest.units![b.sprite];
+        const fit = bossFraming(p,frame.frameWidth,frame.frameHeight,b.face,c.canvas.height);
+        c.translate(round(fit.offset),0); c.scale(fit.scale,fit.scale);
+      }
+      c.translate(-round(b.x),-this.ground);
       const anim = this.anim(b, hero ? !b.grounded : b.tell > 0 || !!(b.boss && g.warning));
       this.unit(b,hero ? b.def.id : b.sprite,anim,hero,g.manual && b===g.hero,!hero && b.boss,b.x*.003);
       c.restore();
@@ -257,12 +309,12 @@ export class ValleyView extends MeadowView {
   private lighting(c: Ctx) {
     const h = c.canvas.height;
     c.save(); c.globalCompositeOperation = 'screen';
-    spot(c,322,25,580,'#ffcd7e77');
+    spot(c,322,25,580,this.light.glow);
     const x = 205 + sin(this.focus * .002)*196;
     c.save(); c.transform(1,0,.58,1,x-100,0);
     for (const i of [0,215,262,767]) {
       const ray = c.createLinearGradient(i,0,i+147,0);
-      ray.addColorStop(0,'#ffefa300'); ray.addColorStop(.48,'#ffdfa31c'); ray.addColorStop(1,'#ffefa300');
+      ray.addColorStop(0,'#ffefa300'); ray.addColorStop(.48,this.light.beam); ray.addColorStop(1,'#ffefa300');
       c.fillStyle = ray; c.fillRect(i,0,147,h*.76);
     }
     c.restore();
@@ -270,7 +322,7 @@ export class ValleyView extends MeadowView {
       const u = ((i*227 - this.clock*12-this.focus*.82)%1380+1380)%1380-50;
       const v = h*.12+(i*167%Math.floor(h*.77))+sin(this.clock*.7+i)*18;
       const t = .5 + .48*sin(this.clock*1.9+i*5);
-      c.globalAlpha = t; spot(c,u,v,6+t*6,'#ffb241c9'); c.fillStyle='#ffebb1'; c.fillRect(u,v,3,3);
+      c.globalAlpha = t; spot(c,u,v,6+t*6,this.light.speck+'99'); c.fillStyle=this.light.speck; c.fillRect(u,v,3,3);
     }
     c.restore();
     c.save(); c.translate(640,h*.47); c.scale(1,h/1050);
@@ -282,10 +334,11 @@ export class ValleyView extends MeadowView {
   override draw(g: ScrollBattle, dt: number, aim?: Point) {
     const c = this.ctx;
     this.clock += dt;
-    this.ground = round(c.canvas.height*.49+69);
+    this.approach += ((g.boss ? 1 : 0)-this.approach)*(1-Math.exp(-dt*3.8));
+    this.ground = round(c.canvas.height*.49+69+this.approach*62);
     const rear = Math.min(...g.heroes.filter(h=>h.hp).map(h=>h.x));
     const center = clamp(g.manual ? g.hero.x+186 : Math.min(g.travel+186,rear+433),465,g.edge-165);
-    this.focus += (center-this.focus)*(1-Math.exp(-dt*6));
+    this.focus += (center-this.approach*74-this.focus)*(1-Math.exp(-dt*6));
     this.camera = this.focus-640;
     c.imageSmoothingEnabled = false;
     this.scenery(c,false);
@@ -335,8 +388,9 @@ export class ValleyView extends MeadowView {
       c.fillStyle='#fff'; c.fillRect(p.x-12,p.y-2,24,4); c.fillRect(p.x-2,p.y-12,4,24);
     }
     this.lighting(c);
-    this.numbers.draw(c,dt,p=>project(p,this.focus,this.ground));
+    // ダメージ数字は大きくなった顔の一歩前へ。
+    this.numbers.draw(c,dt,p=>project(p,this.focus,this.ground),175*this.approach);
     if (g.sight) this.basicPath(g,g.sight);
-    if (g.combo >= 5) this.text(g.combo + ' HIT', 1173, 170, 30, '#ffed90', '#722339');
+    if (g.combo >= 5) this.text(g.combo + ' HIT', g.boss ? 130 : 1173, 170, 30, '#ffed90', '#722339');
   }
 }
