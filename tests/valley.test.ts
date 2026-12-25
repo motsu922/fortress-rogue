@@ -4,6 +4,9 @@ import { FIXED_DT } from '../src/data/balance';
 import { VALLEY } from '../src/data/scroll';
 import { bossFraming, panoramaFrame, project, unproject } from '../src/scroll/valleyView';
 import { bankOffset, BANK_DEPTH } from '../src/scroll/valleyLayers';
+import { Vector3 } from 'three';
+import { EYE, projection } from '../src/scroll/valleyCamera';
+import { fragmentHeight } from '../src/scroll/battleParticles';
 import { damageStyle } from '../src/scroll/damagePopups';
 
 it('本編のダメージ表示。雑魚は小さい白と黄、通常は最大HP比、会心は専用配色', () => {
@@ -71,6 +74,30 @@ it('視差は後景・中景・足元・前景の順に大きくなり、逆走�
       expect(bankOffset(x+width/k,k,width)).toBe(pos);
     }
   }
+});
+
+it('Three.js の投影は攻撃の高さ・奥行き・画面比率が変わっても照準の座標と一致する', () => {
+  for (const h of [570,592,720,870]) for (const depth of [VALLEY.front,0,VALLEY.back]) {
+    for(const z of [0,78,220]) {
+      const ground=Math.round(h*.49+69+62);
+      const p=project({x:568,depth,z},728,ground);
+      const v=new Vector3(568-728,z,-depth-EYE).applyMatrix4(projection(h,ground));
+      expect(640*(v.x+1)).toBeCloseTo(p.x,6);
+      expect(h*(1-v.y)/2).toBeCloseTo(p.y,6);
+      expect(Math.abs(v.z)).toBeLessThan(1);
+    }
+  }
+});
+
+it('破片は地面で一度だけ小さく跳ね、狙いで停止中は同じ高さを保つ', () => {
+  const y=(t:number)=>fragmentHeight(t,.6,100);
+  expect(y(0)).toBe(0);
+  expect(y(.3)).toBeCloseTo(100);
+  expect(y(.6)).toBe(0);
+  expect(y(.69)).toBeGreaterThan(0);
+  expect(y(.69)).toBeLessThan(11);
+  expect(y(.83)).toBe(0);
+  expect(y(.3)).toBeCloseTo(100);
 });
 
 it('手前も奥も地面を指した場所が着弾点になる', () => {

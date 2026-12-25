@@ -4,21 +4,14 @@ import { basicPoint, inSlash, type DrawnAttack } from '../core/drawnAttack';
 import { MeadowView } from './view';
 import { BANK_DEPTH, drawBank, makeBank } from './valleyLayers';
 import { ValleyMagic } from './valleyMagic';
+import { ThreeField } from './threeField';
+import type { Mouth } from './battleParticles';
 import { meadowProps, NEAR, PERIOD, UNIT, valleyGround, type Prop } from './valleyArt';
 
 const { PI, sin, cos, round } = Math;
 const TAU = 2 * PI;
-const TILT = .53, FOCAL = 1420, ZOOM = 1.19;
-const scaleAt = (d: number) => ZOOM / (1 + d / FOCAL);
-const depthAt = (dy: number) => dy / (ZOOM * TILT - dy / FOCAL);
-export function project(p: Point, cx: number, ground: number) {
-  const d = p.depth ?? 0, k = scaleAt(d);
-  return { x: 640 + (p.x - cx) * k, y: ground - (TILT * d + p.z) * k, k };
-}
-export function unproject(x: number, y: number, cx: number, ground: number): Point {
-  const depth = depthAt(ground - y);
-  return { x: cx + (x - 640) / scaleAt(depth), z: 0, depth };
-}
+import { TILT, panoramaFrame, scaleAt, depthAt, project, unproject } from './valleyCamera';
+export { panoramaFrame, project, unproject } from './valleyCamera';
 
 type Ctx = CanvasRenderingContext2D;
 function spot(c: Ctx, x: number, y: number, r: number, ink: string) {
@@ -31,18 +24,6 @@ function spot(c: Ctx, x: number, y: number, r: number, ink: string) {
 export function bossFraming(p: { y:number; k:number }, width:number, height:number, face:number, canvasHeight:number) {
   const scale = Math.min(1.53, (p.y-12)/(height*p.k), canvasHeight*.72/(height*p.k), 553/(width*p.k));
   return { scale, offset: -face*width*.37*(scale-1) };
-}
-
-// 横長の遠景の中央に見せ場を保ち、画面全幅を一枚で覆う。端の反転・継ぎ目を避ける。
-export function panoramaFrame(width:number, height:number, band:number, focus:number, end:number, centerY:number) {
-  const progress = clamp((focus-465)/Math.max(1,end-630),0,1);
-  const visibleW = Math.min(width*.87, height*1280/band);
-  const visibleH = Math.min(height,visibleW*band/1280);
-  return {
-    x:round((width-visibleW)*progress),
-    y:round(clamp(height*centerY-visibleH/2,0,height-visibleH)),
-    w:Math.floor(visibleW),h:Math.floor(visibleH),
-  };
 }
 
 const atmosphere = {
@@ -61,6 +42,7 @@ const breathFrames:Record<string,readonly number[]> = {
 
 // 斜め上から投影した地面・ビルボード・照準はすべて同じカメラを使う。
 export class ValleyView extends MeadowView {
+  private readonly field?:ThreeField;
   private readonly magic: ValleyMagic;
   private readonly groundArt;
   private readonly village;
@@ -75,13 +57,14 @@ export class ValleyView extends MeadowView {
   private approach=0;
   constructor(ctx: Ctx, art: MeadowView['art'], land: ValleyLand = 'meadow', stage?: ValleyStage) {
     super(ctx, art);
-    this.magic = new ValleyMagic(ctx, p=>project(p,this.focus,this.ground), (origin,dir,undead) => {
+    const mouth:Mouth = (origin,dir,undead) => {
       const p=project(origin,this.focus,this.ground);
       const frame=art.manifest.units![undead ? 'chapter_boss_12' : 'chapter_boss_3'];
       const fit=bossFraming(p,frame.frameWidth,frame.frameHeight,dir,ctx.canvas.height);
       return { x:origin.x+fit.offset+dir*fit.scale*(undead ? 81 : 60),
         depth:origin.depth, z:fit.scale*(undead ? 122 : 134) };
-    });
+    };
+    this.magic = new ValleyMagic(ctx,p=>project(p,this.focus,this.ground),mouth);
     this.theme = stage?.backdrop ?? 'dayMeadow';
     this.light=atmosphere[land];
     this.end = stage?.end ?? 7950;
@@ -91,6 +74,8 @@ export class ValleyView extends MeadowView {
     this.village = meadowProps(land,this.theme,arena);
     this.middleBank=makeBank(land,false);
     this.nearBank=makeBank(land,true);
+    this.field=ThreeField.create({sky:art.images.panorama, ground:this.groundArt, middle:this.middleBank,
+      front:this.nearBank, village:this.village, land,end:this.end,focalY:this.focalY},mouth);
     const front=document.createElement('canvas');
     front.width=1280;front.height=192;
     this.front=front.getContext('2d')!;
@@ -104,6 +89,8 @@ export class ValleyView extends MeadowView {
   private silhouettes = new Map<HTMLCanvasElement, HTMLCanvasElement>();
   private focus = 572;
   private blurred = new Map<HTMLCanvasElement, HTMLCanvasElement>();
+
+  dispose() { this.field?.dispose(); }
 
   override reset() {
     super.reset();
@@ -392,26 +379,8 @@ export class ValleyView extends MeadowView {
     c.fillStyle=vignette; c.fillRect(-640,-550,1280,1140); c.restore();
   }
 
-  override draw(g: ScrollBattle, dt: number, aim?: Point) {
-    const c = this.ctx;
-    this.clock += dt;
-    this.approach += ((g.boss ? 1 : 0)-this.approach)*(1-Math.exp(-dt*3.8));
-    this.ground = round(c.canvas.height*.49+69+this.approach*62);
-    const rear = Math.min(...g.heroes.filter(h=>h.hp).map(h=>h.x));
-    const center = clamp(g.manual ? g.hero.x+186 : Math.min(g.travel+186,rear+433),465,g.edge-165);
-    this.focus += (center-this.approach*74-this.focus)*(1-Math.exp(-dt*6));
-    this.camera = this.focus-640;
-    c.imageSmoothingEnabled = false;
-    this.middle(c);
-    if (g.stage) { c.globalAlpha=.5; c.fillStyle=g.stage.tint; c.fillRect(0,0,1280,c.canvas.height); c.globalAlpha=1; }
-    this.magic.draw(g,this.fx);
-    this.actors(g);
-    if (!g.sight) for (const h of g.heroes) if (h.pending) {
-      c.save();
-      c.globalAlpha = .45;
-      this.basicPath(g,h.pending);
-      c.restore();
-    }
+  private lightweightEffects(g: ScrollBattle) {
+    const c=this.ctx;
     for (const s of g.shots) this.projectile(s);
     for (const s of g.impacts) {
       if (s.orb) {
@@ -426,7 +395,7 @@ export class ValleyView extends MeadowView {
       c.fillStyle='#ffffab'; c.beginPath(); c.arc(x,y,28,0,TAU); c.fill();
     }
     for (const f of this.fx) {
-      if (f.kind==='blast') { f.age+=dt; continue; }
+      if (f.kind==='blast') continue;
       const p = project(f,this.focus,this.ground);
       c.save();
       c.translate(round(p.x),round(p.y)); c.scale(p.k,p.k); c.translate(-round(f.x),-round(this.ground-f.z));
@@ -434,10 +403,34 @@ export class ValleyView extends MeadowView {
       const from = start ? {x:f.x+(start.x-p.x)/p.k,z:f.z-(start.y-p.y)/p.k} : undefined;
       this.effect({...f,from},g);
       c.restore();
-      f.age+=dt;
     }
+  }
+
+  override draw(g: ScrollBattle, dt: number, aim?: Point) {
+    const c = this.ctx;
+    this.clock += dt;
+    this.approach += ((g.boss ? 1 : 0)-this.approach)*(1-Math.exp(-dt*3.8));
+    this.ground = round(c.canvas.height*.49+69+this.approach*62);
+    const rear = Math.min(...g.heroes.filter(h=>h.hp).map(h=>h.x));
+    const center = clamp(g.manual ? g.hero.x+186 : Math.min(g.travel+186,rear+433),465,g.edge-165);
+    this.focus += (center-this.approach*74-this.focus)*(1-Math.exp(-dt*6));
+    this.camera = this.focus-640;
+    c.imageSmoothingEnabled = false;
+    const rendered=this.field?.draw(c,g,this.fx,this.focus,this.ground,this.clock);
+    if (!rendered) this.middle(c);
+    if (g.stage) { c.globalAlpha=.5; c.fillStyle=g.stage.tint; c.fillRect(0,0,1280,c.canvas.height); c.globalAlpha=1; }
+    if (!rendered) this.magic.draw(g,this.fx);
+    this.actors(g);
+    if (!g.sight) for (const h of g.heroes) if (h.pending) {
+      c.save();
+      c.globalAlpha = .45;
+      this.basicPath(g,h.pending);
+      c.restore();
+    }
+    if (!rendered) this.lightweightEffects(g);
+    for (const f of this.fx) f.age+=dt;
     this.fx=this.fx.filter(f=>f.age<.76);
-    this.foreground(c,g,aim);
+    if (!rendered) this.foreground(c,g,aim);
     if (aim) {
       const start = project({...g.hero,z:g.hero.z+35},this.focus,this.ground);
       const p = project({...aim,z:0},this.focus,this.ground);

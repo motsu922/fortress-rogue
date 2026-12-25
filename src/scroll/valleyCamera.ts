@@ -1,0 +1,39 @@
+import { Matrix4 } from 'three';
+import { clamp, type Point } from '../core/scrollBattle';
+
+const {round}=Math;
+export const TILT = .53, FOCAL = 1420, ZOOM = 1.19;
+export const scaleAt = (d: number) => ZOOM / (1 + d / FOCAL);
+export const depthAt = (dy: number) => dy / (ZOOM * TILT - dy / FOCAL);
+export function project(p: Point, cx: number, ground: number) {
+  const d = p.depth ?? 0, k = scaleAt(d);
+  return { x: 640 + (p.x - cx) * k, y: ground - (TILT * d + p.z) * k, k };
+}
+export function unproject(x: number, y: number, cx: number, ground: number): Point {
+  const depth = depthAt(ground - y);
+  return { x: cx + (x - 640) / scaleAt(depth), z: 0, depth };
+}
+
+// 横長の遠景の中央に見せ場を保ち、画面全幅を一枚で覆う。端の反転・継ぎ目を避ける。
+export function panoramaFrame(width:number, height:number, band:number, focus:number, end:number, centerY:number) {
+  const progress = clamp((focus-465)/Math.max(1,end-630),0,1);
+  const visibleW = Math.min(width*.87, height*1280/band);
+  const visibleH = Math.min(height,visibleW*band/1280);
+  return {
+    x:round((width-visibleW)*progress),
+    y:round(clamp(height*centerY-visibleH/2,0,height-visibleH)),
+    w:Math.floor(visibleW),h:Math.floor(visibleH),
+  };
+}
+
+// Three.js は +Y が高さ、+Z が手前。カメラの手前から見た射影を照準と一致させる。
+export const EYE = FOCAL;
+export function projection(height:number, ground:number, out=new Matrix4()) {
+  const b=2*ZOOM/height;
+  return out.set(
+    ZOOM/640,0,0,0,
+    0,b,-TILT*b-(1-2*ground/height)/FOCAL,-TILT*b*FOCAL,
+    0,-.00026,-.00075,-.00075*FOCAL,
+    0,0,-1/FOCAL,0,
+  );
+}

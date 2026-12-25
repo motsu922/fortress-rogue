@@ -426,6 +426,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
   frame = requestAnimationFrame(draw);
   signal.addEventListener('abort', () => {
     cancelAnimationFrame(frame);
+    if (view instanceof ValleyView) view.dispose();
     sound.play(false);
     field.width = field.height = 0;
   }, { once: true });
