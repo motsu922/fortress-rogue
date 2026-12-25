@@ -13,6 +13,37 @@ async function home(page: Page) {
 const launch = (page: Page) => page.touchscreen.tap(266, 255);
 const save = (page: Page) => page.evaluate(() => localStorage.getItem('fortress-rogue.save.v1'));
 
+test('三角陣をオートのまま引き直せる。中断では消費せず、離したときだけ発射する', async ({ page }) => {
+  await home(page);
+  await launch(page);
+  await page.locator('#go').tap();
+  const bow = page.locator('#formation');
+  await expect(bow).toContainText('引いて撃つ');
+  const pull = async () => {
+    await page.mouse.move(635, 225);
+    await page.mouse.down();
+    await page.mouse.move(555, 235, { steps: 3 });
+    await expect(bow).toContainText('強さ');
+    await expect(page.locator('#message')).toContainText('範囲内');
+  };
+  await pull();
+  await page.mouse.move(633, 225);
+  await page.mouse.up();
+  await expect(bow).toContainText('引いて撃つ');
+  await pull();
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.mouse.up();
+  await page.getByRole('button', { name: '続ける' }).tap();
+  await expect(bow).toContainText('引いて撃つ');
+  await pull();
+  await page.mouse.up();
+  await expect(bow).toContainText('あと');
+  await expect(page.locator('#mode')).toHaveText('AUTO');
+  await page.locator('#pause').tap();
+  await page.getByRole('button', { name: 'ホームへ' }).tap();
+  await expect(page.locator('#valley-trial')).toHaveCount(0);
+});
+
 test('ホームから見下ろし版を試遊し、手動操作・再開・終了後に本編を操作できる', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));

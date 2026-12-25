@@ -1,5 +1,6 @@
 import { FIXED_DT as DT, COLLISION_SUBSTEP } from '../data/balance';
-import { FOES, GATES, PARTY, VALLEY, meadowRoute, type Foe } from '../data/scroll';
+import { FOES, GATES, PARTY, TRIANGLE, VALLEY, meadowRoute, type Foe } from '../data/scroll';
+import { planTriangle, triangleHit, type TriangleShot } from './triangleShot';
 import { Rng } from './rng';
 
 export interface Point { x: number; z: number; depth?: number }
@@ -20,10 +21,12 @@ export interface Shot extends Point {
   kind: 'arrow' | 'bolt' | 'wind' | 'stone' | 'bomb'; hit: Enemy[];
 }
 type Effect = 'slash' | 'fire' | 'magic' | 'spark' | 'gold' | 'meteor' | 'moon' | 'dirt' | 'holy'
-  | 'cut' | 'number' | 'coin' | 'level' | 'blast' | 'evade' | 'boss' | 'perk';
+  | 'cut' | 'number' | 'coin' | 'level' | 'blast' | 'evade' | 'boss' | 'perk'
+  | 'loose' | 'triangle' | 'interrupt';
 export interface ScrollEvent extends Point {
   kind: Effect; n: number; color: string; from?: Point;
   damage?: { target: Hero | Enemy; critical: boolean };
+  formation?: TriangleShot;
 }
 interface Impact extends Point { delay: number; owner: number; power: number; radius: number }
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -59,6 +62,12 @@ export class ScrollBattle {
   readonly shots: Shot[] = [];
   readonly impacts: Impact[] = [];
   readonly random = new Rng(700);
+  sight?: TriangleShot;
+  flight?: { shot: TriangleShot; elapsed: number };
+  recharge = 0;
+  formations = 0;
+  caught = 0;
+  interrupts = 0;
   selected = 0;
   manual = false;
   axis = 0;
@@ -108,6 +117,7 @@ export class ScrollBattle {
 
   select(index: number) {
     if (this.state !== 'play' || (index >= 0 && !this.heroes[index]?.hp)) return;
+    this.sight = undefined;
     this.manual = index >= 0;
     if (this.manual) this.selected = index;
     this.axis = 0;
@@ -117,6 +127,50 @@ export class ScrollBattle {
   }
 
   pressAttack() { this.queuedAttack = .12; }
+
+  get canShoot() {
+    return this.valley && !this.recharge && !this.flight && !this.choosing && this.state === 'play' && alive(this.hero);
+  }
+
+  drawBow(angle: number, power: number) {
+    this.sight = this.canShoot && power > 0 && Number.isFinite(angle) && Number.isFinite(power)
+      ? planTriangle(this.heroes, this.hero, angle, power, this.edge) : undefined;
+  }
+
+  releaseBow() {
+    const shot = this.sight;
+    this.sight = undefined;
+    if (!shot || !this.canShoot) return;
+    this.flight = { shot, elapsed: 0 };
+    this.recharge = TRIANGLE.recharge;
+    this.formations++;
+    this.hero.face = Math.sign(shot.to.x - shot.from.x) || this.hero.face;
+    this.emit('loose', shot.from);
+  }
+
+  private landTriangle(s: TriangleShot) {
+    const owner = this.heroes[s.owner];
+    let hits = 0, interrupted = false;
+    for (const e of this.enemies) {
+      if (!e.awake || !alive(e)) continue;
+      const hit = triangleHit(s, e);
+      if (!hit) continue;
+      if (hit === 'direct' && e === this.boss && this.warning > 0) {
+        this.warning = 0;
+        this.marks = [];
+        this.zones = [];
+        this.nextWarning = 3.2;
+        e.cooldown = 1.25;
+        interrupted = true;
+        this.interrupts++;
+      }
+      this.strike(e, owner, TRIANGLE[hit], true);
+      hits++;
+    }
+    this.caught += hits;
+    this.events.push({ ...s.to, kind: interrupted ? 'interrupt' : 'triangle', formation: s, n: hits, color: '#ffdf72' });
+    this.emit(interrupted ? 'gold' : 'magic', s.to, interrupted ? 244 : 154);
+  }
 
   choose(i: number) {
     if (this.choosing <= 0 || ![0, 1, 2].includes(i)) return;
@@ -202,6 +256,8 @@ export class ScrollBattle {
     }
     if (e.boss) {
       this.boss = undefined;
+      this.flight = undefined;
+      this.recharge = 0;
       this.warning = 0;
       this.gate++;
       this.shots.length = 0;
@@ -491,12 +547,19 @@ export class ScrollBattle {
   }
 
   step() {
-    if (this.state !== 'play') return;
+    if (this.state !== 'play' || this.sight) return;
     this.time += DT;
     if (this.choosing > 0) {
       if (this.choosing <= DT) this.choose(0);
       else this.choosing -= DT;
       return;
+    }
+    this.recharge = Math.max(0, this.recharge - DT);
+    if (this.flight && (this.flight.elapsed += DT) >= this.flight.shot.duration) {
+      const shot = this.flight.shot;
+      this.flight = undefined;
+      this.landTriangle(shot);
+      if (this.choosing || this.state !== 'play') return;
     }
     if ((this.chain -= DT) <= 0) this.combo = 0;
     this.queuedAttack = Math.max(0, this.queuedAttack - DT);

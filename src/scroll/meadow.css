@@ -47,11 +47,17 @@ button svg {width:55%;fill:currentColor}
 #meter i {background:#74eaf8;border-radius:9px;width:0}
 #meter span,#meter b {position:absolute;bottom:16px;color:#ffe49d;font-size:21px;text-shadow:0 2px 2px #241223}
 #meter b {right:0;color:white;font-size:19px}
+#formation {position:absolute;left:50%;bottom:calc(var(--bottom) + 18px);translate:-50% 0;display:flex;align-items:center;gap:7px;color:#ffecae;font-size:19px;line-height:30px;padding:3px 14px;background:#191829e6;border:2px solid #ffd580;border-radius:24px;text-shadow:0 2px #332036;box-shadow:0 2px #2c1624aa}
+#formation svg {width:29px;height:26px;fill:#ffef9b;stroke:#ffe7a1;stroke-width:2}
+#formation path {fill:#a97734;stroke-linejoin:round}
+#formation.wait {border-color:#a3b3bd;opacity:.76;color:white}
+#formation.draw {background:#18313df5;color:#edfff8;border-color:#8affd3}
 #start,#message {position:absolute;left:50%;bottom:calc(var(--bottom) + 9px);translate:-50% 0;display:grid;justify-items:center;gap:12px;text-shadow:0 2px 2px #142734,0 0 5px #030818;font-size:20px}
 #message {top:101px;bottom:auto;padding:9px 30px;white-space:nowrap;line-height:30px;font-size:22px;background:linear-gradient(90deg,transparent,#19203ade 12%,#19203ade 88%,transparent);color:#fff4c6}
 #message.warning {background:linear-gradient(90deg,transparent,#831832ed 12%,#831832ed 88%,transparent)}
 #stage.danger ~ #message {top:auto;bottom:calc(var(--bottom) + 13px);font-size:19px;padding:6px 19px}
 #stage.danger ~ #message:not([hidden]) ~ #meter :is(span,b) {visibility:hidden}
+#stage.danger ~ #message:not([hidden]) ~ #formation {bottom:calc(var(--bottom) + 56px)}
 .gold {color:#432216;background:linear-gradient(#ffef9e,#ffbd35 55%,#ef8a1b);border:3px solid #fff1bd;border-radius:35px;box-shadow:0 5px #863718,0 8px 0 2px #381c23,inset 0 -4px #e77818;text-shadow:0 1px #fff2a3;font-size:28px;min-width:232px;padding:11px 30px}
 #pad,#actions {position:absolute;bottom:calc(var(--bottom) + 12px);display:flex;align-items:end;gap:10px}
 #pad {left:var(--left);padding-bottom:29px;gap:28px}

@@ -30,6 +30,12 @@ export interface Spawn { x: number; z: number; id: Foe }
 // 見下ろし版は地面の手前が負、奥が正。z はジャンプの高さにだけ使う。
 export const VALLEY = { front: -171, back: 190, sweep: 375, flame: 93, formation: [0, 123, -99] };
 
+// 見下ろし版の三角陣。範囲は足元の座標で判定。数値は試遊用。
+export const TRIANGLE = {
+  reach: 635, directRadius: 68, edgeWidth: 15, recharge: 7,
+  direct: 350, inside: 152, minFlight: .18, maxFlight: .43,
+};
+
 // 高さは地面から。上段から下段へ飛び降りられる、片側通行の床。
 export function meadowRoute() {
   const ledges: Shelf[] = [], foes: Spawn[] = [];
