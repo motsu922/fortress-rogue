@@ -2,7 +2,12 @@ import { Matrix4 } from 'three';
 import { clamp, type Point } from '../core/scrollBattle';
 
 const {round}=Math;
-export const TILT = .53, FOCAL = 1420, ZOOM = 1.19;
+export const TILT = .53, FOCAL = 1420;
+/** 近い視界と広い視界（DECISIONS 717）。広いと遠くの敵まで見えて狙える。 */
+export const ZOOM_NEAR = 1.19, ZOOM_FAR = .84;
+export let ZOOM = ZOOM_NEAR;
+/** 毎フレーム、視界の切り替えと連鎖のズームを合わせた倍率を入れる。 */
+export function setZoom(z: number) { ZOOM = z; }
 export const scaleAt = (d: number) => ZOOM / (1 + d / FOCAL);
 export const depthAt = (dy: number) => dy / (ZOOM * TILT - dy / FOCAL);
 export function project(p: Point, cx: number, ground: number) {

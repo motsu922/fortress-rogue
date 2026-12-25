@@ -1,4 +1,4 @@
-import { clamp, type Point, type ScrollBattle, type Shot } from '../core/scrollBattle';
+import { clamp, type Point, type ScrollBattle, type ScrollEvent, type Shot } from '../core/scrollBattle';
 import { VALLEY, type ValleyLand, type ValleyStage, type ValleyBackdrop } from '../data/scroll';
 import { radiusFor } from '../core/valleyPowers';
 import { unit } from '../core/valleyEffects';
@@ -13,7 +13,11 @@ import { meadowProps, NEAR, PERIOD, UNIT, valleyGround, type Prop } from './vall
 
 const { PI, sin, cos, round } = Math;
 const TAU = 2 * PI;
-import { TILT, panoramaFrame, scaleAt, depthAt, project, unproject } from './valleyCamera';
+import { TILT, ZOOM, ZOOM_FAR, ZOOM_NEAR, panoramaFrame, scaleAt, depthAt, project, setZoom, unproject } from './valleyCamera';
+import { liftAt } from '../core/valleyTerrain';
+import { BOSS_MOVE } from '../data/bossMoves';
+import { drawHill, drawWall } from './valleyObstacles';
+import type { Wall } from '../data/scroll';
 export { panoramaFrame, project, unproject } from './valleyCamera';
 
 type Ctx = CanvasRenderingContext2D;
@@ -59,6 +63,18 @@ export class ValleyView extends MeadowView {
   private readonly opening:HTMLCanvasElement;
   private readonly light;
   private approach=0;
+  private readonly land: ValleyLand;
+  /** 広い視界（DECISIONS 717） */
+  wide = false;
+  private punch = { t: 0, x: 0, depth: 0 };
+  private shakeTime = 0;
+  private shakePower = 0;
+  /** 決着の演出中。勝ちなら味方が跳ねる */
+  finale: 'won' | 'lost' | undefined;
+  /** 連鎖の一瞬のズーム。at に寄る */
+  chainPunch(at: Point) { this.punch = { t: .42, x: at.x, depth: at.depth ?? 0 }; }
+  /** 当たった重さの揺れ。小さく短く（px） */
+  shake(power: number) { this.shakePower = Math.max(this.shakePower, power); this.shakeTime = .16; }
   constructor(ctx: Ctx, art: MeadowView['art'], land: ValleyLand = 'meadow', stage?: ValleyStage) {
     super(ctx, art);
     const mouth:Mouth = (origin,dir,undead) => {
@@ -70,6 +86,7 @@ export class ValleyView extends MeadowView {
     };
     this.magic = new ValleyMagic(ctx,p=>project(p,this.focus,this.ground),mouth);
     this.theme = stage?.backdrop ?? 'dayMeadow';
+    this.land = land;
     this.light=atmosphere[land];
     this.end = stage?.end ?? 7950;
     this.focalY = this.theme==='dayMeadow' ? .329 : .383;
@@ -96,10 +113,19 @@ export class ValleyView extends MeadowView {
 
   dispose() { this.field?.dispose(); }
 
+  override receive(events: ScrollEvent[]) {
+    // 新しい種類（DECISIONS 717）は既存の小さな演出に置き換える。合図だけのものは描かない。
+    super.receive(events.flatMap(e => e.kind === 'tell' || e.kind === 'rage' || e.kind === 'down' ? []
+      : e.kind === 'guard' ? [{ ...e, kind:'spark' as const, n:46, color:'#bfe6ff' }]
+      : e.kind === 'wall' ? [{ ...e, kind:'dirt' as const, n:48 }] : [e]));
+  }
+
   override reset() {
     super.reset();
     this.approach=0;
     this.focus = 572;
+    this.finale = undefined;
+    this.punch.t = 0;
   }
 
   override screenToWorld(x: number, y: number) {
@@ -263,7 +289,7 @@ export class ValleyView extends MeadowView {
     c.save();
     c.lineCap = 'round';
     c.beginPath();
-    const count = s.kind === 'orb' ? 32 : 1;
+    const count = s.gravity ? 32 : 1;
     for (let i=0;i<=count;i++) {
       const v = at(start+(end-start)*i/count);
       c.lineTo(v.x,v.y);
@@ -283,7 +309,7 @@ export class ValleyView extends MeadowView {
       const r = 13+10*s.strength;
       c.drawImage(this.art.images.orb,p.x-r,p.y-r,2*r,2*r);
     } else {
-      if (s.kind === 'orb') this.ring(s.to,s.radius,ink+'38','#fff6bf',3);
+      if (s.gravity) this.ring(s.to,s.radius,ink+'38','#fff6bf',3);
       c.translate(p.x,p.y);
       c.fillStyle='#fffef1';
       c.beginPath(); c.arc(0,0,4,0,TAU); c.fill();
@@ -294,13 +320,19 @@ export class ValleyView extends MeadowView {
 
   private actors(g: ScrollBattle) {
     const c = this.ctx;
+    const P = (p: Point) => project(p,this.focus,this.ground);
+    const terrain = g.terrain;
+    const view = 890 * ZOOM_NEAR / ZOOM;
+    // 高台は足元より先に描く。
+    for (const hill of terrain.hills) if (Math.abs(hill.x-this.focus) < view+hill.r) drawHill(c,hill,P,this.land);
     // 奥の英雄を大きな翼で隠さない。足元の位置と予告範囲は元の座標を使う。
-    const layer = (b: ScrollBattle['hero'] | ScrollBattle['enemies'][number]) =>
-      'boss' in b && b.boss ? VALLEY.back+1 : b.depth;
-    const list = [...g.heroes, ...g.enemies].filter(b => b.dead < .62 && Math.abs(b.x-this.focus)<890)
+    type Body = ScrollBattle['hero'] | ScrollBattle['enemies'][number];
+    const layer = (b: Body | Wall) => 'boss' in b && b.boss ? VALLEY.back+1 : b.depth;
+    const list = [...g.heroes, ...g.enemies].filter(b => b.dead < .62 && Math.abs(b.x-this.focus)<view)
       .sort((a,b) => layer(b)-layer(a));
+    const lift = (b: Body) => liftAt(terrain,b);
     for (const b of list) {
-      const p = project({ ...b,z:0 },this.focus,this.ground);
+      const p = P({ ...b,z:lift(b) });
       const boss = 'boss' in b && b.boss, r = p.k*(boss ? 139 : 42);
       c.save(); c.translate(p.x,p.y); c.rotate(.31); c.scale(1,.35);
       spot(c,r*.37,0,r*1.27,'#0b151ed6'); c.restore();
@@ -314,11 +346,39 @@ export class ValleyView extends MeadowView {
         this.ring(b,34,'#142d3d36',b.def.color+'a9',2);
       }
     }
-    if (g.warning) for (const mark of g.marks) {
-      const radius = g.sweep ? VALLEY.sweep : VALLEY.flame;
-      this.ring(mark,radius,'#c308254a','#ffceb2',6);
-      this.ring(mark,radius,'#ef19232e','#fa4436',3);
-      this.ring(mark,radius*(1-g.warning/1.55),'#ff35263a','#ffc773',2);
+    // 雑魚の構え：突進の予告線（伸びていく赤い帯）と、山なりの投げ弾の着弾円。
+    for (const e of g.enemies) {
+      if (!e.hp || Math.abs(e.x-this.focus) > view) continue;
+      if (e.rushTell > 0) {
+        const full = e.air ? .4 : .75, t = 1 - e.rushTell / full;
+        this.band(e, e.aim, e.stats.radius*.9, '#ff3b2e33', '#ff6a4a', t);
+      }
+      if (e.boss && g.warning > 0) {
+        const move = BOSS_MOVE[g.move];
+        const pulse = .5 + .5*sin(this.clock*14);
+        this.ring(e,120+pulse*14,move.color+'30',move.color,4);
+      }
+    }
+    for (const l of g.lobs) {
+      const t = l.time / l.duration;
+      this.ring(l.to,l.radius,l.kind === 'bomb' ? '#ff591e2e' : '#ff9b2e26','#ffb36a',3);
+      this.ring(l.to,l.radius*t,'#ff5b2440','#ffe0a0',2);
+      const at = { x:l.from.x+(l.to.x-l.from.x)*t, depth:l.from.depth+(l.to.depth-l.from.depth)*t,
+        z:l.from.z+(l.to.z-l.from.z)*t + .5*1500*l.duration*l.duration*t*(1-t) };
+      const p = P(at);
+      const size = (l.kind === 'bomb' ? 34 : 24)*p.k;
+      c.drawImage(this.art.images[l.kind === 'bomb' ? 'bomb' : 'orb'],p.x-size/2,p.y-size/2,size,size);
+    }
+    if (g.warning) {
+      const progress = 1 - g.warning/g.warningMax;
+      const radius = g.sweep ? VALLEY.sweep : g.flameRadius;
+      if (g.move === 'charge' && g.marks.length > 1 && g.boss) {
+        this.band(g.boss, g.marks[g.marks.length-1], radius, '#ef19233a', '#fa4436', progress);
+      } else for (const mark of g.marks) {
+        this.ring(mark,radius,'#c308254a','#ffceb2',6);
+        this.ring(mark,radius,'#ef19232e','#fa4436',3);
+        this.ring(mark,radius*progress,'#ff35263a','#ffc773',2);
+      }
     }
     for(const z of g.powers.fields) {
       const color=z.kind==='wall'?'#ffdf90':z.kind==='ice'||z.kind==='frost'?'#93dfff':
@@ -346,7 +406,7 @@ export class ValleyView extends MeadowView {
     }
     const sight = g.sight;
     if (sight) {
-      c.fillStyle='#0d102756';
+      c.fillStyle='#0d102740';
       c.fillRect(0,0,c.canvas.width,c.canvas.height);
       this.ring(sight.from,40,'#ffea822b',g.heroes[sight.owner].def.color,4);
       for(const {a} of g.links.path(sight)) this.ring(a,48,'#ffdf592b','#ffe57e',5);
@@ -357,12 +417,18 @@ export class ValleyView extends MeadowView {
         }
       }
     }
-    for (const b of list) {
+    // 岩と体を奥から順に重ねる。
+    const walls = terrain.walls.filter(w => Math.abs(w.x-this.focus) < view);
+    const draws: (Body | Wall)[] = [...list, ...walls].sort((a,b) => layer(b)-layer(a));
+    for (const b of draws) {
+      if (!('hp' in b)) { drawWall(c,b,P({ x:b.x, depth:b.depth, z:liftAt(terrain,b) }),this.land); continue; }
       const hero = 'index' in b;
       if (!hero && b.frozen && b.hp) this.ring(b,45,'#7be1ff88','#d9ffff',3);
       const guard=hero ? b.fx.cover : undefined;
       const reach=hero ? .66*sin(PI*b.fx.coverTime/.3) : 0;
-      const p=project(guard?{x:b.x+(guard.x-b.x)*reach,depth:b.depth+((guard.depth??0)-b.depth)*reach,z:0}:{...b,z:0},this.focus,this.ground);
+      let rise = lift(b) + (!hero ? b.air : 0);
+      if (hero && this.finale === 'won' && b.hp) rise += Math.abs(sin(this.clock*7 + b.index*1.3))*26;
+      const p=P(guard?{x:b.x+(guard.x-b.x)*reach,depth:b.depth+((guard.depth??0)-b.depth)*reach,z:rise}:{...b,z:rise});
       if(!hero && b.hp) {
         const status=b.fx.sleep?'Zzz':b.fx.magnet?'磁×'+b.fx.magnet:b.fx.root?'拘束':b.fx.mark?'◆':'';
         if(status) this.text(status,p.x,p.y-(b.boss?155:66)*p.k,17,'#fffab1','#432754');
@@ -372,16 +438,63 @@ export class ValleyView extends MeadowView {
         const frame = this.art.manifest.units![b.sprite];
         const fit = bossFraming(p,frame.frameWidth,frame.frameHeight,b.face,c.canvas.height);
         c.translate(round(fit.offset),0); c.scale(fit.scale,fit.scale);
+        if (g.warning > 0) this.windup(g, b);
       }
       c.translate(-round(b.x),-this.ground);
-      const anim = this.anim(b, hero ? !b.grounded : b.tell > 0 || !!(b.boss && g.warning));
+      const anim = this.anim(b, hero ? !b.grounded || (this.finale === 'won' && b.hp > 0) : b.tell > 0 || b.rushTell > 0 || !!(b.boss && g.warning));
       const sequence = !hero && b.boss && anim==='cast' ? breathFrames[b.sprite] : undefined;
       if(hero && b.fx.hidden) c.globalAlpha=.44;
       const sheet=hero && b.form ? unit(b)?.fieldForm?.sheet : undefined;
       this.unit(b,hero ? sheet??b.def.id : b.sprite,anim,hero,g.manual && b===g.hero,!hero && b.boss,b.x*.003,sequence);
       c.restore();
+      if (!hero && b.stats.ai === 'shield' && b.hp) this.guardMark(b, p);
       if (!hero && b.boss) this.magic.mouthFlare(this.fx);
     }
+  }
+
+  /** ボスの構え。技ごとに体の動きを変え、見て覚えられるようにする（DECISIONS 717）。 */
+  private windup(g: ScrollBattle, e: ScrollBattle['enemies'][number]) {
+    const c = this.ctx;
+    const t = 1 - g.warning / g.warningMax;
+    switch (g.move) {
+      case 'charge': c.translate(-e.rushX*e.face*24*t, 6*t); c.scale(1+.08*t, 1-.1*t); break;
+      case 'sweep': c.rotate(sin(t*PI*6)*.05*t); c.scale(1+.05*t, 1+.05*t); break;
+      case 'volley': c.translate(0, -18*t); break;
+      case 'summon': c.translate(sin(this.clock*60)*4*t, 0); break;
+      default: c.scale(1+.07*t, 1+.07*t);
+    }
+    c.filter = 'drop-shadow(0 0 ' + round(6+10*t) + 'px ' + BOSS_MOVE[g.move].color + ')';
+  }
+
+  /** 盾持ちの正面の盾。正面からの直進・近接はほとんど通らない。 */
+  private guardMark(e: ScrollBattle['enemies'][number], p: { x: number; y: number; k: number }) {
+    const c = this.ctx;
+    const x = p.x + e.face*e.stats.radius*1.05*p.k, y = p.y - e.stats.radius*1.1*p.k;
+    c.save();
+    c.fillStyle = '#9fd8ffcc'; c.strokeStyle = '#21405f'; c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(x, y-16*p.k); c.lineTo(x+9*p.k*e.face, y-10*p.k); c.lineTo(x+7*p.k*e.face, y+8*p.k); c.lineTo(x, y+16*p.k);
+    c.lineTo(x-7*p.k*e.face, y+8*p.k); c.lineTo(x-9*p.k*e.face, y-10*p.k); c.closePath();
+    c.fill(); c.stroke();
+    c.restore();
+  }
+
+  /** 地面の帯。from から to へ、幅 r。progress だけ明るく伸ばす。 */
+  private band(from: Point, to: Point, r: number, fill: string, stroke: string, progress: number) {
+    const c = this.ctx;
+    const dx = to.x-from.x, dd = (to.depth ?? 0)-(from.depth ?? 0), n = Math.hypot(dx,dd) || 1;
+    const nx = -dd/n*r, nd = dx/n*r;
+    const quad = (f: number) => [
+      project({ x:from.x+nx, depth:(from.depth ?? 0)+nd, z:0 },this.focus,this.ground),
+      project({ x:from.x+dx*f+nx, depth:(from.depth ?? 0)+dd*f+nd, z:0 },this.focus,this.ground),
+      project({ x:from.x+dx*f-nx, depth:(from.depth ?? 0)+dd*f-nd, z:0 },this.focus,this.ground),
+      project({ x:from.x-nx, depth:(from.depth ?? 0)-nd, z:0 },this.focus,this.ground),
+    ];
+    const path = (pts: { x:number; y:number }[]) => { c.beginPath(); pts.forEach((p,i)=>i ? c.lineTo(p.x,p.y) : c.moveTo(p.x,p.y)); c.closePath(); };
+    c.save();
+    path(quad(1)); c.fillStyle = fill; c.fill(); c.lineWidth = 3; c.strokeStyle = stroke; c.stroke();
+    path(quad(Math.max(.02,progress))); c.fillStyle = stroke+'55'; c.fill();
+    c.restore();
   }
 
   private projectile(s: Shot) {
@@ -399,7 +512,8 @@ export class ValleyView extends MeadowView {
     trail.addColorStop(0,'transparent'); trail.addColorStop(1,ink);
     c.fillStyle = trail; c.fillRect(-90,-3,90,6);
     c.globalCompositeOperation='lighter'; spot(c,0,0,40,ink); c.globalCompositeOperation='source-over';
-    if (arrow) c.drawImage(img,-27,-6,54,12);
+    if (s.kind === 'bullet') { c.fillStyle = '#fff8d0'; c.fillRect(-16,-2,24,4); }
+    else if (arrow) c.drawImage(img,-27,-6,54,12);
     else c.drawImage(img,-17,-17,34,34);
     c.restore();
   }
@@ -456,13 +570,31 @@ export class ValleyView extends MeadowView {
     }
   }
 
-  override draw(g: ScrollBattle, dt: number, aim?: Point) {
+  override draw(g: ScrollBattle, dt: number, aim?: Point, realDt = dt) {
     const c = this.ctx;
     this.clock += dt;
+    // 視界の広さと連鎖の一瞬のズーム。ズームは実時間で進む（スロー中も同じ長さ）。
+    this.punch.t = Math.max(0, this.punch.t - realDt);
+    const swell = this.punch.t > 0 ? sin(this.punch.t / .42 * PI) : 0;
+    setZoom((this.wide ? ZOOM_FAR : ZOOM_NEAR) * (1 + .16 * swell));
+    this.shakeTime = Math.max(0, this.shakeTime - realDt);
+    c.save();
+    if (this.shakeTime > 0) {
+      const a = this.shakePower * this.shakeTime / .16;
+      c.translate(round((Math.random()*2-1) * a), round((Math.random()*2-1) * a * .7));
+    } else this.shakePower = 0;
+    this.drawScene(g, dt, aim, swell);
+    c.restore();
+  }
+
+  private drawScene(g: ScrollBattle, dt: number, aim: Point | undefined, swell: number) {
+    const c = this.ctx;
     this.approach += ((g.boss ? 1 : 0)-this.approach)*(1-Math.exp(-dt*3.8));
     this.ground = round(c.canvas.height*.49+69+this.approach*62);
     const rear = Math.min(...g.heroes.filter(h=>h.hp).map(h=>h.x));
-    const center = clamp(g.manual ? g.hero.x+186 : Math.min(g.travel+186,rear+433),465,g.edge-165);
+    const ahead = this.wide ? 260 : 0;
+    let center = clamp(g.manual ? g.hero.x+186+ahead : Math.min(g.travel+186+ahead,rear+433+ahead),465,g.edge-165);
+    if (swell) center += (this.punch.x - center) * swell * .6;
     this.focus += (center-this.approach*74-this.focus)*(1-Math.exp(-dt*6));
     this.camera = this.focus-640;
     c.imageSmoothingEnabled = false;

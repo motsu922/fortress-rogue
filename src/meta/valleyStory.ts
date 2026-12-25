@@ -5,11 +5,12 @@ import type { ScrollBattle } from '../core/scrollBattle';
 import { dropLevel, legendChance, rollDrop, type GearDrop } from './drops';
 import { BOSS_ARTS } from '../data/bossArts';
 import { makeValleyHero } from '../data/valleyKit';
-import { FIELD_FOES, FOES, type Foe, type Spawn, type ValleyHero, type ValleyStage, type ValleyLand, type ValleyBackdrop } from '../data/scroll';
+import { FIELD_FOES, FOES, PACE, type FoeAi, type FoeStats, type Foe, type Spawn, type ValleyHero, type ValleyStage, type ValleyLand, type ValleyBackdrop } from '../data/scroll';
 import { storyStage } from '../data/story';
 import { TANKS } from '../data/tanks';
 import { slotGearMods, unitById, type SaveData, type TeamSlot } from './collection';
 import { awakening, unitLevel } from './progression';
+import { makeTerrain } from '../core/valleyTerrain';
 
 export function valleyHero(save: SaveData, slot: TeamSlot): ValleyHero {
   const id = slot.tank;
@@ -55,7 +56,8 @@ export function valleyDrops(g: ScrollBattle, stageId: string, difficulty: Diffic
   return drops;
 }
 
-export function valleyGoal(turnGoal: number) { return Math.ceil(turnGoal * 1.25); }
+/** ★の目標時間。引いて撃つ戦いで長くなった分に合わせた（DECISIONS 717。仮） */
+export function valleyGoal(turnGoal: number) { return Math.ceil(turnGoal * 3); }
 
 /** 本来の敵は1体につき1回だけ報酬を抽選。取り巻きは戦績・経験値稼ぎに使わせない。 */
 export function makeValleyStage(save: SaveData, stageId: string, seed: number): ValleyStage {
@@ -75,25 +77,32 @@ export function makeValleyStage(save: SaveData, stageId: string, seed: number): 
     const big = !!boss && enemy.i===0;
     const x = 850+k*640;
     const type: Foe = big ? 'dragon' : def.roleClass === 'support' || /mage|shaman|bomber|wisp|witch|summoner/.test(def.id)
-      ? 'goblin_bomber' : /archer|gunner|sniper|hunt|harpy|marksman/.test(def.id) ? 'goblin_archer' : 'orc_warrior';
+      ? 'goblin_bomber' : /archer|gunner|sniper|hunt|marksman/.test(def.id) ? 'goblin_archer' : 'orc_warrior';
     const base = FOES[type];
+    // 見下ろしの動き（DECISIONS 717）。飛ぶ魔物は空、盾・岩の魔物は正面を守り、それ以外の近接は突進する。
+    const ai: FoeAi = big ? 'melee' : def.flying ? 'flier' : /shield|golem|guard|knight|turtle|mimic/.test(def.id) ? 'shield'
+      : (base as FoeStats).ai ?? (k % 2 ? 'charger' : 'melee');
     const growth = 1+rank*.021+(enemy.level ?? 1)*.009+(enemy.stars ?? 0)*.035;
-    const scale = growth * (boss ? 1 : 1 + Math.max(0,rank-9)*.016);
-    const damageScale = scale * (1 + Math.max(0,rank-6)*(boss ? .004 : .010));
+    // 戦いが長くなった分、後半の伸びをゆるめる（DECISIONS 717。仮）。
+    const scale = growth * (boss ? 1 : 1 + Math.max(0,rank-9)*.008);
+    const damageScale = scale * (1 + Math.max(0,rank-6)*(boss ? .003 : .005));
     for(let i=0;i<extra;i++) {
       const local = FIELD_FOES[stage.stageId];
-      const id: Foe = local ? local[(i+k)%local.length] : (i+k+chapter)%3 ? 'slime' : 'wolf';
+      // 2組目からは空を飛ぶ取り巻きも混ぜる（山なりの爆発が届かず、直進の弾で落とす相手）。
+      const flier = rank >= 2 && i === extra-1 && k % 2 === 1;
+      const id: Foe = flier ? 'mob_harpy' : local ? local[(i+k)%local.length] : (i+k+chapter)%3 ? 'slime' : 'wolf';
       const f = FOES[id];
-      foes.push({ id,x:x-300+i*59,z:0,stats:{...f,hp:Math.round(f.hp*scale),power:Math.round(f.power*damageScale),exp:0} });
+      foes.push({ id,x:x-300+i*59,z:0,stats:{...f,hp:Math.round(f.hp*scale*PACE.foeHp),power:Math.round(f.power*damageScale*PACE.foePower),exp:0} });
     }
     foes.push({
       id:type, sprite:big ? 'chapter_boss_'+chapter : enemy.id, x,z:0, boss:big, rewardIndex:enemy.i,
-      stats:{ ...base, exp:0, hp:Math.round((big ? 3400 : 260+Math.min(220,def.maxHp*.09))*scale),
-        power:Math.round((big ? 70 : base.power*1.8)*damageScale),radius:big ? 83 : 33 },
+      stats:{ ...base, ...(ai === 'flier' ? { reach:60, speed:Math.max(base.speed,150) } : {}), ai, exp:0, hp:Math.round((big ? 3400*PACE.bossHp : (260+Math.min(220,def.maxHp*.09))*PACE.foeHp)*scale),
+        power:Math.round((big ? 70 : base.power*1.8)*damageScale*PACE.foePower),radius:big ? 83 : 33 },
     });
   }
   const backdrop = (boss && ARENAS[chapter]) || LOCATIONS[stage.stageId] || 'dayMeadow';
-  return { name:stageId+'　'+stage.name,party,foes,seed,end,goal:valleyGoal(stage.turnGoal),
+  const terrain = makeTerrain(rank+1, path.map((_,k)=>850+k*640), !!boss);
+  return { name:stageId+'　'+stage.name,party,foes,seed,end,goal:valleyGoal(stage.turnGoal),terrain,
     panorama:boss ? 'boss'+String(chapter).padStart(2,'0') : backdrop,
     backdrop, land:LANDS[backdrop],
     bossName:boss?.title,warning:boss?.name,pattern:boss?.pattern,tint:TINT[stage.stageId] ?? '#0000' };

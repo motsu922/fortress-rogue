@@ -1,5 +1,6 @@
 import { amplifiedLink, applyLink, linkFor, linkParts, LINK_MAX, LINK_PAD, LINK_STACK_POWER, type AwakenDef } from '../data/links';
-import { VALLEY } from '../data/scroll';
+import { PACE, VALLEY } from '../data/scroll';
+import { liftAt } from './valleyTerrain';
 import { FIXED_DT as DT, COLLISION_SUBSTEP } from '../data/balance';
 import { crushMult } from '../data/control';
 import { slowRate } from '../data/turns';
@@ -46,6 +47,8 @@ function attach(f:Flight, hero:Hero) {
     if (p.kind==='scatter') f.scatter=p.value;
   }
   if (f.by.length===2) f.head.damage=Math.round(f.head.damage*(1+LINK_STACK_POWER));
+  // 見下ろしでは連鎖は手動の一撃だけに付き、1人通すごとに上乗せ（DECISIONS 717）。
+  f.head.damage=Math.round(f.head.damage*(1+PACE.chainManual));
   if(l.awaken) f.awaken.push(l.awaken);
   f.color=l.awaken ? ink(l.awaken.color) : l.look ? ink(l.look.color) : hero.def.color;
   return l;
@@ -75,8 +78,9 @@ export class ValleyLinks {
     }
   }
 
-  flight(h:Hero,from:Point,damage:number,blastRadius=0,move?:ValleyMove):Flight {
-    let skip=1<<h.index;
+  flight(h:Hero,from:Point,damage:number,blastRadius=0,move?:ValleyMove,linkable=this.g.manualNow):Flight {
+    // オートの一撃は仲間を通しても連鎖しない（DECISIONS 717）。
+    let skip=linkable ? 1<<h.index : ~0;
     for(const a of this.g.heroes) if(dist(a,from)<=RADIUS) skip|=1<<a.index;
     const w=move?.w, d=unit(h);
     const head:WarheadDef={craterRadius:0,craterShape:'circle',rockPower:0,...w?.warhead,damage,blastRadius:blastRadius*h.fx.blast,zone:undefined};
@@ -86,10 +90,10 @@ export class ValleyLinks {
   }
 
   path(s:DrawnAttack) {
-    const h=this.g.heroes[s.owner], f=this.flight(h,s.from,s.damage,0,normal(h));
+    const h=this.g.heroes[s.owner], f=this.flight(h,s.from,s.damage,0,normal(h),true);
     const touches=this.g.heroes.filter(a=>a.hp && !(f.skip & (1<<a.index)) && this.inHeight(a,s.from.z))
       .map(a=>({a,t:entry(s,a,RADIUS)})).filter(v=>v.t<=1).sort((a,b)=>a.t-b.t);
-    const stops=s.kind==='arrow' ? this.g.enemies.filter(active) : [];
+    const stops=s.kind==='bullet' ? this.g.enemies.filter(active) : [];
     const result:typeof touches=[];
     for(const v of touches) {
       const before=stops.filter(e=>Math.abs(e.z+e.stats.radius-s.from.z)<=e.stats.radius+4+f.pad &&
@@ -101,7 +105,8 @@ export class ValleyLinks {
     return result;
   }
 
-  private inHeight(a:Hero,z:number) { return Math.abs(a.z+37-z)<=42; }
+  // 高台の上の仲間は地面の高さも足す（DECISIONS 717）。
+  private inHeight(a:Hero,z:number) { return Math.abs(a.z+liftAt(this.g.terrain,a)+37-z)<=42; }
 
   pass(f:Flight,h:Hero,a:Hero) {
     if(!a.hp || f.by.length>=LINK_MAX || f.skip & (1<<a.index)) return;
@@ -255,7 +260,8 @@ export class ValleyLinks {
   impact(f:Flight,h:Hero,at:Point,direct?:Enemy,strong=false,exclude:Enemy[]=[]) {
     const {head:w,by}=f;
     const before=h.damage;
-    const targets=this.g.enemies.filter(e=>active(e) && !exclude.includes(e) &&
+    // 地面の爆発は空を飛ぶ敵に届かない（DECISIONS 717）。
+    const targets=this.g.enemies.filter(e=>active(e) && !exclude.includes(e) && (e===direct || !e.air || at.z>e.air-30) &&
       (e===direct || (w.blastRadius>0 && dist(e,at)<=w.blastRadius+e.stats.radius)));
     const crowd=unit(h)?.crowdBlast;
     let mult=crowd && targets.length>=2 ? crowd[Math.min(2,targets.length-2)] : 1;

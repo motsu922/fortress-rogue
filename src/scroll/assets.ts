@@ -1,6 +1,6 @@
 import type { SpriteManifest } from '../rendering/spriteSheets';
 import { FORM_ICON } from '../data/valleyKit';
-import { FOES, PARTY, type ValleyStage } from '../data/scroll';
+import { FOES, FOE_SPRITE, PARTY, type Foe, type ValleyStage } from '../data/scroll';
 
 declare global {
   interface Window { meadowFiles?: Record<string, string> }
@@ -41,7 +41,7 @@ export function sources(m: SpriteManifest, stage?: ValleyStage, valley = !!stage
   }
   if(valley && !stage) for(const id of ['iai','smoke_step','smoke_flash'])
     files['icon:'+id]='sprites/icons/icon_'+id+'.webp';
-  for (const id of [...party.map(p => p.id), ...(stage ? stage.foes.map(f=>f.sprite ?? f.id) : Object.keys(FOES))]) files[id] = 'sprites/' + m.units![id].file;
+  for (const id of [...party.map(p => p.id), ...(stage ? stage.foes.map(f=>f.sprite ?? FOE_SPRITE[f.id] ?? f.id) : (Object.keys(FOES) as Foe[]).map(f=>FOE_SPRITE[f] ?? f))]) files[id] = 'sprites/' + m.units![id].file;
   for (const id of ['slash', 'fire', 'magic', 'spark', 'gold', 'meteor', 'moon', 'dirt', 'holy']) files[id] = 'sprites/' + m.effects![id].file;
   for (const id of ['arrow', 'bomb', 'orb']) files[id] = 'sprites/' + m.projectiles![id].file;
   return files;

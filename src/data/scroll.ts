@@ -2,7 +2,8 @@ import type { BOSS_ARTS } from './bossArts';
 import type { GearFx } from './pilots';
 import type { TankId } from './tanks';
 
-export type BasicKind = 'slash' | 'arrow' | 'orb';
+/** slash＝近接、arrow・orb＝山なり（アーチ系、壁を越える）、bullet＝直進（弾丸系、壁で止まる）。DECISIONS 717 */
+export type BasicKind = 'slash' | 'arrow' | 'orb' | 'bullet';
 export type ValleySkill = 'cut' | 'fan' | 'meteor' | 'shield' | 'heal' | 'frost' | 'burst' | 'rally' | 'drain';
 export interface ValleyHero {
   kit?: import('./valleyKit').ValleyKit;
@@ -10,7 +11,10 @@ export interface ValleyHero {
   skill: string; cd: number; color: string; basic: BasicKind; art: ValleySkill;
   level?: number; speed?: number; gear?: GearFx; armor?: number; skillScale?: number; icon?: string;
 }
-export interface FoeStats { hp: number; power: number; speed: number; reach: number; radius: number; exp: number }
+/** 見下ろしの敵の動き（DECISIONS 717）。charger＝予告線のあと突進、archer＝距離をとって山なりに撃つ、
+ * bomber＝着弾円つきの投げ弾、shield＝正面の直進攻撃を防ぐ、flier＝空を飛ぶ（山なりの爆発が届かない） */
+export type FoeAi = 'melee' | 'charger' | 'archer' | 'bomber' | 'shield' | 'flier';
+export interface FoeStats { hp: number; power: number; speed: number; reach: number; radius: number; exp: number; ai?: FoeAi }
 export type ValleyLand = 'meadow' | 'autumn' | 'ruins' | 'ice' | 'ash';
 export type ValleyBackdrop = 'dayMeadow' | 'sunsetCanyon' | 'skyRuins' | 'snowField' | 'graveyard'
   | 'twilightHighland' | 'desertRuins' | 'monsterLair' | 'volcano';
@@ -18,7 +22,14 @@ export interface ValleyStage {
   land: ValleyLand; backdrop: ValleyBackdrop; panorama: string;
   name: string; party: ValleyHero[]; foes: Spawn[]; seed: number; goal: number; end: number;
   bossName?: string; warning?: string; pattern?: (typeof BOSS_ARTS)[string]['pattern']; tint: string;
+  /** 岩・壁と高台（DECISIONS 717）。無ければ平地 */
+  terrain?: ValleyTerrain;
 }
+/** 円の岩・壁。h は上端の高さ。直進の弾は上端より低いと止まる。 */
+export interface Wall { x: number; depth: number; r: number; h: number; kind: 'rock' | 'wall' | 'pillar' }
+/** 高台。中心から r*HILL_TOP までは高さ h、そこから縁まで坂。 */
+export interface Hill { x: number; depth: number; r: number; h: number }
+export interface ValleyTerrain { walls: Wall[]; hills: Hill[] }
 // 単体版とホームの試遊用。ストーリーでは編成から作る。
 export const PARTY = [
   { id: 'shino', basic: 'slash', art: 'cut', name: 'シノ', hp: 830, power: 43, reach: 124, interval: .42, skill: '紅月一閃', cd: 6, color: '#ff6485' },
@@ -28,36 +39,39 @@ export const PARTY = [
 
 export const FOES = {
   slime:          { hp: 88, power: 12, speed: 80, reach: 48, radius: 21, exp: 8 },
-  wolf:           { hp: 118, power: 18, speed: 185, reach: 59, radius: 29, exp: 11 },
-  goblin_archer:  { hp: 98, power: 15, speed: 94, reach: 380, radius: 27, exp: 12 },
-  goblin_bomber:  { hp: 124, power: 24, speed: 76, reach: 330, radius: 28, exp: 15 },
+  wolf:           { hp: 118, power: 18, speed: 185, reach: 59, radius: 29, exp: 11, ai: 'charger' },
+  goblin_archer:  { hp: 98, power: 15, speed: 94, reach: 380, radius: 27, exp: 12, ai: 'archer' },
+  goblin_bomber:  { hp: 124, power: 24, speed: 76, reach: 330, radius: 28, exp: 15, ai: 'bomber' },
   orc_warrior:    { hp: 193, power: 30, speed: 98, reach: 67, radius: 35, exp: 19 },
   // フィールドごとの雑魚（DECISIONS 711。数値は仮）。キノコ坊は速くて脆い、ダンゴムシ騎士は遅くて硬い
-  mob_kinoko:     { hp: 76, power: 12, speed: 138, reach: 50, radius: 22, exp: 8 },
-  mob_dango:      { hp: 168, power: 15, speed: 66, reach: 54, radius: 27, exp: 11 },
-  // 残り9か所の雑魚（DECISIONS 714。数値は仮）。reach 300 以上は遠くから撃つ
-  mob_crab:       { hp: 150, power: 16, speed: 84, reach: 56, radius: 27, exp: 11 },
-  mob_frog:       { hp: 90, power: 13, speed: 92, reach: 340, radius: 24, exp: 10 },
-  mob_ram:        { hp: 140, power: 20, speed: 170, reach: 58, radius: 30, exp: 12 },
-  mob_mole:       { hp: 160, power: 18, speed: 88, reach: 52, radius: 26, exp: 12 },
-  mob_cactus:     { hp: 190, power: 17, speed: 60, reach: 54, radius: 30, exp: 13 },
-  mob_vulture:    { hp: 96, power: 16, speed: 175, reach: 56, radius: 30, exp: 11 },
-  mob_mummy:      { hp: 170, power: 16, speed: 72, reach: 56, radius: 25, exp: 12 },
-  mob_scarab:     { hp: 180, power: 18, speed: 96, reach: 56, radius: 27, exp: 13 },
-  mob_cannon:     { hp: 150, power: 24, speed: 58, reach: 340, radius: 32, exp: 15 },
-  mob_hermit:     { hp: 230, power: 18, speed: 62, reach: 54, radius: 28, exp: 14 },
-  mob_frost:      { hp: 240, power: 24, speed: 64, reach: 64, radius: 34, exp: 16 },
-  mob_penguin:    { hp: 120, power: 19, speed: 150, reach: 66, radius: 28, exp: 13 },
-  mob_lantern:    { hp: 110, power: 18, speed: 96, reach: 360, radius: 28, exp: 13 },
-  mob_tanuki:     { hp: 140, power: 18, speed: 140, reach: 56, radius: 26, exp: 13 },
-  mob_magma:      { hp: 170, power: 22, speed: 84, reach: 54, radius: 28, exp: 14 },
-  mob_salamander: { hp: 130, power: 22, speed: 160, reach: 58, radius: 28, exp: 14 },
-  mob_cloud:      { hp: 130, power: 22, speed: 88, reach: 380, radius: 32, exp: 15 },
-  mob_harpy:      { hp: 120, power: 20, speed: 170, reach: 60, radius: 30, exp: 14 },
+  mob_kinoko:     { hp: 76, power: 12, speed: 138, reach: 50, radius: 22, exp: 8, ai: 'charger' },
+  mob_dango:      { hp: 168, power: 15, speed: 66, reach: 54, radius: 27, exp: 11, ai: 'shield' },
+  // 残り9か所の雑魚（DECISIONS 714。数値は仮）。reach 300 以上は遠くから撃つ。ai は DECISIONS 717
+  mob_crab:       { hp: 150, power: 16, speed: 84, reach: 56, radius: 27, exp: 11, ai: 'shield' },
+  mob_frog:       { hp: 90, power: 13, speed: 92, reach: 340, radius: 24, exp: 10, ai: 'archer' },
+  mob_ram:        { hp: 140, power: 20, speed: 170, reach: 58, radius: 30, exp: 12, ai: 'charger' },
+  mob_mole:       { hp: 160, power: 18, speed: 88, reach: 52, radius: 26, exp: 12, ai: 'melee' },
+  mob_cactus:     { hp: 190, power: 17, speed: 60, reach: 54, radius: 30, exp: 13, ai: 'shield' },
+  mob_vulture:    { hp: 96, power: 16, speed: 175, reach: 56, radius: 30, exp: 11, ai: 'flier' },
+  mob_mummy:      { hp: 170, power: 16, speed: 72, reach: 56, radius: 25, exp: 12, ai: 'melee' },
+  mob_scarab:     { hp: 180, power: 18, speed: 96, reach: 56, radius: 27, exp: 13, ai: 'shield' },
+  mob_cannon:     { hp: 150, power: 24, speed: 58, reach: 340, radius: 32, exp: 15, ai: 'bomber' },
+  mob_hermit:     { hp: 230, power: 18, speed: 62, reach: 54, radius: 28, exp: 14, ai: 'shield' },
+  mob_frost:      { hp: 240, power: 24, speed: 64, reach: 64, radius: 34, exp: 16, ai: 'melee' },
+  mob_penguin:    { hp: 120, power: 19, speed: 150, reach: 66, radius: 28, exp: 13, ai: 'charger' },
+  mob_lantern:    { hp: 110, power: 18, speed: 96, reach: 360, radius: 28, exp: 13, ai: 'archer' },
+  mob_tanuki:     { hp: 140, power: 18, speed: 140, reach: 56, radius: 26, exp: 13, ai: 'charger' },
+  mob_magma:      { hp: 170, power: 22, speed: 84, reach: 54, radius: 28, exp: 14, ai: 'melee' },
+  mob_salamander: { hp: 130, power: 22, speed: 160, reach: 58, radius: 28, exp: 14, ai: 'charger' },
+  mob_cloud:      { hp: 130, power: 22, speed: 88, reach: 380, radius: 32, exp: 15, ai: 'bomber' },
+  mob_harpy:      { hp: 120, power: 20, speed: 170, reach: 60, radius: 30, exp: 14, ai: 'flier' },
+  goblin_shield:  { hp: 160, power: 22, speed: 80, reach: 64, radius: 31, exp: 16, ai: 'shield' },
   chapter_boss_1: { hp: 3200, power: 48, speed: 53, reach: 128, radius: 78, exp: 120 },
   dragon:         { hp: 5800, power: 63, speed: 48, reach: 143, radius: 91, exp: 240 },
 } as const;
 export type Foe = keyof typeof FOES;
+/** 絵が敵の名前と違うもの（今は無し） */
+export const FOE_SPRITE: Partial<Record<Foe, string>> = {};
 /** 見下ろしの本編で、その場所に出る取り巻き（DECISIONS 711・714） */
 export const FIELD_FOES: Partial<Record<string, Foe[]>> = {
   meadow: ['mob_kinoko', 'mob_dango', 'mob_kinoko'],
@@ -91,12 +105,29 @@ export interface Spawn {
 export const VALLEY = { front: -171, back: 190, sweep: 375, flame: 93, formation: [0, 123, -99] };
 
 // 見下ろし版の引いて撃つ通常攻撃。各区間は弱〜強の仮の値。
+// 山なりは重力 gravity と打ち上げ角 angle（度）で飛ぶ。reach は平地での飛距離。高台からは遠くまで届く（DECISIONS 717）。
 export const BASIC_DRAW = {
-  damage: [.68, 2.15], recovery: [.58, 1.55],
+  damage: [1.15, 3.4], recovery: [.62, 1.15],
   slash: { reach: [60, 324], radius: 39 },
-  arrow: { reach: [130, 670], speed: [620, 1080] },
-  orb: { reach: [50, 600], radius: [53, 125], flight: [.18, .46] },
+  arrow: { reach: [150, 780], radius: [30, 40], angle: 36, gravity: 1250 },
+  orb: { reach: [60, 620], radius: [53, 125], angle: 56, gravity: 1700 },
+  bullet: { reach: [220, 880], speed: [1150, 1600] },
 } as const;
+
+/**
+ * 見下ろし戦闘の手応え（DECISIONS 717、すべて仮）。オートの味方と敵は人が狙うくらいの間隔で撃ち、
+ * 引いて撃つ手動の一撃が主力。連鎖は手動の一撃だけに付き、1人通すごとに chainManual だけ上乗せ。
+ */
+export const PACE = {
+  autoDamage: .8,
+  foeHp: 3, bossHp: 2.4, foePower: 1.4, foeCooldown: [2.2, 3.4],
+  chainManual: .35,
+  aimSlow: .3,
+  /** 大技の待ち時間（秒）にかける倍率 */
+  skillCd: 2,
+} as const;
+/** 回避（ダッシュ）。短い無敵つきで、すぐ次を出せる（DECISIONS 717。仮） */
+export const DASH = { cooldown: .95, invuln: .32, duration: .22, speed: 810 } as const;
 
 // 高さは地面から。上段から下段へ飛び降りられる、片側通行の床。
 export function meadowRoute() {

@@ -8,7 +8,10 @@ import { masterSkill } from './skillMastery';
 import { weaponLabel, type TankDef } from './tanks';
 import { cooldownTurns } from './turns';
 import { WEAPONS, scaleWeaponArea, type WeaponDef, type WeaponId } from './weapons';
-import type { BasicKind, ValleyHero, ValleySkill } from './scroll';
+import { PACE, type BasicKind, type ValleyHero, type ValleySkill } from './scroll';
+
+/** 直進で撃つ弾丸系（DECISIONS 717）。壁で止まるが速く正確 */
+const GUNNERS = new Set(['phantom_mirage','iron_gunner','quick_gunner','gambler']);
 
 // ターン間隔と見下ろし戦のHPに合わせる。威力・範囲・弾数は各技の定義から取る。
 export const ACTION_SEC = 1.8;
@@ -56,8 +59,9 @@ export function makeValleyHero(d:TankDef,levels:Levels={},stars=0,level=1,speed=
     const color='#'+(w.fx?.color??0xffcf72).toString(16).padStart(6,'0');
     return { w, name:form ? w.name : weaponLabel(d,id,w.name), icon:weaponIcon(d,id)?.replace(/^icon_/,'')??'normal_archer',
       level:lv, art:effect(w), color, scale, power:(damage*d.firepower+extra)*scale*(slot ? SKILL_SCALE : BASIC_SCALE)*(w.volley||w.split ? .85 : 1),
-      opening:w.mastery?.effect==='opening'?0:turns*ACTION_SEC*d.delayMult,
-      reuse:(turns+(slot ? 1 : 0))*ACTION_SEC*d.delayMult };
+      // 第2技・第3技は連打できないよう待ち時間を長くする（DECISIONS 717、PACE.skillCd）。
+      opening:w.mastery?.effect==='opening'?0:turns*ACTION_SEC*d.delayMult*(slot ? PACE.skillCd : 1),
+      reuse:(turns+(slot ? 1 : 0))*ACTION_SEC*d.delayMult*(slot ? PACE.skillCd : 1) };
   };
   const moves=d.weapons.map((id,i)=>move(style[id]??WEAPONS[id],i));
   const normal=d.fieldForm?.normal;
@@ -69,12 +73,14 @@ export function makeValleyHero(d:TankDef,levels:Levels={},stars=0,level=1,speed=
   }
   const first=moves[0], last=moves[moves.length-1];
   const basic:BasicKind=first.w.melee||first.w.leap ? 'slash' :
-    ['staff','holy','flask','lute','darkstaff'].includes(d.barrelStyle??'') || d.fieldForm || first.w.warhead.turret ? 'orb' : 'arrow';
+    ['staff','holy','flask','lute','darkstaff'].includes(d.barrelStyle??'') || d.fieldForm || first.w.warhead.turret ? 'orb'
+    : GUNNERS.has(d.id) || GUNNERS.has(d.base ?? '') ? 'bullet' : 'arrow';
   const kit:ValleyKit={unit:d,passive:passiveOf(d,passiveLevel)?.title,passiveLevel,awakened,moves,form};
   return {
     id:d.id, base:d.base, name:d.name, level, kit, hp:d.maxHp, armor:d.armor, speed, gear:d.gearFx,
-    basic, power:first.power, reach:basic==='slash'?135:basic==='orb'?406:475,
-    interval:(first.w.warhead.turret?2.3:basic==='slash' ? .52:basic==='orb' ? .81:.56)*d.delayMult,
+    // オートは人が狙って撃つくらいの間隔（DECISIONS 717。仮）。手動の引き撃ちが主力。
+    basic, power:first.power, reach:basic==='slash'?135:basic==='orb'?520:basic==='bullet'?640:600,
+    interval:(first.w.warhead.turret?2.6:basic==='slash' ? 1.9:basic==='orb' ? 2.6:basic==='bullet' ? 2.0:2.3)*d.delayMult,
     art:last.art, skill:last.name, cd:last.reuse, color:last.color, icon:last.icon,
   };
 }

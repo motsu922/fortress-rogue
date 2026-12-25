@@ -386,7 +386,7 @@ export class ValleyPowers extends ValleyEffects {
       const shoot=()=>{
         const dir=angle+delta*(j-(n-1)/2);
         const aim={x:from.x+Math.cos(dir)*length,depth:from.depth+Math.sin(dir)*length,z:to.z};
-        const s=this.g.fire(from,aim,h.index,kind(h)==='orb'?'bolt':'arrow',
+        const s=this.g.fire(from,aim,h.index,kind(h)==='orb'?'bolt':kind(h)==='bullet'?'bullet':'arrow',
           w.split?power*w.split.child.damage/(w.warhead.damage||1):power,
           duration?length/duration:kind(h)==='orb'?590:790,duration,m);
         if(s.flight && ammo) this.g.links.modify(s.flight,ammo);
@@ -428,7 +428,8 @@ export class ValleyPowers extends ValleyEffects {
         h.vz=310; h.grounded=false;h.evade=.21;
         this.later(.26,()=>{if(h.hp)hit();});
       } else hit();
-    } else if(draw?.kind==='orb') {
+    } else if(draw && (draw.kind==='orb' || draw.kind==='arrow')) {
+      // 弓と魔法は山なり（DECISIONS 717）。着地点で当たり、岩を越える。
       const count=w.volley?.count??1;
       const ammo=h.fx.ammo; h.fx.ammo=undefined;
       for(let j=0;j<count;j++) {

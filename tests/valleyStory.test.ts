@@ -11,13 +11,11 @@ import { addGear, newSave, type SaveData } from '../src/meta/collection';
 import { judgeStars, recordStory } from '../src/meta/story';
 import { makeValleyStage, valleyDrops, valleyHero } from '../src/meta/valleyStory';
 import { sources } from '../src/scroll/assets';
+import { playBot } from './helpers/valleyBot';
 
+// 引いて撃つプレイヤー役を付けて決着まで進める（DECISIONS 717でオートだけでは長引くため）。
 function run(save: SaveData, id: string) {
-  const g = new ScrollBattle(true,makeValleyStage(save,id,123));
-  for (let tick=0; tick<140/FIXED_DT && g.state==='play'; tick++) {
-    g.step();
-    g.events.length=0;
-  }
+  const g = playBot(new ScrollBattle(true,makeValleyStage(save,id,123)),5,1.1,5,600);
   expect(g.state,id).not.toBe('play');
   return g;
 }
@@ -103,6 +101,11 @@ it('ボス全12体の予告点と発動点が一致し、複数箇所でも発�
   for (const s of STORY_STAGES.filter(s=>s.no===6)) {
     const stage=makeValleyStage(save,s.id,123);
     const g=new ScrollBattle(true,stage);
+    // 道中を飛ばしてボスの前へ。
+    const boss=g.enemies.find(e=>e.boss)!;
+    for (const e of g.enemies) if (!e.boss) e.hp=0;
+    g.heroes.forEach((h,i)=>{ h.x=boss.x-420-i*60; });
+    g.travel=boss.x-420;
     for (let i=0;i<100/FIXED_DT && !g.warning;i++) { g.step(); g.events.length=0; }
     expect(g.warning,s.id).toBeGreaterThan(0);
     const marks=structuredClone(g.marks);
@@ -129,13 +132,13 @@ it('全72面が進行し、12章のボスを区別。取り巻きは撃破経験
     if (s.no===6) {
       patterns.add(g.stage!.pattern!);
       arenas.add(g.stage!.backdrop);
-      expect(g.enemies.at(-1)?.sprite).toBe('chapter_boss_'+s.id.split('-')[0]);
+      expect(g.enemies.find(e=>e.boss)?.sprite).toBe('chapter_boss_'+s.id.split('-')[0]);
     }
   }
   expect(patterns.size).toBe(12);
   expect(arenas.size).toBeGreaterThanOrEqual(7);
   expect(save).toEqual(snapshot);
-},30000);
+},240000);
 
 it('手動の移動・引っ張り・回避・大技とオート復帰もステップとシードで再現できる', () => {
   const g = new ScrollBattle(true,makeValleyStage(newSave(),'1-1',94));

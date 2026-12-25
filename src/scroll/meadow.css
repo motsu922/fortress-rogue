@@ -105,3 +105,29 @@ button svg {width:55%;fill:currentColor}
 .valley #hud {background:linear-gradient(#19121d6b,transparent 24%,transparent 78%,#13131f9e)}
 .valley #pad,.valley #actions {bottom:var(--bottom)}
 @media(orientation:portrait) {#turn {position:fixed;inset:0;background:#192541;display:grid;place-items:center}}
+
+/* DECISIONS 717：発射ボタン、視界の切り替え、連鎖の立ち絵、決着の帯 */
+#fire {display:none}
+.valley #fire {display:grid;place-items:center;position:absolute;right:var(--right);bottom:calc(var(--bottom) + 8px);width:150px;height:150px;border-radius:50%;
+  color:#fff3c0;border:5px solid #ffe194;background:radial-gradient(circle at 50% 35%,#e5964a,#8e3143 70%);box-shadow:0 6px 0 #2a1630,0 0 22px #ffb54a88}
+.valley #fire svg {width:74px;height:74px}
+.valley #fire small {position:absolute;bottom:-10px;font-size:18px;background:#231d37df;padding:1px 12px;border-radius:15px}
+.valley #fire.press {transform:scale(.93);background:radial-gradient(circle at 50% 35%,#ffd277,#c4534b 70%);box-shadow:0 2px 0 #2a1630,0 0 34px #ffd76a}
+.valley.manual #fire {bottom:calc(var(--bottom) + 250px);width:118px;height:118px}
+.valley.manual #fire svg {width:56px;height:56px}
+#tools #view {display:none}
+.valley #tools #view {display:block;font:bold 24px Arial;color:#c9f3ff}
+.valley #tools #view.wide {color:#ffe592;border-color:#ffda77}
+#cutin {position:absolute;right:0;top:120px;width:520px;height:230px;pointer-events:none;overflow:hidden;
+  background:linear-gradient(100deg,transparent 8%,#ffd76ad0 9%,#ff8b3cd8 40%,#5b1f4ad8 100%);clip-path:polygon(12% 0,100% 0,100% 100%,0 100%);animation:cutin .9s ease-out forwards}
+#cutin img {position:absolute;right:40px;top:-30px;height:340px;filter:drop-shadow(0 4px 6px #2a0f2a)}
+#cutin b {position:absolute;left:90px;top:60px;font-size:44px;color:#fff;text-shadow:0 3px 0 #6a1d3a,0 0 10px #ff9a3c}
+#cutin small {position:absolute;left:100px;top:120px;font-size:24px;color:#fff4c6;text-shadow:0 2px 2px #3b1430}
+@keyframes cutin {0% {transform:translateX(110%)} 18% {transform:translateX(0)} 80% {transform:translateX(0);opacity:1} 100% {transform:translateX(-30%);opacity:0}}
+#banner {position:absolute;left:0;right:0;top:34%;display:grid;justify-items:center;gap:10px;pointer-events:none;
+  padding:22px 0 18px;background:linear-gradient(90deg,transparent,#1d1530e8 18%,#1d1530e8 82%,transparent);animation:banner .5s ease-out}
+#banner b {font-size:64px;letter-spacing:10px;color:#ffe593;text-shadow:0 4px 0 #7a3412,0 0 18px #ffb54a}
+#banner.lost b {color:#c9d4ff;text-shadow:0 4px 0 #262a57,0 0 18px #6f86ff}
+#banner.rage b {font-size:46px;color:#ff8a7a;text-shadow:0 4px 0 #5a1212,0 0 18px #ff3b30}
+#banner small {font-size:24px;color:#fff4c6;white-space:pre-line;text-align:center;line-height:34px}
+@keyframes banner {from {transform:scaleY(0);opacity:0} to {transform:scaleY(1);opacity:1}}

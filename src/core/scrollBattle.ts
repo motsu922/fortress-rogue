@@ -1,5 +1,5 @@
 import { FIXED_DT as DT, COLLISION_SUBSTEP } from '../data/balance';
-import { FOES, GATES, PARTY, VALLEY, meadowRoute, type Foe, type ValleyHero, type ValleySkill, type ValleyStage, type FoeStats } from '../data/scroll';
+import { DASH, FOES, FOE_SPRITE, GATES, PACE, PARTY, VALLEY, meadowRoute, type Foe, type ValleyHero, type ValleySkill, type ValleyStage, type FoeStats, type ValleyTerrain } from '../data/scroll';
 import { GEAR_LOW_HP } from '../data/gear';
 import { ValleyLinks, type Flight } from './valleyLinks';
 import { effectiveTankDef } from '../combat/loadout';
@@ -7,13 +7,17 @@ import { makeValleyHero, type ValleyMove } from '../data/valleyKit';
 import { heroState, enemyState, kind as basicKind, unit, type HeroState, type EnemyState } from './valleyEffects';
 import { ValleyPowers } from './valleyPowers';
 import { Rng } from './rng';
-import { inSlash, planBasic, type DrawnAttack } from './drawnAttack';
+import { inSlash, isArc, planBasic, powerFor, type DrawnAttack } from './drawnAttack';
+import { EMPTY_TERRAIN, liftAt, lineBlocked, pushOut, steer, wallAt } from './valleyTerrain';
+import { BOSS_GAP, BOSS_MOVE, bossRotation, type BossMove } from '../data/bossMoves';
 
 export interface Point { x: number; z: number; depth?: number }
 type ValleyInput =
   | { kind:'select'; index:number }
   | { kind:'attack' | 'jump' | 'down' | 'dodge' }
   | { kind:'draw'; shot:DrawnAttack }
+  /** 発射ボタン・引く指で狙っている英雄（-1で解除）。狙う間は足を止める（DECISIONS 717） */
+  | { kind:'hold'; index:number }
   | { kind:'skill'; at?:Point; slot?:number }
   | { kind:'move'; x:number; depth:number; attack:boolean };
 
@@ -33,6 +37,12 @@ export interface Hero extends Body {
   def: ValleyHero; healed: number; prevented: number; shield: number; buff: number;
   pending?: DrawnAttack;
   links: number; chainDamage: number; encore: boolean;
+  /** 手動の一撃の待ち時間。オートの待ち時間とは別（DECISIONS 717） */
+  recover: number;
+  /** 最後に受けた攻撃と、倒れたときの原因（やられた理由を画面に出す） */
+  lastHit?: Downed; downBy?: Downed;
+  /** 歩く速さ。動き出しと止まりに少し重さを付ける（DECISIONS 717） */
+  mvx: number; mvd: number;
   index: number; vz: number; grounded: boolean; skill: number; damage: number;
   hurt: number; kills: number; evade: number; dash: number; skills: number; dashX: number; dashDepth: number;
 }
@@ -40,14 +50,24 @@ export interface Enemy extends Body {
   fx:EnemyState; slow: number; slowTime: number; vuln: number;
   stats: FoeStats; sprite: string; rewardIndex?: number; frozen: number;
   id: Foe; killer?: number; boss: boolean; awake: boolean; knock: number; tell: number; aim: Point;
+  /** 空を飛ぶ高さ（飛ばない敵は0） */
+  air: number;
+  /** 突進の予告と突進中の残り時間、向き、当てた英雄（ビット） */
+  rush: number; rushTell: number; rushX: number; rushDepth: number; rammed: number;
+  /** 1ステップの移動量から求めた速さ。オートの山なりの先読みに使う */
+  vx: number; vd: number;
 }
+/** 何にやられたか。sprite は相手の絵（名前は表示側で引く） */
+export interface Downed { sprite: string; how: 'melee' | 'rush' | 'lob' | 'shot' | BossMove; boss: boolean }
+/** 敵の山なりの投げ弾。着弾円を予告し、越えた岩に関係なく落ちる。 */
+export interface Lob { from: Point & { depth: number }; to: Point & { depth: number }; time: number; duration: number; power: number; radius: number; kind: 'stone' | 'bomb'; by: string; source?: Enemy }
 export interface Shot extends Point {
   source?:Enemy; bounced?:number; gated?:boolean; limited?: boolean; flight?: Flight;
   vx: number; vz: number; vd: number; depth: number; owner: number; power: number; time: number;
-  kind: 'arrow' | 'bolt' | 'wind' | 'stone' | 'bomb'; hit: Enemy[];
+  kind: 'arrow' | 'bolt' | 'wind' | 'stone' | 'bomb' | 'bullet'; hit: Enemy[];
 }
 type Effect = 'slash' | 'fire' | 'magic' | 'spark' | 'gold' | 'meteor' | 'moon' | 'dirt' | 'holy'
-  | 'cut' | 'number' | 'coin' | 'level' | 'blast' | 'evade' | 'boss' | 'perk';
+  | 'cut' | 'number' | 'coin' | 'level' | 'blast' | 'evade' | 'boss' | 'perk' | 'guard' | 'rage' | 'tell' | 'wall' | 'down';
 export interface ScrollEvent extends Point {
   kind: Effect; n: number; color: string; from?: Point;
   heroArt?: ValleySkill;
@@ -56,13 +76,15 @@ export interface ScrollEvent extends Point {
   linkName?: string; linkCount?: number; helper?: number;
   bossArt?: { pattern: NonNullable<ValleyStage['pattern']>; marks: readonly Point[] };
   damage?: { target: Hero | Enemy; critical: boolean };
+  /** 倒れた英雄と原因（kind 'down'） */
+  down?: { hero: number; by: Downed };
 }
 interface Impact extends Point { delay: number; owner: number; power: number; radius: number; orb?: DrawnAttack; flight?: Flight }
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const body = (x: number, z: number, hp: number, face: number): Body => ({
   x, z, depth: 0, hp, maxHp: hp, face, walking: false, hit: 0, swing: 0, casting: false, cooldown: .2, dead: 0,
 });
-const middle = (e: Enemy) => e.z + e.stats.radius;
+const middle = (e: Enemy) => e.z + e.air + e.stats.radius;
 const gap = (a: Point, b: Point) => (a.depth ?? 0) - (b.depth ?? 0);
 const battleOrder = (h: Hero) => h.index + (basicKind(h) === 'slash' ? 0 : 3);
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, gap(a, b));
@@ -85,6 +107,19 @@ export class ScrollBattle {
   readonly events: ScrollEvent[] = [];
   readonly shots: Shot[] = [];
   readonly impacts: Impact[] = [];
+  readonly lobs: Lob[] = [];
+  readonly terrain: ValleyTerrain;
+  /** 狙っている英雄の番号（-1は無し） */
+  holding = -1;
+  /** 今の一撃が手動か。手動の一撃と技だけが連鎖する（DECISIONS 717） */
+  manualNow = false;
+  /** 直進・近接の一撃がどちら側から来たか。盾持ちの正面判定に使う */
+  private guardFrom?: number;
+  /** ボスの今の技と予告の長さ。怒り（HP半分以下）で技が増え、間が短くなる */
+  move: BossMove = 'sig';
+  warningMax = 1.55;
+  enraged = false;
+  private moveIndex = 0;
   readonly random: Rng;
   readonly links = new ValleyLinks(this,(...args)=>this.strike(...args));
   readonly powers = new ValleyPowers(this);
@@ -119,26 +154,28 @@ export class ScrollBattle {
   state: 'play' | 'won' | 'lost' = 'play';
   get hero() { return this.heroes[this.selected]; }
   get bossName() { return this.stage?.bossName ?? GATES[Math.min(this.gate,1)].name; }
-  get sweep() { return this.stage ? this.stage.pattern === 'sweep' : !this.gate; }
+  get sweep() { return this.stage ? this.move === 'sweep' || (this.move === 'sig' && this.stage.pattern === 'sweep') : !this.gate; }
   get edge() { return this.stage?.end ?? GATES[Math.min(this.gate, GATES.length - 1)].x; }
 
   constructor(readonly valley = false, readonly stage?: ValleyStage) {
     this.random = new Rng(stage?.seed ?? 700);
+    this.terrain = valley ? stage?.terrain ?? EMPTY_TERRAIN : EMPTY_TERRAIN;
     const party=stage?.party ?? (valley ? PARTY.map(p=>({
       ...makeValleyHero(effectiveTankDef(p.id)),hp:p.hp,color:p.color,
     })) : PARTY);
     this.heroes = party.map((p, index) => ({
       fx:heroState(),form:false,wait:[],dashTime:0,
       ...body(386 - 114 * index, 0, p.hp, 1), index, def:p, vz:0, grounded:true, skill:index*1.4,
-      damage:0, links:0, chainDamage:0, encore:false, hurt:0, kills:0, healed:0, prevented:0, shield:0, buff:0,
+      damage:0, links:0, chainDamage:0, encore:false, recover:0, mvx:0, mvd:0, hurt:0, kills:0, healed:0, prevented:0, shield:0, buff:0,
       evade:0, dash:0, skills:0, dashX:0, dashDepth:0,
     }));
     this.route = stage ? { ledges:[], foes:stage.foes } : meadowRoute();
     this.enemies = this.route.foes.map(f => {
       const stats = f.stats ?? FOES[f.id];
       return {
-        ...body(f.x, f.z, stats.hp, -1), id:f.id, sprite:f.sprite ?? f.id, stats, rewardIndex:f.rewardIndex,
+        ...body(f.x, f.z, stats.hp, -1), id:f.id, sprite:f.sprite ?? FOE_SPRITE[f.id] ?? f.id, stats, rewardIndex:f.rewardIndex,
         boss:f.boss ?? GATES.some(g=>g.id===f.id), fx:enemyState(), awake:false, knock:0, slow:0, slowTime:0, vuln:0, tell:0, frozen:0, aim:{ x:0,z:0 },
+        air:valley && (stats as FoeStats).ai === 'flier' ? 72 : 0, rush:0, rushTell:0, rushX:0, rushDepth:0, rammed:0, vx:0, vd:0,
       };
     });
     if (!valley) return;
@@ -154,6 +191,7 @@ export class ScrollBattle {
     this.enemies.forEach((e, i) => {
       e.z = 0;
       if (!e.boss) e.depth = ranks[i % ranks.length];
+      if (!e.air) pushOut(this.terrain, e, e.stats.radius);
     });
   }
 
@@ -164,6 +202,7 @@ export class ScrollBattle {
   select(index: number) {
     if (this.state !== 'play' || (index >= 0 && !this.heroes[index]?.hp)) return;
     this.sight = undefined;
+    this.holding = -1;
     this.manual = index >= 0;
     if (this.manual) this.selected = index;
     this.axis = 0;
@@ -194,10 +233,13 @@ export class ScrollBattle {
       case 'jump': case 'down': this.jump(this.hero,action.kind==='down'); break;
       case 'attack': this.pressAttack(); break;
       case 'dodge': this.dodge(); break;
-      case 'skill': this.skill(this.hero,action.at,action.slot); break;
+      case 'skill': this.manualNow = true; this.skill(this.hero,action.at,action.slot); this.manualNow = false; break;
+      case 'hold': this.holding = this.valley && this.heroes[action.index]?.hp ? action.index : -1; break;
       case 'draw': {
-        const s=action.shot;
-        this.sight={ ...s, from:{...s.from}, to:{...s.to} };
+        // 離した瞬間の立ち位置から、引いた向きと強さで撃ち直す（狙う間も時間は少しずつ進むため）。
+        const s=action.shot, h=this.heroes[s.owner];
+        this.holding = -1;
+        this.sight = h && alive(h) && this.valley ? (s.angle === undefined || s.power === undefined ? s : planBasic(h,s.angle,s.power,this.travel,this.edge,this.terrain)) : undefined;
         this.releaseBasic();
         break;
       }
@@ -215,7 +257,7 @@ export class ScrollBattle {
     const h = this.heroes[index];
     this.sight = this.valley && !this.choosing && this.state === 'play' && h && alive(h) &&
       Number.isFinite(angle) && Number.isFinite(power) && power > 0
-      ? planBasic(h,angle,power,this.travel,this.edge) : undefined;
+      ? planBasic(h,angle,power,this.travel,this.edge,this.terrain) : undefined;
   }
 
   releaseBasic() {
@@ -246,9 +288,9 @@ export class ScrollBattle {
     const h = this.hero;
     if (!alive(h) || h.dash > 0 || this.state !== 'play') return;
     h.pending = undefined;
-    h.dash = 2.1*(h.def.id==='shino' && unit(h) ? unit(h)!.hookCostMult??1 : 1);
-    h.dashTime=.22;
-    h.evade = .4;
+    h.dash = (this.valley ? DASH.cooldown : 2.1)*(h.def.id==='shino' && unit(h) ? unit(h)!.hookCostMult??1 : 1);
+    h.dashTime = this.valley ? DASH.duration : .22;
+    h.evade = this.valley ? DASH.invuln : .4;
     h.face = Math.sign(this.axis) || h.face;
     const speed = Math.hypot(this.axis, this.depthAxis);
     h.dashX = speed ? this.axis / speed : h.face;
@@ -287,6 +329,7 @@ export class ScrollBattle {
   }
 
   strike(e: Enemy, h: Hero, raw: number, strong = false, by?: number[], move?:ValleyMove, head=false) {
+    if (this.guardFrom !== undefined && alive(e)) raw *= this.guarded(e, this.guardFrom);
     if (!alive(e) || this.state!=='play' || this.choosing) return;
     raw=this.powers.damageFor(h,e,raw,move,head);
     if(raw<=0) return;
@@ -350,9 +393,11 @@ export class ScrollBattle {
     }
   }
 
-  private hurt(h: Hero, value: number,source?:Enemy,head=false) {
+  private hurt(h: Hero, value: number, source?: Enemy, head = false, by?: Downed) {
+    if (by && h.hp) h.lastHit = by;
     if(h.def.kit) {this.powers.damage([h],value,source,head);return;}
     if (!alive(h) || h.evade > 0 || h.hit > 0 || this.state !== 'play') return;
+    if (by) h.lastHit = by;
     const defense = h.hp <= h.maxHp*GEAR_LOW_HP ? 1-(h.def.gear?.lowDef ?? 0) : 1;
     const incoming = Math.round(value * defense * (h.def.armor ?? 1) * (this.perk === 2 ? .6 : 1));
     const guard = this.heroes.find(ally => alive(ally) && ally.shield > 0 && distance(ally,h) <= 290);
@@ -366,7 +411,12 @@ export class ScrollBattle {
     const amount=Math.min(h.hp,Math.max(0,Math.round(loss)));
     h.hurt += amount;
     h.hp -= amount;
-    if (!h.hp) h.pending = undefined;
+    if (!h.hp) {
+      h.pending = undefined;
+      if (this.holding === h.index) this.holding = -1;
+      h.downBy = h.lastHit;
+      if (h.downBy) this.events.push({ kind:'down', x:h.x, depth:h.depth, z:0, n:0, color:'#fff', down:{ hero:h.index, by:h.downBy } });
+    }
     h.hit = .23;
     this.damageEvent(h, amount, false);
     if (!alive(h) && this.hero === h) {
@@ -384,15 +434,22 @@ export class ScrollBattle {
     const dx = to.x - from.x, dz = to.z - from.z;
     const dd = gap(to, from);
     const f = speed / (Math.hypot(dx, dz, dd) || 1);
+    // 連鎖は手動の一撃と手動の技だけ（DECISIONS 717）。オートの弾にも技の効果は付く。
     const flight=this.valley && owner>=0 ? this.links.flight(this.heroes[owner],from,power,move?.w.warhead.blastRadius??(kind==='bolt'?76:0),move) : undefined;
     const shot:Shot={ ...from, flight, depth: from.depth ?? 0, vx: dx * f, vz: dz * f, vd: dd * f, owner, kind, time: duration ?? 1.28, limited: duration !== undefined, power, hit: [] };
     this.shots.push(shot);
     return shot;
   }
 
-  area(at: Point, radius: number, h: Hero, power: number, strong: boolean, move?:ValleyMove) {
+  /** ground：地面での爆発。空を飛ぶ敵には届かない（DECISIONS 717） */
+  area(at: Point, radius: number, h: Hero, power: number, strong: boolean, move?:ValleyMove, ground = false) {
     for (const e of this.enemies) {
-      if (alive(e) && e.awake && Math.hypot(e.x - at.x, middle(e) - at.z, gap(at, e)) < radius + e.stats.radius) this.strike(e, h, power, strong,undefined,move);
+      if (!alive(e) || (!e.awake && !this.valley) || (ground && e.air > 40)) continue;
+      const height = ground ? 0 : middle(e) - at.z;
+      if (Math.hypot(e.x - at.x, height, gap(at, e)) < radius + e.stats.radius) {
+        this.wake(e);
+        this.strike(e, h, power, strong, undefined, move);
+      }
     }
   }
 
@@ -478,44 +535,115 @@ export class ScrollBattle {
       }
       this.emit('spark', from, 94,h.def.color,undefined,'fan');
     } else {
-      this.impacts.push({ ...to, delay: .42, radius: 185, power: 275*scale, owner: h.index });
+      this.impacts.push({ ...to, z:this.valley ? liftAt(this.terrain,to) : to.z, delay: .42, radius: 185, power: 275*scale, owner: h.index });
     }
   }
 
   private attack(h: Hero, target?: Enemy, draw?: DrawnAttack) {
-    if(h.def.kit) { this.powers.basic(h,target,draw);return; }
+    const manual = !!draw && !draw.auto;
+    if(h.def.kit) {
+      // 手動の引き撃ちは自分の待ち時間（recover）で撃てる。オートの間隔とは別（DECISIONS 717）。
+      if (manual) { h.recover = draw!.recovery; if (h.wait[0] > 0) h.wait[0] = 0; }
+      this.manualNow = manual;
+      if (basicKind(h) === 'slash') this.guardFrom = h.x;
+      const before = h.cooldown;
+      this.powers.basic(h,target,draw);
+      if (manual) h.cooldown = Math.max(before, .6);
+      this.manualNow = false; this.guardFrom = undefined;
+      return;
+    }
     const cfg = h.def;
-    h.cooldown = draw?.recovery ?? cfg.interval;
-    h.swing = Math.min(h.cooldown,.29); h.casting = false;
-    const power = (draw?.damage ?? cfg.power) * (h.buff || h.encore ? 1.3 : 1) * (this.perk === 0 ? 1.4 : 1);
+    this.manualNow = manual;
+    if (manual) {
+      h.recover = draw!.recovery;
+      h.cooldown = Math.max(h.cooldown, .6);
+    } else h.cooldown = cfg.interval;
+    h.swing = Math.min(manual ? h.recover : h.cooldown,.29); h.casting = false;
+    const base = draw ? draw.damage : cfg.power * (this.valley ? PACE.autoDamage : 1);
+    const power = base * (h.buff || h.encore ? 1.3 : 1) * (this.perk === 0 ? 1.4 : 1);
     h.encore=false;
-    const from = raised(h, 37);
+    const from = draw ? { ...draw.from } : raised(h, 37 + liftAt(this.terrain,h));
     if (draw) {
       const {to, strength, duration} = draw;
       h.face = Math.sign(to.x - h.x) || h.face;
       if (draw.kind === 'slash') {
         this.emit('cut', { ...to, z:37 }, 0, cfg.color, from);
-        const targets=this.enemies.filter(e=>e.awake && alive(e) && inSlash(draw,e));
-        this.links.slash(h,draw,power,targets);
+        const targets=this.enemies.filter(e=>alive(e) && inSlash(draw,e));
+        for (const e of targets) this.wake(e);
+        this.guardFrom = h.x;
+        if (manual) this.links.slash(h,draw,power,targets);
+        else for (const e of targets) this.strike(e,h,power);
+        this.guardFrom = undefined;
         h.x = to.x; h.depth = to.depth; h.z = h.vz = 0; h.grounded = true;
-      } else if (draw.kind === 'arrow') {
-        this.fire(from,to,h.index,'arrow',power,distance(from,to)/duration,duration);
+        pushOut(this.terrain,h,18);
+      } else if (draw.kind === 'bullet') {
+        this.fire(from,to,h.index,'bullet',power,Math.hypot(to.x-from.x,to.depth-(from.depth ?? 0))/Math.max(.05,duration),duration);
         this.emit('spark',from,48+strength*30);
       } else {
-        this.impacts.push({ ...to, owner:h.index, delay:duration, power, radius:draw.radius, orb:draw, flight:this.links.flight(h,from,power,draw.radius) });
+        this.impacts.push({ ...to, owner:h.index, delay:duration, power, radius:draw.radius, orb:draw,
+          flight:manual ? this.links.flight(h,from,power,draw.radius) : undefined });
+        if (draw.kind === 'arrow') this.emit('spark',from,40+strength*24);
       }
+      this.manualNow = false;
       return;
     }
+    this.manualNow = false;
     if (cfg.basic === 'slash') {
       this.emit('slash', { ...from, x: h.x + h.face * 74 }, 160);
       for (const e of this.enemies) {
         const d = (e.x - h.x) * h.face;
-        if (e.awake && d >= -35 && distance(h, e) <= cfg.reach + e.stats.radius && Math.abs(middle(e) - from.z) < 65 + e.stats.radius) this.strike(e, h, power);
+        if (alive(e) && (e.awake || this.valley) && d >= -35 && distance(h, e) <= cfg.reach + e.stats.radius && Math.abs(middle(e) - from.z) < 65 + e.stats.radius) {
+          this.wake(e);
+          this.guardFrom = h.x;
+          this.strike(e, h, power);
+          this.guardFrom = undefined;
+        }
       }
     } else {
       const to = target ? raised(target, target.stats.radius) : { x: h.x + h.face * 360, z: from.z, depth: h.depth };
-      this.fire(from, to, h.index, cfg.basic === 'arrow' ? 'arrow' : 'bolt', power, cfg.basic === 'arrow' ? 790 : 590);
+      this.fire(from, to, h.index, cfg.basic === 'arrow' ? 'arrow' : cfg.basic === 'bullet' ? 'bullet' : 'bolt', power, cfg.basic === 'orb' ? 590 : 790);
     }
+  }
+
+  /** 盾持ちは正面からの直進・近接を大きく減らす。山なり（上から）と背後からは通る（DECISIONS 717）。 */
+  private guarded(e: Enemy, fromX: number) {
+    if (e.stats.ai !== 'shield' || !this.valley) return 1;
+    const front = Math.sign(fromX - e.x) === e.face || Math.abs(fromX - e.x) < 8;
+    if (!front) return 1;
+    this.emit('guard', raised(e, e.stats.radius), 0, '#bfe6ff');
+    return .25;
+  }
+
+  /** 眠っている敵も、当てれば起きる。遠くから先に撃てる（視界を広げたとき）。 */
+  private wake(e: Enemy) {
+    if (e.awake || !alive(e)) return;
+    e.awake = true;
+    if (e.boss) {
+      this.boss = e; this.nextWarning = BOSS_GAP.first;
+      this.emit('boss', e, this.gate);
+    }
+  }
+
+  /** オートの一撃。山なりは敵の動きを先読みし、少しだけぶれる（人が狙うくらいの精度）。 */
+  private autoShot(h: Hero, target: Enemy) {
+    const kind = h.def.basic;
+    const lift = liftAt(this.terrain, h);
+    let aimAt: Point = { x: target.x, depth: target.depth, z: 0 };
+    let flat = distance(aimAt, h);
+    if (isArc(kind)) {
+      // 2回の先読みで着弾時刻の位置へ。
+      for (let i = 0; i < 2; i++) {
+        const plan = planBasic(h, Math.atan2((aimAt.depth ?? 0)-h.depth, aimAt.x-h.x), powerFor(h, flat), this.travel, this.edge, this.terrain);
+        aimAt = { x: target.x + target.vx*plan.duration, depth: target.depth + target.vd*plan.duration, z: 0 };
+        flat = distance(aimAt, h) - lift*.5;
+      }
+    }
+    const angle = Math.atan2((aimAt.depth ?? 0)-h.depth, aimAt.x-h.x) + this.random.range(-.05,.05);
+    const power = powerFor(h, flat) * this.random.range(.94,1.06);
+    const plan = planBasic(h, angle, power, this.travel, this.edge, this.terrain);
+    plan.auto = true;
+    plan.damage = h.def.power * PACE.autoDamage;
+    this.attack(h, target, plan);
   }
 
   private updateHero(h: Hero, lead: number) {
@@ -527,18 +655,19 @@ export class ScrollBattle {
     h.dash = Math.max(0, h.dash - DT);
     h.shield = Math.max(0,h.shield-DT);
     h.buff = Math.max(0,h.buff-DT);
+    h.recover = Math.max(0,h.recover-DT);
     if (h.pending) {
       // 発射まで足元を動かさない。オートの行動で引いた一撃を上書きしない。
       this.land(h);
-      if (h.cooldown <= 0 && !(h.wait[0]>0)) {
+      if (h.recover <= 0) {
         const draw = h.pending;
         h.pending = undefined;
-        draw.from.z = h.z + 37;
-        if (draw.kind === 'arrow') draw.to.z = draw.from.z;
-        this.attack(h,undefined,draw);
+        this.attack(h,undefined,draw.angle === undefined || draw.power === undefined ? draw : planBasic(h,draw.angle,draw.power,this.travel,this.edge,this.terrain));
       }
       return;
     }
+    // 狙っている英雄は足を止め、オートの攻撃もしない（DECISIONS 717）。
+    if (h.index === this.holding) { this.land(h); return; }
     const controlled = this.manual && h === this.hero;
     const target = this.target(h, basicKind(h) !== 'slash');
     const cfg = h.def;
@@ -550,7 +679,9 @@ export class ScrollBattle {
       if ((this.attacking || this.queuedAttack > 0) && h.cooldown <= 0) {
         this.queuedAttack = 0;
         if (target && !move) h.face = Math.sign(target.x - h.x) || 1;
-        this.attack(h, target && (!move || (target.x - h.x) * move > 0) ? target : undefined);
+        const ahead = target && (!move || (target.x - h.x) * move > 0) ? target : undefined;
+        if (this.valley && h.def.basic !== 'slash' && ahead) this.autoShot(h, ahead);
+        else this.attack(h, ahead);
       }
     } else {
       // 戦列だけを入れ替え、操作ボタン・経験値は編成順に固定する。
@@ -558,7 +689,7 @@ export class ScrollBattle {
       const offset = this.heroes.filter(ally => alive(ally) && order(ally) < order(h)).length * 110;
       const goal = Math.min(this.edge, lead + (offset ? 0 : 40) - offset, this.manual ? this.hero.x + 350 : Infinity);
       if (target) h.face = Math.sign(target.x - h.x) || 1;
-      if (this.warning > .23 && this.warning < .43 && basicKind(h) !== 'slash' && this.sweep) this.jump(h);
+      if (this.warning > .23 && this.warning < .43 && this.sweep) this.jump(h);
       if (basicKind(h) === 'slash' && target && target.z - h.z > 78 && range < 135 && target.z <= h.z + 180) this.jump(h);
       const needsHeal = cfg.art==='heal' && this.heroes.some(a=>alive(a) && a.hp < a.maxHp*.83);
       const group = () => this.enemies.filter(e => e.awake && alive(e) && Math.abs(e.x - target!.x) < 250).length >= (this.stage ? 2 : 3);
@@ -566,7 +697,13 @@ export class ScrollBattle {
          (target && cfg.art!=='heal' && range < (cfg.basic==='slash' ? 254 : cfg.art==='burst' ? 310 : 454) &&
           (target.boss || group() || (this.stage && this.kills+1===this.enemies.length))))) {
         if(!h.def.kit) this.skill(h);
-      } else if (inRange && h.cooldown <= 0 && (!h.def.kit || h.swing<=0)) this.attack(h, target);
+      } else if (inRange && h.cooldown <= 0 && h.recover <= 0 && !(h.wait[0] > 0) && (!h.def.kit || h.swing<=0)) {
+        // 直進の弾は岩で止まるので、射線が通るまで撃たずに位置を変える。
+        const clear = !this.valley || basicKind(h) !== 'bullet' || !lineBlocked(this.terrain,
+          { x:h.x, depth:h.depth, z:liftAt(this.terrain,h)+37 }, { x:target.x, depth:target.depth, z:liftAt(this.terrain,target)+37 });
+        if (this.valley && basicKind(h) !== 'slash') { if (clear) this.autoShot(h, target); }
+        else this.attack(h, target);
+      }
       if (this.stage && target && !inRange && target.x < h.x-30) move=-1;
       else if (this.boss && offset && h.x > goal + 60) move = -1;
       else if (inRange && (basicKind(h) === 'slash' || h.x >= goal - 18)) move = 0;
@@ -582,8 +719,31 @@ export class ScrollBattle {
       const lane = target && (basicKind(h) === 'slash' || (h.x > target.x - 120 && !inRange)) ? target.depth : VALLEY.formation[rank];
       const forward = controlled ? this.depthAxis : clamp((lane - h.depth) / 28, -1, 1);
       const pace = speed / Math.max(1, Math.hypot(move, forward));
-      h.x += (dashing ? 810 * h.dashX : move * pace) * DT;
-      h.depth = clamp(h.depth + (dashing ? 810 * h.dashDepth : forward * pace) * DT, VALLEY.front, VALLEY.back);
+      let mx = dashing ? 810 * h.dashX : move * pace, md = dashing ? 810 * h.dashDepth : forward * pace;
+      // オートの味方はボスの予告円から外へ歩く（薙ぎ払いの大円はジャンプに任せる）。
+      if (!controlled && !dashing && this.warning > 0 && !this.sweep) {
+        const r = this.flameRadius + 26;
+        const m = this.marks.find(p => distance(p, h) < r);
+        if (m) {
+          let ex = h.x - m.x, ed = h.depth - (m.depth ?? 0);
+          if (Math.hypot(ex, ed) < 4) { ex = 0; ed = h.depth > 0 ? -1 : 1; }
+          const n = Math.hypot(ex, ed);
+          mx = ex / n * pace * 1.15; md = ed / n * pace * 1.15;
+        }
+      }
+      if (!controlled && !dashing && (mx || md)) {
+        const n = Math.hypot(mx, md), d = steer(this.terrain, h, mx / n, md / n, 18);
+        mx = d.dx * n; md = d.dd * n;
+      }
+      if (dashing) { h.mvx = mx; h.mvd = md; }
+      else {
+        // 動き出しは少しためて、止まるときは少し滑る。
+        const k = Math.min(1, DT * (mx || md ? 10 : 13));
+        h.mvx += (mx - h.mvx) * k; h.mvd += (md - h.mvd) * k;
+      }
+      h.x += h.mvx * DT;
+      h.depth = clamp(h.depth + h.mvd * DT, VALLEY.front, VALLEY.back);
+      pushOut(this.terrain, h, 18);
       h.walking = !!move || Math.abs(forward) > .12;
     } else {
       h.walking = !!move;
@@ -627,37 +787,101 @@ export class ScrollBattle {
     }
   }
 
+  /** 技の予告点。突進は帯、落石は味方の足元、薙ぎ払いはボスの周り、得意技は章ごとの形。 */
+  private moveMarks(e: Enemy, move: BossMove): Point[] {
+    const team = this.heroes.filter(alive);
+    const mark = (p: Point, dx = 0, dd = 0) => ({ x:p.x+dx, depth:clamp((p.depth ?? 0)+dd, VALLEY.front, VALLEY.back), z:0 });
+    if (move === 'sweep') return [mark(e)];
+    if (move === 'volley') return [...team.map(h=>mark(h)), mark(team[0] ?? e, this.random.range(-140,140), this.random.range(-90,90))];
+    if (move === 'charge') {
+      const t = team.reduce((a,b)=>distance(a,e)<distance(b,e) ? a : b);
+      const dx = t.x-e.x, dd = t.depth-e.depth, n = Math.hypot(dx,dd) || 1;
+      e.rushX = dx/n; e.rushDepth = dd/n;
+      return [1,2,3,4,5,6].map(i=>mark(e, e.rushX*i*105, e.rushDepth*i*105));
+    }
+    return this.bossMarks(e);
+  }
+
+  get flameRadius() { return this.move === 'charge' ? 80 : this.move === 'volley' ? 86 : VALLEY.flame; }
+
   private bossSkill(e: Enemy) {
     if (!this.warning) {
       this.nextWarning -= DT;
       if (this.nextWarning > 0) return;
-      this.warning = 1.55;
-      this.marks = this.bossMarks(e);
+      if (this.stage) {
+        const rotation = bossRotation(this.stage.pattern === 'sweep', this.enraged);
+        this.move = rotation[this.moveIndex++ % rotation.length];
+      } else this.move = 'sig';
+      this.warningMax = this.warning = this.stage ? BOSS_MOVE[this.move].windup * (this.enraged ? .85 : 1) : 1.55;
+      this.marks = this.stage ? this.moveMarks(e, this.move) : this.bossMarks(e);
       this.zones = this.marks.map(p => p.x);
       e.tell = 0;
+      if (this.stage) this.events.push({ kind:'tell', x:e.x, depth:e.depth, z:0, n:0, color:BOSS_MOVE[this.move].color });
     }
     this.warning -= DT;
     if (this.warning > 0) return;
     this.warning = 0;
     e.swing = .55; e.casting = true; e.cooldown = 1.25;
-    this.nextWarning = 3.2;
-    if(this.valley && this.heroes[0].def.kit) {
-      const targets=this.heroes.filter(h=>this.sweep ? distance(e,h)<=VALLEY.sweep && h.z<92 :
-        this.marks.some(p=>distance(p,h)<VALLEY.flame));
-      this.powers.damage(targets,this.stage ? e.stats.power*3 : this.sweep ? 225 : 265,e);
+    this.nextWarning = this.stage ? (this.enraged ? BOSS_GAP.enraged : BOSS_GAP.calm) : 3.2;
+    const power = this.stage ? e.stats.power * BOSS_MOVE[this.move].power : 0;
+    if (this.move === 'summon' && this.stage) {
+      this.summon(e);
+    } else if (this.move === 'charge' && this.stage) {
+      for (const h of this.heroes) if (this.marks.some(m => distance(m, h) < this.flameRadius) && h.z < 92) this.hurt(h, power, e, false, { sprite:e.sprite, how:'charge', boss:true });
+      const end = this.marks[this.marks.length-1];
+      e.x = clamp(end.x, 36, this.edge + 72); e.depth = end.depth ?? e.depth;
+      pushOut(this.terrain, e, 40);
     } else if (this.sweep) {
       const radius = this.valley ? VALLEY.sweep : 495;
-      for (const h of this.heroes) if (distance(e, h) <= radius && h.z < 92) this.hurt(h, this.stage ? e.stats.power*3 : 225);
+      for (const h of this.heroes) if (distance(e, h) <= radius && h.z < 92) this.hurt(h, this.stage ? power : 225, e, false, { sprite:e.sprite, how:this.move, boss:true });
       if (!this.valley) this.emit('blast', e, radius);
     } else {
       if (!this.valley) for (const mark of this.marks) this.emit('meteor', mark, 205);
-      for (const h of this.heroes) if (this.marks.some(mark => distance(mark, h) < (this.valley ? VALLEY.flame : 78))) this.hurt(h, this.stage ? e.stats.power*3 : 265);
+      for (const h of this.heroes) if (this.marks.some(mark => distance(mark, h) < (this.valley ? this.flameRadius : 78))) this.hurt(h, this.stage ? power : 265, e, false, { sprite:e.sprite, how:this.move, boss:true });
     }
     if (this.valley) {
       // 判定に使った予告点をひとまとめにする。多点攻撃も同じ瞬間に一度だけ鳴らす。
-      const pattern = this.stage?.pattern ?? (this.sweep ? 'sweep' : 'rain');
-      this.events.push({ kind:'blast', x:e.x, depth:e.depth, z:0, n:this.sweep ? VALLEY.sweep : VALLEY.flame,
+      const pattern = this.move === 'sig' ? this.stage?.pattern ?? (this.sweep ? 'sweep' : 'rain')
+        : this.move === 'sweep' ? 'sweep' : this.move === 'charge' ? 'rupture' : this.move === 'volley' ? 'rain' : 'nova';
+      if (this.move !== 'summon') this.events.push({ kind:'blast', x:e.x, depth:e.depth, z:0, n:this.sweep ? VALLEY.sweep : this.flameRadius,
         color:'#fff', bossArt:{ pattern, marks:this.marks } });
+    }
+  }
+
+  /** 手下を2体呼ぶ。報酬は無い。倒さないと勝ちにならない。 */
+  private summon(e: Enemy) {
+    const template = this.enemies.find(o => !o.boss && o.rewardIndex === undefined) ?? this.enemies.find(o => !o.boss);
+    const stats: FoeStats = template ? { ...template.stats } : { ...FOES.slime };
+    const id: Foe = template?.id ?? 'slime';
+    for (const side of [-1, 1]) {
+      const x = clamp(e.x - 90, 36, this.edge), depth = clamp(e.depth + side * 120, VALLEY.front, VALLEY.back);
+      this.enemies.push({
+        ...body(x, 0, stats.hp, -1), depth, id, sprite:template?.sprite ?? id, stats, boss:false, awake:true, knock:0, fx:enemyState(),
+        slow:0, slowTime:0, vuln:0, tell:0, frozen:0, aim:{ x:0, z:0 }, air:stats.ai === 'flier' ? 72 : 0,
+        rush:0, rushTell:0, rushX:0, rushDepth:0, rammed:0, vx:0, vd:0,
+      });
+      this.emit('holy', { x, depth, z:0 }, 90, '#74e6ff');
+    }
+  }
+
+  /** 敵の山なりの投げ弾。着弾円を予告して落ちる。 */
+  private lob(e: Enemy, target: Hero, kind: Lob['kind']) {
+    const speed = kind === 'bomb' ? 330 : 420;
+    const lead = .4;
+    const to = { x:target.x + (target.walking ? Math.sign(target.face)*lead*60 : 0), depth:target.depth, z:liftAt(this.terrain,target) };
+    const from = { x:e.x, depth:e.depth, z:liftAt(this.terrain,e) + e.stats.radius + 10 };
+    const duration = clamp(distance(from, to) / speed, .55, 1.25);
+    this.lobs.push({ from, to, time:0, duration, power:e.stats.power, radius:kind === 'bomb' ? 78 : 46, kind, by:e.sprite, source:e });
+  }
+
+  private updateLobs() {
+    for (let i = this.lobs.length - 1; i >= 0; i--) {
+      const l = this.lobs[i];
+      l.time += DT;
+      if (l.time < l.duration) continue;
+      this.lobs.splice(i, 1);
+      for (const h of this.heroes) if (alive(h) && distance(h, l.to) < l.radius + 14 && h.z < 70) this.hurt(h, l.power, l.source, false, { sprite:l.by, how:'lob', boss:false });
+      this.emit(l.kind === 'bomb' ? 'fire' : 'dirt', l.to, l.radius * 1.6);
     }
   }
 
@@ -666,13 +890,20 @@ export class ScrollBattle {
     if (!alive(e) || (!this.stage && (e.x > this.edge + 99 || e.x < this.travel - 665))) { e.awake = false; return; }
     if (!e.awake) {
       if (e.x - lead > (e.boss ? 630 : 715)) return;
-      e.awake = true;
-      if (e.boss) {
-        this.boss = e; this.nextWarning = 2.25;
-        this.emit('boss', e, this.gate);
-      }
+      this.wake(e);
     }
+    const x0 = e.x, d0 = e.depth;
+    this.enemyBrain(e);
+    e.vx = (e.x - x0) / DT; e.vd = (e.depth - d0) / DT;
+  }
+
+  private enemyBrain(e: Enemy) {
     const cfg = e.stats;
+    // 空の敵は攻撃の構えと突進の間だけ低く降りる。そこを山なりで狙える（DECISIONS 717）。
+    if (cfg.ai === 'flier' && this.valley) {
+      const low = e.rushTell > 0 || e.rush > 0 || e.tell > 0 || e.swing > 0;
+      e.air += ((low ? 16 : 72) - e.air) * Math.min(1, DT * 9);
+    }
     const target = this.heroes.filter(h=>alive(h)&&!h.fx.hidden).sort((a, b) => near(a, e) - near(b, e))[0];
     if (!target) return;
     if (e.slowTime>0 && (e.slowTime-=DT)<=0) e.slow=0;
@@ -681,20 +912,46 @@ export class ScrollBattle {
     if (e.boss) {
       this.bossSkill(e);
       if (this.warning > 0) return;
+      if (this.stage && !this.enraged && e.hp <= e.maxHp * .5) {
+        this.enraged = true; this.moveIndex = 0; this.nextWarning = Math.min(this.nextWarning, 1.2);
+        this.emit('rage', e, 0, '#ff3b30');
+      }
     }
+    const ai = this.valley ? cfg.ai ?? 'melee' : 'melee';
     const dist = distance(target, e);
     const ranged = cfg.reach >= 300;
+    // 突進：予告線を見せてから一直線。岩に当たると止まる。
+    if (e.rush > 0) {
+      e.rush -= DT;
+      const step = 560 * (1 - e.slow) * DT;
+      e.x += e.rushX * step; e.depth = clamp(e.depth + e.rushDepth * step, VALLEY.front, VALLEY.back);
+      e.walking = true;
+      for (const h of this.heroes) if (alive(h) && !(e.rammed & (1 << h.index)) && distance(h, e) < cfg.radius + 24 && h.z < 70) {
+        e.rammed |= 1 << h.index;
+        this.hurt(h, cfg.power * 1.5, e, false, { sprite:e.sprite, how:'rush', boss:e.boss });
+      }
+      if ((!e.air && pushOut(this.terrain, e, cfg.radius)) || e.rush <= 0) {
+        e.rush = 0; e.swing = .8; e.cooldown = this.random.range(PACE.foeCooldown[0], PACE.foeCooldown[1]);
+      }
+      return;
+    }
+    if (e.rushTell > 0) {
+      e.rushTell -= DT;
+      if (e.rushTell <= 0) { e.rush = ai === 'flier' ? .32 : .55; e.rammed = 0; }
+      return;
+    }
     if (e.tell > 0) {
       e.tell -= DT;
       if (e.tell > 0) return;
       e.swing = e.boss ? .5 : .26;
       e.casting = false;
-      if (ranged) {
-        this.fire(raised(e, cfg.radius), e.aim, -1, (e.id === 'goblin_bomber' || e.id === 'mob_cannon') ? 'bomb' : 'stone', cfg.power, 316).source=e;
-      } else if (dist <= cfg.reach + 22 && Math.abs(target.z - e.z) < (e.boss ? 120 : 72)) {
-        this.hurt(target, cfg.power,e);
+      if (ai === 'archer' || ai === 'bomber') this.lob(e, target, ai === 'bomber' ? 'bomb' : 'stone');
+      else if (ranged) {
+        this.fire(raised(e, cfg.radius + liftAt(this.terrain, e)), e.aim, -1, (e.id === 'goblin_bomber' || e.id === 'mob_cannon') ? 'bomb' : 'stone', cfg.power, 316).source=e;
+      } else if (dist <= cfg.reach + 22 && (e.air || Math.abs(target.z - e.z) < (e.boss ? 120 : 72))) {
+        this.hurt(target, cfg.power, e, false, { sprite:e.sprite, how:'melee', boss:e.boss });
       }
-      e.cooldown = e.boss ? 1.05 : this.random.range(1, 1.9);
+      e.cooldown = e.boss ? 1.05 : this.valley && this.stage ? this.random.range(PACE.foeCooldown[0], PACE.foeCooldown[1]) : this.random.range(1, 1.9);
     }
     e.face = Math.sign(target.x - e.x) || -1;
     if (e.z === 0) {
@@ -703,34 +960,83 @@ export class ScrollBattle {
       e.knock *= .92;
     }
     if (e.swing > 0 || e.hit > 0) return;
-    if (dist <= cfg.reach && (ranged || Math.abs(target.z - e.z) < (e.boss ? 120 : 72))) {
+    // 突進役は少し離れた所から、射線が空いていれば構える。
+    if ((ai === 'charger' || ai === 'flier') && this.stage && e.cooldown <= 0 && dist > 120 && dist < (ai === 'flier' ? 300 : 430)
+      && (ai === 'flier' || !lineBlocked(this.terrain, { ...e, z:20 }, { ...target, z:20 }, cfg.radius * .5))) {
+      const n = dist || 1;
+      e.rushX = (target.x - e.x) / n; e.rushDepth = (target.depth - e.depth) / n;
+      e.rushTell = ai === 'flier' ? .4 : .75;
+      e.aim = { x:e.x + e.rushX * 560 * .55, depth:e.depth + e.rushDepth * 560 * .55, z:0 };
+      return;
+    }
+    // 射手は距離をとり、岩の陰に入る。山なりで撃つので陰からでも届く。
+    const keep = ai === 'archer' ? 300 : ai === 'bomber' ? 240 : 0;
+    if (keep && this.valley && dist < keep * .78) {
+      this.walk(e, e.x - (target.x - e.x), e.depth - (target.depth - e.depth), .85);
+      if (e.cooldown <= 0) { e.tell = .5; e.aim = raised(target, 34); }
+      return;
+    }
+    if (dist <= cfg.reach && (ranged || e.air || Math.abs(target.z - e.z) < (e.boss ? 120 : 72))) {
       if (e.cooldown <= 0) {
-        e.tell = e.boss ? .45 : .28;
+        e.tell = e.boss ? .45 : ai === 'archer' || ai === 'bomber' ? .5 : .32;
         e.aim = raised(target, 34);
+      } else if (keep && this.valley) {
+        const cover = this.cover(e, target);
+        if (cover) this.walk(e, cover.x, cover.depth, .7);
       }
     } else if (e.z === 0 && dist > cfg.reach - 10 && !e.fx.root) {
-      if (this.valley) {
-        let dx = (target.x - e.x) / dist, dd = (target.depth - e.depth) / dist;
-        if (!e.boss) for (const o of this.enemies) {
-          if (o === e || !o.awake || !o.hp || Math.abs(o.x - e.x) > 72) continue;
-          const r = distance(o, e);
-          if (r > 0 && r < 72) {
-            dx += (e.x - o.x) / r * (72 - r) / 38;
-            dd += (e.depth - o.depth) / r * (72 - r) / 38;
-          }
-        }
-        const pace = cfg.speed * (1-e.slow) * DT / Math.max(1, Math.hypot(dx, dd));
-        e.x += dx * pace;
-        e.depth = clamp(e.depth + dd * pace, VALLEY.front, VALLEY.back);
-        e.walking = true;
-      } else {
+      if (this.valley) this.walk(e, target.x, target.depth, 1);
+      else {
         const blocked = !e.boss && this.enemies.some(o => o !== e && o.awake && alive(o) && !o.z && (o.x - e.x) * e.face > 0 && (o.x - e.x) * e.face < 52);
         if (!blocked) { e.x += cfg.speed * e.face * DT; e.walking = true; }
       }
     }
   }
 
+  /** 射手が隠れる岩の陰（自分から見て英雄の反対側）。近くに岩が無ければ無し。 */
+  private cover(e: Enemy, target: Hero) {
+    let best: { x: number; depth: number } | undefined, score = 260;
+    for (const w of this.terrain.walls) {
+      const d = Math.hypot(w.x - e.x, w.depth - e.depth);
+      if (d > score) continue;
+      const tx = w.x - target.x, td = w.depth - target.depth, n = Math.hypot(tx, td) || 1;
+      best = { x:w.x + tx / n * (w.r + e.stats.radius + 12), depth:clamp(w.depth + td / n * (w.r + e.stats.radius + 12), VALLEY.front, VALLEY.back) };
+      score = d;
+    }
+    return best && Math.hypot(best.x - e.x, best.depth - e.depth) > 8 ? best : undefined;
+  }
+
+  private walk(e: Enemy, toX: number, toDepth: number, pace: number) {
+    const dist = Math.hypot(toX - e.x, toDepth - e.depth) || 1;
+    let dx = (toX - e.x) / dist, dd = (toDepth - e.depth) / dist;
+    if (!e.boss) for (const o of this.enemies) {
+      if (o === e || !o.awake || !o.hp || Math.abs(o.x - e.x) > 72) continue;
+      const r = distance(o, e);
+      if (r > 0 && r < 72) {
+        dx += (e.x - o.x) / r * (72 - r) / 38;
+        dd += (e.depth - o.depth) / r * (72 - r) / 38;
+      }
+    }
+    if (!e.air) {
+      const n = Math.hypot(dx, dd) || 1;
+      const s = steer(this.terrain, e, dx / n, dd / n, e.stats.radius);
+      dx = s.dx; dd = s.dd;
+    }
+    const step = e.stats.speed * pace * (1-e.slow) * DT / Math.max(1, Math.hypot(dx, dd));
+    e.x += dx * step;
+    e.depth = clamp(e.depth + dd * step, VALLEY.front, VALLEY.back);
+    if (!e.air) pushOut(this.terrain, e, e.stats.radius);
+    if (this.stage) e.x = clamp(e.x, 36, this.edge + 72);
+    e.walking = true;
+  }
+
   private fly(s: Shot) {
+    const alive = this.flyStep(s);
+    this.guardFrom = undefined;
+    return alive;
+  }
+
+  private flyStep(s: Shot) {
     const dt = s.limited ? Math.min(DT,s.time) : DT;
     s.time -= dt;
     if(s.flight) this.links.steer(s,dt);
@@ -740,6 +1046,11 @@ export class ScrollBattle {
       s.z += s.vz * dt / steps;
       s.depth += s.vd * dt / steps;
       if (s.z < -12 || (!s.limited && s.time <= 0)) return false;
+      // 直進の弾は岩の上端より低いと止まる（山なりは impacts・lobs で飛ぶので当たらない）。
+      if (this.valley && wallAt(this.terrain, s, s.z)) {
+        this.emit('wall', s, 60, s.owner < 0 ? '#ffb27a' : '#d8f2ff');
+        return false;
+      }
       if(s.flight) {
         if(!s.gated && this.powers.fields.length) this.powers.gate(s);
         this.links.cross(s.flight,s.owner,s);
@@ -747,17 +1058,22 @@ export class ScrollBattle {
       }
       if (s.owner < 0) {
         if(this.valley && this.powers.intercept(s,s.power)) return false;
-        for (const h of this.heroes) if (alive(h) && !h.fx.hidden && distance(s, h) < 21 && Math.abs(s.z - h.z - 34) < 34) {
-          this.hurt(h,s.power,s.source,s.z-h.z>50);
+        for (const h of this.heroes) if (alive(h) && !h.fx.hidden && distance(s, h) < 21 && Math.abs(s.z - h.z - liftAt(this.terrain,h) - 34) < 34) {
+          this.hurt(h, s.power, s.source, s.z-h.z-liftAt(this.terrain,h)>50, s.source ? { sprite:s.source.sprite, how:'shot', boss:s.source.boss } : undefined);
           this.emit(s.kind === 'bomb' ? 'fire' : 'spark', s, 76);
           return false;
         }
       } else for (const e of this.enemies) {
-        if (!e.awake || !alive(e) || s.hit.includes(e)) continue;
+        if ((!e.awake && !this.valley) || !alive(e) || s.hit.includes(e)) continue;
         const r = e.stats.radius;
         const reach=r+4+(s.flight?.pad??0);
-        if (distance(e, s) > reach || Math.abs(middle(e) - s.z) > reach) continue;
+        // 直進の弾は空を飛ぶ敵にも届く（高さは地面の敵と同じに見る）。
+        const height = this.valley ? liftAt(this.terrain,e) + e.z + r : middle(e);
+        if (distance(e, s) > reach || Math.abs(height - s.z) > reach) continue;
         const h = this.heroes[s.owner];
+        this.wake(e);
+        // 直進の弾が来た側（盾持ちの正面判定）。
+        if (s.kind !== 'bomb' && s.kind !== 'stone') this.guardFrom = s.x - Math.sign(s.vx || 1) * 12;
         if (s.flight?.by.length || s.flight?.move || s.flight?.prey) {
           const f=s.flight;
           this.links.impact(f,h,{x:s.x,depth:s.depth,z:s.z},e,s.kind==='wind',s.hit);
@@ -784,7 +1100,7 @@ export class ScrollBattle {
   }
 
   step() {
-    if (this.state !== 'play' || this.sight) return;
+    if (this.state !== 'play') return;
     this.captureMove();
     this.ticks++;
     this.time += DT;
@@ -809,6 +1125,8 @@ export class ScrollBattle {
     }
     for (const e of this.enemies) this.updateEnemy(e, lead);
     if (this.state !== 'play') return;
+    this.updateLobs();
+    if (this.state !== 'play') return;
     for (const h of this.heroes) {
       this.updateHero(h, lead);
       if (this.choosing || this.state !== 'play') return;
@@ -830,7 +1148,7 @@ export class ScrollBattle {
       }
       if (s.orb) this.emit('magic',s,s.radius*2);
       else this.emit('meteor', { x: s.x, depth: s.depth, z: Math.max(0, s.z - 60) }, 304);
-      this.area(s, s.radius, this.heroes[s.owner], s.power, !s.orb);
+      this.area(s, s.radius, this.heroes[s.owner], s.power, !s.orb || (!s.orb.auto && s.orb.strength > .6), undefined, true);
       if (this.choosing || this.state !== 'play') return;
     }
   }

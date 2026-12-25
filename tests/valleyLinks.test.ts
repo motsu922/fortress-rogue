@@ -3,6 +3,8 @@ import { ScrollBattle } from '../src/core/scrollBattle';
 import { valleyResult } from '../src/core/battleResult';
 import { replayValley } from '../src/core/valleyReplay';
 import { FIXED_DT } from '../src/data/balance';
+import { PACE } from '../src/data/scroll';
+import { playBot } from './helpers/valleyBot';
 import { HERO_LIST, type TankId } from '../src/data/tanks';
 import { linkFor } from '../src/data/links';
 import { makeValleyStage } from '../src/meta/valleyStory';
@@ -12,8 +14,10 @@ function setup(ids:TankId[]=['storm','guardian','medic']) {
   const save=newSave();
   save.team=ids.map(tank=>({tank,pilot:null}));
   const stage=makeValleyStage(save,'1-1',123);
-  const g=new ScrollBattle(true,stage);
+  const g=new ScrollBattle(true,{ ...stage, terrain:{ walls:[], hills:[] } });
   g.select(0);
+  // 直進の射線で連鎖を確かめる。弓は山なりになったので、撃ち手だけ弾丸系にする（DECISIONS 717）。
+  if(g.heroes[0].def.basic==='arrow') g.heroes[0].def={...g.heroes[0].def,basic:'bullet'};
   for(const e of g.enemies) e.hp=0;
   for(const h of g.heroes) {
     Object.assign(h,{x:386+h.index*105,depth:0,cooldown:h.index ? 20 : 0,skill:20});
@@ -46,21 +50,23 @@ it('2人を通る順に複合し、装備の増幅、2人目の25%、連鎖ダ�
   const [h,a,b]=g.heroes;
   a.def.gear={chainPow:.5};
   h.def.gear={chainDmg:.2};
-  h.hp-=180;
-  const enemy=target(0,440);
+  h.hp=Math.max(1,h.hp-2000);
+  const enemy=target(0,440,5000);
   g.drawBasic(0,0,100);
   const damage=g.sight!.damage;
   expect(shoot(g)).toEqual([1,2]);
   advance(g,.25);
   const flight=g.shots[0].flight!;
   expect(flight.by).toEqual([1,2]);
-  expect(flight.head.damage).toBe(Math.round(Math.round(damage*1.45)*1.25));
+  // 1人ごとに手動の連鎖の上乗せ（PACE.chainManual）が付く。
+  const up=(n:number)=>Math.round(n*(1+PACE.chainManual));
+  expect(flight.head.damage).toBe(up(Math.round(up(Math.round(damage*1.45))*1.25)));
   advance(g,.3);
   const critical=g.events.find(e=>e.damage)?.damage?.critical;
   const actual=Math.round(flight.head.damage*1.2*(critical?1.6:1));
   expect(h.damage).toBe(actual);
   expect(h.healed).toBe(Math.round(actual*.35));
-  expect(enemy.hp).toBe(1000-actual);
+  expect(enemy.hp).toBe(5000-actual);
   expect([h.chainDamage,a.chainDamage,b.chainDamage]).toEqual([0,Math.ceil(actual/2),Math.floor(actual/2)]);
   expect(h.links).toBe(2);
 });
@@ -110,7 +116,7 @@ it('狙い中の予告は状態を変えない。発射待ちに入った味方�
   target(0,333);
   const a=g.heroes[1];
   a.depth=110;
-  g.hero.cooldown=.3;
+  g.hero.recover=.3;
   g.drawBasic(0,0,100);
   expect(g.links.path(g.sight!).map(v=>v.a.index)).toEqual([2]);
   advance(g,.5);
@@ -124,12 +130,14 @@ it('狙い中の予告は状態を変えない。発射待ちに入った味方�
 
 it('落下弾は地上の射線で連鎖して着地時だけ攻撃。居合は通過後の敵だけに効果が乗る',()=>{
   const orb=setup(['vulcan','guardian','medic']);
-  orb.target(0,600);
+  orb.g.drawBasic(0,0,100);
+  const flight=orb.g.sight!;
+  orb.target(0,flight.to.x-386);
   expect(shoot(orb.g)).toEqual([1,2]);
-  advance(orb.g,.34);
+  advance(orb.g,flight.duration*.6);
   expect(orb.g.hero.links).toBe(2);
   expect(orb.g.hero.damage).toBe(0);
-  advance(orb.g,.16);
+  advance(orb.g,flight.duration*.4+.06);
   expect(orb.g.heroes[1].chainDamage).toBeGreaterThan(0);
   const {g,target}=setup(['shino','guardian','medic']);
   const front=target(0,48),rear=target(1,278);
@@ -170,10 +178,11 @@ it('全英雄に従来の連鎖を引き継ぎ、各キャラの効果が実戦�
   }
 });
 
-it('ストーリーのオートでも自然に連鎖し、リプレイが戦績まで一致する',()=>{
+it('引いて撃つ操作を含むストーリーの戦闘が、リプレイで戦績まで一致する',()=>{
   const g=new ScrollBattle(true,makeValleyStage(newSave(),'1-6',92));
-  advance(g,60);
-  expect(g.heroes.some(h=>h.chainDamage>0)).toBe(true);
+  playBot(g,3,1,5,300);
+  expect(g.state).not.toBe('play');
+  expect(g.heroes.some(h=>h.damage>0)).toBe(true);
   const r=replayValley(JSON.parse(JSON.stringify(g.record())));
   expect(r.heroes).toEqual(g.heroes);
   expect(valleyResult(r).contrib.performance([0,1,2])).toEqual(valleyResult(g).contrib.performance([0,1,2]));

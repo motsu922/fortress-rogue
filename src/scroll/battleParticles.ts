@@ -468,6 +468,9 @@ export class BattleParticles {
       } else if(s.kind==='bolt') {
         this.b.shell.at(p,ink,16);
         this.glow(p,ink,66,2);
+      } else if(s.kind==='bullet') {
+        this.b.needle.link(p.clone().addScaledVector(v,-70),p,0xfff2b0,4,1.4);
+        this.glow(p,0xffe08a,26,1.4);
       } else {
         this.b.arrow.link(back,p,0xa86528,4.2);
         this.b.arrow.link(back,p.clone().addScaledVector(v,-26),0xffc25b,7.5);
@@ -478,10 +481,21 @@ export class BattleParticles {
       if(s.orb) {
         const t=1-s.delay/s.orb.duration;
         const point=(v:number)=>at(basicPoint(s.orb!,max(0,v)));
-        const p=point(t),ink=s.flight?.color ? tint(s.flight.color) : 0xd787ff;
-        for(let j=0;j<9;j++) this.b.needle.link(point(t-.032*(j+1)),point(t-.032*j),ink,(10-j)*.97);
-        this.glow(p,ink,100,2);
-        this.b.shell.at(p,0xf7aaff,16);
+        const p=point(t);
+        if(s.orb.kind==='arrow') {
+          // 山なりの矢：進む向きに矢を向ける（DECISIONS 717）。
+          const ink=s.flight?.color ? tint(s.flight.color) : 0x65ffd1;
+          const tail=point(t-.05);
+          for(let j=0;j<6;j++) this.b.needle.link(point(t-.03*(j+1)),point(t-.03*j),ink,(7-j)*.8);
+          this.b.arrow.link(tail,p,0xa86528,4.2);
+          this.b.arrow.link(p,p.clone().addScaledVector(p.clone().sub(tail).normalize(),16),0xe4eef7,8);
+          if(s.flight?.color) this.glow(p,ink,60,1.5);
+        } else {
+          const ink=s.flight?.color ? tint(s.flight.color) : 0xd787ff;
+          for(let j=0;j<9;j++) this.b.needle.link(point(t-.032*(j+1)),point(t-.032*j),ink,(10-j)*.97);
+          this.glow(p,ink,100,2);
+          this.b.shell.at(p,0xf7aaff,16);
+        }
       } else {
         const p=offset(ground(s),304*s.delay,1040*s.delay,0);
         this.arc(ground(s),0xffb650,s.radius,2);

@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { playBot } from './helpers/valleyBot';
 import { ScrollBattle } from '../src/core/scrollBattle';
 import { FIXED_DT } from '../src/data/balance';
 import { VALLEY } from '../src/data/scroll';
@@ -156,14 +157,16 @@ it('竜の予告は発動まで固定され、奥行きだけで円から逃げ�
   expect(g.hero.x).toBe(x);
   expect(g.hero.depth).toBe(VALLEY.back);
   expect(g.hero.hurt).toBe(0);
-  expect(g.heroes[1].hurt).toBeGreaterThan(0);
+  // オートの味方も予告の円から外へ歩いて避ける（DECISIONS 717）。
+  expect(g.heroes.slice(1).every(h => h.hurt === 0 || h.downBy?.how === 'sig')).toBe(true);
 });
 
-it('見下ろし版の自動進行で全員の攻撃が当たり、敵94体を倒して踏破', () => {
-  const g = new ScrollBattle(true);
-  for (let i=0;i<120/FIXED_DT && g.state==='play';i++) g.step();
-  expect(g.state).toBe('won');
-  expect(g.gate).toBe(2);
-  expect(g.kills).toBe(94);
-  expect(g.heroes.every(h => h.damage > 0 && h.skills > 0)).toBe(true);
+it('見下ろし版はオートだけでも進み、引いて撃つ操作を加えると早く進む', () => {
+  // オートは人が狙うくらいの間隔なので、手動の引き撃ちが主力（DECISIONS 717）。
+  const auto = new ScrollBattle(true);
+  for (let i=0;i<60/FIXED_DT && auto.state==='play';i++) auto.step();
+  const played = playBot(new ScrollBattle(true), 5, 1.1, 5, 60);
+  expect(auto.kills).toBeGreaterThan(10);
+  expect(played.kills).toBeGreaterThan(auto.kills);
+  expect(auto.heroes.every(h => h.damage > 0)).toBe(true);
 });

@@ -7,7 +7,7 @@ import {
 import { Rng } from '../core/rng';
 import type { ScrollBattle, ScrollEvent } from '../core/scrollBattle';
 import { VALLEY, type ValleyLand } from '../data/scroll';
-import { EYE, TILT, panoramaFrame, projection, scaleAt } from './valleyCamera';
+import { EYE, TILT, ZOOM, ZOOM_NEAR, panoramaFrame, projection, scaleAt } from './valleyCamera';
 import { NEAR, PERIOD, UNIT, type Prop } from './valleyArt';
 import { BANK_DEPTH } from './valleyLayers';
 import { BattleParticles, type Mouth } from './battleParticles';
@@ -120,6 +120,7 @@ export class ThreeField {
       const bank=new Mesh(this.plane,mat);
       bank.position.z=-d; bank.renderOrder=d>0 ? -80 : -54;
       bank.scale.set(1284/scaleAt(d),image.height*size/scaleAt(d),1);
+      bank.userData.tall=image.height*size;
       mat.map!.repeat.x=1284/(image.width*size);
       this.scene.add(bank);this.banks.push(bank);
     }
@@ -211,6 +212,8 @@ export class ThreeField {
     this.sky.offset.set(f.x/sky.width,1-f.y/sky.height-this.sky.repeat.y);
     for(const mesh of this.banks) {
       const d=-mesh.position.z, k=scaleAt(d);
+      // 視界の広さが変わっても画面の横幅いっぱいを覆う。
+      mesh.scale.set(1284/k,(mesh.userData.tall as number)/k,1);
       const base=d>0 ? ground-104 : height;
       mesh.position.x=focus;
       mesh.position.y=mesh.scale.y/2+(ground-base)/k-TILT*d;
@@ -223,7 +226,7 @@ export class ThreeField {
     for(const {layer,items,front} of this.props) {
       layer.count=0;
       for(const o of items) {
-        if (abs(o.x-focus)>(front ? 660 : 870)) continue;
+        if (abs(o.x-focus)>(front ? 660 : 870)*ZOOM_NEAR/ZOOM) continue;
         const k=o.scale*(front ? 1 : o.mill ? .48 : .64);
         const w=o.img.width*k,h=o.img.height*k;
         obj.position.set(o.x,h/2+(front ? (ground+236-height)/scaleAt(o.depth) : 0),-o.depth);
