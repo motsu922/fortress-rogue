@@ -6368,6 +6368,942 @@
         }
       },
       "missing": []
+    },
+    "mob_crab": {
+      "file": "mob_crab.png",
+      "frameWidth": 136,
+      "frameHeight": 88,
+      "anchorY": 0.9773,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 9,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 6,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "mob_frog": {
+      "file": "mob_frog.png",
+      "frameWidth": 136,
+      "frameHeight": 72,
+      "anchorY": 0.9722,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 9,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 6,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "mob_ram": {
+      "file": "mob_ram.png",
+      "frameWidth": 136,
+      "frameHeight": 104,
+      "anchorY": 0.9808,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 9,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 6,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "mob_mole": {
+      "file": "mob_mole.png",
+      "frameWidth": 120,
+      "frameHeight": 72,
+      "anchorY": 0.9722,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 9,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 6,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "mob_cactus": {
+      "file": "mob_cactus.png",
+      "frameWidth": 144,
+      "frameHeight": 104,
+      "anchorY": 0.9808,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 9,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 6,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "mob_vulture": {
+      "file": "mob_vulture.png",
+      "frameWidth": 184,
+      "frameHeight": 128,
+      "anchorY": 0.9844,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 9,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 6,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "mob_mummy": {
+      "file": "mob_mummy.png",
+      "frameWidth": 120,
+      "frameHeight": 72,
+      "anchorY": 0.9722,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 9,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 6,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "mob_scarab": {
+      "file": "mob_scarab.png",
+      "frameWidth": 104,
+      "frameHeight": 80,
+      "anchorY": 0.975,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 9,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 6,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "mob_cannon": {
+      "file": "mob_cannon.png",
+      "frameWidth": 160,
+      "frameHeight": 136,
+      "anchorY": 0.9853,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 9,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 6,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "mob_hermit": {
+      "file": "mob_hermit.png",
+      "frameWidth": 112,
+      "frameHeight": 72,
+      "anchorY": 0.9722,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 9,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 6,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "mob_frost": {
+      "file": "mob_frost.png",
+      "frameWidth": 160,
+      "frameHeight": 112,
+      "anchorY": 0.9821,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 9,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 6,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "mob_penguin": {
+      "file": "mob_penguin.png",
+      "frameWidth": 176,
+      "frameHeight": 88,
+      "anchorY": 0.9773,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 9,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 6,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "mob_lantern": {
+      "file": "mob_lantern.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "anchorY": 0.9844,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 9,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 6,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "mob_tanuki": {
+      "file": "mob_tanuki.png",
+      "frameWidth": 120,
+      "frameHeight": 80,
+      "anchorY": 0.975,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 9,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 6,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "mob_magma": {
+      "file": "mob_magma.png",
+      "frameWidth": 128,
+      "frameHeight": 96,
+      "anchorY": 0.9792,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 9,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 6,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "mob_salamander": {
+      "file": "mob_salamander.png",
+      "frameWidth": 136,
+      "frameHeight": 88,
+      "anchorY": 0.9773,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 9,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 6,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "mob_cloud": {
+      "file": "mob_cloud.png",
+      "frameWidth": 152,
+      "frameHeight": 112,
+      "anchorY": 0.9821,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 9,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 6,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
+    },
+    "mob_harpy": {
+      "file": "mob_harpy.png",
+      "frameWidth": 152,
+      "frameHeight": 120,
+      "anchorY": 0.9833,
+      "scale": 0.5,
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 9,
+          "fps": 6,
+          "loop": true
+        },
+        "walk": {
+          "row": 1,
+          "frames": 8,
+          "fps": 10,
+          "loop": true
+        },
+        "aim": {
+          "row": 2,
+          "frames": 3,
+          "fps": 10,
+          "loop": false
+        },
+        "attack": {
+          "row": 3,
+          "frames": 6,
+          "fps": 18,
+          "loop": false
+        },
+        "hit": {
+          "row": 4,
+          "frames": 2,
+          "fps": 12,
+          "loop": false
+        },
+        "death": {
+          "row": 5,
+          "frames": 5,
+          "fps": 8,
+          "loop": false
+        },
+        "cast": {
+          "row": 6,
+          "frames": 7,
+          "fps": 14,
+          "loop": false
+        }
+      },
+      "missing": []
     }
   },
   "skins": {},

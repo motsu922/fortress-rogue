@@ -35,13 +35,41 @@ export const FOES = {
   // フィールドごとの雑魚（DECISIONS 711。数値は仮）。キノコ坊は速くて脆い、ダンゴムシ騎士は遅くて硬い
   mob_kinoko:     { hp: 76, power: 12, speed: 138, reach: 50, radius: 22, exp: 8 },
   mob_dango:      { hp: 168, power: 15, speed: 66, reach: 54, radius: 27, exp: 11 },
+  // 残り9か所の雑魚（DECISIONS 714。数値は仮）。reach 300 以上は遠くから撃つ
+  mob_crab:       { hp: 150, power: 16, speed: 84, reach: 56, radius: 27, exp: 11 },
+  mob_frog:       { hp: 90, power: 13, speed: 92, reach: 340, radius: 24, exp: 10 },
+  mob_ram:        { hp: 140, power: 20, speed: 170, reach: 58, radius: 30, exp: 12 },
+  mob_mole:       { hp: 160, power: 18, speed: 88, reach: 52, radius: 26, exp: 12 },
+  mob_cactus:     { hp: 190, power: 17, speed: 60, reach: 54, radius: 30, exp: 13 },
+  mob_vulture:    { hp: 96, power: 16, speed: 175, reach: 56, radius: 30, exp: 11 },
+  mob_mummy:      { hp: 170, power: 16, speed: 72, reach: 56, radius: 25, exp: 12 },
+  mob_scarab:     { hp: 180, power: 18, speed: 96, reach: 56, radius: 27, exp: 13 },
+  mob_cannon:     { hp: 150, power: 24, speed: 58, reach: 340, radius: 32, exp: 15 },
+  mob_hermit:     { hp: 230, power: 18, speed: 62, reach: 54, radius: 28, exp: 14 },
+  mob_frost:      { hp: 240, power: 24, speed: 64, reach: 64, radius: 34, exp: 16 },
+  mob_penguin:    { hp: 120, power: 19, speed: 150, reach: 66, radius: 28, exp: 13 },
+  mob_lantern:    { hp: 110, power: 18, speed: 96, reach: 360, radius: 28, exp: 13 },
+  mob_tanuki:     { hp: 140, power: 18, speed: 140, reach: 56, radius: 26, exp: 13 },
+  mob_magma:      { hp: 170, power: 22, speed: 84, reach: 54, radius: 28, exp: 14 },
+  mob_salamander: { hp: 130, power: 22, speed: 160, reach: 58, radius: 28, exp: 14 },
+  mob_cloud:      { hp: 130, power: 22, speed: 88, reach: 380, radius: 32, exp: 15 },
+  mob_harpy:      { hp: 120, power: 20, speed: 170, reach: 60, radius: 30, exp: 14 },
   chapter_boss_1: { hp: 3200, power: 48, speed: 53, reach: 128, radius: 78, exp: 120 },
   dragon:         { hp: 5800, power: 63, speed: 48, reach: 143, radius: 91, exp: 240 },
 } as const;
 export type Foe = keyof typeof FOES;
-/** 見下ろしの本編で、その場所に出る取り巻き（無い所はスライムと狼。DECISIONS 711） */
+/** 見下ろしの本編で、その場所に出る取り巻き（DECISIONS 711・714） */
 export const FIELD_FOES: Partial<Record<string, Foe[]>> = {
   meadow: ['mob_kinoko', 'mob_dango', 'mob_kinoko'],
+  riverside: ['mob_crab', 'mob_frog', 'mob_crab'],
+  hills: ['mob_ram', 'mob_mole', 'mob_ram'],
+  canyon: ['mob_cactus', 'mob_vulture', 'mob_cactus'],
+  bridge: ['mob_mummy', 'mob_scarab', 'mob_mummy'],
+  fortress: ['mob_hermit', 'mob_cannon', 'mob_hermit'],
+  highland: ['mob_penguin', 'mob_frost', 'mob_penguin'],
+  terraces: ['mob_tanuki', 'mob_lantern', 'mob_tanuki'],
+  lair: ['mob_salamander', 'mob_magma', 'mob_salamander'],
+  sky: ['mob_harpy', 'mob_cloud', 'mob_harpy'],
 };
 export const GATES = [
   { x: 3570, id: 'chapter_boss_1', name: '断崖の族長', warning: '大薙ぎをジャンプでかわそう' },

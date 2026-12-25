@@ -690,7 +690,7 @@ export class ScrollBattle {
       e.swing = e.boss ? .5 : .26;
       e.casting = false;
       if (ranged) {
-        this.fire(raised(e, cfg.radius), e.aim, -1, e.id === 'goblin_bomber' ? 'bomb' : 'stone', cfg.power, 316).source=e;
+        this.fire(raised(e, cfg.radius), e.aim, -1, (e.id === 'goblin_bomber' || e.id === 'mob_cannon') ? 'bomb' : 'stone', cfg.power, 316).source=e;
       } else if (dist <= cfg.reach + 22 && Math.abs(target.z - e.z) < (e.boss ? 120 : 72)) {
         this.hurt(target, cfg.power,e);
       }
