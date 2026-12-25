@@ -82,10 +82,11 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     if (p.level) { const level=document.createElement('small'); level.textContent='Lv.'+p.level; el.append(level); }
     const portrait = art.images['face' + p.id].cloneNode() as HTMLImageElement;
     const [x,y] = PORTRAIT_FOCUS[p.id] ?? [240,160];
-    const zoom = .36;
+    // 見下ろし版は技の後ろまで大きく描く（顔の中心は CSS の .crop の大きさに合わせる）
+    const zoom = valley ? .62 : .36, cx = valley ? 95 : 52, cy = valley ? 70 : 39;
     portrait.style.width = PORTRAIT_W * zoom + 'px';
-    portrait.style.left = 52 - x * zoom + 'px';
-    portrait.style.top = 39 - y * zoom + 'px';
+    portrait.style.left = cx - x * zoom + 'px';
+    portrait.style.top = cy - y * zoom + 'px';
     portrait.alt = '';
     el.querySelector('.crop')!.append(portrait);
     byId('party').append(el);
