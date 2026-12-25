@@ -13,12 +13,12 @@ export const paths = {
 export const sounds = ['slash', 'shino_flash', 'explode_s', 'bow', 'levelup', 'jump', 'select', 'buff', 'reward', 'defeat', 'charge', 'magic_cast'] as const;
 type Sound = typeof sounds[number];
 
-export function sources(m: SpriteManifest, stage?: ValleyStage) {
+export function sources(m: SpriteManifest, stage?: ValleyStage, valley = !!stage) {
   const files: Record<string, string> = { ...paths };
-  if (stage) {
-    files.far = 'backgrounds/'+stage.backdrop+'_far.png';
-    files.near = 'backgrounds/'+stage.backdrop+'_mid.png';
-    delete files.soil; // 横版専用の足場
+  if (valley) {
+    // 横版の旧背景は読み込まず、今の面のパノラマだけを展開。
+    delete files.far; delete files.near; delete files.soil;
+    files.panorama = 'backgrounds/valley/'+(stage?.panorama ?? 'dayMeadow')+'.webp';
   }
   const party = stage?.party ?? PARTY;
   for (const p of party) files['face' + p.id] = 'portraits/' + p.id + '.webp';
@@ -32,10 +32,10 @@ export function sources(m: SpriteManifest, stage?: ValleyStage) {
   return files;
 }
 
-export async function loadMeadow(stage?: ValleyStage) {
+export async function loadMeadow(stage?: ValleyStage, valley = !!stage) {
   const manifest: SpriteManifest = await (await fetch(url('sprites/manifest.json'))).json();
   const images: Record<string, HTMLImageElement> = {};
-  await Promise.all(Object.entries(sources(manifest,stage)).map(async ([key, path]) => {
+  await Promise.all(Object.entries(sources(manifest,stage,valley)).map(async ([key, path]) => {
     const image = new Image();
     image.src = url(path);
     await image.decode();

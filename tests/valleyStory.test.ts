@@ -75,6 +75,40 @@ it('英雄全員がどの枠でも本人の絵と技を使え、全章の出撃�
   expect([...files].filter(path=>!existsSync('public/'+path))).toEqual([]);
 });
 
+it('見下ろしは出撃先の遠景だけを読み、章の決戦12枚は共有しない', () => {
+  const save = newSave();
+  const manifest = JSON.parse(readFileSync('public/sprites/manifest.json','utf8'));
+  const roads=new Set<string>(), bosses=new Set<string>();
+  for (const s of STORY_STAGES) {
+    const stage=makeValleyStage(save,s.id,123);
+    const assets=sources(manifest,stage);
+    expect(assets.panorama).toBe('backgrounds/valley/'+stage.panorama+'.webp');
+    expect(assets.far ?? assets.near ?? assets.soil).toBeUndefined();
+    (stage.pattern ? bosses : roads).add(assets.panorama);
+  }
+  expect(roads.size).toBe(6);
+  expect(bosses.size).toBe(12);
+  expect(new Set([...roads,...bosses]).size).toBe(18);
+  expect(sources(manifest,undefined,true).panorama).toBe('backgrounds/valley/dayMeadow.webp');
+  expect(sources(manifest).panorama).toBeUndefined();
+});
+
+it('ボス全12体の予告点と発動点が一致し、複数箇所でも発動通知は一度だけ', () => {
+  const save=newSave();
+  for (const s of STORY_STAGES.filter(s=>s.no===6)) {
+    const stage=makeValleyStage(save,s.id,123);
+    const g=new ScrollBattle(true,stage);
+    for (let i=0;i<100/FIXED_DT && !g.warning;i++) { g.step(); g.events.length=0; }
+    expect(g.warning,s.id).toBeGreaterThan(0);
+    const marks=structuredClone(g.marks);
+    while (g.warning>0 && g.state==='play') g.step();
+    const attacks=g.events.filter(e=>e.bossArt);
+    expect(attacks,s.id).toHaveLength(1);
+    expect(attacks[0].bossArt).toEqual({pattern:stage.pattern,marks});
+    expect(marks.length).toBeGreaterThan(0);
+  }
+});
+
 it('全72面が進行し、12章のボスを区別。取り巻きは撃破経験値と装備抽選から除外する', () => {
   const save = newSave();
   const snapshot = structuredClone(save);

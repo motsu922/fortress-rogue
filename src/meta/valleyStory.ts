@@ -131,6 +131,7 @@ export function makeValleyStage(save: SaveData, stageId: string, seed: number): 
   }
   const backdrop = (boss && ARENAS[chapter]) || LOCATIONS[stage.stageId] || 'dayMeadow';
   return { name:stageId+'　'+stage.name,party,foes,seed,end,goal:valleyGoal(stage.turnGoal),
+    panorama:boss ? 'boss'+String(chapter).padStart(2,'0') : backdrop,
     backdrop, land:LANDS[backdrop],
     bossName:boss?.title,warning:boss?.name,pattern:boss?.pattern,tint:TINT[stage.stageId] ?? '#0000' };
 }

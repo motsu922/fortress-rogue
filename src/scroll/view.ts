@@ -99,14 +99,14 @@ export class MeadowView {
     }
   }
 
-  protected unit(b: Body, id: string, anim: AnimName, hero: boolean, selected: boolean, boss: boolean, phase: number) {
+  protected unit(b: Body, id: string, anim: AnimName, hero: boolean, selected: boolean, boss: boolean, phase: number, sequence?: readonly number[]) {
     const c = this.ctx, image = this.art.images[id], d = this.art.manifest.units![id];
     const x = round(b.x), y = round(this.ground - b.z);
     if (b.dead > .62 || x < this.camera - 180 || x > this.camera + 1450) return;
     const def = d.animations![anim]!;
     const t = anim === 'death' ? b.dead / .62 : anim === 'attack' || anim === 'cast' ? 1 - b.swing / (boss ? .55 : b.casting ? .44 : .3) : undefined;
     const k = t === undefined ? Math.floor((this.clock + phase) * def.fps) % def.frames : clamp(Math.floor(t * def.frames), 0, def.frames - 1);
-    const cols = image.width / d.frameWidth, frame = (def.start ?? def.row * cols) + k;
+    const cols = image.width / d.frameWidth, frame = (def.start ?? def.row * cols) + (sequence?.[k] ?? k);
     const w = d.frameWidth, h = d.frameHeight;
     const flying = hero && !(b as ScrollBattle['hero']).grounded;
     c.save();

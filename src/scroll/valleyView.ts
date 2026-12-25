@@ -2,6 +2,7 @@ import { clamp, type Point, type ScrollBattle, type Shot } from '../core/scrollB
 import { VALLEY, type ValleyLand, type ValleyStage, type ValleyBackdrop } from '../data/scroll';
 import { basicPoint, inSlash, type DrawnAttack } from '../core/drawnAttack';
 import { MeadowView } from './view';
+import { ValleyMagic } from './valleyMagic';
 import { meadowProps, NEAR, PERIOD, UNIT, valleyGround, type Prop } from './valleyArt';
 
 const { PI, sin, cos, round } = Math;
@@ -31,6 +32,18 @@ export function bossFraming(p: { y:number; k:number }, width:number, height:numb
   return { scale, offset: -face*width*.37*(scale-1) };
 }
 
+// 横長の遠景の中央に見せ場を保ち、画面全幅を一枚で覆う。端の反転・継ぎ目を避ける。
+export function panoramaFrame(width:number, height:number, band:number, focus:number, end:number, centerY:number) {
+  const progress = clamp((focus-465)/Math.max(1,end-630),0,1);
+  const visibleW = Math.min(width*.87, height*1280/band);
+  const visibleH = Math.min(height,visibleW*band/1280);
+  return {
+    x:round((width-visibleW)*progress),
+    y:round(clamp(height*centerY-visibleH/2,0,height-visibleH)),
+    w:Math.floor(visibleW),h:Math.floor(visibleH),
+  };
+}
+
 const atmosphere = {
   meadow:{ haze:'#fcdd8c9e', sky:'#ffdfa440', glow:'#ffcd7e66', beam:'#ffdfa318', speck:'#ffeb9b' },
   autumn:{ haze:'#ffc872b8', sky:'#ffab6329', glow:'#ff984959', beam:'#ffdc981e', speck:'#ffd379' },
@@ -39,17 +52,35 @@ const atmosphere = {
   ash:{ haze:'#e2624ba1', sky:'#270e2826', glow:'#ff422044', beam:'#ff792313', speck:'#ff9149' },
 };
 
+// 竜のシートに焼き込まれた、絵の端で切れるブレスのコマを除く。翼と口の動きは残す。
+const breathFrames:Record<string,readonly number[]> = {
+  chapter_boss_3:  [2,3,3,4,4,5,5,6,6,5,5,4,12,13,14,15],
+  chapter_boss_12: [3,4,5,6,7,8,9,9,8,8,7,6,5,4,3,2],
+};
+
 // 斜め上から投影した地面・ビルボード・照準はすべて同じカメラを使う。
 export class ValleyView extends MeadowView {
+  private readonly magic: ValleyMagic;
   private readonly groundArt;
   private readonly village;
   private readonly theme: ValleyBackdrop;
+  private readonly end: number;
+  private readonly focalY: number;
   private readonly light;
   private approach=0;
   constructor(ctx: Ctx, art: MeadowView['art'], land: ValleyLand = 'meadow', stage?: ValleyStage) {
     super(ctx, art);
+    this.magic = new ValleyMagic(ctx, p=>project(p,this.focus,this.ground), (origin,dir,undead) => {
+      const p=project(origin,this.focus,this.ground);
+      const frame=art.manifest.units![undead ? 'chapter_boss_12' : 'chapter_boss_3'];
+      const fit=bossFraming(p,frame.frameWidth,frame.frameHeight,dir,ctx.canvas.height);
+      return { x:origin.x+fit.offset+dir*fit.scale*(undead ? 81 : 60),
+        depth:origin.depth, z:fit.scale*(undead ? 122 : 134) };
+    });
     this.theme = stage?.backdrop ?? 'dayMeadow';
     this.light=atmosphere[land];
+    this.end = stage?.end ?? 7950;
+    this.focalY = this.theme==='dayMeadow' ? .329 : .383;
     const arena = stage?.bossName ? stage.end : undefined;
     this.groundArt = valleyGround(land, arena ? arena-224 : undefined);
     this.village = meadowProps(land,this.theme,arena);
@@ -75,36 +106,18 @@ export class ValleyView extends MeadowView {
     });
   }
 
-  // 遠景と中景を別の速さで動かし、タイルの端は鏡写しにつなぐ。
+  // 城や月を反転・反復させず、遠景の上に地面と立体物を重ねる。
   private horizon(c: Ctx) {
-    const { far, near } = this.art.images;
-    const h = this.ground-145;
-    const night = this.theme==='twilightHighland' || this.theme==='graveyard';
-    const top = this.theme==='dayMeadow' ? 265 : night ? 13 : this.theme==='monsterLair' ? 129 : 174;
-    const band = (img: HTMLImageElement, start: number, rows: number, scale:number, speed:number, y:number) => {
-      const w=round(img.width*scale), height=round(rows*scale);
-      const u=round((this.focus-535)*speed);
-      for (let k=Math.floor(u/w); k*w-u<1280; k++) {
-        c.save();
-        const flip = Math.abs(k)%2;
-        c.translate((k+flip)*w-u,round(y));
-        if (flip) c.scale(-1,1);
-        c.drawImage(img,0,start,img.width,rows,0,0,w,height);
-        c.restore();
-      }
-    };
-    const scale = Math.max(2.25,(h+8)/(far.height-top));
-    if (night) {
-      // 月だけが二つ並ばないように夜空は一枚で覆う。
-      const drift = clamp(106+this.focus*.032,0,240);
-      c.drawImage(far,0,top,far.width,far.height-top,-round(drift),0,1520,round((far.height-top)*1520/far.width));
-    } else band(far,top,far.height-top,scale,.085,0);
-    const middle = Math.min((h+10)/near.height,1.46);
-    band(near,0,near.height,middle,.32,h-near.height*middle+8);
-    const mist=c.createLinearGradient(0,h-100,0,h);
-    mist.addColorStop(0,'#ffffff00');
-    mist.addColorStop(1,this.light.haze);
-    c.fillStyle=mist; c.fillRect(0,h-100,1280,104);
+    const image = this.art.images.panorama;
+    const band = this.ground-95;
+    const f = panoramaFrame(image.width,image.height,band,this.focus,this.end,this.focalY);
+    c.save();
+    c.imageSmoothingEnabled=true;
+    c.drawImage(image,f.x,f.y,f.w,f.h,0,0,1280,band);
+    const haze=c.createLinearGradient(0,band-84,0,band);
+    haze.addColorStop(0,'#ffffff00'); haze.addColorStop(1,this.light.haze);
+    c.fillStyle=haze; c.fillRect(0,band-84,1280,84);
+    c.restore();
   }
 
   private floor(c: Ctx) {
@@ -127,7 +140,8 @@ export class ValleyView extends MeadowView {
   }
 
   private prop(c: Ctx, obj: Prop, shadow: boolean) {
-    const { img, scale } = obj;
+    const { img } = obj;
+    const scale = obj.scale*(obj.depth>0 ? (obj.mill ? .48 : .64) : 1);
     const p = project({ x:obj.x, depth:obj.depth, z:0 },this.focus,this.ground);
     const w = round(img.width * scale * p.k), h = round(img.height * scale * p.k);
     const x = round(p.x), y = round(p.y);
@@ -283,8 +297,10 @@ export class ValleyView extends MeadowView {
       }
       c.translate(-round(b.x),-this.ground);
       const anim = this.anim(b, hero ? !b.grounded : b.tell > 0 || !!(b.boss && g.warning));
-      this.unit(b,hero ? b.def.id : b.sprite,anim,hero,g.manual && b===g.hero,!hero && b.boss,b.x*.003);
+      const sequence = !hero && b.boss && anim==='cast' ? breathFrames[b.sprite] : undefined;
+      this.unit(b,hero ? b.def.id : b.sprite,anim,hero,g.manual && b===g.hero,!hero && b.boss,b.x*.003,sequence);
       c.restore();
+      if (!hero && b.boss) this.magic.mouthFlare(this.fx);
     }
   }
 
@@ -342,7 +358,8 @@ export class ValleyView extends MeadowView {
     this.camera = this.focus-640;
     c.imageSmoothingEnabled = false;
     this.scenery(c,false);
-    if (g.stage) { c.fillStyle=g.stage.tint; c.fillRect(0,0,1280,c.canvas.height); }
+    if (g.stage) { c.globalAlpha=.5; c.fillStyle=g.stage.tint; c.fillRect(0,0,1280,c.canvas.height); c.globalAlpha=1; }
+    this.magic.draw(g,this.fx);
     this.actors(g);
     if (!g.sight) for (const h of g.heroes) if (h.pending) {
       c.save();
@@ -364,17 +381,14 @@ export class ValleyView extends MeadowView {
       c.fillStyle='#ffffab'; c.beginPath(); c.arc(x,y,28,0,TAU); c.fill();
     }
     for (const f of this.fx) {
+      if (f.kind==='blast') { f.age+=dt; continue; }
       const p = project(f,this.focus,this.ground);
-      if (f.kind === 'blast') {
-        if (f.age<.45) this.ring(f,f.n*Math.min(1,f.age*4),'#ffe66942','#fff0ab',16*(.47-f.age));
-      } else {
-        c.save();
-        c.translate(round(p.x),round(p.y)); c.scale(p.k,p.k); c.translate(-round(f.x),-round(this.ground-f.z));
-        const start = f.from && project(f.from,this.focus,this.ground);
-        const from = start ? {x:f.x+(start.x-p.x)/p.k,z:f.z-(start.y-p.y)/p.k} : undefined;
-        this.effect({...f,from},g);
-        c.restore();
-      }
+      c.save();
+      c.translate(round(p.x),round(p.y)); c.scale(p.k,p.k); c.translate(-round(f.x),-round(this.ground-f.z));
+      const start = f.from && project(f.from,this.focus,this.ground);
+      const from = start ? {x:f.x+(start.x-p.x)/p.k,z:f.z-(start.y-p.y)/p.k} : undefined;
+      this.effect({...f,from},g);
+      c.restore();
       f.age+=dt;
     }
     this.fx=this.fx.filter(f=>f.age<.76);

@@ -16,7 +16,7 @@ const manifest = JSON.parse(await readFile('public/sprites/manifest.json', 'utf8
 const files = {};
 const mime = { '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.json': 'application/json' };
 await Promise.all([
-  ...Object.values(sources(manifest)), 'sprites/manifest.json', 'sprites/icons/skill_icons.json',
+  ...Object.values(sources(manifest)), sources(manifest,undefined,true).panorama, 'sprites/manifest.json', 'sprites/icons/skill_icons.json',
   'audio/bgm_grass.mp3', ...sounds.map(id => 'audio/sfx/sfx_' + id + '.mp3'),
 ].map(async path => {
   const data = await readFile('public/' + path);

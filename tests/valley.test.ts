@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { ScrollBattle } from '../src/core/scrollBattle';
 import { FIXED_DT } from '../src/data/balance';
 import { VALLEY } from '../src/data/scroll';
-import { bossFraming, project, unproject } from '../src/scroll/valleyView';
+import { bossFraming, panoramaFrame, project, unproject } from '../src/scroll/valleyView';
 import { damageStyle } from '../src/scroll/damagePopups';
 
 it('本編のダメージ表示。雑魚は小さい白と黄、通常は最大HP比、会心は専用配色', () => {
@@ -30,6 +30,23 @@ it('見下ろしボスは足元基準で拡大し、横長画面でも奥に移�
         if (depth===0) expect(a.scale).toBeGreaterThan(1.34);
       }
     }
+  }
+});
+
+it('横長の遠景は画角と距離が変わっても画像内を一方向へ進む', () => {
+  for (const screen of [570,592,720,870]) for (const boss of [0,62]) {
+    const band = Math.round(screen*.49+69+boss)-95;
+    let prev=-1;
+    for (const focus of [0,465,850,1650,6666,8000]) {
+      const f=panoramaFrame(2172,724,band,focus,6600,.383);
+      expect(f.x).toBeGreaterThanOrEqual(prev);
+      expect(f.x+f.w).toBeLessThanOrEqual(2172);
+      expect(f.y).toBeGreaterThanOrEqual(0);
+      expect(f.y+f.h).toBeLessThanOrEqual(724);
+      expect(Math.abs(f.h-f.w*band/1280)).toBeLessThan(1);
+      prev=f.x;
+    }
+    expect(prev).toBeGreaterThan(0);
   }
 });
 

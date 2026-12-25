@@ -101,3 +101,7 @@
 | 装備の見た目違い | 任意（`skins`） |
 
 指示文は [ART_PROMPTS.md](ART_PROMPTS.md) を参照。
+
+## 見下ろし戦闘の背景（2026-12-25、DECISIONS 707）
+
+内蔵画像生成で通常戦6枚・章ボス戦12枚を作成済み。全18枚が2172×724のWebPで約8.85MB。出撃時に `public/backgrounds/valley/` からその面の1枚を選ぶ。[各面の生成指示](ART_PROMPTS_VALLEY.md)。ボスの立体演出はThree.jsの回転・座標変換と既存の描画面を使い、動画ファイルの読み込みは不要。

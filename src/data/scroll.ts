@@ -14,7 +14,7 @@ export type ValleyLand = 'meadow' | 'autumn' | 'ruins' | 'ice' | 'ash';
 export type ValleyBackdrop = 'dayMeadow' | 'sunsetCanyon' | 'skyRuins' | 'snowField' | 'graveyard'
   | 'twilightHighland' | 'desertRuins' | 'monsterLair' | 'volcano';
 export interface ValleyStage {
-  land: ValleyLand; backdrop: ValleyBackdrop;
+  land: ValleyLand; backdrop: ValleyBackdrop; panorama: string;
   name: string; party: ValleyHero[]; foes: Spawn[]; seed: number; goal: number; end: number;
   bossName?: string; warning?: string; pattern?: (typeof BOSS_ARTS)[string]['pattern']; tint: string;
 }

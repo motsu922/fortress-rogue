@@ -1,5 +1,5 @@
 import { FIXED_DT as DT, COLLISION_SUBSTEP } from '../data/balance';
-import { FOES, GATES, PARTY, VALLEY, meadowRoute, type Foe, type ValleyHero, type ValleyStage, type FoeStats } from '../data/scroll';
+import { FOES, GATES, PARTY, VALLEY, meadowRoute, type Foe, type ValleyHero, type ValleySkill, type ValleyStage, type FoeStats } from '../data/scroll';
 import { GEAR_LOW_HP } from '../data/gear';
 import { Rng } from './rng';
 import { inSlash, planBasic, type DrawnAttack } from './drawnAttack';
@@ -42,6 +42,8 @@ type Effect = 'slash' | 'fire' | 'magic' | 'spark' | 'gold' | 'meteor' | 'moon' 
   | 'cut' | 'number' | 'coin' | 'level' | 'blast' | 'evade' | 'boss' | 'perk';
 export interface ScrollEvent extends Point {
   kind: Effect; n: number; color: string; from?: Point;
+  heroArt?: ValleySkill;
+  bossArt?: { pattern: NonNullable<ValleyStage['pattern']>; marks: readonly Point[] };
   damage?: { target: Hero | Enemy; critical: boolean };
 }
 interface Impact extends Point { delay: number; owner: number; power: number; radius: number; orb?: DrawnAttack }
@@ -137,8 +139,8 @@ export class ScrollBattle {
     });
   }
 
-  private emit(kind: Effect, at: Point, n = 0, color = '#fff', from?: Point) {
-    this.events.push({ kind, x: at.x, z: at.z, depth: at.depth, n, color, from });
+  private emit(kind: Effect, at: Point, n = 0, color = '#fff', from?: Point, heroArt?: ValleySkill) {
+    this.events.push({ kind, x: at.x, z: at.z, depth: at.depth, n, color, from, heroArt });
   }
 
   select(index: number) {
@@ -383,13 +385,13 @@ export class ScrollBattle {
       if (!alive(ally)) return;
       const count = Math.min(ally.maxHp-ally.hp,Math.round(n * (1+(ally.def.gear?.healRecv ?? 0))));
       ally.hp += count; h.healed += count;
-      this.emit('holy',ally,116);
+      this.emit('holy',ally,116,h.def.color,undefined,h.def.art);
     };
     if (h.def.art==='heal') {
       for (const ally of this.heroes) heal(ally,185*scale);
     } else if (h.def.art==='shield') {
       h.shield=3.6;
-      this.emit('holy',h,188);
+      this.emit('holy',h,188,h.def.color,undefined,'shield');
       this.area(from,192,h,104*scale,true);
     } else if (h.def.art==='rally') {
       for (const ally of this.heroes) if (alive(ally)) {
@@ -401,7 +403,7 @@ export class ScrollBattle {
       this.area(from,335,h,225*scale,true);
     } else if (h.def.art==='frost' || h.def.art==='drain') {
       const before = h.damage;
-      this.emit('magic',to,320);
+      this.emit('magic',to,320,h.def.color,from,h.def.art);
       if (h.def.art==='frost') for (const e of this.enemies) {
         if (alive(e) && e.awake && !e.boss && distance(e,to)<=180+e.stats.radius) e.frozen=1.8;
       }
@@ -409,7 +411,7 @@ export class ScrollBattle {
       if (h.def.art==='drain') heal(h,(h.damage-before)*.28);
     } else if (h.def.art === 'cut') {
       const x = clamp(to.x + 55 * h.face, Math.max(40, this.travel - 440), this.edge + 85);
-      this.emit('cut', { ...to, x }, 0, '#ff4d8d', from);
+      this.emit('cut', { ...to, x }, 0, '#ff4d8d', from, 'cut');
       h.evade = .34;
       for (const e of this.enemies) {
         if (!alive(e) || !e.awake) continue;
@@ -430,7 +432,7 @@ export class ScrollBattle {
           : { x: from.x + Math.cos(angle + d), z: from.z + Math.sin(angle + d) };
         this.fire(from, ray, h.index, 'wind', 78*scale, 810);
       }
-      this.emit('spark', from, 94);
+      this.emit('spark', from, 94,h.def.color,undefined,'fan');
     } else {
       this.impacts.push({ ...to, delay: .42, radius: 185, power: 275*scale, owner: h.index });
     }
@@ -595,10 +597,16 @@ export class ScrollBattle {
     if (this.sweep) {
       const radius = this.valley ? VALLEY.sweep : 495;
       for (const h of this.heroes) if (distance(e, h) <= radius && h.z < 92) this.hurt(h, this.stage ? e.stats.power*3 : 225);
-      this.emit('blast', e, radius);
+      if (!this.valley) this.emit('blast', e, radius);
     } else {
-      for (const mark of this.marks) this.emit('meteor', mark, 205);
+      if (!this.valley) for (const mark of this.marks) this.emit('meteor', mark, 205);
       for (const h of this.heroes) if (this.marks.some(mark => distance(mark, h) < (this.valley ? VALLEY.flame : 78))) this.hurt(h, this.stage ? e.stats.power*3 : 265);
+    }
+    if (this.valley) {
+      // 判定に使った予告点をひとまとめにする。多点攻撃も同じ瞬間に一度だけ鳴らす。
+      const pattern = this.stage?.pattern ?? (this.sweep ? 'sweep' : 'rain');
+      this.events.push({ kind:'blast', x:e.x, depth:e.depth, z:0, n:this.sweep ? VALLEY.sweep : VALLEY.flame,
+        color:'#fff', bossArt:{ pattern, marks:this.marks } });
     }
   }
 

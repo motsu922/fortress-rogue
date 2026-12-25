@@ -117,7 +117,7 @@ export function valleyGround(land: ValleyLand = 'meadow', arena?: number) {
   ctx.drawImage(small.canvas,0,0,w,h);
   // 道の奥を遠景になじませる。フレームごとのグラデーション作成を避ける。
   ctx.globalCompositeOperation='destination-in'; ctx.globalAlpha=1;
-  const fade = ctx.createLinearGradient(0,(312-NEAR)/UNIT,0,(475-NEAR)/UNIT);
+  const fade = ctx.createLinearGradient(0,(210-NEAR)/UNIT,0,(360-NEAR)/UNIT);
   fade.addColorStop(0,'white'); fade.addColorStop(1,'transparent');
   ctx.fillStyle=fade; ctx.fillRect(0,0,w,h);
   return ctx.canvas;
@@ -416,7 +416,7 @@ export function meadowProps(land: ValleyLand = 'meadow', theme: ValleyBackdrop =
     if (rng.next() < .72) add(rng.pick(bushes), x-33, rng.range(260,338), rng.range(.6,1.12));
     if (rng.next() < .55) add(rng.pick(trees), x, rng.range(338,431), rng.range(1.15,2.1));
   }
-  add(mill,309,272,1.32);
+  add(mill,167,272,1.32);
   add(trees[2],209,340,1.39);
   add(trees[1],114,346,1.66);
   add(bushes[1],360,254,.95);

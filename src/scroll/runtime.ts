@@ -30,7 +30,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
   const panel = byId('panel');
   const context = field.getContext('2d', { alpha: false })!;
   const party: readonly ValleyHero[] = stage?.party ?? PARTY;
-  const art = await loadMeadow(stage);
+  const art = await loadMeadow(stage,valley);
   if (signal.aborted) return;
   await document.fonts.load('40px "Mochiy Pop One"', '0123456789+').catch(() => undefined);
   const icons: { ids: string[]; size: number; cols: number } = await (await fetch(url('sprites/icons/skill_icons.json'), { signal })).json();
@@ -388,6 +388,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
       switch (e.kind) {
         case 'cut': sound.sound('shino_flash'); break;
         case 'meteor': sound.sound('explode_s'); break;
+        case 'blast': if (e.bossArt) sound.sound(e.bossArt.pattern==='sweep' ? 'slash' : 'explode_s'); break;
         case 'magic': sound.sound('magic_cast'); break;
         case 'spark': sound.sound('bow'); break;
         case 'slash': sound.sound('slash'); break;
