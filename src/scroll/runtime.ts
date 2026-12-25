@@ -38,7 +38,7 @@ interface MeadowOptions {
 /** 顔を赤く点滅させる、残りHPの割合（DECISIONS 723） */
 const LOW_HP = .3;
 /** public/ui/valley の部品。切り出しは tools/sprites/cut_valley_ui.py */
-const UI_ART = ['gauge','card','portrait','tile','round','cost','red','purple','pipon','pipoff','bar','hp','plate'];
+const UI_ART = ['gauge','card','portrait','tile','round','cost','red','purple','hp','plate'];
 /** 単体版とホームの試遊で、同じ戦場・操作・ダメージ表示を使う。 */
 export async function mountMeadow({ root, valley, sound, signal, home, fps, stage, backLabel, finish, orders = { styles: {}, skillAuto: false } }: MeadowOptions) {
   const byId = (id: string) => root.getElementById(id)!;
