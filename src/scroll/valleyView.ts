@@ -1,5 +1,5 @@
 import { clamp, type Point, type ScrollBattle, type Shot } from '../core/scrollBattle';
-import { PARTY, VALLEY } from '../data/scroll';
+import { VALLEY, type ValleyLand } from '../data/scroll';
 import { basicPoint, inSlash, type DrawnAttack } from '../core/drawnAttack';
 import { MeadowView } from './view';
 import { bank, meadowProps, NEAR, PERIOD, UNIT, valleyGround, type Prop } from './valleyArt';
@@ -27,8 +27,13 @@ function spot(c: Ctx, x: number, y: number, r: number, ink: string) {
 
 // 斜め上から投影した地面・ビルボード・照準はすべて同じカメラを使う。
 export class ValleyView extends MeadowView {
-  private groundArt = valleyGround();
-  private village = meadowProps();
+  private readonly groundArt;
+  private readonly village;
+  constructor(ctx: Ctx, art: MeadowView['art'], land: ValleyLand = 'meadow') {
+    super(ctx, art);
+    this.groundArt = valleyGround(land);
+    this.village = meadowProps(land);
+  }
   private silhouettes = new Map<HTMLCanvasElement, HTMLCanvasElement>();
   private focus = 572;
   private blurred = new Map<HTMLCanvasElement, HTMLCanvasElement>();
@@ -156,9 +161,9 @@ export class ValleyView extends MeadowView {
     c.lineWidth=weight; c.strokeStyle=stroke; c.stroke();
   }
 
-  private basicPath(s: DrawnAttack, flight?: number) {
+  private basicPath(g: ScrollBattle, s: DrawnAttack, flight?: number) {
     const c = this.ctx;
-    const ink = PARTY[s.owner].color;
+    const ink = g.heroes[s.owner].def.color;
     const at = (t: number) => project(basicPoint(s,t),this.focus,this.ground);
     const end = flight ?? 1, start = flight === undefined ? 0 : Math.max(0, end-.28);
     const p = at(end);
@@ -197,11 +202,13 @@ export class ValleyView extends MeadowView {
       c.save(); c.translate(p.x,p.y); c.rotate(.31); c.scale(1,.35);
       spot(c,r*.37,0,r*1.27,'#0b151ed6'); c.restore();
       if ('index' in b && b.hp) {
-        this.ring(b,34,'#142d3d36',PARTY[b.index].color+'a9',2);
+        if (b.shield) this.ring(b,290,'#51ccff1f','#73cfff',3);
+        if (b.buff) this.ring(b,41,'#ffd26240','#ffd262',3);
+        this.ring(b,34,'#142d3d36',b.def.color+'a9',2);
       }
     }
     if (g.warning) for (const mark of g.marks) {
-      const radius = g.gate ? VALLEY.flame : VALLEY.sweep;
+      const radius = g.sweep ? VALLEY.sweep : VALLEY.flame;
       this.ring(mark,radius,'#c308254a','#ffceb2',6);
       this.ring(mark,radius,'#ef19232e','#fa4436',3);
       this.ring(mark,radius*(1-g.warning/1.55),'#ff35263a','#ffc773',2);
@@ -210,7 +217,7 @@ export class ValleyView extends MeadowView {
     if (sight) {
       c.fillStyle='#0d102756';
       c.fillRect(0,0,c.canvas.width,c.canvas.height);
-      this.ring(sight.from,40,'#ffea822b',PARTY[sight.owner].color,4);
+      this.ring(sight.from,40,'#ffea822b',g.heroes[sight.owner].def.color,4);
       if (sight.kind === 'slash') {
         this.ring(sight.to,34,'#ff64852b','#fff0bb',3);
         for (const e of g.enemies) if (e.awake && e.hp && inSlash(sight,e)) {
@@ -220,10 +227,11 @@ export class ValleyView extends MeadowView {
     }
     for (const b of list) {
       const hero = 'index' in b;
+      if (!hero && b.frozen && b.hp) this.ring(b,45,'#7be1ff88','#d9ffff',3);
       const p = project({...b,z:0},this.focus,this.ground);
       c.save(); c.translate(round(p.x),round(p.y)); c.scale(p.k,p.k); c.translate(-round(b.x),-this.ground);
       const anim = this.anim(b, hero ? !b.grounded : b.tell > 0 || !!(b.boss && g.warning));
-      this.unit(b,hero ? PARTY[b.index].id : b.id,anim,hero,g.manual && b===g.hero,!hero && b.boss,b.x*.003);
+      this.unit(b,hero ? b.def.id : b.sprite,anim,hero,g.manual && b===g.hero,!hero && b.boss,b.x*.003);
       c.restore();
     }
   }
@@ -281,17 +289,18 @@ export class ValleyView extends MeadowView {
     this.camera = this.focus-640;
     c.imageSmoothingEnabled = false;
     this.scenery(c,false);
+    if (g.stage) { c.fillStyle=g.stage.tint; c.fillRect(0,0,1280,c.canvas.height); }
     this.actors(g);
     if (!g.sight) for (const h of g.heroes) if (h.pending) {
       c.save();
       c.globalAlpha = .45;
-      this.basicPath(h.pending);
+      this.basicPath(g,h.pending);
       c.restore();
     }
     for (const s of g.shots) this.projectile(s);
     for (const s of g.impacts) {
       if (s.orb) {
-        this.basicPath(s.orb,1-s.delay/s.orb.duration);
+        this.basicPath(g,s.orb,1-s.delay/s.orb.duration);
         continue;
       }
       this.ring(s,s.radius,'#f6872c36','#ffec8e',2);
@@ -320,14 +329,14 @@ export class ValleyView extends MeadowView {
     if (aim) {
       const start = project({...g.hero,z:g.hero.z+35},this.focus,this.ground);
       const p = project({...aim,z:0},this.focus,this.ground);
-      this.ring(aim,g.hero.index===2 ? 185 : 45,'#ffe97938','#fff6bd',3);
+      this.ring(aim,g.hero.def.art==='meteor' ? 185 : g.hero.def.art==='shield' ? 290 : g.hero.def.art==='burst' ? 335 : ['frost','drain'].includes(g.hero.def.art) ? 180 : 45,'#ffe97938','#fff6bd',3);
       c.strokeStyle='#fffaaf'; c.lineWidth=4;
       c.beginPath(); c.moveTo(start.x,start.y); c.lineTo(p.x,p.y); c.stroke();
       c.fillStyle='#fff'; c.fillRect(p.x-12,p.y-2,24,4); c.fillRect(p.x-2,p.y-12,4,24);
     }
     this.lighting(c);
     this.numbers.draw(c,dt,p=>project(p,this.focus,this.ground));
-    if (g.sight) this.basicPath(g.sight);
+    if (g.sight) this.basicPath(g,g.sight);
     if (g.combo >= 5) this.text(g.combo + ' HIT', 1173, 170, 30, '#ffed90', '#722339');
   }
 }

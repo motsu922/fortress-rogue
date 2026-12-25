@@ -10,7 +10,7 @@ import { loadPortrait } from './portrait';
 import { uiOffset } from './services';
 import { COLORS, sparkles, textJP } from './widgets';
 
-type Hero = PerformanceRow & Pick<TankState, 'defId'>;
+type Hero = PerformanceRow & Pick<TankState, 'defId'> & { skills?: number };
 type Ctx = CanvasRenderingContext2D;
 const TYPE = '"Hiragino Sans", "Yu Gothic", Meiryo, sans-serif';
 export const METRICS = [
@@ -202,10 +202,10 @@ function paintFrame(c: Ctx, heroes: Hero[], cuts: number[], place: number) {
     c.textAlign = 'left';
     c.font = `bold 21px ${TYPE}`;
     c.fillStyle = '#f5f1fc';
-    METRICS.forEach(([, label, color], j) => {
+    METRICS.forEach(([field, label, color], j) => {
       const y = metricY(j);
       emblem(c, x - 141, y, j, color);
-      c.fillText(label, x - 118, y);
+      c.fillText(field === 'chain' && hero.skills !== undefined ? '大技の回数' : label, x - 118, y);
       if (j < METRICS.length - 1) line(c, x - 154, y + ROW_GAP / 2, x + 154, y + ROW_GAP / 2, '#f7deff2a');
     });
     c.restore();
@@ -217,8 +217,8 @@ function statX(cuts: number[], i: number) {
 }
 
 /** 結果を表示するまで入力を1か所で受け、2回目以降のタップでは報酬を描き直さない。 */
-export function showVictory(scene: Phaser.Scene, team: TankState[], rows: PerformanceRow[], place: number, hasRewards: boolean, next: () => void, blocked: () => boolean) {
-  const heroes = team.map(t => ({ ...rows.find(r => r.id === t.id)!, defId: t.defId }));
+export function showVictory(scene: Phaser.Scene, team: readonly Pick<TankState, 'id' | 'defId'>[], rows: PerformanceRow[], place: number, hasRewards: boolean, next: () => void, blocked: () => boolean, skills?: readonly number[]) {
+  const heroes = team.map(t => ({ ...rows.find(r => r.id === t.id)!, defId: t.defId, skills:skills?.[t.id] }));
   const cuts = heroes.length === 3 ? [0, 410, 870, 1280] : heroes.map((_, i) => 1280 * i / heroes.length).concat(1280);
   const root = scene.add.container(0, 0).setName('victory-team');
   const key = 'result-victory';
@@ -260,7 +260,7 @@ export function showVictory(scene: Phaser.Scene, team: TankState[], rows: Perfor
       const text = textJP(scene, x + 149, metricY(j), '0', 34, COLORS.text,
         { fontFamily: 'Arial, sans-serif', fontStyle: 'bold italic', color, padding: { right: 5 } }).setOrigin(1, .5);
       root.add(text.setName(`victory-${hero.id}-${field}`));
-      counters.push({ text, value: hero[field] });
+      counters.push({ text, value: field === 'chain' ? hero.skills ?? hero.chain : hero[field] });
     });
     if (!hero.mvp) return;
     const medal = scene.add.container(x + (heroes.length === 3 ? 28 : 14), 358).setName('victory-mvp').setScale(1.6).setAlpha(0);

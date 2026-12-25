@@ -1,8 +1,26 @@
-// 横スクロール試作専用。既存のセーブや対戦補正には触れない。
+import type { BOSS_ARTS } from './bossArts';
+import type { GearFx } from './pilots';
+import type { TankId } from './tanks';
+
+export type BasicKind = 'slash' | 'arrow' | 'orb';
+export type ValleySkill = 'cut' | 'fan' | 'meteor' | 'shield' | 'heal' | 'frost' | 'burst' | 'rally' | 'drain';
+export interface ValleyHero {
+  id: TankId; name: string; hp: number; power: number; reach: number; interval: number;
+  skill: string; cd: number; color: string; basic: BasicKind; art: ValleySkill;
+  level?: number; speed?: number; gear?: GearFx; armor?: number; skillScale?: number; icon?: string;
+}
+export interface FoeStats { hp: number; power: number; speed: number; reach: number; radius: number; exp: number }
+export type ValleyLand = 'meadow' | 'autumn' | 'ruins' | 'ice' | 'ash';
+export interface ValleyStage {
+  land: ValleyLand;
+  name: string; party: ValleyHero[]; foes: Spawn[]; seed: number; goal: number; end: number;
+  bossName?: string; warning?: string; pattern?: (typeof BOSS_ARTS)[string]['pattern']; tint: string;
+}
+// 単体版とホームの試遊用。ストーリーでは編成から作る。
 export const PARTY = [
-  { id: 'shino', name: 'シノ', hp: 830, power: 43, reach: 124, interval: .42, skill: '紅月一閃', cd: 6, color: '#ff6485' },
-  { id: 'storm', name: 'ミント', hp: 560, power: 39, reach: 475, interval: .55, skill: '疾風連矢', cd: 7, color: '#60efbc' },
-  { id: 'vulcan', name: 'ルミナ', hp: 510, power: 46, reach: 406, interval: .85, skill: '隕石落とし', cd: 8, color: '#c998ff' },
+  { id: 'shino', basic: 'slash', art: 'cut', name: 'シノ', hp: 830, power: 43, reach: 124, interval: .42, skill: '紅月一閃', cd: 6, color: '#ff6485' },
+  { id: 'storm', basic: 'arrow', art: 'fan', name: 'ミント', hp: 560, power: 39, reach: 475, interval: .55, skill: '疾風連矢', cd: 7, color: '#60efbc' },
+  { id: 'vulcan', basic: 'orb', art: 'meteor', name: 'ルミナ', hp: 510, power: 46, reach: 406, interval: .85, skill: '隕石落とし', cd: 8, color: '#c998ff' },
 ] as const;
 
 export const FOES = {
@@ -25,7 +43,11 @@ export const PERKS = [
   { name: '盾の紋章', info: '受けるダメージ −40%' },
 ] as const;
 export interface Shelf { x: number; end: number; z: number }
-export interface Spawn { x: number; z: number; id: Foe }
+export interface Spawn {
+  x: number; z: number; id: Foe; sprite?: string; stats?: FoeStats; boss?: boolean;
+  /** 本編で報酬を持つ敵の出現順。道中の取り巻きには付けない。 */
+  rewardIndex?: number;
+}
 
 // 見下ろし版は地面の手前が負、奥が正。z はジャンプの高さにだけ使う。
 export const VALLEY = { front: -171, back: 190, sweep: 375, flame: 93, formation: [0, 123, -99] };

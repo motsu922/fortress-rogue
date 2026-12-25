@@ -14,7 +14,8 @@ import { TANKS } from '../data/tanks';
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { PLAYER_TEAM } from '../core/battle';
-import type { Battle } from '../core/battle';
+import type { ResultBattle as Battle } from '../core/battleResult';
+import { launchValley } from './valleyLaunch';
 import { battleGems, battleReward } from '../meta/rewards';
 import { judgeStars, recordStory } from '../meta/story';
 import { noteDaily } from '../meta/daily';
@@ -93,7 +94,7 @@ export class ResultScene extends Phaser.Scene {
     showVictory(this, result.displayTeam, result.performance, result.place, result.live, () => {
       button?.destroy();
       rewards();
-    }, () => this.comparing);
+    }, () => this.comparing, battle.valley?.skills);
     const button = statsButton(true);
   }
 
@@ -103,7 +104,7 @@ export class ResultScene extends Phaser.Scene {
     const win = battle.result === 'victory';
     const me = battle.tanks.find((t) => t.team === PLAYER_TEAM)!;
     // 混戦（DECISIONS 495）：順位（1〜4位）。2位は負けでも明るい色
-    const place = config.melee ? (battle.placements[PLAYER_TEAM] ?? 4) : 0;
+    const place = config.melee ? (battle.placements?.[PLAYER_TEAM] ?? 4) : 0;
     // チーム全体の戦績を合算
     const team = battle.tanks.filter((t) => t.team === PLAYER_TEAM);
     const s = team.reduce(
@@ -142,7 +143,7 @@ export class ResultScene extends Phaser.Scene {
     if (reward > 0) save.coins += reward;
     // ダイヤ（召喚の通貨）：ストーリーは初めてのクリア・★3、対戦は勝利（ランクで増える）、自由戦闘は勝利で少し。遠征は踏破の報酬で受け取る
     const live = config.mode === 'vsAi' && !auto;
-    const story = live && config.story ? judgeStars(config.story.stageId, { win, allAlive: team.every((t) => t.alive), turns: battle.turn }) : null;
+    const story = live && config.story ? judgeStars(config.story.stageId, { win, allAlive: team.every((t) => t.alive), turns: battle.turn, valley: battle.valley }) : null;
     const storyRec = story && config.story ? recordStory(save, config.story.stageId, story.stars) : null;
     const arenaRec = live && config.arena ? (config.arena.gate !== undefined ? recordGate(save, win) : recordArena(save, config.arena.tier, win)) : null;
     const meleeRec = live && config.melee ? recordMelee(save, place) : null;
@@ -219,8 +220,9 @@ export class ResultScene extends Phaser.Scene {
     title.setScale(1.8).setAlpha(0);
     this.tweens.add({ targets: rib, scaleX: 1, duration: 260, ease: 'Cubic.out' });
     this.tweens.add({ targets: title, scale: 1, alpha: 1, delay: 120, duration: 260, ease: 'Back.out' });
-    const advice = s.shots && acc < 50 ? '照準マークに指を滑らせて\n精密狙いで角度を微調整しよう'
-      : team.some(t => battle.defOf(t).intercept) ? '守護役の移動中に見える輪に\n守りたい仲間を入れよう'
+    const advice = battle.valley ? '顔をタップして手動に切り替え、赤い予告を避けよう'
+      : s.shots && acc < 50 ? '照準マークに指を滑らせて\n精密狙いで角度を微調整しよう'
+      : team.some(t => TANKS[t.defId].intercept) ? '守護役の移動中に見える輪に\n守りたい仲間を入れよう'
       : '味方を少し離して配置し\n範囲攻撃の巻き込みを防ごう';
     if (!win && !story) {
       textJP(this, 144, 63, advice, 18, COLORS.yellow, {lineSpacing: 4}).setName('defeat-advice');
@@ -228,8 +230,8 @@ export class ResultScene extends Phaser.Scene {
     const subLine = textJP(this, 640, 140, place ? (config.melee?.conquest ? '陣取りの結果' : place === 1 ? '最後まで生き残った' : '混戦の結果') : win ? '' : 'パーティが全滅した', 22, COLORS.text).setOrigin(0.5);
     // ストーリー：取った★と条件。対戦：ポイントの増減とランク
     if (story && config.story) {
-      const labels = ['勝利', '誰も倒れず', 'ターン内'];
-      const hint = BOSS_ARTS[config.story.stageId]?.hint ?? advice.replace('\n','');
+      const labels = ['勝利', '誰も倒れず', battle.valley ? battle.valley.goal+'秒以内' : 'ターン内'];
+      const hint = battle.valley ? advice : BOSS_ARTS[config.story.stageId]?.hint ?? advice.replace('\n','');
       subLine.setText(win ? '' : hint).setColor('#ffe099').setName('story-advice');
       if (win) story.checks.forEach((ok, k) => {
         const sx = 440 + k * 150;
@@ -254,10 +256,10 @@ export class ResultScene extends Phaser.Scene {
       if (meleeRec.rankUp) rankEmblem(this, 640 - subLine.width / 2 - 44, 140, rankIndex(meleeRec.points), 64).setName('melee-rankup-emblem');
       // 陣営ごとの順位（右上）
       const rows = this.add.container(1170, 42).setName('melee-placements');
-      Object.entries(battle.placements).sort((a, b) => a[1] - b[1]).forEach(([tm, pl], i) => {
+      Object.entries(battle.placements ?? {}).sort((a, b) => a[1] - b[1]).forEach(([tm, pl], i) => {
         const id = Number(tm);
         const name = id === PLAYER_TEAM ? 'あなた' : (config.melee?.names[id - 1] ?? `陣営${tm}`);
-        const points = battle.setup.conquest ? `　${battle.scores[id] ?? 0}点` : '';
+        const points = battle.setup?.conquest ? `　${battle.scores?.[id] ?? 0}点` : '';
         const row = textJP(this, 0, 20 * i, `${pl}位 ${TEAM_MARK[id]} ${name}${points}`, 16, MELEE.colors[id])
           .setOrigin(1, 0).setStroke('#1a0e06', 3);
         if (row.width > 244) row.setScale(244 / row.width, 1);
@@ -278,7 +280,14 @@ export class ResultScene extends Phaser.Scene {
       if (subLine.width > 1060) subLine.setScale(1060 / subLine.width);
     }
     // 勝利時は顔にかからないようチーム戦績を1行にまとめる。
-    const stats: [string, string][] = [
+    const stats: [string, string][] = battle.valley ? [
+      ['与ダメージ', String(s.damageDealt)],
+      ['回復量', String(result.performance.reduce((sum,r)=>sum+r.healed,0))],
+      ['防いだダメージ', String(result.performance.reduce((sum,r)=>sum+r.prevented,0))],
+      ['大技', battle.valley.skills.reduce((n,count)=>n+count,0)+'回'],
+      ['討伐数', String(battle.valley.kills)],
+      ['戦闘時間', Math.ceil(battle.valley.seconds - 1e-6)+'秒'],
+    ] : [
       ['与ダメージ', `${win ? result.performance.reduce((sum, row) => sum + row.dealt, 0) : s.damageDealt}`],
       ['命中率', `${acc}%（${s.hits}/${s.shots}）`],
       ['精密命中', `${s.perfectHits}`],
@@ -431,6 +440,7 @@ export class ResultScene extends Phaser.Scene {
 
   private retry() {
     const config = this.data0.config;
+    if (this.data0.battle.valley) { void launchValley(this, config); return; }
     if (config.event?.limited && config.event.limited !== liveOps().event?.id) { this.scene.start('EventHub'); return; }
     // 比較画面で付け替えた装備を、今のパーティでそのまま使う。
     const team = config.team.map(member => {

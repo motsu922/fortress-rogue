@@ -1,5 +1,5 @@
 import { FIXED_DT } from '../data/balance';
-import { GATES, PARTY, PERKS } from '../data/scroll';
+import { GATES, PARTY, PERKS, type ValleyHero, type ValleyStage } from '../data/scroll';
 import { ScrollBattle, clamp, type Point } from '../core/scrollBattle';
 import { loadMeadow, url, type MeadowSound } from './assets';
 import { MeadowView } from './view';
@@ -17,23 +17,27 @@ interface MeadowOptions {
   signal: AbortSignal;
   fps?: () => number;
   home?: () => void;
+  backLabel?: string;
+  stage?: ValleyStage;
+  finish?: (battle: ScrollBattle) => void;
 }
 
 /** 単体版とホームの試遊で、同じ戦場・操作・ダメージ表示を使う。 */
-export async function mountMeadow({ root, valley, sound, signal, home, fps }: MeadowOptions) {
+export async function mountMeadow({ root, valley, sound, signal, home, fps, stage, backLabel, finish }: MeadowOptions) {
   const byId = (id: string) => root.getElementById(id)!;
   const button = (id: string) => byId(id) as HTMLButtonElement;
   const field = byId('field') as HTMLCanvasElement;
   const panel = byId('panel');
   const context = field.getContext('2d', { alpha: false })!;
-  const art = await loadMeadow();
+  const party: readonly ValleyHero[] = stage?.party ?? PARTY;
+  const art = await loadMeadow(stage);
   if (signal.aborted) return;
   await document.fonts.load('40px "Mochiy Pop One"', '0123456789+').catch(() => undefined);
   const icons: { ids: string[]; size: number; cols: number } = await (await fetch(url('sprites/icons/skill_icons.json'), { signal })).json();
   if (signal.aborted) return;
   byId('world').classList.toggle('valley', valley);
-  let battle = new ScrollBattle(valley);
-  const view = valley ? new ValleyView(context, art) : new MeadowView(context, art);
+  let battle = new ScrollBattle(valley,stage);
+  const view = valley ? new ValleyView(context, art, stage?.land) : new MeadowView(context, art);
   const stick = byId('stick');
   let finger: number | undefined;
   const vertical = new Set<string>();
@@ -43,13 +47,20 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps }: Me
   let aimTouch: number | undefined;
   let pull: { id: number; x: number; y: number; owner: number; tapped?: number; button: boolean; drawn: boolean } | undefined;
   const left = new Set<number>(), right = new Set<number>(), hits = new Set<number>();
-  const members = PARTY.map((p, i) => {
+  if (stage) {
+    byId('world').classList.add('story');
+    byId('start').querySelector('div')!.textContent = '★ 勝利　★ 全員生存　★ ' + stage.goal + '秒以内';
+    byId('loot').hidden = true;
+  }
+  const members = party.map((p, i) => {
     const el = document.createElement('button');
     el.className = 'member';
+    el.dataset.hero = p.id;
     el.setAttribute('aria-label', p.name + 'を操作');
     el.style.setProperty('--ink', p.color);
     el.innerHTML = '<span class="crop"></span><span class="hp"><i></i></span><b>' + p.name + '</b>';
-    el.querySelector('.crop')!.append(art.images['face' + p.id]);
+    if (p.level) { const level=document.createElement('small'); level.textContent='Lv.'+p.level; el.append(level); }
+    el.querySelector('.crop')!.append(art.images['face' + p.id].cloneNode());
     byId('party').append(el);
     el.onclick = () => select(i);
     return el;
@@ -90,12 +101,12 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps }: Me
   }
   function select(i: number) {
     if (paused || battle.choosing || battle.state !== 'play' || (i >= 0 && !battle.heroes[i]?.hp)) return;
-    start(); clearControls(); battle.select(i); sound.sound('select');
-    announce(i < 0 ? '全員オート' : PARTY[i].name + (valley ? 'を操作　攻撃ボタンを引いて強さを調整' : 'を操作　攻撃は長押し・大技はドラッグで照準'), 2.7);
+    start(); clearControls(); battle.input({kind:'select',index:i}); sound.sound('select');
+    announce(i < 0 ? '全員オート' : party[i].name + (valley ? 'を操作　攻撃ボタンを引いて強さを調整' : 'を操作　攻撃は長押し・大技はドラッグで照準'), 2.7);
   }
   function restart() {
     clearControls();
-    battle = new ScrollBattle(valley); view.reset();
+    battle = new ScrollBattle(valley,stage); view.reset();
     started = false; paused = false; rest = 0; icon = -1; start(); overlay();
   }
   function pause() {
@@ -126,20 +137,21 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps }: Me
       PERKS.forEach((p, i) => buttons.push([p.name + '<small>' + p.info + '</small>', () => { g.choose(i); overlay(); }]));
     } else {
       sound.play(false);
+      if (finish) { finish(g); return; }
       sound.sound(g.state === 'won' ? 'reward' : 'defeat');
       const title = g.state === 'won' ? '風車の丘　踏破！' : '冒険終了';
       panel.innerHTML = '<h1>' + title + '</h1><p>' + fmt(g.time) + '　撃破 ' + g.kills + '体　最大 ' + g.best + ' HIT　' + g.coins + ' G</p>';
       for (const h of g.heroes) {
         const row = document.createElement('div'); row.className = 'result';
-        row.append(art.images['face' + PARTY[h.index].id].cloneNode());
-        for (const text of [PARTY[h.index].name, '与ダメ ' + h.damage.toLocaleString(), '被ダメ ' + h.hurt]) {
+        row.append(art.images['face' + party[h.index].id].cloneNode());
+        for (const text of [party[h.index].name, '与ダメ ' + h.damage.toLocaleString(), '被ダメ ' + h.hurt]) {
           const cell = document.createElement('span'); cell.textContent = text; row.append(cell);
         }
         panel.append(row);
       }
       buttons.push(['もう一度', restart]);
     }
-    if (home && next !== 'perk') buttons.unshift(['ホームへ', home]);
+    if (home && next !== 'perk') buttons.unshift([backLabel ?? 'ホームへ', home]);
     const footer = document.createElement('footer');
     for (const [i, [text, callback]] of buttons.entries()) {
       const el = document.createElement('button');
@@ -156,17 +168,19 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps }: Me
     icon = i;
     if (valley) {
       const image = byId('attack').querySelector('img')!;
-      image.src = [art.images.sword, art.images.arrow, art.images.orb][i].src;
-      image.classList.toggle('arrow',i === 1);
+      image.src = art.images[party[i].basic === 'slash' ? 'sword' : party[i].basic].src;
+      image.classList.toggle('arrow',party[i].basic === 'arrow');
     }
     const c = byId('skill').querySelector('canvas')!.getContext('2d')!;
     c.clearRect(0, 0, 96, 96);
-    if (i === 0) c.drawImage(art.images.iai, 0, 0, 96, 96);
+    const special = art.images['art'+party[i].id] ?? (party[i].id === 'shino' ? art.images.iai : undefined);
+    if (special) c.drawImage(special, 0, 0, 96, 96);
     else {
-      const k = icons.ids.indexOf(i === 1 ? 'wind_arrow' : 'meteor');
+      const own = icons.ids.indexOf(party[i].icon ?? '');
+      const k = own >= 0 ? own : icons.ids.indexOf(party[i].basic === 'arrow' ? 'wind_arrow' : 'meteor');
       c.drawImage(art.images.skills, k % icons.cols * icons.size, Math.floor(k / icons.cols) * icons.size, icons.size, icons.size, 0, 0, 96, 96);
     }
-    setText(byId('skill').querySelector('small')!, PARTY[i].skill);
+    setText(byId('skill').querySelector('small')!, party[i].skill);
   }
   function hud() {
     const g = battle;
@@ -184,13 +198,13 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps }: Me
       width(el.querySelector('i')!, h.hp / h.maxHp);
     });
     byId('stage').classList.toggle('danger', !!g.boss);
-    setText(byId('place'), g.boss ? GATES[g.gate].name + '　' + Math.ceil(g.boss.hp * 100 / g.boss.maxHp) + '%' : '風車の丘');
-    const ratio = g.travel / GATES[1].x;
+    setText(byId('place'), g.boss ? g.bossName + '　' + Math.ceil(g.boss.hp * 100 / g.boss.maxHp) + '%' : stage?.name ?? '風車の丘');
+    const ratio = g.travel / (stage?.end ?? GATES[1].x);
     width(byId('route').querySelector('i')!, g.boss ? g.boss.hp / g.boss.maxHp : ratio);
     byId('route').querySelector('span')!.style.left = roundPercent(ratio);
     setText(byId('loot').querySelector('span')!, String(g.coins));
-    setText(byId('meter').querySelector('span')!, 'Lv. ' + g.level + '　' + fmt(g.time));
-    width(byId('meter').querySelector('i')!, g.xp / g.goal);
+    setText(byId('meter').querySelector('span')!, stage ? fmt(g.time)+' / '+fmt(stage.goal) : 'Lv. ' + g.level + '　' + fmt(g.time));
+    width(byId('meter').querySelector('i')!, stage ? g.kills/g.enemies.length : g.xp / g.goal);
     setText(byId('meter').querySelector('b')!, '撃破 ' + g.kills + ' / ' + g.enemies.length);
     const msg = byId('message');
     // 奥側から跳ぶと頭が説明欄に届く。ボス予告は地面の円と併せて残す。
@@ -201,10 +215,10 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps }: Me
       const { owner, strength } = g.sight;
       const percent = Math.round(strength*100) + '%';
       msg.style.setProperty('--power',percent);
-      msg.style.setProperty('--ink',PARTY[owner].color);
+      msg.style.setProperty('--ink',party[owner].color);
       const label = g.heroes[owner].cooldown > .1 ? '次の一撃' : '通常攻撃';
-      setText(msg, PARTY[owner].name + '　' + label + '　強さ ' + percent + '　戻すと取消');
-    } else if (!msg.hidden) setText(msg, g.warning ? (valley && g.gate ? '赤い円の外へ逃げよう' : GATES[g.gate].warning) : message);
+      setText(msg, party[owner].name + '　' + label + '　強さ ' + percent + '　戻すと取消');
+    } else if (!msg.hidden) setText(msg, g.warning ? (stage ? stage.warning + (g.sweep ? '　ジャンプで回避' : '　赤い円から離れよう') : valley && g.gate ? '赤い円の外へ逃げよう' : GATES[g.gate].warning) : message);
     if (g.manual) {
       updateIcon();
       const cool = byId('skill').querySelector('strong')!;
@@ -260,8 +274,9 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps }: Me
     el.onpointerup = e => {
       if (!pull || pull.id !== e.pointerId) return;
       const { drawn, tapped, button } = pull;
-      if (drawn) battle.releaseBasic();
-      else if (button) battle.pressAttack();
+      if (drawn) {
+        if (battle.sight) battle.input({kind:'draw',shot:battle.sight});
+      } else if (button) battle.input({kind:'attack'});
       else if (tapped !== undefined) select(tapped);
       cancelPull();
     };
@@ -300,21 +315,21 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps }: Me
     const holds = key === 'left' ? left : key === 'right' ? right : key === 'attack' ? hits : null;
     if (holds) {
       if (down) holds.add(id); else holds.delete(id);
-      if (key === 'attack' && down) g.pressAttack();
+      if (key === 'attack' && down) g.input({kind:'attack'});
       byId(key).classList.toggle('press', !!holds.size);
       if (finger === undefined) g.axis = Number(!!right.size) - Number(!!left.size);
       g.attacking = !!hits.size;
     } else if (down) {
       if (key === 'jump' || key === 'down') {
         if (g.hero.grounded) sound.sound('jump');
-        g.jump(g.hero, key === 'down');
-      } else if (key === 'dash') g.dodge();
+        g.input({kind:key});
+      } else if (key === 'dash') g.input({kind:'dodge'});
       else if (key === 'skill' && !g.hero.skill && aimTouch === undefined) {
         aimTouch = id;
         aim = g.aim(g.hero);
       }
     } else if (key === 'skill' && aimTouch === id) {
-      g.skill(g.hero, aim); aim = undefined; aimTouch = undefined;
+      g.input({kind:'skill',at:aim}); aim = undefined; aimTouch = undefined;
     }
   }
 
@@ -376,7 +391,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps }: Me
         case 'magic': sound.sound('magic_cast'); break;
         case 'spark': sound.sound('bow'); break;
         case 'slash': sound.sound('slash'); break;
-        case 'boss': sound.sound('charge'); announce(GATES[e.n].name + ' が現れた！', 1.8); break;
+        case 'boss': sound.sound('charge'); announce(battle.bossName + ' が現れた！', 1.8); break;
         case 'perk': sound.sound('buff'); announce(PERKS[e.n].name + '　' + PERKS[e.n].info); break;
         case 'level': sound.sound('levelup'); announce('LEVEL UP!　Lv. ' + e.n + '　攻撃力アップ・HP回復', 1.6); break;
       }
@@ -386,12 +401,15 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps }: Me
   }
   let frame = 0;
   function draw(now: number) {
+    if (signal.aborted) return;
     frame = requestAnimationFrame(draw);
     const limit = started ? fps?.() : 24;
     if (limit && now - previous < 1000 / limit - 1) return;
     const dt = Math.min(.075, (now - previous) / 1000);
     previous = now;
-    if (!paused && battle.state === 'play') {
+    // 手動の大技はフレーム間の指離しで決着することもある。
+    if (battle.state !== 'play') { overlay(); return; }
+    if (!paused) {
       const scale = battle.sight ? 0 : aim ? .24 : 1;
       if (started) {
         rest += dt * scale;

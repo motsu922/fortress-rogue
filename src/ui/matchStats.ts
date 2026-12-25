@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
-import { PLAYER_TEAM, type Battle } from '../core/battle';
+import { PLAYER_TEAM } from '../core/battle';
+import type { ResultBattle as Battle } from '../core/battleResult';
 import type { PerformanceRow } from '../core/contrib';
 import { MOBS } from '../data/swarm';
 import { TANKS } from '../data/tanks';

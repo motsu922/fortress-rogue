@@ -26,7 +26,10 @@ button svg {width:55%;fill:currentColor}
 .member img {width:100%;height:100%;object-fit:cover;border-radius:50%;object-position:50% 8%}
 .member .crop {display:block;width:100%;height:100%;overflow:hidden;border-radius:50%}
 .member img {transform:scale(1.8);transform-origin:50% 14%}
-.member:first-child img {object-position:center;transform:scale(2.65);transform-origin:94% 39%}
+.story #route b {display:none}
+.story #place {font-size:22px;white-space:nowrap}
+.member small {position:absolute;left:-6px;bottom:5px;padding:0 5px;background:#181f37dc;border:1px solid #eed393;border-radius:9px;color:#ffe594;font:bold 16px/20px Arial}
+.member[data-hero=shino] img {object-position:center;transform:scale(2.65);transform-origin:94% 39%}
 .member b {position:absolute;left:0;right:0;bottom:-31px;font-size:18px;text-shadow:0 2px 2px #112132,0 0 4px #112132}
 .hp {position:absolute;left:0;bottom:-5px;width:100%;height:13px;background:#271928;border:2px solid #34232a;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px #ffe4a8}
 .hp i,#route i,#meter i {display:block;height:100%;background:linear-gradient(#c0ff76,#49da80 42%,#20a464);width:100%}

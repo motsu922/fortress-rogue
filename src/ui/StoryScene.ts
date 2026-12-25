@@ -12,6 +12,8 @@ import { portraitInBox, showPortraitFull } from './portrait';
 import { storyKeyIcon } from './storyKeyArt';
 import { audio } from '../audio/audio';
 import { REWARDS } from '../data/gacha';
+import { valleyGoal } from '../meta/valleyStory';
+import { storyTurnGoal } from '../data/swarm';
 import { storyGearRates } from '../meta/drops';
 import { PART_NAME, STORY, STORY_PARTS, STORY_REWARD, chapterOf, partOf, storyStage } from '../data/story';
 import type { StoryChapter, StoryStage } from '../data/story';
@@ -488,7 +490,7 @@ export class StoryScene extends Phaser.Scene {
     const nameMax = foeIcon.x - 22 - (PX + 46);
     if (fieldName.width > nameMax) fieldName.setScale(nameMax / fieldName.width);
     c.add(fieldName);
-    const goal = s.turnGoal;
+    const goal = storyTurnGoal(s.id, s.turnGoal, s.enemies);
     // 攻略のかぎ（DECISIONS 426）：かぎのアイコンの札・向いている仲間の顔・（初回は）ボスの大技・ひとこと1行
     const art = BOSS_ARTS[s.id];
     const dz = s.design;
@@ -603,7 +605,7 @@ export class StoryScene extends Phaser.Scene {
         // 目標のターン：砂時計＋大きな数
         c.add(uiIconOr(this, 'hourglass', x + 586, cy, 30));
         const n = textPX(this, x + 608, cy, `${goal}`, 20, got ? COLORS.yellow : 0xffe8b0).setOrigin(0, 0.5).setStroke('#0a0610', 4).setName('story-goal');
-        c.add([n, textJP(this, n.x + n.width + 6, cy, 'ターン以内', 18, tc).setOrigin(0, 0.5)]);
+        c.add([n, textJP(this, n.x + n.width + 6, cy, 'ターン以内　／　見下ろし '+valleyGoal(s.turnGoal)+'秒以内', 16, tc).setOrigin(0, 0.5)]);
       }
       if (got) {
         // 達成：緑の丸にチェック

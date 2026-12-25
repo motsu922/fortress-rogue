@@ -38,6 +38,17 @@ interface UnitView {
 type Ev = { type: string; [k: string]: unknown };
 type Damage = { unitId: number; sourceId: number; amount: number; hpAfter: number; linkedBy?: readonly number[] };
 
+/** 両方の戦闘で同じ基準を使う。新しく作った戦績の首位に印をつける。 */
+export function withMvp(rows: PerformanceRow[]) {
+  const score = (r: PerformanceRow) => r.dealt + r.prevented + r.chain + r.healed;
+  // 同点は与ダメージ、さらに同点は編成順。
+  if (rows.length) {
+    const best = rows.reduce((a, b) => score(b) > score(a) || (score(b) === score(a) && b.dealt > a.dealt) ? b : a);
+    best.mvp = true;
+  }
+  return rows;
+}
+
 export interface PerformanceRow {
   id: number;
   dealt: number;
@@ -282,13 +293,7 @@ export class ContribLedger {
       id, dealt: this.rawDealt.get(id) ?? 0, prevented: Math.round(this.rows.get(id)?.prevented ?? 0),
       chain: this.chain.get(id) ?? 0, healed: this.rawHealed.get(id) ?? 0, mvp: false,
     }));
-    const score = (r: PerformanceRow) => r.dealt + r.prevented + r.chain + r.healed;
-    // 同点は与ダメージ、さらに同点は編成順。
-    if (rows.length) {
-      const best = rows.reduce((a, b) => score(b) > score(a) || (score(b) === score(a) && b.dealt > a.dealt) ? b : a);
-      best.mvp = true;
-    }
-    return rows;
+    return withMvp(rows);
   }
 
   /** 戦闘の終わりにまとめる：奪った手番を HP に換算して、合計を出す */

@@ -1,5 +1,4 @@
 import type { Hero, Enemy, Point } from '../core/scrollBattle';
-import { FOES } from '../data/scroll';
 import { drawPopGlyphs, POP_CELL_H, POP_CELL_W, POP_CHARS, type PopPalette } from '../ui/popGlyphs';
 
 // 本編の PopNumber と同じ字形を Canvas から使用。単独版には Phaser を入れない。
@@ -92,7 +91,7 @@ export class DamagePopups {
       const { palette, height, duration, mini, crit, w } = damageStyle(p);
       if (t >= duration) continue;
       const b = p.target;
-      const z = b.z + ('index' in b ? 80 : FOES[b.id].radius * 2 + 12);
+      const z = b.z + ('index' in b ? 80 : b.stats.radius * 2 + 12);
       const pos = project({ x:b.x, z, depth:b.depth });
       if (pos.x < -42 || pos.x > 1322 || pos.y < 20) continue;
       const boss = 'boss' in b && b.boss;

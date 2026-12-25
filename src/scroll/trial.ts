@@ -5,8 +5,11 @@ import { settings } from '../ui/settings';
 import { battleDetail } from '../ui/power';
 import { mountMeadow } from './runtime';
 
-/** 本編の画面やセーブを作り直さずに、試遊中だけ別の描画面を載せる。 */
-export function playValley(): Promise<void> {
+import type { ValleyStage } from '../data/scroll';
+import type { ScrollBattle } from '../core/scrollBattle';
+
+/** 戦闘中だけ別の描画面を載せる。体験版と途中離脱は結果を渡さない。 */
+export function playValley(stage?: ValleyStage, backLabel = 'ホームへ'): Promise<ScrollBattle | undefined> {
   const host = document.createElement('div');
   host.id = 'valley-trial';
   const root = host.attachShadow({ mode: 'open' });
@@ -16,22 +19,24 @@ export function playValley(): Promise<void> {
   style.textContent = css;
   const back = document.createElement('button');
   back.id = 'trial-back';
-  back.textContent = '‹ ホームへ';
+  back.textContent = '‹ '+backLabel;
   root.append(style, ...page.body.children, back);
-  root.querySelector('#start div')!.textContent = '顔をタップで手動操作　・　体験版の報酬は本編に引き継がれません';
+  if (!stage) root.querySelector('#start div')!.textContent = '顔をタップで手動操作　・　体験版の報酬は本編に引き継がれません';
   if (!settings.bgm && !settings.sfx) root.getElementById('sound')!.hidden = true;
   document.body.append(host);
 
-  return new Promise<void>(resolve => {
+  return new Promise<ScrollBattle | undefined>(resolve => {
     const controller = new AbortController();
-    const home = () => {
+    const close = (battle?: ScrollBattle) => {
+      if (controller.signal.aborted) return;
       controller.abort();
       host.remove();
-      resolve();
+      resolve(battle);
     };
+    const home = () => close();
     back.onclick = home;
     void mountMeadow({
-      root, home, valley: true, signal: controller.signal,
+      root, home, valley: true, signal: controller.signal, stage, backLabel, finish: stage ? close : undefined,
       fps: () => battleDetail().cap || 60,
       // アプリでは既存の音量設定と iPhone の再生経路をそのまま使う。
       sound: {
@@ -45,7 +50,7 @@ export function playValley(): Promise<void> {
     }).catch(error => {
       if (controller.signal.aborted) return;
       console.error(error);
-      root.getElementById('loading')!.textContent = '読み込めませんでした。ホームからもう一度お試しください。';
+      root.getElementById('loading')!.textContent = '読み込めませんでした。戻ってもう一度お試しください。';
     });
   });
 }

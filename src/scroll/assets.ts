@@ -1,5 +1,5 @@
 import type { SpriteManifest } from '../rendering/spriteSheets';
-import { FOES, PARTY } from '../data/scroll';
+import { FOES, PARTY, type ValleyStage } from '../data/scroll';
 
 declare global {
   interface Window { meadowFiles?: Record<string, string> }
@@ -13,19 +13,24 @@ export const paths = {
 export const sounds = ['slash', 'shino_flash', 'explode_s', 'bow', 'levelup', 'jump', 'select', 'buff', 'reward', 'defeat', 'charge', 'magic_cast'] as const;
 type Sound = typeof sounds[number];
 
-export function sources(m: SpriteManifest) {
+export function sources(m: SpriteManifest, stage?: ValleyStage) {
   const files: Record<string, string> = { ...paths };
-  for (const p of PARTY) files['face' + p.id] = 'portraits/' + p.id + '.webp';
-  for (const id of [...PARTY.map(p => p.id), ...Object.keys(FOES)]) files[id] = 'sprites/' + m.units![id].file;
+  const party = stage?.party ?? PARTY;
+  for (const p of party) files['face' + p.id] = 'portraits/' + p.id + '.webp';
+  for (const p of stage?.party ?? []) {
+    if (p.icon && ['night_fireworks','smoke_flash','glen_roar','setsuna_howl'].includes(p.icon))
+      files['art'+p.id] = 'sprites/icons/icon_'+p.icon+'.webp';
+  }
+  for (const id of [...party.map(p => p.id), ...(stage ? stage.foes.map(f=>f.sprite ?? f.id) : Object.keys(FOES))]) files[id] = 'sprites/' + m.units![id].file;
   for (const id of ['slash', 'fire', 'magic', 'spark', 'gold', 'meteor', 'moon', 'dirt', 'holy']) files[id] = 'sprites/' + m.effects![id].file;
   for (const id of ['arrow', 'bomb', 'orb']) files[id] = 'sprites/' + m.projectiles![id].file;
   return files;
 }
 
-export async function loadMeadow() {
+export async function loadMeadow(stage?: ValleyStage) {
   const manifest: SpriteManifest = await (await fetch(url('sprites/manifest.json'))).json();
   const images: Record<string, HTMLImageElement> = {};
-  await Promise.all(Object.entries(sources(manifest)).map(async ([key, path]) => {
+  await Promise.all(Object.entries(sources(manifest,stage)).map(async ([key, path]) => {
     const image = new Image();
     image.src = url(path);
     await image.decode();

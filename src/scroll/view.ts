@@ -1,5 +1,4 @@
 import { clamp, type Body, type Enemy, type Point, type ScrollBattle, type ScrollEvent } from '../core/scrollBattle';
-import { PARTY } from '../data/scroll';
 import type { AnimName } from '../rendering/spriteSheets';
 import { type MeadowArt } from './assets';
 import { DamagePopups } from './damagePopups';
@@ -210,7 +209,7 @@ export class MeadowView {
     }
     for (const h of g.heroes) {
       const anim = this.anim(h, !h.grounded);
-      this.unit(h, PARTY[h.index].id, anim, true, g.manual && h === g.hero, false, h.index * .15);
+      this.unit(h, h.def.id, anim, true, g.manual && h === g.hero, false, h.index * .15);
     }
     for (const s of g.shots) {
       const arrow = s.kind === 'arrow' || s.kind === 'wind' || s.kind === 'stone';
@@ -235,7 +234,7 @@ export class MeadowView {
       const from = g.hero, y = this.ground - aim.z;
       c.lineWidth = 4; c.strokeStyle = '#fff6aa'; c.fillStyle = '#ffde692f';
       c.beginPath(); c.moveTo(from.x, this.ground - from.z - 40); c.lineTo(aim.x, y); c.stroke();
-      c.beginPath(); c.arc(aim.x, y, from.index === 2 ? 185 : 38, 0, tau); c.fill(); c.stroke();
+      c.beginPath(); c.arc(aim.x, y, from.def.art === 'meteor' ? 185 : 38, 0, tau); c.fill(); c.stroke();
       c.fillStyle = '#fff'; c.fillRect(aim.x - 15, y - 2, 30, 4); c.fillRect(aim.x - 2, y - 15, 4, 30);
     }
     c.restore();
