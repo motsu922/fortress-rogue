@@ -13,34 +13,42 @@ async function home(page: Page) {
 const launch = (page: Page) => page.touchscreen.tap(266, 255);
 const save = (page: Page) => page.evaluate(() => localStorage.getItem('fortress-rogue.save.v1'));
 
-test('三角陣をオートのまま引き直せる。中断では消費せず、離したときだけ発射する', async ({ page }) => {
+test('オート中も手動中も通常攻撃を引いて調整でき、指戻し・中断で照準を解除する', async ({ page }) => {
   await home(page);
   await launch(page);
   await page.locator('#go').tap();
-  const bow = page.locator('#formation');
-  await expect(bow).toContainText('引いて撃つ');
-  const pull = async () => {
-    await page.mouse.move(635, 225);
-    await page.mouse.down();
-    await page.mouse.move(555, 235, { steps: 3 });
-    await expect(bow).toContainText('強さ');
-    await expect(page.locator('#message')).toContainText('範囲内');
-  };
-  await pull();
-  await page.mouse.move(633, 225);
+  const gauge = page.locator('#message.drawing');
+  await page.mouse.move(617,202);
+  await page.mouse.down();
+  await page.mouse.move(529,202,{ steps:3 });
+  await expect(gauge).toContainText('シノ');
   await page.mouse.up();
-  await expect(bow).toContainText('引いて撃つ');
-  await pull();
-  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-  await page.mouse.up();
-  await page.getByRole('button', { name: '続ける' }).tap();
-  await expect(bow).toContainText('引いて撃つ');
-  await pull();
-  await page.mouse.up();
-  await expect(bow).toContainText('あと');
+  await expect(gauge).toHaveCount(0);
   await expect(page.locator('#mode')).toHaveText('AUTO');
+  for (const name of ['シノ','ミント','ルミナ']) {
+    await page.getByRole('button',{ name:name+'を操作' }).tap();
+    await expect(page.locator('#attack')).toBeVisible();
+    await expect(page.locator('.member.selected')).toHaveAccessibleName(name+'を操作');
+    const b = (await page.locator('#attack').boundingBox())!;
+    const x = b.x+b.width/2, y = b.y+b.height/2;
+    await page.mouse.move(x,y);
+    await page.mouse.down();
+    await page.mouse.move(x-44,y,{ steps:3 });
+    await expect(gauge).toContainText(name);
+    await expect(gauge).toContainText('強さ 34%');
+    await page.mouse.move(x-142,y);
+    await expect(gauge).toContainText('強さ 100%');
+    if (name==='シノ') {
+      await page.mouse.move(x-2,y);
+      await expect(gauge).toHaveCount(0);
+    }
+    if (name==='ミント') await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await page.mouse.up();
+    if (name==='ミント') await page.getByRole('button',{ name:'続ける' }).tap();
+    await expect(gauge).toHaveCount(0);
+  }
   await page.locator('#pause').tap();
-  await page.getByRole('button', { name: 'ホームへ' }).tap();
+  await page.getByRole('button',{ name:'ホームへ' }).tap();
   await expect(page.locator('#valley-trial')).toHaveCount(0);
 });
 

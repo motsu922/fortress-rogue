@@ -5,7 +5,6 @@ import { loadMeadow, url, type MeadowSound } from './assets';
 import { MeadowView } from './view';
 import { ValleyView } from './valleyView';
 import { drawPower } from '../ui/aimFine';
-import { triangleHit } from '../core/triangleShot';
 
 const setText = (el: Element, text: string) => { if (el.textContent !== text) el.textContent = text; };
 const width = (el: Element, ratio: number) => { (el as HTMLElement).style.width = Math.round(ratio * 100) + '%'; };
@@ -42,9 +41,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps }: Me
   let message = '', until = 0;
   let aim: Point | undefined;
   let aimTouch: number | undefined;
-  let pull: { id: number; x: number; y: number; tapped?: number; drawn: boolean; ready: boolean } | undefined;
-  const formation = byId('formation');
-  const formationText = formation.querySelector('span')!;
+  let pull: { id: number; x: number; y: number; owner: number; tapped?: number; button: boolean; drawn: boolean } | undefined;
   const left = new Set<number>(), right = new Set<number>(), hits = new Set<number>();
   const members = PARTY.map((p, i) => {
     const el = document.createElement('button');
@@ -89,12 +86,12 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps }: Me
     started = true;
     if (home) byId('trial-back').hidden = true;
     sound.play(true);
-    announce(valley ? '画面を左に引き、仲間と敵を囲んで離そう' : '顔をタップして操作を切り替えよう', 3.2);
+    announce(valley ? 'キャラを引いて離すと通常攻撃。長く引くほど強く！' : '顔をタップして操作を切り替えよう', 3.2);
   }
   function select(i: number) {
     if (paused || battle.choosing || battle.state !== 'play' || (i >= 0 && !battle.heroes[i]?.hp)) return;
     start(); clearControls(); battle.select(i); sound.sound('select');
-    announce(i < 0 ? '全員オート' : PARTY[i].name + (valley ? 'を操作　左スティックで移動・大技はドラッグ' : 'を操作　攻撃は長押し・大技はドラッグで照準'), 2.7);
+    announce(i < 0 ? '全員オート' : PARTY[i].name + (valley ? 'を操作　攻撃ボタンを引いて強さを調整' : 'を操作　攻撃は長押し・大技はドラッグで照準'), 2.7);
   }
   function restart() {
     clearControls();
@@ -120,8 +117,8 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps }: Me
       const movement = valley ? '左スティックで前後左右に移動' : '下矢印で足場から降りる';
       const keys = valley ? '矢印で移動　空白でジャンプ' : '← → 移動　↑ ジャンプ';
       panel.innerHTML = '<h1>ひとやすみ</h1><p>顔をタップで交代。「手動」を押すと全員オート</p>' +
-        (valley ? '<p>画面を引いて離すと、仲間と着弾点で囲んだ敵を攻撃</p><p>ボスの予告中は、足元に直撃させて大技を止めよう</p>' : '') +
-        '<p>攻撃は長押し。大技は狙って離すか、タップで発動</p><p>' + movement + '。回避中は無敵</p>' +
+        (valley ? '<p>キャラか攻撃ボタンを引いて、反対方向へ通常攻撃</p><p>短く引けば素早く、長く引けば強く。指を戻すと取消</p><p>攻撃ボタンのタップで近くの敵を狙う</p>' : '<p>攻撃は長押し</p>') +
+        '<p>大技は狙って離すか、タップで発動</p><p>' + movement + '。回避中は無敵</p>' +
         (home ? '' : '<p>1〜3 交代　0 オート　' + keys + '</p><p>Z 攻撃　X 大技　C 回避　Esc 一時停止</p>');
       buttons.push(['最初から', restart], ['続ける', pause]);
     } else if (next === 'perk') {
@@ -132,7 +129,6 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps }: Me
       sound.sound(g.state === 'won' ? 'reward' : 'defeat');
       const title = g.state === 'won' ? '風車の丘　踏破！' : '冒険終了';
       panel.innerHTML = '<h1>' + title + '</h1><p>' + fmt(g.time) + '　撃破 ' + g.kills + '体　最大 ' + g.best + ' HIT　' + g.coins + ' G</p>';
-      if (g.formations) panel.innerHTML += '<p>三角陣 ' + g.formations + '射　命中 延べ' + g.caught + '体　大技阻止 ' + g.interrupts + '回</p>';
       for (const h of g.heroes) {
         const row = document.createElement('div'); row.className = 'result';
         row.append(art.images['face' + PARTY[h.index].id].cloneNode());
@@ -158,6 +154,11 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps }: Me
     const i = battle.selected;
     if (icon === i) return;
     icon = i;
+    if (valley) {
+      const image = byId('attack').querySelector('img')!;
+      image.src = [art.images.sword, art.images.arrow, art.images.orb][i].src;
+      image.classList.toggle('arrow',i === 1);
+    }
     const c = byId('skill').querySelector('canvas')!.getContext('2d')!;
     c.clearRect(0, 0, 96, 96);
     if (i === 0) c.drawImage(art.images.iai, 0, 0, 96, 96);
@@ -192,30 +193,18 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps }: Me
     width(byId('meter').querySelector('i')!, g.xp / g.goal);
     setText(byId('meter').querySelector('b')!, '撃破 ' + g.kills + ' / ' + g.enemies.length);
     const msg = byId('message');
-    formation.hidden = !valley || !started || !!aim;
-    if (!formation.hidden) {
-      const s = g.sight;
-      formation.classList.toggle('wait', !g.canShoot);
-      formation.classList.toggle('draw', !!s);
-      setText(formationText, s ? '強さ ' + Math.round(s.power) + '％' :
-        g.recharge ? '三角陣　あと' + Math.ceil(g.recharge) + '秒' : '三角陣　引いて撃つ');
-    }
     // 奥側から跳ぶと頭が説明欄に届く。ボス予告は地面の円と併せて残す。
-    msg.hidden = !g.warning && (g.time >= until || (valley && g.heroes.some(h => h.hp && h.z > 64)));
-    msg.classList.toggle('warning', !!g.warning);
+    msg.hidden = !g.sight && !g.warning && (g.time >= until || (valley && g.heroes.some(h => h.hp && h.z > 64)));
+    msg.classList.toggle('warning', !!g.warning && !g.sight);
+    msg.classList.toggle('drawing', !!g.sight);
     if (g.sight) {
-      const shot = g.sight;
-      const count = g.enemies.filter(e => e.awake && e.hp && triangleHit(shot,e)).length;
-      const direct = g.warning && g.boss && triangleHit(shot, g.boss) === 'direct';
-      msg.hidden = false;
-      setText(msg, direct ? (shot.duration <= g.warning ? '直撃で大技を止める！' : '着弾が間に合わない！') :
-        '範囲内 ' + count + '体　離して発射・指を戻すと取消');
-    } else if (g.warning) {
-      const avoid = valley && g.gate ? '赤い円の外へ逃げよう' : GATES[g.gate].warning;
-      setText(msg, g.canShoot && !aim ? '三角陣をボスの足元に当てて阻止！' : avoid);
-    } else if (!msg.hidden) {
-      setText(msg, message);
-    }
+      const { owner, strength } = g.sight;
+      const percent = Math.round(strength*100) + '%';
+      msg.style.setProperty('--power',percent);
+      msg.style.setProperty('--ink',PARTY[owner].color);
+      const label = g.heroes[owner].cooldown > .1 ? '次の一撃' : '通常攻撃';
+      setText(msg, PARTY[owner].name + '　' + label + '　強さ ' + percent + '　戻すと取消');
+    } else if (!msg.hidden) setText(msg, g.warning ? (valley && g.gate ? '赤い円の外へ逃げよう' : GATES[g.gate].warning) : message);
     if (g.manual) {
       updateIcon();
       const cool = byId('skill').querySelector('strong')!;
@@ -241,39 +230,46 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps }: Me
   function cancelPull() {
     pull = undefined;
     battle.sight = undefined;
+    byId('attack').classList.remove('press');
   }
-  field.onpointerdown = e => {
-    if (aimTouch !== undefined || pull || paused || battle.choosing || battle.state !== 'play') return;
-    const [x,y] = point(e);
-    const h = view.pick(battle,x,y);
-    if (!started || !valley) {
-      if (h) select(h.index);
-      return;
-    }
-    field.setPointerCapture(e.pointerId);
-    if (!battle.canShoot && !h) return;
-    pull = { id:e.pointerId, x, y, tapped:h?.index, drawn:false, ready:battle.canShoot };
-  };
-  field.onpointermove = e => {
-    if (!pull || pull.id !== e.pointerId) return;
-    const [x,y] = point(e);
-    const dx = pull.x - x, dd = y - pull.y;
-    const power = drawPower(Math.hypot(dx,dd));
-    if (power && !pull.drawn && pull.ready) sound.sound('charge');
-    if (power) pull.drawn = true;
-    if (!pull.ready) return;
-    battle.drawBow(Math.atan2(dd,dx), power);
-  };
-  field.onpointerup = e => {
-    if (!pull || pull.id !== e.pointerId) return;
-    const tap = !pull.drawn ? pull.tapped : undefined;
-    battle.releaseBow();
-    cancelPull();
-    if (tap !== undefined) select(tap);
-  };
-  field.onpointercancel = field.onlostpointercapture = e => {
-    if (pull?.id === e.pointerId) cancelPull();
-  };
+  function bindPull(el: HTMLElement, attackButton: boolean) {
+    el.onpointerdown = e => {
+      if (aimTouch !== undefined || pull || paused || battle.choosing || battle.state !== 'play') return;
+      const [x,y] = point(e);
+      const tapped = attackButton ? undefined : view.pick(battle,x,y)?.index;
+      if (!started || !valley) {
+        if (tapped !== undefined) select(tapped);
+        return;
+      }
+      e.preventDefault();
+      el.setPointerCapture(e.pointerId);
+      if (attackButton) el.classList.add('press');
+      pull = { id:e.pointerId, x, y, owner:tapped ?? battle.selected, tapped, button:attackButton, drawn:false };
+    };
+    el.onpointermove = e => {
+      if (!pull || pull.id !== e.pointerId) return;
+      const [x,y] = point(e);
+      const dx = pull.x-x, dd = y-pull.y;
+      const power = drawPower(Math.hypot(dx,dd));
+      if (power && !pull.drawn) {
+        pull.drawn = true;
+        sound.sound('charge');
+      }
+      battle.drawBasic(pull.owner, Math.atan2(dd,dx), power);
+    };
+    el.onpointerup = e => {
+      if (!pull || pull.id !== e.pointerId) return;
+      const { drawn, tapped, button } = pull;
+      if (drawn) battle.releaseBasic();
+      else if (button) battle.pressAttack();
+      else if (tapped !== undefined) select(tapped);
+      cancelPull();
+    };
+    el.onpointercancel = el.onlostpointercapture = e => {
+      if (pull?.id === e.pointerId) cancelPull();
+    };
+  }
+  bindPull(field,false);
 
   function tilt(e: PointerEvent) {
     if (e.pointerId !== finger) return;
@@ -324,6 +320,10 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps }: Me
 
   for (const key of ['left', 'right', 'down', 'jump', 'dash', 'attack', 'skill']) {
     const el = byId(key);
+    if (valley && key === 'attack') {
+      bindPull(el,true);
+      continue;
+    }
     el.onpointerdown = e => {
       e.preventDefault(); el.setPointerCapture(e.pointerId);
       action(key, e.pointerId, true);
@@ -371,9 +371,6 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps }: Me
     if (previousHero !== battle.selected) clearControls();
     for (const e of battle.events) {
       switch (e.kind) {
-        case 'loose': sound.sound('bow'); break;
-        case 'triangle': sound.sound('magic_cast'); announce('三角陣　' + e.n + '体に命中', 1.4); break;
-        case 'interrupt': sound.sound('shino_flash'); announce('直撃！　大技を阻止', 1.8); break;
         case 'cut': sound.sound('shino_flash'); break;
         case 'meteor': sound.sound('explode_s'); break;
         case 'magic': sound.sound('magic_cast'); break;

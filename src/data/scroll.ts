@@ -30,11 +30,13 @@ export interface Spawn { x: number; z: number; id: Foe }
 // 見下ろし版は地面の手前が負、奥が正。z はジャンプの高さにだけ使う。
 export const VALLEY = { front: -171, back: 190, sweep: 375, flame: 93, formation: [0, 123, -99] };
 
-// 見下ろし版の三角陣。範囲は足元の座標で判定。数値は試遊用。
-export const TRIANGLE = {
-  reach: 635, directRadius: 68, edgeWidth: 15, recharge: 7,
-  direct: 350, inside: 152, minFlight: .18, maxFlight: .43,
-};
+// 見下ろし版の引いて撃つ通常攻撃。各区間は弱〜強の仮の値。
+export const BASIC_DRAW = {
+  damage: [.68, 2.15], recovery: [.58, 1.55],
+  slash: { reach: [60, 324], radius: 39 },
+  arrow: { reach: [130, 670], speed: [620, 1080] },
+  orb: { reach: [50, 600], radius: [53, 125], flight: [.18, .46] },
+} as const;
 
 // 高さは地面から。上段から下段へ飛び降りられる、片側通行の床。
 export function meadowRoute() {
