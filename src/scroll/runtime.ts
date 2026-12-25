@@ -479,7 +479,6 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
           } else if (e.damage) hit(4, 0, 'light');
           break;
         case 'boss': sound.sound('charge'); announce(battle.bossName + ' が現れた！', 1.8); break;
-        case 'energy': bar?.gain(e.helper ?? 0, e.n); break;
         case 'perk': sound.sound('buff'); announce(PERKS[e.n].name + '　' + perkInfo(e.n)); break;
         case 'level': sound.sound('levelup'); announce('LEVEL UP!　Lv. ' + e.n + '　攻撃力アップ・HP回復', 1.6); break;
       }

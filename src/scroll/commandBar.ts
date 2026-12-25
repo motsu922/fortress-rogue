@@ -147,17 +147,6 @@ export class CommandBar {
     this.picker.hidden = false;
     this.o.sound();
   }
-  /** 癖で増えたエネルギーを、その仲間の札の上に「＋1」と出す */
-  gain(index: number, n: number) {
-    const card = this.cards[index];
-    if (!card) return;
-    const old = card.box.querySelector('.gain'), sum = (Number(old?.textContent?.slice(1)) || 0) + n;
-    old?.remove();
-    const el = make('span', '＋' + sum);
-    el.className = 'gain';
-    el.onanimationend = () => el.remove();
-    card.box.append(el);
-  }
   close() { this.picking = undefined; this.picker.hidden = true; }
   /** 一時停止・画面回転・再戦で、押さえている技と一覧を戻す */
   cancel() { this.drop(); this.close(); }
