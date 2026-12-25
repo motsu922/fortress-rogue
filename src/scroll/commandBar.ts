@@ -7,7 +7,8 @@ import { waitFor } from '../core/valleyPowers';
 interface Options {
   root: HTMLElement;
   battle: () => ScrollBattle;
-  face: (index: number) => HTMLElement;
+  /** 顔・Lv・HP・名前の表示。札の先頭へ移し、押すと作戦を選ぶ */
+  member: (index: number) => HTMLButtonElement;
   icon: (canvas: HTMLCanvasElement, move: ValleyMove) => void;
   /** 指示を出せる状態か（一時停止・決着後は受け付けない） */
   ready: () => boolean;
@@ -49,8 +50,9 @@ export class CommandBar {
       const box = make('div');
       box.className = 'command';
       box.dataset.hero = h.def.id;
-      const style = this.button('style', '', () => this.open(i));
-      style.append(o.face(i), make('b'));
+      const style = o.member(i);
+      style.classList.add('style');
+      style.append(make('em'));
       box.append(style);
       const skills = (h.def.kit?.moves ?? []).slice(1).map((move, k) => this.skill(box, i, k + 1, move));
       o.root.append(box);
@@ -187,7 +189,7 @@ export class CommandBar {
       const h = g.heroes[i], s = STYLES[h.style];
       c.box.classList.toggle('down', !h.hp);
       c.style.disabled = !h.hp;
-      text(c.style.querySelector('b')!, s.name);
+      text(c.style.querySelector('em')!, s.name);
       c.style.style.setProperty('--ink', s.color);
       const label = h.def.name + 'の作戦　' + s.name;
       if (c.style.getAttribute('aria-label') !== label) c.style.setAttribute('aria-label', label);

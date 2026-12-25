@@ -89,18 +89,6 @@ it('守る：受けるダメージが減り、敵を引きつける。攻める�
   expect(dealt('attack') / dealt('balance')).toBeCloseTo(STYLES.attack.deal, 1);
 });
 
-it('回復：通常攻撃で弱った仲間が回復する。状態異常：通常攻撃で毒と鈍足が付く', () => {
-  const g = start();
-  g.input({ kind: 'style', index: 0, style: 'heal' });
-  run(g, 60, () => g.heroes[0].healed > 0);
-  expect(g.heroes[0].healed).toBeGreaterThan(0);
-  const p = start();
-  p.input({ kind: 'style', index: 0, style: 'ailment' });
-  const sick = () => p.enemies.some(e => e.hp > 0 && p.links.poisoned(e) && e.slow > 0);
-  run(p, 60, sick);
-  expect(sick()).toBe(true);
-});
-
 it('作戦・技の指示・おまかせの切り替えを記録から同じ結果に再計算できる', () => {
   const g = start('1-2');
   g.input({ kind: 'style', index: 1, style: 'guard' });

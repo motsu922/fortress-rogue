@@ -22,13 +22,13 @@ test('戦いはオート。作戦と技を札で指示でき、一時停止・�
   await expect(page.locator('#mode')).toHaveText('技 指示');
   // 作戦：1人だけ変える → 全員を変える
   await page.getByRole('button',{ name:'ミントの作戦　バランス' }).tap();
-  await expect(page.locator('.choice')).toHaveCount(6);
+  await expect(page.locator('.choice')).toHaveCount(4);
   await page.getByRole('button',{ name:'作戦　守る', exact:true }).tap();
   await expect(page.locator('#picker')).toBeHidden();
-  await expect(page.locator('.command .style b')).toHaveText(['バランス','守る','バランス']);
+  await expect(page.locator('.command .member em')).toHaveText(['バランス','守る','バランス']);
   await page.getByRole('button',{ name:'全員の作戦を選ぶ' }).tap();
   await page.getByRole('button',{ name:'作戦　遠くから', exact:true }).tap();
-  await expect(page.locator('.command .style b')).toHaveText(['遠くから','遠くから','遠くから']);
+  await expect(page.locator('.command .member em')).toHaveText(['遠くから','遠くから','遠くから']);
   // 技：押すと指示（撃てるまで予約の印）、もう一度で取消。すぐ撃てたときは印が消えるので押し直す。長押しは説明だけ
   await expect(page.locator('.command .order.cool')).toHaveCount(0);
   const handle = (await page.locator('.command .order').last().elementHandle())!;
@@ -52,7 +52,7 @@ test('戦いはオート。作戦と技を札で指示でき、一時停止・�
   await page.getByRole('button',{ name:'ホームへ' }).tap();
   await launch(page);
   await page.locator('#go').tap();
-  await expect(page.locator('.command .style b')).toHaveText(['遠くから','遠くから','遠くから']);
+  await expect(page.locator('.command .member em')).toHaveText(['遠くから','遠くから','遠くから']);
   await expect(page.locator('#mode')).toHaveText('技 おまかせ');
 });
 

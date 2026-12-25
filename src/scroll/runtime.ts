@@ -35,6 +35,8 @@ interface MeadowOptions {
   finish?: (battle: ScrollBattle) => void;
 }
 
+/** public/ui/valley の部品。切り出しは tools/sprites/cut_valley_ui.py */
+const UI_ART = ['gauge','card','portrait','tile','round','cost','red','purple','pipon','pipoff','bar','hp','plate'];
 /** 単体版とホームの試遊で、同じ戦場・操作・ダメージ表示を使う。 */
 export async function mountMeadow({ root, valley, sound, signal, home, fps, stage, backLabel, finish, orders = { styles: {}, skillAuto: false } }: MeadowOptions) {
   const byId = (id: string) => root.getElementById(id)!;
@@ -49,6 +51,11 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
   const icons: { ids: string[]; size: number; cols: number } = await (await fetch(url('sprites/icons/skill_icons.json'), { signal })).json();
   if (signal.aborted) return;
   byId('world').classList.toggle('valley', valley);
+  if (valley) {
+    // 画面部品の絵（DECISIONS 722）。影の中の style からは相対パスが解けないので、ここで渡す。
+    for (const el of [byId('world'), root.getElementById('trial-back')]) for (const id of UI_ART) el?.style.setProperty('--' + id, 'url("' + new URL(url('ui/valley/' + id + '.png'), document.baseURI).href + '")');
+    await document.fonts.load('20px "DotGothic16"', 'あ').catch(() => undefined);
+  }
   let battle = new ScrollBattle(valley,stage);
   const view = valley ? new ValleyView(context, art, stage?.land, stage) : new MeadowView(context, art);
   let bar: CommandBar | undefined;
@@ -530,7 +537,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
   applyOrders();
   if (valley) bar = new CommandBar({
     root: byId('command'), battle: () => battle, ready: playing,
-    face: i => members[i].querySelector('.crop')!.cloneNode(true) as HTMLElement,
+    member: i => members[i],
     icon: (canvas, move) => drawIcon(canvas, move.icon),
     style: (index, style) => {
       battle.input({ kind:'style', index, style });

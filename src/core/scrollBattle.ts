@@ -48,7 +48,7 @@ export interface Hero extends Body {
   /** 癖で得たエネルギーの合計と、1に満たない端数 */
   gained: number; saved: number;
   /** いま使っている技の番号（動きの絵を選ぶ） */
-  castSlot: number; styleWait: number;
+  castSlot: number;
   fx:HeroState; form:boolean; wait:number[]; dashTime:number;
   def: ValleyHero; healed: number; prevented: number; shield: number; buff: number;
   pending?: DrawnAttack;
@@ -188,7 +188,7 @@ export class ScrollBattle {
       ...makeValleyHero(effectiveTankDef(p.id)),hp:p.hp,color:p.color,
     })) : PARTY);
     this.heroes = party.map((p, index) => ({
-      fx:heroState(),form:false,wait:[],dashTime:0,style:'balance' as BattleStyle,styleWait:0, gained:0, saved:0, castSlot:0,
+      fx:heroState(),form:false,wait:[],dashTime:0,style:'balance' as BattleStyle,gained:0, saved:0, castSlot:0,
       ...body(386 - 114 * index, 0, p.hp, 1), index, def:p, vz:0, grounded:true, skill:index*1.4,
       damage:0, links:0, chainDamage:0, encore:false, recover:0, mvx:0, mvd:0, hurt:0, kills:0, healed:0, prevented:0, shield:0, buff:0,
       evade:0, dash:0, skills:0, dashX:0, dashDepth:0,
@@ -378,7 +378,6 @@ export class ScrollBattle {
   private styleBias(h: Hero, e: Enemy) {
     switch (h.style) {
       case 'attack': return (e.hp / e.maxHp - 1) * 160;
-      case 'ailment': return this.powers.debuffs(e) ? 200 : 0;
       // 仲間に迫っている敵から止める。
       case 'guard': return Math.min(...this.heroes.filter(a => alive(a) && a !== h).map(a => near(a, e)), 400) * .5;
       default: return 0;
@@ -427,7 +426,6 @@ export class ScrollBattle {
     this.chain = 2;
     this.best = Math.max(this.best, ++this.combo);
     this.damageEvent(e, amount, crit||head);
-    if (move && move === normal(h)) this.styleHit(h, e, amount);
     if (alive(e)) return;
     e.tell = 0;
     this.powers.slain(e,h);
@@ -467,19 +465,6 @@ export class ScrollBattle {
         hero.skill = 0;
       }
       this.choosing = 6;
-    }
-  }
-
-  /** 通常攻撃が当たったときの作戦の効果 */
-  private styleHit(h: Hero, e: Enemy, amount: number) {
-    if (h.style === 'heal' && h.styleWait <= 0) {
-      const ally = this.heroes.filter(a => alive(a) && a.hp < a.maxHp).sort((a, b) => a.hp/a.maxHp - b.hp/b.maxHp)[0];
-      if (!ally) return;
-      h.styleWait = STYLE_FX.heal.wait;
-      this.powers.heal(h, ally, ally.maxHp * STYLE_FX.heal.rate, true);
-    } else if (h.style === 'ailment' && alive(e)) {
-      this.links.slow(e, STYLE_FX.ailment.slow);
-      this.links.infect(e, h, amount * STYLE_FX.ailment.poison, STYLE_FX.ailment.turns);
     }
   }
 
@@ -746,7 +731,6 @@ export class ScrollBattle {
     h.shield = Math.max(0,h.shield-DT);
     h.buff = Math.max(0,h.buff-DT);
     h.recover = Math.max(0,h.recover-DT);
-    h.styleWait = Math.max(0,h.styleWait-DT);
     if (h.pending) {
       // 発射まで足元を動かさない。オートの行動で引いた一撃を上書きしない。
       this.land(h);

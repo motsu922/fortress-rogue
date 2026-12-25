@@ -58,6 +58,7 @@ const breathFrames:Record<string,readonly number[]> = {
 export class ValleyView extends MeadowView {
   /** 引っ張っている技ボタンの英雄と技 */
   aimSlot?:number; aimHero?:number;
+  protected override face = 'bold $px "DotGothic16", sans-serif';
   private readonly terrain;
   private readonly field?:ThreeField;
   private readonly magic: ValleyMagic;
@@ -537,7 +538,7 @@ export class ValleyView extends MeadowView {
     c.fillStyle = '#1b2036e8'; c.strokeStyle = a.color; c.lineWidth = 2.5;
     c.beginPath(); c.moveTo(x-12,y-12); c.lineTo(x+12,y-12); c.lineTo(x+12,y+3); c.lineTo(x,y+14); c.lineTo(x-12,y+3); c.closePath();
     c.fill(); c.stroke();
-    c.fillStyle = a.color; c.font = 'bold 15px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = a.color; c.font = 'bold 15px "DotGothic16", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText(a.name[0], x, y-2);
     c.restore();
   }

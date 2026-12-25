@@ -106,7 +106,7 @@ export class DamagePopups {
       const pos = project({ x: n.at.x, z: n.at.z + n.lift, depth: n.at.depth });
       if (pos.x < -42 || pos.x > 1322 || pos.y < 20) continue;
       c.save(); c.globalAlpha = Math.min(1, (1.1 - t) / .25);
-      c.font = 'bold ' + n.size + 'px sans-serif'; c.textAlign = 'center'; c.lineWidth = n.size / 4; c.lineJoin = 'round';
+      c.font = 'bold ' + n.size + 'px "DotGothic16", sans-serif'; c.textAlign = 'center'; c.lineWidth = n.size / 4; c.lineJoin = 'round';
       c.strokeStyle = '#2b2434'; c.fillStyle = n.color;
       c.strokeText(n.text, pos.x, pos.y - 14 - t * 20); c.fillText(n.text, pos.x, pos.y - 14 - t * 20);
       c.restore();

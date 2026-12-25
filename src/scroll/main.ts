@@ -1,5 +1,6 @@
 import './meadow.css';
 import '@fontsource/mochiy-pop-one/latin-400.css';
+import '@fontsource/dotgothic16';
 import { MeadowSound } from './assets';
 import { mountMeadow } from './runtime';
 

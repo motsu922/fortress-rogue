@@ -81,7 +81,7 @@ export class ValleyPowers extends ValleyEffects {
     const e=this.g.energy;
     // 共有エネルギー：指示された技を優先し、ふだんは強い技の分までためる。
     if(e!==undefined && (this.g.heroes.some(a=>a.order) || e<ENERGY.autoSave && ally.hp/ally.maxHp>.55)) return false;
-    const need=ally.hp/ally.maxHp<(h.style==='heal'?.95:.85);
+    const need=ally.hp/ally.maxHp<.85;
     // 優先順位は状況で変わる。準備技を使った直後に条件を満たした大技を選べる。
     let choice=-1, score=-99;
     for(let i=1;i<moves.length;i++) {
@@ -126,8 +126,6 @@ export class ValleyPowers extends ValleyEffects {
     const w=m.w,a=w.warhead;
     switch(h.style) {
       case 'guard': return !!(w.teamShield||w.selfShield||w.entryShield||a.wall||a.vineWall||a.shield||a.buff?.shield||w.instant?.kind==='sanctuary');
-      case 'heal': return !!(a.heal||a.zone?.kind==='heal'||w.cast==='rescue');
-      case 'ailment': return !!(a.poison||a.snare||a.vuln||a.freeze||a.sleep||a.root||a.magnetize||a.zone?.kind==='miasma');
       case 'attack': return m.power>0 && !isSelf(m) && !a.heal && !a.buff;
       default: return false;
     }

@@ -8,6 +8,8 @@ const tau = PI * 2;
 interface Fx extends ScrollEvent { age: number }
 export class MeadowView {
   protected fx: Fx[] = [];
+  /** 戦場に描く文字の書体。$ は大きさ */
+  protected face = '900 $px "Arial Black", "Yu Gothic UI", sans-serif';
   protected numbers = new DamagePopups();
   protected clock = 0;
   camera = 0;
@@ -28,7 +30,7 @@ export class MeadowView {
 
   protected text(str: string, x: number, y: number, size: number, color = '#fff', edge = '#291b32') {
     const c = this.ctx;
-    c.font = '900 ' + size + 'px "Arial Black", "Yu Gothic UI", sans-serif';
+    c.font = this.face.replace('$', String(size));
     c.lineJoin = 'round';
     c.lineWidth = 5; c.textAlign = 'center'; c.strokeStyle = edge; c.fillStyle = color;
     c.strokeText(str, round(x), round(y)); c.fillText(str, round(x), round(y));
