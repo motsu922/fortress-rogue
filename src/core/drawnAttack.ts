@@ -44,21 +44,33 @@ export function planBasic(h: Hero, angle: number, power: number, travel: number,
   const t = Math.min(1, Math.max(0, power / POWER_MAX));
   const kind = basicKind(h), move = normal(h);
   const leap = move?.w.leap && move.w.mastery ? 1.1 : 1;
-  const lift = liftAt(terrain, h);
+  // 山なりだけは絶対高度を積分。直進と斬撃の高さは常に足元を基準にする。
+  const lift = isArc(kind) ? liftAt(terrain,h) : 0;
   const from = { x: h.x, depth: h.depth, z: h.z + lift + 37 };
   const dx = Math.cos(angle), dd = Math.sin(angle);
   let reach = lerp(D[kind].reach, t) * ((move?.w.iaiBodies ?? 6) / 6) * leap, duration = 0, gravity = 0;
   if (kind === 'arrow' || kind === 'orb') {
     const cfg = D[kind];
     gravity = cfg.gravity;
-    // 平地の飛距離から着地点の高さを見て、もう一度計算する（坂はゆるいので2回で十分）。
-    const flat = reach;
-    let landing = 0;
-    for (let i = 0; i < 2; i++) {
-      const b = ballistic(flat, cfg.angle, gravity, from.z - landing);
-      reach = b.range; duration = b.time;
-      landing = liftAt(terrain, { x: h.x + dx * reach, depth: h.depth + dd * reach });
-    }
+    const flat=reach;
+    const b=ballistic(flat,cfg.angle,gravity,0);
+    const vx=flat/b.time, vy=gravity*b.time*.5;
+    if(terrain.slope || terrain.hills.length) {
+      // 同じ坂を上る時と下る時で着弾地点が変わる。下降中に地面を横切る時刻を二分探索。
+      const z=(time:number)=>from.z+time*(vy-gravity*time*.5);
+      const floor=(time:number)=>liftAt(terrain,{
+        x:Math.max(36,Math.min(edge+85,h.x+dx*vx*time)),
+        depth:Math.max(VALLEY.front,Math.min(VALLEY.back,h.depth+dd*vx*time)),
+      });
+      let lo=0, hi=ballistic(flat,cfg.angle,gravity,from.z+64).time;
+      for(let i=0;i<16;i++) {
+        const mid=(lo+hi)*.5;
+        if(z(mid)>floor(mid)) lo=mid;
+        else hi=mid;
+      }
+      duration=(lo+hi)*.5;
+    } else duration=ballistic(flat,cfg.angle,gravity,from.z).time;
+    reach=vx*duration;
   }
   const to = { x: h.x + dx * reach, depth: h.depth + dd * reach, z: 0 };
   if (kind !== 'bullet') {
@@ -66,8 +78,7 @@ export function planBasic(h: Hero, angle: number, power: number, travel: number,
     to.x = Math.max(left, Math.min(edge + 85, to.x));
     to.depth = Math.min(VALLEY.back, Math.max(VALLEY.front, to.depth));
   }
-  // 直進の弾は狙った先の胸の高さへ。高台から撃つと下りの射線になる。山なりは地面に落ちる。
-  to.z = kind === 'bullet' ? liftAt(terrain, to) + 37 : kind === 'slash' ? 0 : liftAt(terrain, to);
+  to.z = kind==='bullet' ? 37 : kind==='slash' ? 0 : liftAt(terrain,to);
   if (kind === 'bullet') duration = reach / lerp(D.bullet.speed, t);
   return {
     kind, owner: h.index, from, to, strength: t, angle, power, gravity,
@@ -76,6 +87,13 @@ export function planBasic(h: Hero, angle: number, power: number, travel: number,
     radius: kind === 'slash' ? D.slash.radius : kind === 'arrow' || kind === 'orb' ? lerp(D[kind].radius, t) : 4,
     duration,
   };
+}
+
+/** 同じ角度で高低差を越えて届く初速に必要な、平地での飛距離。 */
+export function flatRange(kind:DrawnAttack['kind'],distance:number,drop:number) {
+  if(kind!=='arrow'&&kind!=='orb') return distance;
+  const angle=D[kind].angle*Math.PI/180;
+  return distance*distance/Math.max(1,distance+drop/Math.tan(angle));
 }
 
 /** オートの一撃で、平地の飛距離 distance に届く強さ。 */
@@ -98,6 +116,7 @@ export function inSlash(s: DrawnAttack, e: Enemy) {
 export function basicPoint(s: DrawnAttack, fraction: number): Position {
   const t = Math.max(0, Math.min(1, fraction));
   const {from,to} = s;
+  if(t===1) return {...to};
   const d = s.duration;
   return {
     x:from.x+(to.x-from.x)*t, depth:from.depth+(to.depth-from.depth)*t,

@@ -3,6 +3,7 @@ import { applyLevel } from '../core/battle';
 import type { Difficulty } from '../core/types';
 import type { ScrollBattle } from '../core/scrollBattle';
 import { dropLevel, legendChance, rollDrop, type GearDrop } from './drops';
+import { slopingField } from '../data/valleySlopes';
 import { BOSS_ARTS } from '../data/bossArts';
 import { makeValleyHero } from '../data/valleyKit';
 import { FIELD_FOES, FOES, PACE, type FoeAi, type FoeStats, type Foe, type Spawn, type ValleyHero, type ValleyStage, type ValleyLand, type ValleyBackdrop } from '../data/scroll';
@@ -103,6 +104,7 @@ export function makeValleyStage(save: SaveData, stageId: string, seed: number): 
   }
   const backdrop = (boss && ARENAS[chapter]) || LOCATIONS[stage.stageId] || 'dayMeadow';
   return { name:stageId+'　'+stage.name,party,foes,seed,end,goal:valleyGoal(stage.turnGoal),
+    terrain:slopingField(stage.stageId,chapter),
     panorama:boss ? 'boss'+String(chapter).padStart(2,'0') : backdrop,
     backdrop, land:LANDS[backdrop],
     bossName:boss?.title,warning:boss?.name,pattern:boss?.pattern,tint:TINT[stage.stageId] ?? '#0000' };

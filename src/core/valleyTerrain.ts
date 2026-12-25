@@ -1,6 +1,6 @@
 /**
  * 見下ろし戦闘の岩・壁・高台（DECISIONS 717）。描画に依存しない。数値はすべて仮。
- * DECISIONS 719 で戦場は平らに戻し、今はどのステージにも置かない（仕組みだけ残す）。
+ * DECISIONS 720。歩ける起伏は地面全体の断面から作る。従来の障害物と丸い高台は置かない。
  * - 直進の弾（弾丸系・敵の石・連射の風）は岩の上端より低いと止まる。山なりは越える。
  * - 高台の上は地面が高い。高い所から撃つ山なりは遠くまで届き、直進の弾は低い岩を越える。
  * - 体は岩に入れず、外へ押し出す。空を飛ぶ敵は岩を無視する。
@@ -12,8 +12,27 @@ type Spot = { x: number; depth?: number };
 export const HILL_TOP = .55;
 export const EMPTY_TERRAIN: ValleyTerrain = { walls: [], hills: [] };
 
-/** 高台の高さ。中心の平らな所は h、縁へ向かってなめらかに下がる坂。 */
+// 左右は隣接する4断面の三次補間、前後は端で滑らかに傾きが0になる補間。
+// 歩行、投射、地面の頂点、照準の逆投影でこの同じ関数を通す。
+export function surfaceHeight(t: ValleyTerrain,x:number,depth:number):number {
+  const s=t.slope;
+  if(!s) return 0;
+  const u=x/s.span+s.offset, i=Math.floor(u), f=u-i;
+  const a=s.heights, n=a.length, j=((i%n)+n)%n;
+  const d=Math.max(0,Math.min(1,(depth+240)/490));
+  const w=d*d*(3-2*d);
+  const left=a[(j+n-1)%n],p=a[j],q=a[(j+1)%n],right=a[(j+2)%n];
+  const y0=p[0]+(p[1]-p[0])*w, y1=q[0]+(q[1]-q[0])*w;
+  const m0=.5*(y1-(left[0]+(left[1]-left[0])*w));
+  const m1=.5*(right[0]+(right[1]-right[0])*w-y0);
+  return y0+(y1-y0)*(3-2*f)*f*f+f*(1-f)*((1-f)*m0-f*m1);
+}
+
+export function onSurface(t:ValleyTerrain,p:{x:number;depth?:number;z:number}) {
+  return {x:p.x,depth:p.depth,z:p.z+liftAt(t,p)};
+}
 export function liftAt(t: ValleyTerrain, p: Spot): number {
+  if(t.slope) return surfaceHeight(t,p.x,p.depth??0);
   let best = 0;
   for (const h of t.hills) {
     const d = Math.hypot(p.x - h.x, (p.depth ?? 0) - h.depth) / h.r;

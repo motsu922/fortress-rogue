@@ -29,14 +29,17 @@ export interface ValleyStage {
   land: ValleyLand; backdrop: ValleyBackdrop; panorama: string;
   name: string; party: ValleyHero[]; foes: Spawn[]; seed: number; goal: number; end: number;
   bossName?: string; warning?: string; pattern?: (typeof BOSS_ARTS)[string]['pattern']; tint: string;
-  /** 岩・壁と高台（DECISIONS 717）。無ければ平地 */
+  /** 連続した地形の断面（DECISIONS 720）。未指定なら平地 */
   terrain?: ValleyTerrain;
 }
 /** 円の岩・壁。h は上端の高さ。直進の弾は上端より低いと止まる。 */
 export interface Wall { x: number; depth: number; r: number; h: number; kind: 'rock' | 'wall' | 'pillar' }
 /** 高台。中心から r*HILL_TOP までは高さ h、そこから縁まで坂。 */
 export interface Hill { x: number; depth: number; r: number; h: number }
-export interface ValleyTerrain { walls: Wall[]; hills: Hill[] }
+export interface ValleyTerrain {
+  walls: Wall[]; hills: Hill[];
+  slope?: {span:number; heights:readonly (readonly [number,number])[]; offset:number};
+}
 // 単体版とホームの試遊用。ストーリーでは編成から作る。
 export const PARTY = [
   { id: 'shino', basic: 'slash', art: 'cut', name: 'シノ', hp: 830, power: 43, reach: 124, interval: .42, skill: '紅月一閃', cd: 6, color: '#ff6485' },

@@ -7,7 +7,8 @@ import { makeValleyHero, type ValleyMove } from '../data/valleyKit';
 import { heroState, enemyState, kind as basicKind, unit, type HeroState, type EnemyState } from './valleyEffects';
 import { ValleyPowers } from './valleyPowers';
 import { Rng } from './rng';
-import { inSlash, isArc, planBasic, powerFor, type DrawnAttack } from './drawnAttack';
+import { flatRange, inSlash, isArc, planBasic, powerFor, type DrawnAttack } from './drawnAttack';
+import { TRIAL_FIELD } from '../data/valleySlopes';
 import { EMPTY_TERRAIN, liftAt, lineBlocked, pushOut, steer, wallAt } from './valleyTerrain';
 import { BOSS_GAP, BOSS_MOVE, bossRotation, type BossMove } from '../data/bossMoves';
 
@@ -159,7 +160,7 @@ export class ScrollBattle {
 
   constructor(readonly valley = false, readonly stage?: ValleyStage) {
     this.random = new Rng(stage?.seed ?? 700);
-    this.terrain = valley ? stage?.terrain ?? EMPTY_TERRAIN : EMPTY_TERRAIN;
+    this.terrain = valley ? (stage ? stage.terrain??EMPTY_TERRAIN : TRIAL_FIELD) : EMPTY_TERRAIN;
     const party=stage?.party ?? (valley ? PARTY.map(p=>({
       ...makeValleyHero(effectiveTankDef(p.id)),hp:p.hp,color:p.color,
     })) : PARTY);
@@ -537,7 +538,7 @@ export class ScrollBattle {
       }
       this.emit('spark', from, 94,h.def.color,undefined,'fan');
     } else {
-      this.impacts.push({ ...to, z:this.valley ? liftAt(this.terrain,to) : to.z, delay: .42, radius: 185, power: 275*scale, owner: h.index });
+      this.impacts.push({ ...to, z:this.valley ? 0 : to.z, delay: .42, radius: 185, power: 275*scale, owner: h.index });
     }
   }
 
@@ -564,7 +565,7 @@ export class ScrollBattle {
     const base = draw ? draw.damage : cfg.power * (this.valley ? PACE.autoDamage : 1);
     const power = base * (h.buff || h.encore ? 1.3 : 1) * (this.perk === 0 ? 1.4 : 1);
     h.encore=false;
-    const from = draw ? { ...draw.from } : raised(h, 37 + liftAt(this.terrain,h));
+    const from = raised(h,37);
     if (draw) {
       const {to, strength, duration} = draw;
       h.face = Math.sign(to.x - h.x) || h.face;
@@ -637,7 +638,7 @@ export class ScrollBattle {
       for (let i = 0; i < 2; i++) {
         const plan = planBasic(h, Math.atan2((aimAt.depth ?? 0)-h.depth, aimAt.x-h.x), powerFor(h, flat), this.travel, this.edge, this.terrain);
         aimAt = { x: target.x + target.vx*plan.duration, depth: target.depth + target.vd*plan.duration, z: 0 };
-        flat = distance(aimAt, h) - lift*.5;
+        flat = flatRange(kind,distance(aimAt,h),lift-liftAt(this.terrain,aimAt)+h.z+37);
       }
     }
     const angle = Math.atan2((aimAt.depth ?? 0)-h.depth, aimAt.x-h.x) + this.random.range(-.05,.05);
@@ -870,7 +871,8 @@ export class ScrollBattle {
   private lob(e: Enemy, target: Hero, kind: Lob['kind']) {
     const speed = kind === 'bomb' ? 330 : 420;
     const lead = .4;
-    const to = { x:target.x + (target.walking ? Math.sign(target.face)*lead*60 : 0), depth:target.depth, z:liftAt(this.terrain,target) };
+    const to = { x:target.x + (target.walking ? Math.sign(target.face)*lead*60 : 0), depth:target.depth, z:0 };
+    to.z=liftAt(this.terrain,to);
     const from = { x:e.x, depth:e.depth, z:liftAt(this.terrain,e) + e.stats.radius + 10 };
     const duration = clamp(distance(from, to) / speed, .55, 1.25);
     this.lobs.push({ from, to, time:0, duration, power:e.stats.power, radius:kind === 'bomb' ? 78 : 46, kind, by:e.sprite, source:e });
@@ -883,7 +885,7 @@ export class ScrollBattle {
       if (l.time < l.duration) continue;
       this.lobs.splice(i, 1);
       for (const h of this.heroes) if (alive(h) && distance(h, l.to) < l.radius + 14 && h.z < 70) this.hurt(h, l.power, l.source, false, { sprite:l.by, how:'lob', boss:false });
-      this.emit(l.kind === 'bomb' ? 'fire' : 'dirt', l.to, l.radius * 1.6);
+      this.emit(l.kind === 'bomb' ? 'fire' : 'dirt', {...l.to,z:0}, l.radius * 1.6);
     }
   }
 
@@ -949,7 +951,7 @@ export class ScrollBattle {
       e.casting = false;
       if (ai === 'archer' || ai === 'bomber') this.lob(e, target, ai === 'bomber' ? 'bomb' : 'stone');
       else if (ranged) {
-        this.fire(raised(e, cfg.radius + liftAt(this.terrain, e)), e.aim, -1, (e.id === 'goblin_bomber' || e.id === 'mob_cannon') ? 'bomb' : 'stone', cfg.power, 316).source=e;
+        this.fire(raised(e, cfg.radius), e.aim, -1, (e.id === 'goblin_bomber' || e.id === 'mob_cannon') ? 'bomb' : 'stone', cfg.power, 316).source=e;
       } else if (dist <= cfg.reach + 22 && (e.air || Math.abs(target.z - e.z) < (e.boss ? 120 : 72))) {
         this.hurt(target, cfg.power, e, false, { sprite:e.sprite, how:'melee', boss:e.boss });
       }
@@ -1057,7 +1059,7 @@ export class ScrollBattle {
       s.depth += s.vd * dt / steps;
       if (s.z < -12 || (!s.limited && s.time <= 0)) return false;
       // 直進の弾は岩の上端より低いと止まる（山なりは impacts・lobs で飛ぶので当たらない）。
-      if (this.valley && wallAt(this.terrain, s, s.z)) {
+      if (this.valley && wallAt(this.terrain, s, s.z+liftAt(this.terrain,s))) {
         this.emit('wall', s, 60, s.owner < 0 ? '#ffb27a' : '#d8f2ff');
         return false;
       }
@@ -1068,8 +1070,8 @@ export class ScrollBattle {
       }
       if (s.owner < 0) {
         if(this.valley && this.powers.intercept(s,s.power)) return false;
-        for (const h of this.heroes) if (alive(h) && !h.fx.hidden && distance(s, h) < 21 && Math.abs(s.z - h.z - liftAt(this.terrain,h) - 34) < 34) {
-          this.hurt(h, s.power, s.source, s.z-h.z-liftAt(this.terrain,h)>50, s.source ? { sprite:s.source.sprite, how:'shot', boss:s.source.boss } : undefined);
+        for (const h of this.heroes) if (alive(h) && !h.fx.hidden && distance(s, h) < 21 && Math.abs(s.z - h.z - 34) < 34) {
+          this.hurt(h, s.power, s.source, s.z-h.z>50, s.source ? { sprite:s.source.sprite, how:'shot', boss:s.source.boss } : undefined);
           this.emit(s.kind === 'bomb' ? 'fire' : 'spark', s, 76);
           return false;
         }
@@ -1078,7 +1080,7 @@ export class ScrollBattle {
         const r = e.stats.radius;
         const reach=r+4+(s.flight?.pad??0);
         // 直進の弾は空を飛ぶ敵にも届く（高さは地面の敵と同じに見る）。
-        const height = this.valley ? liftAt(this.terrain,e) + e.z + r : middle(e);
+        const height = this.valley ? e.z + r : middle(e);
         if (distance(e, s) > reach || Math.abs(height - s.z) > reach) continue;
         const h = this.heroes[s.owner];
         this.wake(e);
@@ -1151,6 +1153,7 @@ export class ScrollBattle {
       if(s.orb && s.flight) this.links.advanceOrb(s.flight,s.orb,s.delay);
       if (s.delay > 0) continue;
       this.impacts.splice(i, 1);
+      if(s.orb) s.z=0; // 着弾後は地表からの相対座標
       if(s.orb && s.flight && (s.flight.by.length || s.flight.move)) {
         this.links.landOrb(s.flight,this.heroes[s.owner],s);
         if(this.choosing || this.state!=='play') return;

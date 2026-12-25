@@ -2,6 +2,7 @@ import { PointLight, Scene, Vector3 } from 'three';
 import { HAIL } from '../data/weapons';
 import { basicPoint } from '../core/drawnAttack';
 import { clamp, type Point, type ScrollBattle, type ScrollEvent } from '../core/scrollBattle';
+import { EMPTY_TERRAIN, liftAt, surfaceHeight } from '../core/valleyTerrain';
 import { particleBatches } from './threeBatches';
 
 export type Mouth=(at:Point,dir:number,undead:boolean)=>Point;
@@ -14,8 +15,6 @@ const color:Record<Pattern,number>={
   mirror:0x409eff, fangs:0xff2931, pillars:0x2effb7, judgement:0xffcf44, rupture:0xff4616,
   vortex:0xbdfe28, extinction:0xff3074,
 };
-const at=(p:Point)=>new Vector3(p.x,p.z,-(p.depth??0));
-const ground=(p:Point)=>new Vector3(p.x,1,-(p.depth??0));
 const offset=(p:Vector3,x:number,y:number,z:number)=>new Vector3(p.x+x,p.y+y,p.z+z);
 const ease=(t:number)=>1-(1-clamp(t,0,1))**3;
 const tint=(s:string)=>parseInt(s.slice(1),16);
@@ -29,6 +28,18 @@ export function fragmentHeight(t:number,flight:number,peak:number) {
 }
 
 export class BattleParticles {
+  private terrain=EMPTY_TERRAIN;
+  private at(p:Point) {
+    return new Vector3(p.x,p.z+liftAt(this.terrain,p),-(p.depth??0));
+  }
+  private ground(p:Point) {
+    return new Vector3(p.x,1+liftAt(this.terrain,p),-(p.depth??0));
+  }
+  private along(p:Vector3,x:number,y:number,z:number) {
+    const dh=surfaceHeight(this.terrain,p.x+x,-p.z-z)-surfaceHeight(this.terrain,p.x,-p.z);
+    return offset(p,x,y+dh,z);
+  }
+
   private b;
   private batches;
   flash=0;
@@ -55,7 +66,8 @@ export class BattleParticles {
     let prev=p;
     for(let j=0;j<=n;j++) {
       const t=j/n,a=start+span*t;
-      const q=offset(p,cos(a)*r,sin(a)*sin(tilt)*r+rise*t,sin(a)*cos(tilt)*r);
+      const q=tilt===0 ? this.along(p,cos(a)*r,rise*t,sin(a)*r)
+        : offset(p,cos(a)*r,sin(a)*sin(tilt)*r+rise*t,sin(a)*cos(tilt)*r);
       if (j>0) this.b.line.link(prev,q,col,w*(span===TAU ? 1 : sin(PI*(j-.5)/n)**.63),1.6);
       prev=q;
     }
@@ -66,7 +78,7 @@ export class BattleParticles {
       const a=j*2.4+seed,v=.5+.5*sin(seed*18+j*77),t=.49+v*.32;
       const height=fragmentHeight(u,t,r*(.42+v*.87));
       const d=r*(.15+min(1,u*1.36)*(.65+.33*sin(j*19)));
-      const pos=offset(p,d*cos(a),height,d*sin(a));
+      const pos=this.along(p,d*cos(a),height,d*sin(a));
       const size=(stone ? 9 : 4.2)*(1+.83*v)*(1-u**3);
       const spin=min(u,t*1.3);
       if(j%3===1) {
@@ -91,7 +103,7 @@ export class BattleParticles {
   private charge(g:ScrollBattle) {
     const key=g.stage?.pattern ?? (g.sweep ? 'sweep' : 'rain');
     const ink=color[key],q=clamp(1-g.warning/1.55,0,1);
-    const p=at(g.boss!);p.y+=114;
+    const p=this.at(g.boss!);p.y+=114;
     const a=4*q+q*q*4;
     this.arc(p,ink,175,3*q,a,PI*1.32,.57);
     this.arc(p,ink,150,2*q,-a,PI*1.44,-.48);
@@ -103,12 +115,12 @@ export class BattleParticles {
     }
     const dir=Math.sign(g.marks[0].x-p.x);
     if (key==='breath'||key==='extinction') {
-      const mouth=at(this.mouth(g.boss!,dir,key==='extinction'));
+      const mouth=this.at(this.mouth(g.boss!,dir,key==='extinction'));
       this.glow(mouth,ink,154*q*q,2);
       this.shine(mouth,ink,q*.46);
     }
     for (const [i,m] of g.marks.entries()) {
-      const b=ground(m);
+      const b=this.ground(m);
       const ang=a+i*7;
       this.b.needle.link(offset(b,64*cos(ang),q*72,64*sin(ang)),offset(b,64*cos(ang),q*84,64*sin(ang)),ink,q*2);
     }
@@ -140,13 +152,13 @@ export class BattleParticles {
     const pulse=max(0,1-u*1.62),lift=ease(u*7)*(1-ease((u-.39)*1.85));
     const dir=Math.sign(marks[0].x-f.x)||-1;
     if(dragon && pulse>0) {
-      const mouth=at(this.mouth(f,dir,key==='extinction'));
-      for (const [i,m] of marks.slice(3,6).entries()) this.jet(mouth,ground(m),ink,u*1.62,i);
+      const mouth=this.at(this.mouth(f,dir,key==='extinction'));
+      for (const [i,m] of marks.slice(3,6).entries()) this.jet(mouth,this.ground(m),ink,u*1.62,i);
       this.glow(mouth,ink,139*pulse,2.1);
     }
-    this.shine(ground(marks[Math.floor(count/2)]),ink,max(0,1-u*1.42));
+    this.shine(this.ground(marks[Math.floor(count/2)]),ink,max(0,1-u*1.42));
     for(const [i,m] of marks.entries()) {
-      const p=ground(m),a=i*7.14+u*7;
+      const p=this.ground(m),a=i*7.14+u*7;
       const size=(96+sin(i*13)*37)*lift;
       const wide=min(168,r);
       this.glow(p,ink,wide*(1.23+pulse),pulse*1.64);
@@ -156,13 +168,13 @@ export class BattleParticles {
         for(let j=0;j<6;j++) {
           const angle=j*TAU/6+sin(i*44);
           const d=wide*ease(u*6);
-          const elbow=offset(p,cos(angle)*d*.58,1,sin(angle)*d*.58);
-          const tip=offset(p,cos(angle+.21)*d,1,sin(angle+.21)*d);
+          const elbow=this.along(p,cos(angle)*d*.58,1,sin(angle)*d*.58);
+          const tip=this.along(p,cos(angle+.21)*d,1,sin(angle+.21)*d);
           this.b.needle.link(p,elbow,ink,2.8*lift,1.9);
           this.b.needle.link(elbow,tip,ink,1.9*lift,1.4);
         }
         for(let j=-1;j<=1;j++){
-          const base=offset(p,28*j,0,14*cos(i+j));
+          const base=this.along(p,28*j,0,14*cos(i+j));
           const sign=sin(i+j*17);
           if(stone) {
             const length=size*(.43+sign*.18);
@@ -185,21 +197,21 @@ export class BattleParticles {
       } else if(key==='mirror'||key==='fangs') {
         const side=i<count/2 ? -1 : 1;
         for(let j=-1;j<=1;j++) {
-          const pos=offset(p,side*34,0,45*j);
+          const pos=this.along(p,side*34,0,45*j);
           this.b.crystal.at(pos,ink,24*lift,(key==='mirror' ? 1.76 : 1.36)*size,21*lift,
             j*.2,a,side*(.22+u*.93));
           this.arc(offset(pos,0,65,0),ink,105*lift,3*pulse,a,PI*1.25,side*1.22);
         }
       } else if(key==='rain') {
         for(let j=0;j<7;j++) {
-          const hit=offset(p,55*cos(j*5),0,55*sin(j*5));
+          const hit=this.along(p,55*cos(j*5),0,55*sin(j*5));
           this.b.needle.link(offset(hit,79,414,0),hit,ink,pulse*(j===0 ? 12 : 4),1.8);
           const droplet=offset(hit,cos(a+j)*32,fragmentHeight(u,.56,.7*wide),sin(a+j)*32);
           this.b.shell.at(droplet,ink,12*pulse);
         }
       } else if(key==='vortex') {
         this.arc(p,ink,92*(1-u),8*(1-u),a,TAU*1.65,.21,size*1.44);
-        if(i>0) this.b.needle.link(p,ground(marks[0]),ink,10*pulse);
+        if(i>0) this.b.needle.link(p,this.ground(marks[0]),ink,10*pulse);
       } else {
         const width=key==='judgement'&&!i ? 48 : 18;
         this.b.needle.link(offset(p,0,550,0),p,ink,width*pulse,2.3);
@@ -214,7 +226,7 @@ export class BattleParticles {
 
   // 吐息は扇の先端の到達時刻、雹は3波の着地、開花は花芯の発光が命中時刻。
   private breath(f:Fx) {
-    const p=at(f.from!), q=at(f), dir=Math.atan2(q.z-p.z,q.x-p.x);
+    const p=this.at(f.from!), q=this.at(f), dir=Math.atan2(q.z-p.z,q.x-p.x);
     const spread=f.cone!*PI/180,t=f.age/.52;
     for(let i=0;i<11;i++) {
       const a=dir+spread*(i-5)/5, dx=cos(a),dz=sin(a);
@@ -239,7 +251,7 @@ export class BattleParticles {
   }
 
   private flower(f:Fx) {
-    const p=at(f),open=ease(f.age/.34),fade=clamp((.76-f.age)/.22,0,1);
+    const p=this.at(f),open=ease(f.age/.34),fade=clamp((.76-f.age)/.22,0,1);
     const pulse=max(0,1-Math.abs(f.age-.34)*7);
     for(let layer=0;layer<3;layer++) {
       const count=12-2*layer;
@@ -261,12 +273,12 @@ export class BattleParticles {
   }
 
   private hail(f:Fx) {
-    const p=ground(f),r=f.n*.5;
+    const p=this.ground(f),r=f.n*.5;
     for(let j=0;j<66;j++) {
       const a=2.39996*j,d=r*Math.sqrt(((j*17)%66+.5)/66);
       const time=f.age-(1+j%HAIL.waves)*HAIL.interval-.035*sin(j*31);
       if(time<-.24 || time>.14) continue;
-      const q=offset(p,d*cos(a),0,d*sin(a));
+      const q=this.along(p,d*cos(a),0,d*sin(a));
       if(time<0) {
         const y=-time*(810-time*1830);
         const ice=offset(q,y*.24,y,y*.13);
@@ -285,7 +297,7 @@ export class BattleParticles {
   }
 
   private firework(f:Fx) {
-    const p=at(f),u=f.age/.76,k=1-u, ink=[0xff4463,0xffff80,0x6dfffb,0xff80e3][Math.abs(Math.floor(f.x/31))%4];
+    const p=this.at(f),u=f.age/.76,k=1-u, ink=[0xff4463,0xffff80,0x6dfffb,0xff80e3][Math.abs(Math.floor(f.x/31))%4];
     const center=offset(p,0,131+44*sin(f.x),0);
     const radius=(65+40*cos(f.x*2))*ease(u*1.8);
     this.b.needle.link(p,center,ink,5*k**4);
@@ -296,13 +308,13 @@ export class BattleParticles {
       this.b.needle.link(tip,point(.69),ink,2*k,2);
       this.glow(tip,ink,21*k,1.4);
     }
-    this.arc(ground(f),ink,54*ease(u*4),3*k);
+    this.arc(this.ground(f),ink,54*ease(u*4),3*k);
     this.glow(p,ink,154*k,1.5);
     this.shine(center,ink,k);
   }
 
   private lightning(f:Fx) {
-    const p=at(f),from=f.from?at(f.from):offset(p,0,260,0),k=max(0,1-f.age*3.2);
+    const p=this.at(f),from=f.from?this.at(f.from):offset(p,0,260,0),k=max(0,1-f.age*3.2);
     if(!k) return;
     let last=from;
     for(let j=1;j<=12;j++) {
@@ -320,7 +332,7 @@ export class BattleParticles {
 
   private fields(g:ScrollBattle,t:number) {
     for(const f of g.powers.fields) {
-      const p=ground(f),r=f.radius, fade=clamp(f.time*4,0,1);
+      const p=this.ground(f),r=f.radius, fade=clamp(f.time*4,0,1);
       if(f.kind==='keg') continue;
       if(f.kind==='gate') {
         const q=offset(p,0,55,0);
@@ -330,18 +342,18 @@ export class BattleParticles {
       } else if(f.kind==='wall'||f.kind==='bridge') {
         for(let i=-3;i<=3;i++) {
           const wall=f.kind==='wall',l=i*r*.3;
-          this.b.rock.at(offset(p,wall?0:l,wall?18:2,wall?l:0),wall?0x927565:0x75ad49,14,wall?32*fade:6,14,.12,i*.7);
+          this.b.rock.at(this.along(p,wall?0:l,wall?18:2,wall?l:0),wall?0x927565:0x75ad49,14,wall?32*fade:6,14,.12,i*.7);
         }
       } else if(f.kind==='sanctuary'||f.kind==='magnet'||f.kind==='storm') {
         const storm=f.kind==='storm';
-        const q=storm?offset(at(f.h),0,164,0):p;
+        const q=storm?offset(this.at(f.h),0,164,0):p;
         const col=storm?0x83ddff:f.kind==='magnet'?0xed3f7e:0xffdc73;
         this.arc(q,col,storm?65:r,3*fade,t*2,TAU,.12,23);
         if(storm) this.smoke(q,(t*.52)%1,5,97,0x546895);
         else if(f.kind==='sanctuary') this.b.shell.at(q,col,r,r*.58,r,0,t*.42,0,.4*fade);
       } else for(let i=0;i<12;i++) {
         const a=i*2.4+t*.19, d=r*Math.sqrt((i+.5)/12);
-        const q=offset(p,d*cos(a),0,d*sin(a)),u=(t+i*.371)%1;
+        const q=this.along(p,d*cos(a),0,d*sin(a)),u=(t+i*.371)%1;
         if(f.kind==='ice'||f.kind==='frost') {
           this.b.crystal.at(q,0x60c6ff,12,fade*(18+9*cos(i)),10,sin(i)*.45,i);
         } else if(f.kind==='fire') {
@@ -356,13 +368,13 @@ export class BattleParticles {
       }
     }
     for(const h of g.heroes) if(h.hp && h.fx.barrier>0) {
-      this.b.shell.at(offset(at(h),0,34,0),0x63b5ef,51,57,51,0,t*.34,0,.58);
+      this.b.shell.at(offset(this.at(h),0,34,0),0x63b5ef,51,57,51,0,t*.34,0,.58);
     }
   }
 
   private effect(f:Fx,g:ScrollBattle) {
     const u=clamp(f.age/.76,0,1),k=1-u,a=u*TAU;
-    const p=at(f),base=ground(f);
+    const p=this.at(f),base=this.ground(f);
     if(f.cone && f.from) return this.breath(f);
     if(f.flower) return this.flower(f);
     const tech=f.technique;
@@ -391,7 +403,7 @@ export class BattleParticles {
       return;
     }
     if(f.kind==='coin') {
-      const to=at(g.hero);to.y+=34;
+      const to=this.at(g.hero);to.y+=34;
       const q=p.lerp(to,clamp((f.age-.23)*2,0,1)**2);
       q.y+=26+sin(PI*min(1,u*3.15))*68;
       this.b.coin.at(q,0xffc136,10,10,10,1.2,a*3,0);
@@ -399,7 +411,7 @@ export class BattleParticles {
     } else if(f.kind==='cut'||f.kind==='slash'||f.kind==='evade') {
       if(u>.54) return;
       const col=f.kind==='evade' ? 0x98faff : f.kind==='cut' ? tint(f.color) : 0xffcb59;
-      const from=f.from ? at(f.from) : offset(p,f.n*56,24,0);
+      const from=f.from ? this.at(f.from) : offset(p,f.n*56,24,0);
       if (f.kind==='cut') {
         for(let j=-1;j<=1;j++) {
           this.b.needle.link(offset(from,0,23*j,0),offset(p,0,-23*j,0),col,11*(.54-u),2);
@@ -407,7 +419,7 @@ export class BattleParticles {
         this.spray(p,col,u*1.8,0,11,78);
       }
       const center=f.kind==='slash' ? p : from.lerp(p,.5);
-      const width=f.from ? max(63,p.distanceTo(at(f.from))*.57) : 80;
+      const width=f.from ? max(63,p.distanceTo(this.at(f.from))*.57) : 80;
       this.arc(center,col,width,17*(.54-u),a*.71-1.48,PI*1.05,.56);
       this.glow(p,col,113,.76-u);
     } else if(f.kind==='holy'||f.kind==='level'||f.kind==='perk'||f.kind==='boss') {
@@ -429,7 +441,7 @@ export class BattleParticles {
         const q=offset(base,f.n*.4*cos(b),0,f.n*.4*sin(b));
         if(ice) this.b.crystal.at(q,ink,23*k,151*sin(PI*Math.sqrt(u)),21*k,.35*sin(b),j,-.35*cos(b));
         else if (f.from) {
-          q.lerp(at(f.from),ease(u));q.y+=sin(PI*u)*(73+cos(j*14)*37);
+          q.lerp(this.at(f.from),ease(u));q.y+=sin(PI*u)*(73+cos(j*14)*37);
           this.glow(q,ink,54*k,2);
         }
       }
@@ -453,7 +465,7 @@ export class BattleParticles {
 
   private shots(g:ScrollBattle,clock:number) {
     for(const s of g.shots) {
-      const p=at(s),v=new Vector3(s.vx,s.vz,-s.vd).normalize();
+      const p=this.at(s),v=new Vector3(s.vx,s.vz,-s.vd).normalize();
       const ink=s.flight?.color ? tint(s.flight.color) : s.owner<0 ? 0xff8032 : s.kind==='bolt' ? 0xc85aff : 0x65ffd1;
       const back=p.clone().addScaledVector(v,-37);
       this.b.needle.link(back,p.clone().addScaledVector(v,-95),ink,3,.67);
@@ -480,7 +492,10 @@ export class BattleParticles {
     for(const s of g.impacts) {
       if(s.orb) {
         const t=1-s.delay/s.orb.duration;
-        const point=(v:number)=>at(basicPoint(s.orb!,max(0,v)));
+        const point=(v:number)=>{
+          const q=basicPoint(s.orb!,max(0,v));
+          return new Vector3(q.x,q.z,-q.depth);
+        };
         const p=point(t);
         if(s.orb.kind==='arrow') {
           // 山なりの矢：進む向きに矢を向ける（DECISIONS 717）。
@@ -497,8 +512,8 @@ export class BattleParticles {
           this.b.shell.at(p,0xf7aaff,16);
         }
       } else {
-        const p=offset(ground(s),304*s.delay,1040*s.delay,0);
-        this.arc(ground(s),0xffb650,s.radius,2);
+        const p=offset(this.ground(s),304*s.delay,1040*s.delay,0);
+        this.arc(this.ground(s),0xffb650,s.radius,2);
         this.b.rock.at(p,0xbd5222,37,42,36,clock*9,clock*4);
         this.b.needle.link(p,offset(p,62,191,0),0xff690e,36,1.6);
         this.glow(p,0xff7524,171,1.85);
@@ -508,6 +523,7 @@ export class BattleParticles {
   }
 
   draw(g:ScrollBattle,fx:readonly Fx[],clock:number) {
+    this.terrain=g.terrain;
     this.flash=0;this.light.intensity=0;
     for(const batch of this.batches) batch.begin();
     if(g.boss&&g.warning) this.charge(g);

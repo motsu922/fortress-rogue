@@ -6,7 +6,8 @@ import {
 } from 'three';
 import { Rng } from '../core/rng';
 import type { ScrollBattle, ScrollEvent } from '../core/scrollBattle';
-import { VALLEY, type ValleyLand } from '../data/scroll';
+import { surfaceHeight } from '../core/valleyTerrain';
+import { VALLEY, type ValleyLand, type ValleyTerrain } from '../data/scroll';
 import { EYE, TILT, ZOOM, ZOOM_NEAR, panoramaFrame, projection, scaleAt } from './valleyCamera';
 import { NEAR, PERIOD, UNIT, type Prop } from './valleyArt';
 import { BANK_DEPTH } from './valleyLayers';
@@ -14,7 +15,7 @@ import { BattleParticles, type Mouth } from './battleParticles';
 
 interface Scenery {
   sky:HTMLImageElement; ground:HTMLCanvasElement; middle:HTMLCanvasElement; front:HTMLCanvasElement;
-  village:{props:Prop[];sails:HTMLCanvasElement}; land:ValleyLand; end:number; focalY:number;
+  village:{props:Prop[];sails:HTMLCanvasElement}; terrain:ValleyTerrain; land:ValleyLand; end:number; focalY:number;
 }
 const {cos,sin,PI,abs,max}=Math;
 const TILE=36;
@@ -32,24 +33,26 @@ function texture(source:HTMLCanvasElement|HTMLImageElement,sharp=false) {
   return t;
 }
 
-// 一枚の地形メッシュ。戦闘帯は平坦に保ち、両端の土手を実際に隆起させる。
-function landscape(end:number) {
+// 一枚の地形メッシュ。道、草原、対岸を同じ断面でつなぎ、土手の小さな凹凸は外周だけに足す。
+function landscape(end:number,terrain:ValleyTerrain) {
   const width=Math.ceil((end+2200)/TILE);
   const p:number[]=[], uv:number[]=[], indices:number[]=[], shade:number[]=[];
-  const rows=36;
-  for (let j=0;j<=rows;j++) {
+  // 広い視界の手前にも4列延長。画面下の草地だけを折り返し、テクスチャの追加を避ける。
+  const extra=4,rows=36;
+  for (let j=-extra;j<=rows;j++) {
     const d=NEAR+j*27;
     for (let i=0;i<=width;i++) {
       const x=i*TILE-1050;
       const hill=Math.min(1,max(0,d-VALLEY.back,VALLEY.front-d)/105);
       const wave=sin(x*.023+d*.041)+sin(x*.013-d*.02)+.76*cos(x*.084+d*.026);
-      const height=hill*(6+wave*3.5);
+      const rise=surfaceHeight(terrain,x,d);
+      const height=rise+hill*(6+wave*3.5);
       p.push(x,height,-d);
-      uv.push(x/PERIOD,1-(d-NEAR)/UNIT/1024);
-      const value=.91+.085*sin(x*.007+d*.004)+.035*wave;
+      uv.push(x/PERIOD,1-abs(d-NEAR)/UNIT/1024);
+      const value=.81+.0021*rise+.085*sin(x*.007+d*.004)+.035*wave;
       shade.push(value,value,value);
-      if (i && j) {
-        const k=j*(width+1)+i, a=k-width-2;
+      if (i && j>-extra) {
+        const k=(j+extra)*(width+1)+i, a=k-width-2;
         indices.push(a,a+1,k, a,k,k-1);
       }
     }
@@ -108,7 +111,7 @@ export class ThreeField {
     this.scene.add(this.sun,this.fill,this.flare);
     const ground=texture(art.ground);
     ground.wrapS=RepeatWrapping;
-    const surface=new Mesh(landscape(art.end),new MeshLambertMaterial({
+    const surface=new Mesh(landscape(art.end,art.terrain),new MeshLambertMaterial({
       map:ground,vertexColors:true,transparent:true,depthWrite:false,
     }));
     surface.renderOrder=-100; this.scene.add(surface);
@@ -117,8 +120,23 @@ export class ThreeField {
     for (const [image,d,size] of [[art.middle,BANK_DEPTH.middle,1.32],[art.front,BANK_DEPTH.front,1.83]] as const) {
       const mat=this.paint(image);
       mat.map!.wrapS=RepeatWrapping;
+      if (d>0) {
+        // 奥の草むらも地面と同じワールド座標に固定。ズームや移動で斜面上を滑らせない。
+        const width=art.end+2200;
+        const bank=new PlaneGeometry(width,image.height*size,Math.ceil(width/24),1);
+        const pos=bank.getAttribute('position');
+        for(let i=0;i<pos.count;i++) {
+          const x=pos.getX(i)+width/2-1050;
+          pos.setXY(i,x,pos.getY(i)+image.height*size/2+surfaceHeight(art.terrain,x,d)-23);
+        }
+        mat.map!.repeat.x=width/(image.width*size);
+        const rim=new Mesh(bank,mat);
+        rim.position.z=-d;rim.renderOrder=-80;
+        this.scene.add(rim);
+        continue;
+      }
       const bank=new Mesh(this.plane,mat);
-      bank.position.z=-d; bank.renderOrder=d>0 ? -80 : -54;
+      bank.position.z=-d; bank.renderOrder=-54;
       bank.scale.set(1284/scaleAt(d),image.height*size/scaleAt(d),1);
       bank.userData.tall=image.height*size;
       mat.map!.repeat.x=1284/(image.width*size);
@@ -134,7 +152,7 @@ export class ThreeField {
         if (o.mill) {
           const w=o.img.width*o.scale*.48,h=o.img.height*o.scale*.48;
           const rotor=new Mesh(this.plane,this.paint(art.village.sails));
-          rotor.position.set(o.x-w*.058,h*.716,1-o.depth);rotor.scale.setScalar(w*.94);
+          rotor.position.set(o.x-w*.058,h*.716+surfaceHeight(art.terrain,o.x,o.depth),1-o.depth);rotor.scale.setScalar(w*.94);
           rotor.renderOrder=-69;this.scene.add(rotor);this.sails.push(rotor);
         }
       }
@@ -187,7 +205,8 @@ export class ThreeField {
     const transforms=this.temp;
     for(let i=0;i<count;i++) {
       const d=i%2 ? rng.range(208,256) : rng.range(-314,-245);
-      transforms.position.set(rng.range(-700,this.art.end+1100),2,-d);
+      const x=rng.range(-700,this.art.end+1100);
+      transforms.position.set(x,surfaceHeight(this.art.terrain,x,d)+2,-d);
       transforms.scale.setScalar(rng.range(1,4));
       transforms.scale.y=rng.range(3,grass ? 19 : 7);
       transforms.rotation.set(0,rng.range(0,PI),rng.range(-.48,.48));
@@ -214,7 +233,7 @@ export class ThreeField {
       const d=-mesh.position.z, k=scaleAt(d);
       // 視界の広さが変わっても画面の横幅いっぱいを覆う。
       mesh.scale.set(1284/k,(mesh.userData.tall as number)/k,1);
-      const base=d>0 ? ground-104 : height;
+      const base=height;
       mesh.position.x=focus;
       mesh.position.y=mesh.scale.y/2+(ground-base)/k-TILT*d;
       const map=(mesh.material as MeshBasicMaterial).map!;
@@ -229,12 +248,13 @@ export class ThreeField {
         if (abs(o.x-focus)>(front ? 660 : 870)*ZOOM_NEAR/ZOOM) continue;
         const k=o.scale*(front ? 1 : o.mill ? .48 : .64);
         const w=o.img.width*k,h=o.img.height*k;
-        obj.position.set(o.x,h/2+(front ? (ground+236-height)/scaleAt(o.depth) : 0),-o.depth);
+        obj.position.set(o.x,h/2+(front ? (ground+236-height)/scaleAt(o.depth) : surfaceHeight(this.art.terrain,o.x,o.depth)),-o.depth);
         obj.rotation.set(0,0,0);obj.scale.set(w,h,1);obj.updateMatrix();
         layer.setMatrixAt(layer.count++,obj.matrix);
         if (front||this.shadow.count>=120) continue;
         const len=h*.9;
-        obj.position.set(o.x+len*.24,1,-o.depth+len*.31);
+        const x=o.x+len*.24,d=o.depth-len*.31;
+        obj.position.set(x,1+surfaceHeight(this.art.terrain,x,d),-d);
         obj.scale.set(w*.94,len+.1,1);obj.rotation.set(-PI/2,0,.66);obj.updateMatrix();
         this.shadow.setMatrixAt(this.shadow.count++,obj.matrix);
       }

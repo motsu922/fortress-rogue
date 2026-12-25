@@ -93,7 +93,7 @@ export class ValleyLinks {
 
   path(s:DrawnAttack) {
     const h=this.g.heroes[s.owner], f=this.flight(h,s.from,s.damage,0,normal(h),true);
-    const touches=this.g.heroes.filter(a=>a.hp && !(f.skip & (1<<a.index)) && this.inHeight(a,s.from.z))
+    const touches=this.g.heroes.filter(a=>a.hp && !(f.skip & (1<<a.index)) && this.inHeight(a,s.gravity ? s.from.z-liftAt(this.g.terrain,s.from) : s.from.z))
       .map(a=>({a,t:entry(s,a,reach(a))})).filter(v=>v.t<=1).sort((a,b)=>a.t-b.t);
     const stops=s.kind==='bullet' ? this.g.enemies.filter(active) : [];
     const result:typeof touches=[];
@@ -107,8 +107,8 @@ export class ValleyLinks {
     return result;
   }
 
-  // 高台の上の仲間は地面の高さも足す（DECISIONS 717）。
-  private inHeight(a:Hero,z:number) { return Math.abs(a.z+liftAt(this.g.terrain,a)+37-z)<=42; }
+  // 射線と仲間の高さは、それぞれの足元からの距離で比較する。
+  private inHeight(a:Hero,z:number) { return Math.abs(a.z+37-z)<=42; }
 
   pass(f:Flight,h:Hero,a:Hero) {
     if(!a.hp || f.by.length>=LINK_MAX || f.skip & (1<<a.index)) return;
@@ -155,11 +155,12 @@ export class ValleyLinks {
 
   advanceOrb(f:Flight,s:DrawnAttack,delay:number) {
     const dx=s.to.x-s.from.x, dd=s.to.depth-s.from.depth;
+    const z=s.from.z-liftAt(this.g.terrain,s.from);
     const start=Math.max(0,1-(delay+DT)/s.duration), end=Math.min(1,1-delay/s.duration);
     const steps=Math.ceil(Math.hypot(dx,dd)*(end-start)/COLLISION_SUBSTEP);
     for(let i=1;i<=steps && f.by.length<LINK_MAX;i++) {
       const t=start+(end-start)*i/steps;
-      this.cross(f,s.owner,{x:s.from.x+dx*t,depth:s.from.depth+dd*t,z:s.from.z});
+      this.cross(f,s.owner,{x:s.from.x+dx*t,depth:s.from.depth+dd*t,z});
     }
   }
 
