@@ -169,6 +169,8 @@ export class ScrollBattle {
       damage:0, links:0, chainDamage:0, encore:false, recover:0, mvx:0, mvd:0, hurt:0, kills:0, healed:0, prevented:0, shield:0, buff:0,
       evade:0, dash:0, skills:0, dashX:0, dashDepth:0,
     }));
+    // 遠征：前の戦闘の残りHPから始める（DECISIONS 716）
+    for (const h of this.heroes) if (h.def.startHp !== undefined) h.hp = Math.max(1, Math.round(h.maxHp * h.def.startHp));
     this.route = stage ? { ledges:[], foes:stage.foes } : meadowRoute();
     this.enemies = this.route.foes.map(f => {
       const stats = f.stats ?? FOES[f.id];
@@ -353,7 +355,7 @@ export class ScrollBattle {
     this.damageEvent(e, amount, crit||head);
     if (alive(e)) return;
     e.tell = 0;
-    this.powers.slain(e);
+    this.powers.slain(e,h);
     e.killer = h.index;
     this.kills++; h.kills++;
     if (this.stage) {

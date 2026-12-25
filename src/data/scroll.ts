@@ -10,6 +10,13 @@ export interface ValleyHero {
   id: TankId; base?: TankId; name: string; hp: number; power: number; reach: number; interval: number;
   skill: string; cd: number; color: string; basic: BasicKind; art: ValleySkill;
   level?: number; speed?: number; gear?: GearFx; armor?: number; skillScale?: number; icon?: string;
+  /** 遠征で持ち越した残りHP（最大HPに対する割合。DECISIONS 716） */
+  startHp?: number;
+  /** 遠征の秘宝・祝福のうち、見下ろし戦闘で別に効かせるもの（DECISIONS 716）。英雄の元の特性とは分ける */
+  run?: ValleyRunMods;
+}
+export interface ValleyRunMods {
+  killHeal?: number; killHaste?: boolean; berserk?: number; regen?: number; giant?: number; afflicted?: number;
 }
 /** 見下ろしの敵の動き（DECISIONS 717）。charger＝予告線のあと突進、archer＝距離をとって山なりに撃つ、
  * bomber＝着弾円つきの投げ弾、shield＝正面の直進攻撃を防ぐ、flier＝空を飛ぶ（山なりの爆発が届かない） */

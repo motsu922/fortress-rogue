@@ -11,6 +11,7 @@ import type { BlessingId } from '../data/blessings';
 import { RELICS } from '../data/relics';
 import type { RelicId } from '../data/relics';
 import { TANKS } from '../data/tanks';
+import { playExpeditionValley } from './expeditionValley';
 import { aliveMembers, applyBattleResult, applyRest, applyTreasure, bankedGems, bankedGold, clearBonus, battleFor, buy, canBuy, canChoose, canHoldRelic, chooseBlessing, chooseRelic, EVENTS, kindLabel, leaveShop, newRun, openEvent, openShop, reachable, resolveEvent, shopItemLabel } from '../meta/expedition';
 import type { MapNode, NodeKind, RunState } from '../meta/expedition';
 import { persist, save } from '../meta/store';
@@ -442,6 +443,8 @@ export class ExpeditionScene extends Phaser.Scene {
       this.scene.restart();
       return;
     }
+    // 戦闘は見下ろし戦闘。終わったらその画面で次の分かれ道を選んで続ける（DECISIONS 716）
+    if (!new URLSearchParams(location.search).has('classicExpedition')) { void playExpeditionValley(this, n.id); return; }
     const members = aliveMembers(run);
     const b = battleFor(run, n.id);
     const config: BattleConfig = {

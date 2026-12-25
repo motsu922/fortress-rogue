@@ -43,6 +43,13 @@ export const RELIC = {
   reactBoost: 0.5,
   glass: { firepower: 1.35, taken: 1.2 },
   hourglass: { speed: 0.85, hp: 0.85 },
+  /** 見下ろし戦闘での置き換え（DECISIONS 716。仮） */
+  /** 疾風の靴：倒すと技・攻撃の待ち時間がこの秒数縮む */
+  killHasteSec: 0.9,
+  /** 岩砕きの鎚：ボス・大きな敵へのダメージ */
+  giant: 1.25,
+  /** 錬金の秘伝：状態異常の敵へのダメージに足す */
+  afflicted: 0.3,
 };
 
 export interface RelicDef {
@@ -67,16 +74,16 @@ const R = (id: RelicId, name: string, text: string, apply: (d: TankDef) => TankD
 export const RELICS: Record<RelicId, RelicDef> = {
   hunter_mark: R('hunter_mark', '狩人の印', `当てた敵に弱点の印：仲間の次の一撃 ×${1 + RELIC.markBonus}`, (d) => ({ ...d, markOnHit: { bonus: RELIC.markBonus } }), (d) => !!d.markOnHit || !shoots(d)),
   vampire_fang: R('vampire_fang', '吸血の牙', `敵を倒すとHPが最大の${RELIC.killHeal * 100}%戻る`, (d) => ({ ...d, killHeal: (d.killHeal ?? 0) + RELIC.killHeal }), (d) => !!d.killHeal),
-  gale_boots: R('gale_boots', '疾風の靴', '敵を倒すと次の手番が半手番早く来る', (d) => ({ ...d, killHaste: (d.killHaste ?? 0) + RELIC.killHaste }), (d) => !!d.killHaste),
+  gale_boots: R('gale_boots', '疾風の靴', `敵を倒すと技と攻撃の待ち時間が${RELIC.killHasteSec}秒縮む`, (d) => ({ ...d, killHaste: (d.killHaste ?? 0) + RELIC.killHaste }), (d) => !!d.killHaste),
   seeker_feather: R('seeker_feather', '追尾の羽根', '自分の弾が近くの敵へ少し曲がる', (d) => ({ ...d, homing: { ...RELIC.homing } }), (d) => !!d.homing || !shoots(d)),
-  oath_last: R('oath_last', '背水の誓い', '1戦に1回、倒れる一撃をHP1で耐える・減ったHPほど攻撃と素早さが上がる', (d) => ({ ...d, lastStand: { ...RELIC.lastStand } }), (d) => !!d.lastStand),
+  oath_last: R('oath_last', '背水の誓い', '1戦に1回、倒れる一撃をHP1で耐える・減ったHPほど攻撃が上がり待ち時間が縮む', (d) => ({ ...d, lastStand: { ...RELIC.lastStand } }), (d) => !!d.lastStand),
   berserk_band: R('berserk_band', '狂戦士の腕輪', `HPが半分以下のとき攻撃 ×${RELIC.berserk}`, (d) => ({ ...d, berserk: RELIC.berserk }), (d) => !!d.berserk),
-  rock_hammer: R('rock_hammer', '岩砕きの鎚', `すべての弾で岩も削れる・地形を壊す力 ×${RELIC.rockCrater}`, (d) => ({ ...d, rockBreaker: true, craterMult: d.craterMult * RELIC.rockCrater }), (d) => !!d.rockBreaker || !shoots(d)),
-  sky_greaves: R('sky_greaves', '天駆けの脚甲', `跳んで着地すると周りの敵に${RELIC.landShock.damage}の衝撃・跳ぶ高さ ×${RELIC.skyJump}`, (d) => ({ ...d, landShock: { ...RELIC.landShock }, jumpMult: (d.jumpMult ?? 1) * RELIC.skyJump }), (d) => !!d.landShock),
-  guide_ring: R('guide_ring', '導きの指輪', '仲間の弾がこの仲間の体を通りやすくなる（連鎖が乗りやすい）', (d) => ({ ...d, linkPadAdd: (d.linkPadAdd ?? 0) + RELIC.linkPad })),
-  alchemy_tome: R('alchemy_tome', '錬金の秘伝', `自分が起こす引火・溶解・感電がさらに強い（溶解・感電 ×${1.5 + RELIC.reactBoost}）`, (d) => ({ ...d, reactBoost: (d.reactBoost ?? 0) + RELIC.reactBoost })),
+  rock_hammer: R('rock_hammer', '岩砕きの鎚', `ボスや大きな敵へのダメージ ×${RELIC.giant}`, (d) => ({ ...d, rockBreaker: true, craterMult: d.craterMult * RELIC.rockCrater, giantSlayer: RELIC.giant }), (d) => !!d.giantSlayer),
+  sky_greaves: R('sky_greaves', '天駆けの脚甲', 'ジャンプで着地すると周りの敵に衝撃', (d) => ({ ...d, landShock: { ...RELIC.landShock }, jumpMult: (d.jumpMult ?? 1) * RELIC.skyJump }), (d) => !!d.landShock),
+  guide_ring: R('guide_ring', '導きの指輪', '仲間の攻撃がこの仲間を通りやすくなる（連鎖が乗りやすい）', (d) => ({ ...d, linkPadAdd: (d.linkPadAdd ?? 0) + RELIC.linkPad })),
+  alchemy_tome: R('alchemy_tome', '錬金の秘伝', `毒・凍結・眠りなどの状態異常の敵へのダメージ ×${1 + RELIC.afflicted}`, (d) => ({ ...d, reactBoost: (d.reactBoost ?? 0) + RELIC.reactBoost, afflictedBonus: (d.afflictedBonus ?? 0) + RELIC.afflicted })),
   glass_sword: R('glass_sword', 'ガラスの剣', `攻撃 ×${RELIC.glass.firepower}・ただし受けるダメージ ×${RELIC.glass.taken}`, (d) => ({ ...d, firepower: d.firepower * RELIC.glass.firepower, armor: d.armor * RELIC.glass.taken })),
-  star_hourglass: R('star_hourglass', '星の砂時計', `手番が早く来る（素早さ ×${Math.round((1 / RELIC.hourglass.speed) * 100) / 100}）・ただし最大HP ×${RELIC.hourglass.hp}`, (d) => ({ ...d, delayMult: d.delayMult * RELIC.hourglass.speed, maxHp: Math.round(d.maxHp * RELIC.hourglass.hp) })),
+  star_hourglass: R('star_hourglass', '星の砂時計', `攻撃と技の待ち時間 ×${RELIC.hourglass.speed}・ただし最大HP ×${RELIC.hourglass.hp}`, (d) => ({ ...d, delayMult: d.delayMult * RELIC.hourglass.speed, maxHp: Math.round(d.maxHp * RELIC.hourglass.hp) })),
 };
 export const RELIC_LIST: RelicDef[] = Object.values(RELICS);
 export const isRelicId = (v: unknown): v is RelicId => typeof v === 'string' && v in RELICS;

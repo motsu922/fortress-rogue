@@ -5,7 +5,7 @@
  */
 import { Rng } from '../core/rng';
 import type { Difficulty } from '../core/types';
-import { BLESSINGS, BLESSING_LIST } from '../data/blessings';
+import { BLESSINGS, BLESSING_LIST, VALLEY_DULL } from '../data/blessings';
 import { GEMS } from '../data/gacha';
 import { HERO_LIST, TANKS } from '../data/tanks';
 import type { Rarity } from '../data/tanks';
@@ -210,7 +210,7 @@ export function stageFor(run: Pick<RunState, 'depth'>, floor: number, seed: numb
 function choicesFor(run: RunState, nodeId: number): BlessingId[] {
   const rng = new Rng((run.seed ^ (nodeId * 7919) ^ 0xb1e55) >>> 0);
   // パーティの誰にも効かない祝福（パーティの誰の値も変えないもの）は出さない
-  const pool = BLESSING_LIST.filter((b) => run.party.some((m) => TANKS[m.tankId] && b.apply(TANKS[m.tankId]) !== TANKS[m.tankId])).map((b) => b.id);
+  const pool = BLESSING_LIST.filter((b) => !VALLEY_DULL.includes(b.id) && run.party.some((m) => TANKS[m.tankId] && b.apply(TANKS[m.tankId]) !== TANKS[m.tankId])).map((b) => b.id);
   const out: BlessingId[] = [];
   while (out.length < 3 && pool.length) out.push(pool.splice(rng.int(0, pool.length - 1), 1)[0]);
   return out;
@@ -347,7 +347,7 @@ export function openShop(run: RunState, nodeId: number): RunState {
   const r = enter(run, nodeId);
   const rng = new Rng((run.seed ^ (nodeId * 104729) ^ 0x5409) >>> 0);
   // パーティの誰にも効かない祝福（パーティの誰の値も変えないもの）は出さない
-  const pool = BLESSING_LIST.filter((b) => run.party.some((m) => TANKS[m.tankId] && b.apply(TANKS[m.tankId]) !== TANKS[m.tankId])).map((b) => b.id);
+  const pool = BLESSING_LIST.filter((b) => !VALLEY_DULL.includes(b.id) && run.party.some((m) => TANKS[m.tankId] && b.apply(TANKS[m.tankId]) !== TANKS[m.tankId])).map((b) => b.id);
   const bl: BlessingId[] = [];
   while (bl.length < 3) bl.push(pool.splice(rng.int(0, pool.length - 1), 1)[0]);
   const items: ShopItem[] = [
@@ -480,7 +480,8 @@ export function resolveEvent(run: RunState, choice: number): RunState {
   const base: RunState = { ...run, event: null };
   const hurt = (r: RunState, k: number) => ({ ...r, party: r.party.map((m) => (m.hp > 0 ? { ...m, hp: Math.max(0.05, m.hp - k) } : m)) });
   const randomBlessing = (r: RunState) => {
-    const id = BLESSING_LIST[rng.int(0, BLESSING_LIST.length - 1)].id;
+    const live = BLESSING_LIST.filter((b) => !VALLEY_DULL.includes(b.id));
+    const id = live[rng.int(0, live.length - 1)].id;
     return { r: { ...r, blessings: [...r.blessings, id] }, name: BLESSINGS[id].name };
   };
   switch (e.id) {

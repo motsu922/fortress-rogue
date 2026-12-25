@@ -5,6 +5,7 @@ import { triggeredKeg } from '../data/control';
 import { COVER_REDUCTION } from '../data/tanks';
 import { VALLEY } from '../data/scroll';
 import { ACTION_SEC as TURN, type ValleyMove } from '../data/valleyKit';
+import { RELIC } from '../data/relics';
 import type { LinkKind } from '../data/links';
 import type { TurretKind, WarheadDef } from '../data/weapons';
 import type { Point, Hero, Enemy, ScrollBattle } from './scrollBattle';
@@ -31,10 +32,12 @@ export interface HeroState {
   regen?:{ left:number; wait:number; owner:number; pct:number };
   ammo?:{kind:LinkKind;value:number}[];
   petBuff:number; petTime:number; decoy:number; storedLoss:number;
+  /** 癒しの祝福（遠征）の次の回復までの秒数 */
+  blessWait:number;
   undying?:{owner:number;scale:number}; saved?:boolean;
 }
 export const heroState=():HeroState=>({barrier:0,barrierTime:0,entryReady:0,hidden:0,wrath:0,endured:false,twin:false,
-  boost:1,actions:0,blast:1,last:-1,nextAuto:0,coverTime:0,petBuff:1,petTime:0,decoy:0,storedLoss:0});
+  boost:1,actions:0,blast:1,last:-1,nextAuto:0,coverTime:0,petBuff:1,petTime:0,decoy:0,storedLoss:0,blessWait:TURN});
 export interface EnemyState {
   sleep:number; wake:number; root:number; magnet:number; mark:number; markOwner?:number;
   soul?:{owner:number;time:number};
@@ -150,6 +153,11 @@ export class ValleyEffects {
     const d=unit(h),f=e.fx;
     if(!d) return raw;
     if(d.lastStand) raw*=1+d.lastStand.attack*(1-h.hp/h.maxHp);
+    // 遠征の秘宝（DECISIONS 716）
+    const run=h.def.run;
+    if(run?.berserk && h.hp<=h.maxHp/2) raw*=run.berserk;
+    if(run?.giant && (e.boss||e.stats.radius>=42)) raw*=run.giant;
+    if(run?.afflicted && this.debuffs(e)>0) raw*=1+run.afflicted;
     if(d.hunter) raw*=(e.boss||e.stats.radius>=42?d.hunter.big:1)*(f.root?d.hunter.bound:1);
     if(d.pyro && this.inside(e,'fire')) raw*=d.pyro;
     if(this.g.links.poisoned(e)) raw*=1+Math.max(0,...this.live().map(a=>unit(a)?.corrode??0));
@@ -184,7 +192,12 @@ export class ValleyEffects {
     }
     return raw;
   }
-  slain(e:Enemy) {
+  slain(e:Enemy,by?:Hero) {
+    const run=by?.def.run;
+    if(by?.hp && run) {
+      if(run.killHeal) this.heal(by,by,by.maxHp*run.killHeal,true);
+      if(run.killHaste) this.hasten(by,RELIC.killHasteSec);
+    }
     const soul=e.fx.soul;
     if(!soul) return;
     const h=this.g.heroes[soul.owner];
@@ -300,6 +313,8 @@ export class ValleyEffects {
       f.hidden=Math.max(0,f.hidden-DT); f.coverTime=Math.max(0,f.coverTime-DT);
       if(f.duel && ((f.duel.time-=DT)<=0||!f.duel.e.hp)) f.duel=undefined;
       if(f.petTime && (f.petTime-=DT)<=0) {f.petBuff=1; f.petTime=0;}
+      const bless=h.def.run?.regen;
+      if(bless && (f.blessWait-=DT)<=0) { f.blessWait+=TURN; this.heal(h,h,h.maxHp*bless,true); }
       if(f.regen && (f.regen.wait-=DT)<=0) {
         const r=f.regen;
         this.heal(g.heroes[r.owner],h,h.maxHp*r.pct,true);

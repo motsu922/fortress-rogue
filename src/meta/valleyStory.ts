@@ -7,19 +7,21 @@ import { BOSS_ARTS } from '../data/bossArts';
 import { makeValleyHero } from '../data/valleyKit';
 import { FIELD_FOES, FOES, PACE, type FoeAi, type FoeStats, type Foe, type Spawn, type ValleyHero, type ValleyStage, type ValleyLand, type ValleyBackdrop } from '../data/scroll';
 import { storyStage } from '../data/story';
-import { TANKS } from '../data/tanks';
+import { TANKS, type TankDef } from '../data/tanks';
 import { slotGearMods, unitById, type SaveData, type TeamSlot } from './collection';
 import { awakening, unitLevel } from './progression';
 import { makeTerrain } from '../core/valleyTerrain';
 
-export function valleyHero(save: SaveData, slot: TeamSlot): ValleyHero {
+/** extra：遠征の祝福・秘宝を能力に重ね、移動の速さを掛ける（DECISIONS 716） */
+export function valleyHero(save: SaveData, slot: TeamSlot, extra?: { def?: (d: TankDef) => TankDef; speed?: number }): ValleyHero {
   const id = slot.tank;
   const unit = unitById(save,slot.unit) ?? save.units.find(u=>u.tank===id);
   const level = unit ? unitLevel(unit) : 1;
   const gear = slotGearMods(save,slot);
-  const def = applyLevel(effectiveTankDef(id,slot.pilot ?? undefined,unit ? awakening(unit) : 0,0,
+  const base = applyLevel(effectiveTankDef(id,slot.pilot ?? undefined,unit ? awakening(unit) : 0,0,
     gear,unit?.skills.passive),level);
-  const speed=(gear?.moveRangeMult??1)*(id==='shino' && (unit?.skills.passive??1)>=5 ? 1.1 : 1);
+  const def = extra?.def ? extra.def(base) : base;
+  const speed=(gear?.moveRangeMult??1)*(id==='shino' && (unit?.skills.passive??1)>=5 ? 1.1 : 1)*(extra?.speed??1);
   return makeValleyHero(def,unit?.skills,unit?.stars,level,speed,!!unit && awakening(unit)>0);
 }
 

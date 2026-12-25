@@ -4,6 +4,7 @@ import { audio } from '../audio/audio';
 import { settings } from '../ui/settings';
 import { battleDetail } from '../ui/power';
 import { mountMeadow } from './runtime';
+import type { MeadowSound } from './assets';
 
 import type { ValleyStage } from '../data/scroll';
 import type { ScrollBattle } from '../core/scrollBattle';
@@ -53,4 +54,77 @@ export function playValley(stage?: ValleyStage, backLabel = 'ホームへ'): Pro
       root.getElementById('loading')!.textContent = '読み込めませんでした。戻ってもう一度お試しください。';
     });
   });
+}
+
+/** 続けて戦う場（遠征。DECISIONS 716）：同じ描画面の上で戦闘を何度も始め、戦闘の合間は layer に分かれ道などを出す */
+export interface ValleySession {
+  /** 戦闘の合間に出す板（戦場の止まった絵の上） */
+  layer: HTMLElement;
+  /** 戦闘を始める。勝ち負けが付けば止まった戦場を残して返す。戻るボタンなら undefined */
+  fight(stage: ValleyStage): Promise<ScrollBattle | undefined>;
+  close(): void;
+}
+
+export function openValleySession(backLabel: string, extraCss = ''): ValleySession {
+  const host = document.createElement('div');
+  host.id = 'valley-trial';
+  const root = host.attachShadow({ mode: 'open' });
+  const style = document.createElement('style');
+  style.textContent = css + extraCss;
+  const layer = document.createElement('div');
+  layer.id = 'route-layer';
+  layer.hidden = true;
+  root.append(style, layer);
+  document.body.append(host);
+  let controller: AbortController | undefined;
+  const sound: Pick<MeadowSound, 'enabled' | 'play' | 'sound'> = {
+    enabled: true,
+    play(on) {
+      if (on && this.enabled) audio.playBgm('battle', 'grass');
+      else audio.stopBgm();
+    },
+    sound(id) { if (this.enabled) audio.fx(id, .65); },
+  };
+  const clear = () => {
+    controller?.abort();
+    controller = undefined;
+    for (const el of [...root.children]) if (el !== style && el !== layer) el.remove();
+  };
+  return {
+    layer,
+    fight(stage) {
+      clear();
+      const page = new DOMParser().parseFromString(html, 'text/html');
+      page.body.querySelector('script')?.remove();
+      const back = document.createElement('button');
+      back.id = 'trial-back';
+      back.textContent = '‹ ' + backLabel;
+      root.insertBefore(back, layer);
+      for (const el of [...page.body.children]) root.insertBefore(el, back);
+      if (!settings.bgm && !settings.sfx) root.getElementById('sound')!.hidden = true;
+      layer.hidden = true;
+      const c = new AbortController();
+      controller = c;
+      return new Promise<ScrollBattle | undefined>(resolve => {
+        back.onclick = () => { clear(); resolve(undefined); };
+        void mountMeadow({
+          root, valley: true, signal: c.signal, stage, backLabel,
+          home: () => { clear(); resolve(undefined); },
+          finish: (battle) => {
+            // 止まった戦場の絵は残す（次の戦闘を始めるか、閉じるまで）
+            root.getElementById('overlay')!.hidden = true;
+            back.hidden = true;
+            resolve(battle);
+          },
+          fps: () => battleDetail().cap || 60,
+          sound,
+        }).catch(error => {
+          if (c.signal.aborted) return;
+          console.error(error);
+          root.getElementById('loading')!.textContent = '読み込めませんでした。戻ってもう一度お試しください。';
+        });
+      });
+    },
+    close() { clear(); host.remove(); },
+  };
 }

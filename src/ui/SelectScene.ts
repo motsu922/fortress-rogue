@@ -69,7 +69,7 @@ import { currencyIcon, walletBar } from './currency';
 import { Guide, guideCard } from './guide';
 import { TUT_MAGE, tutBegin, tutDue, tutFinish, tutGiftText } from '../meta/tutorial';
 import { Rng } from '../core/rng';
-import { launchValley } from './valleyLaunch';
+import { launchValley, valleyMode } from './valleyLaunch';
 import { valleyGoal } from '../meta/valleyStory';
 import { storyStage } from '../data/story';
 import { STORY_KEYS } from '../data/storyDesign';
@@ -2484,7 +2484,12 @@ export class SelectScene extends Phaser.Scene {
       stageId: this.stageId,
       ...(this.launch?.config ?? {}),
     };
-    if (config.story && !classic) { void launchValley(this, config); return; }
+    if (config.event?.limited && liveOps().event?.id !== config.event.limited) {
+      this.scene.start('EventHub');
+      return;
+    }
+    // ストーリー・イベントは見下ろし戦闘（DECISIONS 716。ターン制はストーリーだけ「ターン制」ボタンで残す）
+    if (valleyMode(config) && !(classic && config.story)) { void launchValley(this, config); return; }
     // 対戦：編成を済ませたら、戦闘の直前に VS の幕（DECISIONS 477）
     const arena = config.arena;
     if (arena) {

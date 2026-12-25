@@ -11,6 +11,8 @@ import type { Hero, Enemy, Point, ScrollBattle, Shot } from './scrollBattle';
 import type { DrawnAttack } from './drawnAttack';
 
 const RADIUS = 30 + LINK_PAD;
+/** 導きの指輪（秘宝）を持つ仲間は通ったとみなす幅が広い */
+const reach = (a:Hero) => RADIUS + (unit(a)?.linkPadAdd ?? 0);
 const dist = (a:Point,b:Point) => Math.hypot(a.x-b.x,(a.depth??0)-(b.depth??0));
 const active = (e:Enemy) => e.awake && e.hp>0;
 const ink = (color:number) => '#' + color.toString(16).padStart(6,'0');
@@ -92,7 +94,7 @@ export class ValleyLinks {
   path(s:DrawnAttack) {
     const h=this.g.heroes[s.owner], f=this.flight(h,s.from,s.damage,0,normal(h),true);
     const touches=this.g.heroes.filter(a=>a.hp && !(f.skip & (1<<a.index)) && this.inHeight(a,s.from.z))
-      .map(a=>({a,t:entry(s,a,RADIUS)})).filter(v=>v.t<=1).sort((a,b)=>a.t-b.t);
+      .map(a=>({a,t:entry(s,a,reach(a))})).filter(v=>v.t<=1).sort((a,b)=>a.t-b.t);
     const stops=s.kind==='bullet' ? this.g.enemies.filter(active) : [];
     const result:typeof touches=[];
     for(const v of touches) {
@@ -121,8 +123,8 @@ export class ValleyLinks {
   cross(f:Flight,owner:number,p:Point) {
     if(f.by.length>=LINK_MAX) return;
     for(const a of this.g.heroes) {
-      if(f.skip & (1<<a.index) || !a.hp || Math.abs(a.x-p.x)>RADIUS) continue;
-      if(this.inHeight(a,p.z) && dist(a,p)<=RADIUS) this.pass(f,this.g.heroes[owner],a);
+      if(f.skip & (1<<a.index) || !a.hp || Math.abs(a.x-p.x)>reach(a)) continue;
+      if(this.inHeight(a,p.z) && dist(a,p)<=reach(a)) this.pass(f,this.g.heroes[owner],a);
     }
   }
 

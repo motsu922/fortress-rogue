@@ -299,6 +299,10 @@ export interface TankDef {
   linkPadAdd?: number;
   /** 秘宝「錬金の秘伝」：自分が起こす反応の上乗せ（溶解・感電の倍率に足す・引火は 1+この値 倍。DECISIONS 463） */
   reactBoost?: number;
+  /** 秘宝「錬金の秘伝」の見下ろし版：状態異常の敵へのダメージ ×(1+この値)（DECISIONS 716） */
+  afflictedBonus?: number;
+  /** 秘宝「岩砕きの鎚」の見下ろし版：ボス・大きな敵へのダメージ ×この値（DECISIONS 716） */
+  giantSlayer?: number;
   /** 黄昏の祈り（エルド。DECISIONS 462）：祈りの鐘の攻撃アップが、HPが半分以下の仲間には ×この値 */
   lowHpBuff?: number;
   /** 開幕の使い魔：戦闘の始めに、このわざの使い魔を自分の前に置いた状態で始まる（DECISIONS 289） */
