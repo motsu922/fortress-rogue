@@ -38,7 +38,7 @@ MANIFEST = SPRITES / 'manifest.json'
 MAX_SIDE = 4096  # 端末の画像の大きさの上限（tests/assets.test.ts と同じ）
 
 # 回避・溜め・のけぞり・決めポーズ（DECISIONS 718）は manifest に書いてあるキャラだけが持つ（既定値は無い）
-ACTION_ANIMS = ['dodge', 'charge', 'flinch', 'pose']
+ACTION_ANIMS = ['dodge', 'charge', 'flinch', 'pose', 'skill1', 'skill2']  # skill1・2 は技ごとの動き（DECISIONS 721）
 ANIM_NAMES = ['idle', 'walk', 'aim', 'attack', 'hit', 'death', 'cast'] + ACTION_ANIMS
 # spriteSheets.ts の DEFAULT_ANIMS と同じ
 DEFAULT_ANIMS = {

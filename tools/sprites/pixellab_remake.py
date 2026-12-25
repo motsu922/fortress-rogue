@@ -251,7 +251,8 @@ def bad_frame(f: np.ndarray, f0: np.ndarray) -> bool:
     return a / a0 > 1.45 or (w - w0) / a0 > 0.2
 
 
-def cmd_actions(key: str, src: Path) -> None:
+def cmd_actions(key: str, src: Path, rows_to_add: list[str]) -> None:
+    ACTION_ROWS = rows_to_add
     k = key.replace(':', '_')
     jpath = PL_DIR / f'{k}.json'
     d = json.loads(jpath.read_text(encoding='utf-8'))
@@ -297,8 +298,9 @@ def cmd_actions(key: str, src: Path) -> None:
             region[m] = part[m]
     Image.fromarray(out).save(PL_DIR / d['sheet'], optimize=True)
     base = len(names)
-    pick = {kk: v for kk, v in d['pick'].items() if kk not in ('dodge', 'charge', 'flinch', 'pose')}
-    pick['flinch'] = FLINCH_PICK
+    pick = {kk: v for kk, v in d['pick'].items() if kk not in ACTION_ROWS}
+    if 'dodge' in ACTION_ROWS:
+        pick['flinch'] = FLINCH_PICK
     dropped = {}
     for j, a in enumerate(ACTION_ROWS):
         keep = [i for i in range(1, 9) if not bad_frame(new[a][i], new[a][0])]
@@ -341,6 +343,7 @@ def main() -> None:
     s = sub.add_parser('actions')
     s.add_argument('key')
     s.add_argument('dir', type=Path)
+    s.add_argument('--rows', default=','.join(ACTION_ROWS), help='足す行（例: skill1,skill2）。ほかの行はそのまま残す')
     s = sub.add_parser('preview')
     s.add_argument('key')
     s.add_argument('out', type=Path)
@@ -350,7 +353,7 @@ def main() -> None:
     elif a.cmd == 'sheet':
         cmd_sheet(a.key, a.zip, a.name, a.boss)
     elif a.cmd == 'actions':
-        cmd_actions(a.key, a.dir)
+        cmd_actions(a.key, a.dir, a.rows.split(','))
     else:
         cmd_preview(a.key, a.out)
 

@@ -2,6 +2,8 @@ import { FIXED_DT as DT } from '../data/balance';
 import { TEAM_PLAY } from '../data/synergies';
 import { FIELD_PULSE, SANCTUARY_SAVE } from '../data/weapons';
 import { triggeredKeg } from '../data/control';
+import { ENERGY, QUIRK } from '../data/valleyEnergy';
+import { STYLES } from '../data/battleStyles';
 import { COVER_REDUCTION } from '../data/tanks';
 import { VALLEY } from '../data/scroll';
 import { ACTION_SEC as TURN, type ValleyMove } from '../data/valleyKit';
@@ -26,7 +28,7 @@ interface Pet extends Point {
   h:Hero; kind:TurretKind; damage:number; hp:number; maxHp:number; time:number; wait:number; range:number;
 }
 export interface HeroState {
-  barrier:number; barrierTime:number; entryReady:number; hidden:number; wrath:number; endured:boolean; twin:boolean;
+  barrier:number; barrierBy:number; barrierTime:number; entryReady:number; hidden:number; wrath:number; endured:boolean; twin:boolean;
   boost:number; actions:number; blast:number; last:number; nextAuto:number;
   cover?:Point; coverTime:number; prey?:Enemy; duel?:{ e:Enemy; time:number; mult:number; others:number };
   regen?:{ left:number; wait:number; owner:number; pct:number };
@@ -36,7 +38,7 @@ export interface HeroState {
   blessWait:number;
   undying?:{owner:number;scale:number}; saved?:boolean;
 }
-export const heroState=():HeroState=>({barrier:0,barrierTime:0,entryReady:0,hidden:0,wrath:0,endured:false,twin:false,
+export const heroState=():HeroState=>({barrier:0,barrierBy:-1,barrierTime:0,entryReady:0,hidden:0,wrath:0,endured:false,twin:false,
   boost:1,actions:0,blast:1,last:-1,nextAuto:0,coverTime:0,petBuff:1,petTime:0,decoy:0,storedLoss:0,blessWait:TURN});
 export interface EnemyState {
   sleep:number; wake:number; root:number; magnet:number; mark:number; markOwner?:number;
@@ -48,7 +50,18 @@ export class ValleyEffects {
   readonly fields:Field[]=[];
   private readonly tasks:{wait:number; run:()=>void}[]=[];
   constructor(protected readonly g:ScrollBattle) {}
-  protected later(wait:number,run:()=>void) { this.tasks.push({wait,run}); }
+  /** 出している最中の技の、払ったエネルギーに応じた倍率（技の回復に掛ける。出していなければ0） */
+  protected casting=0;
+  protected caster=-1;
+  /** アルトの癖：仲間をダメージから守った量だけエネルギーが増える */
+  private protect(by:Hero|undefined,n:number) {
+    if(by?.hp && by.def.id==='guardian' && n>0) this.g.quirk(by,n/(by.maxHp*QUIRK.guard.per));
+  }
+  protected later(wait:number,run:()=>void) {
+    // 指示した技は、少し遅れて飛ぶ弾も連鎖する（DECISIONS 721）。
+    const manual=this.g.manualNow;
+    this.tasks.push({wait,run:manual ? ()=>{ this.g.manualNow=true; run(); this.g.manualNow=false; } : run});
+  }
   clear() { this.fields.length=0; this.pets.length=0; this.tasks.length=0; }
   protected live() { return this.g.heroes.filter(a=>a.hp>0); }
   protected foes(at:Point,r:number) {
@@ -69,6 +82,8 @@ export class ValleyEffects {
     this.transform(h);
   }
   protected shield(h:Hero,n:number) {
+    // だれの技で張った盾か（守った英雄の癖に使う）。
+    if(this.casting && Math.round(n)>=h.fx.barrier) h.fx.barrierBy=this.caster;
     h.fx.barrierTime=TURN*2;
     h.fx.barrier=Math.max(h.fx.barrier,Math.round(n));
     this.g.emit('holy',h,84,'#80dfff',undefined,'shield');
@@ -78,6 +93,8 @@ export class ValleyEffects {
     h.fx.actions=Math.max(h.fx.actions,actions);
   }
   protected hasten(h:Hero,amount:number) {
+    // 技の待ち時間が縮む効果は、共有エネルギーで渡す（3人で分け合うので1/3）。
+    this.g.gainEnergy(amount/ENERGY.sec/3);
     h.cooldown=Math.max(0,h.cooldown-amount);
     h.skill=Math.max(0,h.skill-amount);
     h.wait=h.wait.map(n=>Math.max(0,n-amount));
@@ -90,9 +107,11 @@ export class ValleyEffects {
     if(!a.hp || a.hp>=a.maxHp) return;
     const d=unit(h);
     const bonus=!regen ? (d?.supportMult??1)*(a.hp<=a.maxHp/2 ? d?.lowHpHealMult??1 : 1) : 1;
-    const n=Math.min(a.maxHp-a.hp,Math.round(value*bonus*(1+(a.def.gear?.healRecv??0))));
+    const paid=this.casting && !regen ? this.casting : 1;
+    const n=Math.min(a.maxHp-a.hp,Math.round(value*bonus*paid*(1+(a.def.gear?.healRecv??0))));
     if(n<=0) return;
     if(a!==h && a.def.id==='life_mage') a.fx.storedLoss=Math.max(a.fx.storedLoss,1-a.hp/a.maxHp);
+    if(!regen && a!==h && h.def.id==='medic' && a.hp<=a.maxHp/2) this.g.quirk(h,QUIRK.rescue);
     h.healed+=n; a.hp+=n;
     this.g.emit('holy',a,104,'#8affad',undefined,'heal');
     if(!regen && d?.healRegen) a.fx.regen={pct:d.healRegen.pct,left:d.healRegen.turns,owner:h.index,wait:TURN};
@@ -117,15 +136,17 @@ export class ValleyEffects {
         f.cover=pos(a); f.coverTime=.3;
         this.g.emit('holy',a,92,'#9cebff',pos(h,35),'shield');
         h.prevented+=Math.round(value*(a.def.armor??1));
+        this.protect(h,value*(a.def.armor??1));
       }
       const taken=(h.form ? d?.fieldForm?.taken??1 : 1)*(covered?1-COVER_REDUCTION:1);
       const rival=source && this.g.heroes.find(t=>t.hp && t.fx.duel?.e===source);
       const duel=rival && rival!==h ? rival.fx.duel!.others:1;
       const sanctuary=this.fields.find(z=>z.kind==='sanctuary' && gap2(z,h)<=z.radius);
-      const n=Math.round(value*duel*(sanctuary ? .75 : 1)*taken*(h.def.armor??1)*(h.hp<=h.maxHp*.3?1-(h.def.gear?.lowDef??0):1)*
+      const n=Math.round(value*duel*(sanctuary ? .75 : 1)*taken*(h.def.armor??1)*STYLES[h.style].take*(h.hp<=h.maxHp*.3?1-(h.def.gear?.lowDef??0):1)*
         (this.g.perk===2 ? .6:1));
       const block=Math.min(n,f.barrier);
       f.barrier-=block; h.prevented+=block;
+      if(!covered && f.barrierBy!==h.index) this.protect(this.g.heroes[f.barrierBy],block);
       let loss=n-block;
       const blessing=f.undying ?? (sanctuary && {owner:sanctuary.h.index,scale:sanctuary.move.scale});
       const saved=loss>=h.hp && !f.saved && blessing;
@@ -187,12 +208,14 @@ export class ValleyEffects {
     if(wh.magnetize) f.magnet=Math.min(4,f.magnet+wh.magnetize);
     if(!e.boss && d.soulReap && (w.leap || w.cast==='soulChain' || w.cast==='abyss')) f.soul={owner:h.index,time:d.soulReap.turns*TURN};
     if(head) {
-      if(d.headshotKill && !e.boss) return Math.max(raw,e.hp);
+      // 自動の狙いは頭に当たりやすいので、共有エネルギーの戦闘では弱った敵へのとどめだけにする（DECISIONS 721）。
+      if(d.headshotKill && !e.boss && (this.g.energy===undefined || e.hp<=e.maxHp*ENERGY.finish)) return Math.max(raw,e.hp);
       raw*=1.5+(d.weaponHeadAdd?.[w.id]??0)+(d.weakPointBonus??0);
     }
     return raw;
   }
   slain(e:Enemy,by?:Hero) {
+    if(by?.hp && by.def.id==='storm') this.g.quirk(by,QUIRK.kill);
     const run=by?.def.run;
     if(by?.hp && run) {
       if(run.killHeal) this.heal(by,by,by.maxHp*run.killHeal,true);

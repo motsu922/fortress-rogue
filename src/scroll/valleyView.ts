@@ -1,3 +1,4 @@
+import { ARMORS } from '../data/foeArmor';
 import { clamp, type Point, type ScrollBattle, type ScrollEvent, type Shot } from '../core/scrollBattle';
 import { DASH, VALLEY, type ValleyLand, type ValleyStage, type ValleyBackdrop } from '../data/scroll';
 import { radiusFor } from '../core/valleyPowers';
@@ -55,7 +56,8 @@ const breathFrames:Record<string,readonly number[]> = {
 
 // 斜め上から投影した地面・ビルボード・照準はすべて同じカメラを使う。
 export class ValleyView extends MeadowView {
-  aimSlot?:number;
+  /** 引っ張っている技ボタンの英雄と技 */
+  aimSlot?:number; aimHero?:number;
   private readonly terrain;
   private readonly field?:ThreeField;
   private readonly magic: ValleyMagic;
@@ -490,6 +492,7 @@ export class ValleyView extends MeadowView {
       this.unit(b,sheetId,anim,hero,g.manual && b===g.hero,!hero && b.boss,b.x*.003,sequence,act?.t);
       c.restore();
       if (!hero && b.stats.ai === 'shield' && b.hp) this.guardMark(b, p);
+      if (!hero && b.stats.armor && b.hp) this.armorMark(b, p);
       if (!hero && b.boss) this.magic.mouthFlare(this.fx);
     }
   }
@@ -505,7 +508,8 @@ export class ValleyView extends MeadowView {
       return { anim: 'pose', t: clamp((this.clock - this.wonAt) / POSE_SEC, 0, .999) };
     }
     if (b.dashTime > 0) return { anim: 'dodge', t: clamp(1 - b.dashTime / DASH.duration, 0, .999) };
-    if (b.swing > 0) return undefined;
+    // 技ごとの動き。無い英雄は大技の動きで代用する（DECISIONS 721）
+    if (b.swing > 0) return b.casting && b.castSlot ? { anim: b.castSlot === 1 ? 'skill1' : 'skill2', t: clamp(1 - b.swing / .44, 0, .999) } : undefined;
     if (b.hit > 0) return { anim: 'flinch', t: clamp(1 - b.hit / HIT_TIME, 0, .999) };
     if (g.sight && g.sight.owner === b.index) return { anim: 'charge', t: clamp((g.sight.power ?? POWER_MAX) / POWER_MAX, 0, .999) };
     return undefined;
@@ -523,6 +527,19 @@ export class ValleyView extends MeadowView {
       default: c.scale(1+.07*t, 1+.07*t);
     }
     c.filter = 'drop-shadow(0 0 ' + round(6+10*t) + 'px ' + BOSS_MOVE[g.move].color + ')';
+  }
+
+  /** 防御の種類の印。頭の上に「甲・重・厚」（DECISIONS 721） */
+  private armorMark(e: ScrollBattle['enemies'][number], p: { x: number; y: number; k: number }) {
+    const c = this.ctx, a = ARMORS[e.stats.armor!.kind];
+    const x = p.x - 32*p.k, y = p.y - (e.stats.radius*2 + 14)*p.k;
+    c.save();
+    c.fillStyle = '#1b2036e8'; c.strokeStyle = a.color; c.lineWidth = 2.5;
+    c.beginPath(); c.moveTo(x-12,y-12); c.lineTo(x+12,y-12); c.lineTo(x+12,y+3); c.lineTo(x,y+14); c.lineTo(x-12,y+3); c.closePath();
+    c.fill(); c.stroke();
+    c.fillStyle = a.color; c.font = 'bold 15px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(a.name[0], x, y-2);
+    c.restore();
   }
 
   /** 盾持ちの正面の盾。正面からの直進・近接はほとんど通らない。 */
@@ -688,12 +705,13 @@ export class ValleyView extends MeadowView {
     this.fx=this.fx.filter(f=>f.age<.76);
     if (!rendered) this.foreground(c,g,aim);
     if (aim) {
-      const move=this.aimSlot!==undefined ? g.hero.def.kit?.moves[this.aimSlot] : undefined;
-      const start = this.surface({...g.hero,z:g.hero.z+35});
+      const hero=g.heroes[this.aimHero??g.selected];
+      const move=this.aimSlot!==undefined ? hero.def.kit?.moves[this.aimSlot] : undefined;
+      const start = this.surface({...hero,z:hero.z+35});
       const p = this.surface({...aim,z:0});
       const breath=move?.w.breath;
       if(breath) {
-        const {x,depth}=g.hero,dx=aim.x-x,dd=(aim.depth??0)-depth;
+        const {x,depth}=hero,dx=aim.x-x,dd=(aim.depth??0)-depth;
         const angle=Math.atan2(dd,dx),r=clamp(Math.hypot(dx,dd),breath.minRange,breath.maxRange);
         c.beginPath();c.moveTo(start.x,start.y);
         for(let j=-10;j<=10;j++) {
@@ -703,7 +721,6 @@ export class ValleyView extends MeadowView {
         }
         c.closePath();c.fillStyle='#ffd05942';c.fill();c.strokeStyle='#ffe69c';c.lineWidth=3;c.stroke();
       } else this.ring(aim,move?radiusFor(move):45,'#ffe97938','#fff6bd',3);
-      if(move) this.text(move.name+' Lv'+move.level,640,135,23,'#ffeaa4','#25143f');
       c.strokeStyle='#fffaaf'; c.lineWidth=4;
       c.beginPath(); c.moveTo(start.x,start.y); c.lineTo(p.x,p.y); c.stroke();
       c.fillStyle='#fff'; c.fillRect(p.x-12,p.y-2,24,4); c.fillRect(p.x-2,p.y-12,4,24);

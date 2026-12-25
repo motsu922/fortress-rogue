@@ -220,6 +220,12 @@ export class ValleyLinks {
     this.effect(a,'#9fffc1',90,'holy');
   }
 
+  /** 作戦「状態異常」の毒。技や連鎖の毒が強ければ、そちらを残す（DECISIONS 721）。 */
+  infect(e:Enemy,h:Hero,damage:number,left:number) {
+    const old=this.poison.get(e);
+    if(old && old.damage>damage) return;
+    this.poison.set(e,{h,by:[],damage,left,wait:old?.wait??TURN});
+  }
   poisoned(e:Enemy) { return this.poison.has(e); }
 
   pull(e:Enemy,at:Point,strength:number) {

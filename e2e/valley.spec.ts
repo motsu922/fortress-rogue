@@ -13,46 +13,50 @@ async function home(page: Page) {
 const launch = (page: Page) => page.touchscreen.tap(266, 255);
 const save = (page: Page) => page.evaluate(() => localStorage.getItem('fortress-rogue.save.v1'));
 
-test('オート中も手動中も通常攻撃を引いて調整でき、指戻し・中断で照準を解除する', async ({ page }) => {
+test('戦いはオート。作戦と技を札で指示でき、一時停止・次の戦闘でも作戦を覚えている', async ({ page }) => {
   await home(page);
   await launch(page);
+  await expect(page.locator('#command')).toBeHidden();
   await page.locator('#go').tap();
-  const gauge = page.locator('#message.drawing');
-  await page.mouse.move(617,202);
+  await expect(page.locator('.command')).toHaveCount(3);
+  await expect(page.locator('#mode')).toHaveText('技 指示');
+  // 作戦：1人だけ変える → 全員を変える
+  await page.getByRole('button',{ name:'ミントの作戦　バランス' }).tap();
+  await expect(page.locator('.choice')).toHaveCount(6);
+  await page.getByRole('button',{ name:'作戦　守る', exact:true }).tap();
+  await expect(page.locator('#picker')).toBeHidden();
+  await expect(page.locator('.command .style b')).toHaveText(['バランス','守る','バランス']);
+  await page.getByRole('button',{ name:'全員の作戦を選ぶ' }).tap();
+  await page.getByRole('button',{ name:'作戦　遠くから', exact:true }).tap();
+  await expect(page.locator('.command .style b')).toHaveText(['遠くから','遠くから','遠くから']);
+  // 技：押すと指示（撃てるまで予約の印）、もう一度で取消。すぐ撃てたときは印が消えるので押し直す。長押しは説明だけ
+  await expect(page.locator('.command .order.cool')).toHaveCount(0);
+  const handle = (await page.locator('.command .order').last().elementHandle())!;
+  const queued = () => handle.evaluate(e => e.classList.contains('queued'));
+  await expect(async () => {
+    if (!await queued()) await handle.tap();
+    expect(await queued()).toBe(true);
+  }).toPass({ timeout: 30_000 });
+  await handle.tap();
+  await expect.poll(() => handle.evaluate(e => e.classList.contains('queued'))).toBe(false);
+  const b = (await handle.boundingBox())!;
+  await page.mouse.move(b.x+b.width/2,b.y+b.height/2);
   await page.mouse.down();
-  await page.mouse.move(529,202,{ steps:3 });
-  await expect(gauge).toContainText('シノ');
+  await expect(page.locator('#detail')).toBeVisible();
   await page.mouse.up();
-  await expect(gauge).toHaveCount(0);
-  await expect(page.locator('#mode')).toHaveText('AUTO');
-  for (const name of ['シノ','ミント','ルミナ']) {
-    await page.getByRole('button',{ name:name+'を操作' }).tap();
-    await expect(page.locator('#attack')).toBeVisible();
-    await expect(page.locator('.member.selected')).toHaveAccessibleName(name+'を操作');
-    const b = (await page.locator('#attack').boundingBox())!;
-    const x = b.x+b.width/2, y = b.y+b.height/2;
-    await page.mouse.move(x,y);
-    await page.mouse.down();
-    await page.mouse.move(x-44,y,{ steps:3 });
-    await expect(gauge).toContainText(name);
-    await expect(gauge).toContainText('強さ 34%');
-    await page.mouse.move(x-142,y);
-    await expect(gauge).toContainText('強さ 100%');
-    if (name==='シノ') {
-      await page.mouse.move(x-2,y);
-      await expect(gauge).toHaveCount(0);
-    }
-    if (name==='ミント') await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-    await page.mouse.up();
-    if (name==='ミント') await page.getByRole('button',{ name:'続ける' }).tap();
-    await expect(gauge).toHaveCount(0);
-  }
+  await expect(page.locator('#detail')).toBeHidden();
+  expect(await handle.evaluate(e => e.classList.contains('queued'))).toBe(false);
+  await page.locator('#mode').tap();
+  await expect(page.locator('#mode')).toHaveText('技 おまかせ');
   await page.locator('#pause').tap();
   await page.getByRole('button',{ name:'ホームへ' }).tap();
-  await expect(page.locator('#valley-trial')).toHaveCount(0);
+  await launch(page);
+  await page.locator('#go').tap();
+  await expect(page.locator('.command .style b')).toHaveText(['遠くから','遠くから','遠くから']);
+  await expect(page.locator('#mode')).toHaveText('技 おまかせ');
 });
 
-test('ホームから見下ろし版を試遊し、手動操作・再開・終了後に本編を操作できる', async ({ page }) => {
+test('ホームから見下ろし版を試遊し、作戦の一覧・再開・終了後に本編を操作できる', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await home(page);
@@ -64,13 +68,10 @@ test('ホームから見下ろし版を試遊し、手動操作・再開・終�
   await expect(page.locator('#valley-trial')).toHaveCount(0);
   await launch(page);
   await page.locator('#go').tap();
-  await page.getByRole('button', { name: 'シノを操作' }).tap();
-  await expect(page.locator('#stick')).toBeVisible();
-  await expect(page.locator('#left')).toBeHidden();
-  await page.locator('#attack').tap();
-  await page.locator('#mode').tap();
-  await expect(page.locator('#stick')).toBeHidden();
+  await page.locator('.member').first().tap();
+  await expect(page.locator('#picker')).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect(page.locator('#picker')).toBeHidden();
   await page.getByRole('button', { name: '続ける' }).tap();
   await page.locator('#pause').tap();
   await page.getByRole('button', { name: 'ホームへ' }).tap();

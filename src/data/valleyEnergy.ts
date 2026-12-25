@@ -1,0 +1,91 @@
+import type { ValleyMove } from './valleyKit';
+
+/** 見下ろし戦闘の、3人で共有するエネルギー（DECISIONS 721、数値はすべて仮）。時間でたまり、技のコストに払う。 */
+export const ENERGY = {
+  max: 10, start: 4,
+  /** 1たまるまでの秒数 */
+  sec: .6,
+  /** 待ち時間で使うより技の回数が減る分、1回の威力と回復を上げる */
+  power: 1.5,
+  /** 習熟「開幕から使える」技の英雄1人につき、始まりのエネルギーに足す量 */
+  opening: 2,
+  /** 星の紋章で、エネルギーのたまる速さに掛ける倍率 */
+  star: 1.25,
+  /** 弓使いの「頭に当てると即死」が効く、敵の残りHPの割合 */
+  finish: .35,
+  /** おまかせは、ここまでためてから使う（仲間が危ない時の回復はすぐ） */
+  autoSave: 7, autoTurn: 5,
+} as const;
+
+/** 技の型。cost：コストの倍率、gain：1エネルギーあたりの強さ、
+ * hits：甲殻の敵に1回当てたときに削れる数（手数）。 */
+export type Rhythm = 'quick' | 'steady' | 'heavy';
+export const RHYTHMS: Record<Rhythm, { name: string; info: string; cost: number; gain: number; hits: number }> = {
+  // 威力がコストに比例するので、1エネルギーあたりはどの型もほぼ同じ。違いは手数・一撃・出しやすさ。
+  quick: { name: '軽技', info: '安い技を続けて出せる', cost: .6, gain: 1.08, hits: 3 },
+  steady: { name: '標準', info: '扱いやすい', cost: 1, gain: 1, hits: 2 },
+  heavy: { name: '大技', info: 'ためて大きな一撃', cost: 1.55, gain: 1, hits: 1 },
+};
+const QUICK = ['storm', 'phantom', 'shadow_hunter', 'cat_blades', 'hood_sword', 'quick_gunner', 'acrobat', 'shadow_assassin',
+  'frost_witch', 'marionetta', 'moon_huntress', 'crimson_sword', 'harmonia', 'smoke_alchemist', 'baldo', 'sakura_miko', 'setsuna'];
+const HEAVY = ['vulcan', 'phantom_mirage', 'iron_gunner', 'magic_marksman', 'cannon_princess', 'moon_witch', 'commander', 'abyss_knight',
+  'dragonblood', 'star_princess', 'firework_maker', 'glen', 'zakar', 'storm_dragoon', 'life_mage', 'apprentice_mage', 'powder_alchemist',
+  'shino', 'seraph_knight'];
+const TYPE = new Map<string, Rhythm>([...QUICK.map(id => [id, 'quick'] as const), ...HEAVY.map(id => [id, 'heavy'] as const)]);
+export const rhythmOf = (hero: string): Rhythm => TYPE.get(hero) ?? 'steady';
+
+/** 測った1エネルギーあたりの強さが外れていた技だけ、威力に掛ける補正（DECISIONS 721 の測定） */
+const TUNE: Record<string, number> = {
+  // 敵が固まると全弾が当たる範囲技
+  'firework_maker:starmine': .5, 'firework_maker:night_fireworks': .55, 'star_princess:airstrike': .55, 'zakar:airstrike': .7,
+  'glen:fire_field': .6, 'glen:flame_wave': .62, 'iron_gunner:drill_shot': .85, 'crimson_sword:crimson_slash': .85, 'marionetta:puppet_thread': .85,
+  // 弾が散る・効果が控えめで、コストに見合わなかった技
+  'storm:split': 2.5, 'storm:bouncer': 1.2, 'gambler:rail': 1.5, 'gambler:bouncer': 1.15, 'vulcan:thunder': 1.3, 'medic:holy': 1.2,
+  'quick_gunner:triple_shot': 1.35, 'quick_gunner:flash_bomb': 1.2, 'olga:thunder': 1.3, 'abyss_knight:abyss_call': 1.25,
+  'shadow_hunter:root_arrow': 1.2, 'drax_hunter:terrain': 1.4, 'cat_blades:swap_blade': 1.15, 'baldo:knock_strike': 1.15,
+};
+/** 威力が型で変わらない技のうち、標準のコストでは安すぎた技 */
+const COST: Record<string, number> = { 'powder_alchemist:powder_keg': 4 };
+
+/** 効果が威力で決まる技か。守り・補助・設置は効果の大きさが変わらないので、型に関係なく標準のコストにする。 */
+export const scales = (m: ValleyMove) => m.art !== 'shield' && m.art !== 'rally' && (m.power > 0 || !!m.w.warhead.heal);
+
+/** 技の役割（docs/wip/skill-roles.md）。hits：甲殻に1回当てたときに削れる数 */
+export type Role = 'rush' | 'pierce' | 'sweep' | 'bind' | 'guard' | 'aid';
+export const ROLES: Record<Role, { name: string; info: string; hits: number }> = {
+  rush: { name: '手数', info: '安く、何度も当てる', hits: 4 },
+  pierce: { name: '一撃', info: 'ためて、重い一撃で貫く', hits: 1 },
+  sweep: { name: '範囲', info: 'まとめて当てる', hits: 2 },
+  bind: { name: '足止め', info: '敵の動きを止める', hits: 2 },
+  guard: { name: '守り', info: '仲間を守る', hits: 1 },
+  aid: { name: '強化', info: '仲間を強くする', hits: 1 },
+};
+/** 役割とコストを決めた技。まず4人で試作し、残りは型からの仮の値を使う。 */
+const SKILLS: Record<string, { role: Role; cost: number }> = {
+  'guardian:knock_strike': { role: 'bind', cost: 2 }, 'guardian:oath_shield': { role: 'guard', cost: 4 },
+  'storm:bouncer': { role: 'rush', cost: 2 }, 'storm:split': { role: 'sweep', cost: 4 },
+  'vulcan:thunder': { role: 'sweep', cost: 5 }, 'vulcan:meteor': { role: 'pierce', cost: 9 },
+  'medic:repair': { role: 'guard', cost: 4 }, 'medic:holy': { role: 'sweep', cost: 5 },
+};
+/** 英雄ごとのエネルギーの癖。数値は仮 */
+export const QUIRKS: Record<string, string> = {
+  guardian: '仲間をダメージから守るほど、エネルギーが増える',
+  storm: 'とどめを刺すと、エネルギー＋1',
+  vulcan: '満タンから撃つ隕石は、威力1.3倍',
+  medic: 'HP半分以下の仲間を技で癒すと、エネルギー＋1',
+};
+export const QUIRK = {
+  /** アルト：最大HPのこの割合ぶん、仲間へのダメージを受け止めるごとに＋1 */
+  guard: { per: .08 },
+  kill: 1, meteor: 1.3, rescue: 1,
+} as const;
+
+/** 技のコストと、その分の威力の倍率・手数。威力はコストに比例させ、費用対効果を揃える。 */
+export function energyOf(hero: string, m: ValleyMove) {
+  const key = hero + ':' + m.w.id, set = SKILLS[key], r = RHYTHMS[rhythmOf(hero)];
+  const base = Math.min(8, Math.max(2, m.reuse / 1.8)), free = !scales(m);
+  const cost = set?.cost ?? (free ? COST[key] ?? Math.round(base) : Math.min(9, Math.max(2, Math.round(base * r.cost))));
+  const play = set ? ROLES[set.role] : r;
+  return { cost, power: free ? ENERGY.power : ENERGY.power * (set ? 1 : r.gain) * cost / base * (TUNE[key] ?? 1),
+    name: play.name, info: play.info, hits: play.hits };
+}

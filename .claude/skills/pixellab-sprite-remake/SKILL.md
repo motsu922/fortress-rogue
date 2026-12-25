@@ -84,6 +84,8 @@ description: 英雄の戦闘用ドット絵（スプライトシート）を Pix
 - 開始コマは `<key>_idle` の0コマ目。animate_character（pixminimax・8コマ）で `<key>_dodge`・`<key>_charge`・`<key>_pose` を作り、9コマずつ `<dir>/<dodge|charge|pose>/<0-8>.png` に置く。
 - `python3 -I tools/sprites/pixellab_remake.py actions <key> <dir>` で元シートの6〜8行目に足し、崩れたコマを外した pick を json に書く（のけぞりは被弾の行の頭3コマ）。
 
+- 技ごとの動き（DECISIONS 721）：同じ作り方で `<key>_skill1`・`<key>_skill2`（技1・技2）を作り、`actions <key> <dir> --rows skill1,skill2` で足す。片方だけでもよい。無ければ大技の動きで代用される。
+
 ## 5. ゲーム用に変換する（無料）
 
 `bash tools/sprites/pixellab_convert.sh <key> <作業用>/conv.png`

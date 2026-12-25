@@ -10,15 +10,15 @@ import { UNIT_SCALE_NORM } from './unitHeights';
  * アクション用の動き（DECISIONS 718：回避・溜め・被弾ののけぞり・決めポーズ）。
  */
 export type BaseAnimName = 'idle' | 'walk' | 'aim' | 'attack' | 'hit' | 'death' | 'cast';
-export type ActionAnimName = 'dodge' | 'charge' | 'flinch' | 'pose';
+export type ActionAnimName = 'dodge' | 'charge' | 'flinch' | 'pose' | 'skill1' | 'skill2';
 export type AnimName = BaseAnimName | ActionAnimName;
 export const ANIM_NAMES: BaseAnimName[] = ['idle', 'walk', 'aim', 'attack', 'hit', 'death', 'cast'];
-export const ACTION_ANIM_NAMES: ActionAnimName[] = ['dodge', 'charge', 'flinch', 'pose'];
+export const ACTION_ANIM_NAMES: ActionAnimName[] = ['dodge', 'charge', 'flinch', 'pose', 'skill1', 'skill2'];
 /**
  * アクション用の動きが無いキャラ（魔物・まだ作っていない英雄）は、近い動きで代用する。
- * 回避→移動、溜め→構え、のけぞり→被弾、決めポーズ→待機。どれも繰り返さず最後のコマで止める（決めポーズの代わりの待機は繰り返す）。
+ * 技ごとの動き（skill1・skill2。DECISIONS 721）→大技。回避→移動、溜め→構え、のけぞり→被弾、決めポーズ→待機。どれも繰り返さず最後のコマで止める（決めポーズの代わりの待機は繰り返す）。
  */
-export const ACTION_FALLBACK: Record<ActionAnimName, BaseAnimName> = { dodge: 'walk', charge: 'aim', flinch: 'hit', pose: 'idle' };
+export const ACTION_FALLBACK: Record<ActionAnimName, BaseAnimName> = { dodge: 'walk', charge: 'aim', flinch: 'hit', pose: 'idle', skill1: 'cast', skill2: 'cast' };
 
 export interface AnimDef {
   /** シートの何行目か（0始まり）。start が無いときは row × 横のマス数 が1コマ目 */
@@ -53,6 +53,8 @@ export const ACTION_ANIM_DEFAULTS: Record<ActionAnimName, Omit<AnimDef, 'row'>> 
   charge: { frames: 0, fps: 12, loop: false },
   flinch: { frames: 0, fps: 14, loop: false },
   pose: { frames: 0, fps: 12, loop: false },
+  skill1: { frames: 0, fps: 14, loop: false },
+  skill2: { frames: 0, fps: 14, loop: false },
 };
 
 /**

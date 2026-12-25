@@ -4,12 +4,15 @@ import { GEAR_LOW_HP } from '../data/gear';
 import { ValleyLinks, type Flight } from './valleyLinks';
 import { effectiveTankDef } from '../combat/loadout';
 import { makeValleyHero, type ValleyMove } from '../data/valleyKit';
-import { heroState, enemyState, kind as basicKind, unit, type HeroState, type EnemyState } from './valleyEffects';
+import { heroState, enemyState, kind as basicKind, normal, unit, type HeroState, type EnemyState } from './valleyEffects';
 import { ValleyPowers } from './valleyPowers';
 import { Rng } from './rng';
 import { flatRange, inSlash, isArc, planBasic, powerFor, type DrawnAttack } from './drawnAttack';
 import { TRIAL_FIELD } from '../data/valleySlopes';
 import { EMPTY_TERRAIN, liftAt, lineBlocked, pushOut, steer, wallAt } from './valleyTerrain';
+import { ARMOR, throughArmor } from '../data/foeArmor';
+import { ENERGY, energyOf } from '../data/valleyEnergy';
+import { STYLES, STYLE_FX, type BattleStyle } from '../data/battleStyles';
 import { BOSS_GAP, BOSS_MOVE, bossRotation, type BossMove } from '../data/bossMoves';
 
 export interface Point { x: number; z: number; depth?: number }
@@ -19,6 +22,12 @@ type ValleyInput =
   | { kind:'draw'; shot:DrawnAttack }
   /** 発射ボタン・引く指で狙っている英雄（-1で解除）。狙う間は足を止める（DECISIONS 717） */
   | { kind:'hold'; index:number }
+  /** 作戦の指示、技の指示（待っている同じ技をもう一度で取消）、技をおまかせにするか（DECISIONS 721） */
+  | { kind:'style'; index:number; style:BattleStyle }
+  | { kind:'order'; index:number; slot:number; at?:Point }
+  | { kind:'skillAuto'; on:boolean }
+  /** 共有エネルギーの戦闘にする（始まりに1回） */
+  | { kind:'energy' }
   | { kind:'skill'; at?:Point; slot?:number }
   | { kind:'move'; x:number; depth:number; attack:boolean };
 
@@ -34,6 +43,12 @@ export interface Body extends Point {
   swing: number; casting: boolean; cooldown: number; dead: number;
 }
 export interface Hero extends Body {
+  /** 作戦と、指示されて待っている技（DECISIONS 721） */
+  style: BattleStyle; order?: { slot: number; at?: Point; turn: number };
+  /** 癖で得たエネルギーの合計と、1に満たない端数 */
+  gained: number; saved: number;
+  /** いま使っている技の番号（動きの絵を選ぶ） */
+  castSlot: number; styleWait: number;
   fx:HeroState; form:boolean; wait:number[]; dashTime:number;
   def: ValleyHero; healed: number; prevented: number; shield: number; buff: number;
   pending?: DrawnAttack;
@@ -50,6 +65,8 @@ export interface Hero extends Body {
 export interface Enemy extends Body {
   fx:EnemyState; slow: number; slowTime: number; vuln: number;
   stats: FoeStats; sprite: string; rewardIndex?: number; frozen: number;
+  /** 甲殻の敵が、英雄ごとに最後に削られた時刻 */
+  shellHit: number[];
   id: Foe; killer?: number; boss: boolean; awake: boolean; knock: number; tell: number; aim: Point;
   /** 空を飛ぶ高さ（飛ばない敵は0） */
   air: number;
@@ -68,7 +85,7 @@ export interface Shot extends Point {
   kind: 'arrow' | 'bolt' | 'wind' | 'stone' | 'bomb' | 'bullet'; hit: Enemy[];
 }
 type Effect = 'slash' | 'fire' | 'magic' | 'spark' | 'gold' | 'meteor' | 'moon' | 'dirt' | 'holy'
-  | 'cut' | 'number' | 'coin' | 'level' | 'blast' | 'evade' | 'boss' | 'perk' | 'guard' | 'rage' | 'tell' | 'wall' | 'down';
+  | 'cut' | 'number' | 'coin' | 'level' | 'blast' | 'evade' | 'boss' | 'perk' | 'guard' | 'rage' | 'tell' | 'wall' | 'down' | 'energy';
 export interface ScrollEvent extends Point {
   kind: Effect; n: number; color: string; from?: Point;
   heroArt?: ValleySkill;
@@ -114,6 +131,12 @@ export class ScrollBattle {
   holding = -1;
   /** 今の一撃が手動か。手動の一撃と技だけが連鎖する（DECISIONS 717） */
   manualNow = false;
+  /** 英雄が自分の判断で技を使うか。false なら指示された技だけ使う（DECISIONS 721） */
+  skillAuto = true;
+  /** 3人で共有するエネルギー。undefined なら技ごとの待ち時間で使う従来の決まり */
+  energy?: number;
+  private orderTurn = 0;
+  private mendWait = 0;
   /** 直進・近接の一撃がどちら側から来たか。盾持ちの正面判定に使う */
   private guardFrom?: number;
   /** ボスの今の技と予告の長さ。怒り（HP半分以下）で技が増え、間が短くなる */
@@ -165,7 +188,7 @@ export class ScrollBattle {
       ...makeValleyHero(effectiveTankDef(p.id)),hp:p.hp,color:p.color,
     })) : PARTY);
     this.heroes = party.map((p, index) => ({
-      fx:heroState(),form:false,wait:[],dashTime:0,
+      fx:heroState(),form:false,wait:[],dashTime:0,style:'balance' as BattleStyle,styleWait:0, gained:0, saved:0, castSlot:0,
       ...body(386 - 114 * index, 0, p.hp, 1), index, def:p, vz:0, grounded:true, skill:index*1.4,
       damage:0, links:0, chainDamage:0, encore:false, recover:0, mvx:0, mvd:0, hurt:0, kills:0, healed:0, prevented:0, shield:0, buff:0,
       evade:0, dash:0, skills:0, dashX:0, dashDepth:0,
@@ -177,7 +200,7 @@ export class ScrollBattle {
       const stats = f.stats ?? FOES[f.id];
       return {
         ...body(f.x, f.z, stats.hp, -1), id:f.id, sprite:f.sprite ?? FOE_SPRITE[f.id] ?? f.id, stats, rewardIndex:f.rewardIndex,
-        boss:f.boss ?? GATES.some(g=>g.id===f.id), fx:enemyState(), awake:false, knock:0, slow:0, slowTime:0, vuln:0, tell:0, frozen:0, aim:{ x:0,z:0 },
+        boss:f.boss ?? GATES.some(g=>g.id===f.id), fx:enemyState(), shellHit:[], awake:false, knock:0, slow:0, slowTime:0, vuln:0, tell:0, frozen:0, aim:{ x:0,z:0 },
         air:valley && (stats as FoeStats).ai === 'flier' ? 72 : 0, rush:0, rushTell:0, rushX:0, rushDepth:0, rammed:0, vx:0, vd:0,
       };
     });
@@ -238,6 +261,21 @@ export class ScrollBattle {
       case 'dodge': this.dodge(); break;
       case 'skill': this.manualNow = true; this.skill(this.hero,action.at,action.slot); this.manualNow = false; break;
       case 'hold': this.holding = this.valley && this.heroes[action.index]?.hp ? action.index : -1; break;
+      case 'style': { const h=this.heroes[action.index]; if (h) h.style = action.style; break; }
+      case 'energy':
+        if (this.energy !== undefined) break;
+        this.energy = ENERGY.start;
+        for (const h of this.heroes) {
+          h.skill = 0; h.wait.fill(0);
+          if (h.def.kit?.moves.some((m, i) => i && m.w.mastery?.effect === 'opening')) this.energy = Math.min(ENERGY.max, this.energy + ENERGY.opening);
+        }
+        break;
+      case 'skillAuto': this.skillAuto = action.on; break;
+      case 'order': {
+        const h=this.heroes[action.index], { slot, at }=action;
+        if (h && alive(h) && slot >= 1 && slot < (h.def.kit?.moves.length ?? 0)) h.order = !at && h.order?.slot === slot ? undefined : { slot, at, turn:this.orderTurn++ };
+        break;
+      }
       case 'draw': {
         // 離した瞬間の立ち位置から、引いた向きと強さで撃ち直す（狙う間も時間は少しずつ進むため）。
         const s=action.shot, h=this.heroes[s.owner];
@@ -316,15 +354,35 @@ export class ScrollBattle {
     }
   }
 
-  target(h: Hero, ranged: boolean) {
+  /** blow：これから出す攻撃1回の威力のめやす。防御に合う相手を選ぶのに使う */
+  target(h: Hero, ranged: boolean, blow = h.def.power) {
     let score = Infinity, target: Enemy | undefined;
     for (const e of this.enemies) {
       if (!alive(e) || !e.awake) continue;
       const d = near(h, e) + (e.x + 36 < h.x ? 100 : 0)
-        + (!ranged && e.z > h.z + 85 ? 360 : 0) - (ranged && e.z > 0 ? 122 : 0);
+        + (!ranged && e.z > h.z + 85 ? 360 : 0) - (ranged && e.z > 0 ? 122 : 0)
+        + this.styleBias(h, e) + this.armorBias(e, blow);
       if (d < score) { score = d; target = e; }
     }
     return target;
+  }
+
+  /** 弾かれる重装は後回し、貫けるなら先に。甲殻に大技を使うのは避ける（DECISIONS 721） */
+  private armorBias(e: Enemy, blow: number) {
+    const a = this.energy === undefined ? undefined : e.stats.armor;
+    if (a?.kind === 'plate') return blow > a.value ? -220 : 400;
+    return a?.kind === 'shell' && blow > 200 ? 260 : 0;
+  }
+
+  /** 作戦ごとの狙う相手の好み（小さいほど狙う） */
+  private styleBias(h: Hero, e: Enemy) {
+    switch (h.style) {
+      case 'attack': return (e.hp / e.maxHp - 1) * 160;
+      case 'ailment': return this.powers.debuffs(e) ? 200 : 0;
+      // 仲間に迫っている敵から止める。
+      case 'guard': return Math.min(...this.heroes.filter(a => alive(a) && a !== h).map(a => near(a, e)), 400) * .5;
+      default: return 0;
+    }
   }
 
   damageEvent(target: Hero | Enemy, n: number, critical: boolean) {
@@ -336,11 +394,26 @@ export class ScrollBattle {
     if (!alive(e) || this.state!=='play' || this.choosing) return;
     raw=this.powers.damageFor(h,e,raw,move,head);
     if(raw<=0) return;
+    raw *= STYLES[h.style].deal;
     const crit = this.random.next() < .13;
     const gear = h.def.gear;
     const bonus = (by?.length ? gear?.chainDmg ?? 0 : 0) + (e.boss ? gear?.boss ?? 0 : 0) + (h.hp <= h.maxHp*GEAR_LOW_HP ? gear?.lowAtk ?? 0 : 0)
       + (distance(h,e) > 300 ? gear?.far ?? 0 : distance(h,e) < 135 ? gear?.near ?? 0 : 0);
-    const amount = Math.round(raw * (1+e.vuln) * (1+bonus) * (1 + (this.level - 1) * .085) * (crit ? 1.6 : 1));
+    const full = Math.round(raw * (1+e.vuln) * (1+bonus) * (1 + (this.level - 1) * .085) * (crit ? 1.6 : 1));
+    const skill = this.energy !== undefined && !!move && move !== normal(h);
+    const armor = this.energy === undefined ? undefined : e.stats.armor;
+    if (armor?.kind === 'shell') {
+      // 散弾のように同じ瞬間に当たる弾は、何発でも1回と数える。
+      if (this.time - (e.shellHit[h.index] ?? -1) < ARMOR.sameHit[skill ? 1 : 0]) return;
+      e.shellHit[h.index] = this.time;
+    }
+    const amount = throughArmor(armor, full, skill ? energyOf(h.def.id, move).hits : 1);
+    if (!amount) {
+      // 重装に弾かれた：弱体の印は使わずに残す（DECISIONS 721）。
+      e.hit = .05;
+      this.damageEvent(e, 0, false);
+      return;
+    }
     if(!move?.w.warhead.bloom) e.vuln=0;
     const actual=Math.min(e.hp, amount);
     h.damage += actual;
@@ -354,6 +427,7 @@ export class ScrollBattle {
     this.chain = 2;
     this.best = Math.max(this.best, ++this.combo);
     this.damageEvent(e, amount, crit||head);
+    if (move && move === normal(h)) this.styleHit(h, e, amount);
     if (alive(e)) return;
     e.tell = 0;
     this.powers.slain(e,h);
@@ -396,13 +470,26 @@ export class ScrollBattle {
     }
   }
 
+  /** 通常攻撃が当たったときの作戦の効果 */
+  private styleHit(h: Hero, e: Enemy, amount: number) {
+    if (h.style === 'heal' && h.styleWait <= 0) {
+      const ally = this.heroes.filter(a => alive(a) && a.hp < a.maxHp).sort((a, b) => a.hp/a.maxHp - b.hp/b.maxHp)[0];
+      if (!ally) return;
+      h.styleWait = STYLE_FX.heal.wait;
+      this.powers.heal(h, ally, ally.maxHp * STYLE_FX.heal.rate, true);
+    } else if (h.style === 'ailment' && alive(e)) {
+      this.links.slow(e, STYLE_FX.ailment.slow);
+      this.links.infect(e, h, amount * STYLE_FX.ailment.poison, STYLE_FX.ailment.turns);
+    }
+  }
+
   private hurt(h: Hero, value: number, source?: Enemy, head = false, by?: Downed) {
     if (by && h.hp) h.lastHit = by;
     if(h.def.kit) {this.powers.damage([h],value,source,head);return;}
     if (!alive(h) || h.evade > 0 || h.hit > 0 || this.state !== 'play') return;
     if (by) h.lastHit = by;
     const defense = h.hp <= h.maxHp*GEAR_LOW_HP ? 1-(h.def.gear?.lowDef ?? 0) : 1;
-    const incoming = Math.round(value * defense * (h.def.armor ?? 1) * (this.perk === 2 ? .6 : 1));
+    const incoming = Math.round(value * defense * (h.def.armor ?? 1) * STYLES[h.style].take * (this.perk === 2 ? .6 : 1));
     const guard = this.heroes.find(ally => alive(ally) && ally.shield > 0 && distance(ally,h) <= 290);
     const covered = guard ? Math.round(incoming*.55) : 0;
     if (guard) guard.prevented += covered;
@@ -415,7 +502,7 @@ export class ScrollBattle {
     h.hurt += amount;
     h.hp -= amount;
     if (!h.hp) {
-      h.pending = undefined;
+      h.pending = undefined; h.order = undefined;
       if (this.holding === h.index) this.holding = -1;
       h.downBy = h.lastHit;
       if (h.downBy) this.events.push({ kind:'down', x:h.x, depth:h.depth, z:0, n:0, color:'#fff', down:{ hero:h.index, by:h.downBy } });
@@ -659,6 +746,7 @@ export class ScrollBattle {
     h.shield = Math.max(0,h.shield-DT);
     h.buff = Math.max(0,h.buff-DT);
     h.recover = Math.max(0,h.recover-DT);
+    h.styleWait = Math.max(0,h.styleWait-DT);
     if (h.pending) {
       // 発射まで足元を動かさない。オートの行動で引いた一撃を上書きしない。
       this.land(h);
@@ -676,6 +764,9 @@ export class ScrollBattle {
     const cfg = h.def;
     const range = target ? distance(target, h) - target.stats.radius : Infinity;
     const inRange = target && range < (h.form?145:cfg.reach) && (basicKind(h) !== 'slash' || Math.abs(middle(target) - h.z - 37) < 60 + target.stats.radius);
+    const chase = this.runOrder(h);
+    if (this.choosing || this.state !== 'play') return;
+    if (!controlled && h.style === 'range') this.slip(h);
     let move = 0;
     if (controlled) {
       move = this.axis;
@@ -688,15 +779,15 @@ export class ScrollBattle {
       }
     } else {
       // 戦列だけを入れ替え、操作ボタン・経験値は編成順に固定する。
-      const order = this.stage ? battleOrder : (a: Hero) => a.index;
+      const order = (a: Hero) => (this.stage ? battleOrder(a) : a.index) + STYLES[a.style].rank;
       const offset = this.heroes.filter(ally => alive(ally) && order(ally) < order(h)).length * 110;
-      const goal = Math.min(this.edge, lead + (offset ? 0 : 40) - offset, this.manual ? this.hero.x + 350 : Infinity);
+      const goal = Math.min(this.edge, lead + (offset ? 0 : h.style === 'attack' ? 80 : 40) - offset, this.manual ? this.hero.x + 350 : Infinity);
       if (target) h.face = Math.sign(target.x - h.x) || 1;
       if (this.warning > .23 && this.warning < .43 && this.sweep) this.jump(h);
       if (basicKind(h) === 'slash' && target && target.z - h.z > 78 && range < 135 && target.z <= h.z + 180) this.jump(h);
       const needsHeal = cfg.art==='heal' && this.heroes.some(a=>alive(a) && a.hp < a.maxHp*.83);
       const group = () => this.enemies.filter(e => e.awake && alive(e) && Math.abs(e.x - target!.x) < 250).length >= (this.stage ? 2 : 3);
-      if (h.def.kit ? this.powers.auto(h,target,range) : h.skill <= 0 && h.swing <= 0 && (needsHeal ||
+      if (h.def.kit ? this.skillAuto && this.powers.auto(h,target,range) : this.skillAuto && h.skill <= 0 && h.swing <= 0 && (needsHeal ||
          (target && cfg.art!=='heal' && range < (cfg.basic==='slash' ? 254 : cfg.art==='burst' ? 310 : 454) &&
           (target.boss || group() || (this.stage && this.kills+1===this.enemies.length))))) {
         if(!h.def.kit) this.skill(h);
@@ -718,11 +809,17 @@ export class ScrollBattle {
     if (move && h.swing === 0 && !dashing) h.face = Math.sign(move);
     const speed = (controlled ? 290 : h.x < lead - 260 ? 282 : 194) * (cfg.speed ?? 1)*(this.powers.inside(h,'bridge')?1.4:1);
     if (this.valley) {
-      const rank = this.stage ? this.heroes.filter(a=>battleOrder(a)<battleOrder(h)).length : h.index;
+      const rank = this.stage ? this.heroes.filter(a=>battleOrder(a)+STYLES[a.style].rank<battleOrder(h)+STYLES[h.style].rank).length : h.index;
       const lane = target && (basicKind(h) === 'slash' || (h.x > target.x - 120 && !inRange)) ? target.depth : VALLEY.formation[rank];
       const forward = controlled ? this.depthAxis : clamp((lane - h.depth) / 28, -1, 1);
       const pace = speed / Math.max(1, Math.hypot(move, forward));
       let mx = dashing ? 810 * h.dashX : move * pace, md = dashing ? 810 * h.dashDepth : forward * pace;
+      if (!controlled && !dashing) {
+        // 指示された技が届く所まで寄る。「遠くから」は近い敵から離れる（DECISIONS 721）。
+        const go = chase ? { x:chase.x-h.x, d:chase.depth-h.depth } : h.style === 'range' ? this.retreat(h) : undefined;
+        const n = go && Math.hypot(go.x, go.d);
+        if (go && n) { mx = go.x / n * pace; md = go.d / n * pace; move = Math.sign(go.x); }
+      }
       // オートの味方はボスの予告円から外へ歩く（薙ぎ払いの大円はジャンプに任せる）。
       if (!controlled && !dashing && this.warning > 0 && !this.sweep) {
         const r = this.flameRadius + 26;
@@ -754,6 +851,80 @@ export class ScrollBattle {
     }
     h.x = clamp(h.x, Math.max(36, this.travel - 520), this.edge + 85);
     this.land(h);
+  }
+
+  /** 英雄の癖でエネルギーを得る。画面で誰のおかげか見せる */
+  quirk(h: Hero, n: number) {
+    if (this.energy === undefined || n <= 0) return;
+    // 端数はためておき、1たまるごとに増やす（画面の「＋1」と実際の増え方を揃える）。
+    h.saved += n;
+    const whole = Math.floor(h.saved + 1e-6);
+    if (!whole) return;
+    h.saved -= whole;
+    h.gained += whole;
+    this.gainEnergy(whole);
+    this.emit('energy', h, whole, '#ffe15c', h);
+    this.events[this.events.length - 1].helper = h.index;
+  }
+  gainEnergy(n: number) { if (this.energy !== undefined) this.energy = Math.min(ENERGY.max, this.energy + n); }
+
+  /** 指示された技を、使えるようになり次第出す。届かない間は寄る相手を返す（DECISIONS 721）。 */
+  private runOrder(h: Hero): Enemy | undefined {
+    const o = h.order;
+    if (!o || h.swing > 0 || this.powers.reason(h, o.slot)) return;
+    if (this.energy !== undefined) {
+      // 先に指示された技の分は残しておく（後から押した安い技に使われ続けないように）。
+      const kept = this.heroes.reduce((n, a) => n + (a !== h && a.order && a.order.turn < o.turn && !this.powers.reason(a, a.order.slot) ? this.powers.price(a, a.order.slot) : 0), 0);
+      if (this.energy < this.powers.price(h, o.slot) + kept) return;
+    }
+    let at = o.at;
+    const reach = this.powers.reachOf(h, o.slot);
+    if (!at && reach !== Infinity) {
+      const target = this.target(h, true, this.powers.blow(h, o.slot));
+      if (!target) return;
+      if (distance(target, h) - target.stats.radius > reach) return target;
+      at = raised(target, 34);
+    }
+    h.order = undefined;
+    this.manualNow = true;
+    this.skill(h, at, o.slot);
+    this.manualNow = false;
+  }
+
+  /** 「遠くから」：近すぎる敵の反対へ。近接の英雄は次の一撃の用意ができるまで離れる。 */
+  private retreat(h: Hero) {
+    const melee = basicKind(h) === 'slash';
+    if (melee && h.cooldown < .5) return;
+    const r = melee ? STYLE_FX.range.melee : STYLE_FX.range.ranged;
+    let x = 0, d = 0;
+    for (const e of this.enemies) {
+      if (!alive(e) || !e.awake) continue;
+      const n = distance(e, h) - e.stats.radius;
+      if (n >= r) continue;
+      const w = (r - n) / (distance(e, h) || 1);
+      x += (h.x - e.x) * w; d += (h.depth - e.depth) * w;
+    }
+    // 画面の端に追い詰められたら奥か手前へ抜ける。
+    if (x < 0 && h.x < Math.max(36, this.travel - 520) + 30) { x = 0; d = h.depth > 0 ? -1 : 1; }
+    return x || d ? { x, d } : undefined;
+  }
+
+  /** 「遠くから」：落ちてくる弾・突進・ボスの技を、当たる直前に回避する。 */
+  private slip(h: Hero) {
+    if (h.dash > 0 || h.evade > 0 || !this.valley) return;
+    const lob = this.lobs.find(l => l.duration - l.time < .22 && distance(h, l.to) < l.radius + 20);
+    const rush = this.enemies.find(e => alive(e) && e.rush > 0 && distance(e, h) < e.stats.radius + 95);
+    const boss = this.boss && this.warning > 0 && this.warning < .2 &&
+      (this.sweep ? distance(this.boss, h) < VALLEY.sweep : this.marks.some(m => distance(m, h) < this.flameRadius + 20)) ? this.boss : undefined;
+    const from = lob?.to ?? rush ?? boss;
+    if (!from) return;
+    let dx = h.x - from.x, dd = h.depth - (from.depth ?? 0);
+    if (rush) { dx = -rush.rushDepth; dd = rush.rushX; if (h.depth + dd * 100 > VALLEY.back || h.depth + dd * 100 < VALLEY.front) { dx = -dx; dd = -dd; } }
+    const n = Math.hypot(dx, dd);
+    h.dash = STYLE_FX.range.dodge;
+    h.dashTime = DASH.duration; h.evade = DASH.invuln;
+    h.dashX = n > 1e-3 ? dx / n : -h.face; h.dashDepth = n > 1e-3 ? dd / n : 0;
+    this.emit('evade', h, h.face);
   }
 
   /** 予告開始時に固定する。予告とダメージで同じ円の集合を使い、重なっても一度だけ当たる。 */
@@ -859,7 +1030,7 @@ export class ScrollBattle {
     for (const side of [-1, 1]) {
       const x = clamp(e.x - 90, 36, this.edge), depth = clamp(e.depth + side * 120, VALLEY.front, VALLEY.back);
       this.enemies.push({
-        ...body(x, 0, stats.hp, -1), depth, id, sprite:template?.sprite ?? id, stats, boss:false, awake:true, knock:0, fx:enemyState(),
+        ...body(x, 0, stats.hp, -1), depth, id, sprite:template?.sprite ?? id, stats, boss:false, awake:true, knock:0, fx:enemyState(), shellHit:[],
         slow:0, slowTime:0, vuln:0, tell:0, frozen:0, aim:{ x:0, z:0 }, air:stats.ai === 'flier' ? 72 : 0,
         rush:0, rushTell:0, rushX:0, rushDepth:0, rammed:0, vx:0, vd:0,
       });
@@ -908,7 +1079,7 @@ export class ScrollBattle {
       const low = e.rushTell > 0 || e.rush > 0 || e.tell > 0 || e.swing > 0;
       e.air += ((low ? 16 : 72) - e.air) * Math.min(1, DT * 9);
     }
-    const target = this.heroes.filter(h=>alive(h)&&!h.fx.hidden).sort((a, b) => near(a, e) - near(b, e))[0];
+    const target = this.heroes.filter(h=>alive(h)&&!h.fx.hidden).sort((a, b) => near(a, e) + STYLES[a.style].aggro - near(b, e) - STYLES[b.style].aggro)[0];
     if (!target) return;
     if (e.slowTime>0 && (e.slowTime-=DT)<=0) e.slow=0;
     if(e.fx.sleep>0) return;
@@ -1122,6 +1293,12 @@ export class ScrollBattle {
       return;
     }
     if(this.valley) {
+      this.mendWait += DT;
+      if (this.mendWait >= ARMOR.mend) {
+        this.mendWait = 0;
+        for (const e of this.enemies) if (alive(e) && e.awake && e.stats.armor?.kind === 'shell') e.hp = Math.min(e.maxHp, e.hp + 1);
+      }
+      if (this.energy !== undefined) this.gainEnergy(DT / ENERGY.sec * (this.perk === 1 ? ENERGY.star : 1));
       this.powers.tick();
       if(this.choosing || this.state!=='play') return;
       this.links.tick();

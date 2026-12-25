@@ -2,6 +2,7 @@ import { ACTION_SEC as TURN, SKILL_SCALE, type ValleyMove } from '../data/valley
 import { liftAt } from './valleyTerrain';
 import { TEAM_PLAY } from '../data/synergies';
 import { FIELD_PULSE, HAIL } from '../data/weapons';
+import { ENERGY, QUIRK, energyOf } from '../data/valleyEnergy';
 import { bloomPower } from '../data/control';
 import { coverHeal } from '../data/skillLevels';
 import { VALLEY } from '../data/scroll';
@@ -47,6 +48,10 @@ export class ValleyPowers extends ValleyEffects {
     if(w.warhead.bloom && !this.g.enemies.some(onField)) return '敵が必要';
     return '';
   }
+  /** 技のエネルギー。技ごとの待ち時間の戦闘では0 */
+  price(h:Hero,i:number) { return this.g.energy===undefined ? 0 : energyOf(h.def.id,h.def.kit!.moves[i]).cost; }
+  /** 技1回の威力のめやす（防御に合う相手を選ぶため） */
+  blow(h:Hero,i:number) { const m=h.def.kit!.moves[i]; return m.power*(this.g.energy===undefined ? 1 : energyOf(h.def.id,m).power); }
   aim(h:Hero,i:number,at?:Point) {
     const m=h.def.kit!.moves[i], w=m.w;
     if(w.cast==='rescue') return pos(lowest(this.live().filter(t=>t!==h))??h);
@@ -58,16 +63,29 @@ export class ValleyPowers extends ValleyEffects {
     return { x:cap(h.x+(target.x-h.x)*fraction,36,this.g.edge+85),
       depth:cap(h.depth+((target.depth??0)-h.depth)*fraction,VALLEY.front,VALLEY.back),z:34 };
   }
+  /** 指示された技がオートの狙いで届く距離。相手が要らない技は Infinity（DECISIONS 721） */
+  reachOf(h:Hero,i:number) {
+    const m=h.def.kit!.moves[i],w=m.w,a=w.warhead;
+    if(w.cast==='hail') return radiusFor(m);
+    if(w.cast==='wrathBurst'||w.cast==='soulChain') return a.blastRadius;
+    if(isSelf(m)||a.heal||a.buff||a.zone?.kind==='heal') return Infinity;
+    if(w.melee) return 125;
+    if(w.breath) return w.breath.maxRange;
+    return w.smoke ? 385 : 560;
+  }
   auto(h:Hero,target:Enemy|undefined,range:number) {
     if(h.swing>0 || this.g.time<h.fx.nextAuto || !target || range>500) return false;
     h.fx.nextAuto=this.g.time+.13;
     const moves=h.def.kit!.moves;
     const ally=lowest(this.live());
-    const need=ally.hp/ally.maxHp<.85;
+    const e=this.g.energy;
+    // 共有エネルギー：指示された技を優先し、ふだんは強い技の分までためる。
+    if(e!==undefined && (this.g.heroes.some(a=>a.order) || e<ENERGY.autoSave && ally.hp/ally.maxHp>.55)) return false;
+    const need=ally.hp/ally.maxHp<(h.style==='heal'?.95:.85);
     // 優先順位は状況で変わる。準備技を使った直後に条件を満たした大技を選べる。
-    let choice=-1, score=0;
+    let choice=-1, score=-99;
     for(let i=1;i<moves.length;i++) {
-      if(this.reason(h,i)) continue;
+      if(this.reason(h,i) || this.price(h,i)>(e??0)) continue;
       const m=moves[i], w=m.w, a=w.warhead;
       let priority=i+1;
       if(a.heal||a.zone?.kind==='heal') {if(!need) continue; priority=12;}
@@ -89,15 +107,36 @@ export class ValleyPowers extends ValleyEffects {
       if(w.warhead.turret && this.pets.some(p=>p.h===h)) continue;
       if(unit(h)?.fieldForm?.cast===w.id && h.form) continue;
       if(w.cast==='wrathBurst') priority=8;
+      if(this.suits(h,m)) priority+=4;
+      if(e!==undefined) {
+        // 待ち時間が無いので、張ったままの盾や同じ技をくり返さない。
+        if((w.teamShield||a.shield) && this.live().every(t=>t.fx.barrier>0)) continue;
+        if(h.fx.last===i) priority-=4;
+      }
       if(priority>score) {score=priority;choice=i;}
     }
     if(choice<0) return false;
-    return this.cast(h,choice);
+    if(!this.cast(h,choice)) return false;
+    // おまかせでは、続けて同じ仲間だけがエネルギーを使わないように順番を譲る。
+    if(e!==undefined) h.fx.nextAuto=this.g.time+ENERGY.autoTurn;
+    return true;
+  }
+  /** 技をおまかせにしたとき、作戦に合う技を先に選ぶ */
+  private suits(h:Hero,m:ValleyMove) {
+    const w=m.w,a=w.warhead;
+    switch(h.style) {
+      case 'guard': return !!(w.teamShield||w.selfShield||w.entryShield||a.wall||a.vineWall||a.shield||a.buff?.shield||w.instant?.kind==='sanctuary');
+      case 'heal': return !!(a.heal||a.zone?.kind==='heal'||w.cast==='rescue');
+      case 'ailment': return !!(a.poison||a.snare||a.vuln||a.freeze||a.sleep||a.root||a.magnetize||a.zone?.kind==='miasma');
+      case 'attack': return m.power>0 && !isSelf(m) && !a.heal && !a.buff;
+      default: return false;
+    }
   }
   private begin(h:Hero,m:ValleyMove,i:number) {
     const w=m.w,f=h.fx,d=unit(h)!;
     let power=(h.form ? d.fieldForm!.attack : 1)*(h.buff||h.encore?1.3:1)*
       (this.g.perk===0?1.4:1)*(f.actions?f.boost:1);
+    if(this.g.energy!==undefined && i) power*=energyOf(h.def.id,m).power;
     if(f.actions>0 && !w.lifeFlame && !w.hideSelf && --f.actions===0) f.boost=1;
     if(w.warhead.rekindle) {
       power*=1+Math.max(f.storedLoss,1-h.hp/h.maxHp)*w.warhead.rekindle;
@@ -127,12 +166,22 @@ export class ValleyPowers extends ValleyEffects {
   }
   cast(h:Hero,i:number,at?:Point) {
     if(i<1||this.g.state!=='play'||this.g.choosing||this.reason(h,i)) return false;
+    let full=false;
+    if(this.g.energy!==undefined) {
+      if(this.g.energy<this.price(h,i)) return false;
+      full=this.g.energy>=ENERGY.max;
+      this.g.energy-=this.price(h,i);
+    }
+    this.caster=h.index;
+    this.casting=this.g.energy===undefined ? 0 : energyOf(h.def.id,h.def.kit!.moves[i]).power;
     const m=h.def.kit!.moves[i], w=m.w, a=w.warhead, d=unit(h)!;
     const to=this.aim(h,i,at),from=pos(h,36);
     h.face=Math.sign(to.x-h.x)||h.face;
-    h.swing=.44; h.casting=true; h.pending=undefined;
+    h.swing=.44; h.casting=true; h.castSlot=i; h.pending=undefined;
     if(!w.freeAction) h.cooldown=Math.max(.32*(w.nextDelayMult??1),h.cooldown);
-    const boost=this.begin(h,m,i), power=m.power*boost;
+    // ルミナの癖：満タンから撃つ隕石は強い。
+    const charged=full && h.def.id==='vulcan' && w.id==='meteor' ? QUIRK.meteor : 1;
+    const boost=this.begin(h,m,i)*charged, power=m.power*boost;
     h.skills++;
     const mates=this.live();
     const emit=()=>this.fx(m,to,radiusFor(m)*2,from);
@@ -333,7 +382,9 @@ export class ValleyPowers extends ValleyEffects {
       });
     }
     // 自分にも掛かる待ち時間短縮で、今使った技自身を連打できないようにする。
-    const cd=m.reuse*(this.g.perk===1 ? .6:1);
+    this.casting=0;
+    // エネルギー制では技ごとの待ち時間を持たない。使える回数はエネルギーだけで決まる（DECISIONS 721）。
+    const cd=this.g.energy===undefined ? m.reuse*(this.g.perk===1 ? .6:1) : 0;
     if(i===h.def.kit!.moves.length-1) h.skill=cd;
     else h.wait[i]=cd;
     return true;

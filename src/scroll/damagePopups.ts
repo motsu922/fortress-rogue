@@ -67,9 +67,24 @@ function burst(c: Ctx, radius: number, age: number) {
 
 export class DamagePopups {
   private entries: Popup[] = [];
-  reset() { this.entries.length = 0; }
+  reset() { this.entries.length = 0; this.notes.clear(); }
+
+  /** 「弾かれた」「エネルギー＋1」のような短い文字。同じ相手には重ねない */
+  private notes = new Map<unknown, { at: Point; lift: number; text: string; color: string; age: number; size: number }>();
+  note(key: unknown, at: Point, text: string, color: string) {
+    if ((this.notes.get(key)?.age ?? 1) >= .35) this.notes.set(key, { at: { x: at.x, z: at.z, depth: at.depth }, lift: 0, text, color, age: 0, size: 20 });
+  }
+  /** 癖で増えたエネルギー。キャラの頭上に付いて動き、続けて増えたら「＋2」とまとめる */
+  gain(hero: Point, n: number) {
+    const prev = this.notes.get(hero), sum = prev && prev.age < .4 ? Number(prev.text.slice(1)) + n : n;
+    this.notes.set(hero, { at: hero, lift: 58, text: '＋' + sum, color: '#ffe15c', age: 0, size: 38 });
+  }
 
   add(target: Target, amount: number, weak: boolean) {
+    if (!amount && 'stats' in target) {
+      this.note(target, { x: target.x, z: target.z + target.stats.radius * 2 + 12, depth: target.depth }, '弾かれた', '#d8deea');
+      return;
+    }
     const prev = this.entries.find(p => p.target === target);
     // リアルタイムの連打で1回の会心表示が戦闘中ずっと残らないよう、合計の窓は初撃から測る。
     if (prev && prev.elapsed < .75) {
@@ -85,6 +100,17 @@ export class DamagePopups {
   draw(c: Ctx, dt: number, project: (at: Point) => { x: number; y: number }, bossLead = 0) {
     const occupied: { x: number; y: number; h: number }[] = [];
     c.save(); c.imageSmoothingEnabled = true;
+    for (const [key, n] of this.notes) {
+      const t = n.age += dt;
+      if (t > 1.1) { this.notes.delete(key); continue; }
+      const pos = project({ x: n.at.x, z: n.at.z + n.lift, depth: n.at.depth });
+      if (pos.x < -42 || pos.x > 1322 || pos.y < 20) continue;
+      c.save(); c.globalAlpha = Math.min(1, (1.1 - t) / .25);
+      c.font = 'bold ' + n.size + 'px sans-serif'; c.textAlign = 'center'; c.lineWidth = n.size / 4; c.lineJoin = 'round';
+      c.strokeStyle = '#2b2434'; c.fillStyle = n.color;
+      c.strokeText(n.text, pos.x, pos.y - 14 - t * 20); c.fillText(n.text, pos.x, pos.y - 14 - t * 20);
+      c.restore();
+    }
     for (const p of this.entries) {
       const t = p.age += dt;
       p.elapsed += dt;

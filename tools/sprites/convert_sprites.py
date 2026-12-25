@@ -1921,9 +1921,9 @@ MONSTER_SHEETS += _PL
 
 # モンスターのシートは「特殊（cast）」の行を7行目に持つ
 # 回避・溜め・のけぞり・決めポーズ（DECISIONS 718）は作った英雄だけが持つ。無いキャラは manifest に書かない（ゲームが別の動作で代用する）
-ACTION_ANIMS = ['dodge', 'charge', 'flinch', 'pose']
+ACTION_ANIMS = ['dodge', 'charge', 'flinch', 'pose', 'skill1', 'skill2']  # skill1・2 は技ごとの動き（DECISIONS 721）
 M_ANIMS = ['idle', 'walk', 'aim', 'attack', 'hit', 'death', 'cast'] + ACTION_ANIMS
-M_FPS = {**DEFAULT_FPS, 'cast': 14, 'dodge': 18, 'charge': 12, 'flinch': 14, 'pose': 12}
+M_FPS = {**DEFAULT_FPS, 'cast': 14, 'dodge': 18, 'charge': 12, 'flinch': 14, 'pose': 12, 'skill1': 14, 'skill2': 14}
 
 
 def split_row(op: np.ndarray, total: int) -> list[np.ndarray]:

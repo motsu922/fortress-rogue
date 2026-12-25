@@ -7,6 +7,7 @@ import { slopingField } from '../data/valleySlopes';
 import { BOSS_ARTS } from '../data/bossArts';
 import { makeValleyHero } from '../data/valleyKit';
 import { FIELD_FOES, FOES, PACE, type FoeAi, type FoeStats, type Foe, type Spawn, type ValleyHero, type ValleyStage, type ValleyLand, type ValleyBackdrop } from '../data/scroll';
+import { armorOf, armoredHp } from '../data/foeArmor';
 import { storyStage } from '../data/story';
 import { TANKS, type TankDef } from '../data/tanks';
 import { slotGearMods, unitById, type SaveData, type TeamSlot } from './collection';
@@ -93,12 +94,14 @@ export function makeValleyStage(save: SaveData, stageId: string, seed: number): 
       // 2組目からは空を飛ぶ取り巻きも混ぜる（山なりの爆発が届かず、直進の弾で落とす相手）。
       const flier = rank >= 2 && i === extra-1 && k % 2 === 1;
       const id: Foe = flier ? 'mob_harpy' : local ? local[(i+k)%local.length] : (i+k+chapter)%3 ? 'slime' : 'wolf';
-      const f = FOES[id];
-      foes.push({ id,x:x-300+i*59,z:0,stats:{...f,hp:Math.round(f.hp*scale*PACE.foeHp),power:Math.round(f.power*damageScale*PACE.foePower),exp:0} });
+      const f = FOES[id], armor = armorOf(id,rank);
+      foes.push({ id,x:x-300+i*59,z:0,stats:{...f,armor,hp:armoredHp(armor,Math.round(f.hp*scale*PACE.foeHp),rank,false),power:Math.round(f.power*damageScale*PACE.foePower),exp:0} });
     }
+    const armor = big ? undefined : armorOf(enemy.id,rank);
     foes.push({
       id:type, sprite:big ? 'chapter_boss_'+chapter : enemy.id, x,z:0, boss:big, rewardIndex:enemy.i,
-      stats:{ ...base, ...(ai === 'flier' ? { reach:60, speed:Math.max(base.speed,150) } : {}), ai, exp:0, hp:Math.round((big ? 3400*PACE.bossHp : (260+Math.min(220,def.maxHp*.09))*PACE.foeHp)*scale),
+      stats:{ ...base, ...(ai === 'flier' ? { reach:60, speed:Math.max(base.speed,150) } : {}), ai, armor, exp:0,
+        hp:armoredHp(armor,Math.round((big ? 3400*PACE.bossHp : (260+Math.min(220,def.maxHp*.09))*PACE.foeHp)*scale),rank,true),
         power:Math.round((big ? 70 : base.power*1.8)*damageScale*PACE.foePower),radius:big ? 83 : 33 },
     });
   }

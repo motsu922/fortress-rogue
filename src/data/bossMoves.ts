@@ -11,11 +11,11 @@
 export type BossMove = 'sig' | 'charge' | 'sweep' | 'volley' | 'summon';
 
 export const BOSS_MOVE: Record<BossMove, { windup: number; name: string; hint: string; color: string; power: number }> = {
-  sig: { windup: 1.55, name: '', hint: '赤い円から離れよう', color: '#ff4a3a', power: 3 },
-  charge: { windup: 1.05, name: '突進', hint: '赤い帯から横へよけよう', color: '#ff9a2e', power: 2.6 },
-  sweep: { windup: 1.3, name: '薙ぎ払い', hint: 'ジャンプか円の外へ', color: '#ffd64a', power: 2.6 },
-  volley: { windup: 1.2, name: '落石', hint: '足元の円から出よう', color: '#c58cff', power: 2.1 },
-  summon: { windup: 1.1, name: '呼び出し', hint: '手下が来る', color: '#74e6ff', power: 0 },
+  sig: { windup: 1.55, name: '', hint: '守りと回復の技を準備', color: '#ff4a3a', power: 3 },
+  charge: { windup: 1.05, name: '突進', hint: '「遠くから」はよけやすい', color: '#ff9a2e', power: 2.6 },
+  sweep: { windup: 1.3, name: '薙ぎ払い', hint: '「遠くから」で離れよう', color: '#ffd64a', power: 2.6 },
+  volley: { windup: 1.2, name: '落石', hint: '回復の技を準備', color: '#c58cff', power: 2.1 },
+  summon: { windup: 1.1, name: '呼び出し', hint: '手下が来る。範囲の技を準備', color: '#74e6ff', power: 0 },
 };
 
 /** 技の順番。sweep が得意技のボスは薙ぎ払いを重ねない。 */

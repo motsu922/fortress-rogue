@@ -1,13 +1,25 @@
 import html from '../../scroll.html?raw';
 import css from './meadow.css?inline';
 import { audio } from '../audio/audio';
-import { settings } from '../ui/settings';
+import { saveSettings, settings } from '../ui/settings';
+import { isStyle } from '../data/battleStyles';
 import { battleDetail } from '../ui/power';
-import { mountMeadow } from './runtime';
+import { mountMeadow, type OrderMemory } from './runtime';
 import type { MeadowSound } from './assets';
 
 import type { ValleyStage } from '../data/scroll';
 import type { ScrollBattle } from '../core/scrollBattle';
+
+/** 選んだ作戦を端末の設定に残し、次の戦闘でも使う（DECISIONS 721） */
+function orderMemory(): OrderMemory {
+  const old = settings.valleyOrders;
+  const memory: OrderMemory = {
+    skillAuto: old?.skillAuto === true,
+    styles: Object.fromEntries(Object.entries(old?.styles ?? {}).filter(([, v]) => isStyle(v))) as OrderMemory['styles'],
+    save() { settings.valleyOrders = { styles: { ...memory.styles }, skillAuto: memory.skillAuto }; saveSettings(); },
+  };
+  return memory;
+}
 
 /** 戦闘中だけ別の描画面を載せる。体験版と途中離脱は結果を渡さない。 */
 export function playValley(stage?: ValleyStage, backLabel = 'ホームへ'): Promise<ScrollBattle | undefined> {
@@ -22,7 +34,7 @@ export function playValley(stage?: ValleyStage, backLabel = 'ホームへ'): Pro
   back.id = 'trial-back';
   back.textContent = '‹ '+backLabel;
   root.append(style, ...page.body.children, back);
-  if (!stage) root.querySelector('#start div')!.textContent = '顔をタップで手動操作　・　体験版の報酬は本編に引き継がれません';
+  if (!stage) root.querySelector('#start div')!.textContent = '戦いはオート。作戦と技を指示しよう　・　体験版の報酬は本編に引き継がれません';
   if (!settings.bgm && !settings.sfx) root.getElementById('sound')!.hidden = true;
   document.body.append(host);
 
@@ -37,7 +49,7 @@ export function playValley(stage?: ValleyStage, backLabel = 'ホームへ'): Pro
     const home = () => close();
     back.onclick = home;
     void mountMeadow({
-      root, home, valley: true, signal: controller.signal, stage, backLabel, finish: stage ? close : undefined,
+      root, home, valley: true, orders: orderMemory(), signal: controller.signal, stage, backLabel, finish: stage ? close : undefined,
       fps: () => battleDetail().cap || 60,
       // アプリでは既存の音量設定と iPhone の再生経路をそのまま使う。
       sound: {
@@ -108,7 +120,7 @@ export function openValleySession(backLabel: string, extraCss = ''): ValleySessi
       return new Promise<ScrollBattle | undefined>(resolve => {
         back.onclick = () => { clear(); resolve(undefined); };
         void mountMeadow({
-          root, valley: true, signal: c.signal, stage, backLabel,
+          root, valley: true, orders: orderMemory(), signal: c.signal, stage, backLabel,
           home: () => { clear(); resolve(undefined); },
           finish: (battle) => {
             // 止まった戦場の絵は残す（次の戦闘を始めるか、閉じるまで）

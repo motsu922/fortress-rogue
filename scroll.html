@@ -27,7 +27,6 @@
       <div id="message" hidden></div>
       <div id="meter"><span></span><i></i><b></b></div>
       <div id="pad" hidden>
-        <button id="stick" aria-label="前後左右に移動"><i></i></button>
         <button id="left" aria-label="左へ">◀</button><button id="right" aria-label="右へ">▶</button>
         <button id="down" aria-label="飛び降りる">▼</button>
       </div>
@@ -35,13 +34,12 @@
         <button id="dash" aria-label="回避"><svg viewBox="0 0 32 32"><path d="M1 5h8l11 11L9 27H1l11-11zm13 0h7l11 11-11 11h-7l11-11z"/></svg><small>回避</small></button>
         <button id="jump" aria-label="ジャンプ"><svg viewBox="0 0 32 32"><path d="M1 17 16 2l15 15-5 5-6-6v14h-8V16l-6 6z"/></svg></button>
         <button id="attack" aria-label="攻撃"><img alt=""><canvas width="96" height="96" hidden></canvas><strong hidden></strong><small hidden></small></button>
-        <button id="skill2" aria-label="第2スキル" hidden><canvas width="96" height="96"></canvas><strong></strong><small></small></button>
         <button id="skill" aria-label="大技"><canvas width="96" height="96"></canvas><strong></strong><small></small></button>
       </div>
-      <button id="fire" aria-label="発射ボタン　押しながら別の指で引いて離すと発射"><svg viewBox="0 0 48 48"><path d="M10 4q22 20 0 40" fill="none" stroke="currentColor" stroke-width="4"/><path d="M10 4L10 44M6 24h34m-8-6 8 6-8 6" fill="none" stroke="currentColor" stroke-width="3"/></svg><small>発射</small></button>
+      <div id="command" hidden></div>
       <div id="cutin" hidden><img alt=""><b></b><small></small></div>
       <div id="banner" hidden><b></b><small></small></div>
-      <div id="start"><div>仲間の顔をタップで手動操作</div><button class="gold" id="go">出 撃　▶</button></div>
+      <div id="start"><div>戦いはオート。作戦と技を指示しよう</div><button class="gold" id="go">出 撃　▶</button></div>
     </div>
     <div id="overlay" hidden><section id="panel"></section></div>
   </main>

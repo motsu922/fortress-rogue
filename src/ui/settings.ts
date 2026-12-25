@@ -26,6 +26,8 @@ export interface Settings {
   fineSound?: AimFeedback;
   /** 引いた指を止めたら精密狙いに入る。未設定なら標準。 */
   fineHold?: FineHold;
+  /** 見下ろし戦闘で選んだ作戦（英雄IDごと）と、技をおまかせにするか（DECISIONS 721） */
+  valleyOrders?: { styles: Partial<Record<string, import('../data/battleStyles').BattleStyle>>; skillAuto: boolean };
 }
 
 const KEY = 'fortress-rogue.settings.v1';

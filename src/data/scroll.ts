@@ -21,7 +21,8 @@ export interface ValleyRunMods {
 /** 見下ろしの敵の動き（DECISIONS 717）。charger＝予告線のあと突進、archer＝距離をとって山なりに撃つ、
  * bomber＝着弾円つきの投げ弾、shield＝正面の直進攻撃を防ぐ、flier＝空を飛ぶ（山なりの爆発が届かない） */
 export type FoeAi = 'melee' | 'charger' | 'archer' | 'bomber' | 'shield' | 'flier';
-export interface FoeStats { hp: number; power: number; speed: number; reach: number; radius: number; exp: number; ai?: FoeAi }
+import type { Armor } from './foeArmor';
+export interface FoeStats { hp: number; power: number; speed: number; reach: number; radius: number; exp: number; ai?: FoeAi; armor?: Armor }
 export type ValleyLand = 'meadow' | 'autumn' | 'ruins' | 'ice' | 'ash';
 export type ValleyBackdrop = 'dayMeadow' | 'sunsetCanyon' | 'skyRuins' | 'snowField' | 'graveyard'
   | 'twilightHighland' | 'desertRuins' | 'monsterLair' | 'volcano';
