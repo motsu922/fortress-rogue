@@ -1,7 +1,10 @@
 import { amplifiedLink, applyLink, linkFor, linkParts, LINK_MAX, LINK_PAD, LINK_STACK_POWER, type AwakenDef } from '../data/links';
 import { VALLEY } from '../data/scroll';
 import { FIXED_DT as DT, COLLISION_SUBSTEP } from '../data/balance';
+import { crushMult } from '../data/control';
 import { slowRate } from '../data/turns';
+import { normal, unit } from './valleyEffects';
+import type { ValleyMove } from '../data/valleyKit';
 import type { WarheadDef } from '../data/weapons';
 import type { Hero, Enemy, Point, ScrollBattle, Shot } from './scrollBattle';
 import type { DrawnAttack } from './drawnAttack';
@@ -14,6 +17,7 @@ const ink = (color:number) => '#' + color.toString(16).padStart(6,'0');
 const SCALE = .22;
 const TURN = 1;
 export interface Flight {
+  move?:ValleyMove; prey?:Enemy;
   by: number[];
   skip: number;
   head: WarheadDef;
@@ -63,15 +67,26 @@ export class ValleyLinks {
   readonly zones: Zone[]=[];
   constructor(private readonly g:ScrollBattle, private readonly strike:Strike) {}
 
-  flight(h:Hero,from:Point,damage:number,blastRadius=0):Flight {
+  modify(f:Flight,parts:NonNullable<Hero['fx']['ammo']>) {
+    for(const p of parts) {
+      f.head=applyLink(f.head,p);
+      if(p.kind==='homing') f.homing=Math.max(f.homing,p.value);
+      if(p.kind==='scatter') f.scatter=p.value;
+    }
+  }
+
+  flight(h:Hero,from:Point,damage:number,blastRadius=0,move?:ValleyMove):Flight {
     let skip=1<<h.index;
     for(const a of this.g.heroes) if(dist(a,from)<=RADIUS) skip|=1<<a.index;
-    return {by:[],skip,head:{damage,blastRadius,craterRadius:0,craterShape:'circle',rockPower:0},
-      pad:0,pierce:0,homing:0,scatter:1,awaken:[]};
+    const w=move?.w, d=unit(h);
+    const head:WarheadDef={craterRadius:0,craterShape:'circle',rockPower:0,...w?.warhead,damage,blastRadius:blastRadius*h.fx.blast,zone:undefined};
+    const pierce=w?.pierceUnits ? w.pierceUnits.max-1+(d?.pierceMaxAdd??0)+(d?.pierceBonus??0) : 0;
+    return {by:[],skip,head,move,color:move?.color,pad:(w?.hitPad??0)+(d?.shotHitPad??0),
+      pierce,homing:d?.homing?.range??0,scatter:1,awaken:[]};
   }
 
   path(s:DrawnAttack) {
-    const f=this.flight(this.g.heroes[s.owner],s.from,s.damage);
+    const h=this.g.heroes[s.owner], f=this.flight(h,s.from,s.damage,0,normal(h));
     const touches=this.g.heroes.filter(a=>a.hp && !(f.skip & (1<<a.index)) && this.inHeight(a,s.from.z))
       .map(a=>({a,t:entry(s,a,RADIUS)})).filter(v=>v.t<=1).sort((a,b)=>a.t-b.t);
     const stops=s.kind==='arrow' ? this.g.enemies.filter(active) : [];
@@ -106,13 +121,13 @@ export class ValleyLinks {
     }
   }
 
-  slash(h:Hero,s:DrawnAttack,power:number,targets:Enemy[]) {
+  slash(h:Hero,s:DrawnAttack,power:number,targets:Enemy[],m?:ValleyMove) {
     const touches=this.path(s);
     if(!touches.length) {
-      for(const e of targets) this.strike(e,h,power,false,[]);
+      for(const e of targets) this.g.strike(e,h,power,false,[],m);
       return;
     }
-    const f=this.flight(h,s.from,power);
+    const f=this.flight(h,s.from,power,0,m);
     const dx=s.to.x-s.from.x, dd=s.to.depth-s.from.depth;
     const time=(e:Enemy)=>((e.x-s.from.x)*dx+(e.depth-s.from.depth)*dd)/(dx*dx+dd*dd||1);
     const passed:Enemy[]=[];
@@ -125,7 +140,7 @@ export class ValleyLinks {
         const at={x:e.x,depth:e.depth,z:e.z+e.stats.radius};
         this.impact(f,h,at,e,false,passed);
         this.scatterAt(f,h,at);
-      } else this.strike(e,h,power,false,[]);
+      } else this.g.strike(e,h,power,false,[],m);
       passed.push(e);
     }
     collect(1);
@@ -162,13 +177,13 @@ export class ValleyLinks {
     if(!f.homing) return;
     let reach=f.homing, target:Enemy|undefined;
     for(const e of this.g.enemies) {
-      if(!active(e) || s.hit.includes(e) || (e.x-s.x)*s.vx+(e.depth-s.depth)*s.vd<0) continue;
+      if((f.prey && f.prey!==e) || !active(e) || s.hit.includes(e) || (e.x-s.x)*s.vx+(e.depth-s.depth)*s.vd<0) continue;
       const d=dist(e,s);
       if(d<reach) { reach=d; target=e; }
     }
     if(!target) return;
     const angle=Math.atan2(s.vd,s.vx), delta=Math.atan2(target.depth-s.depth,target.x-s.x)-angle;
-    const max=140*Math.PI/180*dt;
+    const max=(unit(this.g.heroes[s.owner])?.homing?.turnDeg??140)*Math.PI/180*dt;
     const turn=angle+Math.max(-max,Math.min(max,Math.atan2(Math.sin(delta),Math.cos(delta))));
     const speed=Math.hypot(s.vx,s.vd);
     s.vx=speed*Math.cos(turn); s.vd=speed*Math.sin(turn);
@@ -197,14 +212,16 @@ export class ValleyLinks {
     this.effect(a,'#9fffc1',90,'holy');
   }
 
-  private pull(e:Enemy,at:Point,strength:number) {
+  poisoned(e:Enemy) { return this.poison.has(e); }
+
+  pull(e:Enemy,at:Point,strength:number) {
     if(e.boss) return;
     const t=Math.min(1,strength/Math.max(1,dist(at,e)));
     e.x+=t*(at.x-e.x);
     e.depth=Math.max(VALLEY.front,Math.min(VALLEY.back,e.depth+t*((at.depth??0)-e.depth)));
   }
 
-  private slow(e:Enemy,rate:number) {
+  slow(e:Enemy,rate:number) {
     e.slow=Math.max(e.slow,rate);
     e.slowTime=TURN;
   }
@@ -240,8 +257,16 @@ export class ValleyLinks {
     const before=h.damage;
     const targets=this.g.enemies.filter(e=>active(e) && !exclude.includes(e) &&
       (e===direct || (w.blastRadius>0 && dist(e,at)<=w.blastRadius+e.stats.radius)));
+    const crowd=unit(h)?.crowdBlast;
+    let mult=crowd && targets.length>=2 ? crowd[Math.min(2,targets.length-2)] : 1;
+    if(w.magnetCrush) {
+      mult*=crushMult(w.magnetCrush,targets.filter(e=>e.fx.magnet).length);
+      for(const e of targets) e.fx.magnet=0;
+    }
     for(const e of targets) {
-      this.strike(e,h,w.damage,strong,by);
+      const head=e===direct && (f.move?.w.id==='rail'||unit(h)?.headshotKill||w.executeOnWeak) &&
+        Math.abs(at.z-e.z-e.stats.radius*1.6)<=5+f.pad && Math.abs((at.depth??0)-e.depth)<=7+f.pad;
+      this.g.strike(e,h,w.damage*mult,strong,by,f.move,head);
       if(!active(e)) continue;
       if(w.snare) this.slow(e,slowRate(w.snare.delay));
       if(w.vuln) e.vuln=Math.max(e.vuln,w.vuln);
@@ -249,17 +274,24 @@ export class ValleyLinks {
       if(w.poison) this.poison.set(e,{h,by:by.slice(),damage:w.poison.damage*SCALE,
         left:w.poison.turns,wait:this.poison.get(e)?.wait??TURN});
     }
-    if(w.blastRadius>0) this.effect(at,f.color!,w.blastRadius*2);
-    if(w.drain) this.heal(h,h,(h.damage-before)*w.drain);
+    if(f.move) this.g.powers.afterImpact(f,h,at,targets,h.damage-before);
+    if(f.move && (f.move.w.id==='firework' || f.move!==normal(h) && !f.move.w.volley && !f.move.w.split)) {
+      this.g.events.push({kind:'magic',x:at.x,z:at.z,depth:at.depth,n:Math.max(80,w.blastRadius*2),
+        color:f.color!,from:{x:h.x,z:h.z+36,depth:h.depth},heroArt:f.move.art,technique:f.move.w.id});
+    } else if(w.blastRadius>0 && (w.blastRadius>30||by.length)) this.effect(at,f.color!,w.blastRadius*2);
+    if(w.drain) this.g.powers.heal(h,h,(h.damage-before)*w.drain);
     if(w.heal) for(const a of this.g.heroes) if(dist(at,a)<=w.heal.radius) this.heal(h,a,w.heal.amount*SCALE);
     if(w.pull) for(const e of this.g.enemies) if(active(e) && dist(at,e)<=w.pull.radius) this.pull(e,at,w.pull.strength);
     if(w.zone) this.zone(h,by,at,w.zone.radius,w.zone.amount*SCALE,w.zone.kind==='frost');
     if(w.chain) {
+      for(let i=0;i<(w.chain.count??1);i++) {
       const next=this.g.enemies.filter(e=>active(e) && !targets.includes(e) && dist(e,at)<=w.chain!.range)
         .sort((a,b)=>dist(a,at)-dist(b,at))[0];
       if(next) {
-        this.effect(next,f.color!,74,'cut',at);
-        this.strike(next,h,w.chain.damage*SCALE,false,by);
+        this.g.events.push({kind:'cut',...{x:next.x,depth:next.depth,z:28},n:74,color:f.color!,from:at,technique:'thunder',quiet:true});
+        this.strike(next,h,w.chain.damage*SCALE*(f.move?.scale??1),false,by);
+        targets.push(next);
+      } else break;
       }
     }
     // 貫通しても着弾の大技は一度。分裂の子弾には複製しない。

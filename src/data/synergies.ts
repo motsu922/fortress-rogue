@@ -10,6 +10,7 @@ export const TEAM_PLAY = {
   wing: { shield: 0.2, reflect: 0.4, rescue: 0.2, selfHeal: 0.15, attack: 1.2, assist: 165 },
   ninja: { assist: 125 },
   rekindleHeal: 0.15,
+  tuneBoost: 1.1,
   tuneShield: 0.10, // ネジの整備で守る相手の最大HP比（DECISIONS 699）
 } as const;
 

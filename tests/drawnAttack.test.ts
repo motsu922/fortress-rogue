@@ -8,8 +8,16 @@ import { AIM_FULL_PX, drawPower } from '../src/ui/aimFine';
 function prepare(index: number) {
   const g = new ScrollBattle(true);
   for (const e of g.enemies) e.hp = 0;
-  for (const h of g.heroes) h.skill = h.cooldown = 10;
+  for (const h of g.heroes) {
+    h.skill = h.cooldown = 10;
+    h.wait.fill(10);
+  }
   g.select(index);
+  g.hero.wait[0]=0;
+  // 1発の引き量だけを比較する。ミントの3連射、頭への即死は実際の編成で別に検査。
+  const kit=g.hero.def.kit!;
+  kit.moves[0].w={...kit.moves[0].w,volley:undefined};
+  kit.unit.headshotKill=false;
   Object.assign(g.hero, { x:386, depth:0, cooldown:0, skill:0 });
   const foe = (i: number, offset: number, depth=0) => Object.assign(g.enemies[i], {
     x:g.hero.x+offset, depth, id:'slime' as const, awake:true, hp:1500, maxHp:1500, tell:10,
@@ -96,6 +104,7 @@ it('オート中でも引いたキャラが通常攻撃。待ち時間中は次�
   // このテストは予約の上書きだけを見る。待機中にシノが前に出て抜刀を付けない位置へ。
   g.heroes[0].x=220;
   h.cooldown = .3;
+  h.skill=10; // 予約した通常攻撃だけを見るため、直後の拡散矢は待機させる。
   const target = foe(0,190);
   g.drawBasic(1,Math.PI,50);
   g.releaseBasic();

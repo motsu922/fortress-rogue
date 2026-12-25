@@ -1,4 +1,5 @@
 import { PointLight, Scene, Vector3 } from 'three';
+import { HAIL } from '../data/weapons';
 import { basicPoint } from '../core/drawnAttack';
 import { clamp, type Point, type ScrollBattle, type ScrollEvent } from '../core/scrollBattle';
 import { particleBatches } from './threeBatches';
@@ -211,9 +212,172 @@ export class BattleParticles {
     }
   }
 
+  // 吐息は扇の先端の到達時刻、雹は3波の着地、開花は花芯の発光が命中時刻。
+  private breath(f:Fx) {
+    const p=at(f.from!), q=at(f), dir=Math.atan2(q.z-p.z,q.x-p.x);
+    const spread=f.cone!*PI/180,t=f.age/.52;
+    for(let i=0;i<11;i++) {
+      const a=dir+spread*(i-5)/5, dx=cos(a),dz=sin(a);
+      for(let j=0;j<7;j++) {
+        const v=t-(j+.13*sin(i*7))*.068;
+        if(v<=0||v>1) continue;
+        const d=v*f.n, height=sin(PI*v)*(8+sin(i*3+v*16)*9);
+        const b=offset(p,dx*d,height+sin(i*5+d*.07)*7,dz*d);
+        const size=(7+v*17)*(1-j/10);
+        this.glow(b,j>3?0xffc13b:0xff3507,size*3.2,.73);
+        const curl=sin(7*i+21*v+f.age*19);
+        if((i+j)%2===0) {
+          this.b.clouds.at(offset(b,0,14+curl*9,0),j>2?0xff9323:0xef4611,size*3.6,size*3.8,1,0,0,a+curl);
+          this.b.needle.link(b,offset(b,-dx*18,8+curl*7,-dz*18),j>3?0xffdd38:0xff5d12,size*.28,.78);
+        }
+        if(j===1) this.b.clouds.at(offset(b,0,21,0),0x963013,size*3.7,size*2,1,0,0,a);
+      }
+    }
+    const tip=p.clone().lerp(q,min(1,t));
+    this.spray(tip,0xffa429,f.age/.76,2,12,48);
+    this.shine(tip,0xff6a13,.87);
+  }
+
+  private flower(f:Fx) {
+    const p=at(f),open=ease(f.age/.34),fade=clamp((.76-f.age)/.22,0,1);
+    const pulse=max(0,1-Math.abs(f.age-.34)*7);
+    for(let layer=0;layer<3;layer++) {
+      const count=12-2*layer;
+      for(let j=0;j<count;j++) {
+        const a=j*TAU/count+layer*.45+f.age*.31;
+        const pitch=-1.5+open*(1.52-layer*.29);
+        const r=(f.n*.5-33*layer)*(.44+.56*open)*fade;
+        this.b.petal.at(p,[0xee3686,0xff93c1,0xffeed1][layer],r*.34,r*.67,r,pitch,a,0,1+pulse*.65);
+      }
+    }
+    this.glow(p,0xffacd1,(180+220*pulse)*fade,1+pulse);
+    this.glow(offset(p,0,27,0),0xffec7a,(84+pulse*76)*fade,2.5);
+    if(open>.9) for(let j=0;j<19;j++) {
+      const t=max(0,(f.age-.26)*2),a=j*2.4,r=(100+150*t)*(.65+.4*cos(j*32));
+      this.b.petal.at(offset(p,r*cos(a),t*(190+42*cos(j))-180*t*t,r*sin(a)),
+        0xff7cbd,10*fade,18*fade,29*fade,j+t*9,j,t*6);
+    }
+    this.shine(p,0xff75ad,.52*fade+pulse);
+  }
+
+  private hail(f:Fx) {
+    const p=ground(f),r=f.n*.5;
+    for(let j=0;j<66;j++) {
+      const a=2.39996*j,d=r*Math.sqrt(((j*17)%66+.5)/66);
+      const time=f.age-(1+j%HAIL.waves)*HAIL.interval-.035*sin(j*31);
+      if(time<-.24 || time>.14) continue;
+      const q=offset(p,d*cos(a),0,d*sin(a));
+      if(time<0) {
+        const y=-time*(810-time*1830);
+        const ice=offset(q,y*.24,y,y*.13);
+        this.b.crystal.at(ice,0xb6faff,9,35,9,.14,j,-.23);
+        this.b.needle.link(ice,offset(ice,14,58,8),0x5ecbff,6,1.6);
+        this.glow(ice,0x7ddfff,48,.8);
+        this.b.shadow.at(q,0x263f91,28,22,1,-PI/2);
+      } else {
+        const k=1-time/.14;
+        this.glow(q,0xd3ffff,98*k,2*k);
+        this.b.crystal.at(q,0x83ceff,14*k,48*k,13*k,sin(j)*.6,j);
+      }
+    }
+    this.arc(p,0x50bbff,r,3*(1-f.age/.76),f.age*6);
+    this.shine(p,0x89ddff,.65);
+  }
+
+  private firework(f:Fx) {
+    const p=at(f),u=f.age/.76,k=1-u, ink=[0xff4463,0xffff80,0x6dfffb,0xff80e3][Math.abs(Math.floor(f.x/31))%4];
+    const center=offset(p,0,131+44*sin(f.x),0);
+    const radius=(65+40*cos(f.x*2))*ease(u*1.8);
+    this.b.needle.link(p,center,ink,5*k**4);
+    for(let j=0;j<30;j++) {
+      const y=(j+.5)/15-1,d=Math.sqrt(1-y*y),a=j*2.4;
+      const point=(v:number)=>offset(center,cos(a)*d*radius*v,radius*y*v-112*u*u*v*v,sin(a)*d*radius*v);
+      const tip=point(1);
+      this.b.needle.link(tip,point(.69),ink,2*k,2);
+      this.glow(tip,ink,21*k,1.4);
+    }
+    this.arc(ground(f),ink,54*ease(u*4),3*k);
+    this.glow(p,ink,154*k,1.5);
+    this.shine(center,ink,k);
+  }
+
+  private lightning(f:Fx) {
+    const p=at(f),from=f.from?at(f.from):offset(p,0,260,0),k=max(0,1-f.age*3.2);
+    if(!k) return;
+    let last=from;
+    for(let j=1;j<=12;j++) {
+      const t=j/12,q=from.clone().lerp(p,t);
+      const a=sin(t*PI)*23,b=j*76+Math.floor(f.age*24);
+      q.x+=a*sin(b);q.z+=a*cos(b);q.y+=a*sin(3*b);
+      this.b.line.link(last,q,0x759aff,6*k);
+      this.b.line.link(last,q,0xe2ffff,2*k,2);
+      this.glow(q,0x568fff,53*k);
+      last=q;
+    }
+    this.spray(p,0xc2faff,1-k,4,13,68);
+    this.shine(p,0x66ccff,k);
+  }
+
+  private fields(g:ScrollBattle,t:number) {
+    for(const f of g.powers.fields) {
+      const p=ground(f),r=f.radius, fade=clamp(f.time*4,0,1);
+      if(f.kind==='keg') continue;
+      if(f.kind==='gate') {
+        const q=offset(p,0,55,0);
+        this.arc(q,0xaf87ff,r,5,t*3,TAU,PI*.5);
+        this.arc(q,0xffec8d,r*.73,2,-t*4,TAU,PI*.5);
+        this.b.shell.at(q,0x6534af,r*.84,r*.84,9,0,t*.22);
+      } else if(f.kind==='wall'||f.kind==='bridge') {
+        for(let i=-3;i<=3;i++) {
+          const wall=f.kind==='wall',l=i*r*.3;
+          this.b.rock.at(offset(p,wall?0:l,wall?18:2,wall?l:0),wall?0x927565:0x75ad49,14,wall?32*fade:6,14,.12,i*.7);
+        }
+      } else if(f.kind==='sanctuary'||f.kind==='magnet'||f.kind==='storm') {
+        const storm=f.kind==='storm';
+        const q=storm?offset(at(f.h),0,164,0):p;
+        const col=storm?0x83ddff:f.kind==='magnet'?0xed3f7e:0xffdc73;
+        this.arc(q,col,storm?65:r,3*fade,t*2,TAU,.12,23);
+        if(storm) this.smoke(q,(t*.52)%1,5,97,0x546895);
+        else if(f.kind==='sanctuary') this.b.shell.at(q,col,r,r*.58,r,0,t*.42,0,.4*fade);
+      } else for(let i=0;i<12;i++) {
+        const a=i*2.4+t*.19, d=r*Math.sqrt((i+.5)/12);
+        const q=offset(p,d*cos(a),0,d*sin(a)),u=(t+i*.371)%1;
+        if(f.kind==='ice'||f.kind==='frost') {
+          this.b.crystal.at(q,0x60c6ff,12,fade*(18+9*cos(i)),10,sin(i)*.45,i);
+        } else if(f.kind==='fire') {
+          this.b.needle.link(q,offset(q,6,27+u*31,4*sin(i+t)),0xff6124,9*fade*(1-u),1.6);
+          this.glow(offset(q,0,u*28,0),0xff4c0a,55*fade,1-u);
+        } else {
+          const heal=f.kind==='heal';
+          this.glow(offset(q,0,u*65,0),heal?0xafffc1:0x8df048,43*fade,1-u);
+          if(heal) this.b.petal.at(offset(q,0,u*66,0),0xffb1d5,5,8,12,i,t,i+t);
+          else this.b.clouds.at(offset(q,0,28*u,0),0x718f22,80*fade,51*fade,1,0,0,i+t);
+        }
+      }
+    }
+    for(const h of g.heroes) if(h.hp && h.fx.barrier>0) {
+      this.b.shell.at(offset(at(h),0,34,0),0x63b5ef,51,57,51,0,t*.34,0,.58);
+    }
+  }
+
   private effect(f:Fx,g:ScrollBattle) {
     const u=clamp(f.age/.76,0,1),k=1-u,a=u*TAU;
     const p=at(f),base=ground(f);
+    if(f.cone && f.from) return this.breath(f);
+    if(f.flower) return this.flower(f);
+    const tech=f.technique;
+    if(tech==='blizzard') return this.hail(f);
+    if(tech==='night_fireworks'||tech==='starmine'||tech==='firework') return this.firework(f);
+    if(tech==='thunder'||tech==='thunder_spear'||tech==='storm_cloud') return this.lightning(f);
+    if(tech==='smoke_flash') {
+      const v=clamp(f.age/.27,0,1),fade=max(0,1-(f.age-.27)*3);
+      const dir=offset(p,186,56,31),start=offset(p,-186,-56,-31);
+      this.b.needle.link(start,start.clone().lerp(dir,ease(v)),0xf71763,12*fade,2);
+      this.b.line.link(start,start.clone().lerp(dir,ease(v)),0xffebe7,3*fade,2);
+      if(f.age>=.27) this.spray(p,0xff4d82,(f.age-.27)/.49,3,22,135);
+      this.shine(p,0xff2255,v*fade);
+      return;
+    }
     if(f.linkName) {
       if(u>.55) return;
       const ink=tint(f.color), t=u/.55;
@@ -249,7 +413,7 @@ export class BattleParticles {
     } else if(f.kind==='holy'||f.kind==='level'||f.kind==='perk'||f.kind==='boss') {
       const shield=f.heroArt==='shield';
       const ink=shield ? 0x5fdfff : f.heroArt==='heal' ? 0x5effab : 0xffcb48;
-      if(shield) this.b.shell.at(base,ink,108*k,132*k,105*k,0,a*.35);
+      if(shield) this.b.shell.at(base,ink,56*k,73*k,56*k,0,a*.35);
       const r=f.kind==='boss' ? 127 : 48;
       this.arc(base,ink,r,4*k,a,TAU,0,u*73);
       for(let j=0;j<9;j++) {
@@ -259,17 +423,17 @@ export class BattleParticles {
         this.b.crystal.at(q,ink,6*k,25*k,7*k,.16,a);
       }
     } else if(f.kind==='magic' && f.heroArt) {
-      const ice=f.heroArt==='frost',ink=ice ? 0x50cfff : 0xd442fa;
+      const ice=f.heroArt==='frost',ink=ice ? 0x50cfff : tint(f.color);
       for(let j=0;j<12;j++) {
         const b=j*TAU/12;
-        const q=offset(base,125*cos(b),0,125*sin(b));
+        const q=offset(base,f.n*.4*cos(b),0,f.n*.4*sin(b));
         if(ice) this.b.crystal.at(q,ink,23*k,151*sin(PI*Math.sqrt(u)),21*k,.35*sin(b),j,-.35*cos(b));
         else if (f.from) {
           q.lerp(at(f.from),ease(u));q.y+=sin(PI*u)*(73+cos(j*14)*37);
           this.glow(q,ink,54*k,2);
         }
       }
-      this.arc(base,ink,177*ease(u*2),6*k,a);
+      this.arc(base,ink,max(32,f.n*.5)*ease(u*2),6*k,a);
       this.shine(base,ink,k*.85);
     } else if (f.kind==='dirt') {
       this.smoke(p,u,5,69,0x987e68);
@@ -294,7 +458,7 @@ export class BattleParticles {
       const back=p.clone().addScaledVector(v,-37);
       this.b.needle.link(back,p.clone().addScaledVector(v,-95),ink,3,.67);
       this.glow(back,ink,32,.82);
-      if(s.flight?.color) {
+      if(s.flight && (s.flight.by.length||s.flight.pad>=5)) {
         this.glow(p,ink,55+s.flight.pad*4,1.5);
         this.b.needle.link(back,p,ink,6+s.flight.pad,.84);
       }
@@ -336,6 +500,7 @@ export class BattleParticles {
     // 優先順位は予告、ボス技、飛翔体、味方の大技、通常ヒットの順。
     for(const f of fx) if(f.bossArt) this.effect(f,g);
     this.shots(g,clock);
+    this.fields(g,clock);
     for(const f of fx) if(f.heroArt||(!f.bossArt&&(f.kind==='blast'||f.kind==='meteor'))) this.effect(f,g);
     for(const f of fx) if(!f.bossArt&&!f.heroArt&&f.kind!=='blast'&&f.kind!=='meteor') this.effect(f,g);
     for(const batch of this.batches) batch.end();

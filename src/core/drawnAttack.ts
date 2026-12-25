@@ -1,4 +1,5 @@
 import { BASIC_DRAW as D, VALLEY } from '../data/scroll';
+import { kind as basicKind, normal } from './valleyEffects';
 import { POWER_MAX } from '../data/balance';
 import type { Enemy, Hero } from './scrollBattle';
 
@@ -18,8 +19,9 @@ export interface DrawnAttack {
 export function planBasic(h: Hero, angle: number, power: number, travel: number, edge: number): DrawnAttack {
   const t = Math.min(1, Math.max(0, power / POWER_MAX));
   const mix = ([a,b]: readonly [number, number]) => a + (b-a)*t;
-  const kind = h.def.basic;
-  const reach = mix(D[kind].reach);
+  const kind = basicKind(h), move=normal(h);
+  const leap=move?.w.leap && move.w.mastery ? 1.1:1;
+  const reach = mix(D[kind].reach)*((move?.w.iaiBodies??6)/6)*leap;
   const from = { x: h.x, depth: h.depth, z: h.z+37 };
   const dx = Math.cos(angle), dd = Math.sin(angle);
   // 直進する矢は地面の縁で向きを変えない。移動先・着弾地点は戦場内に制限。
@@ -31,7 +33,7 @@ export function planBasic(h: Hero, angle: number, power: number, travel: number,
   }
   return {
     kind, owner:h.index, from, to, strength:t,
-    damage:h.def.power * mix(D.damage),
+    damage:(move?.power??h.def.power) * mix(D.damage),
     recovery:h.def.interval * mix(D.recovery),
     radius:kind === 'slash' ? D.slash.radius : kind === 'orb' ? mix(D.orb.radius) : 4,
     duration:kind === 'orb' ? mix(D.orb.flight) : kind === 'arrow' ? reach / mix(D.arrow.speed) : 0,

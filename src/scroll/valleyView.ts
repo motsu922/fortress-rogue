@@ -1,5 +1,7 @@
 import { clamp, type Point, type ScrollBattle, type Shot } from '../core/scrollBattle';
 import { VALLEY, type ValleyLand, type ValleyStage, type ValleyBackdrop } from '../data/scroll';
+import { radiusFor } from '../core/valleyPowers';
+import { unit } from '../core/valleyEffects';
 import { linkFor } from '../data/links';
 import { basicPoint, inSlash, type DrawnAttack } from '../core/drawnAttack';
 import { MeadowView } from './view';
@@ -43,6 +45,7 @@ const breathFrames:Record<string,readonly number[]> = {
 
 // 斜め上から投影した地面・ビルボード・照準はすべて同じカメラを使う。
 export class ValleyView extends MeadowView {
+  aimSlot?:number;
   private readonly field?:ThreeField;
   private readonly magic: ValleyMagic;
   private readonly groundArt;
@@ -267,6 +270,13 @@ export class ValleyView extends MeadowView {
     }
     c.lineWidth = 7 + s.strength*3; c.strokeStyle = '#221433b8'; c.stroke();
     c.lineWidth -= 3; c.strokeStyle = ink; c.stroke();
+    const guide=unit(g.heroes[s.owner])?.guideMult;
+    if(guide && s.kind==='arrow') {
+      // 着弾点と連鎖経路は常に表示。ミントは精密な白い予測線が長くなる。
+      const t=Math.min(1,300*guide/Math.max(1,Math.hypot(s.to.x-s.from.x,s.to.depth-s.from.depth)));
+      const a=at(0),b=at(t);
+      c.beginPath(); c.moveTo(a.x,a.y); c.lineTo(b.x,b.y);
+    }
     c.lineWidth = 2; c.strokeStyle = '#fffbe2'; c.stroke();
     spot(c,p.x,p.y,28+24*s.strength,ink+'cc');
     if (flight !== undefined) {
@@ -295,6 +305,10 @@ export class ValleyView extends MeadowView {
       c.save(); c.translate(p.x,p.y); c.rotate(.31); c.scale(1,.35);
       spot(c,r*.37,0,r*1.27,'#0b151ed6'); c.restore();
       if ('index' in b && b.hp) {
+        const cover=unit(b)?.intercept;
+        if(cover && b.walking && g.manual && g.hero===b) this.ring(b,cover,'#42ceff20','#9ae6ff',2);
+        if(b.fx.actions) this.ring(b,39,'#ffc65321','#ffd26e',2);
+        if(b.fx.barrier>0) this.ring(b,43,'#5eddff19','#8decff',2);
         if (b.shield) this.ring(b,290,'#51ccff1f','#73cfff',3);
         if (b.buff) this.ring(b,41,'#ffd26240','#ffd262',3);
         this.ring(b,34,'#142d3d36',b.def.color+'a9',2);
@@ -305,6 +319,26 @@ export class ValleyView extends MeadowView {
       this.ring(mark,radius,'#c308254a','#ffceb2',6);
       this.ring(mark,radius,'#ef19232e','#fa4436',3);
       this.ring(mark,radius*(1-g.warning/1.55),'#ff35263a','#ffc773',2);
+    }
+    for(const z of g.powers.fields) {
+      const color=z.kind==='wall'?'#ffdf90':z.kind==='ice'||z.kind==='frost'?'#93dfff':
+        z.kind==='heal'||z.kind==='sanctuary'?'#73ffac':z.kind==='fire'||z.kind==='keg'?'#ff903b':'#e6adff';
+      if(z.kind!=='gate' && z.kind!=='storm') this.ring(z,z.radius,color+'24',color+'89',2);
+      if(z.kind==='keg') {
+        const p=project(z,this.focus,this.ground);
+        c.drawImage(this.art.images.keg,p.x-18,p.y-40,36,40);
+      }
+    }
+    for(const pet of g.powers.pets) {
+      const img=this.art.images['pet:'+pet.kind], spec=this.art.manifest.familiars?.[pet.kind];
+      if(!img||!spec||pet.hp<=0) continue;
+      const p=project(pet,this.focus,this.ground),anim=spec.animations[pet.wait>.6?'shoot':'idle'];
+      const frame=Math.floor(this.clock*anim.fps)%anim.frames;
+      const w=spec.frameWidth,h=spec.frameHeight;
+      this.ring(pet,22,'#1b112c60','#ffe584',2);
+      c.save(); c.translate(round(p.x),round(p.y));c.scale(p.k*pet.h.face,p.k);
+      c.drawImage(img,frame*w,anim.row*h,w,h,-round(w/4),-round(h/2),round(w/2),round(h/2));
+      c.restore();
     }
     for(const z of g.links.zones) {
       const col=z.frost ? '#7beaff' : '#ff6e30';
@@ -326,7 +360,13 @@ export class ValleyView extends MeadowView {
     for (const b of list) {
       const hero = 'index' in b;
       if (!hero && b.frozen && b.hp) this.ring(b,45,'#7be1ff88','#d9ffff',3);
-      const p = project({...b,z:0},this.focus,this.ground);
+      const guard=hero ? b.fx.cover : undefined;
+      const reach=hero ? .66*sin(PI*b.fx.coverTime/.3) : 0;
+      const p=project(guard?{x:b.x+(guard.x-b.x)*reach,depth:b.depth+((guard.depth??0)-b.depth)*reach,z:0}:{...b,z:0},this.focus,this.ground);
+      if(!hero && b.hp) {
+        const status=b.fx.sleep?'Zzz':b.fx.magnet?'磁×'+b.fx.magnet:b.fx.root?'拘束':b.fx.mark?'◆':'';
+        if(status) this.text(status,p.x,p.y-(b.boss?155:66)*p.k,17,'#fffab1','#432754');
+      }
       c.save(); c.translate(round(p.x),round(p.y)); c.scale(p.k,p.k);
       if (!hero && b.boss) {
         const frame = this.art.manifest.units![b.sprite];
@@ -336,7 +376,9 @@ export class ValleyView extends MeadowView {
       c.translate(-round(b.x),-this.ground);
       const anim = this.anim(b, hero ? !b.grounded : b.tell > 0 || !!(b.boss && g.warning));
       const sequence = !hero && b.boss && anim==='cast' ? breathFrames[b.sprite] : undefined;
-      this.unit(b,hero ? b.def.id : b.sprite,anim,hero,g.manual && b===g.hero,!hero && b.boss,b.x*.003,sequence);
+      if(hero && b.fx.hidden) c.globalAlpha=.44;
+      const sheet=hero && b.form ? unit(b)?.fieldForm?.sheet : undefined;
+      this.unit(b,hero ? sheet??b.def.id : b.sprite,anim,hero,g.manual && b===g.hero,!hero && b.boss,b.x*.003,sequence);
       c.restore();
       if (!hero && b.boss) this.magic.mouthFlare(this.fx);
     }
@@ -428,6 +470,18 @@ export class ValleyView extends MeadowView {
     if (!rendered) this.middle(c);
     if (g.stage) { c.globalAlpha=.5; c.fillStyle=g.stage.tint; c.fillRect(0,0,1280,c.canvas.height); c.globalAlpha=1; }
     if (!rendered) this.magic.draw(g,this.fx);
+    // 大技の中心と手前のキャラを残し、画面の端だけを暗くする。
+    const special=this.fx.find(f=>f.flower||f.technique==='night_fireworks'||f.technique==='smoke_flash');
+    if(special) {
+      const p=project(special,this.focus,this.ground);
+      const shade=c.createRadialGradient(p.x,p.y,78,p.x,p.y,610);
+      shade.addColorStop(0,'#140e3600');
+      shade.addColorStop(1,'#090423');
+      c.save();
+      c.globalAlpha=Math.min(1,special.age*10,(.76-special.age)*4)*(g.warning ? .25 : .68);
+      c.fillStyle=shade; c.fillRect(0,0,1280,c.canvas.height);
+      c.restore();
+    }
     this.actors(g);
     if (!g.sight) for (const h of g.heroes) if (h.pending) {
       c.save();
@@ -440,9 +494,22 @@ export class ValleyView extends MeadowView {
     this.fx=this.fx.filter(f=>f.age<.76);
     if (!rendered) this.foreground(c,g,aim);
     if (aim) {
+      const move=this.aimSlot!==undefined ? g.hero.def.kit?.moves[this.aimSlot] : undefined;
       const start = project({...g.hero,z:g.hero.z+35},this.focus,this.ground);
       const p = project({...aim,z:0},this.focus,this.ground);
-      this.ring(aim,g.hero.def.art==='meteor' ? 185 : g.hero.def.art==='shield' ? 290 : g.hero.def.art==='burst' ? 335 : ['frost','drain'].includes(g.hero.def.art) ? 180 : 45,'#ffe97938','#fff6bd',3);
+      const breath=move?.w.breath;
+      if(breath) {
+        const {x,depth}=g.hero,dx=aim.x-x,dd=(aim.depth??0)-depth;
+        const angle=Math.atan2(dd,dx),r=clamp(Math.hypot(dx,dd),breath.minRange,breath.maxRange);
+        c.beginPath();c.moveTo(start.x,start.y);
+        for(let j=-10;j<=10;j++) {
+          const a=angle+j*.1*breath.halfDeg*PI/180;
+          const v=project({x:x+cos(a)*r,depth:depth+sin(a)*r,z:34},this.focus,this.ground);
+          c.lineTo(v.x,v.y);
+        }
+        c.closePath();c.fillStyle='#ffd05942';c.fill();c.strokeStyle='#ffe69c';c.lineWidth=3;c.stroke();
+      } else this.ring(aim,move?radiusFor(move):45,'#ffe97938','#fff6bd',3);
+      if(move) this.text(move.name+' Lv'+move.level,640,135,23,'#ffeaa4','#25143f');
       c.strokeStyle='#fffaaf'; c.lineWidth=4;
       c.beginPath(); c.moveTo(start.x,start.y); c.lineTo(p.x,p.y); c.stroke();
       c.fillStyle='#fff'; c.fillRect(p.x-12,p.y-2,24,4); c.fillRect(p.x-2,p.y-12,4,24);

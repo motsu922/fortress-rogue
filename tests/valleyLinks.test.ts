@@ -18,7 +18,13 @@ function setup(ids:TankId[]=['storm','guardian','medic']) {
   for(const h of g.heroes) {
     Object.assign(h,{x:386+h.index*105,depth:0,cooldown:h.index ? 20 : 0,skill:20});
     h.def.speed=0;
+    h.wait.fill(h.index?20:0);
   }
+  // 1発あたりの通過順・倍率を固定して検査。本人の連射数と頭への即死は個別に検査する。
+  const kit=g.hero.def.kit!,m=kit.moves[0];
+  m.w={...m.w,volley:undefined};
+  kit.unit.headshotKill=false;
+  g.powers.pets.length=0;
   const target=(i:number,x:number,hp=1000)=>Object.assign(g.enemies[i],{
     x:386+x,depth:0,hp,maxHp:hp,awake:true,tell:10,
   });

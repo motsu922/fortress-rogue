@@ -90,6 +90,19 @@ function cloud(smoke:boolean) {
   return new CanvasTexture(img);
 }
 
+// 花弁の根から先へ幅を変え、両端を巻き上げた曲面。開花は根を軸に回す。
+function petal() {
+  const shape=new PlaneGeometry(1,1,10,16);
+  const p=shape.getAttribute('position');
+  for(let i=0;i<p.count;i++) {
+    const u=p.getX(i)*2,v=p.getY(i)+.5;
+    const w=Math.pow(Math.max(0,sin(PI*v)),.58)*(.64+v*.55);
+    p.setXYZ(i,u*w,.11*v*v+.26*u*u*w+.16*sin(v*PI*1.6),v);
+  }
+  shape.computeVertexNormals();
+  return shape;
+}
+
 export function particleBatches(scene:Scene) {
   const glow=new MeshBasicMaterial({transparent:true,blending:AdditiveBlending,depthWrite:false});
   const lit=new MeshStandardMaterial({transparent:true,vertexColors:true,flatShading:true,metalness:.21,roughness:.72});
@@ -97,6 +110,8 @@ export function particleBatches(scene:Scene) {
   const polyline=new CylinderGeometry(1,1,1,4,1,true);
   const quad=new PlaneGeometry(),soft=cloud(false);
   return {
+    petal:new Batch(scene,petal(),new MeshPhongMaterial({side:DoubleSide,shininess:38,
+      transparent:true,opacity:.93,emissive:0x5a082c,specular:0xffe1f7}),-25,54),
     rock:new Batch(scene,fracture(false),lit,-27,114),
     crystal:new Batch(scene,fracture(true),facets,-26,99),
     coin:new Batch(scene,new CylinderGeometry(1,1,.18,14),new MeshPhongMaterial({transparent:true,shininess:75}),-25,40),

@@ -5,6 +5,7 @@ import type { TankId } from './tanks';
 export type BasicKind = 'slash' | 'arrow' | 'orb';
 export type ValleySkill = 'cut' | 'fan' | 'meteor' | 'shield' | 'heal' | 'frost' | 'burst' | 'rally' | 'drain';
 export interface ValleyHero {
+  kit?: import('./valleyKit').ValleyKit;
   id: TankId; base?: TankId; name: string; hp: number; power: number; reach: number; interval: number;
   skill: string; cd: number; color: string; basic: BasicKind; art: ValleySkill;
   level?: number; speed?: number; gear?: GearFx; armor?: number; skillScale?: number; icon?: string;

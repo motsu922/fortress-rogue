@@ -14,7 +14,8 @@ import { DEFAULT_HIT } from '../data/hit';
 import type { HitTable } from '../data/hit';
 import { MONSTER_LINK_SCALE, amplifiedLink, linkFor, monsterLinkScaled } from '../data/links';
 import type { AwakenDef, LinkDef } from '../data/links';
-import { MAX_SKILL_LEVEL, coverHeal, revivalRate } from '../data/skillLevels';
+export { SKILL_STEP, RED_STAR_SKILL, redStarSkillMult } from '../data/skillLevels';
+import { MAX_SKILL_LEVEL, coverHeal, revivalRate, redStarSkillMult, SKILL_STEP } from '../data/skillLevels';
 import { masterSkill } from '../data/skillMastery';
 import { SLOW, STAMINA, TURN, cooldownTurns, slowRate, speedOf } from '../data/turns';
 import { attackStamina, endsAction, isMeleeDef, moveLeftPx, staminaLeft as staminaOf } from '../combat/stamina';
@@ -189,7 +190,6 @@ export function applyLevel<T extends { maxHp: number; firepower: number }>(def: 
  * 狙いのぶれ（errAngle・errPower）は AI の「ふつう」と同じ。giveUp：一番近くても着弾がこれより遠ければ撃たない
  */
 export const TURRET_SHOT = { blastRadius: 34, craterRadius: 8, rockPower: 0.15, angles: [20, 35, 50, 65, 78], steps: 9, muzzleY: 16, errAngle: 3.2, errPower: 4.5, giveUp: 120, maxAngle: 80, steepAngle: 70, steepMaxPower: 85 };
-export const SKILL_STEP = 0.10;
 /** アネモネの使い魔（からくり砲台）：スキルLv 1段ごとの伸び（攻撃・HP）と、置ける数（覚醒すると2体） */
 /** taunt：敵のAIが使い魔を狙う重み（使い魔に与えるダメージ×taunt＋壊せば tauntKill。DECISIONS 288） */
 /** shadowTaunt：影の兵（ヴァルゼス）を狙う重みの倍率（DECISIONS 480。狙われにくい） */
@@ -213,23 +213,7 @@ export function lvBonus(base: number, lv: number, starMult = 1): number {
 /** 仲間投げ：投げた仲間の次の1回の攻撃（スキルLvで伸びる） */
 export const THROW_BUFF = 1.1;
 /** からくり整備：使い魔の攻撃の上乗せ（自分の手番1回。スキルLvで伸びる） */
-export const TUNE_BOOST = 1.1;
-/**
- * 赤星の段階ボーナス：赤★2・赤★4・赤★6（星 8・10・12）に届くと、全てのわざの性能（威力・回復・効果）が大きく上がる。
- * mult は到達した段階の倍率（重ねがけではなく置き換え）。スキルレベルの倍率に掛け合わせる。
- */
-export const RED_STAR_SKILL: { red: number; mult: number }[] = [
-  { red: 2, mult: 1.2 },
-  { red: 4, mult: 1.45 },
-  { red: 6, mult: 1.8 },
-];
-/** 星の数（1〜12）→ 赤星ボーナスの倍率（届いていなければ 1） */
-export function redStarSkillMult(stars: number): number {
-  const red = stars - 6;
-  let m = 1;
-  for (const s of RED_STAR_SKILL) if (red >= s.red) m = s.mult;
-  return m;
-}
+export const TUNE_BOOST = TEAM_PLAY.tuneBoost;
 const REALTIME_HIDE_SECONDS = REALTIME.HIDE_SECONDS;
 /** ジャンプの強さ（0〜100）→ 初速の倍率。指定なしは全力。弱くても低すぎない（0.55〜1） */
 export function hookRange(def: TankDef): number {

@@ -74,6 +74,20 @@ button svg {width:55%;fill:currentColor}
 #skill strong {position:absolute;inset:0;border-radius:100%;background:#11162eaf;font:bold 41px/100px Arial}
 #skill small,#dash small {position:absolute;bottom:-8px;font-size:17px;color:white;background:#231d37df;padding:1px 9px;border-radius:15px;white-space:nowrap}
 #skill.cool,#dash.cool {filter:saturate(.3);opacity:.69}
+.valley #hud:has(#mode.manual) #meter {left:calc(var(--left) + 221px);right:calc(var(--right) + 485px)}
+.valley #actions {gap:14px}
+.valley #actions #skill2,.valley #actions #skill {position:relative;width:100px;height:100px;border:3px solid #ffe6a0;box-shadow:0 2px 6px #110f34aa,0 0 10px #ffb33d66}
+.valley #actions #skill2 {border-color:#b3eaff;box-shadow:0 2px 6px #110f34aa}
+.valley #actions #attack {position:relative;overflow:visible;background:#442337}
+.valley #actions canvas {display:block;border-radius:50%;width:100%;pointer-events:none}
+.valley #actions :is(#skill2,#skill,#attack) strong {position:absolute;inset:0;display:grid;place-items:center;background:#121632b3;border-radius:50%;font:bold 30px Arial}
+.valley #actions :is(#skill2,#skill,#attack) strong.condition {font-size:16px;white-space:nowrap}
+.valley #actions :is(#skill2,#skill,#attack) small {position:absolute;bottom:-7px;background:#15162eea;border-radius:8px;padding:2px 6px;font-size:16px;white-space:nowrap;color:#fff7dd}
+.valley #actions :is(#skill2,#skill,#attack) small.long {font-size:13px;max-width:117px;overflow:hidden;text-overflow:ellipsis}
+.valley #actions .cool {filter:saturate(.42)}
+.valley #actions #dash {bottom:121px;right:9px}
+.valley #actions #jump {width:86px;height:86px}
+.valley #panel .kit {font-size:19px;color:#ffe099}
 #overlay {pointer-events:auto;display:grid;place-items:center;background:#0d112b95}
 #panel {max-width:930px;min-width:630px;padding:25px 42px 36px;text-align:center;border:3px solid #ffdf99;border-radius:26px;background:linear-gradient(#273c59fa,#131829fa);box-shadow:0 0 0 5px #392530,inset 0 0 0 5px #121b34,0 22px 65px #131a2c}
 #panel h1 {margin:0 0 14px;color:#ffe593;font-size:36px;letter-spacing:3px}

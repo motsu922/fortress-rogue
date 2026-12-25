@@ -55,8 +55,13 @@ test('ストーリーの会話→編成→途中離脱→見下ろしで勝利�
   const initial = await read(page);
   await page.locator('#go').tap();
   await page.getByRole('button',{ name:'アルトを操作' }).tap();
-  await expect(page.locator('#skill small')).toHaveText('守護');
+  await expect(page.locator('#attack small')).toHaveText('特攻');
+  await expect(page.locator('#skill2 small')).toHaveText('突き飛ばし');
+  await expect(page.locator('#skill small')).toHaveText('誓いの盾');
+  const meter=(await page.locator('#meter').boundingBox())!;
+  expect(meter.x+meter.width).toBeLessThan((await page.locator('#jump').boundingBox())!.x);
   await page.locator('#pause').tap();
+  await expect(page.getByText('パッシブ【かばう】Lv1')).toBeVisible();
   await page.getByRole('button',{ name:'編成に戻る' }).tap();
   await expect(page.locator('#valley-trial')).toHaveCount(0);
   expect(await read(page)).toEqual(initial);

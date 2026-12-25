@@ -1,5 +1,7 @@
 import { PORTRAIT_FOCUS } from '../data/portraitFocus';
 import { PORTRAIT_W } from '../data/portraits';
+import { normal } from '../core/valleyEffects';
+import { waitFor } from '../core/valleyPowers';
 import { FIXED_DT } from '../data/balance';
 import { GATES, PARTY, PERKS, type ValleyHero, type ValleyStage } from '../data/scroll';
 import { ScrollBattle, clamp, type Point } from '../core/scrollBattle';
@@ -46,7 +48,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
   let paused = false, started = false, previous = 0, rest = 0, icon = -1, screen = '';
   let message = '', until = 0;
   let aim: Point | undefined;
-  let aimTouch: number | undefined;
+  let aimTouch: number | undefined, aimSlot: number | undefined;
   let pull: { id: number; x: number; y: number; owner: number; tapped?: number; button: boolean; drawn: boolean } | undefined;
   const left = new Set<number>(), right = new Set<number>(), hits = new Set<number>();
   if (stage) {
@@ -96,7 +98,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     left.clear(); right.clear(); hits.clear();
     vertical.clear(); finger = undefined; battle.depthAxis = 0;
     stick.firstElementChild!.removeAttribute('style');
-    aimTouch = undefined; aim = undefined;
+    aimTouch = undefined; aimSlot=undefined; aim = undefined;
     battle.axis = 0; battle.attacking = false;
     root.querySelectorAll('.press').forEach(el => el.classList.remove('press'));
   }
@@ -137,8 +139,20 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
       const keys = valley ? '矢印で移動　空白でジャンプ' : '← → 移動　↑ ジャンプ';
       panel.innerHTML = '<h1>ひとやすみ</h1><p>左上の仲間をタップで交代。「手動」を押すと全員オート</p>' +
         (valley ? '<p>キャラか攻撃ボタンを引いて、反対方向へ通常攻撃</p><p>短く引けば素早く、長く引けば強く。指を戻すと取消</p><p>仲間を通すと連鎖。2人通すとさらに威力＋25％</p>' : '<p>攻撃は長押し</p>') +
-        '<p>大技は狙って離すか、タップで発動</p><p>' + movement + '。回避中は無敵</p>' +
-        (home ? '' : '<p>1〜3 交代　0 オート　' + keys + '</p><p>Z 攻撃　X 大技　C 回避　Esc 一時停止</p>');
+        '<p>技は狙って離すか、タップで発動</p><p>' + movement + '。回避中は無敵</p>' +
+        (home ? '' : '<p>1〜3 交代　0 オート　' + keys + '</p><p>Z 攻撃　V 技2　X 大技　C 回避　Esc 一時停止</p>');
+      const kit=g.hero.def.kit;
+      if(kit) {
+        const detail=document.createElement('p');
+        detail.className='kit';
+        detail.textContent=g.hero.def.name+'　'+kit.moves.map(m=>m.name+' Lv'+m.level).join('　');
+        panel.append(detail);
+        if(kit.passive) {
+          const passive=document.createElement('p');
+          passive.textContent=kit.passive;
+          panel.append(passive);
+        }
+      }
       buttons.push(['最初から', restart], ['続ける', pause]);
     } else if (next === 'perk') {
       panel.innerHTML = '<h1>断崖の族長を撃破！</h1><p>仲間が復帰し、HPを45%回復</p><p>後半に使う紋章を選ぼう</p><p id="count"></p>';
@@ -171,9 +185,34 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
   }
 
   function updateIcon() {
-    const i = battle.selected;
-    if (icon === i) return;
-    icon = i;
+    const i=battle.selected,h=battle.hero,kit=h.def.kit;
+    const key=i+(h.form?10:0);
+    if(icon===key) return;
+    icon=key;
+    if(kit) {
+      byId('attack').querySelector('img')!.hidden=true;
+      byId('skill2').hidden=kit.moves.length<3;
+      kit.moves.forEach((move,index)=>{
+        const m=index===0 ? normal(h)! : move;
+        const el=byId(index===0?'attack':index===kit.moves.length-1?'skill':'skill2');
+        const canvas=el.querySelector('canvas')!;
+        canvas.hidden=false;
+        const c=canvas.getContext('2d')!;
+        c.clearRect(0,0,96,96);
+        const single=art.images['icon:'+m.icon];
+        if(single) c.drawImage(single,0,0,96,96);
+        else {
+          const k=icons.ids.indexOf(m.icon);
+          c.drawImage(art.images.skills,k%icons.cols*icons.size,Math.floor(k/icons.cols)*icons.size,icons.size,icons.size,0,0,96,96);
+        }
+        const label=el.querySelector('small')!;
+        label.hidden=false;
+        setText(label,m.name);
+        label.classList.toggle('long',m.name.length>6);
+        el.setAttribute('aria-label',m.name+' Lv'+m.level);
+      });
+      return;
+    }
     if (valley) {
       const image = byId('attack').querySelector('img')!;
       image.src = art.images[party[i].basic === 'slash' ? 'sword' : party[i].basic].src;
@@ -202,7 +241,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
       const h = g.heroes[i];
       el.disabled = !h.hp;
       el.classList.toggle('selected', g.manual && i === g.selected);
-      el.classList.toggle('ready', !h.skill);
+      el.classList.toggle('ready',h.def.kit ? !g.powers.reason(h,h.def.kit.moves.length-1) : !h.skill);
       width(el.querySelector('i')!, h.hp / h.maxHp);
     });
     byId('stage').classList.toggle('danger', !!g.boss);
@@ -230,10 +269,17 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     } else if (!msg.hidden) setText(msg, g.warning ? (stage ? stage.warning + (g.sweep ? '　ジャンプで回避' : '　赤い円から離れよう') : valley && g.gate ? '赤い円の外へ逃げよう' : GATES[g.gate].warning) : message);
     if (g.manual) {
       updateIcon();
-      const cool = byId('skill').querySelector('strong')!;
-      cool.hidden = g.hero.skill === 0;
-      setText(cool, String(Math.ceil(g.hero.skill)));
-      byId('skill').classList.toggle('cool', !cool.hidden);
+      const count=g.hero.def.kit?.moves.length??0;
+      for(let i=0;i<(count||1);i++) {
+        const el=byId(!count||i===count-1?'skill':i===0?'attack':'skill2');
+        const cool=el.querySelector('strong')!;
+        const seconds=count ? waitFor(g.hero,i) : g.hero.skill;
+        const label=seconds>0 ? String(Math.ceil(seconds)) : count ? g.powers.reason(g.hero,i) : '';
+        cool.hidden=!label;
+        setText(cool,label);
+        cool.classList.toggle('condition',!!label&&!seconds);
+        el.classList.toggle('cool',!!label);
+      }
       byId('dash').classList.toggle('cool', g.hero.dash > 0);
     }
     overlay();
@@ -333,16 +379,20 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
         if (g.hero.grounded) sound.sound('jump');
         g.input({kind:key});
       } else if (key === 'dash') g.input({kind:'dodge'});
-      else if (key === 'skill' && !g.hero.skill && aimTouch === undefined) {
-        aimTouch = id;
-        aim = g.aim(g.hero);
+      else if ((key==='skill'||key==='skill2') && aimTouch===undefined) {
+        const kit=g.hero.def.kit;
+        if(key==='skill2' && (!kit||kit.moves.length<3)) return;
+        const slot=kit ? (key==='skill2'?1:kit.moves.length-1) : undefined;
+        if(slot!==undefined ? g.powers.reason(g.hero,slot) : g.hero.skill) return;
+        aimSlot=slot; aimTouch=id;
+        aim=g.aim(g.hero,undefined,slot);
       }
-    } else if (key === 'skill' && aimTouch === id) {
-      g.input({kind:'skill',at:aim}); aim = undefined; aimTouch = undefined;
+    } else if ((key==='skill'||key==='skill2') && aimTouch===id) {
+      g.input({kind:'skill',slot:aimSlot,at:aim}); aim=undefined; aimSlot=undefined; aimTouch=undefined;
     }
   }
 
-  for (const key of ['left', 'right', 'down', 'jump', 'dash', 'attack', 'skill']) {
+  for (const key of ['left', 'right', 'down', 'jump', 'dash', 'attack', 'skill', 'skill2']) {
     const el = byId(key);
     if (valley && key === 'attack') {
       bindPull(el,true);
@@ -353,9 +403,9 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
       action(key, e.pointerId, true);
     };
     el.onpointermove = e => {
-      if (aimTouch === e.pointerId && key === 'skill') {
+      if (aimTouch === e.pointerId && (key==='skill'||key==='skill2')) {
         const box = el.getBoundingClientRect();
-        aim = battle.aim(battle.hero, e.clientY < box.top || e.clientX < box.left ? view.screenToWorld(...point(e)) : undefined);
+        aim = battle.aim(battle.hero, e.clientY < box.top || e.clientX < box.left ? view.screenToWorld(...point(e)) : undefined,aimSlot);
       }
     };
     el.onpointerup = e => action(key, e.pointerId, false);
@@ -365,7 +415,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     };
   }
   const keys: Record<string, string> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump', Space: 'jump',
-    ArrowDown: 'down', KeyZ: 'attack', KeyX: 'skill', KeyC: 'dash' };
+    ArrowDown: 'down', KeyZ: 'attack', KeyX: 'skill', KeyV:'skill2', KeyC: 'dash' };
   function depthKey(code: string, down: boolean) {
     if (!valley || (code !== 'ArrowUp' && code !== 'ArrowDown')) return false;
     if (paused || battle.choosing || battle.state !== 'play') return true;
@@ -433,6 +483,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
         rest += dt * scale;
         while (rest >= FIXED_DT && battle.state === 'play') { step(); rest -= FIXED_DT; }
       }
+      if(view instanceof ValleyView) view.aimSlot=aimSlot;
       view.draw(battle, dt * scale, aim);
       hud();
     }

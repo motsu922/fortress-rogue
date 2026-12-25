@@ -42,9 +42,11 @@ it('編成の順を保つ。レベル、覚醒、装備、通常技と他の2枠
   expect(hero().power).toBeGreaterThan(armed.power);
   unit.skills.bouncer = 2;
   const second = hero();
-  expect(second.skillScale).toBeGreaterThan(armed.skillScale!);
+  expect(second.kit!.moves[1].power).toBeGreaterThan(armed.kit!.moves[1].power);
+  expect(second.kit!.moves[2].power).toBe(armed.kit!.moves[2].power);
   unit.skills.split = 4;
-  expect(hero().skillScale).toBeGreaterThan(second.skillScale!);
+  expect(hero().kit!.moves[2].power).toBeGreaterThan(second.kit!.moves[2].power);
+  expect(hero().kit!.moves[1].power).toBe(second.kit!.moves[1].power);
   save.team.reverse();
   const g = new ScrollBattle(true,makeValleyStage(save,'1-1',44));
   expect(g.heroes.map(h=>h.def.id)).toEqual(['medic','guardian','storm']);
@@ -62,14 +64,17 @@ it('英雄全員がどの枠でも本人の絵と技を使え、全章の出撃�
     const stage = makeValleyStage(save,'1-1',9);
     const p = stage.party[0];
     expect(p.name).toBe(hero.name);
-    expect(p.power).toBeGreaterThan(0);
+    expect(p.kit!.moves[0].w.warhead.turret?.damage??p.power,hero.id).toBeGreaterThan(0);
     const art = sources(manifest,stage);
-    expect(icons.includes(p.icon!) || !!art['art'+hero.id],hero.id).toBe(true);
+    expect(p.kit!.moves.map(m=>m.w.id)).toEqual(hero.weapons);
+    for(const m of p.kit!.moves) expect(icons.includes(m.icon)||!!art['icon:'+m.icon],hero.id).toBe(true);
     Object.values(art).forEach(path=>files.add(path));
     const g = new ScrollBattle(true,stage);
-    g.step();
-    g.skill();
-    expect(g.hero.skills).toBe(1);
+    expect(g.hero.skill).toBe(p.kit!.moves.at(-1)!.opening);
+    if(g.hero.skill) {
+      g.skill();
+      expect(g.hero.skills).toBe(0);
+    }
   }
   for (const s of STORY_STAGES) Object.values(sources(manifest,makeValleyStage(save,s.id,1))).forEach(path=>files.add(path));
   expect([...files].filter(path=>!existsSync('public/'+path))).toEqual([]);

@@ -1,38 +1,15 @@
 import { effectiveTankDef } from '../combat/loadout';
-import { applyLevel, redStarSkillMult, SKILL_STEP } from '../core/battle';
+import { applyLevel } from '../core/battle';
 import type { Difficulty } from '../core/types';
 import type { ScrollBattle } from '../core/scrollBattle';
 import { dropLevel, legendChance, rollDrop, type GearDrop } from './drops';
 import { BOSS_ARTS } from '../data/bossArts';
-import { weaponIcon } from '../data/icons';
-import { FIELD_FOES, FOES, type BasicKind, type Foe, type Spawn, type ValleyHero, type ValleySkill, type ValleyStage, type ValleyLand, type ValleyBackdrop } from '../data/scroll';
+import { makeValleyHero } from '../data/valleyKit';
+import { FIELD_FOES, FOES, type Foe, type Spawn, type ValleyHero, type ValleyStage, type ValleyLand, type ValleyBackdrop } from '../data/scroll';
 import { storyStage } from '../data/story';
-import { TANKS, type TankId } from '../data/tanks';
+import { TANKS } from '../data/tanks';
 import { slotGearMods, unitById, type SaveData, type TeamSlot } from './collection';
-import { awakening, skillLevelOf, unitLevel } from './progression';
-
-// 既存の技をリアルタイム戦闘用にまとめる。配列順・編成位置には依存しない。
-const kits: Partial<Record<TankId, [BasicKind, ValleySkill]>> = {
-  guardian:['slash','shield'], storm:['arrow','fan'], vulcan:['orb','meteor'], vulcan_titan:['orb','rally'],
-  phantom_mirage:['arrow','fan'], phantom:['slash','cut'], medic:['orb','heal'], crimson_sword:['slash','burst'],
-  dragonblood:['slash','shield'], abyss_knight:['slash','drain'], seraph_knight:['slash','heal'],
-  elf_archer:['arrow','shield'], shadow_hunter:['arrow','fan'], storm_dragoon:['arrow','burst'],
-  frost_witch:['orb','frost'], star_princess:['orb','meteor'], smoke_alchemist:['orb','drain'],
-  anemone:['orb','shield'], iron_gunner:['arrow','fan'], cat_blades:['slash','cut'], sakura_miko:['orb','heal'],
-  twilight_priest:['orb','heal'], flower_fairy:['orb','drain'], powder_alchemist:['orb','meteor'],
-  quick_gunner:['arrow','fan'], harmonia:['orb','rally'], marionetta:['orb','burst'], life_mage:['orb','drain'],
-  magnet_tinker:['orb','burst'], firework_maker:['orb','meteor'], flag_captain:['arrow','rally'],
-  gambler:['arrow','fan'], porter:['orb','rally'], clock_tinker:['orb','rally'], zakar:['orb','meteor'],
-  drax_hunter:['arrow','shield'], baldo:['slash','shield'], olga:['orb','rally'], shino:['slash','cut'],
-  glen:['orb','burst'], setsuna:['orb','frost'],
-};
-export const VALLEY_ART = {
-  cut:['一閃','iai',6,'#ff6485'], fan:['連射','wind_arrow',7,'#60efbc'],
-  meteor:['隕石','meteor',8,'#c998ff'], shield:['守護','guard',8,'#73cfff'],
-  heal:['全体回復','repair',9,'#80ffa5'], frost:['凍結','frozen_ground',8,'#8ceaff'],
-  burst:['衝撃波','thunder',7,'#ff9c52'], rally:['鼓舞','rally',9,'#ffd262'],
-  drain:['吸収','holy',8,'#ea99ff'],
-} as const;
+import { awakening, unitLevel } from './progression';
 
 export function valleyHero(save: SaveData, slot: TeamSlot): ValleyHero {
   const id = slot.tank;
@@ -41,23 +18,8 @@ export function valleyHero(save: SaveData, slot: TeamSlot): ValleyHero {
   const gear = slotGearMods(save,slot);
   const def = applyLevel(effectiveTankDef(id,slot.pilot ?? undefined,unit ? awakening(unit) : 0,0,
     gear,unit?.skills.passive),level);
-  const [basic,art] = kits[id] ?? ['arrow','fan'];
-  const [skill,fallback,cd,color] = VALLEY_ART[art];
-  const [first,second,last] = def.weapons;
-  const main = art === 'heal' && def.weapons.includes('repair') ? 'repair' : last ?? second ?? first;
-  const mult = (w: typeof first) => 1 + SKILL_STEP * (unit ? skillLevelOf(unit,w)-1 : 0);
-  const other = main === second ? last : second;
-  const support = art === 'heal' || art === 'rally' || art === 'shield';
-  const atk = def.firepower * redStarSkillMult(unit?.stars ?? 0);
-  const melee = basic==='slash', spell = basic==='orb';
-  return {
-    id,base:def.base,name:def.name,level,basic,art,skill,cd,color,
-    speed:gear?.moveRangeMult ?? 1, gear:def.gearFx,
-    icon:weaponIcon(def,main)?.replace(/^icon_/,'') ?? fallback,
-    hp:def.maxHp, armor:def.armor, power:(melee ? 47 : spell ? 49 : 40)*atk*mult(first),
-    reach:melee ? 124 : spell ? 406 : 475, interval:(melee ? .45 : spell ? .81 : .56)*def.delayMult,
-    skillScale:atk*mult(main)*(other ? 1+.5*(mult(other)-1) : 1)*(support ? def.supportMult ?? 1 : 1),
-  };
+  const speed=(gear?.moveRangeMult??1)*(id==='shino' && (unit?.skills.passive??1)>=5 ? 1.1 : 1);
+  return makeValleyHero(def,unit?.skills,unit?.stars,level,speed,!!unit && awakening(unit)>0);
 }
 
 // 足元と遠景の組み合わせを面ごとに選ぶ。各章の決戦にはボスの住処を使う。
