@@ -1,0 +1,1691 @@
+diff --git a/scroll.html b/scroll.html
+index a3fdd58..0049205 100644
+--- a/scroll.html
++++ b/scroll.html
+@@ -27,7 +27,6 @@
+       <div id="message" hidden></div>
+       <div id="meter"><span></span><i></i><b></b></div>
+       <div id="pad" hidden>
+-        <button id="stick" aria-label="前後左右に移動"><i></i></button>
+         <button id="left" aria-label="左へ">◀</button><button id="right" aria-label="右へ">▶</button>
+         <button id="down" aria-label="飛び降りる">▼</button>
+       </div>
+@@ -35,13 +34,12 @@
+         <button id="dash" aria-label="回避"><svg viewBox="0 0 32 32"><path d="M1 5h8l11 11L9 27H1l11-11zm13 0h7l11 11-11 11h-7l11-11z"/></svg><small>回避</small></button>
+         <button id="jump" aria-label="ジャンプ"><svg viewBox="0 0 32 32"><path d="M1 17 16 2l15 15-5 5-6-6v14h-8V16l-6 6z"/></svg></button>
+         <button id="attack" aria-label="攻撃"><img alt=""><canvas width="96" height="96" hidden></canvas><strong hidden></strong><small hidden></small></button>
+-        <button id="skill2" aria-label="第2スキル" hidden><canvas width="96" height="96"></canvas><strong></strong><small></small></button>
+         <button id="skill" aria-label="大技"><canvas width="96" height="96"></canvas><strong></strong><small></small></button>
+       </div>
+-      <button id="fire" aria-label="発射ボタン　押しながら別の指で引いて離すと発射"><svg viewBox="0 0 48 48"><path d="M10 4q22 20 0 40" fill="none" stroke="currentColor" stroke-width="4"/><path d="M10 4L10 44M6 24h34m-8-6 8 6-8 6" fill="none" stroke="currentColor" stroke-width="3"/></svg><small>発射</small></button>
++      <div id="command" hidden></div>
+       <div id="cutin" hidden><img alt=""><b></b><small></small></div>
+       <div id="banner" hidden><b></b><small></small></div>
+-      <div id="start"><div>仲間の顔をタップで手動操作</div><button class="gold" id="go">出 撃　▶</button></div>
++      <div id="start"><div>戦いはオート。カードを切って技を出そう</div><button class="gold" id="go">出 撃　▶</button></div>
+     </div>
+     <div id="overlay" hidden><section id="panel"></section></div>
+   </main>
+diff --git a/src/core/scrollBattle.ts b/src/core/scrollBattle.ts
+index 2cad30e..7ad170e 100644
+--- a/src/core/scrollBattle.ts
++++ b/src/core/scrollBattle.ts
+@@ -4,11 +4,14 @@ import { GEAR_LOW_HP } from '../data/gear';
+ import { ValleyLinks, type Flight } from './valleyLinks';
+ import { effectiveTankDef } from '../combat/loadout';
+ import { makeValleyHero, type ValleyMove } from '../data/valleyKit';
+-import { heroState, enemyState, kind as basicKind, unit, type HeroState, type EnemyState } from './valleyEffects';
++import { heroState, enemyState, kind as basicKind, normal, unit, type HeroState, type EnemyState } from './valleyEffects';
+ import { ValleyPowers } from './valleyPowers';
++import { ValleyCards } from './valleyCards';
++import { CARDS } from '../data/valleyCards';
+ import { Rng } from './rng';
+ import { inSlash, isArc, planBasic, powerFor, type DrawnAttack } from './drawnAttack';
+ import { EMPTY_TERRAIN, liftAt, lineBlocked, pushOut, steer, wallAt } from './valleyTerrain';
++import { STYLES, STYLE_FX, type BattleStyle } from '../data/battleStyles';
+ import { BOSS_GAP, BOSS_MOVE, bossRotation, type BossMove } from '../data/bossMoves';
+ 
+ export interface Point { x: number; z: number; depth?: number }
+@@ -18,6 +21,11 @@ type ValleyInput =
+   | { kind:'draw'; shot:DrawnAttack }
+   /** 発射ボタン・引く指で狙っている英雄（-1で解除）。狙う間は足を止める（DECISIONS 717） */
+   | { kind:'hold'; index:number }
++  /** 作戦の指示、カードを使う戦闘の開始・カードを切る・引き直し、技をおまかせにするか（DECISIONS 720） */
++  | { kind:'style'; index:number; style:BattleStyle }
++  | { kind:'cards' | 'redraw' }
++  | { kind:'card'; id:number; at?:Point }
++  | { kind:'skillAuto'; on:boolean }
+   | { kind:'skill'; at?:Point; slot?:number }
+   | { kind:'move'; x:number; depth:number; attack:boolean };
+ 
+@@ -33,6 +41,8 @@ export interface Body extends Point {
+   swing: number; casting: boolean; cooldown: number; dead: number;
+ }
+ export interface Hero extends Body {
++  /** 作戦と、切ったカードの順番待ち（DECISIONS 720） */
++  style: BattleStyle; orders: { slot: number; at?: Point; cost: number; wait: number }[]; styleWait: number;
+   fx:HeroState; form:boolean; wait:number[]; dashTime:number;
+   def: ValleyHero; healed: number; prevented: number; shield: number; buff: number;
+   pending?: DrawnAttack;
+@@ -113,6 +123,9 @@ export class ScrollBattle {
+   holding = -1;
+   /** 今の一撃が手動か。手動の一撃と技だけが連鎖する（DECISIONS 717） */
+   manualNow = false;
++  /** 技をおまかせにするか。カードの戦闘では、おまかせがカードを切る（DECISIONS 720） */
++  skillAuto = true;
++  cards?: ValleyCards;
+   /** 直進・近接の一撃がどちら側から来たか。盾持ちの正面判定に使う */
+   private guardFrom?: number;
+   /** ボスの今の技と予告の長さ。怒り（HP半分以下）で技が増え、間が短くなる */
+@@ -164,7 +177,7 @@ export class ScrollBattle {
+       ...makeValleyHero(effectiveTankDef(p.id)),hp:p.hp,color:p.color,
+     })) : PARTY);
+     this.heroes = party.map((p, index) => ({
+-      fx:heroState(),form:false,wait:[],dashTime:0,
++      fx:heroState(),form:false,wait:[],dashTime:0,style:'balance' as BattleStyle,styleWait:0,orders:[] as Hero['orders'],
+       ...body(386 - 114 * index, 0, p.hp, 1), index, def:p, vz:0, grounded:true, skill:index*1.4,
+       damage:0, links:0, chainDamage:0, encore:false, recover:0, mvx:0, mvd:0, hurt:0, kills:0, healed:0, prevented:0, shield:0, buff:0,
+       evade:0, dash:0, skills:0, dashX:0, dashDepth:0,
+@@ -237,6 +250,11 @@ export class ScrollBattle {
+       case 'dodge': this.dodge(); break;
+       case 'skill': this.manualNow = true; this.skill(this.hero,action.at,action.slot); this.manualNow = false; break;
+       case 'hold': this.holding = this.valley && this.heroes[action.index]?.hp ? action.index : -1; break;
++      case 'style': { const h=this.heroes[action.index]; if (h) h.style = action.style; break; }
++      case 'skillAuto': this.skillAuto = action.on; break;
++      case 'cards': this.cards ??= new ValleyCards(this); break;
++      case 'card': this.cards?.play(action.id, action.at); break;
++      case 'redraw': this.cards?.redraw(); break;
+       case 'draw': {
+         // 離した瞬間の立ち位置から、引いた向きと強さで撃ち直す（狙う間も時間は少しずつ進むため）。
+         const s=action.shot, h=this.heroes[s.owner];
+@@ -320,12 +338,24 @@ export class ScrollBattle {
+     for (const e of this.enemies) {
+       if (!alive(e) || !e.awake) continue;
+       const d = near(h, e) + (e.x + 36 < h.x ? 100 : 0)
+-        + (!ranged && e.z > h.z + 85 ? 360 : 0) - (ranged && e.z > 0 ? 122 : 0);
++        + (!ranged && e.z > h.z + 85 ? 360 : 0) - (ranged && e.z > 0 ? 122 : 0)
++        + this.styleBias(h, e);
+       if (d < score) { score = d; target = e; }
+     }
+     return target;
+   }
+ 
++  /** 作戦ごとの狙う相手の好み（小さいほど狙う） */
++  private styleBias(h: Hero, e: Enemy) {
++    switch (h.style) {
++      case 'attack': return (e.hp / e.maxHp - 1) * 160;
++      case 'ailment': return this.powers.debuffs(e) ? 200 : 0;
++      // 仲間に迫っている敵から止める。
++      case 'guard': return Math.min(...this.heroes.filter(a => alive(a) && a !== h).map(a => near(a, e)), 400) * .5;
++      default: return 0;
++    }
++  }
++
+   damageEvent(target: Hero | Enemy, n: number, critical: boolean) {
+     this.events.push({ kind: 'number', n, color: '', ...raised(target, 0), damage: { target, critical } });
+   }
+@@ -335,6 +365,7 @@ export class ScrollBattle {
+     if (!alive(e) || this.state!=='play' || this.choosing) return;
+     raw=this.powers.damageFor(h,e,raw,move,head);
+     if(raw<=0) return;
++    raw *= STYLES[h.style].deal;
+     const crit = this.random.next() < .13;
+     const gear = h.def.gear;
+     const bonus = (by?.length ? gear?.chainDmg ?? 0 : 0) + (e.boss ? gear?.boss ?? 0 : 0) + (h.hp <= h.maxHp*GEAR_LOW_HP ? gear?.lowAtk ?? 0 : 0)
+@@ -353,6 +384,7 @@ export class ScrollBattle {
+     this.chain = 2;
+     this.best = Math.max(this.best, ++this.combo);
+     this.damageEvent(e, amount, crit||head);
++    if (move && move === normal(h)) this.styleHit(h, e, amount);
+     if (alive(e)) return;
+     e.tell = 0;
+     this.powers.slain(e,h);
+@@ -395,13 +427,26 @@ export class ScrollBattle {
+     }
+   }
+ 
++  /** 通常攻撃が当たったときの作戦の効果 */
++  private styleHit(h: Hero, e: Enemy, amount: number) {
++    if (h.style === 'heal' && h.styleWait <= 0) {
++      const ally = this.heroes.filter(a => alive(a) && a.hp < a.maxHp).sort((a, b) => a.hp/a.maxHp - b.hp/b.maxHp)[0];
++      if (!ally) return;
++      h.styleWait = STYLE_FX.heal.wait;
++      this.powers.heal(h, ally, ally.maxHp * STYLE_FX.heal.rate, true);
++    } else if (h.style === 'ailment' && alive(e)) {
++      this.links.slow(e, STYLE_FX.ailment.slow);
++      this.links.infect(e, h, amount * STYLE_FX.ailment.poison, STYLE_FX.ailment.turns);
++    }
++  }
++
+   private hurt(h: Hero, value: number, source?: Enemy, head = false, by?: Downed) {
+     if (by && h.hp) h.lastHit = by;
+     if(h.def.kit) {this.powers.damage([h],value,source,head);return;}
+     if (!alive(h) || h.evade > 0 || h.hit > 0 || this.state !== 'play') return;
+     if (by) h.lastHit = by;
+     const defense = h.hp <= h.maxHp*GEAR_LOW_HP ? 1-(h.def.gear?.lowDef ?? 0) : 1;
+-    const incoming = Math.round(value * defense * (h.def.armor ?? 1) * (this.perk === 2 ? .6 : 1));
++    const incoming = Math.round(value * defense * (h.def.armor ?? 1) * STYLES[h.style].take * (this.perk === 2 ? .6 : 1));
+     const guard = this.heroes.find(ally => alive(ally) && ally.shield > 0 && distance(ally,h) <= 290);
+     const covered = guard ? Math.round(incoming*.55) : 0;
+     if (guard) guard.prevented += covered;
+@@ -415,6 +460,7 @@ export class ScrollBattle {
+     h.hp -= amount;
+     if (!h.hp) {
+       h.pending = undefined;
++      h.orders.length = 0;
+       if (this.holding === h.index) this.holding = -1;
+       h.downBy = h.lastHit;
+       if (h.downBy) this.events.push({ kind:'down', x:h.x, depth:h.depth, z:0, n:0, color:'#fff', down:{ hero:h.index, by:h.downBy } });
+@@ -658,6 +704,7 @@ export class ScrollBattle {
+     h.shield = Math.max(0,h.shield-DT);
+     h.buff = Math.max(0,h.buff-DT);
+     h.recover = Math.max(0,h.recover-DT);
++    h.styleWait = Math.max(0,h.styleWait-DT);
+     if (h.pending) {
+       // 発射まで足元を動かさない。オートの行動で引いた一撃を上書きしない。
+       this.land(h);
+@@ -675,6 +722,9 @@ export class ScrollBattle {
+     const cfg = h.def;
+     const range = target ? distance(target, h) - target.stats.radius : Infinity;
+     const inRange = target && range < (h.form?145:cfg.reach) && (basicKind(h) !== 'slash' || Math.abs(middle(target) - h.z - 37) < 60 + target.stats.radius);
++    const chase = this.runOrder(h);
++    if (this.choosing || this.state !== 'play') return;
++    if (!controlled && h.style === 'range') this.slip(h);
+     let move = 0;
+     if (controlled) {
+       move = this.axis;
+@@ -687,15 +737,15 @@ export class ScrollBattle {
+       }
+     } else {
+       // 戦列だけを入れ替え、操作ボタン・経験値は編成順に固定する。
+-      const order = this.stage ? battleOrder : (a: Hero) => a.index;
++      const order = (a: Hero) => (this.stage ? battleOrder(a) : a.index) + STYLES[a.style].rank;
+       const offset = this.heroes.filter(ally => alive(ally) && order(ally) < order(h)).length * 110;
+-      const goal = Math.min(this.edge, lead + (offset ? 0 : 40) - offset, this.manual ? this.hero.x + 350 : Infinity);
++      const goal = Math.min(this.edge, lead + (offset ? 0 : h.style === 'attack' ? 80 : 40) - offset, this.manual ? this.hero.x + 350 : Infinity);
+       if (target) h.face = Math.sign(target.x - h.x) || 1;
+       if (this.warning > .23 && this.warning < .43 && this.sweep) this.jump(h);
+       if (basicKind(h) === 'slash' && target && target.z - h.z > 78 && range < 135 && target.z <= h.z + 180) this.jump(h);
+       const needsHeal = cfg.art==='heal' && this.heroes.some(a=>alive(a) && a.hp < a.maxHp*.83);
+       const group = () => this.enemies.filter(e => e.awake && alive(e) && Math.abs(e.x - target!.x) < 250).length >= (this.stage ? 2 : 3);
+-      if (h.def.kit ? this.powers.auto(h,target,range) : h.skill <= 0 && h.swing <= 0 && (needsHeal ||
++      if (h.def.kit ? !this.cards && this.skillAuto && this.powers.auto(h,target,range) : this.skillAuto && h.skill <= 0 && h.swing <= 0 && (needsHeal ||
+          (target && cfg.art!=='heal' && range < (cfg.basic==='slash' ? 254 : cfg.art==='burst' ? 310 : 454) &&
+           (target.boss || group() || (this.stage && this.kills+1===this.enemies.length))))) {
+         if(!h.def.kit) this.skill(h);
+@@ -717,11 +767,17 @@ export class ScrollBattle {
+     if (move && h.swing === 0 && !dashing) h.face = Math.sign(move);
+     const speed = (controlled ? 290 : h.x < lead - 260 ? 282 : 194) * (cfg.speed ?? 1)*(this.powers.inside(h,'bridge')?1.4:1);
+     if (this.valley) {
+-      const rank = this.stage ? this.heroes.filter(a=>battleOrder(a)<battleOrder(h)).length : h.index;
++      const rank = this.stage ? this.heroes.filter(a=>battleOrder(a)+STYLES[a.style].rank<battleOrder(h)+STYLES[h.style].rank).length : h.index;
+       const lane = target && (basicKind(h) === 'slash' || (h.x > target.x - 120 && !inRange)) ? target.depth : VALLEY.formation[rank];
+       const forward = controlled ? this.depthAxis : clamp((lane - h.depth) / 28, -1, 1);
+       const pace = speed / Math.max(1, Math.hypot(move, forward));
+       let mx = dashing ? 810 * h.dashX : move * pace, md = dashing ? 810 * h.dashDepth : forward * pace;
++      if (!controlled && !dashing) {
++        // 指示された技が届く所まで寄る。「遠くから」は近い敵から離れる（DECISIONS 720）。
++        const go = chase ? { x:chase.x-h.x, d:chase.depth-h.depth } : h.style === 'range' ? this.retreat(h) : undefined;
++        const n = go && Math.hypot(go.x, go.d);
++        if (go && n) { mx = go.x / n * pace; md = go.d / n * pace; move = Math.sign(go.x); }
++      }
+       // オートの味方はボスの予告円から外へ歩く（薙ぎ払いの大円はジャンプに任せる）。
+       if (!controlled && !dashing && this.warning > 0 && !this.sweep) {
+         const r = this.flameRadius + 26;
+@@ -755,6 +811,67 @@ export class ScrollBattle {
+     this.land(h);
+   }
+ 
++  /** 切ったカードの技を順に出す。届かない間は寄る相手を返す（DECISIONS 720）。 */
++  private runOrder(h: Hero): Enemy | undefined {
++    const o = h.orders[0];
++    if (!o || h.swing > 0) return;
++    if (this.powers.reason(h, o.slot, false)) {
++      // 切った後で条件が外れた札は、少し待ってエナジーを返す。
++      if ((o.wait += DT) > CARDS.giveUp) { h.orders.shift(); this.cards?.gain(o.cost); }
++      return;
++    }
++    let at = o.at;
++    const reach = this.powers.reachOf(h, o.slot);
++    if (!at && reach !== Infinity) {
++      const target = this.target(h, true);
++      if (!target) return;
++      if (distance(target, h) - target.stats.radius > reach) return target;
++      at = raised(target, 34);
++    }
++    h.orders.shift();
++    // カードはエナジーで払うので、技ごとの待ち時間は使わない。
++    h.skill = 0; h.wait[o.slot] = 0;
++    this.manualNow = true;
++    this.skill(h, at, o.slot);
++    this.manualNow = false;
++  }
++
++  /** 「遠くから」：近すぎる敵の反対へ。近接の英雄は次の一撃の用意ができるまで離れる。 */
++  private retreat(h: Hero) {
++    const melee = basicKind(h) === 'slash';
++    if (melee && h.cooldown < .5) return;
++    const r = melee ? STYLE_FX.range.melee : STYLE_FX.range.ranged;
++    let x = 0, d = 0;
++    for (const e of this.enemies) {
++      if (!alive(e) || !e.awake) continue;
++      const n = distance(e, h) - e.stats.radius;
++      if (n >= r) continue;
++      const w = (r - n) / (distance(e, h) || 1);
++      x += (h.x - e.x) * w; d += (h.depth - e.depth) * w;
++    }
++    // 画面の端に追い詰められたら奥か手前へ抜ける。
++    if (x < 0 && h.x < Math.max(36, this.travel - 520) + 30) { x = 0; d = h.depth > 0 ? -1 : 1; }
++    return x || d ? { x, d } : undefined;
++  }
++
++  /** 「遠くから」：落ちてくる弾・突進・ボスの技を、当たる直前に回避する。 */
++  private slip(h: Hero) {
++    if (h.dash > 0 || h.evade > 0 || !this.valley) return;
++    const lob = this.lobs.find(l => l.duration - l.time < .22 && distance(h, l.to) < l.radius + 20);
++    const rush = this.enemies.find(e => alive(e) && e.rush > 0 && distance(e, h) < e.stats.radius + 95);
++    const boss = this.boss && this.warning > 0 && this.warning < .2 &&
++      (this.sweep ? distance(this.boss, h) < VALLEY.sweep : this.marks.some(m => distance(m, h) < this.flameRadius + 20)) ? this.boss : undefined;
++    const from = lob?.to ?? rush ?? boss;
++    if (!from) return;
++    let dx = h.x - from.x, dd = h.depth - (from.depth ?? 0);
++    if (rush) { dx = -rush.rushDepth; dd = rush.rushX; if (h.depth + dd * 100 > VALLEY.back || h.depth + dd * 100 < VALLEY.front) { dx = -dx; dd = -dd; } }
++    const n = Math.hypot(dx, dd);
++    h.dash = STYLE_FX.range.dodge;
++    h.dashTime = DASH.duration; h.evade = DASH.invuln;
++    h.dashX = n > 1e-3 ? dx / n : -h.face; h.dashDepth = n > 1e-3 ? dd / n : 0;
++    this.emit('evade', h, h.face);
++  }
++
+   /** 予告開始時に固定する。予告とダメージで同じ円の集合を使い、重なっても一度だけ当たる。 */
+   private bossMarks(e: Enemy): Point[] {
+     const team = this.heroes.filter(alive);
+@@ -906,7 +1023,7 @@ export class ScrollBattle {
+       const low = e.rushTell > 0 || e.rush > 0 || e.tell > 0 || e.swing > 0;
+       e.air += ((low ? 16 : 72) - e.air) * Math.min(1, DT * 9);
+     }
+-    const target = this.heroes.filter(h=>alive(h)&&!h.fx.hidden).sort((a, b) => near(a, e) - near(b, e))[0];
++    const target = this.heroes.filter(h=>alive(h)&&!h.fx.hidden).sort((a, b) => near(a, e) + STYLES[a.style].aggro - near(b, e) - STYLES[b.style].aggro)[0];
+     if (!target) return;
+     if (e.slowTime>0 && (e.slowTime-=DT)<=0) e.slow=0;
+     if(e.fx.sleep>0) return;
+@@ -1120,6 +1237,7 @@ export class ScrollBattle {
+       return;
+     }
+     if(this.valley) {
++      this.cards?.tick();
+       this.powers.tick();
+       if(this.choosing || this.state!=='play') return;
+       this.links.tick();
+diff --git a/src/core/valleyCards.ts b/src/core/valleyCards.ts
+new file mode 100644
+index 0000000..08de724
+--- /dev/null
++++ b/src/core/valleyCards.ts
+@@ -0,0 +1,108 @@
++import { FIXED_DT as DT } from '../data/balance';
++import { CARDS, cardCost, cardKind } from '../data/valleyCards';
++import { onField } from './valleyEffects';
++import { Rng } from './rng';
++import type { Point, ScrollBattle } from './scrollBattle';
++
++export interface Card { id: number; hero: number; slot: number; cost: number }
++
++/** 山札・手札・捨札とエナジー。戦闘と同じ固定ステップで進むので、入力の記録から再計算できる（DECISIONS 720）。 */
++export class ValleyCards {
++  energy: number = CARDS.energyStart;
++  readonly hand: Card[] = [];
++  deck: Card[] = [];
++  discard: Card[] = [];
++  private drawWait = CARDS.drawSec;
++  private autoWait = .8;
++  private readonly rng: Rng;
++
++  constructor(private readonly g: ScrollBattle) {
++    this.rng = new Rng((g.stage?.seed ?? 700) ^ 0x5ca1ab1e);
++    let id = 0;
++    for (const h of g.heroes) h.def.kit?.moves.forEach((m, slot) => {
++      if (slot) for (let i = 0; i < CARDS.copies; i++) this.deck.push({ id: id++, hero: h.index, slot, cost: cardCost(m, slot) });
++    });
++    this.shuffle();
++    // 「開幕から使える」技は、最初の手札に必ず1枚入る。
++    for (const h of g.heroes) h.def.kit?.moves.forEach((m, slot) => {
++      const i = m.w.mastery?.effect === 'opening' ? this.deck.findIndex(c => c.hero === h.index && c.slot === slot) : -1;
++      if (slot && i >= 0) this.deck.push(...this.deck.splice(i, 1));
++    });
++    while (this.hand.length < CARDS.hand && this.draw());
++  }
++
++  private shuffle() {
++    for (let i = this.deck.length - 1; i > 0; i--) {
++      const j = this.rng.int(0, i);
++      [this.deck[i], this.deck[j]] = [this.deck[j], this.deck[i]];
++    }
++  }
++  private draw() {
++    if (!this.deck.length) { this.deck = this.discard; this.discard = []; this.shuffle(); }
++    const c = this.deck.pop();
++    if (c) this.hand.push(c);
++    return !!c;
++  }
++
++  move(c: Card) { return this.g.heroes[c.hero].def.kit!.moves[c.slot]; }
++  gain(n: number) { this.energy = Math.min(CARDS.energyMax, this.energy + n); }
++
++  /** 切れない理由。切れるなら空 */
++  reason(c: Card) {
++    const h = this.g.heroes[c.hero];
++    if (!h.hp) return '使用不可';
++    return this.g.powers.reason(h, c.slot, false) || (this.energy < c.cost ? 'エナジー不足' : '');
++  }
++
++  play(id: number, at?: Point) {
++    const i = this.hand.findIndex(c => c.id === id), c = this.hand[i];
++    if (!c || this.reason(c)) return false;
++    this.energy -= c.cost;
++    this.hand.splice(i, 1);
++    this.discard.push(c);
++    this.g.heroes[c.hero].orders.push({ slot: c.slot, at, cost: c.cost, wait: 0 });
++    return true;
++  }
++
++  redraw() {
++    if (this.energy < CARDS.redraw || !(this.deck.length + this.discard.length)) return false;
++    this.energy -= CARDS.redraw;
++    const old = this.hand.splice(0);
++    while (this.hand.length < CARDS.hand && (this.deck.length || this.discard.length)) this.draw();
++    this.discard.push(...old);
++    // 山札が足りなければ、今捨てた札からも引く。
++    while (this.hand.length < CARDS.hand && this.draw());
++    this.drawWait = CARDS.drawSec;
++    return true;
++  }
++
++  tick() {
++    this.gain(DT / CARDS.energySec);
++    // 倒れた英雄の札は抜ける。
++    const live = (c: Card) => this.g.heroes[c.hero].hp > 0;
++    if (!this.hand.every(live)) this.hand.splice(0, this.hand.length, ...this.hand.filter(live));
++    if (this.g.heroes.some(h => !h.hp)) { this.deck = this.deck.filter(live); this.discard = this.discard.filter(live); }
++    if (this.hand.length >= CARDS.hand) this.drawWait = CARDS.drawSec;
++    else if ((this.drawWait -= DT) <= 0) { this.drawWait = CARDS.drawSec; this.draw(); }
++    if (this.g.skillAuto && (this.autoWait -= DT) <= 0) { this.autoWait = .6; this.auto(); }
++  }
++
++  /** おまかせ：傷ついていれば回復、敵がいれば作戦に合う札・強い札から切る。 */
++  private auto() {
++    const g = this.g;
++    if (!g.enemies.some(onField)) return;
++    const hurt = g.heroes.some(h => h.hp && h.hp < h.maxHp * .75);
++    let best: Card | undefined, score = 0;
++    for (const c of this.hand) {
++      const h = g.heroes[c.hero], m = this.move(c);
++      if (g.powers.reason(h, c.slot, false) || h.orders.length) continue;
++      const kind = cardKind(m);
++      if (kind === 'heal' && !hurt) continue;
++      if (m.w.warhead.turret && g.powers.pets.some(p => p.h === h)) continue;
++      const n = c.cost + (kind === 'heal' ? 8 : 0) + (g.powers.suits(h, m) ? 2 : 0);
++      if (n > score) { score = n; best = c; }
++    }
++    if (best) this.play(best.id);
++    else if (this.energy > CARDS.energyMax - 1) this.redraw();
++  }
++}
+diff --git a/src/core/valleyEffects.ts b/src/core/valleyEffects.ts
+index d5862f3..abe3bdd 100644
+--- a/src/core/valleyEffects.ts
++++ b/src/core/valleyEffects.ts
+@@ -2,6 +2,8 @@ import { FIXED_DT as DT } from '../data/balance';
+ import { TEAM_PLAY } from '../data/synergies';
+ import { FIELD_PULSE, SANCTUARY_SAVE } from '../data/weapons';
+ import { triggeredKeg } from '../data/control';
++import { CARDS } from '../data/valleyCards';
++import { STYLES } from '../data/battleStyles';
+ import { COVER_REDUCTION } from '../data/tanks';
+ import { VALLEY } from '../data/scroll';
+ import { ACTION_SEC as TURN, type ValleyMove } from '../data/valleyKit';
+@@ -48,7 +50,11 @@ export class ValleyEffects {
+   readonly fields:Field[]=[];
+   private readonly tasks:{wait:number; run:()=>void}[]=[];
+   constructor(protected readonly g:ScrollBattle) {}
+-  protected later(wait:number,run:()=>void) { this.tasks.push({wait,run}); }
++  protected later(wait:number,run:()=>void) {
++    // 指示した技は、少し遅れて飛ぶ弾も連鎖する（DECISIONS 720）。
++    const manual=this.g.manualNow;
++    this.tasks.push({wait,run:manual ? ()=>{ this.g.manualNow=true; run(); this.g.manualNow=false; } : run});
++  }
+   clear() { this.fields.length=0; this.pets.length=0; this.tasks.length=0; }
+   protected live() { return this.g.heroes.filter(a=>a.hp>0); }
+   protected foes(at:Point,r:number) {
+@@ -78,6 +84,8 @@ export class ValleyEffects {
+     h.fx.actions=Math.max(h.fx.actions,actions);
+   }
+   protected hasten(h:Hero,amount:number) {
++    // カードの戦闘では、技の待ち時間が縮む分をエナジーで渡す（3人で分け合うので1/3）。
++    this.g.cards?.gain(amount/CARDS.energySec/3);
+     h.cooldown=Math.max(0,h.cooldown-amount);
+     h.skill=Math.max(0,h.skill-amount);
+     h.wait=h.wait.map(n=>Math.max(0,n-amount));
+@@ -90,7 +98,8 @@ export class ValleyEffects {
+     if(!a.hp || a.hp>=a.maxHp) return;
+     const d=unit(h);
+     const bonus=!regen ? (d?.supportMult??1)*(a.hp<=a.maxHp/2 ? d?.lowHpHealMult??1 : 1) : 1;
+-    const n=Math.min(a.maxHp-a.hp,Math.round(value*bonus*(1+(a.def.gear?.healRecv??0))));
++    const card=this.g.cards && this.g.manualNow && !regen ? CARDS.power : 1;
++    const n=Math.min(a.maxHp-a.hp,Math.round(value*bonus*card*(1+(a.def.gear?.healRecv??0))));
+     if(n<=0) return;
+     if(a!==h && a.def.id==='life_mage') a.fx.storedLoss=Math.max(a.fx.storedLoss,1-a.hp/a.maxHp);
+     h.healed+=n; a.hp+=n;
+@@ -122,7 +131,7 @@ export class ValleyEffects {
+       const rival=source && this.g.heroes.find(t=>t.hp && t.fx.duel?.e===source);
+       const duel=rival && rival!==h ? rival.fx.duel!.others:1;
+       const sanctuary=this.fields.find(z=>z.kind==='sanctuary' && gap2(z,h)<=z.radius);
+-      const n=Math.round(value*duel*(sanctuary ? .75 : 1)*taken*(h.def.armor??1)*(h.hp<=h.maxHp*.3?1-(h.def.gear?.lowDef??0):1)*
++      const n=Math.round(value*duel*(sanctuary ? .75 : 1)*taken*(h.def.armor??1)*STYLES[h.style].take*(h.hp<=h.maxHp*.3?1-(h.def.gear?.lowDef??0):1)*
+         (this.g.perk===2 ? .6:1));
+       const block=Math.min(n,f.barrier);
+       f.barrier-=block; h.prevented+=block;
+diff --git a/src/core/valleyLinks.ts b/src/core/valleyLinks.ts
+index 64e26a1..5328638 100644
+--- a/src/core/valleyLinks.ts
++++ b/src/core/valleyLinks.ts
+@@ -219,6 +219,12 @@ export class ValleyLinks {
+     this.effect(a,'#9fffc1',90,'holy');
+   }
+ 
++  /** 作戦「状態異常」の毒。技や連鎖の毒が強ければ、そちらを残す（DECISIONS 720）。 */
++  infect(e:Enemy,h:Hero,damage:number,left:number) {
++    const old=this.poison.get(e);
++    if(old && old.damage>damage) return;
++    this.poison.set(e,{h,by:[],damage,left,wait:old?.wait??TURN});
++  }
+   poisoned(e:Enemy) { return this.poison.has(e); }
+ 
+   pull(e:Enemy,at:Point,strength:number) {
+diff --git a/src/core/valleyPowers.ts b/src/core/valleyPowers.ts
+index 3847317..d25a6c1 100644
+--- a/src/core/valleyPowers.ts
++++ b/src/core/valleyPowers.ts
+@@ -1,6 +1,7 @@
+ import { ACTION_SEC as TURN, SKILL_SCALE, type ValleyMove } from '../data/valleyKit';
+ import { TEAM_PLAY } from '../data/synergies';
+ import { FIELD_PULSE, HAIL } from '../data/weapons';
++import { CARDS } from '../data/valleyCards';
+ import { bloomPower } from '../data/control';
+ import { coverHeal } from '../data/skillLevels';
+ import { VALLEY } from '../data/scroll';
+@@ -33,12 +34,13 @@ export class ValleyPowers extends ValleyEffects {
+       if(summon) this.addPet(h,summon,{...pos(h),x:h.x+65});
+     }
+   }
+-  reason(h:Hero,i:number):string {
++  /** 使えない理由。cooling=false なら待ち時間を見ない（カードはエナジーで払う） */
++  reason(h:Hero,i:number,cooling=true):string {
+     const m=h.def.kit?.moves[i];
+     if(!m || !h.hp) return '使用不可';
+     const w=m.w,d=unit(h)!;
+     if(i===2 && d.fieldForm && !h.form) return d.fieldForm.element==='fire'?'炎の上で':'氷の上で';
+-    if(waitFor(h,i)>0) return Math.ceil(waitFor(h,i))+'秒';
++    if(cooling && waitFor(h,i)>0) return Math.ceil(waitFor(h,i))+'秒';
+     if(w.cast==='wrathBurst' && !h.fx.wrath) return '被弾後';
+     if(w.volleyMult && !w.selfShield && !this.pets.some(p=>p.hp>0 && p.h.hp)) return '召喚後';
+     if(w.carry && !this.live().some(a=>a!==h && gap2(a,h)<=155)) return '仲間の近くで';
+@@ -57,12 +59,22 @@ export class ValleyPowers extends ValleyEffects {
+     return { x:cap(h.x+(target.x-h.x)*fraction,36,this.g.edge+85),
+       depth:cap(h.depth+((target.depth??0)-h.depth)*fraction,VALLEY.front,VALLEY.back),z:34 };
+   }
++  /** 切ったカードの技がオートの狙いで届く距離。相手が要らない技は Infinity（DECISIONS 720） */
++  reachOf(h:Hero,i:number) {
++    const m=h.def.kit!.moves[i],w=m.w,a=w.warhead;
++    if(w.cast==='hail') return radiusFor(m);
++    if(w.cast==='wrathBurst'||w.cast==='soulChain') return a.blastRadius;
++    if(isSelf(m)||a.heal||a.buff||a.zone?.kind==='heal') return Infinity;
++    if(w.melee) return 125;
++    if(w.breath) return w.breath.maxRange;
++    return w.smoke ? 385 : 560;
++  }
+   auto(h:Hero,target:Enemy|undefined,range:number) {
+     if(h.swing>0 || this.g.time<h.fx.nextAuto || !target || range>500) return false;
+     h.fx.nextAuto=this.g.time+.13;
+     const moves=h.def.kit!.moves;
+     const ally=lowest(this.live());
+-    const need=ally.hp/ally.maxHp<.85;
++    const need=ally.hp/ally.maxHp<(h.style==='heal'?.95:.85);
+     // 優先順位は状況で変わる。準備技を使った直後に条件を満たした大技を選べる。
+     let choice=-1, score=0;
+     for(let i=1;i<moves.length;i++) {
+@@ -88,15 +100,28 @@ export class ValleyPowers extends ValleyEffects {
+       if(w.warhead.turret && this.pets.some(p=>p.h===h)) continue;
+       if(unit(h)?.fieldForm?.cast===w.id && h.form) continue;
+       if(w.cast==='wrathBurst') priority=8;
++      if(this.suits(h,m)) priority+=4;
+       if(priority>score) {score=priority;choice=i;}
+     }
+     if(choice<0) return false;
+     return this.cast(h,choice);
+   }
++  /** 技をおまかせにしたとき、作戦に合う技を先に選ぶ */
++  suits(h:Hero,m:ValleyMove) {
++    const w=m.w,a=w.warhead;
++    switch(h.style) {
++      case 'guard': return !!(w.teamShield||w.selfShield||w.entryShield||a.wall||a.vineWall||a.shield||a.buff?.shield||w.instant?.kind==='sanctuary');
++      case 'heal': return !!(a.heal||a.zone?.kind==='heal'||w.cast==='rescue');
++      case 'ailment': return !!(a.poison||a.snare||a.vuln||a.freeze||a.sleep||a.root||a.magnetize||a.zone?.kind==='miasma');
++      case 'attack': return m.power>0 && !isSelf(m) && !a.heal && !a.buff;
++      default: return false;
++    }
++  }
+   private begin(h:Hero,m:ValleyMove,i:number) {
+     const w=m.w,f=h.fx,d=unit(h)!;
+     let power=(h.form ? d.fieldForm!.attack : 1)*(h.buff||h.encore?1.3:1)*
+       (this.g.perk===0?1.4:1)*(f.actions?f.boost:1);
++    if(this.g.cards && i) power*=CARDS.power;
+     if(f.actions>0 && !w.lifeFlame && !w.hideSelf && --f.actions===0) f.boost=1;
+     if(w.warhead.rekindle) {
+       power*=1+Math.max(f.storedLoss,1-h.hp/h.maxHp)*w.warhead.rekindle;
+diff --git a/src/data/battleStyles.ts b/src/data/battleStyles.ts
+new file mode 100644
+index 0000000..f403b8a
+--- /dev/null
++++ b/src/data/battleStyles.ts
+@@ -0,0 +1,26 @@
++/**
++ * 見下ろし戦闘の作戦（DECISIONS 720、数値はすべて仮）。英雄はオートで動き、プレイヤーは作戦と技だけを指示する。
++ * deal＝与えるダメージ、take＝受けるダメージ、rank＝隊列の前後（小さいほど前）、aggro＝敵から見た近さの補正（負なら狙われやすい）。
++ */
++export type BattleStyle = 'balance' | 'attack' | 'guard' | 'heal' | 'range' | 'ailment';
++export interface StyleDef { name: string; mark: string; info: string; color: string; deal: number; take: number; rank: number; aggro: number }
++
++export const STYLES: Record<BattleStyle, StyleDef> = {
++  balance: { name: 'バランス', mark: '衡', info: '状況を見てふつうに戦う', color: '#d9c48c', deal: 1, take: 1, rank: 0, aggro: 0 },
++  attack: { name: '攻める', mark: '攻', info: '前に出て弱った敵から倒す。受けるダメージも増える', color: '#ff7a55', deal: 1.2, take: 1.25, rank: -4, aggro: -30 },
++  guard: { name: '守る', mark: '守', info: '先頭で敵を引きつけ、受けるダメージを減らす', color: '#6db6ff', deal: .75, take: .65, rank: -10, aggro: -170 },
++  heal: { name: '回復', mark: '癒', info: '通常攻撃が当たると、一番弱った仲間が回復', color: '#79e08e', deal: .6, take: 1, rank: 6, aggro: 30 },
++  range: { name: '遠くから', mark: '遠', info: '敵から離れて戦い、危ない攻撃は回避する', color: '#8fe3e6', deal: .9, take: 1, rank: 10, aggro: 90 },
++  ailment: { name: '状態異常', mark: '毒', info: '通常攻撃で毒と鈍足。かかっていない敵を狙う', color: '#c891ff', deal: .95, take: 1, rank: 0, aggro: 0 },
++};
++export const STYLE_IDS = Object.keys(STYLES) as BattleStyle[];
++export const isStyle = (v: unknown): v is BattleStyle => typeof v === 'string' && Object.hasOwn(STYLES, v);
++
++export const STYLE_FX = {
++  /** 回復：1回の通常攻撃で戻る割合（相手の最大HP）と、続けて回復できるまでの秒数 */
++  heal: { rate: .03, wait: .9 },
++  /** 状態異常：鈍足の強さ、毒の1回分（与えたダメージ比）と回数 */
++  ailment: { slow: .4, poison: .35, turns: 3 },
++  /** 遠くから：この距離より近い敵から離れる。回避はこの秒数に1回 */
++  range: { ranged: 230, melee: 175, dodge: 3 },
++} as const;
+diff --git a/src/data/bossMoves.ts b/src/data/bossMoves.ts
+index b4bfaf4..3bf97a5 100644
+--- a/src/data/bossMoves.ts
++++ b/src/data/bossMoves.ts
+@@ -11,11 +11,11 @@
+ export type BossMove = 'sig' | 'charge' | 'sweep' | 'volley' | 'summon';
+ 
+ export const BOSS_MOVE: Record<BossMove, { windup: number; name: string; hint: string; color: string; power: number }> = {
+-  sig: { windup: 1.55, name: '', hint: '赤い円から離れよう', color: '#ff4a3a', power: 3 },
+-  charge: { windup: 1.05, name: '突進', hint: '赤い帯から横へよけよう', color: '#ff9a2e', power: 2.6 },
+-  sweep: { windup: 1.3, name: '薙ぎ払い', hint: 'ジャンプか円の外へ', color: '#ffd64a', power: 2.6 },
+-  volley: { windup: 1.2, name: '落石', hint: '足元の円から出よう', color: '#c58cff', power: 2.1 },
+-  summon: { windup: 1.1, name: '呼び出し', hint: '手下が来る', color: '#74e6ff', power: 0 },
++  sig: { windup: 1.55, name: '', hint: '守りと回復のカードを残そう', color: '#ff4a3a', power: 3 },
++  charge: { windup: 1.05, name: '突進', hint: '「遠くから」はよけやすい', color: '#ff9a2e', power: 2.6 },
++  sweep: { windup: 1.3, name: '薙ぎ払い', hint: '「遠くから」で離れよう', color: '#ffd64a', power: 2.6 },
++  volley: { windup: 1.2, name: '落石', hint: '回復のカードを残そう', color: '#c58cff', power: 2.1 },
++  summon: { windup: 1.1, name: '呼び出し', hint: '手下が来る。範囲のカードを残そう', color: '#74e6ff', power: 0 },
+ };
+ 
+ /** 技の順番。sweep が得意技のボスは薙ぎ払いを重ねない。 */
+diff --git a/src/data/valleyCards.ts b/src/data/valleyCards.ts
+new file mode 100644
+index 0000000..068fade
+--- /dev/null
++++ b/src/data/valleyCards.ts
+@@ -0,0 +1,25 @@
++import type { ValleyMove } from './valleyKit';
++
++/** 見下ろし戦闘のカード（DECISIONS 720、数値はすべて仮）。山札は編成した英雄の技、1技につき copies 枚。 */
++export const CARDS = {
++  copies: 2, hand: 5,
++  energyMax: 6, energyStart: 3,
++  /** エナジーが1たまる秒数、減った手札に1枚入るまでの秒数、引き直しの代金 */
++  energySec: 1.5, drawSec: 1.1, redraw: 1,
++  /** 1枚の重み：待ち時間で打つより回数が減る分、威力と回復を上げる */
++  power: 1.5,
++  /** 打てない状況になった予約を戻すまでの秒数 */
++  giveUp: 5,
++} as const;
++
++/** 強い技ほど高い。待ち時間（reuse）が元。 */
++export function cardCost(m: ValleyMove, slot: number) {
++  return Math.min(3, Math.max(1, Math.round(m.reuse / 3.6) - (slot === 1 ? 1 : 0)));
++}
++export type CardKind = 'attack' | 'heal' | 'guard' | 'support';
++export const CARD_KIND: Record<CardKind, { name: string; color: string }> = {
++  attack: { name: '攻撃', color: '#e0593f' }, heal: { name: '回復', color: '#43ad62' },
++  guard: { name: '守り', color: '#3e84d6' }, support: { name: '補助', color: '#a565d8' },
++};
++export const cardKind = (m: ValleyMove): CardKind =>
++  m.art === 'heal' ? 'heal' : m.art === 'shield' ? 'guard' : m.art === 'rally' ? 'support' : 'attack';
+diff --git a/src/scroll/cardHand.ts b/src/scroll/cardHand.ts
+new file mode 100644
+index 0000000..f56601e
+--- /dev/null
++++ b/src/scroll/cardHand.ts
+@@ -0,0 +1,191 @@
++import { STYLES, STYLE_IDS, type BattleStyle } from '../data/battleStyles';
++import { CARDS, CARD_KIND, cardKind } from '../data/valleyCards';
++import type { Card } from '../core/valleyCards';
++import type { Point, ScrollBattle } from '../core/scrollBattle';
++import type { ValleyMove } from '../data/valleyKit';
++
++interface Options {
++  root: HTMLElement;
++  battle: () => ScrollBattle;
++  face: (index: number) => HTMLElement;
++  icon: (canvas: HTMLCanvasElement, move: ValleyMove) => void;
++  /** 指示を出せる状態か（一時停止・決着後は受け付けない） */
++  ready: () => boolean;
++  /** 画面の指の位置を戦場の場所へ */
++  ground: (e: PointerEvent) => Point;
++  style: (index: number, style: BattleStyle) => void;
++  play: (card: Card, at?: Point) => void;
++  redraw: () => void;
++  /** 切れない札に触れたときの説明 */
++  refuse: (reason: string) => void;
++  sound: () => void;
++}
++interface View { card: Card; el: HTMLButtonElement; why: HTMLElement }
++interface Drag { view: View; pointer: number; x: number; y: number; since: number; out: boolean }
++const text = (el: Element, value: string) => { if (el.textContent !== value) el.textContent = value; };
++const make = (tag: string, cls = '', value = '') => {
++  const el = document.createElement(tag); el.className = cls; el.textContent = value; return el;
++};
++/** 手札から戦場へ出したとみなす、指の上への移動（画面の高さに対する割合） */
++const OUT = .13;
++
++/** 手札・エナジー・引き直しと、作戦の一覧（DECISIONS 720）。 */
++export class CardHand {
++  /** 作戦の一覧を開いている相手。-1 は全員 */
++  picking?: number;
++  /** 引っ張っている札の狙い先 */
++  aim?: Point;
++  private drag?: Drag;
++  private views: View[] = [];
++  private readonly energy = make('div', 'energy');
++  private readonly row = make('div', 'hand');
++  private readonly again: HTMLButtonElement;
++  private readonly detail = make('div');
++  private readonly picker = make('div');
++
++  constructor(private readonly o: Options) {
++    this.energy.append(make('b'), make('small', '', 'エナジー'));
++    this.again = this.button('again', '手札を引き直す', () => { if (o.ready()) o.redraw(); });
++    this.again.append(make('b', '', '引き直し'), make('small', 'cost', String(CARDS.redraw)), make('small', 'pile'));
++    this.detail.id = 'detail'; this.picker.id = 'picker';
++    this.detail.hidden = this.picker.hidden = true;
++    o.root.replaceChildren(this.energy, this.row, this.again, this.detail, this.picker);
++  }
++
++  /** 指で札を持っているか（この間は戦いをゆっくりにする） */
++  get holding() { return !!this.drag; }
++  get dragged() { return this.drag?.out ? this.drag.view.card : undefined; }
++
++  private button(kind: string, label: string, run?: () => void) {
++    const el = document.createElement('button');
++    el.className = kind;
++    el.setAttribute('aria-label', label);
++    if (run) el.onclick = run;
++    return el;
++  }
++
++  private build(card: Card): View {
++    const g = this.o.battle(), h = g.heroes[card.hero], m = g.cards!.move(card), kind = CARD_KIND[cardKind(m)];
++    const el = this.button('card', h.def.name + 'のカード　' + m.name + '　エナジー' + card.cost);
++    el.style.setProperty('--ink', kind.color);
++    const canvas = document.createElement('canvas');
++    canvas.width = canvas.height = 96;
++    this.o.icon(canvas, m);
++    const face = make('span', 'face'); face.append(this.o.face(card.hero));
++    const why = make('strong');
++    const name = make('b', m.name.length > 5 ? 'long' : '', m.name);
++    el.append(canvas, name, make('em', '', kind.name), face, make('i', '', String(card.cost)), why);
++    const view = { card, el, why };
++    el.onpointerdown = e => {
++      if (!this.o.ready() || this.drag) return;
++      e.preventDefault(); el.setPointerCapture(e.pointerId);
++      this.close();
++      this.drag = { view, pointer: e.pointerId, x: e.clientX, y: e.clientY, since: e.timeStamp, out: false };
++      el.classList.add('held');
++      this.show(card);
++      this.o.sound();
++    };
++    el.onpointermove = e => {
++      const d = this.drag;
++      if (d?.pointer !== e.pointerId) return;
++      d.out = d.y - e.clientY > window.innerHeight * OUT;
++      const scale = 1280 / window.innerWidth;
++      el.style.transform = 'translate(' + (e.clientX - d.x) * scale + 'px,' + (Math.min(0, e.clientY - d.y) * scale - 26) + 'px)' + (d.out ? ' scale(.6)' : '');
++      el.classList.toggle('out', d.out);
++      this.aim = d.out ? g.powers.aim(h, card.slot, this.o.ground(e)) : undefined;
++      this.detail.hidden = d.out;
++    };
++    el.onpointerup = e => {
++      const d = this.drag;
++      if (d?.pointer !== e.pointerId) return;
++      const at = d.out ? this.o.ground(e) : undefined;
++      // 短く触れば自動で狙って切る。長く押して離すと、説明を読むだけで切らない。
++      const tap = !d.out && e.timeStamp - d.since < 350 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 24;
++      this.drop();
++      if ((at || tap) && this.o.ready()) this.use(card, at);
++    };
++    el.onpointercancel = el.onlostpointercapture = e => { if (this.drag?.pointer === e.pointerId) this.drop(); };
++    // 読み上げ・キーボードでは click だけが届く。
++    el.onclick = e => { if (e.detail === 0 && this.o.ready()) this.use(card); };
++    return view;
++  }
++  private use(card: Card, at?: Point) {
++    const reason = this.o.battle().cards!.reason(card);
++    if (reason) this.o.refuse(reason); else this.o.play(card, at);
++  }
++  private show(card: Card) {
++    const g = this.o.battle(), h = g.heroes[card.hero], m = g.cards!.move(card);
++    this.detail.replaceChildren(make('b', '', h.def.name + '　' + m.name + ' Lv' + m.level),
++      make('p', '', m.w.description.replace(/\n/g, '　')), make('small', '', 'タップで切る　・　戦場へ引っ張ると場所を狙える'));
++    this.detail.hidden = false;
++  }
++  private drop() {
++    const el = this.drag?.view.el;
++    this.drag = undefined; this.aim = undefined;
++    this.detail.hidden = true;
++    if (el) { el.classList.remove('held', 'out'); el.style.transform = ''; }
++  }
++
++  /** 仲間の作戦の一覧を開く。同じ相手をもう一度押すと閉じる */
++  open(index: number) {
++    if (!this.o.ready()) return;
++    if (this.picking === index) { this.close(); return; }
++    const g = this.o.battle();
++    if (index >= 0 && !g.heroes[index]?.hp) return;
++    this.drop();
++    this.picking = index;
++    const title = make('p', '', (index < 0 ? '全員' : g.heroes[index].def.name) + 'の作戦');
++    if (index >= 0) {
++      const all = this.button('all', '全員の作戦を選ぶ', () => this.open(-1));
++      all.textContent = '全員まとめて';
++      title.append(all);
++    }
++    this.picker.replaceChildren(title, ...STYLE_IDS.map(id => {
++      const s = STYLES[id];
++      const el = this.button('choice', '作戦　' + s.name, () => {
++        if (!this.o.ready()) return;
++        for (const h of g.heroes) if (index < 0 || h.index === index) this.o.style(h.index, id);
++        this.close();
++      });
++      el.style.setProperty('--ink', s.color);
++      el.classList.toggle('on', index < 0 ? g.heroes.every(h => h.style === id) : g.heroes[index].style === id);
++      el.append(make('b', '', s.name), make('small', '', s.info));
++      return el;
++    }));
++    this.picker.hidden = false;
++    this.o.sound();
++  }
++  close() { this.picking = undefined; this.picker.hidden = true; }
++  /** 一時停止・画面回転・再戦で、持っている札を戻す */
++  cancel() { this.drop(); this.close(); }
++
++  /** 左から n 番目の札を切る（キーボード用） */
++  press(n: number) { const v = this.views[n]; if (v && this.o.ready()) this.use(v.card); }
++
++  update() {
++    const g = this.o.battle(), cards = g.cards;
++    if (!cards) return;
++    if (this.picking !== undefined && this.picking >= 0 && !g.heroes[this.picking].hp) this.close();
++    // 札の並びが変わった分だけ作り直す。
++    const old = this.views;
++    if (old.length !== cards.hand.length || old.some((v, i) => v.card !== cards.hand[i])) {
++      if (this.drag && !cards.hand.includes(this.drag.view.card)) this.drop();
++      this.views = cards.hand.map(c => old.find(v => v.card === c) ?? this.build(c));
++      for (const v of old) if (!this.views.includes(v)) v.el.remove();
++      this.views.forEach((v, i) => { if (this.row.children[i] !== v.el) this.row.insertBefore(v.el, this.row.children[i] ?? null); });
++    }
++    for (const v of this.views) {
++      const reason = cards.reason(v.card), poor = reason === 'エナジー不足';
++      v.el.classList.toggle('ready', !reason);
++      v.el.classList.toggle('poor', poor);
++      v.why.hidden = !reason || poor;
++      text(v.why, reason);
++    }
++    text(this.energy.firstElementChild!, Math.floor(cards.energy) + '/' + CARDS.energyMax);
++    const full = cards.energy >= CARDS.energyMax;
++    this.energy.style.setProperty('--fill', Math.round((full ? 1 : cards.energy % 1) * 100) + '%');
++    this.energy.classList.toggle('full', full);
++    this.again.classList.toggle('cool', cards.energy < CARDS.redraw);
++    text(this.again.lastElementChild!, '山' + cards.deck.length + '　捨' + cards.discard.length);
++  }
++}
+diff --git a/src/scroll/meadow.css b/src/scroll/meadow.css
+index 9a8b5f2..8efd786 100644
+--- a/src/scroll/meadow.css
++++ b/src/scroll/meadow.css
+@@ -53,9 +53,6 @@ button svg {width:55%;fill:currentColor}
+ #start,#message {position:absolute;left:50%;bottom:calc(var(--bottom) + 9px);translate:-50% 0;display:grid;justify-items:center;gap:12px;text-shadow:0 2px 2px #142734,0 0 5px #030818;font-size:20px}
+ #message {top:101px;bottom:auto;padding:9px 30px;white-space:nowrap;line-height:30px;font-size:22px;background:linear-gradient(90deg,transparent,#19203ade 12%,#19203ade 88%,transparent);color:#fff4c6}
+ #message.warning {background:linear-gradient(90deg,transparent,#831832ed 12%,#831832ed 88%,transparent)}
+-#message.drawing {color:#fff9d8;padding-bottom:12px}
+-#message.drawing::after {content:"";position:absolute;bottom:2px;left:8%;right:8%;height:6px;border:1px solid #21122d;border-radius:7px;background:linear-gradient(90deg,#fff6a8,var(--ink) var(--power),#19192e var(--power))}
+-#message.drawing ~ #actions,#message.drawing ~ #pad {opacity:.18}
+ #stage.danger ~ #message {top:auto;bottom:calc(var(--bottom) + 13px);font-size:19px;padding:6px 19px}
+ #stage.danger ~ #message:not([hidden]) ~ #meter :is(span,b) {visibility:hidden}
+ .gold {color:#432216;background:linear-gradient(#ffef9e,#ffbd35 55%,#ef8a1b);border:3px solid #fff1bd;border-radius:35px;box-shadow:0 5px #863718,0 8px 0 2px #381c23,inset 0 -4px #e77818;text-shadow:0 1px #fff2a3;font-size:28px;min-width:232px;padding:11px 30px}
+@@ -67,26 +64,12 @@ button svg {width:55%;fill:currentColor}
+ #actions #attack {width:126px;height:126px;border:4px solid #ffe194;background:linear-gradient(#d98540,#8e3143);overflow:hidden}
+ #attack img {width:75%}
+ #attack img.arrow {width:82%;transform:rotate(-36deg)}
+-.valley #attack img {pointer-events:none;image-rendering:pixelated}
+ #actions #dash {width:80px;height:80px;position:absolute;right:23px;bottom:141px}
+ #actions #skill {width:108px;height:108px;position:relative;overflow:visible;border:4px solid #ffe57f;box-shadow:0 0 15px #ffb33d}
+ #skill canvas {width:100px;border-radius:100%}
+ #skill strong {position:absolute;inset:0;border-radius:100%;background:#11162eaf;font:bold 41px/100px Arial}
+ #skill small,#dash small {position:absolute;bottom:-8px;font-size:17px;color:white;background:#231d37df;padding:1px 9px;border-radius:15px;white-space:nowrap}
+ #skill.cool,#dash.cool {filter:saturate(.3);opacity:.69}
+-.valley #hud:has(#mode.manual) #meter {left:calc(var(--left) + 221px);right:calc(var(--right) + 485px)}
+-.valley #actions {gap:14px}
+-.valley #actions #skill2,.valley #actions #skill {position:relative;width:100px;height:100px;border:3px solid #ffe6a0;box-shadow:0 2px 6px #110f34aa,0 0 10px #ffb33d66}
+-.valley #actions #skill2 {border-color:#b3eaff;box-shadow:0 2px 6px #110f34aa}
+-.valley #actions #attack {position:relative;overflow:visible;background:#442337}
+-.valley #actions canvas {display:block;border-radius:50%;width:100%;pointer-events:none}
+-.valley #actions :is(#skill2,#skill,#attack) strong {position:absolute;inset:0;display:grid;place-items:center;background:#121632b3;border-radius:50%;font:bold 30px Arial}
+-.valley #actions :is(#skill2,#skill,#attack) strong.condition {font-size:16px;white-space:nowrap}
+-.valley #actions :is(#skill2,#skill,#attack) small {position:absolute;bottom:-7px;background:#15162eea;border-radius:8px;padding:2px 6px;font-size:16px;white-space:nowrap;color:#fff7dd}
+-.valley #actions :is(#skill2,#skill,#attack) small.long {font-size:13px;max-width:117px;overflow:hidden;text-overflow:ellipsis}
+-.valley #actions .cool {filter:saturate(.42)}
+-.valley #actions #dash {bottom:121px;right:9px}
+-.valley #actions #jump {width:86px;height:86px}
+ .valley #panel .kit {font-size:19px;color:#ffe099}
+ #overlay {pointer-events:auto;display:grid;place-items:center;background:#0d112b95}
+ #panel {max-width:930px;min-width:630px;padding:25px 42px 36px;text-align:center;border:3px solid #ffdf99;border-radius:26px;background:linear-gradient(#273c59fa,#131829fa);box-shadow:0 0 0 5px #392530,inset 0 0 0 5px #121b34,0 22px 65px #131a2c}
+@@ -98,23 +81,10 @@ button svg {width:55%;fill:currentColor}
+ #panel .result {display:grid;grid-template-columns:90px 120px 180px 130px;align-items:center;text-align:left;font-size:21px;border-bottom:1px solid #eee3cc44}
+ .result img {width:75px;height:83px;object-fit:cover;object-position:top}
+ #turn {display:none}
+-#pad #stick,.valley #pad button:not(#stick) {display:none}
+-.valley #pad {padding-bottom:0}
+-.valley #pad #stick {width:174px;height:174px;display:grid;place-items:center;background:#16252469;border:3px solid #fff6d290;box-shadow:0 3px 7px #0115,inset 0 0 0 10px #ffffff15}
+-#stick i {width:71px;height:71px;pointer-events:none;border-radius:50%;border:3px solid #ffedba;box-shadow:0 6px 14px #0007,inset 0 -6px 7px #2f21138a;background:linear-gradient(#fff9e4,#ceb572)}
+ .valley #hud {background:linear-gradient(#19121d6b,transparent 24%,transparent 78%,#13131f9e)}
+-.valley #pad,.valley #actions {bottom:var(--bottom)}
+ @media(orientation:portrait) {#turn {position:fixed;inset:0;background:#192541;display:grid;place-items:center}}
+ 
+-/* DECISIONS 717：発射ボタン、視界の切り替え、連鎖の立ち絵、決着の帯 */
+-#fire {display:none}
+-.valley #fire {display:grid;place-items:center;position:absolute;right:var(--right);bottom:calc(var(--bottom) + 8px);width:150px;height:150px;border-radius:50%;
+-  color:#fff3c0;border:5px solid #ffe194;background:radial-gradient(circle at 50% 35%,#e5964a,#8e3143 70%);box-shadow:0 6px 0 #2a1630,0 0 22px #ffb54a88}
+-.valley #fire svg {width:74px;height:74px}
+-.valley #fire small {position:absolute;bottom:-10px;font-size:18px;background:#231d37df;padding:1px 12px;border-radius:15px}
+-.valley #fire.press {transform:scale(.93);background:radial-gradient(circle at 50% 35%,#ffd277,#c4534b 70%);box-shadow:0 2px 0 #2a1630,0 0 34px #ffd76a}
+-.valley.manual #fire {bottom:calc(var(--bottom) + 250px);width:118px;height:118px}
+-.valley.manual #fire svg {width:56px;height:56px}
++/* DECISIONS 717：視界の切り替え、連鎖の立ち絵、決着の帯 */
+ #tools #view {display:none}
+ .valley #tools #view {display:block;font:bold 24px Arial;color:#c9f3ff}
+ .valley #tools #view.wide {color:#ffe592;border-color:#ffda77}
+@@ -131,3 +101,52 @@ button svg {width:55%;fill:currentColor}
+ #banner.rage b {font-size:46px;color:#ff8a7a;text-shadow:0 4px 0 #5a1212,0 0 18px #ff3b30}
+ #banner small {font-size:24px;color:#fff4c6;white-space:pre-line;text-align:center;line-height:34px}
+ @keyframes banner {from {transform:scaleY(0);opacity:0} to {transform:scaleY(1);opacity:1}}
++
++/* DECISIONS 720：手札・エナジー・作戦。戦いの進み具合は上の道のりの下へ移す */
++#command {position:absolute;left:var(--left);right:var(--right);bottom:calc(var(--bottom) - 6px);display:flex;justify-content:center;align-items:end;gap:22px}
++.energy {width:104px;height:104px;margin-bottom:14px;border-radius:50%;display:grid;place-content:center;text-align:center;border:4px solid #ffe9a8;background:linear-gradient(#0000 calc(100% - var(--fill)),#ffcf5a55 0),radial-gradient(circle at 50% 30%,#e8894a,#7a2440 75%);box-shadow:0 5px 0 #2a1630,0 0 18px #ffb54a77}
++.energy b {font:bold 36px Arial;text-shadow:0 3px 3px #3a1020}
++.energy small {font-size:14px}
++.energy.full {box-shadow:0 5px 0 #2a1630,0 0 30px #ffe07a}
++.hand {display:flex;align-items:end;min-width:660px;height:172px;justify-content:center;gap:10px}
++.card {position:relative;width:124px;height:168px;border-radius:13px;border:3px solid var(--ink);background:linear-gradient(#2c3a63,#151b36);overflow:visible;display:block;transition:transform .12s;animation:deal .25s ease-out}
++.card canvas {position:absolute;left:8px;right:8px;top:9px;width:102px;height:92px;border-radius:9px;object-fit:cover;pointer-events:none}
++.card b {position:absolute;left:0;right:0;top:103px;height:28px;line-height:28px;text-align:center;font-size:19px;white-space:nowrap;background:var(--ink);text-shadow:0 2px 2px #1a1430}
++.card b.long {font-size:14px}
++.card em {position:absolute;right:9px;bottom:5px;font-style:normal;font-size:16px;color:#dfe6ff}
++.card .face {position:absolute;left:5px;bottom:3px;width:42px;height:32px;overflow:hidden;border-radius:7px;pointer-events:none}
++.card .face .crop {position:absolute;left:0;top:0;width:104px;height:102px;overflow:hidden;transform:scale(.52);transform-origin:14px 12px}
++.card .face img {position:absolute;height:auto;max-width:none}
++.card i {position:absolute;left:-12px;top:-14px;width:42px;height:42px;border-radius:50%;border:3px solid #ffe9a8;background:radial-gradient(circle at 50% 30%,#e8894a,#7a2440 75%);font:bold 25px/36px Arial;text-align:center}
++.card strong {position:absolute;inset:0;display:grid;place-items:center;border-radius:10px;background:#0d1228b8;font-size:18px}
++.card.ready {translate:0 -10px;box-shadow:0 0 16px #ffd76a,0 5px #1420399e}
++.card.poor {filter:brightness(.6) saturate(.6)}
++.card.poor i {color:#ff9c8e}
++.card.held {z-index:3;transform:translateY(-26px);transition:none}
++.card.out {opacity:.75}
++@keyframes deal {from {opacity:0;translate:90px 30px}}
++.again {position:relative;width:104px;height:80px;margin-bottom:22px;border-radius:16px;align-content:center;gap:4px}
++.again b {font-size:19px}
++.again .pile {font-size:15px;color:#cfd9f5}
++.again .cost {position:absolute;left:-10px;top:-12px;width:32px;height:32px;border-radius:50%;border:2px solid #ffe9a8;background:#8e3143;font:bold 19px/27px Arial;text-align:center}
++.again.cool {filter:brightness(.6)}
++#detail {position:absolute;bottom:212px;left:50%;translate:-50% 0;width:760px;padding:12px 22px;border:2px solid #ffdf99;border-radius:16px;background:#17213ff0;text-align:center;pointer-events:none}
++#detail b {font-size:23px;color:#ffe593}
++#detail p {margin:5px 0;font-size:18px;line-height:25px}
++#detail small {font-size:16px;color:#bfe6ff}
++.member em {position:absolute;left:50%;top:-14px;translate:-50% 0;padding:0 8px;border-radius:9px;background:var(--ink);color:#1b1730;font-style:normal;font-size:15px;line-height:22px;white-space:nowrap}
++.valley .member {margin-top:8px}
++#picker {position:absolute;bottom:200px;left:50%;translate:-50% 0;width:900px;display:grid;grid-template-columns:repeat(3,1fr);gap:11px;padding:12px 18px 18px;border:3px solid #ffdf99;border-radius:22px;background:#17213ff2;pointer-events:auto}
++#picker p {grid-column:1/-1;margin:0;text-align:center;font-size:23px;color:#ffe593}
++#picker .all {position:absolute;right:16px;top:9px;width:150px;height:38px;border-radius:19px;font-size:17px}
++#picker .choice {display:block;min-height:92px;padding:8px 12px;border-radius:14px;border-color:var(--ink);text-align:left}
++#picker .choice b {display:block;font-size:24px;color:var(--ink)}
++#picker .choice small {display:block;margin-top:3px;font-size:16px;line-height:21px}
++#picker .choice.on {box-shadow:0 0 0 4px var(--ink);background:linear-gradient(#4b5f90,#27385f)}
++.valley #tools #mode {width:158px;font-size:21px;letter-spacing:0;white-space:nowrap}
++.valley #tools #mode:before {display:none}
++.valley #meter {left:446px;right:446px;top:109px;bottom:auto;height:10px}
++.valley #meter span,.valley #meter b {bottom:auto;top:12px;font-size:18px}
++.valley #message {top:146px}
++.valley #stage.danger ~ #message {top:146px;bottom:auto;font-size:22px;padding:9px 30px}
++.valley #stage.danger ~ #message:not([hidden]) ~ #meter :is(span,b) {visibility:visible}
+diff --git a/src/scroll/runtime.ts b/src/scroll/runtime.ts
+index 4cf4326..9637a5e 100644
+--- a/src/scroll/runtime.ts
++++ b/src/scroll/runtime.ts
+@@ -1,7 +1,5 @@
+ import { PORTRAIT_FOCUS } from '../data/portraitFocus';
+ import { PORTRAIT_W } from '../data/portraits';
+-import { normal } from '../core/valleyEffects';
+-import { waitFor } from '../core/valleyPowers';
+ import { FIXED_DT } from '../data/balance';
+ import { FOES, GATES, PACE, PARTY, PERKS, type ValleyHero, type ValleyStage } from '../data/scroll';
+ import { BOSS_MOVE } from '../data/bossMoves';
+@@ -12,13 +10,19 @@ import { ScrollBattle, clamp, type Point } from '../core/scrollBattle';
+ import { loadMeadow, url, type MeadowSound } from './assets';
+ import { MeadowView } from './view';
+ import { ValleyView } from './valleyView';
+-import { drawPower, fireReleaseVerdict } from '../ui/aimFine';
++import { CardHand } from './cardHand';
++import { CARDS } from '../data/valleyCards';
++import { STYLES, type BattleStyle } from '../data/battleStyles';
+ 
+ const setText = (el: Element, text: string) => { if (el.textContent !== text) el.textContent = text; };
+ const width = (el: Element, ratio: number) => { (el as HTMLElement).style.width = Math.round(ratio * 100) + '%'; };
+ const fmt = (s: number) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+ 
++/** 前の戦闘で選んだ指示を引き継ぐ（英雄IDごとの作戦と、技をオートに任せるか） */
++export interface OrderMemory { styles: Partial<Record<string, BattleStyle>>; skillAuto: boolean; save?: () => void }
++
+ interface MeadowOptions {
++  orders?: OrderMemory;
+   root: Document | ShadowRoot;
+   valley: boolean;
+   sound: Pick<MeadowSound, 'enabled' | 'play' | 'sound'>;
+@@ -31,7 +35,7 @@ interface MeadowOptions {
+ }
+ 
+ /** 単体版とホームの試遊で、同じ戦場・操作・ダメージ表示を使う。 */
+-export async function mountMeadow({ root, valley, sound, signal, home, fps, stage, backLabel, finish }: MeadowOptions) {
++export async function mountMeadow({ root, valley, sound, signal, home, fps, stage, backLabel, finish, orders = { styles: {}, skillAuto: false } }: MeadowOptions) {
+   const byId = (id: string) => root.getElementById(id)!;
+   const button = (id: string) => byId(id) as HTMLButtonElement;
+   const field = byId('field') as HTMLCanvasElement;
+@@ -46,16 +50,11 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+   byId('world').classList.toggle('valley', valley);
+   let battle = new ScrollBattle(valley,stage);
+   const view = valley ? new ValleyView(context, art, stage?.land, stage) : new MeadowView(context, art);
+-  const stick = byId('stick');
+-  let finger: number | undefined;
+-  const vertical = new Set<string>();
++  let bar: CardHand | undefined;
+   let paused = false, started = false, previous = 0, rest = 0, icon = -1, screen = '';
+   let message = '', until = 0;
+   let aim: Point | undefined;
+-  let aimTouch: number | undefined, aimSlot: number | undefined;
+-  let pull: { id: number; x: number; y: number; owner: number; tapped?: number; button: boolean; drawn: boolean; fire?: boolean; step?: number } | undefined;
+-  // 発射ボタン（右手）を押している指と、離した時刻（DECISIONS 717）。
+-  let fireTouch: number | undefined, fireUpAt: number | undefined;
++  let aimTouch: number | undefined;
+   // 連鎖のスロー、当たった瞬間の止まり、決着の演出（実時間の秒）。
+   let slowFor = 0, stopFor = 0, finale = 0;
+   const downs: string[] = [];
+@@ -70,7 +69,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+     const el = document.createElement('button');
+     el.className = 'member';
+     el.dataset.hero = p.id;
+-    el.setAttribute('aria-label', p.name + 'を操作');
++    el.setAttribute('aria-label', p.name + (valley ? 'の作戦を選ぶ' : 'を操作'));
+     el.innerHTML = '<span class="crop"></span><span class="hp"><i></i></span><b>' + p.name + '</b>';
+     if (p.level) { const level=document.createElement('small'); level.textContent='Lv.'+p.level; el.append(level); }
+     const portrait = art.images['face' + p.id].cloneNode() as HTMLImageElement;
+@@ -81,13 +80,14 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+     portrait.style.top = 39 - y * zoom + 'px';
+     portrait.alt = '';
+     el.querySelector('.crop')!.append(portrait);
++    if (valley) el.append(document.createElement('em'));
+     byId('party').append(el);
+-    el.onclick = () => select(i);
++    el.onclick = () => { if (bar) { start(); bar.open(i); } else select(i); };
+     return el;
+   });
+   (byId('attack').firstElementChild as HTMLImageElement).src = art.images.sword.src;
+   function size() {
+-    cancelPull();
++    bar?.cancel();
+     const factor = window.innerWidth / 1280;
+     const height = Math.round(window.innerHeight / factor);
+     field.height = clamp(height, 570, 870);
+@@ -113,10 +113,10 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+   function downText(by: Downed) {
+     const who = foeName(by.sprite, by.boss);
+     switch (by.how) {
+-      case 'melee': return [who + 'の攻撃', '近づかれたら回避で離れよう'];
+-      case 'rush': return [who + 'の突進', '赤い線が伸びたら横へよけよう'];
+-      case 'lob': return [who + 'の投げ弾', '足元に出る円から出よう'];
+-      case 'shot': return [who + 'の飛び道具', '構えが見えたら回避でよけよう'];
++      case 'melee': return [who + 'の攻撃', '「守る」の仲間に引きつけてもらおう'];
++      case 'rush': return [who + 'の突進', '「遠くから」なら横へよけられる'];
++      case 'lob': return [who + 'の投げ弾', '「遠くから」なら着弾前によけられる'];
++      case 'shot': return [who + 'の飛び道具', '早めに回復か守りのカードを切ろう'];
+       case 'sig': return [who + 'の' + (stage?.warning ?? '大技'), BOSS_MOVE.sig.hint];
+       default: return [who + 'の' + BOSS_MOVE[by.how].name, BOSS_MOVE[by.how].hint];
+     }
+@@ -146,11 +146,9 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+     haptic(feel);
+   }
+   function clearControls() {
+-    cancelPull();
++    bar?.cancel();
+     left.clear(); right.clear(); hits.clear();
+-    vertical.clear(); finger = undefined; battle.depthAxis = 0;
+-    stick.firstElementChild!.removeAttribute('style');
+-    aimTouch = undefined; aimSlot=undefined; aim = undefined;
++    aimTouch = undefined; aim = undefined;
+     battle.axis = 0; battle.attacking = false;
+     root.querySelectorAll('.press').forEach(el => el.classList.remove('press'));
+   }
+@@ -159,16 +157,38 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+     started = true;
+     if (home) byId('trial-back').hidden = true;
+     sound.play(true);
+-    announce(valley ? '右の発射ボタンを押しながら、別の指で引いて離すと発射！' : '顔をタップして操作を切り替えよう', 3.4);
++    announce(valley ? '戦いはオート。カードを切って技を出そう！' : '顔をタップして操作を切り替えよう', 3.4);
++  }
++  /** 覚えておいた作戦を戦闘の始まりに伝える（入力として記録し、再計算でも同じになる） */
++  function applyOrders() {
++    if (!valley) return;
++    battle.input({ kind:'cards' });
++    battle.input({ kind:'skillAuto', on:orders.skillAuto });
++    for (const h of battle.heroes) battle.input({ kind:'style', index:h.index, style:orders.styles[h.def.id] ?? 'balance' });
++  }
++  function toggleSkills() {
++    if (!playing()) return;
++    start();
++    orders.skillAuto = !battle.skillAuto;
++    battle.input({ kind:'skillAuto', on:orders.skillAuto });
++    orders.save?.();
++    sound.sound('select');
++    announce(orders.skillAuto ? 'カードもおまかせ。自分で切ってもよい' : 'カードは自分で切る', 2.2);
++  }
++  function redraw() {
++    if (!battle.cards || battle.cards.energy < CARDS.redraw) { announce('エナジーが足りない', 1.4); return; }
++    battle.input({ kind:'redraw' });
++    sound.sound('select');
+   }
++  const playing = () => !paused && !battle.choosing && battle.state === 'play';
+   function select(i: number) {
+     if (paused || battle.choosing || battle.state !== 'play' || (i >= 0 && !battle.heroes[i]?.hp)) return;
+     start(); clearControls(); battle.input({kind:'select',index:i}); sound.sound('select');
+-    announce(i < 0 ? '全員オート' : party[i].name + (valley ? 'を操作　攻撃ボタンを引いて強さを調整' : 'を操作　攻撃は長押し・大技はドラッグで照準'), 2.7);
++    announce(i < 0 ? '全員オート' : party[i].name + 'を操作　攻撃は長押し・大技はドラッグで照準', 2.7);
+   }
+   function restart() {
+     clearControls();
+-    battle = new ScrollBattle(valley,stage); nextLinkSound=0; view.reset();
++    battle = new ScrollBattle(valley,stage); applyOrders(); nextLinkSound=0; view.reset();
+     slowFor = stopFor = finale = 0; downs.length = 0; guardTold = false;
+     byId('banner').hidden = byId('cutin').hidden = true;
+     started = false; paused = false; rest = 0; icon = -1; start(); overlay();
+@@ -189,23 +209,18 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+     if (next === 'play') return;
+     const buttons: [string, () => void][] = [];
+     if (next === 'paused') {
+-      const movement = valley ? '左スティックで前後左右に移動' : '下矢印で足場から降りる';
+-      const keys = valley ? '矢印で移動　空白でジャンプ' : '← → 移動　↑ ジャンプ';
+-      panel.innerHTML = '<h1>ひとやすみ</h1><p>左上の仲間をタップで交代。「手動」を押すと全員オート</p>' +
+-        (valley ? '<p>キャラか攻撃ボタンを引いて、反対方向へ通常攻撃</p><p>短く引けば素早く、長く引けば強く。指を戻すと取消</p><p>仲間を通すと連鎖。2人通すとさらに威力＋25％</p>' : '<p>攻撃は長押し</p>') +
+-        '<p>技は狙って離すか、タップで発動</p><p>' + movement + '。回避中は無敵</p>' +
+-        (home ? '' : '<p>1〜3 交代　0 オート　' + keys + '</p><p>Z 攻撃　V 技2　X 大技　C 回避　Esc 一時停止</p>');
+-      const kit=g.hero.def.kit;
+-      if(kit) {
+-        const detail=document.createElement('p');
+-        detail.className='kit';
+-        detail.textContent=g.hero.def.name+'　'+kit.moves.map(m=>m.name+' Lv'+m.level).join('　');
+-        panel.append(detail);
+-        if(kit.passive) {
+-          const passive=document.createElement('p');
+-          passive.textContent=kit.passive;
+-          panel.append(passive);
+-        }
++      panel.innerHTML = '<h1>ひとやすみ</h1>' + (valley
++        ? '<p>戦いはオート。エナジーを払ってカードを切ると、その仲間が技を出す</p>' +
++          '<p>カードはタップで自動の狙い、戦場へ引っ張ると場所を狙える。長押しで説明</p>' +
++          '<p>左上の仲間を押すと「作戦」を選べる。技が仲間を通ると連鎖</p>'
++        : '<p>左上の仲間をタップで交代。「手動」を押すと全員オート</p><p>攻撃は長押し。技は狙って離すか、タップで発動</p><p>下矢印で足場から降りる。回避中は無敵</p>') +
++        (home ? '' : valley ? '<p>1〜5 カードを切る　R 引き直し　Esc 一時停止</p>'
++          : '<p>1〜3 交代　0 オート　← → 移動　↑ ジャンプ</p><p>Z 攻撃　X 大技　C 回避　Esc 一時停止</p>');
++      if (valley) for (const h of g.heroes) if (h.def.kit?.passive) {
++        const line = document.createElement('p');
++        line.className = 'kit';
++        line.textContent = h.def.name + '　' + h.def.kit.passive;
++        panel.append(line);
+       }
+       buttons.push(['最初から', restart], ['続ける', pause]);
+     } else if (next === 'perk') {
+@@ -238,40 +253,18 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+     panel.append(footer);
+   }
+ 
++  function drawIcon(canvas: HTMLCanvasElement, id: string) {
++    const c=canvas.getContext('2d')!;
++    c.clearRect(0,0,96,96);
++    const single=art.images['icon:'+id];
++    if(single) { c.drawImage(single,0,0,96,96); return; }
++    const k=icons.ids.indexOf(id);
++    if(k>=0) c.drawImage(art.images.skills,k%icons.cols*icons.size,Math.floor(k/icons.cols)*icons.size,icons.size,icons.size,0,0,96,96);
++  }
+   function updateIcon() {
+-    const i=battle.selected,h=battle.hero,kit=h.def.kit;
+-    const key=i+(h.form?10:0);
+-    if(icon===key) return;
+-    icon=key;
+-    if(kit) {
+-      byId('attack').querySelector('img')!.hidden=true;
+-      byId('skill2').hidden=kit.moves.length<3;
+-      kit.moves.forEach((move,index)=>{
+-        const m=index===0 ? normal(h)! : move;
+-        const el=byId(index===0?'attack':index===kit.moves.length-1?'skill':'skill2');
+-        const canvas=el.querySelector('canvas')!;
+-        canvas.hidden=false;
+-        const c=canvas.getContext('2d')!;
+-        c.clearRect(0,0,96,96);
+-        const single=art.images['icon:'+m.icon];
+-        if(single) c.drawImage(single,0,0,96,96);
+-        else {
+-          const k=icons.ids.indexOf(m.icon);
+-          c.drawImage(art.images.skills,k%icons.cols*icons.size,Math.floor(k/icons.cols)*icons.size,icons.size,icons.size,0,0,96,96);
+-        }
+-        const label=el.querySelector('small')!;
+-        label.hidden=false;
+-        setText(label,m.name);
+-        label.classList.toggle('long',m.name.length>6);
+-        el.setAttribute('aria-label',m.name+' Lv'+m.level);
+-      });
+-      return;
+-    }
+-    if (valley) {
+-      const image = byId('attack').querySelector('img')!;
+-      image.src = art.images[party[i].basic === 'slash' ? 'sword' : party[i].basic].src;
+-      image.classList.toggle('arrow',party[i].basic === 'arrow');
+-    }
++    const i=battle.selected;
++    if(icon===i) return;
++    icon=i;
+     const c = byId('skill').querySelector('canvas')!.getContext('2d')!;
+     c.clearRect(0, 0, 96, 96);
+     const special = art.images['art'+party[i].id] ?? (party[i].id === 'shino' ? art.images.iai : undefined);
+@@ -288,18 +281,23 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+     byId('start').hidden = started;
+     byId('meter').hidden = !started;
+     byId('pad').hidden = byId('actions').hidden = !g.manual;
+-    byId('world').classList.toggle('manual', g.manual);
+-    byId('fire').classList.toggle('press', fireTouch !== undefined);
++    byId('command').hidden = !bar || !started;
+     if (bannerUntil && performance.now() > bannerUntil && g.state === 'play') { byId('banner').hidden = true; bannerUntil = 0; }
+     if (cutinUntil && performance.now() > cutinUntil) { byId('cutin').hidden = true; cutinUntil = 0; }
+-    byId('mode').classList.toggle('manual', g.manual);
+-    setText(byId('mode'), g.manual ? '手動' : 'AUTO');
+-    byId('mode').setAttribute('aria-label', g.manual ? '全員をオートにする' : '手動操作にする');
++    const own = valley ? !g.skillAuto : g.manual;
++    byId('mode').classList.toggle('manual', own);
++    setText(byId('mode'), valley ? own ? '自分で切る' : 'おまかせ' : own ? '手動' : 'AUTO');
++    byId('mode').setAttribute('aria-label', valley ? own ? 'カードをおまかせにする' : 'カードを自分で切る' : own ? '全員をオートにする' : '手動操作にする');
++    bar?.update();
+     members.forEach((el, i) => {
+       const h = g.heroes[i];
+       el.disabled = !h.hp;
+       el.classList.toggle('selected', g.manual && i === g.selected);
+-      el.classList.toggle('ready',h.def.kit ? !g.powers.reason(h,h.def.kit.moves.length-1) : !h.skill);
++      el.classList.toggle('ready', !valley && !h.skill);
++      if (valley) {
++        const chip = el.querySelector('em')!, style = STYLES[h.style];
++        setText(chip, style.name); chip.style.setProperty('--ink', style.color);
++      }
+       width(el.querySelector('i')!, h.hp / h.maxHp);
+     });
+     byId('stage').classList.toggle('danger', !!g.boss);
+@@ -313,34 +311,16 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+     setText(byId('meter').querySelector('b')!, '撃破 ' + g.kills + ' / ' + g.enemies.length);
+     const msg = byId('message');
+     // 奥側から跳ぶと頭が説明欄に届く。ボス予告は地面の円と併せて残す。
+-    const aiming = g.holding >= 0 && !g.sight;
+-    msg.hidden = !g.sight && !aiming && !g.warning && (g.time >= until || (valley && g.heroes.some(h => h.hp && h.z > 64)));
+-    msg.classList.toggle('warning', !!g.warning && !g.sight);
+-    msg.classList.toggle('drawing', !!g.sight);
+-    if (g.sight) {
+-      const { owner, strength } = g.sight;
+-      const percent = Math.round(strength*100) + '%';
+-      msg.style.setProperty('--power',percent);
+-      msg.style.setProperty('--ink',party[owner].color);
+-      const count = g.links.path(g.sight).length;
+-      const label = count===2 ? '2連鎖！' : count ? '連鎖' : g.heroes[owner].recover > .1 ? '次の一撃' : g.sight.gravity ? '山なり' : '通常攻撃';
+-      setText(msg, party[owner].name + '　' + label + '　強さ ' + percent + '　戻すと取消');
+-    } else if (aiming) setText(msg, party[g.holding].name + '　別の指で引いて、離すと発射　（スロー中）');
+-    else if (!msg.hidden) setText(msg, g.warning ? (stage ? (g.move === 'sig' ? stage.warning + (g.sweep ? '　ジャンプで回避' : '　赤い円から離れよう')
++    msg.hidden = bar?.picking !== undefined || bar?.holding || (!g.warning && (g.time >= until || (valley && g.heroes.some(h => h.hp && h.z > 64))));
++    msg.classList.toggle('warning', !!g.warning);
++    if (!msg.hidden) setText(msg, g.warning ? (stage ? (g.move === 'sig' ? stage.warning + '　' + BOSS_MOVE.sig.hint
+       : BOSS_MOVE[g.move].name + '　' + BOSS_MOVE[g.move].hint) : valley && g.gate ? '赤い円の外へ逃げよう' : GATES[g.gate].warning) : message);
+     if (g.manual) {
+       updateIcon();
+-      const count=g.hero.def.kit?.moves.length??0;
+-      for(let i=0;i<(count||1);i++) {
+-        const el=byId(!count||i===count-1?'skill':i===0?'attack':'skill2');
+-        const cool=el.querySelector('strong')!;
+-        const seconds=count ? waitFor(g.hero,i) : g.hero.skill;
+-        const label=seconds>0 ? String(Math.ceil(seconds)) : count ? g.powers.reason(g.hero,i) : '';
+-        cool.hidden=!label;
+-        setText(cool,label);
+-        cool.classList.toggle('condition',!!label&&!seconds);
+-        el.classList.toggle('cool',!!label);
+-      }
++      const cool=byId('skill').querySelector('strong')!;
++      cool.hidden=!g.hero.skill;
++      setText(cool,String(Math.ceil(g.hero.skill)));
++      byId('skill').classList.toggle('cool',!!g.hero.skill);
+       byId('dash').classList.toggle('cool', g.hero.dash > 0);
+     }
+     overlay();
+@@ -354,95 +334,16 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+ 
+   button('go').onclick = start;
+   button('pause').onclick = pause;
+-  button('mode').onclick = () => select(battle.manual ? -1 : battle.selected);
++  button('mode').onclick = () => { if (valley) toggleSkills(); else select(battle.manual ? -1 : battle.selected); };
+   button('sound').onclick = () => { sound.enabled = !sound.enabled; sound.play(started && !paused && battle.state === 'play'); soundIcon(); };
+   const point = (e: PointerEvent): [number,number] => [e.clientX * 1280 / window.innerWidth, e.clientY * field.height / window.innerHeight];
+-  function releaseHold() {
+-    if (battle.holding >= 0 && battle.state === 'play') battle.input({kind:'hold',index:-1});
+-  }
+-  function cancelPull() {
+-    const held = pull?.drawn || pull?.fire;
+-    pull = undefined;
+-    battle.sight = undefined;
+-    byId('attack').classList.remove('press');
+-    if (held && fireTouch === undefined) releaseHold();
+-  }
+-  function aimer() {
+-    const i = battle.heroes[battle.selected]?.hp ? battle.selected : battle.heroes.findIndex(h => h.hp > 0);
+-    return i;
+-  }
+-  function bindPull(el: HTMLElement, attackButton: boolean) {
+-    el.onpointerdown = e => {
+-      if (aimTouch !== undefined || pull || paused || battle.choosing || battle.state !== 'play') return;
+-      const [x,y] = point(e);
+-      // 発射ボタンを押している間は、どこからでも引ける（左手で弓を引く）。
+-      const fire = valley && started && fireTouch !== undefined && !attackButton;
+-      const tapped = attackButton || fire ? undefined : view.pick(battle,x,y)?.index;
+-      if (!started || !valley) {
+-        if (tapped !== undefined) select(tapped);
+-        return;
+-      }
+-      e.preventDefault();
+-      el.setPointerCapture(e.pointerId);
+-      if (attackButton) el.classList.add('press');
+-      const owner = fire ? (battle.holding >= 0 ? battle.holding : aimer()) : tapped ?? battle.selected;
+-      pull = { id:e.pointerId, x, y, owner, tapped, button:attackButton, drawn:false, fire, step:0 };
+-    };
+-    el.onpointermove = e => {
+-      if (!pull || pull.id !== e.pointerId) return;
+-      const [x,y] = point(e);
+-      const dx = pull.x-x, dd = y-pull.y;
+-      const power = drawPower(Math.hypot(dx,dd));
+-      if (power && !pull.drawn) {
+-        pull.drawn = true;
+-        sound.sound('charge');
+-        if (!pull.fire) battle.input({kind:'hold',index:pull.owner});
+-      }
+-      // 引き絞りの手応え：半分と最大で指に小さく返す。
+-      const step = power >= 100 ? 2 : power >= 50 ? 1 : 0;
+-      if (step > (pull.step ?? 0)) haptic(step === 2 ? 'medium' : 'light');
+-      pull.step = step;
+-      battle.drawBasic(pull.owner, Math.atan2(dd,dx), power);
+-    };
+-    el.onpointerup = e => {
+-      if (!pull || pull.id !== e.pointerId) return;
+-      const { drawn, tapped, button, fire } = pull;
+-      if (drawn) {
+-        const cancel = fire && fireTouch === undefined && fireReleaseVerdict(fireUpAt, e.timeStamp) === 'cancel';
+-        const shot = battle.sight;
+-        if (shot && !cancel) {
+-          battle.input({kind:'draw',shot});
+-          haptic('medium');
+-          if (view instanceof ValleyView) view.shake(2);
+-        }
+-        pull = undefined; battle.sight = undefined; byId('attack').classList.remove('press');
+-        if (cancel || !shot) releaseHold();
+-        // 発射ボタンを押したままなら、続けて狙える。
+-        if (fireTouch !== undefined) battle.input({kind:'hold',index:aimer()});
+-        return;
+-      } else if (fire) { pull = undefined; return; }
+-      else if (button) battle.input({kind:'attack'});
+-      else if (tapped !== undefined) select(tapped);
+-      cancelPull();
+-    };
+-    el.onpointercancel = el.onlostpointercapture = e => {
+-      if (pull?.id === e.pointerId) cancelPull();
+-    };
+-  }
+-  const fireButton = byId('fire');
+-  fireButton.onpointerdown = e => {
+-    if (!valley || paused || battle.choosing || battle.state !== 'play' || fireTouch !== undefined) return;
+-    e.preventDefault(); fireButton.setPointerCapture(e.pointerId);
+-    start();
+-    fireTouch = e.pointerId; fireUpAt = undefined;
+-    const i = aimer();
+-    if (i >= 0) battle.input({kind:'hold',index:i});
+-    haptic('light');
+-  };
+-  fireButton.onpointerup = fireButton.onpointercancel = fireButton.onlostpointercapture = e => {
+-    if (fireTouch !== e.pointerId) return;
+-    fireTouch = undefined; fireUpAt = e.timeStamp;
+-    if (!pull?.drawn) { if (pull?.fire) pull = undefined; releaseHold(); }
++  field.onpointerdown = e => {
++    if (!playing()) return;
++    const hero = view.pick(battle,...point(e));
++    if (bar) {
++      // 仲間を直接押しても作戦を選べる。それ以外の場所なら一覧を閉じる。
++      if (hero && started) bar.open(hero.index); else bar.close();
++    } else if (hero) select(hero.index);
+   };
+   button('view').onclick = () => {
+     if (!(view instanceof ValleyView)) return;
+@@ -450,32 +351,9 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+     button('view').classList.toggle('wide', view.wide);
+     setText(button('view'), view.wide ? '広' : '近');
+   };
+-  bindPull(field,false);
+-
+-  function tilt(e: PointerEvent) {
+-    if (e.pointerId !== finger) return;
+-    const rect = stick.getBoundingClientRect();
+-    const x = (e.clientX - rect.left - rect.width / 2) / rect.width * 3.2;
+-    const y = (e.clientY - rect.top - rect.height / 2) / rect.height * 3.2;
+-    const length = Math.hypot(x,y);
+-    const scale = length < .16 ? 0 : 1 / Math.max(1,length);
+-    battle.axis = x * scale; battle.depthAxis = -y * scale;
+-    (stick.firstElementChild as HTMLElement).style.transform = 'translate(' + battle.axis * 50 + 'px,' + -battle.depthAxis * 50 + 'px)';
+-  }
+-  stick.onpointerdown = e => {
+-    if (finger !== undefined) return;
+-    e.preventDefault(); stick.setPointerCapture(e.pointerId); finger = e.pointerId; tilt(e);
+-  };
+-  stick.onpointermove = tilt;
+-  stick.onpointerup = stick.onlostpointercapture = stick.onpointercancel = e => {
+-    if (finger !== e.pointerId) return;
+-    finger = undefined; stick.firstElementChild!.removeAttribute('style');
+-    battle.axis = 0; battle.depthAxis = 0;
+-  };
+ 
+   function action(key: string, id: number, down: boolean) {
+     if (paused || battle.choosing || battle.state !== 'play') return;
+-    if (down && pull) return;
+     if (down && !battle.manual) select(battle.selected);
+     const g = battle;
+     const holds = key === 'left' ? left : key === 'right' ? right : key === 'attack' ? hits : null;
+@@ -483,40 +361,33 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+       if (down) holds.add(id); else holds.delete(id);
+       if (key === 'attack' && down) g.input({kind:'attack'});
+       byId(key).classList.toggle('press', !!holds.size);
+-      if (finger === undefined) g.axis = Number(!!right.size) - Number(!!left.size);
++      g.axis = Number(!!right.size) - Number(!!left.size);
+       g.attacking = !!hits.size;
+     } else if (down) {
+       if (key === 'jump' || key === 'down') {
+         if (g.hero.grounded) sound.sound('jump');
+         g.input({kind:key});
+       } else if (key === 'dash') g.input({kind:'dodge'});
+-      else if ((key==='skill'||key==='skill2') && aimTouch===undefined) {
+-        const kit=g.hero.def.kit;
+-        if(key==='skill2' && (!kit||kit.moves.length<3)) return;
+-        const slot=kit ? (key==='skill2'?1:kit.moves.length-1) : undefined;
+-        if(slot!==undefined ? g.powers.reason(g.hero,slot) : g.hero.skill) return;
+-        aimSlot=slot; aimTouch=id;
+-        aim=g.aim(g.hero,undefined,slot);
++      else if (key==='skill' && aimTouch===undefined) {
++        if(g.hero.skill) return;
++        aimTouch=id;
++        aim=g.aim(g.hero);
+       }
+-    } else if ((key==='skill'||key==='skill2') && aimTouch===id) {
+-      g.input({kind:'skill',slot:aimSlot,at:aim}); aim=undefined; aimSlot=undefined; aimTouch=undefined;
++    } else if (key==='skill' && aimTouch===id) {
++      g.input({kind:'skill',at:aim}); aim=undefined; aimTouch=undefined;
+     }
+   }
+ 
+-  for (const key of ['left', 'right', 'down', 'jump', 'dash', 'attack', 'skill', 'skill2']) {
++  for (const key of ['left', 'right', 'down', 'jump', 'dash', 'attack', 'skill']) {
+     const el = byId(key);
+-    if (valley && key === 'attack') {
+-      bindPull(el,true);
+-      continue;
+-    }
+     el.onpointerdown = e => {
+       e.preventDefault(); el.setPointerCapture(e.pointerId);
+       action(key, e.pointerId, true);
+     };
+     el.onpointermove = e => {
+-      if (aimTouch === e.pointerId && (key==='skill'||key==='skill2')) {
++      if (aimTouch === e.pointerId && key==='skill') {
+         const box = el.getBoundingClientRect();
+-        aim = battle.aim(battle.hero, e.clientY < box.top || e.clientX < box.left ? view.screenToWorld(...point(e)) : undefined,aimSlot);
++        aim = battle.aim(battle.hero, e.clientY < box.top || e.clientX < box.left ? view.screenToWorld(...point(e)) : undefined);
+       }
+     };
+     el.onpointerup = e => action(key, e.pointerId, false);
+@@ -526,25 +397,17 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+     };
+   }
+   const keys: Record<string, string> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump', Space: 'jump',
+-    ArrowDown: 'down', KeyZ: 'attack', KeyX: 'skill', KeyV:'skill2', KeyC: 'dash' };
+-  function depthKey(code: string, down: boolean) {
+-    if (!valley || (code !== 'ArrowUp' && code !== 'ArrowDown')) return false;
+-    if (paused || battle.choosing || battle.state !== 'play') return true;
+-    if (down && !battle.manual) select(battle.selected);
+-    if (down) vertical.add(code); else vertical.delete(code);
+-    battle.depthAxis = Number(vertical.has('ArrowUp')) - Number(vertical.has('ArrowDown'));
+-    return true;
+-  }
++    ArrowDown: 'down', KeyZ: 'attack', KeyX: 'skill', KeyC: 'dash' };
+   window.addEventListener('keydown', e => {
+     if (e.repeat) return;
+-    if (depthKey(e.code,true)) { e.preventDefault(); return; }
+     if (e.code === 'Escape') pause();
+     else if (e.code === 'Enter' && !started) start();
++    else if (valley) { if (/^Digit[1-5]$/.test(e.code)) bar?.press(Number(e.code.slice(-1)) - 1); else if (e.code === 'KeyR' && playing()) redraw(); }
+     else if (/^Digit[0-3]$/.test(e.code)) select(Number(e.key) - 1);
+     else if (keys[e.code]) { e.preventDefault(); action(keys[e.code], -1, true); }
+   }, { signal });
+   window.addEventListener('keyup', e => {
+-    if (!depthKey(e.code,false) && keys[e.code]) action(keys[e.code], -1, false);
++    if (!valley && keys[e.code]) action(keys[e.code], -1, false);
+   }, { signal });
+   const autoPause = () => { if (started && !paused && battle.state === 'play') pause(); };
+   window.addEventListener('blur', autoPause, { signal });
+@@ -590,7 +453,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+           announce(line + 'でダウン　' + tip, 2.6);
+           haptic('failure');
+         } break;
+-        case 'guard': if (!guardTold) { guardTold = true; announce('盾で防がれた！　山なりで上から、または後ろから', 2.4); } break;
++        case 'guard': if (!guardTold) { guardTold = true; announce('盾で防がれた！　弓や魔法の山なりなら通る', 2.4); } break;
+         case 'number':
+           if (e.damage && 'stats' in e.damage.target) {
+             const t = e.damage.target, heavy = e.damage.critical || e.n >= t.maxHp*.12 || t.hp <= 0;
+@@ -634,20 +497,45 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
+       overlay(); return;
+     }
+     if (!paused) {
+-      // 狙う間は止めずにスロー。連鎖の発動は少しスロー、当たった瞬間はごく短く止める。
++      // 作戦や札を選ぶ間は止めずにスロー。連鎖の発動は少しスロー、当たった瞬間はごく短く止める。
+       slowFor = Math.max(0, slowFor - dt);
+-      const aiming = battle.sight || battle.holding >= 0;
+-      let scale = aim ? .24 : aiming ? PACE.aimSlow : slowFor > 0 ? .35 : 1;
++      let scale = aim ? .24 : bar && (bar.picking !== undefined || bar.holding) ? PACE.aimSlow : slowFor > 0 ? .35 : 1;
+       if (stopFor > 0) { stopFor = Math.max(0, stopFor - dt); scale = 0; }
+       if (started) {
+         rest += dt * scale;
+         while (rest >= FIXED_DT && battle.state === 'play') { step(); rest -= FIXED_DT; }
+       }
+-      if (view instanceof ValleyView) { view.aimSlot = aimSlot; view.draw(battle, dt * scale, aim, dt); }
++      if (view instanceof ValleyView) {
++        const card = bar?.dragged;
++        view.aimHero = card?.hero; view.aimSlot = card?.slot;
++        view.draw(battle, dt * scale, bar?.aim, dt);
++      }
+       else view.draw(battle, dt * scale, aim);
+       hud();
+     }
+   }
++  if (valley) bar = new CardHand({
++    root: byId('command'), battle: () => battle, ready: playing,
++    face: i => members[i].querySelector('.crop')!.cloneNode(true) as HTMLElement,
++    icon: (canvas, move) => drawIcon(canvas, move.icon),
++    style: (index, style) => {
++      battle.input({ kind:'style', index, style });
++      orders.styles[party[index].id] = style;
++      orders.save?.();
++      sound.sound('select');
++      announce(party[index].name + '　' + STYLES[style].name + '：' + STYLES[style].info, 2.2);
++    },
++    ground: e => view.screenToWorld(...point(e)),
++    play: (card, at) => {
++      battle.input({ kind:'card', id:card.id, at });
++      sound.sound('charge');
++      haptic('medium');
++    },
++    redraw,
++    refuse: reason => { sound.sound('select'); announce(reason === 'エナジー不足' ? 'エナジーが足りない' : 'まだ使えない：' + reason, 1.4); },
++    sound: () => sound.sound('select'),
++  });
++  applyOrders();
+   size(); soundIcon(); hud();
+   byId('loading').hidden = true;
+   byId('world').hidden = false;
+diff --git a/src/scroll/trial.ts b/src/scroll/trial.ts
+index ab1ee58..f3a9a1d 100644
+--- a/src/scroll/trial.ts
++++ b/src/scroll/trial.ts
+@@ -1,14 +1,26 @@
+ import html from '../../scroll.html?raw';
+ import css from './meadow.css?inline';
+ import { audio } from '../audio/audio';
+-import { settings } from '../ui/settings';
++import { saveSettings, settings } from '../ui/settings';
++import { isStyle } from '../data/battleStyles';
+ import { battleDetail } from '../ui/power';
+-import { mountMeadow } from './runtime';
++import { mountMeadow, type OrderMemory } from './runtime';
+ import type { MeadowSound } from './assets';
+ 
+ import type { ValleyStage } from '../data/scroll';
+ import type { ScrollBattle } from '../core/scrollBattle';
+ 
++/** 選んだ作戦を端末の設定に残し、次の戦闘でも使う（DECISIONS 720） */
++function orderMemory(): OrderMemory {
++  const old = settings.valleyOrders;
++  const memory: OrderMemory = {
++    skillAuto: old?.skillAuto === true,
++    styles: Object.fromEntries(Object.entries(old?.styles ?? {}).filter(([, v]) => isStyle(v))) as OrderMemory['styles'],
++    save() { settings.valleyOrders = { styles: { ...memory.styles }, skillAuto: memory.skillAuto }; saveSettings(); },
++  };
++  return memory;
++}
++
+ /** 戦闘中だけ別の描画面を載せる。体験版と途中離脱は結果を渡さない。 */
+ export function playValley(stage?: ValleyStage, backLabel = 'ホームへ'): Promise<ScrollBattle | undefined> {
+   const host = document.createElement('div');
+@@ -22,7 +34,7 @@ export function playValley(stage?: ValleyStage, backLabel = 'ホームへ'): Pro
+   back.id = 'trial-back';
+   back.textContent = '‹ '+backLabel;
+   root.append(style, ...page.body.children, back);
+-  if (!stage) root.querySelector('#start div')!.textContent = '顔をタップで手動操作　・　体験版の報酬は本編に引き継がれません';
++  if (!stage) root.querySelector('#start div')!.textContent = '戦いはオート。カードを切って技を出そう　・　体験版の報酬は本編に引き継がれません';
+   if (!settings.bgm && !settings.sfx) root.getElementById('sound')!.hidden = true;
+   document.body.append(host);
+ 
+@@ -37,7 +49,7 @@ export function playValley(stage?: ValleyStage, backLabel = 'ホームへ'): Pro
+     const home = () => close();
+     back.onclick = home;
+     void mountMeadow({
+-      root, home, valley: true, signal: controller.signal, stage, backLabel, finish: stage ? close : undefined,
++      root, home, valley: true, orders: orderMemory(), signal: controller.signal, stage, backLabel, finish: stage ? close : undefined,
+       fps: () => battleDetail().cap || 60,
+       // アプリでは既存の音量設定と iPhone の再生経路をそのまま使う。
+       sound: {
+@@ -108,7 +120,7 @@ export function openValleySession(backLabel: string, extraCss = ''): ValleySessi
+       return new Promise<ScrollBattle | undefined>(resolve => {
+         back.onclick = () => { clear(); resolve(undefined); };
+         void mountMeadow({
+-          root, valley: true, signal: c.signal, stage, backLabel,
++          root, valley: true, orders: orderMemory(), signal: c.signal, stage, backLabel,
+           home: () => { clear(); resolve(undefined); },
+           finish: (battle) => {
+             // 止まった戦場の絵は残す（次の戦闘を始めるか、閉じるまで）
+diff --git a/src/scroll/valleyView.ts b/src/scroll/valleyView.ts
+index 15b3552..d92d1a1 100644
+--- a/src/scroll/valleyView.ts
++++ b/src/scroll/valleyView.ts
+@@ -54,7 +54,8 @@ const breathFrames:Record<string,readonly number[]> = {
+ 
+ // 斜め上から投影した地面・ビルボード・照準はすべて同じカメラを使う。
+ export class ValleyView extends MeadowView {
+-  aimSlot?:number;
++  /** 引っ張っているカードの英雄と技 */
++  aimSlot?:number; aimHero?:number;
+   private readonly field?:ThreeField;
+   private readonly magic: ValleyMagic;
+   private readonly groundArt;
+@@ -653,12 +654,13 @@ export class ValleyView extends MeadowView {
+     this.fx=this.fx.filter(f=>f.age<.76);
+     if (!rendered) this.foreground(c,g,aim);
+     if (aim) {
+-      const move=this.aimSlot!==undefined ? g.hero.def.kit?.moves[this.aimSlot] : undefined;
+-      const start = project({...g.hero,z:g.hero.z+35},this.focus,this.ground);
++      const hero=g.heroes[this.aimHero??g.selected];
++      const move=this.aimSlot!==undefined ? hero.def.kit?.moves[this.aimSlot] : undefined;
++      const start = project({...hero,z:hero.z+35},this.focus,this.ground);
+       const p = project({...aim,z:0},this.focus,this.ground);
+       const breath=move?.w.breath;
+       if(breath) {
+-        const {x,depth}=g.hero,dx=aim.x-x,dd=(aim.depth??0)-depth;
++        const {x,depth}=hero,dx=aim.x-x,dd=(aim.depth??0)-depth;
+         const angle=Math.atan2(dd,dx),r=clamp(Math.hypot(dx,dd),breath.minRange,breath.maxRange);
+         c.beginPath();c.moveTo(start.x,start.y);
+         for(let j=-10;j<=10;j++) {
+@@ -668,7 +670,6 @@ export class ValleyView extends MeadowView {
+         }
+         c.closePath();c.fillStyle='#ffd05942';c.fill();c.strokeStyle='#ffe69c';c.lineWidth=3;c.stroke();
+       } else this.ring(aim,move?radiusFor(move):45,'#ffe97938','#fff6bd',3);
+-      if(move) this.text(move.name+' Lv'+move.level,640,135,23,'#ffeaa4','#25143f');
+       c.strokeStyle='#fffaaf'; c.lineWidth=4;
+       c.beginPath(); c.moveTo(start.x,start.y); c.lineTo(p.x,p.y); c.stroke();
+       c.fillStyle='#fff'; c.fillRect(p.x-12,p.y-2,24,4); c.fillRect(p.x-2,p.y-12,4,24);
+diff --git a/src/ui/settings.ts b/src/ui/settings.ts
+index f0ba5d6..da49d7e 100644
+--- a/src/ui/settings.ts
++++ b/src/ui/settings.ts
+@@ -26,6 +26,8 @@ export interface Settings {
+   fineSound?: AimFeedback;
+   /** 引いた指を止めたら精密狙いに入る。未設定なら標準。 */
+   fineHold?: FineHold;
++  /** 見下ろし戦闘で選んだ作戦（英雄IDごと）と、カードをおまかせにするか（DECISIONS 720） */
++  valleyOrders?: { styles: Partial<Record<string, import('../data/battleStyles').BattleStyle>>; skillAuto: boolean };
+ }
+ 
+ const KEY = 'fortress-rogue.settings.v1';
