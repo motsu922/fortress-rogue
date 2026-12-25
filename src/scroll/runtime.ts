@@ -116,7 +116,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
       case 'melee': return [who + 'の攻撃', '近づかれたら回避で離れよう'];
       case 'rush': return [who + 'の突進', '赤い線が伸びたら横へよけよう'];
       case 'lob': return [who + 'の投げ弾', '足元に出る円から出よう'];
-      case 'shot': return [who + 'の飛び道具', '岩の陰に入ると防げる'];
+      case 'shot': return [who + 'の飛び道具', '構えが見えたら回避でよけよう'];
       case 'sig': return [who + 'の' + (stage?.warning ?? '大技'), BOSS_MOVE.sig.hint];
       default: return [who + 'の' + BOSS_MOVE[by.how].name, BOSS_MOVE[by.how].hint];
     }

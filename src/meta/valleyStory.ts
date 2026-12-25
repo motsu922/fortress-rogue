@@ -10,7 +10,6 @@ import { storyStage } from '../data/story';
 import { TANKS, type TankDef } from '../data/tanks';
 import { slotGearMods, unitById, type SaveData, type TeamSlot } from './collection';
 import { awakening, unitLevel } from './progression';
-import { makeTerrain } from '../core/valleyTerrain';
 
 /** extra：遠征の祝福・秘宝を能力に重ね、移動の速さを掛ける（DECISIONS 716） */
 export function valleyHero(save: SaveData, slot: TeamSlot, extra?: { def?: (d: TankDef) => TankDef; speed?: number }): ValleyHero {
@@ -103,8 +102,7 @@ export function makeValleyStage(save: SaveData, stageId: string, seed: number): 
     });
   }
   const backdrop = (boss && ARENAS[chapter]) || LOCATIONS[stage.stageId] || 'dayMeadow';
-  const terrain = makeTerrain(rank+1, path.map((_,k)=>850+k*640), !!boss);
-  return { name:stageId+'　'+stage.name,party,foes,seed,end,goal:valleyGoal(stage.turnGoal),terrain,
+  return { name:stageId+'　'+stage.name,party,foes,seed,end,goal:valleyGoal(stage.turnGoal),
     panorama:boss ? 'boss'+String(chapter).padStart(2,'0') : backdrop,
     backdrop, land:LANDS[backdrop],
     bossName:boss?.title,warning:boss?.name,pattern:boss?.pattern,tint:TINT[stage.stageId] ?? '#0000' };

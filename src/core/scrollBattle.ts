@@ -971,7 +971,7 @@ export class ScrollBattle {
       e.aim = { x:e.x + e.rushX * 560 * .55, depth:e.depth + e.rushDepth * 560 * .55, z:0 };
       return;
     }
-    // 射手は距離をとり、岩の陰に入る。山なりで撃つので陰からでも届く。
+    // 射手は距離をとり、待つ間は横へ回り込む。山なりで撃つ。
     const keep = ai === 'archer' ? 300 : ai === 'bomber' ? 240 : 0;
     if (keep && this.valley && dist < keep * .78) {
       this.walk(e, e.x - (target.x - e.x), e.depth - (target.depth - e.depth), .85);
@@ -983,8 +983,16 @@ export class ScrollBattle {
         e.tell = e.boss ? .45 : ai === 'archer' || ai === 'bomber' ? .5 : .32;
         e.aim = raised(target, 34);
       } else if (keep && this.valley) {
+        // 待つ間は横へ回り込み、狙いを絞らせない（岩がある時はその陰へ）。
         const cover = this.cover(e, target);
         if (cover) this.walk(e, cover.x, cover.depth, .7);
+        else {
+          const side = (Math.floor(this.time / 1.7 + e.x * .01) & 1) ? 1 : -1, n = dist || 1;
+          const px = -(target.depth - e.depth) / n * side, pd = (target.x - e.x) / n * side;
+          let sd = e.depth + pd * 60;
+          if (sd < VALLEY.front + 20 || sd > VALLEY.back - 20) sd = e.depth - pd * 60;
+          this.walk(e, e.x + px * 60, sd, .55);
+        }
       }
     } else if (e.z === 0 && dist > cfg.reach - 10 && !e.fx.root) {
       if (this.valley) this.walk(e, target.x, target.depth, 1);

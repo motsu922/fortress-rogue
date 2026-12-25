@@ -1,11 +1,11 @@
 /**
  * 見下ろし戦闘の岩・壁・高台（DECISIONS 717）。描画に依存しない。数値はすべて仮。
+ * DECISIONS 719 で戦場は平らに戻し、今はどのステージにも置かない（仕組みだけ残す）。
  * - 直進の弾（弾丸系・敵の石・連射の風）は岩の上端より低いと止まる。山なりは越える。
  * - 高台の上は地面が高い。高い所から撃つ山なりは遠くまで届き、直進の弾は低い岩を越える。
  * - 体は岩に入れず、外へ押し出す。空を飛ぶ敵は岩を無視する。
  */
-import { Rng } from './rng';
-import type { Hill, ValleyTerrain, Wall } from '../data/scroll';
+import type { ValleyTerrain, Wall } from '../data/scroll';
 import { VALLEY } from '../data/scroll';
 
 type Spot = { x: number; depth?: number };
@@ -83,37 +83,4 @@ export function steer(t: ValleyTerrain, b: { x: number; depth: number }, dx: num
   dx += ax; dd += ad;
   const n = Math.hypot(dx, dd) || 1;
   return { dx: dx / n, dd: dd / n };
-}
-
-/**
- * 面ごとの岩と高台。敵の組（640間隔）ごとに「岩の多い区間」と「開けた区間」を交互に置く。
- * 出撃位置と敵の立ち位置は空ける。ボスの決戦場は柱を2本と高台を1つ。
- */
-export function makeTerrain(seed: number, groups: readonly number[], boss: boolean): ValleyTerrain {
-  const rng = new Rng(seed * 7 + 714);
-  const walls: Wall[] = [], hills: Hill[] = [];
-  const free = (x: number, depth: number, r: number) =>
-    x > 560 && walls.every(w => Math.hypot(w.x - x, w.depth - depth) > w.r + r + 60)
-    && hills.every(h => Math.hypot(h.x - x, h.depth - depth) > h.r * .7 + r);
-  groups.forEach((x, k) => {
-    const last = k === groups.length - 1;
-    if (last && boss) {
-      for (const side of [-1, 1]) walls.push({ x: x - 250, depth: side * 118, r: 30, h: 150, kind: 'pillar' });
-      hills.push({ x: x - 470, depth: -60, r: 150, h: 70 });
-      return;
-    }
-    const dense = k % 2 === 0;
-    // 敵の手前に高台。取れば敵の頭上を越えて撃てる。
-    if (k % 2 === 1 || k === 0) hills.push({ x: x - 420 + rng.range(-30, 30), depth: rng.pick([-95, 60, 120]), r: rng.range(135, 165), h: rng.range(55, 80) });
-    const count = dense ? rng.int(3, 5) : rng.int(0, 1);
-    for (let i = 0, tries = 0; i < count && tries < 40; tries++) {
-      const wall = rng.next() < .35;
-      const r = wall ? rng.range(34, 42) : rng.range(24, 34);
-      const wx = x - 330 + rng.range(-120, 260), wd = rng.range(VALLEY.front + 40, VALLEY.back - 40);
-      if (!free(wx, wd, r)) continue;
-      walls.push({ x: wx, depth: wd, r, h: wall ? rng.range(105, 125) : rng.range(62, 82), kind: wall ? 'wall' : 'rock' });
-      i++;
-    }
-  });
-  return { walls, hills };
 }
