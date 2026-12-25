@@ -6267,10 +6267,10 @@
     },
     "mob_kinoko": {
       "file": "mob_kinoko.png",
-      "frameWidth": 120,
-      "frameHeight": 80,
-      "anchorY": 0.975,
-      "scale": 0.555,
+      "frameWidth": 128,
+      "frameHeight": 96,
+      "anchorY": 0.9792,
+      "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
