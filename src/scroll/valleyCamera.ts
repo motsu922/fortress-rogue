@@ -6,7 +6,7 @@ import { clamp, type Point } from '../core/scrollBattle';
 const {round}=Math;
 export const TILT = .53, FOCAL = 1420;
 /** 近い視界と広い視界（DECISIONS 717）。広いと遠くの敵まで見えて狙える。 */
-export const ZOOM_NEAR = 1.19, ZOOM_FAR = .84;
+export const ZOOM_NEAR = 1.1, ZOOM_FAR = .84;
 export let ZOOM = ZOOM_NEAR;
 /** 毎フレーム、視界の切り替えと連鎖のズームを合わせた倍率を入れる。 */
 export function setZoom(z: number) { ZOOM = z; }
@@ -35,16 +35,21 @@ export function unprojectTerrain(x:number,y:number,cx:number,ground:number,t:Val
   return {x:cx+(x-640)/scaleAt(depth),depth,z:0};
 }
 
+/** 下に並ぶ顔と技に隠れないよう、手前の足元を画面の下からこれだけ離す（DECISIONS 723） */
+const DOCK = 108;
+/** 最後尾の仲間を、左のエネルギーの柱より右に置く画面上の距離（中央から） */
+export const REAR = 440;
+
 /** 手前の谷底でも足元を画面に残し、奥の風景はゆっくり追従させる。 */
 export function groundLine(t:ValleyTerrain,focus:number,height:number,approach:number) {
-  const base=height*.49+69+approach*62;
+  const base=height*.49+27+approach*62;
   if(!t.slope) return round(base);
   const k=scaleAt(VALLEY.front);
   let low=Infinity;
   for(let dx=-640;dx<=640;dx+=128) {
     low=Math.min(low,surfaceHeight(t,focus+dx/k,VALLEY.front));
   }
-  const limit=height-32+(TILT*VALLEY.front+low)*k;
+  const limit=height-DOCK+approach*62+(TILT*VALLEY.front+low)*k;
   return round(Math.min(limit,base+surfaceHeight(t,focus,0)*.42));
 }
 

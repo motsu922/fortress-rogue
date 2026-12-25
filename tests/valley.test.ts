@@ -3,6 +3,7 @@ import { playBot } from './helpers/valleyBot';
 import { ScrollBattle } from '../src/core/scrollBattle';
 import { FIXED_DT } from '../src/data/balance';
 import { VALLEY } from '../src/data/scroll';
+import { groundLine } from '../src/scroll/valleyCamera';
 import { bossFraming, panoramaFrame, project, unproject } from '../src/scroll/valleyView';
 import { bankOffset, BANK_DEPTH } from '../src/scroll/valleyLayers';
 import { Vector3 } from 'three';
@@ -169,4 +170,11 @@ it('見下ろし版はオートだけでも進み、引いて撃つ操作を加�
   expect(auto.kills).toBeGreaterThan(10);
   expect(played.kills).toBeGreaterThan(auto.kills);
   expect(auto.heroes.every(h => h.damage > 0)).toBe(true);
+});
+
+it('手前の足元は、画面の高さが変わっても下に並ぶ技に隠れない（DECISIONS 723）', () => {
+  for (const height of [570, 592, 720, 870]) {
+    const ground = groundLine({ walls: [], hills: [] }, 600, height, 0);
+    expect(project({ x: 600, depth: VALLEY.front, z: 0 }, 600, ground).y).toBeLessThan(height - 125);
+  }
 });

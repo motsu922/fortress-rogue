@@ -231,3 +231,17 @@ button svg {width:55%;fill:currentColor}
 #trial-back {border:2px solid #cea36f;border-radius:0;background:#532947;box-shadow:0 0 0 2px #1e0f14;font-size:17px}
 /* 背景に負けないよう、戦場の上に直に載る文字は縁取る */
 .valley :is(#place,.member b,#meter span,#meter b,#start) {color:#fff6d8;-webkit-text-stroke:5px #1e0f14;paint-order:stroke fill;text-shadow:none}
+
+/* DECISIONS 723：今使える技・足りない量・予約の目印・HPの警告 */
+.valley .command .order.ready canvas {filter:drop-shadow(0 0 4px #ffe98a) drop-shadow(0 0 9px #ffb33d);animation:usable .32s ease-out}
+@keyframes usable {0% {transform:none} 45% {transform:scale(1.16)} 100% {transform:none}}
+.valley .command .order.poor canvas {filter:brightness(.42) saturate(.45)}
+.valley .command .order em {position:absolute;inset:18px 0 auto;font-size:23px;line-height:46px;font-style:normal;text-align:center;white-space:nowrap;color:#fff6d8;-webkit-text-stroke:5px #1e0f14;paint-order:stroke fill;text-shadow:none;pointer-events:none}
+.valley .command .order.queued em {color:#7df0ff}
+.valley #energy span {position:absolute;left:14px;bottom:calc(25px + var(--at)*21px);width:30px;height:4px;background:#7df0ff;box-shadow:0 0 0 2px #1e0f14}
+.valley #energy span canvas {position:absolute;left:36px;top:-17px;width:38px;height:38px;filter:drop-shadow(0 0 2px #1e0f14) drop-shadow(0 0 4px #49d5ff)}
+.valley .member.low .hp i {background:linear-gradient(#ff9a7a,#f0333f 45%,#a5142c)}
+.valley .member.low img {animation:danger .8s steps(1) infinite}
+.valley .member.low b {color:#ff8a7a}
+@keyframes danger {0% {filter:drop-shadow(0 0 5px #ff2438) sepia(1) saturate(5) hue-rotate(-45deg)} 50% {filter:drop-shadow(0 0 5px #ff2438)}}
+@media (prefers-reduced-motion:reduce) {.valley .command .order.ready canvas,.valley .member.low img {animation:none} .valley .member.low img {filter:drop-shadow(0 0 5px #ff2438) sepia(.6) saturate(3) hue-rotate(-30deg)}}

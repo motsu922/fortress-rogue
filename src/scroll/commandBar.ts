@@ -18,7 +18,7 @@ interface Options {
   order: (index: number, slot: number, at?: Point) => void;
   sound: () => void;
 }
-interface Skill { el: HTMLButtonElement; cool: HTMLElement; slot: number; cost: number }
+interface Skill { el: HTMLButtonElement; cool: HTMLElement; need: HTMLElement; slot: number; cost: number }
 interface Hold { hero: number; slot: number; el: HTMLElement; pointer: number; x: number; y: number; since: number; out: boolean }
 const text = (el: Element, value: string) => { if (el.textContent !== value) el.textContent = value; };
 const make = (tag: string, value = '') => { const el = document.createElement(tag); el.textContent = value; return el; };
@@ -39,6 +39,8 @@ export class CommandBar {
   private readonly detail = make('div');
   private readonly energy = make('div');
   private readonly pips: HTMLElement[] = [];
+  /** 予約した技が出る量の目印（1人1つ） */
+  private readonly marks: HTMLElement[] = [];
   private readonly cards: { box: HTMLElement; style: HTMLButtonElement; skills: Skill[] }[];
 
   constructor(private readonly o: Options) {
@@ -64,6 +66,11 @@ export class CommandBar {
     this.energy.setAttribute('aria-label', 'エネルギー');
     for (let i = 0; i < ENERGY.max; i++) { const pip = make('i'); this.pips.push(pip); this.energy.append(pip); }
     this.energy.append(make('b'));
+    for (const h of o.battle().heroes) {
+      const mark = make('span'), icon = document.createElement('canvas');
+      icon.width = icon.height = 96; mark.hidden = true; mark.dataset.hero = h.def.id;
+      mark.append(icon); this.marks.push(mark); this.energy.append(mark);
+    }
     o.root.append(this.energy, this.picker, this.detail);
   }
 
@@ -86,9 +93,9 @@ export class CommandBar {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 96;
     this.o.icon(canvas, move);
-    const cool = make('strong'), name = make('small', move.name);
+    const cool = make('strong'), need = make('em'), name = make('small', move.name);
     name.classList.toggle('long', move.name.length > 5);
-    el.append(canvas, cool, name, make('i', String(cost)));
+    el.append(canvas, cool, need, name, make('i', String(cost)));
     el.onpointerdown = e => {
       if (!this.o.ready() || this.hold || !h().hp) return;
       e.preventDefault(); el.setPointerCapture(e.pointerId);
@@ -116,7 +123,7 @@ export class CommandBar {
     // 読み上げ・キーボードでは click だけが届く。
     el.onclick = e => { if (e.detail === 0 && this.o.ready()) this.o.order(hero, slot); };
     box.append(el);
-    return { el, cool, slot, cost };
+    return { el, cool, need, slot, cost };
   }
   private drop() {
     this.hold?.el.classList.remove('press');
@@ -173,7 +180,22 @@ export class CommandBar {
     const energy = g.energy ?? 0;
     this.pips.forEach((pip, i) => pip.style.setProperty('--fill', Math.round(Math.max(0, Math.min(1, energy - i)) * 100) + '%'));
     this.energy.classList.toggle('full', energy >= ENERGY.max);
-    text(this.energy.lastElementChild!, String(Math.floor(energy)));
+    text(this.energy.querySelector('b')!, String(Math.floor(energy)));
+    // 予約は指示した順に出る。先の予約の分も足して、出る量に目印を置く。
+    const booked = g.heroes.filter(h => h.hp && h.order && !g.powers.reason(h, h.order.slot)).sort((a, b) => a.order!.turn - b.order!.turn);
+    const kept = (h: (typeof g.heroes)[number], slot: number) => booked.reduce((n, a) =>
+      n + (a !== h && (h.order?.slot !== slot || a.order!.turn < h.order.turn) ? g.powers.price(a, a.order!.slot) : 0), 0);
+    this.marks.forEach((mark, i) => {
+      const h = g.heroes[i], slot = booked.includes(h) ? h.order!.slot : 0;
+      const at = slot ? kept(h, slot) + g.powers.price(h, slot) : 0;
+      mark.hidden = !slot || at > ENERGY.max;
+      if (mark.hidden) return;
+      mark.style.setProperty('--at', String(at));
+      if (mark.dataset.slot !== String(slot)) {
+        mark.dataset.slot = String(slot);
+        this.o.icon(mark.firstElementChild as HTMLCanvasElement, h.def.kit!.moves[slot]);
+      }
+    });
     this.cards.forEach((c, i) => {
       const h = g.heroes[i], s = STYLES[h.style];
       c.box.classList.toggle('down', !h.hp);
@@ -186,7 +208,8 @@ export class CommandBar {
         const seconds = waitFor(h, k.slot);
         const reason = !h.hp ? '' : seconds > 0 ? String(Math.ceil(seconds)) : g.powers.reason(h, k.slot);
         const queued = h.order?.slot === k.slot;
-        const poor = energy < k.cost;
+        const lack = Math.ceil(k.cost + (h.hp ? kept(h, k.slot) : 0) - energy);
+        const poor = lack > 0;
         k.el.disabled = !h.hp;
         k.el.classList.toggle('poor', !reason && poor);
         k.el.classList.toggle('queued', queued);
@@ -195,6 +218,8 @@ export class CommandBar {
         k.cool.hidden = !reason;
         k.cool.classList.toggle('condition', !!reason && seconds <= 0);
         text(k.cool, reason);
+        k.need.hidden = !!reason || !poor || !h.hp;
+        if (!k.need.hidden) text(k.need, 'あと' + lack);
       }
     });
   }

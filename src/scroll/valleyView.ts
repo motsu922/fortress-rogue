@@ -14,7 +14,7 @@ import { meadowProps, NEAR, PERIOD, UNIT, valleyGround, type Prop } from './vall
 
 const { PI, sin, cos, round } = Math;
 const TAU = 2 * PI;
-import { TILT, ZOOM, ZOOM_FAR, ZOOM_NEAR, groundLine, panoramaFrame, scaleAt, depthAt, project, setZoom, unprojectTerrain } from './valleyCamera';
+import { REAR, TILT, ZOOM, ZOOM_FAR, ZOOM_NEAR, groundLine, panoramaFrame, scaleAt, depthAt, project, setZoom, unprojectTerrain } from './valleyCamera';
 import { TRIAL_FIELD } from '../data/valleySlopes';
 import { liftAt, EMPTY_TERRAIN, onSurface, surfaceHeight } from '../core/valleyTerrain';
 import { BOSS_MOVE } from '../data/bossMoves';
@@ -55,6 +55,11 @@ const breathFrames:Record<string,readonly number[]> = {
 };
 
 // 斜め上から投影した地面・ビルボード・照準はすべて同じカメラを使う。
+/** 技のカメラが寄る強さと、見る所の横位置・画面での高さ */
+interface Look { k: number; x: number; up: number }
+/** 技のカメラ（秒・仮の値）。寄る→着弾する所へ動く→当たってから少し見せる→戻る。big は大きく寄る費用（DECISIONS 723） */
+export const SHOT = { lean: .32, pan: .34, stay: .28, back: .3, max: 1.1, zoom: .5, big: 4 };
+
 export class ValleyView extends MeadowView {
   /** 引っ張っている技ボタンの英雄と技 */
   aimSlot?:number; aimHero?:number;
@@ -86,6 +91,33 @@ export class ValleyView extends MeadowView {
   private wonAt: number | undefined;
   /** 連鎖の一瞬のズーム。at に寄る */
   chainPunch(at: Point) { this.punch = { t: .42, x: at.x, depth: at.depth ?? 0 }; }
+  /** 技のカメラ。使った英雄に寄り、着弾する所へ動き、戻る */
+  private shot: { hero: number; to: Point; cost: number; t: number; hitAt?: number; was?: Look } | undefined;
+  private look: Look | undefined;
+  /** 技のカメラを除いた、ふだんの見る所 */
+  private base = 572;
+  /** 技を追う。前の技の着弾を見せている途中なら、費用が上の技だけ割り込む */
+  follow(e: ScrollEvent) {
+    if (e.helper === undefined || matchMedia('(prefers-reduced-motion:reduce)').matches) return false;
+    if (this.shot && this.shot.hitAt === undefined && this.shot.t < SHOT.max && e.n <= this.shot.cost) return false;
+    this.shot = { hero: e.helper, to: { x: e.x, z: e.z, depth: e.depth }, cost: e.n, t: 0, was: this.look };
+    return true;
+  }
+  /** 寄る強さ（0〜1）と、いま見る所 */
+  private shotAt(g: ScrollBattle, dt: number): Look | undefined {
+    const s = this.shot;
+    if (!s) return;
+    s.t += dt;
+    const end = Math.min(SHOT.max, Math.max(SHOT.lean + SHOT.pan + .1, s.hitAt ?? SHOT.max)) + SHOT.stay;
+    if (s.t >= end + SHOT.back || !g.heroes[s.hero]) { this.shot = undefined; return; }
+    const ease = (v: number) => { const k = clamp(v, 0, 1); return k * k * (3 - 2 * k); };
+    const h = g.heroes[s.hero], go = ease((s.t - SHOT.lean) / SHOT.pan);
+    const near = s.cost >= SHOT.big ? 1 : .6;
+    const at = { k: near * (1 - ease((s.t - end) / SHOT.back)), x: h.x + (s.to.x - h.x) * go, up: (h.depth + ((s.to.depth ?? 0) - h.depth) * go) * TILT + 34 };
+    // 前の技を見せている途中からでも、なめらかにつなぐ。
+    const u = ease(s.t / (SHOT.lean * .8)), was = s.was ?? { ...at, k: 0 };
+    return { k: was.k + (at.k - was.k) * u, x: was.x + (at.x - was.x) * u, up: was.up + (at.up - was.up) * u };
+  }
   /** 当たった重さの揺れ。小さく短く（px） */
   shake(power: number) { this.shakePower = Math.max(this.shakePower, power); this.shakeTime = .16; }
   constructor(ctx: Ctx, art: MeadowView['art'], land: ValleyLand = 'meadow', stage?: ValleyStage) {
@@ -128,8 +160,10 @@ export class ValleyView extends MeadowView {
   dispose() { this.field?.dispose(); }
 
   override receive(events: ScrollEvent[]) {
+    const shot = this.shot;
+    if (shot && shot.hitAt === undefined && shot.t >= SHOT.lean && events.some(e => e.damage && 'stats' in e.damage.target && Math.hypot(e.x - shot.to.x, (e.depth ?? 0) - (shot.to.depth ?? 0)) < 170)) shot.hitAt = shot.t;
     // 新しい種類（DECISIONS 717）は既存の小さな演出に置き換える。合図だけのものは描かない。
-    super.receive(events.flatMap(e => e.kind === 'tell' || e.kind === 'rage' || e.kind === 'down' ? []
+    super.receive(events.flatMap(e => e.kind === 'cast' || e.kind === 'tell' || e.kind === 'rage' || e.kind === 'down' ? []
       : e.kind === 'guard' ? [{ ...e, kind:'spark' as const, n:46, color:'#bfe6ff' }]
       : e.kind === 'wall' ? [{ ...e, kind:'dirt' as const, n:48 }] : [e]));
   }
@@ -137,7 +171,8 @@ export class ValleyView extends MeadowView {
   override reset() {
     super.reset();
     this.approach=0;
-    this.focus = 572;
+    this.focus = this.base = 572;
+    this.shot = this.look = undefined;
     this.finale = undefined;
     this.wonAt = undefined;
     this.punch.t = 0;
@@ -656,26 +691,34 @@ export class ValleyView extends MeadowView {
     // 視界の広さと連鎖の一瞬のズーム。ズームは実時間で進む（スロー中も同じ長さ）。
     this.punch.t = Math.max(0, this.punch.t - realDt);
     const swell = this.punch.t > 0 ? sin(this.punch.t / .42 * PI) : 0;
-    setZoom((this.wide ? ZOOM_FAR : ZOOM_NEAR) * (1 + .16 * swell));
+    const look = this.look = this.shotAt(g, realDt);
+    setZoom((this.wide ? ZOOM_FAR : ZOOM_NEAR) * (1 + .16 * swell) * (1 + SHOT.zoom * (look?.k ?? 0)));
     this.shakeTime = Math.max(0, this.shakeTime - realDt);
     c.save();
     if (this.shakeTime > 0) {
       const a = this.shakePower * this.shakeTime / .16;
       c.translate(round((Math.random()*2-1) * a), round((Math.random()*2-1) * a * .7));
     } else this.shakePower = 0;
-    this.drawScene(g, dt, aim, swell);
+    this.drawScene(g, dt, aim, swell, look);
     c.restore();
   }
 
-  private drawScene(g: ScrollBattle, dt: number, aim: Point | undefined, swell: number) {
+  private drawScene(g: ScrollBattle, dt: number, aim: Point | undefined, swell: number, look?: Look) {
     const c = this.ctx;
     this.approach += ((g.boss ? 1 : 0)-this.approach)*(1-Math.exp(-dt*3.8));
     const rear = Math.min(...g.heroes.filter(h=>h.hp).map(h=>h.x));
     const ahead = this.wide ? 260 : 0;
-    let center = clamp(g.manual ? g.hero.x+186+ahead : Math.min(g.travel+186+ahead,rear+433+ahead),465,g.edge-165);
+    let center = clamp(g.manual ? g.hero.x+186+ahead : Math.min(g.travel+186+ahead,rear+REAR/(this.wide ? ZOOM_FAR : ZOOM_NEAR)),465,g.edge-165);
     if (swell) center += (this.punch.x - center) * swell * .6;
-    this.focus += (center-this.approach*74-this.focus)*(1-Math.exp(-dt*6));
+    this.base += (center-this.approach*74-this.base)*(1-Math.exp(-dt*6));
+    this.focus = this.base;
     this.ground=groundLine(this.terrain,this.focus,c.canvas.height,this.approach);
+    if (look) {
+      const high=c.canvas.height;
+      this.focus += (look.x-this.base)*look.k;
+      // 見せたい所を、下の札より上の画面中央へ。
+      this.ground=round(this.ground+(clamp(high*.5+look.up*ZOOM,high*.4,high*.74)-this.ground)*look.k);
+    }
     this.camera = this.focus-640;
     c.imageSmoothingEnabled = false;
     const rendered=this.field?.draw(c,g,this.fx,this.focus,this.ground,this.clock);

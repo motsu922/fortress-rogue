@@ -143,3 +143,14 @@ it('エネルギーの戦闘も、記録から同じ結果に再計算できる'
   const state = (b: ScrollBattle) => [b.time, b.energy, b.heroes.map(h => [h.hp, h.x, h.damage, h.skills, h.gained]), b.enemies.map(e => e.hp)];
   expect(state(r)).toEqual(state(g));
 });
+
+it('技を使うと、カメラ用に使った英雄・費用・着弾する所を1回だけ知らせる（DECISIONS 723）', () => {
+  const g = start(), casts = [];
+  g.energy = ENERGY.max;
+  g.input({ kind: 'order', index: 1, slot: 2 });
+  const cost = g.powers.price(g.heroes[1], 2);
+  for (let t = 0; t < 10 / FIXED_DT && g.heroes[1].order; t++) { g.step(); casts.push(...g.events.filter(e => e.kind === 'cast')); g.events.length = 0; }
+  expect(casts).toHaveLength(1);
+  expect(casts[0]).toMatchObject({ helper: 1, n: cost });
+  expect(casts[0].from!.x).toBeCloseTo(g.heroes[1].x, -2);
+});

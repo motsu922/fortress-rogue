@@ -9,7 +9,7 @@ import type { Downed } from '../core/scrollBattle';
 import { ScrollBattle, clamp, type Point } from '../core/scrollBattle';
 import { loadMeadow, url, type MeadowSound } from './assets';
 import { MeadowView } from './view';
-import { ValleyView } from './valleyView';
+import { ValleyView, SHOT } from './valleyView';
 import { CommandBar } from './commandBar';
 import { ARMORS } from '../data/foeArmor';
 import { ENERGY } from '../data/valleyEnergy';
@@ -35,6 +35,8 @@ interface MeadowOptions {
   finish?: (battle: ScrollBattle) => void;
 }
 
+/** 顔を赤く点滅させる、残りHPの割合（DECISIONS 723） */
+const LOW_HP = .3;
 /** public/ui/valley の部品。切り出しは tools/sprites/cut_valley_ui.py */
 const UI_ART = ['gauge','card','portrait','tile','round','cost','red','purple','pipon','pipoff','bar','hp','plate'];
 /** 単体版とホームの試遊で、同じ戦場・操作・ダメージ表示を使う。 */
@@ -317,6 +319,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
       el.disabled = !h.hp;
       el.classList.toggle('selected', g.manual && i === g.selected);
       el.classList.toggle('ready', !valley && !h.skill);
+      el.classList.toggle('low', valley && h.hp > 0 && h.hp <= h.maxHp * LOW_HP);
       width(el.querySelector('i')!, h.hp / h.maxHp);
     });
     byId('stage').classList.toggle('danger', !!g.boss);
@@ -459,6 +462,10 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
           }
           break;
         case 'slash': sound.sound('slash'); break;
+        case 'cast':
+          // 使った英雄に寄り、少しゆっくりにしてから着弾する所へ。狙いや作戦を選ぶ間は動かさない（DECISIONS 723）。
+          if (view instanceof ValleyView && bar && !bar.holding && bar.picking === undefined && view.follow(e)) slowFor = Math.max(slowFor, SHOT.lean);
+          break;
         case 'tell': {
           const move = BOSS_MOVE[battle.move];
           announce((battle.move === 'sig' ? stage?.warning ?? '大技' : move.name) + '　' + move.hint, 1.6);
