@@ -6267,10 +6267,10 @@
     },
     "mob_kinoko": {
       "file": "mob_kinoko.png",
-      "frameWidth": 128,
-      "frameHeight": 96,
-      "anchorY": 0.9792,
-      "scale": 0.5,
+      "frameWidth": 120,
+      "frameHeight": 80,
+      "anchorY": 0.975,
+      "scale": 0.555,
       "animations": {
         "idle": {
           "row": 0,
@@ -6319,10 +6319,10 @@
     },
     "mob_dango": {
       "file": "mob_dango.png",
-      "frameWidth": 136,
-      "frameHeight": 72,
-      "anchorY": 0.9722,
-      "scale": 0.5,
+      "frameWidth": 120,
+      "frameHeight": 80,
+      "anchorY": 0.975,
+      "scale": 0.6,
       "animations": {
         "idle": {
           "row": 0,
