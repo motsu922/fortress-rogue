@@ -170,6 +170,8 @@ button svg {width:55%;fill:currentColor}
 .valley #tools #view,.valley #tools #view.wide {place-content:center;font-size:25px;color:#fff6d8}
 .valley #tools #view {display:grid}
 .valley #tools #mode {width:178px;height:62px;padding:0;font-size:23px}
+/* ステージ名・道のり（ボス戦はHP）・時間は左上の端 */
+.valley #stage {left:var(--left);translate:none;text-align:left}
 .valley #place {font-size:26px;letter-spacing:1px}
 .valley .hp {left:-3px;bottom:-9px;width:calc(100% + 6px);height:19px}
 .valley :is(.hp,#route,#meter) i {border-radius:0}
@@ -179,11 +181,11 @@ button svg {width:55%;fill:currentColor}
 .valley #route span,.valley #route b {width:15px;height:15px;border:2px solid #fff6d8;box-shadow:0 0 0 2px #1e0f14}
 .valley #route span {background:#e8505a}
 .valley #stage.danger #route {height:26px;margin-top:4px}
-.valley #meter {top:104px;height:17px}
+.valley #meter {top:104px;left:var(--left);right:auto;width:388px;height:17px}
 .valley #meter span,.valley #meter b {top:15px;font-size:19px;color:#fbe3ae}
-.valley #message {top:150px;padding:4px 20px;font-size:23px;line-height:28px;color:#fff6d8}
+.valley #message {top:104px;padding:4px 20px;font-size:23px;line-height:28px;color:#fff6d8}
 .valley #message.warning {border-image-source:var(--red);border-image-slice:22 24 fill;border-image-width:16px 18px;background:none;padding:8px 24px}
-.valley #stage.danger ~ #message {top:150px;padding:4px 20px;font-size:23px}
+.valley #stage.danger ~ #message {top:104px;padding:4px 20px;font-size:23px}
 .valley #stage.danger ~ #message.warning {padding:8px 24px}
 
 /* 下の段 */

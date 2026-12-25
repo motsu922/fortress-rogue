@@ -749,6 +749,6 @@ export class ValleyView extends MeadowView {
         c.restore();
       }
     }
-    if (g.combo >= 5) this.text(g.combo + ' HIT', g.boss ? 130 : 1173, 170, 30, '#ffed90', '#722339');
+    if (g.combo >= 5) this.text(g.combo + ' HIT', 1173, 170, 30, '#ffed90', '#722339');
   }
 }
