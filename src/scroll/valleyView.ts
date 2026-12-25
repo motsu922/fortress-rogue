@@ -1,5 +1,5 @@
 import { clamp, type Point, type ScrollBattle, type ScrollEvent, type Shot } from '../core/scrollBattle';
-import { VALLEY, type ValleyLand, type ValleyStage, type ValleyBackdrop } from '../data/scroll';
+import { DASH, VALLEY, type ValleyLand, type ValleyStage, type ValleyBackdrop } from '../data/scroll';
 import { radiusFor } from '../core/valleyPowers';
 import { unit } from '../core/valleyEffects';
 import { linkFor } from '../data/links';
@@ -16,8 +16,13 @@ const TAU = 2 * PI;
 import { TILT, ZOOM, ZOOM_FAR, ZOOM_NEAR, panoramaFrame, scaleAt, depthAt, project, setZoom, unproject } from './valleyCamera';
 import { liftAt } from '../core/valleyTerrain';
 import { BOSS_MOVE } from '../data/bossMoves';
+import { hasActionAnim, type AnimName } from '../rendering/spriteSheets';
+import { POWER_MAX } from '../data/balance';
 import { drawHill, drawWall } from './valleyObstacles';
 import type { Wall } from '../data/scroll';
+
+/** 決めポーズを最後のコマまで進める秒数、被弾ののけぞりの長さ（scrollBattle の h.hit = .23 と同じ）。DECISIONS 718 */
+const POSE_SEC = .65, HIT_TIME = .23;
 export { panoramaFrame, project, unproject } from './valleyCamera';
 
 type Ctx = CanvasRenderingContext2D;
@@ -71,6 +76,8 @@ export class ValleyView extends MeadowView {
   private shakePower = 0;
   /** 決着の演出中。勝ちなら味方が跳ねる */
   finale: 'won' | 'lost' | undefined;
+  /** 勝って決めポーズを始めた時刻（DECISIONS 718） */
+  private wonAt: number | undefined;
   /** 連鎖の一瞬のズーム。at に寄る */
   chainPunch(at: Point) { this.punch = { t: .42, x: at.x, depth: at.depth ?? 0 }; }
   /** 当たった重さの揺れ。小さく短く（px） */
@@ -125,6 +132,7 @@ export class ValleyView extends MeadowView {
     this.approach=0;
     this.focus = 572;
     this.finale = undefined;
+    this.wonAt = undefined;
     this.punch.t = 0;
   }
 
@@ -427,7 +435,9 @@ export class ValleyView extends MeadowView {
       const guard=hero ? b.fx.cover : undefined;
       const reach=hero ? .66*sin(PI*b.fx.coverTime/.3) : 0;
       let rise = lift(b) + (!hero ? b.air : 0);
-      if (hero && this.finale === 'won' && b.hp) rise += Math.abs(sin(this.clock*7 + b.index*1.3))*26;
+      const sheetId = hero ? (b.form ? unit(b)?.fieldForm?.sheet : undefined) ?? b.def.id : b.sprite;
+      // 決めポーズの絵がある英雄は跳ねずにポーズを取る。無い者（変身中など）は今までどおり跳ねる
+      if (hero && this.finale === 'won' && b.hp && !hasActionAnim(this.art.manifest.units![sheetId]?.animations, 'pose')) rise += Math.abs(sin(this.clock*7 + b.index*1.3))*26;
       const p=P(guard?{x:b.x+(guard.x-b.x)*reach,depth:b.depth+((guard.depth??0)-b.depth)*reach,z:rise}:{...b,z:rise});
       if(!hero && b.hp) {
         const status=b.fx.sleep?'Zzz':b.fx.magnet?'磁×'+b.fx.magnet:b.fx.root?'拘束':b.fx.mark?'◆':'';
@@ -441,15 +451,32 @@ export class ValleyView extends MeadowView {
         if (g.warning > 0) this.windup(g, b);
       }
       c.translate(-round(b.x),-this.ground);
-      const anim = this.anim(b, hero ? !b.grounded || (this.finale === 'won' && b.hp > 0) : b.tell > 0 || b.rushTell > 0 || !!(b.boss && g.warning));
+      const act = hero ? this.heroAction(g, b) : undefined;
+      const anim = act?.anim ?? this.anim(b, hero ? !b.grounded || (this.finale === 'won' && b.hp > 0) : b.tell > 0 || b.rushTell > 0 || !!(b.boss && g.warning));
       const sequence = !hero && b.boss && anim==='cast' ? breathFrames[b.sprite] : undefined;
       if(hero && b.fx.hidden) c.globalAlpha=.44;
-      const sheet=hero && b.form ? unit(b)?.fieldForm?.sheet : undefined;
-      this.unit(b,hero ? sheet??b.def.id : b.sprite,anim,hero,g.manual && b===g.hero,!hero && b.boss,b.x*.003,sequence);
+      this.unit(b,sheetId,anim,hero,g.manual && b===g.hero,!hero && b.boss,b.x*.003,sequence,act?.t);
       c.restore();
       if (!hero && b.stats.ai === 'shield' && b.hp) this.guardMark(b, p);
       if (!hero && b.boss) this.magic.mouthFlare(this.fx);
     }
+  }
+
+  /**
+   * 英雄のアクション用の動き（DECISIONS 718）：勝利→決めポーズ、ダッシュ中→回避、被弾→のけぞり、引き絞り中→溜め。
+   * t はその動きの何割まで進んだか（溜めは引いた強さ）。絵の無い英雄は spriteSheets の代わりの動きになる。
+   */
+  private heroAction(g: ScrollBattle, b: ScrollBattle['heroes'][number]): { anim: AnimName; t: number } | undefined {
+    if (!b.hp) return undefined;
+    if (this.finale === 'won') {
+      this.wonAt ??= this.clock;
+      return { anim: 'pose', t: clamp((this.clock - this.wonAt) / POSE_SEC, 0, .999) };
+    }
+    if (b.dashTime > 0) return { anim: 'dodge', t: clamp(1 - b.dashTime / DASH.duration, 0, .999) };
+    if (b.swing > 0) return undefined;
+    if (b.hit > 0) return { anim: 'flinch', t: clamp(1 - b.hit / HIT_TIME, 0, .999) };
+    if (g.sight && g.sight.owner === b.index) return { anim: 'charge', t: clamp((g.sight.power ?? POWER_MAX) / POWER_MAX, 0, .999) };
+    return undefined;
   }
 
   /** ボスの構え。技ごとに体の動きを変え、見て覚えられるようにする（DECISIONS 717）。 */

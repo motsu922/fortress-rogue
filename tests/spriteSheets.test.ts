@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { animStart, clearSheets, DEFAULT_ANIMS, frameAt, projectileImage, projectileLoads, registerProjectile, registerSheet, sheetFor, sheetLoads } from '../src/rendering/spriteSheets';
+import { animDefOf, animStart, clearSheets, DEFAULT_ANIMS, frameAt, hasActionAnim, projectileImage, projectileLoads, registerProjectile, registerSheet, sheetFor, sheetLoads } from '../src/rendering/spriteSheets';
 
 describe('sprite sheet manifest', () => {
   afterEach(() => clearSheets());
@@ -36,6 +36,26 @@ describe('sprite sheet manifest', () => {
     expect(frameAt(sh, 'walk', 1 / DEFAULT_ANIMS.walk.fps).index).toBe(8 + 1);
     expect(frameAt(sh, 'attack', 10)).toEqual({ index: 3 * 8 + 5, done: true });
     expect(frameAt(sh, 'death', 10).index).toBe(5 * 8 + 3);
+  });
+
+  it('回避・溜め・のけぞり・決めポーズ（DECISIONS 718）：絵があれば使い、無ければ移動・構え・被弾・待機で代用する', () => {
+    registerSheet('storm', 'sheet_storm', {
+      file: 'a.png', frameWidth: 64, frameHeight: 64,
+      animations: { dodge: { row: 7, start: 50, frames: 6, fps: 18, loop: false } },
+    }, 512);
+    const sh = sheetFor('storm')!;
+    expect(frameAt(sh, 'dodge', 0).index).toBe(50);
+    expect(frameAt(sh, 'dodge', 10)).toEqual({ index: 55, done: true });
+    // 溜め（絵なし）は構えの行で止まる、のけぞりは被弾、決めポーズは待機（繰り返し）
+    expect(frameAt(sh, 'charge', 10)).toEqual({ index: 2 * 8 + 3, done: true });
+    expect(frameAt(sh, 'flinch', 0).index).toBe(4 * 8);
+    expect(frameAt(sh, 'pose', 4 / DEFAULT_ANIMS.idle.fps)).toEqual({ index: 0, done: false });
+    // manifest を直接読む所（見下ろし戦闘）向け
+    const anims = { walk: { row: 1, frames: 8, fps: 10, loop: true }, pose: { row: 9, frames: 7, fps: 12 } };
+    expect(animDefOf(anims, 'dodge')).toBe(anims.walk);
+    expect(animDefOf(anims, 'pose')).toBe(anims.pose);
+    expect(hasActionAnim(anims, 'pose')).toBe(true);
+    expect(hasActionAnim(anims, 'dodge')).toBe(false);
   });
 
   it('空きマスを詰めたシート（start あり）は行の途中から始まり、続きのコマは次の行へ折り返す（DECISIONS 682）', () => {

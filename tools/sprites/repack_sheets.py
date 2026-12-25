@@ -37,7 +37,9 @@ SPRITES = ROOT / 'public' / 'sprites'
 MANIFEST = SPRITES / 'manifest.json'
 MAX_SIDE = 4096  # 端末の画像の大きさの上限（tests/assets.test.ts と同じ）
 
-ANIM_NAMES = ['idle', 'walk', 'aim', 'attack', 'hit', 'death', 'cast']
+# 回避・溜め・のけぞり・決めポーズ（DECISIONS 718）は manifest に書いてあるキャラだけが持つ（既定値は無い）
+ACTION_ANIMS = ['dodge', 'charge', 'flinch', 'pose']
+ANIM_NAMES = ['idle', 'walk', 'aim', 'attack', 'hit', 'death', 'cast'] + ACTION_ANIMS
 # spriteSheets.ts の DEFAULT_ANIMS と同じ
 DEFAULT_ANIMS = {
     'idle': {'row': 0, 'frames': 4, 'fps': 6, 'loop': True},
@@ -59,6 +61,10 @@ def effective_anims(d: dict) -> dict:
     """registerSheet と同じ合わせ方（manifest に無い動作は既定値、ある動作は既定値に上書き）"""
     out = {}
     for n in ANIM_NAMES:
+        if n in ACTION_ANIMS:
+            if n in (d.get('animations') or {}):
+                out[n] = dict(d['animations'][n])
+            continue
         a = dict(DEFAULT_ANIMS[n])
         a.update((d.get('animations') or {}).get(n) or {})
         out[n] = a
@@ -123,7 +129,7 @@ def plan_file(file: str, entries: list[tuple[str, dict]], warn) -> dict | None:
     for name, d in entries:
         eff = effective_anims(d)
         out = {}
-        for nm in ANIM_NAMES:
+        for nm in [n for n in ANIM_NAMES if n in eff]:
             a = eff[nm]
             s = anim_start(a, cols)
             k = max(1, a['frames'])
@@ -169,7 +175,7 @@ def verify(plan: dict, old: Image.Image, new: Image.Image, entries: list[tuple[s
     total = plan['total']
     for name, d in entries:
         eff = effective_anims(d)
-        for nm in ANIM_NAMES:
+        for nm in [n for n in ANIM_NAMES if n in eff]:
             a = eff[nm]
             s = anim_start(a, oc)
             k = max(1, a['frames'])

@@ -79,6 +79,11 @@ description: 英雄の戦闘用ドット絵（スプライトシート）を Pix
    - cast 7：技の行から6コマ＋`(0,0)`
    - `note` に頭身の直し方と DECISIONS 番号を書く。
 
+## 4.5 回避・溜め・決めポーズを足す（DECISIONS 718）
+
+- 開始コマは `<key>_idle` の0コマ目。animate_character（pixminimax・8コマ）で `<key>_dodge`・`<key>_charge`・`<key>_pose` を作り、9コマずつ `<dir>/<dodge|charge|pose>/<0-8>.png` に置く。
+- `python3 -I tools/sprites/pixellab_remake.py actions <key> <dir>` で元シートの6〜8行目に足し、崩れたコマを外した pick を json に書く（のけぞりは被弾の行の頭3コマ）。
+
 ## 5. ゲーム用に変換する（無料）
 
 `bash tools/sprites/pixellab_convert.sh <key> <作業用>/conv.png`

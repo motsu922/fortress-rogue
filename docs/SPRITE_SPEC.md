@@ -129,6 +129,8 @@ python3 tools/sprites/convert_sprites.py --check          # 書き出さずに�
 各ポーズは足元の位置で見つけ、離れた飾り（斧の軌跡・魔法の玉など）は近いポーズに、1体の体から伸びた武器は切らずにその体に付けます。行ごとに原画の大きさが違うときは、1コマ目の立ち姿を待機にそろえます。
 
 モンスターのシートは7行目に **特殊（cast）** を持てます（manifest の `animations.cast`）。基本攻撃以外のわざを使ったときに再生され、無ければ「攻撃」を使います。
+
+アクション用の動き（DECISIONS 718）：`dodge`（回避）・`charge`（溜め）・`flinch`（のけぞり）・`pose`（決めポーズ）。作った英雄だけが manifest に持ち、無いキャラは移動・構え・被弾・待機で代用します（`spriteSheets.ts` の `ACTION_FALLBACK`）。
 歩兵は manifest の `infantry`（`human`＝味方側、`monster`＝魔物側）に登録します。
 
 ### 着弾エフェクト

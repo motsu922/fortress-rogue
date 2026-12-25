@@ -5,9 +5,20 @@
  */
 import { UNIT_SCALE_NORM } from './unitHeights';
 
-/** アニメーションの種類（参考シートの並び：待機・移動・照準/構え・射撃/発動・被弾・撃破） */
-export type AnimName = 'idle' | 'walk' | 'aim' | 'attack' | 'hit' | 'death' | 'cast';
-export const ANIM_NAMES: AnimName[] = ['idle', 'walk', 'aim', 'attack', 'hit', 'death', 'cast'];
+/**
+ * アニメーションの種類（参考シートの並び：待機・移動・照準/構え・射撃/発動・被弾・撃破）と、
+ * アクション用の動き（DECISIONS 718：回避・溜め・被弾ののけぞり・決めポーズ）。
+ */
+export type BaseAnimName = 'idle' | 'walk' | 'aim' | 'attack' | 'hit' | 'death' | 'cast';
+export type ActionAnimName = 'dodge' | 'charge' | 'flinch' | 'pose';
+export type AnimName = BaseAnimName | ActionAnimName;
+export const ANIM_NAMES: BaseAnimName[] = ['idle', 'walk', 'aim', 'attack', 'hit', 'death', 'cast'];
+export const ACTION_ANIM_NAMES: ActionAnimName[] = ['dodge', 'charge', 'flinch', 'pose'];
+/**
+ * アクション用の動きが無いキャラ（魔物・まだ作っていない英雄）は、近い動きで代用する。
+ * 回避→移動、溜め→構え、のけぞり→被弾、決めポーズ→待機。どれも繰り返さず最後のコマで止める（決めポーズの代わりの待機は繰り返す）。
+ */
+export const ACTION_FALLBACK: Record<ActionAnimName, BaseAnimName> = { dodge: 'walk', charge: 'aim', flinch: 'hit', pose: 'idle' };
 
 export interface AnimDef {
   /** シートの何行目か（0始まり）。start が無いときは row × 横のマス数 が1コマ目 */
@@ -26,7 +37,7 @@ export interface AnimDef {
 }
 
 /** 既定の行構成：待機4（ループ）・移動4・構え4・発動8・被弾3・撃破4 */
-export const DEFAULT_ANIMS: Record<AnimName, AnimDef> = {
+export const DEFAULT_ANIMS: Record<BaseAnimName, AnimDef> = {
   idle: { row: 0, frames: 4, fps: 6, loop: true },
   walk: { row: 1, frames: 4, fps: 10, loop: true },
   aim: { row: 2, frames: 4, fps: 10, loop: false },
@@ -36,6 +47,28 @@ export const DEFAULT_ANIMS: Record<AnimName, AnimDef> = {
   /** 特殊（任意）：基本攻撃以外のわざを使うときの動作。manifest に書いたときだけ使う */
   cast: { row: 6, frames: 0, fps: 14, loop: false },
 };
+/** アクション用の動きの既定（manifest に書いたキャラだけが持つ。無ければ ACTION_FALLBACK の動きを使う） */
+export const ACTION_ANIM_DEFAULTS: Record<ActionAnimName, Omit<AnimDef, 'row'>> = {
+  dodge: { frames: 0, fps: 18, loop: false },
+  charge: { frames: 0, fps: 12, loop: false },
+  flinch: { frames: 0, fps: 14, loop: false },
+  pose: { frames: 0, fps: 12, loop: false },
+};
+
+/**
+ * manifest の animations から、ある動きの定義を返す。アクション用の動きが無いときは代わりの動きの定義
+ * （見下ろし戦闘など、LoadedSheet を通さずに manifest を直接読む所から使う）。
+ */
+export function animDefOf(animations: Partial<Record<AnimName, AnimDef>> | undefined, anim: AnimName): AnimDef | undefined {
+  const a = animations?.[anim];
+  if (a && a.frames > 0) return a;
+  if (anim in ACTION_FALLBACK) return animations?.[ACTION_FALLBACK[anim as ActionAnimName]];
+  return a;
+}
+/** そのキャラがアクション用の動きの絵を持っているか */
+export function hasActionAnim(animations: Partial<Record<AnimName, AnimDef>> | undefined, anim: ActionAnimName): boolean {
+  return (animations?.[anim]?.frames ?? 0) > 0;
+}
 
 export interface SheetDef {
   /** sprites/ からの相対パス */
@@ -205,10 +238,16 @@ export const AIM_HOLD_FRAMES: Record<string, number> = {
 export function registerSheet(lookup: string, key: string, rawDef: SheetDef, textureWidth: number) {
   const k = heightNorm(lookup);
   const def = k === 1 ? rawDef : { ...rawDef, scale: (rawDef.scale ?? 0.5) * k };
-  const anims = { ...DEFAULT_ANIMS };
-  for (const n of ANIM_NAMES) if (def.animations?.[n]) anims[n] = { ...DEFAULT_ANIMS[n], ...def.animations[n] };
+  const base = { ...DEFAULT_ANIMS };
+  for (const n of ANIM_NAMES) if (def.animations?.[n]) base[n] = { ...DEFAULT_ANIMS[n], ...def.animations[n] };
   const hold = AIM_HOLD_FRAMES[lookup.split('@')[0]];
-  if (hold && anims.aim.frames > hold) anims.aim = { ...anims.aim, frames: hold };
+  if (hold && base.aim.frames > hold) base.aim = { ...base.aim, frames: hold };
+  const anims = { ...base } as Record<AnimName, AnimDef>;
+  for (const n of ACTION_ANIM_NAMES) {
+    const a = def.animations?.[n];
+    // 絵が無い動きは代わりの動きをそのまま使う（決めポーズ→待機は繰り返し、ほかは最後のコマで止める）
+    anims[n] = a && a.frames > 0 ? { ...ACTION_ANIM_DEFAULTS[n], ...a } : { ...base[ACTION_FALLBACK[n]], loop: n === 'pose' ? base.idle.loop : false };
+  }
   sheets.set(lookup, { key, def, anims, cols: Math.max(1, Math.floor(textureWidth / def.frameWidth)) });
 }
 

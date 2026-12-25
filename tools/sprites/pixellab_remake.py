@@ -6,6 +6,9 @@
   sheet <キャラ> <zip>      PixelLab の書き出し（ZIP）から <キャラ>_* の動き5本を升目に並べ、
                             art/source/pixellab/<キャラ>.png と .json（変換の設定）を作る
   preview <キャラ> <png>    元シート（升目）に行・コマ番号を書いた確認用の画像を作る
+  actions <キャラ> <dir>    回避・溜め・決めポーズ（DECISIONS 718）の9コマを元シートの6〜8行目に足し、
+                            崩れたコマを外した pick（dodge・charge・pose と、被弾の行から flinch）を json に書く。
+                            <dir>/<dodge|charge|pose>/<0-8>.png（0コマ目＝今の待機絵と同じ絵）
 
 ZIP は外から来たものなので、展開先の外へ出るパスは拒む（python3 -I で動かす）。
 """
@@ -229,6 +232,83 @@ def cmd_sheet(key: str, zpath: Path, name: str, boss: bool = False) -> None:
     print(f'{(PL_DIR / d["sheet"]).relative_to(ROOT)}  升目 {cell}px × {ncol}列 × {len(ROWS)}行 / {jpath.relative_to(ROOT)}')
 
 
+# 回避・溜め・決めポーズ（DECISIONS 718）。PixelLab で待機0コマ目から作った9コマ（0＝待機絵＋8コマ）を足す
+ACTION_ROWS = ['dodge', 'charge', 'pose']
+# 被弾ののけぞりは、今の被弾・撃破の行（4行目）の頭3コマを使う（新しく作らない）
+FLINCH_PICK = [[4, 1], [4, 2], [4, 3]]
+
+
+def bad_frame(f: np.ndarray, f0: np.ndarray) -> bool:
+    """残像の帯・白い塊・大きな光の円など、ゲームで1コマだけ出すと崩れて見えるコマ。
+    待機絵より不透明な面積が1.45倍を超える、または白っぽいドットが待機絵の面積の2割を超えて増えたもの"""
+    def area_white(a: np.ndarray) -> tuple[int, int]:
+        m = a[..., 3] > 0
+        rgb = a[..., :3].astype(int)
+        mx, mn = rgb.max(-1), rgb.min(-1)
+        return int(m.sum()), int(((mx > 225) & (mx - mn < 40) & m).sum())
+    a0, w0 = area_white(f0)
+    a, w = area_white(f)
+    return a / a0 > 1.45 or (w - w0) / a0 > 0.2
+
+
+def cmd_actions(key: str, src: Path) -> None:
+    k = key.replace(':', '_')
+    jpath = PL_DIR / f'{k}.json'
+    d = json.loads(jpath.read_text(encoding='utf-8'))
+    sheet = np.array(Image.open(PL_DIR / d['sheet']).convert('RGBA'))
+    c, g = d['cell'], d['gap']
+    base_rows = [n for n, r in zip(d['rows'], d['row_names']) if r not in ACTION_ROWS]
+    names = [r for r in d['row_names'] if r not in ACTION_ROWS]
+    old = [[sheet[ri * (c + g):ri * (c + g) + c, i * (c + g):i * (c + g) + c] for i in range(n)] for ri, n in enumerate(base_rows)]
+    new = {a: [np.array(Image.open(src / a / f'{i}.png').convert('RGBA')) for i in range(9)] for a in ACTION_ROWS}
+    ib = bbox(old[0][0])
+    idle0 = old[0][0][ib[1]:ib[3] + 1, ib[0]:ib[2] + 1]
+    offs = {}
+    for a, fs in new.items():
+        nb = bbox(fs[0])
+        if not np.array_equal(fs[0][nb[1]:nb[3] + 1, nb[0]:nb[2] + 1], idle0):
+            raise SystemExit(f'{key} {a}: 0コマ目が今の待機絵と違う（開始コマを確かめる）')
+        offs[a] = (ib[0] - nb[0], ib[1] - nb[1])
+    # 足したコマが升目からはみ出すときは、升目を広げて全部の行を同じだけずらす（足元は待機0コマ目で決まるので変わらない）
+    px = -min(0, *(ox for ox, _ in offs.values()))
+    py = -min(0, *(oy for _, oy in offs.values()))
+    need = c + max(px, py)
+    for a, fs in new.items():
+        for f in fs:
+            b = bbox(f)
+            need = max(need, b[2] + 1 + offs[a][0] + px, b[3] + 1 + offs[a][1] + py)
+    cell = int(np.ceil(need / 8) * 8)
+    rows = [list(r) for r in old]
+    for a in ACTION_ROWS:
+        rows.append(new[a])
+    ncol = max(len(r) for r in rows)
+    out = np.zeros((len(rows) * (cell + g) - g, ncol * (cell + g) - g, 4), np.uint8)
+    for ri, fs in enumerate(rows):
+        a = (names + ACTION_ROWS)[ri]
+        dx, dy = (px, py) if a not in ACTION_ROWS else (offs[a][0] + px, offs[a][1] + py)
+        for i, f in enumerate(fs):
+            y0, x0 = ri * (cell + g), i * (cell + g)
+            b = bbox(f)
+            part = f[b[1]:b[3] + 1, b[0]:b[2] + 1]
+            ty, tx = b[1] + dy, b[0] + dx
+            h, w = part.shape[:2]
+            region = out[y0 + ty:y0 + ty + h, x0 + tx:x0 + tx + w]
+            m = part[..., 3] > 0
+            region[m] = part[m]
+    Image.fromarray(out).save(PL_DIR / d['sheet'], optimize=True)
+    base = len(names)
+    pick = {kk: v for kk, v in d['pick'].items() if kk not in ('dodge', 'charge', 'flinch', 'pose')}
+    pick['flinch'] = FLINCH_PICK
+    dropped = {}
+    for j, a in enumerate(ACTION_ROWS):
+        keep = [i for i in range(1, 9) if not bad_frame(new[a][i], new[a][0])]
+        dropped[a] = [i for i in range(1, 9) if i not in keep]
+        pick[a] = [[base + j, i] for i in keep]
+    d.update({'pick': pick, 'cell': cell, 'rows': base_rows + [9] * len(ACTION_ROWS), 'row_names': names + ACTION_ROWS})
+    jpath.write_text(json.dumps(d, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    print(f'{key}: 升目 {c}->{cell}px、外したコマ {dropped}')
+
+
 def cmd_preview(key: str, out: Path) -> None:
     d = json.loads((PL_DIR / f"{key.replace(':', '_')}.json").read_text(encoding='utf-8'))
     im = Image.open(PL_DIR / d['sheet']).convert('RGBA')
@@ -258,6 +338,9 @@ def main() -> None:
     s.add_argument('zip', type=Path)
     s.add_argument('--name', default='')
     s.add_argument('--boss', action='store_true', help='章ボス：被弾を含む6本・17コマの行')
+    s = sub.add_parser('actions')
+    s.add_argument('key')
+    s.add_argument('dir', type=Path)
     s = sub.add_parser('preview')
     s.add_argument('key')
     s.add_argument('out', type=Path)
@@ -266,6 +349,8 @@ def main() -> None:
         cmd_start(a.key, a.neck, a.head, a.body, a.cols, a.src)
     elif a.cmd == 'sheet':
         cmd_sheet(a.key, a.zip, a.name, a.boss)
+    elif a.cmd == 'actions':
+        cmd_actions(a.key, a.dir)
     else:
         cmd_preview(a.key, a.out)
 

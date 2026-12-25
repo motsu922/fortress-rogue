@@ -1920,8 +1920,10 @@ for _sh in MONSTER_SHEETS:
 MONSTER_SHEETS += _PL
 
 # モンスターのシートは「特殊（cast）」の行を7行目に持つ
-M_ANIMS = ['idle', 'walk', 'aim', 'attack', 'hit', 'death', 'cast']
-M_FPS = {**DEFAULT_FPS, 'cast': 14}
+# 回避・溜め・のけぞり・決めポーズ（DECISIONS 718）は作った英雄だけが持つ。無いキャラは manifest に書かない（ゲームが別の動作で代用する）
+ACTION_ANIMS = ['dodge', 'charge', 'flinch', 'pose']
+M_ANIMS = ['idle', 'walk', 'aim', 'attack', 'hit', 'death', 'cast'] + ACTION_ANIMS
+M_FPS = {**DEFAULT_FPS, 'cast': 14, 'dodge': 18, 'charge': 12, 'flinch': 14, 'pose': 12}
 
 
 def split_row(op: np.ndarray, total: int) -> list[np.ndarray]:
@@ -2124,7 +2126,8 @@ def convert_monsters(write: bool, only_unit: str | None = None) -> dict:
             for a in M_ANIMS:
                 fs = frames.get(a)
                 if not fs:
-                    anim_defs[a] = {'row': 0, 'frames': 1, 'fps': 1, 'loop': a in ('idle', 'walk')}
+                    if a not in ACTION_ANIMS:
+                        anim_defs[a] = {'row': 0, 'frames': 1, 'fps': 1, 'loop': a in ('idle', 'walk')}
                     continue
                 for i, fr in enumerate(fs):
                     b, cx = foot(fr)
@@ -2145,7 +2148,7 @@ def convert_monsters(write: bool, only_unit: str | None = None) -> dict:
             if key.startswith('old:'):
                 continue  # 新しい絵に差し替え済み（旧絵の原画は残すが書き出さない）
             fname = u.get('file', key.split(':')[-1] + '.png')
-            entry = {'file': fname, 'frameWidth': fw, 'frameHeight': fh, 'anchorY': round((fh - 2) / fh, 4), 'scale': scale, 'animations': anim_defs, 'missing': [a for a in M_ANIMS if not frames.get(a)]}
+            entry = {'file': fname, 'frameWidth': fw, 'frameHeight': fh, 'anchorY': round((fh - 2) / fh, 4), 'scale': scale, 'animations': anim_defs, 'missing': [a for a in M_ANIMS if not frames.get(a) and a not in ACTION_ANIMS]}
             report['units'][key] = {'name': u['name'], 'frame': [fw, fh], 'scale_from_source': round(f, 3), 'frames': {a: len(v) for a, v in frames.items()}}
             if write:
                 Image.fromarray(sheet, 'RGBA').save(OUT / fname, optimize=True)
