@@ -94,7 +94,7 @@ export class ResultScene extends Phaser.Scene {
     showVictory(this, result.displayTeam, result.performance, result.place, result.live, () => {
       button?.destroy();
       rewards();
-    }, () => this.comparing, battle.valley?.skills);
+    }, () => this.comparing);
     const button = statsButton(true);
   }
 

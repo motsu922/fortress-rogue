@@ -412,3 +412,17 @@ export function applyLink(w: WarheadDef, l: { kind: LinkKind; value: number }): 
       return w;
   }
 }
+
+/** 装備の「連鎖効果の増幅」：量のある効果（威力・半径・毒の量など）だけを 1+amp 倍（数・回数の効果はそのまま。DECISIONS 308） */
+const LINK_AMP_KINDS = new Set(['power', 'blast', 'poison', 'snare', 'vuln', 'knockback', 'drain', 'fire', 'frost', 'heal', 'pull', 'size']);
+const ampCache = new WeakMap<object, Map<number, ReturnType<typeof linkFor>>>();
+export function amplifiedLink(l: NonNullable<ReturnType<typeof linkFor>>, amp: number) {
+  let m = ampCache.get(l);
+  if (!m) ampCache.set(l, (m = new Map()));
+  const hit = m.get(amp);
+  if (hit) return hit;
+  const f = (p: { kind: string; value: number }) => (LINK_AMP_KINDS.has(p.kind) ? p.value * (1 + amp) : p.value);
+  const out = { ...l, value: f(l), also: l.also?.map((p) => ({ ...p, value: f(p) })) };
+  m.set(amp, out);
+  return out;
+}

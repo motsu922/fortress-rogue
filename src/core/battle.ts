@@ -12,7 +12,7 @@ import { DEFAULT_DELAYS } from '../data/delays';
 import type { DelayTable } from '../data/delays';
 import { DEFAULT_HIT } from '../data/hit';
 import type { HitTable } from '../data/hit';
-import { MONSTER_LINK_SCALE, linkFor, monsterLinkScaled } from '../data/links';
+import { MONSTER_LINK_SCALE, amplifiedLink, linkFor, monsterLinkScaled } from '../data/links';
 import type { AwakenDef, LinkDef } from '../data/links';
 import { MAX_SKILL_LEVEL, coverHeal, revivalRate } from '../data/skillLevels';
 import { masterSkill } from '../data/skillMastery';
@@ -256,19 +256,6 @@ export function tankLink(t: TankState, def: TankDef = TANKS[t.defId]) {
   const s = l && def.monster ? monsterLinkScaled(def.id, l, t.mobLink ?? t.difficulty) : l;
   const amp = def.gearFx?.chainPow ?? 0;
   return s && amp > 0 ? amplifiedLink(s, amp) : s;
-}
-/** 装備の「連鎖効果の増幅」：量のある効果（威力・半径・毒の量など）だけを 1+amp 倍（数・回数の効果はそのまま。DECISIONS 308） */
-const LINK_AMP_KINDS = new Set(['power', 'blast', 'poison', 'snare', 'vuln', 'knockback', 'drain', 'fire', 'frost', 'heal', 'pull', 'size']);
-const ampCache = new WeakMap<object, Map<number, ReturnType<typeof linkFor>>>();
-function amplifiedLink(l: NonNullable<ReturnType<typeof linkFor>>, amp: number) {
-  let m = ampCache.get(l);
-  if (!m) ampCache.set(l, (m = new Map()));
-  const hit = m.get(amp);
-  if (hit) return hit;
-  const f = (p: { kind: string; value: number }) => (LINK_AMP_KINDS.has(p.kind) ? p.value * (1 + amp) : p.value);
-  const out = { ...l, value: f(l), also: l.also?.map((p) => ({ ...p, value: f(p) })) };
-  m.set(amp, out);
-  return out;
 }
 
 /**

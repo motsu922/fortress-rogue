@@ -1,5 +1,6 @@
 import { clamp, type Point, type ScrollBattle, type Shot } from '../core/scrollBattle';
 import { VALLEY, type ValleyLand, type ValleyStage, type ValleyBackdrop } from '../data/scroll';
+import { linkFor } from '../data/links';
 import { basicPoint, inSlash, type DrawnAttack } from '../core/drawnAttack';
 import { MeadowView } from './view';
 import { BANK_DEPTH, drawBank, makeBank } from './valleyLayers';
@@ -305,11 +306,16 @@ export class ValleyView extends MeadowView {
       this.ring(mark,radius,'#ef19232e','#fa4436',3);
       this.ring(mark,radius*(1-g.warning/1.55),'#ff35263a','#ffc773',2);
     }
+    for(const z of g.links.zones) {
+      const col=z.frost ? '#7beaff' : '#ff6e30';
+      this.ring(z.at,z.radius,col+'38',col+'ac',2);
+    }
     const sight = g.sight;
     if (sight) {
       c.fillStyle='#0d102756';
       c.fillRect(0,0,c.canvas.width,c.canvas.height);
       this.ring(sight.from,40,'#ffea822b',g.heroes[sight.owner].def.color,4);
+      for(const {a} of g.links.path(sight)) this.ring(a,48,'#ffdf592b','#ffe57e',5);
       if (sight.kind === 'slash') {
         this.ring(sight.to,34,'#ff64852b','#fff0bb',3);
         for (const e of g.enemies) if (e.awake && e.hp && inSlash(sight,e)) {
@@ -345,7 +351,9 @@ export class ValleyView extends MeadowView {
     c.save(); c.translate(p.x,p.y); c.scale(p.k,p.k);
     c.rotate(Math.atan2(next.y-p.y,next.x-p.x));
     const trail = c.createLinearGradient(-90,0,0,0);
-    const ink = s.owner < 0 ? '#ff8334' : s.kind === 'bolt' ? '#d783ff' : '#a7ffda';
+    const ink = s.flight?.color ?? (s.owner < 0 ? '#ff8334' : s.kind === 'bolt' ? '#d783ff' : '#a7ffda');
+    const size=1+(s.flight?.pad??0)/18;
+    c.scale(size,size);
     trail.addColorStop(0,'transparent'); trail.addColorStop(1,ink);
     c.fillStyle = trail; c.fillRect(-90,-3,90,6);
     c.globalCompositeOperation='lighter'; spot(c,0,0,40,ink); c.globalCompositeOperation='source-over';
@@ -442,7 +450,26 @@ export class ValleyView extends MeadowView {
     this.lighting(c);
     // ダメージ数字は大きくなった顔の一歩前へ。
     this.numbers.draw(c,dt,p=>project(p,this.focus,this.ground),175*this.approach);
-    if (g.sight) this.basicPath(g,g.sight);
+    if (g.sight) {
+      this.basicPath(g,g.sight);
+      for(const {a} of g.links.path(g.sight)) {
+        const p=project(a,this.focus,this.ground);
+        this.text(linkFor(a.def.id,a.def.base)!.name,p.x,p.y-103*p.k,21,'#fff3a4','#3f2049');
+      }
+    } else {
+      // 五連射や散弾で同じ仲間の札を重ねない。
+      let shown=0;
+      for(let i=this.fx.length-1;i>=0;i--) {
+        const f=this.fx[i];
+        if(!f.linkName || f.helper===undefined || shown & (1<<f.helper)) continue;
+        shown|=1<<f.helper;
+        const p=project(f,this.focus,this.ground);
+        c.save();
+        c.globalAlpha=clamp((.74-f.age)*5,0,1);
+        this.text((f.linkCount===2?'2連鎖 ':'連鎖 ')+f.linkName,p.x,p.y-58*p.k-f.age*47,20,'#fff3a4','#412048');
+        c.restore();
+      }
+    }
     if (g.combo >= 5) this.text(g.combo + ' HIT', g.boss ? 130 : 1173, 170, 30, '#ffed90', '#722339');
   }
 }

@@ -1,6 +1,7 @@
 import { FIXED_DT as DT, COLLISION_SUBSTEP } from '../data/balance';
 import { FOES, GATES, PARTY, VALLEY, meadowRoute, type Foe, type ValleyHero, type ValleySkill, type ValleyStage, type FoeStats } from '../data/scroll';
 import { GEAR_LOW_HP } from '../data/gear';
+import { ValleyLinks, type Flight } from './valleyLinks';
 import { Rng } from './rng';
 import { inSlash, planBasic, type DrawnAttack } from './drawnAttack';
 
@@ -26,15 +27,17 @@ export interface Body extends Point {
 export interface Hero extends Body {
   def: ValleyHero; healed: number; prevented: number; shield: number; buff: number;
   pending?: DrawnAttack;
+  links: number; chainDamage: number; encore: boolean;
   index: number; vz: number; grounded: boolean; skill: number; damage: number;
   hurt: number; kills: number; evade: number; dash: number; skills: number; dashX: number; dashDepth: number;
 }
 export interface Enemy extends Body {
+  slow: number; slowTime: number; vuln: number;
   stats: FoeStats; sprite: string; rewardIndex?: number; frozen: number;
   id: Foe; killer?: number; boss: boolean; awake: boolean; knock: number; tell: number; aim: Point;
 }
 export interface Shot extends Point {
-  limited?: boolean;
+  limited?: boolean; flight?: Flight;
   vx: number; vz: number; vd: number; depth: number; owner: number; power: number; time: number;
   kind: 'arrow' | 'bolt' | 'wind' | 'stone' | 'bomb'; hit: Enemy[];
 }
@@ -43,10 +46,12 @@ type Effect = 'slash' | 'fire' | 'magic' | 'spark' | 'gold' | 'meteor' | 'moon' 
 export interface ScrollEvent extends Point {
   kind: Effect; n: number; color: string; from?: Point;
   heroArt?: ValleySkill;
+  quiet?: boolean;
+  linkName?: string; linkCount?: number; helper?: number;
   bossArt?: { pattern: NonNullable<ValleyStage['pattern']>; marks: readonly Point[] };
   damage?: { target: Hero | Enemy; critical: boolean };
 }
-interface Impact extends Point { delay: number; owner: number; power: number; radius: number; orb?: DrawnAttack }
+interface Impact extends Point { delay: number; owner: number; power: number; radius: number; orb?: DrawnAttack; flight?: Flight }
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const body = (x: number, z: number, hp: number, face: number): Body => ({
   x, z, depth: 0, hp, maxHp: hp, face, walking: false, hit: 0, swing: 0, casting: false, cooldown: .2, dead: 0,
@@ -75,6 +80,7 @@ export class ScrollBattle {
   readonly shots: Shot[] = [];
   readonly impacts: Impact[] = [];
   readonly random: Rng;
+  readonly links = new ValleyLinks(this,(...args)=>this.strike(...args));
   sight?: DrawnAttack;
   selected = 0;
   manual = false;
@@ -113,7 +119,7 @@ export class ScrollBattle {
     this.random = new Rng(stage?.seed ?? 700);
     this.heroes = (stage?.party ?? PARTY).map((p, index) => ({
       ...body(386 - 114 * index, 0, p.hp, 1), index, def:p, vz:0, grounded:true, skill:index*1.4,
-      damage:0, hurt:0, kills:0, healed:0, prevented:0, shield:0, buff:0,
+      damage:0, links:0, chainDamage:0, encore:false, hurt:0, kills:0, healed:0, prevented:0, shield:0, buff:0,
       evade:0, dash:0, skills:0, dashX:0, dashDepth:0,
     }));
     this.route = stage ? { ledges:[], foes:stage.foes } : meadowRoute();
@@ -121,7 +127,7 @@ export class ScrollBattle {
       const stats = f.stats ?? FOES[f.id];
       return {
         ...body(f.x, f.z, stats.hp, -1), id:f.id, sprite:f.sprite ?? f.id, stats, rewardIndex:f.rewardIndex,
-        boss:f.boss ?? GATES.some(g=>g.id===f.id), awake:false, knock:0, tell:0, frozen:0, aim:{ x:0,z:0 },
+        boss:f.boss ?? GATES.some(g=>g.id===f.id), awake:false, knock:0, slow:0, slowTime:0, vuln:0, tell:0, frozen:0, aim:{ x:0,z:0 },
       };
     });
     if (!valley) return;
@@ -264,14 +270,20 @@ export class ScrollBattle {
     this.events.push({ kind: 'number', n, color: '', ...raised(target, 0), damage: { target, critical } });
   }
 
-  private strike(e: Enemy, h: Hero, raw: number, strong = false) {
-    if (!alive(e)) return;
+  private strike(e: Enemy, h: Hero, raw: number, strong = false, by?: number[]) {
+    if (!alive(e) || this.state!=='play' || this.choosing) return;
     const crit = this.random.next() < .13;
     const gear = h.def.gear;
-    const bonus = (e.boss ? gear?.boss ?? 0 : 0) + (h.hp <= h.maxHp*GEAR_LOW_HP ? gear?.lowAtk ?? 0 : 0)
+    const bonus = (by?.length ? gear?.chainDmg ?? 0 : 0) + (e.boss ? gear?.boss ?? 0 : 0) + (h.hp <= h.maxHp*GEAR_LOW_HP ? gear?.lowAtk ?? 0 : 0)
       + (distance(h,e) > 300 ? gear?.far ?? 0 : distance(h,e) < 135 ? gear?.near ?? 0 : 0);
-    const amount = Math.round(raw * (1+bonus) * (1 + (this.level - 1) * .085) * (crit ? 1.6 : 1));
-    h.damage += Math.min(e.hp, amount);
+    const amount = Math.round(raw * (1+e.vuln) * (1+bonus) * (1 + (this.level - 1) * .085) * (crit ? 1.6 : 1));
+    e.vuln=0;
+    const actual=Math.min(e.hp, amount);
+    h.damage += actual;
+    // 従来の貢献度と同じく、残HPを超えた分を除き、端数は先に通った仲間へ。
+    if(by?.length) by.forEach((i,k)=>{
+      this.heroes[i].chainDamage+=Math.floor(actual/by.length)+(k<actual%by.length ? 1 : 0);
+    });
     e.hp = Math.max(0, e.hp - amount);
     e.hit = .105;
     if (!e.boss) e.knock = h.face * (strong ? 240 : 72);
@@ -305,6 +317,7 @@ export class ScrollBattle {
       this.boss = undefined;
       for (const member of this.heroes) member.pending = undefined;
       this.impacts.length = 0;
+      this.links.clear();
       this.warning = 0;
       this.gate++;
       this.shots.length = 0;
@@ -346,7 +359,8 @@ export class ScrollBattle {
     const dx = to.x - from.x, dz = to.z - from.z;
     const dd = gap(to, from);
     const f = speed / (Math.hypot(dx, dz, dd) || 1);
-    this.shots.push({ ...from, depth: from.depth ?? 0, vx: dx * f, vz: dz * f, vd: dd * f, owner, kind, time: duration ?? 1.28, limited: duration !== undefined, power, hit: [] });
+    const flight=this.valley && owner>=0 ? this.links.flight(this.heroes[owner],from,power,kind==='bolt'?76:0) : undefined;
+    this.shots.push({ ...from, flight, depth: from.depth ?? 0, vx: dx * f, vz: dz * f, vd: dd * f, owner, kind, time: duration ?? 1.28, limited: duration !== undefined, power, hit: [] });
   }
 
   private area(at: Point, radius: number, h: Hero, power: number, strong: boolean) {
@@ -380,7 +394,8 @@ export class ScrollBattle {
     h.skill = h.def.cd * (this.perk === 1 ? .6 : 1);
     h.skills++;
     h.swing = .44; h.casting = true; h.cooldown = .34;
-    const scale = (h.def.skillScale ?? 1) * (h.buff ? 1.3 : 1);
+    const scale = (h.def.skillScale ?? 1) * (h.buff || h.encore ? 1.3 : 1);
+    h.encore=false;
     const heal = (ally: Hero, n: number) => {
       if (!alive(ally)) return;
       const count = Math.min(ally.maxHp-ally.hp,Math.round(n * (1+(ally.def.gear?.healRecv ?? 0))));
@@ -442,22 +457,22 @@ export class ScrollBattle {
     const cfg = h.def;
     h.cooldown = draw?.recovery ?? cfg.interval;
     h.swing = Math.min(h.cooldown,.29); h.casting = false;
-    const power = (draw?.damage ?? cfg.power) * (h.buff ? 1.3 : 1) * (this.perk === 0 ? 1.4 : 1);
+    const power = (draw?.damage ?? cfg.power) * (h.buff || h.encore ? 1.3 : 1) * (this.perk === 0 ? 1.4 : 1);
+    h.encore=false;
     const from = raised(h, 37);
     if (draw) {
       const {to, strength, duration} = draw;
       h.face = Math.sign(to.x - h.x) || h.face;
       if (draw.kind === 'slash') {
         this.emit('cut', { ...to, z:37 }, 0, cfg.color, from);
-        for (const e of this.enemies) {
-          if (e.awake && alive(e) && inSlash(draw, e)) this.strike(e,h,power);
-        }
+        const targets=this.enemies.filter(e=>e.awake && alive(e) && inSlash(draw,e));
+        this.links.slash(h,draw,power,targets);
         h.x = to.x; h.depth = to.depth; h.z = h.vz = 0; h.grounded = true;
       } else if (draw.kind === 'arrow') {
         this.fire(from,to,h.index,'arrow',power,distance(from,to)/duration,duration);
         this.emit('spark',from,48+strength*30);
       } else {
-        this.impacts.push({ ...to, owner:h.index, delay:duration, power, radius:draw.radius, orb:draw });
+        this.impacts.push({ ...to, owner:h.index, delay:duration, power, radius:draw.radius, orb:draw, flight:this.links.flight(h,from,power,draw.radius) });
       }
       return;
     }
@@ -624,6 +639,7 @@ export class ScrollBattle {
     const cfg = e.stats;
     const target = this.heroes.filter(alive).sort((a, b) => near(a, e) - near(b, e))[0];
     if (!target) return;
+    if (e.slowTime>0 && (e.slowTime-=DT)<=0) e.slow=0;
     if (e.frozen>0) { e.frozen=Math.max(0,e.frozen-DT); return; }
     if (e.boss) {
       this.bossSkill(e);
@@ -666,7 +682,7 @@ export class ScrollBattle {
             dd += (e.depth - o.depth) / r * (72 - r) / 38;
           }
         }
-        const pace = cfg.speed * DT / Math.max(1, Math.hypot(dx, dd));
+        const pace = cfg.speed * (1-e.slow) * DT / Math.max(1, Math.hypot(dx, dd));
         e.x += dx * pace;
         e.depth = clamp(e.depth + dd * pace, VALLEY.front, VALLEY.back);
         e.walking = true;
@@ -680,12 +696,17 @@ export class ScrollBattle {
   private fly(s: Shot) {
     const dt = s.limited ? Math.min(DT,s.time) : DT;
     s.time -= dt;
+    if(s.flight) this.links.steer(s,dt);
     const steps = Math.ceil(Math.hypot(s.vx, s.vz, s.vd) * dt / COLLISION_SUBSTEP);
     for (let n = 0; n < steps; n++) {
       s.x += s.vx * dt / steps;
       s.z += s.vz * dt / steps;
       s.depth += s.vd * dt / steps;
       if (s.z < -12 || (!s.limited && s.time <= 0)) return false;
+      if(s.flight) {
+        this.links.cross(s.flight,s.owner,s);
+        if(s.flight.scatter>1) this.links.split(s);
+      }
       if (s.owner < 0) {
         for (const h of this.heroes) if (alive(h) && distance(s, h) < 21 && Math.abs(s.z - h.z - 34) < 34) {
           this.hurt(h, s.power);
@@ -695,9 +716,19 @@ export class ScrollBattle {
       } else for (const e of this.enemies) {
         if (!e.awake || !alive(e) || s.hit.includes(e)) continue;
         const r = e.stats.radius;
-        if (distance(e, s) > r + 4 || Math.abs(middle(e) - s.z) > r + 4) continue;
+        const reach=r+4+(s.flight?.pad??0);
+        if (distance(e, s) > reach || Math.abs(middle(e) - s.z) > reach) continue;
         const h = this.heroes[s.owner];
-        if (s.kind === 'bolt') {
+        if (s.flight?.by.length) {
+          const f=s.flight;
+          this.links.impact(f,h,{x:s.x,depth:s.depth,z:s.z},e,s.kind==='wind',s.hit);
+          this.emit('spark',s,84,f.color);
+          if(s.kind==='wind'||f.pierce>0) {
+            if(s.kind!=='wind') f.pierce--;
+            s.hit.push(e);
+            continue;
+          }
+        } else if (s.kind === 'bolt') {
           this.emit('magic', s, 124);
           this.area(s, 76, h, s.power, false);
         } else {
@@ -721,6 +752,10 @@ export class ScrollBattle {
       else this.choosing -= DT;
       return;
     }
+    if(this.valley) {
+      this.links.tick();
+      if(this.choosing || this.state!=='play') return;
+    }
     if ((this.chain -= DT) <= 0) this.combo = 0;
     this.queuedAttack = Math.max(0, this.queuedAttack - DT);
     const lead = Math.max(...this.heroes.filter(alive).map(h => h.x));
@@ -742,8 +777,14 @@ export class ScrollBattle {
     for (let i = this.impacts.length - 1; i >= 0; i--) {
       const s = this.impacts[i];
       s.delay -= DT;
+      if(s.orb && s.flight) this.links.advanceOrb(s.flight,s.orb,s.delay);
       if (s.delay > 0) continue;
       this.impacts.splice(i, 1);
+      if(s.orb && s.flight?.by.length) {
+        this.links.landOrb(s.flight,this.heroes[s.owner],s);
+        if(this.choosing || this.state!=='play') return;
+        continue;
+      }
       if (s.orb) this.emit('magic',s,s.radius*2);
       else this.emit('meteor', { x: s.x, depth: s.depth, z: Math.max(0, s.z - 60) }, 304);
       this.area(s, s.radius, this.heroes[s.owner], s.power, !s.orb);

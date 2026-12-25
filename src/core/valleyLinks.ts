@@ -1,0 +1,315 @@
+import { amplifiedLink, applyLink, linkFor, linkParts, LINK_MAX, LINK_PAD, LINK_STACK_POWER, type AwakenDef } from '../data/links';
+import { VALLEY } from '../data/scroll';
+import { FIXED_DT as DT, COLLISION_SUBSTEP } from '../data/balance';
+import { slowRate } from '../data/turns';
+import type { WarheadDef } from '../data/weapons';
+import type { Hero, Enemy, Point, ScrollBattle, Shot } from './scrollBattle';
+import type { DrawnAttack } from './drawnAttack';
+
+const RADIUS = 30 + LINK_PAD;
+const dist = (a:Point,b:Point) => Math.hypot(a.x-b.x,(a.depth??0)-(b.depth??0));
+const active = (e:Enemy) => e.awake && e.hp>0;
+const ink = (color:number) => '#' + color.toString(16).padStart(6,'0');
+// ターン制で固定値だった追加ダメージと回復を見下ろし版のHPに合わせる。倍率は共通。
+const SCALE = .22;
+const TURN = 1;
+export interface Flight {
+  by: number[];
+  skip: number;
+  head: WarheadDef;
+  pierce: number;
+  pad: number;
+  homing: number;
+  scatter: number;
+  color?: string;
+  awaken: AwakenDef[];
+}
+type Strike = (e:Enemy,h:Hero,power:number,strong:boolean,by:number[])=>void;
+type Source = { h:Hero; by:number[]; damage:number };
+type Zone = Source & { at:Point; radius:number; frost:boolean; left:number; hit:Set<Enemy> };
+
+function attach(f:Flight, hero:Hero) {
+  const l=linkFor(hero.def.id,hero.def.base);
+  if(!l) return;
+  f.skip |= 1<<hero.index;
+  f.by.push(hero.index);
+  const amp=hero.def.gear?.chainPow ?? 0;
+  for (const p of linkParts(amp ? amplifiedLink(l,amp) : l)) {
+    f.head=applyLink(f.head,p);
+    if (p.kind==='pierce') f.pierce+=p.value;
+    if (p.kind==='size') f.pad+=p.value;
+    if (p.kind==='homing') f.homing=Math.max(f.homing,p.value);
+    if (p.kind==='scatter') f.scatter=p.value;
+  }
+  if (f.by.length===2) f.head.damage=Math.round(f.head.damage*(1+LINK_STACK_POWER));
+  if(l.awaken) f.awaken.push(l.awaken);
+  f.color=l.awaken ? ink(l.awaken.color) : l.look ? ink(l.look.color) : hero.def.color;
+  return l;
+}
+
+// 線分が体の手前に達する割合。射線の予告と斬り抜けの通過順を共用。
+function entry(s:DrawnAttack,b:Hero|Enemy,r:number) {
+  const dx=s.to.x-s.from.x, dd=s.to.depth-s.from.depth;
+  const x=b.x-s.from.x, d=b.depth-s.from.depth;
+  const length=Math.hypot(dx,dd) || 1;
+  const along=(dx*x+dd*d)/length, side=(dx*d-dd*x)/length;
+  if(Math.abs(side)>r) return Infinity;
+  const extent=Math.sqrt(Math.max(0,r*r-side*side));
+  return along+extent<0 ? Infinity : Math.max(0,along-extent)/length;
+}
+
+export class ValleyLinks {
+  private readonly poison = new Map<Enemy,Source & { left:number; wait:number }>();
+  readonly zones: Zone[]=[];
+  constructor(private readonly g:ScrollBattle, private readonly strike:Strike) {}
+
+  flight(h:Hero,from:Point,damage:number,blastRadius=0):Flight {
+    let skip=1<<h.index;
+    for(const a of this.g.heroes) if(dist(a,from)<=RADIUS) skip|=1<<a.index;
+    return {by:[],skip,head:{damage,blastRadius,craterRadius:0,craterShape:'circle',rockPower:0},
+      pad:0,pierce:0,homing:0,scatter:1,awaken:[]};
+  }
+
+  path(s:DrawnAttack) {
+    const f=this.flight(this.g.heroes[s.owner],s.from,s.damage);
+    const touches=this.g.heroes.filter(a=>a.hp && !(f.skip & (1<<a.index)) && this.inHeight(a,s.from.z))
+      .map(a=>({a,t:entry(s,a,RADIUS)})).filter(v=>v.t<=1).sort((a,b)=>a.t-b.t);
+    const stops=s.kind==='arrow' ? this.g.enemies.filter(active) : [];
+    const result:typeof touches=[];
+    for(const v of touches) {
+      const before=stops.filter(e=>Math.abs(e.z+e.stats.radius-s.from.z)<=e.stats.radius+4+f.pad &&
+        entry(s,e,e.stats.radius+4+f.pad)<v.t).length;
+      if(before>f.pierce) break;
+      if(attach(f,v.a)) result.push(v);
+      if(result.length>=LINK_MAX) break;
+    }
+    return result;
+  }
+
+  private inHeight(a:Hero,z:number) { return Math.abs(a.z+37-z)<=42; }
+
+  pass(f:Flight,h:Hero,a:Hero) {
+    if(!a.hp || f.by.length>=LINK_MAX || f.skip & (1<<a.index)) return;
+    const l=attach(f,a);
+    if(!l) return;
+    h.links++;
+    this.g.events.push({kind:'spark',x:a.x,depth:a.depth,z:a.z+38,n:82,color:f.color!,
+      linkName:l.name, linkCount:f.by.length, helper:a.index});
+  }
+
+  // 直射は高さも判定。放物線は着弾点に向かう地上の射線で判定する。
+  cross(f:Flight,owner:number,p:Point) {
+    if(f.by.length>=LINK_MAX) return;
+    for(const a of this.g.heroes) {
+      if(f.skip & (1<<a.index) || !a.hp || Math.abs(a.x-p.x)>RADIUS) continue;
+      if(this.inHeight(a,p.z) && dist(a,p)<=RADIUS) this.pass(f,this.g.heroes[owner],a);
+    }
+  }
+
+  slash(h:Hero,s:DrawnAttack,power:number,targets:Enemy[]) {
+    const touches=this.path(s);
+    if(!touches.length) {
+      for(const e of targets) this.strike(e,h,power,false,[]);
+      return;
+    }
+    const f=this.flight(h,s.from,power);
+    const dx=s.to.x-s.from.x, dd=s.to.depth-s.from.depth;
+    const time=(e:Enemy)=>((e.x-s.from.x)*dx+(e.depth-s.from.depth)*dd)/(dx*dx+dd*dd||1);
+    const passed:Enemy[]=[];
+    const collect=(t:number)=>{
+      while(touches.length && touches[0].t<=t) this.pass(f,h,touches.shift()!.a);
+    };
+    for(const e of targets.sort((a,b)=>time(a)-time(b))) {
+      collect(time(e));
+      if(f.by.length) {
+        const at={x:e.x,depth:e.depth,z:e.z+e.stats.radius};
+        this.impact(f,h,at,e,false,passed);
+        this.scatterAt(f,h,at);
+      } else this.strike(e,h,power,false,[]);
+      passed.push(e);
+    }
+    collect(1);
+  }
+
+  advanceOrb(f:Flight,s:DrawnAttack,delay:number) {
+    const dx=s.to.x-s.from.x, dd=s.to.depth-s.from.depth;
+    const start=Math.max(0,1-(delay+DT)/s.duration), end=Math.min(1,1-delay/s.duration);
+    const steps=Math.ceil(Math.hypot(dx,dd)*(end-start)/COLLISION_SUBSTEP);
+    for(let i=1;i<=steps && f.by.length<LINK_MAX;i++) {
+      const t=start+(end-start)*i/steps;
+      this.cross(f,s.owner,{x:s.from.x+dx*t,depth:s.from.depth+dd*t,z:s.from.z});
+    }
+  }
+
+  landOrb(f:Flight,h:Hero,at:Point) {
+    this.impact(f,h,at);
+    this.scatterAt(f,h,at);
+  }
+
+  // 落下弾・斬撃は着弾点の左右に小さな分裂弾を散らす。
+  private scatterAt(f:Flight,h:Hero,at:Point) {
+    if(f.scatter<=1) return;
+    const count=f.scatter;
+    f.scatter=1;
+    for(let i=1;i<count;i++) {
+      const side={...at,x:at.x+(i%2 ? 1 : -1)*56};
+      this.impact({...f,head:{...f.head,blastRadius:60},awaken:[]},h,side);
+    }
+  }
+
+  steer(s:Shot,dt:number) {
+    const f=s.flight!;
+    if(!f.homing) return;
+    let reach=f.homing, target:Enemy|undefined;
+    for(const e of this.g.enemies) {
+      if(!active(e) || s.hit.includes(e) || (e.x-s.x)*s.vx+(e.depth-s.depth)*s.vd<0) continue;
+      const d=dist(e,s);
+      if(d<reach) { reach=d; target=e; }
+    }
+    if(!target) return;
+    const angle=Math.atan2(s.vd,s.vx), delta=Math.atan2(target.depth-s.depth,target.x-s.x)-angle;
+    const max=140*Math.PI/180*dt;
+    const turn=angle+Math.max(-max,Math.min(max,Math.atan2(Math.sin(delta),Math.cos(delta))));
+    const speed=Math.hypot(s.vx,s.vd);
+    s.vx=speed*Math.cos(turn); s.vd=speed*Math.sin(turn);
+  }
+
+  split(s:Shot) {
+    const f=s.flight!, count=f.scatter;
+    if(count<=1) return;
+    f.scatter=1;
+    for(let i=1;i<count;i++) {
+      const angle=(i%2 ? 1 : -1)*Math.ceil(i/2)*.145, c=Math.cos(angle), d=Math.sin(angle);
+      this.g.shots.push({...s,vx:s.vx*c-s.vd*d,vd:s.vd*c+s.vx*d,hit:s.hit.slice(),
+        flight:{...f,by:f.by.slice(),awaken:[]}});
+    }
+  }
+
+  private effect(at:Point,color:string,n=96,kind:'magic'|'holy'|'fire'|'cut'='magic',from?:Point) {
+    this.g.events.push({kind,quiet:true,x:at.x,depth:at.depth,z:at.z,n,color,from});
+  }
+
+  private heal(h:Hero,a:Hero,amount:number) {
+    if(!a.hp || a.hp>=a.maxHp) return;
+    const n=Math.min(a.maxHp-a.hp,Math.round(amount*(1+(a.def.gear?.healRecv??0))));
+    if(!n) return;
+    a.hp+=n; h.healed+=n;
+    this.effect(a,'#9fffc1',90,'holy');
+  }
+
+  private pull(e:Enemy,at:Point,strength:number) {
+    if(e.boss) return;
+    const t=Math.min(1,strength/Math.max(1,dist(at,e)));
+    e.x+=t*(at.x-e.x);
+    e.depth=Math.max(VALLEY.front,Math.min(VALLEY.back,e.depth+t*((at.depth??0)-e.depth)));
+  }
+
+  private slow(e:Enemy,rate:number) {
+    e.slow=Math.max(e.slow,rate);
+    e.slowTime=TURN;
+  }
+
+  private zone(h:Hero,by:number[],at:Point,radius:number,damage:number,frost:boolean) {
+    this.zones.push({h,by:by.slice(),at:{x:at.x,depth:at.depth,z:0},radius,damage,frost,left:TURN,hit:new Set()});
+    this.effect(at,frost?'#94eaff':'#ff7336',radius*2,frost?'magic':'fire');
+  }
+
+  tick() {
+    for(const [e,p] of this.poison) {
+      if(!active(e)) { this.poison.delete(e); continue; }
+      if((p.wait-=DT)>0) continue;
+      this.strike(e,p.h,p.damage,false,p.by);
+      p.wait+=TURN;
+      if(!--p.left) this.poison.delete(e);
+    }
+    for(let i=this.zones.length-1;i>=0;i--) {
+      const z=this.zones[i];
+      for(const e of this.g.enemies) if(active(e) && !z.hit.has(e) && dist(e,z.at)<=z.radius+e.stats.radius) {
+        z.hit.add(e);
+        this.strike(e,z.h,z.damage,false,z.by);
+        if(z.frost) this.slow(e,.5);
+      }
+      if((z.left-=DT)<=0) this.zones.splice(i,1);
+    }
+  }
+
+  clear() { this.zones.length=0; this.poison.clear(); }
+
+  impact(f:Flight,h:Hero,at:Point,direct?:Enemy,strong=false,exclude:Enemy[]=[]) {
+    const {head:w,by}=f;
+    const before=h.damage;
+    const targets=this.g.enemies.filter(e=>active(e) && !exclude.includes(e) &&
+      (e===direct || (w.blastRadius>0 && dist(e,at)<=w.blastRadius+e.stats.radius)));
+    for(const e of targets) {
+      this.strike(e,h,w.damage,strong,by);
+      if(!active(e)) continue;
+      if(w.snare) this.slow(e,slowRate(w.snare.delay));
+      if(w.vuln) e.vuln=Math.max(e.vuln,w.vuln);
+      if(w.knockback && !e.boss) e.knock=(Math.sign(at.x-h.x)||h.face)*w.knockback*4;
+      if(w.poison) this.poison.set(e,{h,by:by.slice(),damage:w.poison.damage*SCALE,
+        left:w.poison.turns,wait:this.poison.get(e)?.wait??TURN});
+    }
+    if(w.blastRadius>0) this.effect(at,f.color!,w.blastRadius*2);
+    if(w.drain) this.heal(h,h,(h.damage-before)*w.drain);
+    if(w.heal) for(const a of this.g.heroes) if(dist(at,a)<=w.heal.radius) this.heal(h,a,w.heal.amount*SCALE);
+    if(w.pull) for(const e of this.g.enemies) if(active(e) && dist(at,e)<=w.pull.radius) this.pull(e,at,w.pull.strength);
+    if(w.zone) this.zone(h,by,at,w.zone.radius,w.zone.amount*SCALE,w.zone.kind==='frost');
+    if(w.chain) {
+      const next=this.g.enemies.filter(e=>active(e) && !targets.includes(e) && dist(e,at)<=w.chain!.range)
+        .sort((a,b)=>dist(a,at)-dist(b,at))[0];
+      if(next) {
+        this.effect(next,f.color!,74,'cut',at);
+        this.strike(next,h,w.chain.damage*SCALE,false,by);
+      }
+    }
+    // 貫通しても着弾の大技は一度。分裂の子弾には複製しない。
+    for(const a of f.awaken.splice(0)) this.awaken(a,f,h,at);
+  }
+
+  private awaken(a:AwakenDef,f:Flight,h:Hero,at:Point) {
+    const tint=ink(a.color), allies=this.g.heroes.filter(v=>v.hp);
+    const all=this.g.enemies.filter(active).sort((a,b)=>dist(a,at)-dist(b,at));
+    const near=all.filter(e=>dist(e,at)<=180+e.stats.radius);
+    const extra=(e:Enemy,scale:number)=>this.strike(e,h,h.def.power*scale,false,f.by);
+    this.effect(at,tint,146);
+    switch(a.kind) {
+      case 'starfall': case 'barrage': case 'stormBolts': case 'moonBolts': case 'moonArrows': {
+        const pool=a.kind==='stormBolts' ? all : near;
+        const count=a.kind==='starfall' ? 5 : a.kind==='stormBolts' ? 4 : 3;
+        const repeat=a.kind==='starfall'||a.kind==='barrage';
+        for(let i=0;i<count && pool.length;i++) {
+          const e=pool[i%pool.length];
+          if(!e.hp) continue;
+          this.effect(e,tint,66,'cut',{x:e.x,depth:e.depth,z:200});
+          extra(e,repeat ? .23 : .54);
+          if(a.kind==='moonBolts') this.slow(e,.4);
+          if(!repeat && i+1===pool.length) break;
+        }
+        break;
+      }
+      case 'abyssRift': for(const e of near) { this.pull(e,at,102); extra(e,.45); } break;
+      case 'goldPlatform': for(const e of near) e.vuln=Math.max(e.vuln,.4); break;
+      case 'seraphLight': case 'saintMiracle': case 'encoreSong':
+        for(const v of allies) {
+          if(a.kind==='seraphLight' && dist(v,at)>320) continue;
+          this.heal(h,v,v.maxHp*(a.kind==='encoreSong' ? .04 : .1));
+          if(a.kind==='encoreSong') v.encore=true;
+        }
+        break;
+      case 'execute': for(const e of near) if(!e.boss && e.hp<=e.maxHp*.3) this.strike(e,h,e.hp,true,f.by); break;
+      case 'crimsonSlash': case 'dragonBreath': {
+        const flame=a.kind==='dragonBreath';
+        this.effect({...at,x:at.x+185},tint,170,'cut',{...at,x:at.x-185});
+        for(const e of all) if(Math.abs(e.x-at.x)<185 && Math.abs(e.depth-(at.depth??0))<=46+e.stats.radius) extra(e,flame ? .5 : .72);
+        if(flame) this.zone(h,f.by,at,112,h.def.power*.4,false);
+        break;
+      }
+      case 'petalSleep': for(const e of near) if(!e.boss) e.frozen=TURN; break;
+      case 'timeStop':
+        for(const e of all) this.slow(e,.5);
+        for(const v of allies) v.cooldown=Math.max(0,v.cooldown-.18);
+        break;
+      case 'curseAll': for(const e of all) e.vuln=Math.max(e.vuln,.4); break;
+    }
+  }
+}

@@ -214,6 +214,14 @@ export class BattleParticles {
   private effect(f:Fx,g:ScrollBattle) {
     const u=clamp(f.age/.76,0,1),k=1-u,a=u*TAU;
     const p=at(f),base=ground(f);
+    if(f.linkName) {
+      if(u>.55) return;
+      const ink=tint(f.color), t=u/.55;
+      this.arc(p,ink,28+32*t,5*(1-t),a,TAU,.65);
+      this.glow(p,ink,90,1-t);
+      this.spray(p,ink,t,1,8,56);
+      return;
+    }
     if(f.kind==='meteor'||f.kind==='blast'){
       this.strike(f,u);
       return;
@@ -282,10 +290,14 @@ export class BattleParticles {
   private shots(g:ScrollBattle,clock:number) {
     for(const s of g.shots) {
       const p=at(s),v=new Vector3(s.vx,s.vz,-s.vd).normalize();
-      const ink=s.owner<0 ? 0xff8032 : s.kind==='bolt' ? 0xc85aff : 0x65ffd1;
+      const ink=s.flight?.color ? tint(s.flight.color) : s.owner<0 ? 0xff8032 : s.kind==='bolt' ? 0xc85aff : 0x65ffd1;
       const back=p.clone().addScaledVector(v,-37);
       this.b.needle.link(back,p.clone().addScaledVector(v,-95),ink,3,.67);
       this.glow(back,ink,32,.82);
+      if(s.flight?.color) {
+        this.glow(p,ink,55+s.flight.pad*4,1.5);
+        this.b.needle.link(back,p,ink,6+s.flight.pad,.84);
+      }
       if(s.kind==='bomb'||s.kind==='stone') {
         this.b.rock.at(p,0x864335,15,14,15,clock*5,clock*7);
         this.glow(back,0xff7812,34);
@@ -302,9 +314,9 @@ export class BattleParticles {
       if(s.orb) {
         const t=1-s.delay/s.orb.duration;
         const point=(v:number)=>at(basicPoint(s.orb!,max(0,v)));
-        const p=point(t);
-        for(let j=0;j<9;j++) this.b.needle.link(point(t-.032*(j+1)),point(t-.032*j),0xd787ff,(10-j)*.97);
-        this.glow(p,0xcb62ff,100,2);
+        const p=point(t),ink=s.flight?.color ? tint(s.flight.color) : 0xd787ff;
+        for(let j=0;j<9;j++) this.b.needle.link(point(t-.032*(j+1)),point(t-.032*j),ink,(10-j)*.97);
+        this.glow(p,ink,100,2);
         this.b.shell.at(p,0xf7aaff,16);
       } else {
         const p=offset(ground(s),304*s.delay,1040*s.delay,0);

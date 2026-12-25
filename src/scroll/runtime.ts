@@ -1,3 +1,5 @@
+import { PORTRAIT_FOCUS } from '../data/portraitFocus';
+import { PORTRAIT_W } from '../data/portraits';
 import { FIXED_DT } from '../data/balance';
 import { GATES, PARTY, PERKS, type ValleyHero, type ValleyStage } from '../data/scroll';
 import { ScrollBattle, clamp, type Point } from '../core/scrollBattle';
@@ -57,10 +59,16 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     el.className = 'member';
     el.dataset.hero = p.id;
     el.setAttribute('aria-label', p.name + 'を操作');
-    el.style.setProperty('--ink', p.color);
     el.innerHTML = '<span class="crop"></span><span class="hp"><i></i></span><b>' + p.name + '</b>';
     if (p.level) { const level=document.createElement('small'); level.textContent='Lv.'+p.level; el.append(level); }
-    el.querySelector('.crop')!.append(art.images['face' + p.id].cloneNode());
+    const portrait = art.images['face' + p.id].cloneNode() as HTMLImageElement;
+    const [x,y] = PORTRAIT_FOCUS[p.id] ?? [240,160];
+    const zoom = .36;
+    portrait.style.width = PORTRAIT_W * zoom + 'px';
+    portrait.style.left = 52 - x * zoom + 'px';
+    portrait.style.top = 39 - y * zoom + 'px';
+    portrait.alt = '';
+    el.querySelector('.crop')!.append(portrait);
     byId('party').append(el);
     el.onclick = () => select(i);
     return el;
@@ -106,7 +114,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
   }
   function restart() {
     clearControls();
-    battle = new ScrollBattle(valley,stage); view.reset();
+    battle = new ScrollBattle(valley,stage); nextLinkSound=0; view.reset();
     started = false; paused = false; rest = 0; icon = -1; start(); overlay();
   }
   function pause() {
@@ -127,8 +135,8 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     if (next === 'paused') {
       const movement = valley ? '左スティックで前後左右に移動' : '下矢印で足場から降りる';
       const keys = valley ? '矢印で移動　空白でジャンプ' : '← → 移動　↑ ジャンプ';
-      panel.innerHTML = '<h1>ひとやすみ</h1><p>顔をタップで交代。「手動」を押すと全員オート</p>' +
-        (valley ? '<p>キャラか攻撃ボタンを引いて、反対方向へ通常攻撃</p><p>短く引けば素早く、長く引けば強く。指を戻すと取消</p><p>攻撃ボタンのタップで近くの敵を狙う</p>' : '<p>攻撃は長押し</p>') +
+      panel.innerHTML = '<h1>ひとやすみ</h1><p>左上の仲間をタップで交代。「手動」を押すと全員オート</p>' +
+        (valley ? '<p>キャラか攻撃ボタンを引いて、反対方向へ通常攻撃</p><p>短く引けば素早く、長く引けば強く。指を戻すと取消</p><p>仲間を通すと連鎖。2人通すとさらに威力＋25％</p>' : '<p>攻撃は長押し</p>') +
         '<p>大技は狙って離すか、タップで発動</p><p>' + movement + '。回避中は無敵</p>' +
         (home ? '' : '<p>1〜3 交代　0 オート　' + keys + '</p><p>Z 攻撃　X 大技　C 回避　Esc 一時停止</p>');
       buttons.push(['最初から', restart], ['続ける', pause]);
@@ -216,7 +224,8 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
       const percent = Math.round(strength*100) + '%';
       msg.style.setProperty('--power',percent);
       msg.style.setProperty('--ink',party[owner].color);
-      const label = g.heroes[owner].cooldown > .1 ? '次の一撃' : '通常攻撃';
+      const count = g.links.path(g.sight).length;
+      const label = count===2 ? '2連鎖 ＋25％' : count ? '連鎖' : g.heroes[owner].cooldown > .1 ? '次の一撃' : '通常攻撃';
       setText(msg, party[owner].name + '　' + label + '　強さ ' + percent + '　戻すと取消');
     } else if (!msg.hidden) setText(msg, g.warning ? (stage ? stage.warning + (g.sweep ? '　ジャンプで回避' : '　赤い円から離れよう') : valley && g.gate ? '赤い円の外へ逃げよう' : GATES[g.gate].warning) : message);
     if (g.manual) {
@@ -380,17 +389,25 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
   window.addEventListener('blur', autoPause, { signal });
   document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); }, { signal });
   window.addEventListener('resize', size, { signal });
+  let nextLinkSound=0;
   function step() {
     const previousHero = battle.selected;
     battle.step();
     if (previousHero !== battle.selected) clearControls();
     for (const e of battle.events) {
+      if(e.quiet) continue;
       switch (e.kind) {
         case 'cut': sound.sound('shino_flash'); break;
         case 'meteor': sound.sound('explode_s'); break;
         case 'blast': if (e.bossArt) sound.sound(e.bossArt.pattern==='sweep' ? 'slash' : 'explode_s'); break;
         case 'magic': sound.sound('magic_cast'); break;
-        case 'spark': sound.sound('bow'); break;
+        case 'spark':
+          if(!e.linkName) sound.sound('bow');
+          else if(battle.time>=nextLinkSound) {
+            sound.sound('buff');
+            nextLinkSound=battle.time+.3;
+          }
+          break;
         case 'slash': sound.sound('slash'); break;
         case 'boss': sound.sound('charge'); announce(battle.bossName + ' が現れた！', 1.8); break;
         case 'perk': sound.sound('buff'); announce(PERKS[e.n].name + '　' + PERKS[e.n].info); break;

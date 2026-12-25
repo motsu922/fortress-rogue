@@ -93,6 +93,8 @@ it('オート中でも引いたキャラが通常攻撃。待ち時間中は次�
   const {g,foe} = prepare(1);
   g.select(0); g.select(-1);
   const h = g.heroes[1];
+  // このテストは予約の上書きだけを見る。待機中にシノが前に出て抜刀を付けない位置へ。
+  g.heroes[0].x=220;
   h.cooldown = .3;
   const target = foe(0,190);
   g.drawBasic(1,Math.PI,50);

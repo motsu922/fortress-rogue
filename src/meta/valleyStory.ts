@@ -51,7 +51,7 @@ export function valleyHero(save: SaveData, slot: TeamSlot): ValleyHero {
   const atk = def.firepower * redStarSkillMult(unit?.stars ?? 0);
   const melee = basic==='slash', spell = basic==='orb';
   return {
-    id,name:def.name,level,basic,art,skill,cd,color,
+    id,base:def.base,name:def.name,level,basic,art,skill,cd,color,
     speed:gear?.moveRangeMult ?? 1, gear:def.gearFx,
     icon:weaponIcon(def,main)?.replace(/^icon_/,'') ?? fallback,
     hp:def.maxHp, armor:def.armor, power:(melee ? 47 : spell ? 49 : 40)*atk*mult(first),

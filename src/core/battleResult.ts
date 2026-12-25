@@ -23,12 +23,12 @@ export function valleyResult(g: ScrollBattle): ResultBattle {
   const tanks = g.heroes.map(h=>({
     id:h.index, defId:h.def.id, team:0, alive:h.hp>0, hp:h.hp, maxHp:h.maxHp,
     stats:{
-      damageDealt:h.damage, damageTaken:h.hurt, shots:0, hits:0, perfectHits:0, terrainDestroyed:0, links:0,
+      damageDealt:h.damage, damageTaken:h.hurt, shots:0, hits:0, perfectHits:0, terrainDestroyed:0, links:h.links,
       kills:g.enemies.filter(e=>e.rewardIndex !== undefined && e.killer===h.index).length,
     },
   }));
   const rows = g.heroes.map(h=>({
-    id:h.index, dealt:h.damage, prevented:h.prevented, chain:0, healed:h.healed, mvp:false,
+    id:h.index, dealt:h.damage, prevented:h.prevented, chain:h.chainDamage, healed:h.healed, mvp:false,
   }));
   const replay = g.record();
   const result = g.state==='won' ? 'victory' : 'defeat';
