@@ -220,7 +220,8 @@ export class ResultScene extends Phaser.Scene {
     title.setScale(1.8).setAlpha(0);
     this.tweens.add({ targets: rib, scaleX: 1, duration: 260, ease: 'Cubic.out' });
     this.tweens.add({ targets: title, scale: 1, alpha: 1, delay: 120, duration: 260, ease: 'Back.out' });
-    const advice = battle.valley ? '顔をタップして手動に切り替え、赤い予告を避けよう'
+    const advice = config.arena ? '編成・装備・技の育て方を見直して、また挑もう'
+      : battle.valley ? '技を出す相手とタイミングを見直し、赤い予告を避けよう'
       : s.shots && acc < 50 ? '照準マークに指を滑らせて\n精密狙いで角度を微調整しよう'
       : team.some(t => TANKS[t.defId].intercept) ? '守護役の移動中に見える輪に\n守りたい仲間を入れよう'
       : '味方を少し離して配置し\n範囲攻撃の巻き込みを防ごう';

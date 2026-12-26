@@ -8,7 +8,7 @@ import { TANK_LIST } from '../data/tanks';
 import type { Rarity, TankId } from '../data/tanks';
 import { STAR_MAX, initialStars, unitById } from './collection';
 import type { SaveData } from './collection';
-import { awakening, unitLevel } from './progression';
+import { awakening, maxLevelFor, unitLevel } from './progression';
 import { giveBag, todayKey } from './shop';
 import type { ShopBag } from '../data/shop';
 
@@ -63,13 +63,13 @@ export const ARENA = {
     { name: 'ダイヤモンド', min: 700, color: 0x7fe8ff },
     { name: 'レジェンド', min: 1000, color: 0xff7fd0 },
   ],
-  /** 相手の3つの強さ：レベル・覚醒の差、勝ち負けのポイント、AIの強さ */
+  /** 相手の3つの強さ：自分の編成の平均とのレベル・覚醒の差（見下ろしはレベル差が効くので小さめ。ランクが上がるほど強くなるのは装備の方。DECISIONS 751）、勝ち負けのポイント、報酬の難しさ */
   /** 相手の装備：装備レベル（ランクの番号 → Lv。挑戦しやすい −1・格上 +1）と、SSR・SR の割合 */
   gear: { lvByRank: [1, 1, 2, 3, 4, 5], tierLv: [-1, 0, 1], ssrBase: 0.05, ssrPerRank: 0.07, sr: 0.3, legendFromRank: 4, legend: 0.2 },
   tiers: [
-    { label: '挑戦しやすい', levelOff: -3, awakeOff: -1, win: 12, lose: -8, difficulty: 'normal' as Difficulty },
+    { label: '挑戦しやすい', levelOff: -2, awakeOff: 0, win: 12, lose: -8, difficulty: 'normal' as Difficulty },
     { label: '互角', levelOff: 0, awakeOff: 0, win: 20, lose: -10, difficulty: 'normal' as Difficulty },
-    { label: '格上', levelOff: 4, awakeOff: 1, win: 32, lose: -12, difficulty: 'hard' as Difficulty },
+    { label: '格上', levelOff: 2, awakeOff: 0, win: 32, lose: -12, difficulty: 'hard' as Difficulty },
   ],
   /** 勝ったときのダイヤ：base + ランクの段 × perRank */
   gems: { base: 300, perRank: 100 },
@@ -90,7 +90,7 @@ export const ARENA = {
   seasonCarry: 0.5,
   /**
    * 昇格戦（DECISIONS 464）：次のランクの手前でポイントが止まり、門番に勝つと上がれる。
-   * 門番の強さは「格上」と同じ（レベル・覚醒・装備・AI）。顔ぶれは決まっている。負けてもポイントは減らない。
+   * 門番は装備が「格上」と同じ、レベルは gateLevel だけ上。顔ぶれは決まっている。負けてもポイントは減らない。
    * 添え字は上がる先のランクの段（1：シルバー 〜 5：レジェンド）。
    */
   gates: [
@@ -101,6 +101,8 @@ export const ARENA = {
     { name: '竜血の誓い', line: '竜の血にかけて、ここは通さん', heroes: ['crimson_sword', 'dragonblood', 'drax'] },
     { name: '冥府の門', line: '深淵の底まで、ついて来られるか', heroes: ['abyss_knight', 'abyss_summoner', 'marionetta'] },
   ] as ({ name: string; line: string; heroes: TankId[] } | null)[],
+  /** 門番のレベル：自分の編成の平均との差（DECISIONS 751） */
+  gateLevel: 1,
   /** 昇格戦に勝ったときのダイヤ：ふだんの勝ちの何倍か */
   gateGemsMult: 2,
   names: ['風の旅団', '銀の矢', '紅月の剣', '星屑の魔女団', '鉄血の傭兵', '黄金の杯', '夜明けの盾', '黒猫亭の常連', '森の守り手', '流星騎士団', '灰色の狼', '月下の楽団'],
@@ -205,6 +207,10 @@ export function teamStrength(save: SaveData): { level: number; awake: number; po
   return { level, awake, power };
 }
 
+/** 相手のレベル（1〜いちばん高い上限） */
+function arenaLevel(level: number): number {
+  return Math.max(1, Math.min(maxLevelFor(STAR_MAX), Math.round(level)));
+}
 /** 今の相手3組（挑戦しやすい・互角・格上） */
 export function arenaOpponents(save: SaveData): ArenaOpponent[] {
   const st = arenaOf(save);
@@ -222,7 +228,7 @@ export function arenaOpponents(save: SaveData): ArenaOpponent[] {
       const pool = TANK_LIST.filter((d) => d.rarity === rarity && !used.has(d.id));
       const def = rng.pick(pool.length ? pool : TANK_LIST.filter((d) => !used.has(d.id)));
       used.add(def.id);
-      const level = Math.max(1, Math.min(41, Math.round(me.level + t.levelOff + rank + rng.int(-1, 1))));
+      const level = arenaLevel(me.level + t.levelOff + rng.int(-1, 1));
       const stars = Math.max(initialStars(def.id), Math.min(STAR_MAX, initialStars(def.id) + Math.max(0, Math.round(me.awake + t.awakeOff))));
       heroes.push({ tankId: def.id, level, stars });
     }
@@ -317,7 +323,7 @@ export function gateOpponent(save: SaveData, gate: number): ArenaOpponent {
   const grng = new Rng((0x9a7e ^ Math.imul(gate + 1, 0x85ebca6b)) >>> 0);
   const heroes: ArenaHero[] = g.heroes.map((id) => ({
     tankId: id,
-    level: Math.max(1, Math.min(41, Math.round(me.level + t.levelOff + rank))),
+    level: arenaLevel(me.level + ARENA.gateLevel),
     stars: Math.max(initialStars(id), Math.min(STAR_MAX, initialStars(id) + Math.max(0, Math.round(me.awake + t.awakeOff)))),
     gear: arenaGear(grng, rank, 2),
   }));

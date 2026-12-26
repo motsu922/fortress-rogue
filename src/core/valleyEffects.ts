@@ -110,7 +110,7 @@ export class ValleyEffects {
     this.transform(h);
   }
   protected shield(h:Hero,n:number) {
-    n*=this.up;
+    n*=this.up/this.g.rage;
     // だれの技で張った盾か（守った英雄の癖に使う）。
     if(this.casting && Math.round(n)>=h.fx.barrier) h.fx.barrierBy=this.caster;
     h.fx.barrierTime=TURN*2;
@@ -138,7 +138,7 @@ export class ValleyEffects {
     const d=unit(h);
     const bonus=!regen ? (d?.supportMult??1)*(a.hp<=a.maxHp/2 ? d?.lowHpHealMult??1 : 1) : 1;
     const paid=(this.casting && !regen ? this.casting : 1)*this.up;
-    const n=Math.min(a.maxHp-a.hp,Math.round(value*bonus*paid*(1+(a.def.gear?.healRecv??0))));
+    const n=Math.min(a.maxHp-a.hp,Math.round(value*bonus*paid/this.g.rage*(1+(a.def.gear?.healRecv??0))));
     if(n<=0) return;
     if(a!==h && a.def.id==='life_mage') a.fx.storedLoss=Math.max(a.fx.storedLoss,1-a.hp/a.maxHp);
     if(!regen && a!==h && h.def.id==='medic' && a.hp<=a.maxHp/2) this.g.quirk(h,QUIRK.rescue);
@@ -159,7 +159,8 @@ export class ValleyEffects {
       else if(!receivers.has(a)) receivers.set(a,a);
     }
     for(const [h,a] of receivers) {
-      if(h.hit>0||h.evade>0||!h.hp) continue;
+      // 被弾のあとの短い無敵は、魔物に囲まれたときのため。対戦では付けない
+      if((h.hit>0 && !this.g.rival)||h.evade>0||!h.hp) continue;
       const d=unit(h), f=h.fx;
       if(f.decoy) { f.decoy=0; this.g.emit('dirt',h,115); continue; }
       const covered=a!==h;
@@ -250,7 +251,7 @@ export class ValleyEffects {
     if(!e.boss && d.soulReap && (w.leap || w.cast==='soulChain' || w.cast==='abyss')) f.soul={owner:h.index,time:d.soulReap.turns*TURN};
     if(head) {
       // 自動の狙いは頭に当たりやすいので、共有エネルギーの戦闘では弱った敵へのとどめだけにする（DECISIONS 721）。
-      if(d.headshotKill && !e.boss && !e.mid && (this.g.energy===undefined || e.hp<=e.maxHp*ENERGY.finish)) return Math.max(raw,e.hp);
+      if(d.headshotKill && !this.g.rival && !e.boss && !e.mid && (this.g.energy===undefined || e.hp<=e.maxHp*ENERGY.finish)) return Math.max(raw,e.hp);
       raw*=1.5+(d.weaponHeadAdd?.[w.id]??0)+(d.weakPointBonus??0);
     }
     return raw;
@@ -378,7 +379,7 @@ export class ValleyEffects {
     const g=this.g;
     for(const e of g.enemies) if(onField(e)) {
       const f=e.fx;
-      f.root=Math.max(0,f.root-DT); f.bare=Math.max(0,f.bare-DT); f.sleep=Math.max(0,f.sleep-DT);
+      f.root=Math.max(0,f.root-DT*g.wear); f.bare=Math.max(0,f.bare-DT); f.sleep=Math.max(0,f.sleep-DT*g.wear);
       if(f.soul && (f.soul.time-=DT)<=0) f.soul=undefined;
     }
     for(const h of g.heroes) if(h.hp) {

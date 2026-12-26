@@ -16,13 +16,13 @@ export class Victory {
   private readonly canvas = document.createElement('canvas');
   private readonly paper: Paper[] = [];
   private shown = false;
-  constructor(root: Element, boss: boolean, sub: string, private readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  constructor(root: Element, boss: boolean, sub: string, word = boss ? 'BOSS CLEAR' : 'CLEAR', private readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches) {
     this.el.id = 'victory';
     this.el.classList.toggle('boss', boss);
     this.el.hidden = true;
     this.canvas.width = 1280; this.canvas.height = 720;
     const rays = document.createElement('i'), title = document.createElement('b'), small = document.createElement('small');
-    [...(boss ? 'BOSS CLEAR' : 'CLEAR')].forEach((ch, i) => {
+    [...word].forEach((ch, i) => {
       const s = document.createElement('span');
       s.textContent = ch === ' ' ? '\u00a0' : ch;
       s.style.animationDelay = (.06 * i).toFixed(2) + 's';

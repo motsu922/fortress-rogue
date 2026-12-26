@@ -175,7 +175,7 @@ export class ValleyView extends MeadowView {
   chat(lines: Line[]) { this.lines = lines; this.shouts.clear(); }
   private line = new Map<number, { x: number; depth: number; z: number; to: number }>();
   private cheer(g: ScrollBattle, dt: number): Look | undefined {
-    const live = g.heroes.filter(h => h.hp);
+    const live = g.heroes.filter(h => h.hp && !h.foe);
     if (!live.length) return;
     this.wonFor += dt;
     this.lines.forEach((l, i) => {
@@ -583,7 +583,7 @@ export class ValleyView extends MeadowView {
     // 奥の英雄を大きな翼で隠さない。足元の位置と予告範囲は元の座標を使う。
     type Body = ScrollBattle['hero'] | ScrollBattle['enemies'][number];
     const layer = (b: Body | Wall) => 'boss' in b && b.boss ? VALLEY.back+1 : b.depth;
-    const list = [...g.heroes, ...g.enemies.filter(e => !e.waiting)].filter(b => b.dead < .62 && Math.abs(b.x-this.focus)<view)
+    const list = [...g.heroes.filter(h => !(h.foe && h.hp && this.finale === 'won')), ...g.enemies.filter(e => !e.waiting)].filter(b => b.dead < .62 && Math.abs(b.x-this.focus)<view)
       .sort((a,b) => layer(b)-layer(a));
     const lift = (b: Body) => liftAt(terrain,b);
     for (const b of list) {
@@ -598,7 +598,7 @@ export class ValleyView extends MeadowView {
         if(b.fx.barrier>0) this.ring(b,43,'#5eddff19','#8decff',2);
         if (b.shield) this.ring(b,290,'#51ccff1f','#73cfff',3);
         if (b.buff) this.ring(b,41,'#ffd26240','#ffd262',3);
-        this.ring(b,34,'#142d3d36',b.def.color+'a9',2);
+        this.ring(b,34,'#142d3d36',b.foe ? '#ff4a4ad0' : b.def.color+'a9',2);
       }
     }
     // 雑魚の構え：突進の予告線（伸びていく赤い帯）と、山なりの投げ弾の着弾円。
@@ -679,15 +679,16 @@ export class ValleyView extends MeadowView {
     for (const b of draws) {
       if (!('hp' in b)) { drawWall(c,b,P({ x:b.x, depth:b.depth, z:liftAt(terrain,b) }),this.land); continue; }
       const hero = 'index' in b;
-      if (!hero && b.frozen && !b.stun && b.hp) this.ring(b,45,'#7be1ff88','#d9ffff',3);
+      const held = hero ? g.held?.(b).e : b;
+      if (held?.frozen && !held.stun && b.hp) this.ring(b,45,'#7be1ff88','#d9ffff',3);
       const guard=hero ? b.fx.cover : undefined;
       const reach=hero ? .66*sin(PI*b.fx.coverTime/.3) : 0;
       const rise = hero ? 0 : b.air;
       const sheetId = hero ? (b.form ? unit(b)?.fieldForm?.sheet : undefined) ?? b.def.id : b.sprite;
       const p=this.surface(guard?{x:b.x+(guard.x-b.x)*reach,depth:b.depth+((guard.depth??0)-b.depth)*reach,z:rise}:{...b,z:rise});
-      if(!hero && b.hp) {
-        const status=b.fx.sleep?'Zzz':b.fx.magnet?'磁×'+b.fx.magnet:b.fx.root?'拘束':b.fx.mark?'◆':'';
-        if(status) this.text(status,p.x,p.y-(b.boss?155:66)*p.k,17,'#fffab1','#432754');
+      if(held && b.hp) {
+        const f=held.fx, status=f.sleep?'Zzz':f.magnet?'磁×'+f.magnet:f.root?'拘束':f.mark?'◆':'';
+        if(status) this.text(status,p.x,p.y-(held.boss?155:66)*p.k,17,'#fffab1','#432754');
       }
       c.save(); c.translate(round(p.x),round(p.y)); c.scale(p.k,p.k);
       if (!hero && b.boss) {
@@ -704,10 +705,10 @@ export class ValleyView extends MeadowView {
       const sequence = !hero && b.boss && anim==='cast' ? breathFrames[b.sprite] : undefined;
       if(hero && b.fx.hidden) c.globalAlpha=.44;
       if (hero) this.moving(g, b, p, anim, act?.t, sheetId);
-      else if (b.fling) {
+      if (held?.fling) {
         // 飛ばされる間はのけぞって回り、落ちたら寝てから起き上がる（DECISIONS 729）
-        const f = b.fling, { time, down } = ENERGY.fling, air = f.t < time ? f.t / time : clamp((time + down - f.t) / .16, 0, 1);
-        const x = round(b.x), y = this.ground - b.z - b.stats.radius * .6;
+        const f = held.fling, { time, down } = ENERGY.fling, air = f.t < time ? f.t / time : clamp((time + down - f.t) / .16, 0, 1);
+        const x = round(b.x), y = this.ground - b.z - held.stats.radius * .6;
         c.translate(x, y); c.rotate((Math.sign(f.speed) || 1) * 1.35 * air); c.translate(-x, -y);
       }
       this.unit(b,sheetId,anim,hero,g.manual && b===g.hero,!hero && b.boss,b.x*.003,sequence,act?.t);

@@ -124,14 +124,15 @@ export class MeadowView {
       c.beginPath(); c.moveTo(x - 12, top); c.lineTo(x + 12, top); c.lineTo(x, top + 12); c.closePath();
       c.strokeStyle = '#773317'; c.stroke(); c.fillStyle = '#ffdf49'; c.fill();
     }
-    if (!boss && !hero && !(b as Enemy).mid && b.hp > 0 && b.hp < b.maxHp) {
+    const foe = hero && !!(b as ScrollBattle['hero']).foe;
+    if (!boss && (!hero || foe) && !(b as Enemy).mid && b.hp > 0 && (foe || b.hp < b.maxHp)) {
       c.fillStyle = '#321b23'; c.fillRect(x - 21, y - h, 42, 7);
       c.fillStyle = '#ff6262'; c.fillRect(x - 19, y - h + 2, round(38 * b.hp / b.maxHp), 3);
     }
     c.translate(x, y); c.scale(b.face, 1);
     const sx = frame % cols * w, sy = Math.floor(frame / cols) * h;
     const dx = -w / 2, dy = -round(h * (d.anchorY ?? 1));
-    const outline = !hero && b.hp > 0 && c.globalAlpha > 0 ? this.enemyOutline : undefined;
+    const outline = (!hero || foe) && b.hp > 0 && c.globalAlpha > 0 ? this.enemyOutline : undefined;
     outline?.draw(c, id, frame, image, sx, sy, w, h, dx, dy);
     // 被弾時も輪郭は赤いまま、元の絵だけを明るくする。
     if (b.hit > .055) c.filter = 'brightness(1.9)';

@@ -256,7 +256,7 @@ export class ValleyLinks {
 
   private heal(h:Hero,a:Hero,amount:number) {
     if(!a.hp || a.hp>=a.maxHp) return;
-    const n=Math.min(a.maxHp-a.hp,Math.round(amount*(1+(a.def.gear?.healRecv??0))));
+    const n=Math.min(a.maxHp-a.hp,Math.round(amount/this.g.rage*(1+(a.def.gear?.healRecv??0))));
     if(!n) return;
     a.hp+=n; h.healed+=n;
     this.effect(a,'#9fffc1',90,'holy');
@@ -377,7 +377,7 @@ export class ValleyLinks {
           if(a.kind==='encoreSong') v.encore=true;
         }
         break;
-      case 'execute': for(const e of near) if(!e.boss && !e.mid && e.hp<=e.maxHp*.3) this.strike(e,h,e.hp,true,f.by); break;
+      case 'execute': for(const e of near) if(!e.boss && !e.mid && !this.g.rival && e.hp<=e.maxHp*.3) this.strike(e,h,e.hp,true,f.by); break;
       case 'crimsonSlash': case 'dragonBreath': {
         const flame=a.kind==='dragonBreath';
         this.effect({...at,x:at.x+185},tint,170,'cut',{...at,x:at.x-185});

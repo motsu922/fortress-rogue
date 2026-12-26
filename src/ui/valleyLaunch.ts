@@ -5,17 +5,19 @@ import { DAILY_EVENTS } from '../data/dailyEvents';
 import { dailyEventKinds, spendDailyEvent } from '../meta/dailyEvents';
 import { persist, save } from '../meta/store';
 import { eventValleyStage, valleyKills } from '../meta/valleyModes';
-import { makeValleyStage, valleyDropOf, valleyDrops } from '../meta/valleyStory';
+import { makeValleyStage, valleyDropOf, valleyDrops, valleyHero } from '../meta/valleyStory';
+import { duelHero, duelStage } from '../meta/duel';
 import type { ValleyStage } from '../data/scroll';
 import { liveOps } from '../net/ops';
 import type { BattleConfig } from './services';
 import { openModal } from './widgets';
 
-/** 見下ろし戦闘で遊ぶ設定か（ストーリー・週替わりイベント・日替わりイベント。DECISIONS 716） */
-export const valleyMode = (c: BattleConfig) => !!(c.story || c.event || c.dailyEvent);
+/** 見下ろし戦闘で遊ぶ設定か（ストーリー・週替わりイベント・日替わりイベント・対戦。DECISIONS 716・751） */
+export const valleyMode = (c: BattleConfig) => !!(c.arena || c.story || c.event || c.dailyEvent);
 
 function stageFor(config: BattleConfig, seed: number): ValleyStage {
   if (config.story) return makeValleyStage(save, config.story.stageId, seed);
+  if (config.arena) return duelStage(save.team.slice(0, 3).map(s => valleyHero(save, s)), (config.enemies ?? []).map(duelHero), seed, config.arena.name);
   const enemies = (config.enemies ?? []).map((e) => ({ tankId: e.tankId, mob: e.mob, splitFrom: e.splitFrom }));
   if (config.dailyEvent) return eventValleyStage(save, config.dailyEvent.tier, enemies, seed, DAILY_EVENTS[config.dailyEvent.kind].name);
   return eventValleyStage(save, config.event!.tier, enemies, seed, 'イベント');
@@ -44,8 +46,8 @@ export async function launchValley(scene: Phaser.Scene, config: BattleConfig) {
     const back = scene.scene.key === 'Result' ? '結果に戻る' : '編成に戻る';
     const auto = new URLSearchParams(location.search).get('auto') === '1';
     const tier = config.event?.tier ?? config.dailyEvent?.tier ?? 0;
-    const ctx = config.story ? { difficulty: config.difficulty, story: { stageId: config.story.stageId } } : { difficulty: config.difficulty, event: { tier } };
-    const game = await playValley(stage, back, auto ? undefined : (e) => valleyDropOf(stage, e, ctx, dropMultiplier));
+    const ctx = config.arena ? { difficulty: config.difficulty } : config.story ? { difficulty: config.difficulty, story: { stageId: config.story.stageId } } : { difficulty: config.difficulty, event: { tier } };
+    const game = await playValley(stage, back, auto || config.arena ? undefined : (e) => valleyDropOf(stage, e, ctx, dropMultiplier));
     if (!game) return;
     const battle = valleyResult(game);
     const drops = auto ? [] : valleyDrops(game, ctx, dropMultiplier);

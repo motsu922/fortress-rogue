@@ -13,6 +13,8 @@ export interface ValleyHero {
   level?: number; speed?: number; gear?: GearFx; armor?: number; skillScale?: number; icon?: string;
   /** 遠征で持ち越した残りHP（最大HPに対する割合。DECISIONS 716） */
   startHp?: number;
+  /** 対戦だけで掛かる、与えるダメージの倍率（data/pvp.ts。DECISIONS 751） */
+  duel?: number;
   /** 遠征の秘宝・祝福のうち、見下ろし戦闘で別に効かせるもの（DECISIONS 716）。英雄の元の特性とは分ける */
   run?: ValleyRunMods;
 }
@@ -30,6 +32,8 @@ export type ValleyBackdrop = 'dayMeadow' | 'sunsetCanyon' | 'skyRuins' | 'snowFi
 export interface ValleyStage {
   land: ValleyLand; backdrop: ValleyBackdrop; panorama: string;
   name: string; party: ValleyHero[]; foes: Spawn[]; seed: number; goal: number; end: number;
+  /** 対戦の相手チーム。あれば foes は使わず、両チームが自分の判断で戦う（DECISIONS 751） */
+  rivals?: ValleyHero[];
   bossName?: string; warning?: string; pattern?: (typeof BOSS_ARTS)[string]['pattern']; tint: string;
   /** 連続した地形の断面（DECISIONS 720）。未指定なら平地 */
   terrain?: ValleyTerrain;

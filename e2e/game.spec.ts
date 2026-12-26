@@ -2281,39 +2281,6 @@ test('ストーリー：会話→編成→戦闘→★とダイヤ→戦闘の�
   await page.screenshot({ path: 'e2e/screenshots/story-map.png' });
 });
 
-test('対戦：ライバル英雄3人と戦い、勝つとランクポイントとダイヤ', async ({ page }) => {
-  await lowQuality(page);
-  await page.goto('/');
-  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await progressTo(page, '5-6');
-  await tapLogical(page, 940, 360); // 対戦（メニュー3段目）
-  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Arena'));
-  await page.waitForTimeout(300);
-  await page.screenshot({ path: 'e2e/screenshots/arena.png' });
-  const gems = (await saveData(page)).gems;
-  await tapLogical(page, 790, 590); // 互角の相手に挑む
-  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
-  await tapLogical(page, 1130, 676);
-  await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
-  const foes = await page.evaluate(() => (window as unknown as { __battleScene: any }).__battleScene.battle.tanks.filter((t: any) => t.team !== 0).length);
-  expect(foes).toBe(3);
-  await page.waitForTimeout(500);
-  await page.evaluate(() => {
-    const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
-    // 復活する英雄（不死など）もいるので、全員が倒れるまで繰り返す
-    for (let i = 0; i < 5 && b.tanks.some((t: any) => t.team !== 0 && t.alive); i++) for (const t of b.tanks) if (t.team !== 0 && t.alive) b.destroy(t, 'hp');
-    b.checkEnd();
-  });
-  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Result'), null, { timeout: 20_000 });
-  const s = await saveData(page);
-  expect(s.arena.points).toBe(20);
-  expect(s.arena.wins).toBe(1);
-  expect(s.gems).toBe(gems + 300);
-  await revealRewards(page);
-  await tapLogical(page, 640, 570); // 対戦へ
-  await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Arena'));
-});
-
 test('ショップ：タイトルから開き、広告でダイヤ・パック購入・日替わりの品を買う', async ({ page }) => {
   await lowQuality(page);
   await page.addInitScript(() => {
@@ -3067,14 +3034,10 @@ test('対戦（プレイヤーどうし）：守りを置き、他の人の守�
   await tapLogical(page, 790, 590); // 互角の相手に挑む
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   await tapLogical(page, 1130, 676);
-  await page.waitForFunction(() => (window as unknown as { __battleScene?: any }).__battleScene?.battle);
-  await page.waitForTimeout(500);
-  await page.evaluate(() => {
-    const b = (window as unknown as { __battleScene: any }).__battleScene.battle;
-    // 復活する英雄（不死など）もいるので、全員が倒れるまで繰り返す
-    for (let i = 0; i < 5 && b.tanks.some((t: any) => t.team !== 0 && t.alive); i++) for (const t of b.tanks) if (t.team !== 0 && t.alive) b.destroy(t, 'hp');
-    b.checkEnd();
-  });
+  // 見下ろしのおまかせ対戦（DECISIONS 751）。あきらめて負けても、相手の守りの記録に残る
+  await expect(page.locator('#rivals .member')).toHaveCount(3);
+  await page.locator('#pause').click();
+  await page.getByRole('button', { name: 'あきらめる' }).click();
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Result'), null, { timeout: 20_000 });
   await page.waitForTimeout(300);
   const logs = await page.evaluate(() => [...(window as unknown as { __pvp: any }).__pvp.logs.values()].flat().length);

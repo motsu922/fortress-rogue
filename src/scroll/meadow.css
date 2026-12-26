@@ -262,3 +262,16 @@ button svg {width:55%;fill:currentColor}
 .valley .command .order.tie:after {content:'';position:absolute;top:-13px;left:14px;right:0;height:8px;z-index:1;border:2px solid #0b3a22;background:linear-gradient(90deg,#4dff92 var(--left),#1c4a31 0)}
 .valley .command .order.tie.ready canvas {filter:drop-shadow(0 0 4px #e0ffe9) drop-shadow(0 0 11px #35e07a)}
 @media (prefers-reduced-motion:reduce) {.valley .command .order.ready canvas,.valley .member.low img {animation:none} .valley .member.low img {filter:drop-shadow(0 0 5px #ff2438) sepia(.6) saturate(3) hue-rotate(-30deg)}}
+/* 対戦（DECISIONS 751）：左下に自分、右下に相手。指示の札は出さない */
+#rivals {display:none}
+.duel :is(#party,#rivals) {position:absolute;display:flex;gap:30px;top:auto;bottom:calc(var(--bottom) + 34px);pointer-events:none}
+.duel #party {left:calc(var(--left) + 26px)}
+.duel #rivals {right:calc(var(--right) + 26px);flex-direction:row-reverse}
+.duel .member {width:98px;height:88px;overflow:visible}
+.duel .member .crop {inset:-80px -46px 0}
+.duel .member b {bottom:-34px;font-size:18px;white-space:nowrap}
+.duel #rivals .crop {transform:scaleX(-1)}
+.duel #rivals .hp i {background:linear-gradient(#ff9a7a,#f0333f 45%,#a5142c)}
+.duel #rivals .member b {color:#ff9d8f}
+.duel #tools #mode,.duel #command {display:none}
+.won #rivals {opacity:0;transition:opacity .4s .5s}

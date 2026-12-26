@@ -2485,8 +2485,6 @@ export class SelectScene extends Phaser.Scene {
       this.scene.start('EventHub');
       return;
     }
-    // ストーリー・イベントは見下ろし戦闘（DECISIONS 716・750）
-    if (valleyMode(config)) { void launchValley(this, config); return; }
     // 対戦：編成を済ませたら、戦闘の直前に VS の幕（DECISIONS 477）
     const arena = config.arena;
     if (arena) {
@@ -2497,9 +2495,11 @@ export class SelectScene extends Phaser.Scene {
         .filter((u): u is NonNullable<typeof u> => !!u)
         .slice(0, 3)
         .map((u) => u.tank);
-      showVsCurtain(this, { myIds, myName: playerName(save), opIds: (config.enemies ?? []).map((e) => e.tankId), opName: arena.name, gate: arena.gate !== undefined }, () => this.scene.start('Battle', { config }));
+      showVsCurtain(this, { myIds, myName: playerName(save), opIds: (config.enemies ?? []).map((e) => e.tankId), opName: arena.name, gate: arena.gate !== undefined }, () => { this.vsShowing = false; void launchValley(this, config); });
       return;
     }
+    // ストーリー・イベントは見下ろし戦闘（DECISIONS 716・750）
+    if (valleyMode(config)) { void launchValley(this, config); return; }
     if (config.event?.limited && liveOps().event?.id !== config.event.limited) {
       this.scene.start('EventHub');
       return;
