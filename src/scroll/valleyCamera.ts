@@ -7,8 +7,12 @@ const {round}=Math;
 export const TILT = .53, FOCAL = 1420;
 /** 近い視界と広い視界（DECISIONS 717）。広いと遠くの敵まで見えて狙える。 */
 export const ZOOM_NEAR = 1.1, ZOOM_FAR = .84;
+/** 仲間の間の距離に合わせた寄り引きの範囲（DECISIONS 726） */
+const FIT = { min: .8, max: 1.28 };
+/** 先頭の仲間が画面の中央、最後尾が左のエネルギーの柱の右に入る倍率。ahead は先頭から前の、必ず見せる物までの距離 */
+export const fitZoom = (spread: number, ahead = 0) => clamp(Math.min(REAR / (spread + 45), 570 / Math.max(1, ahead + 40)), FIT.min, FIT.max);
 export let ZOOM = ZOOM_NEAR;
-/** 毎フレーム、視界の切り替えと連鎖のズームを合わせた倍率を入れる。 */
+/** 毎フレーム、視界の切り替えとコンボのズームを合わせた倍率を入れる。 */
 export function setZoom(z: number) { ZOOM = z; }
 export const scaleAt = (d: number) => ZOOM / (1 + d / FOCAL);
 export const depthAt = (dy: number) => dy / (ZOOM * TILT - dy / FOCAL);
@@ -39,6 +43,12 @@ export function unprojectTerrain(x:number,y:number,cx:number,ground:number,t:Val
 const DOCK = 108;
 /** 最後尾の仲間を、左のエネルギーの柱より右に置く画面上の距離（中央から） */
 export const REAR = 440;
+
+/** 見せたい所（足元の高さ up）を、画面の上下中央に置く地面の線。low は最も手前の仲間で、下の顔の札に隠さない（DECISIONS 726） */
+export function midLine(height:number,up:number,low=up) {
+  const foot=height*.5+42*ZOOM;
+  return Math.min(foot+up*ZOOM, height-DOCK-44+low*ZOOM);
+}
 
 /** 手前の谷底でも足元を画面に残し、奥の風景はゆっくり追従させる。 */
 export function groundLine(t:ValleyTerrain,focus:number,height:number,approach:number) {

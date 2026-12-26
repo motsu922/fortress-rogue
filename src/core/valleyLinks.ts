@@ -31,6 +31,8 @@ export interface Flight {
   color?: string;
   awaken: AwakenDef[];
 }
+/** コンボで技に乗る、前の仲間の効果。flight は飛ばない技のための見本、fired は1回だけの効果を出したか */
+export interface Tie { move:ValleyMove; by:number[]; mult:number; flight:Flight; fired:boolean; until:number }
 type Strike = (e:Enemy,h:Hero,power:number,strong:boolean,by:number[])=>void;
 type Source = { h:Hero; by:number[]; damage:number };
 type Zone = Source & { at:Point; radius:number; frost:boolean; left:number; hit:Set<Enemy> };
@@ -49,7 +51,7 @@ function attach(f:Flight, hero:Hero) {
     if (p.kind==='scatter') f.scatter=p.value;
   }
   if (f.by.length===2) f.head.damage=Math.round(f.head.damage*(1+LINK_STACK_POWER));
-  // 見下ろしでは連鎖は手動の一撃だけに付き、1人通すごとに上乗せ（DECISIONS 717）。
+  // 1人ごとに上乗せ（DECISIONS 717）。
   f.head.damage=Math.round(f.head.damage*(1+PACE.chainManual));
   if(l.awaken) f.awaken.push(l.awaken);
   f.color=l.awaken ? ink(l.awaken.color) : l.look ? ink(l.look.color) : hero.def.color;
@@ -80,18 +82,54 @@ export class ValleyLinks {
     }
   }
 
+  /** コンボ：前の仲間 by の効果を、技 move 1回分に乗せる（DECISIONS 727） */
+  tie(h:Hero,move:ValleyMove,by:number[]):Tie {
+    const f:Flight={by:[],skip:~0,head:{craterRadius:0,craterShape:'circle',rockPower:0,damage:1000,blastRadius:0},pierce:0,pad:0,homing:0,scatter:1,awaken:[]};
+    for(const i of by) attach(f,this.g.heroes[i]);
+    h.links+=by.length;
+    return {move,by:by.slice(),mult:f.head.damage/1000,flight:f,fired:false,until:this.g.time+4};
+  }
+  /** 突き・息・隕石など、弾でない技が当たった相手にコンボの効果を移す。爆発・雷・大技は技1回につき1度 */
+  touch(t:Tie,h:Hero,e:Enemy,dealt:number) {
+    const w=t.flight.head;
+    this.afflict(w,h,e,t.by,Math.sign(e.x-h.x)||h.face);
+    if(w.drain) this.g.powers.heal(h,h,dealt*w.drain);
+    if(t.fired) return;
+    t.fired=true;
+    const at={x:e.x,depth:e.depth,z:e.z+e.stats.radius};
+    this.impact({...t.flight,by:t.by.slice(),awaken:t.flight.awaken.slice(),head:{...w,damage:dealt*.5}},h,at,undefined,false,[e]);
+  }
+  private afflict(w:WarheadDef,h:Hero,e:Enemy,by:number[],dir:number) {
+    if(!active(e)) return;
+    if(w.snare) this.slow(e,slowRate(w.snare.delay));
+    if(w.vuln) e.vuln=Math.max(e.vuln,w.vuln);
+    if(w.knockback) this.g.fling(e,dir,w.knockback*(this.g.energy===undefined ? 4 : 1));
+    if(w.poison) this.poison.set(e,{h,by:by.slice(),damage:w.poison.damage*SCALE,
+      left:w.poison.turns,wait:this.poison.get(e)?.wait??TURN});
+  }
+
   flight(h:Hero,from:Point,damage:number,blastRadius=0,move?:ValleyMove,linkable=this.g.manualNow):Flight {
     // オートの一撃は仲間を通しても連鎖しない（DECISIONS 717）。
-    let skip=linkable ? 1<<h.index : ~0;
+    // エネルギー制では、通り抜けの代わりにコンボで乗る（DECISIONS 727）。
+    let skip=linkable && this.g.energy===undefined ? 1<<h.index : ~0;
     for(const a of this.g.heroes) if(dist(a,from)<=RADIUS) skip|=1<<a.index;
     const w=move?.w, d=unit(h);
     const head:WarheadDef={craterRadius:0,craterShape:'circle',rockPower:0,...w?.warhead,damage,blastRadius:blastRadius*h.fx.blast,zone:undefined};
     const pierce=w?.pierceUnits ? w.pierceUnits.max-1+(d?.pierceMaxAdd??0)+(d?.pierceBonus??0) : 0;
-    return {by:[],skip,head,move,color:move?.color,pad:(w?.hitPad??0)+(d?.shotHitPad??0),
+    const f:Flight={by:[],skip,head,move,color:move?.color,pad:(w?.hitPad??0)+(d?.shotHitPad??0),
       pierce,homing:d?.homing?.range??0,scatter:1,awaken:[]};
+    const t=h.tie;
+    if(t && move && t.move===move && this.g.time<t.until) {
+      for(const i of t.by) attach(f,this.g.heroes[i]);
+      // 連射・散弾でも、着弾の大技は技1回につき1度。
+      if(t.fired) f.awaken=[];
+      t.fired=true;
+    }
+    return f;
   }
 
   path(s:DrawnAttack) {
+    if(this.g.energy!==undefined) return [];
     const h=this.g.heroes[s.owner], f=this.flight(h,s.from,s.damage,0,normal(h),true);
     const touches=this.g.heroes.filter(a=>a.hp && !(f.skip & (1<<a.index)) && this.inHeight(a,s.gravity ? s.from.z-liftAt(this.g.terrain,s.from) : s.from.z))
       .map(a=>({a,t:entry(s,a,reach(a))})).filter(v=>v.t<=1).sort((a,b)=>a.t-b.t);
@@ -276,12 +314,7 @@ export class ValleyLinks {
       const head=e===direct && (f.move?.w.id==='rail'||unit(h)?.headshotKill||w.executeOnWeak) &&
         Math.abs(at.z-e.z-e.stats.radius*1.6)<=5+f.pad && Math.abs((at.depth??0)-e.depth)<=7+f.pad;
       this.g.strike(e,h,w.damage*mult,strong,by,f.move,head);
-      if(!active(e)) continue;
-      if(w.snare) this.slow(e,slowRate(w.snare.delay));
-      if(w.vuln) e.vuln=Math.max(e.vuln,w.vuln);
-      if(w.knockback && !e.boss) e.knock=(Math.sign(at.x-h.x)||h.face)*w.knockback*4;
-      if(w.poison) this.poison.set(e,{h,by:by.slice(),damage:w.poison.damage*SCALE,
-        left:w.poison.turns,wait:this.poison.get(e)?.wait??TURN});
+      this.afflict(w,h,e,by,Math.sign(at.x-h.x)||h.face);
     }
     if(f.move) this.g.powers.afterImpact(f,h,at,targets,h.damage-before);
     if(f.move && (f.move.w.id==='firework' || f.move!==normal(h) && !f.move.w.volley && !f.move.w.split)) {

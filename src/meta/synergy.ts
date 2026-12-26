@@ -156,7 +156,7 @@ export function pairHint(first: TankId, second: TankId): PartyHint | undefined {
     return { title: '改造', text: '改造薬で味方の次の一発に分裂や追尾を付ける' };
   }
   if (has('dragonblood') && has('medic')) return { title: '逆鱗', text: '受けたダメージをためたまま回復して、逆鱗を解放' };
-  if (has('guardian') && (has('storm') || has('vulcan'))) return { title: '守護', text: '後ろからアルトを通して撃つと、連鎖で威力が上がる' };
+  if (has('guardian') && (has('storm') || has('vulcan'))) return { title: '守護', text: '後ろからアルトを通して撃つと、コンボで威力が上がる' };
   if (has('elf_archer') && has('storm')) return { title: '追尾', text: 'ミントの矢をリーフェに通して、敵へ曲がる矢に' };
   if (has('sakura_miko') && (has('firework_maker') || has('star_princess'))) return { title: '散弾', text: 'サクヤを通して撃つと桜の加護で弾が分かれる' };
   if (has('porter') && (has('crimson_sword') || has('seraph_knight'))) return { title: '突撃', text: '仲間投げで敵の近くへ。着地後は近接攻撃を狙おう' };

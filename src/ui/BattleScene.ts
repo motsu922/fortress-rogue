@@ -2945,7 +2945,7 @@ export class BattleScene extends Phaser.Scene {
           // 段階（付与・変化・覚醒）と名前・ひとこと。2人目は重ねがけ（威力+25%）
           const second = this.predictionLinks.indexOf(id) === 1;
           const rest = lk.also?.length ? `　＋${linkShort({ ...lk, kind: lk.also[0].kind, value: lk.also[0].value, also: lk.also.slice(1) })}` : '';
-          const txt = `【${LINK_TIER_NAME[def.rarity]}】${lk.name}${rest}${second ? `\n連鎖×2！ 威力+${Math.round(LINK_STACK_POWER * 100)}%` : ''}`;
+          const txt = `【${LINK_TIER_NAME[def.rarity]}】${lk.name}${rest}${second ? `\nコンボ×2！ 威力+${Math.round(LINK_STACK_POWER * 100)}%` : ''}`;
           if (lb.text !== txt) lb.setText(txt).setColor('#' + LINK_TIER_COLOR[def.rarity].toString(16).padStart(6, '0'));
           lb.setPosition(t.x, cy - 16).setVisible(true);
         }
@@ -4046,7 +4046,7 @@ export class BattleScene extends Phaser.Scene {
         const tier = this.battle.defOf(t).rarity;
         // カットイン（全員。レアリティが高いほど豪華。HUD が描く。DECISIONS 242）。着弾の大技（SSR）がある連鎖も、ほかと同じくここで1回（DECISIONS 390）
         this.events.emit('linkCutin', { unitId: e.unitId, name: e.name, count: e.count, tier });
-        this.popup({ x: t.x, y: t.y - 60, text: e.count > 1 ? `連鎖×${e.count}！` : '連鎖！', color: LINK_TIER_COLOR[tier], big: e.count > 1 });
+        this.popup({ x: t.x, y: t.y - 60, text: e.count > 1 ? `コンボ×${e.count}！` : 'コンボ！', color: LINK_TIER_COLOR[tier], big: e.count > 1 });
         const h = this.battle.defOf(t).hitbox.h;
         if (effectSheet('link')) this.playFx('link', t.x, t.y - h / 2, e.count > 1 ? 74 : 58);
         else this.effects.splitBurst(t.x, t.y - 14, color);
@@ -4081,7 +4081,7 @@ export class BattleScene extends Phaser.Scene {
         if (e.state === 'placed') {
           const wid = ({ night: 'moon_night', storm: 'storm_cloud', sanctuary: 'sanctuary' } as const)[e.kind];
           const def = this.battle.defOf(owner);
-          this.events.emit('linkCutin', { unitId: owner.id, name: weaponLabel(def, wid, WEAPONS[wid].name), count: 1, tier: 'SSR', label: '固有スキル', desc: ({ night: '2ターン、仲間の連鎖の威力 +30%', storm: '雷雲を呼ぶ。2ターン、敵2体へ雷が落ち続ける', sanctuary: '2ターン、中の仲間のダメージ -25%・毎ターン回復' } as const)[e.kind] });
+          this.events.emit('linkCutin', { unitId: owner.id, name: weaponLabel(def, wid, WEAPONS[wid].name), count: 1, tier: 'SSR', label: '固有スキル', desc: ({ night: '2ターン、仲間のコンボの威力 +30%', storm: '雷雲を呼ぶ。2ターン、敵2体へ雷が落ち続ける', sanctuary: '2ターン、中の仲間のダメージ -25%・毎ターン回復' } as const)[e.kind] });
           const objs: Phaser.GameObjects.GameObject[] = [];
           if (e.kind === 'night') {
             services.bg?.setTheme('starryNight');

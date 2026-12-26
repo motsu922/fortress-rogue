@@ -79,7 +79,7 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     out.push(`受けるダメージ ×${Math.max(0.3, w.guard.mult - 0.05 * (o.lv - 1)).toFixed(2)}`, '手番は終わらない');
   } else if (w.instant) {
     // 場のわざ（月夜・雷雲・聖域）。スキルLvで効き目が伸びる（DECISIONS 355）
-    if (w.instant.kind === 'night') out.push(`仲間の弾 +${pct(NIGHT.all)}%`, `連鎖の弾 +${pct(NIGHT.linked)}%`);
+    if (w.instant.kind === 'night') out.push(`仲間の弾 +${pct(NIGHT.all)}%`, `コンボの弾 +${pct(NIGHT.linked)}%`);
     else if (w.instant.kind === 'storm') out.push(`雷 ${Math.round(FIELD_PULSE.stormDamage * fp * sp)} ×${FIELD_PULSE.stormTargets}体`);
     else out.push(`回復 ${Math.round(FIELD_PULSE.sanctuaryHeal * sp)}`, `光 ${Math.round(FIELD_PULSE.sanctuarySmite * fp * sp)}`);
     out.push(`${w.instant.turns}ターン`);

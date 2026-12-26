@@ -299,7 +299,7 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     slot: 'weapon',
     rarity: 'SSR',
     skillName: '星の導き',
-    skillText: '自分を通った仲間の弾に乗せる連鎖の効果が強くなる',
+    skillText: '仲間に乗せるコンボの効果が強くなる',
     quote: '星の巡りを読む賢者の杖。仲間の放つ力を星の光が導く。',
     mods: { fx: { chainPow: 0.12 } },
     icon: { kind: 'staff', main: '#6a4a8a', gem: '#8ae0ff' },

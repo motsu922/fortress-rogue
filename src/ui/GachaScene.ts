@@ -525,7 +525,7 @@ export class GachaScene extends Phaser.Scene {
     const passive = passiveOf(t);
     const tabs: ['skills' | 'trait' | 'awaken', string][] = [
       ['skills', 'わざ'],
-      ['trait', passive ? 'パッシブ・連鎖' : '連鎖'],
+      ['trait', passive ? 'パッシブ・コンボ' : 'コンボ'],
       ['awaken', '覚醒'],
     ];
     tabs.forEach(([k, label], n) => {
@@ -577,13 +577,13 @@ export class GachaScene extends Phaser.Scene {
       const ly = top + (passive ? 170 : 10);
       if (l) {
         const tier = l.awaken ? 'SSR' : l.look ? 'SR' : 'R';
-        c.add(sectionTitle(this, rx, ly, `連鎖・${LINK_TIER_NAME[tier]}【${l.name}】`, rw, 0xc0a0ff));
+        c.add(sectionTitle(this, rx, ly, `コンボ・${LINK_TIER_NAME[tier]}【${l.name}】`, rw, 0xc0a0ff));
         const row = linkIconRow(this, rx + 10, ly + 66, l, 44, { tags: true });
         c.add(row);
         c.add(textJP(this, rx + 10, ly + 116, linkNoteText(l), 17, COLORS.text, { wordWrap: { width: rw - 20, useAdvancedWrap: true }, lineSpacing: 4 }).setName('hero-info-link'));
       } else {
-        c.add(sectionTitle(this, rx, ly, '連鎖', rw, 0xc0a0ff));
-        c.add(textJP(this, rx + 10, ly + 50, 'このキャラには連鎖が無い', 17, COLORS.dim));
+        c.add(sectionTitle(this, rx, ly, 'コンボ', rw, 0xc0a0ff));
+        c.add(textJP(this, rx + 10, ly + 50, 'このキャラにはコンボ効果が無い', 17, COLORS.dim));
       }
     } else {
       const s0 = initialStars(id);

@@ -80,7 +80,7 @@ export const RELICS: Record<RelicId, RelicDef> = {
   berserk_band: R('berserk_band', '狂戦士の腕輪', `HPが半分以下のとき攻撃 ×${RELIC.berserk}`, (d) => ({ ...d, berserk: RELIC.berserk }), (d) => !!d.berserk),
   rock_hammer: R('rock_hammer', '岩砕きの鎚', `ボスや大きな敵へのダメージ ×${RELIC.giant}`, (d) => ({ ...d, rockBreaker: true, craterMult: d.craterMult * RELIC.rockCrater, giantSlayer: RELIC.giant }), (d) => !!d.giantSlayer),
   sky_greaves: R('sky_greaves', '天駆けの脚甲', 'ジャンプで着地すると周りの敵に衝撃', (d) => ({ ...d, landShock: { ...RELIC.landShock }, jumpMult: (d.jumpMult ?? 1) * RELIC.skyJump }), (d) => !!d.landShock),
-  guide_ring: R('guide_ring', '導きの指輪', '仲間の攻撃がこの仲間を通りやすくなる（連鎖が乗りやすい）', (d) => ({ ...d, linkPadAdd: (d.linkPadAdd ?? 0) + RELIC.linkPad })),
+  guide_ring: R('guide_ring', '導きの指輪', 'この仲間の技のあと、コンボの受付が2秒から3秒に延びる', (d) => ({ ...d, linkPadAdd: (d.linkPadAdd ?? 0) + RELIC.linkPad })),
   alchemy_tome: R('alchemy_tome', '錬金の秘伝', `毒・凍結・眠りなどの状態異常の敵へのダメージ ×${1 + RELIC.afflicted}`, (d) => ({ ...d, reactBoost: (d.reactBoost ?? 0) + RELIC.reactBoost, afflictedBonus: (d.afflictedBonus ?? 0) + RELIC.afflicted })),
   glass_sword: R('glass_sword', 'ガラスの剣', `攻撃 ×${RELIC.glass.firepower}・ただし受けるダメージ ×${RELIC.glass.taken}`, (d) => ({ ...d, firepower: d.firepower * RELIC.glass.firepower, armor: d.armor * RELIC.glass.taken })),
   star_hourglass: R('star_hourglass', '星の砂時計', `攻撃と技の待ち時間 ×${RELIC.hourglass.speed}・ただし最大HP ×${RELIC.hourglass.hp}`, (d) => ({ ...d, delayMult: d.delayMult * RELIC.hourglass.speed, maxHp: Math.round(d.maxHp * RELIC.hourglass.hp) })),

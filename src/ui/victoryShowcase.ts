@@ -16,7 +16,7 @@ const TYPE = '"Hiragino Sans", "Yu Gothic", Meiryo, sans-serif';
 export const METRICS = [
   ['dealt', '与えたダメージ', '#ffab80'],
   ['prevented', '守ったダメージ', '#85e5ff'],
-  ['chain', '連鎖ダメージ', '#dfb0ff'],
+  ['chain', 'コンボダメージ', '#dfb0ff'],
   ['healed', '回復したHP', '#85f4ae'],
 ] as const;
 

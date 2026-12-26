@@ -6,6 +6,8 @@ type Ctx = CanvasRenderingContext2D;
 type Target = Hero | Enemy;
 interface Popup {
   target: Target; age: number; elapsed: number; amount: number; shown: number; weak: boolean;
+  /** 技のダメージか。true は大きく、false（通常攻撃）は控えめに出す（DECISIONS 725） */
+  skill?: boolean;
 }
 const atlas = new Map<PopPalette, { canvas: HTMLCanvasElement; advances: number[] }>();
 function make(w: number, h: number) {
@@ -29,6 +31,7 @@ export function damageStyle(p: Popup) {
   const w = mini ? 0 : Math.min(1,p.amount / p.target.maxHp);
   const palette: PopPalette = mini ? (p.weak ? 'yellow' : 'white') : crit ? 'crit'
     : w >= .45 ? 'red' : w >= .25 ? 'orange' : w >= .1 ? 'yellow' : 'white';
+  if (mini && p.skill !== undefined) return { palette: (p.skill ? 'orange' : 'white') as PopPalette, height: p.skill ? 42 : 17, mini, crit, w, duration: p.skill ? 1.5 : .75 };
   const height = mini ? 24 : Math.round(crit ? Math.min(72,48+w*40) : Math.min(58,30+w*50));
   return { palette, height, mini, crit, w, duration: mini ? 1.3 : crit ? 2.2 : 2 };
 }
@@ -80,12 +83,13 @@ export class DamagePopups {
     this.notes.set(hero, { at: hero, lift: 58, text: '＋' + sum, color: '#ffe15c', age: 0, size: 38 });
   }
 
-  add(target: Target, amount: number, weak: boolean) {
+  add(target: Target, amount: number, weak: boolean, skill?: boolean) {
     if (!amount && 'stats' in target) {
       this.note(target, { x: target.x, z: target.z + target.stats.radius * 2 + 12, depth: target.depth }, '弾かれた', '#d8deea');
       return;
     }
-    const prev = this.entries.find(p => p.target === target);
+    if (!amount) return;
+    const prev = this.entries.find(p => p.target === target && p.skill === skill);
     // リアルタイムの連打で1回の会心表示が戦闘中ずっと残らないよう、合計の窓は初撃から測る。
     if (prev && prev.elapsed < .75) {
       prev.amount += amount;
@@ -93,7 +97,7 @@ export class DamagePopups {
       prev.weak ||= weak;
     } else {
       if (prev) this.entries.splice(this.entries.indexOf(prev),1);
-      this.entries.push({ target, age: 0, elapsed: 0, amount, shown: 0, weak });
+      this.entries.push({ target, age: 0, elapsed: 0, amount, shown: 0, weak, skill });
     }
   }
 

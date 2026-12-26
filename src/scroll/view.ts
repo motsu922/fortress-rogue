@@ -132,6 +132,15 @@ export class MeadowView {
     c.restore();
   }
 
+  /** 影も枠も無い、姿だけ（残像用） */
+  protected image(id: string, anim: AnimName, x: number, y: number, face: number, t: number) {
+    const c = this.ctx, image = this.art.images[id], d = this.art.manifest.units![id], def = animDefOf(d.animations, anim)!;
+    const cols = image.width / d.frameWidth, frame = (def.start ?? def.row * cols) + clamp(Math.floor(t * def.frames), 0, def.frames - 1), w = d.frameWidth, h = d.frameHeight;
+    c.save(); c.translate(x, y); c.scale(face, 1);
+    c.drawImage(image, frame % cols * w, Math.floor(frame / cols) * h, w, h, -w / 2, -round(h * (d.anchorY ?? 1)), w, h);
+    c.restore();
+  }
+
   private warn(g: ScrollBattle) {
     if (!g.warning) return;
     const c = this.ctx, floor = this.ground;
@@ -187,7 +196,7 @@ export class MeadowView {
   receive(events: ScrollEvent[]) {
     for (const e of events) {
       if (e.kind === 'energy') this.numbers.gain(e.from ?? e, e.n);
-      else if (e.damage) this.numbers.add(e.damage.target, e.n, e.damage.critical);
+      else if (e.damage) this.numbers.add(e.damage.target, e.n, e.damage.critical, e.damage.skill);
       else this.fx.push({ ...e, age: 0 });
     }
   }

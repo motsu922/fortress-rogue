@@ -2,6 +2,7 @@ import { STYLES, STYLE_IDS, type BattleStyle } from '../data/battleStyles';
 import type { Point, ScrollBattle } from '../core/scrollBattle';
 import type { ValleyMove } from '../data/valleyKit';
 import { ENERGY, QUIRKS, energyOf } from '../data/valleyEnergy';
+import { linkFor, linkShort } from '../data/links';
 import { waitFor } from '../core/valleyPowers';
 
 interface Options {
@@ -170,9 +171,10 @@ export class CommandBar {
     if (this.hold && !g.heroes[this.hold.hero].hp) this.drop();
     const d = this.hold, reading = !!d && !d.out && performance.now() - d.since >= LONG;
     if (reading && this.detail.hidden) {
-      const h = g.heroes[d.hero], m = h.def.kit!.moves[d.slot], r = energyOf(h.def.id, m);
+      const h = g.heroes[d.hero], m = h.def.kit!.moves[d.slot], r = energyOf(h.def.id, m), link = linkFor(h.def.id, h.def.base);
       this.detail.replaceChildren(make('b', h.def.name + '　' + m.name + ' Lv' + m.level), make('em', 'エネルギー ' + g.powers.price(h, d.slot) + '　' + r.name + '：' + r.info),
         make('p', energyText(m.w.description)),
+        ...(link ? [make('em', 'コンボで次の仲間の技に乗る効果：' + link.name + '（' + linkShort(link) + '）')] : []),
         ...(QUIRKS[h.def.id] ? [make('em', h.def.name + 'の癖：' + QUIRKS[h.def.id])] : []),
         make('small', '短く押すと指示　・　戦場へ引っ張ると場所を狙える'));
     }
@@ -181,6 +183,7 @@ export class CommandBar {
     this.pips.forEach((pip, i) => pip.style.setProperty('--fill', Math.round(Math.max(0, Math.min(1, energy - i)) * 100) + '%'));
     this.energy.classList.toggle('full', energy >= ENERGY.max);
     text(this.energy.querySelector('b')!, String(Math.floor(energy)));
+    const tied = g.tied, left = tied ? Math.min(1, (tied.until - g.time) / ENERGY.combo.window) : 0;
     // 予約は指示した順に出る。先の予約の分も足して、出る量に目印を置く。
     const booked = g.heroes.filter(h => h.hp && h.order && !g.powers.reason(h, h.order.slot)).sort((a, b) => a.order!.turn - b.order!.turn);
     const kept = (h: (typeof g.heroes)[number], slot: number) => booked.reduce((n, a) =>
@@ -213,6 +216,10 @@ export class CommandBar {
         k.el.disabled = !h.hp;
         k.el.classList.toggle('poor', !reason && poor);
         k.el.classList.toggle('queued', queued);
+        // つながる技の上に緑の帯。減っていく長さが残り時間（DECISIONS 727）
+        const tie = !!h.hp && !reason && !queued && left > 0 && g.powers.comboFor(h).length > 0;
+        k.el.classList.toggle('tie', tie);
+        if (tie) k.el.style.setProperty('--left', Math.round(left * 100) + '%');
         k.el.classList.toggle('cool', !!reason);
         k.el.classList.toggle('ready', !reason && !poor && !queued && !!h.hp);
         k.cool.hidden = !reason;

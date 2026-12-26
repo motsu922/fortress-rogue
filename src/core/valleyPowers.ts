@@ -5,7 +5,8 @@ import { FIELD_PULSE, HAIL } from '../data/weapons';
 import { ENERGY, QUIRK, energyOf } from '../data/valleyEnergy';
 import { bloomPower } from '../data/control';
 import { coverHeal } from '../data/skillLevels';
-import { VALLEY } from '../data/scroll';
+import { PACE, VALLEY } from '../data/scroll';
+import { linkFor } from '../data/links';
 import { inSlash, type DrawnAttack } from './drawnAttack';
 import { cap, gap2, kind, lowest, normal, onField, pos, unit, ValleyEffects } from './valleyEffects';
 import type { Hero, Enemy, Point, Shot } from './scrollBattle';
@@ -24,6 +25,9 @@ export function radiusFor(m:ValleyMove) {
     (w.smoke && 'radius' in w.smoke ? w.smoke.radius : w.melee?.reach || a.blastRadius || 42);
 }
 
+/** 選んだ敵へ踏み込める最大の距離 */
+const LUNGE=340;
+
 export class ValleyPowers extends ValleyEffects {
   start() {
     for(const h of this.g.heroes) {
@@ -40,6 +44,7 @@ export class ValleyPowers extends ValleyEffects {
     if(!m || !h.hp) return '使用不可';
     const w=m.w,d=unit(h)!;
     if(i===2 && d.fieldForm && !h.form) return d.fieldForm.element==='fire'?'炎の上で':'氷の上で';
+    if(h.charge) return '発動中';
     if(waitFor(h,i)>0) return Math.ceil(waitFor(h,i))+'秒';
     if(w.cast==='wrathBurst' && !h.fx.wrath) return '被弾後';
     if(w.volleyMult && !w.selfShield && !this.pets.some(p=>p.hp>0 && p.h.hp)) return '召喚後';
@@ -74,13 +79,13 @@ export class ValleyPowers extends ValleyEffects {
     return w.smoke ? 385 : 560;
   }
   auto(h:Hero,target:Enemy|undefined,range:number) {
-    if(h.swing>0 || this.g.time<h.fx.nextAuto || !target || range>500) return false;
+    if(h.swing>0 || h.charge || this.g.time<h.fx.nextAuto || !target || range>500) return false;
     h.fx.nextAuto=this.g.time+.13;
     const moves=h.def.kit!.moves;
     const ally=lowest(this.live());
     const e=this.g.energy;
-    // 共有エネルギー：指示された技を優先し、ふだんは強い技の分までためる。
-    if(e!==undefined && (this.g.heroes.some(a=>a.order) || e<ENERGY.autoSave && ally.hp/ally.maxHp>.55)) return false;
+    // 共有エネルギー：指示された技を優先し、ふだんは強い技の分までためる。コンボがつながる間は、ためずに続ける。
+    if(e!==undefined && (this.g.heroes.some(a=>a.order) || e<ENERGY.autoSave && !this.comboFor(h).length && ally.hp/ally.maxHp>.55)) return false;
     const need=ally.hp/ally.maxHp<.85;
     // 優先順位は状況で変わる。準備技を使った直後に条件を満たした大技を選べる。
     let choice=-1, score=-99;
@@ -162,26 +167,95 @@ export class ValleyPowers extends ValleyEffects {
     }
     return power;
   }
-  cast(h:Hero,i:number,at?:Point) {
+  /** 技を使う。エネルギー制では払ってから溜めに入り、release で効果が出る（DECISIONS 725） */
+  cast(h:Hero,i:number,at?:Point,foe?:Enemy) {
     if(i<1||this.g.state!=='play'||this.g.choosing||this.reason(h,i)) return false;
     let full=false;
     if(this.g.energy!==undefined) {
       if(this.g.energy<this.price(h,i)) return false;
       full=this.g.energy>=ENERGY.max;
       this.g.energy-=this.price(h,i);
+      const c=ENERGY.cast, m=h.def.kit!.moves[i], to=this.aim(h,i,at), left=c.windup[this.price(h,i)>=c.big ? 1 : 0];
+      h.face=Math.sign(to.x-h.x)||h.face;
+      h.pending=undefined; h.swing=0; h.castSlot=i;
+      const by=this.comboFor(h), count=by.length ? this.g.tied!.count+1 : 1;
+      this.g.tied={last:h.index,by:[...(by.length ? this.g.tied!.by.filter(n=>n!==h.index) : []),h.index],count,until:this.g.time+left+this.window(h)};
+      h.charge={slot:i,left,max:left,full,at,foe,manual:this.g.manualNow,by,count};
+      h.skills++;
+      this.g.events.push({kind:'cast',...to,n:this.price(h,i),color:m.color,from:pos(h,36),helper:h.index,skillName:m.name});
+      return true;
     }
+    return this.fireSkill(h,i,at);
+  }
+  /** 溜めの間に狙いを選べる相手。自分中心・全員への技は選べない（DECISIONS 728） */
+  picks(h:Hero):'foe'|'mate'|undefined {
+    const m=h.charge && h.def.kit!.moves[h.charge.slot];
+    if(!m || isSelf(m) || m.w.cast==='rescue' || m.w.teamShield || m.w.volleyMult || m.w.bannerCall || m.w.lifeFlame) return;
+    const a=m.w.warhead;
+    return a.heal||a.buff||a.zone?.kind==='heal' ? 'mate' : 'foe';
+  }
+  pick(h:Hero|undefined,at:Point,foe?:number,mate?:number) {
+    const c=h?.charge, kind=h && this.picks(h);
+    if(!h || !c || !kind) return;
+    const e=kind==='foe' && foe!==undefined ? this.g.enemies[foe] : undefined;
+    c.foe=e && onField(e) ? e : undefined;
+    c.mate=kind==='mate' && this.g.heroes[mate??-1]?.hp ? mate : undefined;
+    c.at={x:at.x,depth:at.depth??0,z:34}; c.picked=true;
+    h.face=Math.sign((c.foe??c.at).x-h.x)||h.face;
+  }
+  /** 溜めている技の、いまの狙い先 */
+  goal(h:Hero):Point {
+    const c=h.charge!, mate=c.mate===undefined ? undefined : this.g.heroes[c.mate];
+    return this.aim(h,c.slot,c.foe && onField(c.foe) ? pos(c.foe,34) : mate?.hp ? pos(mate) : c.at);
+  }
+  /** コンボの受付。導きの指輪（秘宝）で延びる */
+  private window(h:Hero) { return ENERGY.combo.window+(unit(h)?.linkPadAdd ? 1 : 0); }
+  /** いま h が技を使うと乗る、前の仲間（使った順）。つながらなければ空 */
+  comboFor(h:Hero):number[] {
+    const c=this.g.tied;
+    if(!c || c.last===h.index || this.g.time>c.until) return [];
+    return c.by.filter(i=>i!==h.index).slice(-ENERGY.combo.helpers);
+  }
+  /** 溜め終わり。狙った相手が動いていれば、今の場所へ撃つ */
+  release(h:Hero) {
+    const c=h.charge!, m=h.def.kit!.moves[c.slot];
+    // 選んだ敵が武器の届かない所なら、そばまで踏み込んで当てる。
+    if(c.picked && c.foe && onField(c.foe) && m.w.melee) {
+      const e=c.foe, far=gap2(h,e)-90, go=Math.min(LUNGE,far)/Math.max(1,gap2(h,e));
+      if(far>0) this.moveTo(h,{x:h.x+(e.x-h.x)*go,depth:h.depth+(e.depth-h.depth)*go,z:0});
+    }
+    const at=this.goal(h); h.charge=undefined; h.tie=undefined;
+    if(this.reason(h,c.slot)) { this.g.gainEnergy(this.price(h,c.slot)); return; }
+    if(this.g.tied?.last===h.index) this.g.tied.until=this.g.time+this.window(h);
+    if(c.by.length) {
+      h.tie=this.g.links.tie(h,m,c.by);
+      this.g.events.push({kind:'combo',...pos(h,60),n:c.by.length,color:h.tie.flight.color!,helper:c.by[c.by.length-1],linkCount:c.count,
+        linkName:c.by.map(i=>linkFor(this.g.heroes[i].def.id,this.g.heroes[i].def.base)?.name).filter(Boolean).join('＋')});
+    }
+    this.g.manualNow=c.manual;
+    this.fireSkill(h,c.slot,at,c.full,c.foe);
+    this.g.manualNow=false;
+  }
+  private fireSkill(h:Hero,i:number,at?:Point,full=false,foe?:Enemy) {
+    const slow=this.g.energy!==undefined, c=ENERGY.cast;
     this.caster=h.index;
     this.casting=this.g.energy===undefined ? 0 : energyOf(h.def.id,h.def.kit!.moves[i]).power*this.g.skillPower;
+    this.up=1+PACE.chainManual*(h.tie?.by.length??0);
     const m=h.def.kit!.moves[i], w=m.w, a=w.warhead, d=unit(h)!;
     const to=this.aim(h,i,at),from=pos(h,36);
     h.face=Math.sign(to.x-h.x)||h.face;
-    h.swing=.44; h.casting=true; h.castSlot=i; h.pending=undefined;
+    h.swing=slow ? c.swing : .44; h.casting=true; h.castSlot=i; h.pending=undefined;
     if(!w.freeAction) h.cooldown=Math.max(.32*(w.nextDelayMult??1),h.cooldown);
     // ルミナの癖：満タンから撃つ隕石は強い。
     const charged=full && h.def.id==='vulcan' && w.id==='meteor' ? QUIRK.meteor : 1;
     const boost=this.begin(h,m,i)*charged, power=m.power*boost;
-    h.skills++;
-    this.g.events.push({kind:'cast',...to,n:this.price(h,i),color:m.color,from,helper:h.index,skillName:m.name});
+    // 着弾までの時間。ここで狙う物だけ。弾・突き・味方への技は、それ自体が見える
+    const flies=!w.smoke && !w.breath && !w.cast && !w.teamShield && !w.instant && !w.hideSelf && !w.lifeFlame && !w.bannerCall && !w.volleyMult && !w.carry &&
+      !(a.heal||a.buff||a.ammoMod) && !w.melee && !w.leap && !a.turret && !a.keg && !a.gate && a.zone?.kind!=='heal' && !this.shoots(m);
+    const drop=!!(w.airstrike||w.meteor);
+    const travel=!slow ? drop ? .32 : .16 : drop ? c.meteor : cap(gap2(h,to)/c.speed,c.lo,c.hi);
+    if(!slow) h.skills++;
+    else this.g.events.push({kind:'launch',...to,n:flies ? travel : 0,color:m.color,from,helper:h.index,radius:radiusFor(m),foe,technique:w.id,heroArt:m.art});
     const mates=this.live();
     const emit=()=>this.fx(m,to,radiusFor(m)*2,from);
     const others=mates.filter(t=>t!==h).sort((a,b)=>b.fx.last-a.fx.last);
@@ -212,7 +286,7 @@ export class ValleyPowers extends ValleyEffects {
         if(t<0||Math.abs(y*Math.cos(angle)-x*Math.sin(angle))>t*Math.tan(b.halfDeg*Math.PI/180)+e.stats.radius) continue;
         this.later(b.duration*t/r,()=>{
           this.g.strike(e,h,power,true,undefined,m);
-          if(!e.boss) e.knock=h.face*(a.knockback??0)*3;
+          if(a.knockback) this.g.fling(e,h.face,a.knockback*(slow ? 1 : 3));
         });
       }
     } else if(w.cast==='hail') {
@@ -256,7 +330,7 @@ export class ValleyPowers extends ValleyEffects {
       this.moveTo(h,ally); this.heal(h,ally,ally.maxHp*TEAM_PLAY.wing.rescue*m.scale);
       for(const e of this.foes(h,a.blastRadius)) {
         this.g.strike(e,h,power,true,undefined,m);
-        if(!e.boss) e.knock=(Math.sign(e.x-h.x)||1)*(a.knockback??0);
+        if(a.knockback) this.g.fling(e,Math.sign(e.x-h.x)||1,a.knockback);
       }
       emit();
     } else if(w.teamShield) {
@@ -326,7 +400,7 @@ export class ValleyPowers extends ValleyEffects {
       const route:DrawnAttack={owner:h.index,from,to:end,damage:power,strength:1,duration:0,kind:'slash',radius:w.melee?.reach??46,recovery:0};
       for(const e of this.g.enemies) if(onField(e) && inSlash(route,e)) {
         this.g.strike(e,h,power,true,undefined,m);
-        if(w.melee?.knock && !e.boss) e.knock=h.face*w.melee.knock;
+        if(w.melee?.knock) this.g.fling(e,h.face,w.melee.knock);
       }
       if(w.leap) {
         this.moveTo(h,end);
@@ -340,7 +414,9 @@ export class ValleyPowers extends ValleyEffects {
       const rain=w.airstrike, n=rain?.bombs??1;
       for(let j=0;j<n;j++) {
         const at={...to,x:to.x+(j-(n-1)/2)*(rain?.spacing??0)};
-        this.later(.32+j*.085,()=>{
+        this.later(travel+j*(slow ? .13 : .085),()=>{
+          // 落ちる間に歩いた相手には、そのまま落とす
+          if(slow && foe && onField(foe) && gap2(foe,to)<130) { at.x+=foe.x-to.x; at.depth=foe.depth; }
           this.fx(m,at,135);
           this.g.area(at,rain?.bomb.blastRadius??a.blastRadius,h,power,true,m);
         });
@@ -348,14 +424,16 @@ export class ValleyPowers extends ValleyEffects {
     } else if(a.turret) this.addPet(h,m,to);
     else if(a.keg||a.gate||a.zone?.kind==='heal') {
       this.terrain(h,m,to,0);emit();
-    } else if(w.split || w.volley || w.bounce || w.id==='rail' || w.id==='bullet_pierce' || w.id==='puppet_thread' || w.id==='thunder_spear') {
+    } else if(this.shoots(m)) {
       this.projectiles(h,m,from,to,power);
     } else {
       if(d.fieldForm?.cast===w.id) {
         const f=d.fieldForm;
         this.place(h,m,h,f.element,f.radius,TURN*f.turns,f.amount*.36*m.scale);
       }
-      this.later(.16,()=>{
+      this.later(travel,()=>{
+        // 飛ぶ間に少し動いた相手には、そのまま当てる
+        if(slow && foe && onField(foe) && gap2(foe,to)<130) { to.x=foe.x; to.depth=foe.depth; }
         if(w.blink) this.moveTo(h,to);
         const e=this.near(to,24);
         if(w.swap && e && !e.boss) {
@@ -381,12 +459,16 @@ export class ValleyPowers extends ValleyEffects {
       });
     }
     // 自分にも掛かる待ち時間短縮で、今使った技自身を連打できないようにする。
-    this.casting=0;
+    this.casting=0; this.up=1;
     // エネルギー制では技ごとの待ち時間を持たない。使える回数はエネルギーだけで決まる（DECISIONS 721）。
     const cd=this.g.energy===undefined ? m.reuse*(this.g.perk===1 ? .6:1) : 0;
     if(i===h.def.kit!.moves.length-1) h.skill=cd;
     else h.wait[i]=cd;
     return true;
+  }
+  private shoots(m:ValleyMove) {
+    const w=m.w;
+    return !!(w.split || w.volley || w.bounce) || ['rail','bullet_pierce','puppet_thread','thunder_spear'].includes(w.id);
   }
   private flag(h:Hero,again=false) {
     const r=unit(h)?.flagBearer?.radius;
@@ -453,9 +535,12 @@ export class ValleyPowers extends ValleyEffects {
     const to=draw?.to??(target?pos(target,target.z+target.stats.radius):{...from,x:h.x+360*h.face});
     h.face=Math.sign(to.x-h.x)||h.face;
     h.cooldown=(draw?.recovery??h.def.interval)*(w.nextDelayMult??1)*(1-(d.lastStand?.speed??0)*(1-h.hp/h.maxHp));
+    // 自動の一撃が技を埋もれさせないよう、英雄ごとの間隔まであけて、その分重くする（DECISIONS 725）
+    let weight=1;
+    if(this.g.energy!==undefined && draw?.auto && h.cooldown<h.def.interval) { weight=ENERGY.basic.keep*h.def.interval/h.cooldown; h.cooldown=h.def.interval; }
     h.swing=Math.min(h.cooldown,.29);h.casting=false;
     const roll=w.dice?this.g.random.int(1,6):0;
-    const power=(draw?.damage??m.power)*this.begin(h,m,0)*(roll?roll/3.5:1);
+    const power=(draw?.damage??m.power)*weight*this.begin(h,m,0)*(roll?roll/3.5:1);
     if(roll===1) { this.g.emit('dirt',from,65); return; }
     if(roll===6) h.cooldown=.12;
     const prey=h.fx.prey;

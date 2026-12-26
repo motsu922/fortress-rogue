@@ -244,4 +244,7 @@ button svg {width:55%;fill:currentColor}
 .valley .member.low img {animation:danger .8s steps(1) infinite}
 .valley .member.low b {color:#ff8a7a}
 @keyframes danger {0% {filter:drop-shadow(0 0 5px #ff2438) sepia(1) saturate(5) hue-rotate(-45deg)} 50% {filter:drop-shadow(0 0 5px #ff2438)}}
+/* DECISIONS 727：コンボがつながる技（緑の帯の長さが残り時間） */
+.valley .command .order.tie:after {content:'';position:absolute;top:-13px;left:14px;right:0;height:8px;z-index:1;border:2px solid #0b3a22;background:linear-gradient(90deg,#4dff92 var(--left),#1c4a31 0)}
+.valley .command .order.tie.ready canvas {filter:drop-shadow(0 0 4px #e0ffe9) drop-shadow(0 0 11px #35e07a)}
 @media (prefers-reduced-motion:reduce) {.valley .command .order.ready canvas,.valley .member.low img {animation:none} .valley .member.low img {filter:drop-shadow(0 0 5px #ff2438) sepia(.6) saturate(3) hue-rotate(-30deg)}}

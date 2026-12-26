@@ -529,9 +529,9 @@ export class SelectScene extends Phaser.Scene {
     audio.select();
     const team = save.team.map((t) => t.tank);
     const { stars, pairs } = teamSynergy(team);
-    const { c, x, y } = this.openModal(links ? '弾の連鎖　' + '★'.repeat(stars) + '☆'.repeat(5 - stars) : '仲間との相性');
+    const { c, x, y } = this.openModal(links ? 'コンボ　' + '★'.repeat(stars) + '☆'.repeat(5 - stars) : '仲間との相性');
     c.add(new NeonButton(this, x + 156, y + 45, {
-      w: 254, h: 52, label: links ? '◀ 仲間との相性' : '弾の連鎖を見る ▶', size: 20,
+      w: 254, h: 52, label: links ? '◀ 仲間との相性' : 'コンボを見る ▶', size: 20,
       accent: COLORS.cyan, onPress: () => this.openSynergy(!links),
     }).setName('synergy-tab'));
     if (!links) {
@@ -602,7 +602,7 @@ export class SelectScene extends Phaser.Scene {
       }
       return;
     }
-    c.add(textJP(this, x + 40, y + 83, '撃つ人の弾が味方の体を通ると、その味方の連鎖が乗ります（1発に2人まで・2人目で威力+25%）。まっすぐ飛ぶ銃は通しやすく、山なりの弓や魔法は少し難しく、剣はほとんど撃ちません。', 17, COLORS.dim, { wordWrap: { width: 1080, useAdvancedWrap: true }, lineSpacing: 3 }));
+    c.add(textJP(this, x + 40, y + 83, '見下ろし：技を放ってから2秒以内に別の仲間の技を使うと、前の仲間のコンボ効果が乗ります（直前の2人まで・2人目で威力+25%）。横から見る戦闘：撃つ人の弾が味方の体を通ると乗ります。', 17, COLORS.dim, { wordWrap: { width: 1080, useAdvancedWrap: true }, lineSpacing: 3 }));
     const name = (id: TankId) => TANKS[id].name;
     pairs.slice(0, 6).forEach((p, i) => {
       const yy = y + 152 + i * 62;
@@ -617,7 +617,7 @@ export class SelectScene extends Phaser.Scene {
       c.add(textJP(this, x + 354, yy + 14, `${name(p.ally)} を通す`, 19, col));
       c.add(textJP(this, x + 540, yy + 15, p.text, 16, COLORS.text, { wordWrap: { width: 570, useAdvancedWrap: true } }));
     });
-    if (!pairs.length) c.add(textJP(this, x + 40, y + 140, 'この編成では連鎖がほとんど起きません（撃つわざを持つ仲間を入れましょう）', 20, COLORS.dim));
+    if (!pairs.length) c.add(textJP(this, x + 40, y + 140, 'この編成ではコンボがほとんど起きません（撃つわざを持つ仲間を入れましょう）', 20, COLORS.dim));
     else c.add(textJP(this, x + 40, y + 550, '撃つ人を後ろに、SR・SSR の仲間をその前に並べると、弾の見た目や動きが変わったり、着弾で大技が起きたりします。', 17, COLORS.green, { wordWrap: { width: 1080, useAdvancedWrap: true } }));
   }
 
@@ -1467,7 +1467,7 @@ export class SelectScene extends Phaser.Scene {
     if (lk) {
       const row = linkIconRow(this, rx, ry, lk, 42);
       c.add(row);
-      c.add(textJP(this, rx + row.width + 8, ry + 10, `連鎖【${lk.name}】`, 19, 0x7affc8));
+      c.add(textJP(this, rx + row.width + 8, ry + 10, `コンボ【${lk.name}】`, 19, 0x7affc8));
       const lt = textJP(this, rx, ry + 50, linkNoteText(lk), 17, COLORS.dim, { wordWrap: { width: RW, useAdvancedWrap: true }, lineSpacing: 3 });
       c.add(lt);
       ry = lt.y + lt.height;
@@ -1476,7 +1476,7 @@ export class SelectScene extends Phaser.Scene {
     zoomArea(this, c, rx - 6, y + 116, RW + 12, Math.min(y + 620, ry) - (y + 116), () => ({
       title: tank.name + (passive ? 'のパッシブとわざ' : 'のわざ'),
       body: [...(HERO_SKILLS[tank.id] ? ['戦い方　' + damageHint(tank.id), '対策　' + HERO_SKILLS[tank.id]?.counter, ''] : []),
-        ...(passive ? [passive.title, passive.text, ''] : []), `固有スキル【${evoName(weaponLabel(tank, sig, sw.name), tiers[sig])}】`, weaponDescription(tank, sw), ...(lk ? ['', `連鎖【${lk.name}】`, linkText(lk)] : [])].join('\n'),
+        ...(passive ? [passive.title, passive.text, ''] : []), `固有スキル【${evoName(weaponLabel(tank, sig, sw.name), tiers[sig])}】`, weaponDescription(tank, sw), ...(lk ? ['', `コンボ【${lk.name}】`, linkText(lk)] : [])].join('\n'),
     }), 'zoom-hero-trait');
   }
 

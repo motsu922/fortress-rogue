@@ -979,7 +979,7 @@ const INSTANT = (id: 'moon_night' | 'storm_cloud' | 'sanctuary', name: string, s
 });
 
 const MECHANICS: Record<MechanicId, WeaponDef> = {
-  moon_night: INSTANT('moon_night', '月夜', 'NIGHT', '狙わずに押すだけ。2ターン、戦場を月夜にする。その間、仲間の弾の威力が上がり、連鎖が乗った弾はさらに上がる。', 'night', 0xc0a0ff),
+  moon_night: INSTANT('moon_night', '月夜', 'NIGHT', '狙わずに押すだけ。2ターン、戦場を月夜にする。その間、仲間の弾の威力が上がり、コンボが乗った弾はさらに上がる。', 'night', 0xc0a0ff),
   storm_cloud: INSTANT('storm_cloud', '雷雲', 'STORM', '狙わずに押すだけ。戦場に雷雲を呼ぶ。すぐに敵2体へ雷が落ち、そのあと自分の手番2回のあいだ、誰の手番でも手番の始めに敵2体へ雷が落ちる。', 'storm', 0x6ac8ff),
   sanctuary: INSTANT('sanctuary', '聖域', 'SANCTUARY', '狙わずに押すだけ。自分のまわりに、自分の手番2回のあいだ続く聖域を作る。中の仲間は攻撃が1.2倍、受けるダメージが25%減り、誰の手番でも手番の始めに回復する。中にいる敵は聖なる光に焼かれる。張ったとき中にいた仲間には「不死の加護」がつき、聖域が消えたあとも、倒れる一撃を1回だけHP1で耐える（1戦に1回）。耐えると最大HP20%の盾が付き、光の羽が周りを焼く。術者もHP15%回復。', 'sanctuary', 0xfff0b0),
   wind_arrow: {

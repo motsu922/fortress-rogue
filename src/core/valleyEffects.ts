@@ -52,6 +52,8 @@ export class ValleyEffects {
   constructor(protected readonly g:ScrollBattle) {}
   /** 出している最中の技の、払ったエネルギーに応じた倍率（技の回復に掛ける。出していなければ0） */
   protected casting=0;
+  /** コンボで、盾・回復・強化の技に掛かる倍率（DECISIONS 727） */
+  protected up=1;
   protected caster=-1;
   /** アルトの癖：仲間をダメージから守った量だけエネルギーが増える */
   private protect(by:Hero|undefined,n:number) {
@@ -82,6 +84,7 @@ export class ValleyEffects {
     this.transform(h);
   }
   protected shield(h:Hero,n:number) {
+    n*=this.up;
     // だれの技で張った盾か（守った英雄の癖に使う）。
     if(this.casting && Math.round(n)>=h.fx.barrier) h.fx.barrierBy=this.caster;
     h.fx.barrierTime=TURN*2;
@@ -89,7 +92,7 @@ export class ValleyEffects {
     this.g.emit('holy',h,84,'#80dfff',undefined,'shield');
   }
   protected boost(h:Hero,mult:number,actions=1) {
-    h.fx.boost=Math.max(h.fx.boost,mult);
+    h.fx.boost=Math.max(h.fx.boost,1+(mult-1)*this.up);
     h.fx.actions=Math.max(h.fx.actions,actions);
   }
   protected hasten(h:Hero,amount:number) {
@@ -107,7 +110,7 @@ export class ValleyEffects {
     if(!a.hp || a.hp>=a.maxHp) return;
     const d=unit(h);
     const bonus=!regen ? (d?.supportMult??1)*(a.hp<=a.maxHp/2 ? d?.lowHpHealMult??1 : 1) : 1;
-    const paid=this.casting && !regen ? this.casting : 1;
+    const paid=(this.casting && !regen ? this.casting : 1)*this.up;
     const n=Math.min(a.maxHp-a.hp,Math.round(value*bonus*paid*(1+(a.def.gear?.healRecv??0))));
     if(n<=0) return;
     if(a!==h && a.def.id==='life_mage') a.fx.storedLoss=Math.max(a.fx.storedLoss,1-a.hp/a.maxHp);

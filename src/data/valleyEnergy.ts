@@ -13,6 +13,16 @@ export const ENERGY = {
   star: 1.25,
   /** 弓使いの「頭に当てると即死」が効く、敵の残りHPの割合 */
   finish: .35,
+  /** 技の段階（DECISIONS 725）。溜め（費用が big 未満・以上）→発射→着弾まで（距離÷速さを lo〜hi に収める）。
+   * 溜めの間は、仲間の通常攻撃も止める */
+  cast: { big: 4, windup: [.42, .62], speed: 640, lo: .34, hi: .62, meteor: .78, swing: .56 },
+  /** 通常攻撃は英雄ごとの間隔で撃つ。減った回数の分、1回を重くする割合（1で前と同じ量）と、甲殻に入る数 */
+  basic: { keep: .7, shell: 2 },
+  /** 吹き飛ばし：技の強さ×reach を min〜max の距離に収め、time 秒で弧を描いて飛び、着地後 down 秒は動けない（DECISIONS 729） */
+  fling: { reach: .85, min: 130, max: 260, time: .42, height: .3, down: .5 },
+  /** コンボ：前の技を放ってからこの秒数以内に、別の仲間の技を使うと、前の仲間の効果が乗る（DECISIONS 727）。
+   * 重ねるのは直前の2人まで */
+  combo: { window: 2, helpers: 2 },
   /** おまかせは、ここまでためてから使う（仲間が危ない時の回復はすぐ） */
   autoSave: 7, autoTurn: 5,
 } as const;

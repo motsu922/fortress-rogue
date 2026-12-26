@@ -1817,7 +1817,7 @@ export class HudScene extends Phaser.Scene {
     const row = linkIconRow(this, x + 14, y + 16, lk, 56, { gap: 6 });
     c.add(row);
     const tx = x + 14 + row.width + 14;
-    c.add(textJP(this, tx, y + 10, `${TANKS[t.defId].name}の連鎖【${lk.name}】`, 19, 0x7affc8).setStroke('#0c1612', 3));
+    c.add(textJP(this, tx, y + 10, `${TANKS[t.defId].name}のコンボ【${lk.name}】`, 19, 0x7affc8).setStroke('#0c1612', 3));
     const body = textJP(this, tx, y + 38, rtText(linkNoteText(lk), this.bs.realtime), 15, COLORS.text, { wordWrap: { width: w - (tx - x) - 16, useAdvancedWrap: true }, lineSpacing: 2 });
     c.add(body);
     // 説明の長さに合わせて枠を伸ばす
@@ -3385,7 +3385,7 @@ export class HudScene extends Phaser.Scene {
     // 文字：段階・連鎖の名前・ひとこと・重ねがけ
     const tx = 80 + pw + 36;
     const lk = linkFor(def.id, def.base);
-    const lab = textJP(this, tx, -bandH / 2 + 14, `${e.label ?? '連鎖・' + LINK_TIER_NAME[tier]}　${def.epithet ? def.epithet + ' ' : ''}${def.name}`, big ? 22 : 18, col).setStroke('#0c0812', 4);
+    const lab = textJP(this, tx, -bandH / 2 + 14, `${e.label ?? 'コンボ・' + LINK_TIER_NAME[tier]}　${def.epithet ? def.epithet + ' ' : ''}${def.name}`, big ? 22 : 18, col).setStroke('#0c0812', 4);
     const name = textJP(this, tx, -bandH / 2 + (big ? 42 : 36), e.name, big ? 44 : tier === 'SR' ? 36 : 30, 0xffffff).setStroke('#0c0812', 7);
     band.add([lab, name]);
     if (e.desc || lk) {
@@ -3402,7 +3402,7 @@ export class HudScene extends Phaser.Scene {
       band.add(dt);
     }
     if (e.count > 1) {
-      const st = textJP(this, 1230, 0, `連鎖×${e.count}\n威力+${Math.round(LINK_STACK_POWER * 100)}%`, big ? 34 : 30, COLORS.yellow, { align: 'right' }).setOrigin(1, 0.5).setStroke('#2a1400', 7);
+      const st = textJP(this, 1230, 0, `コンボ×${e.count}\n威力+${Math.round(LINK_STACK_POWER * 100)}%`, big ? 34 : 30, COLORS.yellow, { align: 'right' }).setOrigin(1, 0.5).setStroke('#2a1400', 7);
       band.add(st);
       st.setScale(2.2).setAlpha(0);
       this.tweens.add({ targets: st, scale: 1, alpha: 1, delay: 160, duration: 220, ease: 'Back.out' });
