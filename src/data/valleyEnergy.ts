@@ -51,7 +51,7 @@ const TUNE: Record<string, number> = {
   'glen:fire_field': .6, 'glen:flame_wave': .62, 'iron_gunner:drill_shot': .85, 'crimson_sword:crimson_slash': .85, 'marionetta:puppet_thread': .85,
   // 弾が散る・効果が控えめで、コストに見合わなかった技
   'storm:split': 2.5, 'storm:bouncer': 1.2, 'gambler:rail': 1.5, 'gambler:bouncer': 1.15, 'vulcan:thunder': 1.3, 'medic:holy': 1.2,
-  'quick_gunner:triple_shot': 1.35, 'quick_gunner:flash_bomb': 1.2, 'olga:thunder': 1.3, 'abyss_knight:abyss_call': 1.25,
+  'quick_gunner:triple_shot': 1.35, 'quick_gunner:flash_bomb': 1.2, 'olga:thunder': 1.7, 'abyss_knight:abyss_call': 1.25,
   'shadow_hunter:root_arrow': 1.2, 'drax_hunter:terrain': 1.4, 'cat_blades:swap_blade': 1.15, 'baldo:knock_strike': 1.15,
 };
 /** 威力が型で変わらない技のうち、標準のコストでは安すぎた技 */
@@ -83,6 +83,13 @@ const SKILLS: Record<string, { role: Role; cost: number }> = {
   'vulcan_titan:mod_scatter': { role: 'aid', cost: 4 }, 'vulcan_titan:mod_homing': { role: 'aid', cost: 3 },
   'gambler:bouncer': { role: 'rush', cost: 3 }, 'gambler:rail': { role: 'pierce', cost: 5 },
   'porter:rally': { role: 'aid', cost: 2 }, 'porter:ally_throw': { role: 'bind', cost: 3 },
+  // 3組目の6人（DECISIONS 736）
+  'iron_gunner:drill_shot': { role: 'sweep', cost: 5 }, 'iron_gunner:rail': { role: 'pierce', cost: 9 },
+  'quick_gunner:triple_shot': { role: 'rush', cost: 2 }, 'quick_gunner:flash_bomb': { role: 'bind', cost: 3 },
+  'smoke_alchemist:poison': { role: 'bind', cost: 2 }, 'smoke_alchemist:miasma_cloud': { role: 'bind', cost: 5 },
+  'olga:thunder': { role: 'sweep', cost: 4 }, 'olga:rally': { role: 'aid', cost: 4 },
+  'glen:fire_field': { role: 'sweep', cost: 4 }, 'glen:flame_wave': { role: 'pierce', cost: 7 },
+  'marionetta:puppet_thread': { role: 'rush', cost: 2 }, 'marionetta:grand_finale': { role: 'aid', cost: 6 },
 };
 /** 役割を決めた技だけ、その役割 */
 export const roleOf = (hero: string, m: ValleyMove): Role | undefined => SKILLS[hero + ':' + m.w.id]?.role;
@@ -98,6 +105,12 @@ export const QUIRKS: Record<string, string> = {
   vulcan_titan: '改造した技でとどめを刺すと、エネルギー＋1',
   gambler: 'サイコロを振るたびに「大穴狙い」のコストが変わる。大きい目ほど安く、6の目ならエネルギー＋2',
   porter: '弁当を食べた仲間は、次の技のコスト−3',
+  iron_gunner: '1発の技を2体以上に当てると、エネルギー＋1',
+  quick_gunner: '「連射」を3回使うと、次の「連射」はコスト0',
+  smoke_alchemist: '毒を受けている敵が倒れると、エネルギー＋1',
+  olga: '「師の教え」を受けた仲間は、次の技のコスト−1',
+  glen: '火竜の姿でいる間、3秒ごとにエネルギー＋1',
+  marionetta: '味方の使い魔1体につき、「千の糸の号令」のコスト−1（3体まで）',
 };
 /** 見下ろし戦闘だけの効き方。技の説明の後ろに足す（DECISIONS 734） */
 export const NOTES: Record<string, string> = {
@@ -105,6 +118,10 @@ export const NOTES: Record<string, string> = {
   'vulcan_titan:mod_scatter': '次に仲間が使う攻撃技に効く。甲殻を3倍削る。',
   'vulcan_titan:mod_homing': '次に仲間が使う攻撃技に効く。重装と厚皮を無視する。',
   'gambler:rail': 'コストは1〜9で変わるが、威力は同じ。',
+  'iron_gunner:rail': '敵を貫き、3体まで当たる。',
+  'smoke_alchemist:poison': '毒のダメージは重装と厚皮を無視する。',
+  'smoke_alchemist:miasma_cloud': '雲のダメージは重装と厚皮を無視する。',
+  'glen:flame_wave': '火竜の姿の間だけ使える。',
   'porter:rally': '食べるのは仲間1人。',
   'porter:ally_throw': '着地した所の敵にダメージを与え、1秒スタンさせる。',
 };
@@ -122,6 +139,8 @@ export const QUIRK = {
   /** ラッキ：出目（1〜6）ごとの大穴狙いのコスト、6の目で得る量、おまかせが使うコストの上限 */
   dice: { cost: [9, 8, 6, 5, 3, 1], six: 2, auto: 5 },
   /** ゴンザ：弁当で引くコスト。仲間投げの着地の威力（通常攻撃の倍率）・スタンの秒数・範囲 */
+  /** グレイヴ：狙撃弾が貫く数／リリィ：無料になるまでの回数／グレン：＋1までの秒数／マリオネッタ：引くコストの上限 */
+  line: { gain: 1, foes: 2, pierce: 2 }, rapid: 3, venom: 1, lesson: 1, drake: 3, strings: 3,
   lunch: 3, toss: { power: 4, stun: 1, radius: 115 },
 } as const;
 

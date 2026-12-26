@@ -43,9 +43,11 @@ export interface HeroState {
   ammoBy?:number; tuned?:{move:ValleyMove;by:number;hits:number;pierce:boolean;mult:number;until:number};
   /** 隠れ身の後の一撃を背後からとする。sneak はその一撃が当たる間、backAt は次に癖が働く時刻 */
   ambush?:boolean; sneak:number; backAt:number;
+  /** グレイヴ：今の1発が当たった敵。リリィ：無料になるまでに使った連射の回数（DECISIONS 736） */
+  line?:Set<Enemy>; rapid:number;
 }
 export const heroState=():HeroState=>({barrier:0,barrierBy:-1,barrierTime:0,entryReady:0,hidden:0,wrath:0,endured:false,twin:false,
-  boost:1,actions:0,blast:1,last:-1,nextAuto:0,coverTime:0,petBuff:1,petTime:0,decoy:0,storedLoss:0,blessWait:TURN,meal:0,sneak:0,backAt:0});
+  boost:1,actions:0,blast:1,last:-1,nextAuto:0,coverTime:0,petBuff:1,petTime:0,decoy:0,storedLoss:0,blessWait:TURN,meal:0,sneak:0,backAt:0,rapid:0});
 export interface EnemyState {
   sleep:number; wake:number; root:number; magnet:number; mark:number; markOwner?:number;
   soul?:{owner:number;time:number};
@@ -196,6 +198,7 @@ export class ValleyEffects {
     if(f.mark && !m?.w.warhead.bloom && f.markOwner!==h.index) { raw*=1+f.mark; f.mark=0; }
     if(!m) return raw;
     const w=m.w,wh=w.warhead,f0=h.fx;
+    if(f0.line && m!==normal(h) && !f0.line.has(e) && f0.line.add(e).size===QUIRK.line.foes) this.g.quirk(h,QUIRK.line.gain);
     if(d.wrath && h.fx.wrath && w.cast!=='wrathBurst') { raw+=h.fx.wrath; h.fx.wrath=0; }
     if(h.fx.duel?.e===e) raw*=h.fx.duel.mult;
     if(d.preyHunt) h.fx.prey=e;
@@ -229,6 +232,7 @@ export class ValleyEffects {
   slain(e:Enemy,by?:Hero) {
     if(by?.hp && by.def.id==='storm') this.g.quirk(by,QUIRK.kill);
     for(const h of this.live()) if(h.fx.duel?.e===e) { h.fx.duel=undefined; if(h.def.id==='phantom_mirage') this.g.quirk(h,QUIRK.duel); }
+    if(this.g.links.poisoned(e) || this.inside(e,'miasma')) for(const h of this.live()) if(h.def.id==='smoke_alchemist') this.g.quirk(h,QUIRK.venom);
     const run=by?.def.run;
     if(by?.hp && run) {
       if(run.killHeal) this.heal(by,by,by.maxHp*run.killHeal,true);
@@ -299,7 +303,7 @@ export class ValleyEffects {
       for(const e of this.foes(z,r)) {
         if(k==='ice'||k==='frost') this.g.links.slow(e,.5);
         if(k==='magnet') this.g.links.pull(e,z,n);
-        else if(n>0) this.g.strike(e,h,n);
+        else if(n>0) { this.g.pure=k==='miasma' && h.def.id==='smoke_alchemist'; this.g.strike(e,h,n); this.g.pure=false; }
       }
     }
   }
@@ -344,6 +348,7 @@ export class ValleyEffects {
     for(const h of g.heroes) if(h.hp) {
       const f=h.fx;
       this.transform(h);
+      if(h.form && h.def.id==='glen') g.quirk(h,DT/QUIRK.drake);
       if(f.barrier && (f.barrierTime-=DT)<=0) f.barrier=0;
       f.decoy=Math.max(0,f.decoy-DT);
       f.hidden=Math.max(0,f.hidden-DT); f.coverTime=Math.max(0,f.coverTime-DT);

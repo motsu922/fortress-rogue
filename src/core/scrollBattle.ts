@@ -465,7 +465,7 @@ export class ScrollBattle {
       + (distance(h,e) > 300 ? gear?.far ?? 0 : distance(h,e) < 135 ? gear?.near ?? 0 : 0);
     const full = Math.round(raw * (1+e.vuln) * (e.broken > 0 ? OMEN_RULE.weak : 1) * (1+bonus) * (1 + (this.level - 1) * .085) * (crit ? 1.6 : 1));
     const skill = this.energy !== undefined && !!move && move !== normal(h);
-    const armor = this.energy === undefined || (tuned?.pierce && e.stats.armor?.kind !== 'shell') ? undefined : e.stats.armor;
+    const armor = this.energy === undefined || ((tuned?.pierce || this.pure) && e.stats.armor?.kind !== 'shell') ? undefined : e.stats.armor;
     if (armor?.kind === 'shell') {
       // 散弾のように同じ瞬間に当たる弾は、何発でも1回と数える。
       if (this.time - (e.shellHit[h.index] ?? -1) < ARMOR.sameHit[skill ? 1 : 0]) return;
@@ -920,6 +920,8 @@ export class ScrollBattle {
   }
 
   /** 英雄の癖でエネルギーを得る。画面で誰のおかげか見せる */
+  /** いまのダメージは、重装と厚皮を無視する（ミアズマの毒。DECISIONS 736） */
+  pure = false;
   quirk(h: Hero, n: number) {
     if (this.energy === undefined || n <= 0) return;
     // 端数はためておき、1たまるごとに増やす（画面の「＋1」と実際の増え方を揃える）。

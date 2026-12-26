@@ -1,3 +1,4 @@
+import { QUIRK } from '../data/valleyEnergy';
 import { amplifiedLink, applyLink, linkFor, linkParts, LINK_MAX, LINK_PAD, LINK_STACK_POWER, type AwakenDef } from '../data/links';
 import { PACE, VALLEY } from '../data/scroll';
 import { liftAt } from './valleyTerrain';
@@ -115,7 +116,8 @@ export class ValleyLinks {
     for(const a of this.g.heroes) if(dist(a,from)<=RADIUS) skip|=1<<a.index;
     const w=move?.w, d=unit(h);
     const head:WarheadDef={craterRadius:0,craterShape:'circle',rockPower:0,...w?.warhead,damage,blastRadius:blastRadius*h.fx.blast,zone:undefined};
-    const pierce=w?.pierceUnits ? w.pierceUnits.max-1+(d?.pierceMaxAdd??0)+(d?.pierceBonus??0) : 0;
+    const pierce=w?.pierceUnits ? w.pierceUnits.max-1+(d?.pierceMaxAdd??0)+(d?.pierceBonus??0) :
+      this.g.energy!==undefined && h.def.id==='iron_gunner' && w?.id==='rail' ? QUIRK.line.pierce : 0;
     const f:Flight={by:[],skip,head,move,color:move?.color,pad:(w?.hitPad??0)+(d?.shotHitPad??0),
       pierce,homing:d?.homing?.range??0,scatter:1,awaken:[]};
     const t=h.tie;
@@ -281,7 +283,10 @@ export class ValleyLinks {
     for(const [e,p] of this.poison) {
       if(!active(e)) { this.poison.delete(e); continue; }
       if((p.wait-=DT)>0) continue;
+      // ミアズマの毒は、重装と厚皮をすり抜ける（DECISIONS 736）
+      this.g.pure=p.h.def.id==='smoke_alchemist';
       this.strike(e,p.h,p.damage,false,p.by);
+      this.g.pure=false;
       p.wait+=TURN;
       if(!--p.left) this.poison.delete(e);
     }

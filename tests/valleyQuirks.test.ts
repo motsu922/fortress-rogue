@@ -126,3 +126,68 @@ it('ゴンザ：弁当を食べた仲間1人の次の技が3安くなり、1回�
   expect(s.e.stun).toBeGreaterThan(.8);
   expect(e.hp).toBeLessThan(e.maxHp);
 });
+
+// 3組目の6人（DECISIONS 736）
+it('グレイヴ：狙撃弾は敵を貫き、1発で2体に当てると＋1。1体だけなら増えない', () => {
+  const run = (n: number) => {
+    const s = duo('iron_gunner'), { g, h, e } = s;
+    e.x = h.x + 150;
+    const other = { ...e, fx: { ...e.fx }, shellHit: {}, x: h.x + 260 } as typeof e;
+    if (n > 1) g.enemies.push(other);
+    use(g, 0, 2, { x: h.x + 260, depth: h.depth, z: 34 });
+    return { gained: h.gained, hurt: [e, other].map(t => t.hp < t.maxHp) };
+  };
+  expect(run(1)).toMatchObject({ gained: 0 });
+  expect(run(2)).toEqual({ gained: QUIRK.line.gain, hurt: [true, true] });
+});
+
+it('リリィ：連射を3回使うと次の連射が0になり、使うと元に戻る', () => {
+  const { g } = duo('quick_gunner');
+  expect([0, 1, 2, 3, 4].map(() => use(g, 0, 1))).toEqual([2, 2, 2, 0, 2]);
+});
+
+it('ミアズマ：毒は重装を無視して効き、毒の敵が倒れると＋1（誰が倒しても）', () => {
+  const { g, h, mate, e } = duo('smoke_alchemist', 'plate');
+  use(g, 0, 1);
+  expect(e.hp).toBeLessThan(e.maxHp);
+  const s = duo('smoke_alchemist');
+  use(s.g, 0, 1);
+  const before = s.h.gained;
+  s.e.hp = 1;
+  s.g.strike(s.e, s.mate, 50);
+  expect(s.h.gained - before).toBe(QUIRK.venom);
+  // 毒でない攻撃は弾かれるまま
+  const hp = e.hp;
+  g.strike(e, mate, 50); g.strike(e, h, 50);
+  expect(e.hp).toBe(hp);
+});
+
+it('オルガ：師の教えを受けた仲間は、次の技が1安い（本人は変わらない）', () => {
+  const { g, h, mate } = duo('olga');
+  for (const a of g.heroes) { a.x = h.x; a.depth = h.depth; }
+  const full = g.powers.price(mate, 1);
+  use(g, 0, 2);
+  expect(g.heroes.map(a => a.fx.meal)).toEqual([0, QUIRK.lesson, QUIRK.lesson]);
+  expect(use(g, 1, 1)).toBe(full - QUIRK.lesson);
+  expect(g.powers.price(mate, 1)).toBe(full);
+});
+
+it('グレン：巣で火竜になると咆哮が使え、火竜の間は3秒で＋1', () => {
+  const { g, h } = duo('glen');
+  expect(g.powers.reason(h, 2)).not.toBe('');
+  use(g, 0, 1);
+  expect(h.form).toBe(true);
+  expect(g.powers.reason(h, 2)).toBe('');
+  expect(h.saved + h.gained).toBeGreaterThan(.8);
+});
+
+it('マリオネッタ：使い魔の数だけ号令が安くなる（3体まで）', () => {
+  const { g, h, e } = duo('marionetta');
+  g.powers.pets.length = 0;
+  expect(g.powers.price(h, 2)).toBe(6);
+  g.powers.basic(h, e);
+  expect(g.powers.pets.length).toBe(1);
+  expect(g.powers.price(h, 2)).toBe(5);
+  for (let i = 0; i < 4; i++) g.powers.pets.push({ ...g.powers.pets[0] });
+  expect(g.powers.price(h, 2)).toBe(3);
+});

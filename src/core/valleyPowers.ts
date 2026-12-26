@@ -58,7 +58,8 @@ export class ValleyPowers extends ValleyEffects {
     if(this.g.energy===undefined) return 0;
     const m=h.def.kit!.moves[i], f=h.fx;
     const base=h.def.id==='gambler' && m.w.id==='rail' ? f.luck ?? energyOf(h.def.id,m).cost : energyOf(h.def.id,m).cost;
-    const off=f.meal+(h.def.id==='crimson_sword' && h.hp<=h.maxHp*QUIRK.rage.hp ? QUIRK.rage.off : 0);
+    if(h.def.id==='quick_gunner' && m.w.id==='triple_shot' && f.rapid>=QUIRK.rapid) return 0;
+    const off=f.meal+(m.w.id==='grand_finale' ? Math.min(QUIRK.strings,this.pets.filter(p=>p.hp>0).length) : 0)+(h.def.id==='crimson_sword' && h.hp<=h.maxHp*QUIRK.rage.hp ? QUIRK.rage.off : 0);
     return off ? Math.max(1,base-off) : base;
   }
   /** 仲間1人だけに渡す技（弁当）。エネルギー制の戦闘だけ（DECISIONS 734） */
@@ -103,8 +104,10 @@ export class ValleyPowers extends ValleyEffects {
     const e=this.g.energy;
     // 共有エネルギー：指示された技を優先し、ふだんは強い技の分までためる。コンボがつながる間は、ためずに続ける。
     const stop=this.g.winding(target) && range<=125 && moves.some(m=>m.w.melee?.stun);
-    if(e!==undefined && !stop && (this.g.heroes.some(a=>a.order) || e<ENERGY.autoSave && !this.comboFor(h).length && ally.hp/ally.maxHp>.55)) return false;
+    if(e!==undefined && !stop && (this.g.heroes.some(a=>a.order) || e<ENERGY.autoSave && !this.comboFor(h).length && h.fx.rapid<QUIRK.rapid && ally.hp/ally.maxHp>.55)) return false;
     const need=ally.hp/ally.maxHp<.85;
+    // グレンが火竜の間は、咆哮の分をほかの仲間が使わずに残す（DECISIONS 736）。
+    if(e!==undefined && !need && h.def.id!=='glen' && this.live().some(a=>a.def.id==='glen' && a.form)) return false;
     // 優先順位は状況で変わる。準備技を使った直後に条件を満たした大技を選べる。
     let choice=-1, score=-99;
     for(let i=1;i<moves.length;i++) {
@@ -147,7 +150,7 @@ export class ValleyPowers extends ValleyEffects {
     if(choice<0) return false;
     if(!this.cast(h,choice)) return false;
     // おまかせでは、続けて同じ仲間だけがエネルギーを使わないように順番を譲る。
-    if(e!==undefined) h.fx.nextAuto=this.g.time+ENERGY.autoTurn;
+    if(e!==undefined) h.fx.nextAuto=this.g.time+(h.def.id==='glen' && choice===1 ? 2 : ENERGY.autoTurn);
     return true;
   }
   /** 技をおまかせにしたとき、作戦に合う技を先に選ぶ */
@@ -199,7 +202,8 @@ export class ValleyPowers extends ValleyEffects {
       if(this.g.energy<this.price(h,i)) return false;
       full=this.g.energy>=ENERGY.max;
       const paid=this.price(h,i);
-      this.g.energy-=paid; h.fx.meal=0;
+      this.g.energy-=paid; if(paid) h.fx.meal=0;
+      if(h.def.id==='quick_gunner' && h.def.kit!.moves[i].w.id==='triple_shot') h.fx.rapid=paid ? h.fx.rapid+1 : 0;
       const c=ENERGY.cast, m=h.def.kit!.moves[i], to=this.aim(h,i,at), left=c.windup[energyOf(h.def.id,m).cost>=c.big ? 1 : 0];
       h.face=Math.sign(to.x-h.x)||h.face;
       h.pending=undefined; h.swing=0; h.castSlot=i;
@@ -283,6 +287,7 @@ export class ValleyPowers extends ValleyEffects {
     if(!slow) h.skills++;
     else this.g.events.push({kind:'launch',...to,n:flies ? travel : 0,color:m.color,from,helper:h.index,radius:radiusFor(m),foe,technique:w.id,heroArt:m.art});
     this.tune(h,m,this.shoots(m));
+    h.fx.line=slow && h.def.id==='iron_gunner' ? new Set() : undefined;
     const mates=this.live();
     const emit=()=>this.fx(m,to,radiusFor(m)*2,from);
     const others=mates.filter(t=>t!==h).sort((a,b)=>b.fx.last-a.fx.last);
@@ -424,6 +429,7 @@ export class ValleyPowers extends ValleyEffects {
         if(a.ammoMod) t.fx.ammo=a.ammoMod.parts.map(p=>({...p,value:p.kind==='power'?p.value*m.scale:p.value}));
         if(a.ammoMod) t.fx.ammoBy=h.index;
         if(one && a.buff) t.fx.meal=QUIRK.lunch;
+        if(a.buff && slow && h.def.id==='olga' && t!==h) t.fx.meal=Math.max(t.fx.meal,QUIRK.lesson);
         if(a.buff) {
           const b=a.buff;
           this.boost(t,(1+(b.attack-1)*m.scale)*(t.hp<=t.maxHp*.5?d.lowHpBuff??1:1),b.actions);
