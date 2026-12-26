@@ -127,21 +127,17 @@ export class SkillShow {
       c.strokeStyle = '#fff8e0'; c.lineWidth = 3; this.oval(c, p, f.radius * (2 - u)); c.stroke(); c.restore();
     }
   }
-  /** 溜めの間、選べる相手に輪を、いまの狙いに照準を出す（DECISIONS 728） */
+  /** 溜めの間、いまの狙いに照準を出す（DECISIONS 728） */
   private aims(c: Ctx, g: ScrollBattle, h: Hero) {
     const kind = g.powers.picks(h);
     if (!kind) return;
     const q = h.charge!, ink = kind === 'foe' ? '#ff6a5c' : '#7dffab', to = g.powers.goal(h);
     const on = kind === 'foe' ? q.foe : g.heroes[q.mate ?? -1];
     c.save(); c.strokeStyle = ink; c.lineWidth = 3;
-    if (!q.picked) for (const b of kind === 'foe' ? g.enemies.filter(e => e.hp && e.awake) : g.heroes.filter(a => a.hp)) if (b !== on) {
-      c.globalAlpha = .55 + .25 * sin(this.clock * 9); this.oval(c, this.surface({ x: b.x, depth: b.depth, z: 0 }), 'stats' in b ? b.stats.radius + 14 : 44); c.stroke();
-    }
-    c.globalAlpha = 1;
     const p = this.surface(on ? { x: on.x, depth: on.depth, z: 0 } : { ...to, z: 0 }), from = this.surface({ x: h.x, depth: h.depth, z: 0 });
     c.setLineDash([12, 9]); c.lineDashOffset = -this.clock * 60; c.lineWidth = 4;
     c.beginPath(); c.moveTo(from.x, from.y); c.lineTo(p.x, p.y); c.stroke(); c.setLineDash([]);
-    const r = (on && 'stats' in on ? on.stats.radius + 22 : 50) * (q.picked ? 1 : 1.06 + .06 * sin(this.clock * 9));
+    const r = (on && 'stats' in on ? on.stats.radius + 22 : 50);
     c.strokeStyle = '#fff8e0'; c.lineWidth = 9; for (let i = 0; i < 4; i++) { this.oval(c, p, r, i * TAU / 4 + .25, (i + 1) * TAU / 4 - .25); c.stroke(); }
     c.strokeStyle = ink; c.lineWidth = 5; for (let i = 0; i < 4; i++) { this.oval(c, p, r, i * TAU / 4 + .25, (i + 1) * TAU / 4 - .25); c.stroke(); }
     c.restore();
@@ -196,11 +192,6 @@ export class SkillShow {
     this.bursts = this.bursts.filter(b => b.t < .5);
     c.restore();
     this.drawChains(c, g, dt);
-    for (const h of g.heroes) if (h.hp && h.charge && !h.charge.picked && g.powers.picks(h) && !g.skillAuto) {
-      const p = this.surface({ x: h.x, depth: h.depth, z: 0 }), s = g.powers.picks(h) === 'foe' ? 'タップで狙いを選ぶ' : 'タップで仲間を選ぶ';
-      c.save(); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.font = face.replace('$', '22');
-      c.lineWidth = 6; c.strokeStyle = '#26142e'; c.fillStyle = '#fff8e0'; c.strokeText(s, round(p.x), round(p.y + 46)); c.fillText(s, round(p.x), round(p.y + 46)); c.restore();
-    }
     c.save(); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     for (const l of this.labels) {
       l.t += dt;

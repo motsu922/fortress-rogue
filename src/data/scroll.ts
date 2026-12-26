@@ -126,6 +126,8 @@ export interface Spawn {
   x: number; z: number; id: Foe; sprite?: string; stats?: FoeStats; boss?: boolean;
   /** 中ボス（DECISIONS 730） */
   mid?: MidId;
+  /** 何番目の地点の敵か（DECISIONS 742） */
+  area?: number;
   /** 本編で報酬を持つ敵の出現順。道中の取り巻きには付けない。 */
   rewardIndex?: number;
 }
@@ -155,6 +157,13 @@ export const PACE = {
   /** 大技の待ち時間（秒）にかける倍率 */
   skillCd: 2,
 } as const;
+/**
+ * ストップとゴー（DECISIONS 742、数値は仮）。地点の敵を一掃するまで先へ進めず、画面も止める。
+ * pitch：地点どうしの間隔、reach：地点の右端からこの距離まで来たら敵が動き出す、
+ * run：次の地点へ走る速さの倍率、view：止めた画面の中央（地点の右端からの距離）、back：敵が右へ下がれる距離、
+ * rest：一掃したとき、立っている仲間が回復する割合（地点の敵が一度に来る分）
+ */
+export const AREA = { first: 850, pitch: 900, reach: 640, run: 1.4, view: 250, back: 210, rest: .2 } as const;
 /** 仲間をスワイプしたときの回避。オートの仲間にも出せる分、間をあける（DECISIONS 724。仮） */
 export const SWIPE_COOLDOWN = 2.2;
 /** 回避（ダッシュ）。短い無敵つきで、すぐ次を出せる（DECISIONS 717。仮） */

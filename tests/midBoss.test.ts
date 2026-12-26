@@ -15,6 +15,7 @@ function duel(move: MidMove, id: '1-1' | '4-1' = '1-1', as?: MidId) {
   g.input({ kind: 'energy' }); g.skillAuto = false;
   const e = g.enemies.find(o => o.mid)!;
   for (const o of g.enemies) if (o !== e) o.x = 99999;
+  e.waiting = false;
   e.x = g.heroes[0].x + 240; e.depth = g.heroes[0].depth;
   e.mid!.turn = MID_BOSS[e.mid!.id].moves.indexOf(move as never);
   e.stats = { ...e.stats, speed: 0, reach: 0 };

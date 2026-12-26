@@ -1,5 +1,5 @@
 import { ARMORS } from '../data/foeArmor';
-import { clamp, type Point, type SkillTarget, type ScrollBattle, type ScrollEvent, type Shot } from '../core/scrollBattle';
+import { alive, clamp, type Point, type SkillTarget, type ScrollBattle, type ScrollEvent, type Shot } from '../core/scrollBattle';
 import { DASH, VALLEY, type ValleyLand, type ValleyStage, type ValleyBackdrop } from '../data/scroll';
 import { OMEN, OMEN_RULE } from '../data/foeOmen';
 import { radiusFor } from '../core/valleyPowers';
@@ -67,7 +67,7 @@ const GHOST = { every: .045, life: .3 };
 /** 技のカメラが寄る強さと、見る所の横位置・画面での高さ */
 interface Look { k: number; x: number; up: number; low: number; zoom: number }
 /** 技のカメラ（秒・仮の値）。寄る→着弾する所へ動く→当たってから少し見せる→戻る。big は大きく寄る費用（DECISIONS 723） */
-export const SHOT = { lean: .32, pan: .34, stay: .45, back: .3, max: 1.3, zoom: 1.62, pick: 1.2, big: 4 };
+const SHOT = { lean: .32, pan: .34, stay: .45, back: .3, max: 1.3, zoom: 1.62, big: 4 };
 
 export class ValleyView extends MeadowView {
   /** 引っ張っている技ボタンの英雄と技 */
@@ -104,7 +104,7 @@ export class ValleyView extends MeadowView {
   /** コンボの一瞬のズーム。at に寄る */
   chainPunch(at: Point) { this.punch = { t: .42, x: at.x, depth: at.depth ?? 0 }; }
   /** 技のカメラ。使った英雄に寄り、着弾する所へ動き、戻る */
-  private shot: { hero: number; to: Point; cost: number; t: number; pick?: boolean; goAt?: number; hitAt?: number; was?: Look } | undefined;
+  private shot: { hero: number; to: Point; cost: number; t: number; goAt?: number; hitAt?: number; was?: Look } | undefined;
   private look: Look | undefined;
   /** 頭上の技名の吹き出し（英雄の番号ごと） */
   private readonly show = new SkillShow(p => this.surface(p));
@@ -145,7 +145,7 @@ export class ValleyView extends MeadowView {
   }
   /** 技のカメラを除いた、ふだんの見る所 */
   private base = 572;
-  /** 技を追う。狙いを選べるように、いつも最後に使った仲間へ移る */
+  /** 技を追う。いつも最後に使った仲間へ移る */
   follow(e: ScrollEvent) {
     if (e.helper === undefined || matchMedia('(prefers-reduced-motion:reduce)').matches) return false;
     this.shot = { hero: e.helper, to: { x: e.x, z: e.z, depth: e.depth }, cost: e.n, t: 0, was: this.look };
@@ -162,15 +162,10 @@ export class ValleyView extends MeadowView {
     if (s.t >= end + SHOT.back || !g.heroes[s.hero]) { this.shot = undefined; return; }
     const ease = (v: number) => { const k = clamp(v, 0, 1); return k * k * (3 - 2 * k); };
     const h = g.heroes[s.hero];
-    // 狙いを選べる間は、寄りを弱めて相手も画面に入れる（DECISIONS 728）
-    if (h.charge) { s.pick = !!g.powers.picks(h); if (s.pick) s.to = g.powers.goal(h); }
-    const base = s.pick ? .42 : 0, pan = s.goAt === undefined ? 0 : ease((s.t - s.goAt) / SHOT.pan), go = base + (1 - base) * pan;
-    const near = s.pick || s.cost >= SHOT.big ? 1 : .6;
-    const at = { k: near * (1 - ease((s.t - end) / SHOT.back)), x: h.x + (s.to.x - h.x) * go, up: this.riseOf(h) + (this.riseOf(s.to) - this.riseOf(h)) * pan, low: 0,
-      zoom: s.pick ? SHOT.pick + (SHOT.zoom - SHOT.pick) * pan : SHOT.zoom };
-    // 狙いを選ぶ間は、手前の仲間と相手も下の札に隠さない
-    const front = s.pick ? Math.min(at.up, this.riseOf(s.to), ...g.heroes.filter(o => o.hp).map(o => this.riseOf(o))) : at.up;
-    at.low = front + (at.up - front) * pan;
+    if (h.charge && g.powers.picks(h)) s.to = g.powers.goal(h);
+    const go = s.goAt === undefined ? 0 : ease((s.t - s.goAt) / SHOT.pan), near = s.cost >= SHOT.big ? 1 : .6;
+    const at = { k: near * (1 - ease((s.t - end) / SHOT.back)), x: h.x + (s.to.x - h.x) * go, up: this.riseOf(h) + (this.riseOf(s.to) - this.riseOf(h)) * go, low: 0, zoom: SHOT.zoom };
+    at.low = at.up;
     // 前の技を見せている途中からでも、なめらかにつなぐ。
     const u = ease(s.t / (SHOT.lean * .8)), was = s.was ?? { ...at, k: 0 };
     return { k: was.k + (at.k - was.k) * u, x: was.x + (at.x - was.x) * u, up: was.up + (at.up - was.up) * u, low: was.low + (at.low - was.low) * u, zoom: was.zoom + (at.zoom - was.zoom) * u };
@@ -280,7 +275,7 @@ export class ValleyView extends MeadowView {
   targetAt(g: ScrollBattle, x: number, y: number) {
     let best: SkillTarget | undefined, near = Infinity;
     const check = (b: ScrollBattle['hero'] | ScrollBattle['enemies'][number], index: number) => {
-      if (!b.hp || Math.abs(b.x-this.focus) >= 890*ZOOM_NEAR/ZOOM) return;
+      if (!alive(b) || Math.abs(b.x-this.focus) >= 890*ZOOM_NEAR/ZOOM) return;
       const p = this.targetBox(g,b);
       if (!p) return;
       const dx = p.x-x, dy = p.y-y;
@@ -541,7 +536,7 @@ export class ValleyView extends MeadowView {
     // 奥の英雄を大きな翼で隠さない。足元の位置と予告範囲は元の座標を使う。
     type Body = ScrollBattle['hero'] | ScrollBattle['enemies'][number];
     const layer = (b: Body | Wall) => 'boss' in b && b.boss ? VALLEY.back+1 : b.depth;
-    const list = [...g.heroes, ...g.enemies].filter(b => b.dead < .62 && Math.abs(b.x-this.focus)<view)
+    const list = [...g.heroes, ...g.enemies.filter(e => !e.waiting)].filter(b => b.dead < .62 && Math.abs(b.x-this.focus)<view)
       .sort((a,b) => layer(b)-layer(a));
     const lift = (b: Body) => liftAt(terrain,b);
     for (const b of list) {
@@ -991,7 +986,12 @@ export class ValleyView extends MeadowView {
     const xs = g.heroes.filter(h => h.hp).map(h => h.x), lead = g.manual ? g.hero.x : Math.max(...xs);
     // 構えている敵とボスは、答えが要るので必ず画面に入れる。
     const must = g.omens.now?.e ?? g.mids.now?.e ?? g.boss;
-    if (xs.length) this.fit += (fitZoom(lead - Math.min(...xs, ...(must && must.x > lead - 700 ? [must.x - 40] : [])), must ? must.x - lead + (must.boss ? 60 : 0) : 0) - this.fit) * (1 - Math.exp(-dt * 2.4));
+    // 地点で戦う間は、画面を止めたまま仲間と敵が全員入る倍率にする（DECISIONS 742）
+    const arena = g.arena;
+    if (arena !== undefined && xs.length) {
+      const foes = g.enemies.filter(e => alive(e) && e.awake).map(e => e.x);
+      this.fit += (fitZoom(arena - Math.min(...xs, ...foes), Math.max(...xs, ...foes) - arena + 40) - this.fit) * (1 - Math.exp(-dt * 1.6));
+    } else if (xs.length) this.fit += (fitZoom(lead - Math.min(...xs, ...(must && must.x > lead - 700 ? [must.x - 40] : [])), must ? must.x - lead + (must.boss ? 60 : 0) : 0) - this.fit) * (1 - Math.exp(-dt * 2.4));
     const still = this.fit * (this.wide ? ZOOM_FAR / ZOOM_NEAR : 1) * (1 + .16 * swell);
     setZoom(still + (Math.max(still, look?.zoom ?? 0) - still) * (look?.k ?? 0));
     this.shakeTime = Math.max(0, this.shakeTime - realDt);
@@ -1006,6 +1006,24 @@ export class ValleyView extends MeadowView {
     this.midBursts = this.midBursts.filter(b => b.t < .28);
     for (const [i, list] of this.ghosts) { for (const s of list) s.age += dt; this.ghosts.set(i, list.filter(s => s.age < GHOST.life)); }
     this.drawShouts(g, realDt);
+    this.drawGo(g, realDt);
+    c.restore();
+  }
+
+  /** 次の地点へ進む合図。走り出してから、次の敵と戦い始めるまで出す（DECISIONS 742） */
+  private goTime = 0;
+  private drawGo(g: ScrollBattle, dt: number) {
+    this.goTime = g.going && g.site > 0 ? this.goTime + dt : 0;
+    if (!this.goTime) return;
+    const c = this.ctx, t = this.goTime, x = 1088 + 10 * sin(t * 9), y = c.canvas.height * .4;
+    c.save();
+    c.globalAlpha = Math.min(1, t / .15);
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    c.font = this.face.replace('$', '58');
+    c.lineWidth = 14; c.strokeStyle = '#26142e'; c.strokeText('GO', x - 34, y);
+    c.fillStyle = '#ffe15c'; c.fillText('GO', x - 34, y);
+    c.beginPath(); c.moveTo(x + 24, y - 30); c.lineTo(x + 74, y); c.lineTo(x + 24, y + 30); c.closePath();
+    c.stroke(); c.fill();
     c.restore();
   }
 
@@ -1014,9 +1032,9 @@ export class ValleyView extends MeadowView {
     this.approach += ((g.boss ? 1 : 0)-this.approach)*(1-Math.exp(-dt*3.8));
     // 先頭の仲間を画面の中央に（DECISIONS 726）
     const live = g.heroes.filter(h=>h.hp).map(h=>h.x);
-    let center = clamp(g.manual ? g.hero.x : live.length ? Math.max(...live) : this.base, 300, g.edge+85);
+    let center = g.arena ?? clamp(g.manual ? g.hero.x : live.length ? Math.max(...live) : this.base, 300, g.edge+85);
     if (swell) center += (this.punch.x - center) * swell * .6;
-    this.base += (center-this.base)*(1-Math.exp(-dt*6));
+    this.base += (center-this.base)*(1-Math.exp(-dt*(g.arena === undefined ? 6 : 3)));
     this.focus = this.base;
     // 上下も先頭の仲間を中央に。奥行きの縮みを含めた足元の高さで合わせる。
     const high=c.canvas.height, living=g.heroes.filter(h=>h.hp);

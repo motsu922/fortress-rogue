@@ -10,7 +10,7 @@ import type { Downed, SkillTarget } from '../core/scrollBattle';
 import { ScrollBattle, clamp, type Point } from '../core/scrollBattle';
 import { loadMeadow, url, type MeadowSound } from './assets';
 import { MeadowView } from './view';
-import { ValleyView, SHOT } from './valleyView';
+import { ValleyView } from './valleyView';
 import { TILT } from './valleyCamera';
 import { CommandBar } from './commandBar';
 import { ARMORS } from '../data/foeArmor';
@@ -69,7 +69,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
   let aim: Point | undefined;
   let aimTouch: number | undefined;
   // 連鎖のスロー、当たった瞬間の止まり、決着の演出（実時間の秒）。
-  let slowFor = 0, stopFor = 0, finale = 0;
+  let stopFor = 0, finale = 0;
   const downs: string[] = [];
   let guardTold = false;
   const left = new Set<number>(), right = new Set<number>(), hits = new Set<number>();
@@ -224,7 +224,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
   function restart() {
     clearControls();
     battle = new ScrollBattle(valley,stage); armorTold.clear(); applyOrders(); nextLinkSound=nextStop=0; view.reset();
-    slowFor = stopFor = finale = 0; downs.length = 0; guardTold = false;
+    stopFor = finale = 0; downs.length = 0; guardTold = false;
     byId('banner').hidden = byId('cutin').hidden = true;
     started = false; paused = false; rest = 0; icon = -1; start(); overlay();
   }
@@ -418,16 +418,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     // 先に選んだ相手は次の技にも使う。予約済みの技の相手は変えない。
     const same = target && target.kind === view.target?.kind && target.index === view.target.index;
     view.target = same ? undefined : target;
-    // 先に技を押した場合は、従来通り溜め中にも相手・場所を指定できる。
-    const caster = battle.heroes.filter(h => h.hp && h.charge && !h.charge.picked &&
-      (target ? battle.powers.accepts(h,h.charge.slot,target) : battle.powers.picks(h)))
-      .sort((a,b) => b.charge!.left-a.charge!.left)[0];
-    if (caster && !same) {
-      const at = view.screenToWorld(...point(e));
-      battle.input({ kind:'pick', index:caster.index, at:{ x:at.x, depth:at.depth ?? 0, z:0 },
-        foe:target?.kind === 'foe' ? target.index : undefined, mate:target?.kind === 'mate' ? target.index : undefined });
-    }
-    if (target || caster) { sound.sound('select'); haptic('light'); }
+    if (target) { sound.sound('select'); haptic('light'); }
   };
   field.onpointercancel = e => { if (touch?.id === e.pointerId) touch = undefined; };
   if (valley) members.forEach((el, i) => {
@@ -532,9 +523,8 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
               sound.sound('buff');
               nextLinkSound=battle.time+.3;
             }
-            // コンボの発動：一瞬寄って少しスロー。2人目は立ち絵のカットイン（DECISIONS 717）。
+            // コンボの発動：一瞬寄る。2人目は立ち絵のカットイン（DECISIONS 717）。
             if (view instanceof ValleyView) view.chainPunch(e);
-            slowFor = Math.max(slowFor, e.linkCount === 2 ? .7 : .4);
             haptic(e.linkCount === 2 ? 'heavy' : 'medium');
             if (e.linkCount === 2 && e.helper !== undefined) cutin(e.helper, 2, e.linkName);
           }
@@ -542,7 +532,6 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
         case 'slash': sound.sound('slash'); break;
         case 'combo':
           sound.sound('buff'); haptic(e.linkCount! > 2 ? 'heavy' : 'medium');
-          slowFor = Math.max(slowFor, .3);
           break;
         case 'launch':
           sound.sound(e.n || ['heal', 'shield', 'rally'].includes(e.heroArt ?? '') ? 'magic_cast' : 'slash'); landed = false; heavySkill = e.helper !== undefined && battle.powers.price(battle.heroes[e.helper], battle.heroes[e.helper].castSlot) >= ENERGY.cast.big;
@@ -551,8 +540,8 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
           break;
         case 'cast':
           sound.sound('charge');
-          // 使った英雄に寄り、少しゆっくりにしてから着弾する所へ。狙いや作戦を選ぶ間は動かさない（DECISIONS 723）。
-          if (view instanceof ValleyView && bar && !bar.holding && bar.picking === undefined && view.follow(e)) slowFor = Math.max(slowFor, SHOT.lean);
+          // 使った英雄に寄ってから着弾する所へ。狙いや作戦を選ぶ間は動かさない（DECISIONS 723）。
+          if (view instanceof ValleyView && bar && !bar.holding && bar.picking === undefined) view.follow(e);
           break;
         case 'tell': {
           const move = BOSS_MOVE[battle.move];
@@ -590,6 +579,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
           } else if (e.damage) hit(4, 0, 'light');
           break;
         case 'boss': sound.sound('charge'); announce(battle.bossName + ' が現れた！', 1.8); break;
+        case 'go': sound.sound('buff'); haptic('medium'); break;
         case 'perk': sound.sound('buff'); announce(PERKS[e.n].name + '　' + perkInfo(e.n)); break;
         case 'level': sound.sound('levelup'); announce('LEVEL UP!　Lv. ' + e.n + '　攻撃力アップ・HP回復', 1.6); break;
       }
@@ -626,11 +616,8 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
       overlay(); return;
     }
     if (!paused) {
-      // 作戦や技を選ぶ間は止めずにスロー。コンボの発動は少しスロー、当たった瞬間はごく短く止める。
-      slowFor = Math.max(0, slowFor - dt);
-      let scale = aim ? .24 : bar && (bar.picking !== undefined || bar.holding) ? PACE.aimSlow : slowFor > 0 ? .35 :
-        // 狙いを選ぶ間をゆっくりに。選んだら元の速さへ戻す（DECISIONS 728）
-        bar && !battle.skillAuto && battle.heroes.some(h => battle.powers.picks(h) && !h.charge!.picked) ? .4 : 1;
+      // 作戦や技の狙いを選ぶ間だけスロー。技の発動では遅くしない（DECISIONS 742）。当たった瞬間はごく短く止める。
+      let scale = aim ? .24 : bar && (bar.picking !== undefined || bar.holding) ? PACE.aimSlow : 1;
       if (stopFor > 0) { stopFor = Math.max(0, stopFor - dt); scale = 0; }
       if (started) {
         rest += dt * scale;

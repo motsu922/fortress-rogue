@@ -6,7 +6,7 @@ import { dropLevel, legendChance, rollDrop, type GearDrop } from './drops';
 import { slopingField } from '../data/valleySlopes';
 import { BOSS_ARTS } from '../data/bossArts';
 import { makeValleyHero } from '../data/valleyKit';
-import { FIELD_FOES, FOES, PACE, type FoeAi, type FoeStats, type Foe, type Spawn, type ValleyHero, type ValleyStage, type ValleyLand, type ValleyBackdrop } from '../data/scroll';
+import { AREA, FIELD_FOES, FOES, PACE, type FoeAi, type FoeStats, type Foe, type Spawn, type ValleyHero, type ValleyStage, type ValleyLand, type ValleyBackdrop } from '../data/scroll';
 import { FIELD_MIDS, MID_ANY, MID_BOSS, MID_RULE, type MidId } from '../data/midBosses';
 import { armorOf, armoredHp } from '../data/foeArmor';
 import { STORY_STAGES, storyStage } from '../data/story';
@@ -92,11 +92,12 @@ export function makeValleyStage(save: SaveData, stageId: string, seed: number): 
   const extra = 2+Math.floor(rank/18);
   const mids = stageMids(stageId), last = path.length-1;
   const slot = (k: number) => k+mids.filter(m=>m.after<k).length;
-  const end = 850+(last+mids.length)*640;
+  const at = (n: number) => AREA.first+n*AREA.pitch;
+  const end = at(last+mids.length);
   for (const [k,enemy] of path.entries()) {
     const def = TANKS[enemy.id];
     const big = !!boss && enemy.i===0;
-    const x = 850+slot(k)*640;
+    const area = slot(k), x = at(area);
     const type: Foe = big ? 'dragon' : def.roleClass === 'support' || /mage|shaman|bomber|wisp|witch|summoner/.test(def.id)
       ? 'goblin_bomber' : /archer|gunner|sniper|hunt|marksman/.test(def.id) ? 'goblin_archer' : 'orc_warrior';
     const base = FOES[type];
@@ -113,11 +114,11 @@ export function makeValleyStage(save: SaveData, stageId: string, seed: number): 
       const flier = rank >= 2 && i === extra-1 && k % 2 === 1;
       const id: Foe = flier ? 'mob_harpy' : local ? local[(i+k)%local.length] : (i+k+chapter)%3 ? 'slime' : 'wolf';
       const f = FOES[id], armor = armorOf(id,rank);
-      foes.push({ id,x:x-300+i*59,z:0,stats:{...f,armor,hp:armoredHp(armor,Math.round(f.hp*scale*PACE.foeHp),rank,false),power:Math.round(f.power*damageScale*PACE.foePower),exp:0} });
+      foes.push({ id,area,x:x-300+i*59,z:0,stats:{...f,armor,hp:armoredHp(armor,Math.round(f.hp*scale*PACE.foeHp),rank,false),power:Math.round(f.power*damageScale*PACE.foePower),exp:0} });
     }
     const armor = big ? undefined : armorOf(enemy.id,rank);
     foes.push({
-      id:type, sprite:big ? 'chapter_boss_'+chapter : enemy.id, x,z:0, boss:big, rewardIndex:enemy.i,
+      id:type, sprite:big ? 'chapter_boss_'+chapter : enemy.id, x,z:0, area, boss:big, rewardIndex:enemy.i,
       stats:{ ...base, ...(ai === 'flier' ? { reach:60, speed:Math.max(base.speed,150) } : {}), ai, armor, exp:0,
         hp:armoredHp(armor,Math.round((big ? 3400*PACE.bossHp : (260+Math.min(220,def.maxHp*.09))*PACE.foeHp)*scale),rank,true),
         power:Math.round((big ? 70 : base.power*1.8)*damageScale*PACE.foePower),radius:big ? 83 : 33 },
@@ -125,7 +126,7 @@ export function makeValleyStage(save: SaveData, stageId: string, seed: number): 
   }
   mids.forEach((m,i) => {
     const d = MID_BOSS[m.id], growth = (rank ? 1 : MID_RULE.debut)*(1+rank*.021+(rank>9 ? (rank-9)*.008 : 0));
-    foes.push({ id:m.id,mid:m.id,x:850+(m.after+1+i)*640,z:0,stats:{ hp:Math.round(d.hp*growth*(mids.length>1 ? MID_RULE.pair : 1)),power:Math.round(d.power*growth*(1+Math.max(0,rank-6)*.005)*PACE.foePower),
+    foes.push({ id:m.id,mid:m.id,area:m.after+1+i,x:at(m.after+1+i),z:0,stats:{ hp:Math.round(d.hp*growth*(mids.length>1 ? MID_RULE.pair : 1)),power:Math.round(d.power*growth*(1+Math.max(0,rank-6)*.005)*PACE.foePower),
       speed:d.speed,reach:d.reach,radius:d.radius,exp:0 } });
   });
   const backdrop = (boss && ARENAS[chapter]) || LOCATIONS[stage.stageId] || 'dayMeadow';

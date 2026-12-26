@@ -47,7 +47,7 @@ export const REAR = 440;
 /** 見せたい所（足元の高さ up）を、画面の上下中央に置く地面の線。low は最も手前の仲間で、下の顔の札に隠さない（DECISIONS 726） */
 export function midLine(height:number,up:number,low=up) {
   const foot=height*.5+42*ZOOM;
-  return Math.min(foot+up*ZOOM, height-DOCK-44+low*ZOOM);
+  return Math.min(foot+up*ZOOM, height-DOCK-76+low*ZOOM);
 }
 
 /** 手前の谷底でも足元を画面に残し、奥の風景はゆっくり追従させる。 */
