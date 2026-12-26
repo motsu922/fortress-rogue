@@ -4,7 +4,7 @@ import { ScrollBattle } from '../src/core/scrollBattle';
 import { FIXED_DT } from '../src/data/balance';
 import { VALLEY } from '../src/data/scroll';
 import { groundLine } from '../src/scroll/valleyCamera';
-import { bossFraming, panoramaFrame, project, unproject } from '../src/scroll/valleyView';
+import { bossFraming, frontLayer, panoramaFrame, project, unproject } from '../src/scroll/valleyView';
 import { bankOffset, BANK_DEPTH } from '../src/scroll/valleyLayers';
 import { Vector3 } from 'three';
 import { EYE, projection } from '../src/scroll/valleyCamera';
@@ -217,4 +217,12 @@ it('回復と毒・炎などの特殊なダメージだけ数字の色を変え�
   h.hp = h.maxHp - 50;
   g.powers.heal(h, h, 30, true);
   expect(g.events.filter(e => e.damage).map(e => [e.kind, e.n, e.damage!.tone])).toEqual([['mend', 30, 'heal']]);
+});
+
+it('味方は、重なったボス・中ボスより必ず手前に描く（DECISIONS 757）', () => {
+  const mid = { x: 100, depth: -20 }, hero = { x: 150, depth: 30, index: 0 };
+  expect(frontLayer(hero, [mid])).toBeLessThan(frontLayer(mid, [mid]));
+  expect(frontLayer({ ...hero, x: 500 }, [mid])).toBe(30);
+  expect(frontLayer({ ...hero, depth: -40 }, [mid])).toBe(-40);
+  expect(frontLayer({ x: 100, depth: -60, boss: true }, [])).toBeGreaterThan(frontLayer({ ...hero, depth: VALLEY.back }, []));
 });

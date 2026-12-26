@@ -76,6 +76,13 @@ interface Look { k: number; x: number; up: number; low: number; zoom: number; fe
 /** 技のカメラ（秒・仮の値）。寄る→着弾する所へ動く→当たってから少し見せる→戻る。big は大きく寄る費用（DECISIONS 723） */
 const SHOT = { lean: .32, pan: .34, stay: .45, back: .3, max: 1.3, zoom: 1.25, big: 4 };
 
+/** 重なりの順（大きいほど奥）。ボスは一番奥、中ボスや大型の敵の体に隠れる英雄はその手前 */
+export function frontLayer(b: { x: number; depth: number; boss?: boolean; index?: number }, mids: readonly { x: number; depth: number }[]) {
+  if (b.boss) return VALLEY.back + 1;
+  if (b.index === undefined) return b.depth;
+  return mids.reduce((n, m) => Math.abs(m.x - b.x) < 190 ? Math.min(n, m.depth - .1) : n, b.depth);
+}
+
 export class ValleyView extends MeadowView {
   /** 引っ張っている技ボタンの英雄と技 */
   aimSlot?:number; aimHero?:number;
@@ -584,7 +591,9 @@ export class ValleyView extends MeadowView {
     for (const hill of terrain.hills) if (Math.abs(hill.x-this.focus) < view+hill.r) drawHill(c,hill,P,this.land);
     // 奥の英雄を大きな翼で隠さない。足元の位置と予告範囲は元の座標を使う。
     type Body = ScrollBattle['hero'] | ScrollBattle['enemies'][number];
-    const layer = (b: Body | Wall) => 'boss' in b && b.boss ? VALLEY.back+1 : b.depth;
+    // 手前に立つ中ボスや大型の敵と重なる英雄は、そのすぐ手前に出す（DECISIONS 757）。
+    const mids = g.enemies.filter(e => (e.mid || !e.boss && e.stats.radius >= 60) && !e.waiting && e.dead < .62);
+    const layer = (b: Body | Wall) => frontLayer(b, mids);
     const list = [...g.heroes.filter(h => !(h.foe && h.hp && this.finale === 'won')), ...g.enemies.filter(e => !e.waiting)].filter(b => b.dead < .62 && Math.abs(b.x-this.focus)<view)
       .sort((a,b) => layer(b)-layer(a));
     const lift = (b: Body) => liftAt(terrain,b);
