@@ -130,7 +130,7 @@ export interface Spawn {
   rewardIndex?: number;
 }
 
-// 見下ろし版は地面の手前が負、奥が正。z はジャンプの高さにだけ使う。
+// 見下ろし版は地面の手前が負、奥が正。味方の足元を z=0 とし、坂の高さは描画時に足す。
 export const VALLEY = { front: -171, back: 190, sweep: 375, flame: 93, formation: [0, 123, -99] };
 
 // 見下ろし版の引いて撃つ通常攻撃。各区間は弱〜強の仮の値。

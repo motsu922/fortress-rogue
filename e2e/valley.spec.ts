@@ -33,10 +33,9 @@ test('戦いはオート。作戦と技を札で指示でき、一時停止・�
   await expect(page.locator('.command .order.cool')).toHaveCount(0);
   const handle = (await page.locator('.command .order').last().elementHandle())!;
   const queued = () => handle.evaluate(e => e.classList.contains('queued'));
-  await expect(async () => {
-    if (!await queued()) await handle.tap();
-    expect(await queued()).toBe(true);
-  }).toPass({ timeout: 30_000 });
+  // 反映は次の描画。待つ間に同じ技を押し直すとプレイヤーの予約を取り消してしまう。
+  await handle.tap();
+  await expect.poll(queued).toBe(true);
   await handle.tap();
   await expect.poll(() => handle.evaluate(e => e.classList.contains('queued'))).toBe(false);
   const b = (await handle.boundingBox())!;
@@ -103,7 +102,10 @@ test('仲間をスワイプすると緊急回避し、続けては出せない�
     await page.mouse.move(x + dx, y + dy); await page.mouse.up();
   };
   // 顔をはじく：作戦の一覧は開かず、2回目は待ち時間を知らせる
-  const box = (await page.locator('.member').nth(1).boundingBox())!;
+  // 開戦直後は札の初回描画を待ってから顔の座標を取る。
+  const member = page.locator('.command .member').nth(1);
+  await expect(member).toBeVisible();
+  const box = (await member.boundingBox())!;
   const x = box.x + 30, y = box.y + 25;
   await swipe(x, y, -45, 0);
   await expect(page.locator('#picker')).toBeHidden();
@@ -115,6 +117,6 @@ test('仲間をスワイプすると緊急回避し、続けては出せない�
     await swipe(125, 205, 40, -10);
     await expect(page.locator('#message')).toContainText('回避は、あと', { timeout: 300 });
   }).toPass({ timeout: 15_000 });
-  await page.locator('.member').nth(1).tap();
+  await member.tap();
   await expect(page.locator('#picker')).toBeVisible();
 });

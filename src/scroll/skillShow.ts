@@ -12,22 +12,22 @@ function glow(c: Ctx, x: number, y: number, r: number, ink: string) {
   c.fillStyle = a; c.fillRect(x - r, y - r, r * 2, r * 2);
 }
 
-/** 技のときの体の動き。dx は向いている方、up は上（画面の px）、残りは伸び縮みと傾き（DECISIONS 725） */
-export interface Pose { dx: number; up: number; sx: number; sy: number; tilt: number }
+/** 技のときの体の動き。dx は地面に沿った踏み込み、残りは足元を軸にした伸び縮みと傾き（DECISIONS 737） */
+export interface Pose { dx: number; sx: number; sy: number; tilt: number }
 const melee = (h: Hero) => { const w = h.def.kit?.moves[h.charge?.slot ?? h.castSlot]?.w; return !!(w?.melee || w?.leap); };
 export function castPose(h: Hero): Pose | undefined {
   const close = melee(h);
   if (h.charge) {
-    // 溜め：身を引いて沈む。離れて撃つ技は、そこから浮き上がる
+    // 溜めでは足元を固定して重心を下げる。
     const u = ease(1 - h.charge.left / h.charge.max);
-    return close ? { dx: -34 * u, up: 0, sx: 1 + .22 * u, sy: 1 + .04 * u, tilt: -.2 * u }
-      : { dx: -16 * u, up: 40 * u, sx: 1 + .16 * u, sy: 1 + .2 * u, tilt: -.1 * u };
+    return close ? { dx: -34 * u, sx: 1 + .22 * u, sy: 1 - .08 * u, tilt: -.2 * u }
+      : { dx: -16 * u, sx: 1 + .16 * u, sy: 1 - .05 * u, tilt: -.1 * u };
   }
   if (!h.casting || h.swing <= 0 || !h.castSlot) return;
   // 放つ：一気に踏み込み、少し残してから戻る
   const v = 1 - h.swing / ENERGY.cast.swing, go = out(v * 4), back = 1 - ease((v - .55) / .45);
-  return close ? { dx: (-34 + 154 * go) * back, up: 26 * sin(PI * min(1, v * 2.5)), sx: 1 + .22 * back, sy: 1 + .08 * back, tilt: .24 * go * back }
-    : { dx: (-16 + 60 * go) * back, up: 40 * (1 - go), sx: 1 + .2 * back, sy: 1 + .14 * back, tilt: .16 * go * back };
+  return close ? { dx: (-34 + 154 * go) * back, sx: 1 + .22 * back, sy: 1 + (.16 * go - .08) * back, tilt: (.44 * go - .2) * back }
+    : { dx: (-16 + 60 * go) * back, sx: 1 + (.16 + .04 * go) * back, sy: 1 + (.19 * go - .05) * back, tilt: (.26 * go - .1) * back };
 }
 
 interface Flight { from: Point; to: Point; foe?: Enemy; color: string; t: number; time: number; radius: number; drop: boolean }

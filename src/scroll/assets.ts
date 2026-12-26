@@ -11,7 +11,7 @@ export const paths = {
   soil: 'terrain/dayMeadow.png', skills: 'sprites/icons/skill_icons.webp',
   iai: 'sprites/icons/icon_iai.webp', sword: 'sprites/icons/icon_ui_swords.png',
 };
-export const sounds = ['slash', 'shino_flash', 'explode_s', 'bow', 'levelup', 'jump', 'select', 'buff', 'reward', 'defeat', 'charge', 'magic_cast'] as const;
+export const sounds = ['slash', 'shino_flash', 'explode_s', 'bow', 'levelup', 'jump', 'step', 'select', 'buff', 'reward', 'defeat', 'charge', 'magic_cast'] as const;
 type Sound = typeof sounds[number];
 
 export function sources(m: SpriteManifest, stage?: ValleyStage, valley = !!stage) {

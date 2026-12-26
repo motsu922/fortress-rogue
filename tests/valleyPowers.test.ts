@@ -36,6 +36,36 @@ function advance(g:ScrollBattle,sec:number) {
   for(let i=0;i<Math.round(sec/FIXED_DT);i++) {g.step(); g.events.length=0;}
 }
 
+it('ミャオは跳ばずに斬り抜け、元の無敵時間と命中までの間を保つ',()=>{
+  const {g,h,e,p}=setup('cat_blades');
+  const before=h.x;
+  p.basic(h,e);
+  expect(h).toMatchObject({grounded:true,z:0,vz:0,evade:.21});
+  advance(g,.2);
+  expect(h.x).toBe(before);
+  expect(h.damage).toBe(0);
+  advance(g,.1);
+  expect(h.damage).toBeGreaterThan(0);
+  expect(h.x).toBeGreaterThan(before);
+  expect(h).toMatchObject({grounded:true,z:0,vz:0});
+});
+
+it('ジークの衝撃波は回避が終わる時に一度だけ発動する',()=>{
+  const {g,h}=setup('storm_dragoon');
+  g.input({kind:'evade',index:h.index,x:1,depth:0});
+  let waves=0;
+  for(let i=0;i<.6/FIXED_DT;i++) {
+    g.step();
+    for(const f of g.events) if(f.kind==='magic' && f.color==='#75ddff') {
+      expect(h.dashTime).toBe(0);
+      waves++;
+    }
+    g.events.length=0;
+  }
+  expect(waves).toBe(1);
+  expect(h).toMatchObject({grounded:true,z:0,vz:0});
+});
+
 it('全英雄の育成済みパッシブと本人の技が揃い、開放条件を満たせば全枠を発動できる',()=>{
   let count=0,passives=0;
   for(const d of HERO_LIST) {

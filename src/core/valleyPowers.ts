@@ -624,7 +624,8 @@ export class ValleyPowers extends ValleyEffects {
         if(w.leap?.landCrater) this.g.emit('dirt',end,120);
       };
       if(d.id==='cat_blades') {
-        h.vz=310; h.grounded=false;h.evade=.21;
+        // ミャオは地上で身をかわしてから斬り抜ける。無敵と命中の時刻はそのまま。
+        h.evade=.21;
         this.later(.26,()=>{if(h.hp)hit();});
       } else hit();
     } else if(draw && (draw.kind==='orb' || draw.kind==='arrow')) {

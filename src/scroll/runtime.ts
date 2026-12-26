@@ -255,7 +255,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
       if (valley) for (const h of g.heroes) if (h.def.kit?.passive) {
         const line = document.createElement('p');
         line.className = 'kit';
-        line.textContent = h.def.name + '　' + h.def.kit.passive;
+        line.textContent = h.def.name + '　' + h.def.kit.passive + (h.def.kit.unit.landShock ? '　回避の終わりに周囲へ衝撃波' : '');
         panel.append(line);
       }
       buttons.push(['最初から', restart], ['続ける', pause]);
@@ -345,8 +345,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     width(byId('meter').querySelector('i')!, stage ? g.kills/g.enemies.length : g.xp / g.goal);
     setText(byId('meter').querySelector('b')!, '撃破 ' + g.kills + ' / ' + g.enemies.length);
     const msg = byId('message');
-    // 奥側から跳ぶと頭が説明欄に届く。ボス予告は地面の円と併せて残す。
-    msg.hidden = bar?.picking !== undefined || bar?.holding || (!g.warning && (g.time >= until || (valley && g.heroes.some(h => h.hp && h.z > 64))));
+    msg.hidden = bar?.picking !== undefined || bar?.holding || (!g.warning && g.time >= until);
     const omen = g.omens.now;
     if (omen && omen.kind !== 'boss' && bar?.picking === undefined && !bar?.holding) msg.hidden = false;
     const mid = !g.warning && !omen ? g.mids.now : undefined;
@@ -354,7 +353,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     msg.classList.toggle('warning', !!g.warning || !!omen || !!mid);
     if (!msg.hidden) setText(msg, mid ? MID_MOVE[mid.move].name + '　' + MID_MOVE[mid.move].hint : omen && omen.kind !== 'boss' ? omen.at ? '今だ！　' + omen.target!.def.name + 'をスワイプ'
       : (omen.target ? omen.target.def.name + 'へ' : '全員へ') + OMEN[omen.kind].name + '　' + OMEN[omen.kind].call : g.warning ? (stage ? (g.move === 'sig' ? stage.warning + '　' + (g.tactics ? OMEN.boss.hint : BOSS_MOVE.sig.hint)
-      : BOSS_MOVE[g.move].name + '　' + BOSS_MOVE[g.move].hint) : valley && g.gate ? '赤い円の外へ逃げよう' : GATES[g.gate].warning) : message);
+      : BOSS_MOVE[g.move].name + '　' + BOSS_MOVE[g.move].hint) : valley ? (g.gate ? '赤い円の外へ逃げよう' : '大薙ぎ　円の外へ逃げるかスワイプで回避') : GATES[g.gate].warning) : message);
     if (g.manual) {
       updateIcon();
       const cool=byId('skill').querySelector('strong')!;
@@ -390,7 +389,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     bar?.close();
     // 画面の上は奥。奥行きは縮んで見えるので、その分を戻す。
     battle.input({ kind:'evade', index:h.index, x:dx, depth:-dy / TILT });
-    sound.sound('jump'); haptic('light');
+    sound.sound('step'); haptic('light');
     return true;
   }
   field.onpointerdown = e => {
@@ -463,7 +462,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     }
   }
 
-  for (const key of ['left', 'right', 'down', 'jump', 'dash', 'attack', 'skill']) {
+  if (!valley) for (const key of ['left', 'right', 'down', 'jump', 'dash', 'attack', 'skill']) {
     const el = byId(key);
     el.onpointerdown = e => {
       e.preventDefault(); el.setPointerCapture(e.pointerId);
@@ -557,7 +556,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
         case 'omenHit': sound.sound('explode_s'); hit(7, .06, 'heavy'); break;
         case 'break': sound.sound('buff'); announce('崩した！　エネルギー＋' + e.n + '　今が攻めどき', 1.8); hit(5, .1, 'heavy'); break;
         case 'dazed': sound.sound('buff'); announce('空ぶりして目を回した！　今が攻めどき', 1.6); break;
-        case 'dodged': sound.sound('jump'); announce('見事によけた！', 1.2); break;
+        case 'dodged': sound.sound(valley ? 'step' : 'jump'); announce('見事によけた！', 1.2); break;
         case 'rage': banner('怒った！', '技が増えて、間が短くなる', 'rage', 1.6); hit(7, .09, 'heavy'); break;
         case 'down': if (e.down) {
           const [what, tip] = downText(e.down.by);
@@ -596,7 +595,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     previous = now;
     // 手動の大技はフレーム間の指離しで決着することもある。
     if (battle.state !== 'play') {
-      // 決着の演出をはさんでから結果へ（DECISIONS 717）。勝ちは最後の一撃に寄って跳ねる、負けはやられた理由を出す。
+      // 決着の演出をはさんでから結果へ（DECISIONS 717）。勝ちは最後の一撃に寄って決めポーズ、負けはやられた理由を出す。
       if (valley && view instanceof ValleyView && finale < 2.8) {
         if (!finale) {
           view.finale = battle.state === 'won' ? 'won' : 'lost';

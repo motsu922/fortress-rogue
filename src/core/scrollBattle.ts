@@ -367,8 +367,9 @@ export class ScrollBattle {
     this.emit('perk', this.hero, i);
   }
 
+  /** 足場への上り下りは横スクロールの試作専用。旧入力の再生もここで判別する。 */
   jump(h = this.hero, down = false) {
-    if (!alive(h) || !h.grounded || this.state !== 'play') return;
+    if (this.valley || !alive(h) || !h.grounded || this.state !== 'play') return;
     if (down && h.z > 0) { h.z -= 2; h.vz = -180; }
     else { h.vz = 835; this.emit('dirt', h, 74); }
     h.grounded = false;
@@ -842,8 +843,10 @@ export class ScrollBattle {
       const offset = this.heroes.filter(ally => alive(ally) && order(ally) < order(h)).length * 110;
       const goal = Math.min(this.edge, lead + (offset ? 0 : h.style === 'attack' ? 80 : 40) - offset, this.manual ? this.hero.x + 350 : Infinity);
       if (target) h.face = Math.sign(target.x - h.x) || 1;
-      if (this.warning > .23 && this.warning < .43 && this.sweep) this.jump(h);
-      if (basicKind(h) === 'slash' && target && target.z - h.z > 78 && range < 135 && target.z <= h.z + 180) this.jump(h);
+      if (!this.valley) {
+        if (this.warning > .23 && this.warning < .43 && this.sweep) this.jump(h);
+        if (basicKind(h) === 'slash' && target && target.z - h.z > 78 && range < 135 && target.z <= h.z + 180) this.jump(h);
+      }
       const needsHeal = cfg.art==='heal' && this.heroes.some(a=>alive(a) && a.hp < a.maxHp*.83);
       const group = () => this.enemies.filter(e => e.awake && alive(e) && Math.abs(e.x - target!.x) < 250).length >= (this.stage ? 2 : 3);
       if (h.def.kit ? this.skillAuto && this.powers.auto(h,target,range) : this.skillAuto && h.skill <= 0 && h.swing <= 0 && (needsHeal ||
@@ -867,6 +870,7 @@ export class ScrollBattle {
       else if (h.x < goal - 3) move = 1;
       else if (target && !inRange && h.x < target.x && h.x < lead && (!this.manual || h.x < this.hero.x + 345)) move = 1;
     }
+    const wasDashing = h.dashTime > 0;
     h.dashTime=Math.max(0,h.dashTime-DT);
     const dashing = h.dashTime>0;
     if (move && h.swing === 0 && !dashing) h.face = Math.sign(move);
@@ -883,13 +887,20 @@ export class ScrollBattle {
         const n = go && Math.hypot(go.x, go.d);
         if (go && n) { mx = go.x / n * pace; md = go.d / n * pace; move = Math.sign(go.x); }
       }
-      // オートの味方はボスの予告円から外へ歩く（薙ぎ払いの大円はジャンプに任せる）。
-      if (!controlled && !dashing && this.warning > 0 && !this.sweep) {
-        const r = this.flameRadius + 26;
+      // 薙ぎ払いも予告円の外へ退避。間に合わない時はスワイプの無敵時間でかわす。
+      if (!controlled && !dashing && this.warning > 0) {
+        const r = (this.sweep ? VALLEY.sweep : this.flameRadius) + 26;
         const m = this.marks.find(p => distance(p, h) < r);
         if (m) {
           let ex = h.x - m.x, ed = h.depth - (m.depth ?? 0);
-          if (Math.hypot(ex, ed) < 4) { ex = 0; ed = h.depth > 0 ? -1 : 1; }
+          if (this.sweep) {
+            // 大円は奥行きの端まで達する。ボスの真横や画面端でも左右へ抜ける。
+            const side = Math.sign(ex) || -h.face;
+            const left = Math.max(36, this.travel - 520);
+            ex = m.x + r > this.edge + 85 ? -1 : m.x - r < left ? 1 : side;
+            ed = 0;
+            move = ex;
+          } else if (Math.hypot(ex, ed) < 4) { ex = 0; ed = h.depth > 0 ? -1 : 1; }
           const n = Math.hypot(ex, ed);
           mx = ex / n * pace * 1.15; md = ed / n * pace * 1.15;
         }
@@ -917,6 +928,8 @@ export class ScrollBattle {
     }
     h.x = clamp(h.x, Math.max(36, this.travel - 520), this.edge + 85);
     this.land(h);
+    // ジークの衝撃波は、見下ろしでは回避の終わりに一度だけ発生する。
+    if (this.valley && wasDashing && !dashing) this.powers.landed(h);
   }
 
   /** 英雄の癖でエネルギーを得る。画面で誰のおかげか見せる */

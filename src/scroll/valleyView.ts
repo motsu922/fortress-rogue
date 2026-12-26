@@ -22,7 +22,7 @@ import { TILT, ZOOM, fitZoom, ZOOM_FAR, ZOOM_NEAR, groundLine, midLine, panorama
 import { TRIAL_FIELD } from '../data/valleySlopes';
 import { liftAt, EMPTY_TERRAIN, onSurface, surfaceHeight } from '../core/valleyTerrain';
 import { BOSS_MOVE } from '../data/bossMoves';
-import { hasActionAnim, type AnimName } from '../rendering/spriteSheets';
+import type { AnimName } from '../rendering/spriteSheets';
 import { POWER_MAX } from '../data/balance';
 import { drawHill, drawWall } from './valleyObstacles';
 import type { Wall } from '../data/scroll';
@@ -94,7 +94,7 @@ export class ValleyView extends MeadowView {
   private shakeTime = 0;
   private shakePower = 0;
   private battle?: ScrollBattle;
-  /** 決着の演出中。勝ちなら味方が跳ねる */
+  /** 決着の演出中。勝利時はその場で決めポーズを取る */
   finale: 'won' | 'lost' | undefined;
   /** 勝って決めポーズを始めた時刻（DECISIONS 718） */
   private wonAt: number | undefined;
@@ -599,10 +599,8 @@ export class ValleyView extends MeadowView {
       if (!hero && b.frozen && !b.stun && b.hp) this.ring(b,45,'#7be1ff88','#d9ffff',3);
       const guard=hero ? b.fx.cover : undefined;
       const reach=hero ? .66*sin(PI*b.fx.coverTime/.3) : 0;
-      let rise = !hero ? b.air : 0;
+      const rise = hero ? 0 : b.air;
       const sheetId = hero ? (b.form ? unit(b)?.fieldForm?.sheet : undefined) ?? b.def.id : b.sprite;
-      // 決めポーズの絵がある英雄は跳ねずにポーズを取る。無い者（変身中など）は今までどおり跳ねる
-      if (hero && this.finale === 'won' && b.hp && !hasActionAnim(this.art.manifest.units![sheetId]?.animations, 'pose')) rise += Math.abs(sin(this.clock*7 + b.index*1.3))*26;
       const p=this.surface(guard?{x:b.x+(guard.x-b.x)*reach,depth:b.depth+((guard.depth??0)-b.depth)*reach,z:rise}:{...b,z:rise});
       if(!hero && b.hp) {
         const status=b.fx.sleep?'Zzz':b.fx.magnet?'磁×'+b.fx.magnet:b.fx.root?'拘束':b.fx.mark?'◆':'';
@@ -620,7 +618,7 @@ export class ValleyView extends MeadowView {
       const hop = !hero && g.mids.now?.e === b && g.mids.now.go ? midMove(g.mids.now.move).shape : undefined;
       if (hop?.kind === 'leap' && hop.bury) c.globalAlpha = 0;
       const act = hero ? this.heroAction(g, b) : b.mid ? this.midAction(g, b) : undefined;
-      const anim = act?.anim ?? this.anim(b, hero ? !b.grounded || (this.finale === 'won' && b.hp > 0) : b.tell > 0 || b.rushTell > 0 || g.omens.now?.e === b || !!(b.boss && g.warning));
+      const anim = act?.anim ?? this.anim(b, hero ? false : b.tell > 0 || b.rushTell > 0 || g.omens.now?.e === b || !!(b.boss && g.warning));
       const sequence = !hero && b.boss && anim==='cast' ? breathFrames[b.sprite] : undefined;
       if(hero && b.fx.hidden) c.globalAlpha=.44;
       if (hero) this.moving(g, b, p, anim, act?.t, sheetId);
@@ -666,18 +664,24 @@ export class ValleyView extends MeadowView {
     const c = this.ctx, pose = g.energy === undefined ? undefined : castPose(h), foot = [round(h.x), this.ground] as const;
     const list = this.ghosts.get(h.index) ?? [];
     this.ghosts.set(h.index, list);
-    const apply = (q: Pose, face: number) => { c.translate(foot[0] + q.dx*face, foot[1] - q.up); c.rotate(q.tilt*face); c.scale(q.sx, q.sy); c.translate(-foot[0], -foot[1]); };
+    // 本体と残像それぞれの踏み込み先で接地させる。坂でも足が浮いたり埋まったりしない。
+    const apply = (q: Pose, face: number, at:Point) => {
+      const dx=q.dx*face, depth=at.depth??0;
+      const dy=surfaceHeight(this.terrain,at.x+dx,depth)-surfaceHeight(this.terrain,at.x,depth);
+      c.translate(foot[0]+dx,foot[1]-dy);
+      c.rotate(q.tilt*face); c.scale(q.sx,q.sy); c.translate(-foot[0],-foot[1]);
+    };
     const alpha = c.globalAlpha;
     for (const s of list) {
       const q = this.surface(s.at);
       c.save();
       c.translate(foot[0] + (q.x-p.x)/p.k, foot[1] + (q.y-p.y)/p.k); c.translate(-foot[0], -foot[1]);
-      if (s.pose) apply(s.pose, s.face);
+      if (s.pose) apply(s.pose, s.face, s.at);
       c.globalAlpha = alpha * .5 * (1 - s.age/GHOST.life);
       this.image(s.sheet, s.anim, foot[0], foot[1], s.face, s.t ?? 0);
       c.restore();
     }
-    if (pose) apply(pose, h.face);
+    if (pose) apply(pose, h.face, h);
     if ((pose || h.dashTime > 0) && this.clock - (this.ghostAt[h.index] ?? -1) >= GHOST.every) {
       this.ghostAt[h.index] = this.clock;
       list.push({ at: { x: h.x, depth: h.depth, z: h.z }, anim, t, pose, face: h.face, sheet, age: 0 });

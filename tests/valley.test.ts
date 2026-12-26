@@ -115,14 +115,17 @@ it('手前も奥も地面を指した場所が着弾点になる', () => {
   expect(far.y).toBeLessThan(close.y);
 });
 
-it('奥行き方向の移動・回避とジャンプの高さは独立し、交代時に移動は止まる', () => {
+it('見下ろしでは旧ジャンプ入力が来ても接地したまま移動・回避し、交代時に移動は止まる', () => {
   const g = new ScrollBattle(true);
-  g.select(0); g.depthAxis = 1; g.jump(); g.dodge();
+  g.select(0); g.depthAxis = 1;
+  g.input({kind:'jump'}); g.input({kind:'down'});
+  expect(g.hero).toMatchObject({grounded:true,z:0,vz:0});
+  g.dodge();
   const x = g.hero.x;
   for (let i=0;i<36;i++) g.step();
   expect(g.hero.x).toBe(x);
   expect(g.hero.depth).toBe(VALLEY.back);
-  expect(g.hero.z).toBeGreaterThan(100);
+  expect(g.hero).toMatchObject({grounded:true,z:0,vz:0});
   g.select(1);
   expect(g.depthAxis).toBe(0);
 });
@@ -139,6 +142,26 @@ it('同じ横位置の敵を奥行きで区別して隕石を落とす', () => {
   for (let i=0;i<60;i++) g.step();
   expect(a.hp).toBe(0);
   expect(b.hp).toBe(b.maxHp);
+});
+
+it('ボスの薙ぎ払いをオートで退避するときも地面を離れない', () => {
+  const g = new ScrollBattle(true);
+  const boss=g.enemies.find(e=>e.boss)!;
+  g.input({kind:'skillAuto',on:false});
+  for(const e of g.enemies) if(e!==boss) e.hp=0;
+  for(const h of g.heroes) { h.x=boss.x-230; h.cooldown=h.skill=15; }
+  for(let i=0;i<4/FIXED_DT && !g.warning;i++) g.step();
+  expect(g.warning).toBeGreaterThan(0);
+  expect(g.sweep).toBe(true);
+  const before=g.heroes[0].x, hurtBefore=g.heroes[0].hurt;
+  for(let i=0;i<2/FIXED_DT && g.warning>0;i++) {
+    g.step();
+    expect(g.heroes.every(h=>h.grounded && h.z===0 && h.vz===0)).toBe(true);
+  }
+  expect(g.heroes[0].x).toBeLessThan(before);
+  expect(g.warning).toBe(0);
+  expect(boss.x-g.heroes[0].x).toBeGreaterThan(VALLEY.sweep);
+  expect(g.heroes[0].hurt).toBe(hurtBefore);
 });
 
 it('竜の予告は発動まで固定され、奥行きだけで円から逃げられる', () => {
