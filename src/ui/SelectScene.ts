@@ -12,10 +12,8 @@ import Phaser from 'phaser';
 import { menuDock, menuIconKey } from './menuDock';
 import { audio } from '../audio/audio';
 import { AWAKEN_ATK, AWAKEN_HP, effectiveTankDef, gearKeyActive } from '../combat/loadout';
-import type { BattleMode, Difficulty } from '../core/types';
 import { GEAR_SLOTS, GEAR_SLOT_LABEL, PILOTS, PILOT_LIST } from '../data/pilots';
 import type { GearSlot } from '../data/pilots';
-import { EASY_STAGES, NORMAL_STAGES, STAGES } from '../data/stages';
 import { linkFor, linkNoteText, linkText } from '../data/links';
 import { cooldownTurns, speedOf } from '../data/turns';
 import { TANKS, TANK_LIST, weaponDescription, weaponLabel } from '../data/tanks';
@@ -30,8 +28,8 @@ import { WEAPONS } from '../data/weapons';
 import type { WeaponId } from '../data/weapons';
 import { DEFAULT_DELAYS } from '../data/delays';
 import { atkValue, skillStats, statSkillText } from './skillInfo';
-import { swellDef, swellOf } from '../data/growth';
-import { RED_STAR_SKILL, applyLevel, redStarSkillMult } from '../core/battle';
+import { applyLevel, swellDef, swellOf } from '../data/growth';
+import { RED_STAR_SKILL, redStarSkillMult } from '../data/skillLevels';
 import { EVO_MARK, evoName, signatureOf, evolutionPlan, evolutionText, evolvedTiers, evolveWeapon, evolvedWeapons } from '../data/evolutions';
 import { STAR_MAX, TEAM_SIZE, assignHero, soulCount, equipBest, equipGear, equippedBy, gearById, slotEquip, materialCount, inTeam, isAutoUnit, sellGear, sellSelectedGear, setAutoUnit, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
 import { baseBonus, uniqueInactive, effectAmount, effectLabel, gearLv, gearPower, gearSlot, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainText, mainValue, optValue, plusLabel, sellPrice } from '../meta/gear';
@@ -58,7 +56,7 @@ import { PORTRAIT_SCALE, fitHeroInBox, menuHero, unitImage } from '../rendering/
 import { releaseSheets } from '../rendering/sheetLoader';
 import { loadMenuBg, menuBg } from './menuBg';
 import { services } from './services';
-import type { AllyControl, BattleConfig, EnemyFormation } from './services';
+import type { BattleConfig } from './services';
 import { gearIcon, optIcon, uiGearIcon, UI_GEAR, UI_GEAR_SHEET_KEY } from './gearIcon';
 import { pairHint, partnersOf, partyHints, teamSynergy } from '../meta/synergy';
 import { TEAM_EXAMPLES } from '../data/synergies';
@@ -70,32 +68,15 @@ import { currencyIcon, walletBar } from './currency';
 import { Guide, guideCard } from './guide';
 import { TUT_MAGE, tutBegin, tutDue, tutFinish, tutGiftText } from '../meta/tutorial';
 import { Rng } from '../core/rng';
-import { launchValley, valleyMode } from './valleyLaunch';
+import { launchValley } from './valleyLaunch';
 import { valleyGoal } from '../meta/valleyStory';
 import { storyStage } from '../data/story';
-import { STORY_KEYS } from '../data/storyDesign';
-import type { StageDesign, StoryKey } from '../data/storyDesign';
-import { heroStoryKeys, storyKeyCheck } from '../meta/storyKeys';
-import { drawCheckMark, drawSoftGlow, storyKeyIcon } from './storyKeyArt';
+import { ARMORS, type ArmorKind } from '../data/foeArmor';
+import { heroBreaks, stageArmor } from '../meta/stageArmor';
+import { armorMark, drawCheckMark } from './armorMark';
 import type { Modal } from './widgets';
 
 export const RARITY_COLOR: Record<Rarity, number> = { R: 0x6ab0ff, SR: 0xd77bff, SSR: 0xffd84d };
-
-const FORMATIONS: { id: EnemyFormation; label: string; count: number }[] = [
-  { id: '3', label: '3体', count: 3 },
-  { id: '4', label: '4体', count: 4 },
-  { id: '3x2', label: '混戦', count: 6 },
-  { id: 'boss', label: 'ボス', count: 3 },
-];
-const DIFFICULTIES: { id: Difficulty; label: string }[] = [
-  { id: 'easy', label: 'やさしい' },
-  { id: 'normal', label: 'ふつう' },
-  { id: 'hard', label: 'むずかしい' },
-];
-const ALLY: { id: AllyControl; label: string }[] = [
-  { id: 'all', label: '3人とも操作' },
-  { id: 'leader', label: 'リーダーのみ' },
-];
 
 /** 1ページのキャラ数（5列×2段） */
 const PER_PAGE = 10;
@@ -104,21 +85,14 @@ const CARD = { x: 24, y: 286, w: 236, h: 146, gapX: 12, gapY: 12 };
 
 const sigOf = (id: TankId) => signatureOf(TANKS[id]);
 
-/**
- * ストーリーの攻略のかぎ（DECISIONS 426）を編成画面に出す（DECISIONS 680）。
- * 出陣先の札の右にかぎの絵と ○×、出陣ボタンの右上に必須のかぎの印、かぎに合う仲間のカードに光る印。
- */
-const KEY_UI = {
-  /** 必須のかぎに合う仲間の光（橙） */
-  glow: 0xffa040,
-  /** 出陣先の札（230〜610）の中で、かぎの絵を並べる真ん中・間隔・大きさ */
-  meterX: 528, meterY: 677, step: 50, icon: 44,
-  /** 出陣先の札の名前は、かぎがあるとき左へ寄せる（真ん中・幅） */
-  titleX: 340, titleRoom: 204,
-  /** 出陣ボタン（1000〜1260, 643〜709）の右上の印 */
-  sortieX: 1244, sortieY: 650,
-  /** 一覧のカード・編成の枠の印（カードの左上からの位置・大きさ） */
-  card: { dx: 24, dy: 68, size: 34 }, slot: { dx: 25, dy: 72, size: 36 },
+/** 敵の守りの印（DECISIONS 721・752）。出陣先の札の右に並べ、向いている仲間のカードにも付ける */
+const ARMOR_UI = {
+  /** 出陣先の札（230〜610）の中で、印を並べる真ん中・間隔・大きさ */
+  x: 540, y: 677, step: 46, icon: 36,
+  /** 出陣先の札の名前は、印があるとき左へ寄せる（真ん中・幅） */
+  titleX: 346, titleRoom: 216,
+  /** 一覧のカード・編成の枠の印（左上からの位置・大きさ） */
+  card: { dx: 24, dy: 68, step: 30, size: 26 }, slot: { dx: 25, dy: 74, step: 32, size: 28 },
 } as const;
 
 /** 編成画面を「出陣先が決まっている」形で開く（ストーリー・対戦） */
@@ -130,8 +104,6 @@ export interface SelectLaunch {
 }
 
 export interface SelectEntry {
-  mode?: BattleMode;
-  config?: Pick<BattleConfig, 'mode' | 'difficulty' | 'formation' | 'allyControl' | 'stageId'>;
   launch?: SelectLaunch;
   edit?: boolean;
   slot?: number;
@@ -147,11 +119,6 @@ export interface SelectEntry {
  * 性能・スキル・装備・戦闘の設定はタップで開く画面（モーダル）に大きな文字で出す。
  */
 export class SelectScene extends Phaser.Scene {
-  private mode: BattleMode = 'vsAi';
-  private difficulty: Difficulty = 'normal';
-  private formation: EnemyFormation = '3';
-  private allyControl: AllyControl = 'all';
-  private stageId = 'random';
   private slot = 0;
   private slots!: Phaser.GameObjects.Container;
   private grid!: Phaser.GameObjects.Container;
@@ -164,12 +131,9 @@ export class SelectScene extends Phaser.Scene {
   private pageText!: Phaser.GameObjects.Text;
   private turnRoster!: (delta: number) => void;
   private gearOwner?: string;
-  private settingsBtn?: NeonButton;
-  /** ストーリーから来たときのステージの作り（攻略のかぎ。DECISIONS 680） */
-  private storyDesign?: StageDesign;
-  private keyMeter?: Phaser.GameObjects.Container;
-  /** かぎの印の光（ひとつの揺れで全部を明滅させる。描き直しのたびに入れ替える） */
-  private keyGlows: { grid: Phaser.GameObjects.Graphics[]; slots: Phaser.GameObjects.Graphics[]; meter: Phaser.GameObjects.Graphics[] } = { grid: [], slots: [], meter: [] };
+  /** 出陣先の敵の守り（ストーリーだけ） */
+  private foeArmor: ArmorKind[] = [];
+  private armorBar?: Phaser.GameObjects.Container;
 
   constructor() {
     super('Select');
@@ -183,9 +147,8 @@ export class SelectScene extends Phaser.Scene {
   private entry: SelectEntry = {};
 
   private returnData(): SelectEntry {
-    const { mode, difficulty, formation, allyControl, stageId, slot, page } = this;
-    return { mode, slot, page, typeFilter: this.typeFilter, unfilteredPage: this.unfilteredPage, edit: this.editOnly, launch: this.launch ?? undefined,
-      config: { mode, difficulty, formation, allyControl, stageId } };
+    const { slot, page } = this;
+    return { slot, page, typeFilter: this.typeFilter, unfilteredPage: this.unfilteredPage, edit: this.editOnly, launch: this.launch ?? undefined };
   }
 
   init(data: SelectEntry) {
@@ -196,21 +159,12 @@ export class SelectScene extends Phaser.Scene {
     this.launch = data.launch ?? null;
     this.vsShowing = false;
     this.editOnly = !!data.edit && !this.launch;
-    this.settingsBtn = undefined;
     this.gearOwner = undefined;
-    this.mode = data.mode ?? data.config?.mode ?? 'vsAi';
-    if (data.config) {
-      this.difficulty = data.config.difficulty;
-      this.formation = data.config.formation === '1' ? '3' : data.config.formation;
-      this.allyControl = data.config.allyControl ?? 'all';
-      this.stageId = data.config.stageId;
-    }
-    this.slot = Phaser.Math.Clamp(data.slot ?? 0, 0, this.mode === 'practice' ? 0 : save.team.length - 1);
+    this.slot = Phaser.Math.Clamp(data.slot ?? 0, 0, save.team.length - 1);
     this.modal = null;
     const storyId = this.launch?.config.story?.stageId;
-    this.storyDesign = storyId ? storyStage(storyId)?.design : undefined;
-    this.keyMeter = undefined;
-    this.keyGlows = { grid: [], slots: [], meter: [] };
+    this.foeArmor = storyId && !this.editOnly ? stageArmor(storyId) : [];
+    this.armorBar = undefined;
   }
 
   preload() {
@@ -228,8 +182,8 @@ export class SelectScene extends Phaser.Scene {
     if (this.editOnly) partyTabs(this, 'Select', () => this.scene.start('Training', { back: this.returnData() }));
     else headerBar(
       this,
-      this.mode === 'vsAi' ? '編成' : '編成（練習）',
-      this.mode === 'vsAi' ? '上の枠へドラッグで交代・左右に払って並べ替え' : 'リーダーの枠へドラッグして練習',
+      '編成',
+      '上の枠へドラッグで交代・左右に払って並べ替え',
     );
     menuDock(this, { returnData: () => this.returnData() });
     this.drawWallet();
@@ -304,10 +258,10 @@ export class SelectScene extends Phaser.Scene {
       // 相手は決まっている：設定ボタンの代わりに、どこへ出陣するかを出す
       const lg = this.add.graphics();
       drawCard(lg, 230, 646, 380, 62, 'SR');
-      // 攻略のかぎがあるステージは、名前を左へ寄せて右にかぎの絵を並べる（DECISIONS 680）
-      const keyed = !!this.keyCheck();
-      const tx = keyed ? KEY_UI.titleX : 420;
-      const room = keyed ? KEY_UI.titleRoom : 360;
+      // 守りの固い敵がいる面は、名前を左へ寄せて右に印を並べる
+      const keyed = this.foeArmor.length > 0;
+      const tx = keyed ? ARMOR_UI.titleX : 420;
+      const room = keyed ? ARMOR_UI.titleRoom : 360;
       const fit = (t: Phaser.GameObjects.Text) => (t.width > room ? t.setScale(room / t.width) : t);
       fit(textJP(this, tx, 662, this.launch.title, 20, COLORS.yellow).setOrigin(0.5, 0.5).setName('launch-title'));
       fit(textJP(this, tx, 690, this.launch.sub, 14, COLORS.text).setOrigin(0.5, 0.5));
@@ -317,8 +271,6 @@ export class SelectScene extends Phaser.Scene {
       this.add.image(292, 676, 'training').setDisplaySize(60, 60);
       textJP(this, 338, 676, n ? '新しい閃き ×' + n + '　上の「訓練」で確認' :
         '訓練中 ' + active + ' / ' + trainingSlots(save), 20, n ? COLORS.yellow : COLORS.text).setOrigin(0, .5);
-    } else if (this.mode === 'vsAi' && !this.editOnly) {
-      this.settingsBtn = new NeonButton(this, 420, 676, { w: 380, h: 62, label: '戦闘の設定', sub: ' ', size: 22, accent: COLORS.cyan, onPress: () => this.openSettings() }).setName('battle-settings');
     }
     const story = this.launch?.config.story;
     const stage = story && storyStage(story.stageId);
@@ -337,18 +289,7 @@ export class SelectScene extends Phaser.Scene {
     } else {
       new NeonButton(this, 1130, 676, { w: 260, h: 66, label: '出陣', commitOnUp: true, sub: stage ? '★ '+valleyGoal(stage)+'秒以内' : this.launch?.config.dailyEvent ? '挑戦回数を1回使用' : 'いざ冒険へ', primary: true, size: 28, accent: COLORS.red, icon: menuIconKey('gate'), onPress: () => this.start() }).setName('sortie');
     }
-    // 攻略のかぎの印（出陣ボタンより上に描く）と、光の明滅（DECISIONS 680）
-    if (this.storyDesign?.keys.length && !this.editOnly) {
-      this.keyMeter = this.add.container(0, 0).setName('key-meter');
-      const phase = { v: 0 };
-      this.tweens.add({
-        targets: phase, v: 1, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.inOut',
-        onUpdate: () => {
-          const a = 0.4 + 0.6 * phase.v;
-          for (const list of [this.keyGlows.grid, this.keyGlows.slots, this.keyGlows.meter]) for (const o of list) o.setAlpha(a);
-        },
-      });
-    }
+    if (this.foeArmor.length) this.armorBar = this.add.container(0, 0).setName('foe-armor');
 
     const kb = this.input.keyboard;
     kb?.on('keydown-ENTER', () => !this.modal && (this.editOnly ? back() : this.start()));
@@ -368,7 +309,7 @@ export class SelectScene extends Phaser.Scene {
   /** ストーリー1章の出陣前：強化 → 編成 → 装備 → 装備強化 を1つずつ案内する */
   private startTutorial() {
     const stageId = this.launch?.config.story?.stageId;
-    if (!stageId || this.mode !== 'vsAi') return;
+    if (!stageId) return;
     const rng = new Rng(Date.now());
     const title = (n: string) => `はじめての案内：${n}`;
     const finish = (step: 'levelup' | 'team' | 'equip' | 'enhance', outro?: string) => () => {
@@ -515,9 +456,6 @@ export class SelectScene extends Phaser.Scene {
   private synergyBtn!: NeonButton;
   private updateSynergy() {
     if (!this.synergyBtn) return;
-    const vs = this.mode !== 'practice';
-    this.synergyBtn.setVisible(vs);
-    if (!vs) return;
     const count = partyHints(save.team.map(t => t.tank)).length;
     this.synergyBtn.label.setText(count ? '仲間との相性　' + count + '組' : '仲間との相性');
   }
@@ -632,112 +570,43 @@ export class SelectScene extends Phaser.Scene {
     this.updateSynergy();
     this.drawSlots();
     this.drawGrid();
-    this.updateSettingsLabel();
-    this.drawKeyMeter();
+    this.drawArmorBar();
   }
 
-  // ---------- 攻略のかぎ（ストーリー。DECISIONS 680） ----------
+  // ---------- 敵の守り（ストーリー。DECISIONS 752） ----------
 
-  /** 今の3人でのかぎのそろい具合（ストーリー以外・かぎの無いステージは null） */
-  private keyCheck() {
-    if (this.editOnly || this.mode === 'practice') return null;
-    return storyKeyCheck(this.storyDesign, save.team.map((t) => t.tank));
+  /** 出陣先の敵の守りのうち、その英雄の技が向くものの印を並べる */
+  private armorFits(c: Phaser.GameObjects.Container, tank: TankId, x: number, y: number, ui: { step: number; size: number }, name: string) {
+    this.foeArmor.filter((k) => heroBreaks(tank).includes(k))
+      .forEach((k, i) => c.add(armorMark(this, x, y + i * ui.step, k, ui.size).setName(`${name}-${k}`)));
   }
 
-  /** その英雄が使えるこのステージのかぎ（無ければ undefined） */
-  private keyOf(tank: TankId): { key: StoryKey; must: boolean } | undefined {
-    const d = this.storyDesign;
-    if (!d || this.editOnly || this.mode === 'practice') return undefined;
-    const keys = heroStoryKeys(tank, d.keys);
-    return keys.length ? { key: keys[0], must: !!d.must } : undefined;
-  }
-
-  /** カード・枠の左側の印：かぎの絵。必須のかぎは後ろで橙に光る（文字は出さない） */
-  private keyBadge(c: Phaser.GameObjects.Container, x: number, y: number, size: number, fit: { key: StoryKey; must: boolean }, glows: Phaser.GameObjects.Graphics[], name: string) {
-    if (fit.must) {
-      const glow = this.add.graphics();
-      drawSoftGlow(glow, x, y, size * 0.7, KEY_UI.glow, 0.9);
-      c.add(glow);
-      glows.push(glow);
-    }
-    const icon = storyKeyIcon(this, x, y, fit.key, fit.must ? size : size - 4).setName(name);
-    if (!fit.must) icon.setAlpha(0.9);
-    c.add(icon);
-  }
-
-  /** 出陣先の札の右：ステージのかぎの絵と ○×（今の3人で使えるか）。出陣ボタンの右上にも必須のかぎの印 */
-  private drawKeyMeter() {
-    const c = this.keyMeter;
+  /** 出陣先の札の右：敵の守りの印と、向いている仲間が編成にいるかの✓。押すと説明 */
+  private drawArmorBar() {
+    const c = this.armorBar;
     if (!c) return;
     c.removeAll(true);
-    this.keyGlows.meter = [];
-    const chk = this.keyCheck();
-    if (!chk || !this.launch) return;
-    const n = chk.keys.length;
-    const step = Math.min(KEY_UI.step, 150 / n);
-    const { meterX: mx, meterY: my } = KEY_UI;
-    const left = mx - (n * step) / 2 - 4;
-    const w = n * step + 8;
-    if (chk.must) {
-      // 必須：そろえば緑、そろわなければ赤く明滅（出陣はできる。案内だけ）
-      const bg = this.add.graphics();
-      bg.fillStyle(chk.ok ? 0x5ad070 : 0xff5a4a, chk.ok ? 0.24 : 0.4).fillRoundedRect(left, my - 26, w, 52, 14);
-      c.add(bg);
-      if (!chk.ok) this.keyGlows.meter.push(bg);
-    }
-    chk.keys.forEach((k, i) => {
-      const cx = mx + (i - (n - 1) / 2) * step;
-      const has = chk.covered.includes(k);
-      const icon = storyKeyIcon(this, cx, my, k, Math.min(KEY_UI.icon, step - 6)).setName(`key-${k}`);
-      if (!has) {
-        icon.setAlpha(0.42);
-        if (icon instanceof Phaser.GameObjects.Image) icon.setTint(0x8a8a9a);
-      }
-      c.add(icon);
-      // ○：使える仲間がいる。×：必須なのに誰もいない。必須でないかぎは、いなければ印なし（暗いだけ）
-      if (has || !chk.ok) {
-        const m = this.add.graphics().setName(`key-${k}-${has ? 'ok' : 'ng'}`);
-        drawCheckMark(m, cx + 16, my + 16, 10, has);
-        c.add(m);
-      }
-    });
-    if (chk.must) {
-      const key = chk.covered[0] ?? chk.keys[0];
-      const g = this.add.graphics();
-      if (!chk.ok) {
-        drawSoftGlow(g, KEY_UI.sortieX, KEY_UI.sortieY, 26, 0xff5a4a, 0.9);
-        this.keyGlows.meter.push(g);
-      }
-      c.add(g);
-      c.add(storyKeyIcon(this, KEY_UI.sortieX, KEY_UI.sortieY, key, 32).setName('sortie-key'));
-      const m = this.add.graphics().setName(chk.ok ? 'sortie-key-ok' : 'sortie-key-ng');
-      drawCheckMark(m, KEY_UI.sortieX + 13, KEY_UI.sortieY + 12, 9, chk.ok);
+    const n = this.foeArmor.length, { x: mx, y: my, step, icon } = ARMOR_UI;
+    const covered = (k: ArmorKind) => save.team.some((t) => heroBreaks(t.tank).includes(k));
+    this.foeArmor.forEach((k, i) => {
+      const x = mx + (i - (n - 1) / 2) * step, has = covered(k);
+      c.add(armorMark(this, x, my, k, icon).setAlpha(has ? 1 : 0.6).setName(`armor-${k}`));
+      if (!has) return;
+      const m = this.add.graphics().setName(`armor-${k}-ok`);
+      drawCheckMark(m, x + 14, my + 14, 9);
       c.add(m);
-    }
-    // タップでかぎの説明を大きく読む（向いている仲間の名前つき）
-    const z = this.add.zone(left + w / 2, my, w, 56).setInteractive({ useHandCursor: true }).setName('key-meter-zone');
+    });
+    const z = this.add.zone(mx, my, n * step + 8, 56).setInteractive({ useHandCursor: true }).setName('foe-armor-zone');
     z.on('pointerup', (p: Phaser.Input.Pointer) => {
       if (p.getDistance() > 12 || this.modal || this.vsShowing) return;
-      const now = this.keyCheck();
-      if (!now) return;
-      const owned = new Set(save.units.map((u) => u.tank));
-      const lines = now.keys.map((k) => {
-        const mark = now.covered.includes(k) ? '○' : !now.ok ? '×' : '・';
-        const fits = STORY_KEYS[k].heroes.filter((id) => owned.has(id)).map((id) => TANKS[id].name);
-        return `${mark} ${STORY_KEYS[k].name}：${STORY_KEYS[k].text}\n　　向いている仲間：${fits.length ? fits.join('・') : 'まだいない'}`;
+      const owned = [...new Set(save.units.map((u) => u.tank))];
+      const lines = this.foeArmor.map((k) => {
+        const fits = owned.filter((id) => heroBreaks(id).includes(k)).map((id) => TANKS[id].name);
+        return `${covered(k) ? '○' : '・'} ${ARMORS[k].name}：${ARMORS[k].tip}\n　　向いている仲間：${fits.length ? fits.join('・') : 'まだいない'}`;
       });
-      const foot = now.must ? 'どれか1つを使える仲間を入れよう（光る印の仲間）' : 'いると楽になります（印のついた仲間）';
-      openZoomText(this, now.must ? '攻略のかぎ（必須）' : '攻略のかぎ', [...lines, '', foot].join('\n'));
+      openZoomText(this, '敵の守り', lines.join('\n'));
     });
     c.add(z);
-  }
-
-  private updateSettingsLabel() {
-    if (!this.settingsBtn) return;
-    const d = DIFFICULTIES.find((x) => x.id === this.difficulty)!.label;
-    const f = FORMATIONS.find((x) => x.id === this.formation)!.label;
-    const st = this.stageId === 'random' ? 'ランダム' : STAGES.find((s) => s.id === this.stageId)?.name ?? '';
-    this.settingsBtn.sub?.setText(`${d}・敵${f}・${st}`);
   }
 
   // ---------- 編成の枠 ----------
@@ -813,8 +682,7 @@ export class SelectScene extends Phaser.Scene {
   private drawSlots() {
     const c = this.slots;
     c.removeAll(true);
-    this.keyGlows.slots = [];
-    const count = this.mode === 'practice' ? 1 : TEAM_SIZE;
+    const count = TEAM_SIZE;
     for (let i = 0; i < TEAM_SIZE; i++) {
       const s = save.team[i];
       const unit = unitOfSlot(save, s);
@@ -863,8 +731,7 @@ export class SelectScene extends Phaser.Scene {
       c.add(textJP(this, x + 140, y + 52, `Lv${unitLevel(unit)}`, 18, COLORS.text));
       c.add(starRow(this, x + 196, y + 52, unit.stars, 22));
       heroTypeIcon(this, s.tank, x + 25, y + 24, 38, c);
-      const fit = active ? this.keyOf(s.tank) : undefined;
-      if (fit) this.keyBadge(c, x + KEY_UI.slot.dx, y + KEY_UI.slot.dy, KEY_UI.slot.size, fit, this.keyGlows.slots, `keyfit-slot-${i}`);
+      this.armorFits(c, s.tank, x + ARMOR_UI.slot.dx, y + ARMOR_UI.slot.dy, ARMOR_UI.slot, `armorfit-slot-${i}`);
       if (!active) c.add(textJP(this, x + w - 12, y + 10, '練習では出ない', 15, COLORS.dim).setOrigin(1, 0));
       // 手動／オート（キャラごと。周回はオート、ボスは手動など。戦闘中も下の一覧を押すと切り替えられる。DECISIONS 335）
       else {
@@ -935,7 +802,6 @@ export class SelectScene extends Phaser.Scene {
   private drawGrid() {
     const c = this.grid;
     c.removeAll(true);
-    this.keyGlows.grid = [];
     const cur = save.team[this.slot].unit;
     const list = this.pages[this.page];
     list.forEach((u, i) => {
@@ -946,15 +812,6 @@ export class SelectScene extends Phaser.Scene {
       const sel = u.uid === cur;
       const slotNo = inTeam(save, u.uid);
       const col = RARITY_COLOR[def.rarity];
-      const fit = this.keyOf(id);
-      if (fit?.must) {
-        // 必須のかぎに合う仲間：カードの外側がふんわり橙に光る（線の枠ではなく塗り。DECISIONS 680）
-        const halo = this.add.graphics();
-        halo.fillStyle(KEY_UI.glow, 0.16).fillRoundedRect(x - 6, y - 6, CARD.w + 12, CARD.h + 12, 15);
-        halo.fillStyle(KEY_UI.glow, 0.26).fillRoundedRect(x - 3, y - 3, CARD.w + 6, CARD.h + 6, 12);
-        c.add(halo);
-        this.keyGlows.grid.push(halo);
-      }
       const g = this.add.graphics();
       drawCard(g, x, y, CARD.w, CARD.h, def.rarity, { selected: sel, pedestal: { x: x + 62, y: y + CARD.h - 10, w: 100 } });
       c.add(g);
@@ -978,10 +835,10 @@ export class SelectScene extends Phaser.Scene {
       if (name.width > 111) name.setScale(111 / name.width, 1);
       c.add(name);
       heroTypeIcon(this, id, x + 24, y + 23, 36, c);
-      if (fit) this.keyBadge(c, x + KEY_UI.card.dx, y + KEY_UI.card.dy, KEY_UI.card.size, fit, this.keyGlows.grid, `keyfit-${id}`);
+      this.armorFits(c, id, x + ARMOR_UI.card.dx, y + ARMOR_UI.card.dy, ARMOR_UI.card, `armorfit-${id}`);
       c.add(starRow(this, x + 116, y + CARD.h - 60, u.stars, 18));
       c.add(textJP(this, x + 117, y + CARD.h - 32, `Lv${unitLevel(u)}`, 16, COLORS.dim));
-      const hint = slotNo < 0 && this.mode !== 'practice' ? pairHint(save.team[this.slot].tank, id) : undefined;
+      const hint = slotNo < 0 ? pairHint(save.team[this.slot].tank, id) : undefined;
       if (hint) {
         const width = Math.max(62, hint.title.length * 16 + 12);
         g.fillStyle(0x10392a, 0.98).fillRoundedRect(x + 228 - width, y + 110, width, 26, 9);
@@ -1013,11 +870,9 @@ export class SelectScene extends Phaser.Scene {
       dots.fillStyle(this.page === i ? COLORS.yellow : 0xd2c2d8, 0.95).fillRoundedRect(x - width / 2, 266, width, 5, 2);
     }
     c.add(dots);
-    if (this.mode !== 'practice') {
-      const name = TANKS[save.team[this.slot].tank].name;
-      c.add(textJP(this, 1020, 617, '緑の札は' + name + 'と相性のよい仲間', 18, COLORS.green)
-        .setOrigin(0.5).setStroke('#17122b', 4).setName('synergy-focus'));
-    }
+    const name = TANKS[save.team[this.slot].tank].name;
+    c.add(textJP(this, 1020, 617, '緑の札は' + name + 'と相性のよい仲間', 18, COLORS.green)
+      .setOrigin(0.5).setStroke('#17122b', 4).setName('synergy-focus'));
   }
 
   // ---------- モーダル ----------
@@ -2430,56 +2285,15 @@ export class SelectScene extends Phaser.Scene {
     root.add(new NeonButton(this, 640, py + 336, { w: 200, h: 46, label: '閉じる', size: 20, accent: COLORS.magenta, onPress: close }).setName('reforge-close'));
   }
 
-  /** 戦闘の設定：難易度・敵・味方の操作・ステージ */
-  private openSettings() {
-    const { c, x, y } = this.openModal('戦闘の設定');
-    const row = <T extends string>(ry: number, label: string, items: { id: T; label: string }[], get: () => T, set: (v: T) => void, bw: number, prefix: string, bh = 64) => {
-      c.add(textJP(this, x + 40, ry - 14, label, 22, COLORS.dim));
-      const btns: NeonButton[] = [];
-      items.forEach((it, k) => {
-        const b = new NeonButton(this, x + 230 + bw / 2 + k * (bw + 12), ry, {
-          w: bw,
-          h: bh,
-          label: it.label,
-          size: bh < 64 ? 19 : 21,
-          onPress: () => {
-            set(it.id);
-            btns.forEach((bb, j) => bb.setSelected(items[j].id === it.id));
-            this.updateSettingsLabel();
-          },
-        }).setName(`${prefix}-${it.id}`);
-        b.setSelected(get() === it.id);
-        btns.push(b);
-        c.add(b);
-      });
-    };
-    row(y + 130, '難易度', DIFFICULTIES, () => this.difficulty, (v) => (this.difficulty = v), 200, 'diff');
-    row(y + 230, '敵', FORMATIONS.map((f) => ({ id: f.id, label: f.label })), () => this.formation, (v) => (this.formation = v), 160, 'enemy');
-    row(y + 330, '味方', ALLY, () => this.allyControl, (v) => (this.allyControl = v), 240, 'ally');
-    // ステージ：ランダム・はじめ向け（高低差が少ない）・通常の順に、1段4つずつ
-    const stages = [{ id: 'random', label: 'ランダム' }, ...[...EASY_STAGES, ...NORMAL_STAGES].map((s) => ({ id: s.id, label: s.name }))];
-    for (let k = 0; k * 4 < stages.length; k++) row(y + 416 + k * 62, k === 0 ? 'ステージ' : '', stages.slice(k * 4, k * 4 + 4), () => this.stageId, (v) => (this.stageId = v), 186, 'stage', 54);
-    // ステージは何段かに分けたので、選択表示をすべての段で揃える
-    const all = c.list.filter((o) => (o as Phaser.GameObjects.GameObject).name?.startsWith('stage-')) as NeonButton[];
-    for (const b of all) {
-      b.on('pointerdown', () => all.forEach((o) => o.setSelected(o.name === `stage-${this.stageId}`)));
-    }
-    c.add(new NeonButton(this, 640, y + 630, { w: 260, h: 56, label: '決定', size: 24, accent: COLORS.cyan, onPress: () => this.closeModal() }).setName('settings-ok'));
-  }
-
   private start() {
     audio.resume();
     audio.select();
-    const f = FORMATIONS.find((x) => x.id === this.formation)!;
+    if (!this.launch) return;
     const config: BattleConfig = {
-      mode: this.mode,
+      difficulty: 'normal',
+      enemyCount: 0,
+      ...this.launch.config,
       team: save.team.map((s) => ({ tankId: s.tank, pilotId: s.pilot, unitUid: s.unit, gearMods: slotGearMods(save, s) })),
-      allyControl: this.allyControl,
-      difficulty: this.difficulty,
-      formation: this.mode === 'practice' ? '1' : this.formation,
-      enemyCount: this.mode === 'practice' ? 1 : f.count,
-      stageId: this.stageId,
-      ...(this.launch?.config ?? {}),
     };
     if (config.event?.limited && liveOps().event?.id !== config.event.limited) {
       this.scene.start('EventHub');
@@ -2498,13 +2312,7 @@ export class SelectScene extends Phaser.Scene {
       showVsCurtain(this, { myIds, myName: playerName(save), opIds: (config.enemies ?? []).map((e) => e.tankId), opName: arena.name, gate: arena.gate !== undefined }, () => { this.vsShowing = false; void launchValley(this, config); });
       return;
     }
-    // ストーリー・イベントは見下ろし戦闘（DECISIONS 716・750）
-    if (valleyMode(config)) { void launchValley(this, config); return; }
-    if (config.event?.limited && liveOps().event?.id !== config.event.limited) {
-      this.scene.start('EventHub');
-      return;
-    }
-    this.scene.start('Battle', { config });
+    void launchValley(this, config);
   }
   private vsShowing = false;
 }

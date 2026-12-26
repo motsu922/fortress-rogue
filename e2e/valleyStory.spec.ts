@@ -73,7 +73,7 @@ test('ストーリーの会話→編成→途中離脱→見下ろしで勝利�
   await go('Result');
   await tap(page,'Select','sortie');
   await expect(page.locator('#valley-trial')).toHaveCount(1);
-  expect(await page.evaluate(()=>(window as GameWindow).__game.scene.isActive('Battle'))).toBe(false);
+  expect(await page.evaluate(()=>!!(window as GameWindow).__game.scene.getScene('Battle'))).toBe(false);
   expect((await read(page))?.gems).toBe(after?.gems);
   expect(errors).toEqual([]);
 });

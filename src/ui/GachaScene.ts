@@ -37,7 +37,7 @@ import { atkValue, skillStats, statSkillText } from './skillInfo';
 import { styledWeapons } from '../data/basicStyles';
 import { cooldownTurns } from '../data/turns';
 import { DEFAULT_DELAYS } from '../data/delays';
-import { RED_STAR_SKILL } from '../core/battle';
+import { RED_STAR_SKILL } from '../data/skillLevels';
 import { evoName, evolutionPlan, evolutionText, evolvedWeapons, signatureOf } from '../data/evolutions';
 import { AWAKEN_ATK, AWAKEN_HP } from '../combat/loadout';
 import { walletBar } from './currency';
@@ -151,7 +151,7 @@ export class GachaScene extends Phaser.Scene {
   }
 
   private toSelect(hero?: SelectEntry['hero']) {
-    const data: SelectEntry = this.back.scene === 'Select' ? this.back.data ?? {} : { mode: 'vsAi', edit: true };
+    const data: SelectEntry = this.back.scene === 'Select' ? this.back.data ?? {} : { edit: true };
     this.scene.start('Select', { ...data, hero });
   }
 

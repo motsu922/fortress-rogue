@@ -20,3 +20,13 @@ export function swellDef(d: TankDef, level: number): TankDef {
   const s = swellOf(level);
   return { ...d, maxHp: Math.round(d.maxHp * s), firepower: d.firepower * s, ...(d.defense ? { defense: Math.round(d.defense * s) } : {}) };
 }
+
+/** レベル1つごとの最大HP・攻撃力の上がり幅（DECISIONS 247）。`swellDef` はこの後に掛ける */
+export const LEVEL_HP = 0.015;
+export const LEVEL_ATK = 0.01;
+/** 英雄のレベルを性能に足す（Lv1 はそのまま）。編成の画面の性能の表示にも使う */
+export function applyLevel<T extends { maxHp: number; firepower: number }>(def: T, level: number | undefined): T {
+  const k = Math.max(0, (level ?? 1) - 1);
+  if (!k) return def;
+  return { ...def, maxHp: Math.round(def.maxHp * (1 + LEVEL_HP * k)), firepower: def.firepower * (1 + LEVEL_ATK * k) };
+}

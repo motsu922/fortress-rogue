@@ -39,6 +39,8 @@ interface MeadowOptions {
   loot?: LootOf;
   signal: AbortSignal;
   fps?: () => number;
+  /** 画質「低」：立体の背景をはじめから粗く描く */
+  light?: boolean;
   home?: () => void;
   backLabel?: string;
   stage?: ValleyStage;
@@ -50,7 +52,7 @@ const LOW_HP = .3;
 /** public/ui/valley の部品。切り出しは tools/sprites/cut_valley_ui.py */
 const UI_ART = ['gauge','card','portrait','tile','round','cost','red','purple','hp','plate'];
 /** 単体版とホームの試遊で、同じ戦場・操作・ダメージ表示を使う。 */
-export async function mountMeadow({ root, valley, sound, signal, home, fps, stage, backLabel, finish, loot, orders = { styles: {}, skillAuto: false } }: MeadowOptions) {
+export async function mountMeadow({ root, valley, sound, signal, home, fps, light, stage, backLabel, finish, loot, orders = { styles: {}, skillAuto: false } }: MeadowOptions) {
   const byId = (id: string) => root.getElementById(id)!;
   const button = (id: string) => byId(id) as HTMLButtonElement;
   const field = byId('field') as HTMLCanvasElement;
@@ -462,12 +464,6 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     el.onpointerup = e => { if (touch?.id === e.pointerId) { if (swipe(e)) swiped = true; touch = undefined; } };
     el.onpointercancel = e => { if (touch?.id === e.pointerId) touch = undefined; };
   });
-  button('view').onclick = () => {
-    if (!(view instanceof ValleyView)) return;
-    view.wide = !view.wide;
-    button('view').classList.toggle('wide', view.wide);
-    setText(button('view'), view.wide ? '広' : '近');
-  };
 
   function action(key: string, id: number, down: boolean) {
     if (paused || battle.choosing || battle.state !== 'play') return;
@@ -625,6 +621,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     view.receive(far.length ? [...battle.events, ...far] : battle.events);
     battle.events.length = 0;
   }
+  if (light && view instanceof ValleyView) view.lighten();
   let frame = 0;
   function draw(now: number) {
     if (signal.aborted) return;
@@ -633,6 +630,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     if (limit && now - previous < 1000 / limit - 1) return;
     const dt = Math.min(.075, (now - previous) / 1000);
     previous = now;
+    if (started && !paused && view instanceof ValleyView) view.pace(dt, 1 / (limit || 60));
     // 手動の大技はフレーム間の指離しで決着することもある。
     if (battle.state !== 'play') {
       // 決着の演出をはさんでから結果へ（DECISIONS 717）。勝ちは最後の一撃に寄って決めポーズ、負けはやられた理由を出す。

@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { applyBattle, applyTreasure, buy, canHoldRelic, chooseRelic, newRun, openShop, reachable, sanitizeRun } from '../src/meta/expedition';
 import type { RunState } from '../src/meta/expedition';
-import { RELIC, RELICS, RELIC_LIST, applyRelics } from '../src/data/relics';
+import { RELICS, RELIC_LIST } from '../src/data/relics';
 import { TANKS } from '../src/data/tanks';
-import { Battle } from '../src/core/battle';
 
 const team = (['storm', 'vulcan', 'medic'] as const).map((t) => ({ tankId: t, pilotId: null }));
 /** そのマスまで進めた形にする（道の検査を通す） */
@@ -86,26 +85,6 @@ describe('秘宝（DECISIONS 463）', () => {
     expect(r.party[0].relics).toEqual(['glass_sword']);
     expect(r.party[1].relics).toEqual([]);
     expect(r.relicPick).toBeNull();
-  });
-
-  it('秘宝は持っている仲間の戦闘の性能だけを変える', () => {
-    const d = applyRelics(TANKS.storm, ['glass_sword', 'guide_ring']);
-    expect(d.firepower).toBeCloseTo(TANKS.storm.firepower * RELIC.glass.firepower);
-    expect(d.armor).toBeCloseTo(TANKS.storm.armor * RELIC.glass.taken);
-    expect(d.linkPadAdd).toBe(RELIC.linkPad);
-    const b = new Battle({
-      mode: 'vsAi',
-      stageId: 'canyon',
-      seed: 7,
-      units: [
-        { tankId: 'storm', team: 0, controller: 'human', name: 'A', relics: ['vampire_fang', 'alchemy_tome'] },
-        { tankId: 'vulcan', team: 0, controller: 'human', name: 'B' },
-        { tankId: 'orc_warrior', team: 1, controller: 'ai', name: 'E' },
-      ],
-    });
-    expect(b.defOf(b.tanks[0]).killHeal).toBe(RELIC.killHeal);
-    expect(b.defOf(b.tanks[0]).reactBoost).toBe(RELIC.reactBoost);
-    expect(b.defOf(b.tanks[1]).killHeal).toBeUndefined();
   });
 
   it('どの秘宝にも名前と説明がある', () => {

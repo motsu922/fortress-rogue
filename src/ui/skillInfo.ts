@@ -2,7 +2,8 @@
 import { TEAM_PLAY } from '../data/synergies';
 import { CONTROL } from '../data/control';
 import { coverHeal, revivalRate } from '../data/skillLevels';
-import { GATE, NIGHT, SKILL_STEP, THROW_BUFF, TUNE_BOOST, TURRET, WRATH_BURST_MULT, lvBonus } from '../core/battle';
+import { GATE, NIGHT, THROW_BUFF, TUNE_BOOST, TURRET, WRATH_BURST_MULT, lvBonus } from '../data/skillNumbers';
+import { SKILL_STEP } from '../data/skillLevels';
 import { ABYSS_ARMY, FIELD_PULSE, HAIL } from '../data/weapons';
 import { GATE_METEOR } from '../physics/projectile';
 import type { WeaponDef, WeaponId } from '../data/weapons';

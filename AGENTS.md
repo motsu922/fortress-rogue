@@ -5,8 +5,8 @@ AI の開発エージェント（Codex など）が最初に読むファイル�
 ## 1. このゲーム
 
 - **ウィンクルクロニクル**：iPhone 向けの、見下ろしの戦場でオートで戦う仲間に、作戦と技を指示するファンタジーRPG。3人パーティ、ガチャで英雄を集めて育てる。横画面。
-- **戦闘の前提は見下ろし**（DECISIONS 739）。基本オートで、作戦と技を指示する（`src/scroll/`・`src/core/scrollBattle.ts`・`src/core/valley*.ts`）。横視点は廃止と決まり、どのモードからも入れない（DECISIONS 750・751）。対戦はオート専用で、技も作戦も指示できない。強さは `data/duel.ts` と `data/pvp.ts`、測定は `tools/balance/duel.sh`。新しい技・説明・調整は見下ろしだけを考える。技の説明は `src/data/skillText.ts`。横視点のコードは片付け中。
-- モード：ストーリー（2部＋第四部）、遠征（ローグライク）、ランク戦（AIライバル＋オンラインの守り）、4組の混戦・陣取り、デイリー・週替わりイベント、レア敵の大発生など。
+- **戦闘の前提は見下ろし**（DECISIONS 739）。基本オートで、作戦と技を指示する（`src/scroll/`・`src/core/scrollBattle.ts`・`src/core/valley*.ts`）。横視点の戦闘と混戦・陣取りは廃止し、コードも削除した（DECISIONS 750〜752）。対戦はオート専用で、技も作戦も指示できない。強さは `data/duel.ts` と `data/pvp.ts`、測定は `tools/balance/duel.sh`。新しい技・説明・調整は見下ろしだけを考える。技の説明は `src/data/skillText.ts`。戦闘の背景（`src/scroll/threeField.ts`）は粗く描いて拡大し、コマ落ちすると自動でさらに粗くする。視野は `src/scroll/valleyCamera.ts` の `FIT`。
+- モード：ストーリー（2部＋第四部）、遠征（ローグライク）、ランク戦（AIライバル＋オンラインの守り）、デイリー・週替わりイベント、レア敵の大発生など。
 - リポジトリ名・内部の型名（`Tank`・`Pilot` など）は旧タイトル FORTRESS ROGUE（戦車ゲーム）の名残。互換のため据え置き。
 - 開発者は有輝さん（日本語）。Mac も PC も無く、**スマホだけ**で確認している。確認は TestFlight の実機。UI の文言・説明は日本語、やさしい言葉で。
 
@@ -18,15 +18,16 @@ AI の開発エージェント（Codex など）が最初に読むファイル�
 
 | 場所 | 中身 |
 | --- | --- |
-| `src/core` `src/physics` `src/terrain` `src/combat` `src/turn` `src/ai` `src/meta` `src/data` | ロジック（Phaser・DOM に依存しない） |
+| `src/core` `src/physics` `src/terrain` `src/combat` `src/meta` `src/data` | ロジック（Phaser・DOM に依存しない） |
+| `src/scroll/` | 見下ろし戦闘の描画・操作（立体の背景は Three.js、キャラと演出は Canvas 2D） |
 | `src/data/` | 英雄・魔物・武器・ステージ・ガチャ・報酬などの数値（`heads.ts` 頭の範囲、`json/hit.json` 命中倍率、`gacha.ts`、`monetizeConfig.ts`、`spendLimit.ts` など） |
-| `src/ui/` | Phaser のシーン（`BattleScene` `HudScene` `SelectScene` `ShopScene` …）と UI 部品。狙いの操作は `aimFine.ts`・`HudScene`、敵・オートの狙いは `aiController.ts` |
+| `src/ui/` | Phaser のシーン（`SelectScene` `StoryScene` `ArenaScene` `ShopScene` …）と UI 部品。戦闘の起動は `valleyLaunch.ts` |
 | `src/rendering` `src/effects` `src/background` `src/audio` | 描画・演出・背景・音（Web Audio） |
 | `src/net` | オンライン対戦（Firebase） |
 | `src/platform` | iPhone アプリ側との橋渡し（広告・課金・保存など） |
 | `public/` | 画像・音（加工済み） |
 | `tools/` | 絵の切り出し・変換（`tools/sprites` `tools/art` `tools/portraits` …、Python）、リリースの確認（`tools/release`）、App Store Connect の状態（`tools/ci`） |
-| `tests/` | Vitest。`*.sim.test.ts` は AI どうしの対戦でバランスを測るもの |
+| `tests/` | Vitest |
 | `e2e/` | Playwright（ビルドしたものを開いて操作・スクショ） |
 | `docs/` | 設計判断・手順書・絵の注文書（`ART_PROMPTS_*.md`） |
 
@@ -44,7 +45,6 @@ npm run release:check  # 公開前のチェック一覧（✗ が 0 件で OK）
 ```
 
 - 変更のたびに `npm test` と `npm run build` を通してから送る。
-- `tests/zz_ffa_len.sim.test.ts` は `/dev/stdout` に書くので、環境によっては変更と関係なく失敗する（既知）。
 
 ### 難しさの測り方（DECISIONS 745）
 
@@ -72,15 +72,13 @@ npm run release:check  # 公開前のチェック一覧（✗ が 0 件で OK）
 
 ## 6. アーキテクチャの鉄則（変えない）
 
-1. **ロジックと描画の分離**：`src/core` `src/physics` `src/terrain` `src/combat` `src/turn` `src/ai` `src/meta` `src/data` は Phaser / Three.js / DOM に依存しない（Node の Vitest で動く）。
+1. **ロジックと描画の分離**：`src/core` `src/physics` `src/terrain` `src/combat` `src/meta` `src/data` は Phaser / Three.js / DOM に依存しない（Node の Vitest で動く）。
 2. **決定論**：戦闘ロジックの乱数は `core/rng.ts` のシード付き RNG。`Math.random()`・`Date.now()` は演出専用コードだけ。
 3. **固定タイムステップ**：物理は `data/balance.ts` の `FIXED_DT` 単位。
-4. **連続衝突判定**：弾は1ステップを `COLLISION_SUBSTEP`（0.75px）以下に分けて判定（すり抜け禁止）。
-5. **AI に特別な物理を与えない**：AI は戦闘と同じ `combat/shot.ts` の `advanceProjectiles` / `simulateShot` で弾道を予測する。
-6. **データ駆動**：英雄・武器・ディレイ・命中倍率・ステージは `src/data/` の定義で調整できること。新武器は `WeaponDef` の追加と（必要なら）`combat/weaponBehaviors.ts` への登録だけ。
-7. **記録可能性**：`BattleCommand`・シード・`BattleEvent` は `Battle` が記録し、リプレイで同じ結果になることをテストで担保。
-8. **メタ要素**（ガチャ・所持・通貨・課金上限）は `src/meta/` に純粋関数で、乱数は注入。実効性能は `combat/loadout.ts` の `effectiveTankDef` を通し、戦闘側は `battle.defOf(t)` を使う。
-9. 地形は `Terrain.serialize()` / `deserialize()` できるように保つ。
+4. **敵にも味方にも特別な規則を与えない**：オートの判断も `ScrollBattle` の同じ入力（作戦・技）を通す。
+5. **データ駆動**：英雄・技・敵・ステージは `src/data/` の定義で調整できること。
+6. **記録可能性**：同じ種と同じ入力なら同じ結果になることをテストで担保（`core/valleyReplay.ts`）。
+7. **メタ要素**（ガチャ・所持・通貨・課金上限）は `src/meta/` に純粋関数で、乱数は注入。実効性能は `combat/loadout.ts` の `effectiveTankDef` を通す。
 
 コーディング：TypeScript strict、`any` は原則なし。UI テキストは日本語。ドット絵はアンチエイリアス無し・整数倍拡大。
 
@@ -100,17 +98,12 @@ npm run release:check  # 公開前のチェック一覧（✗ が 0 件で OK）
 
 有輝さんが実機で試して OK を出すまでは仮。変えるときは DECISIONS に書く。
 
-- **TestFlight にまだ入っていない**：DECISIONS 514〜516（精密ボタンは狙っている時だけ、パワーメーター 1.3→1.8 秒、「離したら発射」と出ている間は離せば必ず撃つ）。開発版 `92d308b` まで。最後の TestFlight は `d1d3a39`（513 まで）。
-- 狙いの操作（502・503・507・511〜516）：微調整の効き方、真っ直ぐな弾の届く距離と強さの関係、精密狙いの入り方と取り消し、`AIM_BTN_LINGER_MS`（2.5 秒）、`BattleScene.POWER_FILL_SEC`（1.8 秒）。
-- 頭のクリティカル：倍率 1.5（`json/hit.json` の `weakPoint`）、頭の範囲（`src/data/heads.ts`、474）、弾の進む向きで頭を判定（508）。雷の連鎖・使い魔の攻撃はクリティカルにしない（509）。
 - 録画の音の途切れ（「ブー」）の直し その2（513、受け渡しをいつも 25 ミリ秒）：端末でまだ確かめていない。
 - 遠征の報酬（473：伝説装備 15%・天井 12 など）、ストーリーの重要な敵のわざ（476）、新キャラ（イグニス・マグナ・ヒバナ・レオナ・ザカール・ドラクス・バルド・オルガ、480・497・506）、レア敵と大発生（478・499）、ヴァルゼス「深淵の軍勢」・セラフィナ「不死の聖域」（488）の数値はどれも仮。
 
 ## 9. 残っている課題
 
 - 録画の音：513 でも直らなければ、BGM と効果音を Web Audio から iPhone の AVAudioEngine に移す（Capacitor のプラグインを足して鳴らし方を移す大きな変更。513 の節に方針）。
-- ノエルの強さ：頭のクリティカルを直した後、ティア測定（`tests/balance_tier.sim.test.ts`）で S に入った。ノエルの特性（仲間が頭への一撃必殺を受けない）が効きすぎていないか確かめる。
-- 敵の AI（やさしい）が、ときどきおかしな方向に撃つ：やさしい AI の狙いのぶれが大きすぎるため。直すかは有輝さんに確かめる。
 
 ## 10. 絵と音
 
@@ -126,5 +119,5 @@ npm run release:check  # 公開前のチェック一覧（✗ が 0 件で OK）
 - SSRは、複数の敵・味方に作用する技か、単体に突出した火力を出す技を最低1つ持たせる。対象や条件を技の説明に明記し、`tests/ssrRoles.test.ts` に実際の戦闘定義で確認する検査を加える。
 
 - 新しいSSR英雄を追加するときは**通常攻撃を含む全技の専用アイコンと、大技に合わせた専用の強演出を必ず生成**し、ゲームに組み込む。アイコンは `src/data/icons.ts` の `HERO_ICON` と `ICON_IDS` に登録する。共通・仮アイコンで完了にしない。費用や生成枠の確認は10節の通り。
-- SSRの大技は本人の立ち絵のカットインと、技の内容・形・動きが分かる個別のBlenderアニメーションにする（`tools/art/skill_cinematics.py`）。通常版と軽量版を出力し、使用する英雄がいる戦闘だけ読み込む。R・SRの代表技にはキャラごとに異なる図案と動きを用意する（`src/ui/heroMarks.ts`）。レアリティ共通映像は背景光に使う。
+- SSRの大技は本人の立ち絵のカットインと、技の内容・形・動きが分かる個別のBlenderアニメーションにする（`tools/art/skill_cinematics.py`）。通常版と軽量版を出力し、使用する英雄がいる戦闘だけ読み込む。R・SRの代表技にはキャラごとに異なる図案と動きを用意する。レアリティ共通映像は背景光に使う。
 - 発動、キャラの動き、着弾・効果付与、ダメージ数字、音のタイミングを合わせる。暗転と演出は敵味方の後ろに置く。実際の戦闘で等速と倍速を確認し、終了後にカメラ・操作が戻ることをPlaywrightで検査する。

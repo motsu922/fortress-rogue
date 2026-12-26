@@ -4,16 +4,18 @@
  */
 import Phaser from 'phaser';
 import { loadChapterBoss } from '../rendering/chapterBoss';
-import { bossAimMode, bossArt, BOSS_ARTS } from '../data/bossArts';
+import { bossArt, BOSS_ARTS } from '../data/bossArts';
 import { menuDock, menuIconKey, uiIconOr } from './menuDock';
-import { RATE_COLOR, fitScale, rateSegments, rowWidth, shortPct } from './infoVisual';
+import { RATE_COLOR, fitScale, rateSegments, shortPct } from './infoVisual';
 import { hasPortrait } from '../data/portraits';
 import { portraitInBox, showPortraitFull } from './portrait';
-import { storyKeyIcon } from './storyKeyArt';
+import { armorMark } from './armorMark';
+import { ARMORS } from '../data/foeArmor';
+import { MID_BOSS } from '../data/midBosses';
+import { heroBreaks, stageArmor } from '../meta/stageArmor';
 import { audio } from '../audio/audio';
 import { REWARDS } from '../data/gacha';
-import { valleyGoal } from '../meta/valleyStory';
-import { storyTurnGoal } from '../data/swarm';
+import { stageMids, valleyGoal } from '../meta/valleyStory';
 import { storyGearRates } from '../meta/drops';
 import { PART_NAME, STORY, STORY_PARTS, STORY_REWARD, chapterOf, partOf, storyStage } from '../data/story';
 import type { StoryChapter, StoryStage } from '../data/story';
@@ -35,7 +37,6 @@ import { stageThumb } from './stageThumb';
 import { parchmentKey } from './parchment';
 import { FRAME_WINDOW, windowRect } from './frameWindow';
 import { getStage } from '../data/stages';
-import { STORY_KEYS, storyBattle, type StoryKey } from '../data/storyDesign';
 import type { Modal } from './widgets';
 
 const DIFF_LABEL = { easy: 'やさしい', normal: 'ふつう', hard: 'むずかしい' } as const;
@@ -490,96 +491,37 @@ export class StoryScene extends Phaser.Scene {
     const nameMax = foeIcon.x - 22 - (PX + 46);
     if (fieldName.width > nameMax) fieldName.setScale(nameMax / fieldName.width);
     c.add(fieldName);
-    const goal = storyTurnGoal(s.id, s.turnGoal, s.enemies);
-    // 攻略のかぎ（DECISIONS 426）：かぎのアイコンの札・向いている仲間の顔・（初回は）ボスの大技・ひとこと1行
-    const art = BOSS_ARTS[s.id];
-    const dz = s.design;
-    if (dz && (dz.keys.length || dz.hint)) {
-      const KY = IB + 46;
-      const box = this.add.graphics();
-      c.add(box);
-      const ROW = 36;
-      // かぎの札と仲間の顔を1列に並べ、入りきらなければ顔は次の列へ
-      const chips: { key?: StoryKey; icon: string; label: string }[] = dz.keys.length ? dz.keys.map((k) => ({ key: k, icon: '', label: STORY_KEYS[k].name })) : [{ icon: 'flag', label: '基本の練習' }];
-      const keyRow = this.add.container(PX + 10, KY + 6 + ROW / 2);
-      let kx = 0;
-      const chipG = this.add.graphics();
-      keyRow.add(chipG);
-      for (const ch of chips) {
-        const lt = textJP(this, 0, 0, ch.label, 16, dz.must ? 0xffc89a : COLORS.yellow).setOrigin(0, 0.5);
-        const w = 34 + lt.width + 12;
-        chipG.fillStyle(dz.must ? 0x5a2410 : 0x4a3012, 0.95).fillRoundedRect(kx, -16, w, 32, 16);
-        // 編成画面と同じかぎの絵（storyKeyArt）を使う
-        keyRow.add([ch.key ? storyKeyIcon(this, kx + 18, 0, ch.key, 26) : uiIconOr(this, ch.icon, kx + 18, 0, 26), lt.setPosition(kx + 34, 0)]);
-        kx += w + 6;
-      }
-      if (dz.must) {
-        // 「必須」：赤い札（枠線は引かない）
-        const mt = textJP(this, 0, 0, '必須', 16, 0xffffff).setOrigin(0.5);
-        chipG.fillStyle(0xc83a2a, 1).fillRoundedRect(kx, -14, mt.width + 16, 28, 14);
-        keyRow.add(mt.setPosition(kx + (mt.width + 16) / 2, 0));
-        kx += mt.width + 16 + 6;
-      }
-      const keyW = Math.max(0, kx - 6);
-      const fits = [...new Set(dz.keys.flatMap((k) => STORY_KEYS[k].heroes))].filter((id) => save.units.some((u) => u.tank === id)).slice(0, 4);
-      const FACE = 36;
-      const faceW = fits.length ? 30 + rowWidth(fits.map(() => FACE), 6) : 0;
-      const inner = PW - 20;
-      const oneRow = !fits.length || keyW + 14 + faceW <= inner;
-      keyRow.setScale(fitScale(keyW, inner));
-      c.add(keyRow);
-      let ry = KY + 6 + ROW + 6;
-      if (fits.length) {
-        const fy = oneRow ? KY + 6 + ROW / 2 : ry + ROW / 2;
-        const fx = oneRow ? PX + PW - 10 - faceW : PX + 10;
-        // 「仲間」の印（人のアイコン）＋顔。押すと一枚絵を大きく
-        c.add(uiIconOr(this, 'party', fx + 13, fy, 26));
-        fits.forEach((id, i) => {
-          const hx = fx + 30 + i * (FACE + 6);
-          const fg = this.add.graphics();
-          fg.fillStyle(0x0c0614, 0.85).fillRoundedRect(hx, fy - FACE / 2, FACE, FACE, 8);
-          fg.fillStyle(TANKS[id].rarity === 'SSR' ? 0xffd84d : TANKS[id].rarity === 'SR' ? 0xd77bff : 0x6ab0ff, 0.28).fillRoundedRect(hx, fy - FACE / 2, FACE, FACE, 8);
-          c.add(fg);
-          if (hasPortrait(id)) portraitInBox(this, c, id, hx + 2, fy - FACE / 2 + 2, FACE - 4, FACE - 4, { focusY: 0, zoom: 2.2, onTap: () => showPortraitFull(this, id) }).setName(`story-fit-${id}`);
-          else {
-            const u = unitImage(this, hx + FACE / 2, fy + FACE / 2 - 2, id, 0, 1);
-            u.setScale((FACE - 6) / Math.max(1, u.height));
-            c.add(u);
-          }
-        });
-        if (!oneRow) ry += ROW + 6;
-      }
-      // 初めての時だけ：ボスの大技（名前・狙い方の札・「一撃で½」）
-      if (stars === 0 && art) {
-        const bg = this.add.graphics();
-        bg.fillStyle(0x4a1010, 0.92).fillRoundedRect(PX + 10, ry, PW - 20, 30, 15);
-        bg.fillStyle(0xff5a4a, 1).fillCircle(PX + 26, ry + 15, 11);
-        c.add(bg);
-        c.add(textPX(this, PX + 26, ry + 15, '!', 14, 0xffffff).setOrigin(0.5));
-        const an = textJP(this, PX + 44, ry + 15, art.name, 16, 0xffc0b0).setOrigin(0, 0.5);
-        const mode = textJP(this, 0, ry + 15, bossAimMode(s.id), 16, 0xffffff).setOrigin(0.5);
-        const half = textJP(this, PX + PW - 20, ry + 15, '一撃で½', 16, COLORS.yellow).setOrigin(1, 0.5);
-        const hit = uiIconOr(this, 'swords', half.x - half.width - 16, ry + 15, 22);
-        const nameMaxW = hit.x - 16 - (mode.width + 16) - 8 - (PX + 44);
-        if (an.width > nameMaxW) an.setScale(nameMaxW / an.width);
-        const mx = PX + 44 + an.displayWidth + 8;
-        bg.fillStyle(0x8a2018, 1).fillRoundedRect(mx, ry + 4, mode.width + 16, 22, 11);
-        mode.setX(mx + (mode.width + 16) / 2);
-        c.add([an, mode, hit, half]);
-        ry += 30 + 6;
-      }
-      // ひとこと（最大2行。左の列の下に収まらなければ縮める）
-      const hint = art?.hint || dz.hint;
-      let bottom = ry;
-      if (hint) {
-        const ht = textJP(this, PX + 14, ry, hint, 16, COLORS.text, { wordWrap: { width: PW - 28 }, maxLines: 2 }).setOrigin(0, 0);
-        const room = y + 584 - ry;
-        if (ht.height > room) ht.setScale(room / ht.height);
-        c.add(ht);
-        bottom = ry + ht.displayHeight;
-      }
-      box.fillStyle(dz.must ? 0x3a160c : 0x2a1a0c, 0.82).fillRoundedRect(PX, KY, PW, Math.min(y + 590, bottom + 6) - KY, 10);
+    // 敵の守りと向いている仲間・ボスの大技・中ボスのひとこと（DECISIONS 752）
+    const armor = stageArmor(s.id), art = BOSS_ARTS[s.id];
+    const box = this.add.graphics();
+    c.add(box);
+    let ry = IB + 52;
+    for (const k of armor) {
+      const cy = ry + 17;
+      c.add([armorMark(this, PX + 26, cy, k, 28), textJP(this, PX + 48, cy, ARMORS[k].name + '　' + ARMORS[k].good, 16, COLORS.text).setOrigin(0, 0.5)]);
+      const fits = [...new Set(save.units.map((u) => u.tank))].filter((id) => heroBreaks(id).includes(k)).slice(0, 5);
+      fits.forEach((id, i) => {
+        const hx = PX + PW - 10 - (fits.length - i) * 37;
+        box.fillStyle(0x0c0614, 0.85).fillRoundedRect(hx, ry, 34, 34, 8);
+        if (hasPortrait(id)) portraitInBox(this, c, id, hx + 1, ry + 1, 32, 32, { focusY: 0, zoom: 2.2, onTap: () => showPortraitFull(this, id) }).setName(`story-fit-${k}-${id}`);
+        else {
+          const u = unitImage(this, hx + 17, ry + 32, id, 0, 1);
+          c.add(u.setScale(30 / Math.max(1, u.height)));
+        }
+      });
+      ry += 38;
     }
+    const notes = [...(art ? [`大技「${art.name}」　赤い予告の外へ逃げよう`] : []), ...stageMids(s.id).map((m) => `${MID_BOSS[m.id].name}：${MID_BOSS[m.id].intro}`)];
+    if (notes.length) {
+      const t = textJP(this, PX + 14, ry + 4, notes.join('\n'), 16, COLORS.text, { wordWrap: { width: PW - 28 }, lineSpacing: 3 }).setName('story-notes');
+      const room = y + 584 - ry;
+      if (t.height > room) t.setScale(room / t.height);
+      c.add(t);
+      ry += t.displayHeight + 8;
+    }
+    const back = this.add.graphics();
+    if (armor.length || notes.length) back.fillStyle(0x2a1a0c, 0.82).fillRoundedRect(PX, IB + 46, PW, ry - IB - 42, 10);
+    c.addAt(back, c.getIndex(box));
     // ★の条件：一つずつ台に載せる（取った★は金色）。文の代わりにアイコン（DECISIONS 681）
     c.add(inkTitle(sectionTitle(this, x + 520, y + 76, `★の条件（${stars} / 3）`, 440, INK)));
     for (let k = 0; k < 3; k++) {
@@ -602,10 +544,10 @@ export class StoryScene extends Phaser.Scene {
         for (let h = 0; h < 3; h++) drawHeart(rg, x + 580 + h * 22, cy, 9, 0xff5a6a);
         c.add(textJP(this, x + 650, cy, 'だれも倒れない', 20, tc).setOrigin(0, 0.5));
       } else {
-        // 目標のターン：砂時計＋大きな数
+        // 目標の秒数：砂時計＋大きな数
         c.add(uiIconOr(this, 'hourglass', x + 586, cy, 30));
-        const n = textPX(this, x + 608, cy, `${goal}`, 20, got ? COLORS.yellow : 0xffe8b0).setOrigin(0, 0.5).setStroke('#0a0610', 4).setName('story-goal');
-        c.add([n, textJP(this, n.x + n.width + 6, cy, 'ターン以内　／　見下ろし '+valleyGoal(s)+'秒以内', 16, tc).setOrigin(0, 0.5)]);
+        const n = textPX(this, x + 608, cy, `${valleyGoal(s)}`, 20, got ? COLORS.yellow : 0xffe8b0).setOrigin(0, 0.5).setStroke('#0a0610', 4).setName('story-goal');
+        c.add([n, textJP(this, n.x + n.width + 6, cy, '秒以内に勝つ', 20, tc).setOrigin(0, 0.5)]);
       }
       if (got) {
         // 達成：緑の丸にチェック
@@ -715,29 +657,16 @@ export class StoryScene extends Phaser.Scene {
         sub: s.name,
         back: { scene: 'Story', data: { chapter: this.chapter } },
         config: {
-          mode: 'vsAi',
           difficulty: s.difficulty,
-          formation: s.boss && TANKS[s.enemies[0].id]?.boss ? 'boss' : '3',
+          boss: !!(s.boss && TANKS[s.enemies[0].id]?.boss),
           enemyCount: s.enemies.length,
-          stageId: s.stageId,
-          // ステージの作り（DECISIONS 426）：敵の並び・足す地形・風（ボス戦は巣で戦う）
-          ...storyLaunch(s),
           story: { stageId: s.id },
-          rivals: undefined,
         },
       };
-      this.scene.start('Select', { mode: 'vsAi', launch });
+      this.scene.start('Select', { launch });
     };
     // 初めて挑むときだけ会話（2回目からは「会話を見る」で）
     if (storyStars(save, s.id) === 0) playDialogue(this, s.before, toSelect, s.id);
     else toSelect();
   }
-}
-
-/** ストーリーのステージの敵・地形・風（DECISIONS 426） */
-function storyLaunch(s: StoryStage) {
-  const bossStage = !!(s.boss && TANKS[s.enemies[0].id]?.boss);
-  const sb = storyBattle(s.id, bossStage ? 'lair' : s.stageId, s.enemies);
-  if (!sb) return { enemies: s.enemies.map((e) => ({ tankId: e.id, level: e.level, stars: e.stars })) };
-  return { enemies: sb.foes, field: sb.field, ...(sb.wind !== undefined ? { wind: sb.wind } : {}) };
 }

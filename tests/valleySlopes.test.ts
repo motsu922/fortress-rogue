@@ -6,7 +6,7 @@ import { VALLEY } from '../src/data/scroll';
 import { SLOPES, slopingField, TRIAL_FIELD } from '../src/data/valleySlopes';
 import { newSave } from '../src/meta/collection';
 import { makeValleyStage } from '../src/meta/valleyStory';
-import { groundLine, project, setZoom, unprojectTerrain, ZOOM, ZOOM_FAR, ZOOM_NEAR } from '../src/scroll/valleyCamera';
+import { FIT, groundLine, project, setZoom, unprojectTerrain, ZOOM } from '../src/scroll/valleyCamera';
 
 it('全72面の戦闘帯に連続した起伏があり、壁も独立した高台もない',()=>{
   const save=newSave();
@@ -29,7 +29,7 @@ it('斜面の両端、断面の継ぎ目、負の座標でも表示した位置�
     for(const key in SLOPES) {
       const t=slopingField(key);
       const {span,heights}=t.slope!;
-      for(const zoom of [ZOOM_NEAR,ZOOM_FAR]) {
+      for(const zoom of [FIT.min,FIT.max]) {
         setZoom(zoom);
         for(let x=-span;x<span*heights.length;x+=span/8) {
           for(const dx of [-450,0,450]) for(const depth of [VALLEY.front,-105,0,145,VALLEY.back]) {
@@ -49,7 +49,7 @@ it('ボス戦で手前いっぱいに移動しても、最も縦の短い画面�
   const before=ZOOM;
   let bottom=0;
   try {
-    for(const zoom of [ZOOM_FAR, ZOOM_NEAR, ZOOM_NEAR*1.16]) {
+    for(const zoom of [FIT.min, FIT.max, FIT.max*1.16]) {
       setZoom(zoom);
       for(const key in SLOPES) {
         const t=slopingField(key);

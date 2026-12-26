@@ -5,10 +5,10 @@ import { clamp, type Point } from '../core/scrollBattle';
 
 const {round}=Math;
 export const TILT = .53, FOCAL = 1420;
-/** 近い視界と広い視界（DECISIONS 717）。広いと遠くの敵まで見えて狙える。 */
-export const ZOOM_NEAR = 1.1, ZOOM_FAR = .84;
-/** 仲間の間の距離に合わせた寄り引きの範囲（DECISIONS 726） */
-const FIT = { min: .8, max: 1.28 };
+/** 倍率の基準。これより引いた分だけ、描く範囲を広げる */
+export const ZOOM_NEAR = 1.1;
+/** 仲間の間の距離に合わせた寄り引きの範囲（DECISIONS 726）。視野を広げるため前の約0.65倍まで引いた（DECISIONS 752） */
+export const FIT = { min: .58, max: .8 };
 /** 先頭の仲間が画面の中央、最後尾が左のエネルギーの柱の右に入る倍率。ahead は先頭から前の、必ず見せる物までの距離 */
 export const fitZoom = (spread: number, ahead = 0) => clamp(Math.min(REAR / (spread + 45), 570 / Math.max(1, ahead + 40)), FIT.min, FIT.max);
 export let ZOOM = ZOOM_NEAR;

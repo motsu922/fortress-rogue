@@ -85,9 +85,6 @@ button svg {width:55%;fill:currentColor}
 @media(orientation:portrait) {#turn {position:fixed;inset:0;background:#192541;display:grid;place-items:center}}
 
 /* DECISIONS 717：視界の切り替え、連鎖の立ち絵、決着の帯 */
-#tools #view {display:none}
-.valley #tools #view {display:block;font:bold 24px Arial;color:#c9f3ff}
-.valley #tools #view.wide {color:#ffe592;border-color:#ffda77}
 #cutin {position:absolute;right:0;top:120px;width:520px;height:230px;pointer-events:none;overflow:hidden;
   background:linear-gradient(100deg,transparent 8%,#ffd76ad0 9%,#ff8b3cd8 40%,#5b1f4ad8 100%);clip-path:polygon(12% 0,100% 0,100% 100%,0 100%);animation:cutin .9s ease-out forwards}
 #cutin img {position:absolute;right:40px;top:-30px;height:340px;filter:drop-shadow(0 4px 6px #2a0f2a)}
@@ -179,8 +176,6 @@ button svg {width:55%;fill:currentColor}
 /* 上の段 */
 .valley #tools button:not(#mode) {width:66px;height:66px;border:0;border-radius:0;background:var(--round) center/100% 100% no-repeat;box-shadow:none;image-rendering:pixelated}
 .valley #tools button:not(#mode) svg {width:42%;color:#fff6d8;filter:drop-shadow(0 2px 0 #1e0f14)}
-.valley #tools #view,.valley #tools #view.wide {place-content:center;font-size:25px;color:#fff6d8}
-.valley #tools #view {display:grid}
 .valley #tools #mode {width:178px;height:62px;padding:0;font-size:23px}
 /* 左上は残りの敵の数だけ（DECISIONS 735） */
 .valley :is(#route,#meter) {display:none}

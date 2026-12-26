@@ -5,7 +5,7 @@ import { GEAR_ENHANCE } from '../src/data/materials';
 import { enhanceSpent } from '../src/meta/gear';
 import { bankedGems, clearBonus, EXPEDITION, generateMap } from '../src/meta/expedition';
 import type { RunState } from '../src/meta/expedition';
-import { battleGems, battleReward } from '../src/meta/rewards';
+import { battleReward } from '../src/meta/rewards';
 
 /** 遠征1周を道なりに進んだときの金貨（戦闘・強敵・宝箱・ボス。商人と出来事は除く） */
 function runIncome(seed: number, depth: number): number {
@@ -44,12 +44,6 @@ describe('報酬のつり合い（ダイヤ＝召喚・金貨＝強化。DECISIO
     expect(g).toBeLessThan(clearBonus(1) * 0.3);
     expect(bankedGems({ ...run, over: 'victory' })).toBe(clearBonus(1));
   });
-  it('自由戦闘の1勝（普通）のダイヤは遠征1周の 1/30〜1/10。負けは0', () => {
-    const r = battleGems(true, 'normal') / clearBonus(1);
-    expect(r).toBeGreaterThan(1 / 30);
-    expect(r).toBeLessThan(1 / 10);
-    expect(battleGems(false, 'hard')).toBe(0);
-  });
   it('金貨：装備1つを +10 にするのは、遠征3〜5周か自由戦闘の5〜12勝ぶん', () => {
     let coins = 0;
     for (let p = 0; p < GEAR_ENHANCE.max; p++) coins += GEAR_ENHANCE.coinPerPlus * (p + 1);
@@ -57,7 +51,7 @@ describe('報酬のつり合い（ダイヤ＝召喚・金貨＝強化。DECISIO
     const runs = coins / avg(1);
     expect(runs).toBeGreaterThan(3);
     expect(runs).toBeLessThan(5);
-    const wins = coins / battleReward(true, 'normal', 3, { perfectHits: 1, kills: 3 });
+    const wins = coins / battleReward(true, 'normal', 3, { kills: 3 });
     expect(wins).toBeGreaterThan(5);
     expect(wins).toBeLessThan(12);
   });

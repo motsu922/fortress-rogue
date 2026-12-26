@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import type { PerformanceRow } from '../core/contrib';
-import type { TankState } from '../core/types';
+import type { ResultUnit } from '../core/types';
 import { PORTRAIT_FOCUS } from '../data/portraitFocus';
 import { PORTRAIT_H, PORTRAIT_W, portraitKey } from '../data/portraits';
 import { TANKS } from '../data/tanks';
@@ -10,7 +10,7 @@ import { loadPortrait } from './portrait';
 import { uiOffset } from './services';
 import { COLORS, sparkles, textJP } from './widgets';
 
-type Hero = PerformanceRow & Pick<TankState, 'defId'>;
+type Hero = PerformanceRow & Pick<ResultUnit, 'defId'>;
 type Ctx = CanvasRenderingContext2D;
 const TYPE = '"Hiragino Sans", "Yu Gothic", Meiryo, sans-serif';
 export const METRICS = [
@@ -141,7 +141,7 @@ function paintPanel(c: Ctx, hero: Hero, src: CanvasImageSource | undefined, i: n
   c.restore();
 }
 
-function paintFrame(c: Ctx, heroes: Hero[], cuts: number[], place: number) {
+function paintFrame(c: Ctx, heroes: Hero[], cuts: number[]) {
   const gold = c.createLinearGradient(0, 0, 0, 652);
   gold.addColorStop(0, '#aa623b');
   gold.addColorStop(.26, '#fffdd5');
@@ -162,7 +162,7 @@ function paintFrame(c: Ctx, heroes: Hero[], cuts: number[], place: number) {
   c.strokeStyle = '#3b1614';
   c.lineWidth = 6;
   c.lineJoin = 'round';
-  const title = place === 1 ? '優 勝' : '勝 利';
+  const title = '勝 利';
   c.strokeText(title, 640, 47);
   const foil = c.createLinearGradient(0, 24, 0, 74);
   foil.addColorStop(0, '#fffde1');
@@ -217,7 +217,7 @@ function statX(cuts: number[], i: number) {
 }
 
 /** 結果を表示するまで入力を1か所で受け、2回目以降のタップでは報酬を描き直さない。 */
-export function showVictory(scene: Phaser.Scene, team: readonly Pick<TankState, 'id' | 'defId'>[], rows: PerformanceRow[], place: number, hasRewards: boolean, next: () => void, blocked: () => boolean) {
+export function showVictory(scene: Phaser.Scene, team: readonly Pick<ResultUnit, 'id' | 'defId'>[], rows: PerformanceRow[], hasRewards: boolean, next: () => void, blocked: () => boolean) {
   const heroes = team.map(t => ({ ...rows.find(r => r.id === t.id)!, defId: t.defId }));
   const cuts = heroes.length === 3 ? [0, 410, 870, 1280] : heroes.map((_, i) => 1280 * i / heroes.length).concat(1280);
   const root = scene.add.container(0, 0).setName('victory-team');
@@ -239,7 +239,7 @@ export function showVictory(scene: Phaser.Scene, team: readonly Pick<TankState, 
       const src = scene.textures.exists(k) ? scene.textures.get(k).getSourceImage() as CanvasImageSource : undefined;
       paintPanel(c, hero, src, i, cuts, extra);
     });
-    paintFrame(c, heroes, cuts, place);
+    paintFrame(c, heroes, cuts);
     c.restore();
     texture.refresh();
   };

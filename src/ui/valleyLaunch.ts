@@ -28,7 +28,7 @@ export async function launchValley(scene: Phaser.Scene, config: BattleConfig) {
   if (!valleyMode(config) || scene.game.isPaused) return;
   const dk = config.dailyEvent;
   if (dk && new URLSearchParams(location.search).get('auto') !== '1') {
-    // ターン制の戦闘と同じく、始まりで入場の回数を払う（DECISIONS 470）
+    // 始まりで入場の回数を払う（DECISIONS 470）
     if (!dailyEventKinds().includes(dk.kind) || !spendDailyEvent(save)) { scene.scene.start('DailyEvent', { kind: dk.kind }); return; }
     persist();
     config = { ...config, dailyEvent: { ...dk, paid: true } };
@@ -55,7 +55,7 @@ export async function launchValley(scene: Phaser.Scene, config: BattleConfig) {
     if (config.dailyEvent) {
       const { killed, total } = valleyKills(game);
       for (let i = 0; i < total; i++) battle.tanks.push({ id: 100 + i, team: 1, defId: config.team[0].tankId, hp: 0, maxHp: 1, alive: i >= killed,
-        stats: { damageDealt: 0, damageTaken: 0, shots: 0, hits: 0, perfectHits: 0, terrainDestroyed: 0, links: 0, kills: 0 } });
+        stats: { damageDealt: 0, damageTaken: 0, links: 0, kills: 0 } });
     }
     scene.scene.start('Result', {
       config:{ ...config, seed, dropMultiplier }, battle, durationMs:game.time*1000, drops,

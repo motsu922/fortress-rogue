@@ -1,3 +1,4 @@
+import { pixelText } from './pixelDigits';
 import { clamp, type Body, type Enemy, type Point, type ScrollBattle, type ScrollEvent } from '../core/scrollBattle';
 import { animDefOf, type AnimName } from '../rendering/spriteSheets';
 import { type MeadowArt } from './assets';
@@ -260,7 +261,7 @@ export class MeadowView {
     }
     c.restore();
     this.numbers.draw(c, dt, p => ({ x: p.x - this.camera, y: this.ground - p.z }));
-    if (g.combo >= 5) this.text(g.combo + ' HIT', 1173, 170, 30, '#ffed90', '#722339');
+    if (g.combo >= 5) pixelText(this.ctx, g.combo + ' HIT', 1173, 160, 3, 'yellow');
   }
   protected anim(b: Body | Enemy, aim: boolean): AnimName {
     if (!b.hp) return 'death';

@@ -1,28 +1,12 @@
 import type { Hero, Enemy, Point } from '../core/scrollBattle';
-import { drawPopGlyphs, POP_CELL_H, POP_CELL_W, POP_CHARS, type PopPalette } from '../ui/popGlyphs';
+import { GLYPH_H, pixelBurst, pixelText, type PopPalette } from './pixelDigits';
 
-// 本編の PopNumber と同じ字形を Canvas から使用。単独版には Phaser を入れない。
 type Ctx = CanvasRenderingContext2D;
 type Target = Hero | Enemy;
 interface Popup {
   target: Target; age: number; elapsed: number; amount: number; shown: number; weak: boolean;
   /** 技のダメージか。true は大きく、false（通常攻撃）は控えめに出す（DECISIONS 725） */
   skill?: boolean;
-}
-const atlas = new Map<PopPalette, { canvas: HTMLCanvasElement; advances: number[] }>();
-function make(w: number, h: number) {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  return c;
-}
-function glyphs(palette: PopPalette) {
-  const prior = atlas.get(palette);
-  if (prior) return prior;
-  const canvas = make(POP_CELL_W * POP_CHARS.length, POP_CELL_H);
-  const advances = drawPopGlyphs(canvas.getContext('2d')!,make,palette).map(w => w.w * .82);
-  const sheet = { canvas, advances };
-  atlas.set(palette,sheet);
-  return sheet;
 }
 
 export function damageStyle(p: Popup) {
@@ -36,37 +20,8 @@ export function damageStyle(p: Popup) {
   return { palette, height, mini, crit, w, duration: mini ? 1.3 : crit ? 2.2 : 2 };
 }
 
-function digits(c: Ctx, n: number, palette: PopPalette, height: number) {
-  const sheet = glyphs(palette);
-  const indices = Array.from(String(n),Number);
-  let x = -.5 * indices.reduce((v,i) => v + sheet.advances[i], 0);
-  c.scale(height/120,height/120);
-  indices.forEach((i,j) => {
-    const width = sheet.advances[i];
-    c.save();
-    c.translate(x+width/2,0);
-    c.rotate(j % 2 ? .06 : -.06);
-    c.drawImage(sheet.canvas,i*POP_CELL_W,0,POP_CELL_W,POP_CELL_H,-POP_CELL_W/2,-POP_CELL_H/2,POP_CELL_W,POP_CELL_H);
-    c.restore();
-    x += width;
-  });
-}
-
-function burst(c: Ctx, radius: number, age: number) {
-  const scale = age < .09 ? age/.09*1.4 : age < .22 ? 1.4-(age-.09)/.13*.4 : 1+Math.sin(age*9)*.03;
-  c.save(); c.translate(0,2); c.scale(scale,scale);
-  c.rotate(age < .22 ? -.5+age/.22*.5 : Math.sin(age*3)*.04);
-  for (const [k,ink] of [[1.12,'#1a0604'],[1.04,'#d8301c'],[.9,'#ffd23a'],[.55,'#fff4a8']] as const) {
-    c.fillStyle = ink; c.beginPath();
-    for (let i=0;i<28;i++) {
-      const a = (i/14-.5) * Math.PI;
-      const r = radius * k * (i%2 ? .62 : 1) * (1+Math.sin(i*2.3)*(k===.55 ? .06 : .12));
-      c.lineTo(1.18*r*Math.cos(a),r*Math.sin(a));
-    }
-    c.closePath(); c.fill();
-  }
-  c.restore();
-}
+/** 高さから1ドットの大きさを決める。2より小さいと潰れて読めない */
+const unitOf = (height: number) => Math.max(2, Math.round(height / GLYPH_H));
 
 export class DamagePopups {
   private entries: Popup[] = [];
@@ -80,7 +35,7 @@ export class DamagePopups {
   /** 癖で増えたエネルギー。キャラの頭上に付いて動き、続けて増えたら「＋2」とまとめる */
   gain(hero: Point, n: number) {
     const prev = this.notes.get(hero), sum = prev && prev.age < .4 ? Number(prev.text.slice(1)) + n : n;
-    this.notes.set(hero, { at: hero, lift: 58, text: '＋' + sum, color: '#ffe15c', age: 0, size: 38 });
+    this.notes.set(hero, { at: hero, lift: 58, text: '+' + sum, color: '#ffe15c', age: 0, size: 38 });
   }
 
   add(target: Target, amount: number, weak: boolean, skill?: boolean) {
@@ -103,13 +58,14 @@ export class DamagePopups {
 
   draw(c: Ctx, dt: number, project: (at: Point) => { x: number; y: number }, bossLead = 0) {
     const occupied: { x: number; y: number; h: number }[] = [];
-    c.save(); c.imageSmoothingEnabled = true;
+    c.save();
     for (const [key, n] of this.notes) {
       const t = n.age += dt;
       if (t > 1.1) { this.notes.delete(key); continue; }
       const pos = project({ x: n.at.x, z: n.at.z + n.lift, depth: n.at.depth });
       if (pos.x < -42 || pos.x > 1322 || pos.y < 20) continue;
       c.save(); c.globalAlpha = Math.min(1, (1.1 - t) / .25);
+      if (n.text[0] === '+') { pixelText(c, n.text, pos.x, pos.y - 24 - t * 20, unitOf(n.size), 'yellow'); c.restore(); continue; }
       c.font = 'bold ' + n.size + 'px "DotGothic16", sans-serif'; c.textAlign = 'center'; c.lineWidth = n.size / 4; c.lineJoin = 'round';
       c.strokeStyle = '#2b2434'; c.fillStyle = n.color;
       c.strokeText(n.text, pos.x, pos.y - 14 - t * 20); c.fillText(n.text, pos.x, pos.y - 14 - t * 20);
@@ -140,8 +96,9 @@ export class DamagePopups {
       c.save(); c.globalAlpha = Math.min(1,(duration-t)/.35);
       const minY = boss ? 91+height*.5*scale : 60;
       c.translate(Math.round(x),Math.round(Math.max(minY,top-hop-rise)));
-      if (crit) burst(c,40+w*30,t);
-      digits(c,Math.round(p.shown),palette,height*(mini ? Math.min(scale,1.3) : scale));
+      const unit = unitOf(height*(mini ? Math.min(scale,1.3) : scale));
+      if (crit) pixelBurst(c, unit);
+      pixelText(c, String(Math.round(p.shown)), 0, 0, unit, palette);
       c.restore();
     }
     c.restore();

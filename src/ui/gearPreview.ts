@@ -1,5 +1,5 @@
 import { effectiveTankDef } from '../combat/loadout';
-import { applyLevel } from '../core/battle';
+import { applyLevel } from '../data/growth';
 import { swellDef } from '../data/growth';
 import { speedOf } from '../data/turns';
 import type { GearSlot } from '../data/pilots';

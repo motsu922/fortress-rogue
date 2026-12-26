@@ -51,7 +51,7 @@ export function playValley(stage?: ValleyStage, backLabel = 'ホームへ', loot
     back.onclick = home;
     void mountMeadow({
       root, home, valley: true, orders: orderMemory(), signal: controller.signal, stage, loot, backLabel, finish: stage ? close : undefined,
-      fps: () => battleDetail().cap || 60,
+      fps: () => battleDetail().cap || 60, light: settings.quality === 'low',
       // アプリでは既存の音量設定と iPhone の再生経路をそのまま使う。
       sound: {
         enabled: true,
@@ -135,7 +135,7 @@ export function openValleySession(backLabel: string, extraCss = ''): ValleySessi
             back.hidden = true;
             resolve(battle);
           },
-          fps: () => battleDetail().cap || 60,
+          fps: () => battleDetail().cap || 60, light: settings.quality === 'low',
           sound,
         }).catch(error => {
           if (c.signal.aborted) return;

@@ -48,7 +48,6 @@ export const REWARDS = {
   defeat: 25,
   difficultyMult: { easy: 1, normal: 1.5, hard: 2.2 },
   perEnemyExtra: 0.5, // 敵が2体なら +50%
-  perPerfect: 8,
   perKill: 15,
 };
 

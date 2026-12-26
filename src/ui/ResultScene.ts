@@ -1,32 +1,29 @@
 import { modeOpen, clearMessage } from '../meta/modeUnlock';
-import { liveOps } from '../net/ops';
 import { syncTraining } from '../platform/trainingClock';
-import { TEAM_MARK } from '../rendering/teamMark';
 import { pauseCoveredBackdrop } from './menuBg';
-import { combatantName, matchOpponents, showMatchStats } from './matchStats';
+import { combatantName, matchOpponent, showMatchStats } from './matchStats';
 import { showVictory, victoryOrder } from './victoryShowcase';
 import { battleXp, giveXp, unitLevel, maxLevel, xpForLevel } from '../meta/progression';
-import { equipGear, equippedBy, gearById, slotEquip, slotGearMods, unitById } from '../meta/collection';
+import { equipGear, equippedBy, gearById, slotEquip, unitById } from '../meta/collection';
 import { GEAR_SLOT_LABEL, PILOTS } from '../data/pilots';
 import { gearPreview, STAT_NAMES } from './gearPreview';
 import type { SelectLaunch } from './SelectScene';
 import { TANKS } from '../data/tanks';
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
-import { PLAYER_TEAM } from '../core/battle';
+import { PLAYER_TEAM } from '../core/types';
 import type { ResultBattle as Battle } from '../core/battleResult';
 import { launchValley } from './valleyLaunch';
-import { battleGems, battleReward } from '../meta/rewards';
+import { battleReward } from '../meta/rewards';
 import { judgeStars, recordStory } from '../meta/story';
 import { noteDaily } from '../meta/daily';
 import { ARENA, gateReady, rankIndex, rankOf, recordArena, recordGate } from '../meta/arena';
 import { rankEmblem } from './rankEmblem';
-import { MELEE, recordMelee } from '../meta/melee';
 import { playerName } from '../meta/pvp';
 import { pvpBackend } from '../net/pvpBackend';
 import { rewardText } from './rewardRow';
 import { recordEvent } from '../meta/events';
-import { dailyEventKills, dailyEventLeft, recordDailyEvent } from '../meta/dailyEvents';
+import { dailyEventLeft, recordDailyEvent } from '../meta/dailyEvents';
 import { DAILY_EVENTS, DAILY_EVENT_TIERS } from '../data/dailyEvents';
 import { EVENT_TIERS } from '../data/events';
 import { CURRENCY_COLOR, currencyIcon } from './currency';
@@ -43,11 +40,8 @@ import { gearKeyActive } from '../combat/loadout';
 import { gearIcon } from './gearIcon';
 import { battleMaterials } from '../meta/enhance';
 import { addMaterials } from '../meta/collection';
-import { rareLoot } from '../data/rare';
-import { MOBS } from '../data/swarm';
 import { MATERIALS } from '../data/materials';
 import { settings } from './settings';
-import { BOSS_ARTS } from '../data/bossArts';
 import { storyStage } from '../data/story';
 import type { MaterialId } from '../data/materials';
 import { materialIcon } from './materialIcon';
@@ -70,17 +64,17 @@ export class ResultScene extends Phaser.Scene {
     fadeIn(this);
     const result = this.grantRewards();
     const { battle, config } = this.data0;
-    const opponents = matchOpponents(config, battle);
+    const opponent = matchOpponent(config, battle);
     const statsButton = (intro: boolean) => {
-      if (!opponents.length) return;
-      const enemyMvp = opponents.length === 1 ? opponents[0].rows.find(row => row.mvp) : undefined;
+      if (!opponent) return;
+      const enemyMvp = opponent.rows.find(row => row.mvp);
       return new NeonButton(this, intro ? 1020 : 272, intro ? 675 : 570, {
         w: 268, h: intro ? 58 : 72, accent: COLORS.cyan, label: '敵味方の戦績', size: 23,
         sub: !intro && enemyMvp ? '敵MVP　' + combatantName(battle, enemyMvp.id) : undefined, subSize: 16,
         commitOnUp: true, onPress: () => {
           if (this.comparing) return;
           this.comparing = true;
-          showMatchStats(this, battle, result.performance, opponents, () => { this.comparing = false; });
+          showMatchStats(this, battle, result.performance, opponent, () => { this.comparing = false; });
         },
       }).setName('match-stats');
     };
@@ -91,7 +85,7 @@ export class ResultScene extends Phaser.Scene {
     if (!result.win || (settings.skipRepeat && config.story && result.storyRec?.firstClear === false)) return rewards();
     pauseCoveredBackdrop(this);
     this.add.rectangle(640, 360, 2560, 1440, 0x100d23);
-    showVictory(this, result.displayTeam, result.performance, result.place, result.live, () => {
+    showVictory(this, result.displayTeam, result.performance, result.live, () => {
       button?.destroy();
       rewards();
     }, () => this.comparing);
@@ -100,11 +94,8 @@ export class ResultScene extends Phaser.Scene {
 
   // 勝利画面を開いた時点で保存。演出のスキップや装備の比較で二重に受け取らない。
   private grantRewards() {
-    const { battle, config, durationMs } = this.data0;
+    const { battle, config } = this.data0;
     const win = battle.result === 'victory';
-    const me = battle.tanks.find((t) => t.team === PLAYER_TEAM)!;
-    // 混戦（DECISIONS 495）：順位（1〜4位）。2位は負けでも明るい色
-    const place = config.melee ? (battle.placements?.[PLAYER_TEAM] ?? 4) : 0;
     // チーム全体の戦績を合算
     const team = battle.tanks.filter((t) => t.team === PLAYER_TEAM);
     const s = team.reduce(
@@ -112,17 +103,14 @@ export class ResultScene extends Phaser.Scene {
         for (const k of Object.keys(acc) as (keyof typeof acc)[]) acc[k] += t.stats[k];
         return acc;
       },
-      { ...me.stats, damageDealt: 0, damageTaken: 0, shots: 0, hits: 0, perfectHits: 0, terrainDestroyed: 0, kills: 0, links: 0 },
+      { damageDealt: 0, damageTaken: 0, kills: 0, links: 0 },
     );
-    const acc = s.shots > 0 ? Math.round((s.hits / s.shots) * 100) : 0;
-    const sec = Math.round(durationMs / 1000);
     // 報酬（AI対戦のみ・自動観戦モードは対象外）
     const auto = typeof location !== 'undefined' && new URLSearchParams(location.search).get('auto') === '1';
-    const exp = config.expedition;
-    // 経験値（練習モード・自動観戦は除く）。戦闘に出た仲間全員に、勝敗と本人の撃破数で
+    const live = !auto;
+    // 経験値（自動観戦は除く）。戦闘に出た仲間全員に、勝敗と本人の撃破数で
     const xpOf = new Map<number, { amount: number; from: number; level: number; progress: number; max: boolean }>();
-    const giveExp = config.mode === 'vsAi' && !auto;
-    if (giveExp) {
+    if (live) {
       syncTraining();
       // 味方は編成の順に並ぶ：同じ順の個体へ経験値
       team.forEach((t, i) => {
@@ -139,42 +127,32 @@ export class ResultScene extends Phaser.Scene {
         xpOf.set(t.id, { amount: u.xp - oldXp, from, level, progress, max });
       });
     }
-    const reward = config.mode === 'vsAi' && !auto && !exp ? battleReward(win, config.difficulty, config.enemyCount, s) : 0;
+    const reward = live ? battleReward(win, config.difficulty, config.enemyCount, s) : 0;
     if (reward > 0) save.coins += reward;
-    // ダイヤ（召喚の通貨）：ストーリーは初めてのクリア・★3、対戦は勝利（ランクで増える）、自由戦闘は勝利で少し。遠征は踏破の報酬で受け取る
-    const live = config.mode === 'vsAi' && !auto;
-    const story = live && config.story ? judgeStars(config.story.stageId, { win, allAlive: team.every((t) => t.alive), turns: battle.turn, valley: battle.valley }) : null;
+    // ダイヤ（召喚の通貨）：ストーリーは初めてのクリア・★3、対戦は勝利（ランクで増える）
+    const story = live && config.story ? judgeStars(config.story.stageId, { win, allAlive: team.every((t) => t.alive), valley: battle.valley }) : null;
     const storyRec = story && config.story ? recordStory(save, config.story.stageId, story.stars) : null;
     const arenaRec = live && config.arena ? (config.arena.gate !== undefined ? recordGate(save, win) : recordArena(save, config.arena.tier, win)) : null;
-    const meleeRec = live && config.melee ? recordMelee(save, place) : null;
-    // プレイヤーの守りに挑んだ結果を、相手の守りの記録に残す（DECISIONS 352）。混戦は相手の対戦のポイントを動かさないので残さない
+    // プレイヤーの守りに挑んだ結果を、相手の守りの記録に残す（DECISIONS 352）
     const defUid = config.arena?.uid;
     if (live && defUid) void pvpBackend()?.reportAttack(defUid, playerName(save), win).catch(() => undefined);
     const eventRec = live && config.event ? recordEvent(save, config.event.week, config.event.tier, win, undefined, config.event.limited) : null;
     // 日替わりの収集イベント：勝てば満額、負けても倒した割合だけ（入場の回数を払った戦闘だけ。DECISIONS 470）
     const daily = live ? config.dailyEvent : undefined;
-    const dailyKills = daily ? dailyEventKills(battle.tanks) : null;
+    const foes = battle.tanks.filter(t => t.team !== PLAYER_TEAM);
+    const dailyKills = daily ? { killed: foes.filter(t => !t.alive).length, total: foes.length } : null;
     const dailyRec = daily?.paid && dailyKills ? recordDailyEvent(save, daily.kind, daily.tier, win, dailyKills.killed, dailyKills.total) : null;
-    let gems = storyRec ? storyRec.gems : arenaRec ? arenaRec.gems : meleeRec ? meleeRec.gems : eventRec ? (eventRec.reward?.gems ?? 0) + (eventRec.bonus?.gems ?? 0) : 0;
-    if (live && !exp && !storyRec && !arenaRec && !meleeRec && !eventRec && !daily) {
-      gems = battleGems(win, config.difficulty);
-      if (gems > 0) save.gems += gems;
-    }
+    const gems = storyRec ? storyRec.gems : arenaRec ? arenaRec.gems : eventRec ? (eventRec.reward?.gems ?? 0) + (eventRec.bonus?.gems ?? 0) : 0;
     // 勝った数（遠征の戦闘も数える。タイトルの道しるべに使う）
-    if (config.mode === 'vsAi' && !auto && win) {
+    if (live && win) {
       save.battlesWon++;
       noteDaily(save, 'win');
     }
-    // 強化の素材（書・強化石・輝石）：練習・自動観戦は無し。勝つと多く、強敵・ボスで増える
+    // 強化の素材（書・強化石・輝石）：自動観戦は無し。勝つと多く、強敵・ボスで増える
     const mats =
-      config.mode === 'vsAi' && !auto
-        ? battleMaterials(config.seed ?? 0, { win, difficulty: config.difficulty, storyId: config.story?.stageId, kills: s.kills, elite: !!config.rivals?.length || !!config.arena || !!config.melee, boss: config.formation === 'boss' || !!(config.story && storyStage(config.story.stageId)?.boss) })
+      live
+        ? battleMaterials(config.seed ?? 0, { win, difficulty: config.difficulty, storyId: config.story?.stageId, kills: s.kills, elite: !!config.arena, boss: !!config.boss || !!(config.story && storyStage(config.story.stageId)?.boss) })
         : {};
-    // レア敵（DECISIONS 478）：倒した分の経験の書などを足す（逃げられた分は無し）
-    if (config.mode === 'vsAi' && !auto && (!config.dailyEvent || config.dailyEvent.paid)) {
-      const rareKilled = battle.tanks.filter((t) => t.team !== PLAYER_TEAM && t.mob && MOBS[t.mob.kind].rare && !t.alive && !t.fled && !t.dormant).map((t) => t.mob!.kind);
-      for (const [k, n] of Object.entries(rareLoot(rareKilled)) as [keyof typeof mats, number][]) mats[k] = (mats[k] ?? 0) + n;
-    }
     if (Object.keys(mats).length) addMaterials(save, mats);
     const drops = this.data0.drops ?? [];
     const items = drops.length ? claimDrops(save, config.seed ?? 0, drops) : [];
@@ -182,17 +160,17 @@ export class ResultScene extends Phaser.Scene {
     const performance = battle.contrib.performance(team.map(t => t.id));
     const displayTeam = win ? victoryOrder(performance).map(id => battle.tanks[id]) : team;
     (window as unknown as { __result?: unknown }).__result = {
-      result: battle.result, stats: s, performance, turns: battle.turn, reward, gems, materials: mats,
-      story, arena: arenaRec, melee: meleeRec ? { ...meleeRec, place, placements: battle.placements } : null,
+      result: battle.result, stats: s, performance, reward, gems, materials: mats,
+      story, arena: arenaRec,
       event: eventRec, dailyEvent: dailyRec, dailyKills, record: battle.record(),
     };
-    return { win, place, team, displayTeam, s, acc, sec, exp, xpOf, reward, live, story, storyRec, arenaRec, meleeRec, eventRec, daily, dailyKills, dailyRec, gems, mats, items, performance };
+    return { win, team, displayTeam, s, xpOf, reward, live, story, storyRec, arenaRec, eventRec, daily, dailyKills, dailyRec, gems, mats, items, performance };
   }
 
   private showRewards(result: ReturnType<ResultScene['grantRewards']>) {
     const { battle, config } = this.data0;
-    const { win, place, team, displayTeam, s, acc, sec, exp, xpOf, reward, live, story, storyRec, arenaRec, meleeRec, eventRec, daily, dailyKills, dailyRec, gems, mats, items } = result;
-    const color = place === 2 ? COLORS.cyan : COLORS.red;
+    const { win, displayTeam, s, xpOf, reward, live, story, storyRec, arenaRec, eventRec, daily, dailyKills, dailyRec, gems, mats, items } = result;
+    const color = COLORS.red;
     if (win) {
       const shade = this.add.graphics();
       shade.fillGradientStyle(0x100d23, 0x100d23, 0x100d23, 0x100d23, .98, .98, .06, .06);
@@ -212,7 +190,7 @@ export class ResultScene extends Phaser.Scene {
       drawRibbon(plate, 0, 0, 420, 86, color);
       rib.add(plate);
     }
-    const headline = win ? (live ? '獲得報酬' : '戦闘結果') : place ? `${place}位` : '敗北…';
+    const headline = win ? (live ? '獲得報酬' : '戦闘結果') : '敗北…';
     const title = textJP(this, 640, rib.y, headline, win ? 34 : 58, win ? 0xffef99 : color)
       .setOrigin(0.5).setStroke('#1a0e06', win ? 6 : 10);
     title.setShadow(0, 4, '#000000', 8, true, true);
@@ -221,19 +199,15 @@ export class ResultScene extends Phaser.Scene {
     this.tweens.add({ targets: rib, scaleX: 1, duration: 260, ease: 'Cubic.out' });
     this.tweens.add({ targets: title, scale: 1, alpha: 1, delay: 120, duration: 260, ease: 'Back.out' });
     const advice = config.arena ? '編成・装備・技の育て方を見直して、また挑もう'
-      : battle.valley ? '技を出す相手とタイミングを見直し、赤い予告を避けよう'
-      : s.shots && acc < 50 ? '照準マークに指を滑らせて\n精密狙いで角度を微調整しよう'
-      : team.some(t => TANKS[t.defId].intercept) ? '守護役の移動中に見える輪に\n守りたい仲間を入れよう'
-      : '味方を少し離して配置し\n範囲攻撃の巻き込みを防ごう';
+      : '技を出す相手とタイミングを見直し、赤い予告を避けよう';
     if (!win && !story) {
       textJP(this, 144, 63, advice, 18, COLORS.yellow, {lineSpacing: 4}).setName('defeat-advice');
     }
-    const subLine = textJP(this, 640, 140, place ? (config.melee?.conquest ? '陣取りの結果' : place === 1 ? '最後まで生き残った' : '混戦の結果') : win ? '' : 'パーティが全滅した', 22, COLORS.text).setOrigin(0.5);
+    const subLine = textJP(this, 640, 140, win ? '' : 'パーティが全滅した', 22, COLORS.text).setOrigin(0.5);
     // ストーリー：取った★と条件。対戦：ポイントの増減とランク
     if (story && config.story) {
-      const labels = ['勝利', '誰も倒れず', battle.valley ? battle.valley.goal+'秒以内' : 'ターン内'];
-      const hint = battle.valley ? advice : BOSS_ARTS[config.story.stageId]?.hint ?? advice.replace('\n','');
-      subLine.setText(win ? '' : hint).setColor('#ffe099').setName('story-advice');
+      const labels = ['勝利', '誰も倒れず', battle.valley.goal+'秒以内'];
+      subLine.setText(win ? '' : advice).setColor('#ffe099').setName('story-advice');
       if (win) story.checks.forEach((ok, k) => {
         const sx = 440 + k * 150;
         textJP(this, sx, 140, '★', 26, ok ? COLORS.yellow : 0x4a4058).setOrigin(0.5).setStroke('#1a0e06', 3);
@@ -251,22 +225,6 @@ export class ResultScene extends Phaser.Scene {
       if (arenaRec.rankUp) rankEmblem(this, 640 - subLine.width / 2 - 44, 140, rankIndex(arenaRec.points), 64).setName('arena-rankup-emblem');
       if (arenaRec.rankReward) textJP(this, 1170, 46, `${rk.name}到達の報酬\n${rewardText(arenaRec.rankReward)}`, 16, COLORS.yellow).setOrigin(1, 0).setAlign('right').setStroke('#1a0e06', 4).setName('arena-rank-reward');
     }
-    if (meleeRec) {
-      const rk = rankOf(meleeRec.points);
-      subLine.setText(`${place}位　${meleeRec.delta >= 0 ? '+' : ''}${meleeRec.delta}pt　混戦 ${rk.name} ${meleeRec.points}pt${meleeRec.rankUp ? '　ランクアップ！' : ''}`).setColor(meleeRec.rankUp ? '#ffd84d' : '#ffffff').setName('melee-delta');
-      if (meleeRec.rankUp) rankEmblem(this, 640 - subLine.width / 2 - 44, 140, rankIndex(meleeRec.points), 64).setName('melee-rankup-emblem');
-      // 陣営ごとの順位（右上）
-      const rows = this.add.container(1170, 42).setName('melee-placements');
-      Object.entries(battle.placements ?? {}).sort((a, b) => a[1] - b[1]).forEach(([tm, pl], i) => {
-        const id = Number(tm);
-        const name = id === PLAYER_TEAM ? 'あなた' : (config.melee?.names[id - 1] ?? `陣営${tm}`);
-        const points = battle.setup?.conquest ? `　${battle.scores?.[id] ?? 0}点` : '';
-        const row = textJP(this, 0, 20 * i, `${pl}位 ${TEAM_MARK[id]} ${name}${points}`, 16, MELEE.colors[id])
-          .setOrigin(1, 0).setStroke('#1a0e06', 3);
-        if (row.width > 244) row.setScale(244 / row.width, 1);
-        rows.add(row);
-      });
-    }
     if (eventRec && config.event) {
       // イベント：その週の初クリアの報酬（3段そろえばボーナスも）
       const label = EVENT_TIERS[config.event.tier]?.label ?? '';
@@ -281,20 +239,13 @@ export class ResultScene extends Phaser.Scene {
       if (subLine.width > 1060) subLine.setScale(1060 / subLine.width);
     }
     // 勝利時は顔にかからないようチーム戦績を1行にまとめる。
-    const stats: [string, string][] = battle.valley ? [
+    const stats: [string, string][] = [
       ['与ダメージ', String(s.damageDealt)],
       ['回復量', String(result.performance.reduce((sum,r)=>sum+r.healed,0))],
       ['防いだダメージ', String(result.performance.reduce((sum,r)=>sum+r.prevented,0))],
       ['大技', battle.valley.skills.reduce((n,count)=>n+count,0)+'回'],
       ['討伐数', String(battle.valley.kills)],
       ['戦闘時間', Math.ceil(battle.valley.seconds - 1e-6)+'秒'],
-    ] : [
-      ['与ダメージ', `${win ? result.performance.reduce((sum, row) => sum + row.dealt, 0) : s.damageDealt}`],
-      ['命中率', `${acc}%（${s.hits}/${s.shots}）`],
-      ['精密命中', `${s.perfectHits}`],
-      ['壊した地形', `${s.terrainDestroyed}`],
-      ['討伐数', `${s.kills}`],
-      ['戦闘時間', `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}（${battle.turn}ターン）`],
     ];
     const g = this.add.graphics();
     if (win) {
@@ -328,7 +279,7 @@ export class ResultScene extends Phaser.Scene {
         const t = textJP(this, px + 32, lootY, `+${n}`, 26, CURRENCY_COLOR[kind]).setOrigin(0, 0.5).setName(`reward-${kind}`);
         px += 32 + t.width + 22;
       }
-    } else textJP(this, 474, lootY, exp ? '遠征の地図で受け取る' : config.mode === 'practice' ? '練習は報酬なし' : '報酬なし', 18, COLORS.dim).setOrigin(1, 0.5);
+    } else textJP(this, 474, lootY, '報酬なし', 18, COLORS.dim).setOrigin(1, 0.5);
     drawCard(g, 500, lootY - 35, 650, 70, 'plain');
     textJP(this, 518, items.length ? lootY - 26 : lootY - 13, '戦利品', 20, COLORS.yellow);
     let lx = 618;
@@ -396,63 +347,36 @@ export class ResultScene extends Phaser.Scene {
     });
     const sp = this.add.container(0, 0);
     if (win) sparkles(this, sp, 220, 30, 840, 110, 0xffe8a8, 6);
-    if (exp) {
-      // 遠征：残りHPを持って地図へ戻る（出撃した仲間の順＝戦闘の味方の順）
-      const hp = team.map((t, i) => ({ member: exp.members[i], ratio: t.alive ? t.hp / t.maxHp : 0 }));
-      const back = () => this.scene.start('Expedition', { result: { nodeId: exp.nodeId, win, hp } });
-      new NeonButton(this, 640, 600, { w: 420, h: 100, label: win ? '遠征の地図へ' : '遠征の結果へ', sub: 'HPを持ったまま戻る', size: 30, accent: COLORS.yellow, onPress: back }).setName('to-expedition');
-      this.input.keyboard?.on('keydown-ENTER', () => !this.comparing && back());
-      audio.playTitleBgm();
-      return;
+    // ストーリー：勝てば戦闘の後の会話へ。対戦：相手は入れ替わるので、対戦の画面へ戻る。イベント：イベントの画面へ
+    const st = config.story;
+    const dk = config.dailyEvent;
+    const back = st ? () => this.scene.start('Story', { after: { stageId: st.stageId, win, first: storyRec?.firstClear } }) : dk ? () => this.scene.start('DailyEvent', { kind: dk.kind }) : config.event ? () => this.scene.start('Event', { limited: config.event?.limited }) : () => this.scene.start('Arena');
+    new NeonButton(this, 640, 570, { w: 420, h: 80, label: st ? (win && !(settings.skipRepeat && storyRec?.firstClear === false) ? '物語の続きへ' : 'ストーリーへ') : config.event || dk ? 'イベントへ' : '対戦へ', size: 28, accent: COLORS.yellow, onPress: back }).setName('to-mode');
+    const canRetry = st || config.event || (dk && dailyEventLeft(save) > 0);
+    if (canRetry && !win) {
+      new NeonButton(this, 274, 570, {
+        w: 282, h: 78, label: '編成を直して再挑戦', size: 21, accent: COLORS.green,
+        sub: dk ? '出陣で1回使用' : '仲間・装備を見直す', subSize: 16, commitOnUp: true,
+        onPress: () => this.reform(),
+      }).setName('retry-team');
     }
-    if (config.story || config.arena || config.melee || config.event || config.dailyEvent) {
-      // ストーリー：勝てば戦闘の後の会話へ。対戦：相手は入れ替わるので、対戦の画面へ戻る。イベント：イベントの画面へ
-      const st = config.story;
-      const dk = config.dailyEvent;
-      const back = st ? () => this.scene.start('Story', { after: { stageId: st.stageId, win, first: storyRec?.firstClear } }) : dk ? () => this.scene.start('DailyEvent', { kind: dk.kind }) : config.event ? () => this.scene.start('Event', { limited: config.event?.limited }) : config.melee ? () => this.scene.start('Melee') : () => this.scene.start('Arena');
-      new NeonButton(this, 640, 570, { w: 420, h: 80, label: st ? (win && !(settings.skipRepeat && storyRec?.firstClear === false) ? '物語の続きへ' : 'ストーリーへ') : config.event || dk ? 'イベントへ' : config.melee ? '混戦へ' : '対戦へ', size: 28, accent: COLORS.yellow, onPress: back }).setName('to-mode');
-      const canRetry = st || config.event || (dk && dailyEventLeft(save) > 0);
-      if (canRetry && !win) {
-        new NeonButton(this, 274, 570, {
-          w: 282, h: 78, label: '編成を直して再挑戦', size: 21, accent: COLORS.green,
-          sub: dk ? '出陣で1回使用' : '仲間・装備を見直す', subSize: 16, commitOnUp: true,
-          onPress: () => this.reform(),
-        }).setName('retry-team');
-      }
-      if ((st || config.event) && !win) new NeonButton(this, 330, 650, { w: 260, h: 60, label: 'もう一度', size: 22, onPress: () => this.retry() }).setName('retry');
-      // 日替わりの収集イベント：回数が残っていれば、勝っても負けてももう一度（入場でまた1回使う）
-      const dLeft = dk ? dailyEventLeft(save) : 0;
-      if (dk && dLeft > 0) new NeonButton(this, 330, 650, { w: 260, h: 60, label: '1回使って再挑戦', commitOnUp: true, sub: `残り ${dLeft} 回`, size: 22, subSize: 14, onPress: () => this.retry() }).setName('retry');
-      if (modeOpen(save, '召喚')) new NeonButton(this, 640, 650, { w: 260, h: 60, label: '召喚', size: 22, accent: 0xffd84d, onPress: () => this.scene.start('Gacha', { back: { scene: 'Title' } }) }).setName('to-gacha');
-      new NeonButton(this, 950, 650, { w: 260, h: 60, label: 'タイトルへ', size: 22, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
-      audio.playTitleBgm();
-      this.input.keyboard?.on('keydown-ENTER', () => !this.comparing && back());
-      if (live && win) this.adDoubleButton(reward, mats);
-      return;
-    }
-    new NeonButton(this, 640, 570, { w: 380, h: 70, label: 'リトライ', sub: 'もう一度戦う', size: 28, accent: COLORS.yellow, onPress: () => this.retry() }).setName('retry');
-    new NeonButton(this, 330, 650, { w: 260, h: 60, label: win ? '編成へ' : '編成を直して再挑戦', size: 21, onPress: () => this.scene.start('Select', { config }) }).setName('retry-team');
+    if ((st || config.event) && !win) new NeonButton(this, 330, 650, { w: 260, h: 60, label: 'もう一度', size: 22, onPress: () => this.retry() }).setName('retry');
+    // 日替わりの収集イベント：回数が残っていれば、勝っても負けてももう一度（入場でまた1回使う）
+    const dLeft = dk ? dailyEventLeft(save) : 0;
+    if (dk && dLeft > 0) new NeonButton(this, 330, 650, { w: 260, h: 60, label: '1回使って再挑戦', commitOnUp: true, sub: `残り ${dLeft} 回`, size: 22, subSize: 14, onPress: () => this.retry() }).setName('retry');
     if (modeOpen(save, '召喚')) new NeonButton(this, 640, 650, { w: 260, h: 60, label: '召喚', size: 22, accent: 0xffd84d, onPress: () => this.scene.start('Gacha', { back: { scene: 'Title' } }) }).setName('to-gacha');
     new NeonButton(this, 950, 650, { w: 260, h: 60, label: 'タイトルへ', size: 22, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
     audio.playTitleBgm();
-    this.input.keyboard?.on('keydown-ENTER', () => !this.comparing && this.retry());
+    this.input.keyboard?.on('keydown-ENTER', () => !this.comparing && back());
     if (live && win) this.adDoubleButton(reward, mats);
   }
 
   private retry() {
-    const config = this.data0.config;
-    if (this.data0.battle.valley) { void launchValley(this, config); return; }
-    if (config.event?.limited && config.event.limited !== liveOps().event?.id) { this.scene.start('EventHub'); return; }
-    // 比較画面で付け替えた装備を、今のパーティでそのまま使う。
-    const team = config.team.map(member => {
-      const slot = save.team.find(s => s.unit === member.unitUid && s.tank === member.tankId);
-      return slot ? { ...member, gearMods: slotGearMods(save, slot), pilotId: slot.pilot } : member;
-    });
-    this.scene.start('Battle', { config: { ...config, team, seed: undefined } });
+    void launchValley(this, this.data0.config);
   }
 
   private reform() {
-    // 元の味方と乱数は持ち込まず、ステージの敵・地形・風を引き継ぐ。
+    // 元の味方と乱数は持ち込まず、相手だけを引き継ぐ。
     const { team: _team, seed: _seed, ...config } = this.data0.config;
     const { story, dailyEvent: daily, event } = config;
     if (daily) config.dailyEvent = { kind: daily.kind, tier: daily.tier };
@@ -463,7 +387,7 @@ export class ResultScene extends Phaser.Scene {
         : daily ? { scene: 'DailyEvent', data: { kind: daily.kind } } : { scene: 'Event', data: { limited: event?.limited } },
       config,
     };
-    this.scene.start('Select', { mode: config.mode, launch });
+    this.scene.start('Select', { launch });
   }
 
   /** 取得済みの装備を比べる。結果シーンを作り直さず、報酬処理を繰り返さない。 */

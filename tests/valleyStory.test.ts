@@ -5,7 +5,7 @@ import { valleyResult } from '../src/core/battleResult';
 import { Rng } from '../src/core/rng';
 import { ScrollBattle } from '../src/core/scrollBattle';
 import { FIXED_DT } from '../src/data/balance';
-import { STORY_STAGES, storyStage } from '../src/data/story';
+import { STORY_STAGES } from '../src/data/story';
 import { HERO_LIST } from '../src/data/tanks';
 import { addGear, newSave, type SaveData } from '../src/meta/collection';
 import { judgeStars, recordStory } from '../src/meta/story';
@@ -171,13 +171,12 @@ it('途中離脱は報酬なし。同じ種と編成なら結果が同じで、�
   expect(result.result).toBe('victory');
   expect(result.record()).toEqual(valleyResult(run(save,id)).record());
   expect(result.contrib.performance([0,1,2]).filter(p=>p.mvp)).toHaveLength(1);
-  const common = { win:true, allAlive:true, turns:0 };
+  const common = { win:true, allAlive:true };
   const stars = judgeStars(id,{...common,valley:result.valley}).stars;
   expect(stars).toBe(3);
   expect(judgeStars(id,{...common,valley:{seconds:99,goal:23}}).stars).toBe(2);
   expect(recordStory(save,id,stars).firstThree).toBe(true);
-  const classic = judgeStars(id,{...common,turns:storyStage(id)!.turnGoal});
-  expect(recordStory(save,id,classic.stars).gems).toBe(0);
+  expect(recordStory(save,id,stars).gems).toBe(0);
 });
 it('戦闘中に見せる装備と、決着後に受け取る装備は同じ（DECISIONS 748）', () => {
   const stage = makeValleyStage(newSave(), '1-6', 41), ctx = { difficulty: 'easy' as const, story: { stageId: '1-6' } };

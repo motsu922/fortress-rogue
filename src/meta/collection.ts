@@ -17,8 +17,6 @@ import { sanitizeTutorial } from './tutorial';
 import type { TutorialSave } from './tutorial';
 import type { StoryProgress } from './story';
 import { sanitizeArena } from './arena';
-import { sanitizeMelee } from './melee';
-import type { MeleeState } from './melee';
 import { sanitizePvp } from './pvp';
 import type { PvpSave } from './pvp';
 import { sanitizeShop } from './shop';
@@ -219,8 +217,6 @@ export interface SaveData {
   story?: StoryProgress;
   /** 対戦（ライバル英雄とのランク戦。DECISIONS 177） */
   arena?: ArenaState;
-  /** 混戦（4陣営）の記録。DECISIONS 495 */
-  melee?: MeleeState;
   /** 対戦（プレイヤーどうし）の名前・守りの記録（DECISIONS 352） */
   pvp?: PvpSave;
   /** ショップ（今日の回数・品ぞろえ。DECISIONS 182） */
@@ -493,7 +489,6 @@ export function sanitizeSave(raw: unknown): SaveData {
     story,
     ...(training && { training }),
     arena: sanitizeArena(r.arena),
-    melee: sanitizeMelee(r.melee),
     pvp: sanitizePvp(r.pvp),
     shop: sanitizeShop(r.shop),
     daily: sanitizeDaily(r.daily),

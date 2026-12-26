@@ -1,3 +1,4 @@
+import { pixelText } from './pixelDigits';
 import { ARMORS } from '../data/foeArmor';
 import { alive, clamp, type Point, type SkillTarget, type ScrollBattle, type ScrollEvent, type Shot } from '../core/scrollBattle';
 import { DASH, VALLEY, type ValleyLand, type ValleyStage, type ValleyBackdrop } from '../data/scroll';
@@ -19,7 +20,7 @@ const TAU = 2 * PI;
 import { SkillShow, castPose, type Pose } from './skillShow';
 import { ENERGY } from '../data/valleyEnergy';
 import { MID_BOSS, midMove } from '../data/midBosses';
-import { TILT, ZOOM, fitZoom, ZOOM_FAR, ZOOM_NEAR, groundLine, midLine, panoramaFrame, scaleAt, depthAt, project, setZoom, unprojectTerrain } from './valleyCamera';
+import { TILT, ZOOM, fitZoom, ZOOM_NEAR, groundLine, midLine, panoramaFrame, scaleAt, depthAt, project, setZoom, unprojectTerrain } from './valleyCamera';
 import { TRIAL_FIELD } from '../data/valleySlopes';
 import { liftAt, EMPTY_TERRAIN, onSurface, surfaceHeight } from '../core/valleyTerrain';
 import { BOSS_MOVE } from '../data/bossMoves';
@@ -73,7 +74,7 @@ const GHOST = { every: .045, life: .3 };
 /** 技のカメラが寄る強さと、見る所の横位置・画面での高さ */
 interface Look { k: number; x: number; up: number; low: number; zoom: number; feet?: number }
 /** 技のカメラ（秒・仮の値）。寄る→着弾する所へ動く→当たってから少し見せる→戻る。big は大きく寄る費用（DECISIONS 723） */
-const SHOT = { lean: .32, pan: .34, stay: .45, back: .3, max: 1.3, zoom: 1.62, big: 4 };
+const SHOT = { lean: .32, pan: .34, stay: .45, back: .3, max: 1.3, zoom: 1.25, big: 4 };
 
 export class ValleyView extends MeadowView {
   /** 引っ張っている技ボタンの英雄と技 */
@@ -97,8 +98,6 @@ export class ValleyView extends MeadowView {
   private readonly light;
   private approach=0;
   private readonly land: ValleyLand;
-  /** 広い視界（DECISIONS 717） */
-  wide = false;
   private punch = { t: 0, x: 0, depth: 0 };
   private shakeTime = 0;
   private shakePower = 0;
@@ -256,6 +255,9 @@ export class ValleyView extends MeadowView {
   private focus = 572;
   private blurred = new Map<HTMLCanvasElement, HTMLCanvasElement>();
 
+  /** 実際のコマの間隔と、目標の間隔（秒）。重い端末では背景を粗くする */
+  pace(dt: number, target: number) { this.field?.measure(dt, target); }
+  lighten() { this.field?.lighten(); }
   dispose() { this.enemyOutline.dispose(); this.field?.dispose(); }
 
   override receive(events: ScrollEvent[]) {
@@ -491,7 +493,7 @@ export class ValleyView extends MeadowView {
     near.save();
     near.translate(0,h-this.ground-236);
     for (const o of this.village.props) {
-      if (o.depth<0 && Math.abs(o.x-this.focus)<635) this.prop(near,o,false);
+      if (o.depth<0 && Math.abs(o.x-this.focus)<635*ZOOM_NEAR/ZOOM) this.prop(near,o,false);
     }
     near.restore();
     drawBank(near,this.nearBank,this.focus,scaleAt(BANK_DEPTH.front),h,1.83);
@@ -1026,7 +1028,7 @@ export class ValleyView extends MeadowView {
   override draw(g: ScrollBattle, dt: number, aim?: Point, realDt = dt) {
     const c = this.ctx;
     this.clock += dt;
-    // 視界の広さとコンボの一瞬のズーム。ズームは実時間で進む（スロー中も同じ長さ）。
+    // コンボの一瞬のズーム。ズームは実時間で進む（スロー中も同じ長さ）。
     this.punch.t = Math.max(0, this.punch.t - realDt);
     const swell = this.punch.t > 0 ? sin(this.punch.t / .42 * PI) : 0;
     const look = this.look = this.shotAt(g, realDt);
@@ -1041,7 +1043,7 @@ export class ValleyView extends MeadowView {
       const foes = g.enemies.filter(e => alive(e) && e.awake).map(e => e.x);
       this.fit += (fitZoom(arena - Math.min(...xs, ...foes), Math.max(...xs, ...foes) - arena + 40) - this.fit) * (1 - Math.exp(-dt * 1.6));
     } else if (xs.length) this.fit += (fitZoom(lead - Math.min(...xs, ...(must && must.x > lead - 700 ? [must.x - 40] : [])), must ? must.x - lead + (must.boss ? 60 : 0) : 0) - this.fit) * (1 - Math.exp(-dt * 2.4));
-    const still = this.fit * (this.wide ? ZOOM_FAR / ZOOM_NEAR : 1) * (1 + .16 * swell);
+    const still = this.fit * (1 + .16 * swell);
     setZoom(still + (Math.max(still, look?.zoom ?? 0) - still) * (look?.k ?? 0));
     this.shakeTime = Math.max(0, this.shakeTime - realDt);
     c.save();
@@ -1176,6 +1178,6 @@ export class ValleyView extends MeadowView {
         c.restore();
       }
     }
-    if (g.combo >= 5 && !this.finale) this.text(g.combo + ' HIT', 1173, 170, 30, '#ffed90', '#722339');
+    if (g.combo >= 5 && !this.finale) pixelText(this.ctx, g.combo + ' HIT', 1173, 160, 3, 'yellow');
   }
 }

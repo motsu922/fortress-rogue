@@ -19,6 +19,11 @@ interface Scenery {
 }
 const {cos,sin,PI,abs,max}=Math;
 const TILE=36;
+/** 地形を戦場の左右の外まで延ばす長さ。いちばん引いた視界でも切れ目を見せない（DECISIONS 752） */
+const SIDE=2000;
+/** 立体の背景だけを粗く描いて拡大する。重い端末はコマの間隔を見て自動で一段ずつ下げる（DECISIONS 752） */
+const DETAIL=[.6,.45,.34];
+const SLOW=.024;
 type PropBatch = { layer:InstancedMesh; items:Prop[]; front:boolean };
 const edgeColors:Record<ValleyLand,number[]> = {
   meadow:[0x53812b,0xaec950,0x2d7145],autumn:[0xea9934,0xa45721,0xc5a34a],
@@ -35,14 +40,14 @@ function texture(source:HTMLCanvasElement|HTMLImageElement,sharp=false) {
 
 // 一枚の地形メッシュ。道、草原、対岸を同じ断面でつなぎ、土手の小さな凹凸は外周だけに足す。
 function landscape(end:number,terrain:ValleyTerrain) {
-  const width=Math.ceil((end+2200)/TILE);
+  const width=Math.ceil((end+2*SIDE)/TILE);
   const p:number[]=[], uv:number[]=[], indices:number[]=[], shade:number[]=[];
-  // 広い視界の手前にも4列延長。画面下の草地だけを折り返し、テクスチャの追加を避ける。
-  const extra=4,rows=36;
+  // 広い視界の手前にも8列延長。画面下の草地だけを折り返し、テクスチャの追加を避ける。
+  const extra=8,rows=36;
   for (let j=-extra;j<=rows;j++) {
     const d=NEAR+j*27;
     for (let i=0;i<=width;i++) {
-      const x=i*TILE-1050;
+      const x=i*TILE-SIDE;
       const hill=Math.min(1,max(0,d-VALLEY.back,VALLEY.front-d)/105);
       const wave=sin(x*.023+d*.041)+sin(x*.013-d*.02)+.76*cos(x*.084+d*.026);
       const rise=surfaceHeight(terrain,x,d);
@@ -83,6 +88,20 @@ export class ThreeField {
   private readonly shadow:InstancedMesh;
   private readonly temp=new Object3D();
   private lost=false;
+  private level=0;
+  private pace=0;
+  private late=0;
+
+  /** 設定の画質「低」なら、はじめから一段粗く */
+  lighten() { this.level=max(this.level,1); }
+
+  /** 実際のコマの間隔（秒）。遅いコマが2秒ほど続いたら一段粗くする。上げ直しはしない（見た目がちらつくため） */
+  measure(dt:number,target:number) {
+    this.pace+=(dt-this.pace)*.06;
+    this.late=this.pace>max(SLOW,target*1.35) ? this.late+dt : 0;
+    if(this.late<2||this.level>=DETAIL.length-1) return;
+    this.level++;this.late=this.pace=0;
+  }
 
   static create(art:Scenery,mouth:Mouth) {
     const canvas=document.createElement('canvas');
@@ -122,11 +141,11 @@ export class ThreeField {
       mat.map!.wrapS=RepeatWrapping;
       if (d>0) {
         // 奥の草むらも地面と同じワールド座標に固定。ズームや移動で斜面上を滑らせない。
-        const width=art.end+2200;
+        const width=art.end+2*SIDE;
         const bank=new PlaneGeometry(width,image.height*size,Math.ceil(width/24),1);
         const pos=bank.getAttribute('position');
         for(let i=0;i<pos.count;i++) {
-          const x=pos.getX(i)+width/2-1050;
+          const x=pos.getX(i)+width/2-SIDE;
           pos.setXY(i,x,pos.getY(i)+image.height*size/2+surfaceHeight(art.terrain,x,d)-23);
         }
         mat.map!.repeat.x=width/(image.width*size);
@@ -221,7 +240,8 @@ export class ThreeField {
     if (this.lost) return false;
     const height=c.canvas.height,band=ground-95;
     const canvas=this.renderer.domElement;
-    if(canvas.height!==height) this.renderer.setSize(1280,height,false);
+    const w=Math.round(1280*DETAIL[this.level]),h=Math.round(height*DETAIL[this.level]);
+    if(canvas.width!==w||canvas.height!==h) this.renderer.setSize(w,h,false);
     this.camera.position.x=focus;
     projection(height,ground,this.camera.projectionMatrix);
     this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
@@ -268,7 +288,9 @@ export class ThreeField {
     this.fill.intensity=1.88*(1-weight*.55);
     this.scene.backgroundIntensity=1-weight*.62;
     this.renderer.render(this.scene,this.camera);
-    c.drawImage(canvas,0,0);
+    c.imageSmoothingEnabled=true;
+    c.drawImage(canvas,0,0,1280,height);
+    c.imageSmoothingEnabled=false;
     return true;
   }
 

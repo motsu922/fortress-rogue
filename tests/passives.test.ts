@@ -1,6 +1,5 @@
 import { expect, it } from 'vitest';
 import { effectiveTankDef } from '../src/combat/loadout';
-import { Battle } from '../src/core/battle';
 import { passiveOf } from '../src/data/passives';
 import { HERO_LIST, TANKS } from '../src/data/tanks';
 import { newSave, sanitizeSave } from '../src/meta/collection';
@@ -58,12 +57,4 @@ it('Lv5の調整値が戦闘性能と強化プレビューに反映される', (
   expect(at('shino').moveRange).toBeCloseTo(at('shino', 4).moveRange * 1.1, 0);
   expect(at('firework_maker').crowdBlast).toEqual([1.5, 1.75, 2]);
   expect(at('clock_tinker').turretAura).toBeCloseTo(.5);
-});
-
-it('同じ英雄でも戦闘参加者ごとにかばう範囲が変わる', () => {
-  const b = new Battle({ mode: 'vsAi', stageId: 'highland', seed: 13, units: [
-    { tankId: 'guardian', team: 0, controller: 'human', name: '味方', skillLevels: { passive: 5 } },
-    { tankId: 'guardian', team: 1, controller: 'ai', name: '敵', difficulty: 'normal' },
-  ] });
-  expect(b.coverRadius(b.tanks[0])).toBe(b.coverRadius(b.tanks[1]) + 20);
 });

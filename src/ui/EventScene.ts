@@ -112,17 +112,14 @@ export class EventScene extends Phaser.Scene {
           sub: `${t.label}${done ? '' : '・初クリアで報酬'}`,
           back: { scene: 'Event', data: { limited: this.special?.id } },
           config: {
-            mode: 'vsAi',
             difficulty: t.difficulty,
-            formation: boss ? 'boss' : '3',
+            boss,
             enemyCount: tier.enemies.length,
-            stageId: ev.stageId,
             enemies: tier.enemies.map((e) => ({ tankId: e.id, level: e.level, stars: e.stars })),
             event: { week, tier: i, limited: this.special?.id },
-            rivals: undefined,
           },
         };
-        this.scene.start('Select', { mode: 'vsAi', launch });
+        this.scene.start('Select', { launch });
       },
     }).setName(`event-go-${i}`);
   }

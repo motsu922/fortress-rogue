@@ -196,7 +196,7 @@ export class TitleScene extends Phaser.Scene {
       onPress: () => {
         audio.resume();
         audio.select();
-        this.scene.start('Select', { mode: 'vsAi', edit: true });
+        this.scene.start('Select', { edit: true });
       },
     }).setName('menu-5').setDepth(20);
     party.label.setOrigin(0, 0.5).setX(-MENU_W / 2 + 86);
@@ -273,7 +273,7 @@ export class TitleScene extends Phaser.Scene {
       audio.resume();
       audio.playTitleBgm();
     });
-    this.input.keyboard?.on('keydown-ENTER', () => this.scene.start('Select', { mode: 'vsAi', edit: true }));
+    this.input.keyboard?.on('keydown-ENTER', () => this.scene.start('Select', { edit: true }));
     if (canUseCloud) {
       const button = new NeonButton(this, 380, 35, {
         w: 202, h: 50, label: 'データ引き継ぎ', size: 20, accent: COLORS.cyan, onPress: () => openCloud(this),

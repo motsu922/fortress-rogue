@@ -1,5 +1,5 @@
 import { effectiveTankDef } from '../combat/loadout';
-import { applyLevel } from '../core/battle';
+import { applyLevel } from '../data/growth';
 import { DUEL } from '../data/duel';
 import type { PilotMods } from '../data/pilots';
 import { pvpTune } from '../data/pvp';

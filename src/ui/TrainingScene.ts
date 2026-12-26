@@ -57,7 +57,7 @@ export class TrainingScene extends Phaser.Scene {
       pauseCoveredBackdrop(this);
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.textures.remove('training_yard'));
     }
-    partyTabs(this, 'Training', () => this.scene.start('Select', data?.back ?? { mode: 'vsAi', edit: true }));
+    partyTabs(this, 'Training', () => this.scene.start('Select', data?.back ?? { edit: true }));
     textJP(this, 1242, 28, '訓練中も出撃できます', 20, COLORS.yellow).setOrigin(1, 0.5);
     const footer = this.add.graphics();
     footer.fillStyle(0x101023, 0.92).fillRect(-640, 630, 2560, 480);

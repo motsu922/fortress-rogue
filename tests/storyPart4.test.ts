@@ -2,7 +2,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { STORY_FACES, storyFaceUrl } from '../src/data/portraits';
 import { PART_NAME, STORY, partOf, storyStage } from '../src/data/story';
-import { STAGE_DESIGN, storyMonsterLevel } from '../src/data/storyDesign';
 import { BOSSES, ENEMY_ATTACKERS, ENEMY_SUPPORTS, TANKS, type TankId } from '../src/data/tanks';
 import { LINK_BY_MONSTER } from '../src/data/links';
 
@@ -16,13 +15,6 @@ describe('第四部「竜血の誓い」（10〜12章、DECISIONS 459）', () =>
       expect(c.stages[5].boss).toBe(true);
     }
     expect(PART_NAME[4].title).toBe('第四部');
-  });
-  it('どのステージにも会話とステージの作りがある', () => {
-    for (const s of stages) {
-      expect(s.before.length, s.id).toBeGreaterThan(0);
-      expect(s.after.length, s.id).toBeGreaterThan(0);
-      expect(STAGE_DESIGN[s.id], s.id).toBeTruthy();
-    }
   });
   it('話し手は実在のキャラか語り。名前つきの語りは声だけの老竜。1行50字まで', () => {
     const ids = new Set<string>(Object.keys(TANKS));
@@ -84,10 +76,6 @@ describe('第四部「竜血の誓い」（10〜12章、DECISIONS 459）', () =>
     const used = new Set(stages.flatMap((s) => s.enemies.map((e) => e.id as string)));
     for (const [, base] of pairs) expect(used.has(base), base).toBe(false);
     for (const [id] of pairs) expect(used.has(id), id).toBe(true);
-  });
-  it('魔物のレベルは章ごとに上がる', () => {
-    expect(storyMonsterLevel('10-1')).toBeGreaterThan(storyMonsterLevel('9-1'));
-    expect(storyMonsterLevel('12-1')).toBeGreaterThan(storyMonsterLevel('11-1'));
   });
   it('第四部で終わる', () => {
     const last = part4[2].stages[5].after;

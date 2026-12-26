@@ -1,26 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { STAGES } from '../src/data/stages';
-import { generateTerrain } from '../src/terrain/generate';
 import { Material, Terrain } from '../src/terrain/terrain';
 
 describe('Terrain', () => {
-  it('generates deterministically from the same seed', () => {
-    const a = generateTerrain(STAGES[0], 99);
-    const b = generateTerrain(STAGES[0], 99);
-    const c = generateTerrain(STAGES[0], 100);
-    expect(a.hash()).toBe(b.hash());
-    expect(a.hash()).not.toBe(c.hash());
-    expect(a.countSolid()).toBeGreaterThan(10000);
-  });
-
-  it('leaves gaps empty so tanks can fall out of the stage', () => {
-    const t = generateTerrain(STAGES[0]);
-    const gap = STAGES[0].gaps[0];
-    const x = gap.x + Math.floor(gap.w / 2);
-    // 橋（木）の下は奈落
-    for (let y = 450; y < t.height; y++) expect(t.isSolid(x, y)).toBe(false);
-    expect(t.get(x, 439)).toBe(Material.Wood);
-  });
 
   it('carves a wide, gentle bowl and the collision mask matches the carved shape', () => {
     const t = new Terrain(100, 100);
@@ -53,14 +34,5 @@ describe('Terrain', () => {
     t2.cells.fill(Material.Rock);
     const strong = t2.carve(50, 50, 10, 'circle', 1).removed;
     expect(weak).toBeLessThan(strong / 4);
-  });
-
-  it('serializes and deserializes losslessly', () => {
-    const t = generateTerrain(STAGES[1], 5);
-    t.carve(300, 250, 30, 'drill', 1);
-    const s = t.serialize();
-    const back = Terrain.deserialize(s);
-    expect(back.hash()).toBe(t.hash());
-    expect(s.data.length).toBeLessThan(t.cells.length / 4);
   });
 });

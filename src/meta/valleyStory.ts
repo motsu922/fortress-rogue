@@ -1,5 +1,5 @@
 import { effectiveTankDef } from '../combat/loadout';
-import { applyLevel } from '../core/battle';
+import { applyLevel } from '../data/growth';
 import type { ScrollBattle } from '../core/scrollBattle';
 import { dropLevel, legendChance, rollDrop, type DropContext, type GearDrop } from './drops';
 import { slopingField } from '../data/valleySlopes';
@@ -84,6 +84,9 @@ export function storyTough(stageId: string) {
   return n === 6 ? Math.max(1,t*TOUGH.boss) : t;
 }
 
+/** 敵1体につく取り巻きの数。rank は面の順番（0 = 1-1） */
+export const retinueCount = (rank: number) => 2+Math.floor(rank/18);
+
 /** 本来の敵は1体につき1回だけ報酬を抽選。取り巻きは戦績・経験値稼ぎに使わせない。遠征・イベントは tough=1 で土台だけ使う */
 export function makeValleyStage(save: SaveData, stageId: string, seed: number, tough = storyTough(stageId)): ValleyStage {
   const stage = storyStage(stageId);
@@ -95,7 +98,7 @@ export function makeValleyStage(save: SaveData, stageId: string, seed: number, t
   const boss = BOSS_ARTS[stageId];
   const foes: Spawn[] = [];
   const path = stage.enemies.map((e,i)=>({ ...e,i })).sort((a,b)=>Number(a.i===0 && !!boss)-Number(b.i===0 && !!boss));
-  const extra = 2+Math.floor(rank/18);
+  const extra = retinueCount(rank);
   const mids = stageMids(stageId), last = path.length-1;
   const slot = (k: number) => k+mids.filter(m=>m.after<k).length;
   const at = (n: number) => AREA.first+n*AREA.pitch;

@@ -1,26 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { Battle, tankLink } from '../src/core/battle';
 import { Rng } from '../src/core/rng';
-import type { BattleSetup, UnitSetup } from '../src/core/types';
 import { GEAR_CAP, GEAR_MAIN, GEAR_OPT, isUniqueKey, mainCoef, optCoef } from '../src/data/gear';
 import type { GearOptKey } from '../src/data/gear';
-import type { TankDef, TankId } from '../src/data/tanks';
-import { WEAPONS } from '../src/data/weapons';
 import { arenaGear, arenaOpponents } from '../src/meta/arena';
 import { GEAR_RULE, materialCount, newSave, sanitizeSave } from '../src/meta/collection';
 import { dropLevel } from '../src/meta/drops';
 import { baseBonus, bonusesToMods, enhanceSpent, gearBonuses, gearPower, gearRarity, gearSetMods, mainValue, optPool, optValue, rollGear } from '../src/meta/gear';
 import type { GearItem } from '../src/meta/gear';
-
-/** 装備の作り直し（DECISIONS 308） */
-function setup(mine: TankId[], theirs: TankId[]): BattleSetup {
-  const units: UnitSetup[] = [
-    ...mine.map((tankId, i) => ({ tankId, team: 0, controller: 'human' as const, name: `P${i}` })),
-    ...theirs.map((tankId, i) => ({ tankId, team: 1, controller: 'ai' as const, difficulty: 'normal' as const, name: `E${i}` })),
-  ];
-  return { seed: 3, stageId: 'highland', mode: 'vsAi', units };
-}
-const defs = (b: Battle) => (b as unknown as { defs: TankDef[] }).defs;
 
 describe('装備の個体（レベル・オプション・強さの点数）', () => {
   it('強さの点数 ＝ 主効果の値×係数 ＋ Σ オプションの値×係数（Lv1・強化前の値で）', () => {
@@ -104,89 +90,6 @@ describe('装備の個体（レベル・オプション・強さの点数）', (
       const c = k === 'lowDef' ? cap.def : ['boss', 'near', 'status', 'lowAtk', 'chainDmg'].includes(k) ? cap.cond : cap[k];
       if (c !== undefined) expect(optValue({ k: k as GearOptKey, q: 1 }, 5, 10), k).toBeLessThanOrEqual(c * 0.9);
     }
-  });
-});
-
-describe('戦闘の新しい効果', () => {
-  it('ボス特攻・状態異常特攻・瀕死時の攻撃力：合計して上限（+100%）まで', () => {
-    const b = new Battle(setup(['storm'], ['guardian']));
-    const [me, foe] = b.tanks;
-    const wh = WEAPONS.normal.warhead;
-    const hit = () => b.hitFor(me, foe, foe.x, foe.y - 10, foe.id, wh)!.damage;
-    const base = hit();
-    defs(b)[0] = { ...b.defOf(me), gearFx: { status: 0.2 } };
-    expect(hit()).toBe(base); // 状態異常が無ければ上乗せしない
-    foe.poison = { turns: 2, damage: 5, sourceId: me.id };
-    expect(hit()).toBeCloseTo(base * 1.2, -1);
-    defs(b)[0] = { ...b.defOf(me), gearFx: { status: 0.4, boss: 0.4, lowAtk: 0.4 } };
-    defs(b)[1] = { ...b.defOf(foe), boss: true };
-    me.hp = Math.floor(me.maxHp * 0.2);
-    expect(hit()).toBeCloseTo(base * (1 + GEAR_CAP.cond), -1);
-  });
-
-  it('瀕死時の被ダメージ軽減は HP 30% 以下のときだけ', () => {
-    const b = new Battle(setup(['storm'], ['guardian']));
-    const [me, foe] = b.tanks;
-    const wh = WEAPONS.normal.warhead;
-    const hit = () => b.hitFor(me, foe, foe.x, foe.y - 10, foe.id, wh)!.damage;
-    const base = hit();
-    defs(b)[1] = { ...b.defOf(foe), gearFx: { lowDef: 0.2 } };
-    expect(hit()).toBe(base);
-    foe.hp = Math.floor(foe.maxHp * 0.25);
-    expect(hit()).toBeCloseTo(base * 0.8, -1);
-  });
-
-  it('近距離・連鎖時ダメージは弾の情報で、遠距離は距離ボーナスの伸びを大きくする', () => {
-    const b = new Battle(setup(['storm'], ['guardian']));
-    const [me, foe] = b.tanks;
-    const wh = WEAPONS.normal.warhead;
-    defs(b)[0] = { ...b.defOf(me), gearFx: { near: 0.1, chainDmg: 0.2, far: 1 } };
-    const base = b.hitFor(me, foe, foe.x, foe.y - 10, foe.id, wh)!.damage;
-    expect(b.hitFor(me, foe, foe.x, foe.y - 10, foe.id, wh, undefined, { dist: 100 })!.damage).toBeCloseTo(base * 1.1, -1);
-    expect(b.hitFor(me, foe, foe.x, foe.y - 10, foe.id, wh, undefined, { dist: 500 })!.damage).toBe(base);
-    expect(b.hitFor(me, foe, foe.x, foe.y - 10, foe.id, wh, undefined, { linked: true })!.damage).toBeCloseTo(base * 1.2, -1);
-    const p = { ownerId: me.id, ox: 0, oy: 0 } as unknown as Parameters<Battle['rangeBonusOf']>[0];
-    const plain = new Battle(setup(['storm'], ['guardian']));
-    const rb0 = plain.rangeBonusOf(p, 600, 0);
-    expect(rb0).toBeGreaterThan(1);
-    expect(b.rangeBonusOf(p, 600, 0) - 1).toBeCloseTo((rb0 - 1) * 2);
-    expect(b.rangeBonusOf(p, 100, 0)).toBe(1);
-  });
-
-  it('爆発範囲・スキル範囲は、その個体のわざの半径を広げる', () => {
-    const s = setup(['vulcan'], ['guardian']);
-    s.units[0].gearMods = { fx: { blast: 0.2, area: 0.2 } };
-    const b = new Battle(s);
-    const plain = new Battle(setup(['vulcan'], ['guardian']));
-    for (const wid of b.defOf(b.tanks[0]).weapons) {
-      const r0 = plain.weaponFor(plain.tanks[0], wid).warhead.blastRadius;
-      expect(b.weaponFor(b.tanks[0], wid).warhead.blastRadius).toBe(Math.round(r0 * 1.2));
-    }
-  });
-
-  it('連鎖効果の増幅：自分を通った弾に乗せる連鎖の量が増える', () => {
-    const b = new Battle(setup(['guardian'], ['storm']));
-    const t = b.tanks[0];
-    const l0 = tankLink(t, b.defOf(t))!;
-    const l1 = tankLink(t, { ...b.defOf(t), gearFx: { chainPow: 0.1 } })!;
-    expect(l1.value).toBeCloseTo(l0.value * 1.1);
-  });
-
-  it('継続ダメージ・受ける回復量・撃破時の回復（1回の行動で1回）', () => {
-    const b = new Battle(setup(['storm'], ['guardian']));
-    const [me] = b.tanks;
-    defs(b)[0] = { ...b.defOf(me), gearFx: { dot: 0.5, healRecv: 0.2, killHeal: 0.05 } };
-    expect(b.dotMult(me)).toBeCloseTo(1.5);
-    const priv = b as unknown as { healUnit(t: unknown, s: unknown, a: number): void; onKill(o: unknown): void };
-    me.hp = 100;
-    priv.healUnit(me, me, 100);
-    expect(me.hp).toBe(220);
-    me.hp = 100;
-    priv.onKill(me);
-    const once = me.hp;
-    expect(once).toBe(100 + Math.round(me.maxHp * 0.05 * 1.2));
-    priv.onKill(me);
-    expect(me.hp).toBe(once);
   });
 });
 

@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { Battle } from '../src/core/battle';
-import type { UnitSetup } from '../src/core/types';
 import { DAILY_EVENT, DAILY_EVENTS, DAILY_EVENT_KINDS, DAILY_EVENT_TIERS } from '../src/data/dailyEvents';
 import { MOBS } from '../src/data/swarm';
 import { TANKS } from '../src/data/tanks';
@@ -118,24 +116,5 @@ describe('日替わりの収集イベント（DECISIONS 470）', () => {
       t({ alive: false, splitParent: 1, mob: { kind: 'slime' as const } }),
     ]);
     expect(r).toEqual({ killed: 1, total: 3 });
-  });
-
-  it('戦闘として組める：群れの波で始まり、2波目以降はまだ出ていない', () => {
-    const allies: UnitSetup[] = [0, 1, 2].map((i) => ({ tankId: 'guardian', team: 0, controller: 'human', name: `A${i}` }));
-    for (const kind of DAILY_EVENT_KINDS) {
-      const es = dailyEventEnemies(kind, 2);
-      const units: UnitSetup[] = [...allies, ...es.map((e, i) => ({ tankId: e.tankId, team: 1, controller: 'ai' as const, name: `E${i}`, mob: e.mob, ...(e.wave ? { wave: e.wave } : {}), mobScale: e.mobScale, ...(e.splitFrom ? { splitFrom: e.splitFrom } : {}) }))];
-      const b = new Battle({ seed: 7, stageId: DAILY_EVENTS[kind].stageId, mode: 'vsAi', units, atb: true });
-      expect(b.swarm).toBe(true);
-      expect(b.waves).toBe(DAILY_EVENT.waves);
-      const enemies = b.tanks.filter((x) => x.team !== 0);
-      expect(enemies.filter((x) => x.alive).every((x) => (x.wave ?? 0) === 0)).toBe(true);
-      expect(dailyEventKills(b.tanks).killed).toBe(0);
-      // 雑魚だけが動いても固まらずに進む
-      for (let i = 0; i < 3000 && b.phase !== 'over'; i++) {
-        if (b.phase === 'aiming') b.apply({ type: 'endTurn' });
-        b.step();
-      }
-    }
   });
 });
