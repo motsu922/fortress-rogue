@@ -30,6 +30,7 @@ import { WEAPONS } from '../data/weapons';
 import type { WeaponId } from '../data/weapons';
 import { DEFAULT_DELAYS } from '../data/delays';
 import { atkValue, skillStats, statSkillText } from './skillInfo';
+import { swellDef, swellOf } from '../data/growth';
 import { RED_STAR_SKILL, applyLevel, redStarSkillMult } from '../core/battle';
 import { EVO_MARK, evoName, signatureOf, evolutionPlan, evolutionText, evolvedTiers, evolveWeapon, evolvedWeapons } from '../data/evolutions';
 import { STAR_MAX, TEAM_SIZE, assignHero, soulCount, equipBest, equipGear, equippedBy, gearById, slotEquip, materialCount, inTeam, isAutoUnit, sellGear, sellSelectedGear, setAutoUnit, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
@@ -1127,7 +1128,7 @@ export class SelectScene extends Phaser.Scene {
     const equipped = owner >= 0 ? save.team[owner] : undefined;
     const insight = traineeOf(save, uid)?.insight;
     const mods = equipped ? slotGearMods(save, equipped) : gearSetMods([], insight);
-    const eff = applyLevel(effectiveTankDef(id, equipped?.pilot ?? undefined, awakening(u), 0, mods, u.skills.passive), unitLevel(u));
+    const eff = swellDef(applyLevel(effectiveTankDef(id, equipped?.pilot ?? undefined, awakening(u), 0, mods, u.skills.passive), unitLevel(u)), unitLevel(u));
     this.heroNav(c, uid, tab);
     // 左：絵・星・主な性能
     const lx = x + 40;
@@ -1289,7 +1290,7 @@ export class SelectScene extends Phaser.Scene {
       if (!maxed) {
         const at = (level: number) => {
           const skill = level === PROGRESSION.skillMax ? masterSkill(tank.id, styled[wid] ?? w) : styled[wid] ?? w;
-          return skillStats(skill, {firepower, lv:level, turnCd:cooldownTurns(skill, DEFAULT_DELAYS), starMult:redStarSkillMult(u.stars), defense:tank.defense});
+          return skillStats(skill, {firepower, lv:level, turnCd:cooldownTurns(skill, DEFAULT_DELAYS), starMult:redStarSkillMult(u.stars), swell:swellOf(unitLevel(u)), defense:tank.defense && tank.defense*swellOf(unitLevel(u))});
         };
         const now = at(sl), future = at(sl + 1);
         const change = future.findIndex((v,i) => v !== now[i]);
@@ -1519,7 +1520,7 @@ export class SelectScene extends Phaser.Scene {
         const slot = save.team.find(s => s.unit === uid);
         const mods = slot ? slotGearMods(save, slot) : gearSetMods([], traineeOf(save, uid)?.insight);
         const base = effectiveTankDef(u.tank, slot?.pilot ?? undefined, awakening(u), 0, mods, u.skills.passive);
-        const from = applyLevel(base, lv), to = applyLevel(base, unitLevel(u));
+        const from = swellDef(applyLevel(base, lv), lv), to = swellDef(applyLevel(base, unitLevel(u)), unitLevel(u));
         const gain = textJP(this, x+220, y+260, `HP +${to.maxHp-from.maxHp}　攻撃力 +${atkValue(to.firepower)-atkValue(from.firepower)}`, 23, COLORS.green)
           .setOrigin(.5).setStroke('#071828',6).setName('level-gain');
         this.modal.c.add(gain);
@@ -1600,7 +1601,7 @@ export class SelectScene extends Phaser.Scene {
     const max = masterSkill(tank.id, w);
     const statsAt = (level: number) => {
       const skill = level >= PROGRESSION.skillMax ? max : w;
-      return skillStats(skill, { firepower, lv: level, turnCd: cooldownTurns(skill, DEFAULT_DELAYS), starMult, defense: tank.defense });
+      return skillStats(skill, { firepower, lv: level, turnCd: cooldownTurns(skill, DEFAULT_DELAYS), starMult, swell: swellOf(unitLevel(u)), defense: tank.defense && tank.defense * swellOf(unitLevel(u)) });
     };
     const detail = masteryDescription(weaponDescription(tank, w), lv >= PROGRESSION.skillMax ? max : w);
     const layer = this.add.container(0, 0);

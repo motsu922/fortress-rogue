@@ -19,6 +19,8 @@ const active = (e:Enemy) => e.awake && e.hp>0;
 const ink = (color:number) => '#' + color.toString(16).padStart(6,'0');
 // ターン制で固定値だった追加ダメージと回復を見下ろし版のHPに合わせる。倍率は共通。
 const SCALE = .22;
+/** コンボの固定値も、レベルの伸びに合わせる（DECISIONS 746） */
+const unitScale = (h:Hero) => SCALE*(h.def.kit?.swell ?? 1);
 const TURN = 1;
 export interface Flight {
   move?:ValleyMove; prey?:Enemy;
@@ -105,7 +107,7 @@ export class ValleyLinks {
     if(w.snare) this.slow(e,slowRate(w.snare.delay));
     if(w.vuln) e.vuln=Math.max(e.vuln,w.vuln);
     if(w.knockback) this.g.fling(e,dir,w.knockback*(this.g.energy===undefined ? 4 : 1));
-    if(w.poison) this.poison.set(e,{h,by:by.slice(),damage:w.poison.damage*SCALE,
+    if(w.poison) this.poison.set(e,{h,by:by.slice(),damage:w.poison.damage*unitScale(h),
       left:w.poison.turns,wait:this.poison.get(e)?.wait??TURN});
   }
 
@@ -327,16 +329,16 @@ export class ValleyLinks {
         color:f.color!,from:{x:h.x,z:h.z+36,depth:h.depth},heroArt:f.move.art,technique:f.move.w.id});
     } else if(w.blastRadius>0 && (w.blastRadius>30||by.length)) this.effect(at,f.color!,w.blastRadius*2);
     if(w.drain) this.g.powers.heal(h,h,(h.damage-before)*w.drain);
-    if(w.heal) for(const a of this.g.heroes) if(dist(at,a)<=w.heal.radius) this.heal(h,a,w.heal.amount*SCALE);
+    if(w.heal) for(const a of this.g.heroes) if(dist(at,a)<=w.heal.radius) this.heal(h,a,w.heal.amount*unitScale(h));
     if(w.pull) for(const e of this.g.enemies) if(active(e) && dist(at,e)<=w.pull.radius) this.pull(e,at,w.pull.strength);
-    if(w.zone) this.zone(h,by,at,w.zone.radius,w.zone.amount*SCALE,w.zone.kind==='frost');
+    if(w.zone) this.zone(h,by,at,w.zone.radius,w.zone.amount*unitScale(h),w.zone.kind==='frost');
     if(w.chain) {
       for(let i=0;i<(w.chain.count??1);i++) {
       const next=this.g.enemies.filter(e=>active(e) && !targets.includes(e) && dist(e,at)<=w.chain!.range)
         .sort((a,b)=>dist(a,at)-dist(b,at))[0];
       if(next) {
         this.g.events.push({kind:'cut',...{x:next.x,depth:next.depth,z:28},n:74,color:f.color!,from:at,technique:'thunder',quiet:true});
-        this.strike(next,h,w.chain.damage*SCALE*(f.move?.scale??1),false,by);
+        this.strike(next,h,w.chain.damage*unitScale(h)*(f.move?.scale??1),false,by);
         targets.push(next);
       } else break;
       }

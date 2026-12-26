@@ -1,5 +1,6 @@
 import html from '../../scroll.html?raw';
 import css from './meadow.css?inline';
+import type { LootOf } from './lootShow';
 import { audio } from '../audio/audio';
 import { saveSettings, settings } from '../ui/settings';
 import { isStyle } from '../data/battleStyles';
@@ -22,7 +23,7 @@ function orderMemory(): OrderMemory {
 }
 
 /** 戦闘中だけ別の描画面を載せる。体験版と途中離脱は結果を渡さない。 */
-export function playValley(stage?: ValleyStage, backLabel = 'ホームへ'): Promise<ScrollBattle | undefined> {
+export function playValley(stage?: ValleyStage, backLabel = 'ホームへ', loot?: LootOf): Promise<ScrollBattle | undefined> {
   const host = document.createElement('div');
   host.id = 'valley-trial';
   const root = host.attachShadow({ mode: 'open' });
@@ -49,16 +50,19 @@ export function playValley(stage?: ValleyStage, backLabel = 'ホームへ'): Pro
     const home = () => close();
     back.onclick = home;
     void mountMeadow({
-      root, home, valley: true, orders: orderMemory(), signal: controller.signal, stage, backLabel, finish: stage ? close : undefined,
+      root, home, valley: true, orders: orderMemory(), signal: controller.signal, stage, loot, backLabel, finish: stage ? close : undefined,
       fps: () => battleDetail().cap || 60,
       // アプリでは既存の音量設定と iPhone の再生経路をそのまま使う。
       sound: {
         enabled: true,
         play(on) {
+          if (on) audio.preloadBgm('win');
           if (on && this.enabled) audio.playBgm('battle', 'grass');
           else audio.stopBgm();
         },
         sound(id) { if (this.enabled) audio.fx(id, .65); },
+        fanfare() { if (this.enabled) audio.jingle(true); else audio.stopBgm(); },
+    loot(tier) { if (this.enabled) audio.drop(tier); },
       },
     }).catch(error => {
       if (controller.signal.aborted) return;
@@ -73,7 +77,7 @@ export interface ValleySession {
   /** 戦闘の合間に出す板（戦場の止まった絵の上） */
   layer: HTMLElement;
   /** 戦闘を始める。勝ち負けが付けば止まった戦場を残して返す。戻るボタンなら undefined */
-  fight(stage: ValleyStage): Promise<ScrollBattle | undefined>;
+  fight(stage: ValleyStage, loot?: LootOf): Promise<ScrollBattle | undefined>;
   close(): void;
 }
 
@@ -89,13 +93,16 @@ export function openValleySession(backLabel: string, extraCss = ''): ValleySessi
   root.append(style, layer);
   document.body.append(host);
   let controller: AbortController | undefined;
-  const sound: Pick<MeadowSound, 'enabled' | 'play' | 'sound'> = {
+  const sound: Pick<MeadowSound, 'enabled' | 'play' | 'sound'> & { fanfare(): void; loot(tier: number): void } = {
     enabled: true,
     play(on) {
+      if (on) audio.preloadBgm('win');
       if (on && this.enabled) audio.playBgm('battle', 'grass');
       else audio.stopBgm();
     },
     sound(id) { if (this.enabled) audio.fx(id, .65); },
+    fanfare() { if (this.enabled) audio.jingle(true); else audio.stopBgm(); },
+    loot(tier) { if (this.enabled) audio.drop(tier); },
   };
   const clear = () => {
     controller?.abort();
@@ -104,7 +111,7 @@ export function openValleySession(backLabel: string, extraCss = ''): ValleySessi
   };
   return {
     layer,
-    fight(stage) {
+    fight(stage, loot) {
       clear();
       const page = new DOMParser().parseFromString(html, 'text/html');
       page.body.querySelector('script')?.remove();
@@ -120,7 +127,7 @@ export function openValleySession(backLabel: string, extraCss = ''): ValleySessi
       return new Promise<ScrollBattle | undefined>(resolve => {
         back.onclick = () => { clear(); resolve(undefined); };
         void mountMeadow({
-          root, valley: true, orders: orderMemory(), signal: c.signal, stage, backLabel,
+          root, valley: true, orders: orderMemory(), signal: c.signal, stage, loot, backLabel,
           home: () => { clear(); resolve(undefined); },
           finish: (battle) => {
             // 止まった戦場の絵は残す（次の戦闘を始めるか、閉じるまで）

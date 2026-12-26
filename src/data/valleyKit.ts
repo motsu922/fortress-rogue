@@ -8,6 +8,7 @@ import { masterSkill } from './skillMastery';
 import { weaponLabel, type TankDef } from './tanks';
 import { cooldownTurns } from './turns';
 import { WEAPONS, scaleWeaponArea, type WeaponDef, type WeaponId } from './weapons';
+import { swellDef, swellOf } from './growth';
 import { PACE, type BasicKind, type ValleyHero, type ValleySkill } from './scroll';
 
 /** 直進で撃つ弾丸系（DECISIONS 717）。壁で止まるが速く正確 */
@@ -21,10 +22,14 @@ export const FORM_ICON = ['iai','smoke_step','smoke_flash','night_fireworks','gl
 export interface ValleyMove {
   w: WeaponDef; name: string; icon: string; level: number;
   art: ValleySkill; color: string; scale: number; power: number;
+  /** scale にレベルの伸びを掛けたもの。攻撃力を通らない固定値（回復・盾・場の量）に使う */
+  flat: number;
   opening: number; reuse: number;
 }
 export interface ValleyKit {
   unit: TankDef; passive?: string; passiveLevel: number; awakened: boolean;
+  /** レベルの伸び（data/growth.ts） */
+  swell: number;
   moves: ValleyMove[]; form?: ValleyMove;
 }
 type Levels = Partial<Record<WeaponId|'passive',number>>;
@@ -42,7 +47,9 @@ function effect(w:WeaponDef):ValleySkill {
   return 'fan';
 }
 
-export function makeValleyHero(d:TankDef,levels:Levels={},stars=0,level=1,speed=1,awakened=false):ValleyHero {
+export function makeValleyHero(base:TankDef,levels:Levels={},stars=0,level=1,speed=1,awakened=false):ValleyHero {
+  const swell=swellOf(level);
+  const d=swellDef(base,level);
   const evo=evolvedWeapons(d,stars), style=styledWeapons(d,evo,WEAPONS);
   const passiveLevel=levels.passive??1;
   const move=(base:WeaponDef,slot:number,form=false):ValleyMove=>{
@@ -53,12 +60,12 @@ export function makeValleyHero(d:TankDef,levels:Levels={},stars=0,level=1,speed=
     const turns=cooldownTurns(w,DEFAULT_DELAYS);
     const scale=(1+SKILL_STEP*(lv-1))*redStarSkillMult(stars);
     const stat=d.statSkill?.weapon===id ? d.statSkill : undefined;
-    const extra=stat?.kind==='moveSpeed' ? d.moveSpeed*stat.mult : stat?.kind==='defense' ? (d.defense??0)*stat.mult : 0;
+    const extra=stat?.kind==='moveSpeed' ? d.moveSpeed*stat.mult*swell : stat?.kind==='defense' ? (d.defense??0)*stat.mult : 0;
     const damage=w.smoke && 'damage' in w.smoke ? w.smoke.damage : w.airstrike?.bomb.damage ??
       w.melee?.damage ?? w.leap?.damage ?? w.warhead.damage;
     const color='#'+(w.fx?.color??0xffcf72).toString(16).padStart(6,'0');
     return { w, name:form ? w.name : weaponLabel(d,id,w.name), icon:weaponIcon(d,id)?.replace(/^icon_/,'')??'normal_archer',
-      level:lv, art:effect(w), color, scale, power:(damage*d.firepower+extra)*scale*(slot ? SKILL_SCALE : BASIC_SCALE)*(w.volley||w.split ? .85 : 1),
+      level:lv, art:effect(w), color, scale, flat:scale*swell, power:(damage*d.firepower+extra)*scale*(slot ? SKILL_SCALE : BASIC_SCALE)*(w.volley||w.split ? .85 : 1),
       // 第2技・第3技は連打できないよう待ち時間を長くする（DECISIONS 717、PACE.skillCd）。
       opening:w.mastery?.effect==='opening'?0:turns*ACTION_SEC*d.delayMult*(slot ? PACE.skillCd : 1),
       reuse:(turns+(slot ? 1 : 0))*ACTION_SEC*d.delayMult*(slot ? PACE.skillCd : 1) };
@@ -75,7 +82,7 @@ export function makeValleyHero(d:TankDef,levels:Levels={},stars=0,level=1,speed=
   const basic:BasicKind=first.w.melee||first.w.leap ? 'slash' :
     ['staff','holy','flask','lute','darkstaff'].includes(d.barrelStyle??'') || d.fieldForm || first.w.warhead.turret ? 'orb'
     : GUNNERS.has(d.id) || GUNNERS.has(d.base ?? '') ? 'bullet' : 'arrow';
-  const kit:ValleyKit={unit:d,passive:passiveOf(d,passiveLevel)?.title,passiveLevel,awakened,moves,form};
+  const kit:ValleyKit={unit:d,passive:passiveOf(d,passiveLevel)?.title,passiveLevel,awakened,moves,form,swell};
   return {
     id:d.id, base:d.base, name:d.name, level, kit, hp:d.maxHp, armor:d.armor, speed, gear:d.gearFx,
     // オートは人が狙って撃つくらいの間隔（DECISIONS 717。仮）。手動の引き撃ちが主力。

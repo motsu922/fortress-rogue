@@ -23,6 +23,8 @@ import { TILT, ZOOM, fitZoom, ZOOM_FAR, ZOOM_NEAR, groundLine, midLine, panorama
 import { TRIAL_FIELD } from '../data/valleySlopes';
 import { liftAt, EMPTY_TERRAIN, onSurface, surfaceHeight } from '../core/valleyTerrain';
 import { BOSS_MOVE } from '../data/bossMoves';
+import type { LootShow } from './lootShow';
+import type { Line } from '../core/victoryTalk';
 import type { AnimName } from '../rendering/spriteSheets';
 import { POWER_MAX } from '../data/balance';
 import { drawHill, drawWall } from './valleyObstacles';
@@ -62,10 +64,14 @@ const breathFrames:Record<string,readonly number[]> = {
 // 斜め上から投影した地面・ビルボード・照準はすべて同じカメラを使う。
 /** 技名の吹き出しを出す秒数 */
 const SHOUT = 1.5;
+/** 勝ったあとの会話：話し始めと、次の人が話すまでの間（秒）、吹き出しを置く高さの上限 */
+const CHAT = { from: 1.3, gap: .85, top: 270 };
+/** 勝ったあとの並び：間隔と奥行き（戦場の座標）、歩き出しと長さ（秒）、寄る倍率、足元の高さ（画面の割合） */
+const LINEUP = { gap: 150, depth: 0, from: .35, time: .8, zoom: 1.9, feet: .8 };
 /** 残像を置く間隔と、消えるまでの秒数 */
 const GHOST = { every: .045, life: .3 };
 /** 技のカメラが寄る強さと、見る所の横位置・画面での高さ */
-interface Look { k: number; x: number; up: number; low: number; zoom: number }
+interface Look { k: number; x: number; up: number; low: number; zoom: number; feet?: number }
 /** 技のカメラ（秒・仮の値）。寄る→着弾する所へ動く→当たってから少し見せる→戻る。big は大きく寄る費用（DECISIONS 723） */
 const SHOT = { lean: .32, pan: .34, stay: .45, back: .3, max: 1.3, zoom: 1.62, big: 4 };
 
@@ -99,6 +105,8 @@ export class ValleyView extends MeadowView {
   private battle?: ScrollBattle;
   /** 決着の演出中。勝利時はその場で決めポーズを取る */
   finale: 'won' | 'lost' | undefined;
+  /** 倒した敵が落とした装備の光の柱（DECISIONS 748） */
+  loot?: LootShow;
   /** 勝って決めポーズを始めた時刻（DECISIONS 718） */
   private wonAt: number | undefined;
   /** コンボの一瞬のズーム。at に寄る */
@@ -114,26 +122,34 @@ export class ValleyView extends MeadowView {
   private fit = ZOOM_NEAR;
   /** 先頭と最も手前の仲間の、足元の高さ（上下の中央寄せ用） */
   private rise?: { up: number; low: number };
-  private shouts = new Map<number, { name: string; color: string; t: number }>();
+  private shouts = new Map<number, { name: string; color: string; t: number; stay?: boolean }>();
   private drawShouts(g: ScrollBattle, dt: number) {
     const c = this.ctx;
+    const placed: { x: number; y: number; w: number }[] = [];
     for (const [i, s] of this.shouts) {
       s.t += dt;
       const h = g.heroes[i];
-      if (s.t >= SHOUT || !h?.hp) { this.shouts.delete(i); continue; }
+      if ((s.t >= SHOUT && !s.stay) || !h?.hp) { this.shouts.delete(i); continue; }
       const p = this.surface(h), pop = s.t < .12 ? .6 + s.t / .12 * .5 : s.t < .2 ? 1.1 - (s.t - .12) / .08 * .1 : 1;
       c.save();
       c.font = this.face.replace('$', '24'); c.textAlign = 'center'; c.textBaseline = 'middle';
       const w = round(c.measureText(s.name).width / 2) + 14, H = 19, foot = p.y - (92 + (h.charge ? 44 : 26)) * p.k;
       // 画面の端と上の表示にかからない所へ。しっぽだけは本人を指す。
-      const x = clamp(round(p.x), 100 + w, 1270 - w), y = Math.max(166, round(foot - H - 11));
-      c.globalAlpha = clamp((SHOUT - s.t) / .2, 0, 1);
+      const x = clamp(round(p.x), 100 + w, 1270 - w), y0 = Math.max(s.stay ? CHAT.top : 166, round(foot - H - 11));
+      // 会話が並ぶときは、重ならない高さまで上へずらす
+      let y = y0;
+      if (s.stay) {
+        while (y > CHAT.top && placed.some(b => Math.abs(b.x - x) < b.w + w + 8 && Math.abs(b.y - y) < H * 2 + 14)) y -= 4;
+        placed.push({ x, y, w });
+      }
+      const drop = Math.min(46, 12 + y0 - y);
+      c.globalAlpha = s.stay ? 1 : clamp((SHOUT - s.t) / .2, 0, 1);
       c.translate(x, y); c.scale(pop, pop);
       const tail = clamp(round(p.x) - x, 16 - w, w - 16);
       const shape = (g: number) => {
         c.beginPath();
         c.moveTo(-w - g + 5, -H - g); c.lineTo(w + g - 5, -H - g); c.lineTo(w + g, -H - g + 5); c.lineTo(w + g, H + g - 5); c.lineTo(w + g - 5, H + g);
-        c.lineTo(tail + 8 + g, H + g); c.lineTo(tail, H + 12 + g * 1.5); c.lineTo(tail - 8 - g, H + g);
+        c.lineTo(tail + 8 + g, H + g); c.lineTo(tail, H + drop + g * 1.5); c.lineTo(tail - 8 - g, H + g);
         c.lineTo(-w - g + 5, H + g); c.lineTo(-w - g, H + g - 5); c.lineTo(-w - g, -H - g + 5); c.closePath(); c.fill();
       };
       c.fillStyle = '#1e0f14'; shape(5);
@@ -152,7 +168,38 @@ export class ValleyView extends MeadowView {
     return true;
   }
   /** 寄る強さ（0〜1）と、いま見る所 */
+  /** 勝ったら、立っている仲間の全員が入るように寄る（DECISIONS 747） */
+  private wonFor = 0;
+  /** 勝ったあとの会話。1人ずつ間をあけて話し、吹き出しは最後まで残す（DECISIONS 747） */
+  private lines: Line[] = [];
+  chat(lines: Line[]) { this.lines = lines; this.shouts.clear(); }
+  private line = new Map<number, { x: number; depth: number; z: number; to: number }>();
+  private cheer(g: ScrollBattle, dt: number): Look | undefined {
+    const live = g.heroes.filter(h => h.hp);
+    if (!live.length) return;
+    this.wonFor += dt;
+    this.lines.forEach((l, i) => {
+      if (this.wonFor > CHAT.from + i * CHAT.gap && !this.shouts.has(l.hero)) this.shouts.set(l.hero, { name: l.text, color: '#7ec8ff', t: 0, stay: true });
+    });
+    const ease = (v: number) => { const u = clamp(v, 0, 1); return u * u * (3 - 2 * u); };
+    // 3人が横に並んで決めポーズ。左右の順は戦い終わりの並びのまま。
+    if (!this.line.size) {
+      const order = [...live].sort((a, b) => a.x - b.x), mid = order.reduce((n, h) => n + h.x, 0) / order.length;
+      order.forEach((h, i) => this.line.set(h.index, { x: h.x, depth: h.depth, z: h.z, to: mid + (i - (order.length - 1) / 2) * LINEUP.gap }));
+    }
+    const walk = ease((this.wonFor - LINEUP.from) / LINEUP.time);
+    for (const h of live) {
+      const l = this.line.get(h.index);
+      if (!l) continue;
+      h.x = l.x + (l.to - l.x) * walk; h.depth = l.depth + (LINEUP.depth - l.depth) * walk; h.z = l.z * (1 - walk); h.face = 1;
+    }
+    // 倒れた敵が消えるところまで進める（戦いの時計は止まっているため）
+    for (const e of g.enemies) if (e.hp <= 0) e.dead += dt;
+    const mid = [...this.line.values()].reduce((n, l) => n + l.to, 0) / this.line.size, up = this.riseOf({ x: mid, depth: LINEUP.depth, z: 0 });
+    return { k: ease((this.wonFor - .3) / 1.1), x: mid, up, low: up, zoom: LINEUP.zoom, feet: LINEUP.feet };
+  }
   private shotAt(g: ScrollBattle, dt: number): Look | undefined {
+    if (this.finale === 'won') return this.cheer(g, dt);
     const s = this.shot;
     if (!s) return;
     s.t += dt;
@@ -238,7 +285,7 @@ export class ValleyView extends MeadowView {
     this.shot = this.look = undefined;
     this.shouts.clear(); this.show.reset(); this.ghosts.clear(); this.midBursts.length = 0;
     this.fit = ZOOM_NEAR; this.rise = undefined;
-    this.finale = undefined;
+    this.finale = undefined; this.wonFor = 0; this.lines = []; this.line.clear(); this.loot?.clear();
     this.wonAt = undefined;
     this.punch.t = 0;
   }
@@ -983,6 +1030,7 @@ export class ValleyView extends MeadowView {
     const swell = this.punch.t > 0 ? sin(this.punch.t / .42 * PI) : 0;
     const look = this.look = this.shotAt(g, realDt);
     this.battle = g;
+    this.loot?.tick(g, realDt);
     const xs = g.heroes.filter(h => h.hp).map(h => h.x), lead = g.manual ? g.hero.x : Math.max(...xs);
     // 構えている敵とボスは、答えが要るので必ず画面に入れる。
     const must = g.omens.now?.e ?? g.mids.now?.e ?? g.boss;
@@ -1047,7 +1095,7 @@ export class ValleyView extends MeadowView {
     if (look) {
       this.focus += (look.x-this.base)*look.k;
       // 見せたい所を、下の札より上の画面中央へ。
-      this.ground=round(this.ground+(Math.max(midLine(high,look.up,look.low),high*.34+look.up*ZOOM)-this.ground)*look.k);
+      this.ground=round(this.ground+((look.feet ? high*look.feet+look.up*ZOOM : Math.max(midLine(high,look.up,look.low),high*.34+look.up*ZOOM))-this.ground)*look.k);
     }
     this.camera = this.focus-640;
     c.imageSmoothingEnabled = false;
@@ -1068,7 +1116,10 @@ export class ValleyView extends MeadowView {
       c.restore();
     }
     this.show.under(c,g,dt);
+    const spotAt=(p:Point)=>this.surface(p);
+    this.loot?.under(c,spotAt);
     this.actors(g);
+    this.loot?.over(c,spotAt,this.face);
     if (!g.sight) for (const h of g.heroes) if (h.pending) {
       c.save();
       c.globalAlpha = .45;
@@ -1124,6 +1175,6 @@ export class ValleyView extends MeadowView {
         c.restore();
       }
     }
-    if (g.combo >= 5) this.text(g.combo + ' HIT', 1173, 170, 30, '#ffed90', '#722339');
+    if (g.combo >= 5 && !this.finale) this.text(g.combo + ' HIT', 1173, 170, 30, '#ffed90', '#722339');
   }
 }

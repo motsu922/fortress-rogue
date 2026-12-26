@@ -1,5 +1,6 @@
 import { effectiveTankDef } from '../combat/loadout';
 import { applyLevel } from '../core/battle';
+import { swellDef } from '../data/growth';
 import { speedOf } from '../data/turns';
 import type { GearSlot } from '../data/pilots';
 import { slotGearMods, unitOfSlot } from '../meta/collection';
@@ -14,7 +15,7 @@ export const STAT_NAMES = ['HP', '攻撃', '防御', '素早さ', '移動'];
 export function gearPreview(save: SaveData, slot: TeamSlot, part: GearSlot, nextUid: string | null) {
   const u = unitOfSlot(save, slot);
   const stats = (s: TeamSlot) => {
-    const eff = applyLevel(effectiveTankDef(u.tank, s.pilot ?? undefined, awakening(u), 0, slotGearMods(save, s), u.skills.passive), unitLevel(u));
+    const eff = swellDef(applyLevel(effectiveTankDef(u.tank, s.pilot ?? undefined, awakening(u), 0, slotGearMods(save, s), u.skills.passive), unitLevel(u)), unitLevel(u));
     return [eff.maxHp, atkValue(eff.firepower), eff.defense ?? 0, speedOf(eff), eff.moveRange];
   };
   const now = stats(slot);

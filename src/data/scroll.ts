@@ -163,7 +163,13 @@ export const PACE = {
  * run：次の地点へ走る速さの倍率、view：止めた画面の中央（地点の右端からの距離）、back：敵が右へ下がれる距離、
  * rest：一掃したとき、立っている仲間が回復する割合（地点の敵が一度に来る分）
  */
-export const AREA = { first: 850, pitch: 900, reach: 640, run: 1.4, view: 250, back: 210, rest: .2 } as const;
+export const AREA = { first: 850, pitch: 900, reach: 640, run: 1.4, view: 250, back: 210, rest: .35 } as const;
+/**
+ * 物語の敵の強さ（DECISIONS 745、仮）。本物の育成で測って章ごとに決めた、敵の攻撃に掛ける倍率。
+ * hp：攻撃を上げた分のうちHPにも足す割合（全部だと戦いが間延びする）、boss：章の決戦の面に掛ける割合、
+ * cap：予告の無いふつうの攻撃が、1発で最大HPのどれだけまで削れるか
+ */
+export const TOUGH = { power: [1, 3.4, 4.8, 4.8, 4.4, 3.4, 3.3, 3, 2.7, 2.4, 2, 1.7], hp: .15, boss: .85, cap: .15 } as const;
 /** 仲間をスワイプしたときの回避。オートの仲間にも出せる分、間をあける（DECISIONS 724。仮） */
 export const SWIPE_COOLDOWN = 2.2;
 /** 回避（ダッシュ）。短い無敵つきで、すぐ次を出せる（DECISIONS 717。仮） */

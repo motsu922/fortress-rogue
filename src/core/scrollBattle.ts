@@ -1,8 +1,9 @@
 import { FIXED_DT as DT, COLLISION_SUBSTEP } from '../data/balance';
-import { AREA, DASH, SWIPE_COOLDOWN, FOES, FOE_SPRITE, GATES, PACE, PARTY, VALLEY, meadowRoute, type Foe, type ValleyHero, type ValleySkill, type ValleyStage, type FoeStats, type ValleyTerrain } from '../data/scroll';
+import { AREA, DASH, SWIPE_COOLDOWN, FOES, FOE_SPRITE, GATES, PACE, TOUGH, PARTY, VALLEY, meadowRoute, type Foe, type ValleyHero, type ValleySkill, type ValleyStage, type FoeStats, type ValleyTerrain } from '../data/scroll';
 import { OMEN_RULE, TACTICS } from '../data/foeOmen';
 import { MidBosses, type MidArea, type MidState } from './midBoss';
 import type { MidMove } from '../data/midBosses';
+import type { Aid, Thanks } from './victoryTalk';
 import { FoeOmens } from './foeOmen';
 import { GEAR_LOW_HP } from '../data/gear';
 import { ValleyLinks, type Flight, type Tie } from './valleyLinks';
@@ -161,6 +162,8 @@ function tick(b: Body) {
   if (!alive(b)) b.dead += DT;
 }
 
+/** 予告の無いふつうの攻撃 */
+const PLAIN_HITS = new Set<string>(['melee','shot','lob','rush']);
 /** リアルタイム試作。座標は右・上が正。描画の速度やフレーム落ちに依存しない。 */
 export class ScrollBattle {
   readonly heroes: Hero[];
@@ -194,6 +197,13 @@ export class ScrollBattle {
   readonly links = new ValleyLinks(this,(...args)=>this.strike(...args));
   readonly powers = new ValleyPowers(this);
   readonly omens = new FoeOmens(this);
+  /** だれがだれを助けたか。勝ったあとの会話に使うだけで、戦いには影響しない（DECISIONS 747） */
+  readonly thanks = new Map<string, Thanks>();
+  thank(kind: Aid, from: number, to: Hero, n: number) {
+    if (from === to.index || !this.heroes[from] || !(n > 0)) return;
+    const key = kind + from + ':' + to.index, t = this.thanks.get(key) ?? { kind, from, to: to.index, n: 0 };
+    t.n += n; this.thanks.set(key, t);
+  }
   readonly mids = new MidBosses(this);
   /** 貴重なエネルギーと敵の大技の決まりで戦うか（DECISIONS 724） */
   get tactics() { return !!this.stage?.tactics && this.energy !== undefined; }
@@ -558,6 +568,8 @@ export class ScrollBattle {
 
   private hurt(h: Hero, value: number, source?: Enemy, head = false, by?: Downed) {
     if (by && h.hp) h.lastHit = by;
+    // 予告の無いふつうの攻撃は、1発で受ける量に上限を付ける。打たれ弱い英雄が一瞬で倒れないように（DECISIONS 745）
+    if (this.stage && by && PLAIN_HITS.has(by.how)) value = Math.min(value, h.maxHp*TOUGH.cap);
     if(h.def.kit) {this.powers.damage([h],value,source,head);return;}
     if (!alive(h) || h.evade > 0 || h.hit > 0 || this.state !== 'play') return;
     if (by) h.lastHit = by;
@@ -1096,6 +1108,13 @@ export class ScrollBattle {
   get flameRadius() { return this.move === 'charge' ? 80 : this.move === 'volley' ? 86 : VALLEY.flame; }
 
   /** ボスの構えを崩した：技は出ず、次まで間があく */
+  /** 勝ったあと、残っている予告・弾・場の効果を片付ける（DECISIONS 747） */
+  settle() {
+    this.calmBoss();
+    this.links.clear(); this.powers.clear();
+    this.shots.length = this.impacts.length = this.combo = 0;
+    this.mids.pools.length = 0; this.mids.now = this.omens.now = undefined;
+  }
   calmBoss() { this.warning = 0; this.marks = []; this.zones = []; this.nextWarning = BOSS_GAP.calm; }
 
   private bossSkill(e: Enemy) {

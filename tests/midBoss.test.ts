@@ -175,7 +175,10 @@ it('召喚：2体ずつ呼び、残っている間は呼び足しすぎない', 
 });
 
 it('重装の敵が後ろに残っても、おまかせの仲間が技の届く所まで戻って倒す（DECISIONS 733）', () => {
-  const stage = makeValleyStage(newSave(), '6-1', 137);
+  // 6章の敵に見合うレベルの仲間で確かめる（DECISIONS 746）
+  const save = newSave();
+  for (const u of save.units) u.xp = 99999;
+  const stage = makeValleyStage(save, '6-1', 137);
   stage.foes = stage.foes.filter(f => f.id === 'mob_frost').slice(0, 1);
   for (const p of stage.party) { p.hp *= 4; p.power *= 3; p.skillScale = (p.skillScale ?? 1) * 3; }
   const g = new ScrollBattle(true, stage);

@@ -4,8 +4,8 @@ import { valleyResult } from '../core/battleResult';
 import { DAILY_EVENTS } from '../data/dailyEvents';
 import { dailyEventKinds, spendDailyEvent } from '../meta/dailyEvents';
 import { persist, save } from '../meta/store';
-import { eventValleyStage, valleyKills, valleyModeDrops } from '../meta/valleyModes';
-import { makeValleyStage, valleyDrops } from '../meta/valleyStory';
+import { eventValleyStage, valleyKills } from '../meta/valleyModes';
+import { makeValleyStage, valleyDropOf, valleyDrops } from '../meta/valleyStory';
 import type { ValleyStage } from '../data/scroll';
 import { liveOps } from '../net/ops';
 import type { BattleConfig } from './services';
@@ -42,13 +42,13 @@ export async function launchValley(scene: Phaser.Scene, config: BattleConfig) {
     const stage = stageFor(config, seed);
     const dropMultiplier = liveOps().drop;
     const back = scene.scene.key === 'Result' ? '結果に戻る' : '編成に戻る';
-    const game = await playValley(stage, back);
-    if (!game) return;
-    const battle = valleyResult(game);
     const auto = new URLSearchParams(location.search).get('auto') === '1';
     const tier = config.event?.tier ?? config.dailyEvent?.tier ?? 0;
-    const drops = auto ? [] : config.story ? valleyDrops(game, config.story.stageId, config.difficulty, dropMultiplier)
-      : valleyModeDrops(game, { difficulty: config.difficulty, event: { tier } }, dropMultiplier);
+    const ctx = config.story ? { difficulty: config.difficulty, story: { stageId: config.story.stageId } } : { difficulty: config.difficulty, event: { tier } };
+    const game = await playValley(stage, back, auto ? undefined : (e) => valleyDropOf(stage, e, ctx, dropMultiplier));
+    if (!game) return;
+    const battle = valleyResult(game);
+    const drops = auto ? [] : valleyDrops(game, ctx, dropMultiplier);
     // 日替わり：倒した割合で報酬が決まる。報酬つきの敵を敵の陣営として結果に足す
     if (config.dailyEvent) {
       const { killed, total } = valleyKills(game);

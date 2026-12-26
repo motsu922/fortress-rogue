@@ -116,6 +116,7 @@ export class ValleyEffects {
   protected boost(h:Hero,mult:number,actions=1) {
     h.fx.boost=Math.max(h.fx.boost,1+(mult-1)*this.up);
     h.fx.actions=Math.max(h.fx.actions,actions);
+    if(this.casting && mult>1) this.g.thank('buff',this.caster,h,1);
   }
   protected hasten(h:Hero,amount:number) {
     // 技の待ち時間が縮む効果は、共有エネルギーで渡す（3人で分け合うので1/3）。
@@ -138,6 +139,7 @@ export class ValleyEffects {
     if(a!==h && a.def.id==='life_mage') a.fx.storedLoss=Math.max(a.fx.storedLoss,1-a.hp/a.maxHp);
     if(!regen && a!==h && h.def.id==='medic' && a.hp<=a.maxHp/2) this.g.quirk(h,QUIRK.rescue);
     h.healed+=n; a.hp+=n;
+    this.g.thank('heal',h.index,a,n/a.maxHp);
     this.g.emit('holy',a,104,'#8affad',undefined,'heal');
     if(!regen && d?.healRegen) a.fx.regen={pct:d.healRegen.pct,left:d.healRegen.turns,owner:h.index,wait:TURN};
     if(!regen && d?.healHaste) this.hasten(a,d.healHaste/100);
@@ -162,6 +164,7 @@ export class ValleyEffects {
         this.g.emit('holy',a,92,'#9cebff',pos(h,35),'shield');
         h.prevented+=Math.round(value*(a.def.armor??1));
         this.protect(h,value*(a.def.armor??1));
+        this.g.thank('guard',h.index,a,value*(a.def.armor??1)/a.maxHp);
       }
       const taken=(h.form ? d?.fieldForm?.taken??1 : 1)*(covered?1-COVER_REDUCTION:1)*(f.brace ? QUIRK.scales.taken : 1);
       const rival=source && this.g.heroes.find(t=>t.hp && t.fx.duel?.e===source);
@@ -171,7 +174,7 @@ export class ValleyEffects {
         (this.g.perk===2 ? .6:1));
       const block=Math.min(n,f.barrier);
       f.barrier-=block; h.prevented+=block;
-      if(!covered && f.barrierBy!==h.index) this.protect(this.g.heroes[f.barrierBy],block);
+      if(!covered && f.barrierBy!==h.index) { this.protect(this.g.heroes[f.barrierBy],block); this.g.thank('guard',f.barrierBy,h,block/h.maxHp); }
       let loss=n-block;
       const blessing=f.undying ?? (sanctuary && {owner:sanctuary.h.index,scale:sanctuary.move.scale});
       const saved=loss>=h.hp && !f.saved && blessing;
@@ -311,7 +314,7 @@ export class ValleyEffects {
     if(wh.vineBridge) this.place(h,m,at,'bridge',wh.vineBridge.len/2,TURN*3);
     if(wh.gate) { this.place(h,m,h,'gate',48,TURN*4); this.place(h,m,at,'gate',48,TURN*4); }
     const z=wh.zone;
-    if(z) this.place(h,m,at,z.kind,z.radius,z.turns*TURN,z.amount*m.scale*(z.kind==='heal'?1:.36));
+    if(z) this.place(h,m,at,z.kind,z.radius,z.turns*TURN,z.amount*m.flat*(z.kind==='heal'?1:.36));
   }
   private pulse(z:Field) {
     const {h,kind:k,damage:n,radius:r}=z;
@@ -324,8 +327,8 @@ export class ValleyEffects {
         this.fx(z.move,e,100); this.g.strike(e,h,n);
       }
     } else if(k==='sanctuary') {
-      for(const a of this.live()) if(gap2(a,z)<=r) this.heal(h,a,FIELD_PULSE.sanctuaryHeal*z.move.scale);
-      for(const e of this.foes(z,r)) this.g.strike(e,h,FIELD_PULSE.sanctuarySmite*z.move.scale);
+      for(const a of this.live()) if(gap2(a,z)<=r) this.heal(h,a,FIELD_PULSE.sanctuaryHeal*z.move.flat);
+      for(const e of this.foes(z,r)) this.g.strike(e,h,FIELD_PULSE.sanctuarySmite*z.move.flat);
     } else if(['miasma','fire','ice','frost','magnet'].includes(k)) {
       for(const e of this.foes(z,r)) {
         if(k==='ice'||k==='frost') this.g.links.slow(e,.5);
@@ -337,7 +340,7 @@ export class ValleyEffects {
   protected addPet(h:Hero,m:ValleyMove,p:Point) {
     const t=m.w.warhead.turret!;
     const kind=t.kind??'cannon',lv=m.level-1,stat=unit(h)?.statSkill;
-    const hp=t.hp*(1+.23*lv)+(stat?.kind==='summonHp'?h.maxHp*stat.mult:0);
+    const hp=t.hp*(m.flat/m.scale)*(1+.23*lv)+(stat?.kind==='summonHp'?h.maxHp*stat.mult:0);
     const damage=t.damage*m.scale*(1+.18*lv)/(1+.1*lv)*.36*unit(h)!.firepower;
     this.pet(h,p,kind,hp,damage,t.range,t.turns*TURN,h.def.kit?.awakened?2:1);
   }

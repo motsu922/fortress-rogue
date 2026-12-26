@@ -9,7 +9,7 @@ import { STORY_STAGES, storyStage } from '../src/data/story';
 import { HERO_LIST } from '../src/data/tanks';
 import { addGear, newSave, type SaveData } from '../src/meta/collection';
 import { judgeStars, recordStory } from '../src/meta/story';
-import { makeValleyStage, valleyDrops, valleyHero } from '../src/meta/valleyStory';
+import { makeValleyStage, valleyDropOf, valleyDrops, valleyHero } from '../src/meta/valleyStory';
 import { sources } from '../src/scroll/assets';
 import { playBot } from './helpers/valleyBot';
 
@@ -119,6 +119,8 @@ it('ボス全12体の予告点と発動点が一致し、複数箇所でも発�
 
 it('全72面が進行し、12章のボスを区別。取り巻きは撃破経験値と装備抽選から除外する', () => {
   const save = newSave();
+  // 後半の敵は想定レベルに合わせて強いので、上限まで育てた仲間で進める（DECISIONS 746）
+  for (const u of save.units) u.xp = 99999;
   const snapshot = structuredClone(save);
   const patterns = new Set<string>();
   const arenas = new Set<string>();
@@ -127,7 +129,7 @@ it('全72面が進行し、12章のボスを区別。取り巻きは撃破経験
     const result = valleyResult(g);
     const kills = g.enemies.filter(e=>e.rewardIndex!==undefined && !e.hp).length;
     expect(result.tanks.reduce((n,t)=>n+t.stats.kills,0)).toBe(kills);
-    expect(valleyDrops(g,s.id,s.difficulty,100)).toHaveLength(kills);
+    expect(valleyDrops(g,{difficulty:s.difficulty,story:{stageId:s.id}},100)).toHaveLength(kills);
     expect(g.enemies.filter(e=>e.rewardIndex!==undefined)).toHaveLength(s.enemies.length);
     if (s.no===6) {
       patterns.add(g.stage!.pattern!);
@@ -162,7 +164,7 @@ it('手動の移動・引っ張り・回避・大技とオート復帰もステ�
 it('途中離脱は報酬なし。同じ種と編成なら結果が同じで、★と初回報酬は従来と共有', () => {
   const save = newSave(), id='1-1';
   const unfinished = new ScrollBattle(true,makeValleyStage(save,id,123));
-  expect(valleyDrops(unfinished,id,'easy')).toEqual([]);
+  expect(valleyDrops(unfinished,{difficulty:'easy',story:{stageId:id}})).toEqual([]);
   expect(()=>valleyResult(unfinished)).toThrow();
   const g = run(save,id);
   const result = valleyResult(g);
@@ -176,4 +178,17 @@ it('途中離脱は報酬なし。同じ種と編成なら結果が同じで、�
   expect(recordStory(save,id,stars).firstThree).toBe(true);
   const classic = judgeStars(id,{...common,turns:storyStage(id)!.turnGoal});
   expect(recordStory(save,id,classic.stars).gems).toBe(0);
+});
+it('戦闘中に見せる装備と、決着後に受け取る装備は同じ（DECISIONS 748）', () => {
+  const stage = makeValleyStage(newSave(), '1-6', 41), ctx = { difficulty: 'easy' as const, story: { stageId: '1-6' } };
+  const g = new ScrollBattle(true, stage), shown: string[] = [];
+  for (const e of g.enemies) {
+    e.hp = 0;
+    const d = valleyDropOf(stage, e, ctx, 100);
+    if (d) shown.push(d.id + d.rarity + d.lv);
+    e.x += 300; e.dead = 5;
+  }
+  g.state = 'won';
+  expect(shown.length).toBeGreaterThan(1);
+  expect(valleyDrops(g, ctx, 100).map(d => d.id + d.rarity + d.lv)).toEqual(shown);
 });

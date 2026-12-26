@@ -42,6 +42,8 @@ export interface SkillStatOpts {
   turnCd?: number;
   /** 防御力（誓いの盾の厚さを出す。DECISIONS 438） */
   defense?: number;
+  /** レベルの伸び（回復・盾などの固定値に掛ける。DECISIONS 746） */
+  swell?: number;
   /** リアルタイムのクールタイム（秒） */
   cooldown?: number;
 }
@@ -49,6 +51,7 @@ export interface SkillStatOpts {
 export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
   const sp = (1 + SKILL_STEP * (o.lv - 1)) * (o.starMult ?? 1);
   const fp = o.firepower;
+  const sw = o.swell ?? 1;
   /** 上乗せ（攻撃 ×1.2 など）のスキルLvでの伸び */
   const bonus = (base: number) => lvBonus(base, o.lv, o.starMult ?? 1);
   const pct = (base: number) => Math.round((bonus(base) - 1) * 100);
@@ -67,7 +70,7 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
   } else if (w.leap) {
     if (w.leap.damage) out.push(`${w.iaiBodies || w.leap.passThrough ? '威力' : '体当たり'} ${Math.round(w.leap.damage * fp * sp)}`);
     if (w.iaiBodies) out.push(`距離 ${w.iaiBodies}体分`);
-    if (w.leap.fireTrail) out.push(`通った地面が燃える ${Math.round(w.leap.fireTrail.amount * sp)}×${w.leap.fireTrail.turns}手番`);
+    if (w.leap.fireTrail) out.push(`通った地面が燃える ${Math.round(w.leap.fireTrail.amount * sp * sw)}×${w.leap.fireTrail.turns}手番`);
     if (w.leap.hide) out.push('着地で隠れる');
   } else if (w.revive) {
     out.push(`HP${Math.round((o.turnCd === undefined || w.mastery ? w.revive : revivalRate(w.revive, o.lv)) * 100)}%で復活`, '1戦に1回');
@@ -81,13 +84,13 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     // 場のわざ（月夜・雷雲・聖域）。スキルLvで効き目が伸びる（DECISIONS 355）
     if (w.instant.kind === 'night') out.push(`仲間の弾 +${pct(NIGHT.all)}%`, `コンボの弾 +${pct(NIGHT.linked)}%`);
     else if (w.instant.kind === 'storm') out.push(`雷 ${Math.round(FIELD_PULSE.stormDamage * fp * sp)} ×${FIELD_PULSE.stormTargets}体`);
-    else out.push(`回復 ${Math.round(FIELD_PULSE.sanctuaryHeal * sp)}`, `光 ${Math.round(FIELD_PULSE.sanctuarySmite * fp * sp)}`);
+    else out.push(`回復 ${Math.round(FIELD_PULSE.sanctuaryHeal * sp * sw)}`, `光 ${Math.round(FIELD_PULSE.sanctuarySmite * fp * sp)}`);
     out.push(`${w.instant.turns}ターン`);
   } else if (w.cast === 'bloom' && w.warhead.bloom) {
     out.push(`敵全員　威力 ${Math.round(w.warhead.bloom.damage * fp * sp)} ＋ 弱体1つにつき ${Math.round(w.warhead.bloom.perDebuff * fp * sp)}`,
       `2個目・3個目はそれぞれさらに ＋${Math.round(CONTROL.bloomExtra * fp * sp)}`);
   } else if (w.cast === 'selfShield') {
-    out.push(`盾 ${Math.round((w.selfShield ?? 0) * sp)}`);
+    out.push(`盾 ${Math.round((w.selfShield ?? 0) * sp * sw)}`);
   } else if (w.cast === 'teamShield' && w.teamShield) {
     const k = w.teamShield.mult * sp;
     out.push(o.defense !== undefined ? `味方全員に盾 ${Math.round(o.defense * k)}（防御力×${k.toFixed(2)}）` : `味方全員に盾 防御力×${k.toFixed(2)}`);
@@ -132,7 +135,7 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     else if (wh.damage > 0) out.push(`威力 ${Array(w.volley?.count ?? 1).fill(Math.round(wh.damage * fp * sp)).join(' ')}`);
     if (w.breath) out.push(`扇の角度 ${Math.round(w.breath.halfDeg * 2)}°`, `射程 ${w.breath.minRange}〜${w.breath.maxRange}`);
     if (wh.blastRadius > 0) out.push(`範囲 ${wh.blastRadius}`);
-    if (wh.heal) out.push(`回復 ${Math.round(wh.heal.amount * sp)}`);
+    if (wh.heal) out.push(`回復 ${Math.round(wh.heal.amount * sp * sw)}`);
     if (wh.ammoMod) out.push(`次の一発を改造 範囲 ${Math.round(wh.ammoMod.radius * sp)}`);
     if (wh.buff) out.push(`攻撃 ×${(1 + (wh.buff.attack - 1) * sp).toFixed(2)} ${wh.buff.actions}回`);
     if (wh.buff?.shield) out.push(`盾 最大HPの${Math.round(wh.buff.shield * sp * 100)}%`);
@@ -143,10 +146,10 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     if (wh.island) out.push(`浮島の幅 ${Math.round(wh.island.w * sp)}`);
     if (wh.keg) out.push(`樽の爆発 ${Math.round(wh.keg.damage * fp * sp)}・味方の起爆で×${CONTROL.kegMult}`);
     if (wh.zone?.kind === 'ice') out.push(`凍る範囲 ${Math.round(wh.zone.radius * sp)} ${wh.zone.turns}ターン`);
-    else if (wh.zone?.kind === 'miasma') out.push(`雲の毒 ${Math.round(wh.zone.amount * sp)}×2 ${wh.zone.turns}ターン`);
-    else if (wh.zone) out.push(`${wh.zone.kind === 'heal' ? '場の回復' : '場のダメージ'} ${Math.round(wh.zone.amount * sp)} ${wh.zone.turns}ターン`);
+    else if (wh.zone?.kind === 'miasma') out.push(`雲の毒 ${Math.round(wh.zone.amount * sp * sw)}×2 ${wh.zone.turns}ターン`);
+    else if (wh.zone) out.push(`${wh.zone.kind === 'heal' ? '場の回復' : '場のダメージ'} ${Math.round(wh.zone.amount * sp * sw)} ${wh.zone.turns}ターン`);
     if (w.drill) out.push(`掘る深さ ${w.pierce ?? 0}`);
-    if (wh.shield) out.push(`盾 ${Math.round(wh.shield.amount * sp)}`);
+    if (wh.shield) out.push(`盾 ${Math.round(wh.shield.amount * sp * sw)}`);
     if (wh.timeWarp) out.push(`仲間を早める ${Math.round(wh.timeWarp.haste * sp)}`);
     if (wh.vuln) out.push(`次の被ダメージ＋${Math.round(wh.vuln*100)}%`);
     if (wh.snare) out.push(`スロウ ${Math.round(slowRate(wh.snare.delay) * 100)}%`);

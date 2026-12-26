@@ -13,6 +13,9 @@ import { MeadowView } from './view';
 import { ValleyView } from './valleyView';
 import { TILT } from './valleyCamera';
 import { CommandBar } from './commandBar';
+import { LootShow, type LootOf } from './lootShow';
+import { VICTORY, Victory } from './victory';
+import { victoryTalk } from '../core/victoryTalk';
 import { ARMORS } from '../data/foeArmor';
 import { BREAKERS, ENERGY } from '../data/valleyEnergy';
 import { OMEN } from '../data/foeOmen';
@@ -29,7 +32,9 @@ interface MeadowOptions {
   orders?: OrderMemory;
   root: Document | ShadowRoot;
   valley: boolean;
-  sound: Pick<MeadowSound, 'enabled' | 'play' | 'sound'>;
+  sound: Pick<MeadowSound, 'enabled' | 'play' | 'sound'> & { /** 勝利の曲。無ければ短い効果音 */ fanfare?: () => void; /** 装備が落ちた音 */ loot?: (tier: number) => void };
+  /** 倒した敵が落とす装備。渡すと光の柱を出す */
+  loot?: LootOf;
   signal: AbortSignal;
   fps?: () => number;
   home?: () => void;
@@ -43,7 +48,7 @@ const LOW_HP = .3;
 /** public/ui/valley の部品。切り出しは tools/sprites/cut_valley_ui.py */
 const UI_ART = ['gauge','card','portrait','tile','round','cost','red','purple','hp','plate'];
 /** 単体版とホームの試遊で、同じ戦場・操作・ダメージ表示を使う。 */
-export async function mountMeadow({ root, valley, sound, signal, home, fps, stage, backLabel, finish, orders = { styles: {}, skillAuto: false } }: MeadowOptions) {
+export async function mountMeadow({ root, valley, sound, signal, home, fps, stage, backLabel, finish, loot, orders = { styles: {}, skillAuto: false } }: MeadowOptions) {
   const byId = (id: string) => root.getElementById(id)!;
   const button = (id: string) => byId(id) as HTMLButtonElement;
   const field = byId('field') as HTMLCanvasElement;
@@ -63,13 +68,19 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
   }
   let battle = new ScrollBattle(valley,stage);
   const view = valley ? new ValleyView(context, art, stage?.land, stage) : new MeadowView(context, art);
+  if (loot && view instanceof ValleyView) view.loot = new LootShow(loot, (tier, legend) => {
+    sound.loot?.(tier);
+    if (tier) view.shake(3 + tier * 2);
+    haptic(tier > 1 || legend ? 'heavy' : 'light');
+  });
   let bar: CommandBar | undefined;
   let paused = false, started = false, previous = 0, rest = 0, icon = -1, screen = '';
   let message = '', until = 0;
   let aim: Point | undefined;
   let aimTouch: number | undefined;
   // 連鎖のスロー、当たった瞬間の止まり、決着の演出（実時間の秒）。
-  let stopFor = 0, finale = 0;
+  let stopFor = 0, finale = 0, victory: Victory | undefined, skip = false;
+  root.addEventListener('pointerdown', () => { if (victory && finale > VICTORY.skip) skip = true; }, { signal, capture: true });
   const downs: string[] = [];
   let guardTold = false;
   const left = new Set<number>(), right = new Set<number>(), hits = new Set<number>();
@@ -224,7 +235,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
   function restart() {
     clearControls();
     battle = new ScrollBattle(valley,stage); armorTold.clear(); applyOrders(); nextLinkSound=nextStop=0; view.reset();
-    stopFor = finale = 0; downs.length = 0; guardTold = false;
+    stopFor = finale = 0; victory?.remove(); victory = undefined; skip = false; downs.length = 0; guardTold = false;
     byId('banner').hidden = byId('cutin').hidden = true;
     started = false; paused = false; rest = 0; icon = -1; start(); overlay();
   }
@@ -264,9 +275,10 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
       panel.innerHTML = '<h1>断崖の族長を撃破！</h1><p>仲間が復帰し、HPを45%回復</p><p>後半に使う紋章を選ぼう</p><p id="count"></p>';
       PERKS.forEach((p, i) => buttons.push([p.name + '<small>' + perkInfo(i) + '</small>', () => { g.choose(i); overlay(); }]));
     } else {
-      sound.play(false);
+      // 勝利の曲は、結果の画面まで続ける
+      if (g.state !== 'won' || !sound.fanfare) sound.play(false);
       if (finish) { finish(g); return; }
-      sound.sound(g.state === 'won' ? 'reward' : 'defeat');
+      if (g.state !== 'won') sound.sound('defeat');
       const title = g.state === 'won' ? '風車の丘　踏破！' : '冒険終了';
       panel.innerHTML = '<h1>' + title + '</h1><p>' + fmt(g.time) + '　撃破 ' + g.kills + '体　最大 ' + g.best + ' HIT　' + g.coins + ' G</p>';
       for (const h of g.heroes) {
@@ -363,7 +375,8 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
       byId('skill').classList.toggle('cool',!!g.hero.skill);
       byId('dash').classList.toggle('cool', g.hero.dash > 0);
     }
-    overlay();
+    // 決着したら、draw が勝敗の演出を見せてから結果を開く。ここで開くと演出が飛ぶ（DECISIONS 747）
+    if (!valley || g.state === 'play') overlay();
     if (screen === 'perk') setText(byId('count'), Math.ceil(g.choosing) + '秒後に剣の紋章を自動選択');
   }
   const roundPercent = (value: number) => Math.min(100, Math.round(value * 100)) + '%';
@@ -598,21 +611,32 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     // 手動の大技はフレーム間の指離しで決着することもある。
     if (battle.state !== 'play') {
       // 決着の演出をはさんでから結果へ（DECISIONS 717）。勝ちは最後の一撃に寄って決めポーズ、負けはやられた理由を出す。
-      if (valley && view instanceof ValleyView && finale < 2.8) {
+      if (valley && view instanceof ValleyView && !skip && finale < (battle.state === 'won' ? VICTORY.end : 2.8)) {
         if (!finale) {
           view.finale = battle.state === 'won' ? 'won' : 'lost';
+          // 残った予告円・弾・場の効果を消して、仲間を見せる
+          if (battle.state === 'won') battle.settle();
           const last = battle.enemies.filter(e => e.hp <= 0).sort((a,b) => b.dead - a.dead)[0];
           if (battle.state === 'won' && last) { view.chainPunch(last); view.shake(5); }
           clearControls();
-          if (battle.state === 'won') { banner('勝利！', fmt(battle.time) + '　撃破 ' + battle.kills, '', 3); sound.sound('reward'); haptic('success'); }
+          byId('banner').hidden = true;
+          if (battle.state === 'won') {
+            victory = new Victory(byId('world'), battle.enemies.some(e => e.boss), 'タイム ' + fmt(battle.time) + '　撃破 ' + battle.kills);
+            byId('world').classList.add('won');
+            view.chat(victoryTalk(battle, !!stage && battle.time < stage.goal * .7));
+            if (sound.fanfare) sound.fanfare(); else sound.sound('reward');
+            haptic('success');
+          }
           else { banner('全滅…', downs.slice(-3).join('\n') || 'もう一度挑戦しよう', 'lost', 3); haptic('failure'); }
           byId('message').hidden = true;
         }
         finale += dt;
+        victory?.tick(finale, dt);
         view.draw(battle, dt * (finale < .8 ? .25 : 1), undefined, dt);
         return;
       }
       byId('banner').hidden = true;
+      victory?.remove(); victory = undefined; byId('world').classList.remove('won');
       overlay(); return;
     }
     if (!paused) {

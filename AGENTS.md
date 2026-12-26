@@ -46,6 +46,13 @@ npm run release:check  # 公開前のチェック一覧（✗ が 0 件で OK）
 - 変更のたびに `npm test` と `npm run build` を通してから送る。
 - `tests/zz_ffa_len.sim.test.ts` は `/dev/stdout` に書くので、環境によっては変更と関係なく失敗する（既知）。
 
+### 難しさの測り方（DECISIONS 745）
+
+- `bash tools/balance/valleyStory.sh storm,guardian,medic`（1組 約1分）。引数は英雄ID3人、複数の組は空白で区切る。章ごとに auto＝おまかせ、call＝技を指示した時の勝率が出る。
+- 実際に育つ量（レベル・技・装備・覚醒）が前提。全員Lv1や一律の倍率で測らない。
+- 種が固定なので、Claude でも Codex でも同じコードなら同じ結果になる。数値を変えたら、前後を同じ組で比べて DECISIONS に残す。
+- 基準：回復か守備はほぼ必須。両方いればおまかせで90%以上、守りだけなら指示で安定、火力だけは2章から崩れる。
+
 ## 4. ブランチと TestFlight
 
 - **開発版（作業の土台）：`claude/aim-crater-stages`**。ここに直接コミットして push してきた。`main` は古いので使わない。

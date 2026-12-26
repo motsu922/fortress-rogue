@@ -428,17 +428,18 @@ export class ValleyPowers extends ValleyEffects {
       const down=this.g.heroes.filter(a=>!a.hp).sort((a,b)=>b.maxHp-a.maxHp)[0];
       if(down) {
         h.fx.prayed=true;
+        this.g.thank('revive',h.index,down,1);
         Object.assign(down,{hp:Math.round(down.maxHp*w.revive),dead:0,x:h.x-45*h.face,z:h.z,depth:h.depth,evade:1,hit:0,vx:0,vz:0,swing:0,downBy:undefined});
         this.g.emit('holy',down,150,'#fff0a8',from,'heal');
       }
       emit();
     } else if(w.teamShield) {
-      for(const t of mates) this.shield(t,(d.defense??0)*w.teamShield.mult*m.scale*.54);
+      for(const t of mates) this.shield(t,(d.defense??0)*w.teamShield.mult*m.flat*.54);
     } else if(w.instant) {
       const storm=w.instant.kind==='storm';
       // ジークの雷雲は、続けて雷槍を撃てるだけ長く残す。合計の威力は変えない（DECISIONS 740）
       const long=slow && h.def.id==='storm_dragoon' ? 1.5 : 1;
-      this.place(h,m,h,storm?'storm':'sanctuary',storm?610:130,w.instant.turns*TURN*long,FIELD_PULSE.stormDamage*m.scale/long);
+      this.place(h,m,h,storm?'storm':'sanctuary',storm?610:130,w.instant.turns*TURN*long,FIELD_PULSE.stormDamage*m.flat/long);
       if(!storm) for(const t of mates) if(gap2(h,t)<=130 && !t.fx.saved) t.fx.undying={owner:h.index,scale:m.scale};
       emit();
     } else if(w.hideSelf) {
@@ -466,7 +467,7 @@ export class ValleyPowers extends ValleyEffects {
         const t=lowest(others)??h;
         this.shield(t,t.maxHp*TEAM_PLAY.tuneShield);
       }
-      if(w.selfShield) this.shield(h,w.selfShield*m.scale);
+      if(w.selfShield) this.shield(h,w.selfShield*m.flat);
       const shooters=this.pets.filter(p=>(team||p.h===h) && p.hp>0 && p.h.hp && this.near(p,p.range));
       const base=TEAM_PLAY.shadow.volley;
       const mult=!team ? w.volleyMult : shooters.length<2 ? base : base+(w.volleyMult-base)*2/shooters.length;
@@ -494,7 +495,7 @@ export class ValleyPowers extends ValleyEffects {
       for(const t of one ? [one] : next ? mates.filter(t=>t!==h) : mates.filter(t=>gap2(t,to)<=r)) {
         if(a.heal) {
           const bonus=d.statSkill?.kind==='targetMaxHp'?t.maxHp*d.statSkill.mult:0;
-          this.heal(h,t,(a.heal.amount+bonus)*m.scale*.62);
+          this.heal(h,t,(a.heal.amount*m.flat+bonus*m.scale)*.62);
         }
         if(a.ammoMod) t.fx.ammo=a.ammoMod.parts.map(p=>({...p,value:p.kind==='power'?p.value*m.scale:p.value}));
         if(a.ammoMod) t.fx.ammoBy=h.index;
@@ -525,7 +526,7 @@ export class ValleyPowers extends ValleyEffects {
         const trail=w.leap.fireTrail;
         if(trail) for(let t=0;t<1;t+=trail.step/Math.max(1,gap2(from,end))) {
           this.place(h,m,{x:from.x+(end.x-from.x)*t,depth:from.depth+(end.depth-from.depth)*t,z:0},
-            'fire',trail.radius,trail.turns*TURN,trail.amount*.36*m.scale);
+            'fire',trail.radius,trail.turns*TURN,trail.amount*.36*m.flat);
         }
       }
     } else if(w.airstrike || w.meteor && !a.turret) {
@@ -547,7 +548,7 @@ export class ValleyPowers extends ValleyEffects {
     } else {
       if(d.fieldForm?.cast===w.id) {
         const f=d.fieldForm;
-        this.place(h,m,h,f.element,f.radius,TURN*f.turns,f.amount*.36*m.scale);
+        this.place(h,m,h,f.element,f.radius,TURN*f.turns,f.amount*.36*m.flat);
       }
       this.later(travel,()=>{
         // 飛ぶ間に少し動いた相手には、そのまま当てる
@@ -561,7 +562,7 @@ export class ValleyPowers extends ValleyEffects {
           for(const ally of this.live()) if(gap2(h,ally)<=a.purgeReturn.radius) {
             if(ally.hit>0 && e) e.frozen=Math.max(e.frozen,ally.hit);
             ally.hit=0;
-            if(a.purgeReturn.heal) this.heal(h,ally,a.purgeReturn.heal*m.scale);
+            if(a.purgeReturn.heal) this.heal(h,ally,a.purgeReturn.heal*m.flat);
           }
         }
         const f=this.g.links.flight(h,from,power,a.blastRadius,m);
@@ -571,7 +572,7 @@ export class ValleyPowers extends ValleyEffects {
           for(let j=0;j<c.count;j++) this.later(.1+j*.05,()=>{
             const p={...to,x:to.x+c.spread*(2*j/Math.max(1,c.count-1)-1)};
             this.g.emit('fire',p,c.blastRadius*2,m.color);
-            this.g.area(p,c.blastRadius,h,c.damage*m.scale*SKILL_SCALE,false,m);
+            this.g.area(p,c.blastRadius,h,c.damage*m.flat*SKILL_SCALE,false,m);
           });
         }
       });
@@ -610,7 +611,7 @@ export class ValleyPowers extends ValleyEffects {
     this.terrain(h,m,at,f.head.blastRadius);
     if(a.allyDrain && this.live().length) this.heal(h,lowest(this.live()),damage*a.allyDrain);
     if(a.rekindle) for(const e of targets) if(!e.hp) this.heal(h,h,h.maxHp*TEAM_PLAY.rekindleHeal);
-    if(a.shield) for(const t of this.live()) if(gap2(t,at)<=a.shield.radius) this.shield(t,a.shield.amount*m.scale);
+    if(a.shield) for(const t of this.live()) if(gap2(t,at)<=a.shield.radius) this.shield(t,a.shield.amount*m.flat);
     if(a.puppetChase && targets.length) for(const p of this.pets) if(p.h===h) this.volley(p,a.puppetChase,targets[0]);
     if(w.flagHaste) this.flag(h);
   }
