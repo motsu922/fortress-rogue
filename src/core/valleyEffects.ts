@@ -142,7 +142,7 @@ export class ValleyEffects {
     if(n<=0) return;
     if(a!==h && a.def.id==='life_mage') a.fx.storedLoss=Math.max(a.fx.storedLoss,1-a.hp/a.maxHp);
     if(!regen && a!==h && h.def.id==='medic' && a.hp<=a.maxHp/2) this.g.quirk(h,QUIRK.rescue);
-    h.healed+=n; a.hp+=n;
+    h.healed+=n; a.hp+=n; this.g.healEvent(a,n);
     this.g.thank('heal',h.index,a,n/a.maxHp);
     this.g.emit('holy',a,104,'#8affad',undefined,'heal');
     if(!regen && d?.healRegen) a.fx.regen={pct:d.healRegen.pct,left:d.healRegen.turns,owner:h.index,wait:TURN};
@@ -331,7 +331,7 @@ export class ValleyEffects {
       const targets=this.foes(h,r);
       for(let i=0;i<FIELD_PULSE.stormTargets && targets.length;i++) {
         const e=targets.splice(this.g.random.int(0,targets.length-1),1)[0];
-        this.fx(z.move,e,100); this.g.strike(e,h,n);
+        this.fx(z.move,e,100); this.g.strike(e,h,n,false,undefined,undefined,false,'thunder');
       }
     } else if(k==='sanctuary') {
       for(const a of this.live()) if(gap2(a,z)<=r) this.heal(h,a,FIELD_PULSE.sanctuaryHeal*z.move.flat);
@@ -340,7 +340,7 @@ export class ValleyEffects {
       for(const e of this.foes(z,r)) {
         if(k==='ice'||k==='frost') this.g.links.slow(e,.5);
         if(k==='magnet') this.g.links.pull(e,z,n);
-        else if(n>0) { this.g.pure=k==='miasma' && h.def.id==='smoke_alchemist'; this.g.strike(e,h,n); this.g.pure=false; }
+        else if(n>0) { this.g.pure=k==='miasma' && h.def.id==='smoke_alchemist'; this.g.strike(e,h,n,false,undefined,undefined,false,k==='miasma' ? 'poison' : k==='fire' ? 'fire' : 'ice'); this.g.pure=false; }
       }
     }
   }

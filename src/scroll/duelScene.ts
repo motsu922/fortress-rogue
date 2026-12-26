@@ -58,12 +58,14 @@ export class DuelScene {
   /** 相手から見た敵（＝こちらの英雄の写し）を、こちらの英雄へ */
   private target(e: Enemy) { return this.mine.heroes[this.mine.rival!.enemies.indexOf(e)] as unknown as Enemy; }
 
-  /** 相手側の出来事。ダメージの数字は自分側の出来事に入っているので、二重に出さない */
+  /** 相手側の出来事。回復のほかの数字は自分側の出来事に入っているので、二重に出さない */
   rivalEvents(): ScrollEvent[] {
     const n = this.count, foe = this.mine.rival!;
-    const out = foe.events.filter(e => !e.damage && e.kind !== 'energy' && e.kind !== 'down').map(e => ({
+    const out = foe.events.filter(e => (!e.damage || e.kind === 'mend') && e.kind !== 'energy' && e.kind !== 'down').map(e => ({
       ...e, x: this.flip(e.x), from: e.from && (foe.heroes.includes(e.from as Hero) ? this.shadows[(e.from as Hero).index] : this.at(e.from)),
       helper: e.helper === undefined ? undefined : e.helper + n, foe: e.foe && this.target(e.foe),
+      // 相手が回復した量は、相手の英雄の写しの上に出す
+      damage: e.damage && { ...e.damage, target: this.shadows[(e.damage.target as Hero).index] },
     }));
     foe.events.length = 0;
     return out;

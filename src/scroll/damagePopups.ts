@@ -1,4 +1,4 @@
-import type { Hero, Enemy, Point } from '../core/scrollBattle';
+import type { Hero, Enemy, HitTone, Point } from '../core/scrollBattle';
 import { GLYPH_H, pixelBurst, pixelText, type PopPalette } from './pixelDigits';
 
 type Ctx = CanvasRenderingContext2D;
@@ -9,9 +9,17 @@ interface Popup {
   row?: number;
   /** 技のダメージか。true は大きく、false（通常攻撃）は控えめに出す（DECISIONS 725） */
   skill?: boolean;
+  /** 回復・毒・炎など。ふつうの攻撃には無い */
+  tone?: HitTone;
 }
 
 export function damageStyle(p: Popup) {
+  const style = baseStyle(p);
+  // 色だけ替える。会心の星は特殊なダメージには出さない。大きさは、色が読めて戦場を隠さない範囲にそろえる
+  return p.tone ? { ...style, palette: p.tone as PopPalette, crit: false, height: Math.min(40, Math.max(style.height, 30)), duration: Math.min(1.4, Math.max(style.duration, 1)) } : style;
+}
+
+function baseStyle(p: Popup) {
   const mini = 'boss' in p.target && !p.target.boss;
   const crit = !mini && p.weak;
   const w = mini ? 0 : Math.min(1,p.amount / p.target.maxHp);
@@ -45,7 +53,7 @@ export class DamagePopups {
     this.notes.set(hero, { at: hero, lift: 58, text: '+' + sum, color: '#4ff0ff', age: 0, size: 38 });
   }
 
-  add(target: Target, amount: number, weak: boolean, skill?: boolean) {
+  add(target: Target, amount: number, weak: boolean, skill?: boolean, tone?: HitTone) {
     if (!amount && 'stats' in target) {
       this.note(target, { x: target.x, z: target.z + target.stats.radius * 2 + 12, depth: target.depth }, '弾かれた', '#d8deea');
       return;
@@ -55,7 +63,7 @@ export class DamagePopups {
     const mine = this.entries.filter(p => p.target === target);
     if (mine.length >= MAX_HITS) this.entries.splice(this.entries.indexOf(mine[0]), 1);
     const last = mine[mine.length - 1];
-    this.entries.push({ target, age: 0, amount, weak, skill, row: last && last.age < .5 ? (last.row ?? 0) + 1 : 0 });
+    this.entries.push({ target, age: 0, amount, weak, skill, tone, row: last && last.age < .5 ? (last.row ?? 0) + 1 : 0 });
   }
 
   draw(c: Ctx, dt: number, project: (at: Point) => { x: number; y: number }, bossLead = 0) {

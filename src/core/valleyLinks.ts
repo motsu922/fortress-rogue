@@ -8,7 +8,7 @@ import { slowRate } from '../data/turns';
 import { normal, unit } from './valleyEffects';
 import type { ValleyMove } from '../data/valleyKit';
 import type { WarheadDef } from '../data/weapons';
-import type { Hero, Enemy, Point, ScrollBattle, Shot } from './scrollBattle';
+import type { Hero, HitTone, Enemy, Point, ScrollBattle, Shot } from './scrollBattle';
 import type { DrawnAttack } from './drawnAttack';
 
 const RADIUS = 30 + LINK_PAD;
@@ -36,7 +36,7 @@ export interface Flight {
 }
 /** コンボで技に乗る、前の仲間の効果。flight は飛ばない技のための見本、fired は1回だけの効果を出したか */
 export interface Tie { move:ValleyMove; by:number[]; mult:number; flight:Flight; fired:boolean; until:number }
-type Strike = (e:Enemy,h:Hero,power:number,strong:boolean,by:number[])=>void;
+type Strike = (e:Enemy,h:Hero,power:number,strong:boolean,by:number[],move?:ValleyMove,head?:boolean,tone?:HitTone)=>void;
 type Source = { h:Hero; by:number[]; damage:number };
 type Zone = Source & { at:Point; radius:number; frost:boolean; left:number; hit:Set<Enemy> };
 
@@ -258,7 +258,7 @@ export class ValleyLinks {
     if(!a.hp || a.hp>=a.maxHp) return;
     const n=Math.min(a.maxHp-a.hp,Math.round(amount/this.g.rage*(1+(a.def.gear?.healRecv??0))));
     if(!n) return;
-    a.hp+=n; h.healed+=n;
+    a.hp+=n; h.healed+=n; this.g.healEvent(a,n);
     this.effect(a,'#9fffc1',90,'holy');
   }
 
@@ -287,7 +287,7 @@ export class ValleyLinks {
       if((p.wait-=DT)>0) continue;
       // ミアズマの毒は、重装と厚皮をすり抜ける（DECISIONS 736）
       this.g.pure=p.h.def.id==='smoke_alchemist';
-      this.strike(e,p.h,p.damage,false,p.by);
+      this.strike(e,p.h,p.damage,false,p.by,undefined,false,'poison');
       this.g.pure=false;
       p.wait+=TURN;
       if(!--p.left) this.poison.delete(e);
@@ -296,7 +296,7 @@ export class ValleyLinks {
       const z=this.zones[i];
       for(const e of this.g.enemies) if(active(e) && !z.hit.has(e) && dist(e,z.at)<=z.radius+e.stats.radius) {
         z.hit.add(e);
-        this.strike(e,z.h,z.damage,false,z.by);
+        this.strike(e,z.h,z.damage,false,z.by,undefined,false,z.frost ? 'ice' : 'fire');
         if(z.frost) this.slow(e,.5);
       }
       if((z.left-=DT)<=0) this.zones.splice(i,1);
@@ -338,7 +338,7 @@ export class ValleyLinks {
         .sort((a,b)=>dist(a,at)-dist(b,at))[0];
       if(next) {
         this.g.events.push({kind:'cut',...{x:next.x,depth:next.depth,z:28},n:74,color:f.color!,from:at,technique:'thunder',quiet:true});
-        this.strike(next,h,w.chain.damage*unitScale(h)*(f.move?.scale??1),false,by);
+        this.strike(next,h,w.chain.damage*unitScale(h)*(f.move?.scale??1),false,by,undefined,false,'thunder');
         targets.push(next);
       } else break;
       }
@@ -351,7 +351,8 @@ export class ValleyLinks {
     const tint=ink(a.color), allies=this.g.heroes.filter(v=>v.hp);
     const all=this.g.enemies.filter(active).sort((a,b)=>dist(a,at)-dist(b,at));
     const near=all.filter(e=>dist(e,at)<=180+e.stats.radius);
-    const extra=(e:Enemy,scale:number)=>this.strike(e,h,h.def.power*scale,false,f.by);
+    const tone=a.kind==='stormBolts' ? 'thunder' : a.kind==='dragonBreath' ? 'fire' : undefined;
+    const extra=(e:Enemy,scale:number)=>this.strike(e,h,h.def.power*scale,false,f.by,undefined,false,tone);
     this.effect(at,tint,146);
     switch(a.kind) {
       case 'starfall': case 'barrage': case 'stormBolts': case 'moonBolts': case 'moonArrows': {

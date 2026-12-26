@@ -3,7 +3,7 @@
  * 小数の倍率・回転・ぼかしを使わないので、キャラのドットと粗さがそろい、描画も軽い。
  */
 type Ctx = CanvasRenderingContext2D;
-export type PopPalette = 'white' | 'yellow' | 'orange' | 'red' | 'crit' | 'energy';
+export type PopPalette = 'white' | 'yellow' | 'orange' | 'red' | 'crit' | 'energy' | 'heal' | 'poison' | 'fire' | 'ice' | 'thunder';
 
 /** 字の色：上の光・上半分・下半分・縁 */
 const INK: Record<PopPalette, readonly [string, string, string, string]> = {
@@ -14,6 +14,12 @@ const INK: Record<PopPalette, readonly [string, string, string, string]> = {
   crit: ['#ffffff', '#ffe45a', '#ff7a1c', '#5a0612'],
   // ダメージに使わない水色（DECISIONS 754）
   energy: ['#f0ffff', '#4ff0ff', '#0f9be8', '#062a5c'],
+  // 回復と特殊なダメージ（DECISIONS 755）
+  heal: ['#f0ffe0', '#7dff72', '#1fb84a', '#063a1c'],
+  poison: ['#fbe6ff', '#d98aff', '#9330e0', '#2a0648'],
+  fire: ['#fff6a8', '#ff7d2e', '#e0241c', '#3c0406'],
+  ice: ['#f2f9ff', '#a9ccff', '#3f73f2', '#0a1a58'],
+  thunder: ['#ffffff', '#fbff6a', '#e6d400', '#3a1470'],
 };
 const GLYPHS: Record<string, readonly string[]> = {
   0: ['.#####.', '#######', '##...##', '##...##', '##...##', '##...##', '##...##', '#######', '.#####.'],

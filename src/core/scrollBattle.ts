@@ -48,6 +48,8 @@ export interface ValleyRecord {
   inputs: { tick:number; action:ValleyInput }[];
 }
 
+/** 特殊なダメージと回復の種類。数字の色を変える（DECISIONS 755）。ふつうの攻撃には付けない */
+export type HitTone = 'heal' | 'poison' | 'fire' | 'ice' | 'thunder';
 export interface Body extends Point {
   depth: number;
   hp: number; maxHp: number; face: number; walking: boolean; hit: number;
@@ -119,7 +121,7 @@ export interface Shot extends Point {
   kind: 'arrow' | 'bolt' | 'wind' | 'stone' | 'bomb' | 'bullet'; hit: Enemy[];
 }
 type Effect = 'slash' | 'fire' | 'magic' | 'spark' | 'gold' | 'meteor' | 'moon' | 'dirt' | 'holy'
-  | 'cut' | 'number' | 'coin' | 'level' | 'blast' | 'evade' | 'boss' | 'perk' | 'guard' | 'rage' | 'tell' | 'wall' | 'down' | 'energy' | 'omen' | 'omenHit' | 'break' | 'dodged'
+  | 'cut' | 'number' | 'mend' | 'coin' | 'level' | 'blast' | 'evade' | 'boss' | 'perk' | 'guard' | 'rage' | 'tell' | 'wall' | 'down' | 'energy' | 'omen' | 'omenHit' | 'break' | 'dodged'
   /** 技を使った（溜め始め）。from が使った英雄、位置が着弾する所、n が費用（カメラ用） */
   | 'cast'
   /** 技を放った。n が着弾までの秒数（0なら飛ぶ物は無い） */
@@ -139,7 +141,7 @@ export interface ScrollEvent extends Point {
   skillName?: string;
   linkName?: string; linkCount?: number; helper?: number;
   bossArt?: { pattern: NonNullable<ValleyStage['pattern']>; marks: readonly Point[] };
-  damage?: { target: Hero | Enemy; critical: boolean; skill?: boolean };
+  damage?: { target: Hero | Enemy; critical: boolean; skill?: boolean; tone?: HitTone };
   /** 技の効く範囲と、追いかける相手（kind 'launch'） */
   radius?: number; foe?: Enemy;
   mid?: { move: MidMove; areas: readonly MidArea[] };
@@ -361,7 +363,7 @@ export class ScrollBattle {
   get wear() { return this.rival ? 1 / DUEL.grip : 1; }
 
   /** 写しに当てた攻撃を、相手側の英雄の守りに通す。減ったHPだけを手柄にする */
-  private duelHit(r: ScrollBattle, e: Enemy, h: Hero, amount: number, o: { bright: boolean; head: boolean; skill?: boolean; strong: boolean; by?: number[]; tie?: Tie; tuned?: Hero['fx']['tuned']; bloom: boolean }) {
+  private duelHit(r: ScrollBattle, e: Enemy, h: Hero, amount: number, o: { bright: boolean; head: boolean; skill?: boolean; strong: boolean; by?: number[]; tie?: Tie; tuned?: Hero['fx']['tuned']; tone?: HitTone; bloom: boolean }) {
     const target = r.heroes[this.enemies.indexOf(e)], before = r.heroes.map(a => a.hp);
     target.lastHit = { sprite:h.def.id, how:basicKind(h) === 'slash' ? 'melee' : 'shot', boss:false };
     if (!o.bloom) e.vuln = 0;
@@ -372,7 +374,7 @@ export class ScrollBattle {
       const f = this.enemies[i], lost = before[i] - a.hp;
       if (lost <= 0) return;
       sum += lost; f.hp = a.hp;
-      this.damageEvent(f, lost, o.bright, o.skill);
+      this.damageEvent(f, lost, o.bright, o.skill, o.tone);
       if (!a.hp) fallen.push(f);
     });
     if (!sum) return;
@@ -595,11 +597,16 @@ export class ScrollBattle {
     }
   }
 
-  damageEvent(target: Hero | Enemy, n: number, critical: boolean, skill?: boolean) {
-    this.events.push({ kind: 'number', n, color: '', ...raised(target, 0), damage: { target, critical, skill } });
+  damageEvent(target: Hero | Enemy, n: number, critical: boolean, skill?: boolean, tone?: HitTone) {
+    this.events.push({ kind: 'number', n, color: '', ...raised(target, 0), damage: { target, critical, skill, tone } });
   }
 
-  strike(e: Enemy, h: Hero, raw: number, strong = false, by?: number[], move?:ValleyMove, head=false) {
+  /** 回復した量を緑の数字で出す */
+  healEvent(target: Hero, n: number) {
+    if (n > 0) this.events.push({ kind: 'mend', n, color: '', ...raised(target, 0), damage: { target, critical: false, tone: 'heal' } });
+  }
+
+  strike(e: Enemy, h: Hero, raw: number, strong = false, by?: number[], move?:ValleyMove, head=false, tone?:HitTone) {
     if (this.guardFrom !== undefined && alive(e)) raw *= this.guarded(e, this.guardFrom);
     if (!alive(e) || this.state!=='play' || this.choosing) return;
     raw=this.powers.damageFor(h,e,raw,move,head);
@@ -630,7 +637,7 @@ export class ScrollBattle {
       return;
     }
     if (this.rival) {
-      this.duelHit(this.rival, e, h, amount, { bright:crit||head, head, skill:this.energy === undefined ? undefined : skill, strong, by, tie, tuned, bloom:!!move?.w.warhead.bloom });
+      this.duelHit(this.rival, e, h, amount, { bright:crit||head, head, skill:this.energy === undefined ? undefined : skill, strong, by, tie, tuned, tone, bloom:!!move?.w.warhead.bloom });
       return;
     }
     if(!move?.w.warhead.bloom) e.vuln=0;
@@ -645,7 +652,7 @@ export class ScrollBattle {
     if (!e.boss && !e.mid) e.knock = h.face * (strong ? 240 : 72);
     this.chain = 2;
     this.best = Math.max(this.best, ++this.combo);
-    this.damageEvent(e, amount, crit||head, this.energy === undefined ? undefined : skill);
+    this.damageEvent(e, amount, crit||head, this.energy === undefined ? undefined : skill, tone);
     if (tie) this.links.touch(tie, h, e, actual);
     if (alive(e)) return;
     e.tell = 0;
@@ -784,7 +791,7 @@ export class ScrollBattle {
     const heal = (ally: Hero, n: number) => {
       if (!alive(ally)) return;
       const count = Math.min(ally.maxHp-ally.hp,Math.round(n * (1+(ally.def.gear?.healRecv ?? 0))));
-      ally.hp += count; h.healed += count;
+      ally.hp += count; h.healed += count; this.healEvent(ally, count);
       this.emit('holy',ally,116,h.def.color,undefined,h.def.art);
     };
     if (h.def.art==='heal') {
@@ -1375,7 +1382,10 @@ export class ScrollBattle {
     if (this.site >= this.stops.length - 1 || this.enemies.some(alive)) return;
     this.site++;
     for (const e of this.enemies) if (e.area === this.site) e.waiting = false;
-    for (const h of this.heroes) if (alive(h)) h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * AREA.rest));
+    for (const h of this.heroes) if (alive(h)) {
+      const n = Math.min(h.maxHp - h.hp, Math.round(h.maxHp * AREA.rest));
+      h.hp += n; this.healEvent(h, n);
+    }
     this.emit('go', { x: this.edge, z: 0 }, this.site);
   }
 

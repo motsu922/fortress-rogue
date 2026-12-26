@@ -205,7 +205,7 @@ export class MeadowView {
   receive(events: ScrollEvent[]) {
     for (const e of events) {
       if (e.kind === 'energy') this.numbers.gain(e.from ?? e, e.n);
-      else if (e.damage) this.numbers.add(e.damage.target, e.n, e.damage.critical, e.damage.skill);
+      else if (e.damage) this.numbers.add(e.damage.target, e.n, e.damage.critical, e.damage.skill, e.damage.tone);
       else this.fx.push({ ...e, age: 0 });
     }
   }

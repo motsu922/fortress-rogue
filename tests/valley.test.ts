@@ -207,3 +207,14 @@ it('続けて当たったダメージをまとめず、1発ごとの数字で出
   for (const n of [30, 40, 50]) pops.add(foe, n, false, true);
   expect((pops as unknown as { entries: { amount: number }[] }).entries.map(p => p.amount)).toEqual([30, 40, 50]);
 });
+
+it('回復と毒・炎などの特殊なダメージだけ数字の色を変える（DECISIONS 755）', () => {
+  const g = new ScrollBattle(true), foe = g.enemies[0], h = g.heroes[0];
+  const pop = { target: foe, amount: 44, weak: false, age: 0 };
+  for (const tone of ['heal', 'poison', 'fire', 'ice', 'thunder'] as const) expect(damageStyle({ ...pop, tone }).palette).toBe(tone);
+  expect(damageStyle(pop).palette).toBe('white');
+  g.events.length = 0;
+  h.hp = h.maxHp - 50;
+  g.powers.heal(h, h, 30, true);
+  expect(g.events.filter(e => e.damage).map(e => [e.kind, e.n, e.damage!.tone])).toEqual([['mend', 30, 'heal']]);
+});
