@@ -71,7 +71,7 @@ if (results.size !== raw.length - 1) throw Error('測定件数が一致しませ
 const count = rows.filter(r => r.hero.rarity === 'SSR' && r.score >= 60).length;
 const csv = ['順位,Tier,英雄,レア,総合,共通21戦,得意7戦,貢献点,平均貢献率%,物語12勝数,対戦9勝数,共通21勝数,比較用7勝数,得意7勝数,得意編成の味方,ID,前回共通点,前回共通勝数,1条件除外の最低点,1条件除外の最高点'];
 if (comparable) csv[0] += ',前回順位,前回Tier,前回総合,前回得意勝数';
-const lines = [comparable ? '# 編成別ティア表と前回との比較' : '# アーチクロニクル　連携追加後のティア表', '',
+const lines = [comparable ? '# 編成別ティア表と前回との比較' : '# ウィンクルクロニクル　連携追加後のティア表', '',
   '開発版のAI戦。' + rows.length + '人を各28戦、計' + results.size.toLocaleString('ja-JP') + '戦で比較した。**SSRは' + rows.filter(r => r.hero.rarity === 'SSR').length + '人中' + count + '人がA以上**。', '',
   ...(comparable ? ['[前回のティア表](../party-tier.md)と同じ編成・配点で再測定。', ''] : []),
   '## ティア早見表', ''];

@@ -45,7 +45,7 @@ const MENU_X = 940;
 const MENU_W = 470;
 const MENU_H = 82;
 /** ロゴ（左）：中心と幅 */
-const LOGO = { x: 352, y: 165, w: 600 };
+const LOGO = { x: 352, y: 162, w: 462 };
 
 export class TitleScene extends Phaser.Scene {
   constructor() {
@@ -99,8 +99,8 @@ export class TitleScene extends Phaser.Scene {
     veil.fillGradientStyle(0x10204a, 0x10204a, 0x10204a, 0x10204a, 0.0, 0.0, 0.45, 0.45);
     veil.fillRect(-640, 420, 2560, 660);
 
-    // タイトルロゴ（アーチクロニクル。public/ui/title_logo.webp）。読み込み前・失敗時は文字で代わりに出す
-    const fallback = textJP(this, LOGO.x, LOGO.y, 'アーチクロニクル', 64, 0x1a2a6a).setOrigin(0.5).setStroke('#ffffff', 12);
+    // タイトルロゴ（ウィンクルクロニクル。public/ui/title_logo.webp）。読み込み前・失敗時は文字で代わりに出す
+    const fallback = textJP(this, LOGO.x, LOGO.y, 'ウィンクロ', 96, 0x1a2a6a).setOrigin(0.5).setStroke('#ffffff', 12);
     // 画面を作っている最中は sys.isActive() が false なので、画面を離れたかは shutdown で見る
     let gone = false;
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => (gone = true));

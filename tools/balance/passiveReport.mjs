@@ -93,7 +93,7 @@ const cards = heroes.map((h,i)=>{
   </section></details>`;
 }).join('\n');
 put('tier.html',`<!doctype html><html lang="ja"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>アーチクロニクル｜対戦ティア 125</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>ウィンクルクロニクル｜対戦ティア 125</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101321;color:#f9f7ff;font:15px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 main{margin:auto;max-width:730px;padding:22px 13px 60px}h1{font-size:clamp(21px,5vw,30px);margin:0}header{color:#8bdfce;letter-spacing:.15em;font-size:12px}

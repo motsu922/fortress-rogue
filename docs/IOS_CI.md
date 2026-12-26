@@ -23,7 +23,7 @@ Mac が無いので、GitHub のクラウドの Mac（`macos-26`。Xcode 26 入�
 
 ### 2. App Store Connect でアプリを作る
 1. https://appstoreconnect.apple.com →「アプリ」→「＋」→「新規 App」
-2. プラットフォーム：iOS、名前：アーチクロニクル、主言語：日本語、バンドルID：`jp.motsu.archchronicle`（1 で登録したもの）、SKU：好きな英数字（例 archchronicle）
+2. プラットフォーム：iOS、名前：ウィンクルクロニクル、主言語：日本語、バンドルID：`jp.motsu.archchronicle`（1 で登録したもの）、SKU：好きな英数字（例 archchronicle）
 3. 名前がすでに使われていると作れない。そのときは別の名前を考える
 
 ### 3. App Store Connect API キーを作る

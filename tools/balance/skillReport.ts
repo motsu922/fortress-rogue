@@ -156,7 +156,7 @@ ${h.details.map(d=>`<p><b>${d.name}</b>　${d.description}<br>${changes(d.prior.
 <p class="sub">平均与ダメージ　${h.before.damage} → ${h.after.damage}<br>手番が来なかった試合　${h.before.noTurn} → ${h.after.noTurn}<br>手番が来ても技を使わなかった試合　${h.before.blanks} → ${h.after.blanks}</p></div></details>`).join('\n');
 writeFileSync(join(directory,'index.html'),`<!doctype html>
 <html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>アーチクロニクル｜${title}</title>
+<title>ウィンクルクロニクル｜${title}</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#111724;color:#e8edf9;font:15px/1.65 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 main{max-width:780px;margin:auto;padding:26px 14px 60px}h1{font-size:25px;letter-spacing:.04em;margin:4px 0}

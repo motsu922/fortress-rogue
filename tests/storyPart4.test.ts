@@ -91,6 +91,6 @@ describe('第四部「竜血の誓い」（10〜12章、DECISIONS 459）', () =>
   });
   it('第四部で終わる', () => {
     const last = part4[2].stages[5].after;
-    expect(last[last.length - 1].text).toBe('アーチクロニクル 第四部 完。');
+    expect(last[last.length - 1].text).toBe('ウィンクルクロニクル 第四部 完。');
   });
 });

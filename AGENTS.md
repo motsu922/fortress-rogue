@@ -1,10 +1,10 @@
-# AGENTS.md — アーチクロニクル（ARCH CHRONICLE）開発の手引き
+# AGENTS.md — ウィンクルクロニクル（VINCULUM CHRONICLE、略称ウィンクロ。旧名アーチクロニクル）開発の手引き
 
 AI の開発エージェント（Codex など）が最初に読むファイル。2026-12-20 に Claude から Codex へ開発を引き継いだときに書き直した（DECISIONS 517）。
 
 ## 1. このゲーム
 
-- **アーチクロニクル**：iPhone 向けの、角度と強さで矢・魔法・銃を放つターン制（行動ゲージ制）のファンタジー射撃RPG。3人パーティ、ガチャで英雄を集めて育てる。横画面。
+- **ウィンクルクロニクル**：iPhone 向けの、角度と強さで矢・魔法・銃を放つターン制（行動ゲージ制）のファンタジー射撃RPG。3人パーティ、ガチャで英雄を集めて育てる。横画面。
 - **戦闘の前提は見下ろし**（DECISIONS 739）。基本オートで、作戦と技を指示する（`src/scroll/`・`src/core/scrollBattle.ts`・`src/core/valley*.ts`）。横視点のターン制は廃止予定なので、新しい技・説明・調整は見下ろしだけを考える。技の説明は `src/data/skillText.ts`。横視点のコードは、依頼があるまで消さない。
 - モード：ストーリー（2部＋第四部）、遠征（ローグライク）、ランク戦（AIライバル＋オンラインの守り）、4組の混戦・陣取り、デイリー・週替わりイベント、レア敵の大発生など。
 - リポジトリ名・内部の型名（`Tank`・`Pilot` など）は旧タイトル FORTRESS ROGUE（戦車ゲーム）の名残。互換のため据え置き。
@@ -83,7 +83,7 @@ npm run release:check  # 公開前のチェック一覧（✗ が 0 件で OK）
 
 - `src/data/monetizeConfig.ts`：`enabled: false`（課金はまだテスト）→ App 内課金の準備ができたら `true`。`admob.testing: true`（テスト広告）→ **公開直前に `false`**。`ads: true`（広告は AdMob の本物の ID）。
 - `src/data/gacha.ts`：`unlockAllHeroes: true`（テスト用に全員解放）→ `false`。`freePulls` は今 `false`（`true` に戻っていないか確かめる）。
-- App Store Connect のアプリ名が「あアーチクロニクル」と打ち間違えている → 「アーチクロニクル」に直す（有輝さんがブラウザで行う）。
+- App Store Connect のアプリ名が「あアーチクロニクル」と打ち間違えている → 新しい名前「ウィンクロ - ウィンクルクロニクル」に直す（有輝さんがブラウザで行う）。
 - App 内課金の商品ID：`jp.motsu.archchronicle.` ＋ `gems_120` `gems_650` `gems_1400` `gems_3800` `starter_pack`（消耗型。`src/data/shop.ts`）。
 - 年齢ごとの月の課金上限（DECISIONS 478）：15歳以下 ¥5,000、16〜17歳 ¥10,000、18歳以上なし（仮。ガイドラインに合わせて確定する）。
 - App のプライバシー（栄養成分ラベル）：AdMob の分に加えて、**オンライン対戦（Firebase）の分**（匿名のユーザーID・対戦のデータ、目的は「アプリの機能」）を申告する。プライバシーポリシーは `src/data/legal.ts`。

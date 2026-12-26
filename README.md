@@ -1,4 +1,4 @@
-# アーチクロニクル（ARCH CHRONICLE）— Phase 1
+# ウィンクルクロニクル（VINCULUM CHRONICLE、略称ウィンクロ。旧名アーチクロニクル）— Phase 1
 
 ※ リポジトリ名・内部名は旧タイトル FORTRESS ROGUE のまま。
 
