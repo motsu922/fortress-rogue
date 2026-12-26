@@ -47,7 +47,7 @@ export interface HeroState {
   line?:Set<Enemy>; rapid:number;
   /** ガルド：仲間をかばう残り秒数。セツナ：次の遠吠えが安い（DECISIONS 739） */
   brace:number; howl:boolean;
-  /** エルシア：復活の祈りを使った（1戦に1回） */
+  /** 復活の技を使った（1戦に1回） */
   prayed:boolean;
   /** ノクト：影縫いの矢の獲物 */
   hunt?:Enemy;
@@ -55,9 +55,13 @@ export interface HeroState {
   leaf:number;
   /** シノ：影渡りの力が残る時刻 */
   veil:number;
+  /** 最後にダメージを受けた時刻（サクヤが祓う傷）と、最後に使った技（アンコールでもう一度出す） */
+  /** エルドの鐘で強まっている。通常攻撃では使わず、次の技まで残す */
+  toll:boolean;
+  hurtAt:number; echo?:{slot:number;at:number};
 }
 export const heroState=():HeroState=>({barrier:0,barrierBy:-1,barrierTime:0,entryReady:0,hidden:0,wrath:0,endured:false,twin:false,
-  boost:1,actions:0,blast:1,last:-1,nextAuto:0,coverTime:0,petBuff:1,petTime:0,decoy:0,storedLoss:0,blessWait:TURN,meal:0,sneak:0,backAt:0,rapid:0,brace:0,howl:false,prayed:false,leaf:0,veil:0});
+  boost:1,actions:0,blast:1,last:-1,nextAuto:0,coverTime:0,petBuff:1,petTime:0,decoy:0,storedLoss:0,blessWait:TURN,meal:0,sneak:0,backAt:0,rapid:0,brace:0,howl:false,prayed:false,leaf:0,veil:0,hurtAt:-99,toll:false});
 export interface EnemyState {
   sleep:number; wake:number; root:number; magnet:number; mark:number; markOwner?:number;
   soul?:{owner:number;time:number};
@@ -170,7 +174,7 @@ export class ValleyEffects {
       const rival=source && this.g.heroes.find(t=>t.hp && t.fx.duel?.e===source);
       const duel=rival && rival!==h ? rival.fx.duel!.others:1;
       const sanctuary=this.fields.find(z=>z.kind==='sanctuary' && gap2(z,h)<=z.radius);
-      const n=Math.round(value*duel*(sanctuary ? .75 : 1)*taken*(h.def.armor??1)*STYLES[h.style].take*(h.hp<=h.maxHp*.3?1-(h.def.gear?.lowDef??0):1)*
+      const n=Math.round(value*duel*(sanctuary ? .75 : 1)*(this.g.energy!==undefined && this.inside(h,'heal') ? QUIRK.ward : 1)*taken*(h.def.armor??1)*STYLES[h.style].take*(h.hp<=h.maxHp*.3?1-(h.def.gear?.lowDef??0):1)*
         (this.g.perk===2 ? .6:1));
       const block=Math.min(n,f.barrier);
       f.barrier-=block; h.prevented+=block;
@@ -182,6 +186,7 @@ export class ValleyEffects {
       else if(loss>=h.hp && d?.lastStand && !f.endured) { f.endured=true; loss=h.hp-1; }
       else if(head && loss>=h.hp && h.hp===h.maxHp && this.live().some(t=>unit(t)?.headWardAura)) loss=h.hp-1;
       if(d?.wrath) f.wrath=Math.min(f.wrath+Math.min(h.hp,loss)/(f.brace ? QUIRK.scales.taken : 1)*d.wrath.rate,h.maxHp*d.wrath.cap);
+      if(loss>0) f.hurtAt=this.g.time;
       this.g.loseHp(h,loss);
       if(saved) {
         const owner=this.g.heroes[saved.owner];
@@ -251,6 +256,7 @@ export class ValleyEffects {
     return raw;
   }
   slain(e:Enemy,by?:Hero) {
+    if(by?.hp && by.def.id==='anemone') this.g.quirk(by,QUIRK.kill);
     if(by?.hp && by.def.id==='storm') this.g.quirk(by,QUIRK.kill);
     if(by?.hp && by.def.id==='cat_blades' && e.stats.reach>=300) this.g.quirk(by,QUIRK.prowl);
     for(const h of this.live()) if(h.fx.duel?.e===e) { h.fx.duel=undefined; if(h.def.id==='phantom_mirage') this.g.quirk(h,QUIRK.duel); }
@@ -314,7 +320,7 @@ export class ValleyEffects {
     if(wh.vineBridge) this.place(h,m,at,'bridge',wh.vineBridge.len/2,TURN*3);
     if(wh.gate) { this.place(h,m,h,'gate',48,TURN*4); this.place(h,m,at,'gate',48,TURN*4); }
     const z=wh.zone;
-    if(z) this.place(h,m,at,z.kind,z.radius,z.turns*TURN,z.amount*m.flat*(z.kind==='heal'?1:.36));
+    if(z) this.place(h,m,at,z.kind,z.radius,z.turns*TURN,z.amount*m.flat*(z.kind==='heal'?this.casting||1:.36));
   }
   private pulse(z:Field) {
     const {h,kind:k,damage:n,radius:r}=z;

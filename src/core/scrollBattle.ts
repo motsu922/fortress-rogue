@@ -204,6 +204,8 @@ export class ScrollBattle {
     const key = kind + from + ':' + to.index, t = this.thanks.get(key) ?? { kind, from, to: to.index, n: 0 };
     t.n += n; this.thanks.set(key, t);
   }
+  /** レオナの号令で、エネルギーが速くたまる間の終わりの時刻（DECISIONS 749） */
+  surge = 0;
   readonly mids = new MidBosses(this);
   /** 貴重なエネルギーと敵の大技の決まりで戦うか（DECISIONS 724） */
   get tactics() { return !!this.stage?.tactics && this.energy !== undefined; }
@@ -1491,7 +1493,7 @@ export class ScrollBattle {
         this.mendWait = 0;
         for (const e of this.enemies) if (alive(e) && e.awake && e.stats.armor?.kind === 'shell' && !e.shellHit.some(t => this.time - t < ARMOR.calm)) e.hp = Math.min(e.maxHp, e.hp + 1);
       }
-      if (this.energy !== undefined) this.gainEnergy(DT / this.energySec * (this.perk === 1 ? ENERGY.star : 1));
+      if (this.energy !== undefined) this.gainEnergy(DT / this.energySec * (this.perk === 1 ? ENERGY.star : 1) * (this.time < this.surge ? QUIRK.surge.mult : 1));
       this.powers.tick();
       if(this.choosing || this.state!=='play') return;
       this.links.tick();

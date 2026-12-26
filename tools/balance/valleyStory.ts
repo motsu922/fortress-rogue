@@ -73,6 +73,6 @@ STORY_STAGES.forEach((s, i) => {
   addMaterials(save, battleMaterials(seed, { win: true, difficulty: s.difficulty, storyId: s.id, kills, boss: s.boss }));
   save.coins += battleReward(true, s.difficulty, kills, { perfectHits: 0, kills });
   const beaten = { stage, state: 'won', heroes: party, enemies: stage.foes.map(f => ({ ...f, hp: 0 })) } as unknown as ScrollBattle;
-  claimDrops(save, seed, valleyDrops(beaten, s.id, s.difficulty));
+  claimDrops(save, seed, valleyDrops(beaten, { difficulty: s.difficulty, story: { stageId: s.id } }));
   grow();
 });

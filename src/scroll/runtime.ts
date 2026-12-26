@@ -2,7 +2,7 @@ import { MID_BOSS, MID_MOVE, type MidId } from '../data/midBosses';
 import { PORTRAIT_FOCUS } from '../data/portraitFocus';
 import { PORTRAIT_W } from '../data/portraits';
 import { FIXED_DT } from '../data/balance';
-import { FOES, GATES, PACE, PARTY, PERKS, type ValleyHero, type ValleyStage } from '../data/scroll';
+import { GATES, PACE, PARTY, PERKS, type ValleyHero, type ValleyStage } from '../data/scroll';
 import { BOSS_MOVE } from '../data/bossMoves';
 import { TANKS } from '../data/tanks';
 import { haptic } from '../platform/haptics';
@@ -133,10 +133,13 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     message = text; until = battle.time + duration;
   }
   const FOE_NAMES: Partial<Record<string,string>> = { slime:'スライム', wolf:'狼', goblin_archer:'ゴブリンの射手', goblin_bomber:'ゴブリンの爆弾兵',
-    orc_warrior:'オーク', mob_kinoko:'キノコ坊', mob_dango:'ダンゴムシ騎士', harpy:'ハーピー', goblin_shield:'盾ゴブリン' };
+    orc_warrior:'オーク', mob_kinoko:'キノコ坊', mob_dango:'ダンゴムシ騎士', harpy:'ハーピー', goblin_shield:'盾ゴブリン',
+    mob_crab:'苔ガニ', mob_frog:'毒ガエル', mob_ram:'角ヒツジ', mob_mole:'岩モグラ', mob_cactus:'サボテン鬼', mob_vulture:'ハゲタカ', mob_mummy:'小ミイラ',
+    mob_scarab:'遺跡スカラベ', mob_hermit:'兜ヤドカリ', mob_cannon:'からくり砲', mob_penguin:'槍ペンギン', mob_frost:'氷雪ゴーレム', mob_tanuki:'化け狸',
+    mob_lantern:'提灯おばけ', mob_salamander:'火トカゲ', mob_magma:'マグマスライム', mob_harpy:'ハーピー', mob_cloud:'雷雲' };
   function foeName(sprite: string, boss: boolean) {
     if (boss && stage?.bossName) return stage.bossName;
-    return MID_BOSS[sprite as MidId]?.name ?? FOE_NAMES[sprite] ?? (TANKS as Record<string,{ name:string } | undefined>)[sprite]?.name ?? (sprite in FOES ? sprite : '敵');
+    return MID_BOSS[sprite as MidId]?.name ?? FOE_NAMES[sprite] ?? (TANKS as Record<string,{ name:string } | undefined>)[sprite]?.name ?? '敵';
   }
   /** やられた理由と、次にどうすればよいか（DECISIONS 717）。 */
   function downText(by: Downed) {

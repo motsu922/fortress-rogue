@@ -5044,7 +5044,7 @@ export class Battle {
    * 手番の終わりの「もう1回」（DECISIONS 480）。
    *  - 隊長の旗でもらった手番なら、本来の順番（もらう前の時刻）に戻す
    *  - 命の灯火（イグニス）：2回の組の1回目なら、すぐ2回目
-   *  - 隊長の旗（レオナ）：投げ旗はゲージ加速。支援・待機ならすぐ隣の仲間（軍旗の号令なら最大 count 人）が、すぐにもう1回手番を得る
+   *  - 隊長の旗（レオナ）：旗槍はゲージ加速。支援・待機ならすぐ隣の仲間（軍旗の号令なら最大 count 人）が、すぐにもう1回手番を得る
    */
   private comboTurnEnd(t: TankState): void {
     if (t.selfHaste) {
@@ -5073,7 +5073,7 @@ export class Battle {
     const count = bc?.count ?? 1;
     const near = this.flagTargets(t);
     const base = this.atb ? this.turnClock : t.nextTime - this.delayFor(t, true);
-    // 投げ旗は攻撃と加速。追加手番は支援か待機を選んだときだけ。
+    // 旗槍は攻撃と加速。追加手番は支援か待機を選んだときだけ。
     if (!bc && this.actionFired && t.lastWeaponId === 'flag_throw') {
       if (near[0]) this.hasteAlly(near[0], t, this.weaponFor(t, 'flag_throw').flagHaste ?? 0, base);
       return;

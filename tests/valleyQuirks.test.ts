@@ -444,6 +444,135 @@ it('マグナ：大磁石が3体以上を引き寄せると＋2、2体では増�
   }
 });
 
+const calm = (g: ScrollBattle, sec: number) => { for (let t = 0; t < sec / FIXED_DT; t++) { for (const a of g.heroes) a.cooldown = 999; g.step(); } };
+
+it('レオナ：近接で戦い、旗槍の突きを4回当てると＋1', () => {
+  const { g, h, e } = duo('flag_captain');
+  expect(h.def.basic).toBe('slash');
+  expect(h.def.reach).toBe(135);
+  for (let i = 1; i <= QUIRK.lance; i++) {
+    const before = e.hp;
+    h.x = e.x - 60; h.depth = e.depth;
+    g.powers.basic(h, e);
+    expect(e.hp).toBeLessThan(before);
+    expect(h.gained).toBe(i === QUIRK.lance ? 1 : 0);
+  }
+  expect(g.shots.length).toBe(0);
+});
+
+it('レオナ：号令のあと8秒、エネルギーが2倍の速さでたまる', () => {
+  const { g, h } = duo('flag_captain');
+  use(g, 0, 2);
+  expect(g.surge).toBeGreaterThan(g.time);
+  const rate = () => { g.energy = 0; calm(g, 1); return g.energy!; };
+  const fast = rate(); g.surge = 0; h.gained = 0;
+  expect(fast / rate()).toBeCloseTo(QUIRK.surge.mult, 1);
+});
+
+it('アネモネ：糸の守りは自分と弱った仲間に張る。使い魔が倒すと＋1', () => {
+  const { g, h, mate, e } = duo('anemone');
+  mate.hp = mate.maxHp * .5;
+  g.energy = 10;
+  g.powers.cast(h, 1); calm(g, 1);
+  expect(h.fx.barrier).toBeGreaterThan(mate.fx.barrier);
+  expect(mate.fx.barrier).toBeGreaterThan(0);
+  e.hp = 1; g.powers.basic(h, e); calm(g, 1.5);
+  expect(e.hp).toBe(0);
+  expect(h.gained).toBe(1);
+});
+
+it('サクヤ：祓い返しは、傷を受けたばかりの仲間の数だけ＋1（2人まで）と、長い縛り', () => {
+  const held: number[] = [];
+  for (const n of [0, 1, 3]) {
+    const { g, h, e } = duo('sakura_miko');
+    g.energy = 10; g.powers.cast(h, 2, undefined, e);
+    for (const a of g.heroes.slice(0, n)) Object.assign(a, { x: h.x - 20, depth: h.depth }).fx.hurtAt = g.time;
+    calm(g, 1.1);
+    expect(h.gained).toBe(Math.min(QUIRK.purge.max, n));
+    held.push(e.fx.root);
+  }
+  expect(held[0]).toBeGreaterThan(0);
+  expect(held[1]).toBeGreaterThan(held[0]);
+  expect(held[2]).toBeGreaterThan(held[1]);
+});
+
+it('サクヤ：桜の結界の中は受けるダメージが減る', () => {
+  const loss = (ward: boolean) => {
+    const { g, h } = duo('sakura_miko');
+    if (ward) use(g, 0, 1, { x: h.x, depth: h.depth, z: 34 });
+    const zone = g.powers.fields[0];
+    if (ward) Object.assign(h, { x: zone.x, depth: zone.depth });
+    h.hp = h.maxHp; h.hit = 0; g.powers.damage([h], 200);
+    return h.maxHp - h.hp;
+  };
+  expect(loss(true) / loss(false)).toBeCloseTo(QUIRK.ward, 1);
+});
+
+it('フローラ：状態異常が3つ以上のときの開花で＋2', () => {
+  for (const n of [2, 3]) {
+    const { g, h, e } = duo('flower_fairy');
+    e.frozen = 999; if (n > 1) e.slow = .5; if (n > 2) e.vuln = .1;
+    e.slowTime = 99;
+    g.energy = 10; g.powers.cast(h, 2); calm(g, 1);
+    expect(h.gained).toBe(n === 3 ? QUIRK.seed.gain : 0);
+  }
+});
+
+it('ハルモニア：アンコールで、仲間が最後に使った技が無料でもう一度出る（続けては出ない）', () => {
+  const { g, h, mate } = duo('harmonia');
+  expect(use(g, 1, 1)).toBeGreaterThan(0);
+  const n = mate.skills;
+  expect(use(g, 0, 1)).toBe(5);
+  expect(mate.skills).toBe(n + 1);
+  use(g, 0, 1);
+  expect(mate.skills).toBe(n + 2);
+  expect(h.fx.echo).toBeUndefined();
+});
+
+it('エルド：祈りの鐘は次の技まで残り、通常攻撃では消えない', () => {
+  const { g, h, mate, e } = duo('twilight_priest');
+  g.energy = 10; g.powers.cast(h, 2); calm(g, .8);
+  const up = mate.fx.boost;
+  expect(up).toBeGreaterThan(1.4);
+  for (let i = 0; i < 3; i++) g.powers.basic(mate, e);
+  expect(mate.fx.boost).toBe(up);
+  use(g, 1, 1);
+  expect(mate.fx.boost).toBe(1);
+});
+
+it('復活の技：フローラは3秒後に1人、エルドは全員、ハルモニアは1人。1戦に1回だけで、その時だけコスト＋2', () => {
+  const cases = [['flower_fairy', 1, 1, .4, 3], ['twilight_priest', 2, 2, .2, 4], ['harmonia', 1, 1, .25, 5]] as const;
+  for (const [id, slot, count, rate, cost] of cases) {
+    const { g, h } = duo(id);
+    const fallen = g.heroes.slice(1);
+    expect(g.powers.price(h, slot)).toBe(cost);
+    for (const a of fallen) a.hp = 0;
+    expect(g.powers.reason(h, slot), id).toBe('');
+    expect(g.powers.price(h, slot)).toBe(cost + QUIRK.raise.cost);
+    g.energy = 10; expect(g.powers.cast(h, slot)).toBe(true);
+    if (id === 'flower_fairy') { calm(g, 2); expect(fallen.filter(a => a.hp)).toHaveLength(0); }
+    calm(g, 3.2);
+    const up = fallen.filter(a => a.hp);
+    expect(up, id).toHaveLength(count);
+    for (const a of up) expect(a.hp / a.maxHp).toBeGreaterThanOrEqual(rate - .01);
+    expect([...g.thanks.values()].filter(t => t.kind === 'revive')).toHaveLength(count);
+    for (const a of fallen) a.hp = 0;
+    expect(g.powers.price(h, slot)).toBe(cost);
+  }
+});
+
+it('復活の技は、おまかせでも仲間が倒れたらためずに使う', () => {
+  for (const id of ['flower_fairy', 'twilight_priest', 'harmonia'] as const) {
+    const { g, h, e } = duo(id);
+    g.input({ kind: 'skillAuto', on: true });
+    g.heroes[1].hp = 0; h.fx.nextAuto = 0;
+    const slot = id === 'twilight_priest' ? 2 : 1;
+    g.energy = g.powers.price(h, slot);
+    expect(g.powers.auto(h, e, 90), id).toBe(true);
+    expect(h.castSlot, id).toBe(slot);
+  }
+});
+
 it('見下ろし用の説明が、使える英雄の技すべてにあり、横から見る版の言葉が残っていない', () => {
   for (const t of TANK_LIST) {
     const kit = valleyHero(newSave(), { tank: t.id } as never).kit;

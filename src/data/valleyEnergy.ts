@@ -112,6 +112,13 @@ const SKILLS: Record<string, { role: Role; cost: number }> = {
   'zakar:meteor': { role: 'aid', cost: 4 }, 'zakar:airstrike': { role: 'sweep', cost: 9 },
   'powder_alchemist:fire_field': { role: 'sweep', cost: 5 }, 'powder_alchemist:powder_keg': { role: 'pierce', cost: 4 },
   'magnet_tinker:big_magnet': { role: 'bind', cost: 4 }, 'magnet_tinker:magnet_crush': { role: 'sweep', cost: 6 },
+  // 7組目の6人（DECISIONS 749）
+  'anemone:puppet_guard': { role: 'guard', cost: 3 },
+  'sakura_miko:sakura_field': { role: 'guard', cost: 4 }, 'sakura_miko:purge_return': { role: 'bind', cost: 2 },
+  'twilight_priest:repair': { role: 'guard', cost: 4 }, 'twilight_priest:rally': { role: 'aid', cost: 4 },
+  'flower_fairy:repair': { role: 'guard', cost: 3 }, 'flower_fairy:bloom': { role: 'sweep', cost: 5 },
+  'harmonia:encore': { role: 'aid', cost: 5 }, 'harmonia:sleep_pollen': { role: 'bind', cost: 3 },
+  'flag_captain:sun_banner': { role: 'aid', cost: 4 }, 'flag_captain:banner_call': { role: 'aid', cost: 7 },
 };
 /** 役割を決めた技だけ、その役割 */
 export const roleOf = (hero: string, m: ValleyMove): Role | undefined => SKILLS[hero + ':' + m.w.id]?.role;
@@ -151,6 +158,12 @@ export const QUIRKS: Record<string, string> = {
   zakar: '自分の冥府の兵が消えると、エネルギー＋1',
   powder_alchemist: '「爆薬樽」が仲間の爆発で起爆すると、エネルギー＋2',
   magnet_tinker: '「大磁石」が3体以上を引き寄せると、エネルギー＋2',
+  anemone: '使い魔が敵を倒すと、エネルギー＋1',
+  sakura_miko: '「祓い返し」で仲間の傷を祓うと、1人につきエネルギー＋1（1回2人まで）',
+  twilight_priest: 'HP半分以下の仲間には、「黄昏の癒し」と「祈りの鐘」が強く効く',
+  flower_fairy: '敵全員の状態異常が合わせて3つ以上あるときに「開花」を使うと、エネルギー＋2',
+  harmonia: '「アンコール」は、仲間が最後に使った技を無料でもう一度出させる。高い技のあとほど得',
+  flag_captain: '旗槍の突きを4回当てるごとに、エネルギー＋1',
 };
 /** 防御のある敵にも、技の威力に関係なくダメージを通せる英雄 */
 export const BREAKERS = ['iron_gunner', 'smoke_alchemist', 'vulcan_titan'];
@@ -182,6 +195,16 @@ export const QUIRK = {
   /** ミャオ：遠くから攻撃する敵を倒して得る量。シノ：影渡りの力が残る秒数と、一閃で倒して得る量。
    * イグニス：命で買う量、次の2回の攻撃に足す倍率、使えなくなるHPの割合（おまかせは auto まで）。ザカール：兵が消えて得る量。ボルカ：仲間に起爆してもらって得る量。マグナ：引き寄せる数と得る量 */
   prowl: 1, veil: { sec: 4, gain: 2 }, life: { gain: 2, boost: .3, hp: .2, auto: .6 }, legion: 1, spark: 2, pull: { foes: 3, gain: 2 },
+  /** サクヤ：傷を祓える秒数・得る数の上限・縛る秒数（基本＋1人ごと）、結界の中で受けるダメージの倍率。
+   * アネモネ：いちばん弱った仲間に張る盾の割合。エルド：鐘の攻撃の倍率に足す量。フローラ：要る種と戻る量。ハルモニア：おまかせがくり返させる技のコスト。
+   * レオナ：＋1までに当てる突きの数、号令でエネルギーが速くたまる秒数と倍率（DECISIONS 749） */
+  purge: { sec: 3, max: 2, bind: .8, each: .6 }, ward: .75, web: .65, bell: .3, seed: { need: 3, gain: 2 }, echo: 5, lance: 4, surge: { sec: 8, mult: 2 },
+  /** 復活の技（1戦に1回）：起こす人数、起きたときのHP、咲くまでの秒数。使える間は、技のコストに cost を足す */
+  raise: { cost: 2, of: {
+    'flower_fairy:repair': { count: 1, hp: .4, wait: 3 },
+    'twilight_priest:rally': { count: 2, hp: .2, wait: 0 },
+    'harmonia:encore': { count: 1, hp: .25, wait: 0 },
+  } as Record<string, { count: number; hp: number; wait: number }> },
   lunch: 3, toss: { power: 4, stun: 1, radius: 115 },
 } as const;
 

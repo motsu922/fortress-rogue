@@ -53,11 +53,22 @@ export class ValleyPowers extends ValleyEffects {
     if(w.lifeFlame && this.g.energy!==undefined && h.hp<=h.maxHp*QUIRK.life.hp) return 'HP不足';
     if(w.volleyMult && !w.selfShield && !this.pets.some(p=>p.hp>0 && p.h.hp)) return '召喚後';
     if(w.carry && !this.live().some(a=>a!==h && gap2(a,h)<=155)) return '仲間の近くで';
-    if((w.cast==='rescue' || w.cast==='encore'||w.bannerCall) && !this.live().some(a=>a!==h)) return '仲間が必要';
+    if((w.cast==='rescue' || w.cast==='encore'||w.bannerCall) && !this.raises(h,m) && !this.live().some(a=>a!==h)) return '仲間が必要';
     if(w.revive && h.fx.prayed) return '使用済み';
     if(w.revive && this.g.heroes.every(a=>a.hp)) return '仲間が倒れたら';
     if(w.warhead.bloom && !this.g.enemies.some(onField)) return '敵が必要';
     return '';
+  }
+  /** 倒れた仲間を起こせる状態の、復活の技か（DECISIONS 749） */
+  private raises(h:Hero,m:ValleyMove) {
+    const r=this.g.energy===undefined || h.fx.prayed ? undefined : QUIRK.raise.of[h.def.id+':'+m.w.id];
+    return r && this.g.heroes.some(a=>!a.hp) ? r : undefined;
+  }
+  private raise(h:Hero,down:Hero,rate:number) {
+    if(down.hp || this.g.state!=='play') return;
+    this.g.thank('revive',h.index,down,1);
+    Object.assign(down,{hp:Math.round(down.maxHp*rate),dead:0,x:h.x-45*h.face,z:h.z,depth:h.depth,evade:1,hit:0,vx:0,vz:0,swing:0,downBy:undefined});
+    this.g.emit('holy',down,150,'#fff0a8',pos(h,36),'heal');
   }
   /** 技のエネルギー。技ごとの待ち時間の戦闘では0 */
   price(h:Hero,i:number) {
@@ -67,7 +78,7 @@ export class ValleyPowers extends ValleyEffects {
     if(m.w.lifeFlame && h.def.id==='life_mage') return 0;
     const base=near ? QUIRK.wing.cost : h.def.id==='gambler' && m.w.id==='rail' ? f.luck ?? energyOf(h.def.id,m).cost : energyOf(h.def.id,m).cost;
     if(h.def.id==='quick_gunner' && m.w.id==='triple_shot' && f.rapid>=QUIRK.rapid) return 0;
-    const off=f.meal+(m.w.id==='grand_finale' ? Math.min(QUIRK.strings,this.pets.filter(p=>p.hp>0).length) : 0)+(m.w.cast==='abyss' ? this.pets.filter(p=>p.h===h && p.hp>0).length : 0)+
+    const off=f.meal-(this.raises(h,m) ? QUIRK.raise.cost : 0)+(m.w.id==='grand_finale' ? Math.min(QUIRK.strings,this.pets.filter(p=>p.hp>0).length) : 0)+(m.w.cast==='abyss' ? this.pets.filter(p=>p.h===h && p.hp>0).length : 0)+
       (h.def.id==='baldo' && m.w.id==='bulwark' && h.hp<=h.maxHp*QUIRK.gate.hp ? QUIRK.gate.off : 0)+(m.w.id==='blizzard' && f.howl ? QUIRK.howl : 0)+(this.backed(h,m) ? QUIRK.field : 0)+(h.def.id==='crimson_sword' && h.hp<=h.maxHp*QUIRK.rage.hp ? QUIRK.rage.off : 0);
     return off ? Math.max(1,base-off) : base;
   }
@@ -78,6 +89,8 @@ export class ValleyPowers extends ValleyEffects {
   }
   /** 仲間1人だけに渡す技（弁当）。エネルギー制の戦闘だけ（DECISIONS 734） */
   private gift(h:Hero,m:ValleyMove) { return this.g.energy!==undefined && h.def.id==='porter' && !!m.w.warhead.buff; }
+  /** エルドの鐘：場所を問わず仲間全員に響き、次の技まで残る（DECISIONS 749） */
+  private bell(h:Hero,m:ValleyMove) { return this.g.energy!==undefined && h.def.id==='twilight_priest' && !!m.w.warhead.buff; }
   /** 渡す相手：狙った所にいちばん近い仲間。おまかせなら、技のコストが高い仲間 */
   private receiver(h:Hero,at?:Point) {
     const mates=this.live().filter(a=>a!==h);
@@ -119,7 +132,7 @@ export class ValleyPowers extends ValleyEffects {
     const e=this.g.energy;
     // 共有エネルギー：指示された技を優先し、ふだんは強い技の分までためる。コンボがつながる間は、ためずに続ける。
     const stop=this.g.winding(target) && range<=125 && moves.some(m=>m.w.melee?.stun);
-    if(e!==undefined && !stop && (this.g.heroes.some(a=>a.order) || e<ENERGY.autoSave && !this.comboFor(h).length && h.fx.rapid<QUIRK.rapid && !h.fx.howl && !moves.some((m,i)=>this.backed(h,m) || m.w.lifeFlame && h.hp>h.maxHp*QUIRK.life.auto && !this.reason(h,i) || m.w.id==='smoke_flash' && this.g.time<h.fx.veil || m.w.id==='leaf_arrow' && target.fx.root>0) && h.fx.wrath<h.maxHp*QUIRK.scales.auto && ally.hp/ally.maxHp>.55)) return false;
+    if(e!==undefined && !stop && (this.g.heroes.some(a=>a.order) || e<ENERGY.autoSave && !this.comboFor(h).length && h.fx.rapid<QUIRK.rapid && !h.fx.howl && !moves.some((m,i)=>this.backed(h,m) || this.raises(h,m) || m.w.lifeFlame && h.hp>h.maxHp*QUIRK.life.auto && !this.reason(h,i) || m.w.id==='smoke_flash' && this.g.time<h.fx.veil || m.w.id==='leaf_arrow' && target.fx.root>0) && h.fx.wrath<h.maxHp*QUIRK.scales.auto && ally.hp/ally.maxHp>.55)) return false;
     const need=ally.hp/ally.maxHp<.85;
     // グレンが火竜の間は、咆哮の分をほかの仲間が使わずに残す（DECISIONS 736）。
     if(e!==undefined && !need && !h.form && this.live().some(a=>a.form)) return false;
@@ -129,9 +142,9 @@ export class ValleyPowers extends ValleyEffects {
       if(this.reason(h,i) || this.price(h,i)>(e??0)) continue;
       const m=moves[i], w=m.w, a=w.warhead;
       let priority=i+1;
-      if(a.heal||a.zone?.kind==='heal') {if(!need) continue; priority=12;}
+      if(a.heal||a.zone?.kind==='heal') {if(!need && !this.raises(h,m)) continue; priority=12;}
       if(w.cast==='rescue' && need) priority=12;
-      if(w.revive) priority=14;
+      if(w.revive || this.raises(h,m)) priority=14;
       if(w.id==='leaf_arrow' && e!==undefined && target.fx.root>0) priority=9;
       if(w.id==='vine_bind' && e!==undefined && target.fx.root>0) continue;
       if(w.id==='night_fireworks' && e!==undefined && this.g.enemies.filter(t=>onField(t) && gap2(t,target)<170).length>=QUIRK.bloom.foes) priority=9;
@@ -157,7 +170,15 @@ export class ValleyPowers extends ValleyEffects {
       if(a.duel && e!==undefined && h.fx.duel) continue;
       if(a.ammoMod && e!==undefined) priority=a.ammoMod.parts.some(p=>p.kind==='homing')===['plate','hide'].includes(target.stats.armor?.kind??'') ? 9 : 2;
       if(h.def.id==='gambler' && w.id==='rail' && this.price(h,i)>QUIRK.dice.auto) continue;
-      if(w.cast==='encore' && !this.live().some(t=>t!==h&&t.fx.last>=0)) continue;
+      if(w.cast==='encore' && !this.raises(h,m)) {
+        if(e===undefined) { if(!this.live().some(t=>t!==h&&t.fx.last>=0)) continue; }
+        else { const t=this.echoer(h); if(!t || energyOf(t.def.id,t.def.kit!.moves[t.fx.echo!.slot]).cost<QUIRK.echo) continue; priority=9; }
+      }
+      if(this.bell(h,m)) { if(this.live().some(t=>t!==h && t.fx.toll) && !this.raises(h,m)) continue; priority=Math.max(priority,7); }
+      if(w.bannerCall && e!==undefined) { if(this.g.time<this.g.surge) continue; priority=8; }
+      if(a.bloom && e!==undefined && this.seeds()>=QUIRK.seed.need) priority=8;
+      if(a.purgeReturn && e!==undefined && this.wounds(h).length) priority=7;
+      if(a.sleep && e!==undefined && (target.boss || target.fx.sleep>0)) continue;
       if(w.cast==='familiarBoost' && !this.pets.length) continue;
       if(w.warhead.turret && this.pets.some(p=>p.h===h)) continue;
       if(unit(h)?.fieldForm?.cast===w.id && h.form) continue;
@@ -179,6 +200,23 @@ export class ValleyPowers extends ValleyEffects {
     if(e!==undefined) h.fx.nextAuto=this.g.time+(((unit(h)?.fieldForm||['storm_dragoon','star_princess','shino','life_mage'].includes(h.def.id)) && choice===1 || h.def.id==='elf_archer' && choice===2) ? h.def.id==='glen' ? 2 : 1 : ENERGY.autoTurn);
     return true;
   }
+  /** アンコールの相手：いちばん最近に技を使った仲間 */
+  private echoer(h:Hero) { return this.live().filter(t=>t!==h && t.fx.echo).sort((a,b)=>b.fx.echo!.at-a.fx.echo!.at)[0] as Hero|undefined; }
+  private seeds() { return this.g.enemies.filter(onField).reduce((n,e)=>n+this.debuffs(e),0); }
+  /** 祓える傷のある仲間（自分も） */
+  private wounds(h:Hero) { return this.live().filter(a=>gap2(h,a)<=(h.def.kit!.moves.find(m=>m.w.warhead.purgeReturn)?.w.warhead.purgeReturn!.radius??0) && this.g.time-a.fx.hurtAt<QUIRK.purge.sec); }
+  /** 仲間が最後に使った技を、無料でもう一度。溜めの間は、ふだんの技と同じく狙いを選べる */
+  private echo(t:Hero) {
+    const slot=t.fx.echo?.slot;
+    if(slot===undefined || !t.hp) return;
+    if(t.charge) { this.later(.1,()=>this.echo(t)); return; }
+    if(this.reason(t,slot)) return;
+    t.fx.echo=undefined;
+    const m=t.def.kit!.moves[slot], left=ENERGY.cast.windup[energyOf(t.def.id,m).cost>=ENERGY.cast.big ? 1 : 0], to=this.aim(t,slot);
+    t.pending=undefined; t.swing=0; t.castSlot=slot; t.skills++;
+    t.charge={slot,left,max:left,full:false,paid:0,manual:false,by:[],count:1};
+    this.g.events.push({kind:'cast',...to,n:0,color:m.color,from:pos(t,36),helper:t.index,skillName:m.name});
+  }
   /** 技をおまかせにしたとき、作戦に合う技を先に選ぶ */
   private suits(h:Hero,m:ValleyMove) {
     const w=m.w,a=w.warhead;
@@ -191,11 +229,11 @@ export class ValleyPowers extends ValleyEffects {
   private begin(h:Hero,m:ValleyMove,i:number) {
     const w=m.w,f=h.fx,d=unit(h)!;
     // シノ：影渡りの力は、ふつうの居合い斬りでは使わず、紅月一閃まで残す（DECISIONS 741）
-    const veiled=!i && this.g.time<f.veil;
+    const veiled=!i && (this.g.time<f.veil || f.toll);
     let power=(h.form ? d.fieldForm!.attack : 1)*(h.buff||h.encore?1.3:1)*
       (this.g.perk===0?1.4:1)*(f.actions && !veiled?f.boost:1);
     if(this.g.energy!==undefined && i) power*=energyOf(h.def.id,m).power*this.g.skillPower;
-    if(f.actions>0 && !veiled && !w.lifeFlame && !w.hideSelf && --f.actions===0) f.boost=1;
+    if(f.actions>0 && !veiled && !w.lifeFlame && !w.hideSelf && --f.actions===0) { f.boost=1; f.toll=false; }
     if(w.warhead.rekindle) {
       power*=1+Math.max(f.storedLoss,1-h.hp/h.maxHp)*w.warhead.rekindle;
       f.storedLoss=0;
@@ -250,7 +288,7 @@ export class ValleyPowers extends ValleyEffects {
     const m=h.def.kit?.moves[slot];
     if(!m) return;
     if(this.otherOnly(h,slot)) return this.live().some(a=>a!==h) ? 'mate' : undefined;
-    if(isSelf(m) || m.w.teamShield || m.w.volleyMult || m.w.bannerCall || m.w.lifeFlame) return;
+    if(this.bell(h,m) || isSelf(m) || m.w.teamShield || m.w.volleyMult || m.w.bannerCall || m.w.lifeFlame) return;
     const a=m.w.warhead;
     return a.heal||a.buff||a.zone?.kind==='heal' ? 'mate' : 'foe';
   }
@@ -328,6 +366,7 @@ export class ValleyPowers extends ValleyEffects {
       !(a.heal||a.buff||a.ammoMod) && !w.melee && !w.leap && !a.turret && !a.keg && !a.gate && a.zone?.kind!=='heal' && !this.shoots(m);
     const drop=!!(w.airstrike||w.meteor);
     const travel=!slow ? drop ? .32 : .16 : drop ? c.meteor : cap(gap2(h,to)/c.speed,c.lo,c.hi);
+    if(slow && w.cast!=='encore') h.fx.echo={slot:i,at:this.g.time};
     if(!slow) h.skills++;
     else this.g.events.push({kind:'launch',...to,n:flies ? travel : 0,color:m.color,from,helper:h.index,radius:radiusFor(m),foe,technique:w.id,heroArt:m.art});
     this.tune(h,m,this.shoots(m));
@@ -388,7 +427,8 @@ export class ValleyPowers extends ValleyEffects {
       });
     } else if(w.cast==='bloom' && a.bloom) {
       const flower=a.bloom;
-      const seeds=this.g.enemies.filter(onField).reduce((n,e)=>n+this.debuffs(e),0);
+      const seeds=this.seeds();
+      if(slow && h.def.id==='flower_fairy' && seeds>=QUIRK.seed.need) this.g.quirk(h,QUIRK.seed.gain);
       const targets=this.g.enemies.filter(onField).map(e=>({e,damage:bloomPower(flower,this.debuffs(e))*m.scale*d.firepower*SKILL_SCALE*boost}));
       const center=pos(h,75); center.x+=175;
       this.g.events.push({kind:'magic',...center,n:360,color:'#ff91cf',heroArt:'drain',flower:true});
@@ -428,9 +468,7 @@ export class ValleyPowers extends ValleyEffects {
       const down=this.g.heroes.filter(a=>!a.hp).sort((a,b)=>b.maxHp-a.maxHp)[0];
       if(down) {
         h.fx.prayed=true;
-        this.g.thank('revive',h.index,down,1);
-        Object.assign(down,{hp:Math.round(down.maxHp*w.revive),dead:0,x:h.x-45*h.face,z:h.z,depth:h.depth,evade:1,hit:0,vx:0,vz:0,swing:0,downBy:undefined});
-        this.g.emit('holy',down,150,'#fff0a8',from,'heal');
+        this.raise(h,down,w.revive);
       }
       emit();
     } else if(w.teamShield) {
@@ -452,7 +490,10 @@ export class ValleyPowers extends ValleyEffects {
       this.boost(h,1+(slow ? QUIRK.life.boost : w.lifeFlame.attack-1)*m.scale,2);emit();
       if(h.def.id==='life_mage') this.g.quirk(h,QUIRK.life.gain);
     } else if(w.cast==='encore'||w.bannerCall) {
-      for(const t of selected ? [selected] : others.slice(0,w.bannerCall?.count??1)) {
+      if(w.bannerCall && slow) this.g.surge=this.g.time+QUIRK.surge.sec;
+      const again=slow && w.cast==='encore' ? selected ?? this.echoer(h) : undefined;
+      if(again) this.later(.12,()=>this.echo(again));
+      for(const t of selected ? [selected] : again ? [again] : others.slice(0,w.bannerCall?.count??1)) {
         this.hasten(t,TURN); t.cooldown=0;
         this.boost(t,1+((w.encoreBuff??w.bannerCall?.attack??1)-1)*m.scale);this.fx(m,t);
       }
@@ -468,6 +509,7 @@ export class ValleyPowers extends ValleyEffects {
         this.shield(t,t.maxHp*TEAM_PLAY.tuneShield);
       }
       if(w.selfShield) this.shield(h,w.selfShield*m.flat);
+      if(w.selfShield && slow && h.def.id==='anemone' && others.length) this.shield(selected??lowest(others),w.selfShield*m.flat*QUIRK.web);
       const shooters=this.pets.filter(p=>(team||p.h===h) && p.hp>0 && p.h.hp && this.near(p,p.range));
       const base=TEAM_PLAY.shadow.volley;
       const mult=!team ? w.volleyMult : shooters.length<2 ? base : base+(w.volleyMult-base)*2/shooters.length;
@@ -492,7 +534,7 @@ export class ValleyPowers extends ValleyEffects {
       const one=this.gift(h,m) ? selected ?? this.receiver(h,to) : undefined;
       // 改造薬は、自分以外の全員が受け取り、最初に攻撃技を出した1人が使う（DECISIONS 734）
       const next=!!a.ammoMod && this.g.energy!==undefined;
-      for(const t of one ? [one] : next ? mates.filter(t=>t!==h) : mates.filter(t=>gap2(t,to)<=r)) {
+      for(const t of one ? [one] : next ? mates.filter(t=>t!==h) : mates.filter(t=>this.bell(h,m) || gap2(t,to)<=r)) {
         if(a.heal) {
           const bonus=d.statSkill?.kind==='targetMaxHp'?t.maxHp*d.statSkill.mult:0;
           this.heal(h,t,(a.heal.amount*m.flat+bonus*m.scale)*.62);
@@ -503,7 +545,8 @@ export class ValleyPowers extends ValleyEffects {
         if(a.buff && slow && h.def.id==='olga' && t!==h) t.fx.meal=Math.max(t.fx.meal,QUIRK.lesson);
         if(a.buff) {
           const b=a.buff;
-          this.boost(t,(1+(b.attack-1)*m.scale)*(t.hp<=t.maxHp*.5?d.lowHpBuff??1:1),b.actions);
+          this.boost(t,(1+(b.attack-1)*m.scale+(this.bell(h,m) ? QUIRK.bell : 0))*(t.hp<=t.maxHp*.5?d.lowHpBuff??1:1),this.bell(h,m) ? 1 : b.actions);
+          if(this.bell(h,m)) t.fx.toll=true;
           this.hasten(t,(b.haste??0)/100+(b.cdCut??0)*TURN);
           if(b.blast) t.fx.blast=b.blast;
           if(b.shield) this.shield(t,h.maxHp*b.shield*m.scale);
@@ -558,7 +601,13 @@ export class ValleyPowers extends ValleyEffects {
         if(w.swap && e && !e.boss && !e.mid) {
           const old=pos(e);e.x=from.x;e.depth=from.depth;this.moveTo(h,old);
         }
-        if(a.purgeReturn) {
+        if(a.purgeReturn && slow) {
+          // 仲間が受けたばかりの傷を祓い、その数だけ長く敵を縛る（DECISIONS 749）
+          const hurt=this.wounds(h);
+          for(const t of hurt) { t.fx.hurtAt=-99; if(a.purgeReturn.heal) this.heal(h,t,a.purgeReturn.heal*m.flat); this.g.emit('holy',t,84,m.color,undefined,'heal'); }
+          this.g.quirk(h,Math.min(QUIRK.purge.max,hurt.length));
+          if(e && !e.boss) e.fx.root=Math.max(e.fx.root,QUIRK.purge.bind+QUIRK.purge.each*hurt.length);
+        } else if(a.purgeReturn) {
           for(const ally of this.live()) if(gap2(h,ally)<=a.purgeReturn.radius) {
             if(ally.hit>0 && e) e.frozen=Math.max(e.frozen,ally.hit);
             ally.hit=0;
@@ -576,6 +625,17 @@ export class ValleyPowers extends ValleyEffects {
           });
         }
       });
+    }
+    const wake=this.raises(h,m);
+    if(wake) {
+      // 倒れた仲間を起こす。花は少しして咲き、鐘は全員、アンコールは力を強めて起こす
+      h.fx.prayed=true;
+      const down=this.g.heroes.filter(a=>!a.hp).sort((a,b)=>b.maxHp-a.maxHp).slice(0,wake.count);
+      for(const t of down) {
+        const up=()=>{ this.raise(h,t,wake.hp); if(w.encoreBuff) this.boost(t,1.3,2); };
+        if(!wake.wait) up();
+        else { this.g.emit('holy',pos(t),96,'#ffb0dc',from,'heal'); this.later(wake.wait,up); }
+      }
     }
     // 自分にも掛かる待ち時間短縮で、今使った技自身を連打できないようにする。
     this.casting=0; this.up=1;
@@ -691,6 +751,7 @@ export class ValleyPowers extends ValleyEffects {
       const hit=()=>{
         this.fx(m,end,132,from);
         this.g.links.slash(h,slash,power,foes,m);
+        if(foes.length && w.flagHaste) { this.flag(h); if(h.def.id==='flag_captain') this.g.quirk(h,1/QUIRK.lance); }
         if(draw||target) this.moveTo(h,end);
         if(w.leap?.landCrater) this.g.emit('dirt',end,120);
       };

@@ -321,7 +321,7 @@ export interface TankDef {
   twinTurn?: { self: number };
   /** 大輪の花火（ヒバナ。DECISIONS 480）：1つの爆発で巻き込んだ敵の数で威力が上がる（[2体, 3体, 4体以上] の倍率） */
   crowdBlast?: [number, number, number];
-  /** 隊長の旗（レオナ。DECISIONS 480）：投げ旗で加速、支援・待機で再行動（高さは radius の6割、最低70） */
+  /** 隊長の旗（レオナ。DECISIONS 480）：旗槍で加速、支援・待機で再行動（高さは radius の6割、最低70） */
   flagBearer?: { radius: number };
   /** 自分の手番開始時にHPを最大HPの割合で回復 */
   regen?: number;
@@ -1237,7 +1237,7 @@ const LIMITED: TankDef[] = [
     maxHp: 1800, firepower: 1, weapons: ['flag_throw', 'sun_banner', 'banner_call'], signature: 'banner_call', flagBearer: { radius: 150 },
     barrelStyle: 'lance', projectile: 'arrow',
     palette: { dark: '#14203a', mid: '#2a4a7a', light: '#e0c050', hi: '#fff4c0', accent: '#ffd040', neon: 0xffd040 },
-    trait: { name: '隊長の旗', text: '近く（横150・高さ90以内）の仲間1人が投げ旗で加速。陽光の旗印か待機で再行動、号令なら最大2人。' } }),
+    trait: { name: '隊長の旗', text: '近く（横150・高さ90以内）の仲間1人が旗槍で加速。陽光の旗印か待機で再行動、号令なら最大2人。' } }),
   // ── ガチャのハズレ枠（R）：弱いが使い方で化ける。限定ではない（R の枠に混ざる） ──
   filler('guardian', { id: 'rookie_guard', rarity: 'R', name: 'トト', epithet: '見習い兵', nameEn: 'TOTO', role: '捨て身',
     description: '村の自警団の新入り。勇気だけは人一倍。打たれ弱いが、倒れるとその場で大爆発する。',

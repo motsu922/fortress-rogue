@@ -147,7 +147,7 @@ export interface WeaponDef {
   entryShield?: number;
   /** ターン制で実際に放った後、次の手番までの待ち時間に掛ける倍率。 */
   nextDelayMult?: number;
-  /** 投げ旗で隣の味方の手番を早める量。 */
+  /** 旗槍で隣の味方の手番を早める量。 */
   flagHaste?: number;
   mastery?: { label: string; effect?: 'opening' | 'recover' | 'extraShot' | 'shield' | 'inspire' };
   id: WeaponId;
@@ -1264,7 +1264,7 @@ const COMBO_4: Record<ComboWeaponId, WeaponDef> = {
     fx: { color: 0xffbc48, trailColor: 0xff5596, explosionScale: 1.05, shake: 3 },
   },
   flag_throw: {
-    id: 'flag_throw', name: '投げ旗', short: 'FLAG',
+    id: 'flag_throw', name: '旗槍の突き', short: 'FLAG',
     description: '旗竿を投げ、足場を崩しながら攻撃。近くの仲間1人の手番を早める。',
     delayKey: 'normalShot', behavior: 'standard', muzzleSpeed: 600, mass: 1, gravityScale: 0.8, windFactor: 0.5,
     warhead: { damage: 240, blastRadius: 24, craterRadius: 12, craterShape: 'circle', rockPower: 0.4 },

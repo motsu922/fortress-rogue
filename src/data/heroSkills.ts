@@ -151,7 +151,7 @@ export const HERO_SKILLS: Partial<Record<TankId, Kit>> = {
   firework_maker: {play:'大玉で足場を削ってから、夜空の千輪で横一列を覆う', counter:'屋根の下へ避難するか縦に分かれる', skills:{
     firework:shot(312,0,{radius:58}), starmine:shot(340,1,{radius:83}), night_fireworks:raid(185,1,43),
   }},
-  flag_captain: {play:'投げ旗で加速。陽光の旗印で1人、号令で2人が再行動', counter:'旗のそばから仲間を押し出す', skills:{
+  flag_captain: {play:'旗槍で加速。陽光の旗印で1人、号令で2人が再行動', counter:'旗のそばから仲間を押し出す', skills:{
     flag_throw:shot(222,0,{radius:36,tune(w,h){w.flagHaste=65; h.craterRadius=24;}}), sun_banner:area(119,1), banner_call:{},
   }},
   gambler: {play:'サイコロで勝負し、壁際は跳弾、開けた所は狙撃', counter:'壁に背を付けず射線を切る', skills:{
