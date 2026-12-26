@@ -1,14 +1,17 @@
 import { expect, it } from 'vitest';
 import { ScrollBattle } from '../src/core/scrollBattle';
 import { replayValley } from '../src/core/valleyReplay';
-import { FIELD_MIDS, MID_BOSS, MID_MOVE, MID_RULE, type MidMove } from '../src/data/midBosses';
+import { FIELD_MIDS, MID_ANY, MID_BOSS, MID_MOVE, MID_RULE, midMove, type MidId, type MidMove } from '../src/data/midBosses';
 import { makeValleyStage, stageMids, valleyGoal } from '../src/meta/valleyStory';
 import { newSave } from '../src/meta/collection';
-import { storyStage } from '../src/data/story';
+import { STORY_STAGES, storyStage } from '../src/data/story';
+import { FOES } from '../src/data/scroll';
 
-/** 中ボスだけを仲間の前に置いた戦い */
-function duel(move: MidMove, id: '1-1' | '4-1' = '1-1') {
-  const g = new ScrollBattle(true, makeValleyStage(newSave(), id, 123));
+/** 中ボスだけを仲間の前に置いた戦い。as を渡すとその中ボスに替える */
+function duel(move: MidMove, id: '1-1' | '4-1' = '1-1', as?: MidId) {
+  const stage = makeValleyStage(newSave(), id, 123);
+  if (as) for (const f of stage.foes) if (f.mid) { f.id = f.mid = as; f.stats = { ...FOES[as] }; }
+  const g = new ScrollBattle(true, stage);
   g.input({ kind: 'energy' }); g.skillAuto = false;
   const e = g.enemies.find(o => o.mid)!;
   for (const o of g.enemies) if (o !== e) o.x = 99999;
@@ -49,7 +52,7 @@ it('毒胞子：床に残り、時間がたつと消える', () => {
   const { g } = duel('spores');
   run(g, 5, () => g.mids.pools.length > 0);
   expect(g.mids.pools.length).toBeGreaterThan(2);
-  run(g, MID_RULE.spores.stay + .1, () => !g.mids.pools.length);
+  run(g, MID_MOVE.spores.floor.stay + .1, () => !g.mids.pools.length);
   expect(g.mids.pools).toHaveLength(0);
 });
 
@@ -110,3 +113,74 @@ it('中ボスのいる面も、記録から同じ結果になる', () => {
   const again = replayValley(g.record()!);
   expect([again.state, again.time, ...again.heroes.map(h => h.hp)]).toEqual([g.state, g.time, ...g.heroes.map(h => h.hp)]);
 }, 60000);
+
+const each = (Object.keys(MID_BOSS) as MidId[]).flatMap(id => MID_BOSS[id].moves.map(move => [id, move] as const));
+
+it('全10か所と汎用2体：場所の中ボスと汎用が入れ替わりで出る（DECISIONS 733）', () => {
+  const seen = new Map<string, Set<string>>();
+  for (const s of STORY_STAGES) {
+    const mids = stageMids(s.id), own = FIELD_MIDS[s.stageId]!;
+    expect(mids.length, s.id).toBe(Number(s.id.split('-')[0]) >= 7 && !s.id.endsWith('-6') ? 2 : 1);
+    for (const m of mids) {
+      expect([...own, ...MID_ANY], s.id).toContain(m.id);
+      seen.set(s.stageId, (seen.get(s.stageId) ?? new Set()).add(m.id));
+    }
+    // 初めて来た場所では、その場所の中ボスに会う
+    if (STORY_STAGES.find(o => o.stageId === s.stageId) === s) expect(own, s.id).toContain(mids[0].id);
+  }
+  for (const [field, ids] of seen) expect(ids.size, field).toBeGreaterThan(1);
+  expect(new Set([...seen.values()].flatMap(v => [...v])).size).toBe(Object.keys(MID_BOSS).length);
+});
+
+it.each(each)('%s の %s は決まった回数だけ出て終わる', (id, move) => {
+  const { g } = duel(move, '1-1', id);
+  for (const h of g.heroes) h.hp = h.maxHp = 1e9;
+  let hits = 0;
+  run(g, 10, () => { hits += g.events.filter(v => v.kind === 'midHit').length; g.events.length = 0; return hits > 0 && !g.mids.now; });
+  expect(hits).toBe(midMove(move).steps);
+});
+
+it('大津波と地鳴り：ふところは安全で、輪の中だけ当たる', () => {
+  for (const [id, move] of [['mid_namazu', 'tide'], ['mid_sphinx', 'quake']] as const) {
+    const { g, e } = duel(move, '1-1', id), [a, b] = g.heroes;
+    run(g, 5, () => !!g.mids.now && g.mids.now.left < .02);
+    const area = g.mids.now!.areas[0];
+    for (const h of g.heroes) { h.x = e.x - 60; h.depth = e.depth; h.hp = h.maxHp = 1e6; }
+    b.x = e.x - (area.hole! + area.r) / 2;
+    run(g, .1, () => !g.mids.now);
+    expect(a.hp, move).toBe(1e6);
+    expect(b.hp, move).toBeLessThan(1e6);
+  }
+});
+
+it('猪突猛進：誰にも当たらなければ目を回し、当たれば回さない', () => {
+  for (const dodge of [true, false]) {
+    const { g, e } = duel('rush', '1-1', 'mid_boar');
+    for (const h of g.heroes) h.hp = h.maxHp = 1e6;
+    run(g, 5, () => !!g.mids.now && g.mids.now.left < .02);
+    if (dodge) for (const h of g.heroes) h.x = 9999;
+    else { g.heroes[0].x = e.x - 20; g.heroes[0].depth = e.depth; g.mids.now!.areas = [{ x: e.x, depth: e.depth, r: 62, to: { x: e.x - 200, depth: e.depth } }]; }
+    run(g, 1, () => !g.mids.now);
+    expect(e.broken > 0).toBe(dodge);
+  }
+});
+
+it('召喚：2体ずつ呼び、残っている間は呼び足しすぎない', () => {
+  const { g } = duel('call', '1-1', 'mid_grimoire');
+  for (const h of g.heroes) h.hp = h.maxHp = 1e9;
+  const before = g.enemies.length;
+  run(g, 60);
+  expect(g.enemies.length - before).toBe(4);
+});
+
+it('重装の敵が後ろに残っても、おまかせの仲間が技の届く所まで戻って倒す（DECISIONS 733）', () => {
+  const stage = makeValleyStage(newSave(), '6-1', 137);
+  stage.foes = stage.foes.filter(f => f.id === 'mob_frost').slice(0, 1);
+  for (const p of stage.party) { p.hp *= 4; p.power *= 3; p.skillScale = (p.skillScale ?? 1) * 3; }
+  const g = new ScrollBattle(true, stage);
+  g.input({ kind: 'energy' });
+  const e = g.enemies[0], [bow, knight, medic] = g.heroes;
+  e.awake = true; e.x = 1500; knight.x = 1540; bow.x = 2080; medic.x = 2040;
+  run(g, 40, () => g.state !== 'play');
+  expect(g.state).toBe('won');
+});

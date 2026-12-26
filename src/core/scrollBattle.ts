@@ -118,7 +118,7 @@ type Effect = 'slash' | 'fire' | 'magic' | 'spark' | 'gold' | 'meteor' | 'moon' 
   /** コンボが乗った技を放った。linkCount がつながった数 */
   | 'combo'
   /** 中ボスの登場と、技が当たった所 */
-  | 'mid' | 'midHit';
+  | 'mid' | 'midHit' | 'dazed';
 export interface ScrollEvent extends Point {
   kind: Effect; n: number; color: string; from?: Point;
   heroArt?: ValleySkill;
@@ -854,7 +854,11 @@ export class ScrollBattle {
         if (this.valley && basicKind(h) !== 'slash') { if (clear) this.autoShot(h, target); }
         else this.attack(h, target);
       }
-      if (this.stage && target && !inRange && target.x < h.x-30) move=-1;
+      // 通常攻撃を弾く重装には、おまかせの技が届く所まで寄る。離れて止まると誰も倒せない（DECISIONS 733）。
+      const plate = this.energy !== undefined && target?.stats.armor?.kind === 'plate' ? target.stats.armor.value : 0;
+      const shy = plate >= h.def.power && range > 440;
+      if (this.stage && target && (!inRange || shy) && target.x < h.x-30) move=-1;
+      else if (shy && target && target.x > h.x+30) move=1;
       else if (this.boss && offset && h.x > goal + 60) move = -1;
       else if (inRange && (basicKind(h) === 'slash' || h.x >= goal - 18)) move = 0;
       else if (h.x < goal - 3) move = 1;
@@ -1089,19 +1093,23 @@ export class ScrollBattle {
   }
 
   /** 手下を2体呼ぶ。報酬は無い。倒さないと勝ちにならない。 */
-  private summon(e: Enemy) {
-    const template = this.enemies.find(o => !o.boss && o.rewardIndex === undefined) ?? this.enemies.find(o => !o.boss);
+  private summon(e: Enemy) { this.callFoes(e); }
+  callFoes(e: Enemy): Enemy[] {
+    const template = this.enemies.find(o => !o.boss && !o.mid && o.rewardIndex === undefined) ?? this.enemies.find(o => !o.boss && !o.mid);
     const stats: FoeStats = template ? { ...template.stats } : { ...FOES.slime };
     const id: Foe = template?.id ?? 'slime';
+    const made: Enemy[] = [];
     for (const side of [-1, 1]) {
       const x = clamp(e.x - 90, 36, this.edge), depth = clamp(e.depth + side * 120, VALLEY.front, VALLEY.back);
-      this.enemies.push({
+      const foe: Enemy = {
         ...body(x, 0, stats.hp, -1), depth, id, sprite:template?.sprite ?? id, stats, boss:false, awake:true, knock:0, fx:enemyState(), shellHit:[],
         broken:0, slow:0, slowTime:0, vuln:0, tell:0, frozen:0, aim:{ x:0, z:0 }, air:stats.ai === 'flier' ? 72 : 0,
         rush:0, rushTell:0, rushX:0, rushDepth:0, rammed:0, vx:0, vd:0,
-      });
+      };
+      this.enemies.push(foe); made.push(foe);
       this.emit('holy', { x, depth, z:0 }, 90, '#74e6ff');
     }
+    return made;
   }
 
   /** 敵の山なりの投げ弾。着弾円を予告して落ちる。 */

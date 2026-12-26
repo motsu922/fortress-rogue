@@ -552,9 +552,10 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
           const m = battle.mids.foe?.mid;
           if (m) { sound.sound('charge'); banner(MID_BOSS[m.id].name, MID_BOSS[m.id].intro, 'rage', 1.9); hit(6, .08, 'heavy'); }
         } break;
-        case 'midHit': sound.sound(e.mid?.move === 'blades' || e.mid?.move === 'dashes' ? 'slash' : 'explode_s'); hit(6, .05, 'heavy'); break;
+        case 'midHit': sound.sound(e.mid && ['fan', 'dash'].includes(MID_MOVE[e.mid.move].shape.kind) ? 'slash' : 'explode_s'); hit(6, .05, 'heavy'); break;
         case 'omenHit': sound.sound('explode_s'); hit(7, .06, 'heavy'); break;
         case 'break': sound.sound('buff'); announce('崩した！　エネルギー＋' + e.n + '　今が攻めどき', 1.8); hit(5, .1, 'heavy'); break;
+        case 'dazed': sound.sound('buff'); announce('空ぶりして目を回した！　今が攻めどき', 1.6); break;
         case 'dodged': sound.sound('jump'); announce('見事によけた！', 1.2); break;
         case 'rage': banner('怒った！', '技が増えて、間が短くなる', 'rage', 1.6); hit(7, .09, 'heavy'); break;
         case 'down': if (e.down) {

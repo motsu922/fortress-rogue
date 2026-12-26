@@ -7,9 +7,9 @@ import { slopingField } from '../data/valleySlopes';
 import { BOSS_ARTS } from '../data/bossArts';
 import { makeValleyHero } from '../data/valleyKit';
 import { FIELD_FOES, FOES, PACE, type FoeAi, type FoeStats, type Foe, type Spawn, type ValleyHero, type ValleyStage, type ValleyLand, type ValleyBackdrop } from '../data/scroll';
-import { FIELD_MIDS, MID_BOSS, MID_RULE, type MidId } from '../data/midBosses';
+import { FIELD_MIDS, MID_ANY, MID_BOSS, MID_RULE, type MidId } from '../data/midBosses';
 import { armorOf, armoredHp } from '../data/foeArmor';
-import { storyStage } from '../data/story';
+import { STORY_STAGES, storyStage } from '../data/story';
 import { TANKS, type TankDef } from '../data/tanks';
 import { slotGearMods, unitById, type SaveData, type TeamSlot } from './collection';
 import { awakening, unitLevel } from './progression';
@@ -63,11 +63,16 @@ export function valleyDrops(g: ScrollBattle, stageId: string, difficulty: Diffic
 /** ★の目標時間。引いて撃つ戦いで長くなった分に合わせた（DECISIONS 717。仮） */
 export function valleyGoal(stage: { id: string; turnGoal: number }) { return Math.ceil(stage.turnGoal * 3) + stageMids(stage.id).length * MID_RULE.goal; }
 
-/** 中ボス（DECISIONS 730）：奇数面は最後、偶数面と決戦の面は途中。7章からは2種類とも出る。after は何組目の後か */
+/**
+ * 中ボス（DECISIONS 730・733）：奇数面は最後、偶数面と決戦の面は途中。7章からは2体出る。after は何組目の後か。
+ * 場所に1種類なら、その場所へ来るたびに「場所の中ボス」と「どこにでも出る中ボス」を交代させる。
+ */
 export function stageMids(stageId: string): { id: MidId; after: number }[] {
-  const stage = storyStage(stageId), pair = stage && FIELD_MIDS[stage.stageId];
-  if (!pair) return [];
-  const chapter = Number(stageId.split('-')[0]), boss = !!BOSS_ARTS[stageId], turn = Math.floor((chapter-1)/3)%2;
+  const stage = storyStage(stageId), own = stage && FIELD_MIDS[stage.stageId];
+  if (!own) return [];
+  const chapter = Number(stageId.split('-')[0]), boss = !!BOSS_ARTS[stageId];
+  const visit = STORY_STAGES.filter(s => s.stageId === stage.stageId).findIndex(s => s.id === stageId);
+  const pair = own.length > 1 ? own : [own[0], MID_ANY[(chapter+stage.no)%MID_ANY.length]], turn = visit%2;
   const last = stage.enemies.length-1, half = Math.max(0,Math.floor((last-1)/2));
   return chapter >= 7 && !boss ? [{ id:pair[turn],after:half },{ id:pair[1-turn],after:last }]
     : [{ id:pair[turn],after:boss || !(stage.no%2) ? half : last }];
@@ -120,7 +125,7 @@ export function makeValleyStage(save: SaveData, stageId: string, seed: number): 
   }
   mids.forEach((m,i) => {
     const d = MID_BOSS[m.id], growth = (rank ? 1 : MID_RULE.debut)*(1+rank*.021+(rank>9 ? (rank-9)*.008 : 0));
-    foes.push({ id:m.id,mid:m.id,x:850+(m.after+1+i)*640,z:0,stats:{ hp:Math.round(d.hp*growth),power:Math.round(d.power*growth*(1+Math.max(0,rank-6)*.005)*PACE.foePower),
+    foes.push({ id:m.id,mid:m.id,x:850+(m.after+1+i)*640,z:0,stats:{ hp:Math.round(d.hp*growth*(mids.length>1 ? MID_RULE.pair : 1)),power:Math.round(d.power*growth*(1+Math.max(0,rank-6)*.005)*PACE.foePower),
       speed:d.speed,reach:d.reach,radius:d.radius,exp:0 } });
   });
   const backdrop = (boss && ARENAS[chapter]) || LOCATIONS[stage.stageId] || 'dayMeadow';
