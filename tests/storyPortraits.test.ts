@@ -1,7 +1,7 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { portraitCrop, PORTRAIT_FOCUS } from '../src/data/portraitFocus';
-import { hasPortrait, PORTRAITS, PORTRAIT_H, PORTRAIT_W, STORY_FACES, storyFaceUrl, talkFit } from '../src/data/portraits';
+import { portraitCrop, PORTRAIT_FOCUS, STORY_FACE_FOCUS } from '../src/data/portraitFocus';
+import { hasPortrait, portraitUrl, PORTRAITS, PORTRAIT_H, PORTRAIT_W, STORY_FACES, storyFaceUrl, talkFit } from '../src/data/portraits';
 import { STORY, STORY_ART } from '../src/data/story';
 
 const lines = STORY.flatMap((chapter) => chapter.stages.flatMap((stage) => [...stage.before, ...stage.after]));
@@ -25,8 +25,11 @@ describe('ストーリーと立ち絵の画角（DECISIONS 613）', () => {
   });
 
   it('どの立ち絵も視線の基準があり、横長の帯、召喚の札、拡大表示で目が枠に入る', () => {
-    for (const id of [...PORTRAITS, ...STORY_FACES]) {
-      const eyes = PORTRAIT_FOCUS[id];
+    const images = [
+      ...PORTRAITS.map((id) => [portraitUrl(id), PORTRAIT_FOCUS[id]] as const),
+      ...STORY_FACES.map((id) => [storyFaceUrl(id), STORY_FACE_FOCUS[id]] as const),
+    ];
+    for (const [id, eyes] of images) {
       expect(eyes, id).toBeDefined();
       if (!eyes) continue;
       const [x, y] = eyes;
@@ -44,6 +47,15 @@ describe('ストーリーと立ち絵の画角（DECISIONS 613）', () => {
         expect(y - crop.y, id).toBeGreaterThan(16);
         expect(crop.y + h - y, id).toBeGreaterThan(16);
       }
+    }
+  });
+
+  it('同じ人物でも会話用の別姿は独立した絵と視線を持つ', () => {
+    for (const id of ['baldo', 'olga', 'zakar', 'drax'] as const) {
+      const normal = readFileSync('public/' + portraitUrl(id));
+      const alternate = readFileSync('public/' + storyFaceUrl(id));
+      expect(normal.equals(alternate), id).toBe(false);
+      expect(STORY_FACE_FOCUS[id], id).not.toEqual(PORTRAIT_FOCUS[id]);
     }
   });
 
