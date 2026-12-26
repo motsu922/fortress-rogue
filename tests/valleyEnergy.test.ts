@@ -25,7 +25,7 @@ it('エネルギーは時間でたまり、上限で止まる。技はコスト�
   const g = start();
   expect(g.energy).toBe(ENERGY.start);
   run(g, .5);
-  expect(g.energy!).toBeCloseTo(ENERGY.start + .5 / ENERGY.sec, 1);
+  expect(g.energy!).toBeCloseTo(ENERGY.start + .5 / g.energySec, 1);
   g.energy = 0;
   g.input({ kind: 'order', index: 1, slot: 2 });
   run(g, .5);

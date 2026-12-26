@@ -1,6 +1,7 @@
 import { ARMORS } from '../data/foeArmor';
 import { clamp, type Point, type ScrollBattle, type ScrollEvent, type Shot } from '../core/scrollBattle';
 import { DASH, VALLEY, type ValleyLand, type ValleyStage, type ValleyBackdrop } from '../data/scroll';
+import { OMEN, OMEN_RULE } from '../data/foeOmen';
 import { radiusFor } from '../core/valleyPowers';
 import { unit } from '../core/valleyEffects';
 import { linkFor } from '../data/links';
@@ -196,7 +197,9 @@ export class ValleyView extends MeadowView {
     const shot = this.shot;
     if (shot && shot.hitAt === undefined && shot.t >= SHOT.lean && events.some(e => e.damage && 'stats' in e.damage.target && Math.hypot(e.x - shot.to.x, (e.depth ?? 0) - (shot.to.depth ?? 0)) < 170)) shot.hitAt = shot.t;
     // 新しい種類（DECISIONS 717）は既存の小さな演出に置き換える。合図だけのものは描かない。
-    super.receive(events.flatMap(e => e.kind === 'cast' || e.kind === 'tell' || e.kind === 'rage' || e.kind === 'down' ? []
+    super.receive(events.flatMap(e => e.kind === 'cast' || e.kind === 'tell' || e.kind === 'rage' || e.kind === 'down' || e.kind === 'omen' || e.kind === 'dodged' ? []
+      : e.kind === 'omenHit' ? [{ ...e, kind:'dirt' as const, n:Math.min(240, e.n * 1.8) }, { ...e, kind:'spark' as const, n:130 }]
+      : e.kind === 'break' ? [{ ...e, kind:'energy' as const }, { ...e, kind:'spark' as const, n:150 }]
       : e.kind === 'guard' ? [{ ...e, kind:'spark' as const, n:46, color:'#bfe6ff' }]
       : e.kind === 'wall' ? [{ ...e, kind:'dirt' as const, n:48 }] : [e]));
   }
@@ -226,6 +229,13 @@ export class ValleyView extends MeadowView {
       const p = this.surface(h);
       return Math.abs(p.x-x) < 41*p.k && y > p.y-82*p.k && y < p.y+12*p.k;
     });
+  }
+
+  /** はじいて回避させる仲間。指で隠れるので、近くでもつかめる */
+  grab(g: ScrollBattle, x: number, y: number) {
+    const near = (h: ScrollBattle['hero']) => { const p = this.surface(h); return Math.hypot(p.x-x, p.y-38*p.k-y); };
+    const h = g.heroes.filter(a => a.hp).sort((a,b) => near(a)-near(b))[0];
+    return h && near(h) < 84 ? h : undefined;
   }
 
   // 城や月を反転・反復させず、遠景の上に地面と立体物を重ねる。
@@ -471,6 +481,7 @@ export class ValleyView extends MeadowView {
         this.ring(e,120+pulse*14,move.color+'30',move.color,4);
       }
     }
+    this.omenGround(g);
     for (const l of g.lobs) {
       const t = l.time / l.duration;
       this.ring(l.to,l.radius,l.kind === 'bomb' ? '#ff591e2e' : '#ff9b2e26','#ffb36a',3);
@@ -556,13 +567,14 @@ export class ValleyView extends MeadowView {
       }
       c.translate(-round(b.x),-this.ground);
       const act = hero ? this.heroAction(g, b) : undefined;
-      const anim = act?.anim ?? this.anim(b, hero ? !b.grounded || (this.finale === 'won' && b.hp > 0) : b.tell > 0 || b.rushTell > 0 || !!(b.boss && g.warning));
+      const anim = act?.anim ?? this.anim(b, hero ? !b.grounded || (this.finale === 'won' && b.hp > 0) : b.tell > 0 || b.rushTell > 0 || g.omens.now?.e === b || !!(b.boss && g.warning));
       const sequence = !hero && b.boss && anim==='cast' ? breathFrames[b.sprite] : undefined;
       if(hero && b.fx.hidden) c.globalAlpha=.44;
       this.unit(b,sheetId,anim,hero,g.manual && b===g.hero,!hero && b.boss,b.x*.003,sequence,act?.t);
       c.restore();
       if (!hero && b.stats.ai === 'shield' && b.hp) this.guardMark(b, p);
       if (!hero && b.stats.armor && b.hp) this.armorMark(b, p);
+      if (!hero && b.hp && (b.broken > 0 || g.omens.now?.e === b)) this.omenMark(g, b, p);
       if (!hero && b.boss) this.magic.mouthFlare(this.fx);
     }
   }
@@ -609,6 +621,47 @@ export class ValleyView extends MeadowView {
     c.fill(); c.stroke();
     c.fillStyle = a.color; c.font = 'bold 15px "DotGothic16", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText(a.name[0], x, y-2);
+    c.restore();
+  }
+
+  /** 敵の大技の届く所。狙い撃ちは相手を追い、当たる直前に止まる（DECISIONS 724） */
+  private omenGround(g: ScrollBattle) {
+    const o = g.omens.now;
+    if (!o || o.kind === 'boss') return;
+    const t = 1 - o.left / o.max, color = OMEN[o.kind].color;
+    this.ring(o.e, 52 + 6*sin(this.clock*14), color+'2e', color, 4);
+    if (o.target) {
+      const at = o.at ?? o.target, r = OMEN_RULE.radius, blink = o.at && sin(this.clock*34) > 0;
+      this.ring(at, r, o.at ? '#ff2a1e55' : '#ff8a1e2e', blink ? '#fff3c0' : color, o.at ? 6 : 4);
+      this.ring(at, r*(o.at ? 1 - o.left/OMEN_RULE.lock : 1.9 - .9*t), '#0000', '#ffe9a8', 3);
+    } else for (const h of g.heroes) if (h.hp) this.ring(h, 40 + 34*(1-t), '#ff3a2a26', color, 4);
+  }
+
+  /** 構えている敵の頭上：残り時間と、崩すまでの量。崩れた敵には星を回す */
+  private omenMark(g: ScrollBattle, e: ScrollBattle['enemies'][number], p: { x: number; y: number; k: number }) {
+    const c = this.ctx, o = g.omens.now?.e === e ? g.omens.now : undefined;
+    const x = round(p.x), y = round(Math.max(210, p.y - (e.boss ? 190 : e.stats.radius*2 + 44)*p.k));
+    c.save();
+    if (!o) {
+      c.font = this.face.replace('$', '22'); c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.lineWidth = 5; c.strokeStyle = '#3a1830'; c.fillStyle = '#ffe15c';
+      for (let i = 0; i < 3; i++) {
+        const a = this.clock*5 + i*TAU/3, sx = x + cos(a)*30, sy = y + 18 + sin(a)*8;
+        c.strokeText('★', sx, sy); c.fillText('★', sx, sy);
+      }
+    } else {
+      const W = 96, bar = (dy: number, h: number, f: number, col: string) => {
+        c.fillStyle = '#1e0f14'; c.fillRect(x-W/2-3, y+dy-3, W+6, h+6);
+        c.fillStyle = '#5a3348'; c.fillRect(x-W/2, y+dy, W, h);
+        c.fillStyle = col; c.fillRect(x-W/2, y+dy, round(W*clamp(f,0,1)), h);
+      };
+      bar(0, 9, 1 - o.got/o.need, '#7fe3ff');
+      bar(13, 4, o.left/o.max, OMEN[o.kind].color);
+      c.font = this.face.replace('$', '20'); c.textAlign = 'center'; c.textBaseline = 'bottom';
+      c.lineWidth = 6; c.strokeStyle = '#3a0f18'; c.fillStyle = '#fff0b8';
+      const name = OMEN[o.kind].name || '大技';
+      c.strokeText('！'+name, x, y-5); c.fillText('！'+name, x, y-5);
+    }
     c.restore();
   }
 

@@ -144,7 +144,7 @@ button svg {width:55%;fill:currentColor}
 .valley #tools #mode:before {display:none}
 .valley #meter {left:446px;right:446px;top:109px;bottom:auto;height:10px}
 .valley #meter span,.valley #meter b {bottom:auto;top:12px;font-size:18px}
-.valley #message {top:146px}
+.valley #message {top:146px;left:61%}
 .valley #stage.danger ~ #message {top:146px;bottom:auto;font-size:22px;padding:9px 30px}
 .valley #stage.danger ~ #message:not([hidden]) ~ #meter :is(span,b) {visibility:visible}
 

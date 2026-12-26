@@ -93,3 +93,28 @@ test('試遊の素材が読めなくてもホームに戻り、再挑戦でき�
   await expect(page.locator('#go')).toBeVisible();
   await page.locator('#trial-back').tap();
 });
+
+test('仲間をスワイプすると緊急回避し、続けては出せない。軽く押せば作戦が開く', async ({ page }) => {
+  await home(page);
+  await launch(page);
+  await page.locator('#go').tap();
+  const swipe = async (x: number, y: number, dx: number, dy: number) => {
+    await page.mouse.move(x, y); await page.mouse.down();
+    await page.mouse.move(x + dx, y + dy); await page.mouse.up();
+  };
+  // 顔をはじく：作戦の一覧は開かず、2回目は待ち時間を知らせる
+  const box = (await page.locator('.member').nth(1).boundingBox())!;
+  const x = box.x + 30, y = box.y + 25;
+  await swipe(x, y, -45, 0);
+  await expect(page.locator('#picker')).toBeHidden();
+  await swipe(x, y, 45, 0);
+  await expect(page.locator('#message')).toContainText('回避は、あと');
+  // 戦場の仲間をはじく。最後尾の仲間は、左のエネルギーの柱のすぐ右に立つ
+  await expect(async () => {
+    await swipe(125, 205, 40, -10);
+    await swipe(125, 205, 40, -10);
+    await expect(page.locator('#message')).toContainText('回避は、あと', { timeout: 300 });
+  }).toPass({ timeout: 15_000 });
+  await page.locator('.member').nth(1).tap();
+  await expect(page.locator('#picker')).toBeVisible();
+});

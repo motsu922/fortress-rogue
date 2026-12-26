@@ -51,7 +51,7 @@ export class ValleyPowers extends ValleyEffects {
   /** 技のエネルギー。技ごとの待ち時間の戦闘では0 */
   price(h:Hero,i:number) { return this.g.energy===undefined ? 0 : energyOf(h.def.id,h.def.kit!.moves[i]).cost; }
   /** 技1回の威力のめやす（防御に合う相手を選ぶため） */
-  blow(h:Hero,i:number) { const m=h.def.kit!.moves[i]; return m.power*(this.g.energy===undefined ? 1 : energyOf(h.def.id,m).power); }
+  blow(h:Hero,i:number) { const m=h.def.kit!.moves[i]; return m.power*(this.g.energy===undefined ? 1 : energyOf(h.def.id,m).power*this.g.skillPower); }
   aim(h:Hero,i:number,at?:Point) {
     const m=h.def.kit!.moves[i], w=m.w;
     if(w.cast==='rescue') return pos(lowest(this.live().filter(t=>t!==h))??h);
@@ -134,7 +134,7 @@ export class ValleyPowers extends ValleyEffects {
     const w=m.w,f=h.fx,d=unit(h)!;
     let power=(h.form ? d.fieldForm!.attack : 1)*(h.buff||h.encore?1.3:1)*
       (this.g.perk===0?1.4:1)*(f.actions?f.boost:1);
-    if(this.g.energy!==undefined && i) power*=energyOf(h.def.id,m).power;
+    if(this.g.energy!==undefined && i) power*=energyOf(h.def.id,m).power*this.g.skillPower;
     if(f.actions>0 && !w.lifeFlame && !w.hideSelf && --f.actions===0) f.boost=1;
     if(w.warhead.rekindle) {
       power*=1+Math.max(f.storedLoss,1-h.hp/h.maxHp)*w.warhead.rekindle;
@@ -171,7 +171,7 @@ export class ValleyPowers extends ValleyEffects {
       this.g.energy-=this.price(h,i);
     }
     this.caster=h.index;
-    this.casting=this.g.energy===undefined ? 0 : energyOf(h.def.id,h.def.kit!.moves[i]).power;
+    this.casting=this.g.energy===undefined ? 0 : energyOf(h.def.id,h.def.kit!.moves[i]).power*this.g.skillPower;
     const m=h.def.kit!.moves[i], w=m.w, a=w.warhead, d=unit(h)!;
     const to=this.aim(h,i,at),from=pos(h,36);
     h.face=Math.sign(to.x-h.x)||h.face;

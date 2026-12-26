@@ -67,6 +67,8 @@ const SKILLS: Record<string, { role: Role; cost: number }> = {
   'vulcan:thunder': { role: 'sweep', cost: 5 }, 'vulcan:meteor': { role: 'pierce', cost: 9 },
   'medic:repair': { role: 'guard', cost: 4 }, 'medic:holy': { role: 'sweep', cost: 5 },
 };
+/** 役割を決めた技だけ、その役割 */
+export const roleOf = (hero: string, m: ValleyMove): Role | undefined => SKILLS[hero + ':' + m.w.id]?.role;
 /** 英雄ごとのエネルギーの癖。数値は仮 */
 export const QUIRKS: Record<string, string> = {
   guardian: '仲間をダメージから守るほど、エネルギーが増える',

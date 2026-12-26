@@ -94,7 +94,7 @@ export class ValleyEffects {
   }
   protected hasten(h:Hero,amount:number) {
     // 技の待ち時間が縮む効果は、共有エネルギーで渡す（3人で分け合うので1/3）。
-    this.g.gainEnergy(amount/ENERGY.sec/3);
+    this.g.gainEnergy(amount/this.g.energySec/3);
     h.cooldown=Math.max(0,h.cooldown-amount);
     h.skill=Math.max(0,h.skill-amount);
     h.wait=h.wait.map(n=>Math.max(0,n-amount));

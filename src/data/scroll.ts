@@ -32,6 +32,8 @@ export interface ValleyStage {
   bossName?: string; warning?: string; pattern?: (typeof BOSS_ARTS)[string]['pattern']; tint: string;
   /** 連続した地形の断面（DECISIONS 720）。未指定なら平地 */
   terrain?: ValleyTerrain;
+  /** 貴重なエネルギーと敵の大技を試すステージ（DECISIONS 724）。古い記録には無い */
+  tactics?: boolean;
 }
 /** 円の岩・壁。h は上端の高さ。直進の弾は上端より低いと止まる。 */
 export interface Wall { x: number; depth: number; r: number; h: number; kind: 'rock' | 'wall' | 'pillar' }
@@ -137,6 +139,8 @@ export const PACE = {
   /** 大技の待ち時間（秒）にかける倍率 */
   skillCd: 2,
 } as const;
+/** 仲間をスワイプしたときの回避。オートの仲間にも出せる分、間をあける（DECISIONS 724。仮） */
+export const SWIPE_COOLDOWN = 2.2;
 /** 回避（ダッシュ）。短い無敵つきで、すぐ次を出せる（DECISIONS 717。仮） */
 export const DASH = { cooldown: .95, invuln: .32, duration: .22, speed: 810 } as const;
 
