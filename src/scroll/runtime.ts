@@ -6,7 +6,7 @@ import { FOES, GATES, PACE, PARTY, PERKS, type ValleyHero, type ValleyStage } fr
 import { BOSS_MOVE } from '../data/bossMoves';
 import { TANKS } from '../data/tanks';
 import { haptic } from '../platform/haptics';
-import type { Downed } from '../core/scrollBattle';
+import type { Downed, SkillTarget } from '../core/scrollBattle';
 import { ScrollBattle, clamp, type Point } from '../core/scrollBattle';
 import { loadMeadow, url, type MeadowSound } from './assets';
 import { MeadowView } from './view';
@@ -178,7 +178,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     started = true;
     if (home) byId('trial-back').hidden = true;
     sound.play(true);
-    announce(valley ? 'エネルギーをためて、誰の技を使うか決めよう！' : '顔をタップして操作を切り替えよう', 3.4);
+    announce(valley ? '敵や仲間をタップしてから、使いたい技を選ぼう！' : '顔をタップして操作を切り替えよう', 3.4);
   }
   /** 覚えておいた作戦を戦闘の始まりに伝える（入力として記録し、再計算でも同じになる） */
   function applyOrders() {
@@ -245,7 +245,8 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     const buttons: [string, () => void][] = [];
     if (next === 'paused') {
       panel.innerHTML = '<h1>ひとやすみ</h1>' + (valley
-        ? '<p>戦いはオート。仲間ごとの「作戦」と「技」を下の札で指示</p>' +
+        ? '<p>敵をタップして攻撃、仲間をタップして回復・支援。枠と同じ色の印が付いた技を選ぼう</p>' +
+          '<p>同じ相手か地面をタップすると解除。下の顔をタップすると作戦変更</p>' +
           '<p>技は3人共有のエネルギーを使う。強い技ほど高い。足りない時に押すと予約、もう一度で取消</p>' +
           '<p>仲間をスワイプすると、その向きへ緊急回避。敵の大技は、技で崩すか、よけるか、盾で受ける</p>' +
           '<p>技は長押しで説明、戦場へ引っ張ると場所を狙える。2秒以内に別の仲間の技を続けるとコンボ</p>'
@@ -325,7 +326,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     byId('mode').classList.toggle('manual', own);
     setText(byId('mode'), valley ? own ? '技 指示' : '技 おまかせ' : own ? '手動' : 'AUTO');
     byId('mode').setAttribute('aria-label', valley ? own ? '技をおまかせにする' : '技を自分で指示する' : own ? '全員をオートにする' : '手動操作にする');
-    bar?.update();
+    bar?.update(view instanceof ValleyView ? view.target : undefined);
     members.forEach((el, i) => {
       const h = g.heroes[i];
       el.disabled = !h.hp;
@@ -378,7 +379,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
   const point = (e: PointerEvent): [number,number] => [e.clientX * 1280 / window.innerWidth, e.clientY * field.height / window.innerHeight];
   /** 仲間を指ではじくと、その向きへ緊急回避（DECISIONS 724）。戦場の仲間でも、下の顔でもよい */
   const SWIPE = 22;
-  let touch: { id: number; x: number; y: number; hero?: number } | undefined;
+  let touch: { id: number; x: number; y: number; hero?: number; target?: SkillTarget } | undefined;
   function swipe(e: PointerEvent) {
     if (touch?.id !== e.pointerId || touch.hero === undefined || !playing() || !started) return false;
     const dx = e.clientX - touch.x, dy = e.clientY - touch.y, h = battle.heroes[touch.hero];
@@ -397,25 +398,36 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     if (!bar) { const hero = view.pick(battle,...point(e)); if (hero) select(hero.index); return; }
     if (touch) return;
     field.setPointerCapture(e.pointerId);
-    touch = { id:e.pointerId, x:e.clientX, y:e.clientY, hero:(view as ValleyView).grab(battle,...point(e))?.index };
+    const v = view as ValleyView, pos = point(e);
+    touch = { id:e.pointerId, x:e.clientX, y:e.clientY, hero:v.grab(battle,...pos)?.index, target:v.targetAt(battle,...pos) };
   };
   field.onpointermove = swipe;
   field.onpointerup = e => {
     if (touch?.id !== e.pointerId) return;
     if (swipe(e)) return;
+    const { target, x, y } = touch;
     touch = undefined;
-    if (!playing()) return;
-    // 技の溜めの間は、タップした敵・仲間・場所へ狙いを変える（DECISIONS 728）
-    const caster = battle.heroes.filter(h => h.hp && battle.powers.picks(h)).sort((a, b) => Number(!!a.charge!.picked) - Number(!!b.charge!.picked) || b.charge!.left - a.charge!.left)[0];
-    if (caster) {
-      const kind = battle.powers.picks(caster)!, i = (view as ValleyView).aimAt(battle, kind, ...point(e)), at = view.screenToWorld(...point(e));
-      battle.input({ kind:'pick', index:caster.index, at:{ x:at.x, depth:at.depth ?? 0, z:0 }, ...(i === undefined ? {} : kind === 'foe' ? { foe:i } : { mate:i }) });
-      sound.sound('select'); haptic('light');
+    if (!playing() || !started || !(view instanceof ValleyView) || Math.hypot(e.clientX-x,e.clientY-y) >= SWIPE) return;
+    bar!.close();
+    if (target && !battle.targetOf(target)) return;
+    if (target && !battle.heroes.some(h => h.hp && h.def.kit?.moves.some((_,slot) => slot > 0 && battle.powers.accepts(h,slot,target)))) {
+      view.target = undefined;
+      announce(target.kind === 'mate' ? 'この仲間を指定できる技はありません' : 'この敵を指定できる技はありません', 1.4);
       return;
     }
-    // 動かさずに離せば、仲間の作戦を選ぶ。それ以外の場所なら一覧を閉じる。
-    const hero = view.pick(battle,...point(e));
-    if (hero && started) bar!.open(hero.index); else bar!.close();
+    // 先に選んだ相手は次の技にも使う。予約済みの技の相手は変えない。
+    const same = target && target.kind === view.target?.kind && target.index === view.target.index;
+    view.target = same ? undefined : target;
+    // 先に技を押した場合は、従来通り溜め中にも相手・場所を指定できる。
+    const caster = battle.heroes.filter(h => h.hp && h.charge && !h.charge.picked &&
+      (target ? battle.powers.accepts(h,h.charge.slot,target) : battle.powers.picks(h)))
+      .sort((a,b) => b.charge!.left-a.charge!.left)[0];
+    if (caster && !same) {
+      const at = view.screenToWorld(...point(e));
+      battle.input({ kind:'pick', index:caster.index, at:{ x:at.x, depth:at.depth ?? 0, z:0 },
+        foe:target?.kind === 'foe' ? target.index : undefined, mate:target?.kind === 'mate' ? target.index : undefined });
+    }
+    if (target || caster) { sound.sound('select'); haptic('light'); }
   };
   field.onpointercancel = e => { if (touch?.id === e.pointerId) touch = undefined; };
   if (valley) members.forEach((el, i) => {
@@ -648,8 +660,16 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     },
     ground: e => view.screenToWorld(...point(e)),
     order: (index, slot, at) => {
-      battle.input({ kind:'order', index, slot, at });
-      const on = battle.heroes[index].order?.slot === slot;
+      const h = battle.heroes[index], kind = battle.powers.picks(h,slot);
+      const selected = !at && kind && view instanceof ValleyView ? view.target : undefined;
+      // 別の陣営を選択中も、予約済みの札はもう一度押して取り消せる。
+      const target = h.order?.slot === slot && selected?.kind !== kind ? undefined : selected;
+      if (target && (!battle.targetOf(target) || !battle.powers.accepts(h,slot,target))) {
+        announce(kind === 'foe' ? '攻撃したい敵をタップしよう' : '支援したい仲間をタップしよう', 1.4);
+        return;
+      }
+      battle.input({ kind:'order', index, slot, at, target });
+      const on = h.order?.slot === slot;
       sound.sound(on ? 'charge' : 'select');
       haptic(on ? 'medium' : 'light');
     },

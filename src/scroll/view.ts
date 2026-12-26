@@ -1,6 +1,7 @@
 import { clamp, type Body, type Enemy, type Point, type ScrollBattle, type ScrollEvent } from '../core/scrollBattle';
 import { animDefOf, type AnimName } from '../rendering/spriteSheets';
 import { type MeadowArt } from './assets';
+import type { EnemyOutline } from './enemyOutline';
 import { DamagePopups } from './damagePopups';
 
 const { round, sin, cos, PI } = Math;
@@ -11,6 +12,7 @@ export class MeadowView {
   /** 戦場に描く文字の書体。$ は大きさ */
   protected face = '900 $px "Arial Black", "Yu Gothic UI", sans-serif';
   protected numbers = new DamagePopups();
+  protected readonly enemyOutline?: EnemyOutline;
   protected clock = 0;
   camera = 0;
   ground = 0;
@@ -127,8 +129,13 @@ export class MeadowView {
       c.fillStyle = '#ff6262'; c.fillRect(x - 19, y - h + 2, round(38 * b.hp / b.maxHp), 3);
     }
     c.translate(x, y); c.scale(b.face, 1);
+    const sx = frame % cols * w, sy = Math.floor(frame / cols) * h;
+    const dx = -w / 2, dy = -round(h * (d.anchorY ?? 1));
+    const outline = !hero && b.hp > 0 && c.globalAlpha > 0 ? this.enemyOutline : undefined;
+    outline?.draw(c, id, frame, image, sx, sy, w, h, dx, dy);
+    // 被弾時も輪郭は赤いまま、元の絵だけを明るくする。
     if (b.hit > .055) c.filter = 'brightness(1.9)';
-    c.drawImage(image, frame % cols * w, Math.floor(frame / cols) * h, w, h, -w / 2, -round(h * (d.anchorY ?? 1)), w, h);
+    if (!outline || b.hit > .055) c.drawImage(image, sx, sy, w, h, dx, dy, w, h);
     c.restore();
   }
 

@@ -20,6 +20,9 @@ import { STYLES, STYLE_FX, type BattleStyle } from '../data/battleStyles';
 import { BOSS_GAP, BOSS_MOVE, bossRotation, type BossMove } from '../data/bossMoves';
 
 export interface Point { x: number; z: number; depth?: number }
+/** 戦闘中は配列の順を変えず、増援を末尾に加える。位置ではなく相手を予約・記録する。 */
+export type SkillTarget = { kind:'foe' | 'mate'; index:number };
+
 type ValleyInput =
   | { kind:'select'; index:number }
   | { kind:'attack' | 'jump' | 'down' | 'dodge' }
@@ -32,7 +35,7 @@ type ValleyInput =
   | { kind:'hold'; index:number }
   /** 作戦の指示、技の指示（待っている同じ技をもう一度で取消）、技をおまかせにするか（DECISIONS 721） */
   | { kind:'style'; index:number; style:BattleStyle }
-  | { kind:'order'; index:number; slot:number; at?:Point }
+  | { kind:'order'; index:number; slot:number; at?:Point; target?:SkillTarget }
   | { kind:'skillAuto'; on:boolean }
   /** 共有エネルギーの戦闘にする（始まりに1回） */
   | { kind:'energy' }
@@ -57,7 +60,7 @@ export interface Charge { slot: number; left: number; max: number; full: boolean
 export interface Combo { last: number; by: number[]; count: number; until: number }
 export interface Hero extends Body {
   /** 作戦と、指示されて待っている技（DECISIONS 721） */
-  style: BattleStyle; order?: { slot: number; at?: Point; turn: number };
+  style: BattleStyle; order?: { slot: number; at?: Point; target?: SkillTarget; turn: number };
   /** 癖で得たエネルギーの合計と、1に満たない端数 */
   gained: number; saved: number;
   /** いま使っている技の番号（動きの絵を選ぶ） */
@@ -322,7 +325,12 @@ export class ScrollBattle {
       case 'skillAuto': this.skillAuto = action.on; break;
       case 'order': {
         const h=this.heroes[action.index], { slot, at }=action;
-        if (h && alive(h) && slot >= 1 && slot < (h.def.kit?.moves.length ?? 0)) h.order = !at && h.order?.slot === slot ? undefined : { slot, at, turn:this.orderTurn++ };
+        if (!h || !alive(h) || !h.def.kit?.moves[slot] || slot < 1) break;
+        const target = at ? undefined : action.target;
+        if (target && (!this.targetOf(target) || !this.powers.accepts(h, slot, target))) break;
+        const old = h.order;
+        const cancel = !at && old?.slot === slot && (!target || (target.kind === old.target?.kind && target.index === old.target.index));
+        h.order = cancel ? undefined : { slot, at, target, turn:this.orderTurn++ };
         break;
       }
       case 'draw': {
@@ -949,10 +957,18 @@ export class ScrollBattle {
   }
   gainEnergy(n: number) { if (this.energy !== undefined) this.energy = Math.min(ENERGY.max, this.energy + n); }
 
+  targetOf(target: SkillTarget) {
+    const b = target.kind === 'foe' ? this.enemies[target.index] : this.heroes[target.index];
+    return b && alive(b) ? b : undefined;
+  }
+
   /** 指示された技を、使えるようになり次第出す。届かない間は寄る相手を返す（DECISIONS 721）。 */
-  private runOrder(h: Hero): Enemy | undefined {
+  private runOrder(h: Hero): Enemy | Hero | undefined {
     const o = h.order;
-    if (!o || h.swing > 0 || this.powers.reason(h, o.slot)) return;
+    if (!o) return;
+    const chosen = o.target && this.targetOf(o.target);
+    if (o.target && !chosen) { h.order = undefined; return; }
+    if (h.swing > 0 || this.powers.reason(h, o.slot)) return;
     if (this.energy !== undefined) {
       // 先に指示された技の分は残しておく（後から押した安い技に使われ続けないように）。
       const kept = this.heroes.reduce((n, a) => n + (a !== h && a.order && a.order.turn < o.turn && !this.powers.reason(a, a.order.slot) ? this.powers.price(a, a.order.slot) : 0), 0);
@@ -960,7 +976,13 @@ export class ScrollBattle {
     }
     let at = o.at, foe: Enemy | undefined;
     const reach = this.powers.reachOf(h, o.slot);
-    if (!at && reach !== Infinity) {
+    if (chosen) {
+      if ('stats' in chosen) {
+        if (!chosen.awake || distance(chosen,h) - chosen.stats.radius > reach) return chosen;
+        foe = chosen;
+      } else if (distance(chosen,h) > this.powers.aidReach(h, o.slot)) return chosen;
+      at = raised(chosen, 34);
+    } else if (!at && reach !== Infinity) {
       const target = this.target(h, true, this.powers.blow(h, o.slot));
       if (!target) return;
       if (distance(target, h) - target.stats.radius > reach) return target;
@@ -969,6 +991,7 @@ export class ScrollBattle {
     h.order = undefined;
     this.manualNow = true;
     this.skill(h, at, o.slot, foe);
+    if (o.target && at) this.powers.pick(h, at, foe ? o.target.index : undefined, foe ? undefined : o.target.index);
     this.manualNow = false;
   }
 

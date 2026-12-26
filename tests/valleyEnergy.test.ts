@@ -262,6 +262,116 @@ it('溜めの間に狙いを選び直せる。突きは離れた敵へ踏み込�
   expect(g.powers.picks(alto)).toBeUndefined();
 });
 
+it('先に選んだ敵を記録。移動後も近くの別の敵ではなく、指定した敵を追う', () => {
+  const g = start(), [h] = g.heroes, [near, far] = g.enemies;
+  g.enemies.splice(2);
+  for (const e of [near, far]) {
+    e.awake = true; e.frozen = 10; e.hp = 1e5; e.depth = h.depth;
+    e.x = h.x + (e === near ? 140 : 380);
+  }
+  for (const a of g.heroes) a.cooldown = 10;
+  g.energy = ENERGY.max;
+  g.input({kind:'order', index:0, slot:1, target:{kind:'foe',index:1}});
+  g.step();
+  expect(h.charge?.foe).toBe(far);
+  expect(h.charge?.picked).toBe(true);
+  far.depth -= 75;
+  expect(g.powers.goal(h).depth).toBeCloseTo(far.depth);
+});
+
+it('予約中に対象を変更でき、同じ技と対象でもう一度押すと解除。倒れた相手に消費しない', () => {
+  const g = start(), h = g.heroes[0];
+  const reserve = (index:number) => g.input({kind:'order',index:0,slot:1,target:{kind:'foe',index}});
+  g.energy = 0;
+  reserve(0); reserve(1);
+  expect(h.order?.target?.index).toBe(1);
+  reserve(1);
+  expect(h.order).toBeUndefined();
+  reserve(0);
+  g.enemies[0].hp = 0;
+  g.step();
+  expect(h.order).toBeUndefined();
+  expect(h.skills).toBe(0);
+  g.input({kind:'order',index:0,slot:1,target:{kind:'mate',index:1}});
+  expect(h.order).toBeUndefined();
+});
+
+it('回復はタップした仲間の移動先に届く。別の仲間のHPが少なくても狙いは変わらない', () => {
+  const g = start(), [a,b,h] = g.heroes;
+  g.energy = ENERGY.max;
+  a.hp = 1; a.x = 80;
+  b.hp = Math.floor(b.maxHp/2); b.x = 370;
+  h.x = 200;
+  const before = b.hp;
+  g.input({kind:'order',index:2,slot:1,target:{kind:'mate',index:1}});
+  g.step();
+  expect(h.charge?.mate).toBe(1);
+  b.x += 160;
+  expect(g.powers.goal(h).x).toBeCloseTo(b.x);
+  g.powers.release(h);
+  expect(b.hp).toBeGreaterThan(before);
+  expect(a.hp).toBe(1);
+});
+
+it('救援・再行動では自分以外を指定できる。全体防御は対象を取らない', () => {
+  const g = start(['seraph_knight','harmonia','guardian']), [s,h,t] = g.heroes;
+  g.energy = ENERGY.max;
+  expect(g.powers.accepts(s,1,{kind:'mate',index:0})).toBe(false);
+  expect(g.powers.picks(t,2)).toBeUndefined();
+  h.hp = 1;
+  const hp = t.hp = Math.floor(t.maxHp/2);
+  g.input({kind:'order',index:0,slot:1,target:{kind:'mate',index:2}});
+  g.step();
+  g.powers.release(s);
+  expect(t.hp).toBeGreaterThan(hp);
+  g.energy = ENERGY.max;
+  t.cooldown = 10;
+  g.input({kind:'order',index:1,slot:1,target:{kind:'mate',index:2}});
+  g.step();
+  g.powers.release(h);
+  expect(t.cooldown).toBe(0);
+});
+
+it('ゴンザの弁当は重なった仲間のうち指定した方へ渡す。本人は選べない', () => {
+  const g = start(['porter','storm','guardian']), [h,a,b] = g.heroes;
+  g.energy = ENERGY.max;
+  expect(g.powers.accepts(h,1,{kind:'mate',index:0})).toBe(false);
+  g.input({kind:'order',index:0,slot:1,target:{kind:'mate',index:2}});
+  g.step();
+  expect(h.charge?.mate).toBe(2);
+  b.x = a.x; b.depth = a.depth;
+  g.powers.release(h);
+  expect(g.heroes.map(t=>t.fx.meal)).toEqual([0,0,QUIRK.lunch]);
+});
+
+it('溜め中に救援先が倒れたら別の仲間を選ばずに実際の消費分を戻す', () => {
+  const g = start(['seraph_knight','storm','guardian']), [h,a,b] = g.heroes;
+  g.energy = ENERGY.max - 3;
+  h.fx.meal = QUIRK.lunch;
+  b.hp = 1;
+  g.input({kind:'order',index:0,slot:1,target:{kind:'mate',index:1}});
+  g.step();
+  expect(h.charge?.mate).toBe(1);
+  const paid = h.charge!.paid;
+  expect(paid).toBeLessThan(g.powers.price(h,1));
+  const before = g.energy!;
+  a.hp = 0;
+  g.powers.release(h);
+  expect(g.energy).toBeCloseTo(before+paid);
+  expect(b.hp).toBe(1);
+});
+
+it('相手を指定した技の予約は、保存した入力から同じ戦闘を再現できる', () => {
+  const g = start();
+  g.input({kind:'order',index:0,slot:1,target:{kind:'foe',index:1}});
+  g.input({kind:'order',index:2,slot:1,target:{kind:'mate',index:0}});
+  run(g,12);
+  const r = replayValley(JSON.parse(JSON.stringify(g.record())));
+  expect(g.heroes[0].skills).toBeGreaterThan(0);
+  const state = (b: ScrollBattle) => [b.energy,b.heroes.map(h=>[h.hp,h.skills,h.x,h.damage]),b.enemies.map(e=>e.hp)];
+  expect(state(r)).toEqual(state(g));
+});
+
 it('吹き飛ばし：突き飛ばしで敵が宙を飛び、離れた所に落ちてしばらく動けない。ボスは飛ばない（DECISIONS 729）', () => {
   const g = start(), alto = g.heroes[1], e = dummy(g);
   e.x = alto.x + 50; e.depth = alto.depth;

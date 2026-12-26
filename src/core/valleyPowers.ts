@@ -9,9 +9,10 @@ import { PACE, VALLEY } from '../data/scroll';
 import { linkFor } from '../data/links';
 import { inSlash, type DrawnAttack } from './drawnAttack';
 import { cap, gap2, kind, lowest, normal, onField, pos, unit, ValleyEffects } from './valleyEffects';
-import type { Hero, Enemy, Point, Shot } from './scrollBattle';
+import type { Hero, Enemy, Point, Shot, SkillTarget } from './scrollBattle';
 import type { Flight } from './valleyLinks';
 
+const AIM_RANGE = 620;
 export function waitFor(h:Hero,i:number) {
   return i===((h.def.kit?.moves.length??1)-1) ? h.skill : h.wait[i]??0;
 }
@@ -76,11 +77,12 @@ export class ValleyPowers extends ValleyEffects {
   aim(h:Hero,i:number,at?:Point) {
     const m=h.def.kit!.moves[i], w=m.w;
     if(this.gift(h,m)) return pos(this.receiver(h,at)??h);
-    if(w.cast==='rescue') return pos(lowest(this.live().filter(t=>t!==h))??h);
+    if(w.cast==='rescue') return pos(at ?? lowest(this.live().filter(t=>t!==h)) ?? h);
+    if(w.cast==='encore' && at) return pos(at);
     if(isSelf(m)) return pos(h);
     const aid=w.warhead.heal || w.warhead.buff || w.warhead.zone?.kind==='heal';
     const target=at ?? (aid ? lowest(this.live()) : this.g.target(h,true)) ?? {x:h.x+h.face*315,depth:h.depth,z:0};
-    const reach=w.breath?.maxRange??(w.melee?145:w.smoke?385:620);
+    const reach=w.breath?.maxRange??(w.melee?145:w.smoke?385:AIM_RANGE);
     const fraction=Math.min(1,reach/Math.max(1,gap2(h,target)));
     return { x:cap(h.x+(target.x-h.x)*fraction,36,this.g.edge+85),
       depth:cap(h.depth+((target.depth??0)-h.depth)*fraction,VALLEY.front,VALLEY.back),z:34 };
@@ -216,22 +218,33 @@ export class ValleyPowers extends ValleyEffects {
     }
     return this.fireSkill(h,i,at);
   }
-  /** 溜めの間に狙いを選べる相手。自分中心・全員への技は選べない（DECISIONS 728） */
-  picks(h:Hero):'foe'|'mate'|undefined {
-    const m=h.charge && h.def.kit!.moves[h.charge.slot];
-    if(m && this.gift(h,m)) return this.receiver(h) && 'mate';
-    if(!m || isSelf(m) || m.w.cast==='rescue' || m.w.teamShield || m.w.volleyMult || m.w.bannerCall || m.w.lifeFlame) return;
+  /** 予約と溜めで同じ判定を使う。自分中心・全員への技は対象を取らない。 */
+  picks(h:Hero,slot=h.charge?.slot):SkillTarget['kind']|undefined {
+    if(slot===undefined) return;
+    const m=h.def.kit?.moves[slot];
+    if(!m) return;
+    if(this.otherOnly(h,slot)) return this.live().some(a=>a!==h) ? 'mate' : undefined;
+    if(isSelf(m) || m.w.teamShield || m.w.volleyMult || m.w.bannerCall || m.w.lifeFlame) return;
     const a=m.w.warhead;
     return a.heal||a.buff||a.zone?.kind==='heal' ? 'mate' : 'foe';
+  }
+  private otherOnly(h:Hero,slot:number) {
+    const m=h.def.kit?.moves[slot];
+    return !!m && (this.gift(h,m) || m.w.cast==='rescue' || m.w.cast==='encore');
+  }
+  aidReach(h:Hero,slot:number) { return this.otherOnly(h,slot) ? Infinity : AIM_RANGE; }
+  accepts(h:Hero,slot:number,target:SkillTarget) {
+    return this.picks(h,slot)===target.kind && !(target.kind==='mate' && target.index===h.index && this.otherOnly(h,slot));
   }
   pick(h:Hero|undefined,at:Point,foe?:number,mate?:number) {
     const c=h?.charge, kind=h && this.picks(h);
     if(!h || !c || !kind) return;
+    if(this.otherOnly(h,c.slot) && (mate===undefined || mate===h.index || !this.g.heroes[mate]?.hp)) return;
     const e=kind==='foe' && foe!==undefined ? this.g.enemies[foe] : undefined;
     c.foe=e && onField(e) ? e : undefined;
     c.mate=kind==='mate' && this.g.heroes[mate??-1]?.hp ? mate : undefined;
     c.at={x:at.x,depth:at.depth??0,z:34}; c.picked=true;
-    h.face=Math.sign((c.foe??c.at).x-h.x)||h.face;
+    h.face=Math.sign((c.foe??this.g.heroes[c.mate??-1]??c.at).x-h.x)||h.face;
   }
   /** 溜めている技の、いまの狙い先 */
   goal(h:Hero):Point {
@@ -255,7 +268,12 @@ export class ValleyPowers extends ValleyEffects {
       if(far>0) this.moveTo(h,{x:h.x+(e.x-h.x)*go,depth:h.depth+(e.depth-h.depth)*go,z:0});
     }
     const at=this.goal(h); h.charge=undefined; h.tie=undefined;
-    if(this.reason(h,c.slot)) { this.g.gainEnergy(c.paid); return; }
+    // 溜め終わりまでに指定した仲間が倒れた場合、別の仲間へ勝手に援護を移さない。
+    if(this.reason(h,c.slot) || (c.mate!==undefined && !this.g.heroes[c.mate]?.hp)) {
+      this.g.gainEnergy(c.paid);
+      if(this.g.tied?.last===h.index) this.g.tied=undefined;
+      return;
+    }
     if(this.g.tied?.last===h.index) this.g.tied.until=this.g.time+this.window(h);
     if(c.by.length) {
       h.tie=this.g.links.tie(h,m,c.by);
@@ -263,10 +281,10 @@ export class ValleyPowers extends ValleyEffects {
         linkName:c.by.map(i=>linkFor(this.g.heroes[i].def.id,this.g.heroes[i].def.base)?.name).filter(Boolean).join('＋')});
     }
     this.g.manualNow=c.manual;
-    this.fireSkill(h,c.slot,at,c.full,c.foe);
+    this.fireSkill(h,c.slot,at,c.full,c.foe,c.mate);
     this.g.manualNow=false;
   }
-  private fireSkill(h:Hero,i:number,at?:Point,full=false,foe?:Enemy) {
+  private fireSkill(h:Hero,i:number,at?:Point,full=false,foe?:Enemy,mate?:number) {
     const slow=this.g.energy!==undefined, c=ENERGY.cast;
     this.caster=h.index;
     this.casting=this.g.energy===undefined ? 0 : energyOf(h.def.id,h.def.kit!.moves[i]).power*this.g.skillPower;
@@ -291,6 +309,9 @@ export class ValleyPowers extends ValleyEffects {
     const mates=this.live();
     const emit=()=>this.fx(m,to,radiusFor(m)*2,from);
     const others=mates.filter(t=>t!==h).sort((a,b)=>b.fx.last-a.fx.last);
+    const selected=mate===undefined ? undefined : others.find(t=>t.index===mate);
+    // 敵が重なっているときも、範囲内なら指定した敵を優先。
+    const victim=(radius:number)=>foe && onField(foe) && gap2(to,foe)<=radius+foe.stats.radius ? foe : this.near(to,radius);
     if(w.smoke) {
       this.g.emit('dirt',from,110);
       this.g.emit('dirt',to,120);
@@ -302,7 +323,7 @@ export class ValleyPowers extends ValleyEffects {
         h.skill=Math.max(0,h.skill-TURN*.5);
       }
       else {
-        const e=this.near(to,w.smoke.radius);
+        const e=victim(w.smoke.radius);
         if(e) {
           this.g.events.push({kind:'cut',...pos(e,35),n:145,color:m.color,from:{x:e.x-145,depth:e.depth,z:15},heroArt:'cut',technique:'smoke_flash'});
           this.later(.27,()=>this.g.strike(e,h,power,true,undefined,m));
@@ -358,7 +379,7 @@ export class ValleyPowers extends ValleyEffects {
         p.hp=0;
       }
     } else if(w.cast==='rescue') {
-      const ally=lowest(others);
+      const ally=selected??lowest(others);
       this.moveTo(h,ally); this.heal(h,ally,ally.maxHp*TEAM_PLAY.wing.rescue*m.scale);
       for(const e of this.foes(h,a.blastRadius)) {
         this.g.strike(e,h,power,true,undefined,m);
@@ -381,7 +402,7 @@ export class ValleyPowers extends ValleyEffects {
       this.cost(h,w.lifeFlame.self);
       this.boost(h,1+(w.lifeFlame.attack-1)*m.scale,2);emit();
     } else if(w.cast==='encore'||w.bannerCall) {
-      for(const t of others.slice(0,w.bannerCall?.count??1)) {
+      for(const t of selected ? [selected] : others.slice(0,w.bannerCall?.count??1)) {
         this.hasten(t,TURN); t.cooldown=0;
         this.boost(t,1+((w.encoreBuff??w.bannerCall?.attack??1)-1)*m.scale);this.fx(m,t);
       }
@@ -418,7 +439,7 @@ export class ValleyPowers extends ValleyEffects {
       }
     } else if(a.heal || a.buff || a.ammoMod) {
       const r=radiusFor(m);
-      const one=this.gift(h,m) ? this.receiver(h,to) : undefined;
+      const one=this.gift(h,m) ? selected ?? this.receiver(h,to) : undefined;
       // 改造薬は、自分以外の全員が受け取り、最初に攻撃技を出した1人が使う（DECISIONS 734）
       const next=!!a.ammoMod && this.g.energy!==undefined;
       for(const t of one ? [one] : next ? mates.filter(t=>t!==h) : mates.filter(t=>gap2(t,to)<=r)) {
@@ -483,7 +504,7 @@ export class ValleyPowers extends ValleyEffects {
         // 飛ぶ間に少し動いた相手には、そのまま当てる
         if(slow && foe && onField(foe) && gap2(foe,to)<130) { to.x=foe.x; to.depth=foe.depth; }
         if(w.blink) this.moveTo(h,to);
-        const e=this.near(to,24);
+        const e=victim(24);
         if(w.swap && e && !e.boss && !e.mid) {
           const old=pos(e);e.x=from.x;e.depth=from.depth;this.moveTo(h,old);
         }

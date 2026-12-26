@@ -1,11 +1,12 @@
 import { ARMORS } from '../data/foeArmor';
-import { clamp, type Point, type ScrollBattle, type ScrollEvent, type Shot } from '../core/scrollBattle';
+import { clamp, type Point, type SkillTarget, type ScrollBattle, type ScrollEvent, type Shot } from '../core/scrollBattle';
 import { DASH, VALLEY, type ValleyLand, type ValleyStage, type ValleyBackdrop } from '../data/scroll';
 import { OMEN, OMEN_RULE } from '../data/foeOmen';
 import { radiusFor } from '../core/valleyPowers';
 import { unit } from '../core/valleyEffects';
 import { linkFor } from '../data/links';
 import { basicPoint, inSlash, type DrawnAttack } from '../core/drawnAttack';
+import { EnemyOutline } from './enemyOutline';
 import { MeadowView } from './view';
 import { BANK_DEPTH, drawBank, makeBank } from './valleyLayers';
 import { ValleyMagic } from './valleyMagic';
@@ -71,8 +72,10 @@ export const SHOT = { lean: .32, pan: .34, stay: .45, back: .3, max: 1.3, zoom: 
 export class ValleyView extends MeadowView {
   /** 引っ張っている技ボタンの英雄と技 */
   aimSlot?:number; aimHero?:number;
+  target?: SkillTarget;
   protected override face = 'bold $px "DotGothic16", sans-serif';
   private readonly terrain;
+  protected override readonly enemyOutline = new EnemyOutline();
   private readonly field?:ThreeField;
   private readonly magic: ValleyMagic;
   private readonly groundArt;
@@ -211,7 +214,7 @@ export class ValleyView extends MeadowView {
   private focus = 572;
   private blurred = new Map<HTMLCanvasElement, HTMLCanvasElement>();
 
-  dispose() { this.field?.dispose(); }
+  dispose() { this.enemyOutline.dispose(); this.field?.dispose(); }
 
   override receive(events: ScrollEvent[]) {
     for (const e of events) if (e.kind === 'cast' && e.helper !== undefined && e.skillName) this.shouts.set(e.helper, { name: e.skillName, color: e.color, t: 0 });
@@ -234,6 +237,7 @@ export class ValleyView extends MeadowView {
 
   override reset() {
     super.reset();
+    this.target = undefined;
     this.approach=0;
     this.focus = this.base = 572;
     this.shot = this.look = undefined;
@@ -255,25 +259,62 @@ export class ValleyView extends MeadowView {
     return unprojectTerrain(x,y,this.focus,this.ground,this.terrain);
   }
 
-  override pick(g: ScrollBattle, x: number, y: number) {
-    return g.heroes.filter(h => h.hp).sort((a,b) => a.depth-b.depth).find(h => {
-      const p = this.surface(h);
-      return Math.abs(p.x-x) < 41*p.k && y > p.y-82*p.k && y < p.y+12*p.k;
-    });
+  /** 同じ投影と大きさでタップを判定し、選んだ相手に照準を重ねる。 */
+  private targetBox(g: ScrollBattle, b: ScrollBattle['hero'] | ScrollBattle['enemies'][number]) {
+    const ally = 'index' in b;
+    if (!ally && this.buried(g, b)) return;
+    const p = this.surface({ x:b.x, depth:b.depth, z:b.z + (ally ? 0 : b.air) });
+    const id = ally ? (b.form ? unit(b)?.fieldForm?.sheet : undefined) ?? b.def.id : b.sprite;
+    const frame = this.art.manifest.units![id];
+    const fit = !ally && b.boss ? bossFraming(p,frame.frameWidth,frame.frameHeight,b.face,this.ctx.canvas.height) : undefined;
+    const k = p.k * (fit?.scale ?? 1);
+    const ry = frame.frameHeight * (frame.anchorY ?? 1) * .47 * k;
+    const rx = Math.min(frame.frameWidth*.43*k, ry*(fit ? 1.6 : 1.05));
+    return { x:p.x+(fit?.offset ?? 0)*p.k, y:p.y-ry, rx, ry };
+  }
+  private buried(g: ScrollBattle, b: ScrollBattle['enemies'][number]) {
+    const m = g.mids.now;
+    const shape = m?.e === b && m.go ? midMove(m.move).shape : undefined;
+    return shape?.kind === 'leap' && shape.bury;
+  }
+  targetAt(g: ScrollBattle, x: number, y: number) {
+    let best: SkillTarget | undefined, near = Infinity;
+    const check = (b: ScrollBattle['hero'] | ScrollBattle['enemies'][number], index: number) => {
+      if (!b.hp || Math.abs(b.x-this.focus) >= 890*ZOOM_NEAR/ZOOM) return;
+      const p = this.targetBox(g,b);
+      if (!p) return;
+      const dx = p.x-x, dy = p.y-y;
+      if (Math.hypot(dx/(p.rx+18), dy/(p.ry+18)) > 1) return;
+      // 大きなボスと重なっても、手前の小さな仲間を選べるよう中心までの距離で比べる。
+      const d = Math.hypot(dx,dy);
+      if (d < near) { near = d; best = { kind:'index' in b ? 'mate' : 'foe', index }; }
+    };
+    g.heroes.forEach(check);
+    g.enemies.forEach(check);
+    return best;
+  }
+  private markTarget(g: ScrollBattle) {
+    if (!this.target) return;
+    const b = g.targetOf(this.target);
+    if (!b || g.state !== 'play') { this.target = undefined; return; }
+    const p = this.targetBox(g,b);
+    if (!p) return;
+    const c = this.ctx, gap = 5 + 2*sin(this.clock*5);
+    c.save();
+    c.translate(round(p.x),round(p.y));
+    c.lineJoin = c.lineCap = 'round';
+    c.beginPath();
+    for (const i of [-1,1]) for (const j of [-1,1]) {
+      const x = i*(p.rx+gap), y = j*(p.ry+gap);
+      c.moveTo(x-i*14,y); c.lineTo(x,y); c.lineTo(x,y-j*14);
+    }
+    c.strokeStyle = '#261326'; c.lineWidth = 10; c.stroke();
+    c.strokeStyle = '#fff9df'; c.lineWidth = 7; c.stroke();
+    c.strokeStyle = this.target.kind === 'foe' ? '#ff363b' : '#16e8a2'; c.lineWidth = 4; c.stroke();
+    c.restore();
   }
 
   /** はじいて回避させる仲間。指で隠れるので、近くでもつかめる */
-  /** 溜めの間にタップした所の敵か仲間。体の大きさより少し広く取る（DECISIONS 728） */
-  aimAt(g: ScrollBattle, kind: 'foe' | 'mate', x: number, y: number) {
-    let best: number | undefined, near = Infinity;
-    (kind === 'foe' ? g.enemies : g.heroes).forEach((b, i) => {
-      if (!b.hp || 'awake' in b && !b.awake) return;
-      const r = 'stats' in b ? b.stats.radius : 38, p = this.surface({ ...b, z: 'stats' in b ? b.air : b.z });
-      const d = Math.hypot(p.x - x, p.y - r * p.k - y) - r * p.k;
-      if (d < 44 && d < near) { near = d; best = i; }
-    });
-    return best;
-  }
   grab(g: ScrollBattle, x: number, y: number) {
     const near = (h: ScrollBattle['hero']) => { const p = this.surface(h); return Math.hypot(p.x-x, p.y-38*p.k-y); };
     const h = g.heroes.filter(a => a.hp).sort((a,b) => near(a)-near(b))[0];
@@ -615,8 +656,7 @@ export class ValleyView extends MeadowView {
       }
       c.translate(-round(b.x),-this.ground);
       // 地中や影を渡る間は姿を見せない（DECISIONS 733）
-      const hop = !hero && g.mids.now?.e === b && g.mids.now.go ? midMove(g.mids.now.move).shape : undefined;
-      if (hop?.kind === 'leap' && hop.bury) c.globalAlpha = 0;
+      if (!hero && this.buried(g, b)) c.globalAlpha = 0;
       const act = hero ? this.heroAction(g, b) : b.mid ? this.midAction(g, b) : undefined;
       const anim = act?.anim ?? this.anim(b, hero ? false : b.tell > 0 || b.rushTell > 0 || g.omens.now?.e === b || !!(b.boss && g.warning));
       const sequence = !hero && b.boss && anim==='cast' ? breathFrames[b.sprite] : undefined;
@@ -1044,6 +1084,7 @@ export class ValleyView extends MeadowView {
     }
     this.lighting(c);
     // ダメージ数字は大きくなった顔の一歩前へ。
+    this.markTarget(g);
     this.numbers.draw(c,dt,p=>this.surface(p),175*this.approach);
     if (g.sight) {
       this.basicPath(g,g.sight);

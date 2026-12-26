@@ -1,5 +1,5 @@
 import { STYLES, STYLE_IDS, type BattleStyle } from '../data/battleStyles';
-import type { Point, ScrollBattle } from '../core/scrollBattle';
+import type { Point, ScrollBattle, SkillTarget } from '../core/scrollBattle';
 import type { ValleyMove } from '../data/valleyKit';
 import { ENERGY, NOTES, QUIRKS, energyOf } from '../data/valleyEnergy';
 import { linkFor, linkShort } from '../data/links';
@@ -165,7 +165,7 @@ export class CommandBar {
     if (all[n] && this.o.ready()) this.o.order(all[n].hero, all[n].slot);
   }
 
-  update() {
+  update(target?: SkillTarget) {
     const g = this.o.battle();
     if (this.picking !== undefined && this.picking >= 0 && !g.heroes[this.picking].hp) this.close();
     if (this.hold && !g.heroes[this.hold.hero].hp) this.drop();
@@ -224,6 +224,9 @@ export class CommandBar {
         const lack = Math.ceil(k.cost + (h.hp ? kept(h, k.slot) : 0) - energy);
         const poor = lack > 0;
         k.el.disabled = !h.hp;
+        const match = !!h.hp && target && g.powers.accepts(h,k.slot,target);
+        k.el.classList.toggle('aim-foe', !!match && target.kind === 'foe');
+        k.el.classList.toggle('aim-mate', !!match && target.kind === 'mate');
         k.el.classList.toggle('poor', !reason && poor);
         k.el.classList.toggle('queued', queued);
         // つながる技の上に緑の帯。減っていく長さが残り時間（DECISIONS 727）

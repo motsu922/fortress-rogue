@@ -191,6 +191,8 @@ button svg {width:55%;fill:currentColor}
 .valley #command .all {width:84px;height:92px;font-size:23px;color:#fff6d8}
 .valley #command .all small {font-size:17px;color:#fbe3ae}
 .valley .command .order {z-index:1;width:88px;height:88px}
+.valley .command .order.aim-foe small::after,.valley .command .order.aim-mate small::after {content:"";position:absolute;right:50%;bottom:89px;transform:translateX(36px);width:13px;height:13px;border:3px solid #fff9df;border-radius:50%;box-shadow:0 0 0 2px #261326;background:#ff363b}
+.valley .command .order.aim-mate small::after {background:#16e8a2}
 .valley .command .order small {bottom:-19px;padding:0 1px;font-size:15px;line-height:15px;color:#fff6d8}
 .valley .command .order small.long {font-size:12px}
 .valley .command .order i,.valley #energy b {border:0;border-radius:0;background:var(--cost) center/100% 100% no-repeat;color:#fff;text-shadow:0 0 3px #4a0d1c,0 2px 0 #4a0d1c,2px 0 0 #4a0d1c,-2px 0 0 #4a0d1c,0 -2px 0 #4a0d1c}
