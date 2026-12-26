@@ -14,7 +14,7 @@ import { ValleyView, SHOT } from './valleyView';
 import { TILT } from './valleyCamera';
 import { CommandBar } from './commandBar';
 import { ARMORS } from '../data/foeArmor';
-import { ENERGY } from '../data/valleyEnergy';
+import { BREAKERS, ENERGY } from '../data/valleyEnergy';
 import { OMEN } from '../data/foeOmen';
 import { STYLES, type BattleStyle } from '../data/battleStyles';
 
@@ -202,7 +202,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     }
     if (armorTold.has('stuck') || !near.length || !near.every(e => e.stats.armor?.kind === 'plate')) return;
     const limit = Math.min(...near.map(e => e.stats.armor!.value));
-    if (g.heroes.some(h => h.hp && h.def.kit?.moves.some((_, i) => i && g.powers.blow(h, i) > limit))) return;
+    if (g.heroes.some(h => h.hp && (BREAKERS.includes(h.def.id) || h.def.kit?.moves.some((_, i) => i && g.powers.blow(h, i) > limit)))) return;
     armorTold.add('stuck');
     announce('重装を貫ける技がない！　「攻める」で威力を上げるか、編成を見直そう', 5);
   }

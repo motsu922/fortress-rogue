@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { ScrollBattle } from '../src/core/scrollBattle';
 import { FIXED_DT } from '../src/data/balance';
-import type { TankId } from '../src/data/tanks';
+import { skillText } from '../src/data/skillText';
+import { TANK_LIST, type TankId } from '../src/data/tanks';
 import { QUIRK } from '../src/data/valleyEnergy';
 import { newSave } from '../src/meta/collection';
 import { makeValleyStage, valleyHero } from '../src/meta/valleyStory';
@@ -190,4 +191,117 @@ it('マリオネッタ：使い魔の数だけ号令が安くなる（3体まで
   expect(g.powers.price(h, 2)).toBe(5);
   for (let i = 0; i < 4; i++) g.powers.pets.push({ ...g.powers.pets[0] });
   expect(g.powers.price(h, 2)).toBe(3);
+});
+
+// 4組目の6人とグレイヴの破甲弾（DECISIONS 739）
+it('グレイヴ：破甲弾は直線上の敵を貫き、重装の守りを5秒壊す', () => {
+  const { g, h, mate, e } = duo('iron_gunner', 'plate');
+  const back = { ...e, stats: { ...e.stats }, fx: { ...e.fx }, x: e.x + 70, id: e.id };
+  g.enemies.push(back as never);
+  g.strike(e, mate, 50);
+  expect(e.maxHp - e.hp).toBeLessThan(2);
+  g.energy = 10;
+  expect(g.powers.cast(h, 1, { x: e.x, depth: e.depth, z: e.z })).toBe(true);
+  let bare = 0;
+  for (let t = 0; t < 2 / FIXED_DT; t++) { for (const a of g.heroes) a.cooldown = 999; g.step(); bare = Math.max(bare, Math.min(e.fx.bare, back.fx.bare)); }
+  expect(bare).toBeGreaterThan(3);
+  expect(back.hp).toBeLessThan(back.maxHp - 100);
+  const hp = e.hp;
+  g.strike(e, mate, 50);
+  expect(hp - e.hp).toBeGreaterThan(20);
+  for (let t = 0; t < QUIRK.crack.sec / FIXED_DT; t++) { for (const a of g.heroes) a.cooldown = 999; g.step(); }
+  const left = e.hp;
+  g.strike(e, mate, 50);
+  expect(left - e.hp).toBeLessThan(2);
+});
+
+it('グレイヴ：破甲弾の後は、甲殻を3倍削れる', () => {
+  const { g, mate, e } = duo('iron_gunner', 'shell');
+  const cut = () => { const hp = e.hp; g.strike(e, mate, 50); return hp - e.hp; };
+  const before = cut();
+  e.shellHit.length = 0;
+  e.fx.bare = 5;
+  expect(cut()).toBe(before * QUIRK.crack.hits);
+});
+
+it('ガルド：竜鱗の壁で仲間への攻撃を引き受け、半分にして、逆鱗は元の量でたまる', () => {
+  const { g, h, mate } = duo('dragonblood');
+  use(g, 0, 2);
+  expect(h.fx.brace).toBeGreaterThan(0);
+  h.fx.wrath = 0; h.fx.barrier = 0; mate.fx.barrier = 0;
+  const mine = h.hp, his = mate.hp;
+  g.powers.damage([mate], 40);
+  expect(mate.hp).toBe(his);
+  const loss = mine - h.hp;
+  expect(loss).toBeGreaterThan(0);
+  expect(h.fx.wrath).toBeCloseTo(loss * 2 * .8, 0);
+});
+
+it('ヴァルゼス：自分の影の兵の数だけ号令が安くなる', () => {
+  const { g, h } = duo('abyss_knight');
+  expect(g.powers.price(h, 2)).toBe(8);
+  use(g, 0, 2);
+  const n = g.powers.pets.filter(p => p.h === h && p.hp > 0).length;
+  expect(n).toBeGreaterThan(0);
+  expect(g.powers.price(h, 2)).toBe(8 - n);
+});
+
+it('セラフィナ：HPが3割以下の仲間がいる間、救援は2', () => {
+  const { g, h, mate } = duo('seraph_knight');
+  expect(g.powers.price(h, 1)).toBe(5);
+  mate.hp = mate.maxHp * .3;
+  expect(g.powers.price(h, 1)).toBe(QUIRK.wing.cost);
+});
+
+it('バルド：自分のHPが半分以下の間、大盾は2安い', () => {
+  const { g, h } = duo('baldo');
+  expect(g.powers.price(h, 2)).toBe(5);
+  h.hp = h.maxHp * .5;
+  expect(g.powers.price(h, 2)).toBe(3);
+});
+
+it('ドラクス：網の中の敵が何体倒れても、得るのは網1回につき1度', () => {
+  const { g, h, mate, e } = duo('drax_hunter');
+  const other = { ...e, stats: { ...e.stats }, fx: { ...e.fx }, x: e.x + 15 };
+  g.enemies.push(other as never);
+  g.energy = 10;
+  expect(g.powers.cast(h, 1, { x: e.x, depth: e.depth, z: e.z })).toBe(true);
+  for (let t = 0; t < 3 / FIXED_DT && !e.fx.root; t++) { for (const a of g.heroes) a.cooldown = 999; g.step(); }
+  expect(e.fx.root).toBeGreaterThan(0); expect(other.fx.root).toBeGreaterThan(0);
+  const got = h.gained;
+  g.strike(e, mate, 1e6); g.strike(other as never, mate, 1e6);
+  expect(h.gained - got).toBe(QUIRK.net);
+});
+
+it('セツナ：白狼の庭の後、最初の遠吠えだけ2安い', () => {
+  const { g, h } = duo('setsuna');
+  use(g, 0, 1);
+  expect(h.form).toBe(true);
+  expect(g.powers.price(h, 2)).toBe(3);
+  g.energy = 10;
+  expect(g.powers.cast(h, 2)).toBe(true);
+  expect(10 - g.energy).toBe(3);
+  for (let t = 0; t < 1.2 / FIXED_DT; t++) g.step();
+  expect(g.powers.price(h, 2)).toBe(5);
+});
+
+it('エルシア：復活の祈りは、倒れた仲間を1戦に1回だけ起こす', () => {
+  const { g, h, mate } = duo('saint');
+  expect(g.powers.reason(h, 2)).not.toBe('');
+  mate.hp = 0;
+  use(g, 0, 2);
+  expect(mate.hp).toBeGreaterThan(mate.maxHp * .29);
+  mate.hp = 0;
+  expect(g.powers.reason(h, 2)).toBe('使用済み');
+});
+
+it('見下ろし用の説明が、使える英雄の技すべてにあり、横から見る版の言葉が残っていない', () => {
+  for (const t of TANK_LIST) {
+    const kit = valleyHero(newSave(), { tank: t.id } as never).kit;
+    for (const m of kit?.moves.slice(1) ?? []) {
+      const s = skillText(t.id, m.w.id);
+      expect(s, `${t.id}:${m.w.id}`).toBeTruthy();
+      expect(s, `${t.id}:${m.w.id}`).not.toMatch(/崖|風|手番|足場|高台|屋根|坂|掘/);
+    }
+  }
 });

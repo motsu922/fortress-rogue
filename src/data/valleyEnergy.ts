@@ -90,6 +90,14 @@ const SKILLS: Record<string, { role: Role; cost: number }> = {
   'olga:thunder': { role: 'sweep', cost: 4 }, 'olga:rally': { role: 'aid', cost: 4 },
   'glen:fire_field': { role: 'sweep', cost: 4 }, 'glen:flame_wave': { role: 'pierce', cost: 7 },
   'marionetta:puppet_thread': { role: 'rush', cost: 2 }, 'marionetta:grand_finale': { role: 'aid', cost: 6 },
+  // 4組目の6人（DECISIONS 739）
+  'dragonblood:wrath_burst': { role: 'pierce', cost: 2 }, 'dragonblood:bulwark': { role: 'guard', cost: 4 },
+  'abyss_knight:soul_chain': { role: 'bind', cost: 4 }, 'abyss_knight:abyss_call': { role: 'sweep', cost: 8 },
+  'seraph_knight:wing_rescue': { role: 'guard', cost: 5 }, 'seraph_knight:sanctuary': { role: 'guard', cost: 7 },
+  'baldo:knock_strike': { role: 'bind', cost: 2 }, 'baldo:bulwark': { role: 'guard', cost: 5 },
+  'drax_hunter:terrain': { role: 'bind', cost: 4 }, 'drax_hunter:bulwark': { role: 'guard', cost: 5 },
+  'setsuna:frozen_ground': { role: 'bind', cost: 4 }, 'setsuna:blizzard': { role: 'bind', cost: 5 },
+  'saint:revive': { role: 'aid', cost: 6 },
 };
 /** 役割を決めた技だけ、その役割 */
 export const roleOf = (hero: string, m: ValleyMove): Role | undefined => SKILLS[hero + ':' + m.w.id]?.role;
@@ -111,20 +119,15 @@ export const QUIRKS: Record<string, string> = {
   olga: '「師の教え」を受けた仲間は、次の技のコスト−1',
   glen: '火竜の姿でいる間、3秒ごとにエネルギー＋1',
   marionetta: '味方の使い魔1体につき、「千の糸の号令」のコスト−1（3体まで）',
+  dragonblood: '受けたダメージの8割が逆鱗にたまり、2コストの「逆鱗解放」が大技に育つ',
+  abyss_knight: '自分の影の兵1体につき、「深淵の号令」のコスト−1',
+  seraph_knight: 'HPが3割以下の仲間がいる間、「天翼の救援」のコストは2',
+  baldo: '自分のHPが半分以下の間、「門の大盾」のコスト−2',
+  drax_hunter: '網にかかった敵が倒れると、エネルギー＋2（網1回につき1度）',
+  setsuna: '「白狼の庭」の後、最初の「雪嵐の遠吠え」はコスト−2',
 };
-/** 見下ろし戦闘だけの効き方。技の説明の後ろに足す（DECISIONS 734） */
-export const NOTES: Record<string, string> = {
-  'phantom:ambush': '次の一撃は必ず背後からになる。',
-  'vulcan_titan:mod_scatter': '次に仲間が使う攻撃技に効く。甲殻を3倍削る。',
-  'vulcan_titan:mod_homing': '次に仲間が使う攻撃技に効く。重装と厚皮を無視する。',
-  'gambler:rail': 'コストは1〜9で変わるが、威力は同じ。',
-  'iron_gunner:rail': '敵を貫き、3体まで当たる。',
-  'smoke_alchemist:poison': '毒のダメージは重装と厚皮を無視する。',
-  'smoke_alchemist:miasma_cloud': '雲のダメージは重装と厚皮を無視する。',
-  'glen:flame_wave': '火竜の姿の間だけ使える。',
-  'porter:rally': '食べるのは仲間1人。',
-  'porter:ally_throw': '着地した所の敵にダメージを与え、1秒スタンさせる。',
-};
+/** 防御のある敵にも、技の威力に関係なくダメージを通せる英雄 */
+export const BREAKERS = ['iron_gunner', 'smoke_alchemist', 'vulcan_titan'];
 export const QUIRK = {
   /** アルト：最大HPのこの割合ぶん、仲間へのダメージを受け止めるごとに＋1 */
   guard: { per: .08 },
@@ -141,6 +144,12 @@ export const QUIRK = {
   /** ゴンザ：弁当で引くコスト。仲間投げの着地の威力（通常攻撃の倍率）・スタンの秒数・範囲 */
   /** グレイヴ：狙撃弾が貫く数／リリィ：無料になるまでの回数／グレン：＋1までの秒数／マリオネッタ：引くコストの上限 */
   line: { gain: 1, foes: 2, pierce: 2 }, rapid: 3, venom: 1, lesson: 1, drake: 3, strings: 3,
+  /** グレイヴ：破甲弾が防御を壊す秒数と、その間に甲殻を削る倍率 */
+  crack: { sec: 5, hits: 3 },
+  /** ガルド：竜鱗の壁で仲間をかばう秒数・受けるダメージの倍率。おまかせが逆鱗解放を使う、たまった量（最大HPの割合） */
+  scales: { sec: 5, taken: .5, auto: .2 },
+  /** セラフィナ／バルド：安くなるHPの割合と、コスト・引く量。ドラクス：網で得る量。セツナ：引く量 */
+  wing: { hp: .3, cost: 2 }, gate: { hp: .5, off: 2 }, net: 2, howl: 2,
   lunch: 3, toss: { power: 4, stun: 1, radius: 115 },
 } as const;
 

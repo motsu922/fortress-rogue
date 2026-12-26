@@ -40,19 +40,25 @@ export interface HeroState {
   /** 弁当で次の技から引くコスト、サイコロで決まった大穴狙いのコスト（DECISIONS 734） */
   meal:number; luck?:number;
   /** 改造薬をくれたテオと、改造した技（当たりが終わるまで） */
-  ammoBy?:number; tuned?:{move:ValleyMove;by:number;hits:number;pierce:boolean;mult:number;until:number};
+  ammoBy?:number; net?:{paid:boolean}; tuned?:{move:ValleyMove;by:number;hits:number;pierce:boolean;mult:number;until:number};
   /** 隠れ身の後の一撃を背後からとする。sneak はその一撃が当たる間、backAt は次に癖が働く時刻 */
   ambush?:boolean; sneak:number; backAt:number;
   /** グレイヴ：今の1発が当たった敵。リリィ：無料になるまでに使った連射の回数（DECISIONS 736） */
   line?:Set<Enemy>; rapid:number;
+  /** ガルド：仲間をかばう残り秒数。セツナ：次の遠吠えが安い（DECISIONS 739） */
+  brace:number; howl:boolean;
+  /** エルシア：復活の祈りを使った（1戦に1回） */
+  prayed:boolean;
 }
 export const heroState=():HeroState=>({barrier:0,barrierBy:-1,barrierTime:0,entryReady:0,hidden:0,wrath:0,endured:false,twin:false,
-  boost:1,actions:0,blast:1,last:-1,nextAuto:0,coverTime:0,petBuff:1,petTime:0,decoy:0,storedLoss:0,blessWait:TURN,meal:0,sneak:0,backAt:0,rapid:0});
+  boost:1,actions:0,blast:1,last:-1,nextAuto:0,coverTime:0,petBuff:1,petTime:0,decoy:0,storedLoss:0,blessWait:TURN,meal:0,sneak:0,backAt:0,rapid:0,brace:0,howl:false,prayed:false});
 export interface EnemyState {
   sleep:number; wake:number; root:number; magnet:number; mark:number; markOwner?:number;
   soul?:{owner:number;time:number};
+  /** 破甲弾で防御が壊れている秒数。net：ドラクスの網（1回で得るのは1度だけなので、同じ網の敵で共有） */
+  bare:number; net?:{paid:boolean};
 }
-export const enemyState=():EnemyState=>({sleep:0,wake:1,root:0,magnet:0,mark:0});
+export const enemyState=():EnemyState=>({sleep:0,wake:1,root:0,magnet:0,mark:0,bare:0});
 export class ValleyEffects {
   readonly pets:Pet[]=[];
   readonly fields:Field[]=[];
@@ -133,8 +139,8 @@ export class ValleyEffects {
     const receivers=new Map<Hero,Hero>();
     for(const a of targets) {
       if(!a.hp||a.evade>0||a.fx.hidden>0) continue;
-      const guard=unit(a)?.intercept ? undefined : this.live().filter(t=>t!==a && !t.fx.hidden &&
-        !!unit(t)?.intercept && gap2(a,t)<=unit(t)!.intercept!).sort((l,r)=>gap2(a,l)-gap2(a,r))[0];
+      const guard=this.live().find(t=>t!==a && t.fx.brace && !a.fx.brace) ?? (unit(a)?.intercept ? undefined : this.live().filter(t=>t!==a && !t.fx.hidden &&
+        !!unit(t)?.intercept && gap2(a,t)<=unit(t)!.intercept!).sort((l,r)=>gap2(a,l)-gap2(a,r))[0]);
       if(guard) receivers.set(guard,a);
       else if(!receivers.has(a)) receivers.set(a,a);
     }
@@ -149,7 +155,7 @@ export class ValleyEffects {
         h.prevented+=Math.round(value*(a.def.armor??1));
         this.protect(h,value*(a.def.armor??1));
       }
-      const taken=(h.form ? d?.fieldForm?.taken??1 : 1)*(covered?1-COVER_REDUCTION:1);
+      const taken=(h.form ? d?.fieldForm?.taken??1 : 1)*(covered?1-COVER_REDUCTION:1)*(f.brace ? QUIRK.scales.taken : 1);
       const rival=source && this.g.heroes.find(t=>t.hp && t.fx.duel?.e===source);
       const duel=rival && rival!==h ? rival.fx.duel!.others:1;
       const sanctuary=this.fields.find(z=>z.kind==='sanctuary' && gap2(z,h)<=z.radius);
@@ -164,7 +170,7 @@ export class ValleyEffects {
       if(saved) { f.saved=true; loss=h.hp-1; }
       else if(loss>=h.hp && d?.lastStand && !f.endured) { f.endured=true; loss=h.hp-1; }
       else if(head && loss>=h.hp && h.hp===h.maxHp && this.live().some(t=>unit(t)?.headWardAura)) loss=h.hp-1;
-      if(d?.wrath) f.wrath=Math.min(f.wrath+Math.min(h.hp,loss)*d.wrath.rate,h.maxHp*d.wrath.cap);
+      if(d?.wrath) f.wrath=Math.min(f.wrath+Math.min(h.hp,loss)/(f.brace ? QUIRK.scales.taken : 1)*d.wrath.rate,h.maxHp*d.wrath.cap);
       this.g.loseHp(h,loss);
       if(saved) {
         const owner=this.g.heroes[saved.owner];
@@ -199,7 +205,8 @@ export class ValleyEffects {
     if(!m) return raw;
     const w=m.w,wh=w.warhead,f0=h.fx;
     if(f0.line && m!==normal(h) && !f0.line.has(e) && f0.line.add(e).size===QUIRK.line.foes) this.g.quirk(h,QUIRK.line.gain);
-    if(d.wrath && h.fx.wrath && w.cast!=='wrathBurst') { raw+=h.fx.wrath; h.fx.wrath=0; }
+    if(w.id==='drill_shot' && h.def.id==='iron_gunner') f.bare=QUIRK.crack.sec;
+    if(d.wrath && h.fx.wrath && w.cast!=='wrathBurst' && this.g.energy===undefined) { raw+=h.fx.wrath; h.fx.wrath=0; }
     if(h.fx.duel?.e===e) raw*=h.fx.duel.mult;
     if(d.preyHunt) h.fx.prey=e;
     if(d.markOnHit) {f.mark=d.markOnHit.bonus;f.markOwner=h.index;}
@@ -216,7 +223,7 @@ export class ValleyEffects {
       }
       if(d.hitRefundMove) h.dash=Math.max(0,h.dash-d.hitRefundMove/100);
     }
-    if(wh.root) f.root=TURN*1.35;
+    if(wh.root) { f.root=TURN*1.35; f.net=h.def.id==='drax_hunter' ? h.fx.net : undefined; }
     if(wh.duel) h.fx.duel={e,time:wh.duel.turns*TURN,mult:wh.duel.mult,others:wh.duel.others};
     if(wh.freeze && !e.boss) e.frozen=TURN*.65;
     if(wh.sleep && !e.boss) { f.sleep=TURN; f.wake=d.lullaby??1; }
@@ -233,6 +240,8 @@ export class ValleyEffects {
     if(by?.hp && by.def.id==='storm') this.g.quirk(by,QUIRK.kill);
     for(const h of this.live()) if(h.fx.duel?.e===e) { h.fx.duel=undefined; if(h.def.id==='phantom_mirage') this.g.quirk(h,QUIRK.duel); }
     if(this.g.links.poisoned(e) || this.inside(e,'miasma')) for(const h of this.live()) if(h.def.id==='smoke_alchemist') this.g.quirk(h,QUIRK.venom);
+    const net=e.fx.root ? e.fx.net : undefined;
+    if(net && !net.paid) { net.paid=true; for(const h of this.live()) if(h.def.id==='drax_hunter') this.g.quirk(h,QUIRK.net); }
     const run=by?.def.run;
     if(by?.hp && run) {
       if(run.killHeal) this.heal(by,by,by.maxHp*run.killHeal,true);
@@ -342,7 +351,7 @@ export class ValleyEffects {
     const g=this.g;
     for(const e of g.enemies) if(onField(e)) {
       const f=e.fx;
-      f.root=Math.max(0,f.root-DT); f.sleep=Math.max(0,f.sleep-DT);
+      f.root=Math.max(0,f.root-DT); f.bare=Math.max(0,f.bare-DT); f.sleep=Math.max(0,f.sleep-DT);
       if(f.soul && (f.soul.time-=DT)<=0) f.soul=undefined;
     }
     for(const h of g.heroes) if(h.hp) {
@@ -350,7 +359,7 @@ export class ValleyEffects {
       this.transform(h);
       if(h.form && h.def.id==='glen') g.quirk(h,DT/QUIRK.drake);
       if(f.barrier && (f.barrierTime-=DT)<=0) f.barrier=0;
-      f.decoy=Math.max(0,f.decoy-DT);
+      f.decoy=Math.max(0,f.decoy-DT); f.brace=Math.max(0,f.brace-DT);
       f.hidden=Math.max(0,f.hidden-DT); f.coverTime=Math.max(0,f.coverTime-DT);
       if(f.duel && ((f.duel.time-=DT)<=0||!f.duel.e.hp)) f.duel=undefined;
       if(f.petTime && (f.petTime-=DT)<=0) {f.petBuff=1; f.petTime=0;}

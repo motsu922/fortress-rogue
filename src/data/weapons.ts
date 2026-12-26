@@ -880,14 +880,15 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
     cooldownTurns: 2,
     fx: { color: 0xa0e060, trailColor: 0x70b040, explosionScale: 1, shake: 2 },
   },
+  // 掘削弾をやめ、直線を貫いて防御を壊す弾にした（DECISIONS 739）。ID は、育てたわざのLvを引き継ぐため変えない。
   drill_shot: {
-    id: 'drill_shot', name: '掘削弾', short: 'DRILL',
-    description: '地面の中を掘り進む銃弾。真っ直ぐ飛び、地形を150まで掘り抜いてトンネルを残す。抜けた先の敵に当たるか、掘り切った所で大きく炸裂する。風の影響を受けない。',
-    delayKey: 'pierceShot', behavior: 'pierce', muzzleSpeed: 1000, mass: 1, gravityScale: 0.06, windFactor: 0,
-    pierce: 150, drill: { radius: 9 },
-    warhead: { damage: 300, blastRadius: 52, craterRadius: 34, craterShape: 'circle', rockPower: 1 },
+    id: 'drill_shot', name: '破甲弾', short: 'BREAKER',
+    description: '黒鉄の重い銃弾。まっすぐ飛んで直線上の敵を貫き、当たった敵の防御を5秒壊す。',
+    delayKey: 'pierceShot', behavior: 'standard', muzzleSpeed: 1000, mass: 1, gravityScale: 0.06, windFactor: 0,
+    pierceUnits: { max: 5, damageMult: 1 },
+    warhead: { damage: 300, blastRadius: 18, craterRadius: 8, craterShape: 'circle', rockPower: 0.4 },
     cooldownTurns: 2,
-    fx: { color: 0xffa040, trailColor: 0xc08040, explosionScale: 1.2, shake: 7 },
+    fx: { color: 0xffa040, trailColor: 0xc08040, explosionScale: 0.9, shake: 7 },
   },
   // ── 構えの代わり（DECISIONS 378） ──
   knock_strike: {

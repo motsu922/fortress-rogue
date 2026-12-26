@@ -113,8 +113,8 @@ export const HERO_SKILLS: Partial<Record<TankId, Kit>> = {
   anemone: {play:'人形を射程内に置き、守りながら追撃する', counter:'糸の守りを使う前に人形を壊す', skills:{
     puppet_turret:turret(.8), puppet_guard:{cd:1},
   }},
-  iron_gunner: {play:'初手から貫通弾。壁には掘削、孤立した敵には狙撃', counter:'一直線を避け、別々の足場に立つ', skills:{
-    bullet_pierce:shot(310,0), drill_shot:shot(365,1,{radius:64}), rail:shot(402,2),
+  iron_gunner: {play:'破甲弾で防御を壊し、狙撃と仲間の軽い技を通す', counter:'一直線を避け、別々の足場に立つ', skills:{
+    bullet_pierce:shot(310,0), drill_shot:shot(365,1), rail:shot(402,2),
   }},
   cat_blades: {play:'高所から弧を描いて斬り、入れ替えで孤立させる', counter:'上を取らせず、着地先に攻撃を置く', skills:{
     stab:{speed:490,shield:.12}, swap_blade:shot(274,1,{slow:85}), ambush:{},

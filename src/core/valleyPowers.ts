@@ -18,7 +18,7 @@ export function waitFor(h:Hero,i:number) {
 }
 export function isSelf(m:ValleyMove) {
   const w=m.w;
-  return !!(w.instant||w.hideSelf||w.cast || w.warhead.ammoMod);
+  return !!(w.instant||w.hideSelf||w.cast || w.revive || w.warhead.ammoMod);
 }
 export function radiusFor(m:ValleyMove) {
   const w=m.w,a=w.warhead;
@@ -51,6 +51,8 @@ export class ValleyPowers extends ValleyEffects {
     if(w.volleyMult && !w.selfShield && !this.pets.some(p=>p.hp>0 && p.h.hp)) return '召喚後';
     if(w.carry && !this.live().some(a=>a!==h && gap2(a,h)<=155)) return '仲間の近くで';
     if((w.cast==='rescue' || w.cast==='encore'||w.bannerCall) && !this.live().some(a=>a!==h)) return '仲間が必要';
+    if(w.revive && h.fx.prayed) return '使用済み';
+    if(w.revive && this.g.heroes.every(a=>a.hp)) return '仲間が倒れたら';
     if(w.warhead.bloom && !this.g.enemies.some(onField)) return '敵が必要';
     return '';
   }
@@ -58,9 +60,11 @@ export class ValleyPowers extends ValleyEffects {
   price(h:Hero,i:number) {
     if(this.g.energy===undefined) return 0;
     const m=h.def.kit!.moves[i], f=h.fx;
-    const base=h.def.id==='gambler' && m.w.id==='rail' ? f.luck ?? energyOf(h.def.id,m).cost : energyOf(h.def.id,m).cost;
+    const near=m.w.cast==='rescue' && this.live().some(t=>t!==h && t.hp<=t.maxHp*QUIRK.wing.hp);
+    const base=near ? QUIRK.wing.cost : h.def.id==='gambler' && m.w.id==='rail' ? f.luck ?? energyOf(h.def.id,m).cost : energyOf(h.def.id,m).cost;
     if(h.def.id==='quick_gunner' && m.w.id==='triple_shot' && f.rapid>=QUIRK.rapid) return 0;
-    const off=f.meal+(m.w.id==='grand_finale' ? Math.min(QUIRK.strings,this.pets.filter(p=>p.hp>0).length) : 0)+(h.def.id==='crimson_sword' && h.hp<=h.maxHp*QUIRK.rage.hp ? QUIRK.rage.off : 0);
+    const off=f.meal+(m.w.id==='grand_finale' ? Math.min(QUIRK.strings,this.pets.filter(p=>p.hp>0).length) : 0)+(m.w.cast==='abyss' ? this.pets.filter(p=>p.h===h && p.hp>0).length : 0)+
+      (h.def.id==='baldo' && m.w.id==='bulwark' && h.hp<=h.maxHp*QUIRK.gate.hp ? QUIRK.gate.off : 0)+(m.w.id==='blizzard' && f.howl ? QUIRK.howl : 0)+(h.def.id==='crimson_sword' && h.hp<=h.maxHp*QUIRK.rage.hp ? QUIRK.rage.off : 0);
     return off ? Math.max(1,base-off) : base;
   }
   /** 仲間1人だけに渡す技（弁当）。エネルギー制の戦闘だけ（DECISIONS 734） */
@@ -106,10 +110,10 @@ export class ValleyPowers extends ValleyEffects {
     const e=this.g.energy;
     // 共有エネルギー：指示された技を優先し、ふだんは強い技の分までためる。コンボがつながる間は、ためずに続ける。
     const stop=this.g.winding(target) && range<=125 && moves.some(m=>m.w.melee?.stun);
-    if(e!==undefined && !stop && (this.g.heroes.some(a=>a.order) || e<ENERGY.autoSave && !this.comboFor(h).length && h.fx.rapid<QUIRK.rapid && ally.hp/ally.maxHp>.55)) return false;
+    if(e!==undefined && !stop && (this.g.heroes.some(a=>a.order) || e<ENERGY.autoSave && !this.comboFor(h).length && h.fx.rapid<QUIRK.rapid && !h.fx.howl && h.fx.wrath<h.maxHp*QUIRK.scales.auto && ally.hp/ally.maxHp>.55)) return false;
     const need=ally.hp/ally.maxHp<.85;
     // グレンが火竜の間は、咆哮の分をほかの仲間が使わずに残す（DECISIONS 736）。
-    if(e!==undefined && !need && h.def.id!=='glen' && this.live().some(a=>a.def.id==='glen' && a.form)) return false;
+    if(e!==undefined && !need && !h.form && this.live().some(a=>a.form)) return false;
     // 優先順位は状況で変わる。準備技を使った直後に条件を満たした大技を選べる。
     let choice=-1, score=-99;
     for(let i=1;i<moves.length;i++) {
@@ -118,6 +122,7 @@ export class ValleyPowers extends ValleyEffects {
       let priority=i+1;
       if(a.heal||a.zone?.kind==='heal') {if(!need) continue; priority=12;}
       if(w.cast==='rescue' && need) priority=12;
+      if(w.revive) priority=14;
       if(w.hideSelf && range>160 && !this.g.warning) continue;
       if(w.instant?.kind==='sanctuary' && !need && !this.g.warning) continue;
       if(w.melee && range>125 || w.cast==='hail' && range>radiusFor(m) || w.breath && range>w.breath.maxRange) continue;
@@ -139,7 +144,9 @@ export class ValleyPowers extends ValleyEffects {
       if(w.cast==='familiarBoost' && !this.pets.length) continue;
       if(w.warhead.turret && this.pets.some(p=>p.h===h)) continue;
       if(unit(h)?.fieldForm?.cast===w.id && h.form) continue;
-      if(w.cast==='wrathBurst') priority=8;
+      if(w.cast==='wrathBurst') { if(e!==undefined && h.fx.wrath<h.maxHp*QUIRK.scales.auto) continue; priority=8; }
+      if(e!==undefined && h.fx.brace && a.wall) continue;
+      if(w.id==='drill_shot' && e!==undefined && target.stats.armor && !target.fx.bare) priority=9;
       if(this.suits(h,m)) priority+=4;
       if(w.melee?.stun && this.g.winding(target)) priority=13;
       if(e!==undefined) {
@@ -152,7 +159,7 @@ export class ValleyPowers extends ValleyEffects {
     if(choice<0) return false;
     if(!this.cast(h,choice)) return false;
     // おまかせでは、続けて同じ仲間だけがエネルギーを使わないように順番を譲る。
-    if(e!==undefined) h.fx.nextAuto=this.g.time+(h.def.id==='glen' && choice===1 ? 2 : ENERGY.autoTurn);
+    if(e!==undefined) h.fx.nextAuto=this.g.time+(unit(h)?.fieldForm && choice===1 ? h.def.id==='glen' ? 2 : 1 : ENERGY.autoTurn);
     return true;
   }
   /** 技をおまかせにしたとき、作戦に合う技を先に選ぶ */
@@ -305,6 +312,9 @@ export class ValleyPowers extends ValleyEffects {
     if(!slow) h.skills++;
     else this.g.events.push({kind:'launch',...to,n:flies ? travel : 0,color:m.color,from,helper:h.index,radius:radiusFor(m),foe,technique:w.id,heroArt:m.art});
     this.tune(h,m,this.shoots(m));
+    if(slow && h.def.id==='setsuna') h.fx.howl=w.id==='frozen_ground';
+    if(slow && h.def.id==='dragonblood' && w.id==='bulwark') h.fx.brace=QUIRK.scales.sec;
+    if(h.def.id==='drax_hunter' && a.root) h.fx.net={paid:false};
     h.fx.line=slow && h.def.id==='iron_gunner' ? new Set() : undefined;
     const mates=this.live();
     const emit=()=>this.fx(m,to,radiusFor(m)*2,from);
@@ -384,6 +394,15 @@ export class ValleyPowers extends ValleyEffects {
       for(const e of this.foes(h,a.blastRadius)) {
         this.g.strike(e,h,power,true,undefined,m);
         if(a.knockback) this.g.fling(e,Math.sign(e.x-h.x)||1,a.knockback);
+      }
+      emit();
+    } else if(w.revive) {
+      // 倒れた仲間をそばに起こす（見下ろしの戦闘では不発だった。DECISIONS 739）
+      const down=this.g.heroes.filter(a=>!a.hp).sort((a,b)=>b.maxHp-a.maxHp)[0];
+      if(down) {
+        h.fx.prayed=true;
+        Object.assign(down,{hp:Math.round(down.maxHp*w.revive),dead:0,x:h.x-45*h.face,z:h.z,depth:h.depth,evade:1,hit:0,vx:0,vz:0,swing:0,downBy:undefined});
+        this.g.emit('holy',down,150,'#fff0a8',from,'heal');
       }
       emit();
     } else if(w.teamShield) {
@@ -545,7 +564,7 @@ export class ValleyPowers extends ValleyEffects {
   }
   private shoots(m:ValleyMove) {
     const w=m.w;
-    return !!(w.split || w.volley || w.bounce) || ['rail','bullet_pierce','puppet_thread','thunder_spear'].includes(w.id);
+    return !!(w.split || w.volley || w.bounce) || ['rail','drill_shot','bullet_pierce','puppet_thread','thunder_spear'].includes(w.id);
   }
   private flag(h:Hero,again=false) {
     const r=unit(h)?.flagBearer?.radius;

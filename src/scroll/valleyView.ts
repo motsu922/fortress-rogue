@@ -671,7 +671,7 @@ export class ValleyView extends MeadowView {
       this.unit(b,sheetId,anim,hero,g.manual && b===g.hero,!hero && b.boss,b.x*.003,sequence,act?.t);
       c.restore();
       if (!hero && b.stats.ai === 'shield' && b.hp) this.guardMark(b, p);
-      if (!hero && b.stats.armor && b.hp) this.armorMark(b, p);
+      if (!hero && b.stats.armor && b.hp && !b.fx.bare) this.armorMark(b, p);
       if (!hero && b.hp && (b.broken > 0 || (b.stun ?? 0) > 0 || g.omens.now?.e === b)) this.omenMark(g, b, p);
       if (!hero && (b.mid || b.boss) && b.hp) this.midMark(g, b, p);
       if (!hero && b.boss) this.magic.mouthFlare(this.fx);

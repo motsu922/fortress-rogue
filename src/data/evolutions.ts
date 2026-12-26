@@ -125,7 +125,7 @@ export const EVOLUTIONS: Partial<Record<WeaponId, Evolution>> = {
   puppet_thread: { kai: { text: '騎士の追撃が強い（×2.5）', apply: wh((h) => ({ puppetChase: (h.puppetChase ?? 2) + 0.5 })) }, shin: { text: '糸の一撃も強い（威力 +30%）', apply: wh((h) => ({ damage: Math.round(h.damage * 1.3) })) } },
   star_gate: { kai: { text: '早く使える（クールダウン -1）', apply: cdDown }, shin: { text: '門を通った流星がさらに強い', apply: (w) => ({ ...w, gateBoost: (w.gateBoost ?? 0) + 0.3 }) } },
   abyss_call: { kai: { text: '早く使える（クールダウン -1）', apply: cdDown }, shin: { text: '影の爆発が大きく強い', apply: (w) => ({ ...w, warhead: { ...w.warhead, damage: Math.round(w.warhead.damage * 1.4), blastRadius: Math.round(w.warhead.blastRadius * 1.25) } }) } },
-  drill_shot: { kai: { text: '深く掘り進む', apply: (w) => ({ ...w, pierce: (w.pierce ?? 0) + 60 }) }, shin: { text: '穴が太く、爆発も大きい', apply: (w) => ({ ...w, drill: w.drill ? { radius: w.drill.radius + 4 } : w.drill, warhead: { ...w.warhead, blastRadius: Math.round(w.warhead.blastRadius * 1.3), craterRadius: Math.round(w.warhead.craterRadius * 1.3) } }) } },
+  drill_shot: { kai: { text: '威力が上がる', apply: (w) => ({ ...w, warhead: { ...w.warhead, damage: Math.round(w.warhead.damage * 1.15) } }) }, shin: { text: '威力が大きく上がる', apply: (w) => ({ ...w, warhead: { ...w.warhead, damage: Math.round(w.warhead.damage * 1.3) } }) } },
   frozen_ground: { kai: { text: '凍る所が広がる', apply: wh((h) => (h.zone ? { zone: { ...h.zone, radius: Math.round(h.zone.radius * 1.25) } } : {})) }, shin: { text: 'さらに広く、1手番長く凍る', apply: wh((h) => (h.zone ? { zone: { ...h.zone, radius: Math.round(h.zone.radius * 1.4), turns: h.zone.turns + 1 } } : {})) } },
   bloom: {
     kai: { text: '弱体1つあたりの加算が222に', apply: wh((h) => h.bloom ? { bloom: { ...h.bloom, perDebuff: 222 } } : {}) },

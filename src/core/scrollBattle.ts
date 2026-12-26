@@ -439,7 +439,7 @@ export class ScrollBattle {
 
   /** 弾かれる重装は後回し、貫けるなら先に。甲殻に大技を使うのは避ける（DECISIONS 721） */
   private armorBias(e: Enemy, blow: number) {
-    const a = this.energy === undefined ? undefined : e.stats.armor;
+    const a = this.energy === undefined || e.fx.bare ? undefined : e.stats.armor;
     if (a?.kind === 'plate') return blow > a.value ? -220 : 400;
     return a?.kind === 'shell' && blow > 200 ? 260 : 0;
   }
@@ -474,14 +474,14 @@ export class ScrollBattle {
       + (distance(h,e) > 300 ? gear?.far ?? 0 : distance(h,e) < 135 ? gear?.near ?? 0 : 0);
     const full = Math.round(raw * (1+e.vuln) * (e.broken > 0 ? OMEN_RULE.weak : 1) * (1+bonus) * (1 + (this.level - 1) * .085) * (crit ? 1.6 : 1));
     const skill = this.energy !== undefined && !!move && move !== normal(h);
-    const armor = this.energy === undefined || ((tuned?.pierce || this.pure) && e.stats.armor?.kind !== 'shell') ? undefined : e.stats.armor;
+    const armor = this.energy === undefined || ((tuned?.pierce || this.pure || e.fx.bare) && e.stats.armor?.kind !== 'shell') ? undefined : e.stats.armor;
     if (armor?.kind === 'shell') {
       // 散弾のように同じ瞬間に当たる弾は、何発でも1回と数える。
       if (this.time - (e.shellHit[h.index] ?? -1) < ARMOR.sameHit[skill ? 1 : 0]) return;
       e.shellHit[h.index] = this.time;
     }
     if (skill) { this.omens.hit(e, h, move, full); this.mids.hit(e, h, move, full); }
-    const amount = throughArmor(armor, full, skill ? energyOf(h.def.id, move).hits * (tuned?.hits ?? 1) : this.energy !== undefined ? ENERGY.basic.shell : 1);
+    const amount = throughArmor(armor, full, (skill ? energyOf(h.def.id, move).hits * (tuned?.hits ?? 1) : this.energy !== undefined ? ENERGY.basic.shell : 1) * (e.fx.bare ? QUIRK.crack.hits : 1));
     if (!amount) {
       // 重装に弾かれた：弱体の印は使わずに残す（DECISIONS 721）。
       e.hit = .05;
@@ -869,7 +869,7 @@ export class ScrollBattle {
         else this.attack(h, target);
       }
       // 通常攻撃を弾く重装には、おまかせの技が届く所まで寄る。離れて止まると誰も倒せない（DECISIONS 733）。
-      const plate = this.energy !== undefined && target?.stats.armor?.kind === 'plate' ? target.stats.armor.value : 0;
+      const plate = this.energy !== undefined && target?.stats.armor?.kind === 'plate' && !target.fx.bare ? target.stats.armor.value : 0;
       const shy = plate >= h.def.power && range > 440;
       if (this.stage && target && (!inRange || shy) && target.x < h.x-30) move=-1;
       else if (shy && target && target.x > h.x+30) move=1;

@@ -1265,78 +1265,79 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true,
-          "start": 0
+          "loop": true
         },
         "walk": {
-          "row": 0,
+          "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true,
-          "start": 9
+          "loop": true
         },
         "aim": {
-          "row": 1,
+          "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false,
-          "start": 17
+          "loop": false
         },
         "attack": {
-          "row": 1,
+          "row": 3,
           "frames": 6,
           "fps": 18,
-          "loop": false,
-          "start": 20
+          "loop": false
         },
         "hit": {
-          "row": 2,
+          "row": 4,
           "frames": 2,
           "fps": 12,
-          "loop": false,
-          "start": 26
+          "loop": false
         },
         "death": {
-          "row": 2,
+          "row": 5,
           "frames": 5,
           "fps": 8,
-          "loop": false,
-          "start": 28
+          "loop": false
         },
         "cast": {
-          "row": 3,
+          "row": 6,
           "frames": 7,
           "fps": 14,
-          "loop": false,
-          "start": 33
+          "loop": false
         },
         "dodge": {
-          "row": 3,
+          "row": 7,
           "frames": 8,
           "fps": 18,
-          "loop": false,
-          "start": 40
+          "loop": false
         },
         "charge": {
-          "row": 4,
+          "row": 8,
           "frames": 8,
           "fps": 12,
-          "loop": false,
-          "start": 48
+          "loop": false
         },
         "flinch": {
-          "row": 5,
+          "row": 9,
           "frames": 3,
           "fps": 14,
-          "loop": false,
-          "start": 56
+          "loop": false
         },
         "pose": {
-          "row": 5,
+          "row": 10,
           "frames": 7,
           "fps": 12,
-          "loop": false,
-          "start": 59
+          "loop": false
+        },
+        "skill1": {
+          "row": 11,
+          "frames": 8,
+          "fps": 14,
+          "loop": false
+        },
+        "skill2": {
+          "row": 12,
+          "frames": 8,
+          "fps": 14,
+          "loop": false
         }
       },
       "missing": []
@@ -1605,86 +1606,87 @@
     "abyss_knight": {
       "file": "abyss_knight.png",
       "frameWidth": 128,
-      "frameHeight": 104,
-      "anchorY": 0.9808,
+      "frameHeight": 112,
+      "anchorY": 0.9821,
       "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true,
-          "start": 0
+          "loop": true
         },
         "walk": {
-          "row": 4,
+          "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true,
-          "start": 9
+          "loop": true
         },
         "aim": {
-          "row": 8,
+          "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false,
-          "start": 17
+          "loop": false
         },
         "attack": {
-          "row": 10,
+          "row": 3,
           "frames": 6,
           "fps": 18,
-          "loop": false,
-          "start": 20
+          "loop": false
         },
         "hit": {
-          "row": 13,
+          "row": 4,
           "frames": 2,
           "fps": 12,
-          "loop": false,
-          "start": 26
+          "loop": false
         },
         "death": {
-          "row": 14,
+          "row": 5,
           "frames": 5,
           "fps": 8,
-          "loop": false,
-          "start": 28
+          "loop": false
         },
         "cast": {
-          "row": 16,
+          "row": 6,
           "frames": 7,
           "fps": 14,
-          "loop": false,
-          "start": 33
+          "loop": false
         },
         "dodge": {
-          "row": 20,
+          "row": 7,
           "frames": 7,
           "fps": 18,
-          "loop": false,
-          "start": 40
+          "loop": false
         },
         "charge": {
-          "row": 23,
+          "row": 8,
           "frames": 5,
           "fps": 12,
-          "loop": false,
-          "start": 47
+          "loop": false
         },
         "flinch": {
-          "row": 26,
+          "row": 9,
           "frames": 3,
           "fps": 14,
-          "loop": false,
-          "start": 52
+          "loop": false
         },
         "pose": {
-          "row": 27,
+          "row": 10,
           "frames": 7,
           "fps": 12,
-          "loop": false,
-          "start": 55
+          "loop": false
+        },
+        "skill1": {
+          "row": 11,
+          "frames": 8,
+          "fps": 14,
+          "loop": false
+        },
+        "skill2": {
+          "row": 12,
+          "frames": 8,
+          "fps": 14,
+          "loop": false
         }
       },
       "missing": []
@@ -2214,87 +2216,88 @@
     },
     "dragonblood": {
       "file": "dragonblood.png",
-      "frameWidth": 128,
-      "frameHeight": 80,
-      "anchorY": 0.975,
+      "frameWidth": 136,
+      "frameHeight": 96,
+      "anchorY": 0.9792,
       "scale": 0.5,
       "animations": {
         "idle": {
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true,
-          "start": 0
+          "loop": true
         },
         "walk": {
-          "row": 2,
+          "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true,
-          "start": 9
+          "loop": true
         },
         "aim": {
-          "row": 4,
+          "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false,
-          "start": 17
+          "loop": false
         },
         "attack": {
-          "row": 5,
+          "row": 3,
           "frames": 6,
           "fps": 18,
-          "loop": false,
-          "start": 20
+          "loop": false
         },
         "hit": {
-          "row": 6,
+          "row": 4,
           "frames": 2,
           "fps": 12,
-          "loop": false,
-          "start": 26
+          "loop": false
         },
         "death": {
-          "row": 7,
+          "row": 5,
           "frames": 5,
           "fps": 8,
-          "loop": false,
-          "start": 28
+          "loop": false
         },
         "cast": {
-          "row": 8,
+          "row": 6,
           "frames": 7,
           "fps": 14,
-          "loop": false,
-          "start": 33
+          "loop": false
         },
         "dodge": {
-          "row": 10,
+          "row": 7,
           "frames": 8,
           "fps": 18,
-          "loop": false,
-          "start": 40
+          "loop": false
         },
         "charge": {
-          "row": 12,
+          "row": 8,
           "frames": 8,
           "fps": 12,
-          "loop": false,
-          "start": 48
+          "loop": false
         },
         "flinch": {
-          "row": 14,
+          "row": 9,
           "frames": 3,
           "fps": 14,
-          "loop": false,
-          "start": 56
+          "loop": false
         },
         "pose": {
-          "row": 14,
+          "row": 10,
           "frames": 8,
           "fps": 12,
-          "loop": false,
-          "start": 59
+          "loop": false
+        },
+        "skill1": {
+          "row": 11,
+          "frames": 8,
+          "fps": 14,
+          "loop": false
+        },
+        "skill2": {
+          "row": 12,
+          "frames": 8,
+          "fps": 14,
+          "loop": false
         }
       },
       "missing": []
@@ -2479,78 +2482,73 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true,
-          "start": 0
+          "loop": true
         },
         "walk": {
-          "row": 0,
+          "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true,
-          "start": 9
+          "loop": true
         },
         "aim": {
-          "row": 1,
+          "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false,
-          "start": 17
+          "loop": false
         },
         "attack": {
-          "row": 1,
+          "row": 3,
           "frames": 6,
           "fps": 18,
-          "loop": false,
-          "start": 20
+          "loop": false
         },
         "hit": {
-          "row": 2,
+          "row": 4,
           "frames": 2,
           "fps": 12,
-          "loop": false,
-          "start": 26
+          "loop": false
         },
         "death": {
-          "row": 2,
+          "row": 5,
           "frames": 5,
           "fps": 8,
-          "loop": false,
-          "start": 28
+          "loop": false
         },
         "cast": {
-          "row": 3,
+          "row": 6,
           "frames": 7,
           "fps": 14,
-          "loop": false,
-          "start": 33
+          "loop": false
         },
         "dodge": {
-          "row": 3,
+          "row": 7,
           "frames": 7,
           "fps": 18,
-          "loop": false,
-          "start": 40
+          "loop": false
         },
         "charge": {
-          "row": 4,
+          "row": 8,
           "frames": 8,
           "fps": 12,
-          "loop": false,
-          "start": 47
+          "loop": false
         },
         "flinch": {
-          "row": 5,
+          "row": 9,
           "frames": 3,
           "fps": 14,
-          "loop": false,
-          "start": 55
+          "loop": false
         },
         "pose": {
-          "row": 5,
+          "row": 10,
           "frames": 8,
           "fps": 12,
-          "loop": false,
-          "start": 58
+          "loop": false
+        },
+        "skill1": {
+          "row": 11,
+          "frames": 8,
+          "fps": 14,
+          "loop": false
         }
       },
       "missing": []
@@ -2624,50 +2622,49 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true,
-          "start": 0
+          "loop": true
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true,
-          "start": 9
+          "loop": true
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false,
-          "start": 17
+          "loop": false
         },
         "attack": {
-          "row": 2,
+          "row": 3,
           "frames": 6,
           "fps": 18,
-          "loop": false,
-          "start": 20
+          "loop": false
         },
         "hit": {
-          "row": 3,
+          "row": 4,
           "frames": 2,
           "fps": 12,
-          "loop": false,
-          "start": 26
+          "loop": false
         },
         "death": {
-          "row": 3,
+          "row": 5,
           "frames": 5,
           "fps": 8,
-          "loop": false,
-          "start": 28
+          "loop": false
         },
         "cast": {
-          "row": 4,
+          "row": 6,
           "frames": 7,
           "fps": 14,
-          "loop": false,
-          "start": 33
+          "loop": false
+        },
+        "skill2": {
+          "row": 7,
+          "frames": 8,
+          "fps": 14,
+          "loop": false
         }
       },
       "missing": []
@@ -5523,78 +5520,79 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true,
-          "start": 0
+          "loop": true
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true,
-          "start": 9
+          "loop": true
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false,
-          "start": 17
+          "loop": false
         },
         "attack": {
-          "row": 2,
+          "row": 3,
           "frames": 6,
           "fps": 18,
-          "loop": false,
-          "start": 20
+          "loop": false
         },
         "hit": {
-          "row": 3,
+          "row": 4,
           "frames": 2,
           "fps": 12,
-          "loop": false,
-          "start": 26
+          "loop": false
         },
         "death": {
-          "row": 3,
+          "row": 5,
           "frames": 5,
           "fps": 8,
-          "loop": false,
-          "start": 28
+          "loop": false
         },
         "cast": {
-          "row": 4,
+          "row": 6,
           "frames": 7,
           "fps": 14,
-          "loop": false,
-          "start": 33
+          "loop": false
         },
         "dodge": {
-          "row": 5,
-          "frames": 7,
-          "fps": 18,
-          "loop": false,
-          "start": 40
-        },
-        "charge": {
-          "row": 5,
-          "frames": 7,
-          "fps": 12,
-          "loop": false,
-          "start": 47
-        },
-        "flinch": {
-          "row": 6,
-          "frames": 3,
-          "fps": 14,
-          "loop": false,
-          "start": 54
-        },
-        "pose": {
           "row": 7,
           "frames": 7,
+          "fps": 18,
+          "loop": false
+        },
+        "charge": {
+          "row": 8,
+          "frames": 7,
           "fps": 12,
-          "loop": false,
-          "start": 57
+          "loop": false
+        },
+        "flinch": {
+          "row": 9,
+          "frames": 3,
+          "fps": 14,
+          "loop": false
+        },
+        "pose": {
+          "row": 10,
+          "frames": 7,
+          "fps": 12,
+          "loop": false
+        },
+        "skill1": {
+          "row": 11,
+          "frames": 8,
+          "fps": 14,
+          "loop": false
+        },
+        "skill2": {
+          "row": 12,
+          "frames": 8,
+          "fps": 14,
+          "loop": false
         }
       },
       "missing": []
@@ -6464,78 +6462,79 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true,
-          "start": 0
+          "loop": true
         },
         "walk": {
           "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true,
-          "start": 9
+          "loop": true
         },
         "aim": {
           "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false,
-          "start": 17
+          "loop": false
         },
         "attack": {
-          "row": 2,
+          "row": 3,
           "frames": 6,
           "fps": 18,
-          "loop": false,
-          "start": 20
+          "loop": false
         },
         "hit": {
-          "row": 3,
+          "row": 4,
           "frames": 2,
           "fps": 12,
-          "loop": false,
-          "start": 26
+          "loop": false
         },
         "death": {
-          "row": 3,
+          "row": 5,
           "frames": 5,
           "fps": 8,
-          "loop": false,
-          "start": 28
+          "loop": false
         },
         "cast": {
-          "row": 4,
+          "row": 6,
           "frames": 7,
           "fps": 14,
-          "loop": false,
-          "start": 33
+          "loop": false
         },
         "dodge": {
-          "row": 5,
-          "frames": 7,
-          "fps": 18,
-          "loop": false,
-          "start": 40
-        },
-        "charge": {
-          "row": 5,
-          "frames": 7,
-          "fps": 12,
-          "loop": false,
-          "start": 47
-        },
-        "flinch": {
-          "row": 6,
-          "frames": 3,
-          "fps": 14,
-          "loop": false,
-          "start": 54
-        },
-        "pose": {
           "row": 7,
           "frames": 7,
+          "fps": 18,
+          "loop": false
+        },
+        "charge": {
+          "row": 8,
+          "frames": 7,
           "fps": 12,
-          "loop": false,
-          "start": 57
+          "loop": false
+        },
+        "flinch": {
+          "row": 9,
+          "frames": 3,
+          "fps": 14,
+          "loop": false
+        },
+        "pose": {
+          "row": 10,
+          "frames": 7,
+          "fps": 12,
+          "loop": false
+        },
+        "skill1": {
+          "row": 11,
+          "frames": 8,
+          "fps": 14,
+          "loop": false
+        },
+        "skill2": {
+          "row": 12,
+          "frames": 8,
+          "fps": 14,
+          "loop": false
         }
       },
       "missing": []
@@ -6551,78 +6550,79 @@
           "row": 0,
           "frames": 9,
           "fps": 6,
-          "loop": true,
-          "start": 0
+          "loop": true
         },
         "walk": {
-          "row": 0,
+          "row": 1,
           "frames": 8,
           "fps": 10,
-          "loop": true,
-          "start": 9
+          "loop": true
         },
         "aim": {
-          "row": 1,
+          "row": 2,
           "frames": 3,
           "fps": 10,
-          "loop": false,
-          "start": 17
+          "loop": false
         },
         "attack": {
-          "row": 1,
+          "row": 3,
           "frames": 6,
           "fps": 18,
-          "loop": false,
-          "start": 20
+          "loop": false
         },
         "hit": {
-          "row": 2,
+          "row": 4,
           "frames": 2,
           "fps": 12,
-          "loop": false,
-          "start": 26
+          "loop": false
         },
         "death": {
-          "row": 2,
+          "row": 5,
           "frames": 5,
           "fps": 8,
-          "loop": false,
-          "start": 28
+          "loop": false
         },
         "cast": {
-          "row": 3,
+          "row": 6,
           "frames": 7,
           "fps": 14,
-          "loop": false,
-          "start": 33
+          "loop": false
         },
         "dodge": {
-          "row": 3,
+          "row": 7,
           "frames": 8,
           "fps": 18,
-          "loop": false,
-          "start": 40
+          "loop": false
         },
         "charge": {
-          "row": 4,
+          "row": 8,
           "frames": 7,
           "fps": 12,
-          "loop": false,
-          "start": 48
+          "loop": false
         },
         "flinch": {
-          "row": 5,
+          "row": 9,
           "frames": 3,
           "fps": 14,
-          "loop": false,
-          "start": 55
+          "loop": false
         },
         "pose": {
-          "row": 5,
+          "row": 10,
           "frames": 8,
           "fps": 12,
-          "loop": false,
-          "start": 58
+          "loop": false
+        },
+        "skill1": {
+          "row": 11,
+          "frames": 8,
+          "fps": 14,
+          "loop": false
+        },
+        "skill2": {
+          "row": 12,
+          "frames": 8,
+          "fps": 14,
+          "loop": false
         }
       },
       "missing": []
