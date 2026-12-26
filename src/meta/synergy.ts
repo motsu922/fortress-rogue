@@ -121,15 +121,15 @@ export function pairHint(first: TankId, second: TankId): PartyHint | undefined {
     if (friend === 'shadow_hunter' || friend === 'drax_hunter') return { title: '足止め', text: '移動封じも弱点の印も、開花の威力を上げる' };
     if (friend === 'harmonia') return { title: '眠り', text: '子守歌で眠らせて開花。眠りを解かずに全員を攻撃' };
   }
-  const summon = (id: TankId) => ['abyss_knight', 'marionetta', 'anemone', 'clock_tinker', 'zakar'].includes(id);
+  const summon = (id: TankId) => ['abyss_knight', 'marionetta', 'anemone', 'zakar'].includes(id);
   if (pair.every(summon)) {
-    if (has('clock_tinker')) return { title: '整備', text: 'ネジが味方の使い魔の攻撃を35%強化。整備で全修理し、仲間1人に盾' };
     if (has('marionetta')) return { title: '総攻撃', text: '千の糸の号令で影の兵を含む味方の使い魔が一斉射撃' };
     if (has('abyss_knight')) return { title: '魂喰い', text: '味方の召喚物が倒されるとヴァルゼスのHPが10%戻る' };
   }
   if (has('magnet_tinker') && (has('firework_maker') || has('star_princess') || has('powder_alchemist'))) {
     return { title: '集敵', text: '大磁石で敵を集めてまとめて爆破。磁力の印で威力アップ' };
   }
+  if (has('magnet_tinker') && has('anemone')) return { title: '集敵', text: '大磁石で敵を使い魔の射程に集め、撃ち続ける' };
   if (has('life_mage')) {
     if (has('flag_captain')) return { title: '連続', text: '旗でもらった手番なら、命の灯火のHPを払わずにもう1回動ける' };
     if (['seraph_knight', 'medic', 'twilight_priest', 'flower_fairy', 'sakura_miko'].includes(other('life_mage'))) {

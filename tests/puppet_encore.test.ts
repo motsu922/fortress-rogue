@@ -293,15 +293,6 @@ describe('からくり系：ネジ（R）とマリオネッタ（SSR）。DECISI
     expect(WEAPONS.puppet_knight.warhead.turret?.kind).toBe('knight');
   });
 
-  it('ネジの手番と自分の兵を抑え、仲間の騎士には同じ補正をかけない', () => {
-    const b = new Battle(setup(['clock_tinker', 'marionetta'], ['orc_warrior']));
-    const [neji, mage] = b.tanks;
-    expect(b.defOf(neji)).toMatchObject({ initiative: 15, delayMult: .95 });
-    expect(b.weaponFor(neji, 'tin_soldier').warhead.turret?.damage).toBe(76);
-    expect(b.weaponFor(mage, 'puppet_knight').warhead.turret?.damage).toBe(WEAPONS.puppet_knight.warhead.turret?.damage);
-    expect(b.weaponFor(neji, 'tune_up').description).toContain('最大HPの10%');
-  });
-
   it('ネジがいると、味方の誰の使い魔も攻撃 +35%（ネジが倒れると元に戻る）', () => {
     const hit = (withNeji: boolean) => {
       const b = new Battle(setup(withNeji ? ['anemone', 'clock_tinker'] : ['anemone', 'storm'], ['orc_warrior']));

@@ -91,8 +91,8 @@ export class SkillShow {
       slow: ['鈍足', '#8fd8ff'], vuln: ['防御ダウン', '#ff9ad5'], poison: ['毒', '#b9f26a'], ice: ['動けない', '#9fe8ff'], stun: ['スタン', '#ffe15c'], sleep: ['眠り', '#c9b6ff'],
       root: ['拘束', '#8fe39a'], magnet: ['磁力', '#ff9a9a'], mark: ['狙いの印', '#ffd27a'], fling: ['吹き飛ばし', '#ffd27a'], soul: ['魂の印', '#c58cff'] });
     for (const h of g.heroes) if (h.hp) {
-      const was = turn(h, { boost: h.fx.actions, hide: h.fx.hidden, ammo: +!!h.fx.ammo, bless: +!!h.fx.undying, barrier: h.fx.barrier, hp: h.hp }, {
-        boost: ['攻撃アップ', '#ffc653'], hide: ['身を隠す', '#c9d2e8'], ammo: ['弾を強化', '#ffb35c'], bless: ['加護', '#fff0a8'] });
+      const was = turn(h, { boost: h.fx.actions, hide: h.fx.hidden, ammo: +!!h.fx.ammo, meal: h.fx.meal, bless: +!!h.fx.undying, barrier: h.fx.barrier, hp: h.hp }, {
+        boost: ['攻撃アップ', '#ffc653'], hide: ['身を隠す', '#c9d2e8'], ammo: ['次の技を改造', '#ffb35c'], meal: ['次の技のコスト−3', '#ffe15c'], bless: ['加護', '#fff0a8'] });
       if (!was || this.clock > this.aidUntil) continue;
       if (h.fx.barrier > was.barrier + 1) this.say(h, '盾 ' + round(h.fx.barrier), '#7fdcff');
       if (h.hp - was.hp >= h.maxHp * .03) this.say(h, 'HP＋' + round(h.hp - was.hp), '#7dffab');

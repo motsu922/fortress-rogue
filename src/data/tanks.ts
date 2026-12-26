@@ -1803,7 +1803,8 @@ for (const id of Object.keys(TANKS) as TankId[]) {
   TANKS[id] = d.defense !== undefined ? { ...d, armor: defenseMult(d.defense) } : { ...d, defense: defenseFromMult(d.armor) };
 }
 // 廃止した職業（2026-11-29：召喚士。冥府の召喚士も同じ職業なので一緒に外す）。戦闘データ・絵は残す
-for (const id of ['commander'] as TankId[]) TANKS[id] = { ...TANKS[id], retired: true };
+// 2026-12-26：ネジはテオと見た目が似すぎるため廃止（DECISIONS 734）。持っていた分はテオへ
+for (const id of ['commander', 'clock_tinker'] as TankId[]) TANKS[id] = { ...TANKS[id], retired: true };
 // 抹消したキャラ（2026-12-02：イラストが古いタッチのもの）。召喚・編成には出ない。持っていた分は同じ職業の基本キャラへ。戦闘データ・絵は残す
 // （描き直しが届いたキャラはここから外して復活。2026-12-02 に14体すべて描き直しが届き、全員復活したので今は空）
 export const RETIRED_OLD_ART: TankId[] = [];
@@ -1886,7 +1887,7 @@ export const BOSS: TankDef = BOSSES[0];
 export const BASE_TANKS: TankDef[] = [TANKS.storm, TANKS.vulcan, TANKS.phantom];
 /** 旧職業を引き継ぐ先（保存データの移行用） */
 export const RETIRED_TO: Partial<Record<TankId, TankId>> = {
-  storm_blaze: 'storm', storm_zenith: 'guardian', vulcan_meteor: 'vulcan', phantom_nocturne: 'phantom', striker: 'vulcan', commander: 'vulcan',
+  storm_blaze: 'storm', storm_zenith: 'guardian', vulcan_meteor: 'vulcan', phantom_nocturne: 'phantom', striker: 'vulcan', commander: 'vulcan', clock_tinker: 'vulcan_titan',
   // 抹消したキャラ → もとの職業
   ...Object.fromEntries(RETIRED_OLD_ART.map((id) => [id, TANKS[id].base ?? id])),
 };

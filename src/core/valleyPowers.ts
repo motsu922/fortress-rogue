@@ -54,11 +54,27 @@ export class ValleyPowers extends ValleyEffects {
     return '';
   }
   /** 技のエネルギー。技ごとの待ち時間の戦闘では0 */
-  price(h:Hero,i:number) { return this.g.energy===undefined ? 0 : energyOf(h.def.id,h.def.kit!.moves[i]).cost; }
+  price(h:Hero,i:number) {
+    if(this.g.energy===undefined) return 0;
+    const m=h.def.kit!.moves[i], f=h.fx;
+    const base=h.def.id==='gambler' && m.w.id==='rail' ? f.luck ?? energyOf(h.def.id,m).cost : energyOf(h.def.id,m).cost;
+    const off=f.meal+(h.def.id==='crimson_sword' && h.hp<=h.maxHp*QUIRK.rage.hp ? QUIRK.rage.off : 0);
+    return off ? Math.max(1,base-off) : base;
+  }
+  /** 仲間1人だけに渡す技（弁当）。エネルギー制の戦闘だけ（DECISIONS 734） */
+  private gift(h:Hero,m:ValleyMove) { return this.g.energy!==undefined && h.def.id==='porter' && !!m.w.warhead.buff; }
+  /** 渡す相手：狙った所にいちばん近い仲間。おまかせなら、技のコストが高い仲間 */
+  private receiver(h:Hero,at?:Point) {
+    const mates=this.live().filter(a=>a!==h);
+    if(at) return mates.sort((a,b)=>gap2(a,at)-gap2(b,at))[0] as Hero|undefined;
+    const worth=(a:Hero)=>Math.max(0,...a.def.kit!.moves.map((m,i)=>i && m.power>0 ? this.price(a,i) : 0))-(a.fx.meal ? 20 : 0);
+    return mates.sort((a,b)=>worth(b)-worth(a))[0] as Hero|undefined;
+  }
   /** 技1回の威力のめやす（防御に合う相手を選ぶため） */
   blow(h:Hero,i:number) { const m=h.def.kit!.moves[i]; return m.power*(this.g.energy===undefined ? 1 : energyOf(h.def.id,m).power*this.g.skillPower); }
   aim(h:Hero,i:number,at?:Point) {
     const m=h.def.kit!.moves[i], w=m.w;
+    if(this.gift(h,m)) return pos(this.receiver(h,at)??h);
     if(w.cast==='rescue') return pos(lowest(this.live().filter(t=>t!==h))??h);
     if(isSelf(m)) return pos(h);
     const aid=w.warhead.heal || w.warhead.buff || w.warhead.zone?.kind==='heal';
@@ -71,6 +87,7 @@ export class ValleyPowers extends ValleyEffects {
   /** 指示された技がオートの狙いで届く距離。相手が要らない技は Infinity（DECISIONS 721） */
   reachOf(h:Hero,i:number) {
     const m=h.def.kit!.moves[i],w=m.w,a=w.warhead;
+    if(this.gift(h,m)) return Infinity;
     if(w.cast==='hail') return radiusFor(m);
     if(w.cast==='wrathBurst'||w.cast==='soulChain') return a.blastRadius;
     if(isSelf(m)||a.heal||a.buff||a.zone?.kind==='heal') return Infinity;
@@ -108,6 +125,11 @@ export class ValleyPowers extends ValleyEffects {
       if(w.id==='powder_keg' && !this.fields.some(f=>f.kind==='keg'&&f.h===h)) priority=6;
       if(a.bloom && !this.g.enemies.some(e=>onField(e) && this.debuffs(e))) continue;
       if(a.ammoMod && this.live().some(t=>t.fx.ammo)) continue;
+      if(this.gift(h,m) && (!this.receiver(h) || this.live().some(t=>t.fx.meal))) continue;
+      // 決闘中はかけ直さず、狙撃の分をためる。改造薬は、狙っている相手の防御に合う方を使う（DECISIONS 734）。
+      if(a.duel && e!==undefined && h.fx.duel) continue;
+      if(a.ammoMod && e!==undefined) priority=a.ammoMod.parts.some(p=>p.kind==='homing')===['plate','hide'].includes(target.stats.armor?.kind??'') ? 9 : 2;
+      if(h.def.id==='gambler' && w.id==='rail' && this.price(h,i)>QUIRK.dice.auto) continue;
       if(w.cast==='encore' && !this.live().some(t=>t!==h&&t.fx.last>=0)) continue;
       if(w.cast==='familiarBoost' && !this.pets.length) continue;
       if(w.warhead.turret && this.pets.some(p=>p.h===h)) continue;
@@ -118,7 +140,7 @@ export class ValleyPowers extends ValleyEffects {
       if(e!==undefined) {
         // 待ち時間が無いので、張ったままの盾や同じ技をくり返さない。
         if((w.teamShield||a.shield) && this.live().every(t=>t.fx.barrier>0)) continue;
-        if(h.fx.last===i) priority-=4;
+        if(h.castSlot===i) priority-=4;
       }
       if(priority>score) {score=priority;choice=i;}
     }
@@ -176,15 +198,16 @@ export class ValleyPowers extends ValleyEffects {
     if(this.g.energy!==undefined) {
       if(this.g.energy<this.price(h,i)) return false;
       full=this.g.energy>=ENERGY.max;
-      this.g.energy-=this.price(h,i);
-      const c=ENERGY.cast, m=h.def.kit!.moves[i], to=this.aim(h,i,at), left=c.windup[this.price(h,i)>=c.big ? 1 : 0];
+      const paid=this.price(h,i);
+      this.g.energy-=paid; h.fx.meal=0;
+      const c=ENERGY.cast, m=h.def.kit!.moves[i], to=this.aim(h,i,at), left=c.windup[energyOf(h.def.id,m).cost>=c.big ? 1 : 0];
       h.face=Math.sign(to.x-h.x)||h.face;
       h.pending=undefined; h.swing=0; h.castSlot=i;
       const by=this.comboFor(h), count=by.length ? this.g.tied!.count+1 : 1;
       this.g.tied={last:h.index,by:[...(by.length ? this.g.tied!.by.filter(n=>n!==h.index) : []),h.index],count,until:this.g.time+left+this.window(h)};
-      h.charge={slot:i,left,max:left,full,at,foe,manual:this.g.manualNow,by,count};
+      h.charge={slot:i,left,max:left,full,paid,at,foe,manual:this.g.manualNow,by,count};
       h.skills++;
-      this.g.events.push({kind:'cast',...to,n:this.price(h,i),color:m.color,from:pos(h,36),helper:h.index,skillName:m.name});
+      this.g.events.push({kind:'cast',...to,n:paid,color:m.color,from:pos(h,36),helper:h.index,skillName:m.name});
       return true;
     }
     return this.fireSkill(h,i,at);
@@ -192,6 +215,7 @@ export class ValleyPowers extends ValleyEffects {
   /** 溜めの間に狙いを選べる相手。自分中心・全員への技は選べない（DECISIONS 728） */
   picks(h:Hero):'foe'|'mate'|undefined {
     const m=h.charge && h.def.kit!.moves[h.charge.slot];
+    if(m && this.gift(h,m)) return this.receiver(h) && 'mate';
     if(!m || isSelf(m) || m.w.cast==='rescue' || m.w.teamShield || m.w.volleyMult || m.w.bannerCall || m.w.lifeFlame) return;
     const a=m.w.warhead;
     return a.heal||a.buff||a.zone?.kind==='heal' ? 'mate' : 'foe';
@@ -227,7 +251,7 @@ export class ValleyPowers extends ValleyEffects {
       if(far>0) this.moveTo(h,{x:h.x+(e.x-h.x)*go,depth:h.depth+(e.depth-h.depth)*go,z:0});
     }
     const at=this.goal(h); h.charge=undefined; h.tie=undefined;
-    if(this.reason(h,c.slot)) { this.g.gainEnergy(this.price(h,c.slot)); return; }
+    if(this.reason(h,c.slot)) { this.g.gainEnergy(c.paid); return; }
     if(this.g.tied?.last===h.index) this.g.tied.until=this.g.time+this.window(h);
     if(c.by.length) {
       h.tie=this.g.links.tie(h,m,c.by);
@@ -258,6 +282,7 @@ export class ValleyPowers extends ValleyEffects {
     const travel=!slow ? drop ? .32 : .16 : drop ? c.meteor : cap(gap2(h,to)/c.speed,c.lo,c.hi);
     if(!slow) h.skills++;
     else this.g.events.push({kind:'launch',...to,n:flies ? travel : 0,color:m.color,from,helper:h.index,radius:radiusFor(m),foe,technique:w.id,heroArt:m.art});
+    this.tune(h,m,this.shoots(m));
     const mates=this.live();
     const emit=()=>this.fx(m,to,radiusFor(m)*2,from);
     const others=mates.filter(t=>t!==h).sort((a,b)=>b.fx.last-a.fx.last);
@@ -344,6 +369,7 @@ export class ValleyPowers extends ValleyEffects {
       emit();
     } else if(w.hideSelf) {
       h.fx.hidden=TURN;
+      if(slow) h.fx.ambush=true;
       this.heal(h,h,h.maxHp*coverHeal(m.level)); this.boost(h,1.15);
       this.g.emit('evade',h,h.face,m.color);
     } else if(w.lifeFlame) {
@@ -375,16 +401,29 @@ export class ValleyPowers extends ValleyEffects {
       }
       emit();
     } else if(w.carry) {
-      const t=others.sort((a,b)=>gap2(a,h)-gap2(b,h))[0];
+      // エネルギー制では、前で戦う仲間を選んで投げ、着地した所の敵を止める（DECISIONS 734）。
+      const t=others.sort((a,b)=>(slow ? +(b.def.basic==='slash')-+(a.def.basic==='slash') : 0) || gap2(a,h)-gap2(b,h))[0];
       this.moveTo(t,to);this.boost(t,1+.3*m.scale);this.fx(m,t,90,from);
+      if(slow) {
+        t.evade=Math.max(t.evade,.7);
+        for(const e of this.foes(t,QUIRK.toss.radius)) {
+          this.g.strike(e,h,h.def.power*QUIRK.toss.power*this.casting,true,undefined,m);
+          this.g.stun(e,QUIRK.toss.stun);
+        }
+      }
     } else if(a.heal || a.buff || a.ammoMod) {
       const r=radiusFor(m);
-      for(const t of mates.filter(t=>gap2(t,to)<=r)) {
+      const one=this.gift(h,m) ? this.receiver(h,to) : undefined;
+      // 改造薬は、自分以外の全員が受け取り、最初に攻撃技を出した1人が使う（DECISIONS 734）
+      const next=!!a.ammoMod && this.g.energy!==undefined;
+      for(const t of one ? [one] : next ? mates.filter(t=>t!==h) : mates.filter(t=>gap2(t,to)<=r)) {
         if(a.heal) {
           const bonus=d.statSkill?.kind==='targetMaxHp'?t.maxHp*d.statSkill.mult:0;
           this.heal(h,t,(a.heal.amount+bonus)*m.scale*.62);
         }
         if(a.ammoMod) t.fx.ammo=a.ammoMod.parts.map(p=>({...p,value:p.kind==='power'?p.value*m.scale:p.value}));
+        if(a.ammoMod) t.fx.ammoBy=h.index;
+        if(one && a.buff) t.fx.meal=QUIRK.lunch;
         if(a.buff) {
           const b=a.buff;
           this.boost(t,(1+(b.attack-1)*m.scale)*(t.hp<=t.maxHp*.5?d.lowHpBuff??1:1),b.actions);
@@ -469,6 +508,14 @@ export class ValleyPowers extends ValleyEffects {
     else h.wait[i]=cd;
     return true;
   }
+  /** 改造薬の後、最初に出た仲間の攻撃技。使ったらほかの仲間の分も消える。弾の技は弾ごと変わり、ほかの技は威力が上がる。防御への効きはどの技でも同じ（DECISIONS 734） */
+  private tune(h:Hero,m:ValleyMove,shot:boolean) {
+    const parts=this.g.energy===undefined ? undefined : h.fx.ammo;
+    if(!parts || !m.power) return;
+    const split=parts.some(p=>p.kind==='scatter');
+    h.fx.tuned={move:m,by:h.fx.ammoBy??h.index,hits:split ? QUIRK.mod.hits : 1,pierce:!split,mult:QUIRK.mod[shot ? 'shot' : split ? 'split' : 'aim'],until:this.g.time+4};
+    for(const a of this.g.heroes) if(a!==h || !shot) a.fx.ammo=undefined;
+  }
   private shoots(m:ValleyMove) {
     const w=m.w;
     return !!(w.split || w.volley || w.bounce) || ['rail','bullet_pierce','puppet_thread','thunder_spear'].includes(w.id);
@@ -517,7 +564,9 @@ export class ValleyPowers extends ValleyEffects {
     const n=w.volley?.count??w.split?.count??1;
     const delta=(w.volley?.angleStep??(w.split?w.split.spreadDeg/(n-1):0))*Math.PI/180;
     const angle=Math.atan2((to.depth??0)-from.depth,to.x-from.x), length=Math.max(1,gap2(from,to));
-    const ammo=h.fx.ammo;h.fx.ammo=undefined;
+    // エネルギー制では、通常攻撃で改造薬を使ってしまわない（DECISIONS 734）。
+    const keep=this.g.energy!==undefined && m===normal(h);
+    const ammo=keep ? undefined : h.fx.ammo;if(!keep) h.fx.ammo=undefined;
     for(let j=0;j<n;j++) {
       const shoot=()=>{
         const dir=angle+delta*(j-(n-1)/2);
@@ -543,6 +592,11 @@ export class ValleyPowers extends ValleyEffects {
     if(this.g.energy!==undefined && draw?.auto && h.cooldown<h.def.interval) { weight=ENERGY.basic.keep*h.def.interval/h.cooldown; h.cooldown=h.def.interval; }
     h.swing=Math.min(h.cooldown,.29);h.casting=false;
     const roll=w.dice?this.g.random.int(1,6):0;
+    if(roll && h.def.id==='gambler' && this.g.energy!==undefined) {
+      h.fx.luck=QUIRK.dice.cost[roll-1];
+      if(roll===6) this.g.quirk(h,QUIRK.dice.six);
+    }
+    if(h.fx.ambush) { h.fx.ambush=false; h.fx.sneak=this.g.time+.5; }
     const power=(draw?.damage??m.power)*weight*this.begin(h,m,0)*(roll?roll/3.5:1);
     if(roll===1) { this.g.emit('dirt',from,65); return; }
     if(roll===6) h.cooldown=.12;
@@ -570,7 +624,7 @@ export class ValleyPowers extends ValleyEffects {
     } else if(draw && (draw.kind==='orb' || draw.kind==='arrow')) {
       // 弓と魔法は山なり（DECISIONS 717）。着地点で当たり、岩を越える。
       const count=w.volley?.count??1;
-      const ammo=h.fx.ammo; h.fx.ammo=undefined;
+      const keep=this.g.energy!==undefined, ammo=keep ? undefined : h.fx.ammo; if(!keep) h.fx.ammo=undefined;
       for(let j=0;j<count;j++) {
         const dd=(j-(count-1)/2)*(w.volley?.angleStep??0)*.15;
         const orb={...draw,to:{...draw.to,depth:cap(draw.to.depth+dd*30,VALLEY.front,VALLEY.back)}};

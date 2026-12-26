@@ -335,7 +335,8 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
       width(el.querySelector('i')!, h.hp / h.maxHp);
     });
     byId('stage').classList.toggle('danger', !!g.boss);
-    setText(byId('place'), g.boss ? g.bossName + '　' + Math.ceil(g.boss.hp * 100 / g.boss.maxHp) + '%' : stage?.name ?? '風車の丘');
+    // ストーリーの戦闘は、残りの敵の数だけ。ボスのHPは頭上に出す（DECISIONS 735）
+    setText(byId('place'), valley ? '残り ' + (g.enemies.length - g.kills) + '/' + g.enemies.length + '体' : g.boss ? g.bossName + '　' + Math.ceil(g.boss.hp * 100 / g.boss.maxHp) + '%' : stage?.name ?? '風車の丘');
     const ratio = g.travel / (stage?.end ?? GATES[1].x);
     width(byId('route').querySelector('i')!, g.boss ? g.boss.hp / g.boss.maxHp : ratio);
     byId('route').querySelector('span')!.style.left = roundPercent(ratio);

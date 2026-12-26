@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HERO_LIST, TANK_LIST, TANKS } from '../src/data/tanks';
 import { poolOf } from '../src/meta/gacha';
-import { sanitizeSave } from '../src/meta/collection';
+import { newSave, sanitizeSave } from '../src/meta/collection';
 
 describe('7-class roster', () => {
   it('offers the eight reference classes in order, (the swordsman was merged into the knight)', () => {
@@ -73,3 +73,13 @@ describe('描き直して復活したキャラ', () => {
   });
 });
 
+
+it('廃止したネジは召喚にも一覧にも出ず、持っていた分は経験値を保ってテオ（SR なので★4から）になる（DECISIONS 734）', () => {
+  expect(HERO_LIST.some((t) => t.id === 'clock_tinker')).toBe(false);
+  const save = newSave();
+  save.units.push({ uid: 'u900', tank: 'clock_tinker', xp: 777, stars: 3, skills: {} });
+  const s = sanitizeSave(JSON.parse(JSON.stringify({ ...save, starRule: 2 })));
+  expect(s.units.find((u) => u.uid === 'u900')).toMatchObject({ tank: 'vulcan_titan', stars: 4 });
+  expect(s.units.find((u) => u.uid === 'u900')!.xp).toBeGreaterThan(0);
+  expect(s.units.some((u) => u.tank === 'clock_tinker')).toBe(false);
+});

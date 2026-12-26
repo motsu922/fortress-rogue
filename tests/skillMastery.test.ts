@@ -45,7 +45,7 @@ describe('スキルLv5', () => {
   });
 
   it('コントロールは指示時だけ追加射撃。フローラは花粉拡大と開花短縮', () => {
-    for (const [hero, id] of [['marionetta', 'grand_finale'], ['clock_tinker', 'tune_up'], ['anemone', 'puppet_guard']] as const) {
+    for (const [hero, id] of [['marionetta', 'grand_finale'], ['anemone', 'puppet_guard']] as const) {
       const b = stage(hero, { [id]: 5 });
       const t = b.tanks[0];
       const volley = b.commandVolley(t, b.weaponFor(t, id));

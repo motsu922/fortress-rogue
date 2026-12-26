@@ -49,7 +49,7 @@ test('ストーリーの会話→編成→途中離脱→見下ろしで勝利�
   await go('Title');
   await tap(page,'Story','dialogue-skip');
   await tap(page,'Select','sortie');
-  await expect(page.locator('#place')).toContainText('1-1');
+  await expect(page.locator('#place')).toHaveText(/^残り \d+\/\d+体$/);
   await expect(page.locator('.member b')).toHaveText(['ミント','アルト','ノエル']);
   await expect(page.locator('.member small')).toHaveText(['Lv.1','Lv.1','Lv.1']);
   const initial = await read(page);

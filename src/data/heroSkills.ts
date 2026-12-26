@@ -160,9 +160,6 @@ export const HERO_SKILLS: Partial<Record<TankId, Kit>> = {
   porter: {play:'味方を鼓舞し、接近したい仲間を敵のそばへ運ぶ', counter:'着地先に炎や氷の場を置く', skills:{
     normal:shot(249), rally:area(115,1), ally_throw:{cd:1,shield:.12},
   }},
-  clock_tinker: {play:'ぜんまい兵を先に置き、整備で兵と仲間を守る', counter:'兵が増える前に本体か兵を集中攻撃する', skills:{
-    tin_soldier:turret(.56), tune_up:{},
-  }},
   zakar: {play:'開幕から冥府の兵と攻め、竜群で横一列を弱らせる', counter:'天井を使い、同じ場所に留まらない', skills:{
     normal:{}, meteor:{cd:1}, airstrike:raid(171,2,36),
   }},

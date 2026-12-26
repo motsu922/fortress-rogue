@@ -37,9 +37,15 @@ export interface HeroState {
   /** 癒しの祝福（遠征）の次の回復までの秒数 */
   blessWait:number;
   undying?:{owner:number;scale:number}; saved?:boolean;
+  /** 弁当で次の技から引くコスト、サイコロで決まった大穴狙いのコスト（DECISIONS 734） */
+  meal:number; luck?:number;
+  /** 改造薬をくれたテオと、改造した技（当たりが終わるまで） */
+  ammoBy?:number; tuned?:{move:ValleyMove;by:number;hits:number;pierce:boolean;mult:number;until:number};
+  /** 隠れ身の後の一撃を背後からとする。sneak はその一撃が当たる間、backAt は次に癖が働く時刻 */
+  ambush?:boolean; sneak:number; backAt:number;
 }
 export const heroState=():HeroState=>({barrier:0,barrierBy:-1,barrierTime:0,entryReady:0,hidden:0,wrath:0,endured:false,twin:false,
-  boost:1,actions:0,blast:1,last:-1,nextAuto:0,coverTime:0,petBuff:1,petTime:0,decoy:0,storedLoss:0,blessWait:TURN});
+  boost:1,actions:0,blast:1,last:-1,nextAuto:0,coverTime:0,petBuff:1,petTime:0,decoy:0,storedLoss:0,blessWait:TURN,meal:0,sneak:0,backAt:0});
 export interface EnemyState {
   sleep:number; wake:number; root:number; magnet:number; mark:number; markOwner?:number;
   soul?:{owner:number;time:number};
@@ -189,7 +195,7 @@ export class ValleyEffects {
     if(f.sleep && !m?.w.warhead.bloom) { raw*=f.wake; f.sleep=0; }
     if(f.mark && !m?.w.warhead.bloom && f.markOwner!==h.index) { raw*=1+f.mark; f.mark=0; }
     if(!m) return raw;
-    const w=m.w,wh=w.warhead;
+    const w=m.w,wh=w.warhead,f0=h.fx;
     if(d.wrath && h.fx.wrath && w.cast!=='wrathBurst') { raw+=h.fx.wrath; h.fx.wrath=0; }
     if(h.fx.duel?.e===e) raw*=h.fx.duel.mult;
     if(d.preyHunt) h.fx.prey=e;
@@ -201,7 +207,10 @@ export class ValleyEffects {
     if(w.id==='stab') {
       if(d.rangedHunt && e.stats.reach>=300) raw*=d.rangedHunt;
       if(d.stabEffect?.kind==='slow') this.g.links.slow(e,.32);
-      if(d.stabEffect?.kind==='backstab' && h.face===e.face) raw*=d.stabEffect.mult;
+      if(d.stabEffect?.kind==='backstab' && (h.face===e.face || this.g.time<f0.sneak)) {
+        raw*=d.stabEffect.mult;
+        if(h.def.id==='phantom' && this.g.time>=f0.backAt) { f0.backAt=this.g.time+QUIRK.back.wait; this.g.quirk(h,QUIRK.back.gain); }
+      }
       if(d.hitRefundMove) h.dash=Math.max(0,h.dash-d.hitRefundMove/100);
     }
     if(wh.root) f.root=TURN*1.35;
@@ -219,6 +228,7 @@ export class ValleyEffects {
   }
   slain(e:Enemy,by?:Hero) {
     if(by?.hp && by.def.id==='storm') this.g.quirk(by,QUIRK.kill);
+    for(const h of this.live()) if(h.fx.duel?.e===e) { h.fx.duel=undefined; if(h.def.id==='phantom_mirage') this.g.quirk(h,QUIRK.duel); }
     const run=by?.def.run;
     if(by?.hp && run) {
       if(run.killHeal) this.heal(by,by,by.maxHp*run.killHeal,true);

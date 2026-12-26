@@ -93,7 +93,6 @@ export const HERO_SHOTS: Partial<Record<TankId, HeroShot>> = {
   // 音符
   harmonia: { thing: '音符', fx: 'note', len: 20, colors: [0xffd860, 0xff8ad8] },
   // 歯車と糸
-  clock_tinker: { thing: 'ねじ', fx: 'gear', len: 12, spin: 'fast', colors: [0xd8a840, 0xfff0b0] },
   anemone: { thing: '糸巻き', fx: 'gear', len: 13, spin: 'slow', colors: [0xff5a5a, 0xd8a840] },
   marionetta: { thing: '金の糸がついた小さな人形', fx: 'gear', len: 22, colors: [0xffd860, 0xff4a6a] },
   // 岩の破片

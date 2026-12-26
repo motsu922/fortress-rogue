@@ -20,7 +20,7 @@ export const NINJAS: readonly TankId[] = ['shino', 'phantom', 'cat_blades'];
 // 順番はティア測定時に各英雄で比較枠と異なる最初の組を選ぶため固定。
 export const TEAM_EXAMPLES: readonly { members: readonly [TankId, TankId, TankId]; text: string }[] = [
   { members: ['flower_fairy', 'smoke_alchemist', 'frost_witch'], text: '毒・眠り・凍結などを重ね、開花で敵全員を攻撃' },
-  { members: ['abyss_knight', 'clock_tinker', 'marionetta'], text: '影や使い魔を整備して一斉射撃' },
+  { members: ['abyss_knight', 'anemone', 'marionetta'], text: '影や使い魔をそろえて一斉射撃' },
   { members: ['seraph_knight', 'crimson_sword', 'storm_dragoon'], text: '守りの羽をもらって前線へ飛び込む' },
   { members: ['olga', 'firework_maker', 'magnet_tinker'], text: '敵を集め、師の教えで花火を大きく' },
   { members: ['life_mage', 'flag_captain', 'seraph_knight'], text: '聖域と旗で連続行動を支える' },
@@ -35,7 +35,7 @@ export const TEAM_EXAMPLES: readonly { members: readonly [TankId, TankId, TankId
   { members: ['phantom_mirage', 'shadow_hunter', 'twilight_priest'], text: '足を止めて攻撃を強め、狙撃する' },
   { members: ['medic', 'dragonblood', 'baldo'], text: '守りを固めて逆鱗をため、回復' },
   { members: ['elf_archer', 'storm', 'guardian'], text: '足場と盾を作り、弓の射線を確保' },
-  { members: ['anemone', 'clock_tinker', 'marionetta'], text: 'からくりを一斉に強化' },
+  { members: ['anemone', 'marionetta', 'zakar'], text: '使い魔と冥府の兵を並べ、号令で一斉射撃' },
   { members: ['sakura_miko', 'firework_maker', 'star_princess'], text: '桜の加護で花火と星を散らす' },
   { members: ['glen', 'powder_alchemist', 'smoke_alchemist'], text: '火の海で火竜化、毒をまいた敵に引火' },
   { members: ['setsuna', 'frost_witch', 'flower_fairy'], text: '凍る大地で白狼化、凍結とスロウに開花' },

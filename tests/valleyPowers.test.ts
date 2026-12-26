@@ -62,7 +62,7 @@ it('全英雄の育成済みパッシブと本人の技が揃い、開放条件�
     advance(g,1.3);
     expect([h.x,h.depth,h.damage,h.hp,...g.enemies.map(e=>e.hp)].every(Number.isFinite),d.id).toBe(true);
   }
-  expect([count,passives]).toEqual([121,37]);
+  expect([count,passives]).toEqual([119,36]);
 });
 
 it('ミントの通常攻撃は間隔を空けた3射。頭に命中してもボスは一撃必殺の対象外',()=>{

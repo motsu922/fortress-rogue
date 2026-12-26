@@ -1,7 +1,7 @@
 import { STYLES, STYLE_IDS, type BattleStyle } from '../data/battleStyles';
 import type { Point, ScrollBattle } from '../core/scrollBattle';
 import type { ValleyMove } from '../data/valleyKit';
-import { ENERGY, QUIRKS, energyOf } from '../data/valleyEnergy';
+import { ENERGY, NOTES, QUIRKS, energyOf } from '../data/valleyEnergy';
 import { linkFor, linkShort } from '../data/links';
 import { waitFor } from '../core/valleyPowers';
 
@@ -108,7 +108,7 @@ export class CommandBar {
       const d = this.hold;
       if (d?.pointer !== e.pointerId) return;
       // 場所を狙えるのは今すぐ使える技だけ。予約の間に敵も味方も動くため。
-      d.out = d.y - e.clientY > window.innerHeight * OUT && !this.o.battle().powers.reason(h(), slot) && (this.o.battle().energy ?? 0) >= cost;
+      d.out = d.y - e.clientY > window.innerHeight * OUT && !this.o.battle().powers.reason(h(), slot) && (this.o.battle().energy ?? 0) >= this.o.battle().powers.price(h(), slot);
       this.aim = d.out ? this.o.battle().powers.aim(h(), slot, this.o.ground(e)) : undefined;
     };
     el.onpointerup = e => {
@@ -173,7 +173,7 @@ export class CommandBar {
     if (reading && this.detail.hidden) {
       const h = g.heroes[d.hero], m = h.def.kit!.moves[d.slot], r = energyOf(h.def.id, m), link = linkFor(h.def.id, h.def.base);
       this.detail.replaceChildren(make('b', h.def.name + '　' + m.name + ' Lv' + m.level), make('em', 'エネルギー ' + g.powers.price(h, d.slot) + '　' + r.name + '：' + r.info),
-        make('p', energyText(m.w.description)),
+        make('p', energyText(m.w.description) + (NOTES[h.def.id + ':' + m.w.id] ?? '')),
         ...(link ? [make('em', 'コンボで次の仲間の技に乗る効果：' + link.name + '（' + linkShort(link) + '）')] : []),
         ...(QUIRKS[h.def.id] ? [make('em', h.def.name + 'の癖：' + QUIRKS[h.def.id])] : []),
         make('small', '短く押すと指示　・　戦場へ引っ張ると場所を狙える'));
@@ -211,6 +211,16 @@ export class CommandBar {
         const seconds = waitFor(h, k.slot);
         const reason = !h.hp ? '' : seconds > 0 ? String(Math.ceil(seconds)) : g.powers.reason(h, k.slot);
         const queued = h.order?.slot === k.slot;
+        // 弁当・サイコロ・背水でコストが動く（DECISIONS 734）。いつもより安い間は緑、高い間は赤。
+        const cost = g.powers.price(h, k.slot);
+        if (cost !== k.cost) {
+          k.cost = cost;
+          text(k.el.querySelector('i')!, String(cost));
+          k.el.setAttribute('aria-label', h.def.name + 'に' + h.def.kit!.moves[k.slot].name + 'を指示　エネルギー' + cost);
+        }
+        const list = energyOf(h.def.id, h.def.kit!.moves[k.slot]).cost;
+        k.el.classList.toggle('cheap', cost < list); k.el.classList.toggle('dear', cost > list);
+        k.el.classList.toggle('mod', !!h.fx.ammo && h.def.kit!.moves[k.slot].power > 0);
         const lack = Math.ceil(k.cost + (h.hp ? kept(h, k.slot) : 0) - energy);
         const poor = lack > 0;
         k.el.disabled = !h.hp;

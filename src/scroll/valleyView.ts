@@ -635,7 +635,7 @@ export class ValleyView extends MeadowView {
       if (!hero && b.stats.ai === 'shield' && b.hp) this.guardMark(b, p);
       if (!hero && b.stats.armor && b.hp) this.armorMark(b, p);
       if (!hero && b.hp && (b.broken > 0 || (b.stun ?? 0) > 0 || g.omens.now?.e === b)) this.omenMark(g, b, p);
-      if (!hero && b.mid && b.hp) this.midMark(g, b, p);
+      if (!hero && (b.mid || b.boss) && b.hp) this.midMark(g, b, p);
       if (!hero && b.boss) this.magic.mouthFlare(this.fx);
     }
   }
@@ -769,21 +769,21 @@ export class ValleyView extends MeadowView {
       c.restore();
     }
   }
-  /** 中ボスの頭上：名前とHP。構えの間は、崩すまでの残り（水色） */
+  /** 中ボスとボスの頭上：名前とHP。構えの間は、崩すまでの残り（水色） */
   private midMark(g: ScrollBattle, e: ScrollBattle['enemies'][number], p: { x: number; y: number; k: number }) {
     const c = this.ctx, m = g.mids.now?.e === e && !g.mids.now.go ? g.mids.now : undefined;
-    const x = round(p.x), y = round(Math.max(196, p.y - 150*p.k)), W = 150;
+    const x = round(p.x), y = round(Math.max(e.boss ? 120 : 196, p.y - (e.boss ? 285 : 150)*p.k)), W = e.boss ? 230 : 150;
     const bar = (dy: number, h: number, f: number, col: string) => {
       c.fillStyle = '#1e0f14'; c.fillRect(x-W/2-3, y+dy-3, W+6, h+6);
       c.fillStyle = '#5a3348'; c.fillRect(x-W/2, y+dy, W, h);
       c.fillStyle = col; c.fillRect(x-W/2, y+dy, round(W*clamp(f,0,1)), h);
     };
     c.save();
-    bar(0, 9, e.hp/e.maxHp, e.mid!.angry ? '#ff5a3c' : '#ffb03c');
+    bar(0, 9, e.hp/e.maxHp, e.mid?.angry ? '#ff5a3c' : '#ffb03c');
     if (m) bar(14, 6, 1 - m.got/m.need, '#7fe3ff');
     c.font = this.face.replace('$', '19'); c.textAlign = 'center'; c.textBaseline = 'bottom';
     c.lineWidth = 5; c.strokeStyle = '#2a1222'; c.fillStyle = m ? '#ffd27a' : '#fff0d0';
-    const text = m ? '！'+midMove(m.move).name : MID_BOSS[e.mid!.id].name;
+    const text = m ? '！'+midMove(m.move).name : e.mid ? MID_BOSS[e.mid.id].name : g.bossName;
     c.strokeText(text, x, y-5); c.fillText(text, x, y-5);
     c.restore();
   }

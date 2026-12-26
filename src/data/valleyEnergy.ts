@@ -76,6 +76,13 @@ const SKILLS: Record<string, { role: Role; cost: number }> = {
   'storm:bouncer': { role: 'rush', cost: 2 }, 'storm:split': { role: 'sweep', cost: 4 },
   'vulcan:thunder': { role: 'sweep', cost: 5 }, 'vulcan:meteor': { role: 'pierce', cost: 9 },
   'medic:repair': { role: 'guard', cost: 4 }, 'medic:holy': { role: 'sweep', cost: 5 },
+  // 2組目の6人（DECISIONS 734）
+  'crimson_sword:crimson_slash': { role: 'rush', cost: 3 }, 'crimson_sword:flame_wave': { role: 'sweep', cost: 4 },
+  'phantom:snare': { role: 'bind', cost: 2 }, 'phantom:ambush': { role: 'guard', cost: 3 },
+  'phantom_mirage:duel_shot': { role: 'bind', cost: 4 }, 'phantom_mirage:rail': { role: 'pierce', cost: 8 },
+  'vulcan_titan:mod_scatter': { role: 'aid', cost: 4 }, 'vulcan_titan:mod_homing': { role: 'aid', cost: 3 },
+  'gambler:bouncer': { role: 'rush', cost: 3 }, 'gambler:rail': { role: 'pierce', cost: 5 },
+  'porter:rally': { role: 'aid', cost: 2 }, 'porter:ally_throw': { role: 'bind', cost: 3 },
 };
 /** 役割を決めた技だけ、その役割 */
 export const roleOf = (hero: string, m: ValleyMove): Role | undefined => SKILLS[hero + ':' + m.w.id]?.role;
@@ -85,11 +92,37 @@ export const QUIRKS: Record<string, string> = {
   storm: 'とどめを刺すと、エネルギー＋1',
   vulcan: '満タンから撃つ隕石は、威力1.3倍',
   medic: 'HP半分以下の仲間を技で癒すと、エネルギー＋1',
+  crimson_sword: '自分のHPが半分以下の間、技のコスト−1',
+  phantom: '背後から斬ると、エネルギー＋1（3秒に1回）。隠れ身の後の一撃は必ず背後から',
+  phantom_mirage: '決闘の相手が倒れると、エネルギー＋1',
+  vulcan_titan: '改造した技でとどめを刺すと、エネルギー＋1',
+  gambler: 'サイコロを振るたびに「大穴狙い」のコストが変わる。大きい目ほど安く、6の目ならエネルギー＋2',
+  porter: '弁当を食べた仲間は、次の技のコスト−3',
+};
+/** 見下ろし戦闘だけの効き方。技の説明の後ろに足す（DECISIONS 734） */
+export const NOTES: Record<string, string> = {
+  'phantom:ambush': '次の一撃は必ず背後からになる。',
+  'vulcan_titan:mod_scatter': '次に仲間が使う攻撃技に効く。甲殻を3倍削る。',
+  'vulcan_titan:mod_homing': '次に仲間が使う攻撃技に効く。重装と厚皮を無視する。',
+  'gambler:rail': 'コストは1〜9で変わるが、威力は同じ。',
+  'porter:rally': '食べるのは仲間1人。',
+  'porter:ally_throw': '着地した所の敵にダメージを与え、1秒スタンさせる。',
 };
 export const QUIRK = {
   /** アルト：最大HPのこの割合ぶん、仲間へのダメージを受け止めるごとに＋1 */
   guard: { per: .08 },
   kill: 1, meteor: 1.3, rescue: 1,
+  /** カイエン：HPがこの割合以下で技が安くなる */
+  rage: { hp: .5, off: 1 },
+  /** レン：背後からの一撃。続けて数えない秒数 */
+  back: { gain: 1, wait: 3 },
+  duel: 1,
+  /** テオ：改造した技の威力（弾の技／ほかの技に分裂／ほかの技に追尾）、甲殻への手数の倍率、とどめで得る量 */
+  mod: { shot: 1.3, split: 2, aim: 1.6, hits: 3, gain: 1 },
+  /** ラッキ：出目（1〜6）ごとの大穴狙いのコスト、6の目で得る量、おまかせが使うコストの上限 */
+  dice: { cost: [9, 8, 6, 5, 3, 1], six: 2, auto: 5 },
+  /** ゴンザ：弁当で引くコスト。仲間投げの着地の威力（通常攻撃の倍率）・スタンの秒数・範囲 */
+  lunch: 3, toss: { power: 4, stun: 1, radius: 115 },
 } as const;
 
 /** 技のコストと、その分の威力の倍率・手数。威力はコストに比例させ、費用対効果を揃える。 */

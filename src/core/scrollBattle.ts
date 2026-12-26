@@ -15,7 +15,7 @@ import { flatRange, inSlash, isArc, planBasic, powerFor, type DrawnAttack } from
 import { TRIAL_FIELD } from '../data/valleySlopes';
 import { EMPTY_TERRAIN, liftAt, lineBlocked, pushOut, steer, wallAt } from './valleyTerrain';
 import { ARMOR, throughArmor } from '../data/foeArmor';
-import { ENERGY, energyOf } from '../data/valleyEnergy';
+import { ENERGY, energyOf, QUIRK } from '../data/valleyEnergy';
 import { STYLES, STYLE_FX, type BattleStyle } from '../data/battleStyles';
 import { BOSS_GAP, BOSS_MOVE, bossRotation, type BossMove } from '../data/bossMoves';
 
@@ -50,7 +50,7 @@ export interface Body extends Point {
   hp: number; maxHp: number; face: number; walking: boolean; hit: number;
   swing: number; casting: boolean; cooldown: number; dead: number;
 }
-export interface Charge { slot: number; left: number; max: number; full: boolean; at?: Point; foe?: Enemy; manual: boolean; by: number[]; count: number;
+export interface Charge { slot: number; left: number; max: number; full: boolean; paid: number; at?: Point; foe?: Enemy; manual: boolean; by: number[]; count: number;
   /** 溜めの間に選び直した狙い（仲間なら番号） */
   picked?: boolean; mate?: number }
 /** 続いているコンボ。last が最後に技を使った英雄、by が使った順（重複なし）、until までに次を使えばつながる */
@@ -456,6 +456,8 @@ export class ScrollBattle {
     if(raw<=0) return;
     const tie = !by?.length && h.tie && h.tie.move === move && this.time < h.tie.until ? h.tie : undefined;
     if (tie) { raw *= tie.mult; by = tie.by; }
+    const tuned = move && h.fx.tuned?.move === move && this.time < h.fx.tuned.until ? h.fx.tuned : undefined;
+    if (tuned) raw *= tuned.mult;
     raw *= STYLES[h.style].deal;
     const crit = this.random.next() < .13;
     const gear = h.def.gear;
@@ -463,14 +465,14 @@ export class ScrollBattle {
       + (distance(h,e) > 300 ? gear?.far ?? 0 : distance(h,e) < 135 ? gear?.near ?? 0 : 0);
     const full = Math.round(raw * (1+e.vuln) * (e.broken > 0 ? OMEN_RULE.weak : 1) * (1+bonus) * (1 + (this.level - 1) * .085) * (crit ? 1.6 : 1));
     const skill = this.energy !== undefined && !!move && move !== normal(h);
-    const armor = this.energy === undefined ? undefined : e.stats.armor;
+    const armor = this.energy === undefined || (tuned?.pierce && e.stats.armor?.kind !== 'shell') ? undefined : e.stats.armor;
     if (armor?.kind === 'shell') {
       // 散弾のように同じ瞬間に当たる弾は、何発でも1回と数える。
       if (this.time - (e.shellHit[h.index] ?? -1) < ARMOR.sameHit[skill ? 1 : 0]) return;
       e.shellHit[h.index] = this.time;
     }
     if (skill) { this.omens.hit(e, h, move, full); this.mids.hit(e, h, move, full); }
-    const amount = throughArmor(armor, full, skill ? energyOf(h.def.id, move).hits : this.energy !== undefined ? ENERGY.basic.shell : 1);
+    const amount = throughArmor(armor, full, skill ? energyOf(h.def.id, move).hits * (tuned?.hits ?? 1) : this.energy !== undefined ? ENERGY.basic.shell : 1);
     if (!amount) {
       // 重装に弾かれた：弱体の印は使わずに残す（DECISIONS 721）。
       e.hit = .05;
@@ -494,6 +496,7 @@ export class ScrollBattle {
     if (alive(e)) return;
     e.tell = 0;
     this.powers.slain(e,h);
+    if (tuned) this.quirk(this.heroes[tuned.by], QUIRK.mod.gain);
     e.killer = h.index;
     this.kills++; h.kills++;
     if (this.stage) {

@@ -9,7 +9,6 @@ const SETUP: Partial<Record<TankId, string>> = {
   flower_fairy: '弱体を2〜3個重ねて開花',
   marionetta: '撃てる使い魔を2体以上そろえて号令',
   anemone: '使い魔を置き、糸の守りで追撃',
-  clock_tinker: 'ぜんまい兵を置き、整備で追撃',
   magnet_tinker: '印を付けた敵を2体以上まとめて攻撃',
   powder_alchemist: '設置した爆薬樽を味方の爆風で起爆',
   dragonblood: '攻撃を受けて逆鱗をため、接近して解放',
