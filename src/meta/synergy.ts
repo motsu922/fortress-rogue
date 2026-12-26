@@ -82,7 +82,7 @@ function roleHint(support: TankDef, partner: TankDef): PartyHint | undefined {
   const gun = weapons.includes('bullet') || weapons.includes('bullet_pierce') || weapons.includes('rail');
   if (gun) {
     if (support.intercept) return { title: '護衛', text: support.name + 'に攻撃を肩代わりしてもらい、近くから銃で頭を狙う' };
-    if (support.weapons.includes('vine_wall')) return { title: '射線', text: '蔓の壁で敵弾を防ぎ、味方の銃弾は壁を通して撃つ' };
+    if (support.weapons.includes('vine_bind')) return { title: '足止め', text: '蔓縛りで群れを止めてから、銃で頭を狙う' };
     if (support.weapons.includes('root_arrow')) return { title: '狙撃', text: '影縫いの矢で移動を封じてから、銃で頭を狙う' };
   }
   if (support.weapons.includes('bulwark')) {

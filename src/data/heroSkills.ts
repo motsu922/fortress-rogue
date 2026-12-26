@@ -91,8 +91,8 @@ export const HERO_SKILLS: Partial<Record<TankId, Kit>> = {
   seraph_knight: {play:'味方の上を飛んで守り、救援か聖域で戦線を戻す', counter:'聖域の回復前に一人を集中攻撃する', skills:{
     seraph_leap:jump(365,590,.18), wing_rescue:shot(215,undefined,{radius:130}), sanctuary:{},
   }},
-  elf_archer: {play:'蔓の壁で直線を遮り、橋で射線を通す', counter:'壁の上から投げ込むか足元を削る', skills:{
-    normal:shot(257), vine_wall:shot(203,1), vine_bridge:shot(142,0),
+  elf_archer: {play:'蔓縛りで群れを止め、並んだ所を葉風の矢で射抜く', counter:'固まらず、直線に並ばない', skills:{
+    normal:shot(257), leaf_arrow:shot(300,2), vine_bind:shot(150,1),
   }},
   shadow_hunter: {play:'影渡りで横を取り、影縫いで逃げ道を断つ', counter:'影渡りの着地点を守り、味方を固めない', skills:{
     normal:shot(270), shadow_step:shot(171,0,{shield:.08}), root_arrow:shot(312,2,{slow:75}),

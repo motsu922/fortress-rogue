@@ -52,7 +52,7 @@ const TUNE: Record<string, number> = {
   // 弾が散る・効果が控えめで、コストに見合わなかった技
   'storm:split': 2.5, 'storm:bouncer': 1.2, 'gambler:rail': 1.5, 'gambler:bouncer': 1.15, 'vulcan:thunder': 1.3, 'medic:holy': 1.2,
   'quick_gunner:triple_shot': 1.35, 'quick_gunner:flash_bomb': 1.2, 'olga:thunder': 1.7, 'abyss_knight:abyss_call': 1.25,
-  'shadow_hunter:root_arrow': 1.2, 'drax_hunter:terrain': 1.4, 'cat_blades:swap_blade': 1.15, 'baldo:knock_strike': 1.15,
+  'elf_archer:leaf_arrow': 1.25, 'shadow_hunter:root_arrow': 1.2, 'drax_hunter:terrain': 1.4, 'cat_blades:swap_blade': 1.15, 'baldo:knock_strike': 1.15,
 };
 /** 威力が型で変わらない技のうち、標準のコストでは安すぎた技 */
 const COST: Record<string, number> = { 'powder_alchemist:powder_keg': 4 };
@@ -98,6 +98,13 @@ const SKILLS: Record<string, { role: Role; cost: number }> = {
   'drax_hunter:terrain': { role: 'bind', cost: 4 }, 'drax_hunter:bulwark': { role: 'guard', cost: 5 },
   'setsuna:frozen_ground': { role: 'bind', cost: 4 }, 'setsuna:blizzard': { role: 'bind', cost: 5 },
   'saint:revive': { role: 'aid', cost: 6 },
+  // 5組目の6人（DECISIONS 740）
+  'elf_archer:leaf_arrow': { role: 'sweep', cost: 5 }, 'elf_archer:vine_bind': { role: 'bind', cost: 3 },
+  'shadow_hunter:shadow_step': { role: 'rush', cost: 2 }, 'shadow_hunter:root_arrow': { role: 'bind', cost: 4 },
+  'storm_dragoon:storm_cloud': { role: 'sweep', cost: 5 }, 'storm_dragoon:thunder_spear': { role: 'pierce', cost: 7 },
+  'frost_witch:frost_bolt': { role: 'bind', cost: 2 }, 'frost_witch:frozen_ground': { role: 'bind', cost: 5 },
+  'star_princess:star_gate': { role: 'aid', cost: 5 }, 'star_princess:airstrike': { role: 'sweep', cost: 8 },
+  'firework_maker:starmine': { role: 'sweep', cost: 6 }, 'firework_maker:night_fireworks': { role: 'sweep', cost: 8 },
 };
 /** 役割を決めた技だけ、その役割 */
 export const roleOf = (hero: string, m: ValleyMove): Role | undefined => SKILLS[hero + ':' + m.w.id]?.role;
@@ -125,6 +132,12 @@ export const QUIRKS: Record<string, string> = {
   baldo: '自分のHPが半分以下の間、「門の大盾」のコスト−2',
   drax_hunter: '網にかかった敵が倒れると、エネルギー＋2（網1回につき1度）',
   setsuna: '「白狼の庭」の後、最初の「雪嵐の遠吠え」はコスト−2',
+  elf_archer: '縛られた敵に「葉風の矢」を当てると、1体につきエネルギー＋1（1回2体まで）',
+  shadow_hunter: '「影縫いの矢」を当てた敵が獲物になり、倒れるとエネルギー＋2（獲物は1体だけ）',
+  storm_dragoon: '雷雲が出ている間、「雷槍」のコスト−2',
+  frost_witch: '自分が凍らせた敵を仲間が倒すと、エネルギー＋1',
+  star_princess: '星の門が開いている間、「流星群」のコスト−2',
+  firework_maker: '1回の技で4体以上を巻き込むと、エネルギー＋2',
 };
 /** 防御のある敵にも、技の威力に関係なくダメージを通せる英雄 */
 export const BREAKERS = ['iron_gunner', 'smoke_alchemist', 'vulcan_titan'];
@@ -150,6 +163,9 @@ export const QUIRK = {
   scales: { sec: 5, taken: .5, auto: .2 },
   /** セラフィナ／バルド：安くなるHPの割合と、コスト・引く量。ドラクス：網で得る量。セツナ：引く量 */
   wing: { hp: .3, cost: 2 }, gate: { hp: .5, off: 2 }, net: 2, howl: 2,
+  /** リーフェ：縛られた敵を射抜いて得る量の、技1回での上限。ノクト：獲物で得る量。
+   * ジーク・アストレア：雷雲・星門の間に引く量。フリージア：得る量。ヒバナ：巻き込む数と得る量 */
+  leaf: 2, hunt: 2, field: 2, ice: 1, bloom: { foes: 4, gain: 2 },
   lunch: 3, toss: { power: 4, stun: 1, radius: 115 },
 } as const;
 

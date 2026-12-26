@@ -1609,7 +1609,7 @@ export class BattleScene extends Phaser.Scene {
       thunder: 'lightning', thunder_spear: 'lightning', moon_thunder: 'moon', frost_bolt: 'frost', gold_flask: 'gold', root_arrow: 'shadow_bind',
       sleep_pollen: 'sleep', night_fireworks: 'meteor', dragon_leap: 'crack', quake: 'crack', time_sand: 'time', sakura_bless: 'sakura',
       // 新しい仕組みのわざ（DECISIONS 134）
-      wind_arrow: 'spark', vine_wall: 'spark', vine_bridge: 'spark', mod_scatter: 'spark', mod_homing: 'spark', duel_shot: 'slash', flame_wave: 'burn', dark_vortex: 'shadow_bind', swap_blade: 'slash', shadow_step: 'shadow_bind',
+      wind_arrow: 'spark', vine_wall: 'spark', vine_bridge: 'spark', leaf_arrow: 'spark', vine_bind: 'spark', mod_scatter: 'spark', mod_homing: 'spark', duel_shot: 'slash', flame_wave: 'burn', dark_vortex: 'shadow_bind', swap_blade: 'slash', shadow_step: 'shadow_bind',
       gold_shield: 'gold', fire_field: 'burn', sakura_field: 'sakura', blizzard: 'frost', frozen_ground: 'frost', drill_shot: 'crack', abyss_call: 'shadow_bind', soul_chain: 'shadow_bind', wrath_burst: 'burn', crimson_slash: 'burn', life_drain: 'regen',
     };
     const u = unique[weaponId];

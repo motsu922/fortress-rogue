@@ -64,8 +64,13 @@ export class ValleyPowers extends ValleyEffects {
     const base=near ? QUIRK.wing.cost : h.def.id==='gambler' && m.w.id==='rail' ? f.luck ?? energyOf(h.def.id,m).cost : energyOf(h.def.id,m).cost;
     if(h.def.id==='quick_gunner' && m.w.id==='triple_shot' && f.rapid>=QUIRK.rapid) return 0;
     const off=f.meal+(m.w.id==='grand_finale' ? Math.min(QUIRK.strings,this.pets.filter(p=>p.hp>0).length) : 0)+(m.w.cast==='abyss' ? this.pets.filter(p=>p.h===h && p.hp>0).length : 0)+
-      (h.def.id==='baldo' && m.w.id==='bulwark' && h.hp<=h.maxHp*QUIRK.gate.hp ? QUIRK.gate.off : 0)+(m.w.id==='blizzard' && f.howl ? QUIRK.howl : 0)+(h.def.id==='crimson_sword' && h.hp<=h.maxHp*QUIRK.rage.hp ? QUIRK.rage.off : 0);
+      (h.def.id==='baldo' && m.w.id==='bulwark' && h.hp<=h.maxHp*QUIRK.gate.hp ? QUIRK.gate.off : 0)+(m.w.id==='blizzard' && f.howl ? QUIRK.howl : 0)+(this.backed(h,m) ? QUIRK.field : 0)+(h.def.id==='crimson_sword' && h.hp<=h.maxHp*QUIRK.rage.hp ? QUIRK.rage.off : 0);
     return off ? Math.max(1,base-off) : base;
+  }
+  /** ジークの雷雲・アストレアの星門が出ている間の大技（DECISIONS 740） */
+  private backed(h:Hero,m:ValleyMove) {
+    const kind=h.def.id==='storm_dragoon' && m.w.id==='thunder_spear' ? 'storm' : h.def.id==='star_princess' && m.w.id==='airstrike' ? 'gate' : '';
+    return !!kind && this.fields.some(f=>f.h===h && f.kind===kind);
   }
   /** 仲間1人だけに渡す技（弁当）。エネルギー制の戦闘だけ（DECISIONS 734） */
   private gift(h:Hero,m:ValleyMove) { return this.g.energy!==undefined && h.def.id==='porter' && !!m.w.warhead.buff; }
@@ -110,7 +115,7 @@ export class ValleyPowers extends ValleyEffects {
     const e=this.g.energy;
     // 共有エネルギー：指示された技を優先し、ふだんは強い技の分までためる。コンボがつながる間は、ためずに続ける。
     const stop=this.g.winding(target) && range<=125 && moves.some(m=>m.w.melee?.stun);
-    if(e!==undefined && !stop && (this.g.heroes.some(a=>a.order) || e<ENERGY.autoSave && !this.comboFor(h).length && h.fx.rapid<QUIRK.rapid && !h.fx.howl && h.fx.wrath<h.maxHp*QUIRK.scales.auto && ally.hp/ally.maxHp>.55)) return false;
+    if(e!==undefined && !stop && (this.g.heroes.some(a=>a.order) || e<ENERGY.autoSave && !this.comboFor(h).length && h.fx.rapid<QUIRK.rapid && !h.fx.howl && !moves.some(m=>this.backed(h,m) || m.w.id==='leaf_arrow' && target.fx.root>0) && h.fx.wrath<h.maxHp*QUIRK.scales.auto && ally.hp/ally.maxHp>.55)) return false;
     const need=ally.hp/ally.maxHp<.85;
     // グレンが火竜の間は、咆哮の分をほかの仲間が使わずに残す（DECISIONS 736）。
     if(e!==undefined && !need && !h.form && this.live().some(a=>a.form)) return false;
@@ -123,6 +128,11 @@ export class ValleyPowers extends ValleyEffects {
       if(a.heal||a.zone?.kind==='heal') {if(!need) continue; priority=12;}
       if(w.cast==='rescue' && need) priority=12;
       if(w.revive) priority=14;
+      if(w.id==='leaf_arrow' && e!==undefined && target.fx.root>0) priority=9;
+      if(w.id==='vine_bind' && e!==undefined && target.fx.root>0) continue;
+      if(w.id==='night_fireworks' && e!==undefined && this.g.enemies.filter(t=>onField(t) && gap2(t,target)<170).length>=QUIRK.bloom.foes) priority=9;
+      if(e!==undefined && this.backed(h,m)) priority=11;
+      if(e!==undefined && (w.id==='storm_cloud'||w.id==='star_gate') && this.fields.some(f=>f.h===h && f.kind===(a.gate?'gate':'storm'))) continue;
       if(w.hideSelf && range>160 && !this.g.warning) continue;
       if(w.instant?.kind==='sanctuary' && !need && !this.g.warning) continue;
       if(w.melee && range>125 || w.cast==='hail' && range>radiusFor(m) || w.breath && range>w.breath.maxRange) continue;
@@ -159,7 +169,7 @@ export class ValleyPowers extends ValleyEffects {
     if(choice<0) return false;
     if(!this.cast(h,choice)) return false;
     // おまかせでは、続けて同じ仲間だけがエネルギーを使わないように順番を譲る。
-    if(e!==undefined) h.fx.nextAuto=this.g.time+(unit(h)?.fieldForm && choice===1 ? h.def.id==='glen' ? 2 : 1 : ENERGY.autoTurn);
+    if(e!==undefined) h.fx.nextAuto=this.g.time+(((unit(h)?.fieldForm||['storm_dragoon','star_princess'].includes(h.def.id)) && choice===1 || h.def.id==='elf_archer' && choice===2) ? h.def.id==='glen' ? 2 : 1 : ENERGY.autoTurn);
     return true;
   }
   /** 技をおまかせにしたとき、作戦に合う技を先に選ぶ */
@@ -315,7 +325,9 @@ export class ValleyPowers extends ValleyEffects {
     if(slow && h.def.id==='setsuna') h.fx.howl=w.id==='frozen_ground';
     if(slow && h.def.id==='dragonblood' && w.id==='bulwark') h.fx.brace=QUIRK.scales.sec;
     if(h.def.id==='drax_hunter' && a.root) h.fx.net={paid:false};
-    h.fx.line=slow && h.def.id==='iron_gunner' ? new Set() : undefined;
+    if(w.id==='root_arrow') h.fx.hunt=undefined;
+    h.fx.leaf=0;
+    h.fx.line=slow && ['iron_gunner','firework_maker'].includes(h.def.id) ? new Set() : undefined;
     const mates=this.live();
     const emit=()=>this.fx(m,to,radiusFor(m)*2,from);
     const others=mates.filter(t=>t!==h).sort((a,b)=>b.fx.last-a.fx.last);
@@ -409,7 +421,9 @@ export class ValleyPowers extends ValleyEffects {
       for(const t of mates) this.shield(t,(d.defense??0)*w.teamShield.mult*m.scale*.54);
     } else if(w.instant) {
       const storm=w.instant.kind==='storm';
-      this.place(h,m,h,storm?'storm':'sanctuary',storm?610:130,w.instant.turns*TURN,FIELD_PULSE.stormDamage*m.scale);
+      // ジークの雷雲は、続けて雷槍を撃てるだけ長く残す。合計の威力は変えない（DECISIONS 740）
+      const long=slow && h.def.id==='storm_dragoon' ? 1.5 : 1;
+      this.place(h,m,h,storm?'storm':'sanctuary',storm?610:130,w.instant.turns*TURN*long,FIELD_PULSE.stormDamage*m.scale/long);
       if(!storm) for(const t of mates) if(gap2(h,t)<=130 && !t.fx.saved) t.fx.undying={owner:h.index,scale:m.scale};
       emit();
     } else if(w.hideSelf) {
@@ -564,7 +578,7 @@ export class ValleyPowers extends ValleyEffects {
   }
   private shoots(m:ValleyMove) {
     const w=m.w;
-    return !!(w.split || w.volley || w.bounce) || ['rail','drill_shot','bullet_pierce','puppet_thread','thunder_spear'].includes(w.id);
+    return !!(w.split || w.volley || w.bounce) || ['rail','drill_shot','leaf_arrow','bullet_pierce','puppet_thread','thunder_spear'].includes(w.id);
   }
   private flag(h:Hero,again=false) {
     const r=unit(h)?.flagBearer?.radius;

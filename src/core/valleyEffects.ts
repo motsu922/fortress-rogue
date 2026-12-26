@@ -49,14 +49,20 @@ export interface HeroState {
   brace:number; howl:boolean;
   /** エルシア：復活の祈りを使った（1戦に1回） */
   prayed:boolean;
+  /** ノクト：影縫いの矢の獲物 */
+  hunt?:Enemy;
+  /** リーフェ：この矢で縛られた敵を射抜いた数 */
+  leaf:number;
 }
 export const heroState=():HeroState=>({barrier:0,barrierBy:-1,barrierTime:0,entryReady:0,hidden:0,wrath:0,endured:false,twin:false,
-  boost:1,actions:0,blast:1,last:-1,nextAuto:0,coverTime:0,petBuff:1,petTime:0,decoy:0,storedLoss:0,blessWait:TURN,meal:0,sneak:0,backAt:0,rapid:0,brace:0,howl:false,prayed:false});
+  boost:1,actions:0,blast:1,last:-1,nextAuto:0,coverTime:0,petBuff:1,petTime:0,decoy:0,storedLoss:0,blessWait:TURN,meal:0,sneak:0,backAt:0,rapid:0,brace:0,howl:false,prayed:false,leaf:0});
 export interface EnemyState {
   sleep:number; wake:number; root:number; magnet:number; mark:number; markOwner?:number;
   soul?:{owner:number;time:number};
   /** 破甲弾で防御が壊れている秒数。net：ドラクスの網（1回で得るのは1度だけなので、同じ網の敵で共有） */
   bare:number; net?:{paid:boolean};
+  /** フリージアが凍らせた（英雄の番号） */
+  ice?:number;
 }
 export const enemyState=():EnemyState=>({sleep:0,wake:1,root:0,magnet:0,mark:0,bare:0});
 export class ValleyEffects {
@@ -204,7 +210,10 @@ export class ValleyEffects {
     if(f.mark && !m?.w.warhead.bloom && f.markOwner!==h.index) { raw*=1+f.mark; f.mark=0; }
     if(!m) return raw;
     const w=m.w,wh=w.warhead,f0=h.fx;
-    if(f0.line && m!==normal(h) && !f0.line.has(e) && f0.line.add(e).size===QUIRK.line.foes) this.g.quirk(h,QUIRK.line.gain);
+    const many=h.def.id==='firework_maker' ? QUIRK.bloom : QUIRK.line;
+    if(f0.line && m!==normal(h) && !f0.line.has(e) && f0.line.add(e).size===many.foes) this.g.quirk(h,many.gain);
+    if(w.id==='leaf_arrow' && f.root>0 && f0.leaf<QUIRK.leaf) { f0.leaf++; this.g.quirk(h,1); }
+    if(w.id==='root_arrow' && h.def.id==='shadow_hunter' && (!f0.hunt || e.maxHp>f0.hunt.maxHp)) f0.hunt=e;
     if(w.id==='drill_shot' && h.def.id==='iron_gunner') f.bare=QUIRK.crack.sec;
     if(d.wrath && h.fx.wrath && w.cast!=='wrathBurst' && this.g.energy===undefined) { raw+=h.fx.wrath; h.fx.wrath=0; }
     if(h.fx.duel?.e===e) raw*=h.fx.duel.mult;
@@ -223,9 +232,9 @@ export class ValleyEffects {
       }
       if(d.hitRefundMove) h.dash=Math.max(0,h.dash-d.hitRefundMove/100);
     }
-    if(wh.root) { f.root=TURN*1.35; f.net=h.def.id==='drax_hunter' ? h.fx.net : undefined; }
+    if(wh.root) { f.root=TURN*(w.id==='vine_bind' ? 2.2 : 1.35); f.net=h.def.id==='drax_hunter' ? h.fx.net : undefined; }
     if(wh.duel) h.fx.duel={e,time:wh.duel.turns*TURN,mult:wh.duel.mult,others:wh.duel.others};
-    if(wh.freeze && !e.boss) e.frozen=TURN*.65;
+    if(wh.freeze && !e.boss) { e.frozen=TURN*.65; f.ice=h.def.id==='frost_witch' ? h.index : undefined; }
     if(wh.sleep && !e.boss) { f.sleep=TURN; f.wake=d.lullaby??1; }
     if(wh.magnetize) f.magnet=Math.min(4,f.magnet+wh.magnetize);
     if(!e.boss && d.soulReap && (w.leap || w.cast==='soulChain' || w.cast==='abyss')) f.soul={owner:h.index,time:d.soulReap.turns*TURN};
@@ -240,6 +249,9 @@ export class ValleyEffects {
     if(by?.hp && by.def.id==='storm') this.g.quirk(by,QUIRK.kill);
     for(const h of this.live()) if(h.fx.duel?.e===e) { h.fx.duel=undefined; if(h.def.id==='phantom_mirage') this.g.quirk(h,QUIRK.duel); }
     if(this.g.links.poisoned(e) || this.inside(e,'miasma')) for(const h of this.live()) if(h.def.id==='smoke_alchemist') this.g.quirk(h,QUIRK.venom);
+    for(const h of this.live()) if(h.fx.hunt===e) { h.fx.hunt=undefined; this.g.quirk(h,QUIRK.hunt); }
+    const ice=e.frozen>0 && e.fx.ice!==undefined ? this.g.heroes[e.fx.ice] : undefined;
+    if(ice?.hp && by && by!==ice) this.g.quirk(ice,QUIRK.ice);
     const net=e.fx.root ? e.fx.net : undefined;
     if(net && !net.paid) { net.paid=true; for(const h of this.live()) if(h.def.id==='drax_hunter') this.g.quirk(h,QUIRK.net); }
     const run=by?.def.run;

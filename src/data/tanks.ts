@@ -1073,9 +1073,9 @@ const LIMITED: TankDef[] = [
     weaponNames: { wing_rescue: '天翼の救援', seraph_leap: '天翔の加護', sanctuary: '天翼の聖域' } }),
   // ── 弓使い ──
   limited('storm', { id: 'elf_archer', rarity: 'SR', name: 'リーフェ', epithet: '森の射手', nameEn: 'LIEFE', role: '精密射撃',
-    description: '森の声を聴く少女。刺さった矢から蔓を伸ばし、壁や橋を編む。戦場の形そのものを変える射手。',
-    windScale: 0.7, firepower: 1.0, weapons: ['normal', 'vine_wall', 'vine_bridge'], signature: 'vine_wall',
-    trait: { name: '蔓の矢', text: '蔓の壁・蔓の橋で地形を足せる（蔓は爆発で壊せる）・味方の弾は蔓の壁を通り抜け、リーフェのコンボが乗る（敵の弾は止める）・矢が風の影響を受けにくい' },
+    description: '森の声を聴く少女。蔓で魔物の群れを縛り、動きの止まった所を一矢で射抜く。',
+    windScale: 0.7, firepower: 1.0, weapons: ['normal', 'leaf_arrow', 'vine_bind'], signature: 'leaf_arrow',
+    trait: { name: '蔓の矢', text: '蔓縛りで敵の群れをまとめて縛る・葉風の矢は直線上の敵を貫く' },
     weaponNames: { normal: '矢' } }),
   limited('storm', { id: 'shadow_hunter', rarity: 'SR', name: 'ノクト', epithet: '影弓の狩人', nameEn: 'NOCT', role: '精密射撃・スロウ',
     description: '夜にだけ狩りをする寡黙な狩人。一度狙った獲物は、壁の向こうへ隠れても逃がさない。',

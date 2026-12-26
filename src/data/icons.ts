@@ -48,6 +48,7 @@ const HERO_ICON: Partial<Record<string, Partial<Record<string, string>>>> = {
   zakar: { meteor: 'zakar_gate', airstrike: 'zakar_dragons' },
   drax_hunter: { terrain: 'drax_net', bulwark: 'drax_wall' },
   baldo: { knock_strike: 'baldo_repulse', bulwark: 'baldo_gate_shield' },
+  elf_archer: { leaf_arrow: 'vine_bridge', vine_bind: 'vine_wall' },
   iron_gunner: { drill_shot: 'bullet_pierce' },
   olga: { thunder: 'olga_thunder', rally: 'olga_teaching' },
 };

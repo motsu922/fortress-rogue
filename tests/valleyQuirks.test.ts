@@ -295,6 +295,81 @@ it('エルシア：復活の祈りは、倒れた仲間を1戦に1回だけ起�
   expect(g.powers.reason(h, 2)).toBe('使用済み');
 });
 
+it('リーフェ：縛られた敵を葉風の矢で射抜くと＋1、1回2体まで。縛っていなければ増えない', () => {
+  const { g, h, e } = duo('elf_archer');
+  const more = [30, 60].map(x => ({ ...e, fx: { ...e.fx }, x: e.x + x }));
+  g.enemies.push(...more as never[]);
+  use(g, 0, 1, e);
+  expect(h.gained).toBe(0);
+  for (const foe of g.enemies) foe.fx.root = 99;
+  use(g, 0, 1, e);
+  expect(h.gained).toBe(QUIRK.leaf);
+});
+
+it('リーフェ：蔓縛りは、まわりの敵をまとめて縛る', () => {
+  const { g, h, e } = duo('elf_archer');
+  const other = { ...e, fx: { ...e.fx }, x: e.x + 35 };
+  g.enemies.push(other as never);
+  g.energy = 10;
+  expect(g.powers.cast(h, 2, e)).toBe(true);
+  for (let t = 0; t < 3 / FIXED_DT && !e.fx.root; t++) { for (const a of g.heroes) a.cooldown = 999; g.step(); }
+  expect(e.fx.root).toBeGreaterThan(0); expect(other.fx.root).toBeGreaterThan(0);
+  expect(g.powers.fields).toHaveLength(0);
+});
+
+it('ノクト：影縫いの矢の獲物が倒れると＋2。別の敵では増えない', () => {
+  const { g, h, mate, e } = duo('shadow_hunter');
+  const other = { ...e, fx: { ...e.fx }, x: e.x + 400 };
+  g.enemies.push(other as never);
+  use(g, 0, 2, e);
+  expect(h.fx.hunt).toBe(e);
+  const got = h.gained;
+  g.strike(other as never, mate, 1e6);
+  expect(h.gained).toBe(got);
+  g.strike(e, mate, 1e6);
+  expect(h.gained - got).toBe(QUIRK.hunt);
+});
+
+it('ジーク：雷雲が出ている間だけ雷槍が2安い', () => {
+  const { g, h } = duo('storm_dragoon');
+  expect(g.powers.price(h, 2)).toBe(7);
+  g.energy = 10;
+  expect(g.powers.cast(h, 1)).toBe(true);
+  for (let t = 0; t < 1.5 / FIXED_DT; t++) g.step();
+  expect(g.powers.price(h, 2)).toBe(5);
+  for (let t = 0; t < 6 / FIXED_DT; t++) g.step();
+  expect(g.powers.price(h, 2)).toBe(7);
+});
+
+it('アストレア：星の門が開いている間だけ流星群が2安い', () => {
+  const { g, h, e } = duo('star_princess');
+  expect(g.powers.price(h, 2)).toBe(8);
+  use(g, 0, 1, e);
+  expect(g.powers.price(h, 2)).toBe(6);
+  for (let t = 0; t < 8 / FIXED_DT; t++) g.step();
+  expect(g.powers.price(h, 2)).toBe(8);
+});
+
+it('フリージア：凍らせた敵を仲間が倒すと＋1、自分で倒すと増えない', () => {
+  for (const byMate of [true, false]) {
+    const { g, h, mate, e } = duo('frost_witch');
+    g.powers.damageFor(h, e, 1, h.def.kit!.moves[1]);
+    expect(e.fx.ice).toBe(h.index);
+    const got = h.gained;
+    g.strike(e, byMate ? mate : h, 1e6);
+    expect(h.gained - got).toBe(byMate ? QUIRK.ice : 0);
+  }
+});
+
+it('ヒバナ：1回の技で4体を巻き込むと＋2、3体では増えない', () => {
+  for (const n of [3, 4]) {
+    const { g, h, e } = duo('firework_maker');
+    for (let i = 1; i < n; i++) g.enemies.push({ ...e, fx: { ...e.fx }, x: e.x + i * 8 } as never);
+    use(g, 0, 1, e);
+    expect(h.gained).toBe(n === 4 ? QUIRK.bloom.gain : 0);
+  }
+});
+
 it('見下ろし用の説明が、使える英雄の技すべてにあり、横から見る版の言葉が残っていない', () => {
   for (const t of TANK_LIST) {
     const kit = valleyHero(newSave(), { tank: t.id } as never).kit;

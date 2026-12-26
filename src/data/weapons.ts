@@ -15,7 +15,7 @@ export type WeaponId = 'normal' | 'split' | 'terrain' | 'iai' | 'smoke_step' | '
   | 'moon_triple' | 'powder_keg' | 'time_sand' | 'gold_flask' | 'triple_shot' | 'ricochet' | 'cannon' | 'revive'
   | 'dice_shot' | 'ally_throw' | 'flash_bomb' | 'hex_bullet'
   // 新しい仕組みのわざ（DECISIONS 134）
-  | 'wind_arrow' | 'vine_wall' | 'vine_bridge' | 'mod_scatter' | 'mod_homing' | 'duel_shot' | 'flame_wave' | 'dark_vortex' | 'swap_blade' | 'shadow_step' | 'counter_stance' | 'gold_shield' | 'fire_field' | 'sakura_field' | 'blizzard' | 'life_drain'
+  | 'wind_arrow' | 'vine_wall' | 'vine_bridge' | 'leaf_arrow' | 'vine_bind' | 'mod_scatter' | 'mod_homing' | 'duel_shot' | 'flame_wave' | 'dark_vortex' | 'swap_blade' | 'shadow_step' | 'counter_stance' | 'gold_shield' | 'fire_field' | 'sakura_field' | 'blizzard' | 'life_drain'
   // 押すだけで発動する、2ターン続く SSR の固有スキル（DECISIONS 161）
   | 'moon_night' | 'storm_cloud' | 'sanctuary'
   // アネモネ・ハルモニア（DECISIONS 195）
@@ -962,7 +962,7 @@ const UNIQUE: Record<'flash_bomb' | 'hex_bullet' | 'dragon_leap' | 'seraph_leap'
 };
 
 /** 新しい仕組みのわざ（吹き飛ばし・引き寄せ・入れ替わり・影渡り・反撃・盾・残る場・吸命。DECISIONS 134） */
-type MechanicId = 'wind_arrow' | 'vine_wall' | 'vine_bridge' | 'mod_scatter' | 'mod_homing' | 'duel_shot' | 'flame_wave' | 'dark_vortex' | 'swap_blade' | 'shadow_step' | 'counter_stance' | 'gold_shield' | 'fire_field' | 'sakura_field' | 'blizzard' | 'life_drain' | 'moon_night' | 'storm_cloud' | 'sanctuary';
+type MechanicId = 'wind_arrow' | 'vine_wall' | 'vine_bridge' | 'leaf_arrow' | 'vine_bind' | 'mod_scatter' | 'mod_homing' | 'duel_shot' | 'flame_wave' | 'dark_vortex' | 'swap_blade' | 'shadow_step' | 'counter_stance' | 'gold_shield' | 'fire_field' | 'sakura_field' | 'blizzard' | 'life_drain' | 'moon_night' | 'storm_cloud' | 'sanctuary';
 /**
  * 場のわざの1回ぶんの強さ（DECISIONS 284）。場は誰の手番でも手番の始めに働く（3対3なら置いた本人の1手番のあいだに約6回）ので、
  * 1回ぶんは小さめ。
@@ -1005,6 +1005,24 @@ const MECHANICS: Record<MechanicId, WeaponDef> = {
     warhead: { damage: 110, blastRadius: 20, craterRadius: 0, craterShape: 'circle', rockPower: 0, vineBridge: { len: 170, thick: 6 } },
     cooldownTurns: 1,
     fx: { color: 0x9aec6a, trailColor: 0x5ab84a, explosionScale: 0.6, shake: 2 },
+  },
+  // リーフェの森の矢（DECISIONS 740）：地形は作らず、縛って射抜く
+  leaf_arrow: {
+    id: 'leaf_arrow', name: '葉風の矢', short: 'LEAF ARROW',
+    description: '葉をまとった矢がまっすぐ飛び、直線上の敵をまとめて貫く。',
+    delayKey: 'pierceShot', behavior: 'standard', muzzleSpeed: 900, mass: 1, gravityScale: 0.06, windFactor: 0,
+    pierceUnits: { max: 5, damageMult: 1 },
+    warhead: { damage: 280, blastRadius: 18, craterRadius: 0, craterShape: 'circle', rockPower: 0 },
+    cooldownTurns: 2,
+    fx: { color: 0x9aec6a, trailColor: 0x5ab84a, explosionScale: 0.8, shake: 4 },
+  },
+  vine_bind: {
+    id: 'vine_bind', name: '蔓縛り', short: 'VINE BIND',
+    description: '狙った所から蔓が伸び、まわりの敵をまとめて縛る。縛られた敵は歩けない。',
+    delayKey: 'splitShot', behavior: 'standard', muzzleSpeed: 540, mass: 1, gravityScale: 1, windFactor: 0.6,
+    warhead: { damage: 120, blastRadius: 64, craterRadius: 0, craterShape: 'circle', rockPower: 0, root: true },
+    cooldownTurns: 1,
+    fx: { color: 0x7adc5a, trailColor: 0x3a9a3a, explosionScale: 1, shake: 3 },
   },
   // 弾の改造（テオ。DECISIONS 396）：仲間の次の一発を作り変える薬瓶。敵には当たらない
   mod_scatter: {

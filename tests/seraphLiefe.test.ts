@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { AutoTraverse, wantsFlap } from '../src/ai/traverse';
 import { FIXED_DT } from '../src/data/balance';
 import { Battle } from '../src/core/battle';
-import { readySkill } from './skillSetup';
 import type { BattleSetup } from '../src/core/types';
 import type { TankId } from '../src/data/tanks';
 import { TANKS } from '../src/data/tanks';
 import { WEAPONS } from '../src/data/weapons';
+import { sanitizeSkills } from '../src/meta/progression';
 import { Material } from '../src/terrain/terrain';
 
 // セラフィナの飛翔・リーフェの蔓の矢（DECISIONS 391）
@@ -55,11 +55,13 @@ describe('セラフィナ：飛翔', () => {
 });
 
 describe('リーフェ：蔓の矢', () => {
-  it('召喚に戻っていて、蔓の壁・蔓の橋を持つ', () => {
+  it('召喚に戻っていて、地形を作る技は持たない（DECISIONS 740）', () => {
     expect(TANKS.elf_archer.shelved).toBeFalsy();
-    expect(TANKS.elf_archer.weapons).toEqual(['normal', 'vine_wall', 'vine_bridge']);
-    expect(WEAPONS.vine_wall.warhead.vineWall).toBeTruthy();
-    expect(WEAPONS.vine_bridge.warhead.vineBridge).toBeTruthy();
+    expect(TANKS.elf_archer.weapons).toEqual(['normal', 'leaf_arrow', 'vine_bind']);
+    for (const w of TANKS.elf_archer.weapons) expect(WEAPONS[w].warhead.vineWall ?? WEAPONS[w].warhead.vineBridge).toBeUndefined();
+  });
+  it('前の技に振ったレベルは、新しい技へ引き継ぐ', () => {
+    expect(sanitizeSkills({ vine_wall: 4, vine_bridge: 3, normal: 2 })).toEqual({ vine_bind: 4, leaf_arrow: 3, normal: 2 });
   });
   it('蔓の壁：地面から上へ柱が伸び、上の端は草', () => {
     const b = new Battle(setup(['elf_archer'], ['orc_warrior']));
@@ -78,36 +80,6 @@ describe('リーフェ：蔓の矢', () => {
     expect(b.terrain.isSolid(120, y)).toBe(true);
     expect(b.terrain.isSolid(160, y)).toBe(false);
     expect(Material.Grass).toBe(1);
-  });
-});
-
-describe('リーフェ：戦闘で撃つと地形が増える', () => {
-  type P2 = { startTurn: (f: boolean) => void; activeId: number };
-  const begin = () => {
-    const b = new Battle(setup(['elf_archer'], ['orc_warrior']));
-    const me = b.tanks[0];
-    for (const [id, x] of [[0, 300], [1, 1100]] as const) { b.tanks[id].x = x; b.tanks[id].y = b.terrain.firstSolidBelow(x, 0); }
-    for (const o of b.tanks) o.nextTime = o.id === me.id ? -1000 : 10_000;
-    (b as unknown as P2).activeId = -1;
-    (b as unknown as P2).startTurn(false);
-    return b;
-  };
-  const shoot = (b: Battle, w: 'vine_wall' | 'vine_bridge', angle: number, power: number) => {
-    readySkill(b.tanks[0], w);
-    expect(b.apply({ type: 'weapon', weaponId: w })).toBe(true);
-    b.apply({ type: 'face', facing: 1 });
-    b.apply({ type: 'aim', angle });
-    b.apply({ type: 'power', power });
-    const before = b.terrain.countSolid();
-    expect(b.apply({ type: 'fire' })).toBe(true);
-    for (let i = 0; i < 2000 && b.phase === 'flight'; i++) b.step();
-    return b.terrain.countSolid() - before;
-  };
-  it('蔓の壁：着弾で地形が大きく増える', () => {
-    expect(shoot(begin(), 'vine_wall', 30, 55)).toBeGreaterThan(600);
-  });
-  it('蔓の橋：着弾で地形が増える', () => {
-    expect(shoot(begin(), 'vine_bridge', 45, 60)).toBeGreaterThan(300);
   });
 });
 

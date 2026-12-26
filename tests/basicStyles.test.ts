@@ -78,11 +78,11 @@ describe('通常攻撃の型', () => {
     expect(b.evoTier(b.tanks[0], 'normal')).toBe(null);
   });
 
-  it('通常弾の進化で壁の威力は増えず、射撃は総威力を伸ばす', () => {
+  it('通常弾の進化で技の威力は増えず、射撃は総威力を伸ばす', () => {
     const archer = UNIT_LIST.find(d => d.id === 'elf_archer')!;
     const base = styledWeapons(archer, {}, WEAPONS);
     const evo = styledWeapons(archer, evolvedWeapons(archer, 8), WEAPONS);
-    expect(evo.vine_wall!.warhead.damage).toBe(base.vine_wall!.warhead.damage);
+    expect(evo.vine_bind!.warhead.damage).toBe(base.vine_bind!.warhead.damage);
     expect(totalDamage(evo.normal!)).toBeGreaterThan(totalDamage(base.normal!));
     expect(totalDamage(evo.normal!)).toBeLessThan(totalDamage(base.normal!) * 1.3);
   });
