@@ -8,6 +8,7 @@ import { FoeOmens } from './foeOmen';
 import { GEAR_LOW_HP } from '../data/gear';
 import { ValleyLinks, type Flight, type Tie } from './valleyLinks';
 import { effectiveTankDef } from '../combat/loadout';
+import { MULTI, hitsOf, splitHits } from '../data/multiHit';
 import { makeValleyHero, type ValleyMove } from '../data/valleyKit';
 import { heroState, enemyState, kind as basicKind, normal, unit, type HeroState, type EnemyState } from './valleyEffects';
 import { ValleyPowers } from './valleyPowers';
@@ -48,6 +49,8 @@ export interface ValleyRecord {
   inputs: { tick:number; action:ValleyInput }[];
 }
 
+/** 1発の当たりに付いて回る情報 */
+type Blow = { bright: boolean; head: boolean; skill?: boolean; strong: boolean; by?: number[]; tie?: Tie; tuned?: Hero['fx']['tuned']; tone?: HitTone; bloom: boolean };
 /** 特殊なダメージと回復の種類。数字の色を変える（DECISIONS 755）。ふつうの攻撃には付けない */
 export type HitTone = 'heal' | 'poison' | 'fire' | 'ice' | 'thunder';
 export interface Body extends Point {
@@ -363,7 +366,7 @@ export class ScrollBattle {
   get wear() { return this.rival ? 1 / DUEL.grip : 1; }
 
   /** 写しに当てた攻撃を、相手側の英雄の守りに通す。減ったHPだけを手柄にする */
-  private duelHit(r: ScrollBattle, e: Enemy, h: Hero, amount: number, o: { bright: boolean; head: boolean; skill?: boolean; strong: boolean; by?: number[]; tie?: Tie; tuned?: Hero['fx']['tuned']; tone?: HitTone; bloom: boolean }) {
+  private duelHit(r: ScrollBattle, e: Enemy, h: Hero, amount: number, o: Blow, scale = 1) {
     const target = r.heroes[this.enemies.indexOf(e)], before = r.heroes.map(a => a.hp);
     target.lastHit = { sprite:h.def.id, how:basicKind(h) === 'slash' ? 'melee' : 'shot', boss:false };
     if (!o.bloom) e.vuln = 0;
@@ -383,7 +386,7 @@ export class ScrollBattle {
     if (o.strong) e.knock = h.face * 150;
     this.chain = 2;
     this.best = Math.max(this.best, ++this.combo);
-    if (o.tie && alive(e)) this.links.touch(o.tie, h, e, sum);
+    if (o.tie && alive(e)) this.links.touch(o.tie, h, e, sum * scale);
     for (const f of fallen) {
       f.fling = undefined; f.stun = f.frozen = 0;
       this.powers.slain(f, h);
@@ -597,6 +600,8 @@ export class ScrollBattle {
     }
   }
 
+  /** 多段ヒットで、これから入ることが決まっているダメージの累計 */
+  booked = 0;
   damageEvent(target: Hero | Enemy, n: number, critical: boolean, skill?: boolean, tone?: HitTone) {
     this.events.push({ kind: 'number', n, color: '', ...raised(target, 0), damage: { target, critical, skill, tone } });
   }
@@ -636,11 +641,28 @@ export class ScrollBattle {
       this.damageEvent(e, 0, false, this.energy === undefined ? undefined : skill);
       return;
     }
-    if (this.rival) {
-      this.duelHit(this.rival, e, h, amount, { bright:crit||head, head, skill:this.energy === undefined ? undefined : skill, strong, by, tie, tuned, tone, bloom:!!move?.w.warhead.bloom });
-      return;
-    }
-    if(!move?.w.warhead.bloom) e.vuln=0;
+    // 多段ヒット：守りと会心は合計で決め、ダメージだけを分けて入れる（DECISIONS 756）。
+    const parts = skill ? splitHits(amount, hitsOf(h.def.id, move.w.id)) : [amount];
+    const o = { bright:crit||head, head, skill:this.energy === undefined ? undefined : skill, strong, by, tie, tuned, tone, bloom:!!move?.w.warhead.bloom };
+    if (parts.length === 1) { this.deal(e, h, amount, o); return; }
+    const before = h.damage, left = Math.max(0, Math.min(e.hp, amount) - parts[0]);
+    // 会心の星は、重い最後の1発だけに出す
+    parts.slice(1).forEach((n, i) => this.powers.after(MULTI.gap * (i + 1), () => {
+      if (!alive(e) || this.state !== 'play' || this.choosing) return;
+      this.emit('spark', { x:e.x, depth:e.depth, z:middle(e) }, 60);
+      this.deal(e, h, n, { ...o, bright:o.bright && i === parts.length - 2, tie:undefined, bloom:true });
+    }));
+    this.deal(e, h, parts[0], { ...o, bright:false }, amount);
+    // 吸収など、与えたダメージから決まる効果は、これから入る分も先に数える。対戦は相手の守りを通った割合で見積もる
+    this.booked += this.rival ? (h.damage - before) / parts[0] * (amount - parts[0]) : left;
+  }
+
+  /** 守りを通ったダメージを、敵のHPに入れる。whole は多段の合計 */
+  private deal(e: Enemy, h: Hero, amount: number, o: Blow, whole = amount) {
+    const { by, tie, tuned, strong } = o;
+    if (this.rival) { this.duelHit(this.rival, e, h, amount, o, whole / amount); return; }
+    if (!o.bloom) e.vuln=0;
+    const full = Math.min(e.hp, whole);
     const actual=Math.min(e.hp, amount);
     h.damage += actual;
     // 従来の貢献度と同じく、残HPを超えた分を除き、端数は先に通った仲間へ。
@@ -652,8 +674,8 @@ export class ScrollBattle {
     if (!e.boss && !e.mid) e.knock = h.face * (strong ? 240 : 72);
     this.chain = 2;
     this.best = Math.max(this.best, ++this.combo);
-    this.damageEvent(e, amount, crit||head, this.energy === undefined ? undefined : skill, tone);
-    if (tie) this.links.touch(tie, h, e, actual);
+    this.damageEvent(e, amount, o.bright, o.skill, o.tone);
+    if (tie) this.links.touch(tie, h, e, full);
     if (alive(e)) return;
     e.tell = 0;
     this.powers.slain(e,h);

@@ -307,7 +307,7 @@ export class ValleyLinks {
 
   impact(f:Flight,h:Hero,at:Point,direct?:Enemy,strong=false,exclude:Enemy[]=[]) {
     const {head:w,by}=f;
-    const before=h.damage;
+    const before=h.damage+this.g.booked;
     // 地面の爆発は空を飛ぶ敵に届かない（DECISIONS 717）。
     const targets=this.g.enemies.filter(e=>active(e) && !exclude.includes(e) && (e===direct || !e.air || at.z>e.air-30) &&
       (e===direct || (w.blastRadius>0 && dist(e,at)<=w.blastRadius+e.stats.radius)));
@@ -323,12 +323,12 @@ export class ValleyLinks {
       this.g.strike(e,h,w.damage*mult,strong,by,f.move,head);
       this.afflict(w,h,e,by,Math.sign(at.x-h.x)||h.face);
     }
-    if(f.move) this.g.powers.afterImpact(f,h,at,targets,h.damage-before);
+    if(f.move) this.g.powers.afterImpact(f,h,at,targets,h.damage+this.g.booked-before);
     if(f.move && (f.move.w.id==='firework' || f.move!==normal(h) && !f.move.w.volley && !f.move.w.split)) {
       this.g.events.push({kind:'magic',x:at.x,z:at.z,depth:at.depth,n:Math.max(80,w.blastRadius*2),
         color:f.color!,from:{x:h.x,z:h.z+36,depth:h.depth},heroArt:f.move.art,technique:f.move.w.id});
     } else if(w.blastRadius>0 && (w.blastRadius>30||by.length)) this.effect(at,f.color!,w.blastRadius*2);
-    if(w.drain) this.g.powers.heal(h,h,(h.damage-before)*w.drain);
+    if(w.drain) this.g.powers.heal(h,h,(h.damage+this.g.booked-before)*w.drain);
     if(w.heal) for(const a of this.g.heroes) if(dist(at,a)<=w.heal.radius) this.heal(h,a,w.heal.amount*unitScale(h));
     if(w.pull) for(const e of this.g.enemies) if(active(e) && dist(at,e)<=w.pull.radius) this.pull(e,at,w.pull.strength);
     if(w.zone) this.zone(h,by,at,w.zone.radius,w.zone.amount*unitScale(h),w.zone.kind==='frost');

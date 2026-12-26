@@ -1,3 +1,5 @@
+import { hitsOf } from './multiHit';
+
 /**
  * 技の説明（見下ろしの戦闘。DECISIONS 739）。横から見る版は廃止するので、ここが正の文。
  * 「英雄:技」があればそれを、無ければ「技」の共通の文を使う。
@@ -102,4 +104,7 @@ const TEXT: Record<string, string> = {
   smoke_flash: '煙玉を投げた所へ移り、いちばん近い敵を一閃で斬る。',
 };
 /** 見下ろし用の文がまだ無い技は undefined */
-export const skillText = (hero: string, weapon: string): string | undefined => TEXT[hero + ':' + weapon] ?? TEXT[weapon];
+export const skillText = (hero: string, weapon: string): string | undefined => {
+  const text = TEXT[hero + ':' + weapon] ?? TEXT[weapon], hits = hitsOf(hero, weapon);
+  return text && hits > 1 ? text + '1回当てると' + hits + '連続でダメージが入る。' : text;
+};

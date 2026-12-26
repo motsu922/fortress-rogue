@@ -85,6 +85,8 @@ export class ValleyEffects {
   private protect(by:Hero|undefined,n:number) {
     if(by?.hp && by.def.id==='guardian' && n>0) this.g.quirk(by,n/(by.maxHp*QUIRK.guard.per));
   }
+  /** 多段ヒットの続き */
+  after(wait:number,run:()=>void) { this.tasks.push({wait,run}); }
   protected later(wait:number,run:()=>void) {
     // 指示した技は、少し遅れて飛ぶ弾も連鎖する（DECISIONS 721）。
     const manual=this.g.manualNow;
