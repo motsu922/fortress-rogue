@@ -55,7 +55,7 @@ const raid = (damage: number, cd: number, radius: number): Plan => ({
 // 対策も含めて1人ごとに定義。共用の武器・敵・別の英雄には伝播させない。
 export const HERO_SKILLS: Partial<Record<TankId, Kit>> = {
   guardian: {play:'盾を張って飛び込み、仲間のそばから敵を押し出す', counter:'高低差を付け、押し出す先に崖を作らせない', skills:{
-    leap:jump(310,535,.16), knock_strike:{tune(w){if(w.melee) w.melee={...w.melee,reach:49,knock:300,damage:Math.round(w.melee.damage*1.4)};}},
+    leap:jump(310,535,.16), knock_strike:{tune(w){w.description+='見下ろしでは2秒スタンさせ、ボスの予備動作も止める。';if(w.melee) w.melee={...w.melee,reach:49,knock:300,stun:2,damage:Math.round(w.melee.damage*1.4)};}},
     oath_shield:{cd:1,tune(w){if(w.teamShield) w.teamShield={mult:w.teamShield.mult*2};}},
   }},
   storm: {play:'連射で削り、密集したら上空から拡散', counter:'天井の下か横に広がって受ける', skills:{

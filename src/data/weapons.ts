@@ -231,8 +231,8 @@ export interface WeaponDef {
   /** 軍旗の号令（レオナ。DECISIONS 480）：この手番の終わりの「もう1回」を、隣の仲間 count 人に広げ、その仲間の次の1回の攻撃を attack 倍 */
   bannerCall?: { count: number; attack: number };
   /** 近接（剣士）：目の前（reach px）の敵を斬る。ターン制では1手番に1回、リアルタイムでは cooldown 秒おきに振れる（DECISIONS 400） */
-  /** knock：当てた敵を横へ吹き飛ばす強さ（突き飛ばし。DECISIONS 378） */
-  melee?: { damage: number; reach: number; cooldown: number; backstab?: number; once?: boolean; knock?: number };
+  /** knock：当てた敵を横へ吹き飛ばす強さ（突き飛ばし。DECISIONS 378）。stun：見下ろしで動けなくする秒数。ボスにも効き、構えを止める（DECISIONS 731） */
+  melee?: { damage: number; reach: number; cooldown: number; backstab?: number; once?: boolean; knock?: number; stun?: number };
   /** 一斉射：同時に撃つ弾数と、2発目以降の角度・パワーのずれ */
   volley?: {
     count: number;

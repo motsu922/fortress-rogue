@@ -115,14 +115,14 @@ export class MeadowView {
     c.save();
     if (b.dead > 0) c.globalAlpha = 1 - b.dead / .62;
     c.fillStyle = '#180c27aa'; c.beginPath();
-    c.ellipse(x, flying ? this.ground : y + 2, boss ? 84 : hero ? 32 : 26, boss ? 13 : 7, 0, 0, tau); c.fill();
+    c.ellipse(x, flying ? this.ground : y + 2, boss ? 84 : (b as Enemy).mid ? 54 : hero ? 32 : 26, boss ? 13 : 7, 0, 0, tau); c.fill();
     if (selected) {
       c.strokeStyle = '#fff491'; c.lineWidth = 3; c.beginPath(); c.ellipse(x, y + 1, 40, 8, 0, 0, tau); c.stroke();
       const top = y - h - 20 + round(sin(this.clock * 6) * 4);
       c.beginPath(); c.moveTo(x - 12, top); c.lineTo(x + 12, top); c.lineTo(x, top + 12); c.closePath();
       c.strokeStyle = '#773317'; c.stroke(); c.fillStyle = '#ffdf49'; c.fill();
     }
-    if (!boss && !hero && b.hp > 0 && b.hp < b.maxHp) {
+    if (!boss && !hero && !(b as Enemy).mid && b.hp > 0 && b.hp < b.maxHp) {
       c.fillStyle = '#321b23'; c.fillRect(x - 21, y - h, 42, 7);
       c.fillStyle = '#ff6262'; c.fillRect(x - 19, y - h + 2, round(38 * b.hp / b.maxHp), 3);
     }

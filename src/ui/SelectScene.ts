@@ -338,7 +338,7 @@ export class SelectScene extends Phaser.Scene {
       // 戦いには出ない：出陣の代わりに「決定」でメインメニューへ戻る（編成はその場で保存済み）
       new NeonButton(this, 1130, 676, { w: 260, h: 66, label: '決定して戻る', size: 28, accent: COLORS.green, onPress: back }).setName('edit-done');
     } else {
-      new NeonButton(this, 1130, 676, { w: 260, h: 66, label: stage ? '見下ろし' : '出陣', commitOnUp: true, sub: stage ? '出陣　★ '+valleyGoal(stage.turnGoal)+'秒以内' : this.launch?.config.dailyEvent ? '挑戦回数を1回使用' : 'いざ冒険へ', primary: true, size: 28, accent: COLORS.red, icon: menuIconKey('gate'), onPress: () => this.start() }).setName('sortie');
+      new NeonButton(this, 1130, 676, { w: 260, h: 66, label: stage ? '見下ろし' : '出陣', commitOnUp: true, sub: stage ? '出陣　★ '+valleyGoal(stage)+'秒以内' : this.launch?.config.dailyEvent ? '挑戦回数を1回使用' : 'いざ冒険へ', primary: true, size: 28, accent: COLORS.red, icon: menuIconKey('gate'), onPress: () => this.start() }).setName('sortie');
     }
     // 攻略のかぎの印（出陣ボタンより上に描く）と、光の明滅（DECISIONS 680）
     if (this.storyDesign?.keys.length && !this.editOnly) {

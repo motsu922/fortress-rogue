@@ -1,6 +1,7 @@
 import type { BOSS_ARTS } from './bossArts';
 import type { GearFx } from './pilots';
 import type { TankId } from './tanks';
+import { MID_BOSS, type MidId } from './midBosses';
 
 /** slash＝近接、arrow・orb＝山なり（アーチ系、壁を越える）、bullet＝直進（弾丸系、壁で止まる）。DECISIONS 717 */
 export type BasicKind = 'slash' | 'arrow' | 'orb' | 'bullet';
@@ -79,6 +80,8 @@ export const FOES = {
   mob_cloud:      { hp: 130, power: 22, speed: 88, reach: 380, radius: 32, exp: 15, ai: 'bomber' },
   mob_harpy:      { hp: 120, power: 20, speed: 170, reach: 60, radius: 30, exp: 14, ai: 'flier' },
   goblin_shield:  { hp: 160, power: 22, speed: 80, reach: 64, radius: 31, exp: 16, ai: 'shield' },
+  mid_morgu:      { ...MID_BOSS.mid_morgu, exp: 60 },
+  mid_hayate:     { ...MID_BOSS.mid_hayate, exp: 60 },
   chapter_boss_1: { hp: 3200, power: 48, speed: 53, reach: 128, radius: 78, exp: 120 },
   dragon:         { hp: 5800, power: 63, speed: 48, reach: 143, radius: 91, exp: 240 },
 } as const;
@@ -110,6 +113,8 @@ export const PERKS = [
 export interface Shelf { x: number; end: number; z: number }
 export interface Spawn {
   x: number; z: number; id: Foe; sprite?: string; stats?: FoeStats; boss?: boolean;
+  /** 中ボス（DECISIONS 730） */
+  mid?: MidId;
   /** 本編で報酬を持つ敵の出現順。道中の取り巻きには付けない。 */
   rewardIndex?: number;
 }

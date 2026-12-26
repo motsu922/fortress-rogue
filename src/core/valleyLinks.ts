@@ -261,7 +261,7 @@ export class ValleyLinks {
   poisoned(e:Enemy) { return this.poison.has(e); }
 
   pull(e:Enemy,at:Point,strength:number) {
-    if(e.boss) return;
+    if(e.boss||e.mid) return;
     const t=Math.min(1,strength/Math.max(1,dist(at,e)));
     e.x+=t*(at.x-e.x);
     e.depth=Math.max(VALLEY.front,Math.min(VALLEY.back,e.depth+t*((at.depth??0)-e.depth)));
@@ -370,7 +370,7 @@ export class ValleyLinks {
           if(a.kind==='encoreSong') v.encore=true;
         }
         break;
-      case 'execute': for(const e of near) if(!e.boss && e.hp<=e.maxHp*.3) this.strike(e,h,e.hp,true,f.by); break;
+      case 'execute': for(const e of near) if(!e.boss && !e.mid && e.hp<=e.maxHp*.3) this.strike(e,h,e.hp,true,f.by); break;
       case 'crimsonSlash': case 'dragonBreath': {
         const flame=a.kind==='dragonBreath';
         this.effect({...at,x:at.x+185},tint,170,'cut',{...at,x:at.x-185});

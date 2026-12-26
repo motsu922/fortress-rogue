@@ -86,9 +86,9 @@ export class SkillShow {
       this.seen.set(b, now);
       return was;
     };
-    for (const e of g.enemies) if (e.hp && e.awake) turn(e, { slow: e.slow, vuln: e.vuln, poison: +g.links.poisoned(e), ice: e.broken ? 0 : e.frozen,
+    for (const e of g.enemies) if (e.hp && e.awake) turn(e, { slow: e.slow, vuln: e.vuln, poison: +g.links.poisoned(e), ice: e.broken || e.stun ? 0 : e.frozen, stun: e.stun ?? 0,
       sleep: e.fx.sleep, root: e.fx.root, magnet: e.fx.magnet, mark: e.fx.mark, fling: +!!e.fling, soul: +!!e.fx.soul }, {
-      slow: ['鈍足', '#8fd8ff'], vuln: ['防御ダウン', '#ff9ad5'], poison: ['毒', '#b9f26a'], ice: ['動けない', '#9fe8ff'], sleep: ['眠り', '#c9b6ff'],
+      slow: ['鈍足', '#8fd8ff'], vuln: ['防御ダウン', '#ff9ad5'], poison: ['毒', '#b9f26a'], ice: ['動けない', '#9fe8ff'], stun: ['スタン', '#ffe15c'], sleep: ['眠り', '#c9b6ff'],
       root: ['拘束', '#8fe39a'], magnet: ['磁力', '#ff9a9a'], mark: ['狙いの印', '#ffd27a'], fling: ['吹き飛ばし', '#ffd27a'], soul: ['魂の印', '#c58cff'] });
     for (const h of g.heroes) if (h.hp) {
       const was = turn(h, { boost: h.fx.actions, hide: h.fx.hidden, ammo: +!!h.fx.ammo, bless: +!!h.fx.undying, barrier: h.fx.barrier, hp: h.hp }, {

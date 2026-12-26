@@ -212,7 +212,7 @@ export class ValleyEffects {
     if(!e.boss && d.soulReap && (w.leap || w.cast==='soulChain' || w.cast==='abyss')) f.soul={owner:h.index,time:d.soulReap.turns*TURN};
     if(head) {
       // 自動の狙いは頭に当たりやすいので、共有エネルギーの戦闘では弱った敵へのとどめだけにする（DECISIONS 721）。
-      if(d.headshotKill && !e.boss && (this.g.energy===undefined || e.hp<=e.maxHp*ENERGY.finish)) return Math.max(raw,e.hp);
+      if(d.headshotKill && !e.boss && !e.mid && (this.g.energy===undefined || e.hp<=e.maxHp*ENERGY.finish)) return Math.max(raw,e.hp);
       raw*=1.5+(d.weaponHeadAdd?.[w.id]??0)+(d.weakPointBonus??0);
     }
     return raw;

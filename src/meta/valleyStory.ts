@@ -7,6 +7,7 @@ import { slopingField } from '../data/valleySlopes';
 import { BOSS_ARTS } from '../data/bossArts';
 import { makeValleyHero } from '../data/valleyKit';
 import { FIELD_FOES, FOES, PACE, type FoeAi, type FoeStats, type Foe, type Spawn, type ValleyHero, type ValleyStage, type ValleyLand, type ValleyBackdrop } from '../data/scroll';
+import { FIELD_MIDS, MID_BOSS, MID_RULE, type MidId } from '../data/midBosses';
 import { armorOf, armoredHp } from '../data/foeArmor';
 import { storyStage } from '../data/story';
 import { TANKS, type TankDef } from '../data/tanks';
@@ -60,7 +61,17 @@ export function valleyDrops(g: ScrollBattle, stageId: string, difficulty: Diffic
 }
 
 /** ★の目標時間。引いて撃つ戦いで長くなった分に合わせた（DECISIONS 717。仮） */
-export function valleyGoal(turnGoal: number) { return Math.ceil(turnGoal * 3); }
+export function valleyGoal(stage: { id: string; turnGoal: number }) { return Math.ceil(stage.turnGoal * 3) + stageMids(stage.id).length * MID_RULE.goal; }
+
+/** 中ボス（DECISIONS 730）：奇数面は最後、偶数面と決戦の面は途中。7章からは2種類とも出る。after は何組目の後か */
+export function stageMids(stageId: string): { id: MidId; after: number }[] {
+  const stage = storyStage(stageId), pair = stage && FIELD_MIDS[stage.stageId];
+  if (!pair) return [];
+  const chapter = Number(stageId.split('-')[0]), boss = !!BOSS_ARTS[stageId], turn = Math.floor((chapter-1)/3)%2;
+  const last = stage.enemies.length-1, half = Math.max(0,Math.floor((last-1)/2));
+  return chapter >= 7 && !boss ? [{ id:pair[turn],after:half },{ id:pair[1-turn],after:last }]
+    : [{ id:pair[turn],after:boss || !(stage.no%2) ? half : last }];
+}
 
 /** 本来の敵は1体につき1回だけ報酬を抽選。取り巻きは戦績・経験値稼ぎに使わせない。 */
 export function makeValleyStage(save: SaveData, stageId: string, seed: number): ValleyStage {
@@ -74,11 +85,13 @@ export function makeValleyStage(save: SaveData, stageId: string, seed: number): 
   const foes: Spawn[] = [];
   const path = stage.enemies.map((e,i)=>({ ...e,i })).sort((a,b)=>Number(a.i===0 && !!boss)-Number(b.i===0 && !!boss));
   const extra = 2+Math.floor(rank/18);
-  const end = 850+(path.length-1)*640;
+  const mids = stageMids(stageId), last = path.length-1;
+  const slot = (k: number) => k+mids.filter(m=>m.after<k).length;
+  const end = 850+(last+mids.length)*640;
   for (const [k,enemy] of path.entries()) {
     const def = TANKS[enemy.id];
     const big = !!boss && enemy.i===0;
-    const x = 850+k*640;
+    const x = 850+slot(k)*640;
     const type: Foe = big ? 'dragon' : def.roleClass === 'support' || /mage|shaman|bomber|wisp|witch|summoner/.test(def.id)
       ? 'goblin_bomber' : /archer|gunner|sniper|hunt|marksman/.test(def.id) ? 'goblin_archer' : 'orc_warrior';
     const base = FOES[type];
@@ -105,8 +118,13 @@ export function makeValleyStage(save: SaveData, stageId: string, seed: number): 
         power:Math.round((big ? 70 : base.power*1.8)*damageScale*PACE.foePower),radius:big ? 83 : 33 },
     });
   }
+  mids.forEach((m,i) => {
+    const d = MID_BOSS[m.id], growth = (rank ? 1 : MID_RULE.debut)*(1+rank*.021+(rank>9 ? (rank-9)*.008 : 0));
+    foes.push({ id:m.id,mid:m.id,x:850+(m.after+1+i)*640,z:0,stats:{ hp:Math.round(d.hp*growth),power:Math.round(d.power*growth*(1+Math.max(0,rank-6)*.005)*PACE.foePower),
+      speed:d.speed,reach:d.reach,radius:d.radius,exp:0 } });
+  });
   const backdrop = (boss && ARENAS[chapter]) || LOCATIONS[stage.stageId] || 'dayMeadow';
-  return { name:stageId+'　'+stage.name,party,foes,seed,end,goal:valleyGoal(stage.turnGoal),
+  return { name:stageId+'　'+stage.name,party,foes,seed,end,goal:valleyGoal(stage),
     terrain:slopingField(stage.stageId,chapter),
     panorama:boss ? 'boss'+String(chapter).padStart(2,'0') : backdrop,
     backdrop, land:LANDS[backdrop], ...(chapter === 1 ? { tactics:true } : {}),

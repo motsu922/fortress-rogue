@@ -1,6 +1,8 @@
 import { FIXED_DT as DT, COLLISION_SUBSTEP } from '../data/balance';
 import { DASH, SWIPE_COOLDOWN, FOES, FOE_SPRITE, GATES, PACE, PARTY, VALLEY, meadowRoute, type Foe, type ValleyHero, type ValleySkill, type ValleyStage, type FoeStats, type ValleyTerrain } from '../data/scroll';
 import { OMEN_RULE, TACTICS } from '../data/foeOmen';
+import { MidBosses, type MidArea, type MidState } from './midBoss';
+import type { MidMove } from '../data/midBosses';
 import { FoeOmens } from './foeOmen';
 import { GEAR_LOW_HP } from '../data/gear';
 import { ValleyLinks, type Flight, type Tie } from './valleyLinks';
@@ -82,10 +84,14 @@ export interface Enemy extends Body {
   stats: FoeStats; sprite: string; rewardIndex?: number; frozen: number;
   /** 吹き飛ばされている。speed は横の速さ、rise は一番高い所、t は飛び始めてからの秒数 */
   fling?: { t: number; speed: number; rise: number };
+  /** スタンの残り秒（表示用。動けない時間は frozen） */
+  stun?: number;
   /** 甲殻の敵が、英雄ごとに最後に削られた時刻 */
   shellHit: number[];
   /** 大技を崩されて動けない残り秒数。この間は受けるダメージが増える（DECISIONS 724） */
   broken: number;
+  /** 中ボスの技の順番（DECISIONS 730） */
+  mid?: MidState;
   id: Foe; killer?: number; boss: boolean; awake: boolean; knock: number; tell: number; aim: Point;
   /** 空を飛ぶ高さ（飛ばない敵は0） */
   air: number;
@@ -95,7 +101,7 @@ export interface Enemy extends Body {
   vx: number; vd: number;
 }
 /** 何にやられたか。sprite は相手の絵（名前は表示側で引く） */
-export interface Downed { sprite: string; how: 'melee' | 'rush' | 'lob' | 'shot' | 'mark' | 'roar' | BossMove; boss: boolean }
+export interface Downed { sprite: string; how: 'melee' | 'rush' | 'lob' | 'shot' | 'mark' | 'roar' | 'mid' | BossMove; boss: boolean; move?: MidMove }
 /** 敵の山なりの投げ弾。着弾円を予告し、越えた岩に関係なく落ちる。 */
 export interface Lob { from: Point & { depth: number }; to: Point & { depth: number }; time: number; duration: number; power: number; radius: number; kind: 'stone' | 'bomb'; by: string; source?: Enemy }
 export interface Shot extends Point {
@@ -110,7 +116,9 @@ type Effect = 'slash' | 'fire' | 'magic' | 'spark' | 'gold' | 'meteor' | 'moon' 
   /** 技を放った。n が着弾までの秒数（0なら飛ぶ物は無い） */
   | 'launch'
   /** コンボが乗った技を放った。linkCount がつながった数 */
-  | 'combo';
+  | 'combo'
+  /** 中ボスの登場と、技が当たった所 */
+  | 'mid' | 'midHit';
 export interface ScrollEvent extends Point {
   kind: Effect; n: number; color: string; from?: Point;
   heroArt?: ValleySkill;
@@ -123,6 +131,7 @@ export interface ScrollEvent extends Point {
   damage?: { target: Hero | Enemy; critical: boolean; skill?: boolean };
   /** 技の効く範囲と、追いかける相手（kind 'launch'） */
   radius?: number; foe?: Enemy;
+  mid?: { move: MidMove; areas: readonly MidArea[] };
   /** 倒れた英雄と原因（kind 'down'） */
   down?: { hero: number; by: Downed };
 }
@@ -179,6 +188,7 @@ export class ScrollBattle {
   readonly links = new ValleyLinks(this,(...args)=>this.strike(...args));
   readonly powers = new ValleyPowers(this);
   readonly omens = new FoeOmens(this);
+  readonly mids = new MidBosses(this);
   /** 貴重なエネルギーと敵の大技の決まりで戦うか（DECISIONS 724） */
   get tactics() { return !!this.stage?.tactics && this.energy !== undefined; }
   get energySec() { return this.tactics ? TACTICS.sec : ENERGY.sec; }
@@ -236,6 +246,7 @@ export class ScrollBattle {
       const stats = f.stats ?? FOES[f.id];
       return {
         ...body(f.x, f.z, stats.hp, -1), id:f.id, sprite:f.sprite ?? FOE_SPRITE[f.id] ?? f.id, stats, rewardIndex:f.rewardIndex,
+        ...(f.mid ? { mid:{ id:f.mid, wait:0, turn:0, angry:false } } : {}),
         boss:f.boss ?? GATES.some(g=>g.id===f.id), fx:enemyState(), shellHit:[], broken:0, awake:false, knock:0, slow:0, slowTime:0, vuln:0, tell:0, frozen:0, aim:{ x:0,z:0 },
         air:valley && (stats as FoeStats).ai === 'flier' ? 72 : 0, rush:0, rushTell:0, rushX:0, rushDepth:0, rammed:0, vx:0, vd:0,
       };
@@ -458,7 +469,7 @@ export class ScrollBattle {
       if (this.time - (e.shellHit[h.index] ?? -1) < ARMOR.sameHit[skill ? 1 : 0]) return;
       e.shellHit[h.index] = this.time;
     }
-    if (skill) this.omens.hit(e, h, move, full);
+    if (skill) { this.omens.hit(e, h, move, full); this.mids.hit(e, h, move, full); }
     const amount = throughArmor(armor, full, skill ? energyOf(h.def.id, move).hits : this.energy !== undefined ? ENERGY.basic.shell : 1);
     if (!amount) {
       // 重装に弾かれた：弱体の印は使わずに残す（DECISIONS 721）。
@@ -475,7 +486,7 @@ export class ScrollBattle {
     });
     e.hp = Math.max(0, e.hp - amount);
     e.hit = .105;
-    if (!e.boss) e.knock = h.face * (strong ? 240 : 72);
+    if (!e.boss && !e.mid) e.knock = h.face * (strong ? 240 : 72);
     this.chain = 2;
     this.best = Math.max(this.best, ++this.combo);
     this.damageEvent(e, amount, crit||head, this.energy === undefined ? undefined : skill);
@@ -747,6 +758,7 @@ export class ScrollBattle {
   private wake(e: Enemy) {
     if (e.awake || !alive(e)) return;
     e.awake = true;
+    if (e.mid) this.mids.wake(e);
     if (e.boss) {
       this.boss = e; this.nextWarning = BOSS_GAP.first;
       this.emit('boss', e, this.gate);
@@ -875,6 +887,9 @@ export class ScrollBattle {
           mx = ex / n * pace * 1.15; md = ed / n * pace * 1.15;
         }
       }
+      // 中ボスの予告と毒の床からも出る（DECISIONS 730）。
+      const out = !controlled && !dashing ? this.mids.escape(h) : undefined;
+      if (out) { mx = out.x * pace * 1.15; md = out.d * pace * 1.15; }
       if (!controlled && !dashing && (mx || md)) {
         const n = Math.hypot(mx, md), d = steer(this.terrain, h, mx / n, md / n, 18);
         mx = d.dx * n; md = d.dd * n;
@@ -1113,13 +1128,25 @@ export class ScrollBattle {
 
   /** 技で敵を吹き飛ばす。構えていた攻撃も止まる。ボスには効かない（DECISIONS 729） */
   fling(e: Enemy, dir: number, power: number) {
-    if (e.boss || !alive(e)) return;
+    if (e.boss || e.mid || !alive(e)) return;
     if (this.energy === undefined) { e.knock = dir * power; return; }
     const f = ENERGY.fling, far = clamp(power * f.reach, f.min, f.max);
     e.fling = { t: 0, speed: dir * far / f.time, rise: far * f.height };
     e.knock = e.rush = e.rushTell = e.tell = e.swing = 0;
   }
+  /** 動けなくして、構えていた攻撃を止める。ボス・中ボスにも効く（DECISIONS 731） */
+  stun(e: Enemy, sec: number) {
+    if (this.energy === undefined || !alive(e)) return;
+    e.frozen = Math.max(e.frozen, sec); e.stun = sec;
+    e.rush = e.rushTell = e.tell = 0;
+    if (e.boss && this.warning > 0) this.calmBoss();
+    this.omens.stop(e); this.mids.stop(e);
+  }
+  /** 止められる構えの途中か（おまかせがスタンの技を合わせる） */
+  winding(e: Enemy) { return (e.boss && this.warning > 0) || this.omens.now?.e === e || (this.mids.now?.e === e && !this.mids.now.go); }
+
   private flying(e: Enemy) {
+    e.frozen = Math.max(0, e.frozen - DT);
     const f = e.fling!, c = ENERGY.fling, was = f.t;
     f.t += DT;
     if (was < c.time) {
@@ -1135,9 +1162,10 @@ export class ScrollBattle {
     tick(e);
     if (!alive(e) || (!this.stage && (e.x > this.edge + 99 || e.x < this.travel - 665))) { e.awake = false; return; }
     if (!e.awake) {
-      if (e.x - lead > (e.boss ? 630 : 715)) return;
+      if (e.x - lead > (e.mid ? 440 : e.boss ? 630 : 715)) return;
       this.wake(e);
     }
+    if (e.stun) e.stun = Math.max(0, e.stun - DT);
     const x0 = e.x, d0 = e.depth;
     if (e.fling) this.flying(e); else this.enemyBrain(e);
     e.vx = (e.x - x0) / DT; e.vd = (e.depth - d0) / DT;
@@ -1155,7 +1183,7 @@ export class ScrollBattle {
     if (e.slowTime>0 && (e.slowTime-=DT)<=0) e.slow=0;
     if(e.fx.sleep>0) return;
     if (e.frozen>0) { e.frozen=Math.max(0,e.frozen-DT); return; }
-    if (this.omens.now?.e === e && !e.boss) return;
+    if ((this.omens.now?.e === e && !e.boss) || this.mids.now?.e === e) return;
     if (e.boss) {
       this.bossSkill(e);
       if (this.warning > 0) return;
@@ -1368,7 +1396,7 @@ export class ScrollBattle {
       this.mendWait += DT;
       if (this.mendWait >= ARMOR.mend) {
         this.mendWait = 0;
-        for (const e of this.enemies) if (alive(e) && e.awake && e.stats.armor?.kind === 'shell') e.hp = Math.min(e.maxHp, e.hp + 1);
+        for (const e of this.enemies) if (alive(e) && e.awake && e.stats.armor?.kind === 'shell' && !e.shellHit.some(t => this.time - t < ARMOR.calm)) e.hp = Math.min(e.maxHp, e.hp + 1);
       }
       if (this.energy !== undefined) this.gainEnergy(DT / this.energySec * (this.perk === 1 ? ENERGY.star : 1));
       this.powers.tick();
@@ -1384,6 +1412,7 @@ export class ScrollBattle {
       const left = Math.min(...this.enemies.filter(alive).map(e=>e.x));
       this.travel = Math.min(this.travel, left+430);
     }
+    this.mids.tick(); if (this.state !== 'play') return;
     if (this.tactics) { this.omens.tick(); if (this.state !== 'play') return; }
     for (const e of this.enemies) this.updateEnemy(e, lead);
     if (this.state !== 'play') return;

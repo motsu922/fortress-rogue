@@ -62,6 +62,8 @@ test('ストーリーの会話→編成→途中離脱→見下ろしで勝利�
   expect(await read(page)).toEqual(initial);
   await tap(page,'Select','sortie');
   await page.locator('#go').tap();
+  // 中ボスが出るので（DECISIONS 730）、技もおまかせで使って★3を取る。
+  await page.locator('#mode').tap();
   await page.waitForFunction(()=> (window as GameWindow).__game.scene.isActive('Result'));
   expect(await page.evaluate(()=>(window as GameWindow).__result?.story.stars)).toBe(3);
   const after = await read(page);

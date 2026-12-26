@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { ScrollBattle } from '../src/core/scrollBattle';
 import { replayValley } from '../src/core/valleyReplay';
 import { FIXED_DT } from '../src/data/balance';
-import { armorOf, throughArmor } from '../src/data/foeArmor';
+import { ARMOR, armorOf, throughArmor } from '../src/data/foeArmor';
 import { ENERGY, QUIRK } from '../src/data/valleyEnergy';
 import { newSave } from '../src/meta/collection';
 import { makeValleyStage, valleyHero } from '../src/meta/valleyStory';
@@ -278,4 +278,33 @@ it('吹き飛ばし：突き飛ばしで敵が宙を飛び、離れた所に落�
   e.boss = true;
   g.fling(e, 1, 300);
   expect(e.fling).toBeUndefined();
+});
+
+it('突き飛ばしのスタン：本物のボスにも2秒効き、予備動作を止める。通常の敵も同じ（DECISIONS 731）', () => {
+  const g = new ScrollBattle(true, makeValleyStage(newSave(), '1-6', 1)), alto = g.heroes[1], e = g.enemies.find(o => o.boss)!;
+  g.input({ kind: 'energy' }); g.skillAuto = false;
+  for (const o of g.enemies) if (o !== e) o.hp = 0;
+  for (const h of g.heroes) { h.cooldown = 1e9; h.hp = h.maxHp = 1e9; h.x = e.x - 130; h.depth = e.depth; }
+  e.hp = e.maxHp = 1e9; g.travel = e.x - 400;
+  run(g, 20, () => g.warning > 0);
+  expect(g.warning).toBeGreaterThan(0);
+  alto.x = e.x - 60; alto.depth = e.depth; alto.face = 1; g.energy = 10;
+  g.powers.cast(alto, 1, undefined, e);
+  run(g, 1.2, () => !!e.stun);
+  expect(e.stun).toBeCloseTo(2, 1);
+  expect(g.warning).toBe(0);
+  expect(e.fling).toBeUndefined();
+  run(g, 1.9);
+  expect(e.frozen).toBeGreaterThan(0);
+  expect(g.warning).toBe(0);
+});
+
+it('甲殻：攻撃が当たっている間は戻らず、4秒空くと戻る（DECISIONS 732）', () => {
+  const g = start(), e = dummy(g);
+  e.stats = { ...e.stats, armor: { kind: 'shell', value: 1 } };
+  e.maxHp = 20; e.hp = 10; e.shellHit[0] = g.time;
+  run(g, ARMOR.calm - .1);
+  expect(e.hp).toBe(10);
+  run(g, 2.2);
+  expect(e.hp).toBeGreaterThan(10);
 });

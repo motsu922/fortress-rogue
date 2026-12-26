@@ -605,7 +605,7 @@ export class StoryScene extends Phaser.Scene {
         // 目標のターン：砂時計＋大きな数
         c.add(uiIconOr(this, 'hourglass', x + 586, cy, 30));
         const n = textPX(this, x + 608, cy, `${goal}`, 20, got ? COLORS.yellow : 0xffe8b0).setOrigin(0, 0.5).setStroke('#0a0610', 4).setName('story-goal');
-        c.add([n, textJP(this, n.x + n.width + 6, cy, 'ターン以内　／　見下ろし '+valleyGoal(s.turnGoal)+'秒以内', 16, tc).setOrigin(0, 0.5)]);
+        c.add([n, textJP(this, n.x + n.width + 6, cy, 'ターン以内　／　見下ろし '+valleyGoal(s)+'秒以内', 16, tc).setOrigin(0, 0.5)]);
       }
       if (got) {
         // 達成：緑の丸にチェック

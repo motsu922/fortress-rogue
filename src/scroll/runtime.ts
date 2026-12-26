@@ -1,3 +1,4 @@
+import { MID_BOSS, MID_MOVE, type MidId } from '../data/midBosses';
 import { PORTRAIT_FOCUS } from '../data/portraitFocus';
 import { PORTRAIT_W } from '../data/portraits';
 import { FIXED_DT } from '../data/balance';
@@ -124,7 +125,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     orc_warrior:'オーク', mob_kinoko:'キノコ坊', mob_dango:'ダンゴムシ騎士', harpy:'ハーピー', goblin_shield:'盾ゴブリン' };
   function foeName(sprite: string, boss: boolean) {
     if (boss && stage?.bossName) return stage.bossName;
-    return FOE_NAMES[sprite] ?? (TANKS as Record<string,{ name:string } | undefined>)[sprite]?.name ?? (sprite in FOES ? sprite : '敵');
+    return MID_BOSS[sprite as MidId]?.name ?? FOE_NAMES[sprite] ?? (TANKS as Record<string,{ name:string } | undefined>)[sprite]?.name ?? (sprite in FOES ? sprite : '敵');
   }
   /** やられた理由と、次にどうすればよいか（DECISIONS 717）。 */
   function downText(by: Downed) {
@@ -135,6 +136,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
       case 'lob': return [who + 'の投げ弾', '「遠くから」なら着弾前によけられる'];
       case 'mark': return [who + 'の狙い撃ち', OMEN.mark.hint];
       case 'roar': return [who + 'の咆哮', OMEN.roar.hint];
+      case 'mid': return [who + 'の' + MID_MOVE[by.move!].name, MID_MOVE[by.move!].hint];
       case 'shot': return [who + 'の飛び道具', '早めに回復か守りの技を指示しよう'];
       case 'sig': return [who + 'の' + (stage?.warning ?? '大技'), BOSS_MOVE.sig.hint];
       default: return [who + 'の' + BOSS_MOVE[by.how].name, BOSS_MOVE[by.how].hint];
@@ -346,8 +348,10 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     msg.hidden = bar?.picking !== undefined || bar?.holding || (!g.warning && (g.time >= until || (valley && g.heroes.some(h => h.hp && h.z > 64))));
     const omen = g.omens.now;
     if (omen && omen.kind !== 'boss' && bar?.picking === undefined && !bar?.holding) msg.hidden = false;
-    msg.classList.toggle('warning', !!g.warning || !!omen);
-    if (!msg.hidden) setText(msg, omen && omen.kind !== 'boss' ? omen.at ? '今だ！　' + omen.target!.def.name + 'をスワイプ'
+    const mid = !g.warning && !omen ? g.mids.now : undefined;
+    if (mid && bar?.picking === undefined && !bar?.holding) msg.hidden = false;
+    msg.classList.toggle('warning', !!g.warning || !!omen || !!mid);
+    if (!msg.hidden) setText(msg, mid ? MID_MOVE[mid.move].name + '　' + MID_MOVE[mid.move].hint : omen && omen.kind !== 'boss' ? omen.at ? '今だ！　' + omen.target!.def.name + 'をスワイプ'
       : (omen.target ? omen.target.def.name + 'へ' : '全員へ') + OMEN[omen.kind].name + '　' + OMEN[omen.kind].call : g.warning ? (stage ? (g.move === 'sig' ? stage.warning + '　' + (g.tactics ? OMEN.boss.hint : BOSS_MOVE.sig.hint)
       : BOSS_MOVE[g.move].name + '　' + BOSS_MOVE[g.move].hint) : valley && g.gate ? '赤い円の外へ逃げよう' : GATES[g.gate].warning) : message);
     if (g.manual) {
@@ -544,6 +548,11 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
           break;
         }
         case 'omen': sound.sound('charge'); haptic('medium'); break;
+        case 'mid': {
+          const m = battle.mids.foe?.mid;
+          if (m) { sound.sound('charge'); banner(MID_BOSS[m.id].name, MID_BOSS[m.id].intro, 'rage', 1.9); hit(6, .08, 'heavy'); }
+        } break;
+        case 'midHit': sound.sound(e.mid?.move === 'blades' || e.mid?.move === 'dashes' ? 'slash' : 'explode_s'); hit(6, .05, 'heavy'); break;
         case 'omenHit': sound.sound('explode_s'); hit(7, .06, 'heavy'); break;
         case 'break': sound.sound('buff'); announce('崩した！　エネルギー＋' + e.n + '　今が攻めどき', 1.8); hit(5, .1, 'heavy'); break;
         case 'dodged': sound.sound('jump'); announce('見事によけた！', 1.2); break;

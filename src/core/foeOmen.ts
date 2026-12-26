@@ -17,9 +17,8 @@ export class FoeOmens {
 
   tick() {
     const g = this.g, o = this.now;
-    for (const e of g.enemies) if (e.broken > 0) e.broken = Math.max(0, e.broken - DT);
     if (!o) {
-      if (g.boss) return;
+      if (g.boss || g.mids.foe) return;
       const foes = g.enemies.filter(e => alive(e) && e.awake && !e.boss && e.rewardIndex !== undefined);
       if (!foes.length || (this.wait -= DT) > 0) return;
       const e = foes.find(f => !f.broken && !f.frozen && !f.fx.sleep && !f.rush && !f.rushTell && !f.tell &&
@@ -59,6 +58,9 @@ export class FoeOmens {
     o.got += damage + (bind ? o.need * (o.kind === 'boss' ? R.bindBoss : R.bind) : 0);
     if (o.got >= o.need) this.crack();
   }
+
+  /** スタンで構えだけを止める。崩したときのごほうびは無い（DECISIONS 731） */
+  stop(e: Enemy) { if (this.now?.e === e) this.end(); }
 
   private crack() {
     const g = this.g, e = this.now!.e, boss = this.now!.kind === 'boss';

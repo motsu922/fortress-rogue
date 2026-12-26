@@ -85,7 +85,8 @@ export class ValleyPowers extends ValleyEffects {
     const ally=lowest(this.live());
     const e=this.g.energy;
     // 共有エネルギー：指示された技を優先し、ふだんは強い技の分までためる。コンボがつながる間は、ためずに続ける。
-    if(e!==undefined && (this.g.heroes.some(a=>a.order) || e<ENERGY.autoSave && !this.comboFor(h).length && ally.hp/ally.maxHp>.55)) return false;
+    const stop=this.g.winding(target) && range<=125 && moves.some(m=>m.w.melee?.stun);
+    if(e!==undefined && !stop && (this.g.heroes.some(a=>a.order) || e<ENERGY.autoSave && !this.comboFor(h).length && ally.hp/ally.maxHp>.55)) return false;
     const need=ally.hp/ally.maxHp<.85;
     // 優先順位は状況で変わる。準備技を使った直後に条件を満たした大技を選べる。
     let choice=-1, score=-99;
@@ -113,6 +114,7 @@ export class ValleyPowers extends ValleyEffects {
       if(unit(h)?.fieldForm?.cast===w.id && h.form) continue;
       if(w.cast==='wrathBurst') priority=8;
       if(this.suits(h,m)) priority+=4;
+      if(w.melee?.stun && this.g.winding(target)) priority=13;
       if(e!==undefined) {
         // 待ち時間が無いので、張ったままの盾や同じ技をくり返さない。
         if((w.teamShield||a.shield) && this.live().every(t=>t.fx.barrier>0)) continue;
@@ -401,6 +403,7 @@ export class ValleyPowers extends ValleyEffects {
       for(const e of this.g.enemies) if(onField(e) && inSlash(route,e)) {
         this.g.strike(e,h,power,true,undefined,m);
         if(w.melee?.knock) this.g.fling(e,h.face,w.melee.knock);
+        if(w.melee?.stun) this.g.stun(e,w.melee.stun);
       }
       if(w.leap) {
         this.moveTo(h,end);
@@ -436,7 +439,7 @@ export class ValleyPowers extends ValleyEffects {
         if(slow && foe && onField(foe) && gap2(foe,to)<130) { to.x=foe.x; to.depth=foe.depth; }
         if(w.blink) this.moveTo(h,to);
         const e=this.near(to,24);
-        if(w.swap && e && !e.boss) {
+        if(w.swap && e && !e.boss && !e.mid) {
           const old=pos(e);e.x=from.x;e.depth=from.depth;this.moveTo(h,old);
         }
         if(a.purgeReturn) {
