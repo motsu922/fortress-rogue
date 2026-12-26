@@ -34,7 +34,7 @@ async function tap(page: Page, key: string, name: string) {
 
 const read = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('fortress-rogue.save.v1') ?? 'null') as SaveData | null);
 
-test('ストーリーの会話→編成→途中離脱→見下ろしで勝利→同じセーブからターン制', async ({page}) => {
+test('ストーリーの会話→編成→途中離脱→見下ろしで勝利→次も見下ろしだけ', async ({page}) => {
   const errors: string[] = [];
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto('/');
@@ -71,9 +71,9 @@ test('ストーリーの会話→編成→途中離脱→見下ろしで勝利�
   expect(after?.units.every(u=>u.xp>0)).toBe(true);
   expect(after?.battlesWon).toBe(1);
   await go('Result');
-  await tap(page,'Select','classic-sortie');
-  await page.waitForFunction(()=>(window as GameWindow).__game.scene.isActive('Battle'));
-  await expect(page.locator('#valley-trial')).toHaveCount(0);
+  await tap(page,'Select','sortie');
+  await expect(page.locator('#valley-trial')).toHaveCount(1);
+  expect(await page.evaluate(()=>(window as GameWindow).__game.scene.isActive('Battle'))).toBe(false);
   expect((await read(page))?.gems).toBe(after?.gems);
   expect(errors).toEqual([]);
 });

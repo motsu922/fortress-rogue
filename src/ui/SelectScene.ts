@@ -322,12 +322,8 @@ export class SelectScene extends Phaser.Scene {
     }
     const story = this.launch?.config.story;
     const stage = story && storyStage(story.stageId);
-    if (stage) new NeonButton(this, 880, 676, {
-      w: 195, h: 62, label: 'ターン制', sub: '従来の戦闘', size: 22,
-      commitOnUp: true, accent: COLORS.cyan, onPress: () => this.start(true),
-    }).setName('classic-sortie');
-    if (!this.editOnly && modeOpen(save, '召喚')) new NeonButton(this, stage ? 695 : 795, 676, {
-      w: stage ? 140 : 220,
+    if (!this.editOnly && modeOpen(save, '召喚')) new NeonButton(this, 795, 676, {
+      w: 220,
       h: 62,
       label: '召喚',
       sub: '新しい仲間',
@@ -339,7 +335,7 @@ export class SelectScene extends Phaser.Scene {
       // 戦いには出ない：出陣の代わりに「決定」でメインメニューへ戻る（編成はその場で保存済み）
       new NeonButton(this, 1130, 676, { w: 260, h: 66, label: '決定して戻る', size: 28, accent: COLORS.green, onPress: back }).setName('edit-done');
     } else {
-      new NeonButton(this, 1130, 676, { w: 260, h: 66, label: stage ? '見下ろし' : '出陣', commitOnUp: true, sub: stage ? '出陣　★ '+valleyGoal(stage)+'秒以内' : this.launch?.config.dailyEvent ? '挑戦回数を1回使用' : 'いざ冒険へ', primary: true, size: 28, accent: COLORS.red, icon: menuIconKey('gate'), onPress: () => this.start() }).setName('sortie');
+      new NeonButton(this, 1130, 676, { w: 260, h: 66, label: '出陣', commitOnUp: true, sub: stage ? '★ '+valleyGoal(stage)+'秒以内' : this.launch?.config.dailyEvent ? '挑戦回数を1回使用' : 'いざ冒険へ', primary: true, size: 28, accent: COLORS.red, icon: menuIconKey('gate'), onPress: () => this.start() }).setName('sortie');
     }
     // 攻略のかぎの印（出陣ボタンより上に描く）と、光の明滅（DECISIONS 680）
     if (this.storyDesign?.keys.length && !this.editOnly) {
@@ -2471,7 +2467,7 @@ export class SelectScene extends Phaser.Scene {
     c.add(new NeonButton(this, 640, y + 630, { w: 260, h: 56, label: '決定', size: 24, accent: COLORS.cyan, onPress: () => this.closeModal() }).setName('settings-ok'));
   }
 
-  private start(classic = false) {
+  private start() {
     audio.resume();
     audio.select();
     const f = FORMATIONS.find((x) => x.id === this.formation)!;
@@ -2489,8 +2485,8 @@ export class SelectScene extends Phaser.Scene {
       this.scene.start('EventHub');
       return;
     }
-    // ストーリー・イベントは見下ろし戦闘（DECISIONS 716。ターン制はストーリーだけ「ターン制」ボタンで残す）
-    if (valleyMode(config) && !(classic && config.story)) { void launchValley(this, config); return; }
+    // ストーリー・イベントは見下ろし戦闘（DECISIONS 716・750）
+    if (valleyMode(config)) { void launchValley(this, config); return; }
     // 対戦：編成を済ませたら、戦闘の直前に VS の幕（DECISIONS 477）
     const arena = config.arena;
     if (arena) {

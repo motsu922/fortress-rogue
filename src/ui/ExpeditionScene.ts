@@ -12,17 +12,16 @@ import { RELICS } from '../data/relics';
 import type { RelicId } from '../data/relics';
 import { TANKS } from '../data/tanks';
 import { playExpeditionValley } from './expeditionValley';
-import { aliveMembers, applyBattleResult, applyRest, applyTreasure, bankedGems, bankedGold, clearBonus, battleFor, buy, canBuy, canChoose, canHoldRelic, chooseBlessing, chooseRelic, EVENTS, kindLabel, leaveShop, newRun, openEvent, openShop, reachable, resolveEvent, shopItemLabel } from '../meta/expedition';
+import { applyBattleResult, applyRest, applyTreasure, bankedGems, bankedGold, clearBonus, battleFor, buy, canBuy, canChoose, canHoldRelic, chooseBlessing, chooseRelic, EVENTS, kindLabel, leaveShop, newRun, openEvent, openShop, reachable, resolveEvent, shopItemLabel } from '../meta/expedition';
 import type { MapNode, NodeKind, RunState } from '../meta/expedition';
 import { persist, save } from '../meta/store';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { loadMenuBg, menuBg } from './menuBg';
 import { services } from './services';
-import type { BattleConfig } from './services';
 import { COLORS, GOLD, NeonButton, diamond, drawBar, drawCard, headerBar, openModal, panel, sectionTitle, textJP, textPX, fadeIn } from './widgets';
 import type { Modal } from './widgets';
 import { PILOTS } from '../data/pilots';
-import { slotGearBonuses, slotGearMods, unitGearMods } from '../meta/collection';
+import { slotGearBonuses, slotGearMods } from '../meta/collection';
 import { bonusSummary } from '../meta/gear';
 import { eventArt, framedArt, hasNodeIcon, loadExpeditionIcons, modalBackdrop, nodeArt, nodeIcon, relicIcon } from './expeditionArt';
 import { loadStageFrames } from './storyArt';
@@ -232,11 +231,6 @@ export class ExpeditionScene extends Phaser.Scene {
     }
   }
 
-  /** 戦闘に出す装備の補正：今の編成の装備（編成を外れていれば出発した時の物） */
-  private currentGear(m: RunState['party'][number]) {
-    return unitGearMods(save, m.unitUid) ?? m.gearMods;
-  }
-
   private openBlessings() {
     const run = this.run;
     this.modal = openModal(this, `祝福（${run.blessings.length}）`, { w: 1000, h: 600, onClose: () => (this.modal = null) });
@@ -444,22 +438,7 @@ export class ExpeditionScene extends Phaser.Scene {
       return;
     }
     // 戦闘は見下ろし戦闘。終わったらその画面で次の分かれ道を選んで続ける（DECISIONS 716）
-    if (!new URLSearchParams(location.search).has('classicExpedition')) { void playExpeditionValley(this, n.id); return; }
-    const members = aliveMembers(run);
-    const b = battleFor(run, n.id);
-    const config: BattleConfig = {
-      mode: 'vsAi',
-      team: members.map((i) => ({ tankId: run.party[i].tankId, pilotId: run.party[i].pilotId, unitUid: run.party[i].unitUid, gearMods: this.currentGear(run.party[i]) })),
-      allyControl: 'all',
-      difficulty: b.difficulty,
-      formation: b.formation,
-      enemyCount: b.enemyCount,
-      stageId: b.stageId,
-      seed: b.seed,
-      expedition: { nodeId: n.id, members, startHp: members.map((i) => run.party[i].hp), blessings: run.blessings, depth: run.depth, relics: members.map((i) => run.party[i].relics ?? []) },
-      rivals: b.rivals,
-    };
-    this.scene.start('Battle', { config });
+    void playExpeditionValley(this, n.id);
   }
 
   private showChoices(choices: BlessingId[]) {
