@@ -370,6 +370,80 @@ it('ヒバナ：1回の技で4体を巻き込むと＋2、3体では増えない
   }
 });
 
+it('ミャオ：遠くから攻撃する敵を倒すと＋1、近くで戦う敵では増えない', () => {
+  for (const reach of [90, 320]) {
+    const { g, h, e } = duo('cat_blades');
+    e.stats = { ...e.stats, reach };
+    g.strike(e, h, 1e6);
+    expect(h.gained).toBe(reach === 320 ? QUIRK.prowl : 0);
+  }
+});
+
+it('シノ：影渡りの力は居合い斬りでは減らず、直後の一閃で倒すと＋2。影渡りなしでは増えない', () => {
+  for (const veil of [true, false]) {
+    const { g, h, e } = duo('shino');
+    if (veil) {
+      g.energy = 10;
+      expect(g.powers.cast(h, 1, { x: h.x - 60, depth: h.depth, z: 0 })).toBe(true);
+      for (let t = 0; t < 1 / FIXED_DT; t++) { for (const a of g.heroes) a.cooldown = 999; g.step(); }
+      expect(h.fx.actions).toBe(1);
+      g.powers.basic(h, undefined);
+      expect(h.fx.actions).toBe(1);
+    }
+    e.hp = 1;
+    use(g, 0, 2, e);
+    expect(e.hp).toBeLessThanOrEqual(0);
+    expect(h.gained).toBe(veil ? QUIRK.veil.gain : 0);
+  }
+});
+
+it('イグニス：HPを1割払ってエネルギーを買う。燃えている間とHP2割以下では使えない', () => {
+  const { g, h } = duo('life_mage');
+  expect(g.powers.price(h, 1)).toBe(0);
+  expect(g.powers.cast(h, 1)).toBe(true);
+  for (let t = 0; t < 1.2 / FIXED_DT; t++) { for (const a of g.heroes) a.cooldown = 999; g.step(); }
+  expect(h.gained).toBe(QUIRK.life.gain);
+  expect(h.hp).toBe(h.maxHp - Math.round(h.maxHp * .1));
+  expect(g.powers.reason(h, 1)).toBe('燃焼中');
+  h.fx.actions = 0; h.hp = h.maxHp * .2;
+  expect(g.powers.reason(h, 1)).toBe('HP不足');
+});
+
+it('ザカール：冥府の兵が時間切れでも倒されても、消えると＋1', () => {
+  const { g, h } = duo('zakar');
+  const own = g.powers.pets.filter(p => p.h === h);
+  expect(own).toHaveLength(1);
+  own[0].hp = 0; g.step();
+  expect(h.gained).toBe(QUIRK.legion);
+  use(g, 0, 1);
+  const n = g.powers.pets.length;
+  expect(n).toBeGreaterThan(0);
+  for (const p of g.powers.pets) p.time = 0;
+  g.step();
+  expect(h.gained).toBe(QUIRK.legion * (1 + n));
+});
+
+it('ボルカ：樽を仲間の爆発で起爆すると＋2、自分の爆発では増えない', () => {
+  for (const byMate of [true, false]) {
+    const { g, h, mate, e } = duo('powder_alchemist');
+    g.powers.terrain(h, h.def.kit!.moves[2], e, 0);
+    expect(g.powers.fields).toHaveLength(1);
+    const by = byMate ? mate : h;
+    g.powers.terrain(by, by.def.kit!.moves[0], e, 40);
+    expect(g.powers.fields).toHaveLength(0);
+    expect(h.gained).toBe(byMate ? QUIRK.spark : 0);
+  }
+});
+
+it('マグナ：大磁石が3体以上を引き寄せると＋2、2体では増えない', () => {
+  for (const n of [2, 3]) {
+    const { g, h, e } = duo('magnet_tinker');
+    for (let i = 1; i < n; i++) g.enemies.push({ ...e, fx: { ...e.fx }, x: e.x + i * 30 } as never);
+    use(g, 0, 1, e);
+    expect(h.gained).toBe(n === 3 ? QUIRK.pull.gain : 0);
+  }
+});
+
 it('見下ろし用の説明が、使える英雄の技すべてにあり、横から見る版の言葉が残っていない', () => {
   for (const t of TANK_LIST) {
     const kit = valleyHero(newSave(), { tank: t.id } as never).kit;

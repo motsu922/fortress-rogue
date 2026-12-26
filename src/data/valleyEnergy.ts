@@ -52,7 +52,7 @@ const TUNE: Record<string, number> = {
   // 弾が散る・効果が控えめで、コストに見合わなかった技
   'storm:split': 2.5, 'storm:bouncer': 1.2, 'gambler:rail': 1.5, 'gambler:bouncer': 1.15, 'vulcan:thunder': 1.3, 'medic:holy': 1.2,
   'quick_gunner:triple_shot': 1.35, 'quick_gunner:flash_bomb': 1.2, 'olga:thunder': 1.7, 'abyss_knight:abyss_call': 1.25,
-  'elf_archer:leaf_arrow': 1.25, 'shadow_hunter:root_arrow': 1.2, 'drax_hunter:terrain': 1.4, 'cat_blades:swap_blade': 1.15, 'baldo:knock_strike': 1.15,
+  'life_mage:rekindle': .8, 'elf_archer:leaf_arrow': 1.25, 'shadow_hunter:root_arrow': 1.2, 'drax_hunter:terrain': 1.4, 'cat_blades:swap_blade': 1.15, 'baldo:knock_strike': 1.15,
 };
 /** 威力が型で変わらない技のうち、標準のコストでは安すぎた技 */
 const COST: Record<string, number> = { 'powder_alchemist:powder_keg': 4 };
@@ -105,6 +105,13 @@ const SKILLS: Record<string, { role: Role; cost: number }> = {
   'frost_witch:frost_bolt': { role: 'bind', cost: 2 }, 'frost_witch:frozen_ground': { role: 'bind', cost: 5 },
   'star_princess:star_gate': { role: 'aid', cost: 5 }, 'star_princess:airstrike': { role: 'sweep', cost: 8 },
   'firework_maker:starmine': { role: 'sweep', cost: 6 }, 'firework_maker:night_fireworks': { role: 'sweep', cost: 8 },
+  // 6組目の6人（DECISIONS 741）
+  'cat_blades:swap_blade': { role: 'bind', cost: 2 }, 'cat_blades:ambush': { role: 'guard', cost: 3 },
+  'shino:smoke_step': { role: 'aid', cost: 2 }, 'shino:smoke_flash': { role: 'pierce', cost: 6 },
+  'life_mage:life_flame': { role: 'aid', cost: 0 }, 'life_mage:rekindle': { role: 'pierce', cost: 8 },
+  'zakar:meteor': { role: 'aid', cost: 4 }, 'zakar:airstrike': { role: 'sweep', cost: 9 },
+  'powder_alchemist:fire_field': { role: 'sweep', cost: 5 }, 'powder_alchemist:powder_keg': { role: 'pierce', cost: 4 },
+  'magnet_tinker:big_magnet': { role: 'bind', cost: 4 }, 'magnet_tinker:magnet_crush': { role: 'sweep', cost: 6 },
 };
 /** 役割を決めた技だけ、その役割 */
 export const roleOf = (hero: string, m: ValleyMove): Role | undefined => SKILLS[hero + ':' + m.w.id]?.role;
@@ -138,6 +145,12 @@ export const QUIRKS: Record<string, string> = {
   frost_witch: '自分が凍らせた敵を仲間が倒すと、エネルギー＋1',
   star_princess: '星の門が開いている間、「流星群」のコスト−2',
   firework_maker: '1回の技で4体以上を巻き込むと、エネルギー＋2',
+  cat_blades: '弓や魔法で遠くから攻撃する敵を倒すと、エネルギー＋1',
+  shino: '「煙幕・影渡り」の後4秒以内の「紅月一閃」で敵を倒すと、エネルギー＋2',
+  life_mage: '「燃え上がる命」はコスト0。自分のHPを1割燃やして、エネルギー＋2',
+  zakar: '自分の冥府の兵が消えると、エネルギー＋1',
+  powder_alchemist: '「爆薬樽」が仲間の爆発で起爆すると、エネルギー＋2',
+  magnet_tinker: '「大磁石」が3体以上を引き寄せると、エネルギー＋2',
 };
 /** 防御のある敵にも、技の威力に関係なくダメージを通せる英雄 */
 export const BREAKERS = ['iron_gunner', 'smoke_alchemist', 'vulcan_titan'];
@@ -166,6 +179,9 @@ export const QUIRK = {
   /** リーフェ：縛られた敵を射抜いて得る量の、技1回での上限。ノクト：獲物で得る量。
    * ジーク・アストレア：雷雲・星門の間に引く量。フリージア：得る量。ヒバナ：巻き込む数と得る量 */
   leaf: 2, hunt: 2, field: 2, ice: 1, bloom: { foes: 4, gain: 2 },
+  /** ミャオ：遠くから攻撃する敵を倒して得る量。シノ：影渡りの力が残る秒数と、一閃で倒して得る量。
+   * イグニス：命で買う量、次の2回の攻撃に足す倍率、使えなくなるHPの割合（おまかせは auto まで）。ザカール：兵が消えて得る量。ボルカ：仲間に起爆してもらって得る量。マグナ：引き寄せる数と得る量 */
+  prowl: 1, veil: { sec: 4, gain: 2 }, life: { gain: 2, boost: .3, hp: .2, auto: .6 }, legion: 1, spark: 2, pull: { foes: 3, gain: 2 },
   lunch: 3, toss: { power: 4, stun: 1, radius: 115 },
 } as const;
 

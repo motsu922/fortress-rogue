@@ -48,6 +48,9 @@ export class ValleyPowers extends ValleyEffects {
     if(h.charge) return '発動中';
     if(waitFor(h,i)>0) return Math.ceil(waitFor(h,i))+'秒';
     if(w.cast==='wrathBurst' && !h.fx.wrath) return '被弾後';
+    // イグニス：燃えている間は重ねられない。命を使い切らない（DECISIONS 741）
+    if(w.lifeFlame && this.g.energy!==undefined && h.fx.actions) return '燃焼中';
+    if(w.lifeFlame && this.g.energy!==undefined && h.hp<=h.maxHp*QUIRK.life.hp) return 'HP不足';
     if(w.volleyMult && !w.selfShield && !this.pets.some(p=>p.hp>0 && p.h.hp)) return '召喚後';
     if(w.carry && !this.live().some(a=>a!==h && gap2(a,h)<=155)) return '仲間の近くで';
     if((w.cast==='rescue' || w.cast==='encore'||w.bannerCall) && !this.live().some(a=>a!==h)) return '仲間が必要';
@@ -61,6 +64,7 @@ export class ValleyPowers extends ValleyEffects {
     if(this.g.energy===undefined) return 0;
     const m=h.def.kit!.moves[i], f=h.fx;
     const near=m.w.cast==='rescue' && this.live().some(t=>t!==h && t.hp<=t.maxHp*QUIRK.wing.hp);
+    if(m.w.lifeFlame && h.def.id==='life_mage') return 0;
     const base=near ? QUIRK.wing.cost : h.def.id==='gambler' && m.w.id==='rail' ? f.luck ?? energyOf(h.def.id,m).cost : energyOf(h.def.id,m).cost;
     if(h.def.id==='quick_gunner' && m.w.id==='triple_shot' && f.rapid>=QUIRK.rapid) return 0;
     const off=f.meal+(m.w.id==='grand_finale' ? Math.min(QUIRK.strings,this.pets.filter(p=>p.hp>0).length) : 0)+(m.w.cast==='abyss' ? this.pets.filter(p=>p.h===h && p.hp>0).length : 0)+
@@ -115,7 +119,7 @@ export class ValleyPowers extends ValleyEffects {
     const e=this.g.energy;
     // 共有エネルギー：指示された技を優先し、ふだんは強い技の分までためる。コンボがつながる間は、ためずに続ける。
     const stop=this.g.winding(target) && range<=125 && moves.some(m=>m.w.melee?.stun);
-    if(e!==undefined && !stop && (this.g.heroes.some(a=>a.order) || e<ENERGY.autoSave && !this.comboFor(h).length && h.fx.rapid<QUIRK.rapid && !h.fx.howl && !moves.some(m=>this.backed(h,m) || m.w.id==='leaf_arrow' && target.fx.root>0) && h.fx.wrath<h.maxHp*QUIRK.scales.auto && ally.hp/ally.maxHp>.55)) return false;
+    if(e!==undefined && !stop && (this.g.heroes.some(a=>a.order) || e<ENERGY.autoSave && !this.comboFor(h).length && h.fx.rapid<QUIRK.rapid && !h.fx.howl && !moves.some((m,i)=>this.backed(h,m) || m.w.lifeFlame && h.hp>h.maxHp*QUIRK.life.auto && !this.reason(h,i) || m.w.id==='smoke_flash' && this.g.time<h.fx.veil || m.w.id==='leaf_arrow' && target.fx.root>0) && h.fx.wrath<h.maxHp*QUIRK.scales.auto && ally.hp/ally.maxHp>.55)) return false;
     const need=ally.hp/ally.maxHp<.85;
     // グレンが火竜の間は、咆哮の分をほかの仲間が使わずに残す（DECISIONS 736）。
     if(e!==undefined && !need && !h.form && this.live().some(a=>a.form)) return false;
@@ -138,8 +142,11 @@ export class ValleyPowers extends ValleyEffects {
       if(w.melee && range>125 || w.cast==='hail' && range>radiusFor(m) || w.breath && range>w.breath.maxRange) continue;
       if((w.cast==='wrathBurst'||w.cast==='soulChain') && range>a.blastRadius) continue;
       if(w.cast==='soulChain' && !this.pets.some(p=>p.h===h)) priority=5;
+      // シノのおまかせは、一閃まで続けられる分があるときだけ影を渡る（DECISIONS 741）
+      if(w.id==='smoke_step' && e!==undefined && (this.g.time<h.fx.veil || e<ENERGY.autoSave)) continue;
       if(w.id==='smoke_step' && !h.fx.actions) priority=7;
       if(w.id==='smoke_flash' && !h.fx.actions && !h.wait[1]) continue;
+      if(w.cast==='lifeFlame' && e!==undefined && h.hp<=h.maxHp*QUIRK.life.auto) continue;
       if(w.cast==='lifeFlame' && !h.fx.actions) priority=6;
       if(w.id==='big_magnet' && !target.fx.magnet) priority=6;
       if(w.id==='powder_keg' && !this.fields.some(f=>f.kind==='keg'&&f.h===h)) priority=6;
@@ -169,7 +176,7 @@ export class ValleyPowers extends ValleyEffects {
     if(choice<0) return false;
     if(!this.cast(h,choice)) return false;
     // おまかせでは、続けて同じ仲間だけがエネルギーを使わないように順番を譲る。
-    if(e!==undefined) h.fx.nextAuto=this.g.time+(((unit(h)?.fieldForm||['storm_dragoon','star_princess'].includes(h.def.id)) && choice===1 || h.def.id==='elf_archer' && choice===2) ? h.def.id==='glen' ? 2 : 1 : ENERGY.autoTurn);
+    if(e!==undefined) h.fx.nextAuto=this.g.time+(((unit(h)?.fieldForm||['storm_dragoon','star_princess','shino','life_mage'].includes(h.def.id)) && choice===1 || h.def.id==='elf_archer' && choice===2) ? h.def.id==='glen' ? 2 : 1 : ENERGY.autoTurn);
     return true;
   }
   /** 技をおまかせにしたとき、作戦に合う技を先に選ぶ */
@@ -183,10 +190,12 @@ export class ValleyPowers extends ValleyEffects {
   }
   private begin(h:Hero,m:ValleyMove,i:number) {
     const w=m.w,f=h.fx,d=unit(h)!;
+    // シノ：影渡りの力は、ふつうの居合い斬りでは使わず、紅月一閃まで残す（DECISIONS 741）
+    const veiled=!i && this.g.time<f.veil;
     let power=(h.form ? d.fieldForm!.attack : 1)*(h.buff||h.encore?1.3:1)*
-      (this.g.perk===0?1.4:1)*(f.actions?f.boost:1);
+      (this.g.perk===0?1.4:1)*(f.actions && !veiled?f.boost:1);
     if(this.g.energy!==undefined && i) power*=energyOf(h.def.id,m).power*this.g.skillPower;
-    if(f.actions>0 && !w.lifeFlame && !w.hideSelf && --f.actions===0) f.boost=1;
+    if(f.actions>0 && !veiled && !w.lifeFlame && !w.hideSelf && --f.actions===0) f.boost=1;
     if(w.warhead.rekindle) {
       power*=1+Math.max(f.storedLoss,1-h.hp/h.maxHp)*w.warhead.rekindle;
       f.storedLoss=0;
@@ -202,7 +211,7 @@ export class ValleyPowers extends ValleyEffects {
     const a=lowest(this.live());
     if(w.mastery?.effect==='shield') this.shield(a,a.maxHp*.08);
     if(w.mastery?.effect==='inspire') this.boost(a,1.2);
-    if(d.twinTurn) {
+    if(d.twinTurn && !(w.lifeFlame && this.g.energy!==undefined)) {
       if(!f.twin) this.cost(h,d.twinTurn.self);
       f.twin=!f.twin;
       if(f.twin) h.cooldown=.14;
@@ -341,14 +350,20 @@ export class ValleyPowers extends ValleyEffects {
       if('boost' in w.smoke) {
         this.boost(h,1+(w.smoke.boost-1)*m.scale);
         h.fx.decoy=TURN;
+        if(slow) h.fx.veil=this.g.time+QUIRK.veil.sec;
         h.cooldown*=.5;
         h.skill=Math.max(0,h.skill-TURN*.5);
       }
       else {
-        const e=victim(w.smoke.radius);
+        const e=victim(w.smoke.radius),veil=this.g.time<h.fx.veil;
+        h.fx.veil=0;
         if(e) {
           this.g.events.push({kind:'cut',...pos(e,35),n:145,color:m.color,from:{x:e.x-145,depth:e.depth,z:15},heroArt:'cut',technique:'smoke_flash'});
-          this.later(.27,()=>this.g.strike(e,h,power,true,undefined,m));
+          this.later(.27,()=>{
+            const alive=e.hp>0;
+            this.g.strike(e,h,power,true,undefined,m);
+            if(veil && alive && e.hp<=0) this.g.quirk(h,QUIRK.veil.gain);
+          });
         }
       }
     } else if(w.breath) {
@@ -433,7 +448,8 @@ export class ValleyPowers extends ValleyEffects {
       this.g.emit('evade',h,h.face,m.color);
     } else if(w.lifeFlame) {
       this.cost(h,w.lifeFlame.self);
-      this.boost(h,1+(w.lifeFlame.attack-1)*m.scale,2);emit();
+      this.boost(h,1+(slow ? QUIRK.life.boost : w.lifeFlame.attack-1)*m.scale,2);emit();
+      if(h.def.id==='life_mage') this.g.quirk(h,QUIRK.life.gain);
     } else if(w.cast==='encore'||w.bannerCall) {
       for(const t of selected ? [selected] : others.slice(0,w.bannerCall?.count??1)) {
         this.hasten(t,TURN); t.cooldown=0;

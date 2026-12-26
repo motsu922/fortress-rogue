@@ -53,9 +53,11 @@ export interface HeroState {
   hunt?:Enemy;
   /** リーフェ：この矢で縛られた敵を射抜いた数 */
   leaf:number;
+  /** シノ：影渡りの力が残る時刻 */
+  veil:number;
 }
 export const heroState=():HeroState=>({barrier:0,barrierBy:-1,barrierTime:0,entryReady:0,hidden:0,wrath:0,endured:false,twin:false,
-  boost:1,actions:0,blast:1,last:-1,nextAuto:0,coverTime:0,petBuff:1,petTime:0,decoy:0,storedLoss:0,blessWait:TURN,meal:0,sneak:0,backAt:0,rapid:0,brace:0,howl:false,prayed:false,leaf:0});
+  boost:1,actions:0,blast:1,last:-1,nextAuto:0,coverTime:0,petBuff:1,petTime:0,decoy:0,storedLoss:0,blessWait:TURN,meal:0,sneak:0,backAt:0,rapid:0,brace:0,howl:false,prayed:false,leaf:0,veil:0});
 export interface EnemyState {
   sleep:number; wake:number; root:number; magnet:number; mark:number; markOwner?:number;
   soul?:{owner:number;time:number};
@@ -247,6 +249,7 @@ export class ValleyEffects {
   }
   slain(e:Enemy,by?:Hero) {
     if(by?.hp && by.def.id==='storm') this.g.quirk(by,QUIRK.kill);
+    if(by?.hp && by.def.id==='cat_blades' && e.stats.reach>=300) this.g.quirk(by,QUIRK.prowl);
     for(const h of this.live()) if(h.fx.duel?.e===e) { h.fx.duel=undefined; if(h.def.id==='phantom_mirage') this.g.quirk(h,QUIRK.duel); }
     if(this.g.links.poisoned(e) || this.inside(e,'miasma')) for(const h of this.live()) if(h.def.id==='smoke_alchemist') this.g.quirk(h,QUIRK.venom);
     for(const h of this.live()) if(h.fx.hunt===e) { h.fx.hunt=undefined; this.g.quirk(h,QUIRK.hunt); }
@@ -298,8 +301,11 @@ export class ValleyEffects {
   terrain(h:Hero,m:ValleyMove,at:Point,blast:number) {
     const wh=m.w.warhead;
     if(blast>0) for(const z of this.fields.filter(z=>z.kind==='keg' && gap2(z,at)<blast+22)) {
-      this.fields.splice(this.fields.indexOf(z),1); this.detonate(z,true);
+      this.fields.splice(this.fields.indexOf(z),1);
+      if(z.h!==h && z.h.hp && z.h.def.id==='powder_alchemist') this.g.quirk(z.h,QUIRK.spark);
+      this.detonate(z,true);
     }
+    if(m.w.id==='big_magnet' && h.def.id==='magnet_tinker' && this.foes(at,wh.pull?.radius??0).length>=QUIRK.pull.foes) this.g.quirk(h,QUIRK.pull.gain);
     if(wh.keg) this.place(h,m,at,'keg',wh.keg.blastRadius,TURN*2,wh.keg.damage*m.scale*.44);
     if(wh.wall||wh.vineWall) this.place(h,m,at,'wall',wh.vineWall?74:57,TURN*2);
     if(wh.vineBridge) this.place(h,m,at,'bridge',wh.vineBridge.len/2,TURN*3);
@@ -396,6 +402,7 @@ export class ValleyEffects {
       const p=this.pets[i];
       if(!p.hp||p.hp<0||(p.time-=DT)<=0) {
         this.pets.splice(i,1);
+        if(p.h.hp && p.h.def.id==='zakar') this.g.quirk(p.h,QUIRK.legion);
         const burst=unit(p.h)?.familiarBurst;
         if(burst && p.hp>0) {
           this.g.emit('fire',p,burst.radius*2);
