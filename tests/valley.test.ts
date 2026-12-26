@@ -9,12 +9,12 @@ import { bankOffset, BANK_DEPTH } from '../src/scroll/valleyLayers';
 import { Vector3 } from 'three';
 import { EYE, projection } from '../src/scroll/valleyCamera';
 import { fragmentHeight } from '../src/scroll/battleParticles';
-import { damageStyle } from '../src/scroll/damagePopups';
+import { damageStyle, DamagePopups } from '../src/scroll/damagePopups';
 
 it('本編のダメージ表示。雑魚は小さい白と黄、通常は最大HP比、会心は専用配色', () => {
   const g = new ScrollBattle(true);
   const mob = g.enemies[0], boss = g.enemies.find(e=>e.boss)!;
-  const pop = { target: mob, amount: 44, weak: false, age: 0, elapsed: 0, shown: 0 };
+  const pop = { target: mob, amount: 44, weak: false, age: 0 };
   expect(damageStyle(pop)).toMatchObject({ palette:'white', height:24 });
   expect(damageStyle({...pop,weak:true})).toMatchObject({ palette:'yellow', height:24 });
   expect([.05,.1,.25,.45].map(fraction => damageStyle({...pop,target:boss,amount:boss.maxHp*fraction}).palette))
@@ -200,4 +200,10 @@ it('手前の足元は、画面の高さが変わっても下に並ぶ技に隠�
     const ground = groundLine({ walls: [], hills: [] }, 600, height, 0);
     expect(project({ x: 600, depth: VALLEY.front, z: 0 }, 600, ground).y).toBeLessThan(height - 125);
   }
+});
+
+it('続けて当たったダメージをまとめず、1発ごとの数字で出す（DECISIONS 753）', () => {
+  const foe = new ScrollBattle(true).enemies[0], pops = new DamagePopups();
+  for (const n of [30, 40, 50]) pops.add(foe, n, false, true);
+  expect((pops as unknown as { entries: { amount: number }[] }).entries.map(p => p.amount)).toEqual([30, 40, 50]);
 });

@@ -22,7 +22,7 @@ const TILE=36;
 /** 地形を戦場の左右の外まで延ばす長さ。いちばん引いた視界でも切れ目を見せない（DECISIONS 752） */
 const SIDE=2000;
 /** 立体の背景だけを粗く描いて拡大する。重い端末はコマの間隔を見て自動で一段ずつ下げる（DECISIONS 752） */
-const DETAIL=[.6,.45,.34];
+const DETAIL=[.8,.6,.45];
 const SLOW=.024;
 type PropBatch = { layer:InstancedMesh; items:Prop[]; front:boolean };
 const edgeColors:Record<ValleyLand,number[]> = {
@@ -93,7 +93,7 @@ export class ThreeField {
   private late=0;
 
   /** 設定の画質「低」なら、はじめから一段粗く */
-  lighten() { this.level=max(this.level,1); }
+  lighten() { this.level=DETAIL.length-1; }
 
   /** 実際のコマの間隔（秒）。遅いコマが2秒ほど続いたら一段粗くする。上げ直しはしない（見た目がちらつくため） */
   measure(dt:number,target:number) {

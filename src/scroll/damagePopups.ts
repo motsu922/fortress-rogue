@@ -4,7 +4,9 @@ import { GLYPH_H, pixelBurst, pixelText, type PopPalette } from './pixelDigits';
 type Ctx = CanvasRenderingContext2D;
 type Target = Hero | Enemy;
 interface Popup {
-  target: Target; age: number; elapsed: number; amount: number; shown: number; weak: boolean;
+  target: Target; age: number; amount: number; weak: boolean;
+  /** 続けて当たった何発目か。左右に散らす */
+  row?: number;
   /** 技のダメージか。true は大きく、false（通常攻撃）は控えめに出す（DECISIONS 725） */
   skill?: boolean;
 }
@@ -23,6 +25,11 @@ export function damageStyle(p: Popup) {
 /** 高さから1ドットの大きさを決める。2より小さいと潰れて読めない */
 const unitOf = (height: number) => Math.max(2, Math.round(height / GLYPH_H));
 
+/** 同じ相手に同時に出す数字の数 */
+const MAX_HITS = 8;
+/** 続けて当たった数字を左右へ散らす幅（何発目かで順に使う） */
+const SPREAD = [0, 34, -34, 17, -17, 51, -51];
+
 export class DamagePopups {
   private entries: Popup[] = [];
   reset() { this.entries.length = 0; this.notes.clear(); }
@@ -35,7 +42,7 @@ export class DamagePopups {
   /** 癖で増えたエネルギー。キャラの頭上に付いて動き、続けて増えたら「＋2」とまとめる */
   gain(hero: Point, n: number) {
     const prev = this.notes.get(hero), sum = prev && prev.age < .4 ? Number(prev.text.slice(1)) + n : n;
-    this.notes.set(hero, { at: hero, lift: 58, text: '+' + sum, color: '#ffe15c', age: 0, size: 38 });
+    this.notes.set(hero, { at: hero, lift: 58, text: '+' + sum, color: '#4ff0ff', age: 0, size: 38 });
   }
 
   add(target: Target, amount: number, weak: boolean, skill?: boolean) {
@@ -44,16 +51,11 @@ export class DamagePopups {
       return;
     }
     if (!amount) return;
-    const prev = this.entries.find(p => p.target === target && p.skill === skill);
-    // リアルタイムの連打で1回の会心表示が戦闘中ずっと残らないよう、合計の窓は初撃から測る。
-    if (prev && prev.elapsed < .75) {
-      prev.amount += amount;
-      prev.age = Math.min(.1,prev.age);
-      prev.weak ||= weak;
-    } else {
-      if (prev) this.entries.splice(this.entries.indexOf(prev),1);
-      this.entries.push({ target, age: 0, elapsed: 0, amount, shown: 0, weak, skill });
-    }
+    // 1発ごとに別の数字で出す（DECISIONS 753）。連打で画面が埋まらないよう、同じ相手には新しい MAX_HITS 個まで。
+    const mine = this.entries.filter(p => p.target === target);
+    if (mine.length >= MAX_HITS) this.entries.splice(this.entries.indexOf(mine[0]), 1);
+    const last = mine[mine.length - 1];
+    this.entries.push({ target, age: 0, amount, weak, skill, row: last && last.age < .5 ? (last.row ?? 0) + 1 : 0 });
   }
 
   draw(c: Ctx, dt: number, project: (at: Point) => { x: number; y: number }, bossLead = 0) {
@@ -65,15 +67,15 @@ export class DamagePopups {
       const pos = project({ x: n.at.x, z: n.at.z + n.lift, depth: n.at.depth });
       if (pos.x < -42 || pos.x > 1322 || pos.y < 20) continue;
       c.save(); c.globalAlpha = Math.min(1, (1.1 - t) / .25);
-      if (n.text[0] === '+') { pixelText(c, n.text, pos.x, pos.y - 24 - t * 20, unitOf(n.size), 'yellow'); c.restore(); continue; }
+      if (n.text[0] === '+') { pixelText(c, n.text, pos.x, pos.y - 24 - t * 20, unitOf(n.size), 'energy'); c.restore(); continue; }
       c.font = 'bold ' + n.size + 'px "DotGothic16", sans-serif'; c.textAlign = 'center'; c.lineWidth = n.size / 4; c.lineJoin = 'round';
       c.strokeStyle = '#2b2434'; c.fillStyle = n.color;
       c.strokeText(n.text, pos.x, pos.y - 14 - t * 20); c.fillText(n.text, pos.x, pos.y - 14 - t * 20);
       c.restore();
     }
-    for (const p of this.entries) {
+    // 新しい数字を元の位置に出し、前の数字を上へ押し上げる
+    for (const p of [...this.entries].reverse()) {
       const t = p.age += dt;
-      p.elapsed += dt;
       const { palette, height, duration, mini, crit, w } = damageStyle(p);
       if (t >= duration) continue;
       const b = p.target;
@@ -81,24 +83,23 @@ export class DamagePopups {
       const pos = project({ x:b.x, z, depth:b.depth });
       if (pos.x < -42 || pos.x > 1322 || pos.y < 20) continue;
       const boss = 'boss' in b && b.boss;
-      const x = boss ? Math.max(90,Math.min(991,pos.x+b.face*bossLead)) : pos.x, y = pos.y;
-      p.shown += (p.amount - p.shown) * Math.min(1,dt*16);
-      if (p.amount-p.shown < 1) p.shown = p.amount;
+      const side = SPREAD[(p.row ?? 0) % SPREAD.length] * (mini && !p.skill ? .7 : 1);
+      const x = (boss ? Math.max(90,Math.min(991,pos.x+b.face*bossLead)) : pos.x) + side, y = pos.y;
       const scale = t < .07 ? .3 + t/.07*1.5 : t < .2 ? 1.8-(t-.07)/.13*.92 : t < .3 ? .88+(t-.2)/.1*.12 : 1;
       const hop = t < .25 ? Math.sin(t/.25*Math.PI)*(crit ? 36 : 22+8*w) : 0;
       const rise = Math.max(0,t-duration+.35)*40;
       let top = y - 14 - t/duration*26 - (crit ? 18 : 0);
       const h = crit ? height+28 : height;
       for (const o of occupied) {
-        if (Math.abs(x-o.x) < (mini ? 66 : 105) && Math.abs(top-o.y) < Math.max(o.h,h)+7) top = o.y - Math.max(o.h,h) - 7;
+        if (Math.abs(x-o.x) < (mini ? 44 : 80) && Math.abs(top-o.y) < (o.h+h)/2+2) top = o.y - (o.h+h)/2 - 2;
       }
-      if (t < duration-.25) occupied.push({ x, y:top, h });
+      occupied.push({ x, y:top, h });
       c.save(); c.globalAlpha = Math.min(1,(duration-t)/.35);
       const minY = boss ? 91+height*.5*scale : 60;
       c.translate(Math.round(x),Math.round(Math.max(minY,top-hop-rise)));
       const unit = unitOf(height*(mini ? Math.min(scale,1.3) : scale));
       if (crit) pixelBurst(c, unit);
-      pixelText(c, String(Math.round(p.shown)), 0, 0, unit, palette);
+      pixelText(c, String(Math.round(p.amount)), 0, 0, unit, palette);
       c.restore();
     }
     c.restore();

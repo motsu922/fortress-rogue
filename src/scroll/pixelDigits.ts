@@ -3,7 +3,7 @@
  * 小数の倍率・回転・ぼかしを使わないので、キャラのドットと粗さがそろい、描画も軽い。
  */
 type Ctx = CanvasRenderingContext2D;
-export type PopPalette = 'white' | 'yellow' | 'orange' | 'red' | 'crit';
+export type PopPalette = 'white' | 'yellow' | 'orange' | 'red' | 'crit' | 'energy';
 
 /** 字の色：上の光・上半分・下半分・縁 */
 const INK: Record<PopPalette, readonly [string, string, string, string]> = {
@@ -12,6 +12,8 @@ const INK: Record<PopPalette, readonly [string, string, string, string]> = {
   orange: ['#fff0c0', '#ffb03c', '#ea5f18', '#481006'],
   red: ['#ffdccc', '#ff5c44', '#c4142a', '#360410'],
   crit: ['#ffffff', '#ffe45a', '#ff7a1c', '#5a0612'],
+  // ダメージに使わない水色（DECISIONS 754）
+  energy: ['#f0ffff', '#4ff0ff', '#0f9be8', '#062a5c'],
 };
 const GLYPHS: Record<string, readonly string[]> = {
   0: ['.#####.', '#######', '##...##', '##...##', '##...##', '##...##', '##...##', '#######', '.#####.'],
