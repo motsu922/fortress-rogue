@@ -1164,9 +1164,8 @@ export class ValleyView extends MeadowView {
       c.fillStyle='#fff'; c.fillRect(p.x-12,p.y-2,24,4); c.fillRect(p.x-2,p.y-12,4,24);
     }
     this.lighting(c);
-    // ダメージ数字は大きくなった顔の一歩前へ。
     this.markTarget(g);
-    this.numbers.draw(c,dt,p=>this.surface(p),175*this.approach);
+    this.numbers.draw(c,dt,p=>this.surface(p));
     if (g.sight) {
       this.basicPath(g,g.sight);
       for(const {a} of g.links.path(g.sight)) {

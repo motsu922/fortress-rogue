@@ -37,6 +37,7 @@ const unitOf = (height: number) => Math.max(2, Math.round(height / GLYPH_H));
 const MAX_HITS = 8;
 /** 続けて当たった数字を左右へ散らす幅（何発目かで順に使う） */
 const SPREAD = [0, 34, -34, 17, -17, 51, -51];
+const BOSS_SPREAD = [0, 100, -100, 50, -50, 150, -150];
 
 export class DamagePopups {
   private entries: Popup[] = [];
@@ -66,7 +67,7 @@ export class DamagePopups {
     this.entries.push({ target, age: 0, amount, weak, skill, tone, row: last && last.age < .5 ? (last.row ?? 0) + 1 : 0 });
   }
 
-  draw(c: Ctx, dt: number, project: (at: Point) => { x: number; y: number }, bossLead = 0) {
+  draw(c: Ctx, dt: number, project: (at: Point) => { x: number; y: number }) {
     const occupied: { x: number; y: number; h: number }[] = [];
     c.save();
     for (const [key, n] of this.notes) {
@@ -87,12 +88,14 @@ export class DamagePopups {
       const { palette, height, duration, mini, crit, w } = damageStyle(p);
       if (t >= duration) continue;
       const b = p.target;
-      const z = b.z + ('index' in b ? 80 : b.stats.radius * 2 + 12);
-      const pos = project({ x:b.x, z, depth:b.depth });
-      if (pos.x < -42 || pos.x > 1322 || pos.y < 20) continue;
       const boss = 'boss' in b && b.boss;
-      const side = SPREAD[(p.row ?? 0) % SPREAD.length] * (mini && !p.skill ? .7 : 1);
-      const x = (boss ? Math.max(90,Math.min(991,pos.x+b.face*bossLead)) : pos.x) + side, y = pos.y;
+      // ボスは頭上のHPバー（midMark の 285）と同じ高さから出す（DECISIONS 758）
+      const z = b.z + ('index' in b ? 80 : boss ? 285 : b.stats.radius * 2 + 12);
+      const pos = project({ x:b.x, z, depth:b.depth });
+      if (pos.x < -42 || pos.x > 1322 || !boss && pos.y < 20) continue;
+      // 大きいボスでは横に広く散らし、画面の上端に積み重ならないようにする
+      const side = boss ? BOSS_SPREAD[(p.row ?? 0) % BOSS_SPREAD.length] : SPREAD[(p.row ?? 0) % SPREAD.length] * (mini && !p.skill ? .7 : 1);
+      const x = pos.x + side, y = boss ? Math.max(120,pos.y) + 62 : pos.y;
       const scale = t < .07 ? .3 + t/.07*1.5 : t < .2 ? 1.8-(t-.07)/.13*.92 : t < .3 ? .88+(t-.2)/.1*.12 : 1;
       const hop = t < .25 ? Math.sin(t/.25*Math.PI)*(crit ? 36 : 22+8*w) : 0;
       const rise = Math.max(0,t-duration+.35)*40;
@@ -103,7 +106,7 @@ export class DamagePopups {
       }
       occupied.push({ x, y:top, h });
       c.save(); c.globalAlpha = Math.min(1,(duration-t)/.35);
-      const minY = boss ? 91+height*.5*scale : 60;
+      const minY = boss ? 34+height*.5*scale : 60;
       c.translate(Math.round(x),Math.round(Math.max(minY,top-hop-rise)));
       const unit = unitOf(height*(mini ? Math.min(scale,1.3) : scale));
       if (crit) pixelBurst(c, unit);
