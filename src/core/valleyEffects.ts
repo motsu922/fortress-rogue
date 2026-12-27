@@ -1,3 +1,4 @@
+import { RUSH } from '../data/rush';
 import { FIXED_DT as DT } from '../data/balance';
 import { TEAM_PLAY } from '../data/synergies';
 import { FIELD_PULSE, SANCTUARY_SAVE } from '../data/weapons';
@@ -259,6 +260,7 @@ export class ValleyEffects {
     return raw;
   }
   slain(e:Enemy,by?:Hero) {
+    if(this.g.rush) for(const h of this.live()) this.heal(h,h,h.maxHp*RUSH.heal,true);
     if(by?.hp && by.def.id==='anemone') this.g.quirk(by,QUIRK.kill);
     if(by?.hp && by.def.id==='storm') this.g.quirk(by,QUIRK.kill);
     if(by?.hp && by.def.id==='cat_blades' && e.stats.reach>=300) this.g.quirk(by,QUIRK.prowl);

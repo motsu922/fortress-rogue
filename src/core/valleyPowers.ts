@@ -373,6 +373,7 @@ export class ValleyPowers extends ValleyEffects {
     if(slow && h.def.id==='setsuna') h.fx.howl=w.id==='frozen_ground';
     if(slow && h.def.id==='dragonblood' && w.id==='bulwark') h.fx.brace=QUIRK.scales.sec;
     if(h.def.id==='drax_hunter' && a.root) h.fx.net={paid:false};
+    if(w.id==='vine_bind' && slow) for(const t of this.live()) this.shield(t,h.maxHp*QUIRK.vine*m.scale);
     if(w.id==='root_arrow') h.fx.hunt=undefined;
     h.fx.leaf=0;
     h.fx.line=slow && ['iron_gunner','firework_maker'].includes(h.def.id) ? new Set() : undefined;

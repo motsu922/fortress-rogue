@@ -18,6 +18,7 @@ import { TRIAL_FIELD } from '../data/valleySlopes';
 import { EMPTY_TERRAIN, liftAt, lineBlocked, pushOut, steer, wallAt } from './valleyTerrain';
 import { ARMOR, throughArmor } from '../data/foeArmor';
 import { ENERGY, energyOf, QUIRK } from '../data/valleyEnergy';
+import { RUSH, hasRush } from '../data/rush';
 import { STYLES, STYLE_FX, type BattleStyle } from '../data/battleStyles';
 import { DUEL, duelRage } from '../data/duel';
 import { BOSS_GAP, BOSS_MOVE, bossRotation, type BossMove } from '../data/bossMoves';
@@ -260,6 +261,8 @@ export class ScrollBattle {
   marks: Point[] = [];
   perk = -1;
   choosing = 0;
+  /** 攻撃・特殊だけの編成に付く「猛攻」（DECISIONS 760） */
+  readonly rush: boolean;
   state: 'play' | 'won' | 'lost' = 'play';
   get hero() { return this.heroes[this.selected]; }
   get bossName() { return this.stage?.bossName ?? GATES[Math.min(this.gate,1)].name; }
@@ -279,6 +282,7 @@ export class ScrollBattle {
     const party=stage?.party ?? (valley ? PARTY.map(p=>({
       ...makeValleyHero(effectiveTankDef(p.id)),hp:p.hp,color:p.color,
     })) : PARTY);
+    this.rush = !!stage && !stage.rivals && hasRush(party.map(p => p.id));
     this.heroes = party.map((p, index) => ({
       fx:heroState(),form:false,wait:[],dashTime:0,style:'balance' as BattleStyle,gained:0, saved:0, castSlot:0,
       ...body(386 - 114 * index, 0, p.hp, 1), index, def:p, vz:0, grounded:true, skill:index*1.4,
@@ -620,7 +624,7 @@ export class ScrollBattle {
     if (tie) { raw *= tie.mult; by = tie.by; }
     const tuned = move && h.fx.tuned?.move === move && this.time < h.fx.tuned.until ? h.fx.tuned : undefined;
     if (tuned) raw *= tuned.mult;
-    raw *= STYLES[h.style].deal;
+    raw *= STYLES[h.style].deal * (this.rush ? RUSH.power : 1);
     const crit = this.random.next() < .13;
     const gear = h.def.gear;
     const bonus = (by?.length ? gear?.chainDmg ?? 0 : 0) + (e.boss ? gear?.boss ?? 0 : 0) + (h.hp <= h.maxHp*GEAR_LOW_HP ? gear?.lowAtk ?? 0 : 0)
@@ -1405,7 +1409,7 @@ export class ScrollBattle {
     this.site++;
     for (const e of this.enemies) if (e.area === this.site) e.waiting = false;
     for (const h of this.heroes) if (alive(h)) {
-      const n = Math.min(h.maxHp - h.hp, Math.round(h.maxHp * AREA.rest));
+      const n = Math.min(h.maxHp - h.hp, Math.round(h.maxHp * (this.stage?.rest ?? AREA.rest)));
       h.hp += n; this.healEvent(h, n);
     }
     this.emit('go', { x: this.edge, z: 0 }, this.site);

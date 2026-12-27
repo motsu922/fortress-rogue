@@ -52,7 +52,8 @@ const TUNE: Record<string, number> = {
   // 弾が散る・効果が控えめで、コストに見合わなかった技
   'storm:split': 2.5, 'storm:bouncer': 1.2, 'gambler:rail': 1.5, 'gambler:bouncer': 1.15, 'vulcan:thunder': 1.3, 'medic:holy': 1.2,
   'quick_gunner:triple_shot': 1.35, 'quick_gunner:flash_bomb': 1.2, 'olga:thunder': 1.7, 'abyss_knight:abyss_call': 1.25,
-  'life_mage:rekindle': .8, 'elf_archer:leaf_arrow': 1.25, 'shadow_hunter:root_arrow': 1.2, 'drax_hunter:terrain': 1.4, 'cat_blades:swap_blade': 1.15, 'baldo:knock_strike': 1.15,
+  'life_mage:rekindle': .8, 'elf_archer:leaf_arrow': 1.5, 'shadow_hunter:root_arrow': 1.2, 'drax_hunter:terrain': 1.4, 'cat_blades:swap_blade': 1.15, 'baldo:knock_strike': 1.15,
+  'storm_dragoon:storm_cloud': 1.6, 'storm_dragoon:thunder_spear': 1.6,
 };
 /** 威力が型で変わらない技のうち、標準のコストでは安すぎた技 */
 const COST: Record<string, number> = { 'powder_alchemist:powder_keg': 4 };
@@ -177,7 +178,7 @@ export const QUIRK = {
   back: { gain: 1, wait: 3 },
   duel: 1,
   /** テオ：改造した技の威力（弾の技／ほかの技に分裂／ほかの技に追尾）、甲殻への手数の倍率、とどめで得る量 */
-  mod: { shot: 1.3, split: 2, aim: 1.6, hits: 3, gain: 1 },
+  mod: { shot: 1.6, split: 2.5, aim: 2, hits: 3, gain: 1 },
   /** ラッキ：出目（1〜6）ごとの大穴狙いのコスト、6の目で得る量、おまかせが使うコストの上限 */
   dice: { cost: [9, 8, 6, 5, 3, 1], six: 2, auto: 5 },
   /** ゴンザ：弁当で引くコスト。仲間投げの着地の威力（通常攻撃の倍率）・スタンの秒数・範囲 */
@@ -191,7 +192,7 @@ export const QUIRK = {
   wing: { hp: .3, cost: 2 }, gate: { hp: .5, off: 2 }, net: 2, howl: 2,
   /** リーフェ：縛られた敵を射抜いて得る量の、技1回での上限。ノクト：獲物で得る量。
    * ジーク・アストレア：雷雲・星門の間に引く量。フリージア：得る量。ヒバナ：巻き込む数と得る量 */
-  leaf: 2, hunt: 2, field: 2, ice: 1, bloom: { foes: 4, gain: 2 },
+  leaf: 2, vine: .22, hunt: 2, field: 2, ice: 1, bloom: { foes: 4, gain: 2 },
   /** ミャオ：遠くから攻撃する敵を倒して得る量。シノ：影渡りの力が残る秒数と、一閃で倒して得る量。
    * イグニス：命で買う量、次の2回の攻撃に足す倍率、使えなくなるHPの割合（おまかせは auto まで）。ザカール：兵が消えて得る量。ボルカ：仲間に起爆してもらって得る量。マグナ：引き寄せる数と得る量 */
   prowl: 1, veil: { sec: 4, gain: 2 }, life: { gain: 2, boost: .3, hp: .2, auto: .6 }, legion: 1, spark: 2, pull: { foes: 3, gain: 2 },

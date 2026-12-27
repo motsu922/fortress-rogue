@@ -1084,7 +1084,7 @@ const LIMITED: TankDef[] = [
     firepower: 1.1, weapons: ['normal', 'shadow_step', 'root_arrow'], weaponNames: { normal: '影矢', shadow_step: '影渡りの矢', root_arrow: '影縫いの矢' } }),
   limited('storm', { id: 'storm_dragoon', rarity: 'SSR', name: 'ジーク', epithet: '蒼雷の竜騎士', nameEn: 'SIEG', role: '投げ槍・雷',
     description: '雷竜と心を通わせた若き竜騎士。真っ直ぐで負けず嫌い。雷をまとった槍を投げ、高く跳んで着地の衝撃で敵を打つ。',
-    maxHp: 1270, firepower: 1.10, initiative: 11, weapons: ['normal', 'storm_cloud', 'thunder_spear'], jumpMult: 1.5, landShock: { radius: 44, damage: 80 },
+    maxHp: 1500, firepower: 1.10, initiative: 11, weapons: ['normal', 'storm_cloud', 'thunder_spear'], jumpMult: 1.5, landShock: { radius: 44, damage: 80 },
     trait: { name: '竜騎の跳躍', text: 'ボス以外は頭に当てると一撃必殺・跳ぶ高さ1.5倍・跳んで着地すると周りの敵に衝撃ダメージ' },
     weaponNames: { normal: '投げ槍', storm_cloud: '蒼雷の雲', thunder_spear: '雷槍' } }),
   // ── 魔法使い ──
@@ -1282,11 +1282,11 @@ const LIMITED: TankDef[] = [
   // バルド・オルガ（DECISIONS 479）：戦闘のドット絵は ElevenLabs で作った（art/source/baldo_v1・olga_v1）。一枚絵はストーリーの立ち絵と同じ
   limited('guardian', { id: 'baldo', rarity: 'SR', name: 'バルド', epithet: '門番の騎士', nameEn: 'BALDO', role: '守護・門番',
     description: '十年のあいだ、冥府の門をひとりで押さえ続けた騎士。アルトの父。門を閉じた今は、仲間の前に立つ大盾となる。',
-    maxHp: 1850, firepower: 0.85, armor: 0.85, moveRange: 75, weapons: ['normal', 'knock_strike', 'bulwark'], signature: 'bulwark', kit: 'hero_baldo',
+    maxHp: 1850, firepower: 1.0, armor: 0.85, moveRange: 75, weapons: ['normal', 'knock_strike', 'bulwark'], signature: 'bulwark', kit: 'hero_baldo',
     auraGuard: { radius: 90, mult: 0.8 }, lowHpGuard: 0.8,
     trait: { name: '十年の門番', text: '近くの仲間への攻撃を肩代わり・自分のHPが半分以下のとき受けるダメージ -20%・門の大盾は近くの仲間に盾を張る・門前払いで近くの敵を斬って突き飛ばす' },
     barrelStyle: 'sword', projectile: 'blade',
-    weaponNames: { normal: '剣投げ', knock_strike: '門前払い', bulwark: '門の大盾' } }),
+    weaponNames: { normal: '門番の剣', knock_strike: '門前払い', bulwark: '門の大盾' } }),
   limited('vulcan', { id: 'olga', rarity: 'SSR', name: 'オルガ', epithet: '門の研究者', nameEn: 'OLGA', role: '支援・魔法',
     description: 'ルミナの魔法の師匠。冥府の門の研究をさせられていたが、一行に救われた。教え子たちの魔法を、そばで磨き上げる。',
     maxHp: 1050, initiative: 30, firepower: 1.1, weapons: ['normal', 'thunder', 'rally'], signature: 'rally', kit: 'hero_olga', homing: { range: 135, turnDeg: 145 },

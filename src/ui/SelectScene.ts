@@ -58,6 +58,7 @@ import { loadMenuBg, menuBg } from './menuBg';
 import { services } from './services';
 import type { BattleConfig } from './services';
 import { gearIcon, optIcon, uiGearIcon, UI_GEAR, UI_GEAR_SHEET_KEY } from './gearIcon';
+import { hasRush, RUSH_TEXT } from '../data/rush';
 import { pairHint, partnersOf, partyHints, teamSynergy } from '../meta/synergy';
 import { TEAM_EXAMPLES } from '../data/synergies';
 import { hasPortrait } from '../data/portraits';
@@ -457,7 +458,7 @@ export class SelectScene extends Phaser.Scene {
   private updateSynergy() {
     if (!this.synergyBtn) return;
     const count = partyHints(save.team.map(t => t.tank)).length;
-    this.synergyBtn.label.setText(count ? '仲間との相性　' + count + '組' : '仲間との相性');
+    this.synergyBtn.label.setText(hasRush(save.team.map(t => t.tank)) ? '【猛攻】と仲間の相性' : count ? '仲間との相性　' + count + '組' : '仲間との相性');
   }
 
   private openSynergy(links = false, page = 0) {
@@ -514,7 +515,7 @@ export class SelectScene extends Phaser.Scene {
           c.add(zone.setName('show-candidate-' + b));
         }
       };
-      c.add(textJP(this, x + 48, y + 88, 'いまの編成での技の相性', 22, COLORS.green));
+      c.add(textJP(this, x + 48, y + 88, hasRush(team) ? RUSH_TEXT : 'いまの編成での技の相性', 22, hasRush(team) ? COLORS.yellow : COLORS.green));
       current.forEach(({ a, b }, i) => row(a, b, y + 124 + 68 * i, true));
       if (!current.length) c.add(textJP(this, x + 52, y + 139, '札の付いた仲間を選ぶと、ここで連携の使い方を確認できます。', 20, COLORS.text));
       const top = y + 138 + 68 * Math.max(1, current.length);

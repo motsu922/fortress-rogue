@@ -1,3 +1,4 @@
+import { RUSH_TEXT } from '../data/rush';
 import { MID_BOSS, MID_MOVE, type MidId } from '../data/midBosses';
 import { PORTRAIT_FOCUS } from '../data/portraitFocus';
 import { PORTRAIT_W } from '../data/portraits';
@@ -203,6 +204,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     if (home) byId('trial-back').hidden = true;
     sound.play(true);
     if (duel) announce(DUEL.limit + '秒で決着しなければ、残りHPの多い方の勝ち', 3.4);
+    else if (battle.rush) announce(RUSH_TEXT, 3.4);
     else announce(valley ? '敵や仲間をタップしてから、使いたい技を選ぼう！' : '顔をタップして操作を切り替えよう', 3.4);
   }
   /** 覚えておいた作戦を戦闘の始まりに伝える（入力として記録し、再計算でも同じになる） */

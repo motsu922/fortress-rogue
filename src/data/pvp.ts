@@ -27,7 +27,7 @@ export const PVP = {
     guardian: { dmg: 0.75, hp: 0.75 }, // アルト（R）
     storm: { dmg: 1.55, hp: 1.55 }, // ミント（R）
     vulcan: { dmg: 1.47, hp: 1.47 }, // ルミナ（R）
-    vulcan_titan: { dmg: 1.78, hp: 1.78 }, // テオ（SR）
+    vulcan_titan: { dmg: 1.6, hp: 1.6 }, // テオ（SR）
     phantom_mirage: { dmg: 0.5, hp: 0.5 }, // ロッテ（SR）
     phantom: { dmg: 1.24, hp: 1.24 }, // レン（R）
     medic: { dmg: 1.15, hp: 1.15 }, // ノエル（R）
@@ -35,9 +35,9 @@ export const PVP = {
     dragonblood: { dmg: 0.44, hp: 0.44 }, // ガルド（SR）
     abyss_knight: { dmg: 0.8, hp: 0.8 }, // ヴァルゼス（SSR）
     seraph_knight: { dmg: 0.63, hp: 0.63 }, // セラフィナ（SSR）
-    elf_archer: { dmg: 1.38, hp: 1.38 }, // リーフェ（SR）
+    elf_archer: { dmg: 1.03, hp: 1.03 }, // リーフェ（SR）
     shadow_hunter: { dmg: 1.1, hp: 1.1 }, // ノクト（SR）
-    storm_dragoon: { dmg: 1.26, hp: 1.26 }, // ジーク（SSR）
+    storm_dragoon: { dmg: 1.02, hp: 1.02 }, // ジーク（SSR）
     frost_witch: { dmg: 1.18, hp: 1.18 }, // フリージア（SR）
     star_princess: { dmg: 1.13, hp: 1.13 }, // アストレア（SSR）
     smoke_alchemist: { dmg: 1.35, hp: 1.35 }, // ミアズマ（SR）
@@ -57,8 +57,8 @@ export const PVP = {
     gambler: { dmg: 1.11, hp: 1.11 }, // ラッキ（R）
     porter: { dmg: 1.18, hp: 1.18 }, // ゴンザ（R）
     zakar: { dmg: 1.24, hp: 1.24 }, // ザカール（SSR）
-    drax_hunter: { dmg: 1.2, hp: 1.2 }, // ドラクス（SR）
-    baldo: { dmg: 1.21, hp: 1.21 }, // バルド（SR）
+    drax_hunter: { dmg: 1.14, hp: 1.14 }, // ドラクス（SR）
+    baldo: { dmg: .94, hp: .94 }, // バルド（SR）
     olga: { dmg: 1.23, hp: 1.23 }, // オルガ（SSR）
     shino: { dmg: 0.76, hp: 0.76 }, // シノ（SSR）
     glen: { dmg: 0.7, hp: 0.7 }, // グレン（SSR）

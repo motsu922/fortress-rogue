@@ -149,6 +149,7 @@ export function makeValleyStage(save: SaveData, stageId: string, seed: number, t
   }
   return { name:stageId+'　'+stage.name,party,foes,seed,end,goal:valleyGoal(stage),
     terrain:slopingField(stage.stageId,chapter),
+    ...(tough > 1 ? { rest:TOUGH.rest[chapter-1] } : {}),
     panorama:boss ? 'boss'+String(chapter).padStart(2,'0') : backdrop,
     backdrop, land:LANDS[backdrop], ...(chapter === 1 ? { tactics:true } : {}),
     bossName:boss?.title,warning:boss?.name,pattern:boss?.pattern,tint:TINT[stage.stageId] ?? '#0000' };
