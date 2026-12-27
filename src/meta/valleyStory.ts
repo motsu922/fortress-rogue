@@ -81,7 +81,7 @@ export function stageMids(stageId: string): { id: MidId; after: number }[] {
 /** 物語の面の、敵の攻撃に掛ける倍率（DECISIONS 745） */
 export function storyTough(stageId: string) {
   const [c,n] = stageId.split('-').map(Number), t = TOUGH.power[c-1] ?? 1;
-  return n === 6 ? Math.max(1,t*TOUGH.boss) : t;
+  return n === 6 ? Math.max(1,t*(TOUGH.boss[c-1] ?? 1)) : t;
 }
 
 /** 敵1体につく取り巻きの数。rank は面の順番（0 = 1-1） */
@@ -144,7 +144,7 @@ export function makeValleyStage(save: SaveData, stageId: string, seed: number, t
   for (const { stats } of foes) if (stats) {
     const shell = stats.armor?.kind === 'shell';
     stats.power = Math.round(stats.power*tough*swell);
-    if (!shell) stats.hp = Math.round(stats.hp*(1+(tough-1)*TOUGH.hp)*swell);
+    if (!shell) stats.hp = Math.round(stats.hp*(1+(tough-1)*TOUGH.hp)*swell*(tough > 1 ? TOUGH.body[chapter-1] ?? 1 : 1));
     if (stats.armor && !shell) stats.armor = { ...stats.armor, value:Math.round(stats.armor.value*swell) };
   }
   return { name:stageId+'　'+stage.name,party,foes,seed,end,goal:valleyGoal(stage),

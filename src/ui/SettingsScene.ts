@@ -19,6 +19,7 @@ import { openLegal } from './legal';
 import { enabledOps } from '../net/ops';
 import { mailboxId, forgetLetters, started } from '../net/mailbox';
 import { waitForInbox } from './opsInbox';
+import { crashRecords } from './crashGuard';
 import { APP_VERSION } from '../data/version';
 
 export class SettingsScene extends Phaser.Scene {
@@ -123,9 +124,18 @@ export class SettingsScene extends Phaser.Scene {
       new NeonButton(this, 1135, 130 + i * 62, { w: 250, h: 50, label, size: 15, accent: COLORS.dim, onPress: fn }).setName(`settings-legal-${id}`);
     });
     textJP(this, 1135, 130 + links.length * 62, `バージョン ${APP_VERSION}`, 16, COLORS.dim).setOrigin(0.5, 0.5).setName('settings-version');
+    // 不具合が起きた端末でだけ出す。固まったときの原因を、写真で伝えられるように（DECISIONS 768）
+    if (crashRecords().length) new NeonButton(this, 1135, 176 + links.length * 62, { w: 250, h: 46, label: '不具合の記録', size: 16, accent: COLORS.dim, onPress: () => this.showCrashes() }).setName('settings-crashes');
     const leave = () => this.scene.start(this.back.scene, this.back.data);
     new NeonButton(this, 640, 660, { w: 260, h: 56, label: '戻る', size: 24, accent: COLORS.magenta, onPress: leave }).setName('settings-back');
     this.input.keyboard?.on('keydown-ESC', leave);
+  }
+
+  private showCrashes() {
+    const modal = openModal(this, '不具合の記録', { w: 1180, h: 640 });
+    const text = crashRecords().slice(-4).reverse().map((r) =>
+      `${new Date(r.at).toLocaleString('ja-JP')}　${r.where} ${r.scene}　${r.count}回\n${r.message.slice(0, 160)}\n${r.stack.split('\n').slice(1, 4).map((l) => l.trim().slice(0, 100)).join('\n')}`).join('\n\n');
+    modal.c.add(textJP(this, 640, 130, text, 16, COLORS.text, { wordWrap: { width: 1080, useAdvancedWrap: true }, lineSpacing: 3 }).setOrigin(0.5, 0).setName('crash-text'));
   }
 
   private async mailSettings() {

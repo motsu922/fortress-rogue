@@ -85,11 +85,20 @@ export class ResultScene extends Phaser.Scene {
     if (!result.win || (settings.skipRepeat && config.story && result.storyRec?.firstClear === false)) return rewards();
     pauseCoveredBackdrop(this);
     this.add.rectangle(640, 360, 2560, 1440, 0x100d23);
-    showVictory(this, result.displayTeam, result.performance, result.live, () => {
-      button?.destroy();
-      rewards();
-    }, () => this.comparing);
-    const button = statsButton(true);
+    let button: ReturnType<typeof statsButton>;
+    try {
+      showVictory(this, result.displayTeam, result.performance, result.live, () => {
+        button?.destroy();
+        rewards();
+      }, () => this.comparing);
+    } catch (error) {
+      // 勝利の一枚絵を作れない端末でも、報酬の画面へは必ず進める（DECISIONS 768）
+      setTimeout(() => { throw error; });
+      this.children.getByName('victory-team')?.destroy();
+      this.children.getByName('victory-next')?.destroy();
+      return rewards();
+    }
+    button = statsButton(true);
   }
 
   // 勝利画面を開いた時点で保存。演出のスキップや装備の比較で二重に受け取らない。

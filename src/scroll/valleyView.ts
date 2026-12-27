@@ -265,7 +265,14 @@ export class ValleyView extends MeadowView {
   /** 実際のコマの間隔と、目標の間隔（秒）。重い端末では背景を粗くする */
   pace(dt: number, target: number) { this.field?.measure(dt, target); }
   lighten() { this.field?.lighten(); }
-  dispose() { this.enemyOutline.dispose(); this.field?.dispose(); }
+  /** iPhone は描画面のメモリの合計に上限があり、回収も遅い。戦闘ごとに作った面はすべて幅0にして返す（DECISIONS 768） */
+  dispose() {
+    this.enemyOutline.dispose(); this.field?.dispose();
+    const made = [this.groundArt, this.middleBank, this.nearBank, this.front.canvas, this.opening, this.groundBuffer?.canvas,
+      this.village.sails, ...this.village.props.map(p => p.img), ...this.silhouettes.values(), ...this.blurred.values()];
+    for (const canvas of made) if (canvas) canvas.width = canvas.height = 0;
+    this.silhouettes.clear(); this.blurred.clear();
+  }
 
   override receive(events: ScrollEvent[]) {
     for (const e of events) if (e.kind === 'cast' && e.helper !== undefined && e.skillName) this.shouts.set(e.helper, { name: e.skillName, color: e.color, t: 0 });

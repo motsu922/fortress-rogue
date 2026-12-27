@@ -115,6 +115,7 @@ export function valleyGround(land: ValleyLand = 'meadow', arena?: number) {
   small.drawImage(ctx.canvas,0,0,w/2,h/2);
   ctx.globalAlpha=.42;
   ctx.drawImage(small.canvas,0,0,w,h);
+  small.canvas.width=small.canvas.height=0;
   // 道の奥を遠景になじませる。フレームごとのグラデーション作成を避ける。
   ctx.globalCompositeOperation='destination-in'; ctx.globalAlpha=1;
   const fade = ctx.createLinearGradient(0,(210-NEAR)/UNIT,0,(360-NEAR)/UNIT);

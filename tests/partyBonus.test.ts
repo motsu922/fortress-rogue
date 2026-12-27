@@ -4,6 +4,7 @@ import { bonusKeyOf, PARTY_BONUS } from '../src/data/partyBonus';
 import { duelHero, duelStage } from '../src/meta/duel';
 import { newSave } from '../src/meta/collection';
 import { makeValleyStage } from '../src/meta/valleyStory';
+import { TOUGH } from '../src/data/scroll';
 import type { TankId } from '../src/data/tanks';
 
 const hero = (tankId: TankId) => duelHero({ tankId, level: 20 });
@@ -44,6 +45,14 @@ it('王道は最初のエネルギーが増え、鉄壁は受けるダメージ�
 it('物語の4章からは、一掃したときの回復が減る', () => {
   expect(makeValleyStage(newSave(), '3-6', 1).rest).toBeGreaterThan(makeValleyStage(newSave(), '4-1', 1).rest!);
   expect(makeValleyStage(newSave(), '4-1', 1, 1).rest).toBeUndefined();
+});
+
+it('後半の敵はHPも増える。6章までと、遠征・イベント（tough=1）は変わらない（DECISIONS 766）', () => {
+  expect(TOUGH.body.slice(0, 6).every(n => n === 1)).toBe(true);
+  for (let i = 6; i < 12; i++) expect(TOUGH.body[i]).toBeGreaterThan(TOUGH.body[i - 1]);
+  const hp = (tough?: number) => makeValleyStage(newSave(), '12-2', 1, tough).foes.find(f => f.stats && f.stats.armor?.kind !== 'shell')!.stats!.hp;
+  const t = TOUGH.power[11];
+  expect(hp() / hp(1)).toBeCloseTo((1 + (t - 1) * TOUGH.hp) * TOUGH.body[11], 1);
 });
 
 it('盾役のバルドとドラクスは近接で前に立つ', () => {

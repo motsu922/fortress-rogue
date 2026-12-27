@@ -25,6 +25,16 @@ export function crashRecords(): readonly CrashRecord[] {
   return records;
 }
 
+/** 前に起動したときの記録も残し、設定の画面で読めるようにする（DECISIONS 768） */
+function restoreRecords() {
+  try {
+    const old: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]');
+    if (Array.isArray(old)) records.push(...old.filter((r) => r && typeof r.message === 'string' && typeof r.at === 'string').slice(-MAX));
+  } catch {
+    /* 読めなければ空から始める */
+  }
+}
+
 function report(where: string, scene: string, e: unknown) {
   const err = e instanceof Error ? e : new Error(String(e));
   const message = err.message || String(e);
@@ -74,6 +84,7 @@ function guardScene(s: Phaser.Scene) {
 }
 
 export function installCrashGuard(game: Phaser.Game): void {
+  restoreRecords();
   (window as unknown as { __errors: readonly CrashRecord[] }).__errors = records;
   const wrapLoop = () => {
     const loop = game.loop as Phaser.Core.TimeStep & { callback: (time: number, delta: number) => void };

@@ -55,5 +55,5 @@ export class Victory {
       c.fillStyle = p.color; c.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); c.restore();
     }
   }
-  remove() { this.el.remove(); }
+  remove() { this.el.remove(); this.canvas.width = this.canvas.height = 0; }
 }

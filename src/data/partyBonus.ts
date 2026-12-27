@@ -15,7 +15,7 @@ export const PARTY_BONUS = {
   wall: { name: '鉄壁', need: '守護2人以上', text: '受けるダメージ15%減・攻撃1.2倍', power: 1.2, take: .85 },
   bless: { name: '祝福', need: '支援2人以上', text: '攻撃1.3倍・毎秒HPが1%回復', power: 1.3, regen: .01 },
   trick: { name: '奇策', need: '特殊2人と、守護か支援1人', text: '技の威力1.4倍', skill: 1.4 },
-  escort: { name: '護衛', need: '攻撃・特殊2人と、守護か支援1人', text: '攻撃1.25倍・敵を倒すと全員6%回復', power: 1.25, heal: .06 },
+  escort: { name: '護衛', need: '攻撃・特殊2人と、守護か支援1人', text: '攻撃1.3倍・敵を倒すと全員8%回復', power: 1.3, heal: .08 },
   royal: { name: '王道', need: '守護・支援・攻撃か特殊が1人ずつ', text: '最初からエネルギー+3', start: 3 },
 } as const satisfies Record<string, PartyBonus>;
 export type BonusKey = keyof typeof PARTY_BONUS;

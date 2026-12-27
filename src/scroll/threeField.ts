@@ -114,6 +114,9 @@ export class ThreeField {
     }
   }
 
+  /** ここで作った絵。片付けるときに返す */
+  private readonly made:HTMLCanvasElement[]=[];
+
   private constructor(private art:Scenery,mouth:Mouth,gl:WebGL2RenderingContext) {
     const canvas=gl.canvas as HTMLCanvasElement;
     this.renderer=new WebGLRenderer({canvas,context:gl,alpha:false,antialias:false});
@@ -178,7 +181,7 @@ export class ThreeField {
       for(const [img,items] of groups) {
         let map=img;
         if(front){
-          map=document.createElement('canvas');map.width=img.width;map.height=img.height;
+          map=document.createElement('canvas');map.width=img.width;map.height=img.height;this.made.push(map);
           const c=map.getContext('2d')!;
           c.filter='blur(1.35px)';c.drawImage(img,0,0);
         }
@@ -295,6 +298,7 @@ export class ThreeField {
   }
 
   dispose() {
+    for (const canvas of this.made) canvas.width=canvas.height=0;
     const resources=new Set<Material|Texture|BufferGeometry>([this.sky]);
     this.scene.traverse(obj=>{
       if (!(obj instanceof Mesh)) return;

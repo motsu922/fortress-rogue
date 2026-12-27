@@ -574,7 +574,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
           if (['heal', 'shield', 'rally'].includes(e.heroArt ?? '')) hit(2, STOP.aid, 'light');
           break;
         case 'cast':
-          sound.sound('charge');
+          // 溜めの音は鳴らさない。音は放った瞬間（launch）から（DECISIONS 767）
           // 使った英雄に寄ってから着弾する所へ。狙いや作戦を選ぶ間は動かさない（DECISIONS 723）。
           if (view instanceof ValleyView && bar && !bar.holding && bar.picking === undefined) view.follow(e);
           break;
@@ -625,9 +625,20 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
   }
   if (light && view instanceof ValleyView) view.lighten();
   let frame = 0;
+  /** 決着したあとの例外の数。演出の途中で転んでも、必ず結果へ進める（DECISIONS 768） */
+  let faults = 0;
   function draw(now: number) {
     if (signal.aborted) return;
     frame = requestAnimationFrame(draw);
+    try { tick(now); }
+    catch (error) {
+      setTimeout(() => { throw error; });
+      if (battle.state === 'play') return;
+      skip = true;
+      if (++faults > 1 && finish) finish(battle);
+    }
+  }
+  function tick(now: number) {
     const limit = started ? fps?.() : 24;
     if (limit && now - previous < 1000 / limit - 1) return;
     const dt = Math.min(.075, (now - previous) / 1000);
@@ -706,7 +717,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
       }
       battle.input({ kind:'order', index, slot, at, target });
       const on = h.order?.slot === slot;
-      sound.sound(on ? 'charge' : 'select');
+      sound.sound('select');
       haptic(on ? 'medium' : 'light');
     },
     sound: () => sound.sound('select'),
@@ -720,6 +731,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
   signal.addEventListener('abort', () => {
     cancelAnimationFrame(frame);
     if (view instanceof ValleyView) view.dispose();
+    victory?.remove();
     sound.play(false);
     field.width = field.height = 0;
   }, { once: true });
